@@ -51,7 +51,8 @@ beforeEach(() => {
   notificacoes.resolverDestinatariosPorPermissao.mockClear();
   notificacoes.criarNotificacao.mockClear();
   motor.enviarCanaisNotificacao.mockClear();
-  quando(/SELECT MembroId, Nome, Email FROM MembroReferencia/, [{ MembroId: 10, Nome: "Pastor de Teste", Email: "pastor@exemplo.org" }]);
+  // a leitura da ficha traz também a situação no rol (a ficha em arrolamento não emite na hora; volta 10 do Membros, na mescla de 26/11/2026)
+  quando(/SELECT MembroId, Nome, Email, SituacaoMembro FROM MembroReferencia/, [{ MembroId: 10, Nome: "Pastor de Teste", Email: "pastor@exemplo.org", SituacaoMembro: "EM_COMUNHAO" }]);
   quando(/SELECT TOP 1 CartaId, Status FROM CartasTransito/, [{ CartaId: 55, Status: "SOLICITADA" }]);
   quando(/AlvoAdministra/, () => [situacao]);
 });

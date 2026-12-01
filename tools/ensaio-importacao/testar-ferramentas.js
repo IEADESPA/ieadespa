@@ -1,0 +1,111 @@
+// tools/ensaio-importacao/testar-ferramentas.js — os testes das ferramentas do ensaio, sem banco e sem rede (01/12/2026). Gera a massa e passa pelas MESMAS
+// regras da prévia (api/shared/importacaoMembros.js), com as fichas do banco simuladas, e confere que o gabarito do plantio é o que a prévia diz:
+// - na homologação (--colidir-com): só as 5 matrículas de fichas que já existem lá batem com o banco; os casos "CPF em outra ficha" e "nome e nascimento em
+//   outra ficha" não entram (lá ninguém cria essas fichas antes), e o gabarito diz o primeiro número novo (a maior matrícula da homologação + 1);
+// - no LocalDB: o ensaio cria as fichas do plantio antes da prévia, e os 15 casos que batem com o banco entram no gabarito;
+// - a massa em Windows-1252 é lida como a tela lê (cai no Windows-1252) e dá a mesma prévia, com os acentos inteiros.
+// Só dados de mentira. Como rodar (da raiz do repositório):  node tools/ensaio-importacao/testar-ferramentas.js
+"use strict";
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const regras = require(path.resolve(__dirname, "..", "..", "api", "shared", "importacaoMembros.js"));
+const { gerarMassa } = require("./gerar-massa");
+const { lerTexto } = require("./conferir-planilha");
+
+let falhas = 0;
+const ok = (cond, d, detalhe) => {
+  if (!cond) { falhas++; console.log("  FALHA", d, detalhe === undefined ? "" : `→ ${JSON.stringify(detalhe)}`); } else console.log("  ok   ", d);
+};
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+const CONGS = Array.from({ length: 49 }, (_, i) => `Congregação Teste ${String(i + 1).padStart(2, "0")} (Fictícia)`);
+const HOJE = "2026-12-05";
+// a homologação de 01/12/2026: as matrículas 700101 a 700105 existem (a massa grande vai de 700000 a 799999) e a maior do sistema é a 900060 (as contas de teste)
+const COLIDIR = [700101, 700102, 700103, 700104, 700105];
+const MAIOR_HOMOLOGACAO = 900060;
+
+// a prévia sem banco: as mesmas regras da rota, com as fichas que "já existem" passadas à mão
+function previaSemBanco(texto, { fichasPorMatricula = new Map(), fichasPorCpf = new Map(), fichasPorNomeNascimento = new Map(), maiorMatriculaSistema }) {
+  const congs = CONGS.map((nome, i) => ({ congregacaoId: i + 1, nome, ativa: true }));
+  const prep = regras.prepararArquivo(texto, { congregacoes: regras.mapaDeCongregacoes(congs), hojeISO: HOJE });
+  if (prep.erro) throw new Error(prep.erro);
+  regras.classificar(prep.linhas, { fichasPorMatricula, fichasPorCpf, fichasPorNomeNascimento });
+  return regras.resumir(prep, { maiorMatriculaSistema });
+}
+const codigos = (resumo) => (resumo.avisosGerais || []).map((a) => a.codigo).sort();
+
+function conferirGabarito(nome, resumo, g) {
+  ok(resumo.total === g.total, `${nome}: o total (${g.total})`, resumo.total);
+  ok(resumo.problemas === g.problemas, `${nome}: as de fora (${g.problemas})`, resumo.problemas);
+  ok(resumo.novas === g.entram, `${nome}: as que entram (${g.entram})`, resumo.novas);
+  ok(resumo.numeroNovo === g.numeroNovo, `${nome}: com a próxima matrícula (${g.numeroNovo})`, resumo.numeroNovo);
+  // sem banco de verdade não há outra coincidência: a conta é exata (no dia, "pelo menos")
+  ok(resumo.possivelRepetida === g.possivelRepetidaNoMinimo, `${nome}: as possíveis repetidas (${g.possivelRepetidaNoMinimo})`, resumo.possivelRepetida);
+  ok(igual(codigos(resumo), g.avisosGerais), `${nome}: os avisos gerais ${JSON.stringify(g.avisosGerais)}`, codigos(resumo));
+  ok(resumo.primeiraMatriculaNova === g.primeiraMatriculaNova, `${nome}: o primeiro número novo (${g.primeiraMatriculaNova})`, resumo.primeiraMatriculaNova);
+}
+
+console.log("== a massa da homologação (--colidir-com, a maior matrícula 900060) ==");
+const homolog = gerarMassa({ linhas: 6000, congregacoes: CONGS, colidirCom: COLIDIR, maiorMatriculaSistema: MAIOR_HOMOLOGACAO });
+{
+  const g = homolog.plantio.gabarito;
+  ok(homolog.plantio.fichasNoBanco.length === 0, "nenhuma ficha para criar antes (a homologação não grava nada antes da prévia)", homolog.plantio.fichasNoBanco.length);
+  ok(homolog.plantio.casos.CPF_EM_OUTRA_FICHA === 0 && homolog.plantio.casos.NOME_NASCIMENTO_EM_OUTRA_FICHA === 0,
+    "sem os casos de CPF e de nome e nascimento em outra ficha (lá ninguém as cria)", homolog.plantio.casos);
+  ok(g.primeiraMatriculaNova === MAIOR_HOMOLOGACAO + 1, "o gabarito diz que o número novo começa na 900.061", g.primeiraMatriculaNova);
+  const fichasPorMatricula = new Map();
+  for (const m of COLIDIR) fichasPorMatricula.set(m, { nome: `Ficha da Massa Grande ${m}` });
+  for (let m = 900001; m <= MAIOR_HOMOLOGACAO; m++) fichasPorMatricula.set(m, { nome: `Conta de Teste ${m}` });
+  conferirGabarito("homologação", previaSemBanco(homolog.texto, { fichasPorMatricula, maiorMatriculaSistema: MAIOR_HOMOLOGACAO }), g);
+
+  // em Windows-1252, como o Excel grava: a tela não lê como UTF-8, cai no Windows-1252 e chega ao mesmo texto
+  const arq = path.join(os.tmpdir(), `massa-teste-1252-${process.pid}.csv`);
+  fs.writeFileSync(arq, Buffer.from(homolog.texto.replace(/^﻿/, ""), "latin1"));
+  try {
+    const lido = lerTexto(arq);
+    ok(lido.codificacao === "Windows-1252", "a massa em 1252 é lida como Windows-1252", lido.codificacao);
+    ok(lido.texto === homolog.texto.replace(/^﻿/, ""), "o texto lido é o gerado, letra por letra (os acentos e o apóstrofo inteiros)");
+    ok(/Antônia|Conceição|D'Ávila/.test(lido.texto), "tem nomes com acento e apóstrofo");
+    conferirGabarito("homologação em 1252", previaSemBanco(lido.texto, { fichasPorMatricula, maiorMatriculaSistema: MAIOR_HOMOLOGACAO }), g);
+  } finally { fs.rmSync(arq, { force: true }); }
+}
+
+console.log("== a massa do LocalDB (as fichas do plantio criadas antes) ==");
+{
+  const local = gerarMassa({ linhas: 6000, congregacoes: CONGS });
+  const fichas = local.plantio.fichasNoBanco;
+  ok(fichas.length === 15, "15 fichas para criar antes: 5 da matrícula, 5 do CPF, 5 do nome e nascimento", fichas.length);
+  const maior = Math.max(...fichas.map((f) => f.membroId));
+  const fichasPorMatricula = new Map(fichas.map((f) => [f.membroId, { nome: f.nome, cpf: f.cpf || null }]));
+  const fichasPorCpf = new Map(fichas.filter((f) => f.cpf).map((f) => [f.cpf, f.membroId]));
+  const fichasPorNomeNascimento = new Map(fichas.filter((f) => f.dataNascimento).map((f) => [regras.chaveNomeNascimento(f.nome, f.dataNascimento), f.membroId]));
+  const { avisosDaPrevia } = require("./gerar-massa");
+  const g = { ...local.plantio.gabarito, ...avisosDaPrevia(local.plantio.gabarito, maior) };
+  conferirGabarito("LocalDB", previaSemBanco(local.texto, { fichasPorMatricula, fichasPorCpf, fichasPorNomeNascimento, maiorMatriculaSistema: maior }), g);
+}
+
+console.log("== a maior matrícula do arquivo (o banco sem ficha nenhuma) ==");
+{
+  // com o banco vazio, o primeiro número novo é a maior matrícula das linhas que entram + 1: a conta do gabarito tem de ser a da regra
+  const g = homolog.plantio.gabarito;
+  const fichasPorMatricula = new Map(COLIDIR.map((m) => [m, { nome: `Ficha da Massa Grande ${m}` }]));
+  const r = previaSemBanco(homolog.texto, { fichasPorMatricula, maiorMatriculaSistema: 0 });
+  ok(g.maiorMatriculaDoArquivo > 810000, "a maior matrícula do arquivo é da faixa da massa (810001 em diante)", g.maiorMatriculaDoArquivo);
+  const { avisosDaPrevia } = require("./gerar-massa");
+  const esperado = avisosDaPrevia(g, 0);
+  ok(r.primeiraMatriculaNova === esperado.primeiraMatriculaNova && esperado.primeiraMatriculaNova === g.maiorMatriculaDoArquivo + 1,
+    `sem fichas no banco, o primeiro número novo é a maior do arquivo + 1 (${g.maiorMatriculaDoArquivo + 1})`, r.primeiraMatriculaNova);
+  ok(igual(codigos(r), esperado.avisosGerais) && !esperado.avisosGerais.includes("MATRICULA_DO_SISTEMA_ACIMA"),
+    "sem fichas no banco, sem o aviso da maior matrícula do sistema", codigos(r));
+}
+
+console.log("== as recusas ==");
+{
+  let erro = "";
+  try { gerarMassa({ linhas: 6000, congregacoes: CONGS, colidirCom: [700101, 700102] }); } catch (e) { erro = e.message; }
+  ok(/--colidir-com/.test(erro), "--colidir-com com menos de 5 matrículas: recusa (as que faltassem cairiam nas contas de teste 900001 a 900005)", erro);
+}
+
+console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntudo ok");
+process.exitCode = falhas ? 1 : 0;

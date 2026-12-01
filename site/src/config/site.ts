@@ -49,6 +49,13 @@ export const siteConfig = {
     enabled: true,
     responseTime: "Normalmente respondemos em até dois dias úteis.",
   },
+  /**
+   * "Quero me cadastrar" (o cadastro de membros pelo site). Fica DESLIGADO até a importação do cadastro de membros: antes dela o sistema
+   * recusa todo envio. Desligado, o botão some do cabeçalho (computador e celular) e a página /quero-me-cadastrar/ mostra só um aviso, sem
+   * formulário. Para ligar, no dia da importação (depois de concluída): `true` aqui, num pull request para a main; o site é montado de novo e
+   * publicado sozinho. Teste: `node scripts/testes/cadastro-pelo-site.cjs` depois do `npm run build`.
+   */
+  cadastroPeloSite: false,
   /** Só entram aqui redes que a igreja realmente usa — não deixe link de rede que não existe ainda. */
   socials: [
     { label: "Instagram", href: "https://instagram.com/adseta.parauapebas" },

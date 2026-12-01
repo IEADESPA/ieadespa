@@ -549,6 +549,8 @@ describe("a licença por candidatura não passa pela ficha", () => {
 
   test("pessoa nova já em licença pela ficha: 400", async () => {
     regrasDaFicha(null);
+    // a trava das matrículas aberta (a importação concluída): sem isso a ficha nova pararia antes, no 409 da trava (shared/matriculaNova.js)
+    mockRegras.push([/FROM ImportacoesMembros WHERE Situacao/, { recordset: [{ liberadas: 1 }] }]);
     const r = await chamar("POST", { token: sessao(77), corpo: corpoFicha({ status: "LICENCA_CANDIDATURA" }) });
     expect(r.status).toBe(400);
     expect(gravacoes()).toHaveLength(0);
@@ -1058,6 +1060,23 @@ describe("a conferência de entrada vem antes de tudo o que depende da pessoa", 
     expect(r.status).toBe(400);
     expect(leuAPessoa()).toBe(false);
     expect(gravacoes()).toHaveLength(0);
+  });
+
+  test.each([
+    ["o CPF inválido", { cpf: "123" }], ["o nome da mãe acima do tamanho", { nomeMae: "a".repeat(151) }],
+    ["o nome do pai que não é texto", { nomePai: ["Pai"] }], ["a escolaridade fora da lista", { escolaridade: "QUALQUER" }]
+  ])("%s, com a admissão mudada: a mesma recusa para as três pessoas, sem ler a pessoa e sem gravar (v10.1b)", async (_rotulo, erro) => {
+    const respostas = [];
+    for (const [, extra] of PESSOAS) {
+      mockConsultas = [];
+      regrasDaFicha(fichaNoBanco(extra));
+      const r = await chamar("POST", { token: local(), corpo: corpoFicha({ dataAdmissao: "2015-01-02", ...erro }) });
+      expect(r.body.sucesso).toBe(false);
+      expect(leuAPessoa()).toBe(false);
+      expect(gravacoes()).toHaveLength(0);
+      respostas.push(JSON.stringify([r.status, r.body]));
+    }
+    expect(new Set(respostas).size).toBe(1);
   });
 
   test("no limite de cada campo, grava como antes", async () => {

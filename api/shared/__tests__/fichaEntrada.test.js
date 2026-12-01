@@ -19,12 +19,32 @@ describe("o tamanho de cada texto é o do parâmetro da gravação", () => {
   // os parâmetros de texto que não vêm do pedido como foram escritos: a situação no rol (a sigla do catálogo, conferida à parte), o sexo (M ou F) e o que
   // foi lido do banco
   const FORA_DO_PEDIDO = new Set(["status", "cargoLido", "statusLido", "sexo"]);
-  const parametros = [...blocoDaGravacao.matchAll(/\.input\("(\w+)", sql\.N(?:Var)?Char\((\d+|TAMANHO_STATUS)\)/g)].map((m) => [m[1], m[2]]);
+  // v10.1b: o CPF, a filiação e a escolaridade passam pela conferência própria (shared/fichaMembro.js), antes de qualquer consulta, e a gravação usa o
+  // que ela devolve; o teste abaixo confere que o que ela devolve cabe no parâmetro
+  const PELA_FICHA_DO_MEMBRO = new Set(["cpf", "nomeMae", "nomePai", "escolaridade"]);
+  const parametros = [...blocoDaGravacao.matchAll(/\.input\("(\w+)", sql\.N?(?:Var)?Char\((\d+|TAMANHO_STATUS)\)/g)].map((m) => [m[1], m[2]]);
 
   test("todo texto do pedido gravado na ficha tem a conferência, com o mesmo tamanho", () => {
-    const doPedido = parametros.filter(([nome]) => !FORA_DO_PEDIDO.has(nome));
+    const doPedido = parametros.filter(([nome]) => !FORA_DO_PEDIDO.has(nome) && !PELA_FICHA_DO_MEMBRO.has(nome));
     expect(doPedido.length).toBeGreaterThanOrEqual(13);
     for (const [nome, n] of doPedido) expect([nome, tamanhos.get(nome)]).toEqual([nome, Number(n)]);
+  });
+
+  test("o CPF, a filiação e a escolaridade: o que a conferência própria devolve cabe no parâmetro da gravação", () => {
+    const ficha = require("../fichaMembro");
+    const tamanhoDe = new Map(parametros.map(([nome, n]) => [nome, Number(n)]));
+    for (const nome of PELA_FICHA_DO_MEMBRO) expect([nome, tamanhoDe.has(nome)]).toEqual([nome, true]);
+    expect(ficha.lerCpf("529.982.247-25")).toEqual({ ok: true, cpf: "52998224725" });
+    expect(tamanhoDe.get("cpf")).toBe(11);
+    for (const valor of [["529.982.247-25"], 52998224725.5, { a: 1 }, "1".repeat(5000)]) expect(ficha.lerCpf(valor).ok).toBe(false);
+    for (const campo of ["nomeMae", "nomePai"]) {
+      const maximo = tamanhoDe.get(campo);
+      expect(ficha.lerNomeFiliacao("a".repeat(maximo), "da mãe").ok).toBe(true);
+      expect(ficha.lerNomeFiliacao("a".repeat(maximo + 1), "da mãe").ok).toBe(false);
+      for (const valor of [12, ["Maria"], { a: 1 }, true]) expect(ficha.lerNomeFiliacao(valor, "da mãe").ok).toBe(false);
+    }
+    for (const { codigo } of ficha.ESCOLARIDADES) expect(codigo.length).toBeLessThanOrEqual(tamanhoDe.get("escolaridade"));
+    for (const valor of [["MEDIO_COMPLETO"], { a: 1 }, "MEDIO_COMPLETO ", "x".repeat(31)]) expect(ficha.escolaridadeValida(valor)).toBe(false);
   });
 
   test("a conferência não tem campo que a gravação não usa", () => {

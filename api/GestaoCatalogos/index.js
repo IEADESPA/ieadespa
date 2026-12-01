@@ -196,8 +196,9 @@ const CATALOGOS = {
   },
   papeis: {
     tabela: "Papeis", chave: "PapelId", idField: "papelId",
-    // 01/12/2026: Permissoes é NVARCHAR(2000) desde a migração 152; com 500 aqui, marcar muitas funções num cargo dava erro 500.
-    campos: { nome: sql.NVarChar(100), nivel: sql.NVarChar(30), permissoes: sql.NVarChar(2000) },
+    // 01/12/2026: Permissoes é NVARCHAR(1000) desde a 142 (a 152 só alarga para 2000 se um papel não couber, o que não aconteceu);
+    // com 500 aqui, marcar muitas funções num cargo dava erro 500. Todas as funções juntas dão cerca de 640 letras.
+    campos: { nome: sql.NVarChar(100), nivel: sql.NVarChar(30), permissoes: sql.NVarChar(1000) },
     arrayFields: ["permissoes"],
     permissao: "permissoes",
     // v9.3 — "Pastor Distrital" e "Interventor Distrital" só o Pastor Presidente dá (a tela de Liderança reconhece os dois pelo nome): eles não se renomeiam, não
@@ -415,7 +416,9 @@ function textoMaiorQueOCampo(config, dados) {
     let valor = dados[campo];
     if (valor === undefined || valor === null) continue;
     if (config.arrayFields && config.arrayFields.includes(campo) && Array.isArray(valor)) valor = valor.join(",");
-    const limite = config.campos[campo] && config.campos[campo].length;
+    // Só o tipo declarado com o tamanho (sql.NVarChar(100), um objeto) tem limite; o tipo sem parênteses é uma função, e o .length dela não é tamanho.
+    const tipo = config.campos[campo];
+    const limite = tipo && typeof tipo === "object" ? tipo.length : undefined;
     if (typeof valor === "string" && Number.isInteger(limite) && limite > 0 && valor.length > limite) {
       return campo === "permissoes"
         ? `As permissões escolhidas passam do tamanho que o sistema guarda (${limite.toLocaleString("pt-BR")} letras). Tire alguma e salve de novo.`

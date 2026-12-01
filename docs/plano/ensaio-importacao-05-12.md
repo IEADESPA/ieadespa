@@ -18,10 +18,15 @@ Ela passou inteira pela rota de verdade, no SQL Server local:
 | --- | --- |
 | O arquivo | 1,0 MB (o pedido da prévia leva 1,01 MB) |
 | A prévia | 1,0 a 1,1 s com a migração 188 (sem ela, de 2,4 a 4,4 s); 26 idas ao banco; pico de 140 MB de memória |
-| O gabarito | bateu: 53 de fora, 81 com a próxima matrícula, 55 possíveis repetidas, 5 matrículas que já eram de uma ficha |
+| O gabarito | bateu: 53 de fora, 81 com a próxima matrícula, 55 possíveis repetidas, 5 matrículas que já eram de uma ficha (\*) |
 | Os lotes de 200 | 30 lotes, média de 3,0 a 6,8 s (o computador varia); **609 idas ao banco por lote** (3 por pessoa) |
 | A nuvem longe, simulada | com o orçamento de 1,5 s: 125 chamadas de cerca de 1,5 s cada, o mesmo resultado |
 | No fim | 5.947 fichas em arrolamento, uma pendência de arrolamento para cada uma; as linhas da importação sem CPF, celular, mãe nem e-mail |
+
+(\*) As 55 eram as 49 plantadas mais 6 de um defeito do gerador, achado em 01/12/2026: um dos "CPF inválido" de teste tinha
+os dígitos certos, e as linhas com ele viravam possíveis repetidas entre si. Corrigido; desde então o gabarito bate exato
+(`node tools/ensaio-importacao/testar-ferramentas.js`, sem banco: a massa passa pelas regras da prévia e o gabarito tem de
+bater número a número). O ensaio no LocalDB de 01/12 deu 21 de 21, conferindo também os avisos gerais e o primeiro número novo.
 
 **O que o ensaio consertou no banco: a migração 188.** A prévia procura as fichas que já existem com o mesmo nome e
 nascimento de cada pessoa do arquivo. Sem um índice no nascimento, o caminho que o banco escolhe depende de quantas fichas
@@ -64,21 +69,38 @@ for a distância. O próprio ensaio mede a distância: ela é cerca de 10 s ÷ (
 1. **O ramo com os dois consertos na homologação.** O orçamento de 10 s e a migração 188 (o índice do nascimento das fichas,
    item 1) estão no ramo `v10-membros-svelte`; a conversa principal mescla no `homolog` e confere o deploy ("DEPLOY OK"). O
    deploy roda as migrações: a 188 entra na homologação sozinha.
-2. **A massa da homologação.** Tire a lista das congregações da homologação, um nome por linha, e escolha 5 matrículas de
-   fichas que já existem lá (a massa grande vai de 700000 a 799999). Depois:
+2. **A massa da homologação** (feita em 01/12/2026, fora do repositório). A lista das congregações da homologação (49, um
+   nome por linha), 5 matrículas de fichas que já existem lá (a massa grande vai de 700000 a 799999) e a maior matrícula
+   da homologação (900.060, as contas de teste, conferida em 01/12 pela lista de pessoas):
 
    ```bash
    node tools/ensaio-importacao/gerar-massa.js --linhas 6000 --congregacoes congs-homolog.txt \
-     --colidir-com 700101,700102,700103,700104,700105 --codificacao 1252 --saida massa-homolog.csv --plantio plantio-homolog.json
+     --colidir-com 700101,700102,700103,700104,700105 --maior-matricula-sistema 900060 \
+     --codificacao 1252 --saida massa-homolog.csv --plantio plantio-homolog.json
    ```
 
    O `--codificacao 1252` grava como o Excel do Windows grava, para provar que a tela lê os acentos certos. O `plantio`
-   traz o gabarito.
-3. **A homologação sem importação.** A tela "Importar do sistema pago" tem de dizer que nada foi feito. A importação é uma
-   vez só: se já houver uma, desfaça antes (item 7).
-4. **Quem faz:** uma conta da Secretaria Geral da homologação, com a confirmação reforçada (a chave ou o código), porque
-   o confirmar pede o 428.
-5. **A decisão do banco no ensaio** (item 5): fica como está ou passa para o Basic durante o ensaio.
+   traz o gabarito. Com o `--colidir-com`, a massa **não** leva os 10 casos "CPF em outra ficha" e "nome e nascimento em
+   outra ficha": no LocalDB o ensaio cria essas fichas antes da prévia; na homologação ninguém as cria, e o gabarito
+   erraria por 10. O gabarito de 01/12: **6.000 pessoas, 53 de fora, 81 com a próxima matrícula, pelo menos 39 possíveis
+   repetidas, 5.947 entram; os avisos gerais `CONGREGACOES_NAO_ENCONTRADAS`, `MATRICULA_DO_SISTEMA_ACIMA` e
+   `SEM_CONGREGACAO`; o primeiro número novo 900.061.**
+
+   A conferência sem banco (`conferir-planilha.js massa-homolog.csv congs-homolog.txt`) lê o arquivo como Windows-1252 e
+   dá 48 de fora, 81 e 39: as 5 matrículas que já são de fichas da homologação só o banco vê (53 − 5). Ela mostra também
+   um aviso "matrículas fora da sequência" que a prévia de verdade não mostra: sem o banco, as linhas 700101 a 700105
+   parecem entrar, e a massa (810001 em diante) fica "muito acima" delas.
+3. **A homologação sem importação** (conferido em 01/12 pela API: nenhuma importação nem prévia guardada). A tela
+   "Importar do sistema pago" tem de dizer que nada foi feito. A importação é uma vez só: se já houver uma, desfaça antes
+   (item 7).
+4. **Quem faz:** a conta fictícia 900013 (Secretário Geral, nível geral), que **não tem e-mail nem chave**. O confirmar
+   pede a confirmação reforçada (o 428): ela vem de uma chave de acesso cadastrada no dia num **autenticador virtual** do
+   navegador sem cabeça (`tools/ensaio-importacao/roteiro-navegador.js`, item 4) e vale 10 minutos; a sessão dura 12 h e os
+   lotes não pedem de novo. **Nunca uma conta com e-mail:** quem tem e-mail e nenhuma chave recebe o código na hora do login,
+   e a homologação usa o mesmo serviço de e-mail da produção. No fim, a chave é removida (a semeadura também zera as chaves
+   das contas de teste a cada deploy da homologação).
+5. **A decisão do banco no ensaio** (item 5): fica como está ou passa para o Basic durante o ensaio. A conta e os comandos,
+   já com os valores de 01/12, estão no item 5.
 
 ## 4. No dia, passo a passo
 
@@ -86,13 +108,15 @@ for a distância. O próprio ensaio mede a distância: ela é cerca de 10 s ÷ (
 2. **Acorde o banco:** abra a homologação e entre. O banco da homologação pausa sozinho; o primeiro pedido leva até 1 min.
 3. **Abra o F12 → Rede**, marque "Preservar log" e filtre por `importacao-membros`.
 4. **A prévia:** em Membros → "Importar do sistema pago", escolha `massa-homolog.csv`. Confira com o `plantio-homolog.json`:
-   o total, as de fora e as com a próxima matrícula iguais ao gabarito; as possíveis repetidas, pelo menos o do gabarito.
-   Se sair alguma de fora a mais, veja o motivo na lista antes de chamar de defeito: pode ser um CPF ou uma matrícula que a
-   massa grande da homologação já tinha.
-   - **O aviso da maior matrícula do sistema** (27/11): na homologação a massa grande vai até 799999, então a prévia avisa
-     que quem recebe número novo começa na 800.000. Ali é esperado (o gabarito conta quantas recebem número novo, não qual
-     número). Na produção, que tem só
-     as matrículas 1 e 2, esse aviso não aparece: se aparecer no dia, pare e pergunte antes de confirmar.
+   o total, as de fora, as que entram e as com a próxima matrícula iguais ao gabarito; as possíveis repetidas, pelo menos o
+   do gabarito (39); os avisos gerais, os três do gabarito. Se sair alguma de fora a mais, veja o motivo na lista antes de
+   chamar de defeito: pode ser um CPF ou uma matrícula que a massa grande da homologação já tinha.
+   - **O aviso da maior matrícula do sistema** (27/11): na homologação a maior matrícula é a 900.060 (as contas de teste),
+     muito acima da massa (810001 em diante), então a prévia avisa que **quem recebe número novo começa na 900.061**. Ali é
+     esperado, e o gabarito diz esse número. Se a prévia disser outro, a homologação ganhou ficha acima de 900.060 depois
+     de 01/12: o número certo é a maior de hoje + 1 (confira antes de chamar de defeito). Na produção, que tem só as
+     matrículas 1 e 2, esse aviso não aparece: se aparecer no dia da importação de verdade, pare e pergunte antes de
+     confirmar.
 5. **Confirme** (o 428). Os lotes rodam sozinhos: não feche a aba. Anote a hora do fim.
 6. **O resultado:** as importadas são o `entram` do gabarito; as de fora, o `problemas`.
 7. **Os tempos:** no F12, use "Exportar HAR" e rode `node tools/ensaio-importacao/ler-har.js ensaio.har`. Ele dá a prévia,
@@ -129,7 +153,8 @@ for a distância. O próprio ensaio mede a distância: ela é cerca de 10 s ÷ (
 
 ## 5. Homologação × produção
 
-A homologação é *serverless* (1 vCore, pausa em 60 min); a produção é **Basic, 5 DTU**, bem menor. A distância entre a API e
+A homologação é *serverless* (`GP_S_Gen5_1`: até 1 vCore, mínimo 0,5, pausa em 15 min, teto de 2 GB; conferido em
+01/12/2026); a produção é **Basic, 5 DTU**, bem menor. A distância entre a API e
 o banco é a mesma nas duas (o mesmo servidor `srv-app-sql`), então o tempo das chamadas vale para a produção. O trabalho do
 próprio banco não vale: o que passa folgado no *serverless* pode apertar no Basic.
 
@@ -137,20 +162,42 @@ Duas formas de levar o resultado à produção (decisão da conversa principal):
 
 - **A (sem mexer no banco):** fazer o ensaio como está e olhar a CPU e a E/S de log da homologação. Se ficarem baixas
   (abaixo de 25% de 1 vCore), o Basic aguenta.
-- **B (recomendada, o teste honesto):** passar a homologação para o Basic só durante o ensaio e voltar depois. Leva alguns
-  minutos, e a homologação fica fora do ar nesse tempo. O espaço usado precisa caber nos 2 GB do Basic (confira antes).
-  Os comandos `az` vão com a conta da igreja (`export AZURE_CONFIG_DIR="$HOME/.azure-ieadespa"`; ver `HOMOLOGACAO.md`):
+- **B (recomendada, o teste honesto):** passar a homologação para o Basic só durante o ensaio e voltar depois. Cada troca
+  leva alguns minutos e termina com uma queda curta da conexão; a homologação fica sem uso nesse tempo. **Nenhum push no
+  `homolog` durante a janela:** o deploy rodaria as migrações num banco Basic, no meio do ensaio.
+
+  **O que já foi lido (01/12/2026, só leitura):** `GP_S_Gen5_1`, mínimo 0,5 vCore, pausa em 15 min, teto de 2 GB, cópia de
+  segurança local (LRS); **229 MB usados** de 2 GB (240 MB reservados): cabe no Basic com folga.
+
+  **O custo** (a tabela pública de preços do Azure, *brazilsouth*, em 01/12/2026, em dólar):
+
+  | Nível | Preço | Uma janela de 3 h |
+  | --- | --- | --- |
+  | Basic | US$ 0,1948 por dia (cobrado por hora, ~US$ 0,008/h) | ~US$ 0,03 |
+  | *Serverless* (como está) | US$ 0,99134 por vCore-hora, com o mínimo de 0,5 vCore enquanto acordado | de US$ 1,50 a US$ 3,00 |
+
+  Ou seja, a forma B custa **menos** que deixar o ensaio no *serverless*: centavos de real. A troca em si não é cobrada.
+  Esquecer o banco no Basic custaria ~US$ 6 por mês (ele não pausa) e deixaria a homologação mais lenta; por isso o
+  comando de volta é o último passo do dia, e o `show` confere.
+
+  Os comandos `az` vão com a conta da igreja (`export AZURE_CONFIG_DIR="$HOME/.azure-ieadespa"`; ver `HOMOLOGACAO.md`).
+  **Só com o OK do responsável; nenhum foi executado até aqui**, fora os dois primeiros (só leitura):
 
   ```bash
-  # anote como está (o nível, o mínimo de vCore e a pausa) e o espaço usado
+  # 1) anote como está e o espaço usado (só leitura)
   az sql db show -g ieadespa -s srv-app-sql -n ieadespa-homolog \
     --query "{sku:currentServiceObjectiveName, minimo:minCapacity, pausa:autoPauseDelay, teto:maxSizeBytes}"
   az sql db list-usages -g ieadespa -s srv-app-sql -n ieadespa-homolog
+  # 2) para o Basic (logo antes do ensaio)
   az sql db update -g ieadespa -s srv-app-sql -n ieadespa-homolog --edition Basic --service-objective Basic --max-size 2GB
-  # depois do ensaio, de volta ao que o primeiro comando mostrou (o mínimo, a pausa e o teto anotados)
+  # 3) depois do ensaio, de volta ao que o passo 1 mostrou (em 01/12: mínimo 0,5, pausa 15, teto 2 GB)
   az sql db update -g ieadespa -s srv-app-sql -n ieadespa-homolog --edition GeneralPurpose --compute-model Serverless \
-    --family Gen5 --capacity 1 --min-capacity <o mínimo anotado> --auto-pause-delay 60 --max-size <o teto anotado>
+    --family Gen5 --capacity 1 --min-capacity 0.5 --auto-pause-delay 15 --max-size 2GB
+  # 4) confira: o show do passo 1 tem de mostrar GP_S_Gen5_1, 0,5, 15 e 2 GB de novo
   ```
+
+  No Basic, olhe o **DTU médio** no portal (o critério do item 8 é abaixo de 90%), em vez da CPU e da E/S de log do
+  *serverless*.
 
 ## 6. A prova da permissão de ALTER (juntar fichas)
 
@@ -234,4 +281,5 @@ corrigem antes de 16/12. A importação de verdade é feita direto na produção
    faltaram" só serve à importação que parou no meio.
 4. **O limite de 45 s por chamada** é uma anotação, não uma medida. Com o orçamento de 10 s ele deixa de decidir, mas a prévia
    (uma chamada só) ainda depende dele.
-5. **O Basic durante o ensaio** (item 5, forma B): sim ou não.
+5. **O Basic durante o ensaio** (item 5, forma B): sim ou não. O custo é de centavos (menos que o *serverless*); o preço é
+   a homologação parada uns minutos na ida e na volta.

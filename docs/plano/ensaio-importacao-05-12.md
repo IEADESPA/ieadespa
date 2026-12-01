@@ -98,11 +98,29 @@ for a distância. O próprio ensaio mede a distância: ela é cerca de 10 s ÷ (
    navegador sem cabeça (`tools/ensaio-importacao/roteiro-navegador.js`, item 4) e vale 10 minutos; a sessão dura 12 h e os
    lotes não pedem de novo. **Nunca uma conta com e-mail:** quem tem e-mail e nenhuma chave recebe o código na hora do login,
    e a homologação usa o mesmo serviço de e-mail da produção. No fim, a chave é removida (a semeadura também zera as chaves
-   das contas de teste a cada deploy da homologação).
+   das contas de teste a cada deploy da homologação). **Se a chave ficar ativa** (o navegador caiu no meio), ninguém entra
+   com a 900013, que não tem e-mail: o roteiro tenta sozinho removê-la num navegador novo e, se não der, mostra a
+   recuperação: no editor de consultas do portal, **só no `ieadespa-homolog`**, desligar a chave ativa da 900013 na tabela
+   `ChavesAcesso` (o comando sai na tela), ou um deploy da homologação. O roteiro recusa qualquer endereço que não seja a
+   homologação ou `localhost`, e na homologação aceita só a 900013.
 5. **A decisão do banco no ensaio** (item 5): fica como está ou passa para o Basic durante o ensaio. A conta e os comandos,
    já com os valores de 01/12, estão no item 5.
 
 ## 4. No dia, passo a passo
+
+**Pelo navegador sem cabeça** (o caminho do ensaio), os passos 2 a 7 saem de um comando só, com a massa e o plantio da 3.2:
+
+```bash
+node tools/ensaio-importacao/roteiro-navegador.js                # 1º: só lê (a conta, o estado e a tela); não grava nada
+node tools/ensaio-importacao/roteiro-navegador.js --previa massa-homolog.csv --plantio plantio-homolog.json \
+  --har ensaio-navegador.har --confirmar                         # 2º: a prévia, a conferência e a importação
+```
+
+Ele cadastra a chave, sai e entra pela chave, escolhe a massa na tela, confere a prévia com o gabarito e **só confirma se
+tudo bater** (se não bater, para e deixa a prévia guardada para ver na tela). Depois espera os lotes pela própria tela,
+confere o resultado, remove a chave e dá os tempos (o HAR dele não tem corpo nem cabeçalho). Sem o `--confirmar`, faz a
+prévia e a conferência e descarta a prévia. Pela mão, num navegador comum, os passos abaixo são os mesmos; a confirmação
+pede uma chave do próprio aparelho cadastrada na 900013 (Meu Painel → Segurança) e removida no fim.
 
 1. **Anote a hora de início** (o "ponto de volta" para desfazer, item 7).
 2. **Acorde o banco:** abra a homologação e entre. O banco da homologação pausa sozinho; o primeiro pedido leva até 1 min.
@@ -121,6 +139,7 @@ for a distância. O próprio ensaio mede a distância: ela é cerca de 10 s ÷ (
 6. **O resultado:** as importadas são o `entram` do gabarito; as de fora, o `problemas`.
 7. **Os tempos:** no F12, use "Exportar HAR" e rode `node tools/ensaio-importacao/ler-har.js ensaio.har`. Ele dá a prévia,
    cada lote, a média, o p95, o maior e quantos passaram de 30 s e de 45 s. **Apague o HAR depois:** ele tem o arquivo inteiro.
+   (O HAR do navegador sem cabeça já sai sem corpo, e o roteiro mostra o mesmo resumo no fim.)
 8. **O banco:** no portal do Azure, no `ieadespa-homolog`, olhe as métricas da janela do ensaio (CPU, E/S de log, E/S de
    dados, sessões e workers) e o Query Performance Insight (as 5 consultas mais pesadas pela CPU, pela duração e pelo
    número de execuções). **O Query Performance Insight não mostra as páginas lidas:** elas estão no Query Store do próprio

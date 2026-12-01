@@ -8,7 +8,7 @@
   import Escolha from "../../comum/Escolha.svelte";
   import Aviso from "../../comum/Aviso.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import { ir, escopo, lerContadores } from "../estado.svelte";
+  import { ir, escopo, lerContadores, presoNaCongregacao } from "../estado.svelte";
   import type { ResumoPainel } from "../tipos";
 
   interface Props { celular: boolean }
@@ -70,7 +70,7 @@
       <Campo rotulo="Celular" opcional tipo="tel" valor={f.telefone} oninput={(v) => (f.telefone = v)} inputmode="tel" />
       <div class="grupo"><span class="rot">Congregação <span class="obr">*</span></span>
         {#if erroCongs}<Estado tipo="erro" texto="Não deu para ler as congregações: {erroCongs}" ontentar={lerResumo} />{/if}
-        {#if congs.length === 1}<Escolha rotulo={nomeCong} estilo="trava" larga valor={null} opcoes={[]} onescolher={() => {}} />
+        {#if congs.length === 1 && presoNaCongregacao()}<Escolha rotulo={nomeCong} estilo="trava" larga valor={null} opcoes={[]} onescolher={() => {}} />
         {:else}<Escolha rotulo="Escolha a congregação" estilo="campo" larga valor={f.congregacaoId} opcoes={congs.map((c) => ({ valor: c.congregacaoId, rotulo: c.nome }))} onescolher={(v) => (f.congregacaoId = v)} />{/if}
       </div>
       <label class="autorizo"><input type="checkbox" bind:checked={f.autorizo} /><span>Autorizo a Igreja a guardar estes dados para o cadastro de membros.</span></label>

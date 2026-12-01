@@ -196,7 +196,8 @@ const CATALOGOS = {
   },
   papeis: {
     tabela: "Papeis", chave: "PapelId", idField: "papelId",
-    campos: { nome: sql.NVarChar(100), nivel: sql.NVarChar(30), permissoes: sql.NVarChar(500) },
+    // 01/12/2026: Permissoes é NVARCHAR(2000) desde a migração 152; com 500 aqui, marcar muitas funções num cargo dava erro 500.
+    campos: { nome: sql.NVarChar(100), nivel: sql.NVarChar(30), permissoes: sql.NVarChar(2000) },
     arrayFields: ["permissoes"],
     permissao: "permissoes",
     // v9.3 — "Pastor Distrital" e "Interventor Distrital" só o Pastor Presidente dá (a tela de Liderança reconhece os dois pelo nome): eles não se renomeiam, não
@@ -408,6 +409,22 @@ function coluna(campo) {
   return campo.charAt(0).toUpperCase() + campo.slice(1);
 }
 
+// O texto maior que o campo declarado (o mesmo tamanho da coluna) recebe uma recusa clara, em vez do erro do banco (01/12/2026).
+function textoMaiorQueOCampo(config, dados) {
+  for (const campo of Object.keys(config.campos)) {
+    let valor = dados[campo];
+    if (valor === undefined || valor === null) continue;
+    if (config.arrayFields && config.arrayFields.includes(campo) && Array.isArray(valor)) valor = valor.join(",");
+    const limite = config.campos[campo] && config.campos[campo].length;
+    if (typeof valor === "string" && Number.isInteger(limite) && limite > 0 && valor.length > limite) {
+      return campo === "permissoes"
+        ? `As permissões escolhidas passam do tamanho que o sistema guarda (${limite.toLocaleString("pt-BR")} letras). Tire alguma e salve de novo.`
+        : `O campo "${campo}" passa do tamanho permitido (${limite.toLocaleString("pt-BR")} letras).`;
+    }
+  }
+  return null;
+}
+
 function paraJson(config, linha) {
   const objeto = { [config.idField]: linha[config.chave] };
   for (const campo of Object.keys(config.campos)) {
@@ -515,6 +532,11 @@ module.exports = comConflito(async function (context, req) {
         context.res = { status: 409, body: { sucesso: false, mensagem: NOME_SEM_HOMONIMA[catalogoNome].mensagem } };
         return;
       }
+    }
+    const grandeDemais = textoMaiorQueOCampo(config, dados);
+    if (grandeDemais) {
+      context.res = { status: 400, body: { sucesso: false, mensagem: grandeDemais } };
+      return;
     }
     const recusa = config.conferirEscrita ? await config.conferirEscrita(pool, dados, idCorpo ? auth.idDeRota(idCorpo) : null) : null;
     if (recusa) {

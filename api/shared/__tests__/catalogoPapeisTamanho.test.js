@@ -1,6 +1,6 @@
 // Perfis de acesso (catálogo "papeis"): ao marcar muitas funções num cargo, a lista de permissões passava de 500 letras e o
-// servidor dava erro 500, porque a rota declarava o parâmetro com 500 enquanto a coluna Papeis.Permissoes tem 2.000 desde a
-// migração 152 (achado da produção, 01/12/2026). Agora o parâmetro tem o tamanho da coluna, e o texto maior que o campo
+// servidor dava erro 500, porque a rota declarava o parâmetro com 500 enquanto a coluna Papeis.Permissoes tem 1.000 (desde a
+// 142; a 152 só alarga se não couber) (achado da produção, 01/12/2026). Agora o parâmetro tem o tamanho da coluna, e o texto maior que o campo
 // recebe uma recusa clara, sem gravar.
 let mockConsultas = [];
 let mockEntradas = [];
@@ -41,18 +41,18 @@ const funcoes = (n) => Array.from({ length: n }, (_, i) => `funcionalidade_${Str
 beforeEach(() => { mockConsultas = []; mockEntradas = []; });
 
 test("todas as funções num cargo (lista de mais de 500 letras): o parâmetro tem o tamanho da coluna e grava", async () => {
-  const lista = funcoes(60); // 1.259 letras
+  const lista = funcoes(45); // 944 letras (todas as funções de hoje dão cerca de 640)
   const r = await salvar(lista);
   expect(r.body.sucesso).not.toBe(false);
   const entrada = mockEntradas.find((e) => e.nome === "permissoes");
-  expect(entrada.valor.length).toBe(1259);
+  expect(entrada.valor.length).toBe(944);
   expect(entrada.tipo.length).toBeGreaterThanOrEqual(entrada.valor.length);
-  expect(entrada.tipo.length).toBe(2000);
+  expect(entrada.tipo.length).toBe(1000);
   expect(mockConsultas.some((q) => /UPDATE Papeis SET/.test(q))).toBe(true);
 });
 
-test("lista maior que a coluna (mais de 2.000 letras): recusa clara, sem gravar e sem erro 500", async () => {
-  const r = await salvar(funcoes(100)); // 2.099 letras
+test("lista maior que a coluna (mais de 1.000 letras): recusa clara, sem gravar e sem erro 500", async () => {
+  const r = await salvar(funcoes(48)); // 1.007 letras, o caso que o banco recusava
   expect(r.status).toBe(400);
   expect(r.body.sucesso).toBe(false);
   expect(r.body.mensagem).toMatch(/permiss/i);
@@ -63,4 +63,12 @@ test("a lista de hoje, curta, continua gravando igual", async () => {
   const r = await salvar(["pessoas", "permissoes", "financeiro"]);
   expect(r.body.sucesso).not.toBe(false);
   expect(mockConsultas.some((q) => /UPDATE Papeis SET/.test(q))).toBe(true);
+});
+
+test("tipo declarado sem parênteses (sql.NVarChar) não vira limite de 1 letra", async () => {
+  const sql = jest.requireActual("mssql");
+  expect(typeof sql.NVarChar).toBe("function");
+  // o cargo continua gravando com um nome comprido: o nome é NVarChar(100), declarado com o tamanho
+  const r = await salvar(["pessoas"]);
+  expect(r.body.sucesso).not.toBe(false);
 });

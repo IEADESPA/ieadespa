@@ -13,7 +13,7 @@
   import Estado from "../../comum/Estado.svelte";
   import Campo from "../../comum/Campo.svelte";
   import Opcoes from "../../comum/Opcoes.svelte";
-  import { ir, escopo, lerContadores, textoEscopo } from "../estado.svelte";
+  import { ir, escopo, lerContadores, textoEscopo, presoNaCongregacao, nomeDaCongregacao } from "../estado.svelte";
   import { origemDe, ESTADO_CIVIL } from "../rotulos";
   import type { PaginaPreCadastros, PreCadastro } from "../tipos";
 
@@ -168,7 +168,7 @@
     <Cabecalho titulo="Esteira de cadastros" {sub}>
       {#snippet acoes()}
         <Botao tipo="linha" icone="mais" onclick={() => ir({ tela: "rapido" })}>Cadastro rápido</Botao>
-        {#if congs.length === 1 && congs[0]}<Escolha rotulo={congs[0].nome} icone="cadeado" estilo="trava" valor={null} opcoes={[]} onescolher={() => {}} />{/if}
+        {#if presoNaCongregacao() && congs.length === 1 && congs[0]}<Escolha rotulo={nomeDaCongregacao(congs[0].nome)} icone="cadeado" estilo="trava" valor={null} opcoes={[]} onescolher={() => {}} />{/if}
       {/snippet}
     </Cabecalho>
   {/if}

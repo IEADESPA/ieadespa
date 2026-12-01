@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 01/12/2026 12:13 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 01/12/2026 12:42 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Ensaio da importação — 05/12/2026
@@ -13,7 +13,7 @@ Situação: 0 de 1 tarefas feitas. Estimado: 8 h; real: 0 h.
 
 ## Membros na produção — 18/12/2026
 
-Situação: 3 de 10 tarefas feitas. Estimado: 48 h; real: 5,1 h.
+Situação: 3 de 12 tarefas feitas. Estimado: 49,8 h; real: 5,1 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -24,6 +24,8 @@ Situação: 3 de 10 tarefas feitas. Estimado: 48 h; real: 5,1 h.
 | [#94](https://github.com/IEADESPA/ieadespa/issues/94) | Treinamento: o manual curto e o POP da secretaria e da tesouraria da congregação | Should | 6 h | — | aberta |
 | [#95](https://github.com/IEADESPA/ieadespa/issues/95) | Azure: o alerta de orçamento no teto de R$ 450 | Should | 0,5 h | — | aberta |
 | [#99](https://github.com/IEADESPA/ieadespa/issues/99) | Rotas: duas rotas fixas atendidas pela função errada no Azure | Should | 2 h | — | aberta |
+| [#100](https://github.com/IEADESPA/ieadespa/issues/100) | Site: ligar o "Quero me cadastrar" no dia da importação | Should | 0,3 h | — | aberta |
+| [#101](https://github.com/IEADESPA/ieadespa/issues/101) | Site: o cabeçalho quebra a 1.366 px com o botão de cadastro ligado | Should | 1,5 h | — | aberta |
 | [#76](https://github.com/IEADESPA/ieadespa/issues/76) | Login parte 3: a correção apontada pelo portão de produção | Must | 3 h | 3,8 h | feita |
 | [#77](https://github.com/IEADESPA/ieadespa/issues/77) | Login parte 3: homologação e ida à produção por pull request | Must | 3 h | 0,6 h | feita |
 | [#96](https://github.com/IEADESPA/ieadespa/issues/96) | CI: o pull request para a main não pode migrar a produção nem publicar | Must | 1 h | 0,7 h | feita |

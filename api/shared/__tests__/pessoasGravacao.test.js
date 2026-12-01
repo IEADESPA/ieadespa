@@ -1062,6 +1062,23 @@ describe("a conferência de entrada vem antes de tudo o que depende da pessoa", 
     expect(gravacoes()).toHaveLength(0);
   });
 
+  test.each([
+    ["o CPF inválido", { cpf: "123" }], ["o nome da mãe acima do tamanho", { nomeMae: "a".repeat(151) }],
+    ["o nome do pai que não é texto", { nomePai: ["Pai"] }], ["a escolaridade fora da lista", { escolaridade: "QUALQUER" }]
+  ])("%s, com a admissão mudada: a mesma recusa para as três pessoas, sem ler a pessoa e sem gravar (v10.1b)", async (_rotulo, erro) => {
+    const respostas = [];
+    for (const [, extra] of PESSOAS) {
+      mockConsultas = [];
+      regrasDaFicha(fichaNoBanco(extra));
+      const r = await chamar("POST", { token: local(), corpo: corpoFicha({ dataAdmissao: "2015-01-02", ...erro }) });
+      expect(r.body.sucesso).toBe(false);
+      expect(leuAPessoa()).toBe(false);
+      expect(gravacoes()).toHaveLength(0);
+      respostas.push(JSON.stringify([r.status, r.body]));
+    }
+    expect(new Set(respostas).size).toBe(1);
+  });
+
   test("no limite de cada campo, grava como antes", async () => {
     mockCargo = null;   // sem cargo de liderança: o e-mail novo não passa pela regra do nível do cargo
     const r = await chamar("POST", { token: local(), corpo: corpoFicha({ nome: "a".repeat(200), telefone: "9".repeat(20), email: `${"a".repeat(138)}@exemplo.org`,

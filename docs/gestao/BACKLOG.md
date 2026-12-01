@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 01/12/2026 09:58 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 01/12/2026 10:48 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Ensaio da importação — 05/12/2026
@@ -13,15 +13,16 @@ Situação: 0 de 1 tarefas feitas. Estimado: 8 h; real: 0 h.
 
 ## Membros na produção — 18/12/2026
 
-Situação: 0 de 8 tarefas feitas. Estimado: 45 h; real: 1,5 h.
+Situação: 0 de 9 tarefas feitas. Estimado: 46 h; real: 1,8 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
-| [#76](https://github.com/IEADESPA/ieadespa/issues/76) | Login parte 3: a correção apontada pelo portão de produção | Must | 3 h | 1,5 h | aberta |
+| [#76](https://github.com/IEADESPA/ieadespa/issues/76) | Login parte 3: a correção apontada pelo portão de produção | Must | 3 h | 1,8 h | aberta |
 | [#77](https://github.com/IEADESPA/ieadespa/issues/77) | Login parte 3: homologação e ida à produção por pull request | Must | 3 h | — | aberta |
 | [#78](https://github.com/IEADESPA/ieadespa/issues/78) | Membros: a saída do rol com a carta (rodadas 29 e 31) | Must | 16 h | — | aberta |
 | [#89](https://github.com/IEADESPA/ieadespa/issues/89) | Banco: o teste de restauração até 13/12 e o RPO e o RTO escritos | Must | 2,5 h | — | aberta |
 | [#90](https://github.com/IEADESPA/ieadespa/issues/90) | Segurança: a conferência de acesso tabela por tabela do Membros e do Financeiro | Must | 4 h | — | aberta |
+| [#96](https://github.com/IEADESPA/ieadespa/issues/96) | CI: o pull request para a main não pode migrar a produção nem publicar | Must | 1 h | — | aberta |
 | [#80](https://github.com/IEADESPA/ieadespa/issues/80) | Membros: a revisão permanente dos blocos seguintes (juntar fichas, arrolamento, fichas) | Should | 10 h | — | aberta |
 | [#94](https://github.com/IEADESPA/ieadespa/issues/94) | Treinamento: o manual curto e o POP da secretaria e da tesouraria da congregação | Should | 6 h | — | aberta |
 | [#95](https://github.com/IEADESPA/ieadespa/issues/95) | Azure: o alerta de orçamento no teto de R$ 450 | Should | 0,5 h | — | aberta |

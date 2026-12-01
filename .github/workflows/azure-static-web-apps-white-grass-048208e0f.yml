@@ -52,7 +52,11 @@ jobs:
       # HOMOLOGAÇÃO (`ieadespa-homolog`, segredo AZURE_SQL_CONNECTION_STRING_HOMOLOG) — até aqui
       # todo PR migrava a produção, e o banco de homologação ficou com o esquema atrasado.
       # Push na main continua migrando a produção.
+      # 01/12/2026 (issue #96): desde a regra "código à produção só por pull request", o pull request de qualquer outro
+      # ramo para a main roda SÓ os testes: nem migra (antes, migrava a produção ao abrir, antes da cópia do banco e do
+      # merge) nem publica prévia. A produção migra e publica só no push da main, isto é, no merge.
       - name: Executar Migrações SQL
+        if: github.event_name == 'push' || startsWith(github.head_ref, 'homolog')
         working-directory: api
         env:
           SQL_CONNECTION_STRING: ${{ (github.event_name == 'pull_request' && startsWith(github.head_ref, 'homolog')) && secrets.AZURE_SQL_CONNECTION_STRING_HOMOLOG || secrets.AZURE_SQL_CONNECTION_STRING }}
@@ -65,6 +69,7 @@ jobs:
 
       - name: Build And Deploy
         id: builddeploy
+        if: github.event_name == 'push' || startsWith(github.head_ref, 'homolog')
         uses: Azure/static-web-apps-deploy@v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_WHITE_GRASS_048208E0F }}
@@ -95,7 +100,8 @@ jobs:
         run: node scripts/varrer-rotas.js "$ALVO"
 
   close_pull_request_job:
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    # Só o pull request do homolog tem prévia para fechar (issue #96).
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && startsWith(github.head_ref, 'homolog')
     runs-on: ubuntu-latest
     name: Close Pull Request Job
     steps:

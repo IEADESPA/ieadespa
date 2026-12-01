@@ -345,6 +345,8 @@ export interface AreaDigitais {
   readonly mes: string;
   readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly noMes: number; readonly paraLigar: number }[];
   readonly resumo: { readonly noMes: number; readonly paraLigar: number };
+  /** quantos Pix houve no mês na Igreja toda (o "raro", o mesmo número da lista da congregação) */
+  readonly noMesNaIgreja?: number;
 }
 /** a conferência da folha digitada ("livre · bloco 1.401") */
 export interface FolhaParaLigar { readonly folha: number; readonly livre: boolean; readonly bloco?: number; readonly mensagem?: string }

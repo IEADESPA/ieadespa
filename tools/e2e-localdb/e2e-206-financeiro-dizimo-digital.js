@@ -186,6 +186,9 @@ const ligarEm = (token, id, folha) => ({ handler: "finDizimoDigital", acao: "lig
   const vnA = r.body.congregacoes && r.body.congregacoes.find((c) => c.nome === "Vila Nova E2E"), ceA = r.body.congregacoes && r.body.congregacoes.find((c) => c.nome === "Central E2E");
   ok(r.status === 200 && r.body.congregacoes.length === 2 && vnA.noMes === 5 && vnA.paraLigar === 6 && ceA.noMes === 0 && ceA.paraLigar === 0 && r.body.resumo.paraLigar === 6,
     "a área acompanha as duas dela (a Beta não): Vila Nova com 6 esperando", r.body);
+  const naIgreja = Number(await escalar(`SELECT COUNT(*) FROM FinDizimosDigitais WHERE PixEm >= '${agora}' AND PixEm < '${R.mesSeguinte(agora)}' AND Situacao <> 'EXCLUIDO'`));
+  ok(r.body.noMesNaIgreja === naIgreja && naIgreja >= r.body.resumo.noMes, "a área diz quantos Pix houve no mês na Igreja toda (o \"raro\" do r22), só a contagem",
+    { tela: r.body.noMesNaIgreja, banco: naIgreja });
 
   console.log("== a conferência da folha ==");
   r = await GET(H, "folha", local, { folha: 70053 });

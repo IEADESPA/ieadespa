@@ -226,12 +226,13 @@ async function excluir(pool, usuario, { geral, dados, por, avisar = criarNotific
   return { sucesso: true, mensagem: "Pix excluído. O membro é avisado do motivo." };
 }
 
-// A área acompanha: de cada congregação do escopo, os Pix do mês e os que esperam a tesouraria.
+// A área acompanha: de cada congregação do escopo, os Pix do mês e os que esperam a tesouraria; e quantos Pix houve no mês na Igreja toda (o
+// "raro: 2 em novembro, na Igreja toda" do r22, o mesmo número da lista da congregação; só a contagem, sem nome nem valor).
 async function area(pool, usuario) {
   const hoje = hojeBrasilia(), agora = L.mesDe(hoje), seg = L.mesSeguinte(agora);
   const pedido = pool.request().input("agora", sql.Date, agora).input("seg", sql.Date, seg);
   const cond = await condicaoSqlEscopoCongregacao(pool, usuario, pedido, "c.CongregacaoId");
-  if (cond === "") return { sucesso: true, mes: agora, congregacoes: [], resumo: { noMes: 0, paraLigar: 0 } };
+  if (cond === "") return { sucesso: true, mes: agora, congregacoes: [], resumo: { noMes: 0, paraLigar: 0 }, noMesNaIgreja: 0 };
   const r = await pedido.query(`
     SELECT c.CongregacaoId, c.Nome, ISNULL(x.NoMes, 0) AS NoMes, ISNULL(x.ParaLigar, 0) AS ParaLigar
     FROM Congregacoes c
@@ -239,11 +240,14 @@ async function area(pool, usuario) {
                         SUM(CASE WHEN d.Situacao = 'INFORMADO' THEN 1 ELSE 0 END) AS ParaLigar
                  FROM FinDizimosDigitais d WHERE d.CongregacaoId = c.CongregacaoId) x
     WHERE c.Ativa = 1 ${cond ? "AND " + cond : ""}
-    ORDER BY c.Nome`);
-  const congregacoes = r.recordset.map((c) => ({ id: Number(c.CongregacaoId), nome: c.Nome, noMes: Number(c.NoMes), paraLigar: Number(c.ParaLigar) }));
+    ORDER BY c.Nome;
+    SELECT COUNT(*) AS n FROM FinDizimosDigitais WHERE PixEm >= @agora AND PixEm < @seg AND Situacao <> 'EXCLUIDO';`);
+  const [linhas, igreja] = r.recordsets;
+  const congregacoes = linhas.map((c) => ({ id: Number(c.CongregacaoId), nome: c.Nome, noMes: Number(c.NoMes), paraLigar: Number(c.ParaLigar) }));
   return {
     sucesso: true, mes: agora, congregacoes,
-    resumo: { noMes: congregacoes.reduce((s, c) => s + c.noMes, 0), paraLigar: congregacoes.reduce((s, c) => s + c.paraLigar, 0) }
+    resumo: { noMes: congregacoes.reduce((s, c) => s + c.noMes, 0), paraLigar: congregacoes.reduce((s, c) => s + c.paraLigar, 0) },
+    noMesNaIgreja: Number(igreja[0].n)
   };
 }
 

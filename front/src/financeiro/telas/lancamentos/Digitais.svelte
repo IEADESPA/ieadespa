@@ -56,8 +56,14 @@
   const mes = $derived(lista?.mes ?? area?.mes ?? "");
   const pix = $derived(digitais.find((d) => d.id === escolhido) ?? null);
   const folha = $derived(lerFolha(digitada));
-  /** a folha já reservada e ainda não lançada ("Ao lançar, a 70.097 já vem preenchida") */
-  const reservada = $derived(digitais.find((d) => d.situacao === "LIGADO" && !d.lancada && d.folha !== null) ?? null);
+  /**
+   * "Ao lançar, a 70.097 já vem preenchida (Helena Prado · dízimo · Pix · R$ 350,00)": a folha digitada e livre para o Pix escolhido (o r22) ou,
+   * sem ela, a folha já ligada e ainda não lançada
+   */
+  const reservada = $derived.by((): { folha: number | null; membro: string; valor: number } | null => {
+    if (pix && pix.situacao === "INFORMADO" && conferencia?.livre && folha) return { folha, membro: pix.membro, valor: pix.valor };
+    return digitais.find((d) => d.situacao === "LIGADO" && !d.lancada && d.folha !== null) ?? null;
+  });
   const blocosTxt = $derived.by(() => {
     const b = lista?.blocos ?? [];
     if (!b.length) return "A planilha";
@@ -66,7 +72,10 @@
   });
   const primeiroNome = $derived(pix ? pix.membro.split(" ")[0] : "");
   const raro = $derived.by(() => {
-    if (nivel === "area" && !congregacaoId) return area ? `raro: ${area.resumo.noMes} em ${nomeDoMes(area.mes)}, na área` : "";
+    if (nivel === "area" && !congregacaoId) {
+      if (!area) return "";
+      return area.noMesNaIgreja !== undefined ? `raro: ${area.noMesNaIgreja} em ${nomeDoMes(area.mes)}, na Igreja toda` : `raro: ${area.resumo.noMes} em ${nomeDoMes(area.mes)}, na área`;
+    }
     return lista && lista.noMesNaIgreja !== undefined && lista.mes ? `raro: ${lista.noMesNaIgreja} em ${nomeDoMes(lista.mes)}, na Igreja toda` : "";
   });
 

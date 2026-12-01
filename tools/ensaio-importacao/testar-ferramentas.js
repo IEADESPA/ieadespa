@@ -107,5 +107,66 @@ console.log("== as recusas ==");
   ok(/--colidir-com/.test(erro), "--colidir-com com menos de 5 matrículas: recusa (as que faltassem cairiam nas contas de teste 900001 a 900005)", erro);
 }
 
+console.log("== o roteiro do navegador (as partes sem navegador) ==");
+{
+  const rn = require("./roteiro-navegador");
+  const { lerHar, resumir } = require("./ler-har");
+  const H = rn.HOMOLOGACAO;
+  ok(!rn.conferirAlvo(`https://${H}/`).erro && rn.conferirAlvo(`https://${H}/`).base === `https://${H}`, "a homologação é aceita");
+  ok(!!rn.conferirAlvo("http://localhost:4280").local, "localhost é aceito");
+  for (const fora of [`http://${H}`, `https://${H}.exemplo.com`, `https://x${H}`, "https://exemplo.azurestaticapps.net", "lixo"]) {
+    ok(!!rn.conferirAlvo(fora).erro, `outro alvo é recusado: ${fora}`);
+  }
+  let erroOpcao = "";
+  try { rn.lerOpcoes(["--confirmar"]); } catch (e) { erroOpcao = e.message; }
+  ok(/--previa/.test(erroOpcao), "--confirmar sozinho é recusado (a prévia vem na mesma vez)", erroOpcao);
+  ok(rn.estadoVazio({ feita: false, emAndamento: false, importacao: null }), "o estado vazio");
+  ok(!rn.estadoVazio({ feita: false, emAndamento: false, importacao: { situacao: "PREVIA" } }) && !rn.estadoVazio({ feita: true }) && !rn.estadoVazio(null),
+    "com prévia guardada, feita ou sem resposta, não é vazio");
+
+  // a prévia da massa da homologação (sem banco, como acima) contra o gabarito do dia: tudo bate; um a mais de fora ou um aviso a menos, não
+  const fichasPorMatricula = new Map();
+  for (const m of COLIDIR) fichasPorMatricula.set(m, { nome: `Ficha da Massa Grande ${m}` });
+  for (let m = 900001; m <= MAIOR_HOMOLOGACAO; m++) fichasPorMatricula.set(m, { nome: `Conta de Teste ${m}` });
+  const r = previaSemBanco(homolog.texto, { fichasPorMatricula, maiorMatriculaSistema: MAIOR_HOMOLOGACAO });
+  const g = homolog.plantio.gabarito;
+  ok(rn.conferirPrevia(r, g).every((c) => c.ok), "a prévia da homologação bate com o gabarito", rn.conferirPrevia(r, g).filter((c) => !c.ok));
+  ok(rn.conferirPrevia({ ...r, possivelRepetida: r.possivelRepetida + 6 }, g).every((c) => c.ok), "repetidas a mais que o gabarito ainda batem (pelo menos)");
+  ok(!rn.conferirPrevia({ ...r, problemas: r.problemas + 1 }, g).every((c) => c.ok), "uma de fora a mais não bate");
+  ok(!rn.conferirPrevia({ ...r, avisosGerais: r.avisosGerais.slice(1) }, g).every((c) => c.ok), "um aviso geral a menos não bate");
+  ok(!rn.conferirPrevia({ ...r, primeiraMatriculaNova: 900062 }, g).every((c) => c.ok), "outro primeiro número novo não bate");
+
+  // o HAR dos eventos do protocolo: só a rota da importação, sem corpo nem cabeçalho, e o ler-har.js lê
+  const API = `https://${H}/api`;
+  const SEGREDO = "token-de-mentira-que-nao-pode-ir";
+  const cdp = [];
+  const pedido = (id, s, metodo, url, extra = {}) => cdp.push(["Network.requestWillBeSent", { requestId: id, wallTime: 1764939600 + s, timestamp: 1000 + s, request: { url, method: metodo, headers: { "x-auth-token": SEGREDO }, ...extra } }]);
+  const resposta = (id, status, espera) => cdp.push(["Network.responseReceived", { requestId: id, response: { status, headers: { a: SEGREDO }, timing: espera == null ? undefined : { sendEnd: 1, receiveHeadersEnd: 1 + espera } } }]);
+  const fim = (id, s, falhou) => cdp.push([falhou ? "Network.loadingFailed" : "Network.loadingFinished", { requestId: id, timestamp: 1000 + s }]);
+  pedido("L", 0, "POST", `${API}/auth/login`, { postData: JSON.stringify({ senha: SEGREDO }) }); resposta("L", 200, 50); fim("L", 0.1);
+  pedido("E", 1, "GET", `${API}/importacao-membros`); resposta("E", 200, 800); fim("E", 1.9);
+  cdp.push(["Network.requestWillBeSentExtraInfo", { requestId: "P", headers: { "Content-Length": "1234567", "x-auth-token": SEGREDO } }]);
+  pedido("P", 2, "POST", `${API}/importacao-membros/previa`); resposta("P", 200, 41000); fim("P", 44);
+  pedido("C1", 60, "POST", `${API}/importacao-membros/confirmar`, { postData: '{"importacaoId":7}' }); resposta("C1", 428, 120); fim("C1", 60.2);
+  pedido("C2", 63, "POST", `${API}/importacao-membros/confirmar`, { postData: '{"importacaoId":7}' }); resposta("C2", 200, 900); fim("C2", 64);
+  [12000, 31000, 9000].forEach((ms, i) => { const id = "T" + i; pedido(id, 70 + i * 40, "POST", `${API}/importacao-membros/lote`, { postData: '{"importacaoId":7}' }); resposta(id, 200, ms); fim(id, 70 + i * 40 + ms / 1000 + 0.1); });
+  pedido("T3", 200, "POST", `${API}/importacao-membros/lote`); resposta("T3", 200, null); fim("T3", 201);
+  pedido("T4", 210, "POST", `${API}/importacao-membros/lote`); fim("T4", 211, true);
+  const eventos = cdp.map(([metodo, p]) => ({ metodo, params: rn.enxugarEvento(metodo, p) })).filter((e) => e.params);
+  const textoEventos = JSON.stringify(eventos);
+  ok(!textoEventos.includes(SEGREDO) && !textoEventos.includes("auth/login"), "os eventos guardados não têm cabeçalho, corpo nem o login");
+  const har = rn.montarHar(eventos);
+  const texto = JSON.stringify(har);
+  ok(har.log.entries.length === 9 && !texto.includes(SEGREDO) && !texto.includes("postData"), "o HAR tem só os 9 pedidos da importação, sem corpo nem segredo", har.log.entries.length);
+  const pedidos = lerHar(texto);
+  const prev = pedidos.find((x) => x.acao === "previa");
+  ok(prev && prev.esperaMs === 41000 && prev.corpoPedidoBytes === 1234567 && prev.totalMs === 42000, "a prévia: a espera, o tamanho pelo Content-Length e o total", prev);
+  ok(igual(pedidos.filter((x) => x.acao === "confirmar").map((x) => x.status), [428, 200]), "o confirmar: o 428 e depois o 200");
+  const s = resumir(pedidos);
+  ok(s.lotes.quantos === 5 && s.lotes.comErro === 1 && s.lotes.maxMs === 31000 && s.lotes.acima30s === 1, "os lotes: 5, um caído, o maior 31 s, um acima de 30 s", s.lotes);
+  ok(pedidos.find((x) => x.acao === "lote" && x.inicio === new Date((1764939600 + 200) * 1000).toISOString()).esperaMs === 0, "o lote sem tempos do navegador fica com espera 0");
+  ok(s.previa.corpoPedidoBytes === 1234567 && s.duracaoTotalMin === 3.5, "o resumo: a prévia e a duração da prévia ao último lote", s);
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntudo ok");
 process.exitCode = falhas ? 1 : 0;

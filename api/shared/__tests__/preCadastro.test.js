@@ -224,9 +224,12 @@ describe("o formulário do site (PreCadastroSite)", () => {
       const t0 = Date.now();
       await chamar(hSite, { corpo: valido(), headers: h });
       expect(terminou).toBe(true);   // a resposta só saiu depois do processamento
+      // o prazo é a chegada da rota (o Date.now() da 1ª linha dela, que vem DEPOIS do t0 daqui) + 1.000 − 300: entre t0 + 700 e t0 + 700 + o atraso até a
+      // rota começar. Com a máquina carregada esse atraso passa de 1 ms (o teste antigo, com o teto de 700 cravado, falhava 1 vez em 3); 50 ms de margem ainda
+      // pegam a folga errada (250 ms dariam 750; 350 ms dariam 650)
       for (const ate of [ch.opcoesGravar.ate, ch.opcoesProcessar.ate]) {
-        expect(ate - t0).toBeGreaterThan(650);
-        expect(ate - t0).toBeLessThanOrEqual(700);
+        expect(ate - t0).toBeGreaterThanOrEqual(700);
+        expect(ate - t0).toBeLessThan(750);
       }
       expect(ch.opcoesProcessar.esperaMaxMs).toBeUndefined();
       expect(typeof limiteDaCongregacao).toBe("function");

@@ -18,7 +18,7 @@ const puppeteer = require(process.env.PUPPETEER_CORE || path.join(EQUIP, "node_m
 const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
 const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
-const { apiLancamentos } = require("./dados-lancamentos.js");
+const { apiLancamentos, apiMembro } = require("./dados-lancamentos.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
@@ -145,7 +145,9 @@ function rastreio(folha) {
 const PERFIS = {
   geral: { authToken: "tok-geral-simulado", authNome: "João da Silva", authPermissoes: JSON.stringify(modelo.permissoes), authMatricula: "700002", authNivel: "GLOBAL", authGeral: "1" },
   area: { authToken: "tok-local-simulado", authNome: "Marcos Paiva", authPermissoes: JSON.stringify(["financeiro"]), authMatricula: "700102", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
-  local: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" }
+  local: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  // o membro comum (a Helena Prado do desenho r22, de mentira): sem nenhuma permissão, só a página dele
+  membro: { authToken: "tok-membro-simulado", authNome: "Helena Prado", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" }
 };
 
 // a API simulada do Financeiro: cada página tem o seu estado (as folhas registradas) e a lista dos pedidos
@@ -273,16 +275,28 @@ async function abrir(nivel, disp, opcoes = {}) {
   page.on("pageerror", (e) => erros.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) erros.push(m.text()); });
   const api = apiFinanceiro(nivel, opcoes);
+  // o membro na Minha vida (os Meus dízimos): as leituras da página dele e a rota meu-dizimo-digital (dados-lancamentos.js, apiMembro)
+  const membro = nivel === "membro" ? apiMembro(opcoes) : null;
+  if (membro) api.membro = membro;
   await page.setRequestInterception(true);
   page.on("request", (req) => {
     const u = new URL(req.url());
-    if (!u.pathname.startsWith("/api/financeiro/")) { req.continue(); return; }
+    const doFinanceiro = u.pathname.startsWith("/api/financeiro/");
+    if (!doFinanceiro && !(membro && membro.atende(u.pathname))) { req.continue(); return; }
     let corpo = null;
     try { corpo = req.postData() ? JSON.parse(req.postData()) : null; } catch (_) { corpo = req.postData(); }
-    const r = api.responder(req.method(), u, corpo);
+    const r = doFinanceiro ? api.responder(req.method(), u, corpo) : membro.responder(req.method(), u, corpo);
     req.respond({ status: r.status || 200, contentType: "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(r.corpo) });
   });
   await page.evaluateOnNewDocument(instrumento, { modelo });
+  // outro relógio parado (opcoes.agora, em UTC), por cima do 04/10/2026 do instrumento: o do exemplo do desenho (os Meus dízimos: sexta 20/11)
+  if (opcoes.agora) {
+    await page.evaluateOnNewDocument((agora) => {
+      const fixo = Date.parse(agora), D = Date;
+      class Parado extends D { constructor(...a) { if (a.length) super(...a); else super(fixo); } static now() { return fixo; } }
+      window.Date = Parado;
+    }, opcoes.agora);
+  }
   await page.evaluateOnNewDocument((s) => {
     window.__xssChamado = 0;
     window.__xss = () => { window.__xssChamado++; };
@@ -291,7 +305,8 @@ async function abrir(nivel, disp, opcoes = {}) {
   }, PERFIS[nivel]);
   await page.goto(srv.url + "/index.html", { waitUntil: "load" });
   await calmo(page);
-  await page.evaluate(() => entrarModulo("financeiro"));
+  if (membro) await page.evaluate(() => irMinhaParteCasca("minhavida"));
+  else await page.evaluate(() => entrarModulo("financeiro"));
   await calmo(page);
   return { page, ctx, api, erros };
 }

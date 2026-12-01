@@ -225,4 +225,100 @@ module.exports = async function provarDizimos(f) {
   ok(!(await page.evaluate(() => !!document.querySelector("#financeiroRaiz .caixa-folha"))), "área: nada de ligar");
   await fechar(s, "área nos Dízimos por Pix");
 
+  // ================= o membro: os Meus dízimos na Minha vida (r22 do membro), sexta 20/11/2026, 15h30 =================
+  const M = "/api/meu-dizimo-digital/700501";
+  const AGORA = "2026-11-20T18:30:00Z";
+  const pedidosM = (api, metodo) => api.membro.estado.pedidos.filter((x) => x.caminho === M && x.metodo === metodo);
+  async function esperarM(api, metodo, antes, ms = 3000) {
+    const fim = Date.now() + ms;
+    while (Date.now() < fim) { if (pedidosM(api, metodo).length > antes) return pedidosM(api, metodo).slice(-1)[0]; await espera(50); }
+    return null;
+  }
+  const textoMembro = (page) => page.evaluate(() => (document.querySelector(".sv.minha") || document.body).innerText.replace(/\s+/g, " "));
+  async function clicarM(page, texto) {
+    const feito = await page.evaluate((texto) => {
+      const el = [...(document.querySelector(".sv.minha") || document.body).querySelectorAll("button")].find((b) => b.textContent.replace(/\s+/g, " ").trim() === texto && b.offsetParent !== null);
+      if (el) el.click();
+      return !!el;
+    }, texto);
+    await calmo(page);
+    return feito;
+  }
+  async function escrever(page, sel, txt) {
+    await page.evaluate((sel) => { const e = document.querySelector(sel); if (e) { e.focus(); e.select(); } }, sel);
+    await page.keyboard.press("Backspace");
+    if (txt) await page.keyboard.type(txt, { delay: 6 });
+  }
+  s = await abrir("membro", "notebook", { membroPix: "r22", agora: AGORA });
+  ({ page, api } = s);
+  let antesM = pedidosM(api, "GET").length;
+  ok(await clicarM(page, "Meus dízimos"), "membro: \"Meus dízimos\" no menu \"Minha ficha\"");
+  await esperarM(api, "GET", antesM);
+  await esperarSel(page, "#mdValor");
+  await calmo(page);
+  t = await textoMembro(page);
+  ok(t.includes("Meus dízimos Helena Prado · Vila Nova · o que você deu e os recibos"), "membro: o título e o subtítulo do r22", t.slice(0, 300));
+  ok(t.includes("O normal é entregar à tesouraria. Mesmo pelo Pix, a tesouraria de Vila Nova escreve o recibo de papel no bloco e você recebe o número dele aqui."), "membro: o aviso azul");
+  ok(t.includes("Informar um dízimo dado por Pix") && t.includes("a tesouraria escreve o recibo de papel") && t.includes("Valor") && t.includes("Dia e hora do Pix")
+    && t.includes("Para a conta Conta geral da Igreja (Pix pelo CNPJ)"), "membro: o formulário (valor, dia e hora, a conta do servidor)", t);
+  ok(!t.includes("Comprovante"), "membro: sem o comprovante (o servidor não guarda arquivo; para conferir)");
+  ok(t.includes("Os meus dízimos por Pix R$ 350,00 · qua 18/11, 21h12 Informado 2 Recibo de papel 3 Conferido no extrato R$ 350,00 · sáb 17/10, 09h30 Informado Recibo de papel 3 Conferido no extrato recibo nº 70.044 · bloco 1.400")
+    && t.includes("recibo nº 70.044 · bloco 1.400"), "membro: a lista com os 3 passos e o número do recibo de papel", t);
+  const forma = await page.evaluate(() => ({
+    quando: (document.querySelector("#mdQuando") || {}).value, cab: !!document.querySelector(".sv.minha .cab"), menu: !!document.querySelector(".sv.minha nav.sub"),
+    colunas: (() => { const a = [...document.querySelectorAll(".sv.minha h2, .sv.minha h3")].map((h) => [h.textContent.trim(), Math.round(h.getBoundingClientRect().left)]); return a; })()
+  }));
+  ok(forma.quando === "20/11, 15h30", "membro: o dia e a hora já vêm com agora (hora de Brasília)", forma.quando);
+  ok(!forma.cab && !forma.menu, "membro: a página cheia, sem o cabeçalho da pessoa e sem o menu da direita (como no r22)", forma);
+  const colF = forma.colunas.find((c) => c[0].startsWith("Informar")), colL = forma.colunas.find((c) => c[0].startsWith("Os meus"));
+  ok(colF && colL && colF[1] < colL[1], "membro: o formulário à esquerda e a lista à direita", forma.colunas);
+  // sem valor: não manda nada
+  let antesP3 = pedidosM(api, "POST").length;
+  await clicarM(page, "Informar à tesouraria");
+  t = await textoMembro(page);
+  ok(pedidosM(api, "POST").length === antesP3 && t.includes("Informe o valor do Pix."), "membro: sem o valor, não manda");
+  // o dia que não existe: não manda nada
+  await escrever(page, "#mdValor", "150,00");
+  await escrever(page, "#mdQuando", "31/11, 10h00");
+  await clicarM(page, "Informar à tesouraria");
+  t = await textoMembro(page);
+  ok(pedidosM(api, "POST").length === antesP3 && t.includes("Escreva o dia e a hora como 18/11, 21h12."), "membro: 31/11 não existe, não manda");
+  // o dia depois de hoje: o servidor recusa e a mensagem dele aparece
+  await escrever(page, "#mdQuando", "21/11 10:00");
+  await clicarM(page, "Informar à tesouraria");
+  let pm = await esperarM(api, "POST", antesP3);
+  await calmo(page);
+  t = await textoMembro(page);
+  ok(pm && JSON.stringify(pm.corpo) === JSON.stringify({ valor: "150,00", pixEm: "2026-11-21T10:00" }) && t.includes("O dia do Pix é depois de hoje: confira a data."),
+    "membro: \"21/11 10:00\" também vale; o dia depois de hoje volta com a mensagem do servidor", pm && pm.corpo);
+  // o Pix de hoje: informado, entra na lista no passo 1 e o formulário limpa
+  antesP3 = pedidosM(api, "POST").length;
+  await escrever(page, "#mdQuando", "20/11, 15h30");
+  await clicarM(page, "Informar à tesouraria");
+  pm = await esperarM(api, "POST", antesP3);
+  await calmo(page); await espera(300);
+  t = await textoMembro(page);
+  const depois = await page.evaluate(() => ({ valor: (document.querySelector("#mdValor") || {}).value, corpo: document.body.innerText.replace(/\s+/g, " ") }));
+  ok(pm && JSON.stringify(pm.corpo) === JSON.stringify({ valor: "150,00", pixEm: "2026-11-20T15:30" }), "membro: manda só o valor e o dia e a hora", pm && pm.corpo);
+  ok(t.includes("Os meus dízimos por Pix R$ 150,00 · sex 20/11, 15h30 Informado") && depois.valor === "" && !t.includes("depois de hoje"),
+    "membro: o Pix novo no alto da lista, no passo 1, e o valor limpo", [depois.valor, t.slice(0, 600)]);
+  ok(depois.corpo.includes("Informado à tesouraria de Vila Nova."), "membro: o aviso de que foi informado");
+  await fechar(s, "membro nos Meus dízimos");
+
+  // o celular: a pílula "Dízimos", a página cheia (sem as pílulas da ficha), a lista em cima e o Pix que a tesouraria não confirmou
+  s = await abrir("membro", "celular", { membroPix: "excluido", agora: AGORA });
+  ({ page, api } = s);
+  antesM = pedidosM(api, "GET").length;
+  ok(await clicarM(page, "Dízimos"), "membro celular: a pílula \"Dízimos\"");
+  await esperarM(api, "GET", antesM);
+  await esperarSel(page, "#mdValor");
+  await calmo(page);
+  t = await textoMembro(page);
+  ok(t.includes("O normal é entregar à tesouraria. Pelo Pix, a tesouraria também escreve o recibo de papel.") && !t.includes("Linha do tempo"), "membro celular: o aviso curto e sem as pílulas da ficha", t.slice(0, 300));
+  ok(t.indexOf("Os meus dízimos por Pix") >= 0 && t.indexOf("Os meus dízimos por Pix") < t.indexOf("Informar um dízimo dado por Pix"), "membro celular: a lista em cima, o formulário embaixo");
+  ok(t.includes("Informado 2 Recibo 3 Extrato") && t.includes("R$ 150,00 · seg 02/11, 08h10 Não confirmado pela tesouraria: no mesmo dia entregou em espécie"),
+    "membro celular: os passos curtos e o motivo do Pix não confirmado", t);
+  ok((await page.evaluate(() => document.body.innerText)).includes("Meus dízimos"), "membro celular: o título \"Meus dízimos\" no alto");
+  await fechar(s, "membro no celular");
+
 };

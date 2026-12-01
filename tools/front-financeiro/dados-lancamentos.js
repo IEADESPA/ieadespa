@@ -309,4 +309,50 @@ function apiLancamentos(nivel, opcoes = {}) {
   return { estado, responder };
 }
 
-module.exports = { apiLancamentos, MEMBROS, HOJE };
+/**
+ * O membro na Minha vida (os Meus dízimos, r22 do membro): a Helena Prado de mentira (matrícula 700501, Vila Nova), na sexta 20/11/2026 do
+ * desenho. As leituras da página dele (o mínimo para a Minha vida abrir) e a rota meu-dizimo-digital/{matricula}, com a regra de verdade do
+ * informe (finDizimoDigital.js, validarInforme). `opcoes.membroPix`: "r22" (o Pix de 18/11 esperando e o de outubro no recibo 70.044, como no
+ * desenho), "excluido" (mais um Pix que a tesouraria não confirmou) ou "vazio".
+ */
+const MEMBRO_R22 = { matricula: "700501", nome: "Helena Prado", congregacao: "Vila Nova", hoje: R22.hoje };
+function apiMembro(opcoes = {}) {
+  const m = MEMBRO_R22;
+  const base = opcoes.membroPix === "vazio" ? [] : [
+    { id: 51, valor: 35000, pixEm: "2026-11-18T21:12", situacao: "INFORMADO", folha: null, bloco: null, motivo: null },
+    { id: 50, valor: 35000, pixEm: "2026-10-17T09:30", situacao: "LIGADO", folha: 70044, bloco: 1400, motivo: null }
+  ];
+  if (opcoes.membroPix === "excluido") base.splice(1, 0, { id: 49, valor: 15000, pixEm: "2026-11-02T08:10", situacao: "EXCLUIDO", folha: null, bloco: null, motivo: "no mesmo dia entregou em espécie" });
+  const estado = { pedidos: [], digitais: base };
+  const ROTAS = ["/api/meu-dizimo-digital/", "/api/meus-dados/", "/api/minha-linha-do-tempo/", "/api/solicitacoes-edicao/", "/api/minha-transferencia/"];
+  const atende = (p) => ROTAS.some((r) => p.startsWith(r));
+  const responder = (metodo, u, corpo) => {
+    const p = u.pathname;
+    estado.pedidos.push({ metodo, caminho: p, corpo });
+    const mat = decodeURIComponent(p.slice(p.lastIndexOf("/") + 1));
+    // o exigirTitular do servidor: a matrícula da rota é a da sessão (o 403 é o mesmo para quem existe e quem não existe)
+    if (mat !== m.matricula) return { status: 403, corpo: { sucesso: false, mensagem: "Você só pode ver os seus próprios dados." } };
+    if (p.startsWith("/api/meu-dizimo-digital/")) {
+      if (metodo === "GET") {
+        return { corpo: { sucesso: true, conta: "Conta geral da Igreja (Pix pelo CNPJ)", congregacao: m.congregacao,
+          digitais: estado.digitais.map((d) => ({ ...d, passo: regraPix.passoDe(d.situacao) })) } };
+      }
+      if (metodo === "POST") {
+        const v = regraPix.validarInforme(corpo, m.hoje);
+        if (!v.ok) return { status: 422, corpo: { sucesso: false, mensagem: v.mensagem } };
+        const id = 60 + estado.digitais.length;
+        estado.digitais.push({ id, valor: v.valor, pixEm: v.pixEm.slice(0, 16), situacao: "INFORMADO", folha: null, bloco: null, motivo: null });
+        estado.digitais.sort((a, b) => b.pixEm.localeCompare(a.pixEm) || b.id - a.id);
+        return { status: 201, corpo: { sucesso: true, id, mensagem: `Informado à tesouraria de ${m.congregacao}. Ela escreve o recibo de papel e você recebe o número aqui.` } };
+      }
+      return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
+    }
+    if (p.startsWith("/api/meus-dados/")) return { corpo: { dados: { nome: m.nome }, campos: [] } };
+    if (p.startsWith("/api/minha-linha-do-tempo/")) return { corpo: { nome: m.nome, situacao: null, status: "ATIVO", congregacao: m.congregacao, dataAdmissao: null, vidaEspiritual: null, eventos: [] } };
+    if (p.startsWith("/api/solicitacoes-edicao/")) return { corpo: [] };
+    return { corpo: { congregacaoAtual: m.congregacao, pedidos: [], congregacoes: [] } };
+  };
+  return { estado, atende, responder };
+}
+
+module.exports = { apiLancamentos, apiMembro, MEMBROS, HOJE };

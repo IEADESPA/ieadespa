@@ -67,13 +67,13 @@ function planilha(estado, congregacao, podeLancar) {
   });
   delete tira.blocoId;
   // o dízimo digital (incremento 4): a lançada que veio do Pix leva a marca; as reservadas ainda sem valor vão em `ligadas`
-  const limpa = ({ blocoId, saidaId, ...l }) => (estado.pixLigado.has(l.folha) ? { ...l, pixLigado: true } : l);
-  const lancadas = new Set(estado.lancamentos.filter((x) => x.valor !== null).map((x) => x.folha));
+  const pix = digitaisDaPlanilha(estado, congregacao.id);
+  const limpa = ({ blocoId, saidaId, ...l }) => (pix.pixLigado.has(l.folha) ? { ...l, pixLigado: true } : l);
   return {
     sucesso: true, congregacao: { id: congregacao.id, nome: congregacao.nome, area: congregacao.area }, mes: MES, hoje: HOJE, podeLancar,
     lancavel: podeLancar, mandouAnterior: false, diaPadrao: HOJE, comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
     marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(estado.lancamentos, MES), tira,
-    paraLigar: estado.paraLigar, ligadas: estado.ligadas.filter((x) => !lancadas.has(x.folha))
+    paraLigar: pix.paraLigar, ligadas: pix.ligadas
   };
 }
 
@@ -93,25 +93,132 @@ function area() {
     resumo: { congregacoes: lista.length, lancaram: lista.filter((x) => x.folhasNoMes > 0).length, total: lista.reduce((s, x) => s + x.lancadoNoMes, 0), precisam: lista.filter((x) => x.precisa.length).length } };
 }
 
-/** os casos do dízimo digital (incremento 4, r22 e r24): a Helena Prado (de mentira) com o Pix ligado à 70.171, a próxima folha; a 70.162 da
- *  Lídia veio do Pix ligado (o chip); `paraLigar`: os Pix esperando a tesouraria (a trava) */
-const HELENA = { folha: 70171, membroId: 700501, membro: "Helena Prado", valor: 35000 };
+/** os casos do dízimo digital (incremento 4, r22 e r24), todos de mentira:
+ *  - "trava": o José Carvalho e o Marcos Antônio Reis esperando a tesouraria (2 Pix: a planilha não se salva); a Helena Prado ligada à 70.171 (a
+ *    próxima folha, vem preenchida); a 70.162 da Lídia veio do Pix ligado (o chip);
+ *  - "ligada": só a Helena ligada à 70.171 e a Lídia na 70.162 (sem trava);
+ *  - "r22": o exemplo do desenho r22 (sexta 20/11/2026, bloco 1.401, o último lançamento na 70.086): a Helena e o José esperando e o Pix de outubro
+ *    da Helena já no recibo 70.044 (os pares do r22). */
 const PIX = {
-  trava: { paraLigar: 2, ligadas: [HELENA], pixLigado: [70162] },
-  ligada: { paraLigar: 0, ligadas: [HELENA], pixLigado: [70162] }
+  trava: [
+    { id: 41, membroId: 700204, membro: "José Carvalho", valor: 22000, pixEm: "2026-12-01T07:50", situacao: "INFORMADO" },
+    { id: 42, membroId: 700233, membro: "Marcos Antônio Reis", valor: 15000, pixEm: "2026-12-02T08:10", situacao: "INFORMADO" },
+    { id: 40, membroId: 700501, membro: "Helena Prado", valor: 35000, pixEm: "2026-11-30T21:12", situacao: "LIGADO", folha: 70171, bloco: 1403 },
+    { id: 39, membroId: 700276, membro: "Lídia Martins", valor: 28000, pixEm: "2026-11-29T10:20", situacao: "LIGADO", folha: 70162, bloco: 1403 }
+  ],
+  ligada: [
+    { id: 40, membroId: 700501, membro: "Helena Prado", valor: 35000, pixEm: "2026-11-30T21:12", situacao: "LIGADO", folha: 70171, bloco: 1403 },
+    { id: 39, membroId: 700276, membro: "Lídia Martins", valor: 28000, pixEm: "2026-11-29T10:20", situacao: "LIGADO", folha: 70162, bloco: 1403 }
+  ],
+  r22: [
+    { id: 51, membroId: 700501, membro: "Helena Prado", valor: 35000, pixEm: "2026-11-18T21:12", situacao: "INFORMADO" },
+    { id: 52, membroId: 700204, membro: "José Carvalho", valor: 22000, pixEm: "2026-11-19T07:50", situacao: "INFORMADO" },
+    { id: 50, membroId: 700501, membro: "Helena Prado", valor: 35000, pixEm: "2026-10-17T09:30", situacao: "LIGADO", folha: 70044, bloco: 1400, lancada: true }
+  ]
 };
+// o bloco do exemplo r22 (1.401: 70.051 a 70.100; o último lançamento na 70.086, terça 17/11)
+const R22 = { hoje: "2026-11-20", mes: "2026-11-01", bloco: 1401, de: 70051, ate: 70100, ultimo: { folha: 70086, dia: "2026-11-17" } };
+
+/** o que a planilha mostra do dízimo digital: os Pix esperando, as folhas reservadas ainda não lançadas e as lançadas que vieram do Pix */
+function digitaisDaPlanilha(estado, congregacaoId) {
+  const lancadas = new Set(estado.lancamentos.filter((x) => x.valor !== null).map((x) => x.folha));
+  const daqui = estado.digitais.filter((d) => congregacaoId === 2);
+  return {
+    paraLigar: daqui.filter((d) => d.situacao === "INFORMADO").length,
+    ligadas: daqui.filter((d) => d.situacao === "LIGADO" && d.folha >= FAIXA.de && d.folha <= FAIXA.ate && !lancadas.has(d.folha))
+      .map((d) => ({ folha: d.folha, membroId: d.membroId, membro: d.membro, valor: d.valor })).sort((a, b) => a.folha - b.folha),
+    pixLigado: new Set(daqui.filter((d) => d.situacao === "LIGADO" && lancadas.has(d.folha)).map((d) => d.folha))
+  };
+}
+
+/** a API de financeiro/dizimo-digital (FinDizimoDigital), com a regra pura de verdade (finDizimoDigital.js) */
+function responderDigital(estado, nivel, metodo, u, corpo) {
+  const p = u.pathname, q = u.searchParams;
+  const r22 = estado.casoPix === "r22";
+  const geral = nivel === "geral", podeLigar = nivel !== "area";
+  const lancadas = new Set(estado.lancamentos.filter((x) => x.valor !== null).map((x) => x.folha));
+  const ehLancada = (folha) => (r22 ? folha <= R22.ultimo.folha || folha === 70044 : lancadas.has(folha));
+  const faixa = r22 ? { de: R22.de, ate: R22.ate, bloco: R22.bloco } : { de: FAIXA.de, ate: FAIXA.ate, bloco: 1403 };
+  const congregacaoDe = (v) => {
+    const id = v ? Number(v) : nivel === "local" ? 2 : null;
+    if (id === null) return null;
+    const c = CONGREGACOES.find((x) => x.id === id);
+    if (!c || (nivel === "local" && id !== 2) || (nivel === "area" && c.area !== "Área 2")) return false;
+    return c;
+  };
+  const conferir = (folha, c) => {
+    const n = milhar(folha);
+    if (folha < faixa.de || folha > faixa.ate) return { ok: false, mensagem: `A folha ${n} não é de um bloco em uso por ${c.nome}.` };
+    if (ehLancada(folha)) return { ok: false, mensagem: `A folha ${n} já está lançada: confira no papel a próxima folha em branco.` };
+    if (!r22 && estado.excecoes.some((x) => x.folha === folha)) return { ok: false, mensagem: `A folha ${n} está marcada como arrancada: escolha outra folha em branco.` };
+    if (estado.digitais.some((d) => d.folha === folha)) return { ok: false, mensagem: `A folha ${n} já está ligada a outro dízimo por Pix.` };
+    return { ok: true, bloco: faixa.bloco };
+  };
+  if (p === "/api/financeiro/dizimo-digital" && metodo === "GET") {
+    const c = congregacaoDe(q.get("congregacaoId"));
+    if (c === false) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
+    if (!c) return { corpo: { sucesso: true, congregacao: null, podeLigar } };
+    const daqui = c.id === 2 ? estado.digitais : [];
+    const ordem = [...daqui].sort((a, b) => (a.situacao === "INFORMADO" ? 0 : 1) - (b.situacao === "INFORMADO" ? 0 : 1)
+      || (a.situacao === "INFORMADO" ? a.pixEm.localeCompare(b.pixEm) : b.pixEm.localeCompare(a.pixEm)));
+    const ultimo = r22 ? R22.ultimo : (() => { const l = estado.lancamentos.filter((x) => x.valor !== null).sort((a, b) => b.folha - a.folha)[0]; return l ? { folha: l.folha, dia: l.dia } : null; })();
+    return { corpo: { sucesso: true, congregacao: { id: c.id, nome: c.nome, area: c.area }, podeLigar, mes: r22 ? R22.mes : MES, hoje: r22 ? R22.hoje : HOJE,
+      paraLigar: daqui.filter((d) => d.situacao === "INFORMADO").length, ultimoLancamento: c.id === 2 ? ultimo : null, blocos: c.id === 2 ? [faixa.bloco] : [],
+      noMesNaIgreja: r22 ? 2 : estado.digitais.filter((d) => d.pixEm >= MES && d.situacao !== "EXCLUIDO").length,
+      digitais: ordem.map((d) => ({ id: d.id, membro: d.membro, valor: d.valor, pixEm: d.pixEm, situacao: d.situacao, passo: regraPix.passoDe(d.situacao),
+        folha: d.folha ?? null, bloco: d.bloco ?? null, lancada: d.folha ? ehLancada(d.folha) : false, pelaGeral: !!d.pelaGeral, motivo: d.motivo ?? null })) } };
+  }
+  if (p === "/api/financeiro/dizimo-digital/area" && metodo === "GET") {
+    const daArea = CONGREGACOES.filter((c) => c.area === "Área 2");
+    const mes = r22 ? R22.mes : MES;
+    const congregacoes = daArea.map((c) => { const d = c.id === 2 ? estado.digitais : []; return { id: c.id, nome: c.nome,
+      noMes: d.filter((x) => x.pixEm >= mes && x.situacao !== "EXCLUIDO").length, paraLigar: d.filter((x) => x.situacao === "INFORMADO").length }; })
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    return { corpo: { sucesso: true, mes, congregacoes, resumo: { noMes: congregacoes.reduce((s2, c) => s2 + c.noMes, 0), paraLigar: congregacoes.reduce((s2, c) => s2 + c.paraLigar, 0) } } };
+  }
+  const SO = "Quem liga o dízimo por Pix é a congregação ou a Tesouraria Geral por ela; a área acompanha.";
+  if (p === "/api/financeiro/dizimo-digital/folha" && metodo === "GET") {
+    if (!podeLigar) return { status: 403, corpo: { sucesso: false, mensagem: SO } };
+    const c = congregacaoDe(q.get("congregacaoId"));
+    if (!c) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
+    const f = regraPix.folhaParaLigar(Number(q.get("folha")));
+    if (!f) return { status: 422, corpo: { sucesso: false, mensagem: "Digite o número da folha do recibo de papel." } };
+    const x = conferir(f, c);
+    return { corpo: x.ok ? { sucesso: true, folha: f, livre: true, bloco: x.bloco } : { sucesso: true, folha: f, livre: false, mensagem: x.mensagem } };
+  }
+  if ((p === "/api/financeiro/dizimo-digital/ligar" || p === "/api/financeiro/dizimo-digital/excluir") && metodo === "POST") {
+    if (!podeLigar) return { status: 403, corpo: { sucesso: false, mensagem: SO } };
+    estado.pedidosPix.push({ acao: p.slice(p.lastIndexOf("/") + 1), corpo });
+    const d = estado.digitais.find((x) => x.id === corpo.id);
+    if (!d) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
+    if (d.situacao !== "INFORMADO") return { status: 409, corpo: { sucesso: false, mensagem: d.situacao === "LIGADO" ? `Este Pix já foi ligado à folha ${milhar(d.folha)}.` : "Este Pix já foi excluído." } };
+    if (p.endsWith("/excluir")) {
+      const v = regraPix.validarExclusao(corpo);
+      if (!v.ok) return { status: 422, corpo: { sucesso: false, mensagem: v.mensagem } };
+      Object.assign(d, { situacao: "EXCLUIDO", motivo: v.motivo });
+      return { corpo: { sucesso: true, mensagem: "Pix excluído. O membro é avisado do motivo." } };
+    }
+    const f = regraPix.folhaParaLigar(corpo.folha);
+    if (!f) return { status: 422, corpo: { sucesso: false, mensagem: "Digite o número da folha do recibo de papel." } };
+    const x = conferir(f, CONGREGACOES.find((c) => c.id === 2));
+    if (!x.ok) return { status: 422, corpo: { sucesso: false, mensagem: x.mensagem, folha: f } };
+    Object.assign(d, { situacao: "LIGADO", folha: f, bloco: x.bloco, pelaGeral: geral });
+    return { corpo: { sucesso: true, mensagem: `Pix ligado à folha ${milhar(f)}: ao lançar, ela vem preenchida.`, folha: f, bloco: x.bloco } };
+  }
+  return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
+}
 
 /**
- * A API de financeiro/lancamentos para uma página: `nivel` (geral, area, local), `opcoes` ({ pix: "trava" | "ligada" }). Devolve { estado,
- * responder }: responder(metodo, URL, corpo) → { status?, corpo } ou null (não é desta rota).
+ * A API de financeiro/lancamentos e de financeiro/dizimo-digital para uma página: `nivel` (geral, area, local), `opcoes` ({ pix: "trava" | "ligada" |
+ * "r22" }). Devolve { estado, responder }: responder(metodo, URL, corpo) → { status?, corpo } ou null (não é destas rotas).
  */
 function apiLancamentos(nivel, opcoes = {}) {
-  const pix = PIX[opcoes.pix] || { paraLigar: 0, ligadas: [], pixLigado: [] };
-  const estado = { lancamentos: lancamentosIniciais(), excecoes: EXCECOES.map((x) => ({ ...x })), correcoes: {}, salvos: [],
-    paraLigar: pix.paraLigar, ligadas: pix.ligadas.map((x) => ({ ...x })), pixLigado: new Set(pix.pixLigado) };
+  const estado = { lancamentos: lancamentosIniciais(), excecoes: EXCECOES.map((x) => ({ ...x })), correcoes: {}, salvos: [], pedidosPix: [],
+    casoPix: opcoes.pix || null, digitais: (PIX[opcoes.pix] || []).map((x) => ({ ...x })) };
   const lanca = nivel !== "area";
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
+    if (p.startsWith("/api/financeiro/dizimo-digital")) return responderDigital(estado, nivel, metodo, u, corpo);
     if (!p.startsWith("/api/financeiro/lancamentos")) return null;
     if (p === "/api/financeiro/lancamentos/congregacoes" && metodo === "GET") {
       const lista = nivel === "geral" ? CONGREGACOES : nivel === "area" ? CONGREGACOES.filter((c) => c.area === "Área 2") : CONGREGACOES.filter((c) => c.id === 2);
@@ -149,10 +256,12 @@ function apiLancamentos(nivel, opcoes = {}) {
       estado.salvos.push(corpo);
       const d = regra.diaDoLancamento(corpo.dia, HOJE, false);
       if (!d.ok) return { status: 422, corpo: { sucesso: false, mensagem: d.mensagem } };
-      if (estado.paraLigar) {
-        return { status: 422, corpo: { sucesso: false, paraLigar: estado.paraLigar,
-          mensagem: `Há ${estado.paraLigar} dízimos por Pix para ligar: ligue cada um à folha do recibo de papel (ou exclua com o motivo) antes de salvar.` } };
+      const pl = digitaisDaPlanilha(estado, 2).paraLigar;
+      if (pl) {
+        return { status: 422, corpo: { sucesso: false, paraLigar: pl,
+          mensagem: `${pl === 1 ? "Há 1 dízimo por Pix para ligar" : `Há ${pl} dízimos por Pix para ligar`}: ligue cada um à folha do recibo de papel (ou exclua com o motivo) antes de salvar.` } };
       }
+      const ligadas = digitaisDaPlanilha(estado, 2).ligadas;
       const linhas = [...corpo.linhas].sort((a, b) => a.folha - b.folha);
       const novos = [], marcas = [];
       for (const l of linhas) {
@@ -165,14 +274,13 @@ function apiLancamentos(nivel, opcoes = {}) {
           marcas.push({ folha: l.folha, destino: v.excecao.destino, observacao: v.excecao.observacao, dia: HOJE });
           continue;
         }
-        const doPix = estado.ligadas.find((x) => x.folha === l.folha);
+        const doPix = ligadas.find((x) => x.folha === l.folha);
         const v = doPix ? regraPix.linhaDaFolhaLigada(l, doPix, { preencher: !!existente }) : regra.validarLinha(l, { preencher: !!existente });
         if (!v.ok) return { status: 422, corpo: { sucesso: false, mensagem: v.mensagem, folha: l.folha } };
         novos.push({ ...v.linha, existente, doPix: !!doPix });
       }
       for (const n of novos) {
-        const membro = n.membroId ? (nomeDo(n.membroId) || (estado.ligadas.find((x) => x.membroId === n.membroId) || {}).membro || null) : null;
-        if (n.doPix && n.valor !== null) estado.pixLigado.add(n.folha);
+        const membro = n.membroId ? (nomeDo(n.membroId) || (ligadas.find((x) => x.membroId === n.membroId) || {}).membro || null) : null;
         if (n.existente) Object.assign(n.existente, { tipo: n.tipo, forma: n.forma, valor: n.valor, voluntaria: n.voluntaria, membroId: n.membroId, membro, nome: n.nome });
         else estado.lancamentos.push(lanc(n.folha, d.dia, n.referente, regra.mesSoma(d.dia, n.referente), n.tipo, n.forma, n.valor,
           { voluntaria: n.voluntaria, membroId: n.membroId, membro, nome: n.nome, pelaGeral: nivel === "geral" }));

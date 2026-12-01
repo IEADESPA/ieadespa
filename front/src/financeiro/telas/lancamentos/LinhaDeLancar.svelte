@@ -5,12 +5,15 @@
      - Celular: o cartão amarelo com a folha, o valor e quem deu; o tipo e a forma se escolhem em botões no próprio cartão (o desenho só mostra o
        cartão já escolhido, "Dízimo · Espécie": a escolha fica explícita, nada vem marcado sozinho).
      - Sem "marcada em novembro" (a resposta 5 de 26/11/2026): nada sob a folha, o 6º passo travado diz só o mês.
-     - A folha que não foi usada (cancelada, arrancada, inexistente) também se marca aqui, com o motivo: "Folha não usada" abre as três. -->
+     - A folha que não foi usada (cancelada, arrancada, inexistente) também se marca aqui, com o motivo: "Folha não usada" abre as três.
+     - O dízimo digital (incremento 4): a folha reservada para um Pix vem preenchida (o nome com o chip "Pix ligado", Dízimo, Pix e o valor); só o
+       "Referente a" se escolhe na folha nova. Com Pix esperando, "Lançar: ligue antes" (desligado). -->
 <script lang="ts">
   import Icone from "../../../comum/Icone.svelte";
   import type { FormaLancamento, LinhaPlanilha, PlanilhaMes, TipoLancamento } from "../../tipos";
-  import { MARCAS_DA_PLANILHA, NOME_FORMA, NOME_MARCA, NOME_TIPO, ehMarca, folhaTxt, nomeDoMes, NomeDoMes, reais, soValor, type MarcaDaPlanilha, type Rascunho } from "../../lancamentos";
+  import { MARCAS_DA_PLANILHA, NOME_FORMA, NOME_MARCA, NOME_TIPO, ehMarca, emReais, folhaTxt, nomeDoMes, NomeDoMes, reais, soValor, type MarcaDaPlanilha, type Rascunho } from "../../lancamentos";
   import QuemDeu from "./QuemDeu.svelte";
+  import PixLigado from "./PixLigado.svelte";
 
   interface Props {
     celular: boolean;
@@ -18,13 +21,15 @@
     /** a folha de agora (null: nada a lançar, o mês só se consulta) */
     r: Rascunho | null;
     lancavel: boolean;
+    /** há dízimos por Pix esperando: nada se lança antes de ligar */
+    travado?: boolean;
     gravando: boolean;
     erro: string;
     mesSeguinte: string;
     onmudar: (patch: Partial<Rascunho>) => void;
     onlancar: () => void;
   }
-  let { celular, planilha, r, lancavel, gravando, erro, mesSeguinte, onmudar, onlancar }: Props = $props();
+  let { celular, planilha, r, lancavel, travado = false, gravando, erro, mesSeguinte, onmudar, onlancar }: Props = $props();
 
   const TIPOS: readonly { readonly chave: TipoLancamento; readonly tecla: string }[] = [
     { chave: "DIZIMO", tecla: "D" }, { chave: "OFERTA_CULTO", tecla: "C" }, { chave: "OFERTA_VOLUNTARIA", tecla: "V" }
@@ -58,9 +63,9 @@
     if (!r || !lancavel || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     const alvo = e.target as HTMLElement;
     const texto = alvo.tagName === "INPUT" && !alvo.classList.contains("valor");
-    if (e.key === "Enter") { if (alvo.tagName !== "BUTTON") { e.preventDefault(); onlancar(); } return; }
+    if (e.key === "Enter") { if (alvo.tagName !== "BUTTON" && !travado) { e.preventDefault(); onlancar(); } return; }
     const t = TECLA[e.key.toLowerCase()];
-    if (t && !texto && !marca && !posterior) { e.preventDefault(); if (t.tipo) tipo(t.tipo as TipoLancamento); else onmudar(t); }
+    if (t && !texto && !marca && !posterior && !r.pix) { e.preventDefault(); if (t.tipo) tipo(t.tipo as TipoLancamento); else onmudar(t); }
   }
 </script>
 
@@ -122,6 +127,18 @@
   {/if}
 {/snippet}
 
+{#snippet botaoLancar(largo: boolean, rotulo: string)}
+  {#if travado}<button type="button" class="ouro desl" class:largo disabled><Icone nome="cadeado" tam={15} traco={2.2} />Lançar: ligue antes</button>
+  {:else}<button type="button" class="ouro" class:largo disabled={gravando} aria-busy={gravando} onclick={onlancar}><Icone nome="check" tam={largo ? 17 : 18} traco={largo ? 2.4 : 2.2} />{rotulo}</button>{/if}
+{/snippet}
+
+{#snippet folhaDoPix(grande: boolean)}
+  {#if r?.pix}
+    {#if posterior}<span class="sem" class:grande>sem nome e sem valor · o Pix preenche em {nomeDoMes(mesSeguinte)}</span>
+    {:else}<span class="pix-dados" class:grande><span class="l1"><strong>{r.pix.membro}</strong><PixLigado /></span><span class="l2">Dízimo · Pix · {emReais(r.pix.valor)} · nome e valor vieram do Pix</span></span>{/if}
+  {/if}
+{/snippet}
+
 {#snippet tarja(l: LinhaPlanilha, curto: boolean)}
   {#if l.situacao === "anterior"}<span class="ref ant"><Icone nome="voltar" tam={12} traco={2.4} />referente ao mês anterior</span>
   {:else}<span class="ref pos"><Icone nome="seta" tam={12} traco={2.4} />{curto ? "mês posterior" : "referente ao mês posterior"}</span>{/if}
@@ -133,13 +150,17 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="cartao" onkeydown={teclas}>
       <div class="cab-cartao">Folha <strong>{folhaTxt(r.folha)}</strong>{#if marca}<span class="chip">{NOME_MARCA[String(r.tipo).toUpperCase()]}</span>{/if}</div>
-      <div class="grupo"><span class="rot">Valor<span class="obrig">*</span></span>{@render campoValorSnip(true)}</div>
-      <div class="grupo"><span class="rot">Tipo</span>{@render botoesTipo()}</div>
-      {#if !marca && !posterior}<div class="grupo"><span class="rot">Forma</span>{@render botoesForma()}</div>{/if}
-      <div class="grupo"><span class="rot">{marca ? "Motivo" : "Quem deu"}<span class="obrig">*</span></span>{@render quemOuMotivo(true)}</div>
+      {#if r.pix}
+        <div class="grupo"><span class="rot">Quem deu</span>{@render folhaDoPix(true)}</div>
+      {:else}
+        <div class="grupo"><span class="rot">Valor<span class="obrig">*</span></span>{@render campoValorSnip(true)}</div>
+        <div class="grupo"><span class="rot">Tipo</span>{@render botoesTipo()}</div>
+        {#if !marca && !posterior}<div class="grupo"><span class="rot">Forma</span>{@render botoesForma()}</div>{/if}
+        <div class="grupo"><span class="rot">{marca ? "Motivo" : "Quem deu"}<span class="obrig">*</span></span>{@render quemOuMotivo(true)}</div>
+      {/if}
       {#if r.como === "nova" && !marca}<div class="grupo"><span class="rot">Referente a</span>{@render pilulasReferente(32, true)}</div>{/if}
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
-      <button type="button" class="ouro largo" disabled={gravando} aria-busy={gravando} onclick={onlancar}><Icone nome="check" tam={17} traco={2.4} />{marca ? `Marcar a ${folhaTxt(r.folha)}` : `Lançar a ${folhaTxt(r.folha)}`}</button>
+      {@render botaoLancar(true, marca ? `Marcar a ${folhaTxt(r.folha)}` : `Lançar a ${folhaTxt(r.folha)}`)}
     </div>
   {/if}
   {#if outrasCel.length}
@@ -149,7 +170,7 @@
           <div class="txt">
             {#if l.situacao === "lancada"}
               <strong>{folhaTxt(l.folha)} · {l.membro ?? l.nome ?? (l.tipo === "OFERTA_CULTO" ? "Oferta de culto (sem nome)" : "—")}</strong>
-              <span>{l.tipo ? NOME_TIPO[l.tipo] : "—"}{l.voluntaria ? " + voluntária" : ""} · {l.forma ? NOME_FORMA[l.forma] : "—"}</span>
+              <span>{#if l.pixLigado}Pix ligado: nome e valor vieram sozinhos{:else}{l.tipo ? NOME_TIPO[l.tipo] : "—"}{l.voluntaria ? " + voluntária" : ""} · {l.forma ? NOME_FORMA[l.forma] : "—"}{/if}</span>
             {:else if l.situacao === "excecao"}
               <strong>{folhaTxt(l.folha)} <span class="chip">{NOME_MARCA[l.destino ?? ""] ?? "Marcada"}</span></strong><span>{l.observacao ?? ""}</span>
             {:else if l.situacao === "anterior" || l.situacao === "posterior" || l.situacao === "depois"}
@@ -176,6 +197,17 @@
   {#if r && lancavel}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="comp" onkeydown={teclas}>
+      {#if r.pix}
+      <div class="fila">
+        <div class="grupo l150"><span class="rot">Folha (sozinha)</span><span class="sozinha"><strong>{folhaTxt(r.folha)}</strong></span></div>
+        <div class="grupo quem"><span class="rot">Quem deu <span class="nota-rot">· veio do Pix ligado</span></span>{@render folhaDoPix(true)}</div>
+        <div class="grupo ref6"><span class="rot">6. Referente a</span>
+          {#if r.como === "preencher"}<span class="travado"><Icone nome="cadeado" tam={13} traco={2} />{nomeDoMes(planilha.mes)}</span>
+          {:else}{@render pilulasReferente(34, true)}{/if}
+        </div>
+        {@render botaoLancar(false, "Lançar (Enter)")}
+      </div>
+      {:else}
       <div class="fila">
         <div class="grupo l150"><span class="rot">Folha (sozinha)</span><span class="sozinha"><strong>{folhaTxt(r.folha)}</strong></span></div>
         <div class="grupo l150"><span class="rot">1. Valor<span class="obrig">*</span></span>{@render campoValorSnip(false)}</div>
@@ -194,8 +226,9 @@
           {#if r.como === "preencher" || marca}<span class="travado"><Icone nome="cadeado" tam={13} traco={2} />{marca ? "—" : nomeDoMes(planilha.mes)}</span>
           {:else}{@render pilulasReferente(34, true)}{/if}
         </div>
-        <button type="button" class="ouro" disabled={gravando} aria-busy={gravando} onclick={onlancar}><Icone nome="check" tam={18} traco={2.2} />{marca ? "Marcar (Enter)" : "Lançar (Enter)"}</button>
+        {@render botaoLancar(false, marca ? "Marcar (Enter)" : "Lançar (Enter)")}
       </div>
+      {/if}
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
     </div>
   {/if}
@@ -207,7 +240,7 @@
       <div class="grade item" class:ant={l.situacao === "anterior"} class:pos={l.situacao === "posterior" || l.situacao === "depois"}>
         <span class="n">{folhaTxt(l.folha)}</span>
         {#if l.situacao === "lancada"}
-          <span class="nome">{l.membro ?? l.nome ?? (l.tipo === "OFERTA_CULTO" ? "Oferta de culto (sem nome)" : "—")}</span>
+          <span class="nome">{l.membro ?? l.nome ?? (l.tipo === "OFERTA_CULTO" ? "Oferta de culto (sem nome)" : "—")}{#if l.pixLigado}<PixLigado />{/if}</span>
           <span class="corta">{l.tipo ? (l.voluntaria ? "Dízimo + voluntária" : NOME_TIPO[l.tipo]) : "—"} · {l.forma ? NOME_FORMA[l.forma] : "—"}</span>
           <span class="tra">—</span>
           <span class="dir v">{reais(l.valor)}{#if l.voluntaria}<span class="vol">{" + "}{reais(l.voluntaria)}</span>{/if}</span>
@@ -265,6 +298,15 @@
     height: 42px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     font-size: 14px; font-weight: 700; white-space: nowrap; flex: none;
   }
+  /* "Lançar: ligue antes" (o r22Desligado): o cinza com o cadeado, desligado */
+  .ouro.desl, .ouro.desl:disabled { background: #E8ECF2; color: var(--sv-suave); opacity: 1; }
+  :global(html[data-tema="escuro"]) .ouro.desl { background: #1A3557; }
+  /* a folha do Pix: o nome com o chip e o que veio do Pix */
+  .pix-dados { min-height: 42px; display: flex; flex-direction: column; justify-content: center; gap: 2px; line-height: 1.3; }
+  .pix-dados .l1 { display: flex; align-items: center; gap: 7px; }
+  .pix-dados strong { font-size: 14px; color: var(--sv-titulo); }
+  .pix-dados .l2 { font-size: 12px; color: var(--sv-suave); }
+  .grade .nome :global(.pix-ligado) { margin-left: 7px; vertical-align: middle; }
   .pil-ref { display: inline-flex; gap: 4px; }
   .pil-ref button, .pil { padding: 0 11px; border-radius: 17px; border: 1px solid var(--sv-borda); background: transparent; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 700; color: var(--sv-texto); white-space: nowrap; }
   .pil-ref .ativa { background: #0A2342; border-color: #0A2342; color: #FFFFFF; }

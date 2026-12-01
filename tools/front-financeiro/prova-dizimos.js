@@ -6,6 +6,15 @@
 module.exports = async function provarDizimos(f) {
   const { abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar } = f;
   const P = "/api/financeiro/lancamentos";
+  const D = "/api/financeiro/dizimo-digital";
+  const esperarSel = (page, sel) => page.waitForSelector(sel, { timeout: 5000 }).catch(() => null);
+  const digitarFolha = async (page, n) => {
+    await page.evaluate(() => { const e = document.querySelector('#financeiroRaiz .caixa-folha input'); if (e) { e.focus(); e.select(); } });
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type(n, { delay: 8 });
+    await espera(500);
+    await calmo(page);
+  };
 
   async function irLancamentos(s) {
     const antes = pedidos(s.api, P).length;
@@ -81,14 +90,78 @@ module.exports = async function provarDizimos(f) {
   ok(!t.includes("digitada e não salva") && !t.includes("digitadas e não salvas"), "geral: a folha do Pix não conta como digitada (trocar não pergunta)");
   await fechar(s, "geral trocando de congregação");
 
+  // ================= "Ligar agora": os Dízimos por Pix dos membros (r22), a Geral por Vila Nova =================
+  s = await abrir("geral", "notebook", { pix: "trava" });
+  ({ page, api } = s);
+  await irLancamentos(s);
+  await escolherVilaNova(s);
+  let antesD = pedidos(api, D).length;
+  await clicar(page, "Ligar agora");
+  await esperarPedido(api, D, "GET", antesD);
+  await esperarSel(page, "#financeiroRaiz .caixa-folha input");
+  t = await textoTela(page);
+  ok(t.includes("Dízimos por Pix dos membros") && t.includes("Vila Nova trouxe o bloco · a Geral liga por ela"), "pix: o título e o subtítulo da Geral (r22)", t.slice(0, 300));
+  ok(t.includes("Há 2 dízimos digitais para ligar. Para cada um, escreva o recibo na próxima folha em branco do bloco de papel e digite o número dela. Vila Nova não ligou e trouxe o bloco. Sem ligar, não se lança nem se fecha o mês."),
+    "pix: o aviso amarelo do r22", t.slice(0, 500));
+  ok(t.includes("raro: 2 em dezembro, na Igreja toda"), "pix: o \"raro\" da Igreja toda (os 2 Pix de dezembro)", t.slice(0, 300));
+  ok(t.includes("José Carvalho · R$ 220,00") && t.includes("Marcos Antônio Reis · R$ 150,00") && t.includes("Helena Prado · R$ 350,00"), "pix: a lista com os Pix (os que esperam primeiro)");
+  ok(t.includes("Informado") && t.includes("Recibo de papel") && t.includes("Conferido no extrato"), "pix: os 3 passos");
+  ok(t.includes("No sistema, o último lançamento parou na 70.170 (quarta 02/12). Confira no papel a próxima folha em branco."), "pix: a dica do último lançamento", t);
+  ok(t.includes("A planilha do bloco 1.403 fica aberta para ver. Lançar e fechar o mês: só depois de ligar os 2.") && t.includes("Ao lançar, a 70.171 já vem preenchida (Helena Prado · dízimo · Pix · R$ 350,00)."),
+    "pix: a trava (a planilha aberta, a folha reservada)", t.slice(-400));
+  bs = await botoes(page);
+  ok(bs.some((b) => b.texto === "Ver a planilha" && !b.desligado) && bs.some((b) => b.texto === "Lançar" && b.desligado), "pix: \"Ver a planilha\" e o \"Lançar\" desligado", bs.map((b) => b.texto));
+  // a folha que já tem Pix: recusada na hora, sem gravar nada
+  await digitarFolha(page, "70171");
+  t = await textoTela(page);
+  ok(t.includes("A folha 70.171 já está ligada a outro dízimo por Pix."), "pix: a folha que já tem Pix é recusada na hora", t.slice(0, 900));
+  // a folha livre: "livre · bloco 1.403", a dica conta os recibos já escritos, e o Ligar grava só o id e a folha
+  await digitarFolha(page, "70.173");
+  t = await textoTela(page);
+  ok(t.includes("livre · bloco 1.403") && t.includes("aqui é a 70.173, porque 2 recibos já foram escritos depois do último lançamento."), "pix: a folha livre e a dica com os recibos escritos", t.slice(0, 900));
+  let antesL = pedidos(api, `${D}/ligar`, "POST").length;
+  ok(await clicar(page, "Ligar à folha 70.173"), "pix: o botão diz a folha digitada");
+  let pl = await esperarPedido(api, `${D}/ligar`, "POST", antesL);
+  ok(pl && JSON.stringify(pl.corpo) === JSON.stringify({ id: 41, folha: 70173 }), "pix: Ligar manda só o Pix e a folha", pl && pl.corpo);
+  await calmo(page); await espera(300);
+  t = await textoTela(page);
+  ok(t.includes("Há 1 dízimo digital para ligar.") && t.includes("só depois de ligar o Pix."), "pix: depois de ligar, falta 1", t.slice(0, 400));
+  ok(t.includes("Marcos Antônio Reis · R$ 150,00") && (await page.evaluate(() => (document.querySelector("#financeiroRaiz .item.ativo") || {}).innerText || "")).includes("Marcos"),
+    "pix: o próximo que espera fica escolhido");
+  // excluir com o motivo: vazio é recusado sem gravar; com o motivo, grava e o membro é avisado
+  await clicar(page, "O membro entregou também em espécie? Excluir com o motivo");
+  let antesE = pedidos(api, `${D}/excluir`, "POST").length;
+  await clicar(page, "Excluir o Pix");
+  t = await textoTela(page);
+  ok(pedidos(api, `${D}/excluir`, "POST").length === antesE && t.includes("Escreva o motivo da exclusão: o membro é avisado do porquê."), "pix: excluir sem motivo não grava");
+  await page.evaluate(() => { const e = document.querySelector('#financeiroRaiz textarea'); if (e) e.focus(); });
+  await page.keyboard.type("no mesmo dia entregou em espécie", { delay: 4 });
+  await clicar(page, "Excluir o Pix");
+  let pe = await esperarPedido(api, `${D}/excluir`, "POST", antesE);
+  ok(pe && JSON.stringify(pe.corpo) === JSON.stringify({ id: 42, motivo: "no mesmo dia entregou em espécie" }), "pix: excluir manda o Pix e o motivo", pe && pe.corpo);
+  await calmo(page); await espera(300);
+  t = await textoTela(page);
+  ok(!t.includes("dízimos digitais para ligar") && !t.includes("dízimo digital para ligar") && t.includes("Todos os dízimos por Pix estão ligados: a planilha se lança."), "pix: nada esperando, a trava sai", t.slice(-400));
+  ok(t.includes("excluído · no mesmo dia entregou em espécie"), "pix: o excluído fica na lista com o motivo");
+  // de volta à planilha: lê de novo, sem o aviso e com o Salvar
+  let antesP2 = pedidos(api, P).length;
+  await clicar(page, "Ver a planilha");
+  await esperarPedido(api, P, "GET", antesP2);
+  await calmo(page);
+  t = await textoTela(page);
+  bs = await botoes(page);
+  ok(!t.includes("dízimos digitais para ligar") && bs.some((b) => b.texto === "Salvar (Ctrl + S)" && !b.desligado), "pix: de volta à planilha, sem a trava", bs.map((b) => b.texto));
+  await fechar(s, "geral nos Dízimos por Pix");
+
   // ================= a congregação, com o Pix já ligado à 70.171 (sem trava) =================
   s = await abrir("local", "notebook", { pix: "ligada" });
   ({ page, api } = s);
   await irLancamentos(s);
+  await esperarSel(page, '#financeiroRaiz [data-folha="70171"]');
   t = await textoTela(page);
   ok(!t.includes("dízimos digitais para ligar") && !t.includes("dízimo digital para ligar"), "local: sem Pix esperando, sem o aviso");
   bs = await botoes(page);
-  ok(bs.some((b) => b.texto === "Salvar (Ctrl + S)" && !b.desligado), "local: o Salvar de sempre");
+  ok(bs.some((b) => b.texto === "Salvar (Ctrl + S)" && !b.desligado), "local: o Salvar de sempre", [bs.map((b) => b.texto), t.slice(0, 400)]);
   l171 = await linha(page, 70171);
   ok(l171 && l171.texto.includes("Helena Prado") && l171.texto.includes("Pix ligado") && l171.texto.includes("Este mês") && l171.texto.includes("Mês posterior"),
     "local: a 70.171 preenchida, com o \"Referente a\" para escolher", l171);
@@ -123,5 +196,33 @@ module.exports = async function provarDizimos(f) {
   bs = await botoes(page);
   ok(bs.some((b) => b.texto === "Ligar" && !b.desligado) && bs.some((b) => /^Lançar: ligue antes$/.test(b.texto) && b.desligado), "celular: \"Ligar\" e o \"Lançar: ligue antes\" desligado",
     bs.map((b) => b.texto));
+  // o "Ligar" do celular abre os Dízimos por Pix (o r22 do celular)
+  let antesDC = pedidos(api, D).length;
+  await clicar(page, "Ligar");
+  await esperarPedido(api, D, "GET", antesDC);
+  await esperarSel(page, "#financeiroRaiz .caixa-folha input");
+  t = await textoTela(page);
+  ok(t.includes("Há 2 dízimos digitais para ligar. Escolha a folha em branco do bloco e digite o número.") && t.includes("Folha do recibo de papel de José")
+    && t.includes("Informado") && t.includes("Extrato"), "celular pix: o aviso curto, a lista e a folha do José", t.slice(0, 500));
+  ok(t.includes("Lançar e fechar: depois de ligar os 2.") && t.includes("O último lançado foi a 70.170."), "celular pix: a trava e a dica curta", t.slice(-300));
+  const largura = await page.evaluate(() => document.documentElement.scrollWidth);
+  ok(largura <= 390, "celular pix: sem rolagem para o lado", largura);
+
   await fechar(s, "celular da Geral com Pix esperando");
+
+  // ================= a área acompanha (o r20 da área): a tabela das congregações, sem ligar =================
+  s = await abrir("area", "notebook", { pix: "trava" });
+  ({ page, api } = s);
+  await irLancamentos(s);
+  let antesA = pedidos(api, `${D}/area`).length;
+  ok(await clicar(page, "Dízimos por Pix"), "área: o botão \"Dízimos por Pix\" na tela da área");
+  await esperarPedido(api, `${D}/area`, "GET", antesA);
+  await calmo(page);
+  t = await textoTela(page);
+  ok(t.includes("Dízimos por Pix dos membros") && t.includes("a área acompanha") && t.includes("Vila Nova 2 2 esperando o recibo de papel") && t.includes("Cidade Jardim 0 nenhum"),
+    "área: a tabela (congregação, no mês, situação)", t.slice(0, 600));
+  ok(t.includes("Quem escreve o recibo de papel e liga ao Pix é a tesouraria da congregação."), "área: a nota de quem liga");
+  ok(!(await page.evaluate(() => !!document.querySelector("#financeiroRaiz .caixa-folha"))), "área: nada de ligar");
+  await fechar(s, "área nos Dízimos por Pix");
+
 };

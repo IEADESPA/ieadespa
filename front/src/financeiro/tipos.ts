@@ -307,3 +307,44 @@ export interface AreaLancamentos {
   readonly congregacoes: readonly CongregacaoDaArea[];
   readonly resumo: { readonly congregacoes: number; readonly lancaram: number; readonly total: number; readonly precisam: number };
 }
+
+// ---- incremento 4 (27/11/2026): o dízimo digital (r22-dizimo-digital, opção 1) ----
+
+/** o Pix que o membro informou: esperando a tesouraria (INFORMADO), ligado à folha do recibo de papel (LIGADO) ou excluído com o motivo */
+export type SituacaoDigital = "INFORMADO" | "LIGADO" | "EXCLUIDO";
+export interface DizimoDigital {
+  readonly id: number;
+  readonly membro: string;
+  /** centavos */
+  readonly valor: number;
+  /** "AAAA-MM-DDTHH:MM" (a hora de Brasília que o membro informou) */
+  readonly pixEm: string;
+  readonly situacao: SituacaoDigital;
+  /** 1 informado, 2 recibo de papel (o 3º, conferido no extrato, vem com o extrato); 0 o excluído */
+  readonly passo: number;
+  readonly folha: number | null;
+  readonly bloco: number | null;
+  readonly lancada: boolean;
+  readonly pelaGeral: boolean;
+  readonly motivo: string | null;
+}
+/** a lista da tesouraria de uma congregação (financeiro/dizimo-digital) */
+export interface ListaDigitais {
+  readonly congregacao: { readonly id: number; readonly nome: string; readonly area: string | null } | null;
+  readonly podeLigar: boolean;
+  readonly mes?: string;
+  readonly hoje?: string;
+  readonly paraLigar?: number;
+  readonly ultimoLancamento?: { readonly folha: number; readonly dia: string | null } | null;
+  readonly blocos?: readonly number[];
+  readonly noMesNaIgreja?: number;
+  readonly digitais?: readonly DizimoDigital[];
+}
+/** a área acompanha (financeiro/dizimo-digital/area) */
+export interface AreaDigitais {
+  readonly mes: string;
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly noMes: number; readonly paraLigar: number }[];
+  readonly resumo: { readonly noMes: number; readonly paraLigar: number };
+}
+/** a conferência da folha digitada ("livre · bloco 1.401") */
+export interface FolhaParaLigar { readonly folha: number; readonly livre: boolean; readonly bloco?: number; readonly mensagem?: string }

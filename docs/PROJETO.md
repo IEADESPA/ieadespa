@@ -10,7 +10,7 @@
 - Fase: Execução
 - % concluído: cerca de 50% (estimativa)
 - Próximo marco: Ensaio da importação — 05/12/2026
-- Atrasos / alertas: o login (parte 3) atrasado; 2 agentes em vez de 3; a restauração do banco vence em 13/12
+- Atrasos / alertas: o login (parte 3) entrou na produção em 01/12 (5 dias depois do plano); o Membros vai à produção logo que passar o portão; 2 agentes em vez de 3; a restauração do banco vence em 13/12
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está

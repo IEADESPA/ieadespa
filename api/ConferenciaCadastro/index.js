@@ -12,6 +12,8 @@ const { getPool } = require("../shared/db");
 const { ehGeral, MSG_GERAL } = require("../shared/escopoRotas");
 const { criarLimitador } = require("../shared/limiteTaxa");
 const pdb = require("../shared/preCadastroDb");
+const { conferirDatasDaFicha } = require("../shared/fichaEntrada");
+const { hojeBrasilia } = require("../shared/dataBrasilia");
 
 // 40 conferências por minuto por pessoa (a tela confere ao terminar de digitar cada campo; mais que isso é varredura)
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 40 });
@@ -27,6 +29,9 @@ module.exports = async function (context, req) {
   if (acao === "conferir" && req.method === "POST") {
     const limite = limitador.registrar(`m:${visao.membroId}`);
     if (!limite.permitido) return responder(context, 429, { sucesso: false, mensagem: "Muitas conferências seguidas. Espere um minuto." });
+    // a data de nascimento, como a da ficha (um dia que existe, de 1900 em diante, não no futuro), ANTES de qualquer conferência: a mesma recusa para qualquer CPF
+    const erroData = conferirDatasDaFicha({ dataNascimento: corpo.dataNascimento }, hojeBrasilia());
+    if (erroData) return responder(context, 400, { sucesso: false, mensagem: erroData });
     const textoOuNulo = (v) => (typeof v === "string" ? v : null);
     const r = await pdb.conferir(pool, visao, {
       cpf: typeof corpo.cpf === "string" || typeof corpo.cpf === "number" ? String(corpo.cpf) : null,

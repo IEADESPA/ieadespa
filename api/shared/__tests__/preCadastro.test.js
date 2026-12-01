@@ -11,6 +11,8 @@ jest.mock("../db", () => ({
   sql: new Proxy({}, { get: () => () => undefined })
 }));
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), registrarAuditoriaNaTransacao: jest.fn(async () => true), sha256: () => "" }));
+// o mundo depois da importação do sistema pago (a trava das matrículas solta; a trava ligada tem os testes dela em travaMatriculas.test.js)
+jest.mock("../matriculaNova", () => ({ ...jest.requireActual("../matriculaNova"), matriculasLiberadas: async () => true }));
 
 const auth = require("../auth");
 const regras = require("../preCadastro");
@@ -107,7 +109,7 @@ describe("o formulário do site (PreCadastroSite)", () => {
     expect(JSON.stringify(novo.body)).not.toMatch(/700999|matr/i);
   });
   // (a) revisão de 20/11/2026: o tempo da resposta revelava a ficha quando o aceite automático passava do mínimo. Agora o tempo é FIXO, o processamento
-  // fica dentro da chamada (nada para depois da resposta) e, se passar do tempo fixo, a resposta sai no próximo múltiplo dele.
+  // fica dentro da chamada (nada para depois da resposta) e, com o banco lento, o que não couber é desfeito (os testes "BANCO LENTO" abaixo).
   test("o TEMPO também não revela: a correção (rápida), o aceite com a ficha nova (demorado) e o reenvio saem no MESMO tempo fixo", async () => {
     const h = comChave();
     process.env.PRE_CADASTRO_SITE_MIN_MS = "400";
@@ -124,35 +126,125 @@ describe("o formulário do site (PreCadastroSite)", () => {
       expect(Math.max(rapido, demorado, reenvio) - Math.min(rapido, demorado, reenvio)).toBeLessThan(120);
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
   });
-  test("o processamento que passa do tempo fixo: a resposta sai no próximo MÚLTIPLO dele (nunca no tempo exato do processamento) e fica o aviso", async () => {
+  // BANCO LENTO (decisão do responsável de 22/11/2026: "a secretaria aceita depois"): a resposta NUNCA passa do tempo fixo. Acabou o "próximo múltiplo".
+  const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+  const chamarMedindo = async (h, avisos = []) => {
+    const ctx = { bindingData: {}, log: Object.assign(() => {}, { error() {}, info() {}, verbose() {}, warn: (m) => avisos.push(m) }) };
+    const t = Date.now();
+    await hSite(ctx, { method: "POST", body: valido(), query: {}, headers: cabecalhos(h) });
+    return { ms: Date.now() - t, res: ctx.res, avisos };
+  };
+  test("BANCO LENTO: o processamento que não termina no tempo fixo — a resposta sai NO tempo fixo, a mesma 'recebemos', e fica o aviso de que ficou na fila", async () => {
     const h = comChave();
-    process.env.PRE_CADASTRO_SITE_MIN_MS = "200";
-    const avisos = [];
+    process.env.PRE_CADASTRO_SITE_MIN_MS = "300";
     try {
       preparar(null);
-      mockPdb.processar = async () => { await new Promise((r) => setTimeout(r, 260)); return { sucesso: true, situacao: "ACEITO", matricula: 1 }; };
-      const ctx = { bindingData: {}, log: Object.assign(() => {}, { error() {}, info() {}, verbose() {}, warn: (m) => avisos.push(m) }) };
-      const t = Date.now();
-      await hSite(ctx, { method: "POST", body: valido(), query: {}, headers: cabecalhos(h) });
-      const ms = Date.now() - t;
-      expect(ctx.res.body).toEqual({ sucesso: true, mensagem: regras.MSG.RECEBIDO });
-      expect(ms).toBeGreaterThanOrEqual(395);
-      expect(ms).toBeLessThan(520);
-      expect(avisos.join(" ")).toMatch(/mais que o tempo fixo de 200 ms: a resposta saiu em 400 ms/);
+      let terminou = false;
+      mockPdb.processar = async () => { await dormir(700); terminou = true; return { sucesso: true, situacao: "ACEITO", matricula: 1 }; };
+      const { ms, res, avisos } = await chamarMedindo(h);
+      expect(terminou).toBe(false);   // a resposta não esperou o processamento lento
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ sucesso: true, mensagem: regras.MSG.RECEBIDO });
+      expect(ms).toBeGreaterThanOrEqual(295);
+      expect(ms).toBeLessThan(400);   // nunca 600 (o "próximo múltiplo" de antes), nem os 700 do processamento
+      expect(avisos.join(" ")).toMatch(/não terminou no tempo fixo de 300 ms: o que não confirmou é desfeito e ele fica na fila, sem avaliar/);
+      await dormir(450);
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
   });
-  test("o processamento espera a trava do CPF só até o que sobra do tempo fixo (menos a folga), e nada fica para depois da resposta", async () => {
+  test("BANCO LENTO: o processamento que desistiu no prazo (PrazoEsgotado, já desfeito) — a resposta ESPERA o tempo fixo e é a mesma 'recebemos'", async () => {
+    const h = comChave();
+    process.env.PRE_CADASTRO_SITE_MIN_MS = "300";
+    try {
+      preparar(null);
+      mockPdb.processar = async () => { await dormir(40); throw new (jest.requireActual("../preCadastroDb").PrazoEsgotado)(); };
+      const { ms, res, avisos } = await chamarMedindo(h);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ sucesso: true, mensagem: regras.MSG.RECEBIDO });
+      expect(ms).toBeGreaterThanOrEqual(295);
+      expect(ms).toBeLessThan(400);
+      expect(avisos.join(" ")).toMatch(/não coube no tempo fixo: desfeito; fica na fila, sem avaliar, para a secretaria aceitar/);
+    } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
+  });
+  test("BANCO LENTO: o pedido cortado pelo driver (ETIMEOUT) no processamento conta como 'não coube' (aviso, não erro)", async () => {
+    const h = comChave();
+    process.env.PRE_CADASTRO_SITE_MIN_MS = "200";
+    try {
+      preparar(null);
+      mockPdb.processar = async () => { throw Object.assign(new Error("Timeout: Request failed to complete in 150ms"), { code: "ETIMEOUT" }); };
+      const { res, avisos } = await chamarMedindo(h);
+      expect(res.body).toEqual({ sucesso: true, mensagem: regras.MSG.RECEBIDO });
+      expect(avisos.join(" ")).toMatch(/não coube no tempo fixo/);
+    } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
+  });
+  test("BANCO LENTO: a GRAVAÇÃO que não termina no tempo fixo — 503 'envie de novo' NO tempo fixo, nunca 'recebemos' sem gravar, e sem processar", async () => {
+    const h = comChave();
+    process.env.PRE_CADASTRO_SITE_MIN_MS = "300";
+    try {
+      const ch = preparar({ sucesso: true, situacao: "ACEITO" });
+      mockPdb.inserirDoSite = async () => { await dormir(700); return { id: 501, repetido: false, avaliado: false }; };
+      const { ms, res, avisos } = await chamarMedindo(h);
+      expect(res.status).toBe(503);
+      expect(res.body.sucesso).toBe(false);
+      expect(res.body.mensagem).toMatch(/Envie de novo/);
+      expect(res.body.mensagem).not.toBe(regras.MSG.RECEBIDO);
+      expect(res.headers["Retry-After"]).toBe("60");
+      expect(ms).toBeGreaterThanOrEqual(295);
+      expect(ms).toBeLessThan(400);
+      expect(avisos.join(" ")).toMatch(/a gravação do pré-cadastro não coube no tempo fixo de 300 ms/);
+      expect(ch.processar).toBe(0);
+      await dormir(450);
+    } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
+  });
+  test("BANCO LENTO: a gravação que desistiu no prazo (PrazoEsgotado, desfeita) — 503 no MESMO tempo fixo; a congregação lida devagar também", async () => {
+    const h = comChave();
+    process.env.PRE_CADASTRO_SITE_MIN_MS = "300";
+    try {
+      const ch = preparar({ sucesso: true, situacao: "ACEITO" });
+      mockPdb.inserirDoSite = async () => { await dormir(30); throw new (jest.requireActual("../preCadastroDb").PrazoEsgotado)(); };
+      const a = await chamarMedindo(h);
+      expect(a.res.status).toBe(503);
+      expect(a.ms).toBeGreaterThanOrEqual(295);
+      expect(a.ms).toBeLessThan(400);
+      expect(ch.processar).toBe(0);
+      preparar({ sucesso: true, situacao: "ACEITO" });
+      mockPdb.lerCongregacao = async () => { throw Object.assign(new Error("Timeout: Request failed"), { code: "ETIMEOUT" }); };
+      const b = await chamarMedindo(h);
+      expect(b.res.status).toBe(503);
+      expect(b.ms).toBeGreaterThanOrEqual(295);
+    } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
+  });
+  test("o PRAZO do trabalho (chegada + tempo fixo − 300 ms de folga) vai à congregação, à gravação e ao processamento; o que cabe termina ANTES da resposta", async () => {
     const h = comChave();
     process.env.PRE_CADASTRO_SITE_MIN_MS = "1000";
     try {
-      let terminou = false;
+      let terminou = false, limiteDaCongregacao = null;
       const ch = preparar(null);
-      mockPdb.processar = async (_p, _id, opcoes) => { ch.opcoesProcessar = opcoes; await new Promise((r) => setTimeout(r, 50)); terminou = true; return { sucesso: true, situacao: "ACEITO" }; };
+      mockPdb.lerCongregacao = async (rq) => { limiteDaCongregacao = rq; return { congregacaoId: 2, nome: "Vila Nova", areaId: 1, ativa: true }; };
+      mockPdb.processar = async (_p, _id, opcoes) => { ch.opcoesProcessar = opcoes; await dormir(50); terminou = true; return { sucesso: true, situacao: "ACEITO" }; };
+      const t0 = Date.now();
       await chamar(hSite, { corpo: valido(), headers: h });
       expect(terminou).toBe(true);   // a resposta só saiu depois do processamento
-      expect(ch.opcoesProcessar.esperaMaxMs).toBeGreaterThan(500);
-      expect(ch.opcoesProcessar.esperaMaxMs).toBeLessThanOrEqual(700);
+      // o prazo é a chegada da rota (o Date.now() da 1ª linha dela, que vem DEPOIS do t0 daqui) + 1.000 − 300: entre t0 + 700 e t0 + 700 + o atraso até a
+      // rota começar. Com a máquina carregada esse atraso passa de 1 ms (o teste antigo, com o teto de 700 cravado, falhava 1 vez em 3); 50 ms de margem ainda
+      // pegam a folga errada (250 ms dariam 750; 350 ms dariam 650)
+      for (const ate of [ch.opcoesGravar.ate, ch.opcoesProcessar.ate]) {
+        expect(ate - t0).toBeGreaterThanOrEqual(700);
+        expect(ate - t0).toBeLessThan(750);
+      }
+      expect(ch.opcoesProcessar.esperaMaxMs).toBeUndefined();
+      expect(typeof limiteDaCongregacao).toBe("function");
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
+  });
+  test("sem o tempo fixo (0, os testes): sem prazo — o trabalho inteiro, a resposta logo depois", async () => {
+    const h = comChave();
+    const ch = preparar(null);
+    mockPdb.processar = async (_p, _id, opcoes) => { ch.opcoesProcessar = opcoes; await dormir(120); return { sucesso: true, situacao: "ACEITO" }; };
+    const t = Date.now();
+    const r = await chamar(hSite, { corpo: valido(), headers: h });
+    expect(Date.now() - t).toBeGreaterThanOrEqual(115);
+    expect(r.body).toEqual({ sucesso: true, mensagem: regras.MSG.RECEBIDO });
+    expect(ch.opcoesGravar.ate).toBeNull();
+    expect(ch.opcoesProcessar.ate).toBeNull();
   });
   test("o processamento que falha não muda a resposta (o pré-cadastro já está gravado e a fila o mostra)", async () => {
     const h = comChave();
@@ -321,5 +413,53 @@ describe("a conferência ao digitar (ConferenciaCadastro)", () => {
     let ultimo;
     for (let i = 0; i < 41; i++) ultimo = await chamar(hConf, { binding: { acao: "conferir" }, corpo: { cpf: CPF }, headers: { "x-auth-token": token } });
     expect(ultimo.status).toBe(429);
+  });
+  test("a data de nascimento fora do possível: 400 antes de qualquer conferência, a mesma resposta para qualquer CPF, com ou sem nome", async () => {
+    let conferiu = 0;
+    mockPdb.conferir = async () => { conferiu++; return { cpf: { situacao: "LIVRE" }, parecidos: [], bloqueia: false }; };
+    const token = tokenDe({ membroId: 4343 });
+    for (const d of ["0000-01-01", "0001-01-01", "1899-12-31", "2025-02-30", "2025-13-45", "2999-01-01", "12/03/1984", 19840312]) {
+      const corpos = [{ cpf: CPF }, { cpf: "11144477735" }, { cpf: CPF, nome: "Pessoa De Mentira" }, { nome: "Pessoa De Mentira" }];
+      const respostas = [];
+      for (const corpo of corpos) respostas.push(await chamar(hConf, { binding: { acao: "conferir" }, corpo: { ...corpo, dataNascimento: d, congregacaoId: 3 }, headers: { "x-auth-token": token } }));
+      expect(respostas.map((r) => r.status)).toEqual([400, 400, 400, 400]);
+      expect(new Set(respostas.map((r) => JSON.stringify(r.body))).size).toBe(1);
+      expect(respostas[0].body.sucesso).toBe(false);
+    }
+    expect(conferiu).toBe(0);
+  });
+  test("a data de nascimento que existe (ou nenhuma) segue para a conferência", async () => {
+    const pedidos = [];
+    mockPdb.conferir = async (pool, visao, p) => { pedidos.push(p.dataNascimento); return { cpf: { situacao: "LIVRE" }, parecidos: [], bloqueia: false }; };
+    const token = tokenDe({ membroId: 4344 });
+    for (const d of ["1984-03-12", "1900-01-01", "", null, undefined]) {
+      const r = await chamar(hConf, { binding: { acao: "conferir" }, corpo: { cpf: CPF, nome: "Pessoa De Mentira", dataNascimento: d }, headers: { "x-auth-token": token } });
+      expect(r.status).toBe(200);
+    }
+    expect(pedidos).toEqual(["1984-03-12", "1900-01-01", "", null, null]);
+  });
+  test("dentro da conferência, a data fora do possível nunca vai ao banco: o caso para a Geral é gravado mesmo assim, sem ela", async () => {
+    const pdbReal = jest.requireActual("../preCadastroDb");
+    const visao = auth.exigirPermissao({ headers: { "x-auth-token": tokenDe() } }, contexto(), "pessoas");
+    expect(visao).toBeTruthy();
+    for (const d of ["0000-01-01", "0001-01-01", "1899-12-31", "2025-02-30", "2999-01-01"]) {
+      const consultas = [];
+      const pool = { request: () => {
+        const entradas = {};
+        const r = { input: (nome, tipo, valor) => { entradas[nome] = valor; return r; },
+          query: async (texto) => {
+            consultas.push({ texto, entradas });
+            if (/WHERE m\.Cpf = @cpf/.test(texto)) return { recordset: [{ MembroId: 9013, Nome: "Pessoa de Outra Congregação", CongregacaoNome: "Bairro da Paz", ExtensaoNome: null }] };
+            return { recordset: [], rowsAffected: [1] };
+          } };
+        return r;
+      } };
+      const s = await pdbReal.conferir(pool, visao, { cpf: CPF, nome: "Pessoa De Mentira", dataNascimento: d, congregacaoId: 3 });
+      expect(s.cpf.situacao).toBe("FORA_DO_ESCOPO");
+      const caso = consultas.find((k) => /INSERT INTO CasosCadastroGeral/.test(k.texto));
+      expect(caso).toBeTruthy();
+      expect(caso.entradas.nasc).toBeNull();
+      expect(consultas.some((k) => /m\.DataNascimento = @n/.test(k.texto))).toBe(false);
+    }
   });
 });

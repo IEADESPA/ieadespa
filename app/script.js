@@ -167,7 +167,10 @@ function confirmarAcao(mensagem, tituloBotao) {
 }
 
 // Promise<string|null> — texto digitado, ou null se cancelou.
-function pedirTexto(titulo, placeholder, valorInicial) {
+// `opcoes` (opcional, volta 10 do Membros): { botao: o rótulo do botão de confirmar (padrão "Enviar"), maximo: o limite de letras do campo }.
+function pedirTexto(titulo, placeholder, valorInicial, opcoes) {
+  const rotuloBotao = (opcoes && typeof opcoes.botao === "string" && opcoes.botao) || "Enviar";
+  const maximo = opcoes && Number.isInteger(opcoes.maximo) && opcoes.maximo > 0 ? opcoes.maximo : 0;
   return new Promise(resolve => {
     const caixa = document.getElementById("modalCaixa");
     caixa.innerHTML = `
@@ -175,10 +178,11 @@ function pedirTexto(titulo, placeholder, valorInicial) {
       <textarea id="modalTexto" rows="3" placeholder="${escaparHtmlEbd(placeholder || "")}"></textarea>
       <div class="modal-acoes">
         <button class="btn-confirmar btn-secundario" id="modalCancelar">Cancelar</button>
-        <button class="btn-confirmar" id="modalConfirmar">Enviar</button>
+        <button class="btn-confirmar" id="modalConfirmar">${escaparHtmlEbd(rotuloBotao)}</button>
       </div>`;
     document.getElementById("modalOverlay").classList.remove("escondido");
     const campo = document.getElementById("modalTexto");
+    if (maximo) campo.maxLength = maximo;   // pela propriedade, sem montar atributo no HTML
     campo.value = valorInicial || "";
     campo.focus();
     document.getElementById("modalConfirmar").onclick = () => { const v = campo.value.trim(); fecharModal(); resolve(v || null); };
@@ -893,7 +897,8 @@ async function gerarPinProvisorioAcao(membroId) {
   } catch (_) { return; }
   if (!data.sucesso) { cx.textContent = data.mensagem || "Não foi possível gerar o PIN."; return; }
   cx.innerHTML = `<p class="vol-selo-ok">PIN provisório de ${escaparHtmlEbd(data.nome)}: <strong style="font-size:1.4rem;letter-spacing:0.2em;">${escaparHtmlEbd(data.pin)}</strong></p>
-    <p class="subtitle">Entregue pessoalmente. Vale por ${Number(data.validadeDias)} dias; a pessoa cria o próprio PIN ao entrar. Esta tela não mostra o PIN de novo.${data.avisadoPorEmail ? " A pessoa também foi avisada por e-mail." : ""}</p>`;
+    <p class="subtitle">Entregue pessoalmente. Vale por ${Number(data.validadeDias)} dias; a pessoa cria o próprio PIN ao entrar. Esta tela não mostra o PIN de novo.${data.avisadoPorEmail ? " A pessoa também foi avisada por e-mail." : ""}</p>${!data.avisadoPorEmail && data.avisoEmailNaoSaiu ? `
+    <p class="vol-aviso">Atenção: o aviso por e-mail não saiu; avise a pessoa por outro meio.</p>` : ""}`;   // o aviso que não saiu, em destaque (o estilo de aviso da tela)
 }
 
 // ---- Termos de Compromisso/Confidencialidade (v2.7) — bloqueio real, ver

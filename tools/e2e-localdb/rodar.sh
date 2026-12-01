@@ -283,12 +283,59 @@ case "$1" in
     migrar 184 2
     base salvar cenario-184
     ;;
-  preparar-200)
-    # FASE 10, Financeiro (módulo 2), incremento 1a (21/11/2026): a partir da base "cenario-184", aplica a 200 duas vezes (a base do Financeiro novo:
-    # centros de custo, blocos de recibo e o livro; prova a idempotência e que os centros de custo nascem uma vez só); salva "cenario-200" (e2e-200).
-    # O Financeiro roda no LocalDB próprio (E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS=...), para não atropelar quem trabalha no psc7.
+  preparar-185)
+    # FASE 10, a importação dos membros do sistema pago (22/11/2026): a partir da base "cenario-184", aplica a 185 duas vezes (ImportacoesMembros, as linhas
+    # da prévia e a situação ARROLAMENTO; prova a idempotência); salva "cenario-185" (e2e-96 monta o próprio cenário).
     cd "$AQUI"
     base restaurar cenario-184
+    migrar 185 2
+    base salvar cenario-185
+    ;;
+  preparar-186)
+    # FASE 10, a guarda dos dados da importação (24/11/2026): a partir da base "cenario-185", aplica a 186 duas vezes (as duas políticas de retenção da
+    # importação, com a base legal; prova a idempotência); salva "cenario-186" (e2e-100 monta o próprio cenário).
+    cd "$AQUI"
+    base restaurar cenario-185
+    migrar 186 2
+    base salvar cenario-186
+    ;;
+  preparar-187)
+    # FASE 10, a importação parada e a do resto (G2, decisão dele de 24/11/2026): a partir da base "cenario-186", aplica a 187 duas vezes (o último lote,
+    # a importação do resto e a descartada depois de confirmada; prova a idempotência); salva "cenario-187". Os roteiros da importação (e2e-96, 97, 99, 100
+    # e 102) rodam nela: a importação lê e grava o último lote.
+    cd "$AQUI"
+    base restaurar cenario-186
+    migrar 187 2
+    base salvar cenario-187
+    ;;
+  preparar-188)
+    # FASE 10, o ensaio da importação no tamanho real (missão C, 26/11/2026): a partir da base "cenario-187", aplica a 188 duas vezes (o índice do
+    # nascimento das fichas, que a prévia da importação e a tela Fichas repetidas usam; prova a idempotência); salva "cenario-188". O ensaio
+    # (tools/ensaio-importacao/ensaio-localdb.js) e os roteiros da importação rodam nela.
+    cd "$AQUI"
+    base restaurar cenario-187
+    migrar 188 2
+    base salvar cenario-188
+    ;;
+  preparar-189)
+    # FASE 10, a saída com a carta nova (missão B, 26/11/2026): a partir da base "cenario-188", aplica a 189 duas vezes (a tabela SaidasDoRol, as regras
+    # e os índices; prova a idempotência); salva "cenario-189". O e2e-104 (a tabela) e os roteiros da saída rodam nela.
+    cd "$AQUI"
+    base restaurar cenario-188
+    migrar 189 2
+    base salvar cenario-189
+    ;;
+  preparar-200)
+    # FASE 10, Financeiro (módulo 2), incremento 1a (21/11/2026): aplica a 200 duas vezes (a base do Financeiro novo: centros de custo, blocos de
+    # recibo e o livro; prova a idempotência e que os centros de custo nascem uma vez só) e as seguintes; salva "cenario-200" (e2e-200 em diante).
+    # O Financeiro roda no LocalDB próprio (E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS=...), para não atropelar quem trabalha no psc7.
+    # Desde 01/12/2026 (a main trazida para o ramo): a partir da "cenario-189" com a 300, a 301 e a 302 já aplicadas, como na produção, onde elas
+    # entraram antes; a 200 a 206 vêm por cima (o executor do deploy roda todas, em ordem, a cada vez: o número menor não as pula).
+    cd "$AQUI"
+    base restaurar cenario-189
+    migrar 300
+    migrar 301
+    migrar 302
     migrar 200 2
     migrar 201 2   # a revisão de 23/11/2026: os índices que faltavam, FinFolhasDesfeitas e a Quantidade em blocos (e2e-200 e e2e-201)
     migrar 202 2   # a revisão de 24/11/2026 (m2): a SaidaId e a faixa conferidas no banco (e2e-200 e e2e-201)

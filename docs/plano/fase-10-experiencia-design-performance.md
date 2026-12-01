@@ -1055,9 +1055,88 @@ A tela (r27 aprovada) está na homologação (ramo `v10-membros-svelte`, `68bce8
       mentira até o fim, para ele ver o liberado.
 - **"Baixar a lista do que aconteceu":** só o que precisa de ação (as linhas que ficaram de fora ou com aviso), sem CPF.
   O código já faz assim.
-- **"Descartar a prévia":** não precisa de botão; subir a planilha certa substitui a prévia.
+- **"Descartar a prévia" e a guarda dos dados da importação, respostas dele (23/11/2026, à noite), que substituem o "não
+  precisa de botão":**
+  - Subir a planilha certa substitui a prévia; além disso, a tela ganha o botão "Descartar".
+  - A prévia que não foi confirmada (com CPF, celular, mãe e pai) **se apaga sozinha em 7 dias**. A tela ganha um botão
+    **"Descartar"** para apagar na hora.
+  - A lista dos que ficaram de fora (nome e motivo) **fica 90 dias depois de a importação terminar** e depois se apaga
+    sozinha.
+- **O que a construção acrescentou à guarda (24/11/2026, ainda não visto por ele; ele vê na homologação):**
+  - O botão se chama "Descartar a prévia" e pergunta antes de apagar; ao lado, a nota "Sem confirmar, esta prévia se
+    apaga sozinha em 7 dias." Depois de descartar, a tela volta ao arquivo.
+  - No resultado, com gente de fora, a nota de até que dia a lista fica ("baixe antes, se precisar"); depois que ela sai,
+    uma linha na trilha. As linhas importadas não são apagadas (ficam como diz o item abaixo) e os números do resultado
+    ficam.
+  - Roda pela rotina diária, como as retenções que já existem (a `NotificacoesAgendador`), com a trilha de cada
+    apagamento.
+- **Decisões da sessão de 24/11/2026, a partir da regra dele ("a lista dos de fora: nome e motivo") e da LGPD** (ele
+  confirma antes da produção, junto com o texto da base legal):
+  - Quando a importação termina, a linha importada fica só com o necessário para a trilha: o número da linha, a
+    matrícula, o nome e a situação. CPF, celular, e-mail, mãe, pai, nascimento e o resto saem (o dado vive na ficha,
+    onde a exclusão LGPD passa). O código já tirava os dados pessoais no fim desde 22/11; agora a regra está escrita.
+    Ficam também os códigos que os quadros do resultado e a lista baixada usam, sem dado pessoal: se ganhou número novo
+    e por quê, a linha ou a ficha parecida (o número dela) e os códigos dos problemas e avisos (por exemplo "CPF
+    inválido", sem o CPF).
+  - A linha de quem ficou de fora fica **só com o nome e o motivo** pelos 90 dias (a matrícula do arquivo também sai).
+  - A importação que terminou antes desta versão é limpa pela rotina diária.
+  - A migração 186 põe as duas políticas na tela Políticas de retenção ("Membros — prévia da importação que não foi
+    confirmada", 7 dias, e "Membros — lista dos que ficaram de fora da importação", 90 dias), com a base legal "LGPD
+    art. 6º, III (necessidade) e art. 16 (eliminação ao fim do tratamento)" e a finalidade de cada uma (conferir a
+    planilha antes de gravar; a secretaria corrigir os cadastros que não entraram). O Encarregado ajusta o prazo ali.
 - **O que a tela ganhou além do desenho**, aprovado por ele: "Continuar a importação" se ela parar no meio, o aviso das
   linhas que ficaram de fora, "Mostrar mais" nas listas longas e a caixa "Conferi" começando desmarcada.
+- **A guarda dos dados (LGPD), respostas dele (23/11/2026, à noite)**, depois da revisão:
+  - a prévia que não foi confirmada (tem CPF, celular, mãe e pai) **se apaga sozinha em 7 dias**, e o botão
+    "Descartar" apaga na hora;
+  - a lista dos que ficaram de fora (nome e motivo) fica **90 dias** depois de a importação terminar e depois se apaga
+    sozinha.
+- **A revisão de 23/11 (até `58dcd0d`)**: a trava está completa. Antes da produção, faltam o ensaio da importação
+  inteira na homologação (~5 mil linhas de mentira, medindo o lote), depois do "vi" dele sobre a trava, e as correções
+  da revisão (a aspa sem fechar no arquivo, a saída do IMPORTANDO, o texto do site e o menu cortado).
+
+### Financeiro, blocos de recibo: as respostas dele (23/11/2026, à noite)
+
+Depois da revisão do Financeiro até `4c06d58`:
+
+- **As folhas em branco voltam livres (ele, 24/11, substitui a "devolução só de bloco cheio" de 23/11).** Normalmente
+  o bloco volta completo. Se uma congregação devolver o bloco por algum motivo com folhas nunca usadas, a tesouraria
+  marca a devolução como **parcial**. Essas folhas **não são anuladas**: voltam a ficar livres para uma próxima entrega,
+  porque imprimir bloco novo custa dinheiro e as folhas já existem. A entrega de um bloco parcial pega só as folhas
+  livres, e quem usou cada folha continua no histórico dela. Não existe a situação "anulada".
+- **A exceção da folha pode ser desfeita**, só pela Tesouraria Geral e com motivo obrigatório. Fica no histórico quem
+  marcou, quem desfez, quando e por quê; nada se apaga. Não vale para folha de bloco já devolvido.
+- O formulário "Registrar saída" (entregar um bloco a uma congregação), a cor da folha extraviada e o seletor de bloco
+  no celular vão para o desenho da rodada 30.
+- O 1b continua fora da produção até a troca de janeiro de 2027 (plano da construção do Financeiro, §5): na produção
+  ele esconderia as telas antigas, e o módulo novo ainda está quase todo "em construção".
+- **A rodada 30 (24/11/2026): as 5 telas aprovadas na versão única** (r30-blocos-saida, -devolver, -folhas, -desfazer
+  e -vazios). Foram para a construção.
+- **A folha inexistente (ele, 24/11):** um tipo novo de exceção. É a folha que a gráfica não imprimiu (o bloco devia
+  ter 50 e veio com uma a menos). Ela tem de ser catalogada, porque a numeração não pode pular. Não precisa de tela
+  nova: é a opção a mais onde as outras exceções aparecem, e sai nos relatórios como as outras.
+- **Os 4 tipos de exceção, cada um com uma frase curta na tela (ele, 24/11):**
+  - cancelada: preenchida errado e anulada;
+  - arrancada: tirada do bloco;
+  - extraviada: sumiu, e a congregação não sabe dela;
+  - inexistente: a gráfica não imprimiu.
+- **Onde se marca a inexistente (ele, 24/11):** ninguém confere o lote folha por folha quando ele chega da gráfica.
+  A inexistente aparece no lançamento, na planilha, e se marca ali, do mesmo jeito que a cancelada ou a arrancada. Na
+  devolução parcial, a inexistente no fim do bloco não impede: as folhas em branco antes dela voltam livres.
+- **Decididas pela sessão na construção (26/11/2026, "para conferir" na homologação), pela regra "o desenho mais novo vale":**
+  - o botão "Cadastrar lote da gráfica" dourado (r30) e a procura também na aba Blocos do celular (r30);
+  - o aviso de confirmação embaixo, no meio, nas telas novas de Membros e Finanças (nas telas antigas fica no alto);
+  - os textos das listas vazias que não tinham desenho: "Nenhum bloco nesta situação.", "Nenhum bloco nesta situação
+    com esse número.", "Nenhum bloco com a sua congregação." e "Nenhum bloco com as congregações da área.".
+- **O lançamento (parte 3), decidido pela sessão pelas regras dele (26/11, "para conferir"):**
+  - o erro se corrige na própria linha ("Corrigir", com motivo): a linha mostra o valor novo, e o histórico guarda o
+    antigo, o novo, o motivo, quem e quando. Nada se apaga. A nota já conferida pelo Conselho vira "Pedir correção"
+    (com a auditoria, na 2ª leva);
+  - a procura do dizimista é na Igreja inteira, mostrando só o nome, o número e a congregação;
+  - lança-se no mês atual e no anterior, nunca depois de hoje, e no anterior só enquanto a congregação não mandou o
+    relatório daquele mês;
+  - a cancelada, a arrancada e a inexistente se marcam na própria planilha, como ele decidiu em 24/11;
+  - "marcada em novembro" sai dos 4 pontos da tela, com o fundo azul da linha.
 
 ### Rodada 28: o que ele aprovou (23/11/2026)
 
@@ -1067,6 +1146,102 @@ A tela (r27 aprovada) está na homologação (ramo `v10-membros-svelte`, `68bce8
   planilha, só o pessoal da Geral.** A congregação e a área veem e usam a lista no sistema, mas não baixam.
 - **Completar o arrolamento:** aprovado. **A área e a Geral também podem completar e editar** os dados do membro, e
   aprovar quando for o caso: se a congregação não faz o que tem de fazer, a área faz, e o serviço não para.
+  - **O "aprovar" (ele, 24/11): nada a mais.** Completou a ficha, ela sai do arrolamento sozinha; o "aprovar" era só a
+    área ou a Geral poderem fazer o serviço quando a congregação não faz.
+- **Os 3 tipos de dado da ficha (ele, 24/11, regra para todo o sistema):**
+  1. **A situação do membro** (congregado, membro em comunhão, sem comunhão) e os eventos simples (batismo,
+     reconciliação, conversão, carta de mudança): a secretaria local e a da área têm toda a autonomia.
+  2. **Os cargos administrativos** (dirigente de congregação, líderes, 1º e 2º tesoureiro, secretário etc.): cada
+     nível muda os do seu âmbito.
+  3. **As funções eclesiásticas** (auxiliar, diácono, presbítero, evangelista, missionário, pastor): só a Câmara de
+     liderança e a academia (o órgão de formação ministerial) mexem. A secretaria local e a da área **nunca**, em
+     nenhuma hipótese. São funções condicionadas à permanência em órgãos. Com a disciplina (sem comunhão), a função e
+     o cargo são cortados sozinhos. Quem sai da Câmara perde a função, mas fica com o cargo e a situação.
+  - No arrolamento, a congregação e a área completam a situação e os cargos do seu nível, e **não gravam função
+    eclesiástica** (a revisão de 24/11 achou que hoje gravam qualquer cargo, até Pastor).
+- **A rodada 31 (24/11, à tarde): as 5 telas aprovadas na versão única** (r31-carta, -qr, -pedido, -abandono e
+  -volta), com 2 ajustes dele:
+  - **A carta impressa fica curta.** Tem gente com dezenas de cargos (ele mesmo já teve uns 10), e o histórico
+    inteiro iria para uma segunda folha. A carta mostra só o mais recente: a última função (com a data da consagração)
+    e o último cargo. Se a pessoa tem mais de 2 cargos ativos, aparecem os ativos. O cargo de maior grau prevalece (o
+    geral antes do de área e do local), e, se houver vários gerais, aparecem os gerais.
+  - **O QR mostra o histórico inteiro**, com todos os cargos, durante os 30 dias. Passados os 30 dias, a carta está
+    **vencida**: a página do QR diz que ela venceu, e a igreja que recebe decide se aceita ou não. Continua sem dado da
+    pessoa depois do prazo, como na r29.
+- **As respostas dele à revisão do arrolamento (24/11, à tarde):**
+  - **Sem congregação, não há importação.** A importação é feita uma única vez e é só da Secretaria Geral. A linha
+    da planilha sem congregação é recusada na prévia: a Geral corrige a planilha ou deixa a linha de fora. Por isso não
+    existe ficha em arrolamento sem congregação, e o "Completar" não volta.
+  - **A importação que para no meio:** o prazo é de 7 dias, contados do último lote, e a tela avisa "faltam N dias".
+    Vencido o prazo, os dados pessoais da prévia se apagam (LGPD) e o sistema mostra quais linhas faltaram (o número
+    e o nome). A Secretaria Geral pode fazer uma importação nova só com elas. A parada sem ninguém importado segue o
+    mesmo prazo e pode ser descartada.
+  - **A data de entrada (admissão) é quando a pessoa se torna membro.** Quem se converteu na nossa igreja (era
+    congregado) é admitido no batismo nas águas. Exemplo: veio em 2006, ficou congregado e foi batizado em 2010; a
+    admissão é 2010, e os 90 dias da Assembleia contam do batismo. Quem veio de outra igreja tem como data de entrada a
+    da chegada.
+  - **Quem está em arrolamento não vota e não conta em nada:** fica fora das enquetes, das votações, da presença e do
+    quórum das reuniões de órgão.
+  - No arrolamento, cada nível completa só os **cargos administrativos** do seu âmbito. A função eclesiástica aparece
+    só para ler.
+- **As respostas dele à volta 5 do arrolamento (25/11):**
+  - **O cargo administrativo leva o acesso junto.** Quem ganha o cargo (por exemplo, eleito 1º tesoureiro geral em
+    assembleia) recebe o acesso ao sistema daquele cargo. Mas **só pode ter cargo administrativo quem é membro há pelo
+    menos 90 dias** (o mesmo prazo do voto, contado da admissão). O congregado (em arrolamento) não tem cargo
+    administrativo nenhum: o campo some da ficha dele. O acesso pode ser tirado depois, com o motivo anotado, **pela
+    Geral e pela liderança do mesmo nível do cargo**; o cargo continua. É regra de acesso: entra numa missão própria,
+    com plano aprovado antes de construir.
+  - **Batismo ou carta sem a data na planilha:** a pessoa entra no rol como "dados incompletos" (não conta como apta)
+    até a secretaria pôr a data certa.
+  - **O congregado fica fora de tudo**, também das listas de votantes montadas nome por nome e dos órgãos.
+  - **A importação parada (os 7 dias):** confirmadas as 4 leituras da construção: a parada sem ninguém importado conta
+    da confirmação; a lista do que ficou de fora fica 90 dias; a linha que faltou é achada pelo nome; para importar o
+    resto, a Secretaria Geral manda o arquivo de novo (o sistema não guarda CPF nem contato).
+  - Os textos construídos sem desenho ("As linhas que faltaram", o aviso "faltam N dias" e "Descartar a importação")
+    ele aprova vendo na homologação.
+  - **O completar exige a data** (sem ela, a ficha continua em arrolamento). A linha da importação que deu erro ao
+    gravar fica fora da importação do resto: a secretaria cadastra à mão.
+- **As respostas dele à volta 6 (25/11):**
+  - **As duas datas:** o batismo é quando a pessoa vira membro, e a data de entrada (admissão, a que conta os 90 dias)
+    é a do batismo. A ficha guarda também a **data da conversão** (desde quando é congregado), quando houver: ela
+    serve só para a caminhada da pessoa (a ficha 360) e não conta para o rol nem para o voto.
+  - **O congregado não tem cadeira em órgão nenhum** (conselho, comissão, Câmara, diretoria): o sistema recusa e
+    explica, como no cargo. Por isso ele nem aparece na lista do órgão nem na da assembleia; não há marca "não conta".
+  - **O congregado pode servir:** coopera nos serviços (ministério de menores, setor técnico, cuidado pastoral,
+    expansão) e pode ter carteirinha, com as travas que cada serviço já tem. Só não vota, não conta em reunião e não
+    tem cargo nem cadeira.
+- **As respostas dele sobre o acesso (25/11):**
+  - **Afastar, pôr de licença, inativar ou desligar quem tem cargo** é da secretaria **do nível daquele cargo** (o
+    cargo local, a secretaria local; o de área, a área; o geral, a Geral), sem esperar a Geral: "são 300, 400 cargos;
+    quem conhece é o local". Com o processo, a pessoa **perde na hora o acesso que o cargo dava** e fica só com o
+    perfil de membro dela.
+  - **Afastar do cargo é separado do rol:** afastar do **cargo** tira só o acesso do cargo, e a pessoa continua
+    membro ativo, entrando no aplicativo (carteirinha, contribuições). Já o membro **afastado, de licença ou inativo no
+    rol** perde também a entrada de membro, como hoje. O "afastar do cargo" entra com o cargo, no desenho da
+    Estrutura.
+  - **A data de saída** vai de **2006 (a fundação da igreja) até hoje**: nem antes, nem no futuro. Dado antigo errado
+    que vier pela importação se pensa quando aparecer.
+  - **A avaliação das congregações (PSC):** o ano da fundação e os anos sob tutela **não contam** na cobrança.
+  - **A licença por candidatura:** quem não volta depois da eleição fica **INATIVO** no rol (pode voltar um dia pelo
+    caminho normal). Se falecer durante a licença, a secretaria marca FALECIDO na ficha, e a licença fecha sozinha.
+  - **A simulação de emancipação:** o critério do encarregado em comunhão só a CME da própria área e a Geral veem; para
+    as outras, a Extensão aparece como "não dá para avaliar daqui".
+  - **As cartas, a licença e o e-mail (decididas pela sessão em 25 e 26/11, pelas regras dele):**
+    - A Carta de Mudança só é emitida e processada depois da confirmação do próprio membro, e o prazo de 30 dias conta
+      da confirmação.
+    - O membro sai mesmo tendo cargo e mesmo sendo o último que administra os acessos. Nesse caso, a Geral é avisada na
+      confirmação.
+    - Quando a secretaria age pela pessoa que tem cargo, vale a regra do nível do cargo e a confirmação reforçada.
+    - Licença por candidatura: só uma aberta por pessoa, e o registro do retorno diz a situação real.
+    - Trocar ou apagar o e-mail de quem tem cargo vigente: só a secretaria do nível do cargo, ou de cima, com a
+      confirmação reforçada.
+  - **O processo disciplinar (ele, 26/11/2026):**
+    - A Suspensão Temporária na JAI tem o teto de 90 dias e não é mais "indeterminada". Nos outros órgãos (Tribunal,
+      CEI), a suspensão sem dias continua valendo.
+    - Quem responde ao processo não registra nada no próprio processo, nem a defesa, o defensor ou o recurso. Ele
+      entrega, e outra pessoa da secretaria registra.
+    - O relator tem de ser do órgão que julga: no órgão da congregação ou da área, quem já pode agir no processo; no
+      órgão central, quem tem assento ativo nele.
 - **A movimentação (saída e volta): volta para o desenho (rodada 29).** Ele marcou a versão, mas disse que ainda não está
   boa. As regras novas dele:
   - **O membro sai sozinho, pelo aplicativo, na hora:** pede a carta de mudança no próprio celular e sai na mesma hora,
@@ -1109,6 +1284,29 @@ A tela (r27 aprovada) está na homologação (ramo `v10-membros-svelte`, `68bce8
     depois de 30 dias, grava DESLIGADO, deixa os cargos vagos, corta o acesso e apaga tudo de uma vez, guardando o
     batismo e o casamento. A regra nova muda o código, não só a tela: sair na hora, cargos vagos na hora e o
     apagamento aos poucos e sozinho.
+  - **As respostas dele à rodada 29 (23 e 24/11): as 7 telas aprovadas**, com estes ajustes (vão para a r30 e para a
+    construção):
+    - **O destino é só a cidade** (com o estado), nunca o nome da igreja. Em branco, fica a cidade da nossa igreja
+      (Parauapebas-PA). Isto substitui o "destino opcional" decidido pela sessão.
+    - **A carta é individual e traz o histórico do membro:** a data em que chegou e a da saída, o batismo nas águas, o
+      batismo no Espírito Santo, as consagrações e os cargos que teve, com as datas. O motivo dele: as pessoas
+      esquecem esses dados e depois pedem à secretaria. Os filhos menores que saem junto também recebem carta própria.
+      O QR confirma o que está na carta. Como os dados se apagam aos poucos, o QR confere a carta pela impressão
+      digital guardada e pelo protocolo, sem mostrar os dados depois do apagamento (decisão da sessão).
+    - **A situação na carta:** o congregado sai **em Paz**, nunca em Observação. A Observação é só para quem está sem
+      comunhão ou em disciplina, e então a carta diz **por quanto tempo**, sem dizer o motivo.
+    - **O pedido por outra pessoa:** podem pedir por alguém, conforme a situação, e fica registrado quem pediu e quando.
+      O aviso à pessoa não diz "responda este e-mail", porque ela pode nem ter e-mail: diz **"entre em contato com a
+      Secretaria Geral"** para saber e, se for o caso, ser reintegrada.
+    - **O abandono passa pela Câmara de liderança, além da Geral:** a congregação pede, a Geral confere e o caso só vale
+      depois de aprovado na reunião da Câmara ("para não dizer que foi algo sem nada"). Até lá, fica "aguardando a
+      Câmara". No sistema entra **só o registro**: a Secretaria Geral marca "aprovado na reunião de dd/mm/aaaa, ata nº
+      X". Não há pauta de reunião no sistema.
+    - **Ninguém devolve cargo a quem volta.** Quem sai perde os cargos, e para ter cargo de novo faz o caminho inteiro
+      (o protocolo da função). Isto substitui o "quem cuida daquele nível decide se os devolve".
+    - **O falecimento:** aprovado sem mudança. Ele perguntou o que a lei diz sobre os dados de quem faleceu (resposta na
+      conversa de 24/11).
+    - **Os cargos vagos:** ficam como estão. Quais cargos existem e como se criam será uma conversa à parte, no módulo 3.
 - **As matrículas novas depois da importação (23/11):** liberam-se **sozinhas** quando a importação do sistema pago
   termina (ela é uma vez só). Até lá, ninguém se cadastra: não há fila. É a trava simples, descrita em "A tela de
   importar os membros". O sistema que está hoje na produção não gera matrícula sozinho (a secretaria digita o número).
@@ -1153,6 +1351,105 @@ guardadas para quando o módulo 3 começar. O levantamento completo do desenhist
   - O problema é a localização: a cidade costuma usar um CEP geral. No futuro, o endereço buscado pelo CEP e pelo
     número já basta, mesmo com erro de uns 50 m.
   - A localização das igrejas que vai para o site alimenta o mapa sozinha.
+- **As respostas dele às 8 perguntas da rodada 32 (24/11/2026):**
+  1. O novo dirigente (ou cargo) **vale no cadastro**; o painel cobra o termo de posse até as duas confirmações.
+  2. Quem não tem celular **aceita a posse no balcão, com o PIN**, e fica registrado quem atendeu.
+  3. **A virada do ano é em lote, com termo novo**: "continuam em 2027", e cada um aceita o termo de novo.
+  4. **A diretoria cobrada como vaga é uma lista fixa da Geral.** Na congregação: dirigente, vice, 1º e 2º secretário
+     e 1º e 2º tesoureiro. Na área: pastor, secretário e tesoureiro.
+  5. **Os outros cargos (EBD, jovens, porteiro, recepção) ficam no módulo de cada um**, não na Estrutura.
+  6. A congregação confirma os dados (endereço, cultos, diretoria) **a cada 6 meses**, num toque; vencido, vai para o
+     painel.
+  7. **O ponto de culto guarda** o bairro, o dia e a hora, o responsável e o endereço da casa; o endereço só a
+     liderança vê.
+  8. **O mapa:** a congregação vê o ponto de cada membro dela; a área e a Geral veem só a contagem por bairro.
+- **A rodada 32 conferida por ele (24 e 25/11/2026):** o painel e a ficha da congregação **aprovados sem mudança**; os
+  cultos, o termo de posse e o mapa aprovados **com estes ajustes** (vão para a rodada 33):
+  - **Os cultos:** a **Geral monta a agenda padrão semanal** e manda para todas as congregações; a congregação não
+    mexe no padrão. Ela pode **acrescentar** cultos novos, que entram na hora (a Geral vê no painel). Para **mudar**
+    um culto do padrão, a congregação pede, e a Geral aceita ou recusa.
+  - **O termo de posse** fica em três partes, com um aceite só (no celular ou no balcão, com o PIN): (1) o **texto
+    oficial do Regimento**, Art. 117, "Termo de Posse e Adesão ao Regimento Interno" (já traz o serviço voluntário da
+    Lei 9.608/98, sem vínculo de emprego); (2) o **termo de LGPD**; (3) o **termo de acesso ao sistema**. O PDF sai com
+    o QR (a página do QR não mostra CPF nem endereço).
+  - **A virada do ano** (resposta 3 ajustada): a renovação em lote ("continuam em 2027") é **só do executivo, feita
+    pela Geral**: os dirigentes e os pastores de área. A diretoria da congregação não se renova em lote nem é
+    cadastrada antes pelo dirigente que sai: no ano novo, o dirigente (novo ou o mesmo) cadastra a diretoria dele.
+  - **O mapa** (a dúvida dele: o mapa erra e o bairro digitado pode não existir nele): a **contagem por bairro usa o
+    bairro da ficha, não o mapa**, e a ficha passa a **escolher o bairro numa lista fixa de Parauapebas**, que a Geral
+    cuida. O ponto de cada membro (só a congregação vê) sai do CEP e do número (erro de uns 50 m), e a secretaria
+    pode **arrastar o alfinete** para o lugar certo.
+- **A rodada 33 conferida por ele (25/11/2026):**
+  - **O mapa: aprovado** ("ficou melhor"). Só há congregações em **Parauapebas**: uma lista de bairros só.
+  - **Os cultos: a agenda ficou rasa; precisa ser personalizada.** Há culto que é **só da Sede** e culto que é **só
+    das congregações**, e o **culto de domingo muda de tipo a cada domingo** (a agenda tem de dizer o tipo de cada
+    domingo do mês). Vai para a rodada 34.
+  - **O termo de posse:**
+    - **Todo mundo que trabalha na igreja e tem acesso ao sistema** assina o seu termo de serviço voluntário do ano,
+      não só o dirigente. O termo é **personalizado para cada cargo ou função** (a parte 1 muda conforme o cargo).
+    - **O aceite no balcão** pode ser feito em qualquer nível: local, área ou Geral.
+    - **Assinam o Presidente e o Secretário Geral** (os dois juntos, como no estatuto), além de quem toma posse e de
+      quem deu a posse. Os dois têm **uma página para aceitar os termos de todo mundo**.
+    - **O PDF** (com CPF e endereço) baixam a própria pessoa, quem a pôs no cargo, o Presidente e o Secretário Geral.
+      A página do QR continua sem CPF nem endereço.
+    - **A virada: aprovada.** A diretoria local fica uns dias sem acesso até o dirigente cadastrar e cada um aceitar o
+      termo ("no máximo uma semana"); o acesso volta sozinho com o aceite.
+    - Depois: **os perfis de acesso de cada cargo**, ligados ao cargo na congregação (a missão do cargo com acesso).
+- **A rodada 33 (25/11/2026), publicada numa página nova:** `https://claude.ai/artifact/NF7zseCp4zVWsUEwUzmQDG`, com
+  os ajustes acima em 3 telas: os cultos (a Geral monta a agenda padrão e responde aos pedidos; a congregação acrescenta
+  e pede; a área acompanha), o termo de posse em três partes (o aceite no celular e no balcão, o PDF de duas folhas, a
+  página do QR, a virada do executivo pela Geral e a diretoria cadastrada pelo dirigente em janeiro) e o mapa (a lista
+  dos bairros e vilas de Parauapebas, o bairro na ficha e o alfinete). Os textos da LGPD e do acesso ao sistema (partes 2
+  e 3) foram redigidos pelo desenhista e esperam a conferência dele. O painel e a ficha aprovados mudam só no texto da
+  virada (a explicação da rodada lista cada linha).
+- **A rodada 34 (25/11/2026), publicada numa página nova:** `https://claude.ai/artifact/6sztidgaZ5r3a46jdZYzfi`, com
+  os ajustes da 33 em 2 telas (o mapa e a virada, aprovados, não voltam):
+  - **os cultos com a agenda personalizada:** cada culto do padrão diz para quem é (todas, só a Sede ou só as
+    congregações); o culto de domingo às 18h tem o tipo de cada domingo do mês (1º a 5º, e a Sede pode ter outro tipo no
+    mesmo domingo); Vila Nova e a Sede veem cada uma só os seus cultos; a congregação também pede a mudança do tipo de um
+    domingo. Os nomes dos cultos e dos domingos são de mentira, para ele conferir;
+  - **o termo de posse de todos que trabalham e usam o sistema:** a parte 1 por cargo (o dirigente com o Art. 117; os
+    outros modelos, redigidos pelo desenhista, para ele conferir, cuidados pela Secretaria Geral); o balcão em qualquer
+    nível; as quatro assinaturas (quem toma posse, quem deu a posse, o Presidente e o Secretário Geral) e a página dos
+    dois para assinar em lote, com filtro, podendo abrir; o PDF só para os quatro; a área vê a situação e o QR dos outros.
+    O acesso vale desde o aceite da pessoa; a assinatura dos dois completa o termo.
+- **A rodada 34 conferida por ele (25/11/2026): as 2 telas aprovadas (versão única).** Os "para conferir" ficam como
+  desenhados. As observações dele:
+  - **O último domingo do mês:** à tarde, a reunião do Ministério; à noite, a ceia local. É o **último** domingo: o 5º
+    quando o mês tem 5, o 4º quando tem 4. A agenda tem a regra "último domingo do mês", não um número fixo.
+  - **A ceia geral** acontece a cada 3 ou 4 meses (a Geral marca as datas). No dia da ceia geral **não há ceia local**:
+    a agenda troca sozinha naquele domingo. A configuração entra na agenda (mostrada na rodada 35, sem tela nova).
+  - **A validade jurídica do termo assinado pelo sistema** (a dúvida dele: a autenticação da pessoa, não o texto).
+    - A assinatura por PIN ou senha é uma **assinatura eletrônica**: a lei brasileira (MP 2.200-2/2001, art. 10, § 2º, e
+      Lei 14.063/2020) aceita a assinatura fora do ICP-Brasil quando as partes admitem aquele meio. O peso dela num
+      processo depende de provar **quem** assinou e **que o texto não mudou**.
+    - **Decidido pela sessão, para dar esse peso:**
+      - no ato de assinar, o PIN ou a senha **mais o código por e-mail**;
+      - o resumo criptográfico do texto assinado guardado com a assinatura;
+      - o QR e o código de conferência no PDF;
+      - a cópia do termo assinado no e-mail da pessoa;
+      - a trilha com o dia, a hora e o aparelho;
+      - uma frase no próprio termo: a pessoa declara que aceita assinar pelo sistema.
+    - **Confirmar com o advogado da igreja antes da produção.** Se ele pedir mais, a assinatura pelo gov.br (gratuita) entra
+      como opção para os termos que pedirem.
+- **A rodada 35 (26/11/2026), a última do Módulo 3, publicada numa página nova:** `https://claude.ai/artifact/G6iCv25ZBDB6bcK9pjYHYC`, com 7 telas (35
+  perfis, 70 desenhos):
+  - **os perfis de acesso de cada cargo:** a Geral cuida de um perfil por cargo (os módulos em que o cargo entra, os de
+    hoje); o alcance vem do nível; exige 90 dias de membro e o termo aceito; os acessos de cada congregação e da área; a
+    recusa de quem não tem os 90 dias; o "meu acesso"; o acesso sem cargo, com prazo e motivo, dado pela Geral; e **a
+    passagem** de quem já tem acesso (412 hoje, em 5 grupos; ninguém fica sem entrar no dia de ligar);
+  - **afastar do cargo:** pela secretaria do nível do cargo, com o motivo; o cargo fica "afastado", sem o acesso; a
+    pessoa continua membro ativo; depois, devolver o acesso ou pôr outro;
+  - **a agenda** com a regra do último domingo (à tarde, a reunião do Ministério; à noite, a Santa Ceia, a ceia local) e
+    as ceias gerais marcadas pela Geral (a ceia local sai sozinha naquele domingo);
+  - **a assinatura reforçada** (o PIN mais o código por e-mail, a frase de aceite, a cópia no e-mail; no balcão sem
+    e-mail, o documento com foto; no lote, um código só) e a linha nova do PDF;
+  - **o que a 32 deixou para depois:** as áreas e os números (com os níveis acima da área desligados, só a Geral vê), a
+    congregação nova e o ponto de culto novo, mudar de área, fechar ou juntar (com a numeração que desce) e os termos
+    guardados.
+  - 9 perguntas que o plano não respondia ficaram na explicação da página (a passagem, os papéis de outros módulos,
+    afastar o dirigente, o acesso sem cargo, os cargos da Geral, a reunião do Ministério e a ceia geral, o balcão sem
+    e-mail e o lote, o prazo de guarda dos termos e o saldo da congregação que fecha).
 - **O painel da Estrutura ("quem precisa de atenção"):** o cargo vago, o cargo vencendo, os dados velhos e o termo de
   posse pendente, e todos os avisos do módulo. Cada nível vê os seus tipos de aviso, como no Financeiro.
 - **A Sede:** fica numa área, a **Área 1 ("Distrito Sede")**, com os pontos de culto dela. É área de uma congregação
@@ -1167,6 +1464,38 @@ guardadas para quando o módulo 3 começar. O levantamento completo do desenhist
     muda sozinho;
   - na página da congregação, o membro vê o endereço, os horários e o dirigente, a secretaria vê os números de pessoas,
     e o dinheiro e o patrimônio só a tesouraria e a Geral veem.
+- **A rodada 35 conferida por ele (26 e 27/11/2026).** Vale o que está aqui, não a descrição da rodada acima:
+  - **Aprovadas sem observação:** a assinatura reforçada, as áreas e os números (igrejas), mudar de área, fechar ou
+    juntar e os termos guardados.
+  - **A agenda:** aprovada, com uma correção: **a ceia geral é no sábado**, não no domingo. No fim de semana dela, o
+    domingo da congregação não tem ceia local: é um culto local comum (o "culto alternativo").
+  - **Os perfis por cargo: as duas primeiras telas REPROVADAS** (o perfil do cargo com a lista de módulos e a passagem
+    de quem já tem acesso). As outras telas dos perfis ficam aprovadas. O que ele quer:
+    - **A pessoa pode ter vários cargos em níveis diferentes ao mesmo tempo** (ex.: tesoureiro local e pastor de área;
+      líder da EBD local e líder dos homens na área). Cada cargo dá o acesso **no nível dele**: ela vê o Financeiro só
+      da congregação e o que é do pastor, na área inteira. Um cargo não alarga o outro.
+    - **O módulo dado a um cargo já traz as funções do nível**, sem marcar subfunção por subfunção: o Financeiro dado ao
+      tesoureiro local mostra só o que é do local; o mesmo Financeiro dado a um cargo geral mostra tudo o que é do geral.
+    - **O 1º e o 2º do cargo** (tesoureiro, secretário) têm as mesmas prerrogativas.
+    - **Não há passagem:** depois da importação, ninguém tem cargo; cada um recebe o acesso quando é posto no cargo. O
+      acesso sem cargo fica só como exceção (com prazo e motivo, pela Geral). As duas pessoas que entram hoje precisam
+      continuar entrando no dia de ligar (cuidado da construção).
+  - **Afastar do cargo: REPROVADO como ideia.** Não existe licença por viagem nem afastamento manual; quem viaja continua
+    no cargo, e o 2º faz o mesmo que o 1º. O cargo só acaba por causa: a disciplina (pelo processo, sozinho), a licença
+    por candidatura política e a saída da igreja (carta de mudança). Quem volta da disciplina ou de outra igreja **não
+    recebe o cargo de volta**. Quando o 1º sai, o 2º passa a 1º e se escolhe um novo 2º.
+  - **Rodada 36, a última até o lançamento:** os perfis refeitos e o cargo vago (o 2º que sobe), com a correção da
+    agenda. Depois dela, o desenhista para; o resto se confere na homologação.
+- **A rodada 36 (27/11/2026), a ÚLTIMA de telas novas** (uma r37 só para revisar tela reprovada da 36), publicada em
+  `https://claude.ai/artifact/XvrTGUH4v34BgVnMHFRaQY`. Tem 5 telas, numa versão única cada (44 desenhos). Os fontes estão no
+  ramo `desenho-r36`.
+  - **o perfil de cada cargo:** o módulo ligado mostra, só para leitura, as funções do nível;
+  - **vários cargos:** o João, tesoureiro local e pastor de área; o Lucas, EBD local e homens na área; o acesso sem cargo;
+  - **o cargo vago:** o aviso no painel; a 2ª que sobe a 1ª, com confirmação e termo; o novo 2º; o que vê quem saiu;
+  - **a agenda:** a ceia geral no sábado e, no domingo seguinte, o culto local sem ceia;
+  - **a área nova e trocar o pastor de área.**
+  - Ficaram "para a construção": os textos da importação, os centros de custo, ligar um nível acima da área e os avisos
+    do painel.
 
 ### A varredura antes da construção: as respostas dele (20/11/2026, noite)
 
@@ -1179,6 +1508,10 @@ guardadas para quando o módulo 3 começar. O levantamento completo do desenhist
   dízimo cai no mês atual.
 - **Departamentos e Missões ficam FORA da 1ª entrega.** Continuam como hoje até nascer o módulo de cada um, e aí entram
   por ele.
+  - **Mudou em 25/11/2026 (ele):** os **centros de custo** dos departamentos e das secretarias entram no Financeiro já
+    em janeiro, com o saldo que veio de dezembro e o lançar das entradas e saídas de cada um pela Tesouraria Geral. O
+    módulo de Departamentos (relatórios, a tesouraria de cada um) continua para depois. Ver
+    [o plano até 01/01](plano-ate-01-01-2027.md#8-os-centros-de-custo-dos-departamentos-e-das-secretarias-a-mudança-dele-25112026).
 - **Só duas formas de receber: espécie e digital (Pix).** Maquininha, TED e cheque não existem por enquanto.
 - **O extrato:** a conta geral é no **banco Cora**.
   - Até existir a ligação automática (a v10.16 prevê o Pix pela Cora), alguém da Tesouraria Geral baixa o arquivo do

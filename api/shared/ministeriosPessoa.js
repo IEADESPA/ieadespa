@@ -4,8 +4,9 @@
 const { sql } = require("./db");
 const { registrarAuditoria } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
+const { dataIsoValida } = require("./financeiroSeguro");
+const { DATA_MINIMA_DA_FICHA } = require("./fichaEntrada");
 
-const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const hojeIso = () => new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 // Os ministérios da pessoa (em aberto primeiro; os encerrados embaixo, para a história)
@@ -21,11 +22,12 @@ async function listar(pool, membroId) {
   }));
 }
 
-// Registrar: o ministério precisa existir, estar ativo e não ser um departamento (a faixa de idade). `desde`: aaaa-mm-dd, não no futuro (vazio = não informado).
+// Registrar: o ministério precisa existir, estar ativo e não ser um departamento (a faixa de idade). `desde`: um dia que existe (aaaa-mm-dd), de 01/01/1900 em
+// diante e não no futuro (vazio = não informado), conferido só pelo texto, antes de qualquer consulta: não depende do fuso do servidor.
 async function registrar(pool, { membroId, departamentoId, desde, por }) {
   const id = Number(departamentoId);
   if (!Number.isInteger(id) || id <= 0) return { sucesso: false, mensagem: "Escolha o ministério." };
-  if (desde != null && desde !== "" && (typeof desde !== "string" || !DATA.test(desde) || desde > hojeIso())) return { sucesso: false, mensagem: "A data de quando começou a servir não confere." };
+  if (desde != null && desde !== "" && (!dataIsoValida(desde) || desde < DATA_MINIMA_DA_FICHA || desde > hojeIso())) return { sucesso: false, mensagem: "A data de quando começou a servir não confere." };
   const dep = (await pool.request().input("d", sql.Int, id).query(`SELECT Nome, Tipo, ISNULL(Ativo, 1) AS Ativo FROM Departamentos WHERE DepartamentoId = @d`)).recordset[0];
   if (!dep || !dep.Ativo) return { sucesso: false, mensagem: "Este ministério não existe ou não está ativo." };
   if (String(dep.Tipo || "DEPARTAMENTO") === "DEPARTAMENTO") return { sucesso: false, mensagem: "Os departamentos (pela idade) ficam no campo Departamento; aqui só os ministérios e as secretarias." };

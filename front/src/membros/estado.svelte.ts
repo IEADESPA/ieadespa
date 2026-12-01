@@ -22,12 +22,16 @@ export type Rota =
   | { readonly tela: "repetidas" }
   | { readonly tela: "juntar"; readonly a: number; readonly b: number }
   | { readonly tela: "sugestoes" }
+  | { readonly tela: "importar" }
   | { readonly tela: "carteirinhas"; readonly congregacaoId: number | null }
   | { readonly tela: "editor"; readonly modeloId: number }
+  // completar o arrolamento (rodada 28): uma ficha da lista ou a primeira de uma congregação ("uma por uma"). A fila das que vieram sem congregação não existe
+  // mais (G3, decisão dele de 24/11/2026: sem congregação não há importação)
+  | { readonly tela: "completar"; readonly matricula: number | null; readonly congregacaoId: number | null }
   | { readonly tela: "ficha"; readonly id: number; readonly secao: SecaoFicha };
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
-const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "repetidas", "sugestoes"] as const;
+const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "repetidas", "sugestoes", "importar"] as const;
 const SECOES: readonly SecaoFicha[] = ["resumo", "dados", "familia", "vida", "cargos", "ministerios", "assembleia", "documentos", "alteracoes"];
 /** a rota que chega de FORA (a casca, a busca do alto): só telas conhecidas, com ids inteiros; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -41,16 +45,20 @@ export function lerRota(x: unknown): Rota | null {
   if (tela === "transferencia") { const id = inteiro(o.id); return id ? { tela, id } : null; }
   if (tela === "carteirinhas") return { tela, congregacaoId: inteiro(o.congregacaoId) };
   if (tela === "editor") { const id = inteiro(o.modeloId); return id ? { tela, modeloId: id } : null; }
+  if (tela === "completar") {
+    const matricula = inteiro(o.matricula), congregacaoId = inteiro(o.congregacaoId);
+    return matricula || congregacaoId ? { tela, matricula, congregacaoId } : null;
+  }
   if (tela === "juntar") { const a = inteiro(o.a), b = inteiro(o.b); return a && b && a !== b ? { tela, a, b } : null; }
   return null;
 }
 
-export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transferencias" | "desligamentos" | "repetidas" | "sugestoes" | "carteirinhas";
+export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transferencias" | "desligamentos" | "repetidas" | "sugestoes" | "carteirinhas" | "importar";
 
 /** a qual item do menu cada tela pertence (o item marcado e o caminho do topo) */
 export function itemDoMenu(r: Rota): ChaveMenu {
   switch (r.tela) {
-    case "ficha": return "pessoas";
+    case "ficha": case "completar": return "pessoas";
     case "rapido": return "fila";
     case "transferir": case "transferencia": return "transferencias";
     case "juntar": return "repetidas";

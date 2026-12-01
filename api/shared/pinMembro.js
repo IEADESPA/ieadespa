@@ -7,6 +7,8 @@
 //   2. PIN fácil de adivinhar não é aceito (repetido, sequência, ano, data de nascimento da própria pessoa, final da matrícula);
 //   3. o PIN nunca é guardado: só o scrypt dele com sal e com o segredo do sistema (um vazamento só do banco não deixa quebrar os 10 mil);
 //   4. a sessão do PIN é de membro: sem permissão nenhuma. Quem tem acesso administrativo continua entrando com a senha da liderança.
+// E, na rota de entrada (MembroEntrar), um freio por CONEXÃO além do por pessoa: as tentativas sem acerto que saem da mesma conexão, em qualquer matrícula,
+// somam; passou de LIMITE_FALHAS_ORIGEM_PIN, a conexão espera (15 min, 1 h, 4 h, 24 h) — a conta de ninguém é travada por isso (shared/limiteTaxa.js).
 // Esquecer o PIN não tranca ninguém: o código de 6 dígitos por e-mail (ou o PIN provisório da Secretaria) cria outro.
 const crypto = require("crypto");
 const { sql } = require("./db");
@@ -15,6 +17,9 @@ const PEPPER = require("./segredoSessao").resolverSegredo();
 const PIN_REGEX = /^\d{4}$/;
 const LIMITE_FALHAS_PIN = 5;
 const LIMITE_FALHAS_SENHA = 10;                 // a senha da liderança é digitada com mais cuidado e é mais valiosa; erra-se menos por engano
+// Falhas da mesma conexão (somando todas as matrículas) antes de ela esperar. Bem acima do engano comum: uma pessoa sozinha chega no máximo a 20 antes do
+// bloqueio de 24 h dela; quem acerta devolve a tentativa, então o Wi-Fi da igreja com muita gente entrando não esgota a conta.
+const LIMITE_FALHAS_ORIGEM_PIN = 30;
 const VALIDADE_PROVISORIO_DIAS = 7;
 const MENSAGEM_GENERICA = "Matrícula ou PIN incorreto, ou acesso bloqueado por muitas tentativas. Se esqueceu o PIN, peça um código por e-mail.";
 
@@ -115,6 +120,22 @@ async function gravarPin(pool, membroId, pin, { provisorioPor = null } = {}) {
   await limparTentativas(pool, membroId, "PIN");
 }
 
+// O mesmo de gravarPin, DENTRO da transação de quem chama (shared/transacaoCurta.js: `executor`): com XACT_ABORT, a chave repetida desfaria a transação, então
+// a linha é travada (UPDLOCK, SERIALIZABLE) e a inserção só acontece se ela não existe — duas gravações ao mesmo tempo fazem fila. O PIN provisório da Secretaria
+// usa esta: o PIN, a queda das sessões e a trilha entram juntos ou nada muda (revisão de fora, 26/11/2026).
+async function gravarPinNaTransacao(executor, membroId, pin, { provisorioPor = null } = {}) {
+  const prov = provisorioPor != null;
+  await executor.request().input("m", sql.Int, membroId).input("h", sql.NVarChar(200), hashPin(pin, membroId)).input("prov", sql.Bit, prov)
+    .input("dias", sql.Int, VALIDADE_PROVISORIO_DIAS).input("por", sql.Int, prov ? provisorioPor : null)
+    .query(`UPDATE MembroPins WITH (UPDLOCK, SERIALIZABLE) SET PinHash = @h, Provisorio = @prov,
+              ProvisorioExpiraEm = CASE WHEN @prov = 1 THEN DATEADD(DAY, @dias, SYSUTCDATETIME()) ELSE NULL END, DefinidoPorMembroId = @por, AtualizadoEm = SYSUTCDATETIME()
+            WHERE MembroId = @m;
+            IF @@ROWCOUNT = 0
+              INSERT INTO MembroPins (MembroId, PinHash, Provisorio, ProvisorioExpiraEm, DefinidoPorMembroId)
+              VALUES (@m, @h, @prov, CASE WHEN @prov = 1 THEN DATEADD(DAY, @dias, SYSUTCDATETIME()) ELSE NULL END, @por);`);
+  await limparTentativas(executor, membroId, "PIN");
+}
+
 // Reserva UMA tentativa de forma atômica ANTES de conferir a credencial. Devolve { bloqueado:true } se a pessoa já estava bloqueada (e nada foi
 // conferido), ou { bloqueado:false, falhas, bloqueadaAgora } com a tentativa já contada como falha — quem acerta chama limparTentativas.
 async function reservarTentativa(pool, membroId, canal, limite = LIMITE_FALHAS_PIN) {
@@ -154,8 +175,8 @@ async function limparTentativas(pool, membroId, canal) {
 }
 
 module.exports = {
-  PIN_REGEX, LIMITE_FALHAS_PIN, LIMITE_FALHAS_SENHA, VALIDADE_PROVISORIO_DIAS, MENSAGEM_GENERICA,
+  PIN_REGEX, LIMITE_FALHAS_PIN, LIMITE_FALHAS_SENHA, LIMITE_FALHAS_ORIGEM_PIN, VALIDADE_PROVISORIO_DIAS, MENSAGEM_GENERICA,
   formatoPinValido, pinFraco, mensagemPinFraco, gerarPinProvisorio, derivadosDeNascimento,
   hashPin, verificarPin, conferenciaFalsa,
-  lerPin, gravarPin, reservarTentativa, limparTentativas
+  lerPin, gravarPin, gravarPinNaTransacao, reservarTentativa, limparTentativas
 };

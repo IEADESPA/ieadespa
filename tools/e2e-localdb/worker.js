@@ -11,7 +11,9 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   // FASE 10, Financeiro, incremento 3 (e2e-204): o lançamento
   finLancamentos: "FinLancamentos/index.js",
   // FASE 10, Financeiro, incremento 4 (e2e-206): o dízimo digital (ligar o Pix à folha)
-  finDizimoDigital: "FinDizimoDigital/index.js" };
+  finDizimoDigital: "FinDizimoDigital/index.js",
+  // a trava do último administrador dentro da transação (e2e-153, revisão de fora de 26/11/2026)
+  medidas: "GestaoMedidasCautelares/index.js" };
 (async () => {
   const pool = await obterPool();                      // a ponte já está de pé e conectada
   const espera = () => spec.t0 - Date.now();

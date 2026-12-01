@@ -5,9 +5,12 @@
  * à direita o formulário; no celular, só o título e o formulário). Por decisão dele, o DEPARTAMENTO não é pedido: sai do nascimento,
  * do sexo e do estado civil, que por isso entram no lugar dele.
  * O navegador fala só com o site (/api/quero-me-cadastrar); o site repassa ao sistema, que confere tudo e põe na esteira da secretaria.
+ * Com a chave `cadastroPeloSite` desligada (src/config/site.ts, até a importação do cadastro), a página mostra só o aviso, sem o formulário;
+ * o script abaixo para na primeira linha (não há formulário) e não chama nada.
  */
 import SiteFooter from "@/components/SiteFooter.astro";
 import SiteHeader from "@/components/SiteHeader.astro";
+import { siteConfig } from "@/config/site";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { getAllMensagens, visiblePosts } from "@/lib/posts";
 
@@ -25,99 +28,110 @@ const passos = [
   description="Faça o seu cadastro de membro da IEADESPA. Os dados vão direto para a secretaria da sua congregação."
 >
   <SiteHeader posts={allPosts} />
-  <main id="content" class="qc">
-    <div class="qc-grade">
-      <section class="qc-convite" aria-labelledby="qc-titulo">
-        <p class="qc-sobre">Cadastro de membros</p>
-        <h1 id="qc-titulo" class="qc-titulo">Quero fazer parte <span class="qc-tit-resto">da IEADESPA</span></h1>
-        <ol class="qc-passos">
-          {
-            passos.map(([t, d], i) => (
-              <li>
-                <span class="qc-num" aria-hidden="true">{i + 1}</span>
-                <span>
-                  <strong>{t}</strong>
-                  <small>{d}</small>
-                </span>
-              </li>
-            ))
-          }
-        </ol>
-      </section>
+  {
+    siteConfig.cadastroPeloSite ? (
+      <main id="content" class="qc">
+        <div class="qc-grade">
+          <section class="qc-convite" aria-labelledby="qc-titulo">
+            <p class="qc-sobre">Cadastro de membros</p>
+            <h1 id="qc-titulo" class="qc-titulo">Quero fazer parte <span class="qc-tit-resto">da IEADESPA</span></h1>
+            <ol class="qc-passos">
+              {
+                passos.map(([t, d], i) => (
+                  <li>
+                    <span class="qc-num" aria-hidden="true">{i + 1}</span>
+                    <span>
+                      <strong>{t}</strong>
+                      <small>{d}</small>
+                    </span>
+                  </li>
+                ))
+              }
+            </ol>
+          </section>
 
-      <div class="qc-cartao">
-        <p class="qc-previa" data-qc-previa hidden>
-          Prévia de testes: os cadastros desta página vão para a homologação, não para o sistema da Igreja.
-        </p>
-        <form class="qc-form" data-qc-form novalidate>
-          <div class="qc-campo">
-            <label for="qc-nome">Nome completo <span class="qc-obr" aria-hidden="true">*</span></label>
-            <input id="qc-nome" name="nome" type="text" autocomplete="name" maxlength="150" required />
-          </div>
-          <div class="qc-dupla">
-            <div class="qc-campo">
-              <label for="qc-cpf">CPF <span class="qc-obr" aria-hidden="true">*</span></label>
-              <input id="qc-cpf" name="cpf" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required />
+          <div class="qc-cartao">
+            <p class="qc-previa" data-qc-previa hidden>
+              Prévia de testes: os cadastros desta página vão para a homologação, não para o sistema da Igreja.
+            </p>
+            <form class="qc-form" data-qc-form novalidate>
+              <div class="qc-campo">
+                <label for="qc-nome">Nome completo <span class="qc-obr" aria-hidden="true">*</span></label>
+                <input id="qc-nome" name="nome" type="text" autocomplete="name" maxlength="150" required />
+              </div>
+              <div class="qc-dupla">
+                <div class="qc-campo">
+                  <label for="qc-cpf">CPF <span class="qc-obr" aria-hidden="true">*</span></label>
+                  <input id="qc-cpf" name="cpf" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required />
+                </div>
+                <div class="qc-campo">
+                  <label for="qc-nasc">Nascimento <span class="qc-obr" aria-hidden="true">*</span></label>
+                  <input id="qc-nasc" name="dataNascimento" type="date" autocomplete="bday" min="1900-01-01" required />
+                </div>
+              </div>
+              <div class="qc-campo">
+                <label for="qc-email">E-mail <small>(para criar a sua senha)</small> <span class="qc-obr" aria-hidden="true">*</span></label>
+                <input id="qc-email" name="email" type="email" autocomplete="email" maxlength="150" spellcheck="false" required />
+              </div>
+              <div class="qc-campo">
+                <label for="qc-cel">Celular <small>(opcional)</small></label>
+                <input id="qc-cel" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" placeholder="(00) 00000-0000" />
+              </div>
+              <div class="qc-dupla">
+                <div class="qc-campo">
+                  <label for="qc-sexo">Sexo <span class="qc-obr" aria-hidden="true">*</span></label>
+                  <select id="qc-sexo" name="sexo" required>
+                    <option value="">Escolha</option>
+                    <option value="F">Feminino</option>
+                    <option value="M">Masculino</option>
+                  </select>
+                </div>
+                <div class="qc-campo">
+                  <label for="qc-civil">Estado civil <span class="qc-obr" aria-hidden="true">*</span></label>
+                  <select id="qc-civil" name="estadoCivil" required>
+                    <option value="">Escolha</option>
+                    <option value="SOLTEIRO">Solteiro(a)</option>
+                    <option value="CASADO">Casado(a)</option>
+                    <option value="UNIAO_ESTAVEL">União estável</option>
+                    <option value="DIVORCIADO">Divorciado(a)</option>
+                    <option value="VIUVO">Viúvo(a)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="qc-campo">
+                <label for="qc-cong">Congregação que você frequenta <span class="qc-obr" aria-hidden="true">*</span></label>
+                <select id="qc-cong" name="congregacaoId" required disabled data-qc-cong>
+                  <option value="">Carregando as congregações…</option>
+                </select>
+              </div>
+              <!-- o texto do consentimento vem do sistema, junto com a versão que a página devolve (os dois do mesmo lugar); até chegar, não se marca -->
+              <label class="qc-aceite">
+                <input type="checkbox" name="aceito" required disabled />
+                <span data-qc-termo>Carregando o texto da autorização…</span>
+              </label>
+              <div class="qc-isca" aria-hidden="true">
+                <label for="qc-site">Deixe este campo em branco</label>
+                <input type="text" id="qc-site" name="site" tabindex="-1" autocomplete="off" />
+              </div>
+              <button type="submit" class="qc-enviar" data-qc-enviar>Enviar o meu cadastro</button>
+              <p class="qc-status" data-qc-status role="status" aria-live="polite"></p>
+            </form>
+            <div class="qc-pronto" data-qc-pronto tabindex="-1" hidden>
+              <strong>Cadastro enviado</strong>
+              <p data-qc-pronto-msg></p>
             </div>
-            <div class="qc-campo">
-              <label for="qc-nasc">Nascimento <span class="qc-obr" aria-hidden="true">*</span></label>
-              <input id="qc-nasc" name="dataNascimento" type="date" autocomplete="bday" min="1900-01-01" required />
-            </div>
           </div>
-          <div class="qc-campo">
-            <label for="qc-email">E-mail <small>(para criar a sua senha)</small> <span class="qc-obr" aria-hidden="true">*</span></label>
-            <input id="qc-email" name="email" type="email" autocomplete="email" maxlength="150" spellcheck="false" required />
-          </div>
-          <div class="qc-campo">
-            <label for="qc-cel">Celular <small>(opcional)</small></label>
-            <input id="qc-cel" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" placeholder="(00) 00000-0000" />
-          </div>
-          <div class="qc-dupla">
-            <div class="qc-campo">
-              <label for="qc-sexo">Sexo <span class="qc-obr" aria-hidden="true">*</span></label>
-              <select id="qc-sexo" name="sexo" required>
-                <option value="">Escolha</option>
-                <option value="F">Feminino</option>
-                <option value="M">Masculino</option>
-              </select>
-            </div>
-            <div class="qc-campo">
-              <label for="qc-civil">Estado civil <span class="qc-obr" aria-hidden="true">*</span></label>
-              <select id="qc-civil" name="estadoCivil" required>
-                <option value="">Escolha</option>
-                <option value="SOLTEIRO">Solteiro(a)</option>
-                <option value="CASADO">Casado(a)</option>
-                <option value="UNIAO_ESTAVEL">União estável</option>
-                <option value="DIVORCIADO">Divorciado(a)</option>
-                <option value="VIUVO">Viúvo(a)</option>
-              </select>
-            </div>
-          </div>
-          <div class="qc-campo">
-            <label for="qc-cong">Congregação que você frequenta <span class="qc-obr" aria-hidden="true">*</span></label>
-            <select id="qc-cong" name="congregacaoId" required disabled data-qc-cong>
-              <option value="">Carregando as congregações…</option>
-            </select>
-          </div>
-          <!-- o texto do consentimento vem do sistema, junto com a versão que a página devolve (os dois do mesmo lugar); até chegar, não se marca -->
-          <label class="qc-aceite">
-            <input type="checkbox" name="aceito" required disabled />
-            <span data-qc-termo>Carregando o texto da autorização…</span>
-          </label>
-          <div class="qc-isca" aria-hidden="true">
-            <label for="qc-site">Deixe este campo em branco</label>
-            <input type="text" id="qc-site" name="site" tabindex="-1" autocomplete="off" />
-          </div>
-          <button type="submit" class="qc-enviar" data-qc-enviar>Enviar o meu cadastro</button>
-          <p class="qc-status" data-qc-status role="status" aria-live="polite"></p>
-        </form>
-        <div class="qc-pronto" data-qc-pronto tabindex="-1" hidden>
-          <strong>Cadastro enviado</strong>
-          <p data-qc-pronto-msg></p>
         </div>
-      </div>
-    </div>
-  </main>
+      </main>
+    ) : (
+      <main id="content" class="qc-fechado">
+        <div class="qc-fechado-caixa">
+          <h1 class="qc-fechado-titulo">Cadastro de membros</h1>
+          <p class="qc-fechado-aviso">O cadastro pelo site abre depois de 18/12.</p>
+        </div>
+      </main>
+    )
+  }
   <SiteFooter />
 
   <script is:inline>
@@ -267,6 +281,11 @@ const passos = [
   .qc-pronto strong { font-size: 1.1rem; color: var(--foreground); }
   .qc-pronto p { margin: 0; color: var(--foreground); }
   :global([data-theme="dark"]) .qc-aceite input { accent-color: var(--qc-ouro); }
+  /* a chave desligada: só o aviso */
+  .qc-fechado { background: var(--background); }
+  .qc-fechado-caixa { max-width: var(--layout-wide); margin: 0 auto; padding: 48px 16px 64px; display: flex; flex-direction: column; gap: 8px; }
+  .qc-fechado-titulo { font-family: var(--font-sans); font-size: 1.4rem; font-weight: 800; line-height: 1.15; color: var(--foreground); margin: 0; }
+  .qc-fechado-aviso { margin: 0; font-size: 1rem; color: var(--foreground); }
 
   @media (min-width: 1024px) {
     .qc { background: linear-gradient(90deg, var(--qc-marinho) 0 46%, var(--background) 46%); }
@@ -284,5 +303,7 @@ const passos = [
       background: var(--qc-ouro); color: var(--qc-marinho); font-weight: 800; font-size: 0.875rem; }
     .qc-cartao { width: min(520px, 46vw); flex: none; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 24px;
       box-shadow: 0 16px 40px rgba(6, 22, 41, 0.12); }
+    .qc-fechado-caixa { padding: 72px 64px 96px; }
+    .qc-fechado-titulo { font-size: 2rem; }
   }
 </style>

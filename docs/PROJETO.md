@@ -1,7 +1,7 @@
 # Sistema de Gestão da IEADESPA: o lançamento de 01/01/2027
 
 > Documento de gestão do projeto, no modelo das Regras de Gestão de Projetos (Seção 9.1), que valem desde 01/12/2026.
-> Escrito em linguagem simples para o responsável. O plano do dia a dia continua em
+> **Validado pelo responsável em 01/12/2026.** Escrito em linguagem simples para ele. O plano do dia a dia continua em
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
@@ -151,9 +151,9 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 | Marco | Entregas | Data prevista | Data real | Status |
 | --- | --- | --- | --- | --- |
 | Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 05/12/2026 | — | 0 de 1 tarefas feitas |
-| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 0 de 4 tarefas feitas |
-| Congelamento | Desde 20/12, só correção | 20/12/2026 | — | 0 de 0 tarefas feitas |
-| Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 0 de 5 tarefas feitas |
+| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 0 de 8 tarefas feitas |
+| Congelamento | Desde 20/12, só correção | 20/12/2026 | — | 0 de 1 tarefas feitas |
+| Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 0 de 7 tarefas feitas |
 | Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 0 de 2 tarefas feitas |
 | Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 0 de 1 tarefas feitas |
 <!-- marcos:fim -->
@@ -161,6 +161,19 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 As datas de "vai ou não vai" e o plano B de cada uma estão no plano, seção 4: se o ensaio de 05/12 falhar, há 10 dias
 até a importação grande; se a 1ª leva do Financeiro não estiver inteira na homologação de 15 a 17/12, o dia 1º entra só
 com o Membros e o Financeiro entra até 15/01, sem perder nada (o papel de janeiro é lançado depois).
+
+### As semanas até o lançamento (aprovadas por ele em 01/12/2026)
+
+Com 2 agentes (um construtor e um revisor), o prazo é apertado. Se faltar tempo, o primeiro a passar para janeiro são
+os centros de custo (#86), pelo plano B: o lançar de janeiro até 10/01.
+
+| Semana | O que entra |
+| --- | --- |
+| 1 (01 a 06/12) | O login: a conferência final e a ida à produção (#76, #77); o ensaio da importação em 05/12, com massa de mentira do mesmo tamanho (#79); o teste de restauração do banco (#89); começa a saída do rol com a carta (#78) |
+| 2 (07 a 13/12) | Termina a saída do rol (#78); a revisão do Membros inteiro (#80); a conferência de acesso tabela por tabela (#90); o alerta do Azure (#95) |
+| 3 (14 a 20/12) | O Membros na produção (15 a 18/12) e a importação real; o treinamento a partir de 15/12, com o manual curto (#94); a lista de quem recebe acesso até 20/12 (#93); o congelamento em 20/12; o Financeiro: a tela de lançar e o dízimo digital (#81, #82) |
+| 4 (21 a 27/12) | O Financeiro: o repasse, o caixa único e os saldos (#83 a #85); a correção do Financeiro e os dois fatores (#91, #92) |
+| 5 (28/12 a 01/01) | O Financeiro na produção em 28/12; os saldos de abertura em 31/12; os centros de custo (#86, plano B até 10/01); o lançamento em 01/01/2027 |
 
 ## Orçamento
 
@@ -223,7 +236,8 @@ diagnóstico. O mapa de custos com os limites e a projeção de 12 e 24 meses (S
   administrador de cada serviço não foi conferido (veja o diagnóstico).
 - **Rotina de backup:** a cópia automática do Azure SQL (restauração a um ponto no tempo). Teste de restauração a cada 3
   meses, registrado em `HOMOLOGACAO.md` (o último: 13/09/2026; o próximo: até 13/12/2026). Cópia do banco antes de toda
-  migração na produção (decisão de 01/12/2026). O RPO e o RTO ainda não estão escritos.
+  migração na produção (decisão de 01/12/2026). **RPO de 24 h e RTO de 48 h** (decisão dele, 01/12/2026): se o banco
+  quebrar, perde-se no máximo 1 dia de lançamentos e o sistema volta em até 2 dias (issue #89).
 - **Rotina de atualização de dependências:** o Dependabot, toda semana, para o site e para as Actions do GitHub. O
   servidor (`api/`) e as telas novas (`front/`) ainda não entram nessa rotina (veja o diagnóstico).
 - **Revisão periódica:** o plano até 01/01 é conferido toda sexta-feira; este documento, a cada marco; o diagnóstico, a

@@ -68,7 +68,10 @@
 
 ## Plano de correção priorizado
 
-Aguarda a aprovação do responsável antes de executar. As horas são **estimativas** do diagnóstico, não medidas; o real
+**Aprovado pelo responsável em 01/12/2026**, os 9 itens de antes de 01/01, com as decisões dele no mesmo formulário: o
+ensaio de 05/12 com massa de mentira do mesmo tamanho na nuvem de teste (a planilha real só é lida no computador local,
+para conferir as colunas); o RPO de 24 h e o RTO de 48 h; até a correção de janeiro, o processo disciplinar só no nível
+geral. As issues novas: #89 a #95. As horas são **estimativas** do diagnóstico, não medidas; o real
 vai para [`gestao/TEMPO.md`](gestao/TEMPO.md). Quando o item já tem issue, o número está ao lado; os itens novos ficam
 sem número, e as issues são criadas depois do sim dele.
 

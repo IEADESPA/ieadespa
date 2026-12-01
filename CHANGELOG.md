@@ -14,3 +14,5 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   - [`docs/gestao/TEMPO.md`](docs/gestao/TEMPO.md) e [`docs/gestao/RETROSPECTIVAS.md`](docs/gestao/RETROSPECTIVAS.md).
 - **A partir de agora, o código vai à produção só por pull request,** com a cópia do banco antes de qualquer migração
   e o plano de volta escrito. Os documentos continuam indo direto para a `main`.
+- **O envio automático ficou mais seguro (#96):** abrir um pedido de ida à produção só roda os testes; o banco da
+  produção só muda no merge, depois da cópia do banco.

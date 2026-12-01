@@ -14,7 +14,10 @@
 // nascimento), que o ensaio cria antes da prévia (no LocalDB) ou aponta para fichas da homologação (--colidir-com).
 //
 // Uso: node gerar-massa.js --linhas 6000 --semente 20261205 --congregacoes congregacoes.txt --saida massa.csv [--plantio plantio.json]
-//        [--codificacao utf8|1252] [--colidir-com 700001,700002,...]
+//        [--codificacao utf8|1252] [--colidir-com 700001,700002,...] [--maior-matricula-sistema 900060]
+// --colidir-com (a homologação): as 5 matrículas de fichas que já existem lá. Nesse modo NÃO entram os casos "CPF em outra ficha" e "nome e nascimento em
+// outra ficha" (no LocalDB o ensaio cria essas fichas antes da prévia; na homologação ninguém as cria, e o gabarito erraria por 10).
+// --maior-matricula-sistema: a maior matrícula que já existe no banco; com ela, o gabarito diz também os avisos gerais e o primeiro número novo.
 // congregacoes.txt: um nome por linha (os nomes do banco onde a massa vai entrar). Sem ele, usa 45 nomes "Congregação Ensaio NN".
 "use strict";
 const fs = require("fs");
@@ -93,11 +96,15 @@ function quantidades(linhas) {
   };
 }
 
-function gerarMassa({ linhas = 6000, semente = 20261205, congregacoes, colidirCom = [] } = {}) {
+function gerarMassa({ linhas = 6000, semente = 20261205, congregacoes, colidirCom = [], maiorMatriculaSistema = null } = {}) {
   if (!Number.isInteger(linhas) || linhas < 200 || linhas > 20000) throw new Error("linhas: de 200 a 20.000 (o limite da importação)");
   const s = sorteador(semente);
   const congs = congregacoes && congregacoes.length ? congregacoes : lerCongregacoes(null);
   const qt = quantidades(linhas);
+  if (colidirCom.length && colidirCom.length !== qt.jaExisteMatricula) {
+    throw new Error(`--colidir-com: dê exatamente ${qt.jaExisteMatricula} matrículas de fichas que já existem (as que faltassem cairiam nas 900001 a 900005)`);
+  }
+  if (colidirCom.length) { qt.jaExisteCpf = 0; qt.jaExisteNomeNascimento = 0; }
   // a congregação de cada pessoa: a primeira (a sede) com mais gente, o resto espalhado
   const congregacaoQualquer = () => (s.proximo() < 0.12 ? congs[0] : s.um(congs));
 
@@ -187,10 +194,9 @@ function gerarMassa({ linhas = 6000, semente = 20261205, congregacoes, colidirCo
     plantio.fichasNoBanco.push({ membroId: 900201 + n, nome: p.nome, dataNascimento: p.nascIso });
   });
   conta("NOME_NASCIMENTO_EM_OUTRA_FICHA", qt.jaExisteNomeNascimento);
-  if (colidirCom.length) plantio.fichasNoBanco = plantio.fichasNoBanco.filter((f) => f.membroId < 900001 || f.membroId > 900005);
 
   // 6) os avisos de campo (a linha entra sem o campo errado), cada um numa linha sem outro caso
-  marcar("CPF_INVALIDO", qt.cpfInvalido, (p, k, n) => { p.cpf = ["12345678900", "111.111.111-11", "123", "98765432100"][n % 4]; }); conta("CPF_INVALIDO", qt.cpfInvalido);
+  marcar("CPF_INVALIDO", qt.cpfInvalido, (p, k, n) => { p.cpf = ["12345678900", "111.111.111-11", "123", "98765432101"][n % 4]; }); conta("CPF_INVALIDO", qt.cpfInvalido);
   marcar("NASCIMENTO_INVALIDO", qt.nascimentoRuim, (p, k, n) => { p.nascimento = ["31/02/1990", "00/00/0000", "15/13/1980", "10/10/2099", "29/02/2023", "1/1/1899"][n % 6]; });
   conta("NASCIMENTO_INVALIDO", qt.nascimentoRuim);
   marcar("SEXO_DESCONHECIDO", qt.sexoRuim, (p) => { p.sexo = "X"; }); conta("SEXO_DESCONHECIDO", qt.sexoRuim);
@@ -226,7 +232,19 @@ function gerarMassa({ linhas = 6000, semente = 20261205, congregacoes, colidirCo
     possivelRepetidaNoMinimo: c.MESMA_PESSOA_NO_ARQUIVO + c.CPF_REPETIDO_NO_ARQUIVO + c.NOME_NASCIMENTO_NO_ARQUIVO + c.CPF_EM_OUTRA_FICHA + c.NOME_NASCIMENTO_EM_OUTRA_FICHA
   };
   plantio.gabarito.entram = linhas - plantio.gabarito.problemas;
+  const fora = new Set(["CONGREGACAO_NAO_ENCONTRADA", "SEM_CONGREGACAO", "SEM_NOME", "COLUNAS_A_MAIS", "MATRICULA_JA_EXISTE"]);
+  plantio.gabarito.maiorMatriculaDoArquivo = Math.max(0, ...pessoas.filter((p) => !fora.has(p.caso) && /^\d+$/.test(p.matricula)).map((p) => Number(p.matricula)));
+  if (maiorMatriculaSistema != null) Object.assign(plantio.gabarito, avisosDaPrevia(plantio.gabarito, maiorMatriculaSistema));
   return { texto, plantio };
+}
+
+// O que a prévia diz além das contagens, pela maior matrícula que já existe no banco: os códigos dos avisos gerais (a massa sempre tem congregação
+// desconhecida e linhas sem congregação; a maior do sistema mais de 1.000 acima da maior do arquivo dá MATRICULA_DO_SISTEMA_ACIMA) e o primeiro número novo.
+// O 1.000 é o salto da regra (SALTO_MATRICULA), escrito aqui de novo de propósito: o gabarito não lê a regra que confere.
+function avisosDaPrevia(gabarito, maiorMatriculaSistema) {
+  const codigos = ["CONGREGACOES_NAO_ENCONTRADAS", "SEM_CONGREGACAO"];
+  if (maiorMatriculaSistema - gabarito.maiorMatriculaDoArquivo > 1000) codigos.push("MATRICULA_DO_SISTEMA_ACIMA");
+  return { avisosGerais: codigos.sort(), primeiraMatriculaNova: Math.max(gabarito.maiorMatriculaDoArquivo, maiorMatriculaSistema) + 1 };
 }
 
 function argumentos(argv) {
@@ -239,7 +257,8 @@ if (require.main === module) {
   const a = argumentos(process.argv.slice(2));
   const { texto, plantio } = gerarMassa({
     linhas: Number(a.linhas || 6000), semente: Number(a.semente || 20261205), congregacoes: lerCongregacoes(a.congregacoes),
-    colidirCom: a["colidir-com"] ? String(a["colidir-com"]).split(",").map((v) => Number(v.trim())).filter(Number.isInteger) : []
+    colidirCom: a["colidir-com"] ? String(a["colidir-com"]).split(",").map((v) => Number(v.trim())).filter(Number.isInteger) : [],
+    maiorMatriculaSistema: a["maior-matricula-sistema"] ? Number(a["maior-matricula-sistema"]) : null
   });
   const saida = a.saida || "massa-ensaio.csv";
   // Windows-1252 (o padrão do Excel no Windows): os acentos do português cabem no latin1; a tela lê os dois (front/src/membros/importar/importar.ts)
@@ -250,4 +269,4 @@ if (require.main === module) {
   console.log(`gabarito: ${JSON.stringify(plantio.gabarito)}`);
 }
 
-module.exports = { gerarMassa, cpfDe, CABECALHO, MATRICULA_INICIAL, HOJE, quantidades };
+module.exports = { gerarMassa, avisosDaPrevia, cpfDe, CABECALHO, MATRICULA_INICIAL, HOJE, quantidades };

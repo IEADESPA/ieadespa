@@ -17,7 +17,7 @@ const fs = require("fs");
 const sql = require("mssql");
 const L = require("../e2e-localdb/lib");
 const { chamarRota } = require("../e2e-localdb/lib-afm");
-const { gerarMassa } = require("./gerar-massa");
+const { gerarMassa, avisosDaPrevia } = require("./gerar-massa");
 const { ok, fim, q, escalar, obterPool } = L;
 
 const LINHAS = Number(process.env.ENSAIO_LINHAS || 6000);
@@ -85,6 +85,8 @@ async function principal() {
   }
   const fichasAntes = await escalar("SELECT COUNT(*) FROM MembroReferencia");
   relatorio.fichasNoBancoAntes = fichasAntes;
+  // a maior matrícula do banco antes da prévia (as fichas plantadas vão até 900205): diz os avisos gerais esperados e o primeiro número novo
+  const esperadoDaPrevia = avisosDaPrevia(plantio.gabarito, await escalar("SELECT ISNULL(MAX(MembroId), 0) FROM MembroReferencia"));
   relatorio.arquivo ={ bytes: Buffer.byteLength(texto, "utf8"), corpoJsonBytes: Buffer.byteLength(JSON.stringify({ nomeArquivo: "massa.csv", texto }), "utf8") };
   relatorio.gabarito = plantio.gabarito;
   console.log(`  massa: ${LINHAS} pessoas, ${relatorio.arquivo.bytes.toLocaleString("pt-BR")} bytes (o corpo do pedido: ${relatorio.arquivo.corpoJsonBytes.toLocaleString("pt-BR")}); ${fichasAntes} fichas no banco antes`);
@@ -103,8 +105,11 @@ async function principal() {
   const resumo = (pv.r.body && pv.r.body.resumo) || {};
   relatorio.previa = { ms: pv.ms, idas: fp.idas, idasMs: Math.round(fp.ms), memoria: pv.memoria,
     resumo: { total: resumo.total, novas: resumo.novas, problemas: resumo.problemas, numeroNovo: resumo.numeroNovo, possivelRepetida: resumo.possivelRepetida, jaExistem: resumo.jaExistem },
-    avisosGerais: (resumo.avisosGerais || []).length };
+    avisosGerais: (resumo.avisosGerais || []).map((a) => a.codigo).sort(), primeiraMatriculaNova: resumo.primeiraMatriculaNova };
   console.log(`  ${pv.ms} ms, ${fp.idas} idas ao banco, memória: ${JSON.stringify(pv.memoria)}`);
+  ok(JSON.stringify(relatorio.previa.avisosGerais) === JSON.stringify(esperadoDaPrevia.avisosGerais),
+    `os avisos gerais: ${esperadoDaPrevia.avisosGerais.join(", ")}`, relatorio.previa.avisosGerais);
+  ok(resumo.primeiraMatriculaNova === esperadoDaPrevia.primeiraMatriculaNova, `o primeiro número novo: ${esperadoDaPrevia.primeiraMatriculaNova}`, resumo.primeiraMatriculaNova);
   ok(resumo.total === plantio.gabarito.total, `o total da prévia é o do arquivo (${plantio.gabarito.total})`, resumo.total);
   ok(resumo.problemas === plantio.gabarito.problemas, `as que ficam de fora: ${plantio.gabarito.problemas} (congregação desconhecida, GERAL e vazia, sem nome, ';' solto, matrícula de outra ficha)`, resumo.problemas);
   ok(resumo.numeroNovo === plantio.gabarito.numeroNovo, `as que entram com a próxima matrícula: ${plantio.gabarito.numeroNovo} (zerada, vazia, que não é número, repetida)`, resumo.numeroNovo);

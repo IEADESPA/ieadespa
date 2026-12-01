@@ -19,3 +19,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   que o e-mail não saiu aparece em destaque.
 - **O envio automático ficou mais seguro (#96):** abrir um pedido de ida à produção só roda os testes; o banco da
   produção só muda no merge, depois da cópia do banco.
+- **Login, parte 3, no ar (#76, #77):** os perfis de acesso, as cartas, a licença por candidatura e o PIN provisório.
+- **Membros novo no ar (#102):** a casca nova, o cadastro, as fichas, as carteirinhas e o importador do sistema pago. As
+  matrículas novas só começam depois da importação de 16 a 18/12. As telas antigas de Cartas e de Perda de Membresia
+  saíram do menu; a carta de mudança nova vem com a #78.
+- **O botão "Quero me cadastrar" do site fica escondido até a importação do cadastro de membros;** quem abrir a página
+  vê que o cadastro abre depois de 18/12.

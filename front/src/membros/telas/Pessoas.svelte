@@ -11,7 +11,7 @@
   import Avatar from "../../comum/Avatar.svelte";
   import Chip from "../../comum/Chip.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import { ir, escopo, departamentos, cuidaDoCadastro } from "../estado.svelte";
+  import { ir, escopo, departamentos, cuidaDoCadastro, presoNaCongregacao, NOME_GERAL, nomeDaCongregacao } from "../estado.svelte";
   import { SITUACOES, situacaoDe } from "../rotulos";
   import type { Departamento, PaginaPessoas, PessoaLista, ResumoPainel } from "../tipos";
 
@@ -35,6 +35,9 @@
 
   const congregacoes = $derived(resumo?.congregacoes ?? []);
   const varias = $derived(congregacoes.length > 1);
+  // o cadeado é só do nível local: a área e a Geral escolhem a congregação mesmo quando há uma só
+  const preso = presoNaCongregacao();
+  const escolhe = $derived(congregacoes.length > 1 || (!preso && congregacoes.length > 0));
   const nomeDep = (id: number | null) => (id === null ? "" : deps.find((d) => d.departamentoId === id)?.nome ?? "");
   const totalRol = $derived(resumo?.total ?? 0);
 
@@ -80,7 +83,7 @@
   });
   const sub = $derived.by(() => {
     const lugar = filtro.congregacaoId !== null ? `Congregação ${congregacoes.find((c) => c.congregacaoId === filtro.congregacaoId)?.nome ?? ""}`
-      : sessao.geral ? "Igreja toda" : congregacoes.length === 1 && congregacoes[0] ? `Congregação ${congregacoes[0].nome}` : "A área toda";
+      : sessao.geral ? NOME_GERAL : preso && congregacoes.length === 1 && congregacoes[0] ? `Congregação ${congregacoes[0].nome}` : "A área toda";
     return `${lugar} · ${numero(totalRol)} no rol`;
   });
   const colunas = $derived<readonly { chave: Ordem; rot: string }[]>(varias
@@ -105,11 +108,11 @@
         oninput={(e) => digitou((e.currentTarget as HTMLInputElement).value)} />
       {#if dados}<span class="conta sv-num">{numero(total)} de {numero(totalRol)}</span>{/if}
     </label>
-    {#if varias}
-      <Escolha rotulo={sessao.geral ? "Igreja toda" : "A área toda"} icone="mapa" valor={filtro.congregacaoId} limpavel
-        opcoes={congregacoes.map((c) => ({ valor: c.congregacaoId, rotulo: c.nome, sub: numero(c.total) }))} onescolher={(v) => { filtro.congregacaoId = v; filtro.pagina = 1; }} />
+    {#if escolhe}
+      <Escolha rotulo={sessao.geral ? NOME_GERAL : "A área toda"} icone="mapa" valor={filtro.congregacaoId} limpavel
+        opcoes={congregacoes.map((c) => ({ valor: c.congregacaoId, rotulo: nomeDaCongregacao(c.nome), sub: numero(c.total) }))} onescolher={(v) => { filtro.congregacaoId = v; filtro.pagina = 1; }} />
     {:else if congregacoes[0]}
-      <Escolha rotulo={congregacoes[0].nome} icone="cadeado" estilo="trava" valor={null} opcoes={[]} onescolher={() => {}} />
+      <Escolha rotulo={nomeDaCongregacao(congregacoes[0].nome)} icone="cadeado" estilo="trava" valor={null} opcoes={[]} onescolher={() => {}} />
     {/if}
     <Escolha rotulo="Situação" prefixo="Situação: " valor={filtro.situacao} limpavel opcoes={SITUACOES} onescolher={(v) => { filtro.situacao = v; filtro.pagina = 1; }} />
     {#if deps.length}

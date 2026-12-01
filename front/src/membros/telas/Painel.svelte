@@ -13,7 +13,7 @@
   import Chip from "../../comum/Chip.svelte";
   import Estado from "../../comum/Estado.svelte";
   import Avatar from "../../comum/Avatar.svelte";
-  import { ir, escopo, contadores, cuidaDoCadastro } from "../estado.svelte";
+  import { ir, escopo, contadores, cuidaDoCadastro, presoNaCongregacao, nCongregacoes, NOME_GERAL, nomeDaCongregacao } from "../estado.svelte";
   import type { Agrupamento, LugarArrolamento, PainelArrolamento, PaginaTransferencias, Recorte, ResumoPainel } from "../tipos";
   import { lerAlerta, montarAvisos, type AlertaAssembleia } from "../avisos";
   import { montarGrafico } from "../grafico";
@@ -105,8 +105,10 @@
   // o cartão e a tabela, só para quem cuida do cadastro (a rota pede a permissão "pessoas"); o número dourado aparece para todos
   const grupoVisivel = $derived(temArrol && cuidaDoCadastro());
   // a congregação (ou a área e a Geral com uma congregação escolhida) vê as próximas fichas; a área e a Geral sem filtro, a tabela
-  const vistaLocal = $derived(congregacaoId !== null || ((escopo.resumo ?? resumo)?.congregacoes.length ?? 0) <= 1);
-  const idDaCongregacao = $derived(congregacaoId ?? ((escopo.resumo ?? resumo)?.congregacoes.length === 1 ? (escopo.resumo ?? resumo)?.congregacoes[0]?.congregacaoId ?? null : null));
+  // o cadeado (e a vista de uma congregação só) é do nível local; a área e a Geral veem o todo até escolherem uma congregação
+  const preso = presoNaCongregacao();
+  const vistaLocal = $derived(congregacaoId !== null || (preso && ((escopo.resumo ?? resumo)?.congregacoes.length ?? 0) <= 1));
+  const idDaCongregacao = $derived(congregacaoId ?? (preso && (escopo.resumo ?? resumo)?.congregacoes.length === 1 ? (escopo.resumo ?? resumo)?.congregacoes[0]?.congregacaoId ?? null : null));
   const hoje = hojeIso();
   const lugaresArrol = $derived.by((): readonly LugarArrolamento[] => {
     if (!arrol) return [];
@@ -131,7 +133,8 @@
   $effect(() => { void congregacaoId; void carregar(); });
 
   const congregacoes = $derived((escopo.resumo ?? resumo)?.congregacoes ?? []);
-  const varias = $derived(congregacoes.length > 1);
+  // a área e a Geral escolhem a congregação mesmo quando há uma só; a local, presa, vê o cadeado
+  const escolhe = $derived(congregacoes.length > 1 || (!preso && congregacoes.length > 0));
   const nomeLugar = $derived(congregacaoId !== null ? congregacoes.find((c) => c.congregacaoId === congregacaoId)?.nome ?? "" : "");
   const sub = $derived.by(() => {
     if (!resumo) return "";
@@ -139,20 +142,20 @@
       // rodada 28: o rol soma os 4 grupos, e a data de hoje fica no alto
       const rol = `${numero(resumo.total)} no rol (os 4 grupos) · ${diaPorExtenso(hoje)}`;
       if (congregacaoId !== null) return `Congregação ${nomeLugar} · ${rol}`;
-      if (sessao.geral) return `Igreja toda · ${rol}`;
-      if (congregacoes.length === 1 && congregacoes[0]) return `Congregação ${congregacoes[0].nome} · ${rol}`;
-      return `${areaUnica ? areaUnica + " · " : ""}${congregacoes.length} congregações · ${rol}`;
+      if (sessao.geral) return `${NOME_GERAL} · ${rol}`;
+      if (preso && congregacoes.length === 1 && congregacoes[0]) return `Congregação ${congregacoes[0].nome} · ${rol}`;
+      return `${areaUnica ? areaUnica + " · " : ""}${nCongregacoes(congregacoes.length)} · ${rol}`;
     }
     const total = `${numero(resumo.total)} pessoas no rol`;
     if (congregacaoId !== null) return `Congregação ${nomeLugar} · ${total}`;
-    if (sessao.geral) return `Igreja toda · ${congregacoes.length} congregações · ${total}`;
-    if (congregacoes.length === 1 && congregacoes[0]) return `Congregação ${congregacoes[0].nome} · ${total}`;
-    return `${congregacoes.length} congregações · ${total}`;
+    if (sessao.geral) return `${NOME_GERAL} · ${congregacoes.length > 1 ? "as " : ""}${nCongregacoes(congregacoes.length)} · ${total}`;
+    if (preso && congregacoes.length === 1 && congregacoes[0]) return `Congregação ${congregacoes[0].nome} · ${total}`;
+    return `${nCongregacoes(congregacoes.length)} · ${total}`;
   });
   const novosSub = $derived(resumo ? resumo.novosPorForma.map((f) => `${numero(f.n)} ${f.forma}`).join(" · ") || "nenhum ainda" : "");
   const avisosVisiveis = $derived(soMeu ? avisos.filter((a) => a.meu) : avisos);
   const qtdMeu = $derived(avisos.filter((a) => a.meu).length);
-  const rotuloTudo = $derived(sessao.geral ? "Tudo da Igreja" : congregacoes.length > 1 ? "Tudo da área" : "Tudo da congregação");
+  const rotuloTudo = $derived(sessao.geral ? "Tudo da Igreja" : preso ? "Tudo da congregação" : "Tudo da área");
 </script>
 
 {#snippet kpis()}
@@ -361,11 +364,11 @@
   {:else}
     <Cabecalho titulo="Membros" {sub}>
       {#snippet acoes()}
-        {#if varias}
-          <Escolha rotulo={sessao.geral ? "Igreja toda" : "A área toda"} icone="mapa" valor={congregacaoId} limpavel
-            opcoes={congregacoes.map((c) => ({ valor: c.congregacaoId, rotulo: c.nome, sub: numero(c.total) }))} onescolher={(v) => (congregacaoId = v)} />
+        {#if escolhe}
+          <Escolha rotulo={sessao.geral ? NOME_GERAL : "A área toda"} icone="mapa" valor={congregacaoId} limpavel
+            opcoes={congregacoes.map((c) => ({ valor: c.congregacaoId, rotulo: nomeDaCongregacao(c.nome), sub: numero(c.total) }))} onescolher={(v) => (congregacaoId = v)} />
         {:else if congregacoes[0]}
-          <Escolha rotulo={congregacoes[0].nome} icone="cadeado" estilo="trava" valor={null} opcoes={[]} onescolher={() => {}} />
+          <Escolha rotulo={nomeDaCongregacao(congregacoes[0].nome)} icone="cadeado" estilo="trava" valor={null} opcoes={[]} onescolher={() => {}} />
         {/if}
         {#if cuidaDoCadastro()}<Botao tipo="ouro" icone="mais" onclick={() => ir({ tela: "cadastrar" }, true)}>Cadastrar pessoa</Botao>{/if}
       {/snippet}

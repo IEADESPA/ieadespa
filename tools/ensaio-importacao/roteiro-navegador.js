@@ -234,20 +234,24 @@ const postarJson = (page, caminho, corpo) => page.evaluate(async (c, b) => {
   return { status: r.status, corpo: await r.json().catch(() => null) };
 }, caminho, corpo);
 
-/** o que a tela da importação mostra agora (roda na página) */
+/** o que a tela da importação mostra agora (roda na página). Só dentro da raiz do Membros: a casca tem outros campos de arquivo escondidos */
 function lerTela() {
+  const raiz = document.getElementById("membrosRaiz");
+  if (!raiz) return { arquivo: false, lido: false, conferir: false, caixa: false, confirmar: "", confirmarLigado: false, andamento: "", resultado: false, erro: "" };
   const txt = (el) => ((el && el.textContent) || "").replace(/\s+/g, " ").trim();
-  const botoes = Array.from(document.querySelectorAll("button"));
+  const botoes = Array.from(raiz.querySelectorAll("button"));
   const botao = (re) => botoes.find((b) => re.test(txt(b)));
-  const erro = document.querySelector(".aviso.erro");
+  // o aviso de erro da tela, o erro ao carregar o estado ou a recusa da casca ao abrir o Membros
+  const erro = raiz.querySelector(".aviso.erro, .erro[role=alert], .aviso-recusa");
   const confirmar = botao(/^Confirmar e trazer/);
   return {
-    arquivo: !!document.querySelector('input[type="file"][accept*=".csv"]'),
-    lido: Array.from(document.querySelectorAll(".etq.verde")).some((e) => txt(e) === "lido"),
+    arquivo: !!raiz.querySelector('input[type="file"][accept*=".csv"]'),
+    lido: Array.from(raiz.querySelectorAll(".etq.verde")).some((e) => txt(e) === "lido"),
     conferir: !!botao(/^Conferir os números/),
-    caixa: !!document.querySelector("label.marcar input[type=checkbox]"),
+    caixa: !!raiz.querySelector("label.marcar input[type=checkbox]"),
     confirmar: confirmar ? txt(confirmar) : "",
-    andamento: txt(document.querySelector("p.andamento")),
+    confirmarLigado: !!confirmar && !confirmar.disabled,
+    andamento: txt(raiz.querySelector("p.andamento")),
     resultado: !!botao(/Baixar a lista do que aconteceu/),
     erro: erro ? txt(erro).slice(0, 200) : ""
   };
@@ -271,7 +275,8 @@ async function esperarTela(page, condicao, prazoMs, rotulo, estado, aCada) {
 async function clicarBotao(page, re) {
   const feito = await page.evaluate((fonte) => {
     const re = new RegExp(fonte);
-    const b = Array.from(document.querySelectorAll("button")).find((x) => re.test(((x.textContent) || "").replace(/\s+/g, " ").trim()));
+    const raiz = document.getElementById("membrosRaiz");
+    const b = raiz && Array.from(raiz.querySelectorAll("button")).find((x) => re.test(((x.textContent) || "").replace(/\s+/g, " ").trim()));
     if (!b || b.disabled) return false;
     b.click();
     return true;
@@ -279,16 +284,21 @@ async function clicarBotao(page, re) {
   if (!feito) parar(`o botão /${re.source}/ não está na tela (ou está desligado)`);
 }
 
-/** remove a chave criada por este roteiro (só ela) e confere que não sobrou */
-async function removerChave(page, chaveId) {
-  const r = await postarJson(page, "/api/chaves-acesso/remover", { chaveId });
-  const l = await lerJson(page, "/api/chaves-acesso");
-  const chaves = l.corpo && Array.isArray(l.corpo.chaves) ? l.corpo.chaves : null;
-  return { ok: r.status === 200 && !!chaves && !chaves.some((k) => k.chaveId === chaveId), status: r.status, restam: chaves ? chaves.length : null };
+/** remove as chaves da conta e confere que não sobrou nenhuma. Só roda depois de o roteiro conferir que a conta começou SEM chave: então
+ *  qualquer chave que houver é a deste roteiro (mesmo que a lista tenha falhado logo depois do cadastro) */
+async function removerChaves(page) {
+  const antes = await lerJson(page, "/api/chaves-acesso");
+  const lista = antes.corpo && Array.isArray(antes.corpo.chaves) ? antes.corpo.chaves : null;
+  if (!lista) return { ok: false, motivo: `a lista das chaves não veio (${antes.status})` };
+  const status = [];
+  for (const k of lista) status.push((await postarJson(page, "/api/chaves-acesso/remover", { chaveId: k.chaveId })).status);
+  const depois = await lerJson(page, "/api/chaves-acesso");
+  const restam = depois.corpo && Array.isArray(depois.corpo.chaves) ? depois.corpo.chaves.length : null;
+  return { ok: restam === 0, removidas: lista.length, status, restam };
 }
 
 /** o navegador caiu com a chave ativa: um navegador novo recebe a mesma credencial (só na memória), entra pela chave e a remove */
-async function recuperarERemover(puppeteer, base, senha, credencial, chaveId) {
+async function recuperarERemover(puppeteer, base, senha, credencial) {
   const browser = await abrirNavegador(puppeteer);
   try {
     const estado = { errosJs: [], dialogos: [], bloqueados: [], eventos: [], interrompido: false };
@@ -297,7 +307,7 @@ async function recuperarERemover(puppeteer, base, senha, credencial, chaveId) {
     await cdp.send("WebAuthn.addCredential", { authenticatorId, credential: { ...credencial, signCount: (credencial.signCount || 0) + 1000 } });
     const e = await entrar(page, base, senha);
     if (!e.entrou) return { ok: false, motivo: "não entrou pela chave: " + JSON.stringify(e) };
-    return removerChave(page, chaveId);
+    return removerChaves(page);
   } finally { await browser.close().catch(() => {}); }
 }
 
@@ -316,10 +326,12 @@ async function principal() {
   const estado = { errosJs: [], dialogos: [], bloqueados: [], eventos: [], interrompido: false };
   process.on("SIGINT", () => { estado.interrompido = true; console.log("\nCtrl+C: o roteiro para no próximo passo (a chave é removida antes de sair)"); });
   let browser = await abrirNavegador(puppeteer);
-  let page = null, chaveId = null, credencial = null, previaGuardada = null;
+  let page = null, cdp = null, autenticadorId = null, chaveTalvez = false, credencial = null, previaGuardada = null;
   try {
-    const p = await prepararPagina(browser, estado, { coletar: !!op.previa });
+    const p = await prepararPagina(browser, estado, { coletar: true });
     page = p.page;
+    cdp = p.cdp;
+    autenticadorId = p.authenticatorId;
 
     // 1) entra com a senha: sem chave e sem e-mail, entra direto (fator NENHUM)
     const e1 = await entrar(page, base, senha);
@@ -343,14 +355,15 @@ async function principal() {
     // 3) a chave no autenticador virtual, no caminho provado: cadastrar, sair, entrar pela chave
     if (op.previa) {
       await page.evaluate((apelido) => { window.pedirTexto = async () => apelido; }, APELIDO_DA_CHAVE);
+      chaveTalvez = true;   // daqui em diante a limpeza do fim confere as chaves, mesmo que o cadastro pareça ter falhado
       await page.evaluate(async () => { await cadastrarChaveAcessoAcao(); await new Promise((r) => setTimeout(r, 1500)); });   // eslint-disable-line no-undef
       await page.evaluate(() => { window.pedirTexto = async () => null; });   // depois disso, nenhum pedido de texto responde (nem um código)
       const c2 = await lerJson(page, "/api/chaves-acesso");
-      const minha = c2.corpo && Array.isArray(c2.corpo.chaves) ? c2.corpo.chaves.find((k) => k.apelido === APELIDO_DA_CHAVE) : null;
-      if (minha) chaveId = minha.chaveId;
+      // a conta começou sem chave: a única chave que houver agora é a deste roteiro (o nome pode voltar encurtado pelo servidor)
+      const unica = c2.corpo && Array.isArray(c2.corpo.chaves) && c2.corpo.chaves.length === 1;
       const cred = await p.cdp.send("WebAuthn.getCredentials", { authenticatorId: p.authenticatorId });
       credencial = cred.credentials[0] || null;
-      if (!ok("3) a chave cadastrada no autenticador virtual", !!minha && !!credencial && c2.corpo.chaves.length === 1)) parar("a chave não foi cadastrada");
+      if (!ok("3) a chave cadastrada no autenticador virtual", unica && !!credencial, c2.status)) parar("a chave não foi cadastrada");
       await page.evaluate(() => sessionStorage.clear());
       const e2 = await entrar(page, base, senha);
       const c3 = await lerJson(page, "/api/chaves-acesso");
@@ -364,12 +377,15 @@ async function principal() {
     ok("4) a tela da importação abriu", t0.arquivo || t0.caixa || t0.resultado || !!t0.andamento, t0.erro || (t0.arquivo ? "no passo do arquivo" : t0.resultado ? "no resultado" : "no meio"));
     if (!op.previa) {
       ok("   a tela pede o arquivo quando nada foi feito", !vazio || t0.arquivo, vazio ? "nada feito" : "já há importação ou prévia");
+      // o coletor dos tempos visto num navegador de verdade: o GET do estado está no HAR, com o código e a espera
+      const lidos = lerHar(JSON.stringify(montarHar(estado.eventos))).filter((x) => x.metodo === "GET" && x.acao === "estado");
+      ok("   o HAR do navegador tem o GET do estado, com 200 e a espera", lidos.some((x) => x.status === 200 && x.esperaMs > 0), JSON.stringify(lidos.map((x) => [x.status, x.esperaMs])));
       return;
     }
 
     // 5) a prévia: escolher o arquivo já manda a planilha (o POST /previa)
     const inicioPrevia = Date.now();
-    const input = await page.$('input[type="file"][accept*=".csv"]');
+    const input = await page.$('#membrosRaiz input[type="file"][accept*=".csv"]');
     if (!input) parar("o campo do arquivo não está na tela");
     await input.uploadFile(path.resolve(op.previa));
     const t1 = await esperarTela(page, (t) => t.lido, 10 * 60000, "a prévia lida", estado);
@@ -384,6 +400,10 @@ async function principal() {
     await clicarBotao(page, /^Conferir os números/);
     const t2 = await esperarTela(page, (t) => t.caixa, 60000, "os números e o confirmar", estado);
     ok("   o passo dos números, com o confirmar", t2.caixa && !!t2.confirmar, t2.confirmar || t2.erro);
+    // marca "Conferi os números" (a caixa pode estar escondida pelo estilo: o clique vai pelo DOM) e o confirmar tem de ligar
+    await page.evaluate(() => { const c = document.querySelector("#membrosRaiz label.marcar input[type=checkbox]"); if (c && !c.checked) c.click(); });
+    const t2b = await esperarTela(page, (t) => t.confirmarLigado, 15000, "o confirmar ligado", estado);
+    ok("   marcada a caixa, o confirmar liga", t2b.confirmarLigado, t2b.confirmar || t2b.erro);
 
     if (!op.confirmar) {
       // sem --confirmar: a prévia sai (a planilha sai do sistema) e o estado volta a vazio
@@ -396,7 +416,6 @@ async function principal() {
 
     // 6) confirmar (o 428 é confirmado pela chave) e os lotes até o fim, pela própria tela
     console.log(`${hora()}  confirmando: ${t2.confirmar}`);
-    await page.click("label.marcar input[type=checkbox]");
     await clicarBotao(page, /^Confirmar e trazer/);
     const inicioLotes = Date.now();
     const t3 = await esperarTela(page, (t) => t.resultado, op.prazoMin * 60000, "o resultado", estado, (t) => console.log(`${hora()}  ${t.andamento || "esperando…"}`));
@@ -412,14 +431,19 @@ async function principal() {
     if (err instanceof Parada) ok("o roteiro parou: " + err.message, false);
     else { ok("erro do roteiro: " + String(err && err.message || err).split("\n")[0], false); }
   } finally {
-    // a chave sai sempre (só a criada aqui); com o navegador caído, um navegador novo recebe a credencial e a remove
-    if (chaveId) {
+    // a chave sai sempre: a conta começou sem chave, então toda chave dela agora é deste roteiro (mesmo que a lista tenha falhado logo depois
+    // do cadastro); com o navegador caído, um navegador novo recebe a credencial (só na memória) e a remove
+    if (chaveTalvez) {
+      const motivo = (err) => ({ ok: false, motivo: String((err && err.message) || err).split("\n")[0] });
+      if (!credencial) {
+        try { credencial = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: autenticadorId })).credentials[0] || null; } catch { /* o navegador caiu */ }
+      }
       let r = null;
-      try { r = await removerChave(page, chaveId); } catch (err) { r = { ok: false, motivo: String(err && err.message || err).split("\n")[0] }; }
+      try { r = await removerChaves(page); } catch (err) { r = motivo(err); }
       if (!r.ok && credencial) {
         await browser.close().catch(() => {});
         browser = null;
-        try { r = await recuperarERemover(puppeteer, base, senha, credencial, chaveId); } catch (err) { r = { ok: false, motivo: String(err && err.message || err).split("\n")[0] }; }
+        try { r = await recuperarERemover(puppeteer, base, senha, credencial); } catch (err) { r = motivo(err); }
       }
       if (!ok("a chave do ensaio removida (a conta volta a não ter chave)", r && r.ok, JSON.stringify(r))) {
         console.log(`\n!!! A CHAVE DA ${MATRICULA} FICOU ATIVA e a conta não tem e-mail: ninguém entra com ela até remover. Recuperação (só na homologação):`);

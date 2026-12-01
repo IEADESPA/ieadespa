@@ -105,6 +105,12 @@ for a distância. O próprio ensaio mede a distância: ela é cerca de 10 s ÷ (
    homologação ou `localhost`, e na homologação aceita só a 900013.
 5. **A decisão do banco no ensaio** (item 5): fica como está ou passa para o Basic durante o ensaio. A conta e os comandos,
    já com os valores de 01/12, estão no item 5.
+6. **O roteiro do navegador provado antes do dia.** Em 01/12 rodou na homologação só o modo de leitura (8 de 8: a conta
+   sem chave e sem e-mail, o estado vazio, a tela no passo do arquivo e o tempo do pedido no HAR). A chave, a prévia, a
+   caixa "Conferi os números" e a remoção da chave **ainda não rodaram** de verdade. Antes do dia, com o OK do
+   coordenador, rode uma vez o `--previa` (sem `--confirmar`) na homologação. O que ele grava: a chave da 900013, cadastrada
+   e removida; a prévia da massa, guardada e descartada. Não manda e-mail e não importa ninguém. Ele prova tudo, menos o
+   clique do confirmar.
 
 ## 4. No dia, passo a passo
 
@@ -121,6 +127,11 @@ tudo bater** (se não bater, para e deixa a prévia guardada para ver na tela). 
 confere o resultado, remove a chave e dá os tempos (o HAR dele não tem corpo nem cabeçalho). Sem o `--confirmar`, faz a
 prévia e a conferência e descarta a prévia. Pela mão, num navegador comum, os passos abaixo são os mesmos; a confirmação
 pede uma chave do próprio aparelho cadastrada na 900013 (Meu Painel → Segurança) e removida no fim.
+
+**Se a importação parar no meio** (a internet caiu, um Ctrl+C), o que já entrou fica, e o roteiro não continua sozinho:
+ele recusa rodar de novo com a importação em andamento. Continue pela mão: entre com a 900013 (com a senha; sem chave, entra
+direto), abra Membros → "Importar do sistema pago" e use "Continuar a importação". Os lotes não pedem a confirmação
+reforçada, então a chave não faz falta.
 
 1. **Anote a hora de início** (o "ponto de volta" para desfazer, item 7).
 2. **Acorde o banco:** abra a homologação e entre. O banco da homologação pausa sozinho; o primeiro pedido leva até 1 min.

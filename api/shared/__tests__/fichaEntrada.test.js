@@ -93,7 +93,7 @@ describe("as datas da ficha em qualquer fuso", () => {
   const noFuso = (fuso) => JSON.parse(execFileSync(process.execPath, ["-e", FILHO, path.join(__dirname, "..", "fichaEntrada.js"), JSON.stringify(DATAS), HOJE],
     { cwd: path.join(__dirname, "..", ".."), env: { ...process.env, TZ: fuso }, encoding: "utf8" }));
   let porFuso;
-  beforeAll(() => { porFuso = new Map(FUSOS.map((fuso) => [fuso, noFuso(fuso)])); });
+  beforeAll(() => { porFuso = new Map(FUSOS.map((fuso) => [fuso, noFuso(fuso)])); }, 60000);   // 7 processos filhos: folga para a máquina lenta do CI
 
   test("o processo filho está mesmo em outro fuso (o ano local de 0001-01-01 muda com o fuso)", () => {
     expect(porFuso.get("UTC")["0001-01-01"].ano).toBe(1);

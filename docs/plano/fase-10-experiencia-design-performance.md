@@ -1123,6 +1123,20 @@ Depois da revisão do Financeiro até `4c06d58`:
 - **Onde se marca a inexistente (ele, 24/11):** ninguém confere o lote folha por folha quando ele chega da gráfica.
   A inexistente aparece no lançamento, na planilha, e se marca ali, do mesmo jeito que a cancelada ou a arrancada. Na
   devolução parcial, a inexistente no fim do bloco não impede: as folhas em branco antes dela voltam livres.
+- **Decididas pela sessão na construção (26/11/2026, "para conferir" na homologação), pela regra "o desenho mais novo vale":**
+  - o botão "Cadastrar lote da gráfica" dourado (r30) e a procura também na aba Blocos do celular (r30);
+  - o aviso de confirmação embaixo, no meio, nas telas novas de Membros e Finanças (nas telas antigas fica no alto);
+  - os textos das listas vazias que não tinham desenho: "Nenhum bloco nesta situação.", "Nenhum bloco nesta situação
+    com esse número.", "Nenhum bloco com a sua congregação." e "Nenhum bloco com as congregações da área.".
+- **O lançamento (parte 3), decidido pela sessão pelas regras dele (26/11, "para conferir"):**
+  - o erro se corrige na própria linha ("Corrigir", com motivo): a linha mostra o valor novo, e o histórico guarda o
+    antigo, o novo, o motivo, quem e quando. Nada se apaga. A nota já conferida pelo Conselho vira "Pedir correção"
+    (com a auditoria, na 2ª leva);
+  - a procura do dizimista é na Igreja inteira, mostrando só o nome, o número e a congregação;
+  - lança-se no mês atual e no anterior, nunca depois de hoje, e no anterior só enquanto a congregação não mandou o
+    relatório daquele mês;
+  - a cancelada, a arrancada e a inexistente se marcam na própria planilha, como ele decidiu em 24/11;
+  - "marcada em novembro" sai dos 4 pontos da tela, com o fundo azul da linha.
 
 ### Rodada 28: o que ele aprovou (23/11/2026)
 
@@ -1212,6 +1226,22 @@ Depois da revisão do Financeiro até `4c06d58`:
     caminho normal). Se falecer durante a licença, a secretaria marca FALECIDO na ficha, e a licença fecha sozinha.
   - **A simulação de emancipação:** o critério do encarregado em comunhão só a CME da própria área e a Geral veem; para
     as outras, a Extensão aparece como "não dá para avaliar daqui".
+  - **As cartas, a licença e o e-mail (decididas pela sessão em 25 e 26/11, pelas regras dele):**
+    - A Carta de Mudança só é emitida e processada depois da confirmação do próprio membro, e o prazo de 30 dias conta
+      da confirmação.
+    - O membro sai mesmo tendo cargo e mesmo sendo o último que administra os acessos. Nesse caso, a Geral é avisada na
+      confirmação.
+    - Quando a secretaria age pela pessoa que tem cargo, vale a regra do nível do cargo e a confirmação reforçada.
+    - Licença por candidatura: só uma aberta por pessoa, e o registro do retorno diz a situação real.
+    - Trocar ou apagar o e-mail de quem tem cargo vigente: só a secretaria do nível do cargo, ou de cima, com a
+      confirmação reforçada.
+  - **O processo disciplinar (ele, 26/11/2026):**
+    - A Suspensão Temporária na JAI tem o teto de 90 dias e não é mais "indeterminada". Nos outros órgãos (Tribunal,
+      CEI), a suspensão sem dias continua valendo.
+    - Quem responde ao processo não registra nada no próprio processo, nem a defesa, o defensor ou o recurso. Ele
+      entrega, e outra pessoa da secretaria registra.
+    - O relator tem de ser do órgão que julga: no órgão da congregação ou da área, quem já pode agir no processo; no
+      órgão central, quem tem assento ativo nele.
 - **A movimentação (saída e volta): volta para o desenho (rodada 29).** Ele marcou a versão, mas disse que ainda não está
   boa. As regras novas dele:
   - **O membro sai sozinho, pelo aplicativo, na hora:** pede a carta de mudança no próprio celular e sai na mesma hora,
@@ -1402,6 +1432,24 @@ guardadas para quando o módulo 3 começar. O levantamento completo do desenhist
       - uma frase no próprio termo: a pessoa declara que aceita assinar pelo sistema.
     - **Confirmar com o advogado da igreja antes da produção.** Se ele pedir mais, a assinatura pelo gov.br (gratuita) entra
       como opção para os termos que pedirem.
+- **A rodada 35 (26/11/2026), a última do Módulo 3, publicada numa página nova:** `https://claude.ai/artifact/G6iCv25ZBDB6bcK9pjYHYC`, com 7 telas (35
+  perfis, 70 desenhos):
+  - **os perfis de acesso de cada cargo:** a Geral cuida de um perfil por cargo (os módulos em que o cargo entra, os de
+    hoje); o alcance vem do nível; exige 90 dias de membro e o termo aceito; os acessos de cada congregação e da área; a
+    recusa de quem não tem os 90 dias; o "meu acesso"; o acesso sem cargo, com prazo e motivo, dado pela Geral; e **a
+    passagem** de quem já tem acesso (412 hoje, em 5 grupos; ninguém fica sem entrar no dia de ligar);
+  - **afastar do cargo:** pela secretaria do nível do cargo, com o motivo; o cargo fica "afastado", sem o acesso; a
+    pessoa continua membro ativo; depois, devolver o acesso ou pôr outro;
+  - **a agenda** com a regra do último domingo (à tarde, a reunião do Ministério; à noite, a Santa Ceia, a ceia local) e
+    as ceias gerais marcadas pela Geral (a ceia local sai sozinha naquele domingo);
+  - **a assinatura reforçada** (o PIN mais o código por e-mail, a frase de aceite, a cópia no e-mail; no balcão sem
+    e-mail, o documento com foto; no lote, um código só) e a linha nova do PDF;
+  - **o que a 32 deixou para depois:** as áreas e os números (com os níveis acima da área desligados, só a Geral vê), a
+    congregação nova e o ponto de culto novo, mudar de área, fechar ou juntar (com a numeração que desce) e os termos
+    guardados.
+  - 9 perguntas que o plano não respondia ficaram na explicação da página (a passagem, os papéis de outros módulos,
+    afastar o dirigente, o acesso sem cargo, os cargos da Geral, a reunião do Ministério e a ceia geral, o balcão sem
+    e-mail e o lote, o prazo de guarda dos termos e o saldo da congregação que fecha).
 - **O painel da Estrutura ("quem precisa de atenção"):** o cargo vago, o cargo vencendo, os dados velhos e o termo de
   posse pendente, e todos os avisos do módulo. Cada nível vê os seus tipos de aviso, como no Financeiro.
 - **A Sede:** fica numa área, a **Área 1 ("Distrito Sede")**, com os pontos de culto dela. É área de uma congregação
@@ -1416,6 +1464,38 @@ guardadas para quando o módulo 3 começar. O levantamento completo do desenhist
     muda sozinho;
   - na página da congregação, o membro vê o endereço, os horários e o dirigente, a secretaria vê os números de pessoas,
     e o dinheiro e o patrimônio só a tesouraria e a Geral veem.
+- **A rodada 35 conferida por ele (26 e 27/11/2026).** Vale o que está aqui, não a descrição da rodada acima:
+  - **Aprovadas sem observação:** a assinatura reforçada, as áreas e os números (igrejas), mudar de área, fechar ou
+    juntar e os termos guardados.
+  - **A agenda:** aprovada, com uma correção: **a ceia geral é no sábado**, não no domingo. No fim de semana dela, o
+    domingo da congregação não tem ceia local: é um culto local comum (o "culto alternativo").
+  - **Os perfis por cargo: as duas primeiras telas REPROVADAS** (o perfil do cargo com a lista de módulos e a passagem
+    de quem já tem acesso). As outras telas dos perfis ficam aprovadas. O que ele quer:
+    - **A pessoa pode ter vários cargos em níveis diferentes ao mesmo tempo** (ex.: tesoureiro local e pastor de área;
+      líder da EBD local e líder dos homens na área). Cada cargo dá o acesso **no nível dele**: ela vê o Financeiro só
+      da congregação e o que é do pastor, na área inteira. Um cargo não alarga o outro.
+    - **O módulo dado a um cargo já traz as funções do nível**, sem marcar subfunção por subfunção: o Financeiro dado ao
+      tesoureiro local mostra só o que é do local; o mesmo Financeiro dado a um cargo geral mostra tudo o que é do geral.
+    - **O 1º e o 2º do cargo** (tesoureiro, secretário) têm as mesmas prerrogativas.
+    - **Não há passagem:** depois da importação, ninguém tem cargo; cada um recebe o acesso quando é posto no cargo. O
+      acesso sem cargo fica só como exceção (com prazo e motivo, pela Geral). As duas pessoas que entram hoje precisam
+      continuar entrando no dia de ligar (cuidado da construção).
+  - **Afastar do cargo: REPROVADO como ideia.** Não existe licença por viagem nem afastamento manual; quem viaja continua
+    no cargo, e o 2º faz o mesmo que o 1º. O cargo só acaba por causa: a disciplina (pelo processo, sozinho), a licença
+    por candidatura política e a saída da igreja (carta de mudança). Quem volta da disciplina ou de outra igreja **não
+    recebe o cargo de volta**. Quando o 1º sai, o 2º passa a 1º e se escolhe um novo 2º.
+  - **Rodada 36, a última até o lançamento:** os perfis refeitos e o cargo vago (o 2º que sobe), com a correção da
+    agenda. Depois dela, o desenhista para; o resto se confere na homologação.
+- **A rodada 36 (27/11/2026), a ÚLTIMA de telas novas** (uma r37 só para revisar tela reprovada da 36), publicada em
+  `https://claude.ai/artifact/XvrTGUH4v34BgVnMHFRaQY`. Tem 5 telas, numa versão única cada (44 desenhos). Os fontes estão no
+  ramo `desenho-r36`.
+  - **o perfil de cada cargo:** o módulo ligado mostra, só para leitura, as funções do nível;
+  - **vários cargos:** o João, tesoureiro local e pastor de área; o Lucas, EBD local e homens na área; o acesso sem cargo;
+  - **o cargo vago:** o aviso no painel; a 2ª que sobe a 1ª, com confirmação e termo; o novo 2º; o que vê quem saiu;
+  - **a agenda:** a ceia geral no sábado e, no domingo seguinte, o culto local sem ceia;
+  - **a área nova e trocar o pastor de área.**
+  - Ficaram "para a construção": os textos da importação, os centros de custo, ligar um nível acima da área e os avisos
+    do painel.
 
 ### A varredura antes da construção: as respostas dele (20/11/2026, noite)
 

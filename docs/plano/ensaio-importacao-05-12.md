@@ -25,8 +25,9 @@ Ela passou inteira pela rota de verdade, no SQL Server local:
 
 **O que o ensaio consertou no banco: a migração 188.** A prévia procura as fichas que já existem com o mesmo nome e
 nascimento de cada pessoa do arquivo. Sem um índice no nascimento, o caminho que o banco escolhe depende de quantas fichas
-ele tem. Com poucas, como a produção antes da importação grande, ele relia o arquivo inteiro para cada ficha: 1,49 milhão
-de páginas numa consulta só, 2 s no computador e bem mais no Basic, perto dos 45 s da prévia. Com algumas centenas de fichas
+ele tem. Com poucas, ele relia o arquivo inteiro para cada ficha: 1,49 milhão de páginas numa consulta só, 2 s no
+computador. **Duas estimativas, não medidas:** a produção antes da importação grande deve estar nesse caso (tem poucas
+fichas), e no Basic essa consulta levaria bem mais, talvez perto dos 45 s da prévia. Com algumas centenas de fichas
 ele muda de caminho sozinho. Por isso **a homologação, com mais de 5 mil fichas, nunca mostraria esse caso.** Com o índice, o
 caminho é o mesmo em qualquer tamanho: cerca de 30 mil páginas, uns 50 ms. A 188 vai para a produção junto com o Membros,
 antes da importação grande. O ensaio do computador confere sempre que nenhuma consulta passa de 100 mil páginas.
@@ -52,8 +53,11 @@ menos uma pessoa. A conta para 6 mil pessoas, com a distância que a nuvem tiver
 | 120 ms | ~25 | ~236 | 43 min |
 | 150 ms | ~20 | ~300 | 55 min |
 
-Cada chamada fica perto de 10 a 12 s, longe dos 45 s, seja qual for a distância. O próprio ensaio mede a distância: ela é
-cerca de 10 s ÷ (3 × as pessoas por chamada + 10).
+Sem linha recusada, cada chamada fica perto de 10 a 12 s. Com uma linha que o banco recusa, a chamada refaz o lote uma vez
+(para deixar a linha de fora só com a prova de que é ela, e não o banco) e chega a uns 20 s. Se a recusa vem depois da metade
+do orçamento, a chamada grava só as pessoas de antes dela, e a linha recusada fica em primeiro na chamada seguinte, onde a
+prova custa uma linha. Assim, nem com várias recusadas seguidas uma chamada passa de uns 20 s: longe dos 45 s, seja qual
+for a distância. O próprio ensaio mede a distância: ela é cerca de 10 s ÷ (3 × as pessoas por chamada + 10).
 
 ## 3. Antes do dia (até 04/12)
 
@@ -85,13 +89,39 @@ cerca de 10 s ÷ (3 × as pessoas por chamada + 10).
    o total, as de fora e as com a próxima matrícula iguais ao gabarito; as possíveis repetidas, pelo menos o do gabarito.
    Se sair alguma de fora a mais, veja o motivo na lista antes de chamar de defeito: pode ser um CPF ou uma matrícula que a
    massa grande da homologação já tinha.
+   - **O aviso da maior matrícula do sistema** (27/11): na homologação a massa grande vai até 799999, então a prévia avisa
+     que quem recebe número novo começa na 800.000. Ali é esperado (o gabarito conta quantas recebem número novo, não qual
+     número). Na produção, que tem só
+     as matrículas 1 e 2, esse aviso não aparece: se aparecer no dia, pare e pergunte antes de confirmar.
 5. **Confirme** (o 428). Os lotes rodam sozinhos: não feche a aba. Anote a hora do fim.
 6. **O resultado:** as importadas são o `entram` do gabarito; as de fora, o `problemas`.
 7. **Os tempos:** no F12, use "Exportar HAR" e rode `node tools/ensaio-importacao/ler-har.js ensaio.har`. Ele dá a prévia,
    cada lote, a média, o p95, o maior e quantos passaram de 30 s e de 45 s. **Apague o HAR depois:** ele tem o arquivo inteiro.
 8. **O banco:** no portal do Azure, no `ieadespa-homolog`, olhe as métricas da janela do ensaio (CPU, E/S de log, E/S de
-   dados, sessões e workers) e o Query Performance Insight (as 5 consultas mais pesadas, pela CPU e pelas leituras). A
-   procura do mesmo nome e nascimento da prévia (a do índice da 188) e o `SELECT TOP` das linhas de cada lote são as que
+   dados, sessões e workers) e o Query Performance Insight (as 5 consultas mais pesadas pela CPU, pela duração e pelo
+   número de execuções). **O Query Performance Insight não mostra as páginas lidas:** elas estão no Query Store do próprio
+   banco. Leia-as com uma consulta só de leitura, no editor de consultas do portal, no `ieadespa-homolog` (nunca na
+   produção), logo depois dos lotes:
+
+   ```sql
+   SELECT TOP 5 LEFT(qt.query_sql_text, 120) AS consulta, rs.count_executions AS execucoes,
+          rs.max_logical_io_reads AS paginas_no_maximo, CAST(rs.avg_logical_io_reads AS INT) AS paginas_em_media,
+          rs.max_duration / 1000 AS ms_no_maximo
+   FROM sys.query_store_runtime_stats rs
+   JOIN sys.query_store_runtime_stats_interval i ON i.runtime_stats_interval_id = rs.runtime_stats_interval_id
+   JOIN sys.query_store_plan p ON p.plan_id = rs.plan_id
+   JOIN sys.query_store_query q ON q.query_id = p.query_id
+   JOIN sys.query_store_query_text qt ON qt.query_text_id = q.query_text_id
+   WHERE i.start_time >= DATEADD(HOUR, -3, SYSUTCDATETIME())
+   ORDER BY rs.max_logical_io_reads DESC;
+   ```
+
+   Antes, confirme que o Query Store está gravando: `SELECT actual_state_desc FROM sys.database_query_store_options`
+   deve dizer `READ_WRITE` (no Azure ele vem ligado). Ele captura no modo `AUTO`: a consulta barata que roda poucas vezes
+   pode não aparecer, e não aparecer quer dizer que ela foi leve. A consulta acima foi conferida no LocalDB em 26/11/2026:
+   roda e tem as colunas certas (lá o Query Store fica desligado, então não volta linha).
+
+   A procura do mesmo nome e nascimento da prévia (a do índice da 188) e o `SELECT TOP` das linhas de cada lote são as que
    o ensaio do computador mais vigiou.
 9. **A prova da permissão de ALTER** (juntar fichas, item 6).
 10. **Amostra:** abra 3 fichas importadas. Confira o nome com acento e apóstrofo, "Arrolamento a completar" e nenhum CPF
@@ -161,7 +191,7 @@ item 5 mostra).
 - as 6 mil pessoas entram em até 60 min;
 - o resultado bate com o gabarito: as importadas, as de fora e as pendências;
 - o banco fica com a CPU e a E/S de log médias abaixo de 80% durante os lotes (no Basic, o DTU médio abaixo de 90%);
-- nenhuma consulta lê mais de 100 mil páginas numa execução (o Query Performance Insight mostra as leituras);
+- nenhuma consulta lê mais de 100 mil páginas numa execução (a consulta do Query Store do item 4, passo 8);
 - juntar e desfazer a junção funcionam.
 
 **Não vai**, se acontecer qualquer um destes:
@@ -197,10 +227,11 @@ corrigem antes de 16/12. A importação de verdade é feita direto na produção
 1. **A planilha do ensaio.** O plano fala de "a planilha do sistema pago para o ensaio de 05/12". A proposta deste roteiro:
    no ensaio, só a fictícia; a real só na conferência local (item 9).
 2. **O mesmo usuário do SQL** na produção e na homologação? É o que diz se a prova do ALTER vale para a produção (item 6).
-3. **A importação complementar de 29 e 30/12** (no plano) não tem caminho hoje. Depois de uma importação concluída, a
-   prévia recusa: "a importação do sistema pago já foi feita (é uma vez só)" (decisão de 22/11/2026). A importação "das
-   linhas que faltaram" só serve à importação que parou no meio. Quem foi cadastrado no sistema pago depois da importação
-   grande precisa de outra regra: uma decisão do responsável antes de 16/12.
+3. **Respondida (ele, 26/11/2026): "Novo vai direto no sistema novo".** Há só a importação grande, de 16 a 18/12; não existe
+   a importação complementar de 29 e 30/12. Depois da importação grande, cadastro novo só no sistema novo (as matrículas
+   novas se liberam sozinhas quando ela conclui). Continua como está: depois de uma importação concluída, a prévia recusa
+   ("a importação do sistema pago já foi feita (é uma vez só)", decisão de 22/11/2026), e a importação "das linhas que
+   faltaram" só serve à importação que parou no meio.
 4. **O limite de 45 s por chamada** é uma anotação, não uma medida. Com o orçamento de 10 s ele deixa de decidir, mas a prévia
    (uma chamada só) ainda depende dele.
 5. **O Basic durante o ensaio** (item 5, forma B): sim ou não.

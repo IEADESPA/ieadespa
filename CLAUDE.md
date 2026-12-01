@@ -4,12 +4,23 @@ Repositório **público**. Contexto completo no [`README.md`](README.md); segred
 [`SECRETS.md`](SECRETS.md). **Mapa do sistema** (leia antes de abrir arquivos): o `CLAUDE.md` curto de cada pasta
 (`api/`, `app/`, `front/`, `site/`, `tools/`) e o estado da fase em [`docs/plano/RESUMO-fase-10.md`](docs/plano/RESUMO-fase-10.md).
 
+## 0. Gestão de projetos — OBRIGATÓRIO desde 01/12/2026
+
+Valem as **Regras de Gestão de Projetos** da bancada (`C:\MCP\bancada\gestao\`: o texto inteiro e "como a IEADESPA
+aplica"; habilidade `gestao-projetos`). Leia o [`docs/PROJETO.md`](docs/PROJETO.md) antes de codar. Nada fora do
+backlog: toda tarefa é uma issue com estimativa, prioridade e marco, e o arquivo local
+[`docs/gestao/BACKLOG.md`](docs/gestao/BACKLOG.md) é gerado da nuvem (`node C:/MCP/bancada/gestao/sincronizar-backlog.mjs`).
+Mudança de escopo vai em `docs/gestao/MUDANCAS.md`; "pronto" é a Definição de Pronto, com o tempo real e o
+`CHANGELOG.md`. Até o diagnóstico ser aprovado, só correções de defeitos já achados; função nova espera.
+
 ## 1. Toda alteração vai para a nuvem — OBRIGATÓRIO
 
 O responsável **não vê nada localmente, só o que está no GitHub**. Terminou uma mudança
-(código, docs, configuração)? **Commit + `git push origin main` na mesma hora**, sem esperar
-pedido.
+(código, docs, configuração)? **Commit e push na mesma hora**, sem esperar pedido:
 
+- **Documentos** (plano, `docs/`, `CHANGELOG.md`): direto na `main` (`git push origin main`).
+- **Código** (desde 01/12/2026): no ramo da tarefa, com push a cada commit; à **produção só por pull request**, depois
+  do portão e do OK dele, com a cópia do banco antes de migração e o plano de volta escrito no PR.
 - Commit estreito: só os arquivos da tarefa, `git add` explícito (nunca `git add -A`).
 - Depois do push, conferir o deploy com `bash tools/conferir-deploy.sh` e informar o resultado. Vale a última linha,
   "DEPLOY OK" ou "DEPLOY FALHOU", nunca só o fim do comando. A recusa do firewall do banco é repetida sozinha até a 3ª
@@ -50,13 +61,13 @@ estado, memória nem relatório neste repositório público.
 
 ## 5. Economia de créditos (vale para qualquer pessoa ou agente)
 
-O modelo fica no melhor, e o esforço vai por agente, por decisão do responsável (24/11/2026). A equipe tem 3 papéis
-ao mesmo tempo:
+O modelo fica no melhor, e o esforço vai por agente, por decisão do responsável (24/11/2026). **Desde 01/12/2026,
+2 agentes ao mesmo tempo** (a cota da semana acabou em pouco mais de um dia com 4): um construtor e um revisor.
 
-- construtor no "x alto": constrói o aprovado e, como corretor, corrige o que o revisor de fora acha;
-- desenhista no "alto";
-- revisor (Fable) só no portão: uma passada por ramo antes da homologação e outra antes da produção. O revisor de
-  fora revisa a `main` e confere de novo cada correção do corretor; o esforço dele sai do teste num pedaço real;
+- construtor no "x alto": constrói o aprovado e, como corretor, corrige o que os revisores acham;
+- revisor (Fable) no portão: uma passada por ramo antes da homologação e outra antes da produção. O revisor
+  permanente e o revisor de fora entram no lugar dele quando o responsável mandar, um de cada vez;
+- o desenhista parou: a r36 foi a última rodada de telas novas (uma r37 só para revisar tela reprovada);
 - a conversa principal no "alto".
 
 Não se baixa a qualidade de quem constrói, revisa ou caça defeitos. Economiza-se no jeito de trabalhar (medido com

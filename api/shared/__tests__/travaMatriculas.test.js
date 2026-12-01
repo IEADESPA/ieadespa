@@ -120,6 +120,26 @@ describe("o \"Cadastrar\" (GestaoPessoas)", () => {
     expect(r.status).toBe(403);
     expect(rodou(/INSERT INTO MembroReferencia/)).toHaveLength(0);
   });
+  test.each([
+    ["o telefone acima do tamanho", { telefone: "9".repeat(21) }, 400],
+    ["o e-mail que não é texto", { email: ["a@exemplo.org"] }, 400],
+    ["a data antiga demais", { dataBatismo: "0001-01-01" }, 400],
+    ["o CPF inválido", { cpf: "123" }, 200],
+    ["o nome da mãe acima do tamanho", { nomeMae: "a".repeat(151) }, 200],
+    ["a escolaridade fora da lista", { escolaridade: "QUALQUER" }, 200]
+  ])("matrícula gerada com %s: a mesma recusa com a trava fechada e aberta, antes de qualquer consulta (nem a trava, nem o número)", async (_rotulo, erro, status) => {
+    const respostas = [];
+    for (const liberadas of [false, true]) {
+      mockConsultas = []; mockLiberadas = liberadas;
+      quando(/FROM MatriculasLivres l/, [{ id: 700981 }]);
+      const r = await chamar(hPessoas, { corpo: novo(erro), token: tokenLocal() });
+      expect(r.status).toBe(status);
+      expect(r.body.sucesso).toBe(false);
+      expect(mockConsultas).toHaveLength(0);
+      respostas.push(JSON.stringify(r.body));
+    }
+    expect(new Set(respostas).size).toBe(1);
+  });
   test("LIBERADA: a matrícula gerada e a digitada voltam a gravar", async () => {
     mockLiberadas = true;
     quando(/FROM MatriculasLivres l/, [{ id: 700981 }]);

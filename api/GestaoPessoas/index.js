@@ -46,6 +46,7 @@ const { dataIsoValida, obterTrava } = require("../shared/financeiroSeguro");
 const { emTransacao } = require("../shared/transacaoCurta");
 const nivelDoCargo = require("../shared/nivelDoCargo");
 const licencaCandidatura = require("../shared/licencaCandidatura");
+const { conferirEntradaDaFicha, conferirDatasDaFicha } = require("../shared/fichaEntrada");
 const SEXOS = ["M", "F"];
 // "ana.souza@exemplo.org" -> "a***@exemplo.org": o suficiente para a trilha mostrar QUE o e-mail mudou, sem guardar o endereço na auditoria imutável.
 function mascararEmail(e) {
@@ -83,23 +84,6 @@ const MSG_PROCESSO_DE_CARGO = "Esta pessoa tem um processo de cargo em andamento
 const SQL_LICENCA_ABERTA = (dica) => `SELECT TOP 1 LicencaId FROM LicencasCandidatura${dica} WHERE MembroId = @id AND Status = 'EM_LICENCA'`;
 const TAMANHO_STATUS = 20;   // MembroReferencia.Status é NVARCHAR(20); a sigla do catálogo vai até 30
 
-// As outras datas da ficha: um dia que existe (AAAA-MM-DD), dentro do que a coluna DATE guarda; nascimento, admissão e batismo nunca no futuro (dia de Brasília).
-const DATAS_DA_FICHA = [
-  ["dataNascimento", "a data de nascimento", true],
-  ["dataAdmissao", "a data de admissão", true],
-  ["dataBatismo", "a data do batismo", true],
-  ["dataRitoRecebimento", "a data do rito de recebimento", false],
-  ["dataAfastamento", "a data do afastamento", false]
-];
-function conferirDatasDaFicha(corpo, hoje) {
-  for (const [campo, nome, naoNoFuturo] of DATAS_DA_FICHA) {
-    const valor = corpo[campo];
-    if (valor === undefined || valor === null || valor === "") continue;   // sem a data, como sempre
-    if (!dataIsoValida(valor) || valor < "0001-01-01") return `Informe ${nome} (dia/mês/ano).`;
-    if (naoNoFuturo && valor > hoje) return `${nome[0].toUpperCase()}${nome.slice(1)} não pode ser no futuro.`;
-  }
-  return null;
-}
 
 // Tirar do rol ativo quem tem cargo de liderança: a secretaria do nível do cargo ou de cima, o 428 e a trava do último administrador (regra do responsável,
 // 25/11/2026: shared/nivelDoCargo.js, a mesma da licença por candidatura).
@@ -372,6 +356,15 @@ module.exports = async function (context, req) {
         return;
       }
     }
+    // A conferência de entrada (o tipo e o tamanho de cada texto, o formato dos números e das datas), antes de qualquer consulta, também no caminho da matrícula
+    // gerada: a resposta só depende do pedido, e nenhum pedido passa pelas recusas que dependem da pessoa para depois falhar na gravação
+    // (shared/fichaEntrada.js). O CPF, a filiação e a escolaridade têm a conferência própria logo abaixo (shared/fichaMembro.js), também antes de
+    // qualquer consulta: o que eles gravam é o que a conferência devolve (o CPF em 11 números, o nome com até 150 letras, a escolaridade da lista).
+    const erroNaEntrada = conferirEntradaDaFicha(corpo) || conferirDatasDaFicha(corpo, hojeBrasilia());
+    if (erroNaEntrada) {
+      context.res = { status: 400, body: { sucesso: false, mensagem: erroNaEntrada } };
+      return;
+    }
     // v10.1b — CPF, filiação e escolaridade: o campo que não veio no pedido fica como está (a tela antiga não apaga o que não mostra)
     const veio = (campo) => Object.prototype.hasOwnProperty.call(corpo, campo);
     const cpfLido = veio("cpf") ? ficha.lerCpf(corpo.cpf) : { ok: true, cpf: undefined };
@@ -469,11 +462,6 @@ module.exports = async function (context, req) {
     }
     if (dataSaidaInformada && (dataSaida < DATA_SAIDA_MINIMA || dataSaida > hojeBrasilia())) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "A data de saída vai de 01/01/2006 (a fundação da igreja) até hoje." } };
-      return;
-    }
-    const erroNasDatas = conferirDatasDaFicha(req.body, hojeBrasilia());
-    if (erroNasDatas) {
-      context.res = { status: 400, body: { sucesso: false, mensagem: erroNasDatas } };
       return;
     }
     // A situação no rol, quando vem, é a sigla de uma situação do catálogo (StatusMembro); a conferência no catálogo vem depois da leitura da pessoa.
@@ -723,7 +711,8 @@ module.exports = async function (context, req) {
     // (desfaz o "excluído" na credencial, na escada e na CLI), e com um processo de cargo em andamento nascimento, admissão e estado civil não mudam.
     // Vem depois de todas as recusas que quem salva provoca à vontade (o cargo lido, a situação, o endereço...): antes, a recusa da exclusão vinha primeiro e
     // a diferença entre ela e o 409 do cargo lido servia de sonda sem gravar nada. Quem não vê a disciplina desta pessoa recebe a mesma resposta nos dois
-    // casos (MSG_ESCADA_SO_GERAL); quem vê recebe a explicação (revisão de fora, 26/11/2026).
+    // casos (MSG_ESCADA_SO_GERAL); quem vê recebe a explicação (revisão de fora, 26/11/2026). Depois dela, o que vem no pedido não pode mais fazer a gravação
+    // falhar: o tipo e o tamanho de cada texto e o formato dos números já foram conferidos no começo (shared/fichaEntrada.js; portão de 27/11/2026).
     if (existia && !geral) {
       const ant = existente.recordset[0];
       const barraExclusao = mudouAdmissao && !!ant.TemExclusao;

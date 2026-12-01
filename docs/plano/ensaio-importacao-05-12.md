@@ -105,12 +105,17 @@ for a distância. O próprio ensaio mede a distância: ela é cerca de 10 s ÷ (
    homologação ou `localhost`, e na homologação aceita só a 900013.
 5. **A decisão do banco no ensaio** (item 5): fica como está ou passa para o Basic durante o ensaio. A conta e os comandos,
    já com os valores de 01/12, estão no item 5.
-6. **O roteiro do navegador provado antes do dia.** Em 01/12 rodou na homologação só o modo de leitura (8 de 8: a conta
-   sem chave e sem e-mail, o estado vazio, a tela no passo do arquivo e o tempo do pedido no HAR). A chave, a prévia, a
-   caixa "Conferi os números" e a remoção da chave **ainda não rodaram** de verdade. Antes do dia, com o OK do
-   coordenador, rode uma vez o `--previa` (sem `--confirmar`) na homologação. O que ele grava: a chave da 900013, cadastrada
-   e removida; a prévia da massa, guardada e descartada. Não manda e-mail e não importa ninguém. Ele prova tudo, menos o
-   clique do confirmar.
+6. **O roteiro do navegador provado antes do dia** (01/12, com o OK do coordenador). O `--previa` rodou uma vez na
+   homologação, às 14h31, com **21 de 21**:
+   - a 900013 entrou sem chave e sem e-mail, com o estado vazio;
+   - a chave foi cadastrada no autenticador virtual, e a conta saiu e entrou de novo pela chave;
+   - a tela abriu no passo do arquivo e a prévia da massa saiu em 8 s, **igual ao gabarito**: 6.000, 53 de fora, 5.947
+     entram, 81 com a próxima matrícula, 39 repetidas, os 3 avisos gerais e o primeiro número novo 900.061;
+   - marcada a caixa "Conferi os números", o "Confirmar e trazer as 5.947 fichas" ligou, e não foi clicado;
+   - a prévia foi descartada, a chave removida (sobraram 0) e nenhum pedido de código por e-mail saiu.
+
+   Depois, o modo de leitura confirmou a conta sem chave e o estado vazio. Falta só o clique do confirmar, que é o dia.
+   Nessa corrida o HAR do `--previa` não foi gravado (defeito do roteiro, já corrigido e conferido no modo de leitura).
 
 ## 4. No dia, passo a passo
 

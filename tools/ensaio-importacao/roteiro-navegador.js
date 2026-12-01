@@ -457,12 +457,10 @@ async function principal() {
     ok("nenhum aviso do navegador (alert/confirm)", estado.dialogos.length === 0, estado.dialogos.join(" | "));
     ok("zero erro de JavaScript na página", estado.errosJs.length === 0, estado.errosJs.slice(0, 3).join(" | "));
     if (browser) await browser.close().catch(() => {});
-  }
-
-  if (op.previa) {
+    // os tempos ficam aqui, no finally: os passos acima terminam com return (e uma parada também tem de deixar o HAR)
     const har = montarHar(estado.eventos);
     if (op.har) { fs.writeFileSync(op.har, JSON.stringify(har, null, 1)); console.log(`HAR (sem corpo nem cabeçalho): ${op.har}`); }
-    console.log(JSON.stringify(resumir(lerHar(JSON.stringify(har))), null, 2));
+    if (op.previa) console.log(JSON.stringify(resumir(lerHar(JSON.stringify(har))), null, 2));
   }
 }
 

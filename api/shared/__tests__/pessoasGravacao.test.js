@@ -1020,6 +1020,21 @@ describe("a conferência de entrada vem antes de tudo o que depende da pessoa", 
     expect(JSON.parse(respostas[0]).mensagem).toMatch(/telefone/i);
   });
 
+  test.each([["dataBatismo"], ["dataRitoRecebimento"], ["dataAfastamento"], ["dataNascimento"], ["dataAdmissao"]])(
+    "%s antiga demais, com a admissão mudada: a mesma resposta 400 para as três pessoas, sem ler a pessoa (issue #76)", async (campo) => {
+      const respostas = [];
+      for (const [, extra] of PESSOAS) {
+        mockConsultas = [];
+        regrasDaFicha(fichaNoBanco(extra));
+        const r = await chamar("POST", { token: local(), corpo: corpoFicha({ dataAdmissao: "2015-01-02", [campo]: "0001-01-01" }) });
+        expect(r.status).toBe(400);
+        expect(leuAPessoa()).toBe(false);
+        expect(gravacoes()).toHaveLength(0);
+        respostas.push(JSON.stringify(r.body));
+      }
+      expect(new Set(respostas).size).toBe(1);
+    });
+
   test.each([
     ["nome", "a".repeat(201)], ["telefone", "9".repeat(21)], ["email", `${"a".repeat(139)}@exemplo.org`], ["origem", "o".repeat(151)],
     ["igrejaAnterior", "i".repeat(151)], ["nomeLidoRito", "n".repeat(201)], ["ministranteRito", "m".repeat(151)], ["situacaoMembro", "S".repeat(31)],

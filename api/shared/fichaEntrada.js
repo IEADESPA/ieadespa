@@ -6,8 +6,10 @@
 // pelas recusas que dependem da pessoa e depois falha na gravação por causa do que ele mesmo mandou.
 //
 // O vazio continua valendo como "sem o dado" (a gravação faz `valor || null`): vazio, nulo, zero e falso passam. O texto não é mexido aqui (nem aparado):
-// a gravação guarda o que veio, como antes. As datas, a situação no rol, o sexo, o cargo desde e o endereço em linhas têm a conferência própria na rota.
+// a gravação guarda o que veio, como antes. As datas da ficha têm a conferência abaixo (conferirDatasDaFicha, também antes de ler a pessoa); a situação
+// no rol, o sexo, o cargo desde, a data de saída e o endereço em linhas têm a conferência própria na rota.
 const { idDe } = require("./entidadesVinculadas");
+const { dataIsoValida } = require("./financeiroSeguro");
 
 // [campo do pedido, como a mensagem o chama, tamanho]. O teste shared/__tests__/fichaEntrada.test.js lê a gravação da rota e falha se um tamanho daqui não
 // for o do parâmetro (ou se um texto do pedido gravado na ficha ficar sem conferência).
@@ -32,6 +34,31 @@ const NUMEROS_DA_FICHA = [
   ["extensaoId", "A extensão"]
 ];
 
+// As outras datas da ficha: um dia que existe (AAAA-MM-DD), de 01/01/1900 em diante; nascimento, admissão e batismo nunca no futuro (dia de Brasília).
+// O piso de 1900 vale em qualquer fuso do servidor (issue #76): a gravação confere o ano da data pela hora local do processo, e o primeiro dia que a
+// coluna DATE guarda (01/01 do ano 1) vira o ano 0 num fuso atrás do UTC. Ninguém da ficha nasceu, foi batizado nem admitido antes de 1900. A conferência
+// só compara texto (AAAA-MM-DD) e o dia de hoje vem de Brasília: o resultado não depende do fuso.
+const DATA_MINIMA_DA_FICHA = "1900-01-01";
+const DATAS_DA_FICHA = [
+  ["dataNascimento", "a data de nascimento", true],
+  ["dataAdmissao", "a data de admissão", true],
+  ["dataBatismo", "a data do batismo", true],
+  ["dataRitoRecebimento", "a data do rito de recebimento", false],
+  ["dataAfastamento", "a data do afastamento", false]
+];
+function conferirDatasDaFicha(corpo, hoje) {
+  const c = corpo || {};
+  for (const [campo, nome, naoNoFuturo] of DATAS_DA_FICHA) {
+    const valor = c[campo];
+    if (valor === undefined || valor === null || valor === "") continue;   // sem a data, como sempre
+    if (!dataIsoValida(valor)) return `Informe ${nome} (dia/mês/ano).`;
+    const Nome = `${nome[0].toUpperCase()}${nome.slice(1)}`;
+    if (valor < DATA_MINIMA_DA_FICHA) return `${Nome} não pode ser antes de 01/01/1900.`;
+    if (naoNoFuturo && valor > hoje) return `${Nome} não pode ser no futuro.`;
+  }
+  return null;
+}
+
 // Devolve a mensagem da primeira recusa, ou null quando a entrada serve.
 function conferirEntradaDaFicha(corpo) {
   const c = corpo || {};
@@ -51,4 +78,4 @@ function conferirEntradaDaFicha(corpo) {
   return null;
 }
 
-module.exports = { TEXTOS_DA_FICHA, NUMEROS_DA_FICHA, conferirEntradaDaFicha };
+module.exports = { TEXTOS_DA_FICHA, NUMEROS_DA_FICHA, DATAS_DA_FICHA, DATA_MINIMA_DA_FICHA, conferirEntradaDaFicha, conferirDatasDaFicha };

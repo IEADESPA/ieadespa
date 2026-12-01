@@ -33,7 +33,7 @@ const { dataIsoValida, obterTrava } = require("../shared/financeiroSeguro");
 const { emTransacao } = require("../shared/transacaoCurta");
 const nivelDoCargo = require("../shared/nivelDoCargo");
 const licencaCandidatura = require("../shared/licencaCandidatura");
-const { conferirEntradaDaFicha } = require("../shared/fichaEntrada");
+const { conferirEntradaDaFicha, conferirDatasDaFicha } = require("../shared/fichaEntrada");
 const SEXOS = ["M", "F"];
 // "ana.souza@exemplo.org" -> "a***@exemplo.org": o suficiente para a trilha mostrar QUE o e-mail mudou, sem guardar o endereço na auditoria imutável.
 function mascararEmail(e) {
@@ -71,23 +71,6 @@ const MSG_PROCESSO_DE_CARGO = "Esta pessoa tem um processo de cargo em andamento
 const SQL_LICENCA_ABERTA = (dica) => `SELECT TOP 1 LicencaId FROM LicencasCandidatura${dica} WHERE MembroId = @id AND Status = 'EM_LICENCA'`;
 const TAMANHO_STATUS = 20;   // MembroReferencia.Status é NVARCHAR(20); a sigla do catálogo vai até 30
 
-// As outras datas da ficha: um dia que existe (AAAA-MM-DD), dentro do que a coluna DATE guarda; nascimento, admissão e batismo nunca no futuro (dia de Brasília).
-const DATAS_DA_FICHA = [
-  ["dataNascimento", "a data de nascimento", true],
-  ["dataAdmissao", "a data de admissão", true],
-  ["dataBatismo", "a data do batismo", true],
-  ["dataRitoRecebimento", "a data do rito de recebimento", false],
-  ["dataAfastamento", "a data do afastamento", false]
-];
-function conferirDatasDaFicha(corpo, hoje) {
-  for (const [campo, nome, naoNoFuturo] of DATAS_DA_FICHA) {
-    const valor = corpo[campo];
-    if (valor === undefined || valor === null || valor === "") continue;   // sem a data, como sempre
-    if (!dataIsoValida(valor) || valor < "0001-01-01") return `Informe ${nome} (dia/mês/ano).`;
-    if (naoNoFuturo && valor > hoje) return `${nome[0].toUpperCase()}${nome.slice(1)} não pode ser no futuro.`;
-  }
-  return null;
-}
 
 // Tirar do rol ativo quem tem cargo de liderança: a secretaria do nível do cargo ou de cima, o 428 e a trava do último administrador (regra do responsável,
 // 25/11/2026: shared/nivelDoCargo.js, a mesma da licença por candidatura).

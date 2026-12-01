@@ -104,6 +104,13 @@ async function principal() {
   const tipoErrado = [];
   for (const id of [ID.excluido, ID.comum]) tipoErrado.push(await pessoas("POST", { token: soPessoas(), corpo: ficha(id, { ...novaAdmissao, telefone: 91900000000 }) }));
   ok(tipoErrado[0].status === 400 && iguais(tipoErrado[0], tipoErrado[1]), "o telefone que não é texto: 400 igual para os dois", tipoErrado.map(resumo).join(" | "));
+  // a data antiga demais: a conferência dá o mesmo resultado em qualquer fuso do servidor (issue #76); rodar este roteiro também com TZ=America/Sao_Paulo
+  const datasAntigas = [];
+  for (const mudanca of [novaAdmissao, { dataNascimento: "1984-03-13" }]) {
+    for (const id of [ID.excluido, ID.emCargo, ID.comum]) datasAntigas.push(await pessoas("POST", { token: soPessoas(), corpo: ficha(id, { ...mudanca, dataBatismo: "0001-01-01" }) }));
+  }
+  ok(datasAntigas[0].status === 400 && datasAntigas.every((r) => iguais(r, datasAntigas[0])),
+    "a data antiga demais, com a admissão ou o nascimento mudados: 400 igual para a exclusão, o processo de cargo e a pessoa comum", datasAntigas.map(resumo).join(" | "));
   const depoisDaEntrada = { excluido: await fichaCrua(ID.excluido), emCargo: await fichaCrua(ID.emCargo), comum: await fichaCrua(ID.comum), trilha: await trilhaDe() };
   ok(JSON.stringify(depoisDaEntrada) === JSON.stringify(antesDaEntrada), "nada gravado e nenhuma linha nova na trilha", depoisDaEntrada);
   // o que a secretaria local grava continua gravando: a pessoa sem cargo marcada como "Membro" (passa pelo histórico de cargos) e o telefone no limite

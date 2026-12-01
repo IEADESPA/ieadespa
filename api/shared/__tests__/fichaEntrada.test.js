@@ -2,7 +2,7 @@
 // gravação (e da coluna de MembroReferencia): este teste lê a rota e falha se alguém mudar um sem o outro.
 const fs = require("fs");
 const path = require("path");
-const { TEXTOS_DA_FICHA, conferirEntradaDaFicha } = require("../fichaEntrada");
+const { TEXTOS_DA_FICHA, DATAS_DA_FICHA, conferirEntradaDaFicha, conferirDatasDaFicha } = require("../fichaEntrada");
 
 const fonte = fs.readFileSync(path.join(__dirname, "..", "..", "GestaoPessoas", "index.js"), "utf8");
 const inicio = fonte.indexOf("const preencher = (request) => request");
@@ -68,5 +68,54 @@ describe("conferirEntradaDaFicha", () => {
   test("a linha única do endereço só é conferida quando é ela que vai ser gravada", () => {
     expect(conferirEntradaDaFicha({ nome: "Pessoa", endereco: "r".repeat(301) })).toMatch(/endereço/i);
     expect(conferirEntradaDaFicha({ nome: "Pessoa", endereco: "r".repeat(301), enderecoPartes: { logradouro: "Rua A" } })).toBeNull();
+  });
+});
+
+// Portão de 01/12/2026 (issue #76): a conferência das datas dá o mesmo resultado em qualquer fuso do servidor, e toda data que ela aceita a gravação
+// guarda em qualquer fuso. A gravação confere a data com a validação do tipo DATE do driver (a mesma função que o driver chama, sem opções), e essa
+// validação olha a hora local do processo. O fuso só vale para o processo inteiro (dentro do jest, trocar process.env.TZ não chega ao relógio): cada
+// fuso roda num processo filho, que devolve as respostas da conferência e da validação do driver para cada data.
+describe("as datas da ficha em qualquer fuso", () => {
+  const { execFileSync } = require("child_process");
+  const FUSOS = ["UTC", "America/Sao_Paulo", "America/Manaus", "America/Noronha", "Etc/GMT+12", "Pacific/Kiritimati", "Asia/Tokyo"];
+  const DATAS = ["0000-12-31", "0001-01-01", "0001-01-02", "0099-06-10", "1899-12-31", "1900-01-01", "1984-03-12", "2026-12-01", "9999-12-31"];
+  const HOJE = "2026-12-01";
+  const FILHO = `
+    const { TYPES } = require("tedious");
+    const { DATAS_DA_FICHA, conferirDatasDaFicha } = require(process.argv[1]);
+    const datas = JSON.parse(process.argv[2]), hoje = process.argv[3], saida = {};
+    for (const data of datas) {
+      let guarda = true;
+      try { TYPES.Date.validate(data); } catch (_) { guarda = false; }
+      saida[data] = { respostas: DATAS_DA_FICHA.map(([campo]) => conferirDatasDaFicha({ [campo]: data }, hoje)), guarda, ano: new Date(Date.parse(data)).getFullYear() };
+    }
+    process.stdout.write(JSON.stringify(saida));`;
+  const noFuso = (fuso) => JSON.parse(execFileSync(process.execPath, ["-e", FILHO, path.join(__dirname, "..", "fichaEntrada.js"), JSON.stringify(DATAS), HOJE],
+    { cwd: path.join(__dirname, "..", ".."), env: { ...process.env, TZ: fuso }, encoding: "utf8" }));
+  let porFuso;
+  beforeAll(() => { porFuso = new Map(FUSOS.map((fuso) => [fuso, noFuso(fuso)])); });
+
+  test("o processo filho está mesmo em outro fuso (o ano local de 0001-01-01 muda com o fuso)", () => {
+    expect(porFuso.get("UTC")["0001-01-01"].ano).toBe(1);
+    expect(porFuso.get("America/Sao_Paulo")["0001-01-01"].ano).toBe(0);
+  });
+
+  test.each(DATAS)("%s: a mesma resposta em todos os fusos, e o que a conferência aceita a gravação guarda", (data) => {
+    const respostas = new Set();
+    for (const fuso of FUSOS) {
+      const r = porFuso.get(fuso)[data];
+      respostas.add(JSON.stringify(r.respostas));
+      r.respostas.forEach((resposta, i) => {
+        if (resposta === null) expect([fuso, DATAS_DA_FICHA[i][0], data, r.guarda]).toEqual([fuso, DATAS_DA_FICHA[i][0], data, true]);
+      });
+    }
+    expect(respostas.size).toBe(1);
+  });
+
+  test("antes de 01/01/1900 é recusado, com o nome do campo; de 01/01/1900 em diante, aceito", () => {
+    for (const [campo, nome] of DATAS_DA_FICHA) {
+      expect(conferirDatasDaFicha({ [campo]: "1899-12-31" }, HOJE)).toMatch(new RegExp(`${nome.slice(3)}.*01/01/1900`, "i"));
+      expect(conferirDatasDaFicha({ [campo]: "1900-01-01" }, HOJE)).toBeNull();
+    }
   });
 });

@@ -994,3 +994,74 @@ describe("a causa disciplinar oculta não é reaplicada numa saída nova", () =>
     expect(gravacoes()[0].entradas.motivoSaida).toBe("DESLIGAMENTO");
   });
 });
+
+// Portão de 27/11/2026: a conferência de entrada da ficha (o tipo e o tamanho de cada texto, o formato dos números) vem antes de qualquer leitura da pessoa
+// e responde 400 igual para todos. Nenhum pedido passa pelas recusas que dependem da pessoa e depois falha na gravação por causa do que veio no pedido.
+describe("a conferência de entrada vem antes de tudo o que depende da pessoa", () => {
+  const local = () => sessao(77, { nivel: "CONGREGACAO", escopoCongregacoes: ["Central"] });
+  const leuAPessoa = () => mockConsultas.some((c) => /EmProcessoDeCargo/.test(c.texto));
+  const PESSOAS = [["com exclusão julgada", { TemExclusao: 1 }], ["com processo de cargo", { EmProcessoDeCargo: 1 }], ["sem nada", {}]];
+
+  test.each([
+    ["a admissão mudada", { dataAdmissao: "2015-01-02" }],
+    ["o nascimento mudado", { dataNascimento: "1990-01-02" }]
+  ])("%s com o telefone acima do tamanho: a mesma resposta 400 para as três pessoas, sem ler a pessoa e sem gravar", async (_rotulo, mudanca) => {
+    const respostas = [];
+    for (const [, extra] of PESSOAS) {
+      mockConsultas = [];
+      regrasDaFicha(fichaNoBanco(extra));
+      const r = await chamar("POST", { token: local(), corpo: corpoFicha({ ...mudanca, telefone: "9".repeat(21) }) });
+      expect(r.status).toBe(400);
+      expect(leuAPessoa()).toBe(false);
+      expect(gravacoes()).toHaveLength(0);
+      respostas.push(JSON.stringify(r.body));
+    }
+    expect(new Set(respostas).size).toBe(1);
+    expect(JSON.parse(respostas[0]).mensagem).toMatch(/telefone/i);
+  });
+
+  test.each([
+    ["nome", "a".repeat(201)], ["telefone", "9".repeat(21)], ["email", `${"a".repeat(139)}@exemplo.org`], ["origem", "o".repeat(151)],
+    ["igrejaAnterior", "i".repeat(151)], ["nomeLidoRito", "n".repeat(201)], ["ministranteRito", "m".repeat(151)], ["situacaoMembro", "S".repeat(31)],
+    ["cargoMinisterial", "C".repeat(31)], ["formaAdmissao", "F".repeat(31)], ["estadoCivil", "E".repeat(21)], ["motivoSaida", "M".repeat(201)],
+    ["endereco", "r".repeat(301)]
+  ])("%s acima do tamanho do cadastro: 400, antes de ler a pessoa", async (campo, valor) => {
+    regrasDaFicha(fichaNoBanco({ TemExclusao: 1 }));
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ dataAdmissao: "2015-01-02", [campo]: valor }) });
+    expect(r.status).toBe(400);
+    expect(r.body.sucesso).toBe(false);
+    expect(leuAPessoa()).toBe(false);
+    expect(gravacoes()).toHaveLength(0);
+  });
+
+  test.each([
+    ["telefone", 91900000000], ["nome", ["Pessoa Cinco"]], ["email", { a: 1 }], ["origem", true], ["endereco", 12],
+    ["congregacaoId", "abc"], ["departamentoId", "1 OR 1=1"], ["extensaoId", 1.5], ["congregacaoId", 2147483648], ["departamentoId", -3]
+  ])("%s num formato que o cadastro não guarda (%p): 400, antes de ler a pessoa", async (campo, valor) => {
+    regrasDaFicha(fichaNoBanco({ TemExclusao: 1 }));
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ dataAdmissao: "2015-01-02", [campo]: valor }) });
+    expect(r.status).toBe(400);
+    expect(leuAPessoa()).toBe(false);
+    expect(gravacoes()).toHaveLength(0);
+  });
+
+  test("no limite de cada campo, grava como antes", async () => {
+    mockCargo = null;   // sem cargo de liderança: o e-mail novo não passa pela regra do nível do cargo
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ nome: "a".repeat(200), telefone: "9".repeat(20), email: `${"a".repeat(138)}@exemplo.org`,
+      origem: "o".repeat(150), igrejaAnterior: "i".repeat(150), nomeLidoRito: "n".repeat(200), ministranteRito: "m".repeat(150), endereco: "r".repeat(300) }) });
+    expect(r.body.sucesso).toBe(true);
+    expect(gravacoes()[0].entradas).toMatchObject({ telefone: "9".repeat(20), nome: "a".repeat(200) });
+  });
+
+  test("os campos vazios (vazio, zero, falso) continuam valendo como \"sem o dado\"", async () => {
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone: "", email: null, origem: 0, igrejaAnterior: false, departamentoId: "", extensaoId: 0 }) });
+    expect(r.body.sucesso).toBe(true);
+    expect(gravacoes()[0].entradas).toMatchObject({ telefone: null, email: null, origem: null, igrejaAnterior: null, departamentoId: null, extensaoId: null });
+  });
+
+  test("com o endereço em linhas, a linha única antiga que veio junto não é usada (nem conferida)", async () => {
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ endereco: "r".repeat(301), enderecoPartes: { logradouro: "Rua das Flores", numero: "12" } }) });
+    expect(r.body.sucesso).toBe(true);
+    expect(gravacoes()[0].entradas.endereco).toBe("Rua das Flores, 12");
+  });
+});

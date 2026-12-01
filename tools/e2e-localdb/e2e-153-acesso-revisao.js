@@ -2,6 +2,7 @@
 // cenário sobre a base cenario-175 (`BASE=cenario-175 bash rodar.sh roteiro e2e-153-acesso-revisao.js`). Cobre:
 //   1. a recusa da ficha não entrega a quem não vê a disciplina daquela pessoa que ela tem exclusão julgada: a mesma resposta para a exclusão e para o
 //      processo de cargo, e a recusa vem depois de todas as outras que quem salva provoca à vontade (a sonda sem gravar nada responde igual para todos);
+//      a entrada que o cadastro não guarda (texto acima do tamanho, texto que não é texto) é recusada no começo, com 400 igual para todos;
 //   2. o "processar" das Cartas de Mudança confere a pessoa DENTRO da transação: quem faleceu ou saiu do rol por outra causa não vira "desligado por carta"
 //      (a carta é cancelada e a ficha fica como está), e quem foi readmitido no meio do processamento não é minimizado;
 //   3. a licença por candidatura começa 90 dias antes do pleito: o pleito que já passou e o registro antes da hora são recusados; dentro dos 90 dias começa hoje;
@@ -21,7 +22,7 @@ const ID = {
   geral: BASE_ID + 1, secLocal: BASE_ID + 2, comum: BASE_ID + 3, excluido: BASE_ID + 4, emCargo: BASE_ID + 5, proponente: BASE_ID + 6,
   cartaFalecida: BASE_ID + 10, cartaExcluida: BASE_ID + 11, cartaReadmitido: BASE_ID + 12, cartaJaDesligada: BASE_ID + 13, cartaNormal: BASE_ID + 14,
   pinComEmail: BASE_ID + 20, pinSemEmail: BASE_ID + 21, adminA: BASE_ID + 30, adminB: BASE_ID + 31,
-  fichaCatalogo: BASE_ID + 40, readmitido: BASE_ID + 41
+  fichaCatalogo: BASE_ID + 40, readmitido: BASE_ID + 41, fichaMembro: BASE_ID + 42
 };
 const NOME_SEDE = "Sede Revisao E2E153";
 const NOME_OUTRA = "Outra Revisao E2E153";
@@ -84,6 +85,32 @@ async function principal() {
   ok(sondaStatusComum.status === 400 && iguais(sondaStatusExcluido, sondaStatusComum), "a sonda da situação fora do catálogo: 400 igual para os dois",
     `${resumo(sondaStatusExcluido)} | ${resumo(sondaStatusComum)}`);
   ok((await admissaoDe(ID.excluido)) === "2010-05-02" && (await admissaoDe(ID.comum)) === "2010-05-02", "e as sondas não gravaram nada");
+  // a entrada que o cadastro não guarda (um texto acima do tamanho da coluna, um texto que não é texto) é recusada no começo, antes de tudo o que depende
+  // da pessoa: a mesma resposta para a exclusão, o processo de cargo e a pessoa comum, mudando a admissão ou o nascimento (portão de 27/11/2026). O
+  // tamanho é conferido no código: o roteiro não depende de como o equipamento de teste trata o texto longo.
+  const fichaCrua = (id) => escalar(`SELECT CONCAT(ISNULL(Telefone, '-'), '|', CONVERT(varchar(10), DataNascimento, 120), '|', CONVERT(varchar(10), DataAdmissao, 120))
+    FROM MembroReferencia WHERE MembroId = @id`, { id });
+  const trilhaDe = () => escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'MembroReferencia' AND RegistroId IN (@a, @b, @c)", { a: ID.excluido, b: ID.emCargo, c: ID.comum });
+  const antesDaEntrada = { excluido: await fichaCrua(ID.excluido), emCargo: await fichaCrua(ID.emCargo), comum: await fichaCrua(ID.comum), trilha: await trilhaDe() };
+  const respostasDaEntrada = [];
+  for (const mudanca of [novaAdmissao, { dataNascimento: "1984-03-13" }]) {
+    for (const id of [ID.excluido, ID.emCargo, ID.comum]) {
+      respostasDaEntrada.push(await pessoas("POST", { token: soPessoas(), corpo: ficha(id, { ...mudanca, telefone: "9".repeat(21) }) }));
+    }
+  }
+  ok(respostasDaEntrada[0].status === 400 && respostasDaEntrada.every((r) => iguais(r, respostasDaEntrada[0])),
+    "o telefone acima do tamanho, com a admissão ou o nascimento mudados: 400 igual para a exclusão, o processo de cargo e a pessoa comum",
+    respostasDaEntrada.map(resumo).join(" | "));
+  const tipoErrado = [];
+  for (const id of [ID.excluido, ID.comum]) tipoErrado.push(await pessoas("POST", { token: soPessoas(), corpo: ficha(id, { ...novaAdmissao, telefone: 91900000000 }) }));
+  ok(tipoErrado[0].status === 400 && iguais(tipoErrado[0], tipoErrado[1]), "o telefone que não é texto: 400 igual para os dois", tipoErrado.map(resumo).join(" | "));
+  const depoisDaEntrada = { excluido: await fichaCrua(ID.excluido), emCargo: await fichaCrua(ID.emCargo), comum: await fichaCrua(ID.comum), trilha: await trilhaDe() };
+  ok(JSON.stringify(depoisDaEntrada) === JSON.stringify(antesDaEntrada), "nada gravado e nenhuma linha nova na trilha", depoisDaEntrada);
+  // o que a secretaria local grava continua gravando: a pessoa sem cargo marcada como "Membro" (passa pelo histórico de cargos) e o telefone no limite
+  const rMembro = await pessoas("POST", { token: soPessoas(), corpo: ficha(ID.fichaMembro, { cargoMinisterial: "MEMBRO", telefone: "9".repeat(20) }) });
+  ok(rMembro.status === 200 && rMembro.body && rMembro.body.sucesso !== false
+    && (await escalar("SELECT CONCAT(CargoMinisterial, '|', Telefone) FROM MembroReferencia WHERE MembroId = @id", { id: ID.fichaMembro })) === `MEMBRO|${"9".repeat(20)}`,
+  "a secretaria local grava \"Membro\" para quem não tem cargo e o telefone no limite", resumo(rMembro));
   // a disciplina de outra congregação não vê a desta pessoa: a resposta neutra
   const rDeOutra = await pessoas("POST", { token: disciplinaDeOutra(), corpo: ficha(ID.excluido, novaAdmissao) });
   ok(iguais(rDeOutra, rExcluido), "com a disciplina só de outra congregação: a mesma resposta neutra", resumo(rDeOutra));

@@ -33,6 +33,7 @@ const { dataIsoValida, obterTrava } = require("../shared/financeiroSeguro");
 const { emTransacao } = require("../shared/transacaoCurta");
 const nivelDoCargo = require("../shared/nivelDoCargo");
 const licencaCandidatura = require("../shared/licencaCandidatura");
+const { conferirEntradaDaFicha } = require("../shared/fichaEntrada");
 const SEXOS = ["M", "F"];
 // "ana.souza@exemplo.org" -> "a***@exemplo.org": o suficiente para a trilha mostrar QUE o e-mail mudou, sem guardar o endereço na auditoria imutável.
 function mascararEmail(e) {
@@ -244,6 +245,13 @@ module.exports = async function (context, req) {
     const membroId = auth.idDeRota(typeof membroIdCorpo === "string" ? membroIdCorpo.trim() : membroIdCorpo);
     if (!membroId) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Matrícula inválida: informe só o número da matrícula." } };
+      return;
+    }
+    // A conferência de entrada (o tipo e o tamanho de cada texto, o formato dos números), antes de qualquer consulta: a resposta só depende do pedido, e
+    // nenhum pedido passa pelas recusas que dependem da pessoa para depois falhar na gravação (shared/fichaEntrada.js).
+    const erroNaEntrada = conferirEntradaDaFicha(req.body);
+    if (erroNaEntrada) {
+      context.res = { status: 400, body: { sucesso: false, mensagem: erroNaEntrada } };
       return;
     }
     let destinoCongregacaoNome = null, destinoExtensaoNome = null;
@@ -524,7 +532,8 @@ module.exports = async function (context, req) {
     // (desfaz o "excluído" na credencial, na escada e na CLI), e com um processo de cargo em andamento nascimento, admissão e estado civil não mudam.
     // Vem depois de todas as recusas que quem salva provoca à vontade (o cargo lido, a situação, o endereço...): antes, a recusa da exclusão vinha primeiro e
     // a diferença entre ela e o 409 do cargo lido servia de sonda sem gravar nada. Quem não vê a disciplina desta pessoa recebe a mesma resposta nos dois
-    // casos (MSG_ESCADA_SO_GERAL); quem vê recebe a explicação (revisão de fora, 26/11/2026).
+    // casos (MSG_ESCADA_SO_GERAL); quem vê recebe a explicação (revisão de fora, 26/11/2026). Depois dela, o que vem no pedido não pode mais fazer a gravação
+    // falhar: o tipo e o tamanho de cada texto e o formato dos números já foram conferidos no começo (shared/fichaEntrada.js; portão de 27/11/2026).
     if (existia && !geral) {
       const ant = existente.recordset[0];
       const barraExclusao = mudouAdmissao && !!ant.TemExclusao;

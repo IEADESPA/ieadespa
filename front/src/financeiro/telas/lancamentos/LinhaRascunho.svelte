@@ -5,11 +5,14 @@
      - Tipo: Dízimo, Oferta de culto, Oferta voluntária (teclas D, C, V) e, na folha nova, a folha que não foi usada (cancelada, arrancada,
        inexistente: a decisão 4 corrigida de 26/11/2026), que pede o motivo no lugar de quem deu.
      - Forma: Pix ou Espécie (P, E). A voluntária junto só com o dízimo. "Mês posterior": sem nome e sem valor.
-     - Enter vai para a próxima folha (no "Quem deu" com a lista aberta, Enter escolhe o marcado). -->
+     - Enter vai para a próxima folha (no "Quem deu" com a lista aberta, Enter escolhe o marcado).
+     - A folha reservada para um dízimo por Pix (incremento 4, r22/r24) vem preenchida: o nome com o chip "Pix ligado", Dízimo, Pix e o valor do
+       Pix, nada a digitar; na folha nova, só o "Referente a" se escolhe ("Mês posterior": só a linha, e o Pix a preenche no mês seguinte). -->
 <script lang="ts">
   import type { FormaLancamento, TipoLancamento } from "../../tipos";
-  import { MARCAS_DA_PLANILHA, NOME_MARCA, ehMarca, folhaTxt, nomeDoMes, soValor, type Pessoa, type Rascunho } from "../../lancamentos";
+  import { MARCAS_DA_PLANILHA, NOME_MARCA, ehMarca, folhaTxt, nomeDoMes, reais, soValor, type Pessoa, type Rascunho } from "../../lancamentos";
   import QuemDeu from "./QuemDeu.svelte";
+  import PixLigado from "./PixLigado.svelte";
 
   interface Props {
     r: Rascunho;
@@ -44,14 +47,44 @@
     if (ehMarca(v as Rascunho["tipo"])) { onmudar({ tipo: v as Rascunho["tipo"], forma: null, valor: "", voluntaria: "", pessoa: null, referente: "ESTE_MES" }); return; }
     onmudar({ tipo: v as TipoLancamento, motivo: "", ...(v !== "DIZIMO" ? { voluntaria: "" } : {}) });
   }
-  // Enter num campo (não num botão, que se aperta) vai para a próxima folha; o "Quem deu" já cuidou do dele
+  // Enter num campo (não num botão, que se aperta) vai para a próxima folha; o "Quem deu" já cuidou do dele. Na folha do Pix não há campo:
+  // Enter vai para a próxima folha também no botão do "Referente a".
   function teclas(e: KeyboardEvent): void {
-    if (e.key !== "Enter" || e.defaultPrevented || (e.target as HTMLElement).tagName === "BUTTON") return;
+    if (e.key !== "Enter" || e.defaultPrevented || ((e.target as HTMLElement).tagName === "BUTTON" && !r.pix)) return;
     e.preventDefault();
     onenter();
   }
 </script>
 
+{#if r.pix}
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="linha pix" class:preencher={r.como === "preencher"} class:erro onkeydown={teclas} data-folha={r.folha} role="row" tabindex="-1">
+  <span class="folha" role="cell">{folhaTxt(r.folha)}</span>
+  {#if posterior}
+    <span class="quem" role="cell">
+      <span class="sem">sem nome e sem valor · entra em {nomeDoMes(mesSeguinte)}</span><PixLigado />
+      <button type="button" class="tirar" onclick={() => onmudar({ referente: "ESTE_MES" })}>voltar a “Este mês”</button>
+    </span>
+    <span role="cell" class="tra">—</span><span role="cell" class="tra">—</span><span class="dir" role="cell"><span class="tra">—</span></span><span role="cell" class="tra">—</span>
+  {:else}
+    <span class="quem" role="cell"><span class="nome">{r.pix.membro}</span><PixLigado /></span>
+    <span role="cell">Dízimo</span>
+    <span role="cell">Pix</span>
+    <span class="dir valor-pix" role="cell">{reais(r.pix.valor)}</span>
+    <span role="cell" class="tra">—</span>
+  {/if}
+  <span role="cell">
+    {#if r.como === "nova"}
+      <span class="pilulas" role="group" aria-label={`Referente a, folha ${folhaTxt(r.folha)}`}>
+        <button type="button" data-quem={r.folha} class:ativa={r.referente === "ESTE_MES"} aria-pressed={r.referente === "ESTE_MES"} disabled={desligado}
+          onclick={() => onmudar({ referente: "ESTE_MES" })}>Este mês</button>
+        <button type="button" class:ativa={r.referente === "MES_POSTERIOR"} aria-pressed={r.referente === "MES_POSTERIOR"} disabled={desligado}
+          onclick={() => onmudar({ referente: "MES_POSTERIOR" })}>Mês posterior</button>
+      </span>
+    {:else}<span class="tra">—</span>{/if}
+  </span>
+</div>
+{:else}
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="linha" class:preencher={r.como === "preencher"} class:erro class:vazia={proxima} onkeydown={teclas} data-folha={r.folha} role="row" tabindex="-1">
   <span class="folha" role="cell">
@@ -127,6 +160,7 @@
     {:else}<span class="tra">—</span>{/if}
   </span>
 </div>
+{/if}
 
 <style>
   .linha {
@@ -172,4 +206,8 @@
   .pilulas button.ativa { background: #0A2342; border-color: #0A2342; color: #FFFFFF; }
   :global(html[data-tema="escuro"]) .pilulas button.ativa { background: #FFB800; border-color: #FFB800; color: #0A2342; }
   .pilulas button:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 1px; }
+  /* a folha do Pix: preenchida, lida como a lançada (o fundo azul-claro da linha "dig" do r24 saiu com a resposta 5 de 26/11) */
+  .pix .nome { font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pix .folha { color: var(--sv-suave); }
+  .valor-pix { font-weight: 600; font-variant-numeric: tabular-nums; }
 </style>

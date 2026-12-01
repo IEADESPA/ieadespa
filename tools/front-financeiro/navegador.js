@@ -3,10 +3,12 @@
 // casca usa a API simulada do equipamento da CSP (tools/csp-e2e: servidor.js, instrumento.js, modelo-respostas.json).
 // Incremento 2 (23/11/2026): as abas "Folhas do bloco" e "Livro de entrada e saída" (r17-blocos-folhas e r17-blocos-livro, opção 1).
 // Incremento 3 (26/11/2026): "Lançar dízimos e ofertas" (prova-lancamentos.js; a API simulada em dados-lancamentos.js, com a regra do servidor).
+// Incremento 4 (27/11/2026): o dízimo digital (prova-dizimos.js; os casos `pix` de dados-lancamentos.js).
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso ou SO=lancamentos roda só uma parte.
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos ou SO=dizimos roda
+//   só uma parte.
 "use strict";
 const fs = require("fs");
 const os = require("os");
@@ -18,6 +20,7 @@ const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
 const { apiLancamentos } = require("./dados-lancamentos.js");
 const provarLancamentos = require("./prova-lancamentos.js");
+const provarDizimos = require("./prova-dizimos.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -147,7 +150,7 @@ const PERFIS = {
 
 // a API simulada do Financeiro: cada página tem o seu estado (as folhas registradas) e a lista dos pedidos
 function apiFinanceiro(nivel, opcoes) {
-  const lancamentos = apiLancamentos(nivel);
+  const lancamentos = apiLancamentos(nivel, opcoes);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
@@ -1377,6 +1380,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "lancamentos") {
       console.log("Lançar dízimos e ofertas");
       await provarLancamentos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "dizimos") {
+      console.log("O dízimo digital (Pix ligado à folha do recibo de papel)");
+      await provarDizimos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
   } finally {
     await nav.close();

@@ -5,6 +5,7 @@
 "use strict";
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finLancamentos.js"));
+const regraPix = require(path.join(__dirname, "..", "..", "api", "shared", "finDizimoDigital.js"));
 
 const HOJE = "2026-12-02";
 const MES = "2026-12-01";
@@ -65,11 +66,14 @@ function planilha(estado, congregacao, podeLancar) {
     lancamentos: estado.lancamentos, excecoes: estado.excecoes, lancadasSemDados: [], proxima: p.proxima, mes: MES
   });
   delete tira.blocoId;
-  const limpa = ({ blocoId, saidaId, ...l }) => l;
+  // o dízimo digital (incremento 4): a lançada que veio do Pix leva a marca; as reservadas ainda sem valor vão em `ligadas`
+  const limpa = ({ blocoId, saidaId, ...l }) => (estado.pixLigado.has(l.folha) ? { ...l, pixLigado: true } : l);
+  const lancadas = new Set(estado.lancamentos.filter((x) => x.valor !== null).map((x) => x.folha));
   return {
     sucesso: true, congregacao: { id: congregacao.id, nome: congregacao.nome, area: congregacao.area }, mes: MES, hoje: HOJE, podeLancar,
     lancavel: podeLancar, mandouAnterior: false, diaPadrao: HOJE, comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
-    marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(estado.lancamentos, MES), tira
+    marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(estado.lancamentos, MES), tira,
+    paraLigar: estado.paraLigar, ligadas: estado.ligadas.filter((x) => !lancadas.has(x.folha))
   };
 }
 
@@ -89,12 +93,22 @@ function area() {
     resumo: { congregacoes: lista.length, lancaram: lista.filter((x) => x.folhasNoMes > 0).length, total: lista.reduce((s, x) => s + x.lancadoNoMes, 0), precisam: lista.filter((x) => x.precisa.length).length } };
 }
 
+/** os casos do dízimo digital (incremento 4, r22 e r24): a Helena Prado (de mentira) com o Pix ligado à 70.171, a próxima folha; a 70.162 da
+ *  Lídia veio do Pix ligado (o chip); `paraLigar`: os Pix esperando a tesouraria (a trava) */
+const HELENA = { folha: 70171, membroId: 700501, membro: "Helena Prado", valor: 35000 };
+const PIX = {
+  trava: { paraLigar: 2, ligadas: [HELENA], pixLigado: [70162] },
+  ligada: { paraLigar: 0, ligadas: [HELENA], pixLigado: [70162] }
+};
+
 /**
- * A API de financeiro/lancamentos para uma página: `nivel` (geral, area, local), `opcoes` ({ semPreencher }). Devolve { estado, responder }:
- * responder(metodo, URL, corpo) → { status?, corpo } ou null (não é desta rota).
+ * A API de financeiro/lancamentos para uma página: `nivel` (geral, area, local), `opcoes` ({ pix: "trava" | "ligada" }). Devolve { estado,
+ * responder }: responder(metodo, URL, corpo) → { status?, corpo } ou null (não é desta rota).
  */
-function apiLancamentos(nivel) {
-  const estado = { lancamentos: lancamentosIniciais(), excecoes: EXCECOES.map((x) => ({ ...x })), correcoes: {}, salvos: [] };
+function apiLancamentos(nivel, opcoes = {}) {
+  const pix = PIX[opcoes.pix] || { paraLigar: 0, ligadas: [], pixLigado: [] };
+  const estado = { lancamentos: lancamentosIniciais(), excecoes: EXCECOES.map((x) => ({ ...x })), correcoes: {}, salvos: [],
+    paraLigar: pix.paraLigar, ligadas: pix.ligadas.map((x) => ({ ...x })), pixLigado: new Set(pix.pixLigado) };
   const lanca = nivel !== "area";
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
@@ -135,6 +149,10 @@ function apiLancamentos(nivel) {
       estado.salvos.push(corpo);
       const d = regra.diaDoLancamento(corpo.dia, HOJE, false);
       if (!d.ok) return { status: 422, corpo: { sucesso: false, mensagem: d.mensagem } };
+      if (estado.paraLigar) {
+        return { status: 422, corpo: { sucesso: false, paraLigar: estado.paraLigar,
+          mensagem: `Há ${estado.paraLigar} dízimos por Pix para ligar: ligue cada um à folha do recibo de papel (ou exclua com o motivo) antes de salvar.` } };
+      }
       const linhas = [...corpo.linhas].sort((a, b) => a.folha - b.folha);
       const novos = [], marcas = [];
       for (const l of linhas) {
@@ -147,12 +165,14 @@ function apiLancamentos(nivel) {
           marcas.push({ folha: l.folha, destino: v.excecao.destino, observacao: v.excecao.observacao, dia: HOJE });
           continue;
         }
-        const v = regra.validarLinha(l, { preencher: !!existente });
+        const doPix = estado.ligadas.find((x) => x.folha === l.folha);
+        const v = doPix ? regraPix.linhaDaFolhaLigada(l, doPix, { preencher: !!existente }) : regra.validarLinha(l, { preencher: !!existente });
         if (!v.ok) return { status: 422, corpo: { sucesso: false, mensagem: v.mensagem, folha: l.folha } };
-        novos.push({ ...v.linha, existente });
+        novos.push({ ...v.linha, existente, doPix: !!doPix });
       }
       for (const n of novos) {
-        const membro = n.membroId ? nomeDo(n.membroId) : null;
+        const membro = n.membroId ? (nomeDo(n.membroId) || (estado.ligadas.find((x) => x.membroId === n.membroId) || {}).membro || null) : null;
+        if (n.doPix && n.valor !== null) estado.pixLigado.add(n.folha);
         if (n.existente) Object.assign(n.existente, { tipo: n.tipo, forma: n.forma, valor: n.valor, voluntaria: n.voluntaria, membroId: n.membroId, membro, nome: n.nome });
         else estado.lancamentos.push(lanc(n.folha, d.dia, n.referente, regra.mesSoma(d.dia, n.referente), n.tipo, n.forma, n.valor,
           { voluntaria: n.voluntaria, membroId: n.membroId, membro, nome: n.nome, pelaGeral: nivel === "geral" }));

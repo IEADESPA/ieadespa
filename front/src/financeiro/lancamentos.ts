@@ -2,7 +2,7 @@
 // escreve. O servidor confere tudo (a regra pura está em api/shared/finLancamentos.js); aqui só se escreve o que ele mandou e se monta o pedido.
 import { pedir, qs } from "../comum/api";
 import type { CongregacaoDoSeletor } from "../comum/tipos";
-import type { AreaLancamentos, DizimistaAchado, FormaLancamento, HistoricoLancamento, LinhaPlanilha, PlanilhaMes, ReferenteLancamento, TipoLancamento, TotaisMes } from "./tipos";
+import type { AreaLancamentos, DizimistaAchado, FolhaLigada, FormaLancamento, HistoricoLancamento, LinhaPlanilha, PlanilhaMes, ReferenteLancamento, TipoLancamento, TotaisMes } from "./tipos";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -92,6 +92,9 @@ export type Pessoa = { readonly membroId: number; readonly nome: string } | { re
 export interface Rascunho {
   readonly folha: number;
   readonly como: "nova" | "preencher";
+  /** a folha reservada para um dízimo por Pix (incremento 4): o nome e o valor vêm do Pix, nunca do que se digita; só o "Referente a" se
+   *  escolhe (na folha nova) */
+  readonly pix: FolhaLigada | null;
   referente: ReferenteLancamento;
   /** o tipo, ou a marca da folha que não foi usada (a cancelada, a arrancada, a inexistente) */
   tipo: TipoLancamento | MarcaDaPlanilha | null;
@@ -104,11 +107,12 @@ export interface Rascunho {
 
 export const ehMarca = (t: Rascunho["tipo"]): t is MarcaDaPlanilha => t === "cancelada" || t === "arrancada" || t === "inexistente";
 
-export function rascunhoNovo(folha: number, como: Rascunho["como"]): Rascunho {
-  return { folha, como, referente: "ESTE_MES", tipo: null, forma: null, valor: "", voluntaria: "", pessoa: null, motivo: "" };
+export function rascunhoNovo(folha: number, como: Rascunho["como"], pix: FolhaLigada | null = null): Rascunho {
+  return { folha, como, pix, referente: "ESTE_MES", tipo: null, forma: null, valor: "", voluntaria: "", pessoa: null, motivo: "" };
 }
 
-/** nada digitado: a linha não vai ao servidor (o "Este mês" já vem escolhido; o "Mês posterior" é uma escolha) */
+/** nada digitado: a linha não vai ao servidor (o "Este mês" já vem escolhido; o "Mês posterior" é uma escolha). A folha do Pix com "Este mês"
+ *  também conta como nada digitado (vem preenchida e volta preenchida); ela vai ao servidor quando aparece na planilha (paraGravar). */
 export const rascunhoVazio = (r: Rascunho): boolean =>
   r.referente === "ESTE_MES" && r.tipo === null && r.forma === null && !r.valor.trim() && !r.voluntaria.trim() && r.pessoa === null && !r.motivo.trim();
 
@@ -118,6 +122,8 @@ export const rascunhoVazio = (r: Rascunho): boolean =>
  * `nome`. O servidor confere tudo de novo.
  */
 export function paraSalvar(r: Rascunho): LinhaParaSalvar {
+  // a folha do Pix vai só com o "Referente a" (a nova) ou só com a folha (a que veio marcada): o servidor preenche com o Pix
+  if (r.pix) return r.como === "nova" ? { folha: r.folha, referente: r.referente } : { folha: r.folha };
   if (ehMarca(r.tipo)) return { folha: r.folha, excecao: { oQueAconteceu: r.tipo, observacao: r.motivo.trim() } };
   if (r.como === "nova" && r.referente === "MES_POSTERIOR") return { folha: r.folha, referente: "MES_POSTERIOR" };
   const p = r.pessoa;
@@ -154,7 +160,14 @@ export function centavos(v: string): number | null {
 export function totaisComRascunhos(t: TotaisMes, rascunhos: readonly Rascunho[]): TotaisMes {
   const n = { ...t } as { -readonly [K in keyof TotaisMes]: TotaisMes[K] };
   for (const r of rascunhos) {
-    if (!r.tipo || ehMarca(r.tipo) || !r.forma || (r.como === "nova" && r.referente === "MES_POSTERIOR")) continue;
+    if (r.como === "nova" && r.referente === "MES_POSTERIOR") continue;
+    // a folha do Pix soma como o servidor somará: dízimo, por Pix, o valor do Pix
+    if (r.pix) {
+      n.dizimos += r.pix.valor; n.pix += r.pix.valor; n.total += r.pix.valor; n.folhas++;
+      if (r.como === "preencher") n.adiantado += r.pix.valor;
+      continue;
+    }
+    if (!r.tipo || ehMarca(r.tipo) || !r.forma) continue;
     const v = centavos(r.valor);
     if (v === null) continue;
     const vol = r.tipo === "DIZIMO" ? (centavos(r.voluntaria) ?? 0) : 0;
@@ -169,6 +182,24 @@ export function totaisComRascunhos(t: TotaisMes, rascunhos: readonly Rascunho[])
   }
   return n;
 }
+
+/**
+ * As folhas que vão ao servidor: as digitadas e as do Pix que aparecem na planilha (`ordem`), na ordem do bloco. A folha do Pix vem preenchida
+ * (r22: "ao lançar, a 70.097 já vem preenchida") e vai junto quando a planilha chega até ela.
+ */
+export function paraGravar(rascunhos: Readonly<Record<number, Rascunho>>, ordem: readonly { folha: number; como: Rascunho["como"] }[],
+  ligadas: ReadonlyMap<number, FolhaLigada>): Rascunho[] {
+  const lista = Object.values(rascunhos).filter((r) => !rascunhoVazio(r));
+  const ja = new Set(lista.map((r) => r.folha));
+  for (const o of ordem) {
+    const pix = ligadas.get(o.folha);
+    if (pix && !ja.has(o.folha)) lista.push(rascunhoNovo(o.folha, o.como, pix));
+  }
+  return lista.sort((a, b) => a.folha - b.folha);
+}
+
+/** "Há 2 dízimos digitais para ligar." (o aviso do r22 e do r24) */
+export const textoParaLigar = (n: number): string => (n === 1 ? "Há 1 dízimo digital para ligar." : `Há ${n} dízimos digitais para ligar.`);
 
 /** "a 70.161", "a 70.161 e a 70.162", "as 3 folhas" */
 export function asFolhas(folhas: readonly number[]): string {

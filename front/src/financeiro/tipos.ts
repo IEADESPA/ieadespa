@@ -244,7 +244,11 @@ export interface LinhaPlanilha {
   readonly pelaGeral?: boolean;
   readonly corrigida?: boolean;
   readonly veioDoMesAnterior?: boolean;
+  /** a lançada que veio de um dízimo por Pix ligado (o chip "Pix ligado", r23/r24) */
+  readonly pixLigado?: boolean;
 }
+/** a folha reservada para um dízimo por Pix (incremento 4): ainda não lançada; ao lançar, vem preenchida com o membro e o valor (centavos) */
+export interface FolhaLigada { readonly folha: number; readonly membroId: number; readonly membro: string; readonly valor: number }
 /** os totais do mês (centavos): o que soma nele, com o adiantado (as marcadas "mês posterior" no mês anterior) */
 export interface TotaisMes {
   readonly dizimos: number; readonly ofertaCulto: number; readonly ofertaVoluntaria: number; readonly voluntariasJunto: number; readonly voluntariasSozinhas: number;
@@ -270,6 +274,10 @@ export interface PlanilhaMes {
   readonly linhas?: readonly LinhaPlanilha[];
   readonly totais?: TotaisMes;
   readonly tira?: TiraBloco | null;
+  /** os dízimos por Pix esperando a tesouraria: com algum, a planilha abre para ver, mas não se salva (r22) */
+  readonly paraLigar?: number;
+  /** as folhas reservadas para um Pix nas entregas da planilha */
+  readonly ligadas?: readonly FolhaLigada[];
 }
 /** o dizimista achado no cadastro: só o nome, o número e a congregação (a resposta 2 de 26/11) */
 export interface DizimistaAchado { readonly membroId: number; readonly nome: string; readonly congregacao: string | null }

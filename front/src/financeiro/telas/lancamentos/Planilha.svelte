@@ -3,12 +3,15 @@
      - A folha que veio marcada espera o nome e o valor (obrigatórios); a que somou no mês anterior vem com a tarja "referente ao mês
        anterior" (ninguém digita); a lançada e a marcada (cancelada, arrancada, inexistente, extraviada) se leem e se clicam (o histórico, o
        Corrigir e o desfazer ficam no quadro "A folha que você clicou", embaixo); as novas se digitam, até "a próxima folha (Enter)".
-     - Sem "marcada em novembro" e sem o fundo azul (a resposta 5 de 26/11/2026): a coluna "Referente a" fica com "—". -->
+     - Sem "marcada em novembro" e sem o fundo azul (a resposta 5 de 26/11/2026): a coluna "Referente a" fica com "—".
+     - O dízimo digital (incremento 4): a folha reservada para um Pix vem preenchida (LinhaRascunho); a lançada que veio do Pix leva o chip
+       "Pix ligado" (r24). -->
 <script lang="ts">
   import Icone from "../../../comum/Icone.svelte";
-  import type { LinhaPlanilha, PlanilhaMes } from "../../tipos";
+  import type { FolhaLigada, LinhaPlanilha, PlanilhaMes } from "../../tipos";
   import { NOME_FORMA, NOME_MARCA, NOME_TIPO, asFolhas, folhaTxt, mesVizinho, nomeDoMes, NomeDoMes, reais, rascunhoNovo, type Rascunho } from "../../lancamentos";
   import LinhaRascunho from "./LinhaRascunho.svelte";
+  import PixLigado from "./PixLigado.svelte";
 
   interface Props {
     planilha: PlanilhaMes;
@@ -19,17 +22,19 @@
     erroFolha: number | null;
     clicada: number | null;
     mesSeguinte: string;
+    /** as folhas reservadas para um Pix (vêm preenchidas) */
+    ligadas: ReadonlyMap<number, FolhaLigada>;
     onmudar: (folha: number, como: Rascunho["como"], patch: Partial<Rascunho>) => void;
     onenter: (folha: number) => void;
     onclicar: (l: LinhaPlanilha) => void;
   }
-  let { planilha, rascunhos, novas, lancavel, erroFolha, clicada, mesSeguinte, onmudar, onenter, onclicar }: Props = $props();
+  let { planilha, rascunhos, novas, lancavel, erroFolha, clicada, mesSeguinte, ligadas, onmudar, onenter, onclicar }: Props = $props();
 
   const linhas = $derived(planilha.linhas ?? []);
   const marcadas = $derived(planilha.marcadasNoAnterior ?? []);
   const anterior = $derived(mesVizinho(planilha.mes, -1));
   const ultimaNova = $derived(novas.length ? novas[novas.length - 1] : null);
-  const rasc = (folha: number, como: Rascunho["como"]): Rascunho => rascunhos[folha] ?? rascunhoNovo(folha, como);
+  const rasc = (folha: number, como: Rascunho["como"]): Rascunho => rascunhos[folha] ?? rascunhoNovo(folha, como, ligadas.get(folha) ?? null);
 </script>
 
 {#snippet rascunho(folha: number, como: Rascunho["como"])}
@@ -88,7 +93,7 @@
     {:else if l.situacao === "lancada"}
       <button type="button" class="linha lida" class:clicada={clicada === l.folha} class:erro={erroFolha === l.folha} data-folha={l.folha} onclick={() => onclicar(l)}>
         <span class="n">{folhaTxt(l.folha)}</span>
-        <span class="quem">{@render quem(l)}</span>
+        <span class="quem">{@render quem(l)}{#if l.pixLigado}<PixLigado />{/if}</span>
         <span class="corta">{l.tipo ? NOME_TIPO[l.tipo] : "—"}</span>
         <span>{l.forma ? NOME_FORMA[l.forma] : "—"}</span>
         <span class="dir valor">{reais(l.valor)}</span>
@@ -99,7 +104,11 @@
       <!-- a folha que espera e não se digita aqui (a planilha só de consulta) -->
       <div class="linha" role="row">
         <span class="n" role="cell">{folhaTxt(l.folha)}</span>
-        <span class="largo sem" role="cell">{l.situacao === "preencher" ? "veio marcada do mês anterior: falta o nome e o valor" : "sem destino ainda"}</span>
+        {#if ligadas.get(l.folha)}
+          <span class="largo" role="cell"><span class="nome">{ligadas.get(l.folha)?.membro}</span><PixLigado /><em>ao lançar, vem preenchida com o Pix</em></span>
+        {:else}
+          <span class="largo sem" role="cell">{l.situacao === "preencher" ? "veio marcada do mês anterior: falta o nome e o valor" : "sem destino ainda"}</span>
+        {/if}
         <span class="rel" role="cell">—</span>
       </div>
     {/if}

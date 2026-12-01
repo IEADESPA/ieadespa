@@ -15,6 +15,7 @@ const matriculaNova = require("./matriculaNova");
 const { ehGeral, noEscopoDaPessoa, condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { secretariaLocalDe, cobreCongregacaoInteira } = require("./transferencias");
 const { hojeBrasilia } = require("./dataBrasilia");
+const { conferirDatasDaFicha } = require("./fichaEntrada");
 
 const erroNumero = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const violouUnico = (e, indice) => [2601, 2627].includes(erroNumero(e)) && (!indice || new RegExp(indice).test(String(e && e.message)));
@@ -405,6 +406,8 @@ async function meus(pool, membroId) {
 // para a Secretaria Geral — sem nome, congregação ou matrícula da outra ficha. Nome + nascimento parecidos: só aviso, e só das fichas que quem cadastra alcança.
 async function conferir(pool, visao, { cpf, nome, dataNascimento, congregacaoId = null, excluirMembroId = null, soCpf = false }) {
   const saida = { cpf: { situacao: "SEM_CPF" }, parecidos: [], bloqueia: false };
+  // só a data que a ficha aceitaria (um dia que existe, de 1900 em diante, não no futuro) vai ao banco; outra qualquer fica de fora (as rotas já recusam antes)
+  const nascimento = dataNascimento && !conferirDatasDaFicha({ dataNascimento }, hojeBrasilia()) ? dataNascimento : null;
   const c = ficha.lerCpf(cpf);
   if (cpf !== undefined && cpf !== null && String(cpf).trim() !== "") {
     if (!c.ok) saida.cpf = { situacao: "INVALIDO", mensagem: c.mensagem };
@@ -420,14 +423,14 @@ async function conferir(pool, visao, { cpf, nome, dataNascimento, congregacaoId 
         saida.bloqueia = true;
       } else {
         await registrarCaso(() => pool.request(), { tipo: "CPF_FORA_DO_ESCOPO", membroIdExistente: Number(f.MembroId), congregacaoQuePediuId: congregacaoId,
-          pedidoPor: Number(visao.membroId) || null, nome: typeof nome === "string" ? nome.trim() : null, nascimento: regras.dataNoCalendario(dataNascimento) ? dataNascimento : null });
+          pedidoPor: Number(visao.membroId) || null, nome: typeof nome === "string" ? nome.trim() : null, nascimento });
         saida.cpf = { situacao: "FORA_DO_ESCOPO", mensagem: regras.MSG.CPF_FORA_DO_ESCOPO, enviadoGeral: true };
         saida.bloqueia = true;
       }
     }
   }
-  if (!soCpf && typeof nome === "string" && nome.trim().length >= 2 && regras.dataNoCalendario(dataNascimento)) {
-    const r = await pool.request().input("n", sql.Date, dataNascimento).input("ex", sql.Int, excluirMembroId).query(`
+  if (!soCpf && typeof nome === "string" && nome.trim().length >= 2 && nascimento) {
+    const r = await pool.request().input("n", sql.Date, nascimento).input("ex", sql.Int, excluirMembroId).query(`
       SELECT TOP 200 m.MembroId, m.Nome, cg.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome FROM MembroReferencia m
       LEFT JOIN Congregacoes cg ON cg.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
       WHERE m.DataNascimento = @n AND (@ex IS NULL OR m.MembroId <> @ex)`);

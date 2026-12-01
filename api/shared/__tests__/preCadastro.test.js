@@ -414,4 +414,52 @@ describe("a conferência ao digitar (ConferenciaCadastro)", () => {
     for (let i = 0; i < 41; i++) ultimo = await chamar(hConf, { binding: { acao: "conferir" }, corpo: { cpf: CPF }, headers: { "x-auth-token": token } });
     expect(ultimo.status).toBe(429);
   });
+  test("a data de nascimento fora do possível: 400 antes de qualquer conferência, a mesma resposta para qualquer CPF, com ou sem nome", async () => {
+    let conferiu = 0;
+    mockPdb.conferir = async () => { conferiu++; return { cpf: { situacao: "LIVRE" }, parecidos: [], bloqueia: false }; };
+    const token = tokenDe({ membroId: 4343 });
+    for (const d of ["0000-01-01", "0001-01-01", "1899-12-31", "2025-02-30", "2025-13-45", "2999-01-01", "12/03/1984", 19840312]) {
+      const corpos = [{ cpf: CPF }, { cpf: "11144477735" }, { cpf: CPF, nome: "Pessoa De Mentira" }, { nome: "Pessoa De Mentira" }];
+      const respostas = [];
+      for (const corpo of corpos) respostas.push(await chamar(hConf, { binding: { acao: "conferir" }, corpo: { ...corpo, dataNascimento: d, congregacaoId: 3 }, headers: { "x-auth-token": token } }));
+      expect(respostas.map((r) => r.status)).toEqual([400, 400, 400, 400]);
+      expect(new Set(respostas.map((r) => JSON.stringify(r.body))).size).toBe(1);
+      expect(respostas[0].body.sucesso).toBe(false);
+    }
+    expect(conferiu).toBe(0);
+  });
+  test("a data de nascimento que existe (ou nenhuma) segue para a conferência", async () => {
+    const pedidos = [];
+    mockPdb.conferir = async (pool, visao, p) => { pedidos.push(p.dataNascimento); return { cpf: { situacao: "LIVRE" }, parecidos: [], bloqueia: false }; };
+    const token = tokenDe({ membroId: 4344 });
+    for (const d of ["1984-03-12", "1900-01-01", "", null, undefined]) {
+      const r = await chamar(hConf, { binding: { acao: "conferir" }, corpo: { cpf: CPF, nome: "Pessoa De Mentira", dataNascimento: d }, headers: { "x-auth-token": token } });
+      expect(r.status).toBe(200);
+    }
+    expect(pedidos).toEqual(["1984-03-12", "1900-01-01", "", null, null]);
+  });
+  test("dentro da conferência, a data fora do possível nunca vai ao banco: o caso para a Geral é gravado mesmo assim, sem ela", async () => {
+    const pdbReal = jest.requireActual("../preCadastroDb");
+    const visao = auth.exigirPermissao({ headers: { "x-auth-token": tokenDe() } }, contexto(), "pessoas");
+    expect(visao).toBeTruthy();
+    for (const d of ["0000-01-01", "0001-01-01", "1899-12-31", "2025-02-30", "2999-01-01"]) {
+      const consultas = [];
+      const pool = { request: () => {
+        const entradas = {};
+        const r = { input: (nome, tipo, valor) => { entradas[nome] = valor; return r; },
+          query: async (texto) => {
+            consultas.push({ texto, entradas });
+            if (/WHERE m\.Cpf = @cpf/.test(texto)) return { recordset: [{ MembroId: 9013, Nome: "Pessoa de Outra Congregação", CongregacaoNome: "Bairro da Paz", ExtensaoNome: null }] };
+            return { recordset: [], rowsAffected: [1] };
+          } };
+        return r;
+      } };
+      const s = await pdbReal.conferir(pool, visao, { cpf: CPF, nome: "Pessoa De Mentira", dataNascimento: d, congregacaoId: 3 });
+      expect(s.cpf.situacao).toBe("FORA_DO_ESCOPO");
+      const caso = consultas.find((k) => /INSERT INTO CasosCadastroGeral/.test(k.texto));
+      expect(caso).toBeTruthy();
+      expect(caso.entradas.nasc).toBeNull();
+      expect(consultas.some((k) => /m\.DataNascimento = @n/.test(k.texto))).toBe(false);
+    }
+  });
 });

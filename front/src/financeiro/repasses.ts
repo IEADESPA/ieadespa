@@ -45,14 +45,30 @@ export function folhasDoPeriodo(r: { readonly primeiraFolha: number | null; read
 export const reciboCurto = (recibo: string | null): string => (recibo ? recibo.slice(5) : "");
 
 /** um cartão dos repasses do mês, no alto da tela da Geral */
-export interface CartaoDoMes { readonly id: number; readonly estado: "ok" | "agora"; readonly numero: number; readonly titulo: string; readonly curto: string; readonly sub: string }
-/** os repasses do mês, no alto (o r27Mes): o aceito com o recibo e o valor; o que espera a Geral é o de agora */
+export interface CartaoDoMes { readonly id: number; readonly estado: "ok" | "agora" | "depois"; readonly numero: number; readonly titulo: string; readonly curto: string; readonly sub: string }
+/** o último dia do mês ("2026-11-01" → "2026-11-30") */
+function fimDoMes(mes: string): string {
+  const d = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0));
+  return d.toISOString().slice(0, 10);
+}
+/** "21 a 30/11"; o dia só ("28/02"): o mesmo texto do servidor */
+const periodoCurto = (de: string, ate: string): string => (de === ate ? dm(de) : `${de.slice(8, 10)} a ${dm(ate)}`);
+/** os repasses do mês, no alto (o r27Mes): o aceito com o recibo e o valor; o que espera a Geral é o de agora. Quando o de agora não é o
+ *  último, vem depois um cartão com o resto do mês (o último, como o desenho; quem repassa toda semana tem mais: para conferir). */
 export function cartoesDoMes(repasses: readonly Repasse[]): CartaoDoMes[] {
-  return repasses.map((r) => {
+  const cartoes: CartaoDoMes[] = repasses.map((r) => {
     const ok = r.situacao === "ACEITO";
     return { id: r.id, estado: ok ? "ok" : "agora", numero: r.numero, titulo: `${r.numero}º repasse · ${r.periodo}`, curto: r.periodo,
       sub: ok ? `recibo ${reciboCurto(r.recibo)} · ${emReais(r.recebido)}` : `agora${r.ultimo ? " · o último do mês" : ""}` };
   });
+  const u = repasses[repasses.length - 1];
+  if (!u || u.situacao !== "MANDADO" || u.ultimo) return cartoes;
+  const fim = fimDoMes(u.mes);
+  if (u.ate >= fim) return cartoes;
+  const de = new Date(Date.UTC(Number(u.ate.slice(0, 4)), Number(u.ate.slice(5, 7)) - 1, Number(u.ate.slice(8, 10)) + 1)).toISOString().slice(0, 10);
+  const p = periodoCurto(de, fim);
+  cartoes.push({ id: 0, estado: "depois", numero: u.numero + 1, titulo: `${u.numero + 1}º repasse · ${p}`, curto: p, sub: "o último do mês" });
+  return cartoes;
 }
 
 /** a espécie contada na hora: o que fica com a congregação (o lançado em espécie menos o entregue) e se bate */

@@ -88,9 +88,9 @@
       {@render caixaPix(P.pix, P.nPix)}
       <div class="esp">
         <div class="l1"><Icone nome="dinheiro" tam={18} traco={2.2} /><strong>Em espécie: {emReais(P.especie)}</strong></div>
-        <label class="l2"><span>Quanto vai levar à Geral?</span>
-          <input class="entrada" style:width="{celular ? 112 : 124}px" value={vaiLevar} inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Quanto vai levar à Geral, em espécie"
-            oninput={(e) => digitar((e.currentTarget as HTMLInputElement).value)} /></label>
+        <label class="l2"><span class="txt">Quanto vai levar à Geral?</span>
+          <span class="caixa" style:width="{celular ? 112 : 124}px"><span class="rs" aria-hidden="true">R$</span><input class="entrada" value={vaiLevar} inputmode="decimal" autocomplete="off"
+            placeholder="0,00" aria-label="Quanto vai levar à Geral, em espécie" oninput={(e) => digitar((e.currentTarget as HTMLInputElement).value)} /></span></label>
         <span>{fica ? `Ficam ${emReais(fica)} aqui: aparecem no saldo, em “com a congregação”.` : "Nada fica aqui: toda a espécie vai à Geral."}</span>
       </div>
       <div class="ult" role="radiogroup" aria-label="É o último repasse de {mes}?">
@@ -186,12 +186,16 @@
   .esp .l1 strong { font-size: 13px; color: var(--sv-titulo); }
   .esp strong { color: var(--sv-titulo); }
   .l2 { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
-  .l2 span { flex: 1; min-width: 0; }
-  .entrada { height: 32px; border: 1.5px solid #0A2342; border-radius: 8px; background: var(--sv-campo); padding: 0 10px; text-align: right; font: inherit; font-size: 14px; font-weight: 700;
-    color: var(--sv-titulo); font-variant-numeric: tabular-nums; box-sizing: border-box; flex: none; outline: none; }
-  .entrada:focus { box-shadow: 0 0 0 3px rgba(255, 184, 0, .45); }
+  .l2 .txt { flex: 1; min-width: 0; }
+  /* a caixa da espécie (o r27Entrada): o "R$" fica dentro, junto do número */
+  .caixa { height: 32px; border: 1.5px solid #0A2342; border-radius: 8px; background: var(--sv-campo); padding: 0 10px; box-sizing: border-box; flex: none;
+    display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 14px; font-weight: 700; color: var(--sv-titulo); cursor: text; }
+  .caixa:focus-within { box-shadow: 0 0 0 3px rgba(255, 184, 0, .45); }
+  :global(html[data-tema="escuro"]) .caixa { border-color: #FFC933; }
+  .rs { flex: none; }
+  .entrada { field-sizing: content; flex: 0 1 auto; min-width: 3ch; height: 100%; border: 0; background: transparent; padding: 0; text-align: right; font: inherit;
+    color: inherit; font-variant-numeric: tabular-nums; outline: none; }
   .entrada::placeholder { color: var(--sv-suave); font-weight: 500; }
-  :global(html[data-tema="escuro"]) .entrada { border-color: #FFC933; }
   .ult { display: flex; flex-direction: column; gap: 6px; }
   .rot { font-size: 12.5px; font-weight: 600; color: var(--sv-titulo); }
   .escolha { display: flex; gap: 6px; flex-wrap: wrap; }

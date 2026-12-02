@@ -1,12 +1,13 @@
 <!-- A área acompanha os repasses do mês (rodada 27, "r27-repasse", opção 1, o perfil "area"): os 3 números (os relatórios fechados, os esperando,
      os atrasados), a tabela (a congregação, como repassa, os repasses, o relatório do mês, o recebido no mês e a espécie com ela) e o aviso. As
      fechadas além de 6 linhas viram uma linha só. No celular: 2 números, a lista e o aviso. "Como repassa" vem do número de repasses do mês
-     anterior (não há cadastro do jeito de cada uma: para conferir). A Tesouraria Geral vê a mesma tabela com a Igreja toda. -->
+     anterior (não há cadastro do jeito de cada uma: para conferir). A Tesouraria Geral vê a mesma tabela com a Igreja toda. No celular, sem o
+     seletor (como o desenho): tocar numa congregação abre a dela. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icone from "../../../comum/Icone.svelte";
   import type { AreaRepasses } from "../../tipos";
-  import { emReais, nomeDoMes } from "../../lancamentos";
+  import { emReais, mesVizinho, nomeDoMes } from "../../lancamentos";
   import { linhasDaArea, resumoDaArea, textoEsperando } from "../../repasses";
 
   interface Props {
@@ -25,26 +26,26 @@
   const r = $derived(resumoDaArea(area.congregacoes));
   const tab = $derived(linhasDaArea(area.congregacoes, 6));
   const onde = $derived(areaNome ? `da ${areaNome}` : "da Igreja");
-  const atrasoTexto = $derived(r.atrasadas.length === 1 ? `${r.atrasadas[0]}: vai junto com o mês seguinte` : r.atrasadas.length ? r.atrasadas.join(", ") : "nenhuma");
+  const atrasoTexto = $derived(r.atrasadas.length === 1 ? `${r.atrasadas[0]}: vai junto com ${nomeDoMes(mesVizinho(area.mes, 1))}` : r.atrasadas.length ? r.atrasadas.join(", ") : "nenhuma");
 </script>
 
 {#snippet etiqueta(s: { texto: string; tom: string })}<span class="etq {s.tom}">{s.texto}</span>{/snippet}
 
 {#if celular}
   <div class="pilha">
-    {@render seletor()}
     <div class="numeros dois-n">
       <div class="num"><span>relatórios fechados</span><strong>{r.fechadas} de {r.total}</strong></div>
       <div class="num"><span>{r.atrasadas.length === 1 ? "atrasado" : "atrasados"}</span><strong class:verm={r.atrasadas.length > 0}>{r.atrasadas.length}</strong></div>
     </div>
     <div class="cartao lista-cel">
-      {#each area.congregacoes as c (c.id)}
+      {#each tab.linhas as c (c.id)}
         <button type="button" class="lc" onclick={() => onver(c.id)}>
           <span class="t"><strong>{c.nome}</strong><span>{c.comoRepassa ?? "sem repasse no mês anterior"} · {c.repasses} repasses</span></span>
           {@render etiqueta(c.situacao)}
         </button>
       {:else}<p class="vazio">Nenhuma congregação.</p>{/each}
     </div>
+    {#if tab.resto}<p class="resto">+ {tab.resto} com o relatório de {mes} fechado</p>{/if}
     <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>A área acompanha. O dinheiro vai direto de cada congregação para o caixa da Geral.</p></div>
   </div>
 {:else}

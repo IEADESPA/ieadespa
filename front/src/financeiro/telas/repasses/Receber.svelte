@@ -9,7 +9,7 @@
   import Icone from "../../../comum/Icone.svelte";
   import { primeiroNome } from "../../../comum/formato";
   import type { DadosDoRecibo, PainelRepasses, PixDoRepasse } from "../../tipos";
-  import { emReais, folhaTxt, nomeDoMes, NomeDoMes } from "../../lancamentos";
+  import { emReais, folhaTxt, nomeDoMes, NomeDoMes, reais } from "../../lancamentos";
   import { cartoesDoMes, contaEspecie, reciboCurto, reciboPrevisto, valorDigitado } from "../../repasses";
   import Bola from "./Bola.svelte";
   import Conta from "./Conta.svelte";
@@ -42,6 +42,8 @@
   const antes = $derived((painel.naGeral ?? 0) + (ent ?? 0));
   const quemTrouxe = $derived(R.mandadoPor ? primeiroNome(R.mandadoPor) : "");
   const cartoes = $derived(cartoesDoMes(painel.repasses ?? []));
+  /** o próximo repasse do mês, quando o de agora não é o último (o cartão "depois") */
+  const proximo = $derived(cartoes.find((c) => c.estado === "depois") ?? null);
   const nRepasses = $derived((painel.repasses ?? []).length);
   const restoPix = $derived(R.pix - R.pixes.reduce((t, x) => t + x.valor, 0));
   const previa = $derived(reciboPrevisto(painel, ent, quem, location.host));
@@ -51,19 +53,22 @@
   function digitar(v: string): void { entregue = v.replace(/[^\d.,]/g, "").slice(0, 14); }
 </script>
 
-{#snippet campoEspecie(larg: number)}
-  <input class="entrada" style:width="{larg}px" value={entregue} inputmode="decimal" autocomplete="off" placeholder="0,00"
-    aria-label="Quanto foi entregue em espécie, contado agora" oninput={(e) => digitar((e.currentTarget as HTMLInputElement).value)}
-    onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); onaceitar(entregue); } }} />
+{#snippet campoEspecie(larg: number, rs: boolean)}
+  <label class="caixa" style:width="{larg}px">
+    {#if rs}<span class="rs" aria-hidden="true">R$</span>{/if}
+    <input class="entrada" value={entregue} inputmode="decimal" autocomplete="off" placeholder="0,00"
+      aria-label="Quanto foi entregue em espécie, contado agora" oninput={(e) => digitar((e.currentTarget as HTMLInputElement).value)}
+      onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); onaceitar(entregue); } }} />
+  </label>
 {/snippet}
-{#snippet campoGrande()}{@render campoEspecie(130)}{/snippet}
+{#snippet campoGrande()}{@render campoEspecie(130, true)}{/snippet}
 
 {#snippet mesNoAlto()}
   <div class="mes" class:cel={celular}>
     {#if !celular}<span class="mes-tit">{NomeDoMes(R.mes)} de {C}{#if painel.comoRepassa}<br /><span>repassa {painel.comoRepassa}</span>{/if}</span>{/if}
     {#each cartoes as c (c.id)}
       <div class="cartao-mes" class:agora={c.estado === "agora"}>
-        <Bola n={c.numero} estado={c.estado} tam={20} />
+        <Bola n={c.numero} estado={c.estado} marca tam={20} />
         <div class="cm-txt"><strong>{celular ? c.curto : c.titulo}</strong>{#if !celular}<span>{c.sub}</span>{/if}</div>
       </div>
     {/each}
@@ -81,9 +86,9 @@
     {@render mesNoAlto()}
     <section class="cartao lista-cel" aria-label="{C} · {R.periodo}">
       <h2>{C} · {R.periodo}</h2>
-      <div class="lc"><Bola n={1} estado="ok" tam={22} /><div class="lc-txt"><strong>Lançado</strong><span>Pix {emReais(R.pix)} · espécie {emReais(R.especie)}</span></div><span class="v">{emReais(R.lancado)}</span></div>
-      <div class="lc"><Bola n={2} estado="ok" tam={22} /><div class="lc-txt"><strong>Pix: {R.nPix} {R.nPix === 1 ? "lançado" : "lançados"}</strong><span>confira no extrato da conta geral</span></div><span class="v verde">{emReais(R.pix)}</span></div>
-      <div class="lc"><Bola n={3} estado="ok" tam={22} /><div class="lc-txt"><strong>Espécie: {quemTrouxe ? `${quemTrouxe} entregou` : "entregue"}</strong><span>{esp.bate ? "bate com o lançado" : `ficam ${emReais(esp.fica)} com ${C}`}</span></div>{@render campoEspecie(92)}</div>
+      <div class="lc"><Bola n={1} estado="ok" tam={22} /><div class="lc-txt"><strong>Lançado</strong><span>Pix {reais(R.pix)} · espécie {reais(R.especie)}</span></div><span class="v">{emReais(R.lancado)}</span></div>
+      <div class="lc"><Bola n={2} estado="ok" tam={22} /><div class="lc-txt"><strong>Pix: {R.nPix} {R.nPix === 1 ? "lançado" : "lançados"}</strong><span>confira no extrato da conta geral</span></div><span class="v verde">{reais(R.pix)}</span></div>
+      <div class="lc"><Bola n={3} estado="ok" tam={22} /><div class="lc-txt"><strong>Espécie: {quemTrouxe ? `${quemTrouxe} entregou` : "entregue"}</strong><span>{esp.bate ? "bate com o lançado" : `ficam ${reais(esp.fica)} com ${C}`}</span></div>{@render campoEspecie(92, false)}</div>
       <div class="lc"><Bola n={4} estado="agora" tam={22} /><div class="lc-txt"><strong>Recebido neste repasse</strong><span>recibo {reciboCurto(R.reciboPrevisto)} · uma via, com o QR</span></div><span class="v grande">{emReais(rec)}</span></div>
     </section>
     {#if f}
@@ -94,7 +99,7 @@
           { op: "", rotulo: `Fica de ${C} na Geral`, valor: antes - f.parteGeral }]} />
       </section>
     {:else}
-      <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Não é o último do mês:</strong> o relatório só fecha no último repasse de {mes}. Nada sai do saldo.</p></div>
+      <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Não é o último do mês:</strong> o relatório só fecha no {proximo ? `repasse de ${proximo.curto}` : `último repasse de ${mes}`}. Nada sai do saldo.</p></div>
     {/if}
     {@render botao()}
   </div>
@@ -115,9 +120,9 @@
           {#snippet dir()}<span class="num verde">{emReais(R.pix)}</span>{/snippet}
           <div class="pixes">
             {#each R.pixes as x (x.folha)}
-              <div class="pl"><span class="d">{diaHora(x)}</span><strong>{x.quem}</strong><span class="n">{emReais(x.valor)}</span><span class="fo">folha {folhaTxt(x.folha)}</span></div>
+              <div class="pl"><span class="d">{diaHora(x)}</span><strong>{x.quem}</strong><span class="n">{reais(x.valor)}</span><span class="fo">folha {folhaTxt(x.folha)}</span></div>
             {/each}
-            {#if R.nPix > R.pixes.length}<div class="pl resto"><span>+ {R.nPix - R.pixes.length} Pix</span><span class="n">{emReais(restoPix)}</span></div>{/if}
+            {#if R.nPix > R.pixes.length}<div class="pl resto"><span>+ {R.nPix - R.pixes.length} Pix</span><span class="n">{reais(restoPix)}</span></div>{/if}
             {#if !R.nPix}<p class="nota">Nenhum Pix neste repasse: tudo em espécie.</p>{/if}
           </div>
           <span class="nota">O extrato da conta geral entra no sistema com a conciliação: até lá, confira cada Pix no extrato do banco. Cada Pix entra no saldo de {C} quando é lançado.</span>
@@ -147,7 +152,7 @@
             <div class="saldo"><Icone nome="banco" tam={16} traco={2.2} /><span>Saldo de {C} na Geral: <strong>{emReais(antes)} − {emReais(f.parteGeral)} = {emReais(antes - f.parteGeral)}</strong>, que já são dela.</span></div>
           </Passo>
         {:else}
-          <div class="aviso-alerta"><Icone nome="alerta" tam={17} traco={2} /><p><strong>Ainda não é o último de {mes}.</strong> O relatório só fecha no último repasse do mês. Até lá, nada sai do saldo de {C} na Geral: a espécie de hoje só soma.</p></div>
+          <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Ainda não é o último de {mes}.</strong> O relatório só fecha {proximo ? `no ${proximo.numero}º repasse (${proximo.curto})` : "no último repasse do mês"}. Até lá, nada sai do saldo de {C} na Geral: a espécie de hoje só soma.</p></div>
         {/if}
         {@render botao()}
       </div>
@@ -187,11 +192,15 @@
   .pl .fo { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; }
   .pl.resto { grid-template-columns: minmax(0, 1fr) auto; font-size: 12px; color: var(--sv-suave); min-height: 24px; }
   .nota { font-size: 12px; color: var(--sv-suave); line-height: 1.4; }
-  .entrada { height: 32px; border: 1.5px solid #0A2342; border-radius: 8px; background: var(--sv-campo); padding: 0 10px; text-align: right; font: inherit; font-size: 14px; font-weight: 700;
-    color: var(--sv-titulo); font-variant-numeric: tabular-nums; box-sizing: border-box; flex: none; outline: none; }
-  .entrada:focus { box-shadow: 0 0 0 3px rgba(255, 184, 0, .45); }
+  /* a caixa da espécie (o r27Entrada): no notebook o "R$" fica dentro, junto do número */
+  .caixa { height: 32px; border: 1.5px solid #0A2342; border-radius: 8px; background: var(--sv-campo); padding: 0 10px; box-sizing: border-box; flex: none;
+    display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 14px; font-weight: 700; color: var(--sv-titulo); cursor: text; }
+  .caixa:focus-within { box-shadow: 0 0 0 3px rgba(255, 184, 0, .45); }
+  :global(html[data-tema="escuro"]) .caixa { border-color: #FFC933; }
+  .rs { flex: none; }
+  .entrada { field-sizing: content; flex: 0 1 auto; min-width: 3ch; height: 100%; border: 0; background: transparent; padding: 0; text-align: right; font: inherit;
+    color: inherit; font-variant-numeric: tabular-nums; outline: none; }
   .entrada::placeholder { color: var(--sv-suave); font-weight: 500; }
-  :global(html[data-tema="escuro"]) .entrada { border-color: #FFC933; }
   .p4 { display: flex; gap: 12px; align-items: center; }
   .mini { border: 0; padding: 0; background: transparent; border-radius: 4px; flex: none; }
   .mini:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
@@ -202,13 +211,10 @@
   .saldo span { flex: 1; min-width: 0; }
   .saldo strong { color: var(--sv-titulo); }
   :global(html[data-tema="escuro"]) .saldo { background: #0F3D3A; }
-  .aviso-alerta, .aviso-info { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--sv-texto); }
-  .aviso-alerta { background: #FFF8E1; border: 1px solid #F2D27A; }
-  .aviso-alerta :global(svg) { color: #7A5800; flex: none; margin-top: 1px; }
-  :global(html[data-tema="escuro"]) .aviso-alerta { background: #2A2410; border-color: #5C4A12; }
-  .aviso-info { background: var(--sv-info-fundo); border: 1px solid var(--sv-info-borda); }
+  .aviso-info { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--sv-texto);
+    background: var(--sv-info-fundo); border: 1px solid var(--sv-info-borda); }
   .aviso-info :global(svg) { color: var(--sv-link); flex: none; margin-top: 1px; }
-  .aviso-alerta strong, .aviso-info strong { color: var(--sv-titulo); }
+  .aviso-info strong { color: var(--sv-titulo); }
   .ouro { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex; align-items: center;
     justify-content: center; gap: 8px; white-space: nowrap; }
   .ouro:disabled { opacity: .6; cursor: default; }
@@ -224,5 +230,7 @@
   .lc-txt span { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .v { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; font-size: 13.5px; color: var(--sv-titulo); }
   .v.grande { font-size: 14px; }
+  .v.verde { color: #166534; }
+  :global(html[data-tema="escuro"]) .v.verde { color: #86EFAC; }
   .quinto { padding: 9px 12px; gap: 4px; }
 </style>

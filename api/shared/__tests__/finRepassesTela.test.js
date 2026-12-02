@@ -62,6 +62,17 @@ describe("os repasses do mês, no alto (a Geral)", () => {
   test("o que espera e não é o último: só \"agora\"", () => {
     igual(T.cartoesDoMes([rep({ situacao: "MANDADO", recibo: null, recebido: null })])[0].sub, "agora");
   });
+  test("o que espera não é o último: vem depois o resto do mês (o r27 da semana)", () => {
+    const lista = [rep({}), rep({ id: 2, numero: 2, de: "2026-11-11", ate: "2026-11-20", periodo: "11 a 20/11", situacao: "MANDADO", recibo: null, recebido: null })];
+    igual(T.cartoesDoMes(lista)[2], { id: 0, estado: "depois", numero: 3, titulo: "3º repasse · 21 a 30/11", curto: "21 a 30/11", sub: "o último do mês" });
+    expect(T.cartoesDoMes(lista)).toHaveLength(3);
+  });
+  test("sem cartão a mais: quando o último já veio, quando nada espera e quando o período chega ao fim do mês", () => {
+    expect(T.cartoesDoMes([rep({ situacao: "MANDADO", ultimo: true, recibo: null, recebido: null })])).toHaveLength(1);
+    expect(T.cartoesDoMes([rep({})])).toHaveLength(1);
+    expect(T.cartoesDoMes([rep({ ate: "2026-11-30", situacao: "MANDADO", recibo: null, recebido: null })])).toHaveLength(1);
+    igual(T.cartoesDoMes([rep({ mes: "2027-02-01", ate: "2027-02-27", situacao: "MANDADO", recibo: null, recebido: null })])[1].curto, "28/02");
+  });
 });
 
 describe("a espécie contada na hora", () => {

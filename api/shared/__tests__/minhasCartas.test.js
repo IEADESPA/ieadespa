@@ -110,6 +110,9 @@ describe("uma carta (GET {id})", () => {
     expect(r.body.textos.titulo).toBe("CARTA DE MUDANÇA");
     expect(r.body.textos.acompanham).toBe("Acompanha o pai, Carlos Moreira (nº 2.317), que pediu esta carta.");
     expect(r.body.textos.qr.url).toMatch(/carta\.html\?p=CARTA-2026-0320&s=b{16}/);
+    // o QR para a tela desenhar (o caminho dos traços, sem HTML): só M, h, v, z e números
+    expect(r.body.qr.lado).toBeGreaterThan(20);
+    expect(r.body.qr.caminho).toMatch(/^(M\d+ \d+h\d+v1h-\d+z)+$/);
   });
   test("o PDF (?formato=pdf): o arquivo com o nome da pessoa, sem cache", async () => {
     const r = await chamar({ id: "11", query: { matricula: String(CARLOS), formato: "pdf" } });

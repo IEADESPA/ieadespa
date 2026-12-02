@@ -57,3 +57,21 @@ export function desmontarMinhaVida(): void {
   if (minhaVida) void unmount(minhaVida);
   minhaVida = null;
 }
+
+/** "Minhas cartas": a única tela da sessão de quem saiu do rol com a carta de mudança (a casca só das cartas, app/modulos/casca.js) */
+let minhasCartas: Montado | null = null;
+let pedidoMinhasCartas = 0;
+export async function montarMinhasCartas(alvo: HTMLElement, p: Ponte): Promise<void> {
+  guardarPonte(p);
+  vigiarTela();
+  const meu = ++pedidoMinhasCartas;
+  const { default: MinhasCartas } = await import("./membros/minha-vida/MinhasCartas.svelte");
+  if (meu !== pedidoMinhasCartas) return;
+  if (minhasCartas) void unmount(minhasCartas);
+  minhasCartas = mount(MinhasCartas, { target: alvo });
+}
+export function desmontarMinhasCartas(): void {
+  pedidoMinhasCartas++;
+  if (minhasCartas) void unmount(minhasCartas);
+  minhasCartas = null;
+}

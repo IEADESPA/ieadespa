@@ -109,6 +109,8 @@ export interface TextosDaCarta {
 
 export interface Carta extends CartaNaLista {
   readonly textos: TextosDaCarta;
+  /** o QR em traços: o lado (em módulos) e o caminho que a tela desenha num <path> */
+  readonly qr: { readonly lado: number; readonly caminho: string };
 }
 
 const matricula = (): string => ponte().sessao().matricula;

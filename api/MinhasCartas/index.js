@@ -3,7 +3,7 @@
 //
 // GET /api/minhas-cartas?matricula=123                 -> a lista: o dia da saída, o último dia, a congregação, a cidade de destino, o e-mail (mascarado) para
 //                                                         onde as cartas foram, se foram, e cada carta (o papel, a situação curta, o protocolo, o código)
-// GET /api/minhas-cartas/{saidaId}?matricula=123       -> os textos da carta, para a tela mostrar a carta (shared/cartaMudanca.js)
+// GET /api/minhas-cartas/{saidaId}?matricula=123       -> os textos da carta (shared/cartaMudanca.js) e o QR em traços, para a tela mostrar a carta
 // GET /api/minhas-cartas/{saidaId}?matricula=123&formato=pdf -> o PDF (shared/cartaMudancaPdf.js)
 // A carta sai SÓ do conteúdo guardado na saída (a vacância já apagou os cargos), sempre igual. A de outra pessoa, a vencida, a que não existe e o lixo no
 // número dão a mesma resposta (404). Autoatendimento: a matrícula é a da sessão (auth.exigirTitular).
@@ -15,10 +15,18 @@ const { seloDoQr, ultimoDiaDaCarta } = require("../shared/saidaMembro");
 const { textosDaCarta, nomeDoArquivo } = require("../shared/cartaMudanca");
 const { desenharCarta } = require("../shared/cartaMudancaPdf");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
+const { gerarMatriz, sequenciasEscuras, MARGEM_MODULOS } = require("../shared/certificadoQr");
 
 const NAO_ENCONTRADA = { sucesso: false, mensagem: "Carta não encontrada." };
 const json = (context, status, body) => { context.res = { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body }; };
 const numeroDaCarta = (texto) => (/^[1-9]\d{0,9}$/.test(String(texto)) && Number(texto) <= 2147483647 ? Number(texto) : null);
+
+/** o QR da tela: o lado (em módulos, com a margem) e o caminho dos traços escuros, que a tela desenha num <path> (nada de HTML vindo do servidor) */
+function qrDaTela(url) {
+  const matriz = gerarMatriz(url);
+  const caminho = sequenciasEscuras(matriz).map((s) => `M${s.coluna + MARGEM_MODULOS} ${s.linha + MARGEM_MODULOS}h${s.largura}v1h-${s.largura}z`).join("");
+  return { lado: matriz.size + 2 * MARGEM_MODULOS, caminho };
+}
 
 function lerConteudo(linha) {
   try { return JSON.parse(linha.Conteudo); } catch (_) { return null; }
@@ -61,7 +69,7 @@ module.exports = async function (context, req) {
   const textos = textosDaCarta(conteudo, { selo: seloDoQr(linha.ImpressaoDigital) });
   const arquivo = nomeDoArquivo(conteudo);
   if (String((req.query || {}).formato || "").toLowerCase() !== "pdf") {
-    return json(context, 200, { sucesso: true, ...resumoDaCarta(linha, membroId), arquivo, textos });
+    return json(context, 200, { sucesso: true, ...resumoDaCarta(linha, membroId), arquivo, textos, qr: qrDaTela(textos.qr.url) });
   }
   const pdf = await desenharCarta(textos);
   context.res = {

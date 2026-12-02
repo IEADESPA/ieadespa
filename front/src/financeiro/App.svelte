@@ -8,6 +8,7 @@
   import { nav, ir, itemDe, itemDoMenu, escopo, textoEscopoModulo, barra } from "./estado.svelte";
   import Blocos from "./telas/Blocos.svelte";
   import Lancamentos from "./telas/Lancamentos.svelte";
+  import Repasses from "./telas/Repasses.svelte";
 
   const rotuloAgora = $derived(itemDe(itemDoMenu(nav.rota))?.rotulo ?? "Finanças");
 
@@ -28,6 +29,8 @@
       <Blocos aba={nav.rota.aba} celular={tela.celular} />
     {:else if nav.rota.tela === "lancamentos"}
       <Lancamentos celular={tela.celular} />
+    {:else if nav.rota.tela === "repasses" || nav.rota.tela === "repasses-area"}
+      <Repasses celular={tela.celular} vista={nav.rota.tela} />
     {:else}
       <div class="pilha">
         {#if !tela.celular}<h1 class="tit">{rotuloAgora}</h1>{/if}

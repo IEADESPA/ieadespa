@@ -350,3 +350,136 @@ export interface AreaDigitais {
 }
 /** a conferência da folha digitada ("livre · bloco 1.401") */
 export interface FolhaParaLigar { readonly folha: number; readonly livre: boolean; readonly bloco?: number; readonly mensagem?: string }
+
+// ---- o repasse e o recibo do repasse (parte 5; rodada 27, "r27-repasse"; o servidor: api/shared/finRepassesDb.js) ----
+
+/** o relatório do mês que fecha no último repasse: o líquido e a parte da Geral (60%), em centavos */
+export interface FechamentoDoMes { readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number }
+/** um repasse do mês (os valores em centavos) */
+export interface Repasse {
+  readonly id: number;
+  readonly numero: number;
+  readonly mes: string;
+  readonly de: string;
+  readonly ate: string;
+  /** "21 a 30/11" */
+  readonly periodo: string;
+  readonly dizimos: number;
+  readonly ofertaCulto: number;
+  readonly ofertaVoluntaria: number;
+  readonly lancado: number;
+  readonly pix: number;
+  readonly nPix: number;
+  readonly especie: number;
+  readonly nFolhas: number;
+  readonly primeiraFolha: number | null;
+  readonly ultimaFolha: number | null;
+  readonly vaiLevar: number;
+  readonly ultimo: boolean;
+  readonly situacao: "MANDADO" | "ACEITO";
+  readonly mandadoPor: string | null;
+  readonly mandadoEm: string | null;
+  readonly pelaGeral: boolean;
+  readonly entregue: number | null;
+  readonly recebido: number | null;
+  /** "2026-0461" */
+  readonly recibo: string | null;
+  readonly aceitoPor: string | null;
+  readonly aceitoEm: string | null;
+  readonly fechamento: FechamentoDoMes | null;
+}
+/** um Pix do repasse que espera a Geral (os 4 primeiros) */
+export interface PixDoRepasse { readonly folha: number; readonly dia: string | null; readonly quem: string; readonly valor: number }
+/** o próximo repasse a mandar: o período e o que foi lançado e ainda não foi */
+export interface ProximoRepasse {
+  readonly numero: number;
+  readonly de: string;
+  readonly ate: string;
+  readonly periodo: string;
+  readonly dizimos: number;
+  readonly ofertaCulto: number;
+  readonly ofertaVoluntaria: number;
+  readonly lancado: number;
+  readonly pix: number;
+  readonly nPix: number;
+  readonly especie: number;
+  readonly nFolhas: number;
+  readonly primeiraFolha: number | null;
+  readonly ultimaFolha: number | null;
+  /** o relatório que fecharia se este for o último do mês */
+  readonly seUltimo: FechamentoDoMes;
+}
+/** os repasses de uma congregação (financeiro/repasses); sem congregação escolhida, só o que a pessoa pode */
+export interface PainelRepasses {
+  readonly congregacao: { readonly id: number; readonly nome: string; readonly area: string | null } | null;
+  readonly podeMandar: boolean;
+  readonly podeReceber: boolean;
+  readonly hoje?: string;
+  /** o mês do repasse ("2026-11-01") */
+  readonly mes?: string;
+  readonly paraLigar?: number;
+  /** o saldo da congregação na Geral e a espécie com ela (centavos) */
+  readonly naGeral?: number;
+  readonly comEla?: number;
+  /** "a cada 10 dias", pelo número de repasses do mês anterior (null: não repassou) */
+  readonly comoRepassa?: string | null;
+  readonly repasses?: readonly Repasse[];
+  readonly fechado?: boolean;
+  /** o repasse que espera a Geral: os 4 primeiros Pix, o relatório que fecha (o último) e o número que o recibo vai ter (só a Geral vê) */
+  readonly esperando?: (Repasse & { readonly pixes: readonly PixDoRepasse[]; readonly reciboPrevisto: string | null }) | null;
+  readonly proximo?: ProximoRepasse | null;
+}
+export type TomDoRelatorio = "verde" | "ouro" | "azul" | "verm" | "neutro";
+/** a área acompanha (financeiro/repasses/area) */
+export interface AreaRepasses {
+  readonly mes: string;
+  readonly hoje: string;
+  readonly congregacoes: readonly {
+    readonly id: number;
+    readonly nome: string;
+    readonly comoRepassa: string | null;
+    /** "3 de 3", "1 de 2", "2" */
+    readonly repasses: string;
+    readonly situacao: { readonly texto: string; readonly tom: TomDoRelatorio };
+    readonly recebidoNoMes: number;
+    readonly comEla: number;
+  }[];
+}
+/** o recibo do repasse aceito (financeiro/repasses/recibo): o QR vem como o lado e o caminho do SVG */
+export interface ReciboRepasse {
+  readonly congregacao: { readonly nome: string; readonly area: string | null };
+  readonly repasse: Repasse;
+  readonly codigo: string;
+  readonly url: string;
+  readonly qr: { readonly lado: number; readonly caminho: string };
+  readonly doMes: readonly { readonly numero: number; readonly periodo: string; readonly recebido: number | null; readonly recibo: string | null; readonly situacao: string; readonly ultimo: boolean }[];
+}
+
+/** o que o papel do recibo mostra (telas/repasses/ReciboPapel.svelte): do servidor (aceito) ou a prévia do 4º passo (antes de aceitar) */
+export interface DadosDoRecibo {
+  readonly numero: string;
+  readonly congregacao: string;
+  readonly area: string | null;
+  readonly quem: string | null;
+  readonly periodo: string;
+  /** "novembro" e "Novembro" */
+  readonly mesNome: string;
+  readonly mesTitulo: string;
+  readonly dizimos: number;
+  readonly ofertaCulto: number;
+  readonly ofertaVoluntaria: number;
+  readonly pix: number;
+  readonly nPix: number;
+  readonly especie: number;
+  readonly entregue: number;
+  readonly folhas: string;
+  readonly ultimo: boolean;
+  readonly fechamento: { readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number } | null;
+  readonly nRepasses: number;
+  readonly doMes: readonly { readonly periodo: string; readonly valor: number | null; readonly nota: string }[];
+  readonly aceitoPor: string | null;
+  readonly emitido: string;
+  readonly codigo: string | null;
+  readonly endereco: string;
+  readonly qr: { readonly lado: number; readonly caminho: string } | null;
+}

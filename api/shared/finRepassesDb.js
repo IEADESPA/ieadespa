@@ -155,7 +155,9 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
     const t = somar(await pendentes(pedir, congregacaoId, mes));
     const ultimoAte = repasses.length ? repasses[repasses.length - 1].ate : null;
     const p = regra.periodo({ mes, hoje, ultimoAte });
-    resposta.proximo = { numero: repasses.length + 1, ...p, periodo: regra.periodoTexto(p.de, p.ate), ...t };
+    // se for o último: o relatório que fecharia (o arrecadado no mês, com este; as despesas congregacionais entram com a parte 8)
+    const seUltimo = regra.fechamento({ arrecadado: repasses.reduce((x, r) => x + r.lancado, 0) + t.lancado, despesas: 0 });
+    resposta.proximo = { numero: repasses.length + 1, ...p, periodo: regra.periodoTexto(p.de, p.ate), ...t, seUltimo };
   }
   return resposta;
 }

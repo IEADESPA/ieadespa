@@ -12,9 +12,14 @@ describe("telas Svelte: a saída versionada corresponde ao código-fonte", () =>
     expect(conferir()).toEqual([]);
   });
 
-  test("o módulo de Membros e o CSS dele existem", () => {
+  // 02/12/2026 (como no ramo do Financeiro, 22/11): o estilo de todas as telas Svelte num arquivo só (telas.css), pedido pela casca na primeira entrada
+  // num módulo. AO JUNTAR com o Financeiro: os três módulos (membros.js, financeiro.js, estrutura.js) no mesmo teste
+  test("os módulos de Membros e da Estrutura e o CSS único das telas existem", () => {
     expect(fs.existsSync(path.join(SAIDA, "membros.js"))).toBe(true);
-    expect(fs.existsSync(path.join(SAIDA, "membros.css"))).toBe(true);
+    expect(fs.existsSync(path.join(SAIDA, "estrutura.js"))).toBe(true);
+    expect(fs.existsSync(path.join(SAIDA, "telas.css"))).toBe(true);
+    const casca = fs.readFileSync(path.join(__dirname, "..", "..", "..", "app", "modulos", "casca.js"), "utf8");
+    expect(casca).toContain("/svelte/telas.css");
   });
 
   test("nada na saída que a CSP forte recusaria ou que fale com outro endereço", () => {

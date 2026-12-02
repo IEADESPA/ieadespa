@@ -94,7 +94,7 @@ async function principal() {
   ok(f.status === 200, "a local abre a ficha dela", f.body && f.body.mensagem);
   const b = f.body;
   ok(b.congregacao.numero === 7 && b.congregacao.area && b.congregacao.area.nome === "Área E2E400" && b.congregacao.abertaEm === "1998-03-14", "o número, a área e a abertura", b.congregacao);
-  ok(b.congregacao.telefone === "(94) 99100-0707" && b.congregacao.site === "ieadespa.org.br/vila-nova-e2e400" && b.congregacao.conferidoEm === "2026-05-14", "o contato, o site e a conferência");
+  ok(b.congregacao.telefone === "(94) 99100-0707" && b.congregacao.site === "ieadespa.org.br/congregacao/vila-nova-e2e400" && b.congregacao.conferidoEm === "2026-05-14", "o contato, o site e a conferência");
   const rot = b.diretoria.linhas.map((l) => l.rotulo);
   ok(JSON.stringify(rot) === JSON.stringify(["Dirigente", "Vice-dirigente", "1º secretário", "2º secretário", "1º tesoureiro", "2º tesoureiro"]), "a diretoria na ordem da lista fixa", rot);
   ok(b.diretoria.linhas[0].nome === "Pr. Abel Nogueira E2E400" && b.diretoria.linhas[0].ate === dez, "o dirigente com o título e o fim do mandato", b.diretoria.linhas[0]);

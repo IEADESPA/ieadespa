@@ -1,0 +1,82 @@
+// O estado do módulo Estrutura que as telas dividem: em que tela a pessoa está (com o "voltar") e o início (o nível de quem vê, o texto de
+// "quem está vendo", as congregações e as áreas que alcança), lido uma vez por entrada no módulo.
+import { pedir, avisarFalha } from "../comum/api";
+import type { Inicio } from "./tipos";
+
+/** as telas do módulo (o menu aprovado na rodada 35: r35Grupos) */
+export type Rota =
+  | { readonly tela: "painel" }
+  | { readonly tela: "ficha"; readonly congregacaoId: number | null; readonly aba: AbaFicha }
+  | { readonly tela: "area"; readonly areaId: number | null }
+  | { readonly tela: "cultos" }
+  | { readonly tela: "mapa" }
+  | { readonly tela: "diretoria" }
+  | { readonly tela: "acessos" }
+  | { readonly tela: "termos" }
+  | { readonly tela: "assinar" }
+  | { readonly tela: "agenda" }
+  | { readonly tela: "modelos" }
+  | { readonly tela: "perfis" }
+  | { readonly tela: "bairros" }
+  | { readonly tela: "areas" };
+
+export type AbaFicha = "resumo" | "diretoria" | "cultos" | "endereco" | "historico";
+const ABAS: readonly AbaFicha[] = ["resumo", "diretoria", "cultos", "endereco", "historico"];
+
+export type ChaveMenu = "painel" | "ficha" | "cultos" | "mapa" | "diretoria" | "acessos" | "termos" | "assinar" | "agenda" | "modelos" | "perfis" | "bairros" | "areas";
+const TELAS_SIMPLES = ["painel", "cultos", "mapa", "diretoria", "acessos", "termos", "assinar", "agenda", "modelos", "perfis", "bairros", "areas"] as const;
+
+const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
+/** a rota que chega de FORA (a casca): só telas conhecidas, com ids inteiros; o resto é ignorado */
+export function lerRota(x: unknown): Rota | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  if ((TELAS_SIMPLES as readonly unknown[]).includes(o.tela)) return { tela: o.tela as (typeof TELAS_SIMPLES)[number] };
+  if (o.tela === "ficha") return { tela: "ficha", congregacaoId: inteiro(o.congregacaoId), aba: ABAS.includes(o.aba as AbaFicha) ? (o.aba as AbaFicha) : "resumo" };
+  if (o.tela === "area") return { tela: "area", areaId: inteiro(o.areaId) };
+  return null;
+}
+
+/** a qual item do menu cada tela pertence (o item marcado) */
+export function itemDoMenu(r: Rota): ChaveMenu {
+  return r.tela === "area" ? "ficha" : r.tela;
+}
+
+export const nav = $state<{ rota: Rota; pilha: Rota[] }>({ rota: { tela: "painel" }, pilha: [] });
+
+/** abre uma tela; `nova` = começa o caminho de novo (item do menu), sem "voltar" */
+export function ir(r: Rota, nova = false): void {
+  if (nova) nav.pilha = [];
+  else nav.pilha = [...nav.pilha.slice(-19), nav.rota];
+  nav.rota = r;
+  const conteudo = document.querySelector(".conteudo");
+  if (conteudo) conteudo.scrollTop = 0;
+}
+export function voltar(padrao: Rota = { tela: "painel" }): void {
+  const anterior = nav.pilha.at(-1);
+  nav.pilha = nav.pilha.slice(0, -1);
+  nav.rota = anterior ?? padrao;
+}
+
+/** o início, lido do servidor uma vez por entrada no módulo */
+export const inicio = $state<{ dados: Inicio | null; erro: string; carregando: boolean }>({ dados: null, erro: "", carregando: false });
+let pedido = 0;
+export async function lerInicio(): Promise<void> {
+  const meu = ++pedido;
+  inicio.carregando = true;
+  inicio.erro = "";
+  const r = await pedir<Inicio & { sucesso: true }>("/estrutura/inicio");
+  if (meu !== pedido) return;
+  inicio.carregando = false;
+  if (r.ok) inicio.dados = r.dados;
+  else { inicio.erro = r.mensagem || "Não deu para abrir a Estrutura agora."; avisarFalha(r); }
+}
+
+export function zerarModulo(): void {
+  pedido++;
+  nav.rota = { tela: "painel" };
+  nav.pilha = [];
+  inicio.dados = null;
+  inicio.erro = "";
+  inicio.carregando = false;
+}

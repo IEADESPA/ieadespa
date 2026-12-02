@@ -241,6 +241,7 @@ function mostrarAbaSecretaria(aba) {
   if (typeof cpaAbaMudou === "function") cpaAbaMudou(aba);   // v7.11: a fila, o acompanhamento e a nota pastoral aberta (e, fora de Meu Painel, os pedidos que a pessoa escrevia) não ficam para trás   // v7.10: a sala do check-in infantil (e o código de retirada) e as fichas não ficam para trás quando a pessoa vai para outra tela
   if (aba !== "protecao" && typeof prtAbaFechada === "function") prtAbaFechada();
   if (typeof svAbaMudou === "function") svAbaMudou(aba);   // FASE 10 (19/11/2026): entrar em Membros abre as telas Svelte; sair desmonta
+  if (typeof svEstruturaAbaMudou === "function") svEstruturaAbaMudou(aba);   // FASE 10 (02/12/2026): a aba "estrutura" abre a Estrutura nova (Svelte); sair desmonta
   if (typeof mbAbaMudou === "function") mbAbaMudou(aba);   // FASE 10, passo 7a: saindo de Pessoas, a ficha aberta (e o menu recolhido por ela) não fica para trás   // v7.8: o relato, a ficha do incidente e o relógio das 24 horas não ficam para trás (módulo ausente ou velho no cache: a navegação segue)
   NOMES_ABAS.forEach(nome => {
     const podeVer = nome === "meupainel" || nome === "documentos" || nome === "ouvidoria" || temPermissaoDaAba(nome);
@@ -269,8 +270,9 @@ function mostrarAbaSecretaria(aba) {
   if (aba === "pessoas") { carregarOpcoesFormPessoa(); mostrarSubAbaPessoas(subAbaPessoasAtual); }
   if (aba === "cartas") { carregarCartas(); processarSaidasCartas(); }
   if (aba === "orgaos") { carregarOrgaos(); carregarAssentos(); montarOrgaosLocais(); }
-  if (aba === "estrutura") montarEstrutura();
-  if (aba === "catalogos") montarCatalogos();
+  // FASE 10 (02/12/2026): a aba "estrutura" é a Estrutura nova (Svelte, acima). O formulário antigo das congregações e os catálogos dos níveis foram para
+  // a aba Catálogos (só a Geral) até as telas novas do endereço (F2) e das áreas e números (F10)
+  if (aba === "catalogos") { montarEstrutura(); montarCatalogos(); }
   if (aba === "permissoes") { carregarOpcoesEscopoPermissao(); carregarPermissoes(); carregarNotificacaoRegras(); }
   if (aba === "consagracoes") consAbrirAba();   // v8.3: o CEI vê só os pareceres; as cerimônias são do nível geral
   if (aba === "enquetes") { ajustarFormEnquetePorNivel(); carregarEnquetes(); }

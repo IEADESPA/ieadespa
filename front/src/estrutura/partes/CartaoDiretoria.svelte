@@ -1,0 +1,56 @@
+<!-- O cartão "Diretoria de 2026" da ficha (r32-ficha): uma linha por cargo e posição, com quem está e o fim do mandato, ou o vago (desde quando e
+     quem saiu) com o "Preencher ›". Embaixo, a nota da virada do ano. -->
+<script lang="ts">
+  import Cartao from "../../comum/Cartao.svelte";
+  import Avatar from "../../comum/Avatar.svelte";
+  import Icone from "../../comum/Icone.svelte";
+  import type { Diretoria } from "../tipos";
+
+  /** semQuem: só "vago desde", sem quem saiu (a diretoria da área no celular, como no desenho) */
+  interface Props { titulo: string; diretoria: Diretoria; celular: boolean; nota?: string; semQuem?: boolean; onpreencher?: () => void }
+  let { titulo, diretoria, celular, nota, semQuem = false, onpreencher }: Props = $props();
+
+  const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  // o nome sem o título, para as iniciais (Pr. Abel Nogueira → AN)
+  const semTitulo = (n: string) => n.replace(/^(Pr|Pb|Ev|Dc)\.\s+/, "");
+  // "o Carlos saiu", "a Sílvia saiu": o artigo pelo fim do primeiro nome (a regra simples; para conferir os nomes que fogem dela)
+  const artigo = (primeiro: string) => (/a$/i.test(primeiro) ? "a" : "o");
+</script>
+
+<Cartao {titulo}>
+  {#snippet direita()}
+    {#if diretoria.vagos > 0}<span class="vagos">{diretoria.vagos} {diretoria.vagos === 1 ? "vago" : "vagos"}</span>{/if}
+  {/snippet}
+  <ul class="linhas">
+    {#each diretoria.linhas as l (l.cargoId + "-" + l.posicao)}
+      <li class:vago={l.vago}>
+        {#if l.vago}
+          <span class="ic-vago" aria-hidden="true"><Icone nome="maleta" tam={17} traco={2} /></span>
+          <span class="txt"><strong>{l.rotulo}</strong><small>{l.vagoDesde ? `vago desde ${dataCurta(l.vagoDesde)}` : "vago"}{l.quemSaiu && !semQuem ? ` · ${artigo(l.quemSaiu)} ${l.quemSaiu} saiu` : ""}</small></span>
+          {#if onpreencher}<button type="button" class="preencher" onclick={onpreencher}>Preencher ›</button>{/if}
+        {:else}
+          <Avatar nome={semTitulo(l.nome ?? "")} tam={celular ? 30 : 32} cor="#15803D" />
+          <span class="txt"><strong>{l.nome}</strong><small>{l.rotulo}</small></span>
+          {#if !celular && l.ate}<span class="ate">até {dataBr(l.ate)}</span>{/if}
+        {/if}
+      </li>
+    {/each}
+  </ul>
+  {#if nota && !celular}<p class="nota">{nota}</p>{/if}
+</Cartao>
+
+<style>
+  .vagos { font-size: 12px; font-weight: 700; color: var(--sv-atr); background: var(--sv-atr-fundo); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .linhas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  li { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 0; }
+  li + li { border-top: 1px solid var(--sv-linha); }
+  .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .txt strong { font-size: 13.5px; color: var(--sv-titulo); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .txt small { font-size: 12px; color: var(--sv-suave); }
+  .ate { font-size: 12px; color: var(--sv-suave); white-space: nowrap; }
+  .ic-vago { width: 32px; height: 32px; border-radius: 9px; flex: none; background: var(--sv-atr-fundo); color: #B91C1C; display: flex; align-items: center; justify-content: center; }
+  .preencher { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; white-space: nowrap; padding: 4px 0; }
+  .preencher:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; border-radius: 4px; }
+  .nota { font-size: 12.5px; color: var(--sv-suave); line-height: 1.4; margin: 0; }
+</style>

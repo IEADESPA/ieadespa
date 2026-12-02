@@ -285,7 +285,11 @@
 
           <!-- MÓDULO: ESTRUTURA & TERRITÓRIOS (candidato natural a fatiar
                ainda mais no futuro — ver nota acima sobre Catálogos). -->
+          <!-- FASE 10 (02/12/2026): a ESTRUTURA nova (rodadas 32 a 35, em Svelte): o menu aprovado é montado em #estruturaMenuRaiz por
+               app/svelte/estrutura.js (código em front/), baixado só quando a pessoa entra na aba "estrutura" (modulos/casca.js, abrirEstruturaSvelte).
+               Órgãos e Catálogos continuam embaixo, como hoje; o botão antigo "Estrutura" só aparece nessas duas abas, para a pessoa voltar. -->
           <div class="grupo-modulo" id="grupoModuloTerritorio" style="display:none;">
+            <div id="estruturaMenuRaiz" class="menu-svelte"></div>
             <hr class="divisor-sidebar" />
             <button class="btn-aba" id="btnAbaOrgaos" data-on-click="mostrarAbaSecretaria" data-args-click='["orgaos"]'><span class="icone" data-icone="banco" aria-hidden="true"></span><span class="rotulo">Órgãos</span></button>
             <button class="btn-aba" id="btnAbaEstrutura" data-on-click="mostrarAbaSecretaria" data-args-click='["estrutura"]'><span class="icone" data-icone="mapa" aria-hidden="true"></span><span class="rotulo">Estrutura</span></button>
@@ -2647,7 +2651,12 @@
       </div>
 
       <!-- ABA: ESTRUTURA (Hierarquia de 6 níveis) -->
-      <div id="abaEstrutura" class="aba-secretaria" style="display:none;">
+      <!-- FASE 10 (02/12/2026) — a ESTRUTURA nova (front/ -> app/svelte/estrutura.js): as telas aprovadas montam aqui, direto no fundo. O conteúdo antigo
+           desta aba (o formulário das congregações e os catálogos dos níveis) foi para a aba Catálogos, só da Geral, até as telas novas o substituírem -->
+      <div id="abaEstrutura" class="aba-secretaria aba-svelte" style="display:none;"><div id="estruturaRaiz"></div></div>
+
+      <!-- ABA: CATÁLOGOS -->
+      <div id="abaCatalogos" class="aba-secretaria" style="display:none;">
         <h3>Governança Escalonada (Regimento Art. 104)</h3>
         <p class="subtitle">Níveis 0 a 5: Extensão da Tenda → Congregação → Área → Região → Quadrante → Distrito (Sede Geral, nível 6, é sempre única — não tem catálogo). Tudo editável.</p>
 
@@ -2688,10 +2697,7 @@
         </div>
 
         <div id="estruturaConteudo"></div>
-      </div>
-
-      <!-- ABA: CATÁLOGOS -->
-      <div id="abaCatalogos" class="aba-secretaria" style="display:none;">
+        <hr />
         <h3>Catálogos Configuráveis</h3>
         <div id="catalogosConteudo"></div>
 

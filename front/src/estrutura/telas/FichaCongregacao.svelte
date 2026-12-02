@@ -1,0 +1,218 @@
+<!-- A FICHA DA CONGREGAÇÃO (rodada 32, r32-ficha, aprovada sem mudança): o número de abertura, a área, quando abriu e quando conferiu os dados; as
+     abas (Resumo, Diretoria, Cultos e pontos de culto, Endereço e site, Histórico); no Resumo, a diretoria do ano com o
+     vago, os cultos, os pontos de culto, o endereço e o contato, e as pessoas. No celular: a diretoria e a lista curta (cultos, pontos, pessoas).
+     A congregação vem da rota; sem ela, a da pessoa (local) ou a primeira do alcance (a Geral escolhe no seletor). -->
+<script lang="ts">
+  import Cabecalho from "../../comum/Cabecalho.svelte";
+  import Cartao from "../../comum/Cartao.svelte";
+  import Estado from "../../comum/Estado.svelte";
+  import Icone from "../../comum/Icone.svelte";
+  import Opcoes from "../../comum/Opcoes.svelte";
+  import EmConstrucao from "../../comum/EmConstrucao.svelte";
+  import Chip from "../../comum/Chip.svelte";
+  import CartaoDiretoria from "../partes/CartaoDiretoria.svelte";
+  import { pedir, avisarFalha } from "../../comum/api";
+  import { ir, inicio, type AbaFicha } from "../estado.svelte";
+  import type { FichaCongregacao } from "../tipos";
+
+  interface Props { congregacaoId: number | null; aba: AbaFicha; celular: boolean; onnome: (n: string) => void }
+  let { congregacaoId, aba, celular, onnome }: Props = $props();
+
+  const geral = $derived(inicio.dados?.nivel === "geral");
+  // a Geral (e quem alcança mais de uma) escolhe a congregação; o pastor de área chega pela ficha da área
+  const outras = $derived(inicio.dados && inicio.dados.nivel !== "area" ? inicio.dados.congregacoes : []);
+  const alvo = $derived(congregacaoId ?? inicio.dados?.congregacoes[0]?.id ?? null);
+
+  let ficha = $state<FichaCongregacao | null>(null);
+  let erro = $state("");
+  let tentativa = $state(0);
+  $effect(() => {
+    const id = alvo;
+    void tentativa;
+    if (!id) return;
+    const ctl = new AbortController();
+    ficha = null; erro = "";
+    void (async () => {
+      const r = await pedir<FichaCongregacao>(`/estrutura/congregacoes/${id}`, { sinal: ctl.signal });
+      if (ctl.signal.aborted) return;
+      if (r.ok) { ficha = r.dados; onnome(r.dados.congregacao.nome); }
+      else { erro = r.mensagem; avisarFalha(r); }
+    })();
+    return () => ctl.abort();
+  });
+
+  const dataBr = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
+  const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+  const horaBr = (h: string | null) => (h ? h.replace(/^0/, "").replace(":00", "h").replace(":", "h") : "");
+  const quando = (dia: number | null, hora: string | null) => [dia === null ? "" : DIAS[dia], horaBr(hora)].filter(Boolean).join(", ");
+  const n = (v: number) => v.toLocaleString("pt-BR");
+
+  const titulo = $derived(ficha ? `${ficha.congregacao.nome}${ficha.congregacao.numero ? ` · congregação nº ${ficha.congregacao.numero}` : ""}` : "Ficha da congregação");
+  const linhaSub = $derived.by(() => {
+    if (!ficha) return "";
+    const c = ficha.congregacao;
+    const partes = [c.area?.nome ?? "sem área",
+      c.abertaEm ? `aberta em ${dataBr(c.abertaEm)}` : c.fundacaoAno ? `aberta em ${c.fundacaoAno}` : "",
+      c.conferidoEm ? `dados conferidos em ${dataBr(c.conferidoEm)}` : "dados ainda não conferidos"];
+    if (geral) partes.push("você vê tudo, como a Geral");
+    return partes.filter(Boolean).join(" · ");
+  });
+  const subCelular = $derived(ficha ? [ficha.congregacao.area?.nome ?? "sem área", ficha.congregacao.conferidoEm ? `conferida em ${dataBr(ficha.congregacao.conferidoEm)}` : "dados sem conferir"].join(" · ") : "");
+  const abas: { chave: AbaFicha; rotulo: string }[] = [
+    { chave: "resumo", rotulo: "Resumo" }, { chave: "diretoria", rotulo: "Diretoria" }, { chave: "cultos", rotulo: "Cultos e pontos de culto" },
+    { chave: "endereco", rotulo: "Endereço e site" }, { chave: "historico", rotulo: "Histórico" }
+  ];
+  const abasCelular: { valor: AbaFicha; rotulo: string }[] = [{ valor: "resumo", rotulo: "Resumo" }, { valor: "diretoria", rotulo: "Diretoria" }, { valor: "cultos", rotulo: "Cultos" }, { valor: "endereco", rotulo: "Endereço" }];
+  const irAba = (a: AbaFicha) => ir({ tela: "ficha", congregacaoId: alvo, aba: a });
+  const preencher = () => ir({ tela: "diretoria" });
+  const resumoPontos = $derived(ficha ? ficha.pontos.map((p) => p.bairro ?? p.nome).join(" e ") : "");
+</script>
+
+{#if !alvo}
+  <Estado tipo="vazio" texto="Nenhuma congregação no seu alcance." />
+{:else if erro}
+  <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
+{:else if !ficha}
+  <Estado tipo="carregando" linhas={5} />
+{:else}
+  {@const c = ficha.congregacao}
+  <div class="ficha" class:celular>
+    {#if celular}
+      <div class="topo-cel">
+        <h1>{c.nome}{c.numero ? ` · nº ${c.numero}` : ""}</h1>
+        <p>{subCelular}</p>
+      </div>
+      <Opcoes rotulo="Partes da ficha" pequenas opcoes={abasCelular} valor={abasCelular.some((a) => a.valor === aba) ? aba : "resumo"} onescolher={irAba} />
+    {:else}
+      <Cabecalho {titulo} sub={linhaSub}>
+        {#snippet acoes()}
+          {#if outras.length > 1}
+            <!-- PARA CONFERIR (fora do desenho): até a lista de "Áreas e números" (F10), a Geral troca de congregação por aqui -->
+            <label class="trocar"><span>Congregação</span>
+              <select value={alvo} onchange={(e) => ir({ tela: "ficha", congregacaoId: Number(e.currentTarget.value), aba }, true)}>
+                {#each outras as o (o.id)}<option value={o.id}>{o.numero ? `${o.numero} · ` : ""}{o.nome}</option>{/each}
+              </select>
+            </label>
+          {/if}
+          {#if c.site && !geral}<a class="botao-linha" href={"https://" + c.site} target="_blank" rel="noopener noreferrer"><Icone nome="globo" tam={17} traco={2} />Ver no site</a>{/if}
+        {/snippet}
+      </Cabecalho>
+      <nav class="abas" aria-label="Partes da ficha">
+        {#each abas as a (a.chave)}
+          <button type="button" class:ativa={a.chave === aba} aria-current={a.chave === aba ? "page" : undefined} onclick={() => irAba(a.chave)}>{a.rotulo}</button>
+        {/each}
+      </nav>
+    {/if}
+
+    {#if aba === "resumo"}
+      {#if celular}
+        <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} />
+        <Cartao pad="justo">
+          <ul class="lista-cel">
+            <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Cultos</strong><small>{c.horariosTexto ?? "ainda sem os cultos na agenda"}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
+            <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Pontos de culto</strong><small>{ficha.pontos.length ? resumoPontos : "nenhum"}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
+            <li class="so-ler"><span><strong>As pessoas</strong><small>{n(ficha.pessoas.membros)} membros · {n(ficha.pessoas.congregados)} congregados</small></span></li>
+          </ul>
+        </Cartao>
+      {:else}
+        <div class="grade">
+          <div class="col">
+            <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher}
+              nota={`Todo cargo vence em 31/12. Em dezembro, monte a diretoria de ${ficha.ano + 1}.`} />
+          </div>
+          <div class="col">
+            <Cartao titulo="Cultos">
+              {#if c.horariosTexto}<p class="texto">{c.horariosTexto}</p>{:else}<p class="vazio">Os cultos ainda não estão na agenda.</p>{/if}
+            </Cartao>
+            <Cartao titulo="Pontos de culto">
+              {#snippet direita()}<Chip tom="ok">{ficha!.pontos.length}</Chip>{/snippet}
+              {#if ficha.pontos.length === 0}<p class="vazio">Nenhum ponto de culto.</p>{:else}
+                <ul class="pontos">
+                  {#each ficha.pontos as p (p.id)}
+                    <li>
+                      <span class="ic-ponto" aria-hidden="true"><Icone nome="casa" tam={17} traco={2} /></span>
+                      <span class="txt"><strong>{p.bairro ?? p.nome}{quando(p.diaSemana, p.hora) ? ` · ${quando(p.diaSemana, p.hora)}` : ""}</strong>
+                        <small>{[p.responsavel, p.endereco].filter(Boolean).join(" · ")}</small></span>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </Cartao>
+          </div>
+          <div class="col">
+            <Cartao titulo="Endereço e contato">
+              <dl class="dados">
+                <dt>Endereço</dt><dd>{[c.endereco, c.bairro ? `bairro ${c.bairro}` : null].filter(Boolean).join(" · ") || "—"}</dd>
+                <dt>Cidade</dt><dd>{[[c.cidade, c.estado].filter(Boolean).join(" - "), c.cep].filter(Boolean).join(" · ") || "—"}</dd>
+                <dt>Telefone</dt><dd>{c.telefone ? `${c.telefone} · secretaria` : "—"}</dd>
+                <dt>No site</dt><dd>{c.site ?? "—"}</dd>
+              </dl>
+            </Cartao>
+            <Cartao titulo="As pessoas" nota="o dirigente e a secretaria veem">
+              <dl class="dados">
+                {#if geral}
+                  <dt>Pessoas</dt><dd>{n(ficha.pessoas.membros)} membros · {n(ficha.pessoas.congregados)} congregados · {n(ficha.pessoas.criancas)} crianças</dd>
+                {:else}
+                  <dt>Membros</dt><dd>{n(ficha.pessoas.membros)}, em comunhão {n(ficha.pessoas.emComunhao)}</dd>
+                  <dt>Congregados</dt><dd>{n(ficha.pessoas.congregados)}</dd>
+                  <dt>Crianças</dt><dd>{n(ficha.pessoas.criancas)}</dd>
+                {/if}
+              </dl>
+            </Cartao>
+            {#if !geral}
+              <p class="info"><Icone nome="ajudaQ" tam={17} traco={2} /><span>O dinheiro e o patrimônio de {c.nome} ficam no Financeiro, para a tesouraria e a Geral.</span></p>
+            {/if}
+          </div>
+        </div>
+      {/if}
+    {:else if aba === "diretoria"}
+      <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} nota={`Todo cargo vence em 31/12. Em dezembro, monte a diretoria de ${ficha.ano + 1}.`} />
+    {:else}
+      <EmConstrucao titulo={abas.find((a) => a.chave === aba)?.rotulo ?? "Esta parte"} texto="Esta parte da ficha já foi aprovada e está sendo construída. Até lá, o que estava nas telas de hoje continua valendo." />
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .ficha { display: flex; flex-direction: column; gap: 14px; }
+  .topo-cel h1 { font-size: 19px; font-weight: 700; color: var(--sv-titulo); }
+  .topo-cel p { font-size: 12.5px; color: var(--sv-suave); }
+  .botao-linha { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup);
+    color: var(--sv-titulo); font-size: 14px; font-weight: 600; text-decoration: none; }
+  .botao-linha:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
+  .trocar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sv-suave); }
+  .trocar select { font: inherit; font-size: 14px; height: 40px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo);
+    padding: 0 10px; max-width: 260px; }
+  .trocar select:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--sv-borda); overflow-x: auto; scrollbar-width: none; }
+  .abas button { font: inherit; font-size: 14px; font-weight: 500; color: var(--sv-suave); background: transparent; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px 9px;
+    cursor: pointer; white-space: nowrap; }
+  .abas button.ativa { color: var(--sv-titulo); font-weight: 700; border-bottom-color: #15803D; }
+  .abas button:focus-visible { outline: 3px solid #FFB800; outline-offset: -3px; }
+  .grade { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr); gap: 14px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .texto { font-size: 13.5px; color: var(--sv-texto); line-height: 1.45; margin: 0; }
+  .vazio { font-size: 13px; color: var(--sv-suave); margin: 0; }
+  .pontos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .pontos li { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+  .pontos li + li { border-top: 1px solid var(--sv-linha); }
+  .ic-ponto { width: 32px; height: 32px; border-radius: 9px; flex: none; background: #DCFCE7; color: #15803D; display: flex; align-items: center; justify-content: center; }
+  .txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+  .txt strong { font-size: 13.5px; color: var(--sv-titulo); }
+  .txt small { font-size: 12px; color: var(--sv-suave); }
+  .dados { display: grid; grid-template-columns: minmax(80px, auto) 1fr; gap: 0; margin: 0; }
+  .dados dt, .dados dd { font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--sv-linha); margin: 0; }
+  .dados dt { color: var(--sv-suave); padding-right: 12px; }
+  .dados dd { color: var(--sv-titulo); font-weight: 600; overflow-wrap: anywhere; }
+  .info { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--sv-texto); background: var(--sv-info-fundo); border: 1px solid var(--sv-info-borda);
+    border-radius: 12px; padding: 12px 14px; margin: 0; }
+  .info :global(svg) { flex: none; color: var(--sv-link); }
+  .lista-cel { list-style: none; margin: 0; padding: 0; }
+  .lista-cel li + li { border-top: 1px solid var(--sv-linha); }
+  .lista-cel .so-ler { display: flex; padding: 10px 0; }
+  .lista-cel button { font: inherit; width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 0; background: transparent; border: 0; text-align: left; color: var(--sv-link); cursor: pointer; }
+  .lista-cel span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .lista-cel strong { font-size: 14px; color: var(--sv-titulo); }
+  .lista-cel small { font-size: 12px; color: var(--sv-suave); }
+  @media (max-width: 1100px) { .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>

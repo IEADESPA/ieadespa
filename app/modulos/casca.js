@@ -794,11 +794,12 @@ const svelteCarregados = {};
 function carregarModuloSvelte(nome) {
   if (!/^[a-z-]+$/.test(nome)) return Promise.reject(new Error("módulo inválido"));
   if (!svelteCarregados[nome]) {
-    if (!document.querySelector(`link[data-svelte="${nome}"]`)) {
+    // o estilo de TODAS as telas Svelte vem num arquivo só (telas.css, um CSS para os módulos todos): o <link> entra na primeira vez
+    if (!document.querySelector("link[data-svelte]")) {
       const css = document.createElement("link");
       css.rel = "stylesheet";
-      css.href = `/svelte/${nome}.css`;
-      css.dataset.svelte = nome;
+      css.href = "/svelte/telas.css";
+      css.dataset.svelte = "telas";
       document.head.appendChild(css);
       // o pedaço comum (o Svelte e as peças de todas as telas) vem junto, sem esperar a entrada chegar
       const comum = document.createElement("link");
@@ -813,6 +814,7 @@ function carregarModuloSvelte(nome) {
 // o caminho do topo, o título do celular e o ← de uma tela Svelte (contexto: o módulo ou a parte do Meu Painel em que ela está)
 let trilhaExternaCasca = null;
 function trilhaExternaValendo() {
+  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "territorio") return typeof moduloAtual !== "undefined" && moduloAtual === "territorio" ? trilhaExternaCasca : null;   // a Estrutura nova (abrirEstruturaSvelte, abaixo)
   const t = trilhaExternaCasca;
   if (!t) return null;
   if (t.contexto === "membresia") return typeof moduloAtual !== "undefined" && moduloAtual === "membresia" ? t : null;
@@ -981,6 +983,56 @@ function svSubMudou(sub) {
   if (trilhaExternaCasca && trilhaExternaCasca.contexto === "minhavida") trilhaExternaCasca = null;
   carregarModuloSvelte("membros").then((m) => m.desmontarMinhaVida()).catch(() => { /* nada montado */ });
   atualizarVoltarCelularCasca();
+}
+
+// ---- FASE 10 (02/12/2026): a ESTRUTURA nova (módulo 3, as rodadas 32 a 35, em Svelte: app/svelte/estrutura.js). O menu aprovado vai para a barra da
+// esquerda (#estruturaMenuRaiz, no lugar do botão antigo "Estrutura", que só volta a aparecer nas abas antigas Órgãos e Catálogos, para a pessoa voltar)
+// e as telas para #estruturaRaiz. Os ganchos: mostrarAbaSecretaria (meus-dados.js) chama svEstruturaAbaMudou; limparSessao (script.js), svEstruturaLimpar.
+// Ao juntar com o Financeiro novo: pôr estruturaSvelteMontado também no svAvisoEmbaixo (o aviso embaixo, das telas novas). ----
+let estruturaSvelteMontado = false;
+function botaoAntigoEstrutura(mostrar) { const b = document.getElementById("btnAbaEstrutura"); if (b) b.style.display = mostrar ? "" : "none"; }   // (o .btn-aba tem display próprio: o hidden não basta)
+function abrirEstruturaSvelte(rota) {
+  const menu = document.getElementById("estruturaMenuRaiz");
+  const conteudo = document.getElementById("estruturaRaiz");
+  if (!menu || !conteudo) return;
+  botaoAntigoEstrutura(false);
+  if (!estruturaSvelteMontado) conteudo.innerHTML = "<p class=\"subtitle\" style=\"padding:8px 0\">Abrindo a Estrutura…</p>";
+  carregarModuloSvelte("estrutura").then((m) => {
+    if (typeof moduloAtual === "undefined" || moduloAtual !== "territorio") return;   // a pessoa saiu antes de baixar
+    if (!estruturaSvelteMontado) conteudo.innerHTML = "";
+    try {
+      m.montar({ menu, conteudo }, ponteSvelteCasca("territorio"), rota || undefined);
+      estruturaSvelteMontado = true;
+    } catch (e) {
+      console.error("Estrutura (Svelte) não montou:", e);
+      conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">A Estrutura não abriu por um problema do sistema. Recarregue a página; se continuar, avise a equipe técnica.</p>";
+    }
+  }, (e) => {
+    console.error("Estrutura (Svelte) não baixou:", e);
+    conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir a Estrutura agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
+  });
+}
+function fecharEstruturaSvelte() {
+  botaoAntigoEstrutura(true);
+  if (!estruturaSvelteMontado) return;
+  estruturaSvelteMontado = false;
+  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "territorio") trilhaExternaCasca = null;
+  carregarModuloSvelte("estrutura").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
+  ponteSvelteCasca("territorio").menuRecolhido(null);
+  atualizarVoltarCelularCasca();
+}
+// a troca de aba: entrar na aba "estrutura" abre as telas novas; qualquer outra (Órgãos, Catálogos, outro módulo) desmonta
+function svEstruturaAbaMudou(aba) {
+  if (aba === "estrutura") abrirEstruturaSvelte(null);
+  else fecharEstruturaSvelte();
+}
+// a saída da sessão: nada da Estrutura fica na página
+function svEstruturaLimpar() {
+  const estava = estruturaSvelteMontado;
+  estruturaSvelteMontado = false;
+  if (estava || svelteCarregados.estrutura) carregarModuloSvelte("estrutura").then((m) => m.desmontar()).catch(() => { /* nem chegou a baixar */ });
+  for (const id of ["estruturaRaiz", "estruturaMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+  botaoAntigoEstrutura(true);
 }
 
 registrarAcoes({ abrirMinhaCarteirinhaCasca, irTrilhaExternaCasca, voltarCelularCasca, abrirCartaoPerfilCasca, abrirItemHojeCasca, alternarMenuRecolhidoCasca, entrarModuloCasca, escolherFonteTesteAcao, irAbaAbertaCasca, alternarTemaAcao, escolherLetraAcao, escolherTemaAcao, irMenuPrincipalCasca, irPilulaCelular, irTrilhaCasca });

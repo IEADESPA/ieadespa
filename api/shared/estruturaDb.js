@@ -46,7 +46,8 @@ async function lerMandatos(pool, escopoTipo, ids, hoje) {
   return r.recordset.map(mapearMandato);
 }
 
-const SITE = "ieadespa.org.br/";
+// o endereço de verdade da página da congregação no site (site/src/pages/congregacao/[slug].astro)
+const SITE = "ieadespa.org.br/congregacao/";
 
 // ---------- a ficha da congregação (r32-ficha) ----------
 async function fichaCongregacao(pool, visao, congregacaoId, hoje) {

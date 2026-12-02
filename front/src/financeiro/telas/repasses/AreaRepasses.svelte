@@ -40,7 +40,7 @@
     <div class="cartao lista-cel">
       {#each area.congregacoes as c (c.id)}
         <button type="button" class="lc" onclick={() => onver(c.id)}>
-          <span class="t"><strong>{c.nome}</strong><span>{c.comoRepassa ?? "sem repasse no mês anterior"} · {c.repasses} {c.repasses === "1" || c.repasses.startsWith("1 ") ? "repasse" : "repasses"}</span></span>
+          <span class="t"><strong>{c.nome}</strong><span>{c.comoRepassa ?? "sem repasse no mês anterior"} · {c.repasses} repasses</span></span>
           {@render etiqueta(c.situacao)}
         </button>
       {:else}<p class="vazio">Nenhuma congregação.</p>{/each}

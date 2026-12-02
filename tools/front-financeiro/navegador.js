@@ -4,10 +4,11 @@
 // Incremento 2 (23/11/2026): as abas "Folhas do bloco" e "Livro de entrada e saída" (r17-blocos-folhas e r17-blocos-livro, opção 1).
 // Incremento 3 (26/11/2026): "Lançar dízimos e ofertas" (prova-lancamentos.js; a API simulada em dados-lancamentos.js, com a regra do servidor).
 // Incremento 4 (27/11/2026): o dízimo digital (prova-dizimos.js; os casos `pix` de dados-lancamentos.js).
+// Parte 5 (02/12/2026): o repasse e o recibo do repasse (prova-repasses.js; a API simulada em dados-repasses.js, com a regra do servidor).
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos ou SO=dizimos roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos ou SO=repasses roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -19,8 +20,10 @@ const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
 const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
 const { apiLancamentos, apiMembro } = require("./dados-lancamentos.js");
+const { apiRepasses } = require("./dados-repasses.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
+const provarRepasses = require("./prova-repasses.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -153,12 +156,15 @@ const PERFIS = {
 // a API simulada do Financeiro: cada página tem o seu estado (as folhas registradas) e a lista dos pedidos
 function apiFinanceiro(nivel, opcoes) {
   const lancamentos = apiLancamentos(nivel, opcoes);
-  const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado };
+  const repasses = apiRepasses(nivel, opcoes);
+  const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
     const rl = lancamentos.responder(metodo, u, corpo);
     if (rl) return rl;
+    const rr = repasses.responder(metodo, u, corpo);
+    if (rr) return rr;
     if (p === "/api/financeiro/blocos" && metodo === "GET") {
       if (opcoes.listaFalha) return { status: 500, corpo: { sucesso: false, mensagem: "Falha simulada." } };
       // os vazios da r30: antes do primeiro lote, ou a procura que nada acha (99.999)
@@ -1399,6 +1405,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "dizimos") {
       console.log("O dízimo digital (Pix ligado à folha do recibo de papel)");
       await provarDizimos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "repasses") {
+      console.log("O repasse e o recibo do repasse");
+      await provarRepasses({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
   } finally {
     await nav.close();

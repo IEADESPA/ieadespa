@@ -1,28 +1,27 @@
-<!-- O caminho da importação (r27): os 4 passos. No notebook, 4 caixas lado a lado (a de agora em dourado); no celular, as bolinhas ligadas
-     por um traço e "Passo X de 4: ...". A bola tem sempre o número: verde (feito), dourada (agora) ou só o contorno (depois).
-     `voltar`: o passo feito que se pode abrir de novo (só o 1, enquanto nada foi gravado). -->
+<!-- O CAMINHO em passos (r27; a importação e o pedido da carta): no notebook, as caixas lado a lado (a de agora em dourado); no celular, as bolinhas
+     ligadas por um traço e "Passo X de N: ...". A bola tem sempre o número: verde (feito), dourada (agora) ou só o contorno (depois).
+     `passos`: [título, subtítulo] de cada um; `agora`: o passo de agora, contando de 1; `onvoltar`: o passo 1, quando já feito, abre de novo (só ele). -->
 <script lang="ts">
-  interface Props { agora: 1 | 2 | 3 | 4; celular: boolean; onvoltar?: (() => void) | null }
-  let { agora, celular, onvoltar = null }: Props = $props();
+  interface Props { passos: readonly (readonly [string, string])[]; agora: number; celular: boolean; rotulo: string; onvoltar?: (() => void) | null }
+  let { passos, agora, celular, rotulo, onvoltar = null }: Props = $props();
 
-  const PASSOS = [["Arquivo e colunas", "a planilha do sistema pago"], ["Os números", "antes de gravar nada"], ["Confirmar", "uma vez só"], ["O resultado", "e a trilha"]] as const;
   const estado = (i: number): "ok" | "agora" | "depois" => (i + 1 < agora ? "ok" : i + 1 === agora ? "agora" : "depois");
-  const atual = $derived(PASSOS[agora - 1] ?? PASSOS[0]);
+  const atual = $derived(passos[agora - 1] ?? passos[0] ?? ["", ""]);
 </script>
 
 {#if celular}
-  <div class="cel">
+  <div class="caminho cel">
     <ol class="bolas" aria-hidden="true">
-      {#each PASSOS as _, i (i)}
+      {#each passos as _, i (i)}
         {#if i}<li class="traco" class:feito={estado(i) !== "depois"}></li>{/if}
         <li class="bola p22 {estado(i)}">{i + 1}</li>
       {/each}
     </ol>
-    <p class="onde"><strong>Passo {agora} de 4:</strong> {atual[0]} · {atual[1]}</p>
+    <p class="onde"><strong>Passo {agora} de {passos.length}:</strong> {atual[0]} · {atual[1]}</p>
   </div>
 {:else}
-  <ol class="caixas" aria-label="Os passos da importação">
-    {#each PASSOS as p, i (i)}
+  <ol class="caminho caixas" aria-label={rotulo}>
+    {#each passos as p, i (i)}
       {@const e = estado(i)}
       <li class="caixa {e}" aria-current={e === "agora" ? "step" : undefined}>
         {#if e === "ok" && i === 0 && onvoltar}
@@ -38,9 +37,12 @@
 {/if}
 
 <style>
+  /* as cores do desenho (r27): o verde do feito e o dourado claro da caixa de agora */
+  .caminho { --cam-verde: #166534; --cam-verde-texto: #FFFFFF; --cam-agora-fundo: #FFF4D1; }
+  :global(html[data-tema="escuro"]) .caminho { --cam-verde: #86EFAC; --cam-verde-texto: #0B1F3A; --cam-agora-fundo: #3A2E0B; }
   .caixas { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; gap: 6px; flex: none; }
   .caixa { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 12px; background: var(--sv-sup); border: 1px solid var(--sv-borda); }
-  .caixa.agora { background: var(--imp-agora-fundo); border-color: var(--sv-ouro); }
+  .caixa.agora { background: var(--cam-agora-fundo); border-color: var(--sv-ouro); }
   .abrir { all: unset; display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; cursor: pointer; border-radius: 8px; }
   .abrir:focus-visible { outline: 3px solid var(--sv-ouro); outline-offset: 2px; }
   @media (hover: hover) { .abrir:hover .t { text-decoration: underline; } }
@@ -49,13 +51,13 @@
   .s { font-size: 11.5px; color: var(--sv-suave); }
   .bola { flex: none; display: flex; align-items: center; justify-content: center; font-weight: 800; border-radius: 50%; }
   .p22 { width: 22px; height: 22px; font-size: 12px; }
-  .bola.ok { background: var(--imp-verde); color: var(--imp-verde-texto); }
+  .bola.ok { background: var(--cam-verde); color: var(--cam-verde-texto); }
   .bola.agora { background: var(--sv-ouro); color: #0A2342; }
   .bola.depois { border: 1.5px solid var(--sv-campo-borda); color: var(--sv-suave); }
   .cel { display: flex; flex-direction: column; gap: 6px; flex: none; }
   .bolas { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 4px; }
   .traco { flex: 1; height: 2px; background: var(--sv-borda); }
-  .traco.feito { background: var(--imp-verde); }
+  .traco.feito { background: var(--cam-verde); }
   .onde { font-size: 12.5px; color: var(--sv-texto); line-height: 1.35; }
   .onde strong { color: var(--sv-titulo); }
 </style>

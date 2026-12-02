@@ -172,3 +172,93 @@ export async function buscarCidades(texto: string, limite = 4): Promise<readonly
   }
   return achadas;
 }
+
+// ---------- os textos da tela do pedido (r31-pedido e r29-confirmar), tirados da prévia ----------
+const FORMA_DA_CHEGADA: Readonly<Record<string, string>> = { BATISMO: "por batismo", CARTA_MUDANCA: "por carta de mudança", RECONCILIACAO: "por reconciliação",
+  ACLAMACAO: "por aclamação" };
+/** o cargo e a função no meio da frase: com a primeira letra minúscula ("tesoureiro de Vila Nova", "diácono") */
+export const noMeioDaFrase = (t: string): string => (t ? t.charAt(0).toLocaleLowerCase("pt-BR") + t.slice(1) : t);
+const primeiroNome = (nome: string): string => String(nome).trim().split(/\s+/)[0] ?? "";
+/** "o Carlos", "a Beatriz" */
+export const comArtigo = (p: { readonly nome: string; readonly sexo: Sexo }): string => `${p.sexo === "F" ? "a" : "o"} ${primeiroNome(p.nome)}`;
+/** "a Beatriz e o Lucas"; "o Carlos, a Beatriz e o Lucas" */
+export function listaComE(itens: readonly string[]): string {
+  if (itens.length <= 1) return itens[0] ?? "";
+  return `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1] ?? ""}`;
+}
+const ano = (iso: string): string => iso.slice(0, 4);
+const dataCurta = (iso: string): string => iso.slice(0, 10).split("-").reverse().join("/");
+
+/** "A carta leva o seu histórico" (r31-pedido): a chegada, os batismos, as consagrações e os cargos, curtos, com os anos */
+export function fatosDaPrevia(pr: Previa): readonly (readonly [string, string])[] {
+  const h = pr.historico;
+  const chegada = !h.chegada ? "—" : h.chegada.forma === "APRESENTACAO"
+    ? `${dataCurta(h.chegada.data)}, ${pr.pessoa.sexo === "F" ? "apresentada" : "apresentado"}`
+    : [dataCurta(h.chegada.data), FORMA_DA_CHEGADA[h.chegada.forma ?? ""]].filter(Boolean).join(", ");
+  const batismos = [h.batismoAguas ? `nas águas em ${ano(h.batismoAguas.data)}` : "",
+    h.batismoEspirito ? `no Espírito Santo ${h.batismoEspirito.aproximada ? "por volta de" : "em"} ${ano(h.batismoEspirito.data)}` : ""].filter(Boolean).join(" · ");
+  const consagracoes = h.consagracoes.map((c) => (c.data ? `${noMeioDaFrase(c.nome)} em ${ano(c.data)}` : noMeioDaFrase(c.nome))).join(" · ");
+  // os cargos: os de agora primeiro (o mais novo antes), depois os que já terminaram; dois pelo nome e "e mais N"
+  const recente = (x: { readonly inicio: string | null }, y: { readonly inicio: string | null }): number => String(y.inicio ?? "").localeCompare(String(x.inicio ?? ""));
+  const cargos = [...h.cargos.filter((c) => c.ativo).sort(recente), ...h.cargos.filter((c) => !c.ativo).sort(recente)].map((c) => noMeioDaFrase(c.nome));
+  const textoCargos = cargos.length > 2 ? `${cargos.slice(0, 2).join(", ")} e mais ${cargos.length - 2}` : listaComE(cargos);
+  return [["Chegada", chegada], ["Batismos", batismos || "—"], ["Consagrações", consagracoes || "—"], ["Cargos", textoCargos || "—"]];
+}
+
+/** a linha de baixo do nome (r29: "matrícula 2.317 · 48 anos · diácono · tesoureiro de Vila Nova") */
+export function subDaPessoa(pr: Previa): string {
+  return [`matrícula ${pr.pessoa.membroId.toLocaleString("pt-BR")}`, pr.pessoa.idade !== null ? `${pr.pessoa.idade} anos` : "",
+    pr.funcao ? noMeioDaFrase(pr.funcao) : "", pr.vagos[0] ? noMeioDaFrase(pr.vagos[0]) : ""].filter(Boolean).join(" · ");
+}
+
+/** a linha de baixo do filho (r29: "filha · 15 anos · congregada") */
+export const subDoFilho = (f: FilhoDaSaida): string =>
+  [f.sexo === "F" ? "filha" : "filho", f.idade !== null ? `${f.idade} anos` : "", f.situacao ?? ""].filter(Boolean).join(" · ");
+
+export type Linha = readonly [icone: string, texto: string];
+
+/** "O que acontece na hora" (r29-confirmar), para quem sai e os filhos marcados. A linha da escala fica de fora: o módulo de Escalas está quieto */
+export function oQueAconteceNaHora(pr: Previa, filhos: readonly FilhoDaSaida[], celular: boolean): readonly Linha[] {
+  const junto = listaComE(filhos.map(comArtigo));
+  const de = pr.pessoa.congregacao ? ` de ${pr.pessoa.congregacao}` : "";
+  const vagos = pr.vagos.map(noMeioDaFrase);
+  const funcao = pr.funcao ? noMeioDaFrase(pr.funcao) : "";
+  const linhas: Linha[] = [["pessoa", celular ? `Você sai${de} hoje${junto ? `, com ${junto}` : ""}`
+    : `Você sai do rol de membros${de} hoje, ${dataCurta(pr.dia)}${junto ? `, junto com ${junto}` : ""}`]];
+  if (vagos.length) {
+    const umSo = vagos.length === 1;
+    linhas.push(["maleta", celular ? `${umSo ? "Fica vago" : "Ficam vagos"}: ${listaComE(vagos)}`
+      : `${umSo ? "Fica vago" : "Ficam vagos"} na hora: ${listaComE(vagos)}. O dirigente escolhe quem assume`]);
+  }
+  if (funcao) {
+    linhas.push(["escudo", celular ? `Deixa de ser ${funcao}${pr.credencial ? "; a credencial é recolhida" : ""}`
+      : `Você deixa de ser ${funcao}${pr.credencial ? ", e a credencial de obreiro é recolhida" : ""}`]);
+  } else if (pr.credencial) {
+    linhas.push(["escudo", celular ? "A credencial é recolhida" : "A credencial de obreiro é recolhida"]);
+  }
+  linhas.push(["cartao", celular ? "A carteirinha mostra só o seu nome" : "A carteirinha passa a mostrar só o seu nome"]);
+  if (!celular) linhas.push(["envelope", "Param os comunicados da igreja"]);
+  return linhas;
+}
+
+/** "E depois" (r29-confirmar) */
+export function oQueVemDepois(pr: Previa, quantas: number): readonly Linha[] {
+  return [
+    ["doc", `${quantas > 1 ? `As ${quantas} cartas ficam` : "A carta fica"} aqui por 30 dias, só para baixar${pr.emailMascarado ? ", e uma cópia vai para o seu e-mail" : ""}`],
+    ["relogio", `A partir de ${dataCurta(pr.ultimoDia)}, os seus dados começam a ser apagados, aos poucos`],
+    ["cadeado", "Ficam para sempre: o nome, a matrícula, o nascimento, a data da saída e os dízimos e ofertas"]
+  ];
+}
+
+/** o subtítulo da confirmação (r29: "o Carlos, a Beatriz e o Lucas saem de Vila Nova"; sozinho, "você sai de Vila Nova") */
+export function quemSai(pr: Previa, filhos: readonly FilhoDaSaida[]): string {
+  const de = pr.pessoa.congregacao ? ` de ${pr.pessoa.congregacao}` : "";
+  return filhos.length ? `${listaComE([comArtigo(pr.pessoa), ...filhos.map(comArtigo)])} saem${de}` : `você sai${de}`;
+}
+
+/** a cidade escrita, se for uma da lista (o nome certo, com acento); "" em branco (fica Parauapebas - PA); null se não for da lista */
+export async function cidadeEscolhida(texto: string): Promise<string | null> {
+  const chave = chaveDaCidade(texto);
+  if (!chave) return "";
+  return (await lista()).find((c) => chaveDaCidade(c) === chave) ?? null;
+}

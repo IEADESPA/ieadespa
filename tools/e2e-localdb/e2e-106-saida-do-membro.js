@@ -23,6 +23,9 @@ async function limpar() {
            DELETE FROM Lideranca WHERE MembroId IN (${lista});
            DELETE FROM CargosMinisteriaisHistorico WHERE MembroId IN (${lista});
            DELETE FROM SessoesAtivas WHERE MembroId IN (${lista});
+           DELETE FROM MembroPins WHERE MembroId IN (${lista});
+           DELETE FROM AcessoTentativas WHERE MembroId IN (${lista});
+           DELETE FROM CodigosAcessoMembro WHERE MembroId IN (${lista});
            DELETE FROM MembroReferencia WHERE MembroId IN (${lista})`);
 }
 
@@ -132,8 +135,55 @@ async function principal() {
   const cj = JSON.parse(await escalar(`SELECT Conteudo FROM SaidasDoRol WHERE MembroId = ${JOANA}`));
   ok(cj.situacao.codigo === "ARROLAMENTO" && cj.destino === saida.CIDADE_PADRAO && cj.historico.chegada === null, "em branco fica Parauapebas; a carta diz que o cadastro estava em atualização", cj);
 
+  await pelaRota(c1, hoje);
   await limpar();
   fim("e2e-106 a saída do membro");
+}
+
+// ---- pela rota de verdade, passando pela entrada única (shared/entrada.js): o PIN, a sessão restrita às cartas, a entrada de quem saiu ----
+const entrada = require(L.path.join(L.API, "shared/entrada.js"));
+async function pelaEntrada(pasta, { metodo = "GET", token, corpo, query = {}, acao } = {}) {
+  const ctx = { bindingData: acao ? { acao } : {}, executionContext: { functionDirectory: L.path.join(L.API, pasta), functionName: pasta },
+    log: Object.assign(() => { }, { error() { }, info() { }, warn() { }, verbose() { } }) };
+  const hs = { ...L.IP_PUBLICO }; if (token) hs["x-auth-token"] = token;
+  const qs = {}; for (const [k, v] of Object.entries(query)) qs[k] = String(v);
+  try { await entrada(ctx, { method: metodo, query: qs, body: corpo, headers: hs }); } catch (e) { return { status: 500, body: { estourou: String(e && e.message).slice(0, 200) } }; }
+  return ctx.res || { status: 0, body: null };
+}
+async function pelaRota(c1, hoje) {
+  console.log("== pela rota: o PIN, a sessão restrita e a entrada de quem saiu ==");
+  const MARIA = VAGO;   // reaproveita a matrícula de mentira: a ficha volta a ser válida
+  await q(`UPDATE MembroReferencia SET Nome = N'Maria Pela Rota E2E106', SituacaoMembro = N'EM_COMUNHAO', Sexo = N'F', Email = N'maria.e2e106@exemplo.org'
+           WHERE MembroId = ${MARIA}`);
+  const pinMembro = require(L.path.join(L.API, "shared/pinMembro.js"));
+  await pinMembro.gravarPin(await obterPool(), MARIA, "4827");
+  const entrou = await pelaEntrada("MembroEntrar", { metodo: "POST", corpo: { matricula: MARIA, pin: "4827" } });
+  ok(entrou.body && entrou.body.sucesso === true && !entrou.body.restrita, "a Maria entra pelo PIN (sessão comum)", entrou.body);
+  const tk = entrou.body && entrou.body.token;
+  const previa = await pelaEntrada("MinhaSaida", { token: tk, query: { matricula: MARIA } });
+  ok(previa.status === 200 && previa.body.sucesso === true && previa.body.confirmarCom === "PIN" && previa.body.emailMascarado === "m••••••@exemplo.org",
+    "a prévia pela rota: confirma com o PIN; o e-mail mascarado", previa.body);
+  const errado = await pelaEntrada("MinhaSaida", { metodo: "POST", acao: "sair", token: tk, corpo: { matricula: MARIA, destino: "Belém - PA", pin: "1111" } });
+  ok(errado.body && errado.body.sucesso === false && (await escalar(`SELECT Status FROM MembroReferencia WHERE MembroId = ${MARIA}`)) === "ATIVO",
+    "o PIN errado: não sai", errado.body);
+  const saiu = await pelaEntrada("MinhaSaida", { metodo: "POST", acao: "sair", token: tk, corpo: { matricula: MARIA, destino: "Belém - PA", pin: "4827" } });
+  ok(saiu.body && saiu.body.sucesso === true && saiu.body.saidas.length === 1 && saiu.body.saidas[0].papel === "a sua" && saiu.body.ultimoDia > hoje,
+    "o PIN certo: sai, com a carta dela", saiu.body);
+  const tkCartas = saiu.body && saiu.body.token;
+  ok((await escalar(`SELECT Status FROM MembroReferencia WHERE MembroId = ${MARIA}`)) === "DESLIGADO", "a ficha fora do rol");
+  const velho = await pelaEntrada("MinhaSaida", { token: tk, query: { matricula: MARIA } });
+  ok(velho.status === 401, "a sessão de antes caiu (401)", [velho.status, velho.body]);
+  const barrada = await pelaEntrada("GestaoPessoas", { token: tkCartas, query: {} });
+  ok(barrada.status === 403 && barrada.body.restrita === "CARTAS", "a sessão nova, só das cartas: barrada no resto do sistema", barrada.body);
+  const linha = await pelaEntrada("MinhaLinhaDoTempo", { token: tkCartas, query: { matricula: MARIA } });
+  ok(linha.status === 403 && linha.body.restrita === "CARTAS", "nem os próprios dados (a linha do tempo): só as cartas", linha.body);
+  const denovo = await pelaEntrada("MembroEntrar", { metodo: "POST", corpo: { matricula: MARIA, pin: "4827" } });
+  ok(denovo.body && denovo.body.sucesso === true && denovo.body.restrita === "CARTAS", "dentro dos 30 dias ela entra de novo pelo PIN, só para as cartas", denovo.body);
+  await q(`UPDATE SaidasDoRol SET DiaSaida = DATEADD(DAY, -31, @h) WHERE MembroId = ${MARIA}`, { h: hoje });
+  const depois = await pelaEntrada("MembroEntrar", { metodo: "POST", corpo: { matricula: MARIA, pin: "4827" } });
+  ok(depois.body && depois.body.sucesso === false, "depois dos 30 dias: não entra mais (a mesma falha de sempre)", depois.body);
+  const sair = await pelaEntrada("LogoutSecretaria", { metodo: "POST", token: tkCartas });
+  ok(sair.status === 200, "o sair passa pela trava (está na lista curta)", sair.body);
 }
 
 principal().catch((e) => { console.error(e); process.exit(1); });

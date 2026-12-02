@@ -128,4 +128,30 @@ async function lerAssinaturasDaCarta(executor, sql, { congregacaoId, membroId, p
   };
 }
 
-module.exports = { lerFontesDaCarta, lerAssinaturasDaCarta };
+// A família da saída (fatia 1, 02/12/2026), num pedido só: os filhos que podem sair junto e o cônjuge adulto (só para o aviso "ela pede a carta dela no
+// celular dela": o cônjuge nunca sai junto). O filho é o MembroParenteId do vínculo PAI_FILHO em que a pessoa é o MembroId (o "Pai/Mãe de"), ATIVO, com
+// menos de 18 anos no dia (o nascimento depois do mesmo dia de 18 anos antes: a mesma conta de saidaMembro.idadeNoDia) e sem saída aberta (o filho que já
+// saiu com o outro pai não aparece). Sem a data de nascimento não há como saber se é menor: não aparece. `executor`: a transação da saída (ou o pool).
+async function lerFamiliaDaSaida(executor, sql, membroId, dia) {
+  const r = await executor.request().input("id", sql.Int, Number(membroId)).input("dia", sql.Date, dia)
+    .query(`SELECT f.MembroId, f.Nome, f.Sexo, ${DIA("f.DataNascimento")} AS DataNascimento, f.SituacaoMembro
+            FROM VinculosFamiliares v JOIN TiposVinculoFamiliar t ON t.TipoVinculoId = v.TipoVinculoId AND t.Codigo = N'PAI_FILHO'
+            JOIN MembroReferencia f ON f.MembroId = v.MembroParenteId
+            WHERE v.MembroId = @id AND f.Status = N'ATIVO' AND f.DataNascimento > DATEADD(YEAR, -18, @dia)
+              AND NOT EXISTS (SELECT 1 FROM SaidasDoRol s WHERE s.MembroId = f.MembroId AND s.VoltouEm IS NULL)
+            ORDER BY f.DataNascimento, f.MembroId;
+            SELECT TOP 1 c.Nome, c.Sexo
+            FROM VinculosFamiliares v JOIN TiposVinculoFamiliar t ON t.TipoVinculoId = v.TipoVinculoId AND t.Codigo = N'CONJUGE'
+            JOIN MembroReferencia c ON c.MembroId = CASE WHEN v.MembroId = @id THEN v.MembroParenteId ELSE v.MembroId END
+            WHERE (v.MembroId = @id OR v.MembroParenteId = @id) AND c.Status = N'ATIVO'
+              AND (c.DataNascimento IS NULL OR c.DataNascimento <= DATEADD(YEAR, -18, @dia))
+            ORDER BY v.VinculoId`);
+  const rs = r.recordsets || [];
+  const conjuge = (rs[1] || [])[0];
+  return {
+    filhos: (rs[0] || []).map((f) => ({ membroId: f.MembroId, nome: f.Nome, sexo: f.Sexo || null, nascimento: f.DataNascimento, situacaoMembro: f.SituacaoMembro })),
+    conjuge: conjuge ? { nome: conjuge.Nome, sexo: conjuge.Sexo || null } : null
+  };
+}
+
+module.exports = { lerFontesDaCarta, lerAssinaturasDaCarta, lerFamiliaDaSaida };

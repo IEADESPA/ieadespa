@@ -10,7 +10,7 @@
 - Fase: Execução
 - % concluído: cerca de 50% (estimativa)
 - Próximo marco: Ensaio da importação — 05/12/2026
-- Atrasos / alertas: o login (parte 3) e o Membros novo entraram na produção em 01/12 (o Membros adiantado, por ordem dele; a importação continua de 16 a 18/12); 2 agentes em vez de 3; a restauração do banco vence em 13/12
+- Atrasos / alertas: o login (parte 3) e o Membros novo entraram na produção em 01/12 (o Membros adiantado, por ordem dele; a importação continua de 16 a 18/12); 2 agentes em vez de 3; a restauração do banco vence em 13/12 Fim de 01/12: 2 defeitos achados por ele na produção (#103, #104) corrigidos e no ar no mesmo dia; a conferência do Membros tela por tela (#106) em andamento, com achados para antes da importação (#107 a #110, #113); o Financeiro retomado (partes 3 e 4); o teste de telas do CI está parado desde 25/11 (#115).
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está
@@ -150,11 +150,11 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 <!-- marcos:inicio -->
 | Marco | Entregas | Data prevista | Data real | Status |
 | --- | --- | --- | --- | --- |
-| Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 05/12/2026 | — | 0 de 1 tarefas feitas |
-| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 3 de 12 tarefas feitas |
+| Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 05/12/2026 | — | 0 de 2 tarefas feitas |
+| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 4 de 21 tarefas feitas |
 | Congelamento | Desde 20/12, só correção | 20/12/2026 | — | 0 de 1 tarefas feitas |
 | Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 0 de 7 tarefas feitas |
-| Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 0 de 2 tarefas feitas |
+| Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 0 de 3 tarefas feitas |
 | Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 0 de 1 tarefas feitas |
 <!-- marcos:fim -->
 

@@ -11,7 +11,7 @@
   import Escolha from "../../comum/Escolha.svelte";
   import Icone from "../../comum/Icone.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import { escopo, lerContadores, ir } from "../estado.svelte";
+  import { escopo, lerContadores, ir, presoNaCongregacao, nomeDaCongregacao } from "../estado.svelte";
   import { textoDoValor } from "../rotulos";
   import type { CampoSugestao, Sugestao } from "../tipos";
 
@@ -55,14 +55,16 @@
     void lerContadores();
   }
   const congs = $derived(escopo.resumo?.congregacoes ?? []);
-  const lugar = $derived(sessao.geral ? "Secretaria Geral" : congs.length === 1 && congs[0] ? `Secretaria de ${congs[0].nome}` : "Secretaria da área");
+  // o cadeado (e "Secretaria de <congregação>") só no nível local: a área com uma congregação só continua sendo a secretaria da área
+  const preso = presoNaCongregacao();
+  const lugar = $derived(sessao.geral ? "Secretaria Geral" : preso && congs.length === 1 && congs[0] ? `Secretaria de ${congs[0].nome}` : "Secretaria da área");
   const val = (l: Linha, v: string | null) => textoDoValor(l.c.nomeCampo, v);
 </script>
 
 <div class="sug" class:celular>
   {#if !celular}
     <Cabecalho titulo="Caixa de sugestões" sub="Quarto passo: {lugar} · aplicar muda a ficha na hora e fica registrado quem aplicou">
-      {#snippet acoes()}{#if congs.length === 1 && congs[0]}<Escolha rotulo={congs[0].nome} icone="cadeado" estilo="trava" valor={null} opcoes={[]} onescolher={() => {}} />{/if}{/snippet}
+      {#snippet acoes()}{#if preso && congs.length === 1 && congs[0]}<Escolha rotulo={nomeDaCongregacao(congs[0].nome)} icone="cadeado" estilo="trava" valor={null} opcoes={[]} onescolher={() => {}} />{/if}{/snippet}
     </Cabecalho>
   {:else}
     <h2 class="tit-cel">Caixa de sugestões</h2>

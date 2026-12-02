@@ -7,4 +7,5 @@
 
 | Data | Issue | Atividade | Estimado (h) | Real (h) | Desvio |
 | --- | --- | --- | --- | --- | --- |
-| dd/mm/aaaa | #0 (EXEMPLO, apagar) | Exemplo de linha: o nome da tarefa | 4,0 | 5,5 | +1,5 |
+| 01/12/2026 | #103 | Perfis de acesso: o erro 500 ao salvar um cargo com muitas funções (com o ajuste do portão) | 1,0 | 2,5 | +1,5 |
+| 01/12/2026 | #104 | Membros: o cadeado da Sede para a área e a Geral e o nome Sede administrativa | 2,0 | 1,0 | −1,0 |

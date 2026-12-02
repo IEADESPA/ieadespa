@@ -23,5 +23,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Membros novo no ar (#102):** a casca nova, o cadastro, as fichas, as carteirinhas e o importador do sistema pago. As
   matrículas novas só começam depois da importação de 16 a 18/12. As telas antigas de Cartas e de Perda de Membresia
   saíram do menu; a carta de mudança nova vem com a #78.
+- **Perfis de acesso (#103):** salvar um cargo com todas as funções (como o Secretário Geral e o Presidente) não dá
+  mais erro 500; se a lista passar do tamanho que o sistema guarda, aparece o que fazer.
+- **Membros (#104):** quem é da Secretaria Geral ou da área não vê mais a Sede com cadeado no painel; o nível geral
+  aparece como "Sede administrativa" e pode ver o todo ou escolher uma congregação.
 - **O botão "Quero me cadastrar" do site fica escondido até a importação do cadastro de membros;** quem abrir a página
   vê que o cadastro abre depois de 18/12.

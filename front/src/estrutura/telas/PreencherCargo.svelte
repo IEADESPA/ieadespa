@@ -1,0 +1,212 @@
+<!-- 4. PREENCHER O CARGO / PÔR O DIRIGENTE (r32-posse, r32PorForm; a regra de 24/11: vale no cadastro, e o termo corre depois). O cargo vago já vem
+     escrito (o "Preencher ›" da diretoria); "Quem" é procurado no cadastro de membros; "Começa em" hoje e "Termina em" 31/12 (a virada do ano).
+     Quem põe cada cargo, o servidor confere de novo (shared/estrutura.js). O caminho de passos e as linhas do termo de posse ("recebe o termo no
+     celular", "o termo sai em PDF") e "com o acesso de..." entram com a fatia do termo (F4) e a do acesso (F5): a tela não promete o que ainda não
+     acontece. -->
+<script lang="ts">
+  import Cabecalho from "../../comum/Cabecalho.svelte";
+  import Cartao from "../../comum/Cartao.svelte";
+  import Botao from "../../comum/Botao.svelte";
+  import Avatar from "../../comum/Avatar.svelte";
+  import Icone from "../../comum/Icone.svelte";
+  import { pedir, qs } from "../../comum/api";
+  import { ponte } from "../../comum/ponte";
+  import { dataBr, numero, primeiroNome } from "../../comum/formato";
+  import { voltar, inicio as inicioDoModulo } from "../estado.svelte";
+  import type { AlvoPosse, Candidato, PosseFeita } from "../tipos";
+
+  interface Props { alvo: AlvoPosse; celular: boolean }
+  let { alvo, celular }: Props = $props();
+
+  const isoLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // a data do servidor (Brasília); o relógio do aparelho só se o início ainda não chegou
+  const hoje = inicioDoModulo.dados?.hoje ?? isoLocal(new Date());
+  const ehDirigente = $derived(alvo.lugarTipo === "CONGREGACAO" && alvo.rotulo === "Dirigente");
+  const cargoMinusculo = $derived(alvo.rotulo.charAt(0).toLowerCase() + alvo.rotulo.slice(1));
+  // "1º tesoureiro de Vila Nova", "Dirigente de Monte Sião", "Secretário da Área 2", "Presidente"
+  const cargoDoLugar = $derived(alvo.lugarTipo === "GLOBAL" ? alvo.rotulo
+    : alvo.lugarTipo === "AREA" ? `${alvo.rotulo.replace(/ (da|de) área$/i, "")} da ${alvo.lugarNome}` : `${alvo.rotulo} de ${alvo.lugarNome}`);
+  const cargoDoLugarMinusculo = $derived(cargoDoLugar.charAt(0).toLowerCase() + cargoDoLugar.slice(1));
+  const titulo = $derived(ehDirigente ? `Pôr o dirigente de ${alvo.lugarNome}` : alvo.lugarTipo === "GLOBAL" ? `Preencher o cargo de ${alvo.rotulo}` : `Preencher o ${cargoDoLugarMinusculo}`);
+  const nota = $derived(ehDirigente ? "O dirigente, o pastor de área ou a Geral põe, direto, sem esperar ninguém."
+    : alvo.lugarTipo === "CONGREGACAO" ? "A diretoria da congregação, o dirigente põe. Quem sair no meio do ano perde o cargo e o acesso na hora em que o novo é cadastrado."
+    : alvo.lugarTipo === "AREA" ? (/^pastor de área$/i.test(alvo.rotulo) ? "O pastor de área, a Geral põe." : "A diretoria da área, o pastor de área põe.")
+    : "Os cargos da Geral, a Geral põe.");
+
+  // ---------- quem: a busca no cadastro (o servidor só devolve quem pode tomar posse deste cargo) ----------
+  let pessoa = $state<Candidato | null>(null);
+  let busca = $state("");
+  let achados = $state<Candidato[]>([]);
+  let buscando = $state(false);
+  let erroBusca = $state("");
+  let espera: ReturnType<typeof setTimeout> | undefined;
+  let controle: AbortController | null = null;
+  function procurar(v: string) {
+    busca = v;
+    clearTimeout(espera);
+    controle?.abort();
+    if (v.trim().length < 2) { achados = []; buscando = false; erroBusca = ""; return; }
+    espera = setTimeout(() => void buscar(v.trim()), 250);
+  }
+  async function buscar(termo: string) {
+    const c = new AbortController();
+    controle = c;
+    buscando = true; erroBusca = "";
+    const r = await pedir<{ lista: Candidato[] }>("/estrutura/candidatos" + qs({ cargoId: alvo.cargoId, lugarTipo: alvo.lugarTipo, lugarId: alvo.lugarId ?? "", busca: termo }), { sinal: c.signal });
+    if (c !== controle) return;
+    buscando = false;
+    if (!r.ok) { if (!r.cancelado) erroBusca = r.mensagem; return; }
+    achados = [...r.dados.lista];
+  }
+  function escolher(p: Candidato) { pessoa = p; achados = []; busca = ""; erro = ""; }
+  const semTitulo = (n: string) => n.replace(/^(Pr|Pb|Ev|Dc)\.\s+/, "");
+  const subDe = (p: Candidato) => `matrícula ${numero(p.matricula)} · ${p.funcao === "em comunhão" ? "membro em comunhão" : p.funcao}${p.congregacao ? ` · ${p.congregacao}` : ""}`;
+
+  // ---------- as datas: hoje e a virada do ano ----------
+  let inicio = $state(hoje);
+  let fim = $state(`${hoje.slice(0, 4)}-12-31`);
+  function mudouInicio(v: string) {
+    inicio = v;
+    // o mandato não passa da virada: "Começa em" noutro ano leva o "Termina em" para o 31/12 dele
+    if (/^\d{4}-/.test(v) && fim.slice(0, 4) !== v.slice(0, 4)) fim = `${v.slice(0, 4)}-12-31`;
+  }
+  const naVirada = $derived(fim.slice(5) === "12-31");
+
+  // ---------- o que vai acontecer ----------
+  const artigo = (nome: string) => (/a$/i.test(primeiroNome(semTitulo(nome))) ? "a" : "o");
+  const quem = $derived(pessoa ? `${artigo(pessoa.nome) === "a" ? "A" : "O"} ${primeiroNome(semTitulo(pessoa.nome))}` : "Quem você escolher");
+
+  // ---------- dar a posse ----------
+  let erro = $state("");
+  let enviando = $state(false);
+  async function darPosse() {
+    if (enviando) return;
+    if (!pessoa) { erro = "Escolha quem vai tomar posse."; return; }
+    if (!inicio || !fim) { erro = "Preencha as datas do mandato."; return; }
+    enviando = true; erro = "";
+    const r = await pedir<PosseFeita>("/estrutura/mandatos", { metodo: "POST", corpo: {
+      cargoId: alvo.cargoId, posicao: alvo.posicao, lugar: { tipo: alvo.lugarTipo, id: alvo.lugarId }, membroId: pessoa.membroId, inicio, fim } });
+    enviando = false;
+    if (!r.ok) { erro = r.mensagem; return; }
+    ponte().avisar(`Pronto: ${artigo(r.dados.nome)} ${primeiroNome(semTitulo(r.dados.nome))} é o ${cargoDoLugarMinusculo}.`, "sucesso");
+    voltar();
+  }
+</script>
+
+{#snippet campos()}
+  <div class="campo">
+    <span class="rot">O cargo</span>
+    <div class="caixa fixa"><Icone nome="maleta" tam={16} traco={2} /><span>{cargoDoLugar}{alvo.vagoDesde ? ` · vago desde ${dataBr(alvo.vagoDesde).slice(0, 5)}` : " · vago"}</span></div>
+  </div>
+  <div class="campo">
+    {#if pessoa}
+      <span class="rot">Quem<span class="sub">{" · procurado no cadastro de membros"}</span></span>
+      <div class="escolhido">
+        <Avatar nome={semTitulo(pessoa.nome)} tam={30} cor="#15803D" />
+        <span class="txt"><strong>{pessoa.nome}</strong><small class="sv-num">{subDe(pessoa)}</small></span>
+        <button type="button" class="trocar" onclick={() => { pessoa = null; }}>Trocar</button>
+      </div>
+    {:else}
+      <label class="rot" for="posse-quem">Quem<span class="sub">{" · procurado no cadastro de membros"}</span></label>
+      <div class="caixa busca"><Icone nome="busca" tam={16} traco={2} />
+        <input id="posse-quem" type="search" placeholder="Nome ou matrícula" autocomplete="off" value={busca} oninput={(e) => procurar(e.currentTarget.value)} />
+      </div>
+      {#if erroBusca}<p class="msg erro" role="alert">{erroBusca}</p>
+      {:else if buscando}<p class="msg">Procurando…</p>
+      {:else if busca.trim().length >= 2 && !achados.length}<p class="msg">Ninguém com esse nome ou matrícula pode tomar posse deste cargo.</p>{/if}
+      {#if achados.length}
+        <ul class="achados">
+          {#each achados as p (p.membroId)}
+            <li><button type="button" onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={28} cor="#15803D" /><span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDe(p)}</small></span></button></li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+  </div>
+  <div class="datas">
+    <div class="campo">
+      <label class="rot" for="posse-inicio">Começa em</label>
+      <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-inicio" type="date" min={hoje} value={inicio} oninput={(e) => mudouInicio(e.currentTarget.value)} /></div>
+    </div>
+    <div class="campo">
+      <label class="rot" for="posse-fim">Termina em{#if !celular && naVirada}<span class="sub">{" · a virada do ano"}</span>{/if}</label>
+      <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-fim" type="date" min={inicio} max={`${inicio.slice(0, 4)}-12-31`} value={fim} oninput={(e) => (fim = e.currentTarget.value)} /></div>
+    </div>
+  </div>
+{/snippet}
+
+{#snippet vai()}
+  <ul class="vai">
+    <li><span class="ic"><Icone nome="check" tam={15} traco={2.2} /></span><span><strong>{quem} vira {cargoMinusculo} agora</strong>.</span></li>
+    {#if !ehDirigente}
+      <li><span class="ic"><Icone nome="relogio" tam={15} traco={2.2} /></span><span>Em {dataBr(fim).slice(0, 5)} o cargo vence.{#if naVirada && alvo.lugarTipo === "CONGREGACAO"}{` Em dezembro, monte a diretoria de ${Number(fim.slice(0, 4)) + 1}.`}{/if}</span></li>
+    {/if}
+  </ul>
+{/snippet}
+
+{#snippet botao()}
+  {#if erro}<p class="msg erro" role="alert">{erro}</p>{/if}
+  <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={enviando} desligado={!pessoa} onclick={() => void darPosse()}>{ehDirigente ? "Pôr o dirigente" : "Dar a posse"}</Botao>
+{/snippet}
+
+<div class="posse" class:celular>
+  {#if celular}
+    <div class="pilha">
+      {@render campos()}
+      <Cartao titulo="O que vai acontecer">{@render vai()}</Cartao>
+      {@render botao()}
+    </div>
+  {:else}
+    <Cabecalho {titulo} sub={dataBr(hoje)}>
+      {#snippet acoes()}<Botao tipo="linha" icone="voltar" onclick={() => voltar()}>Cancelar</Botao>{/snippet}
+    </Cabecalho>
+    <div class="dois">
+      <Cartao titulo={ehDirigente ? "O dirigente que falta" : "O cargo vago"}>
+        <div class="pilha">{@render campos()}</div>
+        <p class="nota">{nota}</p>
+      </Cartao>
+      <div class="col">
+        <Cartao titulo="O que vai acontecer">{@render vai()}</Cartao>
+        {@render botao()}
+      </div>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .posse { display: flex; flex-direction: column; gap: 14px; }
+  .dois { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; align-items: start; }
+  .col, .pilha { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .rot { font-size: 12.5px; font-weight: 600; color: var(--sv-titulo); }
+  .sub { font-weight: 400; color: var(--sv-suave); }
+  .caixa { position: relative; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--sv-campo-borda); border-radius: 10px; background: var(--sv-campo); color: var(--sv-suave); }
+  .caixa span, .caixa input { color: var(--sv-texto); font-size: 13.5px; }
+  .caixa input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13.5px; padding: 9px 0; outline: none; }
+  /* a data: o ícone do desenho à esquerda; a caixa inteira abre o calendário do aparelho */
+  .caixa input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer; }
+  .caixa:focus-within { border-color: #FFB800; box-shadow: 0 0 0 3px rgba(255, 184, 0, .25); }
+  .fixa span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .escolhido { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 10px; border: 2px solid #FFB800; border-radius: 10px; background: var(--sv-campo); }
+  .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .txt strong { font-size: 13.5px; color: var(--sv-titulo); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trocar { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; padding: 6px 2px; }
+  .trocar:focus-visible, .achados button:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; border-radius: 6px; }
+  .achados { list-style: none; margin: 0; padding: 0; border: 1px solid var(--sv-borda); border-radius: 10px; overflow: hidden; }
+  .achados li + li { border-top: 1px solid var(--sv-linha); }
+  .achados button { width: 100%; display: flex; align-items: center; gap: 10px; background: var(--sv-sup); border: 0; padding: 7px 10px; font: inherit; cursor: pointer; text-align: left; }
+  .achados button:hover { background: var(--sv-campo); }
+  .msg { margin: 0; font-size: 12.5px; color: var(--sv-suave); }
+  .erro { color: var(--sv-atr); font-weight: 600; }
+  .nota { margin: 10px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--sv-suave); }
+  .vai { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .vai li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; font-size: 12.5px; line-height: 1.45; color: var(--sv-texto); }
+  .vai li + li { border-top: 1px solid var(--sv-linha); }
+  .vai strong { color: var(--sv-titulo); }
+  .ic { width: 22px; height: 22px; flex: none; border-radius: 6px; background: #E8EEFB; color: #1D4ED8; display: flex; align-items: center; justify-content: center; }
+  /* no celular, a letra de 16 px nos campos: o navegador não dá zoom ao tocar */
+  .celular .caixa input { font-size: 16px; }
+  .celular .caixa { min-height: 44px; }
+</style>

@@ -1,13 +1,13 @@
 <!-- O cartão "Diretoria de 2026" da ficha (r32-ficha): uma linha por cargo e posição, com quem está e o fim do mandato, ou o vago (desde quando e
-     quem saiu) com o "Preencher ›". Embaixo, a nota da virada do ano. -->
+     quem saiu) com o "Preencher ›" (só para quem põe aquele cargo: o servidor marca a linha). Embaixo, a nota da virada do ano. -->
 <script lang="ts">
   import Cartao from "../../comum/Cartao.svelte";
   import Avatar from "../../comum/Avatar.svelte";
   import Icone from "../../comum/Icone.svelte";
-  import type { Diretoria } from "../tipos";
+  import type { Diretoria, LinhaDiretoria } from "../tipos";
 
   /** semQuem: só "vago desde", sem quem saiu (a diretoria da área no celular, como no desenho) */
-  interface Props { titulo: string; diretoria: Diretoria; celular: boolean; nota?: string; semQuem?: boolean; onpreencher?: () => void }
+  interface Props { titulo: string; diretoria: Diretoria; celular: boolean; nota?: string; semQuem?: boolean; onpreencher?: (linha: LinhaDiretoria) => void }
   let { titulo, diretoria, celular, nota, semQuem = false, onpreencher }: Props = $props();
 
   const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -28,7 +28,7 @@
         {#if l.vago}
           <span class="ic-vago" aria-hidden="true"><Icone nome="maleta" tam={17} traco={2} /></span>
           <span class="txt"><strong>{l.rotulo}</strong><small>{l.vagoDesde ? `vago desde ${dataCurta(l.vagoDesde)}` : "vago"}{l.quemSaiu && !semQuem ? ` · ${artigo(l.quemSaiu)} ${l.quemSaiu} saiu` : ""}</small></span>
-          {#if onpreencher}<button type="button" class="preencher" onclick={onpreencher}>Preencher ›</button>{/if}
+          {#if onpreencher && l.podePreencher}<button type="button" class="preencher" onclick={() => onpreencher(l)}>Preencher ›</button>{/if}
         {:else}
           <Avatar nome={semTitulo(l.nome ?? "")} tam={celular ? 30 : 32} cor="#15803D" />
           <span class="txt"><strong>{l.nome}</strong><small>{l.rotulo}</small></span>

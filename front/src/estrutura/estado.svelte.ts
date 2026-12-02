@@ -1,13 +1,15 @@
 // O estado do módulo Estrutura que as telas dividem: em que tela a pessoa está (com o "voltar") e o início (o nível de quem vê, o texto de
 // "quem está vendo", as congregações e as áreas que alcança), lido uma vez por entrada no módulo.
 import { pedir, avisarFalha } from "../comum/api";
-import type { Inicio } from "./tipos";
+import type { AlvoPosse, Inicio } from "./tipos";
 
 /** as telas do módulo (o menu aprovado na rodada 35: r35Grupos) */
 export type Rota =
   | { readonly tela: "painel" }
   | { readonly tela: "ficha"; readonly congregacaoId: number | null; readonly aba: AbaFicha }
   | { readonly tela: "area"; readonly areaId: number | null }
+  /** "Preencher o cargo" / "Pôr o dirigente" (r32-posse): só por dentro (o "Preencher ›" da diretoria), nunca pela rota de fora */
+  | { readonly tela: "preencher"; readonly alvo: AlvoPosse }
   | { readonly tela: "cultos" }
   | { readonly tela: "mapa" }
   | { readonly tela: "diretoria" }
@@ -39,7 +41,7 @@ export function lerRota(x: unknown): Rota | null {
 
 /** a qual item do menu cada tela pertence (o item marcado) */
 export function itemDoMenu(r: Rota): ChaveMenu {
-  return r.tela === "area" ? "ficha" : r.tela;
+  return r.tela === "area" ? "ficha" : r.tela === "preencher" ? "diretoria" : r.tela;
 }
 
 export const nav = $state<{ rota: Rota; pilha: Rota[] }>({ rota: { tela: "painel" }, pilha: [] });

@@ -13,7 +13,7 @@
   import CartaoDiretoria from "../partes/CartaoDiretoria.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ir, inicio, type AbaFicha } from "../estado.svelte";
-  import type { FichaCongregacao } from "../tipos";
+  import type { FichaCongregacao, LinhaDiretoria } from "../tipos";
 
   interface Props { congregacaoId: number | null; aba: AbaFicha; celular: boolean; onnome: (n: string) => void }
   let { congregacaoId, aba, celular, onnome }: Props = $props();
@@ -64,7 +64,12 @@
   ];
   const abasCelular: { valor: AbaFicha; rotulo: string }[] = [{ valor: "resumo", rotulo: "Resumo" }, { valor: "diretoria", rotulo: "Diretoria" }, { valor: "cultos", rotulo: "Cultos" }, { valor: "endereco", rotulo: "Endereço" }];
   const irAba = (a: AbaFicha) => ir({ tela: "ficha", congregacaoId: alvo, aba: a });
-  const preencher = () => ir({ tela: "diretoria" });
+  // o "Preencher ›" leva ao formulário do cargo vago (r32-posse), com o cargo e o lugar já escritos
+  const preencher = (l: LinhaDiretoria) => {
+    if (!ficha) return;
+    ir({ tela: "preencher", alvo: { cargoId: l.cargoId, posicao: l.posicao, lugarTipo: "CONGREGACAO", lugarId: ficha.congregacao.id, rotulo: l.rotulo,
+      lugarNome: ficha.congregacao.nome, vagoDesde: l.vagoDesde ?? null } });
+  };
   const resumoPontos = $derived(ficha ? ficha.pontos.map((p) => p.bairro ?? p.nome).join(" e ") : "");
 </script>
 

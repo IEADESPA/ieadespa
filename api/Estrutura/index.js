@@ -33,7 +33,8 @@ module.exports = async function (context, req) {
     const hoje = hojeBrasilia();
     if (acao === "inicio") {
       const pool = await getPool();
-      responder(200, { sucesso: true, ...(await db.inicio(pool, visao, hoje)) });
+      // `hoje` (Brasília): o "Começa em" do formulário parte da data do servidor, não do relógio do aparelho
+      responder(200, { sucesso: true, hoje, ...(await db.inicio(pool, visao, hoje)) });
       return;
     }
     if (acao === "candidatos") {

@@ -13,6 +13,8 @@ export interface CongregacaoCurta {
 export interface AreaCurta { readonly id: number; readonly nome: string; readonly congregacoes: number }
 
 export interface Inicio {
+  /** a data de hoje no servidor (Brasília), aaaa-mm-dd */
+  readonly hoje: string;
   readonly nivel: Nivel;
   readonly escopo: string;
   readonly congregacoes: readonly CongregacaoCurta[];
@@ -30,6 +32,8 @@ export interface LinhaDiretoria {
   readonly ate?: string;
   readonly vagoDesde?: string | null;
   readonly quemSaiu?: string | null;
+  /** só nas linhas vagas: quem vê pode pôr alguém neste cargo (o "Preencher ›") */
+  readonly podePreencher?: boolean;
 }
 export interface Diretoria { readonly linhas: readonly LinhaDiretoria[]; readonly vagos: number }
 
@@ -68,4 +72,36 @@ export interface FichaArea {
   readonly congregacoes: readonly CongregacaoDaArea[];
   readonly pontos: { readonly total: number; readonly congregacoes: number };
   readonly pessoas: { readonly membros: number; readonly congregados: number };
+}
+
+/** o cargo vago que o "Preencher ›" leva para o formulário (r32-posse) */
+export type LugarDoCargo = "CONGREGACAO" | "AREA" | "GLOBAL";
+export interface AlvoPosse {
+  readonly cargoId: number;
+  readonly posicao: number;
+  readonly lugarTipo: LugarDoCargo;
+  readonly lugarId: number | null;
+  /** "1º tesoureiro", "Dirigente", "Secretário da área" */
+  readonly rotulo: string;
+  /** "Vila Nova", "Área 2" (a Geral: "a Geral") */
+  readonly lugarNome: string;
+  readonly vagoDesde: string | null;
+}
+
+/** quem pode tomar posse (GET estrutura/candidatos) */
+export interface Candidato {
+  readonly membroId: number;
+  readonly nome: string;
+  readonly matricula: number;
+  readonly funcao: string;
+  readonly congregacao: string | null;
+}
+/** a resposta do "Dar a posse" (POST estrutura/mandatos) */
+export interface PosseFeita {
+  readonly mandatoId: number;
+  readonly rotulo: string;
+  readonly lugar: string;
+  readonly nome: string;
+  readonly inicio: string;
+  readonly fim: string;
 }

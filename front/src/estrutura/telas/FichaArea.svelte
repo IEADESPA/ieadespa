@@ -11,7 +11,7 @@
   import type { TomChip } from "../../comum/tipos";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ir, inicio } from "../estado.svelte";
-  import type { FichaArea, Tom } from "../tipos";
+  import type { FichaArea, LinhaDiretoria, Tom } from "../tipos";
 
   interface Props { areaId: number | null; celular: boolean; onnome: (n: string) => void }
   let { areaId, celular, onnome }: Props = $props();
@@ -36,6 +36,13 @@
     return () => ctl.abort();
   });
 
+  // o "Preencher ›" da diretoria da área leva ao formulário do cargo vago (r32-posse), com o cargo e a área já escritos
+  const preencher = (l: LinhaDiretoria) => {
+    if (!ficha) return;
+    ir({ tela: "preencher", alvo: { cargoId: l.cargoId, posicao: l.posicao, lugarTipo: "AREA", lugarId: ficha.area.id, rotulo: l.rotulo, lugarNome: ficha.area.nome,
+      vagoDesde: l.vagoDesde ?? null } });
+  };
+
   const n = (v: number) => v.toLocaleString("pt-BR");
   const hoje = new Date().toLocaleDateString("pt-BR");
   const qtd = (v: number, um: string, varios: string) => `${n(v)} ${v === 1 ? um : varios}`;
@@ -58,7 +65,7 @@
   {@const f = ficha}
   <div class="ficha" class:celular>
     {#if celular}
-      <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} semQuem onpreencher={() => ir({ tela: "diretoria" })} />
+      <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} semQuem onpreencher={preencher} />
       <div class="faixa">
         <strong>{f.congregacoes.length === 1 ? "A congregação" : `As ${f.congregacoes.length} congregações`}</strong>
         {#if f.congregacoes.length > 6 && !todas}<button type="button" class="mais" onclick={() => (todas = true)}>Ver todas ›</button>{/if}
@@ -81,7 +88,7 @@
       </Cabecalho>
       <div class="dois">
         <div class="col">
-          <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} onpreencher={() => ir({ tela: "diretoria" })}
+          <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} onpreencher={preencher}
             nota="A diretoria da área, o pastor de área põe; o dirigente que falta, você ou a Geral." />
           <Cartao titulo="A área">
             <dl class="dados">

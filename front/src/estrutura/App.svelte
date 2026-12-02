@@ -9,12 +9,13 @@
   import { nav, ir, voltar, inicio, lerInicio, type Rota } from "./estado.svelte";
   import FichaCongregacao from "./telas/FichaCongregacao.svelte";
   import FichaArea from "./telas/FichaArea.svelte";
+  import PreencherCargo from "./telas/PreencherCargo.svelte";
 
   void lerInicio();
 
   // o nome que a tela de dentro avisa (a congregação ou a área), para o caminho do topo
   let nomeDaTela = $state("");
-  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area">, string> = {
+  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher">, string> = {
     painel: "Painel da estrutura", cultos: "Cultos e pontos", mapa: "Mapa", diretoria: "Diretoria e cargos", acessos: "Acessos dos cargos",
     termos: "Termos de posse", assinar: "Termos para assinar", agenda: "Agenda padrão", modelos: "Modelos do termo", perfis: "Perfis de acesso",
     bairros: "Bairros da cidade", areas: "Áreas e números"
@@ -39,6 +40,11 @@
     } else if (r.tela === "area") {
       partes.push({ rotulo: nomeDaTela || "Ficha da área" });
       titulo = "Ficha da área";
+    } else if (r.tela === "preencher") {
+      // r32-posse: "Estrutura › Vila Nova › Preencher o cargo" / "Estrutura › Monte Sião › Pôr o dirigente"; o lugar volta para a ficha
+      titulo = r.alvo.lugarTipo === "CONGREGACAO" && r.alvo.rotulo === "Dirigente" ? "Pôr o dirigente" : "Preencher o cargo";
+      if (r.alvo.lugarTipo !== "GLOBAL") partes.push({ rotulo: r.alvo.lugarNome, ir: () => voltar() });
+      partes.push({ rotulo: titulo });
     } else {
       partes.push({ rotulo: ROTULOS[r.tela] });
       titulo = ROTULOS[r.tela];
@@ -73,6 +79,7 @@
       {#key chaveTela}
         {#if nav.rota.tela === "ficha"}{@const r = nav.rota}<FichaCongregacao congregacaoId={r.congregacaoId} aba={r.aba} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "area"}{@const r = nav.rota}<FichaArea areaId={r.areaId} celular={tela.celular} {onnome} />
+        {:else if nav.rota.tela === "preencher"}{@const r = nav.rota}<PreencherCargo alvo={r.alvo} celular={tela.celular} />
         {:else}
           {@const rotulo = ROTULOS[nav.rota.tela]}
           <div class="pilha">

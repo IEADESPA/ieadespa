@@ -31,6 +31,8 @@
   function escolher(k: ChaveMenu) {
     let r: Rota;
     if (k === "ficha") r = nivel === "area" ? { tela: "area", areaId: null } : { tela: "ficha", congregacaoId: null, aba: "resumo" };
+    // "Diretoria e cargos": ENQUANTO a tela da virada (a diretoria do ano que vem) não está pronta, leva à diretoria do nível na ficha ("para conferir")
+    else if (k === "diretoria") r = nivel === "area" ? { tela: "area", areaId: null } : { tela: "ficha", congregacaoId: null, aba: "diretoria" };
     else r = { tela: k };
     ir(r, true);
     ponte().fecharGavetaCelular();

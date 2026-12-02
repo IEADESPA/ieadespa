@@ -6,6 +6,7 @@
 const auth = require("./auth");
 const { sql } = require("./db");
 const regras = require("./estrutura");
+const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
 const ESCOPO_AREA = "AREA";
 const ESCOPO_CONGREGACAO = "CONGREGACAO";
@@ -170,4 +171,134 @@ async function inicio(pool, visao, hoje) {
   return { nivel, escopo, congregacoes: todas, areas };
 }
 
-module.exports = { fichaCongregacao, fichaArea, inicio, areaNoEscopo };
+// ---------- PÔR NO CARGO (r32-posse: "Preencher o cargo" / "Pôr o dirigente") ----------
+// O cargo já vem escrito (o "Preencher ›" do vago), a pessoa é procurada no cadastro, "Começa em" e "Termina em". Só cargo VAGO: a r35 reprovou o
+// afastamento, e o cargo só acaba por causa (a disciplina, a candidatura, a saída do rol). Vale no cadastro (resposta 1 de 24/11); o termo de posse vem
+// na fatia seguinte. Quem pode: regras.concessoesQuePoem. O lugar fora do alcance responde igual ao que não existe (404).
+const NIVEL_DO_LUGAR = { CONGREGACAO: "CONGREGACAO", AREA: "AREA", GLOBAL: "GERAL" };
+function recusaPorCargo(cargo) {
+  if (cargo.Nivel === "CONGREGACAO") return cargo.Nome === regras.CARGO_DIRIGENTE ? "Quem põe o dirigente é o pastor de área ou a Geral." : "A diretoria da congregação, quem põe é o dirigente.";
+  if (cargo.Nivel === "AREA") return cargo.Nome === regras.CARGO_PASTOR_DE_AREA ? "Quem põe o pastor de área é a Geral." : "A diretoria da área, quem põe é o pastor de área.";
+  return "Os cargos da Geral, quem põe é a Geral.";
+}
+const recusa = (status, mensagem) => ({ erro: { status, body: { sucesso: false, mensagem } } });
+
+// O cargo, o lugar (no alcance) e as concessões que põem: tudo o que a busca de "Quem" e o "Dar a posse" conferem antes.
+async function prepararPosse(pool, visao, { cargoId, posicao, lugarTipo, lugarId }) {
+  const cargo = (await pool.request().input("id", sql.Int, cargoId)
+    .query(`SELECT CargoId, Nome, Nivel, Posicoes FROM EstruturaCargos WHERE CargoId = @id AND Ativo = 1`)).recordset[0];
+  if (!cargo || NIVEL_DO_LUGAR[lugarTipo] !== cargo.Nivel) return recusa(400, "O cargo não é deste lugar.");
+  if (posicao !== undefined && posicao > Number(cargo.Posicoes)) return recusa(400, "Este cargo não tem 2º.");
+  let lugar = { tipo: lugarTipo, id: null, nome: "a Geral", congregacoes: [] };
+  if (lugarTipo === "CONGREGACAO") {
+    const c = (await pool.request().input("id", sql.Int, lugarId).query(`SELECT CongregacaoId, Nome FROM Congregacoes WHERE CongregacaoId = @id AND Ativa = 1`)).recordset[0];
+    if (!c || !auth.estaNoEscopo(visao, c.Nome)) return recusa(404, "Congregação não encontrada.");
+    lugar = { tipo: lugarTipo, id: c.CongregacaoId, nome: c.Nome, congregacoes: [{ id: c.CongregacaoId, nome: c.Nome }] };
+  } else if (lugarTipo === "AREA") {
+    const a = (await pool.request().input("id", sql.Int, lugarId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @id AND Ativa = 1`)).recordset[0];
+    const congs = a ? await lerCongregacoesDaArea(pool, a.AreaId) : [];
+    if (!a || !areaNoEscopo(visao, congs)) return recusa(404, "Área não encontrada.");
+    lugar = { tipo: lugarTipo, id: a.AreaId, nome: a.Nome, congregacoes: congs.map((c) => ({ id: c.CongregacaoId, nome: c.Nome })) };
+  }
+  const alvo = { nivelDoCargo: cargo.Nivel, cargo: cargo.Nome, congregacoesDoLugar: lugar.congregacoes.map((c) => c.nome) };
+  const quePoem = regras.concessoesQuePoem(auth.concessoesDaVisao(visao), alvo);
+  if (!quePoem.length) return recusa(403, recusaPorCargo(cargo));
+  return { cargo: { cargoId: cargo.CargoId, nome: cargo.Nome, nivel: cargo.Nivel, posicoes: Number(cargo.Posicoes) }, lugar, quePoem };
+}
+
+// Quem pode tomar posse: membro do rol, em comunhão; a diretoria da congregação, da própria congregação; os outros cargos, de qualquer congregação no
+// alcance das concessões que põem ("para conferir": o pastor de área escolhe o dirigente entre os membros da área dele; a Geral, de qualquer uma).
+function alcanceDaBusca(prep) {
+  if (prep.cargo.nivel === "CONGREGACAO" && prep.cargo.nome !== regras.CARGO_DIRIGENTE) return { ids: [prep.lugar.id] };
+  if (prep.quePoem.some((c) => c.escopoCongregacoes === "TODAS")) return { todas: true };
+  return { nomes: [...new Set(prep.quePoem.flatMap((c) => (Array.isArray(c.escopoCongregacoes) ? c.escopoCongregacoes : [])))] };
+}
+const CANDIDATO = "m.MembroId, m.Nome, m.CargoMinisterial, m.SituacaoMembro, m.Status, m.CongregacaoId, c.Nome AS CongregacaoNome";
+function filtroDoAlcance(rq, alcance) {
+  if (alcance.todas) return "1 = 1";
+  if (alcance.ids) { rq.input("alcIds", sql.NVarChar(sql.MAX), JSON.stringify(alcance.ids)); return "m.CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@alcIds))"; }
+  rq.input("alcNomes", sql.NVarChar(sql.MAX), JSON.stringify(alcance.nomes || []));
+  return "c.Nome IN (SELECT value FROM OPENJSON(@alcNomes))";
+}
+// o texto da busca vira LIKE com os curingas do usuário escapados (o "%" e o "_" digitados valem como letra)
+const ESCAPE_LIKE = /[\\%_[]/g;
+const paraLike = (t) => `%${t.replace(ESCAPE_LIKE, (x) => "\\" + x)}%`;
+
+// GET estrutura/candidatos: a busca de "Quem" (pelo nome ou pela matrícula), no máximo 15, só quem pode tomar posse daquele cargo.
+async function candidatos(pool, visao, pedido) {
+  const prep = await prepararPosse(pool, visao, pedido);
+  if (prep.erro) return prep;
+  const busca = String(pedido.busca || "").trim().slice(0, 60);
+  if (busca.length < 2) return { lista: [] };
+  const rq = pool.request();
+  const alcance = filtroDoAlcance(rq, alcanceDaBusca(prep));
+  const porMatricula = /^\d{1,9}$/.test(busca);
+  rq.input("busca", sql.NVarChar(200), paraLike(busca));
+  if (porMatricula) rq.input("mat", sql.Int, Number(busca));
+  const r = await rq.query(`SELECT TOP 15 ${CANDIDATO} FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
+    WHERE ${ROL} AND m.SituacaoMembro = N'EM_COMUNHAO' AND (${alcance})
+      AND (${porMatricula ? "m.MembroId = @mat OR " : ""}m.Nome LIKE @busca ESCAPE '\\')
+    ORDER BY m.Nome`);
+  return { lista: r.recordset.map((m) => ({ membroId: m.MembroId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), matricula: m.MembroId, congregacao: m.CongregacaoNome })) };
+}
+
+// POST estrutura/mandatos: "Dar a posse" / "Pôr o dirigente". 201 com o mandato; 409 se o cargo já foi preenchido (ou a pessoa já está noutro cargo
+// do mesmo lugar). O mandato que venceu antes (a data marcada) é fechado com o motivo VENCIDO (migração 401).
+async function porNoCargo(pool, visao, pedido) {
+  const prep = await prepararPosse(pool, visao, pedido);
+  if (prep.erro) return prep;
+  const rqM = pool.request().input("m", sql.Int, pedido.membroId);
+  const alcance = filtroDoAlcance(rqM, alcanceDaBusca(prep));
+  const pessoa = (await rqM.query(`SELECT ${CANDIDATO}, CASE WHEN ${alcance} THEN 1 ELSE 0 END AS NoAlcance
+    FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId WHERE m.MembroId = @m`)).recordset[0];
+  // fora do alcance da busca é o mesmo que não existir (a rota não serve de sonda do cadastro)
+  if (!pessoa || !pessoa.NoAlcance || ["DESLIGADO", "FALECIDO"].includes(pessoa.Status)) return recusa(404, "Pessoa não encontrada.");
+  if (pessoa.SituacaoMembro !== "EM_COMUNHAO") return recusa(409, "Só quem está em comunhão pode tomar posse de um cargo.");
+
+  const escopoTipo = prep.lugar.tipo;
+  const escopoId = prep.lugar.id;
+  const ano = Number(pedido.inicio.slice(0, 4));
+  const t = new sql.Transaction(pool);
+  await t.begin();
+  let fechou = false;
+  const desfazer = async () => { fechou = true; try { await t.rollback(); } catch (_) { /* a transação já pode ter sido encerrada pelo servidor */ } };
+  try {
+    const rq = () => new sql.Request(t).input("cargo", sql.Int, prep.cargo.cargoId).input("pos", sql.TinyInt, pedido.posicao)
+      .input("tipo", sql.NVarChar(12), escopoTipo).input("lugar", sql.Int, escopoId).input("ano", sql.SmallInt, ano)
+      .input("ini", sql.Date, pedido.inicio).input("fim", sql.Date, pedido.fim).input("m", sql.Int, pessoa.MembroId);
+    // a trava do cargo naquele lugar e ano (dois "Dar a posse" ao mesmo tempo: o segundo espera e vê o primeiro)
+    const abertos = (await rq().query(`SELECT MandatoId, Fim FROM EstruturaMandatos WITH (UPDLOCK, HOLDLOCK)
+      WHERE CargoId = @cargo AND Posicao = @pos AND EscopoTipo = @tipo AND (EscopoId = @lugar OR (EscopoId IS NULL AND @lugar IS NULL))
+        AND Ano = @ano AND EncerradoEm IS NULL`)).recordset;
+    if (abertos.some((x) => iso(x.Fim) >= pedido.inicio)) { await desfazer(); return recusa(409, "Este cargo já foi preenchido. Veja a diretoria de agora."); }
+    // a mesma pessoa em dois cargos do mesmo lugar ao mesmo tempo ("para conferir": em lugares e níveis diferentes pode, r35)
+    const outro = (await rq().query(`SELECT TOP 1 em.Posicao, ec.Nome, ec.Posicoes FROM EstruturaMandatos em WITH (UPDLOCK, HOLDLOCK)
+      JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+      WHERE em.MembroId = @m AND em.EscopoTipo = @tipo AND (em.EscopoId = @lugar OR (em.EscopoId IS NULL AND @lugar IS NULL)) AND em.EncerradoEm IS NULL
+        AND em.Inicio <= @fim AND em.Fim >= @ini`)).recordset[0];
+    if (outro) {
+      await desfazer();
+      const cargoDele = regras.rotuloDoCargo({ nome: outro.Nome, posicoes: Number(outro.Posicoes) }, Number(outro.Posicao)).toLowerCase();
+      return recusa(409, `${regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial)} já é ${cargoDele} aqui, no mesmo período.`);
+    }
+    for (const v of abertos) {
+      await new sql.Request(t).input("id", sql.Int, v.MandatoId).input("por", sql.Int, visao.membroId || null)
+        .query(`UPDATE EstruturaMandatos SET EncerradoEm = DATEADD(DAY, 1, Fim), Motivo = N'VENCIDO', EncerradoPor = @por WHERE MandatoId = @id AND EncerradoEm IS NULL`);
+    }
+    const novo = (await rq().input("por", sql.Int, visao.membroId || null).query(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoPor)
+      OUTPUT INSERTED.MandatoId VALUES (@cargo, @pos, @tipo, @lugar, @m, @ini, @fim, @por)`)).recordset[0];
+    await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: novo.MandatoId, acao: "INSERT", usuarioId: visao.membroId || null,
+      dadosDepois: { cargoId: prep.cargo.cargoId, posicao: pedido.posicao, escopoTipo, escopoId, membroId: pessoa.MembroId, inicio: pedido.inicio, fim: pedido.fim,
+        vencidosFechados: abertos.map((v) => v.MandatoId) } });
+    await t.commit();
+    fechou = true;
+    return { status: 201, body: { sucesso: true, mandatoId: novo.MandatoId, rotulo: regras.rotuloDoCargo(prep.cargo, pedido.posicao), lugar: prep.lugar.nome,
+      nome: regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial), inicio: pedido.inicio, fim: pedido.fim } };
+  } catch (e) {
+    if (!fechou) await desfazer();
+    if (e && (e.number === 2601 || e.number === 2627)) return recusa(409, "Este cargo já foi preenchido. Veja a diretoria de agora.");
+    throw e;
+  }
+}
+
+module.exports = { fichaCongregacao, fichaArea, inicio, areaNoEscopo, candidatos, porNoCargo };

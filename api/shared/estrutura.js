@@ -116,4 +116,79 @@ function nomeComTitulo(nome, cargoMinisterial) {
   return t ? `${t} ${n}` : n;
 }
 
-module.exports = { nomeComTitulo, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, situacaoDaCongregacao, mesesEntre, dataCurta, vigente, MESES_PARA_CONFERIR };
+// ---------- PÔR NO CARGO (r32-posse: "Preencher o cargo" e "Pôr o dirigente") ----------
+// Quem põe (as regras dele, 23/11/2026; o plano da fase 10, "Módulo 3"): a diretoria da congregação, o dirigente (o nível local da congregação); o
+// dirigente, o pastor de área (a congregação na área dele) ou a Geral; a diretoria da área, o pastor de área; o pastor de área e os cargos da Geral, a
+// Geral. A conta é CONCESSÃO POR CONCESSÃO (r35: um cargo não alarga o outro): o tesoureiro local que é pastor de área põe o dirigente pela área e o
+// vice só na congregação dele. "Para conferir" (decisão da construção): a Geral não põe a diretoria da congregação nem a da área (é do dirigente e do
+// pastor de área), como diz a regra.
+// `concessoes`: as da visão da permissão "estrutura"; `alvo`: { nivelDoCargo: "CONGREGACAO" | "AREA" | "GERAL", cargo: o nome, congregacoesDoLugar }.
+const CARGO_DIRIGENTE = "Dirigente";
+const CARGO_PASTOR_DE_AREA = "Pastor de área";
+const concessaoGeral = (c) => !!c && c.nivel === "GLOBAL" && c.escopoCongregacoes === "TODAS";
+const alcanca = (c, nomes) => {
+  if (!c || !Array.isArray(nomes) || !nomes.length) return false;
+  if (c.escopoCongregacoes === "TODAS") return true;
+  return Array.isArray(c.escopoCongregacoes) && nomes.every((n) => c.escopoCongregacoes.includes(n));
+};
+// As concessões que põem aquele cargo naquele lugar (a lista vazia = ninguém). A busca de "Quem" usa o alcance SÓ delas.
+function concessoesQuePoem(concessoes, alvo) {
+  if (!Array.isArray(concessoes) || !alvo) return [];
+  const lista = concessoes.filter((c) => c && typeof c === "object");
+  const nomes = alvo.congregacoesDoLugar;
+  const daGeral = lista.filter(concessaoGeral);
+  const daArea = lista.filter((c) => NIVEIS_DE_AREA.has(c.nivel) && alcanca(c, nomes));
+  const doLocal = lista.filter((c) => c.nivel === "CONGREGACAO" && alcanca(c, nomes));
+  if (alvo.nivelDoCargo === "CONGREGACAO") return alvo.cargo === CARGO_DIRIGENTE ? [...daGeral, ...daArea] : doLocal;
+  if (alvo.nivelDoCargo === "AREA") return alvo.cargo === CARGO_PASTOR_DE_AREA ? daGeral : daArea;
+  if (alvo.nivelDoCargo === "GERAL") return daGeral;
+  return [];
+}
+const podePor = (concessoes, alvo) => concessoesQuePoem(concessoes, alvo).length > 0;
+
+// O pedido de pôr no cargo: { cargoId, posicao, lugar: { tipo, id }, membroId, inicio, fim? }. Devolve os campos limpos ou { erro } (a mensagem da tela).
+// "Começa em": hoje ou depois, até o ano que vem (a diretoria do ano seguinte pode ser cadastrada antes); "Termina em": 31/12 do mesmo ano, ou antes
+// ("a data marcada"). O nível do cargo, a posição que ele tem e o lugar de verdade são conferidos no banco (shared/estruturaDb.js).
+const LUGARES = new Set(["CONGREGACAO", "AREA", "GLOBAL"]);
+// o id do banco é INT: acima de 2.147.483.647 não existe (e o driver recusaria)
+const INT_MAX = 2147483647;
+const idPositivo = (v) => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 && v <= INT_MAX ? v : typeof v === "string" && /^[1-9]\d{0,9}$/.test(v) && Number(v) <= INT_MAX ? Number(v) : null);
+// o lugar do cargo: { tipo, id } (a Geral sem id)
+function lerLugar(tipo, id) {
+  if (!LUGARES.has(tipo)) return { erro: "O lugar do cargo é inválido." };
+  if (tipo === "GLOBAL") return id === undefined || id === null || id === "" ? { lugarTipo: tipo, lugarId: null } : { erro: "O cargo da Geral não tem congregação nem área." };
+  const lugarId = idPositivo(id);
+  return lugarId ? { lugarTipo: tipo, lugarId } : { erro: "O lugar do cargo é inválido." };
+}
+// A busca de "Quem": o cargo e o lugar chegam na query (texto). { cargoId, lugarTipo, lugarId } ou { erro }.
+function validarAlvo(q) {
+  if (!q || typeof q !== "object") return { erro: "Pedido inválido." };
+  const cargoId = idPositivo(q.cargoId);
+  if (!cargoId) return { erro: "Escolha o cargo." };
+  const l = lerLugar(q.lugarTipo, q.lugarId);
+  return l.erro ? l : { cargoId, ...l };
+}
+function validarPosse(corpo, hoje) {
+  if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return { erro: "Pedido inválido." };
+  const cargoId = idPositivo(corpo.cargoId);
+  if (!cargoId) return { erro: "Escolha o cargo." };
+  const posicao = corpo.posicao === 1 || corpo.posicao === 2 || corpo.posicao === "1" || corpo.posicao === "2" ? Number(corpo.posicao) : null;
+  if (!posicao) return { erro: "A posição do cargo (1º ou 2º) é inválida." };
+  const lugar = corpo.lugar;
+  if (!lugar || typeof lugar !== "object" || Array.isArray(lugar)) return { erro: "O lugar do cargo é inválido." };
+  const l = lerLugar(lugar.tipo, lugar.id);
+  if (l.erro) return l;
+  const { lugarTipo, lugarId } = l;
+  const membroId = idPositivo(corpo.membroId);
+  if (!membroId) return { erro: "Escolha quem toma posse." };
+  const inicio = typeof corpo.inicio === "string" ? corpo.inicio : "";
+  const ano = Number(String(hoje).slice(0, 4));
+  if (!dataValida(inicio) || inicio < hoje || Number(inicio.slice(0, 4)) > ano + 1) return { erro: "\"Começa em\" precisa ser hoje ou depois, até o ano que vem." };
+  if (corpo.fim !== undefined && corpo.fim !== null && typeof corpo.fim !== "string") return { erro: "\"Termina em\" é inválido." };
+  const fim = fimDoMandato(inicio, corpo.fim);
+  if (!fim || (corpo.fim && corpo.fim !== fim)) return { erro: "\"Termina em\" precisa ser depois do começo e até 31/12 do mesmo ano." };
+  return { cargoId, posicao, lugarTipo, lugarId, membroId, inicio, fim };
+}
+
+module.exports = { nomeComTitulo, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
+  podePor, concessoesQuePoem, validarPosse, validarAlvo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };

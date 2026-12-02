@@ -1,0 +1,107 @@
+// FASE 10, módulo 3 (Estrutura), fatia 3 — PÔR NO CARGO (r32-posse, "Preencher o cargo" e "Pôr o dirigente"): as regras puras de shared/estrutura.js.
+//  - quem põe (as regras dele, 23/11): a diretoria da congregação, o dirigente (o nível local); o dirigente, o pastor de área ou a Geral; a diretoria da
+//    área, o pastor de área; o pastor de área e os cargos da Geral, a Geral. Concessão por concessão: um cargo não alarga o outro (r35);
+//  - o pedido: o cargo, a posição, o lugar, a pessoa, "Começa em" (hoje ou depois) e "Termina em" (31/12 do mesmo ano, ou antes).
+const e = require("../estrutura");
+
+const GERAL = { nivel: "GLOBAL", escopoCongregacoes: "TODAS" };
+const AREA2 = { nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Monte Sião"] };
+const LOCAL_VN = { nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"] };
+const GLOBAL_DE_UMA = { nivel: "GLOBAL", escopoCongregacoes: ["Vila Nova"] };   // papel global com escopo de uma congregação: não é a Geral
+const cong = (cargo, nome = "Vila Nova") => ({ nivelDoCargo: "CONGREGACAO", cargo, congregacoesDoLugar: [nome] });
+const area = (cargo, nomes = ["Vila Nova", "Monte Sião"]) => ({ nivelDoCargo: "AREA", cargo, congregacoesDoLugar: nomes });
+const geral = (cargo) => ({ nivelDoCargo: "GERAL", cargo, congregacoesDoLugar: [] });
+
+describe("quem põe cada cargo", () => {
+  test("a diretoria da congregação (vice, secretários, tesoureiros): o nível local daquela congregação, e mais ninguém", () => {
+    for (const c of ["Vice-dirigente", "Secretário", "Tesoureiro"]) {
+      expect(e.podePor([LOCAL_VN], cong(c))).toBe(true);
+      expect(e.podePor([LOCAL_VN], cong(c, "Monte Sião"))).toBe(false);
+      expect(e.podePor([AREA2], cong(c))).toBe(false);
+      expect(e.podePor([GERAL], cong(c))).toBe(false);
+    }
+  });
+  test("o dirigente: o pastor de área (a congregação na área dele) ou a Geral; o nível local não põe o dirigente", () => {
+    expect(e.podePor([AREA2], cong("Dirigente"))).toBe(true);
+    expect(e.podePor([AREA2], cong("Dirigente", "Betel"))).toBe(false);
+    expect(e.podePor([GERAL], cong("Dirigente", "Betel"))).toBe(true);
+    expect(e.podePor([LOCAL_VN], cong("Dirigente"))).toBe(false);
+    expect(e.podePor([GLOBAL_DE_UMA], cong("Dirigente"))).toBe(false);
+  });
+  test("a diretoria da área: o pastor de área que alcança TODAS as congregações dela; o pastor de área, só a Geral", () => {
+    expect(e.podePor([AREA2], area("Secretário da área"))).toBe(true);
+    expect(e.podePor([AREA2], area("Tesoureiro da área", ["Vila Nova", "Monte Sião", "Betel"]))).toBe(false);
+    expect(e.podePor([LOCAL_VN], area("Secretário da área", ["Vila Nova"]))).toBe(false);
+    expect(e.podePor([AREA2], area("Pastor de área"))).toBe(false);
+    expect(e.podePor([GERAL], area("Pastor de área"))).toBe(true);
+    expect(e.podePor([AREA2], area("Secretário da área", []))).toBe(false);   // área sem congregação: ninguém de área alcança
+  });
+  test("os cargos da Geral: só a Geral", () => {
+    expect(e.podePor([GERAL], geral("Presidente"))).toBe(true);
+    expect(e.podePor([AREA2, LOCAL_VN], geral("Tesoureiro Geral"))).toBe(false);
+    expect(e.podePor([GLOBAL_DE_UMA], geral("Secretário Geral"))).toBe(false);
+  });
+  test("várias concessões: cada uma no nível dela (o tesoureiro local que é pastor de área põe o dirigente pela área e o vice pelo local)", () => {
+    const joao = [LOCAL_VN, AREA2];
+    expect(e.podePor(joao, cong("Dirigente"))).toBe(true);
+    expect(e.podePor(joao, cong("Vice-dirigente"))).toBe(true);
+    expect(e.podePor(joao, cong("Vice-dirigente", "Monte Sião"))).toBe(false);   // a área não alarga o local
+  });
+  test("sem concessão, concessão estranha ou alvo estranho: não", () => {
+    expect(e.podePor([], cong("Dirigente"))).toBe(false);
+    expect(e.podePor(null, cong("Dirigente"))).toBe(false);
+    expect(e.podePor([null, {}], cong("Dirigente"))).toBe(false);
+    expect(e.podePor([GERAL], { nivelDoCargo: "OUTRO", cargo: "Dirigente", congregacoesDoLugar: [] })).toBe(false);
+    expect(e.podePor([GERAL], null)).toBe(false);
+  });
+});
+
+describe("o pedido de pôr no cargo", () => {
+  const HOJE = "2026-12-02";
+  const base = { cargoId: 4, posicao: 1, lugar: { tipo: "CONGREGACAO", id: 7 }, membroId: 1874, inicio: "2026-12-02" };
+  test("o certo: Termina em vem 31/12 do ano do começo, se não vier", () => {
+    expect(e.validarPosse(base, HOJE)).toEqual({ cargoId: 4, posicao: 1, lugarTipo: "CONGREGACAO", lugarId: 7, membroId: 1874, inicio: "2026-12-02", fim: "2026-12-31" });
+    expect(e.validarPosse({ ...base, fim: "2026-12-20" }, HOJE).fim).toBe("2026-12-20");
+    expect(e.validarPosse({ ...base, inicio: "2027-01-01" }, HOJE)).toMatchObject({ inicio: "2027-01-01", fim: "2027-12-31" });
+  });
+  test("a Geral não tem lugar; a congregação e a área têm", () => {
+    expect(e.validarPosse({ ...base, lugar: { tipo: "GLOBAL", id: null } }, HOJE)).toMatchObject({ lugarTipo: "GLOBAL", lugarId: null });
+    expect(e.validarPosse({ ...base, lugar: { tipo: "GLOBAL" } }, HOJE)).toMatchObject({ lugarTipo: "GLOBAL", lugarId: null });
+    expect(e.validarPosse({ ...base, lugar: { tipo: "GLOBAL", id: 3 } }, HOJE).erro).toBeTruthy();
+    expect(e.validarPosse({ ...base, lugar: { tipo: "AREA", id: null } }, HOJE).erro).toBeTruthy();
+  });
+  test("o começo não fica no passado nem depois do ano que vem; o fim não passa de 31/12 nem fica antes do começo", () => {
+    expect(e.validarPosse({ ...base, inicio: "2026-12-01" }, HOJE).erro).toMatch(/Começa em/);
+    expect(e.validarPosse({ ...base, inicio: "2028-01-01" }, HOJE).erro).toMatch(/Começa em/);
+    expect(e.validarPosse({ ...base, fim: "2027-01-01" }, HOJE).erro).toMatch(/Termina em/);
+    expect(e.validarPosse({ ...base, fim: "2026-12-01" }, HOJE).erro).toMatch(/Termina em/);
+    expect(e.validarPosse({ ...base, inicio: "2026-02-30" }, HOJE).erro).toMatch(/Começa em/);
+  });
+  test("lixo em qualquer campo: a mensagem, nunca uma exceção", () => {
+    const LIXO = [null, undefined, "", "abc", -1, 0, 1.5, 2 ** 40, [], {}, "1; DROP TABLE x", "<img src=x>", true];
+    for (const campo of ["cargoId", "posicao", "membroId", "inicio", "fim", "lugar"]) {
+      for (const v of LIXO) {
+        if (campo === "fim" && (v === undefined || v === null || v === "")) continue;   // sem o fim (nem marcado): vale 31/12
+        const r = e.validarPosse({ ...base, [campo]: v }, HOJE);
+        expect(r && typeof r.erro).toBe("string");
+      }
+    }
+    for (const v of [null, undefined, "x", [], 5]) expect(typeof e.validarPosse(v, HOJE).erro).toBe("string");
+    expect(e.validarPosse({ ...base, posicao: 3 }, HOJE).erro).toBeTruthy();
+    expect(e.validarPosse({ ...base, lugar: { tipo: "REGIAO", id: 2 } }, HOJE).erro).toBeTruthy();
+  });
+});
+
+describe("a busca de quem toma posse (o cargo e o lugar vêm na pergunta, em texto)", () => {
+  test("o certo, com os números em texto como chegam pela query", () => {
+    expect(e.validarAlvo({ cargoId: "4", lugarTipo: "CONGREGACAO", lugarId: "7" })).toEqual({ cargoId: 4, lugarTipo: "CONGREGACAO", lugarId: 7 });
+    expect(e.validarAlvo({ cargoId: "8", lugarTipo: "GLOBAL" })).toEqual({ cargoId: 8, lugarTipo: "GLOBAL", lugarId: null });
+  });
+  test("lixo: a mensagem", () => {
+    for (const q of [null, {}, { cargoId: "x", lugarTipo: "CONGREGACAO", lugarId: "7" }, { cargoId: "4", lugarTipo: "BAIRRO", lugarId: "7" },
+      { cargoId: "4", lugarTipo: "AREA" }, { cargoId: "4", lugarTipo: "GLOBAL", lugarId: "3" }, { cargoId: "4", lugarTipo: "CONGREGACAO", lugarId: "1e3" },
+      { cargoId: "99999999999", lugarTipo: "CONGREGACAO", lugarId: "7" }]) {
+      expect(typeof e.validarAlvo(q).erro).toBe("string");
+    }
+  });
+});

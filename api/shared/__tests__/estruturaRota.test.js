@@ -5,7 +5,10 @@ jest.mock("../db", () => ({ getPool: jest.fn(async () => ({ fake: true })), sql:
 jest.mock("../estruturaDb", () => ({
   inicio: jest.fn(async () => ({ nivel: "local", escopo: "Congregação Vila Nova", congregacoes: [{ id: 2 }], areas: [] })),
   fichaCongregacao: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { congregacao: { id: 2, nome: "Vila Nova" } } : null)),
-  fichaArea: jest.fn(async (pool, visao, id) => (String(id) === "1" ? { area: { id: 1, nome: "Área 1" } } : null))
+  fichaArea: jest.fn(async (pool, visao, id) => (String(id) === "1" ? { area: { id: 1, nome: "Área 1" } } : null)),
+  candidatos: jest.fn(async () => ({ lista: [{ membroId: 5, nome: "Marcos Vieira" }] })),
+  porNoCargo: jest.fn(async (pool, visao, p) => (p.membroId === 404 ? { erro: { status: 404, body: { sucesso: false, mensagem: "Pessoa não encontrada." } } }
+    : { status: 201, body: { sucesso: true, mandatoId: 77 } }))
 }));
 
 const auth = require("../auth");
@@ -18,9 +21,9 @@ const tok = {
   local: () => auth.reassinarSessao({ membroId: 9, via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"], permissoes: ["estrutura"], termosPendentes: [] }),
   semEstrutura: () => auth.reassinarSessao({ membroId: 10, via: "SENHA", fator: fator(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas"], termosPendentes: [] })
 };
-async function chamar({ metodo = "GET", acao = "", id, token, query = {} } = {}) {
+async function chamar({ metodo = "GET", acao = "", id, token, query = {}, corpo } = {}) {
   const context = { bindingData: { acao, id }, log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn(), info: jest.fn() }) };
-  await handler(context, { method: metodo, query, headers: token ? { "x-auth-token": token } : {} });
+  await handler(context, { method: metodo, query, body: corpo, headers: token ? { "x-auth-token": token } : {} });
   return context;
 }
 beforeEach(() => jest.clearAllMocks());
@@ -83,5 +86,51 @@ describe("o resto", () => {
     const c = await chamar({ acao: "congregacoes", id: "2", token: tok.geral() });
     expect(c.res.status).toBe(500);
     expect(JSON.stringify(c.res.body)).not.toMatch(/Segredo|column/);
+  });
+});
+
+// FASE 10, módulo 3, fatia 3 — pôr no cargo: a rota confere o pedido (sem ir ao banco quando ele é lixo) e devolve o que a camada do banco decidiu
+describe("pôr no cargo (POST mandatos) e a busca de quem toma posse (GET candidatos)", () => {
+  const HOJE = require("../dataBrasilia").hojeBrasilia();
+  const pedido = { cargoId: 4, posicao: 1, lugar: { tipo: "CONGREGACAO", id: 2 }, membroId: 5, inicio: HOJE };
+  test("sem sessão 401; sem a permissão 'estrutura' 403; e o banco nem é chamado", async () => {
+    expect((await chamar({ metodo: "POST", acao: "mandatos", corpo: pedido })).res.status).toBe(401);
+    expect((await chamar({ metodo: "POST", acao: "mandatos", corpo: pedido, token: tok.semEstrutura() })).res.status).toBe(403);
+    expect((await chamar({ acao: "candidatos", query: { cargoId: "4", lugarTipo: "CONGREGACAO", lugarId: "2", busca: "Ma" }, token: tok.semEstrutura() })).res.status).toBe(403);
+    expect(db.porNoCargo).not.toHaveBeenCalled();
+    expect(db.candidatos).not.toHaveBeenCalled();
+  });
+  test("o pedido certo vai ao banco limpo; o 201 e o 404 do banco voltam como vieram, sem cache", async () => {
+    const c = await chamar({ metodo: "POST", acao: "mandatos", corpo: { ...pedido, extra: "<b>" }, token: tok.local() });
+    expect(c.res.status).toBe(201);
+    expect(c.res.headers["Cache-Control"]).toBe("no-store");
+    expect(c.res.body).toEqual({ sucesso: true, mandatoId: 77 });
+    expect(db.porNoCargo.mock.calls[0][2]).toEqual({ cargoId: 4, posicao: 1, lugarTipo: "CONGREGACAO", lugarId: 2, membroId: 5, inicio: HOJE, fim: `${HOJE.slice(0, 4)}-12-31` });
+    const n = await chamar({ metodo: "POST", acao: "mandatos", corpo: { ...pedido, membroId: 404 }, token: tok.local() });
+    expect(n.res.status).toBe(404);
+    expect(n.res.body.mensagem).toBe("Pessoa não encontrada.");
+  });
+  test("lixo no corpo: 400 com a mensagem, sem ir ao banco", async () => {
+    for (const corpo of [null, "x", [], { ...pedido, cargoId: "abc" }, { ...pedido, inicio: "2001-01-01" }, { ...pedido, lugar: "Vila Nova" }]) {
+      const c = await chamar({ metodo: "POST", acao: "mandatos", corpo, token: tok.local() });
+      expect(c.res.status).toBe(400);
+      expect(typeof c.res.body.mensagem).toBe("string");
+    }
+    expect(db.porNoCargo).not.toHaveBeenCalled();
+  });
+  test("a busca: o cargo e o lugar conferidos; a lista do banco", async () => {
+    const c = await chamar({ acao: "candidatos", query: { cargoId: "4", lugarTipo: "CONGREGACAO", lugarId: "2", busca: "Ma" }, token: tok.local() });
+    expect(c.res.status).toBe(200);
+    expect(c.res.body).toEqual({ sucesso: true, lista: [{ membroId: 5, nome: "Marcos Vieira" }] });
+    expect(db.candidatos.mock.calls[0][2]).toEqual({ cargoId: 4, lugarTipo: "CONGREGACAO", lugarId: 2, busca: "Ma" });
+    const lixo = await chamar({ acao: "candidatos", query: { cargoId: "x", lugarTipo: "CONGREGACAO", lugarId: "2" }, token: tok.local() });
+    expect(lixo.res.status).toBe(400);
+    expect(db.candidatos).toHaveBeenCalledTimes(1);
+  });
+  test("método trocado: 405", async () => {
+    expect((await chamar({ metodo: "GET", acao: "mandatos", token: tok.local() })).res.status).toBe(405);
+    expect((await chamar({ metodo: "POST", acao: "candidatos", corpo: {}, token: tok.local() })).res.status).toBe(405);
+    expect((await chamar({ metodo: "PUT", acao: "mandatos", corpo: pedido, token: tok.local() })).res.status).toBe(405);
+    expect((await chamar({ metodo: "POST", acao: "inicio", corpo: {}, token: tok.local() })).res.status).toBe(405);
   });
 });

@@ -91,7 +91,9 @@ function textosDaCarta(conteudo, { selo, endereco = enderecoPadrao() }) {
     valeSemAssinatura: "Vale sem assinatura: confira pelo QR.",
     assinaturas: [c.assinaturas.pastor, c.assinaturas.secretaria].map((a) => ({ nome: (a && a.nome) || null, rotulo: (a && a.rotulo) || "" })),
     qr: { url: endereco.url(c.protocolo, selo),
-      texto: `Confira se esta carta é verdadeira: aponte a câmera do celular para o código. Ou abra ${endereco.curto} e digite ${c.codigo}.` },
+      texto: `Confira se esta carta é verdadeira: aponte a câmera do celular para o código. Ou abra ${endereco.curto} e digite ${c.codigo}.`,
+      pedacos: ["Confira se esta carta é verdadeira: aponte a câmera do celular para o código. Ou abra ", { forte: endereco.curto }, " e digite ",
+        { forte: c.codigo }, "."] },
     codigo: c.codigo
   };
 }

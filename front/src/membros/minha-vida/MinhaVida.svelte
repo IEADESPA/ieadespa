@@ -77,8 +77,10 @@
     if (t.ok) { transf = t.dados; falhas.transf = ""; } else falhas.transf = t.mensagem;
   }
   void carregar();
-  // como no desenho: o menu principal recolhido (o trilho) enquanto a ficha está aberta; ao sair, volta a escolha da pessoa
-  onMount(() => { ponte().menuRecolhido(true); return () => ponte().menuRecolhido(null); });
+  // como no desenho: o menu principal recolhido (o trilho) enquanto a ficha está aberta; os Meus dízimos (r22) com o menu aberto; ao sair, volta a
+  // escolha da pessoa
+  $effect(() => { ponte().menuRecolhido(paginaCheia ? null : true); });
+  onMount(() => () => ponte().menuRecolhido(null));
   $effect(() => {
     if (parte === "familia" && vinculos === null) {
       void lerVinculos();
@@ -96,8 +98,9 @@
     const p = ponte();
     const titulo = parte === "sugerir" && campoSugerir ? `Sugerir: ${rotuloDe(campoSugerir)}` : TITULOS[parte];
     // os Meus dízimos têm o título próprio no alto do celular (o r22 do membro)
+    // os Meus dízimos no celular: o menu (≡) e as pílulas da casca no alto, sem a seta de voltar (o r22); a pílula "Minha vida" volta à ficha
     p.trilha([{ rotulo: "Minha vida na igreja", ir: () => irParte("linha") }, { rotulo: titulo }], paginaCheia ? titulo : "Minha vida na igreja",
-      parte === "linha" ? () => p.irMeuPainel("perfil") : () => irParte("linha"));
+      paginaCheia ? null : parte === "linha" ? () => p.irMeuPainel("perfil") : () => irParte("linha"));
   });
   function irParte(k: string) {
     if (k === "ebd") { ponte().irMeuPainel("minhaformacao"); return; }
@@ -393,7 +396,7 @@
   {/if}
 {/snippet}
 
-<div class="sv minha" class:celular={tela.celular}>
+<div class="sv minha" class:celular={tela.celular} class:cheia={paginaCheia}>
   {#if tela.celular && !paginaCheia}
     <Pilulas rotulo="Minha ficha" ativa={parte === "linha" || parte === "dados" || parte === "sugestoes" || parte === "carteirinha" ? parte : null} onescolher={(k) => irParte(k)}
       itens={[{ chave: "linha", rotulo: "Linha do tempo" }, { chave: "dados", rotulo: "Dados" }, { chave: "carteirinha", rotulo: "Carteirinha" }, { chave: "dizimos", rotulo: "Dízimos" }, { chave: "sugestoes", rotulo: "Sugestões", n: pendentes }]} />

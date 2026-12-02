@@ -124,10 +124,11 @@
     return `${diaComSemana(dia || hoje)} · ${congregacao.nome} · ${nivel === "geral" ? "fica registrado que a Geral lançou" : "a hora entra sozinha ao salvar"}`;
   });
 
-  // a barra do alto: "Lançar" no celular (a área: "Lançamentos"); a área dentro de uma congregação volta para a lista
+  // a barra do alto: "Lançar" no celular (a área: "Lançamentos"; os Dízimos por Pix com o menu, como no r22: a volta à planilha é o "Ver a
+  // planilha" embaixo); a área dentro de uma congregação volta para a lista
   $effect(() => {
     barra.tituloCelular = vista === "pix" ? "Dízimos por Pix" : nivel === "area" ? "Lançamentos" : "Lançar";
-    barra.passo = vista === "pix" && celular ? { rotulo: "Dízimos por Pix", voltar: verPlanilha } : nivel === "area" && congregacao ? { rotulo: congregacao.nome, voltar: () => pedirTroca(() => { atual = null; mesPedido = null; void carregar(); }) } : null;
+    barra.passo = !(vista === "pix" && celular) && nivel === "area" && congregacao ? { rotulo: congregacao.nome, voltar: () => pedirTroca(() => { atual = null; mesPedido = null; void carregar(); }) } : null;
   });
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });
 
@@ -344,7 +345,7 @@
 
 <div class="lancamentos" class:cel={celular}>
   {#if vista === "pix"}
-    <Digitais {celular} {nivel} congregacaoId={atual} {seletor} onplanilha={verPlanilha} onmudou={() => (pixMudou = true)} />
+    <Digitais {celular} {nivel} congregacaoId={atual} areaNome={congregacoes[0]?.area ?? null} {seletor} onplanilha={verPlanilha} onmudou={() => (pixMudou = true)} />
   {:else if celular}
     {#if nivel !== "local"}{@render seletor()}{/if}
     {#if !seletorAberto}

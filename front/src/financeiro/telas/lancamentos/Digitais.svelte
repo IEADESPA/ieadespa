@@ -16,20 +16,22 @@
   import type { Nivel } from "../../estado.svelte";
   import type { AreaDigitais, DizimoDigital, FolhaParaLigar, ListaDigitais } from "../../tipos";
   import { diaComSemana, emReais, folhaTxt, nomeDoMes } from "../../lancamentos";
-  import { conferirFolha, dicaDaFolha, excluirPix, haParaLigar, lerAreaDigitais, lerDigitais, lerFolha, ligarOs, ligarPix, quandoPix } from "../../dizimoDigital";
+  import { conferirFolha, dicaDaFolha, excluirPix, haParaLigar, lerAreaDigitais, lerDigitais, lerFolha, ligarOs, ligarPix, ordemDaArea, quandoPix } from "../../dizimoDigital";
 
   interface Props {
     celular: boolean;
     nivel: Nivel;
     /** a congregação de agora (null: a área vê todas as suas) */
     congregacaoId: number | null;
+    /** o nome da área de quem vê ("Área 2"), no subtítulo da área */
+    areaNome: string | null;
     /** o "Lançando por · Trocar" (ou "Vendo"), o mesmo da planilha */
     seletor: Snippet;
     onplanilha: () => void;
     /** um Pix foi ligado ou excluído (a planilha lê de novo ao voltar) */
     onmudou: () => void;
   }
-  let { celular, nivel, congregacaoId, seletor, onplanilha, onmudou }: Props = $props();
+  let { celular, nivel, congregacaoId, areaNome, seletor, onplanilha, onmudou }: Props = $props();
 
   let lista = $state.raw<ListaDigitais | null>(null);
   let area = $state.raw<AreaDigitais | null>(null);
@@ -85,8 +87,9 @@
       return `${p.find((x) => x.type === "hour")?.value ?? ""}h${p.find((x) => x.type === "minute")?.value ?? ""}`;
     } catch { return ""; }
   }
+  const dica = $derived(dicaDaFolha(lista?.ultimoLancamento, conferencia?.livre ? folha : null, celular));
   const subtitulo = $derived.by(() => {
-    if (nivel === "area" && !congregacaoId) return area ? `${nomeDoMes(area.mes)} de ${area.mes.slice(0, 4)} · a área acompanha` : "";
+    if (nivel === "area" && !congregacaoId) return area ? `${areaNome ? `${areaNome} · ` : ""}${nomeDoMes(area.mes)} de ${area.mes.slice(0, 4)} · a área acompanha` : "";
     if (!lista?.hoje || !cong) return "";
     const quando = `${diaComSemana(lista.hoje)}, ${horaAgora()}`;
     if (!podeLigar) return `${quando} · ${cong.nome} · a área acompanha`;
@@ -199,7 +202,7 @@
       {:else if conferindo}<span class="conf">conferindo…</span>{/if}
     </span>
     {#if conferencia && !conferencia.livre}<span class="msg-recusa" role="alert">{conferencia.mensagem}</span>{/if}
-    <span class="dica">{dicaDaFolha(lista?.ultimoLancamento, conferencia?.livre ? folha : null, celular)}</span>
+    <span class="dica">{dica.antes}{#if dica.forte}<strong>{dica.forte}</strong>{/if}{dica.depois}</span>
   </label>
 {/snippet}
 
@@ -279,7 +282,7 @@
   {#if celular}
     <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Raro.</strong> A área só acompanha.</p></div>
     <div class="cartao lista-cel">
-      {#each a.congregacoes as c (c.id)}
+      {#each ordemDaArea(a.congregacoes) as c (c.id)}
         <div class="linha-cel"><span class="txt"><strong>{c.nome}</strong><span>{c.paraLigar ? `${c.paraLigar} esperando o recibo de papel` : c.noMes ? `${c.noMes} em ${nomeDoMes(a.mes)}` : `nenhum em ${nomeDoMes(a.mes)}`}</span></span>
           {#if c.paraLigar}<span class="etq-ouro">{c.paraLigar}</span>{/if}</div>
       {/each}
@@ -287,7 +290,7 @@
   {:else}
     <div class="tab" role="table" aria-label="Os dízimos por Pix das congregações da área">
       <div class="fila cab" role="row"><span role="columnheader">Congregação</span><span role="columnheader">Em {nomeDoMes(a.mes)}</span><span role="columnheader">Situação</span></div>
-      {#each a.congregacoes as c (c.id)}
+      {#each ordemDaArea(a.congregacoes) as c (c.id)}
         <div class="fila" role="row"><span role="cell" class="nome-c">{c.nome}</span><span role="cell">{c.noMes}</span>
           <span role="cell" class:suave={!c.paraLigar}>{c.paraLigar ? `${c.paraLigar} esperando o recibo de papel` : "nenhum"}</span></div>
       {/each}
@@ -374,6 +377,7 @@
   .conf { font-size: 12px; color: var(--sv-suave); white-space: nowrap; }
   .msg-recusa { font-size: 12.5px; font-weight: 600; color: var(--sv-atr); line-height: 1.4; }
   .dica, .nota { font-size: 12px; color: var(--sv-suave); line-height: 1.4; }
+  .dica strong { color: var(--sv-titulo); }
   .lig { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--sv-titulo); }
   .ouro { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
   .ouro:disabled { opacity: .6; cursor: default; }

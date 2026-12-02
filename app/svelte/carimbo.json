@@ -1,5 +1,5 @@
 {
-  "fonte": "2fe193635849f6cf336e2ed4ba715531e8bd949623c29768304ac2329e8d02c4",
+  "fonte": "cdd0c9e7360bc251b19a99acab0eca1c7472ba8d388909aea128a8d37becec1d",
   "arquivos": {
     "Cadastrar-Bo-HxoPX.js": "acff1e5a68456e94da5b4c2cda49a7b6571b3ba515e998ba499eed74a2919610",
     "CadastroRapido-CYrjml3C.js": "855e5edd343a80f419d88b980ca6ccc328938ae6616a64bb4312d5f8fd6afd90",
@@ -12,7 +12,7 @@
     "Juntar-RWbOrr4O.js": "adeaf915538b6165a8db9337ddddfdce63db04030d4c3e355c0274803a3ffc4e",
     "MeusDizimos-afk0Zts_.js": "a9adf3aaabfa61d77b91a18baf6b383b57f59dd4c5bb2c5b562f11e107583239",
     "MinhaCarteirinha-CvWw_Glq.js": "0de2e71fda849cb99e74f88c3310d0c01f0682c582e0f7b0676520bf2e08561d",
-    "MinhaVida-kPFbzowN.js": "0c388d1328f4bd5a1871bf91a334928831702eac1a9a88f4f81ed8cd6fb55b4b",
+    "MinhaVida-BBGS2Bne.js": "172e5f390a76a0c47476922cba92d3f9a11af3e7fbc18ab49fbb638bd8de9b3f",
     "Pessoas-Cdv0bwRZ.js": "3b53acb05240caa40c5af82e77eca3fda5336d4e51b9e0e19a408279e1a43587",
     "Repetidas-3tardCoq.js": "f1bf80b9d875e3f1ebdd244ef2bca202d08c652fd3498355e6a0aca5fa9683fc",
     "Sugestoes-B_lZcTHp.js": "5a461373ad58681513b5490b937660958ae943e68529d9474168616af92f6a24",
@@ -20,11 +20,11 @@
     "Transferencias-DI4I3nI-.js": "aec0d28411cfdc439e6830d8253a37b7841e3d1212e1fda2c8306dc8d8beae2b",
     "Transferir-Bld_WrSu.js": "d28e39d55157361c7b0df4a375634bad1727695d2f4c20c43a062640fd2bbba5",
     "comum.js": "f30e6bc7a4d03b8b7b6af6602b344446867a33c7f2ae1f98d219682fdc7dca80",
-    "financeiro.js": "8d2416e474697b9d6c23b60b1ac30a89609331ea367fc9a8cb9b1b5687592bdf",
+    "financeiro.js": "55a76aba33f4b7f599774f2e821711ffe582d40c4b581973f277ef6f984ab6c5",
     "imprimir-6jd8FcO0.js": "56eadb6aa09133ffffd86c008817765431c1731fcafc840ff7b3ce6246316fb1",
-    "membros.js": "7b11ccbbedb81ea5f509e4fa9f7216997ec63274b1479795371308b557dac443",
+    "membros.js": "4c9221cd1a0bf9c4cf8ec1f31934932375d15ac58527e26f7d0d60e327f607d0",
     "preload-helper-ARvDcSUK.js": "e0ef356954b6894e9b3940a8e868e0ca0fa2a8540243bcee48a3b05ae3c61ea1",
-    "telas.css": "ca924bc3a65ced444f53e566977e961e55650fe152e893ea9b0b0fa1bedaf595",
+    "telas.css": "1c8042700f37aa33526e37e569b52ec693936b0639d43c22c31df0125f7243bd",
     "tipos-Bzmr7GoI.js": "8df21ecd75a6cebd243a18eda7b35cebec34e9e686fee0fddd260798a8b6e47a"
   }
 }

@@ -36,14 +36,23 @@ export function diaCurto(iso: string | null | undefined): string {
 export const haParaLigar = (n: number): string => (n === 1 ? "Há 1 dízimo digital para ligar." : `Há ${n} dízimos digitais para ligar.`);
 /** "ligar os 2" / "ligar o Pix" (a trava) */
 export const ligarOs = (n: number): string => (n === 1 ? "ligar o Pix" : `ligar os ${n}`);
+/** a dica embaixo da folha digitada, em três pedaços: no notebook, o número do último lançamento vai em negrito (o r22) */
+export interface Dica { readonly antes: string; readonly forte: string; readonly depois: string }
 /** a dica embaixo da folha digitada: onde o último lançamento parou e quantos recibos já foram escritos no papel depois dele */
-export function dicaDaFolha(ultimo: { folha: number; dia: string | null } | null | undefined, folha: number | null, celular: boolean): string {
-  if (!ultimo) return celular ? "Confira no papel a próxima folha em branco do bloco." : "Ainda não há lançamento neste bloco. Confira no papel a próxima folha em branco.";
+export function dicaDaFolha(ultimo: { folha: number; dia: string | null } | null | undefined, folha: number | null, celular: boolean): Dica {
+  const so = (antes: string): Dica => ({ antes, forte: "", depois: "" });
+  if (!ultimo) return so(celular ? "Confira no papel a próxima folha em branco do bloco." : "Ainda não há lançamento neste bloco. Confira no papel a próxima folha em branco.");
   const escritos = folha && folha > ultimo.folha + 1 ? folha - ultimo.folha - 1 : 0;
   const recibos = escritos === 1 ? "1 recibo já foi escrito" : `${escritos} recibos já foram escritos`;
-  if (celular) return `O último lançado foi a ${folhaTxt(ultimo.folha)}${escritos ? `; depois, ${recibos} no papel.` : "."}`;
-  const base = `No sistema, o último lançamento parou na ${folhaTxt(ultimo.folha)}${ultimo.dia ? ` (${diaCurto(ultimo.dia)})` : ""}. Confira no papel a próxima folha em branco`;
-  return folha && escritos ? `${base}: aqui é a ${folhaTxt(folha)}, porque ${recibos} depois do último lançamento.` : `${base}.`;
+  if (celular) return so(`O último lançado foi a ${folhaTxt(ultimo.folha)}${escritos ? `; depois, ${recibos} no papel.` : "."}`);
+  const depois = `${ultimo.dia ? ` (${diaCurto(ultimo.dia)})` : ""}. Confira no papel a próxima folha em branco`;
+  return { antes: "No sistema, o último lançamento parou na ", forte: folhaTxt(ultimo.folha),
+    depois: folha && escritos ? `${depois}: aqui é a ${folhaTxt(folha)}, porque ${recibos} depois do último lançamento.` : `${depois}.` };
+}
+/** a tabela da área (o r22): as congregações com Pix esperando o recibo de papel no alto, depois as que tiveram Pix no mês; no mais, a ordem do
+ *  servidor (o nome) */
+export function ordemDaArea<T extends { readonly noMes: number; readonly paraLigar: number }>(lista: readonly T[]): T[] {
+  return [...lista].sort((a, b) => b.paraLigar - a.paraLigar || b.noMes - a.noMes);
 }
 /** o número da folha digitado ("70.097" ou "70097") → 70097; null quando não é número */
 export function lerFolha(v: string): number | null {

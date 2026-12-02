@@ -107,6 +107,8 @@ module.exports = async function provarDizimos(f) {
   ok(t.includes("José Carvalho · R$ 220,00") && t.includes("Marcos Antônio Reis · R$ 150,00") && t.includes("Helena Prado · R$ 350,00"), "pix: a lista com os Pix (os que esperam primeiro)");
   ok(t.includes("Informado") && t.includes("Recibo de papel") && t.includes("Conferido no extrato"), "pix: os 3 passos");
   ok(t.includes("No sistema, o último lançamento parou na 70.170 (quarta 02/12). Confira no papel a próxima folha em branco."), "pix: a dica do último lançamento", t);
+  ok((await page.evaluate(() => { const b = document.querySelector("#financeiroRaiz .dica strong"); return b ? b.textContent : null; })) === "70.170",
+    "pix: o número do último lançamento em negrito, como no r22");
   ok(t.includes("A planilha do bloco 1.403 fica aberta para ver. Lançar e fechar o mês: só depois de ligar os 2.") && t.includes("Ao lançar, a 70.171 já vem preenchida (Helena Prado · dízimo · Pix · R$ 350,00)."),
     "pix: a trava (a planilha aberta, a folha reservada)", t.slice(-400));
   bs = await botoes(page);
@@ -206,6 +208,9 @@ module.exports = async function provarDizimos(f) {
   t = await textoTela(page);
   ok(t.includes("Há 2 dízimos digitais para ligar. Escolha a folha em branco do bloco e digite o número.") && t.includes("Folha do recibo de papel de José")
     && t.includes("Informado") && t.includes("Extrato"), "celular pix: o aviso curto, a lista e a folha do José", t.slice(0, 500));
+  const barraC = await page.evaluate(() => { const vis = (e) => !!e && getComputedStyle(e).display !== "none" && e.getClientRects().length > 0;
+    return { voltar: vis(document.getElementById("btnVoltarCelular")), menu: vis(document.getElementById("btnMenuCelular")) }; });
+  ok(!barraC.voltar && barraC.menu, "celular pix: no alto, o menu (≡) e não a seta de voltar, como no r22 (a volta é o \"Ver a planilha\")", barraC);
   ok(t.includes("Lançar e fechar: depois de ligar os 2.") && t.includes("O último lançado foi a 70.170."), "celular pix: a trava e a dica curta", t.slice(-300));
   const largura = await page.evaluate(() => document.documentElement.scrollWidth);
   ok(largura <= 390, "celular pix: sem rolagem para o lado", largura);
@@ -223,6 +228,8 @@ module.exports = async function provarDizimos(f) {
   t = await textoTela(page);
   ok(t.includes("Dízimos por Pix dos membros") && t.includes("a área acompanha") && t.includes("Vila Nova 2 2 esperando o recibo de papel") && t.includes("Cidade Jardim 0 nenhum"),
     "área: a tabela (congregação, no mês, situação)", t.slice(0, 600));
+  ok(t.includes("Dízimos por Pix dos membros Área 2 · dezembro de 2026 · a área acompanha"), "área: o subtítulo com o nome da área (r22)", t.slice(0, 200));
+  ok(t.indexOf("Vila Nova 2") > 0 && t.indexOf("Vila Nova 2") < t.indexOf("Bela Vista"), "área: a congregação com Pix no alto da tabela (r22)", t.slice(0, 600));
   ok(t.includes("raro: 2 em dezembro, na Igreja toda") && !t.includes("em dezembro, na área"),"área: o \"raro\" conta os Pix do mês na Igreja toda (r22), não só os da área", t.slice(0, 600));
   ok(t.includes("Quem escreve o recibo de papel e liga ao Pix é a tesouraria da congregação."), "área: a nota de quem liga");
   ok(!(await page.evaluate(() => !!document.querySelector("#financeiroRaiz .caixa-folha"))), "área: nada de ligar");
@@ -273,6 +280,10 @@ module.exports = async function provarDizimos(f) {
   }));
   ok(forma.quando === "20/11, 15h30", "membro: o dia e a hora já vêm com agora (hora de Brasília)", forma.quando);
   ok(!forma.cab && !forma.menu, "membro: a página cheia, sem o cabeçalho da pessoa e sem o menu da direita (como no r22)", forma);
+  const cascaM = await page.evaluate(() => ({
+    cartoes: [...document.querySelectorAll("#subMeupainelMinhavida > .vida-grade, #subMeupainelMinhavida > .vida-mais-secao")].filter((e) => e.getClientRects().length > 0).length,
+    recolhido: (document.getElementById("sidebar") || { classList: { contains: () => null } }).classList.contains("recolhido") }));
+  ok(cascaM.cartoes === 0 && cascaM.recolhido === false, "membro: só os Meus dízimos na página (sem os compromissos e o \"O que é meu\") e o menu da esquerda aberto, como no r22", cascaM);
   const colF = forma.colunas.find((c) => c[0].startsWith("Informar")), colL = forma.colunas.find((c) => c[0].startsWith("Os meus"));
   ok(colF && colL && colF[1] < colL[1], "membro: o formulário à esquerda e a lista à direita", forma.colunas);
   // sem valor: não manda nada
@@ -322,6 +333,16 @@ module.exports = async function provarDizimos(f) {
   ok(t.includes("Informado 2 Recibo 3 Extrato") && t.includes("R$ 150,00 · seg 02/11, 08h10 Não confirmado pela tesouraria: no mesmo dia entregou em espécie"),
     "membro celular: os passos curtos e o motivo do Pix não confirmado", t);
   ok((await page.evaluate(() => document.body.innerText)).includes("Meus dízimos"), "membro celular: o título \"Meus dízimos\" no alto");
+  const celM = await page.evaluate(() => { const vis = (e) => !!e && getComputedStyle(e).display !== "none" && e.getClientRects().length > 0;
+    const p = document.getElementById("pilulasCelular");
+    return { pilulas: vis(p) ? p.innerText.replace(/s+/g, " ").trim() : "", voltar: vis(document.getElementById("btnVoltarCelular")), menu: vis(document.getElementById("btnMenuCelular")),
+      cartoes: [...document.querySelectorAll("#subMeupainelMinhavida > .vida-grade, #subMeupainelMinhavida > .vida-mais-secao")].filter(vis).length }; });
+  ok(celM.pilulas.includes("Início") && celM.pilulas.includes("Minha vida") && !celM.voltar && celM.menu && celM.cartoes === 0,
+    "membro celular: as pílulas da casca e o menu (≡) no alto, sem os cartões da casca embaixo, como no r22", celM);
+  await page.evaluate(() => { const b = document.querySelector("#pilulasCelular [data-pilula=vida]"); if (b) b.click(); });
+  await calmo(page); await espera(300); await calmo(page);
+  t = await textoMembro(page);
+  ok(t.includes("Linha do tempo") && !t.includes("Informar um dízimo dado por Pix"), "membro celular: a pílula \"Minha vida\" volta à ficha", t.slice(0, 300));
   await fechar(s, "membro no celular");
 
 };

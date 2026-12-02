@@ -341,6 +341,30 @@ describe("a fotografia da carta (o conteúdo guardado: o histórico inteiro para
     expect(c.historico.batismoEspirito).toBeNull();
     expect(c.curto).toEqual({ funcao: null, cargos: [] });
   });
+  test("o congregado apresentado (decisão de 02/12): a chegada é a apresentação; a admissão da ficha vale antes; o arrolamento continua sem", () => {
+    const lucas = { membroId: 30640, nome: "Lucas Moreira", nascimento: "2014-05-14", situacaoMembro: "CONGREGADO", formaAdmissao: null, dataAdmissao: null,
+      dataBatismo: null, estadoCivil: null };
+    const apresentacao = { data: "2018-05-14", congregacao: "Vila Nova" };
+    const c = s.montarConteudoDaCarta(fontes({ membro: lucas, raiz: { apresentacao } }), opcoes);
+    expect(c.historico.chegada).toEqual({ data: "2018-05-14", forma: "APRESENTACAO", congregacao: "Vila Nova" });
+    const admitido = s.montarConteudoDaCarta(fontes({ raiz: { apresentacao } }), opcoes);
+    expect(admitido.historico.chegada).toEqual({ data: "2009-03-12", forma: "BATISMO", congregacao: "Vila Nova" });
+    const arrolado = s.montarConteudoDaCarta(fontes({ membro: { ...lucas, situacaoMembro: "ARROLAMENTO" }, raiz: { apresentacao } }), opcoes);
+    expect(arrolado.historico.chegada).toBeNull();
+  });
+  test("a apresentação da pessoa: o mesmo nome, sem diferenciar maiúsculas, acentos e espaços; a mais antiga; nenhuma quando o nome é outro", () => {
+    const linhas = [
+      { NomeCrianca: "Beatriz Moreira", DataApresentacao: "2013-01-20", Congregacao: "Vila Nova" },
+      { NomeCrianca: "  LUCAS  moreíra ", DataApresentacao: "2018-05-14", Congregacao: "Vila Nova" },
+      { NomeCrianca: "Lucas Moreira", DataApresentacao: "2019-02-03", Congregacao: "Centro" }
+    ];
+    expect(s.apresentacaoDaPessoa(linhas, "Lucas Moreira")).toEqual({ data: "2018-05-14", congregacao: "Vila Nova" });
+    expect(s.apresentacaoDaPessoa(linhas, "Lúcas Moreira")).toEqual({ data: "2018-05-14", congregacao: "Vila Nova" });
+    expect(s.apresentacaoDaPessoa(linhas, "Lucas Moreira Filho")).toBeNull();
+    expect(s.apresentacaoDaPessoa([], "Lucas Moreira")).toBeNull();
+    expect(s.apresentacaoDaPessoa([{ NomeCrianca: "Lucas", DataApresentacao: null, Congregacao: null }], "Lucas")).toBeNull();
+    expect(s.apresentacaoDaPessoa([{ NomeCrianca: "Lucas", DataApresentacao: "2018-05-14", Congregacao: null }], "lucas")).toEqual({ data: "2018-05-14", congregacao: null });
+  });
   test("o menor faz 18 no dia da saída: já não é menor", () => {
     const c = s.montarConteudoDaCarta(fontes({ membro: { nascimento: "2008-11-25" } }), opcoes);
     expect(c.pessoa.menor).toBe(false);

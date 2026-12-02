@@ -8,6 +8,7 @@
 // geral; a turma da EBD, como a congregação.
 const { ordemDoCargo } = require("./nivelDoCargo");
 const { ROTULO_CARGO } = require("./escada");
+const { apresentacaoDaPessoa } = require("./saidaMembro");
 
 const DIA_BR = (col) => `CONVERT(varchar(10), DATEADD(HOUR, -3, ${col}), 120)`;
 const DIA = (col) => `CONVERT(varchar(10), ${col}, 120)`;
@@ -55,7 +56,16 @@ async function lerFontesDaCarta(executor, sql, membroId, dia) {
     `IF OBJECT_ID(N'dbo.TransferenciasCongregacao', N'U') IS NOT NULL
        SELECT TOP 1 co.Nome AS Origem FROM TransferenciasCongregacao t JOIN Congregacoes co ON co.CongregacaoId = t.CongregacaoOrigemId
        WHERE t.MembroId = @id AND t.Situacao = N'CONCLUIDA' ORDER BY t.DecididoEm
-     ELSE SELECT CAST(NULL AS NVARCHAR(200)) AS Origem WHERE 1 = 0`
+     ELSE SELECT CAST(NULL AS NVARCHAR(200)) AS Origem WHERE 1 = 0`,
+    // a apresentação (a chegada do congregado, decisão de 02/12): a tabela não tem a matrícula da criança; vale a do pai ou da mãe da pessoa (o vínculo
+    // PAI_FILHO, o mesmo de lerFamiliaDaSaida) com o mesmo nascimento. O nome se compara em JS, sem acento (saidaMembro.apresentacaoDaPessoa)
+    `IF OBJECT_ID(N'dbo.ApresentacoesCrianca', N'U') IS NOT NULL
+       SELECT a.NomeCrianca, ${DIA("a.DataApresentacao")} AS DataApresentacao, co.Nome AS Congregacao
+       FROM ApresentacoesCrianca a JOIN MembroReferencia m ON m.MembroId = @id AND m.DataNascimento = a.DataNascimento
+       LEFT JOIN Congregacoes co ON co.CongregacaoId = a.CongregacaoId
+       WHERE EXISTS (SELECT 1 FROM VinculosFamiliares v JOIN TiposVinculoFamiliar t ON t.TipoVinculoId = v.TipoVinculoId AND t.Codigo = N'PAI_FILHO'
+                     WHERE v.MembroParenteId = @id AND v.MembroId IN (a.MembroIdPai, a.MembroIdMae))
+     ELSE SELECT CAST(NULL AS NVARCHAR(200)) AS NomeCrianca, CAST(NULL AS varchar(10)) AS DataApresentacao, CAST(NULL AS NVARCHAR(200)) AS Congregacao WHERE 1 = 0`
   ];
   const r = await executor.request().input("id", sql.Int, membroId).query(lotes.join(";\n"));
   const rs = r.recordsets || [];
@@ -91,7 +101,8 @@ async function lerFontesDaCarta(executor, sql, membroId, dia) {
     localBatismo: (lido(1)[0] && lido(1)[0].Local) || null,
     espiritoSanto: espirito ? { data: espirito.DataMarco, aproximada: !!espirito.DataAproximada } : null,
     consagracoes, cargos, disciplina,
-    chegadaCongregacao: (origem && origem.Origem) || m.Congregacao || null
+    chegadaCongregacao: (origem && origem.Origem) || m.Congregacao || null,
+    apresentacao: apresentacaoDaPessoa(lido(10), m.Nome)
   };
 }
 

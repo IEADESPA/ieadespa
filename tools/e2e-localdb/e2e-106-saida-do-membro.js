@@ -4,6 +4,7 @@
 //  - as recusas que não gravam nada: o destino que não é cidade e estado, o "filho" que não é da lista, a situação que a carta não conhece;
 //  - a saída: uma linha na SaidasDoRol por pessoa (o filho ligado à de quem pediu), a impressão que confere, o protocolo e o código, DESLIGADO com a data e
 //    a causa, a vacância (o cargo, a função), a carta antiga de mudança cancelada, as sessões caídas; os contatos ficam (o apagamento é aos 30 dias);
+//  - a chegada do congregado é a apresentação (decisão de 02/12): a do pai ou da mãe, o mesmo nascimento e o mesmo nome sem acento;
 //  - a segunda saída da mesma pessoa: "já saiu", sem linha nova; quem está em arrolamento sai (D1).
 // Roda sobre a base cenario-189 (`BASE=cenario-189 bash rodar.sh roteiro e2e-106-saida-do-membro.js`).
 const L = require("./lib");
@@ -19,6 +20,7 @@ async function limpar() {
   await q(`DELETE FROM SaidasDoRol WHERE MembroId IN (${lista}) AND JuntoComSaidaId IS NOT NULL;
            DELETE FROM SaidasDoRol WHERE MembroId IN (${lista});
            DELETE FROM CartasTransito WHERE MembroId IN (${lista});
+           DELETE FROM ApresentacoesCrianca WHERE MembroIdPai IN (${lista}) OR MembroIdMae IN (${lista});
            DELETE FROM VinculosFamiliares WHERE MembroId IN (${lista}) OR MembroParenteId IN (${lista});
            DELETE FROM Lideranca WHERE MembroId IN (${lista});
            DELETE FROM CargosMinisteriaisHistorico WHERE MembroId IN (${lista});
@@ -54,6 +56,14 @@ async function principal() {
            INSERT INTO CargosMinisteriaisHistorico (MembroId, Cargo, Desde, Ate, Origem) VALUES (${CARLOS}, N'DIACONO', '2017-06-10', NULL, N'CADASTRO');
            INSERT INTO CartasTransito (MembroId, Tipo, Destino, SolicitadoPor, Status) VALUES (${CARLOS}, N'MUDANCA', N'Igreja antiga', ${CARLOS}, N'SOLICITADA');
            INSERT INTO SessoesAtivas (MembroId, DispositivoInfo) VALUES (${CARLOS}, N'e2e106')`, { p: papelTes, c: c1.CongregacaoId });
+  // as apresentações: a do Lucas pelo pai (o nome com outra caixa, acento e espaço); uma mais antiga de mesmo nome e nascimento, mas de quem não é pai dele
+  // (não vale); a da mãe com o nascimento da Beatriz e outro nome (não vale: a Beatriz fica sem chegada)
+  await q(`INSERT INTO ApresentacoesCrianca (NomeCrianca, DataNascimento, MembroIdPai, MembroIdMae, Modalidade, DataApresentacao, CongregacaoId) VALUES
+    (N'lúcas  FILHO e2e106', @l, ${CARLOS}, NULL, N'SOLENE', DATEADD(DAY, 60, @l), @c),
+    (N'Lucas Filho E2E106', @l, ${VAGO}, NULL, N'SOLENE', DATEADD(DAY, 30, @l), @c),
+    (N'Rute Outra E2E106', @b, NULL, ${ANA}, N'RESERVADA', DATEADD(DAY, 40, @b), @c)`, { c: c1.CongregacaoId, b: anos(15), l: anos(8) });
+  const apresentacaoLucas = await escalar(`SELECT CONVERT(varchar(10), DataApresentacao, 120) FROM ApresentacoesCrianca WHERE MembroIdPai = ${CARLOS}`);
+  const nomeC1 = await escalar(`SELECT Nome FROM Congregacoes WHERE CongregacaoId = ${Number(c1.CongregacaoId)}`);
   const pool = await obterPool();
   const linhas = async () => escalar(`SELECT COUNT(*) FROM SaidasDoRol WHERE MembroId IN (${lista})`);
   const status = async (id) => escalar(`SELECT Status FROM MembroReferencia WHERE MembroId = ${id}`);
@@ -106,6 +116,14 @@ async function principal() {
   ok(cLucas.situacao.codigo === "PAZ" && cLucas.tratamento === "o menor" && cLucas.junto && cLucas.junto.com.nome === "Carlos Saída E2E106"
     && cLucas.junto.com.matricula === CARLOS && cLucas.junto.com.sexo === "M", "a carta do Lucas: em Paz, o menor, saiu com o pai", cLucas);
   ok(cCarlos.pedido && cCarlos.pedido.como === "PROPRIO" && cLucas.pedido.como === "RESPONSAVEL", "o pedido de cada carta", [cCarlos.pedido, cLucas.pedido]);
+  const cBeatriz = JSON.parse(rows.find((x) => x.MembroId === BEATRIZ).Conteudo);
+  ok(JSON.stringify(cLucas.historico.chegada) === JSON.stringify({ data: apresentacaoLucas, forma: "APRESENTACAO", congregacao: nomeC1 }),
+    "a chegada do Lucas (congregado): a apresentação pelo pai, com o nome sem acento nem caixa; não a de quem não é pai", [cLucas.historico.chegada, apresentacaoLucas]);
+  ok(cBeatriz.historico.chegada === null, "a Beatriz: a apresentação da mãe tem outro nome; sem chegada (um traço)", cBeatriz.historico.chegada);
+  ok(cCarlos.historico.chegada && cCarlos.historico.chegada.forma === "BATISMO", "o Carlos: a admissão da ficha", cCarlos.historico.chegada);
+  const textosLucas = require(L.path.join(L.API, "shared/cartaMudanca.js")).textosDaCarta(cLucas, { selo: "0".repeat(32) });
+  ok(textosLucas.historico.find((l) => l[0] === "Chegada")[1] === `${apresentacaoLucas.split("-").reverse().join("/")}, apresentado na Congregação ${nomeC1}`,
+    "na carta: \"dd/mm/aaaa, apresentado na Congregação ...\"", textosLucas.historico[0]);
 
   console.log("== a ficha depois da saída ==");
   const fichas = await q(`SELECT MembroId, Status, SituacaoMembro, CONVERT(varchar(10), DataSaida, 120) AS DataSaida, MotivoSaida, CargoMinisterial, Email

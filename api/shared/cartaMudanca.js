@@ -48,9 +48,10 @@ function textosDaCarta(conteudo, { selo, endereco = enderecoPadrao() }) {
   const arrolamento = situacao.codigo === "ARROLAMENTO";
   const com = c.junto && c.junto.com, filhos = (c.junto && c.junto.filhos) || [];
 
-  const chegada = h.chegada
-    ? [dataBr(h.chegada.data), FORMA_ADMISSAO[h.chegada.forma], h.chegada.congregacao ? `na Congregação ${h.chegada.congregacao}` : null].filter(Boolean).join(", ")
-    : TRACO;
+  // a chegada do congregado é a apresentação (decisão de 02/12; r31-carta: "14/05/2018, apresentado na Congregação Vila Nova")
+  const chegada = !h.chegada ? TRACO : h.chegada.forma === "APRESENTACAO"
+    ? `${dataBr(h.chegada.data)}, ${porSexo(p.sexo, "apresentado", "apresentada", "apresentado(a)")}${h.chegada.congregacao ? ` na Congregação ${h.chegada.congregacao}` : ""}`
+    : [dataBr(h.chegada.data), FORMA_ADMISSAO[h.chegada.forma], h.chegada.congregacao ? `na Congregação ${h.chegada.congregacao}` : null].filter(Boolean).join(", ");
   const aguas = h.batismoAguas ? [dataBr(h.batismoAguas.data), h.batismoAguas.local].filter(Boolean).join(", ") : TRACO;
   const espirito = h.batismoEspirito ? `${h.batismoEspirito.aproximada ? "por volta de " : ""}${dataBr(h.batismoEspirito.data)}` : TRACO;
   const funcao = c.curto && c.curto.funcao ? (c.curto.funcao.data ? `${c.curto.funcao.nome}, em ${dataBr(c.curto.funcao.data)}` : c.curto.funcao.nome) : TRACO;

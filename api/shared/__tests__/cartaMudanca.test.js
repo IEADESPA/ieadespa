@@ -118,6 +118,14 @@ describe("os outros casos", () => {
     expect(t.cabecalho.congregacao).toBe("");
     expect(plano(t.apresentacao)).not.toMatch(/da Congregação/);
   });
+  test("o congregado: a chegada é a apresentação (decisão de 02/12), como no desenho; no feminino; sem a congregação", () => {
+    const comApresentacao = (sexo, congregacao) => textosDaCarta({ ...LUCAS, pessoa: { ...LUCAS.pessoa, sexo },
+      historico: { ...LUCAS.historico, chegada: { data: "2018-05-14", forma: "APRESENTACAO", congregacao } } }, { selo: SELO, endereco: ENDERECO })
+      .historico.find((l) => l[0] === "Chegada")[1];
+    expect(comApresentacao("M", "Vila Nova")).toBe("14/05/2018, apresentado na Congregação Vila Nova");
+    expect(comApresentacao("F", "Vila Nova")).toBe("14/05/2018, apresentada na Congregação Vila Nova");
+    expect(comApresentacao("M", null)).toBe("14/05/2018, apresentado");
+  });
 });
 
 describe("o nome do arquivo e a matrícula", () => {

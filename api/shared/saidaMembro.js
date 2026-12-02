@@ -200,6 +200,21 @@ function idadeNoDia(nascimento, dia) {
   if (d.getUTCMonth() < n.getUTCMonth() || (d.getUTCMonth() === n.getUTCMonth() && d.getUTCDate() < n.getUTCDate())) idade--;
   return idade;
 }
+// o nome para comparar: sem acento, sem diferença de maiúsculas, com um espaço só entre as palavras
+const chaveDoNome = (nome) => String(nome || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * A apresentação da pessoa (decisão de 02/12): dbo.ApresentacoesCrianca não guarda a matrícula da criança, só o nome, o nascimento e o pai ou a mãe.
+ * `linhas`: as apresentações já filtradas pelo pai ou pela mãe da pessoa e pelo mesmo nascimento ({ NomeCrianca, DataApresentacao, Congregacao });
+ * aqui fica a de mesmo nome (sem acento nem maiúsculas), a mais antiga. null se nenhuma bate.
+ */
+function apresentacaoDaPessoa(linhas, nome) {
+  const alvo = chaveDoNome(nome);
+  const achadas = (linhas || []).filter((l) => l.DataApresentacao && alvo && chaveDoNome(l.NomeCrianca) === alvo)
+    .sort((x, y) => String(x.DataApresentacao).localeCompare(String(y.DataApresentacao)));
+  return achadas.length ? { data: achadas[0].DataApresentacao, congregacao: achadas[0].Congregacao || null } : null;
+}
+
 const porData = (campo) => (x, y) => (x[campo] ? (y[campo] ? x[campo].localeCompare(y[campo]) : -1) : (y[campo] ? 1 : 0)) || String(x.nome).localeCompare(String(y.nome), "pt-BR");
 
 /**
@@ -223,7 +238,11 @@ function montarConteudoDaCarta(fontes, { dia, destino, protocolo, codigo, pedido
     tratamento, situacao, congregacao: m.congregacao, area: m.area, destino,
     historico: {
       // a data de entrada de quem está em arrolamento veio do sistema pago, com sentido desconhecido: não vai (D1, "sem inventar o que a ficha não tem")
-      chegada: !arrolamento && m.dataAdmissao ? { data: m.dataAdmissao, forma: m.formaAdmissao, congregacao: fontes.chegadaCongregacao } : null,
+      // sem a admissão na ficha, a chegada do congregado é a apresentação (decisão de 02/12); sem as duas, um traço. Data de conversão não existe no banco
+      chegada: arrolamento ? null
+        : m.dataAdmissao ? { data: m.dataAdmissao, forma: m.formaAdmissao, congregacao: fontes.chegadaCongregacao }
+          : fontes.apresentacao && fontes.apresentacao.data ? { data: fontes.apresentacao.data, forma: "APRESENTACAO", congregacao: fontes.apresentacao.congregacao || null }
+            : null,
       batismoAguas: m.dataBatismo ? { data: m.dataBatismo, local: fontes.localBatismo || null } : null,
       batismoEspirito: fontes.espiritoSanto && fontes.espiritoSanto.data ? { data: fontes.espiritoSanto.data, aproximada: !!fontes.espiritoSanto.aproximada } : null,
       consagracoes,
@@ -253,7 +272,7 @@ function etapaDevida(diaSaida, hoje) {
 
 module.exports = {
   CIDADE_PADRAO, FRASE_ARROLAMENTO, DIAS_DA_CARTA, ALFABETO_CODIGO, TAMANHO_CODIGO, MENSAGENS_PENDENTES,
-  destinoDaCarta, situacaoDaCarta, tratamentoDaCarta, assinaturasDaCarta, cargosDaCartaCurta, funcaoDaCartaCurta, montarConteudoDaCarta, idadeNoDia,
+  destinoDaCarta, situacaoDaCarta, tratamentoDaCarta, assinaturasDaCarta, cargosDaCartaCurta, funcaoDaCartaCurta, montarConteudoDaCarta, idadeNoDia, apresentacaoDaPessoa,
   gerarCodigoCurto, normalizarCodigoCurto, codigoCurtoValido, formatarCodigoCurto,
   gerarSal, impressaoDigital, seloDoQr, conferirSelo, canonico,
   ultimoDiaDaCarta, cartaVencida, etapaDevida, dataBr

@@ -1,0 +1,172 @@
+// A saída do rol com a carta de mudança, do lado da tela (FASE 10, Membros, missão B, fatia 1; r29 e r31): o membro pede a carta na Minha vida ("Pedir a minha
+// carta": a cidade e os filhos, depois conferir e confirmar com o PIN ou o código no e-mail) e baixa as cartas em "Minhas cartas" (a sessão que só abre
+// as cartas, por 30 dias). As rotas: api/MinhaSaida e api/MinhasCartas. A lista das cidades é a mesma do servidor (api/shared/recursos/cidades-br.json),
+// baixada só quando a pessoa escreve no campo.
+import { ponte } from "../../comum/ponte";
+import { pedir, qs, type Resultado } from "../../comum/api";
+
+export type Sexo = "M" | "F" | null;
+
+/** um pedaço de texto da carta: o texto, ou o que sai em negrito */
+export type Pedaco = string | { readonly forte: string };
+
+export interface FilhoDaSaida {
+  readonly membroId: number;
+  readonly nome: string;
+  readonly sexo: Sexo;
+  readonly idade: number | null;
+  /** "congregada", "congregado" ou null (membro) */
+  readonly situacao: string | null;
+}
+
+export interface HistoricoDaCarta {
+  readonly chegada: { readonly data: string; readonly forma: string | null; readonly congregacao: string | null } | null;
+  readonly batismoAguas: { readonly data: string; readonly local: string | null } | null;
+  readonly batismoEspirito: { readonly data: string; readonly aproximada: boolean } | null;
+  readonly consagracoes: readonly { readonly nome: string; readonly data: string | null }[];
+  readonly cargos: readonly { readonly nome: string; readonly inicio: string | null; readonly fim: string | null; readonly ativo: boolean }[];
+}
+
+export interface Previa {
+  readonly pessoa: { readonly membroId: number; readonly nome: string; readonly sexo: Sexo; readonly congregacao: string | null; readonly area: string | null;
+    readonly idade: number | null };
+  readonly situacao: { readonly codigo: string; readonly rotulo: string };
+  readonly filhos: readonly FilhoDaSaida[];
+  readonly conjuge: { readonly nome: string; readonly sexo: Sexo } | null;
+  readonly historico: HistoricoDaCarta;
+  /** os cargos que ficam vagos na hora */
+  readonly vagos: readonly string[];
+  /** "diácono", "presbítero"... (a função que a pessoa deixa) ou null */
+  readonly funcao: string | null;
+  /** tem credencial de obreiro válida (é recolhida na hora) */
+  readonly credencial: boolean;
+  readonly emailMascarado: string | null;
+  readonly dia: string;
+  readonly ultimoDia: string;
+  /** como confirmar: o PIN, ou o código no e-mail para quem não tem PIN */
+  readonly confirmarCom: "PIN" | "CODIGO";
+}
+
+export interface SaidaFeita {
+  readonly saidaId: number;
+  readonly membroId: number;
+  readonly nome: string;
+  readonly papel: string;
+  readonly situacao: string;
+  readonly protocolo: string;
+}
+
+export interface RespostaSaida {
+  /** a sessão nova, só das cartas (as de antes caíram na saída) */
+  readonly token: string;
+  readonly dia: string;
+  readonly ultimoDia: string;
+  readonly emailEnviado: boolean;
+  readonly emailMascarado: string | null;
+  readonly saidas: readonly SaidaFeita[];
+}
+
+export interface CartaNaLista {
+  readonly saidaId: number;
+  readonly nome: string;
+  /** "a sua", "a filha", "o filho" */
+  readonly papel: string;
+  /** "membro em comunhão", "congregada"... */
+  readonly situacao: string;
+  readonly protocolo: string;
+  readonly codigo: string;
+  readonly emitidaEm: string;
+  readonly arquivo: string;
+}
+
+export interface MinhasCartas {
+  readonly cartas: readonly CartaNaLista[];
+  readonly dia?: string;
+  readonly ultimoDia?: string;
+  readonly congregacao?: string | null;
+  /** só a cidade de destino ("Marabá") */
+  readonly cidade?: string | null;
+  /** para onde o e-mail das cartas foi (só se foi) */
+  readonly emailMascarado?: string | null;
+}
+
+export interface TextosDaCarta {
+  readonly cabecalho: { readonly igreja: string; readonly congregacao: string; readonly protocolo: string };
+  readonly titulo: string;
+  readonly local: string;
+  readonly saudacao: string;
+  readonly apresentacao: readonly Pedaco[];
+  readonly situacao: { readonly membro: boolean; readonly congregado: boolean; readonly texto: string | null; readonly frase: string | null };
+  readonly recomendacao: string;
+  readonly historico: readonly (readonly [string, string])[];
+  readonly acompanham: string | null;
+  readonly emitida: string;
+  readonly valeSemAssinatura: string;
+  readonly assinaturas: readonly { readonly nome: string | null; readonly rotulo: string }[];
+  readonly qr: { readonly url: string; readonly texto: string; readonly pedacos: readonly Pedaco[] };
+  readonly codigo: string;
+}
+
+export interface Carta extends CartaNaLista {
+  readonly textos: TextosDaCarta;
+}
+
+const matricula = (): string => ponte().sessao().matricula;
+
+export const lerPrevia = (): Promise<Resultado<Previa>> => pedir<Previa>("/minha-saida" + qs({ matricula: matricula() }));
+
+/** manda ao e-mail da ficha o código que confirma a saída (quem não tem PIN) */
+export const pedirCodigo = (): Promise<Resultado<{ readonly mensagem: string }>> =>
+  pedir<{ mensagem: string }>("/minha-saida/codigo", { metodo: "POST", corpo: { matricula: matricula() } });
+
+/** sai do rol: a cidade (em branco, Parauapebas - PA), os filhos que vão junto e o PIN ou o código */
+export const sair = (pedido: { readonly destino: string; readonly filhos: readonly number[]; readonly pin?: string; readonly codigo?: string }): Promise<Resultado<RespostaSaida>> =>
+  pedir<RespostaSaida>("/minha-saida/sair", { metodo: "POST", corpo: { matricula: matricula(), ...pedido } });
+
+export const lerMinhasCartas = (): Promise<Resultado<MinhasCartas>> => pedir<MinhasCartas>("/minhas-cartas" + qs({ matricula: matricula() }));
+
+export const lerCarta = (saidaId: number): Promise<Resultado<Carta>> => pedir<Carta>(`/minhas-cartas/${saidaId}` + qs({ matricula: matricula() }));
+
+/** baixa o PDF da carta pelo fetch autenticado da casca (um link solto iria sem a sessão); devolve "" ou a mensagem da falha */
+export async function baixarCarta(saidaId: number, arquivo: string): Promise<string> {
+  const p = ponte();
+  let res: Response;
+  try { res = await p.pedir(p.apiBase + `/minhas-cartas/${saidaId}` + qs({ matricula: matricula(), formato: "pdf" })); } catch {
+    return "Não deu para baixar a carta agora. Confira a internet e tente de novo.";
+  }
+  if (!res.ok) return "Não deu para baixar a carta agora. Tente de novo.";
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = arquivo;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return "";
+}
+
+// ---------- a lista das cidades do Brasil ----------
+let cidades: Promise<readonly string[]> | null = null;
+/** a chave da busca: sem acento, minúsculas, o hífen igual ao espaço (a mesma regra do servidor, api/shared/cidadesBr.js) */
+export const chaveDaCidade = (texto: string): string =>
+  texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[’‘`´]/g, "'").replace(/[-\s]+/g, " ").trim();
+
+function lista(): Promise<readonly string[]> {
+  cidades ??= import("../../../../api/shared/recursos/cidades-br.json").then((m) => m.default as readonly string[])
+    .catch((e: unknown) => { cidades = null; throw e; });
+  return cidades;
+}
+
+/** as cidades que começam com o que a pessoa escreveu (até `limite`), na ordem da lista */
+export async function buscarCidades(texto: string, limite = 4): Promise<readonly string[]> {
+  const chave = chaveDaCidade(texto);
+  if (chave.length < 2) return [];
+  const todas = await lista();
+  const achadas: string[] = [];
+  for (const c of todas) {
+    if (chaveDaCidade(c).startsWith(chave)) achadas.push(c);
+    if (achadas.length >= limite) break;
+  }
+  return achadas;
+}

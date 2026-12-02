@@ -124,6 +124,16 @@ async function salvarAnexoSugestao(bufferArquivo, mimeType) {
   return nomeBlob;
 }
 
+// FASE 10, Financeiro, parte 6 — o comprovante de quando a espécie do caixa virou Pix (a foto do depósito ou do Pix): no container privado dos
+// documentos, com o nome começando por "cxa-" (o banco só aceita esses nomes). Devolve o NOME.
+async function salvarComprovanteCaixa(bufferArquivo, mimeType) {
+  const container = getContainerClient(CONTAINER_DOCUMENTOS);
+  await container.createIfNotExists();
+  const nomeBlob = `cxa-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  await container.getBlockBlobClient(nomeBlob).uploadData(bufferArquivo, { blobHTTPHeaders: { blobContentType: mimeType } });
+  return nomeBlob;
+}
+
 function urlDocumentoComSas(urlBlob) {
   return gerarUrlComSas(CONTAINER_DOCUMENTOS, urlBlob);
 }
@@ -187,4 +197,4 @@ async function salvarJsonPrivadoSe(nomeBlob, objeto, etag) {
   }
 }
 
-module.exports = { salvarFoto, excluirFoto, lerFoto, urlComSas, salvarDocumento, salvarArteCarteirinha, salvarAnexoSugestao, urlDocumentoComSas, excluirDocumento, salvarJsonPrivado, lerJsonPrivado, lerJsonPrivadoComVersao, salvarJsonPrivadoSe };
+module.exports = { salvarFoto, excluirFoto, lerFoto, urlComSas, salvarDocumento, salvarArteCarteirinha, salvarAnexoSugestao, salvarComprovanteCaixa, urlDocumentoComSas, excluirDocumento, salvarJsonPrivado, lerJsonPrivado, lerJsonPrivadoComVersao, salvarJsonPrivadoSe };

@@ -119,6 +119,8 @@ module.exports = async function provarDizimos(f) {
   await digitarFolha(page, "70.173");
   t = await textoTela(page);
   ok(t.includes("livre · bloco 1.403") && t.includes("aqui é a 70.173, porque 2 recibos já foram escritos depois do último lançamento."), "pix: a folha livre e a dica com os recibos escritos", t.slice(0, 900));
+  ok(t.includes("Ao lançar, a 70.173 já vem preenchida (José Carvalho · dízimo · Pix · R$ 220,00).") && !t.includes("Ao lançar, a 70.171"),
+    "pix: a trava fala da folha digitada e livre para o Pix escolhido (r22), não da reservada antes", t.slice(-400));
   let antesL = pedidos(api, `${D}/ligar`, "POST").length;
   ok(await clicar(page, "Ligar à folha 70.173"), "pix: o botão diz a folha digitada");
   let pl = await esperarPedido(api, `${D}/ligar`, "POST", antesL);
@@ -221,6 +223,7 @@ module.exports = async function provarDizimos(f) {
   t = await textoTela(page);
   ok(t.includes("Dízimos por Pix dos membros") && t.includes("a área acompanha") && t.includes("Vila Nova 2 2 esperando o recibo de papel") && t.includes("Cidade Jardim 0 nenhum"),
     "área: a tabela (congregação, no mês, situação)", t.slice(0, 600));
+  ok(t.includes("raro: 2 em dezembro, na Igreja toda") && !t.includes("em dezembro, na área"),"área: o \"raro\" conta os Pix do mês na Igreja toda (r22), não só os da área", t.slice(0, 600));
   ok(t.includes("Quem escreve o recibo de papel e liga ao Pix é a tesouraria da congregação."), "área: a nota de quem liga");
   ok(!(await page.evaluate(() => !!document.querySelector("#financeiroRaiz .caixa-folha"))), "área: nada de ligar");
   await fechar(s, "área nos Dízimos por Pix");

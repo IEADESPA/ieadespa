@@ -174,7 +174,8 @@ function responderDigital(estado, nivel, metodo, u, corpo) {
     const congregacoes = daArea.map((c) => { const d = c.id === 2 ? estado.digitais : []; return { id: c.id, nome: c.nome,
       noMes: d.filter((x) => x.pixEm >= mes && x.situacao !== "EXCLUIDO").length, paraLigar: d.filter((x) => x.situacao === "INFORMADO").length }; })
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-    return { corpo: { sucesso: true, mes, congregacoes, resumo: { noMes: congregacoes.reduce((s2, c) => s2 + c.noMes, 0), paraLigar: congregacoes.reduce((s2, c) => s2 + c.paraLigar, 0) } } };
+    return { corpo: { sucesso: true, mes, congregacoes, resumo: { noMes: congregacoes.reduce((s2, c) => s2 + c.noMes, 0), paraLigar: congregacoes.reduce((s2, c) => s2 + c.paraLigar, 0) },
+      noMesNaIgreja: r22 ? 2 : estado.digitais.filter((d) => d.pixEm >= mes && d.situacao !== "EXCLUIDO").length } };
   }
   const SO = "Quem liga o dízimo por Pix é a congregação ou a Tesouraria Geral por ela; a área acompanha.";
   if (p === "/api/financeiro/dizimo-digital/folha" && metodo === "GET") {

@@ -86,7 +86,7 @@
     } catch { return ""; }
   }
   const subtitulo = $derived.by(() => {
-    if (nivel === "area" && !congregacaoId) return area ? `${area.congregacoes.length ? "" : ""}${nomeDoMes(area.mes)} de ${area.mes.slice(0, 4)} · a área acompanha` : "";
+    if (nivel === "area" && !congregacaoId) return area ? `${nomeDoMes(area.mes)} de ${area.mes.slice(0, 4)} · a área acompanha` : "";
     if (!lista?.hoje || !cong) return "";
     const quando = `${diaComSemana(lista.hoje)}, ${horaAgora()}`;
     if (!podeLigar) return `${quando} · ${cong.nome} · a área acompanha`;

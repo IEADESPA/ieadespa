@@ -14,6 +14,7 @@
 //  - a carta vale 30 dias (a página do QR mostra os dados até o 30º dia, inclusive); depois, vence e os dados se apagam; com 1 ano, o resto da ficha.
 // O que a carta não sabe dizer volta como `pendente` (sem texto inventado): a rota recusa, com a mensagem de MENSAGENS_PENDENTES.
 const crypto = require("crypto");
+const { cidadeDaLista } = require("./cidadesBr");
 
 const CIDADE_PADRAO = "Parauapebas - PA";
 const FRASE_ARROLAMENTO = "O cadastro desta pessoa estava em atualização no sistema da igreja.";
@@ -44,17 +45,18 @@ const dataBr = (iso) => iso.split("-").reverse().join("/");
 const ultimoDiaDoMes = (d) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
 
 // ---------- o destino ----------
-/** o destino da carta: { ok, destino } no formato da lista ("Marabá - PA"), ou { ok: false, mensagem } */
+/** o destino da carta: { ok, destino } com o nome da lista das cidades do Brasil ("Marabá - PA", shared/cidadesBr.js), ou { ok: false, mensagem } */
 function destinoDaCarta(texto) {
   if (texto === null || texto === undefined) return { ok: true, destino: CIDADE_PADRAO };
   if (typeof texto !== "string") return { ok: false, mensagem: MENSAGEM_DESTINO };
-  const limpo = texto.replace(/\s+/g, " ").trim();
+  const limpo = texto.replace(/[’‘`´]/g, "'").replace(/\s+/g, " ").trim();
   if (!limpo) return { ok: true, destino: CIDADE_PADRAO };
   const m = /^(.+?)\s*[-/]\s*([A-Za-z]{2})$/.exec(limpo);
   if (!m) return { ok: false, mensagem: MENSAGEM_DESTINO };
   const cidade = m[1].trim(), uf = m[2].toUpperCase();
   if (!UFS.has(uf) || !NOME_DE_CIDADE.test(cidade)) return { ok: false, mensagem: MENSAGEM_DESTINO };
-  return { ok: true, destino: `${cidade} - ${uf}` };
+  const daLista = cidadeDaLista(cidade, uf);
+  return daLista ? { ok: true, destino: daLista } : { ok: false, mensagem: MENSAGEM_DESTINO };
 }
 
 // ---------- as recusas da carta (UM lugar só) ----------

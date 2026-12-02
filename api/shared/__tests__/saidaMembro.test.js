@@ -15,7 +15,7 @@ describe("o destino da carta: só a cidade e o estado (r31-pedido)", () => {
     expect(s.destinoDaCarta("  Marabá-pa ").destino).toBe("Marabá - PA");
     expect(s.destinoDaCarta("Canaã dos Carajás / PA").destino).toBe("Canaã dos Carajás - PA");
     expect(s.destinoDaCarta("São João d'Aliança - GO").destino).toBe("São João d'Aliança - GO");
-    expect(s.destinoDaCarta("Pau-d'Arco - PA").destino).toBe("Pau-d'Arco - PA");
+    expect(s.destinoDaCarta("Pau-d'Arco - PA").destino).toBe("Pau D'Arco - PA");
     expect(s.destinoDaCarta("Imperatriz   -   MA").destino).toBe("Imperatriz - MA");
   });
   test("sem o estado, com estado que não existe ou com o que não é cidade, recusa com a frase", () => {
@@ -24,6 +24,25 @@ describe("o destino da carta: só a cidade e o estado (r31-pedido)", () => {
       expect(r.ok).toBe(false);
       expect(r.mensagem).toMatch(/cidade e o estado/);
     }
+  });
+  test("a cidade sai com o nome da lista das cidades do Brasil (IBGE), mesmo escrita sem acento, em minúsculas ou com hífen", () => {
+    expect(s.destinoDaCarta("maraba - pa").destino).toBe("Marabá - PA");
+    expect(s.destinoDaCarta("CANAA DOS CARAJAS-PA").destino).toBe("Canaã dos Carajás - PA");
+    expect(s.destinoDaCarta("sao joao d’alianca - go").destino).toBe("São João d'Aliança - GO");
+    expect(s.destinoDaCarta("Parauapebas - PA").destino).toBe("Parauapebas - PA");
+  });
+  test("a cidade que não está na lista (ou no estado errado) recusa com a frase", () => {
+    for (const ruim of ["Cidade Inventada - PA", "Marabá - SP", "Igreja do Bairro Novo - PA", "Belém - SP"]) {
+      const r = s.destinoDaCarta(ruim);
+      expect(r.ok).toBe(false);
+      expect(r.mensagem).toMatch(/cidade e o estado/);
+    }
+  });
+  test("a lista: 5.571 cidades, cada uma \"Nome - UF\", sem repetir", () => {
+    const lista = require("../recursos/cidades-br.json");
+    expect(lista).toHaveLength(5571);
+    expect(new Set(lista).size).toBe(lista.length);
+    for (const c of lista) expect(c).toMatch(/^\S.* - [A-Z]{2}$/);
   });
   test("não é texto: recusa", () => {
     expect(s.destinoDaCarta(12).ok).toBe(false);

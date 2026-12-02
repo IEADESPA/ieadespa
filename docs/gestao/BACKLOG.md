@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 02/12/2026 14:28 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 02/12/2026 15:34 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Ensaio da importação — 05/12/2026
@@ -14,7 +14,7 @@ Situação: 0 de 2 tarefas feitas. Estimado: 10 h; real: 0 h.
 
 ## Membros na produção — 18/12/2026
 
-Situação: 4 de 21 tarefas feitas. Estimado: 78,8 h; real: 8,6 h.
+Situação: 4 de 23 tarefas feitas. Estimado: 81,3 h; real: 8,6 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -27,6 +27,7 @@ Situação: 4 de 21 tarefas feitas. Estimado: 78,8 h; real: 8,6 h.
 | [#108](https://github.com/IEADESPA/ieadespa/issues/108) | Juntar fichas: o que a junção guarda segue a regra de guarda e de exclusão | Must | 4 h | — | aberta |
 | [#109](https://github.com/IEADESPA/ieadespa/issues/109) | Juntar fichas: as telas de conferir o número, ver as junções e desfazer | Must | 6 h | — | aberta |
 | [#113](https://github.com/IEADESPA/ieadespa/issues/113) | Membros: a congregação sem ninguém no rol não aparece para cadastrar | Must | 3 h | — | aberta |
+| [#118](https://github.com/IEADESPA/ieadespa/issues/118) | Membros: as telas prometem a baixa de quem saiu do rol antes da saída nova estar no ar | Must | 2 h | — | aberta |
 | [#80](https://github.com/IEADESPA/ieadespa/issues/80) | Membros: a revisão permanente dos blocos seguintes (juntar fichas, arrolamento, fichas) | Should | 10 h | — | aberta |
 | [#94](https://github.com/IEADESPA/ieadespa/issues/94) | Treinamento: o manual curto e o POP da secretaria e da tesouraria da congregação | Should | 6 h | — | aberta |
 | [#95](https://github.com/IEADESPA/ieadespa/issues/95) | Azure: o alerta de orçamento no teto de R$ 450 | Should | 0,5 h | — | aberta |
@@ -35,6 +36,7 @@ Situação: 4 de 21 tarefas feitas. Estimado: 78,8 h; real: 8,6 h.
 | [#101](https://github.com/IEADESPA/ieadespa/issues/101) | Site: o cabeçalho quebra a 1.366 px com o botão de cadastro ligado | Should | 1,5 h | — | aberta |
 | [#114](https://github.com/IEADESPA/ieadespa/issues/114) | Membros: avisar no começo do cadastro que as matrículas novas só começam depois da importação | Should | 1 h | — | aberta |
 | [#115](https://github.com/IEADESPA/ieadespa/issues/115) | CI: o teste de telas compara com o app antigo e falha em todo commit | Should | 3 h | — | aberta |
+| [#117](https://github.com/IEADESPA/ieadespa/issues/117) | Carteirinha: a faixa da página do QR de quem saiu do rol fica ilegível | Should | 0,5 h | — | aberta |
 | [#76](https://github.com/IEADESPA/ieadespa/issues/76) | Login parte 3: a correção apontada pelo portão de produção | Must | 3 h | 3,8 h | feita |
 | [#77](https://github.com/IEADESPA/ieadespa/issues/77) | Login parte 3: homologação e ida à produção por pull request | Must | 3 h | 0,6 h | feita |
 | [#96](https://github.com/IEADESPA/ieadespa/issues/96) | CI: o pull request para a main não pode migrar a produção nem publicar | Must | 1 h | 0,7 h | feita |

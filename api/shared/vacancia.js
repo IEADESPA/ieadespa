@@ -60,6 +60,17 @@ async function encerrarVinculos(pool, sql, membroId, motivo) {
     .query(`UPDATE Lideranca SET AtivoAte = DATEADD(day, -1, @h)
             WHERE MembroId = @id AND (AtivoAte IS NULL OR AtivoAte >= @h)`);
 
+  // FASE 10, a Estrutura (módulo 3, 02/12/2026; mudança pequena num arquivo comum): o cargo da diretoria (dirigente, vice, secretários, tesoureiros, a
+  // diretoria da área e os cargos da Geral) SÓ acaba por causa (r35, a regra dele): a disciplina, a licença de candidatura e a saída do rol. Fecha os
+  // mandatos ainda valendo no dia de Brasília; o cargo fica vago ("vago desde hoje · o X saiu"). A tabela entra com a migração 400.
+  await pool.request()
+    .input("id", sql.Int, membroId)
+    .input("hoje", sql.Date, require("./dataBrasilia").hojeBrasilia())
+    .input("motivoMandato", sql.NVarChar(20), motivo === "DISCIPLINA" ? "DISCIPLINA" : licenca ? "CANDIDATURA" : "SAIDA_DO_ROL")
+    .query(`IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
+              UPDATE EstruturaMandatos SET EncerradoEm = CASE WHEN Inicio > @hoje THEN Inicio ELSE @hoje END, Motivo = @motivoMandato
+              WHERE MembroId = @id AND EncerradoEm IS NULL AND Fim >= @hoje`);
+
   await pool.request()
     .input("id", sql.Int, membroId)
     .query(licenca

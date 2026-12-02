@@ -8,6 +8,7 @@
 //  - o "Dar a posse": 201 com o mandato e a auditoria; o cargo já preenchido (409); a mesma pessoa em dois cargos do mesmo lugar (409; em níveis
 //    diferentes pode); quem não está em comunhão (409); quem saiu do rol ou está fora do alcance (404, igual ao que não existe); o mandato vencido antes
 //    fechado com VENCIDO; o lugar fora do escopo igual ao que não existe (404); lixo (400); sem "estrutura" (403); o método errado (405);
+//  - o cargo só acaba por causa: a vacância (shared/vacancia.js) fecha os mandatos na saída do rol, na disciplina e na licença de candidatura;
 //  - as CORRIDAS (processos separados, cada um com a sua conexão): quatro "Dar a posse" no mesmo cargo vago (um só fica) e a mesma pessoa em dois cargos
 //    do mesmo lugar ao mesmo tempo (um só fica), sem erro 500.
 // Roda sobre a base cenario-401 (cenario-400 + a 401 duas vezes): `BASE=cenario-401 bash rodar.sh roteiro e2e-401-estrutura-posse.js`.
@@ -236,6 +237,23 @@ async function principal() {
     { quem: "local", corpo: pedido(K.vice, 1, "CONGREGACAO", vn, M.lucas) }, { quem: "local", corpo: pedido(K.sec, 1, "CONGREGACAO", vn, M.sara) }]);
   ok(semErro(rs), "o dirigente (já preenchido) pelo pastor e pela Geral junto com a diretoria: nenhum 500", rs);
   ok(rs[0].status === 409 && rs[1].status === 409, "o dirigente de Vila Nova continua o Abel", rs.slice(0, 2));
+
+  console.log("== o cargo só acaba por causa: a saída do rol, a disciplina, a candidatura (a vacância) ==");
+  const vacancia = require(path.join(L.API, "shared", "vacancia.js"));
+  const pool = await L.obterPool();
+  await vacancia.encerrarVinculos(pool, L.sql, M.marcos, "DESLIGAMENTO");
+  const doMarcos = await q("SELECT CONVERT(CHAR(10), EncerradoEm, 23) AS Enc, Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.marcos });
+  ok(doMarcos.length === 2 && doMarcos.every((x) => x.Enc === hoje && x.Motivo === "SAIDA_DO_ROL"), "a saída do rol fecha os dois cargos do Marcos (o local e o da área) hoje", doMarcos);
+  f = await ficha("local", "congregacoes", vn);
+  const t1 = linha(f, "1º tesoureiro");
+  ok(t1.vago && t1.vagoDesde === hoje && t1.quemSaiu === "Marcos" && t1.podePreencher === true, "a ficha: o 1º tesoureiro vago desde hoje, o Marcos saiu, com o Preencher", t1);
+  await vacancia.encerrarVinculos(pool, L.sql, M.lia, "LICENCA_CANDIDATURA");
+  ok((await escalar("SELECT Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.lia })) === "CANDIDATURA", "a licença de candidatura fecha o dirigente de Monte Sião (CANDIDATURA)");
+  await vacancia.encerrarVinculos(pool, L.sql, M.beto, "DISCIPLINA");
+  ok((await escalar("SELECT Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.beto })) === "DISCIPLINA", "a disciplina fecha o pastor da Área B (DISCIPLINA)");
+  const antes = await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE EncerradoEm IS NOT NULL");
+  await vacancia.encerrarVinculos(pool, L.sql, M.marcos, "DESLIGAMENTO");
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE EncerradoEm IS NOT NULL")) === antes, "de novo: nada muda (o que já foi fechado não muda de data nem de motivo)");
 }
 
 if (process.argv[2] === "filho") filho();

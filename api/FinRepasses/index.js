@@ -13,7 +13,7 @@ const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
 const { ehGeral, congregacaoNoEscopo } = require("../shared/escopoRotas");
 const { comConflito } = require("../shared/violacaoUnica");
-const { gerarMatriz, matrizParaSvg } = require("../shared/certificadoQr");
+const { gerarMatriz, caminhoDoQr } = require("../shared/certificadoQr");
 const { urlPublicaBase } = require("../shared/certificados");
 const lancamentos = require("../shared/finLancamentosDb");
 const db = require("../shared/finRepassesDb");
@@ -29,7 +29,8 @@ const responder = (context, r, statusOk = 200) => {
 };
 // o endereço que o QR do recibo abre (a página pública de conferência vem com a folha do mural, parte 10: para conferir)
 const urlDoCodigo = (codigo) => `${urlPublicaBase()}/conferir-financeiro.html?c=${encodeURIComponent(codigo)}`;
-const svgDoQr = (url) => matrizParaSvg(gerarMatriz(url));
+// o QR como o lado e o caminho (a tela desenha o SVG; nada de HTML pronto do servidor)
+const qrDoCodigo = (url) => caminhoDoQr(gerarMatriz(url));
 
 module.exports = comConflito(async function (context, req) {
   const acao = String((context.bindingData && context.bindingData.acao) || "");
@@ -66,7 +67,7 @@ module.exports = comConflito(async function (context, req) {
   if (metodo === "GET" && acao === "recibo") {
     const id = auth.idDeRota(q.id);
     if (!id) return erro(context, 404, "Registro não encontrado.");
-    return responder(context, await db.recibo(await getPool(), usuario, { geral, id, urlDoCodigo, svgDoQr }));
+    return responder(context, await db.recibo(await getPool(), usuario, { geral, id, urlDoCodigo, qrDoCodigo }));
   }
   if (metodo === "POST" && (acao === "mandar" || acao === "aceitar")) {
     const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};

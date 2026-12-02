@@ -174,9 +174,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
 
   console.log("== o recibo ==");
   r = await GET(H, "recibo", local, { id: id1 });
-  ok(r.status === 200 && r.body.repasse.recibo === `${ano}-0001` && r.body.repasse.recebido === 15000 && r.body.codigo === x.Codigo && r.body.qrSvg.startsWith("<svg")
+  ok(r.status === 200 && r.body.repasse.recibo === `${ano}-0001` && r.body.repasse.recebido === 15000 && r.body.codigo === x.Codigo && r.body.qr.lado > 21 && /^M\d+ \d+h/.test(r.body.qr.caminho)
     && r.body.url.endsWith(`/conferir-financeiro.html?c=${x.Codigo}`) && r.body.congregacao.nome === "Vila Nova E2E" && r.body.doMes.length === 1 && r.body.repasse.mandadoPor
-    && r.body.repasse.aceitoPor, "a congregação vê o recibo: o recebido (Pix + espécie), o QR e o código", { ...r.body, qrSvg: "…" });
+    && r.body.repasse.aceitoPor, "a congregação vê o recibo: o recebido (Pix + espécie), o QR e o código", { ...r.body, qr: "…" });
   const outro = await GET(H, "recibo", central, { id: id1 }), nenhum = await GET(H, "recibo", central, { id: 999999 });
   ok(outro.status === 404 && igual(outro, nenhum), "outra congregação e o que não existe: o mesmo 404", [outro.status, nenhum.status]);
   ok((await GET(H, "recibo", area, { id: id1 })).status === 200 && (await GET(H, "recibo", geral, { id: id1 })).status === 200, "a área dela e a Geral veem o recibo");
@@ -199,6 +199,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok(r.status === 422 && r.body.mensagem === `O relatório de ${R.nomeDoMes(anterior)} já foi mandado: lance em ${R.nomeDoMes(agora)}.`, "o mês do relatório mandado não recebe mais lançamento", r.body);
   r = await GET(H, "", geral, { congregacaoId: VILA_NOVA });
   ok(r.body.esperando && r.body.esperando.ultimo === true && JSON.stringify(r.body.esperando.fechamento) === JSON.stringify({ arrecadado: 24000, despesas: 0, liquido: 24000, parteGeral: 14400 })
+    && r.body.esperando.reciboPrevisto === `${ano}-0002`
     && r.body.naGeral === 15000, "a Geral vê o 5º passo: arrecadado R$ 240,00, líquido R$ 240,00, a parte da Geral R$ 144,00", r.body.esperando);
   r = await aceitar(geral, { id: id2, entregue: "80,00" });
   ok(r.status === 200 && r.body.recibo === `${ano}-0002` && r.body.mensagem === `Recibo ${ano}-0002. O relatório de ${R.nomeDoMes(anterior)} fechou: saiu do saldo de Vila Nova E2E só a parte da Geral, R$ 144,00.`,
@@ -206,7 +207,8 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   x = await repasseDo(id2);
   ok(cent(x.Arrecadado) === 24000 && cent(x.Despesas) === 0 && cent(x.Liquido) === 24000 && cent(x.ParteGeral) === 14400, "o fechamento gravado no último", x);
   r = await GET(H, "", local, {});
-  ok(r.body.naGeral === 8600 && r.body.comEla === 1000 && r.body.mes === agora && r.body.proximo && r.body.proximo.numero === 1 && r.body.proximo.nFolhas === 0,
+  ok(r.body.naGeral === 8600 && r.body.comEla === 1000 && r.body.mes === agora && r.body.proximo && r.body.proximo.numero === 1 && r.body.proximo.nFolhas === 0
+    && r.body.comoRepassa === "a cada 15 dias",
     "o saldo na Geral: Pix 50 + espécie 180 − 144 = R$ 86,00; com ela R$ 10,00; o próximo já é do mês de agora", { naGeral: r.body.naGeral, comEla: r.body.comEla, mes: r.body.mes });
   r = await mandar(local, { vaiLevar: "0,00", ultimo: false });
   ok(r.status === 422 && r.body.mensagem === `Nada lançado em ${R.nomeDoMes(agora)} desde o último repasse: lance as folhas antes de mandar.`, "sem folha nova e sem ser o último: 422", r.body);

@@ -107,6 +107,17 @@ async function pixDoRepasse(pool, repasseId) {
   return r.recordset.map((l) => ({ folha: Number(l.Folha), dia: iso(l.Dia), quem: l.Quem || "sem nome", valor: c(l.Valor) + c(l.Voluntaria) }));
 }
 
+// o próximo número de recibo do ano
+async function proximoRecibo(pedirSql, ano) {
+  return Number((await pedirSql().input("a", sql.Int, ano)
+    .query(`SELECT ISNULL(MAX(ReciboNumero), 0) + 1 AS n FROM FinRepasses WHERE ReciboAno = @a`)).recordset[0].n);
+}
+// quantos repasses a congregação fez num mês (o "repassa a cada 10 dias" vem do mês anterior: para conferir)
+async function quantosNoMes(pedirSql, congregacaoId, mes) {
+  return Number((await pedirSql().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes)
+    .query(`SELECT COUNT(*) AS n FROM FinRepasses WHERE CongregacaoId = @c AND Mes = @m`)).recordset[0].n);
+}
+
 async function paraLigar(pedirSql, congregacaoId) {
   return Number((await pedirSql().input("c", sql.Int, congregacaoId)
     .query(`SELECT COUNT(*) AS n FROM FinDizimosDigitais WHERE CongregacaoId = @c AND Situacao = 'INFORMADO'`)).recordset[0].n);
@@ -122,16 +133,20 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
   const esperando = (await pool.request().input("c", sql.Int, congregacaoId)
     .query(`SELECT ${COLUNAS} FROM FinRepasses r ${JUNTAS} WHERE r.CongregacaoId = @c AND r.Situacao = 'MANDADO'`)).recordset.map(repasseDaLinha)[0] || null;
   const mes = esperando ? esperando.mes : await mesDoRepasse(pedir, congregacaoId, hoje);
-  const [repasses, s, pl] = await Promise.all([repassesDoMes(pedir, congregacaoId, mes), saldos(pedir, congregacaoId), paraLigar(pedir, congregacaoId)]);
+  const [repasses, s, pl, nAnterior] = await Promise.all([repassesDoMes(pedir, congregacaoId, mes), saldos(pedir, congregacaoId), paraLigar(pedir, congregacaoId),
+    quantosNoMes(pedir, congregacaoId, L.mesAnterior(mes))]);
   const fechado = repasses.some((r) => r.ultimo && r.situacao === "ACEITO");
   const resposta = {
     sucesso: true, congregacao: { id: Number(cg.CongregacaoId), nome: cg.Nome, area: cg.Area || null }, hoje, mes,
-    podeMandar, podeReceber, paraLigar: pl, naGeral: s.naGeral, comEla: s.comEla, repasses, fechado, esperando: null, proximo: null
+    podeMandar, podeReceber, paraLigar: pl, naGeral: s.naGeral, comEla: s.comEla, comoRepassa: regra.comoRepassa(nAnterior), repasses, fechado,
+    esperando: null, proximo: null
   };
   if (esperando) {
     const doMes = repasses.reduce((t, r) => t + r.lancado, 0);
     const f = esperando.ultimo ? regra.fechamento({ arrecadado: doMes, despesas: 0 }) : null;
-    resposta.esperando = { ...esperando, pixes: await pixDoRepasse(pool, esperando.id), fechamento: f };
+    // o número que o recibo vai ter (a Geral vê no 4º passo; se outro recibo sair antes, o aceito leva o seguinte)
+    const previsto = podeReceber ? regra.numeroDoRecibo(Number(hoje.slice(0, 4)), await proximoRecibo(pedir, Number(hoje.slice(0, 4)))) : null;
+    resposta.esperando = { ...esperando, pixes: await pixDoRepasse(pool, esperando.id), fechamento: f, reciboPrevisto: previsto };
     return resposta;
   }
   const mandado = !!(await pool.request().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes)
@@ -230,8 +245,7 @@ async function aceitar(pool, { dados, por }) {
     // o número do recibo: um por vez na Igreja inteira (a trava de aplicação), a sequência do ano
     if (!(await obterTrava(pedir, "fin-recibo-repasse"))) return MUDOU("Outro recibo está saindo agora. Tente de novo.");
     const ano = Number(hoje.slice(0, 4));
-    const numero = Number((await pedir().input("a", sql.Int, ano)
-      .query(`SELECT ISNULL(MAX(ReciboNumero), 0) + 1 AS n FROM FinRepasses WHERE ReciboAno = @a`)).recordset[0].n);
+    const numero = await proximoRecibo(pedir, ano);
     const codigo = regra.codigoDoRecibo();
     let f = null;
     if (ehVerdade(r.Ultimo)) {
@@ -261,9 +275,9 @@ async function aceitar(pool, { dados, por }) {
 
 // ---- o recibo (uma via só, com o QR) ----
 
-// `urlDoCodigo` e `svgDoQr` vêm da rota (o endereço público e o desenho do QR). Fora do escopo, o que não existe e o que ainda não foi aceito: a
+// `urlDoCodigo` e `qrDoCodigo` vêm da rota (o endereço público e o caminho do QR). Fora do escopo, o que não existe e o que ainda não foi aceito: a
 // mesma resposta.
-async function recibo(pool, usuario, { geral, id, urlDoCodigo, svgDoQr }) {
+async function recibo(pool, usuario, { geral, id, urlDoCodigo, qrDoCodigo }) {
   const r = (await pool.request().input("id", sql.Int, id).query(`
     SELECT ${COLUNAS}, cg.Nome AS Congregacao, a.Nome AS Area
     FROM FinRepasses r ${JUNTAS} JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId LEFT JOIN Areas a ON a.AreaId = cg.AreaId
@@ -273,7 +287,7 @@ async function recibo(pool, usuario, { geral, id, urlDoCodigo, svgDoQr }) {
   const doMes = await repassesDoMes(() => pool.request(), Number(r.CongregacaoId), rep.mes);
   const url = urlDoCodigo(r.Codigo);
   return {
-    sucesso: true, congregacao: { nome: r.Congregacao, area: r.Area || null }, repasse: rep, codigo: r.Codigo, url, qrSvg: svgDoQr(url),
+    sucesso: true, congregacao: { nome: r.Congregacao, area: r.Area || null }, repasse: rep, codigo: r.Codigo, url, qr: qrDoCodigo(url),
     doMes: doMes.map((x) => ({ numero: x.numero, periodo: x.periodo, recebido: x.recebido, recibo: x.recibo, situacao: x.situacao, ultimo: x.ultimo }))
   };
 }

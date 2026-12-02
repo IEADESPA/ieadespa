@@ -24,6 +24,8 @@
   let abrindo = $state(0);
   let baixando = $state(0);
   const hoje = dataBr(hojeIso());
+  const LARGURA_PAPEL = 420;
+  let larguraCel = $state(0);
 
   async function carregar(): Promise<void> {
     erro = "";
@@ -105,7 +107,8 @@
         <span aria-hidden="true">·</span>
         <button type="button" class="link" onclick={() => compartilhar(c)}>Compartilhar</button>
       </div>
-      <div class="papel-cel"><PapelDaCarta carta={c} /></div>
+      <!-- o papel do celular é o mesmo do notebook, encolhido para caber na largura (como no desenho: a carta inteira à vista) -->
+      <div class="papel-cel" bind:clientWidth={larguraCel}><div class="papel-encolhido" style:zoom={larguraCel ? larguraCel / LARGURA_PAPEL : 1}><PapelDaCarta carta={c} /></div></div>
     {:else}
       <div class="carta-aberta">
         <PapelDaCarta carta={c} />
@@ -214,4 +217,5 @@
   .arquivo-cel strong { flex: 1; min-width: 0; font-size: 13px; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .arquivo-cel span { color: var(--sv-suave); }
   .papel-cel { box-shadow: 0 2px 10px rgba(0, 0, 0, .18); border-radius: 6px; overflow: hidden; }
+  .papel-encolhido { width: 420px; }
 </style>

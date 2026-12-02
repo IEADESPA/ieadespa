@@ -37,7 +37,7 @@
     <p class="emitida">{t.emitida}</p>
     <p class="vale">{t.valeSemAssinatura}</p>
     <p class="assinaturas">
-      {#each t.assinaturas as a, i (i)}<span>{#if a.nome}<strong>{a.nome}</strong> · {/if}{a.rotulo}</span>{/each}
+      {#each t.assinaturas as a, i (i)}<span>{#if a.nome}<strong>{a.nome}</strong>{" · "}{/if}{a.rotulo}</span>{/each}
     </p>
     <div class="qr">
       <svg viewBox="0 0 {carta.qr.lado} {carta.qr.lado}" shape-rendering="crispEdges" role="img" aria-label="QR para conferir a carta">

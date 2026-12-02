@@ -1,5 +1,5 @@
 {
-  "fonte": "edc9d2010235cb476397ddb869af2bc15effa734b05b95218350301e4ac15195",
+  "fonte": "8c0ec7a48a4480b9367917ce6c02c0a79b1879c87ef221139d91136722b3d415",
   "arquivos": {
     "Cadastrar-CESw7rTk.js": "1e805ac3e272af43277de2355107c7bc2b36ef5793d0660f3f2bbd9e99f84d65",
     "CadastroRapido-ChuYZAvt.js": "130071298ca75a53b08389c00a36f61fbdd5fd1407dc8ad3bc5d275c6c2d9565",
@@ -12,7 +12,7 @@
     "Juntar-Bo7Jpq-E.js": "89995f55187ca4d1fde5847cceb67b82541915c1b9f602171a6a7abe61228403",
     "MinhaCarteirinha-Cjpejaml.js": "ebeec1cee4030ed729a9119175cf9535802c18a4b676207daf51fc4e644aab79",
     "MinhaVida-CepF1KDK.js": "177a5151f75c1867a0f78e17591bef2995b1a6d458f09fb949048d2c68c2b80a",
-    "MinhasCartas-CRE8tE-p.js": "bf4129c977110c3078cafa2ff326cc3f747ca61ec15c9ae613b9a6b92d021f3c",
+    "MinhasCartas-DYhuaydz.js": "48c2eb9b07918fb8a7a73f7f129b5412832cd2fdd5ccfa0138aedda127294e5e",
     "Pessoas-Do5w5nVJ.js": "2baed88d163265822635e5bef6008929a2818c1fd55d4c148463df4da0e6ee85",
     "Repetidas-zZKZKnsF.js": "0d8a232217b71954d6d7ac85b0b9d75b1d109cf42a01b35a446a8a8765b4d212",
     "Sugestoes-CoYNfTup.js": "60042bbdead27e06b0616bc77ad6674d51e74aeaf52b405ee001d371c7ad6d5e",
@@ -21,8 +21,8 @@
     "Transferir-CzM6Wrpn.js": "942443b73f1fd6e06a2379da18d657b35be17f789eabbdd210149d2c7c9879e6",
     "comum.js": "09496e12b0edee8ab545bbe8c46b845531e628992b5458ab54fc2e70093fffc6",
     "imprimir-Cqi5mNxm.js": "6b2c29486b242ee9984244593e20479625ab7346f699ee2a82ed316965b11f4e",
-    "membros.css": "8d2394958e66d9535ccb89806045e9b409c6a4dd09639aeb71410454c39a97c3",
-    "membros.js": "f631485425e5807edde76c5ab7a753dd6d9ee3b21ef43ca3a683c2cff057bc9f",
+    "membros.css": "aac8ff2278a4f0b646296b3eb19f64040bd41b7e0d15f4e647c1f2a8963561ba",
+    "membros.js": "8f5641ba9337950297b363fe511659e74796e78702309b4be8ac37746e83f4b0",
     "preload-helper-ARvDcSUK.js": "e0ef356954b6894e9b3940a8e868e0ca0fa2a8540243bcee48a3b05ae3c61ea1",
     "tipos-Bzmr7GoI.js": "8df21ecd75a6cebd243a18eda7b35cebec34e9e686fee0fddd260798a8b6e47a"
   }

@@ -151,6 +151,11 @@
             <button class="btn-aba btn-menu-principal" id="btnMenuVida" type="button" data-on-click="irMenuPrincipalCasca" data-args-click='["vida"]'><span class="icone" data-icone="igreja" aria-hidden="true"></span><span class="rotulo">Minha vida na igreja</span></button>
             <button class="btn-aba btn-menu-principal" id="btnMenuPerfil" type="button" data-on-click="irMenuPrincipalCasca" data-args-click='["perfil"]'><span class="icone" data-icone="pessoa" aria-hidden="true"></span><span class="rotulo">Meu Perfil</span></button>
           </div>
+          <!-- FASE 10, saída do rol (02/12/2026, r29/r31) — a casca SÓ DAS CARTAS: quem saiu do rol com a carta de mudança entra por 30 dias só para baixar as
+               cartas; o menu tem só "Minhas cartas" e o resto some (body.sessao-cartas, style.css; modulos/casca.js, abrirCascaDasCartas) -->
+          <div class="menu-cartas-casca" id="menuCartasCasca" hidden>
+            <button class="btn-aba btn-menu-principal ativo" id="btnMenuCartas" type="button" aria-current="page"><span class="icone" data-icone="doc" aria-hidden="true"></span><span class="rotulo">Minhas cartas</span></button>
+          </div>
           <button class="btn-aba ativo" id="btnAbaMeupainel" data-on-click="irPilulaCelular" data-args-click='["inicio"]'><span class="icone" data-icone="casa" aria-hidden="true"></span><span class="rotulo">Início</span></button>
           <div class="submenu-aba" id="submenuMeupainel">
             <button class="btn-subaba ativo" id="btnSubMeupainelPerfil" data-on-click="mostrarSubAbaMeupainel" data-args-click='["perfil"]'><span class="icone" data-icone="casa" aria-hidden="true"></span><span class="rotulo">Início</span></button>
@@ -584,6 +589,8 @@
           <button type="button" class="pilula-celular" data-pilula="avisos" data-on-click="irPilulaCelular" data-args-click='["avisos"]'>Avisos <span class="pilula-numero" id="pilulaAvisosNumero" style="display:none;"></span></button>
         </nav>
         <div id="crsFaixa" class="crs-faixa" role="status" aria-live="polite" style="display:none;"></div>
+        <!-- FASE 10, saída do rol — "Minhas cartas", a única tela da casca só das cartas (a tela Svelte: front/src/membros/minha-vida/MinhasCartas.svelte) -->
+        <section class="tela-minhas-cartas" id="telaMinhasCartas" hidden><div id="minhasCartasRaiz"></div></section>
 
       <!-- ABA: MEU PAINEL (sempre visível, todo mundo tem) — dividida em 3 sub-abas
            (submenu na barra lateral, ver #submenuMeupainel) pra não virar uma página

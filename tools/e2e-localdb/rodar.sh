@@ -333,6 +333,20 @@ case "$1" in
     migrar 175 2
     base salvar cenario-175
     ;;
+  preparar-400)
+    # FASE 10, a Estrutura (módulo 3, 02/12/2026): a partir da base "cenario-189", aplica a 300, a 301 e a 302 (as da produção de 01/12) e a 400 duas vezes
+    # (os cargos, os mandatos e a ficha; prova a idempotência); salva "cenario-400" (e2e-400). Depois, a 401 duas vezes (o motivo VENCIDO); salva
+    # "cenario-401" (e2e-401, pôr no cargo).
+    cd "$AQUI"
+    base restaurar cenario-189
+    migrar 300 1
+    migrar 301 1
+    migrar 302 1
+    migrar 400 2
+    base salvar cenario-400
+    migrar 401 2
+    base salvar cenario-401
+    ;;
   roteiro)
     shift
     cd "$AQUI"

@@ -1,0 +1,228 @@
+// e2e-401-estrutura-posse.js — a Estrutura (FASE 10, módulo 3), fatia 3: PÔR NO CARGO (r32-posse, "Preencher o cargo" e "Pôr o dirigente") contra o SQL
+// Server de verdade, com a migração 401. Só dados de mentira. Prova:
+//  - o esquema da 401: o motivo VENCIDO aceito pelo CHECK (e os da 400 continuam);
+//  - quem põe: a diretoria da congregação, o dirigente; o dirigente, o pastor de área ou a Geral; a diretoria da área, o pastor de área; o pastor de área
+//    e os cargos da Geral, a Geral (a Geral não põe a diretoria da congregação); a recusa diz quem põe;
+//  - a busca de "Quem": só do alcance (a diretoria da congregação, da própria congregação), só em comunhão e no rol, pelo nome ou pela matrícula, o "%"
+//    e o "_" digitados valem como letra, no máximo 15;
+//  - o "Dar a posse": 201 com o mandato e a auditoria; o cargo já preenchido (409); a mesma pessoa em dois cargos do mesmo lugar (409; em níveis
+//    diferentes pode); quem não está em comunhão (409); quem saiu do rol ou está fora do alcance (404, igual ao que não existe); o mandato vencido antes
+//    fechado com VENCIDO; o lugar fora do escopo igual ao que não existe (404); lixo (400); sem "estrutura" (403); o método errado (405);
+//  - as CORRIDAS (processos separados, cada um com a sua conexão): quatro "Dar a posse" no mesmo cargo vago (um só fica) e a mesma pessoa em dois cargos
+//    do mesmo lugar ao mesmo tempo (um só fica), sem erro 500.
+// Roda sobre a base cenario-401 (cenario-400 + a 401 duas vezes): `BASE=cenario-401 bash rodar.sh roteiro e2e-401-estrutura-posse.js`.
+// Liga o READ_COMMITTED_SNAPSHOT antes, como o Azure SQL (`E2E_RCSI=0` para rodar sem): sem ele, a leitura comum já espera a gravação do outro e a corrida
+// da mesma pessoa em dois cargos passa mesmo sem as travas (conferido em 02/12/2026: sem o UPDLOCK/HOLDLOCK e com o RCSI, as duas posses ficaram).
+process.env.AUTH_SECRET = "segredo-das-corridas-da-estrutura-" + "x".repeat(24);
+const { spawn } = require("child_process");
+const L = require("./lib");
+const { path } = L;
+
+const VN = "Vila Nova E2E401", MS = "Monte Sião E2E401", BE = "Betel E2E401";
+const TOKENS = {
+  local: () => L.LIDER(995090, ["estrutura"], [VN]),
+  pastor: () => L.LIDER(995091, ["estrutura"], [VN, MS], "AREA"),
+  geral: () => L.GERAL(995092, ["estrutura"]),
+  semEstrutura: () => L.GERAL(995093, ["pessoas"])
+};
+const M = { abel: 995001, marcos: 995002, rui: 995003, ze: 995004, saiu: 995005, lia: 995006, beto: 995007, tito: 995008, lucas: 995009, sara: 995010,
+  nair: 995011, vera: 995012, davi: 995013 };
+
+// o processo filho: espera o instante T0 e faz UM "Dar a posse"
+async function filho() {
+  const spec = JSON.parse(process.argv[3]);
+  const { chamarRota } = require("./lib-afm");
+  await L.obterPool();
+  const espera = spec.t0 - Date.now();
+  if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+  try {
+    const res = await chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "mandatos" }, token: TOKENS[spec.quem](), corpo: spec.corpo });
+    const b = res.body || {};
+    process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: true, status: res.status, sucesso: b.sucesso, mensagem: b.mensagem }) + "\n");
+  } catch (e) {
+    process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: false, erro: e && e.message }) + "\n");
+  }
+  L.shimEncerrar();
+}
+
+async function disparar(specs) {
+  const t0 = Date.now() + 7000 + specs.length * 800;
+  return Promise.all(specs.map((spec) => new Promise((resolve) => {
+    const p = spawn(process.execPath, ["-r", path.join(__dirname, "shim-mssql.js"), __filename, "filho", JSON.stringify({ ...spec, t0 })], { env: process.env });
+    let saida = ""; p.stdout.on("data", (d) => { saida += d; });
+    p.on("exit", () => { const m = saida.split("\n").find((l) => l.startsWith("@@RESULTADO@@")); resolve(m ? JSON.parse(m.slice(13)) : { ok: false, erro: "sem resultado" }); });
+  })));
+}
+const semErro = (rs) => rs.every((x) => x.ok && x.status && x.status < 500);
+const ganhos = (rs) => rs.filter((x) => x.status === 201).length;
+
+async function principal() {
+  const { ok, fim, q, escalar } = L;
+  const { chamarRota } = require("./lib-afm");
+  await L.obterPool();
+  if (process.env.E2E_RCSI !== "0") {
+    await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE");
+    ok((await escalar("SELECT CAST(is_read_committed_snapshot_on AS INT) FROM sys.databases WHERE name = DB_NAME()")) === 1, "READ_COMMITTED_SNAPSHOT ligado (como o Azure SQL)");
+  }
+  const GET = (quem, acao, query) => chamarRota("Estrutura/index.js", { binding: { acao }, token: TOKENS[quem](), query });
+  const POR = (quem, corpo) => chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "mandatos" }, token: TOKENS[quem](), corpo });
+
+  console.log("== o esquema da 401 ==");
+  const regra = await escalar("SELECT definition FROM sys.check_constraints WHERE name = N'CK_EstruturaMandatos_Motivo'");
+  ok(/VENCIDO/.test(regra) && /SAIDA_DO_ROL/.test(regra) && /DISCIPLINA/.test(regra), "o motivo VENCIDO entrou e os da 400 continuam", regra);
+  ok((await escalar("SELECT COUNT(*) FROM sys.check_constraints WHERE name = N'CK_EstruturaMandatos_Motivo'")) === 1, "uma regra só (a 401 rodou duas vezes)");
+
+  // o cenário: a Área E2E401 com Vila Nova (7) e Monte Sião (12); a Área B E2E401 com Betel (3)
+  await q(`DELETE FROM EstruturaMandatos WHERE MembroId BETWEEN 995001 AND 995099 OR EscopoTipo = N'GLOBAL';
+           DELETE FROM MembroReferencia WHERE MembroId BETWEEN 995001 AND 995099;
+           DELETE FROM Congregacoes WHERE Nome LIKE N'%E2E401%'; DELETE FROM Areas WHERE Nome LIKE N'%E2E401%'`);
+  await q(`INSERT INTO Areas (Nome, Ativa) VALUES (N'Área E2E401', 1), (N'Área B E2E401', 1)`);
+  const areaA = await escalar("SELECT AreaId FROM Areas WHERE Nome = N'Área E2E401'");
+  const areaB = await escalar("SELECT AreaId FROM Areas WHERE Nome = N'Área B E2E401'");
+  await q(`INSERT INTO Congregacoes (Nome, Ativa, AreaId, Numero) VALUES (@vn, 1, @a, 7), (@ms, 1, @a, 12), (@be, 1, @b, 3)`, { vn: VN, ms: MS, be: BE, a: areaA, b: areaB });
+  const c = {};
+  for (const r of await q("SELECT CongregacaoId, Nome FROM Congregacoes WHERE Nome LIKE N'%E2E401'")) c[r.Nome] = r.CongregacaoId;
+  const vn = c[VN], ms = c[MS], be = c[BE];
+  const pessoa = (id, nome, cong, sit = "EM_COMUNHAO", status = "ATIVO", cargo = null) =>
+    q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, CargoMinisterial)
+       VALUES (@id, @n, @st, @sit, @c, N'M', '1980-01-01', @cm)`, { id, n: nome, st: status, sit, c: cong, cm: cargo });
+  await pessoa(M.abel, "Abel Nogueira E2E401", vn, "EM_COMUNHAO", "ATIVO", "PASTOR");
+  await pessoa(M.marcos, "Marcos Prado E2E401", vn);
+  await pessoa(M.rui, "Rui Sales E2E401", vn);
+  await pessoa(M.ze, "Zé Congregado E2E401", vn, "CONGREGADO");
+  await pessoa(M.saiu, "Saulo Saiu E2E401", vn, "EM_COMUNHAO", "DESLIGADO");
+  await pessoa(M.lia, "Lia Moura E2E401", ms);
+  await pessoa(M.beto, "Beto Araújo E2E401", be, "EM_COMUNHAO", "ATIVO", "PRESBITERO");
+  await pessoa(M.tito, "Tito Ramos E2E401", vn);
+  await pessoa(M.lucas, "Lucas Pinto E2E401", vn);
+  await pessoa(M.sara, "Sara Leal E2E401", vn);
+  await pessoa(M.nair, "Nair Couto E2E401", vn);
+  await pessoa(M.vera, "Vera Dias E2E401", vn);
+  await pessoa(M.davi, "Davi Teixeira E2E401", vn, "EM_COMUNHAO", "ATIVO", "PASTOR");
+  const cargo = async (nivel, nome) => escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = @n AND Nome = @c", { n: nivel, c: nome });
+  const K = {
+    dir: await cargo("CONGREGACAO", "Dirigente"), vice: await cargo("CONGREGACAO", "Vice-dirigente"), sec: await cargo("CONGREGACAO", "Secretário"),
+    tes: await cargo("CONGREGACAO", "Tesoureiro"), pastor: await cargo("AREA", "Pastor de área"), secArea: await cargo("AREA", "Secretário da área"),
+    pres: await cargo("GERAL", "Presidente")
+  };
+  const hoje = L.hojeBr(), ano = Number(hoje.slice(0, 4));
+  const ontem = new Date(Date.parse(hoje + "T12:00:00Z") - 86400000).toISOString().slice(0, 10);
+  await q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim) VALUES (@c, 1, N'CONGREGACAO', @vn, @m, @ini, @fim)`,
+    { c: K.dir, vn, m: M.abel, ini: `${ano}-01-05`, fim: `${ano}-12-31` });
+  // o 2º secretário de Vila Nova: o mandato do Rui com data marcada, que venceu ontem (o cargo ficou vago sozinho)
+  const vencido = ontem.slice(0, 4) === String(ano);
+  if (vencido) {
+    await q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim) VALUES (@c, 2, N'CONGREGACAO', @vn, @m, @ini, @fim)`,
+      { c: K.sec, vn, m: M.rui, ini: `${ano}-01-05`, fim: ontem });
+  }
+  const pedido = (cargoId, posicao, tipo, id, membroId, extra = {}) => ({ cargoId, posicao, lugar: { tipo, id }, membroId, inicio: hoje, ...extra });
+
+  console.log("== a busca de quem toma posse ==");
+  const alvoTes = { cargoId: K.tes, lugarTipo: "CONGREGACAO", lugarId: vn };
+  let r = await GET("local", "candidatos", { ...alvoTes, busca: "E2E401" });
+  const nomes = (x) => (x.body.lista || []).map((p) => p.nome);
+  ok(r.status === 200 && nomes(r).length === 9 && !nomes(r).some((n) => /Zé|Saulo|Lia|Beto/.test(n)),
+    "a diretoria da congregação: só da própria congregação, só em comunhão e no rol (nem o congregado, nem quem saiu)", nomes(r));
+  ok(nomes(r).includes("Pr. Abel Nogueira E2E401") && r.body.lista[0].matricula && r.body.lista[0].congregacao === VN, "com o título, a matrícula e a congregação", r.body.lista[0]);
+  r = await GET("local", "candidatos", { ...alvoTes, busca: String(M.rui) });
+  ok(r.status === 200 && r.body.lista.length === 1 && r.body.lista[0].membroId === M.rui, "pela matrícula", r.body.lista);
+  for (const b of ["%%", "__", "[a]", "a"]) {
+    r = await GET("local", "candidatos", { ...alvoTes, busca: b });
+    ok(r.status === 200 && r.body.lista.length === 0, `"${b}": nada (o curinga digitado vale como letra; uma letra só não busca)`, r.body.lista && r.body.lista.length);
+  }
+  r = await GET("pastor", "candidatos", { cargoId: K.dir, lugarTipo: "CONGREGACAO", lugarId: ms, busca: "E2E401" });
+  ok(r.status === 200 && nomes(r).includes("Lia Moura E2E401") && nomes(r).includes("Rui Sales E2E401") && !nomes(r).some((n) => /Beto/.test(n)),
+    "o dirigente, pelo pastor: da área dele inteira (não de outra área)", nomes(r));
+  r = await GET("geral", "candidatos", { cargoId: K.pres, lugarTipo: "GLOBAL", busca: "E2E401" });
+  ok(r.status === 200 && nomes(r).some((n) => /Beto/.test(n)) && nomes(r).length === 11, "o cargo da Geral, pela Geral: de todas as congregações", nomes(r));
+  ok((await GET("local", "candidatos", { cargoId: K.dir, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "E2E401" })).status === 403, "a local não busca para o dirigente: 403");
+  const foraB = await GET("local", "candidatos", { ...alvoTes, lugarId: be, busca: "E2E401" });
+  const naoExisteB = await GET("local", "candidatos", { ...alvoTes, lugarId: 999999, busca: "E2E401" });
+  ok(foraB.status === 404 && JSON.stringify(foraB.body) === JSON.stringify(naoExisteB.body), "a congregação de fora e a que não existe: a MESMA resposta");
+  ok((await GET("local", "candidatos", { cargoId: K.secArea, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "E2E401" })).status === 400, "o cargo de outro nível: 400");
+  for (const lixo of [{ cargoId: "x", lugarTipo: "CONGREGACAO", lugarId: vn }, { cargoId: K.tes, lugarTipo: "BAIRRO", lugarId: vn }, { cargoId: K.tes, lugarTipo: "CONGREGACAO", lugarId: "1 OR 1=1" }]) {
+    ok((await GET("geral", "candidatos", { ...lixo, busca: "E2E401" })).status === 400, "lixo na busca: 400", lixo);
+  }
+  ok((await GET("semEstrutura", "candidatos", { ...alvoTes, busca: "E2E401" })).status === 403, "sem 'estrutura': 403");
+
+  console.log("== o Dar a posse ==");
+  r = await POR("local", pedido(K.tes, 1, "CONGREGACAO", vn, M.marcos));
+  ok(r.status === 201 && r.body.rotulo === "1º tesoureiro" && r.body.lugar === VN && r.body.nome === "Marcos Prado E2E401" && r.body.fim === `${ano}-12-31`,
+    "a local põe o 1º tesoureiro: 201, até 31/12", r.body);
+  const novo = (await q("SELECT * FROM EstruturaMandatos WHERE MandatoId = @id", { id: r.body.mandatoId }))[0];
+  ok(novo && novo.PostoPor === 995090 && novo.MembroId === M.marcos && novo.EncerradoEm === null, "o mandato no banco, com quem pôs", novo && { PostoPor: novo.PostoPor });
+  ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaMandatos' AND RegistroId = @id AND Acao = N'INSERT'", { id: r.body.mandatoId })) === 1, "a auditoria");
+  const ficha = await chamarRota("Estrutura/index.js", { binding: { acao: "congregacoes", id: String(vn) }, token: TOKENS.local() });
+  ok(ficha.body.diretoria.linhas.find((l) => l.rotulo === "1º tesoureiro").nome === "Marcos Prado E2E401", "a ficha já mostra o novo tesoureiro (vale no cadastro)");
+  r = await POR("local", pedido(K.tes, 1, "CONGREGACAO", vn, M.rui));
+  ok(r.status === 409 && /já foi preenchido/.test(r.body.mensagem), "o cargo já preenchido: 409", r.body);
+  r = await POR("local", pedido(K.tes, 2, "CONGREGACAO", vn, M.marcos));
+  ok(r.status === 409 && /já é 1º tesoureiro aqui/.test(r.body.mensagem), "a mesma pessoa em dois cargos do mesmo lugar: 409", r.body);
+  r = await POR("local", pedido(K.tes, 2, "CONGREGACAO", vn, M.ze));
+  ok(r.status === 409 && /comunhão/.test(r.body.mensagem), "quem não está em comunhão: 409", r.body);
+  const saiu = await POR("local", pedido(K.tes, 2, "CONGREGACAO", vn, M.saiu));
+  const deFora = await POR("local", pedido(K.tes, 2, "CONGREGACAO", vn, M.lia));
+  const ninguem = await POR("local", pedido(K.tes, 2, "CONGREGACAO", vn, 995099));
+  ok(saiu.status === 404 && deFora.status === 404 && JSON.stringify(saiu.body) === JSON.stringify(ninguem.body) && JSON.stringify(deFora.body) === JSON.stringify(ninguem.body),
+    "quem saiu do rol e quem é de outra congregação: o MESMO 404 de quem não existe");
+  r = await POR("local", pedido(K.dir, 1, "CONGREGACAO", vn, M.rui));
+  ok(r.status === 403 && /pastor de área ou a Geral/.test(r.body.mensagem), "a local não põe o dirigente: 403, dizendo quem põe", r.body);
+  const fora = await POR("local", pedido(K.tes, 2, "CONGREGACAO", be, M.beto));
+  const naoExiste = await POR("local", pedido(K.tes, 2, "CONGREGACAO", 999999, M.beto));
+  ok(fora.status === 404 && JSON.stringify(fora.body) === JSON.stringify(naoExiste.body), "a congregação de fora e a que não existe: a MESMA resposta");
+  r = await POR("geral", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui));
+  ok(r.status === 403 && /dirigente/.test(r.body.mensagem), "a Geral não põe a diretoria da congregação: 403", r.body);
+
+  r = await POR("pastor", pedido(K.dir, 1, "CONGREGACAO", ms, M.lia));
+  ok(r.status === 201 && r.body.rotulo === "Dirigente" && r.body.lugar === MS, "o pastor põe o dirigente de Monte Sião", r.body);
+  ok((await POR("pastor", pedido(K.dir, 1, "CONGREGACAO", be, M.beto))).status === 404, "o pastor não põe o dirigente de outra área (404)");
+  r = await POR("pastor", pedido(K.pastor, 1, "AREA", areaA, M.davi));
+  ok(r.status === 403 && /Geral/.test(r.body.mensagem), "o pastor não põe o pastor de área: 403", r.body);
+  r = await POR("pastor", pedido(K.secArea, 1, "AREA", areaA, M.marcos));
+  ok(r.status === 201, "o pastor põe o secretário da área, e o Marcos já é tesoureiro local: em níveis diferentes pode", r.body);
+  ok((await POR("pastor", pedido(K.secArea, 1, "AREA", areaB, M.beto))).status === 404, "a área de fora: 404");
+  r = await POR("geral", pedido(K.pastor, 1, "AREA", areaB, M.beto));
+  ok(r.status === 201 && r.body.nome === "Pb. Beto Araújo E2E401", "a Geral põe o pastor da outra área", r.body);
+  r = await POR("geral", pedido(K.pres, 1, "GLOBAL", null, M.davi));
+  ok(r.status === 201 && r.body.lugar === "a Geral", "a Geral põe o Presidente (sem lugar)", r.body);
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE EscopoTipo = N'GLOBAL' AND EscopoId IS NULL AND MembroId = @m", { m: M.davi })) === 1, "o mandato da Geral sem lugar");
+  ok((await POR("geral", pedido(K.pres, 1, "GLOBAL", 5, M.davi))).status === 400, "o cargo da Geral com lugar: 400");
+  ok((await POR("pastor", pedido(K.pres, 1, "GLOBAL", null, M.davi))).status === 403, "o pastor não põe o Presidente: 403");
+
+  if (vencido) {
+    r = await POR("local", pedido(K.sec, 2, "CONGREGACAO", vn, M.tito));
+    ok(r.status === 201, "o 2º secretário que venceu ontem: o cargo vago recebe outro", r.body);
+    const velho = (await q("SELECT CONVERT(CHAR(10), EncerradoEm, 23) AS Enc, Motivo, EncerradoPor FROM EstruturaMandatos WHERE MembroId = @m AND CargoId = @c", { m: M.rui, c: K.sec }))[0];
+    ok(velho && velho.Enc === hoje && velho.Motivo === "VENCIDO" && velho.EncerradoPor === 995090, "o mandato vencido foi fechado com VENCIDO no dia seguinte ao fim", velho);
+  } else console.log("  (hoje é 1º de janeiro: o caso do vencido fica para outro dia)");
+
+  console.log("== as datas e o lixo ==");
+  ok((await POR("local", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui, { inicio: ontem }))).status === 400, "começar ontem: 400");
+  ok((await POR("local", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui, { fim: `${ano + 1}-01-01` }))).status === 400, "terminar depois da virada: 400");
+  for (const lixo of [null, "x", [], { cargoId: "1; DROP TABLE Areas" }, pedido(K.vice, 7, "CONGREGACAO", vn, M.rui), pedido(K.vice, 1, "CONGREGACAO", "<b>", M.rui),
+    pedido(K.vice, 1, "CONGREGACAO", vn, "1 OR 1=1"), pedido(K.vice, 1, "CONGREGACAO", vn, M.rui, { inicio: "02/12/2026" })]) {
+    ok((await POR("local", lixo)).status === 400, "lixo no pedido: 400", JSON.stringify(lixo).slice(0, 60));
+  }
+  ok((await POR("local", pedido(K.tes, 2, "CONGREGACAO", vn, M.rui))).status !== 500 && (await escalar("SELECT COUNT(*) FROM Areas WHERE Nome LIKE N'%E2E401%'")) === 2, "nada apagado pelo lixo");
+  // devolve o 2º tesoureiro ao vago, para a corrida
+  await q("DELETE FROM EstruturaMandatos WHERE CargoId = @c AND Posicao = 2 AND EscopoId = @vn", { c: K.tes, vn });
+  ok((await POR("semEstrutura", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui))).status === 403, "sem 'estrutura': 403");
+  ok((await chamarRota("Estrutura/index.js", { binding: { acao: "mandatos" }, token: TOKENS.local() })).status === 405, "GET em mandatos: 405");
+  ok((await chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "candidatos" }, token: TOKENS.local(), corpo: {} })).status === 405, "POST em candidatos: 405");
+  ok((await chamarRota("Estrutura/index.js", { metodo: "DELETE", binding: { acao: "mandatos" }, token: TOKENS.local(), corpo: {} })).status === 405, "DELETE: 405");
+
+  console.log("== as corridas ==");
+  let rs = await disparar([M.rui, M.lucas, M.sara, M.nair].map((m) => ({ quem: "local", corpo: pedido(K.tes, 2, "CONGREGACAO", vn, m) })));
+  ok(semErro(rs) && ganhos(rs) === 1 && rs.filter((x) => x.status === 409).length === 3, "quatro posses no mesmo cargo vago: uma fica, três recebem 409 (nenhum 500)", rs);
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE CargoId = @c AND Posicao = 2 AND EscopoId = @vn AND EncerradoEm IS NULL", { c: K.tes, vn })) === 1, "um só no banco");
+  rs = await disparar([{ quem: "local", corpo: pedido(K.vice, 1, "CONGREGACAO", vn, M.vera) }, { quem: "local", corpo: pedido(K.sec, 1, "CONGREGACAO", vn, M.vera) }]);
+  ok(semErro(rs) && ganhos(rs) === 1, "a mesma pessoa em dois cargos do mesmo lugar ao mesmo tempo: um fica (nenhum 500)", rs);
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE MembroId = @m AND EncerradoEm IS NULL", { m: M.vera })) === 1, "a Vera num cargo só");
+  rs = await disparar([{ quem: "pastor", corpo: pedido(K.dir, 1, "CONGREGACAO", vn, M.rui) }, { quem: "geral", corpo: pedido(K.dir, 1, "CONGREGACAO", vn, M.nair) },
+    { quem: "local", corpo: pedido(K.vice, 1, "CONGREGACAO", vn, M.lucas) }, { quem: "local", corpo: pedido(K.sec, 1, "CONGREGACAO", vn, M.sara) }]);
+  ok(semErro(rs), "o dirigente (já preenchido) pelo pastor e pela Geral junto com a diretoria: nenhum 500", rs);
+  ok(rs[0].status === 409 && rs[1].status === 409, "o dirigente de Vila Nova continua o Abel", rs.slice(0, 2));
+}
+
+if (process.argv[2] === "filho") filho();
+else principal().then(() => L.fim("e2e-401 (a Estrutura: pôr no cargo)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

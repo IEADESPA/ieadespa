@@ -16,7 +16,7 @@
   import Campo from "../../comum/Campo.svelte";
   import CartaoFisico from "./CartaoFisico.svelte";
   import { imprimirCartoes } from "./imprimir";
-  import { ir } from "../estado.svelte";
+  import { ir, presoNaCongregacao, nomeDaCongregacao } from "../estado.svelte";
   import { EXEMPLO, ROTULO_PUBLICO, type ItemFila, type Material, type Modelo, type Publico, type Resumo, type RespostaImpressao } from "./tipos";
 
   interface Props { celular: boolean; congregacaoId: number | null; onnome: (n: string) => void }
@@ -40,11 +40,13 @@
   let conferindo = $state<{ cartoes: { membroId: number; nome: string }[]; saiu: Set<number>; material: Material; frenteVerso: boolean } | null>(null);
 
   // qual congregação imprimir: a escolhida na tabela (Geral e área) ou a única do escopo (a local)
-  const unica = $derived(resumo && !resumo.geral && resumo.congregacoes.length === 1 ? resumo.congregacoes[0] ?? null : null);
+  // presa numa congregação (o cadeado) só a local: a área e a Geral começam pela tabela, mesmo com uma congregação só
+  const preso = presoNaCongregacao();
+  const unica = $derived(resumo && preso && !resumo.geral && resumo.congregacoes.length === 1 ? resumo.congregacoes[0] ?? null : null);
   const congAtual = $derived(congregacaoId ?? unica?.congregacaoId ?? null);
-  const nomeCong = $derived(resumo?.congregacoes.find((c) => c.congregacaoId === congAtual)?.congregacao ?? "");
+  const nomeCong = $derived(nomeDaCongregacao(resumo?.congregacoes.find((c) => c.congregacaoId === congAtual)?.congregacao ?? ""));
   const geral = $derived(resumo?.geral ?? sessao.geral);
-  const visaoTabela = $derived(congAtual === null && !!resumo && (resumo.geral || resumo.congregacoes.length > 1));
+  const visaoTabela = $derived(congAtual === null && !!resumo && (resumo.geral || !preso || resumo.congregacoes.length > 1));
   // o caminho do topo: "Modelos" na tabela; "Imprimir" na lista de uma congregação
   $effect(() => { onnome(congAtual === null ? (visaoTabela ? "Modelos" : "") : "Imprimir"); });
 
@@ -341,9 +343,9 @@
   {:else}
     <Cabecalho titulo="Carteirinhas" sub={nomeCong ? `${nomeCong} · os modelos são da Secretaria Geral; aqui você imprime as suas` : "Os modelos são da Secretaria Geral; aqui você imprime as suas"}>
       {#snippet acoes()}
-        {#if congregacaoId !== null && (geral || (resumo?.congregacoes.length ?? 0) > 1)}<Botao tipo="linha" icone="voltar" onclick={() => ir({ tela: "carteirinhas", congregacaoId: null }, true)}>Todas as congregações</Botao>{/if}
+        {#if congregacaoId !== null && (geral || !preso || (resumo?.congregacoes.length ?? 0) > 1)}<Botao tipo="linha" icone="voltar" onclick={() => ir({ tela: "carteirinhas", congregacaoId: null }, true)}>Todas as congregações</Botao>{/if}
         <!-- o cadeado só para quem está preso à congregação (a local); a Geral e a área só estão vendo uma delas -->
-        {#if nomeCong}<span class="trancada">{#if !geral && (resumo?.congregacoes.length ?? 0) <= 1}<Icone nome="cadeado" tam={16} traco={2} />{:else}<Icone nome="igreja" tam={16} />{/if}{nomeCong}</span>{/if}
+        {#if nomeCong}<span class="trancada">{#if !geral && preso && (resumo?.congregacoes.length ?? 0) <= 1}<Icone nome="cadeado" tam={16} traco={2} />{:else}<Icone nome="igreja" tam={16} />{/if}{nomeCong}</span>{/if}
       {/snippet}
     </Cabecalho>
     {@render formNovo()}

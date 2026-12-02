@@ -12,7 +12,7 @@
   import Icone from "../../comum/Icone.svelte";
   import Aviso from "../../comum/Aviso.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import { ir, escopo, departamentos, lerContadores, ehDepartamento } from "../estado.svelte";
+  import { ir, escopo, departamentos, lerContadores, ehDepartamento, presoNaCongregacao } from "../estado.svelte";
   import { cadastro, limparRascunho } from "../rascunho.svelte";
   import { sugerirDepartamento } from "../departamento";
   import { ESCOLARIDADE, ESTADO_CIVIL } from "../rotulos";
@@ -187,7 +187,7 @@
     <div class="duas">
       <div class="grupo"><span class="rot">Congregação <span class="obr">*</span></span>
         {#if erroCongs}<Estado tipo="erro" texto="Não deu para ler as congregações: {erroCongs}" ontentar={lerResumo} />{/if}
-        {#if congs.length === 1}<Escolha rotulo={`${nomeCong} (a sua congregação)`} estilo="trava" larga valor={null} opcoes={[]} onescolher={() => {}} />
+        {#if congs.length === 1 && presoNaCongregacao()}<Escolha rotulo={`${nomeCong} (a sua congregação)`} estilo="trava" larga valor={null} opcoes={[]} onescolher={() => {}} />
         {:else}<Escolha rotulo="Escolha a congregação" estilo="campo" larga valor={r.congregacaoId} opcoes={congs.map((c) => ({ valor: c.congregacaoId, rotulo: c.nome }))} onescolher={(v) => (cadastro.r.congregacaoId = v)} />{/if}
       </div>
       {#if membro}<Campo rotulo="Data de entrada" obrigatorio tipo="date" valor={r.dataAdmissao} oninput={(v) => (cadastro.r.dataAdmissao = v)} />{/if}

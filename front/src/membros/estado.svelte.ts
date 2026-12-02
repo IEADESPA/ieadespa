@@ -133,13 +133,28 @@ export function congregacoesDestino(): Promise<readonly Congregacao[]> {
 // ---- o resumo do painel: guardado para o escopo do menu e para a lista saber se há várias congregações ----
 export const escopo = $state<{ resumo: ResumoPainel | null }>({ resumo: null });
 
+/**
+ * a tela fica presa numa congregação (o cadeado) só no nível LOCAL. A área e a Geral sempre escolhem (o chip "A área toda" ou o da Geral), mesmo quando o
+ * resumo traz uma congregação só (na produção de 01/12, as 2 pessoas do rol eram da Sede, e a Geral via a Sede com o cadeado, como se fosse a local)
+ */
+export function presoNaCongregacao(): boolean {
+  const s = ponte().sessao();
+  return !s.geral && (s.nivel === null || s.nivel === "CONGREGACAO");
+}
+/** "1 congregação", "12 congregações" */
+export const nCongregacoes = (n: number): string => `${n} ${n === 1 ? "congregação" : "congregações"}`;
+/** o nome do nível geral (rodadas 29 e 30): a Sede administrativa, que não é a congregação Sede */
+export const NOME_GERAL = "Sede administrativa";
+/** o nome da congregação nos chips: a congregação Sede aparece como "Congregação Sede", para não se confundir com a Sede administrativa (rodadas 29 e 30) */
+export const nomeDaCongregacao = (nome: string): string => (nome.trim() === "Sede" ? "Congregação Sede" : nome);
+
 export function textoEscopo(r: ResumoPainel | null): string {
   const s = ponte().sessao();
-  if (s.geral) return "Secretaria Geral · Igreja toda";
+  if (s.geral) return `${NOME_GERAL} · Secretaria Geral`;
   const congs = r?.congregacoes ?? [];
-  if (congs.length === 1 && congs[0]) return `Congregação ${congs[0].nome}`;
-  if (s.nivel === "AREA") return `Área · ${congs.length} congregações`;
-  return congs.length ? `${congs.length} congregações` : "";
+  if (s.nivel === "AREA") return `Área · ${nCongregacoes(congs.length)}`;
+  if (presoNaCongregacao() && congs.length === 1 && congs[0]) return `Congregação ${congs[0].nome}`;
+  return congs.length ? nCongregacoes(congs.length) : "";
 }
 
 /** quem vê pode cadastrar e mexer no cadastro (a permissão "pessoas"; o servidor confere de novo) */

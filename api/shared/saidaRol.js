@@ -173,7 +173,10 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
       const id = p.ficha.membroId;
       const protocolo = await gerarProtocolo(executor, "CARTA");
       const codigo = await codigoLivre(rq);
-      const junto = p.titular ? (filhosQueSaem.length ? { filhos: filhosQueSaem.map((f) => f.nome) } : null) : { com: titular.nome };
+      // quem vai junto, com a matrícula (a carta impressa: "Acompanham o portador os filhos menores Beatriz Moreira (nº 30.641)..." e "Acompanha o pai, ...")
+      const junto = p.titular
+        ? (filhosQueSaem.length ? { filhos: filhosQueSaem.map((f) => ({ nome: f.nome, matricula: f.membroId, sexo: f.sexo })) } : null)
+        : { com: { nome: titular.nome, matricula: titular.membroId, sexo: titular.sexo } };
       const pedido = p.titular ? { como: "PROPRIO" } : { como: "RESPONSAVEL", por: titular.nome };
       const conteudo = saidaMembro.montarConteudoDaCarta(p.fontes, { dia, destino: alvo.destino, protocolo, codigo, pedido, junto, assinaturas: p.assinaturas });
       if (conteudo.pendente) return recusar(conteudo.pendente, saidaMembro.MENSAGENS_PENDENTES[conteudo.pendente]);

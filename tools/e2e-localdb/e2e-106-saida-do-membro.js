@@ -101,8 +101,10 @@ async function principal() {
   const cCarlos = JSON.parse(doCarlos.Conteudo), cLucas = JSON.parse(rows.find((x) => x.MembroId === LUCAS).Conteudo);
   ok(cCarlos.situacao.codigo === "COMUNHAO" && cCarlos.tratamento === "o irmão" && cCarlos.destino === "Marabá - PA", "a carta do Carlos: em comunhão, o irmão", cCarlos);
   ok(cCarlos.curto.funcao && cCarlos.curto.funcao.nome === "Diácono" && cCarlos.curto.cargos.some((c) => /Tesoureiro/.test(c.nome)), "a carta do Carlos tem a função e o cargo de antes da vacância", cCarlos.curto);
-  ok(cCarlos.junto && cCarlos.junto.filhos.join("|") === "Beatriz Filha E2E106|Lucas Filho E2E106", "a carta do Carlos diz quem saiu junto", cCarlos.junto);
-  ok(cLucas.situacao.codigo === "PAZ" && cLucas.tratamento === "o menor" && cLucas.junto && cLucas.junto.com === "Carlos Saída E2E106", "a carta do Lucas: em Paz, o menor, saiu com o pai", cLucas);
+  ok(cCarlos.junto && cCarlos.junto.filhos.map((f) => `${f.nome}/${f.matricula}/${f.sexo}`).join("|") === `Beatriz Filha E2E106/${BEATRIZ}/F|Lucas Filho E2E106/${LUCAS}/M`,
+    "a carta do Carlos diz quem saiu junto, com a matrícula", cCarlos.junto);
+  ok(cLucas.situacao.codigo === "PAZ" && cLucas.tratamento === "o menor" && cLucas.junto && cLucas.junto.com.nome === "Carlos Saída E2E106"
+    && cLucas.junto.com.matricula === CARLOS && cLucas.junto.com.sexo === "M", "a carta do Lucas: em Paz, o menor, saiu com o pai", cLucas);
   ok(cCarlos.pedido && cCarlos.pedido.como === "PROPRIO" && cLucas.pedido.como === "RESPONSAVEL", "o pedido de cada carta", [cCarlos.pedido, cLucas.pedido]);
 
   console.log("== a ficha depois da saída ==");

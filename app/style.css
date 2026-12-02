@@ -1042,6 +1042,15 @@ h3 { text-align: left; color: var(--cor-primaria); margin: 0 0 12px; font-weight
 
 /* Blocos que o servidor só entrega ao nível geral (papel Global com escopo de todas as congregações): escondidos para os demais. */
 body:not(.sessao-geral) .so-geral { display: none !important; }
+/* FASE 10, saída do rol (02/12/2026, r29/r31) — a casca SÓ DAS CARTAS (modulos/casca.js, abrirCascaDasCartas): o menu só com "Minhas cartas", a tela dela
+   e nada mais. A busca e os avisos somem (o servidor os recusa para esta sessão) e o cartão da pessoa não abre o Meu Perfil. */
+body.sessao-cartas #navAbasSecretaria > :not(#menuCartasCasca),
+body.sessao-cartas .caixa-busca-global, body.sessao-cartas #btnBuscaCelular, body.sessao-cartas .caixa-sino,
+body.sessao-cartas #pilulasCelular, body.sessao-cartas .aba-secretaria, body.sessao-cartas #crsFaixa { display: none !important; }
+body.sessao-cartas #cartaoUsuarioCasca { pointer-events: none; }
+body:not(.sessao-cartas) #telaMinhasCartas { display: none !important; }
+/* o pedido da carta ("Pedir a minha carta", r31) é a tela inteira da Minha vida: sem os compromissos e os atalhos embaixo (modulos/casca.js, abrirMinhaVidaSvelte) */
+#subMeupainelMinhavida.so-pedido-carta > :not(#mvFicha) { display: none !important; }
 /* v7.11 — Cuidado pastoral (módulo cuidado-pastoral.js: a aba da liderança e Meu Painel → Cuidado). Prefixo .cpa-; só variáveis do tema (mais o verde escuro #156B3A dos botões de ligar,
    para o texto passar de 4,5:1). No celular (360 a 390 px) tudo empilha e nada rola de lado (só a tabela do painel, dentro de .cpa-rolagem); todo alvo de toque tem pelo menos 44 px; a
    informação nunca depende só da cor (ícone e texto dizem o mesmo). O pedido com sinal de risco é vermelho e traz os telefones de ajuda. */
@@ -1877,6 +1886,7 @@ html[data-tema="escuro"] [data-cor="conquistas"] { --cor-modulo: #67E8F9; --cor-
 .painel-layout { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 .conteudo { height: 100vh; height: 100dvh; max-height: none; overflow-y: auto; overflow-x: hidden; padding: 0 0 32px; }
 .conteudo > .aba-secretaria { margin: 24px 32px 0; }
+.conteudo > .tela-minhas-cartas { margin: 22px 22px 0; }
 .conteudo > .crs-faixa { margin: 16px 32px 0; }
 
 /* ---- o MENU DA ESQUERDA (rodadas 3 e 7): o logo, os 4 itens do menu principal e a pessoa no pé ---- */
@@ -2121,6 +2131,7 @@ html[data-tema="escuro"] [data-cor="conquistas"] { --cor-modulo: #67E8F9; --cor-
   .pilula-celular { height: 36px; border-radius: 18px; background: var(--cor-linha); color: var(--cor-texto); font-size: 12.5px; }
   .conteudo { padding: 0 0 24px; }
   .conteudo > .aba-secretaria { margin: 16px 16px 0; }
+  .conteudo > .tela-minhas-cartas { margin: 0; }   /* a tela Svelte põe o espaço dela no celular */
   .conteudo > .crs-faixa { margin: 12px 16px 0; }
   .inicio-saudacao { font-size: 21px; font-weight: 800; }
   .inicio-escopo { font-size: 13.5px; margin-bottom: 14px; }

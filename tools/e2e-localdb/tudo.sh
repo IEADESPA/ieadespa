@@ -69,8 +69,8 @@ BASE=cenario-escada bash rodar.sh roteiro e2e-55-consagracao-fluxos.js
 BASE=cenario-escada bash rodar.sh roteiro e2e-56-consagracao-seguranca.js
 BASE=cenario-escada bash rodar.sh roteiro e2e-57-consagracao-corridas.js
 BASE=cenario-escada bash rodar.sh roteiro e2e-58-consagracao-revisao.js
-# v8.4 (Credencial digital, migração 159 — a "preparar-escada" já a aplica)
-BASE=cenario-escada bash rodar.sh roteiro e2e-59-credencial.js
+# v8.4 (Credencial digital, migração 159 — a "preparar-escada" já a aplica). O e2e-59 roda no fim, sobre a cenario-185: a rota dele lê a
+# FichasPendencias (migração 179), que a cenario-escada não tem
 BASE=cenario-escada bash rodar.sh roteiro e2e-60-credencial-corridas.js
 # Trava 8-A (migração 160 — a "preparar-escada" já a aplica)
 BASE=cenario-escada bash rodar.sh roteiro e2e-61-trava8a.js
@@ -159,11 +159,14 @@ BASE=cenario-185 bash rodar.sh roteiro e2e-85-ficha-cpf-matricula.js
 BASE=cenario-185 bash rodar.sh roteiro e2e-93-juntar-fichas.js
 BASE=cenario-185 bash rodar.sh roteiro e2e-95-sobras-membros.js
 BASE=cenario-185 bash rodar.sh roteiro e2e-51-escada-fluxos.js
+BASE=cenario-185 bash rodar.sh roteiro e2e-59-credencial.js
 # FASE 10, Membros, rodada 28: completar o arrolamento de quem veio do sistema pago (sem migração; a situação ARROLAMENTO e a pendência são da 185)
 BASE=cenario-185 bash rodar.sh roteiro e2e-98-arrolamento.js
 # a guarda dos dados da importacao (migracao 186) e a revisao de 24/11/2026: quem esta em arrolamento nao vota nas enquetes nem no tema (A1); o batismo (A2)
 bash rodar.sh preparar-186
 BASE=cenario-186 bash rodar.sh roteiro e2e-101-voto-e-batismo-do-arrolamento.js
+# a volta 10 do arrolamento (a carta de quem está em arrolamento e o motivo do Encerrar)
+BASE=cenario-186 bash rodar.sh roteiro e2e-103-volta10-carta-e-encerrar.js
 # os roteiros da importacao (G2, decisao dele de 24/11/2026; migracao 187, o ultimo lote e a importacao do resto) rodam na cenario-187: a importacao (96), a trava
 # das matriculas (97), a linha que o banco recusa (99), a guarda dos dados (100) e a parada com o prazo do ultimo lote (102)
 bash rodar.sh preparar-187
@@ -172,4 +175,10 @@ BASE=cenario-187 bash rodar.sh roteiro e2e-97-trava-matriculas.js
 BASE=cenario-187 bash rodar.sh roteiro e2e-99-importacao-recusada.js
 BASE=cenario-187 bash rodar.sh roteiro e2e-100-importacao-guarda.js
 BASE=cenario-187 bash rodar.sh roteiro e2e-102-importacao-parada.js
+# a missão B do Membros, a saída do rol com a carta (migrações 188 e 189): a tabela das saídas e a fotografia da carta (104) e a volta sem os cargos (105)
+bash rodar.sh preparar-188
+bash rodar.sh preparar-189
+BASE=cenario-189 bash rodar.sh roteiro e2e-104-saidas-do-rol-tabela.js
+BASE=cenario-189 bash rodar.sh roteiro e2e-105-volta-sem-cargo.js
+BASE=cenario-189 bash rodar.sh roteiro e2e-106-saida-do-membro.js
 echo TUDO-PRONTO

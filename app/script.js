@@ -307,7 +307,7 @@ async function confirmarCodigoAcessoAcao() {
   });
   const data = await res.json();
   if (!data.sucesso) { msg.textContent = data.mensagem; return; }
-  salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel);
+  salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, undefined, undefined, undefined, data.restrita);
   document.getElementById("codigoAcessoInput").value = "";
   msg.textContent = "";
   // Primeiro acesso ou "esqueci o PIN": a pessoa acabou de provar o e-mail, agora escolhe o PIN dela antes de abrir o painel.
@@ -407,6 +407,9 @@ let authNome = sessionStorage.getItem("authNome") || null;
 let authPermissoes = JSON.parse(sessionStorage.getItem("authPermissoes") || "[]");
 let authMatricula = sessionStorage.getItem("authMatricula") || null;
 let authNivel = sessionStorage.getItem("authNivel") || null;
+// FASE 10, saída do rol (02/12/2026, decisão D3): a sessão de quem saiu do rol com a carta de mudança só abre as cartas ("CARTAS"); a casca mostra só "Minhas
+// cartas" (modulos/casca.js, abrirCascaDasCartas). O servidor nega o resto de qualquer jeito (shared/entrada.js): aqui é só o que aparece.
+let authRestrita = sessionStorage.getItem("authRestrita") || null;
 // "Geral" = papel de nível Global E escopo de todas as congregações (o servidor confere de novo em cada rota; aqui só decide o que aparece na tela).
 let authGeral = sessionStorage.getItem("authGeral") === "1";
 // v8.2 — em QUAIS permissões a sessão é do nível geral (o login diz). Sem a lista (sessão de antes da v8.2, servidor antigo), vale o authGeral de sempre.
@@ -419,8 +422,10 @@ document.addEventListener("DOMContentLoaded", marcarSessaoGeralNaPagina);
 // professor da aba EBD) — recarregada a cada abrirPainelConteudo.
 let ebdTurmasProfessor = [];
 
-function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, permissoesGerais) {
+function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, permissoesGerais, restrita) {
   authToken = token;
+  authRestrita = restrita === "CARTAS" ? "CARTAS" : null;
+  if (authRestrita) sessionStorage.setItem("authRestrita", authRestrita); else sessionStorage.removeItem("authRestrita");
   authNome = nome;
   authPermissoes = permissoes || [];
   authMatricula = matricula != null ? String(matricula) : authMatricula;
@@ -487,6 +492,8 @@ function limparSessao() {
   sessionStorage.removeItem("authPermissoes");
   sessionStorage.removeItem("authMatricula");
   sessionStorage.removeItem("authNivel");
+  authRestrita = null;
+  sessionStorage.removeItem("authRestrita");
 }
 
 // fetch com o header de autenticação da Secretaria; se a sessão expirou (401)
@@ -663,7 +670,7 @@ async function acessarPainel() {
   // vD.4 — senha certa da liderança abre a SEGUNDA ETAPA (chave de acesso do aparelho ou código por e-mail), não a sessão
   if (data.segundoFator) { mostrarSegundoFator(data, matricula); return; }
 
-  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.restrita);
   document.getElementById("senhaPainel").value = "";
   msg.textContent = "";
   if (data.avisoFator) mostrarToast(data.avisoFator, "erro");
@@ -965,6 +972,8 @@ async function abrirPainelConteudo(matricula) {
   document.getElementById("telaPainel").classList.remove("tela-entrada");
   document.getElementById("nomeLogado").textContent = authNome || "";
   if (typeof atualizarCartaoUsuarioCasca === "function") atualizarCartaoUsuarioCasca();   // FASE 10: o cartão da pessoa no pé do menu
+  // quem saiu do rol com a carta: só "Minhas cartas" (nada do painel, dos avisos nem da busca, que o servidor recusa para esta sessão)
+  if (authRestrita === "CARTAS" && typeof abrirCascaDasCartas === "function") { abrirCascaDasCartas(); return; }
   // FASE 10 — o Início: "Graça e paz, <primeiro nome>" (textContent: o nome nunca vira HTML)
   const saudacao = document.getElementById("inicioSaudacao");
   if (saudacao) saudacao.textContent = authNome ? `Graça e paz, ${String(authNome).trim().split(/\s+/)[0]}` : "Graça e paz!";

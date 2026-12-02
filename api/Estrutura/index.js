@@ -41,7 +41,7 @@ module.exports = async function (context, req) {
       const q = req.query || {};
       const alvo = regras.validarAlvo(q);
       if (alvo.erro) { responder(400, { sucesso: false, mensagem: alvo.erro }); return; }
-      const r = await db.candidatos(await getPool(), visao, { ...alvo, busca: typeof q.busca === "string" ? q.busca : "" });
+      const r = await db.candidatos(await getPool(), visao, { ...alvo, busca: typeof q.busca === "string" ? q.busca : "" }, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }
       responder(200, { sucesso: true, lista: r.lista });
       return;
@@ -49,7 +49,7 @@ module.exports = async function (context, req) {
     if (acao === "mandatos") {
       const pedido = regras.validarPosse(req.body, hoje);
       if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
-      const r = await db.porNoCargo(await getPool(), visao, pedido);
+      const r = await db.porNoCargo(await getPool(), visao, pedido, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }
       responder(r.status, r.body);
       return;

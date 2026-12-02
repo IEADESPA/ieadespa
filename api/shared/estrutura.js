@@ -122,6 +122,29 @@ function funcaoDoCandidato(cargoMinisterial) {
   return FUNCOES[cargoMinisterial] || "em comunhão";
 }
 
+// O tempo de membro para o cargo (r35-perfis, a recusa; a decisão dele de 25/11: "o cargo carrega o acesso, só para membro com o tempo exigido, 90 dias
+// de membro, contados da admissão"). { pode, dias, podeAPartirDe }. "Para conferir": sem a data de admissão no cadastro, não trava (o cadastro importado
+// pode vir sem ela; travar deixaria a congregação sem diretoria).
+const DIAS_DE_MEMBRO_PARA_O_CARGO = 90;
+function tempoDeMembro(dataAdmissao, hoje) {
+  if (!dataValida(dataAdmissao)) return { pode: true, dias: null, podeAPartirDe: null };
+  const [a, m, d] = dataAdmissao.split("-").map(Number);
+  const aPartir = new Date(Date.UTC(a, m - 1, d + DIAS_DE_MEMBRO_PARA_O_CARGO)).toISOString().slice(0, 10);
+  const [ha, hm, hd] = String(hoje).split("-").map(Number);
+  const dias = Math.round((Date.UTC(ha, hm - 1, hd) - Date.UTC(a, m - 1, d)) / 86400000);
+  return hoje >= aPartir ? { pode: true, dias, podeAPartirDe: null } : { pode: false, dias, podeAPartirDe: aPartir };
+}
+
+// A frase da recusa (r35-perfis), a mesma na busca de "Quem" e no "Dar a posse"; null para quem pode.
+const dataBr = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+function recusaDoTempo(nome, sexo, dataAdmissao, tempo) {
+  if (!tempo || tempo.pode) return null;
+  const ela = sexo === "F";
+  const primeiro = String(nome || "").trim().split(/\s+/)[0];
+  return `Ainda não pode. ${ela ? "A" : "O"} ${primeiro} é membro desde ${dataBr(dataAdmissao)} (${tempo.dias} dias). O cargo pede ${DIAS_DE_MEMBRO_PARA_O_CARGO} dias `
+    + `de membro, contados da admissão: ${ela ? "ela" : "ele"} pode ser ${ela ? "posta" : "posto"} a partir de ${dataBr(tempo.podeAPartirDe)}.`;
+}
+
 // ---------- PÔR NO CARGO (r32-posse: "Preencher o cargo" e "Pôr o dirigente") ----------
 // Quem põe (as regras dele, 23/11/2026; o plano da fase 10, "Módulo 3"): a diretoria da congregação, o dirigente (o nível local da congregação); o
 // dirigente, o pastor de área (a congregação na área dele) ou a Geral; a diretoria da área, o pastor de área; o pastor de área e os cargos da Geral, a
@@ -204,5 +227,5 @@ function marcarQuemPreenche(diretoria, cargos, concessoes, nivelDoCargo, congreg
     : l)) };
 }
 
-module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
+module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
   podePor, concessoesQuePoem, validarPosse, validarAlvo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };

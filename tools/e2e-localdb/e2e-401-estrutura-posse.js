@@ -160,6 +160,22 @@ async function principal() {
   }
   ok((await GET("semEstrutura", "candidatos", { ...alvoTes, busca: "E2E401" })).status === 403, "sem 'estrutura': 403");
 
+  console.log("== os 90 dias de membro (r35-perfis, a recusa) ==");
+  const diasAtras = (n) => new Date(Date.parse(hoje + "T12:00:00Z") - n * 86400000).toISOString().slice(0, 10);
+  await q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAdmissao) VALUES
+    (995020, N'Ana Clara Nova E2E401', N'ATIVO', N'EM_COMUNHAO', @vn, N'F', '1990-01-01', @d78), (995021, N'Caio Noventa E2E401', N'ATIVO', N'EM_COMUNHAO', @vn, N'M', '1990-01-01', @d90)`,
+    { vn, d78: diasAtras(78), d90: diasAtras(90) });
+  r = await GET("local", "candidatos", { ...alvoTes, busca: "Nova E2E401" });
+  const ana = r.body.lista.find((p) => p.membroId === 995020);
+  ok(ana && ana.diasDeMembro === 78 && ana.podeAPartirDe === diasAtras(-12) && ana.membroDesde === diasAtras(78), "a busca mostra quem ainda não tem os 90 dias, com a data em que poderá", ana);
+  r = await GET("local", "candidatos", { ...alvoTes, busca: "Caio Noventa" });
+  ok(r.body.lista[0] && r.body.lista[0].podeAPartirDe === null && r.body.lista[0].diasDeMembro === 90, "no 90º dia, pode", r.body.lista[0]);
+  r = await POR("local", pedido(K.vice, 1, "CONGREGACAO", vn, 995020));
+  const br = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  ok(r.status === 409 && r.body.mensagem === `Ainda não pode. A Ana é membro desde ${br(diasAtras(78))} (78 dias). O cargo pede 90 dias de membro, contados da admissão: ela pode ser posta a partir de ${br(diasAtras(-12))}.`,
+    "pôr quem tem 78 dias: 409, com a data em que poderá", r.body);
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE MembroId = 995020")) === 0, "nada gravado");
+
   console.log("== o Dar a posse ==");
   r = await POR("local", pedido(K.tes, 1, "CONGREGACAO", vn, M.marcos));
   ok(r.status === 201 && r.body.rotulo === "1º tesoureiro" && r.body.lugar === VN && r.body.nome === "Marcos Prado E2E401" && r.body.fim === `${ano}-12-31`,

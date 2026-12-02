@@ -43,6 +43,7 @@
   let controle: AbortController | null = null;
   function procurar(v: string) {
     busca = v;
+    recusa = "";
     clearTimeout(espera);
     controle?.abort();
     if (v.trim().length < 2) { achados = []; buscando = false; erroBusca = ""; return; }
@@ -58,8 +59,16 @@
     if (!r.ok) { if (!r.cancelado) erroBusca = r.mensagem; return; }
     achados = [...r.dados.lista];
   }
-  function escolher(p: Candidato) { pessoa = p; achados = []; busca = ""; erro = ""; }
+  // quem ainda não tem os 90 dias não é escolhido: a recusa aparece (r35-perfis) e a lista fica
+  let recusa = $state("");
+  function escolher(p: Candidato) {
+    if (p.aindaNaoPode) { recusa = p.aindaNaoPode; return; }
+    pessoa = p; achados = []; busca = ""; erro = ""; recusa = "";
+  }
   const semTitulo = (n: string) => n.replace(/^(Pr|Pb|Ev|Dc)\.\s+/, "");
+  // na lista (r35-perfis): "membro desde 03/05/2019" ou "membro há 78 dias · pode a partir de 13/02/2027"; sem a data de admissão, a matrícula
+  const subDaLista = (p: Candidato) => p.podeAPartirDe ? `membro há ${p.diasDeMembro} dias · pode a partir de ${dataBr(p.podeAPartirDe)}`
+    : p.membroDesde ? `membro desde ${dataBr(p.membroDesde)}` : subDe(p);
   const subDe = (p: Candidato) => `matrícula ${numero(p.matricula)} · ${p.funcao === "em comunhão" ? "membro em comunhão" : p.funcao}${p.congregacao ? ` · ${p.congregacao}` : ""}`;
 
   // ---------- as datas: hoje e a virada do ano ----------
@@ -111,15 +120,19 @@
       <div class="caixa busca"><Icone nome="busca" tam={16} traco={2} />
         <input id="posse-quem" type="search" placeholder="Nome ou matrícula" autocomplete="off" value={busca} oninput={(e) => procurar(e.currentTarget.value)} />
       </div>
+      {#if recusa}
+        <div class="recusa" role="alert"><Icone nome="alerta" tam={18} traco={2} /><span><strong>Ainda não pode.</strong>{recusa.replace(/^Ainda não pode\./, "")}</span></div>
+      {/if}
       {#if erroBusca}<p class="msg erro" role="alert">{erroBusca}</p>
       {:else if buscando}<p class="msg">Procurando…</p>
       {:else if busca.trim().length >= 2 && !achados.length}<p class="msg">Ninguém com esse nome ou matrícula pode tomar posse deste cargo.</p>{/if}
       {#if achados.length}
         <ul class="achados">
           {#each achados as p (p.membroId)}
-            <li><button type="button" onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={28} cor="#15803D" /><span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDe(p)}</small></span></button></li>
+            <li><button type="button" class:trancado={!!p.aindaNaoPode} onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={28} cor="#15803D" /><span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDaLista(p)}</small></span>{#if p.aindaNaoPode}<span class="cadeado" title="Ainda não tem os 90 dias de membro"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}</button></li>
           {/each}
         </ul>
+        <p class="nota">Os congregados não aparecem na busca: não têm cargo nenhum. Quem ainda não tem os 90 dias aparece com o cadeado e a data em que poderá.</p>
       {/if}
     {/if}
   </div>
@@ -198,6 +211,9 @@
   .achados li + li { border-top: 1px solid var(--sv-linha); }
   .achados button { width: 100%; display: flex; align-items: center; gap: 10px; background: var(--sv-sup); border: 0; padding: 7px 10px; font: inherit; cursor: pointer; text-align: left; }
   .achados button:hover { background: var(--sv-campo); }
+  .recusa { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--sv-atr-fundo); border: 1px solid #F5B5B5; font-size: 13px; line-height: 1.45; color: var(--sv-atr); }
+  .recusa :global(svg) { color: #B91C1C; margin-top: 1px; }
+  .cadeado { color: var(--sv-suave); display: flex; }
   .msg { margin: 0; font-size: 12.5px; color: var(--sv-suave); }
   .erro { color: var(--sv-atr); font-weight: 600; }
   .nota { margin: 10px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--sv-suave); }

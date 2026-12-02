@@ -137,3 +137,30 @@ describe("a função de quem toma posse, ao lado da matrícula", () => {
     expect(e.funcaoDoCandidato("OUTRA")).toBe("em comunhão");
   });
 });
+
+describe("o tempo de membro para o cargo (r35-perfis, recusa: 90 dias de membro, contados da admissão)", () => {
+  test("pode a partir do 90º dia depois da admissão", () => {
+    expect(e.tempoDeMembro("2026-11-15", "2027-02-01")).toEqual({ pode: false, dias: 78, podeAPartirDe: "2027-02-13" });
+    expect(e.tempoDeMembro("2026-11-15", "2027-02-12").pode).toBe(false);
+    expect(e.tempoDeMembro("2026-11-15", "2027-02-13")).toEqual({ pode: true, dias: 90, podeAPartirDe: null });
+    expect(e.tempoDeMembro("2019-05-03", "2027-02-01").pode).toBe(true);
+  });
+  test("sem a data de admissão no cadastro, não trava (para conferir: o cadastro importado pode vir sem ela)", () => {
+    expect(e.tempoDeMembro(null, "2027-02-01")).toEqual({ pode: true, dias: null, podeAPartirDe: null });
+    expect(e.tempoDeMembro("lixo", "2027-02-01").pode).toBe(true);
+  });
+  test("a admissão no futuro (cadastro errado): não pode, até 90 dias depois dela", () => {
+    expect(e.tempoDeMembro("2027-03-01", "2027-02-01")).toMatchObject({ pode: false, podeAPartirDe: "2027-05-30" });
+  });
+});
+
+describe("a recusa dos 90 dias, com o nome e a data em que poderá (a mesma frase na busca e no Dar a posse)", () => {
+  test("ela e ele", () => {
+    const t = e.tempoDeMembro("2026-11-15", "2027-02-01");
+    expect(e.recusaDoTempo("Ana Clara Souza", "F", "2026-11-15", t)).toBe("Ainda não pode. A Ana é membro desde 15/11/2026 (78 dias). O cargo pede 90 dias de membro, contados da admissão: ela pode ser posta a partir de 13/02/2027.");
+    expect(e.recusaDoTempo("Davi Moreira", "M", "2026-11-15", t)).toMatch(/^Ainda não pode\. O Davi é membro .* ele pode ser posto a partir de 13\/02\/2027\.$/);
+  });
+  test("quem pode: nada", () => {
+    expect(e.recusaDoTempo("Ana", "F", null, e.tempoDeMembro(null, "2027-02-01"))).toBeNull();
+  });
+});

@@ -213,7 +213,7 @@ function alcanceDaBusca(prep) {
   if (prep.quePoem.some((c) => c.escopoCongregacoes === "TODAS")) return { todas: true };
   return { nomes: [...new Set(prep.quePoem.flatMap((c) => (Array.isArray(c.escopoCongregacoes) ? c.escopoCongregacoes : [])))] };
 }
-const CANDIDATO = "m.MembroId, m.Nome, m.CargoMinisterial, m.SituacaoMembro, m.Status, m.CongregacaoId, c.Nome AS CongregacaoNome";
+const CANDIDATO = "m.MembroId, m.Nome, m.CargoMinisterial, m.SituacaoMembro, m.Status, m.Sexo, m.DataAdmissao, m.CongregacaoId, c.Nome AS CongregacaoNome";
 function filtroDoAlcance(rq, alcance) {
   if (alcance.todas) return "1 = 1";
   if (alcance.ids) { rq.input("alcIds", sql.NVarChar(sql.MAX), JSON.stringify(alcance.ids)); return "m.CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@alcIds))"; }
@@ -224,8 +224,9 @@ function filtroDoAlcance(rq, alcance) {
 const ESCAPE_LIKE = /[\\%_[]/g;
 const paraLike = (t) => `%${t.replace(ESCAPE_LIKE, (x) => "\\" + x)}%`;
 
-// GET estrutura/candidatos: a busca de "Quem" (pelo nome ou pela matrícula), no máximo 15, só quem pode tomar posse daquele cargo.
-async function candidatos(pool, visao, pedido) {
+// GET estrutura/candidatos: a busca de "Quem" (pelo nome ou pela matrícula), no máximo 15, só quem pode tomar posse daquele cargo. Quem ainda não tem
+// os 90 dias de membro vem com a data em que poderá (r35-perfis, a recusa: o cadeado e "pode a partir de").
+async function candidatos(pool, visao, pedido, hoje) {
   const prep = await prepararPosse(pool, visao, pedido);
   if (prep.erro) return prep;
   const busca = String(pedido.busca || "").trim().slice(0, 60);
@@ -239,12 +240,17 @@ async function candidatos(pool, visao, pedido) {
     WHERE ${ROL} AND m.SituacaoMembro = N'EM_COMUNHAO' AND (${alcance})
       AND (${porMatricula ? "m.MembroId = @mat OR " : ""}m.Nome LIKE @busca ESCAPE '\\')
     ORDER BY m.Nome`);
-  return { lista: r.recordset.map((m) => ({ membroId: m.MembroId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), matricula: m.MembroId, funcao: regras.funcaoDoCandidato(m.CargoMinisterial), congregacao: m.CongregacaoNome })) };
+  return { lista: r.recordset.map((m) => {
+    const tempo = regras.tempoDeMembro(iso(m.DataAdmissao), hoje);
+    return { membroId: m.MembroId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), matricula: m.MembroId, funcao: regras.funcaoDoCandidato(m.CargoMinisterial),
+      congregacao: m.CongregacaoNome, membroDesde: iso(m.DataAdmissao), diasDeMembro: tempo.dias, podeAPartirDe: tempo.podeAPartirDe,
+      aindaNaoPode: regras.recusaDoTempo(m.Nome, m.Sexo, iso(m.DataAdmissao), tempo) };
+  }) };
 }
 
 // POST estrutura/mandatos: "Dar a posse" / "Pôr o dirigente". 201 com o mandato; 409 se o cargo já foi preenchido (ou a pessoa já está noutro cargo
 // do mesmo lugar). O mandato que venceu antes (a data marcada) é fechado com o motivo VENCIDO (migração 401).
-async function porNoCargo(pool, visao, pedido) {
+async function porNoCargo(pool, visao, pedido, hoje) {
   const prep = await prepararPosse(pool, visao, pedido);
   if (prep.erro) return prep;
   const rqM = pool.request().input("m", sql.Int, pedido.membroId);
@@ -254,6 +260,9 @@ async function porNoCargo(pool, visao, pedido) {
   // fora do alcance da busca é o mesmo que não existir (a rota não serve de sonda do cadastro)
   if (!pessoa || !pessoa.NoAlcance || ["DESLIGADO", "FALECIDO"].includes(pessoa.Status)) return recusa(404, "Pessoa não encontrada.");
   if (pessoa.SituacaoMembro !== "EM_COMUNHAO") return recusa(409, "Só quem está em comunhão pode tomar posse de um cargo.");
+  // o cargo leva o acesso: só membro com 90 dias ou mais (r35-perfis, a recusa)
+  const tempo = regras.tempoDeMembro(iso(pessoa.DataAdmissao), hoje);
+  if (!tempo.pode) return recusa(409, regras.recusaDoTempo(pessoa.Nome, pessoa.Sexo, iso(pessoa.DataAdmissao), tempo));
 
   const escopoTipo = prep.lugar.tipo;
   const escopoId = prep.lugar.id;

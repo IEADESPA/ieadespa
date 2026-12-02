@@ -95,6 +95,13 @@ export interface Candidato {
   readonly matricula: number;
   readonly funcao: string;
   readonly congregacao: string | null;
+  /** a admissão (aaaa-mm-dd), quando o cadastro tem */
+  readonly membroDesde: string | null;
+  readonly diasDeMembro: number | null;
+  /** quem ainda não tem os 90 dias de membro: a data em que poderá (r35-perfis, a recusa); null para quem pode */
+  readonly podeAPartirDe: string | null;
+  /** a frase da recusa, a mesma do servidor no "Dar a posse" */
+  readonly aindaNaoPode: string | null;
 }
 /** a resposta do "Dar a posse" (POST estrutura/mandatos) */
 export interface PosseFeita {

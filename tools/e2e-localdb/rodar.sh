@@ -283,19 +283,6 @@ case "$1" in
     migrar 184 2
     base salvar cenario-184
     ;;
-  preparar-200)
-    # FASE 10, Financeiro (módulo 2), incremento 1a (21/11/2026): a partir da base "cenario-184", aplica a 200 duas vezes (a base do Financeiro novo:
-    # centros de custo, blocos de recibo e o livro; prova a idempotência e que os centros de custo nascem uma vez só); salva "cenario-200" (e2e-200).
-    # O Financeiro roda no LocalDB próprio (E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS=...), para não atropelar quem trabalha no psc7.
-    cd "$AQUI"
-    base restaurar cenario-184
-    migrar 200 2
-    migrar 201 2   # a revisão de 23/11/2026: os índices que faltavam, FinFolhasDesfeitas e a Quantidade em blocos (e2e-200 e e2e-201)
-    migrar 202 2   # a revisão de 24/11/2026 (m2): a SaidaId e a faixa conferidas no banco (e2e-200 e e2e-201)
-    migrar 203 2   # a decisão dele de 24/11/2026: a folha inexistente (o destino com 11 letras e os CHECKs; e2e-202)
-    migrar 205 2   # o portão da parte 2 (26/11/2026, I2): o papel de quem marcou e de quem desfez, gravado na hora (e2e-202)
-    base salvar cenario-200
-    ;;
   preparar-185)
     # FASE 10, a importação dos membros do sistema pago (22/11/2026): a partir da base "cenario-184", aplica a 185 duas vezes (ImportacoesMembros, as linhas
     # da prévia e a situação ARROLAMENTO; prova a idempotência); salva "cenario-185" (e2e-96 monta o próprio cenário).
@@ -337,6 +324,26 @@ case "$1" in
     base restaurar cenario-188
     migrar 189 2
     base salvar cenario-189
+    ;;
+  preparar-200)
+    # FASE 10, Financeiro (módulo 2), incremento 1a (21/11/2026): aplica a 200 duas vezes (a base do Financeiro novo: centros de custo, blocos de
+    # recibo e o livro; prova a idempotência e que os centros de custo nascem uma vez só) e as seguintes; salva "cenario-200" (e2e-200 em diante).
+    # O Financeiro roda no LocalDB próprio (E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS=...), para não atropelar quem trabalha no psc7.
+    # Desde 01/12/2026 (a main trazida para o ramo): a partir da "cenario-189" com a 300, a 301 e a 302 já aplicadas, como na produção, onde elas
+    # entraram antes; a 200 a 206 vêm por cima (o executor do deploy roda todas, em ordem, a cada vez: o número menor não as pula).
+    cd "$AQUI"
+    base restaurar cenario-189
+    migrar 300
+    migrar 301
+    migrar 302
+    migrar 200 2
+    migrar 201 2   # a revisão de 23/11/2026: os índices que faltavam, FinFolhasDesfeitas e a Quantidade em blocos (e2e-200 e e2e-201)
+    migrar 202 2   # a revisão de 24/11/2026 (m2): a SaidaId e a faixa conferidas no banco (e2e-200 e e2e-201)
+    migrar 203 2   # a decisão dele de 24/11/2026: a folha inexistente (o destino com 11 letras e os CHECKs; e2e-202)
+    migrar 204 2   # o incremento 3 (26/11/2026): os lançamentos, a correção e o relatório do mês (e2e-204)
+    migrar 205 2   # o portão da parte 2 (26/11/2026, I2): o papel de quem marcou e de quem desfez, gravado na hora (e2e-202)
+    migrar 206 2   # o incremento 4 (27/11/2026): o dízimo digital, o Pix ligado à folha do recibo de papel (e2e-206)
+    base salvar cenario-200
     ;;
   preparar-175)
     # FASE 10 (17/11/2026, raio-x de velocidade): a partir da base "cenario-173", aplica a 175 duas vezes (os índices das tabelas grandes; prova a idempotência);

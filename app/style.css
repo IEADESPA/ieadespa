@@ -2056,6 +2056,9 @@ html[data-tema="escuro"] [data-cor="conquistas"] { --cor-modulo: #67E8F9; --cor-
 .linha-vida-textos span { font-size: 13px; color: var(--cor-texto-suave); }
 .linha-vida-seta { display: inline-flex; color: var(--cor-texto-suave); }
 .vida-mais-secao { margin-top: 18px; }
+/* os Meus dízimos (o r22 do membro, a parte "dizimos" da Minha vida em Svelte) ocupam a página: sem os compromissos e o "O que é meu" embaixo */
+#subMeupainelMinhavida:has(> #mvFicha .sv.minha.cheia) > .vida-grade,
+#subMeupainelMinhavida:has(> #mvFicha .sv.minha.cheia) > .vida-mais-secao { display: none; }
 .vida-mais { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .atalho-vida-mini {
   display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 12px; background: var(--cor-superficie); border: 1px solid var(--cor-borda);
@@ -2279,7 +2282,8 @@ body { font-family: var(--fonte-sistema); }
   .painel-layout[data-modulo="membresia"] .cabecalho-secretaria .btn-sino,
   .painel-layout[data-modulo="membresia"] .cabecalho-secretaria .btn-tema { color: #FFFFFF; background: transparent; border-color: transparent; }
   .painel-layout[data-modulo="membresia"] .faixa-modulo-casca { display: none; }
-  .painel-layout.sv-minhavida #pilulasCelular { display: none; }
+  /* a ficha tem as pílulas dela; a página cheia dos Meus dízimos (r22) não tem, e as da casca (Início, Minha vida, Avisos) voltam */
+  .painel-layout.sv-minhavida:not(:has(.sv.minha.cheia)) #pilulasCelular { display: none; }
   .painel-layout.sv-minhavida .cabecalho-secretaria { background: #1D4ED8; border-bottom-color: #1D4ED8; }
   html[data-tema="escuro"] .painel-layout.sv-minhavida .cabecalho-secretaria { background: #14306B; border-bottom-color: #14306B; }
   .painel-layout.sv-minhavida .cabecalho-secretaria #tituloModulo,

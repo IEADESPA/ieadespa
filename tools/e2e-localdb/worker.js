@@ -8,6 +8,10 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   fornecedores: "GestaoFornecedores/index.js", saidas: "GestaoSaidas/index.js",
   // FASE 10, Financeiro (e2e-200): os blocos de recibo
   finBlocos: "FinBlocos/index.js",
+  // FASE 10, Financeiro, incremento 3 (e2e-204): o lançamento
+  finLancamentos: "FinLancamentos/index.js",
+  // FASE 10, Financeiro, incremento 4 (e2e-206): o dízimo digital (ligar o Pix à folha)
+  finDizimoDigital: "FinDizimoDigital/index.js",
   // a trava do último administrador dentro da transação (e2e-153, revisão de fora de 26/11/2026)
   medidas: "GestaoMedidasCautelares/index.js" };
 (async () => {

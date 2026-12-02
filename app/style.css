@@ -1049,6 +1049,8 @@ body.sessao-cartas .caixa-busca-global, body.sessao-cartas #btnBuscaCelular, bod
 body.sessao-cartas #pilulasCelular, body.sessao-cartas .aba-secretaria, body.sessao-cartas #crsFaixa { display: none !important; }
 body.sessao-cartas #cartaoUsuarioCasca { pointer-events: none; }
 body:not(.sessao-cartas) #telaMinhasCartas { display: none !important; }
+/* o pedido da carta ("Pedir a minha carta", r31) é a tela inteira da Minha vida: sem os compromissos e os atalhos embaixo (modulos/casca.js, abrirMinhaVidaSvelte) */
+#subMeupainelMinhavida.so-pedido-carta > :not(#mvFicha) { display: none !important; }
 /* v7.11 — Cuidado pastoral (módulo cuidado-pastoral.js: a aba da liderança e Meu Painel → Cuidado). Prefixo .cpa-; só variáveis do tema (mais o verde escuro #156B3A dos botões de ligar,
    para o texto passar de 4,5:1). No celular (360 a 390 px) tudo empilha e nada rola de lado (só a tabela do painel, dentro de .cpa-rolagem); todo alvo de toque tem pelo menos 44 px; a
    informação nunca depende só da cor (ícone e texto dizem o mesmo). O pedido com sinal de risco é vermelho e traz os telefones de ajuda. */

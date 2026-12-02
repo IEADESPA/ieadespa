@@ -160,17 +160,20 @@ function lista(): Promise<readonly string[]> {
   return cidades;
 }
 
-/** as cidades que começam com o que a pessoa escreveu (até `limite`), na ordem da lista */
+// o estado da igreja (o da cidade que vale quando a pessoa deixa em branco, Parauapebas - PA): as cidades dele vêm primeiro na lista
+const UF_DA_IGREJA = " - PA";
+/** as cidades que começam com o que a pessoa escreveu (até `limite`): primeiro as do Pará, depois as outras, cada grupo na ordem da lista (alfabética) */
 export async function buscarCidades(texto: string, limite = 4): Promise<readonly string[]> {
   const chave = chaveDaCidade(texto);
   if (chave.length < 2) return [];
   const todas = await lista();
-  const achadas: string[] = [];
+  const doEstado: string[] = [];
+  const outras: string[] = [];
   for (const c of todas) {
-    if (chaveDaCidade(c).startsWith(chave)) achadas.push(c);
-    if (achadas.length >= limite) break;
+    if (!chaveDaCidade(c).startsWith(chave)) continue;
+    if (c.endsWith(UF_DA_IGREJA)) { doEstado.push(c); if (doEstado.length >= limite) break; } else if (outras.length < limite) outras.push(c);
   }
-  return achadas;
+  return [...doEstado, ...outras].slice(0, limite);
 }
 
 // ---------- os textos da tela do pedido (r31-pedido e r29-confirmar), tirados da prévia ----------

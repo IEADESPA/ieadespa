@@ -47,6 +47,14 @@ export async function montarMinhaVida(alvo: HTMLElement, p: Ponte, parte?: strin
   guardarPonte(p);
   vigiarTela();
   const meu = ++pedidoMinhaVida;
+  // "Pedir a minha carta" (a saída do rol, r31/r29) mora na Minha vida, no mesmo lugar, mas é uma tela inteira: sem a ficha nem o menu dela
+  if (parte === "carta") {
+    const { default: PedirCarta } = await import("./membros/minha-vida/PedirCarta.svelte");
+    if (meu !== pedidoMinhaVida) return;
+    if (minhaVida) void unmount(minhaVida);
+    minhaVida = mount(PedirCarta, { target: alvo });
+    return;
+  }
   const { default: MinhaVida } = await import("./membros/minha-vida/MinhaVida.svelte");
   if (meu !== pedidoMinhaVida) return;   // outro pedido (ou a saída da página) chegou antes
   if (minhaVida) void unmount(minhaVida);

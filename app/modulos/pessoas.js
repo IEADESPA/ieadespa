@@ -1049,21 +1049,10 @@ async function solicitarCarta(tipo) {
   const matricula = Number(authMatricula);
   const headers = { "Content-Type": "application/json" };
 
+  // FASE 10, saída do rol (02/12/2026): a carta de mudança sai na hora, na tela nova "Pedir a minha carta" (Minha vida; o servidor recusa a MUDANCA aqui)
   if (tipo === "MUDANCA") {
-    const ok = await confirmarAcao(
-      "⚠️ A Carta de Mudança desliga você do rol de membros da IEADESPA. Após 30 dias, seus dados pessoais serão minimizados (mantendo apenas matrícula, nome, data de admissão e batismo — Reg. Art. 132 §2º). Confirma a solicitação?",
-      "Confirmar desligamento"
-    );
-    if (!ok) return;
-    const manterAcessoSite = await confirmarAcao(
-      "Você quer manter acesso ao site institucional (Minha Conta, com seu e-mail atual) mesmo depois de desligado? Se sim, garantimos essa conta agora, antes da minimização apagar seu e-mail daqui. Se não, seus dados são só minimizados, como sempre.",
-      "Manter acesso ao site"
-    );
-    await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });
-    const res2 = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo, confirmar: true, manterAcessoSite }) });
-    const data2 = await res2.json();
-    msg.textContent = data2.mensagem;
-    carregarMinhasCartas();
+    if (typeof abrirPedidoDaCartaCasca === "function") abrirPedidoDaCartaCasca();
+    else msg.textContent = "A carta de mudança agora sai na hora, em “Pedir a minha carta”, na Minha vida.";
     return;
   }
 

@@ -62,7 +62,8 @@
   // o caminho do topo ("Minha vida › Pedir a minha carta"); o ← do celular volta um passo
   $effect(() => {
     const p = ponte();
-    const voltar = passo === 2 ? () => irPasso(1) : () => p.irMeuPainel("minhavida");
+    // no passo 1, o ☰ do topo, como no desenho; no passo 2, o ← volta ao passo 1
+    const voltar = passo === 2 ? () => irPasso(1) : null;
     p.trilha([{ rotulo: "Minha vida", ir: () => p.irMeuPainel("minhavida") }, { rotulo: "Pedir a minha carta" }], "Pedir a minha carta", voltar);
   });
   function irPasso(n: 1 | 2): void {
@@ -157,7 +158,7 @@
 
 {#snippet campoCidade()}
   <div class="campo-cidade">
-    <label for="cidade-da-carta">Para qual cidade você vai?{#if !celular}<span class="nota-rot"> · cidade e estado</span>{/if}</label>
+    <label for="cidade-da-carta">Para qual cidade você vai?{#if !celular}<span class="nota-rot">{" · cidade e estado"}</span>{/if}</label>
     <div class="caixa-cidade" class:erro={!!erroCidade}>
       <Icone nome="mapa" tam={16} traco={2} />
       <input id="cidade-da-carta" type="text" role="combobox" autocomplete="off" spellcheck="false" placeholder="Parauapebas - PA" value={cidade}
@@ -319,7 +320,8 @@
     background: var(--sv-campo); color: var(--sv-suave); }
   .caixa-cidade:focus-within, .caixa-pin:focus-within { border-color: var(--sv-ouro); box-shadow: 0 0 0 3px rgba(255, 184, 0, .35); }
   .caixa-cidade.erro { border-color: var(--sv-atr); }
-  .caixa-cidade input, .caixa-pin input { flex: 1; min-width: 0; height: 38px; border: 0; background: transparent; color: var(--sv-titulo); font: inherit; font-size: 14px; outline: none; }
+  .caixa-cidade input, .caixa-pin input { flex: 1; min-width: 0; width: auto; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
+    color: var(--sv-titulo); font: inherit; font-size: 14px; outline: none; }
   .caixa-pin input { letter-spacing: .3em; }
   .celular .caixa-cidade input, .celular .caixa-pin input { font-size: 16px; }
   .caixa-cidade input::placeholder { color: var(--sv-suave); }

@@ -84,7 +84,7 @@ async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
       telefone: c.Telefone || null, site: c.Slug ? SITE + c.Slug : null, horariosTexto: c.Horarios || null
     },
     ano: anoDe(hoje),
-    diretoria: regras.montarDiretoria(cargos, mandatos, hoje),
+    diretoria: regras.marcarQuemPreenche(regras.montarDiretoria(cargos, mandatos, hoje), cargos, auth.concessoesDaVisao(visao), "CONGREGACAO", [c.Nome]),
     pontos: listaPontos,
     pessoas: { membros: num(p.membros), emComunhao: num(p.emComunhao), congregados: num(p.congregados), criancas: num(p.criancas) }
   };
@@ -142,7 +142,7 @@ async function fichaArea(pool, visao, areaIdRota, hoje) {
   return {
     area: { id: a.AreaId, nome: a.Nome, ativa: !!a.Ativa },
     ano: anoDe(hoje),
-    diretoria: regras.montarDiretoria(cargosArea, mandatosArea, hoje),
+    diretoria: regras.marcarQuemPreenche(regras.montarDiretoria(cargosArea, mandatosArea, hoje), cargosArea, auth.concessoesDaVisao(visao), "AREA", congs.map((c) => c.Nome)),
     congregacoes: lista,
     pontos: { total: num(pt.total), congregacoes: num(pt.congregacoes) },
     pessoas: { membros: num(p.membros), congregados: num(p.congregados) }
@@ -239,7 +239,7 @@ async function candidatos(pool, visao, pedido) {
     WHERE ${ROL} AND m.SituacaoMembro = N'EM_COMUNHAO' AND (${alcance})
       AND (${porMatricula ? "m.MembroId = @mat OR " : ""}m.Nome LIKE @busca ESCAPE '\\')
     ORDER BY m.Nome`);
-  return { lista: r.recordset.map((m) => ({ membroId: m.MembroId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), matricula: m.MembroId, congregacao: m.CongregacaoNome })) };
+  return { lista: r.recordset.map((m) => ({ membroId: m.MembroId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), matricula: m.MembroId, funcao: regras.funcaoDoCandidato(m.CargoMinisterial), congregacao: m.CongregacaoNome })) };
 }
 
 // POST estrutura/mandatos: "Dar a posse" / "Pôr o dirigente". 201 com o mandato; 409 se o cargo já foi preenchido (ou a pessoa já está noutro cargo

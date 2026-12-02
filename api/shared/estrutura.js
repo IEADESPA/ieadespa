@@ -116,6 +116,12 @@ function nomeComTitulo(nome, cargoMinisterial) {
   return t ? `${t} ${n}` : n;
 }
 
+// A função eclesiástica ao lado da matrícula de quem toma posse (r32-posse: "matrícula 0.982 · presbítero"; sem função, "em comunhão", como no desenho).
+const FUNCOES = { PASTOR: "pastor", EVANGELISTA: "evangelista", PRESBITERO: "presbítero", DIACONO: "diácono", MISSIONARIO: "missionário", AUXILIAR: "auxiliar" };
+function funcaoDoCandidato(cargoMinisterial) {
+  return FUNCOES[cargoMinisterial] || "em comunhão";
+}
+
 // ---------- PÔR NO CARGO (r32-posse: "Preencher o cargo" e "Pôr o dirigente") ----------
 // Quem põe (as regras dele, 23/11/2026; o plano da fase 10, "Módulo 3"): a diretoria da congregação, o dirigente (o nível local da congregação); o
 // dirigente, o pastor de área (a congregação na área dele) ou a Geral; a diretoria da área, o pastor de área; o pastor de área e os cargos da Geral, a
@@ -190,5 +196,13 @@ function validarPosse(corpo, hoje) {
   return { cargoId, posicao, lugarTipo, lugarId, membroId, inicio, fim };
 }
 
-module.exports = { nomeComTitulo, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
+// O "Preencher ›" da ficha: cada linha VAGA diz se quem vê pode pôr alguém naquele cargo (a mesma conta do "Dar a posse"); as ocupadas ficam como vieram.
+function marcarQuemPreenche(diretoria, cargos, concessoes, nivelDoCargo, congregacoesDoLugar) {
+  const nomes = new Map((cargos || []).map((c) => [c.cargoId, c.nome]));
+  return { ...diretoria, linhas: diretoria.linhas.map((l) => (l.vago
+    ? { ...l, podePreencher: podePor(concessoes, { nivelDoCargo, cargo: nomes.get(l.cargoId), congregacoesDoLugar }) }
+    : l)) };
+}
+
+module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
   podePor, concessoesQuePoem, validarPosse, validarAlvo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };

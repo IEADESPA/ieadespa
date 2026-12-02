@@ -117,6 +117,19 @@ async function principal() {
   }
   const pedido = (cargoId, posicao, tipo, id, membroId, extra = {}) => ({ cargoId, posicao, lugar: { tipo, id }, membroId, inicio: hoje, ...extra });
 
+  console.log("== o Preencher da ficha: só para quem põe ==");
+  const linha = (f, rotulo) => f.body.diretoria.linhas.find((l) => l.rotulo === rotulo);
+  const ficha = (quem, acao, id) => chamarRota("Estrutura/index.js", { binding: { acao, id: String(id) }, token: TOKENS[quem]() });
+  let f = await ficha("local", "congregacoes", vn);
+  ok(linha(f, "Vice-dirigente").podePreencher === true && linha(f, "1º tesoureiro").podePreencher === true && linha(f, "Dirigente").podePreencher === undefined,
+    "a local: o Preencher na diretoria vaga; o dirigente ocupado não tem", f.body.diretoria.linhas);
+  f = await ficha("pastor", "congregacoes", ms);
+  ok(linha(f, "Dirigente").podePreencher === true && linha(f, "Vice-dirigente").podePreencher === false, "o pastor, em Monte Sião: o dirigente sim, o vice não", f.body.diretoria.linhas);
+  f = await ficha("pastor", "areas", areaA);
+  ok(linha(f, "Secretário da área").podePreencher === true && linha(f, "Pastor de área").podePreencher === false, "o pastor, na área: a diretoria da área sim, o pastor de área não", f.body.diretoria.linhas);
+  f = await ficha("geral", "areas", areaA);
+  ok(linha(f, "Pastor de área").podePreencher === true && linha(f, "Secretário da área").podePreencher === false, "a Geral, na área: o pastor de área sim, a diretoria da área não");
+
   console.log("== a busca de quem toma posse ==");
   const alvoTes = { cargoId: K.tes, lugarTipo: "CONGREGACAO", lugarId: vn };
   let r = await GET("local", "candidatos", { ...alvoTes, busca: "E2E401" });
@@ -124,6 +137,7 @@ async function principal() {
   ok(r.status === 200 && nomes(r).length === 9 && !nomes(r).some((n) => /Zé|Saulo|Lia|Beto/.test(n)),
     "a diretoria da congregação: só da própria congregação, só em comunhão e no rol (nem o congregado, nem quem saiu)", nomes(r));
   ok(nomes(r).includes("Pr. Abel Nogueira E2E401") && r.body.lista[0].matricula && r.body.lista[0].congregacao === VN, "com o título, a matrícula e a congregação", r.body.lista[0]);
+  ok(r.body.lista.find((p) => p.membroId === M.abel).funcao === "pastor" && r.body.lista.find((p) => p.membroId === M.rui).funcao === "em comunhão", "a função ao lado da matrícula");
   r = await GET("local", "candidatos", { ...alvoTes, busca: String(M.rui) });
   ok(r.status === 200 && r.body.lista.length === 1 && r.body.lista[0].membroId === M.rui, "pela matrícula", r.body.lista);
   for (const b of ["%%", "__", "[a]", "a"]) {
@@ -152,8 +166,8 @@ async function principal() {
   const novo = (await q("SELECT * FROM EstruturaMandatos WHERE MandatoId = @id", { id: r.body.mandatoId }))[0];
   ok(novo && novo.PostoPor === 995090 && novo.MembroId === M.marcos && novo.EncerradoEm === null, "o mandato no banco, com quem pôs", novo && { PostoPor: novo.PostoPor });
   ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaMandatos' AND RegistroId = @id AND Acao = N'INSERT'", { id: r.body.mandatoId })) === 1, "a auditoria");
-  const ficha = await chamarRota("Estrutura/index.js", { binding: { acao: "congregacoes", id: String(vn) }, token: TOKENS.local() });
-  ok(ficha.body.diretoria.linhas.find((l) => l.rotulo === "1º tesoureiro").nome === "Marcos Prado E2E401", "a ficha já mostra o novo tesoureiro (vale no cadastro)");
+  f = await ficha("local", "congregacoes", vn);
+  ok(linha(f, "1º tesoureiro").nome === "Marcos Prado E2E401" && linha(f, "1º tesoureiro").podePreencher === undefined, "a ficha já mostra o novo tesoureiro (vale no cadastro), sem o Preencher");
   r = await POR("local", pedido(K.tes, 1, "CONGREGACAO", vn, M.rui));
   ok(r.status === 409 && /já foi preenchido/.test(r.body.mensagem), "o cargo já preenchido: 409", r.body);
   r = await POR("local", pedido(K.tes, 2, "CONGREGACAO", vn, M.marcos));

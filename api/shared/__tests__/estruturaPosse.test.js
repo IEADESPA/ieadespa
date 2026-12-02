@@ -105,3 +105,35 @@ describe("a busca de quem toma posse (o cargo e o lugar vêm na pergunta, em tex
     }
   });
 });
+
+describe("o \"Preencher ›\" da ficha: só nas linhas vagas, só para quem põe aquele cargo", () => {
+  const cargos = [{ cargoId: 1, nome: "Dirigente" }, { cargoId: 4, nome: "Tesoureiro" }];
+  const diretoria = { vagos: 2, linhas: [
+    { cargoId: 1, posicao: 1, rotulo: "Dirigente", vago: true }, { cargoId: 4, posicao: 1, rotulo: "1º tesoureiro", vago: true },
+    { cargoId: 4, posicao: 2, rotulo: "2º tesoureiro", vago: false, nome: "Sueli" }] };
+  const marcar = (conc) => e.marcarQuemPreenche(diretoria, cargos, conc, "CONGREGACAO", ["Vila Nova"]).linhas.map((l) => l.podePreencher);
+  test("o local: o tesoureiro sim, o dirigente não; a linha ocupada não tem o botão", () => {
+    expect(marcar([LOCAL_VN])).toEqual([false, true, undefined]);
+  });
+  test("o pastor de área: o dirigente sim, a diretoria não; a Geral: o dirigente", () => {
+    expect(marcar([AREA2])).toEqual([true, false, undefined]);
+    expect(marcar([GERAL])).toEqual([true, false, undefined]);
+    expect(marcar([])).toEqual([false, false, undefined]);
+  });
+  test("não muda a diretoria de entrada (os vagos e as outras linhas continuam)", () => {
+    const r = e.marcarQuemPreenche(diretoria, cargos, [LOCAL_VN], "CONGREGACAO", ["Vila Nova"]);
+    expect(r.vagos).toBe(2);
+    expect(diretoria.linhas[1].podePreencher).toBeUndefined();
+  });
+});
+
+describe("a função de quem toma posse, ao lado da matrícula", () => {
+  test("a função eclesiástica em minúscula; sem ela, \"em comunhão\"", () => {
+    expect(e.funcaoDoCandidato("PRESBITERO")).toBe("presbítero");
+    expect(e.funcaoDoCandidato("PASTOR")).toBe("pastor");
+    expect(e.funcaoDoCandidato("DIACONO")).toBe("diácono");
+    expect(e.funcaoDoCandidato("EVANGELISTA")).toBe("evangelista");
+    expect(e.funcaoDoCandidato(null)).toBe("em comunhão");
+    expect(e.funcaoDoCandidato("OUTRA")).toBe("em comunhão");
+  });
+});

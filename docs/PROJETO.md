@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (01/12/2026)
+## Status atual (02/12/2026)
 
 - Fase: Execução
-- % concluído: cerca de 50% (estimativa)
+- % concluído: cerca de 52% (estimativa)
 - Próximo marco: Ensaio da importação — 05/12/2026
-- Atrasos / alertas: o login (parte 3) e o Membros novo entraram na produção em 01/12 (o Membros adiantado, por ordem dele; a importação continua de 16 a 18/12); 2 agentes em vez de 3; a restauração do banco vence em 13/12 Fim de 01/12: 2 defeitos achados por ele na produção (#103, #104) corrigidos e no ar no mesmo dia; a conferência do Membros tela por tela (#106) em andamento, com achados para antes da importação (#107 a #110, #113); o Financeiro retomado (partes 3 e 4); o teste de telas do CI está parado desde 25/11 (#115).
+- Atrasos / alertas: desde 02/12, por ordem dele, os 2 agentes são construtores (o Financeiro e a Estrutura); a saída do rol a partir da página do QR (#78) e a conferência das telas do Membros (#106) estão pausadas. Fim de 02/12: o Financeiro com a parte 5 (o repasse) fechada no código e a parte 6 (o caixa único) com a tela; a Estrutura começou (a ficha da congregação e da área, a posse nos cargos); a fatia 1 da saída do rol na homologação. A API do Azure caiu de 14h20 a 15h51 (falha da Microsoft). A #106 não achou bloqueio para 05/12 nem para a importação; a #118 (as telas prometem a baixa de quem saiu) tem de estar resolvida antes de os membros entrarem. A restauração do banco vence em 13/12; o teste de telas do CI está parado desde 25/11 (#115).
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está

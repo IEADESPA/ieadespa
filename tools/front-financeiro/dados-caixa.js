@@ -2,7 +2,7 @@
 // aprovado (r21-caixa: sexta, 20/11/2026, a Tesouraria Geral recebe 8 repasses; a espécie da manhã virou Pix às 12h05 e a de Vila Nova às 16h20),
 // todos de mentira. O livro, as contas, o passo e as recusas saem da REGRA DE VERDADE (api/shared/finCaixa.js); o formato das respostas é o de
 // api/shared/finCaixaDb.js e as recusas da porta e do comprovante, as de api/FinCaixa.
-// Os casos (opcoes.caixa): "p3" (16h19: a espécie de Vila Nova esperando virar Pix), "p4" (18h00: o fim do dia), "p1" (15h40: antes de Vila
+// Os casos (opcoes.caixa): "p3" (16h19: a espécie de Vila Nova esperando virar Pix), "p2" (15h42: Vila Nova acabou de repassar), "p4" (18h00: o fim do dia), "p1" (15h40: antes de Vila
 // Nova chegar) e "vazio" (o dia sem nada). opcoes.caixaMudou: outro repasse entra antes de anotar (a tela velha leva 409). opcoes.ataque: um nome
 // com HTML (a tela escapa).
 "use strict";
@@ -25,7 +25,7 @@ const REPASSES = [
 ].map(([hora, congregacao, quem, n, entregue, pix, especie], i) => ({ id: 41 + i, em: em(hora), congregacao, quem, recibo: repRegra.numeroDoRecibo(2026, n),
   entregue: c(entregue), pix: c(pix), especie: c(especie) }));
 const VIRADAS = [{ id: 1, em: em("12h05"), como: "BANCO", valor: c(11860) }, { id: 2, em: em("16h20"), como: "BANCO", valor: c(1100) }];
-const AGORA = { p1: em("15h40"), p3: em("16h19"), p4: em("18h00"), vazio: em("08h00") };
+const AGORA = { p1: em("15h40"), p2: em("15h42"), p3: em("16h19"), p4: em("18h00"), vazio: em("08h00") };
 const MSG_SO_GERAL = "O caixa único é da Tesouraria Geral.";
 const TIPOS = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 

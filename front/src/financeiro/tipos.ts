@@ -483,3 +483,39 @@ export interface DadosDoRecibo {
   readonly endereco: string;
   readonly qr: { readonly lado: number; readonly caminho: string } | null;
 }
+
+// ---- o caixa único (parte 6; rodada 21, "r21-caixa", opção 1: só da Tesouraria Geral, em 4 passos) ----
+
+/** uma linha do livro do caixa: o repasse aceito (a espécie entregue e o Pix) ou a espécie que virou Pix (a espécie desce, o Pix sobe) */
+export interface LinhaCaixa {
+  readonly tipo: "repasse" | "virada";
+  readonly id: number;
+  readonly em: string;
+  /** "15h42" (Brasília) */
+  readonly hora: string;
+  readonly congregacao?: string;
+  readonly titulo: string;
+  readonly sub: string;
+  /** em centavos, com o sinal; null: "—" */
+  readonly especie: number | null;
+  readonly pix: number | null;
+}
+/** as duas contas: a espécie no caixa (de qualquer dia) e o Pix na conta geral hoje */
+export interface ContasCaixa {
+  readonly especie: number;
+  readonly pixHoje: number;
+  readonly pixDireto: number;
+  readonly especieVirou: number;
+  readonly recibos: number;
+  readonly congregacoes: number;
+  readonly viradas: number;
+  readonly horasViradas: readonly string[];
+}
+/** o dia do caixa: 1 (esperando trazerem), 3 (há espécie para virar Pix) ou 4 (o fim do dia) */
+export interface PainelCaixa {
+  readonly hoje: string;
+  readonly agora: string;
+  readonly passo: 1 | 3 | 4;
+  readonly contas: ContasCaixa;
+  readonly livro: readonly LinhaCaixa[];
+}

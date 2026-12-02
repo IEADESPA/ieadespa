@@ -9,6 +9,7 @@
   import Blocos from "./telas/Blocos.svelte";
   import Lancamentos from "./telas/Lancamentos.svelte";
   import Repasses from "./telas/Repasses.svelte";
+  import Caixa from "./telas/Caixa.svelte";
 
   const rotuloAgora = $derived(itemDe(itemDoMenu(nav.rota))?.rotulo ?? "Finanças");
 
@@ -29,6 +30,8 @@
       <Blocos aba={nav.rota.aba} celular={tela.celular} />
     {:else if nav.rota.tela === "lancamentos"}
       <Lancamentos celular={tela.celular} />
+    {:else if nav.rota.tela === "caixa"}
+      <Caixa celular={tela.celular} />
     {:else if nav.rota.tela === "repasses" || nav.rota.tela === "repasses-area"}
       <Repasses celular={tela.celular} vista={nav.rota.tela} />
     {:else}

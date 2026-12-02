@@ -14,7 +14,7 @@ export type ChaveMenu =
   | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes"
   | "resumo-planejamento" | "orcamento" | "campanhas" | "obras" | "pdq"
   | "resumo-patrimonio" | "patrimonio" | "imoveis" | "frota" | "cessoes" | "receitas-acessorias"
-  | "resumo-repasses" | "prebenda" | "repasses" | "repasses-area" | "rateio"
+  | "resumo-repasses" | "prebenda" | "caixa" | "repasses" | "repasses-area" | "rateio"
   | "resumo-relatorios" | "visao-geral" | "situacao-tesouro" | "demonstracoes" | "relatorio-mes" | "consolidado" | "consolidado-area"
   | "resumo-regras" | "plano-contas" | "tipos" | "parametros" | "parametros-monetarios" | "imunidade";
 
@@ -46,7 +46,8 @@ export const MENU: readonly GrupoMenu[] = [
     it("frota", "Frota", "pasta", G), it("cessoes", "Cessões", "igreja"), it("receitas-acessorias", "Receitas acessórias", "pasta")
   ] },
   { nome: "Pessoas e repasses", icone: "seta", itens: [
-    it("resumo-repasses", "Resumo dos repasses", "grafico"), it("prebenda", "Prebenda", "pessoa", G), it("repasses", "Repasses", "seta"),
+    it("resumo-repasses", "Resumo dos repasses", "grafico"), it("prebenda", "Prebenda", "pessoa", G), it("caixa", "Caixa único", "bandeja", G),
+    it("repasses", "Repasses", "seta"),
     it("repasses-area", "Repasses da área", "pasta", GA), it("rateio", "Rateio geral", "balanca", G)
   ] },
   { nome: "Relatórios", icone: "grafico", itens: [
@@ -72,13 +73,14 @@ export function menuDoNivel(n: Nivel): readonly GrupoMenu[] {
 export type Rota =
   | { readonly tela: "blocos"; readonly aba: AbaBlocos; /** no livro: abre o "Registrar saída" já com esta folha (o bloco que voltou em parte) */ readonly saida?: number }
   | { readonly tela: "lancamentos" }
+  | { readonly tela: "caixa" }
   | { readonly tela: "repasses" }
   | { readonly tela: "repasses-area" }
   | { readonly tela: "obra"; readonly item: ChaveMenu };
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
-const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "repasses", "repasses-area"]);
+const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -86,6 +88,7 @@ export function lerRota(x: unknown): Rota | null {
   const o = x as Record<string, unknown>;
   if (o.tela === "blocos") return { tela: "blocos", aba: o.aba === "folhas" || o.aba === "livro" ? o.aba : "blocos" };
   if (o.tela === "lancamentos") return { tela: "lancamentos" };
+  if (o.tela === "caixa") return { tela: "caixa" };
   if (o.tela === "repasses") return { tela: "repasses" };
   if (o.tela === "repasses-area") return { tela: "repasses-area" };
   if (o.tela === "obra" && typeof o.item === "string" && ITENS.has(o.item) && !CONSTRUIDAS.has(o.item as ChaveMenu)) return { tela: "obra", item: o.item as ChaveMenu };
@@ -106,7 +109,8 @@ export function ir(r: Rota): void {
   if (conteudo) conteudo.scrollTop = 0;
 }
 export function irItem(chave: ChaveMenu): void {
-  ir(chave === "blocos" ? { tela: "blocos", aba: "blocos" } : chave === "lancamentos" ? { tela: "lancamentos" } : chave === "repasses" ? { tela: "repasses" }
+  ir(chave === "blocos" ? { tela: "blocos", aba: "blocos" } : chave === "lancamentos" ? { tela: "lancamentos" } : chave === "caixa" ? { tela: "caixa" }
+    : chave === "repasses" ? { tela: "repasses" }
     : chave === "repasses-area" ? { tela: "repasses-area" } : { tela: "obra", item: chave });
 }
 

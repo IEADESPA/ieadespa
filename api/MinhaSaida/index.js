@@ -64,11 +64,11 @@ module.exports = async function (context, req) {
     return json(context, 200, { sucesso: true, ...dados, confirmarCom: pin && !pin.provisorio ? "PIN" : "CODIGO" });
   }
   if (metodo !== "POST") return json(context, 405, { sucesso: false, mensagem: "Método não suportado." });
-  if (acao !== "codigo" && acao !== "sair") return json(context, 404, { sucesso: false, mensagem: "Ação não reconhecida." });
-
+  // a sessão antes de tudo (sem ela, 401 em qualquer ação)
   const corpo = corpoDe(req);
   const usuario = auth.exigirTitular(req, context, corpo.matricula);
   if (!usuario) return;
+  if (acao !== "codigo" && acao !== "sair") return json(context, 404, { sucesso: false, mensagem: "Ação não reconhecida." });
   const membroId = Number(usuario.membroId);
   const pool = await getPool();
 

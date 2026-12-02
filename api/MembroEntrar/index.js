@@ -12,6 +12,8 @@ const auth = require("../shared/auth");
 const pinMembro = require("../shared/pinMembro");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { criarLimitador, chaveDeRede, criarFreioDeFalhas } = require("../shared/limiteTaxa");
+const { lerQuemSaiuComCartaViva } = require("../shared/saidaRolDb");
+const { hojeBrasilia } = require("../shared/dataBrasilia");
 
 // Contenção por origem (por instância), além do bloqueio por pessoa: segura quem testa muitas matrículas de um mesmo lugar. A origem é a rede do pedido
 // (o IPv4, ou a rede /64 do IPv6: shared/limiteTaxa.js::chaveDeRede).
@@ -55,8 +57,11 @@ module.exports = async function (context, req) {
   };
 
   const pool = await semContarSeCair(() => getPool());
-  const membro = (await semContarSeCair(() => pool.request().input("id", sql.Int, matricula)
+  const ativo = (await semContarSeCair(() => pool.request().input("id", sql.Int, matricula)
     .query(`SELECT MembroId, Nome FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`))).recordset[0];
+  // quem saiu do rol com a carta ainda viva entra só para as cartas (D3, FASE 10 missão B): a sessão nasce restrita (shared/sessaoRestrita.js)
+  const soCartas = ativo ? null : await semContarSeCair(() => lerQuemSaiuComCartaViva(pool, sql, matricula, hojeBrasilia()));
+  const membro = ativo || soCartas;
   const registro = membro ? await semContarSeCair(() => pinMembro.lerPin(pool, matricula)) : null;
   const provisorioVencido = registro && registro.provisorio && registro.expiraEm && new Date(registro.expiraEm) < new Date();
   if (!membro || !registro || provisorioVencido) {
@@ -87,14 +92,16 @@ module.exports = async function (context, req) {
   if (registro.provisorio) await registrarAuditoria({ tabela: "MembroPins", registroId: matricula, acao: "PIN_PROVISORIO_USADO", usuarioId: matricula });
 
   const dispositivoInfo = (req.headers && (req.headers["user-agent"] || req.headers["User-Agent"])) || null;
+  const tipo = soCartas ? "Membro (cartas)" : "Membro (autoatendimento)";
   const token = await auth.criarSessao(pool, sql, {
-    membroId: membro.MembroId, nome: membro.Nome, tipo: "Membro (autoatendimento)",
-    nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [], via: "PIN", pinProvisorio: registro.provisorio
+    membroId: membro.MembroId, nome: membro.Nome, tipo,
+    nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [], via: "PIN", pinProvisorio: registro.provisorio, ...(soCartas ? { restrita: "CARTAS" } : {})
   }, dispositivoInfo);
 
   context.res = {
     status: 200,
     headers: { "Content-Type": "application/json" },
-    body: { sucesso: true, token, nome: membro.Nome, tipo: "Membro (autoatendimento)", nivel: null, permissoes: [], matricula: membro.MembroId, pinProvisorio: registro.provisorio }
+    body: { sucesso: true, token, nome: membro.Nome, tipo, nivel: null, permissoes: [], matricula: membro.MembroId, pinProvisorio: registro.provisorio,
+      ...(soCartas ? { restrita: "CARTAS" } : {}) }
   };
 };

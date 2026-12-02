@@ -147,6 +147,18 @@ describe("sair (POST sair): o PIN ou o código conferidos antes", () => {
     expect(r.body.sucesso).toBe(true);
     expect(r.body.emailEnviado).toBe(false);
   });
+  test("se o e-mail saiu fica marcado nas saídas do pedido (as \"Minhas cartas\" dizem para onde foi), e a marca que falha não derruba a resposta", async () => {
+    const marcas = [];
+    quando(/UPDATE SaidasDoRol SET AvisoPorEmail/, (inputs) => { marcas.push({ ...inputs }); return []; });
+    await chamar(hSaida, { acao: "sair", corpo: corpo({ pin: PIN_CERTO }) });
+    expect(marcas).toEqual([{ saidaId: 1, enviado: true }]);
+    enviarEmailNotificacao.mockResolvedValueOnce(false);
+    await chamar(hSaida, { acao: "sair", corpo: corpo({ pin: PIN_CERTO }) });
+    expect(marcas[1]).toEqual({ saidaId: 1, enviado: false });
+    mockRegras.unshift([/UPDATE SaidasDoRol SET AvisoPorEmail/, () => { throw new Error("banco fora"); }]);
+    const r = await chamar(hSaida, { acao: "sair", corpo: corpo({ pin: PIN_CERTO }) });
+    expect(r.body.sucesso).toBe(true);
+  });
   test("o último que administra os acessos: sai, e a Geral é avisada depois do commit", async () => {
     saidaRol.sairDoRol.mockResolvedValue({ ok: true, saidas: SAIDAS, ultimoAdministrador: true, titular: { nome: "Carlos Moreira", email: null } });
     const r = await chamar(hSaida, { acao: "sair", corpo: corpo({ pin: PIN_CERTO }) });

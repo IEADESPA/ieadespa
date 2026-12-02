@@ -48,6 +48,17 @@ async function mandarEmailDasCartas(titular, saidas, dia) {
   }
 }
 
+// se o e-mail saiu, nas saídas do pedido (a de quem pediu e as dos filhos que saíram junto): as "Minhas cartas" dizem "Mandamos as cartas também para ...".
+// Nunca derruba a resposta: a saída já valeu, e sem a marca a tela só não diz para onde o e-mail foi.
+async function marcarAvisoPorEmail(pool, saidaId, enviado) {
+  try {
+    await pool.request().input("saidaId", sql.Int, saidaId).input("enviado", sql.Bit, enviado)
+      .query("UPDATE SaidasDoRol SET AvisoPorEmail = @enviado WHERE SaidaId = @saidaId OR JuntoComSaidaId = @saidaId");
+  } catch (e) {
+    console.error("[SAIDA] a marca do e-mail não foi gravada:", e && e.message);
+  }
+}
+
 module.exports = async function (context, req) {
   const acao = String(((context && context.bindingData) || {}).acao || "").toLowerCase();
   const metodo = String(req.method || "").toUpperCase();
@@ -125,6 +136,7 @@ module.exports = async function (context, req) {
     via: usuario.via || null, restrita: "CARTAS"
   }, dispositivoInfo);
   const emailEnviado = await mandarEmailDasCartas(feito.titular, feito.saidas, dia);
+  await marcarAvisoPorEmail(pool, feito.saidas[0].saidaId, emailEnviado);
   if (feito.ultimoAdministrador) {
     const aviso = await travaPermissoes.avisarGeralSaidaDoUltimoPelaCarta(pool, { saidaId: feito.saidas[0].saidaId, protocolo: feito.saidas[0].protocolo, membroId });
     await registrarAuditoria({ tabela: "SaidasDoRol", registroId: feito.saidas[0].saidaId, acao: "Avisou a Geral: saiu o último que administra os acessos",

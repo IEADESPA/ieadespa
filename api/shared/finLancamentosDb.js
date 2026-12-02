@@ -179,6 +179,10 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
     const mandou = await relatorioMandado(pedidoNaTransacao(t), congregacaoId, regra.mesAnterior(regra.mesDe(hoje)));
     const d = regra.diaDoLancamento(dados.dia, hoje, mandou);
     if (!d.ok) return { sucesso: false, mensagem: d.mensagem };
+    // o relatório do mês de agora já mandado (o último repasse do mês, parte 5): o mês não recebe mais lançamento
+    if (d.mes !== regra.mesAnterior(regra.mesDe(hoje)) && (await relatorioMandado(pedidoNaTransacao(t), congregacaoId, d.mes))) {
+      return { sucesso: false, mensagem: `O relatório de ${regra.nomeDoMes(d.mes)} já foi mandado com o último repasse: lance no mês seguinte.` };
+    }
     // o dízimo digital (r22): sem ligar (ou excluir) cada Pix que espera a tesouraria, a planilha fica aberta para ver, mas não se salva
     const paraLigar = Number((await pedidoNaTransacao(t).input("c", sql.Int, congregacaoId)
       .query(`SELECT COUNT(*) AS n FROM FinDizimosDigitais WHERE CongregacaoId = @c AND Situacao = 'INFORMADO'`)).recordset[0].n);
@@ -301,7 +305,7 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
   let ok = false;
   try {
     const l = (await pedidoNaTransacao(t).input("f", sql.Int, folha).query(`
-      SELECT l.LancamentoId, l.Folha, l.Referente, l.MesSoma, l.Tipo, l.Forma, l.Valor, l.Voluntaria, l.MembroId, m.Nome AS Membro, l.NomeDigitado,
+      SELECT l.LancamentoId, l.Folha, l.Referente, l.MesSoma, l.Tipo, l.Forma, l.Valor, l.Voluntaria, l.MembroId, m.Nome AS Membro, l.NomeDigitado, l.RepasseId,
              c.Nome AS Congregacao
       FROM FinLancamentos l WITH (UPDLOCK, ROWLOCK)
       JOIN Congregacoes c ON c.CongregacaoId = l.CongregacaoId
@@ -310,6 +314,8 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
     if (!l || (!geral && !auth.estaNoEscopo(usuario, l.Congregacao))) return { sucesso: false, naoExiste: true };
     const n = milhar(folha);
     if (l.Valor === null) return { sucesso: false, mensagem: `A folha ${n} ainda não tem o nome e o valor: eles entram na planilha de ${regra.nomeDoMes(iso(l.MesSoma))}.` };
+    // a folha que já foi num repasse (parte 5): o recibo dado não muda; a correção da nota travada vem com a auditoria (para conferir)
+    if (l.RepasseId !== null && l.RepasseId !== undefined) return { sucesso: false, mensagem: `A folha ${n} já foi num repasse à Tesouraria Geral: ela não se corrige mais por aqui.` };
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     const antes = lancamentoDoBanco(l), depois = v.campos;
     if (!regra.mudancas(antes, depois).length) return { sucesso: false, mensagem: "Nada mudou: confira os campos." };

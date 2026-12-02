@@ -343,6 +343,7 @@ case "$1" in
     migrar 204 2   # o incremento 3 (26/11/2026): os lançamentos, a correção e o relatório do mês (e2e-204)
     migrar 205 2   # o portão da parte 2 (26/11/2026, I2): o papel de quem marcou e de quem desfez, gravado na hora (e2e-202)
     migrar 206 2   # o incremento 4 (27/11/2026): o dízimo digital, o Pix ligado à folha do recibo de papel (e2e-206)
+    migrar 207 2   # a parte 5 (02/12/2026): o repasse e o recibo do repasse; a folha lançada guarda o repasse (e2e-207)
     base salvar cenario-200
     ;;
   preparar-175)

@@ -104,7 +104,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   console.log("== o dia sem nada ==");
   let r = await painel();
   ok(r.status === 200 && r.body.hoje === hoje && r.body.passo === 1 && r.body.livro.length === 0
-    && JSON.stringify(r.body.contas) === JSON.stringify({ especie: 0, pixHoje: 0, pixDireto: 0, especieVirou: 0, recibos: 0, viradas: 0, horasViradas: [] }),
+    && JSON.stringify(r.body.contas) === JSON.stringify({ especie: 0, pixHoje: 0, pixDireto: 0, especieVirou: 0, recibos: 0, congregacoes: 0, viradas: 0, horasViradas: [] }),
     "o caixa vazio: o passo 1, as contas em zero, o livro vazio", r.body);
   r = await virar(geral, { como: "BANCO", valor: 0, comprovante: FOTO });
   ok(r.status === 422 && r.body.mensagem === "Não há espécie no caixa para virar Pix." && guardadas.length === 0, "sem espécie, nada a virar (e a foto não sobe)", r.body);
@@ -140,7 +140,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok(lv[0].tipo === "repasse" && lv[0].id === idVila && lv[0].titulo === `Vila Nova E2E · ${quemVila}` && lv[0].sub === `recibo nº ${ano}-0001 · retido R$ 50,00`
     && lv[0].especie === 10000 && lv[0].pix === 5000 && /^\d{2}h\d{2}$/.test(lv[0].hora), "Vila Nova: quem trouxe, o recibo, o retido, a espécie e o Pix", lv[0]);
   ok(lv[1].titulo === "Central E2E · repassou por Pix" && lv[1].sub === `recibo nº ${ano}-0002` && lv[1].especie === null && lv[1].pix === 7000, "a Central: repassou por Pix", lv[1]);
-  ok(JSON.stringify(r.body.contas) === JSON.stringify({ especie: 10000, pixHoje: 12000, pixDireto: 12000, especieVirou: 0, recibos: 2, viradas: 0, horasViradas: [] }),
+  ok(JSON.stringify(r.body.contas) === JSON.stringify({ especie: 10000, pixHoje: 12000, pixDireto: 12000, especieVirou: 0, recibos: 2, congregacoes: 2, viradas: 0, horasViradas: [] }),
     "a espécie no caixa R$ 100,00; o Pix de hoje R$ 120,00", r.body.contas);
 
   console.log("== virar Pix: as recusas (nada gravado, nenhuma foto) ==");
@@ -173,7 +173,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   lv = r.body.livro;
   ok(r.body.passo === 4 && lv.length === 3 && lv[2].tipo === "virada" && lv[2].titulo === "A espécie virou Pix" && lv[2].sub === "levada ao banco · na conta geral"
     && lv[2].especie === -10000 && lv[2].pix === 10000, "o livro: a espécie desce e o Pix sobe; o passo 4 (o fim do dia)", lv[2]);
-  ok(JSON.stringify(r.body.contas) === JSON.stringify({ especie: 0, pixHoje: 22000, pixDireto: 12000, especieVirou: 10000, recibos: 2, viradas: 1, horasViradas: [lv[2].hora] }),
+  ok(JSON.stringify(r.body.contas) === JSON.stringify({ especie: 0, pixHoje: 22000, pixDireto: 12000, especieVirou: 10000, recibos: 2, congregacoes: 2, viradas: 1, horasViradas: [lv[2].hora] }),
     "a espécie no caixa R$ 0,00; no banco R$ 220,00", r.body.contas);
   r = await virar(geral, { como: "PIX", valor: 0, comprovante: FOTO });
   ok(r.status === 422 && r.body.mensagem === "Não há espécie no caixa para virar Pix." && guardadas.length === 1, "de novo: não há espécie (nada sobe)", r.body);

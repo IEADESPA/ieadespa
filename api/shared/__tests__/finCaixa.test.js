@@ -25,7 +25,7 @@ describe("o dia de Brasília em UTC (o livro de hoje)", () => {
 
 describe("as linhas do livro do caixa", () => {
   test("o repasse com espécie: quem trouxe, o recibo e o que ficou com a congregação (retido)", () => {
-    expect(cx.linhaDoRepasse(rep({}))).toEqual({ tipo: "repasse", id: 7, em: "2026-11-20T18:42:00Z", hora: "15h42", titulo: "Vila Nova · Rute Santos",
+    expect(cx.linhaDoRepasse(rep({}))).toEqual({ tipo: "repasse", id: 7, em: "2026-11-20T18:42:00Z", hora: "15h42", congregacao: "Vila Nova", titulo: "Vila Nova · Rute Santos",
       sub: "recibo nº 2026-1191 · retido R$ 2.000,00", especie: 110000, pix: 190000 });
   });
   test("o repasse todo em Pix: \"repassou por Pix\", sem espécie", () => {
@@ -55,7 +55,11 @@ describe("as duas contas e o passo do dia", () => {
     cx.linhaDaVirada(vir({ id: 1, em: "2026-11-20T15:05:00Z", valor: 180000 }))];
   test("a espécie da manhã virou Pix: o caixa em zero, o Pix de hoje soma os dois", () => {
     expect(cx.contas({ especieNoCaixa: 0, linhas: manha })).toEqual({ especie: 0, pixHoje: 295000, pixDireto: 115000, especieVirou: 180000,
-      recibos: 1, viradas: 1, horasViradas: ["12h05"] });
+      recibos: 1, congregacoes: 1, viradas: 1, horasViradas: ["12h05"] });
+  });
+  test("as congregações do dia contam uma vez cada (a mesma pode repassar duas vezes)", () => {
+    const l = [cx.linhaDoRepasse(rep({ id: 1 })), cx.linhaDoRepasse(rep({ id: 2 })), cx.linhaDoRepasse(rep({ id: 3, congregacao: "Canaã" }))];
+    expect(cx.contas({ especieNoCaixa: 0, linhas: l })).toMatchObject({ recibos: 3, congregacoes: 2 });
   });
   test("o passo: com espécie no caixa, o 3 (a espécie vira Pix)", () => {
     expect(cx.passo({ especie: 110000, linhas: manha })).toBe(3);

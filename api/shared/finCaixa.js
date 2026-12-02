@@ -25,7 +25,7 @@ function diaEmUtc(dia) {
 /** o repasse aceito no livro: quem trouxe (ou "repassou por Pix"), o recibo, o retido (a espécie lançada que ficou com a congregação) */
 function linhaDoRepasse(r) {
   const retido = r.especie - r.entregue;
-  return { tipo: "repasse", id: r.id, em: r.em, hora: horaBrasilia(r.em),
+  return { tipo: "repasse", id: r.id, em: r.em, hora: horaBrasilia(r.em), congregacao: r.congregacao,
     titulo: r.entregue === 0 && r.pix > 0 ? `${r.congregacao} · repassou por Pix` : r.quem ? `${r.congregacao} · ${r.quem}` : r.congregacao,
     sub: `recibo nº ${r.recibo}${retido > 0 ? ` · retido R$ ${L.reais(retido)}` : ""}`, especie: r.entregue || null, pix: r.pix || null };
 }
@@ -47,7 +47,8 @@ function contas({ especieNoCaixa, linhas }) {
   const virs = linhas.filter((x) => x.tipo === "virada");
   const pixDireto = reps.reduce((t, x) => t + (x.pix || 0), 0);
   const especieVirou = virs.reduce((t, x) => t + x.pix, 0);
-  return { especie: especieNoCaixa, pixHoje: pixDireto + especieVirou, pixDireto, especieVirou, recibos: reps.length, viradas: virs.length,
+  return { especie: especieNoCaixa, pixHoje: pixDireto + especieVirou, pixDireto, especieVirou, recibos: reps.length,
+    congregacoes: new Set(reps.map((x) => x.congregacao)).size, viradas: virs.length,
     horasViradas: virs.map((x) => x.hora) };
 }
 /** o passo do dia: com espécie no caixa, o 3 (ela vira Pix); sem nada hoje, o 1 (esperando trazerem); senão, o 4 (o fim do dia) */

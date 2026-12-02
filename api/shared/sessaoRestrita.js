@@ -4,8 +4,8 @@
 // entrada (shared/entrada.js) nega por padrão: fora desta lista, 403 antes de carregar o handler. Rota nova nasce negada; para abrir, entra aqui.
 // O teste shared/__tests__/sessaoRestrita.test.js varre todas as pastas de função.
 const PASTAS = Object.freeze({
-  // sair (encerra a sessão). "Minhas cartas" (a lista e o PDF) entra quando a rota existir (fatia 1, pedaço das cartas).
-  CARTAS: Object.freeze(["LogoutSecretaria"])
+  // "Minhas cartas" (a lista, a carta e o PDF) e sair (encerra a sessão)
+  CARTAS: Object.freeze(["MinhasCartas", "LogoutSecretaria"])
 });
 const MENSAGENS = Object.freeze({
   CARTAS: "Você saiu do rol de membros: o acesso fica aberto só para baixar as suas cartas, em “Minhas cartas”."

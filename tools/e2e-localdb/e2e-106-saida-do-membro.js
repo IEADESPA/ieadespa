@@ -130,6 +130,16 @@ async function principal() {
   ok(p2.ok === false && p2.motivo === "JA_SAIU", "a prévia de quem já saiu também diz", p2);
   const pAna = await saidaRol.lerPrevia(pool, ANA, hoje);
   ok(pAna.ok === true && pAna.filhos.length === 0 && pAna.conjuge === null, "a esposa: os filhos já saíram e o marido saiu do rol (nada a mostrar)", pAna);
+  // "Minhas cartas": a consulta das cartas vivas (a do pai traz as dos filhos que saíram junto; a do filho, só a dele; a esposa, nenhuma)
+  const saidaRolDb = require(L.path.join(L.API, "shared/saidaRolDb.js"));
+  const doPai = await saidaRolDb.lerCartasVivas(pool, L.sql, CARLOS, hoje);
+  ok(doPai.map((x) => x.MembroId).join(",") === `${CARLOS},${BEATRIZ},${LUCAS}` && doPai.every((x) => x.Email === "carlos.e2e106@exemplo.org"),
+    "as cartas vivas do pai: a dele primeiro, depois as dos filhos; o e-mail de quem pediu", doPai.map((x) => [x.MembroId, x.Email]));
+  const doFilho = await saidaRolDb.lerCartasVivas(pool, L.sql, LUCAS, hoje);
+  ok(doFilho.length === 1 && doFilho[0].MembroId === LUCAS, "as do filho: só a dele", doFilho.map((x) => x.MembroId));
+  ok((await saidaRolDb.lerCartasVivas(pool, L.sql, ANA, hoje)).length === 0, "a esposa (não saiu): nenhuma");
+  const amanha31 = new Date(Date.parse(hoje + "T12:00:00Z") + 31 * 864e5).toISOString().slice(0, 10);
+  ok((await saidaRolDb.lerCartasVivas(pool, L.sql, CARLOS, amanha31)).length === 0, "31 dias depois: nenhuma (a carta venceu)");
 
   console.log("== quem está em arrolamento sai (D1) ==");
   const rj = await saidaRol.sairDoRol(pool, { membroId: JOANA, filhos: [], destino: null, dia: hoje });
@@ -144,8 +154,8 @@ async function principal() {
 
 // ---- pela rota de verdade, passando pela entrada única (shared/entrada.js): o PIN, a sessão restrita às cartas, a entrada de quem saiu ----
 const entrada = require(L.path.join(L.API, "shared/entrada.js"));
-async function pelaEntrada(pasta, { metodo = "GET", token, corpo, query = {}, acao } = {}) {
-  const ctx = { bindingData: acao ? { acao } : {}, executionContext: { functionDirectory: L.path.join(L.API, pasta), functionName: pasta },
+async function pelaEntrada(pasta, { metodo = "GET", token, corpo, query = {}, acao, id } = {}) {
+  const ctx = { bindingData: { ...(acao ? { acao } : {}), ...(id !== undefined ? { id: String(id) } : {}) }, executionContext: { functionDirectory: L.path.join(L.API, pasta), functionName: pasta },
     log: Object.assign(() => { }, { error() { }, info() { }, warn() { }, verbose() { } }) };
   const hs = { ...L.IP_PUBLICO }; if (token) hs["x-auth-token"] = token;
   const qs = {}; for (const [k, v] of Object.entries(query)) qs[k] = String(v);
@@ -179,6 +189,25 @@ async function pelaRota(c1, hoje) {
   ok(barrada.status === 403 && barrada.body.restrita === "CARTAS", "a sessão nova, só das cartas: barrada no resto do sistema", barrada.body);
   const linha = await pelaEntrada("MinhaLinhaDoTempo", { token: tkCartas, query: { matricula: MARIA } });
   ok(linha.status === 403 && linha.body.restrita === "CARTAS", "nem os próprios dados (a linha do tempo): só as cartas", linha.body);
+  // "Minhas cartas" pela rota, com a sessão restrita: a lista, a carta na tela, o PDF; a carta de outra pessoa dá o mesmo 404 da que não existe
+  const lista = await pelaEntrada("MinhasCartas", { token: tkCartas, query: { matricula: MARIA } });
+  const minha = lista.body && lista.body.cartas && lista.body.cartas[0];
+  ok(lista.status === 200 && lista.body.cartas.length === 1 && minha.papel === "a sua" && minha.protocolo === saiu.body.saidas[0].protocolo
+    && minha.arquivo === "carta-maria-pela-rota-e2e106.pdf" && lista.body.cidade === "Belém" && lista.body.dia === hoje && lista.body.ultimoDia === saiu.body.ultimoDia
+    && lista.body.emailMascarado === (saiu.body.emailEnviado ? "m••••••@exemplo.org" : null),
+    "Minhas cartas pela sessão restrita: a carta dela, a cidade, o prazo e o e-mail (só se saiu)", lista.body);
+  const naTela = await pelaEntrada("MinhasCartas", { token: tkCartas, id: minha && minha.saidaId, query: { matricula: MARIA } });
+  const apresentacao = naTela.body && naTela.body.textos ? naTela.body.textos.apresentacao.map((p) => (typeof p === "string" ? p : p.forte)).join("") : "";
+  ok(naTela.status === 200 && /a portadora desta carta, a irmã Maria Pela Rota E2E106/.test(apresentacao) && /cidade de Belém - PA.$/.test(apresentacao)
+    && naTela.body.textos.qr.url.includes(`p=${minha.protocolo}`), "a carta na tela: os textos do conteúdo guardado", naTela.body);
+  const pdf = await pelaEntrada("MinhasCartas", { token: tkCartas, id: minha && minha.saidaId, query: { matricula: MARIA, formato: "pdf" } });
+  ok(pdf.status === 200 && pdf.isRaw === true && Buffer.from(pdf.body).subarray(0, 5).toString("latin1") === "%PDF-"
+    && pdf.headers["Content-Disposition"] === 'attachment; filename="carta-maria-pela-rota-e2e106.pdf"', "o PDF da carta", [pdf.status, pdf.headers]);
+  const doCarlos = await escalar(`SELECT SaidaId FROM SaidasDoRol WHERE MembroId = ${CARLOS}`);
+  const alheia = await pelaEntrada("MinhasCartas", { token: tkCartas, id: doCarlos, query: { matricula: MARIA } });
+  const inexistente = await pelaEntrada("MinhasCartas", { token: tkCartas, id: 2147483000, query: { matricula: MARIA } });
+  ok(alheia.status === 404 && inexistente.status === 404 && JSON.stringify(alheia.body) === JSON.stringify(inexistente.body),
+    "a carta de outra pessoa: o mesmo 404 da que não existe", [alheia.body, inexistente.body]);
   const denovo = await pelaEntrada("MembroEntrar", { metodo: "POST", corpo: { matricula: MARIA, pin: "4827" } });
   ok(denovo.body && denovo.body.sucesso === true && denovo.body.restrita === "CARTAS", "dentro dos 30 dias ela entra de novo pelo PIN, só para as cartas", denovo.body);
   await q(`UPDATE SaidasDoRol SET DiaSaida = DATEADD(DAY, -31, @h) WHERE MembroId = ${MARIA}`, { h: hoje });

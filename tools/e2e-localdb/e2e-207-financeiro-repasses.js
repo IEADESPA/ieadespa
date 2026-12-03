@@ -16,6 +16,7 @@ const { q, um, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path, LIXO, hojeB
 const HB = require(path.join(API, "FinBlocos/index.js"));
 const HL = require(path.join(API, "FinLancamentos/index.js"));
 const H = require(path.join(API, "FinRepasses/index.js"));
+const HD = require(path.join(API, "FinDizimoDigital/index.js"));
 const R = require(path.join(API, "shared/finLancamentos.js"));
 
 const TESOUREIRO_GERAL = 1002, TESOUREIRA_LOCAL = 1003;
@@ -181,6 +182,16 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   const outro = await GET(H, "recibo", central, { id: id1 }), nenhum = await GET(H, "recibo", central, { id: 999999 });
   ok(outro.status === 404 && igual(outro, nenhum), "outra congregação e o que não existe: o mesmo 404", [outro.status, nenhum.status]);
   ok((await GET(H, "recibo", area, { id: id1 })).status === 200 && (await GET(H, "recibo", geral, { id: id1 })).status === 200, "a área dela e a Geral veem o recibo");
+
+  console.log("== I7: o Pix da folha que já foi num repasse não se desliga ==");
+  const fx52 = await um(`SELECT TOP 1 b.BlocoId, lb.RegistroId AS SaidaId FROM FinBlocos b JOIN FinLivroBlocos lb ON lb.BlocoId = b.BlocoId AND lb.Tipo = 'SAIDA'
+    WHERE 70052 BETWEEN b.PrimeiraFolha AND b.UltimaFolha`);
+  const pix52 = Number(await escalar(`INSERT INTO FinDizimosDigitais (MembroId, CongregacaoId, Valor, PixEm, Situacao, Folha, BlocoId, SaidaId, LigadoPor, LigadoEm, LigadoPelaGeral)
+    OUTPUT INSERTED.DizimoDigitalId VALUES (${BRUNO}, ${VILA_NOVA}, 50, '${diaAnt("10")}T08:00:00', 'LIGADO', 70052, ${fx52.BlocoId}, ${fx52.SaidaId}, ${TESOUREIRA_LOCAL}, SYSUTCDATETIME(), 0)`));
+  r = await POST(HD, "desligar", local, { id: pix52, motivo: "teste" });
+  ok(r.status === 422 && r.body.mensagem === "A folha 70.052 já foi num repasse à Tesouraria Geral: o Pix não se desliga mais dela."
+    && (await escalar(`SELECT Situacao FROM FinDizimosDigitais WHERE DizimoDigitalId = ${pix52}`)) === "LIGADO", "desligar o Pix da 70.052 (no recibo 0001): recusado", r.body);
+  await q(`DELETE FROM FinDizimosDigitais WHERE DizimoDigitalId = ${pix52}`);
 
   console.log("== o 2º, o último do mês: o relatório fecha ==");
   r = await salvar(local, VILA_NOVA, diaAnt("25"), [linha(70054, "DIZIMO", "ESPECIE", "40,00", ANA)]);

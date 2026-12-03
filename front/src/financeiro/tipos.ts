@@ -599,3 +599,83 @@ export interface SaldosArea {
 /** a congregação: o extrato dela */
 export interface SaldosLocal { readonly nivel: "local"; readonly hoje: string; readonly congregacao: ExtratoCongregacao }
 export type PainelSaldos = SaldosGeral | SaldosArea | SaldosLocal;
+
+// ---- os saldos de abertura (parte 7; rodada 27, "r27-saldos-abertura", opção 1) ----
+/** o saldo de um centro de custo como a lista mostra (com o id, para o comprovante) */
+export interface SaldoDoCentro extends SaldoAbertura { readonly id: number }
+/** um centro de custo na lista da Tesouraria Geral: os gerais (o Tesouro Geral, a Convenção, o Presidente) e as congregações */
+export interface CentroAbertura {
+  readonly centro: number;
+  readonly codigo: string | null;
+  readonly tipo: "GERAL" | "CONGREGACAO";
+  readonly nome: string;
+  readonly saldo: SaldoDoCentro | null;
+}
+/** a Tesouraria Geral: lança */
+export interface AberturasGeral {
+  readonly nivel: "geral";
+  readonly hoje: string;
+  readonly saldoEm: string;
+  readonly gerais: readonly CentroAbertura[];
+  /** as congregações que já começaram (ou que foram devolvidas), a mais nova primeiro */
+  readonly congregacoes: readonly CentroAbertura[];
+  /** quantas congregações ainda não começaram no sistema */
+  readonly faltam: number;
+  /** os centros que podem receber o saldo (sem saldo, ou com o último devolvido) */
+  readonly opcoes: readonly { readonly centro: number; readonly nome: string; readonly tipo: "GERAL" | "CONGREGACAO" }[];
+}
+export type EstadoDoVoto = "sim" | "nao" | "voce" | "falta";
+export interface VotoDoCartao { readonly id: number; readonly nome: string; readonly estado: EstadoDoVoto; readonly texto: string }
+/** um saldo que espera o Conselho Fiscal */
+export interface ParaConferir {
+  readonly id: number;
+  readonly nome: string;
+  /** "fundo convencional", "congregação", "geral" */
+  readonly tipo: string;
+  /** "lançado em 04/01", "lançado hoje, 10h05" */
+  readonly lancado: string;
+  readonly valor: number;
+  readonly arquivo: string;
+  /** "a Ana confirmou · falta você", "ninguém conferiu ainda" */
+  readonly quem: string;
+  readonly confirmacoes: number;
+  /** "negativo: em 2026, a Convenção pagou mais do que recebeu" */
+  readonly sinal: string;
+  readonly votos: readonly VotoDoCartao[];
+  readonly possoVotar: boolean;
+}
+/** o Conselho Fiscal: confere */
+export interface AberturasConselho {
+  readonly nivel: "conselho";
+  readonly hoje: string;
+  readonly saldoEm: string;
+  readonly maioria: number;
+  readonly conselheiros: number;
+  readonly souConselheiro: boolean;
+  readonly paraConferir: readonly ParaConferir[];
+  readonly jaValem: readonly { readonly id: number; readonly nome: string; readonly arquivo: string; readonly valor: number; readonly detalhe: string }[];
+}
+/** uma congregação na lista da área */
+export interface LinhaAberturaArea {
+  readonly id: number;
+  readonly nome: string;
+  /** "começou em 05/01", "ainda sem data" */
+  readonly noSistema: string;
+  readonly valor: number | null;
+  readonly situacao: SituacaoAbertura | null;
+  readonly confirmacoes: number;
+  readonly etiqueta: string;
+  readonly tom: TomAbertura;
+  readonly lancadoEm: string | null;
+}
+/** a área: acompanha */
+export interface AberturasArea {
+  readonly nivel: "area";
+  readonly hoje: string;
+  readonly saldoEm: string;
+  readonly area: string | null;
+  readonly numeros: readonly { readonly valor: string; readonly rotulo: string; readonly sub: string }[];
+  readonly lista: readonly LinhaAberturaArea[];
+  readonly congregacoes: readonly CongregacaoDoSeletor[];
+}
+export type PainelAberturas = AberturasGeral | AberturasConselho | AberturasArea;

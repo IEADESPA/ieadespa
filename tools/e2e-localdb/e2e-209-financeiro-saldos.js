@@ -359,6 +359,8 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(r.status === 200 && r.body.nivel === "area" && JSON.stringify(r.body.lista.map((x) => [x.nome, x.noSistema, x.valor, x.etiqueta])) === JSON.stringify([
     ["Central E2E", `começou em ${dm(hoje)}`, 30000, "Conselho Fiscal: 0 de 3"], ["Vila Nova E2E", `começou em ${dm(hoje)}`, 245000, "Vale"]]),
   "a lista da área (as duas começaram hoje: pelo nome)", r.body.lista);
+  ok(r.body.congregacoes.length === 2 && r.body.congregacoes.every((x) => typeof x.id === "number" && x.area === r.body.area) && typeof r.body.area === "string"
+    && !("area" in r.body.lista[0]), "a área: o nome dela (o título) e as congregações do seletor", { area: r.body.area, c: r.body.congregacoes });
   ok(JSON.stringify(r.body.numeros) === JSON.stringify([
     { valor: "2 de 2", rotulo: "Já começaram no sistema", sub: "com o saldo de abertura lançado" },
     { valor: "1", rotulo: "No Conselho Fiscal", sub: "Central E2E: faltam 2 votos" },

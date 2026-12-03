@@ -19,7 +19,7 @@
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
   import Vazio from "../partes/Vazio.svelte";
-  import { barra, nivelDaSessao } from "../estado.svelte";
+  import { barra, nivelDaTesouraria } from "../estado.svelte";
   import { hojeBrasilia } from "../blocos";
   import type { AreaLancamentos, DestinoFolha, HistoricoFolha, HistoricoLancamento, LinhaPlanilha, PlanilhaMes } from "../tipos";
   import {
@@ -40,7 +40,7 @@
   interface Props { celular: boolean }
   let { celular }: Props = $props();
 
-  const nivel = nivelDaSessao();
+  const nivel = nivelDaTesouraria();
   const mesDe = (d: string): string => `${d.slice(0, 7)}-01`;
 
   let congregacoes = $state.raw<readonly CongregacaoDoSeletor[]>([]);

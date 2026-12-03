@@ -115,9 +115,10 @@ function sinalTexto({ valor, codigo, nome }) {
   return `zero: ${quem} não tinha nada em ${SALDO_EM}`;
 }
 
-/** "No sistema", na lista da área: começou no dia em que o saldo foi lançado (no Conselho Fiscal ou valendo); senão, ainda não começou */
+/** "No sistema", na lista da área: começou no dia em que o saldo foi lançado (no Conselho Fiscal ou valendo); senão, "ainda sem data" (a data em que
+ *  vai começar não é guardada: o desenho diz "começa em fevereiro" só quando se sabe) */
 function noSistemaTexto(x) {
-  return x && (x.situacao === "VALE" || x.situacao === "CONSELHO") ? `começou em ${dm(x.lancadoEm)}` : "ainda não começou";
+  return x && (x.situacao === "VALE" || x.situacao === "CONSELHO") ? `começou em ${dm(x.lancadoEm)}` : "ainda sem data";
 }
 
 const DESLOCAMENTO_BRASILIA_MS = 3 * 3600 * 1000;

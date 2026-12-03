@@ -12,6 +12,14 @@ export const lerSaldos = (area: number | null) => pedir<PainelSaldos & { sucesso
 export const lerExtrato = (congregacao: number) =>
   pedir<{ sucesso: true; hoje: string; congregacao: ExtratoCongregacao }>(`${BASE}${qs({ congregacao })}`);
 
+/** a hora de agora em Brasília, como o desenho escreve ("10h40") */
+export function horaAgora(): string {
+  try {
+    const p = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+    return `${p.find((x) => x.type === "hour")?.value ?? ""}h${p.find((x) => x.type === "minute")?.value ?? ""}`;
+  } catch { return ""; }
+}
+
 /** "2027-01-05" → "05/01" */
 export const dm = (d: string | null): string => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
 

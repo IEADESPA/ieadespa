@@ -13,7 +13,7 @@
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
   import Vazio from "../partes/Vazio.svelte";
-  import { barra, nivelDaSessao } from "../estado.svelte";
+  import { barra, nivelDaTesouraria } from "../estado.svelte";
   import type { AreaRepasses as TipoArea, DadosDoRecibo, PainelRepasses } from "../tipos";
   import { diaComSemana, lerCongregacoes } from "../lancamentos";
   import { hojeBrasilia } from "../blocos";
@@ -26,7 +26,7 @@
   interface Props { celular: boolean; vista: "repasses" | "repasses-area" }
   let { celular, vista }: Props = $props();
 
-  const nivel = nivelDaSessao();
+  const nivel = nivelDaTesouraria();
   const sessao = ponte().sessao();
 
   let congregacoes = $state.raw<readonly CongregacaoDoSeletor[]>([]);

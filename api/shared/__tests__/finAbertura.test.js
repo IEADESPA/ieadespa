@@ -141,7 +141,8 @@ describe("no sistema (a lista da área)", () => {
   test("começou no dia em que o saldo foi lançado (no Conselho Fiscal ou valendo); o devolvido e o que nunca foi lançado ainda não começaram", () => {
     expect(a.noSistemaTexto({ situacao: "VALE", lancadoEm: "2027-01-05" })).toBe("começou em 05/01");
     expect(a.noSistemaTexto({ situacao: "CONSELHO", lancadoEm: "2027-01-11" })).toBe("começou em 11/01");
-    expect(a.noSistemaTexto({ situacao: "DEVOLVIDO", lancadoEm: "2027-01-11" })).toBe("ainda não começou");
-    expect(a.noSistemaTexto(null)).toBe("ainda não começou");
+    expect(a.noSistemaTexto({ situacao: "DEVOLVIDO", lancadoEm: "2027-01-11" })).toBe("ainda sem data");
+    // a data em que vai começar não é guardada: o desenho diz "ainda sem data" (r27, a área)
+    expect(a.noSistemaTexto(null)).toBe("ainda sem data");
   });
 });

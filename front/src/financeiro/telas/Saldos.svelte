@@ -12,15 +12,15 @@
   import Icone from "../../comum/Icone.svelte";
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
-  import { barra, nivelDaSessao } from "../estado.svelte";
+  import { barra, nivelDaTesouraria } from "../estado.svelte";
   import type { ExtratoCongregacao, ItemSaldo, NumeroSaldo, PainelSaldos, SaldosArea, SaldosGeral } from "../tipos";
   import { emReais } from "../lancamentos";
-  import { destaqueDaLinha, dividirLista, lerExtrato, lerSaldos, linhaDeBaixo, linhasDoCartao, saldoTexto, subDaLista, subDoTitulo, textoDoResto, tomDaLinha, valorDaLinha } from "../saldos";
+  import { destaqueDaLinha, dividirLista, horaAgora, lerExtrato, lerSaldos, linhaDeBaixo, linhasDoCartao, saldoTexto, subDaLista, subDoTitulo, textoDoResto, tomDaLinha, valorDaLinha } from "../saldos";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
 
-  const nivel = nivelDaSessao();
+  const nivel = nivelDaTesouraria();
   const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando um relatório fecha, de qualquer mês, sai só a parte da Geral: o resto já é da congregação. A despesa dela paga pela Geral sai daqui. Se faltar, a congregação cobre com a espécie.";
   let painel = $state.raw<PainelSaldos | null>(null);
   let extrato = $state.raw<ExtratoCongregacao | null>(null);
@@ -47,13 +47,6 @@
     const l = geral?.lista ?? area?.lista ?? [];
     return todas ? { vistas: l, resto: null } : dividirLista(l);
   });
-
-  function horaAgora(): string {
-    try {
-      const p = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
-      return `${p.find((x) => x.type === "hour")?.value ?? ""}h${p.find((x) => x.type === "minute")?.value ?? ""}`;
-    } catch { return ""; }
-  }
 
   // a barra do alto (o celular) e o passo a mais do caminho: quem abriu uma congregação volta para a lista
   $effect(() => {

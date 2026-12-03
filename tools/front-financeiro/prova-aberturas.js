@@ -1,0 +1,280 @@
+// prova-aberturas.js — a prova dos saldos de abertura (parte 7: r27-saldos-abertura op. 1) no Edge sem tela, com a CSP final. Chamada pelo
+// navegador.js (SO=aberturas), que passa as ferramentas. Os dados são de mentira (dados-aberturas.js, a regra de verdade do servidor).
+// Prova o que cada nível vê (a Tesouraria Geral lança, o Conselho Fiscal confere, a área acompanha), no notebook e no celular, o que a tela manda
+// ao servidor (o corpo do lançamento com o comprovante; o voto), as recusas na tela, o menu do Conselho Fiscal e que o nome com HTML fica texto.
+"use strict";
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { AGORA_ABERTURAS } = require("./dados-aberturas.js");
+
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+module.exports = async function provarAberturas(f) {
+  const { abrir, fechar, ok, calmo, pedidos, esperarPedido, textoTela } = f;
+  const P = "/api/financeiro/centros-custo";
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "prova-aberturas-"));
+  const FOTO = path.join(pasta, "planilha-2026-vila-nova.png");
+  fs.writeFileSync(FOTO, Buffer.from(PNG, "base64"));
+
+  async function abrirGrupo(page, grupo = "Contas e bancos") {
+    await page.evaluate((g) => {
+      const b = [...document.querySelectorAll("button.cab[aria-expanded]")].find((x) => x.textContent.includes(g));
+      if (b && b.getAttribute("aria-expanded") === "false") b.click();
+    }, grupo);
+    await calmo(page);
+  }
+  async function irMenu(s) {
+    const antes = pedidos(s.api, P).length;
+    await abrirGrupo(s.page);
+    await s.page.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => x.textContent.replace(/\s+/g, " ").trim() === "Saldos de abertura"); if (b) b.click(); });
+    await calmo(s.page);
+    await esperarPedido(s.api, P, "GET", antes);
+    await calmo(s.page);
+  }
+  const temItem = (page, rotulo) => page.evaluate((r) => [...document.querySelectorAll("button, a")].some((x) => x.textContent.replace(/\s+/g, " ").trim() === r), rotulo);
+  const gruposDoMenu = (page) => page.evaluate(() => [...document.querySelectorAll("button.cab[aria-expanded]")].map((x) => x.textContent.replace(/\s+/g, " ").trim()));
+  async function clicarTexto(page, texto) {
+    const feito = await page.evaluate((x) => { const b = [...document.querySelectorAll("#financeiroRaiz button")].find((e) => e.textContent.replace(/\s+/g, " ").trim() === x && e.offsetParent !== null); if (b) b.click(); return !!b; }, texto);
+    await calmo(page);
+    return feito;
+  }
+  async function escolherCentro(page, rotulo) {
+    const el = await page.$("#financeiroRaiz select");
+    const v = await el.evaluate((s, t) => { const o = [...s.options].find((x) => x.textContent.trim() === t); return o ? o.value : null; }, rotulo);
+    await el.select(v);
+    await calmo(page);
+  }
+  async function digitarValor(page, texto) {
+    const el = await page.$('#financeiroRaiz input[inputmode="decimal"]');
+    await el.click({ clickCount: 3 });
+    await page.keyboard.press("Backspace");
+    await el.type(texto);
+    await calmo(page);
+  }
+  async function anexar(page) {
+    const input = await page.$('#financeiroRaiz input[type="file"]');
+    await input.uploadFile(FOTO);
+    await page.waitForFunction(() => !/lendo…/.test(document.querySelector("#financeiroRaiz label.arquivo")?.textContent || ""), { timeout: 5000 }).catch(() => {});
+    await calmo(page);
+  }
+  const lista = (page, rotulo) => page.evaluate((r) => { const s = document.querySelector(`#financeiroRaiz section[aria-label="${r}"]`); return s ? s.innerText.replace(/\s+/g, " ").trim() : ""; }, rotulo);
+  const cartao = (page) => page.evaluate(() => { const s = document.querySelector("#financeiroRaiz section.conferir"); return s ? s.innerText.replace(/\s+/g, " ").trim() : ""; });
+  const posts = (s, acao) => pedidos(s.api, `${P}/${acao}`, "POST");
+
+  // ================= a Tesouraria Geral lança (notebook) =================
+  let s = await abrir("geral", "notebook", { agora: AGORA_ABERTURAS.geral });
+  await abrirGrupo(s.page);
+  const itens = await s.page.evaluate(() => [...document.querySelectorAll("button, a")].map((x) => x.textContent.replace(/\s+/g, " ").trim()));
+  ok(itens.indexOf("Saldos de abertura") === itens.indexOf("Saldo das congregações") + 1, "geral: \"Saldos de abertura\" logo depois de \"Saldo das congregações\", em Contas e bancos");
+  await irMenu(s);
+  let t = await textoTela(s.page);
+  ok(t.includes("Saldos de abertura o que cada centro de custo tinha em 31/12/2026 · só vale depois que o Conselho Fiscal confirma · terça, 05/01/2027, 10h00"),
+    "geral: o título e a linha de baixo", t.slice(0, 220));
+  ok(t.includes("A Tesouraria Geral lança com o comprovante anexado 2 O Conselho Fiscal confere e confirma, pela maioria 3 Vale entra no tesouro ou no extrato")
+    && (await s.page.evaluate(() => document.querySelector('#financeiroRaiz [aria-current="step"]')?.innerText.replace(/\s+/g, " ").trim())) === "1 A Tesouraria Geral lança com o comprovante anexado",
+    "geral: os 3 passos, no 1º", t.slice(0, 500));
+  let l = await lista(s.page, "Primeiro, os gerais");
+  ok(l === "Primeiro, os gerais o Tesouro Geral e a Convenção Tesouro Geral extrato-cora-31-12-2026.pdf R$ 48.320,00 Vale confirmado em 04/01 (2 de 3) Convenção planilha-fechamento-2026-convencao.pdf − R$ 2.150,00 Conselho Fiscal: 1 de 3 lançado em 04/01",
+    "geral: os gerais (o comprovante, o valor, a situação)", l);
+  l = await lista(s.page, "As congregações");
+  ok(l === "As congregações cada uma quando começar no sistema Nenhuma congregação começou no sistema ainda. + 45 congregações que ainda não começaram no sistema", "geral: nenhuma congregação começou", l);
+  t = await textoTela(s.page);
+  ok(t.includes("Lançar um saldo de abertura Centro de custo* Escolha o centro de custo") && t.includes("O negativo aparece em vermelho, como o da Convenção.")
+    && t.includes("Anexar o extrato ou a planilha (foto ou PDF)") && t.includes("Até o Conselho Fiscal confirmar, o saldo não vale"), "geral: o formulário vazio", t.slice(400, 1300));
+  // escolher Vila Nova: o título do formulário e a linha "Lançando agora"
+  await escolherCentro(s.page, "Congregação Vila Nova");
+  await digitarValor(s.page, "2.450,00");
+  t = await textoTela(s.page);
+  l = await lista(s.page, "As congregações");
+  ok(t.includes("Lançar: Vila Nova começa hoje") && l === "As congregações cada uma quando começar no sistema Vila Nova começa hoje no sistema R$ 2.450,00 Lançando agora + 44 congregações que ainda não começaram no sistema",
+    "geral: Vila Nova escolhida: \"Lançando agora\" na lista, com o valor digitado", l);
+  await clicarTexto(s.page, "Negativo (devia)");
+  ok((await lista(s.page, "As congregações")).includes("Vila Nova começa hoje no sistema − R$ 2.450,00"), "geral: o negativo aparece na linha, com o sinal");
+  await clicarTexto(s.page, "Positivo (tinha)");
+  // sem o comprovante: a recusa na tela, nada vai ao servidor
+  await clicarTexto(s.page, "Lançar e mandar ao Conselho Fiscal");
+  t = await textoTela(s.page);
+  ok(t.includes("Anexe o comprovante (o extrato ou a planilha do fechamento de 2026).") && !posts(s, "lancar").length, "geral: sem o comprovante, a recusa na tela e nada ao servidor");
+  await anexar(s.page);
+  ok((await textoTela(s.page)).includes("planilha-2026-vila-nova.png · anexado"), "geral: o comprovante anexado");
+  const antes = pedidos(s.api, P).length;
+  await clicarTexto(s.page, "Lançar e mandar ao Conselho Fiscal");
+  const post = await esperarPedido(s.api, `${P}/lancar`, "POST", 0);
+  await esperarPedido(s.api, P, "GET", antes);
+  await calmo(s.page);
+  ok(post && post.corpo.centro === 12 && post.corpo.valor === "2.450,00" && post.corpo.sinal === "POSITIVO" && post.corpo.comprovante.tipo === "image/png"
+    && post.corpo.comprovante.nome === "planilha-2026-vila-nova.png" && post.corpo.comprovante.base64 === PNG, "geral: lançar manda {centro, valor, sinal, comprovante: {tipo, base64, nome}}",
+    post && { ...post.corpo, comprovante: { ...post.corpo.comprovante, base64: "…" } });
+  l = await lista(s.page, "As congregações");
+  t = await textoTela(s.page);
+  ok(l.startsWith("As congregações cada uma quando começar no sistema Vila Nova planilha-2026-vila-nova.png R$ 2.450,00 Conselho Fiscal: 0 de 3 lançado em 05/01")
+    && t.includes("Lançar um saldo de abertura Centro de custo* Escolha o centro de custo") && !t.includes("· anexado"), "geral: depois de lançar, Vila Nova espera o Conselho Fiscal e o formulário fica limpo", l);
+  await fechar(s, "aberturas geral (notebook)");
+
+  // ================= a Tesouraria Geral (celular) =================
+  s = await abrir("geral", "celular", { agora: AGORA_ABERTURAS.geral });
+  await irMenu(s);
+  t = await textoTela(s.page);
+  // as bolinhas levam o nome de cada passo só para o leitor de tela (no texto, antes do passo escrito)
+  ok(t.startsWith("1 A Tesouraria Geral lança 2 O Conselho Fiscal confere 3 Vale Passo 1 de 3: A Tesouraria Geral lança · com o comprovante anexado Primeiro, os gerais Tesouro Geral Vale · com comprovante R$ 48.320,00 Convenção Conselho Fiscal: 1 de 3 · com comprovante − R$ 2.150,00 As congregações"),
+    "celular: o passo escrito e os gerais", t.slice(0, 300));
+  ok(t.endsWith("Só vale depois que o Conselho Fiscal confirma. O negativo fica em vermelho. Lançar um saldo de abertura") && !t.includes("Centro de custo"), "celular: a ajuda e o botão, sem o formulário", t.slice(-200));
+  await clicarTexto(s.page, "Lançar um saldo de abertura");
+  t = await textoTela(s.page);
+  const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
+  ok(t.startsWith("Lançar um saldo de abertura Centro de custo*") && !t.includes("Primeiro, os gerais") && voltar, "celular: o botão abre o formulário, com o voltar na barra", t.slice(0, 200));
+  await s.page.evaluate(() => document.getElementById("btnVoltarCelular").click());
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(t.includes("Passo 1 de 3") && !t.includes("Centro de custo"), "celular: voltar mostra as listas de novo", t.slice(0, 200));
+  await fechar(s, "aberturas geral (celular)");
+
+  // ================= o Conselho Fiscal confere (notebook) =================
+  s = await abrir("conselho", "notebook", { agora: AGORA_ABERTURAS.conselho });
+  await esperarPedido(s.api, P, "GET", 0);
+  await calmo(s.page);
+  const grupos = await gruposDoMenu(s.page);
+  ok(grupos.length === 3 && /^Tesouraria do dia a dia/.test(grupos[0]) && /^Contas e bancos/.test(grupos[1]) && /^Relatórios/.test(grupos[2]), "conselho: o menu com a tesouraria, Contas e bancos e os relatórios", grupos);
+  // os itens do menu de Finanças (a peça Svelte), com todos os grupos abertos um a um
+  const itensDoMenu = [];
+  for (const g of ["Tesouraria do dia a dia", "Contas e bancos", "Relatórios"]) {
+    await abrirGrupo(s.page, g);
+    itensDoMenu.push(...await s.page.evaluate(() => [...document.querySelectorAll('nav.menu-mod[aria-label="Menu de Finanças"] li button')].map((x) => x.textContent.replace(/\s+/g, " ").trim())));
+  }
+  const unicos = [...new Set(itensDoMenu)];
+  ok(JSON.stringify(unicos) === JSON.stringify(["Resumo da tesouraria", "Fechamento do mês", "Saldos de abertura", "Resumo dos relatórios", "Visão geral", "Situação do tesouro", "Demonstrações", "Relatório do mês"]),
+    "conselho: o menu do desenho (a tesouraria 2, Contas e bancos só os saldos de abertura, os relatórios 5)", unicos);
+  ok((await s.page.evaluate(() => document.body.innerText)).includes("Conselho Fiscal · a Igreja toda"), "conselho: o módulo diz \"Conselho Fiscal · a Igreja toda\"");
+  t = await textoTela(s.page);
+  ok(t.includes("Saldos de abertura conferir com o comprovante e confirmar · terça, 05/01/2027, 19h00 2 para conferir"), "conselho: o módulo abre nos saldos de abertura, com \"2 para conferir\"", t.slice(0, 200));
+  ok((await s.page.evaluate(() => document.querySelector('#financeiroRaiz [aria-current="step"]')?.innerText.replace(/\s+/g, " ").trim())) === "2 O Conselho Fiscal confere e confirma, pela maioria",
+    "conselho: os passos no 2º");
+  l = await lista(s.page, "Para conferir");
+  ok(l === "Para conferir 2 saldos Convenção fundo convencional · lançado em 04/01 Ana confirmou · falta você − R$ 2.150,00 Vila Nova congregação · lançado hoje, 10h05 ninguém conferiu ainda R$ 2.450,00",
+    "conselho: o que espera (o tipo, quando foi lançado, quem conferiu)", l);
+  l = await lista(s.page, "Já valem");
+  ok(l === "Já valem confirmados Tesouro Geral extrato-cora-31-12-2026.pdf confirmado em 04/01 (2 de 3) R$ 48.320,00", "conselho: o que já vale", l);
+  let ca = await cartao(s.page);
+  ok(ca.startsWith("Convenção 1 de 3 · vale com 2 Saldo em 31/12/2026 − R$ 2.150,00 negativo: em 2026, a Convenção pagou mais do que recebeu planilha-fechamento-2026-convencao.pdf PDF Abrir o comprovante")
+    && ca.includes("Ana Lúcia Ramos conselheiro confirmou · 05/01 PM Paulo Mendes (você) conselheiro falta o seu voto SL Sérgio Lopes conselheiro ainda não conferiu")
+    && ca.endsWith("Confere: confirmo Não confere: devolver"), "conselho: o cartão da Convenção (o valor, o sinal, o comprovante, os votos e os botões)", ca);
+  ok((await textoTela(s.page)).includes("Vale quando a maioria do Conselho Fiscal confirmar (2 de 3), como no fechamento do mês."), "conselho: a ajuda da maioria");
+  let n0 = pedidos(s.api, `${P}/comprovante`).length;
+  await clicarTexto(s.page, "Abrir o comprovante");
+  const cp = await esperarPedido(s.api, `${P}/comprovante`, "GET", n0);
+  ok(cp && cp.busca.id === "2", "conselho: abrir o comprovante pede o endereço do da Convenção", cp && cp.busca);
+  // Vila Nova no cartão
+  await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz .lin-conf")].find((x) => x.textContent.includes("Vila Nova")); if (b) b.click(); });
+  await calmo(s.page);
+  ca = await cartao(s.page);
+  ok(ca.startsWith("Vila Nova 0 de 3 · vale com 2 Saldo em 31/12/2026 R$ 2.450,00 positivo: o Vila Nova tinha este valor em 31/12/2026") || ca.startsWith("Vila Nova 0 de 3 · vale com 2 Saldo em 31/12/2026 R$ 2.450,00 positivo:"),
+    "conselho: clicar em Vila Nova troca o cartão", ca.slice(0, 200));
+  // devolver: sem o motivo, a recusa na tela; com o motivo, o voto
+  await clicarTexto(s.page, "Não confere: devolver");
+  await clicarTexto(s.page, "Devolver à Tesouraria Geral");
+  ok((await cartao(s.page)).includes("Diga o motivo para devolver à Tesouraria Geral.") && !posts(s, "votar").length, "conselho: devolver sem o motivo: a recusa na tela e nada ao servidor");
+  await s.page.type("#financeiroRaiz textarea", "A planilha é de 2025, não de 2026.");
+  n0 = pedidos(s.api, P).length;
+  await clicarTexto(s.page, "Devolver à Tesouraria Geral");
+  let voto = await esperarPedido(s.api, `${P}/votar`, "POST", 0);
+  await esperarPedido(s.api, P, "GET", n0);
+  await calmo(s.page);
+  ok(voto && voto.corpo.id === 3 && voto.corpo.voto === "DEVOLVE" && voto.corpo.motivo === "A planilha é de 2025, não de 2026.", "conselho: devolver manda {id, voto: DEVOLVE, motivo}", voto && voto.corpo);
+  ok((await lista(s.page, "Para conferir")).startsWith("Para conferir 1 saldo Convenção") && (await cartao(s.page)).startsWith("Convenção"), "conselho: o devolvido sai da lista; o cartão volta à Convenção");
+  // confirmar a Convenção: vale (2 de 3) e vai para "Já valem"
+  n0 = pedidos(s.api, P).length;
+  await clicarTexto(s.page, "Confere: confirmo");
+  voto = await esperarPedido(s.api, `${P}/votar`, "POST", 1);
+  await esperarPedido(s.api, P, "GET", n0);
+  await calmo(s.page);
+  ok(voto && voto.corpo.id === 2 && voto.corpo.voto === "CONFIRMA" && !("motivo" in voto.corpo), "conselho: confirmar manda {id, voto: CONFIRMA}, sem motivo", voto && voto.corpo);
+  t = await textoTela(s.page);
+  ok((await lista(s.page, "Já valem")).includes("Convenção") && t.includes("Nada para conferir agora.") && t.includes("Nenhum saldo espera o Conselho Fiscal agora.") && !t.includes("para conferir Para"),
+    "conselho: a Convenção vale; nada mais para conferir", t.slice(0, 700));
+  await fechar(s, "aberturas conselho (notebook)");
+
+  // ================= o Conselho Fiscal (celular): o cartão do próximo voto =================
+  s = await abrir("conselho", "celular", { agora: AGORA_ABERTURAS.conselho });
+  await esperarPedido(s.api, P, "GET", 0);
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(t.startsWith("Convenção 1 de 3 · vale com 2 Saldo em 31/12/2026 − R$ 2.150,00") && !t.includes("Para conferir") && t.endsWith("Confere: confirmo Não confere: devolver"),
+    "conselho celular: o cartão do próximo voto, sem as listas (o desenho)", t.slice(0, 200));
+  n0 = pedidos(s.api, P).length;
+  await clicarTexto(s.page, "Confere: confirmo");
+  await esperarPedido(s.api, P, "GET", n0);
+  await calmo(s.page);
+  ok((await textoTela(s.page)).startsWith("Vila Nova 0 de 3"), "conselho celular: depois do voto, o próximo (Vila Nova)");
+  n0 = pedidos(s.api, P).length;
+  await clicarTexto(s.page, "Confere: confirmo");
+  await esperarPedido(s.api, P, "GET", n0);
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(t.startsWith("Para conferir 1 saldo Vila Nova") && t.includes("Já valem"), "conselho celular: sem voto a dar, as listas", t.slice(0, 200));
+  await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz .lin-conf")].find((x) => x.textContent.includes("Vila Nova")); if (b) b.click(); });
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(t.startsWith("Vila Nova 1 de 3") && t.includes("Você já conferiu este saldo.") && (await s.page.evaluate(() => !document.getElementById("btnVoltarCelular").hidden)),
+    "conselho celular: tocar abre o cartão (já conferido), com o voltar", t.slice(0, 300));
+  await fechar(s, "aberturas conselho (celular)");
+
+  // ================= a área acompanha =================
+  s = await abrir("area", "notebook", { agora: AGORA_ABERTURAS.area });
+  await irMenu(s);
+  t = await textoTela(s.page);
+  ok(t.includes("Saldos de abertura: Área 2 as congregações começam no sistema aos poucos · a área acompanha · terça, 12/01/2027") && /Vendo As 12 da Área 2 Trocar/.test(t),
+    "área: o título com a área, a linha de baixo e o seletor", t.slice(0, 260));
+  ok(t.includes("Já começaram no sistema 3 de 12 com o saldo de abertura lançado No Conselho Fiscal 1 Jardim das Oliveiras: falta 1 voto Ainda não começaram 9 sem o saldo de abertura"),
+    "área: os 3 números", t.slice(150, 600));
+  ok(t.includes("Congregação No sistema Saldo de abertura Situação Monte Sião começou em 05/01 − R$ 380,00 Vale Vila Nova começou em 05/01 R$ 2.450,00 Vale Jardim das Oliveiras começou em 11/01 R$ 1.720,00 Conselho Fiscal: 1 de 3 Bela Vista ainda sem data — Ainda não começou Boa Esperança ainda sem data — Ainda não começou Cidade Jardim ainda sem data — Ainda não começou + 6 congregações da Área 2 que ainda não começaram"),
+    "área: a tabela (as que começaram e 3 que não) e o resto numa linha", t.slice(400, 1300));
+  ok(t.endsWith("A área acompanha. Quem lança o saldo de abertura é a Tesouraria Geral, com o comprovante; o Conselho Fiscal confere e confirma. O negativo, como o de Monte Sião, fica em vermelho."),
+    "área: a ajuda", t.slice(-250));
+  await s.page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button.troca"); if (b) b.click(); });
+  await calmo(s.page);
+  await s.page.keyboard.type("Jardim das");
+  await calmo(s.page);
+  await s.page.keyboard.press("Enter");
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(/Vendo Jardim das Oliveiras Trocar/.test(t) && t.includes("Situação Jardim das Oliveiras começou em 11/01 R$ 1.720,00 Conselho Fiscal: 1 de 3 A área acompanha."), "área: o seletor mostra só a escolhida", t.slice(0, 900));
+  await fechar(s, "aberturas área (notebook)");
+
+  s = await abrir("area", "celular", { agora: AGORA_ABERTURAS.area });
+  await irMenu(s);
+  t = await textoTela(s.page);
+  ok(t.startsWith("começaram 3 de 12 no Conselho Fiscal 1 Monte Sião começou em 05/01 · Vale − R$ 380,00 Vila Nova começou em 05/01 · Vale R$ 2.450,00 Jardim das Oliveiras começou em 11/01 · Conselho Fiscal: 1 de 3 R$ 1.720,00 Bela Vista ainda sem data · Ainda não começou"),
+    "área celular: os 2 números e a lista", t.slice(0, 400));
+  await fechar(s, "aberturas área (celular)");
+
+  // ---- o nome e o arquivo com HTML (a tela escapa) ----
+  s = await abrir("area", "notebook", { agora: AGORA_ABERTURAS.area, ataque: true });
+  await irMenu(s);
+  ok((await textoTela(s.page)).includes('Bela <img src=x onerror="__xss(1)">'), "área: o nome com HTML aparece como texto");
+  await fechar(s, "aberturas área com HTML (notebook)");
+  s = await abrir("conselho", "notebook", { agora: AGORA_ABERTURAS.conselho, ataque: true });
+  await esperarPedido(s.api, P, "GET", 0);
+  await calmo(s.page);
+  ok((await cartao(s.page)).includes('planilha <img src=x onerror="__xss(1)">.pdf'), "conselho: o arquivo com HTML aparece como texto");
+  await fechar(s, "aberturas conselho com HTML (notebook)");
+
+  // ---- a falha do servidor ----
+  s = await abrir("geral", "notebook", { agora: AGORA_ABERTURAS.geral, aberturasFalha: true });
+  await irMenu(s);
+  ok((await textoTela(s.page)).includes("Falha simulada."), "geral: a falha do servidor aparece na tela");
+  await fechar(s, "aberturas com falha (notebook)");
+
+  // ---- quem vê o item: a congregação não; a tesoureira que também é do Conselho Fiscal, sim ----
+  s = await abrir("local", "notebook", { agora: AGORA_ABERTURAS.geral });
+  await abrirGrupo(s.page);
+  ok(!(await temItem(s.page, "Saldos de abertura")) && (await temItem(s.page, "Saldo na Geral")), "local: sem os saldos de abertura (é da Geral, do Conselho Fiscal e da área)");
+  await fechar(s, "aberturas local (notebook)");
+  s = await abrir("localConselho", "notebook", { agora: AGORA_ABERTURAS.conselho });
+  await abrirGrupo(s.page);
+  ok((await temItem(s.page, "Saldos de abertura")) && (await temItem(s.page, "Saldo na Geral")) && (await temItem(s.page, "Lançamentos")), "a tesoureira do Conselho Fiscal: o menu da congregação e os saldos de abertura");
+  await irMenu(s);
+  ok((await textoTela(s.page)).includes("2 para conferir"), "a tesoureira do Conselho Fiscal: confere (o servidor manda a tela do Conselho)");
+  await fechar(s, "aberturas local do Conselho Fiscal (notebook)");
+  fs.rmSync(pasta, { recursive: true, force: true });
+};

@@ -106,22 +106,27 @@ async function painelArea(pool, usuario) {
   let linhas = [];
   if (cond !== "") {
     const r = await pedido.query(`
-      SELECT cg.CongregacaoId, cg.Nome AS Congregacao, cc.CentroCustoId, cc.Codigo, cc.Nome, cc.Tipo, ${COLUNAS_DO_SALDO}
-      FROM Congregacoes cg LEFT JOIN FinCentrosCusto cc ON cc.CongregacaoId = cg.CongregacaoId AND cc.Tipo = 'CONGREGACAO'
+      SELECT cg.CongregacaoId, cg.Nome AS Congregacao, ar.Nome AS Area, cc.CentroCustoId, cc.Codigo, cc.Nome, cc.Tipo, ${COLUNAS_DO_SALDO}
+      FROM Congregacoes cg LEFT JOIN Areas ar ON ar.AreaId = cg.AreaId
+      LEFT JOIN FinCentrosCusto cc ON cc.CongregacaoId = cg.CongregacaoId AND cc.Tipo = 'CONGREGACAO'
       ${SALDO_DO_CENTRO}
       WHERE cg.Ativa = 1 ${cond ? "AND " + cond : ""}`);
     linhas = r.recordset.map((x) => {
       const s = saldoDaLinha(x);
       return { id: Number(x.CongregacaoId), nome: x.Congregacao, noSistema: regra.noSistemaTexto(s), valor: s && s.situacao !== "DEVOLVIDO" ? s.valor : null,
         situacao: s ? s.situacao : null, confirmacoes: s ? s.confirmacoes : 0, etiqueta: s ? s.etiqueta : regra.situacaoTexto(null).etiqueta,
-        tom: s ? s.tom : regra.situacaoTexto(null).tom, lancadoEm: s ? s.lancadoEm : null };
+        tom: s ? s.tom : regra.situacaoTexto(null).tom, lancadoEm: s ? s.lancadoEm : null, area: x.Area || "Sem área" };
     });
   }
   // quem começou primeiro, em cima; depois as que ainda não começaram, pelo nome
   const comecou = (x) => x.situacao === "VALE" || x.situacao === "CONSELHO";
   linhas.sort((a, b) => (comecou(a) !== comecou(b) ? (comecou(a) ? -1 : 1)
     : comecou(a) && a.lancadoEm !== b.lancadoEm ? (a.lancadoEm < b.lancadoEm ? -1 : 1) : a.nome.localeCompare(b.nome, "pt-BR")));
-  return { sucesso: true, nivel: "area", hoje: hojeBrasilia(), saldoEm: regra.SALDO_EM, numeros: regra.numerosDaArea(linhas), lista: linhas };
+  // a área no título ("Saldos de abertura: Área 2") e as congregações no seletor "Vendo · Trocar"
+  const areas = [...new Set(linhas.map((x) => x.area))];
+  const congregacoes = linhas.map((x) => ({ id: x.id, nome: x.nome, area: x.area }));
+  return { sucesso: true, nivel: "area", hoje: hojeBrasilia(), saldoEm: regra.SALDO_EM, area: areas.length === 1 ? areas[0] : null, numeros: regra.numerosDaArea(linhas),
+    lista: linhas.map(({ area: _a, ...x }) => x), congregacoes };
 }
 
 /** os centros de custo e quais já têm saldo (o que espera ou o que vale), para conferir o lançamento */

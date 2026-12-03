@@ -142,7 +142,7 @@ function recusaDoTempo(nome, sexo, dataAdmissao, tempo) {
   const ela = sexo === "F";
   const primeiro = String(nome || "").trim().split(/\s+/)[0];
   return `Ainda não pode. ${ela ? "A" : "O"} ${primeiro} é membro desde ${dataBr(dataAdmissao)} (${tempo.dias} dias). O cargo pede ${DIAS_DE_MEMBRO_PARA_O_CARGO} dias `
-    + `de membro, contados da admissão: ${ela ? "ela" : "ele"} pode ser ${ela ? "posta" : "posto"} a partir de ${dataBr(tempo.podeAPartirDe)}.`;
+    + `de membro (desde a admissão): ${ela ? "ela" : "ele"} pode ser ${ela ? "posta" : "posto"} a partir de ${dataBr(tempo.podeAPartirDe)}.`;
 }
 
 // ---------- PÔR NO CARGO (r32-posse: "Preencher o cargo" e "Pôr o dirigente") ----------

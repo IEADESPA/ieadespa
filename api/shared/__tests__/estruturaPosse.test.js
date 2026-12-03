@@ -157,7 +157,7 @@ describe("o tempo de membro para o cargo (r35-perfis, recusa: 90 dias de membro,
 describe("a recusa dos 90 dias, com o nome e a data em que poderá (a mesma frase na busca e no Dar a posse)", () => {
   test("ela e ele", () => {
     const t = e.tempoDeMembro("2026-11-15", "2027-02-01");
-    expect(e.recusaDoTempo("Ana Clara Souza", "F", "2026-11-15", t)).toBe("Ainda não pode. A Ana é membro desde 15/11/2026 (78 dias). O cargo pede 90 dias de membro, contados da admissão: ela pode ser posta a partir de 13/02/2027.");
+    expect(e.recusaDoTempo("Ana Clara Souza", "F", "2026-11-15", t)).toBe("Ainda não pode. A Ana é membro desde 15/11/2026 (78 dias). O cargo pede 90 dias de membro (desde a admissão): ela pode ser posta a partir de 13/02/2027.");
     expect(e.recusaDoTempo("Davi Moreira", "M", "2026-11-15", t)).toMatch(/^Ainda não pode\. O Davi é membro .* ele pode ser posto a partir de 13\/02\/2027\.$/);
   });
   test("quem pode: nada", () => {

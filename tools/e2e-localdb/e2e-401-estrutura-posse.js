@@ -172,7 +172,7 @@ async function principal() {
   ok(r.body.lista[0] && r.body.lista[0].podeAPartirDe === null && r.body.lista[0].diasDeMembro === 90, "no 90º dia, pode", r.body.lista[0]);
   r = await POR("local", pedido(K.vice, 1, "CONGREGACAO", vn, 995020));
   const br = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-  ok(r.status === 409 && r.body.mensagem === `Ainda não pode. A Ana é membro desde ${br(diasAtras(78))} (78 dias). O cargo pede 90 dias de membro, contados da admissão: ela pode ser posta a partir de ${br(diasAtras(-12))}.`,
+  ok(r.status === 409 && r.body.mensagem === `Ainda não pode. A Ana é membro desde ${br(diasAtras(78))} (78 dias). O cargo pede 90 dias de membro (desde a admissão): ela pode ser posta a partir de ${br(diasAtras(-12))}.`,
     "pôr quem tem 78 dias: 409, com a data em que poderá", r.body);
   ok((await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE MembroId = 995020")) === 0, "nada gravado");
 

@@ -645,7 +645,7 @@ function desenharMeuPerfilCasca(jaCarregado) {
     </section>
     <section class="perfil-cartao" data-qual="seguranca" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("seguranca")}"><h2>${iconeSvg("chave", 20)}Segurança</h2><p class="perfil-resumo-cel">chave do aparelho e senha</p>
       ${lideranca ? linhaPerfil("Chave deste aparelho", chaves === null ? esperando : chaves ? `<span class="chip-casca chip-emdia">Ativa</span> entra com a digital ou o rosto` : "nenhuma ainda", linkPerfil("seguranca", chaves ? "Ver" : "Cadastrar")) : ""}
-      ${linhaPerfil("Senha", "••••••••", linkPerfil("dados", "Trocar"))}
+      ${linhaPerfil("Senha", "••••••••", linkPerfil("seguranca", "Trocar"))}
       ${lideranca ? linhaPerfil("Chaves cadastradas", chaves === null ? esperando : String(chaves), linkPerfil("seguranca", "Ver")) : ""}
     </section>
     <section class="perfil-cartao" data-qual="aparelhos" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("aparelhos")}"><h2>${iconeSvg("notebook", 20)}Aparelhos de confiança</h2><p class="perfil-resumo-cel">onde a sua sessão está aberta</p>${aparelhos}

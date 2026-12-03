@@ -682,30 +682,6 @@
              pedido explícito: mais submenus de autoatendimento). -->
         <div id="subMeupainelDados" class="sub-aba-secretaria" style="display:none;">
 
-          <!-- Trocar a minha senha (login novo): a mesma senha para tudo, de qualquer pessoa que entrou -->
-          <div id="cxTrocarSenha">
-            <h3>🔑 Trocar a minha senha</h3>
-            <p class="subtitle">É a senha que você usa com a matrícula para entrar. Trocar encerra as outras sessões e os outros aparelhos lembrados.</p>
-            <form id="formTrocarSenha" data-on-submit="trocarMinhaSenha" data-prevent="submit" method="post" action="#">
-              <input type="text" id="trocarSenhaMatricula" name="username" class="campo-so-gerenciador" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
-              <div class="input-group">
-                <label for="senhaAtualPessoal">Senha atual</label>
-                <input type="password" id="senhaAtualPessoal" maxlength="200" autocomplete="current-password" />
-              </div>
-              <div class="input-group">
-                <label for="novaSenhaPessoal">Nova senha</label>
-                <input type="password" id="novaSenhaPessoal" maxlength="200" autocomplete="new-password" />
-              </div>
-              <div class="input-group">
-                <label for="novaSenhaRepetirPessoal">Repita a nova senha</label>
-                <input type="password" id="novaSenhaRepetirPessoal" maxlength="200" autocomplete="new-password" />
-              </div>
-              <button class="btn-confirmar" type="submit">Salvar a nova senha</button>
-            </form>
-            <p id="resultadoTrocaSenha" role="status" aria-live="polite"></p>
-            <hr />
-          </div>
-
           <h3>✏️ Atualizar meus dados</h3>
           <p class="subtitle">Dados que você pode corrigir sozinho, sem precisar da Secretaria — baixo risco,
             ninguém mais sabe isso melhor do que você.</p>
@@ -1603,6 +1579,30 @@
 
         <!-- SUB-ABA: SEGURANÇA (vB.9 — trilha de sessão + delegação temporária) -->
         <div id="subMeupainelSeguranca" class="sub-aba-secretaria" style="display:none;">
+          <!-- Trocar a minha senha (login novo, no lugar do plano aprovado: Meu Perfil → Segurança): a mesma senha para tudo, de qualquer pessoa que entrou -->
+          <div id="cxTrocarSenha">
+            <h3>🔑 Trocar a minha senha</h3>
+            <p class="subtitle">É a senha que você usa com a matrícula para entrar. Trocar encerra as outras sessões e os outros aparelhos lembrados.</p>
+            <form id="formTrocarSenha" data-on-submit="trocarMinhaSenha" data-prevent="submit" method="post" action="#">
+              <input type="text" id="trocarSenhaMatricula" name="username" class="campo-so-gerenciador" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
+              <div class="input-group">
+                <label for="senhaAtualPessoal">Senha atual</label>
+                <input type="password" id="senhaAtualPessoal" maxlength="200" autocomplete="current-password" />
+              </div>
+              <div class="input-group">
+                <label for="novaSenhaPessoal">Nova senha</label>
+                <input type="password" id="novaSenhaPessoal" maxlength="200" autocomplete="new-password" />
+              </div>
+              <div class="input-group">
+                <label for="novaSenhaRepetirPessoal">Repita a nova senha</label>
+                <input type="password" id="novaSenhaRepetirPessoal" maxlength="200" autocomplete="new-password" />
+              </div>
+              <button class="btn-confirmar" type="submit">Salvar a nova senha</button>
+            </form>
+            <p id="resultadoTrocaSenha" role="status" aria-live="polite"></p>
+            <hr />
+          </div>
+
           <h3>💻 Minhas Sessões</h3>
           <p class="subtitle">Aparelhos onde você entrou, e os que ficaram lembrados. "Encerrar" derruba aquela sessão de verdade (e esquece o aparelho):
             se estiver aberta em outro aparelho, ele sai em poucos segundos. Trocar a senha também encerra as outras sessões.</p>

@@ -231,3 +231,32 @@ export interface AceiteFeito {
   readonly aparelho: string;
   readonly resumoCurto: string;
 }
+
+/** os grupos das pílulas de r34-area */
+export type GrupoTermo = "AREA" | "DIRIGENTE" | "LOCAL" | "OUTRAS";
+/** uma linha de "Termos de posse" (r34-area): o PDF, só de quem a pessoa pôs no cargo (ou o Presidente e o Secretário Geral) */
+export interface TermoDaLista extends ResumoTermo {
+  readonly grupo: GrupoTermo;
+  readonly pdf: boolean;
+}
+/** GET /termos-posse/lista: os termos do alcance de quem vê */
+export interface TermosDoNivel {
+  readonly hoje: string;
+  readonly nivel: Nivel;
+  readonly ano: number;
+  readonly lugar: string;
+  readonly numeros: { readonly termos: number; readonly completos: number; readonly faltaGeral: number; readonly esperandoPessoa: number };
+  readonly lista: readonly TermoDaLista[];
+}
+/** GET /termos-posse/termo/{id}: o termo aberto; o texto e as folhas (r34-termo), só para quem baixa o PDF */
+export interface TermoAberto extends ResumoTermo, Partial<PartesTermo> {
+  readonly modelo: string;
+  readonly pdf: boolean;
+  readonly cabecalho?: string;
+  readonly emitidoEm?: string;
+  readonly qrSvg?: string;
+  /** "termo-2027-debora-lima.pdf" */
+  readonly arquivo?: string;
+  /** a secretaria que não baixa o PDF lê as três partes sem a qualificação (o CPF e o endereço) */
+  readonly semQualificacao?: boolean;
+}

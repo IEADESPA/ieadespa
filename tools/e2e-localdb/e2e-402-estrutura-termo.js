@@ -215,9 +215,15 @@ async function principal() {
   ok(porId(r.body.lista, tDebora).pdf === false && porId(r.body.lista, tAbel).pdf === true, "a área: o PDF só de quem o pastor pôs no cargo (o dirigente), não o da secretária");
   ok(porId(r.body.lista, tDebora).falta === "faltam o Presidente e o Sec. Geral" && porId(r.body.lista, tDavi).falta === "falta a pessoa aceitar", "o que falta em cada um");
   r = await T(TOKENS.pastor, "GET", "termo", tDebora);
-  ok(r.status === 200 && r.body.termo.feitas === 2 && r.body.termo.pdf === false && !r.body.termo.parte1, "a área abre o termo da secretária: a situação, sem o texto");
+  ok(r.status === 200 && r.body.termo.feitas === 2 && r.body.termo.pdf === false && r.body.termo.semQualificacao === true
+    && r.body.termo.parte1.every(([tit]) => tit !== "QUALIFICAÇÃO:") && !JSON.stringify(r.body).includes("982.247") && !JSON.stringify(r.body).includes("residente em"),
+    "a área abre o termo da secretária: a situação e as três partes SEM a qualificação (sem CPF nem endereço)");
+  ok(!r.body.termo.qrSvg && !r.body.termo.cabecalho, "a área não recebe as folhas do termo (o QR e a linha de cima, r34-termo)");
   r = await T(TOKENS.local, "GET", "termo", tDebora);
   ok(r.status === 200 && r.body.termo.parte1[0][1].includes("***.982.247-**") && !JSON.stringify(r.body).includes("529.982.247-25"), "quem pôs no cargo vê o CPF mascarado");
+  ok(/^<svg/.test(r.body.termo.qrSvg || "") && /^Congregação .* · mandato \d{2}\/\d{2}\/\d{4} a /.test(r.body.termo.cabecalho || ""), "quem pôs no cargo recebe as folhas na tela: o QR e a linha de cima", r.body.termo.cabecalho);
+  const tipos = new Set((await T(TOKENS.local, "GET", "lista")).body.lista.map((x) => x.grupo));
+  ok([...tipos].every((g) => ["AREA", "DIRIGENTE", "LOCAL", "OUTRAS"].includes(g)), "os grupos das pílulas", JSON.stringify([...tipos]));
   r = await T(TOKENS.localMS, "GET", "termo", tDebora);
   ok(r.status === 404, "a secretaria de outra congregação: 404", r.status);
 

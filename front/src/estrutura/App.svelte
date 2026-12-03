@@ -11,12 +11,15 @@
   import FichaArea from "./telas/FichaArea.svelte";
   import PreencherCargo from "./telas/PreencherCargo.svelte";
   import Painel from "./telas/Painel.svelte";
+  import Termos from "./telas/Termos.svelte";
+  import TermoPdf from "./telas/TermoPdf.svelte";
+  import Balcao from "./telas/Balcao.svelte";
 
   void lerInicio();
 
   // o nome que a tela de dentro avisa (a congregação ou a área), para o caminho do topo
   let nomeDaTela = $state("");
-  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher">, string> = {
+  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao">, string> = {
     painel: "Painel da estrutura", cultos: "Cultos e pontos", mapa: "Mapa", diretoria: "Diretoria e cargos", acessos: "Acessos dos cargos",
     termos: "Termos de posse", assinar: "Termos para assinar", agenda: "Agenda padrão", modelos: "Modelos do termo", perfis: "Perfis de acesso",
     bairros: "Bairros da cidade", areas: "Áreas e números"
@@ -46,6 +49,17 @@
       titulo = r.alvo.lugarTipo === "CONGREGACAO" && r.alvo.rotulo === "Dirigente" ? "Pôr o dirigente" : "Preencher o cargo";
       if (r.alvo.lugarTipo !== "GLOBAL") partes.push({ rotulo: r.alvo.lugarNome, ir: () => voltar() });
       partes.push({ rotulo: titulo });
+    } else if (r.tela === "termos" || r.tela === "termo" || r.tela === "balcao") {
+      // r34: "Estrutura › Vila Nova › Termos de posse" (a área: "Área 2 › Termos de posse"; a Geral, sem o lugar); o PDF e o balcão por dentro
+      const lugar = nivel === "area" ? inicio.dados?.areas[0]?.nome : nivel === "local" && inicio.dados?.congregacoes.length === 1 ? inicio.dados.congregacoes[0]?.nome : undefined;
+      if (r.tela === "termo" && r.de === "assinar") partes.push({ rotulo: "Termos para assinar", ir: () => ir({ tela: "assinar" }, true) });
+      else {
+        if (lugar) partes.push({ rotulo: lugar });
+        partes.push(r.tela === "termos" ? { rotulo: "Termos de posse" } : { rotulo: "Termos de posse", ir: () => ir({ tela: "termos" }, true) });
+      }
+      if (r.tela === "termo") partes.push({ rotulo: nomeDaTela || "O termo" });
+      if (r.tela === "balcao") partes.push({ rotulo: "Aceite no balcão" });
+      titulo = r.tela === "termo" ? "Termo de posse" : r.tela === "balcao" ? "Aceite no balcão" : "Termos de posse";
     } else if (r.tela === "painel") {
       // r32-painel: "Estrutura › Painel"; no celular, a barra diz "Estrutura"
       partes.push({ rotulo: "Painel" });
@@ -76,6 +90,9 @@
         {:else if nav.rota.tela === "area"}{@const r = nav.rota}<FichaArea areaId={r.areaId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "preencher"}{@const r = nav.rota}<PreencherCargo alvo={r.alvo} celular={tela.celular} />
         {:else if nav.rota.tela === "painel"}<Painel celular={tela.celular} />
+        {:else if nav.rota.tela === "termos"}<Termos celular={tela.celular} />
+        {:else if nav.rota.tela === "termo"}{@const r = nav.rota}<TermoPdf termoId={r.termoId} celular={tela.celular} {onnome} />
+        {:else if nav.rota.tela === "balcao"}{@const r = nav.rota}<Balcao termoId={r.termoId} celular={tela.celular} />
         {:else}
           {@const rotulo = ROTULOS[nav.rota.tela]}
           <div class="pilha">

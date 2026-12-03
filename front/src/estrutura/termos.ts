@@ -24,15 +24,35 @@ export function depoisDoAceite(falta: string): string {
   return "assinam o Presidente e o Secretário Geral";
 }
 
-/** baixa o PDF do termo (só os quatro podem: o servidor confere). Devolve "" ou a mensagem de erro para a tela. */
-export async function baixarPdf(termoId: number): Promise<string> {
+/** o PDF do termo pelo fetch da casca (só os quatro podem: o servidor confere): o arquivo, ou a mensagem de erro para a tela */
+async function lerPdf(termoId: number): Promise<{ readonly blob: Blob; readonly nome: string } | string> {
   const p = ponte();
   let res: Response;
   try { res = await p.pedir(`${p.apiBase}/termos-posse/pdf/${termoId}`); } catch { return "Não deu para baixar o PDF agora. Confira a internet e tente de novo."; }
   if (!res.ok) return res.status === 404 ? "Este PDF não está disponível para você." : "Não deu para baixar o PDF agora. Tente de novo.";
   // o nome do arquivo vem do servidor ("termo-2027-debora-lima.pdf"); só letras, números e hífens
   const nome = /filename="([a-z0-9-]+\.pdf)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? `termo-de-posse-${termoId}.pdf`;
-  const url = URL.createObjectURL(await res.blob());
+  return { blob: await res.blob(), nome };
+}
+
+/** "Imprimir": abre o PDF numa aba nova (a janela abre no clique, antes do pedido, para o navegador não bloquear); lá se imprime */
+export async function imprimirPdf(termoId: number): Promise<string> {
+  const janela = window.open("", "_blank");
+  const r = await lerPdf(termoId);
+  if (typeof r === "string") { janela?.close(); return r; }
+  const url = URL.createObjectURL(r.blob);
+  if (janela) janela.location.href = url;
+  else return "O navegador bloqueou a aba nova. Use \"Baixar\" e imprima o arquivo.";
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return "";
+}
+
+/** baixa o PDF do termo. Devolve "" ou a mensagem de erro para a tela. */
+export async function baixarPdf(termoId: number): Promise<string> {
+  const r = await lerPdf(termoId);
+  if (typeof r === "string") return r;
+  const nome = r.nome;
+  const url = URL.createObjectURL(r.blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = nome;

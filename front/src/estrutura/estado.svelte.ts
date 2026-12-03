@@ -15,6 +15,10 @@ export type Rota =
   | { readonly tela: "diretoria" }
   | { readonly tela: "acessos" }
   | { readonly tela: "termos" }
+  /** o termo em PDF, as duas folhas (r34-termo): só por dentro (a lista dos termos ou a do lote) */
+  | { readonly tela: "termo"; readonly termoId: number; readonly de: "termos" | "assinar" }
+  /** o aceite no balcão (r34-balcao, r35AsBalcao só com a senha): só por dentro; o termo já escolhido, ou null para escolher */
+  | { readonly tela: "balcao"; readonly termoId: number | null }
   | { readonly tela: "assinar" }
   | { readonly tela: "agenda" }
   | { readonly tela: "modelos" }
@@ -41,7 +45,7 @@ export function lerRota(x: unknown): Rota | null {
 
 /** a qual item do menu cada tela pertence (o item marcado) */
 export function itemDoMenu(r: Rota): ChaveMenu {
-  return r.tela === "area" ? "ficha" : r.tela === "preencher" ? "diretoria" : r.tela;
+  return r.tela === "area" ? "ficha" : r.tela === "preencher" ? "diretoria" : r.tela === "termo" ? r.de : r.tela === "balcao" ? "termos" : r.tela;
 }
 
 export const nav = $state<{ rota: Rota; pilha: Rota[] }>({ rota: { tela: "painel" }, pilha: [] });

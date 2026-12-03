@@ -21,7 +21,9 @@
     { nome: "Diretoria", icone: "maleta", itens: [
       { chave: "diretoria" as ChaveMenu, rotulo: "Diretoria e cargos", icone: "maleta" },
       { chave: "acessos" as ChaveMenu, rotulo: "Acessos dos cargos", icone: "chave" },
-      { chave: "termos" as ChaveMenu, rotulo: "Termos de posse", icone: "doc" }
+      { chave: "termos" as ChaveMenu, rotulo: "Termos de posse", icone: "doc" },
+      // r34Grupos: só o Presidente e o Secretário Geral (o mandato vigente; o servidor confere de novo)
+      ...(inicio.dados?.assinante ? [{ chave: "assinar" as ChaveMenu, rotulo: "Termos para assinar", icone: "chave" }] : [])
     ] },
     ...(nivel === "geral" ? [{ nome: "Só a Geral", icone: "escudo", itens: [
       { chave: "agenda" as ChaveMenu, rotulo: "Agenda padrão", icone: "calendario" },

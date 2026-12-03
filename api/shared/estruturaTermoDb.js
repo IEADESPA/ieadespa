@@ -15,6 +15,7 @@ const est = require("./estrutura");
 const { lugaresDoNivel } = require("./estruturaDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
+const { gerarMatriz, matrizParaSvg } = require("./certificadoQr");
 
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const quandoIso = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
@@ -206,7 +207,8 @@ async function aceitarNoBalcao(pool, visao, termoId, senha, aparelho, hoje) {
 }
 
 // ---------- a secretaria: os termos do alcance (r34-area; o mesmo para o local e a Geral) ----------
-const GRUPO = (t) => (t.lugar.tipo === "AREA" ? "AREA" : t.modeloChave === "DIRIGENTE" ? "DIRIGENTE" : "LOCAL");
+// os grupos das pílulas de r34-area: a diretoria da área, os dirigentes, as diretorias locais e as outras funções com acesso (EBD, departamentos)
+const GRUPO = (t) => (t.lugar.tipo === "AREA" ? "AREA" : t.modeloChave === "DIRIGENTE" ? "DIRIGENTE" : t.modeloChave === "OUTRAS" ? "OUTRAS" : "LOCAL");
 async function listaDoNivel(pool, visao, hoje, anoPedido) {
   const { nivel, congs, areas } = await lugaresDoNivel(pool, visao);
   const ano = anoPedido || anoDe(hoje);
@@ -224,7 +226,7 @@ async function listaDoNivel(pool, visao, hoje, anoPedido) {
   const eu = { membroId: visao.membroId, papeis };
   const termos = r.recordset.map(mapear);
   // a ordem: primeiro a diretoria da área, depois os dirigentes, depois as diretorias locais; dentro, pelo número da congregação e pelo cargo
-  const pesoGrupo = { AREA: 0, DIRIGENTE: 1, LOCAL: 2 };
+  const pesoGrupo = { AREA: 0, DIRIGENTE: 1, LOCAL: 2, OUTRAS: 3 };
   termos.sort((a, b) => pesoGrupo[GRUPO(a)] - pesoGrupo[GRUPO(b)] || (a.congNumero ?? 9999) - (b.congNumero ?? 9999)
     || String(a.lugar.nome).localeCompare(String(b.lugar.nome), "pt-BR", { numeric: true }) || a.termoId - b.termoId);
   const lista = termos.map((t) => ({ ...resumoDoTermo(t), grupo: GRUPO(t), pdf: regras.podeBaixarPdf(t, eu) }));
@@ -239,7 +241,8 @@ async function listaDoNivel(pool, visao, hoje, anoPedido) {
   return { nivel, ano, lugar: titulo, numeros, lista };
 }
 
-// Um termo aberto da lista (o "Abrir" da secretaria, do Presidente e do Secretário Geral): a situação e as assinaturas; o texto, só para os quatro do PDF.
+// Um termo aberto da lista (o "Abrir" da secretaria, do Presidente e do Secretário Geral): a situação, as assinaturas e o texto (a qualificação, com o CPF e
+// o endereço, só para os quatro do PDF).
 async function abrir(pool, usuario, termoId, hoje) {
   const t = await lerTermo(pool, termoId);
   if (!t) return NAO_ACHOU();
@@ -252,8 +255,16 @@ async function abrir(pool, usuario, termoId, hoje) {
   }
   if (!pode) return NAO_ACHOU();
   const podePdf = regras.podeBaixarPdf(t, eu) && !!t.aceitoEm;
-  const partes = regras.podeBaixarPdf(t, eu) ? await partesDoTermo(pool, t, eu, hoje) : null;
-  return { termo: { ...resumoDoTermo(t), modelo: t.modeloChave, pdf: podePdf, ...(partes || {}) } };
+  // o texto: os quatro do PDF leem tudo; a secretaria do alcance (o aceite no balcão, r34-balcao: "as três partes, para ler junto com ela") lê as três
+  // partes SEM a qualificação (o CPF e o endereço ficam só no PDF; o resto é o modelo do cargo, igual para todos: r34-qr)
+  const inteiro = regras.podeBaixarPdf(t, eu);
+  const lidas = await partesDoTermo(pool, t, inteiro ? eu : { membroId: usuario.membroId, papeis: [] }, hoje);
+  const partes = inteiro ? lidas : { ...lidas, parte1: lidas.parte1.filter(([tit]) => tit !== "QUALIFICAÇÃO:"), semQualificacao: true };
+  // as duas folhas na tela (r34-termo), para quem baixa o PDF: a linha de cima e o QR (o mesmo do PDF)
+  // (o módulo do PDF só carrega aqui: o pdfkit não pesa na abertura das outras rotas que usam este arquivo)
+  const folhas = podePdf ? { cabecalho: cabecalhoDoTermo(t), emitidoEm: dataBr(hoje), arquivo: arquivoDoTermo(t),
+    qrSvg: matrizParaSvg(gerarMatriz(require("./pdfTermoPosse").urlDoQr(t.codigo))) } : {};
+  return { termo: { ...resumoDoTermo(t), modelo: t.modeloChave, pdf: podePdf, ...partes, ...folhas } };
 }
 
 // ---------- o Presidente e o Secretário Geral: assinar em lote (r34-pres, r34-secg, r35-pres) ----------
@@ -367,6 +378,12 @@ async function salvarModelo(pool, visao, chave, texto) {
 }
 
 // ---------- o PDF (só os quatro) ----------
+// o nome do arquivo: "termo-2027-debora-lima.pdf" (sem acento, só letras, números e hífens)
+const arquivoDoTermo = (t) => `termo-${t.ano}-${String(t.pessoaNomeSimples).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.pdf`;
+// a linha de cima das duas folhas: "Congregação Vila Nova (nº 7) · Área 2 · mandato 05/01/2027 a 31/12/2027"
+const cabecalhoDoTermo = (t) => (t.lugar.tipo === "CONGREGACAO"
+  ? `Congregação ${t.lugar.nome}${t.congNumero ? ` (nº ${t.congNumero})` : ""}${t.areaNome ? ` · ${t.areaNome}` : ""} · mandato ${mandatoTexto(t)}`
+  : `${t.lugar.nome} · mandato ${mandatoTexto(t)}`);
 async function dadosDoPdf(pool, usuario, termoId, hoje) {
   const t = await lerTermo(pool, termoId);
   if (!t) return NAO_ACHOU();
@@ -378,10 +395,7 @@ async function dadosDoPdf(pool, usuario, termoId, hoje) {
   const cpfInteiro = regras.cpfNoTermo(pessoa.Cpf, t, eu) === regras.cpfNoTermo(pessoa.Cpf, t, { membroId: t.pessoaId });
   await registrarAuditoria({ tabela: "EstruturaTermos", registroId: t.termoId, acao: "PDF_BAIXADO", usuarioId: usuario.membroId, dadosDepois: { cpfInteiro } });
   return { termo: { ...resumoDoTermo(t), resumo: t.resumo, ...partes,
-    cabecalho: t.lugar.tipo === "CONGREGACAO"
-      ? `Congregação ${t.lugar.nome}${t.congNumero ? ` (nº ${t.congNumero})` : ""}${t.areaNome ? ` · ${t.areaNome}` : ""} · mandato ${mandatoTexto(t)}`
-      : `${t.lugar.nome} · mandato ${mandatoTexto(t)}`,
-    arquivo: `termo-${t.ano}-${String(t.pessoaNomeSimples).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.pdf` } };
+    cabecalho: cabecalhoDoTermo(t), arquivo: arquivoDoTermo(t) } };
 }
 
 // ---------- a página pública do QR (r34-qr): sem CPF, sem endereço, sem o texto ----------

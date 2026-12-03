@@ -71,7 +71,8 @@ describe("auth.js — o conjunto de sessões encerradas", () => {
   test("revogarTodasAsSessoes: todas as abertas e recentes, menos a de quem mudou", async () => {
     const { pool, chamadas } = criarPoolFalso([[{ SessaoId: SID.outra }, { SessaoId: SID.delegado }]]);
     expect(await auth.revogarTodasAsSessoes(pool, sqlFalso, { exceto: SID.atual })).toBe(2);
-    expect(chamadas[0].sql).toMatch(/WHERE Encerrada = 0\s+AND CriadoEm >= DATEADD\(hour, -13/);
+    // as recentes e (login novo, #120) as lembradas, por mais antigas que sejam
+    expect(chamadas[0].sql).toMatch(/WHERE Encerrada = 0\s+AND \(CriadoEm >= DATEADD\(hour, -13, SYSUTCDATETIME\(\)\) OR LembrarAte > SYSUTCDATETIME\(\)\)/);
     expect(chamadas[0].inputs.exceto).toBe(SID.atual);
     expect(auth.getSessao(sessaoDe(1, SID.outra))).toBeNull();
     expect(auth.getSessao(sessaoDe(2, SID.delegado))).toBeNull();

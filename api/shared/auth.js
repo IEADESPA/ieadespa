@@ -69,6 +69,8 @@ const INTERVALO_RELEITURA_MS = 3000;
 const TOLERANCIA_FALHA_MS = 60000;
 const MENSAGEM_SESSAO_ENCERRADA = "Sua sessão foi encerrada. Entre novamente.";
 // Sessões que nasceram há mais que isso já expiraram (o token vive 12 h): revogar em massa só olha as mais novas — senão o histórico inteiro entraria no conjunto.
+// Login novo (issue #120, 03/12/2026): o APARELHO LEMBRADO (shared/aparelhoLembrado.js) renova o token na MESMA linha por até 30 dias sem uso; por isso
+// revogar olha também as linhas com LembrarAte no futuro, por mais antigas que sejam.
 const IDADE_MAXIMA_SESSAO_ABERTA_HORAS = 13;
 const estadoRevogacao = { revogadas: new Set(), locais: new Map(), lidaEm: 0, tentadaEm: 0, falhou: false, carregada: false, emAndamento: null };
 
@@ -162,7 +164,7 @@ async function revogarSessoesDoMembro(pool, sql, membroId, { exceto } = {}) {
       UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
       OUTPUT INSERTED.SessaoId
       WHERE MembroId = @membroId AND Encerrada = 0
-        AND CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME())
+        AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())
         AND (@exceto IS NULL OR SessaoId <> @exceto)`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
   marcarRevogadas(sids);
@@ -178,7 +180,7 @@ async function revogarTodasAsSessoes(pool, sql, { exceto } = {}) {
       UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
       OUTPUT INSERTED.SessaoId
       WHERE Encerrada = 0
-        AND CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME())
+        AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())
         AND (@exceto IS NULL OR SessaoId <> @exceto)`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
   marcarRevogadas(sids);

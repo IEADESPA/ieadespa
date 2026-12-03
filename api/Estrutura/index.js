@@ -1,5 +1,6 @@
 // Estrutura (FASE 10, módulo 3; desenho aprovado nas rodadas 32 a 35).
 // GET  /api/estrutura/inicio             -> o nível de quem vê (local, área ou Geral), o texto de "quem está vendo", as congregações e as áreas que alcança
+// GET  /api/estrutura/painel             -> o painel da estrutura (r32-painel): o que está desatualizado no nível de quem vê (shared/estruturaPainel.js)
 // GET  /api/estrutura/congregacoes/{id}  -> a ficha da congregação (r32-ficha): o número, a área, a diretoria do ano com o vago, os pontos de culto, as pessoas
 // GET  /api/estrutura/areas/{id}         -> a ficha da área: a diretoria da área e as congregações pelo número, com o dirigente, os vagos e a situação
 // GET  /api/estrutura/candidatos?cargoId=&lugarTipo=&lugarId=&busca=  -> a busca de "Quem" de "Preencher o cargo" (r32-posse)
@@ -15,7 +16,7 @@ const db = require("../shared/estruturaDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
-const ROTAS = { GET: ["inicio", "congregacoes", "areas", "candidatos"], POST: ["mandatos"] };
+const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos"], POST: ["mandatos"] };
 
 module.exports = async function (context, req) {
   const visao = auth.exigirPermissao(req, context, "estrutura");
@@ -35,6 +36,10 @@ module.exports = async function (context, req) {
       const pool = await getPool();
       // `hoje` (Brasília): o "Começa em" do formulário parte da data do servidor, não do relógio do aparelho
       responder(200, { sucesso: true, hoje, ...(await db.inicio(pool, visao, hoje)) });
+      return;
+    }
+    if (acao === "painel") {
+      responder(200, { sucesso: true, hoje, ...(await db.painel(await getPool(), visao, hoje)) });
       return;
     }
     if (acao === "candidatos") {

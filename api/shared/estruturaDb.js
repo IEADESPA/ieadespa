@@ -6,6 +6,7 @@
 const auth = require("./auth");
 const { sql } = require("./db");
 const regras = require("./estrutura");
+const { montarPainel } = require("./estruturaPainel");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
 const ESCOPO_AREA = "AREA";
@@ -171,6 +172,66 @@ async function inicio(pool, visao, hoje) {
   return { nivel, escopo, congregacoes: todas, areas };
 }
 
+// ---------- o PAINEL DA ESTRUTURA (r32-painel) ----------
+// Os lugares do painel pelo nível de quem vê: o local, as congregações do escopo; a área, as áreas que alcança inteiras e as congregações delas (sem
+// área inteira no alcance, o painel do local); a Geral, tudo. Três consultas, cada uma de uma vez (api/CLAUDE.md, regra 1): as congregações, a lista
+// fixa dos cargos e os mandatos (deste ano, do anterior e do que vem: o vencido diz "vago desde 01/01"; o do ano que vem conta o renovado). As regras e
+// os textos em shared/estruturaPainel.js.
+async function lerTodosCargos(pool) {
+  const r = await pool.request().query(`SELECT CargoId, Nome, Nivel, Posicoes, Ordem, Cobrado FROM EstruturaCargos WHERE Ativo = 1`);
+  const cargos = { CONGREGACAO: [], AREA: [], GERAL: [] };
+  for (const c of r.recordset) {
+    if (cargos[c.Nivel]) cargos[c.Nivel].push({ cargoId: c.CargoId, nome: c.Nome, posicoes: Number(c.Posicoes), ordem: Number(c.Ordem), cobrado: !!c.Cobrado });
+  }
+  return cargos;
+}
+async function lerMandatosDoPainel(pool, nivel, congIds, areaIds, ano) {
+  const rq = pool.request().input("anoDe", sql.SmallInt, ano - 1).input("anoAte", sql.SmallInt, ano + 1);
+  let filtro = "";
+  if (nivel !== "geral") {
+    if (!congIds.length && !areaIds.length) return [];
+    rq.input("congs", sql.NVarChar(sql.MAX), JSON.stringify(congIds)).input("areas", sql.NVarChar(sql.MAX), JSON.stringify(areaIds));
+    filtro = `AND ((em.EscopoTipo = N'CONGREGACAO' AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@congs)))
+      OR (em.EscopoTipo = N'AREA' AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@areas))))`;
+  }
+  const r = await rq.query(`SELECT em.EscopoTipo, em.MandatoId, em.CargoId, em.Posicao, em.EscopoId, em.MembroId, m.Nome, m.CargoMinisterial, em.Inicio, em.Fim,
+      em.EncerradoEm, em.Motivo
+    FROM EstruturaMandatos em JOIN MembroReferencia m ON m.MembroId = em.MembroId
+    WHERE em.Ano BETWEEN @anoDe AND @anoAte ${filtro}`);
+  return r.recordset.map((x) => ({ escopoTipo: x.EscopoTipo, ...mapearMandato(x), escopoId: x.EscopoId ?? null }));
+}
+async function painel(pool, visao, hoje) {
+  let nivel = regras.nivelDaVisao(visao);
+  const r = await pool.request().query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.AreaId, a.Nome AS AreaNome, c.DadosConferidosEm
+    FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1`);
+  const curta = (c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: c.Numero === null || c.Numero === undefined ? null : Number(c.Numero),
+    areaId: c.AreaId || null, areaNome: c.AreaNome || null, conferidoEm: iso(c.DadosConferidosEm) });
+  const porArea = new Map();
+  for (const c of r.recordset) if (c.AreaId) { const l = porArea.get(c.AreaId) || { id: c.AreaId, nome: c.AreaNome, congs: [] }; l.congs.push(c); porArea.set(c.AreaId, l); }
+  const ordemDoNome = (x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true });
+  let congs, areas;
+  if (nivel === "geral") {
+    congs = r.recordset.map(curta);
+    areas = [...porArea.values()].map((a) => ({ id: a.id, nome: a.nome })).sort(ordemDoNome);
+  } else {
+    const alcancadas = nivel === "area" ? [...porArea.values()].filter((a) => areaNoEscopo(visao, a.congs)).sort(ordemDoNome) : [];
+    if (alcancadas.length) {
+      areas = alcancadas.map((a) => ({ id: a.id, nome: a.nome }));
+      congs = alcancadas.flatMap((a) => a.congs.map(curta));
+    } else {
+      nivel = "local";
+      areas = [];
+      congs = r.recordset.filter((c) => auth.estaNoEscopo(visao, c.Nome)).map(curta);
+    }
+  }
+  congs.sort(porNumero);
+  const [cargos, mandatos] = await Promise.all([
+    lerTodosCargos(pool),
+    lerMandatosDoPainel(pool, nivel, congs.map((c) => c.id), areas.map((a) => a.id), anoDe(hoje))
+  ]);
+  return montarPainel({ nivel, hoje, concessoes: auth.concessoesDaVisao(visao), cargos, mandatos, congregacoes: congs, areas });
+}
+
 // ---------- PÔR NO CARGO (r32-posse: "Preencher o cargo" / "Pôr o dirigente") ----------
 // O cargo já vem escrito (o "Preencher ›" do vago), a pessoa é procurada no cadastro, "Começa em" e "Termina em". Só cargo VAGO: a r35 reprovou o
 // afastamento, e o cargo só acaba por causa (a disciplina, a candidatura, a saída do rol). Vale no cadastro (resposta 1 de 24/11); o termo de posse vem
@@ -310,4 +371,4 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   }
 }
 
-module.exports = { fichaCongregacao, fichaArea, inicio, areaNoEscopo, candidatos, porNoCargo };
+module.exports = { fichaCongregacao, fichaArea, inicio, painel, areaNoEscopo, candidatos, porNoCargo };

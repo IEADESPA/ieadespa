@@ -7,6 +7,7 @@ jest.mock("../estruturaDb", () => ({
   fichaCongregacao: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { congregacao: { id: 2, nome: "Vila Nova" } } : null)),
   fichaArea: jest.fn(async (pool, visao, id) => (String(id) === "1" ? { area: { id: 1, nome: "Área 1" } } : null)),
   candidatos: jest.fn(async () => ({ lista: [{ membroId: 5, nome: "Marcos Vieira" }] })),
+  painel: jest.fn(async () => ({ nivel: "local", onde: "em Vila Nova", numeros: { vagos: 1 }, precisa: [] })),
   porNoCargo: jest.fn(async (pool, visao, p) => (p.membroId === 404 ? { erro: { status: 404, body: { sucesso: false, mensagem: "Pessoa não encontrada." } } }
     : { status: 201, body: { sucesso: true, mandatoId: 77 } }))
 }));
@@ -132,5 +133,30 @@ describe("pôr no cargo (POST mandatos) e a busca de quem toma posse (GET candid
     expect((await chamar({ metodo: "POST", acao: "candidatos", corpo: {}, token: tok.local() })).res.status).toBe(405);
     expect((await chamar({ metodo: "PUT", acao: "mandatos", corpo: pedido, token: tok.local() })).res.status).toBe(405);
     expect((await chamar({ metodo: "POST", acao: "inicio", corpo: {}, token: tok.local() })).res.status).toBe(405);
+  });
+});
+
+// FASE 10, módulo 3, fatia 7 — o painel da estrutura (r32-painel): só com a permissão "estrutura", a VISÃO dela para o banco, a data de hoje, sem cache
+describe("o painel (GET painel)", () => {
+  test("sem sessão 401; sem a permissão 'estrutura' 403; o banco nem é chamado", async () => {
+    expect((await chamar({ acao: "painel" })).res.status).toBe(401);
+    expect((await chamar({ acao: "painel", token: tok.semEstrutura() })).res.status).toBe(403);
+    expect(db.painel).not.toHaveBeenCalled();
+  });
+  test("200 com o painel, a data de hoje (Brasília) e sem cache; o banco recebe a visão e o hoje", async () => {
+    const HOJE = require("../dataBrasilia").hojeBrasilia();
+    const c = await chamar({ acao: "painel", token: tok.local() });
+    expect(c.res.status).toBe(200);
+    expect(c.res.headers["Cache-Control"]).toBe("no-store");
+    expect(c.res.body).toEqual({ sucesso: true, hoje: HOJE, nivel: "local", onde: "em Vila Nova", numeros: { vagos: 1 }, precisa: [] });
+    expect(db.painel.mock.calls[0][1].permissoes).toEqual(["estrutura"]);
+    expect(db.painel.mock.calls[0][2]).toBe(HOJE);
+  });
+  test("o painel só se lê (POST 405) e o erro do banco não vaza", async () => {
+    expect((await chamar({ metodo: "POST", acao: "painel", corpo: {}, token: tok.local() })).res.status).toBe(405);
+    db.painel.mockRejectedValueOnce(new Error("Invalid object name 'EstruturaMandatos'"));
+    const c = await chamar({ acao: "painel", token: tok.geral() });
+    expect(c.res.status).toBe(500);
+    expect(JSON.stringify(c.res.body)).not.toMatch(/EstruturaMandatos|object/);
   });
 });

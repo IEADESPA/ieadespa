@@ -116,7 +116,7 @@ describe("auth.js — o conjunto de sessões encerradas", () => {
 // =====================================================================================================================================================
 describe("eventos que derrubam sessões", () => {
   test("TrocarSenha: derruba as OUTRAS sessões da pessoa e mantém a atual", async () => {
-    quando(/SELECT SenhaHash FROM Lideranca WHERE MembroId = @id/, [{ SenhaHash: auth.hashSenha("antiga#1") }]);
+    quando(/FROM SenhasPessoa/, [{ SenhaHash: require("../senhaPessoa").hashSenha("antiga#1", 5), Provisoria: false, ProvisoriaExpiraEm: null }]);
     quando(/UPDATE t SET\s+Falhas = CASE/, [{ EstavaBloqueado: false, Falhas: 1, BloqueadaAgora: false }]);
     quando(REVOGA_DO_MEMBRO, abertasPorMembro({ 5: [SID.atual, SID.outra] }));
     const atual = sessaoDe(5, SID.atual);
@@ -129,7 +129,7 @@ describe("eventos que derrubam sessões", () => {
     expect(auth.getSessao(atual)).not.toBeNull();
   });
   test("TrocarSenha com a senha atual errada não derruba nada", async () => {
-    quando(/SELECT SenhaHash FROM Lideranca WHERE MembroId = @id/, [{ SenhaHash: auth.hashSenha("antiga#1") }]);
+    quando(/FROM SenhasPessoa/, [{ SenhaHash: require("../senhaPessoa").hashSenha("antiga#1", 5), Provisoria: false, ProvisoriaExpiraEm: null }]);
     quando(/UPDATE t SET\s+Falhas = CASE/, [{ EstavaBloqueado: false, Falhas: 1, BloqueadaAgora: false }]);
     const r = await chamar(hTrocarSenha, { token: sessaoDe(5, SID.atual), corpo: { senhaAtual: "errada", novaSenha: "nova#2026" } });
     expect(r.status).toBe(403);

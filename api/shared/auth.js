@@ -534,15 +534,22 @@ function exigirNivelGlobal(req, context) {
 // vD.4 — confirmação reforçada: os quatro atos (aprovar saída acima do valor dos quatro olhos, gerar remessa, conceder/retirar
 // permissão ou cargo, exclusão LGPD) exigem que a última confirmação por chave de acesso ou código tenha menos de 10 minutos.
 // Responde 428 com { precisaFator: true }: a tela confirma de novo (chaves-acesso/confirmar) e repete a chamada.
+// Como a pessoa confirma quem é (login novo, decisão de 03/12/2026): o cargo próprio da Geral, com a chave do aparelho; os outros, com a senha de novo.
+const confirmarCom = (sessao) => (nivelDoCargoProprio(sessao) === "GLOBAL" ? "CHAVE" : "SENHA");
+
 function exigirFatorRecente(req, context) {
   const sessao = getSessao(extrairToken(req));
   if (!sessao) { context.res = { status: 401, body: { sucesso: false, mensagem: "Sessão inválida ou expirada." } }; return false; }
   const f = sessao.fator;
   const recente = !!(f && f.via && f.via !== "NENHUM" && Number.isFinite(f.em) && Date.now() - f.em < 10 * 60 * 1000);
   if (recente) return true;
-  context.res = { status: 428, headers: { "Content-Type": "application/json" }, body: { sucesso: false, precisaFator: true, mensagem: "Este ato exige confirmação recente de quem você é (chave de acesso ou código por e-mail)." } };
+  const com = confirmarCom(sessao);
+  const mensagem = com === "CHAVE"
+    ? "Este ato pede a confirmação de quem você é: use a chave deste aparelho (a digital ou o rosto)."
+    : "Este ato pede a confirmação de quem você é: digite a sua senha de novo.";
+  context.res = { status: 428, headers: { "Content-Type": "application/json" }, body: { sucesso: false, precisaFator: true, confirmarCom: com, mensagem } };
   return false;
 }
 
-module.exports = { exigirFatorRecente, sincronizarRevogacoes, revogarSessoesDoMembro, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
+module.exports = { exigirFatorRecente, confirmarCom, sincronizarRevogacoes, revogarSessoesDoMembro, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
   visaoDaPermissao, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };

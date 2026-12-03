@@ -66,8 +66,8 @@ describe("só a sessão aberta com a SENHA administrativa vale como liderança",
     expect(auth.ehSessaoDeLideranca({ nivel: null })).toBe(false);
     expect(auth.ehSessaoDeLideranca({})).toBe(false);
   });
+  // (TrocarSenha saiu desta lista no login novo, 03/12/2026: a senha é uma só, e quem está na sessão troca a sua — segundaEtapaGeral.test.js.)
   const ROTAS = [
-    ["TrocarSenha", hTrocarSenha, { metodo: "POST", corpo: {} }],
     ["Fluxos (o que está comigo)", hFluxos, { metodo: "GET" }],
     ["GestaoDelegacoes (delegar papel)", hDelegacoes, { metodo: "GET" }]
   ];
@@ -93,11 +93,13 @@ describe("só a sessão aberta com a SENHA administrativa vale como liderança",
   });
 });
 
+// Login novo (03/12/2026): a senha própria (SenhasPessoa), a mesma do login, nas mesmas tentativas (canal SENHA, 5 erros).
 describe("TrocarSenha — a senha ATUAL é conferida e conta nas tentativas do login", () => {
+  const senhas = require("../senhaPessoa");
   const SENHA = "SenhaAtual#2026";
-  const hashAtual = auth.hashSenha(SENHA);
-  const base = () => { quando(/FROM Lideranca WHERE MembroId = @id/, [{ SenhaHash: hashAtual }]); quando(/UPDATE t SET\s+Falhas = CASE/, [livre]); };
-  const gravou = () => rodou(/UPDATE Lideranca SET SenhaHash/).length;
+  const hashAtual = senhas.hashSenha(SENHA, 5);
+  const base = () => { quando(/FROM SenhasPessoa/, [{ SenhaHash: hashAtual, Provisoria: false, ProvisoriaExpiraEm: null }]); quando(/UPDATE t SET\s+Falhas = CASE/, [livre]); };
+  const gravou = () => rodou(/SenhasPessoa WITH \(UPDLOCK/).length;
 
   test("sem a senha atual (ou com tipo errado): 400 e nada é lido nem gravado", async () => {
     base();
@@ -113,18 +115,18 @@ describe("TrocarSenha — a senha ATUAL é conferida e conta nas tentativas do l
     }
     expect(gravou()).toBe(0);
   });
-  test("senha atual errada: 403, a tentativa é CONTADA no canal SENHA (limite 10) e nada é gravado", async () => {
+  test("senha atual errada: 403, a tentativa é CONTADA no canal SENHA (limite 5, o do login) e nada é gravado", async () => {
     base();
     const r = await chamar(hTrocarSenha, { token: lideranca(), corpo: { senhaAtual: "palpite", novaSenha: "Nova#2026" } });
     expect(r.status).toBe(403);
     expect(gravou()).toBe(0);
     const reserva = rodou(/UPDATE t SET\s+Falhas = CASE/);
     expect(reserva).toHaveLength(1);
-    expect(reserva[0].inputs).toMatchObject({ m: 5, c: "SENHA", lim: pin.LIMITE_FALHAS_SENHA });
+    expect(reserva[0].inputs).toMatchObject({ m: 5, c: "SENHA", lim: senhas.LIMITE_FALHAS });
     expect(rodou(/SET Falhas = 0, BloqueadoAte = NULL/)).toHaveLength(0);                          // não zera o contador de quem errou
   });
   test("conta bloqueada por tentativas: 403 mesmo com a senha certa, e nada é gravado", async () => {
-    quando(/FROM Lideranca WHERE MembroId = @id/, [{ SenhaHash: hashAtual }]);
+    quando(/FROM SenhasPessoa/, [{ SenhaHash: hashAtual, Provisoria: false, ProvisoriaExpiraEm: null }]);
     quando(/UPDATE t SET\s+Falhas = CASE/, [{ EstavaBloqueado: true, Falhas: 10, BloqueadaAgora: true }]);
     const r = await chamar(hTrocarSenha, { token: lideranca(), corpo: { senhaAtual: SENHA, novaSenha: "Nova#2026" } });
     expect(r.status).toBe(403);
@@ -134,7 +136,7 @@ describe("TrocarSenha — a senha ATUAL é conferida e conta nas tentativas do l
     base();
     const errada = await chamar(hTrocarSenha, { token: lideranca(), corpo: { senhaAtual: "palpite", novaSenha: "Nova#2026" } });
     mockRegras = [];
-    quando(/FROM Lideranca WHERE MembroId = @id/, [{ SenhaHash: hashAtual }]);
+    quando(/FROM SenhasPessoa/, [{ SenhaHash: hashAtual, Provisoria: false, ProvisoriaExpiraEm: null }]);
     quando(/UPDATE t SET\s+Falhas = CASE/, [{ EstavaBloqueado: true, Falhas: 10, BloqueadaAgora: true }]);
     const bloqueada = await chamar(hTrocarSenha, { token: lideranca(), corpo: { senhaAtual: SENHA, novaSenha: "Nova#2026" } });
     expect(bloqueada.body).toEqual(errada.body);
@@ -144,16 +146,17 @@ describe("TrocarSenha — a senha ATUAL é conferida e conta nas tentativas do l
     const r = await chamar(hTrocarSenha, { token: lideranca(), corpo: { senhaAtual: SENHA, novaSenha: "Nova#2026" } });
     expect(r.status).toBe(200);
     expect(r.body.sucesso).toBe(true);
-    const upd = rodou(/UPDATE Lideranca SET SenhaHash/);
+    const upd = rodou(/SenhasPessoa WITH \(UPDLOCK/);
     expect(upd).toHaveLength(1);
-    expect(upd[0].inputs.senhaHash).not.toContain("Nova#2026");
-    expect(auth.verificarSenha("Nova#2026", upd[0].inputs.senhaHash)).toBe(true);
-    expect(rodou(/SET Falhas = 0, BloqueadoAte = NULL/)).toHaveLength(1);
+    expect(upd[0].inputs.h).not.toContain("Nova#2026");
+    expect(senhas.verificarSenha("Nova#2026", 5, upd[0].inputs.h)).toBe(true);
+    expect(rodou(/SET Falhas = 0, BloqueadoAte = NULL/).map((c) => c.inputs.c)).toContain("SENHA");
+    expect(rodou(/UPDATE Lideranca/)).toHaveLength(0);                                              // a senha do cargo acabou
     const aud = registrarAuditoria.mock.calls[0][0];
-    expect(aud).toMatchObject({ tabela: "Lideranca", registroId: 5, acao: "Trocou a própria senha", usuarioId: 5 });
+    expect(aud).toMatchObject({ tabela: "SenhasPessoa", registroId: 5, acao: "SENHA_TROCADA_PELA_PESSOA", usuarioId: 5 });
     expect(JSON.stringify([aud, mockConsultas.map(c => c.inputs)])).not.toContain(SENHA);
   });
-  test("quem não tem acesso à Secretaria (sem linha em Lideranca): avisa, sem gastar tentativa", async () => {
+  test("quem ainda não tem a senha própria (sessão de antes do login novo): avisa, sem gastar tentativa", async () => {
     const r = await chamar(hTrocarSenha, { token: lideranca(), corpo: { senhaAtual: SENHA, novaSenha: "Nova#2026" } });
     expect(r.body.sucesso).toBe(false);
     expect(rodou(/UPDATE t SET\s+Falhas = CASE/)).toHaveLength(0);

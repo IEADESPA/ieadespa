@@ -1,8 +1,8 @@
-// vD.4 — segundo fator da liderança (chave de acesso + código por e-mail): o que precisa valer sem navegador.
+// vD.4 — segundo fator da liderança (a chave de acesso; o código por e-mail acabou no login novo, 03/12/2026): o que precisa valer sem navegador.
 //  - o bilhete da senha certa: assinado, 5 minutos, não serve como token de sessão (e vice-versa), não aceita adulteração;
 //  - a origem só pode ser nossa (produção, Static Web App, localhost);
 //  - (a 1ª etapa, a senha, é a porta única AuthEntrar: authEntrar.test.js);
-//  - a segunda etapa recusa bilhete inválido e conclui o login só com chave/código confirmados;
+//  - a segunda etapa recusa bilhete inválido e conclui o login só com a chave confirmada;
 //  - o fator recente vale 10 minutos e nunca para via NENHUM.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-para-o-segundo-fator-0123456789";
 
@@ -127,20 +127,12 @@ describe("a segunda etapa (SegundoFator)", () => {
 
   // A 1ª etapa (a senha) é a porta única AuthEntrar desde o login novo (03/12/2026): os testes dela estão em authEntrar.test.js (a Geral com e sem chave,
   // a senha errada). O código por e-mail e o "entra com aviso" (via NENHUM) acabaram por decisão do responsável.
-  test("segunda etapa: bilhete inválido = 401; código certo conclui o login com fator CODIGO na sessão", async () => {
-    const ctx1 = contexto(); ctx1.bindingData.acao = "codigo";
-    await segunda(ctx1, reqCom("https://app.ieadespa.org.br", { body: { bilhete: "F.lixo.lixo", codigo: "123456" } }));
-    expect(ctx1.res.status).toBe(401);
-    // bilhete legítimo + código: o helper de código é o do membro (CodigosAcessoMembro); aqui o pool falso aceita o UPDATE/SELECT
-    const codigoAcesso = require("../codigoAcesso");
-    const confirmar = jest.spyOn(codigoAcesso, "confirmarCodigo").mockResolvedValueOnce({ valido: true });
-    const bilhete = segundoFator.emitirBilhete({ membroId: 12, papelId: 3, escopoTipo: "AREA", escopoId: 1 });
-    const ctx2 = contexto(); ctx2.bindingData.acao = "codigo";
-    await segunda(ctx2, reqCom("https://app.ieadespa.org.br", { body: { bilhete, codigo: "123456" } }));
-    expect(ctx2.res.body.sucesso).toBe(true);
-    expect(auth.getSessao(ctx2.res.body.token).fator).toMatchObject({ via: "CODIGO" });
-    expect(ctx2.res.body.fator).toBe("CODIGO");
-    confirmar.mockRestore();
+  test("segunda etapa: bilhete inválido = 401 (a chave e o cadastro; o código por e-mail acabou: segundaEtapaGeral.test.js)", async () => {
+    for (const acao of ["chave/opcoes", "chave", "cadastro/opcoes", "cadastro"]) {
+      const ctx = contexto(); ctx.bindingData.acao = acao;
+      await segunda(ctx, reqCom("https://app.ieadespa.org.br", { body: { bilhete: "F.lixo.lixo" } }));
+      expect(ctx.res.status).toBe(401);
+    }
   });
   test("segunda etapa: bilhete de cargo que não existe mais = 401 (a linha é relida do banco)", async () => {
     const bilhete = segundoFator.emitirBilhete({ membroId: 12, papelId: 99, escopoTipo: "AREA", escopoId: 1 });
@@ -149,17 +141,17 @@ describe("a segunda etapa (SegundoFator)", () => {
     expect(ctx.res.status).toBe(401);
   });
   test("segunda etapa: a pessoa saiu do rol ATIVO depois da senha = 401, sem sessão (a situação é relida com a linha)", async () => {
-    const codigoAcesso = require("../codigoAcesso");
-    const confirmar = jest.spyOn(codigoAcesso, "confirmarCodigo").mockResolvedValue({ valido: true });
-    const bilhete = segundoFator.emitirBilhete({ membroId: 12, papelId: 3, escopoTipo: "AREA", escopoId: 1 });
+    const conferir = jest.spyOn(segundoFator, "conferirUso").mockResolvedValue({ sucesso: true });
+    const bilhete = segundoFator.emitirBilhete({ membroId: 12, papelId: 3, escopoTipo: "AREA", escopoId: 1, cadastrar: true });
     poolFalso.liderancas = [{ ...linha, ativo: 0 }];
-    for (const acao of ["codigo", "chave/opcoes", "codigo/enviar"]) {
+    for (const acao of ["chave", "chave/opcoes", "cadastro/opcoes", "cadastro"]) {
       const ctx = contexto(); ctx.bindingData.acao = acao;
-      await segunda(ctx, reqCom("https://app.ieadespa.org.br", { body: { bilhete, codigo: "123456" } }));
+      await segunda(ctx, reqCom("https://app.ieadespa.org.br", { body: { bilhete, resposta: { id: "cred-abc" } } }));
       expect(ctx.res.status).toBe(401);
       expect(ctx.res.body.token).toBeUndefined();
     }
-    confirmar.mockRestore();
+    expect(conferir).not.toHaveBeenCalled();
+    conferir.mockRestore();
   });
 });
 
@@ -167,7 +159,7 @@ describe("confirmação reforçada (auth.exigirFatorRecente) — os quatro atos"
   const auth = require("../auth");
   const tokenCom = (fator) => auth.reassinarSessao({ membroId: 5, termosPendentes: [], via: "SENHA", permissoes: ["permissoes"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", ...(fator === undefined ? {} : { fator }) });
   const pedir = (token) => { const ctx = {}; const ok = auth.exigirFatorRecente({ headers: { "x-auth-token": token } }, ctx); return { ok, status: ctx.res && ctx.res.status, corpo: ctx.res && ctx.res.body }; };
-  test("fator recente (chave ou código, < 10 min): passa", () => {
+  test("fator recente (chave, senha ou o código de antes, < 10 min): passa", () => {
     expect(pedir(tokenCom({ via: "CHAVE", em: Date.now() - 60000 })).ok).toBe(true);
     expect(pedir(tokenCom({ via: "CODIGO", em: Date.now() - 9 * 60000 })).ok).toBe(true);
   });

@@ -142,6 +142,15 @@ function sinalTexto({ valor, codigo, nome }) {
   return `zero: ${quem} não tinha nada em ${SALDO_EM}`;
 }
 
+/** issue #86: a frase do grupo no cartão do conselheiro ("5 tinham saldo, 1 devia e 2 não tinham nada em 31/12/2026") */
+function sinalDoGrupo(itens) {
+  const n = (f) => itens.filter(f).length;
+  const partes = [[n((x) => x.valor > 0), "tinha saldo", "tinham saldo"], [n((x) => x.valor < 0), "devia", "deviam"], [n((x) => x.valor === 0), "não tinha nada", "não tinham nada"]]
+    .filter(([q]) => q > 0).map(([q, um, varios]) => `${q} ${q === 1 ? um : varios}`);
+  const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}` : partes[0] || "";
+  return `${lista} em ${SALDO_EM}`;
+}
+
 /** "No sistema", na lista da área: começou no dia em que o saldo foi lançado (no Conselho Fiscal ou valendo); senão, "ainda sem data" (a data em que
  *  vai começar não é guardada: o desenho diz "começa em fevereiro" só quando se sabe) */
 function noSistemaTexto(x) {
@@ -161,4 +170,4 @@ function lancadoTexto(em, hoje) {
 }
 
 module.exports = { SALDO_EM, DIA_DA_ABERTURA, MAIORIA, CONSELHEIROS, validarLancamento, validarGrupo, validarVoto, apurar, situacaoTexto, quemConferiu, votosDoCartao, numerosDaArea,
-  nomeDoArquivo, tipoTexto, sinalTexto, diaEHora, lancadoTexto, noSistemaTexto };
+  nomeDoArquivo, tipoTexto, sinalTexto, sinalDoGrupo, diaEHora, lancadoTexto, noSistemaTexto };

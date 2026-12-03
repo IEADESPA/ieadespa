@@ -35,7 +35,7 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   if (spec.handler === "saidas") { const st = require(path.join(API, "shared/storage.js")); st.salvarDocumento = async () => `https://blob.e2e/documentos/doc-${process.pid}-${Date.now()}`; st.urlDocumentoComSas = (u) => u; }
   // o caixa sobe a foto do comprovante: no LocalDB o Blob não existe (o mesmo armazém de mentira do e2e-208)
   // o saldo de abertura sobe o comprovante: o mesmo armazém de mentira do e2e-209
-  if (spec.handler === "finCentrosCusto") { const st = require(path.join(API, "shared/storage.js")); st.salvarComprovanteAbertura = async () => `abr-${Date.now()}-w${process.pid}`; st.excluirDocumento = async () => true; }
+  if (spec.handler === "finCentrosCusto") { const st = require(path.join(API, "shared/storage.js")); st.salvarComprovanteAbertura = async () => `abr-${Date.now()}-w${process.pid}`; st.salvarComprovanteCentro = async () => `ccm-${Date.now()}-w${process.pid}`; st.excluirDocumento = async () => true; }
   if (spec.handler === "finCaixa") { const st = require(path.join(API, "shared/storage.js")); st.salvarComprovanteCaixa = async () => `cxa-${Date.now()}-w${process.pid}`; st.excluirDocumento = async () => true; }
   const h = require(path.join(API, handlers[spec.handler]));
   // rotina agendada (segredo no cabeçalho, context.log chamável) e rota pública (sem token)

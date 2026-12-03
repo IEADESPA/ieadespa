@@ -16,11 +16,17 @@ describe("o dia do movimento", () => {
   test("sem dia é hoje; o mês de agora e o anterior valem", () => {
     expect(r.diaDoMovimento(undefined, HOJE)).toEqual({ ok: true, dia: HOJE });
     expect(r.diaDoMovimento("2027-01-02", HOJE)).toEqual({ ok: true, dia: "2027-01-02" });
-    expect(r.diaDoMovimento("2026-12-28", HOJE)).toEqual({ ok: true, dia: "2026-12-28" });
+    expect(r.diaDoMovimento("2027-01-28", "2027-02-03")).toEqual({ ok: true, dia: "2027-01-28" });
+  });
+  test("o que é de 2026 já está no saldo de abertura: a partir de 01/01/2027, nada antes dele", () => {
+    expect(r.diaDoMovimento("2026-12-28", HOJE)).toEqual({ ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." });
+    expect(r.diaDoMovimento("2026-12-31", "2027-01-01")).toEqual({ ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." });
+    // antes do lançamento (a homologação, em dezembro de 2026), o mês anterior vale: não há saldo de abertura a proteger
+    expect(r.diaDoMovimento("2026-11-15", "2026-12-03")).toEqual({ ok: true, dia: "2026-11-15" });
   });
   test("depois de hoje, dois meses atrás e a data quebrada não valem", () => {
     expect(r.diaDoMovimento("2027-01-16", HOJE)).toEqual({ ok: false, mensagem: "Depois de hoje: confira a data." });
-    expect(r.diaDoMovimento("2026-11-30", HOJE)).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (dezembro)." });
+    expect(r.diaDoMovimento("2027-01-31", "2027-03-10")).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (fevereiro)." });
     for (const x of ["2027-02-30", "15/01/2027", "ontem", 20270115, {}]) expect(r.diaDoMovimento(x, HOJE)).toEqual({ ok: false, mensagem: "Confira o dia." });
   });
 });

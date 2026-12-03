@@ -134,6 +134,11 @@ async function salvarComprovanteCaixa(bufferArquivo, mimeType) {
 async function salvarComprovanteAbertura(bufferArquivo, mimeType) {
   return salvarComprovanteComPrefixo("abr", bufferArquivo, mimeType);
 }
+// FASE 10, Financeiro, issue #86 — o comprovante da entrada ou da saída de um centro de departamento ou de secretaria (a foto da nota ou do recibo):
+// no mesmo container privado, com o nome começando por "ccm-" (o banco só aceita esses nomes). Devolve o NOME.
+async function salvarComprovanteCentro(bufferArquivo, mimeType) {
+  return salvarComprovanteComPrefixo("ccm", bufferArquivo, mimeType);
+}
 async function salvarComprovanteComPrefixo(prefixo, bufferArquivo, mimeType) {
   const container = getContainerClient(CONTAINER_DOCUMENTOS);
   await container.createIfNotExists();
@@ -205,4 +210,4 @@ async function salvarJsonPrivadoSe(nomeBlob, objeto, etag) {
   }
 }
 
-module.exports = { salvarFoto, excluirFoto, lerFoto, urlComSas, salvarDocumento, salvarArteCarteirinha, salvarAnexoSugestao, salvarComprovanteCaixa, salvarComprovanteAbertura, urlDocumentoComSas, excluirDocumento, salvarJsonPrivado, lerJsonPrivado, lerJsonPrivadoComVersao, salvarJsonPrivadoSe };
+module.exports = { salvarFoto, excluirFoto, lerFoto, urlComSas, salvarDocumento, salvarArteCarteirinha, salvarAnexoSugestao, salvarComprovanteCaixa, salvarComprovanteAbertura, salvarComprovanteCentro, urlDocumentoComSas, excluirDocumento, salvarJsonPrivado, lerJsonPrivado, lerJsonPrivadoComVersao, salvarJsonPrivadoSe };

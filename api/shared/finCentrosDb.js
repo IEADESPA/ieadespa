@@ -1,0 +1,185 @@
+// shared/finCentrosDb.js (FASE 10, Financeiro, issue #86, 03/12/2026) — as CONSULTAS do LIVRO dos centros de custo GERAIS dos DEPARTAMENTOS e das
+// SECRETARIAS (migração 212; a regra pura em shared/finCentros.js; a rota FinCentrosCusto, financeiro/centros-custo). Aprovado por ele em 03/12/2026.
+//
+// - O painel (o r21-tesouro, no mês): cada centro com o saldo (a soma do livro: o saldo de abertura que vale, as entradas, as saídas e os
+//   estornos) e o que entrou e saiu no mês (o que foi estornado não conta), e as entradas e as saídas do mês, lado a lado.
+// - O livro de um centro (o extrato do r27): da 1ª linha (o saldo de abertura) em diante, com o saldo depois de cada linha, 40 por página.
+// - Lançar a entrada e a saída (a Tesouraria Geral; a saída sempre com o comprovante, "ccm-…") e estornar (com o motivo, uma vez só: a linha do
+//   movimento travada e o índice único da 200).
+// Só a Tesouraria Geral lança; o Conselho Fiscal só vê (a rota confere). O que não é centro de departamento ou de secretaria "não existe".
+const { sql } = require("./db");
+const { hojeBrasilia } = require("./dataBrasilia");
+const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
+const L = require("./finLancamentos");
+const regra = require("./finCentros");
+
+const RX_COMPROVANTE = /^ccm-\d{10,16}-[a-z0-9]{1,16}$/;
+const POR_PAGINA = 40;
+const NO_MES = 20;
+const c = (v) => L.centavosDoBanco(v) || 0;
+const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+// os centros gerais dos departamentos e das secretarias (o nome e a sigla do catálogo, os de agora), na ordem do catálogo
+const DOS_DEPARTAMENTOS = `cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA') AND cc.DepartamentoId IS NOT NULL AND cc.CongregacaoId IS NULL AND cc.AreaId IS NULL`;
+const ORDEM = `ISNULL(d.Numero, 2147483647), d.Nome, cc.CentroCustoId`;
+const ESTORNADO = (col) => `CASE WHEN EXISTS (SELECT 1 FROM FinMovimentosCentro e WHERE e.EstornoDeId = ${col}) THEN 1 ELSE 0 END`;
+
+/** os centros dos departamentos e das secretarias: Map id → { id, tipo, ativo, nome, sigla } (na ordem do catálogo) */
+async function centros(pedirSql) {
+  const r = await pedirSql().query(`
+    SELECT cc.CentroCustoId, cc.Tipo, cc.Ativo, d.Nome, d.Sigla FROM FinCentrosCusto cc JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+    WHERE ${DOS_DEPARTAMENTOS} ORDER BY ${ORDEM}`);
+  return new Map(r.recordset.map((x) => [Number(x.CentroCustoId),
+    { id: Number(x.CentroCustoId), tipo: x.Tipo, ativo: x.Ativo === true || Number(x.Ativo) === 1, nome: x.Nome, sigla: x.Sigla }]));
+}
+
+const linhaDoMes = (x) => ({ id: Number(x.MovimentoId), centro: Number(x.CentroCustoId), centroNome: x.Nome, dia: iso(x.DataMovimento),
+  ...regra.linhaDoLivro({ tipo: x.Tipo, categoria: x.Categoria, descricao: x.Descricao }), valor: c(x.Valor), estornado: Number(x.Estornado) === 1 });
+
+/** o painel do mês de hoje: os 3 números, cada centro e as entradas e as saídas do mês */
+async function painel(pool) {
+  const hoje = hojeBrasilia(), mes = L.mesDe(hoje), fim = L.mesSeguinte(mes);
+  const r = await pool.request().input("ini", sql.Date, mes).input("fim", sql.Date, fim).input("n", sql.Int, NO_MES).query(`
+    SELECT cc.CentroCustoId, cc.Tipo, d.Nome, d.Sigla,
+           (SELECT SUM(m.Valor) FROM FinMovimentosCentro m WHERE m.CentroCustoId = cc.CentroCustoId) AS Saldo,
+           (SELECT SUM(m.Valor) FROM FinMovimentosCentro m WHERE m.CentroCustoId = cc.CentroCustoId AND m.Tipo = 'ENTRADA'
+              AND m.DataMovimento >= @ini AND m.DataMovimento < @fim AND ${ESTORNADO("m.MovimentoId")} = 0) AS Entrou,
+           (SELECT COUNT(*) FROM FinMovimentosCentro m WHERE m.CentroCustoId = cc.CentroCustoId AND m.Tipo = 'ENTRADA'
+              AND m.DataMovimento >= @ini AND m.DataMovimento < @fim AND ${ESTORNADO("m.MovimentoId")} = 0) AS NEntradas,
+           (SELECT -SUM(m.Valor) FROM FinMovimentosCentro m WHERE m.CentroCustoId = cc.CentroCustoId AND m.Tipo = 'SAIDA'
+              AND m.DataMovimento >= @ini AND m.DataMovimento < @fim AND ${ESTORNADO("m.MovimentoId")} = 0) AS Saiu,
+           (SELECT COUNT(*) FROM FinMovimentosCentro m WHERE m.CentroCustoId = cc.CentroCustoId AND m.Tipo = 'SAIDA'
+              AND m.DataMovimento >= @ini AND m.DataMovimento < @fim AND ${ESTORNADO("m.MovimentoId")} = 0) AS NSaidas
+    FROM FinCentrosCusto cc JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+    WHERE ${DOS_DEPARTAMENTOS} AND cc.Ativo = 1 ORDER BY ${ORDEM};
+    SELECT TOP (@n) m.MovimentoId, m.CentroCustoId, m.Tipo, m.Categoria, m.Valor, m.DataMovimento, m.Descricao, d.Nome, ${ESTORNADO("m.MovimentoId")} AS Estornado
+      FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+      WHERE ${DOS_DEPARTAMENTOS} AND m.Tipo = 'ENTRADA' AND m.DataMovimento >= @ini AND m.DataMovimento < @fim
+      ORDER BY m.DataMovimento DESC, m.MovimentoId DESC;
+    SELECT TOP (@n) m.MovimentoId, m.CentroCustoId, m.Tipo, m.Categoria, m.Valor, m.DataMovimento, m.Descricao, d.Nome, ${ESTORNADO("m.MovimentoId")} AS Estornado
+      FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+      WHERE ${DOS_DEPARTAMENTOS} AND m.Tipo = 'SAIDA' AND m.DataMovimento >= @ini AND m.DataMovimento < @fim
+      ORDER BY m.DataMovimento DESC, m.MovimentoId DESC`);
+  const [linhas, entradas, saidas] = r.recordsets;
+  const lista = linhas.map((x) => ({ id: Number(x.CentroCustoId), tipo: x.Tipo, ...regra.nomeDoCentro({ nome: x.Nome, sigla: x.Sigla, tipo: x.Tipo }),
+    saldo: c(x.Saldo), entrou: c(x.Entrou), saiu: c(x.Saiu), nEntradas: Number(x.NEntradas) || 0, nSaidas: Number(x.NSaidas) || 0 }));
+  const soma = (f) => lista.reduce((t, x) => t + f(x), 0);
+  return {
+    sucesso: true, hoje, mes, categorias: regra.CATEGORIAS.map(([chave, nome]) => ({ chave, nome })),
+    numeros: regra.numerosDoPainel({ saldo: soma((x) => x.saldo), entrou: soma((x) => x.entrou), saiu: soma((x) => x.saiu),
+      nEntradas: soma((x) => x.nEntradas), nSaidas: soma((x) => x.nSaidas), mes }),
+    centros: lista, entradas: entradas.map(linhaDoMes), saidas: saidas.map(linhaDoMes)
+  };
+}
+
+/** o livro de um centro (null: não é centro de departamento ou de secretaria): a página pedida (sem página: a última, a de agora) */
+async function livro(pool, centroId, paginaPedida) {
+  const cs = await centros(() => pool.request());
+  const centro = cs.get(centroId);
+  if (!centro) return { naoExiste: true };
+  const tot = (await pool.request().input("cc", sql.Int, centroId).query(`
+    SELECT COUNT(*) AS N, SUM(Valor) AS Saldo FROM FinMovimentosCentro WHERE CentroCustoId = @cc`)).recordset[0];
+  const total = Number(tot.N) || 0, paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  const pagina = Number.isInteger(paginaPedida) && paginaPedida >= 1 && paginaPedida <= paginas ? paginaPedida : paginas;
+  const r = await pool.request().input("cc", sql.Int, centroId).input("pular", sql.Int, (pagina - 1) * POR_PAGINA).input("n", sql.Int, POR_PAGINA).query(`
+    SELECT x.MovimentoId, x.Tipo, x.Categoria, x.Valor, x.DataMovimento, x.Descricao, x.EstornoDeId, x.ComprovanteArquivo, x.SaldoDepois, x.Estornado,
+           p.Nome AS Por
+    FROM (SELECT m.*, SUM(m.Valor) OVER (ORDER BY m.DataMovimento, m.MovimentoId ROWS UNBOUNDED PRECEDING) AS SaldoDepois,
+                 ${ESTORNADO("m.MovimentoId")} AS Estornado
+          FROM FinMovimentosCentro m WHERE m.CentroCustoId = @cc) x
+    LEFT JOIN MembroReferencia p ON p.MembroId = x.CriadoPor
+    ORDER BY x.DataMovimento, x.MovimentoId OFFSET @pular ROWS FETCH NEXT @n ROWS ONLY`);
+  return {
+    sucesso: true, hoje: hojeBrasilia(), centro: { id: centro.id, tipo: centro.tipo, ativo: centro.ativo, ...regra.nomeDoCentro(centro) },
+    saldo: c(tot.Saldo), pagina, paginas, total,
+    linhas: r.recordset.map((x) => ({ id: Number(x.MovimentoId), dia: iso(x.DataMovimento), tipo: x.Tipo,
+      ...regra.linhaDoLivro({ tipo: x.Tipo, categoria: x.Categoria, descricao: x.Descricao }), valor: c(x.Valor), saldo: c(x.SaldoDepois),
+      arquivo: x.ComprovanteArquivo || null, estornado: Number(x.Estornado) === 1, estornoDe: x.EstornoDeId ? Number(x.EstornoDeId) : null, por: x.Por || null,
+      estornavel: (x.Tipo === "ENTRADA" || x.Tipo === "SAIDA") && Number(x.Estornado) !== 1 }))
+  };
+}
+
+const MSG = {
+  ENTRADA: (nome) => `Entrada lançada no livro de ${nome}.`,
+  SAIDA: (nome) => `Saída lançada no livro de ${nome}.`
+};
+
+/** lançar a entrada ou a saída: confere antes de guardar o comprovante (nada sobe com o pedido errado) e de novo dentro da transação */
+async function lancar(pool, tipo, { dados, por, comprovante, arquivo, guardar, apagar }) {
+  const validar = (cs) => (tipo === "ENTRADA" ? regra.validarEntrada : regra.validarSaida)(dados, { centros: cs, hoje: hojeBrasilia() });
+  const antes = validar(await centros(() => pool.request()));
+  if (!antes.ok) return { sucesso: false, mensagem: antes.mensagem };
+  const nome = comprovante ? await guardar(comprovante.buffer, comprovante.tipo) : null;
+  const t = await abrirTransacao(pool);
+  let ok = false;
+  try {
+    const pedir = () => pedidoNaTransacao(t);
+    const cs = await centros(pedir);
+    const v = validar(cs);
+    if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
+    const r = await pedir().input("cc", sql.Int, v.centro).input("tipo", sql.NVarChar(12), tipo).input("v", sql.Decimal(14, 2), L.decimalDoBanco(Math.abs(v.valor)))
+      .input("d", sql.Date, v.dia).input("desc", sql.NVarChar(300), v.descricao).input("cat", sql.NVarChar(12), tipo === "ENTRADA" ? v.categoria : null)
+      .input("nome", sql.NVarChar(60), nome).input("ctipo", sql.NVarChar(40), nome ? comprovante.tipo : null).input("arq", sql.NVarChar(120), nome ? arquivo : null)
+      .input("por", sql.Int, por).query(`
+        INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, Descricao, Categoria, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo, CriadoPor)
+        OUTPUT INSERTED.MovimentoId
+        VALUES (@cc, @tipo, CASE WHEN @tipo = N'SAIDA' THEN -@v ELSE @v END, @d, @desc, @cat, @nome, @ctipo, @arq, @por)`);
+    const id = Number(r.recordset[0].MovimentoId);
+    await registrarAuditoriaNaTransacao(t, { tabela: "FinMovimentosCentro", registroId: id, acao: tipo === "ENTRADA" ? "FIN_CENTRO_ENTRADA" : "FIN_CENTRO_SAIDA",
+      usuarioId: por, dadosDepois: { centro: v.centro, valor: v.valor, dia: v.dia, categoria: v.categoria || null, arquivo: nome ? arquivo : null } });
+    ok = true;
+    return { sucesso: true, id, mensagem: MSG[tipo](cs.get(v.centro).nome) };
+  } finally {
+    await fecharTransacao(t, ok);
+    if (!ok && nome) await apagar(nome);
+  }
+}
+
+/** estornar uma entrada ou uma saída de um centro de departamento ou de secretaria: a linha travada, o movimento contrário com o motivo, hoje */
+async function estornar(pool, { id, dados, por }) {
+  const t = await abrirTransacao(pool);
+  let ok = false;
+  try {
+    const pedir = () => pedidoNaTransacao(t);
+    const m = (await pedir().input("id", sql.Int, id).query(`
+      SELECT m.MovimentoId, m.CentroCustoId, m.Tipo, m.Valor, d.Nome,
+             CASE WHEN EXISTS (SELECT 1 FROM FinMovimentosCentro e WITH (UPDLOCK, HOLDLOCK) WHERE e.EstornoDeId = m.MovimentoId) THEN 1 ELSE 0 END AS Estornado
+      FROM FinMovimentosCentro m WITH (UPDLOCK, HOLDLOCK) JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+      JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+      WHERE m.MovimentoId = @id AND ${DOS_DEPARTAMENTOS}`)).recordset[0];
+    const v = regra.validarEstorno(dados, { movimento: m ? { id: Number(m.MovimentoId), tipo: m.Tipo, valor: c(m.Valor), estornado: Number(m.Estornado) === 1 } : null });
+    if (v.naoExiste) return { naoExiste: true };
+    if (!v.ok) return { sucesso: false, conflito: !!v.conflito, mensagem: v.mensagem };
+    const hoje = hojeBrasilia();
+    const r = await pedir().input("cc", sql.Int, Number(m.CentroCustoId)).input("v", sql.Decimal(14, 2), L.decimalDoBanco(Math.abs(v.valor))).input("neg", sql.Bit, v.valor < 0)
+      .input("d", sql.Date, hoje).input("motivo", sql.NVarChar(300), v.motivo).input("de", sql.Int, id).input("por", sql.Int, por).query(`
+        INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, Descricao, EstornoDeId, CriadoPor)
+        OUTPUT INSERTED.MovimentoId VALUES (@cc, 'ESTORNO', CASE WHEN @neg = 1 THEN -@v ELSE @v END, @d, @motivo, @de, @por)`);
+    const novo = Number(r.recordset[0].MovimentoId);
+    await registrarAuditoriaNaTransacao(t, { tabela: "FinMovimentosCentro", registroId: novo, acao: "FIN_CENTRO_ESTORNO", usuarioId: por,
+      dadosDepois: { estornoDe: id, centro: Number(m.CentroCustoId), valor: v.valor, motivo: v.motivo } });
+    ok = true;
+    return { sucesso: true, id: novo, mensagem: `Estornado no livro de ${m.Nome}, com o motivo.` };
+  } finally {
+    await fecharTransacao(t, ok);
+  }
+}
+
+/** o endereço assinado do comprovante de uma entrada ou de uma saída (ou o mesmo "não existe") */
+async function comprovante(pool, id, { urlAssinada }) {
+  const l = (await pool.request().input("id", sql.Int, id).query(`
+    SELECT m.ComprovanteNome, m.ComprovanteTipo, m.ComprovanteArquivo FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+    WHERE m.MovimentoId = @id AND ${DOS_DEPARTAMENTOS}`)).recordset[0];
+  if (!l || !l.ComprovanteNome || !RX_COMPROVANTE.test(l.ComprovanteNome)) return { naoExiste: true };
+  const url = urlAssinada(l.ComprovanteNome);
+  return url ? { sucesso: true, url, tipo: l.ComprovanteTipo, arquivo: l.ComprovanteArquivo } : { naoExiste: true };
+}
+
+/** quanto da conta geral é dos departamentos e das secretarias (a soma dos livros deles): o r26, a Geral */
+async function dosDepartamentos(pool) {
+  const x = (await pool.request().query(`
+    SELECT SUM(m.Valor) AS Valor FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId WHERE ${DOS_DEPARTAMENTOS}`)).recordset[0];
+  return c(x && x.Valor);
+}
+
+module.exports = { POR_PAGINA, centros, painel, livro, lancar, estornar, comprovante, dosDepartamentos };

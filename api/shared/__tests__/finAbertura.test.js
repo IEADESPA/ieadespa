@@ -176,3 +176,13 @@ describe("o saldo de abertura dos departamentos e das secretarias, em grupo", ()
     expect(a.tipoTexto({ codigo: "DEP_2", tipo: "DEPARTAMENTO" })).toBe("departamento");
   });
 });
+
+describe("a frase do grupo no cartão do conselheiro", () => {
+  test("quantos tinham, quantos deviam e quantos não tinham nada", () => {
+    expect(a.sinalDoGrupo([{ valor: c(10) }, { valor: c(20) }, { valor: -c(5) }, { valor: 0 }, { valor: 0 }]))
+      .toBe("2 tinham saldo, 1 devia e 2 não tinham nada em 31/12/2026");
+    expect(a.sinalDoGrupo([{ valor: c(10) }])).toBe("1 tinha saldo em 31/12/2026");
+    expect(a.sinalDoGrupo([{ valor: -c(10) }, { valor: -c(3) }])).toBe("2 deviam em 31/12/2026");
+    expect(a.sinalDoGrupo([{ valor: 0 }])).toBe("1 não tinha nada em 31/12/2026");
+  });
+});

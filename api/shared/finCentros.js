@@ -9,22 +9,24 @@
 // - Nada se apaga: o erro se corrige com ESTORNO (o movimento contrário, com o motivo), uma vez só. O livro pode ficar negativo (em vermelho).
 // Telas: o painel é o r21-tesouro (op. 1), o livro é o extrato do r27 e o cartão de lançar é o do r21-caixa, passo 3. Valores em centavos.
 const L = require("./finLancamentos");
+const { SALDO_EM, DIA_DA_ABERTURA } = require("./finAbertura");
 
 /** as categorias da entrada, na ordem do formulário */
 const CATEGORIAS = [["OFERTA_CULTO", "Oferta de culto"], ["MENSALIDADES", "Mensalidades"], ["OUTRA", "Outra entrada"]];
 const NOME_CATEGORIA = new Map(CATEGORIAS);
 const TIPOS_DO_DEPARTAMENTO = ["DEPARTAMENTO", "SECRETARIA"];
 const MAX_DESCRICAO = 300;
-const SALDO_EM = "31/12/2026";
 
 const inteiro = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
 const ehDoDepartamento = (tipo) => TIPOS_DO_DEPARTAMENTO.includes(tipo);
 
-/** o dia do movimento (sem dia = hoje): o mês de agora ou o anterior, nunca depois de hoje */
+/** o dia do movimento (sem dia = hoje): o mês de agora ou o anterior, nunca depois de hoje. Desde 01/01/2027, nunca antes dele: o que é de 2026 já
+ *  está no saldo de abertura (antes disso, na homologação, não há saldo de abertura a proteger) */
 function diaDoMovimento(dia, hoje) {
   const d = dia === undefined || dia === null || dia === "" ? hoje : dia;
   if (!L.dataValida(d)) return { ok: false, mensagem: "Confira o dia." };
   if (d > hoje) return { ok: false, mensagem: "Depois de hoje: confira a data." };
+  if (hoje >= DIA_DA_ABERTURA && d < DIA_DA_ABERTURA) return { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." };
   const agora = L.mesDe(hoje), antes = L.mesAnterior(agora), mes = L.mesDe(d);
   if (mes !== agora && mes !== antes) return { ok: false, mensagem: `Só se lança no mês de agora ou no anterior (${L.nomeDoMes(antes)}).` };
   return { ok: true, dia: d };

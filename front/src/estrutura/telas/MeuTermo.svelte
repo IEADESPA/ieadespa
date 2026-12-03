@@ -53,6 +53,16 @@
     document.querySelector(".conteudo")?.scrollTo?.({ top: 0 });
   }
   const clausulas = $derived(termo ? termo.parte1.slice(1).filter(([t, x]) => t || x) : []);
+  // no celular, a caixa só diz "role para ler tudo" quando o texto passa dela e ainda não se chegou ao fim
+  let maisAbaixo = $state(false);
+  function medirRolagem(el: HTMLElement) {
+    const medir = () => { maisAbaixo = el.scrollHeight - el.scrollTop - el.clientHeight > 8; };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    el.addEventListener("scroll", medir, { passive: true });
+    return () => { ro.disconnect(); el.removeEventListener("scroll", medir); };
+  }
 
   // ---------- assinar: a frase marcada e a senha ----------
   let frase = $state(false);
@@ -116,7 +126,7 @@
 
 {#snippet leitura(i: number)}
   {#if celular}
-    <div class="leitura"><div class="rola">{@render texto(i)}</div></div>
+    {#key i}<div class="leitura" class:mais={maisAbaixo}><div class="rola" {@attach medirRolagem}>{@render texto(i)}</div></div>{/key}
   {:else}
     <div class="texto">{@render texto(i)}</div>
   {/if}
@@ -241,9 +251,10 @@
   .clausula { margin: 0 0 6px; text-align: justify; }
   .clausula strong { color: var(--sv-titulo); }
   /* no celular, o texto rola dentro da caixa (r33Leitura) */
-  .leitura { position: relative; height: 330px; flex: none; border: 1px solid var(--sv-borda); border-radius: 12px; background: var(--sv-sup); overflow: hidden; }
-  .rola { height: 100%; overflow-y: auto; padding: 12px 14px 40px; font-size: 12.5px; }
-  .leitura::after { content: "role para ler tudo ▾"; position: absolute; left: 0; right: 0; bottom: 0; height: 46px; display: flex; align-items: flex-end; justify-content: center;
+  .leitura { position: relative; flex: none; border: 1px solid var(--sv-borda); border-radius: 12px; background: var(--sv-sup); overflow: hidden; }
+  .rola { max-height: 330px; overflow-y: auto; padding: 12px 14px; font-size: 12.5px; }
+  .leitura.mais .rola { padding-bottom: 40px; }
+  .leitura.mais::after { content: "role para ler tudo ▾"; position: absolute; left: 0; right: 0; bottom: 0; height: 46px; display: flex; align-items: flex-end; justify-content: center;
     padding-bottom: 6px; font-size: 11.5px; font-weight: 700; color: var(--sv-link); background: linear-gradient(rgba(255, 255, 255, 0), var(--sv-sup) 62%); pointer-events: none; }
   .tit-parte { font-size: 14px; color: var(--sv-titulo); }
   .sub-tit { display: block; font-size: 12.5px; font-weight: 700; color: var(--sv-titulo); padding: 8px 0 6px; }

@@ -964,10 +964,10 @@ let meuTermoMontado = false;
 function mostrarMeuTermoCasca(aberto) {
   const termo = document.getElementById("mvTermo");
   const ficha = document.getElementById("mvFicha");
-  const grade = document.querySelector("#subMeupainelMinhavida .vida-grade");
   if (termo) termo.style.display = aberto ? "" : "none";
   if (ficha) ficha.style.display = aberto ? "none" : "";
-  if (grade) grade.style.display = aberto ? "none" : "";
+  // o resto da página da Minha vida (os compromissos, "O que é meu" e "Mais da minha vida na igreja") sai junto: a tela do termo fica sozinha (r34)
+  document.querySelectorAll("#subMeupainelMinhavida .vida-grade, #subMeupainelMinhavida .vida-mais-secao").forEach((el) => { el.style.display = aberto ? "none" : ""; });
 }
 function abrirMeuTermoCasca(termoId) {
   const id = Number(termoId);

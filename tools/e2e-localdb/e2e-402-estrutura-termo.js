@@ -246,6 +246,8 @@ async function principal() {
   r = await T(TOKENS.pin(M.jonas), "POST", "assinar", undefined, { termoIds: [tDebora, tAbel], frase: true, senha: "2864" });
   ok(r.status === 200 && r.body.assinados === 2, "o Secretário Geral assina antes ou depois do Presidente", JSON.stringify(r.body));
   r = await T(TOKENS.pastor, "GET", "lista");
+  ok(r.body.numeros.completos + r.body.numeros.faltaGeral + r.body.numeros.esperandoPessoa === r.body.numeros.termos && r.body.numeros.completos === r.body.lista.filter((x) => x.falta === "completo").length,
+    "os números somam o total e o completo é o mesmo da linha", JSON.stringify(r.body.numeros));
   ok(porId(r.body.lista, tDebora).falta === "completo" && porId(r.body.lista, tDebora).feitas === 4 && porId(r.body.lista, tAbel).falta === "falta o Presidente", "as quatro assinaturas da Débora; o dirigente espera o Presidente");
 
   console.log("== o PDF ==");

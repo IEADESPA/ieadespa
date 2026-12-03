@@ -232,7 +232,8 @@ async function listaDoNivel(pool, visao, hoje, anoPedido) {
   const lista = termos.map((t) => ({ ...resumoDoTermo(t), grupo: GRUPO(t), pdf: regras.podeBaixarPdf(t, eu) }));
   const numeros = {
     termos: lista.length,
-    completos: lista.filter((x) => x.feitas === 4).length,
+    // completo é o que não espera mais ninguém (o mesmo "completo" da linha): o mandato antigo, sem quem deu a posse, fecha com três; assim os números somam o total
+    completos: lista.filter((x) => x.falta === "completo").length,
     faltaGeral: lista.filter((x) => x.aceito && x.falta !== "completo").length,
     esperandoPessoa: lista.filter((x) => !x.aceito).length
   };

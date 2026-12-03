@@ -3,7 +3,7 @@
 // de abertura da rodada 27 ("r27-saldos-abertura") como a 1ª linha.
 //
 // - Um extrato por congregação, como o de um banco, sem mês: entra o Pix na conta geral e a espécie entregue; quando um relatório fecha, de
-//   qualquer mês, sai só a parte da Geral (o resto já é da congregação). A despesa dela paga pela Geral sai daqui (parte 8, ainda sem linha).
+//   qualquer mês, sai só a parte da Geral (o resto já é da congregação). A despesa dela paga pela Geral sairá daqui (parte 8: ainda sem linha, e a tela não a promete).
 // - O Pix entra pelo dia em que foi lançado (o extrato da Cora ainda não entra no sistema): os Pix seguidos viram uma linha só, até o próximo
 //   movimento de outro tipo. A espécie entra no dia em que a Geral aceitou o repasse (o recibo); o relatório, no dia do último repasse aceito.
 // - "Com a congregação": a espécie lançada que ainda não foi entregue à Geral.

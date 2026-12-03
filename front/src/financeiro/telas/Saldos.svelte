@@ -21,7 +21,8 @@
   let { celular }: Props = $props();
 
   const nivel = nivelDaTesouraria();
-  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando um relatório fecha, de qualquer mês, sai só a parte da Geral: o resto já é da congregação. A despesa dela paga pela Geral sai daqui. Se faltar, a congregação cobre com a espécie.";
+  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando um relatório fecha, de qualquer mês, sai só a parte da Geral: o resto já é da congregação. Se faltar, a congregação cobre com a espécie.";
+  // "A despesa dela paga pela Geral sai daqui" (o r26) volta com a parte 8, quando essa despesa existir no sistema (o portão de 03/12, M2)
   let painel = $state.raw<PainelSaldos | null>(null);
   let extrato = $state.raw<ExtratoCongregacao | null>(null);
   let carregando = $state(true);

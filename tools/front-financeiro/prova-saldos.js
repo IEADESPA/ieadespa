@@ -72,6 +72,9 @@ module.exports = async function provarSaldos(f) {
     "geral: a linha de cada uma (o que falta em vermelho; com ela)", t.slice(300, 1100));
   ok(t.includes("+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie parada"), "geral: o resto numa linha (o desenho)");
   ok(t.includes("Como um extrato de banco, sem mês. Entra o Pix na conta geral e a espécie entregue."), "geral: a ajuda embaixo da lista");
+  // M2 (o portão de 03/12): a despesa paga pela Geral é da parte 8; a tela não promete o que ainda não faz
+  ok(!t.includes("A despesa dela paga pela Geral sai daqui") && t.includes("o resto já é da congregação. Se faltar, a congregação cobre com a espécie."),
+    "geral: a ajuda sem a promessa da despesa paga pela Geral (parte 8)", t.slice(-500));
   let ex = await extratoDireita(s.page);
   ok(ex.startsWith("Vila Nova o extrato, sem mês É dela, na Geral R$ 7.228,00 a Geral não pode gastar Com a congregação R$ 410,00 espécie lançada e não entregue O que aconteceu Entrou/saiu Saldo"),
     "geral: à direita, o extrato de Vila Nova com as duas caixas", ex.slice(0, 300));

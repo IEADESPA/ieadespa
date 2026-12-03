@@ -170,7 +170,7 @@ async function lerFamiliaDaSaida(executor, sql, membroId, dia) {
 // null. A entrada por PIN e por código chamam isto só quando a ficha não está ATIVA (a consulta delas não muda); a sessão que nasce é restrita.
 async function lerQuemSaiuComCartaViva(executor, sql, membroId, hoje) {
   const r = await executor.request().input("id", sql.Int, Number(membroId)).input("hoje", sql.Date, hoje)
-    .query(`SELECT m.MembroId, m.Nome, m.Email FROM MembroReferencia m WHERE m.MembroId = @id AND m.Status = N'DESLIGADO'
+    .query(`SELECT m.MembroId, m.Nome, m.Email, m.DataNascimento FROM MembroReferencia m WHERE m.MembroId = @id AND m.Status = N'DESLIGADO'
               AND EXISTS (SELECT 1 FROM SaidasDoRol s WHERE s.MembroId = m.MembroId AND s.VoltouEm IS NULL AND s.ConteudoApagadoEm IS NULL
                             AND s.DiaSaida >= DATEADD(DAY, -30, @hoje))`);
   return (r.recordset || [])[0] || null;

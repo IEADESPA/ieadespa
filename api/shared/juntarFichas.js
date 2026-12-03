@@ -130,7 +130,11 @@ function lerEscolhas(entrada, { fica, sai }) {
 //  - ARQUIVAR: o mesmo fato registrado duas vezes — a linha da que sai vai INTEIRA para JuncoesFichasArquivo (para conferir e desfazer) e sai da tabela;
 //  - o resto BLOQUEIA a junção: as duas fichas têm algo EM ANDAMENTO que só uma pode ter (liderança, cargo em aberto, matrícula ativa...) — alguém da
 //    secretaria encerra o da ficha que sai antes (a tela diz o quê).
-const DESCARTAR = new Set(["MembroPins", "AcessoTentativas", "NotificacaoPreferencias", "Notificacoes", "ConquistasDesbloqueadas", "ConquistasEventos", "DesafiosWebAuthn"]);
+const DESCARTAR = new Set(["MembroPins", "SenhasPessoa", "AcessoTentativas", "NotificacaoPreferencias", "Notificacoes", "ConquistasDesbloqueadas", "ConquistasEventos", "DesafiosWebAuthn"]);
+// A senha da pessoa e o PIN (login novo, 03/12/2026) são guardados presos à matrícula (o hash leva o número): os da ficha que sai nunca passam para a que fica
+// (lá não confeririam nunca, e a linha ainda tiraria da pessoa a passagem pelo PIN ou pela senha antiga). São apagados antes do movimento, haja conflito ou
+// não; a pessoa entra com a senha da ficha que fica ou cria a dela pelo "Esqueci a senha" ou pela senha provisória. Desfazer a junção não os devolve.
+const APAGAR_DA_QUE_SAI = new Set(["SenhasPessoa", "MembroPins"]);
 const ARQUIVAR = new Set(["Presencas", "RespostasEnquete", "PublicoEnqueteCustom", "MinisterioMenoresPoliticaAceites", "CodigoCondutaAceites", "EscalasAlocacoes",
   "EscalasEquipeMembros", "EbdTurmaProfessores", "OficiantesBatismo", "AFMTurmaAlunos", "CerimoniasComissaoUncao", "SaidaAprovacoes", "VinculosFamiliares",
   "CredenciamentosAssembleia", "ComunicacaoEntregas", "DeclaracoesConflitoInteresse", "EscalasRodizioGrupoMembros", "CpfLeituras",
@@ -164,7 +168,7 @@ const ROTULOS = {
   CredenciaisEclesiasticas: "credencial", CargosMinisteriaisHistorico: "histórico de cargos", Consagracoes: "consagrações", Lideranca: "acesso de liderança",
   SessoesAtivas: "sessões (encerradas)", TransferenciasCongregacao: "transferências", SolicitacoesEdicaoPessoa: "sugestões de alteração", CpfLeituras: "leituras do CPF",
   RespostasEnquete: "respostas de enquetes", PublicoEnqueteCustom: "público de enquetes", Notificacoes: "avisos", NotificacaoPreferencias: "preferências de aviso",
-  PushInscricoesMembro: "avisos no celular", MembroPins: "PIN de acesso", ChavesAcesso: "chaves de acesso do aparelho", TermosAssinados: "termos assinados",
+  PushInscricoesMembro: "avisos no celular", MembroPins: "PIN de acesso", SenhasPessoa: "senha de acesso", ChavesAcesso: "chaves de acesso do aparelho", TermosAssinados: "termos assinados",
   ConsentimentosLGPD: "consentimentos (LGPD)", ComunicacaoConsentimentos: "consentimentos de comunicação", ComunicacaoEntregas: "comunicados recebidos",
   Matriculas_AFM: "matrícula na AFM", AFMTurmaAlunos: "turmas da AFM", TrilhaMatriculas: "trilhas de formação", VoluntariadoAdesoes: "adesões ao voluntariado",
   VoluntariosHabilitacao: "habilitação de voluntário", EventoOrganizadores: "organização de eventos", SetoresTecnicosMembros: "setores técnicos",
@@ -216,4 +220,4 @@ function previaParaTela(contagens) {
 const chaveDoNome = (nome) => String(nome || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
-  DESCARTAR, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES };
+  DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES };

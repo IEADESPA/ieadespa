@@ -1,6 +1,7 @@
 // shared/travaPermissoes.js — quem ainda administra os acessos.
 // Tirar o cargo ou o acesso da última pessoa que consegue usar a permissão "permissoes" deixa a igreja sem ninguém para conceder, retirar ou devolver acesso
-// (nem para desfazer o próprio ato). Conta só quem entra de verdade com ela: cargo vigente pelo dia de Brasília, ATIVO no rol, com senha, papel do nível geral
+// (nem para desfazer o próprio ato). Conta só quem entra de verdade com ela: cargo vigente pelo dia de Brasília, ATIVO no rol, com senha (a própria, do login
+// novo de 03/12/2026, ou a do cargo de antes, que a passagem aceita), papel do nível geral
 // (GestaoLideranca só aceita o geral) e sem a recertificação da permissão vencida (o login a tira da sessão). Usado pela medida cautelar e pelo cadastro.
 
 const PODE_ADMINISTRAR = `
@@ -8,7 +9,8 @@ const PODE_ADMINISTRAR = `
   FROM Lideranca l
   JOIN Papeis p ON p.PapelId = l.PapelId
   JOIN MembroReferencia m ON m.MembroId = l.MembroId
-  WHERE m.Status = 'ATIVO' AND l.SenhaHash IS NOT NULL AND p.Nivel = 'GLOBAL'
+  WHERE m.Status = 'ATIVO' AND p.Nivel = 'GLOBAL'
+    AND (l.SenhaHash IS NOT NULL OR EXISTS (SELECT 1 FROM SenhasPessoa s WHERE s.MembroId = l.MembroId AND s.Provisoria = 0))
     AND (l.EscopoTipo IS NULL OR l.EscopoTipo IN ('GLOBAL', 'DEPARTAMENTO'))
     AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje)
     AND (',' + REPLACE(p.Permissoes, ' ', '') + ',') LIKE '%,permissoes,%'

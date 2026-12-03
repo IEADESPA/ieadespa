@@ -500,10 +500,10 @@ function renderizarDadosPerfil(membroId) {
     </div>
     ${authPermissoes.includes("pessoas") ? `
     <div class="cartao-perfil" style="margin-top:12px;">
-      <h4 style="margin:0 0 8px; color: var(--cor-primaria);">Acesso ao Meu Painel (PIN)</h4>
-      <p class="subtitle">O membro entra com a matrícula e um PIN de 4 números que ele mesmo cria, confirmando o e-mail cadastrado. Para quem não tem e-mail (ou perdeu o acesso a ele), gere um PIN provisório e entregue pessoalmente.</p>
-      <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="gerarPinProvisorioAcao" data-args-click="${argsAttr(Number(membroId))}">🔐 Gerar PIN provisório</button>
-      <div id="resultadoPinProvisorio"></div>
+      <h4 style="margin:0 0 8px; color: var(--cor-primaria);">Acesso ao sistema (senha)</h4>
+      <p class="subtitle">Cada pessoa entra com a matrícula e a senha que ela mesma cria. Quem esqueceu usa "Esqueci a senha" na entrada (o código vai para o e-mail cadastrado). Para quem não tem e-mail, perdeu o acesso a ele ou ficou bloqueado, gere uma senha provisória e entregue pessoalmente: ela vale 7 dias e só serve para a pessoa criar a dela.</p>
+      <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="gerarSenhaProvisoriaAcao" data-args-click="${argsAttr(Number(membroId))}">🔐 Gerar senha provisória</button>
+      <div id="resultadoSenhaProvisoria"></div>
     </div>` : ""}`;
   carregarHistoricoSiteMembro(membroId);
 }

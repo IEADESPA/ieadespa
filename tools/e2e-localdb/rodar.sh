@@ -358,6 +358,20 @@ case "$1" in
     migrar 175 2
     base salvar cenario-175
     ;;
+  preparar-500)
+    # O LOGIN NOVO (issue #120, 03/12/2026): a partir da base "cenario-189", aplica a 300, a 301 e a 302 (as da produção de 01/12) e a 500 a 503
+    # duas vezes (a senha própria, o aparelho lembrado, a marca da chave e o aviso da provisória na Geral; prova a idempotência); salva "cenario-500" (e2e-500 monta o próprio cenário).
+    cd "$AQUI"
+    base restaurar cenario-189
+    migrar 300 1
+    migrar 301 1
+    migrar 302 1
+    migrar 500 2
+    migrar 501 2
+    migrar 502 2
+    migrar 503 2
+    base salvar cenario-500
+    ;;
   roteiro)
     shift
     cd "$AQUI"

@@ -1,18 +1,38 @@
-// GestaoPinMembro (fecho da v7.5) — a Secretaria gera um PIN PROVISÓRIO para o membro que não tem e-mail (ou perdeu o acesso a ele).
+// GestaoPinMembro — a secretaria gera uma SENHA PROVISÓRIA para quem não tem e-mail (ou perdeu o acesso a ele). (Login novo, issue #120, 03/12/2026: antes era o
+// PIN provisório de 4 números; o caminho da rota ficou o mesmo.)
 // POST /api/gestao/pin-membro -> { membroId }      (permissão "pessoas"; o membro precisa estar no escopo de quem gera, pela regra de PESSOA:
 //                                                    congregação e, para quem alcança só uma Extensão da Tenda, a mesma Extensão — escopoRotas.noEscopoDaPessoa)
 //
-// O PIN é aleatório, sem nenhum dos padrões fáceis, vale por 7 dias e o membro é obrigado a trocar por um dele ao entrar. Aparece UMA vez, na tela da
-// Secretaria, que o entrega pessoalmente. Não vai para a auditoria, para o log nem para o e-mail; se o membro tem e-mail, é avisado de que a Secretaria
-// gerou um PIN provisório (para estranhar se não foi ele quem pediu); a resposta só diz "avisado" quando o e-mail saiu. Gerar um novo também desbloqueia a pessoa.
+// A senha provisória é aleatória (8 letras e números, sem os parecidos: shared/senhaPessoa.js), vale por 7 dias e só serve para a pessoa criar a própria
+// ao entrar. Aparece UMA vez, na tela da secretaria, que a entrega pessoalmente. Não vai para a auditoria, para o log nem para o e-mail; se a pessoa tem
+// e-mail, é avisada de que a secretaria gerou uma senha provisória (para estranhar se não foi ela quem pediu); a resposta só diz "avisado" quando o e-mail
+// saiu. Gerar uma nova também desbloqueia a pessoa e encerra as sessões dela (o aparelho lembrado junto).
 const { getPool, sql } = require("../shared/db");
 const auth = require("../shared/auth");
 const { noEscopoDaPessoa } = require("../shared/escopoRotas");
 const nivelDoCargo = require("../shared/nivelDoCargo");
-const pinMembro = require("../shared/pinMembro");
+const senhas = require("../shared/senhaPessoa");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("../shared/auditoria");
 const { emTransacao } = require("../shared/transacaoCurta");
 const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
+
+const REGRA_AVISO_GERAL = "SENHA_PROVISORIA_NA_GERAL";      // migração 503 (sino só)
+async function avisarPresidente(pool, { alvo, por, log }) {
+  try {
+    const presidente = await require("../shared/criseSegurancaDb").presidenteAtual(pool);
+    if (!presidente) { log.error("[SENHA PROVISÓRIA] cargo da Geral: não há Presidente vigente para avisar (a trilha registra a geração)."); return; }
+    // a referência é a linha da trilha desta geração: cada geração é um aviso (a mesma pessoa pode precisar de outra provisória depois)
+    const trilha = (await pool.request().input("m", sql.Int, alvo.MembroId).query(`SELECT TOP 1 AuditId FROM AuditLog
+      WHERE Tabela = N'SenhasPessoa' AND RegistroId = @m AND Acao = N'SENHA_PROVISORIA_GERADA' ORDER BY AuditId DESC`)).recordset[0];
+    const quando = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+    await require("../shared/notificacoes").criarNotificacao(pool, {
+      regraChave: REGRA_AVISO_GERAL, destinatarioMembroId: presidente.membroId, categoria: "ADMINISTRACAO",
+      titulo: "Senha provisória de um cargo da Geral",
+      mensagem: `${por.nome || "A Secretaria Geral"} (matrícula ${por.membroId}) gerou uma senha provisória para ${alvo.Nome} (matrícula ${alvo.MembroId}), que tem cargo da Geral, em ${quando}. Se não foi combinado com você, procure a Secretaria Geral.`,
+      referenciaTabela: trilha ? "AuditLog" : "MembroReferencia", referenciaId: trilha ? trilha.AuditId : alvo.MembroId
+    });
+  } catch (e) { log.error("[SENHA PROVISÓRIA] o aviso ao Presidente não saiu:", e && e.message); }
+}
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "pessoas");
@@ -21,6 +41,12 @@ module.exports = async function (context, req) {
   const membroId = auth.idDeRota(corpo.membroId);
   if (!membroId) {
     context.res = { status: 400, body: { sucesso: false, mensagem: "Informe a matrícula do membro." } };
+    return;
+  }
+
+  // ninguém gera a própria (nem a Secretaria Geral): a própria senha se troca em Meu Perfil → Segurança
+  if (Number(membroId) === Number(usuario.membroId)) {
+    context.res = { status: 403, body: { sucesso: false, mensagem: nivelDoCargo.MENSAGEM_PROPRIA } };
     return;
   }
 
@@ -35,18 +61,22 @@ module.exports = async function (context, req) {
     context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
     return;
   }
-  // Quem tem cargo de liderança vigente: o PIN provisório abre a sessão de titular dele, e a regra é a do nível do cargo com a confirmação recente (25 e 26/11).
-  if (!(await nivelDoCargo.conferirPinDeLideranca(pool, sql, req, context, usuario, membroId))) return;
+  // Quem tem cargo: a secretaria do nível de cima, com a confirmação recente (decisão de 03/12/2026: shared/nivelDoCargo.js).
+  const situacaoDoCargo = await nivelDoCargo.conferirPinDeLideranca(pool, sql, req, context, usuario, membroId);
+  if (!situacaoDoCargo) return;
 
-  const pin = pinMembro.gerarPinProvisorio({ nascimento: m.DataNascimento, matricula: membroId });
-  // O PIN novo, a queda das sessões abertas da pessoa (v7.6: se alguém entrou com o PIN antigo, sai) e a trilha de quem gerou numa transação só
-  // (shared/transacaoCurta.js): se a trilha não grava, o PIN não muda e nenhum PIN é entregue (revisão de fora, 26/11/2026). O e-mail fica para depois do commit.
-  const derrubadas = await emTransacao(pool, async ({ executor, transacao }) => {
-    await pinMembro.gravarPinNaTransacao(executor, membroId, pin, { provisorioPor: usuario.membroId });
+  const senhaProvisoria = senhas.gerarProvisoria();
+  // A senha provisória, a queda das sessões abertas da pessoa e a trilha de quem gerou numa transação só (shared/transacaoCurta.js): se a trilha não grava,
+  // nada muda e nenhuma senha é entregue (revisão de fora, 26/11/2026). O e-mail fica para depois do commit.
+  await emTransacao(pool, async ({ executor, transacao }) => {
+    await senhas.gravarSenha(executor, membroId, senhas.formaDaProvisoria(senhaProvisoria), { provisoriaPor: usuario.membroId });
     const sessoes = await auth.revogarSessoesDoMembro(executor, sql, membroId);
-    await registrarAuditoriaNaTransacao(transacao, { tabela: "MembroPins", registroId: membroId, acao: "PIN_PROVISORIO_GERADO", usuarioId: usuario.membroId, dadosDepois: { validadeDias: pinMembro.VALIDADE_PROVISORIO_DIAS, sessoesEncerradas: sessoes } });
+    await registrarAuditoriaNaTransacao(transacao, { tabela: "SenhasPessoa", registroId: membroId, acao: "SENHA_PROVISORIA_GERADA", usuarioId: usuario.membroId, dadosDepois: { validadeDias: senhas.VALIDADE_PROVISORIA_DIAS, sessoesEncerradas: sessoes } });
     return sessoes;
   });
+
+  // Cargo da Geral: o aviso ao Presidente no sino (decisão de 03/12/2026), sem a senha. Nunca falha para quem gerou: a senha já foi gravada com a trilha.
+  if (situacaoDoCargo.cargoDaGeral) await avisarPresidente(pool, { alvo: m, por: usuario, log: context.log });
 
   // O aviso ao membro: enviarEmailNotificacao devolve false (sem lançar) quando o serviço não manda. "Avisado" só quando o envio deu certo; o aviso que não sai
   // fica dito na resposta e na trilha (sem o PIN e sem o endereço).
@@ -55,21 +85,21 @@ module.exports = async function (context, req) {
     try {
       avisado = (await enviarEmailNotificacao({
         email: m.Email,
-        titulo: "A Secretaria gerou um PIN provisório para o seu acesso",
-        mensagem: `Olá, ${m.Nome}. A Secretaria gerou um PIN provisório para você entrar no Meu Painel. Ele foi entregue a você pela Secretaria, vale por ${pinMembro.VALIDADE_PROVISORIO_DIAS} dias e você vai criar o seu próprio ao entrar. Se você não pediu isso, avise a Secretaria.`
+        titulo: "A Secretaria gerou uma senha provisória para o seu acesso",
+        mensagem: `Olá, ${m.Nome}. A Secretaria gerou uma senha provisória para você entrar no sistema. Ela foi entregue a você pela Secretaria, vale por ${senhas.VALIDADE_PROVISORIA_DIAS} dias e você vai criar a sua própria senha ao entrar. Se você não pediu isso, avise a Secretaria.`
       })) === true;
-    } catch (e) { context.log.error("Falha ao avisar o membro do PIN provisório:", e.message); }
+    } catch (e) { context.log.error("Falha ao avisar o membro da senha provisória:", e.message); }
     if (!avisado) {
       avisoEmailNaoSaiu = true;
-      await registrarAuditoria({ tabela: "MembroPins", registroId: membroId, acao: "Aviso do PIN provisório não enviado", usuarioId: usuario.membroId });
+      await registrarAuditoria({ tabela: "SenhasPessoa", registroId: membroId, acao: "Aviso da senha provisória não enviado", usuarioId: usuario.membroId });
     }
   }
 
-  const mensagem = `PIN provisório de ${m.Nome}: entregue pessoalmente. Vale por ${pinMembro.VALIDADE_PROVISORIO_DIAS} dias, e o membro cria o próprio PIN ao entrar. Esta tela não mostra o PIN de novo.`
+  const mensagem = `Senha provisória de ${m.Nome}: entregue pessoalmente. Vale por ${senhas.VALIDADE_PROVISORIA_DIAS} dias, e a pessoa cria a própria senha ao entrar. Esta tela não mostra a senha provisória de novo.`
     + (avisoEmailNaoSaiu ? " Atenção: o aviso por e-mail não saiu; avise a pessoa por outro meio." : "");
   context.res = {
     status: 200,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-    body: { sucesso: true, pin, nome: m.Nome, validadeDias: pinMembro.VALIDADE_PROVISORIO_DIAS, avisadoPorEmail: avisado, avisoEmailNaoSaiu, mensagem }
+    body: { sucesso: true, senhaProvisoria, nome: m.Nome, validadeDias: senhas.VALIDADE_PROVISORIA_DIAS, avisadoPorEmail: avisado, avisoEmailNaoSaiu, mensagem }
   };
 };

@@ -180,5 +180,6 @@ bash rodar.sh preparar-188
 bash rodar.sh preparar-189
 BASE=cenario-189 bash rodar.sh roteiro e2e-104-saidas-do-rol-tabela.js
 BASE=cenario-189 bash rodar.sh roteiro e2e-105-volta-sem-cargo.js
-BASE=cenario-189 bash rodar.sh roteiro e2e-106-saida-do-membro.js
+bash rodar.sh preparar-500
+BASE=cenario-500 bash rodar.sh roteiro e2e-106-saida-do-membro.js
 echo TUDO-PRONTO

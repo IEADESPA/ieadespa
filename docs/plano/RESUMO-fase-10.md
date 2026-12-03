@@ -1,107 +1,57 @@
 # FASE 10 em uma página (resumo para começar o dia)
 
-**O plano até 01/01/2027** (o que entra no dia 1º, semana a semana, as datas de "vai ou não vai" e o que depende dele):
-[`plano-ate-01-01-2027.md`](plano-ate-01-01-2027.md) (25/11/2026).
+Estado em **03/12/2026**. O plano completo, refeito nesta data com o que de fato aconteceu, está em
+[`fase-10-experiencia-design-performance.md`](fase-10-experiencia-design-performance.md); as decisões rodada a rodada,
+no registro [`fase-10-registro-ate-02-12-2026.md`](fase-10-registro-ate-02-12-2026.md). As tarefas estão no backlog
+([`../gestao/BACKLOG.md`](../gestao/BACKLOG.md)) e as datas, no [`../PROJETO.md`](../PROJETO.md) e no
+[plano até 01/01](plano-ate-01-01-2027.md). Este resumo é atualizado a cada marco.
 
-Estado em 20/11/2026. O plano completo, com o porquê de cada decisão, está em
-[`fase-10-experiencia-design-performance.md`](fase-10-experiencia-design-performance.md) (≈1.460 linhas): leia só a
-seção que o trabalho do dia pede. Este resumo é atualizado junto com o plano a cada marco.
+## O objetivo
 
-Como ler: **Feito** = em produção ou aprovado por ele. **Homologação** = no ar só no preview do PR #21 (ramo `homolog`,
-que nunca é mesclado na `main`). **Falta** = ainda não começou.
+**01/01/2027: a Igreja trabalhando no sistema próprio**, com o Membros (todo o povo importado do sistema pago) e a
+entrada do dinheiro no Financeiro. A Estrutura e Configurações no fim de janeiro; a 2ª leva do Financeiro antes do 1º
+fechamento (começo de fevereiro). Até lá, **só esses 3 módulos**; o resto fica quieto.
 
-## Como a FASE 10 trabalha (decisões que valem para tudo)
+## Os marcos
 
-- **Um módulo por vez, numa ordem fixa** (17/11): sem perguntar "qual o próximo". Cada módulo passa por:
-  1. **desenho** em rodadas na página de propostas (`design/propostas`): no mínimo 3 opções por tela, os níveis local,
-     área e Geral (e o membro), notebook e celular (com a barra do telefone), claro e escuro;
-  2. **construção** na homologação, **exatamente** como foi aprovado (par "aprovado × construído" de toda tela);
-  3. **produção** só com o OK dele, depois de ele ver.
-- **Nada vai à produção sem ele ver e aprovar** (homologação ou artefato). Os documentos seguem com push na hora.
-- **As telas novas em Svelte 5 + TypeScript** (19/11, em `front/`); o servidor (`api/`) e o banco ficam.
-- **A realidade da Igreja vale mais que o Regimento** (o Regimento não foi aprovado): o desenho segue o que se vive hoje.
-- **Desenho em paralelo à construção:** um agente desenha a próxima rodada enquanto outro constrói; só o de
-  construção mexe no Git do código.
+| Data | Marco |
+| --- | --- |
+| 05/12 | O ensaio da importação no tamanho real (#79) |
+| 13/12 | O teste de restauração do banco (#89) |
+| 16 a 18/12 | O Membros completo na produção e a importação de todo o povo; o login com senha própria antes (#120) |
+| 20/12 | O congelamento: só correção |
+| 28/12 | O Financeiro, 1ª leva, na produção, com o OK dele |
+| 01/01 | O lançamento |
+| 31/01 | A Estrutura e Configurações na produção |
 
-**A ordem dos módulos:** 1 Pessoas e Membresia → 2 Financeiro → 3 Estrutura e Territórios → 4 Departamentos e
-Relatórios → 5 EBD → 6 Calendário Oficial → 7 Escalas e Habilitação de Voluntários → 8 Eventos e Congressos → 9 Vida
-Eclesiástica → 10 Órgãos Centrais e Regionais → 11 Disciplina e Ética → 12 Assistência Social → 13 Saúde
-Congregacional e cuidado pastoral → 14 Canais e Comunicação → 15 Crise e Segurança → 16 Formação e Certificação → 17
-Setores Técnicos → 18 Entidades Vinculadas → 19 Expansão e Missões → 20 Conformidade e Auditoria → 21 Administração
-de Acesso → 22 Conquistas.
+## Onde cada módulo está
 
-## Módulo 1: Pessoas e Membresia (Membros)
+- **Membros:** na produção desde 01/12 (a casca nova, o cadastro, as fichas, juntar fichas, a transferência, as
+  carteirinhas, a Minha vida, o importador). Falta: a saída do rol com a carta (#78, a fatia 2 **pausada**), a #118
+  (antes de os membros entrarem), os ajustes de juntar fichas (#107 a #111), a importação real.
+- **Financeiro:** partes 1 a 4 na homologação; a 5 (o repasse) fechada no código; a 6 (o caixa) em construção; a 7 (os
+  saldos) e os centros de custo (#86) por começar. Nada do Financeiro novo na produção ainda.
+- **Estrutura:** a construção começou em 02/12 (antes do previsto): a ficha da congregação e da área e a posse nos
+  cargos feitas no ramo; o painel em construção. A rodada 36 ainda espera a resposta dele.
+- **Login:** as partes 1 a 3 na produção. **Novo (03/12, #120):** uma senha própria que o navegador guarda, para todos,
+  **sem código por e-mail**.
 
-Plano: [v10.1a a v10.1e](fase-10-experiencia-design-performance.md#v101a-a-v101e--gestão-de-membros-o-primeiro-módulo-trazida-da-fase-11-em-13112026)
-e [o que falta para a produção](fase-10-experiencia-design-performance.md#membros-em-svelte-aprovado-no-visual-por-ele-19112026-e-o-que-falta-para-a-produção).
+## Como a fase trabalha hoje
 
-- **Feito:** o desenho (fechado em 14/11). Refeito do zero em Svelte e **aprovado no visual** por ele em 19/11 ("ficou
-  bom, bem rápido").
-- **Homologação:** a casca nova (igual ao desenho, com as fontes e os efeitos), Membros completo, as Carteirinhas e as
-  sobras 1 a 5 (inclusive o "Quero me cadastrar" do site). Ramo `v10-membros-svelte`.
-- **Falta, nesta ordem:**
-  1. o seletor de congregação final (a área primeiro, depois a congregação, com a procura), como peça comum;
-  2. os Desligamentos (o assistente: o que aconteceu, a data e o documento, e o que o sistema faz sozinho);
-  3. o **importador** do sistema pago (passo 9);
-  4. a **ida à produção**: as migrações 174 a 179, a permissão ALTER para juntar fichas (não provada no Azure), a
-     importação real e a troca do sistema pago.
-- **Antes da produção:** as 4 pendências das revisões do "Quero me cadastrar" (2 de segurança, 2 de consistência).
-- **Decisões que valem:** CPF inteiro só para a Secretaria Geral e a própria pessoa (mascarado no resto); CPF repetido
-  bloqueia e manda confirmar; um departamento por pessoa, por faixa etária; o membro muda sozinho o contato, o endereço
-  e o que está vazio, e o resto vira sugestão; nada de e-mail com a matrícula depois do cadastro pelo site (revelaria
-  quem não tem ficha).
-- **Esperando ele:** carteirinha de obreiro só a Secretaria Geral imprime; o QR de quem saiu mostra só o nome; o teste
-  da impressora de PVC; o OK final de Membros na homologação.
-- **Rodada de desenho de Membros (aprovada em 19/11),** depois do Financeiro: a família como unidade, as listas
-  inteligentes e o assistente de movimentação (desligamento, falecimento, readmissão).
+- **O desenho terminou** na rodada 36 (27/11). Uma 37 só para rever tela reprovada. Versão única, só no claro, com os
+  níveis (local, área, Geral e o membro) e o notebook e o celular.
+- **Construir exatamente o aprovado,** com o par "aprovado × construído" de toda tela; as telas novas em Svelte 5 +
+  TypeScript; o servidor e o banco (SQL Server) ficam.
+- **2 agentes ao mesmo tempo;** desde 02/12, os dois são construtores (o Financeiro e a Estrutura). O revisor entra no
+  portão de cada ramo, antes da homologação e antes da produção.
+- **Nada vai à produção sem ele ver e aprovar,** e o código vai só por pull request, com a cópia do banco antes de
+  migração e o plano de volta.
+- **A realidade da Igreja vale mais que o Regimento.**
+- **Nada fora do backlog:** pedido novo vira issue; mudança de escopo, uma linha em `docs/gestao/MUDANCAS.md`.
 
-## Módulo 2: Financeiro
+## O que ficou para trás (vai para depois do lançamento)
 
-Plano: [o desenho aprovado e o que a Igreja vive hoje](fase-10-experiencia-design-performance.md#financeiro-módulo-2-o-desenho-aprovado-e-o-que-a-igreja-vive-hoje),
-[a realidade do dinheiro](fase-10-experiencia-design-performance.md#a-realidade-do-dinheiro-que-vale-mais-que-o-regimento-ele-19112026)
-e [a rodada 20](fase-10-experiencia-design-performance.md#rodada-20-o-que-ele-aprovou-e-o-que-muda-20112026).
-
-- **Desenho:** a rodada 19 foi reprovada inteira (trouxe do Regimento o que não existe). A 20 foi respondida. A **21
-  está publicada** (20/11) na página leve, com os acertos da 20.
-- **Aprovados:** o caminho do repasse, o seletor de congregação, a folha do recebimento, os relatórios ("Monte o seu
-  gráfico"), o lançamento de dízimos, o dízimo digital (a lista própria em 3 passos), o contador ("o ano numa linha") e
-  o caixa único em 4 passos.
-- **Decisões que valem (a realidade do dinheiro):**
-  - NÃO existe no Financeiro: culto, malote, contagem no domingo à noite, cofre, duas pessoas contando, depósito
-    semanal, "oferta da ceia". As ofertas são a **de culto** (genérica) e a **voluntária**;
-  - a espécie vira Pix logo; o caixa único separa espécie e Pix e termina o dia com a espécie em zero; **só a
-    Tesouraria Geral tem caixa** (a congregação, quando tiver CNPJ de filial e conta própria);
-  - o repasse é mensal ou parcial, e todo mês tem de vir; não existe "atrasado" no meio do mês;
-  - o rateio divide só os **60% da Geral**; os 40% da congregação já saíram no repasse; o retido sai dos 40% depois
-    das despesas; o dízimo do pastor sai dos 30% do Presidente;
-  - **departamentos e secretarias ficam fora do 60/40** (Missões é secretaria), com centenas de centros de custo;
-  - o dízimo digital: a congregação liga primeiro; a Geral só **fecha** o repasse e o mês depois de ligar cada um a
-    um recibo do bloco ou excluí-lo com motivo (e o membro é avisado);
-  - a congregação e a área veem para onde foram os 60% delas, por centro de custo;
-  - os comprovantes de Pix vão pelo sistema (acaba o telefone); do dia 1 ao 5, o lançamento tem o mês de referência;
-  - o mural: 50 nomes por folha, sem importar o bloco, e validação (QR) em cada folha;
-  - o contador é **anual** (o formato que a Receita recebe); trabalho voluntário não entra.
-- **Esperando ele:** as escolhas da rodada 21 (página leve, coleção `escolhas`) e as 5 dúvidas da 20 (a espécie da
-  congregação vai para a conta dela ou para a geral; o retido fica em dinheiro ou é depositado; o Pix dos membros cai
-  direto na geral; receitas acima de R$ 4,8 milhões e a ECD; mostrar "atrasada").
-- **Próximo:** com a 21 aprovada, a construção do núcleo em Svelte: entradas, repasse, caixa, recibo, rateio, tesouro
-  e mural.
-
-## Módulos 3 a 22
-
-Falta: o desenho começa depois do Financeiro, um por vez, na ordem acima.
-
-## Fora dos módulos
-
-- **Logo depois do módulo em curso:** o celular das telas principais (menu em abas no alto, nada preso embaixo) e o
-  Meu Perfil (espera as observações dele).
-- **Velocidade:** as correções 1 a 3 estão em produção; as 4 a 7 esperam a ordem dele.
-- **Conciliação bancária** (casar pelo valor com sinal): só na homologação, esperando o "pode corrigir".
-- **Varredura de segurança e de defeitos:**
-  [o plano](fase-10-experiencia-design-performance.md#varredura-de-segurança-e-de-defeitos-do-que-já-existe-plano-de-18112026)
-  roda em pedaços de 30 minutos, com vários agentes; começa só quando ele disser.
-- **As versões transversais** (v10.2 a v10.16): a entrada sem código por e-mail a cada vez, o sistema de design, a
-  linguagem limpa, a navegação, as peças padrão, o desempenho (100 pessoas sem travar e a assembleia de 1.000), a
-  importação periódica, os indicadores, a impressão, o site como conteúdo (depois do evento de novembro), o domínio e a
-  borda, e o Pix pela Cora. Entram nos módulos à medida que cada tela é refeita; as Travas de Revisão 10-A, 10-B e 10-C
-  fecham a fase.
+A família como unidade e as listas inteligentes no Membros; o Meu Perfil; as correções de velocidade 4 e 6 e o teste de
+carga; o modo assembleia de 1.000; a varredura das telas antigas e os 6 lotes de segurança (janeiro, com o revisor de
+fora); os indicadores e o painel do Presidente; o site como conteúdo; o DNS; o Pix pela Cora. O destino de cada um
+está no plano, seção 4.

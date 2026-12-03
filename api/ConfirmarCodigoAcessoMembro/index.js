@@ -1,19 +1,14 @@
-// ConfirmarCodigoAcessoMembro (vB.5 — Login simplificado pro membro comum)
-// Passo 2: confere o código e emite uma sessão de verdade — mesmo
-// mecanismo de shared/auth.js::criarSessao que Lideranca já usa, só que
-// com permissoes vazias e nivel nulo (as rotas administrativas continuam
-// batendo 403 sozinhas, exigirPermissao/exigirNivelGlobal não abrem
-// exceção pra ninguém). Termos de Confidencialidade (v2.7) não se aplicam
-// aqui: são sobre acessar DADO DE OUTRA PESSOA como Secretaria, e uma
-// sessão de autoatendimento nunca tem permissão pra isso.
-// POST /api/membro/confirmar-codigo -> { matricula, codigo }
-const { getPool, sql } = require("../shared/db");
+// ConfirmarCodigoAcessoMembro — o "ESQUECI A SENHA" (e o primeiro acesso de quem tem e-mail): confere o código de 6 números que foi para o e-mail do cadastro.
+// Login novo (issue #120, 03/12/2026): o código NÃO abre mais a sessão. Certo, ele devolve o bilhete de "crie a sua senha" (5 minutos, fase "senha"), e a
+// pessoa cria a senha nova em auth/criar-senha, que segue como a entrada (na Geral, ainda pede a chave do aparelho: o e-mail não substitui a chave).
+// É o ÚNICO uso do e-mail no acesso (decisão de 03/12/2026).
+// POST /api/membro/confirmar-codigo -> { matricula, codigo } -> { sucesso, criarSenha: "ESQUECI", bilhete }
+const { getPool } = require("../shared/db");
 const { confirmarCodigo, MENSAGEM_FALHA } = require("../shared/codigoAcesso");
-const { lerPin } = require("../shared/pinMembro");
+const senhas = require("../shared/senhaPessoa");
+const entrada = require("../shared/entradaPessoa");
 const auth = require("../shared/auth");
 const { criarLimitador, chaveDeOrigem } = require("../shared/limiteTaxa");
-const { lerQuemSaiuComCartaViva } = require("../shared/saidaRolDb");
-const { hojeBrasilia } = require("../shared/dataBrasilia");
 
 // Contenção por origem (por instância), além do limite de tentativas por código (shared/codigoAcesso.js).
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
@@ -32,12 +27,8 @@ module.exports = async function (context, req) {
     return;
   }
   const pool = await getPool();
-  const ativo = (await pool.request().input("id", sql.Int, matricula).query(
-    `SELECT MembroId, Nome FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`
-  )).recordset[0];
-  // quem saiu do rol com a carta ainda viva entra só para as cartas (D3, FASE 10 missão B): a sessão nasce restrita e não pede PIN novo
-  const soCartas = ativo ? null : await lerQuemSaiuComCartaViva(pool, sql, matricula, hojeBrasilia());
-  const membro = ativo || soCartas;
+  // a ficha ativa, ou a de quem saiu do rol com a carta ainda viva (D3: criada a senha, a sessão nasce restrita às cartas)
+  const membro = await entrada.lerPessoaQueEntra(pool, matricula);
   if (!membro) {
     context.res = { status: 200, body: { sucesso: false, mensagem: MENSAGEM_FALHA } }; // a MESMA mensagem de qualquer falha de código — não confirma se a matrícula existe
     return;
@@ -49,20 +40,10 @@ module.exports = async function (context, req) {
     return;
   }
 
-  // fecho da v7.5 — `via: "CODIGO"` na sessão: quem entrou pelo código do e-mail (esqueci o PIN / primeiro acesso) escolhe o PIN novo sem informar o antigo.
-  // `precisaCriarPin`: ainda não tem PIN, ou só tem o provisório — a tela manda criar antes de abrir o painel.
-  const pin = await lerPin(pool, membro.MembroId);
-  const precisaCriarPin = !soCartas && (!pin || pin.provisorio);
-  const dispositivoInfo = (req.headers && (req.headers["user-agent"] || req.headers["User-Agent"])) || null;
-  const tipo = soCartas ? "Membro (cartas)" : "Membro (autoatendimento)";
-  const token = await auth.criarSessao(pool, sql, {
-    membroId: membro.MembroId, nome: membro.Nome, tipo,
-    nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [], via: "CODIGO", ...(soCartas ? { restrita: "CARTAS" } : {})
-  }, dispositivoInfo);
-
+  const registro = await senhas.lerSenha(pool, membro.MembroId);
   context.res = {
     status: 200,
-    headers: { "Content-Type": "application/json" },
-    body: { sucesso: true, token, nome: membro.Nome, tipo, nivel: null, permissoes: [], matricula: membro.MembroId, precisaCriarPin, ...(soCartas ? { restrita: "CARTAS" } : {}) }
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    body: { sucesso: true, criarSenha: "ESQUECI", bilhete: entrada.bilheteDeCriarSenha(membro.MembroId, registro, "ESQUECI"), nome: membro.Nome }
   };
 };

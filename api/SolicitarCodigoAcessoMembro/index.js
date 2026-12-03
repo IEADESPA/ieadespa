@@ -1,6 +1,5 @@
-// SolicitarCodigoAcessoMembro (vB.5 — Login simplificado pro membro comum)
-// Passo 1 do login sem senha do "Meu Painel": manda um código de 6 dígitos
-// pro e-mail já cadastrado da matrícula. Resposta sempre genérica (nunca
+// SolicitarCodigoAcessoMembro (vB.5) — o "ESQUECI A SENHA" (login novo, issue #120, 03/12/2026: o ÚNICO uso do e-mail no acesso).
+// Passo 1: manda um código de 6 dígitos pro e-mail já cadastrado da matrícula; o passo 2 (ConfirmarCodigoAcessoMembro) abre a criação da senha nova. Resposta sempre genérica (nunca
 // diz se a matrícula existe ou se tem e-mail) — matrícula é um número
 // sequencial adivinhável, então uma resposta diferente por caso vazaria
 // quem tem conta.
@@ -44,8 +43,8 @@ module.exports = async function (context, req) {
       await registrarCodigo(pool, membro.MembroId, codigo);
       await enviarEmailNotificacao({
         email: membro.Email,
-        titulo: `Seu código de acesso: ${codigo}`,
-        mensagem: `Olá, ${membro.Nome}. Seu código de acesso ao Meu Painel é ${codigo} — vale por 10 minutos, não compartilhe com ninguém.`
+        titulo: `Seu código para criar a senha: ${codigo}`,
+        mensagem: `Olá, ${membro.Nome}. O seu código para criar uma senha nova no sistema da IEADESPA é ${codigo} — vale por 10 minutos, não compartilhe com ninguém. Se você não pediu, ignore este e-mail: a sua senha continua a mesma.`
       });
     }
     // Cooldown ativo não é erro pro usuário: ele já tem um código válido na

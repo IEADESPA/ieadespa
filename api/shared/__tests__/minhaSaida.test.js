@@ -82,9 +82,10 @@ describe("a prévia (GET)", () => {
     const r = await chamar(hSaida, { metodo: "GET", query: { matricula: CARLOS } });
     expect(r.body).toEqual({ sucesso: false, motivo: "JA_SAIU", mensagem: saidaRol.MENSAGENS.JA_SAIU });
   });
+  // (desde o login novo, #120, a sessão do PIN provisório de antes não vale como sessão nenhuma: 401, como sem sessão — auth.exigirTitular)
   test("a sessão do PIN provisório (que a secretaria conhece) não abre a prévia", async () => {
     const r = await chamar(hSaida, { metodo: "GET", query: { matricula: CARLOS }, token: sessao(CARLOS, { pinProvisorio: true }) });
-    expect(r.status).toBe(403);
+    expect(r.status).toBe(401);
     expect(saidaRol.lerPrevia).not.toHaveBeenCalled();
   });
 });

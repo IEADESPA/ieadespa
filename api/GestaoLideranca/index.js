@@ -5,8 +5,10 @@
 // decide quem vê o quê em toda a igreja, então não pode ser um papel local (um
 // "permissoes" local concederia a si mesmo ou a um aliado o papel de Presidente).
 // GET    /api/lideranca            -> lista todos os líderes
-// POST   /api/lideranca            -> body: { membroId, papelId, escopoTipo, escopoId, senha, duracaoMeses? } -> concede/atualiza acesso
-// POST   /api/lideranca/lote       -> body: { membroIds[], papelId, escopoTipo, escopoId?, senha, duracaoMeses? } -> concede em massa
+// POST   /api/lideranca            -> body: { membroId, papelId, escopoTipo, escopoId, duracaoMeses? } -> concede/atualiza acesso
+// POST   /api/lideranca/lote       -> body: { membroIds[], papelId, escopoTipo, escopoId?, duracaoMeses? } -> concede em massa
+// Login novo (issue #120, 03/12/2026): dar o cargo não cria nem troca senha. Cada pessoa entra com a SUA senha (shared/senhaPessoa.js); quem ainda não tem
+// recebe a senha provisória da secretaria (GestaoPinMembro). A coluna Lideranca.SenhaHash fica só com o que já existia (a passagem das pessoas de antes).
 // DELETE /api/lideranca/{membroId} -> remove liderança (e o acesso de login) daquele membro
 // POST   /api/lideranca/{membroId} -> body: { acao: "DERRUBAR_ACESSOS" } -> encerra agora todas as sessões abertas da pessoa (v7.6)
 //
@@ -27,7 +29,6 @@ const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const trilhas = require("../shared/trilhas");
-const pinMembro = require("../shared/pinMembro");
 const canaisDb = require("../shared/canaisDb");
 const funcoesMenoresDb = require("../shared/funcoesMenoresDb");
 const { exigirGeral } = require("../shared/escopoRotas");
@@ -68,7 +69,7 @@ function incoerenciaDeEscopo(papelNivel, escopoTipo, escopoId) {
   return null;
 }
 
-// v7.6 — SESSÃO REVOGÁVEL (shared/auth.js). Mudar o cargo de alguém (papel, escopo, mandato, senha) ou removê-lo derruba na hora as sessões abertas dessa
+// v7.6 — SESSÃO REVOGÁVEL (shared/auth.js). Mudar o cargo de alguém (papel, escopo, mandato) ou removê-lo derruba na hora as sessões abertas dessa
 // pessoa e as de quem recebeu DELEGAÇÃO de um cargo dela (a sessão do delegado carrega o cargo delegado). Se o papel ou o escopo mudou, as delegações ativas
 // desse cargo são canceladas: a delegação aponta para a linha de Lideranca, e sem isso passaria a delegar o papel NOVO (um "Dirigente" delegado viraria
 // "Presidente" delegado só porque o cargo do delegante mudou).
@@ -95,7 +96,7 @@ async function escopoExiste(pool, escopoTipo, escopoId) {
 // Concede ou atualiza a liderança de UMA pessoa — usado tanto pelo POST
 // individual quanto, em loop, pelo POST em lote. Retorna { sucesso, mensagem }.
 async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
-  const { duracaoMeses, escopoTipo, senha } = dados;
+  const { duracaoMeses, escopoTipo } = dados;
   const membroId = auth.idDeRota(dados.membroId), papelId = auth.idDeRota(dados.papelId);
   const escopoId = escopoTipo === "GLOBAL" ? null : dados.escopoId;
   if (!membroId || !papelId) {
@@ -115,17 +116,14 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
   const existente = await pool.request().input("id", sql.Int, membroId).query(`SELECT LiderancaId, PapelId, EscopoTipo, EscopoId FROM Lideranca WHERE MembroId = @id`);
   const jaTemAcesso = existente.recordset.length > 0;
 
-  // O escopo precisa fazer sentido para o papel. Só NÃO se confere quando nada de papel/escopo muda (é só redefinir a senha ou renovar o mandato de uma linha antiga):
-  // senão uma linha legada incoerente não poderia nem ter a senha trocada.
+  // O escopo precisa fazer sentido para o papel. Só NÃO se confere quando nada de papel/escopo muda (é só renovar o mandato de uma linha antiga):
+  // senão uma linha legada incoerente não poderia nem ser renovada.
   const linhaAtual = jaTemAcesso ? existente.recordset[0] : null;
   const mudaPapelOuEscopo = !linhaAtual || Number(linhaAtual.PapelId) !== papelId || linhaAtual.EscopoTipo !== escopoTipo || Number(linhaAtual.EscopoId || 0) !== Number(escopoId || 0);
   if (mudaPapelOuEscopo) {
     const incoerencia = incoerenciaDeEscopo(papel.recordset[0].Nivel, escopoTipo, escopoId);
     if (incoerencia) return { sucesso: false, mensagem: incoerencia };
     if (!(await escopoExiste(pool, escopoTipo, escopoId))) return { sucesso: false, mensagem: "A unidade do escopo não existe." };
-  }
-  if (!jaTemAcesso && !senha) {
-    return { sucesso: false, mensagem: "Defina uma senha para o primeiro acesso desta pessoa." };
   }
   // v9.3 — "Pastor Distrital" e "Interventor Distrital": só o Pastor Presidente em exercício dá, troca ou tira (Regimento Art. 126-L, I, e 126-P, II), com as
   // conferências do Distrito (ver shared/distritosDb.js, conferirPapelReservado). A linha expirada que volta a valer (mandato renovado) conta como dar o papel.
@@ -139,9 +137,8 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
 
   // v6.9 — formação exigida para este papel (TrilhaRequisitos, contexto
   // LIDERANCA, alvo = PapelId). Vale para nomeação nova, troca de papel e
-  // renovação de mandato (duracaoMeses). NÃO vale para só trocar a senha ou o
-  // escopo de quem já tem o mesmo papel: redefinir senha não pode ficar
-  // preso a um certificado vencido.
+  // renovação de mandato (duracaoMeses). NÃO vale para só trocar o escopo de
+  // quem já tem o mesmo papel.
   const mesmoPapel = jaTemAcesso && Number(existente.recordset[0].PapelId) === Number(papelId);
   if (!mesmoPapel || duracaoMeses) {
     const formacao = await trilhas.avaliarRequisitos(pool, { contexto: "LIDERANCA", alvoChave: String(papelId), membroId });
@@ -164,10 +161,6 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
       .input("escopoTipo", sql.NVarChar(30), escopoTipo)
       .input("escopoId", sql.Int, escopoId ? auth.idDeRota(escopoId) : null);
     let query = `UPDATE Lideranca SET PapelId = @papelId, EscopoTipo = @escopoTipo, EscopoId = @escopoId`;
-    if (senha) {
-      request.input("senhaHash", sql.NVarChar(200), auth.hashSenha(senha));
-      query += `, SenhaHash = @senhaHash`;
-    }
     if (duracaoMeses) {
       request.input("duracaoMeses", sql.Int, duracaoMeses);
       query += `, AtivoAte = DATEADD(month, @duracaoMeses, CAST(SYSUTCDATETIME() AS DATE))`;
@@ -188,12 +181,11 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
       .input("papelId", sql.Int, papelId)
       .input("escopoTipo", sql.NVarChar(30), escopoTipo)
       .input("escopoId", sql.Int, escopoId ? auth.idDeRota(escopoId) : null)
-      .input("senhaHash", sql.NVarChar(200), auth.hashSenha(senha))
       .input("duracaoMeses", sql.Int, duracaoMeses || null);
     try {
       await request.query(`
-        INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, SenhaHash, AtivoAte)
-        VALUES (@membroId, @papelId, @escopoTipo, @escopoId, @senhaHash,
+        INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, AtivoAte)
+        VALUES (@membroId, @papelId, @escopoTipo, @escopoId,
                 CASE WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, CAST(SYSUTCDATETIME() AS DATE)) END)
       `);
     } catch (erro) {
@@ -203,9 +195,7 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
     }
   }
 
-  // Redefinir a senha de quem ficou bloqueado por tentativas é também o desbloqueio (fecho da v7.5): sem isso, um anônimo que errasse a senha de um líder mantinha o
-  // acesso dele trancado e a Secretaria não tinha como liberar.
-  if (senha) await pinMembro.limparTentativas(pool, membroId, "SENHA");
+  // (O desbloqueio de quem errou a senha muitas vezes é a senha provisória da secretaria, GestaoPinMembro: ela zera as tentativas.)
 
   // Trava 7-C (decisão de 23/10/2026): o cargo ou o departamento tem contato com crianças e a pessoa não está apta para função com menores? A tela AVISA e não impede (a
   // decisão é humana); a Diretoria e a Proteção de crianças do nível geral recebem o aviso pela rotina diária. O texto nunca diz o motivo. Uma falha aqui não desfaz a nomeação.
@@ -291,7 +281,7 @@ module.exports = comConflito(async function (context, req) {
   // ---- POST /lideranca/lote: conceder o mesmo papel a várias matrículas ----
   if (method === "POST" && membroIdRota === "lote") {
     if (!auth.exigirFatorRecente(req, context)) return;   // vD.4 — concessão em lote exige confirmação recente
-    const { membroIds, papelId, escopoTipo, escopoId, senha, duracaoMeses } = req.body || {};
+    const { membroIds, papelId, escopoTipo, escopoId, duracaoMeses } = req.body || {};
     if (!Array.isArray(membroIds) || membroIds.length === 0 || !papelId) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Campos obrigatórios: membroIds (lista), papelId." } };
       return;
@@ -330,7 +320,7 @@ module.exports = comConflito(async function (context, req) {
       }
 
       const resultado = await concederOuAtualizarLideranca(
-        pool, { membroId, papelId, escopoTipo, escopoId: escopoIdEfetivo, senha, duracaoMeses }, usuarioId
+        pool, { membroId, papelId, escopoTipo, escopoId: escopoIdEfetivo, duracaoMeses }, usuarioId
       );
       resultados.push(Object.assign({ membroId }, resultado));
     }

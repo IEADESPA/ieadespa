@@ -1,8 +1,9 @@
 <!-- O caixa único (parte 6; rodada 21, "r21-caixa", opção 1: versão única, só da Tesouraria Geral, em 4 passos). No alto, os 4 passos e as duas
      contas (a espécie no caixa e o Pix na conta geral hoje); embaixo, o livro do caixa (a espécie e o Pix em colunas separadas) e o que se faz agora:
      com espécie no caixa, ela vira Pix (levada ao banco ou num Pix, com a foto do comprovante); sem espécie, o fim do dia. Os passos 1 e 2 (a
-     congregação traz, o caixa anota e dá o recibo) são o "Receber o repasse" (parte 5): o repasse aceito já é a linha do livro. No celular, sem o
-     livro (como o desenho). O servidor confere tudo de novo; os textos estão em ../caixa.ts. -->
+     congregação traz, o caixa anota e dá o recibo) são o "Receber o repasse" (parte 5): o repasse aceito já é a linha do livro. O livro mostra 7
+     linhas e rola (aberto no fim, o mais novo embaixo); a linha que acabou de acontecer fica destacada. No celular, sem o livro (como o desenho).
+     O servidor confere tudo de novo; os textos estão em ../caixa.ts. -->
 <script lang="ts">
   import { avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
@@ -12,8 +13,8 @@
   import type { PainelCaixa } from "../tipos";
   import { diaComSemana, emReais, reais } from "../lancamentos";
   import { quandoFoi } from "../repasses";
-  import { deOnde, estadoDoPasso, horasTexto, lerArquivo, lerCaixa, lerComprovante, PASSOS, sinal, subDoTitulo, textosDasContas, virarPix,
-    type ComoVirou, type Comprovante } from "../caixa";
+  import { deOnde, destaque, estadoDoPasso, horasTexto, lerArquivo, lerCaixa, lerComprovante, PASSOS, sinal, subDoTitulo, textosDasContas,
+    virarPix, type ComoVirou, type Comprovante } from "../caixa";
   import Bola from "./repasses/Bola.svelte";
 
   interface Props { celular: boolean }
@@ -31,6 +32,13 @@
   const txt = $derived(painel ? textosDasContas(painel) : null);
   const quando = $derived(painel ? quandoFoi(painel.agora) : "");
   const diaCurto = $derived(painel ? diaComSemana(painel.hoje).replace(/\/\d{4}$/, "") : "");
+  const novo = $derived(painel ? destaque(painel) : null);
+  let corpoLivro = $state<HTMLDivElement | null>(null);
+
+  // o livro abre no fim (o mais novo embaixo, como o desenho mostra as 7 linhas mais novas), a cada vez que ele chega do servidor
+  $effect(() => {
+    if (painel && corpoLivro) corpoLivro.scrollTop = corpoLivro.scrollHeight;
+  });
 
   $effect(() => { barra.tituloCelular = "Caixa único"; return () => { barra.tituloCelular = null; }; });
 
@@ -112,8 +120,11 @@
     <div class="livro-cab"><h2>O livro do caixa</h2><span>hoje · a espécie e o Pix em colunas separadas</span></div>
     <div class="tab" role="table" aria-label="Os movimentos de hoje">
       <div class="fila cab" role="row"><span role="columnheader">Hora</span><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Espécie</span><span role="columnheader" class="dir">Pix</span></div>
+      <!-- a caixa que rola recebe o foco do teclado, para rolar sem o mouse (a regra das regiões roláveis), só quando passa de 7 linhas -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="corpo" bind:this={corpoLivro} tabindex={p.livro.length > 7 ? 0 : undefined}>
       {#each p.livro as l (`${l.tipo}-${l.id}`)}
-        <div class="fila" role="row">
+        <div class="fila" class:agora={novo === `${l.tipo}-${l.id}`} role="row">
           <span role="cell" class="hora">{l.hora}</span>
           <span role="cell" class="oq"><span class="t"><span class="tt">{l.titulo}</span>{#if l.tipo === "virada"}<span class="selo"><Icone nome="transferir" tam={12} traco={2.4} />virou Pix</span>{/if}</span>
             <span class="s">{l.sub}{#if l.tipo === "virada"}{" · "}<button type="button" class="link" onclick={() => void verComprovante(l.id)}>comprovante</button>{/if}</span></span>
@@ -121,6 +132,7 @@
           <span role="cell" class="dir val" class:entra={(l.pix ?? 0) > 0}>{sinal(l.pix)}</span>
         </div>
       {:else}<p class="vazio">Nenhum movimento hoje. O repasse que a Tesouraria Geral recebe em Repasses entra aqui.</p>{/each}
+      </div>
     </div>
   </section>
 {/snippet}
@@ -139,7 +151,7 @@
     <div class="campo">
       <span class="rotulo">Foto do comprovante<span class="obrig" aria-hidden="true">*</span></span>
       <label class="arquivo">
-        <Icone nome="doc" tam={16} traco={2} />
+        <Icone nome="camera" tam={16} traco={2} />
         <span class="nome" class:vazio={!comprovante}>{lendo ? "lendo…" : comprovante ? comprovante.nome : "Tirar ou escolher a foto (ou o PDF)"}</span>
         <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="escondido" aria-label="Foto do comprovante" onchange={(e) => void escolherArquivo(e)} />
       </label>
@@ -234,6 +246,10 @@
   .fila { display: grid; grid-template-columns: 62px minmax(0, 1fr) 104px 104px; gap: 10px; padding: 0 14px; min-height: 36px; align-items: center;
     border-top: 1px solid var(--sv-linha); font-size: 13px; color: var(--sv-texto); }
   .fila.cab { min-height: 30px; border-top: 0; background: var(--sv-fundo); font-size: 12px; font-weight: 700; color: var(--sv-suave); }
+  /* 7 linhas à vista (36 px + a borda), o resto rola */
+  .corpo { max-height: calc(7 * 37px); overflow-y: auto; overscroll-behavior: contain; }
+  .corpo:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: -2px; }
+  .fila.agora { background: var(--sv-mod-fundo); box-shadow: inset 3px 0 0 var(--sv-mod); }
   .hora { color: var(--sv-suave); font-size: 12px; }
   .oq { min-width: 0; line-height: 1.28; display: flex; flex-direction: column; }
   .oq .t { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; }

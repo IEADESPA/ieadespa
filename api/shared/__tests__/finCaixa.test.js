@@ -40,8 +40,8 @@ describe("as linhas do livro do caixa", () => {
   });
   test("a espécie virou Pix: a espécie desce e o Pix sobe", () => {
     expect(cx.linhaDaVirada(vir({}))).toEqual({ tipo: "virada", id: 3, em: "2026-11-20T19:20:00Z", hora: "16h20", titulo: "A espécie virou Pix",
-      sub: "levada ao banco · na conta geral", especie: -110000, pix: 110000 });
-    expect(cx.linhaDaVirada(vir({ como: "PIX" })).sub).toBe("um Pix feito com ela · na conta geral");
+      sub: "na conta geral", especie: -110000, pix: 110000 });
+    expect(cx.linhaDaVirada(vir({ como: "PIX" })).sub).toBe("na conta geral");
   });
   test("o livro em ordem de hora (o empate: o repasse antes)", () => {
     const l = cx.livro([rep({ id: 1, em: "2026-11-20T14:20:00Z" }), rep({ id: 2, em: "2026-11-20T19:10:00Z" })],

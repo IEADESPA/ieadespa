@@ -29,9 +29,10 @@ function linhaDoRepasse(r) {
     titulo: r.entregue === 0 && r.pix > 0 ? `${r.congregacao} · repassou por Pix` : r.quem ? `${r.congregacao} · ${r.quem}` : r.congregacao,
     sub: `recibo nº ${r.recibo}${retido > 0 ? ` · retido R$ ${L.reais(retido)}` : ""}`, especie: r.entregue || null, pix: r.pix || null };
 }
-/** a espécie que virou Pix: a espécie desce e o Pix sobe, o mesmo valor */
+/** a espécie que virou Pix: a espécie desce e o Pix sobe, o mesmo valor. O sub é o do desenho ("na conta geral · comprovante"; o link do
+ *  comprovante a tela põe): o "como" (banco ou Pix) fica guardado na virada, mas não entra na linha, que cortaria o link no notebook */
 function linhaDaVirada(v) {
-  return { tipo: "virada", id: v.id, em: v.em, hora: horaBrasilia(v.em), titulo: "A espécie virou Pix", sub: `${COMO[v.como]} · na conta geral`,
+  return { tipo: "virada", id: v.id, em: v.em, hora: horaBrasilia(v.em), titulo: "A espécie virou Pix", sub: "na conta geral",
     especie: -v.valor, pix: v.valor };
 }
 /** o livro do dia, em ordem de hora (no mesmo instante, o repasse vem antes) */

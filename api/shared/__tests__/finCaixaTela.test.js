@@ -10,7 +10,7 @@ const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais"];
-const NOMES = ["PASSOS", "estadoDoPasso", "sinal", "deOnde", "subDoTitulo", "textosDasContas", "horasTexto"];
+const NOMES = ["PASSOS", "estadoDoPasso", "sinal", "deOnde", "subDoTitulo", "textosDasContas", "horasTexto", "destaque"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -23,8 +23,10 @@ function carregar() {
 }
 const T = carregar();
 
-const rep = (id, congregacao, especie, pix, hora = "15h42") => ({ tipo: "repasse", id, em: "", hora, congregacao, titulo: `${congregacao} · x`, sub: "", especie, pix });
-const vir = (id, valor, hora = "16h20") => ({ tipo: "virada", id, em: "", hora, titulo: "A espécie virou Pix", sub: "", especie: -valor, pix: valor });
+// o instante em UTC de uma hora de Brasília do dia do desenho (sexta, 20/11/2026): "15h42" → "2026-11-20T18:42:00.000Z"
+const em = (hora) => { const [h, m] = hora.split("h").map(Number); return new Date(Date.UTC(2026, 10, 20, h + 3, m)).toISOString(); };
+const rep = (id, congregacao, especie, pix, hora = "15h42") => ({ tipo: "repasse", id, em: em(hora), hora, congregacao, titulo: `${congregacao} · x`, sub: "", especie, pix });
+const vir = (id, valor, hora = "16h20") => ({ tipo: "virada", id, em: em(hora), hora, titulo: "A espécie virou Pix", sub: "", especie: -valor, pix: valor });
 const contas = (o) => ({ especie: 0, pixHoje: 0, pixDireto: 0, especieVirou: 0, recibos: 0, congregacoes: 0, viradas: 0, horasViradas: [], ...o });
 
 describe("os 4 passos do alto", () => {
@@ -75,5 +77,47 @@ describe("os textos do alto", () => {
     expect(T.horasTexto(["12h05", "16h20"])).toBe("(12h05 e 16h20)");
     expect(T.horasTexto(["12h05"])).toBe("(12h05)");
     expect(T.horasTexto([])).toBe("");
+  });
+});
+
+// o que acabou de acontecer (há 10 minutos ou menos, contados do "agora" do servidor): a linha mais nova do livro fica destacada e a conta do Pix diz
+// o que entrou (o r21-caixa: no p2, 15h42, "+ R$ 1.900,00 de Vila Nova"; no p3, 16h20, "+ R$ 1.100,00 da espécie · + R$ 980,00 de Canaã"; no p1 e no
+// p4, nada destacado)
+describe("o que acabou de acontecer", () => {
+  const manha = [rep(1, "Bela Vista", 180000, 115000, "11h20"), vir(1, 1186000, "12h05"), rep(2, "Peniel", null, 165000, "14h30")];
+  test("a linha mais nova destacada quando aconteceu agora (o p2: Vila Nova às 15h42)", () => {
+    expect(T.destaque({ agora: em("15h42"), livro: [...manha, rep(7, "Vila Nova", 110000, 190000, "15h42")] })).toBe("repasse-7");
+  });
+  test("a espécie que acabou de virar Pix (o p3) e o limite de 10 minutos", () => {
+    const livro = [...manha, rep(7, "Vila Nova", 110000, 190000, "15h42"), vir(2, 110000, "16h20")];
+    expect(T.destaque({ agora: em("16h20"), livro })).toBe("virada-2");
+    expect(T.destaque({ agora: em("16h30"), livro })).toBe("virada-2");
+    expect(T.destaque({ agora: em("16h31"), livro })).toBe(null);
+  });
+  test("nada destacado: o p1 (15h40, o último às 14h30), o p4 (18h00) e o dia sem nada", () => {
+    expect(T.destaque({ agora: em("15h40"), livro: manha })).toBe(null);
+    expect(T.destaque({ agora: em("18h00"), livro: [...manha, vir(2, 110000, "16h20")] })).toBe(null);
+    expect(T.destaque({ agora: em("15h40"), livro: [] })).toBe(null);
+    expect(T.destaque({ agora: "", livro: manha })).toBe(null);
+  });
+  test("a conta do Pix diz o Pix que acabou de entrar (o p2)", () => {
+    const livro = [...manha, rep(7, "Vila Nova", 110000, 190000, "15h42")];
+    expect(T.textosDasContas({ agora: em("15h42"), passo: 3, contas: contas({ especie: 110000, congregacoes: 3, viradas: 1 }), livro }))
+      .toMatchObject({ especieSub: "+ R$ 1.100,00 de Vila Nova", pixSub: "+ R$ 1.900,00 de Vila Nova" });
+  });
+  test("a espécie que virou Pix e o Pix de outra congregação, o mais novo primeiro (o p3)", () => {
+    const livro = [...manha, rep(7, "Vila Nova", 110000, 190000, "15h42"), rep(8, "Canaã", null, 98000, "16h10"), vir(2, 110000, "16h20"),
+      rep(9, "Betânia", 5000, 0, "16h20")];
+    expect(T.textosDasContas({ agora: em("16h20"), passo: 3, contas: contas({ especie: 5000, congregacoes: 5, viradas: 2 }), livro }).pixSub)
+      .toBe("+ R$ 1.100,00 da espécie · + R$ 980,00 de Canaã");
+  });
+  test("o que foi há mais de 10 minutos não entra: a conta volta a contar o dia", () => {
+    const livro = [...manha, rep(7, "Vila Nova", 110000, 190000, "15h42"), rep(8, "Canaã", null, 98000, "16h08")];
+    expect(T.textosDasContas({ agora: em("16h19"), passo: 3, contas: contas({ especie: 110000, congregacoes: 4, viradas: 1 }), livro }).pixSub)
+      .toBe("4 congregações e 1 vez que a espécie virou Pix");
+  });
+  test("no fim do dia (o passo 4) a conta do Pix é a do dia, mesmo logo depois de virar", () => {
+    const livro = [...manha, vir(2, 110000, "16h20")];
+    expect(T.textosDasContas({ agora: em("16h20"), passo: 4, contas: contas({ recibos: 2 }), livro }).pixSub).toBe("os 2 repasses de hoje");
   });
 });

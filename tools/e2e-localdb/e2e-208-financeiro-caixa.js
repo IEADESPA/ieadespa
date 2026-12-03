@@ -171,7 +171,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     "a linha com o valor, o como, a foto guardada e quem anotou", { vir, guardadas });
   r = await painel();
   lv = r.body.livro;
-  ok(r.body.passo === 4 && lv.length === 3 && lv[2].tipo === "virada" && lv[2].titulo === "A espécie virou Pix" && lv[2].sub === "levada ao banco · na conta geral"
+  ok(r.body.passo === 4 && lv.length === 3 && lv[2].tipo === "virada" && lv[2].titulo === "A espécie virou Pix" && lv[2].sub === "na conta geral"
     && lv[2].especie === -10000 && lv[2].pix === 10000, "o livro: a espécie desce e o Pix sobe; o passo 4 (o fim do dia)", lv[2]);
   ok(JSON.stringify(r.body.contas) === JSON.stringify({ especie: 0, pixHoje: 22000, pixDireto: 12000, especieVirou: 10000, recibos: 2, congregacoes: 2, viradas: 1, horasViradas: [lv[2].hora] }),
     "a espécie no caixa R$ 0,00; no banco R$ 220,00", r.body.contas);

@@ -49,6 +49,25 @@ export function subDoTitulo(p: PainelCaixa): string {
   return p.passo === 4 ? "o fim do dia" : "nenhum movimento hoje";
 }
 
+/** "acabou de acontecer": até 10 minutos antes do "agora" do servidor (o r21-caixa destaca a linha do p2, 15h42, e a do p3, 16h20; a do p1 e a do
+ *  p4, não). O tempo é uma escolha simples, para conferir com ele. */
+const AGORA_MS = 10 * 60 * 1000;
+function recentes(livro: readonly LinhaCaixa[], agora: string): LinhaCaixa[] {
+  const t = Date.parse(agora);
+  if (!Number.isFinite(t)) return [];
+  return livro.filter((l) => { const d = t - Date.parse(l.em); return d >= 0 && d <= AGORA_MS; });
+}
+/** a chave da linha mais nova do livro, se ela acabou de acontecer (a linha fica destacada); senão, null */
+export function destaque(p: Pick<PainelCaixa, "agora" | "livro">): string | null {
+  const l = p.livro[p.livro.length - 1];
+  return l && recentes([l], p.agora).length ? `${l.tipo}-${l.id}` : null;
+}
+/** o Pix que acabou de entrar, o mais novo primeiro: "+ R$ 1.100,00 da espécie · + R$ 980,00 de Canaã" (vazio: nada agora) */
+function pixAgora(p: Pick<PainelCaixa, "agora" | "livro">): string {
+  return recentes(p.livro, p.agora).filter((l) => (l.pix ?? 0) > 0).reverse()
+    .map((l) => `+ ${emReais(l.pix ?? 0)} ${l.tipo === "virada" ? "da espécie" : l.congregacao ? `de ${l.congregacao}` : "de um repasse"}`).join(" · ");
+}
+
 /** os textos das duas contas (o r20Contas): o nome e a linha de baixo de cada uma */
 export function textosDasContas(p: PainelCaixa): { especieRot: string; especieSub: string; pixRot: string; pixSub: string } {
   const k = p.contas;
@@ -61,8 +80,8 @@ export function textosDasContas(p: PainelCaixa): { especieRot: string; especieSu
     const u = [...p.livro].reverse().find((l) => l.tipo === "repasse" && l.especie);
     especieSub = u && u.congregacao ? `+ ${emReais(u.especie)} de ${u.congregacao}` : "de outro dia: ainda não virou Pix";
   }
-  const pixSub = k.congregacoes || k.viradas
-    ? `${plural(k.congregacoes, "congregação", "congregações")} e ${plural(k.viradas, "vez", "vezes")} que a espécie virou Pix` : "nada hoje ainda";
+  const pixSub = pixAgora(p) || (k.congregacoes || k.viradas
+    ? `${plural(k.congregacoes, "congregação", "congregações")} e ${plural(k.viradas, "vez", "vezes")} que a espécie virou Pix` : "nada hoje ainda");
   return { especieRot: "Espécie no caixa", especieSub, pixRot: "Pix na conta geral hoje", pixSub };
 }
 

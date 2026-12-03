@@ -2144,6 +2144,12 @@ html[data-tema="escuro"] [data-cor="conquistas"] { --cor-modulo: #67E8F9; --cor-
 .entrada-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }
 .entrada-links .link-secretaria { margin: 0; font-weight: 600; text-decoration: none; color: var(--cor-link); }
 .link-presenca { text-align: center; font-size: 0.85rem; }
+/* login novo (issue #120): "Lembrar este aparelho" com a explicação embaixo; a matrícula escondida que o gerenciador de senhas do navegador lê ao guardar
+   a senha nova (fora da vista e do teclado, sem display:none, que o navegador ignora) */
+.entrada-lembrar { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; margin: 4px 0 14px; font-size: 0.95rem; line-height: 1.35; cursor: pointer; }
+.entrada-lembrar input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.entrada-lembrar small { display: block; font-size: 0.82rem; color: var(--cor-texto-suave); }
+.campo-so-gerenciador { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; opacity: 0; pointer-events: none; }
 .prt-btn-ajuda {
   flex-direction: row; justify-content: flex-start; gap: 10px; text-align: left; min-height: 0; padding: 12px 14px; font-size: 14px; font-weight: 600;
   color: #991B1B; background: #FEF2F2; border: 1px solid #FCA5A5; border-radius: 12px;

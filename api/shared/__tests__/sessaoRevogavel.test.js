@@ -311,6 +311,17 @@ describe("eventos que derrubam sessões", () => {
     expect(auth.getSessao(outroAparelho)).toBeNull();
   });
 
+  test("Minhas sessões (login novo): cada sessão diz até quando o aparelho fica lembrado e qual é a deste aparelho", async () => {
+    quando(/FROM SessoesAtivas WHERE MembroId = @membroId/, [
+      { sessaoId: SID.atual, dispositivoInfo: "Celular Android", criadoEm: "2026-12-03T10:00:00", encerrada: false, lembrarAte: "2027-01-02T10:00:00" },
+      { sessaoId: SID.outra, dispositivoInfo: "Computador Windows", criadoEm: "2026-12-02T09:00:00", encerrada: false, lembrarAte: null }
+    ]);
+    const r = await chamar(hSessoes, { metodo: "GET", token: sessaoDe(5, SID.atual) });
+    expect(r.status).toBe(200);
+    expect(rodou(/LembrarAte[\s\S]*FROM SessoesAtivas WHERE MembroId = @membroId/)).toHaveLength(1);
+    expect(r.body.map((s) => [s.atual, s.lembrarAte])).toEqual([[true, "2027-01-02T10:00:00"], [false, null]]);
+  });
+
   test("GestaoPessoas: quem sai do rol ativo (ATIVO -> INATIVO) perde as sessões; editar sem mudar o status não derruba", async () => {
     const existente = (status) => [{ MembroId: 40, Status: status, CongregacaoNome: "Central", ExtensaoNome: null, EmailAnterior: null }];
     quando(/FROM Congregacoes WHERE CongregacaoId = @id|SELECT Nome FROM Congregacoes/, [{ Nome: "Central", CongregacaoId: 1 }]);

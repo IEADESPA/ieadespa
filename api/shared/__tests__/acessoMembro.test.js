@@ -418,51 +418,94 @@ describe("GestaoPinMembro — a senha provisória gerada pela secretaria", () =>
     });
   });
 
-  // A senha provisória abre a criação da senha da pessoa (e derruba as sessões dela): quando a secretaria age pela pessoa que tem cargo de liderança vigente, vale a regra
-  // do nível do cargo e a confirmação reforçada (regra de 25 e 26/11/2026), como no e-mail e na situação no rol.
-  describe("quem tem cargo de liderança: a regra do nível do cargo e a confirmação recente", () => {
+  // Decisão do responsável (03/12/2026, o portão do login): a senha provisória de quem TEM CARGO é gerada pela secretaria do NÍVEL DE CIMA — do cargo da
+  // Extensão, a da congregação; do cargo da congregação, a da área; do cargo da área (ou acima), a Secretaria Geral; do cargo da Geral, OUTRA pessoa da
+  // Secretaria Geral (nunca a própria), com a trilha e o aviso ao Presidente no sino. O membro sem cargo continua com a secretaria da congregação.
+  // Sempre com a confirmação recente.
+  describe("quem tem cargo: a secretaria do nível de cima, com a confirmação recente", () => {
     const comFator = { fator: { via: "CHAVE", em: Date.now() } };
     const local = (extra = {}) => tokenDe(5, { permissoes: ["pessoas"], nivel: "CONGREGACAO", escopoCongregacoes: ["Central"], ...comFator, ...extra });
+    const daExt = (extra = {}) => tokenDe(5, { permissoes: ["pessoas"], nivel: "EXTENSAO", escopoCongregacoes: ["Central"], escopoExtensaoNome: "Tenda Jardim", ...comFator, ...extra });
     const daArea = (extra = {}) => tokenDe(5, { permissoes: ["pessoas"], nivel: "AREA", escopoCongregacoes: ["Central", "Vila Nova"], ...comFator, ...extra });
+    const daGeral = (membroId = 7, extra = {}) => tokenDe(membroId, { nome: "Secretário Geral", permissoes: ["pessoas"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", ...comFator, ...extra });
     const comCargo = (EscopoTipo, EscopoId) => {
       quando(/FROM Lideranca l WHERE l\.MembroId = @id/, [{ EscopoTipo, EscopoId }]);
       quando(/FROM Congregacoes WHERE CongregacaoId = @id/, [{ Nome: "Central" }]);
       quando(/FROM Congregacoes WHERE AreaId = @id/, [{ Nome: "Central" }, { Nome: "Vila Nova" }]);
+      quando(/JOIN ExtensoesTenda e ON e\.CongregacaoMaeId/, [{ Nome: "Central" }]);
+      quando(/SELECT Nome FROM ExtensoesTenda WHERE ExtensaoId = @id/, [{ Nome: "Tenda Jardim" }]);
     };
     const gravouAlgo = () => rodou(/SenhasPessoa/).length + rodou(/SessoesAtivas/).length;
-
-    test.each([["de área", "AREA", 3], ["geral", "GLOBAL", null]])("cargo %s: a secretaria local é barrada (403, a mensagem do nível), sem senha e sem gravar nada", async (_r, tipo, id) => {
-      membroDaCentral();
+    const daTendaJardim = () => quando(/FROM MembroReferencia m LEFT JOIN Congregacoes c/, [{ MembroId: 20, Nome: "Ana Souza", Email: null, DataNascimento: null, CongregacaoNome: "Central", ExtensaoNome: "Tenda Jardim" }]);
+    const barrada = async (token, tipo, id, padrao = /nível de cima/, membro = membroDaCentral) => {
+      mockRegras = []; mockConsultas = [];
+      membro();
       comCargo(tipo, id);
       quando(/SELECT @@ROWCOUNT AS n/, [{ n: 1 }]);
-      const r = await chamar(hGestao, { token: local(), corpo: { membroId: 20 } });
-      expect(r.status).toBe(403);
-      expect(r.body.mensagem).toMatch(/nível do cargo/);
-      expect(r.body.mensagem).toMatch(/senha provisória/);
+      const r = await chamar(hGestao, { token, corpo: { membroId: 20 } });
+      expect([tipo, r.status]).toEqual([tipo, 403]);
+      expect(r.body.mensagem).toMatch(padrao);
       expect(r.body.senhaProvisoria).toBeUndefined();
       expect(gravouAlgo()).toBe(0);
-      expect(registrarAuditoria).not.toHaveBeenCalled();
-      expect(mockEmails).toHaveLength(0);
-    });
-    test("cargo de área: a secretaria da área gera, com a confirmação recente", async () => {
-      membroDaCentral();
-      comCargo("AREA", 3);
+      return r;
+    };
+    const gera = async (token, tipo, id, membro = membroDaCentral) => {
+      mockRegras = []; mockConsultas = [];
+      membro();
+      comCargo(tipo, id);
       quando(/SELECT @@ROWCOUNT AS n/, [{ n: 1 }]);
-      const r = await chamar(hGestao, { token: daArea(), corpo: { membroId: 20 } });
-      expect(r.status).toBe(200);
+      quando(/p\.Nome = N'Presidente'/, [{ MembroId: 1, Nome: "Pr. Presidente de Mentira" }]);
+      quando(/SELECT TOP 1 AuditId FROM AuditLog/, [{ AuditId: 991 }]);
+      const r = await chamar(hGestao, { token, corpo: { membroId: 20 } });
+      expect([tipo, r.status]).toEqual([tipo, 200]);
       expect(r.body.senhaProvisoria).toMatch(PROVISORIA);
+      return r;
+    };
+
+    test("cargo da congregação: a secretaria da própria congregação é barrada; a da área (e a Geral) geram", async () => {
+      await barrada(local(), "CONGREGACAO", 1);
+      await gera(daArea(), "CONGREGACAO", 1);
+      await gera(daGeral(), "CONGREGACAO", 1);
+      expect(rodou(/INSERT INTO Notificacoes/)).toHaveLength(0);              // o aviso ao Presidente é só do cargo da Geral
     });
-    test("cargo local: a secretaria local sem a confirmação recente recebe 428 e nada é gravado; com ela, gera", async () => {
+    test("cargo da Extensão: a secretaria da Extensão é barrada; a da congregação gera", async () => {
+      await barrada(daExt(), "EXTENSAO", 4, undefined, daTendaJardim);
+      await gera(local(), "EXTENSAO", 4, daTendaJardim);
+    });
+    test("cargo da área: a secretaria da área é barrada; só a Secretaria Geral gera", async () => {
+      await barrada(local(), "AREA", 3);
+      await barrada(daArea(), "AREA", 3);
+      await gera(daGeral(), "AREA", 3);
+    });
+    test("cargo da Geral: a área é barrada; OUTRA pessoa da Secretaria Geral gera, com a trilha e o aviso ao Presidente no sino (sem a senha)", async () => {
+      await barrada(daArea(), "GLOBAL", null);
+      const r = await gera(daGeral(7), "GLOBAL", null);
+      expect(registrarAuditoriaNaTransacao.mock.calls.at(-1)[1]).toMatchObject({ acao: "SENHA_PROVISORIA_GERADA", registroId: 20, usuarioId: 7 });
+      const aviso = rodou(/INSERT INTO Notificacoes/);
+      expect(aviso).toHaveLength(1);
+      expect(aviso[0].inputs).toMatchObject({ regraChave: "SENHA_PROVISORIA_NA_GERAL", destinatarioMembroId: 1, referenciaTabela: "AuditLog", referenciaId: 991 });
+      expect(aviso[0].inputs.mensagem).toMatch(/Ana Souza/);
+      expect(JSON.stringify(aviso[0].inputs)).not.toContain(r.body.senhaProvisoria);
+    });
+    test("ninguém gera a PRÓPRIA senha provisória (nem a Secretaria Geral): 403, nada gravado", async () => {
+      const proprio = tokenDe(20, { nome: "Ana Souza", permissoes: ["pessoas"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", ...comFator });
+      await barrada(proprio, "GLOBAL", null, /outra pessoa/);
+    });
+    test("o cargo suspenso (o mandato com fim no passado) também conta: a secretaria local é barrada", async () => {
+      membroDaCentral();
+      quando(/FROM Lideranca l WHERE l\.MembroId = @id/, (i) => (i.hoje ? [] : [{ EscopoTipo: "CONGREGACAO", EscopoId: 1 }]));
+      quando(/FROM Congregacoes WHERE CongregacaoId = @id/, [{ Nome: "Central" }]);
+      const r = await chamar(hGestao, { token: local(), corpo: { membroId: 20 } });
+      expect(r.status).toBe(403);
+      expect(gravouAlgo()).toBe(0);
+    });
+    test("a secretaria de cima sem a confirmação recente recebe 428 e nada é gravado", async () => {
       membroDaCentral();
       comCargo("CONGREGACAO", 1);
-      quando(/SELECT @@ROWCOUNT AS n/, [{ n: 1 }]);
-      const semFator = await chamar(hGestao, { token: local({ fator: { via: "NENHUM", em: Date.now() } }), corpo: { membroId: 20 } });
-      expect(semFator.status).toBe(428);
-      expect(semFator.body.senhaProvisoria).toBeUndefined();
+      const r = await chamar(hGestao, { token: daArea({ fator: { via: "NENHUM", em: Date.now() } }), corpo: { membroId: 20 } });
+      expect(r.status).toBe(428);
+      expect(r.body.senhaProvisoria).toBeUndefined();
       expect(gravouAlgo()).toBe(0);
-      const r = await chamar(hGestao, { token: local(), corpo: { membroId: 20 } });
-      expect(r.status).toBe(200);
-      expect(r.body.senhaProvisoria).toMatch(PROVISORIA);
     });
     test("sem cargo: a secretaria local gera como sempre, sem pedir a confirmação recente", async () => {
       membroDaCentral();

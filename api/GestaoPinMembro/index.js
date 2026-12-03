@@ -16,6 +16,24 @@ const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("../shared
 const { emTransacao } = require("../shared/transacaoCurta");
 const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
 
+const REGRA_AVISO_GERAL = "SENHA_PROVISORIA_NA_GERAL";      // migração 503 (sino só)
+async function avisarPresidente(pool, { alvo, por, log }) {
+  try {
+    const presidente = await require("../shared/criseSegurancaDb").presidenteAtual(pool);
+    if (!presidente) { log.error("[SENHA PROVISÓRIA] cargo da Geral: não há Presidente vigente para avisar (a trilha registra a geração)."); return; }
+    // a referência é a linha da trilha desta geração: cada geração é um aviso (a mesma pessoa pode precisar de outra provisória depois)
+    const trilha = (await pool.request().input("m", sql.Int, alvo.MembroId).query(`SELECT TOP 1 AuditId FROM AuditLog
+      WHERE Tabela = N'SenhasPessoa' AND RegistroId = @m AND Acao = N'SENHA_PROVISORIA_GERADA' ORDER BY AuditId DESC`)).recordset[0];
+    const quando = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+    await require("../shared/notificacoes").criarNotificacao(pool, {
+      regraChave: REGRA_AVISO_GERAL, destinatarioMembroId: presidente.membroId, categoria: "ADMINISTRACAO",
+      titulo: "Senha provisória de um cargo da Geral",
+      mensagem: `${por.nome || "A Secretaria Geral"} (matrícula ${por.membroId}) gerou uma senha provisória para ${alvo.Nome} (matrícula ${alvo.MembroId}), que tem cargo da Geral, em ${quando}. Se não foi combinado com você, procure a Secretaria Geral.`,
+      referenciaTabela: trilha ? "AuditLog" : "MembroReferencia", referenciaId: trilha ? trilha.AuditId : alvo.MembroId
+    });
+  } catch (e) { log.error("[SENHA PROVISÓRIA] o aviso ao Presidente não saiu:", e && e.message); }
+}
+
 module.exports = async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "pessoas");
   if (!usuario) return;
@@ -23,6 +41,12 @@ module.exports = async function (context, req) {
   const membroId = auth.idDeRota(corpo.membroId);
   if (!membroId) {
     context.res = { status: 400, body: { sucesso: false, mensagem: "Informe a matrícula do membro." } };
+    return;
+  }
+
+  // ninguém gera a própria (nem a Secretaria Geral): a própria senha se troca em Meu Perfil → Segurança
+  if (Number(membroId) === Number(usuario.membroId)) {
+    context.res = { status: 403, body: { sucesso: false, mensagem: nivelDoCargo.MENSAGEM_PROPRIA } };
     return;
   }
 
@@ -37,8 +61,9 @@ module.exports = async function (context, req) {
     context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
     return;
   }
-  // Quem tem cargo de liderança vigente: a senha provisória abre a criação da senha dele, e a regra é a do nível do cargo com a confirmação recente (25 e 26/11).
-  if (!(await nivelDoCargo.conferirPinDeLideranca(pool, sql, req, context, usuario, membroId))) return;
+  // Quem tem cargo: a secretaria do nível de cima, com a confirmação recente (decisão de 03/12/2026: shared/nivelDoCargo.js).
+  const situacaoDoCargo = await nivelDoCargo.conferirPinDeLideranca(pool, sql, req, context, usuario, membroId);
+  if (!situacaoDoCargo) return;
 
   const senhaProvisoria = senhas.gerarProvisoria();
   // A senha provisória, a queda das sessões abertas da pessoa e a trilha de quem gerou numa transação só (shared/transacaoCurta.js): se a trilha não grava,
@@ -49,6 +74,9 @@ module.exports = async function (context, req) {
     await registrarAuditoriaNaTransacao(transacao, { tabela: "SenhasPessoa", registroId: membroId, acao: "SENHA_PROVISORIA_GERADA", usuarioId: usuario.membroId, dadosDepois: { validadeDias: senhas.VALIDADE_PROVISORIA_DIAS, sessoesEncerradas: sessoes } });
     return sessoes;
   });
+
+  // Cargo da Geral: o aviso ao Presidente no sino (decisão de 03/12/2026), sem a senha. Nunca falha para quem gerou: a senha já foi gravada com a trilha.
+  if (situacaoDoCargo.cargoDaGeral) await avisarPresidente(pool, { alvo: m, por: usuario, log: context.log });
 
   // O aviso ao membro: enviarEmailNotificacao devolve false (sem lançar) quando o serviço não manda. "Avisado" só quando o envio deu certo; o aviso que não sai
   // fica dito na resposta e na trilha (sem o PIN e sem o endereço).

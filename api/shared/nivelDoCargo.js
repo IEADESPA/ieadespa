@@ -89,9 +89,38 @@ const conferirTrocaDeEmailDeLideranca = (pool, sql, req, context, usuario, membr
 // do cargo fez, e por isso segue a mesma regra da saída.
 const conferirVoltaDeLideranca = (pool, sql, req, context, usuario, membroId) => conferirAtoSobreLideranca(pool, sql, req, context, usuario, membroId, MENSAGEM_NIVEL);
 
-// O PIN provisório abre a sessão de titular da pessoa (e derruba as dela).
-const MENSAGEM_NIVEL_PIN = "Esta pessoa tem cargo de liderança de nível acima do seu: só a secretaria do nível do cargo (ou de cima) gera a senha provisória dela.";
-const conferirPinDeLideranca = (pool, sql, req, context, usuario, membroId) => conferirAtoSobreLideranca(pool, sql, req, context, usuario, membroId, MENSAGEM_NIVEL_PIN);
+// A SENHA PROVISÓRIA de quem tem cargo (login novo; decisão do responsável de 03/12/2026, no portão do login): com ela a pessoa cria a senha, e a senha abre o
+// cargo inteiro — por isso quem gera é a secretaria do NÍVEL DE CIMA, nunca a do mesmo nível (a mesma pessoa não pode assumir a conta de quem confere o
+// trabalho dela): do cargo da Extensão, a da congregação (ou de cima); do cargo da congregação, a da área (ou a Geral); do cargo da área (e da região, do
+// quadrante, do distrito), a Secretaria Geral; do cargo da Geral, OUTRA pessoa da Secretaria Geral, com a trilha e o aviso ao Presidente no sino (a rota).
+// Conta TODO cargo da pessoa, mesmo o suspenso ou com o mandato vencido (a senha criada agora vale quando o cargo voltar). Ninguém gera a própria. Sempre
+// com a confirmação recente. Sem cargo, passa (o membro: a secretaria da congregação, como sempre).
+const MENSAGEM_NIVEL_PIN = "Esta pessoa tem cargo de liderança: a senha provisória dela é gerada pela secretaria do nível de cima (do cargo da congregação, a da área; do cargo da área, a Secretaria Geral; do cargo da Geral, outra pessoa da Secretaria Geral).";
+const MENSAGEM_PROPRIA = "A sua senha provisória é gerada por outra pessoa da secretaria. Para trocar a sua senha, use Meu Perfil → Segurança.";
+const ordemMinimaDaProvisoria = (ordemDoCargoDaPessoa) => (ordemDoCargoDaPessoa >= ORDEM_DO_ESCOPO.AREA ? GERAL : ordemDoCargoDaPessoa + 1);
+
+async function todosOsCargos(executor, sql, membroId) {
+  const r = await executor.request().input("id", sql.Int, membroId).query(`SELECT l.EscopoTipo, l.EscopoId FROM Lideranca l WHERE l.MembroId = @id`);
+  return (r.recordset || []).map((l) => ({ tipo: l.EscopoTipo || null, id: l.EscopoId == null ? null : Number(l.EscopoId) }));
+}
+
+// Devolve false (com a resposta em context.res) ou { temCargo, cargoDaGeral }.
+async function conferirPinDeLideranca(pool, sql, req, context, usuario, membroId) {
+  const cargos = await todosOsCargos(pool, sql, membroId);
+  if (cargos.length === 0) return { temCargo: false, cargoDaGeral: false };
+  const concessoes = auth.concessoesDaVisao(usuario).filter((c) => Array.isArray(c.permissoes) && c.permissoes.includes("pessoas"));
+  for (const cargo of cargos) {
+    const ordem = ordemDoCargo(cargo.tipo);
+    const congregacoes = ordem === GERAL ? "TODAS" : await resolverEscopoCongregacoes(pool, cargo.tipo, cargo.id);
+    const extensaoNome = cargo.tipo === "EXTENSAO" ? await resolverNomeExtensao(pool, cargo.tipo, cargo.id) : null;
+    if (!concessoes.some((c) => concessaoAlcanca(c, ordemMinimaDaProvisoria(ordem), congregacoes, extensaoNome))) {
+      context.res = { status: 403, body: { sucesso: false, mensagem: MENSAGEM_NIVEL_PIN } };
+      return false;
+    }
+  }
+  if (!auth.exigirFatorRecente(req, context)) return false;
+  return { temCargo: true, cargoDaGeral: cargos.some((c) => ordemDoCargo(c.tipo) === GERAL) };
+}
 
 module.exports = { cargosVigentes, concessaoAlcanca, alcancaOsCargos, ordemDoCargo, conferirSaidaDeLideranca, conferirAtoSobreLideranca, conferirTrocaDeEmailDeLideranca,
-  conferirVoltaDeLideranca, conferirPinDeLideranca, MENSAGEM_NIVEL, MENSAGEM_NIVEL_EMAIL, MENSAGEM_NIVEL_PIN };
+  conferirVoltaDeLideranca, conferirPinDeLideranca, ordemMinimaDaProvisoria, MENSAGEM_NIVEL, MENSAGEM_NIVEL_EMAIL, MENSAGEM_NIVEL_PIN, MENSAGEM_PROPRIA };

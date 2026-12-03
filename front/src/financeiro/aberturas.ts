@@ -115,3 +115,65 @@ export function numerosCelular(n: readonly { readonly valor: string }[]): { rotu
 }
 /** a linha de baixo da área no celular: "começou em 05/01 · Vale" */
 export const subDaLinhaArea = (x: { readonly noSistema: string; readonly etiqueta: string }): string => `${x.noSistema} · ${x.etiqueta}`;
+
+// ---- issue #86 (aprovado por ele em 03/12/2026): o saldo de abertura dos departamentos e das secretarias gerais, num lançamento só, com um comprovante,
+// e uma conferência só no Conselho Fiscal (o voto vale para o grupo inteiro) ----
+
+/** o valor e o sinal de cada um, como a pessoa digitou */
+export type ItemDoGrupo = { readonly valor: string; readonly sinal: Sinal };
+type Livre = { readonly centro: number; readonly nome: string };
+
+export const lancarGrupoAbertura = (d: { readonly valores: readonly { readonly centro: number; readonly valor: string; readonly sinal: Sinal }[]; readonly comprovante: Comprovante }) =>
+  pedir<{ sucesso: true; id: number; mensagem: string }>(`${BASE}/lancar-grupo`, { metodo: "POST", corpo: { valores: d.valores,
+    comprovante: { tipo: d.comprovante.tipo, base64: d.comprovante.base64, nome: d.comprovante.nome } } });
+
+/** a opção do grupo no formulário: "Os departamentos e as secretarias (os 8, juntos)" */
+export const rotuloDoGrupo = (n: number): string => `Os departamentos e as secretarias (${n === 1 ? "falta 1" : `os ${n}, juntos`})`;
+/** a nota da lista dos departamentos e das secretarias, ao lado do título */
+export const quaisDepartamentos = (n: number): string => (n > 1 ? `os ${n} num lançamento só, com um comprovante` : `${n} centro geral`);
+
+const ZERO = /^\s*0+(,0{1,2})?\s*$/;
+/** o valor de um deles, em centavos: o zero vale (não tinha nada); null: não dá para ler */
+export const valorDoItem = (v: string): number | null => (ZERO.test(v) ? 0 : centavos(v));
+
+/** confere o grupo antes de mandar (o servidor confere de novo): cada um com o valor (o zero vale e vai positivo) e o sinal; e o total, com o sinal */
+export function conferirGrupo(livres: readonly Livre[], valores: Readonly<Record<number, ItemDoGrupo>>, saldoEm: string):
+  { ok: true; total: number; valores: { centro: number; valor: string; sinal: Sinal }[] } | { ok: false; mensagem: string } {
+  const lista: { centro: number; valor: string; sinal: Sinal }[] = [];
+  let total = 0;
+  for (const l of livres) {
+    const x = valores[l.centro];
+    if (!x || !x.valor.trim()) return { ok: false, mensagem: `${l.nome}: digite quanto tinha em ${saldoEm} (0,00 se não tinha nada).` };
+    const v = valorDoItem(x.valor);
+    if (v === null) return { ok: false, mensagem: `${l.nome}: confira o valor, como 2.450,00.` };
+    const sinal: Sinal = v === 0 ? "POSITIVO" : x.sinal;
+    lista.push({ centro: l.centro, valor: x.valor, sinal });
+    total += sinal === "NEGATIVO" ? -v : v;
+  }
+  return { ok: true, total, valores: lista };
+}
+
+/** a soma ao pé do formulário do grupo: "Faltam 2 dos 8" enquanto falta algum; depois "A soma dos 8: − R$ 250,00" */
+export function somaDoGrupo(livres: readonly Livre[], valores: Readonly<Record<number, ItemDoGrupo>>): string {
+  let total = 0, faltam = 0;
+  for (const l of livres) {
+    const x = valores[l.centro];
+    const v = x && x.valor.trim() ? valorDoItem(x.valor) : null;
+    if (v === null || !x) { faltam++; continue; }
+    total += x.sinal === "NEGATIVO" ? -v : v;
+  }
+  if (faltam) return `Faltam ${faltam} dos ${livres.length}`;
+  return `A soma${livres.length > 1 ? ` dos ${livres.length}` : ""}: ${saldoTexto(total)}`;
+}
+
+/** o rótulo do valor grande no cartão do Conselho Fiscal: o saldo de um centro, ou a soma do grupo */
+export const rotuloDoValorDoCartao = (x: { readonly grupo?: boolean; readonly itens?: readonly unknown[] }, saldoEm: string): string =>
+  x.grupo ? `A soma dos ${x.itens?.length ?? 0} em ${saldoEm}` : `Saldo em ${saldoEm}`;
+
+/** a nota do cartão quando a pessoa não vota: já conferiu, não é titular, ou foi quem lançou */
+export function notaSemVoto(x: { readonly jaConferiu: boolean; readonly souConselheiro: boolean; readonly grupo: boolean }): string {
+  const o = x.grupo ? "o grupo" : "o saldo";
+  if (x.jaConferiu) return `Você já conferiu ${x.grupo ? "este grupo" : "este saldo"}.`;
+  if (!x.souConselheiro) return "Só os titulares do Conselho Fiscal conferem o saldo de abertura.";
+  return `Quem lançou ${o} não confere o próprio lançamento.`;
+}

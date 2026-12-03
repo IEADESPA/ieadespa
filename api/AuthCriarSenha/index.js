@@ -30,8 +30,11 @@ module.exports = async function (context, req) {
   const membro = await entrada.lerMembroAtivo(pool, membroId);
   const registro = membro ? await senhas.lerSenha(pool, membroId) : null;
   if (!membro || entrada.estadoDaSenha(registro) !== bilhete.estado) { context.res = { status: 401, body: { sucesso: false, mensagem: MENSAGEM_BILHETE } }; return; }
+  // o PIN é de membro: quem ganhou um cargo depois de entrar com ele não cria a senha por aqui (shared/senhaPessoa.js, a passagem)
+  if (bilhete.motivo === "PIN" && await senhas.temCargo(pool, membroId)) { context.res = { status: 401, body: { sucesso: false, mensagem: MENSAGEM_BILHETE } }; return; }
 
-  const problema = senhas.regraDaSenha(corpo.senha, { matricula: membroId, nascimento: membro.DataNascimento });
+  const problema = senhas.regraDaSenha(corpo.senha, { matricula: membroId, nascimento: membro.DataNascimento })
+    || (senhas.ehAProvisoria(registro, corpo.senha, membroId) ? "A senha nova não pode ser a senha provisória. Escolha uma só sua." : null);
   if (problema) { context.res = { status: 400, body: { sucesso: false, mensagem: problema } }; return; }
 
   await senhas.gravarSenha(pool, membroId, corpo.senha);

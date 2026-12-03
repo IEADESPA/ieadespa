@@ -170,7 +170,7 @@ describe("auth/entrar", () => {
 
   test("a senha velha do cargo, boa: vira a senha própria e entra (as 2 pessoas de hoje)", async () => {
     basicoDaEntrada({ registro: [], cargos: cargo() });
-    quando(/FROM Lideranca WHERE MembroId = @m AND SenhaHash IS NOT NULL/, [{ SenhaHash: auth.hashSenha(SENHA) }]);
+    quando(/SELECT SenhaHash FROM Lideranca WHERE MembroId = @m/, [{ SenhaHash: auth.hashSenha(SENHA) }]);
     const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
     expect(r.body).toMatchObject({ sucesso: true, tipo: "Dirigente" });
     expect(rodou(/SenhasPessoa WITH \(UPDLOCK/)).toHaveLength(1);
@@ -230,9 +230,40 @@ describe("auth/criar-senha", () => {
     expect(rodou(/SenhasPessoa WITH \(UPDLOCK/)).toHaveLength(0);
   });
 
-  test("na Geral, depois de criar a senha vem a chave do aparelho (sem sessão ainda)", async () => {
+  const PROV = "K7P3-XM9Q";
+  const HASH_PROV = senhas.hashSenha(senhas.formaDaProvisoria(PROV), 20);      // um só: o bilhete está preso ao hash de quando nasceu
+  const registroProvisorio = () => [{ SenhaHash: HASH_PROV, Provisoria: true, ProvisoriaExpiraEm: new Date(Date.now() + 86400000) }];
+  const bilheteDaProvisoria = async () => {
+    basicoDaEntrada({ registro: registroProvisorio() });
+    const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: PROV } });
+    mockRegras = []; mockConsultas = [];
+    expect(r.body).toMatchObject({ criarSenha: "PROVISORIA" });
+    return r.body.bilhete;
+  };
+
+  test("a provisória não serve como a senha nova (digitada de qualquer jeito): 400, nada gravado", async () => {
+    const bilhete = await bilheteDaProvisoria();
+    for (const s of [PROV, PROV.toLowerCase(), PROV.replace("-", ""), ` ${PROV} `]) {
+      basicoDaEntrada({ registro: registroProvisorio() });
+      const r = await chamar(hCriar, { corpo: { bilhete, senha: s } });
+      expect([s, r.status, r.body.mensagem]).toEqual([s, 400, expect.stringMatching(/provisória/)]);
+    }
+    expect(rodou(/SenhasPessoa WITH \(UPDLOCK/)).toHaveLength(0);
+  });
+
+  test("o bilhete do PIN não vale para quem recebeu um cargo antes de criar a senha: 401, nada gravado", async () => {
     const bilhete = await bilheteDe();
-    basicoDaEntrada({ registro: [], cargos: daGeral() });
+    basicoDaEntrada({ registro: [], cargos: cargo() });
+    quando(/FROM Lideranca WHERE MembroId = @m/, [{ SenhaHash: null }]);
+    const r = await chamar(hCriar, { corpo: { bilhete, senha: SENHA } });
+    expect(r.status).toBe(401);
+    expect(r.body.token).toBeUndefined();
+    expect(rodou(/SenhasPessoa WITH \(UPDLOCK/)).toHaveLength(0);
+  });
+
+  test("na Geral, depois de criar a senha vem a chave do aparelho (sem sessão ainda)", async () => {
+    const bilhete = await bilheteDaProvisoria();
+    basicoDaEntrada({ registro: registroProvisorio(), cargos: daGeral() });
     const r = await chamar(hCriar, { corpo: { bilhete, senha: SENHA } });
     expect(r.body).toMatchObject({ sucesso: true, segundoFator: "cadastrar" });
     expect(r.body.token).toBeUndefined();

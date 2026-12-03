@@ -157,6 +157,22 @@ describe("conferir: a única conferência da senha", () => {
       expect(await senhas.conferir(await poolSimulado(), 20, "7392", { passagem: true })).toEqual({ ok: true, criarSenha: "PIN" });
       expect(await senhas.conferir(await poolSimulado(), 20, "7393", { passagem: true })).toMatchObject({ ok: false, motivo: "ERRADA" });
     });
+    test("quem tem cargo não entra pelo PIN (nem o provisório): o PIN é ignorado, a senha velha do cargo continua valendo", async () => {
+      // com a senha velha do cargo: o PIN certo é só uma senha errada (gasta a tentativa como qualquer erro); o PIN nem é lido
+      quando(/FROM Lideranca/, [{ SenhaHash: auth.hashSenha(SENHA) }]);
+      quando(/FROM MembroPins/, [{ PinHash: pin.hashPin("7392", 20), Provisorio: false, ProvisorioExpiraEm: null }]);
+      quando(/UPDATE t SET\s+Falhas = CASE/, [livre]);
+      expect(await senhas.conferir(await poolSimulado(), 20, "7392", { passagem: true })).toMatchObject({ ok: false, motivo: "ERRADA" });
+      expect(rodou(/FROM MembroPins/)).toHaveLength(0);
+
+      // cargo sem senha velha (dado depois do login novo) e com PIN: nada a conferir, a recusa não gasta a tentativa
+      mockRegras = []; mockConsultas = [];
+      quando(/FROM Lideranca/, [{ SenhaHash: null }]);
+      quando(/FROM MembroPins/, [{ PinHash: pin.hashPin("7392", 20), Provisorio: true, ProvisorioExpiraEm: new Date(Date.now() + 86400000) }]);
+      quando(/UPDATE t SET\s+Falhas = CASE/, [livre]);
+      expect(await senhas.conferir(await poolSimulado(), 20, "7392", { passagem: true })).toMatchObject({ ok: false, motivo: "ERRADA" });
+      expect(rodou(/FROM MembroPins|UPDATE t SET/)).toHaveLength(0);
+    });
     test("o PIN provisório vencido não abre", async () => {
       quando(/FROM MembroPins/, [{ PinHash: pin.hashPin("7392", 20), Provisorio: true, ProvisorioExpiraEm: new Date(Date.now() - 1000) }]);
       quando(/UPDATE t SET\s+Falhas = CASE/, [livre]);

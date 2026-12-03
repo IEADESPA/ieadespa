@@ -9,7 +9,7 @@
 //      bloqueio cresce (1 h, 4 h, 24 h) enquanto a pessoa não acertar;
 //   2. senha fácil de adivinhar não é aceita (menos de 8, a mesma letra, sequência, as mais usadas, a matrícula, a data de nascimento);
 //   3. a senha nunca é guardada: só o scrypt dela com sal, presa à matrícula e ao segredo do sistema (um vazamento só do banco não basta para testar senhas);
-//   4. a senha PROVISÓRIA (a secretaria gera para quem não tem e-mail) só serve para criar a própria, e vence em 7 dias.
+//   4. a senha PROVISÓRIA (a secretaria gera para quem não tem e-mail) só serve para criar a própria (e não pode ser a própria), e vence em 7 dias.
 //
 // A PASSAGEM (quem ainda não tem a senha própria, `passagem: true`, só na entrada): a senha velha do cargo (Lideranca.SenhaHash) que confere vira a senha
 // própria, se for boa; se for fraca, ou se a pessoa digitou o PIN de 4 números, a resposta é "crie a sua senha". Nada se migra no banco às cegas: a passagem
@@ -134,6 +134,16 @@ async function gravarSenha(executor, membroId, senha, { provisoriaPor = null } =
   await pinMembro.limparTentativas(executor, membroId, "PIN");
 }
 
+// Tem algum cargo (mesmo suspenso ou sem a senha velha)? O bilhete do PIN não vale para quem ganhou um cargo depois de entrar com ele.
+async function temCargo(pool, membroId) {
+  return (await pool.request().input("m", sql.Int, membroId).query(`SELECT TOP 1 1 AS n FROM Lideranca WHERE MembroId = @m`)).recordset.length > 0;
+}
+
+// A senha nova digitada é a própria provisória (com ou sem o traço, em minúsculas)? A provisória é conhecida de quem a gerou: não vira a senha da pessoa.
+function ehAProvisoria(registro, senha, membroId) {
+  return !!(registro && registro.provisoria && typeof senha === "string" && verificarSenha(formaDaProvisoria(senha), membroId, registro.hash));
+}
+
 async function lerNascimento(pool, membroId) {
   const r = (await pool.request().input("m", sql.Int, membroId).query(`SELECT DataNascimento FROM MembroReferencia WHERE MembroId = @m`)).recordset[0];
   return r ? r.DataNascimento : null;
@@ -161,9 +171,11 @@ async function conferir(pool, membroId, senha, { passagem = false } = {}) {
   let velhas = [];
   let pinAntigo = null;
   if (!registro) {
-    velhas = (await pool.request().input("m", sql.Int, id)
-      .query(`SELECT SenhaHash FROM Lideranca WHERE MembroId = @m AND SenhaHash IS NOT NULL`)).recordset.map((l) => l.SenhaHash).filter(Boolean);
-    pinAntigo = await pinMembro.lerPin(pool, id);
+    const cargos = (await pool.request().input("m", sql.Int, id).query(`SELECT SenhaHash FROM Lideranca WHERE MembroId = @m`)).recordset;
+    velhas = cargos.map((l) => l.SenhaHash).filter(Boolean);
+    // O PIN é de MEMBRO (a 4ª trava do PIN, shared/pinMembro.js): quem tem cargo não entra por ele, nem pelo provisório. Para essa pessoa o PIN nem é lido:
+    // vale a senha velha do cargo, o "Esqueci a senha" ou a senha provisória da secretaria do nível de cima.
+    pinAntigo = cargos.length ? null : await pinMembro.lerPin(pool, id);
     if (pinAntigo && pinAntigo.provisorio && pinAntigo.expiraEm && new Date(pinAntigo.expiraEm) < new Date()) pinAntigo = null;
     if (!velhas.length && !pinAntigo) {
       conferenciaFalsa(senha);
@@ -205,5 +217,5 @@ async function conferir(pool, membroId, senha, { passagem = false } = {}) {
 module.exports = {
   TAMANHO_MINIMO, TAMANHO_MAXIMO, LIMITE_FALHAS, VALIDADE_PROVISORIA_DIAS, CANAL,
   regraDaSenha, hashSenha, verificarSenha, conferenciaFalsa, gerarProvisoria, formaDaProvisoria,
-  lerSenha, gravarSenha, lerNascimento, conferir
+  lerSenha, gravarSenha, lerNascimento, conferir, temCargo, ehAProvisoria
 };

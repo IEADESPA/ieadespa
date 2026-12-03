@@ -185,7 +185,19 @@ describe("a entrada monta uma concessão por cargo e por delegação", () => {
     quando(/FROM DelegacoesAcesso d/, delegacoes);
     quando(/INSERT INTO SessoesAtivas/, [{ SessaoId: SID }]);
   }
-  const delegacao = (extra) => ({ DelegacaoId: 9, LiderancaId: 4, DataFim: new Date(), DataFimTexto: dia(+10), Motivo: null, deleganteNome: "Tesoureiro", EscopoTipo: "GLOBAL", EscopoId: null, DepartamentoId: null, LiderancaAtivoAteTexto: null, papelNome: "Tesoureiro Geral", papelNivel: "GLOBAL", permissoesStr: "financeiro", ...extra });
+  const delegacao = (extra) => ({ DelegacaoId: 9, LiderancaId: 4, DataFim: new Date(), DataFimTexto: dia(+10), Motivo: null, deleganteNome: "Tesoureiro", EscopoTipo: "GLOBAL", EscopoId: null, DepartamentoId: null, LiderancaAtivoAteTexto: null, papelNome: "Líder Geral de Departamento", papelNivel: "DEPARTAMENTO", permissoesStr: "financeiro", ...extra });
+
+  // Decisão do responsável (03/12/2026): não existe delegado na Igreja; a delegação de cargo da Geral deixa de valer no crachá.
+  test("a delegação de um cargo da Geral (que já existia) não entra no token: só a concessão própria", async () => {
+    banco({ ativoAte: dia(+30), delegacoes: [delegacao({ papelNome: "Tesoureiro Geral", papelNivel: "GLOBAL" })] });
+    const r = await chamar(hEntrar, { corpo: { matricula: 5, senha: "Senha#1" } });
+    expect(r.body.sucesso).toBe(true);
+    const bruto = JSON.parse(Buffer.from(r.body.token.split(".")[0], "base64url").toString("utf8"));
+    expect(bruto.concessoes.map((c) => c.origem)).toEqual(["PROPRIA"]);
+    expect(r.body.delegacoesAtivas).toEqual([]);
+    expect(r.body.geral).toBe(false);
+    expect(r.body.permissoes.sort()).toEqual(["pessoas", "reunioes"]);
+  });
 
   test("o token leva as concessões (e não os campos de topo); a resposta à tela traz a união", async () => {
     banco({ ativoAte: dia(+30), delegacoes: [delegacao()] });
@@ -196,17 +208,17 @@ describe("a entrada monta uma concessão por cargo e por delegação", () => {
     expect(bruto.escopoCongregacoes).toBeUndefined();
     expect(bruto.concessoes).toEqual([
       { origem: "PROPRIA", ate: dia(+30), permissoes: ["pessoas", "reunioes"], nivel: "AREA", escopoCongregacoes: NOMES_DA_AREA, escopoExtensaoNome: null, departamentoId: null },
-      { origem: "DELEGACAO", delegacaoId: 9, ate: dia(+10), permissoes: ["financeiro"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null }
+      { origem: "DELEGACAO", delegacaoId: 9, ate: dia(+10), permissoes: ["financeiro"], nivel: "DEPARTAMENTO", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null }
     ]);
     expect(bruto).toMatchObject({ membroId: 5, via: "SENHA", sid: SID });
     expect(r.body.permissoes.sort()).toEqual(["financeiro", "pessoas", "reunioes"]);
     expect(r.body.escopo).toBe("TODAS");
     expect(r.body.delegacoesAtivas).toHaveLength(1);
-    // a tela recebe o "geral" com a regra das rotas: a delegação do Tesoureiro Geral é Global + TODAS numa concessão só
-    expect(r.body.geral).toBe(true);
+    // a tela recebe o "geral" com a regra das rotas: a delegação departamental de escopo TODAS não é Global (a Geral não se delega)
+    expect(r.body.geral).toBe(false);
     const tk = auth.reassinarMantendoValidade(r.body.token, { termosPendentes: [] });
     expect(auth.exigirPermissao(req(tk), {}, "pessoas").escopoCongregacoes).toEqual(NOMES_DA_AREA);
-    expect(escopoRotas.exigirGeral(req(tk), {}, "financeiro")).not.toBeNull();
+    expect(auth.exigirPermissao(req(tk), {}, "financeiro").escopoCongregacoes).toBe("TODAS");
     expect(escopoRotas.exigirGeral(req(tk), {}, "pessoas")).toBeNull();
   });
   test("tela: cargo Global de escopo limitado + delegação Departamental de escopo TODAS NÃO é geral (nível e escopo de concessões diferentes)", async () => {

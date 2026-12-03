@@ -103,6 +103,20 @@ describe("renovar", () => {
     expect(await aparelho.renovar(await getPool(), { sid: SID, segredo: seg })).toEqual({ ok: true, membroId: 20, sid: SID, cookie: null, comChave: false });
     expect(rodou(/Encerrada = 1/)).toHaveLength(0);
   });
+  test("o segredo de agora DENTRO do minuto da última troca: renova sem trocar de novo (três abas não viram \"cookie copiado\")", async () => {
+    // A(k0) trocou para k1 há 20 s; C chega com k1: sem a 2ª troca, o k0 continua valendo o minuto, e a aba B (k0, atrasada) não derruba a sessão
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linha({ AparelhoAnteriorHash: sha("Z".repeat(43)), AparelhoAnteriorAte: daqui(40000) }));
+    quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
+    expect(await aparelho.renovar(await getPool(), { sid: SID, segredo: seg })).toEqual({ ok: true, membroId: 20, sid: SID, cookie: null, comChave: false });
+    expect(rodou(/SET AparelhoAnteriorHash = AparelhoHash/)).toHaveLength(0);
+    expect(rodou(/Encerrada = 1/)).toHaveLength(0);
+  });
+  test("a troca só acontece com o minuto da anterior já vencido (a corrida entre duas abas também respeita)", async () => {
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linha({ AparelhoAnteriorHash: sha("Z".repeat(43)), AparelhoAnteriorAte: daqui(-5000) }));
+    quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
+    expect((await aparelho.renovar(await getPool(), { sid: SID, segredo: seg })).cookie).toMatch(/ieadespa_aparelho=/);
+    expect(rodou(/SET AparelhoAnteriorHash = AparelhoHash/)[0].sql).toMatch(/AparelhoAnteriorAte IS NULL OR AparelhoAnteriorAte <= SYSUTCDATETIME\(\)/);
+  });
   test("devolve se o aparelho passou pela chave", async () => {
     quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linha({ LembradoComChave: true }));
     quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);

@@ -76,13 +76,17 @@ async function renovar(pool, lido) {
   const h = hashDoSegredo(lido.segredo);
 
   if (iguais(h, atual)) {
+    // Dentro do minuto da última troca, não troca de novo: o segredo anterior continua valendo o minuto inteiro (com duas trocas seguidas, uma aba atrasada
+    // com o segredo de duas trocas atrás pareceria "cookie copiado" e derrubaria a sessão; reconferência do login, m3). A condição vai também no UPDATE: duas
+    // abas juntas respeitam o mesmo minuto.
+    if (l.AparelhoAnteriorAte && new Date(l.AparelhoAnteriorAte) > new Date()) return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: null, comChave };
     const novo = novoSegredo();
     const u = await pool.request().input("sid", sql.UniqueIdentifier, lido.sid).input("atual", sql.VarBinary(32), h).input("novo", sql.VarBinary(32), hashDoSegredo(novo))
       .query(`
         UPDATE SessoesAtivas SET AparelhoAnteriorHash = AparelhoHash, AparelhoAnteriorAte = DATEADD(SECOND, ${CARENCIA_SEGUNDOS}, SYSUTCDATETIME()),
                AparelhoHash = @novo, LembrarAte = DATEADD(DAY, ${VALIDADE_DIAS}, SYSUTCDATETIME())
         OUTPUT 1 AS n
-        WHERE SessaoId = @sid AND AparelhoHash = @atual AND Encerrada = 0`);
+        WHERE SessaoId = @sid AND AparelhoHash = @atual AND Encerrada = 0 AND (AparelhoAnteriorAte IS NULL OR AparelhoAnteriorAte <= SYSUTCDATETIME())`);
     // a outra aba trocou primeiro: este segredo virou o anterior (vale 1 minuto) e o navegador já tem o novo
     return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: (u.recordset || []).length ? cookieDoAparelho(lido.sid, novo) : null, comChave };
   }
@@ -91,8 +95,9 @@ async function renovar(pool, lido) {
   if (ehAnterior && l.AparelhoAnteriorAte && new Date(l.AparelhoAnteriorAte) > new Date()) return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: null, comChave };
   // Um segredo com a forma certa, para esta sessão lembrada e viva, que não é o de hoje nem o anterior dentro do minuto: o cookie foi copiado (quem copiou
   // renovou e o segredo mudou; o anterior depois do minuto, ou um mais velho, se quem copiou renovou mais de uma vez). O aparelho e a sessão se encerram:
-  // quem copiou perde a sessão, e o dono entra de novo com a senha. (O id sozinho não basta: o cookie precisa ter a forma do segredo, e o id da sessão só o
-  // dono vê.)
+  // quem copiou perde a sessão, e o dono entra de novo com a senha. Atenção: qualquer um que saiba o id da sessão monta um segredo com a forma certa e
+  // encerra o aparelho (só isso: não entra). O risco é baixo, porque o id é um GUID que só o dono vê (Minhas sessões e o próprio token); por isso a trilha
+  // diz "ANTERIOR" (cópia certa) ou "DESCONHECIDO" (cópia renovada mais de uma vez, ou um segredo inventado).
   await pool.request().input("sid", sql.UniqueIdentifier, lido.sid)
     .query(`UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME() WHERE SessaoId = @sid AND Encerrada = 0`);
   auth.marcarRevogadas([lido.sid]);

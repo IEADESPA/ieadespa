@@ -337,7 +337,7 @@ describe("auth/renovar e o sair", () => {
     const r = await chamar(hRenovar, { cookie });
     expect(r.status).toBe(401);
     expect(setCookie(r)).toMatch(/Max-Age=0/);
-    expect(registrarAuditoria).toHaveBeenCalledWith(expect.objectContaining({ acao: "APARELHO_LEMBRADO_COPIADO", registroId: 20, dadosDepois: { sessao: SID, segredo: "ANTERIOR" } }));
+    expect(registrarAuditoria).toHaveBeenCalledWith(expect.objectContaining({ acao: "APARELHO_LEMBRADO_COPIADO", registroId: 20, dadosDepois: { sessao: SID, segredo: "ANTERIOR", leitura: "cookie copiado" } }));
   });
   test("o cookie copiado e renovado duas vezes por quem copiou: o dono volta com o segredo velho — 401, encerrado e na auditoria", async () => {
     quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ AparelhoHash: sha("K".repeat(43)), AparelhoAnteriorHash: sha("J".repeat(43)), AparelhoAnteriorAte: new Date(Date.now() + 30000) }));
@@ -345,7 +345,7 @@ describe("auth/renovar e o sair", () => {
     expect(r.status).toBe(401);
     expect(setCookie(r)).toMatch(/Max-Age=0/);
     expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(1);
-    expect(registrarAuditoria).toHaveBeenCalledWith(expect.objectContaining({ acao: "APARELHO_LEMBRADO_COPIADO", registroId: 20, dadosDepois: { sessao: SID, segredo: "DESCONHECIDO" } }));
+    expect(registrarAuditoria).toHaveBeenCalledWith(expect.objectContaining({ acao: "APARELHO_LEMBRADO_COPIADO", registroId: 20, dadosDepois: expect.objectContaining({ sessao: SID, segredo: "DESCONHECIDO", leitura: expect.stringMatching(/inventado/) }) }));
   });
 
   test("o cookie só vale num pedido da própria tela: outra origem (o site público, outro endereço) ou sem origem — 403, nada tocado", async () => {

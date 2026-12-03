@@ -56,6 +56,24 @@ async function relatorioMandado(pedido, congregacaoId, mes) {
     .query(`SELECT 1 AS x FROM FinRelatoriosMes WHERE CongregacaoId = @rc AND Mes = @rm`)).recordset[0];
 }
 
+// O mês mais antigo ainda sem o relatório (todo mês tem de vir, do 1º movimento da congregação até o mês anterior; a regra em
+// finLancamentos.primeiroMesAberto). O repasse (finRepassesDb) e o lançamento usam o mesmo: o I3 do portão de 03/12/2026.
+async function primeiroMesAberto(pedirSql, congregacaoId, hoje) {
+  const r = await pedirSql().input("c", sql.Int, congregacaoId).query(`
+    SELECT (SELECT MIN(MesSoma) FROM FinLancamentos WHERE CongregacaoId = @c) AS L, (SELECT MIN(Mes) FROM FinRepasses WHERE CongregacaoId = @c) AS R;
+    SELECT Mes FROM FinRelatoriosMes WHERE CongregacaoId = @c;`);
+  const [[x], fechados] = r.recordsets;
+  const inicio = [iso(x.L), iso(x.R)].filter(Boolean).sort()[0] || null;
+  return regra.primeiroMesAberto({ hoje, inicio, fechados: fechados.map((f) => iso(f.Mes)) });
+}
+
+// As folhas marcadas "mês posterior" que somam no mês e ainda esperam o nome e o valor (o mês começa nelas: o I1 do portão de 03/12/2026)
+async function marcadasSemNome(pedirSql, congregacaoId, mes) {
+  return (await pedirSql().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes).query(`
+    SELECT Folha FROM FinLancamentos WHERE CongregacaoId = @c AND MesSoma = @m AND Referente = 'MES_POSTERIOR' AND Valor IS NULL ORDER BY Folha`))
+    .recordset.map((x) => Number(x.Folha));
+}
+
 // As congregações que a pessoa alcança (ativas), com a área: o seletor "Lançando por" da Geral e a congregação de quem lança.
 async function congregacoesDoEscopo(pool, usuario) {
   const pedido = pool.request();
@@ -118,7 +136,11 @@ async function planilha(pool, { congregacaoId, mes, podeLancar }) {
     delete tira.blocoId;
   }
   const mandouAnterior = await relatorioMandado(pool.request(), congregacaoId, anterior);
-  const lancavel = podeLancar && (mes === agora || (mes === anterior && !mandouAnterior));
+  // o 1º mês que ainda se lança: o mais antigo sem o relatório, quando é antes do anterior (todo mês tem de vir); senão o anterior (ou o de
+  // agora, depois de mandado o relatório do anterior)
+  const abertoDesde = await primeiroMesAberto(() => pool.request(), congregacaoId, hoje);
+  const lancaDesde = abertoDesde && abertoDesde < anterior ? abertoDesde : mandouAnterior ? agora : anterior;
+  const lancavel = podeLancar && (mes === agora || (mes >= lancaDesde && mes < agora && !(await relatorioMandado(pool.request(), congregacaoId, mes))));
   // o dízimo digital (incremento 4): os Pix esperando a tesouraria (sem ligar, não se salva) e as folhas ligadas a um Pix nas entregas da planilha:
   // a reservada vem preenchida com o Pix (`ligadas`); a já lançada leva a marca "Pix ligado"
   const pix = await pool.request().input("c", sql.Int, congregacaoId).input("fx", sql.NVarChar(sql.MAX), JSON.stringify(faixas.map((f) => ({ de: f.de, ate: f.ate })))).query(`
@@ -136,7 +158,7 @@ async function planilha(pool, { congregacaoId, mes, podeLancar }) {
   return {
     sucesso: true,
     congregacao: { id: Number(c.CongregacaoId), nome: c.Nome, area: c.Area || null },
-    mes, hoje, podeLancar, lancavel, mandouAnterior,
+    mes, hoje, podeLancar, lancavel, mandouAnterior, lancaDesde,
     // o "Dia do lançamento": hoje no mês de agora; no anterior, o último dia dele (pode ser outro, dentro do mês)
     diaPadrao: mes === agora ? hoje : regra.ultimoDia(mes),
     comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
@@ -174,13 +196,17 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
   const t = await abrirTransacao(pool);
   let ok = false;
   try {
-    const c = (await pedidoNaTransacao(t).input("c", sql.Int, congregacaoId).query(`SELECT Nome FROM Congregacoes WHERE CongregacaoId = @c`)).recordset[0];
+    // a congregação travada, a mesma trava do "mandar" (finRepassesDb): o lançamento e o último repasse do mês não se cruzam (o I2 do portão
+    // de 03/12/2026: sem a trava, a folha entrava no mês já fechado, fora de qualquer repasse)
+    const c = (await pedidoNaTransacao(t).input("c", sql.Int, congregacaoId)
+      .query(`SELECT Nome FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId = @c`)).recordset[0];
     if (!c) return { sucesso: false, naoExiste: true };
-    const mandou = await relatorioMandado(pedidoNaTransacao(t), congregacaoId, regra.mesAnterior(regra.mesDe(hoje)));
-    const d = regra.diaDoLancamento(dados.dia, hoje, mandou);
+    const pedir = () => pedidoNaTransacao(t);
+    const mandou = await relatorioMandado(pedir(), congregacaoId, regra.mesAnterior(regra.mesDe(hoje)));
+    const d = regra.diaDoLancamento(dados.dia, hoje, mandou, await primeiroMesAberto(pedir, congregacaoId, hoje));
     if (!d.ok) return { sucesso: false, mensagem: d.mensagem };
-    // o relatório do mês de agora já mandado (o último repasse do mês, parte 5): o mês não recebe mais lançamento
-    if (d.mes !== regra.mesAnterior(regra.mesDe(hoje)) && (await relatorioMandado(pedidoNaTransacao(t), congregacaoId, d.mes))) {
+    // o relatório do mês já mandado (o último repasse do mês, parte 5): o mês não recebe mais lançamento
+    if (await relatorioMandado(pedir(), congregacaoId, d.mes)) {
       return { sucesso: false, mensagem: `O relatório de ${regra.nomeDoMes(d.mes)} já foi mandado com o último repasse: lance no mês seguinte.` };
     }
     // o dízimo digital (r22): sem ligar (ou excluir) cada Pix que espera a tesouraria, a planilha fica aberta para ver, mas não se salva
@@ -238,6 +264,9 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
       if (!v.ok) return recusa(v.mensagem);
       acoes.push({ nova: false, lancamentoId: Number(x.LancamentoId), ...v.linha });
     }
+    // o mês começa nas folhas que vieram marcadas "mês posterior" (a regra de 20/11): sem o nome e o valor delas, a planilha do mês não se salva
+    const semNome = (await marcadasSemNome(pedir, congregacaoId, d.mes)).filter((f) => !acoes.some((a) => !a.marca && a.folha === f));
+    if (semNome.length) return { sucesso: false, mensagem: regra.recusaDasMarcadas(semNome, d.mes), folha: semNome[0] };
     const faltam = await membrosQueFaltam(t, acoes);
     const semMembro = acoes.find((a) => faltam.has(a.membroId));
     if (semMembro) return { sucesso: false, mensagem: `Folha ${milhar(semMembro.folha)}: o membro escolhido não foi encontrado no cadastro.`, folha: semMembro.folha };
@@ -459,4 +488,4 @@ async function seletor(pool, usuario) {
   });
 }
 
-module.exports = { congregacoesDoEscopo, seletor, planilha, salvar, corrigir, historico, procurarMembros, area, MAX_LINHAS, FAIXAS, faixaDaLinha };
+module.exports = { congregacoesDoEscopo, seletor, planilha, salvar, corrigir, historico, procurarMembros, area, MAX_LINHAS, FAIXAS, faixaDaLinha, primeiroMesAberto, marcadasSemNome };

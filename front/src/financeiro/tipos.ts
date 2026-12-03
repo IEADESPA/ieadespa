@@ -268,6 +268,8 @@ export interface PlanilhaMes {
   readonly podeLancar: boolean;
   readonly lancavel?: boolean;
   readonly mandouAnterior?: boolean;
+  /** o 1º mês que ainda se lança ("2026-10-01"): o mais antigo sem o relatório (todo mês tem de vir), o anterior ou o de agora */
+  readonly lancaDesde?: string;
   readonly diaPadrao?: string;
   readonly comeca?: number | null;
   readonly proxima?: { readonly folha: number; readonly bloco: number } | null;

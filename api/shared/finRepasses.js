@@ -23,10 +23,10 @@ function fechamento({ arrecadado, despesas }) {
   return { arrecadado, despesas, liquido, parteGeral: Math.floor((liquido * PARTE_DA_GERAL + 50) / 100) };
 }
 
-/** o mês do repasse: o anterior enquanto ele está aberto (tem movimento no sistema e o relatório não foi mandado); senão o de agora */
-function mesDoRepasse({ hoje, anteriorAberto }) {
-  const agora = L.mesDe(hoje);
-  return anteriorAberto ? L.mesAnterior(agora) : agora;
+/** o mês do repasse: o mais antigo ainda sem o relatório (L.primeiroMesAberto: todo mês tem de vir, do 1º movimento da congregação até o
+ * anterior); senão o de agora. Os meses fecham na ordem. */
+function mesDoRepasse({ hoje, primeiroAberto }) {
+  return primeiroAberto || L.mesDe(hoje);
 }
 
 /** o período do repasse: do dia depois do anterior (ou do dia 1) até hoje, sem passar do fim do mês; o 2º no mesmo dia fica naquele dia */

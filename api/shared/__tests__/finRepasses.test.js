@@ -24,16 +24,19 @@ describe("o relatório que fecha no último repasse do mês: sai só a parte da 
   test("a porcentagem é 60", () => expect(r.PARTE_DA_GERAL).toBe(60));
 });
 
-describe("o mês do repasse: o anterior enquanto o relatório dele não foi mandado; senão o de agora", () => {
+describe("o mês do repasse: o mais antigo ainda sem o relatório (todo mês tem de vir); senão o de agora", () => {
   test("em 03/12, com novembro aberto, o repasse é de novembro", () => {
-    expect(r.mesDoRepasse({ hoje: "2026-12-03", anteriorAberto: true })).toBe("2026-11-01");
+    expect(r.mesDoRepasse({ hoje: "2026-12-03", primeiroAberto: "2026-11-01" })).toBe("2026-11-01");
   });
-  test("com novembro mandado (ou sem nada no sistema), o repasse é de dezembro", () => {
-    expect(r.mesDoRepasse({ hoje: "2026-12-03", anteriorAberto: false })).toBe("2026-12-01");
+  test("com outubro ainda aberto (o I3 do portão de 03/12), o repasse é de outubro", () => {
+    expect(r.mesDoRepasse({ hoje: "2026-12-03", primeiroAberto: "2026-10-01" })).toBe("2026-10-01");
+  });
+  test("sem mês aberto (ou sem nada no sistema), o repasse é de dezembro", () => {
+    expect(r.mesDoRepasse({ hoje: "2026-12-03", primeiroAberto: null })).toBe("2026-12-01");
   });
   test("a virada do ano", () => {
-    expect(r.mesDoRepasse({ hoje: "2027-01-04", anteriorAberto: true })).toBe("2026-12-01");
-    expect(r.mesDoRepasse({ hoje: "2027-01-04", anteriorAberto: false })).toBe("2027-01-01");
+    expect(r.mesDoRepasse({ hoje: "2027-01-04", primeiroAberto: "2026-12-01" })).toBe("2026-12-01");
+    expect(r.mesDoRepasse({ hoje: "2027-01-04", primeiroAberto: null })).toBe("2027-01-01");
   });
 });
 

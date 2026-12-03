@@ -21,6 +21,7 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlo
 const L = require("./finLancamentos");
 const regra = require("./finRepasses");
 const { saldoDaCongregacao } = require("./finSaldosDb");
+const { primeiroMesAberto, marcadasSemNome } = require("./finLancamentosDb");
 
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
@@ -39,14 +40,9 @@ async function especieComEla(pedirSql, congregacaoId) {
   return c(x.Especie) - c(x.Entregue);
 }
 
-// O mês do repasse: o anterior enquanto está aberto (tem movimento no sistema e o relatório não foi mandado); senão o de agora
+// O mês do repasse: o mais antigo ainda sem o relatório (todo mês tem de vir; o mesmo do lançamento, finLancamentosDb); senão o de agora
 async function mesDoRepasse(pedirSql, congregacaoId, hoje) {
-  const anterior = L.mesAnterior(L.mesDe(hoje));
-  const x = (await pedirSql().input("c", sql.Int, congregacaoId).input("m", sql.Date, anterior).query(`
-    SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM FinRelatoriosMes WHERE CongregacaoId = @c AND Mes = @m)
-                 AND (EXISTS (SELECT 1 FROM FinLancamentos WHERE CongregacaoId = @c AND MesSoma = @m AND Valor IS NOT NULL)
-                      OR EXISTS (SELECT 1 FROM FinRepasses WHERE CongregacaoId = @c AND Mes = @m)) THEN 1 ELSE 0 END AS Aberto`)).recordset[0];
-  return regra.mesDoRepasse({ hoje, anteriorAberto: Number(x.Aberto) === 1 });
+  return regra.mesDoRepasse({ hoje, primeiroAberto: await primeiroMesAberto(pedirSql, congregacaoId, hoje) });
 }
 
 // As folhas lançadas do mês que ainda não foram em repasse (`travar`: dentro da transação de mandar, com a linha travada)
@@ -184,6 +180,11 @@ async function mandar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
     }
     const v = regra.validarMandar(dados, { comEla: await especieComEla(pedir, congregacaoId), congregacao: cg.Nome });
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
+    // o último fecha o mês: a folha marcada "mês posterior" que soma nele ainda sem o nome e o valor ficaria presa (o I1 do portão de 03/12/2026)
+    if (v.ultimo) {
+      const semNome = await marcadasSemNome(pedir, congregacaoId, mes);
+      if (semNome.length) return { sucesso: false, mensagem: L.recusaDoUltimoComMarcadas(semNome, mes) };
+    }
     const folhas = await pendentes(pedir, congregacaoId, mes, { travar: true });
     if (!folhas.length && !v.ultimo) return { sucesso: false, mensagem: `Nada lançado em ${L.nomeDoMes(mes)} desde o último repasse: lance as folhas antes de mandar.` };
     const tot = somar(folhas);

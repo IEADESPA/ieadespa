@@ -48,6 +48,42 @@ describe("o dia do lançamento: o mês de agora ou o anterior, nunca depois de h
     expect(r.diaDoLancamento("02/12/2026", hoje, false).ok).toBe(false);
     expect(r.diaDoLancamento("2026-11-30", hoje, true)).toEqual({ ok: false, mensagem: "O relatório de novembro já foi mandado: lance em dezembro." });
   });
+  // o I3 do portão de 03/12/2026: "todo mês tem de vir"; o mês mais antigo ainda sem o relatório continua recebendo lançamento
+  test("com outubro ainda sem o relatório, outubro e os meses depois dele valem; antes dele, não", () => {
+    expect(r.diaDoLancamento("2026-10-20", hoje, false, "2026-10-01")).toEqual({ ok: true, dia: "2026-10-20", mes: "2026-10-01" });
+    expect(r.diaDoLancamento("2026-11-05", hoje, false, "2026-10-01")).toEqual({ ok: true, dia: "2026-11-05", mes: "2026-11-01" });
+    expect(r.diaDoLancamento("2026-09-30", hoje, false, "2026-10-01")).toEqual({ ok: false, mensagem: "Só se lança de outubro (o relatório ainda não foi mandado) ao mês de agora." });
+    // o aberto mais antigo é o anterior (ou nenhum): a regra de sempre
+    expect(r.diaDoLancamento("2026-10-31", hoje, false, "2026-11-01")).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (novembro)." });
+    expect(r.diaDoLancamento("2026-10-31", hoje, false, null)).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (novembro)." });
+  });
+});
+
+describe("o mês mais antigo ainda sem o relatório (\"todo mês tem de vir\", desde o 1º movimento da congregação)", () => {
+  test("o primeiro mês sem o relatório, do começo até o anterior", () => {
+    expect(r.primeiroMesAberto({ hoje: "2026-12-03", inicio: "2026-10-01", fechados: [] })).toBe("2026-10-01");
+    expect(r.primeiroMesAberto({ hoje: "2026-12-03", inicio: "2026-10-01", fechados: ["2026-10-01"] })).toBe("2026-11-01");
+    expect(r.primeiroMesAberto({ hoje: "2026-12-03", inicio: "2026-10-01", fechados: ["2026-10-01", "2026-11-01"] })).toBe(null);
+    expect(r.primeiroMesAberto({ hoje: "2027-01-04", inicio: "2026-11-01", fechados: ["2026-11-01"] })).toBe("2026-12-01");
+  });
+  test("sem movimento, ou começando no mês de agora: nenhum", () => {
+    expect(r.primeiroMesAberto({ hoje: "2026-12-03", inicio: null, fechados: [] })).toBe(null);
+    expect(r.primeiroMesAberto({ hoje: "2026-12-03", inicio: "2026-12-01", fechados: [] })).toBe(null);
+    expect(r.primeiroMesAberto({ hoje: "2026-12-03", inicio: "2027-01-01", fechados: [] })).toBe(null);
+  });
+});
+
+describe("as folhas marcadas \"mês posterior\": o mês seguinte começa nelas (o nome e o valor obrigatórios)", () => {
+  test("a recusa da planilha sem elas", () => {
+    expect(r.recusaDasMarcadas([70052], "2026-12-01")).toBe("A 70.052, marcada “mês posterior” em novembro, vem primeiro: o nome e o valor são obrigatórios.");
+    expect(r.recusaDasMarcadas([70052, 70053, 70060], "2026-12-01"))
+      .toBe("As 70.052, 70.053 e 70.060, marcadas “mês posterior” em novembro, vêm primeiro: o nome e o valor são obrigatórios.");
+  });
+  test("a recusa do último repasse com elas sem o nome e o valor", () => {
+    expect(r.recusaDoUltimoComMarcadas([70052], "2026-12-01")).toBe("Antes do último repasse de dezembro, preencha o nome e o valor da 70.052 (marcada “mês posterior” em novembro).");
+    expect(r.recusaDoUltimoComMarcadas([70052, 70053], "2027-01-01"))
+      .toBe("Antes do último repasse de janeiro, preencha o nome e o valor das 70.052 e 70.053 (marcadas “mês posterior” em dezembro).");
+  });
 });
 
 describe("o mês que a tela pede", () => {

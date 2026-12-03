@@ -113,7 +113,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     && r.body.esperando === null && r.body.repasses.length === 0, `o repasse é de ${R.nomeDoMes(anterior)} (o anterior, aberto)`, r.body);
   ok(p && p.numero === 1 && p.de === anterior && p.ate === ultimoAnterior && p.dizimos === 15000 && p.ofertaCulto === 3000 && p.ofertaVoluntaria === 2000
     && p.lancado === 20000 && p.pix === 5000 && p.nPix === 1 && p.especie === 15000 && p.nFolhas === 3 && p.primeiraFolha === 70051 && p.ultimaFolha === 70053
-    && JSON.stringify(p.seUltimo) === JSON.stringify({ arrecadado: 20000, despesas: 0, liquido: 20000, parteGeral: 12000 }),
+    && JSON.stringify(p.seUltimo) === JSON.stringify({ arrecadado: 20000, despesas: 0, liquido: 20000, parteGeral: 12000, provisorio: true }),
     "o 1º: do dia 1 ao fim do mês, com a soma das 3 folhas (a voluntária junto do dízimo conta como voluntária)", p);
   ok(r.body.comEla === 15000 && r.body.naGeral === 5000, "com ela R$ 150,00 em espécie; na Geral o Pix de R$ 50,00", { comEla: r.body.comEla, naGeral: r.body.naGeral });
   r = await GET(H, "", geral, {});

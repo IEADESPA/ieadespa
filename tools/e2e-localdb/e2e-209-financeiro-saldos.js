@@ -173,9 +173,9 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(JSON.stringify(cg.linhas) === JSON.stringify([
     { tipo: "pix", de: diaAnt("05"), ate: diaAnt("05"), titulo: "Pix na conta geral", valor: 5000, saldo: 5000, dia: dm(diaAnt("05")), detalhe: "1 Pix lançado", detalheLocal: "1 Pix lançado" },
     { tipo: "especie", de: hoje, ate: hoje, titulo: "Espécie entregue", detalhe: `recibo ${ano}-0001`, detalheLocal: `${quemVila} · recibo ${ano}-0001`, valor: 6000, saldo: 11000, dia: dm(hoje) },
-    { tipo: "relatorio", de: hoje, ate: hoje, titulo: `Relatório de ${NOMES_MES[Number(anterior.slice(5, 7)) - 1]}`, detalhe: "saiu só a parte da Geral",
-      detalheLocal: "fechado: saiu só a parte da Geral", valor: -12000, saldo: -1000, dia: dm(hoje) }]),
-  "as 3 linhas: o Pix pelo dia lançado, a espécie e o relatório no dia do aceite (sai só a parte da Geral)", cg.linhas);
+    { tipo: "relatorio", de: hoje, ate: hoje, titulo: `Relatório de ${NOMES_MES[Number(anterior.slice(5, 7)) - 1]}`, detalhe: "parte da Geral, provisória",
+      detalheLocal: "provisório: saiu a parte da Geral", valor: -12000, saldo: -1000, dia: dm(hoje) }]),
+  "as 3 linhas: o Pix pelo dia lançado, a espécie e o relatório no dia do aceite (sai a parte da Geral, provisória até a parte 8: I5)", cg.linhas);
   a = await saldo(local, { congregacao: CENTRAL });
   b = await saldo(local, { congregacao: 999999 });
   ok(a.status === 404 && igual(a, b) && igual(a, await saldo(local, { congregacao: "1 OR 1=1" })), "outra congregação, a que não existe e a injeção: o MESMO 404", [a, b]);

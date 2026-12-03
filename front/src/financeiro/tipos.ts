@@ -357,7 +357,8 @@ export interface FolhaParaLigar { readonly folha: number; readonly livre: boolea
 // ---- o repasse e o recibo do repasse (parte 5; rodada 27, "r27-repasse"; o servidor: api/shared/finRepassesDb.js) ----
 
 /** o relatório do mês que fecha no último repasse: o líquido e a parte da Geral (60%), em centavos */
-export interface FechamentoDoMes { readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number }
+/** o fechamento do mês; `provisorio`: saiu sem as despesas congregacionais, que entram com a parte 8 (o portão de 03/12, I5) */
+export interface FechamentoDoMes { readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number; readonly provisorio?: boolean }
 /** um repasse do mês (os valores em centavos) */
 export interface Repasse {
   readonly id: number;
@@ -477,7 +478,7 @@ export interface DadosDoRecibo {
   readonly entregue: number;
   readonly folhas: string;
   readonly ultimo: boolean;
-  readonly fechamento: { readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number } | null;
+  readonly fechamento: FechamentoDoMes | null;
   readonly nRepasses: number;
   readonly doMes: readonly { readonly periodo: string; readonly valor: number | null; readonly nota: string }[];
   readonly aceitoPor: string | null;

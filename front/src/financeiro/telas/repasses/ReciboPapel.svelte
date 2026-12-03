@@ -45,6 +45,7 @@
         {@render l("(−) Despesas congregacionais", emReais(d.fechamento.despesas))}
         {@render l("(=) Líquido", emReais(d.fechamento.liquido))}
         {@render l(`Sai do saldo de ${d.congregacao}: só a parte da Geral (60%)`, emReais(d.fechamento.parteGeral), true)}
+        {#if d.fechamento.provisorio}<span class="prov"><strong>Fechamento provisório:</strong> as despesas congregacionais ainda não entram no sistema; ele é refeito quando entrarem.</span>{/if}
       </div>
     {:else}
       <p class="rel nota">O relatório de {d.mesNome} ainda não fecha: fecha no último repasse do mês. Até lá, nada sai do saldo de {d.congregacao}.</p>
@@ -101,6 +102,7 @@
   .rel { background: #F3F6FA; border-radius: 5px; padding: 4px 8px; display: flex; flex-direction: column; }
   .rel > strong { font-size: 9.4px; padding-bottom: 1px; }
   .rel.nota { padding: 5px 8px; font-size: 8.8px; line-height: 1.35; }
+  .rel .prov { font-size: 8.4px; line-height: 1.35; padding-top: 2px; color: #5B6472; }
   .mes { display: flex; flex-direction: column; gap: 2px; }
   .mes > strong { font-size: 9.4px; }
   .lm { display: flex; gap: 8px; font-size: 8.6px; line-height: 1.3; }

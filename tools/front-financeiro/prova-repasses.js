@@ -63,6 +63,8 @@ module.exports = async function provarRepasses(f) {
   ok(/Aceitar e dar o recibo recibo 0461 · uma via, com as assinaturas e o QR/.test(t), "geral fim: 4. o número do recibo previsto");
   ok(/O último de novembro: o relatório fecha/.test(t) && /Arrecadado em novembro \(3 repasses\) R\$ 16\.520,00/.test(t) && /A parte da Geral \(60% do líquido\) R\$ 9\.912,00/.test(t),
     "geral fim: 5. o relatório que fecha (as despesas congregacionais 0 até a parte 8)", t.slice(-900));
+  ok(/Provisório: as despesas congregacionais \(o aluguel, o lote\) ainda não entram no sistema; a parte da Geral sai do arrecadado inteiro e é refeita quando elas entrarem\./.test(t),
+    "geral fim: 5. o aviso de que o fechamento é provisório até a parte 8 (I5)", t.slice(-900));
   // sem a espécie contada: a recusa do servidor na tela
   let antes = pedidos(s.api, `${P}/aceitar`, "POST").length;
   await clicar(s.page, "Aceitar, fechar novembro e dar o recibo");
@@ -100,11 +102,15 @@ module.exports = async function provarRepasses(f) {
   d = await dialogo(s.page);
   ok(d && /Recibo nº 2026-0461/.test(d.texto) && d.qr && /R4VN-27KD/.test(d.texto) && /app\.ieadespa\.exemplo\/conferir-financeiro\.html/.test(d.texto)
     && /Emitido pelo sistema em 03\/12\/2026, às 10h31, por João da Silva · uma via só/.test(d.texto) && /O último de novembro: o relatório fecha/.test(d.texto)
-    && /Sai do saldo de Vila Nova: só a parte da Geral \(60%\) R\$ 9\.912,00/.test(d.texto) && /21 a 30\/11 R\$ 4\.490,00 este recibo/.test(d.texto),
+    && /Sai do saldo de Vila Nova: só a parte da Geral \(60%\) R\$ 9\.912,00/.test(d.texto) && /21 a 30\/11 R\$ 4\.490,00 este recibo/.test(d.texto)
+    && /Fechamento provisório: as despesas congregacionais ainda não entram no sistema; ele é refeito quando entrarem\./.test(d.texto),
     "geral: o recibo aceito, com o QR, o código, o relatório e o rodapé", d && d.texto.slice(0, 1200));
   await fecharDialogo(s.page);
   t = await textoTela(s.page);
   ok(/O relatório de novembro fechou/.test(t), "geral: depois de aceitar o último, novembro fechou", t.slice(0, 400));
+  const aviso = await s.page.evaluate(() => { const x = [...document.querySelectorAll("#toastContainer .toast")]; return x.length ? x[x.length - 1].textContent : ""; });
+  ok(/O relatório de novembro fechou provisório: saiu do saldo de Vila Nova a parte da Geral sobre o arrecadado inteiro, R\$ 9\.912,00/.test(aviso),
+    "geral: o aviso do aceite diz que o fechamento é provisório (I5)", aviso);
   await fechar(s, "repasses geral fim (notebook)");
 
   // ---- a Geral recebe o 2º (20/11, 15h40): ainda não é o último ----
@@ -189,6 +195,7 @@ module.exports = async function provarRepasses(f) {
   t = await textoTela(s.page);
   ok(/Vila Nova · 21 a 30\/11/.test(t) && /Lançado Pix 3\.380,00 · espécie 1\.520,00 R\$ 4\.900,00/.test(t) && /Recebido neste repasse recibo 0461 · uma via, com o QR/.test(t)
     && /5\. O relatório de novembro fecha/.test(t) && /Aceitar, fechar novembro e dar o recibo/.test(t), "geral celular: a lista dos 4 passos, o 5º e o botão", t.slice(0, 900));
+  ok(/Provisório: as despesas congregacionais \(o aluguel, o lote\) ainda não entram no sistema/.test(t), "geral celular: o 5º diz que é provisório (I5)", t.slice(0, 1400));
   ok(/Receber o repasse/.test(await texto(s.page)), "geral celular: \"Receber o repasse\" na barra do alto");
   await fechar(s, "repasses geral fim (celular)");
   s = await abrir("local", "celular", { repasse: "local", agora: AGORA.local });

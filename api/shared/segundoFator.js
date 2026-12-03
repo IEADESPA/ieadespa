@@ -27,12 +27,14 @@ const ORIGENS_NOSSAS = [/^https:\/\/app\.ieadespa\.org\.br$/, /^https:\/\/([a-z0
 // chave própria do bilhete: derivada do segredo das sessões, mas distinta dele — um bilhete nunca passa por token de sessão nem o contrário
 const CHAVE_BILHETE = crypto.hkdfSync("sha256", resolverSegredo(), "ieadespa-segundo-fator", "bilhete-v1", 32);
 
-function emitirBilhete(dados) {
-  const corpo = Buffer.from(JSON.stringify({ ...dados, fase: "fator", exp: Date.now() + VALIDADE_BILHETE_MS, n: crypto.randomBytes(8).toString("base64url") })).toString("base64url");
+// `fase`: para que serve o bilhete — "fator" (a 2ª etapa da Geral: a chave do aparelho, ou o cadastro da 1ª) ou "senha" (login novo, #120: criar a senha
+// própria depois do PIN antigo, da provisória ou do "esqueci"). Um bilhete de uma fase nunca vale na outra.
+function emitirBilhete(dados, fase = "fator") {
+  const corpo = Buffer.from(JSON.stringify({ ...dados, fase, exp: Date.now() + VALIDADE_BILHETE_MS, n: crypto.randomBytes(8).toString("base64url") })).toString("base64url");
   const assinatura = crypto.createHmac("sha256", Buffer.from(CHAVE_BILHETE)).update(corpo).digest("base64url");
   return `F.${corpo}.${assinatura}`;
 }
-function lerBilhete(bilhete) {
+function lerBilhete(bilhete, fase = "fator") {
   try {
     const [marca, corpo, assinatura] = String(bilhete || "").split(".");
     if (marca !== "F" || !corpo || !assinatura) return null;
@@ -40,7 +42,7 @@ function lerBilhete(bilhete) {
     const a = Buffer.from(assinatura), b = Buffer.from(esperada);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
     const p = JSON.parse(Buffer.from(corpo, "base64url").toString("utf8"));
-    if (p.fase !== "fator" || !p.exp || Date.now() > p.exp || !Number.isInteger(p.membroId)) return null;
+    if (p.fase !== fase || !p.exp || Date.now() > p.exp || !Number.isInteger(p.membroId)) return null;
     return p;
   } catch (_) { return null; }
 }
@@ -173,7 +175,8 @@ async function enviarCodigo(pool, { membroId, email, nome, motivo }) {
   await codigoAcesso.registrarCodigo(pool, membroId, codigo);
   const enviado = await enviarEmailNotificacao({
     email, titulo: "Código de confirmação — Governança IEADESPA",
-    mensagem: `Olá, ${nome || "irmão(ã)"}.\n\nSeu código de confirmação para ${motivo || "entrar no sistema"} é: ${codigo}\n\nEle vale por 10 minutos. Se não foi você, ignore esta mensagem e avise a Secretaria Geral.`,
+    mensagem: `Olá, ${nome || "irmão(ã)"}.\n\nSeu código de confirmação para ${motivo || "entrar no sistema"} é: ${codigo}\n\nEle vale por 10 minutos. Se não foi você, ignore esta mensagem e avise a Secretaria Geral.`
+,
     aguardarEntrega: false
   });
   return enviado ? { sucesso: true } : { erro: "Não foi possível enviar o e-mail agora. Tente de novo em instantes." };

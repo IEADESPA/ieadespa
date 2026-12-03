@@ -93,4 +93,15 @@ async function renovar(pool, lido) {
   return { ok: false };
 }
 
-module.exports = { NOME_COOKIE, CAMINHO_COOKIE, VALIDADE_DIAS, novoSegredo, hashDoSegredo, cookieDoAparelho, cookieApagado, lerCookie, lembrar, renovar };
+// "Sair" no aparelho lembrado: encerra a sessão do cookie, mas só com o segredo certo (o id sozinho não derruba a sessão de ninguém).
+async function esquecer(pool, lido) {
+  if (!lido || !lido.sid || !lido.segredo) return false;
+  const r = await pool.request().input("sid", sql.UniqueIdentifier, lido.sid).input("h", sql.VarBinary(32), hashDoSegredo(lido.segredo))
+    .query(`UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME() WHERE SessaoId = @sid AND AparelhoHash = @h AND Encerrada = 0;
+            SELECT @@ROWCOUNT AS n`);
+  const n = r.recordset && r.recordset[0] ? r.recordset[0].n : 0;
+  if (n > 0) auth.marcarRevogadas([lido.sid]);
+  return n > 0;
+}
+
+module.exports = { esquecer, NOME_COOKIE, CAMINHO_COOKIE, VALIDADE_DIAS, novoSegredo, hashDoSegredo, cookieDoAparelho, cookieApagado, lerCookie, lembrar, renovar };

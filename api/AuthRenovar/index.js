@@ -1,0 +1,46 @@
+// AuthRenovar (login novo, issue #120, 03/12/2026) — o APARELHO LEMBRADO: abre o sistema sem a senha, pelo cookie que só o servidor lê.
+// Anônima de propósito (ainda não há token): a prova é o cookie (shared/aparelhoLembrado.js), que só vem para /api/auth, só por HTTPS e nunca num pedido
+// nascido em outro site. A resposta é a MESMA sessão (a mesma linha de SessoesAtivas, que "Sair" e "Minhas sessões" encerram), com um token novo de 12 h e
+// a pessoa relida do banco agora: saiu do rol ou está suspensa, a sessão é encerrada. Sem confirmação recente (fator "NENHUM"): na Geral, a digital volta
+// nos atos de dinheiro grande, não ao abrir (decisão de 03/12/2026).
+//
+// POST /api/auth/renovar -> (sem corpo) -> a sessão, como em auth/entrar, e o cookie com o segredo novo; ou 401 com o cookie apagado.
+const { getPool, sql } = require("../shared/db");
+const auth = require("../shared/auth");
+const aparelho = require("../shared/aparelhoLembrado");
+const entrada = require("../shared/entradaPessoa");
+const { registrarAuditoria } = require("../shared/auditoria");
+const { criarLimitador, chaveDeOrigem } = require("../shared/limiteTaxa");
+
+const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
+
+module.exports = async function (context, req) {
+  const limite = limitador.registrar(chaveDeOrigem(req));
+  if (!limite.permitido) {
+    context.res = { status: 429, headers: { "Retry-After": String(limite.retryAposSegundos) }, body: { sucesso: false, mensagem: "Muitas tentativas seguidas. Aguarde um minuto e tente de novo." } };
+    return;
+  }
+  const naoLembrado = (mensagem = "Entre com a matrícula e a senha.") =>
+    entrada.responder(context, { status: 401, body: { sucesso: false, mensagem }, cookie: aparelho.cookieApagado() });
+
+  const lido = aparelho.lerCookie(req);
+  if (!lido) { context.res = { status: 401, headers: { "Cache-Control": "no-store" }, body: { sucesso: false, mensagem: "Entre com a matrícula e a senha." } }; return; }
+
+  const pool = await getPool();
+  const r = await aparelho.renovar(pool, lido);
+  if (!r.ok) {
+    if (r.roubo) await registrarAuditoria({ tabela: "SessoesAtivas", registroId: r.membroId, acao: "APARELHO_LEMBRADO_COPIADO", usuarioId: null, dadosDepois: { sessao: lido.sid } });
+    naoLembrado();
+    return;
+  }
+
+  const membro = await entrada.lerMembroAtivo(pool, r.membroId);
+  const { cargo, suspenso } = membro ? await entrada.cargoDaPessoa(pool, r.membroId) : {};
+  if (!membro || suspenso) {
+    await auth.encerrarSessaoEspecifica(pool, sql, r.membroId, r.sid);
+    naoLembrado(suspenso ? entrada.MENSAGEM_SUSPENSO : undefined);
+    return;
+  }
+  const { body } = await entrada.concluir(pool, req, { membroId: r.membroId, nome: membro.Nome }, cargo, { fator: { via: "NENHUM", em: Date.now() }, sid: r.sid });
+  entrada.responder(context, { body, cookie: r.cookie });
+};

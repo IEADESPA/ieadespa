@@ -49,7 +49,9 @@ const suspensa = (lideranca, hoje) => !!(lideranca.ativoAte && lideranca.ativoAt
 
 // Monta a sessão e a resposta do login. `fator` = { via: "CHAVE" | "CODIGO" | "NENHUM", em: Date.now() } (vD.4): fica na sessão para a
 // confirmação reforçada dos quatro atos saber se a confirmação é recente.
-async function concluirLogin(pool, req, lideranca, { fator }) {
+// `sid` (login novo, #120): o aparelho lembrado renova a MESMA sessão (a mesma linha de SessoesAtivas, que "Sair" e "Minhas sessões" encerram): o token é
+// reassinado com o crachá relido do banco, sem abrir linha nova.
+async function concluirLogin(pool, req, lideranca, { fator, sid = null }) {
   const hoje = hojeBrasilia();
   const permissoesProprias = lideranca.permissoesStr ? lideranca.permissoesStr.split(",").map((p) => p.trim()).filter(Boolean) : [];
 
@@ -80,7 +82,7 @@ async function concluirLogin(pool, req, lideranca, { fator }) {
 
   // vB.9 — trilha de sessão: o dispositivo (User-Agent) que logou.
   const dispositivoInfo = (req.headers && (req.headers["user-agent"] || req.headers["User-Agent"])) || null;
-  const token = await auth.criarSessao(pool, sql, {
+  const claims = {
     membroId: lideranca.membroId,
     nome: lideranca.nome,
     tipo: lideranca.papelNome,
@@ -89,7 +91,8 @@ async function concluirLogin(pool, req, lideranca, { fator }) {
     // fecho da v7.5 — a sessão nasceu da SENHA de acesso administrativo (via "SENHA"); as rotas que dependem de "ser a liderança" exigem isso.
     via: "SENHA",
     fator: fator || { via: "NENHUM", em: Date.now() }
-  }, dispositivoInfo);
+  };
+  const token = sid ? auth.reassinarSessao({ ...claims, sid }) : await auth.criarSessao(pool, sql, claims, dispositivoInfo);
   const sessao = auth.getSessao(token);
 
   return {

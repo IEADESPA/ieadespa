@@ -61,6 +61,23 @@ module.exports = async function provarAberturas(f) {
   const lista = (page, rotulo) => page.evaluate((r) => { const s = document.querySelector(`#financeiroRaiz section[aria-label="${r}"]`); return s ? s.innerText.replace(/\s+/g, " ").trim() : ""; }, rotulo);
   const cartao = (page) => page.evaluate(() => { const s = document.querySelector("#financeiroRaiz section.conferir"); return s ? s.innerText.replace(/\s+/g, " ").trim() : ""; });
   const posts = (s, acao) => pedidos(s.api, `${P}/${acao}`, "POST");
+  // nada cortado nem inchado: cada etiqueta na altura dela (até 28px) e dentro do cartão; a linha de baixo do celular numa linha só (o estilo
+  // do botão dourado já pegou a etiqueta "ouro" e o texto dourado: 44px, a etiqueta cortada na borda do cartão)
+  const semCorte = (page) => page.evaluate(() => {
+    const vis = (e) => e.offsetParent !== null && !e.closest(".so-leitor");
+    const errado = [];
+    for (const e of document.querySelectorAll("#financeiroRaiz .etiqueta")) {
+      if (!vis(e)) continue;
+      const r = e.getBoundingClientRect(), c = e.closest(".cartao")?.getBoundingClientRect();
+      if (r.height > 28.5 || (c && r.right > c.right + 0.5)) errado.push(`${e.textContent.trim()}: ${Math.round(r.height)}px de alto, ${c ? Math.round(r.right - c.right) : 0}px fora`);
+    }
+    for (const e of document.querySelectorAll("#financeiroRaiz .lin-cel .s")) if (vis(e) && e.getBoundingClientRect().height > 20) errado.push(`${e.textContent.trim()}: ${Math.round(e.getBoundingClientRect().height)}px de alto`);
+    return errado;
+  });
+  async function okSemCorte(page, onde) {
+    const e = await semCorte(page);
+    ok(!e.length, `${onde}: as etiquetas e as linhas sem corte nem inchaço`, e);
+  }
 
   // ================= a Tesouraria Geral lança (notebook) =================
   let s = await abrir("geral", "notebook", { agora: AGORA_ABERTURAS.geral });
@@ -89,6 +106,7 @@ module.exports = async function provarAberturas(f) {
   l = await lista(s.page, "As congregações");
   ok(t.includes("Lançar: Vila Nova começa hoje") && l === "As congregações cada uma quando começar no sistema Vila Nova começa hoje no sistema R$ 2.450,00 Lançando agora + 44 congregações que ainda não começaram no sistema",
     "geral: Vila Nova escolhida: \"Lançando agora\" na lista, com o valor digitado", l);
+  await okSemCorte(s.page, "geral");
   await clicarTexto(s.page, "Negativo (devia)");
   ok((await lista(s.page, "As congregações")).includes("Vila Nova começa hoje no sistema − R$ 2.450,00"), "geral: o negativo aparece na linha, com o sinal");
   await clicarTexto(s.page, "Positivo (tinha)");
@@ -119,6 +137,7 @@ module.exports = async function provarAberturas(f) {
   // as bolinhas levam o nome de cada passo só para o leitor de tela (no texto, antes do passo escrito)
   ok(t.startsWith("1 A Tesouraria Geral lança 2 O Conselho Fiscal confere 3 Vale Passo 1 de 3: A Tesouraria Geral lança · com o comprovante anexado Primeiro, os gerais Tesouro Geral Vale · com comprovante R$ 48.320,00 Convenção Conselho Fiscal: 1 de 3 · com comprovante − R$ 2.150,00 As congregações"),
     "celular: o passo escrito e os gerais", t.slice(0, 300));
+  await okSemCorte(s.page, "geral celular");
   ok(t.endsWith("Só vale depois que o Conselho Fiscal confirma. O negativo fica em vermelho. Lançar um saldo de abertura") && !t.includes("Centro de custo"), "celular: a ajuda e o botão, sem o formulário", t.slice(-200));
   await clicarTexto(s.page, "Lançar um saldo de abertura");
   t = await textoTela(s.page);
@@ -160,6 +179,7 @@ module.exports = async function provarAberturas(f) {
     && ca.includes("Ana Lúcia Ramos conselheiro confirmou · 05/01 PM Paulo Mendes (você) conselheiro falta o seu voto SL Sérgio Lopes conselheiro ainda não conferiu")
     && ca.endsWith("Confere: confirmo Não confere: devolver"), "conselho: o cartão da Convenção (o valor, o sinal, o comprovante, os votos e os botões)", ca);
   ok((await textoTela(s.page)).includes("Vale quando a maioria do Conselho Fiscal confirmar (2 de 3), como no fechamento do mês."), "conselho: a ajuda da maioria");
+  await okSemCorte(s.page, "conselho");
   let n0 = pedidos(s.api, `${P}/comprovante`).length;
   await clicarTexto(s.page, "Abrir o comprovante");
   const cp = await esperarPedido(s.api, `${P}/comprovante`, "GET", n0);
@@ -201,6 +221,7 @@ module.exports = async function provarAberturas(f) {
   t = await textoTela(s.page);
   ok(t.startsWith("Convenção 1 de 3 · vale com 2 Saldo em 31/12/2026 − R$ 2.150,00") && !t.includes("Para conferir") && t.endsWith("Confere: confirmo Não confere: devolver"),
     "conselho celular: o cartão do próximo voto, sem as listas (o desenho)", t.slice(0, 200));
+  await okSemCorte(s.page, "conselho celular");
   n0 = pedidos(s.api, P).length;
   await clicarTexto(s.page, "Confere: confirmo");
   await esperarPedido(s.api, P, "GET", n0);
@@ -229,6 +250,7 @@ module.exports = async function provarAberturas(f) {
     "área: os 3 números", t.slice(150, 600));
   ok(t.includes("Congregação No sistema Saldo de abertura Situação Monte Sião começou em 05/01 − R$ 380,00 Vale Vila Nova começou em 05/01 R$ 2.450,00 Vale Jardim das Oliveiras começou em 11/01 R$ 1.720,00 Conselho Fiscal: 1 de 3 Bela Vista ainda sem data — Ainda não começou Boa Esperança ainda sem data — Ainda não começou Cidade Jardim ainda sem data — Ainda não começou + 6 congregações da Área 2 que ainda não começaram"),
     "área: a tabela (as que começaram e 3 que não) e o resto numa linha", t.slice(400, 1300));
+  await okSemCorte(s.page, "área");
   ok(t.endsWith("A área acompanha. Quem lança o saldo de abertura é a Tesouraria Geral, com o comprovante; o Conselho Fiscal confere e confirma. O negativo, como o de Monte Sião, fica em vermelho."),
     "área: a ajuda", t.slice(-250));
   await s.page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button.troca"); if (b) b.click(); });
@@ -246,6 +268,7 @@ module.exports = async function provarAberturas(f) {
   t = await textoTela(s.page);
   ok(t.startsWith("começaram 3 de 12 no Conselho Fiscal 1 Monte Sião começou em 05/01 · Vale − R$ 380,00 Vila Nova começou em 05/01 · Vale R$ 2.450,00 Jardim das Oliveiras começou em 11/01 · Conselho Fiscal: 1 de 3 R$ 1.720,00 Bela Vista ainda sem data · Ainda não começou"),
     "área celular: os 2 números e a lista", t.slice(0, 400));
+  await okSemCorte(s.page, "área celular");
   await fechar(s, "aberturas área (celular)");
 
   // ---- o nome e o arquivo com HTML (a tela escapa) ----

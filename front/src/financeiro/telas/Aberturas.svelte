@@ -457,7 +457,7 @@
   .l-cab { display: flex; align-items: baseline; gap: 8px; padding: 11px 14px 8px; }
   .l-cab h2 { flex: 1; }
   .l-cab span { font-size: 12.5px; color: var(--sv-suave); white-space: nowrap; }
-  .lin-centro { display: grid; grid-template-columns: minmax(0, 1fr) 118px 150px; gap: 12px; align-items: center; min-height: 53px; padding: 6px 14px; border-top: 1px solid var(--sv-linha); }
+  .lin-centro { display: grid; grid-template-columns: minmax(0, 1fr) 118px 190px; gap: 12px; align-items: center; min-height: 53px; padding: 6px 14px; border-top: 1px solid var(--sv-linha); }
   .lin-centro.lancando { background: var(--sv-mod-fundo); box-shadow: inset 3px 0 0 var(--sv-mod); }
   .oq { min-width: 0; line-height: 1.25; display: flex; flex-direction: column; }
   .oq .t { font-size: 14px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -523,14 +523,15 @@
   .escondido { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
   .erro { font-size: 13px; color: #B91C1C; }
   .nota { font-size: 12.5px; color: var(--sv-suave); line-height: 1.45; }
-  .ouro { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex; align-items: center;
-    justify-content: center; gap: 8px; }
-  .ouro.largo { width: 100%; height: 48px; font-size: 15px; }
-  .ouro[disabled], .contorno[disabled] { opacity: .6; cursor: default; }
+  /* o botão dourado: só o botão (a etiqueta "ouro" e o texto dourado do celular usam o mesmo nome e não podem pegar a altura nem o espaço dele) */
+  button.ouro { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex;
+    align-items: center; justify-content: center; gap: 8px; }
+  button.ouro.largo { width: 100%; height: 48px; font-size: 15px; }
+  button.ouro[disabled], .contorno[disabled] { opacity: .6; cursor: default; }
   .contorno { height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 14px;
     font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; }
   .contorno.verm-b { color: #B91C1C; border-color: #FCA5A5; }
-  .ouro:focus-visible, .contorno:focus-visible, .pilulas button:focus-visible, .link:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
+  button.ouro:focus-visible, .contorno:focus-visible, .pilulas button:focus-visible, .link:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
   /* o cartão do Conselho Fiscal */
   .conferir { padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
   .c-cab { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }

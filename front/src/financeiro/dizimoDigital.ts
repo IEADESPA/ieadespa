@@ -14,6 +14,9 @@ export const ligarPix = (id: number, folha: number) =>
   pedir<{ sucesso: true; mensagem: string; folha: number; bloco: number }>(`${BASE}/ligar`, { metodo: "POST", corpo: { id, folha } });
 export const excluirPix = (id: number, motivo: string) =>
   pedir<{ sucesso: true; mensagem: string }>(`${BASE}/excluir`, { metodo: "POST", corpo: { id, motivo } });
+/** desligar o Pix da folha com o motivo (a folha ligada não se corrige: desliga, corrige e liga de novo; a decisão dele de 03/12) */
+export const desligarPix = (id: number, motivo: string) =>
+  pedir<{ sucesso: true; mensagem: string }>(`${BASE}/desligar`, { metodo: "POST", corpo: { id, motivo } });
 
 const SEMANA_CURTA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];

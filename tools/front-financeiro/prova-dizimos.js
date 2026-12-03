@@ -147,6 +147,36 @@ module.exports = async function provarDizimos(f) {
   t = await textoTela(page);
   ok(!t.includes("dízimos digitais para ligar") && !t.includes("dízimo digital para ligar") && t.includes("Todos os dízimos por Pix estão ligados: a planilha se lança."), "pix: nada esperando, a trava sai", t.slice(-400));
   ok(t.includes("excluído · no mesmo dia entregou em espécie"), "pix: o excluído fica na lista com o motivo");
+  // I7 (a decisão dele de 03/12): o Pix ligado se desliga com o motivo (a folha ligada não se corrige); vazio é recusado sem gravar
+  await page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button.item")].find((x) => x.innerText.includes("José Carvalho")); if (b) b.click(); });
+  await calmo(page);
+  t = await textoTela(page);
+  ok(t.includes("Recibo de papel nº 70.173") && t.includes("Ligou na folha errada? Desligar com o motivo"), "pix: o ligado mostra a folha e o Desligar com o motivo", t.slice(-700));
+  await clicar(page, "Ligou na folha errada? Desligar com o motivo");
+  let antesDs = pedidos(api, `${D}/desligar`, "POST").length;
+  await clicar(page, "Desligar o Pix");
+  t = await textoTela(page);
+  ok(pedidos(api, `${D}/desligar`, "POST").length === antesDs && t.includes("Escreva o motivo para desligar: o membro é avisado do porquê."), "pix: desligar sem motivo não grava");
+  await page.evaluate(() => { const e = document.querySelector('#financeiroRaiz textarea'); if (e) e.focus(); });
+  await page.keyboard.type("liguei na folha errada", { delay: 4 });
+  await clicar(page, "Desligar o Pix");
+  let pd = await esperarPedido(api, `${D}/desligar`, "POST", antesDs);
+  ok(pd && JSON.stringify(pd.corpo) === JSON.stringify({ id: 41, motivo: "liguei na folha errada" }), "pix: desligar manda o Pix e o motivo", pd && pd.corpo);
+  await calmo(page); await espera(300);
+  t = await textoTela(page);
+  ok(t.includes("Há 1 dízimo digital para ligar."), "pix: desligado, o Pix volta a esperar (a trava volta)", t.slice(0, 400));
+  // liga de novo à folha certa
+  await page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button.item")].find((x) => x.innerText.includes("José Carvalho")); if (b) b.click(); });
+  await calmo(page);
+  await page.evaluate(() => { const e = document.querySelector('#financeiroRaiz input[aria-label="O número da folha do recibo de papel"]'); if (e) e.focus(); });
+  await page.keyboard.type("70174", { delay: 4 });
+  await espera(500); await calmo(page);
+  let antesL2 = pedidos(api, `${D}/ligar`, "POST").length;
+  await clicar(page, "Ligar à folha 70.174");
+  pl = await esperarPedido(api, `${D}/ligar`, "POST", antesL2);
+  ok(pl && JSON.stringify(pl.corpo) === JSON.stringify({ id: 41, folha: 70174 }), "pix: ligado de novo, à folha certa", pl && pl.corpo);
+  await calmo(page); await espera(300);
+  t = await textoTela(page);
   // de volta à planilha: lê de novo, sem o aviso e com o Salvar
   let antesP2 = pedidos(api, P).length;
   await clicar(page, "Ver a planilha");

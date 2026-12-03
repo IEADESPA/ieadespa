@@ -3,6 +3,8 @@
        folha em branco do bloco de papel e DIGITA o número: o sistema confere na hora ("livre · bloco 1.401") e, ao ligar, a folha fica reservada
        para o Pix e vem preenchida na planilha. Só o lançar (salvar) e o fechar ficam impedidos até ligar todos; a planilha abre para ver.
      - Excluir com o motivo (o membro é avisado do porquê): não tem desenho próprio; usa o cartão de motivo das outras telas (para conferir).
+     - Desligar o Pix ligado, com o motivo (a decisão dele de 03/12: a folha ligada não se corrige; desliga, corrige e liga de novo à folha certa):
+       o mesmo cartão de motivo.
      - A área acompanha: a tabela das congregações dela (os Pix do mês e os que esperam o recibo de papel).
      - O comprovante que o membro manda (o "ver" do desenho) fica para quando o servidor guardar o arquivo (ponto de encaixe; ✘ nos pares).
      O servidor confere tudo de novo (api/FinDizimoDigital); os textos e os pedidos estão em ../../dizimoDigital.ts. -->
@@ -16,7 +18,7 @@
   import type { Nivel } from "../../estado.svelte";
   import type { AreaDigitais, DizimoDigital, FolhaParaLigar, ListaDigitais } from "../../tipos";
   import { diaComSemana, emReais, folhaTxt, nomeDoMes } from "../../lancamentos";
-  import { conferirFolha, dicaDaFolha, excluirPix, haParaLigar, lerAreaDigitais, lerDigitais, lerFolha, ligarOs, ligarPix, ordemDaArea, quandoPix } from "../../dizimoDigital";
+  import { conferirFolha, desligarPix, dicaDaFolha, excluirPix, haParaLigar, lerAreaDigitais, lerDigitais, lerFolha, ligarOs, ligarPix, ordemDaArea, quandoPix } from "../../dizimoDigital";
 
   interface Props {
     celular: boolean;
@@ -44,6 +46,7 @@
   let gravando = $state(false);
   let erro = $state("");
   let excluindo = $state(false);
+  let desligando = $state(false);
   let motivo = $state("");
   let campo = $state<HTMLInputElement | null>(null);
   let pedido = 0;
@@ -122,7 +125,7 @@
 
   function escolher(d: DizimoDigital | null): void {
     escolhido = d?.id ?? null;
-    digitada = ""; conferencia = null; erro = ""; excluindo = false; motivo = "";
+    digitada = ""; conferencia = null; erro = ""; excluindo = false; desligando = false; motivo = "";
   }
 
   // a conferência da folha enquanto se digita (o servidor diz se ela é do bloco e se ninguém a usou), sem gravar nada
@@ -164,6 +167,19 @@
     gravando = true;
     erro = "";
     const r = await excluirPix(pix.id, motivo.trim());
+    gravando = false;
+    if (!r.ok) { if (r.status === 422 || r.status === 409 || r.status === 404) erro = r.mensagem; else avisarFalha(r); return; }
+    ponte().avisar(r.dados.mensagem, "sucesso");
+    onmudou();
+    escolhido = null;
+    await carregar();
+  }
+  async function desligar(): Promise<void> {
+    if (!pix || gravando) return;
+    if (!motivo.trim()) { erro = "Escreva o motivo para desligar: o membro é avisado do porquê."; return; }
+    gravando = true;
+    erro = "";
+    const r = await desligarPix(pix.id, motivo.trim());
     gravando = false;
     if (!r.ok) { if (r.status === 422 || r.status === 409 || r.status === 404) erro = r.mensagem; else avisarFalha(r); return; }
     ponte().avisar(r.dados.mensagem, "sucesso");
@@ -229,6 +245,23 @@
   {/if}
 {/snippet}
 
+{#snippet desligarSnip()}
+  {#if desligando}
+    <div class="cartao-motivo">
+      <span class="rot">O motivo para desligar <span class="nota-rot">· o membro é avisado do porquê</span></span>
+      <textarea bind:value={motivo} maxlength="300" rows="2" placeholder="por exemplo: liguei na folha errada" aria-label="O motivo para desligar"
+        oninput={() => (erro = "")}></textarea>
+      {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
+      <div class="acoes-motivo">
+        <button type="button" class="texto" onclick={() => { desligando = false; motivo = ""; erro = ""; }}>Cancelar</button>
+        <button type="button" class="perigo" disabled={gravando} aria-busy={gravando} onclick={() => void desligar()}>Desligar o Pix</button>
+      </div>
+    </div>
+  {:else}
+    <button type="button" class="link-excluir" onclick={() => { desligando = true; erro = ""; }}>Ligou na folha errada? Desligar com o motivo</button>
+  {/if}
+{/snippet}
+
 {#snippet detalhe(d: DizimoDigital)}
   <section class="cartao det" aria-label="O Pix escolhido">
     <div class="topo"><h2>{d.membro} · {emReais(d.valor)}</h2><span>Pix de {quandoPix(d.pixEm)}</span></div>
@@ -241,6 +274,7 @@
     {:else if d.situacao === "LIGADO"}
       <p class="lig"><Icone nome="recibo" tam={15} traco={2} />Recibo de papel nº {folhaTxt(d.folha ?? 0)}{d.bloco ? ` · bloco ${folhaTxt(d.bloco)}` : ""}</p>
       <p class="nota">{d.lancada ? "Já lançada na planilha." : "Ao lançar, a folha vem preenchida com o Pix."}{d.pelaGeral ? " A Tesouraria Geral ligou." : ""}</p>
+      {#if podeLigar}{@render desligarSnip()}{/if}
     {:else if d.situacao === "EXCLUIDO"}
       <p class="nota">Excluído com o motivo: {d.motivo ?? "—"}. O membro foi avisado.</p>
     {:else}

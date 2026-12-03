@@ -187,11 +187,20 @@ function responderDigital(estado, nivel, metodo, u, corpo) {
     const x = conferir(f, c);
     return { corpo: x.ok ? { sucesso: true, folha: f, livre: true, bloco: x.bloco } : { sucesso: true, folha: f, livre: false, mensagem: x.mensagem } };
   }
-  if ((p === "/api/financeiro/dizimo-digital/ligar" || p === "/api/financeiro/dizimo-digital/excluir") && metodo === "POST") {
+  if ((p === "/api/financeiro/dizimo-digital/ligar" || p === "/api/financeiro/dizimo-digital/excluir" || p === "/api/financeiro/dizimo-digital/desligar") && metodo === "POST") {
     if (!podeLigar) return { status: 403, corpo: { sucesso: false, mensagem: SO } };
     estado.pedidosPix.push({ acao: p.slice(p.lastIndexOf("/") + 1), corpo });
     const d = estado.digitais.find((x) => x.id === corpo.id);
     if (!d) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
+    if (p.endsWith("/desligar")) {
+      // a decisão dele de 03/12 (I7): desligar com o motivo; o Pix volta a esperar, sem a folha (a regra de verdade: validarDesligamento)
+      if (d.situacao !== "LIGADO") return { status: 409, corpo: { sucesso: false, mensagem: d.situacao === "EXCLUIDO" ? "Este Pix já foi excluído." : "Este Pix não está ligado a uma folha." } };
+      const v = regraPix.validarDesligamento(corpo);
+      if (!v.ok) return { status: 422, corpo: { sucesso: false, mensagem: v.mensagem } };
+      const folha = d.folha;
+      Object.assign(d, { situacao: "INFORMADO", folha: null, bloco: null, pelaGeral: false, lancada: false });
+      return { corpo: { sucesso: true, mensagem: `Pix desligado da folha ${milhar(folha)}: corrija a folha e ligue o Pix à folha certa. O membro é avisado do motivo.` } };
+    }
     if (d.situacao !== "INFORMADO") return { status: 409, corpo: { sucesso: false, mensagem: d.situacao === "LIGADO" ? `Este Pix já foi ligado à folha ${milhar(d.folha)}.` : "Este Pix já foi excluído." } };
     if (p.endsWith("/excluir")) {
       const v = regraPix.validarExclusao(corpo);

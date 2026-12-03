@@ -225,6 +225,16 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   r = await GET(H, "recibo", geral, { id: id2 });
   ok(r.status === 200 && r.body.repasse.fechamento && r.body.repasse.fechamento.provisorio === true, "o recibo do último mostra o fechamento provisório",
     r.body.repasse && r.body.repasse.fechamento);
+  // I6 (a decisão dele de 03/12): a mesma pessoa da Geral PODE lançar pela congregação, mandar e aceitar; a trilha guarda quem fez cada passo,
+  // para o Conselho Fiscal conferir depois
+  ok(r.body.repasse.mandadoPor === "Secretário Geral E2E" && r.body.repasse.pelaGeral === true && r.body.repasse.aceitoPor === "Secretário Geral E2E",
+    "o recibo diz quem mandou (a Geral por Vila Nova) e quem aceitou", { mandadoPor: r.body.repasse.mandadoPor, aceitoPor: r.body.repasse.aceitoPor });
+  const lanc54 = await um(`SELECT RegistradoPor, PelaGeral FROM FinLancamentos WHERE Folha = 70054`);
+  const audPassos = await q(`SELECT Acao, UsuarioId FROM AuditLog WHERE (Tabela = 'FinRepasses' AND RegistroId = ${id2} AND Acao IN ('FIN_REPASSE_MANDADO', 'FIN_REPASSE_ACEITO'))
+    OR (Acao = 'FIN_LANCAMENTO_SALVO' AND DadosDepois LIKE '%70054%') ORDER BY AuditId`);
+  ok(lanc54.RegistradoPor === TESOUREIRA_LOCAL && lanc54.PelaGeral === false && x.MandadoPor === TESOUREIRO_GERAL && x.MandadoPelaGeral === true && x.AceitoPor === TESOUREIRO_GERAL
+    && audPassos.map((a) => `${a.Acao}:${a.UsuarioId}`).join(" ") === `FIN_LANCAMENTO_SALVO:${TESOUREIRA_LOCAL} FIN_REPASSE_MANDADO:${TESOUREIRO_GERAL} FIN_REPASSE_ACEITO:${TESOUREIRO_GERAL}`,
+    "a trilha: quem lançou (a congregação), quem mandou e quem aceitou (a Geral), no banco e na auditoria", { lanc54, audPassos });
   r = await GET(H, "", local, {});
   ok(r.body.naGeral === 8600 && r.body.comEla === 1000 && r.body.mes === agora && r.body.proximo && r.body.proximo.numero === 1 && r.body.proximo.nFolhas === 0
     && r.body.comoRepassa === "a cada 15 dias",

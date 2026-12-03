@@ -12,11 +12,14 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "diaComSemana", "nomeDoMes", "centavos", "soValor"];
 const NOMES = ["subDoTituloDepartamentos", "iconeDoCentro", "barrasDosCentros", "linhaDaEntrada", "linhaDaSaida", "valorComSinal", "tomDoValor",
-  "quantasLinhas", "notaDoCentro", "tituloDoCartao", "botaoDoCartao", "rotuloDaDescricao", "precisaDaFoto", "dicaDaFoto", "linhaParaEstornar", "CATEGORIAS_DA_ENTRADA", "subDaLinhaDoLivro", "rotuloDoSaldoDoCentro", "subDoSaldoDoCentro"];
+  "quantasLinhas", "notaDoCentro", "tituloDoCartao", "botaoDoCartao", "rotuloDaDescricao", "precisaDaFoto", "dicaDaFoto", "linhaParaEstornar", "CATEGORIAS_DA_ENTRADA", "subDaLinhaDoLivro", "rotuloDoSaldoDoCentro", "subDoSaldoDoCentro",
+  "avisoDaLista", "lerPainelDepartamentos"];
+const chamadas = [];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
-  const pedir = () => { throw new Error("sem servidor no teste"); };
+  // a ida ao servidor simulada: guarda o endereço pedido
+  const pedir = (url) => { chamadas.push(url); return Promise.resolve({ ok: false, status: 0, mensagem: "sem servidor no teste" }); };
   const qs = () => "";
   const lanc = vm.runInNewContext(`${semTipos("lancamentos.ts")}\n;({ ${NOMES_LANC.join(", ")} })`, { pedir, qs });
   const sald = vm.runInNewContext(`${semTipos("saldos.ts")}\n;({ saldoTexto, dm })`, { pedir, qs, ...lanc });
@@ -29,6 +32,18 @@ const json = (x) => JSON.parse(JSON.stringify(x));
 const c = (reais) => Math.round(reais * 100);
 
 describe("o painel (o r21-tesouro)", () => {
+  // M5 do portão (03/12/2026): o painel lista as 20 mais novas do mês e avisa quando há mais, com o "Ver todas"
+  test("o aviso da lista quando há mais do que as que aparecem", () => {
+    expect(T.avisoDaLista(20, 35)).toBe("As 20 mais novas de 35.");
+    expect(T.avisoDaLista(5, 5)).toBe("");
+    expect(T.avisoDaLista(0, 0)).toBe("");
+  });
+  test("\"Ver todas\" pede o painel com todas as do mês", async () => {
+    chamadas.length = 0;
+    await T.lerPainelDepartamentos();
+    await T.lerPainelDepartamentos(true);
+    expect(chamadas).toEqual(["/financeiro/centros-custo/departamentos", "/financeiro/centros-custo/departamentos?todas=1"]);
+  });
   test("a linha de baixo do título", () => {
     expect(T.subDoTituloDepartamentos("2027-01-15", "16h40")).toBe("sexta, 15/01/2027, às 16h40 · os centros de custo dos departamentos e das secretarias");
   });

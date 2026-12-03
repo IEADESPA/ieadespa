@@ -701,8 +701,10 @@ export interface NumeroDepartamentos { readonly valor: number; readonly rotulo: 
 export interface CentroDepartamento {
   readonly id: number;
   readonly tipo: TipoDoCentro;
+  /** false: fechado (saiu do catálogo ou foi fechado); fica no painel enquanto tem saldo ou movimento no mês */
+  readonly ativo: boolean;
   readonly nome: string;
-  /** "UMADESPA · departamento" */
+  /** "UMADESPA · departamento" (o fechado: "… · fechado") */
   readonly sub: string;
   readonly saldo: number;
   readonly entrou: number;
@@ -727,8 +729,11 @@ export interface PainelDepartamentos {
   readonly categorias: readonly { readonly chave: CategoriaEntrada; readonly nome: string }[];
   readonly numeros: readonly NumeroDepartamentos[];
   readonly centros: readonly CentroDepartamento[];
+  /** as 20 mais novas do mês (com "todas", todas) */
   readonly entradas: readonly MovimentoDoMes[];
   readonly saidas: readonly MovimentoDoMes[];
+  /** quantas entradas e saídas há no mês (o aviso "As 20 mais novas de 35.") */
+  readonly totais: { readonly entradas: number; readonly saidas: number };
 }
 export type TipoMovimentoCentro = "ABERTURA" | "ENTRADA" | "SAIDA" | "ESTORNO" | "RATEIO" | "REPASSE";
 /** uma linha do livro de um centro: o saldo depois dela; o comprovante; se foi estornada e se ainda se estorna */

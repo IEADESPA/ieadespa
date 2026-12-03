@@ -456,6 +456,19 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(p1.body.pagina === 1 && p1.body.linhas.length === 40 && p1.body.linhas[39].saldo + r.body.linhas.reduce((t, x) => t + x.valor, 0) === r.body.saldo,
     "a página 1: 40 linhas; o saldo continua na página 2");
   for (const p of ["99", "0", "abc", "-1", "1.5"]) ok((await livro(geral, { centro: EBD, pagina: p })).body.pagina === 2, `a página "${p}": a última`);
+  // M5 do portão: o painel lista as 20 mais novas do mês e diz quantas são; "todas=1" traz todas (até 1.000)
+  const doMesSql = (tipo) => `SELECT COUNT(*) FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+    WHERE cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA') AND m.Tipo = '${tipo}' AND m.DataMovimento >= '${agora}' AND m.DataMovimento < '${R.mesSeguinte(agora)}'`;
+  const nEnt = Number(await escalar(doMesSql("ENTRADA"))), nSai = Number(await escalar(doMesSql("SAIDA")));
+  r = await departamentos(geral);
+  const datas = r.body.entradas.map((x) => `${x.dia}#${String(x.id).padStart(9, "0")}`);
+  ok(nEnt > 20 && r.body.entradas.length === 20 && r.body.totais && r.body.totais.entradas === nEnt && r.body.totais.saidas === nSai && r.body.saidas.length === Math.min(20, nSai)
+    && datas.join() === [...datas].sort().reverse().join(), "M5: o painel mostra as 20 entradas mais novas e diz quantas há no mês", { n: r.body.entradas.length, totais: r.body.totais, nEnt });
+  const todas = await GET(HC, "departamentos", geral, { todas: "1" });
+  ok(todas.status === 200 && todas.body.entradas.length === nEnt && todas.body.totais.entradas === nEnt && JSON.stringify(todas.body.numeros) === JSON.stringify(r.body.numeros),
+    "M5: \"todas=1\" traz todas as do mês (os números não mudam)", { n: todas.body.entradas.length, nEnt });
+  for (const lixo of ["abc", "0", "1 OR 1=1", "2"]) ok((await GET(HC, "departamentos", geral, { todas: lixo })).body.entradas.length === 20, `M5: "todas=${lixo}" é o padrão (as 20)`);
+  ok((await GET(HC, "departamentos", area, { todas: "1" })).status === 403, "M5: a área com \"todas=1\": o mesmo 403");
 
   console.log("== o estorno, com o motivo, uma vez só ==");
   ok((await POST(HC, "estornar", geralSemFator, { movimento: S1, motivo: "x" })).status === 428, "sem a confirmação recente: 428");
@@ -511,10 +524,48 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   r = await GET(HS, "", geral, {});
   const [n0, n1, n2] = r.body.numeros, [a0, a1, a2] = r26antes.body.numeros;
   ok(r.status === 200 && dos > 0 && n0.valor === a0.valor + dos && n1.valor === a1.valor && n2.valor === a2.valor
-    && n0.sub === `inclui R$ ${R.reais(dos)} dos departamentos e secretarias (a Geral não gasta)`,
+    && n0.sub === `R$ ${R.reais(dos)} é dos departamentos e secretarias: a Geral não pode gastar`,
   "a conta geral cresce com o dinheiro dos departamentos; o que é das congregações e o que é da Geral não mudam", { antes: r26antes.body.numeros, depois: r.body.numeros, dos });
   ok(r26areaAntes.status === 200 && JSON.stringify((await GET(HS, "", area, {})).body.numeros) === JSON.stringify(r26areaAntes.body.numeros),
     "a área: os números dela não mudam com o dinheiro dos departamentos");
+
+  console.log("== o catálogo muda e o centro acompanha (M2); o fechado com saldo segue contado igual (M3); excluir não dá 500 (M1) ==");
+  // M2: a Missões vira departamento no catálogo: o centro acompanha na hora (o tipo e o "aberto" vêm do catálogo de agora)
+  await q(`UPDATE Departamentos SET Tipo = N'DEPARTAMENTO' WHERE Sigla = N'SEMIADESPA'`);
+  r = await departamentos(geral);
+  let mi = r.body.centros.find((x) => x.id === MISSOES);
+  ok(mi && mi.sub === "SEMIADESPA · departamento" && mi.ativo === true && (await livro(geral, { centro: MISSOES })).body.centro.tipo === "DEPARTAMENTO",
+    "M2: a Missões que virou departamento no catálogo aparece como departamento (no painel e no livro)", mi);
+  // ... e sai do catálogo (inativa): o centro fecha; não recebe lançamento; o livro e o saldo ficam, e continuam contados
+  await q(`UPDATE Departamentos SET Ativo = 0 WHERE Sigla = N'SEMIADESPA'`);
+  antes = await retrato();
+  r = await entrada(geral, { centro: MISSOES, categoria: "OFERTA_CULTO", valor: "10,00" });
+  ok(r.status === 422 && r.body.mensagem === "Escolha o departamento ou a secretaria." && (await retrato()) === antes, "M2: a Missões inativa no catálogo não recebe lançamento (nada gravado)", r.body);
+  r = await livro(geral, { centro: MISSOES });
+  const saldoMissoes = r.body.saldo;
+  ok(r.status === 200 && r.body.centro.ativo === false && saldoMissoes !== 0 && r.body.centro.sub === "SEMIADESPA · departamento · fechado", "M2: o livro da Missões fica, fechado", r.body.centro);
+  // M3: um centro fechado direto no banco (como a sonda do revisor), com saldo: o painel e o r26 contam igual
+  await q(`UPDATE FinCentrosCusto SET Ativo = 0 WHERE CentroCustoId = ${UMA}`);
+  r = await departamentos(geral);
+  const r26 = await GET(HS, "", geral, {});
+  const dosAgora = centavos(await escalar(`SELECT SUM(m.Valor) FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+    WHERE cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA')`));
+  const ids = r.body.centros.map((x) => x.id);
+  ok(r.body.numeros[0].valor === dosAgora && r.body.centros.reduce((t, x) => t + x.saldo, 0) === dosAgora
+    && r26.body.numeros[0].sub === `R$ ${R.reais(dosAgora)} é dos departamentos e secretarias: a Geral não pode gastar`,
+  "M3: o painel e o r26 contam o mesmo dinheiro dos departamentos, com os fechados que têm saldo (e a soma das linhas fecha com o número)", { painel: r.body.numeros[0].valor, dosAgora, sub: r26.body.numeros[0].sub });
+  const umaF = r.body.centros.find((x) => x.id === UMA), miF = r.body.centros.find((x) => x.id === MISSOES);
+  ok(umaF && miF && umaF.ativo === false && umaF.sub === "UMADESPA · departamento · fechado" && miF.ativo === false && !ids.includes(SEC_NOVA),
+    "M3: os fechados com saldo ficam na lista, marcados \"fechado\"; o fechado sem saldo nem movimento no mês (a secretaria nova) não", { umaF, miF, ids });
+  // M1: excluir no catálogo o departamento que tem o centro de custo: a recusa clara, não 500; nada excluído
+  const HCat = require(path.join(API, "GestaoCatalogos/index.js"));
+  const depAcao = Number(await escalar(`SELECT DepartamentoId FROM Departamentos WHERE Sigla = N'ACAO_DA_FE'`));
+  const ctx = { bindingData: { catalogo: "departamentos", id: String(depAcao) }, log: Object.assign(() => {}, { error() {}, warn() {}, info() {} }) };
+  await HCat(ctx, { method: "DELETE", query: {}, body: {}, headers: { "x-auth-token": geralSemFinanceiro } });
+  ok(ctx.res && ctx.res.status === 200 && ctx.res.body.sucesso === false && ctx.res.body.mensagem === "Não é possível excluir: registro em uso. Desative em vez de excluir."
+    && Number(await escalar(`SELECT COUNT(*) FROM Departamentos WHERE DepartamentoId = ${depAcao}`)) === 1
+    && Number(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'Departamentos' AND RegistroId = ${depAcao} AND Acao = N'Excluiu registro'`)) === 0,
+  "M1: excluir a secretaria que tem o centro de custo: a recusa clara (não 500), nada excluído nem auditado como excluído", ctx.res);
 
   fim("e2e-212 (os centros de custo dos departamentos e das secretarias)");
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -16,6 +16,7 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlo
 const L = require("./finLancamentos");
 const regra = require("./finAbertura");
 const centrosRegra = require("./finCentros");
+const centrosDb = require("./finCentrosDb");
 
 const TRAVA = "fin-abertura";
 const RX_COMPROVANTE = /^abr-\d{10,16}-[a-z0-9]{1,16}$/;
@@ -74,14 +75,14 @@ async function painelGeral(pool) {
   };
 }
 
-/** issue #86: os centros gerais dos departamentos e das secretarias, ativos, na ordem do catálogo, com o saldo de cada um; livre: ainda sem o saldo
- *  (nunca lançado ou devolvido), o que entra no lançamento do grupo */
+/** issue #86: os centros gerais dos departamentos e das secretarias, abertos, na ordem do catálogo, com o saldo de cada um; livre: ainda sem o saldo
+ *  (nunca lançado ou devolvido), o que entra no lançamento do grupo. O tipo e o "aberto" vêm do catálogo de agora (M2 do portão, finCentrosDb) */
 async function departamentosDoGrupo(pedirSql) {
   const r = await pedirSql().query(`
-    SELECT cc.CentroCustoId, cc.Codigo, cc.Tipo, d.Nome, d.Sigla, ${COLUNAS_DO_SALDO}
+    SELECT cc.CentroCustoId, cc.Codigo, ${centrosDb.TIPO_DO_CATALOGO} AS Tipo, d.Nome, d.Sigla, ${COLUNAS_DO_SALDO}
     FROM FinCentrosCusto cc JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
     ${SALDO_DO_CENTRO}
-    WHERE cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA') AND cc.CongregacaoId IS NULL AND cc.AreaId IS NULL AND cc.Ativo = 1
+    WHERE cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA') AND cc.CongregacaoId IS NULL AND cc.AreaId IS NULL AND ${centrosDb.ABERTO} = 1
     ORDER BY ISNULL(d.Numero, 2147483647), d.Nome, cc.CentroCustoId`);
   return r.recordset.map((x) => {
     const saldo = saldoDaLinha(x);

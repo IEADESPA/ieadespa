@@ -100,9 +100,10 @@ function linhaDoLivro({ tipo, categoria, descricao }) {
   return { titulo: descricao || tipo, sub: "" };
 }
 
-/** o nome do centro (o do catálogo, sempre o de agora) e a linha de baixo: a sigla e se é departamento ou secretaria */
-function nomeDoCentro({ nome, sigla, tipo }) {
-  return { nome, sub: [siglaLegivel(sigla), tipo === "SECRETARIA" ? "secretaria" : "departamento"].filter(Boolean).join(" · ") };
+/** o nome do centro (o do catálogo, sempre o de agora) e a linha de baixo: a sigla, se é departamento ou secretaria e, se fechou, "fechado" (o
+ *  livro e o saldo ficam; M2 e M3 do portão) */
+function nomeDoCentro({ nome, sigla, tipo, ativo = true }) {
+  return { nome, sub: [siglaLegivel(sigla), tipo === "SECRETARIA" ? "secretaria" : "departamento", ativo ? "" : "fechado"].filter(Boolean).join(" · ") };
 }
 /** a sigla como a tela mostra (M6 do portão, 03/12/2026): o código do catálogo não vai à tela. A Ação Social é a "Ação da Fé" (o culto dela no
  *  calendário, migração 114); outro código com "_" some, e a linha começa pelo tipo */

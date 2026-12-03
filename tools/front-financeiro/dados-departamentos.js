@@ -4,7 +4,8 @@
 // linha) e alguns lançamentos de janeiro (um estornado). Os textos saem da REGRA DE VERDADE (api/shared/finCentros.js); o formato das respostas é o
 // de api/shared/finCentrosDb.js. Lançar e estornar mudam o estado da página (o que o servidor faria). Só a Geral e o Conselho Fiscal veem; só a
 // Geral lança (os outros: 403, como a rota). opcoes.ataque: um nome e uma descrição com HTML (a tela escapa); opcoes.livroLongo: 46 linhas no
-// livro da União de Mocidade (as páginas de 40); opcoes.departamentosFalha: a falha do servidor.
+// livro da União de Mocidade (as páginas de 40); opcoes.departamentosFalha: a falha do servidor; opcoes.muitas: mais 25 entradas em janeiro (o
+// painel mostra as 20 mais novas, com o "Ver todas"); opcoes.fechado: a União de Homens fechada, com o saldo (fica no painel, marcada).
 "use strict";
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finCentros.js"));
@@ -14,13 +15,14 @@ const c = (reais) => Math.round(reais * 100);
 const AGORA_DEPARTAMENTOS = "2027-01-15T19:40:00Z";   // sexta, 15/01/2027, 16h40 em Brasília
 const HOJE = "2027-01-15";
 const POR_PAGINA = 40;
+const NO_MES = 20;
 const CATALOGO = [[31, "UCADESPA", "União de Crianças", "DEPARTAMENTO"], [32, "UMADESPA", "União de Mocidade", "DEPARTAMENTO"], [33, "USADESPA", "União de Senhoras", "DEPARTAMENTO"],
   [34, "UHADESPA", "União de Homens", "DEPARTAMENTO"], [35, "SEMIADESPA", "Missões", "SECRETARIA"], [36, "ACAO_DA_FE", "Ação Social", "SECRETARIA"],
   [37, "EBD", "Escola Bíblica Dominical", "SECRETARIA"], [38, "FAMILIA", "Ministério de Família", "SECRETARIA"]];
 
 function apiDepartamentos(nivel, opcoes = {}) {
   const estado = { pedidos: [] };
-  const centros = new Map(CATALOGO.map(([id, sigla, nome, tipo]) => [id, { id, sigla, nome: opcoes.ataque && id === 36 ? `Ação ${ATAQUE}` : nome, tipo, ativo: true }]));
+  const centros = new Map(CATALOGO.map(([id, sigla, nome, tipo]) => [id, { id, sigla, nome: opcoes.ataque && id === 36 ? `Ação ${ATAQUE}` : nome, tipo, ativo: !(opcoes.fechado && id === 34) }]));
   let proximo = 500;
   const mov = (centro, dia, tipo, valor, extra = {}) => ({ id: proximo++, centro, dia, tipo, valor, categoria: null, descricao: null, arquivo: null, estornoDe: null, ...extra });
   // os saldos de abertura (o que o Conselho Fiscal confirmou; o zero não entra no livro) e os lançamentos de janeiro
@@ -39,6 +41,9 @@ function apiDepartamentos(nivel, opcoes = {}) {
   ];
   // o estorno da entrada lançada em dobro (a de 05/01 da Ação Social)
   movimentos.push(mov(36, "2027-01-06", "ESTORNO", -c(410), { descricao: "lançada em dobro", estornoDe: movimentos.find((x) => x.centro === 36 && x.tipo === "ENTRADA").id }));
+  if (opcoes.muitas) {
+    for (let i = 0; i < 25; i++) movimentos.push(mov(33, `2027-01-${String(2 + (i % 12)).padStart(2, "0")}`, "ENTRADA", c(5 + i), { categoria: "OFERTA_CULTO", descricao: `oferta ${i + 1}` }));
+  }
   if (opcoes.livroLongo) {
     for (let i = 0; i < 39; i++) movimentos.push(mov(32, `2027-01-${String(2 + (i % 12)).padStart(2, "0")}`, "ENTRADA", c(10 + i), { categoria: "OFERTA_CULTO", descricao: `culto ${i + 1}` }));
   }
@@ -52,20 +57,23 @@ function apiDepartamentos(nivel, opcoes = {}) {
     ...regra.linhaDoLivro({ tipo: m.tipo, categoria: m.categoria, descricao: m.descricao }), valor: m.valor, estornado: estornado(m) });
   const recente = (a, b) => (a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : b.id - a.id);
 
-  function painel() {
-    const lista = [...centros.values()].filter((x) => x.ativo).map((x) => {
+  // como o servidor: todos os centros contam; o fechado fica na lista enquanto tem saldo ou movimento no mês; as 20 mais novas (todas: todas)
+  function painel(todas) {
+    const lista = [...centros.values()].map((x) => {
       const doJan = doCentro(x.id).filter((m) => doMes(m) && !estornado(m));
       const ent = doJan.filter((m) => m.tipo === "ENTRADA"), sai = doJan.filter((m) => m.tipo === "SAIDA");
-      return { id: x.id, tipo: x.tipo, ...regra.nomeDoCentro(x), saldo: saldoDe(x.id), entrou: ent.reduce((t, m) => t + m.valor, 0), saiu: -sai.reduce((t, m) => t + m.valor, 0),
-        nEntradas: ent.length, nSaidas: sai.length };
-    });
+      return { id: x.id, tipo: x.tipo, ativo: x.ativo, ...regra.nomeDoCentro(x), saldo: saldoDe(x.id), entrou: ent.reduce((t, m) => t + m.valor, 0),
+        saiu: -sai.reduce((t, m) => t + m.valor, 0), nEntradas: ent.length, nSaidas: sai.length };
+    }).filter((x) => x.ativo || x.saldo !== 0 || x.nEntradas || x.nSaidas);
+    const doMesDe = (tipo) => movimentos.filter((m) => m.tipo === tipo && doMes(m)).sort(recente);
+    const limite = todas ? 1000 : NO_MES;
     const soma = (f) => lista.reduce((t, x) => t + f(x), 0);
     return { sucesso: true, hoje: HOJE, mes: "2027-01", categorias: regra.CATEGORIAS.map(([chave, nome]) => ({ chave, nome })),
       numeros: regra.numerosDoPainel({ saldo: soma((x) => x.saldo), entrou: soma((x) => x.entrou), saiu: soma((x) => x.saiu), nEntradas: soma((x) => x.nEntradas),
         nSaidas: soma((x) => x.nSaidas), mes: "2027-01" }),
       centros: lista,
-      entradas: movimentos.filter((m) => m.tipo === "ENTRADA" && doMes(m)).sort(recente).map(linhaDoMes),
-      saidas: movimentos.filter((m) => m.tipo === "SAIDA" && doMes(m)).sort(recente).map(linhaDoMes) };
+      entradas: doMesDe("ENTRADA").slice(0, limite).map(linhaDoMes), saidas: doMesDe("SAIDA").slice(0, limite).map(linhaDoMes),
+      totais: { entradas: doMesDe("ENTRADA").length, saidas: doMesDe("SAIDA").length } };
   }
   function livro(id, paginaPedida) {
     const x = centros.get(id);
@@ -94,7 +102,7 @@ function apiDepartamentos(nivel, opcoes = {}) {
     if (opcoes.departamentosFalha) return { status: 500, corpo: { sucesso: false, mensagem: "Falha simulada." } };
     const ve = nivel === "geral" || nivel === "conselho" || nivel === "localConselho";
     if (!ve) return NEGADO;
-    if (p.endsWith("/departamentos") && metodo === "GET") return { corpo: painel() };
+    if (p.endsWith("/departamentos") && metodo === "GET") return { corpo: painel(q.get("todas") === "1") };
     if (p.endsWith("/livro") && metodo === "GET") {
       const id = Number(q.get("centro"));
       return livro(id, q.has("pagina") ? Number(q.get("pagina")) : null);

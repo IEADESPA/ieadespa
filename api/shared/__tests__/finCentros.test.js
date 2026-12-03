@@ -138,6 +138,9 @@ describe("os textos da tela", () => {
     expect(r.nomeDoCentro({ nome: "Ação Social", sigla: "ACAO_DA_FE", tipo: "SECRETARIA" })).toEqual({ nome: "Ação Social", sub: "Ação da Fé · secretaria" });
     expect(r.nomeDoCentro({ nome: "Secretaria Nova", sigla: "SEC_NOVA", tipo: "SECRETARIA" })).toEqual({ nome: "Secretaria Nova", sub: "secretaria" });
     expect(r.nomeDoCentro({ nome: "Sem sigla", sigla: null, tipo: "DEPARTAMENTO" })).toEqual({ nome: "Sem sigla", sub: "departamento" });
+    // o centro fechado (M2 e M3 do portão: saiu do catálogo ou foi fechado com saldo): continua no painel, marcado
+    expect(r.nomeDoCentro({ nome: "Missões", sigla: "SEMIADESPA", tipo: "SECRETARIA", ativo: false })).toEqual({ nome: "Missões", sub: "SEMIADESPA · secretaria · fechado" });
+    expect(r.nomeDoCentro({ nome: "Missões", sigla: "SEMIADESPA", tipo: "SECRETARIA", ativo: true })).toEqual({ nome: "Missões", sub: "SEMIADESPA · secretaria" });
   });
   test("os 3 números do painel (o r21-tesouro, no mês)", () => {
     expect(r.numerosDoPainel({ saldo: c(5320), entrou: c(1540), saiu: c(120), nEntradas: 3, nSaidas: 1, mes: "2027-01-01" })).toEqual([

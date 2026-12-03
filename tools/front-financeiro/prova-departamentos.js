@@ -239,6 +239,24 @@ module.exports = async function provarDepartamentos(f) {
     "livro longo: a página 1 pede {centro, pagina: 1} e começa no saldo de abertura", lv && lv.busca);
   await fechar(s, "departamentos livro longo (notebook)");
 
+  // ================= M5 e M3 do portão: mais de 20 entradas no mês ("Ver todas") e o centro fechado com saldo =================
+  s = await abrir("geral", "notebook", { ...agora, muitas: true, fechado: true });
+  await irMenu(s);
+  const linhasDe = (rotulo) => s.page.evaluate((r) => document.querySelectorAll(`#financeiroRaiz section[aria-label="${r}"] li.mov`).length, rotulo);
+  q = await quadro(s.page, "As entradas do mês");
+  ok((await linhasDe("As entradas do mês")) === 20 && q.endsWith("As 20 mais novas de 30. Ver todas"), "M5: as 20 entradas mais novas e o aviso, com o \"Ver todas\"", q.slice(-120));
+  ok(!(await quadro(s.page, "As saídas do mês")).includes("mais novas"), "M5: as saídas (3) sem o aviso");
+  const n0p = pedidos(s.api, PAINEL).length;
+  await clicarTexto(s.page, "Ver todas");
+  const vt = await esperarPedido(s.api, PAINEL, "GET", n0p);
+  await calmo(s.page);
+  ok(vt && vt.busca.todas === "1" && (await linhasDe("As entradas do mês")) === 30 && !(await quadro(s.page, "As entradas do mês")).includes("mais novas"),
+    "M5: \"Ver todas\" pede todas=1 e mostra as 30, sem o aviso", vt && vt.busca);
+  q = await quadro(s.page, "Cada centro de custo");
+  ok(q.includes("União de Homens UHADESPA · departamento · fechado − R$ 150,00") && (await textoTela(s.page)).includes("Nos departamentos e secretarias R$ 20.835,50"),
+    "M3: o centro fechado com saldo fica na lista, marcado \"fechado\", e conta no total", q);
+  await fechar(s, "departamentos muitas e fechado (notebook)");
+
   // ================= a Tesouraria Geral (celular) =================
   s = await abrir("geral", "celular", agora);
   await irMenu(s);

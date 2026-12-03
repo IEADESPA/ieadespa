@@ -15,7 +15,8 @@ export const POR_PAGINA = 40;
 export const CATEGORIAS_DA_ENTRADA: readonly { readonly chave: CategoriaEntrada; readonly nome: string }[] = [
   { chave: "OFERTA_CULTO", nome: "Oferta de culto" }, { chave: "MENSALIDADES", nome: "Mensalidades" }, { chave: "OUTRA", nome: "Outra entrada" }];
 
-export const lerPainelDepartamentos = () => pedir<PainelDepartamentos & { sucesso: true }>(`${BASE}/departamentos`);
+/** o painel do mês: as 20 entradas e as 20 saídas mais novas; com "todas", todas as do mês (M5 do portão: o "Ver todas") */
+export const lerPainelDepartamentos = (todas = false) => pedir<PainelDepartamentos & { sucesso: true }>(`${BASE}/departamentos${todas ? "?todas=1" : ""}`);
 /** o livro de um centro: sem página, a última (a de agora) */
 export const lerLivroDoCentro = (centro: number, pagina: number | null) =>
   pedir<LivroCentro & { sucesso: true }>(`${BASE}/livro${qs(pagina === null ? { centro } : { centro, pagina })}`);
@@ -53,6 +54,9 @@ export function valorComSinal(v: number, tipo: TipoMovimentoCentro): string {
 }
 /** a cor do valor: entra (verde), sai (vermelho); o saldo de abertura positivo fica sem cor */
 export const tomDoValor = (v: number, tipo: TipoMovimentoCentro): "" | "entra" | "sai" => (v < 0 ? "sai" : v > 0 && tipo !== "ABERTURA" ? "entra" : "");
+
+/** o aviso debaixo da lista do mês quando há mais do que as que aparecem (o botão "Ver todas" vem junto): "As 20 mais novas de 35." */
+export const avisoDaLista = (aparecem: number, total: number): string => (total > aparecem ? `As ${aparecem} mais novas de ${total}.` : "");
 
 /** uma entrada do mês na lista: o tipo, de quem, o dia e a descrição */
 export function linhaDaEntrada(m: MovimentoDoMes): { titulo: string; sub: string; valor: string; estornado: boolean } {

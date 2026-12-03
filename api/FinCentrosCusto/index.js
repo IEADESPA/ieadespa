@@ -9,7 +9,8 @@
 // consultas em shared/finCentrosDb.js). Só a Tesouraria Geral e o Conselho Fiscal veem; só a Tesouraria Geral lança. Telas: r21-tesouro, r27, r21-caixa.
 //  POST financeiro/centros-custo/lancar-grupo {valores: [{centro, valor, sinal}], comprovante}   o saldo de abertura dos departamentos e das
 //                                                   secretarias, juntos (o Conselho Fiscal confere o grupo num voto só); a Geral, com a confirmação recente
-//  GET  financeiro/centros-custo/departamentos      o painel do mês: os 3 números, cada centro e as entradas e as saídas do mês
+//  GET  financeiro/centros-custo/departamentos?todas=1   o painel do mês: os 3 números, cada centro e as 20 entradas e as 20 saídas mais novas do
+//                                                   mês, com quantas são (todas=1: todas, até 1.000)
 //  GET  financeiro/centros-custo/livro?centro=&pagina=   o livro de um centro (40 por página; sem página, a última)
 //  POST financeiro/centros-custo/entrada {centro, dia, categoria, valor, descricao, comprovante?}   a Geral
 //  POST financeiro/centros-custo/saida {centro, dia, valor, descricao, comprovante}   a Geral (sempre com a foto da nota ou do recibo)
@@ -91,7 +92,7 @@ module.exports = comConflito(async function (context, req) {
   const veCentros = daGeral || doConselho;
   if (metodo === "GET" && acao === "departamentos") {
     if (!veCentros) return erro(context, 403, MSG_VER_CENTROS);
-    context.res = { status: 200, headers: SEM_CACHE, body: await livros.painel(await getPool()) };
+    context.res = { status: 200, headers: SEM_CACHE, body: await livros.painel(await getPool(), { todas: (req.query || {}).todas === "1" }) };
     return;
   }
   if (metodo === "GET" && acao === "livro") {

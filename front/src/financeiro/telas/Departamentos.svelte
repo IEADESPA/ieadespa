@@ -19,7 +19,7 @@
   import { lerArquivo, type Comprovante } from "../caixa";
   import { emReais, nomeDoMes, soValor } from "../lancamentos";
   import { dm, horaAgora, saldoTexto } from "../saldos";
-  import { barrasDosCentros, botaoDoCartao, CATEGORIAS_DA_ENTRADA, dicaDaFoto, estornarNoCentro, iconeDoCentro, lancarNoCentro, lerComprovanteDoMovimento, lerLivroDoCentro,
+  import { avisoDaLista, barrasDosCentros, botaoDoCartao, CATEGORIAS_DA_ENTRADA, dicaDaFoto, estornarNoCentro, iconeDoCentro, lancarNoCentro, lerComprovanteDoMovimento, lerLivroDoCentro,
     lerPainelDepartamentos, linhaDaEntrada, linhaDaSaida, linhaParaEstornar, notaDoCentro, POR_PAGINA, precisaDaFoto, quantasLinhas, rotuloDaDescricao, rotuloDoSaldoDoCentro,
     subDaLinhaDoLivro, subDoSaldoDoCentro, subDoTituloDepartamentos, tituloDoCartao, tomDoValor, valorComSinal, type TipoDoLancamento } from "../departamentos";
 
@@ -51,6 +51,8 @@
   let estornando = $state.raw<LinhaLivroCentro | null>(null);
   let motivo = $state("");
   let erroEstorno = $state("");
+  /** o "Ver todas" do painel (as entradas e as saídas do mês além das 20 mais novas) */
+  let lendoTodas = $state(false);
 
   const mes = $derived(painel ? nomeDoMes(painel.mes) : "");
   const barras = $derived(painel ? barrasDosCentros(painel.centros) : []);
@@ -101,6 +103,18 @@
       void carregar();
     });
   });
+
+  // "Ver todas": o painel de novo, com todas as entradas e as saídas do mês (M5 do portão)
+  async function verTodas(): Promise<void> {
+    if (lendoTodas) return;
+    const n = ++pedido;
+    lendoTodas = true;
+    const r = await lerPainelDepartamentos(true);
+    lendoTodas = false;
+    if (n !== pedido) return;
+    if (!r.ok) { avisarFalha(r); return; }
+    painel = r.dados;
+  }
 
   function irPagina(p: number): void {
     pagina = p;
@@ -214,6 +228,7 @@
 <!-- as entradas e as saídas do mês (a lista das saídas de hoje do tesouro) -->
 {#snippet movimentos(p: PainelDepartamentos, quais: "entradas" | "saidas")}
   {@const lista = quais === "entradas" ? p.entradas : p.saidas}
+  {@const aviso = avisoDaLista(lista.length, quais === "entradas" ? p.totais.entradas : p.totais.saidas)}
   <Quadro titulo={quais === "entradas" ? `As entradas de ${mes}` : `As saídas de ${mes}`} nota={quais === "entradas" ? "na conta geral" : "com a nota ou o recibo"} {celular}
     rotulo={quais === "entradas" ? "As entradas do mês" : "As saídas do mês"}>
     <ul class="movs">
@@ -226,6 +241,7 @@
         </li>
       {:else}<li class="vazio">{quais === "entradas" ? `Nenhuma entrada em ${mes}.` : `Nenhuma saída em ${mes}.`}</li>{/each}
     </ul>
+    {#if aviso}<p class="mais-lista">{aviso}{" "}<button type="button" class="link" disabled={lendoTodas} aria-busy={lendoTodas} onclick={() => void verTodas()}>Ver todas</button></p>{/if}
   </Quadro>
 {/snippet}
 
@@ -432,6 +448,8 @@
   .mov:first-child { border-top: 0; }
   .mov .val { font-size: 13.5px; }
   .mov.estornado .t, .mov.estornado .val { text-decoration: line-through; color: var(--sv-suave); }
+  .mais-lista { display: flex; align-items: center; gap: 6px; min-height: 44px; border-top: 1px solid var(--sv-linha); font-size: 13px; color: var(--sv-suave); }
+  .mais-lista .link { min-height: 44px; }
   .aviso-info { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--sv-texto);
     background: var(--sv-info-fundo); border: 1px solid var(--sv-info-borda); }
   .aviso-info :global(svg) { color: var(--sv-link); flex: none; margin-top: 1px; }

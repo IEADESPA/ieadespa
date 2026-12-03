@@ -18,9 +18,16 @@ const ambiente = require("./ambiente");
 
 const RX_COMPROVANTE = /^ccm-\d{10,16}-[a-z0-9]{1,16}$/;
 const POR_PAGINA = 40;
+// o painel lista as 20 entradas e as 20 saídas mais novas do mês e diz quantas há; "Ver todas" traz até 1.000 (M5 do portão)
 const NO_MES = 20;
+const TODAS_NO_MES = 1000;
 const c = (v) => L.centavosDoBanco(v) || 0;
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+// o centro acompanha o catálogo (M2 do portão, 03/12/2026): o tipo e o "aberto" vêm do catálogo de agora, lidos na hora. A secretaria que virou
+// departamento é departamento; a que saiu do catálogo (inativa, ou de outro tipo, como ministério) fecha: o livro e o saldo ficam, e não recebe
+// lançamento. O centro fechado à mão (Ativo = 0) também fecha. (cc: FinCentrosCusto; d: Departamentos)
+const TIPO_DO_CATALOGO = `CASE d.Tipo WHEN N'DEPARTAMENTO' THEN 'DEPARTAMENTO' WHEN N'SECRETARIA_ADJUNTA' THEN 'SECRETARIA' ELSE cc.Tipo END`;
+const ABERTO = `CASE WHEN cc.Ativo = 1 AND d.Ativo = 1 AND d.Tipo IN (N'DEPARTAMENTO', N'SECRETARIA_ADJUNTA') THEN 1 ELSE 0 END`;
 // os centros gerais dos departamentos e das secretarias (o nome e a sigla do catálogo, os de agora), na ordem do catálogo
 const DOS_DEPARTAMENTOS = `cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA') AND cc.DepartamentoId IS NOT NULL AND cc.CongregacaoId IS NULL AND cc.AreaId IS NULL`;
 const ORDEM = `ISNULL(d.Numero, 2147483647), d.Nome, cc.CentroCustoId`;
@@ -31,7 +38,8 @@ const ESTORNADO = (col) => `CASE WHEN EXISTS (SELECT 1 FROM FinMovimentosCentro 
 /** os centros dos departamentos e das secretarias: Map id → { id, tipo, ativo, nome, sigla } (na ordem do catálogo) */
 async function centros(pedirSql) {
   const r = await pedirSql().query(`
-    SELECT cc.CentroCustoId, cc.Tipo, cc.Ativo, d.Nome, d.Sigla FROM FinCentrosCusto cc JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+    SELECT cc.CentroCustoId, ${TIPO_DO_CATALOGO} AS Tipo, ${ABERTO} AS Ativo, d.Nome, d.Sigla
+    FROM FinCentrosCusto cc JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
     WHERE ${DOS_DEPARTAMENTOS} ORDER BY ${ORDEM}`);
   return new Map(r.recordset.map((x) => [Number(x.CentroCustoId),
     { id: Number(x.CentroCustoId), tipo: x.Tipo, ativo: x.Ativo === true || Number(x.Ativo) === 1, nome: x.Nome, sigla: x.Sigla }]));
@@ -40,11 +48,13 @@ async function centros(pedirSql) {
 const linhaDoMes = (x) => ({ id: Number(x.MovimentoId), centro: Number(x.CentroCustoId), centroNome: x.Nome, dia: iso(x.DataMovimento),
   ...regra.linhaDoLivro({ tipo: x.Tipo, categoria: x.Categoria, descricao: x.Descricao }), valor: c(x.Valor), estornado: Number(x.Estornado) === 1 });
 
-/** o painel do mês de hoje: os 3 números, cada centro e as entradas e as saídas do mês */
-async function painel(pool) {
+/** o painel do mês de hoje: os 3 números, cada centro e as entradas e as saídas do mês (as 20 mais novas de cada; todas: até 1.000) e quantas são.
+ *  Os números somam TODOS os centros, abertos e fechados, como o r26 (M3 do portão): o fechado com saldo (ou com movimento no mês) fica na lista,
+ *  marcado "fechado"; o fechado sem nada some */
+async function painel(pool, { todas = false } = {}) {
   const hoje = hojeBrasilia(), mes = L.mesDe(hoje), fim = L.mesSeguinte(mes);
-  const r = await pool.request().input("ini", sql.Date, mes).input("fim", sql.Date, fim).input("n", sql.Int, NO_MES).query(`
-    SELECT cc.CentroCustoId, cc.Tipo, d.Nome, d.Sigla,
+  const r = await pool.request().input("ini", sql.Date, mes).input("fim", sql.Date, fim).input("n", sql.Int, todas ? TODAS_NO_MES : NO_MES).query(`
+    SELECT cc.CentroCustoId, ${TIPO_DO_CATALOGO} AS Tipo, ${ABERTO} AS Ativo, d.Nome, d.Sigla,
            (SELECT SUM(m.Valor) FROM FinMovimentosCentro m WHERE m.CentroCustoId = cc.CentroCustoId) AS Saldo,
            (SELECT SUM(m.Valor) FROM FinMovimentosCentro m WHERE m.CentroCustoId = cc.CentroCustoId AND m.Tipo = 'ENTRADA'
               AND m.DataMovimento >= @ini AND m.DataMovimento < @fim AND ${ESTORNADO("m.MovimentoId")} = 0) AS Entrou,
@@ -55,7 +65,7 @@ async function painel(pool) {
            (SELECT COUNT(*) FROM FinMovimentosCentro m WHERE m.CentroCustoId = cc.CentroCustoId AND m.Tipo = 'SAIDA'
               AND m.DataMovimento >= @ini AND m.DataMovimento < @fim AND ${ESTORNADO("m.MovimentoId")} = 0) AS NSaidas
     FROM FinCentrosCusto cc JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
-    WHERE ${DOS_DEPARTAMENTOS} AND cc.Ativo = 1 ORDER BY ${ORDEM};
+    WHERE ${DOS_DEPARTAMENTOS} ORDER BY ${ORDEM};
     SELECT TOP (@n) m.MovimentoId, m.CentroCustoId, m.Tipo, m.Categoria, m.Valor, m.DataMovimento, m.Descricao, d.Nome, ${ESTORNADO("m.MovimentoId")} AS Estornado
       FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
       WHERE ${DOS_DEPARTAMENTOS} AND m.Tipo = 'ENTRADA' AND m.DataMovimento >= @ini AND m.DataMovimento < @fim
@@ -63,16 +73,23 @@ async function painel(pool) {
     SELECT TOP (@n) m.MovimentoId, m.CentroCustoId, m.Tipo, m.Categoria, m.Valor, m.DataMovimento, m.Descricao, d.Nome, ${ESTORNADO("m.MovimentoId")} AS Estornado
       FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
       WHERE ${DOS_DEPARTAMENTOS} AND m.Tipo = 'SAIDA' AND m.DataMovimento >= @ini AND m.DataMovimento < @fim
-      ORDER BY m.DataMovimento DESC, m.MovimentoId DESC`);
-  const [linhas, entradas, saidas] = r.recordsets;
-  const lista = linhas.map((x) => ({ id: Number(x.CentroCustoId), tipo: x.Tipo, ...regra.nomeDoCentro({ nome: x.Nome, sigla: x.Sigla, tipo: x.Tipo }),
-    saldo: c(x.Saldo), entrou: c(x.Entrou), saiu: c(x.Saiu), nEntradas: Number(x.NEntradas) || 0, nSaidas: Number(x.NSaidas) || 0 }));
+      ORDER BY m.DataMovimento DESC, m.MovimentoId DESC;
+    SELECT SUM(CASE WHEN m.Tipo = 'ENTRADA' THEN 1 ELSE 0 END) AS Entradas, SUM(CASE WHEN m.Tipo = 'SAIDA' THEN 1 ELSE 0 END) AS Saidas
+      FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+      WHERE ${DOS_DEPARTAMENTOS} AND m.Tipo IN ('ENTRADA', 'SAIDA') AND m.DataMovimento >= @ini AND m.DataMovimento < @fim`);
+  const [linhas, entradas, saidas, [quantas]] = r.recordsets;
+  const lista = linhas.map((x) => {
+    const ativo = x.Ativo === true || Number(x.Ativo) === 1;
+    return { id: Number(x.CentroCustoId), tipo: x.Tipo, ativo, ...regra.nomeDoCentro({ nome: x.Nome, sigla: x.Sigla, tipo: x.Tipo, ativo }),
+      saldo: c(x.Saldo), entrou: c(x.Entrou), saiu: c(x.Saiu), nEntradas: Number(x.NEntradas) || 0, nSaidas: Number(x.NSaidas) || 0 };
+  }).filter((x) => x.ativo || x.saldo !== 0 || x.nEntradas || x.nSaidas);
   const soma = (f) => lista.reduce((t, x) => t + f(x), 0);
   return {
     sucesso: true, hoje, mes, categorias: regra.CATEGORIAS.map(([chave, nome]) => ({ chave, nome })),
     numeros: regra.numerosDoPainel({ saldo: soma((x) => x.saldo), entrou: soma((x) => x.entrou), saiu: soma((x) => x.saiu),
       nEntradas: soma((x) => x.nEntradas), nSaidas: soma((x) => x.nSaidas), mes }),
-    centros: lista, entradas: entradas.map(linhaDoMes), saidas: saidas.map(linhaDoMes)
+    centros: lista, entradas: entradas.map(linhaDoMes), saidas: saidas.map(linhaDoMes),
+    totais: { entradas: Number(quantas && quantas.Entradas) || 0, saidas: Number(quantas && quantas.Saidas) || 0 }
   };
 }
 
@@ -186,4 +203,4 @@ async function dosDepartamentos(pool) {
   return c(x && x.Valor);
 }
 
-module.exports = { POR_PAGINA, centros, painel, livro, lancar, estornar, comprovante, dosDepartamentos };
+module.exports = { POR_PAGINA, centros, painel, livro, lancar, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO };

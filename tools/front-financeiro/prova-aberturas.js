@@ -284,7 +284,7 @@ module.exports = async function provarAberturas(f) {
   await irMenu(s);
   const NAO_DEP = (nome, sigla, tipo) => `${nome} ainda sem o comprovante — Ainda não começou`;
   const DEPS = [["União de Crianças", "UCADESPA", "departamento"], ["União de Mocidade", "UMADESPA", "departamento"], ["União de Senhoras", "USADESPA", "departamento"],
-    ["União de Homens", "UHADESPA", "departamento"], ["Missões", "SEMIADESPA", "secretaria"], ["Ação Social", "ACAO_DA_FE", "secretaria"], ["Escola Bíblica Dominical", "EBD", "secretaria"],
+    ["União de Homens", "UHADESPA", "departamento"], ["Missões", "SEMIADESPA", "secretaria"], ["Ação Social", "Ação da Fé", "secretaria"], ["Escola Bíblica Dominical", "EBD", "secretaria"],
     ["Ministério de Família", "FAMILIA", "secretaria"]];
   l = await lista(s.page, "Os departamentos e as secretarias");
   ok(l === `Os departamentos e as secretarias os 8 num lançamento só ${DEPS.map((d) => NAO_DEP(...d)).join(" ")}`, "grupo: a 3ª lista, os 8 do catálogo, ainda sem o saldo", l);

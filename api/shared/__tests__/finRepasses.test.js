@@ -3,6 +3,26 @@
 // congregacionais R$ 1.250,00, o líquido R$ 15.270,00 e a parte da Geral R$ 9.162,00).
 const r = require("../finRepasses");
 
+describe("a coluna \"Entrega\" dos lançamentos da área: o jeito do repasse (o r24; o portão de 03/12, M1)", () => {
+  test("mais de um repasse no mês: parcial", () => {
+    expect(r.entregaTexto({ nMes: 2, nAnterior: 0, ultimoDia: null })).toBe("Parcial");
+    expect(r.entregaTexto({ nMes: 3, nAnterior: 1, ultimoDia: "2026-11-30" })).toBe("Parcial");
+  });
+  test("um só, o último do mês: mensal, com o dia", () => {
+    expect(r.entregaTexto({ nMes: 1, nAnterior: 0, ultimoDia: "2026-11-30" })).toBe("Mensal · 30/11");
+  });
+  test("o 1º do mês, ainda sem o último: parcial", () => {
+    expect(r.entregaTexto({ nMes: 1, nAnterior: 1, ultimoDia: null })).toBe("Parcial");
+  });
+  test("nenhum no mês: o jeito do mês anterior, sem dia", () => {
+    expect(r.entregaTexto({ nMes: 0, nAnterior: 1, ultimoDia: null })).toBe("Mensal");
+    expect(r.entregaTexto({ nMes: 0, nAnterior: 3, ultimoDia: null })).toBe("Parcial");
+  });
+  test("nenhum repasse ainda: nada", () => {
+    expect(r.entregaTexto({ nMes: 0, nAnterior: 0, ultimoDia: null })).toBeNull();
+  });
+});
+
 describe("até a parte 8 (o cadastro das despesas congregacionais), o fechamento é provisório (I5 do portão de 03/12)", () => {
   test("o fechamento do mês sai sem as despesas e marcado provisório", () => {
     expect(r.DESPESAS_NO_FECHAMENTO).toBe(false);

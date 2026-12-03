@@ -107,6 +107,14 @@ function comoRepassa(n) {
   if (!n) return null;
   return n === 1 ? "uma vez no mês" : n === 2 ? "a cada 15 dias" : n === 3 ? "a cada 10 dias" : "toda semana";
 }
+/** A coluna "Entrega" dos lançamentos da área (o r24: "Parcial", "Mensal · 30/11"): o jeito do repasse no mês (`nMes` repasses mandados;
+ * `ultimoDia`: o dia do último, quando já foi) ou, sem nenhum no mês, o do mês anterior. A "obra liberada" do desenho ainda não existe no sistema. */
+function entregaTexto({ nMes, nAnterior, ultimoDia }) {
+  if (nMes > 1 || (nMes === 1 && !ultimoDia)) return "Parcial";
+  if (nMes === 1) return `Mensal · ${dm(ultimoDia)}`;
+  if (nAnterior > 1) return "Parcial";
+  return nAnterior === 1 ? "Mensal" : null;
+}
 /** "3 de 3" quando fechou; "1 de 2" pelo jeito do mês anterior; só "2" sem saber quantos vêm */
 function contagemTexto({ feitos, fechado, anteriores }) {
   if (fechado) return `${feitos} de ${feitos}`;
@@ -123,5 +131,5 @@ function situacaoDoRelatorio({ mes, hoje, fechadoEm, esperando, aceitos }) {
 
 module.exports = {
   PARTE_DA_GERAL, DESPESAS_NO_FECHAMENTO, fechamento, fechamentoDoMes, mensagemDoAceite, mesDoRepasse, periodo, periodoTexto, ordinal, lerEspecie, validarMandar, validarAceitar,
-  numeroDoRecibo, codigoDoRecibo, comoRepassa, contagemTexto, situacaoDoRelatorio, tem
+  numeroDoRecibo, codigoDoRecibo, comoRepassa, entregaTexto, contagemTexto, situacaoDoRelatorio, tem
 };

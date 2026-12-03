@@ -247,6 +247,13 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   vn = r.body.congregacoes.find((c) => c.nome === "Vila Nova E2E");
   ok(r.body.mes === agora && vn.comoRepassa === "a cada 15 dias" && vn.repasses === "0 de 2" && vn.situacao.texto === "nenhum repasse ainda" && vn.comEla === 1000,
     "com o anterior fechado, a área vê o mês de agora; Vila Nova repassou 2 vezes no anterior", vn);
+  // M1 (o portão de 03/12): a coluna "Entrega" dos lançamentos da área (o r24): o jeito do repasse
+  r = await GET(HL, "area", area, { mes: anterior.slice(0, 7) });
+  let ent = Object.fromEntries(r.body.congregacoes.map((c) => [c.nome, c.entrega]));
+  ok(r.status === 200 && ent["Vila Nova E2E"] === "Parcial" && ent["Central E2E"] === null, "os lançamentos da área, no anterior: Vila Nova \"Parcial\" (2 repasses); a Central sem repasse", ent);
+  r = await GET(HL, "area", area, { mes: agora.slice(0, 7) });
+  ent = Object.fromEntries(r.body.congregacoes.map((c) => [c.nome, c.entrega]));
+  ok(ent["Vila Nova E2E"] === "Parcial", "no mês de agora, sem repasse ainda: o jeito do anterior", ent);
 
   console.log("== lixo em cada campo ==");
   const quebras = [];

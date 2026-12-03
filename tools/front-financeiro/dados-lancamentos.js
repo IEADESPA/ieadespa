@@ -6,6 +6,7 @@
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finLancamentos.js"));
 const regraPix = require(path.join(__dirname, "..", "..", "api", "shared", "finDizimoDigital.js"));
+const regraRepasse = require(path.join(__dirname, "..", "..", "api", "shared", "finRepasses.js"));
 
 const HOJE = "2026-12-02";
 const MES = "2026-12-01";
@@ -79,15 +80,17 @@ function planilha(estado, congregacao, podeLancar) {
 
 /** a área acompanha (finLancamentosDb.area) */
 function area() {
-  const c = (id, nome, ultimo, lancado, folhas, agora, precisa) => ({ id, nome, ultimoLancamento: ultimo, lancadoNoMes: lancado, folhasNoMes: folhas, agora, precisa });
+  // a "Entrega" (o jeito do repasse, M1) sai da regra de verdade: finRepasses.entregaTexto
+  const e = (nMes, nAnterior, ultimoDia) => regraRepasse.entregaTexto({ nMes, nAnterior, ultimoDia });
+  const c = (id, nome, ultimo, lancado, folhas, agora, precisa, entrega) => ({ id, nome, ultimoLancamento: ultimo, lancadoNoMes: lancado, folhasNoMes: folhas, agora, precisa, entrega });
   const lista = [
-    c(2, "Vila Nova", "2026-11-20T14:15:00.000Z", 739050, 38, { bloco: 1401, folha: 70099 }, []),
-    c(3, "Cidade Jardim", "2026-11-19T19:40:00.000Z", 812000, 41, { bloco: 1388, folha: 69446 }, []),
-    c(4, "Monte Sião", "2026-11-18T13:00:00.000Z", 64000, 6, { bloco: 1395, folha: 69777 }, ["1 folha sem destino"]),
-    c(5, "Bela Vista", "2026-11-19T14:30:00.000Z", 395000, 22, { bloco: 1403, folha: 70162 }, ["1 folha do mês posterior sem o nome e o valor"]),
-    c(6, "Jardim das Oliveiras", "2026-11-18T21:00:00.000Z", 210000, 15, { bloco: 1377, folha: 68830 }, []),
-    c(7, "Nova Esperança", "2026-11-20T11:40:00.000Z", 184000, 12, { bloco: 1380, folha: 68998 }, []),
-    c(8, "Betel", "2026-11-14T13:20:00.000Z", 240000, 16, { bloco: 1410, folha: 71214 }, [])
+    c(2, "Vila Nova", "2026-11-20T14:15:00.000Z", 739050, 38, { bloco: 1401, folha: 70099 }, [], e(2, 3, null)),
+    c(3, "Cidade Jardim", "2026-11-19T19:40:00.000Z", 812000, 41, { bloco: 1388, folha: 69446 }, [], e(1, 2, null)),
+    c(4, "Monte Sião", "2026-11-18T13:00:00.000Z", 64000, 6, { bloco: 1395, folha: 69777 }, ["1 folha sem destino"], e(0, 0, null)),
+    c(5, "Bela Vista", "2026-11-19T14:30:00.000Z", 395000, 22, { bloco: 1403, folha: 70162 }, ["1 folha do mês posterior sem o nome e o valor"], e(2, 2, null)),
+    c(6, "Jardim das Oliveiras", "2026-11-18T21:00:00.000Z", 210000, 15, { bloco: 1377, folha: 68830 }, [], e(1, 2, null)),
+    c(7, "Nova Esperança", "2026-11-20T11:40:00.000Z", 184000, 12, { bloco: 1380, folha: 68998 }, [], e(1, 1, "2026-11-30")),
+    c(8, "Betel", "2026-11-14T13:20:00.000Z", 240000, 16, { bloco: 1410, folha: 71214 }, [], e(3, 4, null))
   ];
   return { sucesso: true, mes: "2026-11-01", congregacoes: lista,
     resumo: { congregacoes: lista.length, lancaram: lista.filter((x) => x.folhasNoMes > 0).length, total: lista.reduce((s, x) => s + x.lancadoNoMes, 0), precisam: lista.filter((x) => x.precisa.length).length } };

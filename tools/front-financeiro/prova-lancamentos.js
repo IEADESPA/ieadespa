@@ -298,6 +298,11 @@ module.exports = async function provarLancamentos(f) {
   t = await textoTela(page);
   ok(t.includes("Cidade Jardim") && t.includes("qui 19/11, 16h40") && t.includes("R$ 8.120,00") && t.includes("1.388 · na 69.446") && t.includes("tudo certo"), "área: tudo da área, com o último lançamento e a folha agora", t.slice(0, 900));
   ok(t.includes("7 de 7") && t.includes("R$ 26.440,50") && t.includes("precisam de você"), "área: os números da área");
+  // M1 (o portão de 03/12): a coluna "Entrega", o jeito do repasse (o r24); a "obra liberada" ainda não existe no sistema: "—"
+  const entregas = await page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz button.fila")].map((b) => {
+    const x = b.querySelector(".entrega, .sem-entrega"); return `${b.querySelector(".nome").textContent}=${x ? x.textContent.trim() : "?"}${x && x.classList.contains("mensal") ? " (azul)" : ""}`; }));
+  ok(entregas.join(" | ") === "Vila Nova=Parcial | Cidade Jardim=Parcial | Monte Sião=— | Bela Vista=Parcial | Jardim das Oliveiras=Parcial | Nova Esperança=Mensal · 30/11 (azul) | Betel=Parcial",
+    "área: a coluna Entrega como no desenho (Parcial; Mensal · 30/11 em azul)", entregas);
   const a0 = pedidos(api, P).length;
   await page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz button.fila")].find((b) => b.textContent.includes("Vila Nova")).click());
   const ap = await esperarPedido(api, P, "GET", a0);

@@ -17,6 +17,7 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao, marcarExcecaoNaTrans
 const regraBlocos = require("./finBlocos");
 const regra = require("./finLancamentos");
 const regraPix = require("./finDizimoDigital");
+const regraRepasse = require("./finRepasses");
 
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
 const milhar = (n) => Number(n).toLocaleString("pt-BR");
@@ -436,12 +437,15 @@ async function area(pool, usuario, { mes }) {
   if (cond === "") return { sucesso: true, mes, congregacoes: [], resumo: { congregacoes: 0, lancaram: 0, total: 0, precisam: 0 } };
   const onde = `c.Ativa = 1 ${cond ? "AND " + cond : ""}`;
   const r = await pedido.query(`
-    SELECT c.CongregacaoId, c.Nome, lm.Total, lm.Folhas, ul.Ultimo, es.Esperando, pl.ParaLigar
+    SELECT c.CongregacaoId, c.Nome, lm.Total, lm.Folhas, ul.Ultimo, es.Esperando, pl.ParaLigar, rm.NMes, rm.UltimoDia, ra.NAnterior
     FROM Congregacoes c
     OUTER APPLY (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) AS Total, COUNT(l.Valor) AS Folhas FROM FinLancamentos l WHERE l.CongregacaoId = c.CongregacaoId AND l.MesSoma = @mes) lm
     OUTER APPLY (SELECT MAX(l.RegistradoEm) AS Ultimo FROM FinLancamentos l WHERE l.CongregacaoId = c.CongregacaoId) ul
     OUTER APPLY (SELECT COUNT(*) AS Esperando FROM FinLancamentos l WHERE l.CongregacaoId = c.CongregacaoId AND l.Valor IS NULL AND l.MesSoma <= @agora) es
     OUTER APPLY (SELECT COUNT(*) AS ParaLigar FROM FinDizimosDigitais d WHERE d.CongregacaoId = c.CongregacaoId AND d.Situacao = 'INFORMADO') pl
+    OUTER APPLY (SELECT COUNT(*) AS NMes, MAX(CASE WHEN r.Ultimo = 1 THEN ${DIA_BRASILIA("r.MandadoEm")} END) AS UltimoDia
+                 FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Mes = @mes) rm
+    OUTER APPLY (SELECT COUNT(*) AS NAnterior FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Mes = DATEADD(MONTH, -1, @mes)) ra
     WHERE ${onde}
     ORDER BY c.Nome;
     WITH faixas AS (${FAIXAS("s.CongregacaoId IN (SELECT c.CongregacaoId FROM Congregacoes c WHERE " + onde + ")")})
@@ -470,7 +474,9 @@ async function area(pool, usuario, { mes }) {
     if (Number(c.Esperando)) precisa.push(Number(c.Esperando) === 1 ? "1 folha do mês posterior sem o nome e o valor" : `${c.Esperando} folhas do mês posterior sem o nome e o valor`);
     return {
       id: Number(c.CongregacaoId), nome: c.Nome, ultimoLancamento: c.Ultimo ? new Date(c.Ultimo).toISOString() : null,
-      lancadoNoMes: regra.centavosDoBanco(c.Total) || 0, folhasNoMes: Number(c.Folhas) || 0, agora: x.agora, precisa
+      lancadoNoMes: regra.centavosDoBanco(c.Total) || 0, folhasNoMes: Number(c.Folhas) || 0, agora: x.agora, precisa,
+      // a coluna "Entrega" (o r24; o portão de 03/12, M1): o jeito do repasse no mês ou, sem nenhum, o do mês anterior
+      entrega: regraRepasse.entregaTexto({ nMes: Number(c.NMes) || 0, nAnterior: Number(c.NAnterior) || 0, ultimoDia: c.UltimoDia || null })
     };
   });
   return {

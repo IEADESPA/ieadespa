@@ -1,8 +1,8 @@
 <!-- A área acompanha os lançamentos (r24-lancamento, a vista da área = o r20LancArea): quem lança é cada congregação (ou a Tesouraria Geral por
      ela); a área vê o último lançamento, o lançado no mês, o bloco e a folha em que cada uma está e o que precisa de atenção. "Ver" abre a
      planilha da congregação, só para consultar.
-     A coluna "Entrega" (o jeito do repasse: parcial, mensal, a obra liberada) é do incremento 5: até lá, "—" (a resposta 6 de 26/11/2026, sem
-     repasse inventado). -->
+     A coluna "Entrega" (o jeito do repasse: parcial ou mensal com o dia; o portão de 03/12, M1) vem do servidor (finRepasses.entregaTexto); a
+     "obra liberada" do desenho ainda não existe no sistema: "—". -->
 <script lang="ts">
   import Icone from "../../../comum/Icone.svelte";
   import type { AreaLancamentos, CongregacaoDaArea } from "../../tipos";
@@ -62,7 +62,7 @@
     {#each lista as c (c.id)}
       <button type="button" class="fila" onclick={() => onver(c.id)}>
         <span class="nome">{c.nome}</span>
-        <span class="tra">—</span>
+        {#if c.entrega}<span><span class="entrega" class:mensal={c.entrega.startsWith("Mensal")}>{c.entrega}</span></span>{:else}<span class="tra sem-entrega">—</span>{/if}
         <span>{quandoCurto(c.ultimoLancamento)}</span>
         <strong>{emReais(c.lancadoNoMes)}</strong>
         <span>{blocoAgora(c)}</span>
@@ -101,6 +101,10 @@
   .nome { font-weight: 600; color: var(--sv-titulo); }
   .fila strong { color: var(--sv-titulo); font-variant-numeric: tabular-nums; }
   .tra { color: var(--sv-suave); }
+  .entrega { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 12px; font-size: 12.5px; font-weight: 700; background: #DDF3EF; color: #0F6B5C; }
+  .entrega.mensal { background: #E3EDFB; color: #1D4ED8; }
+  :global(html[data-tema="escuro"]) .entrega { background: #123F3A; color: #7FE0CF; }
+  :global(html[data-tema="escuro"]) .entrega.mensal { background: #1A3557; color: #9CC3FF; }
   .precisa { display: flex; align-items: center; gap: 8px; }
   .corta { overflow: hidden; text-overflow: ellipsis; }
   .ver { display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 12px; background: var(--sv-pend-fundo); color: var(--sv-pend); flex: none; }

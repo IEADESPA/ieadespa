@@ -304,6 +304,8 @@ export interface HistoricoLancamento {
 export interface CongregacaoDaArea {
   readonly id: number; readonly nome: string; readonly ultimoLancamento: string | null; readonly lancadoNoMes: number; readonly folhasNoMes: number;
   readonly agora: { readonly bloco: number; readonly folha: number } | null; readonly precisa: readonly string[];
+  /** a coluna "Entrega" (o r24): "Parcial", "Mensal · 30/11" ou null (sem repasse ainda) */
+  readonly entrega?: string | null;
 }
 export interface AreaLancamentos {
   readonly mes: string;

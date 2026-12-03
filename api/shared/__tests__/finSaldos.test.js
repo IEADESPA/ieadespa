@@ -127,6 +127,15 @@ describe("os números do alto", () => {
     expect(s.numerosDaGeral({ dasCongregacoes: 0, nCongregacoes: 1, daGeral: -c(10) })[1].sub).toBe("a única · a Geral não pode gastar");
     expect(s.numerosDaGeral({ dasCongregacoes: 0, nCongregacoes: 1, daGeral: -c(10) })[2].tom).toBe("verm");
   });
+  test("a issue #86: o dinheiro dos departamentos e das secretarias está na conta geral, à parte (a Geral não gasta)", () => {
+    const n = s.numerosDaGeral({ dasCongregacoes: c(112870), nCongregacoes: 48, daGeral: c(73670), dosDepartamentos: c(17100.5) });
+    expect(n[0]).toEqual({ valor: c(186540) + c(17100.5), rotulo: "Conta geral e caixa", sub: "inclui R$ 17.100,50 dos departamentos e secretarias (a Geral não gasta)", tom: "" });
+    expect(n[1].valor).toBe(c(112870));
+    expect(n[2]).toEqual({ valor: c(73670), rotulo: "É da Geral", sub: "o que a Geral pode usar", tom: "verde" });
+    expect(s.numerosDaGeral({ dasCongregacoes: c(1), nCongregacoes: 1, daGeral: c(1), dosDepartamentos: 0 })[0].sub).toBe("a conta na Cora e o caixa da Geral");
+    expect(s.numerosDaGeral({ dasCongregacoes: c(1), nCongregacoes: 1, daGeral: c(1), dosDepartamentos: -c(50) })[0])
+      .toEqual({ valor: c(2) - c(50), rotulo: "Conta geral e caixa", sub: "inclui − R$ 50,00 dos departamentos e secretarias (a Geral não gasta)", tom: "" });
+  });
   test("a área: o que é das congregações, a espécie com elas e o que falta cobrir (o r26)", () => {
     const itens = [{ nome: "Vila Nova", naGeral: c(9298), comEla: c(410) }, { nome: "Bela Vista", naGeral: -c(320), comEla: c(380) },
       { nome: "Canaã", naGeral: c(32682), comEla: c(1910) }];

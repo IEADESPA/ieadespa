@@ -113,10 +113,12 @@ function ordenarLista(itens) {
 }
 
 /** os 3 números da Geral (o r26): a conta geral e o caixa (a soma dos dois), o que é das congregações e o que é da Geral */
-function numerosDaGeral({ dasCongregacoes, nCongregacoes, daGeral }) {
+function numerosDaGeral({ dasCongregacoes, nCongregacoes, daGeral, dosDepartamentos = 0 }) {
   const quantas = nCongregacoes === 1 ? "a única" : `as ${nCongregacoes}`;
+  // issue #86: o dinheiro dos departamentos e das secretarias também está na conta geral; conta no total, à parte do que é da Geral
+  const subConta = dosDepartamentos ? `inclui ${saldoTexto(dosDepartamentos)} dos departamentos e secretarias (a Geral não gasta)` : "a conta na Cora e o caixa da Geral";
   return [
-    { valor: dasCongregacoes + daGeral, rotulo: "Conta geral e caixa", sub: "a conta na Cora e o caixa da Geral", tom: "" },
+    { valor: dasCongregacoes + daGeral + dosDepartamentos, rotulo: "Conta geral e caixa", sub: subConta, tom: "" },
     { valor: dasCongregacoes, rotulo: "É das congregações", sub: `${quantas} · a Geral não pode gastar`, tom: "" },
     { valor: daGeral, rotulo: "É da Geral", sub: "o que a Geral pode usar", tom: daGeral < 0 ? "verm" : "verde" }
   ];

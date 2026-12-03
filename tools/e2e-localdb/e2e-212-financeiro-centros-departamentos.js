@@ -25,6 +25,7 @@ st.excluirDocumento = async (nome) => { apagadas.push(nome); return true; };
 st.urlDocumentoComSas = (nome) => `https://blob.e2e/documentos/${nome}?sas=teste`;
 
 const HC = require(path.join(API, "FinCentrosCusto/index.js"));
+const HS = require(path.join(API, "FinSaldoCongregacoes/index.js"));
 const R = require(path.join(API, "shared/finLancamentos.js"));
 const RA = require(path.join(API, "shared/finAbertura.js"));
 
@@ -188,6 +189,10 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
     ok((await lancarGrupo(paulo, { valores: [] })).status === 403, "o Conselho Fiscal não lança o grupo");
   }
   ok((await GET(HC, "nao-existe", geral, {})).status === 404, "a ação que não existe: 404");
+
+  // o r26 antes de qualquer dinheiro dos departamentos (para comparar no fim)
+  const r26antes = await GET(HS, "", geral, {}), r26areaAntes = await GET(HS, "", area, {});
+  ok(r26antes.status === 200 && r26antes.body.numeros[0].sub === "a conta na Cora e o caixa da Geral", "o r26 antes: a conta geral sem departamentos", r26antes.body.numeros);
 
   console.log("== o saldo de abertura em grupo: a Tesouraria Geral lança os 8 juntos ==");
   // o nome do catálogo, lido na hora: a Ação Social muda de nome e a tela mostra o de agora
@@ -482,6 +487,17 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   const uma2 = r.body.centros.find((x) => x.id === UMA);
   ok(uma2.entrou === 15000 && uma2.nEntradas === 1 && uma2.saiu === 0 && uma2.nSaidas === 0 && r.body.numeros[2].sub === "nenhuma saída"
     && r.body.saidas[0].estornado === true && r.body.entradas.find((x) => x.id === E1).estornado === true, "o painel: o estornado não conta no mês (e aparece marcado)", uma2);
+
+  console.log("== o r26: a conta geral conta o dinheiro dos departamentos, à parte (a Geral não gasta) ==");
+  const dos = centavos(await escalar(`SELECT SUM(m.Valor) FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+    WHERE cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA')`));
+  r = await GET(HS, "", geral, {});
+  const [n0, n1, n2] = r.body.numeros, [a0, a1, a2] = r26antes.body.numeros;
+  ok(r.status === 200 && dos > 0 && n0.valor === a0.valor + dos && n1.valor === a1.valor && n2.valor === a2.valor
+    && n0.sub === `inclui R$ ${R.reais(dos)} dos departamentos e secretarias (a Geral não gasta)`,
+  "a conta geral cresce com o dinheiro dos departamentos; o que é das congregações e o que é da Geral não mudam", { antes: r26antes.body.numeros, depois: r.body.numeros, dos });
+  ok(r26areaAntes.status === 200 && JSON.stringify((await GET(HS, "", area, {})).body.numeros) === JSON.stringify(r26areaAntes.body.numeros),
+    "a área: os números dela não mudam com o dinheiro dos departamentos");
 
   fim("e2e-212 (os centros de custo dos departamentos e das secretarias)");
 })().catch((e) => { console.error(e); process.exit(1); });

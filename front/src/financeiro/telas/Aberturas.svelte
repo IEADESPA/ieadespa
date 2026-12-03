@@ -18,7 +18,7 @@
   import { lerArquivo, type Comprovante } from "../caixa";
   import { soValor } from "../lancamentos";
   import { horaAgora, saldoTexto } from "../saldos";
-  import { dividirArea, estadoDoPassoAbertura, lancandoAgora, lancarAbertura, lerAberturas, lerComprovanteAbertura, notaDoNegativo, numerosCelular, PASSOS_ABERTURA,
+  import { dividirArea, estadoDoPassoAbertura, lancandoAgora, lancarAbertura, lerAberturas, lerComprovanteAbertura, naoComecadasDaGeral, notaDoNegativo, numerosCelular, PASSOS_ABERTURA,
     pilulaDoCartao, quaisGerais, quantosParaConferir, restoDaArea, restoDaGeral, rotuloDoCentro, subCelularDoCentro, subDaLinhaArea, subDoTituloAbertura,
     tipoDoArquivo, valorTexto, votarAbertura, type Sinal } from "../aberturas";
 
@@ -60,7 +60,8 @@
   // a Geral: a linha "Lançando agora" e a opção escolhida
   const opcao = $derived(geral?.opcoes.find((o) => o.centro === centro) ?? null);
   const lancando = $derived(geral ? lancandoAgora({ centro, valor, sinal }, geral.opcoes, geral.congregacoes) : null);
-  const restoGeral = $derived(geral ? Math.max(0, geral.faltam - (lancando ? 1 : 0)) : 0);
+  // as que ainda não começaram completam a lista até 3 linhas (pelo nome); o resto fica na linha de baixo
+  const naoComecadas = $derived(geral ? naoComecadasDaGeral(geral, lancando?.centro ?? null) : { vistas: [], resto: 0 });
   // o Conselho Fiscal: o saldo do cartão (no celular, o próximo que espera o meu voto, ou o que a pessoa tocou)
   const proximo = $derived(conselho ? (conselho.paraConferir.find((x) => x.possoVotar) ?? null) : null);
   const noCartao = $derived.by((): ParaConferir | null => {
@@ -194,7 +195,7 @@
 {/snippet}
 
 {#snippet ajuda(forte: string, resto: string)}
-  <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>{forte}</strong> {resto}</p></div>
+  <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>{#if forte}<strong>{forte}</strong>{" "}{/if}{resto}</p></div>
 {/snippet}
 
 {#snippet etiqueta(texto: string, tom: string)}<span class="etiqueta {tom}">{texto}</span>{/snippet}
@@ -205,7 +206,7 @@
   <div class="lin-centro" role="row">
     <span class="oq" role="cell"><span class="t">{x.nome}</span>
       {#if s}<span class="s com-ic"><Icone nome="doc" tam={12} traco={2} /><span class="corta">{s.arquivo}</span></span>{:else}<span class="s">ainda sem o comprovante</span>{/if}</span>
-    <span class="val" class:verm={!!s && s.situacao !== "DEVOLVIDO" && s.valor < 0} role="cell">{s && s.situacao !== "DEVOLVIDO" ? saldoTexto(s.valor) : "—"}</span>
+    <span class="val" class:verm={!!s && s.situacao !== "DEVOLVIDO" && s.valor < 0} class:sem={!s || s.situacao === "DEVOLVIDO"} role="cell">{s && s.situacao !== "DEVOLVIDO" ? saldoTexto(s.valor) : "—"}</span>
     <span class="sit" role="cell">{@render etiqueta(s ? s.etiqueta : "Ainda não começou", s ? s.tom : "cinza")}{#if s?.detalhe}<span class="det">{s.detalhe}</span>{/if}</span>
   </div>
 {/snippet}
@@ -332,13 +333,16 @@
             {#each geral.gerais as x (x.centro)}
               {#if celular}
                 <div class="lin-cel"><span class="oq"><span class="t">{x.nome}</span><span class="s {x.saldo?.tom ?? ''}">{subCelularDoCentro(x.saldo)}</span></span>
-                  <span class="val" class:verm={!!x.saldo && x.saldo.valor < 0 && x.saldo.situacao !== "DEVOLVIDO"}>{x.saldo && x.saldo.situacao !== "DEVOLVIDO" ? saldoTexto(x.saldo.valor) : "—"}</span></div>
+                  <span class="val" class:verm={!!x.saldo && x.saldo.valor < 0 && x.saldo.situacao !== "DEVOLVIDO"} class:sem={!x.saldo || x.saldo.situacao === "DEVOLVIDO"}>{x.saldo && x.saldo.situacao !== "DEVOLVIDO" ? saldoTexto(x.saldo.valor) : "—"}</span></div>
               {:else}{@render linhaCentro(x)}{/if}
             {/each}
           </section>
           <section class="cartao lista" aria-label="As congregações">
             <div class="l-cab"><h2>As congregações</h2>{#if !celular}<span>cada uma quando começar no sistema</span>{/if}</div>
-            {#if lancando && !celular}
+            {#if lancando && celular}
+              <div class="lin-cel"><span class="oq"><span class="t">{lancando.nome}</span><span class="s">Lançando agora</span></span>
+                <span class="val" class:verm={(lancando.valor ?? 0) < 0}>{valorTexto(lancando.valor)}</span></div>
+            {:else if lancando}
               <div class="lin-centro lancando" role="row">
                 <span class="oq" role="cell"><span class="t">{lancando.nome}</span><span class="s">começa hoje no sistema</span></span>
                 <span class="val" class:verm={(lancando.valor ?? 0) < 0} role="cell">{valorTexto(lancando.valor)}</span>
@@ -348,15 +352,25 @@
             {#each geral.congregacoes as x (x.centro)}
               {#if celular}
                 <div class="lin-cel"><span class="oq"><span class="t">{x.nome}</span><span class="s {x.saldo?.tom ?? ''}">{x.saldo?.etiqueta ?? "Ainda não começou"}</span></span>
-                  <span class="val" class:verm={!!x.saldo && x.saldo.valor < 0 && x.saldo.situacao !== "DEVOLVIDO"}>{x.saldo && x.saldo.situacao !== "DEVOLVIDO" ? saldoTexto(x.saldo.valor) : "—"}</span></div>
+                  <span class="val" class:verm={!!x.saldo && x.saldo.valor < 0 && x.saldo.situacao !== "DEVOLVIDO"} class:sem={!x.saldo || x.saldo.situacao === "DEVOLVIDO"}>{x.saldo && x.saldo.situacao !== "DEVOLVIDO" ? saldoTexto(x.saldo.valor) : "—"}</span></div>
               {:else}{@render linhaCentro(x)}{/if}
-            {:else}
-              {#if !lancando || celular}<p class="vazio">Nenhuma congregação começou no sistema ainda.</p>{/if}
             {/each}
-            {#if restoGeral}<p class="resto">{restoDaGeral(restoGeral)}</p>{/if}
+            {#each naoComecadas.vistas as x (x.centro)}
+              {#if celular}
+                <div class="lin-cel"><span class="oq"><span class="t">{x.nome}</span><span class="s">Ainda não começou</span></span><span class="val sem">—</span></div>
+              {:else}
+                <div class="lin-centro" role="row">
+                  <span class="oq" role="cell"><span class="t">{x.nome}</span><span class="s">ainda sem data</span></span>
+                  <span class="val sem" role="cell">—</span>
+                  <span class="sit" role="cell">{@render etiqueta("Ainda não começou", "cinza")}</span>
+                </div>
+              {/if}
+            {/each}
+            {#if !lancando && !geral.congregacoes.length && !naoComecadas.vistas.length}<p class="vazio">Nenhuma congregação começou no sistema ainda.</p>{/if}
+            {#if naoComecadas.resto}<p class="resto">{restoDaGeral(naoComecadas.resto)}</p>{/if}
           </section>
           {#if celular}
-            {@render ajuda("Só vale depois que o Conselho Fiscal confirma.", "O negativo fica em vermelho.")}
+            {@render ajuda("", "Só vale depois que o Conselho Fiscal confirma. O negativo fica em vermelho.")}
             {#if geral.opcoes.length}<button type="button" class="ouro largo" onclick={() => { formAberto = true; erro = ""; }}><Icone nome="mais" tam={17} traco={2.4} />Lançar um saldo de abertura</button>{/if}
           {/if}
         </div>
@@ -410,7 +424,7 @@
         {#each listaArea.vistas as x (x.id)}
           <div class="fila" role="row">
             <span class="t">{x.nome}</span><span>{x.noSistema}</span>
-            <span class="val" class:verm={x.valor !== null && x.valor < 0}>{valorTexto(x.valor)}</span>
+            <span class="val" class:verm={x.valor !== null && x.valor < 0} class:sem={x.valor === null}>{valorTexto(x.valor)}</span>
             <span>{@render etiqueta(x.etiqueta, x.tom)}</span>
           </div>
         {:else}<p class="vazio">Nenhuma congregação na área.</p>{/each}
@@ -466,6 +480,7 @@
   .com-ic :global(svg) { flex: none; }
   .corta { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .val { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sv-titulo); white-space: nowrap; text-align: right; }
+  .val.sem { color: var(--sv-suave); font-weight: 400; }
   .verm { color: #B91C1C !important; }
   :global(html[data-tema="escuro"]) .verm { color: #FCA5A5 !important; }
   .sit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
@@ -474,6 +489,7 @@
   .resto.fora { border: 0; padding: 0 4px; }
   .lin-cel { display: flex; align-items: center; gap: 10px; min-height: 53px; padding: 0 13px; border-top: 1px solid var(--sv-linha); }
   .lin-cel:first-of-type, .l-cab + .lin-cel { border-top: 0; }
+  .lin-cel .val { font-size: 14.5px; }
   .lin-cel .oq { flex: 1; }
   .lin-cel .s.verde { color: #166534; }
   .lin-cel .s.ouro { color: #8A5A00; }

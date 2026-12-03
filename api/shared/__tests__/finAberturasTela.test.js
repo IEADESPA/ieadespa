@@ -12,7 +12,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
 const NOMES_LANC = ["reais", "emReais", "diaComSemana", "centavos", "soValor"];
 const NOMES = ["PASSOS_ABERTURA", "estadoDoPassoAbertura", "subDoTituloAbertura", "quaisGerais", "restoDaGeral", "restoDaArea", "pilulaDoCartao",
   "quantosParaConferir", "rotuloDoCentro", "subCelularDoCentro", "notaDoNegativo", "tipoDoArquivo", "dividirArea", "numerosCelular", "subDaLinhaArea",
-  "valorTexto", "lancandoAgora"];
+  "valorTexto", "lancandoAgora", "naoComecadasDaGeral"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -82,6 +82,19 @@ describe("a lista da Tesouraria Geral", () => {
     expect(T.lancandoAgora({ centro: 1, valor: "1,00", sinal: "POSITIVO" }, opcoes, [])).toBe(null);
     expect(T.lancandoAgora({ centro: 7, valor: "1,00", sinal: "POSITIVO" }, opcoes, [{ centro: 7 }])).toBe(null);
     expect(T.lancandoAgora({ centro: null, valor: "1,00", sinal: "POSITIVO" }, opcoes, [])).toBe(null);
+  });
+  test("as que ainda não começaram completam a lista até 3 linhas (como o desenho), pelo nome; o resto fica na linha de baixo", () => {
+    const op = (centro, nome, tipo = "CONGREGACAO") => ({ centro, nome, tipo });
+    const g = { faltam: 45, congregacoes: [], opcoes: [op(1, "Tesouro Geral", "GERAL"), op(12, "Vila Nova"), op(13, "Cidade Jardim"), op(14, "Bela Vista"), op(15, "Boa Esperança")] };
+    const BV = { centro: 14, nome: "Bela Vista" }, BE = { centro: 15, nome: "Boa Esperança" }, CJ = { centro: 13, nome: "Cidade Jardim" };
+    // Vila Nova lançando agora: mais 2, pelo nome (um geral nunca entra); o resto é 45 - 1 - 2
+    expect(json(T.naoComecadasDaGeral(g, 12))).toEqual({ vistas: [BV, BE], resto: 42 });
+    // nada escolhido no formulário: 3
+    expect(json(T.naoComecadasDaGeral(g, null))).toEqual({ vistas: [BV, BE, CJ], resto: 42 });
+    // a devolvida já está na lista (não aparece de novo) e ocupa uma das 3
+    expect(json(T.naoComecadasDaGeral({ ...g, faltam: 44, congregacoes: [{ centro: 13 }] }, null))).toEqual({ vistas: [BV, BE], resto: 42 });
+    // 3 ou mais já começaram: nenhuma das outras na lista
+    expect(json(T.naoComecadasDaGeral({ ...g, faltam: 42, congregacoes: [{ centro: 20 }, { centro: 21 }, { centro: 22 }] }, null))).toEqual({ vistas: [], resto: 42 });
   });
 });
 

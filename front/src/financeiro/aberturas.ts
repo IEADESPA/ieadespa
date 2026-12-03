@@ -77,6 +77,20 @@ export function lancandoAgora(f: { readonly centro: number | null; readonly valo
   return { centro: o.centro, nome: o.nome, valor: v === null ? null : f.sinal === "NEGATIVO" && v ? -v : v };
 }
 
+/** quantas linhas a lista das congregações da Geral mostra no mínimo (o desenho: Vila Nova "Lançando agora" e mais 2 que ainda não começaram) */
+const VISTAS_GERAL = 3;
+/** as que ainda não começaram completam a lista da Geral até 3 linhas, pelo nome (a data prevista de começar não é guardada); o resto vai para a
+ * linha "+ N congregações…". As que já estão na lista (começaram ou foram devolvidas) e a que está sendo lançada ocupam as 3 primeiro. */
+export function naoComecadasDaGeral(g: { readonly faltam: number; readonly congregacoes: readonly { readonly centro: number }[];
+  readonly opcoes: readonly { readonly centro: number; readonly nome: string; readonly tipo: "GERAL" | "CONGREGACAO" }[] }, lancando: number | null):
+  { vistas: { centro: number; nome: string }[]; resto: number } {
+  const ja = new Set(g.congregacoes.map((x) => x.centro));
+  if (lancando !== null) ja.add(lancando);
+  const vistas = g.opcoes.filter((o) => o.tipo === "CONGREGACAO" && !ja.has(o.centro)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+    .slice(0, Math.max(0, VISTAS_GERAL - ja.size)).map((o) => ({ centro: o.centro, nome: o.nome }));
+  return { vistas, resto: Math.max(0, g.faltam - (lancando === null ? 0 : 1) - vistas.length) };
+}
+
 /** a pílula do cartão: "1 de 3 · vale com 2" */
 export const pilulaDoCartao = (confirmacoes: number, maioria: number, total: number): string => `${confirmacoes} de ${total} · vale com ${maioria}`;
 /** o tipo do comprovante, pela extensão do nome ("PDF", "JPG") */

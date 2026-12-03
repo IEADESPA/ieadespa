@@ -95,7 +95,9 @@ module.exports = async function provarAberturas(f) {
   ok(l === "Primeiro, os gerais o Tesouro Geral e a Convenção Tesouro Geral extrato-cora-31-12-2026.pdf R$ 48.320,00 Vale confirmado em 04/01 (2 de 3) Convenção planilha-fechamento-2026-convencao.pdf − R$ 2.150,00 Conselho Fiscal: 1 de 3 lançado em 04/01",
     "geral: os gerais (o comprovante, o valor, a situação)", l);
   l = await lista(s.page, "As congregações");
-  ok(l === "As congregações cada uma quando começar no sistema Nenhuma congregação começou no sistema ainda. + 45 congregações que ainda não começaram no sistema", "geral: nenhuma congregação começou", l);
+  const NAO = (nome) => `${nome} ainda sem data — Ainda não começou`;
+  ok(l === `As congregações cada uma quando começar no sistema ${NAO("Bela Vista")} ${NAO("Boa Esperança")} ${NAO("Cidade Jardim")} + 42 congregações que ainda não começaram no sistema`,
+    "geral: nenhuma começou: 3 das que ainda não começaram (pelo nome) e o resto numa linha", l);
   t = await textoTela(s.page);
   ok(t.includes("Lançar um saldo de abertura Centro de custo* Escolha o centro de custo") && t.includes("O negativo aparece em vermelho, como o da Convenção.")
     && t.includes("Anexar o extrato ou a planilha (foto ou PDF)") && t.includes("Até o Conselho Fiscal confirmar, o saldo não vale"), "geral: o formulário vazio", t.slice(400, 1300));
@@ -104,8 +106,8 @@ module.exports = async function provarAberturas(f) {
   await digitarValor(s.page, "2.450,00");
   t = await textoTela(s.page);
   l = await lista(s.page, "As congregações");
-  ok(t.includes("Lançar: Vila Nova começa hoje") && l === "As congregações cada uma quando começar no sistema Vila Nova começa hoje no sistema R$ 2.450,00 Lançando agora + 44 congregações que ainda não começaram no sistema",
-    "geral: Vila Nova escolhida: \"Lançando agora\" na lista, com o valor digitado", l);
+  ok(t.includes("Lançar: Vila Nova começa hoje") && l === `As congregações cada uma quando começar no sistema Vila Nova começa hoje no sistema R$ 2.450,00 Lançando agora ${NAO("Bela Vista")} ${NAO("Boa Esperança")} + 42 congregações que ainda não começaram no sistema`,
+    "geral: Vila Nova escolhida: \"Lançando agora\" na lista, com o valor digitado, e mais 2 que não começaram (como o desenho)", l);
   await okSemCorte(s.page, "geral");
   await clicarTexto(s.page, "Negativo (devia)");
   ok((await lista(s.page, "As congregações")).includes("Vila Nova começa hoje no sistema − R$ 2.450,00"), "geral: o negativo aparece na linha, com o sinal");
@@ -143,10 +145,15 @@ module.exports = async function provarAberturas(f) {
   t = await textoTela(s.page);
   const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
   ok(t.startsWith("Lançar um saldo de abertura Centro de custo*") && !t.includes("Primeiro, os gerais") && voltar, "celular: o botão abre o formulário, com o voltar na barra", t.slice(0, 200));
+  await escolherCentro(s.page, "Congregação Vila Nova");
+  await digitarValor(s.page, "2.450,00");
   await s.page.evaluate(() => document.getElementById("btnVoltarCelular").click());
   await calmo(s.page);
   t = await textoTela(s.page);
   ok(t.includes("Passo 1 de 3") && !t.includes("Centro de custo"), "celular: voltar mostra as listas de novo", t.slice(0, 200));
+  l = await lista(s.page, "As congregações");
+  ok(l === "As congregações Vila Nova Lançando agora R$ 2.450,00 Bela Vista Ainda não começou — Boa Esperança Ainda não começou — + 42 congregações que ainda não começaram no sistema",
+    "celular: a lista como o desenho (Vila Nova \"Lançando agora\" e mais 2 que não começaram)", l);
   await fechar(s, "aberturas geral (celular)");
 
   // ================= o Conselho Fiscal confere (notebook) =================

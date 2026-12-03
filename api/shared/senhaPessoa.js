@@ -74,8 +74,13 @@ function regraDaSenha(senha, { matricula = null, nascimento = null } = {}) {
 
 // O acento pode chegar composto ou separado (teclados diferentes): a senha é a mesma.
 const forma = (senha) => String(senha).normalize("NFC");
+// O custo da versão "s1", explícito: N=16384, r=8, p=1 (16 MiB e ~50 ms por conferência; o padrão do Node, com que os hashes s1 foram gravados). Abaixo do
+// que a OWASP recomenda hoje (N=2^17), de propósito: 2^17 pede 128 MiB por conferência, e o plano das Functions não aguenta várias entradas juntas. O que
+// compensa: o segredo do sistema no sal (um vazamento só do banco não basta para testar senhas) e o bloqueio por erros. Subir o custo seria uma versão "s2"
+// (as senhas s1 continuariam conferindo e passariam para s2 na próxima entrada certa).
+const CUSTO_S1 = Object.freeze({ N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
 function derivar(senha, membroId, sal) {
-  return crypto.scryptSync(`${forma(senha)}:${membroId}`, `${sal}:${PEPPER}`, 64).toString("hex");
+  return crypto.scryptSync(`${forma(senha)}:${membroId}`, `${sal}:${PEPPER}`, 64, CUSTO_S1).toString("hex");
 }
 function hashSenha(senha, membroId) {
   const sal = crypto.randomBytes(16).toString("hex");

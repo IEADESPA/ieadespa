@@ -74,6 +74,19 @@ describe("o hash da senha", () => {
     expect(senhas.verificarSenha("Vila Nova 2026!", 21, h)).toBe(false);
     expect(senhas.hashSenha("Vila Nova 2026!", 20)).not.toBe(h);
   });
+  test("o custo do scrypt é explícito (N=16384, r=8, p=1: a versão s1) e confere o hash gravado antes, com o padrão do Node", () => {
+    const crypto = require("crypto");
+    const espia = jest.spyOn(crypto, "scryptSync");
+    try {
+      senhas.hashSenha("Vila Nova 2026!", 20);
+      expect(espia.mock.calls[0][3]).toMatchObject({ N: 16384, r: 8, p: 1 });
+    } finally { espia.mockRestore(); }
+    // um hash s1 gravado com o padrão do Node (sem as opções) continua conferindo
+    const sal = "ab".repeat(16);
+    const pepper = require("../segredoSessao").resolverSegredo();
+    const antigo = `s1:${sal}:${crypto.scryptSync("Vila Nova 2026!:20", `${sal}:${pepper}`, 64).toString("hex")}`;
+    expect(senhas.verificarSenha("Vila Nova 2026!", 20, antigo)).toBe(true);
+  });
   test("o acento digitado de dois jeitos (composto ou separado) é a mesma senha", () => {
     const h = senhas.hashSenha("oração da manhã", 20);
     expect(senhas.verificarSenha("oração da manhã".normalize("NFD"), 20, h)).toBe(true);

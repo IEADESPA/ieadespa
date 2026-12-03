@@ -638,6 +638,7 @@ async function acessarPainel() {
   if (entrandoAgora) return;   // o clique duplo em "Entrar" não gasta duas tentativas
   entrandoAgora = true;
   msg.textContent = "Entrando…";
+  await repetirSairPendente();   // o "Sair" de antes que não chegou ao servidor vai primeiro (com o cookie antigo), para não encerrar a entrada nova
   const data = await postJsonSemSessao(`${API_BASE}/auth/entrar`, { matricula: Number(matricula), senha, lembrar });
   entrandoAgora = false;
   if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível entrar."; return; }
@@ -1460,11 +1461,27 @@ async function trocarMinhaSenha() {
   }
 }
 
+// "Sair" que não chegou ao servidor (sem internet): o cookie do aparelho continua valendo lá. A marca fica, e o sair se repete sozinho ao abrir a página e
+// antes de entrar de novo (com o cookie antigo, que só o servidor esquece); a pessoa é avisada.
+const CHAVE_SAIR_PENDENTE = "ieadespaSairPendente";
+async function enviarSair(token) {
+  const cabecalhos = token ? { "x-auth-token": token, Authorization: "Bearer " + token } : {};
+  try { return (await fetch(`${API_BASE}/auth/logout`, { method: "POST", headers: cabecalhos, credentials: "same-origin" })).ok; } catch (_) { return false; }
+}
+async function repetirSairPendente() {
+  let pendente = false;
+  try { pendente = localStorage.getItem(CHAVE_SAIR_PENDENTE) === "1"; } catch (_) { /* sem armazenamento */ }
+  if (pendente && (await enviarSair(null))) { try { localStorage.removeItem(CHAVE_SAIR_PENDENTE); } catch (_) { /* sem armazenamento */ } }
+}
+document.addEventListener("DOMContentLoaded", repetirSairPendente);
+
 function sairDoPainel() {
   // o servidor encerra a sessão e esquece o aparelho lembrado (o cookie vai junto e volta apagado); sem sessão na aba, só o cookie é apagado
-  try { localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento */ }
-  const cabecalhos = authToken ? { "x-auth-token": authToken, Authorization: "Bearer " + authToken } : {};
-  fetch(`${API_BASE}/auth/logout`, { method: "POST", headers: cabecalhos, credentials: "same-origin" }).catch(() => { /* sem internet: a sessão vence sozinha */ });
+  try { localStorage.removeItem(CHAVE_LEMBRADO); localStorage.setItem(CHAVE_SAIR_PENDENTE, "1"); } catch (_) { /* sem armazenamento */ }
+  enviarSair(authToken).then((chegou) => {
+    if (chegou) { try { localStorage.removeItem(CHAVE_SAIR_PENDENTE); } catch (_) { /* sem armazenamento */ } return; }
+    mostrarToast("Você saiu desta tela, mas sem internet o servidor não recebeu o aviso: este aparelho ainda está lembrado. Quando a internet voltar, abra o sistema de novo, que ele termina de sair.", "erro");
+  });
   limparSessao();
   document.getElementById("matriculaPainel").value = "";
   document.getElementById("senhaPainel").value = "";

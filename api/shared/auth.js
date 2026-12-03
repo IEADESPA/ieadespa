@@ -322,7 +322,8 @@ async function listarSessoes(pool, sql, membroId) {
     SELECT TOP 20 SessaoId AS sessaoId, DispositivoInfo AS dispositivoInfo,
            CONVERT(varchar(33), CriadoEm, 126) AS criadoEm, Encerrada AS encerrada,
            CASE WHEN Encerrada = 0 THEN CONVERT(varchar(33), LembrarAte, 126) END AS lembrarAte   -- o aparelho lembrado (login novo): até quando, sem uso
-    FROM SessoesAtivas WHERE MembroId = @membroId ORDER BY CriadoEm DESC
+    FROM SessoesAtivas WHERE MembroId = @membroId
+    ORDER BY CASE WHEN Encerrada = 0 AND LembrarAte > SYSUTCDATETIME() THEN 0 ELSE 1 END, CriadoEm DESC   -- os aparelhos lembrados que valem, sempre na lista
   `);
   return result.recordset;
 }

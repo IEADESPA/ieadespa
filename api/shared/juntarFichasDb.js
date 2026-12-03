@@ -386,6 +386,10 @@ async function juntarUmaVez(pool, usuario, corpo) {
     sids = sess.recordset.map((l) => l.SessaoId);
     // os desafios da chave de acesso em andamento (passageiros) da ficha que sai
     if (mapa.colunas.some((x) => x.t === "DesafiosWebAuthn")) await p().query(`DELETE FROM DesafiosWebAuthn WHERE MembroId = @s`);
+    // a senha e o PIN da ficha que sai (presos à matrícula dela: na que fica não confeririam): apagados, nunca movidos (shared/juntarFichas.js)
+    for (const tab of R.APAGAR_DA_QUE_SAI) {
+      if (mapa.colunas.some((x) => x.t === tab && x.c === "MembroId")) await p().query(`DELETE FROM dbo.${q(tab)} WHERE MembroId = @s`);
+    }
 
     // ---- 2) os conflitos: descartar ou arquivar (os que bloqueiam já pararam acima)
     for (const cf of av.conflitos) {

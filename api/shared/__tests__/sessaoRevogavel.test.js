@@ -323,6 +323,12 @@ describe("eventos que derrubam sessões", () => {
     expect(rodou(/LembrarAte[\s\S]*FROM SessoesAtivas WHERE MembroId = @membroId/)).toHaveLength(1);
     expect(r.body.map((s) => [s.atual, s.lembrarAte])).toEqual([[true, "2027-01-02T10:00:00"], [false, null]]);
   });
+  test("Minhas sessões: os aparelhos lembrados que ainda valem vêm SEMPRE, antes das outras (a lista de 20 não esconde o celular lembrado há dias)", async () => {
+    quando(/FROM SessoesAtivas WHERE MembroId = @membroId/, []);
+    await chamar(hSessoes, { metodo: "GET", token: sessaoDe(5, SID.atual) });
+    const consulta = rodou(/FROM SessoesAtivas WHERE MembroId = @membroId/)[0].sql;
+    expect(consulta).toMatch(/ORDER BY CASE WHEN Encerrada = 0 AND LembrarAte > SYSUTCDATETIME\(\) THEN 0 ELSE 1 END, CriadoEm DESC/);
+  });
 
   test("GestaoPessoas: quem sai do rol ativo (ATIVO -> INATIVO) perde as sessões; editar sem mudar o status não derruba", async () => {
     const existente = (status) => [{ MembroId: 40, Status: status, CongregacaoNome: "Central", ExtensaoNome: null, EmailAnterior: null }];

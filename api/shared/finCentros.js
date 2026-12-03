@@ -9,7 +9,7 @@
 // - Nada se apaga: o erro se corrige com ESTORNO (o movimento contrário, com o motivo), uma vez só. O livro pode ficar negativo (em vermelho).
 // Telas: o painel é o r21-tesouro (op. 1), o livro é o extrato do r27 e o cartão de lançar é o do r21-caixa, passo 3. Valores em centavos.
 const L = require("./finLancamentos");
-const { SALDO_EM, DIA_DA_ABERTURA } = require("./finAbertura");
+const { DIA_DA_ABERTURA } = require("./finAbertura");
 
 /** as categorias da entrada, na ordem do formulário */
 const CATEGORIAS = [["OFERTA_CULTO", "Oferta de culto"], ["MENSALIDADES", "Mensalidades"], ["OUTRA", "Outra entrada"]];
@@ -92,7 +92,7 @@ function validarEstorno(d, { movimento }) {
 
 /** o título e a linha de baixo de cada linha do livro */
 function linhaDoLivro({ tipo, categoria, descricao }) {
-  if (tipo === "ABERTURA") return { titulo: "Saldo de abertura", sub: `${SALDO_EM} · conferido pelo Conselho Fiscal` };
+  if (tipo === "ABERTURA") return { titulo: "Saldo de abertura", sub: "conferido pelo Conselho Fiscal" };   // como o extrato do r27
   if (tipo === "ENTRADA") return { titulo: NOME_CATEGORIA.get(categoria) || "Entrada", sub: descricao || "" };
   if (tipo === "SAIDA") return { titulo: descricao || "Saída", sub: "saída · com o comprovante" };
   if (tipo === "ESTORNO") return { titulo: "Estorno", sub: descricao || "" };

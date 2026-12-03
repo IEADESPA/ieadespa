@@ -20,8 +20,8 @@
   import { emReais, nomeDoMes, soValor } from "../lancamentos";
   import { dm, horaAgora, saldoTexto } from "../saldos";
   import { barrasDosCentros, botaoDoCartao, CATEGORIAS_DA_ENTRADA, dicaDaFoto, estornarNoCentro, iconeDoCentro, lancarNoCentro, lerComprovanteDoMovimento, lerLivroDoCentro,
-    lerPainelDepartamentos, linhaDaEntrada, linhaDaSaida, linhaParaEstornar, notaDoCentro, POR_PAGINA, precisaDaFoto, quantasLinhas, rotuloDaDescricao,
-    subDaLinhaDoLivro, subDoTituloDepartamentos, tituloDoCartao, tomDoValor, valorComSinal, type TipoDoLancamento } from "../departamentos";
+    lerPainelDepartamentos, linhaDaEntrada, linhaDaSaida, linhaParaEstornar, notaDoCentro, POR_PAGINA, precisaDaFoto, quantasLinhas, rotuloDaDescricao, rotuloDoSaldoDoCentro,
+    subDaLinhaDoLivro, subDoSaldoDoCentro, subDoTituloDepartamentos, tituloDoCartao, tomDoValor, valorComSinal, type TipoDoLancamento } from "../departamentos";
 
   interface Props { celular: boolean; /** o livro de um centro; null: o painel do mês */ centro: number | null }
   let { celular, centro }: Props = $props();
@@ -233,7 +233,9 @@
 {#snippet tabela(l: LivroCentro)}
   <section class="cartao livro" aria-label={`O livro de ${l.centro.nome}`}>
     <div class="l-cab"><h2>O livro</h2><span>começa no saldo de abertura</span></div>
-    <div class="saldo-agora"><span>Na conta geral, agora</span><strong class:verm={l.saldo < 0}>{saldoTexto(l.saldo)}</strong></div>
+    <!-- a caixa do saldo, como a "É dela, na Geral" do extrato do r27 -->
+    <div class="caixas"><section class="cx" aria-label={rotuloDoSaldoDoCentro(l.centro.tipo)}><span class="rot"><Icone nome="banco" tam={15} traco={2} />{rotuloDoSaldoDoCentro(l.centro.tipo)}</span>
+      <strong class:verm={l.saldo < 0}>{saldoTexto(l.saldo)}</strong><span class="sub">{subDoSaldoDoCentro(celular)}</span></section></div>
     <div class="tab" role="table" aria-label="As linhas do livro">
       {#if !celular}<div class="fila cab" role="row"><span role="columnheader">Dia</span><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Entrou / saiu</span><span role="columnheader" class="dir">Saldo</span></div>{/if}
       {#each l.linhas as x (x.id)}
@@ -416,7 +418,7 @@
   .centros, .movs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .centro { width: 100%; border: 0; background: none; padding: 6px 0; display: flex; flex-direction: column; gap: 4px; text-align: left; color: inherit; border-radius: 8px; }
   .centro:hover .t { text-decoration: underline; text-underline-offset: 2px; }
-  .centro:focus-visible, .link:focus-visible, .pilulas button:focus-visible, .ouro:focus-visible, .contorno:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
+  .centro:focus-visible, .link:focus-visible, .pilulas button:focus-visible, button.ouro:focus-visible, .contorno:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
   .c-lin { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .c-lin .val { width: 116px; text-align: right; font-size: 13.5px; }
   .cel .c-lin .val { width: 100px; }
@@ -439,12 +441,15 @@
   .l-cab { display: flex; align-items: baseline; gap: 8px; padding: 10px 14px 6px; }
   .l-cab h2 { flex: 1; }
   .l-cab span { font-size: 12px; color: var(--sv-suave); }
-  .saldo-agora { display: flex; align-items: baseline; gap: 10px; margin: 0 14px 8px; padding: 9px 12px; border-radius: 12px; background: #DDF3EF; }
-  .saldo-agora span { flex: 1; font-size: 12.5px; font-weight: 700; color: #0F766E; }
-  .saldo-agora strong { font-size: 20px; font-weight: 800; color: #0A2342; font-variant-numeric: tabular-nums; }
-  :global(html[data-tema="escuro"]) .saldo-agora { background: #0F3D3A; }
-  :global(html[data-tema="escuro"]) .saldo-agora span { color: #5EEAD4; }
-  :global(html[data-tema="escuro"]) .saldo-agora strong { color: #FFFFFF; }
+  /* a caixa do saldo (a "É nosso, na Geral" do r26/r27): metade da largura no notebook, como as duas caixas do desenho */
+  .caixas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px 8px; }
+  .cel .caixas { grid-template-columns: 1fr; padding: 0 12px 8px; }
+  .cx { border-radius: 12px; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; background: #DDF3EF; }
+  .cx .rot { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--sv-titulo); white-space: nowrap; }
+  .cx strong { font-size: 20px; font-weight: 800; color: var(--sv-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cel .cx strong { font-size: 19px; }
+  .cx .sub { font-size: 11.5px; color: var(--sv-suave); }
+  :global(html[data-tema="escuro"]) .cx { background: #0F3D3A; }
   .fila { display: grid; grid-template-columns: 70px minmax(0, 1fr) 112px 110px; gap: 10px; padding: 0 14px; min-height: 40px; align-items: center;
     border-top: 1px solid var(--sv-linha); font-size: 13px; color: var(--sv-texto); }
   .cel .fila { grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; padding: 0 12px; min-height: 44px; }
@@ -487,10 +492,11 @@
   .arquivo .nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .arquivo .nome.vazio { color: var(--sv-suave); }
   .escondido { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
-  .ouro { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex; align-items: center;
+  /* o botão dourado: só o botão (o quadro "ouro" dos números usa o mesmo nome e não pode pegar a altura nem o centro dele) */
+  button.ouro { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex; align-items: center;
     justify-content: center; gap: 8px; }
-  .ouro[disabled], .contorno[disabled] { opacity: .6; cursor: default; }
-  .ouro.largo { width: 100%; }
+  button.ouro[disabled], .contorno[disabled] { opacity: .6; cursor: default; }
+  button.ouro.largo { width: 100%; }
   .contorno { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 13.5px;
     font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   .contorno.vlt { flex: none; }

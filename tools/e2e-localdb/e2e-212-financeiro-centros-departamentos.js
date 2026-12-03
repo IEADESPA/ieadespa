@@ -360,7 +360,7 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(r.status === 200 && r.body.saldo === SALDO_UMA && r.body.total === 4 && r.body.pagina === 1 && r.body.paginas === 1 && r.body.centro.nome === "União de Mocidade"
     && r.body.linhas[r.body.linhas.length - 1].saldo === SALDO_UMA, "o livro da União de Mocidade: negativo, R$ −149,50", r.body);
   const lAb = r.body.linhas.find((x) => x.tipo === "ABERTURA"), lE1 = r.body.linhas.find((x) => x.id === E1), lS1 = r.body.linhas.find((x) => x.id === S1);
-  ok(lAb && lAb.titulo === "Saldo de abertura" && lAb.sub === "31/12/2026 · conferido pelo Conselho Fiscal" && lAb.dia === ABERTURA && lAb.valor === 340050 && lAb.estornavel === false,
+  ok(lAb && lAb.titulo === "Saldo de abertura" && lAb.sub === "conferido pelo Conselho Fiscal" && lAb.dia === ABERTURA && lAb.valor === 340050 && lAb.estornavel === false,
     "a linha do saldo de abertura (01/01/2027, não se estorna aqui)", lAb);
   ok(lE1.titulo === "Oferta de culto" && lE1.sub === "culto da mocidade de sábado" && lE1.valor === 30000 && lE1.estornavel === true && lE1.por && lE1.arquivo === null,
     "a linha da entrada", lE1);

@@ -287,7 +287,7 @@ module.exports = async function provarAberturas(f) {
     ["União de Homens", "UHADESPA", "departamento"], ["Missões", "SEMIADESPA", "secretaria"], ["Ação Social", "ACAO_DA_FE", "secretaria"], ["Escola Bíblica Dominical", "EBD", "secretaria"],
     ["Ministério de Família", "FAMILIA", "secretaria"]];
   l = await lista(s.page, "Os departamentos e as secretarias");
-  ok(l === `Os departamentos e as secretarias os 8 num lançamento só, com um comprovante ${DEPS.map((d) => NAO_DEP(...d)).join(" ")}`, "grupo: a 3ª lista, os 8 do catálogo, ainda sem o saldo", l);
+  ok(l === `Os departamentos e as secretarias os 8 num lançamento só ${DEPS.map((d) => NAO_DEP(...d)).join(" ")}`, "grupo: a 3ª lista, os 8 do catálogo, ainda sem o saldo", l);
   const opcoesDoSelect = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz select option")].map((o) => o.textContent.trim()));
   ok(opcoesDoSelect[opcoesDoSelect.length - 1] === "Os departamentos e as secretarias (os 8, juntos)", "grupo: a escolha do grupo no fim da lista dos centros", opcoesDoSelect.slice(-2));
   await escolherCentro(s.page, "Os departamentos e as secretarias (os 8, juntos)");
@@ -302,9 +302,9 @@ module.exports = async function provarAberturas(f) {
   t = await formSemSelect(s.page);
   ok((await s.page.evaluate(() => { const x = document.querySelector("#financeiroRaiz select"); return x.options[x.selectedIndex].textContent.trim(); })) === "Os departamentos e as secretarias (os 8, juntos)"
     && t.startsWith(`Lançar: os departamentos e as secretarias Centro de custo* Quanto cada um tinha em 31/12/2026* ${DEPS.map(([n, sg, tp]) => `${n} ${sg} · ${tp} R$ tinha devia`).join(" ")} Faltam 8 dos 8 O comprovante* Anexar a planilha do fechamento (foto ou PDF)`)
-    && t.includes("Lançar os 8 e mandar ao Conselho Fiscal Os 8 vão ao Conselho Fiscal numa conferência só: valem juntos ou voltam juntos."), "grupo: o formulário dos 8 (o valor e tinha/devia de cada um, a soma, um comprovante)", t);
+    && t.includes("Mandar os 8 ao Conselho Fiscal Os 8 vão ao Conselho Fiscal numa conferência só: valem juntos ou voltam juntos."), "grupo: o formulário dos 8 (o valor e tinha/devia de cada um, a soma, um comprovante)", t);
   l = await lista(s.page, "Os departamentos e as secretarias");
-  ok(l.startsWith("Os departamentos e as secretarias os 8 num lançamento só, com um comprovante União de Crianças UCADESPA · departamento — Lançando agora"), "grupo: na lista, os 8 \"Lançando agora\"", l.slice(0, 200));
+  ok(l.startsWith("Os departamentos e as secretarias os 8 num lançamento só União de Crianças UCADESPA · departamento — Lançando agora"), "grupo: na lista, os 8 \"Lançando agora\"", l.slice(0, 200));
   const VALORES = ["850,00", "3.400,50", "2.100,00", "150,00", "12.800,00", "1.950,00", "600,00", "0"];
   for (let i = 0; i < DEPS.length - 1; i++) {
     const el = await s.page.$(`#financeiroRaiz input[aria-label="Quanto ${DEPS[i][0]} tinha"]`);
@@ -318,18 +318,20 @@ module.exports = async function provarAberturas(f) {
   ok(t.includes("Faltam 1 dos 8") && l.includes("União de Homens UHADESPA · departamento − R$ 150,00 Lançando agora") && l.includes("Missões SEMIADESPA · secretaria R$ 12.800,00 Lançando agora"),
     "grupo: o que se digita aparece na lista, com o sinal; a soma diz quantos faltam", l);
   // faltou um: a recusa na tela, nada ao servidor
-  await clicarTexto(s.page, "Lançar os 8 e mandar ao Conselho Fiscal");
+  await clicarTexto(s.page, "Mandar os 8 ao Conselho Fiscal");
   t = await textoTela(s.page);
   ok(t.includes("Ministério de Família: digite quanto tinha em 31/12/2026 (0,00 se não tinha nada).") && !posts(s, "lancar-grupo").length, "grupo: faltou o valor de um: a recusa na tela e nada ao servidor");
   await (await s.page.$('#financeiroRaiz input[aria-label="Quanto Ministério de Família tinha"]')).type("0");
   await calmo(s.page);
   ok((await textoTela(s.page)).includes("A soma dos 8: R$ 21.550,50"), "grupo: a soma dos 8, com o negativo descontado");
-  await clicarTexto(s.page, "Lançar os 8 e mandar ao Conselho Fiscal");
+  const cortados = await s.page.evaluate(() => [...document.querySelectorAll('#financeiroRaiz .g-lin input[inputmode="decimal"]')].filter((i) => i.scrollWidth > i.clientWidth + 1).map((i) => i.value));
+  ok(!cortados.length, "grupo: cada valor aparece inteiro no campo (\"12.800,00\")", cortados);
+  await clicarTexto(s.page, "Mandar os 8 ao Conselho Fiscal");
   ok((await textoTela(s.page)).includes("Anexe o comprovante (a planilha do fechamento de 2026 dos departamentos e das secretarias).") && !posts(s, "lancar-grupo").length,
     "grupo: sem o comprovante, a recusa na tela e nada ao servidor");
   await anexar(s.page);
   const antesG = pedidos(s.api, P).length;
-  await clicarTexto(s.page, "Lançar os 8 e mandar ao Conselho Fiscal");
+  await clicarTexto(s.page, "Mandar os 8 ao Conselho Fiscal");
   const pg = await esperarPedido(s.api, `${P}/lancar-grupo`, "POST", 0);
   await esperarPedido(s.api, P, "GET", antesG);
   await calmo(s.page);

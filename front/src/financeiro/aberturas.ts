@@ -130,7 +130,7 @@ export const lancarGrupoAbertura = (d: { readonly valores: readonly { readonly c
 /** a opção do grupo no formulário: "Os departamentos e as secretarias (os 8, juntos)" */
 export const rotuloDoGrupo = (n: number): string => `Os departamentos e as secretarias (${n === 1 ? "falta 1" : `os ${n}, juntos`})`;
 /** a nota da lista dos departamentos e das secretarias, ao lado do título */
-export const quaisDepartamentos = (n: number): string => (n > 1 ? `os ${n} num lançamento só, com um comprovante` : `${n} centro geral`);
+export const quaisDepartamentos = (n: number): string => (n > 1 ? `os ${n} num lançamento só` : `${n} centro geral`);
 
 const ZERO = /^\s*0+(,0{1,2})?\s*$/;
 /** o valor de um deles, em centavos: o zero vale (não tinha nada); null: não dá para ler */

@@ -307,7 +307,7 @@
       </label>
     </div>
     {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
-    <button type="button" class="ouro" disabled={gravando || nada} aria-busy={gravando} onclick={() => void lancar()}><Icone nome="envelope" tam={17} traco={2} />{doGrupo ? `Lançar os ${g.livresDoGrupo.length} e mandar ao Conselho Fiscal` : "Lançar e mandar ao Conselho Fiscal"}</button>
+    <button type="button" class="ouro" disabled={gravando || nada} aria-busy={gravando} onclick={() => void lancar()}><Icone nome="envelope" tam={17} traco={2} />{doGrupo ? `Mandar os ${g.livresDoGrupo.length} ao Conselho Fiscal` : "Lançar e mandar ao Conselho Fiscal"}</button>
     {#if doGrupo}
       <p class="nota">Os {g.livresDoGrupo.length} vão ao Conselho Fiscal numa conferência só: valem juntos ou voltam juntos. Até lá, não entram no livro de cada departamento e secretaria. Depois, um erro só se corrige com estorno, com o motivo, na trilha.</p>
     {:else}
@@ -627,16 +627,18 @@
   .nota-campo { font-size: 12px; color: var(--sv-suave); }
   /* issue #86: o formulário do grupo (cada um: o nome, o valor e tinha/devia) e o que cada um tinha, no cartão do Conselho Fiscal */
   .grupo, .itens { list-style: none; margin: 0; padding: 0; }
-  .g-lin { display: grid; grid-template-columns: minmax(0, 1fr) 118px auto; gap: 8px; align-items: center; min-height: 46px; border-top: 1px solid var(--sv-linha); }
+  .g-lin { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto; gap: 8px; align-items: center; min-height: 46px; border-top: 1px solid var(--sv-linha); }
   .g-lin:first-child { border-top: 0; }
   .cel .g-lin { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "oq oq" "v s"; row-gap: 4px; padding: 6px 0; }
   .cel .g-lin .oq { grid-area: oq; }
   .cel .g-lin .valor { grid-area: v; }
   .cel .g-lin .mini { grid-area: s; }
-  .valor.peq-v { height: 34px; padding: 0 8px; gap: 4px; }
-  .valor.peq-v input { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  /* o valor de cada um cabe inteiro ("12.800,00"): o R$ menor e a folga curta */
+  .valor.peq-v { height: 34px; padding: 0 7px; gap: 3px; }
+  .valor.peq-v span { font-size: 12.5px; }
+  .valor.peq-v input { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
   .pilulas.mini { gap: 4px; flex-wrap: nowrap; }
-  .pilulas.mini button { height: 30px; padding: 0 9px; font-size: 12.5px; }
+  .pilulas.mini button { height: 28px; padding: 0 8px; font-size: 12px; }
   .soma { font-size: 13px; font-weight: 700; color: var(--sv-titulo); text-align: right; }
   .itens { margin: 6px 0 2px; border: 1px solid var(--sv-borda); border-radius: 12px; padding: 2px 12px; }
   .itens li { display: flex; align-items: center; gap: 10px; min-height: 34px; border-top: 1px solid var(--sv-linha); font-size: 13px; }

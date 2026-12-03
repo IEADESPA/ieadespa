@@ -102,7 +102,7 @@ describe("estornar (o erro se corrige com o movimento contrário, com o motivo)"
 
 describe("os textos da tela", () => {
   test("cada linha do livro", () => {
-    expect(r.linhaDoLivro({ tipo: "ABERTURA" })).toEqual({ titulo: "Saldo de abertura", sub: "31/12/2026 · conferido pelo Conselho Fiscal" });
+    expect(r.linhaDoLivro({ tipo: "ABERTURA" })).toEqual({ titulo: "Saldo de abertura", sub: "conferido pelo Conselho Fiscal" });   // como o extrato do r27
     expect(r.linhaDoLivro({ tipo: "ENTRADA", categoria: "OFERTA_CULTO", descricao: "culto de jovens" })).toEqual({ titulo: "Oferta de culto", sub: "culto de jovens" });
     expect(r.linhaDoLivro({ tipo: "ENTRADA", categoria: "MENSALIDADES", descricao: null })).toEqual({ titulo: "Mensalidades", sub: "" });
     expect(r.linhaDoLivro({ tipo: "SAIDA", descricao: "passagem do missionário" })).toEqual({ titulo: "passagem do missionário", sub: "saída · com o comprovante" });

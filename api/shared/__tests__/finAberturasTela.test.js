@@ -140,7 +140,7 @@ describe("o grupo dos departamentos e das secretarias", () => {
     { centro: 23, nome: "Missões", sub: "SEMIADESPA · secretaria" }];
   test("a opção do formulário e a nota da lista", () => {
     expect([T.rotuloDoGrupo(8), T.rotuloDoGrupo(1)]).toEqual(["Os departamentos e as secretarias (os 8, juntos)", "Os departamentos e as secretarias (falta 1)"]);
-    expect([T.quaisDepartamentos(8), T.quaisDepartamentos(1)]).toEqual(["os 8 num lançamento só, com um comprovante", "1 centro geral"]);
+    expect([T.quaisDepartamentos(8), T.quaisDepartamentos(1)]).toEqual(["os 8 num lançamento só", "1 centro geral"]);
   });
   test("o valor de cada um: o zero vale (não tinha nada); o que não dá para ler, não", () => {
     expect(["0", "0,00", "2.450,00", "12,5", "", "abc", "-3"].map((v) => T.valorDoItem(v))).toEqual([0, 0, 245000, 1250, null, null, null]);

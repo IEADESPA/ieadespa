@@ -12,7 +12,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "diaComSemana", "nomeDoMes", "centavos", "soValor"];
 const NOMES = ["subDoTituloDepartamentos", "iconeDoCentro", "barrasDosCentros", "linhaDaEntrada", "linhaDaSaida", "valorComSinal", "tomDoValor",
-  "quantasLinhas", "notaDoCentro", "tituloDoCartao", "botaoDoCartao", "rotuloDaDescricao", "precisaDaFoto", "dicaDaFoto", "linhaParaEstornar", "CATEGORIAS_DA_ENTRADA", "subDaLinhaDoLivro"];
+  "quantasLinhas", "notaDoCentro", "tituloDoCartao", "botaoDoCartao", "rotuloDaDescricao", "precisaDaFoto", "dicaDaFoto", "linhaParaEstornar", "CATEGORIAS_DA_ENTRADA", "subDaLinhaDoLivro", "rotuloDoSaldoDoCentro", "subDoSaldoDoCentro"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -62,6 +62,10 @@ describe("o livro (o extrato do r27)", () => {
     expect([T.subDaLinhaDoLivro(l({}), false), T.subDaLinhaDoLivro(l({}), true), T.subDaLinhaDoLivro(l({ sub: "culto de sábado" }), true),
       T.subDaLinhaDoLivro(l({ sub: "saída · com o comprovante", estornado: true }), false), T.subDaLinhaDoLivro(l({ estornado: true }), false)])
       .toEqual(["", "14/01", "14/01 · culto de sábado", "saída · com o comprovante · estornada", "estornada"]);
+  });
+  test("a caixa do saldo do centro, como a \"É dela, na Geral\" do extrato do r27", () => {
+    expect([T.rotuloDoSaldoDoCentro("DEPARTAMENTO"), T.rotuloDoSaldoDoCentro("SECRETARIA")]).toEqual(["É do departamento, na Geral", "É da secretaria, na Geral"]);
+    expect([T.subDoSaldoDoCentro(false), T.subDoSaldoDoCentro(true)]).toEqual(["a Geral não pode gastar", "a Geral não gasta"]);
   });
   test("quantas linhas: o rodapé das páginas", () => {
     expect(T.quantasLinhas({ pagina: 2, paginas: 2, total: 46, porPagina: 40 })).toBe("41 a 46 de 46 linhas");

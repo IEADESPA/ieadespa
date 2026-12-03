@@ -4,7 +4,7 @@
 // a Geral lança. Os pedidos ao servidor e os textos como a tela escreve; o servidor confere tudo de novo (a regra pura em api/shared/finCentros.js).
 import { pedir, qs } from "../comum/api";
 import type { Comprovante } from "./caixa";
-import type { CategoriaEntrada, CentroDepartamento, LinhaLivroCentro, LivroCentro, MovimentoDoMes, PainelDepartamentos, TipoMovimentoCentro } from "./tipos";
+import type { CategoriaEntrada, CentroDepartamento, LinhaLivroCentro, LivroCentro, MovimentoDoMes, PainelDepartamentos, TipoDoCentro, TipoMovimentoCentro } from "./tipos";
 import { diaComSemana, reais } from "./lancamentos";
 import { dm } from "./saldos";
 
@@ -62,6 +62,10 @@ export function linhaDaEntrada(m: MovimentoDoMes): { titulo: string; sub: string
 export function linhaDaSaida(m: MovimentoDoMes): { titulo: string; sub: string; valor: string; estornado: boolean } {
   return { titulo: m.titulo, sub: `${m.centroNome} · ${dm(m.dia)}`, valor: valorComSinal(m.valor, "SAIDA"), estornado: m.estornado };
 }
+
+/** a caixa do saldo do centro no alto do livro, como a "É dela, na Geral" do extrato do r27: de quem é e o que a Geral não faz com ele */
+export const rotuloDoSaldoDoCentro = (tipo: TipoDoCentro): string => (tipo === "SECRETARIA" ? "É da secretaria, na Geral" : "É do departamento, na Geral");
+export const subDoSaldoDoCentro = (celular: boolean): string => (celular ? "a Geral não gasta" : "a Geral não pode gastar");
 
 /** a linha de baixo de cada linha do livro: o dia (só no celular, onde a coluna Dia some), a descrição e "estornada", só o que tem */
 export const subDaLinhaDoLivro = (x: Pick<LinhaLivroCentro, "dia" | "sub" | "estornado">, celular: boolean): string =>

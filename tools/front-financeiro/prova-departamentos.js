@@ -98,6 +98,12 @@ module.exports = async function provarDepartamentos(f) {
     "geral: os 3 números do mês (o que está nos centros, o que entrou e o que saiu; o estornado não conta)", t.slice(0, 500));
   const tons = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .numero")].map((x) => x.className.replace(/svelte-\S+/g, "").replace(/\s+/g, " ").trim()));
   ok(JSON.stringify(tons) === JSON.stringify(["numero verde", "numero azul", "numero ouro"]), "geral: os 3 quadros nos tons do desenho (verde, azul, ouro)", tons);
+  // os 3 quadros iguais: a mesma altura, o rótulo dentro e à esquerda (o estilo do botão dourado não pode pegar o quadro "ouro")
+  const quadros = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .numero")].map((q) => {
+    const r = q.getBoundingClientRect(), rot = q.querySelector(".rot").getBoundingClientRect();
+    return { alto: Math.round(r.height), dentro: rot.top >= r.top - 0.5 && rot.bottom <= r.bottom + 0.5, esquerda: Math.round(rot.left - r.left) };
+  }));
+  ok(quadros.length === 3 && quadros.every((x) => x.dentro && x.alto === quadros[0].alto && x.esquerda === quadros[0].esquerda), "geral: os 3 quadros da mesma altura, com o rótulo dentro, à esquerda", quadros);
   let q = await quadro(s.page, "As entradas do mês");
   ok(q === "As entradas de janeiro na conta geral Mensalidades União de Mocidade · 14/01 + 1.240,00 Outra entrada Missões · 10/01 · oferta da campanha de missões + 2.500,00 Oferta de culto União de Mocidade · 09/01 · culto de sábado + 300,00 Mensalidades União de Senhoras · 08/01 · as mensalidades de janeiro + 640,00 Oferta de culto Ação Social · 05/01 · culto de quinta · estornada + 410,00",
     "geral: as entradas do mês, a mais nova em cima, com o centro, o dia e a descrição (a estornada marcada)", q);
@@ -120,10 +126,10 @@ module.exports = async function provarDepartamentos(f) {
   let lv = await abrirCentro(s, "União de Mocidade");
   ok(lv && lv.busca.centro === "32" && !("pagina" in lv.busca), "geral: tocar no centro pede o livro dele, sem página (a última, a de agora)", lv && lv.busca);
   t = await textoTela(s.page);
-  ok(t.startsWith("União de Mocidade UMADESPA · departamento · o livro do centro de custo · na conta geral Todos os departamentos O livro começa no saldo de abertura Na conta geral, agora R$ 940,50"),
+  ok(t.startsWith("União de Mocidade UMADESPA · departamento · o livro do centro de custo · na conta geral Todos os departamentos O livro começa no saldo de abertura É do departamento, na Geral R$ 940,50 a Geral não pode gastar"),
     "geral: o livro: o título, o voltar e o saldo de agora", t.slice(0, 300));
   let tb = await tabela(s.page);
-  ok(tb === "Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura 31/12/2026 · conferido pelo Conselho Fiscal 3.400,50 R$ 3.400,50 09/01 Oferta de culto culto de sábado · estornar + 300,00 R$ 3.700,50 12/01 aluguel do ônibus do congresso saída · com o comprovante · comprovante · estornar − 4.000,00 − R$ 299,50 14/01 Mensalidades estornar + 1.240,00 R$ 940,50",
+  ok(tb === "Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura conferido pelo Conselho Fiscal 3.400,50 R$ 3.400,50 09/01 Oferta de culto culto de sábado · estornar + 300,00 R$ 3.700,50 12/01 aluguel do ônibus do congresso saída · com o comprovante · comprovante · estornar − 4.000,00 − R$ 299,50 14/01 Mensalidades estornar + 1.240,00 R$ 940,50",
     "geral: o livro como o extrato do r27 (o saldo de abertura na 1ª linha, sem sinal; o saldo depois de cada linha; comprovante e estornar)", tb);
   ok(await s.page.evaluate(() => { const f = document.querySelectorAll("#financeiroRaiz .fila:not(.cab)"); return f[0].classList.contains("abr") && !f[1].classList.contains("abr"); }), "geral: a linha do saldo de abertura em destaque");
   ok(await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .fila")].find((x) => x.textContent.includes("aluguel do ônibus")).querySelectorAll(".val.verm, .val.sai").length === 2),
@@ -161,7 +167,7 @@ module.exports = async function provarDepartamentos(f) {
   ok(tb.endsWith("15/01 Outra entrada oferta do aniversário da mocidade · estornar + 150,00 R$ 1.090,50") && ca.includes("Valor* R$ Dia De onde veio O comprovante") && !(await erroNaTela(s.page))
     && (await s.page.evaluate(() => document.querySelector('#financeiroRaiz input[inputmode="decimal"]').value)) === "",
     "geral: depois de lançar, a linha nova no livro e o cartão limpo", tb.slice(-200));
-  ok((await s.page.evaluate(() => document.querySelector("#financeiroRaiz .saldo-agora strong").textContent)) === "R$ 1.090,50", "geral: o saldo de agora sobe");
+  ok((await s.page.evaluate(() => document.querySelector("#financeiroRaiz .cx strong").textContent)) === "R$ 1.090,50", "geral: o saldo de agora sobe");
   // a saída: a foto é obrigatória
   await clicarTexto(s.page, "Uma saída");
   ca = await cartao(s.page);
@@ -238,7 +244,7 @@ module.exports = async function provarDepartamentos(f) {
   await abrirCentro(s, "União de Mocidade");
   t = await textoTela(s.page);
   const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
-  ok(t.startsWith("O livro começa no saldo de abertura Na conta geral, agora R$ 940,50 Saldo de abertura 01/01 · 31/12/2026 · conferido pelo Conselho Fiscal 3.400,50 Oferta de culto 09/01 · culto de sábado · estornar + 300,00")
+  ok(t.startsWith("O livro começa no saldo de abertura É do departamento, na Geral R$ 940,50 a Geral não gasta Saldo de abertura 01/01 · conferido pelo Conselho Fiscal 3.400,50 Oferta de culto 09/01 · culto de sábado · estornar + 300,00")
     && t.endsWith("Lançar uma entrada ou uma saída") && voltar, "celular: o livro (o dia na linha de baixo, sem a coluna do saldo) e o botão de lançar, com o voltar", t.slice(0, 300));
   await clicarTexto(s.page, "Lançar uma entrada ou uma saída");
   t = await textoTela(s.page);

@@ -284,6 +284,31 @@ describe("a confirmação reforçada: na Geral a chave; nos outros cargos, a sen
     expect(ok.body.opcoes).toEqual({ challenge: "abc" });
   });
 
+  // O aparelho perdido (a reconferência do portão, 03/12/2026): tirar a chave também encerra os aparelhos lembrados (e as sessões abertas) da pessoa —
+  // sem isso, o celular perdido continuava abrindo o sistema pelo aparelho lembrado. Quem tira a própria chave segue na sessão de agora.
+  test("tirar a chave encerra as sessões e os aparelhos lembrados da pessoa (a própria: menos a sessão de agora)", async () => {
+    const admin = { concessoes: [{ origem: "PROPRIA", permissoes: ["permissoes", "financeiro"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null }],
+      nivel: "GLOBAL", fator: { via: "CHAVE", em: Date.now() - 1000 } };
+    quando(/UPDATE dbo\.ChavesAcesso SET Ativa = 0/, []);
+    quando(/UPDATE SessoesAtivas SET Encerrada = 1/, [{ SessaoId: OUTRO_SID }]);
+    const r = await chamar(hChaves, { acao: "admin/remover", corpo: { membroId: 21, motivo: "perdeu o celular" }, token: sessaoGeral(admin) });
+    expect(r.status).toBe(200);
+    const derrubou = rodou(/UPDATE SessoesAtivas SET Encerrada = 1/);
+    expect(derrubou).toHaveLength(1);
+    expect(derrubou[0].inputs).toMatchObject({ membroId: 21 });
+    expect(derrubou[0].inputs.exceto == null).toBe(true);
+    expect(derrubou[0].sql).toMatch(/LembrarAte > SYSUTCDATETIME\(\)/);                      // até o aparelho lembrado de dias atrás
+    expect(r.body.mensagem).toMatch(/aparelhos lembrados/);
+
+    mockConsultas = [];
+    quando(/UPDATE dbo\.ChavesAcesso SET Ativa = 0, RemovidaEm = SYSUTCDATETIME\(\), RemovidaPor = @por WHERE ChaveId/, []);
+    const propria = await chamar(hChaves, { acao: "remover", corpo: { chaveId: 1 }, token: sessaoGeral({ fator: { via: "CHAVE", em: Date.now() - 1000 } }) });
+    const derrubouPropria = rodou(/UPDATE SessoesAtivas SET Encerrada = 1/);
+    expect(propria.status).toBe(200);
+    expect(derrubouPropria).toHaveLength(1);
+    expect(derrubouPropria[0].inputs).toMatchObject({ membroId: 20, exceto: SID });          // a sessão de agora continua
+  });
+
   test("a lista das chaves (gestão da Geral) não depende mais da senha do cargo: os cargos da Geral e quem tem chave", async () => {
     quando(/FROM Lideranca l JOIN Papeis p/, [{ membroId: 20, nome: "Ana Souza", papel: "Tesoureiro Geral", chaves: 1, ultimoUsoEm: null }]);
     const token = sessaoGeral({ concessoes: [{ origem: "PROPRIA", permissoes: ["permissoes"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null }], nivel: "GLOBAL" });

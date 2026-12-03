@@ -81,8 +81,10 @@ module.exports = async function (context, req) {
     const chaveId = auth.idDeRota(corpo.chaveId);
     if (!chaveId) { responder(400, { sucesso: false, mensagem: "Informe a chave." }); return; }
     const ok = await segundoFator.removerChave(pool, { membroId: usuario.membroId, chaveId, por: usuario.membroId });
-    if (ok) await registrarAuditoria({ tabela: "ChavesAcesso", registroId: chaveId, acao: "CHAVE_ACESSO_REMOVIDA", usuarioId: usuario.membroId, dadosDepois: { chaveId } }).catch(() => {});
-    responder(200, ok ? { sucesso: true, mensagem: "Chave removida." } : { sucesso: false, mensagem: "Chave não encontrada." });
+    // a chave tirada (o aparelho perdido) leva junto os aparelhos lembrados e as sessões abertas da pessoa; a sessão de agora continua
+    const encerradas = ok ? await auth.revogarSessoesDoMembro(pool, sql, usuario.membroId, { exceto: usuario.sid }) : 0;
+    if (ok) await registrarAuditoria({ tabela: "ChavesAcesso", registroId: chaveId, acao: "CHAVE_ACESSO_REMOVIDA", usuarioId: usuario.membroId, dadosDepois: { chaveId, sessoesEncerradas: encerradas } }).catch(() => {});
+    responder(200, ok ? { sucesso: true, mensagem: "Chave removida. Os outros aparelhos lembrados também foram encerrados." } : { sucesso: false, mensagem: "Chave não encontrada." });
     return;
   }
 
@@ -116,8 +118,12 @@ module.exports = async function (context, req) {
     const membroId = auth.idDeRota(corpo.membroId);
     if (!membroId) { responder(400, { sucesso: false, mensagem: "Informe a matrícula." }); return; }
     const n = await segundoFator.removerTodasAsChaves(pool, { membroId, por: usuario.membroId });
-    await registrarAuditoria({ tabela: "ChavesAcesso", registroId: membroId, acao: "CHAVES_ACESSO_REMOVIDAS_PELA_GESTAO", usuarioId: usuario.membroId, dadosDepois: { alvoMembroId: membroId, removidas: n, motivo: String(corpo.motivo || "").slice(0, 200) } }).catch(() => {});
-    responder(200, { sucesso: true, mensagem: n ? `${n} chave(s) removida(s). Na próxima entrada, com a senha, a pessoa cadastra a chave do aparelho de novo.` : "A pessoa não tinha chave ativa." });
+    // "quem perdeu o aparelho": as sessões abertas e os aparelhos lembrados da pessoa caem junto (o celular perdido não abre mais nada). Se for a própria
+    // pessoa da gestão, a sessão de agora continua.
+    const encerradas = await auth.revogarSessoesDoMembro(pool, sql, membroId, { exceto: Number(membroId) === Number(usuario.membroId) ? usuario.sid : null });
+    await registrarAuditoria({ tabela: "ChavesAcesso", registroId: membroId, acao: "CHAVES_ACESSO_REMOVIDAS_PELA_GESTAO", usuarioId: usuario.membroId, dadosDepois: { alvoMembroId: membroId, removidas: n, sessoesEncerradas: encerradas, motivo: String(corpo.motivo || "").slice(0, 200) } }).catch(() => {});
+    responder(200, { sucesso: true, mensagem: `${n ? `${n} chave(s) removida(s). Na próxima entrada, com a senha, a pessoa cadastra a chave do aparelho de novo.` : "A pessoa não tinha chave ativa."}`
+      + (encerradas ? " Os aparelhos lembrados e as sessões abertas dela foram encerrados." : " Ela não tinha aparelhos lembrados nem sessões abertas.") });
     return;
   }
 

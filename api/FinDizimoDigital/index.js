@@ -7,7 +7,9 @@
 //  GET  financeiro/dizimo-digital/folha?congregacaoId=&folha=  (quem liga) a folha digitada vale? ("livre · bloco 1.401"), sem gravar nada
 //  POST financeiro/dizimo-digital/ligar   {id, folha}     (quem liga) liga o Pix à folha do recibo de papel: a folha fica reservada para ele
 //  POST financeiro/dizimo-digital/excluir {id, motivo}    (quem liga) exclui o Pix com o motivo; o membro é avisado do porquê
-// Quem liga e exclui: a congregação (o nível dela) ou a Tesouraria Geral por ela; a área acompanha (o mesmo 403 para qualquer Pix). Fora do escopo e o
+//  POST financeiro/dizimo-digital/desligar {id, motivo}   (quem liga) desliga o Pix da folha com o motivo (a folha ligada não se corrige: desliga,
+//                                                         corrige e liga de novo à folha certa; a decisão dele de 03/12); o membro é avisado do porquê
+// Quem liga, exclui e desliga: a congregação (o nível dela) ou a Tesouraria Geral por ela; a área acompanha (o mesmo 403 para qualquer Pix). Fora do escopo e o
 // que não existe têm a mesma resposta (404).
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
@@ -65,12 +67,12 @@ module.exports = comConflito(async function (context, req) {
     const folha = auth.idDeRota(q.folha);
     return responder(context, await db.folhaParaLigar(pool, { congregacaoId, folha: folha || 0 }));
   }
-  if (metodo === "POST" && (acao === "ligar" || acao === "excluir")) {
+  if (metodo === "POST" && (acao === "ligar" || acao === "excluir" || acao === "desligar")) {
     if (!podeLigar) return erro(context, 403, MSG_SO_ACOMPANHA);
     const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     const pool = await getPool();
     const por = Number(usuario.membroId);
-    const r = acao === "ligar" ? await db.ligar(pool, usuario, { geral, dados: corpo, por }) : await db.excluir(pool, usuario, { geral, dados: corpo, por });
+    const r = await db[acao](pool, usuario, { geral, dados: corpo, por });
     return responder(context, r);
   }
   return erro(context, 404, "Ação inválida.");

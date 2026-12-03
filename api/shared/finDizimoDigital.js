@@ -39,11 +39,26 @@ function validarInforme(d, hoje) {
 const folhaParaLigar = (f) => (Number.isInteger(f) && f > 0 && f <= MAX_FOLHA ? f : null);
 
 /** a exclusão: o motivo obrigatório, limpo (o membro lê o porquê) */
-function validarExclusao(d) {
+function validarMotivo(d, semMotivo) {
   const motivo = d && typeof d.motivo === "string" ? d.motivo.trim().replace(/\s+/g, " ") : "";
-  if (!motivo) return { ok: false, mensagem: "Escreva o motivo da exclusão: o membro é avisado do porquê." };
+  if (!motivo) return { ok: false, mensagem: semMotivo };
   if (motivo.length > MAX_MOTIVO) return { ok: false, mensagem: `O motivo tem no máximo ${MAX_MOTIVO} letras.` };
   return { ok: true, motivo };
+}
+const validarExclusao = (d) => validarMotivo(d, "Escreva o motivo da exclusão: o membro é avisado do porquê.");
+
+/** Desligar o Pix da folha (a decisão dele de 03/12, I7): a folha ligada não se corrige; desliga com o motivo (o membro é avisado), corrige a folha
+ * e liga o Pix de novo à folha certa. */
+const validarDesligamento = (d) => validarMotivo(d, "Escreva o motivo para desligar: o membro é avisado do porquê.");
+
+/** o aviso ao membro quando a tesouraria desliga o Pix da folha (`pixEm`: "aaaa-mm-ddThh:mm"; `valor` em centavos) */
+function avisoDoDesligamento({ congregacao, valor, pixEm, folha, motivo }) {
+  const quando = `${pixEm.slice(8, 10)}/${pixEm.slice(5, 7)}, ${pixEm.slice(11, 13)}h${pixEm.slice(14, 16)}`;
+  return {
+    titulo: "O seu dízimo por Pix volta a esperar a tesouraria",
+    mensagem: `A tesouraria de ${congregacao} desligou o seu Pix de R$ ${L.reais(valor)} (${quando}) da folha ${milhar(folha)} do recibo de papel. `
+      + `O motivo: ${motivo}. Ele volta a esperar a ligação à folha certa.`
+  };
 }
 
 /**
@@ -66,4 +81,6 @@ function linhaDaFolhaLigada(l, pix, { preencher = false } = {}) {
 /** o passo de cada Pix (1 informado, 2 recibo de papel); o excluído fica fora dos passos (0) */
 const passoDe = (situacao) => PASSOS[situacao] || 0;
 
-module.exports = { MAX_MOTIVO, MAX_ABERTOS_POR_MEMBRO, validarInforme, folhaParaLigar, validarExclusao, linhaDaFolhaLigada, passoDe };
+module.exports = {
+  MAX_MOTIVO, MAX_ABERTOS_POR_MEMBRO, validarInforme, folhaParaLigar, validarExclusao, validarDesligamento, avisoDoDesligamento, linhaDaFolhaLigada, passoDe
+};

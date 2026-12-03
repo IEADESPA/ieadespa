@@ -47,6 +47,25 @@ describe("a exclusão pede o motivo", () => {
   });
 });
 
+describe("desligar o Pix da folha pede o motivo (a decisão dele de 03/12, I7: desligar antes de corrigir)", () => {
+  test("o motivo limpo", () => {
+    expect(r.validarDesligamento({ motivo: "  liguei   na folha errada " })).toEqual({ ok: true, motivo: "liguei na folha errada" });
+  });
+  test.each([[{}], [{ motivo: "   " }], [{ motivo: [] }], [null]])("%p não vale", (d) => {
+    expect(r.validarDesligamento(d)).toEqual({ ok: false, mensagem: "Escreva o motivo para desligar: o membro é avisado do porquê." });
+  });
+  test("o motivo comprido", () => {
+    expect(r.validarDesligamento({ motivo: "x".repeat(301) }).mensagem).toBe("O motivo tem no máximo 300 letras.");
+  });
+  test("a mensagem ao membro diz a folha, o valor e o motivo", () => {
+    expect(r.avisoDoDesligamento({ congregacao: "Vila Nova", valor: 35000, pixEm: "2026-11-20T09:15", folha: 70054, motivo: "liguei na folha errada" })).toEqual({
+      titulo: "O seu dízimo por Pix volta a esperar a tesouraria",
+      mensagem: "A tesouraria de Vila Nova desligou o seu Pix de R$ 350,00 (20/11, 09h15) da folha 70.054 do recibo de papel. O motivo: liguei na folha errada. "
+        + "Ele volta a esperar a ligação à folha certa."
+    });
+  });
+});
+
 describe("a folha ligada a um Pix, na planilha: o nome e o valor vêm do Pix", () => {
   const pix = { membroId: 7900002, valor: 35000 };
   test("este mês: o dízimo por Pix, com o valor e o membro do Pix", () => {

@@ -274,7 +274,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   quem trabalha no `psc7` ao mesmo tempo: `sqllocaldb create fin` + `start fin`, copie para `bak/` a última base de Membros e use
   `E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS='Server=(localdb)\fin;Database=ieadespa_fin;Integrated Security=true'` em todos os comandos
   (o `bases.ps1` restaura com os arquivos do banco novo). Base `cenario-200` (`bash rodar.sh preparar-200`: a `cenario-189` com a 300, a 301 e a
-  302, como na produção, e por cima a 200 a 210 aplicadas duas vezes cada; o `roteiro` sai com 1 quando algum roteiro falha): `e2e-200` (o esquema da 200 com os CHECK e os índices únicos; a 202, com o nome da restrição em cada recusa; os centros de custo da Geral e de cada congregação que nascem uma vez só;
+  302, como na produção, e por cima a 200 a 211 aplicadas duas vezes cada; o `roteiro` sai com 1 quando algum roteiro falha): `e2e-200` (o esquema da 200 com os CHECK e os índices únicos; a 202, com o nome da restrição em cada recusa; os centros de custo da Geral e de cada congregação que nascem uma vez só;
   a abertura negativa e o estorno único; o lote da gráfica numerado pela primeira folha, o lote que cruza, a chegada e a entrega com as recusas;
   a lista em páginas de 40 com os filtros, a procura e o quadro da direita; o escopo da Geral, da área e da congregação; lixo em cada campo; e
   corridas: o mesmo lote, a mesma entrega e lotes que se cruzam, em processos separados); `e2e-201` (as folhas do bloco e o livro: a exceção, o

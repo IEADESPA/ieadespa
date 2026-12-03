@@ -345,6 +345,11 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
     if (l.Valor === null) return { sucesso: false, mensagem: `A folha ${n} ainda não tem o nome e o valor: eles entram na planilha de ${regra.nomeDoMes(iso(l.MesSoma))}.` };
     // a folha que já foi num repasse (parte 5): o recibo dado não muda; a correção da nota travada vem com a auditoria (para conferir)
     if (l.RepasseId !== null && l.RepasseId !== undefined) return { sucesso: false, mensagem: `A folha ${n} já foi num repasse à Tesouraria Geral: ela não se corrige mais por aqui.` };
+    // a folha ligada a um Pix (o dízimo digital): o nome e o valor vêm do Pix e o membro o vê ligado. Desligar antes de corrigir (a decisão dele de
+    // 03/12, I7). Sem trava aqui: o `desligar` trava o Pix e depois esta linha; ler sem trava não cruza as duas ordens.
+    const ligada = (await pedidoNaTransacao(t).input("f", sql.Int, folha)
+      .query(`SELECT COUNT(*) AS n FROM FinDizimosDigitais WHERE Folha = @f AND Situacao = 'LIGADO'`)).recordset[0].n;
+    if (Number(ligada)) return { sucesso: false, mensagem: "Esta folha está ligada a um Pix: desligue o Pix (com o motivo) e depois corrija." };
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     const antes = lancamentoDoBanco(l), depois = v.campos;
     if (!regra.mudancas(antes, depois).length) return { sucesso: false, mensagem: "Nada mudou: confira os campos." };

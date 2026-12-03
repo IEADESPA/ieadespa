@@ -226,6 +226,46 @@ async function excluir(pool, usuario, { geral, dados, por, avisar = criarNotific
   return { sucesso: true, mensagem: "Pix excluído. O membro é avisado do motivo." };
 }
 
+// Desligar o Pix da folha com o motivo (a decisão dele de 03/12, I7: a folha ligada não se corrige; desliga, corrige e liga de novo à folha certa).
+// O Pix volta a esperar (INFORMADO, sem a folha) e o membro é avisado do porquê. A folha que já foi num repasse não se desliga (o recibo foi dado).
+// As travas, nesta ordem: o Pix, a congregação (a mesma do salvar e do mandar o repasse) e a linha da folha lançada.
+async function desligar(pool, usuario, { geral, dados, por, avisar = criarNotificacao }) {
+  const id = idDoPix(dados.id);
+  if (!id) return { naoExiste: true };
+  const v = regra.validarDesligamento(dados);
+  const t = await abrirTransacao(pool);
+  let ok = false, aviso = null, folha = null;
+  try {
+    const d = await pixTravado(t, usuario, { geral, id });
+    if (!d) return { sucesso: false, naoExiste: true };
+    if (d.Situacao === "EXCLUIDO") return MUDOU("Este Pix já foi excluído.");
+    if (d.Situacao !== "LIGADO") return MUDOU("Este Pix não está ligado a uma folha.");
+    if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
+    folha = Number(d.Folha);
+    await pedidoNaTransacao(t).input("c", sql.Int, d.CongregacaoId).query(`SELECT CongregacaoId FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId = @c`);
+    const l = (await pedidoNaTransacao(t).input("f", sql.Int, folha)
+      .query(`SELECT RepasseId FROM FinLancamentos WITH (UPDLOCK, ROWLOCK) WHERE Folha = @f`)).recordset[0];
+    if (l && l.RepasseId !== null && l.RepasseId !== undefined) {
+      return { sucesso: false, mensagem: `A folha ${milhar(folha)} já foi num repasse à Tesouraria Geral: o Pix não se desliga mais dela.` };
+    }
+    const u = await pedidoNaTransacao(t).input("id", sql.Int, id).query(`
+      UPDATE FinDizimosDigitais SET Situacao = 'INFORMADO', BlocoId = NULL, Folha = NULL, SaidaId = NULL, LigadoPor = NULL, LigadoEm = NULL, LigadoPelaGeral = NULL
+      WHERE DizimoDigitalId = @id AND Situacao = 'LIGADO'`);
+    if (u.rowsAffected[0] !== 1) return MUDOU("Este Pix acabou de mudar. Confira a lista.");
+    const valor = L.centavosDoBanco(d.Valor);
+    await registrarAuditoriaNaTransacao(t, { tabela: "FinDizimosDigitais", registroId: id, acao: "FIN_DIZIMO_DIGITAL_DESLIGADO", usuarioId: por,
+      dadosAntes: { folha }, dadosDepois: { congregacaoId: Number(d.CongregacaoId), folha, valor, lancada: !!l, motivo: v.motivo, pelaGeral: !!geral } });
+    // o aviso: um por Pix (o motor de avisos não repete a mesma origem; um 2º desligamento do mesmo Pix fica só na trilha — para conferir)
+    aviso = { regraChave: "DIZIMO_DIGITAL_DESLIGADO", destinatarioMembroId: Number(d.MembroId), categoria: "FINANCEIRO", referenciaTabela: "FinDizimosDigitais", referenciaId: id,
+      ...regra.avisoDoDesligamento({ congregacao: d.Congregacao, valor, pixEm: quandoPix(d.PixEm), folha, motivo: v.motivo }) };
+    ok = true;
+  } finally {
+    await fecharTransacao(t, ok);
+  }
+  try { await avisar(pool, aviso); } catch { /* o aviso não desfaz o desligamento: a trilha guarda o motivo */ }
+  return { sucesso: true, mensagem: `Pix desligado da folha ${milhar(folha)}: corrija a folha e ligue o Pix à folha certa. O membro é avisado do motivo.` };
+}
+
 // A área acompanha: de cada congregação do escopo, os Pix do mês e os que esperam a tesouraria; e quantos Pix houve no mês na Igreja toda (o
 // "raro: 2 em novembro, na Igreja toda" do r22, o mesmo número da lista da congregação; só a contagem, sem nome nem valor).
 async function area(pool, usuario) {
@@ -251,4 +291,4 @@ async function area(pool, usuario) {
   };
 }
 
-module.exports = { informar, meus, lista, folhaParaLigar, ligar, excluir, area, paraLigarTexto, CONTA };
+module.exports = { informar, meus, lista, folhaParaLigar, ligar, excluir, desligar, area, paraLigarTexto, CONTA };

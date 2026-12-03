@@ -127,9 +127,17 @@ async function salvarAnexoSugestao(bufferArquivo, mimeType) {
 // FASE 10, Financeiro, parte 6 — o comprovante de quando a espécie do caixa virou Pix (a foto do depósito ou do Pix): no container privado dos
 // documentos, com o nome começando por "cxa-" (o banco só aceita esses nomes). Devolve o NOME.
 async function salvarComprovanteCaixa(bufferArquivo, mimeType) {
+  return salvarComprovanteComPrefixo("cxa", bufferArquivo, mimeType);
+}
+// FASE 10, Financeiro, parte 7 — o comprovante do saldo de abertura (o extrato, a planilha do fechamento de 2026): no mesmo container privado, com o
+// nome começando por "abr-" (o banco só aceita esses nomes). Devolve o NOME.
+async function salvarComprovanteAbertura(bufferArquivo, mimeType) {
+  return salvarComprovanteComPrefixo("abr", bufferArquivo, mimeType);
+}
+async function salvarComprovanteComPrefixo(prefixo, bufferArquivo, mimeType) {
   const container = getContainerClient(CONTAINER_DOCUMENTOS);
   await container.createIfNotExists();
-  const nomeBlob = `cxa-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const nomeBlob = `${prefixo}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   await container.getBlockBlobClient(nomeBlob).uploadData(bufferArquivo, { blobHTTPHeaders: { blobContentType: mimeType } });
   return nomeBlob;
 }
@@ -197,4 +205,4 @@ async function salvarJsonPrivadoSe(nomeBlob, objeto, etag) {
   }
 }
 
-module.exports = { salvarFoto, excluirFoto, lerFoto, urlComSas, salvarDocumento, salvarArteCarteirinha, salvarAnexoSugestao, salvarComprovanteCaixa, urlDocumentoComSas, excluirDocumento, salvarJsonPrivado, lerJsonPrivado, lerJsonPrivadoComVersao, salvarJsonPrivadoSe };
+module.exports = { salvarFoto, excluirFoto, lerFoto, urlComSas, salvarDocumento, salvarArteCarteirinha, salvarAnexoSugestao, salvarComprovanteCaixa, salvarComprovanteAbertura, urlDocumentoComSas, excluirDocumento, salvarJsonPrivado, lerJsonPrivado, lerJsonPrivadoComVersao, salvarJsonPrivadoSe };

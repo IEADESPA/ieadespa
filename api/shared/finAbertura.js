@@ -94,4 +94,43 @@ function numerosDaArea(itens) {
   ];
 }
 
-module.exports = { SALDO_EM, DIA_DA_ABERTURA, MAIORIA, CONSELHEIROS, validarLancamento, validarVoto, apurar, situacaoTexto, quemConferiu, votosDoCartao, numerosDaArea };
+/** o nome do arquivo que a Tesouraria anexou (para a lista e o Conselho Fiscal acharem o papel): sem a pasta e sem caractere de controle, até 120
+ *  letras; null quando não sobra nome */
+function nomeDoArquivo(nome) {
+  if (typeof nome !== "string") return null;
+  const limpo = nome.split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  return limpo ? limpo.slice(0, 120) : null;
+}
+/** o tipo do centro de custo, na lista do conselheiro */
+function tipoTexto({ codigo, tipo }) {
+  if (codigo === "GERAL_CONVENCAO") return "fundo convencional";
+  return tipo === "CONGREGACAO" ? "congregação" : "geral";
+}
+const ARTIGO = { GERAL_CONVENCAO: "a ", GERAL_TESOURO: "o ", GERAL_PRESIDENTE: "o " };
+/** a frase do sinal no cartão do conselheiro ("negativo: em 2026, a Convenção pagou mais do que recebeu") */
+function sinalTexto({ valor, codigo, nome }) {
+  const quem = `${ARTIGO[codigo] || ""}${nome}`;
+  if (valor < 0) return `negativo: em 2026, ${quem} pagou mais do que recebeu`;
+  if (valor > 0) return `positivo: ${quem} tinha este valor em ${SALDO_EM}`;
+  return `zero: ${quem} não tinha nada em ${SALDO_EM}`;
+}
+
+/** "No sistema", na lista da área: começou no dia em que o saldo foi lançado (no Conselho Fiscal ou valendo); senão, ainda não começou */
+function noSistemaTexto(x) {
+  return x && (x.situacao === "VALE" || x.situacao === "CONSELHO") ? `começou em ${dm(x.lancadoEm)}` : "ainda não começou";
+}
+
+const DESLOCAMENTO_BRASILIA_MS = 3 * 3600 * 1000;
+/** o dia e a hora de Brasília de um instante em UTC: { dia: "2027-01-05", hora: "10h05" } */
+function diaEHora(em) {
+  const d = new Date(new Date(em).getTime() - DESLOCAMENTO_BRASILIA_MS);
+  return { dia: d.toISOString().slice(0, 10), hora: `${String(d.getUTCHours()).padStart(2, "0")}h${String(d.getUTCMinutes()).padStart(2, "0")}` };
+}
+/** quando foi lançado, na lista do conselheiro: "lançado hoje, 10h05" ou "lançado em 04/01" */
+function lancadoTexto(em, hoje) {
+  const x = diaEHora(em);
+  return x.dia === hoje ? `lançado hoje, ${x.hora}` : `lançado em ${dm(x.dia)}`;
+}
+
+module.exports = { SALDO_EM, DIA_DA_ABERTURA, MAIORIA, CONSELHEIROS, validarLancamento, validarVoto, apurar, situacaoTexto, quemConferiu, votosDoCartao, numerosDaArea,
+  nomeDoArquivo, tipoTexto, sinalTexto, diaEHora, lancadoTexto, noSistemaTexto };

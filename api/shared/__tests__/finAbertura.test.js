@@ -106,3 +106,42 @@ describe("os textos da tela", () => {
     expect(a.numerosDaArea([{ nome: "A", situacao: "CONSELHO", confirmacoes: 0 }])[1].sub).toBe("A: faltam 2 votos");
   });
 });
+
+describe("o comprovante e os textos do centro de custo (parte 7, pedaço B)", () => {
+  test("o nome do arquivo que a Tesouraria anexou: sem a pasta, sem caractere de controle, até 120 letras", () => {
+    expect(a.nomeDoArquivo("planilha-2026-vila-nova.pdf")).toBe("planilha-2026-vila-nova.pdf");
+    expect(a.nomeDoArquivo("  C:\\Users\\tesouraria\\extrato da Cora.pdf ")).toBe("extrato da Cora.pdf");
+    expect(a.nomeDoArquivo("/tmp/x/fechamento.png")).toBe("fechamento.png");
+    expect(a.nomeDoArquivo("ex\u0000tra\u001fto.pdf")).toBe("extrato.pdf");
+    expect(a.nomeDoArquivo("x".repeat(130) + ".pdf")).toHaveLength(120);
+    for (const ruim of [undefined, null, "", "   ", "C:\\pasta\\", 42, {}]) expect(a.nomeDoArquivo(ruim)).toBeNull();
+  });
+  test("o tipo do centro de custo, na lista do conselheiro", () => {
+    expect(a.tipoTexto({ codigo: "GERAL_CONVENCAO", tipo: "GERAL" })).toBe("fundo convencional");
+    expect(a.tipoTexto({ codigo: "CONG_10", tipo: "CONGREGACAO" })).toBe("congregação");
+    expect(a.tipoTexto({ codigo: "GERAL_TESOURO", tipo: "GERAL" })).toBe("geral");
+  });
+  test("a frase do sinal no cartão do conselheiro", () => {
+    expect(a.sinalTexto({ valor: -c(2150), codigo: "GERAL_CONVENCAO", nome: "Convenção" })).toBe("negativo: em 2026, a Convenção pagou mais do que recebeu");
+    expect(a.sinalTexto({ valor: c(48320), codigo: "GERAL_TESOURO", nome: "Tesouro Geral" })).toBe("positivo: o Tesouro Geral tinha este valor em 31/12/2026");
+    expect(a.sinalTexto({ valor: c(2450), codigo: "CONG_10", nome: "Vila Nova" })).toBe("positivo: Vila Nova tinha este valor em 31/12/2026");
+    expect(a.sinalTexto({ valor: 0, codigo: "GERAL_PRESIDENTE", nome: "Presidente" })).toBe("zero: o Presidente não tinha nada em 31/12/2026");
+  });
+});
+
+describe("quando foi lançado (a lista do conselheiro)", () => {
+  test("hoje mostra a hora de Brasília; outro dia, a data", () => {
+    expect(a.lancadoTexto(new Date("2027-01-05T13:05:00Z"), "2027-01-05")).toBe("lançado hoje, 10h05");
+    expect(a.lancadoTexto(new Date("2027-01-04T13:05:00Z"), "2027-01-05")).toBe("lançado em 04/01");
+    expect(a.lancadoTexto(new Date("2027-01-05T01:30:00Z"), "2027-01-05")).toBe("lançado em 04/01");
+  });
+});
+
+describe("no sistema (a lista da área)", () => {
+  test("começou no dia em que o saldo foi lançado (no Conselho Fiscal ou valendo); o devolvido e o que nunca foi lançado ainda não começaram", () => {
+    expect(a.noSistemaTexto({ situacao: "VALE", lancadoEm: "2027-01-05" })).toBe("começou em 05/01");
+    expect(a.noSistemaTexto({ situacao: "CONSELHO", lancadoEm: "2027-01-11" })).toBe("começou em 11/01");
+    expect(a.noSistemaTexto({ situacao: "DEVOLVIDO", lancadoEm: "2027-01-11" })).toBe("ainda não começou");
+    expect(a.noSistemaTexto(null)).toBe("ainda não começou");
+  });
+});

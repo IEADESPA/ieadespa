@@ -151,6 +151,20 @@ async function conferir(pool, membroId, senha, { passagem = false } = {}) {
     conferenciaFalsa(senha);
     return { ok: false, motivo: "SEM_SENHA" };
   }
+  // a passagem: o que a pessoa tinha antes (a senha velha de algum cargo, o PIN). Sem nada disso, não há o que conferir nem o que bloquear: a recusa
+  // não gasta a tentativa de ninguém (quem chuta matrículas sem credencial não trava o primeiro acesso de quem ainda vai criar a senha).
+  let velhas = [];
+  let pinAntigo = null;
+  if (!registro) {
+    velhas = (await pool.request().input("m", sql.Int, id)
+      .query(`SELECT SenhaHash FROM Lideranca WHERE MembroId = @m AND SenhaHash IS NOT NULL`)).recordset.map((l) => l.SenhaHash).filter(Boolean);
+    pinAntigo = await pinMembro.lerPin(pool, id);
+    if (pinAntigo && pinAntigo.provisorio && pinAntigo.expiraEm && new Date(pinAntigo.expiraEm) < new Date()) pinAntigo = null;
+    if (!velhas.length && !pinAntigo) {
+      conferenciaFalsa(senha);
+      return { ok: false, motivo: "ERRADA" };
+    }
+  }
 
   const reserva = await pinMembro.reservarTentativa(pool, id, CANAL, LIMITE_FALHAS);
   if (reserva.bloqueado) {
@@ -169,21 +183,15 @@ async function conferir(pool, membroId, senha, { passagem = false } = {}) {
   }
 
   // a passagem: a senha velha do cargo (qualquer linha) ou o PIN de 4 números
-  const velhas = (await pool.request().input("m", sql.Int, id)
-    .query(`SELECT SenhaHash FROM Lideranca WHERE MembroId = @m AND SenhaHash IS NOT NULL`)).recordset.map((l) => l.SenhaHash).filter(Boolean);
   if (velhas.some((h) => auth.verificarSenha(senha, h))) {
     await pinMembro.limparTentativas(pool, id, CANAL);
     if (regraDaSenha(senha, { matricula: id, nascimento: await lerNascimento(pool, id) })) return { ok: true, criarSenha: "FRACA" };
     await gravarSenha(pool, id, senha);
     return { ok: true, migrada: true };
   }
-  if (pinMembro.formatoPinValido(senha)) {
-    const p = await pinMembro.lerPin(pool, id);
-    const pinVencido = p && p.provisorio && p.expiraEm && new Date(p.expiraEm) < new Date();
-    if (p && !pinVencido && pinMembro.verificarPin(senha, id, p.pinHash)) {
-      await pinMembro.limparTentativas(pool, id, CANAL);
-      return { ok: true, criarSenha: "PIN" };
-    }
+  if (pinAntigo && pinMembro.formatoPinValido(senha) && pinMembro.verificarPin(senha, id, pinAntigo.pinHash)) {
+    await pinMembro.limparTentativas(pool, id, CANAL);
+    return { ok: true, criarSenha: "PIN" };
   }
   if (!velhas.length) conferenciaFalsa(senha);
   return errada();

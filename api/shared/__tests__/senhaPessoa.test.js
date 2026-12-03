@@ -162,7 +162,12 @@ describe("conferir: a única conferência da senha", () => {
       quando(/UPDATE t SET\s+Falhas = CASE/, [livre]);
       expect(await senhas.conferir(await poolSimulado(), 20, "7392", { passagem: true })).toMatchObject({ ok: false, motivo: "ERRADA" });
     });
-    test("bloqueada antes de olhar a senha velha e o PIN", async () => {
+    test("sem senha própria, sem senha velha e sem PIN: recusa SEM gastar a tentativa de ninguém", async () => {
+      quando(/UPDATE t SET\s+Falhas = CASE/, [livre]);
+      expect(await senhas.conferir(await poolSimulado(), 20, SENHA, { passagem: true })).toMatchObject({ ok: false, motivo: "ERRADA" });
+      expect(rodou(/AcessoTentativas|UPDATE t SET/)).toHaveLength(0);
+    });
+    test("bloqueada: recusa antes de conferir a senha velha e o PIN", async () => {
       quando(/FROM Lideranca/, [{ SenhaHash: auth.hashSenha(SENHA) }]);
       quando(/UPDATE t SET\s+Falhas = CASE/, [bloqueada]);
       expect(await senhas.conferir(await poolSimulado(), 20, SENHA, { passagem: true })).toMatchObject({ ok: false, motivo: "BLOQUEADA" });

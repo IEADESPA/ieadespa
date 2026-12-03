@@ -11,7 +11,7 @@ export type AbaBlocos = "blocos" | "folhas" | "livro";
 /** os itens do menu (a chave é a tela; o rótulo e o ícone são os do desenho aprovado) */
 export type ChaveMenu =
   | "resumo-tesouraria" | "lancamentos" | "dizimistas" | "blocos" | "saidas" | "fechamento" | "conciliacao" | "fechamentos-area"
-  | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes"
+  | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes" | "saldo-congregacoes" | "saldo-geral"
   | "resumo-planejamento" | "orcamento" | "campanhas" | "obras" | "pdq"
   | "resumo-patrimonio" | "patrimonio" | "imoveis" | "frota" | "cessoes" | "receitas-acessorias"
   | "resumo-repasses" | "prebenda" | "caixa" | "repasses" | "repasses-area" | "rateio"
@@ -24,6 +24,7 @@ export interface GrupoMenu { readonly nome: string; readonly icone: string; read
 const T: readonly Nivel[] = ["geral", "area", "local"];   // todos os níveis
 const GA: readonly Nivel[] = ["geral", "area"];
 const G: readonly Nivel[] = ["geral"];
+const L: readonly Nivel[] = ["local"];
 const it = (chave: ChaveMenu, rotulo: string, icone: string, niveis: readonly Nivel[] = T): ItemMenu => ({ chave, rotulo, icone, niveis });
 
 /** o menu aprovado (rodada 17, r17-blocos op. 1): o que cada nível enxerga está em `niveis` (a Geral vê tudo) */
@@ -35,7 +36,9 @@ export const MENU: readonly GrupoMenu[] = [
   ] },
   { nome: "Contas e bancos", icone: "banco", itens: [
     it("resumo-contas", "Resumo de contas", "grafico"), it("contas-receber", "Contas a receber", "calendario"), it("investimentos", "Investimentos", "grafico", G),
-    it("seguros", "Seguros", "pasta", G), it("obrigacoes", "Obrigações", "pasta")
+    it("seguros", "Seguros", "pasta", G), it("obrigacoes", "Obrigações", "pasta"),
+    // a parte 7 (r26-saldo-congregacoes): a Geral e a área veem cada congregação; a congregação, o que ela tem na Geral
+    it("saldo-congregacoes", "Saldo das congregações", "pasta", GA), it("saldo-geral", "Saldo na Geral", "pasta", L)
   ] },
   { nome: "Planejamento", icone: "alvo", itens: [
     it("resumo-planejamento", "Resumo do planejamento", "grafico"), it("orcamento", "Orçamento", "pasta"), it("campanhas", "Campanhas", "pasta"),
@@ -76,11 +79,13 @@ export type Rota =
   | { readonly tela: "caixa" }
   | { readonly tela: "repasses" }
   | { readonly tela: "repasses-area" }
+  | { readonly tela: "saldo-congregacoes" }
+  | { readonly tela: "saldo-geral" }
   | { readonly tela: "obra"; readonly item: ChaveMenu };
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
-const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area"]);
+const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -91,6 +96,8 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "caixa") return { tela: "caixa" };
   if (o.tela === "repasses") return { tela: "repasses" };
   if (o.tela === "repasses-area") return { tela: "repasses-area" };
+  if (o.tela === "saldo-congregacoes") return { tela: "saldo-congregacoes" };
+  if (o.tela === "saldo-geral") return { tela: "saldo-geral" };
   if (o.tela === "obra" && typeof o.item === "string" && ITENS.has(o.item) && !CONSTRUIDAS.has(o.item as ChaveMenu)) return { tela: "obra", item: o.item as ChaveMenu };
   return null;
 }
@@ -111,7 +118,8 @@ export function ir(r: Rota): void {
 export function irItem(chave: ChaveMenu): void {
   ir(chave === "blocos" ? { tela: "blocos", aba: "blocos" } : chave === "lancamentos" ? { tela: "lancamentos" } : chave === "caixa" ? { tela: "caixa" }
     : chave === "repasses" ? { tela: "repasses" }
-    : chave === "repasses-area" ? { tela: "repasses-area" } : { tela: "obra", item: chave });
+    : chave === "repasses-area" ? { tela: "repasses-area" }
+    : chave === "saldo-congregacoes" ? { tela: "saldo-congregacoes" } : chave === "saldo-geral" ? { tela: "saldo-geral" } : { tela: "obra", item: chave });
 }
 
 /** o que a tela de agora pede à barra do alto: o título no celular ("Lançar") e o passo a mais do caminho, com o voltar (a área que abriu a

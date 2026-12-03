@@ -182,7 +182,8 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
 
   console.log("== a área (Central e Vila Nova) ==");
   r = await saldo(area);
-  ok(r.status === 200 && r.body.nivel === "area" && r.body.quantas === "As 2" && r.body.lista.length === 2, "a área: as 2 dela", r.body);
+  ok(r.status === 200 && r.body.nivel === "area" && r.body.quantas === "As 2" && r.body.lista.length === 2
+    && r.body.congregacoes.map((x) => `${x.nome}/${x.area}`).join() === "Central E2E/Área Alfa E2E,Vila Nova E2E/Área Alfa E2E", "a área: as 2 dela (e o seletor)", r.body);
   const vila = r.body.lista.find((x) => x.id === VILA_NOVA), central = r.body.lista.find((x) => x.id === CENTRAL);
   ok(vila && vila.naGeral === -1000 && vila.comEla === 9000 && vila.falta === true && vila.sub === "faltou: cobre com a espécie" && vila.obs === "faltou: cobre com a espécie"
     && vila.ultimo === `${dm(hoje)} · relatório de ${NOMES_MES[Number(anterior.slice(5, 7)) - 1]}: − R$ 120,00`, "Vila Nova: faltou, o último movimento é o relatório", vila);
@@ -207,6 +208,8 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
     { valor: 6000, rotulo: "É das congregações", sub: `${nAtivas === 1 ? "a única" : `as ${nAtivas}`} · a Geral não pode gastar`, tom: "" },
     { valor: 12000, rotulo: "É da Geral", sub: "o que a Geral pode usar", tom: "verde" }]), "os 3 números: R$ 180,00 = R$ 60,00 das congregações + R$ 120,00 da Geral", r.body.numeros);
   ok(r.body.areas.some((x) => x.id === AREA_ALFA && x.quantas >= 2) && r.body.areas.some((x) => x.id === AREA_BETA), "as áreas para trocar", r.body.areas);
+  ok(r.body.congregacoes.length === nAtivas && r.body.congregacoes.some((x) => x.id === BETA && x.nome === "Beta E2E" && x.area === "Área Beta E2E"),
+    "o seletor: todas as congregações, com a área", r.body.congregacoes.slice(0, 3));
   r = await saldo(geral, { area: AREA_BETA });
   const beta = r.body.lista.find((x) => x.id === BETA);
   ok(beta && beta.naGeral === 0 && beta.comEla === 4000 && beta.sub === "nenhum movimento" && beta.obs === "relatório atrasado em aberto" && beta.ultimo === "—",
@@ -370,7 +373,7 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(cg.linhas.length === 4 && ult.tipo === "abertura" && ult.dia === "01/01" && ult.titulo === "Saldo de abertura" && ult.detalhe === "conferido pelo Conselho Fiscal"
     && ult.valor === 245000 && cg.naGeral === 244000, "a linha do saldo de abertura (01/01/2027) e o saldo: R$ 2.440,00", cg.linhas);
   ok(cg.abertura && cg.abertura.situacao === "VALE" && cg.abertura.valor === 245000 && cg.abertura.arquivo === "planilha-2026-vila-nova.pdf" && cg.abertura.confirmacoes === 2
-    && cg.abertura.lancadoEm === hoje && cg.abertura.valeEm === hoje, "o cartão do saldo de abertura", cg.abertura);
+    && cg.abertura.lancadoEm === hoje && cg.abertura.valeEm === hoje && cg.abertura.etiqueta === "Vale" && cg.abertura.tom === "verde", "o cartão do saldo de abertura", cg.abertura);
   ok((await saldo(area, { congregacao: CENTRAL })).body.congregacao.linhas.every((x) => x.tipo !== "abertura"), "a Central (ainda no Conselho Fiscal): sem a linha");
 
   console.log("== as corridas ==");

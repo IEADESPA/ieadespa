@@ -1,4 +1,5 @@
 // Os tipos do módulo Financeiro (as respostas de /api/financeiro/...). O servidor confere tudo; estes tipos só dizem o que a tela lê.
+import type { CongregacaoDoSeletor } from "../comum/tipos";
 
 /** a situação que a tela mostra (shared/finBlocos.js, situacaoDoBloco): "na-geral" só a Tesouraria Geral vê */
 export type SituacaoBloco = "na-geral" | "esperando" | "em-uso" | "fechado";
@@ -519,3 +520,82 @@ export interface PainelCaixa {
   readonly contas: ContasCaixa;
   readonly livro: readonly LinhaCaixa[];
 }
+
+// ---- o saldo de cada congregação na Geral (parte 7; r26-saldo-congregacoes e o saldo de abertura do r27) ----
+
+export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "relatorio";
+/** uma linha do extrato sem mês: o dia ("02 a 08/01"), o que aconteceu e o saldo depois dela (centavos) */
+export interface LinhaExtrato {
+  readonly tipo: TipoLinhaExtrato;
+  readonly de: string;
+  readonly ate: string;
+  readonly dia: string;
+  readonly titulo: string;
+  /** a linha de baixo da Geral e da área ("recibo 2027-0007") */
+  readonly detalhe: string;
+  /** a da congregação ("Rute Santos · recibo 2027-0007") */
+  readonly detalheLocal: string;
+  readonly valor: number;
+  readonly saldo: number;
+}
+/** uma congregação na lista: o que é dela na Geral, a espécie com ela, a linha de baixo, o último movimento e a observação */
+export interface ItemSaldo {
+  readonly id: number;
+  readonly nome: string;
+  readonly naGeral: number;
+  readonly comEla: number;
+  readonly sub: string;
+  readonly falta: boolean;
+  readonly ultimo: string;
+  readonly obs: string;
+  readonly ultimoDia: string;
+}
+export interface NumeroSaldo { readonly valor: number; readonly rotulo: string; readonly sub: string; readonly tom: "" | "verde" | "verm" }
+export type SituacaoAbertura = "CONSELHO" | "VALE" | "DEVOLVIDO";
+export type TomAbertura = "verde" | "ouro" | "verm" | "cinza";
+/** o saldo de abertura de um centro de custo (o cartão da congregação; a lista da Geral) */
+export interface SaldoAbertura {
+  readonly situacao: SituacaoAbertura;
+  readonly valor: number;
+  readonly arquivo: string;
+  readonly confirmacoes: number;
+  readonly lancadoEm: string;
+  readonly valeEm: string | null;
+  readonly devolvidoEm: string | null;
+  readonly motivo: string | null;
+  readonly etiqueta: string;
+  readonly tom: TomAbertura;
+  readonly detalhe: string;
+}
+/** o extrato de uma congregação */
+export interface ExtratoCongregacao {
+  readonly id: number;
+  readonly nome: string;
+  readonly area: string | null;
+  readonly naGeral: number;
+  readonly comEla: number;
+  readonly linhas: readonly LinhaExtrato[];
+  readonly abertura: SaldoAbertura | null;
+}
+/** a Geral: os números da Igreja toda, as áreas e a lista da área escolhida */
+export interface SaldosGeral {
+  readonly nivel: "geral";
+  readonly hoje: string;
+  readonly numeros: readonly NumeroSaldo[];
+  readonly areas: readonly { readonly id: number; readonly nome: string; readonly quantas: number }[];
+  readonly area: number | null;
+  readonly lista: readonly ItemSaldo[];
+  readonly congregacoes: readonly CongregacaoDoSeletor[];
+}
+/** a área: as congregações dela */
+export interface SaldosArea {
+  readonly nivel: "area";
+  readonly hoje: string;
+  readonly quantas: string;
+  readonly numeros: readonly NumeroSaldo[];
+  readonly lista: readonly ItemSaldo[];
+  readonly congregacoes: readonly CongregacaoDoSeletor[];
+}
+/** a congregação: o extrato dela */
+export interface SaldosLocal { readonly nivel: "local"; readonly hoje: string; readonly congregacao: ExtratoCongregacao }
+export type PainelSaldos = SaldosGeral | SaldosArea | SaldosLocal;

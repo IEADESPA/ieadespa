@@ -72,6 +72,9 @@ async function congregacoes(pool, usuario) {
   return r.recordset.map((x) => ({ id: Number(x.CongregacaoId), nome: x.Nome, areaId: x.AreaId === null ? 0 : Number(x.AreaId), area: x.Area || "Sem área" }));
 }
 
+/** a congregação no seletor "Vendo · Trocar" (a peça comum: o nome e a área) */
+const paraOSeletor = (x) => ({ id: x.id, nome: x.nome, area: x.area });
+
 /** a lista com o saldo de cada uma (o extrato inteiro, para o último movimento), o movimento mais novo primeiro */
 async function itens(pool, lista) {
   const mapa = await livros(pool, lista.map((x) => x.id));
@@ -109,14 +112,16 @@ async function painelGeral(pool, usuario, areaPedida) {
   }
   const area = areas.find((a) => a.id === areaPedida) || areas[0] || null;
   const lista = area ? await itens(pool, todas.filter((x) => x.areaId === area.id)) : [];
-  return { sucesso: true, nivel: "geral", hoje: hojeBrasilia(), numeros: await numerosDaGeral(pool), areas, area: area ? area.id : null, lista };
+  return { sucesso: true, nivel: "geral", hoje: hojeBrasilia(), numeros: await numerosDaGeral(pool), areas, area: area ? area.id : null, lista,
+    congregacoes: todas.map(paraOSeletor) };
 }
 
 /** a área: as congregações dela, com o último movimento e a observação, e os 3 números */
 async function painelArea(pool, lista) {
   const linhas = await itens(pool, lista);
   const quantas = lista.length === 1 ? "A única" : `As ${lista.length}`;
-  return { sucesso: true, nivel: "area", hoje: hojeBrasilia(), quantas, numeros: regra.numerosDaArea(linhas, quantas), lista: linhas };
+  return { sucesso: true, nivel: "area", hoje: hojeBrasilia(), quantas, numeros: regra.numerosDaArea(linhas, quantas), lista: linhas,
+    congregacoes: lista.map(paraOSeletor) };
 }
 
 /** o saldo de abertura de uma congregação (o cartão da tela dela): o que vale ou espera; senão o último devolvido; null se nunca foi lançado */
@@ -128,9 +133,10 @@ async function aberturaDaCongregacao(pool, congregacaoId) {
     WHERE cc.Tipo = 'CONGREGACAO' AND cc.CongregacaoId = @c
     ORDER BY CASE WHEN s.Situacao = N'DEVOLVIDO' THEN 1 ELSE 0 END, s.SaldoAberturaId DESC`)).recordset[0];
   if (!x) return null;
-  return { situacao: x.Situacao, valor: c(x.Valor), arquivo: x.ComprovanteArquivo, confirmacoes: Number(x.Confirmacoes) || 0,
+  const s = { situacao: x.Situacao, valor: c(x.Valor), arquivo: x.ComprovanteArquivo, confirmacoes: Number(x.Confirmacoes) || 0,
     lancadoEm: abertura.diaEHora(x.LancadoEm).dia, valeEm: x.ValeEm ? abertura.diaEHora(x.ValeEm).dia : null,
     devolvidoEm: x.DevolvidoEm ? abertura.diaEHora(x.DevolvidoEm).dia : null, motivo: x.Motivo || null };
+  return { ...s, ...abertura.situacaoTexto(s) };
 }
 
 /** o extrato de uma congregação (já conferida no escopo pela rota): as linhas, o que é dela na Geral, a espécie com ela e o saldo de abertura */

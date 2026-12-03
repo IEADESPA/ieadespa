@@ -10,6 +10,7 @@
   import Lancamentos from "./telas/Lancamentos.svelte";
   import Repasses from "./telas/Repasses.svelte";
   import Caixa from "./telas/Caixa.svelte";
+  import Saldos from "./telas/Saldos.svelte";
 
   const rotuloAgora = $derived(itemDe(itemDoMenu(nav.rota))?.rotulo ?? "Finanças");
 
@@ -34,6 +35,8 @@
       <Caixa celular={tela.celular} />
     {:else if nav.rota.tela === "repasses" || nav.rota.tela === "repasses-area"}
       <Repasses celular={tela.celular} vista={nav.rota.tela} />
+    {:else if nav.rota.tela === "saldo-congregacoes" || nav.rota.tela === "saldo-geral"}
+      <Saldos celular={tela.celular} />
     {:else}
       <div class="pilha">
         {#if !tela.celular}<h1 class="tit">{rotuloAgora}</h1>{/if}

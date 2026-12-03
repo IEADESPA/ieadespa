@@ -1,0 +1,241 @@
+// prova-saldos.js — a prova do saldo de cada congregação na Geral (parte 7: r26-saldo-congregacoes op. 1; a tela da congregação é a do
+// r27-saldos-abertura, com o saldo de abertura como a 1ª linha e o cartão dele) no Edge sem tela, com a CSP final. Chamada pelo navegador.js
+// (SO=saldos), que passa as ferramentas. Os dados são de mentira (dados-saldos.js, a regra de verdade do servidor): quinta, 03/12/2026, 10h40,
+// a Área 2 com 12 congregações; e terça, 12/01/2027, 11h00, Vila Nova com o saldo de abertura que vale.
+// Prova o que a tela mostra em cada nível, no notebook e no celular, o que ela pede ao servidor, e que o nome com HTML fica texto.
+"use strict";
+const { AGORA_SALDOS } = require("./dados-saldos.js");
+
+module.exports = async function provarSaldos(f) {
+  const { abrir, fechar, ok, calmo, pedidos, esperarPedido, textoTela } = f;
+  const P = "/api/financeiro/saldo-congregacoes";
+  const R26 = { saldos: "r26", agora: AGORA_SALDOS.r26 };
+  const R27 = { saldos: "r27", agora: AGORA_SALDOS.r27 };
+
+  async function abrirGrupo(page) {
+    await page.evaluate(() => {
+      const g = [...document.querySelectorAll("button.cab[aria-expanded]")].find((x) => x.textContent.includes("Contas e bancos"));
+      if (g && g.getAttribute("aria-expanded") === "false") g.click();
+    });
+    await calmo(page);
+  }
+  async function irMenu(s, rotulo) {
+    const antes = pedidos(s.api, P).length;
+    await abrirGrupo(s.page);
+    await s.page.evaluate((r) => { const b = [...document.querySelectorAll("button, a")].find((x) => x.textContent.replace(/\s+/g, " ").trim() === r); if (b) b.click(); }, rotulo);
+    await calmo(s.page);
+    await esperarPedido(s.api, P, "GET", antes);
+    await calmo(s.page);
+  }
+  const temItem = (page, rotulo) => page.evaluate((r) => [...document.querySelectorAll("button, a")].some((x) => x.textContent.replace(/\s+/g, " ").trim() === r), rotulo);
+  const buscas = (s) => pedidos(s.api, P).map((p) => p.busca);
+  // as linhas da lista (a Geral no notebook): o nome, se está escolhida
+  const linhasLista = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .lista .linha")].map((b) => ({
+    nome: b.querySelector(".t").textContent.trim(), sel: b.getAttribute("aria-current") === "true" })));
+  const destaques = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .fila.rel, #financeiroRaiz .fila.abr, #financeiroRaiz .lc-ex.rel, #financeiroRaiz .lc-ex.abr")]
+    .map((x) => `${x.classList.contains("rel") ? "rel" : "abr"}: ${x.innerText.replace(/\s+/g, " ").trim()}`));
+  const extratoDireita = (page) => page.evaluate(() => { const e = document.querySelector("#financeiroRaiz .extrato"); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; });
+  const trilha = (page) => page.evaluate(() => (document.getElementById("trilhaCasca") || {}).textContent || "");
+  async function clicarLinha(s, nome, seletor) {
+    const antes = pedidos(s.api, P).length;
+    await s.page.evaluate((n, sel) => { const b = [...document.querySelectorAll(`#financeiroRaiz ${sel}`)].find((x) => x.querySelector(".t")?.textContent.trim() === n); if (b) b.click(); }, nome, seletor);
+    const r = await esperarPedido(s.api, P, "GET", antes);
+    await calmo(s.page);
+    return r;
+  }
+  async function procurarNoSeletor(s, termo) {
+    await s.page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button.troca"); if (b) b.click(); });
+    await calmo(s.page);
+    await s.page.keyboard.type(termo);
+    await calmo(s.page);
+    await s.page.keyboard.press("Enter");
+    await calmo(s.page);
+  }
+  const esperarBuscas = async (s, n) => { const fim = Date.now() + 3000; while (Date.now() < fim && pedidos(s.api, P).length < n) await new Promise((r) => setTimeout(r, 50)); await calmo(s.page); };
+
+  // ================= a Tesouraria Geral, notebook =================
+  let s = await abrir("geral", "notebook", R26);
+  await abrirGrupo(s.page);
+  ok((await temItem(s.page, "Saldo das congregações")) && !(await temItem(s.page, "Saldo na Geral")), "geral: \"Saldo das congregações\" em Contas e bancos (o \"Saldo na Geral\" é da congregação)");
+  await irMenu(s, "Saldo das congregações");
+  await esperarBuscas(s, 2);
+  ok(JSON.stringify(buscas(s)) === JSON.stringify([{}, { congregacao: "12" }]), "geral: lê a área de partida e o extrato da 1ª da lista (Vila Nova)", buscas(s));
+  let t = await textoTela(s.page);
+  ok(t.includes("Quanto cada congregação tem na Geral como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40"), "geral: o título e a linha de baixo (o dia e a hora)", t.slice(0, 200));
+  ok(/Vendo Área 2 Trocar/.test(t), "geral: o seletor \"Vendo · Área 2 · Trocar\"", t.slice(0, 260));
+  ok(t.includes("Conta geral e caixa R$ 186.540,00 a conta na Cora e o caixa da Geral É das congregações R$ 112.870,00 as 48 · a Geral não pode gastar É da Geral R$ 73.670,00 o que a Geral pode usar"),
+    "geral: os 3 números da Igreja toda", t.slice(0, 500));
+  let ls = await linhasLista(s.page);
+  ok(ls.map((x) => x.nome).join("|") === "Vila Nova|Bela Vista|Boa Esperança|Jardim das Oliveiras|Cidade Jardim|Monte Sião" && ls[0].sel,
+    "geral: 6 à vista, o movimento mais novo primeiro, Vila Nova escolhida", ls);
+  ok(t.includes("Bela Vista faltou: cobre com a espécie − R$ 320,00 R$ 380,00") && t.includes("Cidade Jardim relatório em 30/11 R$ 5.340,00 R$ 0,00"),
+    "geral: a linha de cada uma (o que falta em vermelho; com ela)", t.slice(300, 1100));
+  ok(t.includes("+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie parada"), "geral: o resto numa linha (o desenho)");
+  ok(t.includes("Como um extrato de banco, sem mês. Entra o Pix na conta geral e a espécie entregue."), "geral: a ajuda embaixo da lista");
+  let ex = await extratoDireita(s.page);
+  ok(ex.startsWith("Vila Nova o extrato, sem mês É dela, na Geral R$ 7.228,00 a Geral não pode gastar Com a congregação R$ 410,00 espécie lançada e não entregue O que aconteceu Entrou/saiu Saldo"),
+    "geral: à direita, o extrato de Vila Nova com as duas caixas", ex.slice(0, 300));
+  ok(ex.includes("Pix na conta geral 01 a 09/11 · 11 Pix lançados + 2.300,00 R$ 2.300,00") && ex.includes("Espécie entregue 10/11 · recibo 2026-0412 + 3.400,00 R$ 5.700,00"),
+    "geral: as linhas do extrato (o dia e o que foi embaixo; entrou e o saldo)", ex.slice(250, 700));
+  let d = await destaques(s.page);
+  ok(d.length === 1 && d[0] === "rel: Relatório de novembro 03/12 · saiu só a parte da Geral − 9.162,00 R$ 7.228,00", "geral: o relatório que fechou em destaque, saindo só a parte da Geral", d);
+  // tocar noutra linha troca o lado direito
+  let r = await clicarLinha(s, "Bela Vista", ".lista .linha");
+  ok(r && r.busca.congregacao === "14", "geral: clicar em Bela Vista pede o extrato dela", r && r.busca);
+  ex = await extratoDireita(s.page);
+  ls = await linhasLista(s.page);
+  ok(ex.startsWith("Bela Vista o extrato, sem mês É dela, na Geral − R$ 320,00") && ls.find((x) => x.sel)?.nome === "Bela Vista", "geral: Bela Vista à direita e marcada na lista", ex.slice(0, 120));
+  // o resto: tocar mostra as 12
+  await s.page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button.resto"); if (b) b.click(); });
+  await calmo(s.page);
+  ls = await linhasLista(s.page);
+  ok(ls.length === 12 && !(await textoTela(s.page)).includes("+ 6 congregações"), "geral: tocar no resto mostra as 12", ls.length);
+  // o seletor troca a área (a da congregação escolhida)
+  const n0 = pedidos(s.api, P).length;
+  await procurarNoSeletor(s, "Betel");
+  await esperarBuscas(s, n0 + 2);
+  ok(JSON.stringify(buscas(s).slice(n0)) === JSON.stringify([{ area: "1" }, { congregacao: "2" }]), "geral: escolher Betel no seletor lê a Área 1 e o extrato de Betel", buscas(s).slice(n0));
+  t = await textoTela(s.page);
+  ls = await linhasLista(s.page);
+  ok(/Vendo Área 1 Trocar/.test(t) && ls.length === 3 && ls.find((x) => x.sel)?.nome === "Betel" && (await extratoDireita(s.page)).startsWith("Betel o extrato, sem mês"),
+    "geral: a Área 1, Betel marcada e à direita", { ls, t: t.slice(0, 200) });
+  ok((await extratoDireita(s.page)).includes("Nenhum movimento ainda."), "geral: a congregação sem movimento: o extrato vazio");
+  // ↓ desce UMA (a peça comum tinha a tecla duas vezes: o campo e o painel) e o Enter escolhe uma vez: "Monte" acha Monte Moriá e Monte Sião
+  const n2 = pedidos(s.api, P).length;
+  await s.page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button.troca"); if (b) b.click(); });
+  await calmo(s.page);
+  await s.page.keyboard.type("Monte");
+  await calmo(s.page);
+  await s.page.keyboard.press("ArrowDown");
+  await calmo(s.page);
+  const marcada = await s.page.evaluate(() => { const k = document.querySelector("#financeiroRaiz .painel button.cong kbd"); return k ? k.closest("button").querySelector(".nome").textContent.trim() : null; });
+  ok(marcada && marcada.startsWith("Monte Sião"), "geral: no seletor, ↓ desce uma (de Monte Moriá para Monte Sião)", marcada);
+  await s.page.keyboard.press("Enter");
+  await esperarBuscas(s, n2 + 2);
+  ok(JSON.stringify(buscas(s).slice(n2)) === JSON.stringify([{ area: "2" }, { congregacao: "16" }]), "geral: o Enter escolhe uma vez (a Área 2 e Monte Sião)", buscas(s).slice(n2));
+  await fechar(s, "saldo geral (notebook)");
+
+  // ---- o nome com HTML (a tela escapa) ----
+  s = await abrir("geral", "notebook", { ...R26, ataque: true });
+  await irMenu(s, "Saldo das congregações");
+  t = await textoTela(s.page);
+  ok(t.includes('Bela <img src=x onerror="__xss(1)">'), "geral: o nome com HTML aparece como texto", t.slice(300, 900));
+  await fechar(s, "saldo geral com HTML no nome (notebook)");
+
+  // ---- a falha do servidor: o aviso e tentar de novo ----
+  s = await abrir("geral", "notebook", { ...R26, saldosFalha: true });
+  await irMenu(s, "Saldo das congregações");
+  t = await textoTela(s.page);
+  ok(t.includes("Falha simulada."), "geral: a falha do servidor aparece na tela", t.slice(0, 300));
+  await fechar(s, "saldo geral com falha (notebook)");
+
+  // ================= a Tesouraria Geral, celular =================
+  s = await abrir("geral", "celular", R26);
+  await irMenu(s, "Saldo das congregações");
+  t = await textoTela(s.page);
+  ok(t.startsWith("Das congregações R$ 112.870,00 a Geral não gasta Da Geral R$ 73.670,00 pode usar Vendo Área 2 Trocar Vila Nova com ela 410,00 R$ 7.228,00"),
+    "celular: as 2 caixas, o seletor e a lista", t.slice(0, 260));
+  ok(t.includes("Bela Vista faltou: cobre com a espécie − R$ 320,00") && t.includes("Cidade Jardim com ela 0,00 R$ 5.340,00") && !(await extratoDireita(s.page)),
+    "celular: com ela e o que falta; sem o extrato ao lado", t.slice(0, 700));
+  ok(JSON.stringify(buscas(s)) === JSON.stringify([{}]), "celular: lê só a lista (o extrato, ao tocar)", buscas(s));
+  ok((await s.page.evaluate(() => document.body.innerText)).includes("Saldo das congregações"), "celular: \"Saldo das congregações\" na barra do alto");
+  r = await clicarLinha(s, "Vila Nova", ".lista-cel .lc");
+  ok(r && r.busca.congregacao === "12", "celular: tocar em Vila Nova abre o extrato dela", r && r.busca);
+  t = await textoTela(s.page);
+  ok(t.startsWith("É dela, na Geral R$ 7.228,00 a Geral não gasta Com a congregação R$ 410,00 espécie não entregue Vila Nova · o extrato Pix na conta geral 01 a 09/11 · 11 Pix lançados + 2.300,00"),
+    "celular: o extrato de Vila Nova (as caixas curtas e a lista)", t.slice(0, 300));
+  const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
+  ok(voltar, "celular: a seta de voltar aparece na barra");
+  await s.page.evaluate(() => document.getElementById("btnVoltarCelular").click());
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(t.startsWith("Das congregações R$ 112.870,00"), "celular: voltar mostra a lista de novo", t.slice(0, 120));
+  await fechar(s, "saldo geral (celular)");
+
+  // ================= a área, notebook =================
+  s = await abrir("area", "notebook", R26);
+  await abrirGrupo(s.page);
+  ok((await temItem(s.page, "Saldo das congregações")) && !(await temItem(s.page, "Saldo na Geral")), "área: \"Saldo das congregações\" no menu");
+  await irMenu(s, "Saldo das congregações");
+  ok(JSON.stringify(buscas(s)) === JSON.stringify([{}]), "área: lê sem dizer a área (o servidor sabe)", buscas(s));
+  t = await textoTela(s.page);
+  ok(t.includes("Quanto cada congregação tem na Geral Área 2 · como um extrato, sem mês · quinta, 03/12/2026") && /Vendo As 12 da Área 2 Trocar/.test(t),
+    "área: o título, a área na linha de baixo e \"As 12 da Área 2\"", t.slice(0, 260));
+  ok(t.includes("É das 12, na Geral R$ 39.590,00 o que cada uma tem lá Com as congregações R$ 2.700,00 espécie lançada e não entregue Falta cobrir − R$ 320,00 Bela Vista · cobre com a espécie"),
+    "área: os 3 números", t.slice(0, 600));
+  ok(t.includes("Congregação Na Geral Com ela Último movimento Observação Vila Nova R$ 7.228,00 R$ 410,00 03/12 · relatório de novembro: − R$ 9.162,00 —"),
+    "área: a tabela com o último movimento", t.slice(300, 900));
+  ok(t.includes("Boa Esperança R$ 7.980,00 R$ 640,00 01/12 · Pix: + R$ 850,00 relatório atrasado em aberto")
+    && t.includes("Bela Vista − R$ 320,00 R$ 380,00 02/12 · relatório de novembro: − R$ 4.860,00 faltou: cobre com a espécie"), "área: a observação (atrasado; faltou)", t.slice(300, 1300));
+  ok(t.includes("+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie parada"), "área: o resto numa linha");
+  const n1 = pedidos(s.api, P).length;
+  await procurarNoSeletor(s, "Bela");
+  await esperarBuscas(s, n1 + 1);
+  ok(JSON.stringify(buscas(s).slice(n1)) === JSON.stringify([{ congregacao: "14" }]), "área: escolher Bela Vista no seletor lê o extrato dela", buscas(s).slice(n1));
+  t = await textoTela(s.page);
+  ok(t.includes("Quanto Bela Vista tem na Geral como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40") && t.includes("O extrato de Bela Vista na Geral sem mês")
+    && t.includes("Como um extrato de banco, sem mês. Entra o Pix") && !t.includes("O saldo de abertura de Bela Vista"),
+    "área: a tela de Bela Vista antes do saldo de abertura (o r26: sem mês e a ajuda; sem o cartão)", t.slice(0, 500));
+  ok((await trilha(s.page)).includes("Bela Vista"), "área: o caminho no alto com Bela Vista", await trilha(s.page));
+  await s.page.evaluate(() => { const b = [...document.querySelectorAll("#trilhaCasca button")].find((x) => x.textContent.trim() === "Saldo das congregações"); if (b) b.click(); });
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(t.includes("Congregação Na Geral Com ela Último movimento Observação"), "área: o caminho volta para a tabela", t.slice(0, 300));
+  await fechar(s, "saldo área (notebook)");
+
+  // ================= a área, celular =================
+  s = await abrir("area", "celular", R26);
+  await irMenu(s, "Saldo das congregações");
+  t = await textoTela(s.page);
+  ok(t.startsWith("Vendo As 12 da Área 2 Trocar Como um extrato, sem mês. Relatório fechado: sai só a parte da Geral; o resto é da congregação. Vila Nova com ela 410,00 R$ 7.228,00"),
+    "área celular: o seletor, a ajuda curta e a lista", t.slice(0, 300));
+  r = await clicarLinha(s, "Boa Esperança", ".lista-cel .lc");
+  t = await textoTela(s.page);
+  ok(r && r.busca.congregacao === "17" && t.includes("Boa Esperança · o extrato"), "área celular: tocar abre o extrato", t.slice(0, 300));
+  await fechar(s, "saldo área (celular)");
+
+  // ================= a congregação (o r27: janeiro de 2027, com o saldo de abertura) =================
+  s = await abrir("local", "notebook", R27);
+  await abrirGrupo(s.page);
+  ok((await temItem(s.page, "Saldo na Geral")) && !(await temItem(s.page, "Saldo das congregações")), "local: \"Saldo na Geral\" no menu (o r27)");
+  await irMenu(s, "Saldo na Geral");
+  ok(JSON.stringify(buscas(s)) === JSON.stringify([{}]), "local: lê sem dizer qual congregação (o servidor sabe)", buscas(s));
+  t = await textoTela(s.page);
+  ok(t.includes("Quanto Vila Nova tem na Geral o extrato começa no saldo de abertura · terça, 12/01/2027, 11h00") && /A sua congregação Vila Nova/.test(t),
+    "local: o título, a linha de baixo e o cadeado \"A sua congregação\"", t.slice(0, 260));
+  ok(t.includes("O extrato de Vila Nova na Geral começa no saldo de abertura É nosso, na Geral R$ 8.180,00 a Geral não pode gastar Com a congregação R$ 260,00"),
+    "local: as duas caixas (\"É nosso\")", t.slice(0, 500));
+  ok(t.includes("Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura conferido pelo Conselho Fiscal 2.450,00 R$ 2.450,00 02 a 08/01 Pix na conta geral 9 Pix lançados + 2.140,00 R$ 4.590,00")
+    && t.includes("10/01 Espécie entregue Rute Santos · recibo 2027-0007 + 2.980,00 R$ 7.570,00") && t.includes("11 e 12/01 Pix na conta geral 3 Pix lançados + 610,00 R$ 8.180,00"),
+    "local: o extrato com a coluna do dia, o saldo de abertura na 1ª linha", t.slice(300, 1100));
+  d = await destaques(s.page);
+  ok(d.length === 1 && d[0].startsWith("abr: 01/01 Saldo de abertura"), "local: o saldo de abertura em destaque", d);
+  ok(t.includes("O saldo de abertura de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf Conferido pelo Conselho Fiscal 07/01 · 2 de 3 É a 1ª linha do extrato."),
+    "local: o cartão do saldo de abertura", t.slice(-500));
+  await fechar(s, "saldo local (notebook)");
+
+  // a congregação antes do saldo de abertura (o r26: dezembro de 2026)
+  s = await abrir("local", "notebook", R26);
+  await irMenu(s, "Saldo na Geral");
+  t = await textoTela(s.page);
+  ok(t.includes("Quanto Vila Nova tem na Geral como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40")
+    && t.includes("O extrato de Vila Nova na Geral sem mês É nosso, na Geral R$ 7.228,00 a Geral não pode gastar Com a congregação R$ 410,00")
+    && t.includes("03/12 Relatório de novembro fechado: saiu só a parte da Geral − 9.162,00 R$ 7.228,00") && t.endsWith("Se faltar, a congregação cobre com a espécie.")
+    && !t.includes("O saldo de abertura de"), "local r26: o extrato sem mês e a ajuda ao lado (sem o cartão)", t.slice(0, 400));
+  await fechar(s, "saldo local r26 (notebook)");
+
+  s = await abrir("local", "celular", R27);
+  await irMenu(s, "Saldo na Geral");
+  t = await textoTela(s.page);
+  ok(t.startsWith("É nosso, na Geral R$ 8.180,00 a Geral não gasta Com a congregação R$ 260,00 espécie não entregue Vila Nova · o extrato Saldo de abertura 01/01 · conferido pelo Conselho Fiscal 2.450,00"),
+    "local celular: as caixas curtas e o extrato, o saldo de abertura primeiro", t.slice(0, 300));
+  ok(t.includes("Espécie entregue 10/01 · Rute Santos · recibo 2027-0007 + 2.980,00") && t.endsWith("O saldo de abertura é a 1ª linha. Conferido pelo Conselho Fiscal; dali para a frente, o extrato de sempre."),
+    "local celular: quem trouxe a espécie e a ajuda no fim", t.slice(-300));
+  ok((await s.page.evaluate(() => document.body.innerText)).includes("Saldo na Geral"), "local celular: \"Saldo na Geral\" na barra do alto");
+  await fechar(s, "saldo local (celular)");
+
+  // ---- o membro comum não vê o Financeiro ----
+  s = await abrir("membro", "notebook");
+  ok(!(await temItem(s.page, "Saldo das congregações")) && !(await temItem(s.page, "Saldo na Geral")) && !pedidos(s.api, P).length, "membro: nem o menu nem o pedido do saldo");
+  await fechar(s, "saldo membro (notebook)");
+};

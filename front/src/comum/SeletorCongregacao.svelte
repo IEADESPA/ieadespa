@@ -124,6 +124,8 @@
   function escolherArea(nome: string): void { termo = ""; todas = false; areaEscolhida = nome; destaque = 0; campo?.focus(); }
 
   function teclas(e: KeyboardEvent): void {
+    // o campo e o painel ouvem a tecla: a do campo sobe ao painel, que não faz de novo (senão o ↓ pula uma e o Enter escolhe duas vezes)
+    if (e.defaultPrevented) return;
     if (e.key === "Escape") { e.preventDefault(); fechar(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();

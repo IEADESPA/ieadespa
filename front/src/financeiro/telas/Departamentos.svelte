@@ -503,7 +503,7 @@
   .verm-b { border-color: #B91C1C; color: #B91C1C; }
   :global(html[data-tema="escuro"]) .verm-b { border-color: #FCA5A5; color: #FCA5A5; }
   .botoes { display: flex; gap: 8px; flex-wrap: wrap; }
-  .botoes .contorno { flex: 1; }
+  .botoes .contorno { flex: 1 1 auto; white-space: nowrap; }
   .esta { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--sv-fundo); }
   .volta { font-size: 13px; font-weight: 700; color: var(--sv-titulo); }
   .erro { font-size: 13px; color: #B91C1C; }

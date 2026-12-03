@@ -199,6 +199,9 @@ module.exports = async function provarDepartamentos(f) {
   ok(ca.startsWith("Estornar União de Mocidade aluguel do ônibus do congresso 12/01 · saída · com o comprovante − 4.000,00 Volta ao livro: + 4.000,00 O motivo*")
     && ca.includes("Estornar com o motivo Cancelar Nada se apaga: a linha fica, riscada, e o estorno entra hoje, com o motivo, na trilha."), "geral: estornar abre o cartão do motivo, com o que o estorno faz", ca);
   ok(await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .fila.sel")].length === 1), "geral: a linha que vai ser estornada fica marcada no livro");
+  const quebrados = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .botoes button")]
+    .filter((b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getClientRects().length > 1 || r.getBoundingClientRect().height > 24; }).map((b) => b.textContent.trim()));
+  ok(!quebrados.length, "geral: os botões do cartão do motivo cabem numa linha (\"Estornar com o motivo\" inteiro)", quebrados);
   await clicarTexto(s.page, "Estornar com o motivo");
   ok((await erroNaTela(s.page)) === "Diga o motivo do estorno." && !posts(s, "estornar").length, "geral: estornar sem o motivo: a recusa na tela e nada ao servidor");
   await s.page.type("#financeiroRaiz textarea", "O ônibus foi pago pela Missões.");

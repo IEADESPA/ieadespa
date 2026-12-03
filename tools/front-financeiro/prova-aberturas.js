@@ -389,6 +389,26 @@ module.exports = async function provarAberturas(f) {
     "grupo conselho: depois do voto, 1 de 3 no grupo inteiro e \"Você já conferiu este grupo.\"", ca.slice(-200));
   await fechar(s, "aberturas grupo conselho (notebook)");
 
+  // o Conselho Fiscal no celular: o cartão do próximo que espera o voto; confirmados os 2 de antes, o grupo vem como UM cartão, sem rolar para o lado
+  s = await abrir("conselho", "celular", { agora: AGORA_ABERTURAS.conselho, grupo: true });
+  await esperarPedido(s.api, P, "GET", 0);
+  await calmo(s.page);
+  for (const nome of ["Convenção", "Vila Nova"]) {
+    ca = await cartao(s.page);
+    ok(ca.startsWith(nome), `grupo conselho celular: o cartão de ${nome} vem antes do grupo`, ca.slice(0, 60));
+    n0 = pedidos(s.api, P).length;
+    const v0 = pedidos(s.api, `${P}/votar`, "POST").length;
+    await clicarTexto(s.page, "Confere: confirmo");
+    await esperarPedido(s.api, `${P}/votar`, "POST", v0);
+    await esperarPedido(s.api, P, "GET", n0);
+    await calmo(s.page);
+  }
+  ca = await cartao(s.page);
+  ok(ca.startsWith("Os departamentos e as secretarias 0 de 3 · vale com 2 A soma dos 8 em 31/12/2026 R$ 21.550,50") && ca.includes("Ministério de Família R$ 0,00")
+    && ca.endsWith("Confere: confirmo Não confere: devolver"), "grupo conselho celular: depois dos 2 de antes, o grupo num cartão só, com os 8", ca.slice(0, 160));
+  await okSemCorte(s.page, "grupo conselho celular");
+  await fechar(s, "aberturas grupo conselho (celular)");
+
   // ---- o nome e o arquivo com HTML (a tela escapa) ----
   s = await abrir("area", "notebook", { agora: AGORA_ABERTURAS.area, ataque: true });
   await irMenu(s);

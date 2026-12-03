@@ -7,7 +7,7 @@
 // viaja por HTTPS (Secure), nunca vai num pedido que nasce em outro site (SameSite=Strict) e só vai para /api/auth. Ele leva o id da sessão (a mesma linha de
 // SessoesAtivas) e um segredo de 32 bytes; no banco fica só o SHA-256 do segredo. A rota auth/renovar troca o cookie por um token novo de 12 h (com a pessoa
 // relida do banco: cargo, suspensão, saída do rol) e por um segredo NOVO (rotação): o anterior ainda vale 1 minuto (duas abas abertas juntas); usado depois
-// disso, é cópia — o aparelho e a sessão são encerrados. 30 dias sem uso, o aparelho é esquecido.
+// disso (ou um segredo mais velho), é cópia — o aparelho e a sessão são encerrados, com a trilha. 30 dias sem uso, o aparelho é esquecido.
 //
 // Encerrar a sessão (sair, "Minhas sessões", troca de senha, cargo alterado, saída do rol: auth.encerrarSessao / revogarSessoesDoMembro) encerra o aparelho
 // junto, porque a linha é a mesma.
@@ -62,7 +62,8 @@ async function lembrar(pool, sid, { comChave = false } = {}) {
 }
 
 // Confere o cookie. Devolve { ok: true, membroId, sid, cookie, comChave } (cookie = o Set-Cookie do segredo novo, ou null quando não troca), { ok: false } ou
-// { ok: false, roubo: true, membroId } (o segredo anterior usado depois do minuto: o aparelho e a sessão foram encerrados).
+// { ok: false, roubo: true, membroId, segredo: "ANTERIOR" | "DESCONHECIDO" } (o segredo anterior depois do minuto, ou um que a sessão não tem mais: o cookie
+// foi copiado; o aparelho e a sessão foram encerrados).
 async function renovar(pool, lido) {
   if (!lido || !lido.sid || !lido.segredo) return { ok: false };
   const l = (await pool.request().input("sid", sql.UniqueIdentifier, lido.sid).query(`
@@ -86,14 +87,16 @@ async function renovar(pool, lido) {
     return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: (u.recordset || []).length ? cookieDoAparelho(lido.sid, novo) : null, comChave };
   }
   const anterior = comoBuffer(l.AparelhoAnteriorHash);
-  if (anterior && iguais(h, anterior)) {
-    if (l.AparelhoAnteriorAte && new Date(l.AparelhoAnteriorAte) > new Date()) return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: null, comChave };
-    await pool.request().input("sid", sql.UniqueIdentifier, lido.sid)
-      .query(`UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME() WHERE SessaoId = @sid AND Encerrada = 0`);
-    auth.marcarRevogadas([lido.sid]);
-    return { ok: false, roubo: true, membroId: l.MembroId };
-  }
-  return { ok: false };
+  const ehAnterior = !!anterior && iguais(h, anterior);
+  if (ehAnterior && l.AparelhoAnteriorAte && new Date(l.AparelhoAnteriorAte) > new Date()) return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: null, comChave };
+  // Um segredo com a forma certa, para esta sessão lembrada e viva, que não é o de hoje nem o anterior dentro do minuto: o cookie foi copiado (quem copiou
+  // renovou e o segredo mudou; o anterior depois do minuto, ou um mais velho, se quem copiou renovou mais de uma vez). O aparelho e a sessão se encerram:
+  // quem copiou perde a sessão, e o dono entra de novo com a senha. (O id sozinho não basta: o cookie precisa ter a forma do segredo, e o id da sessão só o
+  // dono vê.)
+  await pool.request().input("sid", sql.UniqueIdentifier, lido.sid)
+    .query(`UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME() WHERE SessaoId = @sid AND Encerrada = 0`);
+  auth.marcarRevogadas([lido.sid]);
+  return { ok: false, roubo: true, membroId: l.MembroId, segredo: ehAnterior ? "ANTERIOR" : "DESCONHECIDO" };
 }
 
 // "Sair" no aparelho lembrado: encerra a sessão do cookie, mas só com o segredo certo (o id sozinho não derruba a sessão de ninguém).

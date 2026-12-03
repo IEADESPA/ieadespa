@@ -112,14 +112,25 @@ describe("renovar", () => {
   test("o segredo anterior DEPOIS do minuto é cópia (roubo): encerra o aparelho e a sessão", async () => {
     quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linha({ AparelhoHash: sha("B".repeat(43)), AparelhoAnteriorHash: sha(seg), AparelhoAnteriorAte: daqui(-1000) }));
     const r = await aparelho.renovar(await getPool(), { sid: SID, segredo: seg });
-    expect(r).toEqual({ ok: false, roubo: true, membroId: 20 });
+    expect(r).toEqual({ ok: false, roubo: true, membroId: 20, segredo: "ANTERIOR" });
     expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(1);
     expect(auth.sessaoRevogada(SID)).toBe(true);
   });
-  test("segredo que não é nem o atual nem o anterior: recusa sem encerrar (não deixa derrubar a sessão de ninguém)", async () => {
-    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linha());
-    expect(await aparelho.renovar(await getPool(), { sid: SID, segredo: "C".repeat(43) })).toEqual({ ok: false });
-    expect(rodou(/Encerrada = 1/)).toHaveLength(0);
+  test("segredo que esta sessão lembrada nunca teve (quem copiou já renovou duas vezes): também é cópia — encerra o aparelho e a sessão", async () => {
+    // k0 copiado; quem copiou renovou k0 -> k1 -> k2: o atual é k2 e o anterior é k1; o dono volta com k0
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linha({ AparelhoHash: sha("K".repeat(43)), AparelhoAnteriorHash: sha("J".repeat(43)), AparelhoAnteriorAte: daqui(-5000) }));
+    const r = await aparelho.renovar(await getPool(), { sid: SID, segredo: seg });
+    expect(r).toEqual({ ok: false, roubo: true, membroId: 20, segredo: "DESCONHECIDO" });
+    expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(1);
+    expect(auth.sessaoRevogada(SID)).toBe(true);
+  });
+  test("o segredo de outra sessão, ou a sessão que não é lembrada: só recusa (a sessão viva de ninguém cai pelo id)", async () => {
+    for (const l of [linha({ LembrarAte: null }), linha({ Encerrada: true }), []]) {
+      mockRegras = []; mockConsultas = [];
+      quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, l);
+      expect(await aparelho.renovar(await getPool(), { sid: SID, segredo: "C".repeat(43) })).toEqual({ ok: false });
+      expect(rodou(/Encerrada = 1/)).toHaveLength(0);
+    }
   });
   test("encerrada, vencida, não lembrada ou inexistente: não renova", async () => {
     for (const l of [linha({ Encerrada: true }), linha({ LembrarAte: daqui(-1000) }), linha({ LembrarAte: null, AparelhoHash: null }), []]) {

@@ -29,7 +29,7 @@ module.exports = async function (context, req) {
   const pool = await getPool();
   const r = await aparelho.renovar(pool, lido);
   if (!r.ok) {
-    if (r.roubo) await registrarAuditoria({ tabela: "SessoesAtivas", registroId: r.membroId, acao: "APARELHO_LEMBRADO_COPIADO", usuarioId: null, dadosDepois: { sessao: lido.sid } });
+    if (r.roubo) await registrarAuditoria({ tabela: "SessoesAtivas", registroId: r.membroId, acao: "APARELHO_LEMBRADO_COPIADO", usuarioId: null, dadosDepois: { sessao: lido.sid, segredo: r.segredo } });
     naoLembrado();
     return;
   }

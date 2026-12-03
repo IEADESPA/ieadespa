@@ -337,7 +337,15 @@ describe("auth/renovar e o sair", () => {
     const r = await chamar(hRenovar, { cookie });
     expect(r.status).toBe(401);
     expect(setCookie(r)).toMatch(/Max-Age=0/);
-    expect(registrarAuditoria).toHaveBeenCalledWith(expect.objectContaining({ acao: "APARELHO_LEMBRADO_COPIADO", registroId: 20 }));
+    expect(registrarAuditoria).toHaveBeenCalledWith(expect.objectContaining({ acao: "APARELHO_LEMBRADO_COPIADO", registroId: 20, dadosDepois: { sessao: SID, segredo: "ANTERIOR" } }));
+  });
+  test("o cookie copiado e renovado duas vezes por quem copiou: o dono volta com o segredo velho — 401, encerrado e na auditoria", async () => {
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ AparelhoHash: sha("K".repeat(43)), AparelhoAnteriorHash: sha("J".repeat(43)), AparelhoAnteriorAte: new Date(Date.now() + 30000) }));
+    const r = await chamar(hRenovar, { cookie });
+    expect(r.status).toBe(401);
+    expect(setCookie(r)).toMatch(/Max-Age=0/);
+    expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(1);
+    expect(registrarAuditoria).toHaveBeenCalledWith(expect.objectContaining({ acao: "APARELHO_LEMBRADO_COPIADO", registroId: 20, dadosDepois: { sessao: SID, segredo: "DESCONHECIDO" } }));
   });
 
   test("sair: encerra a sessão do token e esquece o aparelho (só com o segredo certo) e apaga o cookie", async () => {

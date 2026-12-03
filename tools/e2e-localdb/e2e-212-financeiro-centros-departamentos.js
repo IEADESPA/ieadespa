@@ -306,6 +306,21 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
       { valor: 0, rotulo: `Entrou em ${nomeMes}`, sub: "nenhuma entrada", tom: "azul" }, { valor: 0, rotulo: `Saiu em ${nomeMes}`, sub: "nenhuma saída", tom: "ouro" }])
     && JSON.stringify(r.body.categorias.map((x) => x.chave)) === JSON.stringify(["OFERTA_CULTO", "MENSALIDADES", "OUTRA"]),
   "o painel: os 8 (sem a inativa), os 3 números e as categorias", r.body);
+  // I1 do portão (03/12/2026): o ambiente é o do NOME DO BANCO (shared/ambiente.js, como o semear-homologacao.js). O LocalDB do roteiro
+  // ("ieadespa_fin") é a PRODUÇÃO: nada de 2026, nem em dezembro (o que é de 2026 está no saldo de abertura). Daqui em diante o roteiro roda como a
+  // HOMOLOGAÇÃO (o banco "homolog"), onde o de 2026 vale até a virada, para ele testar em dezembro.
+  const AMB = require(path.join(API, "shared/ambiente.js"));
+  ok((await AMB.ehHomologacao(await require(path.join(API, "shared/db.js")).getPool())) === false, "o LocalDB do roteiro é a produção (o nome do banco não tem \"homolog\")");
+  if (hoje < ABERTURA) {
+    antes = await retrato();
+    const n0 = guardadas.length;
+    r = await entrada(geral, { centro: UMA, categoria: "OFERTA_CULTO", valor: "300,00" });
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, a entrada de hoje (dezembro de 2026) não vale: 422", r.body);
+    r = await saida(geral, { centro: UMA, valor: "120,00", descricao: "lanche", comprovante: arq(PNG, "nota.png") });
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, a saída de hoje também não: 422", r.body);
+    ok((await retrato()) === antes && guardadas.length === n0, "na produção, nada gravado e nenhuma foto guardada");
+  }
+  AMB.ehHomologacao = async () => true;
   antes = await retrato();
   const recusas = [
     [{ categoria: "OFERTA_CULTO", valor: "300,00" }, "Escolha o departamento ou a secretaria."],
@@ -365,8 +380,10 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(lE1.titulo === "Oferta de culto" && lE1.sub === "culto da mocidade de sábado" && lE1.valor === 30000 && lE1.estornavel === true && !("por" in lE1) && lE1.arquivo === null,
     "a linha da entrada", lE1);
   ok(lS1.titulo === "aluguel do ônibus do congresso" && lS1.sub === "saída · com o comprovante" && lS1.valor === -400000 && lS1.arquivo === "recibo ônibus.png", "a linha da saída", lS1);
-  const porDia = r.body.linhas.map((x) => `${x.dia}#${String(x.id).padStart(9, "0")}`);
-  ok(porDia.join() === [...porDia].sort().join(), "o livro em ordem de dia (e de lançamento)", porDia);
+  const porDia = r.body.linhas.slice(1).map((x) => `${x.dia}#${String(x.id).padStart(9, "0")}`);
+  let corrido = 0;
+  ok(r.body.linhas[0].tipo === "ABERTURA" && porDia.join() === [...porDia].sort().join() && r.body.linhas.every((x) => (corrido += x.valor) === x.saldo) && corrido === r.body.saldo,
+    "o livro começa no saldo de abertura (mesmo com as linhas de 2026 da homologação); depois, em ordem de dia; o saldo corrido fecha", r.body.linhas.map((x) => `${x.dia} ${x.tipo} ${x.saldo}`));
   ok(igual(r, await livro(paulo, { centro: UMA })), "o Conselho Fiscal vê o mesmo livro");
   r = await departamentos(geral);
   const uma = r.body.centros.find((x) => x.id === UMA);

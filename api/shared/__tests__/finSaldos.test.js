@@ -45,6 +45,12 @@ describe("o extrato de uma congregação, sem mês (o r26 e o r27)", () => {
     expect(e.linhas[2]).toMatchObject({ tipo: "relatorio", detalhe: "saiu só a parte da Geral", detalheLocal: "fechado: saiu só a parte da Geral" });
     expect(e.saldo).toBe(c(3770) - c(9162));
   });
+  test("o relatório que fechou provisório (sem as despesas congregacionais, até a parte 8) diz isso no extrato (I5)", () => {
+    const e = s.extrato({ abertura: null, pix: [], entregas: [],
+      relatorios: [{ id: 3, dia: "2026-12-03", mes: "2026-11-01", parteGeral: c(9912), provisorio: true }] });
+    expect(e.linhas[0]).toMatchObject({ tipo: "relatorio", titulo: "Relatório de novembro", detalhe: "parte da Geral, provisória",
+      detalheLocal: "provisório: saiu a parte da Geral", valor: -c(9912) });
+  });
   test("no mesmo dia: o Pix, depois a espécie, depois o relatório (o último repasse entrega e fecha)", () => {
     const e = s.extrato({ abertura: null, pix: [{ dia: "2026-11-30", valor: c(100), n: 1 }],
       entregas: [{ id: 9, dia: "2026-11-30", valor: c(500), recibo: "2026-0009", quem: null }],

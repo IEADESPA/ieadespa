@@ -30,7 +30,7 @@ async function livros(pool, ids) {
       WHERE s.Situacao = N'VALE' AND cc.Tipo = 'CONGREGACAO' AND cc.CongregacaoId IN (SELECT Id FROM @c);
     SELECT l.CongregacaoId, l.Dia, SUM(l.Valor + ISNULL(l.Voluntaria, 0)) AS Valor, COUNT(*) AS N FROM FinLancamentos l
       WHERE l.Forma = N'PIX' AND l.Valor IS NOT NULL AND l.CongregacaoId IN (SELECT Id FROM @c) GROUP BY l.CongregacaoId, l.Dia;
-    SELECT r.RepasseId, r.CongregacaoId, ${DIA_BRASILIA("r.AceitoEm")} AS Dia, r.Entregue, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.ParteGeral
+    SELECT r.RepasseId, r.CongregacaoId, ${DIA_BRASILIA("r.AceitoEm")} AS Dia, r.Entregue, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.ParteGeral, r.FechamentoProvisorio
       FROM FinRepasses r LEFT JOIN MembroReferencia m ON m.MembroId = r.MandadoPor
       WHERE r.Situacao = N'ACEITO' AND r.CongregacaoId IN (SELECT Id FROM @c) AND (r.Entregue > 0 OR r.ParteGeral IS NOT NULL);
     SELECT c.Id AS CongregacaoId,
@@ -50,7 +50,7 @@ async function livros(pool, ids) {
       livro.entregas.push({ id: Number(x.RepasseId), dia: x.Dia, valor: c(x.Entregue), recibo: numeroDoRecibo(x.ReciboAno, x.ReciboNumero), quem: x.Quem || "" });
     }
     if (x.ParteGeral !== null && x.ParteGeral !== undefined) {
-      livro.relatorios.push({ id: Number(x.RepasseId), dia: x.Dia, mes: iso(x.Mes), parteGeral: c(x.ParteGeral) });
+      livro.relatorios.push({ id: Number(x.RepasseId), dia: x.Dia, mes: iso(x.Mes), parteGeral: c(x.ParteGeral), provisorio: x.FechamentoProvisorio === true || x.FechamentoProvisorio === 1 });
     }
   }
   for (const x of resumo) {

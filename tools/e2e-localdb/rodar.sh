@@ -330,7 +330,7 @@ case "$1" in
     # recibo e o livro; prova a idempotência e que os centros de custo nascem uma vez só) e as seguintes; salva "cenario-200" (e2e-200 em diante).
     # O Financeiro roda no LocalDB próprio (E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS=...), para não atropelar quem trabalha no psc7.
     # Desde 01/12/2026 (a main trazida para o ramo): a partir da "cenario-189" com a 300, a 301 e a 302 já aplicadas, como na produção, onde elas
-    # entraram antes; a 200 a 209 vêm por cima (o executor do deploy roda todas, em ordem, a cada vez: o número menor não as pula).
+    # entraram antes; a 200 a 210 vêm por cima (o executor do deploy roda todas, em ordem, a cada vez: o número menor não as pula).
     cd "$AQUI"
     base restaurar cenario-189
     migrar 300
@@ -346,6 +346,7 @@ case "$1" in
     migrar 207 2   # a parte 5 (02/12/2026): o repasse e o recibo do repasse; a folha lançada guarda o repasse (e2e-207)
     migrar 208 2   # a parte 6 (02/12/2026): o caixa único (e2e-208)
     migrar 209 2   # a parte 7 (03/12/2026): os saldos de abertura e o Conselho Fiscal; a tela do repasse lê o saldo do extrato (e2e-209)
+    migrar 210 2   # o portão das partes 3 a 7 (03/12/2026, I5): o fechamento do mês provisório até a parte 8 (e2e-207)
     base salvar cenario-200
     ;;
   preparar-175)

@@ -3,6 +3,27 @@
 // congregacionais R$ 1.250,00, o líquido R$ 15.270,00 e a parte da Geral R$ 9.162,00).
 const r = require("../finRepasses");
 
+describe("até a parte 8 (o cadastro das despesas congregacionais), o fechamento é provisório (I5 do portão de 03/12)", () => {
+  test("o fechamento do mês sai sem as despesas e marcado provisório", () => {
+    expect(r.DESPESAS_NO_FECHAMENTO).toBe(false);
+    expect(r.fechamentoDoMes(1652000)).toEqual({ arrecadado: 1652000, despesas: 0, liquido: 1652000, parteGeral: 991200, provisorio: true });
+  });
+  test("a mensagem do aceite diz que é provisório e que será refeito", () => {
+    expect(r.mensagemDoAceite({ recibo: "2026-0002", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: r.fechamentoDoMes(24000) }))
+      .toBe("Recibo 2026-0002. O relatório de novembro fechou provisório: saiu do saldo de Vila Nova a parte da Geral sobre o arrecadado inteiro, "
+        + "R$ 144,00, porque as despesas congregacionais ainda não entram no sistema. Quando entrarem, este fechamento é refeito.");
+  });
+  test("com as despesas no sistema (a parte 8), a mensagem é a do desenho", () => {
+    expect(r.mensagemDoAceite({ recibo: "2026-0002", mes: "2026-11-01", congregacao: "Vila Nova",
+      fechamento: { ...r.fechamento({ arrecadado: 1652000, despesas: 125000 }), provisorio: false } }))
+      .toBe("Recibo 2026-0002. O relatório de novembro fechou: saiu do saldo de Vila Nova só a parte da Geral, R$ 9.162,00.");
+  });
+  test("não é o último: a espécie só entra no saldo", () => {
+    expect(r.mensagemDoAceite({ recibo: "2026-0001", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: null }))
+      .toBe("Recibo 2026-0001: a espécie entrou no saldo de Vila Nova na Geral.");
+  });
+});
+
 describe("o relatório que fecha no último repasse do mês: sai só a parte da Geral (60% do líquido)", () => {
   test("o exemplo do desenho", () => {
     expect(r.fechamento({ arrecadado: 1652000, despesas: 125000 })).toEqual({ arrecadado: 1652000, despesas: 125000, liquido: 1527000, parteGeral: 916200 });

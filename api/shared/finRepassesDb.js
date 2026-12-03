@@ -82,7 +82,7 @@ const repasseDaLinha = (r) => ({
   recibo: r.ReciboNumero ? regra.numeroDoRecibo(Number(r.ReciboAno), Number(r.ReciboNumero)) : null,
   aceitoPor: r.AceitoPorNome || null, aceitoEm: r.AceitoEm ? new Date(r.AceitoEm).toISOString() : null,
   fechamento: r.ParteGeral === null || r.ParteGeral === undefined ? null
-    : { arrecadado: c(r.Arrecadado), despesas: c(r.Despesas), liquido: c(r.Liquido), parteGeral: c(r.ParteGeral) }
+    : { arrecadado: c(r.Arrecadado), despesas: c(r.Despesas), liquido: c(r.Liquido), parteGeral: c(r.ParteGeral), provisorio: ehVerdade(r.FechamentoProvisorio) }
 });
 const COLUNAS = `r.*, mp.Nome AS MandadoPorNome, ap.Nome AS AceitoPorNome`;
 const JUNTAS = `LEFT JOIN MembroReferencia mp ON mp.MembroId = r.MandadoPor LEFT JOIN MembroReferencia ap ON ap.MembroId = r.AceitoPor`;
@@ -138,7 +138,7 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
   };
   if (esperando) {
     const doMes = repasses.reduce((t, r) => t + r.lancado, 0);
-    const f = esperando.ultimo ? regra.fechamento({ arrecadado: doMes, despesas: 0 }) : null;
+    const f = esperando.ultimo ? regra.fechamentoDoMes(doMes) : null;
     // o número que o recibo vai ter (a Geral vê no 4º passo; se outro recibo sair antes, o aceito leva o seguinte)
     const previsto = podeReceber ? regra.numeroDoRecibo(Number(hoje.slice(0, 4)), await proximoRecibo(pedir, Number(hoje.slice(0, 4)))) : null;
     resposta.esperando = { ...esperando, pixes: await pixDoRepasse(pool, esperando.id), fechamento: f, reciboPrevisto: previsto };
@@ -151,7 +151,7 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
     const ultimoAte = repasses.length ? repasses[repasses.length - 1].ate : null;
     const p = regra.periodo({ mes, hoje, ultimoAte });
     // se for o último: o relatório que fecharia (o arrecadado no mês, com este; as despesas congregacionais entram com a parte 8)
-    const seUltimo = regra.fechamento({ arrecadado: repasses.reduce((x, r) => x + r.lancado, 0) + t.lancado, despesas: 0 });
+    const seUltimo = regra.fechamentoDoMes(repasses.reduce((x, r) => x + r.lancado, 0) + t.lancado);
     resposta.proximo = { numero: repasses.length + 1, ...p, periodo: regra.periodoTexto(p.de, p.ate), ...t, seUltimo };
   }
   return resposta;
@@ -251,23 +251,23 @@ async function aceitar(pool, { dados, por }) {
     if (ehVerdade(r.Ultimo)) {
       const x = (await pedir().input("c", sql.Int, congregacaoId).input("m", sql.Date, iso(r.Mes)).query(`
         SELECT SUM(Dizimos + OfertaCulto + OfertaVoluntaria) AS Arrecadado FROM FinRepasses WHERE CongregacaoId = @c AND Mes = @m`)).recordset[0];
-      // as despesas congregacionais (aluguel, lote) entram quando o cadastro delas for construído: até lá, zero (para conferir)
-      f = regra.fechamento({ arrecadado: c(x.Arrecadado), despesas: 0 });
+      // as despesas congregacionais (aluguel, lote) entram com o cadastro delas (a parte 8): até lá, o fechamento sai sem elas e PROVISÓRIO (I5)
+      f = regra.fechamentoDoMes(c(x.Arrecadado));
     }
     const u = await pedir().input("id", sql.Int, id).input("ent", sql.Decimal(14, 2), dec(v.entregue)).input("por", sql.Int, por)
       .input("ano", sql.Int, ano).input("num", sql.Int, numero).input("cod", sql.NVarChar(9), codigo)
       .input("arr", sql.Decimal(14, 2), f ? dec(f.arrecadado) : null).input("desp", sql.Decimal(14, 2), f ? dec(f.despesas) : null)
-      .input("liq", sql.Decimal(14, 2), f ? dec(f.liquido) : null).input("pg", sql.Decimal(14, 2), f ? dec(f.parteGeral) : null).query(`
+      .input("liq", sql.Decimal(14, 2), f ? dec(f.liquido) : null).input("pg", sql.Decimal(14, 2), f ? dec(f.parteGeral) : null)
+      .input("prov", sql.Bit, f ? f.provisorio : false).query(`
         UPDATE FinRepasses SET Situacao = 'ACEITO', Entregue = @ent, AceitoPor = @por, AceitoEm = SYSUTCDATETIME(), ReciboAno = @ano, ReciboNumero = @num,
-               Codigo = @cod, Arrecadado = @arr, Despesas = @desp, Liquido = @liq, ParteGeral = @pg
+               Codigo = @cod, Arrecadado = @arr, Despesas = @desp, Liquido = @liq, ParteGeral = @pg, FechamentoProvisorio = @prov
         WHERE RepasseId = @id AND Situacao = 'MANDADO'`);
     if (u.rowsAffected[0] !== 1) return MUDOU("Este repasse acabou de mudar. Confira a lista.");
     const recibo = regra.numeroDoRecibo(ano, numero);
     await registrarAuditoriaNaTransacao(t, { tabela: "FinRepasses", registroId: id, acao: "FIN_REPASSE_ACEITO", usuarioId: por,
       dadosDepois: { congregacaoId, mes: iso(r.Mes), numero: Number(r.Numero), entregue: v.entregue, recibo, fechamento: f } });
     ok = true;
-    return { sucesso: true, id, recibo, mensagem: f ? `Recibo ${recibo}. O relatório de ${L.nomeDoMes(iso(r.Mes))} fechou: saiu do saldo de ${r.Congregacao} só a parte da Geral, R$ ${L.reais(f.parteGeral)}.`
-      : `Recibo ${recibo}: a espécie entrou no saldo de ${r.Congregacao} na Geral.` };
+    return { sucesso: true, id, recibo, mensagem: regra.mensagemDoAceite({ recibo, mes: iso(r.Mes), congregacao: r.Congregacao, fechamento: f }) };
   } finally {
     await fecharTransacao(t, ok);
   }

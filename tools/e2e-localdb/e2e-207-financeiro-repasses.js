@@ -199,14 +199,21 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   r = await salvar(local, VILA_NOVA, diaAnt("28"), [linha(70055, "DIZIMO", "ESPECIE", "5,00", ANA)]);
   ok(r.status === 422 && r.body.mensagem === `O relatório de ${R.nomeDoMes(anterior)} já foi mandado: lance em ${R.nomeDoMes(agora)}.`, "o mês do relatório mandado não recebe mais lançamento", r.body);
   r = await GET(H, "", geral, { congregacaoId: VILA_NOVA });
-  ok(r.body.esperando && r.body.esperando.ultimo === true && JSON.stringify(r.body.esperando.fechamento) === JSON.stringify({ arrecadado: 24000, despesas: 0, liquido: 24000, parteGeral: 14400 })
+  ok(r.body.esperando && r.body.esperando.ultimo === true && JSON.stringify(r.body.esperando.fechamento) === JSON.stringify({ arrecadado: 24000, despesas: 0, liquido: 24000, parteGeral: 14400, provisorio: true })
     && r.body.esperando.reciboPrevisto === `${ano}-0002`
     && r.body.naGeral === 15000, "a Geral vê o 5º passo: arrecadado R$ 240,00, líquido R$ 240,00, a parte da Geral R$ 144,00", r.body.esperando);
   r = await aceitar(geral, { id: id2, entregue: "80,00" });
-  ok(r.status === 200 && r.body.recibo === `${ano}-0002` && r.body.mensagem === `Recibo ${ano}-0002. O relatório de ${R.nomeDoMes(anterior)} fechou: saiu do saldo de Vila Nova E2E só a parte da Geral, R$ 144,00.`,
-    "aceito o último: o recibo 0002 e o relatório fechado", r.body);
+  ok(r.status === 200 && r.body.recibo === `${ano}-0002` && r.body.mensagem === `Recibo ${ano}-0002. O relatório de ${R.nomeDoMes(anterior)} fechou provisório: saiu do saldo de Vila Nova E2E a parte da Geral `
+    + "sobre o arrecadado inteiro, R$ 144,00, porque as despesas congregacionais ainda não entram no sistema. Quando entrarem, este fechamento é refeito.",
+    "aceito o último: o recibo 0002 e o relatório fechado, provisório (I5: as despesas congregacionais são da parte 8)", r.body);
   x = await repasseDo(id2);
-  ok(cent(x.Arrecadado) === 24000 && cent(x.Despesas) === 0 && cent(x.Liquido) === 24000 && cent(x.ParteGeral) === 14400, "o fechamento gravado no último", x);
+  ok(cent(x.Arrecadado) === 24000 && cent(x.Despesas) === 0 && cent(x.Liquido) === 24000 && cent(x.ParteGeral) === 14400 && x.FechamentoProvisorio === true,
+    "o fechamento gravado no último, marcado provisório (não fica para sempre: a parte 8 refaz)", x);
+  ok(Number(await escalar(`SELECT COUNT(*) FROM FinRepasses WHERE FechamentoProvisorio = 1 AND NOT (Ultimo = 1 AND Situacao = N'ACEITO')`)) === 0,
+    "só o último aceito pode estar provisório");
+  r = await GET(H, "recibo", geral, { id: id2 });
+  ok(r.status === 200 && r.body.repasse.fechamento && r.body.repasse.fechamento.provisorio === true, "o recibo do último mostra o fechamento provisório",
+    r.body.repasse && r.body.repasse.fechamento);
   r = await GET(H, "", local, {});
   ok(r.body.naGeral === 8600 && r.body.comEla === 1000 && r.body.mes === agora && r.body.proximo && r.body.proximo.numero === 1 && r.body.proximo.nFolhas === 0
     && r.body.comoRepassa === "a cada 15 dias",

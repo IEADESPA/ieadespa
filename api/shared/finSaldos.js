@@ -31,7 +31,7 @@ function diaTexto(de, ate) {
 
 /** o extrato de uma congregação: as linhas em ordem de dia (no mesmo dia: a abertura, o Pix, a espécie, o relatório) com o saldo depois de
  *  cada uma. abertura: { valor, dia } (só a que vale) ou null; pix: [{ dia, valor, n }] (um por dia); entregas: [{ id, dia, valor, recibo, quem }];
- *  relatorios: [{ id, dia, mes, parteGeral }] */
+ *  relatorios: [{ id, dia, mes, parteGeral, provisorio }] */
 function extrato({ abertura, pix, entregas, relatorios }) {
   /** o último acontecimento, sem juntar os dias de Pix (o último movimento da lista) */
   let ultimo = null;
@@ -70,7 +70,9 @@ function extrato({ abertura, pix, entregas, relatorios }) {
     } else {
       saldo -= e.x.parteGeral;
       linhas.push({ tipo: "relatorio", de: e.dia, ate: e.dia, titulo: `Relatório de ${NOMES_MES[Number(e.x.mes.slice(5, 7)) - 1]}`,
-        detalhe: "saiu só a parte da Geral", detalheLocal: "fechado: saiu só a parte da Geral", valor: -e.x.parteGeral, saldo });
+        // provisório: fechou sem as despesas congregacionais, que entram com a parte 8 (FinRepasses.FechamentoProvisorio, o portão de 03/12, I5)
+        detalhe: e.x.provisorio ? "parte da Geral, provisória" : "saiu só a parte da Geral",
+        detalheLocal: e.x.provisorio ? "provisório: saiu a parte da Geral" : "fechado: saiu só a parte da Geral", valor: -e.x.parteGeral, saldo });
     }
   }
   for (const l of linhas) {

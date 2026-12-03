@@ -23,6 +23,23 @@ function fechamento({ arrecadado, despesas }) {
   return { arrecadado, despesas, liquido, parteGeral: Math.floor((liquido * PARTE_DA_GERAL + 50) / 100) };
 }
 
+/** as despesas congregacionais (o aluguel, o lote) entram no fechamento? Só com o cadastro delas, a parte 8, que liga isto. Até lá, todo fechamento
+ * sai sobre o arrecadado inteiro e fica PROVISÓRIO (FinRepasses.FechamentoProvisorio, migração 210): a parte 8 refaz (o portão de 03/12, I5). */
+const DESPESAS_NO_FECHAMENTO = false;
+
+/** o fechamento do mês que o último repasse grava: enquanto as despesas congregacionais não entram no sistema, sem elas e provisório */
+function fechamentoDoMes(arrecadado) {
+  return { ...fechamento({ arrecadado, despesas: 0 }), provisorio: !DESPESAS_NO_FECHAMENTO };
+}
+
+/** a mensagem de quem aceitou o repasse (o recibo; no último, o relatório que fechou, e se é provisório) */
+function mensagemDoAceite({ recibo, mes, congregacao, fechamento: f }) {
+  if (!f) return `Recibo ${recibo}: a espécie entrou no saldo de ${congregacao} na Geral.`;
+  if (!f.provisorio) return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou: saiu do saldo de ${congregacao} só a parte da Geral, R$ ${L.reais(f.parteGeral)}.`;
+  return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou provisório: saiu do saldo de ${congregacao} a parte da Geral sobre o arrecadado `
+    + `inteiro, R$ ${L.reais(f.parteGeral)}, porque as despesas congregacionais ainda não entram no sistema. Quando entrarem, este fechamento é refeito.`;
+}
+
 /** o mês do repasse: o mais antigo ainda sem o relatório (L.primeiroMesAberto: todo mês tem de vir, do 1º movimento da congregação até o
  * anterior); senão o de agora. Os meses fecham na ordem. */
 function mesDoRepasse({ hoje, primeiroAberto }) {
@@ -105,6 +122,6 @@ function situacaoDoRelatorio({ mes, hoje, fechadoEm, esperando, aceitos }) {
 }
 
 module.exports = {
-  PARTE_DA_GERAL, fechamento, mesDoRepasse, periodo, periodoTexto, ordinal, lerEspecie, validarMandar, validarAceitar,
+  PARTE_DA_GERAL, DESPESAS_NO_FECHAMENTO, fechamento, fechamentoDoMes, mensagemDoAceite, mesDoRepasse, periodo, periodoTexto, ordinal, lerEspecie, validarMandar, validarAceitar,
   numeroDoRecibo, codigoDoRecibo, comoRepassa, contagemTexto, situacaoDoRelatorio, tem
 };

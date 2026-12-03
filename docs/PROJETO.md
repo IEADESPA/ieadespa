@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (02/12/2026)
+## Status atual (03/12/2026)
 
 - Fase: Execução
-- % concluído: cerca de 52% (estimativa)
+- % concluído: cerca de 60% (estimativa)
 - Próximo marco: Ensaio da importação — 05/12/2026
-- Atrasos / alertas: desde 02/12, por ordem dele, os 2 agentes são construtores (o Financeiro e a Estrutura); a saída do rol a partir da página do QR (#78) e a conferência das telas do Membros (#106) estão pausadas. Fim de 02/12: o Financeiro com a parte 5 (o repasse) fechada no código e a parte 6 (o caixa único) com a tela; a Estrutura começou (a ficha da congregação e da área, a posse nos cargos); a fatia 1 da saída do rol na homologação. A API do Azure caiu de 14h20 a 15h51 (falha da Microsoft). A #106 não achou bloqueio para 05/12 nem para a importação; a #118 (as telas prometem a baixa de quem saiu) tem de estar resolvida antes de os membros entrarem. A restauração do banco vence em 13/12; o teste de telas do CI está parado desde 25/11 (#115).
+- Atrasos / alertas: em 03/12 o plano da FASE 10 foi refeito com o que de fato aconteceu (#121). O login mudou por decisão dele: senha própria que o navegador guarda, sem código por e-mail (#120); passou na reconferência do portão e entra na homologação, com 3 correções a fechar antes da produção (a regra do nível de cima para quem tem cargo, decidida por ele). O Financeiro, partes 3 a 7, está na homologação esperando a conferência dele; os centros de custo (#86) passaram no portão, só com os 8 centros gerais, e estão nas correções. A Estrutura tem F1, F3, F4 e F7 feitas no ramo, esperando o revisor; a F6 espera a resposta da rodada 36. A #78 (a página do QR) e a #106 continuam pausadas; a #118 tem de estar resolvida antes de os membros entrarem. Falta o plano de incidente (Regras de Gestão), a decidir com ele. A restauração do banco vence em 13/12 (#89); o teste de telas do CI está parado desde 25/11 (#115).
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está
@@ -19,13 +19,13 @@ prazo e de custo começam a ser medidos com o registro de tempo de [`gestao/TEMP
 
 **Os atrasos e os alertas, um por um:**
 
-1. **O login (parte 3) está atrasado.** O plano o punha na produção na semana de 26 a 30/11, e ele ainda não chegou
-   à `main` (faltam fechar a revisão do portão, a passada na homologação e o OK dele). Pelo plano, quem termina o
-   login passa depois para os centros de custo e para a Estrutura: o atraso pode empurrar os dois.
+1. **O login com senha própria (#120) entrou no caminho crítico.** A parte 3 está na produção desde 01/12; o login
+   novo, decidido por ele em 03/12, tem de estar na produção antes de os membros entrarem (16 a 18/12). Em 03/12 passou
+   na reconferência do portão; faltam 3 correções, a homologação, o teste dele no celular e o pull request.
 2. **Menos agentes que a conta do plano.** O plano supõe 3 construtores todos os dias (seção 2). Desde 26/11 são 2
-   agentes ao mesmo tempo, um construtor e um revisor (decisão dele, por causa da cota). O próprio plano diz quem
+   agentes ao mesmo tempo (decisão dele, por causa da cota); desde 02/12, os dois são construtores, e o revisor entra no portão. O próprio plano diz quem
    atrasa primeiro: a **Estrutura**, que pode passar para fevereiro. O dia 1º não muda.
-3. **Depende do responsável até 02/12:** a planilha do sistema pago e o OK para o ensaio de 05/12 (veja a dúvida
+3. **Depende do responsável:** a resposta da rodada 36 (a F6 da Estrutura), a conferência do Financeiro na homologação e o OK para o ensaio de 05/12 (veja a dúvida
    sobre dado real no teste, no diagnóstico).
 4. **O revisor de fora está desligado até janeiro.** Em dezembro, a qualidade fica só com o revisor do portão.
 5. **O último teste de restauração do banco é de 13/09/2026.** A regra pede um a cada 3 meses: vence em
@@ -39,13 +39,13 @@ estimativa honesta, não uma medida: a medida virá com o registro de tempo (est
 | Pacote | Peso | Pronto | Conta |
 | --- | --- | --- | --- |
 | 1. Desenho das telas (rodadas até a 36) | 15 | 100% | 15 |
-| 2. Login e acesso (partes 1 a 3) | 10 | 90% | 9 |
+| 2. Login e acesso (partes 1 a 3 e a senha própria, #120) | 10 | 90% | 9 |
 | 3. Membros (fichas, importação, arrolamento, saída com carta) | 25 | 80% | 20 |
-| 4. Financeiro, 1ª leva (a entrada do dinheiro e os centros de custo) | 20 | 45% | 9 |
+| 4. Financeiro, 1ª leva (a entrada do dinheiro e os centros de custo) | 20 | 70% | 14 |
 | 5. Financeiro, 2ª leva (janeiro, antes do 1º fechamento) | 10 | 0% | 0 |
-| 6. Estrutura e Configurações (construção) | 15 | 0% | 0 |
+| 6. Estrutura e Configurações (construção) | 15 | 25% | 3,75 |
 | 7. Implantação (importação real, acessos, treinamento, produção) | 5 | 5% | 0,25 |
-| **Total** | **100** | | **≈ 53, arredondado para "cerca de 50%"** |
+| **Total** | **100** | | **≈ 62, arredondado para "cerca de 60%"** |
 
 ## Termo de abertura
 
@@ -151,11 +151,11 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 | Marco | Entregas | Data prevista | Data real | Status |
 | --- | --- | --- | --- | --- |
 | Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 05/12/2026 | — | 0 de 2 tarefas feitas |
-| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 4 de 25 tarefas feitas |
+| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 5 de 26 tarefas feitas |
 | Congelamento | Desde 20/12, só correção | 20/12/2026 | — | 0 de 1 tarefas feitas |
 | Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 0 de 7 tarefas feitas |
 | Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 0 de 3 tarefas feitas |
-| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 0 de 2 tarefas feitas |
+| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 0 de 3 tarefas feitas |
 <!-- marcos:fim -->
 
 As datas de "vai ou não vai" e o plano B de cada uma estão no plano, seção 4: se o ensaio de 05/12 falhar, há 10 dias

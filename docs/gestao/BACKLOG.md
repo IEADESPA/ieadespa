@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 02/12/2026 17:26 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 03/12/2026 09:00 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Ensaio da importação — 05/12/2026
@@ -14,7 +14,7 @@ Situação: 0 de 2 tarefas feitas. Estimado: 10 h; real: 0 h.
 
 ## Membros na produção — 18/12/2026
 
-Situação: 4 de 24 tarefas feitas. Estimado: 82,8 h; real: 8,6 h.
+Situação: 4 de 25 tarefas feitas. Estimado: 94,8 h; real: 8,6 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ Situação: 4 de 24 tarefas feitas. Estimado: 82,8 h; real: 8,6 h.
 | [#109](https://github.com/IEADESPA/ieadespa/issues/109) | Juntar fichas: as telas de conferir o número, ver as junções e desfazer | Must | 6 h | — | aberta |
 | [#113](https://github.com/IEADESPA/ieadespa/issues/113) | Membros: a congregação sem ninguém no rol não aparece para cadastrar | Must | 3 h | — | aberta |
 | [#118](https://github.com/IEADESPA/ieadespa/issues/118) | Membros: as telas prometem a baixa de quem saiu do rol antes da saída nova estar no ar | Must | 2 h | — | aberta |
+| [#120](https://github.com/IEADESPA/ieadespa/issues/120) | Login: senha própria que o navegador guarda, sem código por e-mail (membro e liderança) | Must | 12 h | — | aberta |
 | [#80](https://github.com/IEADESPA/ieadespa/issues/80) | Membros: a revisão permanente dos blocos seguintes (juntar fichas, arrolamento, fichas) | Should | 10 h | — | aberta |
 | [#94](https://github.com/IEADESPA/ieadespa/issues/94) | Treinamento: o manual curto e o POP da secretaria e da tesouraria da congregação | Should | 6 h | — | aberta |
 | [#95](https://github.com/IEADESPA/ieadespa/issues/95) | Azure: o alerta de orçamento no teto de R$ 450 | Should | 0,5 h | — | aberta |

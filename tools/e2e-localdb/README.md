@@ -270,6 +270,13 @@ Cada versão parte da base da anterior (`BASE=...`):
   situação e o tratamento da carta tirados da ficha e dos processos de verdade (as respostas dele de 26/11) e o rodapé (o Dirigente vigente e a
   secretaria, nunca quem sai). O `e2e-105-volta-sem-cargo.js` (mesma base) prova a regra da rodada 36: a saída do rol encerra o cargo, o assento,
   a função e o histórico, e quem volta não recebe nada disso de volta.
+- **O login novo** (issue #120, 03/12/2026; migrações 500 e 501), base `cenario-500` (`bash rodar.sh preparar-500`: a `cenario-189` com a 300, a 301 e a
+  302, e a 500 e a 501 aplicadas duas vezes). O `e2e-500-login.js` monta o próprio cenário e prova: o PIN antigo e a senha antiga do cargo (a boa vira a
+  própria; a fraca e o PIN só abrem "crie a sua senha"), a mesma resposta para quem não tem credencial, o aparelho lembrado (o cookie, os 30 dias, o
+  segredo novo a cada uso, o anterior por 1 minuto, o cookie copiado que derruba a sessão, quem sai do rol), sair, encerrar e trocar a senha esquecendo o
+  aparelho (até o lembrado de dias atrás), o bloqueio e a senha provisória da secretaria (o escopo), o "esqueci" que nunca abre sessão, a Geral (a etapa
+  da chave, sem código por e-mail), o cargo dado sem senha, a trava do último administrador com a senha própria, lixo e injeção, e corridas de verdade.
+  A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

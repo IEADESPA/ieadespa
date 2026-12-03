@@ -182,6 +182,9 @@ describe("gravar a senha", () => {
     const g = rodou(/SenhasPessoa WITH \(UPDLOCK/);
     expect(g).toHaveLength(1);
     expect(g[0].sql).toMatch(/IF @@ROWCOUNT = 0\s+INSERT INTO SenhasPessoa/);
+    // o UPDATE e o INSERT dentro de UMA transação: sem ela, a trava do UPDATE acaba com ele, e dois pedidos juntos (o clique duplo em "Salvar a senha")
+    // podiam inserir os dois e um cair com chave duplicada
+    expect(g[0].sql).toMatch(/SET XACT_ABORT ON;\s*BEGIN TRAN;[\s\S]*UPDATE SenhasPessoa WITH \(UPDLOCK, SERIALIZABLE\)[\s\S]*INSERT INTO SenhasPessoa[\s\S]*COMMIT;/);
     expect(g[0].inputs).toMatchObject({ m: 20, prov: false, por: null });
     expect(rodou(/SET Falhas = 0/).map((c) => c.inputs.c).sort()).toEqual(["PIN", "SENHA"]);
 

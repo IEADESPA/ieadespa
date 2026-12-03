@@ -626,6 +626,7 @@ const CHAVE_LEMBRADO = "ieadespaAparelhoLembrado";   // só um "sim" para saber 
 let entradaPendente = null;   // { matricula, senha, lembrar } — até a entrada terminar (no fim, o navegador guarda a senha certa: a nova, se foi criada)
 let criarSenhaPendente = null;   // { bilhete, matricula }
 let segundoFatorPendente = null;   // { bilhete, opcoes, cadastrar }
+let entrandoAgora = false;   // o pedido de entrar em curso
 
 async function acessarPainel() {
   const matricula = document.getElementById("matriculaPainel").value.trim();
@@ -634,8 +635,11 @@ async function acessarPainel() {
   const msg = document.getElementById("resultadoLogin");
   if (!/^\d{1,9}$/.test(matricula)) { msg.textContent = "Digite a sua matrícula (só os números)."; return; }
   if (!senha) { msg.textContent = "Digite a sua senha. Esqueceu, ou é o primeiro acesso? Use os links logo abaixo."; return; }
+  if (entrandoAgora) return;   // o clique duplo em "Entrar" não gasta duas tentativas
+  entrandoAgora = true;
   msg.textContent = "Entrando…";
   const data = await postJsonSemSessao(`${API_BASE}/auth/entrar`, { matricula: Number(matricula), senha, lembrar });
+  entrandoAgora = false;
   if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível entrar."; return; }
   msg.textContent = "";
   entradaPendente = { matricula, senha, lembrar };
@@ -831,9 +835,12 @@ async function criarSenhaAcao() {
   const repetir = document.getElementById("novaSenhaRepetir").value;
   if ([...senha].length < 8) { msg.textContent = "A senha precisa ter pelo menos 8 caracteres."; return; }
   if (senha !== repetir) { msg.textContent = "As duas senhas não são iguais. Digite de novo."; return; }
+  if (p.enviando) return;   // o clique duplo em "Salvar" não manda dois pedidos
+  p.enviando = true;
   msg.textContent = "Salvando…";
   const lembrar = !!(entradaPendente && entradaPendente.lembrar);
   const data = await postJsonSemSessao(`${API_BASE}/auth/criar-senha`, { bilhete: p.bilhete, senha, lembrar });
+  p.enviando = false;
   if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível salvar a senha."; return; }
   msg.textContent = "";
   criarSenhaPendente = null;

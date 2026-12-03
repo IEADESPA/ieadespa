@@ -118,13 +118,18 @@ async function gravarSenha(executor, membroId, senha, { provisoriaPor = null } =
   const prov = provisoriaPor != null;
   await executor.request().input("m", sql.Int, membroId).input("h", sql.NVarChar(200), hashSenha(senha, membroId)).input("prov", sql.Bit, prov)
     .input("dias", sql.Int, VALIDADE_PROVISORIA_DIAS).input("por", sql.Int, prov ? provisoriaPor : null)
-    .query(`UPDATE SenhasPessoa WITH (UPDLOCK, SERIALIZABLE) SET SenhaHash = @h, Provisoria = @prov,
+    // UMA transação (dentro da de quem chama, se houver): sem ela, a trava do UPDATE acaba com ele, e dois pedidos juntos (o clique duplo em "Salvar a senha")
+    // podiam inserir os dois e um cair com chave duplicada.
+    .query(`SET XACT_ABORT ON;
+            BEGIN TRAN;
+            UPDATE SenhasPessoa WITH (UPDLOCK, SERIALIZABLE) SET SenhaHash = @h, Provisoria = @prov,
               ProvisoriaExpiraEm = CASE WHEN @prov = 1 THEN DATEADD(DAY, @dias, SYSUTCDATETIME()) ELSE NULL END, DefinidaPorMembroId = @por, AtualizadaEm = SYSUTCDATETIME()
             WHERE MembroId = @m;
             IF @@ROWCOUNT = 0
               INSERT INTO SenhasPessoa (MembroId, SenhaHash, Provisoria, ProvisoriaExpiraEm, DefinidaPorMembroId)
               VALUES (@m, @h, @prov, CASE WHEN @prov = 1 THEN DATEADD(DAY, @dias, SYSUTCDATETIME()) ELSE NULL END, @por);
-            DELETE FROM MembroPins WHERE MembroId = @m;`);
+            DELETE FROM MembroPins WHERE MembroId = @m;
+            COMMIT;`);
   await pinMembro.limparTentativas(executor, membroId, CANAL);
   await pinMembro.limparTentativas(executor, membroId, "PIN");
 }

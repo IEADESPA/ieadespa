@@ -33,6 +33,8 @@ function diaTexto(de, ate) {
  *  cada uma. abertura: { valor, dia } (só a que vale) ou null; pix: [{ dia, valor, n }] (um por dia); entregas: [{ id, dia, valor, recibo, quem }];
  *  relatorios: [{ id, dia, mes, parteGeral }] */
 function extrato({ abertura, pix, entregas, relatorios }) {
+  /** o último acontecimento, sem juntar os dias de Pix (o último movimento da lista) */
+  let ultimo = null;
   const eventos = [
     ...(abertura ? [{ tipo: "abertura", dia: abertura.dia, id: 0, x: abertura }] : []),
     ...pix.map((p, i) => ({ tipo: "pix", dia: p.dia, id: i, x: p })),
@@ -44,6 +46,7 @@ function extrato({ abertura, pix, entregas, relatorios }) {
   let saldo = 0;
   for (const e of eventos) {
     const antes = linhas[linhas.length - 1];
+    ultimo = e;
     if (e.tipo === "pix" && antes && antes.tipo === "pix") {
       antes.ate = e.dia;
       antes.n += e.x.n;
@@ -78,14 +81,15 @@ function extrato({ abertura, pix, entregas, relatorios }) {
       delete l.n;
     }
   }
-  return { linhas, saldo };
+  return { linhas, saldo, ultimo: ultimo ? { tipo: ultimo.tipo, dia: ultimo.dia, valor: ultimo.tipo === "relatorio" ? -ultimo.x.parteGeral : ultimo.x.valor } : null };
 }
 
 const FALTOU = "faltou: cobre com a espécie";
-/** o último movimento, curto (a lista da Geral) e longo (a lista da área) */
-function ultimoMovimento(l) {
+/** o último movimento, curto (a lista da Geral) e longo (a lista da área): a última linha do extrato; a de Pix, só o Pix do último dia */
+function ultimoMovimento(l, u) {
   if (!l) return { curto: "nenhum movimento", longo: "—" };
   const d = dm(l.ate);
+  if (l.tipo === "pix" && u && u.tipo === "pix") return { curto: `Pix em ${d}`, longo: `${d} · Pix: ${comSinal(u.valor)}` };
   if (l.tipo === "abertura") return { curto: `abertura em ${d}`, longo: `${d} · saldo de abertura: ${saldoTexto(l.valor)}` };
   if (l.tipo === "pix") return { curto: `Pix em ${d}`, longo: `${d} · Pix: ${comSinal(l.valor)}` };
   if (l.tipo === "especie") return { curto: `espécie em ${d}`, longo: `${d} · espécie entregue: ${comSinal(l.valor)}` };
@@ -96,7 +100,7 @@ function ultimoMovimento(l) {
  *  movimento longo e a observação (faltou; o relatório atrasado em aberto) */
 function itemDaLista({ id, nome, extrato: e, comEla, atrasado }) {
   const ultima = e.linhas[e.linhas.length - 1];
-  const u = ultimoMovimento(ultima);
+  const u = ultimoMovimento(ultima, e.ultimo);
   const falta = e.saldo < 0;
   return { id, nome, naGeral: e.saldo, comEla, sub: falta ? FALTOU : u.curto, falta, ultimo: u.longo,
     obs: falta ? FALTOU : atrasado ? "relatório atrasado em aberto" : "", ultimoDia: ultima ? ultima.ate : "" };

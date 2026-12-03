@@ -67,7 +67,7 @@ describe("o extrato de uma congregação, sem mês (o r26 e o r27)", () => {
     expect(e.saldo).toBe(-c(380));
   });
   test("sem nada: o extrato vazio e o saldo zero", () => {
-    expect(s.extrato({ abertura: null, pix: [], entregas: [], relatorios: [] })).toEqual({ linhas: [], saldo: 0 });
+    expect(s.extrato({ abertura: null, pix: [], entregas: [], relatorios: [] })).toEqual({ linhas: [], saldo: 0, ultimo: null });
   });
 });
 
@@ -81,7 +81,11 @@ describe("a congregação na lista (o r26: a Geral e a área)", () => {
   });
   test("o Pix, a espécie e a abertura", () => {
     expect(s.itemDaLista({ id: 2, nome: "Monte Sião", extrato: ext({ pix: [{ dia: "2026-11-27", valor: c(100), n: 1 }, { dia: "2026-11-28", valor: c(200), n: 1 }] }),
-      comEla: c(1150), atrasado: false })).toMatchObject({ sub: "Pix em 28/11", ultimo: "28/11 · Pix: + R$ 300,00" });
+      comEla: c(1150), atrasado: false })).toMatchObject({ sub: "Pix em 28/11", ultimo: "28/11 · Pix: + R$ 200,00" });
+    // o último movimento é o Pix do ÚLTIMO dia (o r26: Monte Sião tem R$ 1.200,00 na Geral e "28/11 · Pix: + R$ 300,00"), não a linha do extrato
+    // que junta os dias seguidos de Pix
+    expect(s.itemDaLista({ id: 2, nome: "Monte Sião", extrato: ext({ pix: [{ dia: "2026-11-05", valor: c(900), n: 3 }, { dia: "2026-11-28", valor: c(300), n: 1 }] }),
+      comEla: c(1150), atrasado: false })).toMatchObject({ naGeral: c(1200), sub: "Pix em 28/11", ultimo: "28/11 · Pix: + R$ 300,00", ultimoDia: "2026-11-28" });
     expect(s.itemDaLista({ id: 3, nome: "Canaã", extrato: ext({ entregas: [{ id: 1, dia: "2026-11-10", valor: c(3400), recibo: "2026-0412", quem: "Ana" }] }),
       comEla: 0, atrasado: false })).toMatchObject({ sub: "espécie em 10/11", ultimo: "10/11 · espécie entregue: + R$ 3.400,00" });
     expect(s.itemDaLista({ id: 4, nome: "Betel", extrato: ext({ abertura: { valor: -c(380), dia: "2027-01-01" } }), comEla: 0, atrasado: false }))

@@ -11,6 +11,7 @@ const aparelho = require("../shared/aparelhoLembrado");
 const entrada = require("../shared/entradaPessoa");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { criarLimitador, chaveDeOrigem } = require("../shared/limiteTaxa");
+const { origemDaRequisicao } = require("../shared/segundoFator");
 
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
 
@@ -20,6 +21,8 @@ module.exports = async function (context, req) {
     context.res = { status: 429, headers: { "Retry-After": String(limite.retryAposSegundos) }, body: { sucesso: false, mensagem: "Muitas tentativas seguidas. Aguarde um minuto e tente de novo." } };
     return;
   }
+  // O cookie só vale num pedido nascido na própria tela (o Origin nosso): o SameSite=Strict não separa o site público, que é do mesmo domínio.
+  if (!origemDaRequisicao(req)) { context.res = { status: 403, headers: { "Cache-Control": "no-store" }, body: { sucesso: false, mensagem: "Pedido recusado." } }; return; }
   const naoLembrado = (mensagem = "Entre com a matrícula e a senha.") =>
     entrada.responder(context, { status: 401, body: { sucesso: false, mensagem }, cookie: aparelho.cookieApagado() });
 

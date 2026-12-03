@@ -348,6 +348,22 @@ describe("auth/renovar e o sair", () => {
     expect(registrarAuditoria).toHaveBeenCalledWith(expect.objectContaining({ acao: "APARELHO_LEMBRADO_COPIADO", registroId: 20, dadosDepois: { sessao: SID, segredo: "DESCONHECIDO" } }));
   });
 
+  test("o cookie só vale num pedido da própria tela: outra origem (o site público, outro endereço) ou sem origem — 403, nada tocado", async () => {
+    for (const origem of ["https://www.ieadespa.org.br", "https://outro.exemplo.com", ""]) {
+      mockConsultas = [];
+      const r = await chamar(hRenovar, { cookie, origem });
+      expect([origem, r.status]).toEqual([origem, 403]);
+      expect(setCookie(r)).toBeUndefined();
+      expect(mockConsultas).toHaveLength(0);
+    }
+  });
+  test("sair vindo de outra origem: o cookie do aparelho não é usado nem apagado (a sessão do token, que outro site não tem, segue a regra de sempre)", async () => {
+    const r = await chamar(hSair, { cookie, origem: "https://www.ieadespa.org.br" });
+    expect(r.status).toBe(200);
+    expect(setCookie(r)).toBeUndefined();
+    expect(rodou(/UPDATE SessoesAtivas/)).toHaveLength(0);
+  });
+
   test("sair: encerra a sessão do token e esquece o aparelho (só com o segredo certo) e apaga o cookie", async () => {
     const token = auth.reassinarSessao({ membroId: 20, permissoes: [], escopoCongregacoes: [], termosPendentes: [], sid: SID });
     const r = await chamar(hSair, { token, cookie });

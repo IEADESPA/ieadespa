@@ -487,6 +487,31 @@ describe("GestaoPinMembro — a senha provisória gerada pela secretaria", () =>
       expect(aviso[0].inputs.mensagem).toMatch(/Ana Souza/);
       expect(JSON.stringify(aviso[0].inputs)).not.toContain(r.body.senhaProvisoria);
     });
+    test("papel da Geral com alcance de uma congregação: vale como cargo da Geral (a área é barrada; a Geral gera, com o aviso)", async () => {
+      const papelDaGeral = () => quando(/FROM Lideranca l WHERE l\.MembroId = @id/, [{ EscopoTipo: "CONGREGACAO", EscopoId: 1, PapelNivel: "GLOBAL" }]);
+      mockRegras = []; mockConsultas = [];
+      membroDaCentral(); papelDaGeral(); comCargo("CONGREGACAO", 1);
+      const r = await chamar(hGestao, { token: daArea(), corpo: { membroId: 20 } });
+      expect(r.status).toBe(403);
+      expect(gravouAlgo()).toBe(0);
+      mockRegras = []; mockConsultas = [];
+      membroDaCentral(); papelDaGeral(); comCargo("CONGREGACAO", 1);
+      quando(/SELECT @@ROWCOUNT AS n/, [{ n: 1 }]);
+      quando(/p\.Nome = N'Presidente'/, [{ MembroId: 1, Nome: "Pr. Presidente de Mentira" }]);
+      const g = await chamar(hGestao, { token: daGeral(7), corpo: { membroId: 20 } });
+      expect(g.body.senhaProvisoria).toMatch(PROVISORIA);
+      expect(rodou(/INSERT INTO Notificacoes/)).toHaveLength(1);
+    });
+    test("o alvo é o Presidente: o aviso vai ao 1º vice-presidente em exercício, não a ele", async () => {
+      mockRegras = []; mockConsultas = [];
+      membroDaCentral(); comCargo("GLOBAL", null);
+      quando(/SELECT @@ROWCOUNT AS n/, [{ n: 1 }]);
+      quando(/p\.Nome = N'Presidente'/, [{ MembroId: 20, Nome: "Ana Souza" }]);
+      quando(/FROM Assentos a[\s\S]*VICE_PRESIDENTE_1/, (i) => (Number(i.alvo) === 20 ? [{ MembroId: 2 }] : []));
+      const g = await chamar(hGestao, { token: daGeral(7), corpo: { membroId: 20 } });
+      expect(g.body.senhaProvisoria).toMatch(PROVISORIA);
+      expect(rodou(/INSERT INTO Notificacoes/).map((a) => a.inputs.destinatarioMembroId)).toEqual([2]);
+    });
     test("ninguém gera a PRÓPRIA senha provisória (nem a Secretaria Geral): 403, nada gravado", async () => {
       const proprio = tokenDe(20, { nome: "Ana Souza", permissoes: ["pessoas"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", ...comFator });
       await barrada(proprio, "GLOBAL", null, /outra pessoa/);

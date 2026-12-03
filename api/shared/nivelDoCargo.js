@@ -81,46 +81,63 @@ async function conferirAtoSobreLideranca(pool, sql, req, context, usuario, membr
   return auth.exigirFatorRecente(req, context);
 }
 
-// O e-mail é o destino do código da segunda etapa do login e do "esqueci o PIN": trocá-lo ou apagá-lo (revisão de fora de 25/11/2026, S3).
-const MENSAGEM_NIVEL_EMAIL = "Esta pessoa tem cargo de liderança de nível acima do seu: só a secretaria do nível do cargo (ou de cima) troca ou apaga o e-mail dela (é por ele que chega o código de acesso).";
-const conferirTrocaDeEmailDeLideranca = (pool, sql, req, context, usuario, membroId) => conferirAtoSobreLideranca(pool, sql, req, context, usuario, membroId, MENSAGEM_NIVEL_EMAIL);
-
 // A volta ao rol ativo devolve o acesso do cargo (INATIVO, AFASTADO e LICENÇA não encerram o mandato; o login só exige ATIVO): desfaz o que a secretaria do nível
 // do cargo fez, e por isso segue a mesma regra da saída.
 const conferirVoltaDeLideranca = (pool, sql, req, context, usuario, membroId) => conferirAtoSobreLideranca(pool, sql, req, context, usuario, membroId, MENSAGEM_NIVEL);
 
-// A SENHA PROVISÓRIA de quem tem cargo (login novo; decisão do responsável de 03/12/2026, no portão do login): com ela a pessoa cria a senha, e a senha abre o
-// cargo inteiro — por isso quem gera é a secretaria do NÍVEL DE CIMA, nunca a do mesmo nível (a mesma pessoa não pode assumir a conta de quem confere o
-// trabalho dela): do cargo da Extensão, a da congregação (ou de cima); do cargo da congregação, a da área (ou a Geral); do cargo da área (e da região, do
-// quadrante, do distrito), a Secretaria Geral; do cargo da Geral, OUTRA pessoa da Secretaria Geral, com a trilha e o aviso ao Presidente no sino (a rota).
-// Conta TODO cargo da pessoa, mesmo o suspenso ou com o mandato vencido (a senha criada agora vale quando o cargo voltar). Ninguém gera a própria. Sempre
-// com a confirmação recente. Sem cargo, passa (o membro: a secretaria da congregação, como sempre).
+// O NÍVEL DE CIMA (login novo; decisões do responsável de 03/12/2026, no portão e na reconferência do login): o ato que entrega a conta de quem tem cargo —
+// a SENHA PROVISÓRIA (com ela a pessoa cria a senha, e a senha abre o cargo inteiro), a troca do E-MAIL ou do CELULAR (o e-mail recebe o código do "Esqueci a
+// senha") e a JUNÇÃO DE FICHAS (o cargo passa para a ficha que fica) — é da secretaria do NÍVEL DE CIMA, nunca da do mesmo nível (a mesma pessoa não pode
+// assumir a conta de quem confere o trabalho dela): do cargo da Extensão, a da congregação (ou de cima); do cargo da congregação, a da área (ou a Geral); do
+// cargo da área (e da região, do quadrante, do distrito), a Secretaria Geral; do cargo da Geral, OUTRA pessoa da Secretaria Geral, com a trilha e o aviso no
+// sino (as rotas, por shared/avisoCargoDaGeral.js). Conta TODO cargo da pessoa, mesmo o suspenso ou com o mandato vencido (o que se faz agora vale quando o
+// cargo voltar), e o nível do cargo é o MAIOR entre o alcance (EscopoTipo) e o nível do papel: um papel da Geral dado com alcance de uma congregação continua
+// sendo da Geral, como na entrada (shared/entradaPessoa.js) e na delegação. Sempre com a confirmação recente. Sem cargo, passa (o membro: a secretaria da
+// congregação, como sempre).
 const MENSAGEM_NIVEL_PIN = "Esta pessoa tem cargo de liderança: a senha provisória dela é gerada pela secretaria do nível de cima (do cargo da congregação, a da área; do cargo da área, a Secretaria Geral; do cargo da Geral, outra pessoa da Secretaria Geral).";
 const MENSAGEM_PROPRIA = "A sua senha provisória é gerada por outra pessoa da secretaria. Para trocar a sua senha, use Meu Perfil → Segurança.";
 const ordemMinimaDaProvisoria = (ordemDoCargoDaPessoa) => (ordemDoCargoDaPessoa >= ORDEM_DO_ESCOPO.AREA ? GERAL : ordemDoCargoDaPessoa + 1);
 
 async function todosOsCargos(executor, sql, membroId) {
-  const r = await executor.request().input("id", sql.Int, membroId).query(`SELECT l.EscopoTipo, l.EscopoId FROM Lideranca l WHERE l.MembroId = @id`);
-  return (r.recordset || []).map((l) => ({ tipo: l.EscopoTipo || null, id: l.EscopoId == null ? null : Number(l.EscopoId) }));
+  const r = await executor.request().input("id", sql.Int, membroId).query(`SELECT l.EscopoTipo, l.EscopoId,
+    (SELECT p.Nivel FROM Papeis p WHERE p.PapelId = l.PapelId) AS PapelNivel FROM Lideranca l WHERE l.MembroId = @id`);
+  return (r.recordset || []).map((l) => ({ tipo: l.EscopoTipo || null, id: l.EscopoId == null ? null : Number(l.EscopoId), papelNivel: l.PapelNivel || null }));
 }
+// o nível do cargo para a régua do nível de cima: o maior entre o alcance e o nível do papel
+const ordemParaNivelDeCima = (cargo) => Math.max(ordemDoCargo(cargo.tipo), ordemDoNivel(cargo.papelNivel));
 
-// Devolve false (com a resposta em context.res) ou { temCargo, cargoDaGeral }.
-async function conferirPinDeLideranca(pool, sql, req, context, usuario, membroId) {
+// A régua do nível de cima. `mensagem`: a recusa, que diz qual é o ato. Devolve false (com a resposta em context.res) ou { temCargo, cargoDaGeral }.
+async function conferirNivelDeCima(pool, sql, req, context, usuario, membroId, mensagem) {
   const cargos = await todosOsCargos(pool, sql, membroId);
   if (cargos.length === 0) return { temCargo: false, cargoDaGeral: false };
   const concessoes = auth.concessoesDaVisao(usuario).filter((c) => Array.isArray(c.permissoes) && c.permissoes.includes("pessoas"));
   for (const cargo of cargos) {
-    const ordem = ordemDoCargo(cargo.tipo);
+    const ordem = ordemParaNivelDeCima(cargo);
     const congregacoes = ordem === GERAL ? "TODAS" : await resolverEscopoCongregacoes(pool, cargo.tipo, cargo.id);
     const extensaoNome = cargo.tipo === "EXTENSAO" ? await resolverNomeExtensao(pool, cargo.tipo, cargo.id) : null;
     if (!concessoes.some((c) => concessaoAlcanca(c, ordemMinimaDaProvisoria(ordem), congregacoes, extensaoNome))) {
-      context.res = { status: 403, body: { sucesso: false, mensagem: MENSAGEM_NIVEL_PIN } };
+      context.res = { status: 403, body: { sucesso: false, mensagem } };
       return false;
     }
   }
   if (!auth.exigirFatorRecente(req, context)) return false;
-  return { temCargo: true, cargoDaGeral: cargos.some((c) => ordemDoCargo(c.tipo) === GERAL) };
+  return { temCargo: true, cargoDaGeral: cargos.some((c) => ordemParaNivelDeCima(c) === GERAL) };
 }
+const conferirPinDeLideranca = (pool, sql, req, context, usuario, membroId) => conferirNivelDeCima(pool, sql, req, context, usuario, membroId, MENSAGEM_NIVEL_PIN);
 
-module.exports = { cargosVigentes, concessaoAlcanca, alcancaOsCargos, ordemDoCargo, conferirSaidaDeLideranca, conferirAtoSobreLideranca, conferirTrocaDeEmailDeLideranca,
-  conferirVoltaDeLideranca, conferirPinDeLideranca, ordemMinimaDaProvisoria, MENSAGEM_NIVEL, MENSAGEM_NIVEL_EMAIL, MENSAGEM_NIVEL_PIN, MENSAGEM_PROPRIA };
+// O E-MAIL e o CELULAR de quem tem cargo: a própria pessoa (com a confirmação recente) ou a régua do nível de cima. Devolve false ou { temCargo, cargoDaGeral }
+// (a própria pessoa: cargoDaGeral false, sem aviso).
+const MENSAGEM_NIVEL_CONTATO = "Esta pessoa tem cargo de liderança: só ela mesma ou a secretaria do nível de cima troca ou apaga o e-mail e o celular dela (do cargo da congregação, a da área; do cargo da área, a Secretaria Geral; do cargo da Geral, outra pessoa da Secretaria Geral). O e-mail é por onde chega o código do \"Esqueci a senha\".";
+async function conferirTrocaDeContatoDeLideranca(pool, sql, req, context, usuario, membroId) {
+  if (Number(membroId) !== Number(usuario.membroId)) return conferirNivelDeCima(pool, sql, req, context, usuario, membroId, MENSAGEM_NIVEL_CONTATO);
+  const cargos = await todosOsCargos(pool, sql, membroId);
+  if (cargos.length === 0) return { temCargo: false, cargoDaGeral: false };
+  return auth.exigirFatorRecente(req, context) ? { temCargo: true, cargoDaGeral: false } : false;
+}
+// o mesmo e-mail (sem caixa e sem espaço em volta) e o mesmo celular (só os algarismos) não são troca
+const mesmoEmail = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+const mesmoTelefone = (a, b) => String(a || "").replace(/\D/g, "") === String(b || "").replace(/\D/g, "");
+
+module.exports = { cargosVigentes, concessaoAlcanca, alcancaOsCargos, ordemDoCargo, conferirSaidaDeLideranca, conferirAtoSobreLideranca,
+  conferirVoltaDeLideranca, conferirNivelDeCima, conferirPinDeLideranca, conferirTrocaDeContatoDeLideranca, mesmoEmail, mesmoTelefone, ordemMinimaDaProvisoria,
+  MENSAGEM_NIVEL, MENSAGEM_NIVEL_PIN, MENSAGEM_NIVEL_CONTATO, MENSAGEM_PROPRIA };

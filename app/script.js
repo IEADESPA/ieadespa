@@ -937,7 +937,7 @@ async function cadastrarChaveAcessoAcao() {
   const apelido = await pedirTexto("Dê um nome a este aparelho (ex.: Celular da Maria):", "Nome do aparelho", "");
   if (apelido === null || apelido === undefined) return;
   const cabecalhos = { "Content-Type": "application/json" };
-  const o = await (await fetchProtegido(`${API_BASE}/chaves-acesso/registrar/opcoes`, { method: "POST", headers: cabecalhos, body: "{}", semFator: true })).json();
+  const o = await (await fetchProtegido(`${API_BASE}/chaves-acesso/registrar/opcoes`, { method: "POST", headers: cabecalhos, body: "{}" })).json();
   if (!o.sucesso) { mostrarToast(o.mensagem || "Não foi possível iniciar o cadastro.", "erro"); return; }
   let resposta;
   try { resposta = await SimpleWebAuthnBrowser.startRegistration({ optionsJSON: o.opcoes }); }
@@ -945,14 +945,14 @@ async function cadastrarChaveAcessoAcao() {
     mostrarToast(/InvalidState/i.test(String(e && e.name)) ? "Este aparelho já tem uma chave cadastrada para a sua matrícula." : "O cadastro foi cancelado ou o aparelho não respondeu.", "erro");
     return;
   }
-  const r = await (await fetchProtegido(`${API_BASE}/chaves-acesso/registrar`, { method: "POST", headers: cabecalhos, body: JSON.stringify({ resposta, apelido: String(apelido).trim() }), semFator: true })).json();
+  const r = await (await fetchProtegido(`${API_BASE}/chaves-acesso/registrar`, { method: "POST", headers: cabecalhos, body: JSON.stringify({ resposta, apelido: String(apelido).trim() }) })).json();
   mostrarToast(r.mensagem || (r.sucesso ? "Chave cadastrada." : "Não foi possível cadastrar."), r.sucesso ? "sucesso" : "erro");
   if (r.sucesso) carregarChavesAcesso();
 }
 
 async function removerChaveAcessoAcao(chaveId) {
   if (!(await confirmarAcao("Remover esta chave de acesso? Este aparelho deixa de confirmar a sua entrada.", "Remover"))) return;
-  const r = await (await fetchProtegido(`${API_BASE}/chaves-acesso/remover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaveId: Number(chaveId) }), semFator: true })).json();
+  const r = await (await fetchProtegido(`${API_BASE}/chaves-acesso/remover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaveId: Number(chaveId) }) })).json();
   mostrarToast(r.mensagem || "", r.sucesso ? "sucesso" : "erro");
   if (r.sucesso) carregarChavesAcesso();
 }

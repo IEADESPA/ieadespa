@@ -159,9 +159,12 @@ describe("confirmação reforçada (auth.exigirFatorRecente) — os quatro atos"
   const auth = require("../auth");
   const tokenCom = (fator) => auth.reassinarSessao({ membroId: 5, termosPendentes: [], via: "SENHA", permissoes: ["permissoes"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", ...(fator === undefined ? {} : { fator }) });
   const pedir = (token) => { const ctx = {}; const ok = auth.exigirFatorRecente({ headers: { "x-auth-token": token } }, ctx); return { ok, status: ctx.res && ctx.res.status, corpo: ctx.res && ctx.res.body }; };
-  test("fator recente (chave, senha ou o código de antes, < 10 min): passa", () => {
+  test("fator recente (< 10 min): na Geral, só a chave passa; a senha e o código de antes pedem a chave (login novo, 03/12/2026)", () => {
     expect(pedir(tokenCom({ via: "CHAVE", em: Date.now() - 60000 })).ok).toBe(true);
-    expect(pedir(tokenCom({ via: "CODIGO", em: Date.now() - 9 * 60000 })).ok).toBe(true);
+    for (const via of ["CODIGO", "SENHA"]) {
+      const r = pedir(tokenCom({ via, em: Date.now() - 60000 }));
+      expect([via, r.ok, r.status, r.corpo.confirmarCom]).toEqual([via, false, 428, "CHAVE"]);
+    }
   });
   test("fator velho, ausente ou NENHUM: 428 com precisaFator (a tela confirma e repete)", () => {
     for (const f of [{ via: "CHAVE", em: Date.now() - 11 * 60000 }, undefined, { via: "NENHUM", em: Date.now() }]) {

@@ -41,6 +41,13 @@ module.exports = async function (context, req) {
     naoLembrado(suspenso ? entrada.MENSAGEM_SUSPENSO : undefined);
     return;
   }
+  // O cargo de hoje é da Geral, e este aparelho foi lembrado sem passar pela chave (a pessoa era membro ou de outro cargo quando entrou): a sessão acaba
+  // aqui; ela entra com a senha e a chave do aparelho, como toda entrada da Geral. (O cargo dado ou mudado também derruba a sessão: isto cobre todo caminho.)
+  if (entrada.ehDaGeral(cargo) && !r.comChave) {
+    await auth.encerrarSessaoEspecifica(pool, sql, r.membroId, r.sid);
+    naoLembrado("Entre com a matrícula e a senha: o seu cargo pede a chave deste aparelho.");
+    return;
+  }
   const { body } = await entrada.concluir(pool, req, { membroId: r.membroId, nome: membro.Nome }, cargo, { fator: { via: "NENHUM", em: Date.now() }, sid: r.sid });
   entrada.responder(context, { body, cookie: r.cookie });
 };

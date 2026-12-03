@@ -60,6 +60,11 @@ module.exports = async function (context, req) {
 
   if (metodo !== "POST") { responder(405, { sucesso: false, mensagem: "Método não suportado." }); return; }
 
+  // Cadastrar ou remover uma chave (a própria, ou as de alguém, pela gestão da Geral) pede a confirmação recente: a sessão aberta (o aparelho lembrado, que
+  // não pede a digital) não basta para pôr uma chave nova, que depois confirmaria os atos de dinheiro grande. Na Geral, com a chave que já existe; nos
+  // outros cargos, com a senha de novo. (A 1ª chave da Geral se cadastra na entrada, com a senha: auth/segundo-fator.)
+  if (["registrar/opcoes", "registrar", "remover", "admin/remover"].includes(acao) && !auth.exigirFatorRecente(req, context)) return;
+
   if (acao === "registrar/opcoes") {
     const o = await segundoFator.opcoesDeCadastro(pool, req, { membroId: usuario.membroId, nome: usuario.nome });
     responder(o.erro ? 400 : 200, o.erro ? { sucesso: false, mensagem: o.erro } : { sucesso: true, opcoes: o.opcoes });

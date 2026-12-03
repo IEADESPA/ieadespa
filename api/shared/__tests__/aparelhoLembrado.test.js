@@ -62,6 +62,14 @@ describe("lembrar", () => {
     expect(u.sql).toMatch(/LembrarAte = DATEADD\(DAY, 30, SYSUTCDATETIME\(\)\)/);
     expect(u.sql).toMatch(/Encerrada = 0/);
   });
+  test("guarda se o aparelho passou pela chave (a Geral): sem dizer, não passou", async () => {
+    quando(/UPDATE SessoesAtivas SET AparelhoHash/, [{ n: 1 }]);
+    await aparelho.lembrar(await getPool(), SID, { comChave: true });
+    await aparelho.lembrar(await getPool(), SID);
+    const u = rodou(/UPDATE SessoesAtivas SET AparelhoHash/);
+    expect(u.map((x) => x.inputs.chave)).toEqual([true, false]);
+    expect(u[0].sql).toMatch(/LembradoComChave = @chave/);
+  });
   test("sessão que já não está aberta: não lembra", async () => {
     quando(/UPDATE SessoesAtivas SET AparelhoHash/, []);
     expect(await aparelho.lembrar(await getPool(), SID)).toBeNull();
@@ -88,12 +96,18 @@ describe("renovar", () => {
   test("duas abas ao mesmo tempo: a que perdeu a corrida renova sem trocar o cookie", async () => {
     quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linha());
     quando(/SET AparelhoAnteriorHash = AparelhoHash/, []);
-    expect(await aparelho.renovar(await getPool(), { sid: SID, segredo: seg })).toEqual({ ok: true, membroId: 20, sid: SID, cookie: null });
+    expect(await aparelho.renovar(await getPool(), { sid: SID, segredo: seg })).toEqual({ ok: true, membroId: 20, sid: SID, cookie: null, comChave: false });
   });
   test("o segredo anterior dentro do minuto: renova sem trocar", async () => {
     quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linha({ AparelhoHash: sha("B".repeat(43)), AparelhoAnteriorHash: sha(seg), AparelhoAnteriorAte: daqui(30000) }));
-    expect(await aparelho.renovar(await getPool(), { sid: SID, segredo: seg })).toEqual({ ok: true, membroId: 20, sid: SID, cookie: null });
+    expect(await aparelho.renovar(await getPool(), { sid: SID, segredo: seg })).toEqual({ ok: true, membroId: 20, sid: SID, cookie: null, comChave: false });
     expect(rodou(/Encerrada = 1/)).toHaveLength(0);
+  });
+  test("devolve se o aparelho passou pela chave", async () => {
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linha({ LembradoComChave: true }));
+    quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
+    expect(await aparelho.renovar(await getPool(), { sid: SID, segredo: seg })).toMatchObject({ ok: true, comChave: true });
+    expect(rodou(/FROM SessoesAtivas WHERE SessaoId = @sid/)[0].sql).toMatch(/LembradoComChave/);
   });
   test("o segredo anterior DEPOIS do minuto é cópia (roubo): encerra o aparelho e a sessão", async () => {
     quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linha({ AparelhoHash: sha("B".repeat(43)), AparelhoAnteriorHash: sha(seg), AparelhoAnteriorAte: daqui(-1000) }));

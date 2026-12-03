@@ -49,24 +49,27 @@ function lerCookie(req) {
   return null;
 }
 
-// Marca a sessão recém-criada como lembrada. Devolve o cabeçalho Set-Cookie, ou null se a sessão já não está aberta.
-async function lembrar(pool, sid) {
+// Marca a sessão recém-criada como lembrada. Devolve o cabeçalho Set-Cookie, ou null se a sessão já não está aberta. `comChave`: a entrada passou pela
+// chave do aparelho (a Geral, migração 502); o renovar de quem é da Geral hoje exige isso.
+async function lembrar(pool, sid, { comChave = false } = {}) {
   const segredo = novoSegredo();
-  const r = await pool.request().input("sid", sql.UniqueIdentifier, sid).input("h", sql.VarBinary(32), hashDoSegredo(segredo)).query(`
-    UPDATE SessoesAtivas SET AparelhoHash = @h, AparelhoAnteriorHash = NULL, AparelhoAnteriorAte = NULL, LembrarAte = DATEADD(DAY, ${VALIDADE_DIAS}, SYSUTCDATETIME())
+  const r = await pool.request().input("sid", sql.UniqueIdentifier, sid).input("h", sql.VarBinary(32), hashDoSegredo(segredo)).input("chave", sql.Bit, comChave === true).query(`
+    UPDATE SessoesAtivas SET AparelhoHash = @h, AparelhoAnteriorHash = NULL, AparelhoAnteriorAte = NULL, LembrarAte = DATEADD(DAY, ${VALIDADE_DIAS}, SYSUTCDATETIME()),
+           LembradoComChave = @chave
     OUTPUT 1 AS n
     WHERE SessaoId = @sid AND Encerrada = 0`);
   return (r.recordset || []).length ? cookieDoAparelho(sid, segredo) : null;
 }
 
-// Confere o cookie. Devolve { ok: true, membroId, sid, cookie } (cookie = o Set-Cookie do segredo novo, ou null quando não troca), { ok: false } ou
+// Confere o cookie. Devolve { ok: true, membroId, sid, cookie, comChave } (cookie = o Set-Cookie do segredo novo, ou null quando não troca), { ok: false } ou
 // { ok: false, roubo: true, membroId } (o segredo anterior usado depois do minuto: o aparelho e a sessão foram encerrados).
 async function renovar(pool, lido) {
   if (!lido || !lido.sid || !lido.segredo) return { ok: false };
   const l = (await pool.request().input("sid", sql.UniqueIdentifier, lido.sid).query(`
-    SELECT MembroId, Encerrada, AparelhoHash, AparelhoAnteriorHash, AparelhoAnteriorAte, LembrarAte
+    SELECT MembroId, Encerrada, AparelhoHash, AparelhoAnteriorHash, AparelhoAnteriorAte, LembrarAte, LembradoComChave
     FROM SessoesAtivas WHERE SessaoId = @sid`)).recordset[0];
   if (!l || l.Encerrada === true || l.Encerrada === 1 || !l.LembrarAte || new Date(l.LembrarAte) <= new Date()) return { ok: false };
+  const comChave = l.LembradoComChave === true || l.LembradoComChave === 1;
   const atual = comoBuffer(l.AparelhoHash);
   if (!atual) return { ok: false };
   const h = hashDoSegredo(lido.segredo);
@@ -80,11 +83,11 @@ async function renovar(pool, lido) {
         OUTPUT 1 AS n
         WHERE SessaoId = @sid AND AparelhoHash = @atual AND Encerrada = 0`);
     // a outra aba trocou primeiro: este segredo virou o anterior (vale 1 minuto) e o navegador já tem o novo
-    return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: (u.recordset || []).length ? cookieDoAparelho(lido.sid, novo) : null };
+    return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: (u.recordset || []).length ? cookieDoAparelho(lido.sid, novo) : null, comChave };
   }
   const anterior = comoBuffer(l.AparelhoAnteriorHash);
   if (anterior && iguais(h, anterior)) {
-    if (l.AparelhoAnteriorAte && new Date(l.AparelhoAnteriorAte) > new Date()) return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: null };
+    if (l.AparelhoAnteriorAte && new Date(l.AparelhoAnteriorAte) > new Date()) return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: null, comChave };
     await pool.request().input("sid", sql.UniqueIdentifier, lido.sid)
       .query(`UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME() WHERE SessaoId = @sid AND Encerrada = 0`);
     auth.marcarRevogadas([lido.sid]);

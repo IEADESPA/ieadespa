@@ -542,9 +542,10 @@ function exigirFatorRecente(req, context) {
   const sessao = getSessao(extrairToken(req));
   if (!sessao) { context.res = { status: 401, body: { sucesso: false, mensagem: "Sessão inválida ou expirada." } }; return false; }
   const f = sessao.fator;
-  const recente = !!(f && f.via && f.via !== "NENHUM" && Number.isFinite(f.em) && Date.now() - f.em < 10 * 60 * 1000);
-  if (recente) return true;
   const com = confirmarCom(sessao);
+  // na Geral, só a chave do aparelho vale como confirmação (a senha, não)
+  const recente = !!(f && f.via && f.via !== "NENHUM" && (com !== "CHAVE" || f.via === "CHAVE") && Number.isFinite(f.em) && Date.now() - f.em < 10 * 60 * 1000);
+  if (recente) return true;
   const mensagem = com === "CHAVE"
     ? "Este ato pede a confirmação de quem você é: use a chave deste aparelho (a digital ou o rosto)."
     : "Este ato pede a confirmação de quem você é: digite a sua senha de novo.";

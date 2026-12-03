@@ -284,7 +284,7 @@ describe("auth/renovar e o sair", () => {
   });
 
   test("o cookie certo: a MESMA sessão (o mesmo sid), a pessoa relida, sem confirmação recente, e o cookie trocado", async () => {
-    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao());
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ LembradoComChave: true }));
     quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
     quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
     quando(/FROM Lideranca l\s/, daGeral());
@@ -296,6 +296,29 @@ describe("auth/renovar e o sair", () => {
     expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
     expect(setCookie(r)).toMatch(/^ieadespa_aparelho=11111111-2222-3333-4444-555555555555\./);
     expect(setCookie(r)).not.toContain(seg);
+  });
+
+  test("o cargo de hoje é da Geral e o aparelho foi lembrado sem a chave (era membro, ou de outro cargo): 401, encerrado; entra pela senha e a chave", async () => {
+    for (const marca of [false, null, undefined]) {
+      mockRegras = []; mockConsultas = []; auth._reiniciarRevogacoes();
+      quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ LembradoComChave: marca }));
+      quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
+      quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
+      quando(/FROM Lideranca l\s/, daGeral());
+      quando(/SELECT MembroId FROM SessoesAtivas WHERE SessaoId = @id/, [{ MembroId: 20 }]);
+      const r = await chamar(hRenovar, { cookie });
+      expect([marca, r.status]).toEqual([marca, 401]);
+      expect(r.body.token).toBeUndefined();
+      expect(setCookie(r)).toMatch(/Max-Age=0/);
+      expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(1);
+    }
+    // o cargo que não é da Geral renova sem a marca
+    mockRegras = []; mockConsultas = []; auth._reiniciarRevogacoes();
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao());
+    quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
+    quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
+    quando(/FROM Lideranca l\s/, cargo());
+    expect((await chamar(hRenovar, { cookie })).status).toBe(200);
   });
 
   test("a pessoa saiu do rol: 401, a sessão encerrada e o cookie apagado", async () => {

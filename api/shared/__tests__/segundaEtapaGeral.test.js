@@ -99,6 +99,7 @@ describe("SegundoFator — a 2ª etapa da Geral, sem e-mail", () => {
     expect(s.fator.via).toBe("CHAVE");
     expect(segundoFator.fatorRecente(s)).toBe(true);
     expect(setCookie(r)).toMatch(/^ieadespa_aparelho=11111111-2222-3333-4444-555555555555\..+HttpOnly/);
+    expect(rodou(/UPDATE SessoesAtivas SET AparelhoHash/)[0].inputs.chave).toBe(true);     // o aparelho passou pela chave
     expect(r.headers["Cache-Control"]).toBe("no-store");
     expect(rodou(/SET Falhas = 0, BloqueadoAte = NULL/).map((c) => c.inputs.c)).toEqual(["FATOR"]);
   });
@@ -259,6 +260,30 @@ describe("a confirmação reforçada: na Geral a chave; nos outros cargos, a sen
     expect(r.body.token).toBeUndefined();
     expect(enviarEmailNotificacao).not.toHaveBeenCalled();
   });
+  test("cadastrar, remover e tirar as chaves de alguém pedem a confirmação recente (na Geral, só a chave vale): 428 antes de tocar o banco", async () => {
+    const admin = { concessoes: [{ origem: "PROPRIA", permissoes: ["permissoes", "financeiro"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null }], nivel: "GLOBAL" };
+    const casos = [
+      [sessaoGeral(admin), "CHAVE"],                                                              // o aparelho lembrado (fator NENHUM)
+      [sessaoGeral({ ...admin, fator: { via: "SENHA", em: Date.now() - 1000 } }), "CHAVE"],       // na Geral, a senha não vale como confirmação
+      [sessaoGeral({ ...admin, fator: { via: "CHAVE", em: Date.now() - 11 * 60000 } }), "CHAVE"], // a chave de 11 minutos atrás já venceu
+      [sessaoLocal(), "SENHA"]
+    ];
+    for (const [token, com] of casos) {
+      for (const [acao, corpo] of [["registrar/opcoes", {}], ["registrar", { resposta: {}, apelido: "x" }], ["remover", { chaveId: 1 }], ["admin/remover", { membroId: 21, motivo: "perdeu" }]]) {
+        if (acao === "admin/remover" && com === "SENHA") continue;                 // (só o nível geral chega a esta ação)
+        mockConsultas = [];
+        const r = await chamar(hChaves, { acao, corpo, token });
+        expect([acao, com, r.status, r.body.confirmarCom]).toEqual([acao, com, 428, com]);
+        expect(mockConsultas).toHaveLength(0);
+      }
+    }
+    // confirmada pela chave agora: o cadastro segue
+    espiar(segundoFator, "opcoesDeCadastro", async () => ({ opcoes: { challenge: "abc" } }));
+    const ok = await chamar(hChaves, { acao: "registrar/opcoes", token: sessaoGeral({ fator: { via: "CHAVE", em: Date.now() - 1000 } }) });
+    expect(ok.status).toBe(200);
+    expect(ok.body.opcoes).toEqual({ challenge: "abc" });
+  });
+
   test("a lista das chaves (gestão da Geral) não depende mais da senha do cargo: os cargos da Geral e quem tem chave", async () => {
     quando(/FROM Lideranca l JOIN Papeis p/, [{ membroId: 20, nome: "Ana Souza", papel: "Tesoureiro Geral", chaves: 1, ultimoUsoEm: null }]);
     const token = sessaoGeral({ concessoes: [{ origem: "PROPRIA", permissoes: ["permissoes"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null }], nivel: "GLOBAL" });

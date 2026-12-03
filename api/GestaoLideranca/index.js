@@ -193,6 +193,9 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
       if (!violouUnicidade(erro)) throw erro;
       return { sucesso: false, mensagem: "Esta pessoa acabou de receber acesso por outro pedido. Atualize a tela e altere o cargo dela, em vez de criar outro." };
     }
+    // o 1º cargo: as sessões de MEMBRO dela caem (e o aparelho lembrado junto, a mesma linha); no login seguinte a sessão já nasce com o cargo (na Geral,
+    // com a chave do aparelho depois da senha)
+    await derrubarAcessos(pool, membroId);
   }
 
   // (O desbloqueio de quem errou a senha muitas vezes é a senha provisória da secretaria, GestaoPinMembro: ela zera as tentativas.)

@@ -176,11 +176,13 @@ describe("eventos que derrubam sessões", () => {
     }
     const conceder = (extra) => ({ membroId: 20, papelId: 2, escopoTipo: "CONGREGACAO", escopoId: 7, senha: "Senha#2026", ...extra });
 
-    test("cargo NOVO: não derruba ninguém", async () => {
+    test("cargo NOVO (o 1º cargo de um membro): as sessões de membro dele caem (e o aparelho lembrado junto); no login seguinte, a sessão já nasce com o cargo", async () => {
       banco();
       const r = await chamar(hLideranca, { token: geral(), corpo: conceder() });
       expect(r.body.sucesso).toBe(true);
-      expect(rodou(/UPDATE SessoesAtivas/)).toHaveLength(0);
+      expect(rodou(REVOGA_DO_MEMBRO).map((c) => Number(c.inputs.membroId))).toEqual([20]);
+      expect(auth.sessaoRevogada(SID.alvo)).toBe(true);
+      expect(auth.sessaoRevogada(SID.delegado)).toBe(false);
     });
     test("cargo ALTERADO (papel/escopo): derruba a pessoa e os delegados, e cancela as delegações do cargo", async () => {
       banco({ lideranca: [{ LiderancaId: 9, PapelId: 1, EscopoTipo: "GLOBAL", EscopoId: null }], delegados: [77] });

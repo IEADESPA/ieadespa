@@ -55,7 +55,7 @@ async function concluir(pool, req, pessoa, cargo, { fator, sid = null, lembrar =
   let cookie = null;
   if (lembrar && !sid) {
     const s = auth.getSessao(body.token);
-    if (s && s.sid) cookie = await aparelho.lembrar(pool, s.sid);
+    if (s && s.sid) cookie = await aparelho.lembrar(pool, s.sid, { comChave: !!(fator && fator.via === "CHAVE") });
   }
   return { body, cookie };
 }

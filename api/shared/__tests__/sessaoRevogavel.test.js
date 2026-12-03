@@ -28,7 +28,6 @@ const hDelegacoes = require("../../GestaoDelegacoes/index.js");
 const hLideranca = require("../../GestaoLideranca/index.js");
 const hSessoes = require("../../GestaoSessoes/index.js");
 const hPessoas = require("../../GestaoPessoas/index.js");
-const hPin = require("../../MembroPin/index.js");
 const hMedidas = require("../../GestaoMedidasCautelares/index.js");
 
 const SID = { atual: "aaaaaaaa-0000-0000-0000-000000000001", outra: "aaaaaaaa-0000-0000-0000-000000000002", delegado: "aaaaaaaa-0000-0000-0000-000000000003", alvo: "aaaaaaaa-0000-0000-0000-000000000004" };
@@ -237,17 +236,7 @@ describe("eventos que derrubam sessões", () => {
     });
   });
 
-  test("MembroPin: o PIN novo derruba as OUTRAS sessões da pessoa e mantém a atual (com a marca de provisório tirada)", async () => {
-    quando(/SELECT MembroId, DataNascimento FROM MembroReferencia/, [{ MembroId: 40, DataNascimento: null }]);
-    quando(/SELECT @@ROWCOUNT AS n/, [{ n: 1 }]);
-    quando(REVOGA_DO_MEMBRO, abertasPorMembro({ 40: [SID.atual, SID.outra] }));
-    const atual = sessaoDe(40, SID.atual, { via: "CODIGO", nivel: null, escopoCongregacoes: [] });
-    const r = await chamar(hPin, { token: atual, corpo: { pin: "7392" } });
-    expect(r.body.sucesso).toBe(true);
-    expect(rodou(REVOGA_DO_MEMBRO)[0].inputs).toMatchObject({ membroId: 40, exceto: SID.atual });
-    expect(auth.getSessao(sessaoDe(40, SID.outra))).toBeNull();
-    expect(auth.getSessao(r.body.token)).toMatchObject({ sid: SID.atual, pinProvisorio: false });
-  });
+  // (O PIN novo derrubando as outras sessões virou a senha nova: AuthCriarSenha em authEntrar.test.js; a troca da senha, TrocarSenha, aqui acima.)
 
   test("Medida cautelar com suspensão do acesso: as sessões da pessoa caem na hora; sem suspensão, não", async () => {
     quando(/SELECT MembroId FROM MembroReferencia WHERE MembroId = @id/, [{ MembroId: 20 }]);

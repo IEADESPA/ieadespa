@@ -90,7 +90,7 @@ const conferirTrocaDeEmailDeLideranca = (pool, sql, req, context, usuario, membr
 const conferirVoltaDeLideranca = (pool, sql, req, context, usuario, membroId) => conferirAtoSobreLideranca(pool, sql, req, context, usuario, membroId, MENSAGEM_NIVEL);
 
 // O PIN provisório abre a sessão de titular da pessoa (e derruba as dela).
-const MENSAGEM_NIVEL_PIN = "Esta pessoa tem cargo de liderança de nível acima do seu: só a secretaria do nível do cargo (ou de cima) gera o PIN provisório dela.";
+const MENSAGEM_NIVEL_PIN = "Esta pessoa tem cargo de liderança de nível acima do seu: só a secretaria do nível do cargo (ou de cima) gera a senha provisória dela.";
 const conferirPinDeLideranca = (pool, sql, req, context, usuario, membroId) => conferirAtoSobreLideranca(pool, sql, req, context, usuario, membroId, MENSAGEM_NIVEL_PIN);
 
 module.exports = { cargosVigentes, concessaoAlcanca, alcancaOsCargos, ordemDoCargo, conferirSaidaDeLideranca, conferirAtoSobreLideranca, conferirTrocaDeEmailDeLideranca,

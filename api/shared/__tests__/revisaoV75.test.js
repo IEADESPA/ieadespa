@@ -38,7 +38,6 @@ const hEnquetes = require("../../GestaoEnquetes/index.js");
 const hDocumentos = require("../../GestaoDocumentos/index.js");
 const hProjetos = require("../../GestaoProjetos/index.js");
 const hFoto = require("../../MinhaFoto/index.js");
-const hPin = require("../../MembroPin/index.js");
 const hPresenca = require("../../RegistrarPresenca/index.js");
 const hConta = require("../../VerificarContaMembro/index.js");
 
@@ -162,14 +161,18 @@ describe("TrocarSenha — a senha ATUAL é conferida e conta nas tentativas do l
   });
 });
 
-describe("a sessão do PIN provisório só serve para criar o PIN definitivo", () => {
+// A sessão do PIN PROVISÓRIO (de antes do login novo, 03/12/2026) só servia para criar o PIN, e a rota de criar o PIN se aposentou: o token que ainda
+// estiver vivo (12 h no máximo depois da troca) vale como sessão vencida — a pessoa entra de novo com a matrícula e o PIN provisório, que abre
+// "crie a sua senha" (shared/senhaPessoa.js, a passagem).
+describe("a sessão do PIN provisório (de antes do login novo) já não serve: 401, entrar de novo", () => {
   const provisoria = (extra = {}) => tokenDe(20, { via: "PIN", pinProvisorio: true, ...extra });
-  test("as portas de sessão recusam com 403 + criarPin; só a de criar o PIN deixa passar", () => {
+  test("as portas de sessão recusam com 401, sem a marca de criar o PIN", () => {
     const ctx = () => ({});
     const req = { headers: { "x-auth-token": provisoria() } };
     for (const porta of [
       (c) => auth.exigirLogin(req, c),
       (c) => auth.exigirLoginIgnorandoTermos(req, c),
+      (c) => auth.exigirLoginIgnorandoTermos(req, c, { permitirProvisorio: true }),
       (c) => auth.exigirTitular(req, c, 20),
       (c) => auth.exigirPermissao(req, c, "pessoas"),
       (c) => auth.exigirAlgumaPermissao(req, c, ["pessoas"]),
@@ -178,35 +181,15 @@ describe("a sessão do PIN provisório só serve para criar o PIN definitivo", (
     ]) {
       const c = ctx();
       expect(porta(c)).toBeNull();
-      expect(c.res).toMatchObject({ status: 403, body: { criarPin: true } });
+      expect(c.res.status).toBe(401);
+      expect(c.res.body.criarPin).toBeUndefined();
     }
-    const c = ctx();
-    expect(auth.exigirLoginIgnorandoTermos(req, c, { permitirProvisorio: true })).toMatchObject({ membroId: 20, pinProvisorio: true });
-    expect(c.res).toBeUndefined();
   });
-  test("numa rota de autoatendimento de verdade (MinhaFoto): 403 + criarPin, sem consultar o banco", async () => {
+  test("numa rota de autoatendimento de verdade (MinhaFoto): 401, sem consultar o banco", async () => {
     const r = await chamar(hFoto, { metodo: "GET", ligado: { matricula: "20" }, token: provisoria() });
-    expect(r.status).toBe(403);
-    expect(r.body.criarPin).toBe(true);
+    expect(r.status).toBe(401);
+    expect(r.body.criarPin).toBeUndefined();
     expect(mockConsultas).toHaveLength(0);
-  });
-  test("a sessão trocada por MembroPin mantém a validade original: trocar o PIN não ganha mais 12 horas", async () => {
-    const hora = 3600 * 1000, t0 = Date.now();
-    const agora = jest.spyOn(Date, "now");
-    try {
-      agora.mockReturnValue(t0);
-      const original = provisoria();
-      quando(/FROM MembroReferencia WHERE MembroId = @id/, [{ MembroId: 20, Nome: "Ana Souza", DataNascimento: null }]);
-      quando(/FROM MembroPins/, [{ PinHash: pin.hashPin("4081", 20), Provisorio: true, ProvisorioExpiraEm: new Date(t0 + 86400000) }]);
-      quando(/SELECT @@ROWCOUNT AS n/, [{ n: 1 }]);
-      agora.mockReturnValue(t0 + 3 * hora);
-      const r = await chamar(hPin, { token: original, corpo: { pin: "6205" } });
-      expect(r.status).toBe(200);
-      agora.mockReturnValue(t0 + 11 * hora);
-      expect(auth.getSessao(r.body.token)).toMatchObject({ membroId: 20, pinProvisorio: false });
-      agora.mockReturnValue(t0 + 12 * hora + 1000);                                                 // 12 h depois do token ORIGINAL (se tivesse renovado, ainda valeria)
-      expect(auth.getSessao(r.body.token)).toBeNull();
-    } finally { agora.mockRestore(); }
   });
   test("reassinarMantendoValidade: token inválido ou sem prazo não é renovado", () => {
     expect(auth.reassinarMantendoValidade("lixo", { a: 1 })).toBeNull();
@@ -368,10 +351,10 @@ describe("Enquetes — o voto é da matrícula da SESSÃO", () => {
     for (const id of ["abc", "0", "1e1", "-3"]) expect((await votar(certo(), tokenDe(20), id)).status).toBe(400);
     expect(gravados()).toHaveLength(0);
   });
-  test("a sessão do PIN provisório não vota (precisa criar o PIN antes)", async () => {
+  test("a sessão do PIN provisório (de antes do login novo) não vota: 401", async () => {
     monta();
     const r = await votar(certo(), tokenDe(20, { via: "PIN", pinProvisorio: true }));
-    expect(r.status).toBe(403);
+    expect(r.status).toBe(401);
     expect(gravados()).toHaveLength(0);
   });
   test("encerrada, ou fora do público da enquete: nada é gravado", async () => {
@@ -406,7 +389,7 @@ describe("listas que mostram quem votou e projetos exigem sessão", () => {
   });
   test("a sessão de PIN provisório também não lista", async () => {
     const token = tokenDe(20, { via: "PIN", pinProvisorio: true });
-    expect((await chamar(hEnquetes, { metodo: "GET", token })).status).toBe(403);
+    expect((await chamar(hEnquetes, { metodo: "GET", token })).status).toBe(401);
     expect(mockConsultas).toHaveLength(0);
   });
 });

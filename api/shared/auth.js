@@ -374,17 +374,13 @@ function temSessaoAssinada(req) {
 // Mesmo corpo que exigirLogin tinha antes dos Termos (v2.7) — usada só pelo
 // endpoint de assinatura (GestaoTermos), que não pode ficar preso atrás do
 // próprio bloqueio que ele existe pra resolver.
-// `permitirProvisorio`: só a rota de criar o PIN (MembroPin) aceita a sessão aberta com o PIN PROVISÓRIO que a Secretaria gerou. Em todas as outras essa sessão é
-// recusada (403 com `criarPin`): o provisório é uma credencial que a Secretaria conhece e só serve para a pessoa escolher o PIN dela.
-function exigirLoginIgnorandoTermos(req, context, { permitirProvisorio = false } = {}) {
+// A sessão aberta com o PIN PROVISÓRIO (de antes do login novo, 03/12/2026: `pinProvisorio`) só servia para criar o PIN, e essa rota se aposentou: ela vale
+// como sessão vencida (401). A pessoa entra de novo com a matrícula e o provisório, que abre "crie a sua senha" (shared/senhaPessoa.js).
+function exigirLoginIgnorandoTermos(req, context) {
   const token = extrairToken(req);
   const sessao = token ? getSessao(token) : null;
-  if (!sessao) {
+  if (!sessao || sessao.pinProvisorio === true) {
     context.res = { status: 401, body: { sucesso: false, mensagem: tokenRevogado(token) ? MENSAGEM_SESSAO_ENCERRADA : "Faça login para continuar." } };
-    return null;
-  }
-  if (sessao.pinProvisorio === true && !permitirProvisorio) {
-    context.res = { status: 403, body: { sucesso: false, mensagem: "Crie o seu PIN para continuar.", criarPin: true } };
     return null;
   }
   return sessao;

@@ -1,7 +1,7 @@
 // vD.4 — segundo fator da liderança (chave de acesso + código por e-mail): o que precisa valer sem navegador.
 //  - o bilhete da senha certa: assinado, 5 minutos, não serve como token de sessão (e vice-versa), não aceita adulteração;
 //  - a origem só pode ser nossa (produção, Static Web App, localhost);
-//  - o login decide a etapa certa: chave > código > entra com aviso;
+//  - (a 1ª etapa, a senha, é a porta única AuthEntrar: authEntrar.test.js);
 //  - a segunda etapa recusa bilhete inválido e conclui o login só com chave/código confirmados;
 //  - o fator recente vale 10 minutos e nunca para via NENHUM.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-para-o-segundo-fator-0123456789";
@@ -110,62 +110,23 @@ describe("desafios e opções", () => {
   });
 });
 
-describe("login em duas etapas (LoginSecretaria) e segunda etapa (SegundoFator)", () => {
+describe("a segunda etapa (SegundoFator)", () => {
   const auth = require("../auth");
-  const senhaHash = auth.hashSenha("Senha@Forte1");
-  const linha = { membroId: 12, papelId: 3, escopoTipo: "AREA", escopoId: 1, senhaHash, departamentoId: null, ativoAte: null, papelNome: "Pastor de Área", papelNivel: "AREA", permissoesStr: "reunioes", nome: "Gabriela", ativo: 1 };
-  let login, segunda;
+  const linha = { membroId: 12, papelId: 3, escopoTipo: "AREA", escopoId: 1, departamentoId: null, ativoAte: null, papelNome: "Pastor de Área", papelNivel: "AREA", permissoesStr: "reunioes", nome: "Gabriela", ativo: 1 };
+  let segunda;
   beforeAll(() => {
     jest.doMock("../pinMembro", () => ({ reservarTentativa: jest.fn(async () => ({ bloqueado: false })), limparTentativas: jest.fn(async () => {}), LIMITE_FALHAS_SENHA: 10 }));
     jest.doMock("../escopo", () => ({ resolverEscopoCongregacoes: jest.fn(async () => [1, 2]), resolverNomeExtensao: jest.fn(async () => null) }));
     jest.doMock("../termos", () => ({ termosPendentes: jest.fn(async () => []) }));
     jest.doMock("../delegacoes", () => ({ concessoesDelegadas: jest.fn(async () => ({ delegacoesAtivas: [], concessoes: [] })) }));
     jest.doMock("../compliance", () => ({ permissoesComRecertificacaoExpirada: jest.fn(async () => []) }));
-    login = require("../../LoginSecretaria/index.js");
     segunda = require("../../SegundoFator/index.js");
   });
   beforeEach(() => { poolFalso.liderancas = [linha]; poolFalso.chaves = []; poolFalso.desafios.length = 0; poolFalso.membro = { Nome: "Gabriela", Email: "gabriela@exemplo.org" }; });
   const contexto = () => ({ bindingData: {}, log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn() }) });
 
-  test("senha errada: mensagem genérica, sem bilhete", async () => {
-    const ctx = contexto();
-    await login(ctx, reqCom("https://app.ieadespa.org.br", { body: { matricula: 12, senha: "errada" } }));
-    expect(ctx.res.body).toEqual({ sucesso: false, mensagem: expect.stringMatching(/incorreta/) });
-  });
-  test("senha certa + chave cadastrada: devolve bilhete e opções da chave, SEM token", async () => {
-    poolFalso.chaves = [{ ChaveId: 1, MembroId: 12, CredencialId: "cred-abc", ChavePublica: Buffer.from("pk").toString("base64url"), Apelido: "celular" }];
-    const ctx = contexto();
-    await login(ctx, reqCom("https://app.ieadespa.org.br", { body: { matricula: 12, senha: "Senha@Forte1" } }));
-    expect(ctx.res.body.sucesso).toBe(true);
-    expect(ctx.res.body.segundoFator).toBe("chave");
-    expect(ctx.res.body.token).toBeUndefined();
-    expect(ctx.res.body.opcoes.allowCredentials[0].id).toBe("cred-abc");
-    expect(segundoFator.lerBilhete(ctx.res.body.bilhete)).toMatchObject({ membroId: 12, papelId: 3 });
-    expect(ctx.res.body.podeCodigo).toBe(true);
-  });
-  test("senha certa, sem chave, com e-mail: manda o código e devolve bilhete (etapa 'codigo')", async () => {
-    const { enviarEmailNotificacao } = require("../notificacaoEmail");
-    enviarEmailNotificacao.mockClear();
-    const ctx = contexto();
-    await login(ctx, reqCom("https://app.ieadespa.org.br", { body: { matricula: 12, senha: "Senha@Forte1" } }));
-    expect(ctx.res.body).toMatchObject({ sucesso: true, segundoFator: "codigo", emailMascarado: "g******@exemplo.org" });
-    expect(ctx.res.body.token).toBeUndefined();
-    expect(enviarEmailNotificacao).toHaveBeenCalledWith(expect.objectContaining({ email: "gabriela@exemplo.org" }));
-    expect(enviarEmailNotificacao.mock.calls[0][0].mensagem).toMatch(/\d{6}/);
-  });
-  test("senha certa, sem chave e sem e-mail: entra com aviso (via NENHUM) — ninguém fica trancado fora", async () => {
-    poolFalso.membro = { Nome: "Gabriela", Email: null };
-    const ctx = contexto();
-    await login(ctx, reqCom("https://app.ieadespa.org.br", { body: { matricula: 12, senha: "Senha@Forte1" } }));
-    expect(ctx.res.body.sucesso).toBe(true);
-    expect(typeof ctx.res.body.token).toBe("string");
-    expect(ctx.res.body.fator).toBe("NENHUM");
-    expect(ctx.res.body.avisoFator).toMatch(/chave de acesso/);
-    const sessao = auth.getSessao(ctx.res.body.token);
-    expect(sessao.fator.via).toBe("NENHUM");
-    expect(sessao.via).toBe("SENHA");
-    expect(segundoFator.fatorRecente(sessao)).toBe(false);
-  });
+  // A 1ª etapa (a senha) é a porta única AuthEntrar desde o login novo (03/12/2026): os testes dela estão em authEntrar.test.js (a Geral com e sem chave,
+  // a senha errada). O código por e-mail e o "entra com aviso" (via NENHUM) acabaram por decisão do responsável.
   test("segunda etapa: bilhete inválido = 401; código certo conclui o login com fator CODIGO na sessão", async () => {
     const ctx1 = contexto(); ctx1.bindingData.acao = "codigo";
     await segunda(ctx1, reqCom("https://app.ieadespa.org.br", { body: { bilhete: "F.lixo.lixo", codigo: "123456" } }));

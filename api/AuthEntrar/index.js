@@ -60,7 +60,8 @@ module.exports = async function (context, req) {
     await falhar();
     return;
   }
-  const r = await senhas.conferir(pool, matricula, senha, { passagem: true });
+  // A conferência lê a senha e reserva a tentativa no banco: se cair aí, também não conta contra a conexão.
+  const r = await semContarSeCair(() => senhas.conferir(pool, matricula, senha, { passagem: true }));
   if (!r.ok) {
     // Só a partir do SEGUNDO bloqueio (10 erros ou mais): o primeiro é engano comum, e a trilha não deve poder ser inundada por quem erra de propósito.
     if (r.bloqueadaAgora && r.falhas >= 2 * senhas.LIMITE_FALHAS) {

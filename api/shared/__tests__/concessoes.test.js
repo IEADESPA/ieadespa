@@ -18,7 +18,9 @@ jest.mock("../notificacaoEmail", () => ({ enviarEmailNotificacao: jest.fn(async 
 const auth = require("../auth");
 const escopoRotas = require("../escopoRotas");
 const { hojeBrasilia } = require("../dataBrasilia");
-const hLogin = require("../../LoginSecretaria/index.js");
+const hEntrar = require("../../AuthEntrar/index.js");
+const senhas = require("../senhaPessoa");
+const entrada = require("../entradaPessoa");
 const hPinGestao = require("../../GestaoPinMembro/index.js");
 const hCatalogos = require("../../GestaoCatalogos/index.js");
 const hBusca = require("../../BuscaGlobal/index.js");
@@ -170,10 +172,13 @@ describe("rotas de verdade obedecem o escopo DA PERMISSÃO", () => {
 });
 
 // =====================================================================================================================================================
-describe("LoginSecretaria monta uma concessão por cargo e por delegação", () => {
+// A entrada (AuthEntrar, login novo de 03/12/2026; antes o LoginSecretaria) monta a sessão da liderança por sessaoLideranca.concluirLogin.
+describe("a entrada monta uma concessão por cargo e por delegação", () => {
   const NOMES_DA_AREA = ["Central", "Vila Nova", "Jardim das Flores", "Parque Industrial", "Bairro Alto", "Campo Verde", "Morada do Sol", "Nova Esperança", "Recanto Feliz", "Boa Vista"];
   function banco({ ativoAte = null, delegacoes = [] } = {}) {
-    quando(/FROM Lideranca l\s+JOIN Papeis p ON p\.PapelId = l\.PapelId\s+JOIN MembroReferencia m/, [{ membroId: 5, escopoTipo: "AREA", escopoId: 3, senhaHash: auth.hashSenha("Senha#1"), departamentoId: null, ativoAte, papelNome: "Pastor de Área", papelNivel: "AREA", permissoesStr: "pessoas,reunioes", nome: "Pr. João", ativo: 1 }]);
+    quando(/FROM Lideranca l\s+JOIN Papeis p ON p\.PapelId = l\.PapelId\s+JOIN MembroReferencia m/, [{ membroId: 5, escopoTipo: "AREA", escopoId: 3, departamentoId: null, ativoAte, papelNome: "Pastor de Área", papelNivel: "AREA", permissoesStr: "pessoas,reunioes", nome: "Pr. João", ativo: 1 }]);
+    quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, [{ MembroId: 5, Nome: "Pr. João" }]);
+    quando(/FROM SenhasPessoa/, [{ SenhaHash: senhas.hashSenha("Senha#1", 5), Provisoria: false, ProvisoriaExpiraEm: null }]);
     quando(/UPDATE t SET\s+Falhas = CASE/, [{ EstavaBloqueado: false, Falhas: 1, BloqueadaAgora: false }]);
     quando(/SELECT Nome FROM Congregacoes WHERE AreaId = @id/, NOMES_DA_AREA.map((Nome) => ({ Nome })));
     quando(/SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id/, [{ Nome: "Distante" }]);
@@ -184,7 +189,7 @@ describe("LoginSecretaria monta uma concessão por cargo e por delegação", () 
 
   test("o token leva as concessões (e não os campos de topo); a resposta à tela traz a união", async () => {
     banco({ ativoAte: dia(+30), delegacoes: [delegacao()] });
-    const r = await chamar(hLogin, { corpo: { matricula: 5, senha: "Senha#1" } });
+    const r = await chamar(hEntrar, { corpo: { matricula: 5, senha: "Senha#1" } });
     expect(r.body.sucesso).toBe(true);
     const bruto = JSON.parse(Buffer.from(r.body.token.split(".")[0], "base64url").toString("utf8"));
     expect(bruto.permissoes).toBeUndefined();
@@ -205,27 +210,30 @@ describe("LoginSecretaria monta uma concessão por cargo e por delegação", () 
     expect(escopoRotas.exigirGeral(req(tk), {}, "pessoas")).toBeNull();
   });
   test("tela: cargo Global de escopo limitado + delegação Departamental de escopo TODAS NÃO é geral (nível e escopo de concessões diferentes)", async () => {
-    quando(/FROM Lideranca l\s+JOIN Papeis p ON p\.PapelId = l\.PapelId\s+JOIN MembroReferencia m/, [{ membroId: 5, escopoTipo: "AREA", escopoId: 3, senhaHash: auth.hashSenha("Senha#1"), departamentoId: null, ativoAte: null, papelNome: "Secretário", papelNivel: "GLOBAL", permissoesStr: "pessoas,reunioes", nome: "Pr. João", ativo: 1 }]);
+    quando(/FROM Lideranca l\s+JOIN Papeis p ON p\.PapelId = l\.PapelId\s+JOIN MembroReferencia m/, [{ membroId: 5, escopoTipo: "AREA", escopoId: 3, departamentoId: null, ativoAte: null, papelNome: "Secretário", papelNivel: "GLOBAL", permissoesStr: "pessoas,reunioes", nome: "Pr. João", ativo: 1 }]);
     banco({ delegacoes: [delegacao({ papelNome: "Líder Geral de Departamento", papelNivel: "DEPARTAMENTO", permissoesStr: "pessoas" })] });
-    const r = await chamar(hLogin, { corpo: { matricula: 5, senha: "Senha#1" } });
-    expect(r.body).toMatchObject({ sucesso: true, nivel: "GLOBAL", escopo: "TODAS", geral: false });
+    // a Geral passa pela chave do aparelho antes da sessão (authEntrar.test.js): aqui, a sessão que a etapa da chave conclui
+    const pool = await require("../db").getPool();
+    const { cargo } = await entrada.cargoDaPessoa(pool, 5);
+    const { body } = await entrada.concluir(pool, { headers: {} }, { membroId: 5, nome: "Pr. João" }, cargo, { fator: { via: "CHAVE", em: Date.now() } });
+    expect(body).toMatchObject({ sucesso: true, nivel: "GLOBAL", escopo: "TODAS", geral: false });
   });
   test("a delegação vale até o fim dela OU do mandato do cargo delegado, o que vier primeiro", async () => {
     banco({ delegacoes: [delegacao({ DataFimTexto: dia(+10), LiderancaAtivoAteTexto: dia(+2) })] });
-    const r = await chamar(hLogin, { corpo: { matricula: 5, senha: "Senha#1" } });
+    const r = await chamar(hEntrar, { corpo: { matricula: 5, senha: "Senha#1" } });
     const bruto = JSON.parse(Buffer.from(r.body.token.split(".")[0], "base64url").toString("utf8"));
     expect(bruto.concessoes[1].ate).toBe(dia(+2));
   });
   test("recertificação vencida tira a permissão de TODAS as concessões", async () => {
     banco({ delegacoes: [delegacao({ permissoesStr: "financeiro,pessoas" })] });
     quando(/FROM RecertificacoesAcesso r/, [{ Permissao: "pessoas" }]);
-    const r = await chamar(hLogin, { corpo: { matricula: 5, senha: "Senha#1" } });
+    const r = await chamar(hEntrar, { corpo: { matricula: 5, senha: "Senha#1" } });
     const bruto = JSON.parse(Buffer.from(r.body.token.split(".")[0], "base64url").toString("utf8"));
     expect(bruto.concessoes.map((c) => c.permissoes)).toEqual([["reunioes"], ["financeiro"]]);
   });
   test("tamanho do token: área de 10 congregações + 3 delegações de área cabe folgado num cabeçalho (< 4 KB)", async () => {
     banco({ delegacoes: [1, 2, 3].map((i) => delegacao({ DelegacaoId: i, EscopoTipo: "AREA", EscopoId: 3, papelNivel: "AREA", permissoesStr: "pessoas,reunioes,financeiro,disciplina" })) });
-    const r = await chamar(hLogin, { corpo: { matricula: 5, senha: "Senha#1" } });
+    const r = await chamar(hEntrar, { corpo: { matricula: 5, senha: "Senha#1" } });
     expect(r.body.token.length).toBeLessThan(4096);
     // cargo de área + delegações de área: escopo largo não faz ninguém geral
     expect(r.body.geral).toBe(false);

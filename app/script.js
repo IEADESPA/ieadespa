@@ -502,6 +502,14 @@ async function fetchProtegido(url, opts = {}) {
     throw falhaDeRede;
   }
   if (res.status === 401) {
+    // Login novo: a sessão de 12 h venceu num aparelho lembrado? Renova pelo cookie do aparelho e repete a chamada UMA vez. Se a renovação trouxe OUTRA
+    // pessoa (outra entrada lembrada depois, neste aparelho), nada se repete: a tela recomeça com a sessão nova.
+    if (!opts.jaRenovou && aparelhoLembradoNaPagina()) {
+      const antes = authMatricula;
+      const nova = await renovarEntrada();
+      if (nova && String(nova.matricula) === String(antes)) return fetchProtegido(url, Object.assign({}, opts, { jaRenovou: true }));
+      if (nova) { mostrarTelaPainelInicial(); throw new Error("Sessão renovada para outra pessoa"); }
+    }
     // v7.6 — a sessão pode ter sido ENCERRADA (saiu em outro aparelho, senha trocada, cargo alterado...): o servidor diz "Sua sessão foi encerrada. Entre
     // novamente." e a tela trata igual à sessão vencida.
     const dados401 = await res.clone().json().catch(() => null);
@@ -633,6 +641,42 @@ async function acessarPainel() {
   entradaPendente = { matricula, senha, lembrar };
   await seguirEntrada(data);
 }
+
+// ---- O APARELHO LEMBRADO: ao abrir a página sem sessão na aba, e quando a sessão de 12 h vence (o 401 do fetchProtegido), a entrada se renova sozinha
+// pelo cookie do aparelho (auth/renovar). Sem o cookie, vencido (30 dias sem uso) ou encerrado (Sair, "Minhas sessões", senha trocada): a tela de entrar. ----
+let renovandoEntrada = null;   // a renovação em curso: uma só, mesmo com várias chamadas recusadas ao mesmo tempo
+function aparelhoLembradoNaPagina() { try { return localStorage.getItem(CHAVE_LEMBRADO) === "1"; } catch (_) { return false; } }
+
+// Promise<objeto da entrada | null>. Só a recusa do servidor (401) apaga a marca; sem internet, a marca fica para a próxima vez.
+function renovarEntrada() {
+  if (!aparelhoLembradoNaPagina()) return Promise.resolve(null);
+  if (!renovandoEntrada) {
+    renovandoEntrada = (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/auth/renovar`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const data = await res.json().catch(() => null);
+        if (res.status === 401) { try { localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento */ } }
+        if (!res.ok || !data || !data.sucesso || !data.token) return null;
+        salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+        return data;
+      } catch (_) { return null; }
+    })().finally(() => { renovandoEntrada = null; });
+  }
+  return renovandoEntrada;
+}
+
+// Ao abrir: a tela de entrar fica escondida enquanto a renovação responde (sem piscar o formulário para quem já está lembrado).
+async function entrarPeloAparelhoLembrado() {
+  if (authToken || !aparelhoLembradoNaPagina()) return;
+  const tela = document.getElementById("telaPainel");
+  tela.classList.add("renovando-entrada");
+  const data = await renovarEntrada();
+  tela.classList.remove("renovando-entrada");
+  if (!data) return;
+  if (data.termosPendentes && data.termosPendentes.length > 0) { await mostrarModalTermos(data.termosPendentes); return; }
+  mostrarTelaPainelInicial();
+}
+document.addEventListener("DOMContentLoaded", entrarPeloAparelhoLembrado);
 
 // O passo seguinte de qualquer resposta de entrada (auth/entrar, auth/criar-senha): a sessão, "crie a sua senha" ou a chave da Geral.
 async function seguirEntrada(data) {

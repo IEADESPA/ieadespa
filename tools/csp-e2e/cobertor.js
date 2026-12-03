@@ -21,8 +21,8 @@ const AQUI = __dirname;
 const PERFIS = {
   // sem sessão: portaria, entrada, código por e-mail e criação do PIN; para no PIN criado (o painel do membro é coberto pelo perfil "membro")
   anonimo: { pagina: "index.html", login: null, profundidade: 5 },
-  geral: { pagina: "index.html", login: { matricula: "5", segredo: "senha-simulada-geral" } },   // senha (não é PIN de 4 números): vai direto a /api/auth/login
-  membro: { pagina: "index.html", login: { matricula: "20", segredo: "1234" } }                  // PIN: /api/membro/entrar
+  geral: { pagina: "index.html", login: { matricula: "5", segredo: "senha-simulada-geral" } },   // login novo: /api/auth/entrar (a base antiga: /api/auth/login)
+  membro: { pagina: "index.html", login: { matricula: "20", segredo: "1234" } }                  // login novo: /api/auth/entrar (a base antiga: o PIN em /api/membro/entrar)
 };
 // sessão que o login pelo formulário deixa no sessionStorage (a ação de entrada de cada perfil passa pelo formulário de verdade; as demais começam
 // com a sessão já gravada e clicam em "Acessar meu Painel" — mesmo estado, um pedido a menos)

@@ -105,8 +105,8 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_EstruturaTermos_Ano' 
     CREATE INDEX IX_EstruturaTermos_Ano ON dbo.EstruturaTermos (Ano) INCLUDE (MandatoId, AceitoEm, PresidenteEm, SecretarioEm);
 GO
 
--- O termo dos mandatos que já existem (pendente). O código: 9 letras e números sem 0, O, 1 e I, sorteados por linha (CRYPT_GEN_RANDOM com a semente
--- do próprio mandato, para o sorteio ser feito linha a linha).
+-- O termo dos mandatos que já existem (pendente). O código: 9 letras e números sem 0, O, 1 e I, sorteados por linha (CRYPT_GEN_RANDOM com uma
+-- semente da linha: o mandato e um NEWID, 20 bytes, que a função pede com pelo menos o tamanho pedido; com menos, ela devolve NULL).
 INSERT INTO dbo.EstruturaTermos (MandatoId, Ano, Codigo)
 SELECT m.MandatoId, m.Ano,
        SUBSTRING(a.Alf, CAST(SUBSTRING(r.b, 1, 1) AS INT) % 32 + 1, 1) + SUBSTRING(a.Alf, CAST(SUBSTRING(r.b, 2, 1) AS INT) % 32 + 1, 1)
@@ -118,6 +118,6 @@ SELECT m.MandatoId, m.Ano,
 FROM dbo.EstruturaMandatos m
 JOIN dbo.EstruturaCargos c ON c.CargoId = m.CargoId AND c.TermoModelo IS NOT NULL
 CROSS APPLY (SELECT CAST('23456789ABCDEFGHJKLMNPQRSTUVWXYZ' AS CHAR(32)) AS Alf) a
-CROSS APPLY (SELECT CRYPT_GEN_RANDOM(9, CAST(m.MandatoId AS VARBINARY(4))) AS b) r
+CROSS APPLY (SELECT CRYPT_GEN_RANDOM(9, CAST(CAST(m.MandatoId AS BINARY(4)) + CAST(NEWID() AS BINARY(16)) AS VARBINARY(20))) AS b) r
 WHERE NOT EXISTS (SELECT 1 FROM dbo.EstruturaTermos t WHERE t.MandatoId = m.MandatoId);
 GO

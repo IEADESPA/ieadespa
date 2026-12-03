@@ -347,6 +347,14 @@ case "$1" in
     migrar 401 2
     base salvar cenario-401
     ;;
+  preparar-402)
+    # FASE 10, a Estrutura, F4 (03/12/2026): a partir da "cenario-401", a 402 duas vezes (o termo de posse: os modelos, o modelo de cada cargo, o termo de
+    # cada mandato; prova a idempotência); salva "cenario-402" (e2e-402, o termo de posse).
+    cd "$AQUI"
+    base restaurar cenario-401
+    migrar 402 2
+    base salvar cenario-402
+    ;;
   roteiro)
     shift
     cd "$AQUI"

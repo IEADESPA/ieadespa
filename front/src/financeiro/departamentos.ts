@@ -32,9 +32,9 @@ export const lerComprovanteDoMovimento = (id: number) => pedir<{ sucesso: true; 
 export const subDoTituloDepartamentos = (hoje: string, hora: string): string =>
   `${diaComSemana(hoje)}, às ${hora} · os centros de custo dos departamentos e das secretarias`;
 
-/** o ícone de cada centro, pela sigla do catálogo (a linha de baixo começa por ela: "UMADESPA · departamento"); o que não está na lista, as pessoas */
+/** o ícone de cada centro, pela sigla da linha de baixo ("UMADESPA · departamento"; a Ação Social, "Ação da Fé · secretaria"); o que não está na lista, as pessoas */
 const ICONES: Readonly<Record<string, string>> = { UCADESPA: "crianca", UMADESPA: "broto", USADESPA: "coracao", UHADESPA: "pessoa", SEMIADESPA: "globo",
-  ACAO_DA_FE: "maos", EBD: "livro", FAMILIA: "casas" };
+  "Ação da Fé": "maos", EBD: "livro", FAMILIA: "casas" };
 export function iconeDoCentro(sub: string): string {
   const sigla = sub.split(" · ")[0] ?? "";
   return Object.prototype.hasOwnProperty.call(ICONES, sigla) ? (ICONES[sigla] ?? "pessoas") : "pessoas";

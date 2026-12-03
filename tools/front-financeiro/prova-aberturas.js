@@ -170,7 +170,7 @@ module.exports = async function provarAberturas(f) {
     itensDoMenu.push(...await s.page.evaluate(() => [...document.querySelectorAll('nav.menu-mod[aria-label="Menu de Finanças"] li button')].map((x) => x.textContent.replace(/\s+/g, " ").trim())));
   }
   const unicos = [...new Set(itensDoMenu)];
-  ok(JSON.stringify(unicos) === JSON.stringify(["Resumo da tesouraria", "Fechamento do mês", "Saldos de abertura", "Departamentos e secretarias", "Resumo dos relatórios", "Visão geral", "Situação do tesouro", "Demonstrações", "Relatório do mês"]),
+  ok(JSON.stringify(unicos) === JSON.stringify(["Resumo da tesouraria", "Fechamento do mês", "Saldos de abertura", "Deptos. e secretarias", "Resumo dos relatórios", "Visão geral", "Situação do tesouro", "Demonstrações", "Relatório do mês"]),
     "conselho: o menu do desenho (a tesouraria 2, Contas e bancos os saldos de abertura e os departamentos e secretarias — #86, 03/12 —, os relatórios 5)", unicos);
   ok((await s.page.evaluate(() => document.body.innerText)).includes("Conselho Fiscal · a Igreja toda"), "conselho: o módulo diz \"Conselho Fiscal · a Igreja toda\"");
   t = await textoTela(s.page);

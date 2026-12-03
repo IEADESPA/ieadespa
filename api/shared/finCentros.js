@@ -20,13 +20,14 @@ const MAX_DESCRICAO = 300;
 const inteiro = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
 const ehDoDepartamento = (tipo) => TIPOS_DO_DEPARTAMENTO.includes(tipo);
 
-/** o dia do movimento (sem dia = hoje): o mês de agora ou o anterior, nunca depois de hoje. Desde 01/01/2027, nunca antes dele: o que é de 2026 já
- *  está no saldo de abertura (antes disso, na homologação, não há saldo de abertura a proteger) */
-function diaDoMovimento(dia, hoje) {
+/** o dia do movimento (sem dia = hoje): o mês de agora ou o anterior, nunca depois de hoje, e nunca antes de 01/01/2027: o que é de 2026 já está no
+ *  saldo de abertura. Na PRODUÇÃO isso vale sempre, também em dezembro de 2026 (o código chega antes da virada; I1 do portão, 03/12/2026). Na
+ *  HOMOLOGAÇÃO (o banco "homolog", shared/ambiente.js), antes da virada o de 2026 vale, para ele testar em dezembro; depois dela, a mesma regra */
+function diaDoMovimento(dia, hoje, { homologacao = false } = {}) {
   const d = dia === undefined || dia === null || dia === "" ? hoje : dia;
   if (!L.dataValida(d)) return { ok: false, mensagem: "Confira o dia." };
   if (d > hoje) return { ok: false, mensagem: "Depois de hoje: confira a data." };
-  if (hoje >= DIA_DA_ABERTURA && d < DIA_DA_ABERTURA) return { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." };
+  if (d < DIA_DA_ABERTURA && (!homologacao || hoje >= DIA_DA_ABERTURA)) return { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." };
   const agora = L.mesDe(hoje), antes = L.mesAnterior(agora), mes = L.mesDe(d);
   if (mes !== agora && mes !== antes) return { ok: false, mensagem: `Só se lança no mês de agora ou no anterior (${L.nomeDoMes(antes)}).` };
   return { ok: true, dia: d };
@@ -51,7 +52,7 @@ const MSG_CENTRO = "Escolha o departamento ou a secretaria.";
 const MSG_DESCRICAO_LONGA = `A descrição passa de ${MAX_DESCRICAO} letras.`;
 
 /** a entrada: o centro, o tipo (oferta de culto, mensalidades ou outra), o valor, o dia e a descrição (obrigatória em "outra") */
-function validarEntrada(d, { centros, hoje }) {
+function validarEntrada(d, { centros, hoje, homologacao = false }) {
   const centro = centroDoMovimento(d, centros);
   if (!centro) return { ok: false, mensagem: MSG_CENTRO };
   if (!NOME_CATEGORIA.has(d.categoria)) return { ok: false, mensagem: "Escolha o tipo da entrada: oferta de culto, mensalidades ou outra." };
@@ -60,13 +61,13 @@ function validarEntrada(d, { centros, hoje }) {
   const descricao = descricaoDe(d.descricao);
   if (descricao === false) return { ok: false, mensagem: MSG_DESCRICAO_LONGA };
   if (d.categoria === "OUTRA" && !descricao) return { ok: false, mensagem: "Diga de onde veio a entrada." };
-  const dia = diaDoMovimento(d.dia, hoje);
+  const dia = diaDoMovimento(d.dia, hoje, { homologacao });
   if (!dia.ok) return dia;
   return { ok: true, centro, dia: dia.dia, categoria: d.categoria, valor, descricao };
 }
 
 /** a saída: o centro, o valor (sai com o sinal de menos), o dia e o que foi pago (obrigatório). O comprovante a rota confere. */
-function validarSaida(d, { centros, hoje }) {
+function validarSaida(d, { centros, hoje, homologacao = false }) {
   const centro = centroDoMovimento(d, centros);
   if (!centro) return { ok: false, mensagem: MSG_CENTRO };
   const valor = L.lerValor(d.valor);
@@ -74,7 +75,7 @@ function validarSaida(d, { centros, hoje }) {
   const descricao = descricaoDe(d.descricao);
   if (descricao === false) return { ok: false, mensagem: MSG_DESCRICAO_LONGA };
   if (!descricao) return { ok: false, mensagem: "Diga o que foi pago (a nota ou o recibo)." };
-  const dia = diaDoMovimento(d.dia, hoje);
+  const dia = diaDoMovimento(d.dia, hoje, { homologacao });
   if (!dia.ok) return dia;
   return { ok: true, centro, dia: dia.dia, valor: -valor, descricao };
 }
@@ -101,7 +102,14 @@ function linhaDoLivro({ tipo, categoria, descricao }) {
 
 /** o nome do centro (o do catálogo, sempre o de agora) e a linha de baixo: a sigla e se é departamento ou secretaria */
 function nomeDoCentro({ nome, sigla, tipo }) {
-  return { nome, sub: `${sigla} · ${tipo === "SECRETARIA" ? "secretaria" : "departamento"}` };
+  return { nome, sub: [siglaLegivel(sigla), tipo === "SECRETARIA" ? "secretaria" : "departamento"].filter(Boolean).join(" · ") };
+}
+/** a sigla como a tela mostra (M6 do portão, 03/12/2026): o código do catálogo não vai à tela. A Ação Social é a "Ação da Fé" (o culto dela no
+ *  calendário, migração 114); outro código com "_" some, e a linha começa pelo tipo */
+const SIGLAS_LEGIVEIS = new Map([["ACAO_DA_FE", "Ação da Fé"]]);
+function siglaLegivel(sigla) {
+  if (typeof sigla !== "string" || !sigla.trim()) return "";
+  return SIGLAS_LEGIVEIS.get(sigla) ?? (sigla.includes("_") ? "" : sigla);
 }
 
 const quantas = (n, um, varios, nenhum) => (n === 0 ? nenhum : `${n} ${n === 1 ? um : varios}`);

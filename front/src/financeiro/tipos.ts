@@ -743,7 +743,6 @@ export interface LinhaLivroCentro {
   readonly arquivo: string | null;
   readonly estornado: boolean;
   readonly estornoDe: number | null;
-  readonly por: string | null;
   readonly estornavel: boolean;
 }
 export interface LivroCentro {

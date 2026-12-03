@@ -362,7 +362,7 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   const lAb = r.body.linhas.find((x) => x.tipo === "ABERTURA"), lE1 = r.body.linhas.find((x) => x.id === E1), lS1 = r.body.linhas.find((x) => x.id === S1);
   ok(lAb && lAb.titulo === "Saldo de abertura" && lAb.sub === "conferido pelo Conselho Fiscal" && lAb.dia === ABERTURA && lAb.valor === 340050 && lAb.estornavel === false,
     "a linha do saldo de abertura (01/01/2027, não se estorna aqui)", lAb);
-  ok(lE1.titulo === "Oferta de culto" && lE1.sub === "culto da mocidade de sábado" && lE1.valor === 30000 && lE1.estornavel === true && lE1.por && lE1.arquivo === null,
+  ok(lE1.titulo === "Oferta de culto" && lE1.sub === "culto da mocidade de sábado" && lE1.valor === 30000 && lE1.estornavel === true && !("por" in lE1) && lE1.arquivo === null,
     "a linha da entrada", lE1);
   ok(lS1.titulo === "aluguel do ônibus do congresso" && lS1.sub === "saída · com o comprovante" && lS1.valor === -400000 && lS1.arquivo === "recibo ônibus.png", "a linha da saída", lS1);
   const porDia = r.body.linhas.map((x) => `${x.dia}#${String(x.id).padStart(9, "0")}`);

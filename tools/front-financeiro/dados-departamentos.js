@@ -43,7 +43,9 @@ function apiDepartamentos(nivel, opcoes = {}) {
     for (let i = 0; i < 39; i++) movimentos.push(mov(32, `2027-01-${String(2 + (i % 12)).padStart(2, "0")}`, "ENTRADA", c(10 + i), { categoria: "OFERTA_CULTO", descricao: `culto ${i + 1}` }));
   }
   const estornado = (m) => movimentos.some((x) => x.tipo === "ESTORNO" && x.estornoDe === m.id);
-  const doCentro = (id) => movimentos.filter((m) => m.centro === id).sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
+  // o livro começa no saldo de abertura (sempre em primeiro, como o servidor), depois por dia e por lançamento
+  const primeiro = (m) => (m.tipo === "ABERTURA" ? 0 : 1);
+  const doCentro = (id) => movimentos.filter((m) => m.centro === id).sort((a, b) => primeiro(a) - primeiro(b) || (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
   const saldoDe = (id) => doCentro(id).reduce((t, m) => t + m.valor, 0);
   const doMes = (m) => m.dia >= "2027-01-01" && m.dia < "2027-02-01";
   const linhaDoMes = (m) => ({ id: m.id, centro: m.centro, centroNome: centros.get(m.centro).nome, dia: m.dia,
@@ -73,7 +75,7 @@ function apiDepartamentos(nivel, opcoes = {}) {
       saldo += m.valor;
       const est = estornado(m);
       return { id: m.id, dia: m.dia, tipo: m.tipo, ...regra.linhaDoLivro({ tipo: m.tipo, categoria: m.categoria, descricao: m.descricao }), valor: m.valor, saldo,
-        arquivo: m.arquivo, estornado: est, estornoDe: m.estornoDe, por: "Tesouraria Geral", estornavel: (m.tipo === "ENTRADA" || m.tipo === "SAIDA") && !est };
+        arquivo: m.arquivo, estornado: est, estornoDe: m.estornoDe, estornavel: (m.tipo === "ENTRADA" || m.tipo === "SAIDA") && !est };
     });
     const total = todas.length, paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
     const pagina = Number.isInteger(paginaPedida) && paginaPedida >= 1 && paginaPedida <= paginas ? paginaPedida : paginas;

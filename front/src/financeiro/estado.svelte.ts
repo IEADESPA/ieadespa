@@ -44,7 +44,8 @@ export const MENU: readonly GrupoMenu[] = [
     // a parte 7 (r27-saldos-abertura): a Tesouraria Geral lança, o Conselho Fiscal confere, a área acompanha
     it("saldos-abertura", "Saldos de abertura", "livro", ["geral", "area", "conselho"]),
     // a issue #86 (aprovado por ele em 03/12/2026): os centros de custo dos departamentos e das secretarias; a Geral lança, o Conselho Fiscal vê
-    it("departamentos", "Departamentos e secretarias", "pessoas", ["geral", "conselho"])
+    // o nome abreviado no menu (e no título do celular) é o que ele aprovou em 03/12/2026 (I3 do portão); dentro da tela, o nome inteiro
+    it("departamentos", "Deptos. e secretarias", "pessoas", ["geral", "conselho"])
   ] },
   { nome: "Planejamento", icone: "alvo", itens: [
     it("resumo-planejamento", "Resumo do planejamento", "grafico"), it("orcamento", "Orçamento", "pasta"), it("campanhas", "Campanhas", "pasta"),

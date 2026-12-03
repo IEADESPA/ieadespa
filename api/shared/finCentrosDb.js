@@ -3,7 +3,8 @@
 //
 // - O painel (o r21-tesouro, no mês): cada centro com o saldo (a soma do livro: o saldo de abertura que vale, as entradas, as saídas e os
 //   estornos) e o que entrou e saiu no mês (o que foi estornado não conta), e as entradas e as saídas do mês, lado a lado.
-// - O livro de um centro (o extrato do r27): da 1ª linha (o saldo de abertura) em diante, com o saldo depois de cada linha, 40 por página.
+// - O livro de um centro (o extrato do r27): da 1ª linha (o saldo de abertura, sempre em primeiro) em diante, com o saldo depois de cada linha, 40
+//   por página.
 // - Lançar a entrada e a saída (a Tesouraria Geral; a saída sempre com o comprovante, "ccm-…") e estornar (com o motivo, uma vez só: a linha do
 //   movimento travada e o índice único da 200).
 // Só a Tesouraria Geral lança; o Conselho Fiscal só vê (a rota confere). O que não é centro de departamento ou de secretaria "não existe".
@@ -13,6 +14,7 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
 const L = require("./finLancamentos");
 const regra = require("./finCentros");
+const ambiente = require("./ambiente");
 
 const RX_COMPROVANTE = /^ccm-\d{10,16}-[a-z0-9]{1,16}$/;
 const POR_PAGINA = 40;
@@ -22,6 +24,8 @@ const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 // os centros gerais dos departamentos e das secretarias (o nome e a sigla do catálogo, os de agora), na ordem do catálogo
 const DOS_DEPARTAMENTOS = `cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA') AND cc.DepartamentoId IS NOT NULL AND cc.CongregacaoId IS NULL AND cc.AreaId IS NULL`;
 const ORDEM = `ISNULL(d.Numero, 2147483647), d.Nome, cc.CentroCustoId`;
+// o livro começa no saldo de abertura: ele vem antes de tudo, mesmo de uma linha de dia anterior (a homologação aceita o de 2026; I1 do portão)
+const PRIMEIRO_A_ABERTURA = (t) => `CASE WHEN ${t}.Tipo = 'ABERTURA' THEN 0 ELSE 1 END`;
 const ESTORNADO = (col) => `CASE WHEN EXISTS (SELECT 1 FROM FinMovimentosCentro e WHERE e.EstornoDeId = ${col}) THEN 1 ELSE 0 END`;
 
 /** os centros dos departamentos e das secretarias: Map id → { id, tipo, ativo, nome, sigla } (na ordem do catálogo) */
@@ -82,19 +86,17 @@ async function livro(pool, centroId, paginaPedida) {
   const total = Number(tot.N) || 0, paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
   const pagina = Number.isInteger(paginaPedida) && paginaPedida >= 1 && paginaPedida <= paginas ? paginaPedida : paginas;
   const r = await pool.request().input("cc", sql.Int, centroId).input("pular", sql.Int, (pagina - 1) * POR_PAGINA).input("n", sql.Int, POR_PAGINA).query(`
-    SELECT x.MovimentoId, x.Tipo, x.Categoria, x.Valor, x.DataMovimento, x.Descricao, x.EstornoDeId, x.ComprovanteArquivo, x.SaldoDepois, x.Estornado,
-           p.Nome AS Por
-    FROM (SELECT m.*, SUM(m.Valor) OVER (ORDER BY m.DataMovimento, m.MovimentoId ROWS UNBOUNDED PRECEDING) AS SaldoDepois,
+    SELECT x.MovimentoId, x.Tipo, x.Categoria, x.Valor, x.DataMovimento, x.Descricao, x.EstornoDeId, x.ComprovanteArquivo, x.SaldoDepois, x.Estornado
+    FROM (SELECT m.*, SUM(m.Valor) OVER (ORDER BY ${PRIMEIRO_A_ABERTURA("m")}, m.DataMovimento, m.MovimentoId ROWS UNBOUNDED PRECEDING) AS SaldoDepois,
                  ${ESTORNADO("m.MovimentoId")} AS Estornado
           FROM FinMovimentosCentro m WHERE m.CentroCustoId = @cc) x
-    LEFT JOIN MembroReferencia p ON p.MembroId = x.CriadoPor
-    ORDER BY x.DataMovimento, x.MovimentoId OFFSET @pular ROWS FETCH NEXT @n ROWS ONLY`);
+    ORDER BY ${PRIMEIRO_A_ABERTURA("x")}, x.DataMovimento, x.MovimentoId OFFSET @pular ROWS FETCH NEXT @n ROWS ONLY`);
   return {
     sucesso: true, hoje: hojeBrasilia(), centro: { id: centro.id, tipo: centro.tipo, ativo: centro.ativo, ...regra.nomeDoCentro(centro) },
     saldo: c(tot.Saldo), pagina, paginas, total,
     linhas: r.recordset.map((x) => ({ id: Number(x.MovimentoId), dia: iso(x.DataMovimento), tipo: x.Tipo,
       ...regra.linhaDoLivro({ tipo: x.Tipo, categoria: x.Categoria, descricao: x.Descricao }), valor: c(x.Valor), saldo: c(x.SaldoDepois),
-      arquivo: x.ComprovanteArquivo || null, estornado: Number(x.Estornado) === 1, estornoDe: x.EstornoDeId ? Number(x.EstornoDeId) : null, por: x.Por || null,
+      arquivo: x.ComprovanteArquivo || null, estornado: Number(x.Estornado) === 1, estornoDe: x.EstornoDeId ? Number(x.EstornoDeId) : null,
       estornavel: (x.Tipo === "ENTRADA" || x.Tipo === "SAIDA") && Number(x.Estornado) !== 1 }))
   };
 }
@@ -106,7 +108,9 @@ const MSG = {
 
 /** lançar a entrada ou a saída: confere antes de guardar o comprovante (nada sobe com o pedido errado) e de novo dentro da transação */
 async function lancar(pool, tipo, { dados, por, comprovante, arquivo, guardar, apagar }) {
-  const validar = (cs) => (tipo === "ENTRADA" ? regra.validarEntrada : regra.validarSaida)(dados, { centros: cs, hoje: hojeBrasilia() });
+  // o de 2026 só vale na homologação, antes da virada (I1 do portão); na produção, nunca
+  const homologacao = await ambiente.ehHomologacao(pool);
+  const validar = (cs) => (tipo === "ENTRADA" ? regra.validarEntrada : regra.validarSaida)(dados, { centros: cs, hoje: hojeBrasilia(), homologacao });
   const antes = validar(await centros(() => pool.request()));
   if (!antes.ok) return { sucesso: false, mensagem: antes.mensagem };
   const nome = comprovante ? await guardar(comprovante.buffer, comprovante.tipo) : null;

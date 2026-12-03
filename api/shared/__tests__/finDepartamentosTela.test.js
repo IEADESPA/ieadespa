@@ -33,8 +33,9 @@ describe("o painel (o r21-tesouro)", () => {
     expect(T.subDoTituloDepartamentos("2027-01-15", "16h40")).toBe("sexta, 15/01/2027, às 16h40 · os centros de custo dos departamentos e das secretarias");
   });
   test("o ícone de cada centro pela sigla do catálogo (o que não está na lista: as pessoas)", () => {
-    expect(["UCADESPA", "UMADESPA", "USADESPA", "UHADESPA", "SEMIADESPA", "ACAO_DA_FE", "EBD", "FAMILIA", "NOVA"].map((s) => T.iconeDoCentro(`${s} · secretaria`)))
+    expect(["UCADESPA", "UMADESPA", "USADESPA", "UHADESPA", "SEMIADESPA", "Ação da Fé", "EBD", "FAMILIA", "NOVA"].map((s) => T.iconeDoCentro(`${s} · secretaria`)))
       .toEqual(["crianca", "broto", "coracao", "pessoa", "globo", "maos", "livro", "casas", "pessoas"]);
+    expect(T.iconeDoCentro("secretaria")).toBe("pessoas");   // o código desconhecido não vai à tela: a linha começa pelo tipo
   });
   test("a barra de cada centro: a parte dele no que está nos centros (no mínimo 3%; o negativo, só o mínimo)", () => {
     const b = T.barrasDosCentros([{ id: 1, saldo: c(750) }, { id: 2, saldo: c(250) }, { id: 3, saldo: -c(100) }, { id: 4, saldo: 0 }]);

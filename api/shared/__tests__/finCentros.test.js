@@ -21,8 +21,31 @@ describe("o dia do movimento", () => {
   test("o que é de 2026 já está no saldo de abertura: a partir de 01/01/2027, nada antes dele", () => {
     expect(r.diaDoMovimento("2026-12-28", HOJE)).toEqual({ ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." });
     expect(r.diaDoMovimento("2026-12-31", "2027-01-01")).toEqual({ ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." });
-    // antes do lançamento (a homologação, em dezembro de 2026), o mês anterior vale: não há saldo de abertura a proteger
-    expect(r.diaDoMovimento("2026-11-15", "2026-12-03")).toEqual({ ok: true, dia: "2026-11-15" });
+  });
+  // I1 do portão (03/12/2026): na PRODUÇÃO, nada antes de 01/01/2027, nem em dezembro (o código chega antes da virada e o de 2026 entraria duas
+  // vezes: no livro e no saldo de abertura); na HOMOLOGAÇÃO, antes da virada, o de 2026 vale (para ele testar em dezembro)
+  const NAO_2026 = { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." };
+  test("na produção (o padrão), o que é de 2026 não vale nem em dezembro de 2026", () => {
+    expect(r.diaDoMovimento("2026-12-03", "2026-12-03")).toEqual(NAO_2026);
+    expect(r.diaDoMovimento(undefined, "2026-12-28")).toEqual(NAO_2026);
+    expect(r.diaDoMovimento("2026-11-15", "2026-12-03", { homologacao: false })).toEqual(NAO_2026);
+    expect(r.diaDoMovimento("2027-01-01", "2027-01-01")).toEqual({ ok: true, dia: "2027-01-01" });
+  });
+  test("na homologação, antes da virada, o de 2026 vale; depois dela, a regra é a mesma da produção", () => {
+    const H = { homologacao: true };
+    expect(r.diaDoMovimento("2026-11-15", "2026-12-03", H)).toEqual({ ok: true, dia: "2026-11-15" });
+    expect(r.diaDoMovimento(undefined, "2026-12-03", H)).toEqual({ ok: true, dia: "2026-12-03" });
+    expect(r.diaDoMovimento("2026-10-31", "2026-12-03", H)).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (novembro)." });
+    expect(r.diaDoMovimento("2026-12-31", "2027-01-05", H)).toEqual(NAO_2026);
+  });
+  test("a entrada e a saída levam o ambiente à regra do dia", () => {
+    const C = new Map([[21, { id: 21, tipo: "DEPARTAMENTO", ativo: true }]]);
+    const e = { centro: 21, categoria: "OFERTA_CULTO", valor: "300,00" };
+    const sa = { centro: 21, valor: "120,00", descricao: "lanche", comprovante: true };
+    expect(r.validarEntrada(e, { centros: C, hoje: "2026-12-03" })).toEqual(NAO_2026);
+    expect(r.validarEntrada(e, { centros: C, hoje: "2026-12-03", homologacao: true }).ok).toBe(true);
+    expect(r.validarSaida(sa, { centros: C, hoje: "2026-12-03" })).toEqual(NAO_2026);
+    expect(r.validarSaida(sa, { centros: C, hoje: "2026-12-03", homologacao: true }).ok).toBe(true);
   });
   test("depois de hoje, dois meses atrás e a data quebrada não valem", () => {
     expect(r.diaDoMovimento("2027-01-16", HOJE)).toEqual({ ok: false, mensagem: "Depois de hoje: confira a data." });
@@ -111,6 +134,10 @@ describe("os textos da tela", () => {
   test("o nome e a linha de baixo de cada centro", () => {
     expect(r.nomeDoCentro({ nome: "Missões", sigla: "SEMIADESPA", tipo: "SECRETARIA" })).toEqual({ nome: "Missões", sub: "SEMIADESPA · secretaria" });
     expect(r.nomeDoCentro({ nome: "União de Mocidade", sigla: "UMADESPA", tipo: "DEPARTAMENTO" })).toEqual({ nome: "União de Mocidade", sub: "UMADESPA · departamento" });
+    // o código do catálogo não aparece na tela (M6 do portão): a Ação Social é a "Ação da Fé"; o código desconhecido com "_" some
+    expect(r.nomeDoCentro({ nome: "Ação Social", sigla: "ACAO_DA_FE", tipo: "SECRETARIA" })).toEqual({ nome: "Ação Social", sub: "Ação da Fé · secretaria" });
+    expect(r.nomeDoCentro({ nome: "Secretaria Nova", sigla: "SEC_NOVA", tipo: "SECRETARIA" })).toEqual({ nome: "Secretaria Nova", sub: "secretaria" });
+    expect(r.nomeDoCentro({ nome: "Sem sigla", sigla: null, tipo: "DEPARTAMENTO" })).toEqual({ nome: "Sem sigla", sub: "departamento" });
   });
   test("os 3 números do painel (o r21-tesouro, no mês)", () => {
     expect(r.numerosDoPainel({ saldo: c(5320), entrou: c(1540), saiu: c(120), nEntradas: 3, nSaidas: 1, mes: "2027-01-01" })).toEqual([

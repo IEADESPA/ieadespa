@@ -61,7 +61,7 @@
 
   // a barra do alto: o título no celular e, no livro, o passo a mais (volta ao painel; o cartão aberto no celular volta ao livro)
   $effect(() => {
-    barra.tituloCelular = "Departamentos e secretarias";
+    barra.tituloCelular = "Deptos. e secretarias";
     const nome = livro?.centro.nome ?? "";
     barra.passo = centro === null ? null
       : celular && (cartaoAberto || estornando) ? { rotulo: estornando ? "Estornar" : "Lançar", voltar: () => { cartaoAberto = false; estornando = null; } }

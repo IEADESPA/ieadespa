@@ -31,7 +31,7 @@ module.exports = async function provarDepartamentos(f) {
   async function irMenu(s) {
     const antes = pedidos(s.api, PAINEL).length;
     await abrirGrupo(s.page);
-    await s.page.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => x.textContent.replace(/\s+/g, " ").trim() === "Departamentos e secretarias"); if (b) b.click(); });
+    await s.page.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => x.textContent.replace(/\s+/g, " ").trim() === "Deptos. e secretarias"); if (b) b.click(); });
     await calmo(s.page);
     await esperarPedido(s.api, PAINEL, "GET", antes);
     await calmo(s.page);
@@ -89,8 +89,10 @@ module.exports = async function provarDepartamentos(f) {
   let s = await abrir("geral", "notebook", agora);
   await abrirGrupo(s.page);
   const itens = await s.page.evaluate(() => [...document.querySelectorAll('nav.menu-mod[aria-label="Menu de Finanças"] li button')].map((x) => x.textContent.replace(/\s+/g, " ").trim()));
-  ok(itens.indexOf("Departamentos e secretarias") === itens.indexOf("Saldos de abertura") + 1 && itens.indexOf("Saldos de abertura") > 0,
-    "geral: \"Departamentos e secretarias\" no menu, logo depois de \"Saldos de abertura\", em Contas e bancos", itens);
+  ok(itens.indexOf("Deptos. e secretarias") === itens.indexOf("Saldos de abertura") + 1 && itens.indexOf("Saldos de abertura") > 0 && !itens.some((x) => x.includes("…")),
+    "geral: \"Deptos. e secretarias\" (o nome abreviado que ele aprovou) no menu, logo depois de \"Saldos de abertura\", em Contas e bancos", itens);
+  const cortado = await s.page.evaluate(() => { const b = [...document.querySelectorAll('nav.menu-mod[aria-label="Menu de Finanças"] li button')].find((x) => x.textContent.includes("Deptos.")); return !b || [b, ...b.querySelectorAll("*")].some((e) => e.scrollWidth > e.clientWidth + 1); });
+  ok(!cortado, "geral: o nome no menu cabe inteiro na barra (sem o \"…\")");
   await irMenu(s);
   let t = await textoTela(s.page);
   ok(t.startsWith("Departamentos e secretarias sexta, 15/01/2027, às 16h40 · os centros de custo dos departamentos e das secretarias"), "geral: o título e a linha de baixo", t.slice(0, 200));
@@ -113,7 +115,7 @@ module.exports = async function provarDepartamentos(f) {
   ok(q === "As saídas de janeiro com a nota ou o recibo sustento do missionário Missões · 13/01 − 1.500,00 aluguel do ônibus do congresso União de Mocidade · 12/01 − 4.000,00 material da escola bíblica de férias União de Crianças · 11/01 − 320,00",
     "geral: as saídas do mês (o que foi pago, o centro e o dia)", q);
   q = await quadro(s.page, "Cada centro de custo");
-  ok(q === "Cada centro de custo o saldo e o que entrou em janeiro União de Crianças UCADESPA · departamento R$ 530,00 União de Mocidade UMADESPA · departamento + R$ 1.540,00 em janeiro R$ 940,50 União de Senhoras USADESPA · departamento + R$ 640,00 em janeiro R$ 2.740,00 União de Homens UHADESPA · departamento − R$ 150,00 Missões SEMIADESPA · secretaria + R$ 2.500,00 em janeiro R$ 13.800,00 Ação Social ACAO_DA_FE · secretaria R$ 1.950,00 Escola Bíblica Dominical EBD · secretaria R$ 600,00 Ministério de Família FAMILIA · secretaria R$ 0,00",
+  ok(q === "Cada centro de custo o saldo e o que entrou em janeiro União de Crianças UCADESPA · departamento R$ 530,00 União de Mocidade UMADESPA · departamento + R$ 1.540,00 em janeiro R$ 940,50 União de Senhoras USADESPA · departamento + R$ 640,00 em janeiro R$ 2.740,00 União de Homens UHADESPA · departamento − R$ 150,00 Missões SEMIADESPA · secretaria + R$ 2.500,00 em janeiro R$ 13.800,00 Ação Social Ação da Fé · secretaria R$ 1.950,00 Escola Bíblica Dominical EBD · secretaria R$ 600,00 Ministério de Família FAMILIA · secretaria R$ 0,00",
     "geral: cada centro, na ordem do catálogo, com a sigla, o \"+ entrou em janeiro\" e o saldo", q);
   const centros = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .centro")].map((b) => ({ verm: b.querySelector(".val").classList.contains("verm"), barra: b.querySelector(".cheio").style.width,
     icone: !!b.querySelector(".tile svg") })));
@@ -244,6 +246,7 @@ module.exports = async function provarDepartamentos(f) {
   ok(t.startsWith("Nos departamentos e secretarias R$ 20.410,50 Entrou em janeiro R$ 4.680,00 Saiu em janeiro R$ 5.820,00 Cada centro de custo União de Crianças UCADESPA · departamento R$ 530,00 União de Mocidade")
     && !t.includes("As entradas de") && !t.includes("em janeiro R$ 940") && !t.includes("na conta geral, agora"), "celular: os números (sem a linha de baixo) e os centros (sem o \"+ entrou\"), como o desenho", t.slice(0, 300));
   ok((await s.page.evaluate(() => getComputedStyle(document.querySelector("#financeiroRaiz .numeros")).gridTemplateColumns.split(" ").length)) === 2, "celular: os números em 2 colunas");
+  ok((await s.page.evaluate(() => document.getElementById("tituloModulo")?.textContent)) === "Deptos. e secretarias", "celular: o título da barra do alto, abreviado como o menu");
   await abrirCentro(s, "União de Mocidade");
   t = await textoTela(s.page);
   const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
@@ -263,7 +266,7 @@ module.exports = async function provarDepartamentos(f) {
   // ================= o Conselho Fiscal só vê =================
   s = await abrir("conselho", "notebook", agora);
   await abrirGrupo(s.page);
-  ok(await temItem(s.page, "Departamentos e secretarias"), "conselho: o item no menu");
+  ok(await temItem(s.page, "Deptos. e secretarias"), "conselho: o item no menu");
   await irMenu(s);
   t = await textoTela(s.page);
   ok(t.startsWith("Departamentos e secretarias sexta, 15/01/2027") && t.includes("O dinheiro está na conta geral.") && !t.includes("Toque num centro para lançar"), "conselho: o painel, sem o convite de lançar", t.slice(0, 200));
@@ -275,7 +278,7 @@ module.exports = async function provarDepartamentos(f) {
   // a tesoureira de uma congregação que também é do Conselho Fiscal: vê como o Conselho Fiscal
   s = await abrir("localConselho", "notebook", agora);
   await abrirGrupo(s.page);
-  ok(await temItem(s.page, "Departamentos e secretarias"), "a tesoureira do Conselho Fiscal: o item no menu");
+  ok(await temItem(s.page, "Deptos. e secretarias"), "a tesoureira do Conselho Fiscal: o item no menu");
   await irMenu(s);
   await abrirCentro(s, "Missões");
   ok(!(await cartao(s.page)) && (await textoTela(s.page)).includes("O Conselho Fiscal confere."), "a tesoureira do Conselho Fiscal: só vê");
@@ -285,7 +288,7 @@ module.exports = async function provarDepartamentos(f) {
   for (const nivel of ["area", "local"]) {
     s = await abrir(nivel, "notebook", agora);
     await abrirGrupo(s.page);
-    ok(!(await temItem(s.page, "Departamentos e secretarias")) && (await temItem(s.page, nivel === "area" ? "Saldos de abertura" : "Saldo na Geral")), `${nivel}: sem "Departamentos e secretarias" no menu`);
+    ok(!(await temItem(s.page, "Deptos. e secretarias")) && !(await temItem(s.page, "Departamentos e secretarias")) && (await temItem(s.page, nivel === "area" ? "Saldos de abertura" : "Saldo na Geral")), `${nivel}: sem "Departamentos e secretarias" no menu`);
     // a tela pedida de fora (a casca abre o módulo numa rota): o servidor recusa (403) e a tela mostra a recusa, sem nenhum dado
     const n = pedidos(s.api, LIVRO).length;
     await s.page.evaluate(() => abrirFinanceiroSvelte({ tela: "departamentos", centro: 32 }));

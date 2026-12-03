@@ -330,7 +330,7 @@ case "$1" in
     # recibo e o livro; prova a idempotência e que os centros de custo nascem uma vez só) e as seguintes; salva "cenario-200" (e2e-200 em diante).
     # O Financeiro roda no LocalDB próprio (E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS=...), para não atropelar quem trabalha no psc7.
     # Desde 01/12/2026 (a main trazida para o ramo): a partir da "cenario-189" com a 300, a 301 e a 302 já aplicadas, como na produção, onde elas
-    # entraram antes; a 200 a 206 vêm por cima (o executor do deploy roda todas, em ordem, a cada vez: o número menor não as pula).
+    # entraram antes; a 200 a 209 vêm por cima (o executor do deploy roda todas, em ordem, a cada vez: o número menor não as pula).
     cd "$AQUI"
     base restaurar cenario-189
     migrar 300
@@ -344,6 +344,8 @@ case "$1" in
     migrar 205 2   # o portão da parte 2 (26/11/2026, I2): o papel de quem marcou e de quem desfez, gravado na hora (e2e-202)
     migrar 206 2   # o incremento 4 (27/11/2026): o dízimo digital, o Pix ligado à folha do recibo de papel (e2e-206)
     migrar 207 2   # a parte 5 (02/12/2026): o repasse e o recibo do repasse; a folha lançada guarda o repasse (e2e-207)
+    migrar 208 2   # a parte 6 (02/12/2026): o caixa único (e2e-208)
+    migrar 209 2   # a parte 7 (03/12/2026): os saldos de abertura e o Conselho Fiscal; a tela do repasse lê o saldo do extrato (e2e-209)
     base salvar cenario-200
     ;;
   preparar-175)
@@ -358,7 +360,10 @@ case "$1" in
     shift
     cd "$AQUI"
     base restaurar "${BASE:-cenario}"
-    for s in "$@"; do echo "################ $s"; node -r ./shim-mssql.js "$s" 2>&1 | tail -${LINHAS:-60}; done
+    # o código de saída é o do roteiro (o `tail` não engole a falha: o portão de 03/12/2026, M7); qualquer roteiro com falha → sai com 1
+    falhou=0
+    for s in "$@"; do echo "################ $s"; node -r ./shim-mssql.js "$s" 2>&1 | tail -${LINHAS:-60}; [ "${PIPESTATUS[0]}" -eq 0 ] || falhou=1; done
+    exit $falhou
     ;;
   *) echo "uso: bash rodar.sh preparar | roteiro <script.js>..."; exit 2 ;;
 esac

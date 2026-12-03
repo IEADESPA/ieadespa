@@ -377,6 +377,10 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(cg.abertura && cg.abertura.situacao === "VALE" && cg.abertura.valor === 245000 && cg.abertura.arquivo === "planilha-2026-vila-nova.pdf" && cg.abertura.confirmacoes === 2
     && cg.abertura.lancadoEm === hoje && cg.abertura.valeEm === hoje && cg.abertura.etiqueta === "Vale" && cg.abertura.tom === "verde", "o cartão do saldo de abertura", cg.abertura);
   ok((await saldo(area, { congregacao: CENTRAL })).body.congregacao.linhas.every((x) => x.tipo !== "abertura"), "a Central (ainda no Conselho Fiscal): sem a linha");
+  // o I4 do portão de 03/12: a tela do repasse mostra o MESMO saldo na Geral que a tela do saldo (com o saldo de abertura que vale)
+  r = await GET(HR, "", local, { congregacaoId: VILA_NOVA });
+  ok(r.status === 200 && r.body.naGeral === cg.naGeral && r.body.comEla === cg.comEla, "a tela do repasse: o mesmo saldo na Geral (com o saldo de abertura) e a mesma espécie",
+    { repasse: [r.body.naGeral, r.body.comEla], saldo: [cg.naGeral, cg.comEla] });
 
   console.log("== as corridas ==");
   const [l1, l2] = await disparar([{ handler: "finCentrosCusto", acao: "lancar", token: TOK_GERAL, corpo: { centro: CC_BETA, valor: "300,00", sinal: "POSITIVO", comprovante: PDF } },
@@ -396,5 +400,5 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(r.body.numeros[1].valor === 6000 + 245000 + valorBeta && r.body.numeros[2].valor === 4832000 + 12000 && r.body.numeros[0].valor === r.body.numeros[1].valor + r.body.numeros[2].valor,
     "das congregações + Vila Nova e Beta; da Geral + o Tesouro (a Convenção no Conselho e o Presidente zero não mudam)", r.body.numeros);
 
-  fim();
+  fim("e2e-209 (o saldo de cada congregação e os saldos de abertura)");
 })().catch((e) => { console.error(e); process.exit(1); });

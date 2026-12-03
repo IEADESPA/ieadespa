@@ -7,8 +7,8 @@
 //   congregação; sem ligar cada dízimo por Pix, não se manda (a trava do r22).
 // - ACEITAR (só a Tesouraria Geral): a espécie contada na hora, o recibo do ano (sequência única, com a trava de aplicação) e o código do QR.
 //   O último do mês fecha o relatório: sai do saldo da congregação na Geral só a parte da Geral (60% do líquido).
-// - O SALDO da congregação na Geral, por enquanto: o Pix lançado (entra quando cai na conta), mais a espécie entregue, menos a parte da Geral de
-//   cada relatório fechado. A parte 7 (o extrato de cada congregação, r26) completa com o saldo de abertura e a despesa paga pela Geral.
+// - O SALDO da congregação na Geral é o do extrato dela (shared/finSaldosDb.js, r26: o saldo de abertura que vale, o Pix lançado, a espécie
+//   entregue, menos a parte da Geral de cada relatório fechado): um número só nas duas telas (o I4 do portão de 03/12/2026).
 //   "Com ela": a espécie lançada e ainda não entregue.
 // - Fora do escopo e o que não existe têm a mesma resposta.
 const { sql } = require("./db");
@@ -20,6 +20,7 @@ const { obterTrava } = require("./financeiroSeguro");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
 const L = require("./finLancamentos");
 const regra = require("./finRepasses");
+const { saldoDaCongregacao } = require("./finSaldosDb");
 
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
@@ -30,14 +31,12 @@ const paraLigarTexto = (n) => (n === 1 ? "Há 1 dízimo por Pix para ligar" : `H
 
 // ---- o que se lê de uma congregação ----
 
-// O saldo na Geral e a espécie com a congregação (ver o alto do arquivo)
-async function saldos(pedirSql, congregacaoId) {
+// A espécie com a congregação (lançada e ainda não entregue), lida dentro da transação de mandar e de aceitar (a tela lê o saldo do extrato)
+async function especieComEla(pedirSql, congregacaoId) {
   const x = (await pedirSql().input("c", sql.Int, congregacaoId).query(`
-    SELECT (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = @c AND l.Forma = 'PIX') AS Pix,
-           (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = @c AND l.Forma = 'ESPECIE') AS Especie,
-           (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.CongregacaoId = @c AND r.Situacao = 'ACEITO') AS Entregue,
-           (SELECT SUM(r.ParteGeral) FROM FinRepasses r WHERE r.CongregacaoId = @c AND r.ParteGeral IS NOT NULL) AS ParteGeral`)).recordset[0];
-  return { naGeral: c(x.Pix) + c(x.Entregue) - c(x.ParteGeral), comEla: c(x.Especie) - c(x.Entregue) };
+    SELECT (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = @c AND l.Forma = 'ESPECIE') AS Especie,
+           (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.CongregacaoId = @c AND r.Situacao = 'ACEITO') AS Entregue`)).recordset[0];
+  return c(x.Especie) - c(x.Entregue);
 }
 
 // O mês do repasse: o anterior enquanto está aberto (tem movimento no sistema e o relatório não foi mandado); senão o de agora
@@ -133,7 +132,7 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
   const esperando = (await pool.request().input("c", sql.Int, congregacaoId)
     .query(`SELECT ${COLUNAS} FROM FinRepasses r ${JUNTAS} WHERE r.CongregacaoId = @c AND r.Situacao = 'MANDADO'`)).recordset.map(repasseDaLinha)[0] || null;
   const mes = esperando ? esperando.mes : await mesDoRepasse(pedir, congregacaoId, hoje);
-  const [repasses, s, pl, nAnterior] = await Promise.all([repassesDoMes(pedir, congregacaoId, mes), saldos(pedir, congregacaoId), paraLigar(pedir, congregacaoId),
+  const [repasses, s, pl, nAnterior] = await Promise.all([repassesDoMes(pedir, congregacaoId, mes), saldoDaCongregacao(pool, congregacaoId), paraLigar(pedir, congregacaoId),
     quantosNoMes(pedir, congregacaoId, L.mesAnterior(mes))]);
   const fechado = repasses.some((r) => r.ultimo && r.situacao === "ACEITO");
   const resposta = {
@@ -183,8 +182,7 @@ async function mandar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
     if ((await pedir().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes).query(`SELECT 1 AS x FROM FinRelatoriosMes WHERE CongregacaoId = @c AND Mes = @m`)).recordset[0]) {
       return MUDOU(`O relatório de ${L.nomeDoMes(mes)} já foi mandado: o próximo repasse é do mês seguinte.`);
     }
-    const s = await saldos(pedir, congregacaoId);
-    const v = regra.validarMandar(dados, { comEla: s.comEla, congregacao: cg.Nome });
+    const v = regra.validarMandar(dados, { comEla: await especieComEla(pedir, congregacaoId), congregacao: cg.Nome });
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     const folhas = await pendentes(pedir, congregacaoId, mes, { travar: true });
     if (!folhas.length && !v.ultimo) return { sucesso: false, mensagem: `Nada lançado em ${L.nomeDoMes(mes)} desde o último repasse: lance as folhas antes de mandar.` };
@@ -241,8 +239,7 @@ async function aceitar(pool, { dados, por }) {
     const congregacaoId = Number(r.CongregacaoId);
     const pl = await paraLigar(pedir, congregacaoId);
     if (pl) return { sucesso: false, paraLigar: pl, mensagem: `${paraLigarTexto(pl)} em ${r.Congregacao}: ligue cada um (ou exclua com o motivo) antes de aceitar o repasse.` };
-    const s = await saldos(pedir, congregacaoId);
-    const v = regra.validarAceitar(dados, { comEla: s.comEla, congregacao: r.Congregacao });
+    const v = regra.validarAceitar(dados, { comEla: await especieComEla(pedir, congregacaoId), congregacao: r.Congregacao });
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     // o número do recibo: um por vez na Igreja inteira (a trava de aplicação), a sequência do ano
     if (!(await obterTrava(pedir, "fin-recibo-repasse"))) return MUDOU("Outro recibo está saindo agora. Tente de novo.");
@@ -353,4 +350,4 @@ async function area(pool, usuario) {
   return { sucesso: true, mes, hoje, congregacoes };
 }
 
-module.exports = { painel, mandar, aceitar, recibo, area, saldos, somar };
+module.exports = { painel, mandar, aceitar, recibo, area, somar };

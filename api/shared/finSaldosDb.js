@@ -61,6 +61,13 @@ async function livros(pool, ids) {
   return mapa;
 }
 
+/** o saldo de uma congregação na Geral e a espécie com ela: o MESMO número do extrato. A tela do repasse lê daqui, para não haver dois números
+ * para o mesmo saldo (o I4 do portão de 03/12/2026: o repasse não contava o saldo de abertura). */
+async function saldoDaCongregacao(pool, congregacaoId) {
+  const livro = (await livros(pool, [congregacaoId])).get(congregacaoId);
+  return { naGeral: regra.extrato(livro).saldo, comEla: livro.comEla };
+}
+
 /** as congregações ativas que a sessão alcança, com a área (a Geral: todas) */
 async function congregacoes(pool, usuario) {
   const pedido = pool.request();
@@ -150,4 +157,4 @@ async function extrato(pool, congregacaoId) {
     linhas: e.linhas, abertura: await aberturaDaCongregacao(pool, congregacaoId) } };
 }
 
-module.exports = { livros, congregacoes, itens, numerosDaGeral, painelGeral, painelArea, extrato, aberturaDaCongregacao };
+module.exports = { livros, saldoDaCongregacao, congregacoes, itens, numerosDaGeral, painelGeral, painelArea, extrato, aberturaDaCongregacao };

@@ -429,7 +429,7 @@ async function procurarMembros(pool, { procura }) {
 }
 
 // A área acompanha (o r20LancArea): de cada congregação do escopo, o último lançamento, o lançado no mês, o bloco e a folha em que está e o que
-// precisa de atenção. A coluna "Entrega" (o jeito do repasse) vem com o incremento 5: até lá, nada inventado (a resposta de 26/11).
+// precisa de atenção, e a coluna "Entrega" (o jeito do repasse, dos repasses mandados: finRepasses.entregaTexto; o portão de 03/12, M1).
 async function area(pool, usuario, { mes }) {
   const hoje = hojeBrasilia(), agora = regra.mesDe(hoje);
   const pedido = pool.request().input("mes", sql.Date, mes).input("agora", sql.Date, agora);

@@ -141,7 +141,8 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
     const f = esperando.ultimo ? regra.fechamentoDoMes(doMes) : null;
     // o número que o recibo vai ter (a Geral vê no 4º passo; se outro recibo sair antes, o aceito leva o seguinte)
     const previsto = podeReceber ? regra.numeroDoRecibo(Number(hoje.slice(0, 4)), await proximoRecibo(pedir, Number(hoje.slice(0, 4)))) : null;
-    resposta.esperando = { ...esperando, pixes: await pixDoRepasse(pool, esperando.id), fechamento: f, reciboPrevisto: previsto };
+    // os Pix com o nome e o valor só para quem recebe (a Geral confere no extrato); a congregação e a área não precisam (LGPD; o portão de 03/12, M4)
+    resposta.esperando = { ...esperando, pixes: podeReceber ? await pixDoRepasse(pool, esperando.id) : [], fechamento: f, reciboPrevisto: previsto };
     return resposta;
   }
   const mandado = !!(await pool.request().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes)

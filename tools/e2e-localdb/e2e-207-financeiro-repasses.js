@@ -154,6 +154,10 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok(r.status === 200 && r.body.mes === anterior && r.body.congregacoes.length === 2 && JSON.stringify(vn.situacao) === JSON.stringify({ texto: "esperando a Geral", tom: "ouro" })
     && vn.repasses === "1" && vn.recebidoNoMes === 0 && vn.comEla === 15000 && JSON.stringify(ce.situacao) === JSON.stringify({ texto: "atrasado", tom: "verm" }),
     "a área vê as 2 dela: Vila Nova esperando a Geral, a Central atrasada", r.body);
+  // M4 (o portão de 03/12; LGPD, só o necessário): o nome e o valor de cada Pix vão só para quem recebe (a Geral)
+  const pl1 = await GET(H, "", local, {}), pl2 = await GET(H, "", area, { congregacaoId: VILA_NOVA });
+  ok(pl1.status === 200 && pl1.body.esperando && JSON.stringify(pl1.body.esperando.pixes) === "[]" && pl2.status === 200 && JSON.stringify(pl2.body.esperando.pixes) === "[]",
+    "a congregação e a área veem o que espera, sem a lista dos Pix com nome e valor", { local: pl1.body.esperando && pl1.body.esperando.pixes, area: pl2.body.esperando && pl2.body.esperando.pixes });
 
   console.log("== a Geral recebe ==");
   r = await GET(H, "", geral, { congregacaoId: VILA_NOVA });

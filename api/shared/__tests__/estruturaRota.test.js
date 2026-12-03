@@ -11,9 +11,13 @@ jest.mock("../estruturaDb", () => ({
   porNoCargo: jest.fn(async (pool, visao, p) => (p.membroId === 404 ? { erro: { status: 404, body: { sucesso: false, mensagem: "Pessoa não encontrada." } } }
     : { status: 201, body: { sucesso: true, mandatoId: 77 } }))
 }));
+jest.mock("../estruturaTermoDb", () => ({
+  papeisDaGeral: jest.fn(async (pool, membroId) => (membroId === 100 ? ["PRESIDENTE"] : []))
+}));
 
 const auth = require("../auth");
 const db = require("../estruturaDb");
+const termoDb = require("../estruturaTermoDb");
 const handler = require("../../Estrutura/index.js");
 
 const fator = () => ({ via: "CHAVE", em: Date.now() });
@@ -35,12 +39,18 @@ describe("quem pode", () => {
     expect((await chamar({ acao: "inicio", token: tok.semEstrutura() })).res.status).toBe(403);
     expect((await chamar({ acao: "congregacoes", id: "2", token: tok.semEstrutura() })).res.status).toBe(403);
     for (const f of Object.values(db)) expect(f).not.toHaveBeenCalled();
+    expect(termoDb.papeisDaGeral).not.toHaveBeenCalled();
   });
-  test("o início: o nível e o escopo, sem cache", async () => {
+  test("o início: o nível e o escopo, sem cache; quem não assina termos tem `assinante` null", async () => {
     const c = await chamar({ acao: "inicio", token: tok.local() });
     expect(c.res.status).toBe(200);
     expect(c.res.headers["Cache-Control"]).toBe("no-store");
-    expect(c.res.body).toMatchObject({ sucesso: true, nivel: "local", escopo: "Congregação Vila Nova" });
+    expect(c.res.body).toMatchObject({ sucesso: true, nivel: "local", escopo: "Congregação Vila Nova", assinante: null });
+    expect(termoDb.papeisDaGeral.mock.calls[0][1]).toBe(9);
+  });
+  test("o início do Presidente: `assinante` PRESIDENTE (o item 'Termos para assinar' do menu)", async () => {
+    const c = await chamar({ acao: "inicio", token: tok.geral() });
+    expect(c.res.body.assinante).toBe("PRESIDENTE");
   });
   test("a camada do banco recebe a VISÃO da permissão 'estrutura' (não a sessão inteira)", async () => {
     await chamar({ acao: "inicio", token: tok.geral() });

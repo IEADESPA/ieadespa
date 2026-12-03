@@ -1,5 +1,6 @@
 // Estrutura (FASE 10, módulo 3; desenho aprovado nas rodadas 32 a 35).
 // GET  /api/estrutura/inicio             -> o nível de quem vê (local, área ou Geral), o texto de "quem está vendo", as congregações e as áreas que alcança
+//                                           e `assinante` (PRESIDENTE, SECRETARIO ou null: o item "Termos para assinar" do menu)
 // GET  /api/estrutura/painel             -> o painel da estrutura (r32-painel): o que está desatualizado no nível de quem vê (shared/estruturaPainel.js)
 // GET  /api/estrutura/congregacoes/{id}  -> a ficha da congregação (r32-ficha): o número, a área, a diretoria do ano com o vago, os pontos de culto, as pessoas
 // GET  /api/estrutura/areas/{id}         -> a ficha da área: a diretoria da área e as congregações pelo número, com o dirigente, os vagos e a situação
@@ -13,6 +14,7 @@ const { getPool } = require("../shared/db");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
 const regras = require("../shared/estrutura");
 const db = require("../shared/estruturaDb");
+const termoDb = require("../shared/estruturaTermoDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
@@ -35,7 +37,9 @@ module.exports = async function (context, req) {
     if (acao === "inicio") {
       const pool = await getPool();
       // `hoje` (Brasília): o "Começa em" do formulário parte da data do servidor, não do relógio do aparelho
-      responder(200, { sucesso: true, hoje, ...(await db.inicio(pool, visao, hoje)) });
+      // `assinante`: o Presidente e o Secretário Geral (o mandato vigente) veem "Termos para assinar" no menu (r34Grupos); o servidor confere de novo na rota
+      const [ini, papeis] = await Promise.all([db.inicio(pool, visao, hoje), termoDb.papeisDaGeral(pool, visao.membroId, hoje)]);
+      responder(200, { sucesso: true, hoje, ...ini, assinante: papeis[0] || null });
       return;
     }
     if (acao === "painel") {

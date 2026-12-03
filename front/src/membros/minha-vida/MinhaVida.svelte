@@ -72,6 +72,12 @@
     if (t.ok) { transf = t.dados; falhas.transf = ""; } else falhas.transf = t.mensagem;
   }
   void carregar();
+  // F4 (a resposta dele de 03/12): o cartão pequeno "Termo de posse para aceitar" abre o meu termo (a tela do módulo Estrutura, pela casca); depois do
+  // aceite, o mesmo cartão leva ao termo aceito (o PDF) enquanto o mandato vale. A casca antiga, sem abrirMeuTermo, não mostra o cartão.
+  interface TermoMeu { termoId: number; ano: number; cargo: string; aceito: boolean }
+  let termos = $state<TermoMeu[]>([]);
+  if (typeof ponte().abrirMeuTermo === "function") void pedir<{ lista: TermoMeu[] }>("/termos-posse/meus").then((r) => { if (r.ok) termos = r.dados.lista; });
+  const termoDoCartao = $derived(termos.find((t) => !t.aceito) ?? termos[0] ?? null);
   // como no desenho: o menu principal recolhido (o trilho) enquanto a ficha está aberta; ao sair, volta a escolha da pessoa
   onMount(() => { ponte().menuRecolhido(true); return () => ponte().menuRecolhido(null); });
   $effect(() => {
@@ -244,6 +250,14 @@
 
 {#snippet conteudo()}
   {#if parte === "linha"}
+    {#if termoDoCartao}
+      {@const t = termoDoCartao}
+      <section class="termo" class:aceito={t.aceito}>
+        <Icone nome="doc" tam={20} traco={2} />
+        <span class="t-txt"><strong>{t.aceito ? `Meu termo de posse de ${t.ano}` : "Termo de posse para aceitar"}</strong><small>{t.cargo}{t.aceito ? " · aceito" : ""}</small></span>
+        <Botao tipo={t.aceito ? "texto" : "ouro"} tam="pequeno" onclick={() => ponte().abrirMeuTermo?.(t.termoId)}>{t.aceito ? "Abrir" : "Ler e aceitar"}</Botao>
+      </section>
+    {/if}
     <Cartao titulo="A minha vida na Igreja" nota={tela.celular ? "tudo, por inteiro" : "tudo, por inteiro · você vê o mesmo que a secretaria"}>
       {#if falhas.linha && !linha}<Estado tipo="erro" texto={falhas.linha} ontentar={carregar} />{:else if !linha}<Estado tipo="carregando" linhas={5} />{:else if eventos.length}<LinhaTempo {eventos} max={6} />{:else}<Estado tipo="vazio" texto="Nada registrado ainda." />{/if}
       {#if eventos.length > 6}<Botao tipo="texto" onclick={() => irParte("vida")}>Ver tudo ({eventos.length})</Botao>{/if}
@@ -422,6 +436,11 @@
 
 <style>
   .minha { display: flex; flex-direction: column; }
+  .termo { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--sv-raio); border: 2px solid var(--sv-ouro); background: var(--sv-ouro-tinta); color: var(--sv-icone); }
+  .termo.aceito { border: 1px solid var(--sv-borda); background: var(--sv-sup); }
+  .t-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+  .t-txt strong { font-size: 14.5px; color: var(--sv-titulo); }
+  .t-txt small { font-size: 12.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .corpo { display: flex; gap: 16px; align-items: flex-start; }
   .centro { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
   .cab { display: flex; gap: 14px; align-items: center; }

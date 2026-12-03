@@ -134,6 +134,7 @@ async function partesDoTermo(pool, t, eu, hoje) {
 function resumoDoTermo(t) {
   return {
     termoId: t.termoId, ano: t.ano, protocolo: t.protocolo, codigo: t.codigo, rotulo: t.rotulo, onde: onde(t), cargo: cargoCompleto(t),
+    funcao: regras.funcaoNoTermo(t.cargo, t.posicao), dirigente: t.modeloChave === "DIRIGENTE",
     mandato: mandatoTexto(t), inicio: t.inicio, fim: t.fim, pessoa: t.pessoaNome, postoPor: t.postoPorNome || null, postoEm: regras.quando(t.postoEm),
     aceito: !!t.aceitoEm, aceitoEm: regras.quando(t.aceitoEm), aparelho: t.aceitoAparelho, feitas: regras.feitas(t), falta: regras.falta(t),
     assinaturas: regras.assinaturas(t), resumoCurto: t.resumo ? regras.resumoCurto(t.resumo) : null

@@ -46,6 +46,8 @@ export interface Ponte {
   abrirAba?(aba: "orgaos"): void;
   /** o texto de "quem está vendo" no cabeçalho do módulo, no menu da esquerda */
   escopoDoModulo(texto: string): void;
+  /** F4: abre "o meu termo de posse" (a tela do módulo Estrutura) dentro da Minha vida. Opcional: a casca antiga não tem, e o cartão não aparece */
+  abrirMeuTermo?(termoId: number): void;
 }
 
 /** as partes do Meu Painel que as telas Svelte abrem */

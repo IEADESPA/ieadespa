@@ -19,6 +19,8 @@ export interface Inicio {
   readonly escopo: string;
   readonly congregacoes: readonly CongregacaoCurta[];
   readonly areas: readonly AreaCurta[];
+  /** o Presidente e o Secretário Geral (o mandato vigente): o item "Termos para assinar" do menu */
+  readonly assinante?: Assinante | null;
 }
 
 export interface LinhaDiretoria {
@@ -161,4 +163,71 @@ export interface Painel {
   readonly congregacoes: readonly CongregacaoDoPainel[] | null;
   /** a Geral: as áreas */
   readonly areas: readonly AreaDoPainel[] | null;
+}
+
+// ---------- o TERMO DE POSSE (F4: r34-posse e r35-assinar, só com a senha) — o que a rota api/EstruturaTermos devolve ----------
+export type Assinante = "PRESIDENTE" | "SECRETARIO";
+/** uma das quatro assinaturas: quem tomou posse, quem deu a posse, o Presidente e o Secretário Geral */
+export interface AssinaturaTermo {
+  readonly papel: string;
+  readonly nome: string;
+  /** "05/01/2027, às 18h20" (Brasília) ou "" */
+  readonly quando: string;
+  /** "com a senha · celular Android", "ao pôr no cargo"... ou "" */
+  readonly como: string;
+  readonly feita: boolean;
+}
+/** o termo sem o texto: os fatos, as assinaturas e o que falta */
+export interface ResumoTermo {
+  readonly termoId: number;
+  readonly ano: number;
+  readonly protocolo: string;
+  readonly codigo: string;
+  /** o cargo em minúsculas ("1º secretário") */
+  readonly rotulo: string;
+  /** "Vila Nova (7)" ou "Área 2" */
+  readonly onde: string;
+  /** "1º secretário de Vila Nova (nº 7), Área 2" */
+  readonly cargo: string;
+  /** a função como sai no termo ("1º Secretário", "Dirigente", "Pastor de área") */
+  readonly funcao: string;
+  /** o termo do dirigente: a parte 1 é o Art. 117 do Regimento */
+  readonly dirigente: boolean;
+  readonly mandato: string;
+  readonly inicio: string;
+  readonly fim: string;
+  readonly pessoa: string;
+  readonly postoPor: string | null;
+  readonly postoEm: string;
+  readonly aceito: boolean;
+  readonly aceitoEm: string;
+  readonly aparelho: string | null;
+  /** quantas das quatro assinaturas estão feitas */
+  readonly feitas: number;
+  /** "falta a pessoa aceitar", "faltam o Presidente e o Sec. Geral", "falta o Secretário Geral", "falta o Presidente" ou "completo" */
+  readonly falta: string;
+  readonly assinaturas: readonly AssinaturaTermo[];
+  readonly resumoCurto: string | null;
+}
+/** uma cláusula da parte 1: [o título, o texto] ("QUALIFICAÇÃO:", "...") */
+export type ClausulaTermo = readonly [string, string];
+/** as três partes do texto e a frase do aceite */
+export interface PartesTermo {
+  readonly titulo: string;
+  readonly parte1: readonly ClausulaTermo[];
+  readonly parte2: string;
+  readonly parte3: string;
+  readonly frase: string;
+}
+/** o meu termo, com o texto (GET /termos-posse/meu/{id}) */
+export interface MeuTermo extends ResumoTermo, PartesTermo {
+  /** o mandato ainda vale (o aceite só vale com o mandato aberto) */
+  readonly aberto: boolean;
+}
+/** o aceite feito (POST /termos-posse/meu/{id} e /balcao/{id}) */
+export interface AceiteFeito {
+  readonly aceitoEm: string;
+  readonly codigo: string;
+  readonly aparelho: string;
+  readonly resumoCurto: string;
 }

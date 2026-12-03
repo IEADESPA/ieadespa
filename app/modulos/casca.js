@@ -888,7 +888,8 @@ function ponteSvelteCasca(contexto) {
     // volta 9: o aviso da Geral (as cadeiras antigas de quem não é membro) abre Estrutura -> Órgãos, onde ela encerra com o motivo; só essa aba
     abrirAba: (aba) => { if (aba === "orgaos" && typeof irParaBlocoPainel === "function") comTransicaoCasca(() => irParaBlocoPainel("orgaos")); },
     fecharGavetaCelular: () => { if (window.innerWidth <= 640 && typeof alternarMenuCelular === "function") alternarMenuCelular(false); },
-    escopoDoModulo: (texto) => { const el = document.getElementById("menuModuloEscopo"); if (el) el.textContent = String(texto || ""); }
+    escopoDoModulo: (texto) => { const el = document.getElementById("menuModuloEscopo"); if (el) el.textContent = String(texto || ""); },
+    abrirMeuTermo: (termoId) => abrirMeuTermoCasca(termoId)
   };
 }
 function irMinhaParteCasca(sub) {
@@ -956,8 +957,54 @@ function abrirMinhaVidaSvelte(parte) {
     alvo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir a sua ficha agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
   });
 }
+// FASE 10, módulo 3 (F4, 03/12/2026): o MEU TERMO DE POSSE (r34-posse "pessoa", r35-assinar só com a senha). O cartão "Termo de posse para aceitar" da
+// Minha vida (ponte.abrirMeuTermo) abre a tela do módulo Estrutura (app/svelte/estrutura.js, montarMeuTermo) em #mvTermo, no lugar da minha ficha, dentro
+// da própria Minha vida ("Minha vida na igreja › Termo de posse"); o ← e o "Minha vida na igreja" do topo voltam à ficha.
+let meuTermoMontado = false;
+function mostrarMeuTermoCasca(aberto) {
+  const termo = document.getElementById("mvTermo");
+  const ficha = document.getElementById("mvFicha");
+  const grade = document.querySelector("#subMeupainelMinhavida .vida-grade");
+  if (termo) termo.style.display = aberto ? "" : "none";
+  if (ficha) ficha.style.display = aberto ? "none" : "";
+  if (grade) grade.style.display = aberto ? "none" : "";
+}
+function abrirMeuTermoCasca(termoId) {
+  const id = Number(termoId);
+  const alvo = document.getElementById("mvTermo");
+  if (!alvo || !authMatricula || !Number.isInteger(id) || id <= 0) return;
+  if (typeof subAbaMeupainelAtual === "undefined" || subAbaMeupainelAtual !== "minhavida") return;
+  carregarModuloSvelte("estrutura").then((m) => {
+    if (subAbaMeupainelAtual !== "minhavida") return;   // a pessoa saiu antes de baixar
+    // a minha ficha sai enquanto o termo está aberto; volta ao fechar (fecharMeuTermoCasca)
+    if (minhaVidaSvelteMontada) {
+      minhaVidaSvelteMontada = false;
+      carregarModuloSvelte("membros").then((mm) => mm.desmontarMinhaVida()).catch(() => { /* nada montado */ });
+    }
+    mostrarMeuTermoCasca(true);
+    meuTermoMontado = true;
+    m.montarMeuTermo(alvo, ponteSvelteCasca("minhavida"), id, fecharMeuTermoCasca);
+    atualizarVoltarCelularCasca();
+  }).catch((e) => {
+    console.error("O termo de posse (Svelte) não abriu:", e);
+    meuTermoMontado = false;
+    mostrarMeuTermoCasca(false);
+    mostrarToast("Não deu para abrir o termo agora. Confira a internet (ou recarregue a página) e tente de novo.", "erro");
+  });
+}
+function desmontarMeuTermoCasca() {
+  if (!meuTermoMontado) return;
+  meuTermoMontado = false;
+  carregarModuloSvelte("estrutura").then((m) => m.desmontarMeuTermo()).catch(() => { /* nada montado */ });
+  mostrarMeuTermoCasca(false);
+}
+function fecharMeuTermoCasca() {
+  desmontarMeuTermoCasca();
+  if (typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === "minhavida") abrirMinhaVidaSvelte(null);
+}
 // a SAÍDA DA SESSÃO (limparSessao, em script.js): nada das telas Svelte fica na página (nem o rascunho do cadastro, que tem CPF)
 function svLimparTela() {
+  desmontarMeuTermoCasca();
   trilhaExternaCasca = null;
   const estavam = membrosSvelteMontado || minhaVidaSvelteMontada;
   membrosSvelteMontado = false;
@@ -965,7 +1012,7 @@ function svLimparTela() {
   if (estavam || svelteCarregados.membros) {
     carregarModuloSvelte("membros").then((m) => { m.desmontar(); m.desmontarMinhaVida(); m.limparRascunho(); }).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
   }
-  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
   atualizarVoltarCelularCasca();
 }
 // FASE 10, passo 8: "Minha carteirinha" (os atalhos do Início e de "O que é meu") abre a carteirinha DIGITAL nova, dentro da Minha vida (o mesmo QR fixo
@@ -977,6 +1024,7 @@ function abrirMinhaCarteirinhaCasca() {
   mostrarSubAbaMeupainel("minhavida");
 }
 function svSubMudou(sub) {
+  desmontarMeuTermoCasca();   // o meu termo de posse (F4) não fica aberto ao trocar de parte nem ao voltar à Minha vida
   if (sub === "minhavida") { const parte = parteMinhaVidaPedida; parteMinhaVidaPedida = null; abrirMinhaVidaSvelte(parte); return; }
   if (!minhaVidaSvelteMontada) return;
   minhaVidaSvelteMontada = false;

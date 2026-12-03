@@ -88,6 +88,15 @@ function textoDoTermo(x) {
   const p1 = parte1(x).map(([tit, txt]) => [tit, txt].filter(Boolean).join(" ")).filter(Boolean);
   return [tituloDoTermo(x), SECOES[0], ...p1, SECOES[1], parte2(x), SECOES[2], parte3(x), FRASE].join("\n");
 }
+// O texto guardado, lido de volta em partes (o termo aceito mostra o que foi aceito, não o modelo de hoje). null se não tiver a forma de textoDoTermo.
+const CLAUSULA = /^([A-ZÁÀÂÃÉÊÍÓÔÕÚÇ ]+:)(?: (.*))?$/;
+function partesDoTexto(texto) {
+  const l = String(texto || "").split("\n");
+  const [i1, i2, i3] = SECOES.map((s) => l.indexOf(s));
+  if (i1 !== 1 || i2 < i1 || i3 !== i2 + 2 || l.length !== i3 + 3) return null;
+  const parte1 = l.slice(i1 + 1, i2).map((x) => { const m = CLAUSULA.exec(x); return m ? [m[1], m[2] || ""] : ["", x]; });
+  return { titulo: l[0], parte1, parte2: l[i2 + 1], parte3: l[i3 + 1], frase: l[i3 + 2] };
+}
 // O resumo criptográfico (SHA-256) do texto: se uma letra mudar, o resumo não confere (r35-assinar, a linha do PDF).
 const resumo = (texto) => crypto.createHash("sha256").update(String(texto), "utf8").digest("hex").toUpperCase();
 const resumoCurto = (hex) => {
@@ -195,7 +204,7 @@ function validarModelo(body) {
 
 module.exports = {
   IGREJA, CNPJ, FRASE, FRASE_LOTE, PAPEIS, SECOES, LOTE_MAXIMO,
-  dataPorExtenso, funcaoNoTermo, lugarNoTermo, tituloDoTermo, parte1, parte2, parte3, textoDoTermo, resumo, resumoCurto,
+  dataPorExtenso, funcaoNoTermo, lugarNoTermo, tituloDoTermo, parte1, parte2, parte3, textoDoTermo, partesDoTexto, resumo, resumoCurto,
   gerarCodigo, normalizarCodigo, feitas, falta, quando, aparelhoDe, assinaturas, podeBaixarPdf, cpfNoTermo,
   validarAceite, validarLote, validarModelo
 };

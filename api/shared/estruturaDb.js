@@ -7,6 +7,7 @@ const auth = require("./auth");
 const { sql } = require("./db");
 const regras = require("./estrutura");
 const { montarPainel } = require("./estruturaPainel");
+const { gerarCodigo } = require("./estruturaTermo");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
 const ESCOPO_AREA = "AREA";
@@ -200,7 +201,9 @@ async function lerMandatosDoPainel(pool, nivel, congIds, areaIds, ano) {
     WHERE em.Ano BETWEEN @anoDe AND @anoAte ${filtro}`);
   return r.recordset.map((x) => ({ escopoTipo: x.EscopoTipo, ...mapearMandato(x), escopoId: x.EscopoId ?? null }));
 }
-async function painel(pool, visao, hoje) {
+// Os lugares de quem vê, pelo nível (o painel e as listas do termo de posse usam o mesmo recorte): o local, as congregações do escopo; a área, as
+// áreas que alcança inteiras e as congregações delas (sem área inteira no alcance, vale o local); a Geral, tudo.
+async function lugaresDoNivel(pool, visao) {
   let nivel = regras.nivelDaVisao(visao);
   const r = await pool.request().query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.AreaId, a.Nome AS AreaNome, c.DadosConferidosEm
     FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1`);
@@ -225,6 +228,10 @@ async function painel(pool, visao, hoje) {
     }
   }
   congs.sort(porNumero);
+  return { nivel, congs, areas };
+}
+async function painel(pool, visao, hoje) {
+  const { nivel, congs, areas } = await lugaresDoNivel(pool, visao);
   const [cargos, mandatos] = await Promise.all([
     lerTodosCargos(pool),
     lerMandatosDoPainel(pool, nivel, congs.map((c) => c.id), areas.map((a) => a.id), anoDe(hoje))
@@ -235,7 +242,8 @@ async function painel(pool, visao, hoje) {
 // ---------- PÔR NO CARGO (r32-posse: "Preencher o cargo" / "Pôr o dirigente") ----------
 // O cargo já vem escrito (o "Preencher ›" do vago), a pessoa é procurada no cadastro, "Começa em" e "Termina em". Só cargo VAGO: a r35 reprovou o
 // afastamento, e o cargo só acaba por causa (a disciplina, a candidatura, a saída do rol). Vale no cadastro (resposta 1 de 24/11); o termo de posse vem
-// na fatia seguinte. Quem pode: regras.concessoesQuePoem. O lugar fora do alcance responde igual ao que não existe (404).
+// junto (F4: o termo do mandato nasce pendente, com quem deu a posse já assinado). Quem pode: regras.concessoesQuePoem. O lugar fora do alcance responde
+// igual ao que não existe (404).
 const NIVEL_DO_LUGAR = { CONGREGACAO: "CONGREGACAO", AREA: "AREA", GLOBAL: "GERAL" };
 function recusaPorCargo(cargo) {
   if (cargo.Nivel === "CONGREGACAO") return cargo.Nome === regras.CARGO_DIRIGENTE ? "Quem põe o dirigente é o pastor de área ou a Geral." : "A diretoria da congregação, quem põe é o dirigente.";
@@ -311,6 +319,23 @@ async function candidatos(pool, visao, pedido, hoje) {
 
 // POST estrutura/mandatos: "Dar a posse" / "Pôr o dirigente". 201 com o mandato; 409 se o cargo já foi preenchido (ou a pessoa já está noutro cargo
 // do mesmo lugar). O mandato que venceu antes (a data marcada) é fechado com o motivo VENCIDO (migração 401).
+// O termo de posse do mandato (F4, r34-posse), dentro da transação de quem põe no cargo: nasce pendente, com o código de conferência sorteado; a
+// assinatura de quem deu a posse é o próprio PostoPor do mandato. Só os cargos com modelo da parte 1 (a diretoria da congregação e a da área).
+// O código repetido (chance desprezível) é sorteado de novo, sem erro de chave dentro da transação.
+async function criarTermoNaTransacao(t, mandatoId) {
+  for (let i = 0; i < 5; i++) {
+    const r = (await new sql.Request(t).input("m", sql.Int, mandatoId).input("c", sql.Char(11), gerarCodigo()).query(`
+      INSERT INTO EstruturaTermos (MandatoId, Ano, Codigo)
+      OUTPUT INSERTED.TermoId
+      SELECT em.MandatoId, em.Ano, @c FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+      WHERE em.MandatoId = @m AND ec.TermoModelo IS NOT NULL AND NOT EXISTS (SELECT 1 FROM EstruturaTermos x WHERE x.Codigo = @c);
+      SELECT ec.TermoModelo FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId WHERE em.MandatoId = @m`)).recordsets;
+    if (r[0] && r[0][0]) return r[0][0].TermoId;
+    if (!(r[1] && r[1][0] && r[1][0].TermoModelo)) return null;          // o cargo não tem termo (os da Geral, nesta fatia)
+  }
+  throw new Error("termo de posse: não deu para sortear um código livre");
+}
+
 async function porNoCargo(pool, visao, pedido, hoje) {
   const prep = await prepararPosse(pool, visao, pedido);
   if (prep.erro) return prep;
@@ -357,12 +382,13 @@ async function porNoCargo(pool, visao, pedido, hoje) {
     }
     const novo = (await rq().input("por", sql.Int, visao.membroId || null).query(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoPor)
       OUTPUT INSERTED.MandatoId VALUES (@cargo, @pos, @tipo, @lugar, @m, @ini, @fim, @por)`)).recordset[0];
+    const termoId = await criarTermoNaTransacao(t, novo.MandatoId);
     await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: novo.MandatoId, acao: "INSERT", usuarioId: visao.membroId || null,
       dadosDepois: { cargoId: prep.cargo.cargoId, posicao: pedido.posicao, escopoTipo, escopoId, membroId: pessoa.MembroId, inicio: pedido.inicio, fim: pedido.fim,
-        vencidosFechados: abertos.map((v) => v.MandatoId) } });
+        vencidosFechados: abertos.map((v) => v.MandatoId), termoId } });
     await t.commit();
     fechou = true;
-    return { status: 201, body: { sucesso: true, mandatoId: novo.MandatoId, rotulo: regras.rotuloDoCargo(prep.cargo, pedido.posicao), lugar: prep.lugar.nome,
+    return { status: 201, body: { sucesso: true, mandatoId: novo.MandatoId, termoId, rotulo: regras.rotuloDoCargo(prep.cargo, pedido.posicao), lugar: prep.lugar.nome,
       nome: regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial), inicio: pedido.inicio, fim: pedido.fim } };
   } catch (e) {
     if (!fechou) await desfazer();
@@ -371,4 +397,4 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   }
 }
 
-module.exports = { fichaCongregacao, fichaArea, inicio, painel, areaNoEscopo, candidatos, porNoCargo };
+module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, candidatos, porNoCargo, criarTermoNaTransacao };

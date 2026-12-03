@@ -77,6 +77,20 @@ describe("o texto assinado e o resumo dele", () => {
   });
 });
 
+describe("o texto guardado, lido de volta em partes (o termo aceito mostra o que foi aceito, não o modelo de hoje)", () => {
+  test("o título, as cláusulas da parte 1, a LGPD, o acesso e a frase", () => {
+    const p = t.partesDoTexto(t.textoDoTermo(DEBORA));
+    expect(p.titulo).toBe("TERMO DE POSSE E SERVIÇO VOLUNTÁRIO · 1º SECRETÁRIO");
+    expect(p.parte1).toEqual(t.parte1(DEBORA));
+    expect(p.parte2).toBe(t.parte2(DEBORA));
+    expect(p.parte3).toBe(t.parte3(DEBORA));
+    expect(p.frase).toBe(t.FRASE);
+    const dir = { ...DEBORA, modelo: { chave: "DIRIGENTE" }, cargo: { nome: "Dirigente", posicoes: 1, nivel: "CONGREGACAO" } };
+    expect(t.partesDoTexto(t.textoDoTermo(dir)).parte1).toEqual(t.parte1(dir));
+    expect(t.partesDoTexto("")).toBeNull();
+  });
+});
+
 describe("o código de conferência", () => {
   test("9 letras e números sem os que se confundem, em três grupos", () => {
     for (let i = 0; i < 50; i++) {

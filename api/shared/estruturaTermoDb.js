@@ -1,0 +1,408 @@
+// shared/estruturaTermoDb.js — as consultas do termo de posse (FASE 10, módulo 3, F4). As regras puras em shared/estruturaTermo.js; a senha em
+// shared/credencialPessoa.js; as rotas em api/EstruturaTermos e api/ConferirTermo (a página pública do QR).
+//
+// QUEM VÊ O QUÊ (r34-posse, com a resposta dele de 03/12):
+//  - a pessoa: os termos dela (o texto inteiro, com o CPF dela) e o aceite com a senha;
+//  - a secretaria (local, área ou Geral, pela permissão "estrutura"): a lista dos termos do alcance dela, a situação e o QR de cada um, e o aceite no
+//    balcão (a pessoa digita a senha dela); o PDF, só de quem ela mesma pôs no cargo;
+//  - o Presidente e o Secretário Geral (pelo mandato vigente do cargo da Geral): todos os termos, para assinar em lote, e o PDF de todos;
+//  - qualquer um com o QR: a página pública, sem CPF nem endereço.
+// O termo fora do alcance responde igual ao que não existe (404). Nada de consulta dentro de laço (api/CLAUDE.md, regra 1): cada lista é uma consulta.
+const { sql } = require("./db");
+const auth = require("./auth");
+const regras = require("./estruturaTermo");
+const est = require("./estrutura");
+const { lugaresDoNivel } = require("./estruturaDb");
+const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
+const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
+
+const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
+const quandoIso = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
+const dataBr = (v) => { const s = iso(v); return s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : ""; };
+const recusa = (status, mensagem) => ({ erro: { status, body: { sucesso: false, mensagem } } });
+const NAO_ACHOU = () => recusa(404, "Termo não encontrado.");
+const anoDe = (hoje) => Number(String(hoje).slice(0, 4));
+
+// ---------- a leitura de um termo (a mesma junção para todas as telas) ----------
+const SELECT_TERMO = `
+  SELECT t.TermoId, t.Ano, t.Protocolo, t.Codigo, t.CriadoEm, t.AceitoEm, t.AceitoComo, t.AceitoAparelho, t.AtendidoOnde, t.Texto, t.Resumo,
+         t.PresidenteEm, t.PresidenteAparelho, t.SecretarioEm, t.SecretarioAparelho,
+         em.MandatoId, em.MembroId AS PessoaId, em.Posicao, em.EscopoTipo, em.EscopoId, em.Inicio, em.Fim, em.EncerradoEm, em.PostoPor, em.PostoEm,
+         ec.Nome AS CargoNome, ec.Nivel AS CargoNivel, ec.Posicoes, ec.TermoModelo,
+         p.Nome AS PessoaNome, p.CargoMinisterial AS PessoaTitulo,
+         pp.Nome AS PostoPorNome, pp.CargoMinisterial AS PostoPorTitulo,
+         pr.Nome AS PresidenteNome, pr.CargoMinisterial AS PresidenteTitulo,
+         sg.Nome AS SecretarioNome, sg.CargoMinisterial AS SecretarioTitulo,
+         at.Nome AS AtendidoPorNome, at.CargoMinisterial AS AtendidoPorTitulo,
+         c.CongregacaoId AS CongId, c.Nome AS CongNome, c.Numero AS CongNumero, a.AreaId, a.Nome AS AreaNome
+  FROM EstruturaTermos t
+  JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
+  JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+  JOIN MembroReferencia p ON p.MembroId = em.MembroId
+  LEFT JOIN MembroReferencia pp ON pp.MembroId = em.PostoPor
+  LEFT JOIN MembroReferencia pr ON pr.MembroId = t.PresidenteId
+  LEFT JOIN MembroReferencia sg ON sg.MembroId = t.SecretarioId
+  LEFT JOIN MembroReferencia at ON at.MembroId = t.AtendidoPor
+  LEFT JOIN Congregacoes c ON em.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = em.EscopoId
+  LEFT JOIN Areas a ON a.AreaId = CASE WHEN em.EscopoTipo = N'AREA' THEN em.EscopoId ELSE c.AreaId END`;
+
+const comTitulo = (nome, titulo) => (nome ? est.nomeComTitulo(nome, titulo) : "");
+function mapear(x) {
+  const cargo = { nome: x.CargoNome, nivel: x.CargoNivel, posicoes: Number(x.Posicoes) };
+  const lugar = x.EscopoTipo === "CONGREGACAO" ? { tipo: "CONGREGACAO", id: x.CongId, nome: x.CongNome } : { tipo: "AREA", id: x.AreaId, nome: x.AreaNome };
+  const rotulo = est.rotuloDoCargo(cargo, Number(x.Posicao));
+  return {
+    termoId: x.TermoId, ano: Number(x.Ano), protocolo: x.Protocolo, codigo: x.Codigo,
+    aceitoEm: quandoIso(x.AceitoEm), aceitoComo: x.AceitoComo || null, aceitoAparelho: x.AceitoAparelho || null, atendidoOnde: x.AtendidoOnde || null,
+    atendidoPorNome: comTitulo(x.AtendidoPorNome, x.AtendidoPorTitulo), texto: x.Texto || null, resumo: x.Resumo || null,
+    presidenteEm: quandoIso(x.PresidenteEm), presidenteAparelho: x.PresidenteAparelho || null, presidenteNome: comTitulo(x.PresidenteNome, x.PresidenteTitulo),
+    secretarioEm: quandoIso(x.SecretarioEm), secretarioAparelho: x.SecretarioAparelho || null, secretarioNome: comTitulo(x.SecretarioNome, x.SecretarioTitulo),
+    mandatoId: x.MandatoId, pessoaId: x.PessoaId, posicao: Number(x.Posicao), inicio: iso(x.Inicio), fim: iso(x.Fim), encerradoEm: iso(x.EncerradoEm),
+    postoPor: x.PostoPor ?? null, postoEm: quandoIso(x.PostoEm), postoPorNome: comTitulo(x.PostoPorNome, x.PostoPorTitulo),
+    cargo, modeloChave: x.TermoModelo, lugar, rotulo: rotulo.charAt(0).toLowerCase() + rotulo.slice(1),
+    pessoaNome: comTitulo(x.PessoaNome, x.PessoaTitulo), pessoaNomeSimples: x.PessoaNome || "",
+    congNumero: x.CongNumero === null || x.CongNumero === undefined ? null : Number(x.CongNumero), areaId: x.AreaId || null, areaNome: x.AreaNome || null
+  };
+}
+// "Vila Nova (7)" | "Área 2"
+const onde = (t) => (t.lugar.tipo === "CONGREGACAO" ? `${t.lugar.nome}${t.congNumero ? ` (${t.congNumero})` : ""}` : t.lugar.nome || "");
+// "1º secretário de Vila Nova (nº 7), Área 2" | "secretário da área da Área 2"
+// na área, a função com o lugar: "secretário da Área 2", "pastor da Área 2" (o "da área" do nome do cargo sai, como no termo)
+const cargoDaArea = (t) => `${regras.funcaoNoTermo(t.cargo, t.posicao).toLowerCase()} ${regras.lugarNoTermo(t.lugar)}`;
+const numeroEArea = (t) => `${t.congNumero ? ` (nº ${t.congNumero})` : ""}${t.areaNome ? `, ${t.areaNome}` : ""}`;
+const cargoCompleto = (t) => (t.lugar.tipo === "CONGREGACAO" ? `${t.rotulo} de ${t.lugar.nome}${numeroEArea(t)}` : cargoDaArea(t));
+// a página do QR: "1º secretário da Congregação Vila Nova (nº 7), Área 2"
+const cargoNoQr = (t) => (t.lugar.tipo === "CONGREGACAO" ? `${t.rotulo} da Congregação ${t.lugar.nome}${numeroEArea(t)}` : cargoDaArea(t));
+// "05/01, 18h20" (a lista do lote)
+const quandoCurto = (v) => { const q = regras.quando(v); return q ? `${q.slice(0, 5)}, ${q.split("às ")[1]}` : ""; };
+const mandatoTexto = (t) => `${dataBr(t.inicio)} a ${dataBr(t.fim)}`;
+// o termo vale enquanto o mandato vale: encerrado (troca, disciplina, erro...) ou vencido, não se aceita nem se assina mais
+const mandatoAberto = (t, hoje) => !t.encerradoEm && t.fim >= hoje;
+
+async function lerTermo(pool, termoId) {
+  const r = await pool.request().input("id", sql.Int, termoId).query(`${SELECT_TERMO} WHERE t.TermoId = @id`);
+  return r.recordset[0] ? mapear(r.recordset[0]) : null;
+}
+
+// Os cargos da Geral que assinam (o mandato vigente de Presidente e de Secretário Geral).
+async function papeisDaGeral(pool, membroId, hoje) {
+  if (!membroId) return [];
+  const r = await pool.request().input("m", sql.Int, membroId).input("hoje", sql.Date, hoje).query(`
+    SELECT ec.Nome FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+    WHERE em.MembroId = @m AND ec.Nivel = N'GERAL' AND ec.Nome IN (N'Presidente', N'Secretário Geral')
+      AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje`);
+  const nomes = r.recordset.map((x) => x.Nome);
+  return [nomes.includes("Presidente") ? "PRESIDENTE" : null, nomes.includes("Secretário Geral") ? "SECRETARIO" : null].filter(Boolean);
+}
+
+// O termo está no alcance da secretaria (a visão da permissão "estrutura")? Os lugares vêm do mesmo recorte do painel.
+async function noAlcance(pool, visao, t) {
+  const { congs, areas, nivel } = await lugaresDoNivel(pool, visao);
+  if (nivel === "geral") return { ok: true, nivel, congs, areas };
+  const ok = t.lugar.tipo === "CONGREGACAO" ? congs.some((c) => c.id === t.lugar.id) : areas.some((a) => a.id === t.lugar.id);
+  return { ok, nivel, congs, areas };
+}
+
+// ---------- o texto do termo para a pessoa (o pendente, montado agora; o aceito, o guardado) ----------
+async function dadosDaPessoa(pool, membroId) {
+  return (await pool.request().input("m", sql.Int, membroId).query(`SELECT m.Cpf, m.Endereco FROM MembroReferencia m WHERE m.MembroId = @m`)).recordset[0] || {};
+}
+async function lerModelo(pool, chave) {
+  return (await pool.request().input("c", sql.NVarChar(20), chave).query(`SELECT Chave, Nome, Texto, Regimento FROM EstruturaTermoModelos WHERE Chave = @c`)).recordset[0] || null;
+}
+// `cpf` já como deve sair (inteiro ou mascarado). `data`: a data da assinatura (a do Art. 117).
+function montarX(t, modelo, pessoa, cpf, data) {
+  return { modelo: { chave: modelo.Chave, texto: modelo.Texto }, nome: t.pessoaNomeSimples, cpf,
+    endereco: pessoa.Endereco || null, cargo: t.cargo, posicao: t.posicao, lugar: t.lugar, inicio: t.inicio, fim: t.fim, data };
+}
+// As partes para a tela e para o PDF. O aceito: o texto guardado (com o CPF do jeito que `cpfSaida` manda). O pendente: o modelo de hoje.
+async function partesDoTermo(pool, t, eu, hoje) {
+  const pessoa = await dadosDaPessoa(pool, t.pessoaId);
+  const cpf = regras.cpfNoTermo(pessoa.Cpf, t, eu);
+  if (t.texto) {
+    const cpfInteiro = regras.cpfNoTermo(pessoa.Cpf, t, { membroId: t.pessoaId });
+    const texto = cpfInteiro !== cpf ? t.texto.split(cpfInteiro).join(cpf) : t.texto;
+    const p = regras.partesDoTexto(texto);
+    if (p) return p;
+  }
+  const modelo = await lerModelo(pool, t.modeloChave);
+  const x = montarX(t, modelo, pessoa, cpf, hoje);
+  return { titulo: regras.tituloDoTermo(x), parte1: regras.parte1(x), parte2: regras.parte2(x), parte3: regras.parte3(x), frase: regras.FRASE };
+}
+
+// O resumo de um termo para a tela (sem o texto): os fatos, as quatro assinaturas, o que falta.
+function resumoDoTermo(t) {
+  return {
+    termoId: t.termoId, ano: t.ano, protocolo: t.protocolo, codigo: t.codigo, rotulo: t.rotulo, onde: onde(t), cargo: cargoCompleto(t),
+    mandato: mandatoTexto(t), inicio: t.inicio, fim: t.fim, pessoa: t.pessoaNome, postoPor: t.postoPorNome || null, postoEm: regras.quando(t.postoEm),
+    aceito: !!t.aceitoEm, aceitoEm: regras.quando(t.aceitoEm), aparelho: t.aceitoAparelho, feitas: regras.feitas(t), falta: regras.falta(t),
+    assinaturas: regras.assinaturas(t), resumoCurto: t.resumo ? regras.resumoCurto(t.resumo) : null
+  };
+}
+
+// ---------- a pessoa: os meus termos e o aceite (r34-posse "pessoa", r35-assinar adaptada à senha) ----------
+async function meusTermos(pool, membroId, hoje) {
+  const r = await pool.request().input("m", sql.Int, membroId).input("hoje", sql.Date, hoje)
+    .query(`${SELECT_TERMO} WHERE em.MembroId = @m AND em.EncerradoEm IS NULL AND em.Fim >= @hoje ORDER BY em.Inicio, t.TermoId`);
+  return r.recordset.map(mapear).map(resumoDoTermo);
+}
+async function meuTermo(pool, membroId, termoId, hoje) {
+  const t = await lerTermo(pool, termoId);
+  if (!t || Number(t.pessoaId) !== Number(membroId)) return NAO_ACHOU();
+  const partes = await partesDoTermo(pool, t, { membroId }, hoje);
+  return { termo: { ...resumoDoTermo(t), aberto: mandatoAberto(t, hoje), ...partes } };
+}
+
+// O aceite (a pessoa, ou no balcão): a senha da PESSOA confere (credencialPessoa), o texto de agora é guardado com o resumo, numa transação curta.
+async function aceitar(pool, { t, senha, aparelho, balcao, atendente, hoje }) {
+  if (t.aceitoEm) return recusa(409, "Este termo já foi aceito.");
+  if (!mandatoAberto(t, hoje)) return recusa(409, "Este cargo não está mais com a pessoa: o termo não se aceita mais.");
+  const conferida = await confirmarCredencial(pool, t.pessoaId, senha);
+  if (!conferida.ok) {
+    await registrarAuditoria({ tabela: "EstruturaTermos", registroId: t.termoId, acao: "ACEITE_RECUSADO", usuarioId: atendente || t.pessoaId,
+      dadosDepois: { motivo: conferida.motivo, balcao: !!balcao } });
+    return { erro: respostaDaRecusa(conferida.motivo) };
+  }
+  const pessoa = await dadosDaPessoa(pool, t.pessoaId);
+  const modelo = await lerModelo(pool, t.modeloChave);
+  const texto = regras.textoDoTermo(montarX(t, modelo, pessoa, pessoa.Cpf ? String(pessoa.Cpf).trim() : null, hoje));
+  const resumo = regras.resumo(texto);
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  try {
+    const r = await new sql.Request(tx).input("id", sql.Int, t.termoId).input("como", sql.NVarChar(10), balcao ? "BALCAO" : "PESSOA")
+      .input("ap", sql.NVarChar(40), aparelho).input("por", sql.Int, balcao ? atendente : null).input("onde", sql.NVarChar(120), balcao ? balcao.onde : null)
+      .input("txt", sql.NVarChar(sql.MAX), texto).input("res", sql.Char(64), resumo)
+      .query(`UPDATE EstruturaTermos SET AceitoEm = SYSUTCDATETIME(), AceitoComo = @como, AceitoAparelho = @ap, AtendidoPor = @por, AtendidoOnde = @onde,
+                Texto = @txt, Resumo = @res
+              OUTPUT INSERTED.AceitoEm
+              WHERE TermoId = @id AND AceitoEm IS NULL`);
+    if (!r.recordset[0]) { await tx.rollback(); return recusa(409, "Este termo já foi aceito."); }
+    await registrarAuditoriaNaTransacao(tx, { tabela: "EstruturaTermos", registroId: t.termoId, acao: balcao ? "ACEITO_NO_BALCAO" : "ACEITO",
+      usuarioId: balcao ? atendente : t.pessoaId, dadosDepois: { mandatoId: t.mandatoId, pessoaId: t.pessoaId, via: conferida.via, aparelho, resumo, onde: balcao ? balcao.onde : null } });
+    await tx.commit();
+    return { aceitoEm: regras.quando(r.recordset[0].AceitoEm), codigo: t.codigo, aparelho, resumoCurto: regras.resumoCurto(resumo) };
+  } catch (e) {
+    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    throw e;
+  }
+}
+async function aceitarMeu(pool, membroId, termoId, senha, aparelho, hoje) {
+  const t = await lerTermo(pool, termoId);
+  if (!t || Number(t.pessoaId) !== Number(membroId)) return NAO_ACHOU();
+  return aceitar(pool, { t, senha, aparelho, balcao: null, atendente: null, hoje });
+}
+// No balcão: a secretaria do alcance abre o termo da pessoa e ela digita a senha dela. "secretaria de Vila Nova" | "secretaria da Área 2" | "Secretaria Geral".
+async function aceitarNoBalcao(pool, visao, termoId, senha, aparelho, hoje) {
+  const t = await lerTermo(pool, termoId);
+  if (!t) return NAO_ACHOU();
+  const alc = await noAlcance(pool, visao, t);
+  if (!alc.ok) return NAO_ACHOU();
+  const ondeBalcao = alc.nivel === "geral" ? "Secretaria Geral"
+    : alc.nivel === "area" ? `secretaria ${regras.lugarNoTermo({ tipo: "AREA", nome: t.areaNome || "" })}`
+    : `secretaria de ${t.lugar.nome}`;
+  return aceitar(pool, { t, senha, aparelho, balcao: { onde: ondeBalcao }, atendente: visao.membroId, hoje });
+}
+
+// ---------- a secretaria: os termos do alcance (r34-area; o mesmo para o local e a Geral) ----------
+const GRUPO = (t) => (t.lugar.tipo === "AREA" ? "AREA" : t.modeloChave === "DIRIGENTE" ? "DIRIGENTE" : "LOCAL");
+async function listaDoNivel(pool, visao, hoje, anoPedido) {
+  const { nivel, congs, areas } = await lugaresDoNivel(pool, visao);
+  const ano = anoPedido || anoDe(hoje);
+  const rq = pool.request().input("ano", sql.SmallInt, ano);
+  let filtro = "";
+  if (nivel !== "geral") {
+    rq.input("congs", sql.NVarChar(sql.MAX), JSON.stringify(congs.map((c) => c.id))).input("areas", sql.NVarChar(sql.MAX), JSON.stringify(areas.map((a) => a.id)));
+    filtro = `AND ((em.EscopoTipo = N'CONGREGACAO' AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@congs)))
+      OR (em.EscopoTipo = N'AREA' AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@areas))))`;
+  }
+  const [r, papeis] = await Promise.all([
+    rq.query(`${SELECT_TERMO} WHERE t.Ano = @ano AND em.EncerradoEm IS NULL ${filtro}`),
+    papeisDaGeral(pool, visao.membroId, hoje)
+  ]);
+  const eu = { membroId: visao.membroId, papeis };
+  const termos = r.recordset.map(mapear);
+  // a ordem: primeiro a diretoria da área, depois os dirigentes, depois as diretorias locais; dentro, pelo número da congregação e pelo cargo
+  const pesoGrupo = { AREA: 0, DIRIGENTE: 1, LOCAL: 2 };
+  termos.sort((a, b) => pesoGrupo[GRUPO(a)] - pesoGrupo[GRUPO(b)] || (a.congNumero ?? 9999) - (b.congNumero ?? 9999)
+    || String(a.lugar.nome).localeCompare(String(b.lugar.nome), "pt-BR", { numeric: true }) || a.termoId - b.termoId);
+  const lista = termos.map((t) => ({ ...resumoDoTermo(t), grupo: GRUPO(t), pdf: regras.podeBaixarPdf(t, eu) }));
+  const numeros = {
+    termos: lista.length,
+    completos: lista.filter((x) => x.feitas === 4).length,
+    faltaGeral: lista.filter((x) => x.aceito && x.falta !== "completo").length,
+    esperandoPessoa: lista.filter((x) => !x.aceito).length
+  };
+  const titulo = nivel === "geral" ? "a Geral" : nivel === "area" ? (areas.length === 1 ? areas[0].nome : `${areas.length} áreas`)
+    : (congs.length === 1 ? congs[0].nome : `${congs.length} congregações`);
+  return { nivel, ano, lugar: titulo, numeros, lista };
+}
+
+// Um termo aberto da lista (o "Abrir" da secretaria, do Presidente e do Secretário Geral): a situação e as assinaturas; o texto, só para os quatro do PDF.
+async function abrir(pool, usuario, termoId, hoje) {
+  const t = await lerTermo(pool, termoId);
+  if (!t) return NAO_ACHOU();
+  const papeis = await papeisDaGeral(pool, usuario.membroId, hoje);
+  const eu = { membroId: usuario.membroId, papeis };
+  let pode = papeis.length > 0 || Number(t.pessoaId) === Number(usuario.membroId);
+  if (!pode) {
+    const visao = auth.visaoDaPermissao(usuario, ["estrutura"]);
+    pode = !!visao && (await noAlcance(pool, visao, t)).ok;
+  }
+  if (!pode) return NAO_ACHOU();
+  const podePdf = regras.podeBaixarPdf(t, eu) && !!t.aceitoEm;
+  const partes = regras.podeBaixarPdf(t, eu) ? await partesDoTermo(pool, t, eu, hoje) : null;
+  return { termo: { ...resumoDoTermo(t), modelo: t.modeloChave, pdf: podePdf, ...(partes || {}) } };
+}
+
+// ---------- o Presidente e o Secretário Geral: assinar em lote (r34-pres, r34-secg, r35-pres) ----------
+async function loteDoAssinante(pool, membroId, hoje, anoPedido) {
+  const papeis = await papeisDaGeral(pool, membroId, hoje);
+  if (!papeis.length) return NAO_ACHOU();
+  const papel = papeis[0];
+  const ano = anoPedido || anoDe(hoje);
+  const r = await pool.request().input("ano", sql.SmallInt, ano).query(`${SELECT_TERMO} WHERE t.Ano = @ano AND em.EncerradoEm IS NULL`);
+  const termos = r.recordset.map(mapear);
+  termos.sort((a, b) => String(a.areaNome || "").localeCompare(String(b.areaNome || ""), "pt-BR", { numeric: true })
+    || (a.lugar.tipo === "AREA" ? -1 : 0) - (b.lugar.tipo === "AREA" ? -1 : 0) || (a.congNumero ?? 9999) - (b.congNumero ?? 9999) || a.termoId - b.termoId);
+  const meu = (t) => (papel === "PRESIDENTE" ? t.presidenteEm : t.secretarioEm);
+  const lista = termos.map((t) => ({
+    termoId: t.termoId, pessoa: t.pessoaNome, rotulo: t.rotulo, onde: onde(t), areaId: t.areaId, area: t.areaNome || "Sem área", grupo: GRUPO(t),
+    aceito: !!t.aceitoEm, aceitoEm: t.aceitoEm ? (t.aceitoComo === "BALCAO" ? `${quandoCurto(t.aceitoEm).slice(0, 5)}, no balcão` : quandoCurto(t.aceitoEm)) : "",
+    deuPosse: t.postoPorNome || "", presidenteAssinou: !!t.presidenteEm, secretarioAssinou: !!t.secretarioEm,
+    pronto: !!t.aceitoEm && !meu(t) && mandatoAberto(t, hoje), euAssinei: !!meu(t)
+  }));
+  const numeros = {
+    termos: lista.length, aceitos: lista.filter((x) => x.aceito).length, prontos: lista.filter((x) => x.pronto).length,
+    esperandoPessoa: lista.filter((x) => !x.aceito).length, euAssinei: lista.filter((x) => x.euAssinei).length,
+    presidenteAssinou: lista.filter((x) => x.presidenteAssinou).length
+  };
+  return { papel, papelNome: regras.PAPEIS[papel], ano, numeros, lista };
+}
+async function assinarLote(pool, membroId, pedido, aparelho, hoje) {
+  const papeis = await papeisDaGeral(pool, membroId, hoje);
+  if (!papeis.length) return NAO_ACHOU();
+  const papel = papeis[0];
+  const conferida = await confirmarCredencial(pool, membroId, pedido.senha);
+  if (!conferida.ok) {
+    await registrarAuditoria({ tabela: "EstruturaTermos", registroId: 0, acao: "ASSINATURA_RECUSADA", usuarioId: membroId, dadosDepois: { motivo: conferida.motivo, papel } });
+    return { erro: respostaDaRecusa(conferida.motivo) };
+  }
+  const col = papel === "PRESIDENTE" ? { id: "PresidenteId", em: "PresidenteEm", ap: "PresidenteAparelho" } : { id: "SecretarioId", em: "SecretarioEm", ap: "SecretarioAparelho" };
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  try {
+    // só o que está pronto: aceito pela pessoa, ainda sem a minha assinatura, com o mandato valendo. O resto fica de fora, sem erro (a lista mudou no meio).
+    const r = await new sql.Request(tx).input("ids", sql.NVarChar(sql.MAX), JSON.stringify(pedido.termoIds)).input("eu", sql.Int, membroId)
+      .input("ap", sql.NVarChar(40), aparelho).input("hoje", sql.Date, hoje)
+      .query(`UPDATE t SET ${col.id} = @eu, ${col.em} = SYSUTCDATETIME(), ${col.ap} = @ap
+              OUTPUT INSERTED.TermoId
+              FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
+              WHERE t.TermoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND t.AceitoEm IS NOT NULL AND t.${col.em} IS NULL
+                AND em.EncerradoEm IS NULL AND em.Fim >= @hoje`);
+    const assinados = r.recordset.map((x) => x.TermoId).sort((a, b) => a - b);
+    await registrarAuditoriaNaTransacao(tx, { tabela: "EstruturaTermos", registroId: 0, acao: papel === "PRESIDENTE" ? "ASSINADO_PRESIDENTE" : "ASSINADO_SECRETARIO",
+      usuarioId: membroId, dadosDepois: { termos: assinados, pedidos: pedido.termoIds.length, via: conferida.via, aparelho } });
+    await tx.commit();
+    return { assinados: assinados.length, deFora: pedido.termoIds.length - assinados.length };
+  } catch (e) {
+    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    throw e;
+  }
+}
+
+// ---------- os modelos da parte 1 (r34-modelos; só a Geral) ----------
+const EXEMPLO = { nome: "[nome]", cpf: "[CPF]", endereco: "[endereço]", data: null };
+async function modelos(pool, hoje) {
+  const ano = anoDe(hoje);
+  const r = await pool.request().input("ano", sql.SmallInt, ano).query(`
+    SELECT m.Chave, m.Nome, m.QuemUsa, m.Texto, m.Regimento, m.Ordem, CONVERT(varchar(10), m.AtualizadoEm, 23) AS AtualizadoEm,
+           (SELECT COUNT(*) FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+             WHERE t.Ano = @ano AND em.EncerradoEm IS NULL AND ec.TermoModelo = m.Chave) AS Termos
+    FROM EstruturaTermoModelos m ORDER BY m.Ordem`);
+  return { ano, lista: r.recordset.map((m) => ({ chave: m.Chave, nome: m.Nome, quemUsa: m.QuemUsa, texto: m.Texto, regimento: !!m.Regimento, termos: Number(m.Termos) || 0,
+    exemplo: regras.parte1({ ...EXEMPLO, modelo: { chave: m.Chave, texto: m.Texto }, ...exemploDoCargo(m.Chave), inicio: `${ano}-01-01`, fim: `${ano}-12-31`, data: `${ano}-01-01` })
+      .map(([tit, txt]) => [tit, exemploMarcado(txt, ano)]) })) };
+}
+// o cargo e o lugar de exemplo de cada modelo (o que está entre colchetes o sistema preenche com a pessoa)
+function exemploDoCargo(chave) {
+  const cong = { tipo: "CONGREGACAO", nome: "[congregação]" };
+  const area = { tipo: "AREA", nome: "Área [número]" };
+  const m = {
+    DIRIGENTE: { cargo: { nome: "Dirigente", posicoes: 1, nivel: "CONGREGACAO" }, lugar: cong },
+    VICE: { cargo: { nome: "Vice-dirigente", posicoes: 1, nivel: "CONGREGACAO" }, lugar: cong },
+    SECRETARIO: { cargo: { nome: "[1º ou 2º] Secretário", posicoes: 1, nivel: "CONGREGACAO" }, lugar: cong },
+    TESOUREIRO: { cargo: { nome: "[1º ou 2º] Tesoureiro", posicoes: 1, nivel: "CONGREGACAO" }, lugar: cong },
+    PASTOR_AREA: { cargo: { nome: "Pastor de área", posicoes: 1, nivel: "AREA" }, lugar: area },
+    DIRETORIA_AREA: { cargo: { nome: "[Secretário ou Tesoureiro] da área", posicoes: 1, nivel: "AREA" }, lugar: area },
+    OUTRAS: { cargo: { nome: "[função]", posicoes: 1, nivel: "CONGREGACAO" }, lugar: cong }
+  };
+  return m[chave] || m.OUTRAS;
+}
+// as datas do exemplo também vão entre colchetes: "de [data da posse]"
+const exemploMarcado = (txt, ano) => String(txt).replace(`de 1º de janeiro a 31 de dezembro de ${ano}`, `de [data da posse] a 31 de dezembro de ${ano}`)
+  .replace(`Parauapebas-PA, 1º de janeiro de ${ano}.`, "Parauapebas-PA, [data da assinatura].");
+async function salvarModelo(pool, visao, chave, texto) {
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  try {
+    const r = await new sql.Request(tx).input("c", sql.NVarChar(20), chave).input("t", sql.NVarChar(1500), texto).input("por", sql.Int, visao.membroId || null)
+      .query(`UPDATE EstruturaTermoModelos SET Texto = @t, AtualizadoEm = SYSUTCDATETIME(), AtualizadoPor = @por
+              OUTPUT DELETED.Texto AS Antes, DELETED.Regimento
+              WHERE Chave = @c AND Regimento = 0`);
+    if (!r.recordset[0]) {
+      await tx.rollback();
+      const existe = (await pool.request().input("c", sql.NVarChar(20), chave).query(`SELECT Regimento FROM EstruturaTermoModelos WHERE Chave = @c`)).recordset[0];
+      return existe ? recusa(409, "O modelo do dirigente é o texto do Regimento (Art. 117) e não se muda aqui.") : recusa(404, "Modelo não encontrado.");
+    }
+    await registrarAuditoriaNaTransacao(tx, { tabela: "EstruturaTermoModelos", registroId: 0, acao: "UPDATE", usuarioId: visao.membroId || null,
+      dadosAntes: { chave, texto: r.recordset[0].Antes }, dadosDepois: { chave, texto } });
+    await tx.commit();
+    return { salvo: true };
+  } catch (e) {
+    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    throw e;
+  }
+}
+
+// ---------- o PDF (só os quatro) ----------
+async function dadosDoPdf(pool, usuario, termoId, hoje) {
+  const t = await lerTermo(pool, termoId);
+  if (!t) return NAO_ACHOU();
+  const papeis = await papeisDaGeral(pool, usuario.membroId, hoje);
+  const eu = { membroId: usuario.membroId, papeis };
+  if (!regras.podeBaixarPdf(t, eu) || !t.aceitoEm) return NAO_ACHOU();
+  const partes = await partesDoTermo(pool, t, eu, hoje);
+  const pessoa = await dadosDaPessoa(pool, t.pessoaId);
+  const cpfInteiro = regras.cpfNoTermo(pessoa.Cpf, t, eu) === regras.cpfNoTermo(pessoa.Cpf, t, { membroId: t.pessoaId });
+  await registrarAuditoria({ tabela: "EstruturaTermos", registroId: t.termoId, acao: "PDF_BAIXADO", usuarioId: usuario.membroId, dadosDepois: { cpfInteiro } });
+  return { termo: { ...resumoDoTermo(t), resumo: t.resumo, ...partes,
+    cabecalho: t.lugar.tipo === "CONGREGACAO"
+      ? `Congregação ${t.lugar.nome}${t.congNumero ? ` (nº ${t.congNumero})` : ""}${t.areaNome ? ` · ${t.areaNome}` : ""} · mandato ${mandatoTexto(t)}`
+      : `${t.lugar.nome} · mandato ${mandatoTexto(t)}`,
+    arquivo: `termo-${t.ano}-${String(t.pessoaNomeSimples).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.pdf` } };
+}
+
+// ---------- a página pública do QR (r34-qr): sem CPF, sem endereço, sem o texto ----------
+async function conferir(pool, codigoBruto, hoje) {
+  const codigo = regras.normalizarCodigo(codigoBruto);
+  if (!codigo) return null;
+  const r = await pool.request().input("c", sql.Char(11), codigo).query(`${SELECT_TERMO} WHERE t.Codigo = @c`);
+  if (!r.recordset[0]) return null;
+  const t = mapear(r.recordset[0]);
+  const integro = !t.texto || regras.resumo(t.texto) === t.resumo;
+  let situacao;
+  if (!t.aceitoEm) situacao = "PENDENTE";
+  else if (!integro) situacao = "NAO_CONFERE";
+  else if (t.encerradoEm || t.fim < hoje) situacao = "ENCERRADO";
+  else situacao = "VALENDO";
+  return {
+    situacao, protocolo: t.protocolo, nome: t.pessoaNome, cargo: cargoNoQr(t), mandato: mandatoTexto(t),
+    fimEm: t.encerradoEm ? dataBr(t.encerradoEm) : dataBr(t.fim), completo: regras.feitas(t) === 4, falta: regras.falta(t),
+    documento: t.modeloChave === "DIRIGENTE" ? "Termo de posse e adesão ao Regimento Interno, com a LGPD e o acesso ao sistema" : "Termo de posse e serviço voluntário, com a LGPD e o acesso ao sistema",
+    assinaturas: regras.assinaturas(t).map((a) => ({ papel: a.papel, nome: a.nome, quando: a.quando, feita: a.feita }))
+  };
+}
+
+module.exports = { lerTermo, papeisDaGeral, meusTermos, meuTermo, aceitarMeu, aceitarNoBalcao, listaDoNivel, abrir, loteDoAssinante, assinarLote,
+  modelos, salvarModelo, dadosDoPdf, conferir, resumoDoTermo };

@@ -1,0 +1,114 @@
+// EstruturaTermos (FASE 10, módulo 3, F4) — o termo de posse (r34-posse, r35-assinar; a resposta dele de 03/12: só a senha, nada de código por e-mail).
+//
+// A PESSOA (a sessão dela, também a de PIN; os termos da liderança antigos não bloqueiam: é o dado dela):
+//   GET  /api/termos-posse/meus           -> os meus termos (o cartão "Termo de posse para aceitar" de Minha vida)
+//   GET  /api/termos-posse/meu/{id}        -> o meu termo, com as três partes (o CPF inteiro, que é dela)
+//   POST /api/termos-posse/meu/{id}        -> { frase: true, senha } aceitar as três partes com a minha senha
+// A SECRETARIA (a permissão "estrutura"; o alcance do nível: local, área ou Geral):
+//   GET  /api/termos-posse/lista?ano=      -> os termos do alcance (r34-area), os números e o PDF de quem eu pus no cargo
+//   POST /api/termos-posse/balcao/{id}     -> { frase: true, senha } o aceite no balcão: a pessoa digita a senha DELA (r34-balcao)
+//   GET  /api/termos-posse/modelos         -> os modelos da parte 1 (só a Geral, r34-modelos)
+//   POST /api/termos-posse/modelos/{chave} -> { texto } salvar um modelo (o do dirigente é o Art. 117 e não se muda)
+// O PRESIDENTE E O SECRETÁRIO GERAL (o mandato vigente do cargo da Geral):
+//   GET  /api/termos-posse/assinar?ano=    -> os termos de todo mundo, com o que está pronto para eu assinar (r34-pres, r34-secg)
+//   POST /api/termos-posse/assinar         -> { termoIds: [...], frase: true, senha } assinar os marcados, de uma vez (r35-pres)
+// QUALQUER UM DOS QUE PODEM VER O TERMO:
+//   GET  /api/termos-posse/termo/{id}      -> o termo aberto (a situação e as assinaturas; o texto, só para quem baixa o PDF)
+//   GET  /api/termos-posse/pdf/{id}        -> o PDF de duas folhas com o QR: só a pessoa, quem a pôs no cargo, o Presidente e o Secretário Geral
+// O termo que não existe e o que está fora do alcance recebem a MESMA resposta (404). Id malformado ou pedido lixo: 400, sem ir ao banco.
+// A senha errada é 422 (a sessão continua); o bloqueio por tentativas é 429 (shared/credencialPessoa.js).
+const auth = require("../shared/auth");
+const { getPool } = require("../shared/db");
+const { hojeBrasilia } = require("../shared/dataBrasilia");
+const regras = require("../shared/estruturaTermo");
+const { nivelDaVisao } = require("../shared/estrutura");
+const db = require("../shared/estruturaTermoDb");
+const { gerarPdfTermo } = require("../shared/pdfTermoPosse");
+
+const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+const ROTAS = { GET: ["meus", "meu", "lista", "modelos", "assinar", "termo", "pdf"], POST: ["meu", "balcao", "modelos", "assinar"] };
+const COM_ID = new Set(["meu", "termo", "pdf", "balcao"]);
+const CHAVE_MODELO = /^[A-Z_]{3,20}$/;
+
+module.exports = async function (context, req) {
+  const dados = context.bindingData || {};
+  const acao = dados.acao || "";
+  const metodo = String(req.method || "GET").toUpperCase();
+  const responder = (status, body) => { context.res = { status, headers: SEM_CACHE, body }; };
+  if (!(ROTAS[metodo] || []).includes(acao)) {
+    context.res = { status: 405, body: { sucesso: false, mensagem: "Método/rota não suportado." } };
+    return;
+  }
+
+  // quem é: a pessoa (meus, meu, pdf, termo, assinar) ou a secretaria (lista, balcao, modelos)
+  let usuario;
+  let visao = null;
+  if (["lista", "balcao", "modelos"].includes(acao)) {
+    visao = auth.exigirPermissao(req, context, "estrutura");
+    if (!visao) return;
+    usuario = visao;
+  } else if (acao === "assinar") {
+    usuario = auth.exigirLogin(req, context);
+    if (!usuario) return;
+  } else {
+    usuario = auth.exigirLoginIgnorandoTermos(req, context);
+    if (!usuario) return;
+  }
+
+  let id = null;
+  if (COM_ID.has(acao)) {
+    id = auth.idDeRota(dados.id);
+    if (!id) { responder(400, { sucesso: false, mensagem: "Termo inválido." }); return; }
+  }
+  const ano = (() => { const a = Number(req.query && req.query.ano); return Number.isInteger(a) && a >= 2020 && a <= 2100 ? a : null; })();
+  const ua = (req.headers && (req.headers["user-agent"] || req.headers["User-Agent"])) || "";
+  const aparelho = regras.aparelhoDe(ua);
+
+  try {
+    const hoje = hojeBrasilia();
+    const devolver = (r, ok = 200) => { if (r.erro) responder(r.erro.status, r.erro.body); else responder(ok, { sucesso: true, ...r }); };
+
+    if (acao === "meus") { responder(200, { sucesso: true, hoje, lista: await db.meusTermos(await getPool(), usuario.membroId, hoje) }); return; }
+    if (acao === "meu" && metodo === "GET") { devolver(await db.meuTermo(await getPool(), usuario.membroId, id, hoje)); return; }
+    if (acao === "meu" || acao === "balcao") {
+      const pedido = regras.validarAceite(req.body);
+      if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
+      const pool = await getPool();
+      const r = acao === "meu"
+        ? await db.aceitarMeu(pool, usuario.membroId, id, pedido.senha, aparelho, hoje)
+        : await db.aceitarNoBalcao(pool, visao, id, pedido.senha, aparelho, hoje);
+      devolver(r);
+      return;
+    }
+    if (acao === "lista") { devolver({ hoje, ...(await db.listaDoNivel(await getPool(), visao, hoje, ano)) }); return; }
+    if (acao === "modelos") {
+      if (nivelDaVisao(visao) !== "geral") { responder(403, { sucesso: false, mensagem: "Os modelos do termo, só a Secretaria Geral cuida." }); return; }
+      if (metodo === "GET") { devolver(await db.modelos(await getPool(), hoje)); return; }
+      const chave = typeof dados.id === "string" && CHAVE_MODELO.test(dados.id) ? dados.id : null;
+      if (!chave) { responder(400, { sucesso: false, mensagem: "Modelo inválido." }); return; }
+      const pedido = regras.validarModelo(req.body);
+      if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
+      devolver(await db.salvarModelo(await getPool(), visao, chave, pedido.texto));
+      return;
+    }
+    if (acao === "assinar" && metodo === "GET") { devolver(await db.loteDoAssinante(await getPool(), usuario.membroId, hoje, ano)); return; }
+    if (acao === "assinar") {
+      const pedido = regras.validarLote(req.body);
+      if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
+      devolver(await db.assinarLote(await getPool(), usuario.membroId, pedido, aparelho, hoje));
+      return;
+    }
+    if (acao === "termo") { devolver(await db.abrir(await getPool(), usuario, id, hoje)); return; }
+    if (acao === "pdf") {
+      const r = await db.dadosDoPdf(await getPool(), usuario, id, hoje);
+      if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+      const pdf = await gerarPdfTermo(r.termo, { emitidoEm: hoje });
+      context.res = { status: 200, isRaw: true, body: pdf,
+        headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="${r.termo.arquivo}"` } };
+      return;
+    }
+  } catch (e) {
+    context.log.error("[EstruturaTermos]", acao, e && e.message);
+    responder(500, { sucesso: false, mensagem: metodo === "POST" ? "Não deu para assinar agora. Tente de novo em instantes." : "Não deu para abrir os termos agora. Tente de novo em instantes." });
+  }
+};

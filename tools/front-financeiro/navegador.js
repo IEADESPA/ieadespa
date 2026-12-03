@@ -8,10 +8,11 @@
 // Parte 6 (02/12/2026): o caixa único (prova-caixa.js; a API simulada em dados-caixa.js, com a regra do servidor).
 // Parte 7 (03/12/2026): o saldo de cada congregação na Geral (prova-saldos.js; a API simulada em dados-saldos.js, com a regra do servidor) e os
 //   saldos de abertura (prova-aberturas.js; dados-aberturas.js), com o Conselho Fiscal (os perfis conselho e localConselho).
+// Issue #86 (03/12/2026): os departamentos e as secretarias (prova-departamentos.js; dados-departamentos.js) e o grupo deles nos saldos de abertura.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos ou SO=aberturas roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas ou SO=departamentos roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -27,12 +28,14 @@ const { apiRepasses } = require("./dados-repasses.js");
 const { apiCaixa } = require("./dados-caixa.js");
 const { apiSaldos } = require("./dados-saldos.js");
 const { apiAberturas } = require("./dados-aberturas.js");
+const { apiDepartamentos } = require("./dados-departamentos.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const provarRepasses = require("./prova-repasses.js");
 const provarCaixa = require("./prova-caixa.js");
 const provarSaldos = require("./prova-saldos.js");
 const provarAberturas = require("./prova-aberturas.js");
+const provarDepartamentos = require("./prova-departamentos.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -171,12 +174,13 @@ function apiFinanceiro(perfil, opcoes) {
   // as telas da tesouraria conhecem a Geral, a área e a congregação: o Conselho Fiscal entra nelas como a congregação
   const nivel = perfil === "conselho" || perfil === "localConselho" ? "local" : perfil;
   const aberturas = apiAberturas(perfil, opcoes);
+  const departamentos = apiDepartamentos(perfil, opcoes);
   const lancamentos = apiLancamentos(nivel, opcoes);
   const repasses = apiRepasses(nivel, opcoes);
   const caixa = apiCaixa(nivel, opcoes);
   const saldos = apiSaldos(nivel, opcoes);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
-    saldos: saldos.estado, aberturas: aberturas.estado };
+    saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
@@ -188,6 +192,9 @@ function apiFinanceiro(perfil, opcoes) {
     if (rc) return rc;
     const rs = saldos.responder(metodo, u);
     if (rs) return rs;
+    // os departamentos e as secretarias antes dos saldos de abertura (a API simulada deles responde a todo financeiro/centros-custo)
+    const rd = departamentos.responder(metodo, u, corpo);
+    if (rd) return rd;
     const ra = aberturas.responder(metodo, u, corpo);
     if (ra) return ra;
     if (p === "/api/financeiro/blocos" && metodo === "GET") {
@@ -1446,6 +1453,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "aberturas") {
       console.log("Os saldos de abertura");
       await provarAberturas({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "departamentos") {
+      console.log("Os departamentos e as secretarias");
+      await provarDepartamentos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
   } finally {
     await nav.close();

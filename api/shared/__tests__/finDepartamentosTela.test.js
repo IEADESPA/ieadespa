@@ -12,7 +12,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "diaComSemana", "nomeDoMes", "centavos", "soValor"];
 const NOMES = ["subDoTituloDepartamentos", "iconeDoCentro", "barrasDosCentros", "linhaDaEntrada", "linhaDaSaida", "valorComSinal", "tomDoValor",
-  "quantasLinhas", "notaDoCentro", "tituloDoCartao", "botaoDoCartao", "rotuloDaDescricao", "precisaDaFoto", "dicaDaFoto", "linhaParaEstornar", "CATEGORIAS_DA_ENTRADA"];
+  "quantasLinhas", "notaDoCentro", "tituloDoCartao", "botaoDoCartao", "rotuloDaDescricao", "precisaDaFoto", "dicaDaFoto", "linhaParaEstornar", "CATEGORIAS_DA_ENTRADA", "subDaLinhaDoLivro"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -57,6 +57,12 @@ describe("o livro (o extrato do r27)", () => {
       .toEqual(["+ 300,00", "− 4.000,00", "3.400,50", "− 350,00"]);
     expect([T.tomDoValor(c(1), "ENTRADA"), T.tomDoValor(-c(1), "SAIDA"), T.tomDoValor(c(1), "ABERTURA"), T.tomDoValor(c(1), "ESTORNO")]).toEqual(["entra", "sai", "", "entra"]);
   });
+  test("a linha de baixo de cada linha do livro: só o que tem, sem o separador sobrando (no celular, o dia na frente)", () => {
+    const l = (x) => ({ dia: "2027-01-14", sub: "", estornado: false, ...x });
+    expect([T.subDaLinhaDoLivro(l({}), false), T.subDaLinhaDoLivro(l({}), true), T.subDaLinhaDoLivro(l({ sub: "culto de sábado" }), true),
+      T.subDaLinhaDoLivro(l({ sub: "saída · com o comprovante", estornado: true }), false), T.subDaLinhaDoLivro(l({ estornado: true }), false)])
+      .toEqual(["", "14/01", "14/01 · culto de sábado", "saída · com o comprovante · estornada", "estornada"]);
+  });
   test("quantas linhas: o rodapé das páginas", () => {
     expect(T.quantasLinhas({ pagina: 2, paginas: 2, total: 46, porPagina: 40 })).toBe("41 a 46 de 46 linhas");
     expect(T.quantasLinhas({ pagina: 1, paginas: 1, total: 1, porPagina: 40 })).toBe("1 linha");
@@ -65,7 +71,7 @@ describe("o livro (o extrato do r27)", () => {
   test("a nota do centro: negativo, inativo, nada ainda", () => {
     expect(T.notaDoCentro({ saldo: -c(149.5), ativo: true, total: 4 })).toBe("O livro está negativo: o departamento gastou mais do que tinha na conta geral.");
     expect(T.notaDoCentro({ saldo: c(10), ativo: false, total: 4 })).toBe("Este centro está fechado: o livro fica, e não recebe lançamento.");
-    expect(T.notaDoCentro({ saldo: 0, ativo: true, total: 0 })).toBe("Nada no livro ainda: começa no saldo de abertura, quando o Conselho Fiscal confirmar.");
+    expect(T.notaDoCentro({ saldo: 0, ativo: true, total: 0 })).toBe("Nada no livro ainda: o saldo de abertura entra quando o Conselho Fiscal confirmar (se era zero, o livro começa no 1º lançamento).");
     expect(T.notaDoCentro({ saldo: c(10), ativo: true, total: 4 })).toBe("");
   });
 });

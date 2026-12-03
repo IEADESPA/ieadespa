@@ -21,7 +21,7 @@
   import { dm, horaAgora, saldoTexto } from "../saldos";
   import { barrasDosCentros, botaoDoCartao, CATEGORIAS_DA_ENTRADA, dicaDaFoto, estornarNoCentro, iconeDoCentro, lancarNoCentro, lerComprovanteDoMovimento, lerLivroDoCentro,
     lerPainelDepartamentos, linhaDaEntrada, linhaDaSaida, linhaParaEstornar, notaDoCentro, POR_PAGINA, precisaDaFoto, quantasLinhas, rotuloDaDescricao,
-    subDoTituloDepartamentos, tituloDoCartao, tomDoValor, valorComSinal, type TipoDoLancamento } from "../departamentos";
+    subDaLinhaDoLivro, subDoTituloDepartamentos, tituloDoCartao, tomDoValor, valorComSinal, type TipoDoLancamento } from "../departamentos";
 
   interface Props { celular: boolean; /** o livro de um centro; null: o painel do mês */ centro: number | null }
   let { celular, centro }: Props = $props();
@@ -221,7 +221,7 @@
         {@const l = quais === "entradas" ? linhaDaEntrada(m) : linhaDaSaida(m)}
         <li class="mov" class:estornado={l.estornado}>
           <span class="tile" aria-hidden="true"><Icone nome={quais === "entradas" ? "tendencia" : "saida"} tam={15} traco={2} /></span>
-          <span class="oq"><span class="t">{l.titulo}</span><span class="s">{l.sub}{#if l.estornado} · estornada{/if}</span></span>
+          <span class="oq"><span class="t">{l.titulo}</span><span class="s">{l.sub}{#if l.estornado}{" · estornada"}{/if}</span></span>
           <strong class="val" class:entra={quais === "entradas"}>{l.valor}</strong>
         </li>
       {:else}<li class="vazio">{quais === "entradas" ? `Nenhuma entrada em ${mes}.` : `Nenhuma saída em ${mes}.`}</li>{/each}
@@ -237,12 +237,13 @@
     <div class="tab" role="table" aria-label="As linhas do livro">
       {#if !celular}<div class="fila cab" role="row"><span role="columnheader">Dia</span><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Entrou / saiu</span><span role="columnheader" class="dir">Saldo</span></div>{/if}
       {#each l.linhas as x (x.id)}
+        {@const st = subDaLinhaDoLivro(x, celular)}
+        {@const estorna = daGeral && x.estornavel && l.centro.ativo}
         <div class="fila" class:abr={x.tipo === "ABERTURA"} class:riscada={x.estornado} class:sel={estornando?.id === x.id} role="row">
           {#if !celular}<span role="cell" class="dia">{dm(x.dia)}</span>{/if}
           <span role="cell" class="oq"><span class="t">{x.titulo}</span>
-            <span class="s">{#if celular}{dm(x.dia)}{" · "}{/if}{x.sub}{#if x.estornado}{x.sub ? " · " : ""}estornada{/if}
-              {#if x.arquivo}{" · "}<button type="button" class="link" onclick={() => void verComprovante(x.id)}>comprovante</button>{/if}
-              {#if daGeral && x.estornavel && l.centro.ativo}{" · "}<button type="button" class="link" onclick={() => abrirEstorno(x)}>estornar</button>{/if}</span></span>
+            <span class="s">{st}{#if x.arquivo}{st ? " · " : ""}<button type="button" class="link" onclick={() => void verComprovante(x.id)}>comprovante</button>{/if}{#if estorna}{st || x.arquivo ? " · " : ""}<button
+              type="button" class="link" onclick={() => abrirEstorno(x)}>estornar</button>{/if}</span></span>
           <span role="cell" class="dir val {tomDoValor(x.valor, x.tipo)}">{valorComSinal(x.valor, x.tipo)}</span>
           {#if !celular}<span role="cell" class="dir val" class:verm={x.saldo < 0}>{saldoTexto(x.saldo)}</span>{/if}
         </div>
@@ -335,7 +336,7 @@
         <div class="pilha">{@render movimentos(painel, "entradas")}{@render movimentos(painel, "saidas")}</div>
         <div class="pilha">
           {@render centros(painel)}
-          <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>O dinheiro está na conta geral.</strong> O livro de cada departamento e secretaria separa quanto é dele: a Geral não gasta o que é deles.{#if daGeral} Toque num centro para lançar.{/if}</p></div>
+          <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>O dinheiro está na conta geral.</strong> O livro de cada departamento e secretaria separa quanto é dele: a Geral não gasta o que é deles.{#if daGeral}{" Toque num centro para lançar."}{/if}</p></div>
         </div>
       </div>
     {/if}
@@ -417,8 +418,8 @@
   .centro:hover .t { text-decoration: underline; text-underline-offset: 2px; }
   .centro:focus-visible, .link:focus-visible, .pilulas button:focus-visible, .ouro:focus-visible, .contorno:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
   .c-lin { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .c-lin .val { width: 118px; text-align: right; font-size: 13.5px; }
-  .cel .c-lin .val { width: 104px; }
+  .c-lin .val { width: 116px; text-align: right; font-size: 13.5px; }
+  .cel .c-lin .val { width: 100px; }
   .mais { align-self: center; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; background: #DCFCE7; color: #166534;
     font-size: 11.5px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
   :global(html[data-tema="escuro"]) .mais { background: #14532D; color: #BBF7D0; }

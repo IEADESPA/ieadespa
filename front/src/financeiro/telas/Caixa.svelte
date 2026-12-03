@@ -246,8 +246,8 @@
   .fila { display: grid; grid-template-columns: 62px minmax(0, 1fr) 104px 104px; gap: 10px; padding: 0 14px; min-height: 36px; align-items: center;
     border-top: 1px solid var(--sv-linha); font-size: 13px; color: var(--sv-texto); }
   .fila.cab { min-height: 30px; border-top: 0; background: var(--sv-fundo); font-size: 12px; font-weight: 700; color: var(--sv-suave); }
-  /* 7 linhas à vista (36 px + a borda), o resto rola */
-  .corpo { max-height: calc(7 * 37px); overflow-y: auto; overscroll-behavior: contain; }
+  /* 7 linhas inteiras à vista (36 px cada, a borda dentro), o resto rola */
+  .corpo { max-height: calc(7 * 36px); overflow-y: auto; overscroll-behavior: contain; }
   .corpo:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: -2px; }
   .fila.agora { background: var(--sv-mod-fundo); box-shadow: inset 3px 0 0 var(--sv-mod); }
   .hora { color: var(--sv-suave); font-size: 12px; }

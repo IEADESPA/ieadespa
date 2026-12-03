@@ -39,8 +39,11 @@ module.exports = async function provarCaixa(f) {
     const c = document.querySelector("#financeiroRaiz .livro .corpo");
     if (!c) return null;
     const r = c.getBoundingClientRect();
+    const filas = [...c.querySelectorAll(".fila")].map((f) => f.getBoundingClientRect());
     const vistas = [...c.querySelectorAll(".fila")].filter((f) => { const b = f.getBoundingClientRect(); return b.top >= r.top - 1 && b.bottom <= r.bottom + 1; });
-    return { linhas: c.querySelectorAll(".fila").length, vistas: vistas.length, primeira: vistas[0] ? vistas[0].innerText.trim().slice(0, 5) : "",
+    // uma linha cortada: parte dela aparece na caixa (o desenho mostra as 7 inteiras)
+    const cortadas = filas.filter((b) => b.bottom > r.top + 1 && b.top < r.bottom - 1 && !(b.top >= r.top - 1 && b.bottom <= r.bottom + 1)).length;
+    return { linhas: c.querySelectorAll(".fila").length, vistas: vistas.length, cortadas, primeira: vistas[0] ? vistas[0].innerText.trim().slice(0, 5) : "",
       noFim: Math.abs(c.scrollHeight - c.clientHeight - c.scrollTop) <= 1, rola: c.scrollHeight > c.clientHeight, foco: c.tabIndex };
   });
   const marcado = (page) => page.evaluate(() => [...document.querySelectorAll('#financeiroRaiz [role="radio"]')].map((b) => `${b.textContent.trim()}=${b.getAttribute("aria-checked")}`).join("|"));
@@ -64,7 +67,7 @@ module.exports = async function provarCaixa(f) {
   ok(/Espécie no caixa R\$ 1\.100,00 \+ R\$ 1\.100,00 de Vila Nova/.test(t) && /Pix na conta geral hoje R\$ 26\.540,00 \+ R\$ 980,00 de Canaã/.test(t),
     "geral p3: as duas contas (a espécie e o Pix de hoje, com o Pix de Canaã que entrou há 9 minutos)", t.slice(0, 700));
   let cx = await caixaDoLivro(s.page);
-  ok(cx && cx.linhas === 9 && cx.vistas === 7 && cx.rola && cx.noFim && cx.primeira === "10h30" && cx.foco === 0,
+  ok(cx && cx.linhas === 9 && cx.vistas === 7 && cx.rola && cx.noFim && cx.cortadas === 0 && cx.primeira === "10h30" && cx.foco === 0,
     "geral p3: o livro numa caixa de 7 linhas, aberta no fim (as 9 do dia; a de cima, 10h30), com o foco do teclado", cx);
   ok(JSON.stringify(await destacadas(s.page)) === JSON.stringify(["16h10 Canaã · repassou por Pix recibo nº 2026-1192 — + 980,00"]),
     "geral p3: destacada só a linha que acabou de acontecer (Canaã, 16h10)", await destacadas(s.page));
@@ -104,7 +107,7 @@ module.exports = async function provarCaixa(f) {
   ok((await passoAtual(s.page)) === "4Ofimdodia" && /Espécie no fim do dia R\$ 0,00 o ideal: zero/.test(t) && /16h19 A espécie virou Pix virou Pix na conta geral · comprovante − 1\.100,00 \+ 1\.100,00/.test(t)
     && /O fim do dia sexta, 20\/11 Espécie no caixa: R\$ 0,00 o ideal: toda a espécie virou Pix/.test(t), "geral p3: anotado, a tela lê de novo: o passo 4 e a linha nova no livro", t.slice(-900));
   cx = await caixaDoLivro(s.page);
-  ok(cx && cx.linhas === 10 && cx.vistas === 7 && cx.noFim && cx.primeira === "11h20" && /^16h19 A espécie virou Pix/.test((await destacadas(s.page))[0] || "") && (await destacadas(s.page)).length === 1,
+  ok(cx && cx.linhas === 10 && cx.vistas === 7 && cx.cortadas === 0 && cx.noFim && cx.primeira === "11h20" && /^16h19 A espécie virou Pix/.test((await destacadas(s.page))[0] || "") && (await destacadas(s.page)).length === 1,
     "geral p3: a linha nova destacada, à vista no fim do livro", { cx, d: await destacadas(s.page) });
   // o comprovante: a tela pede o endereço assinado da foto
   antes = pedidos(s.api, `${P}/comprovante`, "GET").length;
@@ -146,7 +149,7 @@ module.exports = async function provarCaixa(f) {
     "geral p2: as duas contas dizem o que Vila Nova acabou de trazer (o desenho)", t.slice(0, 700));
   cx = await caixaDoLivro(s.page);
   ok(JSON.stringify(await destacadas(s.page)) === JSON.stringify(["15h42 Vila Nova · Rute Santos recibo nº 2026-1191 · retido R$ 2.000,00 + 1.100,00 + 1.900,00"])
-    && cx && cx.vistas === 7 && cx.primeira === "09h45" && cx.noFim, "geral p2: as 7 linhas mais novas (09h45 a 15h42), Vila Nova destacada", { d: await destacadas(s.page), cx });
+    && cx && cx.vistas === 7 && cx.cortadas === 0 && cx.primeira === "09h45" && cx.noFim, "geral p2: as 7 linhas mais novas (09h45 a 15h42), Vila Nova destacada", { d: await destacadas(s.page), cx });
   await fechar(s, "caixa geral p2 (notebook)");
   s = await abrir("geral", "notebook", { caixa: "p1", agora: AGORA.p1 });
   await irMenu(s, "Caixa único");

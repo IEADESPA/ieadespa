@@ -71,14 +71,46 @@ function dataValida(s) {
 }
 
 /** o dia do lançamento (sem dia = hoje): o mês de agora ou o anterior, nunca depois de hoje; o anterior só se aquele relatório não foi mandado */
-function diaDoLancamento(dia, hoje, mandouOAnterior) {
+function diaDoLancamento(dia, hoje, mandouOAnterior, abertoDesde = null) {
   const d = tem(dia) ? dia : hoje;
   if (!dataValida(d)) return { ok: false, mensagem: "Confira o dia do lançamento." };
   if (d > hoje) return { ok: false, mensagem: "Depois de hoje: confira a data." };
   const agora = mesDe(hoje), antes = mesAnterior(agora), mes = mesDe(d);
+  // "todo mês tem de vir" (o I3 do portão de 03/12/2026): o mês mais antigo ainda sem o relatório, antes do anterior, continua recebendo
+  // lançamento (o servidor recusa depois o mês que já tem o relatório)
+  if (abertoDesde && abertoDesde < antes) {
+    if (mes < abertoDesde) return { ok: false, mensagem: `Só se lança de ${nomeDoMes(abertoDesde)} (o relatório ainda não foi mandado) ao mês de agora.` };
+    return { ok: true, dia: d, mes };
+  }
   if (mes !== agora && mes !== antes) return { ok: false, mensagem: `Só se lança no mês de agora ou no anterior (${nomeDoMes(antes)}).` };
   if (mes === antes && mandouOAnterior) return { ok: false, mensagem: `O relatório de ${nomeDoMes(antes)} já foi mandado: lance em ${nomeDoMes(agora)}.` };
   return { ok: true, dia: d, mes };
+}
+
+/** o mês mais antigo ainda sem o relatório, do 1º movimento da congregação (`inicio`) até o mês anterior ao de agora; null quando todos foram
+ * mandados (ou a congregação começou no mês de agora). "Todo mês tem de vir": o mês sem movimento depois do começo também (o relatório zerado). */
+function primeiroMesAberto({ hoje, inicio, fechados }) {
+  const agora = mesDe(hoje);
+  if (!inicio || inicio >= agora) return null;
+  const f = new Set(fechados);
+  for (let m = inicio; m < agora; m = mesSeguinte(m)) if (!f.has(m)) return m;
+  return null;
+}
+
+/** "a 70.052" / "as 70.052 e 70.053": as folhas, por extenso */
+const folhasTexto = (folhas) => {
+  const n = folhas.map(milhar);
+  return n.length === 1 ? n[0] : `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}`;
+};
+/** a planilha do mês sem as folhas que vieram marcadas "mês posterior" (o mês começa nelas; o nome e o valor são obrigatórios: a regra de 20/11) */
+function recusaDasMarcadas(folhas, mes) {
+  const um = folhas.length === 1;
+  return `${um ? "A" : "As"} ${folhasTexto(folhas)}, ${um ? "marcada" : "marcadas"} “mês posterior” em ${nomeDoMes(mesAnterior(mes))}, ${um ? "vem" : "vêm"} primeiro: o nome e o valor são obrigatórios.`;
+}
+/** o último repasse do mês com uma folha marcada ainda sem o nome e o valor (o I1 do portão de 03/12/2026: ela ficaria presa) */
+function recusaDoUltimoComMarcadas(folhas, mes) {
+  const um = folhas.length === 1;
+  return `Antes do último repasse de ${nomeDoMes(mes)}, preencha o nome e o valor ${um ? "da" : "das"} ${folhasTexto(folhas)} (${um ? "marcada" : "marcadas"} “mês posterior” em ${nomeDoMes(mesAnterior(mes))}).`;
 }
 
 /** o mês pedido pela tela ("2026-11"; vazio = o de agora) → "2026-11-01"; null quando não vale (lixo, mês que não existe, depois de agora) */
@@ -323,7 +355,7 @@ function tiraDoBloco({ bloco, lancamentos, excecoes, lancadasSemDados, proxima, 
 module.exports = {
   TIPOS, FORMAS, REFERENTES, MAX_CENTAVOS, MAX_NOME, MAX_MOTIVO,
   lerValor, decimalDoBanco, centavosDoBanco, reais,
-  mesDe, mesSeguinte, mesAnterior, mesSoma, nomeDoMes, dataValida, diaDoLancamento, mesDaTela, ultimoDia,
+  mesDe, mesSeguinte, mesAnterior, mesSoma, nomeDoMes, dataValida, diaDoLancamento, primeiroMesAberto, recusaDasMarcadas, recusaDoUltimoComMarcadas, mesDaTela, ultimoDia,
   lerPessoa, validarLinha, excecaoNaPlanilha, validarCorrecao, mudancas,
   montarPlanilha, totaisDoMes, posicoesEmTexto, tiraDoBloco
 };

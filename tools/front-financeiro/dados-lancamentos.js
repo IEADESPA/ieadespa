@@ -6,6 +6,7 @@
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finLancamentos.js"));
 const regraPix = require(path.join(__dirname, "..", "..", "api", "shared", "finDizimoDigital.js"));
+const regraRepasse = require(path.join(__dirname, "..", "..", "api", "shared", "finRepasses.js"));
 
 const HOJE = "2026-12-02";
 const MES = "2026-12-01";
@@ -79,15 +80,17 @@ function planilha(estado, congregacao, podeLancar) {
 
 /** a área acompanha (finLancamentosDb.area) */
 function area() {
-  const c = (id, nome, ultimo, lancado, folhas, agora, precisa) => ({ id, nome, ultimoLancamento: ultimo, lancadoNoMes: lancado, folhasNoMes: folhas, agora, precisa });
+  // a "Entrega" (o jeito do repasse, M1) sai da regra de verdade: finRepasses.entregaTexto
+  const e = (nMes, nAnterior, ultimoDia) => regraRepasse.entregaTexto({ nMes, nAnterior, ultimoDia });
+  const c = (id, nome, ultimo, lancado, folhas, agora, precisa, entrega) => ({ id, nome, ultimoLancamento: ultimo, lancadoNoMes: lancado, folhasNoMes: folhas, agora, precisa, entrega });
   const lista = [
-    c(2, "Vila Nova", "2026-11-20T14:15:00.000Z", 739050, 38, { bloco: 1401, folha: 70099 }, []),
-    c(3, "Cidade Jardim", "2026-11-19T19:40:00.000Z", 812000, 41, { bloco: 1388, folha: 69446 }, []),
-    c(4, "Monte Sião", "2026-11-18T13:00:00.000Z", 64000, 6, { bloco: 1395, folha: 69777 }, ["1 folha sem destino"]),
-    c(5, "Bela Vista", "2026-11-19T14:30:00.000Z", 395000, 22, { bloco: 1403, folha: 70162 }, ["1 folha do mês posterior sem o nome e o valor"]),
-    c(6, "Jardim das Oliveiras", "2026-11-18T21:00:00.000Z", 210000, 15, { bloco: 1377, folha: 68830 }, []),
-    c(7, "Nova Esperança", "2026-11-20T11:40:00.000Z", 184000, 12, { bloco: 1380, folha: 68998 }, []),
-    c(8, "Betel", "2026-11-14T13:20:00.000Z", 240000, 16, { bloco: 1410, folha: 71214 }, [])
+    c(2, "Vila Nova", "2026-11-20T14:15:00.000Z", 739050, 38, { bloco: 1401, folha: 70099 }, [], e(2, 3, null)),
+    c(3, "Cidade Jardim", "2026-11-19T19:40:00.000Z", 812000, 41, { bloco: 1388, folha: 69446 }, [], e(1, 2, null)),
+    c(4, "Monte Sião", "2026-11-18T13:00:00.000Z", 64000, 6, { bloco: 1395, folha: 69777 }, ["1 folha sem destino"], e(0, 0, null)),
+    c(5, "Bela Vista", "2026-11-19T14:30:00.000Z", 395000, 22, { bloco: 1403, folha: 70162 }, ["1 folha do mês posterior sem o nome e o valor"], e(2, 2, null)),
+    c(6, "Jardim das Oliveiras", "2026-11-18T21:00:00.000Z", 210000, 15, { bloco: 1377, folha: 68830 }, [], e(1, 2, null)),
+    c(7, "Nova Esperança", "2026-11-20T11:40:00.000Z", 184000, 12, { bloco: 1380, folha: 68998 }, [], e(1, 1, "2026-11-30")),
+    c(8, "Betel", "2026-11-14T13:20:00.000Z", 240000, 16, { bloco: 1410, folha: 71214 }, [], e(3, 4, null))
   ];
   return { sucesso: true, mes: "2026-11-01", congregacoes: lista,
     resumo: { congregacoes: lista.length, lancaram: lista.filter((x) => x.folhasNoMes > 0).length, total: lista.reduce((s, x) => s + x.lancadoNoMes, 0), precisam: lista.filter((x) => x.precisa.length).length } };
@@ -187,11 +190,20 @@ function responderDigital(estado, nivel, metodo, u, corpo) {
     const x = conferir(f, c);
     return { corpo: x.ok ? { sucesso: true, folha: f, livre: true, bloco: x.bloco } : { sucesso: true, folha: f, livre: false, mensagem: x.mensagem } };
   }
-  if ((p === "/api/financeiro/dizimo-digital/ligar" || p === "/api/financeiro/dizimo-digital/excluir") && metodo === "POST") {
+  if ((p === "/api/financeiro/dizimo-digital/ligar" || p === "/api/financeiro/dizimo-digital/excluir" || p === "/api/financeiro/dizimo-digital/desligar") && metodo === "POST") {
     if (!podeLigar) return { status: 403, corpo: { sucesso: false, mensagem: SO } };
     estado.pedidosPix.push({ acao: p.slice(p.lastIndexOf("/") + 1), corpo });
     const d = estado.digitais.find((x) => x.id === corpo.id);
     if (!d) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
+    if (p.endsWith("/desligar")) {
+      // a decisão dele de 03/12 (I7): desligar com o motivo; o Pix volta a esperar, sem a folha (a regra de verdade: validarDesligamento)
+      if (d.situacao !== "LIGADO") return { status: 409, corpo: { sucesso: false, mensagem: d.situacao === "EXCLUIDO" ? "Este Pix já foi excluído." : "Este Pix não está ligado a uma folha." } };
+      const v = regraPix.validarDesligamento(corpo);
+      if (!v.ok) return { status: 422, corpo: { sucesso: false, mensagem: v.mensagem } };
+      const folha = d.folha;
+      Object.assign(d, { situacao: "INFORMADO", folha: null, bloco: null, pelaGeral: false, lancada: false });
+      return { corpo: { sucesso: true, mensagem: `Pix desligado da folha ${milhar(folha)}: corrija a folha e ligue o Pix à folha certa. O membro é avisado do motivo.` } };
+    }
     if (d.situacao !== "INFORMADO") return { status: 409, corpo: { sucesso: false, mensagem: d.situacao === "LIGADO" ? `Este Pix já foi ligado à folha ${milhar(d.folha)}.` : "Este Pix já foi excluído." } };
     if (p.endsWith("/excluir")) {
       const v = regraPix.validarExclusao(corpo);

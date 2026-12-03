@@ -5,37 +5,44 @@
 import { ponte } from "../comum/ponte";
 import type { EscopoTela } from "./tipos";
 
-export type Nivel = "geral" | "area" | "local";
+/** a Geral, a área, a congregação e o Conselho Fiscal (quem tem só a permissão do Conselho Fiscal: confere os saldos de abertura e lê os relatórios) */
+export type Nivel = "geral" | "area" | "local" | "conselho";
 export type AbaBlocos = "blocos" | "folhas" | "livro";
 
 /** os itens do menu (a chave é a tela; o rótulo e o ícone são os do desenho aprovado) */
 export type ChaveMenu =
   | "resumo-tesouraria" | "lancamentos" | "dizimistas" | "blocos" | "saidas" | "fechamento" | "conciliacao" | "fechamentos-area"
-  | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes"
+  | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes" | "saldo-congregacoes" | "saldo-geral" | "saldos-abertura"
   | "resumo-planejamento" | "orcamento" | "campanhas" | "obras" | "pdq"
   | "resumo-patrimonio" | "patrimonio" | "imoveis" | "frota" | "cessoes" | "receitas-acessorias"
-  | "resumo-repasses" | "prebenda" | "repasses" | "repasses-area" | "rateio"
+  | "resumo-repasses" | "prebenda" | "caixa" | "repasses" | "repasses-area" | "rateio"
   | "resumo-relatorios" | "visao-geral" | "situacao-tesouro" | "demonstracoes" | "relatorio-mes" | "consolidado" | "consolidado-area"
   | "resumo-regras" | "plano-contas" | "tipos" | "parametros" | "parametros-monetarios" | "imunidade";
 
 export interface ItemMenu { readonly chave: ChaveMenu; readonly rotulo: string; readonly icone: string; readonly niveis: readonly Nivel[] }
 export interface GrupoMenu { readonly nome: string; readonly icone: string; readonly itens: readonly ItemMenu[] }
 
-const T: readonly Nivel[] = ["geral", "area", "local"];   // todos os níveis
+const T: readonly Nivel[] = ["geral", "area", "local"];   // todos os níveis do Financeiro
+const TC: readonly Nivel[] = ["geral", "area", "local", "conselho"];   // e o Conselho Fiscal (o r27: a tesouraria e os relatórios, para conferir)
 const GA: readonly Nivel[] = ["geral", "area"];
 const G: readonly Nivel[] = ["geral"];
+const L: readonly Nivel[] = ["local"];
 const it = (chave: ChaveMenu, rotulo: string, icone: string, niveis: readonly Nivel[] = T): ItemMenu => ({ chave, rotulo, icone, niveis });
 
 /** o menu aprovado (rodada 17, r17-blocos op. 1): o que cada nível enxerga está em `niveis` (a Geral vê tudo) */
 export const MENU: readonly GrupoMenu[] = [
   { nome: "Tesouraria do dia a dia", icone: "planilha", itens: [
-    it("resumo-tesouraria", "Resumo da tesouraria", "grafico"), it("lancamentos", "Lançamentos", "planilha"), it("dizimistas", "Dizimistas", "pessoas"),
-    it("blocos", "Blocos de recibo", "livro"), it("saidas", "Saídas", "dinheiro"), it("fechamento", "Fechamento do mês", "calendario"),
+    it("resumo-tesouraria", "Resumo da tesouraria", "grafico", TC), it("lancamentos", "Lançamentos", "planilha"), it("dizimistas", "Dizimistas", "pessoas"),
+    it("blocos", "Blocos de recibo", "livro"), it("saidas", "Saídas", "dinheiro"), it("fechamento", "Fechamento do mês", "calendario", TC),
     it("conciliacao", "Conciliação bancária", "check"), it("fechamentos-area", "Fechamentos da área", "pasta", GA)
   ] },
   { nome: "Contas e bancos", icone: "banco", itens: [
     it("resumo-contas", "Resumo de contas", "grafico"), it("contas-receber", "Contas a receber", "calendario"), it("investimentos", "Investimentos", "grafico", G),
-    it("seguros", "Seguros", "pasta", G), it("obrigacoes", "Obrigações", "pasta")
+    it("seguros", "Seguros", "pasta", G), it("obrigacoes", "Obrigações", "pasta"),
+    // a parte 7 (r26-saldo-congregacoes): a Geral e a área veem cada congregação; a congregação, o que ela tem na Geral
+    it("saldo-congregacoes", "Saldo das congregações", "pasta", GA), it("saldo-geral", "Saldo na Geral", "pasta", L),
+    // a parte 7 (r27-saldos-abertura): a Tesouraria Geral lança, o Conselho Fiscal confere, a área acompanha
+    it("saldos-abertura", "Saldos de abertura", "livro", ["geral", "area", "conselho"])
   ] },
   { nome: "Planejamento", icone: "alvo", itens: [
     it("resumo-planejamento", "Resumo do planejamento", "grafico"), it("orcamento", "Orçamento", "pasta"), it("campanhas", "Campanhas", "pasta"),
@@ -46,12 +53,13 @@ export const MENU: readonly GrupoMenu[] = [
     it("frota", "Frota", "pasta", G), it("cessoes", "Cessões", "igreja"), it("receitas-acessorias", "Receitas acessórias", "pasta")
   ] },
   { nome: "Pessoas e repasses", icone: "seta", itens: [
-    it("resumo-repasses", "Resumo dos repasses", "grafico"), it("prebenda", "Prebenda", "pessoa", G), it("repasses", "Repasses", "seta"),
+    it("resumo-repasses", "Resumo dos repasses", "grafico"), it("prebenda", "Prebenda", "pessoa", G), it("caixa", "Caixa único", "bandeja", G),
+    it("repasses", "Repasses", "seta"),
     it("repasses-area", "Repasses da área", "pasta", GA), it("rateio", "Rateio geral", "balanca", G)
   ] },
   { nome: "Relatórios", icone: "grafico", itens: [
-    it("resumo-relatorios", "Resumo dos relatórios", "grafico"), it("visao-geral", "Visão geral", "grafico"), it("situacao-tesouro", "Situação do tesouro", "grafico"),
-    it("demonstracoes", "Demonstrações", "doc"), it("relatorio-mes", "Relatório do mês", "doc"), it("consolidado", "Consolidado", "grafico", GA),
+    it("resumo-relatorios", "Resumo dos relatórios", "grafico", TC), it("visao-geral", "Visão geral", "grafico", TC), it("situacao-tesouro", "Situação do tesouro", "grafico", TC),
+    it("demonstracoes", "Demonstrações", "doc", TC), it("relatorio-mes", "Relatório do mês", "doc", TC), it("consolidado", "Consolidado", "grafico", GA),
     it("consolidado-area", "Consolidado da área", "pasta", GA)
   ] },
   { nome: "Regras e cadastros", icone: "engrenagem", itens: [
@@ -63,20 +71,28 @@ export const MENU: readonly GrupoMenu[] = [
 const ITENS = new Map<string, ItemMenu>(MENU.flatMap((g) => g.itens.map((i) => [i.chave, i] as const)));
 export const itemDe = (chave: ChaveMenu): ItemMenu | undefined => ITENS.get(chave);
 
-/** o menu de um nível (só os grupos com algum item) */
-export function menuDoNivel(n: Nivel): readonly GrupoMenu[] {
-  return MENU.map((g) => ({ ...g, itens: g.itens.filter((i) => i.niveis.includes(n)) })).filter((g) => g.itens.length > 0);
+/** o menu de um nível (só os grupos com algum item). comConselho: quem também é do Conselho Fiscal (o tesoureiro de uma congregação que é
+ *  conselheiro) vê os saldos de abertura, para conferir */
+export function menuDoNivel(n: Nivel, comConselho = false): readonly GrupoMenu[] {
+  return MENU.map((g) => ({ ...g, itens: g.itens.filter((i) => i.niveis.includes(n) || (comConselho && i.niveis.includes("conselho"))) }))
+    .filter((g) => g.itens.length > 0);
 }
 
 /** as telas do módulo: as construídas e o aviso "em construção" de um item do menu */
 export type Rota =
   | { readonly tela: "blocos"; readonly aba: AbaBlocos; /** no livro: abre o "Registrar saída" já com esta folha (o bloco que voltou em parte) */ readonly saida?: number }
   | { readonly tela: "lancamentos" }
+  | { readonly tela: "caixa" }
+  | { readonly tela: "repasses" }
+  | { readonly tela: "repasses-area" }
+  | { readonly tela: "saldo-congregacoes" }
+  | { readonly tela: "saldo-geral" }
+  | { readonly tela: "saldos-abertura" }
   | { readonly tela: "obra"; readonly item: ChaveMenu };
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
-const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos"]);
+const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -84,6 +100,12 @@ export function lerRota(x: unknown): Rota | null {
   const o = x as Record<string, unknown>;
   if (o.tela === "blocos") return { tela: "blocos", aba: o.aba === "folhas" || o.aba === "livro" ? o.aba : "blocos" };
   if (o.tela === "lancamentos") return { tela: "lancamentos" };
+  if (o.tela === "caixa") return { tela: "caixa" };
+  if (o.tela === "repasses") return { tela: "repasses" };
+  if (o.tela === "repasses-area") return { tela: "repasses-area" };
+  if (o.tela === "saldo-congregacoes") return { tela: "saldo-congregacoes" };
+  if (o.tela === "saldo-geral") return { tela: "saldo-geral" };
+  if (o.tela === "saldos-abertura") return { tela: "saldos-abertura" };
   if (o.tela === "obra" && typeof o.item === "string" && ITENS.has(o.item) && !CONSTRUIDAS.has(o.item as ChaveMenu)) return { tela: "obra", item: o.item as ChaveMenu };
   return null;
 }
@@ -91,8 +113,9 @@ export function lerRota(x: unknown): Rota | null {
 /** o item do menu de cada tela (o item marcado e o caminho do topo) */
 export const itemDoMenu = (r: Rota): ChaveMenu => (r.tela === "obra" ? r.item : r.tela);
 
-/** a 1ª tela do módulo: os blocos de recibo (a primeira construída) */
+/** a 1ª tela do módulo: os blocos de recibo (a primeira construída); o Conselho Fiscal começa nos saldos de abertura (é o que ele confere) */
 const INICIO: Rota = { tela: "blocos", aba: "blocos" };
+export const inicioDoNivel = (n: Nivel): Rota => (n === "conselho" ? { tela: "saldos-abertura" } : INICIO);
 export const nav = $state<{ rota: Rota }>({ rota: INICIO });
 
 /** abre uma tela (um item do menu começa o caminho de novo) */
@@ -102,20 +125,37 @@ export function ir(r: Rota): void {
   if (conteudo) conteudo.scrollTop = 0;
 }
 export function irItem(chave: ChaveMenu): void {
-  ir(chave === "blocos" ? { tela: "blocos", aba: "blocos" } : chave === "lancamentos" ? { tela: "lancamentos" } : { tela: "obra", item: chave });
+  ir(chave === "blocos" ? { tela: "blocos", aba: "blocos" } : chave === "lancamentos" ? { tela: "lancamentos" } : chave === "caixa" ? { tela: "caixa" }
+    : chave === "repasses" ? { tela: "repasses" }
+    : chave === "repasses-area" ? { tela: "repasses-area" }
+    : chave === "saldo-congregacoes" ? { tela: "saldo-congregacoes" } : chave === "saldo-geral" ? { tela: "saldo-geral" }
+    : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : { tela: "obra", item: chave });
 }
 
 /** o que a tela de agora pede à barra do alto: o título no celular ("Lançar") e o passo a mais do caminho, com o voltar (a área que abriu a
  *  planilha de uma congregação volta para a lista dela). A tela põe e tira. */
 export const barra = $state<{ tituloCelular: string | null; passo: { readonly rotulo: string; readonly voltar: () => void } | null }>({ tituloCelular: null, passo: null });
 
-/** o nível de quem está vendo: a Geral, a área (mais de uma congregação) ou a congregação. O servidor confere tudo de novo. */
+/** o nível de quem está vendo: a Geral, a área (mais de uma congregação), a congregação ou o Conselho Fiscal (só a permissão dele, sem a do
+ *  Financeiro). O servidor confere tudo de novo. */
 export function nivelDaSessao(): Nivel {
   const s = ponte().sessao();
   if (s.geral) return "geral";
+  if (s.permissoes.includes("conselho_fiscal") && !s.permissoes.includes("financeiro")) return "conselho";
   if (s.nivel && !["CONGREGACAO", "LOCAL"].includes(s.nivel)) return "area";
   return "local";
 }
+
+/** o nível nas telas da tesouraria (o seletor de congregação conhece a Geral, a área e a congregação): o Conselho Fiscal, que não chega a elas
+ *  pelo menu, fica como a congregação (o mais fechado) */
+export type NivelTesouraria = Exclude<Nivel, "conselho">;
+export function nivelDaTesouraria(): NivelTesouraria {
+  const n = nivelDaSessao();
+  return n === "conselho" ? "local" : n;
+}
+
+/** quem é do Conselho Fiscal (confere os saldos de abertura), seja qual for o nível */
+export const temConselhoFiscal = (): boolean => ponte().sessao().permissoes.includes("conselho_fiscal");
 
 /** o alcance de quem está vendo, como o servidor disse (a 1ª lista dos blocos o traz) */
 export const escopo = $state<{ tela: EscopoTela | null }>({ tela: null });
@@ -123,6 +163,7 @@ export const escopo = $state<{ tela: EscopoTela | null }>({ tela: null });
 /** o cabeçalho do módulo no menu (desenho: "Sede administrativa · Tesouraria Geral", "Área 2 · 12 congregações", "Congregação Vila Nova") */
 export function textoEscopoModulo(e: EscopoTela | null): string {
   if (e?.geral || (!e && ponte().sessao().geral)) return "Sede administrativa · Tesouraria Geral";
+  if (!e && nivelDaSessao() === "conselho") return "Conselho Fiscal · a Igreja toda";
   if (!e) return "";
   if (e.congregacao) return `Congregação ${e.congregacao}`;
   const n = `${e.congregacoes} ${e.congregacoes === 1 ? "congregação" : "congregações"}`;
@@ -130,7 +171,9 @@ export function textoEscopoModulo(e: EscopoTela | null): string {
 }
 
 export function zerarModulo(): void {
-  nav.rota = INICIO;
+  let n: Nivel = "local";
+  try { n = nivelDaSessao(); } catch { /* sem a ponte (a saída da sessão): a 1ª tela de sempre */ }
+  nav.rota = inicioDoNivel(n);
   escopo.tela = null;
   barra.tituloCelular = null;
   barra.passo = null;

@@ -370,6 +370,45 @@ const ligarEm = (token, id, folha) => ({ handler: "finDizimoDigital", acao: "lig
   const passaram = [v1, v2].filter((v) => v.resultado && v.resultado.sucesso).length;
   ok(passaram === 1 && Number(await escalar(`SELECT COUNT(*) FROM FinDizimosDigitais WHERE MembroId = ${LUCAS} AND Situacao = 'INFORMADO'`)) === 5, "dois envios no limite juntos: só um entra (5 esperando)", [v1, v2]);
 
+  console.log("== I7 (a decisão dele de 03/12): a folha ligada a um Pix não se corrige; desligar com o motivo e ligar de novo à folha certa ==");
+  const desligar = (token, id, motivo) => POST(H, "desligar", token, motivo === undefined ? { id } : { id, motivo });
+  const corrigir54 = (token) => POST(HL, "corrigir", token, { folha: 70054, tipo: "OFERTA_CULTO", forma: "ESPECIE", valor: "5,00", motivo: "era a oferta do culto" });
+  const MSG_LIGADA = "Esta folha está ligada a um Pix: desligue o Pix (com o motivo) e depois corrija.";
+  r = await corrigir54(local);
+  ok(r.status === 422 && r.body.mensagem === MSG_LIGADA, "corrigir a 70.054 (ligada ao Pix de Helena): recusado, com o caminho", r.body);
+  ok((await corrigir54(geral)).body.mensagem === MSG_LIGADA, "nem a Geral corrige a folha ligada");
+  lin = await um(`SELECT Tipo, Forma, Valor, MembroId FROM FinLancamentos WHERE Folha = 70054`);
+  ok(lin.Tipo === "DIZIMO" && lin.Forma === "PIX" && Number(lin.Valor) === 350 && lin.MembroId === HELENA, "a 70.054 continua o dízimo de Helena por Pix", lin);
+  r = await desligar(local, hel);
+  ok(r.status === 422 && r.body.mensagem === "Escreva o motivo para desligar: o membro é avisado do porquê.", "desligar sem o motivo: recusado", r.body);
+  ok((await desligar(local, hel, "x".repeat(301))).status === 422, "o motivo comprido: recusado");
+  const dA1 = await desligar(area, hel, "teste"), dA2 = await desligar(area, 999999, "teste");
+  ok(dA1.status === 403 && igual(dA1, dA2) && dA1.body.mensagem === "Quem liga o dízimo por Pix é a congregação ou a Tesouraria Geral por ela; a área acompanha.", "a área não desliga (o mesmo 403)", dA1.body);
+  const dC1 = await desligar(central, hel, "teste"), dC2 = await desligar(central, 999999, "teste"), dC3 = await desligar(central, "abc", "teste");
+  ok(dC1.status === 404 && igual(dC1, dC2) && igual(dC1, dC3), "a Central no Pix de Vila Nova: o mesmo 404 do que não existe e do lixo", dC1.body);
+  ok((await desligar(null, hel, "teste")).status === 401 && (await desligar(semFinanceiro, hel, "teste")).status === 403, "sem sessão 401; sem a permissão 403");
+  ok((await pixDo(hel)).Situacao === "LIGADO", "nada mudou com as recusas");
+  r = await desligar(local, hel, "  liguei   na folha errada ");
+  ok(r.status === 200 && r.body.mensagem === "Pix desligado da folha 70.054: corrija a folha e ligue o Pix à folha certa. O membro é avisado do motivo.", "desligado com o motivo", r.body);
+  const ph1 = await pixDo(hel);
+  ok(ph1.Situacao === "INFORMADO" && ph1.Folha === null && ph1.BlocoId === null && ph1.SaidaId === null && ph1.LigadoPor === null && ph1.LigadoPelaGeral === null && ph1.Motivo === null,
+    "o Pix volta a esperar, sem a folha", ph1);
+  const avisoD = await um(`SELECT Titulo, Mensagem, Categoria FROM Notificacoes WHERE RegraChave = 'DIZIMO_DIGITAL_DESLIGADO' AND DestinatarioMembroId = ${HELENA} AND ReferenciaId = ${hel}`);
+  ok(avisoD && avisoD.Titulo === "O seu dízimo por Pix volta a esperar a tesouraria" && /da folha 70\.054 do recibo de papel\. O motivo: liguei na folha errada\./.test(avisoD.Mensagem)
+    && avisoD.Categoria === "FINANCEIRO", "Helena é avisada, com a folha e o motivo", avisoD);
+  const audD = JSON.parse(await escalar(`SELECT TOP 1 DadosDepois FROM AuditLog WHERE Acao = 'FIN_DIZIMO_DIGITAL_DESLIGADO' ORDER BY AuditId DESC`));
+  ok(audD.folha === 70054 && audD.motivo === "liguei na folha errada" && audD.pelaGeral === false && audD.congregacaoId === VILA_NOVA, "a trilha guarda a folha, o motivo e quem", audD);
+  r = await desligar(local, hel, "de novo");
+  ok(r.status === 409 && r.body.mensagem === "Este Pix não está ligado a uma folha.", "desligar de novo: 409", r.body);
+  r = await corrigir54(local);
+  ok(r.status === 200, "desligado, a 70.054 se corrige", r.body);
+  lin = await um(`SELECT Tipo, Forma, Valor, MembroId FROM FinLancamentos WHERE Folha = 70054`);
+  ok(lin.Tipo === "OFERTA_CULTO" && lin.Forma === "ESPECIE" && Number(lin.Valor) === 5 && lin.MembroId === null, "a 70.054 é a oferta do culto", lin);
+  r = await ligar(local, hel, 70070);
+  ok(r.status === 200 && (await pixDo(hel)).Folha === 70070, "o Pix de Helena ligado de novo, à folha certa (70.070)", r.body);
+  r = await GET(H, "", local, {});
+  ok(r.body.digitais.find((d) => d.id === hel).folha === 70070 && r.body.digitais.find((d) => d.id === hel).lancada === false, "a lista: o Pix na 70.070, ainda não lançada");
+
   console.log("== a 206 de novo, sobre os dados ==");
   const antesMig = await retratoFin();
   await aplicarMigracao(206);
@@ -377,7 +416,7 @@ const ligarEm = (token, id, folha) => ({ handler: "finDizimoDigital", acao: "lig
 
   console.log("== a trilha da auditoria ==");
   const aud = await q(`SELECT Acao, DadosDepois FROM AuditLog WHERE Acao LIKE 'FIN_DIZIMO_DIGITAL_%'`);
-  ok(["INFORMADO", "LIGADO", "EXCLUIDO"].every((a) => aud.some((x) => x.Acao === `FIN_DIZIMO_DIGITAL_${a}`)), "informar, ligar e excluir ficam na auditoria", aud.length);
+  ok(["INFORMADO", "LIGADO", "EXCLUIDO", "DESLIGADO"].every((a) => aud.some((x) => x.Acao === `FIN_DIZIMO_DIGITAL_${a}`)), "informar, ligar, excluir e desligar ficam na auditoria", aud.length);
   ok(!aud.some((a) => /Helena|João|Lucas|Maria/.test(String(a.DadosDepois))), "sem o nome do membro na auditoria (só os números)");
 
   fim("e2e-206 (o dízimo digital)");

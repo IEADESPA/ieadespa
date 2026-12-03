@@ -5,9 +5,13 @@
   import { ponte } from "../comum/ponte";
   import { tela, sobreposta } from "../comum/tela.svelte";
   import EmConstrucao from "../comum/EmConstrucao.svelte";
-  import { nav, ir, itemDe, itemDoMenu, escopo, textoEscopoModulo, barra } from "./estado.svelte";
+  import { nav, ir, itemDe, itemDoMenu, escopo, textoEscopoModulo, barra, inicioDoNivel, nivelDaSessao } from "./estado.svelte";
   import Blocos from "./telas/Blocos.svelte";
   import Lancamentos from "./telas/Lancamentos.svelte";
+  import Repasses from "./telas/Repasses.svelte";
+  import Caixa from "./telas/Caixa.svelte";
+  import Saldos from "./telas/Saldos.svelte";
+  import Aberturas from "./telas/Aberturas.svelte";
 
   const rotuloAgora = $derived(itemDe(itemDoMenu(nav.rota))?.rotulo ?? "Finanças");
 
@@ -15,7 +19,7 @@
     const p = ponte();
     const rotulo = rotuloAgora;
     const passo = barra.passo;
-    const partes = [{ rotulo: "Finanças", ir: () => ir({ tela: "blocos", aba: "blocos" }) }, passo ? { rotulo, ir: passo.voltar } : { rotulo }, ...(passo ? [{ rotulo: passo.rotulo }] : [])];
+    const partes = [{ rotulo: "Finanças", ir: () => ir(inicioDoNivel(nivelDaSessao())) }, passo ? { rotulo, ir: passo.voltar } : { rotulo }, ...(passo ? [{ rotulo: passo.rotulo }] : [])];
     p.trilha(partes, sobreposta.titulo ?? barra.tituloCelular ?? rotulo, sobreposta.fechar ?? passo?.voltar ?? null);
     p.menuRecolhido(null);
   });
@@ -28,6 +32,14 @@
       <Blocos aba={nav.rota.aba} celular={tela.celular} />
     {:else if nav.rota.tela === "lancamentos"}
       <Lancamentos celular={tela.celular} />
+    {:else if nav.rota.tela === "caixa"}
+      <Caixa celular={tela.celular} />
+    {:else if nav.rota.tela === "repasses" || nav.rota.tela === "repasses-area"}
+      <Repasses celular={tela.celular} vista={nav.rota.tela} />
+    {:else if nav.rota.tela === "saldo-congregacoes" || nav.rota.tela === "saldo-geral"}
+      <Saldos celular={tela.celular} />
+    {:else if nav.rota.tela === "saldos-abertura"}
+      <Aberturas celular={tela.celular} />
     {:else}
       <div class="pilha">
         {#if !tela.celular}<h1 class="tit">{rotuloAgora}</h1>{/if}

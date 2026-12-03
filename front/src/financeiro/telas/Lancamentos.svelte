@@ -19,7 +19,7 @@
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
   import Vazio from "../partes/Vazio.svelte";
-  import { barra, nivelDaSessao } from "../estado.svelte";
+  import { barra, nivelDaTesouraria } from "../estado.svelte";
   import { hojeBrasilia } from "../blocos";
   import type { AreaLancamentos, DestinoFolha, HistoricoFolha, HistoricoLancamento, LinhaPlanilha, PlanilhaMes } from "../tipos";
   import {
@@ -40,7 +40,7 @@
   interface Props { celular: boolean }
   let { celular }: Props = $props();
 
-  const nivel = nivelDaSessao();
+  const nivel = nivelDaTesouraria();
   const mesDe = (d: string): string => `${d.slice(0, 7)}-01`;
 
   let congregacoes = $state.raw<readonly CongregacaoDoSeletor[]>([]);
@@ -81,8 +81,9 @@
   const travado = $derived(lancavel && paraLigar > 0);
   const hoje = $derived(planilha?.hoje ?? hojeBrasilia());
   const mesAgora = $derived(mesDe(hoje));
-  /** o primeiro dia que ainda se lança: o 1º do mês anterior, ou do mês de agora depois de mandado o relatório do anterior */
-  const minimo = $derived(planilha?.mandouAnterior ? mesAgora : mesVizinho(mesAgora, -1));
+  /** o primeiro dia que ainda se lança: o que o servidor diz (o mês mais antigo sem o relatório, quando há: todo mês tem de vir); senão o 1º do
+   *  mês anterior, ou do mês de agora depois de mandado o relatório do anterior */
+  const minimo = $derived(planilha?.lancaDesde ?? (planilha?.mandouAnterior ? mesAgora : mesVizinho(mesAgora, -1)));
   const mesSeguinte = $derived(planilha ? mesVizinho(planilha.mes, 1) : mesVizinho(mesAgora, 1));
   const congregacao = $derived(planilha?.congregacao ?? null);
   const marcadas = $derived(planilha?.marcadasNoAnterior ?? []);

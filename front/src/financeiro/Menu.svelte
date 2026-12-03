@@ -2,10 +2,10 @@
      Cada nível vê só o que é seu; só o grupo da tela aberta vem aberto (os outros mostram quantos itens têm). -->
 <script lang="ts">
   import MenuModulo from "../comum/MenuModulo.svelte";
-  import { nav, irItem, itemDoMenu, menuDoNivel, nivelDaSessao, type ChaveMenu } from "./estado.svelte";
+  import { nav, irItem, itemDoMenu, menuDoNivel, nivelDaSessao, temConselhoFiscal, type ChaveMenu } from "./estado.svelte";
   import { ponte } from "../comum/ponte";
 
-  const grupos = menuDoNivel(nivelDaSessao());
+  const grupos = menuDoNivel(nivelDaSessao(), temConselhoFiscal());
 
   function escolher(k: ChaveMenu) {
     irItem(k);

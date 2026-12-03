@@ -4,10 +4,14 @@
 // Incremento 2 (23/11/2026): as abas "Folhas do bloco" e "Livro de entrada e saída" (r17-blocos-folhas e r17-blocos-livro, opção 1).
 // Incremento 3 (26/11/2026): "Lançar dízimos e ofertas" (prova-lancamentos.js; a API simulada em dados-lancamentos.js, com a regra do servidor).
 // Incremento 4 (27/11/2026): o dízimo digital (prova-dizimos.js; os casos `pix` de dados-lancamentos.js).
+// Parte 5 (02/12/2026): o repasse e o recibo do repasse (prova-repasses.js; a API simulada em dados-repasses.js, com a regra do servidor).
+// Parte 6 (02/12/2026): o caixa único (prova-caixa.js; a API simulada em dados-caixa.js, com a regra do servidor).
+// Parte 7 (03/12/2026): o saldo de cada congregação na Geral (prova-saldos.js; a API simulada em dados-saldos.js, com a regra do servidor) e os
+//   saldos de abertura (prova-aberturas.js; dados-aberturas.js), com o Conselho Fiscal (os perfis conselho e localConselho).
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos ou SO=dizimos roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos ou SO=aberturas roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -19,8 +23,16 @@ const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
 const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
 const { apiLancamentos, apiMembro } = require("./dados-lancamentos.js");
+const { apiRepasses } = require("./dados-repasses.js");
+const { apiCaixa } = require("./dados-caixa.js");
+const { apiSaldos } = require("./dados-saldos.js");
+const { apiAberturas } = require("./dados-aberturas.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
+const provarRepasses = require("./prova-repasses.js");
+const provarCaixa = require("./prova-caixa.js");
+const provarSaldos = require("./prova-saldos.js");
+const provarAberturas = require("./prova-aberturas.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -146,19 +158,38 @@ const PERFIS = {
   geral: { authToken: "tok-geral-simulado", authNome: "João da Silva", authPermissoes: JSON.stringify(modelo.permissoes), authMatricula: "700002", authNivel: "GLOBAL", authGeral: "1" },
   area: { authToken: "tok-local-simulado", authNome: "Marcos Paiva", authPermissoes: JSON.stringify(["financeiro"]), authMatricula: "700102", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
   local: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  // o Conselho Fiscal (o Paulo Mendes do desenho r27, de mentira): só a permissão do Conselho Fiscal
+  conselho: { authToken: "tok-conselho-simulado", authNome: "Paulo Mendes", authPermissoes: JSON.stringify(["conselho_fiscal"]), authMatricula: "700301", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  // a tesoureira de uma congregação que também é do Conselho Fiscal
+  localConselho: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // o membro comum (a Helena Prado do desenho r22, de mentira): sem nenhuma permissão, só a página dele
   membro: { authToken: "tok-membro-simulado", authNome: "Helena Prado", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" }
 };
 
 // a API simulada do Financeiro: cada página tem o seu estado (as folhas registradas) e a lista dos pedidos
-function apiFinanceiro(nivel, opcoes) {
+function apiFinanceiro(perfil, opcoes) {
+  // as telas da tesouraria conhecem a Geral, a área e a congregação: o Conselho Fiscal entra nelas como a congregação
+  const nivel = perfil === "conselho" || perfil === "localConselho" ? "local" : perfil;
+  const aberturas = apiAberturas(perfil, opcoes);
   const lancamentos = apiLancamentos(nivel, opcoes);
-  const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado };
+  const repasses = apiRepasses(nivel, opcoes);
+  const caixa = apiCaixa(nivel, opcoes);
+  const saldos = apiSaldos(nivel, opcoes);
+  const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
+    saldos: saldos.estado, aberturas: aberturas.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
     const rl = lancamentos.responder(metodo, u, corpo);
     if (rl) return rl;
+    const rr = repasses.responder(metodo, u, corpo);
+    if (rr) return rr;
+    const rc = caixa.responder(metodo, u, corpo);
+    if (rc) return rc;
+    const rs = saldos.responder(metodo, u);
+    if (rs) return rs;
+    const ra = aberturas.responder(metodo, u, corpo);
+    if (ra) return ra;
     if (p === "/api/financeiro/blocos" && metodo === "GET") {
       if (opcoes.listaFalha) return { status: 500, corpo: { sucesso: false, mensagem: "Falha simulada." } };
       // os vazios da r30: antes do primeiro lote, ou a procura que nada acha (99.999)
@@ -1399,6 +1430,22 @@ async function provarRastreioVelho() {
     if (!SO || SO === "dizimos") {
       console.log("O dízimo digital (Pix ligado à folha do recibo de papel)");
       await provarDizimos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "repasses") {
+      console.log("O repasse e o recibo do repasse");
+      await provarRepasses({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "caixa") {
+      console.log("O caixa único");
+      await provarCaixa({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "saldos") {
+      console.log("O saldo de cada congregação na Geral");
+      await provarSaldos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "aberturas") {
+      console.log("Os saldos de abertura");
+      await provarAberturas({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
   } finally {
     await nav.close();

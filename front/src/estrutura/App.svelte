@@ -10,6 +10,7 @@
   import FichaCongregacao from "./telas/FichaCongregacao.svelte";
   import FichaArea from "./telas/FichaArea.svelte";
   import PreencherCargo from "./telas/PreencherCargo.svelte";
+  import Painel from "./telas/Painel.svelte";
 
   void lerInicio();
 
@@ -45,6 +46,9 @@
       titulo = r.alvo.lugarTipo === "CONGREGACAO" && r.alvo.rotulo === "Dirigente" ? "Pôr o dirigente" : "Preencher o cargo";
       if (r.alvo.lugarTipo !== "GLOBAL") partes.push({ rotulo: r.alvo.lugarNome, ir: () => voltar() });
       partes.push({ rotulo: titulo });
+    } else if (r.tela === "painel") {
+      // r32-painel: "Estrutura › Painel"; no celular, a barra diz "Estrutura"
+      partes.push({ rotulo: "Painel" });
     } else {
       partes.push({ rotulo: ROTULOS[r.tela] });
       titulo = ROTULOS[r.tela];
@@ -54,15 +58,6 @@
     p.menuRecolhido(null);
   });
   $effect(() => { if (inicio.dados?.escopo) ponte().escopoDoModulo(inicio.dados.escopo); });
-  // ENQUANTO o painel da estrutura (F7) não está pronto, a entrada no módulo abre a ficha do nível de quem entra (a da área, para o pastor
-  // de área); o item "Painel da estrutura" do menu continua levando ao aviso de "em construção"
-  let levouParaFicha = false;
-  $effect(() => {
-    const d = inicio.dados;
-    if (!d || levouParaFicha) return;
-    levouParaFicha = true;
-    if (nav.rota.tela === "painel" && !nav.pilha.length) ir(d.nivel === "area" ? { tela: "area", areaId: null } : { tela: "ficha", congregacaoId: null, aba: "resumo" }, true);
-  });
 
   const chaveTela = $derived(nav.rota.tela === "ficha" ? `ficha-${nav.rota.congregacaoId ?? "minha"}` : JSON.stringify(nav.rota));
   $effect(() => { void chaveTela; nomeDaTela = ""; });
@@ -80,6 +75,7 @@
         {#if nav.rota.tela === "ficha"}{@const r = nav.rota}<FichaCongregacao congregacaoId={r.congregacaoId} aba={r.aba} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "area"}{@const r = nav.rota}<FichaArea areaId={r.areaId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "preencher"}{@const r = nav.rota}<PreencherCargo alvo={r.alvo} celular={tela.celular} />
+        {:else if nav.rota.tela === "painel"}<Painel celular={tela.celular} />
         {:else}
           {@const rotulo = ROTULOS[nav.rota.tela]}
           <div class="pilha">

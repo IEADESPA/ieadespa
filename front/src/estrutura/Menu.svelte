@@ -7,6 +7,10 @@
   import { ponte } from "../comum/ponte";
 
   const nivel = $derived(inicio.dados?.nivel ?? (ponte().sessao().geral ? "geral" : null));
+  // r32 a r35: só o grupo da tela de agora aberto; os outros fechados, com o número de funções ("IGREJAS 3", "DIRETORIA 2"). Na primeira vez neste
+  // aparelho; depois vale o que a pessoa abriu e fechou (o MenuModulo guarda).
+  const GUARDADO = "ieadespaEstruturaGruposFechados";
+  try { if (localStorage.getItem(GUARDADO) === null) localStorage.setItem(GUARDADO, JSON.stringify(["Painel", "Igrejas", "Diretoria", "Só a Geral"])); } catch { /* sem o armazenamento, abre tudo */ }
   const grupos = $derived([
     { nome: "Painel", icone: "grafico", itens: [{ chave: "painel" as ChaveMenu, rotulo: "Painel da estrutura", icone: "grafico" }] },
     { nome: "Igrejas", icone: "igreja", itens: [
@@ -39,4 +43,4 @@
   }
 </script>
 
-<MenuModulo rotulo="Menu da Estrutura" chaveGuardada="ieadespaEstruturaGruposFechados" {grupos} ativo={itemDoMenu(nav.rota)} onescolher={escolher} />
+<MenuModulo rotulo="Menu da Estrutura" chaveGuardada={GUARDADO} {grupos} ativo={itemDoMenu(nav.rota)} onescolher={escolher} />

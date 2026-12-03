@@ -152,7 +152,7 @@
   <ul class="vai">
     <li><span class="ic"><Icone nome="check" tam={15} traco={2.2} /></span><span><strong>{quem} vira {cargoMinusculo} agora</strong>.</span></li>
     {#if !ehDirigente}
-      <li><span class="ic"><Icone nome="relogio" tam={15} traco={2.2} /></span><span>Em {dataBr(fim).slice(0, 5)} o cargo vence.{#if naVirada && alvo.lugarTipo === "CONGREGACAO"}{` Em dezembro, monte a diretoria de ${Number(fim.slice(0, 4)) + 1}.`}{/if}</span></li>
+      <li><span class="ic"><Icone nome="relogio" tam={15} traco={2.2} /></span><span>Em {dataBr(fim).slice(0, 5)} o cargo vence.{#if naVirada && alvo.lugarTipo === "CONGREGACAO"}{` Em janeiro, o dirigente cadastra a diretoria de ${Number(fim.slice(0, 4)) + 1}.`}{/if}</span></li>
     {/if}
   </ul>
 {/snippet}

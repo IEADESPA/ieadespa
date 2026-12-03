@@ -112,3 +112,53 @@ export interface PosseFeita {
   readonly inicio: string;
   readonly fim: string;
 }
+
+/** o painel da estrutura (GET estrutura/painel; r32-painel, com o texto da virada da r33) */
+export type AcaoDoAviso =
+  | { readonly rotulo: string; readonly tela: "preencher"; readonly alvo: AlvoPosse }
+  | { readonly rotulo: string; readonly tela: "cultos" };
+export interface AvisoDoPainel {
+  readonly chave: string;
+  readonly icone: string;
+  readonly tom: Tom;
+  readonly titulo: string;
+  readonly sub: string;
+  /** quem vê pode resolver ("Só o que eu preciso resolver") */
+  readonly meu: boolean;
+  readonly acao: AcaoDoAviso | null;
+  readonly etiqueta: { readonly texto: string; readonly tom: Tom } | null;
+}
+export interface Feitos { readonly feitos: number; readonly total: number }
+export interface CongregacaoDoPainel {
+  readonly id: number; readonly numero: number | null; readonly nome: string;
+  /** "sem dirigente · 2 vagos · cultos há 7 meses" */
+  readonly texto: string;
+  /** a primeira parte, para o celular */
+  readonly curto: string;
+  readonly etiqueta: { readonly texto: string; readonly tom: Tom };
+  readonly emDia: boolean;
+}
+export interface AreaDoPainel {
+  /** null: as congregações sem área */
+  readonly id: number | null; readonly nome: string;
+  readonly vagos: number; readonly semDirigente: number; readonly termos: number; readonly paraConferir: number;
+  /** os dirigentes e o pastor renovados para o ano que vem (r33); só em dezembro ou quando já há renovado */
+  readonly renovados: Feitos | null;
+}
+export interface Painel {
+  readonly hoje: string;
+  readonly nivel: Nivel;
+  /** "em Vila Nova", "na Área 2", "na igreja toda" */
+  readonly onde: string;
+  readonly numeros: {
+    readonly vagos: number; readonly semDirigente: number; readonly termos: number; readonly paraConferir: number; readonly vencem: number;
+    readonly renovados: Feitos | null;
+  };
+  readonly precisa: readonly AvisoDoPainel[];
+  /** o local: quem vence em 31/12 e o que perde */
+  readonly virada: { readonly ano: number; readonly faltam: string; readonly vencem: readonly { readonly nome: string; readonly sub: string }[]; readonly nota: string } | null;
+  /** a área: quem precisa de atenção primeiro */
+  readonly congregacoes: readonly CongregacaoDoPainel[] | null;
+  /** a Geral: as áreas */
+  readonly areas: readonly AreaDoPainel[] | null;
+}

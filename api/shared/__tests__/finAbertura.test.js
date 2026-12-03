@@ -146,3 +146,33 @@ describe("no sistema (a lista da área)", () => {
     expect(a.noSistemaTexto(null)).toBe("ainda sem data");
   });
 });
+
+// issue #86 (aprovado por ele em 03/12/2026): os centros GERAIS dos departamentos e das secretarias lançam o saldo de abertura juntos, num grupo só,
+// com um comprovante, e o Conselho Fiscal confere o grupo numa conferência só (a tela do r27).
+describe("o saldo de abertura dos departamentos e das secretarias, em grupo", () => {
+  const LIVRES = [{ id: 21, nome: "União de Crianças" }, { id: 22, nome: "União de Mocidade" }, { id: 25, nome: "Missões" }];
+  const itens = [{ centro: 21, valor: "0,00", sinal: "POSITIVO" }, { centro: 22, valor: "1.320,00", sinal: "POSITIVO" }, { centro: 25, valor: "80,00", sinal: "NEGATIVO" }];
+  const v = (valores, livres = LIVRES) => a.validarGrupo({ valores }, { livres });
+  test("cada um com o valor e o sinal (zero vale), na ordem da lista", () => {
+    expect(v(itens)).toEqual({ ok: true, itens: [{ centro: 21, valor: 0 }, { centro: 22, valor: c(1320) }, { centro: 25, valor: -c(80) }] });
+    expect(v([itens[2], itens[0], itens[1]])).toEqual(v(itens));
+  });
+  test("todos os que faltam, uma vez cada, e nenhum outro", () => {
+    const msg = { ok: false, mensagem: "Lance o saldo de cada um dos 3 departamentos e secretarias." };
+    expect(v(itens.slice(0, 2))).toEqual(msg);
+    expect(v([...itens, { centro: 1, valor: "5,00", sinal: "POSITIVO" }])).toEqual(msg);
+    expect(v([itens[0], itens[0], itens[1]])).toEqual(msg);
+    for (const x of [undefined, null, "21", {}, [null, null, null], [1, 2, 3]]) expect(v(x)).toEqual(msg);
+  });
+  test("o valor e o sinal de cada um, com o nome na mensagem", () => {
+    expect(v([itens[0], { ...itens[1], valor: "abc" }, itens[2]])).toEqual({ ok: false, mensagem: "União de Mocidade: digite quanto tinha em 31/12/2026, como 2.450,00." });
+    expect(v([itens[0], itens[1], { ...itens[2], sinal: "x" }])).toEqual({ ok: false, mensagem: "Missões: diga se o saldo é positivo (tinha) ou negativo (devia)." });
+  });
+  test("o grupo que já foi lançado não se lança de novo", () => {
+    expect(v(itens, [])).toEqual({ ok: false, conflito: true, mensagem: "Os departamentos e as secretarias já têm o saldo de abertura lançado." });
+  });
+  test("o tipo, na lista do conselheiro", () => {
+    expect(a.tipoTexto({ codigo: "DEP_5", tipo: "SECRETARIA" })).toBe("secretaria");
+    expect(a.tipoTexto({ codigo: "DEP_2", tipo: "DEPARTAMENTO" })).toBe("departamento");
+  });
+});

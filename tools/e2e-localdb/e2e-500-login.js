@@ -11,7 +11,11 @@
 //   8. a Geral: a senha abre a etapa da chave (o cadastro da 1ª), sem sessão; o código por e-mail acabou (410); a confirmação pela senha é dos outros;
 //   9. dar o cargo não cria nem troca senha; a trava do último administrador conta a senha própria (e não a provisória);
 //  10. lixo e injeção em cada campo das rotas novas (nunca 500, nunca sessão, o banco igual);
-//  11. corridas de verdade (um processo por pedido): a mesma senha gravada por quatro, o mesmo bilhete por quatro, oito erros ao mesmo tempo.
+//  11. corridas de verdade (um processo por pedido): a mesma senha gravada por quatro, o mesmo bilhete por quatro, oito erros ao mesmo tempo;
+//  12. os ajustes do portão (03/12): quem tem cargo não entra pelo PIN; o 1º cargo derruba as sessões; o aparelho lembrado sem a chave não abre a Geral;
+//      cadastrar a chave pede a confirmação recente; a provisória do nível de cima (e o aviso ao Presidente); Minhas sessões com muitas entradas; a Geral
+//      não se delega; a junção de fichas apaga a senha da ficha que sai; o renovar e o sair só com a origem do aplicativo.
+// (o segredo do aparelho que não é o de hoje nem o anterior no minuto derruba a sessão: na seção 4.)
 process.env.AUTH_SECRET = "segredo-do-roteiro-do-login-novo-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool } = L;
@@ -22,7 +26,9 @@ const BASE_ID = 5000000;
 const ID = {
   geral: BASE_ID + 1, secLocal: BASE_ID + 2, secOutra: BASE_ID + 3, membroPin: BASE_ID + 4, liderFraca: BASE_ID + 5, liderForte: BASE_ID + 6,
   semNada: BASE_ID + 7, bloqueio: BASE_ID + 8, esqueci: BASE_ID + 9, novoLider: BASE_ID + 10, adminX: BASE_ID + 11, saiDoRol: BASE_ID + 12,
-  corridaA: BASE_ID + 20, corridaB: BASE_ID + 21, corridaC: BASE_ID + 22, lixo: BASE_ID + 23
+  corridaA: BASE_ID + 20, corridaB: BASE_ID + 21, corridaC: BASE_ID + 22, lixo: BASE_ID + 23,
+  liderPin: BASE_ID + 30, pinViraLider: BASE_ID + 31, viraLider: BASE_ID + 32, viraGeral: BASE_ID + 33, geral2: BASE_ID + 34, secArea: BASE_ID + 35,
+  presidente: BASE_ID + 36, muitas: BASE_ID + 37, delegado: BASE_ID + 38, juntaA: BASE_ID + 39, juntaB: BASE_ID + 40
 };
 const NOME_SEDE = "Sede Login E2E500";
 const NOME_OUTRA = "Outra Login E2E500";
@@ -38,8 +44,9 @@ const ip = () => ({ "x-forwarded-for": `177.50.${(ipSeq >> 8) & 255}.${ipSeq++ &
 
 const entrar = (matricula, senha, extra = {}, headers = {}) => chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula, senha, ...extra }, headers: { ...ip(), "user-agent": "Roteiro E2E500", ...headers } });
 const criarSenha = (bilhete, senha, extra = {}) => chamarRota("AuthCriarSenha/index.js", { metodo: "POST", corpo: { bilhete, senha, ...extra }, headers: { ...ip(), "user-agent": "Roteiro E2E500" } });
-const renovar = (cookie) => chamarRota("AuthRenovar/index.js", { metodo: "POST", corpo: {}, headers: { ...ip(), "user-agent": "Roteiro E2E500", ...(cookie ? { cookie } : {}) } });
-const sair = (token, cookie) => chamarRota("LogoutSecretaria/index.js", { metodo: "POST", corpo: {}, token, headers: cookie ? { cookie } : {} });
+// o renovar e o sair só leem o cookie do aparelho com a origem do aplicativo (o ajuste do portão): por padrão vão com ela; a seção 12 manda outra
+const renovar = (cookie, origem = ORIGEM_APP) => chamarRota("AuthRenovar/index.js", { metodo: "POST", corpo: {}, headers: { ...ip(), "user-agent": "Roteiro E2E500", ...origem, ...(cookie ? { cookie } : {}) } });
+const sair = (token, cookie, origem = ORIGEM_APP) => chamarRota("LogoutSecretaria/index.js", { metodo: "POST", corpo: {}, token, headers: { ...origem, ...(cookie ? { cookie } : {}) } });
 const trocar = (token, senhaAtual, novaSenha) => chamarRota("TrocarSenha/index.js", { metodo: "POST", token, corpo: { senhaAtual, novaSenha } });
 const sessoes = (token) => chamarRota("GestaoSessoes/index.js", { metodo: "GET", token });
 const encerrar = (token, id) => chamarRota("GestaoSessoes/index.js", { metodo: "PUT", token, binding: { id }, corpo: { acao: "ENCERRAR" } });
@@ -56,8 +63,9 @@ async function principal() {
   const pinMembro = require(L.path.join(L.API, "shared/pinMembro.js"));
 
   console.log("== o cenário ==");
-  ok(Number(await escalar("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SessoesAtivas') AND name IN (N'AparelhoHash', N'AparelhoAnteriorHash', N'AparelhoAnteriorAte', N'LembrarAte')")) === 4
-    && Number(await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = N'SenhasPessoa'")) === 1, "as migrações 500 e 501 estão na base (aplicadas duas vezes pelo preparar-500)");
+  ok(Number(await escalar("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SessoesAtivas') AND name IN (N'AparelhoHash', N'AparelhoAnteriorHash', N'AparelhoAnteriorAte', N'LembrarAte', N'LembradoComChave')")) === 5
+    && Number(await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = N'SenhasPessoa'")) === 1
+    && Number(await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'SENHA_PROVISORIA_NA_GERAL'")) === 1, "as migrações 500 a 503 estão na base (aplicadas duas vezes pelo preparar-500)");
   const area = (await q("INSERT INTO Areas (Nome) VALUES (N'Área Login E2E500'); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id"))[0].id;
   const sede = (await q("INSERT INTO Congregacoes (Nome, AreaId) VALUES (@n, @a); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { n: NOME_SEDE, a: area }))[0].id;
   const outra = (await q("INSERT INTO Congregacoes (Nome, AreaId) VALUES (@n, @a); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { n: NOME_OUTRA, a: area }))[0].id;
@@ -156,15 +164,24 @@ async function principal() {
   ok((await sessaoLinha(sid4)).Minutos > 29 * 24 * 60, "cada uso empurra de novo os 30 dias");
   const anterior4 = await renovar(cookie4);
   ok(anterior4.status === 200 && sidDe(anterior4.body.token) === sid4 && !cookieDe(anterior4), "o segredo anterior ainda vale 1 minuto (duas abas abertas juntas), sem trocar de novo", resumo(anterior4));
-  const forjado = await renovar(`ieadespa_aparelho=${sid4}.${"A".repeat(43)}`);
-  ok(forjado.status === 401 && /Max-Age=0/i.test(String((forjado.headers || {})["Set-Cookie"])) && (await sessaoLinha(sid4)).Encerrada === 0,
-    "o segredo forjado é recusado e o cookie apagado, sem derrubar a sessão de quem é dono", resumo(forjado));
+  const torto = await renovar(`ieadespa_aparelho=${sid4}.curto`);
+  ok(torto.status === 401 && !torto.body.token && (await sessaoLinha(sid4)).Encerrada === 0,
+    "o id da sessão com um segredo sem a forma certa é recusado, sem derrubar a sessão de quem é dono", resumo(torto));
   await q("UPDATE SessoesAtivas SET AparelhoAnteriorAte = DATEADD(MINUTE, -5, SYSUTCDATETIME()) WHERE SessaoId = @sid", { sid: sid4 });
   const copiado = await renovar(cookie4);
   ok(copiado.status === 401 && (await sessaoLinha(sid4)).Encerrada === 1 && L.auth.getSessao(r4.body.token) === null,
     "o segredo antigo usado depois do minuto (cookie copiado): a sessão cai para todos", resumo(copiado));
-  ok((await trilha(ID.liderForte, "APARELHO_LEMBRADO_COPIADO")).length === 1, "e a trilha registra o cookie copiado");
+  const copiado4 = await trilha(ID.liderForte, "APARELHO_LEMBRADO_COPIADO");
+  ok(copiado4.length === 1 && /ANTERIOR/.test(copiado4[0].DadosDepois), "e a trilha registra o cookie copiado (o segredo anterior)", JSON.stringify(copiado4));
   ok((await renovar(cookie4b)).status === 401, "o segredo novo também não renova mais (a sessão foi encerrada)");
+  // o segredo com a forma certa que nunca foi o desta sessão (quem copiou renovou mais de uma vez, ou um forjado): também derruba, com a trilha
+  const f4 = await entrar(ID.liderForte, SENHA.forteDoCargo, { lembrar: true });
+  const sidF4 = sidDe(f4.body.token);
+  const forjado = await renovar(`ieadespa_aparelho=${sidF4}.${"A".repeat(43)}`);
+  const copiado4b = await trilha(ID.liderForte, "APARELHO_LEMBRADO_COPIADO");
+  ok(forjado.status === 401 && /Max-Age=0/i.test(String((forjado.headers || {})["Set-Cookie"])) && (await sessaoLinha(sidF4)).Encerrada === 1
+    && (await renovar(cookieDe(f4))).status === 401 && copiado4b.length === 2 && /DESCONHECIDO/.test(copiado4b[1].DadosDepois),
+  "o segredo desconhecido com a forma certa: a sessão lembrada cai (o dono entra de novo) e a trilha registra", `${resumo(forjado)} ${JSON.stringify(copiado4b.slice(1))}`);
   const s4 = await entrar(ID.saiDoRol, SENHA.nova, { lembrar: true });
   const sidS4 = sidDe(s4.body.token);   // (lido antes: a sessão encerrada deixa de ser lida pelo token)
   await q("UPDATE MembroReferencia SET Status = 'INATIVO' WHERE MembroId = @id", { id: ID.saiDoRol });
@@ -226,6 +243,8 @@ async function principal() {
   const p6 = await entrar(ID.bloqueio, String(g6.body.senhaProvisoria).toLowerCase());
   ok(velha6.body.sucesso === false && p6.status === 200 && p6.body.criarSenha === "PROVISORIA" && !p6.body.token, "a velha não vale mais; a provisória (digitada em minúsculas) desbloqueia e abre só \"crie a sua senha\"", resumo(p6));
   ok((await trilha(ID.bloqueio, "SENHA_PROVISORIA_USADA")).length === 1, "o uso da provisória fica na trilha");
+  const prov6 = await criarSenha(p6.body.bilhete, String(g6.body.senhaProvisoria).toLowerCase().replace(/-/g, " "));
+  ok(prov6.status === 400 && /provisória/.test(prov6.body.mensagem) && !prov6.body.token && (await senhaLinha(ID.bloqueio)).Provisoria === 1, "a senha provisória (mesmo escrita de outro jeito) não vale como a senha nova", resumo(prov6));
   const c6 = await criarSenha(p6.body.bilhete, SENHA.outraNova);
   ok(c6.status === 200 && typeof c6.body.token === "string" && (await senhaLinha(ID.bloqueio)).Provisoria === 0, "criada a dela, entra", resumo(c6));
   await q("UPDATE SenhasPessoa SET SenhaHash = @h, Provisoria = 1, ProvisoriaExpiraEm = DATEADD(DAY, -1, SYSUTCDATETIME()), DefinidaPorMembroId = @s WHERE MembroId = @id",
@@ -360,6 +379,148 @@ async function principal() {
   const depois11 = await entrar(ID.corridaC, SENHA.nova);
   ok(erros8.every((r) => r.status === 200 && r.body && r.body.sucesso === false) && falhas >= 5 && depois11.body.sucesso === false,
     "oito erros ao mesmo tempo: nenhum escapa da conta, e a pessoa fica bloqueada", `falhas=${falhas} ${JSON.stringify(erros8.map((r) => r.status))}`);
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== 12. os ajustes do portão (03/12) ==");
+  // quem tem cargo não entra pelo PIN antigo: o PIN é só do membro comum (o cargo entra pela senha própria ou pela provisória do nível de cima)
+  await cargo(ID.liderPin, pDir, "CONGREGACAO", sede, null);
+  await pinMembro.gravarPin(pool, ID.liderPin, "5937");
+  const i1 = await entrar(ID.liderPin, "5937");
+  const i1n = await entrar(BASE_ID + 995, "5937");
+  ok(i1.status === 200 && i1.body.sucesso === false && !i1.body.bilhete && !i1.body.token && iguais(i1, i1n) && Number(await contarSessoes(ID.liderPin)) === 0,
+    "quem tem cargo não entra pelo PIN antigo: a mesma resposta de quem não existe, sem \"crie a sua senha\" nem sessão", resumo(i1));
+  await pinMembro.gravarPin(pool, ID.pinViraLider, "6284");
+  const i1b = await entrar(ID.pinViraLider, "6284");
+  await cargo(ID.pinViraLider, pDir, "CONGREGACAO", sede, null);   // o cargo chega entre o PIN e a senha nova
+  const i1c = await criarSenha(i1b.body.bilhete, SENHA.nova);
+  ok(i1b.body.criarSenha === "PIN" && i1c.status === 401 && !i1c.body.token && !(await senhaLinha(ID.pinViraLider)),
+    "o bilhete do PIN de quem ganhou cargo depois não cria a senha (401)", `${resumo(i1b)} | ${resumo(i1c)}`);
+
+  // o 1º cargo derruba as sessões da pessoa, até o aparelho lembrado
+  await senhaPessoa.gravarSenha(pool, ID.viraLider, SENHA.nova);
+  const i2 = await entrar(ID.viraLider, SENHA.nova, { lembrar: true });
+  const sidI2 = sidDe(i2.body.token);
+  const da12 = await chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: L.GERAL(ID.geral, ["pessoas", "permissoes"]),
+    corpo: { membroId: ID.viraLider, papelId: pDir, escopoTipo: "CONGREGACAO", escopoId: sede } });
+  ok(da12.status === 200 && da12.body.sucesso === true && (await sessaoLinha(sidI2)).Encerrada === 1 && L.auth.getSessao(i2.body.token) === null
+    && (await renovar(cookieDe(i2))).status === 401, "o 1º cargo derruba as sessões da pessoa, até o aparelho lembrado (ela entra de novo, já com o cargo)", resumo(da12));
+  // o cargo da Geral que chega por outro caminho (a posse, a suspensão que acaba): o aparelho lembrado sem a chave não o abre
+  await senhaPessoa.gravarSenha(pool, ID.viraGeral, SENHA.nova);
+  const i2b = await entrar(ID.viraGeral, SENHA.nova, { lembrar: true });
+  const i2d = await entrar(ID.viraGeral, SENHA.nova, { lembrar: true });
+  const sidI2b = sidDe(i2b.body.token);
+  await q("UPDATE SessoesAtivas SET LembradoComChave = 1 WHERE SessaoId = @sid", { sid: sidDe(i2d.body.token) });   // (como se a entrada tivesse passado pela chave)
+  const r2b = await renovar(cookieDe(i2b));
+  await q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, SenhaHash) VALUES (@m, @p, 'GLOBAL', NULL, NULL)", { m: ID.viraGeral, p: pGeral });
+  const r2c = await renovar(cookieDe(r2b));
+  const r2d = await renovar(cookieDe(i2d));
+  ok(r2b.status === 200 && r2c.status === 401 && !r2c.body.token && (await sessaoLinha(sidI2b)).Encerrada === 1,
+    "o cargo da Geral com o aparelho lembrado sem a chave: a sessão acaba (entra pela senha e pela chave)", `${resumo(r2b)} | ${resumo(r2c)}`);
+  ok(r2d.status === 200 && typeof r2d.body.token === "string" && L.auth.getSessao(r2d.body.token).nivel === "GLOBAL", "o aparelho lembrado que passou pela chave renova a Geral", resumo(r2d));
+
+  // cadastrar a chave do aparelho pede a confirmação recente (na Geral, só a chave)
+  const ch = (token, acao, corpo = {}) => chamarRota("ChavesAcesso/index.js", { metodo: "POST", binding: { acao }, token, corpo, headers: { ...ORIGEM_APP, ...ip() } });
+  const conf3 = await entrar(ID.liderForte, SENHA.trocada, { lembrar: true });   // a senha agora: vale como confirmação recente
+  const ren3 = await renovar(cookieDe(conf3));                                   // o aparelho lembrado: sem confirmação
+  const semConf = await ch(ren3.body.token, "registrar/opcoes");
+  const semConfRem = await ch(ren3.body.token, "remover", { chaveId: 1 });
+  const comConf = await ch(conf3.body.token, "registrar/opcoes");
+  ok(semConf.status === 428 && !semConf.body.opcoes && semConfRem.status === 428 && comConf.status === 200 && comConf.body.opcoes,
+    "cadastrar ou remover a chave sem a confirmação recente: 428 (com a senha de agora, segue)", `${resumo(semConf)} | ${resumo(comConf).slice(0, 60)}`);
+  const geralSoSenha = L.sessao(ID.geral, { via: "SENHA", fator: { via: "SENHA", em: Date.now() }, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas", "permissoes"] });
+  const g3 = await ch(geralSoSenha, "registrar/opcoes");
+  ok(g3.status === 428 && g3.body.confirmarCom === "CHAVE", "na Geral, a senha não confirma o cadastro de uma chave: só a chave", resumo(g3));
+
+  // a senha provisória de quem tem cargo: a secretaria do nível de cima; a da Geral, outra pessoa da Secretaria Geral, com o aviso ao Presidente
+  const pSecArea = await papel("Secretaria da Área E2E500", "AREA", "pessoas");
+  await cargo(ID.secArea, pSecArea, "AREA", area, null);
+  await cargo(ID.geral2, pGeral, "GLOBAL", null, null);
+  let pPres = await escalar("SELECT TOP 1 PapelId FROM Papeis WHERE Nome = N'Presidente'");
+  if (!pPres) pPres = await papel("Presidente", "GLOBAL", "pessoas");
+  await cargo(ID.presidente, pPres, "GLOBAL", null, null);
+  const secArea = () => L.LIDER(ID.secArea, ["pessoas"], [NOME_SEDE, NOME_OUTRA], "AREA");
+  const gerarProv = (token, membroId) => chamarRota("GestaoPinMembro/index.js", { metodo: "POST", token, corpo: { membroId } });
+  const semSenha = async (id) => !(await senhaLinha(id));
+  const local5 = await gerarProv(secLocal(), ID.liderPin);
+  ok(local5.status === 403 && /nível de cima/.test(local5.body.mensagem) && !local5.body.senhaProvisoria && await semSenha(ID.liderPin),
+    "cargo da congregação: a secretaria da própria congregação não gera a provisória (403, nada gravado)", resumo(local5));
+  const area5 = await gerarProv(secArea(), ID.liderPin);
+  const p5 = await entrar(ID.liderPin, String(area5.body.senhaProvisoria || "x"));
+  ok(area5.status === 200 && /^[A-Za-z0-9-]{8,}$/.test(String(area5.body.senhaProvisoria || "")) && p5.body.criarSenha === "PROVISORIA",
+    "a secretaria da área gera; com ela, quem tem cargo abre \"crie a sua senha\"", resumo(p5));
+  const areaArea = await gerarProv(L.LIDER(ID.secLocal, ["pessoas"], [NOME_SEDE, NOME_OUTRA], "AREA"), ID.secArea);
+  ok(areaArea.status === 403 && await semSenha(ID.secArea), "cargo da área: a secretaria da área não gera (só a Secretaria Geral)", resumo(areaArea));
+  const avisos = () => q("SELECT DestinatarioMembroId, ReferenciaTabela, ReferenciaId, Mensagem FROM Notificacoes WHERE RegraChave = N'SENHA_PROVISORIA_NA_GERAL'");
+  const antesAviso = (await avisos()).length;
+  const daArea5 = await gerarProv(secArea(), ID.geral);
+  const propria5 = await gerarProv(L.GERAL(ID.geral, ["pessoas"]), ID.geral);
+  ok(daArea5.status === 403 && propria5.status === 403 && /outra pessoa/.test(propria5.body.mensagem) && (await avisos()).length === antesAviso,
+    "cargo da Geral: a área não gera, e ninguém gera a própria", `${resumo(daArea5)} | ${resumo(propria5)}`);
+  const geral5 = await gerarProv(L.GERAL(ID.geral2, ["pessoas"]), ID.geral);
+  const aviso5 = (await avisos()).slice(antesAviso);
+  const trilha5 = await q("SELECT TOP 1 AuditId, UsuarioId FROM AuditLog WHERE Tabela = N'SenhasPessoa' AND RegistroId = @m AND Acao = N'SENHA_PROVISORIA_GERADA' ORDER BY AuditId DESC", { m: ID.geral });
+  ok(geral5.status === 200 && geral5.body.senhaProvisoria && trilha5.length === 1 && trilha5[0].UsuarioId === ID.geral2,
+    "outra pessoa da Secretaria Geral gera a provisória da Geral, com a trilha", resumo({ status: geral5.status, body: { ...geral5.body, senhaProvisoria: "<oculta>" } }));
+  ok(aviso5.length === 1 && aviso5[0].DestinatarioMembroId === ID.presidente && aviso5[0].ReferenciaTabela === "AuditLog" && aviso5[0].ReferenciaId === trilha5[0].AuditId
+    && !aviso5[0].Mensagem.includes(String(geral5.body.senhaProvisoria)), "o Presidente recebe o aviso no sino (sem a senha)", JSON.stringify(aviso5));
+
+  // Minhas sessões: o aparelho lembrado antigo aparece mesmo depois de muitas entradas
+  await senhaPessoa.gravarSenha(pool, ID.muitas, SENHA.nova);
+  const velha7 = await entrar(ID.muitas, SENHA.nova, { lembrar: true });
+  const sidVelha7 = sidDe(velha7.body.token);
+  await q("UPDATE SessoesAtivas SET CriadoEm = DATEADD(DAY, -5, SYSUTCDATETIME()) WHERE SessaoId = @sid", { sid: sidVelha7 });
+  let ultima7 = null;
+  for (let i = 0; i < 21; i++) ultima7 = await entrar(ID.muitas, SENHA.nova);
+  const lista7 = await sessoes(ultima7.body.token);
+  ok(lista7.status === 200 && (lista7.body || []).some((s) => String(s.sessaoId).toLowerCase() === String(sidVelha7).toLowerCase() && s.lembrarAte),
+    "Minhas sessões mostra o aparelho lembrado de 5 dias atrás, mesmo com 21 entradas depois", `${(lista7.body || []).length} linhas`);
+
+  // a Geral não se delega (cada função tem duas ou mais pessoas); nos outros níveis, como antes
+  const hoje8 = hojeBrasilia();
+  const daqui10 = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
+  const lidGeral = await escalar("SELECT TOP 1 LiderancaId FROM Lideranca WHERE MembroId = @m", { m: ID.geral });
+  const d8 = await chamarRota("GestaoDelegacoes/index.js", { metodo: "POST", token: L.GERAL(ID.geral, ["pessoas", "permissoes"]),
+    corpo: { liderancaId: lidGeral, delegadoMembroId: ID.delegado, dataInicio: hoje8, dataFim: daqui10 } });
+  ok(d8.body.sucesso === false && /não há delegação/.test(d8.body.mensagem) && Number(await escalar("SELECT COUNT(*) FROM DelegacoesAcesso WHERE DelegadoMembroId = @d", { d: ID.delegado })) === 0,
+    "delegar o cargo da Geral é recusado, com a mensagem clara", resumo(d8));
+  await q(`INSERT INTO DelegacoesAcesso (LiderancaId, DeleganteMembroId, DelegadoMembroId, DataInicio, DataFim, Motivo)
+    VALUES (@l, @g, @d, DATEADD(DAY, -1, CAST(SYSUTCDATETIME() AS DATE)), DATEADD(DAY, 10, CAST(SYSUTCDATETIME() AS DATE)), N'De antes da decisão (de mentira)')`,
+  { l: lidGeral, g: ID.geral, d: ID.delegado });
+  await cargo(ID.delegado, pDir, "CONGREGACAO", sede, null);   // (a delegação só entra no crachá de quem tem cargo: a sessão de membro não a lê)
+  await senhaPessoa.gravarSenha(pool, ID.delegado, SENHA.nova);
+  const e8 = await entrar(ID.delegado, SENHA.nova);
+  const s8 = e8.body.token ? L.auth.getSessao(e8.body.token) : null;
+  ok(s8 && s8.via === "SENHA" && s8.nivel !== "GLOBAL" && !(s8.permissoes || []).includes("permissoes") && !/"GLOBAL"/.test(JSON.stringify(s8)),
+    "a delegação da Geral que já existia não vale: o crachá de quem a recebeu fica sem a Geral", JSON.stringify(s8 && { nivel: s8.nivel, permissoes: s8.permissoes }));
+  const lidDir = await escalar("SELECT TOP 1 LiderancaId FROM Lideranca WHERE MembroId = @m", { m: ID.liderForte });
+  const d8b = await chamarRota("GestaoDelegacoes/index.js", { metodo: "POST", token: L.LIDER(ID.liderForte, ["reunioes"], [NOME_SEDE]),
+    corpo: { liderancaId: lidDir, delegadoMembroId: ID.delegado, dataInicio: hoje8, dataFim: daqui10 } });
+  ok(d8b.status === 201 && d8b.body.sucesso === true, "nos outros níveis a delegação continua como antes", resumo(d8b));
+
+  // a junção de fichas apaga a senha da ficha que sai (ela é presa à matrícula)
+  await senhaPessoa.gravarSenha(pool, ID.juntaA, SENHA.nova);
+  await senhaPessoa.gravarSenha(pool, ID.juntaB, SENHA.outraNova);
+  const F9 = (acao, { metodo = "GET", corpo = {}, query = {} } = {}) => chamarRota("FichasRepetidas/index.js", { metodo, token: secLocal(), binding: { acao }, corpo, query });
+  const cmp9 = await F9("comparar", { query: { a: ID.juntaA, b: ID.juntaB } });
+  const j9 = await F9("juntar", { metodo: "POST", corpo: { a: ID.juntaA, b: ID.juntaB, escolhas: {}, versao: cmp9.body && cmp9.body.versao } });
+  const ficou9 = (await q("SELECT MembroId FROM MembroReferencia WHERE MembroId IN (@a, @b)", { a: ID.juntaA, b: ID.juntaB })).map((x) => x.MembroId);
+  const senhas9 = (await q("SELECT MembroId FROM SenhasPessoa WHERE MembroId IN (@a, @b)", { a: ID.juntaA, b: ID.juntaB })).map((x) => x.MembroId);
+  ok(j9.status === 200 && ficou9.length === 1 && senhas9.length === 1 && senhas9[0] === ficou9[0],
+    "juntadas as fichas, a senha da que saiu some (fica só a da ficha que fica)", `${resumo(j9)} ficou=${ficou9} senhas=${senhas9}`);
+  const senhaDaQueSaiu = ficou9[0] === ID.juntaA ? SENHA.outraNova : SENHA.nova;
+  ok(ficou9.length === 1 && (await entrar(ficou9[0], senhaDaQueSaiu)).body.sucesso === false, "e a senha da ficha que saiu não entra na que ficou");
+
+  // o renovar e o sair só com a origem do aplicativo
+  const m3 = await entrar(ID.liderForte, SENHA.trocada, { lembrar: true });
+  const sidM3 = sidDe(m3.body.token);
+  const FORA = { origin: "https://outro-site.exemplo" };
+  const rFora = await renovar(cookieDe(m3), FORA);
+  const rSem = await renovar(cookieDe(m3), {});
+  ok(rFora.status === 403 && rSem.status === 403 && !rFora.body.token && !(rFora.headers || {})["Set-Cookie"],
+    "renovar de outra origem (ou sem origem): 403, sem tocar no aparelho", `${resumo(rFora)} | ${resumo(rSem)}`);
+  const sFora = await sair(null, cookieDe(m3), FORA);
+  ok(sFora.status === 200 && (await sessaoLinha(sidM3)).Encerrada === 0 && !String((sFora.headers || {})["Set-Cookie"] || "").includes("ieadespa_aparelho")
+    && (await renovar(cookieDe(m3))).status === 200, "o sair pedido de outra origem não mexe no aparelho lembrado", resumo(sFora));
 }
 
 principal().then(() => fim("e2e-500 (o login novo)")).catch((e) => { console.error("ERRO NO ROTEIRO:", e); ok(false, "o roteiro chegou ao fim sem erro", String(e && e.stack)); fim("e2e-500 (o login novo)"); });

@@ -628,6 +628,10 @@ export interface AberturasGeral {
   readonly faltam: number;
   /** os centros que podem receber o saldo (sem saldo, ou com o último devolvido) */
   readonly opcoes: readonly { readonly centro: number; readonly nome: string; readonly tipo: "GERAL" | "CONGREGACAO" }[];
+  /** issue #86: os centros gerais dos departamentos e das secretarias (o 3º grupo), na ordem do catálogo */
+  readonly departamentos: readonly DepartamentoAbertura[];
+  /** os que ainda não têm o saldo (nunca lançado ou devolvido): entram juntos no lançamento do grupo */
+  readonly livresDoGrupo: readonly { readonly centro: number; readonly nome: string; readonly sub: string }[];
 }
 export type EstadoDoVoto = "sim" | "nao" | "voce" | "falta";
 export interface VotoDoCartao { readonly id: number; readonly nome: string; readonly estado: EstadoDoVoto; readonly texto: string }
@@ -648,6 +652,9 @@ export interface ParaConferir {
   readonly sinal: string;
   readonly votos: readonly VotoDoCartao[];
   readonly possoVotar: boolean;
+  /** issue #86: o grupo dos departamentos e das secretarias (uma conferência só), com cada um */
+  readonly grupo?: boolean;
+  readonly itens?: readonly { readonly nome: string; readonly valor: number }[];
 }
 /** o Conselho Fiscal: confere */
 export interface AberturasConselho {
@@ -684,3 +691,76 @@ export interface AberturasArea {
   readonly congregacoes: readonly CongregacaoDoSeletor[];
 }
 export type PainelAberturas = AberturasGeral | AberturasConselho | AberturasArea;
+
+// ---- os centros de custo dos departamentos e das secretarias (issue #86, aprovado por ele em 03/12/2026: o painel do r21-tesouro, o livro como o
+// extrato do r27, o cartão de lançar do r21-caixa, passo 3). Só a Tesouraria Geral e o Conselho Fiscal veem; só a Geral lança. ----
+export type CategoriaEntrada = "OFERTA_CULTO" | "MENSALIDADES" | "OUTRA";
+export type TipoDoCentro = "DEPARTAMENTO" | "SECRETARIA";
+export interface NumeroDepartamentos { readonly valor: number; readonly rotulo: string; readonly sub: string; readonly tom: "verde" | "verm" | "azul" | "ouro" }
+/** um centro no painel: o saldo (a soma do livro) e o que entrou e saiu no mês (o estornado não conta) */
+export interface CentroDepartamento {
+  readonly id: number;
+  readonly tipo: TipoDoCentro;
+  readonly nome: string;
+  /** "UMADESPA · departamento" */
+  readonly sub: string;
+  readonly saldo: number;
+  readonly entrou: number;
+  readonly saiu: number;
+  readonly nEntradas: number;
+  readonly nSaidas: number;
+}
+/** uma entrada ou uma saída do mês, na lista do painel */
+export interface MovimentoDoMes {
+  readonly id: number;
+  readonly centro: number;
+  readonly centroNome: string;
+  readonly dia: string;
+  readonly titulo: string;
+  readonly sub: string;
+  readonly valor: number;
+  readonly estornado: boolean;
+}
+export interface PainelDepartamentos {
+  readonly hoje: string;
+  readonly mes: string;
+  readonly categorias: readonly { readonly chave: CategoriaEntrada; readonly nome: string }[];
+  readonly numeros: readonly NumeroDepartamentos[];
+  readonly centros: readonly CentroDepartamento[];
+  readonly entradas: readonly MovimentoDoMes[];
+  readonly saidas: readonly MovimentoDoMes[];
+}
+export type TipoMovimentoCentro = "ABERTURA" | "ENTRADA" | "SAIDA" | "ESTORNO" | "RATEIO" | "REPASSE";
+/** uma linha do livro de um centro: o saldo depois dela; o comprovante; se foi estornada e se ainda se estorna */
+export interface LinhaLivroCentro {
+  readonly id: number;
+  readonly dia: string;
+  readonly tipo: TipoMovimentoCentro;
+  readonly titulo: string;
+  readonly sub: string;
+  readonly valor: number;
+  readonly saldo: number;
+  readonly arquivo: string | null;
+  readonly estornado: boolean;
+  readonly estornoDe: number | null;
+  readonly por: string | null;
+  readonly estornavel: boolean;
+}
+export interface LivroCentro {
+  readonly hoje: string;
+  readonly centro: { readonly id: number; readonly tipo: TipoDoCentro; readonly ativo: boolean; readonly nome: string; readonly sub: string };
+  readonly saldo: number;
+  readonly pagina: number;
+  readonly paginas: number;
+  readonly total: number;
+  readonly linhas: readonly LinhaLivroCentro[];
+}
+/** o saldo de abertura de um departamento ou secretaria (o 3º grupo da tela dos saldos de abertura) */
+export interface DepartamentoAbertura {
+  readonly centro: number;
+  readonly codigo: string;
+  readonly tipo: TipoDoCentro;
+  readonly nome: string;
+  readonly sub: string;
+  readonly saldo: SaldoDoCentro | null;
+}

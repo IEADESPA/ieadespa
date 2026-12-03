@@ -12,7 +12,7 @@ export type AbaBlocos = "blocos" | "folhas" | "livro";
 /** os itens do menu (a chave é a tela; o rótulo e o ícone são os do desenho aprovado) */
 export type ChaveMenu =
   | "resumo-tesouraria" | "lancamentos" | "dizimistas" | "blocos" | "saidas" | "fechamento" | "conciliacao" | "fechamentos-area"
-  | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes" | "saldo-congregacoes" | "saldo-geral" | "saldos-abertura"
+  | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes" | "saldo-congregacoes" | "saldo-geral" | "saldos-abertura" | "departamentos"
   | "resumo-planejamento" | "orcamento" | "campanhas" | "obras" | "pdq"
   | "resumo-patrimonio" | "patrimonio" | "imoveis" | "frota" | "cessoes" | "receitas-acessorias"
   | "resumo-repasses" | "prebenda" | "caixa" | "repasses" | "repasses-area" | "rateio"
@@ -42,7 +42,9 @@ export const MENU: readonly GrupoMenu[] = [
     // a parte 7 (r26-saldo-congregacoes): a Geral e a área veem cada congregação; a congregação, o que ela tem na Geral
     it("saldo-congregacoes", "Saldo das congregações", "pasta", GA), it("saldo-geral", "Saldo na Geral", "pasta", L),
     // a parte 7 (r27-saldos-abertura): a Tesouraria Geral lança, o Conselho Fiscal confere, a área acompanha
-    it("saldos-abertura", "Saldos de abertura", "livro", ["geral", "area", "conselho"])
+    it("saldos-abertura", "Saldos de abertura", "livro", ["geral", "area", "conselho"]),
+    // a issue #86 (aprovado por ele em 03/12/2026): os centros de custo dos departamentos e das secretarias; a Geral lança, o Conselho Fiscal vê
+    it("departamentos", "Departamentos e secretarias", "pessoas", ["geral", "conselho"])
   ] },
   { nome: "Planejamento", icone: "alvo", itens: [
     it("resumo-planejamento", "Resumo do planejamento", "grafico"), it("orcamento", "Orçamento", "pasta"), it("campanhas", "Campanhas", "pasta"),
@@ -88,11 +90,13 @@ export type Rota =
   | { readonly tela: "saldo-congregacoes" }
   | { readonly tela: "saldo-geral" }
   | { readonly tela: "saldos-abertura" }
+  | { readonly tela: "departamentos"; /** o livro de um centro (sem: o painel do mês) */ readonly centro?: number }
   | { readonly tela: "obra"; readonly item: ChaveMenu };
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
-const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura"]);
+const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura",
+  "departamentos"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -106,6 +110,7 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "saldo-congregacoes") return { tela: "saldo-congregacoes" };
   if (o.tela === "saldo-geral") return { tela: "saldo-geral" };
   if (o.tela === "saldos-abertura") return { tela: "saldos-abertura" };
+  if (o.tela === "departamentos") return typeof o.centro === "number" && Number.isInteger(o.centro) && o.centro > 0 ? { tela: "departamentos", centro: o.centro } : { tela: "departamentos" };
   if (o.tela === "obra" && typeof o.item === "string" && ITENS.has(o.item) && !CONSTRUIDAS.has(o.item as ChaveMenu)) return { tela: "obra", item: o.item as ChaveMenu };
   return null;
 }
@@ -129,7 +134,7 @@ export function irItem(chave: ChaveMenu): void {
     : chave === "repasses" ? { tela: "repasses" }
     : chave === "repasses-area" ? { tela: "repasses-area" }
     : chave === "saldo-congregacoes" ? { tela: "saldo-congregacoes" } : chave === "saldo-geral" ? { tela: "saldo-geral" }
-    : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : { tela: "obra", item: chave });
+    : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : chave === "departamentos" ? { tela: "departamentos" } : { tela: "obra", item: chave });
 }
 
 /** o que a tela de agora pede à barra do alto: o título no celular ("Lançar") e o passo a mais do caminho, com o voltar (a área que abriu a

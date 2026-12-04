@@ -286,7 +286,10 @@ Cada versão parte da base da anterior (`BASE=...`):
   cargo, o cargo que sobe para a Geral, a junção que traz o cargo, com o e-mail da ficha do cargo travado), e o link de criar a senha (só o hash no
   banco, 24 horas, uso único, o que não gasta ao abrir, o novo que derruba o anterior, o cargo tirado que o cancela, o vencido, sem e-mail a provisória
   do nível de cima, o e-mail que não sai, o cargo que muda sem subir que não mexe em nada, e lixo com a mesma resposta). O e-mail é falso (capturado).
-  Resultado de referência (04/12/2026): **136/136**; cada correção da seção 13 desligada derruba a verificação dela.
+  A seção 15 traz a decisão do Presidente de 04/12: quem tem a permissão do Conselho Fiscal entra com a senha e a chave do aparelho, como a Geral, em
+  qualquer nível (o cargo comum continua só com a senha).
+  Resultado de referência (04/12/2026): **138/138** (137/138 com a regra do Conselho Fiscal desligada); cada correção da seção 13 desligada derruba a
+  verificação dela.
   A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
 - **Juntar fichas antes da importação** (issues #107 e #108, 04/12/2026), mesma base `cenario-500`. O `e2e-107-juntar-guarda.js` monta o próprio
   cenário e prova: o e-mail e o celular que passam da ficha que sai para a que fica (e voltam ao desfazer) com o índice único deles (o equivalente ao da

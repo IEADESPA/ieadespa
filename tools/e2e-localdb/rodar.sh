@@ -363,6 +363,14 @@ case "$1" in
     migrar 410 2
     base salvar cenario-410
     ;;
+  preparar-411)
+    # FASE 10, a Estrutura, F9 (04/12/2026, ramo v10-estrutura-f8): a partir da "cenario-410", a 411 duas vezes (o mapa: o ponto de cada membro e os
+    # pedidos de bairro novo; prova a idempotência); salva "cenario-411" (e2e-411, o mapa e os bairros).
+    cd "$AQUI"
+    base restaurar cenario-410
+    migrar 411 2
+    base salvar cenario-411
+    ;;
   roteiro)
     shift
     cd "$AQUI"

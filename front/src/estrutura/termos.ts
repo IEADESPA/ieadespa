@@ -24,21 +24,22 @@ export function depoisDoAceite(falta: string): string {
   return "assinam o Presidente e o Secretário Geral";
 }
 
-/** o PDF do termo pelo fetch da casca (só os quatro podem: o servidor confere): o arquivo, ou a mensagem de erro para a tela */
-async function lerPdf(termoId: number): Promise<{ readonly blob: Blob; readonly nome: string } | string> {
+/** um PDF pelo fetch da casca (o do termo: só os quatro podem; o exemplo do modelo: só a Geral; o servidor confere): o arquivo, ou a mensagem de erro */
+async function lerPdf(caminho: string, nomePadrao: string): Promise<{ readonly blob: Blob; readonly nome: string } | string> {
   const p = ponte();
   let res: Response;
-  try { res = await p.pedir(`${p.apiBase}/termos-posse/pdf/${termoId}`); } catch { return "Não deu para baixar o PDF agora. Confira a internet e tente de novo."; }
-  if (!res.ok) return res.status === 404 ? "Este PDF não está disponível para você." : "Não deu para baixar o PDF agora. Tente de novo.";
-  // o nome do arquivo vem do servidor ("termo-2027-debora-lima.pdf"); só letras, números e hífens
-  const nome = /filename="([a-z0-9-]+\.pdf)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? `termo-de-posse-${termoId}.pdf`;
+  try { res = await p.pedir(`${p.apiBase}${caminho}`); } catch { return "Não deu para baixar o PDF agora. Confira a internet e tente de novo."; }
+  if (!res.ok) return res.status === 404 || res.status === 403 ? "Este PDF não está disponível para você." : "Não deu para baixar o PDF agora. Tente de novo.";
+  // o nome do arquivo vem do servidor ("termo-2027-debora-lima.pdf", "exemplo-termo-tesoureiro.pdf"); só letras, números e hífens
+  const nome = /filename="([a-z0-9-]+\.pdf)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? nomePadrao;
   return { blob: await res.blob(), nome };
 }
+const lerPdfDoTermo = (termoId: number) => lerPdf(`/termos-posse/pdf/${termoId}`, `termo-de-posse-${termoId}.pdf`);
 
 /** "Imprimir": abre o PDF numa aba nova (a janela abre no clique, antes do pedido, para o navegador não bloquear); lá se imprime */
 export async function imprimirPdf(termoId: number): Promise<string> {
   const janela = window.open("", "_blank");
-  const r = await lerPdf(termoId);
+  const r = await lerPdfDoTermo(termoId);
   if (typeof r === "string") { janela?.close(); return r; }
   const url = URL.createObjectURL(r.blob);
   if (janela) janela.location.href = url;
@@ -48,8 +49,17 @@ export async function imprimirPdf(termoId: number): Promise<string> {
 }
 
 /** baixa o PDF do termo. Devolve "" ou a mensagem de erro para a tela. */
-export async function baixarPdf(termoId: number): Promise<string> {
-  const r = await lerPdf(termoId);
+export function baixarPdf(termoId: number): Promise<string> {
+  return salvarPdf(lerPdfDoTermo(termoId));
+}
+
+/** "Ver como fica no PDF" (r34-modelos): baixa o termo de EXEMPLO do modelo, com o texto de hoje. Devolve "" ou a mensagem de erro. */
+export function baixarExemplo(chave: string): Promise<string> {
+  return salvarPdf(lerPdf(`/termos-posse/modelos/${encodeURIComponent(chave)}`, "exemplo-do-termo.pdf"));
+}
+
+async function salvarPdf(pedido: ReturnType<typeof lerPdf>): Promise<string> {
+  const r = await pedido;
   if (typeof r === "string") return r;
   const nome = r.nome;
   const url = URL.createObjectURL(r.blob);

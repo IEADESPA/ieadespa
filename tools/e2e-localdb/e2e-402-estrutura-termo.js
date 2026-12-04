@@ -276,6 +276,16 @@ async function principal() {
   r = await T(TOKENS.pin(M.comum), "GET", "meu", tComum);
   ok(r.body.termo.parte1[1][1].endsWith(NOVO), "o termo ainda pendente usa o modelo novo");
   ok(!(await escalar("SELECT Texto FROM EstruturaTermos WHERE TermoId = @id", { id: tSueli })).includes(NOVO), "o termo já aceito fica como foi aceito");
+  // "Ver como fica no PDF": o termo de exemplo do modelo, com o texto de hoje, só para a Geral
+  ok(/^\d{4}-\d{2}-\d{2}$/.test((await T(TOKENS.geral, "GET", "modelos")).body.hoje), "a lista dos modelos traz o dia de hoje");
+  ok((await T(TOKENS.local, "GET", "modelos", "TESOUREIRO")).status === 403, "o local não baixa o exemplo do modelo (403)");
+  ok((await T(TOKENS.geral, "GET", "modelos", "NAOEXISTE")).status === 404, "o modelo que não existe: 404");
+  ok((await T(TOKENS.geral, "GET", "modelos", "teso'; --")).status === 400, "a chave lixo: 400, sem ir ao banco");
+  const trilhaAntes = await escalar("SELECT COUNT(*) FROM AuditLog WHERE Acao = N'PDF_BAIXADO'");
+  r = await T(TOKENS.geral, "GET", "modelos", "TESOUREIRO");
+  ok(r.status === 200 && Buffer.isBuffer(r.body) && r.body.subarray(0, 5).toString() === "%PDF-" && /exemplo-termo-tesoureiro\.pdf/.test(r.headers["Content-Disposition"]),
+    "a Geral baixa o PDF de exemplo do tesoureiro", r.status);
+  ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE Acao = N'PDF_BAIXADO'")) === trilhaAntes, "o exemplo não é o termo de ninguém: não entra na trilha dos PDFs");
 
   console.log("== a página pública do QR ==");
   const cod = (id) => escalar("SELECT Codigo FROM EstruturaTermos WHERE TermoId = @id", { id });

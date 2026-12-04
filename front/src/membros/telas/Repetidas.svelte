@@ -1,5 +1,6 @@
 <!-- 11. FICHAS REPETIDAS: as duplas que parecem a mesma pessoa (mesmo nome e nascimento, ou marcadas), só as que estão inteiras no escopo de quem vê.
-     "Comparar" abre a tela de juntar (só o que é diferente, campo a campo). -->
+     "Comparar" abre a tela de juntar (só o que é diferente, campo a campo). Embaixo (04/12/2026), o que só existia no servidor: os números a conferir
+     (a importação abre um em cada pessoa que recebe número novo), as junções feitas (desfazer, só a Geral) e marcar duas fichas como repetidas. -->
 <script lang="ts">
   import { pedir } from "../../comum/api";
   import { dataBr } from "../../comum/formato";
@@ -10,6 +11,9 @@
   import Estado from "../../comum/Estado.svelte";
   import { ir, escopo, textoEscopo } from "../estado.svelte";
   import { ponte } from "../../comum/ponte";
+  import NumerosAConferir from "../partes/NumerosAConferir.svelte";
+  import JuncoesFeitas from "../partes/JuncoesFeitas.svelte";
+  import MarcarRepetidas from "../partes/MarcarRepetidas.svelte";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -47,6 +51,9 @@
     </ul>
   {/if}
   <Aviso tom="info">Fica sempre a matrícula mais antiga; o número que sobra vai para o próximo cadastro novo. {ponte().sessao().geral ? "Fichas de áreas diferentes, só a Secretaria Geral junta." : "Fichas de áreas diferentes vão para a Secretaria Geral."}</Aviso>
+  <NumerosAConferir {celular} />
+  <JuncoesFeitas {celular} ondesfeita={carregar} />
+  <MarcarRepetidas {celular} onmarcada={carregar} />
 </div>
 
 <style>

@@ -1,6 +1,7 @@
 -- ============================================================
 -- Migração 212 — FASE 10, Financeiro (módulo 2), issue #86: OS CENTROS DE CUSTO DOS DEPARTAMENTOS E DAS SECRETARIAS (aprovado por ele em
--- 03/12/2026; o plano em C:/tmp/ieadespa-financeiro/PLANO-CENTROS-DE-CUSTO.md, as telas do r21-tesouro, do r27 e do r21-caixa).
+-- 03/12/2026, com o escopo reduzido registrado em docs/gestao/MUDANCAS.md; as telas do r21-tesouro, do r27 e do r21-caixa; a migração e o plano de
+-- volta em docs/plano/financeiro-construcao.md, seção 2).
 --
 -- O dinheiro está todo nas contas da Geral. A Tesouraria Geral lança, na conta geral, as entradas e as saídas de cada departamento e secretaria, e
 -- o livro do centro (FinMovimentosCentro, migração 200) separa quanto é de cada um. Fora do 60/40. Em janeiro, só os centros GERAIS; os das
@@ -8,8 +9,8 @@
 --
 -- 1. FinCentrosCusto.DepartamentoId: o centro de um departamento ou de uma secretaria aponta para o catálogo (Departamentos). Nascem sozinhos os
 --    gerais: um por departamento (Tipo DEPARTAMENTO no catálogo) e um por secretaria (SECRETARIA_ADJUNTA), sem congregação e sem área, com o código
---    DEP_<id>. O deploy roda esta migração de novo e ela completa a secretaria que surgir (como a congregação, na 200). O nome que a tela mostra é o
---    do catálogo, lido na hora.
+--    DEP_<id>. O deploy roda esta migração de novo e ela completa a secretaria que surgir (como a congregação, na 200). O nome, o tipo e se está
+--    aberto vêm do catálogo, lidos na hora (o que a 212 grava no centro é só a semente).
 -- 2. FinMovimentosCentro: a ENTRADA (a oferta dos cultos deles, as mensalidades de quem apoia ou outra entrada: a Categoria) e a SAÍDA com o
 --    comprovante (a foto da nota ou do recibo, no container privado dos documentos, com o nome começando por "ccm-") e o que foi pago. O estorno
 --    continua o da 200 (o movimento contrário, com o motivo, uma vez só).
@@ -17,6 +18,50 @@
 --    Conselho Fiscal confere o grupo numa conferência só. O GrupoId é o SaldoAberturaId do primeiro do grupo (o primeiro aponta para si mesmo).
 --
 -- Idempotente: cada coluna, restrição e índice só nasce se faltar; os centros só são semeados se faltarem (nunca regrava um nome).
+--
+-- PLANO DE VOLTA (o portão da #86, I2; vai também no pull request da produção, junto da cópia do banco tirada antes do deploy):
+-- A. A volta só do código (o caminho normal, se a tela ou a regra der defeito): reverter a mescla na main por pull request (git revert -m 1).
+--    A 212 FICA no banco: ela só acrescenta (colunas que aceitam vazio, CHECKs que o código de antes cumpre e 8 centros que o código de antes não
+--    mostra no painel nem soma no r26). O que foi lançado fica guardado e volta a aparecer quando o código voltar. Enquanto o código de antes roda:
+--    (1) o r26 deixa de contar o dinheiro dos departamentos na conta geral (o 1º número fica menor que o banco nesse valor); (2) um grupo de saldo
+--    de abertura que esteja esperando o Conselho Fiscal aparece em cartões separados, um por centro, e cada um vale sozinho: antes de voltar, o
+--    Conselho confere ou devolve o grupo (a consulta "esperando" abaixo tem de dar 0); (3) excluir no catálogo um departamento ou secretaria que
+--    tem centro dá erro (a chave do centro): não excluir nesse tempo.
+-- B. A volta do banco (só se a própria 212 der defeito no banco): PRIMEIRO a volta do código (A), senão o deploy seguinte roda a 212 de novo;
+--    depois o script abaixo, uma vez, no banco. Ele só anda se nada foi lançado com a 212 (nenhuma entrada, saída, abertura ou grupo dos
+--    departamentos); se já houver, ele para sem mexer em nada (erro 50212), e a escolha é ficar com a 212 (A) ou restaurar a cópia do banco
+--    tirada antes do deploy e lançar de novo o que entrou depois dela.
+-- Provado no LocalDB (04/12/2026): depois do script, o esquema é igual ao da 211 e a 212 roda de novo por cima sem erro; com lançamento dos
+-- departamentos, o script para (50212) sem mexer em nada; o código de antes da #86 roda sobre o banco com a 212 (o e2e-209 dele, 112/112) e, com o
+-- que ela lançou, deixa os departamentos fora do painel da Geral e do r26 e mostra o grupo esperando em 8 cartões no Conselho Fiscal.
+--
+-- A consulta "esperando" (a volta A): SELECT COUNT(*) FROM dbo.FinSaldosAbertura WHERE GrupoId IS NOT NULL AND Situacao = N'CONSELHO';
+/* VOLTA-212 (a volta B; copiar daqui até o fim do bloco e rodar num lote só)
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF EXISTS (SELECT 1 FROM dbo.FinMovimentosCentro WHERE Tipo IN ('ENTRADA', 'SAIDA') OR Categoria IS NOT NULL OR ComprovanteNome IS NOT NULL)
+   OR EXISTS (SELECT 1 FROM dbo.FinSaldosAbertura WHERE GrupoId IS NOT NULL)
+   OR EXISTS (SELECT 1 FROM dbo.FinMovimentosCentro m JOIN dbo.FinCentrosCusto c ON c.CentroCustoId = m.CentroCustoId WHERE c.DepartamentoId IS NOT NULL)
+   OR EXISTS (SELECT 1 FROM dbo.FinSaldosAbertura s JOIN dbo.FinCentrosCusto c ON c.CentroCustoId = s.CentroCustoId WHERE c.DepartamentoId IS NOT NULL)
+    THROW 50212, N'A volta da 212 parou sem mexer em nada: já há lançamento dos departamentos. Fique com a 212 (a volta A) ou restaure a cópia do banco.', 1;
+-- 3. o grupo do saldo de abertura
+DROP INDEX IX_FinSaldosAbertura_Grupo ON dbo.FinSaldosAbertura;
+ALTER TABLE dbo.FinSaldosAbertura DROP CONSTRAINT FK_FinSaldosAbertura_Grupo;
+ALTER TABLE dbo.FinSaldosAbertura DROP COLUMN GrupoId;
+-- 2. a entrada e a saída (o tipo volta ao CHECK da 200)
+ALTER TABLE dbo.FinMovimentosCentro DROP CONSTRAINT CK_FinMovimentosCentro_Comprovante, CK_FinMovimentosCentro_Saida, CK_FinMovimentosCentro_Entrada,
+    CK_FinMovimentosCentro_Tipo;
+ALTER TABLE dbo.FinMovimentosCentro DROP COLUMN Categoria, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo;
+ALTER TABLE dbo.FinMovimentosCentro WITH CHECK ADD CONSTRAINT CK_FinMovimentosCentro_Tipo
+    CHECK (Tipo IS NOT NULL AND Tipo IN ('ABERTURA', 'ESTORNO', 'RATEIO', 'REPASSE', 'SAIDA'));
+-- 1. os centros dos departamentos e das secretarias (sem lançamento, conferido acima)
+DELETE FROM dbo.FinCentrosCusto WHERE DepartamentoId IS NOT NULL;
+DROP INDEX UX_FinCentrosCusto_DepartamentoGeral ON dbo.FinCentrosCusto;
+DROP INDEX IX_FinCentrosCusto_Departamento ON dbo.FinCentrosCusto;
+ALTER TABLE dbo.FinCentrosCusto DROP CONSTRAINT CK_FinCentrosCusto_Departamento, CK_FinCentrosCusto_Lugar, FK_FinCentrosCusto_Departamento;
+ALTER TABLE dbo.FinCentrosCusto DROP COLUMN DepartamentoId;
+COMMIT TRANSACTION;
+VOLTA-212 */
 -- ============================================================
 
 -- ---- 1. o centro do departamento ----

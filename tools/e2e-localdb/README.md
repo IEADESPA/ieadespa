@@ -283,8 +283,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   quem marcou e quem desfez, no escopo de cada nível, a saída da r30 (as congregações ativas com a área, a liderança da escolhida, o rastreio
   do bloco que nunca saiu e a linha do livro com a primeira folha do bloco), a devolução da r30 (quem trouxe, a primeira em branco que já
   tem destino, as usadas da entrega na linha do livro e as inexistentes da entrega no rastreio) e a 203 rodada de novo sobre dados). Os roteiros seguintes (`e2e-204` a `e2e-209` e o `e2e-207b`, os meses do lançamento e do repasse) dizem no alto o que cobrem; rode cada um numa chamada própria do `roteiro`, que restaura a base uma vez só por chamada.
-- **O login novo** (issue #120, 03/12/2026; migrações 500 a 503), base `cenario-500` (`bash rodar.sh preparar-500`: a `cenario-189` com a 300, a 301 e a
-  302, e da 500 à 503 aplicadas duas vezes). O `e2e-500-login.js` monta o próprio cenário e prova: o PIN antigo e a senha antiga do cargo (a boa vira a
+- **O login novo** (issue #120, 03/12/2026; migrações 500 a 504), base `cenario-500` (`bash rodar.sh preparar-500`: a `cenario-189` com a 300, a 301 e a
+  302, e da 500 à 504 aplicadas duas vezes). O `e2e-500-login.js` monta o próprio cenário e prova: o PIN antigo e a senha antiga do cargo (a boa vira a
   própria; a fraca e o PIN só abrem "crie a sua senha"), a mesma resposta para quem não tem credencial, o aparelho lembrado (o cookie, os 30 dias, o
   segredo novo a cada uso, o anterior por 1 minuto, o cookie copiado que derruba a sessão, quem sai do rol), sair, encerrar e trocar a senha esquecendo o
   aparelho (até o lembrado de dias atrás), o bloqueio e a senha provisória da secretaria (o escopo), o "esqueci" que nunca abre sessão, a Geral (a etapa
@@ -292,6 +292,10 @@ Cada versão parte da base da anterior (`BASE=...`):
   A seção 12 traz os ajustes do portão (03/12): o PIN não abre cargo, o 1º cargo derruba as sessões, o aparelho lembrado sem a chave não abre a Geral,
   a chave só se cadastra com a confirmação recente, a provisória do nível de cima (e o aviso ao Presidente), a Geral que não se delega, a junção de
   fichas e a origem do aplicativo no renovar e no sair. O renovar e o sair do roteiro vão com a origem do aplicativo.
+  A seção 13 traz a reconferência (03/12): o e-mail e o celular de quem tem cargo só pela própria pessoa ou pelo nível de cima (com o aviso na Geral, que
+  vai ao 1º vice quando o alvo é o Presidente), a junção de quem tem cargo pelo nível de cima (a senha e as sessões da ficha que fica caem quando o cargo
+  vem da que sai; a senha e o PIN da que sai nunca passam), três abas no mesmo minuto sem "cookie copiado" e a 504 cancelando as delegações da Geral.
+  Resultado de referência (04/12/2026): **111/111**; cada correção da seção 13 desligada derruba a verificação dela.
   A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.

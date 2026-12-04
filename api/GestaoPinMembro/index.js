@@ -15,24 +15,15 @@ const senhas = require("../shared/senhaPessoa");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("../shared/auditoria");
 const { emTransacao } = require("../shared/transacaoCurta");
 const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
+const { avisarAtoNaGeral, agora } = require("../shared/avisoCargoDaGeral");
 
 const REGRA_AVISO_GERAL = "SENHA_PROVISORIA_NA_GERAL";      // migração 503 (sino só)
-async function avisarPresidente(pool, { alvo, por, log }) {
-  try {
-    const presidente = await require("../shared/criseSegurancaDb").presidenteAtual(pool);
-    if (!presidente) { log.error("[SENHA PROVISÓRIA] cargo da Geral: não há Presidente vigente para avisar (a trilha registra a geração)."); return; }
-    // a referência é a linha da trilha desta geração: cada geração é um aviso (a mesma pessoa pode precisar de outra provisória depois)
-    const trilha = (await pool.request().input("m", sql.Int, alvo.MembroId).query(`SELECT TOP 1 AuditId FROM AuditLog
-      WHERE Tabela = N'SenhasPessoa' AND RegistroId = @m AND Acao = N'SENHA_PROVISORIA_GERADA' ORDER BY AuditId DESC`)).recordset[0];
-    const quando = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
-    await require("../shared/notificacoes").criarNotificacao(pool, {
-      regraChave: REGRA_AVISO_GERAL, destinatarioMembroId: presidente.membroId, categoria: "ADMINISTRACAO",
-      titulo: "Senha provisória de um cargo da Geral",
-      mensagem: `${por.nome || "A Secretaria Geral"} (matrícula ${por.membroId}) gerou uma senha provisória para ${alvo.Nome} (matrícula ${alvo.MembroId}), que tem cargo da Geral, em ${quando}. Se não foi combinado com você, procure a Secretaria Geral.`,
-      referenciaTabela: trilha ? "AuditLog" : "MembroReferencia", referenciaId: trilha ? trilha.AuditId : alvo.MembroId
-    });
-  } catch (e) { log.error("[SENHA PROVISÓRIA] o aviso ao Presidente não saiu:", e && e.message); }
-}
+// O aviso ao Presidente (ou ao 1º vice, quando o alvo é o Presidente ou não há Presidente: shared/avisoCargoDaGeral.js). A referência é a linha da trilha
+// desta geração: cada geração é um aviso (a mesma pessoa pode precisar de outra provisória depois).
+const avisarPresidente = (pool, { alvo, por, log }) => avisarAtoNaGeral(pool, {
+  regraChave: REGRA_AVISO_GERAL, alvoMembroId: alvo.MembroId, log, titulo: "Senha provisória de um cargo da Geral",
+  trilha: { tabela: "SenhasPessoa", registroId: alvo.MembroId, acao: "SENHA_PROVISORIA_GERADA" },
+  mensagem: `${por.nome || "A Secretaria Geral"} (matrícula ${por.membroId}) gerou uma senha provisória para ${alvo.Nome} (matrícula ${alvo.MembroId}), que tem cargo da Geral, em ${agora()}. Se não foi combinado, procure a Secretaria Geral.` });
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "pessoas");

@@ -59,7 +59,9 @@ async function abrirNavegador() {
       await page.waitForSelector("#matriculaPainel", { visible: true, timeout: 30000 });
       await page.$eval("#matriculaPainel", (el) => { el.value = ""; });
       await page.type("#matriculaPainel", String(MATRICULA)); await page.type("#senhaPainel", SENHA); await page.keyboard.press("Enter");
-      await page.waitForFunction(() => sessionStorage.getItem("authToken") || document.querySelector("#cxSegundoFator").style.display === "block" || document.querySelector("#resultadoLogin").textContent.trim(), { timeout: 60000 }).catch(() => {});
+      // espera a resposta: a sessão, a etapa da chave ou uma mensagem que NÃO seja o "Entrando…" da espera (na homologação a entrada leva alguns segundos)
+      await page.waitForFunction(() => { const m = document.querySelector("#resultadoLogin").textContent.trim();
+        return sessionStorage.getItem("authToken") || document.querySelector("#cxSegundoFator").style.display === "block" || (m && !/^Entrando/.test(m)); }, { timeout: 60000 }).catch(() => {});
       await dormir(3000);   // a chave (automática) e a abertura do painel
       return estado();
     };

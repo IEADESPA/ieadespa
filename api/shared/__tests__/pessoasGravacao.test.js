@@ -63,7 +63,7 @@ function regrasDaFicha(ficha) {
     [/FROM CargosMinisteriais WHERE Sigla/, (e) => ({ recordset: [{ Sigla: String(e.sigla).replace(/ +$/, "").toUpperCase(), x: 1 }] })],
     [/FROM SituacoesMembro WHERE Sigla/, (e) => { const s = String(e.sigla).replace(/ +$/, "").toUpperCase(); return { recordset: CATALOGO_SITUACAO.includes(s) ? [{ Sigla: s, x: 1 }] : [] }; }],
     [/sp_getapplock/, { recordset: [{ resultado: 0 }] }],
-    [/SELECT l\.EscopoTipo, l\.EscopoId FROM Lideranca l/, () => ({ recordset: mockCargo ? [{ EscopoTipo: mockCargo.tipo, EscopoId: mockCargo.id }] : [] })],
+    [/SELECT l\.EscopoTipo, l\.EscopoId[\s\S]*?FROM Lideranca l/, () => ({ recordset: mockCargo ? [{ EscopoTipo: mockCargo.tipo, EscopoId: mockCargo.id }] : [] })],
     [/SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id/, { recordset: [{ Nome: "Central" }] }],
     [/SELECT Nome FROM Congregacoes WHERE AreaId = @id/, { recordset: [{ Nome: "Central" }, { Nome: "Vila Nova" }] }],
     [/EmProcessoDeCargo/, () => ({ recordset: ficha ? [ficha] : [] })],
@@ -241,7 +241,7 @@ describe("tirar do rol ativo quem tem cargo de liderança", () => {
       [/AS CongregacaoNome, e\.Nome AS ExtensaoNome FROM MembroReferencia m/, { recordset: existe ? [{ CongregacaoNome: "Central", ExtensaoNome: null }] : [] }],
       [/UPDATE MembroReferencia SET Status = 'DESLIGADO'/, { recordset: [{ MembroId: 5 }], rowsAffected: [1] }],
       [/sp_getapplock/, { recordset: [{ resultado: 0 }] }],
-      [/SELECT l\.EscopoTipo, l\.EscopoId FROM Lideranca l/, () => ({ recordset: [{ EscopoTipo: mockCargo.tipo, EscopoId: mockCargo.id }] })],
+      [/SELECT l\.EscopoTipo, l\.EscopoId[\s\S]*?FROM Lideranca l/, () => ({ recordset: [{ EscopoTipo: mockCargo.tipo, EscopoId: mockCargo.id }] })],
       [/SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id/, { recordset: [{ Nome: "Central" }] }],
       [/SELECT Nome FROM Congregacoes WHERE AreaId = @id/, { recordset: [{ Nome: "Central" }, { Nome: "Vila Nova" }] }]
     ];
@@ -473,7 +473,8 @@ describe("tirar do rol ativo quem tem cargo de liderança", () => {
 
   test("quem tem cargo e continua ATIVO: a congregação salva a ficha sem a conferência", async () => {
     mockRegras.unshift(situacao(1));
-    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone: "91900000001" }) });
+    // (sem trocar o celular: o contato de quem tem cargo é do nível de cima desde 03/12/2026 — "o e-mail de quem tem cargo de liderança", abaixo)
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ estadoCivil: "CASADO" }) });
     expect(r.status).toBe(200);
     expect(consultouSituacao()).toBe(false);
   });
@@ -684,7 +685,7 @@ describe("a saída do rol de quem está em licença por candidatura fecha a lice
       [/UPDATE MembroReferencia SET Status = 'DESLIGADO'/, { recordset: [{ MembroId: 5, StatusAnterior: statusAnterior }], rowsAffected: [1] }],
       [/UPDATE LicencasCandidatura/, { recordset: [], rowsAffected: [1] }],
       [/sp_getapplock/, { recordset: [{ resultado: 0 }] }],
-      [/SELECT l\.EscopoTipo, l\.EscopoId FROM Lideranca l/, { recordset: [] }]
+      [/SELECT l\.EscopoTipo, l\.EscopoId[\s\S]*?FROM Lideranca l/, { recordset: [] }]
     ];
   };
 
@@ -723,15 +724,33 @@ describe("o e-mail de quem tem cargo de liderança", () => {
       expect(gravacoes()).toHaveLength(0);
     });
 
-  test("cargo local: a secretaria local troca o e-mail com a confirmação recente; sem ela, 428 e nada é gravado", async () => {
+  // Decisão do responsável (03/12/2026, na reconferência do login): o e-mail e o celular de quem tem cargo, só a própria pessoa ou a secretaria do NÍVEL DE
+  // CIMA (a régua da senha provisória). Antes (25/11) a secretaria do mesmo nível trocava.
+  test("cargo local: a secretaria local NÃO troca o e-mail nem o celular (403); a da área troca com a confirmação recente (sem ela, 428)", async () => {
     mockCargo = { tipo: "CONGREGACAO", id: 1 };
     comEmail();
-    const semFator = await chamar("POST", { token: localSemFator(), corpo: corpoFicha({ email: "nova@exemplo.org" }) });
-    expect(semFator.status).toBe(428);
-    expect(gravacoes()).toHaveLength(0);
     const r = await chamar("POST", { token: local(), corpo: corpoFicha({ email: "nova@exemplo.org" }) });
+    expect(r.status).toBe(403);
+    expect(r.body.mensagem).toMatch(/nível de cima/);
+    comEmail({ EmailAnterior: null, TelefoneAnterior: "(91) 98888-1111" });
+    const tel = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone: "(91) 97777-2222" }) });
+    expect(tel.status).toBe(403);
+    const mesmoNumero = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone: "91 98888 1111" }) });
+    expect(mesmoNumero.body.sucesso).toBe(true);
+    expect(gravacoes()).toHaveLength(1);
+    comEmail();
+    const area = (extra = {}) => sessao(78, { nivel: "AREA", escopoCongregacoes: ["Central", "Vila Nova"], ...extra });
+    const semFator = await chamar("POST", { token: area({ fator: { via: "NENHUM", em: Date.now() } }), corpo: corpoFicha({ email: "nova@exemplo.org" }) });
+    expect(semFator.status).toBe(428);
+    const r2 = await chamar("POST", { token: area(), corpo: corpoFicha({ email: "nova@exemplo.org" }) });
+    expect(r2.body.sucesso).toBe(true);
+    expect(gravacoes().at(-1).entradas.email).toBe("nova@exemplo.org");
+  });
+  test("cargo local: a própria pessoa troca o próprio e-mail pelo cadastro (com a confirmação recente)", async () => {
+    mockCargo = { tipo: "CONGREGACAO", id: 1 };
+    comEmail();
+    const r = await chamar("POST", { token: sessao(5, { nivel: "CONGREGACAO", escopoCongregacoes: ["Central"] }), corpo: corpoFicha({ email: "nova@exemplo.org" }) });
     expect(r.body.sucesso).toBe(true);
-    expect(gravacoes()[0].entradas.email).toBe("nova@exemplo.org");
   });
 
   test("cargo geral: a Geral troca, com a confirmação recente", async () => {

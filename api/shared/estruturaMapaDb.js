@@ -328,4 +328,5 @@ async function pontoDoMembro(pool, visao, membroId) {
   };
 }
 
-module.exports = { mapaDaCongregacao, porPonto, contagem, bairrosDaGeral, pedirBairro, responderPedido, passarEscritos, bairroNovo, mudarBairro, paraEscolher, pontoDoMembro, CIDADE, UF };
+module.exports = { mapaDaCongregacao, porPonto, contagem, bairrosDaGeral, pedirBairro, responderPedido, passarEscritos, bairroNovo, mudarBairro, paraEscolher, pontoDoMembro, CIDADE, UF,
+  naTransacao, recusa, NAO_ACHOU };

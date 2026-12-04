@@ -16,6 +16,10 @@ const { ehGeral, noEscopoDaPessoa, condicaoSqlEscopoCongregacao } = require("./e
 const { secretariaLocalDe, cobreCongregacaoInteira } = require("./transferencias");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { conferirDatasDaFicha } = require("./fichaEntrada");
+const dadosUnicos = require("./dadosUnicos");
+const dadosUnicosDb = require("./dadosUnicosDb");
+// #124: a pendência de cada campo que não repete
+const PEND_REPETIDO = { nome: "NOME_REPETIDO", email: "EMAIL_REPETIDO", telefone: "TELEFONE_REPETIDO" };
 
 const erroNumero = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const violouUnico = (e, indice) => [2601, 2627].includes(erroNumero(e)) && (!indice || new RegExp(indice).test(String(e && e.message)));
@@ -188,6 +192,14 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
         if (o) { situacao = "CORRECAO"; preRep = Number(o.PreCadastroId); pend.push("CPF_EM_OUTRO_PRECADASTRO"); }
       }
     }
+    // #124 (04/12/2026, "tudo trava"): o nome completo, o e-mail e o celular de outra ficha (comparados como a migração 190) também mandam para CORREÇÃO, com a
+    // ficha mais antiga que os tem (a do CPF vem primeiro). "Não é a mesma pessoa" não libera o nome igual: o nome completo não repete.
+    const repetidos = await dadosUnicosDb.procurar(rq, { nome: dados.nome, email: dados.email, telefone: dados.telefone });
+    for (const [campo, f] of repetidos) {
+      pend.push(PEND_REPETIDO[campo]);
+      if (membroRep == null && preRep == null) { membroRep = f.membroId; congregacaoDaFichaRep = f.congregacaoId; }
+    }
+    if (repetidos.size) situacao = "CORRECAO";
     if (situacao !== "CORRECAO" && dados.nome && dados.dataNascimento && !repeticaoConferida) {
       const candidatos = (await rq().input("n", sql.Date, dados.dataNascimento).query("SELECT MembroId, Nome FROM MembroReferencia WHERE DataNascimento = @n")).recordset;
       if (candidatos.some((c) => regras.nomesParecidos(c.Nome, dados.nome))) pend.push("POSSIVEL_REPETICAO");
@@ -239,6 +251,15 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
           await gravarEstado("CORRECAO", ["CPF_REPETIDO"], mr, null);
           await avisarGeralSeFora(mr, f.CongregacaoId == null ? null : Number(f.CongregacaoId));
           return { sucesso: true, situacao: "CORRECAO", pendencias: ["CPF_REPETIDO"] };
+        }
+        const campoRep = dadosUnicos.campoRepetidoDoErro(e);
+        if (campoRep === "email" || campoRep === "telefone") {
+          // #124: outro cadastro gravou o mesmo e-mail (ou celular) no meio: vai para CORREÇÃO com a ficha que acabou de nascer
+          const f = (await dadosUnicosDb.procurar(rq, { [campoRep]: dados[campoRep] })).get(campoRep);
+          if (!f) throw e;
+          await gravarEstado("CORRECAO", [PEND_REPETIDO[campoRep]], f.membroId, null);
+          await avisarGeralSeFora(f.membroId, f.congregacaoId);
+          return { sucesso: true, situacao: "CORRECAO", pendencias: [PEND_REPETIDO[campoRep]] };
         }
         if (!matriculaNova.ehMatriculaRepetida(e)) throw e;   // a matrícula foi tomada por outro cadastro no mesmo instante: pede o próximo número
       }
@@ -404,8 +425,9 @@ async function meus(pool, membroId) {
 // cpf (texto, pode vir mascarado/incompleto), nome, dataNascimento, congregacaoId (onde a pessoa vai ser cadastrada), excluirMembroId (a ficha em edição).
 // CPF que já existe NÃO deixa concluir: no escopo de quem cadastra, devolve a ficha (para ir até ela); FORA do escopo, devolve só que já tem cadastro e REGISTRA o caso
 // para a Secretaria Geral — sem nome, congregação ou matrícula da outra ficha. Nome + nascimento parecidos: só aviso, e só das fichas que quem cadastra alcança.
-async function conferir(pool, visao, { cpf, nome, dataNascimento, congregacaoId = null, excluirMembroId = null, soCpf = false }) {
-  const saida = { cpf: { situacao: "SEM_CPF" }, parecidos: [], bloqueia: false };
+// #124 (04/12/2026): também o nome completo, o e-mail e o celular de outra ficha (shared/dadosUnicosDb.js, a mesma régua): `repetidos` e bloqueia.
+async function conferir(pool, visao, { cpf, nome, dataNascimento, congregacaoId = null, excluirMembroId = null, soCpf = false, email = null, telefone = null }) {
+  const saida = { cpf: { situacao: "SEM_CPF" }, parecidos: [], repetidos: [], bloqueia: false };
   // só a data que a ficha aceitaria (um dia que existe, de 1900 em diante, não no futuro) vai ao banco; outra qualquer fica de fora (as rotas já recusam antes)
   const nascimento = dataNascimento && !conferirDatasDaFicha({ dataNascimento }, hojeBrasilia()) ? dataNascimento : null;
   const c = ficha.lerCpf(cpf);
@@ -428,6 +450,13 @@ async function conferir(pool, visao, { cpf, nome, dataNascimento, congregacaoId 
         saida.bloqueia = true;
       }
     }
+  }
+  if (!soCpf) {
+    const nomeCompleto = typeof nome === "string" && nome.trim().length >= 2 ? nome : null;
+    const u = await dadosUnicosDb.conferir(pool, visao, { nome: nomeCompleto, email: typeof email === "string" ? email : null, telefone: typeof telefone === "string" ? telefone : null },
+      { excluirMembroId, congregacaoId, nomeInformado: nomeCompleto, nascimento });
+    saida.repetidos = u.repetidos;
+    if (u.bloqueia) saida.bloqueia = true;
   }
   if (!soCpf && typeof nome === "string" && nome.trim().length >= 2 && nascimento) {
     const r = await pool.request().input("n", sql.Date, nascimento).input("ex", sql.Int, excluirMembroId).query(`

@@ -35,7 +35,11 @@ const PENDENCIAS = {
   MENOR_DE_IDADE: { rotulo: "Menor de 18 anos: confirmar o consentimento do responsável", quem: "a secretaria local" },
   POSSIVEL_REPETICAO: { rotulo: "Nome e nascimento parecidos com uma ficha que já existe: conferir se é a mesma pessoa", quem: "a secretaria local" },
   CPF_REPETIDO: { rotulo: "Este CPF já está numa ficha: corrigir junto com o cadastro mais antigo", quem: "a secretaria local ou a Secretaria Geral" },
-  CPF_EM_OUTRO_PRECADASTRO: { rotulo: "Este CPF já está noutro pré-cadastro aberto: corrigir junto com o mais antigo", quem: "a secretaria local ou a Secretaria Geral" }
+  CPF_EM_OUTRO_PRECADASTRO: { rotulo: "Este CPF já está noutro pré-cadastro aberto: corrigir junto com o mais antigo", quem: "a secretaria local ou a Secretaria Geral" },
+  // #124 (04/12/2026, "tudo trava"): o nome completo, o e-mail e o celular não repetem entre as fichas
+  NOME_REPETIDO: { rotulo: "Este nome completo já é de uma ficha: se for a mesma pessoa, use a ficha que já existe; se não, corrija o nome", quem: "a secretaria local ou a Secretaria Geral" },
+  EMAIL_REPETIDO: { rotulo: "Este e-mail já está numa ficha: corrija o e-mail (ou, se for a mesma pessoa, use a ficha que já existe)", quem: "a secretaria local ou a Secretaria Geral" },
+  TELEFONE_REPETIDO: { rotulo: "Este celular já está numa ficha: corrija o celular (ou, se for a mesma pessoa, use a ficha que já existe)", quem: "a secretaria local ou a Secretaria Geral" }
 };
 
 const MSG = {

@@ -47,6 +47,10 @@ function nomeParaBanco(v) {
   return s || null;
 }
 
+// O mesmo valor escrito de outro jeito (caixa e espaços no e-mail; pontuação no celular e no CPF; acento, caixa e espaços no nome) não é mudança.
+const CHAVE = { nome: chaveNome, email: chaveEmail, telefone: chaveTelefone, cpf: chaveTelefone };
+const mesmoValor = (campo, a, b) => CHAVE[campo](a) === CHAVE[campo](b);
+
 // O erro do banco é a recusa de um destes índices únicos? Devolve o campo ("email" | "telefone" | "cpf") ou null. A mensagem do erro traz o VALOR repetido:
 // nunca vai para a resposta nem para o log.
 function campoRepetidoDoErro(e) {
@@ -79,5 +83,5 @@ function mensagemParaOMembro(campo) {
   return `${CAMPOS[campo].este} já está em outro cadastro e não pode repetir. Use outro, ou procure a secretaria da sua congregação (pode ser uma ficha sua em dobro).`;
 }
 
-module.exports = { CAMPOS, chaveEmail, chaveTelefone, chaveNome, nomeParaBanco, campoRepetidoDoErro, tipoDoCaso, mensagemNoEscopo, mensagemForaDoEscopo,
+module.exports = { CAMPOS, chaveEmail, chaveTelefone, chaveNome, nomeParaBanco, mesmoValor, campoRepetidoDoErro, tipoDoCaso, mensagemNoEscopo, mensagemForaDoEscopo,
   mensagemParaOMembro };

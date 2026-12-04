@@ -61,6 +61,8 @@ export interface FichaCongregacao {
   readonly diretoria: Diretoria;
   readonly pontos: readonly PontoDeCulto[];
   readonly pessoas: { readonly membros: number; readonly emComunhao: number; readonly congregados: number; readonly criancas: number };
+  /** as linhas do cartão "Cultos" (F2: da agenda da Estrutura; vazio sem agenda mandada) */
+  readonly cultos: readonly { readonly dia: number; readonly hora: string; readonly nome: string }[];
 }
 
 export interface CongregacaoDaArea {

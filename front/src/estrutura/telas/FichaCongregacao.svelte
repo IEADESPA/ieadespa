@@ -11,6 +11,8 @@
   import EmConstrucao from "../../comum/EmConstrucao.svelte";
   import Chip from "../../comum/Chip.svelte";
   import CartaoDiretoria from "../partes/CartaoDiretoria.svelte";
+  import Mais from "../partes/Mais.svelte";
+  import EnderecoESite from "./EnderecoESite.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ir, inicio, type AbaFicha } from "../estado.svelte";
   import type { FichaCongregacao, LinhaDiretoria } from "../tipos";
@@ -127,8 +129,14 @@
               nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente cadastra a diretoria de ${ficha.ano + 1}.`} />
           </div>
           <div class="col">
+            <!-- F2: as linhas dos cultos vêm da agenda (a mesma fonte do site); sem agenda mandada, o texto antigo da congregação -->
             <Cartao titulo="Cultos">
-              {#if c.horariosTexto}<p class="texto">{c.horariosTexto}</p>{:else}<p class="vazio">Os cultos ainda não estão na agenda.</p>{/if}
+              {#snippet direita()}<Mais onclick={() => irAba("cultos")} rotulo="Editar os cultos">Editar ›</Mais>{/snippet}
+              {#if ficha.cultos.length}
+                <ul class="cultos">
+                  {#each ficha.cultos as x, i (i)}<li><strong>{quando(x.dia, x.hora)}</strong><span>{x.nome}</span></li>{/each}
+                </ul>
+              {:else if c.horariosTexto}<p class="texto">{c.horariosTexto}</p>{:else}<p class="vazio">Os cultos ainda não estão na agenda.</p>{/if}
             </Cartao>
             <Cartao titulo="Pontos de culto">
               {#snippet direita()}<Chip tom="ok">{ficha!.pontos.length}</Chip>{/snippet}
@@ -147,6 +155,7 @@
           </div>
           <div class="col">
             <Cartao titulo="Endereço e contato">
+              {#snippet direita()}<Mais onclick={() => irAba("endereco")} rotulo="Editar o endereço e o contato">Editar ›</Mais>{/snippet}
               <dl class="dados">
                 <dt>Endereço</dt><dd>{[c.endereco, c.bairro ? `bairro ${c.bairro}` : null].filter(Boolean).join(" · ") || "—"}</dd>
                 <dt>Cidade</dt><dd>{[[c.cidade, c.estado].filter(Boolean).join(" - "), c.cep].filter(Boolean).join(" · ") || "—"}</dd>
@@ -171,6 +180,8 @@
           </div>
         </div>
       {/if}
+    {:else if aba === "endereco"}
+      <EnderecoESite {ficha} {celular} onguardado={() => (tentativa += 1)} />
     {:else if aba === "diretoria"}
       <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente cadastra a diretoria de ${ficha.ano + 1}.`} />
     {:else}
@@ -200,6 +211,11 @@
   .texto { font-size: 13.5px; color: var(--sv-texto); line-height: 1.45; margin: 0; }
   .vazio { font-size: 13px; color: var(--sv-suave); margin: 0; }
   .pontos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .cultos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .cultos li { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+  .cultos li + li { border-top: 1px solid var(--sv-linha); }
+  .cultos strong { width: 112px; flex: none; font-size: 13px; font-weight: 700; color: var(--sv-titulo); }
+  .cultos span { flex: 1; min-width: 0; font-size: 13px; color: var(--sv-texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pontos li { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
   .pontos li + li { border-top: 1px solid var(--sv-linha); }
   .ic-ponto { width: 32px; height: 32px; border-radius: 9px; flex: none; background: #DCFCE7; color: #15803D; display: flex; align-items: center; justify-content: center; }

@@ -10,7 +10,14 @@ export type Rota =
   | { readonly tela: "area"; readonly areaId: number | null }
   /** "Preencher o cargo" / "Pôr o dirigente" (r32-posse): só por dentro (o "Preencher ›" da diretoria), nunca pela rota de fora */
   | { readonly tela: "preencher"; readonly alvo: AlvoPosse }
-  | { readonly tela: "cultos" }
+  /** os cultos e pontos (r34-cultos): a congregação (null = a da pessoa, ou a área inteira para o pastor de área, r33CultosArea) */
+  | { readonly tela: "cultos"; readonly congregacaoId: number | null }
+  /** só por dentro: os domingos da congregação e o fim de semana da ceia geral (r36AgLocal), pedir mudança (r34Pedir), acrescentar ou mudar um culto (r33Acrescentar) */
+  | { readonly tela: "domingosLocal"; readonly congregacaoId: number }
+  | { readonly tela: "pedirMudanca"; readonly congregacaoId: number; readonly chave: string }
+  | { readonly tela: "acrescentar"; readonly congregacaoId: number; readonly acrescentadoId: number | null }
+  /** só por dentro: o ponto de culto novo ou o que se muda (r35Ponto) */
+  | { readonly tela: "ponto"; readonly congregacaoId: number; readonly pontoId: number | null }
   | { readonly tela: "mapa" }
   | { readonly tela: "diretoria" }
   | { readonly tela: "acessos" }
@@ -21,6 +28,10 @@ export type Rota =
   | { readonly tela: "balcao"; readonly termoId: number | null }
   | { readonly tela: "assinar" }
   | { readonly tela: "agenda" }
+  /** só por dentro (a Geral): os domingos do mês (r35AgGeral), as ceias gerais no sábado (r36AgGeral) e os pedidos de mudança (r34Pedidos) */
+  | { readonly tela: "agendaDomingos" }
+  | { readonly tela: "ceias" }
+  | { readonly tela: "pedidosAgenda"; readonly pedidoId: number | null }
   | { readonly tela: "modelos" }
   | { readonly tela: "perfis" }
   | { readonly tela: "bairros" }
@@ -30,7 +41,7 @@ export type AbaFicha = "resumo" | "diretoria" | "cultos" | "endereco" | "histori
 const ABAS: readonly AbaFicha[] = ["resumo", "diretoria", "cultos", "endereco", "historico"];
 
 export type ChaveMenu = "painel" | "ficha" | "cultos" | "mapa" | "diretoria" | "acessos" | "termos" | "assinar" | "agenda" | "modelos" | "perfis" | "bairros" | "areas";
-const TELAS_SIMPLES = ["painel", "cultos", "mapa", "diretoria", "acessos", "termos", "assinar", "agenda", "modelos", "perfis", "bairros", "areas"] as const;
+const TELAS_SIMPLES = ["painel", "mapa", "diretoria", "acessos", "termos", "assinar", "agenda", "modelos", "perfis", "bairros", "areas"] as const;
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
 /** a rota que chega de FORA (a casca): só telas conhecidas, com ids inteiros; o resto é ignorado */
@@ -40,11 +51,14 @@ export function lerRota(x: unknown): Rota | null {
   if ((TELAS_SIMPLES as readonly unknown[]).includes(o.tela)) return { tela: o.tela as (typeof TELAS_SIMPLES)[number] };
   if (o.tela === "ficha") return { tela: "ficha", congregacaoId: inteiro(o.congregacaoId), aba: ABAS.includes(o.aba as AbaFicha) ? (o.aba as AbaFicha) : "resumo" };
   if (o.tela === "area") return { tela: "area", areaId: inteiro(o.areaId) };
+  if (o.tela === "cultos") return { tela: "cultos", congregacaoId: inteiro(o.congregacaoId) };
   return null;
 }
 
 /** a qual item do menu cada tela pertence (o item marcado) */
 export function itemDoMenu(r: Rota): ChaveMenu {
+  if (r.tela === "domingosLocal" || r.tela === "pedirMudanca" || r.tela === "acrescentar" || r.tela === "ponto") return "cultos";
+  if (r.tela === "agendaDomingos" || r.tela === "ceias" || r.tela === "pedidosAgenda") return "agenda";
   return r.tela === "area" ? "ficha" : r.tela === "preencher" ? "diretoria" : r.tela === "termo" ? r.de : r.tela === "balcao" ? "termos" : r.tela;
 }
 

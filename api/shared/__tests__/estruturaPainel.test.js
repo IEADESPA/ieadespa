@@ -57,8 +57,9 @@ describe("o painel do dirigente (local)", () => {
     // a r33: "A diretoria de 2027 · Montar" virou "A virada do ano: em janeiro, você cadastra a diretoria de 2027" (sem o Montar)
     expect(virada).toMatchObject({ icone: "calendario", tom: "ouro", sub: "em janeiro, você cadastra a diretoria de 2027", acao: null, meu: true,
       etiqueta: { texto: "faltam 29 dias", tom: "ouro" } });
+    expect(conferir.acao).toEqual({ rotulo: "Conferir", tela: "cultos", congregacaoId: 2 });
     expect(conferir).toMatchObject({ icone: "relogio", tom: "ouro", sub: "conferidos em 14/05 · passou dos 6 meses", meu: true,
-      acao: { rotulo: "Conferir", tela: "cultos" } });
+      acao: { rotulo: "Conferir", tela: "cultos", congregacaoId: 2 } });
   });
 
   test("a virada do ano (o cartão da direita): quem vence em 31/12 e o que perde, sem falar em \"quem continua\" (r33)", () => {

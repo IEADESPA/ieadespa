@@ -63,7 +63,8 @@
     { chave: "endereco", rotulo: "Endereço e site" }, { chave: "historico", rotulo: "Histórico" }
   ];
   const abasCelular: { valor: AbaFicha; rotulo: string }[] = [{ valor: "resumo", rotulo: "Resumo" }, { valor: "diretoria", rotulo: "Diretoria" }, { valor: "cultos", rotulo: "Cultos" }, { valor: "endereco", rotulo: "Endereço" }];
-  const irAba = (a: AbaFicha) => ir({ tela: "ficha", congregacaoId: alvo, aba: a });
+  // "Cultos e pontos de culto" abre a tela dos cultos (r34-cultos), a mesma do menu
+  const irAba = (a: AbaFicha) => (a === "cultos" ? ir({ tela: "cultos", congregacaoId: alvo }) : ir({ tela: "ficha", congregacaoId: alvo, aba: a }));
   // o "Preencher ›" leva ao formulário do cargo vago (r32-posse), com o cargo e o lugar já escritos
   const preencher = (l: LinhaDiretoria) => {
     if (!ficha) return;

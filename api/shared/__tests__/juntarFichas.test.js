@@ -206,6 +206,31 @@ describe("o que a junção guarda da ficha que fica", () => {
   });
 });
 
+// #109 (04/12/2026): a ficha mostrava a palavra crua da pendência ("NUMERO", "REPETIDA", "ARROLAMENTO"); agora vem o texto para a tela.
+describe("o texto da pendência na ficha", () => {
+  test("o número a conferir leva o detalhe que a importação escreveu", () => {
+    expect(R.textoDaPendencia({ tipo: "NUMERO", detalhe: "Veio com a matrícula 0 do sistema pago: confira o número." }))
+      .toBe("Número a conferir. Veio com a matrícula 0 do sistema pago: confira o número.");
+    expect(R.textoDaPendencia({ tipo: "NUMERO", detalhe: null })).toBe("Número a conferir. Confira o número em Fichas repetidas → Números a conferir.");
+  });
+  test("a ficha repetida diz com quem (só a do escopo de quem vê) e o que fazer", () => {
+    const t = R.textoDaPendencia({ tipo: "REPETIDA", detalhe: null, outra: { matricula: 930100, nome: "Ana de Mentira" } });
+    expect(t).toMatch(/^Ficha repetida com a 930100 \(Ana de Mentira\)\./);
+    expect(t).toMatch(/junte as fichas ou diga que não são a mesma pessoa/);
+    const fora = R.textoDaPendencia({ tipo: "REPETIDA", detalhe: null, outra: { foraDoEscopo: true } });
+    expect(fora).toMatch(/^Ficha repetida com uma ficha de fora do seu escopo\./);
+    expect(fora).not.toMatch(/\d{4}/);
+  });
+  test("o arrolamento e a pendência desconhecida nunca mostram a palavra crua", () => {
+    expect(R.textoDaPendencia({ tipo: "ARROLAMENTO", detalhe: "Importada do sistema pago: complete a situação." })).toBe("Arrolamento a completar. Importada do sistema pago: complete a situação.");
+    for (const tipo of ["NUMERO", "REPETIDA", "ARROLAMENTO", "OUTRA", "", null]) {
+      const t = R.textoDaPendencia({ tipo, detalhe: null });
+      expect(t).not.toMatch(/NUMERO|REPETIDA|ARROLAMENTO|OUTRA|null|undefined/);
+      expect(t.length).toBeGreaterThan(10);
+    }
+  });
+});
+
 describe("o alerta da assembleia geral", () => {
   test("sem pendência: não pede confirmação", () => {
     expect(textoDoAlerta({ repetidas: 0, numero: 0, arrolamento: 0, possiveis: 0 })).toEqual({ precisaConfirmar: false, mensagem: null });

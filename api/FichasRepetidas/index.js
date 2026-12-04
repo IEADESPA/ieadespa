@@ -54,6 +54,10 @@ module.exports = async function (context, req) {
     responder({ sucesso: true, itens: await db.listarJuncoes(pool, usuario, { limite: 50 }), diasParaDesfazer: db.DIAS_DESFAZER });
     return;
   }
+  if (metodo === "GET" && acao === "numeros") {
+    responder({ sucesso: true, itens: await db.listarNumeros(pool, usuario, { limite: 200 }) });
+    return;
+  }
   if (metodo === "GET" && acao === "pendencias") {
     const alvo = await pessoaAlcancavel(pool, usuario, q.membroId);
     if (!alvo) { responder({ sucesso: false, status: 200, mensagem: "Matrícula não encontrada." }); return; }

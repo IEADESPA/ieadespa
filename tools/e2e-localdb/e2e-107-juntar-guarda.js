@@ -151,6 +151,35 @@ async function principal() {
   // uma junção sem nada a ver com a pessoa continua
   const outra = jC.body && jC.body.juncaoId ? await juncao(jC.body.juncaoId) : {};
   ok(outra.FichaSai && outra.Movimentos, "a junção de outra pessoa não é tocada");
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== #109: os números a conferir, o texto da pendência na ficha e a lista das junções (o que as telas leem) ==");
+  const cong2 = (await q("INSERT INTO Congregacoes (Nome, AreaId) VALUES (N'Congregação E2E107 Dois', @a); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { a: area }))[0].id;
+  await ficha(971161, "Joana Numero Aqui", { criado: "2026-12-01" });
+  await ficha(971162, "Lucia Numero Fora", { criado: "2026-12-01" });
+  await q("UPDATE MembroReferencia SET CongregacaoId = @c WHERE MembroId = 971162", { c: cong2 });
+  for (const id of [971161, 971162]) {
+    await q(`INSERT INTO FichasPendencias (MembroId, Tipo, Detalhe, Origem, AbertaPor) VALUES (@id, N'NUMERO', N'Veio com a matrícula 0 do sistema pago: confira o número.', N'IMPORTACAO', 971001)`, { id });
+  }
+  const nLocal = await F("local", "numeros");
+  const nGeral = await F("geral", "numeros");
+  const mats = (r) => ((r.body && r.body.itens) || []).map((x) => x.matricula);
+  ok(nLocal.status === 200 && mats(nLocal).includes(971161) && !mats(nLocal).includes(971162), "os números a conferir da local: só os do escopo dela", resumo(nLocal));
+  ok(nGeral.status === 200 && mats(nGeral).includes(971161) && mats(nGeral).includes(971162), "a Geral vê os números a conferir do campo inteiro", resumo(nGeral));
+  const item = ((nLocal.body && nLocal.body.itens) || []).find((x) => x.matricula === 971161) || {};
+  ok(item.pendenciaId && item.nome === "Joana Numero Aqui" && /confira o número/.test(item.detalhe || "") && item.congregacao === CONG && item.podeConferir === true
+    && item.Cpf === undefined && item.cpf === undefined, "cada número a conferir com o nome, a congregação e o detalhe (nada de CPF)", JSON.stringify(item));
+  const pf = await F("local", "pendencias", { query: { membroId: "971161" } });
+  const rot = (((pf.body && pf.body.pendencias) || [])[0] || {}).rotulo;
+  ok(pf.status === 200 && /^Número a conferir\. Veio com a matrícula 0/.test(rot || ""), "a ficha recebe o texto da pendência (não a palavra crua)", String(rot));
+  const conf = await F("local", "conferir-numero", { metodo: "POST", corpo: { pendenciaId: item.pendenciaId, nota: "conferido com a carteirinha antiga" } });
+  ok(conf.status === 200 && !mats(await F("local", "numeros")).includes(971161), "conferido, o número sai da lista", resumo(conf));
+  ok((await F("local", "numeros", { query: { limite: "lixo'); DROP TABLE x--" } })).status === 200, "lixo na consulta não quebra a lista");
+  const jl = await F("local", "juncoes"), jg = await F("geral", "juncoes");
+  const daLista = (r, id) => ((r.body && r.body.itens) || []).find((x) => x.juncaoId === id) || null;
+  const novaId = jC.body && jC.body.juncaoId;
+  ok(jg.status === 200 && daLista(jg, novaId) && daLista(jg, novaId).podeDesfazer === true && daLista(jl, novaId) && daLista(jl, novaId).podeDesfazer === false,
+    "a lista das junções: a Geral pode desfazer; a local vê e não desfaz", `${resumo(jg)} | ${resumo(jl)}`);
 }
 
 principal().then(() => fim("e2e-107 (juntar fichas: o contato único e o que a junção guarda)"))

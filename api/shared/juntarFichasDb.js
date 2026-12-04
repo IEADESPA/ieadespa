@@ -728,8 +728,28 @@ async function pendenciasDaFicha(pool, usuario, membroId) {
     LEFT JOIN Congregacoes oc ON oc.CongregacaoId = o.CongregacaoId LEFT JOIN ExtensoesTenda oe ON oe.ExtensaoId = o.ExtensaoId
     WHERE p.Situacao = N'ABERTA' AND (p.MembroId = @id OR p.OutroMembroId = @id)
     ORDER BY p.AbertaEm`);
-  return r.recordset.map((l) => ({ id: l.PendenciaId, tipo: l.Tipo, detalhe: l.Detalhe || null, origem: l.Origem, abertaEm: l.AbertaEm,
-    outra: l.Outro && noEscopoDaPessoa(usuario, l.OutroCong, l.OutroExt) ? { matricula: l.Outro, nome: l.OutroNome } : l.Outro ? { foraDoEscopo: true } : null }));
+  return r.recordset.map((l) => {
+    const outra = l.Outro && noEscopoDaPessoa(usuario, l.OutroCong, l.OutroExt) ? { matricula: l.Outro, nome: l.OutroNome } : l.Outro ? { foraDoEscopo: true } : null;
+    return { id: l.PendenciaId, tipo: l.Tipo, detalhe: l.Detalhe || null, origem: l.Origem, abertaEm: l.AbertaEm, outra,
+      rotulo: R.textoDaPendencia({ tipo: l.Tipo, detalhe: l.Detalhe, outra }) };
+  });
+}
+// Os números a conferir (pendência NUMERO aberta) das fichas do escopo de quem vê, para a tela de Fichas repetidas (04/12/2026): a importação abre um em
+// cada pessoa que recebeu número novo, e a carteirinha física fica bloqueada até alguém conferir. Sem CPF nem contato: o nome, a congregação e o detalhe.
+async function listarNumeros(pool, usuario, { limite = 200 } = {}) {
+  const pedido = pool.request();
+  const cond = await condicaoSqlEscopoPessoa(pool, usuario, pedido, "m.CongregacaoId", "e.Nome", "esn");
+  if (cond === "") return [];
+  pedido.input("lim", sql.Int, Math.max(1, Math.min(500, Number.isInteger(limite) ? limite : 200)));
+  const r = await pedido.query(`
+    SELECT TOP (@lim) p.PendenciaId, p.MembroId, p.Detalhe, CONVERT(varchar(10), p.AbertaEm, 120) AS AbertaEm, m.Nome, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome
+    FROM FichasPendencias p JOIN MembroReferencia m ON m.MembroId = p.MembroId
+    LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+    WHERE p.Situacao = N'ABERTA' AND p.Tipo = N'NUMERO'${cond ? ` AND ${cond}` : ""}
+    ORDER BY p.AbertaEm, m.Nome, p.PendenciaId`);
+  return r.recordset.filter((l) => noEscopoDaPessoa(usuario, l.CongregacaoNome, l.ExtensaoNome)).map((l) => ({
+    pendenciaId: l.PendenciaId, matricula: l.MembroId, nome: l.Nome, congregacao: l.CongregacaoNome || null, detalhe: l.Detalhe || null, abertaEm: l.AbertaEm,
+    podeConferir: Number(l.MembroId) !== Number(usuario.membroId) }));
 }
 // A ficha tem pendência que BLOQUEIA a carteirinha física (REPETIDA ou NUMERO, aberta)? Decisão dele: nunca sai carteirinha física com o número de duas pessoas.
 async function bloqueiaImpressaoFisica(rq, membroId) {
@@ -858,4 +878,4 @@ async function apagarArquivosDaPessoa(rq, membroId) {
 }
 
 module.exports = { lerMapa, avaliar, comparar, juntar, desfazer, listarCandidatos, decidirDupla, pendenciasDaFicha, bloqueiaImpressaoFisica, resolverNumero,
-  contarPendenciasGerais, textoDoAlerta, listarJuncoes, aplicarRetencao, purgarVencidas, apagarArquivosDaPessoa, versaoDaDupla, paraGuardar, DIAS_DESFAZER };
+  contarPendenciasGerais, textoDoAlerta, listarJuncoes, listarNumeros, aplicarRetencao, purgarVencidas, apagarArquivosDaPessoa, versaoDaDupla, paraGuardar, DIAS_DESFAZER };

@@ -234,5 +234,24 @@ function previaParaTela(contagens) {
 // O texto para o nome comparável (sem acento e sem diferença de maiúscula; o banco usa a ordenação Latin1_General_CI_AI para o mesmo fim).
 const chaveDoNome = (nome) => String(nome || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
+// O texto de uma pendência de cadastro para a tela (04/12/2026): a ficha mostrava a palavra crua ("NUMERO", "REPETIDA", "ARROLAMENTO"). O detalhe é o que a
+// importação escreveu; a outra ficha da repetida só aparece com o número e o nome quando está no escopo de quem vê.
+const TITULO_DA_PENDENCIA = { NUMERO: "Número a conferir", REPETIDA: "Ficha repetida", ARROLAMENTO: "Arrolamento a completar" };
+const O_QUE_FAZER = {
+  NUMERO: "Confira o número em Fichas repetidas → Números a conferir.",
+  ARROLAMENTO: "Complete a situação, a data e a forma de entrada."
+};
+function textoDaPendencia({ tipo, detalhe, outra } = {}) {
+  const t = Object.prototype.hasOwnProperty.call(TITULO_DA_PENDENCIA, tipo) ? tipo : null;
+  if (!t) return "Pendência de cadastro: confira a ficha com a Secretaria.";
+  const det = typeof detalhe === "string" && detalhe.trim() ? detalhe.trim() : null;
+  if (t === "REPETIDA") {
+    if (outra && outra.foraDoEscopo) return `Ficha repetida com uma ficha de fora do seu escopo. ${det ? `${det} ` : ""}A Secretaria Geral junta as fichas ou diz que não são a mesma pessoa.`;
+    const com = outra && outra.matricula ? ` com a ${outra.matricula} (${outra.nome})` : "";
+    return `Ficha repetida${com}. ${det ? `${det} ` : ""}Em Fichas repetidas: junte as fichas ou diga que não são a mesma pessoa.`;
+  }
+  return `${TITULO_DA_PENDENCIA[t]}. ${det || O_QUE_FAZER[t]}`;
+}
+
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
-  MOTIVO_EMAIL_DO_CARGO, ladoDoEmailDoCargo, ladoDoCampo, DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES };
+  MOTIVO_EMAIL_DO_CARGO, ladoDoEmailDoCargo, ladoDoCampo, DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia };

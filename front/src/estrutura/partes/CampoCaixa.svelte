@@ -24,7 +24,7 @@
   .nota { font-weight: 400; color: var(--sv-suave); }
   .caixa { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 11px; border: 1px solid var(--sv-campo-borda); border-radius: 9px; background: var(--sv-campo); color: var(--sv-suave); }
   .caixa:focus-within { border-color: var(--sv-ouro); box-shadow: 0 0 0 3px rgba(255, 184, 0, .35); }
-  .caixa.fixo { color: var(--sv-suave); }
+  .caixa.fixo { color: var(--sv-suave); border-style: dashed; background: transparent; }
   .caixa.texto { align-items: stretch; padding: 0; }
   .ic { display: flex; flex: none; }
   .caixa :global(input), .caixa :global(select), .caixa :global(textarea) { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--sv-texto); outline: none; padding: 9px 0; }

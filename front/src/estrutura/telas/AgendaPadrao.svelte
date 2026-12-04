@@ -176,7 +176,8 @@
     <ul class="lista">
       {#each QUAIS as q (q)}
         {@const x = D[q]}
-        {#if x}<Linha num={rotuloQual(q)} tom={q === "ULTIMO" ? "ouro" : "verde"} alt={36} titulo={x.cong} sub={x.sede === x.cong ? "na Sede e nas congregações" : `na Sede: ${x.sede}`} />{/if}
+        {#if x}<Linha num={rotuloQual(q)} tom={q === "ULTIMO" ? "ouro" : "verde"} alt={36} titulo={x.cong}
+          sub={x.sede !== x.cong ? `na Sede: ${x.sede}` : q === "4" ? "só quando o mês tem 5 domingos" : q === "ULTIMO" && x.tardeHora && x.tardeNome ? `e à tarde, às ${horaBr(x.tardeHora)}, ${x.tardeNome}` : "na Sede e nas congregações"} />{/if}
       {/each}
     </ul>
   {:else}

@@ -30,12 +30,14 @@
     return () => ctl.abort();
   });
 
-  // os próximos domingos: de hoje até o fim de semana da ceia geral (pelo menos 5, no máximo 9)
+  // os próximos domingos (r36AgLocal): com a ceia geral marcada, as 5 semanas que terminam no domingo dela (sem os que já passaram); sem ela, os 5 próximos
   const domingos = $derived.by((): Domingo[] => {
     if (!dados) return [];
-    const todos = dados.proximos.flatMap((m) => m.domingos).filter((d) => d.data >= dados!.hoje);
-    const ate = dados.fds ? todos.findIndex((d) => d.data === dados!.fds!.data) + 1 : 0;
-    return todos.slice(0, Math.min(9, Math.max(5, ate)));
+    const todos = dados.proximos.flatMap((m) => m.domingos);
+    const primeiro = Math.max(0, todos.findIndex((d) => d.data >= dados!.hoje));
+    const fim = dados.fds ? todos.findIndex((d) => d.data === dados!.fds!.data) : -1;
+    if (fim >= primeiro) return todos.slice(Math.max(primeiro, fim - 4), fim + 1);
+    return todos.slice(primeiro, primeiro + 5);
   });
   const subDoDomingo = (d: Domingo) => (d.qual === "ULTIMO" ? (d.alternativo ? "último domingo · sem ceia local" : "último domingo do mês") : qualDomingo(d.qual));
   const minuscula = (t: string) => (t ? t[0]!.toLowerCase() + t.slice(1) : t);

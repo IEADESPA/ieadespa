@@ -64,11 +64,13 @@
   const subDe = (q: Qual) => {
     const x = doms[q];
     if (q === "4") return "só quando o mês tem 5 domingos";
-    if (q === "ULTIMO" && x.tardeHora && x.tardeNome) return `e à tarde, às ${horaBr(x.tardeHora)}, ${x.tardeNome}`;
+    if (q === "ULTIMO" && x.tardeHora && x.tardeNome) return `e à tarde, às ${horaBr(x.tardeHora)}, ${comArtigo(x.tardeNome)}`;
     return x.sede === x.cong ? "na Sede e nas congregações" : "nas congregações";
   };
   const horaDomingo = $derived(horaBr(dados?.semana.find((c) => c.porDomingo)?.hora ?? "18:00"));
   const anoCeias = $derived(dados?.ceias.length && dados.ceias.every((c) => c.sabado.slice(0, 4) === dados!.ceias[0]!.sabado.slice(0, 4)) ? ` de ${dados.ceias[0]!.sabado.slice(0, 4)}` : "");
+  // "reunião do Ministério" → "a reunião do Ministério" (o nome que já vem com o artigo fica como está)
+  const comArtigo = (t: string) => (/^(o|a|os|as) /i.test(t) ? t : `${/^(reuni|ceia|santa|escola|vig|consagra|oração|ora)/i.test(t) ? "a" : "o"} ${t}`);
   const curtoMinisterio = (t: string) => t.replace(/^reuni[aã]o d[oa] /i, "").replace(/^./, (c) => c.toUpperCase());
 
   let gravando = $state(false);

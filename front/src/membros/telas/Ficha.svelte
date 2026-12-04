@@ -274,7 +274,7 @@
 {#snippet editaveis(lista: readonly CampoFicha[])}
   {#each lista as c (c.chave)}
     <CampoEditavel campo={c} sexo={pessoa?.sexo ?? null} {deps} {enderecoAtual} mudou={ultimaMudanca.get(c.chave) ?? ""} aberto={editando === c.chave} {salvando}
-      erro={editando === c.chave ? erroCampo : ""} onabrir={() => { editando = c.chave; erroCampo = ""; outraFicha = null; }} onfechar={() => { editando = null; erroCampo = ""; }}
+      erro={editando === c.chave ? erroCampo : ""} onabrir={() => { if (c.tipo === "endereco") { ir({ tela: "endereco", id }); return; } editando = c.chave; erroCampo = ""; outraFicha = null; }} onfechar={() => { editando = null; erroCampo = ""; }}
       onsalvar={(v) => salvarCampo(c, v)}>
       {#snippet extra()}{#if outraFicha}<button type="button" class="link" onclick={() => ir({ tela: "ficha", id: outraFicha!, secao: "resumo" })}>Abrir a ficha {outraFicha}</button>{/if}{/snippet}
     </CampoEditavel>

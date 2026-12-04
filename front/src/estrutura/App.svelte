@@ -24,6 +24,9 @@
   import AgendaDomingos from "./telas/AgendaDomingos.svelte";
   import CeiasGerais from "./telas/CeiasGerais.svelte";
   import PedidosAgenda from "./telas/PedidosAgenda.svelte";
+  // o mapa e os bairros (F9, ramo v10-estrutura-f8)
+  import Mapa from "./telas/Mapa.svelte";
+  import BairrosCidade from "./telas/BairrosCidade.svelte";
 
   void lerInicio();
 
@@ -91,6 +94,12 @@
       const SUB = { agendaDomingos: "Os domingos do mês", ceias: "Ceias gerais", pedidosAgenda: "Pedidos de mudança" } as const;
       partes.push({ rotulo: ROTULOS.agenda, ir: () => ir({ tela: "agenda" }, true) }, { rotulo: SUB[r.tela] });
       titulo = SUB[r.tela];
+    } else if (r.tela === "mapa") {
+      // r33-mapa: "Estrutura › Vila Nova › Mapa", "Estrutura › Área 2 › Mapa", "Estrutura › Igreja toda › Mapa"
+      const lugar = nivel === "local" ? nomeDaTela || inicio.dados?.congregacoes[0]?.nome : nivel === "area" ? inicio.dados?.areas[0]?.nome : "Igreja toda";
+      if (lugar) partes.push({ rotulo: lugar });
+      partes.push({ rotulo: ROTULOS.mapa });
+      titulo = ROTULOS.mapa;
     } else if (r.tela === "painel") {
       // r32-painel: "Estrutura › Painel"; no celular, a barra diz "Estrutura"
       partes.push({ rotulo: "Painel" });
@@ -135,6 +144,8 @@
         {:else if nav.rota.tela === "agendaDomingos"}<AgendaDomingos celular={tela.celular} />
         {:else if nav.rota.tela === "ceias"}<CeiasGerais celular={tela.celular} />
         {:else if nav.rota.tela === "pedidosAgenda"}{@const r = nav.rota}<PedidosAgenda pedidoId={r.pedidoId} celular={tela.celular} />
+        {:else if nav.rota.tela === "mapa"}<Mapa celular={tela.celular} {onnome} />
+        {:else if nav.rota.tela === "bairros"}<BairrosCidade celular={tela.celular} />
         {:else}
           {@const rotulo = nav.rota.tela === "ponto" ? "Ponto de culto" : ROTULOS[nav.rota.tela]}
           <div class="pilha">

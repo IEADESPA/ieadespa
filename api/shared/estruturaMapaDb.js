@@ -143,7 +143,7 @@ async function bairrosDaGeral(pool) {
       WHERE b.Ativo = 1 AND ${daCidade("b.")}
       GROUP BY b.BairroId, b.Nome, b.Lat, b.Lng, b.Versao, b.Rural`),
     pool.request().query(`
-      SELECT p.PedidoId, p.Nome, p.PedidoEm, c.CongregacaoId, c.Nome AS CongNome
+      SELECT p.PedidoId, p.Nome, CONVERT(date, DATEADD(HOUR, -3, p.PedidoEm)) AS PedidoDia, c.CongregacaoId, c.Nome AS CongNome
       FROM EstruturaBairroPedidos p JOIN Congregacoes c ON c.CongregacaoId = p.CongregacaoId WHERE p.Estado = N'PENDENTE' ORDER BY p.PedidoEm`),
     pool.request().query(`
       SELECT MIN(LTRIM(RTRIM(m.EnderecoBairroTexto))) AS Texto, COUNT(*) AS N FROM MembroReferencia m
@@ -152,7 +152,7 @@ async function bairrosDaGeral(pool) {
   ]);
   const bairros = lista.recordset.map((l) => ({ bairroId: l.BairroId, nome: l.Nome, lat: num(l.Lat), lng: num(l.Lng), versao: l.Versao, rural: !!l.Rural, membros: Number(l.Membros) || 0,
     posto: l.Lat !== null && l.Lat !== undefined })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-  const abertos = pedidos.recordset.map((p) => ({ id: p.PedidoId, nome: p.Nome, congregacao: { id: p.CongregacaoId, nome: p.CongNome }, pedidoEm: quando(p.PedidoEm),
+  const abertos = pedidos.recordset.map((p) => ({ id: p.PedidoId, nome: p.Nome, congregacao: { id: p.CongregacaoId, nome: p.CongNome }, pedidoEm: (quando(p.PedidoDia) || "").slice(0, 10) || null,
     parece: M.sugerirBairro(p.Nome, bairros) }));
   // o escrito que é o nome de um pedido aberto fica no pedido (não aparece duas vezes)
   const pedidosNorm = new Set(abertos.map((p) => M.normalizarNome(p.nome)));

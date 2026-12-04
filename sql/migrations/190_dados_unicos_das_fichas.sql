@@ -24,6 +24,8 @@
 -- só imprime um AVISO com a CONTAGEM (o log do GitHub de repositório público é público: nunca matrícula, nome, e-mail ou celular) e segue. Depois que a
 -- Secretaria resolver os repetidos (juntar as fichas, ou corrigir o dado), o próximo deploy cria o índice sozinho. A criação vai em TRY/CATCH: uma repetição
 -- que surja entre a conferência e a criação vira aviso, não falha. Nunca apaga nem altera linha alguma.
+-- Os casos da Secretaria Geral (CasosCadastroGeral, da 177) ganham os tipos NOME_, EMAIL_ e TELEFONE_FORA_DO_ESCOPO: quem cadastra digita o nome, o e-mail ou
+-- o celular de uma ficha que não alcança, e o caso vai à Geral, como o do CPF. A CHECK só é trocada se ainda não conhece os tipos novos.
 -- Conferência (na homologação; nunca no log):
 --   SELECT EmailChave, COUNT(*) FROM dbo.MembroReferencia GROUP BY EmailChave HAVING COUNT(*) > 1;
 --   SELECT TelefoneChave, COUNT(*) FROM dbo.MembroReferencia GROUP BY TelefoneChave HAVING COUNT(*) > 1;
@@ -105,4 +107,16 @@ SELECT @nomes = COUNT(*) FROM (SELECT 1 AS x FROM dbo.MembroReferencia GROUP BY 
 IF @nomes > 0
     PRINT N'AVISO migração 190: há ' + CAST(@nomes AS NVARCHAR(12))
         + N' nome(s) completo(s) em mais de uma ficha. Daqui em diante o nome não repete; os de antes a Secretaria resolve (conferência no cabeçalho da migração).';
+GO
+
+-- os tipos novos dos casos da Secretaria Geral (a mesma régua do CPF para o nome, o e-mail e o celular; shared/dadosUnicosDb.js)
+IF OBJECT_ID(N'dbo.CasosCadastroGeral', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_CasosCadastro_Tipo' AND parent_object_id = OBJECT_ID(N'dbo.CasosCadastroGeral')
+                   AND definition LIKE N'%TELEFONE[_]FORA[_]DO[_]ESCOPO%')
+BEGIN
+    IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_CasosCadastro_Tipo' AND parent_object_id = OBJECT_ID(N'dbo.CasosCadastroGeral'))
+        ALTER TABLE dbo.CasosCadastroGeral DROP CONSTRAINT CK_CasosCadastro_Tipo;
+    ALTER TABLE dbo.CasosCadastroGeral ADD CONSTRAINT CK_CasosCadastro_Tipo
+        CHECK (Tipo IN (N'CPF_FORA_DO_ESCOPO', N'PRECADASTRO_REPETIDO', N'NOME_FORA_DO_ESCOPO', N'EMAIL_FORA_DO_ESCOPO', N'TELEFONE_FORA_DO_ESCOPO'));
+END
 GO

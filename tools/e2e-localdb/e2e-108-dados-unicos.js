@@ -6,7 +6,17 @@
 //   - o celular repetido com outra pontuação: o banco recusa; o vazio e o com letras nunca colidem;
 //   - a chave do nome junta os espaços e compara sem acento e sem maiúscula (o índice do nome é usado na procura);
 //   - a migração com repetidos de antes: não cria o índice, não falha e não mexe em nada; resolvidos, a próxima aplicação cria sozinha.
-//  Parte 2 — as rotas (a régua de shared/dadosUnicos.js): ver principal(), a partir da seção 6.
+//  Parte 2 — as rotas (a régua do CPF repetido, de 17/11, nos quatro campos; shared/dadosUnicos.js e dadosUnicosDb.js):
+//   6. a importação nova: o nome, o e-mail e o celular gravados em outra ficha DEPOIS da prévia (a linha fica de fora pelo nome; entra sem o e-mail ou o celular);
+//   7. a conferência ao digitar: no escopo, a ficha (nome e matrícula); fora, só "já está em outra ficha", sem vazar nada, e o caso à Geral (os três tipos
+//      novos passam na trava da tabela, sem repetir o caso); a Geral alcança tudo; o lixo em cada campo nunca dá 500;
+//   8. o cadastro completo: criar e editar recusam o repetido sem gravar; a ficha antiga de nome repetido continua editável no resto;
+//   9. a ficha campo a campo (a secretaria e a Geral); o próprio valor escrito de outro jeito não é repetição;
+//  10. a própria pessoa (Meus Dados e a sugestão): só "já está em outro cadastro", sem dizer de quem;
+//  11. a decisão da sugestão: o nome que foi para outra ficha nesse meio-tempo não é aplicado;
+//  12. a fila de cadastros: o repetido vai para CORREÇÃO junto da ficha, sem ficha nova (e o caso à Geral quando é de outra congregação);
+//  13. o importador antigo: o nome de outra ficha fica de fora.
+process.env.AUTH_SECRET = "segredo-do-e2e-108-dados-unicos-" + "x".repeat(24);
 const fs = require("fs");
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool } = L;
@@ -84,9 +94,194 @@ async function parteBanco() {
   ok((await indice("UX_MembroReferencia_EmailChave")) === 1 && (await indice("UX_MembroReferencia_TelefoneChave")) === 1, "resolvidos os repetidos, a próxima aplicação cria os índices sozinha");
 }
 
+// ---------------------------------------------------------------- Parte 2 — as rotas (a régua do CPF repetido, de 17/11, nos quatro campos)
+const { chamarRota } = require("./lib-afm");
+const fator = () => ({ via: "CHAVE", em: Date.now() });
+const CG = { VA: "Vila A E2E108", VB: "Vila B E2E108" };
+const LOCAL_VA = (membroId) => L.sessao(membroId, { via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: [CG.VA], permissoes: ["pessoas"] });
+const tok = {
+  geral: () => L.sessao(ID(901), { via: "SENHA", fator: fator(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas"] }),
+  va: () => LOCAL_VA(ID(902)),
+  davi: () => L.PIN(ID(104))
+};
+const corpoDe = (r) => JSON.stringify((r && r.body) || {});
+const casos = (tipo, membroId) => escalar(`SELECT COUNT(*) FROM CasosCadastroGeral WHERE Tipo = @t AND MembroIdExistente = @m AND Situacao = N'ABERTO'`, { t: tipo, m: membroId });
+
+async function parteRotas() {
+  console.log("== o cenário das rotas: duas congregações (a secretaria local alcança só a Vila A), as fichas e o membro ==");
+  const area = (await q("INSERT INTO Areas (Nome) VALUES (N'Área E2E108'); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id"))[0].id;
+  const cong = async (nome) => (await q("INSERT INTO Congregacoes (Nome, AreaId, Ativa) VALUES (@n, @a, 1); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { n: nome, a: area }))[0].id;
+  const VA = await cong(CG.VA), VB = await cong(CG.VB);
+  await ficha(901, { nome: "Geral Teste E2E108", congregacaoId: VA });
+  await ficha(902, { nome: "Secretaria Vila A E2E108", congregacaoId: VA });
+  await ficha(101, { nome: "Ana Unica Teste E2E108", email: "ana.unica@example.org", telefone: "91981080101", congregacaoId: VA });
+  await ficha(102, { nome: "Bruno Unico Teste E2E108", email: "bruno.unico@example.org", telefone: "91981080102", congregacaoId: VB });
+  await ficha(103, { nome: "Carla Livre Teste E2E108", congregacaoId: VA });
+  await ficha(104, { nome: "Davi Membro Teste E2E108", email: "davi@example.org", congregacaoId: VA });
+  // duas fichas ANTIGAS com o mesmo nome (de antes da 190: o índice do nome não é único): a que não muda o nome continua editável
+  await ficha(105, { nome: "Elias Antigo Teste E2E108", congregacaoId: VA });
+  await ficha(106, { nome: "Elias Antigo Teste E2E108", congregacaoId: VA });
+
+  // 6. a importação nova (antes da trava das matrículas: esta é a importação do sistema pago da base): a ficha gravada DEPOIS da prévia com o nome, o e-mail
+  //    ou o celular de uma linha (a gravação confere de novo, no mesmo comando que cria a ficha)
+  console.log("== 6. a importação: o nome, o e-mail e o celular gravados em outra ficha depois da prévia ==");
+  const imp = (acao, corpo) => chamarRota("ImportacaoMembros/index.js", { metodo: "POST", token: tok.geral(), binding: { acao }, corpo });
+  const igreja = `IEADESPA - ${CG.VA}`;
+  const texto = ["MATRÍCULA;NOME;IGREJA;SEXO;NASCIMENTO;ESTADO CIVIL;E-MAIL;CELULAR;MÃE;PAI;CPF",
+    `${ID(201)};Ivo Importado Teste E2E108;${igreja};MASCULINO;01/01/1990;CASADO(A);ivo.imp@example.org;(91) 98108-0201;;;`,
+    `${ID(202)};Jane Importada Teste E2E108;${igreja};FEMININO;02/02/1991;SOLTEIRO(A);jane.imp@example.org;(91) 98108-0202;;;`,
+    `${ID(203)};Kleber Importado Teste E2E108;${igreja};MASCULINO;03/03/1992;SOLTEIRO(A);kleber.imp@example.org;(91) 98108-0203;;;`,
+    `${ID(204)};Lia Importada Teste E2E108;${igreja};FEMININO;04/04/1993;SOLTEIRO(A);lia.imp@example.org;(91) 98108-0204;;;`].join("\r\n") + "\r\n";
+  const pv = await imp("previa", { nomeArquivo: "e2e108.csv", texto });
+  ok(pv.status === 200 && pv.body.sucesso === true && pv.body.resumo && pv.body.resumo.novas === 4, "a prévia: as 4 linhas entram", corpoDe(pv));
+  const importacaoId = pv.body.importacaoId;
+  // depois da prévia, outra pessoa grava: uma ficha com o nome do Ivo, uma com o e-mail da Jane e uma com o celular do Kleber
+  await ficha(301, { nome: "IVO  importado teste e2e108", congregacaoId: VA });
+  await ficha(302, { nome: "Outra do E-mail E2E108", email: "JANE.IMP@example.org", congregacaoId: VA });
+  await ficha(303, { nome: "Outra do Celular E2E108", telefone: "91981080203", congregacaoId: VA });
+  const cf = await imp("confirmar", { importacaoId });
+  ok(cf.status === 200 && cf.body.sucesso === true, "a confirmação", corpoDe(cf));
+  let fimImp = null;
+  for (let n = 0; n < 20 && !fimImp; n++) { const lt = await imp("lote", { importacaoId }); if (lt.status !== 200 || lt.body.sucesso !== true) { ok(false, "o lote passou", corpoDe(lt)); break; } if (lt.body.concluida) fimImp = lt.body.resultado || {}; }
+  // pela linha do arquivo (a 1ª é o cabeçalho): a linha que fica de fora termina sem os dados da pessoa, nem a matrícula do arquivo
+  const linhaImp = (n) => L.um(`SELECT Estado, Problemas, Avisos FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @id AND Linha = @n`, { id: importacaoId, n });
+  const ivo = await linhaImp(2), jane = await linhaImp(3), kleber = await linhaImp(4);
+  ok(ivo && ivo.Estado === "FORA" && /NOME_EM_OUTRA_FICHA/.test(ivo.Problemas || "") && Number(await escalar(`SELECT COUNT(*) FROM MembroReferencia WHERE MembroId = ${ID(201)}`)) === 0,
+    "o nome gravado em outra ficha depois da prévia: a linha fica de fora (NOME_EM_OUTRA_FICHA), sem ficha nova", ivo);
+  const fJane = await L.um(`SELECT Email, Telefone FROM MembroReferencia WHERE MembroId = ${ID(202)}`);
+  ok(jane && jane.Estado === "IMPORTADA" && /EMAIL_EM_OUTRA_FICHA/.test(jane.Avisos || "") && fJane && fJane.Email === null && fJane.Telefone === "91981080202",
+    "o e-mail gravado em outra ficha depois da prévia: a pessoa entra SEM o e-mail (com o aviso) e com o celular", { jane, fJane });
+  const fKleber = await L.um(`SELECT Email, Telefone FROM MembroReferencia WHERE MembroId = ${ID(203)}`);
+  ok(kleber && kleber.Estado === "IMPORTADA" && /CELULAR_EM_OUTRA_FICHA/.test(kleber.Avisos || "") && fKleber && fKleber.Telefone === null && fKleber.Email === "kleber.imp@example.org",
+    "o celular gravado em outra ficha depois da prévia: a pessoa entra SEM o celular (com o aviso) e com o e-mail", { kleber, fKleber });
+  ok(Number(await escalar(`SELECT COUNT(*) FROM MembroReferencia WHERE MembroId = ${ID(204)}`)) === 1 && fimImp && fimImp.importadas === 3 && fimImp.fora === 1,
+    "a linha sem repetição entra; o resultado: 3 importadas e 1 de fora", fimImp);
+
+  // 7. a conferência ao digitar (a barra do Cadastrar)
+  console.log("== 7. a conferência ao digitar: no escopo, a ficha; fora, só 'já está em outra ficha' e o caso à Geral ==");
+  const conferir = (token, corpo) => chamarRota("ConferenciaCadastro/index.js", { metodo: "POST", token, binding: { acao: "conferir" }, corpo });
+  let r = await conferir(tok.va(), { email: "  ANA.Unica@Example.org " });
+  ok(r.status === 200 && r.body.bloqueia === true && r.body.repetidos.length === 1 && r.body.repetidos[0].campo === "email" && r.body.repetidos[0].situacao === "NO_ESCOPO"
+    && r.body.repetidos[0].matricula === ID(101), "o e-mail de uma ficha da Vila A (outra caixa e espaços): bloqueia, com a ficha", corpoDe(r));
+  r = await conferir(tok.va(), { nome: "ANA  ÚNICA teste e2e108" });
+  ok(r.body.bloqueia === true && r.body.repetidos[0] && r.body.repetidos[0].campo === "nome" && r.body.repetidos[0].matricula === ID(101), "o nome completo com acento, caixa e espaços diferentes: bloqueia", corpoDe(r));
+  r = await conferir(tok.va(), { telefone: "(91) 98108-0102" });
+  ok(r.body.bloqueia === true && r.body.repetidos[0] && r.body.repetidos[0].situacao === "FORA_DO_ESCOPO" && r.body.repetidos[0].matricula === undefined,
+    "o celular de uma ficha da Vila B (fora do alcance): bloqueia, sem a ficha", corpoDe(r));
+  ok(!/Bruno|Vila B/.test(corpoDe(r)) && !corpoDe(r).includes(String(ID(102))), "fora do alcance: nem o nome, nem a congregação, nem a matrícula da outra ficha", corpoDe(r));
+  ok(Number(await casos("TELEFONE_FORA_DO_ESCOPO", ID(102))) === 1, "o caso do celular foi à Secretaria Geral (o tipo novo passa na trava da tabela)");
+  await conferir(tok.va(), { telefone: "91981080102" });
+  ok(Number(await casos("TELEFONE_FORA_DO_ESCOPO", ID(102))) === 1, "digitar o mesmo celular de novo não abre outro caso");
+  await conferir(tok.va(), { email: "bruno.unico@example.org" });
+  await conferir(tok.va(), { nome: "Bruno Unico Teste E2E108" });
+  ok(Number(await casos("EMAIL_FORA_DO_ESCOPO", ID(102))) === 1 && Number(await casos("NOME_FORA_DO_ESCOPO", ID(102))) === 1, "os casos do e-mail e do nome também vão à Geral");
+  r = await conferir(tok.geral(), { email: "bruno.unico@example.org" });
+  ok(r.body.repetidos[0] && r.body.repetidos[0].situacao === "NO_ESCOPO" && r.body.repetidos[0].matricula === ID(102), "a Geral alcança todas as fichas: a ficha da Vila B", corpoDe(r));
+  r = await conferir(tok.va(), { nome: "Nome Livre Teste E2E108", email: "livre@example.org", telefone: "91981080999" });
+  ok(r.status === 200 && r.body.bloqueia === false && r.body.repetidos.length === 0, "os valores livres não bloqueiam", corpoDe(r));
+  // o lixo em cada campo: nunca 500 (cada chamada com uma pessoa diferente, para o limite de conferências por minuto não entrar no meio)
+  const estranhos = [];
+  let k = 0;
+  for (const campo of ["email", "telefone", "nome"]) for (const lixo of L.LIXO) {
+    const rr = await conferir(LOCAL_VA(ID(700) + (k++ % 250)), { [campo]: lixo });
+    if (![200, 400].includes(rr.status)) estranhos.push({ campo, lixo: String(lixo).slice(0, 20), status: rr.status });
+  }
+  ok(estranhos.length === 0, `o lixo no e-mail, no celular e no nome (${k} chamadas): só 200 ou 400, nunca 500`, estranhos);
+
+  // 8. o cadastro completo (GestaoPessoas): a gravação confere de novo
+  console.log("== 8. o cadastro completo: criar e editar ==");
+  const pessoas = (quem, corpo) => chamarRota("GestaoPessoas/index.js", { metodo: "POST", token: tok[quem](), corpo });
+  const contar = (nome) => escalar("SELECT COUNT(*) FROM MembroReferencia WHERE Nome = @n", { n: nome });
+  const nova = { nome: "Nova Pessoa Teste E2E108", congregacaoId: VA, gerarMatricula: true, status: "ATIVO" };
+  r = await pessoas("va", { ...nova, email: "ana.unica@EXAMPLE.org" });
+  ok(r.status === 200 && r.body.sucesso === false && r.body.campoRepetido === "email" && r.body.matricula === ID(101) && Number(await contar(nova.nome)) === 0,
+    "criar com o e-mail de uma ficha da Vila A: recusa, com a ficha, e nada é gravado", corpoDe(r));
+  r = await pessoas("va", { ...nova, telefone: "91 98108 0102" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && r.body.matricula === undefined && !/Bruno/.test(corpoDe(r)) && Number(await contar(nova.nome)) === 0,
+    "criar com o celular de uma ficha fora do alcance: recusa sem dizer de quem", corpoDe(r));
+  r = await pessoas("va", { ...nova, nome: "  bruno  único teste e2e108 " });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "nome" && r.body.matricula === undefined, "criar com o nome completo de uma ficha fora do alcance: recusa", corpoDe(r));
+  r = await pessoas("va", { ...nova, email: "nova.pessoa@example.org", telefone: "91981080199" });
+  ok(r.body.sucesso === true && Number(await contar(nova.nome)) === 1, "sem repetição: cria", corpoDe(r));
+  r = await pessoas("va", { ...nova, email: "outra.nova@example.org" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "nome" && Number(await contar(nova.nome)) === 1, "o mesmo nome de novo, logo depois: recusa (a ficha que acabou de nascer)", corpoDe(r));
+  r = await pessoas("va", { membroId: ID(105), nome: "Elias Antigo Teste E2E108", congregacaoId: VA, status: "ATIVO", telefone: "91981080105" });
+  ok(r.body.sucesso === true && (await escalar(`SELECT Telefone FROM MembroReferencia WHERE MembroId = ${ID(105)}`)) === "91981080105",
+    "a ficha antiga de nome repetido continua editável no resto (o nome que não muda não trava)", corpoDe(r));
+  r = await pessoas("va", { membroId: ID(103), nome: "Ana Unica Teste E2E108", congregacaoId: VA, status: "ATIVO" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "nome" && (await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${ID(103)}`)) === "Carla Livre Teste E2E108",
+    "editar pondo o nome de outra ficha: recusa e a ficha fica como estava", corpoDe(r));
+
+  // 9. a ficha campo a campo (EdicaoFicha)
+  console.log("== 9. a ficha campo a campo ==");
+  const campo = (quem, membroId, corpo) => chamarRota("EdicaoFicha/index.js", { metodo: "POST", token: tok[quem](), binding: { membroId: String(membroId), acao: "campo" }, corpo });
+  r = await campo("va", ID(103), { campo: "telefone", valor: "(91) 98108-0101" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && r.body.matricula === ID(101), "o celular de outra ficha da Vila A: recusa, com a ficha", corpoDe(r));
+  r = await campo("va", ID(103), { campo: "email", valor: "BRUNO.unico@example.org" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "email" && r.body.matricula === undefined && !/Bruno/.test(corpoDe(r)), "o e-mail de uma ficha fora do alcance: recusa sem dizer de quem", corpoDe(r));
+  r = await campo("geral", ID(103), { campo: "nome", valor: "bruno unico teste e2e108" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "nome" && r.body.matricula === ID(102), "a Geral pondo o nome de outra ficha: recusa, com a ficha", corpoDe(r));
+  r = await campo("va", ID(101), { campo: "telefone", valor: "91 98108 0101" });
+  ok(r.body.sucesso === true && r.body.campoRepetido === undefined, "o próprio celular escrito de outro jeito: não é repetição", corpoDe(r));
+  r = await campo("va", ID(103), { campo: "telefone", valor: "91981080103" });
+  ok(r.body.sucesso === true && (await escalar(`SELECT Telefone FROM MembroReferencia WHERE MembroId = ${ID(103)}`)) === "91981080103", "um celular livre: grava", corpoDe(r));
+
+  // 10. a própria pessoa: Meus Dados e a sugestão (só "já está em outro cadastro", sem caso)
+  console.log("== 10. a própria pessoa: Meus Dados e a sugestão ==");
+  const meus = (corpo) => chamarRota("AtualizarMeusDados/index.js", { metodo: "POST", token: tok.davi(), binding: { matricula: String(ID(104)) }, corpo });
+  r = await meus({ email: "Bruno.Unico@example.org" });
+  ok(r.body.sucesso === false && r.body.campo === "email" && /outro cadastro/.test(r.body.mensagem || "") && !/Bruno/.test(corpoDe(r)) && !corpoDe(r).includes(String(ID(102))),
+    "Meus Dados com o e-mail de outra pessoa: recusa, sem dizer de quem", corpoDe(r));
+  r = await meus({ telefone: "(91) 98108-0101" });
+  ok(r.body.sucesso === false && r.body.campo === "telefone", "Meus Dados com o celular de outra pessoa: recusa", corpoDe(r));
+  r = await meus({ email: "davi.novo@example.org" });
+  ok(r.body.sucesso === true && (await escalar(`SELECT Email FROM MembroReferencia WHERE MembroId = ${ID(104)}`)) === "davi.novo@example.org", "um e-mail livre: grava", corpoDe(r));
+  const sugerir = (campos) => chamarRota("SolicitarEdicaoPessoa/index.js", { metodo: "POST", token: tok.davi(), binding: { matricula: String(ID(104)) }, corpo: { campos } });
+  const pedidos = () => escalar(`SELECT COUNT(*) FROM SolicitacoesEdicaoPessoa WHERE MembroId = ${ID(104)}`);
+  r = await sugerir({ nome: "Ana Unica Teste E2E108" });
+  ok(r.body.sucesso === false && /outro cadastro/.test(r.body.mensagem || "") && Number(await pedidos()) === 0, "sugerir o nome de outra pessoa: recusa, sem criar o pedido", corpoDe(r));
+  r = await sugerir({ nome: "Fábio Futuro Teste E2E108" });
+  ok((r.status === 201 || r.body.sucesso === true) && Number(await pedidos()) === 1, "sugerir um nome livre: o pedido vai para a caixa da secretaria", corpoDe(r));
+
+  // 11. a decisão da sugestão: o nome que, nesse meio-tempo, foi para outra ficha não é aplicado
+  console.log("== 11. a decisão da sugestão ==");
+  await ficha(107, { nome: "Fabio Futuro Teste E2E108", congregacaoId: VA });
+  const pedido = await L.um(`SELECT TOP 1 c.SolicitacaoId, c.CampoId FROM SolicitacoesEdicaoCampos c JOIN SolicitacoesEdicaoPessoa s ON s.SolicitacaoId = c.SolicitacaoId
+    WHERE s.MembroId = ${ID(104)} AND c.NomeCampo = N'nome'`);
+  r = await chamarRota("GestaoFilaAprovacoes/index.js", { metodo: "POST", token: tok.geral(), binding: { solicitacaoId: String(pedido.SolicitacaoId), acao: "decidir" },
+    corpo: { decisoes: [{ campoId: pedido.CampoId, decisao: "APROVADO" }] } });
+  ok(r.body.sucesso === false && /Recuse a sugestão/.test(r.body.mensagem || "") && (await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${ID(104)}`)) === "Davi Membro Teste E2E108",
+    "aplicar o nome que já está em outra ficha: não aplica e pede para recusar com o motivo", corpoDe(r));
+
+  // 12. a fila de cadastros (o pré-cadastro): o repetido vai para CORREÇÃO, sem ficha nova
+  console.log("== 12. a fila de cadastros ==");
+  const lancar = (corpo) => chamarRota("PreCadastros/index.js", { metodo: "POST", token: tok.va(), corpo: { congregacaoId: VA, consentimentoDaPessoa: true, dataNascimento: "1990-02-02",
+    sexo: "F", estadoCivil: "SOLTEIRO", ...corpo } });
+  const pre = (nome) => L.um(`SELECT TOP 1 Situacao, Pendencias, MembroIdRepetido, PreCadastroId FROM PreCadastros WHERE Nome = @n ORDER BY PreCadastroId DESC`, { n: nome });
+  r = await lancar({ nome: "Gabi Fila Teste E2E108", email: "ana.unica@example.org" });
+  let p = await pre("Gabi Fila Teste E2E108");
+  ok(p && p.Situacao === "CORRECAO" && /EMAIL_REPETIDO/.test(p.Pendencias || "") && p.MembroIdRepetido === ID(101) && Number(await contar("Gabi Fila Teste E2E108")) === 0,
+    "lançar com o e-mail de outra ficha: CORREÇÃO (EMAIL_REPETIDO), junto da ficha, sem ficha nova", { p, r: corpoDe(r) });
+  r = await lancar({ nome: "Bruno Unico Teste E2E108", telefone: "91981080777" });
+  p = await pre("Bruno Unico Teste E2E108");
+  ok(p && p.Situacao === "CORRECAO" && /NOME_REPETIDO/.test(p.Pendencias || "") && p.MembroIdRepetido === ID(102), "lançar com o nome de outra ficha: CORREÇÃO (NOME_REPETIDO)", p);
+  ok(Number(await escalar(`SELECT COUNT(*) FROM CasosCadastroGeral WHERE Tipo = N'PRECADASTRO_REPETIDO' AND MembroIdExistente = ${ID(102)} AND PreCadastroId = @p`, { p: p && p.PreCadastroId })) === 1,
+    "a ficha repetida é de outra congregação: o caso vai também à Secretaria Geral");
+
+  // 13. o importador antigo (a planilha do app antigo, só da Geral)
+  console.log("== 13. o importador antigo ==");
+  r = await chamarRota("ImportarPessoas/index.js", { metodo: "POST", token: tok.geral(), corpo: { linhas: [
+    { membroId: ID(110), nome: "ANA ÚNICA TESTE E2E108" }, { membroId: ID(111), nome: "Hugo Planilha Teste E2E108" },
+    { membroId: ID(105), nome: "Elias Antigo Teste E2E108", sobrescrever: true }] } });
+  ok(r.status === 200 && r.body.resumo && r.body.resumo.criados === 1 && r.body.resumo.atualizados === 1 && r.body.resumo.nomeRepetido === 1
+    && Number(await escalar(`SELECT COUNT(*) FROM MembroReferencia WHERE MembroId = ${ID(110)}`)) === 0,
+    "o nome de outra ficha fica de fora; o nome que não muda (a ficha antiga repetida) atualiza", corpoDe(r));
+}
+
 async function principal() {
   await parteBanco();
   await limpar();
+  await parteRotas();   // (as fichas da parte 2 ficam: a base é restaurada a cada roteiro, e os casos e pedidos apontam para elas)
   fim("e2e-108 dados que não repetem");
 }
 principal().catch((e) => { console.log("ERRO no roteiro:", e && e.stack ? e.stack : e); L.shimEncerrar(); process.exitCode = 1; });

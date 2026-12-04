@@ -13,6 +13,7 @@ jest.mock("../estruturaTermoDb", () => ({
   listaDoNivel: jest.fn(async () => ({ nivel: "local", ano: 2027, numeros: { termos: 1 }, lista: [] })),
   modelos: jest.fn(async () => ({ ano: 2027, lista: [] })),
   salvarModelo: jest.fn(async () => ({ salvo: true })),
+  exemploDoModelo: jest.fn(async (pool, chave) => (chave === "TESOUREIRO" ? { termo: { arquivo: "exemplo-termo-tesoureiro.pdf" } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Modelo não encontrado." } } })),
   loteDoAssinante: jest.fn(async (pool, membroId) => (membroId === 100 ? { papel: "PRESIDENTE", lista: [] } : { erro: { status: 404, body: { sucesso: false, mensagem: "Termo não encontrado." } } })),
   assinarLote: jest.fn(async () => ({ assinados: 2, deFora: 0 })),
   abrir: jest.fn(async () => ({ termo: { termoId: 7 } })),
@@ -102,6 +103,18 @@ describe("a secretaria: a lista, o balcão e os modelos", () => {
     expect((await chamar({ metodo: "POST", acao: "modelos", id: "TESOUREIRO", token: tok.geral(), corpo: { texto: "<b>curto</b>" } })).res.status).toBe(400);
     expect(db.salvarModelo).not.toHaveBeenCalled();
     expect((await chamar({ metodo: "POST", acao: "modelos", id: "TESOUREIRO", token: tok.geral(), corpo: { texto: "cuidar das contas da Congregação com zelo." } })).res.status).toBe(200);
+  });
+  test("ver como fica no PDF (r34-modelos): o exemplo do modelo, só a Geral, marcado como exemplo; a chave lixo é 400 e a que não existe, 404", async () => {
+    const pdf = require("../pdfTermoPosse");
+    expect((await chamar({ acao: "modelos", id: "TESOUREIRO", token: tok.local() })).res.status).toBe(403);
+    expect((await chamar({ acao: "modelos", id: "teso'; --", token: tok.geral() })).res.status).toBe(400);
+    expect((await chamar({ acao: "modelos", id: "NAOEXISTE", token: tok.geral() })).res.status).toBe(404);
+    expect(pdf.gerarPdfTermo).not.toHaveBeenCalled();
+    const c = await chamar({ acao: "modelos", id: "TESOUREIRO", token: tok.geral() });
+    expect(c.res.status).toBe(200);
+    expect(c.res.headers["Content-Type"]).toBe("application/pdf");
+    expect(c.res.headers["Content-Disposition"]).toMatch(/exemplo-termo-tesoureiro\.pdf/);
+    expect(pdf.gerarPdfTermo.mock.calls[0][1]).toMatchObject({ exemplo: true });
   });
 });
 

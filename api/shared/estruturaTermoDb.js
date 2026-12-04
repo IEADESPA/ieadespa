@@ -354,6 +354,21 @@ function exemploDoCargo(chave) {
   };
   return m[chave] || m.OUTRAS;
 }
+// "Ver como fica no PDF" (r34-modelos): o termo de EXEMPLO do modelo, com o texto de hoje e os colchetes no lugar da pessoa. Sem CPF, sem endereço, sem
+// código e sem assinatura: o PDF sai marcado "EXEMPLO DO MODELO, SEM VALOR" e sem o QR (pdfTermoPosse, { exemplo: true }).
+async function exemploDoModelo(pool, chave, hoje) {
+  const m = await lerModelo(pool, chave);
+  if (!m) return recusa(404, "Modelo não encontrado.");
+  const ano = anoDe(hoje);
+  const x = { ...EXEMPLO, modelo: { chave: m.Chave, texto: m.Texto }, ...exemploDoCargo(m.Chave), inicio: `${ano}-01-01`, fim: `${ano}-12-31`, data: `${ano}-01-01` };
+  const marcar = (txt) => exemploMarcado(txt, ano);
+  return { termo: {
+    protocolo: "EXEMPLO", codigo: "", resumo: "", cabecalho: `Exemplo do modelo ${m.Nome} · mandato de [data da posse] a 31/12/${ano}`,
+    titulo: marcar(regras.tituloDoTermo(x)), parte1: regras.parte1(x).map(([tit, txt]) => [tit, marcar(txt)]), parte2: marcar(regras.parte2(x)), parte3: marcar(regras.parte3(x)),
+    frase: regras.FRASE, assinaturas: ["Tomou posse", "Deu a posse", "Presidente", "Secretário Geral"].map((papel) => ({ papel, nome: "", quando: "", como: "", feita: false })),
+    arquivo: `exemplo-termo-${m.Chave.toLowerCase().replace(/_/g, "-")}.pdf`
+  } };
+}
 // as datas do exemplo também vão entre colchetes: "de [data da posse]"
 const exemploMarcado = (txt, ano) => String(txt).replace(`de 1º de janeiro a 31 de dezembro de ${ano}`, `de [data da posse] a 31 de dezembro de ${ano}`)
   .replace(`Parauapebas-PA, 1º de janeiro de ${ano}.`, "Parauapebas-PA, [data da assinatura].");
@@ -423,4 +438,4 @@ async function conferir(pool, codigoBruto, hoje) {
 }
 
 module.exports = { lerTermo, papeisDaGeral, meusTermos, meuTermo, aceitarMeu, aceitarNoBalcao, listaDoNivel, abrir, loteDoAssinante, assinarLote,
-  modelos, salvarModelo, dadosDoPdf, conferir, resumoDoTermo };
+  modelos, exemploDoModelo, salvarModelo, dadosDoPdf, conferir, resumoDoTermo };

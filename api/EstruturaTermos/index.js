@@ -8,6 +8,7 @@
 //   GET  /api/termos-posse/lista?ano=      -> os termos do alcance (r34-area), os números e o PDF de quem eu pus no cargo
 //   POST /api/termos-posse/balcao/{id}     -> { frase: true, senha } o aceite no balcão: a pessoa digita a senha DELA (r34-balcao)
 //   GET  /api/termos-posse/modelos         -> os modelos da parte 1 (só a Geral, r34-modelos)
+//   GET  /api/termos-posse/modelos/{chave} -> "Ver como fica no PDF": o termo de EXEMPLO do modelo (marcado, sem pessoa, sem QR)
 //   POST /api/termos-posse/modelos/{chave} -> { texto } salvar um modelo (o do dirigente é o Art. 117 e não se muda)
 // O PRESIDENTE E O SECRETÁRIO GERAL (o mandato vigente do cargo da Geral):
 //   GET  /api/termos-posse/assinar?ano=    -> os termos de todo mundo, com o que está pronto para eu assinar (r34-pres, r34-secg)
@@ -83,9 +84,17 @@ module.exports = async function (context, req) {
     if (acao === "lista") { devolver({ hoje, ...(await db.listaDoNivel(await getPool(), visao, hoje, ano)) }); return; }
     if (acao === "modelos") {
       if (nivelDaVisao(visao) !== "geral") { responder(403, { sucesso: false, mensagem: "Os modelos do termo, só a Secretaria Geral cuida." }); return; }
-      if (metodo === "GET") { devolver(await db.modelos(await getPool(), hoje)); return; }
+      if (metodo === "GET" && !dados.id) { devolver(await db.modelos(await getPool(), hoje)); return; }
       const chave = typeof dados.id === "string" && CHAVE_MODELO.test(dados.id) ? dados.id : null;
       if (!chave) { responder(400, { sucesso: false, mensagem: "Modelo inválido." }); return; }
+      if (metodo === "GET") {
+        const r = await db.exemploDoModelo(await getPool(), chave, hoje);
+        if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+        const pdf = await gerarPdfTermo(r.termo, { emitidoEm: hoje, exemplo: true });
+        context.res = { status: 200, isRaw: true, body: pdf,
+          headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="${r.termo.arquivo}"` } };
+        return;
+      }
       const pedido = regras.validarModelo(req.body);
       if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
       devolver(await db.salvarModelo(await getPool(), visao, chave, pedido.texto));

@@ -1,5 +1,6 @@
 <!-- 5. CADASTRAR PESSOA EM ETAPAS (rodada 8, opção 3 "com a prévia da ficha"): as 5 etapas em círculos ligados por linha, a ficha como vai ficar
-     ao lado (muda enquanto se preenche) e a BARRA QUE CONFERE nome, nascimento e CPF ao digitar (17/11: CPF de outra ficha não deixa concluir). -->
+     ao lado (muda enquanto se preenche) e a BARRA QUE CONFERE nome, nascimento e CPF ao digitar (17/11: CPF de outra ficha não deixa concluir). #124 (04/12,
+     "tudo trava"): o nome completo, o celular e o e-mail de outra ficha também não deixam concluir (a barra da etapa de cada um). -->
 <script lang="ts">
   import { pedir } from "../../comum/api";
   import { dataBr, idade, iniciais, telefoneMascarado } from "../../comum/formato";
@@ -29,7 +30,8 @@
   let erro = $state("");
   let salvando = $state(false);
   let feito = $state<{ matricula: number | null; mensagem: string } | null>(null);
-  interface Conferencia { cpf?: { situacao: string; mensagem?: string; matricula?: number; nome?: string }; parecidos?: { matricula: number; nome: string; congregacao: string | null }[]; bloqueia?: boolean }
+  interface Repetido { campo: string; situacao: string; mensagem: string; matricula?: number; nome?: string }
+  interface Conferencia { cpf?: { situacao: string; mensagem?: string; matricula?: number; nome?: string }; parecidos?: { matricula: number; nome: string; congregacao: string | null }[]; repetidos?: Repetido[]; bloqueia?: boolean }
   let conf = $state<Conferencia | null>(null);
   let confEspera: ReturnType<typeof setTimeout> | null = null;
 
@@ -66,21 +68,32 @@
   async function conferir() {
     const cpf = r.cpf.replace(/\D/g, "");
     const meu = ++confSeq;
-    if (!cpf && !(r.nome.trim().length >= 2 && r.dataNascimento)) { conf = null; return; }
-    const x = await pedir<Conferencia>("/cadastro/conferir", { metodo: "POST", corpo: { cpf: cpf || null, nome: r.nome.trim() || null, dataNascimento: r.dataNascimento || null, congregacaoId: r.congregacaoId } });
+    const email = r.email.trim(), telefone = r.telefone.trim();
+    if (!cpf && !email && !telefone && r.nome.trim().length < 2) { conf = null; return; }
+    const x = await pedir<Conferencia>("/cadastro/conferir", { metodo: "POST", corpo: { cpf: cpf || null, nome: r.nome.trim() || null, dataNascimento: r.dataNascimento || null,
+      congregacaoId: r.congregacaoId, email: email || null, telefone: telefone || null } });
     if (meu !== confSeq) return;   // a resposta de um CPF antigo não vale para o de agora
     if (x.ok) { conf = x.dados; confCpf = cpf; return; }
     // sem conferir agora: vale o que já se sabia do MESMO CPF; CPF mudou, sem bloqueio (o servidor confere de novo ao salvar)
     if (confCpf !== cpf) conf = null;
   }
   const bloqueia = $derived(!!conf?.bloqueia);
+  // o CPF de outra ficha (17/11) e, desde a #124, o nome, o celular e o e-mail: cada um trava a etapa onde se digita (o nome e o CPF a 1ª; o contato a 3ª)
+  const cpfRepetido = $derived(conf?.cpf?.situacao === "NO_ESCOPO" || conf?.cpf?.situacao === "FORA_DO_ESCOPO");
+  const repetidoDe = (campos: string[]) => (conf?.repetidos ?? []).filter((x) => campos.includes(x.campo));
 
   function faltaNaEtapa(i: number): string {
     if (i === 0) {
       if (r.nome.trim().length < 3) return "Escreva o nome completo.";
       if (!r.dataNascimento) return "Informe a data de nascimento.";
       if (!r.sexo) return "Escolha o sexo.";
-      if (bloqueia) return "Este CPF já está em outra ficha: abra a ficha que já existe.";
+      if (cpfRepetido) return "Este CPF já está em outra ficha: abra a ficha que já existe.";
+      const nome = repetidoDe(["nome"])[0];
+      if (nome) return nome.mensagem;
+    }
+    if (i === 2) {
+      const contato = repetidoDe(["telefone", "email"])[0];
+      if (contato) return contato.mensagem;
     }
     if (i === 3) {
       if (!r.congregacaoId) return "Escolha a congregação.";
@@ -96,7 +109,7 @@
   }
   async function salvar() {
     if (salvando) return;
-    for (const i of [0, 3]) { const f = faltaNaEtapa(i); if (f) { erro = f; cadastro.r.etapa = i; return; } }
+    for (const i of [0, 2, 3]) { const f = faltaNaEtapa(i); if (f) { erro = f; cadastro.r.etapa = i; return; } }
     salvando = true; erro = "";
     const corpo: Record<string, unknown> = {
       gerarMatricula: true, nome: r.nome.trim(), dataNascimento: r.dataNascimento, sexo: r.sexo, estadoCivil: r.estadoCivil || null, escolaridade: r.escolaridade || null,
@@ -129,25 +142,38 @@
       return;
     }
     salvando = false;
-    const c = x.corpo as { cpfRepetido?: string; matricula?: number } | null;
+    const c = x.corpo as { cpfRepetido?: string; campoRepetido?: string; matricula?: number } | null;
     if (c?.cpfRepetido) { conf = { cpf: { situacao: c.cpfRepetido, mensagem: x.mensagem, ...(c.matricula ? { matricula: c.matricula } : {}) }, bloqueia: true }; cadastro.r.etapa = 0; }
+    else if (c?.campoRepetido) {
+      // #124: o servidor conferiu de novo ao salvar (alguém gravou o mesmo dado no meio): a barra mostra e a tela volta à etapa do campo
+      const rep: Repetido = { campo: c.campoRepetido, situacao: c.matricula ? "NO_ESCOPO" : "FORA_DO_ESCOPO", mensagem: x.mensagem, ...(c.matricula ? { matricula: c.matricula } : {}) };
+      conf = { ...(conf ?? {}), repetidos: [...(conf?.repetidos ?? []).filter((y) => y.campo !== rep.campo), rep], bloqueia: true };
+      cadastro.r.etapa = c.campoRepetido === "nome" ? 0 : 2;
+    }
     erro = x.mensagem;
   }
   const opcoesEstadoCivil = Object.entries(ESTADO_CIVIL).map(([valor, [m, f]]) => ({ valor, rotulo: m === f ? m : `${m} / ${f}` }));
   const opcoesEscolaridade = Object.entries(ESCOLARIDADE).map(([valor, rotulo]) => ({ valor, rotulo }));
+  const ROTULO_REPETIDO: Record<string, string> = { nome: "Nome repetido.", email: "E-mail repetido.", telefone: "Celular repetido." };
   const FORMAS = [{ valor: "BATISMO", rotulo: "Batismo" }, { valor: "CARTA_MUDANCA", rotulo: "Carta de mudança" }, { valor: "RECONCILIACAO", rotulo: "Reconciliação" }, { valor: "ACLAMACAO", rotulo: "Aclamação" }, { valor: "CONGREGADO", rotulo: "Ainda não é membro" }];
 </script>
 
-{#snippet barraConfere()}
-  {#if conf?.cpf && (conf.cpf.situacao === "NO_ESCOPO" || conf.cpf.situacao === "FORA_DO_ESCOPO")}
+{#snippet barraConfere(campos: string[])}
+  {#if campos.includes("cpf") && conf?.cpf && cpfRepetido}
     <Aviso tom="erro">
       <strong>Este CPF já tem cadastro.</strong> {conf.cpf.mensagem ?? ""}
       {#snippet acao()}{#if conf?.cpf?.matricula}<Botao tipo="linha" tam="pequeno" onclick={() => ir({ tela: "ficha", id: conf!.cpf!.matricula!, secao: "resumo" })}>Ir para a ficha {conf.cpf.matricula}</Botao>{/if}{/snippet}
     </Aviso>
-  {:else if conf?.cpf?.situacao === "INVALIDO"}
+  {:else if campos.includes("cpf") && conf?.cpf?.situacao === "INVALIDO"}
     <Aviso tom="alerta"><strong>CPF inválido.</strong> Confira os 11 números.</Aviso>
   {/if}
-  {#if conf?.parecidos?.length}
+  {#each repetidoDe(campos) as rep (rep.campo)}
+    <Aviso tom="erro">
+      <strong>{ROTULO_REPETIDO[rep.campo] ?? "Já tem cadastro."}</strong> {rep.mensagem}
+      {#snippet acao()}{#if rep.matricula}<Botao tipo="linha" tam="pequeno" onclick={() => ir({ tela: "ficha", id: rep.matricula!, secao: "resumo" })}>Ir para a ficha {rep.matricula}</Botao>{/if}{/snippet}
+    </Aviso>
+  {/each}
+  {#if campos.includes("cpf") && conf?.parecidos?.length}
     <Aviso tom="alerta"><strong>Parece com quem já tem ficha:</strong> {conf.parecidos.map((p) => `${p.nome} (${p.matricula}${p.congregacao ? " · " + p.congregacao : ""})`).join("; ")}. Confira antes de cadastrar de novo.</Aviso>
   {/if}
 {/snippet}
@@ -164,16 +190,17 @@
       <div class="grupo"><span class="rot">Estado civil</span><Escolha rotulo="Escolha" estilo="campo" larga valor={r.estadoCivil || null} opcoes={opcoesEstadoCivil} onescolher={(v) => (cadastro.r.estadoCivil = v ?? "")} /></div>
       <div class="grupo"><span class="rot">Escolaridade</span><Escolha rotulo="Escolha" estilo="campo" larga valor={r.escolaridade || null} opcoes={opcoesEscolaridade} onescolher={(v) => (cadastro.r.escolaridade = v ?? "")} /></div>
     </div>
-    {@render barraConfere()}
+    {@render barraConfere(["cpf", "nome"])}
   {:else if r.etapa === 1}
     <Campo rotulo="Nome da mãe" opcional valor={r.nomeMae} oninput={(v) => (cadastro.r.nomeMae = v)} />
     <Campo rotulo="Nome do pai" opcional valor={r.nomePai} oninput={(v) => (cadastro.r.nomePai = v)} />
     <p class="nota">A filiação vai na carteirinha física e na digital.</p>
   {:else if r.etapa === 2}
     <div class="duas">
-      <Campo rotulo="Celular" opcional tipo="tel" valor={r.telefone} oninput={(v) => (cadastro.r.telefone = v)} inputmode="tel" placeholder="(00) 00000-0000" />
-      <Campo rotulo="E-mail" opcional tipo="email" valor={r.email} oninput={(v) => (cadastro.r.email = v)} dica="É por onde a pessoa cria a senha." />
+      <Campo rotulo="Celular" opcional tipo="tel" valor={r.telefone} oninput={(v) => (cadastro.r.telefone = v)} onblur={conferirDepois} inputmode="tel" placeholder="(00) 00000-0000" />
+      <Campo rotulo="E-mail" opcional tipo="email" valor={r.email} oninput={(v) => (cadastro.r.email = v)} onblur={conferirDepois} dica="É por onde a pessoa cria a senha." />
     </div>
+    {@render barraConfere(["telefone", "email"])}
     <div class="end">
       <Campo rotulo="Rua" opcional valor={r.logradouro} oninput={(v) => (cadastro.r.logradouro = v)} autocomplete="address-line1" />
       <Campo rotulo="Número" valor={r.numero} oninput={(v) => (cadastro.r.numero = v)} />
@@ -219,7 +246,7 @@
       <div class="linha-c"><span>Departamento</span><strong>{nomeDep || "—"}</strong></div>
       <div class="linha-c"><span>Serve em</span><strong>{nomeMinisterio || "—"}</strong></div>
     </div>
-    {@render barraConfere()}
+    {@render barraConfere(["cpf", "nome", "telefone", "email"])}
   {/if}
 {/snippet}
 

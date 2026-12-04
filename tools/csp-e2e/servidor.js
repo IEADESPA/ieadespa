@@ -1,7 +1,8 @@
 // Servidor de teste (node puro, sem dependências): serve uma pasta app/ e responde /api/* com uma API SIMULADA determinística.
 // - Opcional: cabeçalho Content-Security-Policy (a política final do projeto) em todas as respostas.
 // - Registra TODA chamada a /api (método, rota, corpo normalizado), separada pelo cabeçalho x-acao que o cobertor põe em cada aba.
-// - Respostas: login (auth/entrar, o login novo de 03/12/2026: a matrícula 5 = líder GERAL com todas as permissões, a 20 = membro; e as rotas antigas
+// - Respostas: login (auth/entrar, o login novo de 03/12/2026: a matrícula 5 = líder GERAL com todas as permissões, a 20 = membro; o link de criar a senha,
+//   auth/link-senha, 04/12/2026: o segredo de teste é "A" 43 vezes; e as rotas antigas
 //   auth/login e membro/entrar, que a BASE comparada ainda usa) e verificação de certificado têm JSON
 //   explícito; as demais rotas respondem {"sucesso":true} com o cabeçalho "x-simulado: universal" — o instrumento da página troca o corpo por um
 //   registro "universal" montado a partir do modelo (modelo-respostas.json: todos os campos que o front lê, listas com 2 itens, textos simples).
@@ -55,6 +56,9 @@ function respostaApi(metodo, r, bruto, permissoes) {
   }
   if (metodo === "POST" && r === "/api/auth/renovar") return { corpo: { sucesso: false, mensagem: "Entre com a matrícula e a senha." } };   // nenhum aparelho lembrado no teste
   if (metodo === "POST" && r === "/api/auth/criar-senha") return { corpo: Object.assign({}, LOGIN_MEMBRO, { matricula: "20" }) };
+  // o link de criar a senha de quem recebe um cargo (04/12/2026): só o segredo de teste (43 letras "A") abre o "crie a sua senha"
+  if (metodo === "POST" && r === "/api/auth/link-senha") return { corpo: dados.link === "A".repeat(43) ? { sucesso: true, criarSenha: "LINK", bilhete: "bilhete-simulado-link", nome: "Membro de Mentira", matricula: "20" }
+    : { sucesso: false, mensagem: "Este link não vale mais: ele vale uma vez só, por 24 horas, e cai quando sai outro. Peça outro à secretaria, ou use \"Esqueci a senha\" na tela de entrar." } };
   if (metodo === "POST" && r === "/api/membro/solicitar-codigo") return { corpo: { sucesso: true, mensagem: "Se a matrícula tiver e-mail cadastrado, o código foi enviado." } };
   // a base antiga recebe a sessão com "crie o PIN"; o login novo lê só criarSenha e bilhete (o código não abre sessão)
   if (metodo === "POST" && r === "/api/membro/confirmar-codigo") return { corpo: Object.assign({}, LOGIN_MEMBRO, { matricula: String(dados.matricula || "20"), precisaCriarPin: true, criarSenha: "ESQUECI", bilhete: "bilhete-simulado" }) };

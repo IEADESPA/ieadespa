@@ -286,8 +286,13 @@ Cada versão parte da base da anterior (`BASE=...`):
   cargo, o cargo que sobe para a Geral, a junção que traz o cargo, com o e-mail da ficha do cargo travado), e o link de criar a senha (só o hash no
   banco, 24 horas, uso único, o que não gasta ao abrir, o novo que derruba o anterior, o cargo tirado que o cancela, o vencido, sem e-mail a provisória
   do nível de cima, o e-mail que não sai, o cargo que muda sem subir que não mexe em nada, e lixo com a mesma resposta). O e-mail é falso (capturado).
-  Resultado de referência (04/12/2026): **111/111**; cada correção da seção 13 desligada derruba a verificação dela.
+  Resultado de referência (04/12/2026): **136/136**; cada correção da seção 13 desligada derruba a verificação dela.
   A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
+- **Juntar fichas antes da importação** (issues #107 e #108, 04/12/2026), mesma base `cenario-500`. O `e2e-107-juntar-guarda.js` monta o próprio
+  cenário e prova: o e-mail e o celular que passam da ficha que sai para a que fica (e voltam ao desfazer) com o índice único deles (o equivalente ao da
+  migração 190, criado pelo roteiro se a base ainda não o tiver); o CPF fora dos retratos da ficha que fica (só o de antes, quando a junção o troca, para
+  desfazer); desfazer limpando o que a junção guardou; a limpeza dos 30 dias rodando ao juntar e levando o retrato de depois; a exclusão LGPD alcançando as
+  junções em cadeia e não tocando a junção de outra pessoa. Resultado de referência (04/12/2026): **14/14**; no código de antes, 6/14.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

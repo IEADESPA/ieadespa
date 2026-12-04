@@ -13,7 +13,9 @@
 //  - a ficha que sai é apagada no fim: a chave estrangeira confere que NADA ficou apontando para ela (senão a transação inteira volta); o número vai para
 //    MatriculasLivres (o próximo cadastro novo recebe esse número);
 //  - a trilha (AuditLog) nas duas fichas, com quem juntou; o registro JuncoesFichas guarda as linhas movidas e a ficha que saiu, para conferir e desfazer
-//    (30 dias; depois a ficha que saiu e o arquivo são apagados do registro — fica só o resumo).
+//    (30 dias; depois a ficha que saiu, os retratos da que ficou e o arquivo são apagados do registro — fica só o resumo). O que ele guarda segue a regra de
+//    guarda do cadastro (04/12/2026): o CPF da ficha que fica não fica em texto (paraGuardar); a limpeza dos 30 dias roda ao juntar, ao listar e na rotina
+//    diária (aplicarRetencao, chamada pelo NotificacoesAgendador); desfazer limpa o que a junção guardou; a exclusão LGPD alcança as junções em cadeia.
 const crypto = require("crypto");
 const { sql } = require("./db");
 const auth = require("./auth");
@@ -111,11 +113,54 @@ async function travarDupla(rq, a, b) {
     await rq().input("id", sql.Int, id).query(`SELECT MembroId FROM MembroReferencia WITH (XLOCK, ROWLOCK, HOLDLOCK) WHERE MembroId = @id`);
   }
 }
-// A "versão" das duas fichas que a tela leu: se qualquer campo comparado mudar, muda a versão.
+// As chaves da junção, tiradas da chave do servidor (como a sessão e o segundo fator): uma para a versão, outra para a marca do CPF.
+let chavesDaJuncao = null;
+function chaveDaJuncao(uso) {
+  if (!chavesDaJuncao) {
+    const segredo = require("./segredoSessao").resolverSegredo();
+    const tirar = (info) => Buffer.from(crypto.hkdfSync("sha256", segredo, "ieadespa-juntar-fichas", info, 32));
+    chavesDaJuncao = { versao: tirar("versao-v1"), cpf: tirar("cpf-marca-v1") };
+  }
+  return chavesDaJuncao[uso];
+}
+// A "versão" das duas fichas que a tela leu: se qualquer campo comparado mudar, muda a versão. Leva a chave do servidor (04/12/2026): a tela só a devolve.
 function versaoDaDupla(fica, sai) {
   const v = [fica.MembroId, sai.MembroId, ...[fica, sai].map((l) => R.COLUNAS_FICHA.map((c) => R.textoDaColuna(l[c])))];
-  return crypto.createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 20);
+  return crypto.createHmac("sha256", chaveDaJuncao("versao")).update(JSON.stringify(v)).digest("hex").slice(0, 20);
 }
+// O que a junção guarda da ficha que fica (04/12/2026), na regra de guarda do cadastro: o CPF não fica em texto. O retrato de ANTES (para desfazer) leva o
+// CPF só quando a junção o troca (sem ele não dá para devolver); o de DEPOIS (para conferir, ao desfazer, que ninguém mexeu na ficha) leva só uma marca dele,
+// que confere se mudou e não devolve o número. As datas em AAAA-MM-DD.
+function marcaDoCpf(cpf) {
+  const t = R.textoDaColuna(cpf);
+  return t === null ? null : crypto.createHmac("sha256", chaveDaJuncao("cpf")).update(t).digest("hex");
+}
+function paraGuardar(linha, { cpfMudou = false, retrato } = {}) {
+  const g = {};
+  for (const col of R.COLUNAS_FICHA) {
+    if (col === "Cpf") continue;
+    const v = linha[col];
+    g[col] = v instanceof Date ? v.toISOString().slice(0, 10) : v === undefined ? null : v;
+  }
+  if (retrato === "DEPOIS") g.CpfMarca = marcaDoCpf(linha.Cpf);
+  else if (cpfMudou) g.Cpf = linha.Cpf === undefined ? null : linha.Cpf;
+  return g;
+}
+// Os retratos gravados antes de 04/12/2026 levavam o CPF nos dois (sem a marca): a conferência e a volta leem os dois jeitos.
+const temChave = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+function mudouDepoisDaJuncao(atual, depois) {
+  const comMarca = temChave(depois, "CpfMarca");
+  return R.COLUNAS_FICHA.some((col) => (col === "Cpf" && comMarca
+    ? marcaDoCpf(atual.Cpf) !== depois.CpfMarca
+    : R.textoDaColuna(atual[col]) !== R.textoDaColuna(depois[col] === undefined ? null : depois[col])));
+}
+function colunasDeVolta(antes, depois) {
+  const comMarca = temChave(depois, "CpfMarca");
+  return R.COLUNAS_FICHA.filter((col) => (col === "Cpf" && comMarca ? temChave(antes, "Cpf") : R.textoDaColuna(antes[col]) !== R.textoDaColuna(depois[col])));
+}
+// O CPF, o e-mail e o celular não repetem entre as fichas (índices únicos: o do CPF desde a 174; o do e-mail e o do celular, a 190): quando passam de uma ficha
+// para a outra, saem de uma antes de entrar na outra.
+const UNICAS_DA_FICHA = ["Cpf", "Email", "Telefone"];
 
 // ================================================================ a prévia: quantas linhas de cada tabela, os conflitos e as ligações entre as duas
 async function contarLinhas(rq, mapa, sai) {
@@ -300,6 +345,7 @@ async function arquivarEApagar(rq, mapa, juncaoId, t, linhas, { arquivar }) {
 
 // Junta as duas fichas. corpo: { a, b, escolhas, versao }. Devolve { sucesso, status, mensagem, juncaoId?, fica?, sai? }.
 async function juntar(pool, usuario, corpo) {
+  await purgarVencidas(pool);
   for (let tentativa = 1; ; tentativa++) {
     try {
       return await juntarUmaVez(pool, usuario, corpo);
@@ -347,8 +393,7 @@ async function juntarUmaVez(pool, usuario, corpo) {
     }
     const mapa = av.mapa;
     const fichaSai = (await rq().input("s", sql.Int, sai).query(`SELECT (SELECT * FROM MembroReferencia WHERE MembroId = @s FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER) AS j`)).recordset[0].j;
-    const antes = {};
-    for (const col of R.COLUNAS_FICHA) antes[col] = av.fica[col] instanceof Date ? av.fica[col].toISOString().slice(0, 10) : av.fica[col] === undefined ? null : av.fica[col];
+    const antes = paraGuardar(av.fica, { cpfMudou: escolhas.cpf === "SAI", retrato: "ANTES" });
     const escopo = av.geral ? "GERAL" : String(usuario.nivel || "").toUpperCase() === "AREA" ? "AREA" : "LOCAL";
     const reg = await rq().input("f", sql.Int, fica).input("s", sql.Int, sai).input("por", sql.Int, usuario.membroId).input("esc", sql.NVarChar(10), escopo)
       .input("escolhas", sql.NVarChar(sql.MAX), JSON.stringify(escolhas)).input("antes", sql.NVarChar(sql.MAX), JSON.stringify(antes)).input("fs", sql.NVarChar(sql.MAX), fichaSai)
@@ -431,15 +476,13 @@ async function juntarUmaVez(pool, usuario, corpo) {
 
     // ---- 4) a ficha que fica recebe o que foi escolhido da que sai
     const colsSai = Object.entries(escolhas).filter(([, lado]) => lado === "SAI").flatMap(([campo]) => R.CAMPOS[campo].colunas);
-    if (colsSai.includes("Cpf")) {
-      // o CPF é único: sai de uma antes de entrar na outra
-      await p().query(`DECLARE @cpf CHAR(11) = (SELECT Cpf FROM MembroReferencia WHERE MembroId = @s);
-                       UPDATE MembroReferencia SET Cpf = NULL WHERE MembroId = @s;
-                       UPDATE MembroReferencia SET Cpf = @cpf WHERE MembroId = @f;`);
-    }
-    const resto = colsSai.filter((x) => x !== "Cpf");
-    if (resto.length) {
-      await p().query(`UPDATE f SET ${resto.map((x) => `f.${q(x)} = s.${q(x)}`).join(", ")} FROM MembroReferencia f CROSS JOIN MembroReferencia s WHERE f.MembroId = @f AND s.MembroId = @s`);
+    if (colsSai.length) {
+      // os valores escolhidos são copiados à parte; o CPF, o e-mail e o celular saem da que sai (apagada logo abaixo) antes de entrar na que fica
+      const unicas = colsSai.filter((x) => UNICAS_DA_FICHA.includes(x));
+      await p().query(`SELECT ${colsSai.map((x) => q(x)).join(", ")} INTO #escolhidas FROM MembroReferencia WHERE MembroId = @s;
+        ${unicas.length ? `UPDATE MembroReferencia SET ${unicas.map((x) => `${q(x)} = NULL`).join(", ")} WHERE MembroId = @s;` : ""}
+        UPDATE f SET ${colsSai.map((x) => `f.${q(x)} = e.${q(x)}`).join(", ")} FROM MembroReferencia f CROSS JOIN #escolhidas e WHERE f.MembroId = @f;
+        DROP TABLE #escolhidas;`);
     }
     // a congregação mudou (escolheram a da ficha que sai): o dízimo ativo da ficha que fica vai junto, como na transferência
     if (escolhas.congregacao === "SAI" && Number(av.fica.CongregacaoId || 0) !== Number(av.sai.CongregacaoId || 0) && av.fica.CongregacaoId != null) {
@@ -460,8 +503,7 @@ async function juntarUmaVez(pool, usuario, corpo) {
 
     // ---- 6) o registro e a trilha
     const depois = (await rq().input("f", sql.Int, fica).query(`SELECT ${COLS_FICHA_SQL} FROM MembroReferencia m WHERE m.MembroId = @f`)).recordset[0];
-    const fichaDepois = {};
-    for (const col of R.COLUNAS_FICHA) fichaDepois[col] = depois[col] instanceof Date ? depois[col].toISOString().slice(0, 10) : depois[col] === undefined ? null : depois[col];
+    const fichaDepois = paraGuardar(depois, { retrato: "DEPOIS" });
     const resumo = {
       movidas: movimentos.map((m) => ({ t: m.t, c: m.c, n: m.k.length })),
       arquivadas: av.conflitos.filter((x) => x.politica === "ARQUIVAR").map((x) => ({ t: x.t, n: x.linhas.length })),
@@ -543,13 +585,13 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
     const ocupado = (await rq().input("s", sql.Int, sai).query(`SELECT COUNT(*) AS n FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @s`)).recordset[0].n;
     if (ocupado) return await recusar(409, `O número ${sai} já foi dado a outra pessoa: a junção não se desfaz mais pelo sistema.`);
     const depois = JSON.parse(j.FichaFicaDepois || "{}");
-    const mudou = R.COLUNAS_FICHA.some((col) => R.textoDaColuna(atual[col]) !== R.textoDaColuna(depois[col] === undefined ? null : depois[col]));
-    if (mudou) return await recusar(409, "A ficha que ficou foi alterada depois da junção: desfazer apagaria essas mudanças. Corrija à mão.");
+    if (mudouDepoisDaJuncao(atual, depois)) return await recusar(409, "A ficha que ficou foi alterada depois da junção: desfazer apagaria essas mudanças. Corrija à mão.");
     const mapa = await lerMapa(rq);
     const antes = JSON.parse(j.FichaFicaAntes || "{}");
-    // a ficha que ficou volta a ser como era (o CPF primeiro: ele é único e pode voltar para a outra ficha)
-    const colsVoltar = R.COLUNAS_FICHA.filter((col) => R.textoDaColuna(antes[col]) !== R.textoDaColuna(depois[col]));
-    await rq().input("f", sql.Int, fica).query(`UPDATE MembroReferencia SET Cpf = NULL WHERE MembroId = @f AND ${colsVoltar.includes("Cpf") ? "1 = 1" : "1 = 0"}`);
+    // a ficha que ficou volta a ser como era (o CPF, o e-mail e o celular primeiro: não repetem entre as fichas e podem voltar para a outra)
+    const colsVoltar = colunasDeVolta(antes, depois);
+    const unicasDeVolta = colsVoltar.filter((col) => UNICAS_DA_FICHA.includes(col));
+    if (unicasDeVolta.length) await rq().input("f", sql.Int, fica).query(`UPDATE MembroReferencia SET ${unicasDeVolta.map((col) => `${q(col)} = NULL`).join(", ")} WHERE MembroId = @f`);
     await reinserirLinha(rq, null, "MembroReferencia", j.FichaSai);
     if (colsVoltar.length) {
       const voltar = rq().input("f", sql.Int, fica).input("a", sql.NVarChar(sql.MAX), JSON.stringify(antes));
@@ -579,8 +621,10 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
     const arq = (await rq().input("j", sql.Int, id).query(`SELECT ArquivoId, Tabela, Linha FROM JuncoesFichasArquivo WHERE JuncaoId = @j ORDER BY ArquivoId`)).recordset;
     for (const l of arq) await reinserirLinha(rq, mapa, l.Tabela, l.Linha);
     await rq().input("j", sql.Int, id).query(`DELETE FROM JuncoesFichasArquivo WHERE JuncaoId = @j`);
+    // desfeita, a junção não guarda mais nada das duas fichas (os retratos e as chaves movidas): fica só o resumo
     await rq().input("j", sql.Int, id).input("por", sql.Int, usuario.membroId).input("m", sql.NVarChar(300), mot).query(`
-      UPDATE JuncoesFichas SET Situacao = N'DESFEITA', DesfeitaEm = SYSUTCDATETIME(), DesfeitaPor = @por, MotivoDesfazer = @m, FichaSai = NULL, FichaFicaAntes = NULL WHERE JuncaoId = @j`);
+      UPDATE JuncoesFichas SET Situacao = N'DESFEITA', DesfeitaEm = SYSUTCDATETIME(), DesfeitaPor = @por, MotivoDesfazer = @m,
+        FichaSai = NULL, FichaFicaAntes = NULL, FichaFicaDepois = NULL, Movimentos = NULL WHERE JuncaoId = @j`);
     await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: fica, acao: `Desfez a junção com a ficha ${sai}`.slice(0, 100), usuarioId: usuario.membroId, dadosDepois: { juncaoId: id, motivo: mot } });
     await registrarAuditoriaNaTransacao(t, { tabela: "JuncoesFichas", registroId: id, acao: "Desfez a junção de fichas", usuarioId: usuario.membroId, dadosDepois: { fica, sai, motivo: mot } });
     await t.commit();
@@ -765,21 +809,53 @@ async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
       podeDesfazer: geral && l.Situacao === "FEITA" && !!l.TemArquivo && Date.now() - new Date(l.JuntadaEm).getTime() <= DIAS_DESFAZER * 86400000 };
   });
 }
-// Passados 30 dias, a ficha que saiu e as linhas arquivadas saem do registro (fica só o resumo, sem dado pessoal). Roda ao listar e ao juntar.
-async function purgarVencidas(pool) {
-  try {
-    await pool.request().input("dias", sql.Int, DIAS_DESFAZER).query(`
-      DELETE a FROM JuncoesFichasArquivo a JOIN JuncoesFichas j ON j.JuncaoId = a.JuncaoId WHERE j.JuntadaEm < DATEADD(day, -@dias, SYSUTCDATETIME());
-      UPDATE JuncoesFichas SET FichaSai = NULL, FichaFicaAntes = NULL, Movimentos = NULL, ArquivoApagadoEm = SYSUTCDATETIME()
-      WHERE ArquivoApagadoEm IS NULL AND JuntadaEm < DATEADD(day, -@dias, SYSUTCDATETIME()) AND (FichaSai IS NOT NULL OR Movimentos IS NOT NULL);`);
-  } catch (e) { console.error("[juntarFichas] purga dos arquivos vencidos falhou:", e.message); }
+// Passados 30 dias, a ficha que saiu, os retratos da que ficou, as chaves movidas e as linhas arquivadas saem do registro (fica só o resumo, sem dado pessoal).
+// Roda na rotina diária (NotificacoesAgendador: a falha entra na lista das falhas e a próxima rodada repete), ao juntar e ao listar.
+async function aplicarRetencao(pool) {
+  // a base de antes da migração 179 (as bases antigas dos roteiros e2e): não há junção para limpar
+  const tabela = (await pool.request().query("SELECT OBJECT_ID(N'dbo.JuncoesFichas', N'U') AS id")).recordset[0];
+  if (!tabela || tabela.id == null) return { juncoesLimpas: 0, linhasArquivadasApagadas: 0, dias: DIAS_DESFAZER };
+  const r = await pool.request().input("dias", sql.Int, DIAS_DESFAZER).query(`
+    DECLARE @vencidas TABLE (JuncaoId INT PRIMARY KEY);
+    DECLARE @arquivadas INT;
+    INSERT INTO @vencidas (JuncaoId)
+      SELECT j.JuncaoId FROM JuncoesFichas j
+      WHERE j.JuntadaEm < DATEADD(day, -@dias, SYSUTCDATETIME())
+        AND (j.FichaSai IS NOT NULL OR j.FichaFicaAntes IS NOT NULL OR j.FichaFicaDepois IS NOT NULL OR j.Movimentos IS NOT NULL
+             OR EXISTS (SELECT 1 FROM JuncoesFichasArquivo a WHERE a.JuncaoId = j.JuncaoId));
+    DELETE a FROM JuncoesFichasArquivo a JOIN @vencidas v ON v.JuncaoId = a.JuncaoId;
+    SET @arquivadas = @@ROWCOUNT;
+    UPDATE j SET FichaSai = NULL, FichaFicaAntes = NULL, FichaFicaDepois = NULL, Movimentos = NULL, ArquivoApagadoEm = ISNULL(j.ArquivoApagadoEm, SYSUTCDATETIME())
+      FROM JuncoesFichas j JOIN @vencidas v ON v.JuncaoId = j.JuncaoId;
+    SELECT (SELECT COUNT(*) FROM @vencidas) AS juncoes, @arquivadas AS arquivadas;`);
+  const l = r.recordset[0] || {};
+  return { juncoesLimpas: Number(l.juncoes || 0), linhasArquivadasApagadas: Number(l.arquivadas || 0), dias: DIAS_DESFAZER };
 }
-// A exclusão LGPD de uma pessoa apaga também o que a junção guardou da ficha que entrou nela (a ficha que saiu e as linhas arquivadas). Dentro da transação.
+// Ao juntar e ao listar, a mesma limpeza sem derrubar o pedido (a rotina diária repete).
+async function purgarVencidas(pool) {
+  try { return await aplicarRetencao(pool); } catch (e) { console.error("[juntarFichas] purga dos arquivos vencidos falhou:", e.message); return null; }
+}
+// A exclusão LGPD de uma pessoa apaga também o que as junções guardaram dela (a ficha que saiu, os retratos, as chaves movidas e as linhas arquivadas). Dentro
+// da transação. Alcança:
+//  - as junções em que ela ficou (só as de depois do cadastro dela: o número de quem saiu numa junção pode ter sido dado a outra pessoa);
+//  - a cadeia: a ficha que entrou nela pode ter recebido outra antes (a Q entrou na P, depois a P entrou na R: a exclusão da R limpa as duas junções);
+//  - a junção desfeita em que ela era a ficha que saía (o registro de antes de 04/12/2026 ainda guardava o retrato de depois, com o que veio dela).
 async function apagarArquivosDaPessoa(rq, membroId) {
   await rq().input("m", sql.Int, membroId).query(`
-    DELETE a FROM JuncoesFichasArquivo a JOIN JuncoesFichas j ON j.JuncaoId = a.JuncaoId WHERE j.MatriculaFica = @m;
-    UPDATE JuncoesFichas SET FichaSai = NULL, FichaFicaAntes = NULL, FichaFicaDepois = NULL, Movimentos = NULL, ArquivoApagadoEm = SYSUTCDATETIME() WHERE MatriculaFica = @m;`);
+    DECLARE @juncoes TABLE (JuncaoId INT PRIMARY KEY);
+    DECLARE @desde DATETIME2 = ISNULL((SELECT CONVERT(DATETIME2, CriadoEm) FROM MembroReferencia WHERE MembroId = @m), CONVERT(DATETIME2, '19000101'));
+    WITH cadeia AS (
+      SELECT j.JuncaoId, j.MatriculaSai, j.Situacao FROM JuncoesFichas j
+      WHERE (j.MatriculaFica = @m AND j.JuntadaEm >= @desde) OR (j.MatriculaSai = @m AND j.Situacao = N'DESFEITA')
+      UNION ALL
+      SELECT j.JuncaoId, j.MatriculaSai, j.Situacao FROM JuncoesFichas j
+      JOIN cadeia c ON c.Situacao = N'FEITA' AND c.MatriculaSai <> @m AND j.MatriculaFica = c.MatriculaSai AND j.JuncaoId < c.JuncaoId
+    )
+    INSERT INTO @juncoes (JuncaoId) SELECT DISTINCT JuncaoId FROM cadeia OPTION (MAXRECURSION 200);
+    DELETE a FROM JuncoesFichasArquivo a JOIN @juncoes x ON x.JuncaoId = a.JuncaoId;
+    UPDATE j SET FichaSai = NULL, FichaFicaAntes = NULL, FichaFicaDepois = NULL, Movimentos = NULL, ArquivoApagadoEm = ISNULL(j.ArquivoApagadoEm, SYSUTCDATETIME())
+      FROM JuncoesFichas j JOIN @juncoes x ON x.JuncaoId = j.JuncaoId;`);
 }
 
 module.exports = { lerMapa, avaliar, comparar, juntar, desfazer, listarCandidatos, decidirDupla, pendenciasDaFicha, bloqueiaImpressaoFisica, resolverNumero,
-  contarPendenciasGerais, textoDoAlerta, listarJuncoes, purgarVencidas, apagarArquivosDaPessoa, DIAS_DESFAZER };
+  contarPendenciasGerais, textoDoAlerta, listarJuncoes, aplicarRetencao, purgarVencidas, apagarArquivosDaPessoa, versaoDaDupla, paraGuardar, DIAS_DESFAZER };

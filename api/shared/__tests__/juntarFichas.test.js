@@ -1,7 +1,8 @@
 // FASE 10, v10.1b passo 6 (18/11/2026) — as regras puras de JUNTAR FICHAS REPETIDAS (shared/juntarFichas.js) e o texto do alerta da assembleia. O comportamento
 // contra o SQL Server de verdade (a transação, as ~420 colunas, os conflitos, desfazer, as corridas) está em tools/e2e-localdb/e2e-93-juntar-fichas.js.
+const crypto = require("crypto");
 const R = require("../juntarFichas");
-const { textoDoAlerta } = require("../juntarFichasDb");
+const { textoDoAlerta, versaoDaDupla, paraGuardar } = require("../juntarFichasDb");
 
 describe("quem fica: a ficha mais antiga", () => {
   test("sem número reaproveitado: o número menor (\"juntando a 15 e a 500, fica a 15\")", () => {
@@ -155,6 +156,53 @@ describe("as outras tabelas", () => {
   test("o bloqueio diz o que encerrar; tabela sem texto próprio ganha a mensagem geral", () => {
     expect(R.motivoDoBloqueio("Lideranca")).toMatch(/liderança/);
     expect(R.motivoDoBloqueio("Qualquer")).toMatch(/Secretaria Geral/);
+  });
+});
+
+// #107 (04/12/2026): a "versão" da comparação (o que impede juntar fichas que mudaram enquanto alguém conferia) leva a chave do servidor.
+describe("a versão da comparação", () => {
+  const ficha = (extra = {}) => {
+    const l = { MembroId: 15 };
+    for (const c of R.COLUNAS_FICHA) l[c] = null;
+    return Object.assign(l, { Nome: "Ana de Mentira", Cpf: "52998224725", Email: "ana@exemplo.org", Telefone: "91988887777" }, extra);
+  };
+  test("a mesma dupla dá a mesma versão; qualquer mudança numa das fichas (o CPF também) dá outra", () => {
+    const f = ficha(), s = ficha({ MembroId: 500, Nome: "ANA DE MENTIRA", Cpf: null });
+    const v = versaoDaDupla(f, s);
+    expect(v).toMatch(/^[0-9a-f]{20}$/);
+    expect(versaoDaDupla(ficha(), ficha({ MembroId: 500, Nome: "ANA DE MENTIRA", Cpf: null }))).toBe(v);
+    expect(versaoDaDupla(ficha({ Cpf: "11144477735" }), s)).not.toBe(v);
+    expect(versaoDaDupla(f, ficha({ MembroId: 500, Nome: "ANA DE MENTIRA", Cpf: null, Telefone: "91900000000" }))).not.toBe(v);
+    expect(versaoDaDupla(s, f)).not.toBe(v);
+  });
+  test("a versão depende da chave do servidor (a mesma conta sem ela dá outro valor)", () => {
+    const f = ficha(), s = ficha({ MembroId: 500, Cpf: null });
+    const dados = [f.MembroId, s.MembroId, ...[f, s].map((l) => R.COLUNAS_FICHA.map((c) => R.textoDaColuna(l[c])))];
+    const semSegredo = crypto.createHash("sha256").update(JSON.stringify(dados)).digest("hex").slice(0, 20);
+    expect(versaoDaDupla(f, s)).not.toBe(semSegredo);
+  });
+});
+
+// #108 (04/12/2026): o que a junção guarda para desfazer segue a regra de guarda do cadastro — o CPF não fica guardado em texto (só quando a junção o troca,
+// para poder desfazer, e sai com o resto em 30 dias, ao desfazer e na exclusão LGPD).
+describe("o que a junção guarda da ficha que fica", () => {
+  const linha = (cpf) => { const l = {}; for (const c of R.COLUNAS_FICHA) l[c] = null; return Object.assign(l, { Nome: "Ana de Mentira", Cpf: cpf, Email: "ana@exemplo.org" }); };
+  test("o retrato de depois nunca leva o CPF: só uma marca que confere se ele mudou", () => {
+    const g = paraGuardar(linha("52998224725"), { cpfMudou: true, retrato: "DEPOIS" });
+    expect(JSON.stringify(g)).not.toMatch(/52998224725/);
+    expect(g.Cpf).toBeUndefined();
+    expect(g.CpfMarca).toMatch(/^[0-9a-f]{64}$/);
+    expect(paraGuardar(linha("52998224725"), { retrato: "DEPOIS" }).CpfMarca).toBe(g.CpfMarca);
+    expect(paraGuardar(linha("11144477735"), { retrato: "DEPOIS" }).CpfMarca).not.toBe(g.CpfMarca);
+    expect(paraGuardar(linha(null), { retrato: "DEPOIS" }).CpfMarca).toBe(null);
+    expect(g.Email).toBe("ana@exemplo.org");
+  });
+  test("o retrato de antes leva o CPF só quando a junção o troca (para desfazer); senão, nada dele", () => {
+    const fica = paraGuardar(linha("52998224725"), { cpfMudou: false, retrato: "ANTES" });
+    expect(JSON.stringify(fica)).not.toMatch(/52998224725/);
+    expect(Object.prototype.hasOwnProperty.call(fica, "Cpf")).toBe(false);
+    expect(paraGuardar(linha("52998224725"), { cpfMudou: true, retrato: "ANTES" }).Cpf).toBe("52998224725");
+    expect(paraGuardar(linha(null), { cpfMudou: true, retrato: "ANTES" }).Cpf).toBe(null);
   });
 });
 

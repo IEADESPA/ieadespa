@@ -16,6 +16,7 @@
   import { pedir, avisarFalha } from "../../comum/api";
   import { ir, inicio, type AbaFicha } from "../estado.svelte";
   import type { FichaCongregacao, LinhaDiretoria } from "../tipos";
+  import { DIAS_MIN } from "../agenda";
 
   interface Props { congregacaoId: number | null; aba: AbaFicha; celular: boolean; onnome: (n: string) => void }
   let { congregacaoId, aba, celular, onnome }: Props = $props();
@@ -74,6 +75,14 @@
       lugarNome: ficha.congregacao.nome, vagoDesde: l.vagoDesde ?? null } });
   };
   const resumoPontos = $derived(ficha ? ficha.pontos.map((p) => p.bairro ?? p.nome).join(" e ") : "");
+  // F2: a linha curta do celular (r32-ficha): "5 por semana · domingo, terça, quinta e sábado", dos cultos da agenda; sem agenda, o texto antigo
+  const resumoCultos = $derived.by(() => {
+    if (!ficha) return "";
+    if (!ficha.cultos.length) return ficha.congregacao.horariosTexto ?? "ainda sem os cultos na agenda";
+    const dias = [...new Set(ficha.cultos.map((x) => x.dia))].sort((a, b) => a - b).map((d) => DIAS_MIN[d]);
+    const lista = dias.length > 1 ? `${dias.slice(0, -1).join(", ")} e ${dias.at(-1)}` : dias[0];
+    return `${ficha.cultos.length} por semana · ${lista}`;
+  });
 </script>
 
 {#if !alvo}
@@ -117,7 +126,7 @@
         <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} />
         <Cartao pad="justo">
           <ul class="lista-cel">
-            <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Cultos</strong><small>{c.horariosTexto ?? "ainda sem os cultos na agenda"}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
+            <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Cultos</strong><small>{resumoCultos}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
             <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Pontos de culto</strong><small>{ficha.pontos.length ? resumoPontos : "nenhum"}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
             <li class="so-ler"><span><strong>As pessoas</strong><small>{n(ficha.pessoas.membros)} membros · {n(ficha.pessoas.congregados)} congregados</small></span></li>
           </ul>

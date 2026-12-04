@@ -297,6 +297,10 @@ function calcularFechamento({ totalRecebido, valorAluguel, valorLote, percentual
   const valorRepasseGeral = round2(totalFinal - valorRetidoLocal);
   return { totalFinal, valorRetidoLocal, valorRepasseGeral };
 }
+// a chave do nome que não repete (#124): sem acento, sem maiúscula, os espaços juntos; e os nomes do meio para desempatar (os comuns, sem sorteio)
+const chaveDoNome = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const MEIOS_F = ["Maria", "de Jesus", "Aparecida", "Cristina", "de Fátima", "Helena", "Luiza", "Regina"];
+const MEIOS_M = ["José", "de Jesus", "Augusto", "Henrique", "Luiz", "Carlos", "Roberto", "Eduardo"];
 const semAcento = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
 
 // =========================================================================================================================================
@@ -497,6 +501,20 @@ function gerarModelo() {
       ativo: !saiu
     };
     if (!saiu) p.dizimistaFiel = p.evasao ? false : p.dizimista.regular;
+  }
+  // #124 (04/12/2026, "tudo trava"): o nome completo NÃO repete entre as fichas (sem acento, sem maiúscula, os espaços juntos: a régua da API e da migração
+  // 190). A combinação ao acaso repete uns poucos nomes (33 na semente padrão): na ordem da matrícula, o primeiro fica com o nome e o seguinte ganha um nome do
+  // meio comum, o primeiro livre da lista. Sem sorteio: a mesma semente continua dando a mesma massa. O e-mail e o celular já não repetem (têm a matrícula).
+  const nomesUsados = new Set();
+  for (const p of pessoas) {
+    let nome = p.nome;
+    if (nomesUsados.has(chaveDoNome(nome))) {
+      const meio = (p.sexo === "F" ? MEIOS_F : MEIOS_M).find((m) => !nomesUsados.has(chaveDoNome(`${p.primeiro} ${m} ${p.sobrenomes.join(" ")}`)));
+      if (!meio) throw new Error("um nome da massa ficou sem nome do meio livre: aumente a lista");
+      p.nomeGerado = p.nome;   // o nome de antes da #124, para acertar a ficha que já foi criada com ele (etapaMembros)
+      nome = p.nome = `${p.primeiro} ${meio} ${p.sobrenomes.join(" ")}`;
+    }
+    nomesUsados.add(chaveDoNome(nome));
   }
   return { bairros, distritos, quadrantes, regioes, areas, congs, extensoes, pessoas, vinculos, lideres, conselhoFiscal };
 }
@@ -1362,6 +1380,16 @@ async function etapaMembros(pool, mod) {
     await emTransacao(pool, (req) => inserir(req, "MembroReferencia", COLS, bloco.map(linha), 250));
   }
   if (faltam.length) feito.push(`${faltam.length} pessoas`);
+  // #124: a ficha que já existia com um nome que repete (criada antes da regra) recebe o nome único do modelo — só se ainda tem o nome gerado (o que alguém
+  // mudou na homologação fica como está)
+  const renomear = mod.pessoas.filter((p) => p.nomeGerado && existentes.has(p.matricula));
+  let renomeadas = 0;
+  for (const p of renomear) {
+    const r = await pool.request().input("m", sql.Int, p.matricula).input("novo", sql.NVarChar(200), p.nome).input("antigo", sql.NVarChar(200), p.nomeGerado)
+      .query("UPDATE dbo.MembroReferencia SET Nome = @novo WHERE MembroId = @m AND Nome = @antigo");
+    renomeadas += r.rowsAffected[0] || 0;
+  }
+  if (renomeadas) feito.push(`${renomeadas} nome(s) repetido(s) acertado(s) com um nome do meio (#124)`);
 
   // Vínculos familiares: uma linha por par (o app recusa o par repetido em qualquer sentido). Responsável Legal fica 0: na tela, a marca vale para
   // "a outra pessoa" da linha, o contrário do sentido do rótulo "Pai/Mãe de" — a massa não força esse caso ambíguo.

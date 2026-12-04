@@ -187,6 +187,11 @@ async function main() {
       await q("DELETE FROM dbo.AcessoTentativas WHERE MembroId BETWEEN 900001 AND 900060");
       if (r2.rowsAffected[0]) feito.push(`${r2.rowsAffected[0]} senha(s) própria(s) dos fictícios zerada(s)`);
     }
+    // o cargo que chega (04/12/2026) apaga a senha de semeadura do cargo e manda um link: a semeadura devolve a senha de semeadura aos cargos dos
+    // fictícios e apaga os links deles (migração 505), para a prova seguinte começar igual
+    const r3 = await q("UPDATE dbo.Lideranca SET SenhaHash = @h WHERE MembroId BETWEEN 900001 AND 900060 AND SenhaHash IS NULL", { h: hashSenha(SENHA) });
+    if (r3.rowsAffected[0]) feito.push(`${r3.rowsAffected[0]} senha(s) de semeadura de cargo devolvida(s)`);
+    if (await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = 'LinksCriarSenha'")) await q("DELETE FROM dbo.LinksCriarSenha WHERE MembroId BETWEEN 900001 AND 900060");
   } catch (e) { console.log("(senhas dos fictícios: " + e.message.slice(0, 80) + ")"); }
   // vD.4: chaves de acesso dos fictícios zeradas a cada semeadura — a prova em navegador cadastra uma chave num autenticador
   // VIRTUAL que some com a sessão; sem isto o pastor (sem e-mail) ficaria trancado fora na rodada seguinte.

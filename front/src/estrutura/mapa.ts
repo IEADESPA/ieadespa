@@ -21,6 +21,8 @@ export interface MapaCongregacao {
   readonly pontos: readonly { readonly id: number; readonly nome: string; readonly bairro: string | null; readonly lat: number | null; readonly lng: number | null }[];
   readonly igrejas: readonly { readonly id: number; readonly nome: string; readonly lat: number; readonly lng: number }[];
   readonly raioKm: number;
+  /** os nomes dos bairros no lugar deles (só o desenho) */
+  readonly bairros: readonly { readonly nome: string; readonly lat: number | null; readonly lng: number | null }[];
 }
 
 export interface BairroContado {

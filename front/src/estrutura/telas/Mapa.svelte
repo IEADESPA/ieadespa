@@ -167,7 +167,7 @@
   {@const desenho = { largura: celular ? 362 : 620, altura: celular ? 262 : 560 }}
   {#snippet mapaLocal()}
     <Desenho largura={desenho.largura} altura={desenho.altura} moldura={molduraLocal} rotulo={`O mapa de ${c.nome}: ${r.total} membros`}
-      bairros={[]} igrejas={[...(ligadas.has("congregacao") && temLugar(c) ? [{ nome: c.nome, lat: c.lat, lng: c.lng, verde: true, principal: true }] : []), ...(ligadas.has("congregacao") ? local!.igrejas.map((g) => ({ ...g, verde: false })) : [])]}
+      bairros={local!.bairros} igrejas={[...(ligadas.has("congregacao") && temLugar(c) ? [{ nome: c.nome, lat: c.lat, lng: c.lng, verde: true, principal: true }] : []), ...(ligadas.has("congregacao") ? local!.igrejas.map((g) => ({ ...g, verde: false })) : [])]}
       pontos={ligadas.has("pontos") ? local!.pontos : []} membros={ligadas.has("membros") ? local!.membros.filter((m) => m.membroId !== movendo?.membro.membroId) : []}
       raio={ligadas.has("raio") && temLugar(c) ? { lat: c.lat, lng: c.lng, km: local!.raioKm } : null}
       arrasto={movendo ? { lugar: movendo.lugar, de: movendo.de, rotulo: rotuloDoAlfinete, rotuloLargura: Math.max(110, Math.round(rotuloDoAlfinete.length * 6.6 + 18)) } : null}
@@ -192,12 +192,12 @@
       {#if !celular && (r.meioDoBairro || r.semBairro)}
         <ul class="atalhos">
           {#if r.meioDoBairro}
-            <Linha icone="mapa" tom="ouro" alt={52} titulo={`Conferir os ${r.meioDoBairro} do meio do bairro`} sub="arraste cada alfinete até a casa">
+            <Linha icone="mapa" tom="ouro" alt={52} quebra titulo={`Conferir os ${r.meioDoBairro} do meio do bairro`} sub="arraste cada alfinete até a casa">
               {#snippet direita()}<Mais onclick={proximoDoMeio} rotulo="Pegar o próximo alfinete do meio do bairro">Abrir ›</Mais>{/snippet}
             </Linha>
           {/if}
           {#if r.semBairro}
-            <Linha icone="pessoa" tom="ouro" alt={52} titulo={`Escolher o bairro de ${fichas(r.semBairro)}`} sub="na lista de Parauapebas">
+            <Linha icone="pessoa" tom="ouro" alt={52} quebra titulo={`Escolher o bairro de ${fichas(r.semBairro)}`} sub="na lista de Parauapebas">
               {#snippet direita()}<Mais onclick={abrirEndereco} rotulo="Abrir o endereço da primeira ficha sem bairro">Abrir ›</Mais>{/snippet}
             </Linha>
           {/if}
@@ -212,7 +212,7 @@
       {@render cartaoMovendo()}
       {@render cartaoMembros()}
     {:else}
-      <Cabecalho titulo={`O mapa de ${c.nome}`} sub={`o ponto de cada membro sai do endereço da ficha · só a congregação vê · ${hoje}`}>
+      <Cabecalho titulo={`O mapa de ${c.nome}`} sub={`o ponto de cada membro sai da ficha · só a congregação vê · ${hoje}`}>
         {#snippet acoes()}<Camadas {camadas} {ligadas} ontrocar={trocar} />{/snippet}
       </Cabecalho>
       <div class="lado-a-lado">

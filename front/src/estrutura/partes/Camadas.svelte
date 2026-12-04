@@ -22,4 +22,6 @@
   .pil.on { background: #0A2342; border-color: #0A2342; color: #FFFFFF; }
   span.pil { cursor: default; }
   button.pil:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
+  /* no celular as quatro cabem numa linha, como no desenho (r33MapaLocal) */
+  @media (max-width: 420px) { .pil { padding: 0 8px; font-size: 12px; } }
 </style>

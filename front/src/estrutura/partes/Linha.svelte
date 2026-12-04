@@ -13,6 +13,8 @@
     /** no lugar do ícone, o número do domingo ("1º", "Último", "Sáb", "31") */
     num?: string;
     alt?: number;
+    /** o título quebra em duas linhas em vez de cortar com "…" (os atalhos do mapa) */
+    quebra?: boolean;
     sel?: boolean;
     /** o título em dourado (a ceia geral) */
     ouro?: boolean;
@@ -20,13 +22,13 @@
     rotulo?: string;
     direita?: Snippet;
   }
-  let { titulo, sub = "", icone, tom = "verde", num, alt = 44, sel = false, ouro = false, onabrir, rotulo, direita }: Props = $props();
+  let { titulo, sub = "", icone, tom = "verde", num, alt = 44, sel = false, ouro = false, quebra = false, onabrir, rotulo, direita }: Props = $props();
 </script>
 
 {#snippet corpo()}
   {#if num !== undefined}<span class="num" class:ouro={tom === "ouro"}>{num}</span>
   {:else if icone}<span class="ic {tom}" aria-hidden="true"><Icone nome={icone} tam={17} traco={2} /></span>{/if}
-  <span class="txt"><strong class:ouro>{titulo}</strong>{#if sub}<small>{sub}</small>{/if}</span>
+  <span class="txt"><strong class:ouro class:quebra>{titulo}</strong>{#if sub}<small>{sub}</small>{/if}</span>
 {/snippet}
 
 <li class="linha" class:sel style:min-height="{alt}px">
@@ -52,6 +54,7 @@
   .num.ouro { background: #FFF4D1; color: #8A5A00; }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .txt strong { font-size: 13.5px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .txt strong.quebra { white-space: normal; line-height: 1.3; }
   .txt strong.ouro { color: #8A5A00; font-weight: 700; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dir { display: flex; align-items: center; gap: 8px; flex: none; }

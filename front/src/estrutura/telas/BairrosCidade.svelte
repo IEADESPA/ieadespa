@@ -184,7 +184,7 @@
     {@const o = ondeFica}
     <Cartao titulo={`Onde fica ${o.nome}`}>
       {#snippet direita()}<Etiq tom={o.lugar && o.posto ? "verde" : "ouro"}>{o.lugar && o.posto ? "posto" : "falta pôr"}</Etiq>{/snippet}
-      <Desenho largura={380} altura={150} moldura={o.lugar ? [o.lugar] : [PARAUAPEBAS]} rotulo={`Onde fica ${o.nome}`}
+      <Desenho largura={420} altura={150} minimoKm={7} moldura={o.lugar ? [o.lugar] : [PARAUAPEBAS]} rotulo={`Onde fica ${o.nome}`}
         bairros={comMeio.filter((b) => b.nome !== o.nome)} arrasto={{ lugar: o.lugar ?? PARAUAPEBAS, de: null, rotulo: "", rotuloLargura: 0 }} onmover={moverAlfinete} />
       <p class="nota">Arraste o alfinete para o meio do bairro. É ali que o círculo da contagem aparece no mapa da área e da Geral.</p>
       {#if !editando && lugarDoSemMeio}

@@ -24,12 +24,14 @@
     /** o alfinete que se arrasta: onde está, de onde saiu e o rótulo */
     arrasto?: { readonly lugar: Lugar; readonly de: Lugar | null; readonly rotulo: string; readonly rotuloLargura: number } | null;
     rotulo: string;
+    /** o menor pedaço da cidade que o quadro mostra, em km (o "Onde fica" da Geral mostra os bairros de perto) */
+    minimoKm?: number;
     onescolher?: (membroId: number) => void;
     onmover?: (l: Lugar) => void;
   }
-  let { largura, altura, moldura, bairros = [], contagem = false, igrejas = [], pontos = [], membros = [], raio = null, area = null, arrasto = null, rotulo, onescolher, onmover }: Props = $props();
+  let { largura, altura, moldura, bairros = [], contagem = false, igrejas = [], pontos = [], membros = [], raio = null, area = null, arrasto = null, rotulo, minimoKm = 1.2, onescolher, onmover }: Props = $props();
 
-  const p = $derived(projetar(moldura, largura, altura));
+  const p = $derived(projetar(moldura, largura, altura, 0.08, minimoKm));
   const grande = $derived(largura > 600);
   const T = $derived(grande ? 11 : 9);
   const maximo = $derived(Math.max(1, ...bairros.map((b) => b.membros ?? 0)));
@@ -84,7 +86,6 @@
       {@const n = b.membros ?? 0}
       {#if n > 0 && dentro(p.x(b), p.y(b))}
         <circle cx={p.x(b)} cy={p.y(b)} r={raioBairro(n)} fill="rgba(29,78,216,{(0.12 + (0.4 * n) / maximo).toFixed(2)})" />
-        <text x={p.x(b)} y={p.y(b) + 4} text-anchor="middle" font-size={grande ? 12 : 10} font-weight="800" fill="#13294A">{n.toLocaleString("pt-BR")}</text>
       {/if}
     {/each}
   {/if}
@@ -113,6 +114,16 @@
   {#each pontos.filter(temLugar) as q, i (i)}
     <rect x={p.x(q) - 7} y={p.y(q) - 7} width="14" height="14" rx="4" fill="#FFB800" stroke="#FFFFFF" stroke-width="2" />
   {/each}
+  {#if contagem}
+    <!-- o número da contagem por cima das igrejas e dos pontos: a igreja no meio do bairro não esconde a conta -->
+    {#each bairrosNoDesenho as b (b.nome)}
+      {@const n = b.membros ?? 0}
+      {#if n > 0 && dentro(p.x(b), p.y(b))}
+        <text x={p.x(b)} y={p.y(b) + 4} text-anchor="middle" font-size={grande ? 12 : 10} font-weight="800" fill="#13294A"
+          stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round" paint-order="stroke">{n.toLocaleString("pt-BR")}</text>
+      {/if}
+    {/each}
+  {/if}
   {#if arrasto}
     {@const x = p.x(arrasto.lugar)}
     {@const y = p.y(arrasto.lugar)}

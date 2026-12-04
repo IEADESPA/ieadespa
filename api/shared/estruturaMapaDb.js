@@ -47,7 +47,7 @@ async function mapaDaCongregacao(pool, visao, congregacaoId) {
   if (!id) return NAO_ACHOU;
   const c = (await pool.request().input("id", sql.Int, id).query(`SELECT CongregacaoId, Nome, Ativa, Lat, Lng FROM Congregacoes WHERE CongregacaoId = @id`)).recordset[0];
   if (!c || !c.Ativa || !auth.estaNoEscopo(visao, c.Nome)) return NAO_ACHOU;
-  const [membros, pontos, igrejas, raio] = await Promise.all([
+  const [membros, pontos, igrejas, raio, bairros] = await Promise.all([
     pool.request().input("id", sql.Int, id).query(`
       SELECT m.MembroId, m.Nome, m.Endereco, m.EnderecoLogradouro, m.EnderecoNumero, m.EnderecoBairroId, b.Nome AS BairroNome, b.Lat AS BairroLat, b.Lng AS BairroLng,
              m.PontoLat, m.PontoLng, m.PontoEndereco
@@ -56,7 +56,9 @@ async function mapaDaCongregacao(pool, visao, congregacaoId) {
     pool.request().input("id", sql.Int, id).query(`SELECT ExtensaoId, Nome, Bairro, Lat, Lng FROM ExtensoesTenda WHERE CongregacaoMaeId = @id AND Ativa = 1 AND EmancipadaEm IS NULL`),
     // as outras igrejas com o ponto (públicas: o site mostra), para o desenho mostrar as vizinhas em cinza
     pool.request().input("id", sql.Int, id).query(`SELECT CongregacaoId, Nome, Lat, Lng FROM Congregacoes WHERE Ativa = 1 AND CongregacaoId <> @id AND Lat IS NOT NULL AND Lng IS NOT NULL`),
-    pool.request().query(`SELECT RaioCoberturaKm FROM TerritorioParametros WHERE Id = 1`)
+    pool.request().query(`SELECT RaioCoberturaKm FROM TerritorioParametros WHERE Id = 1`),
+    // os nomes dos bairros no lugar deles (o desenho do r33: só o nome e o meio, que são da cidade, sem ninguém)
+    pool.request().query(`SELECT Nome, Lat, Lng FROM Bairros WHERE Ativo = 1 AND ${daCidade()} AND Lat IS NOT NULL AND Lng IS NOT NULL`)
   ]);
   const lista = membros.recordset.map((l) => {
     const p = M.pontoDoMembro({ endereco: l.Endereco, logradouro: l.EnderecoLogradouro, numero: l.EnderecoNumero, bairroId: l.EnderecoBairroId,
@@ -71,7 +73,8 @@ async function mapaDaCongregacao(pool, visao, congregacaoId) {
     resumo: M.resumoDosPontos(lista),
     pontos: pontos.recordset.map((e) => ({ id: e.ExtensaoId, nome: e.Nome, bairro: e.Bairro || null, lat: num(e.Lat), lng: num(e.Lng) })),
     igrejas: igrejas.recordset.map((g) => ({ id: g.CongregacaoId, nome: g.Nome, lat: num(g.Lat), lng: num(g.Lng) })),
-    raioKm: raio.recordset[0] ? Number(raio.recordset[0].RaioCoberturaKm) : RAIO_PADRAO_KM
+    raioKm: raio.recordset[0] ? Number(raio.recordset[0].RaioCoberturaKm) : RAIO_PADRAO_KM,
+    bairros: bairros.recordset.map((b) => ({ nome: b.Nome, lat: num(b.Lat), lng: num(b.Lng) }))
   };
 }
 

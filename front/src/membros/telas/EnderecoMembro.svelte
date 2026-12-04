@@ -97,6 +97,8 @@
   const naCidade = $derived(limpo(cidade) === limpo(CIDADE));
   const escolhido = $derived(bairros.find((b) => b.bairroId === bairroId) ?? null);
   const primeiroNome = $derived((pessoa?.nome ?? "").split(" ")[0] ?? "");
+  // "a casa da Marta", "a casa do João" (r33Ficha); sem o sexo na ficha, "de"
+  const daPessoa = $derived(`${pessoa?.sexo === "F" ? "da" : pessoa?.sexo === "M" ? "do" : "de"} ${primeiroNome}`);
   const nomeCurto = $derived((pessoa?.nome ?? "").split(" ").slice(0, 2).join(" "));
   const cepGeral = $derived(cep.replace(/\D/g, "") === CEP_GERAL.replace(/\D/g, ""));
   // trocar o bairro leva o alfinete ao meio do novo (se ninguém arrastou ainda)
@@ -143,7 +145,7 @@
 
 {#snippet campos()}
   <div class="dupla">
-    <Campo rotulo="CEP" valor={cep} oninput={(v) => (cep = v)} inputmode="numeric" maxlength={9} dica={cepGeral ? "o geral da cidade" : undefined} />
+    <Campo rotulo="CEP" valor={cep} oninput={(v) => (cep = v)} inputmode="numeric" maxlength={9} nota={cepGeral ? "o geral da cidade" : undefined} />
     <Campo rotulo="Número" valor={numero} oninput={(v) => (numero = v)} maxlength={20} />
   </div>
   <Campo rotulo="Rua" valor={rua} oninput={(v) => (rua = v)} maxlength={200} />
@@ -169,9 +171,9 @@
 
 {#snippet mapa(largura: number, altura: number)}
   {#if alfinete && lugar}
-    <DesenhoMapa {largura} {altura} moldura={[lugar, ...(lugarDe ? [lugarDe] : [])]} rotulo={`O alfinete da casa de ${pessoa?.nome ?? ""}`}
+    <DesenhoMapa {largura} {altura} minimoKm={4} moldura={[lugar, ...(lugarDe ? [lugarDe] : [])]} rotulo={`O alfinete da casa de ${pessoa?.nome ?? ""}`}
       bairros={alfinete.bairros} area={meioDoBairro ? { ...meioDoBairro, km: 0.6 } : null}
-      arrasto={{ lugar, de: arrastou ? lugarDe : null, rotulo: celular ? `a casa de ${primeiroNome}` : `solte onde é a casa de ${primeiroNome}`,
+      arrasto={{ lugar, de: arrastou ? lugarDe : null, rotulo: celular ? `a casa ${daPessoa}` : `solte onde é a casa ${daPessoa}`,
         rotuloLargura: Math.max(110, Math.round((celular ? 12 + primeiroNome.length : 22 + primeiroNome.length) * 6.6 + 18)) }}
       onmover={(l) => { lugar = l; arrastou = true; }} />
   {/if}
@@ -181,9 +183,9 @@
   {#if alfinete && lugar}
     <div class="alerta" role="note"><Icone nome="alerta" tam={17} traco={2} />
       <span>
-        {#if alfinete.membro.origem === "CASA" && !arrastou}O alfinete está na casa de {primeiroNome}, onde a secretaria soltou. A casa mudou? Arraste de novo.
+        {#if alfinete.membro.origem === "CASA" && !arrastou}O alfinete está na casa {daPessoa}, onde a secretaria soltou. A casa mudou? Arraste de novo.
         {:else if celular}{cepGeral ? "O CEP é o geral da cidade: o alfinete começou no meio do bairro. " : "O alfinete começou no meio do bairro. "}Arraste até a casa.
-        {:else}{#if cepGeral}<strong>O CEP é o geral da cidade</strong>, que não diz a rua. Por isso o alfinete{:else}O alfinete{/if} começou no meio do bairro{escolhido ? ` ${escolhido.nome}` : ""}. Arraste até a casa de {primeiroNome}: erro de uns 50 m não tem problema.{/if}
+        {:else}{#if cepGeral}<strong>O CEP é o geral da cidade</strong>, que não diz a rua. Por isso o alfinete{:else}O alfinete{/if} começou no meio do bairro{escolhido ? ` ${escolhido.nome}` : ""}. Arraste até a casa {daPessoa}: erro de uns 50 m não tem problema.{/if}
       </span>
     </div>
   {:else if alfinete && !lugar}

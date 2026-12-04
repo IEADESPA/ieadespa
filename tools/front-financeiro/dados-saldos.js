@@ -5,7 +5,8 @@
 //   paga pela Geral é da parte 8);
 // - "r27" (terça, 12/01/2027, r27-saldos-abertura, a congregação): Vila Nova com o saldo de abertura que vale (R$ 2.450,00) e o mês de janeiro.
 // O extrato, a lista e os números saem da REGRA DE VERDADE (api/shared/finSaldos.js e finAbertura.js); o formato das respostas é o de
-// api/shared/finSaldosDb.js. opcoes.ataque: um nome com HTML (a tela escapa).
+// api/shared/finSaldosDb.js. opcoes.ataque: um nome com HTML (a tela escapa). opcoes.departamentos (em reais, com sinal; issue #86): o livro dos
+// departamentos e das secretarias, que também está na conta geral (o 1º número da Geral; negativo: eles devem à conta geral).
 "use strict";
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finSaldos.js"));
@@ -94,7 +95,8 @@ function apiSaldos(nivel, opcoes = {}) {
     }
     const area = AREAS.find((a) => String(a.id) === q.get("area")) || AREAS[1];
     const lista = regra.ordenarLista(todas.filter((x) => x.areaId === area.id).map(item));
-    return { corpo: { sucesso: true, nivel: "geral", hoje, numeros: regra.numerosDaGeral({ dasCongregacoes: c(112870), nCongregacoes: 48, daGeral: c(73670) }),
+    const dosDepartamentos = c(opcoes.departamentos || 0);
+    return { corpo: { sucesso: true, nivel: "geral", hoje, numeros: regra.numerosDaGeral({ dasCongregacoes: c(112870), nCongregacoes: 48, daGeral: c(73670), dosDepartamentos }),
       areas: AREAS.map((a) => ({ id: a.id, nome: a.nome, quantas: a.lista.length })), area: area.id, lista, congregacoes: seletor(todas) } };
   }
   return { estado, responder };

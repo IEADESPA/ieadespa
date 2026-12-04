@@ -31,6 +31,9 @@ virando código (há texto de ataque nos nomes e nas observações).
 - **`SO=aberturas`** (`prova-aberturas.js`, dados em `dados-aberturas.js`): também o grupo dos 8 no saldo de abertura (a
   3ª lista, o formulário dos 8 com um comprovante, a soma) e a conferência única do Conselho Fiscal, no notebook e no
   celular (`grupo: true` nos dados).
+- **`SO=saldos`** (`prova-saldos.js`, dados em `dados-saldos.js`): também o dinheiro deles na conta geral (o r26 da
+  Tesouraria Geral, `departamentos:` em reais nos dados): o 1º número soma o livro deles, à parte ("é dos departamentos e
+  secretarias: a Geral não pode gastar"); negativo, "os departamentos e secretarias devem R$ x à conta geral".
 
 ## Rodar
 

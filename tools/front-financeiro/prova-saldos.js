@@ -155,6 +155,21 @@ module.exports = async function provarSaldos(f) {
   ok(t.startsWith("Das congregações R$ 112.870,00"), "celular: voltar mostra a lista de novo", t.slice(0, 120));
   await fechar(s, "saldo geral (celular)");
 
+  // ================= a Tesouraria Geral com o dinheiro dos departamentos e das secretarias (issue #86; o portão, M4) =================
+  // a conta geral guarda também o livro deles: entra no 1º número, à parte (o texto do plano); "É das congregações" e "É da Geral" não mudam
+  s = await abrir("geral", "notebook", { ...R26, departamentos: 22751.5 });
+  await irMenu(s, "Saldo das congregações");
+  t = await textoTela(s.page);
+  ok(t.includes("Conta geral e caixa R$ 209.291,50 R$ 22.751,50 é dos departamentos e secretarias: a Geral não pode gastar É das congregações R$ 112.870,00 as 48 · a Geral não pode gastar É da Geral R$ 73.670,00 o que a Geral pode usar"),
+    "geral com os departamentos: o 1º número soma o deles e diz que a Geral não pode gastar", t.slice(0, 500));
+  await fechar(s, "saldo geral com os departamentos (notebook)");
+  s = await abrir("geral", "notebook", { ...R26, departamentos: -50 });
+  await irMenu(s, "Saldo das congregações");
+  t = await textoTela(s.page);
+  ok(t.includes("Conta geral e caixa R$ 186.490,00 os departamentos e secretarias devem R$ 50,00 à conta geral É das congregações R$ 112.870,00"),
+    "geral com os departamentos devendo: o 1º número desconta e diz quanto eles devem à conta geral", t.slice(0, 400));
+  await fechar(s, "saldo geral com os departamentos devendo (notebook)");
+
   // ================= a área, notebook =================
   s = await abrir("area", "notebook", R26);
   await abrirGrupo(s.page);

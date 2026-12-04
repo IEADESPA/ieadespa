@@ -14,7 +14,10 @@
 //  11. corridas de verdade (um processo por pedido): a mesma senha gravada por quatro, o mesmo bilhete por quatro, oito erros ao mesmo tempo;
 //  12. os ajustes do portão (03/12): quem tem cargo não entra pelo PIN; o 1º cargo derruba as sessões; o aparelho lembrado sem a chave não abre a Geral;
 //      cadastrar a chave pede a confirmação recente; a provisória do nível de cima (e o aviso ao Presidente); Minhas sessões com muitas entradas; a Geral
-//      não se delega; a junção de fichas apaga a senha da ficha que sai; o renovar e o sair só com a origem do aplicativo.
+//      não se delega; a junção de fichas apaga a senha da ficha que sai; o renovar e o sair só com a origem do aplicativo;
+//  13. a reconferência (03/12, migração 504): o e-mail e o celular de quem tem cargo só pela própria pessoa ou pelo nível de cima (o aviso na Geral, ao 1º
+//      vice quando o alvo é o Presidente); a junção de quem tem cargo pelo nível de cima (o cargo que vem da ficha que sai apaga a senha e as sessões da que
+//      fica; a senha e o PIN da que sai nunca passam); três abas no mesmo minuto sem "cookie copiado"; a 504 cancela as delegações da Geral.
 // (o segredo do aparelho que não é o de hoje nem o anterior no minuto derruba a sessão: na seção 4.)
 process.env.AUTH_SECRET = "segredo-do-roteiro-do-login-novo-" + "x".repeat(24);
 const L = require("./lib");
@@ -28,7 +31,8 @@ const ID = {
   semNada: BASE_ID + 7, bloqueio: BASE_ID + 8, esqueci: BASE_ID + 9, novoLider: BASE_ID + 10, adminX: BASE_ID + 11, saiDoRol: BASE_ID + 12,
   corridaA: BASE_ID + 20, corridaB: BASE_ID + 21, corridaC: BASE_ID + 22, lixo: BASE_ID + 23,
   liderPin: BASE_ID + 30, pinViraLider: BASE_ID + 31, viraLider: BASE_ID + 32, viraGeral: BASE_ID + 33, geral2: BASE_ID + 34, secArea: BASE_ID + 35,
-  presidente: BASE_ID + 36, muitas: BASE_ID + 37, delegado: BASE_ID + 38, juntaA: BASE_ID + 39, juntaB: BASE_ID + 40
+  presidente: BASE_ID + 36, muitas: BASE_ID + 37, delegado: BASE_ID + 38, juntaA: BASE_ID + 39, juntaB: BASE_ID + 40,
+  antigaSemCargo: BASE_ID + 41, tesNova: BASE_ID + 42, m5Fica: BASE_ID + 43, m5Sai: BASE_ID + 44, vice: BASE_ID + 45, tesContato: BASE_ID + 46
 };
 const NOME_SEDE = "Sede Login E2E500";
 const NOME_OUTRA = "Outra Login E2E500";
@@ -65,7 +69,8 @@ async function principal() {
   console.log("== o cenário ==");
   ok(Number(await escalar("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SessoesAtivas') AND name IN (N'AparelhoHash', N'AparelhoAnteriorHash', N'AparelhoAnteriorAte', N'LembrarAte', N'LembradoComChave')")) === 5
     && Number(await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = N'SenhasPessoa'")) === 1
-    && Number(await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'SENHA_PROVISORIA_NA_GERAL'")) === 1, "as migrações 500 a 503 estão na base (aplicadas duas vezes pelo preparar-500)");
+    && Number(await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'SENHA_PROVISORIA_NA_GERAL'")) === 1
+    && Number(await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'ACESSO_DE_CARGO_DA_GERAL'")) === 1, "as migrações 500 a 504 estão na base (aplicadas duas vezes pelo preparar-500)");
   const area = (await q("INSERT INTO Areas (Nome) VALUES (N'Área Login E2E500'); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id"))[0].id;
   const sede = (await q("INSERT INTO Congregacoes (Nome, AreaId) VALUES (@n, @a); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { n: NOME_SEDE, a: area }))[0].id;
   const outra = (await q("INSERT INTO Congregacoes (Nome, AreaId) VALUES (@n, @a); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { n: NOME_OUTRA, a: area }))[0].id;
@@ -521,6 +526,95 @@ async function principal() {
   const sFora = await sair(null, cookieDe(m3), FORA);
   ok(sFora.status === 200 && (await sessaoLinha(sidM3)).Encerrada === 0 && !String((sFora.headers || {})["Set-Cookie"] || "").includes("ieadespa_aparelho")
     && (await renovar(cookieDe(m3))).status === 200, "o sair pedido de outra origem não mexe no aparelho lembrado", resumo(sFora));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== 13. a reconferência (03/12): o contato e a junção de quem tem cargo, o aviso, a carência do aparelho, as delegações da Geral ==");
+  // o e-mail e o celular de quem tem cargo: só a própria pessoa ou a secretaria do nível de cima (decisão dele de 03/12)
+  await q("UPDATE MembroReferencia SET Email = N'tes.contato.e2e500@exemplo.org', Telefone = N'(91) 98888-0046' WHERE MembroId = @m", { m: ID.tesContato });
+  await cargo(ID.tesContato, pDir, "CONGREGACAO", sede, null);
+  const campo13 = (token, membroId, campo, valor) => chamarRota("EdicaoFicha/index.js", { metodo: "POST", token, binding: { membroId: String(membroId), acao: "campo" }, corpo: { campo, valor } });
+  const contato13 = () => L.um("SELECT Email, Telefone FROM MembroReferencia WHERE MembroId = @m", { m: ID.tesContato });
+  const e13 = await campo13(secLocal(), ID.tesContato, "email", "outro.e2e500@exemplo.org");
+  const t13 = await campo13(secLocal(), ID.tesContato, "telefone", "(91) 97777-0046");
+  const c13 = await contato13();
+  ok(e13.status === 403 && t13.status === 403 && /nível de cima/.test(e13.body.mensagem) && c13.Email === "tes.contato.e2e500@exemplo.org" && c13.Telefone === "(91) 98888-0046",
+    "o e-mail e o celular de quem tem cargo da congregação: a secretaria da mesma congregação não troca (403, nada muda)", `${resumo(e13)} | ${resumo(t13)}`);
+  const ea13 = await campo13(secArea(), ID.tesContato, "email", "novo.e2e500@exemplo.org");
+  const ta13 = await campo13(secArea(), ID.tesContato, "telefone", "(91) 97777-0046");
+  const ca13 = await contato13();
+  ok(ea13.body.sucesso === true && ta13.body.sucesso === true && ca13.Email === "novo.e2e500@exemplo.org" && ca13.Telefone === "(91) 97777-0046",
+    "a secretaria da área troca os dois", `${resumo(ea13)} | ${resumo(ta13)}`);
+  const avisosAcesso = () => q("SELECT DestinatarioMembroId, ReferenciaTabela, ReferenciaId, Mensagem FROM Notificacoes WHERE RegraChave = N'ACESSO_DE_CARGO_DA_GERAL'");
+  ok((await avisosAcesso()).length === 0, "o contato de cargo da congregação não avisa ninguém (o aviso é da Geral)");
+  const g13 = await campo13(L.GERAL(ID.geral2, ["pessoas"]), ID.geral, "telefone", "(91) 96666-0001");
+  const ag13 = await avisosAcesso();
+  const tg13 = await q("SELECT TOP 1 AuditId FROM AuditLog WHERE Tabela = N'MembroReferencia' AND RegistroId = @m ORDER BY AuditId DESC", { m: ID.geral });
+  ok(g13.body.sucesso === true && ag13.length === 1 && ag13[0].DestinatarioMembroId === ID.presidente && ag13[0].ReferenciaTabela === "AuditLog"
+    && ag13[0].ReferenciaId === tg13[0].AuditId && !ag13[0].Mensagem.includes("96666"),
+  "o celular de um cargo da Geral trocado por outra pessoa da Geral: o Presidente recebe o aviso (sem o número novo)", `${resumo(g13)} ${JSON.stringify(ag13)}`);
+
+  // o aviso quando o alvo é o próprio Presidente: vai ao 1º vice-presidente em exercício
+  const orgao13 = await escalar("SELECT TOP 1 OrgaoId FROM Orgaos ORDER BY OrgaoId");
+  await q("UPDATE Assentos SET DataFim = CAST(SYSUTCDATETIME() AS DATE) WHERE DataFim IS NULL AND CargoOuFuncao LIKE N'VICE[_]PRESIDENTE[_]%'");
+  await q("INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio) VALUES (@o, @m, N'CARGO', N'VICE_PRESIDENTE_1', '2025-01-01')", { o: orgao13, m: ID.vice });
+  const antesP13 = (await avisos()).length;
+  const pp13 = await gerarProv(L.GERAL(ID.geral2, ["pessoas"]), ID.presidente);
+  const ap13 = (await avisos()).slice(antesP13);
+  ok(pp13.status === 200 && ap13.length === 1 && ap13[0].DestinatarioMembroId === ID.vice,
+    "a provisória do próprio Presidente: o aviso vai ao 1º vice, não a ele", `${pp13.status} ${JSON.stringify(ap13.map((a) => a.DestinatarioMembroId))}`);
+
+  // juntar a ficha de quem tem cargo: o nível de cima; o cargo veio da ficha que sai → a senha e as sessões da que fica caem
+  await senhaPessoa.gravarSenha(pool, ID.antigaSemCargo, SENHA.nova);
+  const sessA13 = await entrar(ID.antigaSemCargo, SENHA.nova, { lembrar: true });
+  const sidA13 = sidDe(sessA13.body.token); // lido antes da junção: depois dela o token está revogado e não diz mais o id da sessão
+  ok(sessA13.body.sucesso === true && sidA13 && cookieDe(sessA13), "a ficha antiga, ainda sem cargo, entra com a senha dela e lembra o aparelho", resumo(sessA13));
+  await cargo(ID.tesNova, pDir, "CONGREGACAO", sede, null);
+  const FJ = (token, acao, { metodo = "GET", corpo = {}, query = {} } = {}) => chamarRota("FichasRepetidas/index.js", { metodo, token, binding: { acao }, corpo, query });
+  const juntar13 = async (token, a, b) => { const c = await FJ(token, "comparar", { query: { a, b } });
+    return FJ(token, "juntar", { metodo: "POST", corpo: { a, b, escolhas: {}, versao: c.body && c.body.versao } }); };
+  const duas = (a, b) => escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId IN (@a, @b)", { a, b });
+  const jL13 = await juntar13(secLocal(), ID.antigaSemCargo, ID.tesNova);
+  ok(jL13.status === 403 && /nível de cima/.test(jL13.body.mensagem) && Number(await duas(ID.antigaSemCargo, ID.tesNova)) === 2,
+    "juntar a ficha de quem tem cargo da congregação: a secretaria da mesma congregação não junta (403, as duas continuam)", resumo(jL13));
+  const jA13 = await juntar13(secArea(), ID.antigaSemCargo, ID.tesNova);
+  const cargoFicou13 = Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId = @m", { m: ID.antigaSemCargo }));
+  ok(jA13.status === 200 && jA13.body.sucesso === true && cargoFicou13 === 1 && /Esqueci a senha/.test(jA13.body.mensagem),
+    "a secretaria da área junta: o cargo passa para a ficha que fica (a mais antiga), e a resposta diz como criar a senha", resumo(jA13));
+  ok(!(await senhaLinha(ID.antigaSemCargo)) && (await sessaoLinha(sidA13)).Encerrada === 1 && (await renovar(cookieDe(sessA13))).status === 401
+    && (await entrar(ID.antigaSemCargo, SENHA.nova)).body.sucesso === false,
+  "a senha da ficha que ficou (que não era de quem tem o cargo) é apagada e as sessões dela caem, o aparelho lembrado junto");
+  // (o 2º caso do portão, sem teste até aqui) só a ficha que sai tinha senha e PIN: nenhum dos dois passa para a que fica
+  await senhaPessoa.gravarSenha(pool, ID.m5Sai, SENHA.outraNova);
+  await pinMembro.gravarPin(pool, ID.m5Sai, "7391");
+  const j513 = await juntar13(secLocal(), ID.m5Fica, ID.m5Sai);
+  const resto513 = Number(await escalar("SELECT (SELECT COUNT(*) FROM SenhasPessoa WHERE MembroId IN (@a, @b)) + (SELECT COUNT(*) FROM MembroPins WHERE MembroId IN (@a, @b))",
+    { a: ID.m5Fica, b: ID.m5Sai }));
+  ok(j513.status === 200 && j513.body.sucesso === true && resto513 === 0 && (await entrar(ID.m5Fica, SENHA.outraNova)).body.sucesso === false
+    && (await entrar(ID.m5Fica, "7391")).body.sucesso === false, "só a ficha que sai tinha senha e PIN: nenhum dos dois passa para a que fica", resumo(j513));
+
+  // três abas no mesmo minuto: sem a 2ª troca, a aba atrasada não vira "cookie copiado"
+  const a13 = await entrar(ID.muitas, SENHA.nova, { lembrar: true });
+  const k0 = cookieDe(a13);
+  const sidM13 = sidDe(a13.body.token); // lido antes: se a sessão cair, o token revogado não diz mais o id
+  const rA13 = await renovar(k0);
+  const rC13 = await renovar(cookieDe(rA13));
+  const rB13 = await renovar(k0);
+  ok(rA13.status === 200 && cookieDe(rA13) && rC13.status === 200 && !cookieDe(rC13) && rB13.status === 200
+    && sidM13 && (await sessaoLinha(sidM13)).Encerrada === 0 && (await trilha(ID.muitas, "APARELHO_LEMBRADO_COPIADO")).length === 0,
+  "três abas no mesmo minuto: a 2ª troca não acontece e a aba atrasada não derruba a sessão (nada de \"cookie copiado\")", `${resumo(rC13)} | ${resumo(rB13)}`);
+
+  // a migração 504 cancela as delegações ATIVAS de papel da Geral (as de antes da decisão); as dos outros níveis continuam
+  const fs = require("fs");
+  const pasta13 = L.path.join(L.API, "..", "sql", "migrations");
+  const arq504 = fs.readdirSync(pasta13).find((n) => n.startsWith("504_"));
+  const deleg13 = () => q(`SELECT d.Status, p.Nivel FROM DelegacoesAcesso d JOIN Lideranca l ON l.LiderancaId = d.LiderancaId JOIN Papeis p ON p.PapelId = l.PapelId
+    WHERE d.DelegadoMembroId = @d`, { d: ID.delegado });
+  const antes13 = await deleg13();
+  for (const lote of fs.readFileSync(L.path.join(pasta13, arq504), "utf8").split(/^\s*GO\s*$/gim).map((t) => t.trim()).filter(Boolean)) await pool.request().query(lote);
+  const depois13 = await deleg13();
+  ok(antes13.some((x) => x.Nivel === "GLOBAL" && x.Status === "ATIVA") && depois13.filter((x) => x.Nivel === "GLOBAL").every((x) => x.Status === "CANCELADA")
+    && depois13.some((x) => x.Nivel !== "GLOBAL") && depois13.filter((x) => x.Nivel !== "GLOBAL").every((x) => x.Status === "ATIVA"),
+  "a migração 504 cancela a delegação da Geral de antes; a dos outros níveis continua ATIVA", `${JSON.stringify(antes13)} -> ${JSON.stringify(depois13)}`);
 }
 
 principal().then(() => fim("e2e-500 (o login novo)")).catch((e) => { console.error("ERRO NO ROTEIRO:", e); ok(false, "o roteiro chegou ao fim sem erro", String(e && e.stack)); fim("e2e-500 (o login novo)"); });

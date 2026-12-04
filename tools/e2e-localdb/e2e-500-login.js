@@ -22,6 +22,13 @@
 process.env.AUTH_SECRET = "segredo-do-roteiro-do-login-novo-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool } = L;
+// O provedor de e-mail no lugar do de verdade (o banco local não tem o Azure Communication Services): guarda cada envio em EMAILS (o link de criar a senha
+// da seção 14 é lido daqui, como a pessoa o leria na caixa de entrada). `correio.fora = true` simula o provedor caído.
+const EMAILS = [];
+const correio = { fora: false };
+require.cache[require.resolve(L.path.join(L.API, "shared/notificacaoEmail.js"))] = { id: "notificacaoEmail-falso", loaded: true,
+  exports: { enviarEmailNotificacao: async ({ email, titulo, mensagem }) => { if (correio.fora || !email) return false; EMAILS.push({ email, titulo, mensagem }); return true; },
+    enviarEmailComunicado: async () => ({ ok: false }) } };
 const { chamarRota } = require("./lib-afm");
 const { hojeBrasilia } = require(L.path.join(L.API, "shared/dataBrasilia.js"));
 
@@ -32,7 +39,9 @@ const ID = {
   corridaA: BASE_ID + 20, corridaB: BASE_ID + 21, corridaC: BASE_ID + 22, lixo: BASE_ID + 23,
   liderPin: BASE_ID + 30, pinViraLider: BASE_ID + 31, viraLider: BASE_ID + 32, viraGeral: BASE_ID + 33, geral2: BASE_ID + 34, secArea: BASE_ID + 35,
   presidente: BASE_ID + 36, muitas: BASE_ID + 37, delegado: BASE_ID + 38, juntaA: BASE_ID + 39, juntaB: BASE_ID + 40,
-  antigaSemCargo: BASE_ID + 41, tesNova: BASE_ID + 42, m5Fica: BASE_ID + 43, m5Sai: BASE_ID + 44, vice: BASE_ID + 45, tesContato: BASE_ID + 46
+  antigaSemCargo: BASE_ID + 41, tesNova: BASE_ID + 42, m5Fica: BASE_ID + 43, m5Sai: BASE_ID + 44, vice: BASE_ID + 45, tesContato: BASE_ID + 46,
+  preX: BASE_ID + 47, preY: BASE_ID + 48, preG: BASE_ID + 49, preE: BASE_ID + 50, sobe: BASE_ID + 51, nb3Antiga: BASE_ID + 52, nb3Tes: BASE_ID + 53,
+  linkA: BASE_ID + 54, linkSem: BASE_ID + 55, linkB: BASE_ID + 56
 };
 const NOME_SEDE = "Sede Login E2E500";
 const NOME_OUTRA = "Outra Login E2E500";
@@ -615,6 +624,69 @@ async function principal() {
   ok(antes13.some((x) => x.Nivel === "GLOBAL" && x.Status === "ATIVA") && depois13.filter((x) => x.Nivel === "GLOBAL").every((x) => x.Status === "CANCELADA")
     && depois13.some((x) => x.Nivel !== "GLOBAL") && depois13.filter((x) => x.Nivel !== "GLOBAL").every((x) => x.Status === "ATIVA"),
   "a migração 504 cancela a delegação da Geral de antes; a dos outros níveis continua ATIVA", `${JSON.stringify(antes13)} -> ${JSON.stringify(depois13)}`);
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== 14. o cargo que chega (decisão de 04/12): o acesso de antes deixa de valer e o link vai para o e-mail da ficha ==");
+  const darCargo = (membroId, papelId, escopoTipo, escopoId) => chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: L.GERAL(ID.geral, ["pessoas", "permissoes"]),
+    corpo: { membroId, papelId, escopoTipo, escopoId } });
+  const avisosCargo = () => q("SELECT DestinatarioMembroId, ReferenciaTabela, Mensagem FROM Notificacoes WHERE RegraChave = N'ACESSO_DE_CARGO_DA_GERAL' ORDER BY NotificacaoId");
+  // 14a. os caminhos da 2ª reconferência: a credencial que a secretaria do MESMO nível põe ANTES de o cargo chegar não vale depois
+  const p14 = await gerarProv(secLocal(), ID.preX);
+  const d14 = await darCargo(ID.preX, pDir, "CONGREGACAO", sede);
+  const e14 = await entrar(ID.preX, String(p14.body.senhaProvisoria || "x"));
+  ok(p14.status === 200 && d14.body.sucesso === true && e14.body.sucesso === false && !e14.body.bilhete && !e14.body.token && !(await senhaLinha(ID.preX)),
+    "PRE1: a provisória que a secretaria local gerou antes do 1º cargo deixa de valer quando o cargo chega", `${resumo(d14)} | ${resumo(e14)}`);
+
+  const p14b = await gerarProv(secLocal(), ID.preY);
+  const e14b = await entrar(ID.preY, String(p14b.body.senhaProvisoria || "x"));
+  const c14b = e14b.body.bilhete ? await criarSenha(e14b.body.bilhete, "Senha que a secretaria escolheu 25") : null;
+  const d14b = await darCargo(ID.preY, pDir, "CONGREGACAO", sede);
+  const depois14b = await entrar(ID.preY, "Senha que a secretaria escolheu 25");
+  ok(c14b && c14b.status === 200 && d14b.body.sucesso === true && depois14b.body.sucesso === false && !depois14b.body.token && !(await senhaLinha(ID.preY)),
+    "PRE2: a senha criada com essa provisória antes do cargo também deixa de valer", `${resumo(c14b)} | ${resumo(depois14b)}`);
+
+  const antes14c = (await avisosCargo()).length;
+  const p14c = await gerarProv(secLocal(), ID.preG);
+  const d14c = await darCargo(ID.preG, pGeral, "GLOBAL", null);
+  const e14c = await entrar(ID.preG, String(p14c.body.senhaProvisoria || "x"), {}, ORIGEM_APP);
+  const novos14c = (await avisosCargo()).slice(antes14c);
+  ok(p14c.status === 200 && d14c.body.sucesso === true && e14c.body.sucesso === false && !e14c.body.bilhete && !e14c.body.token && !(await senhaLinha(ID.preG)),
+    "PRE3: na Geral, a provisória da secretaria local de antes do cargo deixa de valer", `${resumo(d14c)} | ${resumo(e14c)}`);
+  ok(novos14c.length === 1 && novos14c[0].DestinatarioMembroId === ID.presidente && !/@/.test(novos14c[0].Mensagem),
+    "PRE3: o Presidente recebe o aviso de que o cargo da Geral chegou (sem o e-mail na mensagem)", JSON.stringify(novos14c));
+
+  const planta14d = await campo13(secLocal(), ID.preE, "email", "secretaria.pre4.e2e500@exemplo.org");
+  await chamarRota("SolicitarCodigoAcessoMembro/index.js", { metodo: "POST", corpo: { matricula: ID.preE }, headers: ip() });
+  await q("UPDATE CodigosAcessoMembro SET CodigoHash = @h WHERE MembroId = @id", { h: codigoAcesso.hashCodigo("246810"), id: ID.preE });   // o código que chegou ao e-mail plantado
+  const k14d = await chamarRota("ConfirmarCodigoAcessoMembro/index.js", { metodo: "POST", corpo: { matricula: ID.preE, codigo: "246810" }, headers: ip() });
+  const c14d = k14d.body.bilhete ? await criarSenha(k14d.body.bilhete, "Senha que a secretaria escolheu 32") : null;
+  const d14d = await darCargo(ID.preE, pDir, "CONGREGACAO", sede);
+  const depois14d = await entrar(ID.preE, "Senha que a secretaria escolheu 32");
+  ok(planta14d.body.sucesso === true && c14d && c14d.status === 200 && d14d.body.sucesso === true && depois14d.body.sucesso === false && !depois14d.body.token,
+    "PRE4: a senha que a secretaria criou pelo \"Esqueci a senha\" (com o e-mail que ela pôs) antes do cargo deixa de valer", `${resumo(c14d)} | ${resumo(depois14d)}`);
+
+  await cargo(ID.sobe, pDir, "CONGREGACAO", sede, null);                 // cargo da congregação: a provisória é da área (certo)
+  const p14e = await gerarProv(secArea(), ID.sobe);
+  const e14e = await entrar(ID.sobe, String(p14e.body.senhaProvisoria || "x"));
+  const c14e = e14e.body.bilhete ? await criarSenha(e14e.body.bilhete, "Senha que a area escolheu 33") : null;
+  const antes14e = (await avisosCargo()).length;
+  const d14e = await darCargo(ID.sobe, pGeral, "GLOBAL", null);          // o cargo SOBE para a Geral
+  const depois14e = await entrar(ID.sobe, "Senha que a area escolheu 33", {}, ORIGEM_APP);
+  ok(c14e && c14e.status === 200 && d14e.body.sucesso === true && depois14e.body.sucesso === false && !depois14e.body.bilhete && !depois14e.body.token,
+    "PRE5: o cargo que sobe para a Geral: a senha que a área criou antes deixa de valer (nada de cadastrar a chave com ela)", `${resumo(d14e)} | ${resumo(depois14e)}`);
+  ok((await avisosCargo()).length === antes14e + 1, "PRE5: e o Presidente recebe o aviso");
+
+  await q("UPDATE MembroReferencia SET Email = N'tes.nb3.e2e500@exemplo.org' WHERE MembroId = @m", { m: ID.nb3Tes });
+  await cargo(ID.nb3Tes, pDir, "CONGREGACAO", sede, null);
+  const planta14f = await campo13(secLocal(), ID.nb3Antiga, "email", "secretaria.nb3.e2e500@exemplo.org");
+  const cmp14f = await FJ(secArea(), "comparar", { query: { a: ID.nb3Antiga, b: ID.nb3Tes } });
+  const email14f = ((cmp14f.body && cmp14f.body.campos) || []).find((c) => c.campo === "email");
+  const j14f = await FJ(secArea(), "juntar", { metodo: "POST", corpo: { a: ID.nb3Antiga, b: ID.nb3Tes, escolhas: {}, versao: cmp14f.body && cmp14f.body.versao } });
+  const ficou14f = await L.um("SELECT Email FROM MembroReferencia WHERE MembroId = @m", { m: ID.nb3Antiga });
+  ok(planta14f.body.sucesso === true && j14f.status === 200 && ficou14f && ficou14f.Email === "tes.nb3.e2e500@exemplo.org",
+    "NB3: na junção, fica o e-mail da ficha que tem o cargo, não o que a secretaria local pôs na outra (mesmo sem escolher nada)", `${resumo(j14f)} email=${ficou14f && ficou14f.Email}`);
+  ok(email14f && email14f.pode === false && email14f.sugerido === "SAI" && /cargo/.test(String(email14f.motivo)),
+    "NB3: a comparação mostra o e-mail travado do lado da ficha que tem o cargo", JSON.stringify(email14f));
 }
 
 principal().then(() => fim("e2e-500 (o login novo)")).catch((e) => { console.error("ERRO NO ROTEIRO:", e); ok(false, "o roteiro chegou ao fim sem erro", String(e && e.stack)); fim("e2e-500 (o login novo)"); });

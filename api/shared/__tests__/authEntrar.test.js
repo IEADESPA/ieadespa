@@ -15,7 +15,11 @@ jest.mock("../db", () => {
     for (const [padrao, valor] of mockRegras) if (padrao.test(texto)) return { recordset: typeof valor === "function" ? valor(inputs) : valor, rowsAffected: [0] };
     return { recordset: [], rowsAffected: [0] };
   } }; return r; };
-  return { getPool: async () => ({ request: () => novaRequisicao() }), sql: new Proxy({}, { get: () => () => undefined }) };
+  // a transação curta (auth/criar-senha grava a senha e gasta o link de criar a senha numa só): o pedido dentro dela é o mesmo pedido falso
+  class Transaction { async begin() { } async commit() { } async rollback() { } }
+  class Request { constructor() { return novaRequisicao(); } }
+  return { getPool: async () => ({ request: () => novaRequisicao() }),
+    sql: new Proxy({}, { get: (_alvo, nome) => (nome === "Transaction" ? Transaction : nome === "Request" ? Request : () => undefined) }) };
 });
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), registrarAuditoriaNaTransacao: jest.fn(async () => true), sha256: () => "" }));
 jest.mock("../notificacaoEmail", () => ({ enviarEmailNotificacao: jest.fn(async () => true) }));

@@ -334,9 +334,10 @@ case "$1" in
     base salvar cenario-175
     ;;
   preparar-500)
-    # O LOGIN NOVO (issue #120, 03/12/2026): a partir da base "cenario-189", aplica a 300, a 301 e a 302 (as da produção de 01/12) e a 500 a 504
+    # O LOGIN NOVO (issue #120, 03/12/2026): a partir da base "cenario-189", aplica a 300, a 301 e a 302 (as da produção de 01/12) e a 500 a 505
     # duas vezes (a senha própria, o aparelho lembrado, a marca da chave, o aviso da provisória na Geral e o aviso do acesso da Geral com as delegações da
-    # Geral canceladas; prova a idempotência); salva "cenario-500" (e2e-500 monta o próprio cenário).
+    # Geral canceladas; e a 505, os links de criar a senha de quem recebe um cargo, 04/12; prova a idempotência); salva "cenario-500" (e2e-500 monta o próprio
+    # cenário).
     cd "$AQUI"
     base restaurar cenario-189
     migrar 300 1
@@ -347,6 +348,7 @@ case "$1" in
     migrar 502 2
     migrar 503 2
     migrar 504 2
+    migrar 505 2
     base salvar cenario-500
     ;;
   roteiro)

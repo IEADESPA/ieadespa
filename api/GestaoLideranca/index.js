@@ -9,6 +9,10 @@
 // POST   /api/lideranca/lote       -> body: { membroIds[], papelId, escopoTipo, escopoId?, duracaoMeses? } -> concede em massa
 // Login novo (issue #120, 03/12/2026): dar o cargo não cria nem troca senha. Cada pessoa entra com a SUA senha (shared/senhaPessoa.js); quem ainda não tem
 // recebe a senha provisória da secretaria (GestaoPinMembro). A coluna Lideranca.SenhaHash fica só com o que já existia (a passagem das pessoas de antes).
+// Decisão do Presidente de 04/12/2026: quando a pessoa RECEBE um cargo — o 1º cargo, ou o cargo que SOBE de nível (o nível é o maior entre o alcance e o
+// nível do papel, a régua do nível de cima: shared/nivelDoCargo.js) —, a senha, a provisória, o PIN, a senha velha do cargo e os aparelhos lembrados de antes
+// deixam de valer e as sessões caem, e vai um link para o e-mail da ficha, onde ela cria a senha (shared/cargoRecebido.js); sem e-mail, a provisória do
+// nível de cima. O cargo que muda sem subir (outra congregação, um nível abaixo) e o mandato renovado não mexem no acesso. Tirar o cargo cancela o link.
 // DELETE /api/lideranca/{membroId} -> remove liderança (e o acesso de login) daquele membro
 // POST   /api/lideranca/{membroId} -> body: { acao: "DERRUBAR_ACESSOS" } -> encerra agora todas as sessões abertas da pessoa (v7.6)
 //
@@ -34,6 +38,9 @@ const funcoesMenoresDb = require("../shared/funcoesMenoresDb");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { comConflito, violouUnicidade } = require("../shared/violacaoUnica");
 const distritosDb = require("../shared/distritosDb");
+const nivelDoCargo = require("../shared/nivelDoCargo");
+const cargoRecebido = require("../shared/cargoRecebido");
+const links = require("../shared/linkCriarSenha");
 
 // v7.3 — quem sai da liderança de uma congregação/Área/departamento obriga a troca de senha dos canais
 // oficiais dele (Regimento Art. 160, §4º, I). Falha aqui nunca derruba a operação de liderança: a próxima
@@ -94,7 +101,8 @@ async function escopoExiste(pool, escopoTipo, escopoId) {
 }
 
 // Concede ou atualiza a liderança de UMA pessoa — usado tanto pelo POST
-// individual quanto, em loop, pelo POST em lote. Retorna { sucesso, mensagem }.
+// individual quanto, em loop, pelo POST em lote. Retorna { sucesso, mensagem, cargoChegou? }: `cargoChegou` (o 1º cargo ou o que subiu de nível) com o
+// acesso de antes já zerado; o link e o aviso saem depois, pela rota (avisarCargoQueChegou), e o campo não vai na resposta.
 async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
   const { duracaoMeses, escopoTipo } = dados;
   const membroId = auth.idDeRota(dados.membroId), papelId = auth.idDeRota(dados.papelId);
@@ -120,6 +128,14 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
   // senão uma linha legada incoerente não poderia nem ser renovada.
   const linhaAtual = jaTemAcesso ? existente.recordset[0] : null;
   const mudaPapelOuEscopo = !linhaAtual || Number(linhaAtual.PapelId) !== papelId || linhaAtual.EscopoTipo !== escopoTipo || Number(linhaAtual.EscopoId || 0) !== Number(escopoId || 0);
+  // o nível do cargo de agora e o de antes (o maior entre o alcance e o nível do papel): o cargo que SOBE é um cargo que chega (decisão de 04/12/2026)
+  const ordemNova = nivelDoCargo.ordemParaNivelDeCima({ tipo: escopoTipo, papelNivel: papel.recordset[0].Nivel });
+  let subiu = false;
+  if (linhaAtual && mudaPapelOuEscopo) {
+    const nivelAntes = Number(linhaAtual.PapelId) === papelId ? papel.recordset[0].Nivel
+      : ((await pool.request().input("id", sql.Int, linhaAtual.PapelId).query(`SELECT Nivel FROM Papeis WHERE PapelId = @id`)).recordset[0] || {}).Nivel;
+    subiu = ordemNova > nivelDoCargo.ordemParaNivelDeCima({ tipo: linhaAtual.EscopoTipo, papelNivel: nivelAntes || null });
+  }
   if (mudaPapelOuEscopo) {
     const incoerencia = incoerenciaDeEscopo(papel.recordset[0].Nivel, escopoTipo, escopoId);
     if (incoerencia) return { sucesso: false, mensagem: incoerencia };
@@ -154,6 +170,7 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
     if (!chm.tem) avisoCHM = " ⚠️ Esta pessoa não tem o CHM: o Regimento (Art. 67 §1º) pede o Certificado de Habilitação Ministerial para assumir a direção de congregação — a AFM concede em Academia → Matrículas.";
   }
 
+  let cargoChegou = null;
   if (jaTemAcesso) {
     const request = pool.request()
       .input("id", sql.Int, membroId)
@@ -174,7 +191,12 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
         WHERE Status = 'ATIVA' AND LiderancaId IN (SELECT LiderancaId FROM Lideranca WHERE MembroId = @id)`);
     }
     // cargo ALTERADO: as sessões abertas (dela e dos delegados) caem na hora; no login seguinte a sessão já nasce com o cargo novo
-    await derrubarAcessos(pool, membroId, { delegados });
+    // o cargo que SOBE de nível: o acesso de antes deixa de valer (as credenciais antes de as sessões caírem: nenhuma sessão nova nasce no meio)
+    if (subiu) await cargoRecebido.zerarCredenciais(pool, membroId);
+    const derrubadas = await derrubarAcessos(pool, membroId, { delegados });
+    if (subiu) {
+      cargoChegou = { membroId, origem: "CARGO_SUBIU", sessoesEncerradas: derrubadas, cargoDaGeral: ordemNova === nivelDoCargo.ORDEM_GERAL };
+    }
   } else {
     const request = pool.request()
       .input("membroId", sql.Int, membroId)
@@ -193,9 +215,10 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
       if (!violouUnicidade(erro)) throw erro;
       return { sucesso: false, mensagem: "Esta pessoa acabou de receber acesso por outro pedido. Atualize a tela e altere o cargo dela, em vez de criar outro." };
     }
-    // o 1º cargo: as sessões de MEMBRO dela caem (e o aparelho lembrado junto, a mesma linha); no login seguinte a sessão já nasce com o cargo (na Geral,
-    // com a chave do aparelho depois da senha)
-    await derrubarAcessos(pool, membroId);
+    // o 1º cargo: o acesso de antes deixa de valer (a senha, a provisória, o PIN, os links) e as sessões de MEMBRO dela caem (o aparelho lembrado junto, a
+    // mesma linha); ela cria a senha pelo link do e-mail (ou pela provisória do nível de cima) e a sessão já nasce com o cargo (na Geral, com a chave)
+    const derrubadas = await cargoRecebido.zerarAcessoDeAntes(pool, membroId);
+    cargoChegou = { membroId, origem: "PRIMEIRO_CARGO", sessoesEncerradas: derrubadas, cargoDaGeral: ordemNova === nivelDoCargo.ORDEM_GERAL };
   }
 
   // (O desbloqueio de quem errou a senha muitas vezes é a senha provisória da secretaria, GestaoPinMembro: ela zera as tentativas.)
@@ -211,12 +234,26 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
     registroId: Number(membroId),
     acao: jaTemAcesso ? "Atualizou liderança" : "Concedeu liderança",
     usuarioId,
-    dadosDepois: Object.assign({ membroId, papelId, escopoTipo, escopoId, duracaoMeses: duracaoMeses || null }, avisoMenores ? { avisoFuncaoComMenores: true } : {})
+    dadosDepois: Object.assign({ membroId, papelId, escopoTipo, escopoId, duracaoMeses: duracaoMeses || null }, avisoMenores ? { avisoFuncaoComMenores: true } : {},
+      cargoChegou ? { acessoDeAntesEncerrado: true } : {})
   });
 
-  return avisoMenores
+  const resultado = avisoMenores
     ? { sucesso: true, mensagem: `✅ Liderança registrada. ${avisoMenores}${avisoCHM}`, avisoMenores }
     : { sucesso: true, mensagem: `✅ Liderança registrada.${avisoCHM}` };
+  return cargoChegou ? Object.assign(resultado, { cargoChegou }) : resultado;
+}
+
+// O cargo que chegou (o acesso de antes já zerado): o link para o e-mail da ficha, a trilha e, na Geral, o aviso ao Presidente. A mensagem do resultado
+// ganha o que aconteceu com o link (nunca o endereço) e o campo interno sai da resposta.
+async function avisarCargoQueChegou(pool, req, context, usuario, resultado) {
+  const c = resultado && resultado.cargoChegou;
+  if (!c) return resultado;
+  delete resultado.cargoChegou;
+  const envio = await cargoRecebido.depoisDoCargo(pool, { membroId: c.membroId, origem: c.origem, por: { membroId: usuario.membroId, nome: usuario.nome },
+    base: links.baseDoLink(req), cargoDaGeral: c.cargoDaGeral, sessoesEncerradas: c.sessoesEncerradas, log: context.log });
+  resultado.mensagem = `${resultado.mensagem} ${envio.mensagem}`;
+  return resultado;
 }
 
 module.exports = comConflito(async function (context, req) {
@@ -327,6 +364,10 @@ module.exports = comConflito(async function (context, req) {
       );
       resultados.push(Object.assign({ membroId }, resultado));
     }
+    // os links de quem recebeu o cargo saem DEPOIS do laço (o acesso de antes de cada um já foi zerado lá dentro), de 4 em 4, para o lote caber no tempo
+    for (let i = 0; i < resultados.length; i += 4) {
+      await Promise.all(resultados.slice(i, i + 4).map((r) => avisarCargoQueChegou(pool, req, context, usuario, r)));
+    }
 
     await conferirSucessaoDeCanais(pool, usuarioId);
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, resultados } };
@@ -336,7 +377,7 @@ module.exports = comConflito(async function (context, req) {
   // ---- POST: conceder ou atualizar acesso ----
   if (method === "POST") {
     if (!auth.exigirFatorRecente(req, context)) return;   // vD.4 — conceder cargo/permissão exige confirmação recente (chave de acesso ou código)
-    const resultado = await concederOuAtualizarLideranca(pool, req.body || {}, usuarioId);
+    const resultado = await avisarCargoQueChegou(pool, req, context, usuario, await concederOuAtualizarLideranca(pool, req.body || {}, usuarioId));
     if (resultado.sucesso) await conferirSucessaoDeCanais(pool, usuarioId);
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: resultado };
     return;
@@ -401,6 +442,7 @@ module.exports = comConflito(async function (context, req) {
       return;
     }
     const sessoesEncerradas = await derrubarAcessos(pool, auth.idDeRota(membroIdRota), { delegados });
+    await links.cancelarPendentes(pool, auth.idDeRota(membroIdRota));   // o link de criar a senha cai com o cargo (decisão de 04/12/2026)
     await registrarAuditoria({ tabela: "Lideranca", registroId: Number(membroIdRota), acao: "Removeu liderança", usuarioId, dadosAntes: delegacoesDoCargo.length ? { delegacoes: delegacoesDoCargo } : undefined, dadosDepois: { sessoesEncerradas } });
     await conferirSucessaoDeCanais(pool, usuarioId);
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ Liderança removida." } };

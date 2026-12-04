@@ -231,3 +231,24 @@ sem nunca mostrar o valor na tela: o valor novo nasce num script e vai direto pa
 
 Exemplo já executado, com script reutilizável: 07/10/2026, `DIRECTUS_ADMIN_TOKEN` e `TELEFONE_CHAVE_SEGREDO` (fases
 `gerar → contar → rechavear → trocar-azure → trocar-directus → trocar-github → concluir → conferir`).
+
+---
+
+## 11. O verificador de segredos no CI (#92, 04/12/2026)
+
+O repositório é público: o fluxo `.github/workflows/sistema-segredos.yml` roda o **gitleaks** (versão fixa, com o hash
+conferido) sobre os **commits novos** de cada envio e de cada pedido de mesclagem, em qualquer ramo. As exceções ficam em
+`.gitleaks.toml`, sempre pelo conteúdo, nunca por arquivo inteiro: os valores cifrados pelo SOPS (`ENC[AES256_GCM,...]`) e os
+segredos de mentira dos testes (palavras ligadas por hífen, como `segredo-do-e2e-...`). O mesmo campo em texto puro é pego.
+
+**Quando o verificador fica vermelho:**
+
+1. Abra o registro do fluxo: ele mostra o arquivo, a linha, a regra e o commit, **nunca o valor** (`--redact`).
+2. Se for **segredo de verdade**: considere-o vazado, mesmo que o commit seja desfeito (o histórico público guarda tudo).
+   Troque o valor pela seção 10 e só depois limpe o commit. Avise o responsável.
+3. Se for **falso positivo** (texto de teste, exemplo de documentação): escreva o valor de mentira no padrão dos testes
+   (palavras ligadas por hífen) ou acrescente a exceção pelo conteúdo no `.gitleaks.toml`, com o motivo. Nunca libere um
+   arquivo inteiro.
+
+**A varredura do histórico inteiro** (todos os ramos), uma vez: Actions → "Sistema - verificador de segredos" → Run
+workflow → marque "historico". O resultado se registra na bancada privada, não neste repositório.

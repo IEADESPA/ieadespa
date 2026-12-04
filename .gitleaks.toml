@@ -1,0 +1,26 @@
+# O verificador de segredos (gitleaks) do CI — issue #92, 04/12/2026. O fluxo é .github/workflows/sistema-segredos.yml.
+#
+# Vale a lista padrão do gitleaks (as chaves de nuvem, os tokens, as chaves privadas e a regra genérica "nome com key, secret,
+# token ou senha = valor de alta entropia"). Aqui ficam só as exceções que este repositório precisa, sempre pelo CONTEÚDO, nunca
+# por arquivo inteiro: um segredo de verdade colado num teste ou no site/secrets.env sem cifra continua sendo pego.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "IEADESPA: os valores cifrados pelo SOPS e os segredos de mentira dos testes"
+# (cada item abaixo basta sozinho para liberar o achado)
+# 1. A LINHA com um valor cifrado pelo SOPS + Age (SECRETS.md): o que aparece é o texto cifrado, que só abre com a chave privada
+#    de cada máquina. O mesmo campo em texto puro (sem o ENC[...]) não casa aqui e é pego.
+regexTarget = "line"
+regexes = [
+  '''ENC\[AES256_GCM,data:[A-Za-z0-9+/=]*,iv:[A-Za-z0-9+/=]+,tag:[A-Za-z0-9+/=]+,type:[a-z]+\]''',
+  '''-----BEGIN AGE ENCRYPTED FILE-----''',
+]
+# 2. Os segredos de mentira dos testes e dos roteiros (process.env.AUTH_SECRET = "segredo-do-e2e-...", "token-de-teste..."):
+#    palavras em português ligadas por hífen. Um segredo de verdade é sorteado (letras e números misturados) e não casa.
+stopwords = [
+  "segredo-",
+  "token-de-teste",
+  "chave-do-site-teste",
+  "nao-usar-em-pro",
+]

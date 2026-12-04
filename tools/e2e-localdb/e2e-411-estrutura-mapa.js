@@ -27,10 +27,39 @@ const TOKENS = {
   semEstrutura: () => L.GERAL(M.beto, ["pessoas"])
 };
 
+// as corridas de verdade: cada pedido num processo próprio, todos soltos no mesmo instante (a ponte do LocalDB é uma conexão só por processo; num
+// processo só, duas transações ao mesmo tempo nem chegam ao banco — o mesmo jeito do e2e-401)
+const { spawn } = require("child_process");
+async function filho() {
+  const spec = JSON.parse(process.argv[3]);
+  const { chamarRota } = require("./lib-afm");
+  await L.obterPool();
+  const espera = spec.t0 - Date.now();
+  if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+  try {
+    const res = await chamarRota("EstruturaMapa/index.js", { metodo: spec.metodo, binding: { acao: spec.acao, id: spec.id }, token: TOKENS[spec.quem](), corpo: spec.corpo });
+    process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: true, status: res.status, body: res.body }) + "\n");
+  } catch (e) {
+    process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: false, erro: e && e.message }) + "\n");
+  }
+  L.shimEncerrar();
+}
+async function disparar(specs) {
+  const t0 = Date.now() + 7000 + specs.length * 800;
+  return Promise.all(specs.map((spec) => new Promise((resolve) => {
+    const p = spawn(process.execPath, ["-r", path.join(__dirname, "shim-mssql.js"), __filename, "filho", JSON.stringify({ ...spec, t0 })], { env: process.env });
+    let saida = ""; p.stdout.on("data", (d) => { saida += d; });
+    p.on("exit", () => { const m = saida.split("\n").find((l) => l.startsWith("@@RESULTADO@@")); resolve(m ? JSON.parse(m.slice(13)) : { ok: false, erro: "sem resultado" }); });
+  })));
+}
+
 async function principal() {
   const { ok, q, escalar } = L;
   const { chamarRota } = require("./lib-afm");
   const { LIMPAR_ENDERECO_LINHAS } = require(path.join(L.API, "shared/territorio"));
+  // as corridas rodam com o READ_COMMITTED_SNAPSHOT ligado, como o Azure SQL (`E2E_RCSI=0` para rodar sem)
+  await L.obterPool();
+  if (process.env.E2E_RCSI !== "0") await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE");
   const R = (quem, metodo, acao, id, corpo) => chamarRota("EstruturaMapa/index.js",
     { metodo, binding: { acao, id: id === undefined ? undefined : String(id) }, token: TOKENS[quem](), corpo });
 
@@ -77,8 +106,9 @@ async function principal() {
   let r = await R("local", "GET", "congregacao", c[VN]);
   ok(r.status === 200 && r.body.congregacao.nome === VN, "a secretaria abre o mapa de Vila Nova", r.status);
   const doMapa = (corpo, id) => corpo.membros.find((x) => x.membroId === id);
-  ok(r.body.membros.length === 5 && !doMapa(r.body, M.inativo) && !doMapa(r.body, M.congregado), "os 5 membros ativos (sem o inativo nem o congregado)", r.body.membros.length);
-  ok(JSON.stringify(r.body.resumo) === JSON.stringify({ total: 5, naCasa: 0, meioDoBairro: 2, semBairro: 2, bairroSemPonto: 1 }), "o resumo: 2 no meio do bairro, 2 sem bairro, 1 no bairro sem o meio", JSON.stringify(r.body.resumo));
+  // os 6 ativos de Vila Nova: a Débora (a secretária, sem endereço), a Marta e o Paulo (no bairro), a Rute (escrito à mão), a Ana (sem endereço) e o Eli
+  ok(r.body.membros.length === 6 && !doMapa(r.body, M.inativo) && !doMapa(r.body, M.congregado), "os 6 membros ativos (sem o inativo nem o congregado)", r.body.membros.length);
+  ok(JSON.stringify(r.body.resumo) === JSON.stringify({ total: 6, naCasa: 0, meioDoBairro: 2, semBairro: 3, bairroSemPonto: 1 }), "o resumo: 2 no meio do bairro, 3 sem bairro (Débora, Ana, Rute), 1 no bairro sem o meio", JSON.stringify(r.body.resumo));
   ok(doMapa(r.body, M.marta).origem === "MEIO_BAIRRO" && doMapa(r.body, M.marta).lat === -6.071, "a Marta começa no meio do bairro", JSON.stringify(doMapa(r.body, M.marta)));
   ok(doMapa(r.body, M.marta).casa === `Rua Dez, 233 · ${B.vn}`, "a casa da Marta (a rua, o número e o bairro)", doMapa(r.body, M.marta).casa);
   ok(r.body.igrejas.some((g) => g.nome === MS) && !r.body.igrejas.some((g) => g.nome === VN), "as outras igrejas (a própria fica de fora da lista das vizinhas)");
@@ -146,7 +176,8 @@ async function principal() {
   const un = (corpo, nome) => corpo.unidades.find((x) => x.nome === nome);
   ok(un(r.body, VN).nossa && un(r.body, MS).nossa && un(r.body, OUT) && !un(r.body, OUT).nossa && !un(r.body, FORA), "as igrejas: as da área \"nossas\", a de outra área não, a de outra cidade fora do desenho");
   ok(r.body.congregacoes.total === 2 && r.body.congregacoes.naCidade === 2, "as congregações da área", JSON.stringify(r.body.congregacoes));
-  ok(r.body.semBairro === 3 && r.body.escritos === 1, "as fichas sem bairro da lista (o Paulo sem endereço, a Ana, a Rute escrita à mão)", `${r.body.semBairro}/${r.body.escritos}`);
+  // sem bairro da lista na Área A: Débora, Paulo (a LGPD apagou), Ana e Rute (escrita à mão) em Vila Nova; Sara e Davi em Monte Sião (o Eli tem bairro da lista)
+  ok(r.body.semBairro === 6 && r.body.escritos === 1, "as fichas sem bairro da lista (Débora, Paulo sem endereço, Ana, Sara, Davi e a Rute escrita à mão)", `${r.body.semBairro}/${r.body.escritos}`);
   r = await R("geral", "GET", "contagem");
   ok(r.status === 200 && nb(r.body, B.nc) && nb(r.body, B.nc).longe && r.body.ondeFalta.some((x) => x.nome === B.nc), "a Geral: Nova Carajás a mais do raio da igreja mais perto (onde falta igreja)",
     JSON.stringify(r.body.ondeFalta.filter((x) => /E2E411/.test(x.nome))));
@@ -175,7 +206,8 @@ async function principal() {
   ok(fp.status === 404 && np.status === 404 && JSON.stringify(fp.body) === JSON.stringify(np.body), "pedir por outra congregação e pela que não existe: o MESMO 404");
   for (const corpo of [{ nome: "x" }, { nome: 5 }, {}, { nome: "y".repeat(151) }]) ok((await R("local", "POST", "pedir-bairro", c[VN], corpo)).status === 400, `lixo no pedido: 400 (${JSON.stringify(corpo).slice(0, 30)})`);
   // ao mesmo tempo, o mesmo nome novo: um pedido só
-  const [p1, p2] = await Promise.all([R("local", "POST", "pedir-bairro", c[VN], { nome: "Chácaras E2E411" }), R("localMs", "POST", "pedir-bairro", c[MS], { nome: "Chácaras E2E411" })]);
+  const [p1, p2] = await disparar([{ quem: "local", metodo: "POST", acao: "pedir-bairro", id: String(c[VN]), corpo: { nome: "Chácaras E2E411" } },
+    { quem: "localMs", metodo: "POST", acao: "pedir-bairro", id: String(c[MS]), corpo: { nome: "Chácaras E2E411" } }]);
   ok([p1.status, p2.status].sort().join() === "200,201" && (await escalar("SELECT COUNT(*) FROM EstruturaBairroPedidos WHERE Nome = N'Chácaras E2E411'")) === 1,
     "dois pedidos do mesmo nome ao mesmo tempo: um pedido só", `${p1.status}/${p2.status}`);
   r = await R("local", "POST", "pedir-bairro", c[VN], { nome: "Cid Jardim E2E411" });
@@ -241,4 +273,5 @@ async function principal() {
 
 }
 
-principal().then(() => L.fim("e2e-411 (a Estrutura: o mapa e os bairros)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });
+if (process.argv[2] === "filho") filho();
+else principal().then(() => L.fim("e2e-411 (a Estrutura: o mapa e os bairros)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

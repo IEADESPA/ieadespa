@@ -176,8 +176,10 @@ async function pedirBairro(pool, visao, congregacaoId, corpo) {
       const existe = (await new sql.Request(t).input("nome", sql.NVarChar(150), v.nome)
         .query(`SELECT TOP 1 BairroId, Nome FROM Bairros WHERE Ativo = 1 AND ${daCidade()} AND Nome = @nome`)).recordset[0];
       if (existe) return recusa(409, `“${existe.Nome}” já está na lista: escolha na lista.`, { bairroId: existe.BairroId });
+      // sem trava de intervalo aqui: duas leituras HOLDLOCK do mesmo nome que ainda não existe se travam uma à outra no INSERT (deadlock, visto no e2e-411);
+      // o índice único UX_EstruturaBairroPedidos_Aberto decide quem fica, e o outro cai no "já pedido" abaixo
       const aberto = (await new sql.Request(t).input("nome", sql.NVarChar(150), v.nome)
-        .query(`SELECT PedidoId FROM EstruturaBairroPedidos WITH (UPDLOCK, HOLDLOCK) WHERE Estado = N'PENDENTE' AND Nome = @nome`)).recordset[0];
+        .query(`SELECT PedidoId FROM EstruturaBairroPedidos WHERE Estado = N'PENDENTE' AND Nome = @nome`)).recordset[0];
       if (aberto) return { status: 200, body: { sucesso: true, pedidoId: aberto.PedidoId, jaPedido: true } };
       const novo = (await new sql.Request(t).input("nome", sql.NVarChar(150), v.nome).input("c", sql.Int, id).input("por", sql.Int, visao.membroId || null)
         .query(`INSERT INTO EstruturaBairroPedidos (Nome, CongregacaoId, PedidoPor) OUTPUT INSERTED.PedidoId VALUES (@nome, @c, @por)`)).recordset[0];

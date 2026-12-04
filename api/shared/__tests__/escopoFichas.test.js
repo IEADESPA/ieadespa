@@ -241,7 +241,7 @@ describe("ImportarPessoas: importação do rol é do GERAL, com teto e transaç�
     ];
     const r = await chamar(hImportar, { metodo: "POST", token: GERAL(), corpo: { linhas } });
     expect(r.status).toBe(200);
-    expect(r.body.resumo).toEqual({ criados: 1, atualizados: 1, ignorados: 2 });
+    expect(r.body.resumo).toEqual({ criados: 1, atualizados: 1, ignorados: 2, nomeRepetido: 0 });
     expect(rodou(/INSERT INTO MembroReferencia/).map((c) => c.inputs.id)).toEqual([100]);
     const upd = rodou(/UPDATE MembroReferencia SET Nome/);
     expect(upd).toHaveLength(1);

@@ -355,6 +355,14 @@ case "$1" in
     migrar 402 2
     base salvar cenario-402
     ;;
+  preparar-410)
+    # FASE 10, a Estrutura, F8 (04/12/2026, ramo v10-estrutura-f8): a partir da "cenario-402", a 410 duas vezes (a agenda: as versões com o rascunho, os
+    # cultos, os domingos, as ceias gerais, os pedidos e os acrescentados; prova a idempotência); salva "cenario-410" (e2e-410, a agenda).
+    cd "$AQUI"
+    base restaurar cenario-402
+    migrar 410 2
+    base salvar cenario-410
+    ;;
   roteiro)
     shift
     cd "$AQUI"

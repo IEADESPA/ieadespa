@@ -1,0 +1,202 @@
+// FASE 10, módulo 3 (Estrutura), F8 — as regras puras da agenda (r34-cultos, r35-agenda e a correção da ceia geral no SÁBADO, 26/11):
+// o último domingo é regra (o 5º quando o mês tem 5, o 4º quando tem 4), o tipo de cada domingo, a ceia geral no sábado antes do último domingo (no
+// domingo seguinte, o culto local comum, sem ceia local), o que cada igreja recebe (todas, só a Sede, só as congregações), as mudanças aceitas, os
+// acrescentados, o texto do site e as mudanças do rascunho.
+const A = require("../estruturaAgenda");
+
+describe("as datas", () => {
+  test("os domingos do mês e qual é cada um: o último é o 5º quando o mês tem 5 e o 4º quando tem 4", () => {
+    expect(A.domingosDoMes(2026, 12)).toEqual(["2026-12-06", "2026-12-13", "2026-12-20", "2026-12-27"]);
+    expect(A.domingosDoMes(2027, 1)).toEqual(["2027-01-03", "2027-01-10", "2027-01-17", "2027-01-24", "2027-01-31"]);
+    expect(A.qualDomingo("2026-12-06")).toBe("1");
+    expect(A.qualDomingo("2026-12-20")).toBe("3");
+    expect(A.qualDomingo("2026-12-27")).toBe("ULTIMO");
+    expect(A.qualDomingo("2027-01-24")).toBe("4");
+    expect(A.qualDomingo("2027-01-31")).toBe("ULTIMO");
+    expect(A.qualDomingo("2026-12-07")).toBeNull();
+  });
+  test("o dia da semana, o próximo domingo (a agenda mandada vale a partir dele) e a hora no jeito brasileiro", () => {
+    expect(A.diaDaSemana("2026-12-05")).toBe(6);
+    expect(A.diaDaSemana("2026-12-06")).toBe(0);
+    expect(A.proximoDomingo("2026-12-02")).toBe("2026-12-06");
+    expect(A.proximoDomingo("2026-12-05")).toBe("2026-12-06");
+    expect(A.proximoDomingo("2026-12-06")).toBe("2026-12-13");
+    expect(A.horaBr("19:30")).toBe("19h30");
+    expect(A.horaBr("18:00")).toBe("18h");
+    expect(A.horaBr("08:30")).toBe("8h30");
+    expect(A.horaBr("08:30:00")).toBe("8h30");
+    expect(A.rotuloQual("ULTIMO")).toBe("Último");
+    expect(A.rotuloQual("4")).toBe("4º");
+  });
+});
+
+// a agenda dos desenhos (nomes de mentira): a semana e os domingos (r35: 1º família, 2º missões, 3º evangelístico / Sede vitória, 4º louvor, último Santa Ceia)
+const SEMANA = [
+  { chave: "a", dia: 0, hora: "08:30", nome: "Escola Bíblica Dominical", paraQuem: "TODAS", porDomingo: false },
+  { chave: "b", dia: 0, hora: "18:00", nome: "Culto de domingo", paraQuem: "TODAS", porDomingo: true },
+  { chave: "c", dia: 2, hora: "19:30", nome: "Culto de oração", paraQuem: "CONG", porDomingo: false },
+  { chave: "d", dia: 3, hora: "19:30", nome: "Culto de oração", paraQuem: "SEDE", porDomingo: false },
+  { chave: "e", dia: 4, hora: "19:30", nome: "Culto de ensino", paraQuem: "TODAS", porDomingo: false },
+  { chave: "f", dia: 6, hora: "19:30", nome: "Culto de doutrina", paraQuem: "SEDE", porDomingo: false }
+];
+const DOMINGOS = {
+  1: { sede: "Culto da família", cong: "Culto da família" },
+  2: { sede: "Culto de missões", cong: "Culto de missões" },
+  3: { sede: "Culto da vitória", cong: "Culto evangelístico" },
+  4: { sede: "Culto de louvor", cong: "Culto de louvor" },
+  ULTIMO: { sede: "Santa Ceia (a ceia local)", cong: "Santa Ceia (a ceia local)", tardeHora: "15:00", tardeNome: "reunião do Ministério" }
+};
+const VERSAO = { versaoId: 1, valeDesde: "2026-11-01", cultos: SEMANA, domingos: DOMINGOS };
+
+describe("o que cada igreja recebe", () => {
+  test("a congregação não recebe os cultos só da Sede; a Sede não recebe os só das congregações", () => {
+    expect(A.cultosDaIgreja(VERSAO, false).map((c) => c.chave)).toEqual(["a", "b", "c", "e"]);
+    expect(A.cultosDaIgreja(VERSAO, true).map((c) => c.chave)).toEqual(["a", "b", "d", "e", "f"]);
+  });
+  test("a versão que vale numa data: a última mandada com o 'vale desde' até aquela data", () => {
+    const v = [{ versaoId: 1, valeDesde: "2026-11-01" }, { versaoId: 2, valeDesde: "2026-12-06" }, { versaoId: 3, valeDesde: "2026-12-06" }];
+    expect(A.versaoNaData(v, "2026-12-02").versaoId).toBe(1);
+    expect(A.versaoNaData(v, "2026-12-06").versaoId).toBe(3);
+    expect(A.versaoNaData(v, "2026-10-01")).toBeNull();
+    expect(A.versaoNaData([], "2026-12-06")).toBeNull();
+  });
+  test("as mudanças aceitas valem só para aquela igreja: a hora, o dia, não fazer aqui e o tipo de um domingo (a última aceita de cada tipo vence)", () => {
+    const aceitos = [
+      { pedidoId: 1, cultoChave: "e", oQue: "HORA", novaHora: "20:00", respondidoEm: "2026-11-28" },
+      { pedidoId: 2, cultoChave: "e", oQue: "HORA", novaHora: "20:30", respondidoEm: "2026-11-29" },
+      { pedidoId: 3, cultoChave: "c", oQue: "NAO_FAZER", respondidoEm: "2026-11-29" },
+      { pedidoId: 4, cultoChave: "b", oQue: "TIPO_DOMINGO", domingo: "3", novoNome: "Culto de jovens", respondidoEm: "2026-11-30" },
+      { pedidoId: 5, cultoChave: "a", oQue: "DIA", novoDia: 6, respondidoEm: "2026-11-30" }
+    ];
+    const c = A.aplicarMudancas(A.cultosDaIgreja(VERSAO, false), aceitos);
+    const porChave = Object.fromEntries(c.map((x) => [x.chave, x]));
+    expect(porChave.e).toMatchObject({ hora: "20:30", eraHora: "19:30", mudou: true });
+    expect(porChave.c).toMatchObject({ naoFaz: true });
+    expect(porChave.a).toMatchObject({ dia: 6, eraDia: 0 });
+    expect(porChave.b.tipos).toEqual({ 3: "Culto de jovens" });
+  });
+});
+
+describe("os domingos de uma igreja", () => {
+  const base = { versoes: [VERSAO], ceias: [], mudancas: [] };
+  test("o culto das 18h de cada domingo: o tipo do domingo; no último, a Santa Ceia e a reunião do Ministério à tarde", () => {
+    const d = A.domingosDaIgreja({ ...base, ehSede: false }, "2026-12-01", "2026-12-31");
+    expect(d.map((x) => [x.data, x.qual, x.nome])).toEqual([
+      ["2026-12-06", "1", "Culto da família"], ["2026-12-13", "2", "Culto de missões"], ["2026-12-20", "3", "Culto evangelístico"], ["2026-12-27", "ULTIMO", "Santa Ceia (a ceia local)"]
+    ]);
+    expect(d[3]).toMatchObject({ tarde: { hora: "15:00", nome: "reunião do Ministério" } });
+    expect(A.domingosDaIgreja({ ...base, ehSede: true }, "2026-12-20", "2026-12-20")[0].nome).toBe("Culto da vitória");
+  });
+  test("o 4º com tipo próprio só nos meses de 5 domingos", () => {
+    const jan = A.domingosDaIgreja({ ...base, ehSede: false }, "2027-01-01", "2027-01-31");
+    expect(jan.map((x) => x.nome)).toEqual(["Culto da família", "Culto de missões", "Culto evangelístico", "Culto de louvor", "Santa Ceia (a ceia local)"]);
+  });
+  test("a ceia geral no SÁBADO: no domingo seguinte (o último), o culto local comum, sem ceia local; a reunião do Ministério continua", () => {
+    const ceias = [{ ceiaId: 9, sabado: "2027-02-27", hora: "19:00", onde: "Na Sede" }];
+    const fev = A.domingosDaIgreja({ ...base, ceias, ehSede: false }, "2027-02-01", "2027-02-28");
+    const ultimo = fev[3];
+    expect(ultimo).toMatchObject({ data: "2027-02-28", qual: "ULTIMO", nome: "Culto local (o culto alternativo)", alternativo: true,
+      ceiaGeral: { sabado: "2027-02-27", hora: "19:00", onde: "Na Sede" }, tarde: { hora: "15:00", nome: "reunião do Ministério" } });
+    // a Sede também não faz a ceia local
+    expect(A.domingosDaIgreja({ ...base, ceias, ehSede: true }, "2027-02-28", "2027-02-28")[0].alternativo).toBe(true);
+  });
+  test("o tipo de um domingo pedido pela congregação e aceito pela Geral vale só ali; sem agenda mandada, nada", () => {
+    const mudancas = [{ pedidoId: 4, cultoChave: "b", oQue: "TIPO_DOMINGO", domingo: "3", novoNome: "Culto de jovens", respondidoEm: "2026-11-30" }];
+    expect(A.domingosDaIgreja({ ...base, mudancas, ehSede: false }, "2026-12-20", "2026-12-20")[0]).toMatchObject({ nome: "Culto de jovens", mudado: true });
+    expect(A.domingosDaIgreja({ versoes: [], ceias: [], mudancas: [], ehSede: false }, "2026-12-01", "2026-12-31")).toEqual([]);
+  });
+});
+
+describe("a ceia geral", () => {
+  test("só num sábado que vem antes do último domingo, de hoje em diante, com a hora e o lugar", () => {
+    expect(A.validarCeia({ sabado: "2027-02-27", hora: "19:00", onde: "Na Sede" }, "2026-12-02")).toEqual({ sabado: "2027-02-27", hora: "19:00", onde: "Na Sede" });
+    expect(A.validarCeia({ sabado: "2027-02-28", hora: "19:00", onde: "Na Sede" }, "2026-12-02").erro).toMatch(/sábado/);
+    expect(A.validarCeia({ sabado: "2027-02-20", hora: "19:00", onde: "Na Sede" }, "2026-12-02").erro).toMatch(/último domingo/);
+    expect(A.validarCeia({ sabado: "2026-11-28", hora: "19:00", onde: "Na Sede" }, "2026-12-02").erro).toMatch(/passou/);
+    expect(A.validarCeia({ sabado: "2027-02-27", hora: "25:00", onde: "Na Sede" }, "2026-12-02").erro).toMatch(/hora/);
+    expect(A.validarCeia({ sabado: "2027-02-27", hora: "19:00", onde: "" }, "2026-12-02").erro).toMatch(/onde/i);
+    expect(A.validarCeia(null, "2026-12-02").erro).toBeTruthy();
+  });
+});
+
+describe("o que se grava (lixo não passa)", () => {
+  test("o culto do padrão: o dia, a hora, o nome e para quem; o 'tipo muda a cada domingo' só no domingo", () => {
+    expect(A.validarCulto({ dia: 3, hora: "19:00", nome: " Culto de oração ", paraQuem: "SEDE" })).toEqual({ dia: 3, hora: "19:00", nome: "Culto de oração", paraQuem: "SEDE", porDomingo: false });
+    expect(A.validarCulto({ dia: 7, hora: "19:00", nome: "x", paraQuem: "SEDE" }).erro).toMatch(/dia/);
+    expect(A.validarCulto({ dia: 3, hora: "7pm", nome: "x", paraQuem: "SEDE" }).erro).toMatch(/hora/);
+    expect(A.validarCulto({ dia: 3, hora: "19:00", nome: "", paraQuem: "SEDE" }).erro).toMatch(/nome/);
+    expect(A.validarCulto({ dia: 3, hora: "19:00", nome: "x".repeat(81), paraQuem: "SEDE" }).erro).toMatch(/nome/);
+    expect(A.validarCulto({ dia: 3, hora: "19:00", nome: "x", paraQuem: "TODOS" }).erro).toMatch(/para quem/);
+    expect(A.validarCulto({ dia: 3, hora: "19:00", nome: "x", paraQuem: "TODAS", porDomingo: true }).erro).toMatch(/domingo/);
+    expect(A.validarCulto("lixo").erro).toBeTruthy();
+  });
+  test("os tipos dos domingos: os cinco, o nome na Sede e nas congregações; a tarde só no último", () => {
+    const ok = A.validarDomingos({ domingos: [{ qual: "1", sede: "A", cong: "A" }, { qual: "ULTIMO", sede: "Santa Ceia", cong: "Santa Ceia", tardeHora: "15:00", tardeNome: "reunião do Ministério" }] });
+    expect(ok.domingos).toHaveLength(2);
+    expect(A.validarDomingos({ domingos: [{ qual: "5", sede: "A", cong: "A" }] }).erro).toBeTruthy();
+    expect(A.validarDomingos({ domingos: [{ qual: "1", sede: "A", cong: "A", tardeHora: "15:00", tardeNome: "x" }] }).erro).toMatch(/último/);
+    expect(A.validarDomingos({ domingos: [{ qual: "1", sede: "A", cong: "A" }, { qual: "1", sede: "B", cong: "B" }] }).erro).toBeTruthy();
+    expect(A.validarDomingos({ domingos: [] }).erro).toBeTruthy();
+  });
+  test("o pedido de mudança: o que mudar, o valor novo e o porquê", () => {
+    const culto = { chave: "e", dia: 4, hora: "19:30", nome: "Culto de ensino", porDomingo: false };
+    expect(A.validarPedido({ oQue: "HORA", novaHora: "20:00", motivo: "Os irmãos saem do turno às 19h." }, culto)).toMatchObject({ oQue: "HORA", novaHora: "20:00" });
+    expect(A.validarPedido({ oQue: "HORA", novaHora: "19:30", motivo: "x" }, culto).erro).toMatch(/mesma/);
+    expect(A.validarPedido({ oQue: "DIA", novoDia: 4, motivo: "x" }, culto).erro).toMatch(/mesmo/);
+    expect(A.validarPedido({ oQue: "TIPO_DOMINGO", domingo: "3", novoNome: "Jovens", motivo: "x" }, culto).erro).toMatch(/domingo/);
+    expect(A.validarPedido({ oQue: "NAO_FAZER", motivo: "" }, culto).erro).toMatch(/por quê/i);
+    expect(A.validarPedido({ oQue: "OUTRA", motivo: "x" }, culto).erro).toBeTruthy();
+    const domingo = { chave: "b", dia: 0, hora: "18:00", nome: "Culto de domingo", porDomingo: true };
+    expect(A.validarPedido({ oQue: "TIPO_DOMINGO", domingo: "4", novoNome: "Culto de jovens", motivo: "Os jovens dirigem." }, domingo)).toMatchObject({ domingo: "4", novoNome: "Culto de jovens" });
+  });
+  test("o culto acrescentado: o dia, a hora, o nome e quando repete", () => {
+    expect(A.validarAcrescentado({ dia: 5, hora: "15:00", nome: "Círculo de oração", repete: "SEMANA" })).toEqual({ dia: 5, hora: "15:00", nome: "Círculo de oração", repete: "SEMANA" });
+    expect(A.validarAcrescentado({ dia: 5, hora: "15:00", nome: "x", repete: "TODO_DIA" }).erro).toMatch(/repete/);
+  });
+  test("o resumo do pedido (a etiqueta e a linha da Geral)", () => {
+    expect(A.resumoDoPedido({ oQue: "HORA", novaHora: "20:00" })).toBe("passar para as 20h");
+    expect(A.resumoDoPedido({ oQue: "DIA", novoDia: 3 })).toBe("passar para quarta");
+    expect(A.resumoDoPedido({ oQue: "TIPO_DOMINGO", domingo: "4", novoNome: "Culto de jovens" })).toBe("fazer o Culto de jovens no 4º domingo");
+    expect(A.resumoDoPedido({ oQue: "NAO_FAZER" })).toBe("não fazer aqui");
+    expect(A.etiquetaDoPedido({ oQue: "HORA", novaHora: "20:00" })).toBe("pedido: 20h");
+    expect(A.textoDoRepete("1_3", 6)).toBe("1º e 3º sábados");
+    expect(A.textoDoRepete("SEMANA", 5)).toBe("toda semana");
+    expect(A.textoDoRepete("ULTIMO", 0)).toBe("último domingo do mês");
+  });
+});
+
+describe("o rascunho", () => {
+  test("as mudanças do rascunho em frases (o aviso amarelo da agenda padrão)", () => {
+    const rasc = { cultos: SEMANA.map((c) => (c.chave === "d" ? { ...c, hora: "19:00" } : c)).filter((c) => c.chave !== "f")
+      .concat([{ chave: "g", dia: 5, hora: "19:30", nome: "Culto de jovens", paraQuem: "TODAS", porDomingo: false }]), domingos: { ...DOMINGOS, 4: { sede: "Culto de louvor", cong: "Culto de jovens" } } };
+    const m = A.mudancasDoRascunho(rasc, VERSAO);
+    expect(m.map((x) => x.texto)).toEqual([
+      "o Culto de oração de quarta, só da Sede, passa das 19h30 para as 19h",
+      "sai o Culto de doutrina de sábado, só da Sede",
+      "entra o Culto de jovens, sexta, 19h30, em todas as igrejas",
+      "o 4º domingo, nas congregações, passa a ser Culto de jovens"
+    ]);
+    expect(m[0]).toMatchObject({ chave: "d", era: "19h30" });
+    expect(A.mudancasDoRascunho({ cultos: SEMANA, domingos: DOMINGOS }, VERSAO)).toEqual([]);
+    // a primeira agenda (nada mandado ainda): tudo é novo
+    expect(A.mudancasDoRascunho({ cultos: SEMANA.slice(0, 1), domingos: {} }, null).map((x) => x.texto)).toEqual(["entra a Escola Bíblica Dominical, domingo, 8h30, em todas as igrejas"]);
+  });
+});
+
+describe("o texto do site (o que o site de cada igreja mostra, a mesma fonte)", () => {
+  test("o próximo domingo e o seguinte, e os outros cultos da semana com os acrescentados", () => {
+    const t = A.textoDoSite({ versoes: [VERSAO], ceias: [], mudancas: [], ehSede: false,
+      acrescentados: [{ dia: 6, hora: "19:30", nome: "Jovens", repete: "1_3" }] }, "2026-12-02");
+    expect(t).toBe("Domingo, 06/12, às 18h: Culto da família · depois, 13/12: Culto de missões\n"
+      + "Domingo, 8h30: Escola Bíblica Dominical · Terça, 19h30: Culto de oração · Quinta, 19h30: Culto de ensino · Sábado, 19h30: Jovens");
+  });
+  test("o fim de semana da ceia geral: o sábado na Sede e o domingo com culto, sem ceia local", () => {
+    const t = A.textoDoSite({ versoes: [VERSAO], ceias: [{ sabado: "2027-02-27", hora: "19:00", onde: "Na Sede" }], mudancas: [], ehSede: false, acrescentados: [], nome: "Vila Nova" }, "2027-02-22");
+    expect(t.split("\n")[0]).toBe("Sábado, 27/02, às 19h: Ceia geral, na Sede · Domingo, 28/02, às 18h: culto em Vila Nova (não há ceia local)");
+  });
+  test("o que não acontece ali sai do texto; sem agenda mandada, null (o site continua com o texto antigo)", () => {
+    const mudancas = [{ pedidoId: 3, cultoChave: "c", oQue: "NAO_FAZER", respondidoEm: "2026-11-29" }];
+    expect(A.textoDoSite({ versoes: [VERSAO], ceias: [], mudancas, ehSede: false, acrescentados: [] }, "2026-12-02")).not.toMatch(/Terça/);
+    expect(A.textoDoSite({ versoes: [], ceias: [], mudancas: [], ehSede: false, acrescentados: [] }, "2026-12-02")).toBeNull();
+  });
+});

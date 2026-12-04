@@ -1,0 +1,96 @@
+// EstruturaAgenda (FASE 10, módulo 3, F8; desenho aprovado: r34-cultos, r35-agenda e a correção da ceia geral no SÁBADO, 26/11).
+// A congregação (a secretaria, a área e a Geral, no alcance):
+// GET  /api/estrutura-agenda/congregacao/{id}         -> os cultos e pontos da congregação: o padrão que vale para ela (com as mudanças aceitas e o pedido
+//                                                        que espera), os domingos do mês, os próximos meses, o fim de semana da ceia geral, os acrescentados,
+//                                                        os pontos de culto e o texto do site
+// POST /api/estrutura-agenda/conferir/{id}            -> "Está tudo certo" (os dados conferidos, a cada 6 meses)
+// POST /api/estrutura-agenda/pedir/{id}               -> o pedido de mudança de um culto do padrão { chave, oQue, novaHora|novoDia|domingo+novoNome, motivo }
+// POST /api/estrutura-agenda/acrescentar/{id}         -> o culto acrescentado { dia, hora, nome, repete } (entra na hora)
+// POST /api/estrutura-agenda/acrescentado/{id}        -> muda um acrescentado (o id é do acrescentado)
+// POST /api/estrutura-agenda/tirar-acrescentado/{id}  -> tira um acrescentado
+// GET  /api/estrutura-agenda/area/{id}                -> a área acompanha: por congregação, os acrescentados e as mudanças do padrão
+// Só a Geral (exigirGeral):
+// GET  /api/estrutura-agenda/padrao                   -> a agenda padrão (o rascunho ou a última mandada), as mudanças do rascunho, os pedidos, as ceias,
+//                                                        "como fica nos próximos meses"
+// POST /api/estrutura-agenda/cultos                   -> um culto do padrão no rascunho { chave?, dia, hora, nome, paraQuem, porDomingo }
+// POST /api/estrutura-agenda/tirar-culto              -> tira um culto do rascunho { chave }
+// POST /api/estrutura-agenda/domingos                 -> os tipos dos domingos no rascunho { domingos: [{ qual, sede, cong, tardeHora?, tardeNome? }] }
+// POST /api/estrutura-agenda/mandar                   -> manda o rascunho: vale a partir do próximo domingo
+// GET  /api/estrutura-agenda/ceias                    -> as ceias gerais de hoje em diante
+// POST /api/estrutura-agenda/ceias                    -> marca (ou muda, com ceiaId) uma ceia geral { sabado, hora, onde }
+// POST /api/estrutura-agenda/desmarcar-ceia           -> desmarca { ceiaId }
+// GET  /api/estrutura-agenda/pedidos                  -> os pedidos que esperam e os cultos acrescentados na semana
+// POST /api/estrutura-agenda/responder/{id}           -> aceita ou recusa { aceitar, motivo }
+// ESCOPO: a permissão "estrutura" (a VISÃO dela) e a congregação no alcance (shared/estruturaAgendaDb.js). A que não existe e a de fora recebem a MESMA
+// resposta (404). Id malformado ou corpo que não é objeto: 400, sem ir ao banco.
+const auth = require("../shared/auth");
+const { exigirGeral } = require("../shared/escopoRotas");
+const { getPool } = require("../shared/db");
+const { hojeBrasilia } = require("../shared/dataBrasilia");
+const db = require("../shared/estruturaAgendaDb");
+
+const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+const ROTAS = {
+  GET: ["congregacao", "area", "padrao", "ceias", "pedidos"],
+  POST: ["conferir", "pedir", "acrescentar", "acrescentado", "tirar-acrescentado", "cultos", "tirar-culto", "domingos", "mandar", "ceias", "desmarcar-ceia", "responder"]
+};
+const SO_GERAL = new Set(["GET padrao", "GET ceias", "GET pedidos", "POST cultos", "POST tirar-culto", "POST domingos", "POST mandar", "POST ceias", "POST desmarcar-ceia", "POST responder"]);
+const COM_ID = new Set(["congregacao", "area", "conferir", "pedir", "acrescentar", "acrescentado", "tirar-acrescentado", "responder"]);
+const SEM_CORPO = new Set(["conferir", "mandar", "tirar-acrescentado"]);
+const objeto = (b) => !!b && typeof b === "object" && !Array.isArray(b);
+
+module.exports = async function (context, req) {
+  const dados = context.bindingData || {};
+  const acao = dados.acao || "";
+  const metodo = String(req.method || "GET").toUpperCase();
+  if (!(ROTAS[metodo] || []).includes(acao)) {
+    // a sessão primeiro: sem login, 401 (a rota não diz o que existe)
+    if (!auth.exigirPermissao(req, context, "estrutura")) return;
+    context.res = { status: 405, body: { sucesso: false, mensagem: "Método/rota não suportado." } };
+    return;
+  }
+  const visao = SO_GERAL.has(`${metodo} ${acao}`) ? exigirGeral(req, context, "estrutura") : auth.exigirPermissao(req, context, "estrutura");
+  if (!visao) return;
+  const responder = (status, body) => { context.res = { status, headers: SEM_CACHE, body }; };
+  const id = COM_ID.has(acao) ? auth.idDeRota(dados.id) : null;
+  if (COM_ID.has(acao) && !id) { responder(400, { sucesso: false, mensagem: "Pedido inválido." }); return; }
+  if (metodo === "POST" && !SEM_CORPO.has(acao) && !objeto(req.body)) { responder(400, { sucesso: false, mensagem: "Pedido inválido." }); return; }
+  const corpo = objeto(req.body) ? req.body : {};
+
+  try {
+    const hoje = hojeBrasilia();
+    const pool = await getPool();
+    if (metodo === "GET") {
+      if (acao === "congregacao" || acao === "area") {
+        const r = acao === "area" ? await db.cultosDaArea(pool, visao, id) : await db.cultosDaCongregacao(pool, visao, id, hoje);
+        if (!r) { responder(404, { sucesso: false, mensagem: acao === "area" ? "Área não encontrada." : "Congregação não encontrada." }); return; }
+        responder(200, { sucesso: true, hoje, ...r });
+        return;
+      }
+      if (acao === "padrao") { responder(200, { sucesso: true, hoje, ...(await db.agendaPadrao(pool, hoje)) }); return; }
+      if (acao === "ceias") { responder(200, { sucesso: true, hoje, ceias: await db.lerCeias(pool, hoje) }); return; }
+      responder(200, { sucesso: true, hoje, ...(await db.pedidosDaGeral(pool, hoje)) });
+      return;
+    }
+    const ATOS = {
+      conferir: () => db.conferir(pool, visao, id),
+      pedir: () => db.pedir(pool, visao, id, corpo, hoje),
+      acrescentar: () => db.acrescentar(pool, visao, id, corpo),
+      acrescentado: () => db.mudarAcrescentado(pool, visao, id, corpo, false),
+      "tirar-acrescentado": () => db.mudarAcrescentado(pool, visao, id, null, true),
+      cultos: () => db.salvarCulto(pool, visao, corpo),
+      "tirar-culto": () => db.tirarCulto(pool, visao, corpo),
+      domingos: () => db.salvarDomingos(pool, visao, corpo),
+      mandar: () => db.mandar(pool, visao, hoje),
+      ceias: () => db.marcarCeia(pool, visao, corpo, hoje),
+      "desmarcar-ceia": () => db.desmarcarCeia(pool, visao, corpo),
+      responder: () => db.responder(pool, visao, id, corpo)
+    };
+    const r = await ATOS[acao]();
+    if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+    responder(r.status, r.body);
+  } catch (e) {
+    context.log.error("[EstruturaAgenda]", acao, e && e.message);
+    responder(500, { sucesso: false, mensagem: metodo === "GET" ? "Não deu para abrir a agenda agora. Tente de novo em instantes." : "Não deu para gravar agora. Tente de novo em instantes." });
+  }
+};

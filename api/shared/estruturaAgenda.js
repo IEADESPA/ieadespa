@@ -1,0 +1,322 @@
+// shared/estruturaAgenda.js — as regras puras da agenda da Estrutura (FASE 10, módulo 3, F8; desenho aprovado: r34-cultos, r35-agenda e a correção dele de
+// 26/11, a ceia geral no SÁBADO). As consultas em shared/estruturaAgendaDb.js; a rota em api/EstruturaAgenda.
+//
+// As regras dele (docs/plano/fase-10-experiencia-design-performance.md, "Módulo 3", rodadas 32 a 35):
+//  - a Geral monta a AGENDA PADRÃO da semana e manda (um rascunho e o "Mandar"); cada culto diz para quem é: todas as igrejas, só a Sede ou só as
+//    congregações; a congregação não mexe no padrão;
+//  - o culto de domingo das 18h muda de tipo a cada domingo do mês (1º, 2º, 3º, 4º — só nos meses de 5 domingos — e o ÚLTIMO); o último é REGRA, não
+//    número: o 5º quando o mês tem 5, o 4º quando tem 4; nele, à noite, a ceia local e, à tarde, a reunião do Ministério;
+//  - a ceia geral é no SÁBADO, nas datas que a Geral marca; no domingo seguinte (o último), a Sede e as congregações não fazem a ceia local: o culto das
+//    18h vira um culto local comum (o "culto alternativo"); a reunião do Ministério, à tarde, continua;
+//  - a congregação ACRESCENTA cultos (entram na hora) e PEDE mudança de um culto do padrão (a hora, o dia, o tipo de um domingo ou não fazer ali); a Geral
+//    aceita ou recusa; aceito, só aquela igreja muda; as mudanças aceitas e os acrescentados continuam quando a Geral manda uma agenda nova;
+//  - o site de cada igreja mostra o que vale para ela (a mesma fonte).
+// As datas são ISO (AAAA-MM-DD) e as horas "HH:MM"; o "hoje" é o de Brasília (quem chama passa).
+
+const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const DIAS_MIN = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const DIAS_PLURAL = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
+const QUAIS = ["1", "2", "3", "4", "ULTIMO"];
+const PARA_QUEM = ["TODAS", "SEDE", "CONG"];
+const OQUES = ["HORA", "DIA", "TIPO_DOMINGO", "NAO_FAZER"];
+const REPETES = ["SEMANA", "1", "2", "3", "4", "ULTIMO", "1_3", "2_4"];
+const NOME_ALTERNATIVO = "Culto local (o culto alternativo)";
+const LIMITE_NOME = 80;
+const LIMITE_MOTIVO = 500;
+
+// ---------- as datas ----------
+const DATA = /^(\d{4})-(\d{2})-(\d{2})$/;
+function dataValida(s) {
+  const m = DATA.exec(String(s || ""));
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+const paraData = (iso) => { const [a, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(a, m - 1, d)); };
+const isoDe = (d) => d.toISOString().slice(0, 10);
+const somaDias = (iso, n) => { const d = paraData(iso); d.setUTCDate(d.getUTCDate() + n); return isoDe(d); };
+const diaDaSemana = (iso) => paraData(iso).getUTCDay();
+const dataBr = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+function domingosDoMes(ano, mes) {
+  const lista = [];
+  const d = new Date(Date.UTC(ano, mes - 1, 1));
+  while (d.getUTCDay() !== 0) d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getUTCMonth() === mes - 1) { lista.push(isoDe(d)); d.setUTCDate(d.getUTCDate() + 7); }
+  return lista;
+}
+
+// "1" | "2" | "3" | "4" | "ULTIMO" (o último é regra: o 5º no mês de 5 domingos, o 4º no de 4); null se não é domingo
+function qualDomingo(iso) {
+  if (!dataValida(iso) || diaDaSemana(iso) !== 0) return null;
+  const lista = domingosDoMes(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)));
+  const i = lista.indexOf(iso);
+  return i === lista.length - 1 ? "ULTIMO" : String(i + 1);
+}
+const rotuloQual = (q) => (q === "ULTIMO" ? "Último" : `${q}º`);
+// a agenda mandada vale a partir do próximo domingo (depois de hoje)
+const proximoDomingo = (hoje) => somaDias(hoje, 7 - diaDaSemana(hoje));
+
+// ---------- as horas ----------
+const HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const hhmm = (v) => (v === null || v === undefined ? null : String(v).slice(0, 5));
+const horaValida = (s) => typeof s === "string" && HORA.test(s);
+function horaBr(v) {
+  const h = hhmm(v);
+  if (!h || !/^\d{2}:\d{2}$/.test(h)) return "";
+  const [hh, mm] = h.split(":");
+  return mm === "00" ? `${Number(hh)}h` : `${Number(hh)}h${mm}`;
+}
+
+// ---------- o artigo do nome ("o Culto de oração", "a Escola Bíblica", "a Santa Ceia") ----------
+const FEMININOS = new Set(["escola", "santa", "ceia", "reunião", "vigília", "oração", "consagração", "celebração", "noite", "festa", "conferência", "campanha", "escala", "missa", "semana", "manhã", "tarde", "cantata", "ebd"]);
+function artigo(nome) {
+  const p = String(nome || "").trim().split(/\s+/)[0].toLowerCase();
+  if (FEMININOS.has(p) || /(ção|são|dade|gem)$/.test(p)) return "a";
+  if (/s$/.test(p) && !/(us|is)$/.test(p)) return /as$/.test(p) ? "as" : "os";
+  return /a$/.test(p) && !/(ma|ta)$/.test(p) ? "a" : "o";
+}
+const comArtigo = (nome) => `${artigo(nome)} ${nome}`;
+const QUEM_TEXTO = { TODAS: "em todas as igrejas", SEDE: "só da Sede", CONG: "só das congregações" };
+
+// ---------- a versão da agenda que vale numa data ----------
+// `versoes`: as MANDADAS [{ versaoId, valeDesde, ... }]: vale a última com o "vale desde" até a data (no empate, a mandada por último)
+function versaoNaData(versoes, iso) {
+  let melhor = null;
+  for (const v of versoes || []) {
+    if (!v || !v.valeDesde || v.valeDesde > iso) continue;
+    if (!melhor || v.valeDesde > melhor.valeDesde || (v.valeDesde === melhor.valeDesde && v.versaoId > melhor.versaoId)) melhor = v;
+  }
+  return melhor;
+}
+
+const porDiaHora = (a, b) => a.dia - b.dia || String(hhmm(a.hora)).localeCompare(String(hhmm(b.hora))) || String(a.nome).localeCompare(String(b.nome), "pt-BR");
+// o que a igreja recebe do padrão: os de todas e os dela (a Sede, os "só da Sede"; a congregação, os "só das congregações")
+function cultosDaIgreja(versao, ehSede) {
+  if (!versao) return [];
+  return (versao.cultos || []).filter((c) => c.paraQuem === "TODAS" || c.paraQuem === (ehSede ? "SEDE" : "CONG"))
+    .map((c) => ({ ...c, hora: hhmm(c.hora) })).sort(porDiaHora);
+}
+
+// as mudanças ACEITAS pela Geral valem só para aquela igreja; a última aceita de cada tipo vence
+function aplicarMudancas(cultos, aceitos) {
+  const ordem = [...(aceitos || [])].sort((a, b) => String(a.respondidoEm || "").localeCompare(String(b.respondidoEm || "")) || (a.pedidoId || 0) - (b.pedidoId || 0));
+  return (cultos || []).map((c) => {
+    const x = { ...c, eraHora: c.hora, eraDia: c.dia, mudou: false, naoFaz: false, tipos: {} };
+    for (const p of ordem) {
+      if (p.cultoChave !== c.chave) continue;
+      if (p.oQue === "HORA" && p.novaHora) { x.hora = hhmm(p.novaHora); x.mudou = true; }
+      else if (p.oQue === "DIA" && p.novoDia !== null && p.novoDia !== undefined) { x.dia = Number(p.novoDia); x.mudou = true; }
+      else if (p.oQue === "NAO_FAZER") x.naoFaz = true;
+      else if (p.oQue === "TIPO_DOMINGO" && p.domingo && p.novoNome) x.tipos[p.domingo] = p.novoNome;
+    }
+    return x;
+  });
+}
+
+// os domingos de uma igreja entre duas datas: o culto das 18h (o que "muda a cada domingo"), o tipo daquele domingo, a reunião da tarde no último e a
+// ceia geral do sábado anterior (o domingo vira o culto local comum). `ctx`: { versoes, ceias, mudancas, ehSede }.
+function domingosDaIgreja(ctx, de, ate) {
+  const lista = [];
+  if (!dataValida(de) || !dataValida(ate)) return lista;
+  let d = somaDias(de, (7 - diaDaSemana(de)) % 7);
+  for (let guarda = 0; d <= ate && guarda < 400; guarda++, d = somaDias(d, 7)) {
+    const versao = versaoNaData(ctx.versoes, d);
+    if (!versao) continue;
+    const culto = aplicarMudancas(cultosDaIgreja(versao, ctx.ehSede), ctx.mudancas).find((c) => c.porDomingo);
+    if (!culto || culto.naoFaz) continue;
+    const qual = qualDomingo(d);
+    const dom = (versao.domingos || {})[qual] || null;
+    const proprio = culto.tipos[qual];
+    const padrao = dom ? (ctx.ehSede ? dom.sede : dom.cong) : null;
+    const item = { data: d, qual, hora: culto.hora, nome: proprio || padrao || culto.nome, mudado: !!proprio, alternativo: false, ceiaGeral: null,
+      tarde: dom && dom.tardeHora && dom.tardeNome ? { hora: hhmm(dom.tardeHora), nome: dom.tardeNome } : null };
+    const ceia = (ctx.ceias || []).find((c) => c.sabado === somaDias(d, -1));
+    if (ceia) Object.assign(item, { nome: NOME_ALTERNATIVO, alternativo: true, ceiaGeral: { sabado: ceia.sabado, hora: hhmm(ceia.hora), onde: ceia.onde } });
+    lista.push(item);
+  }
+  return lista;
+}
+
+// ---------- o que se grava (lixo não passa) ----------
+const texto = (v, max) => (typeof v === "string" && v.trim() && v.trim().length <= max ? v.trim() : null);
+const diaOk = (v) => Number.isInteger(v) && v >= 0 && v <= 6;
+const objeto = (b) => b && typeof b === "object" && !Array.isArray(b);
+
+function validarCulto(b) {
+  if (!objeto(b)) return { erro: "Pedido inválido." };
+  if (!diaOk(b.dia)) return { erro: "Escolha o dia da semana." };
+  if (!horaValida(b.hora)) return { erro: "Escolha a hora (ex.: 19:30)." };
+  const nome = texto(b.nome, LIMITE_NOME);
+  if (!nome) return { erro: `Escreva o nome do culto (até ${LIMITE_NOME} letras).` };
+  if (!PARA_QUEM.includes(b.paraQuem)) return { erro: "Escolha para quem é o culto." };
+  const porDomingo = b.porDomingo === true;
+  if (porDomingo && b.dia !== 0) return { erro: "Só o culto de domingo muda de tipo a cada domingo." };
+  return { dia: b.dia, hora: b.hora, nome, paraQuem: b.paraQuem, porDomingo };
+}
+
+function validarDomingos(b) {
+  if (!objeto(b) || !Array.isArray(b.domingos) || b.domingos.length < 1 || b.domingos.length > QUAIS.length) return { erro: "Pedido inválido." };
+  const vistos = new Set();
+  const domingos = [];
+  for (const x of b.domingos) {
+    if (!objeto(x) || !QUAIS.includes(x.qual) || vistos.has(x.qual)) return { erro: "Pedido inválido." };
+    vistos.add(x.qual);
+    const sede = texto(x.sede, LIMITE_NOME);
+    const cong = texto(x.cong, LIMITE_NOME);
+    if (!sede || !cong) return { erro: `Escreva o tipo do ${rotuloQual(x.qual).toLowerCase()} domingo na Sede e nas congregações (até ${LIMITE_NOME} letras).` };
+    const temTarde = (x.tardeHora !== undefined && x.tardeHora !== null && x.tardeHora !== "") || (x.tardeNome !== undefined && x.tardeNome !== null && x.tardeNome !== "");
+    let tardeHora = null;
+    let tardeNome = null;
+    if (temTarde) {
+      if (x.qual !== "ULTIMO") return { erro: "A reunião da tarde só vai no último domingo." };
+      if (!horaValida(x.tardeHora)) return { erro: "Escolha a hora da reunião da tarde (ex.: 15:00)." };
+      tardeNome = texto(x.tardeNome, LIMITE_NOME);
+      if (!tardeNome) return { erro: "Escreva o nome da reunião da tarde." };
+      tardeHora = x.tardeHora;
+    }
+    domingos.push({ qual: x.qual, sede, cong, tardeHora, tardeNome });
+  }
+  return { domingos };
+}
+
+function validarCeia(b, hoje) {
+  if (!objeto(b)) return { erro: "Pedido inválido." };
+  if (!dataValida(b.sabado)) return { erro: "Escolha o sábado da ceia geral." };
+  if (diaDaSemana(b.sabado) !== 6) return { erro: "A ceia geral é num sábado. Escolha o sábado antes do último domingo do mês." };
+  if (b.sabado < hoje) return { erro: "Essa data já passou." };
+  if (qualDomingo(somaDias(b.sabado, 1)) !== "ULTIMO") return { erro: "Escolha o sábado antes do último domingo do mês: é no domingo seguinte que não há ceia local." };
+  if (!horaValida(b.hora)) return { erro: "Escolha a hora (ex.: 19:00)." };
+  const onde = texto(b.onde, LIMITE_NOME);
+  if (!onde) return { erro: "Diga onde é a ceia geral." };
+  return { sabado: b.sabado, hora: b.hora, onde };
+}
+
+function validarPedido(b, culto) {
+  if (!objeto(b) || !OQUES.includes(b.oQue) || !culto) return { erro: "Pedido inválido." };
+  const r = { oQue: b.oQue, novaHora: null, novoDia: null, domingo: null, novoNome: null };
+  if (b.oQue === "HORA") {
+    if (!horaValida(b.novaHora)) return { erro: "Escolha a hora nova (ex.: 20:00)." };
+    if (b.novaHora === hhmm(culto.hora)) return { erro: "É a mesma hora de agora." };
+    r.novaHora = b.novaHora;
+  } else if (b.oQue === "DIA") {
+    if (!diaOk(b.novoDia)) return { erro: "Escolha o dia novo." };
+    if (b.novoDia === Number(culto.dia)) return { erro: "É o mesmo dia de agora." };
+    r.novoDia = b.novoDia;
+  } else if (b.oQue === "TIPO_DOMINGO") {
+    if (!culto.porDomingo) return { erro: "Só o culto de domingo tem o tipo de cada domingo." };
+    if (!QUAIS.includes(b.domingo)) return { erro: "Escolha qual domingo." };
+    const nome = texto(b.novoNome, LIMITE_NOME);
+    if (!nome) return { erro: `Escreva o tipo novo (até ${LIMITE_NOME} letras).` };
+    r.domingo = b.domingo;
+    r.novoNome = nome;
+  }
+  const motivo = texto(b.motivo, LIMITE_MOTIVO);
+  if (!motivo) return { erro: `Escreva o por quê (a Geral lê; até ${LIMITE_MOTIVO} letras).` };
+  return { ...r, motivo };
+}
+
+function validarAcrescentado(b) {
+  if (!objeto(b)) return { erro: "Pedido inválido." };
+  if (!diaOk(b.dia)) return { erro: "Escolha o dia da semana." };
+  if (!horaValida(b.hora)) return { erro: "Escolha a hora (ex.: 19:30)." };
+  const nome = texto(b.nome, LIMITE_NOME);
+  if (!nome) return { erro: `Escreva o nome do culto (até ${LIMITE_NOME} letras).` };
+  if (!REPETES.includes(b.repete)) return { erro: "Escolha quando o culto se repete." };
+  return { dia: b.dia, hora: b.hora, nome, repete: b.repete };
+}
+
+// ---------- os textos ----------
+function resumoDoPedido(p) {
+  if (p.oQue === "HORA") return `passar para as ${horaBr(p.novaHora)}`;
+  if (p.oQue === "DIA") return `passar para ${DIAS_MIN[p.novoDia]}`;
+  if (p.oQue === "TIPO_DOMINGO") return `fazer ${comArtigo(p.novoNome)} no ${rotuloQual(p.domingo).toLowerCase()} domingo`;
+  return "não fazer aqui";
+}
+function etiquetaDoPedido(p) {
+  if (p.oQue === "HORA") return `pedido: ${horaBr(p.novaHora)}`;
+  if (p.oQue === "DIA") return `pedido: ${DIAS_MIN[p.novoDia]}`;
+  if (p.oQue === "TIPO_DOMINGO") return `pedido: ${p.novoNome}`;
+  return "pedido: não fazer";
+}
+function textoDoRepete(r, dia) {
+  const sing = DIAS_MIN[dia] || "dia";
+  if (r === "SEMANA") return "toda semana";
+  if (r === "ULTIMO") return `último ${sing} do mês`;
+  if (r === "1_3" || r === "2_4") return `${r[0]}º e ${r[2]}º ${DIAS_PLURAL[dia] || "dias"}`;
+  return `${r}º ${sing} do mês`;
+}
+// "Quinta, 19h30 · Culto de ensino" (a linha do pedido e da lista)
+const textoDoCulto = (c) => `${DIAS[c.dia]}, ${horaBr(c.hora)} · ${c.nome}`;
+
+// as mudanças do rascunho em frases (o aviso amarelo da agenda padrão), comparando com a última agenda mandada
+function mudancasDoRascunho(rasc, mandada) {
+  const mud = [];
+  const antes = new Map(((mandada && mandada.cultos) || []).map((c) => [c.chave, { ...c, hora: hhmm(c.hora) }]));
+  const depois = new Map(((rasc && rasc.cultos) || []).map((c) => [c.chave, { ...c, hora: hhmm(c.hora) }]));
+  for (const a of [...antes.values()].sort(porDiaHora)) {
+    const d = depois.get(a.chave);
+    if (!d) { mud.push({ chave: a.chave, tipo: "SAI", texto: `sai ${comArtigo(a.nome)} de ${DIAS_MIN[a.dia]}, ${QUEM_TEXTO[a.paraQuem]}` }); continue; }
+    if (d.nome !== a.nome) mud.push({ chave: a.chave, tipo: "NOME", era: a.nome, texto: `${comArtigo(a.nome)} de ${DIAS_MIN[a.dia]}, ${QUEM_TEXTO[a.paraQuem]}, passa a se chamar ${d.nome}` });
+    if (d.dia !== a.dia) mud.push({ chave: a.chave, tipo: "DIA", era: DIAS_MIN[a.dia], texto: `${comArtigo(d.nome)}, ${QUEM_TEXTO[a.paraQuem]}, passa de ${DIAS_MIN[a.dia]} para ${DIAS_MIN[d.dia]}` });
+    if (d.hora !== a.hora) mud.push({ chave: a.chave, tipo: "HORA", era: horaBr(a.hora), texto: `${comArtigo(d.nome)} de ${DIAS_MIN[d.dia]}, ${QUEM_TEXTO[a.paraQuem]}, passa das ${horaBr(a.hora)} para as ${horaBr(d.hora)}` });
+    if (d.paraQuem !== a.paraQuem) mud.push({ chave: a.chave, tipo: "QUEM", era: QUEM_TEXTO[a.paraQuem], texto: `${comArtigo(d.nome)} de ${DIAS_MIN[d.dia]} passa a ser ${QUEM_TEXTO[d.paraQuem]}` });
+    if (!!d.porDomingo !== !!a.porDomingo) mud.push({ chave: a.chave, tipo: "DOMINGO", texto: d.porDomingo ? `${comArtigo(d.nome)} de domingo passa a mudar de tipo a cada domingo` : `${comArtigo(d.nome)} de domingo deixa de mudar de tipo a cada domingo` });
+  }
+  for (const d of [...depois.values()].sort(porDiaHora)) {
+    if (!antes.has(d.chave)) mud.push({ chave: d.chave, tipo: "ENTRA", texto: `entra ${comArtigo(d.nome)}, ${DIAS_MIN[d.dia]}, ${horaBr(d.hora)}, ${QUEM_TEXTO[d.paraQuem]}` });
+  }
+  const domAntes = (mandada && mandada.domingos) || {};
+  const domDepois = (rasc && rasc.domingos) || {};
+  for (const q of QUAIS) {
+    const a = domAntes[q] || {};
+    const d = domDepois[q];
+    if (!d) continue;
+    const rot = `o ${rotuloQual(q).toLowerCase()} domingo`;
+    const mudouSede = (d.sede || null) !== (a.sede || null);
+    const mudouCong = (d.cong || null) !== (a.cong || null);
+    if (mudouSede && mudouCong && d.sede === d.cong) mud.push({ qual: q, tipo: "TIPO", texto: `${rot} passa a ser ${d.cong}` });
+    else {
+      if (mudouSede) mud.push({ qual: q, tipo: "TIPO", texto: `${rot}, na Sede, passa a ser ${d.sede}` });
+      if (mudouCong) mud.push({ qual: q, tipo: "TIPO", texto: `${rot}, nas congregações, passa a ser ${d.cong}` });
+    }
+    if ((hhmm(d.tardeHora) || null) !== (hhmm(a.tardeHora) || null) || (d.tardeNome || null) !== (a.tardeNome || null)) {
+      mud.push({ qual: q, tipo: "TARDE", texto: d.tardeNome ? `${rot}, à tarde, passa a ter ${comArtigo(d.tardeNome)} às ${horaBr(d.tardeHora)}` : `${rot} deixa de ter ${a.tardeNome || "a reunião"} à tarde` });
+    }
+  }
+  return mud;
+}
+
+// o texto do site de uma igreja (a mesma fonte): o fim de semana que vem (o domingo das 18h e o seguinte, ou o sábado da ceia geral e o domingo
+// sem ceia local), os outros cultos da semana com os acrescentados e os pontos de culto (só o bairro, o dia e a hora). Sem agenda mandada valendo, null:
+// o site continua com o texto antigo da congregação. `ctx`: { versoes, ceias, mudancas, ehSede, acrescentados, nome, pontos }.
+function textoDoSite(ctx, hoje) {
+  const versao = versaoNaData(ctx.versoes, hoje);
+  if (!versao) return null;
+  const linhas = [];
+  const domingo = diaDaSemana(hoje) === 0 ? hoje : proximoDomingo(hoje);
+  const [este, seguinte] = domingosDaIgreja(ctx, domingo, somaDias(domingo, 7));
+  if (este) {
+    if (este.ceiaGeral && este.ceiaGeral.sabado >= hoje) {
+      const onde = String(este.ceiaGeral.onde || "").replace(/^\S/, (l) => l.toLowerCase());
+      linhas.push(`Sábado, ${dataBr(este.ceiaGeral.sabado)}, às ${horaBr(este.ceiaGeral.hora)}: Ceia geral, ${onde} · Domingo, ${dataBr(este.data)}, às ${horaBr(este.hora)}: ${ctx.nome ? `culto em ${ctx.nome}` : "culto local"} (não há ceia local)`);
+    } else {
+      linhas.push(`Domingo, ${dataBr(este.data)}, às ${horaBr(este.hora)}: ${este.nome}${seguinte ? ` · depois, ${dataBr(seguinte.data)}: ${seguinte.nome}` : ""}`);
+    }
+  }
+  const semana = aplicarMudancas(cultosDaIgreja(versao, ctx.ehSede), ctx.mudancas).filter((c) => !c.porDomingo && !c.naoFaz)
+    .concat((ctx.acrescentados || []).map((a) => ({ dia: Number(a.dia), hora: hhmm(a.hora), nome: a.nome })))
+    .sort(porDiaHora);
+  if (semana.length) linhas.push(semana.map((c) => `${DIAS[c.dia]}, ${horaBr(c.hora)}: ${c.nome}`).join(" · "));
+  const pontos = (ctx.pontos || []).filter((p) => p.bairro && p.dia !== null && p.dia !== undefined && p.hora);
+  if (pontos.length) linhas.push(`Pontos de culto: ${pontos.map((p) => `${p.bairro}, ${DIAS_MIN[p.dia]}, às ${horaBr(p.hora)}`).join(" · ")}`);
+  return linhas.length ? linhas.join("\n") : null;
+}
+
+module.exports = {
+  DIAS, DIAS_MIN, QUAIS, PARA_QUEM, OQUES, REPETES, NOME_ALTERNATIVO,
+  dataValida, somaDias, diaDaSemana, domingosDoMes, qualDomingo, rotuloQual, proximoDomingo, horaValida, horaBr, hhmm, artigo,
+  versaoNaData, cultosDaIgreja, aplicarMudancas, domingosDaIgreja,
+  validarCulto, validarDomingos, validarCeia, validarPedido, validarAcrescentado,
+  resumoDoPedido, etiquetaDoPedido, textoDoRepete, textoDoCulto, mudancasDoRascunho, textoDoSite
+};

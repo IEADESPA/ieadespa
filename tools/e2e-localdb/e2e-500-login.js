@@ -41,7 +41,7 @@ const ID = {
   presidente: BASE_ID + 36, muitas: BASE_ID + 37, delegado: BASE_ID + 38, juntaA: BASE_ID + 39, juntaB: BASE_ID + 40,
   antigaSemCargo: BASE_ID + 41, tesNova: BASE_ID + 42, m5Fica: BASE_ID + 43, m5Sai: BASE_ID + 44, vice: BASE_ID + 45, tesContato: BASE_ID + 46,
   preX: BASE_ID + 47, preY: BASE_ID + 48, preG: BASE_ID + 49, preE: BASE_ID + 50, sobe: BASE_ID + 51, nb3Antiga: BASE_ID + 52, nb3Tes: BASE_ID + 53,
-  linkA: BASE_ID + 54, linkSem: BASE_ID + 55, linkB: BASE_ID + 56, linkC: BASE_ID + 57
+  linkA: BASE_ID + 54, linkSem: BASE_ID + 55, linkB: BASE_ID + 56, linkC: BASE_ID + 57, conselho: BASE_ID + 58
 };
 const NOME_SEDE = "Sede Login E2E500";
 const NOME_OUTRA = "Outra Login E2E500";
@@ -794,6 +794,20 @@ async function principal() {
   respostas.push(await chamarRota("AuthLinkSenha/index.js", { metodo: "POST", corpo: "lixo", headers: ip() }));
   ok(respostas.every((r) => iguais(r, base14)) && base14.status === 401,
     "lixo, injeção, o link gasto, o cancelado e o que não existe: a mesma resposta 401 (sem dizer qual é qual)", respostas.map((r) => r.status).join(","));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  // Decisão do Presidente (04/12/2026): quem tem a permissão do Conselho Fiscal entra com a senha e a chave do aparelho, como a Geral, em qualquer nível.
+  console.log("== 15. o Conselho Fiscal fora da Geral: a senha abre a etapa da chave ==");
+  const pConselho = await papel("Conselho Fiscal da Área E2E500", "AREA", "conselho_fiscal");
+  await cargo(ID.conselho, pConselho, "AREA", area, null);
+  await senhaPessoa.gravarSenha(pool, ID.conselho, SENHA.nova);
+  const antes15 = Number(await contarSessoes(ID.conselho));
+  const c15 = await entrar(ID.conselho, SENHA.nova, { lembrar: true }, ORIGEM_APP);
+  ok(c15.status === 200 && c15.body.segundoFator === "cadastrar" && typeof c15.body.bilhete === "string" && !c15.body.token && !(c15.headers || {})["Set-Cookie"]
+    && Number(await contarSessoes(ID.conselho)) === antes15,
+  "o Conselho Fiscal da área, com a senha certa: o cadastro da chave deste aparelho, sem token, sem cookie e sem sessão", resumo(c15));
+  const d15 = await entrar(ID.secLocal, SENHA.nova);
+  ok(d15.status === 200 && typeof d15.body.token === "string" && !d15.body.segundoFator, "o cargo comum (a secretaria local) continua entrando só com a senha", resumo(d15));
 }
 
 principal().then(() => fim("e2e-500 (o login novo)")).catch((e) => { console.error("ERRO NO ROTEIRO:", e); ok(false, "o roteiro chegou ao fim sem erro", String(e && e.stack)); fim("e2e-500 (o login novo)"); });

@@ -14,6 +14,7 @@ const regras = require("./estruturaTermo");
 const est = require("./estrutura");
 const { lugaresDoNivel, papeisDaGeral } = require("./estruturaDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
+const acessoPeloCargo = require("./acessoPeloCargo");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { gerarMatriz, matrizParaSvg } = require("./certificadoQr");
 
@@ -175,7 +176,9 @@ async function aceitar(pool, { t, senha, aparelho, balcao, atendente, hoje }) {
     await registrarAuditoriaNaTransacao(tx, { tabela: "EstruturaTermos", registroId: t.termoId, acao: balcao ? "ACEITO_NO_BALCAO" : "ACEITO",
       usuarioId: balcao ? atendente : t.pessoaId, dadosDepois: { mandatoId: t.mandatoId, pessoaId: t.pessoaId, via: conferida.via, aparelho, resumo, onde: balcao ? balcao.onde : null } });
     await tx.commit();
-    return { aceitoEm: regras.quando(r.recordset[0].AceitoEm), codigo: t.codigo, aparelho, resumoCurto: regras.resumoCurto(resumo) };
+    // F5: o acesso que o aceite liga (já vale, ou a partir de quando; null quando o cargo não dá acesso por aqui)
+    const acesso = await acessoPeloCargo.lerAcessoDoAceite(pool, t.mandatoId, hoje);
+    return { aceitoEm: regras.quando(r.recordset[0].AceitoEm), codigo: t.codigo, aparelho, resumoCurto: regras.resumoCurto(resumo), acesso };
   } catch (e) {
     try { await tx.rollback(); } catch (_) { /* já encerrada */ }
     throw e;

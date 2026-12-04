@@ -1678,6 +1678,19 @@ async function carregarTurmasProfessorEbd() {
 }
 
 function aplicarPermissoesNoMenu() {
+  mostrarBotoesDasPermissoes();
+  sairDoModulo();
+}
+// F5 (04/12/2026): o aceite do termo de posse liga o acesso do cargo NA HORA. A resposta traz a MESMA sessão reassinada com o crachá novo (o formato da
+// entrada); a página troca o crachá, o cartão e o menu SEM sair da tela (o termo assinado continua aberto). Termo do sistema pendente: o aviso dele.
+function aplicarEntradaRenovada(data) {
+  if (!authToken || !data || !data.sucesso || typeof data.token !== "string" || !data.token) return;
+  salvarSessao(data.token, data.nome, data.permissoes, data.matricula != null ? data.matricula : authMatricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+  mostrarBotoesDasPermissoes();
+  if (typeof atualizarCartaoUsuarioCasca === "function") atualizarCartaoUsuarioCasca();
+  if (Array.isArray(data.termosPendentes) && data.termosPendentes.length > 0) mostrarModalTermos(data.termosPendentes);
+}
+function mostrarBotoesDasPermissoes() {
   NOMES_ABAS.forEach(nome => {
     if (nome === "meupainel" || nome === "documentos" || nome === "ouvidoria") return;
     // "reunioes" (v4.2.3) não tem mais botão próprio — a escolha de órgão
@@ -1688,7 +1701,6 @@ function aplicarPermissoesNoMenu() {
     btn.style.display = pode ? "inline-block" : "none";
   });
   montarGradeModulos();
-  sairDoModulo();
 }
 
 // ---- NAVEGAÇÃO POR MÓDULOS (v4.2) ----

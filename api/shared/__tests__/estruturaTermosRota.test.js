@@ -21,9 +21,17 @@ jest.mock("../estruturaTermoDb", () => ({
   conferir: jest.fn(async (pool, codigo) => (codigo === "D4M8K27QX" ? { situacao: "VALENDO", protocolo: "TP-2027-00112", nome: "Débora Lima" } : null))
 }));
 jest.mock("../pdfTermoPosse", () => ({ gerarPdfTermo: jest.fn(async () => Buffer.from("%PDF-1.3 de mentira")) }));
+// F5: o aceite que liga o acesso do cargo reassina a MESMA sessão pela entrada (a mesma de auth/renovar)
+jest.mock("../entradaPessoa", () => ({
+  cargoDaPessoa: jest.fn(async (pool, membroId) => (membroId === 52 ? { suspenso: true } : membroId === 53 ? { cargo: { papelId: 1, geral: true } } : { cargo: null })),
+  pedeChave: jest.fn(async (pool, membroId, cargo) => !!(cargo && cargo.geral)),
+  concluir: jest.fn(async (pool, req, pessoa, cargo, opcoes) => ({ body: { sucesso: true, token: "token-novo", nome: pessoa.nome, tipo: "1º secretário · Vila Nova",
+    permissoes: ["pessoas", "estrutura"], matricula: pessoa.membroId, sid: opcoes.sid } }))
+}));
 
 const auth = require("../auth");
 const db = require("../estruturaTermoDb");
+const entrada = require("../entradaPessoa");
 const handler = require("../../EstruturaTermos/index.js");
 const conferir = require("../../ConferirTermo/index.js");
 
@@ -72,6 +80,66 @@ describe("a pessoa: os meus termos e o aceite com a senha", () => {
     const errada = await chamar({ metodo: "POST", acao: "meu", id: "7", token: tok.pin(), corpo: { frase: true, senha: "0000" } });
     expect(errada.res.status).toBe(422);
     expect(errada.res.body.mensagem).toBe("Senha incorreta. Confira e digite de novo.");
+  });
+});
+
+// F5 — o aceite liga o acesso do cargo NA HORA (r35-assinar: "O seu acesso de 1ª secretária já vale."): a MESMA sessão (o mesmo sid) volta reassinada com o
+// crachá relido do banco e a senha que acabou de ser digitada como a confirmação recente. Sem sid (token de teste), suspenso ou o acesso que ainda não vale
+// (a virada, os 90 dias): nada de sessão nova.
+describe("F5: o aceite que liga o acesso do cargo", () => {
+  const SID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  const comSid = (membroId = 50) => auth.reassinarSessao({ membroId, nome: "Débora Lima", via: "MEMBRO", sid: SID, nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [] });
+  const aceitou = (acesso) => db.aceitarMeu.mockImplementationOnce(async () => ({ aceitoEm: "05/01/2027, às 18h20", codigo: "D4M-8K2-7QX", acesso }));
+  test("vale hoje: a resposta traz o acesso e a MESMA sessão reassinada (o mesmo sid, a confirmação pela senha)", async () => {
+    aceitou({ vale: true, rotulo: "1º secretário", aPartirDe: null });
+    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: comSid(), corpo: { frase: true, senha: "Senha-Debora-1" } });
+    expect(c.res.status).toBe(200);
+    expect(c.res.body).toMatchObject({ sucesso: true, acesso: { vale: true, rotulo: "1º secretário" }, entrada: { token: "token-novo", matricula: 50, sid: SID } });
+    const [, , pessoa, cargo, opcoes] = entrada.concluir.mock.calls[0];
+    expect(pessoa).toEqual({ membroId: 50, nome: "Débora Lima" });
+    expect(cargo).toBeNull();
+    expect(opcoes).toMatchObject({ sid: SID, fator: { via: "SENHA" } });
+  });
+  test("o acesso que ainda não vale (o mandato do ano que vem): a resposta diz a partir de quando, sem sessão nova", async () => {
+    aceitou({ vale: false, rotulo: "1º secretário", aPartirDe: "2028-01-01" });
+    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: comSid(), corpo: { frase: true, senha: "Senha-Debora-1" } });
+    expect(c.res.body.acesso).toEqual({ vale: false, rotulo: "1º secretário", aPartirDe: "2028-01-01" });
+    expect(c.res.body.entrada).toBeUndefined();
+    expect(entrada.concluir).not.toHaveBeenCalled();
+  });
+  test("sem sid (a sessão sem linha) ou com o cargo suspenso: sem sessão nova", async () => {
+    aceitou({ vale: true, rotulo: "1º secretário", aPartirDe: null });
+    let c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: tok.pin(), corpo: { frase: true, senha: "Senha-Debora-1" } });
+    expect(c.res.status).toBe(200);
+    expect(c.res.body.entrada).toBeUndefined();
+    aceitou({ vale: true, rotulo: "1º secretário", aPartirDe: null });
+    c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: comSid(52), corpo: { frase: true, senha: "Senha-Debora-1" } });
+    expect(c.res.body.entrada).toBeUndefined();
+    expect(entrada.concluir).not.toHaveBeenCalled();
+  });
+  test("quem pede a chave do aparelho (a Geral, o Conselho Fiscal) numa sessão sem a chave: sem sessão nova (o acesso chega na entrada com a chave)", async () => {
+    aceitou({ vale: true, rotulo: "Dirigente", aPartirDe: null });
+    const semChave = auth.reassinarSessao({ membroId: 53, nome: "Samuel", via: "MEMBRO", sid: SID, nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [] });
+    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: semChave, corpo: { frase: true, senha: "Senha-Samuel-1" } });
+    expect(c.res.status).toBe(200);
+    expect(c.res.body.entrada).toBeUndefined();
+    expect(entrada.concluir).not.toHaveBeenCalled();
+  });
+  test("quem entrou com a chave: a sessão nova guarda a chave (a senha do aceite não rebaixa o fator)", async () => {
+    aceitou({ vale: true, rotulo: "Dirigente", aPartirDe: null });
+    const em = Date.now() - 60000;
+    const comChave = auth.reassinarSessao({ membroId: 53, nome: "Samuel", via: "SENHA", sid: SID, fator: { via: "CHAVE", em }, nivel: "GLOBAL",
+      escopoCongregacoes: "TODAS", permissoes: ["permissoes"], termosPendentes: [] });
+    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: comChave, corpo: { frase: true, senha: "Senha-Samuel-1" } });
+    expect(c.res.body.entrada).toMatchObject({ token: "token-novo" });
+    expect(entrada.concluir.mock.calls[0][4]).toMatchObject({ sid: SID, fator: { via: "CHAVE", em } });
+  });
+  test("o aceite no balcão não mexe na sessão de ninguém (a secretaria está na dela)", async () => {
+    db.aceitarNoBalcao.mockImplementationOnce(async () => ({ aceitoEm: "07/01/2027, às 9h00", codigo: "AAA-BBB-CCC", acesso: { vale: true, rotulo: "2º tesoureiro", aPartirDe: null } }));
+    const c = await chamar({ metodo: "POST", acao: "balcao", id: "7", token: tok.local(), corpo: { frase: true, senha: "Senha-Sueli-1" } });
+    expect(c.res.status).toBe(200);
+    expect(c.res.body.entrada).toBeUndefined();
+    expect(entrada.concluir).not.toHaveBeenCalled();
   });
 });
 

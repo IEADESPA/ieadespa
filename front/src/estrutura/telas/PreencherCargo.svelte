@@ -2,7 +2,8 @@
      escrito (o "Preencher ›" da diretoria); "Quem" é procurado no cadastro de membros; "Começa em" hoje e "Termina em" 31/12 (a virada do ano).
      Quem põe cada cargo, o servidor confere de novo (shared/estrutura.js). As linhas do termo de posse (F4; r32, com a r34 e a r35: a senha, e o
      Presidente e o Secretário Geral assinam na página deles) valem para os cargos da congregação e da área (os da Geral não têm termo). O "com o
-     acesso de..." entra com a fatia do acesso (F5): a tela não promete o que ainda não acontece. -->
+     acesso de..." (r32) desde a F5, o acesso pelo cargo; quando o cargo chega (o 1º, ou um de nível acima), o aviso do "Pronto" diz o que o servidor
+     fez com o acesso de antes (a senha de antes deixa de valer e o link vai para o e-mail da ficha: a regra do login, 04/12). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -27,6 +28,12 @@
   const cargoDoLugar = $derived(alvo.lugarTipo === "GLOBAL" ? alvo.rotulo
     : alvo.lugarTipo === "AREA" ? `${alvo.rotulo.replace(/ (da|de) área$/i, "")} da ${alvo.lugarNome}` : `${alvo.rotulo} de ${alvo.lugarNome}`);
   const cargoDoLugarMinusculo = $derived(cargoDoLugar.charAt(0).toLowerCase() + cargoDoLugar.slice(1));
+  // F5 (r32-posse): o acesso que o cargo leva — "de dirigente de Monte Sião", "da tesouraria de Vila Nova", "da secretaria da Área 2"
+  const acessoDe = $derived.by(() => {
+    const funcao = alvo.rotulo.replace(/^\d+º /, "").toLowerCase().replace(/ (da|de) área$/, "");
+    const de = /^secretári/.test(funcao) ? "da secretaria" : /^tesoureir/.test(funcao) ? "da tesouraria" : `de ${funcao}`;
+    return `${de} ${alvo.lugarTipo === "AREA" ? "da" : "de"} ${alvo.lugarNome}`;
+  });
   const titulo = $derived(ehDirigente ? `Pôr o dirigente de ${alvo.lugarNome}` : alvo.lugarTipo === "GLOBAL" ? `Preencher o cargo de ${alvo.rotulo}` : `Preencher o ${cargoDoLugarMinusculo}`);
   const nota = $derived(ehDirigente ? "O dirigente, o pastor de área ou a Geral põe, direto, sem esperar ninguém."
     : alvo.lugarTipo === "CONGREGACAO" ? "A diretoria da congregação, o dirigente põe. Quem sair no meio do ano perde o cargo e o acesso na hora em que o novo é cadastrado."
@@ -99,7 +106,8 @@
       cargoId: alvo.cargoId, posicao: alvo.posicao, lugar: { tipo: alvo.lugarTipo, id: alvo.lugarId }, membroId: pessoa.membroId, inicio, fim } });
     enviando = false;
     if (!r.ok) { erro = r.mensagem; return; }
-    ponte().avisar(`Pronto: ${artigo(r.dados.nome)} ${primeiroNome(semTitulo(r.dados.nome))} é o ${cargoDoLugarMinusculo}.`, "sucesso");
+    const pronto = `Pronto: ${artigo(r.dados.nome)} ${primeiroNome(semTitulo(r.dados.nome))} é o ${cargoDoLugarMinusculo}.`;
+    ponte().avisar(r.dados.acessoDeAntes ? `${pronto} ${r.dados.acessoDeAntes}` : pronto, "sucesso");
     voltar();
   }
 </script>
@@ -152,7 +160,7 @@
 
 {#snippet vai()}
   <ul class="vai">
-    <li><span class="ic"><Icone nome="check" tam={15} traco={2.2} /></span><span><strong>{quem} vira {cargoMinusculo} agora</strong>.</span></li>
+    <li><span class="ic"><Icone nome="check" tam={15} traco={2.2} /></span><span><strong>{quem} vira {cargoMinusculo} agora</strong>{comTermo ? `, com o acesso ${acessoDe}` : ""}.</span></li>
     {#if comTermo}
       <li><span class="ic"><Icone nome="celular" tam={15} traco={2.2} /></span><span>{ele} recebe o termo de posse no celular e aceita com a senha.</span></li>
       {#if ehDirigente}

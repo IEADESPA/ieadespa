@@ -19,6 +19,7 @@ const crypto = require("crypto");
 const { sql } = require("./db");
 const auth = require("./auth");
 const pinMembro = require("./pinMembro");
+const { hojeBrasilia } = require("./dataBrasilia");
 
 const PEPPER = require("./segredoSessao").resolverSegredo();
 const TAMANHO_MINIMO = 8;
@@ -140,8 +141,17 @@ async function gravarSenha(executor, membroId, senha, { provisoriaPor = null } =
 }
 
 // Tem algum cargo (mesmo suspenso ou sem a senha velha)? O bilhete do PIN não vale para quem ganhou um cargo depois de entrar com ele.
+// F5 (04/12/2026): o cargo da Estrutura (o mandato que não foi encerrado e não venceu; o do ano que vem também) também é cargo: dá acesso
+// (shared/acessoPeloCargo.js), o link de criar a senha chega quando ele chega e o PIN de membro não vale para ele.
+async function temCargoNaEstrutura(pool, membroId) {
+  const r = await pool.request().input("m", sql.Int, membroId).input("hoje", sql.Date, hojeBrasilia())
+    .query(`IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
+              SELECT TOP 1 1 AS n FROM EstruturaMandatos WHERE MembroId = @m AND EncerradoEm IS NULL AND Fim >= @hoje`);
+  return !!(r && Array.isArray(r.recordset) && r.recordset.length > 0);
+}
 async function temCargo(pool, membroId) {
-  return (await pool.request().input("m", sql.Int, membroId).query(`SELECT TOP 1 1 AS n FROM Lideranca WHERE MembroId = @m`)).recordset.length > 0;
+  if ((await pool.request().input("m", sql.Int, membroId).query(`SELECT TOP 1 1 AS n FROM Lideranca WHERE MembroId = @m`)).recordset.length > 0) return true;
+  return temCargoNaEstrutura(pool, membroId);
 }
 
 // A senha nova digitada é a própria provisória (com ou sem o traço, em minúsculas)? A provisória é conhecida de quem a gerou: não vira a senha da pessoa.
@@ -180,7 +190,7 @@ async function conferir(pool, membroId, senha, { passagem = false } = {}) {
     velhas = cargos.map((l) => l.SenhaHash).filter(Boolean);
     // O PIN é de MEMBRO (a 4ª trava do PIN, shared/pinMembro.js): quem tem cargo não entra por ele, nem pelo provisório. Para essa pessoa o PIN nem é lido:
     // vale a senha velha do cargo, o "Esqueci a senha" ou a senha provisória da secretaria do nível de cima.
-    pinAntigo = cargos.length ? null : await pinMembro.lerPin(pool, id);
+    pinAntigo = cargos.length || (await temCargoNaEstrutura(pool, id)) ? null : await pinMembro.lerPin(pool, id);
     if (pinAntigo && pinAntigo.provisorio && pinAntigo.expiraEm && new Date(pinAntigo.expiraEm) < new Date()) pinAntigo = null;
     if (!velhas.length && !pinAntigo) {
       conferenciaFalsa(senha);

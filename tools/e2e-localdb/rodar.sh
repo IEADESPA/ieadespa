@@ -370,6 +370,14 @@ case "$1" in
     migrar 402 2
     base salvar cenario-402
     ;;
+  preparar-430)
+    # FASE 10, a Estrutura, F5 (04/12/2026): a partir da "cenario-402", a 430 duas vezes (os perfis dos cargos, com as marcas da r36; prova a
+    # idempotência); salva "cenario-430" (e2e-430, o acesso pelo cargo).
+    cd "$AQUI"
+    base restaurar cenario-402
+    migrar 430 2
+    base salvar cenario-430
+    ;;
   roteiro)
     shift
     cd "$AQUI"

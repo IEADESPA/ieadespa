@@ -254,6 +254,16 @@ describe("auth/link-senha (o link do e-mail abre \"crie a sua senha\")", () => {
     const lixo = await chamar(hLink, { corpo: { link: "abc" } });
     expect(JSON.stringify([lixo.status, lixo.body])).toBe(respostas[0]);
   });
+
+  test("F5: quem só tem o cargo da Estrutura (o mandato que não foi encerrado e não venceu) também tem cargo: o link abre", async () => {
+    banco({ cargo: [] });
+    quando(/FROM EstruturaMandatos WHERE MembroId = @m AND EncerradoEm IS NULL AND Fim >= @hoje/, [{ n: 1 }]);
+    const r = await chamar(hLink, { corpo: { link: SEGREDO } });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ sucesso: true, criarSenha: "LINK", matricula: 20 });
+    mockRegras = []; banco({ cargo: [] });
+    expect((await chamar(hLink, { corpo: { link: SEGREDO } })).status).toBe(401);   // sem cargo nenhum: a mesma recusa
+  });
 });
 
 // =====================================================================================================================================================

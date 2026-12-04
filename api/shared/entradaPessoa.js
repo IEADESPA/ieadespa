@@ -9,6 +9,9 @@
 //    (a digital ou o rosto, a vD.4). Sem chave ainda, a 1ª se cadastra ali mesmo (com a senha, na auditoria). NUNCA código por e-mail.
 //  - (decisão do Presidente de 04/12/2026) quem tem a permissão do Conselho Fiscal (auth.PERMISSOES_COM_CHAVE), no cargo próprio ou recebida por delegação,
 //    também, seja qual for o nível do cargo: `pedeChave`.
+//  - (FASE 10, a Estrutura, F5, 04/12/2026) o cargo da Estrutura que vale hoje (o termo de posse aceito e os 90 dias de membro: shared/acessoPeloCargo.js)
+//    entra na sessão da liderança como uma concessão por mandato; quem não tem linha de Lideranca e tem cargo que vale entra como liderança só com elas.
+//    Os cargos da Geral não dão acesso por aí (seguem pela Lideranca e pela chave do aparelho).
 // A senha certa de quem não é da Geral vale como confirmação recente (fator "SENHA", 10 min) para a confirmação reforçada dos atos sensíveis; na Geral, só a
 // chave vale. O aparelho lembrado renova a MESMA sessão sem confirmação nenhuma (fator "NENHUM"): a digital volta nos atos de dinheiro grande.
 const auth = require("./auth");
@@ -18,6 +21,7 @@ const sessaoLideranca = require("./sessaoLideranca");
 const segundoFator = require("./segundoFator");
 const aparelho = require("./aparelhoLembrado");
 const delegacoes = require("./delegacoes");
+const acessoPeloCargo = require("./acessoPeloCargo");
 
 const TIPO_MEMBRO = "Membro (autoatendimento)";
 const MENSAGEM_SUSPENSO = "Acesso suspenso — procure a Secretaria Geral.";
@@ -58,8 +62,11 @@ const dispositivo = (req) => (req && req.headers && (req.headers["user-agent"] |
 // `pessoa` = { membroId, nome }.
 async function concluir(pool, req, pessoa, cargo, { fator, sid = null, lembrar = false }) {
   let body;
+  const doCargo = cargo ? null : await acessoPeloCargo.lerAcessoDoCargo(pool, pessoa.membroId, hojeBrasilia());
   if (cargo) {
     body = await sessaoLideranca.concluirLogin(pool, req, cargo, { fator, sid });
+  } else if (doCargo.concessoes.length > 0) {
+    body = await sessaoLideranca.concluirLoginPeloCargo(pool, req, pessoa, doCargo, { fator, sid });
   } else {
     const info = { membroId: pessoa.membroId, nome: pessoa.nome, tipo: TIPO_MEMBRO, nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [], via: "MEMBRO" };
     const token = sid ? auth.reassinarSessao({ ...info, sid }) : await auth.criarSessao(pool, sql, info, dispositivo(req));

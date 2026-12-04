@@ -18,6 +18,8 @@
 //   GET  /api/termos-posse/pdf/{id}        -> o PDF de duas folhas com o QR: só a pessoa, quem a pôs no cargo, o Presidente e o Secretário Geral
 // O termo que não existe e o que está fora do alcance recebem a MESMA resposta (404). Id malformado ou pedido lixo: 400, sem ir ao banco.
 // A senha errada é 422 (a sessão continua); o bloqueio por tentativas é 429 (shared/credencialPessoa.js).
+// F5 (04/12/2026): o aceite diz o acesso que o termo liga (`acesso`: já vale, ou a partir de quando) e, quando já vale, devolve a MESMA sessão reassinada com
+// o crachá relido do banco (`entrada`, como auth/renovar): o menu já mostra o que é do cargo (r35-assinar: "O seu acesso de 1ª secretária já vale.").
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
@@ -25,11 +27,27 @@ const regras = require("../shared/estruturaTermo");
 const { nivelDaVisao } = require("../shared/estrutura");
 const db = require("../shared/estruturaTermoDb");
 const { gerarPdfTermo } = require("../shared/pdfTermoPosse");
+const entrada = require("../shared/entradaPessoa");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const ROTAS = { GET: ["meus", "meu", "lista", "modelos", "assinar", "termo", "pdf"], POST: ["meu", "balcao", "modelos", "assinar"] };
 const COM_ID = new Set(["meu", "termo", "pdf", "balcao"]);
 const CHAVE_MODELO = /^[A-Z_]{3,20}$/;
+
+// A MESMA sessão (o mesmo sid), reassinada com o crachá relido do banco e a senha que a pessoa acabou de digitar como a confirmação recente. Sem sid (a sessão
+// sem linha) ou com o cargo suspenso: nada (o acesso vale na próxima entrada).
+async function sessaoComOCargo(pool, req, usuario) {
+  if (!usuario.sid) return null;
+  const { cargo, suspenso } = await entrada.cargoDaPessoa(pool, usuario.membroId);
+  if (suspenso) return null;
+  // a chave do aparelho nunca se ganha nem se perde aqui: quem entrou com ela fica com ela; quem precisa dela (a Geral, o Conselho Fiscal) e está numa sessão
+  // sem ela não ganha a sessão nova (o acesso chega na próxima entrada, com a chave)
+  const comChave = !!(usuario.fator && usuario.fator.via === "CHAVE");
+  if (!comChave && (await entrada.pedeChave(pool, usuario.membroId, cargo || null))) return null;
+  const { body } = await entrada.concluir(pool, req, { membroId: usuario.membroId, nome: usuario.nome }, cargo || null,
+    { fator: comChave ? usuario.fator : { via: "SENHA", em: Date.now() }, sid: usuario.sid });
+  return body && body.sucesso ? body : null;
+}
 
 module.exports = async function (context, req) {
   const dados = context.bindingData || {};
@@ -80,6 +98,10 @@ module.exports = async function (context, req) {
       const r = acao === "meu"
         ? await db.aceitarMeu(pool, usuario.membroId, id, pedido.senha, aparelho, hoje)
         : await db.aceitarNoBalcao(pool, visao, id, pedido.senha, aparelho, hoje);
+      if (acao === "meu" && !r.erro && r.acesso && r.acesso.vale) {
+        const nova = await sessaoComOCargo(pool, req, usuario);
+        if (nova) r.entrada = nova;
+      }
       devolver(r);
       return;
     }

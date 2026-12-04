@@ -113,6 +113,8 @@ export interface PosseFeita {
   readonly nome: string;
   readonly inicio: string;
   readonly fim: string;
+  /** F5: o cargo chegou (o 1º, ou um de nível acima): o que o servidor fez com o acesso de antes (a senha de antes caiu; o link foi para o e-mail) */
+  readonly acessoDeAntes?: string;
 }
 
 /** o painel da estrutura (GET estrutura/painel; r32-painel, com o texto da virada da r33) */
@@ -226,11 +228,22 @@ export interface MeuTermo extends ResumoTermo, PartesTermo {
   readonly aberto: boolean;
 }
 /** o aceite feito (POST /termos-posse/meu/{id} e /balcao/{id}) */
+/** F5: o acesso que o aceite liga (null: o cargo não dá acesso por aqui) */
+export interface AcessoDoAceite {
+  readonly vale: boolean;
+  readonly rotulo: string;
+  /** AAAA-MM-DD: o mandato do ano que vem (a virada) ou os 90 dias de membro */
+  readonly aPartirDe: string | null;
+}
+
 export interface AceiteFeito {
   readonly aceitoEm: string;
   readonly codigo: string;
   readonly aparelho: string;
   readonly resumoCurto: string;
+  readonly acesso?: AcessoDoAceite | null;
+  /** F5: a MESMA sessão reassinada com o crachá novo (a resposta de entrada do login), quando o acesso já vale */
+  readonly entrada?: unknown;
 }
 
 /** os grupos das pílulas de r34-area */

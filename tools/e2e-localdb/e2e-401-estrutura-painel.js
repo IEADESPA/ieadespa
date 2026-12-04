@@ -1,5 +1,5 @@
 // e2e-401-estrutura-painel.js — a Estrutura (FASE 10, módulo 3), fatia 7: o PAINEL DA ESTRUTURA (r32-painel; o texto da virada da r33) contra o SQL
-// Server de verdade. Só dados de mentira. Roda sobre a base cenario-401 (não há migração nova): `BASE=cenario-401 bash rodar.sh roteiro
+// Server de verdade. Só dados de mentira. Roda sobre a base cenario-402 (desde a F4, pôr no cargo cria o termo): `BASE=cenario-402 bash rodar.sh roteiro
 // e2e-401-estrutura-painel.js`. Prova:
 //  - quem pode: sem sessão 401, sem "estrutura" 403, o POST 405; a query lixo não muda nada;
 //  - o local: os números, o "Precisa de você" (o cargo vago com o "Preencher" e o alvo certo, a virada em dezembro, os cultos para conferir), a virada

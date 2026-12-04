@@ -2,7 +2,8 @@
      Minha vida (o cartão "Termo de posse para aceitar"), no lugar da minha ficha: "Minha vida na igreja › Termo de posse".
      As três partes se leem uma por vez (O cargo, Os dados (LGPD), O acesso ao sistema) e o aceite é um só, na 3ª, com a frase marcada e a senha. Sem
      marcar a frase, o botão de assinar não aparece. Aceito, a tela mostra o que ficou guardado (o código, o aparelho, o que falta) e o PDF.
-     A linha "o seu acesso já vale" entra com a F5 (o acesso pelo cargo): a tela não promete o que ainda não acontece. -->
+     Desde a F5 (o acesso pelo cargo, 04/12): o aceite liga o acesso na hora. A resposta traz o acesso ("O seu acesso de 1º secretário já vale.", r35-assinar;
+     no mandato do ano que vem, "vale a partir de 01/01") e a MESMA sessão com o crachá novo, que a casca aplica (ponte.sessaoNova) sem sair da tela. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -19,6 +20,7 @@
   import Fatos from "../partes/Fatos.svelte";
   import CaixaFeito from "../partes/CaixaFeito.svelte";
   import { PARTES, tituloDaParte, depoisDoAceite, baixarPdf } from "../termos";
+  import { dataBr } from "../../comum/formato";
   import type { AceiteFeito, MeuTermo } from "../tipos";
 
   interface Props { termoId: number; onfechar: () => void }
@@ -80,6 +82,7 @@
     senha = "";
     if (!r.ok) { erro = r.mensagem; return; }
     feito = r.dados;
+    if (r.dados.entrada) ponte().sessaoNova?.(r.dados.entrada);   // F5: o menu já mostra o que é do cargo
     ponte().avisar("Termo assinado.", "sucesso");
     tentativa += 1;   // relê o termo: as assinaturas e o que falta
     document.querySelector(".conteudo")?.scrollTo?.({ top: 0 });
@@ -99,6 +102,14 @@
     baixando = false;
   }
   const aceito = $derived(!!termo?.aceito || !!feito);
+  // F5 (r35-assinar): o acesso que o aceite ligou; só logo depois de assinar (ao reabrir o termo, o menu já diz)
+  const acessoTexto = $derived.by(() => {
+    const a = feito?.acesso;
+    if (!a) return "";
+    if (celular) return a.vale ? " O seu acesso já vale." : ` O seu acesso vale a partir de ${dataBr(a.aPartirDe)}.`;
+    const cargo = a.rotulo.charAt(0).toLowerCase() + a.rotulo.slice(1);
+    return a.vale ? ` O seu acesso de ${cargo} já vale.` : ` O seu acesso de ${cargo} vale a partir de ${dataBr(a.aPartirDe)}.`;
+  });
   const guardado = $derived.by((): (readonly [string, string])[] => {
     if (!termo) return [];
     const codigo = feito?.codigo ?? termo.codigo;
@@ -148,7 +159,7 @@
 {#snippet assinadoTela()}
   {#if termo}
     {#if !celular}<Cabecalho titulo="O seu termo de {termo.ano} está assinado" sub={termo.aceitoEm || feito?.aceitoEm || ""} />{/if}
-    <CaixaFeito titulo="Assinado" sub="em {termo.aceitoEm || feito?.aceitoEm}, com a sua senha." />
+    <CaixaFeito titulo="Assinado" sub="em {termo.aceitoEm || feito?.aceitoEm}, com a sua senha.{acessoTexto}" />
     <div class="assinado">
       <Cartao titulo={celular ? "O que ficou guardado" : "O que ficou guardado com a sua assinatura"}>
         <Fatos linhas={guardado} {celular} />

@@ -12,11 +12,32 @@ const GERAL = 6;
 const ordemDoCargo = (tipo) => (Object.prototype.hasOwnProperty.call(ORDEM_DO_ESCOPO, tipo) ? ORDEM_DO_ESCOPO[tipo] : GERAL);
 const ordemDoNivel = (nivel) => (Object.prototype.hasOwnProperty.call(ORDEM_DO_NIVEL, nivel) ? ORDEM_DO_NIVEL[nivel] : -1);
 
+// FASE 10, a Estrutura, F5 (04/12/2026): o cargo da Estrutura também dá acesso (shared/acessoPeloCargo.js), então ele conta nas duas réguas daqui, junto com as
+// linhas de Lideranca: o mandato que não foi encerrado e não venceu (o do ano que vem também: o que se faz agora vale quando ele começar). Sem isso, a
+// secretaria do MESMO nível geraria a senha provisória do tesoureiro da congregação e entraria com o acesso dele. O mandato vencido não conta: o cargo
+// posto de novo é um cargo que chega (a posse zera o acesso de antes: shared/estruturaDb.porNoCargo). Na MESMA consulta (uma ida ao banco); sem a tabela (o
+// banco antes da migração 400), só a Lideranca. O nível do cargo da Estrutura: CONGREGACAO, AREA ou, o da Geral, GLOBAL. `dia`: o parâmetro da data (em
+// todosOsCargos, @vigenteEm: lá a Lideranca vai sem data, a suspensa também conta).
+const CARGOS_DA_ESTRUTURA = (colunas, dia = "@hoje") => `IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
+    INSERT INTO @cargos SELECT ${colunas} FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+    WHERE em.MembroId = @id AND em.EncerradoEm IS NULL AND em.Fim >= ${dia};`;
+const NIVEL_DO_CARGO_DA_ESTRUTURA = "CASE ec.Nivel WHEN N'GERAL' THEN N'GLOBAL' ELSE ec.Nivel END";
+
 // Os cargos de liderança vigentes da pessoa (dia de Brasília). `executor`: o pool ou a transação de quem chama.
 async function cargosVigentes(executor, sql, membroId, hoje) {
   const r = await executor.request().input("id", sql.Int, membroId).input("hoje", sql.Date, hoje)
-    .query(`SELECT l.EscopoTipo, l.EscopoId FROM Lideranca l WHERE l.MembroId = @id AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje)`);
+    .query(`DECLARE @cargos TABLE (EscopoTipo NVARCHAR(30) NULL, EscopoId INT NULL);
+            INSERT INTO @cargos SELECT l.EscopoTipo, l.EscopoId FROM Lideranca l WHERE l.MembroId = @id AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje);
+            ${CARGOS_DA_ESTRUTURA("em.EscopoTipo, em.EscopoId")}
+            SELECT EscopoTipo, EscopoId FROM @cargos;`);
   return (r.recordset || []).map((l) => ({ tipo: l.EscopoTipo || null, id: l.EscopoId == null ? null : Number(l.EscopoId) }));
+}
+// Só os da Estrutura (para quem a trava do último administrador, que lê a Lideranca, já disse "sem cargo").
+async function cargosVigentesDaEstrutura(executor, sql, membroId, hoje) {
+  const r = await executor.request().input("id", sql.Int, membroId).input("hoje", sql.Date, hoje)
+    .query(`IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
+              SELECT em.EscopoTipo, em.EscopoId FROM EstruturaMandatos em WHERE em.MembroId = @id AND em.EncerradoEm IS NULL AND em.Fim >= @hoje;`);
+  return ((r && r.recordset) || []).map((l) => ({ tipo: l.EscopoTipo || null, id: l.EscopoId == null ? null : Number(l.EscopoId) }));
 }
 
 // A concessão alcança o cargo: nível de papel igual ou acima, e todas as congregações do cargo no escopo dela. O cargo que vale para a igreja inteira (ou cujo
@@ -51,9 +72,12 @@ const MENSAGEM_NIVEL = "Esta pessoa tem cargo de liderança de nível acima do s
 async function conferirSaidaDeLideranca(pool, sql, req, context, usuario, membroId) {
   const travaPermissoes = require("./travaPermissoes");
   const { hojeBrasilia } = require("./dataBrasilia");
-  const situacao = await travaPermissoes.situacaoDoCargo(pool, sql, membroId, hojeBrasilia());
-  if (!situacao.temCargoVigente) return true;
-  if (!(await alcancaOsCargos(pool, sql, usuario, membroId, hojeBrasilia()))) {
+  const hoje = hojeBrasilia();
+  const situacao = await travaPermissoes.situacaoDoCargo(pool, sql, membroId, hoje);
+  // F5: quem só tem o cargo da Estrutura (sem linha de Lideranca) também tem cargo vigente
+  const soDaEstrutura = situacao.temCargoVigente ? null : await cargosVigentesDaEstrutura(pool, sql, membroId, hoje);
+  if (soDaEstrutura && soDaEstrutura.length === 0) return true;
+  if (!(await alcancaOsCargos(pool, sql, usuario, membroId, hoje, soDaEstrutura || undefined))) {
     context.res = { status: 403, body: { sucesso: false, mensagem: MENSAGEM_NIVEL } };
     return false;
   }
@@ -98,9 +122,13 @@ const MENSAGEM_NIVEL_PIN = "Esta pessoa tem cargo de liderança: a senha provis�
 const MENSAGEM_PROPRIA = "A sua senha provisória é gerada por outra pessoa da secretaria. Para trocar a sua senha, use Meu Perfil → Segurança.";
 const ordemMinimaDaProvisoria = (ordemDoCargoDaPessoa) => (ordemDoCargoDaPessoa >= ORDEM_DO_ESCOPO.AREA ? GERAL : ordemDoCargoDaPessoa + 1);
 
-async function todosOsCargos(executor, sql, membroId) {
-  const r = await executor.request().input("id", sql.Int, membroId).query(`SELECT l.EscopoTipo, l.EscopoId,
-    (SELECT p.Nivel FROM Papeis p WHERE p.PapelId = l.PapelId) AS PapelNivel FROM Lideranca l WHERE l.MembroId = @id`);
+async function todosOsCargos(executor, sql, membroId, hoje = require("./dataBrasilia").hojeBrasilia()) {
+  const r = await executor.request().input("id", sql.Int, membroId).input("vigenteEm", sql.Date, hoje)
+    .query(`DECLARE @cargos TABLE (EscopoTipo NVARCHAR(30) NULL, EscopoId INT NULL, PapelNivel NVARCHAR(30) NULL);
+            INSERT INTO @cargos SELECT l.EscopoTipo, l.EscopoId,
+              (SELECT p.Nivel FROM Papeis p WHERE p.PapelId = l.PapelId) AS PapelNivel FROM Lideranca l WHERE l.MembroId = @id;
+            ${CARGOS_DA_ESTRUTURA(`em.EscopoTipo, em.EscopoId, ${NIVEL_DO_CARGO_DA_ESTRUTURA}`, "@vigenteEm")}
+            SELECT EscopoTipo, EscopoId, PapelNivel FROM @cargos;`);
   return (r.recordset || []).map((l) => ({ tipo: l.EscopoTipo || null, id: l.EscopoId == null ? null : Number(l.EscopoId), papelNivel: l.PapelNivel || null }));
 }
 // o nível do cargo para a régua do nível de cima: o maior entre o alcance e o nível do papel
@@ -138,6 +166,6 @@ async function conferirTrocaDeContatoDeLideranca(pool, sql, req, context, usuari
 const mesmoEmail = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 const mesmoTelefone = (a, b) => String(a || "").replace(/\D/g, "") === String(b || "").replace(/\D/g, "");
 
-module.exports = { cargosVigentes, concessaoAlcanca, alcancaOsCargos, ordemDoCargo, conferirSaidaDeLideranca, conferirAtoSobreLideranca,
+module.exports = { cargosVigentes, todosOsCargos, concessaoAlcanca, alcancaOsCargos, ordemDoCargo, conferirSaidaDeLideranca, conferirAtoSobreLideranca,
   conferirVoltaDeLideranca, conferirNivelDeCima, conferirPinDeLideranca, conferirTrocaDeContatoDeLideranca, mesmoEmail, mesmoTelefone, ordemMinimaDaProvisoria,
   MENSAGEM_NIVEL, MENSAGEM_NIVEL_PIN, MENSAGEM_NIVEL_CONTATO, MENSAGEM_PROPRIA, ordemParaNivelDeCima, ORDEM_GERAL: GERAL };

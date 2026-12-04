@@ -889,7 +889,9 @@ function ponteSvelteCasca(contexto) {
     abrirAba: (aba) => { if (aba === "orgaos" && typeof irParaBlocoPainel === "function") comTransicaoCasca(() => irParaBlocoPainel("orgaos")); },
     fecharGavetaCelular: () => { if (window.innerWidth <= 640 && typeof alternarMenuCelular === "function") alternarMenuCelular(false); },
     escopoDoModulo: (texto) => { const el = document.getElementById("menuModuloEscopo"); if (el) el.textContent = String(texto || ""); },
-    abrirMeuTermo: (termoId) => abrirMeuTermoCasca(termoId)
+    abrirMeuTermo: (termoId) => abrirMeuTermoCasca(termoId),
+    // F5 (04/12/2026): o aceite do termo de posse devolve a mesma sessão com o crachá do cargo (script.js, aplicarEntradaRenovada)
+    sessaoNova: (entrada) => { if (typeof aplicarEntradaRenovada === "function") aplicarEntradaRenovada(entrada); }
   };
 }
 function irMinhaParteCasca(sub) {

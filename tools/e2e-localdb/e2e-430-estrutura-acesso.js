@@ -1,0 +1,260 @@
+// e2e-430-estrutura-acesso.js — a Estrutura (FASE 10, módulo 3), fatia F5: O ACESSO PELO CARGO (r35-perfis; as decisões dele de 25/11, 03/12 e 04/12)
+// contra o SQL Server de verdade, com a migração 430. Só dados de mentira (nomes inventados, e-mails @exemplo.org).
+// Prova:
+//  - o esquema da 430 (duas vezes): a tabela dos perfis e as marcas de partida da r36, sem duplicar;
+//  - a posse que dá o 1º cargo (ou um de nível acima) zera o acesso de antes: a senha e o aparelho lembrado deixam de valer, o link de criar a senha vai
+//    para o e-mail da ficha (24 horas, uma vez só; no banco, só o hash) e a resposta diz sem mostrar o endereço; o cargo do MESMO nível e o da Geral não
+//    zeram nada;
+//  - sem o termo aceito, a entrada é a do membro; o aceite liga o acesso NA HORA: a resposta traz "o acesso vale" e a MESMA sessão (o mesmo sid) com o
+//    crachá do cargo (a concessão CARGO no nível do cargo, só os módulos do perfil, só o lugar do cargo); a entrada seguinte também;
+//  - dois cargos não se alargam (os membros de Vila Nova não viram os da área inteira pela tesoureira da área); o do ano que vem (a virada), do mesmo
+//    nível, não zera nada e o aceite diz a partir de quando vale;
+//  - os 90 dias de membro (a admissão corrigida para 30 dias atrás: o acesso espera); o mandato encerrado (a vacância) ou vencido: nada;
+//  - o nível de cima: a senha provisória de quem tem cargo da Estrutura só pela secretaria do nível de cima (a do mesmo nível: 403);
+//  - a rota da Estrutura abre com o acesso do cargo (o painel do dirigente e da secretária) e a de quem não tem o módulo, não.
+// Roda sobre a base cenario-430 (cenario-402 + a 430 duas vezes): `BASE=cenario-430 bash rodar.sh roteiro e2e-430-estrutura-acesso.js`.
+process.env.AUTH_SECRET = "segredo-do-roteiro-do-acesso-pelo-cargo-" + "x".repeat(24);
+const crypto = require("crypto");
+const L = require("./lib");
+const { ok, q, escalar } = L;
+
+// O provedor de e-mail no lugar do de verdade (o banco local não tem o Azure Communication Services): guarda cada envio (o link de criar a senha)
+const EMAILS = [];
+require.cache[require.resolve(L.path.join(L.API, "shared/notificacaoEmail.js"))] = { id: "notificacaoEmail-falso", loaded: true,
+  exports: { enviarEmailNotificacao: async ({ email, titulo, mensagem }) => { if (!email) return false; EMAILS.push({ email, titulo, mensagem }); return true; },
+    enviarEmailComunicado: async () => ({ ok: false }) } };
+const { chamarRota } = require("./lib-afm");
+
+const VN = "Vila Nova E2E430", MS = "Monte Sião E2E430";
+const M = { abel: 997001, debora: 997002, sueli: 997003, davi: 997004, samuel: 997005, jonas: 997006, lia: 997007, nina: 997008, secVN: 997009, secArea: 997010 };
+const EMAIL = { abel: "abel.e2e430@exemplo.org", debora: "debora.e2e430@exemplo.org", sueli: "sueli.e2e430@exemplo.org", nina: "nina.e2e430@exemplo.org",
+  jonas: "jonas.e2e430@exemplo.org" };
+const TOKENS = {
+  local: () => L.LIDER(M.abel, ["estrutura"], [VN]),
+  localMS: () => L.LIDER(M.lia, ["estrutura"], [MS]),
+  pastor: () => L.LIDER(M.davi, ["estrutura"], [VN, MS], "AREA"),
+  geral: () => L.GERAL(M.samuel, ["estrutura"]),
+  secVN: () => L.LIDER(M.secVN, ["pessoas"], [VN]),
+  secArea: () => L.LIDER(M.secArea, ["pessoas"], [VN, MS], "AREA")
+};
+let ipSeq = 0;
+const ip = () => ({ "x-forwarded-for": `177.43.${(ipSeq >> 8) & 255}.${ipSeq++ & 255}`, "user-agent": "Roteiro E2E430" });
+const ORIGEM_APP = { origin: "http://localhost:4280" };
+const resumo = (r) => `${r && r.status} ${JSON.stringify((r && r.body) || {}).slice(0, 240)}`;
+const sha = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
+
+const entrar = (matricula, senha, extra = {}) => chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula, senha, ...extra }, headers: ip() });
+const criarSenha = (bilhete, senha) => chamarRota("AuthCriarSenha/index.js", { metodo: "POST", corpo: { bilhete, senha }, headers: ip() });
+const abrirLink = (link) => chamarRota("AuthLinkSenha/index.js", { metodo: "POST", corpo: { link }, headers: ip() });
+const renovar = (cookie) => chamarRota("AuthRenovar/index.js", { metodo: "POST", corpo: {}, headers: { ...ip(), ...ORIGEM_APP, ...(cookie ? { cookie } : {}) } });
+const cookieDe = (r) => { const c = r && r.headers && r.headers["Set-Cookie"]; return c ? String(c).split(";")[0] : null; };
+const POR = (quem, corpo) => chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "mandatos" }, token: TOKENS[quem](), corpo });
+const PAINEL = (token) => chamarRota("Estrutura/index.js", { metodo: "GET", binding: { acao: "painel" }, token });
+const ACEITAR = (token, termoId, senha) => chamarRota("EstruturaTermos/index.js", { metodo: "POST", binding: { acao: "meu", id: String(termoId) }, token,
+  corpo: { frase: true, senha }, headers: ip() });
+const gerarProv = (token, membroId) => chamarRota("GestaoPinMembro/index.js", { metodo: "POST", token, corpo: { membroId } });
+const segredoDe = (e) => { const m = /#criar-senha=([A-Za-z0-9_-]{43})/.exec(String(e && e.mensagem)); return m ? m[1] : null; };
+const emailsDe = (endereco) => EMAILS.filter((e) => e.email === endereco);
+const linksDe = (m) => q("SELECT SegredoHash, Motivo, CriadoPor, DATEDIFF(MINUTE, CriadoEm, ExpiraEm) AS Minutos, UsadoEm FROM LinksCriarSenha WHERE MembroId = @m ORDER BY LinkId", { m });
+const sessao = (token) => L.auth.getSessao(token);
+const doCargo = (s) => ((s && s.concessoes) || []).filter((c) => c.origem === "CARGO");
+
+// O link do e-mail mais novo da pessoa: abre e cria a senha. Devolve a resposta de auth/criar-senha (a sessão).
+async function senhaPeloLink(endereco, senha) {
+  const e = emailsDe(endereco);
+  const seg = segredoDe(e[e.length - 1]);
+  const a = seg ? await abrirLink(seg) : null;
+  return a && a.body && a.body.bilhete ? criarSenha(a.body.bilhete, senha) : { status: 0, body: { sucesso: false, mensagem: `sem link (${e.length} e-mail(s); ${resumo(a)})` } };
+}
+
+async function principal() {
+  const pool = await L.obterPool();
+  const senhas = require(L.path.join(L.API, "shared/senhaPessoa"));
+
+  console.log("== o esquema da 430 ==");
+  ok((await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = N'EstruturaPerfis'")) === 1, "a tabela dos perfis dos cargos existe");
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaPerfis")) === 19, "as 19 marcas de partida da r36 (a 430 rodou duas vezes e não duplicou)");
+  const perfil = async (nivel, nome) => (await q(`SELECT p.Modulo FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId
+    WHERE c.Nivel = @n AND c.Nome = @c ORDER BY p.Modulo`, { n: nivel, c: nome })).map((l) => l.Modulo).join(",");
+  ok(await perfil("CONGREGACAO", "Dirigente") === "estrutura,membros" && await perfil("CONGREGACAO", "Secretário") === "estrutura,membros"
+    && await perfil("CONGREGACAO", "Tesoureiro") === "financeiro" && await perfil("AREA", "Pastor de área") === "estrutura,membros"
+    && await perfil("GERAL", "Presidente") === "estrutura,financeiro,membros" && await perfil("GERAL", "Tesoureiro Geral") === "financeiro",
+  "o dirigente, o secretário e o pastor de área: membros e estrutura; o tesoureiro: financeiro; o Presidente: os três");
+  let recusou = false;
+  try { await q(`INSERT INTO EstruturaPerfis (CargoId, Modulo) SELECT TOP 1 CargoId, N'permissoes' FROM EstruturaCargos`); } catch (_) { recusou = true; }
+  ok(recusou, "um módulo fora dos três é recusado pelo banco");
+
+  // o cenário: a Área E2E430 com Vila Nova (7) e Monte Sião (12)
+  await q(`DELETE FROM LinksCriarSenha WHERE MembroId BETWEEN 997001 AND 997099;
+           DELETE FROM EstruturaTermos WHERE MandatoId IN (SELECT MandatoId FROM EstruturaMandatos WHERE MembroId BETWEEN 997001 AND 997099 OR EscopoTipo = N'GLOBAL');
+           DELETE FROM EstruturaMandatos WHERE MembroId BETWEEN 997001 AND 997099 OR EscopoTipo = N'GLOBAL';
+           DELETE FROM AcessoTentativas WHERE MembroId BETWEEN 997001 AND 997099; DELETE FROM SenhasPessoa WHERE MembroId BETWEEN 997001 AND 997099;
+           DELETE FROM Lideranca WHERE MembroId BETWEEN 997001 AND 997099; DELETE FROM MembroReferencia WHERE MembroId BETWEEN 997001 AND 997099;
+           DELETE FROM Congregacoes WHERE Nome LIKE N'%E2E430%'; DELETE FROM Areas WHERE Nome LIKE N'%E2E430%'`);
+  await q(`INSERT INTO Areas (Nome, Ativa) VALUES (N'Área E2E430', 1)`);
+  const area = await escalar("SELECT AreaId FROM Areas WHERE Nome = N'Área E2E430'");
+  await q(`INSERT INTO Congregacoes (Nome, Ativa, AreaId, Numero) VALUES (@vn, 1, @a, 7), (@ms, 1, @a, 12)`, { vn: VN, ms: MS, a: area });
+  const vn = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = @n", { n: VN });
+  const ms = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = @n", { n: MS });
+  const pessoa = (id, nome, cong, cargo = null, sexo = "M", email = null) =>
+    q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAdmissao, CargoMinisterial, Email)
+       VALUES (@id, @n, N'ATIVO', N'EM_COMUNHAO', @c, @s, '1980-01-01', '2020-01-01', @cm, @e)`, { id, n: nome, c: cong, cm: cargo, s: sexo, e: email });
+  await pessoa(M.abel, "Abel Nogueira E2E430", vn, "PASTOR", "M", EMAIL.abel);
+  await pessoa(M.debora, "Débora Lima E2E430", vn, null, "F", EMAIL.debora);
+  await pessoa(M.sueli, "Sueli Rocha E2E430", vn, null, "F", EMAIL.sueli);
+  await pessoa(M.davi, "Davi Teixeira E2E430", ms, "PASTOR");
+  await pessoa(M.samuel, "Samuel Araújo E2E430", vn, "PASTOR");
+  await pessoa(M.jonas, "Jonas Ferraz E2E430", vn, null, "M", EMAIL.jonas);
+  await pessoa(M.lia, "Lia Moura E2E430", ms, null, "F");
+  await pessoa(M.nina, "Nina Prado E2E430", vn, null, "F", EMAIL.nina);
+  await pessoa(M.secVN, "Rute Sales E2E430", vn, null, "F");
+  await pessoa(M.secArea, "Paulo Viana E2E430", ms);
+  const cargo = async (nivel, nome) => escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = @n AND Nome = @c", { n: nivel, c: nome });
+  const K = { dir: await cargo("CONGREGACAO", "Dirigente"), sec: await cargo("CONGREGACAO", "Secretário"), tes: await cargo("CONGREGACAO", "Tesoureiro"), tesArea: await cargo("AREA", "Tesoureiro da área"),
+    pastor: await cargo("AREA", "Pastor de área"), secArea: await cargo("AREA", "Secretário da área"), tesGeral: await cargo("GERAL", "Tesoureiro Geral") };
+  const hoje = L.hojeBr();
+  const pedido = (cargoId, posicao, tipo, id, membroId) => ({ cargoId, posicao, lugar: { tipo, id }, membroId, inicio: hoje });
+  const termoDe = (mandatoId) => escalar("SELECT TermoId FROM EstruturaTermos WHERE MandatoId = @m", { m: mandatoId });
+  // o pastor de área (a Geral põe); a posse dele também zera o acesso de antes (sem e-mail na ficha: a provisória é do nível de cima)
+  let r = await POR("geral", pedido(K.pastor, 1, "AREA", area, M.davi));
+  ok(r.status === 201 && /A ficha não tem e-mail/.test(String(r.body.acessoDeAntes)), "a Geral põe o pastor de área; sem e-mail na ficha, a resposta diz quem gera a provisória",
+    resumo(r));
+
+  console.log("== a posse do 1º cargo zera o acesso de antes ==");
+  await senhas.gravarSenha(pool, M.abel, "Senha do Abel de antes 1");
+  const antesAbel = await entrar(M.abel, "Senha do Abel de antes 1", { lembrar: true });
+  const cookieAbel = cookieDe(antesAbel);
+  ok(antesAbel.body.sucesso === true && !!antesAbel.body.token && !!cookieAbel && (antesAbel.body.permissoes || []).length === 0,
+    "antes do cargo, o Abel entra como membro, com o aparelho lembrado", resumo(antesAbel));
+  r = await POR("pastor", pedido(K.dir, 1, "CONGREGACAO", vn, M.abel));
+  const mAbel = r.body.mandatoId;
+  ok(r.status === 201 && /link para ela criar a senha foi para o e-mail da ficha/.test(String(r.body.acessoDeAntes)) && !/@/.test(String(r.body.acessoDeAntes)),
+    "o pastor põe o Abel como dirigente: a resposta diz que o acesso de antes caiu e o link foi para o e-mail (sem mostrar o endereço)", resumo(r));
+  const eAbel = emailsDe(EMAIL.abel);
+  const linksAbel = await linksDe(M.abel);
+  ok(eAbel.length === 1 && !!segredoDe(eAbel[0]) && linksAbel.length === 1 && linksAbel[0].SegredoHash === sha(segredoDe(eAbel[0])) && linksAbel[0].Motivo === "PRIMEIRO_CARGO"
+    && linksAbel[0].CriadoPor === M.davi && linksAbel[0].Minutos === 1440 && linksAbel[0].UsadoEm === null,
+  "o link vai para o e-mail da ficha; no banco, só o hash, 24 horas, quem deu a posse", JSON.stringify(linksAbel.map((l) => ({ ...l, SegredoHash: "…" }))));
+  ok((await entrar(M.abel, "Senha do Abel de antes 1")).body.sucesso === false && (await renovar(cookieAbel)).status === 401,
+    "a senha e o aparelho lembrado de antes do cargo deixaram de valer");
+  const audAbel = await L.um(`SELECT TOP 1 DadosDepois FROM AuditLog WHERE Tabela = N'EstruturaMandatos' AND RegistroId = @m ORDER BY AuditId DESC`, { m: mAbel });
+  ok(!!audAbel && /"acessoDeAntesZerado":true/.test(audAbel.DadosDepois), "a trilha da posse registra que o acesso de antes foi zerado", audAbel && audAbel.DadosDepois);
+  const tAbel = await L.um(`SELECT TOP 1 DadosDepois, UsuarioId FROM AuditLog WHERE RegistroId = @m AND Acao = N'CARGO_RECEBIDO_ACESSO_NOVO' ORDER BY AuditId DESC`, { m: M.abel });
+  ok(!!tAbel && /PRIMEIRO_CARGO/.test(tAbel.DadosDepois) && /ENVIADO/.test(tAbel.DadosDepois) && !/@/.test(tAbel.DadosDepois) && tAbel.UsuarioId === M.davi,
+    "e a do cargo que chegou (sem o e-mail nem o segredo)", tAbel && tAbel.DadosDepois);
+
+  console.log("== sem o termo aceito, a entrada é a do membro ==");
+  const cAbel = await senhaPeloLink(EMAIL.abel, "Senha nova do Abel 2027");
+  const sAbel = sessao(cAbel.body.token);
+  ok(cAbel.status === 200 && cAbel.body.sucesso === true && !!sAbel && doCargo(sAbel).length === 0 && (cAbel.body.permissoes || []).length === 0,
+    "o Abel cria a senha pelo link: entra, ainda sem o acesso do cargo (o termo não foi aceito)", resumo(cAbel));
+  ok((await PAINEL(cAbel.body.token)).status === 403, "sem o termo aceito, o painel da Estrutura não abre (403)");
+
+  console.log("== o aceite liga o acesso na hora ==");
+  const termoAbel = await termoDe(mAbel);
+  const aAbel = await ACEITAR(cAbel.body.token, termoAbel, "Senha nova do Abel 2027");
+  const novaAbel = aAbel.body.entrada ? sessao(aAbel.body.entrada.token) : null;
+  ok(aAbel.status === 200 && aAbel.body.acesso && aAbel.body.acesso.vale === true && aAbel.body.acesso.rotulo === "Dirigente" && !!novaAbel,
+    "o Abel aceita o termo: a resposta diz que o acesso de dirigente já vale e traz a sessão nova", resumo(aAbel));
+  const cAbelCargo = doCargo(novaAbel);
+  ok(!!novaAbel && novaAbel.sid === sAbel.sid && cAbelCargo.length === 1 && JSON.stringify(cAbelCargo[0].permissoes) === JSON.stringify(["pessoas", "estrutura"])
+    && cAbelCargo[0].nivel === "CONGREGACAO" && JSON.stringify(cAbelCargo[0].escopoCongregacoes) === JSON.stringify([VN]) && cAbelCargo[0].ate === `${hoje.slice(0, 4)}-12-31`,
+  "a MESMA sessão (o mesmo sid), com a concessão do cargo: membros e estrutura, só Vila Nova, até o fim do mandato", JSON.stringify(cAbelCargo));
+  ok(aAbel.body.entrada.tipo === `Dirigente · ${VN}` && aAbel.body.entrada.nivel === "CONGREGACAO" && (aAbel.body.entrada.termosPendentes || []).length === 0,
+    "o nome do cargo na sessão e nenhum termo do sistema pendente", JSON.stringify({ tipo: aAbel.body.entrada.tipo, nivel: aAbel.body.entrada.nivel }));
+  ok((await PAINEL(aAbel.body.entrada.token)).status === 200, "com a sessão nova, o painel da Estrutura abre");
+  ok(!L.auth.visaoDaPermissao(novaAbel, "financeiro") && !L.auth.visaoDaPermissao(novaAbel, "permissoes"), "o dirigente não ganha o financeiro nem as permissões");
+  const eAbel2 = await entrar(M.abel, "Senha nova do Abel 2027");
+  ok(eAbel2.body.sucesso === true && doCargo(sessao(eAbel2.body.token)).length === 1, "a entrada seguinte também traz o acesso do cargo", resumo(eAbel2));
+
+  console.log("== a secretária: o perfil do cargo e dois cargos que não se alargam ==");
+  r = await POR("local", pedido(K.sec, 1, "CONGREGACAO", vn, M.debora));
+  const mDebora = r.body.mandatoId;
+  ok(r.status === 201 && /link/.test(String(r.body.acessoDeAntes)), "o dirigente põe a Débora como 1ª secretária (o 1º cargo dela: o link)", resumo(r));
+  const cDebora = await senhaPeloLink(EMAIL.debora, "Senha nova da Debora 2027");
+  const aDebora = await ACEITAR(cDebora.body.token, await termoDe(mDebora), "Senha nova da Debora 2027");
+  ok(aDebora.status === 200 && aDebora.body.acesso && aDebora.body.acesso.vale === true && aDebora.body.acesso.rotulo === "1º secretário" && !!aDebora.body.entrada,
+    "a Débora aceita: o acesso de 1º secretário já vale", resumo(aDebora));
+  // o 2º cargo do MESMO nível (a virada: o mesmo cargo no ano que vem, posto antes): nada é zerado, e o aceite diz a partir de quando vale
+  const anoQueVem = Number(hoje.slice(0, 4)) + 1;
+  r = await POR("local", { ...pedido(K.sec, 1, "CONGREGACAO", vn, M.debora), inicio: `${anoQueVem}-01-01` });
+  const mDeboraVirada = r.body.mandatoId;
+  ok(r.status === 201 && r.body.acessoDeAntes === undefined && emailsDe(EMAIL.debora).length === 1, "o cargo do ano que vem, do mesmo nível: nada é zerado e nenhum link sai",
+    resumo(r));
+  ok((await entrar(M.debora, "Senha nova da Debora 2027")).body.sucesso === true && !!sessao(aDebora.body.entrada.token), "a senha e a sessão dela continuam valendo");
+  const aVirada = await ACEITAR(aDebora.body.entrada.token, await termoDe(mDeboraVirada), "Senha nova da Debora 2027");
+  ok(aVirada.status === 200 && aVirada.body.acesso && aVirada.body.acesso.vale === false && aVirada.body.acesso.aPartirDe === `${anoQueVem}-01-01` && !aVirada.body.entrada,
+    "o aceite do termo do ano que vem: o acesso vale a partir de 01/01 (e nenhuma sessão nova)", resumo(aVirada));
+  // o 2º cargo de nível ACIMA (a tesoureira da área, que o pastor põe): zera, e os dois acessos não se alargam
+  r = await POR("pastor", pedido(K.tesArea, 1, "AREA", area, M.debora));
+  const mDebora2 = r.body.mandatoId;
+  const linksDebora = await linksDe(M.debora);
+  ok(r.status === 201 && /link/.test(String(r.body.acessoDeAntes)) && linksDebora.length === 2 && linksDebora[1].Motivo === "CARGO_SUBIU"
+    && (await entrar(M.debora, "Senha nova da Debora 2027")).body.sucesso === false && !sessao(aDebora.body.entrada.token),
+  "o cargo que sobe (a tesoureira da área): a senha e a sessão de antes caem, e o link sai com o motivo CARGO_SUBIU", resumo(r));
+  const cDebora2 = await senhaPeloLink(EMAIL.debora, "Senha da Debora na area 2027");
+  await ACEITAR(cDebora2.body.token, await termoDe(mDebora2), "Senha da Debora na area 2027");
+  const eDebora = await entrar(M.debora, "Senha da Debora na area 2027");
+  const sDebora = sessao(eDebora.body.token);
+  const vPessoas = L.auth.visaoDaPermissao(sDebora, "pessoas"), vFin = L.auth.visaoDaPermissao(sDebora, "financeiro");
+  ok(doCargo(sDebora).length === 2 && vPessoas && JSON.stringify(vPessoas.escopoCongregacoes) === JSON.stringify([VN]) && vFin
+    && JSON.stringify([...vFin.escopoCongregacoes].sort()) === JSON.stringify([MS, VN].sort()) && eDebora.body.tipo === "Tesoureiro da área · Área E2E430",
+  "com os dois aceitos: os membros só de Vila Nova e o financeiro da área inteira (um cargo não alarga o outro); a sessão mostra o cargo da área",
+    JSON.stringify({ pessoas: vPessoas && vPessoas.escopoCongregacoes, financeiro: vFin && vFin.escopoCongregacoes, tipo: eDebora.body.tipo }));
+
+  console.log("== o nível de cima: a senha provisória de quem tem cargo da Estrutura ==");
+  r = await POR("local", pedido(K.tes, 2, "CONGREGACAO", vn, M.sueli));
+  const mSueli = r.body.mandatoId;
+  const cSueli = await senhaPeloLink(EMAIL.sueli, "Senha nova da Sueli 2027");
+  ok(r.status === 201 && cSueli.status === 200 && doCargo(sessao(cSueli.body.token)).length === 0, "a Sueli (2ª tesoureira, termo ainda não aceito) entra como membro", resumo(cSueli));
+  const p1 = await gerarProv(TOKENS.secVN(), M.sueli);
+  ok(p1.status === 403 && /nível de cima/.test(String(p1.body.mensagem)) && !p1.body.senhaProvisoria
+    && (await entrar(M.sueli, "Senha nova da Sueli 2027")).body.sucesso === true,
+  "a secretaria do MESMO nível (Vila Nova) não gera a provisória da tesoureira: 403, e a senha dela continua", resumo(p1));
+  const p2 = await gerarProv(TOKENS.secArea(), M.sueli);
+  ok(p2.status === 200 && typeof p2.body.senhaProvisoria === "string", "a secretaria da área (o nível de cima) gera", resumo(p2));
+  // o cargo que SOBE (a secretária da área, que o pastor põe): zera de novo
+  r = await POR("pastor", pedido(K.secArea, 1, "AREA", area, M.sueli));
+  const linkSueli = await linksDe(M.sueli);
+  ok(r.status === 201 && /link/.test(String(r.body.acessoDeAntes)) && linkSueli.length === 2 && linkSueli[1].Motivo === "CARGO_SUBIU",
+    "o cargo que sobe (secretária da área): o acesso de antes cai de novo e o link sai com o motivo CARGO_SUBIU", resumo(r));
+  const p3 = await gerarProv(TOKENS.secArea(), M.sueli);
+  ok(p3.status === 403 && /nível de cima/.test(String(p3.body.mensagem)), "com o cargo da área, nem a secretaria da área gera a provisória dela (só a Geral)", resumo(p3));
+  void mSueli;
+
+  console.log("== o cargo da Geral não zera nada (o acesso dele segue pela tela de Permissões) ==");
+  await senhas.gravarSenha(pool, M.jonas, "Senha do Jonas de antes 1");
+  r = await POR("geral", pedido(K.tesGeral, 1, "GLOBAL", null, M.jonas));
+  ok(r.status === 201 && r.body.acessoDeAntes === undefined && emailsDe(EMAIL.jonas).length === 0 && (await linksDe(M.jonas)).length === 0,
+    "a Geral põe o Tesoureiro Geral: nenhum link, nada zerado", resumo(r));
+  const eJonas = await entrar(M.jonas, "Senha do Jonas de antes 1");
+  ok(eJonas.body.sucesso === true && doCargo(sessao(eJonas.body.token) || {}).length === 0, "a senha dele continua e o cargo da Geral não vira concessão por aqui",
+    resumo(eJonas));
+
+  console.log("== os 90 dias de membro ==");
+  r = await POR("local", pedido(K.sec, 2, "CONGREGACAO", vn, M.nina));
+  const mNina = r.body.mandatoId;
+  const cNina = await senhaPeloLink(EMAIL.nina, "Senha nova da Nina 2027");
+  await q("UPDATE MembroReferencia SET DataAdmissao = DATEADD(DAY, -30, CAST(@h AS date)) WHERE MembroId = @m", { h: hoje, m: M.nina });   // a admissão corrigida
+  const aNina = await ACEITAR(cNina.body.token, await termoDe(mNina), "Senha nova da Nina 2027");
+  const aPartir = await escalar("SELECT CONVERT(char(10), DATEADD(DAY, 60, CAST(@h AS date)), 23)", { h: hoje });
+  const fimDoAno = `${hoje.slice(0, 4)}-12-31`;
+  ok(aNina.status === 200 && !aNina.body.entrada && (aPartir > fimDoAno ? aNina.body.acesso === null
+    : (aNina.body.acesso && aNina.body.acesso.vale === false && aNina.body.acesso.aPartirDe === aPartir)),
+  "a admissão corrigida para 30 dias atrás: o aceite fica, o acesso espera os 90 dias (e nenhuma sessão nova)", resumo(aNina));
+  ok(doCargo(sessao((await entrar(M.nina, "Senha nova da Nina 2027")).body.token)).length === 0, "e a entrada também não traz o acesso do cargo");
+
+  console.log("== o mandato encerrado (a vacância) ou vencido: nada ==");
+  await q("UPDATE EstruturaMandatos SET EncerradoEm = @h, Motivo = N'TROCA' WHERE MandatoId = @m", { h: hoje, m: mAbel });
+  const eAbel3 = await entrar(M.abel, "Senha nova do Abel 2027");
+  ok(eAbel3.body.sucesso === true && doCargo(sessao(eAbel3.body.token)).length === 0, "o mandato encerrado: a entrada é a do membro", resumo(eAbel3));
+  // o mandato da área passa para o ano passado (vencido)
+  await q(`UPDATE EstruturaMandatos SET Inicio = DATEFROMPARTS(YEAR(@h) - 1, 1, 1), Fim = DATEFROMPARTS(YEAR(@h) - 1, 12, 31) WHERE MandatoId = @m`, { h: hoje, m: mDebora2 });
+  const sDebora2 = sessao((await entrar(M.debora, "Senha da Debora na area 2027")).body.token);
+  ok(doCargo(sDebora2).length === 1 && !L.auth.visaoDaPermissao(sDebora2, "financeiro"), "o mandato vencido (o da área): só fica o de Vila Nova");
+  await q("UPDATE MembroReferencia SET Status = N'INATIVO' WHERE MembroId = @m", { m: M.debora });
+  const eInativa = await entrar(M.debora, "Senha da Debora na area 2027");
+  ok(!eInativa.body.token || doCargo(sessao(eInativa.body.token)).length === 0, "quem saiu do rol não entra com o acesso do cargo", resumo(eInativa));
+}
+
+principal().then(() => L.fim("e2e-430 (a Estrutura: o acesso pelo cargo)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

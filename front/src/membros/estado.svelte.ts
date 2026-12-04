@@ -1,6 +1,6 @@
 // O estado do módulo Membros que várias telas dividem: em que tela a pessoa está (com o "voltar"), os contadores do menu e das pílulas,
 // e os catálogos lidos uma vez (departamentos e congregações).
-import { pedir, qs } from "../comum/api";
+import { pedir, qs, type Resultado } from "../comum/api";
 import { ponte } from "../comum/ponte";
 import type { Congregacao, Departamento, PaginaPreCadastros, PaginaTransferencias, ResumoPainel, Sugestao } from "./tipos";
 
@@ -129,6 +129,18 @@ export function congregacoesDestino(): Promise<readonly Congregacao[]> {
   });
   return congsPromessa;
 }
+let congsCadastroPromessa: Promise<Resultado<readonly Congregacao[]>> | null = null;
+/**
+ * as congregações onde quem está logado cadastra gente (#113): as ativas do escopo dele, com ou sem ninguém no rol (antes vinham do resumo do painel, que só
+ * conta quem já está no rol, e a congregação vazia não recebia a primeira pessoa). Lidas uma vez por entrada no módulo; a falha não fica guardada.
+ */
+export function congregacoesDoCadastro(): Promise<Resultado<readonly Congregacao[]>> {
+  congsCadastroPromessa ??= pedir<{ congregacoes?: Congregacao[] }>("/pessoas" + qs({ lista: "congregacoes" })).then((r): Resultado<readonly Congregacao[]> => {
+    if (!r.ok) { congsCadastroPromessa = null; return r; }
+    return { ok: true, dados: r.dados.congregacoes ?? [], status: r.status };
+  });
+  return congsCadastroPromessa;
+}
 
 // ---- o resumo do painel: guardado para o escopo do menu e para a lista saber se há várias congregações ----
 export const escopo = $state<{ resumo: ResumoPainel | null }>({ resumo: null });
@@ -167,6 +179,7 @@ export function zerarModulo(): void {
   nav.pilha = [];
   depsPromessa = null;
   congsPromessa = null;
+  congsCadastroPromessa = null;
   escopo.resumo = null;
   contadores.lidos = false;
   falhasCatalogo.departamentos = "";

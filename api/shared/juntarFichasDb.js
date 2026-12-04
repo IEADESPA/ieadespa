@@ -18,6 +18,7 @@ const crypto = require("crypto");
 const { sql } = require("./db");
 const auth = require("./auth");
 const R = require("./juntarFichas");
+const cargoRecebido = require("./cargoRecebido");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { noEscopoDaPessoa, ehGeral, condicaoSqlEscopoPessoa } = require("./escopoRotas");
 const { mascararCpf } = require("./fichaMembro");
@@ -96,7 +97,8 @@ async function lerFicha(rq, id) {
              OR EXISTS (SELECT 1 FROM MedidasCautelares x WHERE x.MembroId = m.MembroId) OR EXISTS (SELECT 1 FROM IncidenteEnvolvidos x WHERE x.MembroId = m.MembroId)
            THEN 1 ELSE 0 END AS TemReservado,
       CASE WHEN EXISTS (SELECT 1 FROM TransferenciasCongregacao x WHERE x.MembroId = m.MembroId AND x.Situacao = N'PENDENTE') THEN 1 ELSE 0 END AS TransferenciaPendente,
-      CASE WHEN EXISTS (SELECT 1 FROM SolicitacoesEdicaoPessoa x WHERE x.MembroId = m.MembroId AND x.Status = N'PENDENTE') THEN 1 ELSE 0 END AS SugestaoPendente
+      CASE WHEN EXISTS (SELECT 1 FROM SolicitacoesEdicaoPessoa x WHERE x.MembroId = m.MembroId AND x.Status = N'PENDENTE') THEN 1 ELSE 0 END AS SugestaoPendente,
+      CASE WHEN EXISTS (SELECT 1 FROM Lideranca x WHERE x.MembroId = m.MembroId) THEN 1 ELSE 0 END AS TemCargo
     FROM MembroReferencia m
     LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
     LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
@@ -190,14 +192,19 @@ async function avaliar(rq, usuario, idA, idB) {
   const nomes = await nomesDosCampos(rq, [fica, sai]);
   const campos = [];
   let iguais = 0;
+  // o e-mail de quem tem cargo (04/12/2026): com o cargo numa ficha só, o e-mail é o dela, travado (shared/juntarFichas.js)
+  const ladoDoCargo = R.ladoDoEmailDoCargo(fica.TemCargo, sai.TemCargo);
   for (const chave of Object.keys(R.CAMPOS)) {
     if (R.iguais(chave, fica, sai)) { iguais++; continue; }
     const p = R.podeEscolher(chave, { papel, ehProprio, valorFica: R.valorDoCampo(chave, fica), emProcessoDeCargo, temExclusao });
+    const tela = { campo: chave, rotulo: R.CAMPOS[chave].rotulo, grupo: R.CAMPOS[chave].grupo,
+      fica: R.valorParaTela(chave, fica, { podeDisciplina, nomes }), sai: R.valorParaTela(chave, sai, { podeDisciplina, nomes }) };
+    if (chave === "email" && ladoDoCargo) {
+      campos.push({ ...tela, sugerido: ladoDoCargo, pode: false, forcado: ladoDoCargo, motivo: R.MOTIVO_EMAIL_DO_CARGO });
+      continue;
+    }
     // o CPF: os dois preenchidos e diferentes = um deles está errado; quem escolhe é a Geral (o vazio, qualquer secretaria preenche — a regra do passo 5)
-    campos.push({ campo: chave, rotulo: R.CAMPOS[chave].rotulo, grupo: R.CAMPOS[chave].grupo,
-      fica: R.valorParaTela(chave, fica, { podeDisciplina, nomes }), sai: R.valorParaTela(chave, sai, { podeDisciplina, nomes }),
-      sugerido: R.valorDoCampo(chave, fica) === null && R.valorDoCampo(chave, sai) !== null ? "SAI" : "FICA",
-      pode: p.pode, motivo: p.motivo });
+    campos.push({ ...tela, sugerido: R.valorDoCampo(chave, fica) === null && R.valorDoCampo(chave, sai) !== null ? "SAI" : "FICA", pode: p.pode, motivo: p.motivo });
   }
 
   // as tabelas
@@ -330,12 +337,13 @@ async function juntarUmaVez(pool, usuario, corpo) {
     const fica = av.fica.MembroId, sai = av.sai.MembroId;
     const lidas = R.lerEscolhas(c.escolhas, { fica, sai });
     if (!lidas.ok) { await t.rollback(); return { sucesso: false, status: 400, mensagem: lidas.mensagem }; }
-    // só valem as escolhas dos campos DIFERENTES que quem junta PODE escolher; escolher o travado é recusado (não passa calado)
+    // só valem as escolhas dos campos DIFERENTES que quem junta PODE escolher; escolher o travado é recusado (não passa calado); o e-mail de quem tem cargo
+    // vale mesmo sem escolha (shared/juntarFichas.js, ladoDoCampo)
     const escolhas = {};
     for (const campo of av.campos) {
-      const lado = lidas.escolhas[campo.campo] || "FICA";
-      if (lado === "SAI" && !campo.pode) { await t.rollback(); return { sucesso: false, status: 403, mensagem: campo.motivo || "Você não pode escolher este campo." }; }
-      escolhas[campo.campo] = lado;
+      const r = R.ladoDoCampo(campo, lidas.escolhas[campo.campo]);
+      if (r.erro) { await t.rollback(); return { sucesso: false, status: 403, mensagem: r.erro }; }
+      escolhas[campo.campo] = r.lado;
     }
     const mapa = av.mapa;
     const fichaSai = (await rq().input("s", sql.Int, sai).query(`SELECT (SELECT * FROM MembroReferencia WHERE MembroId = @s FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER) AS j`)).recordset[0].j;
@@ -390,16 +398,13 @@ async function juntarUmaVez(pool, usuario, corpo) {
     for (const tab of R.APAGAR_DA_QUE_SAI) {
       if (mapa.colunas.some((x) => x.t === tab && x.c === "MembroId")) await p().query(`DELETE FROM dbo.${q(tab)} WHERE MembroId = @s`);
     }
-    // Só a ficha que SAI tem cargo (decisão do responsável de 03/12/2026, na reconferência do login): o cargo passa para a que fica, mas a senha dela não é a
-    // de quem tem o cargo (a senha é presa à matrícula e não muda de ficha). A senha e o PIN da que fica também são apagados e as sessões dela caem (o aparelho
-    // lembrado junto): a pessoa cria a senha de novo pelo "Esqueci a senha" ou pela provisória do nível de cima. (Com cargo nas duas, a junção nem chega aqui:
-    // o conflito de Lideranca a bloqueia, shared/juntarFichas.js. Com cargo só na que fica, a senha dela é a de quem tem o cargo e continua.)
-    const cargos = (await p().query(`SELECT (SELECT COUNT(*) FROM Lideranca WHERE MembroId = @s) AS Sai, (SELECT COUNT(*) FROM Lideranca WHERE MembroId = @f) AS Fica`)).recordset[0];
-    const acessoDaQueFicaZerado = Number(cargos.Sai) > 0 && Number(cargos.Fica) === 0;
+    // Só a ficha que SAI tem cargo: o cargo CHEGA à ficha que fica (decisões do responsável de 03/12 e do Presidente de 04/12/2026). A senha é presa à matrícula
+    // e não muda de ficha; o acesso de antes da que fica deixa de valer como no cargo que chega pela tela de Permissões (shared/cargoRecebido.js): as sessões
+    // dela caem aqui (o aparelho lembrado junto) e as credenciais são zeradas DEPOIS do movimento (a senha velha do cargo e os códigos pendentes vêm com a
+    // ficha que sai); depois da gravação, a rota manda o link para o e-mail que ficou (o da ficha que tinha o cargo). (Com cargo nas duas, a junção nem chega
+    // aqui: o conflito de Lideranca a bloqueia, shared/juntarFichas.js. Com cargo só na que fica, a senha dela é a de quem tem o cargo e continua.)
+    const acessoDaQueFicaZerado = !!av.sai.TemCargo && !av.fica.TemCargo;
     if (acessoDaQueFicaZerado) {
-      for (const tab of R.APAGAR_DA_QUE_SAI) {
-        if (mapa.colunas.some((x) => x.t === tab && x.c === "MembroId")) await p().query(`DELETE FROM dbo.${q(tab)} WHERE MembroId = @f`);
-      }
       const sf = await p().query(`UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME() OUTPUT INSERTED.SessaoId WHERE MembroId = @f AND Encerrada = 0`);
       sids = sids.concat(sf.recordset.map((l) => l.SessaoId));
     }
@@ -421,6 +426,8 @@ async function juntarUmaVez(pool, usuario, corpo) {
       // a chave já com a coluna trocada (quando a coluna da pessoa faz parte da chave primária)
       movimentos.push({ t: tab, c: col, k: chaves.map((l) => { const o = {}; for (const x of tb.pk) o[x] = x === col ? fica : l[x]; return o; }) });
     }
+    // o cargo chegou: zera o acesso de antes da que fica, já com o que veio da que sai (a senha velha do cargo, os códigos do "Esqueci a senha" pendentes)
+    if (acessoDaQueFicaZerado) await cargoRecebido.zerarCredenciais({ request: rq }, fica);
 
     // ---- 4) a ficha que fica recebe o que foi escolhido da que sai
     const colsSai = Object.entries(escolhas).filter(([, lado]) => lado === "SAI").flatMap(([campo]) => R.CAMPOS[campo].colunas);
@@ -474,8 +481,10 @@ async function juntarUmaVez(pool, usuario, corpo) {
       dadosDepois: { fica, sai, escopo, resumo, ...(acessoDaQueFicaZerado ? { senhaDaQueFicaApagada: true } : {}) } });
     await t.commit();
     auth.marcarRevogadas(sids);
-    const aviso = acessoDaQueFicaZerado ? ` O cargo veio da ${sai}: a senha da ${fica} foi apagada, e a pessoa cria uma nova pelo "Esqueci a senha" (ou pela senha provisória do nível de cima).` : "";
-    return { sucesso: true, status: 200, mensagem: `Fichas juntadas: a ${sai} deixou de existir e o histórico das duas está na ${fica}.${aviso}`, juncaoId, fica, sai };
+    // o cargo chegou: a rota (FichasRepetidas) manda o link, diz o que aconteceu com ele e tira `cargoChegou` da resposta
+    const aviso = acessoDaQueFicaZerado ? ` O cargo veio da ${sai} e passou para a ${fica}.` : "";
+    return { sucesso: true, status: 200, mensagem: `Fichas juntadas: a ${sai} deixou de existir e o histórico das duas está na ${fica}.${aviso}`, juncaoId, fica, sai,
+      ...(acessoDaQueFicaZerado ? { cargoChegou: { membroId: fica, origem: "JUNCAO", sessoesEncerradas: sids.length } } : {}) };
   } catch (e) {
     try { await t.rollback(); } catch (_) { /* já desfeita */ }
     throw e;

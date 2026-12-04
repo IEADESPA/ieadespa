@@ -69,7 +69,8 @@ function textoDoEmail(nome, membroId, url) {
 
 // Depois que o cargo chegou e o acesso de antes foi zerado: o link (se houver e-mail), a trilha e, na Geral, o aviso. Nunca lança (o cargo já foi dado e o
 // acesso já foi zerado: a pessoa ainda pode usar o "Esqueci a senha" ou a provisória do nível de cima). `origem`: PRIMEIRO_CARGO | CARGO_SUBIU | JUNCAO;
-// `por` = { membroId, nome } de quem fez o ato; `base` = o endereço do aplicativo (linkCriarSenha.baseDoLink). Devolve { situacao, mensagem }.
+// `por` = { membroId, nome } de quem fez o ato; `base` = o endereço do aplicativo (linkCriarSenha.baseDoLink); `avisar: false` quando quem chama já manda o
+// aviso da Geral (a junção). Devolve { situacao, mensagem, naGeral } (`naGeral`: o que aconteceu com o link, para o aviso de quem chama).
 async function depoisDoCargo(pool, { membroId, origem, por = {}, base, cargoDaGeral = false, sessoesEncerradas, avisar = true, log }) {
   const registrar = (log && log.error) ? log.error.bind(log) : console.error;
   let situacao = "SEM_EMAIL";
@@ -98,7 +99,7 @@ async function depoisDoCargo(pool, { membroId, origem, por = {}, base, cargoDaGe
       mensagem: `${por.nome || "A Secretaria Geral"} (matrícula ${por.membroId}) ${ATO[origem] || "deu um cargo da Geral a"} ${nome || "uma pessoa"} (matrícula ${membroId}) `
         + `(${agora()}). A senha e os aparelhos de antes deixaram de valer; ${NA_GERAL[situacao]}. Se não foi combinado, procure a Secretaria Geral.` });
   }
-  return { situacao, mensagem: MENSAGENS[situacao] };
+  return { situacao, mensagem: MENSAGENS[situacao], naGeral: NA_GERAL[situacao] };
 }
 
 module.exports = { ACAO_TRILHA, REGRA_AVISO_GERAL, MENSAGENS, zerarCredenciais, zerarAcessoDeAntes, depoisDoCargo };

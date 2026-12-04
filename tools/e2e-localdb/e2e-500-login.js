@@ -41,7 +41,7 @@ const ID = {
   presidente: BASE_ID + 36, muitas: BASE_ID + 37, delegado: BASE_ID + 38, juntaA: BASE_ID + 39, juntaB: BASE_ID + 40,
   antigaSemCargo: BASE_ID + 41, tesNova: BASE_ID + 42, m5Fica: BASE_ID + 43, m5Sai: BASE_ID + 44, vice: BASE_ID + 45, tesContato: BASE_ID + 46,
   preX: BASE_ID + 47, preY: BASE_ID + 48, preG: BASE_ID + 49, preE: BASE_ID + 50, sobe: BASE_ID + 51, nb3Antiga: BASE_ID + 52, nb3Tes: BASE_ID + 53,
-  linkA: BASE_ID + 54, linkSem: BASE_ID + 55, linkB: BASE_ID + 56
+  linkA: BASE_ID + 54, linkSem: BASE_ID + 55, linkB: BASE_ID + 56, linkC: BASE_ID + 57
 };
 const NOME_SEDE = "Sede Login E2E500";
 const NOME_OUTRA = "Outra Login E2E500";
@@ -79,7 +79,8 @@ async function principal() {
   ok(Number(await escalar("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.SessoesAtivas') AND name IN (N'AparelhoHash', N'AparelhoAnteriorHash', N'AparelhoAnteriorAte', N'LembrarAte', N'LembradoComChave')")) === 5
     && Number(await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = N'SenhasPessoa'")) === 1
     && Number(await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'SENHA_PROVISORIA_NA_GERAL'")) === 1
-    && Number(await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'ACESSO_DE_CARGO_DA_GERAL'")) === 1, "as migrações 500 a 504 estão na base (aplicadas duas vezes pelo preparar-500)");
+    && Number(await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'ACESSO_DE_CARGO_DA_GERAL'")) === 1
+    && Number(await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = N'LinksCriarSenha'")) === 1, "as migrações 500 a 505 estão na base (aplicadas duas vezes pelo preparar-500)");
   const area = (await q("INSERT INTO Areas (Nome) VALUES (N'Área Login E2E500'); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id"))[0].id;
   const sede = (await q("INSERT INTO Congregacoes (Nome, AreaId) VALUES (@n, @a); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { n: NOME_SEDE, a: area }))[0].id;
   const outra = (await q("INSERT INTO Congregacoes (Nome, AreaId) VALUES (@n, @a); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { n: NOME_OUTRA, a: area }))[0].id;
@@ -587,7 +588,7 @@ async function principal() {
     "juntar a ficha de quem tem cargo da congregação: a secretaria da mesma congregação não junta (403, as duas continuam)", resumo(jL13));
   const jA13 = await juntar13(secArea(), ID.antigaSemCargo, ID.tesNova);
   const cargoFicou13 = Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId = @m", { m: ID.antigaSemCargo }));
-  ok(jA13.status === 200 && jA13.body.sucesso === true && cargoFicou13 === 1 && /Esqueci a senha/.test(jA13.body.mensagem),
+  ok(jA13.status === 200 && jA13.body.sucesso === true && cargoFicou13 === 1 && /deixaram de valer/.test(jA13.body.mensagem),
     "a secretaria da área junta: o cargo passa para a ficha que fica (a mais antiga), e a resposta diz como criar a senha", resumo(jA13));
   ok(!(await senhaLinha(ID.antigaSemCargo)) && (await sessaoLinha(sidA13)).Encerrada === 1 && (await renovar(cookieDe(sessA13))).status === 401
     && (await entrar(ID.antigaSemCargo, SENHA.nova)).body.sucesso === false,
@@ -681,12 +682,118 @@ async function principal() {
   const planta14f = await campo13(secLocal(), ID.nb3Antiga, "email", "secretaria.nb3.e2e500@exemplo.org");
   const cmp14f = await FJ(secArea(), "comparar", { query: { a: ID.nb3Antiga, b: ID.nb3Tes } });
   const email14f = ((cmp14f.body && cmp14f.body.campos) || []).find((c) => c.campo === "email");
+  const jFica14f = await FJ(secArea(), "juntar", { metodo: "POST", corpo: { a: ID.nb3Antiga, b: ID.nb3Tes, escolhas: { email: "FICA" }, versao: cmp14f.body && cmp14f.body.versao } });
+  ok(jFica14f.status === 403 && /cargo/.test(String(jFica14f.body.mensagem)) && Number(await duas(ID.nb3Antiga, ID.nb3Tes)) === 2,
+    "NB3: escolher de propósito o e-mail da ficha sem o cargo é recusado (403) e nada muda", resumo(jFica14f));
   const j14f = await FJ(secArea(), "juntar", { metodo: "POST", corpo: { a: ID.nb3Antiga, b: ID.nb3Tes, escolhas: {}, versao: cmp14f.body && cmp14f.body.versao } });
   const ficou14f = await L.um("SELECT Email FROM MembroReferencia WHERE MembroId = @m", { m: ID.nb3Antiga });
   ok(planta14f.body.sucesso === true && j14f.status === 200 && ficou14f && ficou14f.Email === "tes.nb3.e2e500@exemplo.org",
     "NB3: na junção, fica o e-mail da ficha que tem o cargo, não o que a secretaria local pôs na outra (mesmo sem escolher nada)", `${resumo(j14f)} email=${ficou14f && ficou14f.Email}`);
   ok(email14f && email14f.pode === false && email14f.sugerido === "SAI" && /cargo/.test(String(email14f.motivo)),
     "NB3: a comparação mostra o e-mail travado do lado da ficha que tem o cargo", JSON.stringify(email14f));
+
+  const emailsDe = (endereco) => EMAILS.filter((e) => e.email === endereco);
+  const segredoDe = (e) => { const m = /#criar-senha=([A-Za-z0-9_-]{43})/.exec(String(e && e.mensagem)); return m ? m[1] : null; };
+  const abrirLink = (link) => chamarRota("AuthLinkSenha/index.js", { metodo: "POST", corpo: { link }, headers: ip() });
+  const linksDe = (m) => q("SELECT LinkId, SegredoHash, Motivo, CriadoPor, DATEDIFF(MINUTE, CriadoEm, ExpiraEm) AS Minutos, UsadoEm, CanceladoEm FROM LinksCriarSenha WHERE MembroId = @m ORDER BY LinkId", { m });
+  const sha = (t) => require("crypto").createHash("sha256").update(String(t)).digest("hex");
+  const tirarCargo = (membroId) => chamarRota("GestaoLideranca/index.js", { metodo: "DELETE", token: L.GERAL(ID.geral, ["pessoas", "permissoes"]), binding: { membroId: String(membroId) } });
+
+  // a junção que trouxe o cargo (NB3): o link foi para o e-mail que ficou (o da ficha que tinha o cargo) e abre a ficha que ficou
+  const eJ14 = emailsDe("tes.nb3.e2e500@exemplo.org");
+  const aJ14 = eJ14.length ? await abrirLink(segredoDe(eJ14[eJ14.length - 1])) : null;
+  ok(eJ14.length === 1 && emailsDe("secretaria.nb3.e2e500@exemplo.org").length === 0 && aJ14 && aJ14.status === 200 && aJ14.body.matricula === ID.nb3Antiga
+    && /deixaram de valer; o link/.test(j14f.body.mensagem) && !/@/.test(j14f.body.mensagem),
+  "a junção que trouxe o cargo: o link vai só para o e-mail que ficou e abre a ficha que ficou (a resposta não mostra o endereço)", `${eJ14.length} ${resumo(aJ14)}`);
+
+  // 14b. o link: o 1º cargo com e-mail na ficha
+  console.log("== 14b. o link de criar a senha ==");
+  await q("UPDATE MembroReferencia SET Email = @e WHERE MembroId = @m", { e: "link.a.e2e500@exemplo.org", m: ID.linkA });
+  await senhaPessoa.gravarSenha(pool, ID.linkA, SENHA.nova);
+  const sessL = await entrar(ID.linkA, SENHA.nova, { lembrar: true });
+  const dL = await darCargo(ID.linkA, pDir, "CONGREGACAO", sede);
+  const eL = emailsDe("link.a.e2e500@exemplo.org");
+  const segL = segredoDe(eL[0]);
+  const linhasL = await linksDe(ID.linkA);
+  ok(sessL.body.sucesso === true && dL.body.sucesso === true && /link para ela criar a senha foi para o e-mail da ficha/.test(dL.body.mensagem) && !/@/.test(dL.body.mensagem)
+    && eL.length === 1 && segL && /24 horas e uma vez só/.test(eL[0].mensagem),
+  "o 1º cargo com e-mail na ficha: o link vai para o e-mail (24 horas, uma vez só) e a resposta diz sem mostrar o endereço", `${resumo(dL)} emails=${eL.length}`);
+  ok(linhasL.length === 1 && linhasL[0].SegredoHash === sha(segL) && linhasL[0].Motivo === "PRIMEIRO_CARGO" && linhasL[0].CriadoPor === ID.geral
+    && linhasL[0].Minutos === 1440 && linhasL[0].UsadoEm === null && Number(await escalar("SELECT COUNT(*) FROM LinksCriarSenha WHERE SegredoHash = @s", { s: segL })) === 0,
+  "no banco, só o hash do segredo (o segredo não fica), 24 horas, quem deu o cargo", JSON.stringify(linhasL.map((l) => ({ ...l, SegredoHash: "…" }))));
+  ok((await entrar(ID.linkA, SENHA.nova)).body.sucesso === false && (await renovar(cookieDe(sessL))).status === 401,
+    "a senha e o aparelho lembrado de antes do cargo deixaram de valer");
+  const tL = await trilha(ID.linkA, "CARGO_RECEBIDO_ACESSO_NOVO");
+  ok(tL.length === 1 && /PRIMEIRO_CARGO/.test(tL[0].DadosDepois) && /ENVIADO/.test(tL[0].DadosDepois) && !/@/.test(tL[0].DadosDepois) && tL[0].UsuarioId === ID.geral,
+    "a trilha registra o cargo que chegou e o link (sem o e-mail nem o segredo)", JSON.stringify(tL));
+
+  const aL = await abrirLink(segL);
+  ok(aL.status === 200 && aL.body.criarSenha === "LINK" && aL.body.bilhete && !aL.body.token && aL.body.matricula === ID.linkA && /no-store/.test(String((aL.headers || {})["Cache-Control"]))
+    && (await linksDe(ID.linkA))[0].UsadoEm === null,
+  "abrir o link dá só o \"crie a sua senha\" (sem sessão) e não gasta o link (o leitor de e-mail que confere o link não o gasta)", resumo(aL));
+  const cL = await criarSenha(aL.body.bilhete, "Senha criada pelo link 41");
+  ok(cL.status === 200 && cL.body.sucesso === true && cL.body.token && (await linksDe(ID.linkA))[0].UsadoEm !== null
+    && (await entrar(ID.linkA, "Senha criada pelo link 41")).body.sucesso === true,
+  "criar a senha pelo link: entra, e o link fica gasto", resumo(cL));
+  const aL2 = await abrirLink(segL);
+  const cL2 = await criarSenha(aL.body.bilhete, "Outra senha pelo mesmo link 42");
+  ok(aL2.status === 401 && cL2.status === 401 && (await entrar(ID.linkA, "Outra senha pelo mesmo link 42")).body.sucesso === false,
+    "o mesmo link (e o mesmo bilhete) não serve de novo", `${resumo(aL2)} | ${resumo(cL2)}`);
+
+  // o cargo que muda sem subir (outra congregação) não mexe no acesso nem manda link
+  const dLat = await darCargo(ID.linkA, pDir, "CONGREGACAO", outra);
+  ok(dLat.body.sucesso === true && !/link/.test(dLat.body.mensagem) && emailsDe("link.a.e2e500@exemplo.org").length === 1
+    && (await entrar(ID.linkA, "Senha criada pelo link 41")).body.sucesso === true,
+  "o cargo que vai para outra congregação do mesmo nível não zera a senha nem manda link", resumo(dLat));
+
+  // o link novo derruba o de antes; tirar o cargo derruba o pendente; o vencido não vale
+  await q("UPDATE MembroReferencia SET Email = @e WHERE MembroId = @m", { e: "link.b.e2e500@exemplo.org", m: ID.linkB });
+  await darCargo(ID.linkB, pDir, "CONGREGACAO", sede);
+  const antesB = (await avisosCargo()).length;
+  const dB2 = await darCargo(ID.linkB, pGeral, "GLOBAL", null);              // sobe para a Geral: sai outro link
+  const eB = emailsDe("link.b.e2e500@exemplo.org");
+  const [segB1, segB2] = [segredoDe(eB[0]), segredoDe(eB[1])];
+  const aB1 = await abrirLink(segB1), aB2 = await abrirLink(segB2);
+  const novosB = (await avisosCargo()).slice(antesB);
+  ok(dB2.body.sucesso === true && eB.length === 2 && aB1.status === 401 && aB2.status === 200 && aB2.body.criarSenha === "LINK"
+    && novosB.length === 1 && /link para criar a senha foi para o e-mail/.test(novosB[0].Mensagem) && !/@/.test(novosB[0].Mensagem),
+  "o cargo que sobe para a Geral manda outro link e o de antes cai; o Presidente recebe o aviso (sem o e-mail)", `${resumo(aB1)} | ${resumo(aB2)} | ${JSON.stringify(novosB)}`);
+  const tB = await tirarCargo(ID.linkB);
+  const linhasB = await linksDe(ID.linkB);
+  ok(tB.body.sucesso === true && (await abrirLink(segB2)).status === 401 && linhasB.every((l) => l.CanceladoEm !== null && l.UsadoEm === null),
+    "tirar o cargo cancela o link pendente", JSON.stringify(linhasB.map((l) => ({ c: !!l.CanceladoEm, u: !!l.UsadoEm }))));
+  await darCargo(ID.linkB, pDir, "CONGREGACAO", sede);
+  const segB3 = segredoDe(emailsDe("link.b.e2e500@exemplo.org")[2]);
+  await q("UPDATE LinksCriarSenha SET CriadoEm = DATEADD(HOUR, -25, SYSUTCDATETIME()), ExpiraEm = DATEADD(MINUTE, -1, SYSUTCDATETIME()) WHERE SegredoHash = @h", { h: sha(segB3) });
+  const aB3 = await abrirLink(segB3);
+  ok(segB3 && aB3.status === 401, "o link vencido (mais de 24 horas) não vale", resumo(aB3));
+
+  // sem e-mail na ficha: nada de link; a provisória é da secretaria do nível de cima
+  const antesSem = EMAILS.length;
+  const dS = await darCargo(ID.linkSem, pDir, "CONGREGACAO", sede);
+  const pS1 = await gerarProv(secLocal(), ID.linkSem);
+  const pS2 = await gerarProv(secArea(), ID.linkSem);
+  ok(dS.body.sucesso === true && /não tem e-mail/.test(dS.body.mensagem) && /nível de cima/.test(dS.body.mensagem) && EMAILS.length === antesSem
+    && (await linksDe(ID.linkSem)).length === 0 && pS1.status === 403 && pS2.status === 200,
+  "sem e-mail na ficha: nada de link, e a provisória é da área (a secretaria da congregação recebe 403)", `${resumo(dS)} | ${pS1.status} ${pS2.status}`);
+
+  // o e-mail que não sai agora: a resposta diz o caminho (o "Esqueci a senha" ou a provisória do nível de cima)
+  await q("UPDATE MembroReferencia SET Email = @e WHERE MembroId = @m", { e: "link.c.e2e500@exemplo.org", m: ID.linkC });
+  correio.fora = true;
+  const dC = await darCargo(ID.linkC, pDir, "CONGREGACAO", sede);
+  correio.fora = false;
+  const tC = await trilha(ID.linkC, "CARGO_RECEBIDO_ACESSO_NOVO");
+  ok(dC.body.sucesso === true && /não saiu agora/.test(dC.body.mensagem) && /NAO_SAIU/.test((tC[0] || {}).DadosDepois || ""),
+    "o e-mail que não sai: o cargo fica, a resposta diz o que fazer e a trilha registra", resumo(dC));
+
+  // lixo e injeção na rota anônima do link: a MESMA resposta, sem 500, sem nada no banco
+  const base14 = await abrirLink(segL);
+  const lixos = ["x", "' OR 1=1 --", "A".repeat(43), "A".repeat(44), `${segB2.slice(0, 42)}'`, null, 43, ["a"], { $ne: null }];
+  const respostas = [];
+  for (const l of lixos) respostas.push(await abrirLink(l));
+  respostas.push(await chamarRota("AuthLinkSenha/index.js", { metodo: "POST", corpo: "lixo", headers: ip() }));
+  ok(respostas.every((r) => iguais(r, base14)) && base14.status === 401,
+    "lixo, injeção, o link gasto, o cancelado e o que não existe: a mesma resposta 401 (sem dizer qual é qual)", respostas.map((r) => r.status).join(","));
 }
 
 principal().then(() => fim("e2e-500 (o login novo)")).catch((e) => { console.error("ERRO NO ROTEIRO:", e); ok(false, "o roteiro chegou ao fim sem erro", String(e && e.stack)); fim("e2e-500 (o login novo)"); });

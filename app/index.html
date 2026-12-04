@@ -922,10 +922,11 @@
         <!-- SUB-ABA: CARTAS DE TRÂNSITO -->
         <div id="subMeupainelCartas" class="sub-aba-secretaria" style="display:none;">
           <h3>📨 Cartas de Trânsito</h3>
-          <p class="subtitle">Solicite você mesmo (somente pela sua matrícula). <strong>Carta de Recomendação</strong> e <strong>Atestado de Trânsito Supletivo</strong> (Reg. Art. 131 §1º e §2º, III) saem emitidos na hora — validade de 30 dias, um por vez. A <strong>Carta de Mudança</strong> desliga você do rol e, após 30 dias, seus dados pessoais são minimizados (Reg. Art. 132 §2º).</p>
+          <p class="subtitle">Solicite você mesmo (somente pela sua matrícula). <strong>Carta de Recomendação</strong> e <strong>Atestado de Trânsito Supletivo</strong> (Reg. Art. 131 §1º e §2º, III) saem emitidos na hora — validade de 30 dias, um por vez.</p>
+          <!-- #118 (04/12/2026): a carta de mudança antiga ficava "confirmada" sem chegar a ninguém; a nova é a saída do rol da #78, que ainda não está no ar -->
+          <p class="subtitle">A <strong>carta de mudança</strong> ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.</p>
           <div class="barra-lista">
             <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["RECOMENDACAO"]'>✉️ Carta de Recomendação</button>
-            <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["MUDANCA"]'>📤 Carta de Mudança</button>
             <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["ATESTADO_SUPLETIVO"]'>📄 Atestado de Trânsito Supletivo</button>
           </div>
           <p id="resultadoSolicitacaoCarta" class="subtitle"></p>

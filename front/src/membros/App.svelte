@@ -105,7 +105,8 @@
       {:else if nav.rota.tela === "desligamentos"}
         <div class="pilha">
           {#if !tela.celular}<Cabecalho titulo="Desligamentos" sub="Quem sai do rol: a pedido, por falecimento ou pelo processo da Igreja" />{/if}
-          <EmConstrucao titulo="Desligamentos" texto="Esta tela ainda vai ser desenhada e aprovada. Até lá, a saída do rol continua pelo caminho de hoje, com a secretaria." />
+          <!-- #118: a frase de hoje, até a saída do rol nova (#78) entrar; o caminho antigo saiu do menu -->
+          <EmConstrucao titulo="Desligamentos" texto="Ainda não dá para dar baixa pelo sistema de quem saiu do rol (a pedido, por falecimento ou pelo processo da Igreja). Esta tela já foi desenhada e aprovada e entra com a saída nova; até lá, a ficha continua no rol." />
         </div>
       {:else if nav.rota.tela === "carteirinhas"}{@const r = nav.rota}{#await telas.carteirinhas()}{@render esperando()}{:then m}<m.default congregacaoId={r.congregacaoId} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "editor"}{@const r = nav.rota}{#await telas.editor()}{@render esperando()}{:then m}<m.default modeloId={r.modeloId} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}

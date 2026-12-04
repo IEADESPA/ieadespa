@@ -172,6 +172,14 @@ describe("QR de verificação", () => {
     expect(svg).not.toMatch(/<image|base64/);
   });
 
+  test("o caminho do QR (a tela desenha o SVG sem HTML de fora): o lado com a margem e o mesmo caminho do SVG", () => {
+    const m = qr.gerarMatriz(url);
+    const { lado, caminho } = qr.caminhoDoQr(m);
+    expect(lado).toBe(m.size + 2 * qr.MARGEM_MODULOS);
+    expect(caminho).toMatch(/^(M\d+ \d+h\d+v1h-\d+z)+$/);
+    expect(qr.matrizParaSvg(m)).toContain(`<path d="${caminho}"`);
+  });
+
   test("as sequências escuras cobrem exatamente os módulos escuros da matriz", () => {
     const m = qr.gerarMatriz(url);
     let escuros = 0;

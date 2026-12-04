@@ -1,6 +1,5 @@
-// SolicitarCodigoAcessoMembro (vB.5 — Login simplificado pro membro comum)
-// Passo 1 do login sem senha do "Meu Painel": manda um código de 6 dígitos
-// pro e-mail já cadastrado da matrícula. Resposta sempre genérica (nunca
+// SolicitarCodigoAcessoMembro (vB.5) — o "ESQUECI A SENHA" (login novo, issue #120, 03/12/2026: o ÚNICO uso do e-mail no acesso).
+// Passo 1: manda um código de 6 dígitos pro e-mail já cadastrado da matrícula; o passo 2 (ConfirmarCodigoAcessoMembro) abre a criação da senha nova. Resposta sempre genérica (nunca
 // diz se a matrícula existe ou se tem e-mail) — matrícula é um número
 // sequencial adivinhável, então uma resposta diferente por caso vazaria
 // quem tem conta.
@@ -10,6 +9,8 @@ const { gerarCodigo, podeSolicitarCodigo, registrarCodigo } = require("../shared
 const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
 const auth = require("../shared/auth");
 const { criarLimitador, chaveDeOrigem } = require("../shared/limiteTaxa");
+const { lerQuemSaiuComCartaViva } = require("../shared/saidaRolDb");
+const { hojeBrasilia } = require("../shared/dataBrasilia");
 
 // fecho da v7.5 — além do teto por matrícula (shared/codigoAcesso.js), contenção por origem (por instância): a rota é anônima e manda e-mail.
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
@@ -29,9 +30,11 @@ module.exports = async function (context, req) {
     return;
   }
   const pool = await getPool();
-  const membro = (await pool.request().input("id", sql.Int, matricula).query(
+  const ativo = (await pool.request().input("id", sql.Int, matricula).query(
     `SELECT MembroId, Nome, Email FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`
   )).recordset[0];
+  // quem saiu do rol com a carta ainda viva também recebe o código: entra só para as cartas (D3, FASE 10 missão B). A resposta continua a mesma.
+  const membro = ativo || await lerQuemSaiuComCartaViva(pool, sql, matricula, hojeBrasilia());
 
   if (membro && membro.Email) {
     const cooldown = await podeSolicitarCodigo(pool, membro.MembroId);
@@ -40,8 +43,8 @@ module.exports = async function (context, req) {
       await registrarCodigo(pool, membro.MembroId, codigo);
       await enviarEmailNotificacao({
         email: membro.Email,
-        titulo: `Seu código de acesso: ${codigo}`,
-        mensagem: `Olá, ${membro.Nome}. Seu código de acesso ao Meu Painel é ${codigo} — vale por 10 minutos, não compartilhe com ninguém.`
+        titulo: `Seu código para criar a senha: ${codigo}`,
+        mensagem: `Olá, ${membro.Nome}. O seu código para criar uma senha nova no sistema da IEADESPA é ${codigo} — vale por 10 minutos, não compartilhe com ninguém. Se você não pediu, ignore este e-mail: a sua senha continua a mesma.`
       });
     }
     // Cooldown ativo não é erro pro usuário: ele já tem um código válido na

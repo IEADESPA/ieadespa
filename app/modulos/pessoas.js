@@ -500,10 +500,10 @@ function renderizarDadosPerfil(membroId) {
     </div>
     ${authPermissoes.includes("pessoas") ? `
     <div class="cartao-perfil" style="margin-top:12px;">
-      <h4 style="margin:0 0 8px; color: var(--cor-primaria);">Acesso ao Meu Painel (PIN)</h4>
-      <p class="subtitle">O membro entra com a matrícula e um PIN de 4 números que ele mesmo cria, confirmando o e-mail cadastrado. Para quem não tem e-mail (ou perdeu o acesso a ele), gere um PIN provisório e entregue pessoalmente.</p>
-      <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="gerarPinProvisorioAcao" data-args-click="${argsAttr(Number(membroId))}">🔐 Gerar PIN provisório</button>
-      <div id="resultadoPinProvisorio"></div>
+      <h4 style="margin:0 0 8px; color: var(--cor-primaria);">Acesso ao sistema (senha)</h4>
+      <p class="subtitle">Cada pessoa entra com a matrícula e a senha que ela mesma cria. Quem esqueceu usa "Esqueci a senha" na entrada (o código vai para o e-mail cadastrado). Para quem não tem e-mail, perdeu o acesso a ele ou ficou bloqueado, gere uma senha provisória e entregue pessoalmente: ela vale 7 dias e só serve para a pessoa criar a dela.</p>
+      <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="gerarSenhaProvisoriaAcao" data-args-click="${argsAttr(Number(membroId))}">🔐 Gerar senha provisória</button>
+      <div id="resultadoSenhaProvisoria"></div>
     </div>` : ""}`;
   carregarHistoricoSiteMembro(membroId);
 }
@@ -1049,21 +1049,10 @@ async function solicitarCarta(tipo) {
   const matricula = Number(authMatricula);
   const headers = { "Content-Type": "application/json" };
 
+  // FASE 10, saída do rol (02/12/2026): a carta de mudança sai na hora, na tela nova "Pedir a minha carta" (Minha vida; o servidor recusa a MUDANCA aqui)
   if (tipo === "MUDANCA") {
-    const ok = await confirmarAcao(
-      "⚠️ A Carta de Mudança desliga você do rol de membros da IEADESPA. Após 30 dias, seus dados pessoais serão minimizados (mantendo apenas matrícula, nome, data de admissão e batismo — Reg. Art. 132 §2º). Confirma a solicitação?",
-      "Confirmar desligamento"
-    );
-    if (!ok) return;
-    const manterAcessoSite = await confirmarAcao(
-      "Você quer manter acesso ao site institucional (Minha Conta, com seu e-mail atual) mesmo depois de desligado? Se sim, garantimos essa conta agora, antes da minimização apagar seu e-mail daqui. Se não, seus dados são só minimizados, como sempre.",
-      "Manter acesso ao site"
-    );
-    await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });
-    const res2 = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo, confirmar: true, manterAcessoSite }) });
-    const data2 = await res2.json();
-    msg.textContent = data2.mensagem;
-    carregarMinhasCartas();
+    if (typeof abrirPedidoDaCartaCasca === "function") abrirPedidoDaCartaCasca();
+    else msg.textContent = "A carta de mudança agora sai na hora, em “Pedir a minha carta”, na Minha vida.";
     return;
   }
 

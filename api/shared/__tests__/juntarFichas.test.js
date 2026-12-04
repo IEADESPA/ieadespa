@@ -111,6 +111,11 @@ describe("as outras tabelas", () => {
     expect(R.politicaDoConflito("Lideranca")).toBe("BLOQUEAR");
     expect(R.politicaDoConflito("TabelaNova")).toBe("BLOQUEAR");
   });
+  test("a senha da pessoa e o PIN (login novo) são presos à matrícula: os da ficha que sai são APAGADOS, nunca passam para a que fica (nem travam a junção)", () => {
+    expect(R.politicaDoConflito("SenhasPessoa")).toBe("DESCARTAR");
+    expect([...R.APAGAR_DA_QUE_SAI].sort()).toEqual(["MembroPins", "SenhasPessoa"]);
+    expect(R.rotuloDaTabela("SenhasPessoa")).toBe("senha de acesso");
+  });
   test("a prévia: só os nomes conhecidos; o resto (disciplina, proteção, cuidado pastoral) em \"outros registros\"", () => {
     const p = R.previaParaTela([{ t: "Presencas", n: 3 }, { t: "ProcessosDisciplinares", n: 1 }, { t: "NotasPastorais", n: 2 }, { t: "IncidenteEnvolvidos", n: 1 }, { t: "Dizimistas", n: 1 }]);
     expect(p).toEqual([{ rotulo: "presenças em reuniões", n: 3 }, { rotulo: "cadastro de dizimista", n: 1 }, { rotulo: "outros registros", n: 4 }]);

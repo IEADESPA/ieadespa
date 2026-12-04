@@ -8,6 +8,7 @@
 // geral; a turma da EBD, como a congregação.
 const { ordemDoCargo } = require("./nivelDoCargo");
 const { ROTULO_CARGO } = require("./escada");
+const { apresentacaoDaPessoa } = require("./saidaMembro");
 
 const DIA_BR = (col) => `CONVERT(varchar(10), DATEADD(HOUR, -3, ${col}), 120)`;
 const DIA = (col) => `CONVERT(varchar(10), ${col}, 120)`;
@@ -55,7 +56,16 @@ async function lerFontesDaCarta(executor, sql, membroId, dia) {
     `IF OBJECT_ID(N'dbo.TransferenciasCongregacao', N'U') IS NOT NULL
        SELECT TOP 1 co.Nome AS Origem FROM TransferenciasCongregacao t JOIN Congregacoes co ON co.CongregacaoId = t.CongregacaoOrigemId
        WHERE t.MembroId = @id AND t.Situacao = N'CONCLUIDA' ORDER BY t.DecididoEm
-     ELSE SELECT CAST(NULL AS NVARCHAR(200)) AS Origem WHERE 1 = 0`
+     ELSE SELECT CAST(NULL AS NVARCHAR(200)) AS Origem WHERE 1 = 0`,
+    // a apresentação (a chegada do congregado, decisão de 02/12): a tabela não tem a matrícula da criança; vale a do pai ou da mãe da pessoa (o vínculo
+    // PAI_FILHO, o mesmo de lerFamiliaDaSaida) com o mesmo nascimento. O nome se compara em JS, sem acento (saidaMembro.apresentacaoDaPessoa)
+    `IF OBJECT_ID(N'dbo.ApresentacoesCrianca', N'U') IS NOT NULL
+       SELECT a.NomeCrianca, ${DIA("a.DataApresentacao")} AS DataApresentacao, co.Nome AS Congregacao
+       FROM ApresentacoesCrianca a JOIN MembroReferencia m ON m.MembroId = @id AND m.DataNascimento = a.DataNascimento
+       LEFT JOIN Congregacoes co ON co.CongregacaoId = a.CongregacaoId
+       WHERE EXISTS (SELECT 1 FROM VinculosFamiliares v JOIN TiposVinculoFamiliar t ON t.TipoVinculoId = v.TipoVinculoId AND t.Codigo = N'PAI_FILHO'
+                     WHERE v.MembroParenteId = @id AND v.MembroId IN (a.MembroIdPai, a.MembroIdMae))
+     ELSE SELECT CAST(NULL AS NVARCHAR(200)) AS NomeCrianca, CAST(NULL AS varchar(10)) AS DataApresentacao, CAST(NULL AS NVARCHAR(200)) AS Congregacao WHERE 1 = 0`
   ];
   const r = await executor.request().input("id", sql.Int, membroId).query(lotes.join(";\n"));
   const rs = r.recordsets || [];
@@ -91,7 +101,8 @@ async function lerFontesDaCarta(executor, sql, membroId, dia) {
     localBatismo: (lido(1)[0] && lido(1)[0].Local) || null,
     espiritoSanto: espirito ? { data: espirito.DataMarco, aproximada: !!espirito.DataAproximada } : null,
     consagracoes, cargos, disciplina,
-    chegadaCongregacao: (origem && origem.Origem) || m.Congregacao || null
+    chegadaCongregacao: (origem && origem.Origem) || m.Congregacao || null,
+    apresentacao: apresentacaoDaPessoa(lido(10), m.Nome)
   };
 }
 
@@ -128,4 +139,58 @@ async function lerAssinaturasDaCarta(executor, sql, { congregacaoId, membroId, p
   };
 }
 
-module.exports = { lerFontesDaCarta, lerAssinaturasDaCarta };
+// A família da saída (fatia 1, 02/12/2026), num pedido só: os filhos que podem sair junto e o cônjuge adulto (só para o aviso "ela pede a carta dela no
+// celular dela": o cônjuge nunca sai junto). O filho é o MembroParenteId do vínculo PAI_FILHO em que a pessoa é o MembroId (o "Pai/Mãe de"), ATIVO, com
+// menos de 18 anos no dia (o nascimento depois do mesmo dia de 18 anos antes: a mesma conta de saidaMembro.idadeNoDia) e sem saída aberta (o filho que já
+// saiu com o outro pai não aparece). Sem a data de nascimento não há como saber se é menor: não aparece. `executor`: a transação da saída (ou o pool).
+async function lerFamiliaDaSaida(executor, sql, membroId, dia) {
+  const r = await executor.request().input("id", sql.Int, Number(membroId)).input("dia", sql.Date, dia)
+    .query(`SELECT f.MembroId, f.Nome, f.Sexo, ${DIA("f.DataNascimento")} AS DataNascimento, f.SituacaoMembro
+            FROM VinculosFamiliares v JOIN TiposVinculoFamiliar t ON t.TipoVinculoId = v.TipoVinculoId AND t.Codigo = N'PAI_FILHO'
+            JOIN MembroReferencia f ON f.MembroId = v.MembroParenteId
+            WHERE v.MembroId = @id AND f.Status = N'ATIVO' AND f.DataNascimento > DATEADD(YEAR, -18, @dia)
+              AND NOT EXISTS (SELECT 1 FROM SaidasDoRol s WHERE s.MembroId = f.MembroId AND s.VoltouEm IS NULL)
+            ORDER BY f.DataNascimento, f.MembroId;
+            SELECT TOP 1 c.Nome, c.Sexo
+            FROM VinculosFamiliares v JOIN TiposVinculoFamiliar t ON t.TipoVinculoId = v.TipoVinculoId AND t.Codigo = N'CONJUGE'
+            JOIN MembroReferencia c ON c.MembroId = CASE WHEN v.MembroId = @id THEN v.MembroParenteId ELSE v.MembroId END
+            WHERE (v.MembroId = @id OR v.MembroParenteId = @id) AND c.Status = N'ATIVO'
+              AND (c.DataNascimento IS NULL OR c.DataNascimento <= DATEADD(YEAR, -18, @dia))
+            ORDER BY v.VinculoId`);
+  const rs = r.recordsets || [];
+  const conjuge = (rs[1] || [])[0];
+  return {
+    filhos: (rs[0] || []).map((f) => ({ membroId: f.MembroId, nome: f.Nome, sexo: f.Sexo || null, nascimento: f.DataNascimento, situacaoMembro: f.SituacaoMembro })),
+    conjuge: conjuge ? { nome: conjuge.Nome, sexo: conjuge.Sexo || null } : null
+  };
+}
+
+// Quem saiu do rol com a carta e ainda pode entrar SÓ para baixá-la (D3; r29/r31: "até o 30º dia você ainda entra no aplicativo, só para baixar as cartas"):
+// a ficha DESLIGADA com a própria saída aberta (não voltou), a carta viva (o conteúdo ainda não apagado) e dentro dos 30 dias. { MembroId, Nome, Email } ou
+// null. A entrada por PIN e por código chamam isto só quando a ficha não está ATIVA (a consulta delas não muda); a sessão que nasce é restrita.
+async function lerQuemSaiuComCartaViva(executor, sql, membroId, hoje) {
+  const r = await executor.request().input("id", sql.Int, Number(membroId)).input("hoje", sql.Date, hoje)
+    .query(`SELECT m.MembroId, m.Nome, m.Email, m.DataNascimento FROM MembroReferencia m WHERE m.MembroId = @id AND m.Status = N'DESLIGADO'
+              AND EXISTS (SELECT 1 FROM SaidasDoRol s WHERE s.MembroId = m.MembroId AND s.VoltouEm IS NULL AND s.ConteudoApagadoEm IS NULL
+                            AND s.DiaSaida >= DATEADD(DAY, -30, @hoje))`);
+  return (r.recordset || [])[0] || null;
+}
+
+/**
+ * As cartas vivas de quem saiu ("Minhas cartas"): a própria saída e as dos filhos que saíram junto (JuntoComSaidaId), só sem volta, com o conteúdo e nos 30
+ * dias. A própria primeiro; depois a ordem da saída. O e-mail é o de quem pediu (para onde o aviso foi; a tela mostra mascarado).
+ */
+async function lerCartasVivas(executor, sql, membroId, hoje) {
+  const r = await executor.request().input("id", sql.Int, Number(membroId)).input("hoje", sql.Date, hoje)
+    .query(`SELECT s.SaidaId, s.MembroId, CONVERT(char(10), s.DiaSaida, 23) AS DiaSaida, s.Protocolo, s.AvisoPorEmail, s.ImpressaoDigital, s.Conteudo,
+                   m.Email
+              FROM SaidasDoRol s
+              LEFT JOIN MembroReferencia m ON m.MembroId = s.PedidoPorMembroId
+             WHERE s.VoltouEm IS NULL AND s.ConteudoApagadoEm IS NULL AND s.DiaSaida >= DATEADD(DAY, -30, @hoje)
+               AND (s.MembroId = @id
+                    OR s.JuntoComSaidaId IN (SELECT p.SaidaId FROM SaidasDoRol p WHERE p.MembroId = @id AND p.VoltouEm IS NULL))
+             ORDER BY CASE WHEN s.MembroId = @id THEN 0 ELSE 1 END, s.SaidaId`);
+  return r.recordset || [];
+}
+
+module.exports = { lerFontesDaCarta, lerAssinaturasDaCarta, lerFamiliaDaSaida, lerQuemSaiuComCartaViva, lerCartasVivas };

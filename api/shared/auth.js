@@ -69,6 +69,8 @@ const INTERVALO_RELEITURA_MS = 3000;
 const TOLERANCIA_FALHA_MS = 60000;
 const MENSAGEM_SESSAO_ENCERRADA = "Sua sessão foi encerrada. Entre novamente.";
 // Sessões que nasceram há mais que isso já expiraram (o token vive 12 h): revogar em massa só olha as mais novas — senão o histórico inteiro entraria no conjunto.
+// Login novo (issue #120, 03/12/2026): o APARELHO LEMBRADO (shared/aparelhoLembrado.js) renova o token na MESMA linha por até 30 dias sem uso; por isso
+// revogar olha também as linhas com LembrarAte no futuro, por mais antigas que sejam.
 const IDADE_MAXIMA_SESSAO_ABERTA_HORAS = 13;
 const estadoRevogacao = { revogadas: new Set(), locais: new Map(), lidaEm: 0, tentadaEm: 0, falhou: false, carregada: false, emAndamento: null };
 
@@ -162,7 +164,7 @@ async function revogarSessoesDoMembro(pool, sql, membroId, { exceto } = {}) {
       UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
       OUTPUT INSERTED.SessaoId
       WHERE MembroId = @membroId AND Encerrada = 0
-        AND CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME())
+        AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())
         AND (@exceto IS NULL OR SessaoId <> @exceto)`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
   marcarRevogadas(sids);
@@ -178,7 +180,7 @@ async function revogarTodasAsSessoes(pool, sql, { exceto } = {}) {
       UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
       OUTPUT INSERTED.SessaoId
       WHERE Encerrada = 0
-        AND CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME())
+        AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())
         AND (@exceto IS NULL OR SessaoId <> @exceto)`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
   marcarRevogadas(sids);
@@ -318,8 +320,10 @@ async function encerrarSessao(pool, sql, token) {
 async function listarSessoes(pool, sql, membroId) {
   const result = await pool.request().input("membroId", sql.Int, membroId).query(`
     SELECT TOP 20 SessaoId AS sessaoId, DispositivoInfo AS dispositivoInfo,
-           CONVERT(varchar(33), CriadoEm, 126) AS criadoEm, Encerrada AS encerrada
-    FROM SessoesAtivas WHERE MembroId = @membroId ORDER BY CriadoEm DESC
+           CONVERT(varchar(33), CriadoEm, 126) AS criadoEm, Encerrada AS encerrada,
+           CASE WHEN Encerrada = 0 THEN CONVERT(varchar(33), LembrarAte, 126) END AS lembrarAte   -- o aparelho lembrado (login novo): até quando, sem uso
+    FROM SessoesAtivas WHERE MembroId = @membroId
+    ORDER BY CASE WHEN Encerrada = 0 AND LembrarAte > SYSUTCDATETIME() THEN 0 ELSE 1 END, CriadoEm DESC   -- os aparelhos lembrados que valem, sempre na lista
   `);
   return result.recordset;
 }
@@ -372,17 +376,13 @@ function temSessaoAssinada(req) {
 // Mesmo corpo que exigirLogin tinha antes dos Termos (v2.7) — usada só pelo
 // endpoint de assinatura (GestaoTermos), que não pode ficar preso atrás do
 // próprio bloqueio que ele existe pra resolver.
-// `permitirProvisorio`: só a rota de criar o PIN (MembroPin) aceita a sessão aberta com o PIN PROVISÓRIO que a Secretaria gerou. Em todas as outras essa sessão é
-// recusada (403 com `criarPin`): o provisório é uma credencial que a Secretaria conhece e só serve para a pessoa escolher o PIN dela.
-function exigirLoginIgnorandoTermos(req, context, { permitirProvisorio = false } = {}) {
+// A sessão aberta com o PIN PROVISÓRIO (de antes do login novo, 03/12/2026: `pinProvisorio`) só servia para criar o PIN, e essa rota se aposentou: ela vale
+// como sessão vencida (401). A pessoa entra de novo com a matrícula e o provisório, que abre "crie a sua senha" (shared/senhaPessoa.js).
+function exigirLoginIgnorandoTermos(req, context) {
   const token = extrairToken(req);
   const sessao = token ? getSessao(token) : null;
-  if (!sessao) {
+  if (!sessao || sessao.pinProvisorio === true) {
     context.res = { status: 401, body: { sucesso: false, mensagem: tokenRevogado(token) ? MENSAGEM_SESSAO_ENCERRADA : "Faça login para continuar." } };
-    return null;
-  }
-  if (sessao.pinProvisorio === true && !permitirProvisorio) {
-    context.res = { status: 403, body: { sucesso: false, mensagem: "Crie o seu PIN para continuar.", criarPin: true } };
     return null;
   }
   return sessao;
@@ -536,15 +536,23 @@ function exigirNivelGlobal(req, context) {
 // vD.4 — confirmação reforçada: os quatro atos (aprovar saída acima do valor dos quatro olhos, gerar remessa, conceder/retirar
 // permissão ou cargo, exclusão LGPD) exigem que a última confirmação por chave de acesso ou código tenha menos de 10 minutos.
 // Responde 428 com { precisaFator: true }: a tela confirma de novo (chaves-acesso/confirmar) e repete a chamada.
+// Como a pessoa confirma quem é (login novo, decisão de 03/12/2026): o cargo próprio da Geral, com a chave do aparelho; os outros, com a senha de novo.
+const confirmarCom = (sessao) => (nivelDoCargoProprio(sessao) === "GLOBAL" ? "CHAVE" : "SENHA");
+
 function exigirFatorRecente(req, context) {
   const sessao = getSessao(extrairToken(req));
   if (!sessao) { context.res = { status: 401, body: { sucesso: false, mensagem: "Sessão inválida ou expirada." } }; return false; }
   const f = sessao.fator;
-  const recente = !!(f && f.via && f.via !== "NENHUM" && Number.isFinite(f.em) && Date.now() - f.em < 10 * 60 * 1000);
+  const com = confirmarCom(sessao);
+  // na Geral, só a chave do aparelho vale como confirmação (a senha, não)
+  const recente = !!(f && f.via && f.via !== "NENHUM" && (com !== "CHAVE" || f.via === "CHAVE") && Number.isFinite(f.em) && Date.now() - f.em < 10 * 60 * 1000);
   if (recente) return true;
-  context.res = { status: 428, headers: { "Content-Type": "application/json" }, body: { sucesso: false, precisaFator: true, mensagem: "Este ato exige confirmação recente de quem você é (chave de acesso ou código por e-mail)." } };
+  const mensagem = com === "CHAVE"
+    ? "Este ato pede a confirmação de quem você é: use a chave deste aparelho (a digital ou o rosto)."
+    : "Este ato pede a confirmação de quem você é: digite a sua senha de novo.";
+  context.res = { status: 428, headers: { "Content-Type": "application/json" }, body: { sucesso: false, precisaFator: true, confirmarCom: com, mensagem } };
   return false;
 }
 
-module.exports = { exigirFatorRecente, sincronizarRevogacoes, revogarSessoesDoMembro, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
+module.exports = { exigirFatorRecente, confirmarCom, sincronizarRevogacoes, revogarSessoesDoMembro, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
   visaoDaPermissao, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };

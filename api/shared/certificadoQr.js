@@ -33,11 +33,16 @@ function sequenciasEscuras(matriz) {
   return seq;
 }
 
-function matrizParaSvg(matriz, { margem = MARGEM_MODULOS, escuro = "#000000", claro = "#ffffff" } = {}) {
-  const total = matriz.size + 2 * margem;
+// O lado (com a margem) e o caminho dos módulos escuros: o SVG daqui e a tela Svelte (o recibo do repasse, Financeiro) desenham o mesmo QR.
+function caminhoDoQr(matriz, margem = MARGEM_MODULOS) {
   const caminho = sequenciasEscuras(matriz)
     .map(s => `M${s.coluna + margem} ${s.linha + margem}h${s.largura}v1h-${s.largura}z`)
     .join("");
+  return { lado: matriz.size + 2 * margem, caminho };
+}
+
+function matrizParaSvg(matriz, { margem = MARGEM_MODULOS, escuro = "#000000", claro = "#ffffff" } = {}) {
+  const { lado: total, caminho } = caminhoDoQr(matriz, margem);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="QR Code de verificação">`
     + `<rect width="${total}" height="${total}" fill="${claro}"/><path d="${caminho}" fill="${escuro}"/></svg>`;
 }
@@ -56,4 +61,4 @@ function desenharQrNoPdf(doc, texto, { x, y, tamanho }) {
   doc.restore();
 }
 
-module.exports = { gerarMatriz, matrizParaSvg, desenharQrNoPdf, sequenciasEscuras, MARGEM_MODULOS };
+module.exports = { gerarMatriz, caminhoDoQr, matrizParaSvg, desenharQrNoPdf, sequenciasEscuras, MARGEM_MODULOS };

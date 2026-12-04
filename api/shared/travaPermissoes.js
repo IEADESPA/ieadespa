@@ -1,6 +1,7 @@
 // shared/travaPermissoes.js — quem ainda administra os acessos.
 // Tirar o cargo ou o acesso da última pessoa que consegue usar a permissão "permissoes" deixa a igreja sem ninguém para conceder, retirar ou devolver acesso
-// (nem para desfazer o próprio ato). Conta só quem entra de verdade com ela: cargo vigente pelo dia de Brasília, ATIVO no rol, com senha, papel do nível geral
+// (nem para desfazer o próprio ato). Conta só quem entra de verdade com ela: cargo vigente pelo dia de Brasília, ATIVO no rol, com senha (a própria, do login
+// novo de 03/12/2026, ou a do cargo de antes, que a passagem aceita), papel do nível geral
 // (GestaoLideranca só aceita o geral) e sem a recertificação da permissão vencida (o login a tira da sessão). Usado pela medida cautelar e pelo cadastro.
 
 const PODE_ADMINISTRAR = `
@@ -8,7 +9,8 @@ const PODE_ADMINISTRAR = `
   FROM Lideranca l
   JOIN Papeis p ON p.PapelId = l.PapelId
   JOIN MembroReferencia m ON m.MembroId = l.MembroId
-  WHERE m.Status = 'ATIVO' AND l.SenhaHash IS NOT NULL AND p.Nivel = 'GLOBAL'
+  WHERE m.Status = 'ATIVO' AND p.Nivel = 'GLOBAL'
+    AND (l.SenhaHash IS NOT NULL OR EXISTS (SELECT 1 FROM SenhasPessoa s WHERE s.MembroId = l.MembroId AND s.Provisoria = 0))
     AND (l.EscopoTipo IS NULL OR l.EscopoTipo IN ('GLOBAL', 'DEPARTAMENTO'))
     AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje)
     AND (',' + REPLACE(p.Permissoes, ' ', '') + ',') LIKE '%,permissoes,%'
@@ -47,17 +49,14 @@ async function conferirUltimoNaTransacao(rq, sql, membroId, hoje) {
 
 const MENSAGEM_ULTIMO = "Não é possível: esta pessoa é a única que administra os acessos (permissão \"permissoes\") e ninguém mais conseguiria conceder ou devolver acesso depois. Conceda a permissão a outra pessoa antes.";
 
-// A saída que o próprio membro pede (a Carta de Mudança confirmada por ele) não se barra pela trava: o membro sai sozinho, seja qual for o cargo (regra do
-// responsável, "A movimentação", 23/11/2026). Quando quem sai é a última pessoa que administra os acessos, a Geral (quem tem "pessoas" no nível geral) é avisada
-// NA CONFIRMAÇÃO, enquanto ainda há tempo de conceder a permissão a outra pessoa: no sininho e pelos canais da regra ACESSO_ULTIMO_ADMIN_SAINDO (migração
-// 302). O aviso não leva o nome (vai também por e-mail): só o número da carta. Nunca falha para quem chama: devolve { avisados, falhas }.
+// A saída que o próprio membro pede (a carta de mudança) não se barra pela trava: o membro sai sozinho, seja qual for o cargo (regra do responsável, "A
+// movimentação", 23/11/2026). Quando quem sai é a última pessoa que administra os acessos, a Geral (quem tem "pessoas" no nível geral, menos a própria pessoa)
+// é avisada no sininho e pelos canais da regra ACESSO_ULTIMO_ADMIN_SAINDO (migração 302). O aviso não leva o nome (vai também por e-mail). Nunca falha para
+// quem chama: devolve { avisados, falhas }.
 const REGRA_AVISO_ULTIMO = "ACESSO_ULTIMO_ADMIN_SAINDO";
-async function avisarGeralSaidaDoUltimo(pool, { cartaId, membroId }) {
+async function avisarGeral(pool, { membroId, titulo, mensagem, referenciaTabela, referenciaId }) {
   const { resolverDestinatariosPorPermissao, criarNotificacao } = require("./notificacoes");
   const { enviarCanaisNotificacao } = require("./notificacaoMotor");
-  const titulo = "A última pessoa que administra os acessos está saindo";
-  const mensagem = `A Carta de Mudança nº ${cartaId} foi confirmada pela última pessoa que administra os acessos do sistema (permissão "permissoes"). `
-    + "Quando a carta for processada, os cargos dela ficam vagos e ninguém mais conseguirá conceder ou devolver acesso: conceda a permissão \"permissoes\" a outra pessoa antes disso (aba Cartas da Secretaria).";
   let avisados = 0, falhas = 0;
   let destinatarios = [];
   try {
@@ -68,7 +67,7 @@ async function avisarGeralSaidaDoUltimo(pool, { cartaId, membroId }) {
   }
   for (const d of destinatarios) {
     try {
-      const { criada, notificacaoId } = await criarNotificacao(pool, { regraChave: REGRA_AVISO_ULTIMO, destinatarioMembroId: d.membroId, titulo, mensagem, categoria: "ADMINISTRACAO", referenciaTabela: "CartasTransito", referenciaId: cartaId });
+      const { criada, notificacaoId } = await criarNotificacao(pool, { regraChave: REGRA_AVISO_ULTIMO, destinatarioMembroId: d.membroId, titulo, mensagem, categoria: "ADMINISTRACAO", referenciaTabela, referenciaId });
       if (criada) await enviarCanaisNotificacao(pool, { regraChave: REGRA_AVISO_ULTIMO, destinatarioMembroId: d.membroId, notificacaoId, titulo, mensagem, categoria: "ADMINISTRACAO", email: d.email, aguardarEntrega: false });
       avisados++;
     } catch (e) {
@@ -78,5 +77,16 @@ async function avisarGeralSaidaDoUltimo(pool, { cartaId, membroId }) {
   }
   return falhas ? { avisados, falhas } : { avisados };
 }
+// A saída com a carta nova (FASE 10, missão B, fatia 1) vale na hora: os cargos já ficaram vagos quando o aviso sai. O texto diz isso (o da carta antiga
+// falava de "antes do processamento"). Sem o nome (vai também por e-mail): só o protocolo. Texto da construção, "para conferir".
+async function avisarGeralSaidaDoUltimoPelaCarta(pool, { saidaId, protocolo, membroId }) {
+  return avisarGeral(pool, {
+    membroId, referenciaTabela: "SaidasDoRol", referenciaId: saidaId,
+    titulo: "Saiu a última pessoa que administrava os acessos",
+    mensagem: `A última pessoa que administrava os acessos do sistema (permissão "permissoes") saiu do rol com a carta de mudança (protocolo ${protocolo}). `
+      + "Os cargos dela já ficaram vagos e ninguém mais consegue conceder ou devolver acesso pelo sistema: procure o suporte do sistema para dar a permissão \"permissoes\" a outra pessoa."
+  });
+}
 
-module.exports = { situacaoDoCargo, ficariaSemAdministrador, conferirUltimoNaTransacao, MENSAGEM_ULTIMO, avisarGeralSaidaDoUltimo, REGRA_AVISO_ULTIMO };
+module.exports = { situacaoDoCargo, ficariaSemAdministrador, conferirUltimoNaTransacao, MENSAGEM_ULTIMO, avisarGeralSaidaDoUltimoPelaCarta,
+  REGRA_AVISO_ULTIMO };

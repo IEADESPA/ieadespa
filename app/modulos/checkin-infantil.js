@@ -33,7 +33,7 @@ const CHK_SECOES = ["salas", "aprovacoes", "fichas"];
 const CHK_SECOES_FILHO = ["hist", "aut", "sau"];
 const CHK_PARENTESCOS_QUE_AUTORIZAM_SAUDE = ["PAI", "MAE", "TUTOR"];
 const CHK_MSG_SAUDE_SO_RESPONSAVEL = "A informação de saúde na etiqueta só pode ser autorizada pelo pai, pela mãe ou pelo tutor(a) da criança. Tire a saúde do visitante (ou escolha quem a trouxe corretamente) e avise a equipe da sala de viva voz.";
-const CHK_MSG_FATOR ="Este ato precisa de uma confirmação recente de quem você é (chave de acesso ou código por e-mail). Tente de novo e confirme quando a tela pedir.";
+const CHK_MSG_FATOR ="Este ato precisa de uma confirmação recente de quem você é (a senha de novo ou, na Geral, a chave do aparelho). Tente de novo e confirme quando a tela pedir.";
 const CHK_MSG_SEM_CATALOGO = "Não foi possível carregar as opções do check-in agora. Verifique a internet e toque em Atualizar.";
 const CHK_MSG_SEM_OPCOES = "Não consegui carregar as opções do check-in. Toque em “Atualizar agora” e tente de novo.";                       // sala aberta e o catálogo sumiu
 const CHK_MSG_SEM_OPCOES_FILHO = "Não consegui carregar as opções do check-in. Feche esta parte, abra de novo e tente outra vez.";              // Meus filhos → quem pode retirar
@@ -185,7 +185,7 @@ async function chkRequisitar(caminho, opcoes) {
     if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return { sucesso: false, mensagem: CHK_MSG_RESPOSTA_ESTRANHA, httpStatus: res.status, semJson: true };
     if (semJson) corpo.semJson = true;
     if (res.status >= 400) corpo.sucesso = false;
-    // 428: a confirmação reforçada (chave de acesso ou código por e-mail) não foi concluída; o fetchProtegido já tentou uma vez
+    // 428: a confirmação reforçada (a senha de novo ou, na Geral, a chave do aparelho) não foi concluída; o fetchProtegido já tentou uma vez
     if (res.status === 428 || corpo.precisaFator) corpo.mensagem = CHK_MSG_FATOR;
     corpo.httpStatus = res.status;
     // 403 e erro de servidor (5xx) o fetchProtegido já avisou com um toast; repetir o toast deixaria dois iguais na tela
@@ -415,7 +415,7 @@ async function chkCarregarMeuPainelAcao() {
   if (!chkEl("chkMeuMsg")) return;
   if (!authToken) {
     chkLimparTela();
-    chkEscrever("chkMeuMsg", "Entre com a sua matrícula e o seu PIN (ou senha) para ver o check-in infantil.", true);
+    chkEscrever("chkMeuMsg", "Entre com a sua matrícula e a sua senha para ver o check-in infantil.", true);
     return;
   }
   // tocar de novo na aba com a sala aberta NÃO a fecha (e não apaga os códigos que estão na tela): só atualiza a sala

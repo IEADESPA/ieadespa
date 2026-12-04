@@ -37,6 +37,8 @@ module.exports = async function (context, req) {
   const metodo = String(req.method || "GET").toUpperCase();
   const responder = (status, body) => { context.res = { status, headers: SEM_CACHE, body }; };
   if (!(ROTAS[metodo] || []).includes(acao)) {
+    // sem sessão, a porta responde 401 antes (quem não entrou não fica sabendo quais ações existem; a varredura de rotasAnonimas.test.js)
+    if (!auth.exigirLoginIgnorandoTermos(req, context)) return;
     context.res = { status: 405, body: { sucesso: false, mensagem: "Método/rota não suportado." } };
     return;
   }
@@ -84,7 +86,7 @@ module.exports = async function (context, req) {
     if (acao === "lista") { devolver({ hoje, ...(await db.listaDoNivel(await getPool(), visao, hoje, ano)) }); return; }
     if (acao === "modelos") {
       if (nivelDaVisao(visao) !== "geral") { responder(403, { sucesso: false, mensagem: "Os modelos do termo, só a Secretaria Geral cuida." }); return; }
-      if (metodo === "GET" && !dados.id) { devolver(await db.modelos(await getPool(), hoje)); return; }
+      if (metodo === "GET" && !dados.id) { devolver({ hoje, ...(await db.modelos(await getPool(), hoje)) }); return; }
       const chave = typeof dados.id === "string" && CHAVE_MODELO.test(dados.id) ? dados.id : null;
       if (!chave) { responder(400, { sucesso: false, mensagem: "Modelo inválido." }); return; }
       if (metodo === "GET") {

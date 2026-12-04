@@ -24,6 +24,7 @@ const PUBLICAS = {
   VerificarCertificado: "verificação pública de certificado (o código é o segredo; com limitador)",
   VerificarCredencial: "v8.4: leitura pública do QR da credencial (Regimento Art. 76 §1º; o código é o segredo; só o mínimo — nome, membro/obreiro, congregação, ativa/inativa; com limitador)",
   ConferirCarteirinha: "FASE 10, passo 8: leitura pública do QR fixo da carteirinha (o código é o segredo; só o mínimo — nome, situação calculada agora e, de quem está no rol, a foto; do membro em comunhão, cargo, função, congregação; com limitador)",
+  ConferirTermo: "FASE 10, Estrutura F4: a página pública que o QR do termo de posse abre (o código de conferência é o segredo, ~45 bits; só a situação, o protocolo, o nome, o cargo, o mandato e as quatro assinaturas — nunca o CPF, o endereço nem o texto; com limitador)",
   CompletarCadastro: "FASE 10, as sobras: a própria pessoa completa o pré-cadastro pelo link do e-mail (o código é o segredo, vale 7 dias e uma vez só; só o primeiro nome e o que falta; a resposta não revela se já é da Igreja; com limitador)",
   VerificarContaMembro: "chamada servidor a servidor do site; só devolve um booleano; limitador por origem + chave combinada com o site (CHAVE_SITE_SISTEMA, ver chaveSiteSistema.test.js)",
   LoginSecretaria: "porta de entrada da liderança (senha + bloqueio)",

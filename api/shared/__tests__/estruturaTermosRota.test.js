@@ -98,7 +98,9 @@ describe("a secretaria: a lista, o balcão e os modelos", () => {
   });
   test("os modelos: só a Geral; a chave malformada e o texto lixo são 400", async () => {
     expect((await chamar({ acao: "modelos", token: tok.local() })).res.status).toBe(403);
-    expect((await chamar({ acao: "modelos", token: tok.geral() })).res.status).toBe(200);
+    const lista = await chamar({ acao: "modelos", token: tok.geral() });
+    expect(lista.res.status).toBe(200);
+    expect(lista.res.body.hoje).toMatch(/^\d{4}-\d{2}-\d{2}$/); // a tela mostra a data no cabeçalho
     expect((await chamar({ metodo: "POST", acao: "modelos", id: "teso'; --", token: tok.geral(), corpo: { texto: "x".repeat(40) } })).res.status).toBe(400);
     expect((await chamar({ metodo: "POST", acao: "modelos", id: "TESOUREIRO", token: tok.geral(), corpo: { texto: "<b>curto</b>" } })).res.status).toBe(400);
     expect(db.salvarModelo).not.toHaveBeenCalled();

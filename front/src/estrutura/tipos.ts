@@ -118,7 +118,8 @@ export interface PosseFeita {
 /** o painel da estrutura (GET estrutura/painel; r32-painel, com o texto da virada da r33) */
 export type AcaoDoAviso =
   | { readonly rotulo: string; readonly tela: "preencher"; readonly alvo: AlvoPosse }
-  | { readonly rotulo: string; readonly tela: "cultos" };
+  | { readonly rotulo: string; readonly tela: "cultos" }
+  | { readonly rotulo: string; readonly tela: "assinar" };
 export interface AvisoDoPainel {
   readonly chave: string;
   readonly icone: string;

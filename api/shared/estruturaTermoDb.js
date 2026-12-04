@@ -12,7 +12,7 @@ const { sql } = require("./db");
 const auth = require("./auth");
 const regras = require("./estruturaTermo");
 const est = require("./estrutura");
-const { lugaresDoNivel } = require("./estruturaDb");
+const { lugaresDoNivel, papeisDaGeral } = require("./estruturaDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { gerarMatriz, matrizParaSvg } = require("./certificadoQr");
@@ -86,16 +86,7 @@ async function lerTermo(pool, termoId) {
   return r.recordset[0] ? mapear(r.recordset[0]) : null;
 }
 
-// Os cargos da Geral que assinam (o mandato vigente de Presidente e de Secretário Geral).
-async function papeisDaGeral(pool, membroId, hoje) {
-  if (!membroId) return [];
-  const r = await pool.request().input("m", sql.Int, membroId).input("hoje", sql.Date, hoje).query(`
-    SELECT ec.Nome FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
-    WHERE em.MembroId = @m AND ec.Nivel = N'GERAL' AND ec.Nome IN (N'Presidente', N'Secretário Geral')
-      AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje`);
-  const nomes = r.recordset.map((x) => x.Nome);
-  return [nomes.includes("Presidente") ? "PRESIDENTE" : null, nomes.includes("Secretário Geral") ? "SECRETARIO" : null].filter(Boolean);
-}
+// Os cargos da Geral que assinam (o mandato vigente de Presidente e de Secretário Geral): shared/estruturaDb.js (o painel também usa).
 
 // O termo está no alcance da secretaria (a visão da permissão "estrutura")? Os lugares vêm do mesmo recorte do painel.
 async function noAlcance(pool, visao, t) {

@@ -234,6 +234,24 @@ async function principal() {
   r = await T(TOKENS.geral, "GET", "assinar");
   ok(r.status === 200 && r.body.papel === "PRESIDENTE" && r.body.numeros.prontos === 3 && r.body.numeros.esperandoPessoa >= 2, "o Presidente: 3 prontos para assinar", JSON.stringify(r.body.numeros));
   ok(/^\d{4}-\d{2}-\d{2}$/.test(r.body.hoje || "") && r.body.papelNome === "Presidente", "a lista do lote traz o dia de hoje e o nome do papel (o cabeçalho da tela)", r.body.hoje);
+  // o painel (F4): o termo pendente conta até a pessoa aceitar; o Presidente vê "N termos para assinar" em primeiro, a mesma conta da página dele
+  const PAINEL = async (quem) => (await chamarRota("Estrutura/index.js", { metodo: "GET", binding: { acao: "painel" }, token: TOKENS[quem]() })).body;
+  const pendentesEm = (tipo, nomes) => escalar(`SELECT COUNT(*) FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
+      LEFT JOIN Congregacoes c ON em.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = em.EscopoId LEFT JOIN Areas a ON em.EscopoTipo = N'AREA' AND a.AreaId = em.EscopoId
+    WHERE t.AceitoEm IS NULL AND em.EncerradoEm IS NULL AND em.Fim >= CAST(SYSDATETIME() AS DATE)
+      AND (${tipo === "todas" ? "1 = 1" : "c.Nome IN (SELECT value FROM OPENJSON(@n)) OR a.AreaId IN (SELECT AreaId FROM Congregacoes WHERE Nome IN (SELECT value FROM OPENJSON(@n)) AND @area = 1)"})`,
+  { n: JSON.stringify(nomes || []), area: tipo === "area" ? 1 : 0 });
+  const lotePres = r.body.numeros;
+  let pn = await PAINEL("geral");
+  ok(pn.precisa[0] && pn.precisa[0].chave === "assinar" && pn.precisa[0].titulo === `${lotePres.prontos} termos para assinar` && pn.precisa[0].acao.tela === "assinar",
+    "o painel do Presidente: \"3 termos para assinar\" em primeiro", JSON.stringify(pn.precisa[0]));
+  ok(pn.numeros.termos === await pendentesEm("todas") && pn.numeros.termos > 0, "o painel da Geral: os termos ainda sem o aceite da pessoa", pn.numeros.termos);
+  ok(pn.areas.reduce((s, a) => s + a.termos, 0) === pn.numeros.termos, "a coluna Termos das áreas soma o total");
+  pn = await PAINEL("local");
+  ok(pn.numeros.termos === await pendentesEm("cong", [VN]), "o painel de Vila Nova: os termos dela sem o aceite", pn.numeros.termos);
+  ok(!pn.precisa.some((x) => x.chave === "assinar"), "o local não vê \"termos para assinar\"");
+  pn = await PAINEL("pastor");
+  ok(pn.numeros.termos === await pendentesEm("area", [VN, MS]), "o painel da área: as congregações e a diretoria da área", pn.numeros.termos);
   await pinMembro.gravarPin(pool, M.samuel, "7315");
   r = await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: [tDebora, tSueli, tDavi, 99999999], frase: true, senha: "7316" });
   ok(r.status === 422, "a senha errada do Presidente: 422", r.status);
@@ -242,6 +260,8 @@ async function principal() {
   ok((await escalar("SELECT COUNT(*) FROM EstruturaTermos WHERE TermoId IN (@a, @b) AND PresidenteId = @s AND PresidenteEm IS NOT NULL", { a: tDebora, b: tSueli, s: M.samuel })) === 2, "as duas assinaturas do Presidente gravadas");
   r = await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: [tDebora], frase: true, senha: "7315" });
   ok(r.status === 200 && r.body.assinados === 0, "assinar de novo não muda nada");
+  pn = await PAINEL("geral");
+  ok(pn.precisa[0] && pn.precisa[0].titulo === `${lotePres.prontos - 2} termo para assinar`, "depois de assinar 2, o painel do Presidente diz o que falta", JSON.stringify(pn.precisa[0]));
   await pinMembro.gravarPin(pool, M.jonas, "2864");
   r = await T(TOKENS.pin(M.jonas), "GET", "assinar");
   ok(r.status === 200 && r.body.papel === "SECRETARIO" && r.body.numeros.presidenteAssinou === 2, "o Secretário Geral (pela sessão do PIN: vale o mandato) vê o que o Presidente já assinou", JSON.stringify(r.body.numeros));

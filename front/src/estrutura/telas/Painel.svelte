@@ -72,6 +72,7 @@
   function fazer(a: AvisoDoPainel) {
     if (!a.acao) return;
     if (a.acao.tela === "preencher") ir({ tela: "preencher", alvo: a.acao.alvo });
+    else if (a.acao.tela === "assinar") ir({ tela: "assinar" });
     else ir({ tela: "cultos" });
   }
   const abrirCongregacao = (id: number) => ir({ tela: "ficha", congregacaoId: id, aba: "resumo" });

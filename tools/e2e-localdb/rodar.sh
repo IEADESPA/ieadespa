@@ -336,7 +336,7 @@ case "$1" in
   preparar-400)
     # FASE 10, a Estrutura (módulo 3, 02/12/2026): a partir da base "cenario-189", aplica a 300, a 301 e a 302 (as da produção de 01/12) e a 400 duas vezes
     # (os cargos, os mandatos e a ficha; prova a idempotência); salva "cenario-400" (e2e-400). Depois, a 401 duas vezes (o motivo VENCIDO); salva
-    # "cenario-401" (e2e-401, pôr no cargo).
+    # "cenario-401". Desde a F4, pôr no cargo cria o termo de posse: o e2e-401 (pôr no cargo e o painel) roda na "cenario-402" (preparar-402).
     cd "$AQUI"
     base restaurar cenario-189
     migrar 300 1

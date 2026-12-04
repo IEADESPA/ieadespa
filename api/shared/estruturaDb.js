@@ -232,11 +232,54 @@ async function lugaresDoNivel(pool, visao) {
 }
 async function painel(pool, visao, hoje) {
   const { nivel, congs, areas } = await lugaresDoNivel(pool, visao);
-  const [cargos, mandatos] = await Promise.all([
+  const [cargos, mandatos, paraAssinar] = await Promise.all([
     lerTodosCargos(pool),
-    lerMandatosDoPainel(pool, nivel, congs.map((c) => c.id), areas.map((a) => a.id), anoDe(hoje))
+    lerMandatosDoPainel(pool, nivel, congs.map((c) => c.id), areas.map((a) => a.id), anoDe(hoje)).then((ms) => marcarTermosPendentes(pool, ms)),
+    nivel === "geral" ? lerParaAssinar(pool, visao.membroId, hoje) : null
   ]);
-  return montarPainel({ nivel, hoje, concessoes: auth.concessoesDaVisao(visao), cargos, mandatos, congregacoes: congs, areas });
+  return montarPainel({ nivel, hoje, concessoes: auth.concessoesDaVisao(visao), cargos, mandatos, congregacoes: congs, areas, paraAssinar });
+}
+
+// ---------- o termo de posse no painel (F4) ----------
+// A tabela do termo entra com a migração 402: antes dela (os cenários antigos do e2e), nada pendente. O IF deixa a consulta valer nos dois casos.
+const COM_TERMOS = "IF OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL";
+// o mandato com o termo ainda sem o aceite da pessoa (r34: o painel cobra o termo até a pessoa aceitar)
+async function marcarTermosPendentes(pool, mandatos) {
+  if (!mandatos.length) return mandatos;
+  const r = await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(mandatos.map((x) => x.mandatoId)))
+    .query(`${COM_TERMOS} SELECT t.MandatoId FROM EstruturaTermos t WHERE t.AceitoEm IS NULL AND t.MandatoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`);
+  const pendentes = new Set((r.recordset || []).map((x) => x.MandatoId));
+  return mandatos.map((x) => (pendentes.has(x.mandatoId) ? { ...x, termoPendente: true } : x));
+}
+
+// Os cargos da Geral que assinam o termo (o mandato vigente de Presidente e de Secretário Geral). Mora aqui (e não no estruturaTermoDb, que o reexporta)
+// porque o painel também usa, e o estruturaTermoDb já depende deste arquivo.
+async function papeisDaGeral(pool, membroId, hoje) {
+  if (!membroId) return [];
+  const r = await pool.request().input("m", sql.Int, membroId).input("hoje", sql.Date, hoje).query(`
+    SELECT ec.Nome FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+    WHERE em.MembroId = @m AND ec.Nivel = N'GERAL' AND ec.Nome IN (N'Presidente', N'Secretário Geral')
+      AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje`);
+  const nomes = r.recordset.map((x) => x.Nome);
+  return [nomes.includes("Presidente") ? "PRESIDENTE" : null, nomes.includes("Secretário Geral") ? "SECRETARIO" : null].filter(Boolean);
+}
+
+// O Presidente e o Secretário Geral: quantos termos do ano, já aceitos pela pessoa, esperam a assinatura de quem vê, e de que áreas (a mesma conta do
+// "prontos para eu assinar" da página deles, shared/estruturaTermoDb.js loteDoAssinante). Quem não é um dos dois: null.
+const COLUNA_DO_PAPEL = { PRESIDENTE: "t.PresidenteEm", SECRETARIO: "t.SecretarioEm" };
+async function lerParaAssinar(pool, membroId, hoje) {
+  const [papel] = await papeisDaGeral(pool, membroId, hoje);
+  if (!papel) return null;
+  const r = await pool.request().input("ano", sql.SmallInt, anoDe(hoje)).input("hoje", sql.Date, hoje).query(`${COM_TERMOS}
+    SELECT a.Nome AS AreaNome, COUNT(*) AS N
+    FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
+    LEFT JOIN Congregacoes c ON em.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = em.EscopoId
+    LEFT JOIN Areas a ON a.AreaId = CASE WHEN em.EscopoTipo = N'AREA' THEN em.EscopoId ELSE c.AreaId END
+    WHERE t.Ano = @ano AND em.EncerradoEm IS NULL AND em.Fim >= @hoje AND t.AceitoEm IS NOT NULL AND ${COLUNA_DO_PAPEL[papel]} IS NULL
+    GROUP BY a.Nome`);
+  const linhas = (r.recordset || []).map((x) => ({ nome: x.AreaNome || "Sem área", n: Number(x.N) || 0 }))
+    .sort((x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true }));
+  return { total: linhas.reduce((s, x) => s + x.n, 0), areas: linhas.map((x) => x.nome) };
 }
 
 // ---------- PÔR NO CARGO (r32-posse: "Preencher o cargo" / "Pôr o dirigente") ----------
@@ -397,4 +440,4 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   }
 }
 
-module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, candidatos, porNoCargo, criarTermoNaTransacao };
+module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, porNoCargo, criarTermoNaTransacao };

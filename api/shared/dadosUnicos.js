@@ -1,0 +1,83 @@
+// shared/dadosUnicos.js (#124, 04/12/2026) — e-mail, celular, CPF e nome completo NÃO repetem entre as fichas: a regra PURA (sem banco; a procura está em
+// shared/dadosUnicosDb.js).
+//
+// Decisão do Presidente (04/12/2026, na reconferência do login #120): "tudo trava". O e-mail é o caminho para criar a senha de quem recebe cargo e não pode
+// servir a duas fichas; o celular, o CPF e o nome completo também não repetem. Quando repete, o sistema recusa e diz com quem repete — o nome e a matrícula
+// da outra ficha só para quem alcança essa ficha (o escopo); fora dele, só "já está em outra ficha" e o caso vai à Secretaria Geral (a mesma régua do CPF
+// repetido, decidida em 17/11/2026). A própria pessoa (Meus Dados, a sugestão) só fica sabendo que o dado já está em outro cadastro.
+//
+// A comparação é normalizada, igual à das colunas calculadas da migração 190 (o banco é a última palavra):
+//   e-mail  — minúsculas e sem espaço nenhum;
+//   celular — só os dígitos;
+//   nome    — sem acento, sem diferença de maiúscula e sem espaço repetido (no banco, a coluna NomeChave com COLLATE Latin1_General_100_CI_AI).
+// O CPF já era único desde a migração 174 (UX_MembroReferencia_Cpf); continua com a conferência própria (shared/preCadastroDb.js, conferir).
+
+const CAMPOS = Object.freeze({
+  nome: Object.freeze({ rotulo: "nome completo", este: "Este nome completo", coluna: "NomeChave", indice: null }),
+  email: Object.freeze({ rotulo: "e-mail", este: "Este e-mail", coluna: "EmailChave", indice: "UX_MembroReferencia_EmailChave" }),
+  telefone: Object.freeze({ rotulo: "celular", este: "Este celular", coluna: "TelefoneChave", indice: "UX_MembroReferencia_TelefoneChave" }),
+  cpf: Object.freeze({ rotulo: "CPF", este: "Este CPF", coluna: "Cpf", indice: "UX_MembroReferencia_Cpf" })
+});
+
+const texto = (v) => (v === null || v === undefined ? "" : typeof v === "string" || typeof v === "number" ? String(v) : "");
+
+// "  Maria.Teste@Exemplo.COM " -> "maria.teste@exemplo.com"
+function chaveEmail(v) {
+  const s = texto(v).replace(/\s+/g, "").toLowerCase();
+  return s || null;
+}
+
+// "(91) 98888-7777" -> "91988887777"
+function chaveTelefone(v) {
+  const s = texto(v).replace(/\D/g, "");
+  return s || null;
+}
+
+// "  José   da  Conceição " -> "jose da conceicao" (a régua da comparação; nunca é gravada)
+function chaveNome(v) {
+  const s = texto(v).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  return s || null;
+}
+
+// O nome que vai ao banco na procura (o parâmetro comparado com NomeChave): as pontas e os espaços juntos; o acento e a caixa ficam, porque a coluna compara
+// sem os dois (o COLLATE ..._CI_AI dela vale na comparação).
+function nomeParaBanco(v) {
+  if (typeof v !== "string") return null;
+  const s = v.replace(/\s+/g, " ").trim();
+  return s || null;
+}
+
+// O erro do banco é a recusa de um destes índices únicos? Devolve o campo ("email" | "telefone" | "cpf") ou null. A mensagem do erro traz o VALOR repetido:
+// nunca vai para a resposta nem para o log.
+function campoRepetidoDoErro(e) {
+  if (!e) return null;
+  const numero = e.number !== undefined ? e.number : e.originalError && e.originalError.info ? e.originalError.info.number : e.originalError ? e.originalError.number : undefined;
+  if (numero !== 2601 && numero !== 2627) return null;
+  const msg = String(e.message || "");
+  for (const [campo, c] of Object.entries(CAMPOS)) if (c.indice && msg.includes(c.indice)) return campo;
+  return null;
+}
+
+// O tipo do caso que vai à Secretaria Geral quando a outra ficha está fora do alcance de quem cadastra (CPF_FORA_DO_ESCOPO é o de antes, de 17/11).
+const tipoDoCaso = (campo) => `${String(campo).toUpperCase()}_FORA_DO_ESCOPO`;
+
+// Quem cadastra alcança a outra ficha: o nome e a matrícula dela, para ir até lá em vez de cadastrar de novo.
+function mensagemNoEscopo(campo, { nome, matricula }) {
+  if (campo === "nome") {
+    return `Já há uma ficha com este nome completo: ${nome} (matrícula ${matricula}). O nome completo não pode repetir; se for a mesma pessoa, abra essa ficha.`;
+  }
+  return `${CAMPOS[campo].este} já está na ficha de ${nome} (matrícula ${matricula}). O ${CAMPOS[campo].rotulo} não pode repetir entre as fichas.`;
+}
+
+// A outra ficha está fora do alcance: nada dela (nome, congregação, matrícula); o caso vai à Secretaria Geral.
+function mensagemForaDoEscopo(campo) {
+  return `${CAMPOS[campo].este} já está em outra ficha. O caso foi enviado à Secretaria Geral, que confere e corrige.`;
+}
+
+// A própria pessoa: só que o dado já está em outro cadastro.
+function mensagemParaOMembro(campo) {
+  return `${CAMPOS[campo].este} já está em outro cadastro e não pode repetir. Use outro, ou procure a secretaria da sua congregação (pode ser uma ficha sua em dobro).`;
+}
+
+module.exports = { CAMPOS, chaveEmail, chaveTelefone, chaveNome, nomeParaBanco, campoRepetidoDoErro, tipoDoCaso, mensagemNoEscopo, mensagemForaDoEscopo,
+  mensagemParaOMembro };

@@ -325,6 +325,15 @@ case "$1" in
     migrar 189 2
     base salvar cenario-189
     ;;
+  preparar-190)
+    # FASE 10, os dados que não repetem (#124, 04/12/2026): a partir da base "cenario-189", aplica as da main que vieram depois (300, 301 e 302) e a 190
+    # duas vezes (as chaves calculadas do e-mail, do celular e do nome e os índices; prova a idempotência); salva "cenario-190". O e2e-108 roda nela.
+    cd "$AQUI"
+    base restaurar cenario-189
+    for m in 300 301 302; do migrar $m; done
+    migrar 190 2
+    base salvar cenario-190
+    ;;
   preparar-175)
     # FASE 10 (17/11/2026, raio-x de velocidade): a partir da base "cenario-173", aplica a 175 duas vezes (os índices das tabelas grandes; prova a idempotência);
     # salva "cenario-175" (e2e-88 monta o próprio cenário).

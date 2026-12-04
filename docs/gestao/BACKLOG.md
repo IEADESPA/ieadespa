@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 03/12/2026 17:27 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 04/12/2026 10:09 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Ensaio da importação — 05/12/2026
@@ -79,10 +79,11 @@ Situação: 0 de 3 tarefas feitas. Estimado: 37 h; real: 0 h.
 
 ## Estrutura e Configurações — 31/01/2027
 
-Situação: 0 de 3 tarefas feitas. Estimado: 87 h; real: 0 h.
+Situação: 0 de 4 tarefas feitas. Estimado: 90 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#87](https://github.com/IEADESPA/ieadespa/issues/87) | Estrutura: construir as rodadas 34 a 36 (perfis por cargo, cargo vago, agenda, áreas) | Must | 80 h | — | aberta |
 | [#122](https://github.com/IEADESPA/ieadespa/issues/122) | Cofre de segredos com chave resistente ao quântico (SOPS + Age), em todos os repositórios | Should | 4 h | — | aberta |
+| [#123](https://github.com/IEADESPA/ieadespa/issues/123) | Plano de resposta a incidente de dados (LGPD) | Should | 3 h | — | aberta |
 | [#116](https://github.com/IEADESPA/ieadespa/issues/116) | Membros: guardar a data de conversão na ficha da pessoa | Could | 3 h | — | aberta |

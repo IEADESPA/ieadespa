@@ -45,9 +45,9 @@ async function chamar({ metodo = "GET", acao = "", id, token, query = {}, corpo,
 beforeEach(() => jest.clearAllMocks());
 
 describe("a pessoa: os meus termos e o aceite com a senha", () => {
-  test("sem sessão: 401; a sessão do PIN provisório: 403 (cria o PIN antes); a do PIN: 200", async () => {
+  test("sem sessão: 401; a sessão do PIN provisório (de antes do login novo): 401, entre de novo; a do PIN: 200", async () => {
     expect((await chamar({ acao: "meus" })).res.status).toBe(401);
-    expect((await chamar({ acao: "meus", token: tok.provisorio() })).res.status).toBe(403);
+    expect((await chamar({ acao: "meus", token: tok.provisorio() })).res.status).toBe(401);
     const c = await chamar({ acao: "meus", token: tok.pin() });
     expect(c.res.status).toBe(200);
     expect(c.res.headers["Cache-Control"]).toBe("no-store");

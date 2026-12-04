@@ -11,7 +11,7 @@
 //  - o cargo só acaba por causa: a vacância (shared/vacancia.js) fecha os mandatos na saída do rol, na disciplina e na licença de candidatura;
 //  - as CORRIDAS (processos separados, cada um com a sua conexão): quatro "Dar a posse" no mesmo cargo vago (um só fica) e a mesma pessoa em dois cargos
 //    do mesmo lugar ao mesmo tempo (um só fica), sem erro 500.
-// Roda sobre a base cenario-401 (cenario-400 + a 401 duas vezes): `BASE=cenario-401 bash rodar.sh roteiro e2e-401-estrutura-posse.js`.
+// Roda sobre a base cenario-401 (cenario-400 + a 401 duas vezes) ou a cenario-402 (com o termo de posse): `BASE=cenario-402 bash rodar.sh roteiro e2e-401-estrutura-posse.js`.
 // Liga o READ_COMMITTED_SNAPSHOT antes, como o Azure SQL (`E2E_RCSI=0` para rodar sem): sem ele, a leitura comum já espera a gravação do outro e a corrida
 // da mesma pessoa em dois cargos passa mesmo sem as travas (conferido em 02/12/2026: sem o UPDLOCK/HOLDLOCK e com o RCSI, as duas posses ficaram).
 process.env.AUTH_SECRET = "segredo-das-corridas-da-estrutura-" + "x".repeat(24);
@@ -74,7 +74,9 @@ async function principal() {
   ok((await escalar("SELECT COUNT(*) FROM sys.check_constraints WHERE name = N'CK_EstruturaMandatos_Motivo'")) === 1, "uma regra só (a 401 rodou duas vezes)");
 
   // o cenário: a Área E2E401 com Vila Nova (7) e Monte Sião (12); a Área B E2E401 com Betel (3)
-  await q(`DELETE FROM EstruturaMandatos WHERE MembroId BETWEEN 995001 AND 995099 OR EscopoTipo = N'GLOBAL';
+  // desde a F4 (a 402), pôr no cargo cria o termo de posse: o termo sai antes do mandato (a chave estrangeira)
+  await q(`IF OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL DELETE FROM EstruturaTermos WHERE MandatoId IN (SELECT MandatoId FROM EstruturaMandatos WHERE MembroId BETWEEN 995001 AND 995099 OR EscopoTipo = N'GLOBAL');
+           DELETE FROM EstruturaMandatos WHERE MembroId BETWEEN 995001 AND 995099 OR EscopoTipo = N'GLOBAL';
            DELETE FROM MembroReferencia WHERE MembroId BETWEEN 995001 AND 995099;
            DELETE FROM Congregacoes WHERE Nome LIKE N'%E2E401%'; DELETE FROM Areas WHERE Nome LIKE N'%E2E401%'`);
   await q(`INSERT INTO Areas (Nome, Ativa) VALUES (N'Área E2E401', 1), (N'Área B E2E401', 1)`);
@@ -236,7 +238,8 @@ async function principal() {
   }
   ok((await POR("local", pedido(K.tes, 2, "CONGREGACAO", vn, M.rui))).status !== 500 && (await escalar("SELECT COUNT(*) FROM Areas WHERE Nome LIKE N'%E2E401%'")) === 2, "nada apagado pelo lixo");
   // devolve o 2º tesoureiro ao vago, para a corrida
-  await q("DELETE FROM EstruturaMandatos WHERE CargoId = @c AND Posicao = 2 AND EscopoId = @vn", { c: K.tes, vn });
+  await q(`IF OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL DELETE FROM EstruturaTermos WHERE MandatoId IN (SELECT MandatoId FROM EstruturaMandatos WHERE CargoId = @c AND Posicao = 2 AND EscopoId = @vn);
+           DELETE FROM EstruturaMandatos WHERE CargoId = @c AND Posicao = 2 AND EscopoId = @vn`, { c: K.tes, vn });
   ok((await POR("semEstrutura", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui))).status === 403, "sem 'estrutura': 403");
   ok((await chamarRota("Estrutura/index.js", { binding: { acao: "mandatos" }, token: TOKENS.local() })).status === 405, "GET em mandatos: 405");
   ok((await chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "candidatos" }, token: TOKENS.local(), corpo: {} })).status === 405, "POST em candidatos: 405");

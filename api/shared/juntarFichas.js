@@ -124,13 +124,32 @@ function lerEscolhas(entrada, { fica, sai }) {
   return { ok: true, escolhas };
 }
 
+// ---------------------------------------------------------------- o e-mail de quem tem cargo (decisão do Presidente de 04/12/2026)
+// Com o cargo numa ficha só, fica o e-mail DESSA ficha: é para ele que vai o link de criar a senha (shared/cargoRecebido.js). O e-mail que alguém pôs na outra
+// ficha não passa para quem tem o cargo — nem sem escolha nenhuma, nem escolhido —, e um e-mail vazio do lado do cargo fica vazio (sem link: a provisória do
+// nível de cima). Cargo nas duas, a junção nem chega aqui (o conflito de liderança a bloqueia); em nenhuma, o e-mail segue a regra de sempre.
+const MOTIVO_EMAIL_DO_CARGO = "Fica o e-mail da ficha que tem o cargo: é para ele que vai o link de criar a senha.";
+const ladoDoEmailDoCargo = (temCargoFica, temCargoSai) => (!!temCargoFica === !!temCargoSai ? null : temCargoFica ? "FICA" : "SAI");
+// O lado que vale para um campo diferente: o travado (`forcado`) vale mesmo sem escolha e o lado contrário a ele é recusado; nos outros, sem escolha fica o
+// da ficha que fica, e escolher a que sai num campo que não pode é recusado (não passa calado). Devolve { lado } ou { erro }.
+function ladoDoCampo(campo, escolhido) {
+  if (campo.forcado) return !escolhido || escolhido === campo.forcado ? { lado: campo.forcado } : { erro: campo.motivo };
+  const lado = escolhido || "FICA";
+  return lado === "SAI" && !campo.pode ? { erro: campo.motivo || "Você não pode escolher este campo." } : { lado };
+}
+
 // ---------------------------------------------------------------- o que fazer com as linhas das outras tabelas
 // Quando a linha da ficha que sai NÃO cabe na que fica (um índice único: a mesma presença na mesma reunião, as duas no mesmo grupo...):
 //  - DESCARTAR: dado de acesso, contador ou aviso, que não é história da pessoa — a linha da que sai é apagada (a da que fica continua);
 //  - ARQUIVAR: o mesmo fato registrado duas vezes — a linha da que sai vai INTEIRA para JuncoesFichasArquivo (para conferir e desfazer) e sai da tabela;
 //  - o resto BLOQUEIA a junção: as duas fichas têm algo EM ANDAMENTO que só uma pode ter (liderança, cargo em aberto, matrícula ativa...) — alguém da
 //    secretaria encerra o da ficha que sai antes (a tela diz o quê).
-const DESCARTAR = new Set(["MembroPins", "AcessoTentativas", "NotificacaoPreferencias", "Notificacoes", "ConquistasDesbloqueadas", "ConquistasEventos", "DesafiosWebAuthn"]);
+const DESCARTAR = new Set(["MembroPins", "SenhasPessoa", "AcessoTentativas", "NotificacaoPreferencias", "Notificacoes", "ConquistasDesbloqueadas", "ConquistasEventos", "DesafiosWebAuthn"]);
+// A senha da pessoa e o PIN (login novo, 03/12/2026) são guardados presos à matrícula (o hash leva o número): os da ficha que sai nunca passam para a que fica
+// (lá não confeririam nunca, e a linha ainda tiraria da pessoa a passagem pelo PIN ou pela senha antiga). São apagados antes do movimento, haja conflito ou
+// não; a pessoa entra com a senha da ficha que fica ou cria a dela pelo "Esqueci a senha" ou pela senha provisória. Desfazer a junção não os devolve.
+// O link de criar a senha (04/12/2026, migração 505) também: o da ficha que sai é apagado (o cargo que chega pela junção manda um link novo).
+const APAGAR_DA_QUE_SAI = new Set(["SenhasPessoa", "MembroPins", "LinksCriarSenha"]);
 const ARQUIVAR = new Set(["Presencas", "RespostasEnquete", "PublicoEnqueteCustom", "MinisterioMenoresPoliticaAceites", "CodigoCondutaAceites", "EscalasAlocacoes",
   "EscalasEquipeMembros", "EbdTurmaProfessores", "OficiantesBatismo", "AFMTurmaAlunos", "CerimoniasComissaoUncao", "SaidaAprovacoes", "VinculosFamiliares",
   "CredenciamentosAssembleia", "ComunicacaoEntregas", "DeclaracoesConflitoInteresse", "EscalasRodizioGrupoMembros", "CpfLeituras",
@@ -164,7 +183,7 @@ const ROTULOS = {
   CredenciaisEclesiasticas: "credencial", CargosMinisteriaisHistorico: "histórico de cargos", Consagracoes: "consagrações", Lideranca: "acesso de liderança",
   SessoesAtivas: "sessões (encerradas)", TransferenciasCongregacao: "transferências", SolicitacoesEdicaoPessoa: "sugestões de alteração", CpfLeituras: "leituras do CPF",
   RespostasEnquete: "respostas de enquetes", PublicoEnqueteCustom: "público de enquetes", Notificacoes: "avisos", NotificacaoPreferencias: "preferências de aviso",
-  PushInscricoesMembro: "avisos no celular", MembroPins: "PIN de acesso", ChavesAcesso: "chaves de acesso do aparelho", TermosAssinados: "termos assinados",
+  PushInscricoesMembro: "avisos no celular", MembroPins: "PIN de acesso", SenhasPessoa: "senha de acesso", ChavesAcesso: "chaves de acesso do aparelho", TermosAssinados: "termos assinados",
   ConsentimentosLGPD: "consentimentos (LGPD)", ComunicacaoConsentimentos: "consentimentos de comunicação", ComunicacaoEntregas: "comunicados recebidos",
   Matriculas_AFM: "matrícula na AFM", AFMTurmaAlunos: "turmas da AFM", TrilhaMatriculas: "trilhas de formação", VoluntariadoAdesoes: "adesões ao voluntariado",
   VoluntariosHabilitacao: "habilitação de voluntário", EventoOrganizadores: "organização de eventos", SetoresTecnicosMembros: "setores técnicos",
@@ -172,7 +191,7 @@ const ROTULOS = {
   ConquistasDesbloqueadas: "conquistas", ConquistasEventos: "conquistas", AcessoTentativas: "tentativas de acesso", CodigosAcessoMembro: "códigos de acesso",
   LicencasCandidatura: "licença para candidatura", EnviosMissionarios: "envio missionário", ExtensaoEncarregados: "encarregado de Extensão",
   CarteirinhasQr: "QR da carteirinha", CarteirinhasImpressas: "carteirinhas impressas", CarteirinhasPedidos: "pedidos de segunda via da carteirinha",
-  MembrosMinisterios: "ministérios onde serve"
+  MembrosMinisterios: "ministérios onde serve", LinksCriarSenha: "link de criar a senha"
 };
 // Os nomes nas mensagens de bloqueio (o que precisa ser encerrado antes)
 const BLOQUEIO = {
@@ -216,4 +235,4 @@ function previaParaTela(contagens) {
 const chaveDoNome = (nome) => String(nome || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
-  DESCARTAR, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES };
+  MOTIVO_EMAIL_DO_CARGO, ladoDoEmailDoCargo, ladoDoCampo, DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES };

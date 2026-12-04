@@ -269,40 +269,33 @@ async function alternarPushAcao() {
 
 document.addEventListener("DOMContentLoaded", registrarServiceWorker);
 
-// ---- LOGIN SIMPLIFICADO POR CÓDIGO DE E-MAIL (vB.5) ----
+// ---- "ESQUECI A SENHA" e o PRIMEIRO ACESSO (login novo, issue #120, 03/12/2026): o código de 6 números no e-mail da matrícula (o único uso do e-mail no
+// entrar) abre "Crie a sua senha". Nunca abre sessão sozinho. ----
 function alternarLoginPorCodigo() {
   const cx = document.getElementById("cxLoginCodigo");
   cx.style.display = cx.style.display === "none" ? "block" : "none";
 }
 
 async function solicitarCodigoAcessoAcao() {
-  const matricula = document.getElementById("matriculaPainel").value;
+  const matricula = document.getElementById("matriculaPainel").value.trim();
   const msg = document.getElementById("resultadoLogin");
-  if (!matricula) { msg.textContent = "Informe sua matrícula primeiro."; return; }
-  const res = await fetch(`${API_BASE}/membro/solicitar-codigo`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matricula })
-  });
-  const data = await res.json();
-  msg.textContent = data.mensagem;
+  if (!/^\d{1,9}$/.test(matricula)) { msg.textContent = "Digite a sua matrícula (só os números) no campo acima."; return; }
+  const data = await postJsonSemSessao(`${API_BASE}/membro/solicitar-codigo`, { matricula });
+  msg.textContent = data.mensagem || "";
   document.getElementById("cxCampoCodigoAcesso").style.display = "block";
 }
 
 async function confirmarCodigoAcessoAcao() {
-  const matricula = document.getElementById("matriculaPainel").value;
+  const matricula = document.getElementById("matriculaPainel").value.trim();
   const codigo = document.getElementById("codigoAcessoInput").value.trim();
   const msg = document.getElementById("resultadoLogin");
-  if (!codigo) { msg.textContent = "Digite o código recebido."; return; }
-  const res = await fetch(`${API_BASE}/membro/confirmar-codigo`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matricula, codigo })
-  });
-  const data = await res.json();
-  if (!data.sucesso) { msg.textContent = data.mensagem; return; }
-  salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel);
+  if (!/^\d{6}$/.test(codigo)) { msg.textContent = "Digite os 6 números do código."; return; }
+  const data = await postJsonSemSessao(`${API_BASE}/membro/confirmar-codigo`, { matricula, codigo });
+  if (!data.sucesso) { msg.textContent = data.mensagem || "Código não confirmado."; return; }
   document.getElementById("codigoAcessoInput").value = "";
+  document.getElementById("cxLoginCodigo").style.display = "none";
   msg.textContent = "";
-  // Primeiro acesso ou "esqueci o PIN": a pessoa acabou de provar o e-mail, agora escolhe o PIN dela antes de abrir o painel.
-  if (data.precisaCriarPin) { mostrarCriarPin(); return; }
-  await abrirPainelConteudo(data.matricula);
+  mostrarCriarSenha(data, matricula);
 }
 
 // ---- ANEXOS GENÉRICOS (vB.4) — qualquer tela chama abrirModalAnexos(tabela,
@@ -428,8 +421,8 @@ function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, 
   if (authMatricula != null) sessionStorage.setItem("authMatricula", authMatricula);
   if (authNivel) sessionStorage.setItem("authNivel", authNivel);
 }
-// A sessão é de quem entrou com a senha de acesso administrativo (tem nível de papel e/ou permissões)? A de PIN ou de código de e-mail é de membro: as telas e as
-// rotas da liderança (tarefas de fluxo, delegações, trocar a senha) não valem para ela.
+// A sessão é de quem tem cargo (tem nível de papel e/ou permissões)? A de quem não tem cargo é de membro (desde o login novo, todos entram com a senha): as telas e as
+// rotas da liderança (tarefas de fluxo, delegações) não valem para ela.
 function sessaoDeLiderancaNaTela() {
   return !!(authToken && (authNivel || (authPermissoes && authPermissoes.length)));
 }
@@ -491,7 +484,8 @@ async function fetchProtegido(url, opts = {}) {
   if (!opts.semFator) {
     const primeira = await fetchProtegido(url, Object.assign({}, opts, { semFator: true }));
     if (primeira.status !== 428) return primeira;
-    const ok = await confirmarFatorAgora();
+    const corpo428 = await primeira.clone().json().catch(() => null);
+    const ok = await confirmarFatorAgora(corpo428 && corpo428.confirmarCom);
     if (!ok) return primeira;
     return fetchProtegido(url, Object.assign({}, opts, { semFator: true }));
   }
@@ -509,6 +503,14 @@ async function fetchProtegido(url, opts = {}) {
     throw falhaDeRede;
   }
   if (res.status === 401) {
+    // Login novo: a sessão de 12 h venceu num aparelho lembrado? Renova pelo cookie do aparelho e repete a chamada UMA vez. Se a renovação trouxe OUTRA
+    // pessoa (outra entrada lembrada depois, neste aparelho), nada se repete: a tela recomeça com a sessão nova.
+    if (!opts.jaRenovou && aparelhoLembradoNaPagina()) {
+      const antes = authMatricula;
+      const nova = await renovarEntrada();
+      if (nova && String(nova.matricula) === String(antes)) return fetchProtegido(url, Object.assign({}, opts, { jaRenovou: true }));
+      if (nova) { mostrarTelaPainelInicial(); throw new Error("Sessão renovada para outra pessoa"); }
+    }
     // v7.6 — a sessão pode ter sido ENCERRADA (saiu em outro aparelho, senha trocada, cargo alterado...): o servidor diz "Sua sessão foi encerrada. Entre
     // novamente." e a tela trata igual à sessão vencida.
     const dados401 = await res.clone().json().catch(() => null);
@@ -519,11 +521,7 @@ async function fetchProtegido(url, opts = {}) {
   }
   if (res.status === 403) {
     const data = await res.clone().json().catch(() => null);
-    if (data && data.criarPin) {
-      // Sessão aberta com o PIN provisório da Secretaria: só serve para criar o PIN próprio.
-      mostrarToast("Crie o seu PIN para continuar.", "erro");
-      mostrarCriarPin();
-    } else if (data && data.termosPendentes && data.termosPendentes.length > 0) {
+    if (data && data.termosPendentes && data.termosPendentes.length > 0) {
       mostrarToast("Assine os termos pendentes para continuar.", "erro");
       mostrarModalTermos(data.termosPendentes);
     } else {
@@ -598,7 +596,7 @@ function mostrarTelaPainelInicial() {
   // FASE 10 — a casca da entrada (a marca e o fundo) só enquanto não há sessão; com sessão, abrirPainelConteudo tira
   document.getElementById("telaPainel").classList.toggle("tela-entrada", !(authToken && authMatricula));
   document.getElementById("resultadoLogin").textContent = "";
-  document.getElementById("cxCriarPin").style.display = "none";
+  document.getElementById("cxCriarSenha").style.display = "none";
   if (authToken && authMatricula) {
     abrirPainelConteudo(authMatricula);
   } else {
@@ -608,9 +606,7 @@ function mostrarTelaPainelInicial() {
 }
 
 // ---- Painel único: um só acesso; o que aparece depende das permissões ----
-// Fecho da v7.5: TODA entrada tem sessão (token). O membro comum entra com a matrícula + PIN de 4 números (ou pelo código do e-mail, que também serve de
-// "primeiro acesso" e de "esqueci meu PIN"); quem tem acesso administrativo digita a senha no lugar do PIN e abre todas as abas permitidas.
-// Antes, sem senha, o painel abria só com a matrícula digitada e sem sessão nenhuma.
+// TODA entrada tem sessão (token). Desde o login novo (03/12/2026), todos entram com a matrícula e a SUA senha; o que aparece depende das permissões.
 
 // POST JSON sem sessão (login). Nunca lança: falha de rede ou resposta que não é JSON vira { sucesso:false, mensagem }.
 async function postJsonSemSessao(url, corpo) {
@@ -624,76 +620,166 @@ async function postJsonSemSessao(url, corpo) {
   }
 }
 
+// ---- A ENTRADA (login novo, issue #120, 03/12/2026): a matrícula e a senha da pessoa, numa porta só (auth/entrar), para o membro e para a liderança ----
+// A resposta diz o passo seguinte: a sessão; "crie a sua senha" (o PIN antigo, a senha provisória da secretaria, a senha antiga fraca); ou, na Geral, a chave
+// do aparelho (ou o cadastro da primeira). "Lembrar este aparelho": o servidor põe um cookie só dele (HttpOnly), e a entrada se renova sozinha (renovarEntrada).
+const CHAVE_LEMBRADO = "ieadespaAparelhoLembrado";   // só um "sim" para saber se vale tentar renovar: o segredo do aparelho mora no cookie, que a página não lê
+let entradaPendente = null;   // { matricula, senha, lembrar } — até a entrada terminar (no fim, o navegador guarda a senha certa: a nova, se foi criada)
+let criarSenhaPendente = null;   // { bilhete, matricula }
+let segundoFatorPendente = null;   // { bilhete, opcoes, cadastrar }
+let entrandoAgora = false;   // o pedido de entrar em curso
+
 async function acessarPainel() {
   const matricula = document.getElementById("matriculaPainel").value.trim();
-  const segredo = document.getElementById("senhaPainel").value;
+  const senha = document.getElementById("senhaPainel").value;
+  const lembrar = document.getElementById("lembrarAparelho").checked;
   const msg = document.getElementById("resultadoLogin");
-  if (!matricula) {
-    msg.textContent = "Informe sua matrícula.";
-    return;
-  }
-  if (!segredo) {
-    msg.textContent = "Informe o seu PIN de 4 números. Primeiro acesso ou esqueceu? Use o link do código por e-mail, logo abaixo.";
-    return;
-  }
-
-  let data;
-  if (/^\d{4}$/.test(segredo)) {
-    // PIN do membro. Se não servir, tenta como senha de liderança (há quem tenha senha de 4 números) antes de desistir.
-    data = await postJsonSemSessao(`${API_BASE}/membro/entrar`, { matricula, pin: segredo });
-    if (!data.sucesso) {
-      const lideranca = await postJsonSemSessao(`${API_BASE}/auth/login`, { matricula, senha: segredo });
-      if (!lideranca.sucesso) { msg.textContent = data.mensagem; return; }
-      data = lideranca;
-    }
-  } else {
-    data = await postJsonSemSessao(`${API_BASE}/auth/login`, { matricula, senha: segredo });
-    if (!data.sucesso) { msg.textContent = data.mensagem; return; }
-  }
-
-  // vD.4 — senha certa da liderança abre a SEGUNDA ETAPA (chave de acesso do aparelho ou código por e-mail), não a sessão
-  if (data.segundoFator) { mostrarSegundoFator(data, matricula); return; }
-
-  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
-  document.getElementById("senhaPainel").value = "";
+  if (!/^\d{1,9}$/.test(matricula)) { msg.textContent = "Digite a sua matrícula (só os números)."; return; }
+  if (!senha) { msg.textContent = "Digite a sua senha. Esqueceu, ou é o primeiro acesso? Use os links logo abaixo."; return; }
+  if (entrandoAgora) return;   // o clique duplo em "Entrar" não gasta duas tentativas
+  entrandoAgora = true;
+  msg.textContent = "Entrando…";
+  await repetirSairPendente();   // o "Sair" de antes que não chegou ao servidor vai primeiro (com o cookie antigo), para não encerrar a entrada nova
+  const data = await postJsonSemSessao(`${API_BASE}/auth/entrar`, { matricula: Number(matricula), senha, lembrar });
+  entrandoAgora = false;
+  if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível entrar."; return; }
   msg.textContent = "";
-  if (data.avisoFator) mostrarToast(data.avisoFator, "erro");
-  if (data.pinProvisorio) { mostrarCriarPin(); return; }          // entrou com o PIN que a Secretaria gerou: precisa criar o próprio
-  if (data.termosPendentes && data.termosPendentes.length > 0) {
-    await mostrarModalTermos(data.termosPendentes);
-    return;
+  entradaPendente = { matricula, senha, lembrar };
+  await seguirEntrada(data);
+}
+
+// ---- O APARELHO LEMBRADO: ao abrir a página sem sessão na aba, e quando a sessão de 12 h vence (o 401 do fetchProtegido), a entrada se renova sozinha
+// pelo cookie do aparelho (auth/renovar). Sem o cookie, vencido (30 dias sem uso) ou encerrado (Sair, "Minhas sessões", senha trocada): a tela de entrar. ----
+let renovandoEntrada = null;   // a renovação em curso: uma só, mesmo com várias chamadas recusadas ao mesmo tempo
+function aparelhoLembradoNaPagina() { try { return localStorage.getItem(CHAVE_LEMBRADO) === "1"; } catch (_) { return false; } }
+
+// Promise<objeto da entrada | null>. Só a recusa do servidor (401) apaga a marca; sem internet, a marca fica para a próxima vez.
+function renovarEntrada() {
+  if (!aparelhoLembradoNaPagina()) return Promise.resolve(null);
+  if (!renovandoEntrada) {
+    renovandoEntrada = (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/auth/renovar`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const data = await res.json().catch(() => null);
+        if (res.status === 401) { try { localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento */ } }
+        if (!res.ok || !data || !data.sucesso || !data.token) return null;
+        salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+        return data;
+      } catch (_) { return null; }
+    })().finally(() => { renovandoEntrada = null; });
   }
+  return renovandoEntrada;
+}
+
+// Ao abrir: a tela de entrar fica escondida enquanto a renovação responde (sem piscar o formulário para quem já está lembrado).
+async function entrarPeloAparelhoLembrado() {
+  if (authToken || !aparelhoLembradoNaPagina()) return;
+  const tela = document.getElementById("telaPainel");
+  tela.classList.add("renovando-entrada");
+  const data = await renovarEntrada();
+  tela.classList.remove("renovando-entrada");
+  if (!data) return;
+  if (data.termosPendentes && data.termosPendentes.length > 0) { await mostrarModalTermos(data.termosPendentes); return; }
+  mostrarTelaPainelInicial();
+}
+
+// ---- O LINK de criar a senha (decisão do Presidente de 04/12/2026): quem recebe um cargo ganha no e-mail o endereço "…/#criar-senha=<segredo>". O segredo
+// vem depois do "#" (o navegador não o manda ao servidor) e sai do endereço na hora (não fica no histórico nem aparece se a tela for compartilhada). Abrir o
+// link dá só o "crie a sua senha" (auth/link-senha); o link é gasto quando a senha é salva (auth/criar-senha).
+const TEXTO_LINK_NAO_VALE = "Este link não vale mais: ele vale uma vez só, por 24 horas, e cai quando sai outro. Peça outro à secretaria, ou use \"Esqueci a senha\" na tela de entrar.";
+function lerLinkCriarSenha() {
+  const hash = String(location.hash || "");
+  if (!hash.startsWith("#criar-senha=")) return null;
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (_) { /* navegador antigo: o endereço fica, o link vale uma vez só */ }
+  const m = /^#criar-senha=([A-Za-z0-9_-]{43})$/.exec(hash);
+  return m ? m[1] : "";
+}
+async function abrirLinkCriarSenha(segredo) {
+  esconderTodasAsTelas();
+  const tela = document.getElementById("telaPainel");
+  tela.style.display = "flex";
+  tela.classList.add("tela-entrada");
+  document.getElementById("cxPainelConteudo").style.display = "none";
+  document.getElementById("cxCriarSenha").style.display = "none";
+  document.getElementById("cxLoginPainel").style.display = "block";
+  const msg = document.getElementById("resultadoLogin");
+  msg.textContent = "Abrindo o link…";
+  const data = segredo ? await postJsonSemSessao(`${API_BASE}/auth/link-senha`, { link: segredo }) : { sucesso: false, mensagem: TEXTO_LINK_NAO_VALE };
+  if (!data.sucesso || !data.bilhete) { msg.textContent = data.mensagem || TEXTO_LINK_NAO_VALE; return; }
+  msg.textContent = "";
+  entradaPendente = null;
+  mostrarCriarSenha(data, data.matricula);
+}
+// Ao abrir a página: o link de criar a senha vem antes do aparelho lembrado (é outra pessoa, ou a mesma recomeçando com o cargo novo). Com a página já
+// aberta, o link colado na mesma aba só muda o "#" (o navegador não recarrega): o hashchange cuida dele.
+document.addEventListener("DOMContentLoaded", () => {
+  const segredo = lerLinkCriarSenha();
+  if (segredo !== null) { abrirLinkCriarSenha(segredo); return; }
+  entrarPeloAparelhoLembrado();
+});
+window.addEventListener("hashchange", () => {
+  const segredo = lerLinkCriarSenha();
+  if (segredo !== null) abrirLinkCriarSenha(segredo);
+});
+
+// O passo seguinte de qualquer resposta de entrada (auth/entrar, auth/criar-senha): a sessão, "crie a sua senha" ou a chave da Geral.
+async function seguirEntrada(data) {
+  if (data.criarSenha) { mostrarCriarSenha(data, entradaPendente && entradaPendente.matricula); return; }
+  if (data.segundoFator) { mostrarSegundoFator(data); return; }
+  await concluirEntrada(data);
+}
+
+async function concluirEntrada(data) {
+  const p = entradaPendente || {};
+  entradaPendente = null;
+  criarSenhaPendente = null;
+  segundoFatorPendente = null;
+  const matricula = data.matricula != null ? String(data.matricula) : p.matricula;
+  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+  try { if (p.lembrar) localStorage.setItem(CHAVE_LEMBRADO, "1"); else localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento: só não renova sozinho */ }
+  guardarSenhaNoNavegador(matricula, p.senha, data.nome);
+  ["senhaPainel", "novaSenhaInput", "novaSenhaRepetir"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
+  document.getElementById("cxSegundoFator").style.display = "none";
+  document.getElementById("cxCriarSenha").style.display = "none";
+  document.getElementById("resultadoLogin").textContent = "";
+  if (data.termosPendentes && data.termosPendentes.length > 0) { await mostrarModalTermos(data.termosPendentes); return; }
   await abrirPainelConteudo(matricula);
 }
 
-// ---- vD.4 — segunda etapa do login da liderança: chave de acesso (passkey) com código por e-mail de reserva ----
-// A senha certa devolve um bilhete de 5 minutos e diz a etapa ("chave" se a pessoa já cadastrou um aparelho, "codigo" se só
-// tem e-mail). A chave é a biblioteca @simplewebauthn/browser (vendor/) chamando navigator.credentials; o servidor confere
-// o desafio de uso único. Em caso de falha, a tela sempre oferece o código por e-mail.
-let segundoFatorPendente = null; // { bilhete, matricula, opcoes, podeCodigo }
-const temChaveDeAcessoNoNavegador = () => !!(window.SimpleWebAuthnBrowser && SimpleWebAuthnBrowser.browserSupportsWebAuthn());
+// Pede ao navegador que guarde a matrícula e a senha (Chrome, Edge e Android pela API de credenciais; o Safari e os outros oferecem pelo próprio formulário).
+function guardarSenhaNoNavegador(matricula, senha, nome) {
+  try {
+    if (!matricula || !senha || typeof window.PasswordCredential !== "function" || !navigator.credentials || typeof navigator.credentials.store !== "function") return;
+    navigator.credentials.store(new window.PasswordCredential({ id: String(matricula), password: senha, name: nome || String(matricula) })).catch(() => { /* a pessoa recusou */ });
+  } catch (_) { /* navegador sem a API */ }
+}
 
-function mostrarSegundoFator(data, matricula) {
-  segundoFatorPendente = { bilhete: data.bilhete, matricula, opcoes: data.opcoes || null, podeCodigo: !!data.podeCodigo };
-  const temChave = data.segundoFator === "chave";
+// ---- a GERAL, depois da senha: a chave do aparelho (vD.4), sem código por e-mail ----
+// "chave": a pessoa já tem; a tela pede a digital ou o rosto na hora (o botão fica para repetir). "cadastrar": ainda não tem; cadastra a deste aparelho, uma vez.
+const temChaveDeAcessoNoNavegador = () => !!(window.SimpleWebAuthnBrowser && SimpleWebAuthnBrowser.browserSupportsWebAuthn());
+const MENSAGEM_SEM_CHAVE_NO_NAVEGADOR = "Este navegador não oferece a chave do aparelho. Entre pelo celular ou por um navegador atualizado (Chrome, Edge ou Safari).";
+
+function mostrarSegundoFator(data) {
+  const cadastrar = data.segundoFator === "cadastrar";
+  segundoFatorPendente = { bilhete: data.bilhete, opcoes: data.opcoes || null, cadastrar };
+  document.getElementById("cxLoginPainel").style.display = "block";
   document.getElementById("cxSegundoFator").style.display = "block";
-  document.getElementById("btnUsarChaveAcesso").style.display = temChave ? "" : "none";
-  document.getElementById("cxCodigoFator").style.display = temChave ? "none" : "block";
-  document.getElementById("linkCodigoFator").style.display = temChave && data.podeCodigo ? "" : "none";
-  document.getElementById("codigoFatorInput").value = "";
-  document.getElementById("segundoFatorTexto").textContent = temChave
-    ? "Senha certa. Agora confirme com a chave de acesso deste aparelho (digital, rosto ou senha do aparelho)."
-    : `Senha certa. Enviamos um código de 6 números para ${data.emailMascarado || "o e-mail do seu cadastro"}.${data.avisoCodigo ? " " + data.avisoCodigo : ""}`;
-  document.getElementById("resultadoLogin").textContent = "";
-  if (temChave) usarChaveAcessoAcao();   // já pede a chave na hora; o botão fica para repetir
-  else document.getElementById("codigoFatorInput").focus();
+  document.getElementById("btnUsarChaveAcesso").style.display = cadastrar ? "none" : "";
+  document.getElementById("btnCadastrarPrimeiraChave").style.display = cadastrar ? "" : "none";
+  document.getElementById("segundoFatorTexto").textContent = cadastrar
+    ? "Senha certa. Na Geral, a entrada também pede a digital, o rosto ou o bloqueio de tela deste aparelho. Cadastre agora (uma vez só) e entre."
+    : "Senha certa. Agora confirme com a digital, o rosto ou o bloqueio de tela deste aparelho.";
+  const msg = document.getElementById("resultadoLogin");
+  msg.textContent = "";
+  if (!temChaveDeAcessoNoNavegador()) { msg.textContent = MENSAGEM_SEM_CHAVE_NO_NAVEGADOR; return; }
+  if (!cadastrar) usarChaveAcessoAcao();
 }
 
 async function usarChaveAcessoAcao() {
   const p = segundoFatorPendente;
   if (!p) return;
   const msg = document.getElementById("resultadoLogin");
-  if (!temChaveDeAcessoNoNavegador()) { msg.textContent = "Este navegador não tem chave de acesso. Use o código por e-mail."; return; }
+  if (!temChaveDeAcessoNoNavegador()) { msg.textContent = MENSAGEM_SEM_CHAVE_NO_NAVEGADOR; return; }
   try {
     let opcoes = p.opcoes;
     if (!opcoes) {
@@ -705,84 +791,170 @@ async function usarChaveAcessoAcao() {
     const resposta = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: opcoes });
     const data = await postJsonSemSessao(`${API_BASE}/auth/segundo-fator/chave`, { bilhete: p.bilhete, resposta });
     if (!data.sucesso) { msg.textContent = data.mensagem; return; }
-    await concluirEntradaLideranca(data, p.matricula);
+    await concluirEntrada(data);
   } catch (e) {
     msg.textContent = /NotAllowed|Abort/i.test(String(e && e.name))
-      ? "A confirmação foi cancelada no aparelho. Tente de novo ou use o código por e-mail."
-      : "Não foi possível usar a chave de acesso neste aparelho. Use o código por e-mail.";
+      ? "A confirmação foi cancelada no aparelho. Toque em \"Confirmar\" para tentar de novo."
+      : "Não foi possível usar a chave deste aparelho. Se trocou de aparelho, peça à Secretaria Geral para tirar a chave antiga.";
   }
 }
 
-async function pedirCodigoFatorAcao() {
+async function cadastrarPrimeiraChaveAcao() {
   const p = segundoFatorPendente;
-  if (!p) return;
-  const data = await postJsonSemSessao(`${API_BASE}/auth/segundo-fator/codigo/enviar`, { bilhete: p.bilhete });
-  document.getElementById("resultadoLogin").textContent = data.mensagem || (data.sucesso ? "Código enviado." : "Não foi possível enviar o código.");
-  if (data.sucesso) { document.getElementById("cxCodigoFator").style.display = "block"; document.getElementById("codigoFatorInput").focus(); }
+  if (!p || !p.cadastrar) return;
+  const msg = document.getElementById("resultadoLogin");
+  if (!temChaveDeAcessoNoNavegador()) { msg.textContent = MENSAGEM_SEM_CHAVE_NO_NAVEGADOR; return; }
+  try {
+    let opcoes = p.opcoes;
+    if (!opcoes) {
+      const o = await postJsonSemSessao(`${API_BASE}/auth/segundo-fator/cadastro/opcoes`, { bilhete: p.bilhete });
+      if (!o.sucesso) { msg.textContent = o.mensagem; return; }
+      opcoes = o.opcoes;
+    }
+    p.opcoes = null;   // cada desafio vale uma vez
+    const resposta = await SimpleWebAuthnBrowser.startRegistration({ optionsJSON: opcoes });
+    const data = await postJsonSemSessao(`${API_BASE}/auth/segundo-fator/cadastro`, { bilhete: p.bilhete, resposta, apelido: nomeDoAparelho() });
+    if (!data.sucesso) { msg.textContent = data.mensagem; return; }
+    mostrarToast("A chave deste aparelho foi cadastrada.", "sucesso");
+    await concluirEntrada(data);
+  } catch (e) {
+    const nome = String(e && e.name);
+    msg.textContent = /InvalidState/i.test(nome)
+      ? "Este aparelho já tem uma chave para a sua matrícula. Cancele e entre de novo com a senha."
+      : /NotAllowed|Abort/i.test(nome)
+        ? "O cadastro foi cancelado no aparelho. Toque em \"Cadastrar\" para tentar de novo."
+        : "O aparelho não conseguiu cadastrar a chave. Tente de novo ou use outro aparelho.";
+  }
 }
 
-async function confirmarCodigoFatorAcao() {
-  const p = segundoFatorPendente;
-  if (!p) return;
-  const msg = document.getElementById("resultadoLogin");
-  const codigo = document.getElementById("codigoFatorInput").value.trim();
-  if (!/^\d{6}$/.test(codigo)) { msg.textContent = "Digite os 6 números do código."; return; }
-  const data = await postJsonSemSessao(`${API_BASE}/auth/segundo-fator/codigo`, { bilhete: p.bilhete, codigo });
-  if (!data.sucesso) { msg.textContent = data.mensagem; return; }
-  await concluirEntradaLideranca(data, p.matricula);
+// O nome que aparece em "Chaves de acesso" (para saber de qual aparelho é cada chave).
+function nomeDoAparelho() {
+  const ua = String(navigator.userAgent || "");
+  if (/iPhone/i.test(ua)) return "iPhone";
+  if (/iPad/i.test(ua)) return "iPad";
+  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? "Celular Android" : "Tablet Android";
+  if (/Mac OS X/i.test(ua)) return "Mac";
+  if (/Windows/i.test(ua)) return "Computador Windows";
+  return "Este aparelho";
 }
 
 function cancelarSegundoFatorAcao() {
   segundoFatorPendente = null;
+  entradaPendente = null;
   document.getElementById("cxSegundoFator").style.display = "none";
   document.getElementById("resultadoLogin").textContent = "";
-}
-
-async function concluirEntradaLideranca(data, matricula) {
-  segundoFatorPendente = null;
-  document.getElementById("cxSegundoFator").style.display = "none";
-  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
   document.getElementById("senhaPainel").value = "";
-  document.getElementById("resultadoLogin").textContent = "";
-  if (data.termosPendentes && data.termosPendentes.length > 0) { await mostrarModalTermos(data.termosPendentes); return; }
-  await abrirPainelConteudo(matricula);
 }
 
-// Confirmação reforçada (os quatro atos): a rota responde 428 quando a última confirmação passou de 10 minutos; aqui a pessoa
-// confirma de novo (chave do aparelho ou código por e-mail), a sessão é reassinada com o carimbo novo e a chamada é repetida.
-async function confirmarFatorAgora() {
+// ---- "CRIE A SUA SENHA": uma vez, com o bilhete de 5 minutos que a credencial certa abriu (auth/entrar, o código do "esqueci" ou o link do cargo) ----
+const TEXTO_CRIAR_SENHA = {
+  PIN: "O PIN de 4 números acabou: agora cada pessoa entra com a sua senha. Crie a sua (uma vez só) e entre.",
+  PROVISORIA: "Você entrou com a senha provisória da secretaria. Crie agora a sua senha, que só você sabe.",
+  FRACA: "A sua senha antiga é fácil de adivinhar. Crie uma nova: ela vale para tudo no sistema.",
+  ESQUECI: "Código confirmado. Crie a sua nova senha.",
+  LINK: "Você recebeu um cargo no sistema da IEADESPA. Crie a sua senha (uma vez só): ela vale para tudo no sistema, e o navegador pode guardá-la."
+};
+function mostrarCriarSenha(data, matricula) {
+  const lembrar = entradaPendente ? !!entradaPendente.lembrar : document.getElementById("lembrarAparelho").checked;
+  criarSenhaPendente = { bilhete: data.bilhete, matricula: String(matricula || "") };
+  entradaPendente = { matricula: criarSenhaPendente.matricula, senha: null, lembrar };   // a senha antiga (o PIN, a provisória) nunca vai para o navegador
+  document.getElementById("cxLoginPainel").style.display = "none";
+  document.getElementById("cxPainelConteudo").style.display = "none";
+  document.getElementById("cxCriarSenha").style.display = "block";
+  document.getElementById("criarSenhaTexto").textContent = TEXTO_CRIAR_SENHA[data.criarSenha] || TEXTO_CRIAR_SENHA.ESQUECI;
+  document.getElementById("criarSenhaMatricula").value = criarSenhaPendente.matricula;
+  document.getElementById("resultadoCriarSenha").textContent = "";
+  ["senhaPainel", "novaSenhaInput", "novaSenhaRepetir"].forEach((id) => { document.getElementById(id).value = ""; });
+  document.getElementById("novaSenhaInput").focus();
+}
+
+async function criarSenhaAcao() {
+  const p = criarSenhaPendente;
+  const msg = document.getElementById("resultadoCriarSenha");
+  if (!p) { msg.textContent = "A confirmação venceu. Entre de novo com a matrícula e a senha."; return; }
+  const senha = document.getElementById("novaSenhaInput").value;
+  const repetir = document.getElementById("novaSenhaRepetir").value;
+  if ([...senha].length < 8) { msg.textContent = "A senha precisa ter pelo menos 8 caracteres."; return; }
+  if (senha !== repetir) { msg.textContent = "As duas senhas não são iguais. Digite de novo."; return; }
+  if (p.enviando) return;   // o clique duplo em "Salvar" não manda dois pedidos
+  p.enviando = true;
+  msg.textContent = "Salvando…";
+  const lembrar = !!(entradaPendente && entradaPendente.lembrar);
+  const data = await postJsonSemSessao(`${API_BASE}/auth/criar-senha`, { bilhete: p.bilhete, senha, lembrar });
+  p.enviando = false;
+  if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível salvar a senha."; return; }
+  msg.textContent = "";
+  criarSenhaPendente = null;
+  entradaPendente = { matricula: p.matricula, senha, lembrar };
+  document.getElementById("cxCriarSenha").style.display = "none";
+  await seguirEntrada(data);
+}
+
+function cancelarCriarSenhaAcao() {
+  criarSenhaPendente = null;
+  entradaPendente = null;
+  ["novaSenhaInput", "novaSenhaRepetir"].forEach((id) => { document.getElementById(id).value = ""; });
+  document.getElementById("cxCriarSenha").style.display = "none";
+  document.getElementById("cxLoginPainel").style.display = "block";
+  document.getElementById("resultadoLogin").textContent = "";
+}
+
+// Confirmação reforçada (os atos de dinheiro grande, cargo, delegação, exclusão LGPD): a rota responde 428 quando a última confirmação passou de 10 minutos e
+// diz como confirmar (`confirmarCom`): na Geral, a chave do aparelho; nos outros cargos, a senha de novo (login novo, 03/12/2026: sem código por e-mail).
+// Confirmada, a sessão é reassinada com o carimbo novo e a chamada se repete uma vez (fetchProtegido).
+async function confirmarFatorAgora(com) {
   const cabecalhos = { "Content-Type": "application/json" };
   const chamar = (caminho, corpo) => fetchProtegido(`${API_BASE}/chaves-acesso/${caminho}`, { method: "POST", headers: cabecalhos, body: JSON.stringify(corpo || {}), semFator: true }).then((r) => r.json());
   let data = null;
-  if (temChaveDeAcessoNoNavegador()) {
+  if (com === "CHAVE") {
+    if (!temChaveDeAcessoNoNavegador()) { mostrarToast("Este ato pede a chave do aparelho, e este navegador não a oferece. Use o celular ou o computador em que ela está cadastrada.", "erro"); return false; }
     const o = await chamar("confirmar/opcoes");
-    if (o.sucesso) {
-      try {
-        const resposta = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: o.opcoes });
-        data = await chamar("confirmar", { resposta });
-      } catch (_) { data = null; }
-    }
+    if (!o.sucesso) { mostrarToast(o.mensagem || "Não foi possível pedir a confirmação.", "erro"); return false; }
+    try {
+      const resposta = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: o.opcoes });
+      data = await chamar("confirmar", { resposta });
+    } catch (_) { mostrarToast("A confirmação foi cancelada no aparelho.", "erro"); return false; }
+  } else {
+    const senha = await pedirSenhaDeNovo();
+    if (!senha) return false;
+    data = await chamar("confirmar/senha", { senha });
   }
-  if (!data || !data.sucesso) {
-    const envio = await chamar("confirmar/codigo/enviar");
-    if (!envio.sucesso) { mostrarToast(envio.mensagem || "Não foi possível confirmar. Cadastre uma chave de acesso em Meu Painel → Segurança.", "erro"); return false; }
-    const codigo = await pedirTexto("Este ato exige confirmação. " + (envio.mensagem || "Enviamos um código ao seu e-mail.") + " Digite o código:", "6 números", "");
-    if (!codigo) return false;
-    data = await chamar("confirmar/codigo", { codigo: String(codigo).trim() });
-    if (!data.sucesso) { mostrarToast(data.mensagem || "Código não confirmado.", "erro"); return false; }
-  }
+  if (!data || !data.sucesso) { mostrarToast((data && data.mensagem) || "Não foi possível confirmar.", "erro"); return false; }
   authToken = data.token;
   sessionStorage.setItem("authToken", data.token);
   return true;
+}
+
+// Promise<string|null> — a senha digitada num campo de senha de verdade (o gerenciador do navegador preenche), ou null se cancelou.
+function pedirSenhaDeNovo() {
+  return new Promise((resolve) => {
+    const caixa = document.getElementById("modalCaixa");
+    caixa.innerHTML = `
+      <h3>Confirme que é você</h3>
+      <p>Este ato pede a sua senha de novo.</p>
+      <form id="formConfirmarSenha" method="post" action="#">
+        <input type="text" name="username" class="campo-so-gerenciador" autocomplete="username" readonly tabindex="-1" aria-hidden="true" value="${escaparHtmlEbd(authMatricula || "")}" />
+        <div class="input-group"><label for="modalSenha">Senha</label><input type="password" id="modalSenha" maxlength="200" autocomplete="current-password" /></div>
+        <div class="modal-acoes">
+          <button type="button" class="btn-confirmar btn-secundario" id="modalCancelar">Cancelar</button>
+          <button type="submit" class="btn-confirmar" id="modalConfirmar">Confirmar</button>
+        </div>
+      </form>`;
+    document.getElementById("modalOverlay").classList.remove("escondido");
+    const campo = document.getElementById("modalSenha");
+    campo.focus();
+    document.getElementById("formConfirmarSenha").onsubmit = (ev) => { ev.preventDefault(); const v = campo.value; fecharModal(); resolve(v || null); };
+    document.getElementById("modalCancelar").onclick = () => { fecharModal(); resolve(null); };
+  });
 }
 
 // Meu Painel → Segurança: as chaves de acesso da própria pessoa
 async function carregarChavesAcesso() {
   const c = document.getElementById("resultadoChavesAcesso");
   if (!c) return;
-  if (!authToken) { c.innerHTML = "<p class='subtitle'>Disponível só para quem entrou com senha de liderança.</p>"; return; }
+  if (!authToken) { c.innerHTML = "<p class='subtitle'>Entre no sistema para ver as suas chaves.</p>"; return; }
   const res = await fetchProtegido(`${API_BASE}/chaves-acesso`, { semFator: true });
-  if (res.status === 403) { c.innerHTML = "<p class='subtitle'>Chaves de acesso são da liderança (sessão com senha). O PIN do membro já é o fator dele.</p>"; return; }
+  if (res.status === 403) { c.innerHTML = "<p class='subtitle'>As chaves de acesso são da liderança. Para entrar, a sua senha basta.</p>"; return; }
   const data = await jsonDaTela(res, c, "lista");
   if (data === null) return;
   if (data.sucesso === false) { c.innerHTML = `<p class='subtitle'>${escaparHtmlEbd(data.mensagem || "")}</p>`; return; }
@@ -795,7 +967,7 @@ async function carregarChavesAcesso() {
     </tr>`).join("");
   const tabela = linhas
     ? `<table class="tabela-frequencia"><thead><tr><th>Aparelho</th><th>Cadastrada em</th><th>Último uso</th><th></th></tr></thead><tbody>${linhas}</tbody></table>`
-    : `<p class='subtitle'>Nenhuma chave cadastrada ainda. Enquanto não houver, a confirmação vai por código no e-mail${data.emailMascarado ? ` (${escaparHtmlEbd(data.emailMascarado)})` : " — e a sua matrícula não tem e-mail cadastrado: peça à Secretaria Geral"}.</p>`;
+    : `<p class='subtitle'>Nenhuma chave cadastrada ainda. ${data.confirmarCom === "CHAVE" ? "Na Geral, a próxima entrada pede o cadastro da chave deste aparelho." : "Nos outros cargos, a confirmação é a sua senha; a chave é opcional."}</p>`;
   const botao = temChaveDeAcessoNoNavegador()
     ? `<button class="btn-confirmar" type="button" data-on-click="cadastrarChaveAcessoAcao">🔑 Cadastrar este aparelho</button>`
     : "<span class='subtitle'>Este navegador não oferece chave de acesso; tente no celular ou num navegador atual.</span>";
@@ -806,7 +978,7 @@ async function cadastrarChaveAcessoAcao() {
   const apelido = await pedirTexto("Dê um nome a este aparelho (ex.: Celular da Maria):", "Nome do aparelho", "");
   if (apelido === null || apelido === undefined) return;
   const cabecalhos = { "Content-Type": "application/json" };
-  const o = await (await fetchProtegido(`${API_BASE}/chaves-acesso/registrar/opcoes`, { method: "POST", headers: cabecalhos, body: "{}", semFator: true })).json();
+  const o = await (await fetchProtegido(`${API_BASE}/chaves-acesso/registrar/opcoes`, { method: "POST", headers: cabecalhos, body: "{}" })).json();
   if (!o.sucesso) { mostrarToast(o.mensagem || "Não foi possível iniciar o cadastro.", "erro"); return; }
   let resposta;
   try { resposta = await SimpleWebAuthnBrowser.startRegistration({ optionsJSON: o.opcoes }); }
@@ -814,81 +986,32 @@ async function cadastrarChaveAcessoAcao() {
     mostrarToast(/InvalidState/i.test(String(e && e.name)) ? "Este aparelho já tem uma chave cadastrada para a sua matrícula." : "O cadastro foi cancelado ou o aparelho não respondeu.", "erro");
     return;
   }
-  const r = await (await fetchProtegido(`${API_BASE}/chaves-acesso/registrar`, { method: "POST", headers: cabecalhos, body: JSON.stringify({ resposta, apelido: String(apelido).trim() }), semFator: true })).json();
+  const r = await (await fetchProtegido(`${API_BASE}/chaves-acesso/registrar`, { method: "POST", headers: cabecalhos, body: JSON.stringify({ resposta, apelido: String(apelido).trim() }) })).json();
   mostrarToast(r.mensagem || (r.sucesso ? "Chave cadastrada." : "Não foi possível cadastrar."), r.sucesso ? "sucesso" : "erro");
   if (r.sucesso) carregarChavesAcesso();
 }
 
 async function removerChaveAcessoAcao(chaveId) {
   if (!(await confirmarAcao("Remover esta chave de acesso? Este aparelho deixa de confirmar a sua entrada.", "Remover"))) return;
-  const r = await (await fetchProtegido(`${API_BASE}/chaves-acesso/remover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaveId: Number(chaveId) }), semFator: true })).json();
+  const r = await (await fetchProtegido(`${API_BASE}/chaves-acesso/remover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaveId: Number(chaveId) }) })).json();
   mostrarToast(r.mensagem || "", r.sucesso ? "sucesso" : "erro");
   if (r.sucesso) carregarChavesAcesso();
 }
 
-// Tela de criar o PIN: depois do código por e-mail (primeiro acesso / esqueci) ou do PIN provisório da Secretaria.
-function mostrarCriarPin() {
-  document.getElementById("cxLoginPainel").style.display = "none";
-  document.getElementById("cxPainelConteudo").style.display = "none";
-  document.getElementById("cxCriarPin").style.display = "block";
-  document.getElementById("resultadoCriarPin").textContent = "";
-  document.getElementById("novoPinInput").value = "";
-  document.getElementById("novoPinRepetir").value = "";
-}
-
-async function criarPinAcao() {
-  const pin = document.getElementById("novoPinInput").value.trim();
-  const repetir = document.getElementById("novoPinRepetir").value.trim();
-  const msg = document.getElementById("resultadoCriarPin");
-  if (!/^\d{4}$/.test(pin)) { msg.textContent = "O PIN tem 4 números, sem letras nem espaços."; return; }
-  if (pin !== repetir) { msg.textContent = "Os dois PINs não são iguais. Digite de novo."; return; }
-  let data;
-  try {
-    const res = await fetchProtegido(`${API_BASE}/membro/pin`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) });
-    data = await res.json();
-  } catch (_) { msg.textContent = "Não foi possível salvar o PIN agora. Tente de novo."; return; }
-  if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível salvar o PIN."; return; }
-  if (data.token) { authToken = data.token; sessionStorage.setItem("authToken", authToken); }
-  document.getElementById("cxCriarPin").style.display = "none";
-  mostrarToast(data.mensagem, "sucesso");
-  await abrirPainelConteudo(authMatricula);
-}
-
-// Meu Painel > Meus Dados Cadastrais > Meu PIN de acesso.
-async function alterarMeuPinAcao() {
-  const msg = document.getElementById("resultadoAlterarPin");
-  const pinAtual = document.getElementById("pinAtualPessoal").value.trim();
-  const pin = document.getElementById("pinNovoPessoal").value.trim();
-  const repetir = document.getElementById("pinNovoRepetirPessoal").value.trim();
-  if (!/^\d{4}$/.test(pin)) { msg.textContent = "O novo PIN tem 4 números, sem letras nem espaços."; return; }
-  if (pin !== repetir) { msg.textContent = "Os dois PINs novos não são iguais."; return; }
-  const corpo = { pin };
-  if (pinAtual) corpo.pinAtual = pinAtual;
-  let data;
-  try {
-    const res = await fetchProtegido(`${API_BASE}/membro/pin`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-    data = await res.json();
-  } catch (_) { msg.textContent = "Não foi possível salvar o PIN agora. Tente de novo."; return; }
-  msg.textContent = data.mensagem || (data.sucesso ? "PIN alterado." : "Não foi possível alterar o PIN.");
-  if (data.sucesso) {
-    if (data.token) { authToken = data.token; sessionStorage.setItem("authToken", authToken); }
-    ["pinAtualPessoal", "pinNovoPessoal", "pinNovoRepetirPessoal"].forEach(id => { document.getElementById(id).value = ""; });
-  }
-}
-
-// Secretaria (permissão "pessoas"), na ficha da pessoa: gera um PIN provisório para quem não tem e-mail ou perdeu o acesso. Aparece uma vez só.
-async function gerarPinProvisorioAcao(membroId) {
+// Secretaria (permissão "pessoas"), na ficha da pessoa: gera a SENHA PROVISÓRIA (login novo) para quem não tem e-mail, esqueceu ou ficou bloqueado. Aparece
+// uma vez só; vale 7 dias e só serve para a pessoa criar a dela.
+async function gerarSenhaProvisoriaAcao(membroId) {
   const nome = ((window._pessoasCache || []).find(x => x.membroId === membroId) || {}).nome || `matrícula ${membroId}`;
-  if (!(await confirmarAcao(`Gerar um PIN provisório para ${nome}? Se a pessoa já tem PIN, ele deixa de valer.`, "Gerar PIN"))) return;
-  const cx = document.getElementById("resultadoPinProvisorio");
+  if (!(await confirmarAcao(`Gerar uma senha provisória para ${nome}? A senha de agora deixa de valer e as sessões abertas dela se encerram.`, "Gerar senha"))) return;
+  const cx = document.getElementById("resultadoSenhaProvisoria");
   let data;
   try {
     const res = await fetchProtegido(`${API_BASE}/gestao/pin-membro`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ membroId }) });
     data = await res.json();
   } catch (_) { return; }
-  if (!data.sucesso) { cx.textContent = data.mensagem || "Não foi possível gerar o PIN."; return; }
-  cx.innerHTML = `<p class="vol-selo-ok">PIN provisório de ${escaparHtmlEbd(data.nome)}: <strong style="font-size:1.4rem;letter-spacing:0.2em;">${escaparHtmlEbd(data.pin)}</strong></p>
-    <p class="subtitle">Entregue pessoalmente. Vale por ${Number(data.validadeDias)} dias; a pessoa cria o próprio PIN ao entrar. Esta tela não mostra o PIN de novo.${data.avisadoPorEmail ? " A pessoa também foi avisada por e-mail." : ""}</p>${!data.avisadoPorEmail && data.avisoEmailNaoSaiu ? `
+  if (!data.sucesso) { cx.textContent = data.mensagem || "Não foi possível gerar a senha provisória."; return; }
+  cx.innerHTML = `<p class="vol-selo-ok">Senha provisória de ${escaparHtmlEbd(data.nome)}: <strong style="font-size:1.4rem;letter-spacing:0.12em;">${escaparHtmlEbd(data.senhaProvisoria)}</strong></p>
+    <p class="subtitle">Entregue pessoalmente. Vale por ${Number(data.validadeDias)} dias; ao entrar com ela, a pessoa cria a própria senha. Esta tela não mostra a senha de novo.${data.avisadoPorEmail ? " A pessoa também foi avisada por e-mail." : ""}</p>${!data.avisadoPorEmail && data.avisoEmailNaoSaiu ? `
     <p class="vol-aviso">Atenção: o aviso por e-mail não saiu; avise a pessoa por outro meio.</p>` : ""}`;   // o aviso que não saiu, em destaque (o estilo de aviso da tela)
 }
 
@@ -951,7 +1074,7 @@ async function assinarTermoAtual(tipo) {
 
 async function abrirPainelConteudo(matricula) {
   document.getElementById("cxLoginPainel").style.display = "none";
-  document.getElementById("cxCriarPin").style.display = "none";
+  document.getElementById("cxCriarSenha").style.display = "none";
   document.getElementById("cxPainelConteudo").style.display = "flex";
   document.getElementById("telaPainel").classList.remove("tela-entrada");
   document.getElementById("nomeLogado").textContent = authNome || "";
@@ -959,8 +1082,8 @@ async function abrirPainelConteudo(matricula) {
   // FASE 10 — o Início: "Graça e paz, <primeiro nome>" (textContent: o nome nunca vira HTML)
   const saudacao = document.getElementById("inicioSaudacao");
   if (saudacao) saudacao.textContent = authNome ? `Graça e paz, ${String(authNome).trim().split(/\s+/)[0]}` : "Graça e paz!";
-  // Trocar senha é só de quem tem acesso administrativo (senha de liderança); o membro comum troca o PIN (cartão "Meu PIN", sempre visível).
-  document.getElementById("cxTrocarSenha").style.display = sessaoDeLiderancaNaTela() ? "block" : "none";
+  // "Trocar a minha senha" é de todos (login novo): a matrícula vai no campo escondido, para o navegador guardar a senha nova junto dela
+  document.getElementById("trocarSenhaMatricula").value = authMatricula || "";
   await carregarTurmasProfessorEbd();
   aplicarPermissoesNoMenu();
   await carregarPainelPessoal(matricula);
@@ -972,8 +1095,8 @@ async function abrirPainelConteudo(matricula) {
   // vB.4 — busca global: mesma restrição do sino (sem Lideranca, ninguém
   // tem permissão nenhuma pra nenhuma fonte de busca).
   document.getElementById("campoBuscaGlobal").parentElement.style.display = authToken ? "block" : "none";
-  // vB.5 — push é por matrícula autenticada (código por e-mail OU senha de
-  // Lideranca, tanto faz — as duas dão authToken); check-in só com
+  // vB.5 — push é por matrícula autenticada (qualquer entrada com a senha dá
+  // authToken); check-in só com
   // matrícula (sem token) nunca vê o botão.
   if (authToken) await configurarBotaoPush();
   // vB.7 — "Meu Perfil" é a sub-aba visível por padrão ao entrar (nunca
@@ -1221,7 +1344,7 @@ async function carregarMinhasTarefas(filtro) {
 // ---- SEGURANÇA: MINHAS SESSÕES + DELEGAÇÃO (vB.9) ----
 async function carregarMinhasSessoes() {
   const container = document.getElementById("resultadoMinhasSessoes");
-  if (!authToken) { container.innerHTML = "<p class='subtitle'>Disponível só pra quem entrou com sessão autenticada (senha ou código por e-mail).</p>"; return; }
+  if (!authToken) { container.innerHTML = "<p class='subtitle'>Entre no sistema para ver as suas sessões.</p>"; return; }
   const res = await fetchProtegido(`${API_BASE}/minhas-sessoes`);
   const sessoes = await jsonDaTela(res, container, "lista");
   if (sessoes === null) return;
@@ -1230,11 +1353,12 @@ async function carregarMinhasSessoes() {
     return;
   }
   container.innerHTML = `<table class="tabela-frequencia"><thead><tr>
-    <th>Dispositivo</th><th>Entrou em</th><th>Status</th><th></th>
+    <th>Dispositivo</th><th>Entrou em</th><th>Lembrado até</th><th>Status</th><th></th>
   </tr></thead><tbody>` + sessoes.map(s => `
     <tr>
-      <td style="max-width:320px; overflow-wrap:anywhere;">${escaparHtmlEbd(s.dispositivoInfo) || "—"}</td>
+      <td style="max-width:320px; overflow-wrap:anywhere;">${escaparHtmlEbd(s.dispositivoInfo) || "—"}${s.atual ? " <strong>(este aparelho)</strong>" : ""}</td>
       <td>${new Date(s.criadoEm).toLocaleString("pt-BR")}</td>
+      <td>${s.lembrarAte ? escaparHtmlEbd(new Date(s.lembrarAte + "Z").toLocaleDateString("pt-BR")) : "—"}</td>
       <td>${s.encerrada ? "<span class='badge-status badge-desligado'>Encerrada</span>" : "<span class='badge-status badge-ativo'>Ativa</span>"}</td>
       <td class="acoes-inline">${!s.encerrada ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarSessaoAcao" data-args-click="${argsAttr(String(s.sessaoId))}">Encerrar</button>` : ""}</td>
     </tr>
@@ -1353,15 +1477,16 @@ async function marcarTodasNotificacoesLidas() {
 
 // FASE 10: os avisos e a busca são painéis do lado — fecham pelo ✕, pelo fundo escurecido (fecharPaineisLado) ou pelo Esc (modulos/casca.js).
 
-// Self-service: só aparece pra quem logou com a senha da liderança (não vale a entrada por PIN
-// ou código). Pede a senha ATUAL: o token sozinho não basta para trocar a senha — um token
-// roubado ou deixado aberto numa tela não vira posse permanente da conta.
+// "Trocar a minha senha" (login novo): de qualquer pessoa que entrou. Pede a senha ATUAL: o token sozinho não basta para trocar a senha (um token roubado ou
+// deixado aberto numa tela não vira posse permanente da conta). Trocada, as outras sessões e os outros aparelhos lembrados se encerram.
 async function trocarMinhaSenha() {
   const senhaAtual = document.getElementById("senhaAtualPessoal").value;
   const novaSenha = document.getElementById("novaSenhaPessoal").value;
+  const repetir = document.getElementById("novaSenhaRepetirPessoal").value;
   const msg = document.getElementById("resultadoTrocaSenha");
-  if (!senhaAtual) { msg.textContent = "Informe a senha atual."; return; }
-  if (!novaSenha) { msg.textContent = "Informe a nova senha."; return; }
+  if (!senhaAtual) { msg.textContent = "Digite a senha atual."; return; }
+  if ([...novaSenha].length < 8) { msg.textContent = "A nova senha precisa ter pelo menos 8 caracteres."; return; }
+  if (novaSenha !== repetir) { msg.textContent = "As duas senhas novas não são iguais."; return; }
   const res = await fetchProtegido(`${API_BASE}/auth/senha`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1370,13 +1495,33 @@ async function trocarMinhaSenha() {
   const data = await res.json();
   avisarResultado(data);
   msg.textContent = data.mensagem || "";
-  if (data.sucesso) { document.getElementById("novaSenhaPessoal").value = ""; document.getElementById("senhaAtualPessoal").value = ""; }
+  if (data.sucesso) {
+    guardarSenhaNoNavegador(authMatricula, novaSenha, authNome);
+    ["senhaAtualPessoal", "novaSenhaPessoal", "novaSenhaRepetirPessoal"].forEach((id) => { document.getElementById(id).value = ""; });
+  }
 }
 
+// "Sair" que não chegou ao servidor (sem internet): o cookie do aparelho continua valendo lá. A marca fica, e o sair se repete sozinho ao abrir a página e
+// antes de entrar de novo (com o cookie antigo, que só o servidor esquece); a pessoa é avisada.
+const CHAVE_SAIR_PENDENTE = "ieadespaSairPendente";
+async function enviarSair(token) {
+  const cabecalhos = token ? { "x-auth-token": token, Authorization: "Bearer " + token } : {};
+  try { return (await fetch(`${API_BASE}/auth/logout`, { method: "POST", headers: cabecalhos, credentials: "same-origin" })).ok; } catch (_) { return false; }
+}
+async function repetirSairPendente() {
+  let pendente = false;
+  try { pendente = localStorage.getItem(CHAVE_SAIR_PENDENTE) === "1"; } catch (_) { /* sem armazenamento */ }
+  if (pendente && (await enviarSair(null))) { try { localStorage.removeItem(CHAVE_SAIR_PENDENTE); } catch (_) { /* sem armazenamento */ } }
+}
+document.addEventListener("DOMContentLoaded", repetirSairPendente);
+
 function sairDoPainel() {
-  if (authToken) {
-    fetchProtegido(`${API_BASE}/auth/logout`, { method: "POST" }).catch(() => { /* já tratado no fetchProtegido */ });
-  }
+  // o servidor encerra a sessão e esquece o aparelho lembrado (o cookie vai junto e volta apagado); sem sessão na aba, só o cookie é apagado
+  try { localStorage.removeItem(CHAVE_LEMBRADO); localStorage.setItem(CHAVE_SAIR_PENDENTE, "1"); } catch (_) { /* sem armazenamento */ }
+  enviarSair(authToken).then((chegou) => {
+    if (chegou) { try { localStorage.removeItem(CHAVE_SAIR_PENDENTE); } catch (_) { /* sem armazenamento */ } return; }
+    mostrarToast("Você saiu desta tela, mas sem internet o servidor não recebeu o aviso: este aparelho ainda está lembrado. Quando a internet voltar, abra o sistema de novo, que ele termina de sair.", "erro");
+  });
   limparSessao();
   document.getElementById("matriculaPainel").value = "";
   document.getElementById("senhaPainel").value = "";
@@ -1953,23 +2098,23 @@ function formatarMoedaEbd(valor) {
 // e acrescente minhaAcao abaixo (referência direta à função, nunca texto: o despachante não procura nada em window).
 registrarAcoes({
   abrirPainelBusca,   // FASE 10 (conformidade): a lupa da barra do topo no celular
-  usarChaveAcessoAcao, pedirCodigoFatorAcao, confirmarCodigoFatorAcao, cancelarSegundoFatorAcao, cadastrarChaveAcessoAcao, removerChaveAcessoAcao,
+  usarChaveAcessoAcao, cadastrarPrimeiraChaveAcao, cancelarSegundoFatorAcao, cadastrarChaveAcessoAcao, removerChaveAcessoAcao,
   abrirModalAnexos, abrirNotificacao,
   acaoMinhaTarefa, acessarPainel,
-  alterarMeuPinAcao, alternarAjudaContextual,
+  alternarAjudaContextual,
   alternarLoginPorCodigo, alternarModoLeitura, alternarPainelNotificacoes, alternarPushAcao,
   arquivarNotificacao, abrirMinhasTarefasDosAvisos, alternarAvisosSoResolver, alternarBuscaSoModulo, alternarFiltrosAvisos, fecharPaineisLado, filtrarAvisosCategoria, onDigitarBuscaLado,
   ativarComTeclado,
   cancelarDelegacaoAcao,
   confirmarCodigoAcessoAcao,
   criarDelegacaoAcao,
-  criarPinAcao,
+  criarSenhaAcao, cancelarCriarSenhaAcao,
   encerrarSessaoAcao, entrarModulo, enviarAnexoModal,
   enviarPresenca,
   excluirAnexoModal,
   fecharModal, fecharPrimeiroAcesso,
   filtrarMinhasTarefas,
-  gerarPinProvisorioAcao,
+  gerarSenhaProvisoriaAcao,
   instalarAppAcao, irParaBlocoPainel, irParaResultadoBusca,
   marcarTodasNotificacoesLidas,
   mostrarSubAbaMeupainel, mostrarTelaPainelInicial,

@@ -7,7 +7,9 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   // Trava 7-C (decisões de 23/10/2026): o fornecedor ligado à matrícula e a saída com os avisos do voluntário (e2e-46)
   fornecedores: "GestaoFornecedores/index.js", saidas: "GestaoSaidas/index.js",
   // a trava do último administrador dentro da transação (e2e-153, revisão de fora de 26/11/2026)
-  medidas: "GestaoMedidasCautelares/index.js" };
+  medidas: "GestaoMedidasCautelares/index.js",
+  // o login novo (e2e-500, issue #120): a entrada e o "crie a sua senha", rotas sem sessão (spec.publica)
+  entrar: "AuthEntrar/index.js", criarSenha: "AuthCriarSenha/index.js" };
 (async () => {
   const pool = await obterPool();                      // a ponte já está de pé e conectada
   const espera = () => spec.t0 - Date.now();

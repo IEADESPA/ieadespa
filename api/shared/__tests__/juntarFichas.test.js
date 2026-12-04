@@ -104,12 +104,48 @@ describe("as escolhas que vêm da tela", () => {
   });
 });
 
+// Decisão do Presidente de 04/12/2026: com o cargo numa ficha só, fica o e-mail DESSA ficha (é para ele que vai o link de criar a senha); o e-mail que alguém
+// pôs na outra ficha não passa para quem tem o cargo, mesmo sem ninguém escolher, e escolher o outro lado é recusado.
+describe("o e-mail de quem tem cargo, na junção", () => {
+  test("o lado do e-mail: o da ficha com o cargo; cargo nas duas ou em nenhuma, livre", () => {
+    expect(R.ladoDoEmailDoCargo(false, true)).toBe("SAI");
+    expect(R.ladoDoEmailDoCargo(1, 0)).toBe("FICA");
+    expect(R.ladoDoEmailDoCargo(false, false)).toBe(null);
+    expect(R.ladoDoEmailDoCargo(true, true)).toBe(null);
+    expect(R.MOTIVO_EMAIL_DO_CARGO).toMatch(/cargo/);
+    expect(R.MOTIVO_EMAIL_DO_CARGO).toMatch(/link/);
+  });
+  test("o campo travado vale sem escolha; escolher o mesmo lado passa; o outro lado é recusado com o motivo", () => {
+    const travado = { campo: "email", pode: false, forcado: "SAI", motivo: R.MOTIVO_EMAIL_DO_CARGO };
+    expect(R.ladoDoCampo(travado, undefined)).toEqual({ lado: "SAI" });
+    expect(R.ladoDoCampo(travado, "SAI")).toEqual({ lado: "SAI" });
+    expect(R.ladoDoCampo(travado, "FICA")).toEqual({ erro: R.MOTIVO_EMAIL_DO_CARGO });
+    expect(R.ladoDoCampo({ ...travado, forcado: "FICA" }, "SAI")).toEqual({ erro: R.MOTIVO_EMAIL_DO_CARGO });
+  });
+  test("o campo comum segue como antes: sem escolha, FICA; o SAI de quem não pode, recusado", () => {
+    expect(R.ladoDoCampo({ campo: "telefone", pode: true }, undefined)).toEqual({ lado: "FICA" });
+    expect(R.ladoDoCampo({ campo: "telefone", pode: true }, "SAI")).toEqual({ lado: "SAI" });
+    expect(R.ladoDoCampo({ campo: "nome", pode: false, motivo: "Nome: só a Geral." }, "SAI")).toEqual({ erro: "Nome: só a Geral." });
+    expect(R.ladoDoCampo({ campo: "nome", pode: false, motivo: null }, "SAI").erro).toMatch(/não pode/);
+    expect(R.ladoDoCampo({ campo: "nome", pode: false }, "FICA")).toEqual({ lado: "FICA" });
+  });
+});
+
 describe("as outras tabelas", () => {
   test("a política do conflito: descartar o que é acesso e aviso, arquivar o mesmo fato, bloquear o resto", () => {
     expect(R.politicaDoConflito("MembroPins")).toBe("DESCARTAR");
     expect(R.politicaDoConflito("Presencas")).toBe("ARQUIVAR");
     expect(R.politicaDoConflito("Lideranca")).toBe("BLOQUEAR");
     expect(R.politicaDoConflito("TabelaNova")).toBe("BLOQUEAR");
+  });
+  test("a senha da pessoa e o PIN (login novo) são presos à matrícula: os da ficha que sai são APAGADOS, nunca passam para a que fica (nem travam a junção)", () => {
+    expect(R.politicaDoConflito("SenhasPessoa")).toBe("DESCARTAR");
+    expect([...R.APAGAR_DA_QUE_SAI].sort()).toEqual(["LinksCriarSenha", "MembroPins", "SenhasPessoa"]);
+    expect(R.rotuloDaTabela("SenhasPessoa")).toBe("senha de acesso");
+  });
+  test("o link de criar a senha (04/12) também é preso à pessoa da ficha que sai: apagado, nunca passa para a que fica", () => {
+    expect(R.APAGAR_DA_QUE_SAI.has("LinksCriarSenha")).toBe(true);
+    expect(R.rotuloDaTabela("LinksCriarSenha")).toBe("link de criar a senha");
   });
   test("a prévia: só os nomes conhecidos; o resto (disciplina, proteção, cuidado pastoral) em \"outros registros\"", () => {
     const p = R.previaParaTela([{ t: "Presencas", n: 3 }, { t: "ProcessosDisciplinares", n: 1 }, { t: "NotasPastorais", n: 2 }, { t: "IncidenteEnvolvidos", n: 1 }, { t: "Dizimistas", n: 1 }]);

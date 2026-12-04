@@ -17,14 +17,20 @@ const { pessoaAlcancavel, ehGeral } = require("../shared/escopoRotas");
 const db = require("../shared/juntarFichasDb");
 const { criarLimitador } = require("../shared/limiteTaxa");
 const nivelDoCargo = require("../shared/nivelDoCargo");
+const { avisarAtoNaGeral, agora } = require("../shared/avisoCargoDaGeral");
+const cargoRecebido = require("../shared/cargoRecebido");
+const links = require("../shared/linkCriarSenha");
 
 // juntar e desfazer mexem em muitas tabelas: no máximo 10 por minuto por pessoa (por instância)
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 10 });
 const semCache = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const corpoDe = (req) => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
-// Juntar ou desfazer mexe no acesso da pessoa (a ficha que sai perde as sessões, os cargos mudam de matrícula e o e-mail escolhido pode trocar): com cargo de
-// liderança vigente, só a secretaria do nível do cargo (ou de cima), com a confirmação recente (428). A regra do acesso parte 3 (25 e 26/11/2026).
-const MSG_NIVEL_JUNTAR = "Esta pessoa tem cargo de liderança de nível acima do seu: só a secretaria do nível do cargo (ou de cima) junta as fichas dela.";
+// Juntar ou desfazer mexe no acesso da pessoa (a ficha que sai perde as sessões, os cargos mudam de matrícula, o cargo passa a valer com a senha da ficha
+// que fica e o e-mail escolhido pode trocar): com cargo de liderança (qualquer um, mesmo o suspenso), a régua do NÍVEL DE CIMA, com a confirmação recente
+// (428) — a mesma da senha provisória (decisão do responsável de 03/12/2026, na reconferência do login; antes, 25 e 26/11: o nível do cargo ou de cima).
+// Na Geral, outra pessoa da Secretaria Geral (ninguém junta a própria ficha: shared/juntarFichasDb.js), com o aviso no sino (shared/avisoCargoDaGeral.js).
+const MSG_NIVEL_JUNTAR = "Esta pessoa tem cargo de liderança: só a secretaria do nível de cima junta as fichas dela (do cargo da congregação, a da área; do cargo da área, a Secretaria Geral; do cargo da Geral, outra pessoa da Secretaria Geral).";
+const REGRA_AVISO_GERAL = "ACESSO_DE_CARGO_DA_GERAL";      // migração 504 (sino só)
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "pessoas");
@@ -78,8 +84,32 @@ module.exports = async function (context, req) {
       const j = juncaoId ? (await pool.request().input("id", sql.Int, juncaoId).query(`SELECT MatriculaFica, MatriculaSai FROM JuncoesFichas WHERE JuncaoId = @id`)).recordset[0] : null;
       if (j) fichas = [Number(j.MatriculaFica), Number(j.MatriculaSai)];
     }
-    for (const membroId of fichas) if (!(await nivelDoCargo.conferirAtoSobreLideranca(pool, sql, req, context, usuario, membroId, MSG_NIVEL_JUNTAR))) return;
-    responder(acao === "juntar" ? await db.juntar(pool, usuario, corpo) : await db.desfazer(pool, usuario, corpo));
+    let daGeral = null;
+    for (const membroId of fichas) {
+      const situacao = await nivelDoCargo.conferirNivelDeCima(pool, sql, req, context, usuario, membroId, MSG_NIVEL_JUNTAR);
+      if (!situacao) return;
+      if (situacao.cargoDaGeral && daGeral === null) daGeral = membroId;
+    }
+    const r = acao === "juntar" ? await db.juntar(pool, usuario, corpo) : await db.desfazer(pool, usuario, corpo);
+    // o cargo chegou pela junção (só a ficha que saiu tinha o cargo; decisão do Presidente de 04/12/2026): a camada já zerou o acesso de antes da ficha que
+    // ficou; aqui sai o link para o e-mail que ficou (o da ficha que tinha o cargo) e a resposta diz o que aconteceu com ele. Na Geral, o aviso é o de baixo.
+    let doLink = "";
+    if (r.sucesso && r.cargoChegou) {
+      const c = r.cargoChegou;
+      delete r.cargoChegou;
+      const envio = await cargoRecebido.depoisDoCargo(pool, { membroId: c.membroId, origem: c.origem, por: { membroId: usuario.membroId, nome: usuario.nome },
+        base: links.baseDoLink(req), cargoDaGeral: daGeral !== null, avisar: false, sessoesEncerradas: c.sessoesEncerradas, log: context.log });
+      r.mensagem = `${r.mensagem} ${envio.mensagem}`;
+      doLink = ` A senha e os aparelhos de antes deixaram de valer; ${envio.naGeral}.`;
+    }
+    if (r.sucesso && daGeral !== null) {
+      const [x, y] = fichas;
+      const juncaoId = acao === "juntar" ? r.juncaoId : auth.idDeRota(corpo.juncaoId);
+      await avisarAtoNaGeral(pool, { regraChave: REGRA_AVISO_GERAL, alvoMembroId: daGeral, log: context.log, titulo: "Ficha de um cargo da Geral juntada",
+        trilha: { tabela: "JuncoesFichas", registroId: juncaoId, acao: acao === "juntar" ? "Juntou fichas repetidas" : "Desfez a junção de fichas" },
+        mensagem: `${usuario.nome || "A Secretaria Geral"} (matrícula ${usuario.membroId}) ${acao === "juntar" ? "juntou" : "desfez a junção d"}as fichas ${x} e ${y}; a ${daGeral} tem cargo da Geral (${agora()}).${doLink} Se não foi combinado, procure a Secretaria Geral.` });
+    }
+    responder(r);
     return;
   }
   if (metodo === "POST" && acao === "nao-sao-a-mesma") { responder(await db.decidirDupla(pool, usuario, corpoDe(req), "NAO_E_A_MESMA")); return; }

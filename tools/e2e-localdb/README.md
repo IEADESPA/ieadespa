@@ -270,6 +270,27 @@ Cada versão parte da base da anterior (`BASE=...`):
   situação e o tratamento da carta tirados da ficha e dos processos de verdade (as respostas dele de 26/11) e o rodapé (o Dirigente vigente e a
   secretaria, nunca quem sai). O `e2e-105-volta-sem-cargo.js` (mesma base) prova a regra da rodada 36: a saída do rol encerra o cargo, o assento,
   a função e o histórico, e quem volta não recebe nada disso de volta.
+- **O login novo** (issue #120, 03/12/2026; migrações 500 a 505), base `cenario-500` (`bash rodar.sh preparar-500`: a `cenario-189` com a 300, a 301 e a
+  302, e da 500 à 505 aplicadas duas vezes). O `e2e-500-login.js` monta o próprio cenário e prova: o PIN antigo e a senha antiga do cargo (a boa vira a
+  própria; a fraca e o PIN só abrem "crie a sua senha"), a mesma resposta para quem não tem credencial, o aparelho lembrado (o cookie, os 30 dias, o
+  segredo novo a cada uso, o anterior por 1 minuto, o cookie copiado que derruba a sessão, quem sai do rol), sair, encerrar e trocar a senha esquecendo o
+  aparelho (até o lembrado de dias atrás), o bloqueio e a senha provisória da secretaria (o escopo), o "esqueci" que nunca abre sessão, a Geral (a etapa
+  da chave, sem código por e-mail), o cargo dado sem senha, a trava do último administrador com a senha própria, lixo e injeção, e corridas de verdade.
+  A seção 12 traz os ajustes do portão (03/12): o PIN não abre cargo, o 1º cargo derruba as sessões, o aparelho lembrado sem a chave não abre a Geral,
+  a chave só se cadastra com a confirmação recente, a provisória do nível de cima (e o aviso ao Presidente), a Geral que não se delega, a junção de
+  fichas e a origem do aplicativo no renovar e no sair. O renovar e o sair do roteiro vão com a origem do aplicativo.
+  A seção 13 traz a reconferência (03/12): o e-mail e o celular de quem tem cargo só pela própria pessoa ou pelo nível de cima (com o aviso na Geral, que
+  vai ao 1º vice quando o alvo é o Presidente), a junção de quem tem cargo pelo nível de cima (a senha e as sessões da ficha que fica caem quando o cargo
+  vem da que sai; a senha e o PIN da que sai nunca passam), três abas no mesmo minuto sem "cookie copiado" e a 504 cancelando as delegações da Geral.
+  A seção 14 traz a decisão de 04/12 (o cargo que chega): a provisória e a senha que a secretaria do mesmo nível pôs antes do cargo deixam de valer (o 1º
+  cargo, o cargo que sobe para a Geral, a junção que traz o cargo, com o e-mail da ficha do cargo travado), e o link de criar a senha (só o hash no
+  banco, 24 horas, uso único, o que não gasta ao abrir, o novo que derruba o anterior, o cargo tirado que o cancela, o vencido, sem e-mail a provisória
+  do nível de cima, o e-mail que não sai, o cargo que muda sem subir que não mexe em nada, e lixo com a mesma resposta). O e-mail é falso (capturado).
+  A seção 15 traz a decisão do Presidente de 04/12: quem tem a permissão do Conselho Fiscal entra com a senha e a chave do aparelho, como a Geral, em
+  qualquer nível (o cargo comum continua só com a senha).
+  Resultado de referência (04/12/2026): **138/138** (137/138 com a regra do Conselho Fiscal desligada); cada correção da seção 13 desligada derruba a
+  verificação dela.
+  A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

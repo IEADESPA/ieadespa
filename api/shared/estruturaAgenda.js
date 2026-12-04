@@ -226,6 +226,32 @@ function validarAcrescentado(b) {
   return { dia: b.dia, hora: b.hora, nome, repete: b.repete };
 }
 
+// o endereço e o contato da congregação (F2): o endereço (a rua e o número) é obrigatório; o resto pode ficar vazio. Os tamanhos são os das colunas
+// de Congregacoes (Endereco 300, Bairro 150, Cidade 150, Estado 2, Cep 10, Telefone 30). O CEP fica 00000-000 e o telefone (00) 0000-0000 ou (00) 00000-0000.
+function validarEndereco(b) {
+  if (!objeto(b)) return { erro: "Pedido inválido." };
+  const opcional = (v, max) => {
+    if (v === undefined || v === null) return { valor: null };
+    if (typeof v !== "string" || v.trim().length > max) return { erro: true };
+    return { valor: v.trim() || null };
+  };
+  const endereco = texto(b.endereco, 300);
+  if (!endereco) return { erro: "Escreva o endereço: a rua e o número (até 300 letras)." };
+  const bairro = opcional(b.bairro, 150), cidade = opcional(b.cidade, 150), estado = opcional(b.estado, 2), cep = opcional(b.cep, 10), tel = opcional(b.telefone, 30);
+  if (bairro.erro) return { erro: "O bairro tem até 150 letras." };
+  if (cidade.erro) return { erro: "A cidade tem até 150 letras." };
+  if (estado.erro || (estado.valor && !/^[A-Za-z]{2}$/.test(estado.valor))) return { erro: "O estado são as 2 letras (ex.: PA)." };
+  const digitosCep = cep.valor ? cep.valor.replace(/\D/g, "") : "";
+  if (cep.erro || (cep.valor && (!/^\d{5}-?\d{3}$/.test(cep.valor) || digitosCep.length !== 8))) return { erro: "O CEP tem 8 números (ex.: 68515-000)." };
+  const digitosTel = tel.valor ? tel.valor.replace(/\D/g, "") : "";
+  if (tel.erro || (tel.valor && (!/^[\d\s()+-]+$/.test(tel.valor) || (digitosTel.length !== 10 && digitosTel.length !== 11)))) {
+    return { erro: "O telefone tem o DDD e o número (ex.: (94) 99100-0707)." };
+  }
+  const telefone = digitosTel ? `(${digitosTel.slice(0, 2)}) ${digitosTel.slice(2, -4)}-${digitosTel.slice(-4)}` : null;
+  return { endereco, bairro: bairro.valor, cidade: cidade.valor, estado: estado.valor ? estado.valor.toUpperCase() : null,
+    cep: digitosCep ? `${digitosCep.slice(0, 5)}-${digitosCep.slice(5)}` : null, telefone };
+}
+
 // ---------- os textos ----------
 function resumoDoPedido(p) {
   if (p.oQue === "HORA") return `passar para as ${horaBr(p.novaHora)}`;
@@ -299,7 +325,8 @@ function textoDoSite(ctx, hoje) {
   if (este) {
     if (este.ceiaGeral && este.ceiaGeral.sabado >= hoje) {
       const onde = String(este.ceiaGeral.onde || "").replace(/^\S/, (l) => l.toLowerCase());
-      linhas.push(`Sábado, ${dataBr(este.ceiaGeral.sabado)}, às ${horaBr(este.ceiaGeral.hora)}: Ceia geral, ${onde} · Domingo, ${dataBr(este.data)}, às ${horaBr(este.hora)}: ${ctx.nome ? `culto em ${ctx.nome}` : "culto local"} (não há ceia local)`);
+      const quem = ctx.ehSede ? "culto na Sede" : ctx.nome ? `culto em ${ctx.nome}` : "culto local";
+      linhas.push(`Sábado, ${dataBr(este.ceiaGeral.sabado)}, às ${horaBr(este.ceiaGeral.hora)}: Ceia geral, ${onde} · Domingo, ${dataBr(este.data)}, às ${horaBr(este.hora)}: ${quem} (não há ceia local)`);
     } else {
       linhas.push(`Domingo, ${dataBr(este.data)}, às ${horaBr(este.hora)}: ${este.nome}${seguinte ? ` · depois, ${dataBr(seguinte.data)}: ${seguinte.nome}` : ""}`);
     }
@@ -313,10 +340,44 @@ function textoDoSite(ctx, hoje) {
   return linhas.length ? linhas.join("\n") : null;
 }
 
+// o site de TODAS as igrejas de uma vez (a lista do site e o hash da agenda pública): as versões e as ceias são as mesmas; as mudanças aceitas, os
+// acrescentados e os pontos, cada igreja só os dela. `dados`: { versoes, ceias, igrejas: [{ id, nome, ehSede }], mudancas, acrescentados, pontos }, os três
+// últimos com o congregacaoId. Devolve um Map id -> texto (null sem agenda mandada valendo).
+function textosDasIgrejas(dados, hoje) {
+  const porIgreja = (lista) => {
+    const m = new Map();
+    for (const x of lista || []) { const k = Number(x.congregacaoId); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
+    return m;
+  };
+  const mud = porIgreja(dados.mudancas), acr = porIgreja(dados.acrescentados), pts = porIgreja(dados.pontos);
+  const textos = new Map();
+  for (const ig of dados.igrejas || []) {
+    const id = Number(ig.id);
+    textos.set(id, textoDoSite({ versoes: dados.versoes, ceias: dados.ceias, ehSede: !!ig.ehSede, nome: ig.nome,
+      mudancas: mud.get(id) || [], acrescentados: acr.get(id) || [], pontos: pts.get(id) || [] }, hoje));
+  }
+  return textos;
+}
+
+// as linhas do cartão "Cultos" da ficha (r32): o dia, a hora e o nome de cada culto da igreja (a agenda que vale hoje ou, antes da primeira valer, a que
+// vem); o culto de domingo com o tipo do próximo domingo; o acrescentado com a repetição quando não é toda semana. `ctx` como o de textoDoSite.
+function cultosDaFicha(ctx, hoje) {
+  const versao = versaoNaData(ctx.versoes, hoje)
+    || [...(ctx.versoes || [])].filter((v) => v && v.valeDesde).sort((a, b) => String(a.valeDesde).localeCompare(String(b.valeDesde)) || a.versaoId - b.versaoId)[0] || null;
+  if (!versao) return [];
+  const domingo = diaDaSemana(hoje) === 0 ? hoje : proximoDomingo(hoje);
+  const [proximo] = domingosDaIgreja({ ...ctx, versoes: [versao] }, domingo, somaDias(domingo, 6));
+  return aplicarMudancas(cultosDaIgreja(versao, ctx.ehSede), ctx.mudancas).filter((c) => !c.naoFaz)
+    .map((c) => ({ dia: c.dia, hora: hhmm(c.hora), nome: c.porDomingo && proximo ? proximo.nome : c.nome }))
+    .concat((ctx.acrescentados || []).map((a) => ({ dia: Number(a.dia), hora: hhmm(a.hora),
+      nome: a.repete && a.repete !== "SEMANA" ? `${a.nome} · ${textoDoRepete(a.repete, Number(a.dia))}` : a.nome })))
+    .sort(porDiaHora);
+}
+
 module.exports = {
   DIAS, DIAS_MIN, QUAIS, PARA_QUEM, OQUES, REPETES, NOME_ALTERNATIVO,
   dataValida, somaDias, diaDaSemana, domingosDoMes, qualDomingo, rotuloQual, proximoDomingo, horaValida, horaBr, hhmm, artigo,
   versaoNaData, cultosDaIgreja, aplicarMudancas, domingosDaIgreja,
-  validarCulto, validarDomingos, validarCeia, validarPedido, validarAcrescentado,
-  resumoDoPedido, etiquetaDoPedido, textoDoRepete, textoDoCulto, mudancasDoRascunho, textoDoSite
+  validarCulto, validarDomingos, validarCeia, validarPedido, validarAcrescentado, validarEndereco,
+  resumoDoPedido, etiquetaDoPedido, textoDoRepete, textoDoCulto, mudancasDoRascunho, textoDoSite, textosDasIgrejas, cultosDaFicha
 };

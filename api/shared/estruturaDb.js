@@ -62,7 +62,9 @@ async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
     FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @id`)).recordset[0];
   if (!c || !auth.estaNoEscopo(visao, c.Nome)) return null;
 
-  const [cargos, mandatos, pontos, pessoas] = await Promise.all([
+  // F2: os cultos da ficha vêm da agenda (a mesma fonte do site); sem agenda mandada, o texto antigo (require aqui: estruturaAgendaDb usa este módulo)
+  const sede = Number(c.Numero) === 1 || c.Slug === "sede";
+  const [cargos, mandatos, pontos, pessoas, agenda] = await Promise.all([
     lerCargos(pool, ESCOPO_CONGREGACAO),
     lerMandatos(pool, ESCOPO_CONGREGACAO, [id], hoje),
     pool.request().input("id", sql.Int, id).query(`
@@ -70,9 +72,13 @@ async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
       FROM ExtensoesTenda e LEFT JOIN MembroReferencia r ON r.MembroId = e.ResponsavelMembroId
       WHERE e.CongregacaoMaeId = @id AND e.Ativa = 1 AND e.EmancipadaEm IS NULL`),
     pool.request().input("id", sql.Int, id).input("hoje", sql.Date, hoje)
-      .query(`SELECT ${CONTAGEM_PESSOAS} FROM MembroReferencia m WHERE m.CongregacaoId = @id AND ${ROL}`)
+      .query(`SELECT ${CONTAGEM_PESSOAS} FROM MembroReferencia m WHERE m.CongregacaoId = @id AND ${ROL}`),
+    // a agenda é parte da ficha, não a ficha: se não puder ser lida, a ficha abre com o texto antigo (e o erro vai para o log)
+    require("./estruturaAgendaDb").agendaDasIgrejas(pool, [{ id, nome: c.Nome, ehSede: sede }], hoje)
+      .catch((e) => { console.error("[Estrutura] a agenda da ficha não pôde ser lida:", e && e.message); return new Map(); })
   ]);
   const p = pessoas.recordset[0] || {};
+  const daAgenda = agenda.get(id) || { texto: null, cultos: [] };
   const listaPontos = pontos.recordset
     .map((e) => ({ id: e.ExtensaoId, nome: e.Nome, bairro: e.Bairro || null, diaSemana: e.DiaSemana === null || e.DiaSemana === undefined ? null : Number(e.DiaSemana),
       hora: e.Hora || null, endereco: e.Endereco || null, responsavel: e.Responsavel ? regras.nomeComTitulo(e.Responsavel, e.CargoMinisterial) : null }))
@@ -83,8 +89,9 @@ async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
       area: c.AreaId ? { id: c.AreaId, nome: c.AreaNome } : null,
       abertaEm: iso(c.AbertaEm), fundacaoAno: c.FundacaoAno ? Number(c.FundacaoAno) : null, conferidoEm: iso(c.DadosConferidosEm),
       endereco: c.Endereco || null, bairro: c.Bairro || null, cidade: c.Cidade || null, estado: c.Estado || null, cep: c.Cep || null,
-      telefone: c.Telefone || null, site: c.Slug ? SITE + c.Slug : null, horariosTexto: c.Horarios || null
+      telefone: c.Telefone || null, site: c.Slug ? SITE + c.Slug : null, horariosTexto: daAgenda.texto || c.Horarios || null
     },
+    cultos: daAgenda.cultos,
     ano: anoDe(hoje),
     diretoria: regras.marcarQuemPreenche(regras.montarDiretoria(cargos, mandatos, hoje), cargos, auth.concessoesDaVisao(visao), "CONGREGACAO", [c.Nome]),
     pontos: listaPontos,

@@ -4,6 +4,7 @@
 //                                                        que espera), os domingos do mês, os próximos meses, o fim de semana da ceia geral, os acrescentados,
 //                                                        os pontos de culto e o texto do site
 // POST /api/estrutura-agenda/conferir/{id}            -> "Está tudo certo" (os dados conferidos, a cada 6 meses)
+// POST /api/estrutura-agenda/endereco/{id}            -> o endereço e o contato da congregação (F2) { endereco, bairro, cidade, estado, cep, telefone }; o site acompanha
 // POST /api/estrutura-agenda/pedir/{id}               -> o pedido de mudança de um culto do padrão { chave, oQue, novaHora|novoDia|domingo+novoNome, motivo }
 // POST /api/estrutura-agenda/acrescentar/{id}         -> o culto acrescentado { dia, hora, nome, repete } (entra na hora)
 // POST /api/estrutura-agenda/acrescentado/{id}        -> muda um acrescentado (o id é do acrescentado)
@@ -32,10 +33,10 @@ const db = require("../shared/estruturaAgendaDb");
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const ROTAS = {
   GET: ["congregacao", "area", "padrao", "ceias", "pedidos"],
-  POST: ["conferir", "pedir", "acrescentar", "acrescentado", "tirar-acrescentado", "cultos", "tirar-culto", "domingos", "mandar", "ceias", "desmarcar-ceia", "responder"]
+  POST: ["conferir", "endereco", "pedir", "acrescentar", "acrescentado", "tirar-acrescentado", "cultos", "tirar-culto", "domingos", "mandar", "ceias", "desmarcar-ceia", "responder"]
 };
 const SO_GERAL = new Set(["GET padrao", "GET ceias", "GET pedidos", "POST cultos", "POST tirar-culto", "POST domingos", "POST mandar", "POST ceias", "POST desmarcar-ceia", "POST responder"]);
-const COM_ID = new Set(["congregacao", "area", "conferir", "pedir", "acrescentar", "acrescentado", "tirar-acrescentado", "responder"]);
+const COM_ID = new Set(["congregacao", "area", "conferir", "endereco", "pedir", "acrescentar", "acrescentado", "tirar-acrescentado", "responder"]);
 const SEM_CORPO = new Set(["conferir", "mandar", "tirar-acrescentado"]);
 const objeto = (b) => !!b && typeof b === "object" && !Array.isArray(b);
 
@@ -74,6 +75,7 @@ module.exports = async function (context, req) {
     }
     const ATOS = {
       conferir: () => db.conferir(pool, visao, id),
+      endereco: () => db.mudarEndereco(pool, visao, id, corpo),
       pedir: () => db.pedir(pool, visao, id, corpo, hoje),
       acrescentar: () => db.acrescentar(pool, visao, id, corpo),
       acrescentado: () => db.mudarAcrescentado(pool, visao, id, corpo, false),

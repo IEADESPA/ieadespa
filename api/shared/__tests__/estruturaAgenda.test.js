@@ -200,3 +200,61 @@ describe("o texto do site (o que o site de cada igreja mostra, a mesma fonte)", 
     expect(A.textoDoSite({ versoes: [], ceias: [], mudancas: [], ehSede: false, acrescentados: [] }, "2026-12-02")).toBeNull();
   });
 });
+
+describe("o site e a ficha de todas as igrejas de uma vez (F2: a mesma fonte, sem uma consulta por igreja)", () => {
+  const igrejas = [{ id: 1, nome: "Sede", ehSede: true }, { id: 7, nome: "Vila Nova", ehSede: false }, { id: 9, nome: "Cidade Jardim", ehSede: false }];
+  const dados = {
+    versoes: [VERSAO], ceias: [], igrejas,
+    mudancas: [{ pedidoId: 3, congregacaoId: 9, cultoChave: "c", oQue: "NAO_FAZER", respondidoEm: "2026-11-29" }],
+    acrescentados: [{ congregacaoId: 7, dia: 6, hora: "19:30", nome: "Jovens", repete: "1_3" }],
+    pontos: [{ congregacaoId: 1, bairro: "Centro", dia: 2, hora: "19:30" }]
+  };
+  test("cada igreja com o seu texto: o que é dela no padrão, as mudanças dela, os acrescentados e os pontos dela", () => {
+    const t = A.textosDasIgrejas(dados, "2026-12-02");
+    expect(t.get(1)).toMatch(/Quarta, 19h30: Culto de oração/);
+    expect(t.get(1)).toMatch(/Sábado, 19h30: Culto de doutrina/);
+    expect(t.get(1)).toMatch(/^Pontos de culto: Centro, terça, às 19h30$/m);
+    expect(t.get(1)).not.toMatch(/Terça, 19h30/);
+    expect(t.get(7)).toMatch(/Terça, 19h30: Culto de oração/);
+    expect(t.get(7)).toMatch(/Sábado, 19h30: Jovens/);
+    expect(t.get(7)).not.toMatch(/Pontos de culto/);
+    expect(t.get(9)).not.toMatch(/Terça/);
+    expect(t.get(9)).not.toMatch(/Jovens/);
+  });
+  test("sem agenda mandada, todas sem texto (o site continua com o texto antigo de cada uma)", () => {
+    const t = A.textosDasIgrejas({ ...dados, versoes: [] }, "2026-12-02");
+    expect([...t.values()]).toEqual([null, null, null]);
+  });
+  test("as linhas dos cultos da ficha (r32): o dia, a hora e o nome; o culto de domingo com o tipo do próximo domingo; o acrescentado com a repetição", () => {
+    const ctx = { versoes: [VERSAO], ceias: [], mudancas: [], ehSede: false, acrescentados: [{ dia: 6, hora: "19:30", nome: "Jovens", repete: "1_3" }] };
+    expect(A.cultosDaFicha(ctx, "2026-12-02")).toEqual([
+      { dia: 0, hora: "08:30", nome: "Escola Bíblica Dominical" },
+      { dia: 0, hora: "18:00", nome: "Culto da família" },
+      { dia: 2, hora: "19:30", nome: "Culto de oração" },
+      { dia: 4, hora: "19:30", nome: "Culto de ensino" },
+      { dia: 6, hora: "19:30", nome: "Jovens · 1º e 3º sábados" }
+    ]);
+    expect(A.cultosDaFicha({ ...ctx, versoes: [] }, "2026-12-02")).toEqual([]);
+  });
+});
+
+test("no fim de semana da ceia geral, o domingo da Sede diz \"culto na Sede\"", () => {
+  const t = A.textoDoSite({ versoes: [VERSAO], ceias: [{ sabado: "2027-02-27", hora: "19:00", onde: "Na Sede" }], mudancas: [], ehSede: true, acrescentados: [], nome: "Sede" }, "2027-02-22");
+  expect(t.split("\n")[0]).toMatch(/: culto na Sede \(não há ceia local\)$/);
+});
+
+describe("o endereço e o contato da congregação (F2; o que vai para a ficha e para o site)", () => {
+  test("o que é válido fica arrumado: o CEP com o traço, a UF em maiúscula, o telefone no jeito brasileiro; o vazio fica sem valor", () => {
+    expect(A.validarEndereco({ endereco: " Rua Sete, 410 ", bairro: "Vila Nova", cidade: "Parauapebas", estado: "pa", cep: "68515000", telefone: "94991000707" }))
+      .toEqual({ endereco: "Rua Sete, 410", bairro: "Vila Nova", cidade: "Parauapebas", estado: "PA", cep: "68515-000", telefone: "(94) 99100-0707" });
+    expect(A.validarEndereco({ endereco: "Rua Sete, 410", bairro: "", cidade: " ", estado: "", cep: "", telefone: "" }))
+      .toEqual({ endereco: "Rua Sete, 410", bairro: null, cidade: null, estado: null, cep: null, telefone: null });
+    expect(A.validarEndereco({ endereco: "Rua Sete, 410", cep: "68515-000", telefone: "(94) 3346-0000" })).toMatchObject({ cep: "68515-000", telefone: "(94) 3346-0000" });
+  });
+  test("lixo não passa (e diz o que falta)", () => {
+    const lixo = [null, [], "Rua Sete", {}, { endereco: "" }, { endereco: "x".repeat(301) }, { endereco: "Rua", estado: "PAR" }, { endereco: "Rua", estado: "P1" },
+      { endereco: "Rua", cep: "123" }, { endereco: "Rua", telefone: "123" }, { endereco: "Rua", telefone: "9499100070799" }, { endereco: "Rua", bairro: 5 },
+      { endereco: "Rua", cidade: "x".repeat(151) }, { endereco: "Rua", bairro: "x".repeat(151) }, { endereco: 410 }];
+    for (const b of lixo) expect([b, typeof A.validarEndereco(b).erro]).toEqual([b, "string"]);
+  });
+});

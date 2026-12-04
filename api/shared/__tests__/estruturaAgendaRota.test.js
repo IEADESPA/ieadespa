@@ -18,7 +18,8 @@ jest.mock("../estruturaAgendaDb", () => ({
   conferir: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { status: 200, body: { sucesso: true } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Congregação não encontrada." } } })),
   pedir: jest.fn(async () => ({ status: 201, body: { sucesso: true } })),
   acrescentar: jest.fn(async () => ({ status: 201, body: { sucesso: true } })),
-  mudarAcrescentado: jest.fn(async () => ({ status: 200, body: { sucesso: true } }))
+  mudarAcrescentado: jest.fn(async () => ({ status: 200, body: { sucesso: true } })),
+  mudarEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { status: 200, body: { sucesso: true } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Congregação não encontrada." } } }))
 }));
 
 const auth = require("../auth");
@@ -97,6 +98,25 @@ describe("a congregação e a área", () => {
     const c = await chamar({ metodo: "POST", acao: "conferir", id: "3", token: tok.local() });
     expect(c.res.status).toBe(404);
     expect(c.res.body.mensagem).toBe("Congregação não encontrada.");
+  });
+});
+
+describe("o endereço e o contato (F2)", () => {
+  test("a congregação no escopo grava pela camada do banco, com a VISÃO de quem pede; a de fora: o mesmo 404", async () => {
+    const corpo = { endereco: "Rua Sete, 410", bairro: "Vila Nova" };
+    const ok = await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.local(), corpo });
+    expect(ok.res.status).toBe(200);
+    expect(db.mudarEndereco).toHaveBeenCalledTimes(1);
+    expect(db.mudarEndereco.mock.calls[0].slice(1, 4)).toEqual([expect.objectContaining({ permissoes: ["estrutura"] }), 2, corpo]);
+    const fora = await chamar({ metodo: "POST", acao: "endereco", id: "3", token: tok.local(), corpo });
+    expect(fora.res.status).toBe(404);
+  });
+  test("sem a permissão, o id malformado ou o corpo lixo: recusa sem ir ao banco; GET não existe", async () => {
+    expect((await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.semEstrutura(), corpo: {} })).res.status).toBe(403);
+    for (const id of ["abc", "0", "1;DROP", undefined]) expect((await chamar({ metodo: "POST", acao: "endereco", id, token: tok.local(), corpo: {} })).res.status).toBe(400);
+    for (const corpo of [null, "Rua Sete", 5, [1]]) expect((await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.local(), corpo })).res.status).toBe(400);
+    expect(chamadas()).toBe(0);
+    expect((await chamar({ acao: "endereco", id: "2", token: tok.local() })).res.status).toBe(405);
   });
 });
 

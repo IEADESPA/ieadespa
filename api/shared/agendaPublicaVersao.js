@@ -22,7 +22,8 @@ function nomeDoBlob() {
   const banco = (m ? m[1].trim() : "padrao").toLowerCase().replace(/[^a-z0-9-]+/g, "-");
   return `agenda-publica/versao-${banco}.json`;
 }
-const FUNCOES_QUE_MUDAM_A_AGENDA = new Set(["GestaoCalendario", "GestaoCanais", "GestaoEventos"]);
+// EstruturaAgenda (F2, 04/12/2026): a agenda padrão, as ceias, os pedidos aceitos, os acrescentados e o endereço mudam o que o site mostra da congregação.
+const FUNCOES_QUE_MUDAM_A_AGENDA = new Set(["GestaoCalendario", "GestaoCanais", "GestaoEventos", "EstruturaAgenda"]);
 const INTERVALO_MINIMO_MS = 2000; // várias ações seguidas na mesma instância: uma gravação basta
 const TEMPO_MAXIMO_MS = 8000;
 let ultimaGravacao = 0;

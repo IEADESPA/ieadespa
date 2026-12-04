@@ -196,6 +196,26 @@ async function conferir(pool, visao, congregacaoId) {
   });
 }
 
+// ---------- o endereço e o contato (F2): a ficha e o site leem daqui ----------
+// Quem confere os dados (a secretaria, a área e a Geral, no alcance) também os corrige. A congregação de fora do alcance: o mesmo 404.
+async function mudarEndereco(pool, visao, congregacaoId, corpo) {
+  const c = await lerCongregacao(pool, visao, congregacaoId);
+  if (!c) return { erro: NAO_ACHOU };
+  const x = A.validarEndereco(corpo);
+  if (x.erro) return recusa(400, x.erro);
+  return naTransacao(pool, async (t) => {
+    const antes = (await new sql.Request(t).input("id", sql.Int, c.CongregacaoId).query(`
+      SELECT Endereco, Bairro, Cidade, Estado, Cep, Telefone FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId = @id`)).recordset[0];
+    await new sql.Request(t).input("id", sql.Int, c.CongregacaoId).input("end", sql.NVarChar(300), x.endereco).input("bairro", sql.NVarChar(150), x.bairro)
+      .input("cidade", sql.NVarChar(150), x.cidade).input("uf", sql.NVarChar(2), x.estado).input("cep", sql.NVarChar(10), x.cep).input("tel", sql.NVarChar(30), x.telefone)
+      .query(`UPDATE Congregacoes SET Endereco = @end, Bairro = @bairro, Cidade = @cidade, Estado = @uf, Cep = @cep, Telefone = @tel WHERE CongregacaoId = @id`);
+    await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: c.CongregacaoId, acao: "UPDATE", usuarioId: visao.membroId || null,
+      dadosAntes: antes ? { endereco: antes.Endereco, bairro: antes.Bairro, cidade: antes.Cidade, estado: antes.Estado, cep: antes.Cep, telefone: antes.Telefone } : null,
+      dadosDepois: { ...x, ato: "ENDERECO_E_CONTATO" } });
+    return { status: 200, body: { sucesso: true, ...x } };
+  });
+}
+
 // ---------- a congregação pede a mudança de um culto do padrão (r34-pedir) ----------
 async function pedir(pool, visao, congregacaoId, corpo, hoje) {
   const c = await lerCongregacao(pool, visao, congregacaoId);
@@ -564,8 +584,42 @@ async function responder(pool, visao, pedidoIdRota, corpo) {
   });
 }
 
+// ---------- a agenda de várias igrejas de uma vez (F2: o site, o hash da agenda pública e a ficha leem a MESMA fonte) ----------
+// `igrejas`: [{ id, nome, ehSede }]. Lê as versões mandadas, as ceias e, das igrejas pedidas, as mudanças aceitas, os acrescentados e os pontos, uma
+// consulta de cada (nada por igreja). Devolve um Map id -> { texto, cultos }: o texto do site (null sem agenda mandada valendo) e as linhas da ficha.
+async function agendaDasIgrejas(pool, igrejas, hoje) {
+  const lista = (igrejas || []).filter((i) => Number.isInteger(Number(i.id)) && Number(i.id) > 0);
+  const saida = new Map();
+  if (!lista.length) return saida;
+  const ids = JSON.stringify(lista.map((i) => Number(i.id)));
+  const NAS = "CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))";
+  const [versoes, ceias, mudancas, acrescentados, pontos] = await Promise.all([
+    lerVersoes(pool, hoje),
+    lerCeias(pool, A.somaDias(hoje, -1)),
+    pool.request().input("ids", sql.NVarChar(sql.MAX), ids).query(`${SELECT_MUDANCA} WHERE Estado = N'ACEITO' AND ${NAS}`),
+    pool.request().input("ids", sql.NVarChar(sql.MAX), ids).query(`SELECT CongregacaoId, DiaSemana, CONVERT(varchar(5), Hora, 108) AS Hora, Nome, Repete
+      FROM EstruturaCultosAcrescentados WHERE Ativo = 1 AND ${NAS}`),
+    pool.request().input("ids", sql.NVarChar(sql.MAX), ids).query(`SELECT CongregacaoMaeId AS CongregacaoId, Bairro, DiaSemana, CONVERT(varchar(5), Hora, 108) AS Hora
+      FROM ExtensoesTenda WHERE Ativa = 1 AND EmancipadaEm IS NULL AND CongregacaoMaeId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`)
+  ]);
+  const dados = {
+    versoes: versoes.mandadas, ceias, igrejas: lista,
+    mudancas: mudancas.recordset.map(mapearMudanca),
+    acrescentados: acrescentados.recordset.map((a) => ({ congregacaoId: a.CongregacaoId, dia: Number(a.DiaSemana), hora: a.Hora, nome: a.Nome, repete: a.Repete })),
+    pontos: pontos.recordset.map((e) => ({ congregacaoId: e.CongregacaoId, bairro: e.Bairro || null, dia: e.DiaSemana === null || e.DiaSemana === undefined ? null : Number(e.DiaSemana), hora: e.Hora || null }))
+  };
+  const textos = A.textosDasIgrejas(dados, hoje);
+  for (const ig of lista) {
+    const id = Number(ig.id);
+    const ctx = { versoes: dados.versoes, ceias, ehSede: !!ig.ehSede, mudancas: dados.mudancas.filter((m) => m.congregacaoId === id),
+      acrescentados: dados.acrescentados.filter((a) => a.congregacaoId === id) };
+    saida.set(id, { texto: textos.get(id) ?? null, cultos: A.cultosDaFicha(ctx, hoje) });
+  }
+  return saida;
+}
+
 module.exports = {
   lerVersoes, lerCeias, cultosDaCongregacao, conferir, pedir, acrescentar, mudarAcrescentado, cultosDaArea,
   agendaPadrao, salvarCulto, tirarCulto, salvarDomingos, mandar, marcarCeia, desmarcarCeia, pedidosDaGeral, responder,
-  lerCongregacao, naTransacao, ehSede, proximosMeses
+  lerCongregacao, naTransacao, ehSede, proximosMeses, agendaDasIgrejas, mudarEndereco
 };

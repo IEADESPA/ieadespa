@@ -1,7 +1,8 @@
 // GestaoPessoas
 // Cadastro de obreiros (MembroReferencia). Exige a permissão "pessoas".
 // GET    /api/pessoas            -> lista (filtrada pelo escopo de quem está logado)
-// GET    /api/pessoas?lista=congregacoes -> as congregações ativas onde quem está logado cadastra (o escopo de "pessoas"; #113)
+// GET    /api/pessoas?lista=congregacoes -> as congregações ativas onde quem está logado cadastra (o escopo de "pessoas"; #113) e se as matrículas novas já
+//                                          começaram (matriculasLiberadas, #114)
 // POST   /api/pessoas            -> body: { membroId, nome, cargoMinisterial, congregacaoId, status, ... } -> cria ou atualiza
 // DELETE /api/pessoas/{membroId} -> não remove de verdade: marca status = DESLIGADO
 const auth = require("../shared/auth");
@@ -169,9 +170,12 @@ module.exports = async function (context, req) {
   // ninguém no rol. Antes, o "Cadastrar pessoa" e o "Cadastro rápido" tiravam a lista do resumo do painel, que só conta quem já está no rol: a congregação vazia
   // não recebia a primeira pessoa. A regra é a mesma do POST abaixo (noEscopoDaPessoa com a congregação inteira: a tela não escolhe Extensão da Tenda), sobre o
   // catálogo das ativas que as transferências já usam (nome e área; nada de pessoa). O catálogo é pequeno (uma linha por congregação): o corte no Node é o do POST.
+  // #114 (04/12/2026): a mesma resposta diz se as matrículas novas já começaram (a importação do sistema pago concluída, a trava de 23/11/2026), para as duas
+  // telas avisarem AO ABRIR, e não só na recusa ao salvar. É a mesma consulta da recusa (matriculaNova.matriculasLiberadas, falha fechada); nada de pessoa.
   if (method === "GET" && req.query && req.query.lista === "congregacoes") {
     const congregacoes = (await congregacoesAtivas(pool)).filter((c) => noEscopoDaPessoa(usuario, c.nome, null));
-    context.res = { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: { sucesso: true, congregacoes } };
+    const matriculasLiberadas = await matriculaNova.matriculasLiberadas(() => pool.request());
+    context.res = { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: { sucesso: true, congregacoes, matriculasLiberadas } };
     return;
   }
 

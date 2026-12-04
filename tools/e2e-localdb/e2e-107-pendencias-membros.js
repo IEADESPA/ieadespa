@@ -7,6 +7,8 @@
 //     - sem sessão 401; membro comum (PIN) e liderança sem "pessoas" 403; outro valor de "lista" não abre o catálogo.
 //  2. (#118) SolicitarCarta: pedir e confirmar a carta de MUDANCA é recusado com a frase de hoje, sem gravar nada (carta, trilha, aviso); a Carta de
 //     Recomendação e o Atestado de Trânsito Supletivo continuam saindo na hora; a matrícula de outra pessoa continua 403.
+//  0. (#114) a mesma lista diz se as matrículas novas já começaram (matriculasLiberadas): false antes da importação do sistema pago concluída (a base não tem
+//     nenhuma), para a local e para a Geral, com a lista do mesmo jeito; true depois; quem não pode ver a lista também não vê a situação.
 // Roda sobre a base cenario-189 (`BASE=cenario-189 bash rodar.sh roteiro e2e-107-pendencias-membros.js`); monta o próprio cenário.
 const L = require("./lib");
 const { ok, fim, q, escalar, um } = L;
@@ -27,7 +29,6 @@ const tok = {
 
 async function principal() {
   await L.obterPool();
-  await L.importacaoConcluida();   // a trava das matrículas (23/11/2026): este roteiro cadastra a primeira pessoa da congregação vazia
 
   console.log("== o cenário: duas áreas, uma congregação vazia, uma com gente, uma inativa e uma de outra área ==");
   await q(`DELETE FROM CartasTransito WHERE MembroId IN (${IDS.join(",")}); DELETE FROM MembroReferencia WHERE MembroId IN (${IDS.join(",")})`);
@@ -43,6 +44,29 @@ async function principal() {
   }
   const genteNa = (c) => escalar("SELECT COUNT(*) FROM MembroReferencia WHERE CongregacaoId = @c", { c });
   ok((await genteNa(VILA)) === 0 && (await genteNa(CENTRO)) === IDS.length, "a Vila Nova começa sem ninguém no rol; o Centro tem gente");
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== 0. (#114) a lista diz se as matrículas novas já começaram: o aviso ao abrir o cadastro ==");
+  const listaDe = (quem) => chamarRota("GestaoPessoas/index.js", { metodo: "GET", token: quem ? tok[quem]() : undefined, query: { lista: "congregacoes" } });
+  ok((await escalar("SELECT COUNT(*) FROM ImportacoesMembros WHERE Situacao = N'CONCLUIDA'")) === 0, "a base não tem importação concluída (as matrículas travadas)");
+  for (const quem of ["vila", "geral"]) {
+    const r = await listaDe(quem);
+    ok(r.status === 200 && r.body && r.body.matriculasLiberadas === false && Array.isArray(r.body.congregacoes) && r.body.congregacoes.length > 0,
+      `antes da importação: matriculasLiberadas false para ${quem}, e a lista vem do mesmo jeito`, r.body && { liberadas: r.body.matriculasLiberadas, n: (r.body.congregacoes || []).length });
+  }
+  const travadoAoSalvar = await chamarRota("GestaoPessoas/index.js", { metodo: "POST", token: tok.vila(), corpo: { gerarMatricula: true, nome: "Antes da Importação E2E107",
+    dataNascimento: "1990-04-04", sexo: "F", estadoCivil: null, escolaridade: null, telefone: null, email: null, congregacaoId: VILA, departamentoId: null,
+    situacaoMembro: "CONGREGADO", status: "ATIVO", cargoMinisterial: null } });
+  ok(travadoAoSalvar.status === 409 && (await genteNa(VILA)) === 0, "e o salvar continua recusado (o aviso só antecipa a recusa)", travadoAoSalvar.status);
+  for (const [quem, status] of [[null, 401], ["membro", 403], ["tesoureiro", 403]]) {
+    const r = await listaDe(quem);
+    ok(r.status === status && !(r.body && "matriculasLiberadas" in r.body), `${quem || "sem sessão"}: ${status}, sem a situação da importação`, r.status);
+  }
+  await L.importacaoConcluida();   // a trava das matrículas (23/11/2026) solta: o resto do roteiro cadastra a primeira pessoa da congregação vazia
+  for (const quem of ["vila", "geral"]) {
+    const r = await listaDe(quem);
+    ok(r.status === 200 && r.body && r.body.matriculasLiberadas === true, `depois da importação concluída: matriculasLiberadas true para ${quem} (o aviso some)`, r.body && r.body.matriculasLiberadas);
+  }
 
   // ------------------------------------------------------------------------------------------------------------------
   console.log("== 1. (#113) a lista de onde se cadastra vem do catálogo, no alcance de quem cadastra ==");
@@ -120,5 +144,5 @@ async function principal() {
   ok((await escalar(`SELECT COUNT(*) FROM CartasTransito WHERE MembroId = ${MEMBRO} AND Tipo = N'MUDANCA'`)) === 0, "e nenhuma carta de mudança da irmã no banco");
 }
 
-principal().then(() => fim("e2e-107 (#113 a lista de onde se cadastra; #118 a carta de mudança antiga fechada)"))
+principal().then(() => fim("e2e-107 (#113 a lista de onde se cadastra; #114 o aviso das matrículas; #118 a carta de mudança antiga fechada)"))
   .catch((e) => { console.error(e); ok(false, "o roteiro estourou", String(e && e.message)); fim("e2e-107"); });

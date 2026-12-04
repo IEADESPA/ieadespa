@@ -8,7 +8,7 @@
   import Escolha from "../../comum/Escolha.svelte";
   import Aviso from "../../comum/Aviso.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import { ir, congregacoesDoCadastro, lerContadores, presoNaCongregacao } from "../estado.svelte";
+  import { ir, congregacoesDoCadastro, lerContadores, presoNaCongregacao, MATRICULAS_TRAVADAS } from "../estado.svelte";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -20,11 +20,13 @@
   let resultado = $state<{ matricula: number | null; pendencias: string[] } | null>(null);
   // as congregações do escopo de quem cadastra, com ou sem gente no rol (#113; não o resumo do painel, que esconde a congregação vazia)
   let erroCongs = $state("");
+  let travadas = $state(false);   // #114: as matrículas novas ainda não começaram (o aviso ao abrir, não só a recusa ao enviar)
   function lerCongregacoes() {
     erroCongs = "";
     void congregacoesDoCadastro().then((x) => {
       if (!x.ok) { erroCongs = x.mensagem; return; }
-      congs = x.dados.map((c) => ({ congregacaoId: c.congregacaoId, nome: c.nome }));
+      congs = x.dados.congregacoes.map((c) => ({ congregacaoId: c.congregacaoId, nome: c.nome }));
+      travadas = x.dados.matriculasLiberadas === false;
       if (congs.length === 1 && congs[0]) f.congregacaoId = congs[0].congregacaoId;
     });
   }
@@ -51,6 +53,7 @@
 
 <div class="rapido" class:celular>
   {#if !celular}<Cabecalho titulo="Cadastro rápido" sub="Só o essencial; a secretaria confere e completa o resto" />{/if}
+  {#if travadas}<Aviso tom="alerta"><strong>{MATRICULAS_TRAVADAS.titulo}</strong> {MATRICULAS_TRAVADAS.texto}</Aviso>{/if}
   {#if resultado}
     {#if resultado.matricula}
       <Aviso tom="ok"><strong>Entrou no rol</strong> com a matrícula {resultado.matricula}.

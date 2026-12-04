@@ -129,18 +129,29 @@ export function congregacoesDestino(): Promise<readonly Congregacao[]> {
   });
   return congsPromessa;
 }
-let congsCadastroPromessa: Promise<Resultado<readonly Congregacao[]>> | null = null;
+/** o que as duas telas do cadastro leem ao abrir: onde quem está logado cadastra (#113) e se as matrículas novas já começaram (#114) */
+export interface CadastroAoAbrir { readonly congregacoes: readonly Congregacao[]; readonly matriculasLiberadas: boolean }
+let congsCadastroPromessa: Promise<Resultado<CadastroAoAbrir>> | null = null;
 /**
  * as congregações onde quem está logado cadastra gente (#113): as ativas do escopo dele, com ou sem ninguém no rol (antes vinham do resumo do painel, que só
  * conta quem já está no rol, e a congregação vazia não recebia a primeira pessoa). Lidas uma vez por entrada no módulo; a falha não fica guardada.
+ * #114: e se as matrículas novas já começaram (a importação do sistema pago concluída). Enquanto travadas, a leitura também não fica guardada: a Geral pode
+ * terminar a importação nesta mesma entrada, e o aviso tem de sumir na próxima abertura. A API de antes (sem o campo) não acende o aviso.
  */
-export function congregacoesDoCadastro(): Promise<Resultado<readonly Congregacao[]>> {
-  congsCadastroPromessa ??= pedir<{ congregacoes?: Congregacao[] }>("/pessoas" + qs({ lista: "congregacoes" })).then((r): Resultado<readonly Congregacao[]> => {
+export function congregacoesDoCadastro(): Promise<Resultado<CadastroAoAbrir>> {
+  congsCadastroPromessa ??= pedir<{ congregacoes?: Congregacao[]; matriculasLiberadas?: boolean }>("/pessoas" + qs({ lista: "congregacoes" })).then((r): Resultado<CadastroAoAbrir> => {
     if (!r.ok) { congsCadastroPromessa = null; return r; }
-    return { ok: true, dados: r.dados.congregacoes ?? [], status: r.status };
+    const liberadas = r.dados.matriculasLiberadas !== false;
+    if (!liberadas) congsCadastroPromessa = null;
+    return { ok: true, dados: { congregacoes: r.dados.congregacoes ?? [], matriculasLiberadas: liberadas }, status: r.status };
   });
   return congsCadastroPromessa;
 }
+/** #114: o aviso das duas telas do cadastro enquanto a importação do sistema pago não terminou (o título é a frase da recusa ao salvar, shared/matriculaNova.js) */
+export const MATRICULAS_TRAVADAS = {
+  titulo: "As matrículas novas só começam depois da importação do sistema pago.",
+  texto: "Até lá, não dá para cadastrar pessoa nova por aqui; quem já está no sistema pago chega pela importação."
+} as const;
 
 // ---- o resumo do painel: guardado para o escopo do menu e para a lista saber se há várias congregações ----
 export const escopo = $state<{ resumo: ResumoPainel | null }>({ resumo: null });

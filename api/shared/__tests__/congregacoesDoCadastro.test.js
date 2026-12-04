@@ -2,6 +2,8 @@
 // rápido" tiravam a lista do resumo do painel (?resumo=1), que só conta quem já está no rol: a congregação vazia não aparecia, e o nível local dela não tinha
 // como cadastrar a primeira pessoa (achado T1 da conferência #106). Agora a lista vem do catálogo das congregações ativas, cortada pelo escopo da permissão
 // "pessoas" com a MESMA regra do POST /api/pessoas (a congregação inteira: a tela não escolhe Extensão da Tenda).
+// #114 (04/12/2026): a mesma resposta diz se as matrículas novas já começaram (a importação do sistema pago concluída, shared/matriculaNova.js), para as duas
+// telas avisarem AO ABRIR, e não só na recusa ao salvar.
 // O banco é simulado pelo TEXTO da consulta; contra o SQL Server de verdade, o roteiro tools/e2e-localdb/e2e-107-pendencias-membros.js.
 let mockRegras = [];
 let mockConsultas = [];
@@ -43,13 +45,14 @@ beforeEach(() => {
   mockRegras = []; mockConsultas = [];
   quando(/FROM Congregacoes c LEFT JOIN Areas a ON a\.AreaId = c\.AreaId WHERE c\.Ativa = 1/, { recordset: ATIVAS });
   quando(/SELECT CongregacaoId, Nome FROM Congregacoes/, { recordset: ATIVAS });
+  quando(/FROM ImportacoesMembros WHERE Situacao = N'CONCLUIDA'/, { recordset: [{ liberadas: 1 }] });
 });
 
 describe("GET /api/pessoas?lista=congregacoes: as congregações onde quem está logado cadastra", () => {
   test("o local de uma congregação SEM NINGUÉM no rol recebe a congregação dele (a lista não vem do rol)", async () => {
     const r = await pedir(tokenDe({ nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"] }));
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ sucesso: true, congregacoes: [{ congregacaoId: 2, nome: "Vila Nova", areaNome: "Área 1" }] });
+    expect(r.body).toEqual({ sucesso: true, congregacoes: [{ congregacaoId: 2, nome: "Vila Nova", areaNome: "Área 1" }], matriculasLiberadas: true });
     expect(rodou(/MembroReferencia/)).toHaveLength(0);
   });
   test("a área vê todas as congregações dela, com ou sem gente", async () => {
@@ -68,11 +71,11 @@ describe("GET /api/pessoas?lista=congregacoes: as congregações onde quem está
   });
   test("o nome no escopo é o nome exato (a mesma comparação do POST): \"vila nova\" minúsculo não alcança a Vila Nova", async () => {
     const r = await pedir(tokenDe({ nivel: "CONGREGACAO", escopoCongregacoes: ["vila nova"] }));
-    expect(r.body).toEqual({ sucesso: true, congregacoes: [] });
+    expect(r.body).toEqual({ sucesso: true, congregacoes: [], matriculasLiberadas: true });
   });
   test("a concessão presa a uma Extensão da Tenda não cadastra pela tela (a tela não escolhe Extensão: o POST recusaria)", async () => {
     const r = await pedir(tokenDe({ nivel: "CONGREGACAO", escopoCongregacoes: ["Central"], escopoExtensaoNome: "Tenda Norte" }));
-    expect(r.body).toEqual({ sucesso: true, congregacoes: [] });
+    expect(r.body).toEqual({ sucesso: true, congregacoes: [], matriculasLiberadas: true });
   });
   test("várias concessões de \"pessoas\": a união das congregações inteiras", async () => {
     const token = auth.reassinarSessao({ membroId: 5, via: "SENHA", termosPendentes: [], concessoes: [
@@ -99,6 +102,37 @@ describe("GET /api/pessoas?lista=congregacoes: as congregações onde quem está
     expect(rodou(/WHERE c\.Ativa = 1/)).toHaveLength(0);
     expect(rodou(/FROM MembroReferencia m/).length).toBeGreaterThan(0);
   });
+  // #114: as matrículas novas (a trava de 23/11/2026) — a mesma consulta da recusa ao salvar, sem pessoa nenhuma
+  test("antes da importação concluída: matriculasLiberadas false (a tela avisa ao abrir)", async () => {
+    mockRegras = mockRegras.filter(([p]) => !/ImportacoesMembros/.test(p.source));
+    quando(/FROM ImportacoesMembros WHERE Situacao = N'CONCLUIDA'/, { recordset: [{ liberadas: 0 }] });
+    for (const sessao of [{ nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"] }, { nivel: "GLOBAL", escopoCongregacoes: "TODAS" }]) {
+      const r = await pedir(tokenDe(sessao));
+      expect(r.status).toBe(200);
+      expect(r.body.matriculasLiberadas).toBe(false);
+      expect(r.body.congregacoes.length).toBeGreaterThan(0);   // a lista vem do mesmo jeito: só o aviso muda
+    }
+  });
+  test("depois da importação concluída: matriculasLiberadas true (o aviso some)", async () => {
+    const r = await pedir(tokenDe({ nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Jardim"] }));
+    expect(r.body.matriculasLiberadas).toBe(true);
+    const consulta = rodou(/ImportacoesMembros/);
+    expect(consulta).toHaveLength(1);
+    expect(consulta[0].sql).toMatch(/Situacao = N'CONCLUIDA'/);
+    expect(consulta[0].sql).not.toMatch(/MembroReferencia/);
+  });
+  test("sem resposta do banco sobre a importação: travada (falha fechada, como na recusa ao salvar)", async () => {
+    mockRegras = mockRegras.filter(([p]) => !/ImportacoesMembros/.test(p.source));
+    const r = await pedir(tokenDe({ nivel: "GLOBAL", escopoCongregacoes: "TODAS" }));
+    expect(r.body.matriculasLiberadas).toBe(false);
+  });
+  test("sem sessão ou sem a permissão: nem a lista nem a situação da importação (e a consulta não roda)", async () => {
+    const sem = await pedir(auth.reassinarSessao({ membroId: 5, via: "SENHA", permissoes: ["financeiro"], escopoCongregacoes: "TODAS", nivel: "GLOBAL", termosPendentes: [] }));
+    expect(sem.status).toBe(403);
+    expect(sem.body.matriculasLiberadas).toBeUndefined();
+    expect((await pedir(null)).body.matriculasLiberadas).toBeUndefined();
+    expect(rodou(/ImportacoesMembros/)).toHaveLength(0);
+  });
   test("lixo no parâmetro não abre a lista nova (cai na lista de pessoas de sempre)", async () => {
     for (const lixo of ["congregacoes ", "CONGREGACOES", "congregacoes' OR 1=1--", ["congregacoes"]]) {
       mockConsultas = [];
@@ -122,6 +156,23 @@ describe("as telas do cadastro tiram as congregações da rota nova, não do res
     expect(estado).toMatch(/pedir<[^>]*>\("\/pessoas" \+ qs\(\{ lista: "congregacoes" \}\)\)/);
     const zerar = estado.slice(estado.indexOf("export function zerarModulo"));
     expect(zerar).toMatch(/congsCadastroPromessa = null/);
+  });
+  // #114: o aviso ao abrir enquanto as matrículas estão travadas; a frase é a mesma da recusa ao salvar (shared/matriculaNova.js)
+  test("o ajudante guarda se as matrículas começaram e, enquanto travadas, não guarda a leitura (a importação pode terminar nesta entrada)", () => {
+    const estado = ler("estado.svelte.ts");
+    const ajudante = estado.slice(estado.indexOf("export function congregacoesDoCadastro"), estado.indexOf("return congsCadastroPromessa;"));
+    expect(ajudante).toMatch(/matriculasLiberadas: liberadas/);
+    expect(ajudante).toMatch(/const liberadas = r\.dados\.matriculasLiberadas !== false;/);   // a API antiga (sem o campo) não acende o aviso
+    expect(ajudante).toMatch(/if \(!liberadas\) congsCadastroPromessa = null;/);
+    const { MSG_TRAVADA } = require("../matriculaNova");
+    expect(estado).toContain(`titulo: "${MSG_TRAVADA}"`);
+  });
+  test.each(["telas/Cadastrar.svelte", "telas/CadastroRapido.svelte"])("%s: o aviso das matrículas ao abrir, só enquanto travadas", (arq) => {
+    const tela = ler(arq);
+    expect(tela).toMatch(/travadas = x\.dados\.matriculasLiberadas === false/);
+    expect(tela).toMatch(/\{#if travadas\}<Aviso tom="alerta"><strong>\{MATRICULAS_TRAVADAS\.titulo\}<\/strong> \{MATRICULAS_TRAVADAS\.texto\}<\/Aviso>\{\/if\}/);
+    // no começo da tela: antes do formulário
+    expect(tela.indexOf("{#if travadas}")).toBeLessThan(tela.indexOf("<form"));
   });
   test.each(["telas/Cadastrar.svelte", "telas/CadastroRapido.svelte"])("%s: a lista vem de congregacoesDoCadastro e não de resumo.congregacoes", (arq) => {
     const tela = ler(arq);

@@ -7,6 +7,7 @@
   import EmConstrucao from "../comum/EmConstrucao.svelte";
   import Cabecalho from "../comum/Cabecalho.svelte";
   import Estado from "../comum/Estado.svelte";
+  import Aviso from "../comum/Aviso.svelte";
   import { nav, ir, voltar, contadores, escopo, textoEscopo, lerContadores, type Rota } from "./estado.svelte";
   import Painel from "./telas/Painel.svelte";
   // as outras telas vêm em pedaços próprios, baixados na primeira vez que a pessoa abre cada uma (a lista e a ficha já vêm logo depois do painel, com o
@@ -105,7 +106,9 @@
       {:else if nav.rota.tela === "desligamentos"}
         <div class="pilha">
           {#if !tela.celular}<Cabecalho titulo="Desligamentos" sub="Quem sai do rol: a pedido, por falecimento ou pelo processo da Igreja" />{/if}
-          <!-- #118: a frase de hoje, até a saída do rol nova (#78) entrar; o caminho antigo saiu do menu -->
+          <!-- #118: a frase de hoje, até a saída do rol nova (#78) entrar; o caminho antigo saiu do menu. No topo, o que fazer até lá (decisões
+               dele de 04/12/2026): anotar e guardar só na secretaria da congregação; a baixa vem com a saída nova; a carta de mudança sai no papel -->
+          <Aviso tom="info"><strong>Até a saída nova:</strong> quando alguém sair do rol, anote a matrícula, o nome, a data e o motivo (sem CPF nem endereço) e guarde na secretaria da congregação; a baixa no sistema vem com a saída nova. A carta de mudança sai no papel, pela secretaria.</Aviso>
           <EmConstrucao titulo="Desligamentos" texto="Ainda não dá para dar baixa pelo sistema de quem saiu do rol (a pedido, por falecimento ou pelo processo da Igreja). Esta tela já foi desenhada e aprovada e entra com a saída nova; até lá, a ficha continua no rol." />
         </div>
       {:else if nav.rota.tela === "carteirinhas"}{@const r = nav.rota}{#await telas.carteirinhas()}{@render esperando()}{:then m}<m.default congregacaoId={r.congregacaoId} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}

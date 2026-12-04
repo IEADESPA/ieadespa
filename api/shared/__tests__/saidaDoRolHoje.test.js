@@ -68,6 +68,19 @@ describe("a tela Desligamentos diz a verdade de hoje", () => {
       + "desenhada e aprovada e entra com a saída nova; até lá, a ficha continua no rol.");
     expect(aviso).not.toMatch(PROMESSA_FALSA);
   });
+  // decisões do responsável de 04/12/2026: anotar e guardar (só na secretaria da congregação); a baixa vem com a saída nova; a carta de mudança sai no papel
+  test("no topo, a linha do que fazer até lá: anotar e guardar na congregação, a baixa com a saída nova, a carta de mudança no papel", () => {
+    const tela = (app.match(/nav\.rota\.tela === "desligamentos"\}([\s\S]*?)\{:else if/) || [])[1] || "";
+    const linha = ((tela.match(/<Aviso tom="info">([\s\S]*?)<\/Aviso>/) || [])[1] || "").replace(/<[^>]+>/g, "");
+    expect(linha).toMatch(/anote a matrícula, o nome, a data e o motivo/);
+    expect(linha).toMatch(/sem CPF nem endereço/);
+    expect(linha).toMatch(/guarde na secretaria da congregação/);
+    expect(linha).toMatch(/a baixa no sistema vem com a saída nova/);
+    expect(linha).toMatch(/carta de mudança sai no papel, pela secretaria/);
+    expect(linha).not.toMatch(PROMESSA_FALSA);
+    expect(tela.indexOf("<Aviso")).toBeGreaterThan(-1);
+    expect(tela.indexOf("<Aviso")).toBeLessThan(tela.indexOf("<EmConstrucao"));   // no topo, antes do "em construção"
+  });
 });
 
 // ---------------------------------------------------------------- a porta antiga das cartas (SolicitarCarta)

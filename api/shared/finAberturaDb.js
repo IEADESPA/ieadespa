@@ -15,6 +15,8 @@ const { obterTrava } = require("./financeiroSeguro");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
 const L = require("./finLancamentos");
 const regra = require("./finAbertura");
+const centrosRegra = require("./finCentros");
+const centrosDb = require("./finCentrosDb");
 
 const TRAVA = "fin-abertura";
 const RX_COMPROVANTE = /^abr-\d{10,16}-[a-z0-9]{1,16}$/;
@@ -45,7 +47,8 @@ function saldoDaLinha(x) {
     lancadoEm: dia(x.LancadoEm), valeEm: dia(x.ValeEm), devolvidoEm: dia(x.DevolvidoEm), motivo: x.Motivo || null };
   return { ...s, ...regra.situacaoTexto(s) };
 }
-const nomeDoCentro = (x) => (x.Tipo === "CONGREGACAO" && x.Congregacao ? x.Congregacao : x.Nome);
+// o nome que a tela mostra: o da congregação, o do catálogo (o departamento ou a secretaria, o de agora) ou o do centro
+const nomeDoCentro = (x) => (x.Tipo === "CONGREGACAO" && x.Congregacao ? x.Congregacao : x.Departamento || x.Nome);
 
 /** a Tesouraria Geral: os gerais, as congregações que já começaram (ou foram devolvidas), quantas faltam e os centros que podem receber o saldo */
 async function painelGeral(pool) {
@@ -59,13 +62,69 @@ async function painelGeral(pool) {
   const livre = (x) => !x.saldo || x.saldo.situacao === "DEVOLVIDO";
   const congregacoes = linhas.filter((x) => x.tipo === "CONGREGACAO" && x.saldo)
     .sort((a, b) => (a.saldo.id < b.saldo.id ? 1 : -1));
+  const departamentos = await departamentosDoGrupo(() => pool.request());
   return {
     sucesso: true, nivel: "geral", hoje: hojeBrasilia(), saldoEm: regra.SALDO_EM,
     gerais: linhas.filter((x) => x.tipo === "GERAL"),
     congregacoes,
     faltam: linhas.filter((x) => x.tipo === "CONGREGACAO" && !x.saldo).length,
-    opcoes: linhas.filter(livre).map((x) => ({ centro: x.centro, nome: x.nome, tipo: x.tipo }))
+    opcoes: linhas.filter(livre).map((x) => ({ centro: x.centro, nome: x.nome, tipo: x.tipo })),
+    // issue #86: os centros gerais dos departamentos e das secretarias (o 3º grupo) e os que ainda faltam lançar, juntos
+    departamentos: departamentos.map(({ livre: _l, ...x }) => x),
+    livresDoGrupo: departamentos.filter((x) => x.livre).map((x) => ({ centro: x.centro, nome: x.nome, sub: x.sub }))
   };
+}
+
+/** issue #86: os centros gerais dos departamentos e das secretarias, abertos, na ordem do catálogo, com o saldo de cada um; livre: ainda sem o saldo
+ *  (nunca lançado ou devolvido), o que entra no lançamento do grupo. O tipo e o "aberto" vêm do catálogo de agora (M2 do portão, finCentrosDb) */
+async function departamentosDoGrupo(pedirSql) {
+  const r = await pedirSql().query(`
+    SELECT cc.CentroCustoId, cc.Codigo, ${centrosDb.TIPO_DO_CATALOGO} AS Tipo, d.Nome, d.Sigla, ${COLUNAS_DO_SALDO}
+    FROM FinCentrosCusto cc JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+    ${SALDO_DO_CENTRO}
+    WHERE cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA') AND cc.CongregacaoId IS NULL AND cc.AreaId IS NULL AND ${centrosDb.ABERTO} = 1
+    ORDER BY ISNULL(d.Numero, 2147483647), d.Nome, cc.CentroCustoId`);
+  return r.recordset.map((x) => {
+    const saldo = saldoDaLinha(x);
+    return { centro: Number(x.CentroCustoId), codigo: x.Codigo, tipo: x.Tipo, ...centrosRegra.nomeDoCentro({ nome: x.Nome, sigla: x.Sigla, tipo: x.Tipo }),
+      saldo, livre: !saldo || saldo.situacao === "DEVOLVIDO" };
+  });
+}
+
+/** issue #86: lançar o saldo de abertura dos departamentos e das secretarias, num grupo, com um comprovante (confere antes de guardar o comprovante e
+ *  de novo dentro da trava). O Conselho Fiscal confere o grupo numa conferência só (votar). */
+async function lancarGrupo(pool, { dados, por, comprovante, arquivo, guardar, apagar }) {
+  const livresDe = async (pedir) => (await departamentosDoGrupo(pedir)).filter((x) => x.livre).map((x) => ({ id: x.centro, nome: x.nome }));
+  const antes = regra.validarGrupo(dados, { livres: await livresDe(() => pool.request()) });
+  if (!antes.ok) return { sucesso: false, conflito: !!antes.conflito, mensagem: antes.mensagem };
+  const nome = await guardar(comprovante.buffer, comprovante.tipo);
+  const t = await abrirTransacao(pool);
+  let ok = false;
+  try {
+    const pedir = () => pedidoNaTransacao(t);
+    if (!(await obterTrava(pedir, TRAVA))) return { sucesso: false, conflito: true, mensagem: "Outro saldo de abertura está sendo gravado agora. Tente de novo." };
+    const v = regra.validarGrupo(dados, { livres: await livresDe(pedir) });
+    if (!v.ok) return { sucesso: false, conflito: !!v.conflito, mensagem: v.mensagem };
+    const ids = [];
+    for (const item of v.itens) {
+      const r = await pedir().input("cc", sql.Int, item.centro).input("v", sql.Decimal(14, 2), L.decimalDoBanco(item.valor)).input("nome", sql.NVarChar(60), nome)
+        .input("tipo", sql.NVarChar(40), comprovante.tipo).input("arq", sql.NVarChar(120), arquivo).input("por", sql.Int, por).query(`
+          INSERT INTO FinSaldosAbertura (CentroCustoId, Valor, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo, LancadoPor)
+          OUTPUT INSERTED.SaldoAberturaId VALUES (@cc, @v, @nome, @tipo, @arq, @por)`);
+      ids.push(Number(r.recordset[0].SaldoAberturaId));
+    }
+    const grupo = ids[0];
+    await pedir().input("g", sql.Int, grupo).input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).query(`
+      UPDATE FinSaldosAbertura SET GrupoId = @g WHERE SaldoAberturaId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`);
+    await registrarAuditoriaNaTransacao(t, { tabela: "FinSaldosAbertura", registroId: grupo, acao: "FIN_ABERTURA_GRUPO_LANCADO", usuarioId: por,
+      dadosDepois: { grupo, itens: v.itens, arquivo } });
+    ok = true;
+    const n = v.itens.length;
+    return { sucesso: true, id: grupo, mensagem: `Lançado: ${n === 1 ? "o saldo foi" : `os saldos dos ${n} departamentos e secretarias foram`} ao Conselho Fiscal, numa conferência só. Só ${n === 1 ? "vale" : "valem"} depois que a maioria confirmar.` };
+  } finally {
+    await fecharTransacao(t, ok);
+    if (!ok) await apagar(nome);
+  }
 }
 
 /** o Conselho Fiscal: o que espera a conferência (com os votos de cada conselheiro) e o que já vale */
@@ -73,8 +132,9 @@ async function painelConselho(pool, eu) {
   const hoje = hojeBrasilia();
   const cons = await conselheiros(() => pool.request(), hoje);
   const r = await pool.request().query(`
-    SELECT cc.CentroCustoId, cc.Codigo, cc.Nome, cc.Tipo, cg.Nome AS Congregacao, ${COLUNAS_DO_SALDO}
+    SELECT cc.CentroCustoId, cc.Codigo, cc.Nome, cc.Tipo, cg.Nome AS Congregacao, dp.Nome AS Departamento, s.GrupoId, ${COLUNAS_DO_SALDO}
     FROM FinSaldosAbertura s JOIN FinCentrosCusto cc ON cc.CentroCustoId = s.CentroCustoId LEFT JOIN Congregacoes cg ON cg.CongregacaoId = cc.CongregacaoId
+    LEFT JOIN Departamentos dp ON dp.DepartamentoId = cc.DepartamentoId
     WHERE s.Situacao IN (N'CONSELHO', N'VALE')
     ORDER BY s.LancadoEm, s.SaldoAberturaId;
     SELECT v.SaldoAberturaId, v.MembroId, v.Voto, v.Em FROM FinSaldosAberturaVotos v JOIN FinSaldosAbertura s ON s.SaldoAberturaId = v.SaldoAberturaId
@@ -82,15 +142,33 @@ async function painelConselho(pool, eu) {
   const [saldos, todosVotos] = r.recordsets;
   const votosDe = (id) => todosVotos.filter((v) => Number(v.SaldoAberturaId) === id).map((v) => ({ membro: Number(v.MembroId), voto: v.Voto, em: dia(v.Em) }));
   const souConselheiro = cons.some((x) => x.id === eu);
-  const paraConferir = saldos.filter((x) => x.Situacao === "CONSELHO").map((x) => {
-    const id = Number(x.SaldoAberturaId), votos = votosDe(id), nome = nomeDoCentro(x), valor = c(x.Valor);
-    return {
-      id, nome, tipo: regra.tipoTexto({ codigo: x.Codigo, tipo: x.Tipo }), lancado: regra.lancadoTexto(x.LancadoEm, hoje), valor, arquivo: x.ComprovanteArquivo,
-      quem: regra.quemConferiu({ votos, eu, conselheiros: cons }), confirmacoes: votos.filter((v) => v.voto === "CONFIRMA").length,
-      sinal: regra.sinalTexto({ valor, codigo: x.Codigo, nome }), votos: regra.votosDoCartao({ votos, eu, conselheiros: cons }),
-      possoVotar: souConselheiro && Number(x.LancadoPor) !== eu && !votos.some((v) => v.membro === eu)
-    };
-  });
+  const cartao = (x, votos) => ({ quem: regra.quemConferiu({ votos, eu, conselheiros: cons }), confirmacoes: votos.filter((v) => v.voto === "CONFIRMA").length,
+    votos: regra.votosDoCartao({ votos, eu, conselheiros: cons }), possoVotar: souConselheiro && Number(x.LancadoPor) !== eu && !votos.some((v) => v.membro === eu),
+    lancado: regra.lancadoTexto(x.LancadoEm, hoje), arquivo: x.ComprovanteArquivo });
+  const paraConferir = [];
+  // issue #86: o grupo dos departamentos e das secretarias é UMA conferência (um cartão; o voto vale para o grupo inteiro, como os votos de cada um)
+  const grupos = new Map();
+  for (const x of saldos.filter((y) => y.Situacao === "CONSELHO")) {
+    const id = Number(x.SaldoAberturaId), nome = nomeDoCentro(x), valor = c(x.Valor);
+    if (x.GrupoId) {
+      const g = Number(x.GrupoId);
+      if (!grupos.has(g)) {
+        const item = { id: g, grupo: true, nome: "Os departamentos e as secretarias", tipo: "", valor: 0, sinal: "", itens: [], ...cartao(x, votosDe(g)) };
+        grupos.set(g, item);
+        paraConferir.push(item);
+      }
+      const item = grupos.get(g);
+      item.itens.push({ nome, valor });
+      item.valor += valor;
+      continue;
+    }
+    paraConferir.push({ id, nome, tipo: regra.tipoTexto({ codigo: x.Codigo, tipo: x.Tipo }), valor, sinal: regra.sinalTexto({ valor, codigo: x.Codigo, nome }),
+      ...cartao(x, votosDe(id)) });
+  }
+  for (const g of grupos.values()) {
+    g.tipo = `${g.itens.length} ${g.itens.length === 1 ? "centro geral" : "centros gerais"} · uma conferência só`;
+    g.sinal = regra.sinalDoGrupo(g.itens);
+  }
   const jaValem = saldos.filter((x) => x.Situacao === "VALE").map((x) => {
     const s = saldoDaLinha(x);
     return { id: s.id, nome: nomeDoCentro(x), arquivo: s.arquivo, valor: s.valor, detalhe: s.detalhe };
@@ -179,8 +257,15 @@ const MSG_VOTO = {
   CONSELHO: "Confirmado. Falta 1 voto para o saldo valer.",
   DEVOLVIDO: "Devolvido à Tesouraria Geral, com o motivo."
 };
+// issue #86: o grupo dos departamentos e das secretarias (uma conferência só)
+const MSG_VOTO_GRUPO = {
+  VALE: "Confirmado: os saldos do grupo valem e entram no livro de cada centro de custo.",
+  CONSELHO: "Confirmado. Falta 1 voto para os saldos do grupo valerem.",
+  DEVOLVIDO: "Devolvido à Tesouraria Geral, com o motivo: o grupo inteiro volta."
+};
 
-/** o voto do conselheiro: confirma ou devolve; com 2 confirmações vale (nasce o movimento ABERTURA), com uma devolução volta à Geral */
+/** o voto do conselheiro: confirma ou devolve; com 2 confirmações vale (nasce o movimento ABERTURA), com uma devolução volta à Geral. O saldo de um
+ *  grupo (issue #86) é conferido junto: o voto vale para cada saldo do grupo, e todos valem ou voltam juntos. */
 async function votar(pool, { id, dados, eu }) {
   const t = await abrirTransacao(pool);
   let ok = false;
@@ -191,35 +276,46 @@ async function votar(pool, { id, dados, eu }) {
     // quem não é do Conselho Fiscal recebe a mesma resposta, exista o saldo ou não
     if (!cons.some((x) => x.id === eu)) return { sucesso: false, proibido: true, mensagem: "Só o Conselho Fiscal confere o saldo de abertura." };
     const s = (await pedir().input("id", sql.Int, id).query(`
-      SELECT s.SaldoAberturaId, s.CentroCustoId, s.Valor, s.Situacao, s.LancadoPor FROM FinSaldosAbertura s WHERE s.SaldoAberturaId = @id`)).recordset[0];
+      SELECT s.SaldoAberturaId, s.CentroCustoId, s.Valor, s.Situacao, s.LancadoPor, s.GrupoId FROM FinSaldosAbertura s WHERE s.SaldoAberturaId = @id`)).recordset[0];
     if (!s) return { naoExiste: true };
+    const grupo = s.GrupoId ? Number(s.GrupoId) : null;
+    const saldos = grupo
+      ? (await pedir().input("g", sql.Int, grupo).query(`
+          SELECT SaldoAberturaId, CentroCustoId, Valor FROM FinSaldosAbertura WHERE GrupoId = @g AND Situacao = N'CONSELHO' ORDER BY SaldoAberturaId`)).recordset
+      : [s];
     const votos = (await pedir().input("id", sql.Int, id).query(`SELECT MembroId, Voto FROM FinSaldosAberturaVotos WHERE SaldoAberturaId = @id`))
       .recordset.map((v) => ({ membro: Number(v.MembroId), voto: v.Voto }));
     const v = regra.validarVoto(dados, { abertura: { situacao: s.Situacao, lancadoPor: Number(s.LancadoPor) }, eu, conselheiros: cons, votos });
     if (!v.ok) return { sucesso: false, proibido: !!v.proibido, conflito: !!v.conflito, mensagem: v.mensagem };
-    await pedir().input("id", sql.Int, id).input("m", sql.Int, eu).input("voto", sql.NVarChar(8), v.voto).input("motivo", sql.NVarChar(300), v.motivo).query(`
-      INSERT INTO FinSaldosAberturaVotos (SaldoAberturaId, MembroId, Voto, Motivo) VALUES (@id, @m, @voto, @motivo)`);
     const nova = regra.apurar([...votos, { membro: eu, voto: v.voto }]);
-    const valor = c(s.Valor);
-    let movimento = null;
-    if (nova === "VALE") {
-      if (valor !== 0) {
-        movimento = Number((await pedir().input("cc", sql.Int, Number(s.CentroCustoId)).input("v", sql.Decimal(14, 2), L.decimalDoBanco(valor))
-          .input("d", sql.Date, regra.DIA_DA_ABERTURA).input("desc", sql.NVarChar(300), `Saldo de abertura (${regra.SALDO_EM}), conferido pelo Conselho Fiscal`)
-          .input("por", sql.Int, eu).query(`
-            INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, Descricao, CriadoPor)
-            OUTPUT INSERTED.MovimentoId VALUES (@cc, 'ABERTURA', @v, @d, @desc, @por)`)).recordset[0].MovimentoId);
+    const movimentos = [];
+    for (const x of saldos) {
+      const sid = Number(x.SaldoAberturaId);
+      await pedir().input("id", sql.Int, sid).input("m", sql.Int, eu).input("voto", sql.NVarChar(8), v.voto).input("motivo", sql.NVarChar(300), v.motivo).query(`
+        INSERT INTO FinSaldosAberturaVotos (SaldoAberturaId, MembroId, Voto, Motivo) VALUES (@id, @m, @voto, @motivo)`);
+      const valor = c(x.Valor);
+      let movimento = null;
+      if (nova === "VALE") {
+        if (valor !== 0) {
+          movimento = Number((await pedir().input("cc", sql.Int, Number(x.CentroCustoId)).input("v", sql.Decimal(14, 2), L.decimalDoBanco(valor))
+            .input("d", sql.Date, regra.DIA_DA_ABERTURA).input("desc", sql.NVarChar(300), `Saldo de abertura (${regra.SALDO_EM}), conferido pelo Conselho Fiscal`)
+            .input("por", sql.Int, eu).query(`
+              INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, Descricao, CriadoPor)
+              OUTPUT INSERTED.MovimentoId VALUES (@cc, 'ABERTURA', @v, @d, @desc, @por)`)).recordset[0].MovimentoId);
+        }
+        await pedir().input("id", sql.Int, sid).input("mov", sql.Int, movimento).query(`
+          UPDATE FinSaldosAbertura SET Situacao = N'VALE', ValeEm = SYSUTCDATETIME(), MovimentoId = @mov WHERE SaldoAberturaId = @id AND Situacao = N'CONSELHO'`);
+      } else if (nova === "DEVOLVIDO") {
+        await pedir().input("id", sql.Int, sid).input("motivo", sql.NVarChar(300), v.motivo).query(`
+          UPDATE FinSaldosAbertura SET Situacao = N'DEVOLVIDO', DevolvidoEm = SYSUTCDATETIME(), Motivo = @motivo WHERE SaldoAberturaId = @id AND Situacao = N'CONSELHO'`);
       }
-      await pedir().input("id", sql.Int, id).input("mov", sql.Int, movimento).query(`
-        UPDATE FinSaldosAbertura SET Situacao = N'VALE', ValeEm = SYSUTCDATETIME(), MovimentoId = @mov WHERE SaldoAberturaId = @id AND Situacao = N'CONSELHO'`);
-    } else if (nova === "DEVOLVIDO") {
-      await pedir().input("id", sql.Int, id).input("motivo", sql.NVarChar(300), v.motivo).query(`
-        UPDATE FinSaldosAbertura SET Situacao = N'DEVOLVIDO', DevolvidoEm = SYSUTCDATETIME(), Motivo = @motivo WHERE SaldoAberturaId = @id AND Situacao = N'CONSELHO'`);
+      movimentos.push(movimento);
     }
     await registrarAuditoriaNaTransacao(t, { tabela: "FinSaldosAbertura", registroId: id, acao: "FIN_ABERTURA_VOTO", usuarioId: eu,
-      dadosDepois: { voto: v.voto, situacao: nova, movimento } });
+      dadosDepois: grupo ? { voto: v.voto, situacao: nova, grupo, saldos: saldos.map((x) => Number(x.SaldoAberturaId)), movimentos }
+        : { voto: v.voto, situacao: nova, movimento: movimentos[0] } });
     ok = true;
-    return { sucesso: true, id, situacao: nova, mensagem: MSG_VOTO[nova] };
+    return { sucesso: true, id, situacao: nova, mensagem: (grupo ? MSG_VOTO_GRUPO : MSG_VOTO)[nova] };
   } finally {
     await fecharTransacao(t, ok);
   }
@@ -234,4 +330,4 @@ async function comprovante(pool, id, { urlAssinada }) {
   return url ? { sucesso: true, url, tipo: l.ComprovanteTipo, arquivo: l.ComprovanteArquivo } : { naoExiste: true };
 }
 
-module.exports = { conselheiros, painelGeral, painelConselho, painelArea, lancar, votar, comprovante };
+module.exports = { conselheiros, painelGeral, painelConselho, painelArea, lancar, lancarGrupo, votar, comprovante };

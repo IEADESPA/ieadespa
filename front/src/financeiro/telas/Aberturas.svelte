@@ -18,9 +18,10 @@
   import { lerArquivo, type Comprovante } from "../caixa";
   import { soValor } from "../lancamentos";
   import { horaAgora, saldoTexto } from "../saldos";
-  import { dividirArea, estadoDoPassoAbertura, lancandoAgora, lancarAbertura, lerAberturas, lerComprovanteAbertura, naoComecadasDaGeral, notaDoNegativo, numerosCelular, PASSOS_ABERTURA,
-    pilulaDoCartao, quaisGerais, quantosParaConferir, restoDaArea, restoDaGeral, rotuloDoCentro, subCelularDoCentro, subDaLinhaArea, subDoTituloAbertura,
-    tipoDoArquivo, valorTexto, votarAbertura, type Sinal } from "../aberturas";
+  import { conferirGrupo, dividirArea, estadoDoPassoAbertura, lancandoAgora, lancarAbertura, lancarGrupoAbertura, lerAberturas, lerComprovanteAbertura, naoComecadasDaGeral,
+    notaDoNegativo, notaSemVoto, numerosCelular, PASSOS_ABERTURA, pilulaDoCartao, quaisDepartamentos, quaisGerais, quantosParaConferir, restoDaArea, restoDaGeral,
+    rotuloDoCentro, rotuloDoGrupo, rotuloDoValorDoCartao, somaDoGrupo, subCelularDoCentro, subDaLinhaArea, subDoTituloAbertura, tipoDoArquivo, valorDoItem, valorTexto,
+    votarAbertura, type ItemDoGrupo, type Sinal } from "../aberturas";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -29,8 +30,11 @@
   let carregando = $state(true);
   let falha = $state("");
   let pedido = 0;
-  // o formulário da Tesouraria Geral
-  let centro = $state<number | null>(null);
+  // o formulário da Tesouraria Geral: um centro, ou o grupo dos departamentos e das secretarias (issue #86: os valores de cada um, um comprovante)
+  let escolha = $state<number | "GRUPO" | null>(null);
+  const centro = $derived(typeof escolha === "number" ? escolha : null);
+  const doGrupo = $derived(escolha === "GRUPO");
+  let itensDoGrupo = $state<Record<number, ItemDoGrupo>>({});
   let valor = $state("");
   let sinal = $state<Sinal>("POSITIVO");
   let comprovante = $state.raw<Comprovante | null>(null);
@@ -95,7 +99,41 @@
       if (escolhido === null || !l.some((x) => x.id === escolhido)) escolhido = (l.find((x) => x.possoVotar) ?? l[0])?.id ?? null;
       if (tocado !== null && !l.some((x) => x.id === tocado)) tocado = null;
     }
-    if (r.dados.nivel === "geral" && centro !== null && !r.dados.opcoes.some((o) => o.centro === centro)) centro = null;
+    if (r.dados.nivel === "geral" && centro !== null && !r.dados.opcoes.some((o) => o.centro === centro)) escolha = null;
+    if (r.dados.nivel === "geral" && escolha === "GRUPO" && !r.dados.livresDoGrupo.length) escolha = null;
+  }
+
+  /** o valor e o sinal de um dos departamentos no formulário do grupo */
+  const itemDe = (id: number): ItemDoGrupo => itensDoGrupo[id] ?? { valor: "", sinal: "POSITIVO" };
+  function mudarItem(id: number, x: Partial<ItemDoGrupo>): void {
+    itensDoGrupo[id] = { ...itemDe(id), ...x };
+    erro = "";
+  }
+  /** a linha "Lançando agora" de um departamento, com o valor digitado (o traço enquanto não dá para ler) */
+  function valorLancando(id: number): number | null {
+    const x = itemDe(id);
+    const v = x.valor.trim() ? valorDoItem(x.valor) : null;
+    return v === null ? null : x.sinal === "NEGATIVO" ? -v : v;
+  }
+
+  async function lancarGrupo(g: AberturasGeral): Promise<void> {
+    const v = conferirGrupo(g.livresDoGrupo, itensDoGrupo, saldoEm);
+    if (!v.ok) { erro = v.mensagem; return; }
+    if (!comprovante) { erro = "Anexe o comprovante (a planilha do fechamento de 2026 dos departamentos e das secretarias)."; return; }
+    gravando = true;
+    erro = "";
+    const r = await lancarGrupoAbertura({ valores: v.valores, comprovante });
+    gravando = false;
+    if (!r.ok) {
+      if (r.status === 422 || r.status === 409) { erro = r.mensagem; if (r.status === 409) await carregar(); } else avisarFalha(r);
+      return;
+    }
+    ponte().avisar(r.dados.mensagem, "sucesso");
+    escolha = null;
+    itensDoGrupo = {};
+    comprovante = null;
+    formAberto = false;
+    await carregar();
   }
   // ao abrir: lê
   $effect(() => { untrack(() => void carregar()); });
@@ -115,6 +153,7 @@
 
   async function lancar(): Promise<void> {
     if (gravando || lendo) return;
+    if (doGrupo && geral) { await lancarGrupo(geral); return; }
     if (centro === null) { erro = "Escolha o centro de custo."; return; }
     if (!valor.trim()) { erro = `Digite quanto tinha em ${saldoEm}, como 2.450,00.`; return; }
     if (!comprovante) { erro = "Anexe o comprovante (o extrato ou a planilha do fechamento de 2026)."; return; }
@@ -127,7 +166,7 @@
       return;
     }
     ponte().avisar(r.dados.mensagem, "sucesso");
-    centro = null;
+    escolha = null;
     valor = "";
     sinal = "POSITIVO";
     comprovante = null;
@@ -201,7 +240,7 @@
 {#snippet etiqueta(texto: string, tom: string)}<span class="etiqueta {tom}">{texto}</span>{/snippet}
 
 <!-- uma linha da lista da Geral: o nome e o comprovante, o valor, a situação e o detalhe -->
-{#snippet linhaCentro(x: CentroAbertura)}
+{#snippet linhaCentro(x: Pick<CentroAbertura, "nome" | "saldo">)}
   {@const s = x.saldo}
   <div class="lin-centro" role="row">
     <span class="oq" role="cell"><span class="t">{x.nome}</span>
@@ -213,49 +252,84 @@
 
 <!-- o formulário da Tesouraria Geral -->
 {#snippet formulario(g: AberturasGeral)}
+  {@const nada = !g.opcoes.length && !g.livresDoGrupo.length}
   <section class="cartao form" aria-label="Lançar um saldo de abertura">
-    <div class="f-cab"><h2>{opcao ? `Lançar: ${opcao.nome}` : "Lançar um saldo de abertura"}</h2>{#if opcao?.tipo === "CONGREGACAO"}<span class="etiqueta azul">começa hoje</span>{/if}</div>
+    <div class="f-cab"><h2>{doGrupo ? "Lançar: os departamentos e as secretarias" : opcao ? `Lançar: ${opcao.nome}` : "Lançar um saldo de abertura"}</h2>{#if opcao?.tipo === "CONGREGACAO"}<span class="etiqueta azul">começa hoje</span>{/if}</div>
     <label class="campo"><span class="rotulo">Centro de custo<span class="obrig" aria-hidden="true">*</span></span>
-      <select bind:value={centro} disabled={!g.opcoes.length}>
-        <option value={null}>{g.opcoes.length ? "Escolha o centro de custo" : "Todos já têm o saldo lançado"}</option>
+      <select bind:value={escolha} disabled={nada} onchange={() => (erro = "")}>
+        <option value={null}>{nada ? "Todos já têm o saldo lançado" : "Escolha o centro de custo"}</option>
         {#each g.opcoes as o (o.centro)}<option value={o.centro}>{rotuloDoCentro(o)}</option>{/each}
+        {#if g.livresDoGrupo.length}<option value="GRUPO">{rotuloDoGrupo(g.livresDoGrupo.length)}</option>{/if}
       </select>
     </label>
-    <label class="campo"><span class="rotulo">Quanto tinha em {g.saldoEm}<span class="obrig" aria-hidden="true">*</span></span>
-      <span class="valor"><span aria-hidden="true">R$</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="14" value={valor}
-        oninput={(e) => { valor = soValor(e.currentTarget.value); e.currentTarget.value = valor; }} /></span>
-    </label>
-    <div class="campo">
-      <span class="rotulo" id="ab-sinal">O saldo é</span>
-      <div class="pilulas" role="radiogroup" aria-labelledby="ab-sinal">
-        {#each [["POSITIVO", "Positivo (tinha)"], ["NEGATIVO", "Negativo (devia)"]] as [v, t] (v)}
-          <button type="button" role="radio" aria-checked={sinal === v} class:marcada={sinal === v} onclick={() => (sinal = v as Sinal)}>{t}</button>
-        {/each}
+    {#if doGrupo}
+      <!-- issue #86: cada departamento e secretaria com o que tinha (o zero vale) e o sinal; um comprovante para o grupo -->
+      <div class="campo">
+        <span class="rotulo" id="ab-grupo">Quanto cada um tinha em {g.saldoEm}<span class="obrig" aria-hidden="true">*</span></span>
+        <ul class="grupo" aria-labelledby="ab-grupo">
+          {#each g.livresDoGrupo as l (l.centro)}
+            {@const it = itemDe(l.centro)}
+            <li class="g-lin">
+              <span class="oq"><span class="t">{l.nome}</span><span class="s">{l.sub}</span></span>
+              <span class="valor peq-v"><span aria-hidden="true">R$</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="14"
+                aria-label={`Quanto ${l.nome} tinha`} value={it.valor} oninput={(e) => { const v = soValor(e.currentTarget.value); e.currentTarget.value = v; mudarItem(l.centro, { valor: v }); }} /></span>
+              <span class="pilulas mini" role="radiogroup" aria-label={`O saldo de ${l.nome} é`}>
+                {#each [["POSITIVO", "tinha"], ["NEGATIVO", "devia"]] as [v, t] (v)}
+                  <button type="button" role="radio" aria-checked={it.sinal === v} class:marcada={it.sinal === v} onclick={() => mudarItem(l.centro, { sinal: v as Sinal })}>{t}</button>
+                {/each}
+              </span>
+            </li>
+          {/each}
+        </ul>
+        <span class="soma">{somaDoGrupo(g.livresDoGrupo, itensDoGrupo)}</span>
       </div>
-      <span class="nota-campo">{notaDoNegativo([...g.gerais, ...g.congregacoes])}</span>
-    </div>
+    {:else}
+      <label class="campo"><span class="rotulo">Quanto tinha em {g.saldoEm}<span class="obrig" aria-hidden="true">*</span></span>
+        <span class="valor"><span aria-hidden="true">R$</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="14" value={valor}
+          oninput={(e) => { valor = soValor(e.currentTarget.value); e.currentTarget.value = valor; }} /></span>
+      </label>
+      <div class="campo">
+        <span class="rotulo" id="ab-sinal">O saldo é</span>
+        <div class="pilulas" role="radiogroup" aria-labelledby="ab-sinal">
+          {#each [["POSITIVO", "Positivo (tinha)"], ["NEGATIVO", "Negativo (devia)"]] as [v, t] (v)}
+            <button type="button" role="radio" aria-checked={sinal === v} class:marcada={sinal === v} onclick={() => (sinal = v as Sinal)}>{t}</button>
+          {/each}
+        </div>
+        <span class="nota-campo">{notaDoNegativo([...g.gerais, ...g.congregacoes])}</span>
+      </div>
+    {/if}
     <div class="campo">
       <span class="rotulo">O comprovante<span class="obrig" aria-hidden="true">*</span></span>
       <label class="arquivo">
         <Icone nome="doc" tam={16} traco={2} />
-        <span class="nome" class:vazio={!comprovante}>{lendo ? "lendo…" : comprovante ? `${comprovante.nome} · anexado` : "Anexar o extrato ou a planilha (foto ou PDF)"}</span>
+        <span class="nome" class:vazio={!comprovante}>{lendo ? "lendo…" : comprovante ? `${comprovante.nome} · anexado` : doGrupo ? "Anexar a planilha do fechamento (foto ou PDF)" : "Anexar o extrato ou a planilha (foto ou PDF)"}</span>
         <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="escondido" aria-label="O comprovante" onchange={(e) => void escolherArquivo(e)} />
       </label>
     </div>
     {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
-    <button type="button" class="ouro" disabled={gravando || !g.opcoes.length} aria-busy={gravando} onclick={() => void lancar()}><Icone nome="envelope" tam={17} traco={2} />Lançar e mandar ao Conselho Fiscal</button>
-    <p class="nota">Até o Conselho Fiscal confirmar, o saldo não vale: não entra no tesouro nem no extrato da congregação. Depois, um erro só se corrige com estorno, com o motivo, na trilha.</p>
+    <button type="button" class="ouro" disabled={gravando || nada} aria-busy={gravando} onclick={() => void lancar()}><Icone nome="envelope" tam={17} traco={2} />{doGrupo ? `Mandar os ${g.livresDoGrupo.length} ao Conselho Fiscal` : "Lançar e mandar ao Conselho Fiscal"}</button>
+    {#if doGrupo}
+      <p class="nota">Os {g.livresDoGrupo.length} vão ao Conselho Fiscal numa conferência só: valem juntos ou voltam juntos. Até lá, não entram no livro de cada departamento e secretaria. Depois, um erro só se corrige com estorno, com o motivo, na trilha.</p>
+    {:else}
+      <p class="nota">Até o Conselho Fiscal confirmar, o saldo não vale: não entra no tesouro nem no extrato da congregação. Depois, um erro só se corrige com estorno, com o motivo, na trilha.</p>
+    {/if}
   </section>
 {/snippet}
 
 <!-- o cartão do Conselho Fiscal: o saldo, o comprovante, os votos e confirmar ou devolver -->
 {#snippet cartaoConferir(c: AberturasConselho, x: ParaConferir)}
   {@const meu = x.votos.find((v) => v.nome.endsWith("(você)"))}
-  <section class="cartao conferir" aria-label={`Conferir o saldo de ${x.nome}`}>
+  <section class="cartao conferir" aria-label={x.grupo ? "Conferir o grupo dos departamentos e das secretarias" : `Conferir o saldo de ${x.nome}`}>
     <div class="c-cab"><h2>{x.nome}</h2><span class="etiqueta ouro">{pilulaDoCartao(x.confirmacoes, c.maioria, c.conselheiros)}</span></div>
-    <span class="peq">Saldo em {c.saldoEm}</span>
+    <span class="peq">{rotuloDoValorDoCartao(x, c.saldoEm)}</span>
     <strong class="grande" class:verm={x.valor < 0}>{saldoTexto(x.valor)}</strong>
     <span class="peq">{x.sinal}</span>
+    {#if x.grupo && x.itens}
+      <!-- issue #86: o grupo é uma conferência só; o que cada um tinha, para conferir com a planilha -->
+      <ul class="itens" aria-label="O que cada um tinha">
+        {#each x.itens as it, i (i)}<li><span class="t">{it.nome}</span><span class="val" class:verm={it.valor < 0}>{saldoTexto(it.valor)}</span></li>{/each}
+      </ul>
+    {/if}
     <div class="doc">
       <span class="d-ic"><Icone nome={tipoDoArquivo(x.arquivo) === "PDF" ? "planilha" : "camera"} tam={16} traco={2} /></span>
       <span class="d-nome">{x.arquivo}</span>{#if tipoDoArquivo(x.arquivo)}<span class="d-tipo">{tipoDoArquivo(x.arquivo)}</span>{/if}
@@ -287,7 +361,7 @@
         </div>
       {/if}
     {:else}
-      <p class="nota">{meu && meu.estado !== "voce" ? "Você já conferiu este saldo." : !c.souConselheiro ? "Só os titulares do Conselho Fiscal conferem o saldo de abertura." : "Quem lançou o saldo não confere o próprio lançamento."}</p>
+      <p class="nota">{notaSemVoto({ jaConferiu: !!meu && meu.estado !== "voce", souConselheiro: c.souConselheiro, grupo: !!x.grupo })}</p>
     {/if}
   </section>
 {/snippet}
@@ -369,9 +443,30 @@
             {#if !lancando && !geral.congregacoes.length && !naoComecadas.vistas.length}<p class="vazio">Nenhuma congregação começou no sistema ainda.</p>{/if}
             {#if naoComecadas.resto}<p class="resto">{restoDaGeral(naoComecadas.resto)}</p>{/if}
           </section>
+          {#if geral.departamentos.length}
+            <!-- issue #86: os centros gerais dos departamentos e das secretarias, num lançamento só (os escolhidos no formulário: "Lançando agora") -->
+            {@const livres = new Set(geral.livresDoGrupo.map((l) => l.centro))}
+            <section class="cartao lista" aria-label="Os departamentos e as secretarias">
+              <div class="l-cab"><h2>Os departamentos e as secretarias</h2>{#if !celular}<span>{quaisDepartamentos(geral.departamentos.length)}</span>{/if}</div>
+              {#each geral.departamentos as x (x.centro)}
+                {@const agora = doGrupo && livres.has(x.centro)}
+                {#if celular}
+                  <div class="lin-cel"><span class="oq"><span class="t">{x.nome}</span><span class="s {agora ? '' : (x.saldo?.tom ?? '')}">{agora ? "Lançando agora" : subCelularDoCentro(x.saldo)}</span></span>
+                    {#if agora}<span class="val" class:verm={(valorLancando(x.centro) ?? 0) < 0}>{valorTexto(valorLancando(x.centro))}</span>
+                    {:else}<span class="val" class:verm={!!x.saldo && x.saldo.valor < 0 && x.saldo.situacao !== "DEVOLVIDO"} class:sem={!x.saldo || x.saldo.situacao === "DEVOLVIDO"}>{x.saldo && x.saldo.situacao !== "DEVOLVIDO" ? saldoTexto(x.saldo.valor) : "—"}</span>{/if}</div>
+                {:else if agora}
+                  <div class="lin-centro lancando" role="row">
+                    <span class="oq" role="cell"><span class="t">{x.nome}</span><span class="s">{x.sub}</span></span>
+                    <span class="val" class:verm={(valorLancando(x.centro) ?? 0) < 0} class:sem={valorLancando(x.centro) === null} role="cell">{valorTexto(valorLancando(x.centro))}</span>
+                    <span class="sit" role="cell">{@render etiqueta("Lançando agora", "azul")}</span>
+                  </div>
+                {:else}{@render linhaCentro(x)}{/if}
+              {/each}
+            </section>
+          {/if}
           {#if celular}
             {@render ajuda("", "Só vale depois que o Conselho Fiscal confirma. O negativo fica em vermelho.")}
-            {#if geral.opcoes.length}<button type="button" class="ouro largo" onclick={() => { formAberto = true; erro = ""; }}><Icone nome="mais" tam={17} traco={2.4} />Lançar um saldo de abertura</button>{/if}
+            {#if geral.opcoes.length || geral.livresDoGrupo.length}<button type="button" class="ouro largo" onclick={() => { formAberto = true; erro = ""; }}><Icone nome="mais" tam={17} traco={2.4} />Lançar um saldo de abertura</button>{/if}
           {/if}
         </div>
         {#if !celular}{@render formulario(geral)}{/if}
@@ -530,6 +625,25 @@
   .pilulas button.marcada { background: #0A2342; border-color: #0A2342; color: #FFFFFF; font-weight: 700; }
   :global(html[data-tema="escuro"]) .pilulas button.marcada { background: #FFC933; border-color: #FFC933; color: #0A2342; }
   .nota-campo { font-size: 12px; color: var(--sv-suave); }
+  /* issue #86: o formulário do grupo (cada um: o nome, o valor e tinha/devia) e o que cada um tinha, no cartão do Conselho Fiscal */
+  .grupo, .itens { list-style: none; margin: 0; padding: 0; }
+  .g-lin { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto; gap: 8px; align-items: center; min-height: 46px; border-top: 1px solid var(--sv-linha); }
+  .g-lin:first-child { border-top: 0; }
+  .cel .g-lin { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "oq oq" "v s"; row-gap: 4px; padding: 6px 0; }
+  .cel .g-lin .oq { grid-area: oq; }
+  .cel .g-lin .valor { grid-area: v; }
+  .cel .g-lin .mini { grid-area: s; }
+  /* o valor de cada um cabe inteiro ("12.800,00"): o R$ menor e a folga curta */
+  .valor.peq-v { height: 34px; padding: 0 7px; gap: 3px; }
+  .valor.peq-v span { font-size: 12.5px; }
+  .valor.peq-v input { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  .pilulas.mini { gap: 4px; flex-wrap: nowrap; }
+  .pilulas.mini button { height: 28px; padding: 0 8px; font-size: 12px; }
+  .soma { font-size: 13px; font-weight: 700; color: var(--sv-titulo); text-align: right; }
+  .itens { margin: 6px 0 2px; border: 1px solid var(--sv-borda); border-radius: 12px; padding: 2px 12px; }
+  .itens li { display: flex; align-items: center; gap: 10px; min-height: 34px; border-top: 1px solid var(--sv-linha); font-size: 13px; }
+  .itens li:first-child { border-top: 0; }
+  .itens .t { flex: 1; min-width: 0; color: var(--sv-texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .arquivo { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-campo);
     font-size: 14px; color: var(--sv-titulo); cursor: pointer; }
   .arquivo:focus-within { box-shadow: 0 0 0 3px rgba(255, 184, 0, .45); }

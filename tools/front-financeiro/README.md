@@ -22,6 +22,19 @@ virando código (há texto de ataque nos nomes e nas observações).
   **primeira** folha do bloco, não pela digitada; o bloco ainda na Geral e o já devolvido não se registram; "Registrar
   saída" ainda sem formulário aprovado; a área e a congregação veem o aviso e os blocos agora, sem formulário.
 
+## Os departamentos e as secretarias (issue #86, 03/12/2026)
+
+- **`SO=departamentos`** (`prova-departamentos.js`, dados em `dados-departamentos.js`): o painel do mês dos 8 centros
+  gerais (r21-tesouro, opção 1), o livro de cada centro (o extrato do r27), o cartão de lançar a entrada e a saída (o do
+  r21-caixa, passo 3, com a foto obrigatória na saída) e o cartão do motivo para estornar. A Tesouraria Geral lança; o
+  Conselho Fiscal só vê; a área e a congregação não têm o item no menu e, abrindo de fora, veem a recusa do servidor.
+- **`SO=aberturas`** (`prova-aberturas.js`, dados em `dados-aberturas.js`): também o grupo dos 8 no saldo de abertura (a
+  3ª lista, o formulário dos 8 com um comprovante, a soma) e a conferência única do Conselho Fiscal, no notebook e no
+  celular (`grupo: true` nos dados).
+- **`SO=saldos`** (`prova-saldos.js`, dados em `dados-saldos.js`): também o dinheiro deles na conta geral (o r26 da
+  Tesouraria Geral, `departamentos:` em reais nos dados): o 1º número soma o livro deles, à parte ("é dos departamentos e
+  secretarias: a Geral não pode gastar"); negativo, "os departamentos e secretarias devem R$ x à conta geral".
+
 ## Rodar
 
 Pelo PowerShell (pelo Bash o Edge sem tela não abre no notebook do responsável). O `puppeteer-core` vem de
@@ -30,7 +43,7 @@ Pelo PowerShell (pelo Bash o Edge sem tela não abre no notebook do responsável
 ```powershell
 cd front; npm run build; cd ..
 $env:PUPPETEER_CORE = "<pasta>\tools\csp-e2e\node_modules\puppeteer-core"   # se o worktree não tiver o npm ci do csp-e2e
-node tools/front-financeiro/navegador.js            # tudo; SO=folhas ou SO=livro roda uma parte; LISTA=1 mostra cada caso
+node tools/front-financeiro/navegador.js            # tudo; SO=folhas, SO=departamentos etc. roda uma parte; LISTA=1 mostra cada caso
 ```
 
 O navegador abre sempre com `--disable-gpu` e um perfil próprio em pasta temporária. Resultado de referência (23/11/2026):

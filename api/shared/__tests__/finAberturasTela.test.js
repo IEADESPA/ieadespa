@@ -12,7 +12,9 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
 const NOMES_LANC = ["reais", "emReais", "diaComSemana", "centavos", "soValor"];
 const NOMES = ["PASSOS_ABERTURA", "estadoDoPassoAbertura", "subDoTituloAbertura", "quaisGerais", "restoDaGeral", "restoDaArea", "pilulaDoCartao",
   "quantosParaConferir", "rotuloDoCentro", "subCelularDoCentro", "notaDoNegativo", "tipoDoArquivo", "dividirArea", "numerosCelular", "subDaLinhaArea",
-  "valorTexto", "lancandoAgora", "naoComecadasDaGeral"];
+  "valorTexto", "lancandoAgora", "naoComecadasDaGeral",
+  // issue #86: o grupo dos departamentos e das secretarias
+  "rotuloDoGrupo", "quaisDepartamentos", "valorDoItem", "conferirGrupo", "somaDoGrupo", "rotuloDoValorDoCartao", "notaSemVoto"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -128,5 +130,43 @@ describe("a área acompanha", () => {
     const numeros = [{ valor: "3 de 12", rotulo: "Já começaram no sistema", sub: "" }, { valor: "1", rotulo: "No Conselho Fiscal", sub: "" }, { valor: "9", rotulo: "Ainda não começaram", sub: "" }];
     expect(json(T.numerosCelular(numeros))).toEqual([{ rotulo: "começaram", valor: "3 de 12" }, { rotulo: "no Conselho Fiscal", valor: "1" }]);
     expect(T.subDaLinhaArea({ noSistema: "começou em 11/01", etiqueta: "Conselho Fiscal: 1 de 3" })).toBe("começou em 11/01 · Conselho Fiscal: 1 de 3");
+  });
+});
+
+// issue #86 (aprovado por ele em 03/12/2026): o saldo de abertura dos departamentos e das secretarias gerais, num lançamento só, com um comprovante,
+// e uma conferência só no Conselho Fiscal. Dados de mentira.
+describe("o grupo dos departamentos e das secretarias", () => {
+  const LIVRES = [{ centro: 21, nome: "União de Crianças", sub: "UCADESPA · departamento" }, { centro: 22, nome: "União de Mocidade", sub: "UMADESPA · departamento" },
+    { centro: 23, nome: "Missões", sub: "SEMIADESPA · secretaria" }];
+  test("a opção do formulário e a nota da lista", () => {
+    expect([T.rotuloDoGrupo(8), T.rotuloDoGrupo(1)]).toEqual(["Os departamentos e as secretarias (os 8, juntos)", "Os departamentos e as secretarias (falta 1)"]);
+    expect([T.quaisDepartamentos(8), T.quaisDepartamentos(1)]).toEqual(["os 8 num lançamento só", "1 centro geral"]);
+  });
+  test("o valor de cada um: o zero vale (não tinha nada); o que não dá para ler, não", () => {
+    expect(["0", "0,00", "2.450,00", "12,5", "", "abc", "-3"].map((v) => T.valorDoItem(v))).toEqual([0, 0, 245000, 1250, null, null, null]);
+  });
+  test("conferir antes de mandar: cada um com o valor e o sinal; o zero vai positivo", () => {
+    const ok = T.conferirGrupo(LIVRES, { 21: { valor: "1.200,00", sinal: "POSITIVO" }, 22: { valor: "350,00", sinal: "NEGATIVO" }, 23: { valor: "0", sinal: "NEGATIVO" } }, "31/12/2026");
+    expect(json(ok)).toEqual({ ok: true, total: 85000, valores: [{ centro: 21, valor: "1.200,00", sinal: "POSITIVO" }, { centro: 22, valor: "350,00", sinal: "NEGATIVO" },
+      { centro: 23, valor: "0", sinal: "POSITIVO" }] });
+    expect(json(T.conferirGrupo(LIVRES, { 21: { valor: "1.200,00", sinal: "POSITIVO" }, 22: { valor: " ", sinal: "POSITIVO" } }, "31/12/2026")))
+      .toEqual({ ok: false, mensagem: "União de Mocidade: digite quanto tinha em 31/12/2026 (0,00 se não tinha nada)." });
+    expect(json(T.conferirGrupo(LIVRES, { 21: { valor: "12a", sinal: "POSITIVO" } }, "31/12/2026")))
+      .toEqual({ ok: false, mensagem: "União de Crianças: confira o valor, como 2.450,00." });
+  });
+  test("a soma ao pé do formulário: quantos faltam, depois o total com o sinal", () => {
+    expect(T.somaDoGrupo(LIVRES, { 21: { valor: "1.200,00", sinal: "POSITIVO" } })).toBe("Faltam 2 dos 3");
+    expect(T.somaDoGrupo(LIVRES, { 21: { valor: "100,00", sinal: "POSITIVO" }, 22: { valor: "350,00", sinal: "NEGATIVO" }, 23: { valor: "0", sinal: "POSITIVO" } }))
+      .toBe("A soma dos 3: − R$ 250,00");
+    expect(T.somaDoGrupo(LIVRES.slice(0, 1), { 21: { valor: "1.200,00", sinal: "POSITIVO" } })).toBe("A soma: R$ 1.200,00");
+  });
+  test("o cartão do Conselho Fiscal: o rótulo do valor e a nota de quem não vota", () => {
+    expect(T.rotuloDoValorDoCartao({ grupo: true, itens: [{}, {}, {}] }, "31/12/2026")).toBe("A soma dos 3 em 31/12/2026");
+    expect(T.rotuloDoValorDoCartao({}, "31/12/2026")).toBe("Saldo em 31/12/2026");
+    expect([T.notaSemVoto({ jaConferiu: true, souConselheiro: true, grupo: false }), T.notaSemVoto({ jaConferiu: true, souConselheiro: true, grupo: true }),
+      T.notaSemVoto({ jaConferiu: false, souConselheiro: false, grupo: true }), T.notaSemVoto({ jaConferiu: false, souConselheiro: true, grupo: false }),
+      T.notaSemVoto({ jaConferiu: false, souConselheiro: true, grupo: true })])
+      .toEqual(["Você já conferiu este saldo.", "Você já conferiu este grupo.", "Só os titulares do Conselho Fiscal conferem o saldo de abertura.",
+        "Quem lançou o saldo não confere o próprio lançamento.", "Quem lançou o grupo não confere o próprio lançamento."]);
   });
 });

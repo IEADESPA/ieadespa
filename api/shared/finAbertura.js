@@ -33,6 +33,31 @@ function validarLancamento(d, { centros, comAbertura }) {
   return { ok: true, centro: id, valor: d.sinal === "NEGATIVO" && v ? -v : v };
 }
 
+/** issue #86 (aprovado por ele em 03/12/2026): os centros gerais dos departamentos e das secretarias lançam juntos, num grupo, com um comprovante.
+ *  livres: os que ainda não têm o saldo (o que espera ou vale), na ordem da lista. Cada um com o valor (zero vale) e o sinal; todos, uma vez cada. */
+function validarGrupo(d, { livres }) {
+  if (!livres.length) return { ok: false, conflito: true, mensagem: "Os departamentos e as secretarias já têm o saldo de abertura lançado." };
+  const todos = { ok: false, mensagem: `Lance o saldo de cada um dos ${livres.length} departamentos e secretarias.` };
+  const valores = Array.isArray(d.valores) ? d.valores : null;
+  if (!valores || valores.length !== livres.length) return todos;
+  const porCentro = new Map();
+  for (const x of valores) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return todos;
+    const id = inteiro(x.centro);
+    if (!id || porCentro.has(id) || !livres.some((l) => l.id === id)) return todos;
+    porCentro.set(id, x);
+  }
+  const itens = [];
+  for (const l of livres) {
+    const x = porCentro.get(l.id);
+    const v = typeof x.valor === "string" && ZERO.test(x.valor) ? 0 : typeof x.valor === "string" ? L.lerValor(x.valor) : null;
+    if (v === null) return { ok: false, mensagem: `${l.nome}: digite quanto tinha em ${SALDO_EM}, como 2.450,00.` };
+    if (!SINAIS.includes(x.sinal)) return { ok: false, mensagem: `${l.nome}: diga se o saldo é positivo (tinha) ou negativo (devia).` };
+    itens.push({ centro: l.id, valor: x.sinal === "NEGATIVO" && v ? -v : v });
+  }
+  return { ok: true, itens };
+}
+
 /** o voto do conselheiro: confirmar, ou devolver com o motivo */
 function validarVoto(d, { abertura, eu, conselheiros, votos }) {
   if (!conselheiros.some((x) => x.id === eu)) return { ok: false, proibido: true, mensagem: "Só o Conselho Fiscal confere o saldo de abertura." };
@@ -104,6 +129,8 @@ function nomeDoArquivo(nome) {
 /** o tipo do centro de custo, na lista do conselheiro */
 function tipoTexto({ codigo, tipo }) {
   if (codigo === "GERAL_CONVENCAO") return "fundo convencional";
+  if (tipo === "DEPARTAMENTO") return "departamento";
+  if (tipo === "SECRETARIA") return "secretaria";
   return tipo === "CONGREGACAO" ? "congregação" : "geral";
 }
 const ARTIGO = { GERAL_CONVENCAO: "a ", GERAL_TESOURO: "o ", GERAL_PRESIDENTE: "o " };
@@ -113,6 +140,15 @@ function sinalTexto({ valor, codigo, nome }) {
   if (valor < 0) return `negativo: em 2026, ${quem} pagou mais do que recebeu`;
   if (valor > 0) return `positivo: ${quem} tinha este valor em ${SALDO_EM}`;
   return `zero: ${quem} não tinha nada em ${SALDO_EM}`;
+}
+
+/** issue #86: a frase do grupo no cartão do conselheiro ("5 tinham saldo, 1 devia e 2 não tinham nada em 31/12/2026") */
+function sinalDoGrupo(itens) {
+  const n = (f) => itens.filter(f).length;
+  const partes = [[n((x) => x.valor > 0), "tinha saldo", "tinham saldo"], [n((x) => x.valor < 0), "devia", "deviam"], [n((x) => x.valor === 0), "não tinha nada", "não tinham nada"]]
+    .filter(([q]) => q > 0).map(([q, um, varios]) => `${q} ${q === 1 ? um : varios}`);
+  const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}` : partes[0] || "";
+  return `${lista} em ${SALDO_EM}`;
 }
 
 /** "No sistema", na lista da área: começou no dia em que o saldo foi lançado (no Conselho Fiscal ou valendo); senão, "ainda sem data" (a data em que
@@ -133,5 +169,5 @@ function lancadoTexto(em, hoje) {
   return x.dia === hoje ? `lançado hoje, ${x.hora}` : `lançado em ${dm(x.dia)}`;
 }
 
-module.exports = { SALDO_EM, DIA_DA_ABERTURA, MAIORIA, CONSELHEIROS, validarLancamento, validarVoto, apurar, situacaoTexto, quemConferiu, votosDoCartao, numerosDaArea,
-  nomeDoArquivo, tipoTexto, sinalTexto, diaEHora, lancadoTexto, noSistemaTexto };
+module.exports = { SALDO_EM, DIA_DA_ABERTURA, MAIORIA, CONSELHEIROS, validarLancamento, validarGrupo, validarVoto, apurar, situacaoTexto, quemConferiu, votosDoCartao, numerosDaArea,
+  nomeDoArquivo, tipoTexto, sinalTexto, sinalDoGrupo, diaEHora, lancadoTexto, noSistemaTexto };

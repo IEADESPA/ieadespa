@@ -62,12 +62,32 @@ motivo), e toda ação grava na trilha. Toda migração é idempotente (`IF NOT 
 | 204 | `FinRelatoriosMes` | o relatório do mês de cada congregação: a folha em que começa (a 1ª marcada "mês posterior" no mês anterior) e a última, a situação (aberto, mandado, conferido pela Geral, fechado pelo Conselho Fiscal), a reabertura só com o voto do Conselho e a autorização do Ministério |
 | 205 | o papel na hora, no histórico da folha | o portão da parte 2 (26/11/2026, I2): `FinFolhas.PapelNaHora` e `FinFolhasDesfeitas.PapelNaHora` e `DesfeitaPapel` (NVARCHAR(260), aceitam vazio) guardam o papel de quem marcou e de quem desfez como o histórico o escreve, na hora do ato ("tesoureira de Vila Nova", "Tesouraria Geral"); a linha de antes fica vazia e o histórico mostra só o nome. A 205 era do dízimo digital: daqui em diante, as do plano andaram um número (206 a 212); os centros de custo de dezembro tomam o número livre seguinte |
 | 206 | `FinDizimosDigitais` | o incremento 4 (27/11/2026, construída): o Pix que o membro informa (o valor e o dia e a hora; a congregação vem do cadastro); ligado a uma folha do bloco (quem liga escolhe a folha livre: a folha fica reservada, `Folha` com índice único filtrado e a entrega pela chave composta, como a 202) ou excluído com o motivo (o membro é avisado; a regra `DIZIMO_DIGITAL_EXCLUIDO` semeada). Ver a seção 8 |
-| 207 | `FinPreRepasses`, `FinComprovantesPix`, `FinDespesasCongregacionais` | o pré-repasse por período (corte com dia e hora), os comprovantes anexados (foto ou PDF), as despesas congregacionais (cadastra a congregação, aceita a Geral; obra só o Presidente) |
-| 208 | `FinCaixaDias`, `FinCaixaMovimentos`, `FinRecibos` | o caixa único da Geral (abre e fecha; espécie e Pix separados; "a espécie virou Pix" com o comprovante; espécie zero no fim do dia) e o recibo com o código do QR |
-| 209 | `FinExtratoBanco`, `FinExtratoCongregacao` | o arquivo do extrato da Cora (até a ligação automática) e o extrato de cada congregação na Geral (entra Pix e espécie; sai a parte da Geral quando o relatório fecha e a despesa dela paga pela Geral) |
-| 210 | `FinPercentuaisRateio`, `FinRateios`, `FinRateioItens` | os percentuais com a data em que passam a valer (30/60/10 e o dízimo do pastor), o rateio (escolher → rateado) e o que entrou em cada um |
-| 211 | `FinSaidas` | a saída de cada centro de custo (fornecedor da Igreja inteira, comprovante) |
-| 212 | `FinDocumentos` | o código de validação de cada folha do mural e de cada recibo (o QR abre a página pública que diz se existe e é aquele) |
+| 207 | `FinRepasses`, `FinLancamentos.RepasseId` | a parte 5 (02/12/2026, construída): o repasse de cada congregação à Tesouraria Geral (manda, a Geral aceita e dá o recibo com o QR; o último do mês fecha o relatório) e o repasse em que cada folha lançada foi |
+| 208 | `FinCaixaViradas` | a parte 6 (02/12/2026, construída): o caixa único da Geral; o repasse aceito já é a linha do livro do caixa, e a tabela guarda cada vez que a espécie virou Pix (no banco ou por Pix à conta geral), com a foto do comprovante |
+| 209 | `FinSaldosAbertura`, `FinSaldosAberturaVotos` | a parte 7 (03/12/2026, construída): o saldo de abertura de cada centro de custo (o de 31/12/2026, com o comprovante), conferido pelo Conselho Fiscal (2 dos 3 titulares), e o saldo de cada congregação na Geral (r26) |
+| 210 | `FinRepasses.FechamentoProvisorio` | o portão das partes 3 a 7 (03/12/2026, I5): o fechamento do mês fica provisório (sem as despesas congregacionais) até a parte 8 |
+| 211 | a regra `DIZIMO_DIGITAL_DESLIGADO` | a decisão dele de 03/12/2026 (I7): desligar o Pix da folha, com o motivo e o aviso ao membro |
+| 212 | `FinCentrosCusto.DepartamentoId`, a entrada e a saída no `FinMovimentosCentro`, `FinSaldosAbertura.GrupoId` | a issue #86 (03/12/2026, construída): os centros de custo dos 8 departamentos e secretarias gerais (nascem sozinhos do catálogo), a entrada e a saída com a foto da nota no livro de cada um e o saldo de abertura deles em grupo, conferido pelo Conselho Fiscal numa conferência só. O plano de volta está logo abaixo |
+
+O que o plano ainda tem a construir (o extrato da Cora, o rateio, as saídas dos centros de custo da Geral, as despesas congregacionais
+e o código de validação da folha do mural e do recibo) toma os números livres a partir da **213**.
+
+### O plano de volta da 212 (vai no pull request da produção, com a cópia do banco tirada antes do deploy)
+
+O texto inteiro e o script estão no cabeçalho da própria migração (`sql/migrations/212_financeiro_centros_departamentos.sql`).
+
+- **A volta só do código** (o caminho normal, se a tela ou a regra der defeito): reverter a mescla na `main` por pull request. A 212
+  **fica** no banco: ela só acrescenta, e o código de antes não a vê. O que foi lançado fica guardado e volta a aparecer quando o código
+  voltar. Enquanto o código de antes roda: o r26 deixa de contar o dinheiro dos departamentos na conta geral; um grupo de saldo de
+  abertura que esteja esperando o Conselho Fiscal aparece em cartões separados (por isso, antes de voltar, o Conselho confere ou devolve
+  o grupo); e não se exclui no catálogo um departamento ou secretaria que tem centro (dá erro).
+- **A volta do banco** (só se a própria 212 der defeito no banco): primeiro a volta do código (senão o deploy seguinte roda a 212 de
+  novo); depois o script do cabeçalho, uma vez. Ele só anda se nada foi lançado com a 212; se já houver lançamento dos departamentos, para
+  sem mexer em nada, e a escolha é ficar com a 212 ou restaurar a cópia do banco e lançar de novo o que entrou depois dela.
+- **Provado no LocalDB (04/12/2026):** o script devolve o esquema igual ao da 211; a 212 roda de novo por cima sem erro; com
+  lançamento, ele para sem mexer em nada; o código de antes da #86 roda sobre o banco com a 212 (o e2e-209 dele, 112/112) e, com
+  o que ela lançou, deixa os departamentos fora do painel da Geral e do r26 e mostra o grupo esperando em 8 cartões no Conselho
+  Fiscal.
 
 ## 3. As rotas (todas com sessão e escopo desde o começo)
 
@@ -109,9 +129,9 @@ notebook e celular. Divergência volta para a construção; não vai para ele.
 | 5 | O caminho do repasse e o conferir: o pré-repasse por período, o corte com dia e hora, os comprovantes de Pix anexados, as despesas congregacionais (migração 207) | r20 `r20-repasse-fluxo` op. 1; r24 `r24-repasse-conferir` op. 2 sem a aba "Espécie e digital" (ver a pergunta 2) |
 | 6 | O caixa único em 4 passos e o recibo (a folha do recebimento com o QR) (migração 208) | r21 `r21-caixa` op. 1; r20 `r20-folha-recebimento` op. 1 |
 | 7 | Quanto cada congregação tem na Geral: o extrato sem mês e a conta geral (migração 209) | r26 `r26-saldo-congregacoes` op. 1 |
-| 8 | O rateio em duas páginas, sozinho para cada centro de custo, com estorno (migração 210) | r21 `r21-rateio` op. 1 |
-| 9 | O tesouro e as saídas de cada centro de custo; o que a congregação e a área veem dos 60% delas (migração 211) | r21 `r21-tesouro` op. 1 |
-| 10 | A folha do mural: 50 nomes por folha, contínua, o QR e "folha 2 de 3" em cada folha, 3 assinaturas; a página do QR (migração 212) | r26 `r26-folha-mural` op. 1 |
+| 8 | O rateio em duas páginas, sozinho para cada centro de custo, com estorno (migração a partir da 213) | r21 `r21-rateio` op. 1 |
+| 9 | O tesouro e as saídas de cada centro de custo; o que a congregação e a área veem dos 60% delas (migração a partir da 213; os centros dos departamentos e das secretarias gerais vieram antes, na 212, issue #86) | r21 `r21-tesouro` op. 1 |
+| 10 | A folha do mural: 50 nomes por folha, contínua, o QR e "folha 2 de 3" em cada folha, 3 assinaturas; a página do QR (migração a partir da 213) | r26 `r26-folha-mural` op. 1 |
 | 11 | O relatório do mês fechado pelo Conselho Fiscal (a reabertura só com o voto e a autorização do Ministério) e "Minhas contribuições" na Minha vida | sem tela própria aprovada: perguntar antes (pergunta 4) |
 | 12 | Relatórios: para onde vai o dinheiro e as tendências ("Monte o seu gráfico") | r20 `r20-relatorios` op. 3 |
 | 13 | O contador: o ano numa linha e o resumo; a planilha no formato ITG 2002 | r21 `r21-contador` op. 1 |

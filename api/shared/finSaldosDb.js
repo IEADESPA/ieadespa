@@ -14,6 +14,7 @@ const L = require("./finLancamentos");
 const regra = require("./finSaldos");
 const { numeroDoRecibo } = require("./finRepasses");
 const abertura = require("./finAbertura");
+const centrosDb = require("./finCentrosDb");
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const c = (v) => L.centavosDoBanco(v) || 0;
@@ -91,7 +92,7 @@ async function itens(pool, lista) {
   }));
 }
 
-/** os 3 números da Geral: a soma dos livros da Igreja toda (o que é das congregações e o que é da Geral) */
+/** os 3 números da Geral: a soma dos livros da Igreja toda (o que é das congregações, o que é da Geral e, à parte, o que é dos departamentos) */
 async function numerosDaGeral(pool) {
   const x = (await pool.request().query(`
     SELECT (SELECT SUM(s.Valor) FROM FinSaldosAbertura s JOIN FinCentrosCusto cc ON cc.CentroCustoId = s.CentroCustoId
@@ -105,7 +106,9 @@ async function numerosDaGeral(pool) {
   return regra.numerosDaGeral({
     dasCongregacoes: c(x.AberturasCongregacoes) + c(x.Pix) + c(x.Entregue) - c(x.ParteGeral),
     nCongregacoes: Number(x.Congregacoes) || 0,
-    daGeral: c(x.AberturasGerais) + c(x.ParteGeral)
+    daGeral: c(x.AberturasGerais) + c(x.ParteGeral),
+    // issue #86: o que está na conta geral e é dos departamentos e das secretarias (a soma dos livros deles)
+    dosDepartamentos: await centrosDb.dosDepartamentos(pool)
   });
 }
 

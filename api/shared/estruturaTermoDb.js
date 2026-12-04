@@ -29,7 +29,7 @@ const SELECT_TERMO = `
   SELECT t.TermoId, t.Ano, t.Protocolo, t.Codigo, t.CriadoEm, t.AceitoEm, t.AceitoComo, t.AceitoAparelho, t.AtendidoOnde, t.Texto, t.Resumo,
          t.PresidenteEm, t.PresidenteAparelho, t.SecretarioEm, t.SecretarioAparelho,
          em.MandatoId, em.MembroId AS PessoaId, em.Posicao, em.EscopoTipo, em.EscopoId, em.Inicio, em.Fim, em.EncerradoEm, em.PostoPor, em.PostoEm,
-         ec.Nome AS CargoNome, ec.Nivel AS CargoNivel, ec.Posicoes, ec.TermoModelo,
+         ec.Nome AS CargoNome, ec.Nivel AS CargoNivel, ec.Posicoes, ec.TermoModelo, tm.Nome AS ModeloNome,
          p.Nome AS PessoaNome, p.CargoMinisterial AS PessoaTitulo,
          pp.Nome AS PostoPorNome, pp.CargoMinisterial AS PostoPorTitulo,
          pr.Nome AS PresidenteNome, pr.CargoMinisterial AS PresidenteTitulo,
@@ -39,6 +39,7 @@ const SELECT_TERMO = `
   FROM EstruturaTermos t
   JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
   JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+  LEFT JOIN EstruturaTermoModelos tm ON tm.Chave = ec.TermoModelo
   JOIN MembroReferencia p ON p.MembroId = em.MembroId
   LEFT JOIN MembroReferencia pp ON pp.MembroId = em.PostoPor
   LEFT JOIN MembroReferencia pr ON pr.MembroId = t.PresidenteId
@@ -60,7 +61,7 @@ function mapear(x) {
     secretarioEm: quandoIso(x.SecretarioEm), secretarioAparelho: x.SecretarioAparelho || null, secretarioNome: comTitulo(x.SecretarioNome, x.SecretarioTitulo),
     mandatoId: x.MandatoId, pessoaId: x.PessoaId, posicao: Number(x.Posicao), inicio: iso(x.Inicio), fim: iso(x.Fim), encerradoEm: iso(x.EncerradoEm),
     postoPor: x.PostoPor ?? null, postoEm: quandoIso(x.PostoEm), postoPorNome: comTitulo(x.PostoPorNome, x.PostoPorTitulo),
-    cargo, modeloChave: x.TermoModelo, lugar, rotulo: rotulo.charAt(0).toLowerCase() + rotulo.slice(1),
+    cargo, modeloChave: x.TermoModelo, modeloNome: x.ModeloNome || null, lugar, rotulo: rotulo.charAt(0).toLowerCase() + rotulo.slice(1),
     pessoaNome: comTitulo(x.PessoaNome, x.PessoaTitulo), pessoaNomeSimples: x.PessoaNome || "",
     congNumero: x.CongNumero === null || x.CongNumero === undefined ? null : Number(x.CongNumero), areaId: x.AreaId || null, areaNome: x.AreaNome || null
   };
@@ -265,7 +266,8 @@ async function abrir(pool, usuario, termoId, hoje) {
   // (o módulo do PDF só carrega aqui: o pdfkit não pesa na abertura das outras rotas que usam este arquivo)
   const folhas = podePdf ? { cabecalho: cabecalhoDoTermo(t), emitidoEm: dataBr(hoje), arquivo: arquivoDoTermo(t),
     qrSvg: matrizParaSvg(gerarMatriz(require("./pdfTermoPosse").urlDoQr(t.codigo))) } : {};
-  return { termo: { ...resumoDoTermo(t), modelo: t.modeloChave, pdf: podePdf, ...partes, ...folhas } };
+  // "Modelo": o nome que a Geral dá ao modelo (r34-secg), não a chave
+  return { termo: { ...resumoDoTermo(t), modelo: t.modeloNome || t.modeloChave, pdf: podePdf, ...partes, ...folhas } };
 }
 
 // ---------- o Presidente e o Secretário Geral: assinar em lote (r34-pres, r34-secg, r35-pres) ----------

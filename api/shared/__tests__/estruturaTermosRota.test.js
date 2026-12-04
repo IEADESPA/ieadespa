@@ -116,6 +116,12 @@ describe("o Presidente e o Secretário Geral: o lote", () => {
     expect(c.res.status).toBe(200);
     expect(db.assinarLote.mock.calls[0][2]).toEqual({ termoIds: [2, 3], senha: "x" });
   });
+  test("a lista do lote traz o dia de hoje (a tela mostra a data no cabeçalho)", async () => {
+    const r = await chamar({ acao: "assinar", token: tok.geral() });
+    expect(r.res.status).toBe(200);
+    expect(r.res.body.hoje).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(r.res.body.papel).toBe("PRESIDENTE");
+  });
 });
 
 describe("o termo aberto e o PDF", () => {

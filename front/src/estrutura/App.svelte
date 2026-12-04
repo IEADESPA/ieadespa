@@ -14,6 +14,7 @@
   import Termos from "./telas/Termos.svelte";
   import TermoPdf from "./telas/TermoPdf.svelte";
   import Balcao from "./telas/Balcao.svelte";
+  import TermosAssinar from "./telas/TermosAssinar.svelte";
 
   void lerInicio();
 
@@ -60,6 +61,11 @@
       if (r.tela === "termo") partes.push({ rotulo: nomeDaTela || "O termo" });
       if (r.tela === "balcao") partes.push({ rotulo: "Aceite no balcão" });
       titulo = r.tela === "termo" ? "Termo de posse" : r.tela === "balcao" ? "Aceite no balcão" : "Termos de posse";
+    } else if (r.tela === "assinar") {
+      // r34-pres/secg: "Estrutura › Termos para assinar"; r35-pres: "› Assinar" (no celular, a barra diz "Assinar 14 termos"; o termo aberto, "Termo aberto")
+      partes.push({ rotulo: ROTULOS.assinar });
+      if (nomeDaTela.startsWith("Assinar")) partes.push({ rotulo: "Assinar" });
+      titulo = nomeDaTela || ROTULOS.assinar;
     } else if (r.tela === "painel") {
       // r32-painel: "Estrutura › Painel"; no celular, a barra diz "Estrutura"
       partes.push({ rotulo: "Painel" });
@@ -92,6 +98,7 @@
         {:else if nav.rota.tela === "painel"}<Painel celular={tela.celular} />
         {:else if nav.rota.tela === "termos"}<Termos celular={tela.celular} />
         {:else if nav.rota.tela === "termo"}{@const r = nav.rota}<TermoPdf termoId={r.termoId} celular={tela.celular} {onnome} />
+        {:else if nav.rota.tela === "assinar"}<TermosAssinar celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "balcao"}{@const r = nav.rota}<Balcao termoId={r.termoId} celular={tela.celular} />
         {:else}
           {@const rotulo = ROTULOS[nav.rota.tela]}

@@ -248,6 +248,36 @@ export interface TermosDoNivel {
   readonly numeros: { readonly termos: number; readonly completos: number; readonly faltaGeral: number; readonly esperandoPessoa: number };
   readonly lista: readonly TermoDaLista[];
 }
+/** uma linha de "Termos para assinar" (r34-pres, r34-secg): o termo de todo mundo, com o que está pronto para eu assinar */
+export interface TermoDoLote {
+  readonly termoId: number;
+  readonly pessoa: string;
+  readonly rotulo: string;
+  readonly onde: string;
+  readonly areaId: number | null;
+  readonly area: string;
+  readonly grupo: GrupoTermo;
+  readonly aceito: boolean;
+  /** "05/01, 18h20" ou "05/01, no balcão" */
+  readonly aceitoEm: string;
+  readonly deuPosse: string;
+  readonly presidenteAssinou: boolean;
+  readonly secretarioAssinou: boolean;
+  /** aceito pela pessoa, ainda sem a minha assinatura, com o mandato valendo */
+  readonly pronto: boolean;
+  readonly euAssinei: boolean;
+}
+/** GET /termos-posse/assinar: o lote do Presidente ou do Secretário Geral */
+export interface LoteDoAssinante {
+  readonly hoje: string;
+  readonly papel: Assinante;
+  readonly papelNome: string;
+  readonly ano: number;
+  readonly numeros: { readonly termos: number; readonly aceitos: number; readonly prontos: number; readonly esperandoPessoa: number; readonly euAssinei: number; readonly presidenteAssinou: number };
+  readonly lista: readonly TermoDoLote[];
+}
+/** POST /termos-posse/assinar: quantos assinei e quantos ficaram de fora (a lista mudou no meio) */
+export interface LoteAssinado { readonly assinados: number; readonly deFora: number }
 /** GET /termos-posse/termo/{id}: o termo aberto; o texto e as folhas (r34-termo), só para quem baixa o PDF */
 export interface TermoAberto extends ResumoTermo, Partial<PartesTermo> {
   readonly modelo: string;

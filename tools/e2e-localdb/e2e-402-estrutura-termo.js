@@ -219,6 +219,7 @@ async function principal() {
     && r.body.termo.parte1.every(([tit]) => tit !== "QUALIFICAÇÃO:") && !JSON.stringify(r.body).includes("982.247") && !JSON.stringify(r.body).includes("residente em"),
     "a área abre o termo da secretária: a situação e as três partes SEM a qualificação (sem CPF nem endereço)");
   ok(!r.body.termo.qrSvg && !r.body.termo.cabecalho, "a área não recebe as folhas do termo (o QR e a linha de cima, r34-termo)");
+  ok(r.body.termo.modelo === "Secretário", "o termo aberto diz o modelo pelo nome (r34-secg: \"Modelo\"), não pela chave", r.body.termo.modelo);
   r = await T(TOKENS.local, "GET", "termo", tDebora);
   ok(r.status === 200 && r.body.termo.parte1[0][1].includes("***.982.247-**") && !JSON.stringify(r.body).includes("529.982.247-25"), "quem pôs no cargo vê o CPF mascarado");
   ok(/^<svg/.test(r.body.termo.qrSvg || "") && /^Congregação .* · mandato \d{2}\/\d{2}\/\d{4} a /.test(r.body.termo.cabecalho || ""), "quem pôs no cargo recebe as folhas na tela: o QR e a linha de cima", r.body.termo.cabecalho);
@@ -232,6 +233,7 @@ async function principal() {
   ok(r.status === 404, "quem não tem o cargo da Geral: 404", r.status);
   r = await T(TOKENS.geral, "GET", "assinar");
   ok(r.status === 200 && r.body.papel === "PRESIDENTE" && r.body.numeros.prontos === 3 && r.body.numeros.esperandoPessoa >= 2, "o Presidente: 3 prontos para assinar", JSON.stringify(r.body.numeros));
+  ok(/^\d{4}-\d{2}-\d{2}$/.test(r.body.hoje || "") && r.body.papelNome === "Presidente", "a lista do lote traz o dia de hoje e o nome do papel (o cabeçalho da tela)", r.body.hoje);
   await pinMembro.gravarPin(pool, M.samuel, "7315");
   r = await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: [tDebora, tSueli, tDavi, 99999999], frase: true, senha: "7316" });
   ok(r.status === 422, "a senha errada do Presidente: 422", r.status);

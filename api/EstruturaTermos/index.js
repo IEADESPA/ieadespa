@@ -91,7 +91,7 @@ module.exports = async function (context, req) {
       devolver(await db.salvarModelo(await getPool(), visao, chave, pedido.texto));
       return;
     }
-    if (acao === "assinar" && metodo === "GET") { devolver(await db.loteDoAssinante(await getPool(), usuario.membroId, hoje, ano)); return; }
+    if (acao === "assinar" && metodo === "GET") { devolver({ hoje, ...(await db.loteDoAssinante(await getPool(), usuario.membroId, hoje, ano)) }); return; }
     if (acao === "assinar") {
       const pedido = regras.validarLote(req.body);
       if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }

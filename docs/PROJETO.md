@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (03/12/2026)
+## Status atual (08/12/2026)
 
 - Fase: Execução
-- % concluído: cerca de 60% (estimativa)
-- Próximo marco: Ensaio da importação — 05/12/2026
-- Atrasos / alertas: em 03/12 o plano da FASE 10 foi refeito com o que de fato aconteceu (#121). O login mudou por decisão dele: senha própria que o navegador guarda, sem código por e-mail (#120); passou na reconferência do portão e entra na homologação, com 3 correções a fechar antes da produção (a regra do nível de cima para quem tem cargo, decidida por ele). O Financeiro, partes 3 a 7, está na homologação esperando a conferência dele; os centros de custo (#86) passaram no portão, só com os 8 centros gerais, e estão nas correções. A Estrutura tem F1, F3, F4 e F7 feitas no ramo, esperando o revisor; a F6 espera a resposta da rodada 36. A #78 (a página do QR) e a #106 continuam pausadas; a #118 tem de estar resolvida antes de os membros entrarem. Falta o plano de incidente (Regras de Gestão), a decidir com ele. A restauração do banco vence em 13/12 (#89); o teste de telas do CI está parado desde 25/11 (#115).
+- % concluído: cerca de 65% (estimativa)
+- Próximo marco: Membros na produção — 18/12/2026
+- Atrasos / alertas: desde 04/12, por ordem dele, os construtores constroem tudo primeiro e os revisores entram só no fim, num portão em lote; nada novo vai à homologação nem à produção antes disso. O Financeiro, 2ª metade, está construído (partes 8 a 13, #125 a #129, #134 e #135), esperando o portão. O Membros fecha antes da Estrutura (decisão de 08/12): falta só a tela do juntar fichas da rodada 37 (#109, #111), com o servidor já pronto; o login (#120, com a decisão final da senha e as telas da r37) está construído. A Estrutura parou na F6 até o Membros fechar. A saída do rol com a carta (#78) e a carteirinha (#117, #119) ficam para depois do lançamento. As despesas, a conta e os bens da congregação vão para janeiro (#137). O ensaio da importação (#79), com 300 pessoas inventadas, é a última tarefa do mês (marco em 28/12); a importação real é em 30/12. A restauração do banco vence em 13/12 (#89); o teste de telas do CI está parado desde 25/11 (#115). As 9 atualizações do site estão no PR #136, esperando o OK dele.
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está

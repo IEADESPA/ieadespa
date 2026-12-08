@@ -1,0 +1,1389 @@
+<title>Propostas de tela · rodada 37</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: cabeçalho curto, fila de telas, controles (opção e modo), prévia em escala e a caixa de aprovação embaixo. */
+:root {
+  --bg: #F2F4F8;
+  --sup: #FFFFFF;
+  --texto: #1A2230;
+  --suave: #556070;
+  --borda: #D6DCE5;
+  --titulo: #0A2342;
+  --ouro: #FFB800;
+  --sobre-ouro: #0A2342;
+  --ativo: #0A2342;
+  --sobre-ativo: #FFFFFF;
+  --ok: #166534;
+  --ok-fundo: #DCFCE7;
+  --falta: #7A4A00;
+  --falta-fundo: #FEF3C7;
+  --palco: #E3E7EE;
+  --foco: #1D4ED8;
+  --sombra: 0 18px 40px rgba(10, 35, 66, .16);
+  --letra: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #07152A; --sup: #0E2240; --texto: #E6ECF5; --suave: #A9B6CA; --borda: #24406A; --titulo: #FFFFFF;
+    --ativo: #FFB800; --sobre-ativo: #0A2342; --ok: #BBF7D0; --ok-fundo: #14532D; --falta: #FCD34D; --falta-fundo: #3D2A05;
+    --palco: #0B1C35; --foco: #93B4F8; --sombra: 0 18px 40px rgba(0, 0, 0, .45); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #07152A; --sup: #0E2240; --texto: #E6ECF5; --suave: #A9B6CA; --borda: #24406A; --titulo: #FFFFFF;
+  --ativo: #FFB800; --sobre-ativo: #0A2342; --ok: #BBF7D0; --ok-fundo: #14532D; --falta: #FCD34D; --falta-fundo: #3D2A05;
+  --palco: #0B1C35; --foco: #93B4F8; --sombra: 0 18px 40px rgba(0, 0, 0, .45); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--texto); font-family: var(--letra); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.pagina { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.topo { display: flex; flex-direction: column; gap: 6px; }
+.selo { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); }
+h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.15; color: var(--titulo); text-wrap: balance; }
+.como { margin: 0; max-width: 70ch; color: var(--suave); }
+.telas { display: flex; flex-direction: column; gap: 14px; }
+.rodada { display: flex; flex-direction: column; gap: 8px; }
+.rodada h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--suave); }
+.telas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.cheia {
+  position: fixed; inset: 0; z-index: 50; background: rgba(4, 12, 24, .95); display: flex; flex-direction: column; gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 10px) max(12px, env(safe-area-inset-left, 0px));
+}
+.cheia-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cheia-barra span { flex: 1; min-width: 0; color: #FFFFFF; font-weight: 600; font-size: 14px; }
+.cheia-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.cheia-area .palco { position: absolute; }
+.tela-btn {
+  font: inherit; text-align: left; cursor: pointer; border: 1px solid var(--borda); background: var(--sup); color: var(--texto);
+  border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.tela-btn small { font-size: 12px; color: var(--suave); }
+.tela-btn strong { font-size: 14.5px; line-height: 1.25; color: var(--titulo); }
+.tela-btn[aria-pressed="true"] { border-color: var(--ativo); box-shadow: inset 0 0 0 1.5px var(--ativo); }
+.marca { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 10px; background: var(--falta-fundo); color: var(--falta); }
+.marca.ok { background: var(--ok-fundo); color: var(--ok); }
+.painel { background: var(--sup); border: 1px solid var(--borda); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.decidido { margin: 0; font-size: 14px; color: var(--suave); }
+.decidido strong { color: var(--titulo); }
+.controles { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.grupo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grupo-rot { font-size: 13px; font-weight: 600; color: var(--suave); margin-right: 2px; }
+.op-btn, .modo-btn, .acao, .acao-sec, .link-btn {
+  font: inherit; cursor: pointer; border-radius: 10px; min-height: 40px; padding: 0 14px; border: 1px solid var(--borda);
+  background: var(--sup); color: var(--texto); font-weight: 600; font-size: 14px;
+}
+.op-btn[aria-pressed="true"], .modo-btn[aria-pressed="true"] { background: var(--ativo); color: var(--sobre-ativo); border-color: var(--ativo); }
+.op-btn .ok { margin-left: 6px; font-size: 12px; }
+.desc { margin: 0; font-size: 14.5px; color: var(--texto); max-width: 90ch; }
+.desc strong { color: var(--titulo); }
+.quadro { position: relative; width: 100%; background: var(--palco); border-radius: 14px; overflow: hidden; }
+.quadro.real { overflow: auto; }
+.palco { position: absolute; top: 0; transform-origin: top left; box-shadow: var(--sombra); overflow: hidden; font-family: var(--letra); line-height: 1.35; }
+.quadro.real .palco { position: relative; transform: none !important; left: 0 !important; margin: 16px auto; }
+.palco h1, .palco h2, .palco h3, .palco p { margin: 0; }
+.aprovacao { border-top: 1px solid var(--borda); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.situacao { font-size: 15px; color: var(--texto); }
+.situacao strong { color: var(--titulo); }
+label { font-size: 14px; font-weight: 600; color: var(--titulo); }
+textarea {
+  font: inherit; width: 100%; min-height: 76px; resize: vertical; border-radius: 10px; border: 1px solid var(--borda);
+  background: var(--bg); color: var(--texto); padding: 10px 12px;
+}
+.acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.acao { background: var(--ouro); color: var(--sobre-ouro); border-color: var(--ouro); font-weight: 700; }
+.link-btn { border-color: transparent; background: transparent; color: var(--suave); text-decoration: underline; }
+.aviso { margin: 0; font-size: 14px; color: var(--suave); min-height: 1.5em; }
+.geral { background: var(--sup); border: 1px solid var(--borda); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.geral h2 { margin: 0; font-size: 17px; color: var(--titulo); }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+button:disabled { opacity: .55; cursor: default; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* "Já aprovados": os links para as páginas de arquivo (rodadas 19 a 30 e rodadas 2 a 18), que abrem em outra aba */
+.aprovados { display: flex; flex-direction: column; gap: 6px; }
+.aprovados-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--borda); background: var(--sup); color: var(--titulo); font: inherit; font-size: 15px; font-weight: 700; text-align: left; text-decoration: none;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.aprovados-tit { flex: 1; min-width: 0; }
+.aprovados-n { font-size: 13px; font-weight: 600; color: var(--suave); white-space: nowrap; }
+.aprovados-ext { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.aprovados-btn:hover { border-color: var(--suave); }
+.aprovados-btn:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.aprovados-nota { margin: 0; font-size: 13.5px; color: var(--suave); max-width: 90ch; }
+@media (max-width: 560px) { .aprovados-n { display: none; } }
+/* (sem uso desde a 31: a página nova não tem rodadas recolhidas) */
+.antiga { background: var(--sup); border: 1px solid var(--borda); border-radius: 12px; padding: 2px 16px; }
+.antiga summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--suave); list-style: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.antiga summary::-webkit-details-marker { display: none; }
+.antiga summary::before { content: ""; width: 8px; height: 8px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; margin: 0 4px 0 2px; }
+.antiga[open] summary::before { transform: rotate(45deg); }
+.antiga summary:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: 6px; }
+.antiga .telas-grid { padding: 2px 0 14px; }
+@media (prefers-reduced-motion: reduce) { .antiga summary::before { transition: none; } }
+[hidden] { display: none !important; }
+
+/* Rodada 19: a explicação da rodada (fora do desenho das telas), a explicação de cada passo, o contador e o rascunho das observações */
+.explica { background: var(--sup); border: 1px solid var(--borda); border-left: 4px solid var(--ouro); border-radius: 12px; padding: 4px 16px; }
+.explica summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--titulo); list-style: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.explica summary::-webkit-details-marker { display: none; }
+.explica summary::before { content: ""; width: 8px; height: 8px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; margin: 0 4px 0 2px; }
+.explica[open] summary::before { transform: rotate(45deg); }
+.explica summary:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: 6px; }
+.explica p, .explica ol { margin: 0 0 10px; max-width: 92ch; font-size: 14.5px; line-height: 1.55; color: var(--texto); }
+.explica ol { padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.explica strong { color: var(--titulo); }
+.desc .passo-expl { display: block; margin-top: 8px; padding: 9px 12px; border-left: 3px solid var(--ouro); background: var(--sup); border-radius: 0 10px 10px 0; font-size: 14.5px; line-height: 1.5; }
+#obs, #obs-geral { min-height: 150px; max-height: 70vh; }
+.obs-pe { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: -4px; font-size: 13px; color: var(--suave); }
+.obs-pe .rascunho { flex: 1; min-width: 0; }
+.obs-pe .conta { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.obs-pe .conta.perto { color: var(--falta); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .explica summary::before { transition: none; } }
+</style>
+
+<div class="pagina">
+  <header class="topo">
+    <span class="selo">IEADESPA · FASE 10 · rodada 37</span>
+    <h1>Propostas de tela: escolha tela por tela</h1>
+    <p class="como">1) Escolha a tela. 2) Clique nas opções para comparar. 3) Troque entre o notebook e o celular e, quando aparecer, em "Quem está vendo". 4) Quando gostar de uma, toque em <strong>Aprovo esta opção</strong> e, se quiser, escreva o que mudar. <strong>Tela cheia</strong> mostra a tela inteira, sem cortar. Nada vai para o sistema sem a sua aprovação. Todos os nomes e números aqui são de mentira.</p>
+  </header>
+
+  <nav class="telas" id="telas" aria-label="Telas"></nav>
+
+  <div class="aprovados">
+    <a class="aprovados-btn" href="https://claude.ai/artifact/XvrTGUH4v34BgVnMHFRaQY" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 36)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/G6iCv25ZBDB6bcK9pjYHYC" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 35)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/6sztidgaZ5r3a46jdZYzfi" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 34)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/NF7zseCp4zVWsUEwUzmQDG" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 33)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/HYtYxyM4ysGnxhxnWiCk5o" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 32)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/58VZXcgVGNdrUxoVZRp2c6" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 31)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/KMebnrdoWfAhcz9yeRgjFz" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodadas 19 a 30)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/G1gj9hzSbdcqAZYcFjmJ1j" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodadas 2 a 18)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <p class="aprovados-nota">Esta página tem só a rodada 37: cada rodada ganha a sua página. A rodada 36, a rodada 35, a rodada 34, a rodada 33, a rodada 32, a rodada 31, as rodadas 19 a 30 e as rodadas 2 a 18 ficam nas oito páginas acima, com as escolhas e as observações guardadas como estavam.</p>
+  </div>
+
+  <section class="painel" aria-live="polite">
+    <p class="decidido" id="decidido"></p>
+    <div class="controles">
+      <div class="grupo" id="opcoes" role="group" aria-label="Opções"></div>
+      <div class="grupo" role="group" aria-label="Ver">
+        <button type="button" class="modo-btn" id="tela-cheia">Tela cheia</button>
+      </div>
+    </div>
+    <div class="grupo" id="dispositivos" role="group" aria-label="Onde ver" hidden></div>
+    <div class="grupo" id="perfis" role="group" aria-label="Quem está vendo" hidden></div>
+    <p class="desc" id="desc"></p>
+    <div class="quadro" id="quadro"><div class="palco" id="palco"></div></div>
+    <div class="aprovacao">
+      <div class="situacao" id="situacao">Carregando as suas escolhas…</div>
+      <label for="obs">O que mudar nesta tela (opcional)</label>
+      <textarea id="obs" maxlength="20000" aria-describedby="obs-conta" placeholder="Ex.: gostei da opção 2, mas quero a foto maior e o botão mais embaixo."></textarea>
+      <div class="obs-pe"><span class="rascunho" id="rascunho" aria-live="polite"></span><span class="conta" id="obs-conta">0 de 20.000 caracteres</span></div>
+      <div class="acoes">
+        <button type="button" class="acao" id="aprovar">Aprovo esta opção</button>
+        <button type="button" class="acao-sec" id="guardar-obs">Guardar só a observação</button>
+        <button type="button" class="link-btn" id="tirar">Tirar a minha aprovação desta tela</button>
+      </div>
+      <p class="aviso" id="aviso" role="status"></p>
+    </div>
+  </section>
+
+  <section class="geral">
+    <h2>Observação geral sobre a rodada 37</h2>
+    <label for="obs-geral">Cores, letras, o que gostou ou não gostou em todas as telas (as das rodadas 2 a 30 continuam guardadas nas páginas de "Já aprovados")</label>
+    <textarea id="obs-geral" maxlength="20000" aria-describedby="geral-conta"></textarea>
+    <div class="obs-pe"><span class="rascunho" id="rascunho-geral" aria-live="polite"></span><span class="conta" id="geral-conta">0 de 20.000 caracteres</span></div>
+    <div class="acoes"><button type="button" class="acao-sec" id="guardar-geral">Guardar observação geral</button></div>
+    <p class="aviso" id="aviso-geral" role="status"></p>
+  </section>
+</div>
+
+<div class="cheia" id="cheia" hidden role="dialog" aria-modal="true" aria-label="Tela cheia">
+  <div class="cheia-barra">
+    <span id="cheia-titulo"></span>
+    <button type="button" class="modo-btn" id="cheia-anterior">‹ Opção anterior</button>
+    <button type="button" class="modo-btn" id="cheia-proxima">Próxima opção ›</button>
+    <button type="button" class="acao" id="cheia-fechar">Fechar</button>
+  </div>
+  <div class="cheia-area" id="cheia-area"><div class="palco" id="cheia-palco"></div></div>
+</div>
+
+<script>
+const I = {
+  casa: 'M3 11l9-7 9 7M5 10v10h14V10',
+  pasta: 'M3 7h6l2 2h10v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  pessoa: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6',
+  pessoas: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c1-3.5 3.8-5.5 7-5.5s6 2 7 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.4 2.4 4 5.2',
+  dinheiro: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.5 9h.01M17.5 15h.01',
+  livro: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7',
+  calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  escudo: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  megafone: 'M3 10v4h4l6 4V6l-6 4zM17 9a4 4 0 0 1 0 6',
+  coracao: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
+  globo: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
+  mapa: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
+  sino: 'M6 16v-5a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+  busca: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  seta: 'M9 6l6 6-6 6',
+  setaBaixo: 'M6 9l6 6 6-6',
+  voltar: 'M15 6l-6 6 6 6',
+  digital: 'M12 11v4M8.5 8.5a5 5 0 0 1 7 0M6 13c0-3.3 2.7-6 6-6s6 2.7 6 6v1M9 14c0-1.7 1.3-3 3-3s3 1.3 3 3c0 2-.5 4-1.5 6M9 17c.3 1.3.3 2.5 0 3.5',
+  check: 'M5 12l5 5 9-10',
+  cartao: 'M3 6h18v12H3zM7 10h4M7 14h6M15 10h3',
+  balanca: 'M12 3v18M6 21h12M6 7h12M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z',
+  lua: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  sol: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  planilha: 'M4 4h16v16H4zM4 10h16M4 15h16M10 4v16',
+  mais: 'M12 5v14M5 12h14',
+  grafico: 'M4 20V11M10 20V5M16 20v-7M21 20H3',
+  doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
+  relogio: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  maleta: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16',
+  igreja: 'M12 2v4M10 4h4M12 6l6 5v10H6V11zM10 21v-5h4v5',
+  filtro: 'M3 5h18l-7 8v6l-4-2v-4z'
+};
+const ic = (n, cor, t = 20, w = 1.8) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="${cor}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="${I[n]}"/></svg>`;
+function P(modo) {
+  const e = modo === 'escuro';
+  return e ? {
+    e, fundo: '#0B1F3A', sup: '#102A4C', lateral: '#061629', lateralCartao: '#0E2748', ativo: '#13294A', topo: '#0E2748', borda: '#23406A',
+    texto: '#E8EEF7', titulo: '#FFFFFF', suave: '#B8C4D6', campo: '#0A1F3D', campoBorda: '#3C5A82', icone: '#FFC933', link: '#93B4F8',
+    ouroTinta: '#2A2410', ouroBorda: '#5C4A12', linha: '#1A3557'
+  } : {
+    e, fundo: '#F4F6FA', sup: '#FFFFFF', lateral: '#0A2342', lateralCartao: '#13294A', ativo: '#16365E', topo: '#FFFFFF', borda: '#DDE2EA',
+    texto: '#1B2430', titulo: '#0A2342', suave: '#5F6673', campo: '#F7F8FA', campoBorda: '#C9CFD8', icone: '#0A2342', link: '#1D4ED8',
+    ouroTinta: '#FFF4D6', ouroBorda: '#F2D27A', linha: '#EEF1F5'
+  };
+}
+const MODS = {
+  pessoas: ['#1D4ED8', '#93B4F8', '#E3ECFD', '#1E3A6E'],
+  financas: ['#0F766E', '#5EEAD4', '#DDF3EF', '#0F3D3A'],
+  ministerio: ['#6D28D9', '#C4B5FD', '#EDE7FB', '#34205E'],
+  departamentos: ['#BE185D', '#F9A8D4', '#FCE7F3', '#4A1530'],
+  ebd: ['#0369A1', '#7DD3FC', '#DFF1FA', '#0C3A52'],
+  expansao: ['#C2410C', '#FDBA74', '#FDEBDD', '#4A2410'],
+  territorio: ['#15803D', '#86EFAC', '#DCFCE7', '#14532D'],
+  agenda: ['#A21CAF', '#F0ABFC', '#FBE7FB', '#4A1650'],
+  governanca: ['#7A5800', '#FFC933', '#FFF4D6', '#3D2E05'],
+  protecao: ['#B91C1C', '#FCA5A5', '#FEE2E2', '#4C1717'],
+  comunicacao: ['#4338CA', '#A5B4FC', '#E8EAFD', '#26265E'],
+  cuidado: ['#B45309', '#FCD34D', '#FEF3C7', '#3D2A05']
+};
+const mc = (p, k) => ({ cor: p.e ? MODS[k][1] : MODS[k][0], fundo: p.e ? MODS[k][3] : MODS[k][2] });
+const logo = (t, borda = '#FFB800') => `<div style="width:${t}px;height:${t}px;border-radius:50%;background:#FFFFFF;border:${Math.max(2, Math.round(t / 32))}px solid ${borda};display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none"><img src="logo.png" alt="" style="width:${Math.round(t * 0.8)}px;height:${Math.round(t * 0.8)}px;object-fit:contain"></div>`;
+const campo = (p, rot, val, senha) => `<span style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:${p.titulo}">${rot}<span style="height:46px;border:1px solid ${p.campoBorda};border-radius:10px;background:${p.campo};display:flex;align-items:center;padding:0 14px;font-weight:400;font-size:15px;color:${senha ? p.texto : p.suave};letter-spacing:${senha ? '.2em' : '0'}">${val}</span></span>`;
+const statusBar = cor => `<div style="height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:15px;font-weight:600;color:${cor}"><span>9:41</span><span style="width:24px;height:11px;border-radius:3px;border:1.5px solid ${cor}"></span></div>`;
+function lateralSimples(p, o) {
+  const clara = o.lateral === 'clara';
+  const L = clara
+    ? { bg: p.e ? '#0E2748' : '#FFFFFF', txt: p.texto, sub: p.suave, borda: `border-right:1px solid ${p.borda};`, ativoBg: p.ouroTinta, ativoTxt: p.titulo, ativoIc: p.titulo, cartao: p.fundo, ic: p.suave, nome: p.titulo }
+    : { bg: p.lateral, txt: '#D5DEEA', sub: '#B9C6D8', borda: '', ativoBg: p.ativo, ativoTxt: '#FFFFFF', ativoIc: '#FFB800', cartao: p.lateralCartao, ic: '#D5DEEA', nome: '#FFFFFF' };
+  const item = it => it.ativo
+    ? `<span style="display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:10px;background:${L.ativoBg};border-left:4px solid #FFB800;color:${L.ativoTxt};font-size:15px;font-weight:600">${ic(it.ic, L.ativoIc, 20, 1.9)}${it.nome}</span>`
+    : `<span style="display:flex;align-items:center;gap:12px;height:44px;padding:0 16px;border-radius:10px;color:${L.txt};font-size:15px">${ic(it.ic, L.ic, 20)}${it.nome}</span>`;
+  return `<nav style="width:248px;flex:none;padding:20px 14px;background:${L.bg};${L.borda}display:flex;flex-direction:column;gap:6px">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 6px 18px">${logo(42)}<span style="font-size:16px;font-weight:800;letter-spacing:.04em;color:${L.nome}">IEADESPA</span></div>
+    ${o.itens.map(item).join('')}
+    <div style="flex:1"></div>
+    ${cartaoUsuario(L, o.usuario)}
+  </nav>`;
+}
+const cartaoUsuario = (L, u) => `<div style="display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:${L.cartao}"><div style="width:34px;height:34px;border-radius:17px;background:#FFB800;color:#0A2342;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none">${u.ini}</div><div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:14px;font-weight:600;color:${L.nome}">${u.nome}</span><span style="font-size:12px;color:${L.sub}">${u.papel}</span></div></div>`;
+function barraTopo(p, trilha, marinho) {
+  const bg = marinho ? (p.e ? '#061629' : '#0A2342') : p.topo;
+  const cor = marinho ? '#FFFFFF' : p.titulo, sub = marinho ? '#C9D4E3' : p.suave;
+  const campoBg = marinho ? 'rgba(255,255,255,.08)' : p.campo, campoBorda = marinho ? 'rgba(255,255,255,.22)' : p.campoBorda;
+  const partes = trilha.map((t, i) => i === trilha.length - 1 ? `<span style="font-size:15px;font-weight:600;color:${cor}">${t}</span>` : `<span style="font-size:15px;color:${sub}">${t}</span>${ic('seta', sub, 14, 2)}`).join('');
+  return `<header style="height:64px;flex:none;padding:0 28px;background:${bg};border-bottom:1px solid ${marinho ? bg : p.borda};display:flex;align-items:center;gap:10px">
+    ${partes}<div style="flex:1"></div>
+    <span style="width:300px;height:40px;border:1px solid ${campoBorda};border-radius:10px;background:${campoBg};display:flex;align-items:center;gap:8px;padding:0 12px;font-size:14px;color:${sub}">${ic('busca', sub, 18)}Buscar pessoa ou módulo<span style="margin-left:auto;font-size:12px;border:1px solid ${campoBorda};border-radius:6px;padding:1px 6px">Ctrl K</span></span>
+    <span style="width:40px;height:40px;border:1px solid ${campoBorda};border-radius:10px;background:${campoBg};display:flex;align-items:center;justify-content:center">${ic(p.e ? 'sol' : 'lua', marinho ? '#FFC933' : p.icone, 20)}</span>
+    <span style="position:relative;width:40px;height:40px;border:1px solid ${campoBorda};border-radius:10px;background:${campoBg};display:flex;align-items:center;justify-content:center">${ic('sino', marinho ? '#FFFFFF' : p.icone, 20)}<span style="position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:4px;background:#FFB800"></span></span>
+  </header>`;
+}
+function casca(p, o) {
+  return `<div style="width:1280px;height:800px;display:flex;position:relative;background:${p.fundo};color:${p.texto}">
+    ${o.lateralHtml || lateralSimples(p, o)}
+    <main style="flex:1;min-width:0;display:flex;flex-direction:column">
+      ${barraTopo(p, o.trilha, o.topoMarinho)}
+      ${o.faixa ? `<div style="height:6px;flex:none;background:${o.faixa}"></div>` : ''}
+      <div style="flex:1;min-height:0;padding:24px 32px;display:flex;flex-direction:column;gap:20px;overflow:hidden;position:relative">${o.conteudo}</div>
+    </main>
+    ${o.sobre || ''}
+  </div>`;
+}
+const LIDER = { ini: 'JS', nome: 'João da Silva', papel: 'Secretaria Geral' };
+function nivel(p, grande) {
+  const seg = (t, a) => a
+    ? `<span style="flex:${grande ? 1 : 'none'};height:${grande ? 46 : 38}px;padding:0 18px;border-radius:9px;background:${p.e ? '#FFB800' : '#0A2342'};color:${p.e ? '#0A2342' : '#FFFFFF'};display:flex;align-items:center;justify-content:center;font-size:${grande ? 15.5 : 14.5}px;font-weight:700">${t}</span>`
+    : `<span style="flex:${grande ? 1 : 'none'};height:${grande ? 46 : 38}px;padding:0 18px;border-radius:9px;color:${p.texto};display:flex;align-items:center;justify-content:center;font-size:${grande ? 15.5 : 14.5}px;font-weight:600">${t}</span>`;
+  return `<div style="display:flex;${grande ? 'width:100%;' : ''}padding:4px;gap:4px;border-radius:12px;background:${p.e ? '#0A1F3D' : '#E8ECF2'};border:1px solid ${p.borda}">${seg('Local', false)}${seg('Área', true)}${seg('Geral', false)}</div>`;
+}
+const aba = (p, t, a) => a
+  ? `<span style="height:32px;padding:0 12px;border-radius:8px;background:${p.e ? '#FFB800' : '#0A2342'};color:${p.e ? '#0A2342' : '#FFFFFF'};display:flex;align-items:center;font-size:13.5px;font-weight:700;white-space:nowrap">${t}</span>`
+  : `<span style="height:32px;padding:0 12px;border-radius:8px;border:1px solid ${p.borda};color:${p.texto};display:flex;align-items:center;font-size:13.5px;font-weight:600;white-space:nowrap">${t}</span>`;
+const TELAS = [];
+const ehCel = d => d === 'celular';
+function cascaCel(p, o) {
+  const barraBg = o.corBarra || p.sup, barraTx = o.corBarra ? '#FFFFFF' : p.titulo, barraIc = o.corBarra ? '#FFFFFF' : p.icone;
+  return `<div style="width:390px;height:844px;display:flex;flex-direction:column;position:relative;background:${o.fundo || p.fundo};color:${p.texto};overflow:hidden">
+    <div style="background:${barraBg}">${statusBar(barraTx)}</div>
+    <div style="height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px;background:${barraBg};${o.corBarra ? '' : `border-bottom:1px solid ${p.borda};`}">
+      ${ic(o.voltar ? 'voltar' : 'menu', barraIc, 24, 2)}<span style="flex:1;min-width:0;font-size:17px;font-weight:700;color:${barraTx};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.titulo}</span>
+      ${ic('busca', barraIc, 22, 2)}<span style="position:relative;display:flex">${ic('sino', barraIc, 22, 2)}${o.avisos ? `<span style="position:absolute;top:-6px;right:-8px;min-width:18px;height:18px;border-radius:9px;background:#FFB800;color:#0A2342;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">${o.avisos}</span>` : ''}</span>
+    </div>
+    ${o.faixa ? `<div style="height:5px;flex:none;background:${o.faixa}"></div>` : ''}
+    <div style="flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:14px">${o.conteudo}</div>
+    ${o.baixo || ''}
+    ${o.sobre || ''}
+  </div>`;
+}
+I.menu = 'M4 6h16M4 12h16M4 18h16';
+I.fechar = 'M6 6l12 12M18 6L6 18';
+const chipFiltro = (p, t, ativo) => `<span style="height:32px;padding:0 12px;border-radius:16px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;${ativo ? `background:${p.e ? '#FFB800' : '#0A2342'};color:${p.e ? '#0A2342' : '#FFFFFF'};` : `border:1px solid ${p.borda};color:${p.texto};`}">${t}${ativo ? ic('fechar', p.e ? '#0A2342' : '#FFFFFF', 13, 2.6) : ''}</span>`;
+const CORES_MOD = {
+  financas: p => p.e ? { menu: '#082B28', ativo: '#0F3D3A', cor: '#5EEAD4', cab: 'rgba(255,255,255,.10)', sub: '#A7E5DA' } : { menu: '#0B4A44', ativo: '#126058', cor: '#0F766E', cab: 'rgba(255,255,255,.12)', sub: '#B6E6DE' },
+  catalogo: p => p.e ? { menu: '#2E2405', ativo: '#45370A', cor: '#FFC933', cab: 'rgba(255,255,255,.10)', sub: '#EADBA6' } : { menu: '#5A4100', ativo: '#73550A', cor: '#7A5800', cab: 'rgba(255,255,255,.12)', sub: '#F0DFA8' }
+};
+function menuCor(p, k, { titulo, escopo, grupos, usuario }) {
+  const C = CORES_MOD[k](p);
+  const corpo = grupos.map(g => `<div style="display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#FFFFFF">${ic(g[2] ? 'setaBaixo' : 'seta', C.sub, 15, 2.4)}<span style="flex:1">${g[0]}</span>${g[2] ? '' : `<span style="font-size:11.5px;color:${C.sub}">${g[1].length}</span>`}</div>${g[2] ? g[1].map(f => f[2]
+    ? `<span style="display:flex;align-items:center;gap:12px;height:40px;margin-left:14px;padding:0 10px;border-radius:9px;background:${C.ativo};border-left:4px solid #FFB800;color:#FFFFFF;font-size:14.5px;font-weight:600">${ic(f[0], '#FFB800', 19, 2)}${f[1]}</span>`
+    : `<span style="display:flex;align-items:center;gap:12px;height:40px;margin-left:14px;padding:0 14px;color:#E6F2EF;font-size:14.5px">${ic(f[0], C.sub, 19)}${f[1]}</span>`).join('') : ''}`).join('');
+  return `<nav style="width:256px;flex:none;padding:18px 12px;background:${C.menu};display:flex;flex-direction:column;gap:2px;height:100%">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 8px 8px">${logo(36)}<span style="font-size:15px;font-weight:800;letter-spacing:.04em;color:#FFFFFF">IEADESPA</span></div>
+    <span style="display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;font-size:13px;color:${C.sub}">${ic('voltar', C.sub, 16, 2)}Menu principal</span>
+    <div style="margin:6px 0 8px;border-radius:14px;padding:12px 14px;background:${C.cab};display:flex;flex-direction:column;gap:3px"><span style="font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.sub}">Módulo</span><span style="font-size:18px;font-weight:800;color:#FFFFFF">${titulo}</span><span style="font-size:12.5px;color:${C.sub}">${escopo}</span></div>
+    ${corpo}<div style="flex:1"></div>${cartaoUsuario({ cartao: 'rgba(255,255,255,.08)', nome: '#FFFFFF', sub: C.sub }, usuario)}
+  </nav>`;
+}
+const TES = { ini: 'RS', nome: 'Rute Santos', papel: 'Tesoureira · Vila Nova' };
+I.cadeado = 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3';
+I.lapis = 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4';
+I.chave = 'M15.5 12a4.5 4.5 0 1 0-4.2-2.9L3 17.4V21h3.6v-2.4H9v-2.4h2.4l1.9-1.9a4.5 4.5 0 0 0 2.2.7z';
+I.celular = 'M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2';
+I.notebook = 'M4 5h16v10H4zM2 19h20';
+I.engrenagem = 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z';
+I.qr = 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z';
+I.ajudaQ = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01';
+I.alerta = 'M12 3l10 18H2zM12 10v5M12 18v.01';
+CORES_MOD.pessoas = p => p.e ? { menu: '#0B1B3F', ativo: '#14306B', cor: '#93B4F8', cab: 'rgba(255,255,255,.10)', sub: '#B9CCF5' } : { menu: '#163A8C', ativo: '#1F4BAE', cor: '#1D4ED8', cab: 'rgba(255,255,255,.12)', sub: '#C7D7FB' };
+const m8Verm = p => (p.e ? '#FCA5A5' : '#B91C1C');
+const m8Ouro = (p, t, icone, alt = 40) => `<span style="height:${alt}px;padding:0 16px;border-radius:10px;background:#FFB800;color:#0A2342;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;white-space:nowrap;flex:none">${icone ? ic(icone, '#0A2342', 18, 2.2) : ''}${t}</span>`;
+const m8Linha = (p, t, icone) => `<span style="height:40px;padding:0 14px;border-radius:10px;border:1px solid ${p.campoBorda};color:${p.titulo};display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap;flex:none">${icone ? ic(icone, p.icone, 17, 2) : ''}${t}</span>`;
+const m8Info = (p, html) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:${p.e ? '#13294A' : '#EEF4FF'};border:1px solid ${p.e ? '#2B4A7A' : '#C7D7FB'};font-size:13.5px;line-height:1.45;color:${p.texto}">${ic('ajudaQ', p.link, 18, 2)}<div style="flex:1">${html}</div></div>`;
+const BARRA_SISTEMA = `<div style="height:48px;flex:none;background:#000000;display:flex;align-items:center;justify-content:space-around;padding:0 70px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2" stroke-linejoin="round"><path d="M16 5L7 12l9 7z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></div>`;
+const comBarraDoCelular = html => (/^\s*<div style="width:390px;height:844px/.test(html) ? `<div style="width:390px;height:844px;display:flex;flex-direction:column;background:#000000">${html.replace('height:844px', 'height:796px')}${BARRA_SISTEMA}</div>` : html);
+const R12_ITENS = { membro: [['casa', 'Início'], ['igreja', 'Minha vida'], ['sino', 'Avisos', 2]], lider: [['casa', 'Início'], ['maleta', 'Trabalho'], ['igreja', 'Minha vida'], ['sino', 'Avisos', 3]] };
+function r12Abas(p, itens, ativo, estilo) {
+  const marinho = p.e ? '#0E2748' : '#0A2342';
+  const bolinha = n => (n ? `<span style="min-width:17px;height:17px;border-radius:9px;background:#FFB800;color:#0A2342;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px">${n}</span>` : '');
+  if (estilo === 'pilulas') return `<div style="display:flex;flex:none;gap:6px;padding:10px 12px;background:${p.sup};border-bottom:1px solid ${p.borda}">${itens.map(it => `<span style="flex:1;min-width:0;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;white-space:nowrap;font-weight:${it[1] === ativo ? 700 : 600};${it[1] === ativo ? 'background:#FFB800;color:#0A2342;' : `background:${p.linha};color:${p.texto};`}">${it[1]}${bolinha(it[2])}</span>`).join('')}</div>`;
+  if (estilo === 'icones') return `<div style="display:flex;flex:none;background:${p.sup};border-bottom:1px solid ${p.borda}">${itens.map(it => `<span style="flex:1;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;font-size:11.5px;font-weight:${it[1] === ativo ? 700 : 500};color:${it[1] === ativo ? p.titulo : p.suave};${it[1] === ativo ? 'box-shadow:inset 0 -3px 0 #FFB800;' : ''}">${ic(it[0], it[1] === ativo ? p.titulo : p.suave, 21, it[1] === ativo ? 2 : 1.8)}${it[1]}${it[2] ? `<span style="position:absolute;top:6px;left:calc(50% + 6px)">${bolinha(it[2])}</span>` : ''}</span>`).join('')}</div>`;
+  return `<div style="display:flex;flex:none;background:${marinho};padding:0 6px">${itens.map(it => `<span style="flex:1;height:44px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;white-space:nowrap;font-weight:${it[1] === ativo ? 700 : 500};color:${it[1] === ativo ? '#FFFFFF' : '#C7D7FB'};${it[1] === ativo ? 'box-shadow:inset 0 -3px 0 #FFB800;' : ''}">${it[1]}${bolinha(it[2])}</span>`).join('')}</div>`;
+}
+const TES_A2 = { ini: 'MP', nome: 'Marcos Paiva', papel: 'Tesouraria · Área 2' };
+const NIV13 = {
+  local: { usuario: TES, escopo: 'Congregação Vila Nova', titulo: 'Congregação Vila Nova', ent: 'R$ 18.420', sai: 'R$ 9.870', saldo: 'R$ 8.550', rep: 'R$ 2.763', repRot: 'Repasse a pagar (15%)',
+    fat: 1, tarefas: [['calendario', 'Fechar outubro', 'prazo 10/11 · falta conciliar o extrato', 'Fechar'], ['planilha', 'Lançar os dízimos de terça, 17/11', 'as folhas que chegaram', 'Lançar'], ['alerta', 'Conciliar o extrato de outubro', '3 diferenças com o banco', 'Conciliar']], meu: 3, tudo: 3, tudoRot: 'Tudo da congregação' },
+  area: { usuario: TES_A2, escopo: 'Área 2 · 12 congregações', titulo: 'Área 2 · 12 congregações', ent: 'R$ 198.300', sai: 'R$ 121.640', saldo: 'R$ 76.660', rep: '10 de 12', repRot: 'Repasses de outubro pagos',
+    fat: 11, tarefas: [['calendario', '3 fechamentos de outubro atrasados', 'Monte Sião, Bela Vista e Jardim das Oliveiras', 'Lembrar'], ['dinheiro', '2 repasses de outubro em aberto', 'Bela Vista e Cidade Jardim', 'Ver'], ['doc', 'Conferir 9 fechamentos entregues', 'antes de mandar para a Geral', 'Conferir']], meu: 3, tudo: 14, tudoRot: 'Tudo da área' },
+  geral: { usuario: LIDER, escopo: 'Tesouraria Geral · Igreja toda', titulo: 'Igreja toda · 45 congregações', ent: 'R$ 1.024.900', sai: 'R$ 640.210', saldo: 'R$ 384.690', rep: '38 de 45', repRot: 'Repasses de outubro pagos',
+    fat: 55, tarefas: [['doc', '9 fechamentos conferidos pelas áreas', 'esperando a Tesouraria Geral', 'Conferir'], ['dinheiro', '7 repasses de outubro em aberto', '3 há mais de 30 dias', 'Ver'], ['grafico', 'Demonstração de outubro', 'pronta para o Conselho', 'Abrir']], meu: 3, tudo: 61, tudoRot: 'Tudo da Igreja' }
+};
+const FIN13 = {
+  tarefa: [['Tesouraria do dia a dia', ['Lançamentos', 'Dizimistas', 'Saídas', 'Fechamento do mês', 'Conciliação bancária', 'Fechamentos da área']], ['Contas e bancos', ['Contas a receber', 'Investimentos', 'Seguros', 'Obrigações']],
+    ['Planejamento', ['Orçamento', 'Campanhas', 'Obras', 'Plano (PDQ)']], ['Patrimônio', ['Patrimônio', 'Imóveis', 'Frota', 'Cessões', 'Receitas acessórias']], ['Pessoas e repasses', ['Prebenda', 'Repasses', 'Repasses da área', 'Rateio geral']],
+    ['Relatórios', ['Visão geral', 'Situação do tesouro', 'Demonstrações', 'Relatório do mês', 'Consolidado', 'Consolidado da área']], ['Regras e cadastros', ['Plano de contas', 'Parâmetros', 'Parâmetros monetários', 'Imunidade']]],
+  quando: [['Toda semana', ['Lançamentos', 'Dizimistas']], ['Todo mês', ['Saídas', 'Fechamento do mês', 'Conciliação bancária', 'Repasses', 'Prebenda', 'Contas a receber', 'Relatório do mês', 'Fechamentos da área', 'Repasses da área', 'Consolidado da área']],
+    ['De vez em quando', ['Orçamento', 'Campanhas', 'Obras', 'Patrimônio', 'Imóveis', 'Frota', 'Seguros', 'Investimentos', 'Cessões', 'Receitas acessórias', 'Obrigações', 'Imunidade', 'Plano (PDQ)', 'Demonstrações', 'Consolidado', 'Situação do tesouro', 'Rateio geral', 'Visão geral']],
+    ['Configuração', ['Plano de contas', 'Parâmetros', 'Parâmetros monetários']]],
+  nivel: [['Da congregação', ['Lançamentos', 'Dizimistas', 'Saídas', 'Fechamento do mês', 'Conciliação bancária', 'Contas a receber', 'Campanhas', 'Obras', 'Patrimônio', 'Relatório do mês']],
+    ['Da área', ['Fechamentos da área', 'Repasses da área', 'Consolidado da área']],
+    ['Da Tesouraria Geral', ['Repasses', 'Prebenda', 'Rateio geral', 'Orçamento', 'Investimentos', 'Seguros', 'Obrigações', 'Imunidade', 'Imóveis', 'Frota', 'Cessões', 'Receitas acessórias', 'Plano (PDQ)', 'Situação do tesouro', 'Demonstrações', 'Consolidado', 'Visão geral', 'Plano de contas', 'Parâmetros', 'Parâmetros monetários']]]
+};
+const VE13 = { local: ['Lançamentos', 'Dizimistas', 'Saídas', 'Fechamento do mês', 'Conciliação bancária', 'Contas a receber', 'Campanhas', 'Obras', 'Patrimônio', 'Relatório do mês', 'Repasses', 'Visão geral'],
+  area: ['Lançamentos', 'Dizimistas', 'Saídas', 'Fechamento do mês', 'Conciliação bancária', 'Contas a receber', 'Campanhas', 'Obras', 'Patrimônio', 'Relatório do mês', 'Repasses', 'Visão geral', 'Fechamentos da área', 'Repasses da área', 'Consolidado da área', 'Consolidado'] };
+const ICO13 = { 'Lançamentos': 'planilha', 'Dizimistas': 'pessoas', 'Saídas': 'dinheiro', 'Fechamento do mês': 'calendario', 'Conciliação bancária': 'check', 'Relatório do mês': 'doc', 'Visão geral': 'grafico' };
+if (!FIN13.tarefa[0][1].includes('Blocos de recibo')) FIN13.tarefa[0][1].splice(2, 0, 'Blocos de recibo');
+if (!FIN13.quando[0][1].includes('Blocos de recibo')) FIN13.quando[0][1].push('Blocos de recibo');
+if (!FIN13.nivel[0][1].includes('Blocos de recibo')) FIN13.nivel[0][1].splice(2, 0, 'Blocos de recibo');
+['local', 'area'].forEach(k => ['Blocos de recibo', 'Cessões', 'Situação do tesouro'].forEach(x => { if (!VE13[k].includes(x)) VE13[k].push(x); }));
+Object.assign(ICO13, { 'Blocos de recibo': 'livro', 'Situação do tesouro': 'grafico', 'Saídas': 'dinheiro', 'Contas a receber': 'calendario', 'Demonstrações': 'doc', 'Consolidado': 'grafico', 'Repasses': 'seta', 'Prebenda': 'pessoa', 'Rateio geral': 'balanca', 'Investimentos': 'grafico', 'Cessões': 'igreja' });
+const r16aTab = (p, cols, cab, linhas) => `<div style="background:${p.sup};border:1px solid ${p.borda};border-radius:14px;overflow:hidden"><div style="display:grid;grid-template-columns:${cols};gap:10px;padding:0 16px;height:38px;align-items:center;font-size:12.5px;font-weight:700;color:${p.suave};background:${p.fundo}">${cab.map(c => `<span>${c}</span>`).join('')}</div>${linhas.map(l => `<div style="display:grid;grid-template-columns:${cols};gap:10px;padding:0 16px;min-height:44px;align-items:center;border-top:1px solid ${p.linha};font-size:13.5px;color:${p.texto}">${l.map((c, i) => `<span style="${i === 0 ? `font-weight:600;color:${p.titulo};` : ''}min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c}</span>`).join('')}</div>`).join('')}</div>`;
+const r16aListaCel = (p, itens) => `<div style="background:${p.sup};border:1px solid ${p.borda};border-radius:14px;padding:0 12px">${itens.map((it, i) => `<div style="display:flex;align-items:center;gap:10px;min-height:52px;${i ? `border-top:1px solid ${p.linha};` : ''}"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it[0]}</div><div style="font-size:12px;color:${p.suave};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it[1]}</div></div>${it[2] || ''}</div>`).join('')}</div>`;
+const r16aAviso = (p, html, tipo) => tipo === 'alerta' ? `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:${p.e ? '#2A2410' : '#FFF8E1'};border:1px solid ${p.e ? '#5C4A12' : '#F2D27A'};font-size:13px;line-height:1.4;color:${p.texto}">${ic('alerta', p.e ? '#FFC933' : '#7A5800', 17, 2)}<div>${html}</div></div>` : m8Info(p, html).replace('padding:12px 14px', 'padding:10px 12px').replace('font-size:13.5px', 'font-size:13px');
+const r16bAperta = h => h.replace('padding:24px 32px;display:flex;flex-direction:column;gap:20px', 'padding:18px 28px;display:flex;flex-direction:column;gap:12px');
+const R17_GRUPOS = [['Tesouraria do dia a dia', 'Resumo da tesouraria'], ['Contas e bancos', 'Resumo de contas'], ['Planejamento', 'Resumo do planejamento'], ['Patrimônio', 'Resumo do patrimônio'], ['Pessoas e repasses', 'Resumo dos repasses'], ['Relatórios', 'Resumo dos relatórios'], ['Regras e cadastros', 'Resumo das regras']];
+R17_GRUPOS.forEach(([g, r]) => { const G = FIN13.tarefa.find(x => x[0] === g); if (G && !G[1].includes(r)) G[1].unshift(r); ICO13[r] = 'grafico'; });
+(() => { const G = FIN13.tarefa.find(x => x[0] === 'Regras e cadastros'); if (G && !G[1].includes('Tipos de entrada e saída')) G[1].splice(2, 0, 'Tipos de entrada e saída'); ICO13['Tipos de entrada e saída'] = 'planilha'; })();
+['local', 'area'].forEach(k => R17_GRUPOS.map(g => g[1]).concat(['Obrigações', 'Orçamento', 'Demonstrações', 'Receitas acessórias', 'Plano de contas', 'Tipos de entrada e saída', 'Parâmetros', 'Imunidade']).forEach(r => { if (!VE13[k].includes(r)) VE13[k].push(r); }));
+I.imprimir = I.imprimir || 'M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z';
+const r17Dois = (a, b, prop = '1.3fr 1fr') => `<div style="display:grid;grid-template-columns:${prop.split(' ').map(x => `minmax(0,${x})`).join(' ')};gap:14px;align-items:start">${a}${b}</div>`;
+const R17_TONS = { verde: ['#DDF3EF', '#0F766E', '#0F3D3A', '#5EEAD4'], azul: ['#E3ECFD', '#1D4ED8', '#13294A', '#93C5FD'], ouro: ['#FFF4D1', '#8A5A00', '#3A2E0B', '#FCD34D'], roxo: ['#EFE7FD', '#6D28D9', '#2A1D4A', '#C4B5FD'], verm: ['#FDE4E4', '#B91C1C', '#4C1717', '#FCA5A5'] };
+I.banco = I.banco || 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18';
+I.recibo = I.recibo || 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h4';
+I.impressora = I.impressora || 'M7 8V3h10v5M5 8h14a2 2 0 0 1 2 2v6h-4v4H7v-4H3v-6a2 2 0 0 1 2-2zM9 15h6';
+I.transferir = I.transferir || 'M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4';
+I.tendencia = I.tendencia || 'M3 17l6-6 4 4 8-8M15 7h6v6';
+I.obra = I.obra || 'M3 21h18M6 21V10h12v11M9 10V6h6v4M10 14h4';
+I.casas = I.casas || 'M3 21V11l6-5 6 5v10M9 21v-5M15 9l3-3 3 3v12h-6';
+I.prancheta = I.prancheta || 'M8 4h8v3H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4';
+I.tarefa = I.tarefa || 'M4 4h16v16H4zM8 12l3 3 5-6';
+ICO13['Despesas congregacionais'] = 'recibo';
+const r18Tit = (p, t, s, dir = '') => `<div style="display:flex;align-items:center;gap:14px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><h1 style="font-size:22px;font-weight:700;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</h1><p style="font-size:13.5px;color:${p.suave};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s}</p></div><div style="display:flex;gap:10px;align-items:center;flex:none">${dir}</div></div>`;
+const r18Col = (...partes) => `<div style="display:flex;flex-direction:column;gap:12px;min-width:0">${partes.join('')}</div>`;
+const r18Etiq = (p, t, tom = 'verde') => { const T = R17_TONS[tom]; return `<span style="display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap;flex:none;background:${p.e ? T[2] : T[0]};color:${p.e ? T[3] : T[1]}">${t}</span>`; };
+I.envelope = I.envelope || 'M3 6h18v12H3zM3 7l9 7 9-7';
+I.alvo = I.alvo || 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z';
+I.saida = I.saida || 'M3 7h13v10H3zM9.5 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 12h4M20 10l2 2-2 2';
+I.queda = I.queda || 'M3 7l6 6 4-4 8 8M15 17h6v-6';
+I.bandeja = I.bandeja || 'M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5';
+ICO13['Caixa único'] = 'bandeja';
+ICO13['Para o contador'] = 'maleta';
+const r20Nota = (p, html) => `<span style="font-size:12px;color:${p.suave};line-height:1.4">${html}</span>`;
+
+/* ================================================================ RODADA 21 (Financeiro: os acertos que ele pediu na rodada 20, 20/11/2026) ================================================================ */
+// Os tipos de oferta são só “Oferta de culto” (genérica) e “Oferta voluntária” (pode vir junto do dízimo). O mural tem 50 nomes por folha, sem
+// importar o bloco, e cada folha tem a própria validação. O conferir ganha os comprovantes de Pix pelo sistema e a virada do mês. O rateio vira
+// duas páginas e só divide os 60% da Geral. O tesouro mostra só os centros de custo da Geral. O caixa único, só da Geral, em 4 passos.
+// Ícones que faltavam, no mesmo traço do iconeSvg() da casca (app/modulos/casca.js).
+I.camera = I.camera || 'M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z';
+I.clipe = I.clipe || 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6';
+const r21Ouro = (p, t, ico, alt = 42) => m8Ouro(p, t, ico, alt).replace('flex:none', 'justify-content:center');
+const r21Linha = (p, t, ico) => m8Linha(p, t, ico).replace('flex:none', 'justify-content:center');
+// o extrato da conta geral em volta do Pix que está sendo conferido
+const R21_EXT = {
+  '70.082': [['08h33', 'PIX · CÍCERO GOMES', 95], ['08h47', 'PIX · ANA BEATRIZ MOREIRA', 410, 1], ['09h02', 'PIX · CARLOS EDUARDO SOUZA', 300], ['09h15', 'PIX · BRUNA FARIAS', 60]],
+  '70.114': [['06h12', 'PIX · DALVA RIBEIRO', 120], ['06h50', 'PIX · GABRIEL NUNES', 420, 1], ['07h31', 'PIX · EDSON MOTA', 75], ['08h02', 'PIX · HILDA PAIVA', 210]]
+};
+// o Pix de agora (o 4º de dezembro) contra o extrato: o mesmo extrato da rodada 21
+R21_EXT['70.166'] = R21_EXT['70.114'];
+
+const R22_REGRA = 'Troque o nível nos botões logo acima da tela. Nada de rolagem; no celular, pílulas no alto e nada preso embaixo. Nomes e números de mentira.';
+// um cartão com o título e, à direita, uma etiqueta
+const r27Cartao = (p, tit, dir, corpo, extra = '') => `<div style="background:${p.sup};border:1px solid ${p.borda};border-radius:14px;padding:11px 14px;display:flex;flex-direction:column;gap:8px;min-width:0;flex:none;${extra}"><div style="display:flex;align-items:center;gap:8px;min-height:24px"><strong style="font-size:15px;color:${p.titulo};flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tit}</strong>${dir || ''}</div>${corpo}</div>`;
+// o Conselho Fiscal entra no Financeiro com o próprio acesso: vê o fechamento, os saldos de abertura e os relatórios
+NIV13.conselho = { usuario: { ini: 'PM', nome: 'Paulo Mendes', papel: 'Conselho Fiscal' }, escopo: 'Conselho Fiscal · a Igreja toda' };
+VE13.conselho = ['Fechamento do mês', 'Conciliação bancária', 'Relatório do mês', 'Visão geral', 'Situação do tesouro', 'Demonstrações', 'Consolidado', 'Saldos de abertura'];
+ICO13['Saldos de abertura'] = 'livro';
+
+/* ---------------- 4. IMPORTAR OS MEMBROS DO SISTEMA PAGO (Membros) ---------------- */
+// O cabeçalho que o sistema pago exporta (18/11): MATRÍCULA;NOME;IGREJA;SEXO;NASCIMENTO;ESTADO CIVIL;E-MAIL;CELULAR;MÃE;PAI;CPF.
+// Aqui com 2 colunas a mais, para mostrar o mapa flexível: ESCOLARIDADE (aceita) e PROFISSÃO (não usar: só nos Setores Técnicos).
+// Os números: 5.049 linhas, 2 vazias; 5.047 pessoas = 4.862 novas + 12 matrículas a acertar + 173 possíveis repetidas; 1 sem
+// congregação (o "IEADESPA - GERAL", que também é uma das 12, porque veio com a matrícula 0).
+const R27_SEC = { geral: LIDER, local: { ini: 'DL', nome: 'Débora Lima', papel: 'Secretaria · Vila Nova' }, area: { ini: 'EP', nome: 'Elias Prado', papel: 'Secretaria · Área 2' } };
+const r27Azul = p => mc(p, 'pessoas').cor;
+// o membro comum: Minha vida (notebook e celular, com as pílulas do membro)
+const r28Mv = (p, u, trilha, conteudo) => r16bAperta(casca(p, { itens: [{ ic: 'casa', nome: 'Início' }, { ic: 'igreja', nome: 'Minha vida', ativo: 1 }, { ic: 'pessoa', nome: 'Meu Perfil' }], usuario: u, trilha: ['Minha vida'].concat(trilha), conteudo }));
+function r28MvCel(p, titulo, conteudo) {
+  const marca = '<div style="flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:14px">';
+  const h = cascaCel(p, { titulo, conteudo }), i = h.indexOf(marca);
+  return i < 0 ? h : h.slice(0, i) + r12Abas(p, R12_ITENS.membro, 'Minha vida', 'pilulas') + '<div style="flex:1;min-height:0;overflow:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:10px">' + h.slice(i + marca.length);
+}
+const R28_DEP = { Varões: '#1D4ED8', Senhoras: '#BE185D', Jovens: '#6D28D9', Adolescentes: '#0369A1', Crianças: '#15803D' };
+// a bolinha com as iniciais (quem fica só com o nome: tracejada)
+const r28Av = (p, ini, dep, t = 32) => `<span style="width:${t}px;height:${t}px;border-radius:${t / 2}px;flex:none;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:${t > 30 ? 12 : 11}px;font-weight:800;${dep ? `background:${R28_DEP[dep] || '#1D4ED8'};color:#FFFFFF;` : `border:1.5px dashed ${p.campoBorda};color:${p.suave};`}">${ini}</span>`;
+// uma pessoa numa lista: a bolinha, o nome, a linha de baixo e o que fica à direita
+const r28Pes = (p, av, tit, sub, dir, o = {}) => `<div style="display:flex;align-items:center;gap:10px;min-height:${o.alt || 44}px;${o.i ? `border-top:1px solid ${p.linha};` : ''}${o.sel ? `background:${p.e ? '#3A2E0B' : '#FFF8E1'};box-shadow:inset 3px 0 0 #FFB800;margin:0 -14px;padding:0 14px;` : ''}">${av}<div style="flex:1;min-width:0;line-height:1.25"><div style="font-size:13.5px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tit}</div><div style="font-size:11.5px;color:${p.suave};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div></div>${dir || ''}</div>`;
+const r28Bt = (p, t, i) => r21Linha(p, t, i).replace('justify-content:center', 'justify-content:center;flex:1;min-width:0');
+const r28Mais = (p, t) => `<span style="font-size:12.5px;font-weight:700;color:${p.link};white-space:nowrap">${t}</span>`;
+// uma linha do "o que vai acontecer": o ícone e o texto
+const r28Vai = (p, L, cel) => `<div style="display:flex;flex-direction:column">${L.map((x, i) => `<div style="display:flex;align-items:flex-start;gap:10px;padding:${cel ? 6 : 7}px 0;${i ? `border-top:1px solid ${p.linha};` : ''}"><span style="width:26px;height:26px;border-radius:8px;flex:none;background:${p.e ? '#1E3A6E' : '#E3ECFD'};display:flex;align-items:center;justify-content:center">${ic(x[0], r27Azul(p), 15, 2)}</span><span style="flex:1;min-width:0;font-size:${cel ? 12.5 : 13}px;line-height:1.35;color:${p.texto};padding-top:3px">${x[1]}</span></div>`).join('')}</div>`;
+const R29_DIR = { local: { ini: 'AN', nome: 'Pr. Abel Nogueira', papel: 'Dirigente · Vila Nova' }, area: { ini: 'DT', nome: 'Pr. Davi Teixeira', papel: 'Pastor da Área 2' }, geral: LIDER };
+
+/* ================= RODADA 31 (24/11/2026): Membros › a saída e a volta, com as respostas dele à 29 ================= */
+// Respostas de 24/11: o destino é só a cidade e o estado, nunca o nome da igreja (em branco, Parauapebas - PA); a carta é
+// individual e traz o histórico (a chegada e a saída, os batismos, as consagrações e os cargos, com as datas), sem assinatura
+// (o QR, o protocolo e os nomes impressos bastam); os filhos menores ganham carta própria; o congregado sai "em Paz";
+// "Observação" é só para quem está sem comunhão ou em disciplina, com o tempo e sem o motivo; o QR confere pela impressão
+// digital guardada e pelo protocolo e, depois do apagamento, não mostra mais os dados. Nomes e números de mentira.
+
+/* ---------------- 1. A CARTA COM O HISTÓRICO (PDF, A4) ---------------- */
+// os fatos em duas colunas, com o valor quebrando a linha (nada cortado com reticências: o histórico aparece inteiro)
+const r31Fatos = (p, L, cel) => `<div style="display:flex;flex-direction:column">${L.map((x, i) => `<div style="display:grid;grid-template-columns:${cel ? 96 : 124}px minmax(0,1fr);gap:10px;padding:${cel ? 5 : 6}px 0;${i ? `border-top:1px solid ${p.linha};` : ''}"><span style="font-size:12.5px;color:${p.suave};line-height:1.4">${x[0]}</span><span style="font-size:13px;font-weight:600;color:${p.titulo};line-height:1.4;min-width:0">${Array.isArray(x[1]) ? x[1].map(v => `<div>${v}</div>`).join('') : x[1]}</span></div>`).join('')}</div>`;
+CORES_MOD.estrutura = p => ({ menu: '#0E4D2C', ativo: '#16663F', cor: '#15803D', cab: 'rgba(255,255,255,.12)', sub: '#BBF0CD' });
+const R32_VERDE = '#15803D';
+const R32_ESC = { local: 'Congregação Vila Nova · nº 7', area: 'Área 2 · 12 congregações', geral: 'Secretaria Geral · 45 congregações' };
+const R32_USU = { local: R29_DIR.local, area: R29_DIR.area, geral: LIDER, sec: R27_SEC.local, pres: { ini: 'SA', nome: 'Pr. Samuel Araújo', papel: 'Presidente' } };
+function r32EsCel(p, titulo, conteudo) {
+  const marca = '<div style="flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:14px">';
+  const h = cascaCel(p, { titulo, corBarra: '#16663F', conteudo }), i = h.indexOf(marca);
+  return i < 0 ? h : h.slice(0, i) + r12Abas(p, R12_ITENS.lider, 'Trabalho', 'pilulas') + '<div style="flex:1;min-height:0;overflow:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:10px">' + h.slice(i + marca.length);
+}
+// peças pequenas: o ícone verde de cada linha, o cartão compacto, a etiqueta do mandato e o filtro "só o que eu preciso resolver"
+const r32Ic = (p, nome, tom) => `<span style="width:32px;height:32px;border-radius:9px;flex:none;background:${tom === 'verm' ? '#FDE4E4' : tom === 'ouro' ? '#FFF4D1' : '#DCFCE7'};display:flex;align-items:center;justify-content:center">${ic(nome, tom === 'verm' ? '#B91C1C' : tom === 'ouro' ? '#8A5A00' : R32_VERDE, 17, 2)}</span>`;
+const r32Car = (p, tit, dir, corpo, cel) => r27Cartao(p, tit, dir, corpo, cel ? 'padding:8px 12px;gap:2px' : 'gap:2px');
+const r32Av = (p, ini, t) => r28Av(p, ini, 'Crianças', t);
+// quem está vendo, além dos da 32 e da 33 (nomes de mentira)
+const R34_USU = {
+  sede: { ini: 'RM', nome: 'Raquel Moura', papel: 'Secretaria · Sede' },
+  pres: { ini: 'SA', nome: 'Pr. Samuel Araújo', papel: 'Presidente' },
+  secg: { ini: 'JF', nome: 'Pr. Jonas Ferraz', papel: 'Secretário Geral' },
+  debora: { ini: 'DL', nome: 'Débora Lima', papel: '1ª secretária · Vila Nova' }
+};
+const R34_ESC = { sede: 'Congregação Sede · nº 1', pres: 'Presidente · igreja toda', secg: 'Secretário Geral · igreja toda' };
+// quem está vendo, além dos da 32 à 34 (nomes de mentira)
+const R35_USU = {
+  marcos: { ini: 'MP', nome: 'Ev. Marcos Pinto', papel: 'Dirigente · Cidade Jardim' },
+  area5: { ini: 'NB', nome: 'Pr. Natan Barros', papel: 'Pastor da Área 5' },
+  marcosV: { ini: 'MV', nome: 'Marcos Vieira', papel: 'Membro · Vila Nova' },
+  membro: { ini: 'CS', nome: 'Célia Santos', papel: 'Membro · Monte Sião' }
+};
+const R35_ESC = { marcos: 'Congregação Cidade Jardim · nº 9', area5: 'Área 5 · 6 congregações' };
+// o menu da 35: o da 34, com os acessos dos cargos na Diretoria e, em "Só a Geral", os perfis de acesso
+function r35Grupos(k, ativo) {
+  const G = [['Painel', [['grafico', 'Painel da estrutura']]], ['Igrejas', [['igreja', k === 'area' || k === 'area5' ? 'Ficha da área' : 'Ficha da congregação'], ['relogio', 'Cultos e pontos'], ['mapa', 'Mapa']]], ['Diretoria', [['maleta', 'Diretoria e cargos'], ['chave', 'Acessos dos cargos'], ['doc', 'Termos de posse']]]];
+  if (k === 'pres' || k === 'secg') G[2][1].push(['doc', 'Termos para assinar']);
+  if (k === 'geral' || k === 'pres' || k === 'secg') G.push(['Só a Geral', [['calendario', 'Agenda padrão'], ['doc', 'Modelos do termo'], ['escudo', 'Perfis de acesso'], ['casas', 'Bairros da cidade'], ['igreja', 'Áreas e números']]]);
+  return G.map(g => { const tem = g[1].some(f => f[1] === ativo); return [g[0], g[1].map(f => (f[1] === ativo ? f.concat([1]) : f)), tem]; });
+}
+const r35Es = (p, k, ativo, conteudo, trilha, usu) => r16bAperta(casca(p, { lateralHtml: menuCor(p, 'estrutura', { titulo: 'Estrutura', escopo: R35_ESC[k] || R34_ESC[k] || R32_ESC[k], grupos: r35Grupos(k, ativo), usuario: usu || R35_USU[k] || R34_USU[k] || R32_USU[k] }), trilha: ['Estrutura'].concat(trilha || [ativo]), faixa: R32_VERDE, conteudo }));
+const r35Num = (p, t, ouro) => `<span style="min-width:46px;height:28px;padding:0 6px;border-radius:8px;flex:none;box-sizing:border-box;background:${ouro ? '#FFF4D1' : '#DCFCE7'};color:${ouro ? '#8A5A00' : R32_VERDE};font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center">${t}</span>`;
+// quem está vendo, além dos da 32 à 35 (nomes de mentira). A Secretaria Geral aqui é a Ester, para o João da Silva ser só
+// o exemplo dos dois cargos.
+const R36_USU = {
+  ger: { ini: 'EM', nome: 'Ester Moraes', papel: 'Secretaria Geral' },
+  joao: { ini: 'JS', nome: 'Pr. João da Silva', papel: 'Pastor da Área 4 · Tesoureiro de Liberdade' },
+  lucas: { ini: 'LF', nome: 'Lucas Ferreira', papel: 'Líder da EBD · Vila Nova' },
+  marcos: { ini: 'MV', nome: 'Marcos Vieira', papel: 'Membro · Vila Nova' }
+};
+// a tela da Estrutura com quem está vendo (a Geral passa a Ester)
+const r36Es = (p, k, ativo, conteudo, trilha) => r35Es(p, k, ativo, conteudo, trilha, k === 'geral' ? R36_USU.ger : undefined);
+/* ===== peças das rodadas 20 a 35 que a 37 usa (trazidas pelo importador do montar-r37) ===== */
+const R27_MB_ESC = { geral: 'Secretaria Geral · Igreja toda', local: 'Congregação Vila Nova', area: 'Área 2 · 12 congregações' };
+function r29MbGrupos(k, ativo) {
+  const G = [['Painéis', [['grafico', 'Painel executivo']]], ['Membros', [['pessoas', 'Pessoas'], ['filtro', 'Listas'], ['doc', 'Fila de cadastros'], ['mais', 'Cadastrar']]], ['Movimentações', [['seta', 'Transferências'], ['saida', 'Saídas'], ['relogio', 'Abandono'], ['maleta', 'Cargos vagos']]], ['Cuidados com o cadastro', [['pessoas', 'Fichas repetidas'], ['lapis', 'Sugestões de alteração'], ['cartao', 'Carteirinhas']]]];
+  return G.map(g => { const tem = g[1].some(f => f[1] === ativo); return [g[0], g[1].map(f => (f[1] === ativo ? f.concat([1]) : f)), tem]; });
+}
+const r29Mb = (p, k, ativo, conteudo, trilha, usu) => r16bAperta(casca(p, { lateralHtml: menuCor(p, 'pessoas', { titulo: 'Membros', escopo: R27_MB_ESC[k], grupos: r29MbGrupos(k, ativo), usuario: usu || R27_SEC[k] }), trilha: ['Membros'].concat(trilha || [ativo]), faixa: mc(p, 'pessoas').cor, conteudo }));
+function r27MbCel(p, titulo, conteudo) {
+  const marca = '<div style="flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:14px">';
+  const h = cascaCel(p, { titulo, corBarra: p.e ? '#14306B' : '#1D4ED8', conteudo }), i = h.indexOf(marca);
+  return i < 0 ? h : h.slice(0, i) + r12Abas(p, R12_ITENS.lider, 'Trabalho', 'pilulas') + '<div style="flex:1;min-height:0;overflow:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:10px">' + h.slice(i + marca.length);
+}
+function r18ComMenu(fn) {
+  const G = FIN13.tarefa.find(x => x[0] === 'Pessoas e repasses');
+  const guarda = [G[1].slice(), VE13.local.slice(), VE13.area.slice()];
+  if (!G[1].includes('Despesas congregacionais')) G[1].splice(G[1].indexOf('Repasses') + 1, 0, 'Despesas congregacionais');
+  [VE13.local, VE13.area].forEach(v => { if (!v.includes('Despesas congregacionais')) v.push('Despesas congregacionais'); });
+  try { return fn(); } finally {
+    G[1].splice(0, G[1].length, ...guarda[0]);
+    VE13.local.splice(0, VE13.local.length, ...guarda[1]);
+    VE13.area.splice(0, VE13.area.length, ...guarda[2]);
+  }
+}
+function r20ComMenu(fn) {
+  const G = FIN13.tarefa.find(x => x[0] === 'Pessoas e repasses'), R = FIN13.tarefa.find(x => x[0] === 'Relatórios');
+  const guarda = [G[1].slice(), R[1].slice(), VE13.local.slice(), VE13.area.slice()];
+  if (!G[1].includes('Caixa único')) G[1].splice(G[1].indexOf('Repasses'), 0, 'Caixa único');
+  if (!R[1].includes('Para o contador')) R[1].push('Para o contador');
+  [VE13.local, VE13.area].forEach(v => { if (!v.includes('Para o contador')) v.push('Para o contador'); });
+  try { return r18ComMenu(fn); } finally {
+    G[1].splice(0, G[1].length, ...guarda[0]);
+    R[1].splice(0, R[1].length, ...guarda[1]);
+    VE13.local.splice(0, VE13.local.length, ...guarda[2]);
+    VE13.area.splice(0, VE13.area.length, ...guarda[3]);
+  }
+}
+const m8Nivel = (p, t = 'Igreja toda') => `<span style="height:40px;padding:0 12px;border-radius:10px;border:1px solid ${p.campoBorda};background:${p.campo};display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:${p.titulo};white-space:nowrap;flex:none">${ic('mapa', p.icone, 17, 2)}${t}${ic('setaBaixo', p.suave, 15, 2.2)}</span>`;
+const r17Sede = (h, k, p) => { h = h.split('>Sede</span>').join('>Congregação Sede</span>'); if (k !== 'geral') return h; h = h.split('Tesouraria Geral · Igreja toda').join('Sede administrativa · Tesouraria Geral').split('Igreja toda · 45 congregações').join('Sede administrativa · as 45 congregações').split('Sede (Tesouraria Geral)').join('Congregação Sede'); return p ? h.split(m8Nivel(p, 'Igreja toda')).join(m8Nivel(p, 'Sede administrativa')) : h; };
+function r13Grupos(estilo, k, ativo) {
+  const ve = VE13[k];
+  return FIN13[estilo].map(g => [g[0], g[1].filter(x => !ve || ve.includes(x)), g[1].includes(ativo)]).filter(g => g[1].length)
+    .map(g => [g[0], g[1].map(x => [ICO13[x] || 'pasta', x].concat(x === ativo ? [1] : [])), g[2] || g === undefined]);
+}
+const r13Casca = (p, k, ativo, conteudo, grupos) => { const N = NIV13[k] || NIV13.geral; return casca(p, { lateralHtml: menuCor(p, 'financas', { titulo: 'Finanças', escopo: N.escopo, grupos: grupos || r13Grupos('tarefa', k, ativo), usuario: N.usuario }), trilha: ['Finanças', ativo], faixa: mc(p, 'financas').cor, conteudo }); };
+function r15Grupos(k, ativo) {
+  const g = r13Grupos('tarefa', k, ativo);
+  if (g.some(x => x[1].some(f => f[1] === ativo))) return g;
+  const dono = FIN13.tarefa.find(x => x[1].includes(ativo));
+  if (!dono) return g;
+  const item = [ICO13[ativo] || 'pasta', ativo, 1];
+  const ex = g.find(x => x[0] === dono[0]);
+  if (ex) { ex[1] = ex[1].concat([item]); ex[2] = true; return g; }
+  const ordem = FIN13.tarefa.map(x => x[0]);
+  return g.concat([[dono[0], [item], true]]).sort((a, b) => ordem.indexOf(a[0]) - ordem.indexOf(b[0]));
+}
+const r15Casca = (p, k, ativo, conteudo) => r13Casca(p, k, ativo, conteudo, r15Grupos(k, ativo));
+const r17Casca = (p, k, ativo, conteudo) => r17Sede(r16bAperta(r15Casca(p, k, ativo, conteudo)), k, p);
+const r20Casca = (p, k, ativo, conteudo) => { const h = r20ComMenu(() => r17Casca(p, k, ativo, conteudo)); return k === 'geral' ? h.split('>Secretaria Geral</span>').join('>Tesoureiro Geral</span>') : h; };
+const r13Cel = (p, k, titulo, conteudo) => { const h = cascaCel(p, { titulo, corBarra: p.e ? '#0F3D3A' : '#0F766E', conteudo }); const marca = '<div style="flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:14px">'; const i = h.indexOf(marca); return i < 0 ? h : h.slice(0, i) + r12Abas(p, R12_ITENS.lider, 'Trabalho', 'pilulas') + h.slice(i); };
+const r16aCel = (p, k, titulo, conteudo) => r13Cel(p, k, titulo, conteudo.replace(/(<strong style="font-size:15px;color:[^"]*;flex:1">[^<]*<\/strong>)<span style="font-size:12px;color:[^"]*">[^<]*<\/span>/g, '$1')).replace('padding:16px;display:flex;flex-direction:column;gap:14px', 'padding:12px 14px;display:flex;flex-direction:column;gap:10px');
+const r17Cel = (p, k, titulo, conteudo) => r17Sede(r16aCel(p, k, titulo, conteudo), k, p);
+const r20Cel = (p, k, titulo, conteudo) => r17Cel(p, k, titulo, conteudo);
+const r18R = n => `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const r16aNum = (p, itens, cols) => `<div style="display:grid;grid-template-columns:repeat(${cols || itens.length},1fr);gap:10px">${itens.map(x => `<div style="background:${p.sup};border:1px solid ${p.borda};border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:1px"><span style="font-size:12px;color:${p.suave}">${x[1]}</span><strong style="font-size:18px;font-weight:800;color:${x[3] || p.titulo};font-variant-numeric:tabular-nums">${x[0]}</strong>${x[2] ? `<span style="font-size:11.5px;color:${p.suave}">${x[2]}</span>` : ''}</div>`).join('')}</div>`;
+const m8Verde = p => (p.e ? '#86EFAC' : '#166534');
+const r27Bola = (p, n, est, t = 26) => `<span style="width:${t}px;height:${t}px;border-radius:${t / 2}px;flex:none;display:flex;align-items:center;justify-content:center;font-size:${t > 24 ? 13 : 12}px;font-weight:800;${est === 'ok' ? `background:${m8Verde(p)};color:${p.e ? '#0B1F3A' : '#FFFFFF'};` : est === 'agora' ? 'background:#FFB800;color:#0A2342;' : `border:1.5px solid ${p.campoBorda};color:${p.suave};`}">${n}</span>`;
+function r27Caminho(p, passos, o = {}) {
+  if (o.cel) {
+    const at = Math.max(0, passos.findIndex(x => x[2] === 'agora')), a = passos[at];
+    return `<div style="display:flex;flex-direction:column;gap:6px;flex:none"><div style="display:flex;align-items:center;gap:4px">${passos.map((x, i) => `${i ? `<span style="flex:1;height:2px;background:${x[2] === 'depois' ? p.borda : m8Verde(p)}"></span>` : ''}${r27Bola(p, i + 1, x[2], 22)}`).join('')}</div><div style="font-size:12.5px;color:${p.texto};line-height:1.35"><strong style="color:${p.titulo}">Passo ${at + 1} de ${passos.length}:</strong> ${a[0]} · ${a[1]}</div></div>`;
+  }
+  return `<div style="display:flex;align-items:stretch;gap:6px;flex:none">${passos.map((x, i) => `<div style="flex:1;min-width:0;display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:12px;background:${x[2] === 'agora' ? (p.e ? '#3A2E0B' : '#FFF4D1') : p.sup};border:1px solid ${x[2] === 'agora' ? '#FFB800' : p.borda}">${r27Bola(p, i + 1, x[2], 22)}<div style="min-width:0;line-height:1.2"><div style="font-size:12.5px;font-weight:700;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x[0]}</div><div style="font-size:11.5px;color:${p.suave}">${x[1]}</div></div></div>`).join('')}</div>`;
+}
+const r20Num = (v, cor, t = 13.5) => `<span style="font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;font-size:${t}px;${cor ? `color:${cor};` : ''}">${v}</span>`;
+const r18F = p => mc(p, 'financas').cor;
+const tile = (p, k, n, t = 42, r = 12) => { const m = mc(p, k); return `<div style="width:${t}px;height:${t}px;border-radius:${r}px;background:${m.fundo};display:flex;align-items:center;justify-content:center;flex:none">${ic(n, m.cor, Math.round(t * 0.52), 1.9)}</div>`; };
+const r18Claro = p => (p.e ? '#0F3D3A' : '#DDF3EF');
+const r18Troca = (p, k, o = {}) => {
+  const nome = o.nome || 'Vila Nova', F = r18F(p), cel = o.cel;
+  if (k === 'local') return `<span style="height:44px;padding:0 14px 0 11px;border-radius:11px;border:1px solid ${p.borda};display:flex;align-items:center;gap:9px;${cel ? '' : 'flex:none;'}">${ic('cadeado', p.suave, 16, 2)}<span style="display:flex;flex-direction:column;line-height:1.2"><span style="font-size:11.5px;color:${p.suave}">A sua congregação</span><strong style="font-size:14px;color:${p.titulo}">${nome}</strong></span></span>`;
+  return `<span style="height:44px;padding:0 6px 0 7px;border-radius:11px;border:1px solid ${p.campoBorda};background:${p.campo};display:flex;align-items:center;gap:9px;${cel ? '' : 'flex:none;'}">${tile(p, 'financas', 'igreja', 30, 8)}<span style="display:flex;flex-direction:column;line-height:1.2;min-width:0"><span style="font-size:11.5px;color:${p.suave};white-space:nowrap">${o.rot || (k === 'area' ? 'Congregação da Área 2' : 'Congregação')}</span><strong style="font-size:14px;color:${p.titulo};white-space:nowrap">${nome}</strong></span><span style="margin-left:${cel ? 'auto' : '4px'};height:32px;padding:0 10px;border-radius:8px;background:${r18Claro(p)};color:${F};display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;flex:none">Trocar${ic('setaBaixo', F, 14, 2.4)}</span></span>`;
+};
+const R35_AREAS = [['1', 'Área 1 · Distrito Sede', 'Pr. Elias Cunha', 1], ['2', 'Área 2', 'Pr. Davi Teixeira', 12], ['3', 'Área 3', 'Pr. Josias Rocha', 6], ['4', 'Área 4', 'Pr. Daniel Freitas', 5], ['5', 'Área 5', 'Pr. Natan Barros', 6], ['6', 'Área 6', 'Pr. Levi Santana', 5], ['7', 'Área 7', 'Pr. Otoniel Dias', 4], ['8', 'Área 8', 'Pr. Gideão Ramos', 3], ['9', 'Área 9', 'Pr. Calebe Souto', 3]];
+const R35_A2 = [['7', 'Vila Nova', 'Pr. Abel Nogueira'], ['9', 'Cidade Jardim', 'Ev. Marcos Pinto'], ['12', 'Monte Sião', 'sem dirigente'], ['15', 'Bela Vista', 'Pb. Sérgio Alves'], ['18', 'Jardim Ipê', 'Ev. Hélio Martins'], ['21', 'Nova Esperança', 'Pb. Gilmar Sousa'], ['24', 'Primavera', 'Pr. Josué Lima'], ['27', 'Betel', 'Pb. Adão Ferreira'], ['30', 'Recanto', 'Ev. Caio Barbosa'], ['33', 'Novo Brasil', 'Pb. Hugo Lemos'], ['38', 'Esplanada', 'Ev. Davi Rocha'], ['42', 'Altamira', 'Pb. Saulo Teles']];
+/* ================= RODADA 37: AS TELAS QUE NUNCA TIVERAM DESENHO, ANTES DE CONSTRUIR (08/12/2026) ================= */
+// Decisão do Presidente de 08/12/2026 (docs/gestao/MUDANCAS.md): as telas sem desenho aprovado passam por uma rodada antes
+// de construir. A 36 foi a última de telas novas; a 37 é só destas: juntar fichas (#109), o endereço e o contato da
+// congregação com o ponto da congregação (#87, F2), a página do link de criar a senha (#120), o "+ Modelo novo" do termo (#87, F4)
+// e, no Financeiro, o relatório do mês fechado e "Minhas contribuições" (incremento 11). As já construídas são ajustadas ao
+// que ele aprovar. Desde 03/12/2026 ninguém entra nem assina com PIN: é a senha própria (#120), e os botões dizem "com a
+// minha senha". As cascas do Membros (r29Mb, r27MbCel) e do Financeiro (r20Casca, r20Cel) vêm das páginas antigas pelo
+// importador do montar-r37; aqui só o que é novo, com r37/R37.
+// a tela de uma rodada 37: [id, nome, parte, decidido, desc, fn, perfis, explica]; mod3 = tela da Estrutura (vale a lista de palavras do Módulo 3)
+const r37T = (id, nome, parte, decidido, desc, fn, perfis, explica, o = {}) => ({ id, nome, parte, w: 1280, h: 800, disp: true, perfis, perfisRot: o.rot || 'Quem está vendo e em que passo', decidido: `${o.pergunta || ''}${decidido} ${R22_REGRA}`, opcoes: [['Versão única', desc, fn]], explica, mod3: !!o.mod3 });
+// a pergunta de regra que ainda não está decidida, no alto da tela (fora do desenho), com a recomendação
+const r37Pergunta = (itens) => `<div style="margin:8px 0 10px;padding:10px 14px;border-radius:12px;background:#FFF4D1;border:1.5px solid #FFB800;color:#1B2430;font-weight:400"><strong style="color:#0A2342">${itens.length > 1 ? `${itens.length} perguntas para você` : 'Uma pergunta para você'}, antes de construir (regra de dinheiro que ainda não está decidida; não desenhei por suposição):</strong><ol style="margin:6px 0 0 18px;padding:0">${itens.map(x => `<li style="margin:3px 0"><strong>${x[0]}</strong> <em>Minha recomendação: ${x[1]}</em></li>`).join('')}</ol></div>`;
+// as abas no alto de uma tela (notebook): [rótulo, número]; a cor da faixa é a do módulo
+const r37Abas = (p, itens, ativo, cor) => `<div style="display:flex;gap:2px;border-bottom:1px solid ${p.borda};flex:none">${itens.map(x => { const on = x[0] === ativo; return `<span style="height:38px;padding:0 14px;display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:14px;font-weight:${on ? 700 : 500};color:${on ? p.titulo : p.suave};${on ? `box-shadow:inset 0 -3px 0 ${cor};` : ''}">${x[0]}${x[1] !== undefined && x[1] !== '' ? `<span style="min-width:20px;height:20px;padding:0 6px;border-radius:10px;box-sizing:border-box;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;${on ? 'background:#FFB800;color:#0A2342;' : `background:${p.fundo};color:${p.suave};border:1px solid ${p.borda};`}">${x[1]}</span>` : ''}</span>`; }).join('')}</div>`;
+// as abas no celular: pílulas que cabem na largura
+const r37Pils = (p, itens, ativo) => `<div style="display:flex;gap:6px;flex:none">${itens.map(x => { const on = x[0] === ativo; return `<span style="flex:${x[2] || 1};min-width:0;height:32px;border-radius:16px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;font-weight:700;white-space:nowrap;${on ? 'background:#0A2342;color:#FFFFFF;' : `border:1px solid ${p.borda};color:${p.texto};background:${p.sup};`}">${x[0]}${x[1] !== undefined && x[1] !== '' ? `<span style="font-size:11px;font-weight:800;${on ? 'color:#FFB800' : `color:${p.suave}`}">${x[1]}</span>` : ''}</span>`; }).join('')}</div>`;
+// um campo com estado: o valor, o foco (borda ouro), o erro (borda vermelha e a mensagem embaixo), o vazio
+function r37Campo(p, rot, val, o = {}) {
+  const borda = o.erro ? `1.5px solid ${m8Verm(p)}` : o.foco ? '2px solid #FFB800' : o.auto ? `1px dashed ${p.campoBorda}` : `1px solid ${p.campoBorda}`;
+  const cx = `<span style="min-height:${o.alto || 38}px;border:${borda};border-radius:9px;box-sizing:border-box;background:${o.auto ? 'transparent' : p.campo};display:flex;align-items:${o.alto ? 'flex-start' : 'center'};gap:8px;padding:${o.alto ? '8px 11px' : '0 11px'};font-size:13.5px;line-height:1.4;color:${o.vazio ? p.suave : p.texto};min-width:0">${o.icone ? ic(o.icone, p.suave, 16, 2) : ''}<span style="flex:1;min-width:0;${o.alto ? '' : 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'}">${val}</span>${o.dir || ''}</span>`;
+  const rotulo = rot ? `<span style="font-size:12.5px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${rot}${o.obrig ? `<span style="color:${m8Verm(p)}">*</span>` : ''}${o.nota ? `<span style="font-weight:400;color:${p.suave}"> · ${o.nota}</span>` : ''}</span>` : '';
+  const baixo = o.erro ? `<span style="display:flex;align-items:center;gap:5px;font-size:12px;color:${m8Verm(p)}">${ic('alerta', m8Verm(p), 13, 2.2)}${o.erro}</span>` : o.dica ? `<span style="font-size:11.5px;color:${p.suave};line-height:1.35">${o.dica}</span>` : '';
+  return `<div style="display:flex;flex-direction:column;gap:4px;min-width:0">${rotulo}${cx}${baixo}</div>`;
+}
+// o avatar azul do Membros (as iniciais)
+const r37Av = (p, ini, t = 32) => `<span style="width:${t}px;height:${t}px;border-radius:${t / 2}px;flex:none;background:${p.e ? '#13294A' : '#E3ECFD'};color:${p.e ? '#93C5FD' : '#1D4ED8'};display:flex;align-items:center;justify-content:center;font-size:${t > 30 ? 12 : 11}px;font-weight:800">${ini}</span>`;
+// o botão vermelho de linha (desfazer, encerrar)
+const r37Verm = (p, t, ico, alt = 40) => `<span style="height:${alt}px;padding:0 14px;border-radius:10px;border:1.5px solid ${m8Verm(p)};color:${m8Verm(p)};display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;white-space:nowrap">${ico ? ic(ico, m8Verm(p), 17, 2.2) : ''}${t}</span>`;
+// uma caixa de texto simples com borda (um bloco de texto que se lê)
+const r37Caixa = (p, html, o = {}) => `<div style="font-size:${o.fs || 13}px;line-height:1.5;color:${p.texto};background:${o.fundo || p.fundo};border:1px solid ${p.borda};border-radius:10px;padding:${o.pad || '9px 12px'}">${html}</div>`;
+
+/* ---------------- 1. FICHAS REPETIDAS: PARECEM A MESMA PESSOA, OS NÚMEROS A CONFERIR, AS JUNÇÕES FEITAS E MARCAR (#109) ---------------- */
+// A tela 11 aprovada ("Fichas repetidas": as duplas que parecem a mesma pessoa, com "Comparar") ganha o que só existia no
+// servidor e foi construído numa página comprida no ramo v10-juntar-fichas (04/12): os números a conferir da importação, as
+// junções feitas (desfazer: só a Secretaria Geral, em até 30 dias, se ninguém mexeu na ficha depois, com o motivo) e marcar
+// duas fichas como repetidas. Aqui, em 4 abas, cada uma numa tela. As regras do construído: fica a matrícula mais antiga; o
+// número que sobra vai para o próximo cadastro; fichas de áreas diferentes, só a Secretaria Geral junta; a importação abre um
+// "número a conferir" em cada pessoa que ganhou número novo, e a carteirinha de papel fica parada até alguém conferir; ninguém
+// confere a própria ficha; a credencial cancelada na junção continua cancelada. Hoje é 01/02/2027 (a importação foi em 30/12).
+const R37_REP_HOJE = '01/02/2027';
+const R37_AZUL = '#1D4ED8';
+// as duplas: [a, b, motivo, quem junta: '' (quem vê) | 'area' | 'geral', níveis que veem]
+const R37_DUPLAS = [
+  [['AM', 'Ana Beatriz Moreira', '972101 · Vila Nova · 14/03/1990'], ['AM', 'ANA BEATRIZ MOREIRA', '972102 · Vila Nova · 14/03/1990'], 'mesmo nome e mesma data de nascimento', '', 'local area geral'],
+  [['JR', 'Joana Ribeiro Lima', '972140 · Vila Nova · 12/05/1984'], ['JL', 'Joanna R. Lima', '972188 · Vila Nova · 21/05/1984'], 'marcada por Débora Lima em 28/01', '', 'local area geral'],
+  [['JP', 'José Carlos Pinheiro', '972230 · Cidade Jardim · 02/08/1975'], ['JP', 'José Carlos Pinheiro', '972511 · Bela Vista · 02/08/1975'], 'mesmo nome e nascimento · duas congregações da Área 2', 'area', 'area geral'],
+  [['RC', 'Raimundo Nonato Costa', '973045 · Monte Sião (Área 2) · 30/11/1962'], ['RC', 'Raimundo Nonato Costa', '978812 · Primavera (Área 5) · 30/11/1962'], 'mesmo nome e nascimento · áreas diferentes', 'geral', 'area geral'],
+  [['FS', 'Francisca das Chagas Sousa', '976320 · Betel (Área 2) · 04/10/1958'], ['FS', 'Francisca C. Sousa', '979001 · Esperança (Área 11) · 04/10/1958'], 'mesmo nascimento, nome parecido · áreas diferentes', 'geral', 'geral']
+];
+const r37DupPes = (p, x, cel) => `<span style="display:flex;align-items:center;gap:9px;min-width:0;${cel ? '' : 'flex:1;'}">${r37Av(p, x[0], cel ? 28 : 32)}<span style="min-width:0;line-height:1.25"><span style="display:block;font-size:13.5px;font-weight:700;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x[1]}</span><span style="display:block;font-size:11.5px;color:${p.suave};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums">${x[2]}</span></span></span>`;
+// a ação de cada dupla, pelo nível de quem vê
+function r37DupAcao(p, d, k) {
+  if (d[3] === 'geral' && k !== 'geral') return r18Etiq(p, 'vai para a Secretaria Geral', 'roxo');
+  return m8Ouro(p, 'Comparar', '', 38);
+}
+function r37DupLinha(p, d, k, i, cel) {
+  if (cel) return `<div style="display:flex;flex-direction:column;gap:6px;padding:9px 0;${i ? `border-top:1px solid ${p.linha};` : ''}">${r37DupPes(p, d[0], 1)}${r37DupPes(p, d[1], 1)}<div style="display:flex;align-items:center;gap:8px"><span style="flex:1;min-width:0;font-size:11.5px;color:${p.suave};line-height:1.3">${d[2]}</span>${r37DupAcao(p, d, k).replace('height:38px', 'height:34px')}</div></div>`;
+  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 210px 196px;gap:12px;align-items:center;min-height:58px;padding:0 16px;${i ? `border-top:1px solid ${p.linha};` : ''}">${r37DupPes(p, d[0])}${r37DupPes(p, d[1])}<span style="font-size:12px;color:${p.suave};line-height:1.35">${d[2]}</span><span style="display:flex;justify-content:flex-end">${r37DupAcao(p, d, k)}</span></div>`;
+}
+// a linha de três andares: o nome, a matrícula e a congregação, e a nota que pode quebrar em duas linhas
+const r37Linha3 = (p, av, tit, sub, nota, dir, o = {}) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;${o.i ? `border-top:1px solid ${p.linha};` : ''}${o.sel ? `background:${p.e ? '#3A2E0B' : '#FFF8E1'};box-shadow:inset 3px 0 0 #FFB800;margin:0 -14px;padding:8px 14px;` : ''}">${av}<div style="flex:1;min-width:0;line-height:1.3"><div style="font-size:13.5px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tit}</div><div style="font-size:11.5px;color:${p.suave};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div>${nota ? `<div style="font-size:12px;color:${p.texto};margin-top:1px">${nota}</div>` : ''}</div>${dir ? `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none">${dir}</div>` : ''}</div>`;
+const r37Lista = (p, linhas, pe) => `<div style="background:${p.sup};border:1px solid ${p.borda};border-radius:14px;overflow:hidden;flex:none">${linhas}${pe ? `<div style="display:flex;align-items:center;min-height:36px;padding:0 16px;border-top:1px solid ${p.linha};font-size:12.5px;color:${p.suave}">${pe}</div>` : ''}</div>`;
+// os números das abas, por nível
+const R37_REP_N = { geral: [42, 186, 31], area: [9, 23, 6], local: [2, 3, 4] };
+const r37RepAbas = (k, ativo) => { const n = R37_REP_N[k]; return [['Parecem a mesma pessoa', n[0]], ['Números a conferir', n[1]], ['Junções feitas', n[2]], ['Marcar duas fichas', '']]; };
+const r37RepPils = (p, k, ativo) => { const n = R37_REP_N[k]; return r37Pils(p, [['Parecidas', n[0], 1.15], ['Números', n[1], 1.1], ['Junções', n[2], 1], ['Marcar', '', 0.85]], ativo); };
+const R37_REP_SUB = { geral: 'Secretaria Geral · a igreja toda', area: 'Área 2 · 12 congregações', local: 'Congregação Vila Nova' };
+// a tela do Membros com as abas
+function r37RepTela(p, k, aba, conteudo, cel, celConteudo, usu) {
+  const abaCel = { 'Parecem a mesma pessoa': 'Parecidas', 'Números a conferir': 'Números', 'Junções feitas': 'Junções', 'Marcar duas fichas': 'Marcar' }[aba];
+  if (cel) return r27MbCel(p, 'Fichas repetidas', `${r37RepPils(p, k, abaCel)}${celConteudo}`);
+  const tit = r18Tit(p, 'Fichas repetidas', `${R37_REP_SUB[k]} · a mesma pessoa em duas fichas: junte antes da assembleia geral · ${R37_REP_HOJE}`);
+  return r29Mb(p, k, 'Fichas repetidas', `${tit}${r37Abas(p, r37RepAbas(k), aba, R37_AZUL)}${conteudo}`, ['Fichas repetidas'], usu);
+}
+const R37_REGRA_JUNTA = { geral: 'Fica sempre a matrícula mais antiga; o número que sobra vai para o próximo cadastro novo. Fichas de áreas diferentes, só a Secretaria Geral junta.', area: 'Fica sempre a matrícula mais antiga. Fichas de duas congregações da Área 2, a área junta; de áreas diferentes, vão para a Secretaria Geral.', local: 'Fica sempre a matrícula mais antiga. Aqui aparecem só as duplas de Vila Nova; as de outra congregação vão para a área.' };
+// aba 1: parecem a mesma pessoa (a tela 11 aprovada)
+function r37RepParecem(p, k, cel) {
+  const L = R37_DUPLAS.filter(d => d[4].split(' ').includes(k));
+  const pe = k === 'geral' ? '+ 37 duplas · as de áreas diferentes primeiro' : k === 'area' ? '+ 5 duplas da Área 2' : '';
+  const filtros = k === 'local' ? '' : `<div style="display:flex;gap:8px;align-items:center;flex:none">${chipFiltro(p, 'Todas', true)}${chipFiltro(p, k === 'geral' ? 'Áreas diferentes' : 'Duas congregações')}${chipFiltro(p, 'Marcadas por alguém')}</div>`;
+  if (cel) return r37RepTela(p, k, 'Parecem a mesma pessoa', '', 1, `${r37Lista(p, `<div style="padding:0 12px">${L.slice(0, k === 'local' ? 2 : 3).map((d, i) => r37DupLinha(p, d, k, i, 1)).join('')}</div>`, pe)}${r16aAviso(p, R37_REGRA_JUNTA[k].split('. ')[0] + '.')}`);
+  return r37RepTela(p, k, 'Parecem a mesma pessoa', `${filtros}${r37Lista(p, L.slice(0, 5).map((d, i) => r37DupLinha(p, d, k, i)).join(''), pe)}${r16aAviso(p, R37_REGRA_JUNTA[k])}${r20Nota(p, '“Comparar” abre a tela aprovada de juntar: só o que é diferente, campo a campo, e o que fica de cada ficha. Ali também se diz “não são a mesma pessoa”, e a dupla sai da lista.')}`);
+}
+// aba 2: os números a conferir (a importação deu número novo)
+const R37_NUMS = { local: [['PS', 'Paulo Henrique Souza', '972112 · Vila Nova', 'A matrícula 4521 veio repetida no arquivo do sistema pago: ganhou o número novo.'], ['RP', 'Raquel Antunes Prado', '972113 · Vila Nova', 'Veio sem matrícula do sistema pago: ganhou o número novo.'], ['DL', 'Débora Lima (você)', '972015 · Vila Nova', 'A matrícula 3310 veio repetida: outra pessoa da secretaria confere.', 1]],
+  area: [['GT', 'Gilberto Teles', '972488 · Bela Vista', 'Veio sem matrícula do sistema pago.'], ['MS', 'Maria do Socorro Lima', '972602 · Monte Sião', 'A matrícula 1180 veio repetida.'], ['PS', 'Paulo Henrique Souza', '972112 · Vila Nova', 'A matrícula 4521 veio repetida.']],
+  geral: [['AL', 'Antônia Lopes', '975010 · Sede', 'Veio sem matrícula do sistema pago.'], ['GT', 'Gilberto Teles', '972488 · Bela Vista', 'Veio sem matrícula do sistema pago.'], ['MS', 'Maria do Socorro Lima', '972602 · Monte Sião', 'A matrícula 1180 veio repetida.']] };
+function r37NumLinha(p, x, i, sel, cel) {
+  const acao = x[4] ? r18Etiq(p, 'outra pessoa confere', 'azul') : sel ? r18Etiq(p, 'conferindo', 'ouro') : m8Linha(p, 'Conferir', '').replace('height:40px', 'height:34px');
+  return cel ? r28Pes(p, r37Av(p, x[0], 28), x[1], x[2], acao, { i, alt: 50, sel }) : r37Linha3(p, r37Av(p, x[0], 32), x[1], `${x[2]} · ${r18Etiq(p, 'carteirinha parada', 'ouro').replace('height:24px', 'height:18px').replace('font-size:12px', 'font-size:11px')}`, x[3], acao, { i, sel });
+}
+function r37RepNumeros(p, k, cel) {
+  const L = R37_NUMS[k];
+  const conferir = r32Car(p, 'Conferindo: Paulo Henrique Souza', r18Etiq(p, '972112', 'azul'), `${r31Fatos(p, [['Número novo', '972112 · fica com ele'], ['No sistema pago', '4521, que veio duas vezes'], ['A outra 4521', 'Rosa Souza · ganhou a 972118']], cel)}${r37Campo(p, 'O que foi conferido', 'Conferi com a carteirinha antiga dele: era a 4521. A outra 4521 é da Rosa, a irmã.', { obrig: 1, foco: 1, alto: cel ? 58 : 60 })}<div style="display:flex;gap:10px;align-items:center">${r21Ouro(p, 'Número conferido', 'check', cel ? 42 : 40).replace('justify-content:center', 'justify-content:center;flex:1')}${r28Mais(p, 'Desistir')}</div>${r20Nota(p, cel ? 'Conferido, a carteirinha de papel volta a sair. Fica registrado quem conferiu.' : 'Conferido, a pendência sai da ficha e a carteirinha de papel volta a sair. Fica registrado quem conferiu e o que escreveu. Ninguém confere a própria ficha.')}`, cel);
+  if (cel) return r37RepTela(p, k, 'Números a conferir', '', 1, `${r37Lista(p, `<div style="padding:0 12px">${L.slice(0, 2).map((x, i) => r37NumLinha(p, x, i, i === 0, 1)).join('')}</div>`)}${conferir}`);
+  const aviso = r16aAviso(p, '<strong>A importação deu número novo a quem veio sem matrícula ou com matrícula repetida.</strong> Confira cada um com a ficha ou a carteirinha de papel: até conferir, a carteirinha de papel dessa pessoa não sai.', 'alerta');
+  const lista = r37Lista(p, `<div style="padding:0 14px">${L.map((x, i) => r37NumLinha(p, x, i, k === 'local' && i === 0)).join('')}</div>`, k === 'geral' ? '+ 183 · filtre pela área ou pela congregação' : k === 'area' ? '+ 20 nas congregações da Área 2' : '');
+  if (k !== 'local') {
+    const porCong = r32Car(p, k === 'geral' ? 'Onde estão os 186' : 'Onde estão os 23', '', `${r31Fatos(p, k === 'geral' ? [['Área 2', '23 · Vila Nova tem 3'], ['Área 5', '19'], ['Sede', '14'], ['As outras 8 áreas', '130']] : [['Vila Nova', '3'], ['Bela Vista', '6'], ['Monte Sião', '5'], ['As outras 9', '9']])}${r20Nota(p, 'Quem confere é a secretaria da congregação da pessoa; a área e a Geral também podem.')}`);
+    return r37RepTela(p, k, 'Números a conferir', `${aviso}${r17Dois(lista, porCong, '1.75fr 1fr')}`);
+  }
+  return r37RepTela(p, k, 'Números a conferir', `${aviso}${r17Dois(lista, conferir, '1.3fr 1fr')}`);
+}
+// aba 3: as junções feitas (desfazer: só a Secretaria Geral, em até 30 dias, se ninguém mexeu depois, com o motivo)
+const R37_JUNC = [['MC', 'Marta Silva Costa', 'a 972122 entrou na 972121 · Vila Nova', 'juntadas em 12/01 por Débora Lima · 6 registros passaram', 'pode', 'até 11/02 · faltam 10 dias'],
+  ['SA', 'Sebastião Alves', 'a 972301 entrou na 972300 · Cidade Jardim', 'juntadas em 20/01 por Elias Prado · 3 registros passaram', 'mexeu', 'mexeram na ficha em 25/01'],
+  ['LF', 'Lídia Gomes Ferreira', 'a 972132 entrou na 972131 · Vila Nova', 'juntadas em 15/01 · desfeita em 27/01 pela Secretaria Geral', 'desfeita', 'eram mãe e filha com o mesmo nome'],
+  ['AF', 'Antônio Ferreira', 'a 972410 entrou na 972400 · Bela Vista', 'juntadas em 30/12 pela importação · 9 registros passaram', 'prazo', 'passou dos 30 dias em 29/01']];
+function r37JuncDir(p, x, k, sel) {
+  if (x[4] === 'desfeita') return r18Etiq(p, 'desfeita em 27/01', 'roxo');
+  if (k !== 'geral') return r18Etiq(p, x[4] === 'pode' ? 'até 11/02' : x[4] === 'mexeu' ? 'não dá mais' : 'passou do prazo', x[4] === 'pode' ? 'azul' : 'verm');
+  if (x[4] === 'pode') return sel ? r18Etiq(p, 'desfazendo', 'ouro') : r37Verm(p, 'Desfazer', '', 34);
+  return r18Etiq(p, x[4] === 'mexeu' ? 'não dá: mexeram depois' : 'passou dos 30 dias', 'verm');
+}
+const r37JuncLinha = (p, x, k, i, sel, cel) => (cel ? r28Pes(p, r37Av(p, x[0], 28), x[1], x[2], r37JuncDir(p, x, k, sel), { i, alt: 50, sel }) : r37Linha3(p, r37Av(p, x[0], 32), x[1], x[2], `${x[3]}${x[4] !== 'desfeita' ? ` · <span style="color:${x[4] === 'pode' ? p.texto : m8Verm(p)}">${x[5]}</span>` : ` · motivo: ${x[5]}`}`, r37JuncDir(p, x, k, sel), { i, sel }));
+function r37RepJuncoes(p, k, cel) {
+  const L = k === 'local' ? R37_JUNC.filter(x => x[2].includes('Vila Nova')) : R37_JUNC;
+  const geral = k === 'geral';
+  const desf = r32Car(p, cel ? 'Desfazer: Marta Silva Costa' : 'Desfazer a junção de Marta Silva Costa', r18Etiq(p, 'até 11/02', 'azul'), `${r28Vai(p, [['pessoas', 'As duas fichas voltam como eram: a 972121 e a 972122.'], ['transferir', 'Os 6 registros que passaram voltam para a 972122.'], ['cartao', 'A credencial cancelada na junção continua cancelada.']], cel)}${r37Campo(p, 'O motivo', 'Não era a mesma pessoa: são primas com o mesmo nome. A secretaria de Vila Nova confirmou.', { obrig: 1, foco: 1, alto: cel ? 58 : 56 })}<div style="display:flex;gap:10px;align-items:center">${r37Verm(p, 'Desfazer a junção', 'voltar', cel ? 42 : 40).replace('justify-content:center', 'justify-content:center;flex:1')}${r28Mais(p, 'Desistir')}</div>`, cel);
+  const regra = r32Car(p, 'Quem desfaz uma junção', '', `<div style="font-size:12.5px;line-height:1.45;color:${p.texto}">Só a Secretaria Geral, em até 30 dias, e só se ninguém mexeu nas fichas depois. O motivo fica registrado.</div>${r20Nota(p, k === 'local' ? 'Juntou por engano? Peça à Secretaria Geral: ela desfaz em até 30 dias.' : 'A área vê as junções das congregações dela; quem desfaz é a Geral.')}`, cel);
+  if (cel) return r37RepTela(p, k, 'Junções feitas', '', 1, `${r37Lista(p, `<div style="padding:0 12px">${L.slice(0, geral ? 2 : 3).map((x, i) => r37JuncLinha(p, x, k, i, geral && i === 0, 1)).join('')}</div>`)}${geral ? desf : regra}`);
+  const lista = r37Lista(p, `<div style="padding:0 14px">${L.map((x, i) => r37JuncLinha(p, x, k, i, geral && i === 0)).join('')}</div>`, geral ? '+ 27 junções · as mais novas primeiro' : '');
+  return r37RepTela(p, k, 'Junções feitas', r17Dois(lista, geral ? desf : regra, geral ? '1.35fr 1fr' : '1.6fr 1fr'));
+}
+// aba 4: marcar duas fichas como repetidas (o nome escrito diferente ou o nascimento errado)
+function r37RepMarcar(p, k, cel) {
+  const ficha = (x) => `<div style="display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:10px;background:${p.fundo};border:1px solid ${p.borda}">${r37Av(p, x[0], 28)}<span style="flex:1;min-width:0;line-height:1.25"><span style="display:block;font-size:13px;font-weight:700;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x[1]}</span><span style="display:block;font-size:11.5px;color:${p.suave};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x[2]}</span></span>${ic('check', R37_AZUL, 16, 2.4)}</div>`;
+  const a = ['WS', 'Valdirene Souza Melo', 'Vila Nova · nascida em 03/09/1979'], b = ['VM', 'Waldirene S. Melo', 'Vila Nova · nascida em 03/09/1997'];
+  const form = r32Car(p, 'As duas fichas', '', `${r20Nota(p, 'A mesma pessoa com o nome escrito diferente ou o nascimento errado não aparece sozinha na lista: marque as duas matrículas.')}<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${r37Campo(p, 'Matrícula', '972157', { obrig: 1 })}${r37Campo(p, 'Outra matrícula', '972166', { obrig: 1, foco: 1 })}</div>${ficha(a)}${ficha(b)}${r37Campo(p, 'Por quê', 'Mesmo endereço e mesma mãe; o ano do nascimento foi trocado.', { nota: 'se quiser' })}${r21Ouro(p, 'Marcar como repetidas', 'pessoas', cel ? 42 : 40)}`, cel);
+  if (cel) return r37RepTela(p, k, 'Marcar duas fichas', '', 1, form);
+  const vai = r32Car(p, 'O que acontece', '', r28Vai(p, [['pessoas', 'A dupla entra em “Parecem a mesma pessoa”, marcada por você.'], ['alerta', 'As duas fichas ficam com o aviso até alguém juntar ou dizer que não são a mesma pessoa.'], ['igreja', k === 'local' ? 'As duas são de Vila Nova: você mesma pode juntar depois, em “Comparar”.' : 'Quem junta segue a regra de sempre: a congregação, a área ou, de áreas diferentes, a Secretaria Geral.']]));
+  return r37RepTela(p, k, 'Marcar duas fichas', r17Dois(form, r18Col(vai, r20Nota(p, 'Só se marcam fichas que você vê. Marcar não junta nada: só põe a dupla na lista.')), '1.2fr 1fr'));
+}
+function r37Repetidas(p, k, d) {
+  const cel = ehCel(d);
+  const nivel = k === 'desfazer' ? 'geral' : k;
+  // a Geral do Membros é a Ester (como na 36), para o João da Silva não aparecer em dois papéis
+  const troca = h => (nivel === 'geral' ? h.split('>João da Silva<').join('>Ester Moraes<').split('>JS<').join('>EM<') : h);
+  if (k === 'desfazer') return troca(r37RepJuncoes(p, 'geral', cel));
+  if (k === 'marcar') return r37RepMarcar(p, 'local', cel);
+  if (k === 'local') return r37RepNumeros(p, 'local', cel);
+  if (k === 'juncoes') return r37RepJuncoes(p, 'local', cel);
+  if (k === 'area') return r37RepParecem(p, 'area', cel);
+  return troca(r37RepParecem(p, 'geral', cel));
+}
+const PERFIS37_REP = [['geral', 'Secretaria Geral · parecem a mesma pessoa'], ['area', 'Secretaria da Área 2 · as da área'], ['local', 'Secretaria de Vila Nova · conferir um número'], ['desfazer', 'Secretaria Geral · desfazer uma junção'], ['juncoes', 'Secretaria de Vila Nova · as junções feitas'], ['marcar', 'Secretaria de Vila Nova · marcar duas fichas']];
+
+/* ---------------- 2. O ENDEREÇO E O CONTATO DA CONGREGAÇÃO, MUDAR O PONTO DE CULTO E O "CONGREGAÇÃO NOVA" NO CELULAR (#87, F2) ---------------- */
+// A ficha aprovada (r32-ficha) tem o cartão "Endereço e contato" com "Editar ›", que abre a aba "Endereço e site" da ficha,
+// sem desenho próprio. Construído no ramo v10-estrutura-f8 (04/12): o formulário à esquerda (o endereço, o bairro, o CEP, a
+// cidade, o estado e o telefone da secretaria) e "como o site mostra" à direita. Aqui com o que a 33 aprovou: o bairro se
+// escolhe na lista fixa da cidade (a mesma da ficha do membro) e o CEP geral da cidade (68515-000) não diz a rua; o lugar no
+// mapa se muda no Mapa aprovado. Quem muda: a congregação (o dirigente e a secretaria), a área nas congregações dela e a
+// Geral em todas; o site muda sozinho. Também sem desenho próprio: mudar um ponto de culto que já existe (o mesmo
+// formulário do ponto novo da 35, com "Guardar" e "Encerrar") e o lugar do "Congregação nova" no celular. Hoje: 01/02/2027.
+const R37_END_HOJE = '01/02/2027';
+// a tela da Estrutura: a congregação com a secretaria (Débora), a área e a Geral (a Ester, como na 36)
+const r37EsEnd = (p, k, ativo, conteudo, trilha) => (k === 'geral' ? r36Es(p, 'geral', ativo, conteudo, trilha) : r35Es(p, k, ativo, conteudo, trilha, k === 'local' ? R32_USU.sec : undefined));
+// o cabeçalho da ficha da congregação, com as abas da r32 e "Endereço e site" aberta
+const R37_CONG = { local: ['Vila Nova', '7', 'Área 2 · aberta em 14/03/1998 · dados conferidos em 14/05/2026'], area: ['Monte Sião', '12', 'Área 2 · sem dirigente · aberta em 09/09/2004'], geral: ['Vila Nova', '7', 'Área 2 · aberta em 14/03/1998 · dados conferidos em 14/05/2026'] };
+function r37FichaCab(p, k) {
+  const c = R37_CONG[k];
+  const sel = k === 'local' ? '' : `<span style="height:40px;padding:0 12px;border-radius:10px;border:1px solid ${p.campoBorda};display:flex;align-items:center;gap:8px;font-size:13.5px;color:${p.titulo};white-space:nowrap">${ic('igreja', p.icone, 16, 2)}<span style="color:${p.suave}">Vendo:</span><strong>${c[0]}</strong>${ic('setaBaixo', p.icone, 14, 2)}</span>`;
+  return `${r18Tit(p, `${c[0]} · congregação nº ${c[1]}`, c[2], `${sel}${m8Linha(p, 'Ver no site', 'globo')}`)}${r37Abas(p, [['Resumo'], ['Diretoria'], ['Cultos e pontos de culto'], ['Endereço e site'], ['Histórico']], 'Endereço e site', R32_VERDE)}`;
+}
+// os dados de cada congregação: [rua e número, bairro, CEP, cidade, UF, telefone]
+const R37_END = { local: ['Rua Sete, 410', 'Vila Nova', '68515-000', 'Parauapebas', 'PA', '(94) 99100-0707'], area: ['Rua das Palmeiras, 88', 'Monte Sião', '68515-000', 'Parauapebas', 'PA', '(94) 99230-1144'], geral: ['Rua Sete, 410', 'Vila Nova', '68515-000', 'Parauapebas', 'PA', '(94) 99100-0707'] };
+const R37_SITE_CULTOS = { local: 'Domingo, 8h30: Escola Bíblica Dominical · 18h: Culto da família · Terça, 19h30: Culto de oração · Quinta, 19h30: Culto de ensino · Sábado, 19h30: Jovens', area: 'Domingo, 8h30: Escola Bíblica Dominical · 18h: Culto da família · Quarta, 19h30: Culto de oração · Sábado, 19h30: Culto de jovens' };
+// a lista aberta da escolha do bairro (a lista fixa da cidade, como na ficha do membro da 33)
+function r37Bairros(p, cel) {
+  const L = [['Vila Nova', 1], ['Vila Nova II', 0], ['Vale do Sol', 0], ['Novo Horizonte', 0]];
+  return `<div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span style="font-size:12.5px;font-weight:600;color:${p.titulo}">Bairro<span style="color:${m8Verm(p)}">*</span><span style="font-weight:400;color:${p.suave}"> · da lista de Parauapebas</span></span><div style="border:2px solid #FFB800;border-radius:10px;background:${p.sup};overflow:hidden"><div style="display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-bottom:1px solid ${p.linha};font-size:13.5px;color:${p.texto}">${ic('busca', p.suave, 15, 2)}vila<span style="width:1.5px;height:16px;background:${p.titulo}"></span></div>${L.slice(0, cel ? 3 : 4).map((x, i) => `<div style="display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;font-size:13px;${x[1] ? `background:${p.e ? '#3A2E0B' : '#FFF8E1'};font-weight:700;color:${p.titulo};` : `color:${p.texto};`}${i ? `border-top:1px solid ${p.linha};` : ''}">${ic('casas', x[1] ? R32_VERDE : p.suave, 14, 2)}<span style="flex:1">${x[0]}</span>${x[1] ? ic('check', R32_VERDE, 14, 2.4) : ''}</div>`).join('')}<div style="padding:6px 10px;border-top:1px solid ${p.linha};font-size:12px;color:${p.link};font-weight:700">Não achei o bairro: pedir à Geral</div></div></div>`;
+}
+// o formulário do endereço e do contato
+function r37EndForm(p, k, cel, o = {}) {
+  const e = R37_END[k];
+  const bairro = o.lista ? r37Bairros(p, cel) : r37Campo(p, 'Bairro', e[1], { obrig: 1, icone: 'casas', nota: 'da lista', dir: ic('setaBaixo', p.suave, 14, 2) });
+  const cep = o.erroCep ? r37Campo(p, 'CEP', '68515-00', { erro: 'O CEP tem 8 números' }) : r37Campo(p, 'CEP', e[2], { dica: cel ? '' : 'o CEP geral da cidade: o site mostra a rua escrita' });
+  const campos = `${r37Campo(p, 'Endereço', e[0], { obrig: 1, icone: 'casa', nota: 'a rua e o número' })}<div style="display:grid;grid-template-columns:${cel ? '1fr' : '1.3fr 1fr'};gap:10px;align-items:start">${bairro}${cel ? '' : cep}</div>${cel ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${cep}${r37Campo(p, 'Telefone', e[5], { icone: 'celular' })}</div>` : `<div style="display:grid;grid-template-columns:1fr 1fr 70px;gap:10px">${r37Campo(p, 'Telefone', e[5], { icone: 'celular', nota: 'da secretaria', foco: o.foco })}${r37Campo(p, 'Cidade', e[3])}${r37Campo(p, 'Estado', e[4])}</div>`}`;
+  const mapa = `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:${p.fundo};border:1px solid ${p.borda}">${ic('mapa', R32_VERDE, 17, 2)}<span style="flex:1;min-width:0;font-size:12.5px;color:${p.texto};line-height:1.35"><strong style="color:${p.titulo}">O lugar no mapa</strong>${cel ? '' : ' · o alfinete da igreja, posto em 14/05/2026'}</span>${r28Mais(p, 'Mudar no mapa ›')}</div>`;
+  return r32Car(p, 'Endereço e contato', o.lista || o.erroCep ? r18Etiq(p, 'editando', 'ouro') : '', `<div style="display:flex;flex-direction:column;gap:10px;padding-top:4px">${campos}${mapa}${r21Ouro(p, 'Guardar', 'check', cel ? 44 : 42)}</div>`, cel);
+}
+// "como o site mostra" (só o que o site mostra: sem o endereço da casa dos pontos de culto)
+function r37EndSite(p, k, cel) {
+  const e = R37_END[k], c = R37_CONG[k];
+  const pontos = k === 'area' ? '' : `<br><span style="color:#5F6673">Pontos de culto:</span> Altamira, quinta, às 19h30 · Nova Carajás, sábado, às 19h`;
+  return `<div style="border:1px solid ${p.borda};border-radius:12px;overflow:hidden;background:#FFFFFF;flex:none"><div style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:#0A2342">${logo(18)}<span style="flex:1;min-width:0;font-size:11.5px;color:#C9D4E3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">ieadespa.org.br/${c[0].toLowerCase().replace(/ /g, '-').replace('ã', 'a')} · como aparece no site</span></div><div style="padding:8px 12px;font-size:12.5px;line-height:1.5;color:#3B4A63"><strong style="color:#0A2342">Congregação ${c[0]}</strong><br>${e[0]} · bairro ${e[1]}<br>${e[3]} - ${e[4]} · ${e[2]} · ${e[5]}${cel ? '' : `<br>${R37_SITE_CULTOS[k === 'area' ? 'area' : 'local']}${pontos}`}</div></div>`;
+}
+function r37Endereco(p, k, cel, o = {}) {
+  const nota = r20Nota(p, 'O site mostra o endereço, o telefone e os cultos daqui, e muda sozinho quando você guarda. Os cultos se mudam em “Cultos e pontos de culto”.');
+  const quem = k === 'local' ? r20Nota(p, 'Mudam o endereço: o dirigente e a secretaria de Vila Nova, o pastor da Área 2 e a Secretaria Geral.') : k === 'area' ? r16aAviso(p, '<strong>Monte Sião está sem dirigente:</strong> enquanto isso, a área cuida da ficha, com o endereço.', 'alerta') : '';
+  const hist = k === 'geral' ? r32Car(p, 'Quem mudou o endereço', '', r31Fatos(p, [['14/05/2026', 'Débora Lima: o telefone, de (94) 3346-1020 para (94) 99100-0707'], ['02/03/2025', 'Secretaria Geral: o bairro, da lista']], cel)) : '';
+  if (cel) return r32EsCel(p, 'Ficha da congregação', `<div style="display:flex;align-items:baseline;gap:8px"><strong style="font-size:17px;color:${p.titulo}">${R37_CONG[k][0]} · nº ${R37_CONG[k][1]}</strong><span style="font-size:12px;color:${p.suave}">Área 2</span></div>${r37Pils(p, [['Resumo'], ['Diretoria'], ['Cultos'], ['Endereço']], 'Endereço')}${r37EndForm(p, k, 1, o)}${o.lista ? '' : r37EndSite(p, k, 1)}`);
+  return r37EsEnd(p, k, 'Ficha da congregação', `${r37FichaCab(p, k)}${r17Dois(r37EndForm(p, k, 0, o), r18Col(r37EndSite(p, k, 0), nota, quem, hist), '1fr 1fr')}`, k === 'local' ? ['Vila Nova', 'Endereço e site'] : ['Congregações', R37_CONG[k][0], 'Endereço e site']);
+}
+// mudar um ponto de culto que já existe (o formulário do ponto novo da 35, preenchido)
+function r37Ponto(p, cel) {
+  const campos = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${r37Campo(p, 'Bairro', 'Altamira', { icone: 'casas', nota: cel ? '' : 'da lista', obrig: 1 })}${r37Campo(p, 'Dia e hora', 'Quinta, 19h30', { icone: 'relogio', obrig: 1 })}</div>${r37Campo(p, 'Responsável', 'Dc. Otávio Lima', { icone: 'pessoa', obrig: 1 })}${r37Campo(p, 'Endereço da casa', 'Rua do Cedro, 25 · casa do irmão Jair', { icone: 'cadeado', nota: 'só a liderança vê', foco: 1 })}`;
+  const antes = r20Nota(p, 'Antes: na casa da irmã Lúcia. Mudou de casa em janeiro.');
+  const site = `<div style="border:1px solid ${p.borda};border-radius:12px;overflow:hidden;background:#FFFFFF;flex:none"><div style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:#0A2342">${logo(18)}<span style="font-size:11.5px;color:#C9D4E3">como aparece no site</span></div><div style="padding:6px 12px;font-size:12.5px;line-height:1.5;color:#3B4A63"><strong style="color:#0A2342">Ponto de culto em Altamira</strong> · quinta, às 19h30<br>Sem o endereço da casa.</div></div>`;
+  const encerrar = r32Car(p, 'O ponto parou de acontecer?', '', `<div style="font-size:12.5px;line-height:1.45;color:${p.texto}">Encerrar tira o ponto do site e da agenda. Os membros que vão a ele continuam em Vila Nova. Se ele virou congregação, quem cadastra é a Geral.</div><div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end">${r37Campo(p, 'A partir de', '01/03/2027', { icone: 'calendario' })}${r37Verm(p, 'Encerrar este ponto', '', 38)}</div>`, cel);
+  if (cel) return r32EsCel(p, 'Mudar o ponto', `${campos}${antes}${site}${r21Ouro(p, 'Guardar o ponto', 'check', 44)}${r28Mais(p, 'Encerrar este ponto ›')}`);
+  const tit = r18Tit(p, 'Mudar o ponto de culto de Altamira', `ligado a Vila Nova desde 2019 · ${R37_END_HOJE}`, m8Linha(p, 'Cancelar', 'voltar'));
+  return r35Es(p, 'local', 'Cultos e pontos', `${tit}${r17Dois(r32Car(p, 'O ponto de culto', r18Etiq(p, 'mudando', 'ouro'), `<div style="display:flex;flex-direction:column;gap:10px;padding-top:4px">${campos}${antes}${r21Ouro(p, 'Guardar o ponto', 'check', 42)}</div>`), r18Col(site, encerrar, r20Nota(p, 'Muda: o dirigente e a secretaria de Vila Nova, a área e a Geral. O site muda sozinho quando guarda.')), '1.2fr 1fr')}`, ['Vila Nova', 'Cultos e pontos', 'Mudar o ponto'], R32_USU.sec);
+}
+// as áreas e os números (a 35, aprovada): no celular, "Congregação nova" no alto, longe da barra do telefone
+function r37Areas(p, cel) {
+  const lista = R35_AREAS.map((x, i) => r28Pes(p, r35Num(p, x[0], i === 0), x[1], `${x[2]} · ${x[3]} ${x[3] === 1 ? 'congregação' : 'congregações'}`, cel ? r28Mais(p, '›') : '', { i, alt: cel ? 40 : 42, sel: !cel && i === 1 })).join('');
+  if (cel) return r32EsCel(p, 'Áreas e números', `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[['9', 'áreas'], ['45', 'congregações'], ['46', 'o próximo nº']].map(x => `<div style="background:${p.sup};border:1px solid ${p.borda};border-radius:12px;padding:7px 10px;line-height:1.2"><strong style="display:block;font-size:17px;color:${p.titulo}">${x[0]}</strong><span style="font-size:11.5px;color:${p.suave}">${x[1]}</span></div>`).join('')}</div><div style="display:flex;gap:8px">${r21Ouro(p, 'Congregação nova', 'mais', 42).replace('justify-content:center', 'justify-content:center;flex:1.4')}${r28Bt(p, 'Área nova', 'mais')}</div>${r32Car(p, 'As áreas', '', lista, 1)}`);
+  const aberta = r32Car(p, 'Área 2 · 12 congregações, pelo número', r28Mais(p, 'Mudar o pastor'), `<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:18px">${R35_A2.map((x, i) => r28Pes(p, r35Num(p, x[0]), x[1], x[2], '', { i: i > 1, alt: 40 })).join('')}</div>`);
+  const tit = r18Tit(p, 'As áreas e os números', `9 áreas · 45 congregações · o próximo número é o 46 · ${R37_END_HOJE}`, `${m8Linha(p, '+ Área nova', '')}${r21Ouro(p, 'Congregação nova', 'mais', 40)}`);
+  return r36Es(p, 'geral', 'Áreas e números', `${tit}${r16aAviso(p, '<strong>No notebook, nada muda:</strong> “Congregação nova” e “+ Área nova” ficam no alto, à direita, como aprovado. Troque para o celular para ver o lugar novo.')}${r17Dois(r32Car(p, 'As áreas', '', lista), aberta, '1fr 1.45fr')}`, ['Áreas e números']);
+}
+function r37EndTela(p, k, d) {
+  const cel = ehCel(d);
+  if (k === 'ponto') return r37Ponto(p, cel);
+  if (k === 'areas') return r37Areas(p, cel);
+  if (k === 'bairro') return r37Endereco(p, 'local', cel, { lista: 1, erroCep: 1 });
+  return r37Endereco(p, k, cel, { foco: k === 'local' });
+}
+const PERFIS37_END = [['local', 'Secretaria de Vila Nova · o endereço e o site'], ['bairro', 'Secretaria de Vila Nova · escolhendo o bairro (e um erro)'], ['area', 'Pastor da Área 2 · Monte Sião, sem dirigente'], ['geral', 'Secretaria Geral · com quem mudou'], ['ponto', 'Secretaria de Vila Nova · mudar um ponto de culto'], ['areas', 'Secretaria Geral · “Congregação nova” no celular']];
+
+/* ---------------- 3. A PÁGINA DO LINK DE CRIAR A SENHA (#120) ---------------- */
+// Decidido por ele (03 e 04/12/2026): cada pessoa entra com a matrícula e uma senha própria, que o navegador guarda; nada de
+// código por e-mail. Quem RECEBE um cargo perde a senha de antes e ganha um LINK no e-mail para criar a senha nova; o link vale
+// uma vez só, por 24 horas, e cai quando sai outro. Sem e-mail na ficha, a senha provisória (XXXX-XXXX, 7 dias) é gerada pela
+// secretaria do nível de CIMA (cargo da congregação: a área; da área: a Geral; da Geral: outra pessoa da Secretaria Geral, nunca a
+// própria, com aviso ao Presidente). Construído no ramo v10-login-senha (04/12): a página "Crie a sua senha" com o texto do cargo
+// e, para o link que não vale, a tela de entrar com o aviso em texto solto. Aqui no jeito das telas de entrada de hoje (o fundo
+// azul-marinho, o cartão branco). O exemplo: a Débora Lima, posta como 1ª secretária de Vila Nova em 05/01/2027, às 9h12.
+const R37_LINK_ATE = '06/01/2027, às 9h12';
+// a tela de entrada (o jeito de hoje): o fundo azul-marinho, a marca no alto, a frase à esquerda e o cartão à direita
+function r37Entrada(p, cel, cartao, frase) {
+  const F = frase || ['Que bom ter você de volta.', 'Entre para cuidar da sua congregação, do seu departamento ou dos seus dados.'];
+  const marca = (t, f) => `<div style="display:flex;align-items:center;gap:${cel ? 16 : 14}px">${`<div style="width:${t}px;height:${t}px;border-radius:${t / 4.5}px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;flex:none"><img src="logo.png" alt="" style="width:${Math.round(t * 0.8)}px;height:${Math.round(t * 0.8)}px;object-fit:contain"></div>`}<div style="line-height:1.15"><div style="font-size:${f}px;font-weight:800;color:#FFFFFF;letter-spacing:.5px">IEADESPA</div><div style="font-size:${Math.round(f * 0.62)}px;color:#E5ECF6">Graça e paz!</div></div></div>`;
+  if (cel) return `<div style="width:390px;height:844px;display:flex;flex-direction:column;position:relative;overflow:hidden;background:linear-gradient(180deg,#0A2342 0%,#163A66 38%,#5F7896 60%,#E9EEF5 82%,#F4F6FA 100%);color:#1B2430">${statusBar('#FFFFFF')}<div style="padding:10px 22px 0">${marca(64, 30)}</div><div style="flex:1;min-height:0"></div><div style="margin:0 12px 14px;background:#FFFFFF;border-radius:24px;padding:20px 20px 18px;box-shadow:0 10px 30px rgba(10,35,66,.18);display:flex;flex-direction:column;gap:11px">${cartao}</div></div>`;
+  return `<div style="width:1280px;height:800px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 75% 30%,#1C3F6E 0%,#0A2342 55%,#071A33 100%);color:#1B2430"><div style="position:absolute;top:26px;left:32px">${marca(60, 22)}</div><div style="position:absolute;left:72px;bottom:44px;width:540px"><div style="font-size:44px;line-height:1.1;font-weight:800;color:#FFFFFF">${F[0]}</div><div style="font-size:17px;line-height:1.35;color:#C9D4E3;margin-top:12px">${F[1]}</div></div><div style="position:absolute;right:102px;top:50%;transform:translateY(-50%);width:420px;background:#FFFFFF;border-radius:18px;padding:26px 28px;box-shadow:0 20px 50px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:12px">${cartao}</div></div>`;
+}
+const r37CTit = (t, s, cel) => `<div style="display:flex;flex-direction:column;gap:4px"><h1 style="font-size:${cel ? 24 : 25}px;font-weight:800;color:#0A2342;line-height:1.15">${t}</h1>${s ? `<p style="font-size:13.5px;color:#5F6673;line-height:1.45">${s}</p>` : ''}</div>`;
+// o olho de mostrar a senha
+const r37Olho = () => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5F6673" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+// um campo da entrada (o cinza claro, a borda marinho no foco)
+const r37CCampo = (rot, val, o = {}) => `<div style="display:flex;flex-direction:column;gap:5px"><span style="font-size:13px;font-weight:700;color:#0A2342">${rot}${o.nota ? `<span style="font-weight:400;color:#5F6673"> · ${o.nota}</span>` : ''}</span><span style="height:${o.alt || 44}px;border-radius:10px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:14px;${o.foco ? 'border:2px solid #0A2342;box-shadow:0 0 0 3px #D5DEEA;' : 'border:1px solid #C9CFD8;'}background:${o.fixo ? '#EEF1F5' : '#F7F8FA'};color:${o.vazio ? '#8A93A0' : '#1B2430'}">${o.icone ? ic(o.icone, '#5F6673', 16, 2) : ''}<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${o.senha ? 'letter-spacing:3px;font-size:16px;' : ''}">${val}</span>${o.dir || ''}</span></div>`;
+const r37Ok = (t, ok) => `<div style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:${ok ? '#0F766E' : '#5F6673'}">${ok ? ic('check', '#0F766E', 14, 2.6) : `<span style="width:12px;height:12px;border-radius:6px;border:1.5px solid #C9CFD8;box-sizing:border-box;margin:0 1px"></span>`}${t}</div>`;
+const r37BtOuro = (t, cel) => `<span style="height:${cel ? 48 : 46}px;border-radius:10px;background:#FFB800;color:#0A2342;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800">${t}</span>`;
+const r37Lembrar = (cel) => `<div style="display:flex;align-items:flex-start;gap:10px"><span style="width:20px;height:20px;border-radius:5px;background:#0A2342;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px">${ic('check', '#FFFFFF', 13, 3)}</span><div style="line-height:1.3"><div style="font-size:13.5px;color:#1B2430">Lembrar este aparelho</div>${cel ? '' : '<div style="font-size:12px;color:#5F6673">Desmarque num computador que outras pessoas usam.</div>'}</div></div>`;
+// "Crie a sua senha", aberta pelo link do e-mail (ou pela provisória)
+function r37Criar(p, cel, prov) {
+  const s = prov ? 'Você entrou com a senha provisória da área. Crie agora a sua senha, que só você sabe: ela vale para tudo no sistema.' : 'Você recebeu um cargo: <strong style="color:#0A2342">1ª secretária de Vila Nova</strong>. Crie a sua senha (uma vez só): ela vale para tudo no sistema, e o navegador pode guardá-la.';
+  const quem = r37CCampo('A sua matrícula', prov ? '972244 · Sueli Rocha' : '972015 · Débora Lima', { fixo: 1, icone: 'pessoa', nota: 'é com ela que você entra', alt: cel ? 40 : 42 });
+  const campos = `${r37CCampo('Nova senha', '••••••••••••', { foco: 1, senha: 1, dir: r37Olho(), alt: cel ? 42 : 44 })}${r37CCampo('Repita a senha', '••••••••••••', { senha: 1, alt: cel ? 42 : 44 })}`;
+  const regras = `<div style="display:flex;flex-direction:column;gap:3px">${r37Ok('Pelo menos 8 caracteres', 1)}${r37Ok('As duas iguais', 1)}${cel ? '' : `<div style="font-size:12px;color:#5F6673;line-height:1.4;margin-top:2px">Pode ser uma frase fácil de lembrar. Não use 12345678, a sua matrícula nem a sua data de nascimento.</div>`}</div>`;
+  return r37Entrada(p, cel, `${r37CTit('Crie a sua senha', s, cel)}${quem}${campos}${regras}${r37Lembrar(cel)}${r37BtOuro('Salvar a senha e entrar', cel)}${cel ? '' : `<div style="font-size:12px;color:#5F6673;line-height:1.4">${prov ? 'A provisória vale 7 dias e uma vez só.' : `Este link vale até ${R37_LINK_ATE}, uma vez só.`}</div>`}`, ['Seja bem-vindo ao sistema.', 'Crie a sua senha uma vez e entre para o trabalho do seu cargo.']);
+}
+// o link que não vale mais (gasto, vencido ou trocado por outro): o aviso no alto do cartão de entrar
+function r37NaoVale(p, cel) {
+  const aviso = `<div style="display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:12px;background:#FFF8E1;border:1px solid #F2D27A;font-size:13px;line-height:1.4;color:#1B2430">${ic('alerta', '#7A5800', 18, 2)}<div><strong style="color:#0A2342">Este link não vale mais.</strong> Ele vale uma vez só, por 24 horas, e cai quando sai outro.${cel ? '' : ' Se você já criou a sua senha, é só entrar aqui.'}<div style="margin-top:6px;display:flex;flex-direction:column;gap:3px"><span>${ic('envelope', '#7A5800', 13, 2)} Peça outro à secretaria que pôs você no cargo;</span><span>${ic('chave', '#7A5800', 13, 2)} ou use “Esqueci a senha”, embaixo.</span></div></div></div>`;
+  const form = `${r37CCampo('Matrícula', '972015', { alt: cel ? 42 : 44 })}${r37CCampo('Senha', 'Sua senha', { vazio: 1, alt: cel ? 42 : 44 })}`;
+  const links = `<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#1D4ED8"><span>Esqueci a senha</span><span>Primeiro acesso</span></div>`;
+  return r37Entrada(p, cel, `${r37CTit('Entrar no sistema', cel ? '' : 'Use a sua matrícula e a sua senha.', cel)}${aviso}${form}${cel ? '' : r37Lembrar(0)}${r37BtOuro('Entrar', cel)}${links}`);
+}
+// o e-mail que chega (uma caixa de entrada qualquer, sem marca de empresa)
+function r37Email(p, cel) {
+  const corpo = (f) => `<div style="font-size:${f}px;line-height:1.55;color:#1B2430"><p style="margin:0 0 10px">Graça e paz, Débora.</p><p style="margin:0 0 10px">A secretaria de Vila Nova pôs você como <strong>1ª secretária de Vila Nova</strong> no sistema da IEADESPA, em 05/01/2027.</p><p style="margin:0 0 14px">Para entrar, crie a sua senha. Ela vale para tudo no sistema, e o navegador pode guardá-la.</p><div style="display:flex;margin:0 0 14px"><span style="height:46px;padding:0 26px;border-radius:10px;background:#FFB800;color:#0A2342;display:flex;align-items:center;font-size:15px;font-weight:800">Criar a minha senha</span></div><p style="margin:0 0 6px;color:#5F6673;font-size:${f - 1}px">O link vale uma vez só, por 24 horas: até ${R37_LINK_ATE}. Se ele vencer, peça outro à secretaria.</p><p style="margin:0;color:#5F6673;font-size:${f - 1}px">Não pediu nada? Não faça nada: sem a senha, ninguém entra no seu nome. A IEADESPA nunca pede a sua senha por e-mail nem por telefone.</p></div>`;
+  const cab = `<div style="display:flex;align-items:center;gap:12px">${`<div style="width:40px;height:40px;border-radius:20px;background:#FFFFFF;border:1px solid #DDE2EA;display:flex;align-items:center;justify-content:center;flex:none"><img src="logo.png" alt="" style="width:30px;height:30px;object-fit:contain"></div>`}<div style="flex:1;min-width:0;line-height:1.3"><div style="font-size:14px;font-weight:700;color:#1B2430">IEADESPA <span style="font-weight:400;color:#5F6673">&lt;nao-responda@ieadespa.org.br&gt;</span></div><div style="font-size:12.5px;color:#5F6673">para mim · 05/01/2027, 9h12</div></div></div>`;
+  const assunto = 'Você recebeu um cargo: crie a sua senha';
+  if (cel) return `<div style="width:390px;height:844px;display:flex;flex-direction:column;background:#FFFFFF;overflow:hidden">${statusBar('#1B2430')}<div style="height:52px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid #EEF1F5">${ic('voltar', '#1B2430', 22, 2)}<span style="flex:1;font-size:15px;color:#5F6673">Caixa de entrada</span>${ic('fechar', '#5F6673', 20, 2)}</div><div style="padding:16px 18px;display:flex;flex-direction:column;gap:14px"><div style="font-size:20px;font-weight:700;color:#1B2430;line-height:1.25">${assunto}</div>${cab}${corpo(14.5)}</div></div>`;
+  const lista = [['IEADESPA', assunto, '9h12', 1], ['Mercadinho da esquina', 'Promoções da semana', 'ontem'], ['Escola Estadual', 'Reunião de pais na sexta', '03/01']].map((x, i) => `<div style="padding:10px 14px;border-bottom:1px solid #EEF1F5;${x[3] ? 'background:#EEF4FF;' : ''}line-height:1.3"><div style="display:flex;gap:8px"><strong style="flex:1;font-size:13px;color:#1B2430">${x[0]}</strong><span style="font-size:12px;color:#5F6673">${x[2]}</span></div><div style="font-size:12.5px;color:#3B4A63;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${x[3] ? 'font-weight:700;' : ''}">${x[1]}</div></div>`).join('');
+  return `<div style="width:1280px;height:800px;display:flex;background:#F4F6FA;overflow:hidden"><div style="width:300px;flex:none;background:#FFFFFF;border-right:1px solid #DDE2EA;display:flex;flex-direction:column"><div style="height:56px;display:flex;align-items:center;padding:0 16px;font-size:16px;font-weight:700;color:#1B2430;border-bottom:1px solid #EEF1F5">Caixa de entrada</div>${lista}</div><div style="flex:1;padding:28px 40px;display:flex;justify-content:center"><div style="width:640px;background:#FFFFFF;border:1px solid #DDE2EA;border-radius:14px;padding:26px 30px;display:flex;flex-direction:column;gap:16px;align-self:flex-start"><div style="font-size:22px;font-weight:700;color:#1B2430">${assunto}</div>${cab}${corpo(15)}</div></div></div>`;
+}
+// quem pôs no cargo vê que o link foi (o dirigente de Vila Nova, na Estrutura, logo depois de pôr a Débora no cargo)
+function r37Mandado(p, cel) {
+  const ok = r16aAviso(p, '<strong>Débora Lima agora é a 1ª secretária de Vila Nova.</strong> A senha de antes dela caiu, e o link para criar a senha nova foi para o e-mail da ficha.');
+  const link = r32Car(p, 'O link de criar a senha', r18Etiq(p, 'esperando', 'ouro'), `${r31Fatos(p, [['Foi para', 'deb•••@gmail.com, o e-mail da ficha'], ['Vale até', `${R37_LINK_ATE}, uma vez só`], ['Termo de posse', 'chega para ela assim que entrar']], cel)}<div style="display:flex;gap:10px">${r28Bt(p, 'Mandar o link de novo', 'envelope')}</div>${r20Nota(p, cel ? 'Mandar de novo cancela o link anterior.' : 'Mandar de novo cancela o link anterior. Se o e-mail da ficha estiver errado, corrija na ficha e mande de novo.')}`, cel);
+  const esperando = r32Car(p, 'Esperando criar a senha', r18Etiq(p, '2', 'ouro'), `${r28Pes(p, r32Av(p, 'DL'), 'Débora Lima', '1ª secretária · link até 06/01, 9h12', r18Etiq(p, 'hoje', 'azul'))}${r28Pes(p, r32Av(p, 'RM'), 'Rafael Martins', '2º tesoureiro · o link venceu em 04/01', r28Mais(p, 'Mandar de novo'), { i: 1 })}${r28Pes(p, r32Av(p, 'SR'), 'Sueli Rocha', '2ª tesoureira · sem e-mail: a provisória vem da área', r18Etiq(p, 'pela área', 'roxo'), { i: 1 })}`, cel);
+  if (cel) return r32EsCel(p, 'Diretoria e cargos', `${ok}${link}`);
+  const tit = r18Tit(p, 'Diretoria de 2027 · Vila Nova', `o cargo dado · 05/01/2027, às 9h12`, m8Linha(p, 'Voltar à diretoria', 'voltar'));
+  return r35Es(p, 'local', 'Diretoria e cargos', `${tit}${ok}${r17Dois(link, r18Col(esperando, r20Nota(p, 'Ninguém confirma o e-mail antes: vale o que está na ficha (decisão de 04/12). E-mail, telefone, CPF e nome completo não se repetem entre duas fichas.')), '1fr 1fr')}`, ['Vila Nova', 'Diretoria e cargos']);
+}
+// sem e-mail: a secretaria do nível de cima gera a senha provisória (a área, para a 2ª tesoureira de Vila Nova)
+function r37SemEmail(p, cel) {
+  const fatos = r31Fatos(p, [['Quem', 'Sueli Rocha · 972244'], ['O cargo', '2ª tesoureira de Vila Nova'], ['E-mail na ficha', 'não tem']], cel);
+  const gerada = `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px;border-radius:12px;border:2px dashed #FFB800;background:${p.e ? '#3A2E0B' : '#FFF8E1'}"><span style="font-size:12px;color:${p.suave}">A senha provisória da Sueli</span><strong style="font-size:${cel ? 26 : 30}px;letter-spacing:4px;color:${p.titulo};font-variant-numeric:tabular-nums">K7QM-4TRA</strong><span style="font-size:12px;color:${p.suave}">vale 7 dias (até 12/01) e uma vez só</span></div>`;
+  const card = r32Car(p, 'Senha provisória para entrar', r18Etiq(p, 'gerada agora', 'verde'), `${fatos}${gerada}${r20Nota(p, cel ? 'Entregue em mãos ou por telefone. Ao entrar, ela cria a senha dela.' : 'Entregue em mãos ou por telefone, nunca por foto em grupo. Ao entrar com ela, a Sueli cria a senha dela, que só ela sabe. Fica registrado quem gerou.')}`, cel);
+  const regra = r32Car(p, 'Quem gera a provisória', '', r31Fatos(p, [['Cargo da congregação', 'a área'], ['Cargo da área', 'a Secretaria Geral'], ['Cargo da Geral', 'outra pessoa da Secretaria Geral, nunca a própria; o Presidente é avisado'], ['Membro sem cargo', 'a secretaria da congregação']]));
+  if (cel) return r27MbCel(p, 'Sueli Rocha', card);
+  const tit = r18Tit(p, 'Sueli Rocha · a senha para entrar', 'ficha do membro · Vila Nova · 2ª tesoureira desde 05/01/2027 · hoje, 05/01/2027', m8Linha(p, 'Voltar à ficha', 'voltar'));
+  return r29Mb(p, 'area', 'Pessoas', `${tit}${r16aAviso(p, '<strong>A Sueli não tem e-mail na ficha</strong>, então o link de criar a senha não tem para onde ir. Quem tem cargo na congregação recebe a senha provisória da área, o nível de cima.', 'alerta')}${r17Dois(card, regra, '1.1fr 1fr')}`, ['Pessoas', 'Sueli Rocha']);
+}
+function r37Senha(p, k, d) {
+  const cel = ehCel(d);
+  return k === 'email' ? r37Email(p, cel) : k === 'naovale' ? r37NaoVale(p, cel) : k === 'mandado' ? r37Mandado(p, cel) : k === 'semEmail' ? r37SemEmail(p, cel) : k === 'provisoria' ? r37Criar(p, cel, 1) : r37Criar(p, cel);
+}
+const PERFIS37_SENHA = [['mandado', 'Dirigente de Vila Nova · o cargo dado, o link foi'], ['email', 'Débora · o e-mail que chega'], ['criar', 'Débora · crie a sua senha'], ['naovale', 'Débora · o link que não vale mais'], ['semEmail', 'Secretaria da Área 2 · sem e-mail: a provisória'], ['provisoria', 'Sueli · entrou com a provisória']];
+
+/* ---------------- 4. "+ MODELO NOVO" DOS MODELOS DO TERMO DE POSSE (#87, F4) ---------------- */
+// A r34 aprovou os modelos da parte 1 do termo, um por cargo ou função (o do dirigente é o Art. 117 do Regimento e não se
+// muda; os outros a Secretaria Geral ajusta; a mudança vale para os termos novos, e os já aceitos ficam como foram aceitos).
+// O "+ Modelo novo" estava no cartão, sem desenho. Aqui: o nome, para quais cargos (cada cargo tem um modelo só; o cargo que
+// não tem modelo próprio usa "Outras funções com acesso"), o texto do serviço com os campos que o sistema preenche, e o que
+// acontece depois de salvar. A qualificação, a natureza voluntária e a entrega são iguais em todos e o sistema põe sozinho.
+// O exemplo: a Secretaria Geral cria o modelo da EBD (líder e vice-líder); o Lucas, líder da EBD de Vila Nova, recebe o termo de
+// 2027 já com o texto novo. Hoje: 08/01/2027.
+const R37_MOD_HOJE = '08/01/2027';
+const R37_EBD = 'dirigir a Escola Bíblica Dominical da Congregação, organizar as classes, os professores e as revistas, cuidar da chamada e prestar contas do trabalho a quem o pôs na função. O vice-líder auxilia o líder e o substitui nas ausências.';
+// o texto com os campos que o sistema preenche (em amarelo)
+const r37Preenche = t => `<span style="background:#FFF4D1;color:#8A5A00;font-weight:700;border-radius:4px;padding:0 3px">${t}</span>`;
+const r37TextoEbd = (cargo, cong, data) => `O OUTORGADO assume, de ${data} a 31 de dezembro de 2027, a função de ${cargo} da Congregação ${cong}, para ${R37_EBD}`;
+// os cargos para escolher: [nome, situação: 'on' | 'off' | 'tem' (já tem modelo)]
+const R37_CARGOS_MOD = [['Líder da EBD', 'on'], ['Vice-líder da EBD', 'on'], ['Secretário da EBD', 'off'], ['Líder dos jovens', 'off'], ['Tesoureiro', 'tem'], ['Dirigente', 'tem']];
+const r37ChipCargo = (p, x) => `<span style="height:30px;padding:0 11px;border-radius:15px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;white-space:nowrap;${x[1] === 'on' ? 'background:#0A2342;color:#FFFFFF;' : x[1] === 'tem' ? `background:${p.fundo};color:${p.suave};border:1px dashed ${p.campoBorda};` : `border:1px solid ${p.campoBorda};color:${p.texto};`}">${x[1] === 'on' ? ic('check', '#FFFFFF', 13, 2.6) : x[1] === 'tem' ? ic('cadeado', p.suave, 12, 2.2) : ''}${x[0]}${x[1] === 'tem' ? ' · já tem modelo' : ''}</span>`;
+function r37ModNovo(p, cel) {
+  const cargos = `<div style="display:flex;flex-direction:column;gap:5px"><span style="font-size:12.5px;font-weight:600;color:${p.titulo}">Para quais cargos<span style="color:${m8Verm(p)}">*</span><span style="font-weight:400;color:${p.suave}"> · cada cargo tem um modelo só</span></span><div style="display:flex;flex-wrap:wrap;gap:6px">${R37_CARGOS_MOD.slice(0, cel ? 4 : 6).map(x => r37ChipCargo(p, x)).join('')}</div></div>`;
+  const nome = r37Campo(p, 'Nome do modelo', 'Líder da EBD', { obrig: 1, icone: 'doc' });
+  const barra = `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-size:12px;color:${p.suave}">Pôr no texto:</span>${['cargo', 'congregação', 'data da posse'].map(t => `<span style="height:26px;padding:0 9px;border-radius:7px;border:1px solid #F2D27A;background:#FFF4D1;color:#8A5A00;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px">${ic('mais', '#8A5A00', 11, 2.6)}${t}</span>`).join('')}</div>`;
+  const texto = `<div style="display:flex;flex-direction:column;gap:5px"><span style="font-size:12.5px;font-weight:600;color:${p.titulo}">O serviço do cargo<span style="color:${m8Verm(p)}">*</span><span style="font-weight:400;color:${p.suave}"> · a parte que muda</span></span>${barra}<div style="border:2px solid #FFB800;border-radius:10px;background:${p.campo};padding:9px 12px;font-size:13px;line-height:1.55;color:${p.texto};text-align:justify">${r37TextoEbd(r37Preenche('cargo'), r37Preenche('congregação'), r37Preenche('data da posse'))}${cel ? '' : `<span style="display:inline-block;width:1.5px;height:15px;background:${p.titulo};vertical-align:-2px;margin-left:1px"></span>`}</div></div>`;
+  const fixo = r20Nota(p, cel ? 'A qualificação, a natureza voluntária e a entrega o sistema põe sozinho, iguais em todos.' : 'O que está em amarelo o sistema preenche com cada pessoa. A qualificação (nome, CPF, endereço), a natureza voluntária e a entrega vêm iguais em todos os modelos, e o sistema põe sozinho.');
+  if (cel) return r32EsCel(p, 'Modelo novo', `${nome}${cargos}${texto}${fixo}${r21Ouro(p, 'Salvar o modelo', 'check', 44)}`);
+  const esq = r32Car(p, 'O modelo', '', `<div style="display:flex;flex-direction:column;gap:12px;padding-top:4px">${nome}${cargos}${r31Fatos(p, [['Vale para', 'os termos novos, de hoje em diante'], ['Hoje esses cargos usam', '“Outras funções com acesso” (12 termos aceitos em 2027)']])}</div>`);
+  const dir = r32Car(p, 'O texto da parte 1', r18Etiq(p, 'escrevendo', 'ouro'), `${texto}${fixo}<div style="display:flex;gap:10px;padding-top:4px">${r21Ouro(p, 'Salvar o modelo', 'check', 42).replace('justify-content:center', 'justify-content:center;flex:1.4')}${r28Bt(p, 'Ver como fica no PDF', 'doc')}</div>`);
+  const tit = r18Tit(p, 'Modelo novo do termo', `a parte 1, a do cargo · a LGPD e o acesso são iguais para todos · ${R37_MOD_HOJE}`, m8Linha(p, 'Cancelar', 'voltar'));
+  return r36Es(p, 'geral', 'Modelos do termo', `${tit}${r17Dois(esq, dir, '1fr 1.25fr')}`, ['Modelos do termo', 'Modelo novo']);
+}
+// depois de salvar: a lista dos modelos, com o novo
+function r37ModLista(p, cel) {
+  const L = [['Dirigente', 'o titular', '45', 'reg'], ['Vice-dirigente', 'da congregação', '41'], ['Secretário', '1º e 2º, da congregação', '84'], ['Tesoureiro', '1º e 2º, da congregação', '82'], ['Pastor de área', 'um por área', '9'], ['Secretário e tesoureiro da área', 'da área', '18'], ['Líder da EBD', 'líder e vice-líder da EBD', '0', 'novo'], ['Outras funções com acesso', 'departamentos', '27']];
+  const linhas = L.map((m, i) => r28Pes(p, r32Ic(p, m[3] === 'reg' ? 'livro' : 'doc', m[3] === 'reg' || m[3] === 'novo' ? 'ouro' : ''), m[0], `${m[1]} · ${m[2]} termos em 2027`, m[3] === 'reg' ? r18Etiq(p, 'Regimento', 'ouro') : m[3] === 'novo' ? r18Etiq(p, 'novo hoje', 'verde') : cel ? r28Mais(p, '›') : '', { i, alt: cel ? 42 : 44, sel: m[3] === 'novo' })).join('');
+  const lista = r32Car(p, 'Os modelos da parte 1', cel ? '' : r28Mais(p, '+ Modelo novo'), linhas, cel);
+  const ok = r16aAviso(p, cel ? '<strong>Modelo salvo.</strong> Os termos novos da EBD já saem com ele.' : '<strong>O modelo “Líder da EBD” foi salvo.</strong> Os termos novos do líder e do vice-líder da EBD já saem com ele.');
+  if (cel) return r32EsCel(p, 'Modelos do termo', `${ok}${lista}`);
+  const vai = r32Car(p, 'O que acontece agora', '', r28Vai(p, [['doc', 'Quem for posto como líder ou vice-líder da EBD recebe o termo com este texto.'], ['cadeado', 'Os 12 termos da EBD já aceitos em 2027 ficam como foram aceitos, com o texto de “Outras funções”.'], ['lapis', 'Mudar o modelo depois vale só para os termos novos, como nos outros modelos.']]));
+  const tit = r18Tit(p, 'Os modelos do termo, por cargo', `a parte 1 muda conforme o cargo · a LGPD e o acesso são iguais para todos · ${R37_MOD_HOJE}`);
+  return r36Es(p, 'geral', 'Modelos do termo', `${tit}${ok}${r17Dois(lista, r18Col(vai, r20Nota(p, 'Um modelo não se apaga: os termos aceitos com ele continuam guardados com o texto dele.')), '1fr 1fr')}`, ['Modelos do termo']);
+}
+// o Lucas, líder da EBD de Vila Nova, recebe o termo de 2027 com o texto novo (Minha vida, a 1ª das três partes)
+function r37ModPessoa(p, cel) {
+  const texto = `<div style="font-size:13px;line-height:1.55;color:${p.texto};text-align:justify"><p style="margin:0 0 8px"><strong style="color:${p.titulo}">DO SERVIÇO:</strong> ${r37TextoEbd('Líder da EBD', 'Vila Nova', '8 de janeiro')}</p>${cel ? '' : `<p style="margin:0"><strong style="color:${p.titulo}">DA NATUREZA VOLUNTÁRIA:</strong> O OUTORGADO declara exercer a função de forma voluntária, nos termos da Lei nº 9.608/98 (Voluntariado), sem vínculo empregatício nem salário, e aderir ao Estatuto Social e ao Regimento Interno da IEADESPA.</p>`}</div>`;
+  if (cel) return r28MvCel(p, 'Termo de posse', `<strong style="font-size:14px;color:${p.titulo}">1 de 3 · O cargo: Líder da EBD</strong>${r37Caixa(p, texto, { fundo: p.sup })}${r21Ouro(p, 'Li. Próxima: LGPD', 'seta', 44)}${r20Nota(p, 'O aceite com a sua senha vem na 3ª parte e vale para as três.')}`);
+  const lado = r32Car(p, 'O seu termo de 2027', r18Etiq(p, 'lendo a 1ª', 'ouro'), r31Fatos(p, [['O cargo', 'Líder da EBD de Vila Nova (nº 7)'], ['Mandato', '08/01/2027 a 31/12/2027'], ['Posto por', 'Pr. Abel Nogueira, dirigente'], ['A parte 1', 'o modelo “Líder da EBD”, de hoje'], ['O aceite', 'na 3ª parte, com a sua senha']]));
+  const parte1 = r32Car(p, '1 de 3 · Termo de posse e serviço voluntário · Líder da EBD', '', `${texto}<div style="border-top:1px solid ${p.linha};padding-top:10px;display:flex;align-items:center;gap:10px"><span style="flex:1;font-size:12.5px;color:${p.suave}">Depois vêm a LGPD e o acesso, iguais para todos.</span>${r21Ouro(p, 'Li. Próxima: LGPD', 'seta', 42)}</div>`);
+  const tit = r18Tit(p, 'O seu termo de 2027 para aceitar', `todo mundo que trabalha na igreja e usa o sistema assina o seu · chegou hoje · ${R37_MOD_HOJE}`);
+  return r28Mv(p, R36_USU.lucas, ['Termo de posse'], `${tit}${r17Dois(lado, parte1, '1fr 1.5fr')}`);
+}
+const r37Modelo = (p, k, d) => { const cel = ehCel(d); return k === 'lista' ? r37ModLista(p, cel) : k === 'pessoa' ? r37ModPessoa(p, cel) : r37ModNovo(p, cel); };
+const PERFIS37_MOD = [['novo', 'Secretaria Geral · o modelo novo'], ['lista', 'Secretaria Geral · depois de salvar'], ['pessoa', 'Lucas, líder da EBD de Vila Nova · o termo com o texto novo']];
+
+/* ---------------- 5 e 6. FINANCEIRO, O INCREMENTO 11: O RELATÓRIO DO MÊS FECHADO E "MINHAS CONTRIBUIÇÕES" ---------------- */
+// O fechamento do mês e a reabertura JÁ TÊM desenho aprovado: a r28 "A auditoria ao vivo e o fechamento do mês" (23/11/2026):
+// o Conselho Fiscal confere cada nota, a nota trava com 2 de 3, o voto da maioria fecha o mês perto da prestação de contas, e
+// reabrir só com a maioria e a autorização do Ministério, com a data. O que falta desenhar é (a) o RELATÓRIO de cada congregação
+// no mês fechado (o que ficou, para a congregação, a área, a Geral e o Conselho) e (b) "Minhas contribuições" na Minha vida.
+// As regras do dinheiro, só as decididas (plano da fase 10, "A realidade do dinheiro" e as rodadas 20 a 27): o relatório fecha
+// quando a Geral aceita o último repasse do mês; do arrecadado saem antes as despesas congregacionais (o aluguel, o lote); a
+// parte da Geral é 60% do líquido e só ela sai do saldo da congregação na Geral; o resto já é da congregação. Os tipos de oferta
+// são a oferta de culto (sem nome) e a oferta voluntária (pode vir junto do dízimo). O adiantado ("mês posterior") soma no mês a
+// que se refere. O relatório que não fechou no mês vai junto com o seguinte ("referente aos meses de janeiro e fevereiro").
+// O dinheiro em espécie vira Pix logo (a realidade da igreja, não o Regimento). O que NÃO está decidido vai em pergunta, no alto.
+// O exemplo: janeiro de 2027 (o 1º mês no sistema novo), fechado pelo Conselho Fiscal em 17/02/2027; hoje é 22/02/2027.
+const R37_FIN_HOJE = '22/02/2027';
+// janeiro de Vila Nova: os 3 repasses, o que entrou e as despesas congregacionais
+const R37_VN_REP = [['1º', '01 a 10/01', '11/01', '0512', 5840], ['2º', '11 a 20/01', '21/01', '0538', 6110], ['3º', '21 a 31/01', '01/02', '0571', 4970]];
+const R37_VN_ENT = [['Dízimos', '158 folhas lançadas no mês', 15380], ['Oferta de culto', '9 lançamentos', 1260], ['Oferta voluntária', 'junto do dízimo, 14 folhas', 280]];
+const R37_VN_DESP = [['Despesas congregacionais', 'o aluguel do salão (R$ 900,00) e a parcela do lote (R$ 350,00), descontados antes', 1250]];
+const r37Soma = L => L.reduce((a, x) => a + x[x.length - 1], 0);
+const r37Liq = (arr, desp) => arr - desp, r37Geral = (arr, desp) => Math.round((arr - desp) * 0.6 * 100) / 100;
+// uma linha do relatório: rótulo, detalhe, valor (o tipo: 'soma' em negrito, 'menos' com o sinal, 'geral' em ouro)
+function r37RelLinha(p, rot, det, v, tipo, cel) {
+  const forte = tipo === 'soma' || tipo === 'geral' || tipo === 'fica';
+  const cor = tipo === 'geral' ? (p.e ? '#FFC933' : '#8A5A00') : p.titulo;
+  return `<div style="display:flex;align-items:center;gap:10px;min-height:${cel ? 32 : 34}px;${tipo === 'soma' || tipo === 'geral' ? `border-top:1.5px solid ${p.borda};` : `border-top:1px solid ${p.linha};`}${tipo === 'geral' ? `background:${p.e ? '#3A2E0B' : '#FFF8E1'};margin:0 -14px;padding:0 14px;` : ''}"><div style="flex:1;min-width:0;line-height:1.25"><div style="font-size:13px;font-weight:${forte ? 700 : 500};color:${p.titulo}">${rot}</div>${det && !cel ? `<div style="font-size:11.5px;color:${p.suave}">${det}</div>` : ''}</div><span style="font-size:${forte ? 14 : 13}px;font-weight:${forte ? 800 : 600};color:${cor};font-variant-numeric:tabular-nums;white-space:nowrap">${tipo === 'menos' ? '− ' : ''}${r18R(v)}</span></div>`;
+}
+function r37RelDinheiro(p, cel) {
+  const arr = r37Soma(R37_VN_ENT), desp = r37Soma(R37_VN_DESP), liq = r37Liq(arr, desp), g = r37Geral(arr, desp);
+  const linhas = `${R37_VN_ENT.map(x => r37RelLinha(p, x[0], x[1], x[2], '', cel)).join('')}${r37RelLinha(p, 'Arrecadado em janeiro', 'nos 3 repasses', arr, 'soma', cel)}${R37_VN_DESP.map(x => r37RelLinha(p, x[0], x[1], x[2], 'menos', cel)).join('')}${r37RelLinha(p, 'Líquido', '', liq, 'soma', cel)}${r37RelLinha(p, 'A parte da Geral (60% do líquido)', 'saiu do saldo de Vila Nova na Geral em 01/02', g, 'geral', cel)}${r37RelLinha(p, 'O resto, de Vila Nova', '40% do líquido e o dinheiro das despesas congregacionais', arr - g, 'fica', cel)}`;
+  return r32Car(p, cel ? 'O dinheiro de janeiro' : 'O dinheiro de janeiro de 2027', r18Etiq(p, `${ic('cadeado', R17_TONS.verde[1], 12, 2.4)}fechado`, 'verde'), `<div style="display:flex;flex-direction:column">${linhas.replace(/border-top:1px solid [^;]*;/, '')}</div>`, cel);
+}
+const R37_CF_FECHOU = 'Fechado em 17/02/2027 pelo Conselho Fiscal, por maioria (Ana Lúcia Ramos e Paulo Mendes)';
+// o relatório de Vila Nova, para a tesouraria (e o mesmo para o Conselho, com o "reabrir")
+function r37RelLocal(p, cel, conselho) {
+  const k = conselho ? 'conselho' : 'local';
+  const fatos = r31Fatos(p, [['As folhas', 'da 70.051 à 70.212 · 3 marcadas “mês posterior” somam em fevereiro'], ['O relatório fechou', '01/02, quando a Geral aceitou o 3º repasse (recibo 0571)'], ['O Conselho Fiscal', '41 notas de Vila Nova, todas travadas · o mês fechado em 17/02'], ['A prestação de contas', '18/02/2027']], cel);
+  const reps = r32Car(p, 'Os repasses de janeiro', r18Etiq(p, '3', 'azul'), R37_VN_REP.map((x, i) => r28Pes(p, r32Ic(p, 'recibo'), `${x[0]} repasse · ${x[1]}`, `aceito em ${x[2]} · recibo ${x[3]}`, `<span style="font-size:13px;font-weight:700;color:${p.titulo};font-variant-numeric:tabular-nums">${r18R(x[4])}</span>`, { i, alt: 42 })).join(''));
+  const reabrir = conselho ? r32Car(p, 'Reabrir janeiro?', '', `<div style="font-size:12.5px;line-height:1.45;color:${p.texto}">Só com a maioria do Conselho Fiscal e a autorização do Ministério, com a data da reunião, como aprovado na rodada 28. Enquanto faltar uma das duas, janeiro continua fechado.</div>${r21Linha(p, 'Pedir a reabertura de janeiro', 'chave')}`, cel) : r20Nota(p, 'Fechado, nada mais muda em janeiro: o que chegar depois cai em fevereiro. Reabrir, só a maioria do Conselho Fiscal com a autorização do Ministério.');
+  const baixar = m8Linha(p, 'Baixar para a prestação de contas', 'impressora');
+  if (cel) return r20Cel(p, k, 'Relatório do mês', `<div style="display:flex;align-items:center;gap:8px"><strong style="flex:1;font-size:15px;color:${p.titulo}">Vila Nova · janeiro de 2027</strong>${r18Etiq(p, 'fechado em 17/02', 'verde')}</div>${r37RelDinheiro(p, 1)}${conselho ? r21Linha(p, 'Pedir a reabertura de janeiro', 'chave') : r21Linha(p, 'Baixar para a prestação de contas', 'impressora')}${r20Nota(p, conselho ? 'Reabrir: a maioria do Conselho e a autorização do Ministério.' : 'Fechado: nada mais muda em janeiro.')}`);
+  const tit = r18Tit(p, 'Relatório de janeiro de 2027 · Vila Nova', `${R37_CF_FECHOU} · ${R37_FIN_HOJE}`, `${conselho ? r18Troca(p, 'local') : ''}${baixar}`);
+  return r20Casca(p, k, 'Relatório do mês', `${tit}${r27Caminho(p, [['Aberto', '01/01', 'ok'], ['Repasses', '3 mandados e aceitos', 'ok'], ['O relatório fechou', '01/02, o 3º repasse', 'ok'], ['Notas travadas', '2 de 3 em cada', 'ok'], ['O mês fechado', 'Conselho, 17/02', 'ok']])}${r17Dois(r37RelDinheiro(p, 0), r18Col(reps, r32Car(p, 'Como fechou', '', fatos), reabrir), '1.1fr 1fr')}`);
+}
+// as congregações no mês: [nome, área, arrecadado, despesas congregacionais, fechou em (ou '' = não fechou)]
+const R37_CONGS = [['Vila Nova', 'Área 2', 16920, 1250, '01/02'], ['Cidade Jardim', 'Área 2', 12480, 600, '31/01'], ['Bela Vista', 'Área 2', 10950, 0, '01/02'], ['Jardim Ipê', 'Área 2', 8730, 450, '31/01'], ['Monte Sião', 'Área 2', 6210, 0, '02/02'], ['Nova Esperança', 'Área 2', 0, 0, '']];
+const R37_CONGS_G = [['Cristo Rei', 'Área 1', 14650, 800, '31/01'], ['Vila Nova', 'Área 2', 16920, 1250, '01/02'], ['Primavera', 'Área 5', 11340, 900, '01/02'], ['Liberdade', 'Área 4', 9870, 300, '31/01'], ['Nova Esperança', 'Área 2', 0, 0, ''], ['Esperança', 'Área 11', 7420, 0, '02/02']];
+function r37RelTabela(p, L, comArea) {
+  const linha = x => { const fechou = !!x[4]; return [x[0], ...(comArea ? [x[1]] : []), fechou ? r20Num(r18R(x[2]), p.titulo, 13) : `<span style="color:${p.suave}">—</span>`, fechou ? r20Num(r18R(r37Liq(x[2], x[3])), p.titulo, 13) : `<span style="color:${p.suave}">—</span>`, fechou ? r20Num(r18R(r37Geral(x[2], x[3])), p.e ? '#FFC933' : '#8A5A00', 13) : `<span style="color:${p.suave}">—</span>`, fechou ? r18Etiq(p, `fechou em ${x[4]}`, 'verde') : r18Etiq(p, 'vai com fevereiro', 'verm')]; };
+  return r16aTab(p, comArea ? 'minmax(0,1.2fr) 80px 120px 120px 130px 140px' : 'minmax(0,1.3fr) 130px 130px 140px 150px', ['Congregação', ...(comArea ? ['Área'] : []), 'Arrecadado', 'Líquido', 'Parte da Geral', 'O relatório'], L.map(linha));
+}
+function r37RelArea(p, cel) {
+  const nums = r16aNum(p, [['11 de 12', 'Relatórios de janeiro fechados', 'na Área 2'], ['17/02', 'O Conselho fechou janeiro', 'por maioria'], ['1', 'Vai com fevereiro', 'Nova Esperança', m8Verm(p)]], 3);
+  if (cel) return r20Cel(p, 'area', 'Relatório do mês', `${r16aNum(p, [['11 de 12', 'fechados'], ['1', 'vai com fevereiro', '', m8Verm(p)]], 2)}${r16aListaCel(p, R37_CONGS.map(x => [x[0], x[4] ? `parte da Geral ${r18R(r37Geral(x[2], x[3]))}` : 'não fechou janeiro', x[4] ? r18Etiq(p, x[4], 'verde') : r18Etiq(p, 'fevereiro', 'verm')]))}`);
+  const tit = r18Tit(p, 'Relatórios de janeiro de 2027 · Área 2', `a área acompanha · ${R37_CF_FECHOU.replace('Fechado', 'o mês fechado')} · ${R37_FIN_HOJE}`, r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo' }));
+  return r20Casca(p, 'area', 'Relatório do mês', `${tit}${nums}${r37RelTabela(p, R37_CONGS)}<div style="font-size:12.5px;color:${p.suave};padding:0 4px">+ 6 congregações da Área 2 · toque numa linha para abrir o relatório</div>${r16aAviso(p, '<strong>Nova Esperança não fechou o relatório de janeiro.</strong> Ele vai junto com o de fevereiro, “referente aos meses de janeiro e fevereiro”.', 'alerta')}`);
+}
+function r37RelGeral(p, cel) {
+  const nums = r16aNum(p, [['44 de 45', 'Relatórios de janeiro fechados', 'o último aceito em 02/02'], ['17/02', 'O mês fechado', 'pelo Conselho Fiscal'], ['18/02', 'A prestação de contas', 'de janeiro'], ['1', 'Vai com fevereiro', 'Nova Esperança, Área 2', m8Verm(p)]], 4);
+  if (cel) return r20Cel(p, 'geral', 'Relatório do mês', `${r16aNum(p, [['44 de 45', 'fechados'], ['17/02', 'o mês fechado']], 2)}${r16aListaCel(p, R37_CONGS_G.slice(0, 5).map(x => [`${x[0]} · ${x[1]}`, x[4] ? `parte da Geral ${r18R(r37Geral(x[2], x[3]))}` : 'não fechou janeiro', x[4] ? r18Etiq(p, x[4], 'verde') : r18Etiq(p, 'fevereiro', 'verm')]))}`);
+  const tit = r18Tit(p, 'Relatórios de janeiro de 2027 · as 45 congregações', `${R37_CF_FECHOU} · ${R37_FIN_HOJE}`, `${chipFiltro(p, 'Todas', true)}${chipFiltro(p, 'Por área')}`);
+  return r20Casca(p, 'geral', 'Relatório do mês', `${tit}${nums}${r37RelTabela(p, R37_CONGS_G, 1)}<div style="font-size:12.5px;color:${p.suave};padding:0 4px">+ 39 congregações · a ordem é pelo número de abertura</div>${r16aAviso(p, 'A parte da Geral de cada relatório já saiu do saldo de cada congregação quando a Geral aceitou o último repasse do mês. O rateio divide só a parte da Geral.')}`);
+}
+// o Conselho Fiscal: o mês fechado, os votos e o caminho para reabrir (o relatório de Vila Nova aberto)
+const r37RelConselho = (p, cel) => r37RelLocal(p, cel, 1);
+const r37Relatorio = (p, k, d) => { const cel = ehCel(d); return k === 'area' ? r37RelArea(p, cel) : k === 'geral' ? r37RelGeral(p, cel) : k === 'conselho' ? r37RelConselho(p, cel) : r37RelLocal(p, cel); };
+const PERFIS37_REL = [['local', 'Tesouraria de Vila Nova · janeiro, fechado'], ['area', 'Tesouraria da Área 2 · as 12 em janeiro'], ['geral', 'Tesouraria Geral · as 45 em janeiro'], ['conselho', 'Conselho Fiscal · o relatório e reabrir']];
+
+/* ---- "Minhas contribuições": o que a tesouraria lançou no nome do membro (o r22 "Meus dízimos" cresce) ---- */
+// A Márcia Alves, de Vila Nova. Cada recibo: [dia, o que, folha, valor, nota]. O bloco sai da folha (blocos de 50: a 70.051 é do 1.401).
+const R37_MARCIA = { ini: 'MA', nome: 'Márcia Alves', papel: 'Membro · Vila Nova' };
+const r37Bloco = n => Math.floor((n - 1) / 50).toLocaleString('pt-BR');
+const r37Folha = n => n.toLocaleString('pt-BR');
+const R37_JAN = [['05/01', 'Dízimo e oferta voluntária', 70064, 320, ''], ['15/01', 'Dízimo por Pix', 70131, 200, 'o Pix que você informou, ligado a este recibo'], ['28/01', 'Dízimo', 70198, 160, '']];
+const R37_FEV = [['30/01', 'Dízimo de fevereiro, entregue em janeiro', 70205, 300, 'mês posterior: soma em fevereiro'], ['10/02', 'Oferta voluntária', 70251, 40, '']];
+const r37RecLinha = (p, x, i, cel) => r28Pes(p, r32Ic(p, x[1].includes('Pix') ? 'celular' : 'recibo'), x[1], `${x[0]} · recibo nº ${r37Folha(x[2])} · bloco ${r37Bloco(x[2])}${x[4] && !cel ? ` · ${x[4]}` : ''}`, `<span style="font-size:13.5px;font-weight:700;color:${p.titulo};font-variant-numeric:tabular-nums">${r18R(x[3])}</span>`, { i, alt: cel ? 46 : 48 });
+function r37Meses(p, sel, cel) {
+  const M = [['Fevereiro', 'aberto · a tesouraria ainda lança', r37Soma(R37_FEV), 2, 'azul'], ['Janeiro', 'fechado pelo Conselho Fiscal em 17/02', r37Soma(R37_JAN), 3, 'verde']];
+  return r32Car(p, '2027, mês a mês', '', `${M.map((x, i) => r28Pes(p, `<span style="width:32px;height:32px;border-radius:9px;flex:none;background:${x[4] === 'verde' ? '#DDF3EF' : '#E3ECFD'};display:flex;align-items:center;justify-content:center">${ic(x[4] === 'verde' ? 'cadeado' : 'calendario', x[4] === 'verde' ? '#0F766E' : '#1D4ED8', 16, 2)}</span>`, `${x[0]} · ${x[3]} recibos`, x[1], `<span style="font-size:14px;font-weight:800;color:${p.titulo};font-variant-numeric:tabular-nums">${r18R(x[2])}</span>`, { i, alt: 50, sel: x[0] === sel })).join('')}${r20Nota(p, 'Até 31/12/2026, as contribuições ficaram no sistema antigo.')}`, cel);
+}
+const r37ContNums = (p, cel) => r16aNum(p, [[r18R(r37Soma(R37_JAN) + r37Soma(R37_FEV)), 'Em 2027', 'janeiro e fevereiro'], ['5', 'Recibos', 'no seu nome'], ['1', 'Pix esperando', 'o recibo da tesouraria']].slice(0, cel ? 2 : 3), cel ? 2 : 3);
+const r37PixInformar = (p, cel) => r21Ouro(p, 'Informar um dízimo dado por Pix', 'celular', cel ? 44 : 42);
+function r37ContMes(p, mes, cel) {
+  const L = mes === 'Janeiro' ? R37_JAN : R37_FEV;
+  const cab = mes === 'Janeiro' ? r18Etiq(p, `${ic('cadeado', R17_TONS.verde[1], 12, 2.4)}fechado`, 'verde') : r18Etiq(p, 'aberto', 'azul');
+  const pe = mes === 'Janeiro' ? 'Janeiro está fechado: estes recibos não mudam mais.' : 'Fevereiro ainda está aberto: se faltar um recibo, fale com a tesouraria de Vila Nova.';
+  const pix = mes === 'Fevereiro' ? r28Pes(p, r32Ic(p, 'relogio', 'ouro'), 'Dízimo por Pix · R$ 200,00', '14/02 · você informou · esperando o recibo da tesouraria', r18Etiq(p, 'esperando', 'ouro'), { i: 1, alt: cel ? 46 : 48 }) : '';
+  return r32Car(p, `Os recibos de ${mes.toLowerCase()}`, cab, `${L.map((x, i) => r37RecLinha(p, x, i, cel)).join('')}${pix}${r20Nota(p, pe)}`, cel);
+}
+function r37Contrib(p, mes, cel) {
+  if (cel) return r28MvCel(p, 'Minhas contribuições', `${r37ContNums(p, 1)}${r37ContMes(p, mes, 1)}${r37PixInformar(p, 1)}`);
+  const tit = r18Tit(p, 'Minhas contribuições', `o que a tesouraria lançou no seu nome · só você vê · ${R37_FIN_HOJE}`);
+  return r28Mv(p, R37_MARCIA, ['Minhas contribuições'], `${tit}${r37ContNums(p)}${r17Dois(r18Col(r37Meses(p, mes), r37PixInformar(p), r20Nota(p, 'A oferta de culto não tem nome: não aparece aqui. Aparecem o dízimo e a oferta voluntária lançados no seu nome.')), r37ContMes(p, mes), '1fr 1.25fr')}`);
+}
+// informar um Pix (o r22 aprovado, sem mudança) e o Pix que a tesouraria não confirmou, com o motivo
+function r37ContPix(p, cel) {
+  const form = r32Car(p, 'Informar um dízimo dado por Pix', '', `${r16aAviso(p, cel ? 'O normal é entregar à tesouraria. Pelo Pix, ela escreve o recibo no bloco, e o número aparece aqui.' : 'O normal é entregar à tesouraria. Mesmo pelo Pix, ela escreve o recibo de papel no bloco, e você vê o número aqui.')}<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${r37Campo(p, 'Valor', 'R$ 150,00', { obrig: 1, foco: 1 })}${r37Campo(p, 'Dia e hora do Pix', '22/02/2027, 10h15', { obrig: 1, icone: 'calendario' })}</div>${r21Ouro(p, 'Informar à tesouraria', 'check', cel ? 44 : 42)}`, cel);
+  const nao = r32Car(p, 'Um Pix não confirmado', r18Etiq(p, 'não confirmado', 'verm'), `${r31Fatos(p, [['O Pix', '14/02, R$ 200,00'], ['A tesouraria', 'não confirmou em 16/02'], ['O motivo', 'o mesmo dízimo foi entregue no papel no mesmo dia: recibo nº 70.262']], cel)}${r20Nota(p, 'Você também foi avisada no sininho. Não concorda? Fale com a tesouraria de Vila Nova.')}`, cel);
+  if (cel) return r28MvCel(p, 'Minhas contribuições', `${nao}${form}`);
+  const tit = r18Tit(p, 'Minhas contribuições · o dízimo por Pix', `como aprovado na rodada 22 · ${R37_FIN_HOJE}`, m8Linha(p, 'Voltar', 'voltar'));
+  return r28Mv(p, R37_MARCIA, ['Minhas contribuições', 'Pix'], `${tit}${r17Dois(form, nao, '1.1fr 1fr')}`);
+}
+const r37Contribuicoes = (p, k, d) => { const cel = ehCel(d); return k === 'pix' ? r37ContPix(p, cel) : r37Contrib(p, k === 'fevereiro' ? 'Fevereiro' : 'Janeiro', cel); };
+const PERFIS37_CONT = [['janeiro', 'Márcia, membro de Vila Nova · janeiro, fechado'], ['fevereiro', 'Márcia · fevereiro, aberto, com o dízimo adiantado'], ['pix', 'Márcia · informar um Pix e o Pix não confirmado']];
+
+// As regras de dinheiro que NÃO estão decididas: vão em pergunta no alto de cada tela, com a minha recomendação.
+const R37_PERG_REL = r37Pergunta([
+  ['Quando o Conselho Fiscal reabre um mês e a correção muda a parte da Geral (por exemplo, um dízimo de R$ 200,00 lançado em Vila Nova em vez de Monte Sião), onde entra a diferença?', 'a diferença entra no próprio mês reaberto, e o saldo das duas congregações na Geral se acerta no dia em que o Conselho fecha de novo, com uma linha “acerto da reabertura de janeiro” no extrato de cada uma. O relatório antigo fica guardado, com a data e a ata da reabertura.'],
+  ['A congregação que não fechou o relatório no mês (Nova Esperança, no exemplo) entra no fechamento do Conselho Fiscal daquele mês?', 'o Conselho fecha o mês com as outras 44, e Nova Esperança entra no fechamento de fevereiro com o relatório “referente aos meses de janeiro e fevereiro”, sem prender o fechamento de todos.']
+]);
+const R37_PERG_CONT = r37Pergunta([
+  ['As contribuições de antes de 2027 (do sistema antigo) aparecem em “Minhas contribuições”?', 'não. A lista começa em 01/01/2027, o 1º mês no sistema novo; a importação de 30/12 traz o cadastro das pessoas, não os recibos antigos. Quem precisar de um recibo antigo pede à tesouraria.'],
+  ['Quando a tesouraria não acha o Pix que o membro informou, o que ela faz?', 'ela marca “não confirmado” com o motivo, numa lista curta (não achei o Pix no extrato; já foi entregue no papel), e o membro é avisado no sininho. O Pix não confirmado não entra em nenhum relatório.']
+]);
+
+// A explicação da rodada 37 que fala da Estrutura (Módulo 3: "culto" liberado), FORA do desenho das telas.
+const EXPLICA_R37 = `<div style="padding:12px 14px;border-radius:12px;background:#FFF4D1;border:1.5px solid #FFB800;margin-bottom:10px"><p style="margin:0"><strong>A rodada 37 traz só as telas que nunca tiveram desenho aprovado</strong> e que a construção ia fazer pelos padrões (decidido por você em 08/12). Assim você vê cada uma antes de ser construída. Não há tela nova de função nova: são partes de telas que você já aprovou.</p></div>
+<p><strong>São 6 telas, cada uma numa versão só, com os dados de mentira de sempre. Em cada tela, troque quem está vendo nos botões logo acima.</strong></p>
+<ol>
+<li><strong>Fichas repetidas</strong> (Membros): juntar duas fichas da mesma pessoa, conferir o número que veio repetido da importação, ver as junções feitas e desfazer uma (só a Secretaria Geral, em até 30 dias, com o motivo), e marcar duas fichas que a lista não achou sozinha. São partes da tela 11, “Fichas repetidas”, já aprovada.</li>
+<li><strong>O endereço e o site da congregação</strong> (Estrutura): a aba “Endereço e site” da ficha, o bairro da lista, o CEP, mudar um ponto de culto e o lugar do botão “Congregação nova” no celular.</li>
+<li><strong>Criar a senha pelo link</strong> (a entrada no sistema): quem recebe um cargo ganha um link no e-mail, que vale uma vez, por 24 horas; o link que não vale mais; e, sem e-mail, a senha provisória dada pelo nível de cima.</li>
+<li><strong>“+ Modelo novo” dos modelos do termo de posse</strong> (Estrutura, só a Geral): escrever o texto do cargo para uma função que ainda não tem modelo próprio.</li>
+<li><strong>O relatório do mês fechado</strong> (Financeiro): o que fica do mês de cada congregação depois que o Conselho Fiscal fecha, para a congregação, a área, a Geral e o Conselho.</li>
+<li><strong>Minhas contribuições</strong> (a Minha vida do membro): os recibos lançados no nome dele, mês a mês, com o dízimo por Pix que você já aprovou na rodada 22.</li>
+</ol>
+<p><strong>O fechamento do mês e a reabertura já estão aprovados</strong> (rodada 28, “A auditoria ao vivo e o fechamento do mês”, em 23/11): a nota trava com 2 de 3 conselheiros, o mês fecha pela maioria, e reabrir só com a maioria do Conselho Fiscal e a autorização do Ministério. Por isso não voltam aqui: as telas 5 e 6 mostram o que vem depois.</p>
+<p><strong>Há 4 perguntas de dinheiro</strong> que ainda não estão decididas, no alto das telas 5 e 6, cada uma com a minha recomendação. Não desenhei por suposição: onde o desenho mostra uma delas, ele segue a recomendação e muda se você decidir outra coisa.</p>
+<p>Os botões de assinar dizem “com a minha senha”: desde 03/12 a entrada é pela senha própria. Os detalhes que eu decidi pelo simples estão marcados “Para conferir”, na explicação de cada tela, nunca dentro do desenho.</p>`;
+
+const R37_EX_END = {
+  local: '<strong>A secretaria de Vila Nova abre a ficha da congregação e toca em “Editar ›” do endereço:</strong> abre a aba “Endereço e site”. À esquerda, o formulário: a rua, o número, o bairro, o CEP, o telefone e o lugar no mapa. À direita, como o site mostra a congregação, com os cultos. Ao guardar, o site muda sozinho. <em>Para conferir: mudam o endereço o dirigente e a secretaria da congregação, o pastor da área e a Secretaria Geral; os cultos se mudam na aba ao lado, “Cultos e pontos de culto”.</em>',
+  bairro: '<strong>O bairro vem de uma lista da cidade</strong>, com a busca, para não haver o mesmo bairro escrito de três jeitos. Se o bairro não está na lista, “Não achei o bairro: pedir à Geral”. O CEP com menos de 8 números mostra o erro em vermelho e não deixa guardar. <em>Para conferir: (1) a lista dos bairros é a do mapa aprovado na rodada 33; (2) a cidade com um CEP só aceita esse CEP, e o site mostra a rua escrita.</em>',
+  area: '<strong>O pastor da Área 2 muda o endereço de Monte Sião</strong>, que está sem dirigente: o aviso no alto diz que, enquanto isso, a área cuida da ficha. O resto é igual ao de Vila Nova.',
+  geral: '<strong>A Secretaria Geral vê, além do formulário, quem mudou o endereço</strong>: cada mudança com o nome, a data e o antes e depois (a Débora mudou o telefone de Vila Nova). Só a Geral vê essa história completa. <em>Para conferir: a congregação e a área não veem essa lista; o resto da tela é igual.</em>',
+  ponto: '<strong>Mudar um ponto de culto:</strong> o ponto de Altamira (quinta, 19h30, com o diácono Otávio Lima) mudou da casa da irmã Lúcia para a casa do irmão Jair. O formulário mostra o antes, e o site muda junto. Embaixo, “Encerrar este ponto”, com a data. <em>Para conferir: “Encerrar este ponto” é novo (o ponto encerrado sai do site na data e fica na história da congregação); quem muda é o mesmo que muda o endereço.</em>',
+  areas: '<strong>O lugar do botão “Congregação nova” no celular.</strong> No notebook, fica como aprovado na rodada 35. No celular, ele estava no fim da tela, colado na barra do telefone; agora fica no alto, logo abaixo dos números, junto de “Área nova”, como no notebook. A lista das congregações vem depois, pelo número.'
+};
+const R37_EX_MOD = {
+  novo: '<strong>A Secretaria Geral toca em “+ Modelo novo”</strong> nos modelos do termo de posse (aprovados na rodada 34). Dá o nome (“Líder da EBD”), escolhe os cargos que usam o modelo (os que já têm modelo aparecem apagados, com “já tem modelo”) e escreve o texto da parte 1, a do cargo. Os campos em amarelo, como [cargo] e [data da posse], o sistema preenche. Embaixo, o que é igual em todos e o sistema põe sozinho. <em>Para conferir: o modelo novo muda só a parte 1; a LGPD e o acesso continuam iguais para todos.</em>',
+  lista: '<strong>Depois de salvar:</strong> a lista dos modelos ganha “Líder da EBD”, e “Outras funções com acesso” fica com menos cargos. À direita, o que muda: quem for posto como líder ou vice-líder da EBD recebe o termo com o texto novo; os 12 termos da EBD já aceitos ficam como foram aceitos. <em>Para conferir: mudar o modelo depois vale só para os termos novos, como nos outros modelos.</em>',
+  pessoa: '<strong>O Lucas, líder da EBD de Vila Nova, abre o termo</strong> na Minha vida: a parte 1 de 3 já vem com o texto do modelo novo. O aceite com a senha vem na 3ª parte e vale para as três, como aprovado na rodada 34.'
+};
+const R37_DEC_END = 'Versão única: a aba “Endereço e site” da ficha (o formulário à esquerda, como o site mostra à direita), o bairro da lista e o CEP, mudar um ponto de culto e o botão “Congregação nova” no alto do celular. Troque em “Quem está vendo”.';
+
+// A explicação da rodada 37 (fica na página, FORA do desenho das telas). A da Estrutura e a da rodada estão em r37-lista-mod3.js.
+const R37_EX_REP = {
+  geral: '<strong>A Secretaria Geral abre “Fichas repetidas” na aba “Parecem a mesma pessoa”.</strong> No alto, as 4 abas da tela 11: parecem a mesma pessoa, números a conferir, junções feitas e marcar duas fichas. A Geral vê primeiro as duplas de áreas diferentes, que só ela junta (o Raimundo de Monte Sião e de Primavera; a Francisca de Betel e de Esperança). “Comparar” abre a comparação aprovada na tela 11. Embaixo, a regra: fica sempre a matrícula mais antiga. <em>Para conferir: (1) a dupla de duas congregações da mesma área, a área junta; de áreas diferentes, só a Geral; (2) a dupla marcada por uma pessoa (a Joana, marcada pela Débora) aparece com o nome de quem marcou.</em>',
+  area: '<strong>A secretaria da Área 2 vê só as duplas das congregações dela</strong> (o José Carlos de Cidade Jardim e de Bela Vista, que ela mesma junta). A dupla em que uma ficha é de outra área aparece com “vai para a Secretaria Geral”, sem o botão de juntar. <em>Para conferir: a área vê a dupla com outra área, para saber que ela existe, mas não junta.</em>',
+  local: '<strong>Vila Nova confere um número que veio repetido da importação.</strong> A matrícula 4521 veio duas vezes no arquivo do sistema pago: o Paulo Henrique Souza e a Rosa Souza. A secretaria confere com a carteirinha antiga, escreve o que viu e confirma; a Rosa ficou com o número novo, 972118. Enquanto não se confere, a carteirinha de papel não sai. <em>Para conferir: (1) quem confere é a secretaria da congregação da pessoa; a área e a Geral também podem; (2) ninguém confere a própria ficha (a Débora vê “outra pessoa confere”); (3) fica registrado quem conferiu e o que escreveu.</em>',
+  desfazer: '<strong>A Secretaria Geral desfaz uma junção.</strong> A Marta Silva Costa (972122 entrou na 972121, em 12/01, pela Débora) não era a mesma pessoa: são primas. A Geral escreve o motivo e confirma com a senha. As duas fichas voltam como eram, os 6 registros que passaram voltam para a 972122, e a credencial cancelada na junção continua cancelada. <em>Para conferir: (1) só em até 30 dias da junção (esta, até 11/02); depois, só pela correção da ficha; (2) a junção em que alguém já mexeu na ficha depois (a do Sebastião, em 25/01) aparece marcada na lista, para a Geral olhar antes de desfazer.</em>',
+  juncoes: '<strong>Vila Nova vê as junções feitas</strong>, as mais novas primeiro: quem juntou, quando, quantos registros passaram e até quando a Geral ainda pode desfazer. A da Lídia aparece desfeita (“eram mãe e filha”); a do Antônio, feita pela importação em 30/12, já passou dos 30 dias. À direita: juntou por engano, peça à Secretaria Geral.',
+  marcar: '<strong>Marcar duas fichas que a lista não achou sozinha:</strong> a Valdirene Souza Melo (972157) e a Waldirene S. Melo (972166), com o nome escrito diferente. A secretaria digita as duas matrículas, vê as duas fichas lado a lado, escreve por que acha que é a mesma pessoa e marca. Marcar não junta nada: a dupla entra em “Parecem a mesma pessoa”, e quem junta segue a regra de sempre. <em>Para conferir: só se marcam fichas que a pessoa vê; as duas ficam com o aviso até alguém juntar ou dizer que não são a mesma pessoa.</em>'
+};
+const R37_EX_SENHA = {
+  mandado: '<strong>O dirigente de Vila Nova põe a Débora como 1ª secretária.</strong> A senha de antes dela cai, e o link para criar a senha nova vai para o e-mail da ficha (deb•••@gmail.com). A tela diz isso e mostra “Mandar o link de novo”. À direita, quem ainda está esperando: a Débora (o link vale até 06/01, 9h12), o Rafael (o link venceu em 04/01: mandar de novo) e a Sueli (sem e-mail: a provisória vem da área). Decidido por você em 04/12. <em>Para conferir: mandar de novo cancela o link anterior; se o e-mail da ficha estiver errado, corrige-se a ficha e manda-se de novo.</em>',
+  email: '<strong>O e-mail que chega à Débora</strong>: quem a pôs no cargo, o cargo, o botão “Criar a minha senha” e até quando o link vale. Vem de um endereço que não recebe resposta. <em>Para conferir: o e-mail não leva senha nem matrícula, só o link.</em>',
+  criar: '<strong>A página do link:</strong> com o fundo azul e o logo das telas de entrada de hoje, o nome e o cargo dela, a senha duas vezes (com o olho para ver), as regras da senha marcadas conforme ela digita e “Lembrar este aparelho”. Ao criar, ela já entra. <em>Para conferir: as regras da senha são as do construído (pelo menos 8 caracteres e as duas iguais); o link vale uma vez só, por 24 horas.</em>',
+  naovale: '<strong>O link que não vale mais</strong> (já usado, vencido ou trocado por outro): o aviso explica por quê e o que fazer: pedir outro à secretaria que pôs no cargo. Se ela já criou a senha, entra ali mesmo.',
+  semEmail: '<strong>Sem e-mail na ficha:</strong> a secretaria da Área 2 gera a senha provisória da Sueli (2ª tesoureira de Vila Nova). Ela vale 7 dias e é entregue em mãos ou por telefone, nunca por foto em grupo. Embaixo, quem gera para quem: a congregação para quem não tem cargo; a área para a congregação; a Secretaria Geral para a área; e, na Geral, outra pessoa da Secretaria Geral, com o aviso ao Presidente. Decidido por você em 04/12. <em>Para conferir: fica registrado quem gerou; ninguém gera a própria.</em>',
+  provisoria: '<strong>A Sueli entra com a provisória</strong> e o sistema pede, antes de tudo, que ela crie a senha dela, que só ela sabe. Depois disso a provisória não vale mais.'
+};
+const R37_EX_REL = {
+  local: '<strong>A tesouraria de Vila Nova abre o relatório de janeiro de 2027, fechado.</strong> No alto, o caminho do mês, todo feito: aberto, os 3 repasses, o relatório fechado quando a Geral aceitou o último repasse, as notas travadas e o mês fechado pelo Conselho em 17/02. À esquerda, o dinheiro: dízimos, oferta de culto e oferta voluntária = arrecadado (R$ 16.920,00); menos as despesas congregacionais (R$ 1.250,00) = líquido (R$ 15.670,00); a parte da Geral, 60% do líquido (R$ 9.402,00), que saiu do saldo de Vila Nova; e o resto, de Vila Nova (R$ 7.518,00). À direita, os 3 repasses com os recibos e como fechou. <em>Para conferir: (1) “Baixar para a prestação de contas” tira o relatório para o papel; (2) o que chegar depois do fechamento cai em fevereiro.</em>',
+  area: '<strong>A tesouraria da Área 2 vê os relatórios de janeiro das 12 congregações</strong>: 11 fechados e Nova Esperança, que não fechou e vai junto com fevereiro, “referente aos meses de janeiro e fevereiro”. Em cada linha, o arrecadado, o líquido e a parte da Geral; tocando, abre o relatório da congregação. <em>Para conferir: a área só acompanha; não fecha nem reabre.</em>',
+  geral: '<strong>A Tesouraria Geral vê as 45 congregações em janeiro</strong>: 44 fechadas, a data do fechamento do Conselho e a da prestação de contas, com o filtro por área. Embaixo, a regra: a parte da Geral sai do saldo de cada congregação quando o último repasse é aceito, e o rateio divide só a parte da Geral.',
+  conselho: '<strong>O Conselho Fiscal abre o mesmo relatório de Vila Nova</strong> e, no lugar do aviso, vê “Reabrir janeiro?”: pedir a reabertura leva ao caminho aprovado na rodada 28 (a maioria do Conselho e a autorização do Ministério, com a data da reunião). As 2 perguntas no alto são sobre o que acontece depois de reabrir e sobre a congregação que não fechou.'
+};
+const R37_EX_CONT = {
+  janeiro: '<strong>A Márcia, membro de Vila Nova, abre “Minhas contribuições” na Minha vida.</strong> Só ela vê. No alto, o total de 2027 e quantos recibos. À esquerda, os meses: fevereiro aberto, janeiro fechado pelo Conselho. À direita, os recibos de janeiro, cada um com o dia, o que foi, o número do recibo e o bloco (o bloco sai da folha, como você decidiu em 22/11), e o Pix ligado ao recibo. A oferta de culto não tem nome e não aparece. <em>Para conferir: “Meus dízimos” (rodada 22) passa a se chamar “Minhas contribuições”, porque mostra também a oferta voluntária.</em>',
+  fevereiro: '<strong>Fevereiro, ainda aberto:</strong> o dízimo de fevereiro entregue em 30/01 aparece aqui, com “mês posterior: soma em fevereiro”, e o Pix que ela informou em 14/02 aparece esperando o recibo da tesouraria. Se faltar um recibo, ela fala com a tesouraria de Vila Nova.',
+  pix: '<strong>Informar um dízimo por Pix</strong>, como aprovado na rodada 22 (sem mudança): o valor, o dia e a hora. Ao lado, o Pix que a tesouraria não confirmou, com o motivo: o mesmo dízimo foi entregue no papel no mesmo dia. <em>Esta parte segue a minha recomendação da 2ª pergunta no alto e muda se você decidir outra coisa.</em>'
+};
+
+const TELAS_R37 = [
+  r37T('r37-repetidas', 'Fichas repetidas: juntar, conferir o número e desfazer', 'Membros · Cuidados com o cadastro', 'Versão única: as 4 partes da tela 11 aprovada (parecem a mesma pessoa, números a conferir, junções feitas e marcar duas fichas), a partir do que foi construído. Desfazer, só a Secretaria Geral, em até 30 dias e com o motivo. Troque em “Quem está vendo”.', 'Versão única, das partes da tela 11 aprovada; cada nível vê as duplas que pode juntar.', r37Repetidas, PERFIS37_REP, R37_EX_REP),
+  r37T('r37-endereco', 'O endereço e o site da congregação', 'Estrutura · Igrejas', R37_DEC_END, 'Versão única: o formulário à esquerda e o site à direita, que muda sozinho ao guardar.', r37EndTela, PERFIS37_END, R37_EX_END, { mod3: 1 }),
+  r37T('r37-senha', 'Criar a senha pelo link do e-mail', 'Entrar no sistema', 'Versão única: quem recebe um cargo ganha um link no e-mail (uma vez, 24 horas) para criar a senha; o link que não vale mais; sem e-mail, a provisória do nível de cima. Pelas telas de entrada de hoje. Troque em “Quem está vendo”.', 'Versão única, com o fundo e o logo das telas de entrada de hoje.', r37Senha, PERFIS37_SENHA, R37_EX_SENHA),
+  r37T('r37-modelo', '“+ Modelo novo” do termo de posse', 'Estrutura · Só a Geral', 'Versão única: a Secretaria Geral escreve o texto do cargo (a parte 1 do termo) para uma função que ainda não tem modelo; os termos já aceitos não mudam. Troque em “Quem está vendo”.', 'Versão única, nos modelos do termo de posse aprovados na rodada 34.', r37Modelo, PERFIS37_MOD, R37_EX_MOD, { mod3: 1 }),
+  r37T('r37-relatorio', 'O relatório do mês fechado', 'Financeiro · Relatórios', 'Versão única: o relatório de cada congregação depois que o Conselho Fiscal fecha o mês (o arrecadado, as despesas congregacionais, o líquido, a parte da Geral e o resto da congregação), para a congregação, a área, a Geral e o Conselho. O fechamento e a reabertura são os da rodada 28. Troque em “Quem está vendo”.', 'Versão única, com as contas do mês fechado e o caminho aprovado para reabrir.', r37Relatorio, PERFIS37_REL, R37_EX_REL, { pergunta: R37_PERG_REL }),
+  r37T('r37-contribuicoes', 'Minhas contribuições', 'Minha vida · o membro', 'Versão única: os recibos lançados no nome do membro, mês a mês, com o número e o bloco, o dízimo adiantado e o dízimo por Pix da rodada 22. Só o próprio membro vê. Troque em “Quem está vendo”.', 'Versão única, na Minha vida, a partir de “Meus dízimos” da rodada 22.', r37Contribuicoes, PERFIS37_CONT, R37_EX_CONT, { pergunta: R37_PERG_CONT })
+];
+TELAS.unshift(...TELAS_R37.map(t => Object.assign({}, t, { rodada: 37 })));
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const $ = id => document.getElementById(id);
+const porId = id => TELAS.findIndex(t => t.id === id);
+const estado = { tela: 0, opcao: 0, modo: 'claro', perfil: 0, disp: 'notebook' };
+try {
+  const s = JSON.parse(localStorage.getItem('propostas-r15') || '{}');
+  if (s.disp === 'celular') estado.disp = 'celular';
+  const i = porId(s.id);
+  if (i >= 0 && TELAS[i].rodada === 37) { estado.tela = i; estado.opcao = TELAS[i].opcoes[s.opcao] ? s.opcao : 0; }
+} catch (e) { }
+const lembrar = () => { try { localStorage.setItem('propostas-r15', JSON.stringify({ id: TELAS[estado.tela].id, opcao: estado.opcao, modo: estado.modo, disp: estado.disp })); } catch (e) { } };
+let db = null, escolhas = {}, obsSuja = false, geralSuja = false;
+const tela = () => TELAS[estado.tela];
+const perfilAtual = () => tela().perfis ? tela().perfis[estado.perfil][0] : undefined;
+const dispAtual = () => tela().disp ? estado.disp : (tela().w < 500 ? 'celular' : 'notebook');
+const dims = () => { const t = tela(); return t.disp && estado.disp === 'celular' ? { w: 390, h: 844 } : { w: t.w, h: t.h }; };
+const desenhar = () => comBarraDoCelular(tela().opcoes[estado.opcao][2](P(estado.modo), perfilAtual(), dispAtual()));
+
+// Página nova a partir da rodada 31 (24/11/2026). As rodadas 19 a 30 (KMeb…) e 2 a 18 (G1gj…) ficam nas páginas antigas, intactas como arquivo do que já foi aprovado;
+// o "Já aprovados" é um link para ela (abre em outra aba). A chave 'propostas-r15' (a tela em que ele estava) continua a mesma.
+const RODADA_ATUAL = 37;
+const GRUPOS_TELAS = [[37, "Rodada 37: as telas que nunca tiveram desenho, antes de construir (juntar fichas, o endereço da congregação, o link de criar a senha, o modelo novo do termo, o relatório do mês fechado e Minhas contribuições) (para escolher agora)"]];
+let explicaAberta = true;
+try { explicaAberta = localStorage.getItem('propostas-explica-r37') !== 'fechada'; } catch (e) { }
+document.addEventListener('toggle', ev => { const d = ev.target; if (!d || !d.classList || !d.classList.contains('explica')) return; explicaAberta = d.open; try { localStorage.setItem('propostas-explica-r37', d.open ? 'aberta' : 'fechada'); } catch (e) { } }, true);
+function botoesDaRodada(r) {
+  return TELAS.map((t, i) => {
+    if (t.rodada !== r) return '';
+    const e = escolhas[t.id];
+    const marca = e && e.opcao ? `<span class="marca ok">Aprovada: opção ${e.opcao}</span>` : '<span class="marca">Falta escolher</span>';
+    return `<button type="button" class="tela-btn" data-tela="${i}" aria-pressed="${i === estado.tela}"><small>${t.parte}</small><strong>${t.nome}</strong>${marca}</button>`;
+  }).join('');
+}
+// rodadas recolhidas embaixo da atual: uma página por rodada, não há nenhuma (GRUPOS_TELAS só com a 37) (aberta se ele abriu, ou se a tela escolhida é dela)
+let antigaAberta = false;
+try { antigaAberta = localStorage.getItem('propostas-r37-antigas') === 'aberta'; } catch (e) { }
+document.addEventListener('toggle', ev => { const d = ev.target; if (!d || !d.classList || !d.classList.contains('antiga')) return; antigaAberta = d.open; try { localStorage.setItem('propostas-r37-antigas', d.open ? 'aberta' : 'fechada'); } catch (e) { } }, true);
+function renderTelas() {
+  const atual = GRUPOS_TELAS.find(g => g[0] === RODADA_ATUAL), antigas = GRUPOS_TELAS.filter(g => g[0] !== RODADA_ATUAL);
+  const aberta = antigaAberta || (TELAS[estado.tela] && TELAS[estado.tela].rodada !== RODADA_ATUAL);
+  $('telas').innerHTML = `<div class="rodada"><h2>${atual[1]}</h2><details class="explica"${explicaAberta ? ' open' : ''}><summary>O que muda nesta rodada (leia primeiro)</summary>${EXPLICA_R37}</details><div class="telas-grid">${botoesDaRodada(atual[0])}</div></div>` + antigas.map(g => `<details class="antiga"${aberta ? ' open' : ''}><summary>${g[1]}</summary><div class="telas-grid">${botoesDaRodada(g[0])}</div></details>`).join('');
+}
+function renderOpcoes() {
+  const t = tela(), e = escolhas[t.id];
+  $('opcoes').innerHTML = '<span class="grupo-rot">Opção</span>' + t.opcoes.map((o, i) => `<button type="button" class="op-btn" data-op="${i}" aria-pressed="${i === estado.opcao}" title="${o[0]}">${i + 1}. ${o[0]}${e && e.opcao === i + 1 ? '<span class="ok">✓</span>' : ''}</button>`).join('');
+  $('decidido').innerHTML = `<strong>Rodada ${t.rodada} · ${t.nome}.</strong> ${t.decidido}`;
+  const o = t.opcoes[estado.opcao];
+  $('desc').innerHTML = `<strong>Opção ${estado.opcao + 1}: ${o[0]}.</strong> ${o[1]}`;
+  if (t.explica && t.perfis && t.explica[t.perfis[estado.perfil][0]]) $('desc').innerHTML += `<span class="passo-expl">${t.explica[t.perfis[estado.perfil][0]]}</span>`;
+  $('aprovar').textContent = `Aprovo a opção ${estado.opcao + 1} (${o[0]})`;
+  const pf = $('perfis');
+  if (t.perfis) {
+    pf.hidden = false;
+    pf.innerHTML = '<span class="grupo-rot">' + (t.perfisRot || 'Quem está vendo') + '</span>' + t.perfis.map((x, i) => `<button type="button" class="modo-btn" data-perfil="${i}" aria-pressed="${i === estado.perfil}">${x[1]}</button>`).join('');
+  } else { pf.hidden = true; pf.innerHTML = ''; }
+  const dv = $('dispositivos');
+  if (t.disp) {
+    dv.hidden = false;
+    dv.innerHTML = '<span class="grupo-rot">Onde ver</span>' + [['notebook', 'Notebook'], ['celular', 'Celular']].map(x => `<button type="button" class="modo-btn" data-disp="${x[0]}" aria-pressed="${estado.disp === x[0]}">${x[1]}</button>`).join('');
+  } else { dv.hidden = true; dv.innerHTML = ''; }
+}
+function renderPrevia() {
+  const t = dims(), palco = $('palco');
+  palco.style.width = t.w + 'px';
+  palco.style.height = t.h + 'px';
+  palco.style.borderRadius = t.w < 500 ? '38px' : '10px';
+  palco.innerHTML = desenhar();
+  ajustar();
+  renderCheia();
+}
+function ajustar() {
+  const t = dims(), q = $('quadro'), palco = $('palco');
+  const larg = q.clientWidth, pad = t.w < 500 ? 24 : 0;
+  const s = Math.min(1, (larg - pad * 2) / t.w);
+  palco.style.transform = `scale(${s})`;
+  palco.style.left = Math.max(0, (larg - t.w * s) / 2) + 'px';
+  palco.style.top = pad + 'px';
+  q.style.height = (t.h * s + pad * 2) + 'px';
+}
+function renderCheia() {
+  if ($('cheia').hidden) return;
+  const t = tela(), dd = dims(), pc = $('cheia-palco');
+  pc.style.width = dd.w + 'px';
+  pc.style.height = dd.h + 'px';
+  pc.style.borderRadius = dd.w < 500 ? '38px' : '10px';
+  pc.innerHTML = desenhar();
+  encaixarCheia();
+  $('cheia-titulo').textContent = `${t.nome} · opção ${estado.opcao + 1} de ${t.opcoes.length}: ${t.opcoes[estado.opcao][0]}` + (t.disp ? ` · ${estado.disp}` : '') + (t.perfis ? ` · ${t.perfis[estado.perfil][1]}` : '');
+}
+function encaixarCheia() {
+  if ($('cheia').hidden) return;
+  const t = dims(), area = $('cheia-area'), pc = $('cheia-palco');
+  const w = area.clientWidth, h = area.clientHeight;
+  if (!w || !h) return;
+  const s = Math.min(w / t.w, h / t.h, 1.6);
+  pc.style.transform = `scale(${s})`;
+  pc.style.left = (w - t.w * s) / 2 + 'px';
+  pc.style.top = Math.max(0, (h - t.h * s) / 2) + 'px';
+}
+function abrirCheia() { $('cheia').hidden = false; document.body.style.overflow = 'hidden'; renderCheia(); $('cheia-fechar').focus(); }
+function fecharCheia() { $('cheia').hidden = true; document.body.style.overflow = ''; $('tela-cheia').focus(); }
+const LIMITE_OBS = 20000;
+const RASCUNHO = id => 'propostas-rascunho:' + id;
+const lerRascunho = id => { try { return localStorage.getItem(RASCUNHO(id)); } catch (e) { return null; } };
+const gravarRascunho = (id, v) => { try { if (v) localStorage.setItem(RASCUNHO(id), v); else localStorage.removeItem(RASCUNHO(id)); } catch (e) { } };
+const fmtN = n => n.toLocaleString('pt-BR');
+function contar(campo, alvo) { const n = $(campo).value.length, el = $(alvo); if (!el) return; el.textContent = `${fmtN(n)} de ${fmtN(LIMITE_OBS)} caracteres`; el.classList.toggle('perto', n >= LIMITE_OBS * 0.95); }
+function renderAprovacao(trocouTela) {
+  const t = tela(), e = escolhas[t.id];
+  if (trocouTela || !obsSuja) {
+    const salvo = (e && e.observacao) || '', r = lerRascunho(t.id);
+    if (r && r !== salvo) { $('obs').value = r; obsSuja = true; $('rascunho').textContent = 'Rascunho recuperado deste aparelho: ainda não foi guardado.'; }
+    else { $('obs').value = salvo; obsSuja = false; $('rascunho').textContent = ''; if (r && r === salvo) gravarRascunho(t.id, ''); }
+  }
+  if (obsSuja && e && $('obs').value === (e.observacao || '')) { obsSuja = false; gravarRascunho(t.id, ''); $('rascunho').textContent = ''; }
+  contar('obs', 'obs-conta');
+  if (!db) return;
+  $('situacao').innerHTML = e && e.opcao
+    ? `Nesta tela você aprovou a <strong>opção ${e.opcao} (${e.nome || ''})</strong>${e.em ? ' em ' + new Date(e.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}.`
+    : (e && e.observacao ? 'Você deixou uma observação nesta tela, mas ainda não aprovou nenhuma opção.' : 'Você ainda não aprovou nenhuma opção desta tela.');
+  $('tirar').hidden = !(e && e.opcao);
+}
+function tudo(trocouTela) { renderTelas(); renderOpcoes(); renderPrevia(); renderAprovacao(trocouTela); lembrar(); }
+
+document.addEventListener('click', ev => {
+  const bt = ev.target.closest('button');
+  if (!bt) return;
+  if (bt.dataset.tela !== undefined) { estado.tela = +bt.dataset.tela; estado.opcao = 0; estado.perfil = 0; tudo(true); return; }
+  if (bt.dataset.op !== undefined) { estado.opcao = +bt.dataset.op; renderOpcoes(); renderPrevia(); lembrar(); return; }
+  if (bt.dataset.perfil !== undefined) { estado.perfil = +bt.dataset.perfil; renderOpcoes(); renderPrevia(); return; }
+  if (bt.dataset.disp !== undefined) { estado.disp = bt.dataset.disp; renderOpcoes(); renderPrevia(); lembrar(); return; }
+  if (bt.id === 'tela-cheia') { abrirCheia(); return; }
+  if (bt.id === 'cheia-fechar') { fecharCheia(); return; }
+  if (bt.id === 'cheia-anterior' || bt.id === 'cheia-proxima') {
+    const n = tela().opcoes.length;
+    estado.opcao = (estado.opcao + (bt.id === 'cheia-proxima' ? 1 : n - 1)) % n;
+    renderOpcoes(); renderPrevia(); lembrar(); return;
+  }
+  if (bt.id === 'aprovar') salvar('aprovar');
+  if (bt.id === 'guardar-obs') salvar('obs');
+  if (bt.id === 'tirar') salvar('tirar');
+  if (bt.id === 'guardar-geral') salvarGeral();
+});
+document.addEventListener('keydown', ev => {
+  if ($('cheia').hidden) return;
+  if (ev.key === 'Escape') fecharCheia();
+  else if (ev.key === 'ArrowRight') $('cheia-proxima').click();
+  else if (ev.key === 'ArrowLeft') $('cheia-anterior').click();
+});
+$('obs').addEventListener('input', () => { obsSuja = true; gravarRascunho(tela().id, $('obs').value); contar('obs', 'obs-conta'); $('rascunho').textContent = 'Rascunho guardado neste aparelho enquanto você escreve.'; });
+$('obs-geral').addEventListener('input', () => { geralSuja = true; gravarRascunho('geral-r37', $('obs-geral').value); contar('obs-geral', 'geral-conta'); $('rascunho-geral').textContent = 'Rascunho guardado neste aparelho enquanto você escreve.'; });
+new ResizeObserver(() => ajustar()).observe($('quadro'));
+new ResizeObserver(() => encaixarCheia()).observe($('cheia-area'));
+
+async function salvar(tipo) {
+  if (!db) { $('aviso').textContent = 'Esta página não consegue guardar aqui. Diga na conversa qual opção você aprova.'; return; }
+  const t = tela(), e = escolhas[t.id] || {}, o = t.opcoes[estado.opcao];
+  const obs = $('obs').value.trim().slice(0, LIMITE_OBS);
+  const doc = tipo === 'aprovar' ? { opcao: estado.opcao + 1, nome: o[0], observacao: obs, em: new Date().toISOString() }
+    : tipo === 'tirar' ? { opcao: null, nome: '', observacao: obs, em: new Date().toISOString() }
+      : { opcao: e.opcao || null, nome: e.nome || '', observacao: obs, em: e.em || new Date().toISOString() };
+  const botoes = ['aprovar', 'guardar-obs', 'tirar'].map($);
+  botoes.forEach(b => { b.disabled = true; });
+  try {
+    await db.doc('escolhas/' + t.id).set(doc);
+    obsSuja = false; gravarRascunho(t.id, ''); $('rascunho').textContent = '';
+    $('aviso').textContent = tipo === 'aprovar' ? `Guardado: você aprovou a opção ${estado.opcao + 1} da tela "${t.nome}".` : tipo === 'tirar' ? 'Guardado: esta tela voltou para "falta escolher".' : 'Observação guardada.';
+  } catch (err) {
+    $('aviso').textContent = 'Não consegui guardar agora. Tente de novo em instantes ou me diga na conversa.';
+  } finally { botoes.forEach(b => { b.disabled = false; }); }
+}
+async function salvarGeral() {
+  if (!db) { $('aviso-geral').textContent = 'Esta página não consegue guardar aqui. Escreva a observação na conversa.'; return; }
+  try {
+    await db.doc('escolhas/geral-r37').set({ observacao: $('obs-geral').value.trim().slice(0, LIMITE_OBS), em: new Date().toISOString() });
+    geralSuja = false; gravarRascunho('geral-r37', ''); $('rascunho-geral').textContent = '';
+    $('aviso-geral').textContent = 'Observação geral guardada.';
+  } catch (err) { $('aviso-geral').textContent = 'Não consegui guardar agora. Tente de novo em instantes.'; }
+}
+
+tudo(true);
+{ const r = lerRascunho('geral-r37'); if (r) { $('obs-geral').value = r; geralSuja = true; $('rascunho-geral').textContent = 'Rascunho recuperado deste aparelho: ainda não foi guardado.'; } contar('obs-geral', 'geral-conta'); }
+$('situacao').textContent = 'Carregando as suas escolhas…';
+(async () => {
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) {
+    $('situacao').textContent = 'Aqui a página não consegue guardar a escolha. Olhe as opções e me diga na conversa qual você aprova.';
+    ['aprovar', 'guardar-obs', 'guardar-geral'].forEach(id => { $(id).disabled = true; });
+    $('tirar').hidden = true;
+    return;
+  }
+  db.collection('escolhas').onSnapshot(snap => {
+    escolhas = {};
+    snap.docs.forEach(d => { if (d.exists) escolhas[d.id] = d.data(); });
+    { const g = (escolhas['geral-r37'] && escolhas['geral-r37'].observacao) || ''; if (!geralSuja) $('obs-geral').value = g; else if ($('obs-geral').value === g) { geralSuja = false; gravarRascunho('geral-r37', ''); $('rascunho-geral').textContent = ''; } contar('obs-geral', 'geral-conta'); }
+    renderTelas(); renderOpcoes(); renderAprovacao(false);
+  }, () => { $('situacao').textContent = 'Não consegui ler as escolhas guardadas agora. Recarregue a página.'; });
+})();
+
+</script>

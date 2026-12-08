@@ -16,8 +16,8 @@ let html = fs.readFileSync(path.join(pasta, 'propostas-r36', 'index.html'), 'utf
 const t = (a, b, todos) => { if (!html.includes(a)) throw new Error('não achei: ' + a.slice(0, 90)); html = todos ? html.split(a).join(b) : html.replace(a, () => b); };
 const antes = Buffer.byteLength(html);
 // os fontes da 37: os da Estrutura (Módulo 3) à parte, para a procura das palavras
-const FONTES_MOD3 = ['r37-endereco.js', 'r37-modelo.js'];
-const FONTES = ['r37-base.js', 'r37-repetidas.js', 'r37-endereco.js', 'r37-senha.js', 'r37-modelo.js', 'r37-financeiro.js', 'r37-lista.js'];
+const FONTES_MOD3 = ['r37-endereco.js', 'r37-modelo.js', 'r37-lista-mod3.js'];
+const FONTES = ['r37-base.js', 'r37-repetidas.js', 'r37-endereco.js', 'r37-senha.js', 'r37-modelo.js', 'r37-financeiro.js', 'r37-lista-mod3.js', 'r37-lista.js'];
 const ler = f => fs.readFileSync(path.join(pasta, f), 'utf8');
 const fontes37 = FONTES.map(ler).join('\n');
 const fontes37Mod3 = FONTES_MOD3.map(ler).join('\n');

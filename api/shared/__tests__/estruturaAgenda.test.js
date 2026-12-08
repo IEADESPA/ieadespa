@@ -243,18 +243,69 @@ test("no fim de semana da ceia geral, o domingo da Sede diz \"culto na Sede\"", 
   expect(t.split("\n")[0]).toMatch(/: culto na Sede \(não há ceia local\)$/);
 });
 
-describe("o endereço e o contato da congregação (F2; o que vai para a ficha e para o site)", () => {
-  test("o que é válido fica arrumado: o CEP com o traço, a UF em maiúscula, o telefone no jeito brasileiro; o vazio fica sem valor", () => {
-    expect(A.validarEndereco({ endereco: " Rua Sete, 410 ", bairro: "Vila Nova", cidade: "Parauapebas", estado: "pa", cep: "68515000", telefone: "94991000707" }))
-      .toEqual({ endereco: "Rua Sete, 410", bairro: "Vila Nova", cidade: "Parauapebas", estado: "PA", cep: "68515-000", telefone: "(94) 99100-0707" });
-    expect(A.validarEndereco({ endereco: "Rua Sete, 410", bairro: "", cidade: " ", estado: "", cep: "", telefone: "" }))
-      .toEqual({ endereco: "Rua Sete, 410", bairro: null, cidade: null, estado: null, cep: null, telefone: null });
-    expect(A.validarEndereco({ endereco: "Rua Sete, 410", cep: "68515-000", telefone: "(94) 3346-0000" })).toMatchObject({ cep: "68515-000", telefone: "(94) 3346-0000" });
+describe("o endereço e o contato da congregação (F2 e r37-endereco; o que vai para a ficha e para o site)", () => {
+  test("o que é válido fica arrumado: o bairro da lista (o id), o CEP com o traço, a UF em maiúscula, o telefone no jeito brasileiro; o vazio fica sem valor", () => {
+    expect(A.validarEndereco({ endereco: " Rua Sete, 410 ", bairroId: 12, cidade: "Parauapebas", estado: "pa", cep: "68515000", telefone: "94991000707" }))
+      .toEqual({ endereco: "Rua Sete, 410", bairroId: 12, cidade: "Parauapebas", estado: "PA", cep: "68515-000", telefone: "(94) 99100-0707" });
+    expect(A.validarEndereco({ endereco: "Rua Sete, 410", bairroId: 12, cidade: " ", estado: "", cep: "", telefone: "" }))
+      .toEqual({ endereco: "Rua Sete, 410", bairroId: 12, cidade: null, estado: null, cep: null, telefone: null });
+    expect(A.validarEndereco({ endereco: "Rua Sete, 410", bairroId: 12, cep: "68515-000", telefone: "(94) 3346-0000" })).toMatchObject({ cep: "68515-000", telefone: "(94) 3346-0000" });
+  });
+  test("o bairro é obrigatório e vem da lista (o número do bairro; o texto escrito não vale mais)", () => {
+    expect(A.validarEndereco({ endereco: "Rua Sete, 410" }).erro).toMatch(/bairro da lista/i);
+    for (const bairroId of ["Vila Nova", "12", 0, -1, 1.5, 2 ** 40, null, [12], {}]) {
+      expect([bairroId, A.validarEndereco({ endereco: "Rua Sete, 410", bairroId }).erro]).toEqual([bairroId, expect.stringMatching(/bairro da lista/i)]);
+    }
   });
   test("lixo não passa (e diz o que falta)", () => {
     const lixo = [null, [], "Rua Sete", {}, { endereco: "" }, { endereco: "x".repeat(301) }, { endereco: "Rua", estado: "PAR" }, { endereco: "Rua", estado: "P1" },
-      { endereco: "Rua", cep: "123" }, { endereco: "Rua", telefone: "123" }, { endereco: "Rua", telefone: "9499100070799" }, { endereco: "Rua", bairro: 5 },
-      { endereco: "Rua", cidade: "x".repeat(151) }, { endereco: "Rua", bairro: "x".repeat(151) }, { endereco: 410 }];
-    for (const b of lixo) expect([b, typeof A.validarEndereco(b).erro]).toEqual([b, "string"]);
+      { endereco: "Rua", cep: "123" }, { endereco: "Rua", telefone: "123" }, { endereco: "Rua", telefone: "9499100070799" },
+      { endereco: "Rua", cidade: "x".repeat(151) }, { endereco: 410 }];
+    for (const b of lixo) expect([b, typeof A.validarEndereco({ bairroId: 12, ...(b && typeof b === "object" && !Array.isArray(b) ? b : {}) }).erro, typeof A.validarEndereco(b).erro])
+      .toEqual([b, "string", "string"]);
+  });
+});
+
+describe("o link do Google Maps da igreja (r37-endereco: só a Geral põe; o lugar sai do link)", () => {
+  test("o link completo: o pino exato (!3d…!4d…) vale mais que o centro da tela (@lat,lng); o lugar vem arredondado", () => {
+    const link = "https://www.google.com/maps/place/Igreja/@-6.0700000,-49.9000000,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d-6.0675123!4d-49.9034567";
+    expect(A.validarLinkDoMapa(link)).toEqual({ mapsUrl: link, lat: -6.067512, lng: -49.903457 });
+    expect(A.validarLinkDoMapa(" https://www.google.com.br/maps/@-6.0675,-49.9034,18z ")).toEqual({ mapsUrl: "https://www.google.com.br/maps/@-6.0675,-49.9034,18z", lat: -6.0675, lng: -49.9034 });
+    expect(A.validarLinkDoMapa("https://maps.google.com/?q=-6.0675,-49.9034")).toMatchObject({ lat: -6.0675, lng: -49.9034 });
+    expect(A.validarLinkDoMapa("https://www.google.com/maps/search/?api=1&query=-6.0675,-49.9034")).toMatchObject({ lat: -6.0675, lng: -49.9034 });
+  });
+  test("o link curto não traz o lugar: a mensagem diz o que fazer", () => {
+    expect(A.validarLinkDoMapa("https://maps.app.goo.gl/AbCdEf123").erro).toMatch(/link curto/i);
+    expect(A.validarLinkDoMapa("https://goo.gl/maps/AbCdEf123").erro).toMatch(/link curto/i);
+  });
+  test("só o Google Maps, com https: outro endereço, sem o lugar, ou lixo, não passa", () => {
+    const ruins = ["", "   ", null, undefined, 5, {}, [], "-6.0675, -49.9034", "http://www.google.com/maps/@-6.0675,-49.9034,17z",
+      "https://www.google.com.evil.com/maps/@-6.0675,-49.9034,17z", "https://evil.com/?https://www.google.com/maps/@-6.0675,-49.9034",
+      "https://www.google.com/search?q=-6.0675,-49.9034", "javascript:alert(1)//https://www.google.com/maps/@-6.0675,-49.9034",
+      "https://www.google.com/maps/place/Igreja", "https://www.google.com/maps/@0,0,17z", "https://www.google.com/maps/@-96.1,-49.9,17z",
+      "https://www.google.com/maps/@-6.0675,-49.9034,17z" + "x".repeat(600), "https://www.google.com/maps/@-6.0675,-49.9034,17z\u0000"];
+    for (const l of ruins) expect([l, typeof A.validarLinkDoMapa(l).erro]).toEqual([l, "string"]);
+  });
+});
+
+describe("quem mudou o endereço (r37-endereco: a Geral vê o que mudou, de quê para quê)", () => {
+  const antes = { endereco: "Rua Sete, 410", bairro: "Vila Nova", bairroId: 4, cidade: "Parauapebas", estado: "PA", cep: "68515-000", telefone: "(94) 3346-1020", mapsUrl: null };
+  test("uma mudança: o campo, de quê para quê", () => {
+    expect(A.oQueMudouNoEndereco(antes, { ...antes, telefone: "(94) 99100-0707" })).toBe("o telefone, de (94) 3346-1020 para (94) 99100-0707");
+  });
+  test("o bairro escrito que passa a ser o da lista, com o mesmo nome: \"o bairro, da lista\"", () => {
+    expect(A.oQueMudouNoEndereco({ ...antes, bairroId: null }, antes)).toBe("o bairro, da lista");
+    expect(A.oQueMudouNoEndereco(antes, { ...antes, bairro: "Altamira", bairroId: 9 })).toBe("o bairro, de Vila Nova para Altamira");
+  });
+  test("o que não havia e o que saiu; o link do mapa sem o endereço inteiro", () => {
+    expect(A.oQueMudouNoEndereco({ ...antes, telefone: null }, antes)).toBe("o telefone: (94) 3346-1020");
+    expect(A.oQueMudouNoEndereco(antes, { ...antes, cep: null })).toBe("o CEP, apagado");
+    expect(A.oQueMudouNoEndereco(antes, { ...antes, mapsUrl: "https://www.google.com/maps/@-6.0675,-49.9034,17z" })).toBe("o link do mapa");
+  });
+  test("várias de uma vez, na ordem do formulário; nada mudou: null (não entra na lista)", () => {
+    expect(A.oQueMudouNoEndereco(antes, { ...antes, endereco: "Rua Oito, 12", cep: "68515-100" }))
+      .toBe("o endereço, de Rua Sete, 410 para Rua Oito, 12; o CEP, de 68515-000 para 68515-100");
+    expect(A.oQueMudouNoEndereco(antes, { ...antes })).toBeNull();
+    expect(A.oQueMudouNoEndereco(null, antes)).toBe("o endereço: Rua Sete, 410; o bairro: Vila Nova; o CEP: 68515-000; o telefone: (94) 3346-1020; a cidade: Parauapebas; o estado: PA");
   });
 });

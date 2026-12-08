@@ -142,6 +142,7 @@ function domingosDaIgreja(ctx, de, ate) {
 const texto = (v, max) => (typeof v === "string" && v.trim() && v.trim().length <= max ? v.trim() : null);
 const diaOk = (v) => Number.isInteger(v) && v >= 0 && v <= 6;
 const objeto = (b) => b && typeof b === "object" && !Array.isArray(b);
+const { interpretarPonto } = require("./territorio");
 
 function validarCulto(b) {
   if (!objeto(b)) return { erro: "Pedido inválido." };
@@ -237,8 +238,10 @@ function validarEndereco(b) {
   };
   const endereco = texto(b.endereco, 300);
   if (!endereco) return { erro: "Escreva o endereço: a rua e o número (até 300 letras)." };
-  const bairro = opcional(b.bairro, 150), cidade = opcional(b.cidade, 150), estado = opcional(b.estado, 2), cep = opcional(b.cep, 10), tel = opcional(b.telefone, 30);
-  if (bairro.erro) return { erro: "O bairro tem até 150 letras." };
+  // r37-endereco: o bairro se escolhe na lista fixa da cidade (a mesma da ficha do membro); o nome que o site mostra vem da lista
+  const bairroId = typeof b.bairroId === "number" && Number.isInteger(b.bairroId) && b.bairroId > 0 && b.bairroId <= 2147483647 ? b.bairroId : null;
+  if (!bairroId) return { erro: "Escolha o bairro da lista. Se ele não estiver lá, peça à Geral." };
+  const cidade = opcional(b.cidade, 150), estado = opcional(b.estado, 2), cep = opcional(b.cep, 10), tel = opcional(b.telefone, 30);
   if (cidade.erro) return { erro: "A cidade tem até 150 letras." };
   if (estado.erro || (estado.valor && !/^[A-Za-z]{2}$/.test(estado.valor))) return { erro: "O estado são as 2 letras (ex.: PA)." };
   const digitosCep = cep.valor ? cep.valor.replace(/\D/g, "") : "";
@@ -248,8 +251,50 @@ function validarEndereco(b) {
     return { erro: "O telefone tem o DDD e o número (ex.: (94) 99100-0707)." };
   }
   const telefone = digitosTel ? `(${digitosTel.slice(0, 2)}) ${digitosTel.slice(2, -4)}-${digitosTel.slice(-4)}` : null;
-  return { endereco, bairro: bairro.valor, cidade: cidade.valor, estado: estado.valor ? estado.valor.toUpperCase() : null,
+  return { endereco, bairroId, cidade: cidade.valor, estado: estado.valor ? estado.valor.toUpperCase() : null,
     cep: digitosCep ? `${digitosCep.slice(0, 5)}-${digitosCep.slice(5)}` : null, telefone };
+}
+
+// O lugar da igreja (r37-endereco, a observação dele de 08/12): NÃO há alfinete; é o link do Google Maps, que só a Geral põe. O lugar (latitude e
+// longitude) sai do próprio link, pelo mesmo jeito do Território (shared/territorio.interpretarPonto: o pino exato "!3d…!4d…" vale mais que o centro
+// da tela "@lat,lng", que vale mais que "q=lat,lng"); o link curto não traz o lugar. Só https e só o Google Maps: o site mostra esse link para todos.
+const HOSTS_DO_MAPA = new Set(["google.com", "www.google.com", "google.com.br", "www.google.com.br", "maps.google.com", "maps.google.com.br"]);
+function validarLinkDoMapa(v) {
+  const link = typeof v === "string" ? v.trim() : "";
+  if (!link) return { erro: "Cole o link do Google Maps da igreja." };
+  if (link.length > 500 || /[\u0000-\u001F\u007F\s]/.test(link)) return { erro: "O link do mapa tem até 500 letras, sem espaço." };
+  if (/^https:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps)\//i.test(link)) {
+    return { erro: "O link curto não traz o lugar: abra-o no navegador e cole o endereço completo que aparece (o que tem @ e os números)." };
+  }
+  let url = null;
+  try { url = new URL(link); } catch (_) { url = null; }
+  const host = url ? url.hostname.toLowerCase() : "";
+  const doMapa = !!url && url.protocol === "https:" && !url.username && !url.password && !url.port && HOSTS_DO_MAPA.has(host)
+    && (host.startsWith("maps.") || url.pathname === "/maps" || url.pathname.startsWith("/maps/"));
+  if (!doMapa) return { erro: "O link tem de ser do Google Maps (o que começa com https://www.google.com/maps)." };
+  const ponto = interpretarPonto(link);
+  if (!ponto.valido) return { erro: "Não achei o lugar nesse link. Abra a igreja no Google Maps e copie o endereço completo da barra do navegador (o que tem @ e os números)." };
+  return { mapsUrl: link, lat: ponto.lat, lng: ponto.lng };
+}
+
+// "Quem mudou o endereço" (r37-endereco, só a Geral vê): o que mudou numa gravação, na ordem do formulário, de quê para quê ("o telefone, de (94) 3346-1020
+// para (94) 99100-0707"). O bairro escrito que passa a ser o da lista com o mesmo nome: "o bairro, da lista". O link do mapa só pelo nome (é longo).
+// Nada mudou: null (a gravação não entra na lista).
+const CAMPOS_DO_ENDERECO = [["endereco", "o endereço"], ["bairro", "o bairro"], ["cep", "o CEP"], ["telefone", "o telefone"], ["cidade", "a cidade"], ["estado", "o estado"]];
+function oQueMudouNoEndereco(antes, depois) {
+  const a = antes || {}, d = depois || {};
+  const val = (v) => (v === undefined || v === null || String(v).trim() === "" ? null : String(v).trim());
+  const partes = [];
+  for (const [campo, nome] of CAMPOS_DO_ENDERECO) {
+    const x = val(a[campo]), y = val(d[campo]);
+    if (x === y) {
+      if (campo === "bairro" && y && !a.bairroId && d.bairroId) partes.push("o bairro, da lista");
+      continue;
+    }
+    partes.push(x === null ? `${nome}: ${y}` : y === null ? `${nome}, apagado` : `${nome}, de ${x} para ${y}`);
+  }
+  if (d.mapsUrl !== undefined && val(a.mapsUrl) !== val(d.mapsUrl)) partes.push("o link do mapa");
+  return partes.length ? partes.join("; ") : null;
 }
 
 // ---------- os textos ----------
@@ -378,6 +423,6 @@ module.exports = {
   DIAS, DIAS_MIN, QUAIS, PARA_QUEM, OQUES, REPETES, NOME_ALTERNATIVO,
   dataValida, somaDias, diaDaSemana, domingosDoMes, qualDomingo, rotuloQual, proximoDomingo, horaValida, horaBr, hhmm, artigo,
   versaoNaData, cultosDaIgreja, aplicarMudancas, domingosDaIgreja,
-  validarCulto, validarDomingos, validarCeia, validarPedido, validarAcrescentado, validarEndereco,
+  validarCulto, validarDomingos, validarCeia, validarPedido, validarAcrescentado, validarEndereco, validarLinkDoMapa, oQueMudouNoEndereco,
   resumoDoPedido, etiquetaDoPedido, textoDoRepete, textoDoCulto, mudancasDoRascunho, textoDoSite, textosDasIgrejas, cultosDaFicha
 };

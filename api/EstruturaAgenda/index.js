@@ -4,7 +4,10 @@
 //                                                        que espera), os domingos do mês, os próximos meses, o fim de semana da ceia geral, os acrescentados,
 //                                                        os pontos de culto e o texto do site
 // POST /api/estrutura-agenda/conferir/{id}            -> "Está tudo certo" (os dados conferidos, a cada 6 meses)
-// POST /api/estrutura-agenda/endereco/{id}            -> o endereço e o contato da congregação (F2) { endereco, bairro, cidade, estado, cep, telefone }; o site acompanha
+// GET  /api/estrutura-agenda/endereco/{id}            -> o formulário do endereço (r37-endereco): o bairro da lista, o link do mapa, quem pode mudar o link, quem mudou
+// POST /api/estrutura-agenda/endereco/{id}            -> o endereço e o contato da congregação { endereco, bairroId, cidade, estado, cep, telefone }; o site acompanha.
+//                                                        O link do Google Maps ({ mapsUrl }) só a Secretaria Geral põe ou muda (r37, 08/12): de outro nível, 403
+//                                                        antes do banco, mesmo com o endereço junto
 // POST /api/estrutura-agenda/pedir/{id}               -> o pedido de mudança de um culto do padrão { chave, oQue, novaHora|novoDia|domingo+novoNome, motivo }
 // POST /api/estrutura-agenda/acrescentar/{id}         -> o culto acrescentado { dia, hora, nome, repete } (entra na hora)
 // POST /api/estrutura-agenda/acrescentado/{id}        -> muda um acrescentado (o id é do acrescentado)
@@ -25,14 +28,14 @@
 // ESCOPO: a permissão "estrutura" (a VISÃO dela) e a congregação no alcance (shared/estruturaAgendaDb.js). A que não existe e a de fora recebem a MESMA
 // resposta (404). Id malformado ou corpo que não é objeto: 400, sem ir ao banco.
 const auth = require("../shared/auth");
-const { exigirGeral } = require("../shared/escopoRotas");
+const { exigirGeral, ehGeral } = require("../shared/escopoRotas");
 const { getPool } = require("../shared/db");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
 const db = require("../shared/estruturaAgendaDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const ROTAS = {
-  GET: ["congregacao", "area", "padrao", "ceias", "pedidos"],
+  GET: ["congregacao", "area", "endereco", "padrao", "ceias", "pedidos"],
   POST: ["conferir", "endereco", "pedir", "acrescentar", "acrescentado", "tirar-acrescentado", "cultos", "tirar-culto", "domingos", "mandar", "ceias", "desmarcar-ceia", "responder"]
 };
 const SO_GERAL = new Set(["GET padrao", "GET ceias", "GET pedidos", "POST cultos", "POST tirar-culto", "POST domingos", "POST mandar", "POST ceias", "POST desmarcar-ceia", "POST responder"]);
@@ -57,6 +60,11 @@ module.exports = async function (context, req) {
   if (COM_ID.has(acao) && !id) { responder(400, { sucesso: false, mensagem: "Pedido inválido." }); return; }
   if (metodo === "POST" && !SEM_CORPO.has(acao) && !objeto(req.body)) { responder(400, { sucesso: false, mensagem: "Pedido inválido." }); return; }
   const corpo = objeto(req.body) ? req.body : {};
+  // o link do mapa é o perfil da igreja: só a Geral (quem sai da congregação levaria o acesso, e a Geral perderia o controle)
+  if (metodo === "POST" && acao === "endereco" && Object.prototype.hasOwnProperty.call(corpo, "mapsUrl") && !ehGeral(visao)) {
+    responder(403, { sucesso: false, mensagem: "Só a Secretaria Geral põe ou muda o link do Google Maps da igreja." });
+    return;
+  }
 
   try {
     const hoje = hojeBrasilia();
@@ -65,6 +73,12 @@ module.exports = async function (context, req) {
       if (acao === "congregacao" || acao === "area") {
         const r = acao === "area" ? await db.cultosDaArea(pool, visao, id) : await db.cultosDaCongregacao(pool, visao, id, hoje);
         if (!r) { responder(404, { sucesso: false, mensagem: acao === "area" ? "Área não encontrada." : "Congregação não encontrada." }); return; }
+        responder(200, { sucesso: true, hoje, ...r });
+        return;
+      }
+      if (acao === "endereco") {
+        const r = await db.formEndereco(pool, visao, id);
+        if (!r) { responder(404, { sucesso: false, mensagem: "Congregação não encontrada." }); return; }
         responder(200, { sucesso: true, hoje, ...r });
         return;
       }

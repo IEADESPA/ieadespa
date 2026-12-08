@@ -19,7 +19,8 @@ jest.mock("../estruturaAgendaDb", () => ({
   pedir: jest.fn(async () => ({ status: 201, body: { sucesso: true } })),
   acrescentar: jest.fn(async () => ({ status: 201, body: { sucesso: true } })),
   mudarAcrescentado: jest.fn(async () => ({ status: 200, body: { sucesso: true } })),
-  mudarEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { status: 200, body: { sucesso: true } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Congregação não encontrada." } } }))
+  mudarEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { status: 200, body: { sucesso: true } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Congregação não encontrada." } } })),
+  formEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { bairroId: 4, mapsUrl: null, podeMudarLink: false } : null))
 }));
 
 const auth = require("../auth");
@@ -30,6 +31,7 @@ const fator = () => ({ via: "CHAVE", em: Date.now() });
 const tok = {
   geral: () => auth.reassinarSessao({ membroId: 100, via: "SENHA", fator: fator(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura"], termosPendentes: [] }),
   local: () => auth.reassinarSessao({ membroId: 9, via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"], permissoes: ["estrutura"], termosPendentes: [] }),
+  area: () => auth.reassinarSessao({ membroId: 50, via: "SENHA", fator: fator(), nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Monte Sião"], permissoes: ["estrutura"], termosPendentes: [] }),
   semEstrutura: () => auth.reassinarSessao({ membroId: 10, via: "SENHA", fator: fator(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas"], termosPendentes: [] })
 };
 async function chamar({ metodo = "GET", acao = "", id, token, query = {}, corpo } = {}) {
@@ -103,7 +105,7 @@ describe("a congregação e a área", () => {
 
 describe("o endereço e o contato (F2)", () => {
   test("a congregação no escopo grava pela camada do banco, com a VISÃO de quem pede; a de fora: o mesmo 404", async () => {
-    const corpo = { endereco: "Rua Sete, 410", bairro: "Vila Nova" };
+    const corpo = { endereco: "Rua Sete, 410", bairroId: 4 };
     const ok = await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.local(), corpo });
     expect(ok.res.status).toBe(200);
     expect(db.mudarEndereco).toHaveBeenCalledTimes(1);
@@ -111,12 +113,40 @@ describe("o endereço e o contato (F2)", () => {
     const fora = await chamar({ metodo: "POST", acao: "endereco", id: "3", token: tok.local(), corpo });
     expect(fora.res.status).toBe(404);
   });
-  test("sem a permissão, o id malformado ou o corpo lixo: recusa sem ir ao banco; GET não existe", async () => {
+  test("sem a permissão, o id malformado ou o corpo lixo: recusa sem ir ao banco", async () => {
     expect((await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.semEstrutura(), corpo: {} })).res.status).toBe(403);
     for (const id of ["abc", "0", "1;DROP", undefined]) expect((await chamar({ metodo: "POST", acao: "endereco", id, token: tok.local(), corpo: {} })).res.status).toBe(400);
     for (const corpo of [null, "Rua Sete", 5, [1]]) expect((await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.local(), corpo })).res.status).toBe(400);
     expect(chamadas()).toBe(0);
-    expect((await chamar({ acao: "endereco", id: "2", token: tok.local() })).res.status).toBe(405);
+  });
+});
+
+describe("o link do Google Maps da igreja (r37-endereco: NÃO há alfinete; só a Geral põe ou muda o link)", () => {
+  test("a congregação e a área mandando o link: 403, e o banco nem é chamado (nem o endereço que veio junto)", async () => {
+    for (const token of [tok.local(), tok.area()]) {
+      for (const mapsUrl of ["https://www.google.com/maps/@-6.0675,-49.9034,17z", "", null, 5]) {
+        const c = await chamar({ metodo: "POST", acao: "endereco", id: "2", token, corpo: { endereco: "Rua Sete, 410", bairroId: 4, mapsUrl } });
+        expect([mapsUrl, c.res.status]).toEqual([mapsUrl, 403]);
+        expect(c.res.body.mensagem).toMatch(/Secretaria Geral/);
+      }
+    }
+    expect(chamadas()).toBe(0);
+  });
+  test("a Geral manda o link junto com o endereço: passa para o banco", async () => {
+    const corpo = { endereco: "Rua Sete, 410", bairroId: 4, mapsUrl: "https://www.google.com/maps/@-6.0675,-49.9034,17z" };
+    const c = await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.geral(), corpo });
+    expect(c.res.status).toBe(200);
+    expect(db.mudarEndereco.mock.calls[0][3]).toEqual(corpo);
+  });
+  test("o formulário do endereço (GET): a congregação no alcance, 200 sem cache; a de fora e a que não existe, o mesmo 404", async () => {
+    const ok = await chamar({ acao: "endereco", id: "2", token: tok.local() });
+    expect(ok.res.status).toBe(200);
+    expect(ok.res.headers["Cache-Control"]).toBe("no-store");
+    expect(ok.res.body).toMatchObject({ sucesso: true, bairroId: 4 });
+    expect(db.formEndereco.mock.calls[0].slice(2, 3)).toEqual([2]);
+    const fora = await chamar({ acao: "endereco", id: "3", token: tok.local() });
+    expect(fora.res.status).toBe(404);
+    for (const id of ["abc", "0", "-1", "1.5"]) expect((await chamar({ acao: "endereco", id, token: tok.local() })).res.status).toBe(400);
   });
 });
 

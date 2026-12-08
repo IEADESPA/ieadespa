@@ -12,6 +12,7 @@ const A = require("./estruturaAgenda");
 const regras = require("./estrutura");
 const { areaNoEscopo } = require("./estruturaDb");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { ehGeral } = require("./escopoRotas");
 
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const quando = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
@@ -196,23 +197,72 @@ async function conferir(pool, visao, congregacaoId) {
   });
 }
 
-// ---------- o endereço e o contato (F2): a ficha e o site leem daqui ----------
+// ---------- o endereço e o contato (F2 e r37-endereco): a ficha e o site leem daqui ----------
 // Quem confere os dados (a secretaria, a área e a Geral, no alcance) também os corrige. A congregação de fora do alcance: o mesmo 404.
+// r37 (aprovada em 08/12): o bairro se escolhe na lista fixa de Parauapebas (a mesma da ficha do membro); a cidade e o estado vêm do bairro da lista.
+// NÃO há alfinete da igreja: o lugar é o link do Google Maps, e só a Geral põe ou muda (a rota já recusa o link de outro nível, antes do banco; aqui de novo).
+// As coordenadas saem do link, na hora em que a Geral grava: é delas que o site acha a congregação mais perto de quem procura.
+const SO_A_GERAL_POE_O_LINK = "Só a Secretaria Geral põe ou muda o link do Google Maps da igreja.";
+const BAIRRO_FORA_DA_LISTA = "Escolha o bairro da lista. Se ele não estiver lá, peça à Geral.";
+// a data do registro no dia de Brasília (o AuditLog grava em UTC; o Brasil não tem horário de verão desde 2019)
+const diaDeBrasilia = (v) => (v instanceof Date ? new Date(v.getTime() - 3 * 3600e3).toISOString().slice(0, 10) : null);
+
+async function formEndereco(pool, visao, congregacaoId) {
+  const c = await lerCongregacao(pool, visao, congregacaoId);
+  if (!c) return null;
+  const geral = ehGeral(visao);
+  const [linha, trilha] = await Promise.all([
+    pool.request().input("id", sql.Int, c.CongregacaoId).query(`SELECT c.Endereco, c.Bairro, c.BairroId, c.Cidade, c.Estado, c.Cep, c.Telefone, c.MapsUrl,
+      CASE WHEN c.Lat IS NOT NULL AND c.Lng IS NOT NULL THEN 1 ELSE 0 END AS TemLugar FROM Congregacoes c WHERE c.CongregacaoId = @id`),
+    // "Quem mudou o endereço": só a Geral vê (o índice filtrado IX_AuditLog_Congregacao, da 413, pede o nome da tabela escrito na consulta)
+    geral ? pool.request().input("id", sql.Int, c.CongregacaoId).query(`
+      SELECT TOP 30 a.AuditId, a.DataHora, a.DadosAntes, a.DadosDepois, u.Nome AS UsuarioNome
+      FROM AuditLog a LEFT JOIN MembroReferencia u ON u.MembroId = a.UsuarioId
+      WHERE a.Tabela = N'Congregacoes' AND a.RegistroId = @id AND a.Acao = N'UPDATE' AND JSON_VALUE(a.DadosDepois, '$.ato') = N'ENDERECO_E_CONTATO'
+      ORDER BY a.AuditId DESC`) : null
+  ]);
+  const e = linha.recordset[0] || {};
+  const json = (s) => { try { return s ? JSON.parse(s) : null; } catch (_) { return null; } };
+  const quemMudou = trilha ? trilha.recordset.map((l) => {
+    const depois = json(l.DadosDepois) || {};
+    const oQue = A.oQueMudouNoEndereco(json(l.DadosAntes), depois);
+    return oQue ? { quando: diaDeBrasilia(l.DataHora), quem: depois.porGeral ? "Secretaria Geral" : (l.UsuarioNome || "Secretaria Geral"), oQue } : null;
+  }).filter(Boolean).slice(0, 6) : null;
+  return {
+    endereco: e.Endereco || null, bairroId: e.BairroId === null || e.BairroId === undefined ? null : Number(e.BairroId), bairro: e.Bairro || null,
+    cidade: e.Cidade || null, estado: e.Estado || null, cep: e.Cep || null, telefone: e.Telefone || null,
+    mapsUrl: e.MapsUrl || null, temLugar: !!e.TemLugar, podeMudarLink: geral, ...(geral ? { quemMudou } : {})
+  };
+}
+
 async function mudarEndereco(pool, visao, congregacaoId, corpo) {
   const c = await lerCongregacao(pool, visao, congregacaoId);
   if (!c) return { erro: NAO_ACHOU };
   const x = A.validarEndereco(corpo);
   if (x.erro) return recusa(400, x.erro);
+  const geral = ehGeral(visao);
+  const comLink = Object.prototype.hasOwnProperty.call(corpo, "mapsUrl");
+  if (comLink && !geral) return recusa(403, SO_A_GERAL_POE_O_LINK);
+  const link = comLink ? A.validarLinkDoMapa(corpo.mapsUrl) : null;
+  if (link && link.erro) return recusa(400, link.erro);
   return naTransacao(pool, async (t) => {
+    const b = (await new sql.Request(t).input("b", sql.Int, x.bairroId)
+      .query(`SELECT BairroId, Nome, Cidade, UF FROM Bairros WHERE BairroId = @b AND Ativo = 1 AND Cidade = N'Parauapebas' AND UF = N'PA'`)).recordset[0];
+    if (!b) return recusa(400, BAIRRO_FORA_DA_LISTA);
     const antes = (await new sql.Request(t).input("id", sql.Int, c.CongregacaoId).query(`
-      SELECT Endereco, Bairro, Cidade, Estado, Cep, Telefone FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId = @id`)).recordset[0];
-    await new sql.Request(t).input("id", sql.Int, c.CongregacaoId).input("end", sql.NVarChar(300), x.endereco).input("bairro", sql.NVarChar(150), x.bairro)
-      .input("cidade", sql.NVarChar(150), x.cidade).input("uf", sql.NVarChar(2), x.estado).input("cep", sql.NVarChar(10), x.cep).input("tel", sql.NVarChar(30), x.telefone)
-      .query(`UPDATE Congregacoes SET Endereco = @end, Bairro = @bairro, Cidade = @cidade, Estado = @uf, Cep = @cep, Telefone = @tel WHERE CongregacaoId = @id`);
+      SELECT Endereco, Bairro, BairroId, Cidade, Estado, Cep, Telefone, MapsUrl FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId = @id`)).recordset[0];
+    const novo = { endereco: x.endereco, bairroId: b.BairroId, bairro: b.Nome, cidade: b.Cidade, estado: b.UF, cep: x.cep, telefone: x.telefone };
+    const rq = new sql.Request(t).input("id", sql.Int, c.CongregacaoId).input("end", sql.NVarChar(300), novo.endereco).input("bairro", sql.NVarChar(150), novo.bairro)
+      .input("bairroId", sql.Int, novo.bairroId).input("cidade", sql.NVarChar(150), novo.cidade).input("uf", sql.NVarChar(2), novo.estado)
+      .input("cep", sql.NVarChar(10), novo.cep).input("tel", sql.NVarChar(30), novo.telefone);
+    if (link) rq.input("maps", sql.NVarChar(500), link.mapsUrl).input("lat", sql.Decimal(9, 6), link.lat).input("lng", sql.Decimal(9, 6), link.lng);
+    await rq.query(`UPDATE Congregacoes SET Endereco = @end, Bairro = @bairro, BairroId = @bairroId, Cidade = @cidade, Estado = @uf, Cep = @cep, Telefone = @tel
+      ${link ? ", MapsUrl = @maps, Lat = @lat, Lng = @lng" : ""} WHERE CongregacaoId = @id`);
     await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: c.CongregacaoId, acao: "UPDATE", usuarioId: visao.membroId || null,
-      dadosAntes: antes ? { endereco: antes.Endereco, bairro: antes.Bairro, cidade: antes.Cidade, estado: antes.Estado, cep: antes.Cep, telefone: antes.Telefone } : null,
-      dadosDepois: { ...x, ato: "ENDERECO_E_CONTATO" } });
-    return { status: 200, body: { sucesso: true, ...x } };
+      dadosAntes: antes ? { endereco: antes.Endereco, bairro: antes.Bairro, bairroId: antes.BairroId, cidade: antes.Cidade, estado: antes.Estado, cep: antes.Cep,
+        telefone: antes.Telefone, mapsUrl: antes.MapsUrl } : null,
+      dadosDepois: { ...novo, ...(link ? { mapsUrl: link.mapsUrl, lat: link.lat, lng: link.lng } : {}), ato: "ENDERECO_E_CONTATO", ...(geral ? { porGeral: true } : {}) } });
+    return { status: 200, body: { sucesso: true, ...novo, ...(link ? { mapsUrl: link.mapsUrl } : {}) } };
   });
 }
 
@@ -621,5 +671,5 @@ async function agendaDasIgrejas(pool, igrejas, hoje) {
 module.exports = {
   lerVersoes, lerCeias, cultosDaCongregacao, conferir, pedir, acrescentar, mudarAcrescentado, cultosDaArea,
   agendaPadrao, salvarCulto, tirarCulto, salvarDomingos, mandar, marcarCeia, desmarcarCeia, pedidosDaGeral, responder,
-  lerCongregacao, naTransacao, ehSede, proximosMeses, agendaDasIgrejas, mudarEndereco
+  lerCongregacao, naTransacao, ehSede, proximosMeses, agendaDasIgrejas, formEndereco, mudarEndereco
 };

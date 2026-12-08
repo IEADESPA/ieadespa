@@ -13,6 +13,7 @@ const auth = require("./auth");
 const { sql } = require("./db");
 const regras = require("./estrutura");
 const R = require("./estruturaIgrejas");
+const P = require("./estruturaPontos");
 const { areaNoEscopo } = require("./estruturaDb");
 const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
@@ -182,9 +183,10 @@ async function formPonto(pool, visao, congregacaoId, hoje) {
   if (!id) return NAO_ACHOU;
   const c = await congregacaoNoAlcance(() => pool.request(), visao, id);
   if (!c) return NAO_ACHOU;
+  // r37Ponto: o ano em que o ponto foi ligado à congregação, a casa de antes (só a última; a liderança vê) e o dia marcado para parar
   const r = await pool.request().input("id", sql.Int, id).query(`
     SELECT e.ExtensaoId, e.Nome, e.Bairro, e.BairroId, e.DiaSemana, CONVERT(varchar(5), e.Hora, 108) AS Hora, e.Endereco,
-           e.ResponsavelMembroId, r.Nome AS Responsavel, r.CargoMinisterial
+           e.ResponsavelMembroId, r.Nome AS Responsavel, r.CargoMinisterial, e.AbertaEm, e.EnderecoAntes, e.EnderecoMudouEm, e.EncerraEm
     FROM ExtensoesTenda e LEFT JOIN MembroReferencia r ON r.MembroId = e.ResponsavelMembroId
     WHERE e.CongregacaoMaeId = @id AND e.Ativa = 1 AND e.EmancipadaEm IS NULL`);
   return {
@@ -192,7 +194,9 @@ async function formPonto(pool, visao, congregacaoId, hoje) {
     congregacao: { id: c.CongregacaoId, nome: c.Nome },
     pontos: r.recordset.map((e) => ({ id: e.ExtensaoId, nome: e.Nome, bairro: e.Bairro || null, bairroId: e.BairroId || null,
       dia: e.DiaSemana === null || e.DiaSemana === undefined ? null : Number(e.DiaSemana), hora: e.Hora || null, endereco: e.Endereco || null,
-      responsavel: e.ResponsavelMembroId ? { membroId: e.ResponsavelMembroId, nome: regras.nomeComTitulo(e.Responsavel, e.CargoMinisterial) } : null }))
+      responsavel: e.ResponsavelMembroId ? { membroId: e.ResponsavelMembroId, nome: regras.nomeComTitulo(e.Responsavel, e.CargoMinisterial) } : null,
+      desdeAno: e.AbertaEm ? Number(iso(e.AbertaEm).slice(0, 4)) : null, antes: P.textoDoAntes(e.EnderecoAntes, iso(e.EnderecoMudouEm), hoje),
+      encerraEm: iso(e.EncerraEm) }))
       .sort((a, b) => (a.dia ?? 9) - (b.dia ?? 9) || String(a.hora || "").localeCompare(String(b.hora || "")) || String(a.nome).localeCompare(String(b.nome), "pt-BR"))
   };
 }
@@ -233,7 +237,7 @@ async function salvarPonto(pool, visao, congregacaoId, corpo, hoje) {
     const [bairro, resp, atual] = await Promise.all([
       rq().input("b", sql.Int, d.bairroId).query(`SELECT BairroId, Nome, Cidade, UF, Lat, Lng FROM Bairros WHERE BairroId = @b AND Ativo = 1`),
       rq().input("m", sql.Int, d.responsavelMembroId).query(`SELECT MembroId, CongregacaoId, Status, SituacaoMembro FROM MembroReferencia WHERE MembroId = @m`),
-      pontoId ? rq().input("p", sql.Int, pontoId).input("c", sql.Int, id).query(`SELECT ExtensaoId, BairroId FROM ExtensoesTenda WITH (UPDLOCK, ROWLOCK)
+      pontoId ? rq().input("p", sql.Int, pontoId).input("c", sql.Int, id).query(`SELECT ExtensaoId, BairroId, Endereco FROM ExtensoesTenda WITH (UPDLOCK, ROWLOCK)
         WHERE ExtensaoId = @p AND CongregacaoMaeId = @c AND Ativa = 1 AND EmancipadaEm IS NULL`) : Promise.resolve({ recordset: [] })
     ]);
     const b = bairro.recordset[0];
@@ -248,8 +252,12 @@ async function salvarPonto(pool, visao, congregacaoId, corpo, hoje) {
     if (pontoId) {
       // o bairro mudou: o lugar no mapa volta para o meio do bairro novo (o que estava marcado era do outro bairro)
       const mudouBairro = Number(atual.recordset[0].BairroId) !== b.BairroId;
+      // r37Ponto: a casa mudou, a de antes fica (só a última), com o dia; a mesma casa ou a primeira escrita: o que estava guardado fica
+      const antes = P.casaDeAntes(atual.recordset[0].Endereco, d.endereco, hoje);
       await comum(rq()).input("p", sql.Int, pontoId).input("mudou", sql.Bit, mudouBairro ? 1 : 0)
+        .input("antes", sql.NVarChar(300), antes ? antes.enderecoAntes : null).input("mudouEm", sql.Date, antes ? antes.enderecoMudouEm : null)
         .query(`UPDATE ExtensoesTenda SET BairroId = @bid, Bairro = @bai, DiaSemana = @dia, Hora = CAST(@hora AS TIME(0)), ResponsavelMembroId = @resp, Endereco = @end,
+                  EnderecoAntes = CASE WHEN @antes IS NULL THEN EnderecoAntes ELSE @antes END, EnderecoMudouEm = CASE WHEN @antes IS NULL THEN EnderecoMudouEm ELSE @mudouEm END,
                   Lat = CASE WHEN @mudou = 1 THEN @lat ELSE Lat END, Lng = CASE WHEN @mudou = 1 THEN @lng ELSE Lng END,
                   PontoMarcadoPor = CASE WHEN @mudou = 1 THEN NULL ELSE PontoMarcadoPor END, PontoMarcadoEm = CASE WHEN @mudou = 1 THEN NULL ELSE PontoMarcadoEm END
                 WHERE ExtensaoId = @p`);

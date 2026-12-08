@@ -4,6 +4,8 @@
 //   GET  /api/termos-posse/meus           -> os meus termos (o cartão "Termo de posse para aceitar" de Minha vida)
 //   GET  /api/termos-posse/meu/{id}        -> o meu termo, com as três partes (o CPF inteiro, que é dela)
 //   POST /api/termos-posse/meu/{id}        -> { frase: true, senha } aceitar as três partes com a minha senha
+//   GET  /api/termos-posse/meu-acesso      -> F6d (r36-varios): o meu acesso no sistema — os meus cargos, cada um no nível dele, onde vejo cada módulo e o que
+//                                            não vejo (shared/estruturaVariosCargos.js); sempre o da sessão, nunca o de outra pessoa
 // A SECRETARIA (a permissão "estrutura"; o alcance do nível: local, área ou Geral):
 //   GET  /api/termos-posse/lista?ano=      -> os termos do alcance (r34-area), os números e o PDF de quem eu pus no cargo
 //   POST /api/termos-posse/balcao/{id}     -> { frase: true, senha } o aceite no balcão: a pessoa digita a senha DELA (r34-balcao)
@@ -28,9 +30,10 @@ const { nivelDaVisao } = require("../shared/estrutura");
 const db = require("../shared/estruturaTermoDb");
 const { gerarPdfTermo } = require("../shared/pdfTermoPosse");
 const entrada = require("../shared/entradaPessoa");
+const variosDb = require("../shared/estruturaVariosCargos");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
-const ROTAS = { GET: ["meus", "meu", "lista", "modelos", "assinar", "termo", "pdf"], POST: ["meu", "balcao", "modelos", "assinar"] };
+const ROTAS = { GET: ["meus", "meu", "meu-acesso", "lista", "modelos", "assinar", "termo", "pdf"], POST: ["meu", "balcao", "modelos", "assinar"] };
 const COM_ID = new Set(["meu", "termo", "pdf", "balcao"]);
 const CHAVE_MODELO = /^[A-Z_]{3,20}$/;
 
@@ -89,6 +92,7 @@ module.exports = async function (context, req) {
     const hoje = hojeBrasilia();
     const devolver = (r, ok = 200) => { if (r.erro) responder(r.erro.status, r.erro.body); else responder(ok, { sucesso: true, ...r }); };
 
+    if (acao === "meu-acesso") { responder(200, { sucesso: true, hoje, ...(await variosDb.meuAcessoDb(await getPool(), usuario.membroId, hoje)) }); return; }
     if (acao === "meus") { responder(200, { sucesso: true, hoje, lista: await db.meusTermos(await getPool(), usuario.membroId, hoje) }); return; }
     if (acao === "meu" && metodo === "GET") { devolver(await db.meuTermo(await getPool(), usuario.membroId, id, hoje)); return; }
     if (acao === "meu" || acao === "balcao") {
@@ -142,6 +146,6 @@ module.exports = async function (context, req) {
     }
   } catch (e) {
     context.log.error("[EstruturaTermos]", acao, e && e.message);
-    responder(500, { sucesso: false, mensagem: metodo === "POST" ? "Não deu para assinar agora. Tente de novo em instantes." : "Não deu para abrir os termos agora. Tente de novo em instantes." });
+    responder(500, { sucesso: false, mensagem: metodo === "POST" ? "Não deu para assinar agora. Tente de novo em instantes." : acao === "meu-acesso" ? "Não deu para abrir o seu acesso agora. Tente de novo em instantes." : "Não deu para abrir os termos agora. Tente de novo em instantes." });
   }
 };

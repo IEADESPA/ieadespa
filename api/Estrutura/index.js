@@ -5,6 +5,8 @@
 // GET  /api/estrutura/congregacoes/{id}  -> a ficha da congregação (r32-ficha): o número, a área, a diretoria do ano com o vago, os pontos de culto, as pessoas
 // GET  /api/estrutura/areas/{id}         -> a ficha da área: a diretoria da área e as congregações pelo número, com o dirigente, os vagos e a situação
 // GET  /api/estrutura/candidatos?cargoId=&lugarTipo=&lugarId=&busca=  -> a busca de "Quem" de "Preencher o cargo" (r32-posse)
+// GET  /api/estrutura/candidatos/{membroId}?cargoId=&lugarTipo=&lugarId= -> F6d (r36-varios): a pessoa escolhida já tem cargo? Os cargos dela e "como fica
+//                                           o acesso" com o novo (shared/estruturaVariosCargos.js); fora do alcance da busca, o mesmo 404 de quem não existe
 // POST /api/estrutura/mandatos           -> "Dar a posse" / "Pôr o dirigente" (r32-posse): o cargo vago preenchido, valendo no cadastro
 // GET  /api/estrutura/perfis             -> F6a (r36-perfis): o perfil de acesso de cada cargo (os módulos e quantas pessoas têm o cargo); só a Geral
 // GET  /api/estrutura/perfis/{cargoId}   -> "Quem tem este cargo": quem está no cargo agora (só a Geral)
@@ -28,6 +30,7 @@ const termoDb = require("../shared/estruturaTermoDb");
 const perfisDb = require("../shared/estruturaPerfisDb");
 const acessosDb = require("../shared/estruturaAcessosDb");
 const semCargoDb = require("../shared/estruturaSemCargoDb");
+const variosDb = require("../shared/estruturaVariosCargos");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
@@ -69,8 +72,17 @@ module.exports = async function (context, req) {
     }
     if (acao === "candidatos") {
       const q = req.query || {};
+      const comId = dados.id != null && dados.id !== "";
+      const membroId = comId ? auth.idDeRota(dados.id) : null;
+      if (comId && !membroId) { responder(400, { sucesso: false, mensagem: "Pessoa inválida." }); return; }
       const alvo = regras.validarAlvo(q);
       if (alvo.erro) { responder(400, { sucesso: false, mensagem: alvo.erro }); return; }
+      if (membroId) {
+        const r = await variosDb.comoFicaDaPosse(await getPool(), visao, alvo, membroId, hoje);
+        if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+        responder(200, { sucesso: true, jaTem: r.jaTem });
+        return;
+      }
       const r = await db.candidatos(await getPool(), visao, { ...alvo, busca: typeof q.busca === "string" ? q.busca : "" }, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }
       responder(200, { sucesso: true, lista: r.lista });

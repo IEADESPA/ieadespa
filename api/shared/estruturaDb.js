@@ -386,15 +386,23 @@ async function criarTermoNaTransacao(t, mandatoId) {
 
 // A posse não mexe na senha da pessoa (a senha nunca cai por causa de cargo: decisão final do Presidente de 08/12/2026, que substitui a de 04/12). O acesso
 // do cargo da congregação e da área chega quando ela aceita o termo de posse (shared/acessoPeloCargo.js; o aceite reassina a MESMA sessão).
-async function porNoCargo(pool, visao, pedido, hoje) {
-  const prep = await prepararPosse(pool, visao, pedido);
+// O cargo, o lugar e quem pode pôr (prepararPosse) e a pessoa, no alcance da busca de "Quem": a conferência do "Dar a posse" e de "como fica o acesso" de quem
+// já tem cargo (F6d, shared/estruturaVariosCargos.js). Fora do alcance é o mesmo que não existir (a rota não serve de sonda do cadastro).
+async function pessoaParaPosse(pool, visao, alvo, membroId) {
+  const prep = await prepararPosse(pool, visao, alvo);
   if (prep.erro) return prep;
-  const rqM = pool.request().input("m", sql.Int, pedido.membroId);
+  const rqM = pool.request().input("m", sql.Int, membroId);
   const alcance = filtroDoAlcance(rqM, alcanceDaBusca(prep));
   const pessoa = (await rqM.query(`SELECT ${CANDIDATO}, CASE WHEN ${alcance} THEN 1 ELSE 0 END AS NoAlcance
     FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId WHERE m.MembroId = @m`)).recordset[0];
-  // fora do alcance da busca é o mesmo que não existir (a rota não serve de sonda do cadastro)
   if (!pessoa || !pessoa.NoAlcance || ["DESLIGADO", "FALECIDO"].includes(pessoa.Status)) return recusa(404, "Pessoa não encontrada.");
+  return { prep, pessoa };
+}
+
+async function porNoCargo(pool, visao, pedido, hoje) {
+  const achou = await pessoaParaPosse(pool, visao, pedido, pedido.membroId);
+  if (achou.erro) return achou;
+  const { prep, pessoa } = achou;
   if (pessoa.SituacaoMembro !== "EM_COMUNHAO") return recusa(409, "Só quem está em comunhão pode tomar posse de um cargo.");
   // o cargo leva o acesso: só membro com 90 dias ou mais (r35-perfis, a recusa)
   const tempo = regras.tempoDeMembro(iso(pessoa.DataAdmissao), hoje);
@@ -448,5 +456,5 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   }
 }
 
-module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, porNoCargo,
+module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, pessoaParaPosse, porNoCargo,
   criarTermoNaTransacao };

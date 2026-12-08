@@ -387,7 +387,7 @@ case "$1" in
   preparar-432)
     # FASE 10, a Estrutura, F6c (08/12/2026): a partir da "cenario-431", a 432 duas vezes (o acesso sem cargo: o perfil e o motivo no mandato, os cargos
     # fora da lista, os índices refeitos e os motivos TIRADO e SUBIU; prova a idempotência); salva "cenario-432". O acesso pelo cargo lê a coluna nova:
-    # e2e-430 (o acesso pelo cargo), e2e-431 (os perfis), e2e-432 (os acessos dos cargos) e e2e-433 (o acesso sem cargo) rodam nela.
+    # e2e-430 (o acesso pelo cargo), e2e-431 (os perfis), e2e-432 (os acessos dos cargos), e2e-433 (o acesso sem cargo) e e2e-434 (vários cargos) rodam nela.
     cd "$AQUI"
     base restaurar cenario-431
     migrar 432 2

@@ -33,11 +33,11 @@ function diaDoMovimento(dia, hoje, { homologacao = false } = {}) {
   return { ok: true, dia: d };
 }
 
-/** o centro que recebe o movimento: um departamento ou uma secretaria, ativo */
-function centroDoMovimento(d, centros) {
+/** o centro que recebe o movimento: um departamento ou uma secretaria, ativo (a parte 9, o tesouro: um dos 3 centros da Geral, pelos tipos) */
+function centroDoMovimento(d, centros, tipos = TIPOS_DO_DEPARTAMENTO) {
   const id = inteiro(d.centro);
   const x = id ? centros.get(id) : null;
-  return x && x.ativo && ehDoDepartamento(x.tipo) ? id : null;
+  return x && x.ativo && tipos.includes(x.tipo) ? id : null;
 }
 /** a descrição: o texto aparado (vazio = null) ou false quando passa do limite ou não é texto */
 function descricaoDe(v) {
@@ -66,10 +66,11 @@ function validarEntrada(d, { centros, hoje, homologacao = false }) {
   return { ok: true, centro, dia: dia.dia, categoria: d.categoria, valor, descricao };
 }
 
-/** a saída: o centro, o valor (sai com o sinal de menos), o dia e o que foi pago (obrigatório). O comprovante a rota confere. */
-function validarSaida(d, { centros, hoje, homologacao = false }) {
-  const centro = centroDoMovimento(d, centros);
-  if (!centro) return { ok: false, mensagem: MSG_CENTRO };
+/** a saída: o centro, o valor (sai com o sinal de menos), o dia e o que foi pago (obrigatório). O comprovante a rota confere. A parte 9 (o tesouro)
+ *  usa a mesma regra com os centros da Geral: `tipos` e `mensagemCentro` (shared/finTesouro.js) */
+function validarSaida(d, { centros, hoje, homologacao = false, tipos = TIPOS_DO_DEPARTAMENTO, mensagemCentro = MSG_CENTRO }) {
+  const centro = centroDoMovimento(d, centros, tipos);
+  if (!centro) return { ok: false, mensagem: mensagemCentro };
   const valor = L.lerValor(d.valor);
   if (valor === null) return { ok: false, mensagem: "Digite o valor da saída, como 120,00." };
   const descricao = descricaoDe(d.descricao);
@@ -97,6 +98,8 @@ function linhaDoLivro({ tipo, categoria, descricao }) {
   if (tipo === "ENTRADA") return { titulo: NOME_CATEGORIA.get(categoria) || "Entrada", sub: descricao || "" };
   if (tipo === "SAIDA") return { titulo: descricao || "Saída", sub: "saída · com o comprovante" };
   if (tipo === "ESTORNO") return { titulo: "Estorno", sub: descricao || "" };
+  // a parte 9: a parte de cada centro da Geral no rateio dos 60% (a descrição diz o rateio, a congregação e o mês)
+  if (tipo === "RATEIO") return { titulo: descricao || "Rateio", sub: "pelo rateio dos 60%" };
   return { titulo: descricao || tipo, sub: "" };
 }
 

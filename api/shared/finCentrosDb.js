@@ -8,12 +8,16 @@
 // - Lançar a entrada e a saída (a Tesouraria Geral; a saída sempre com o comprovante, "ccm-…") e estornar (com o motivo, uma vez só: a linha do
 //   movimento travada e o índice único da 200).
 // Só a Tesouraria Geral lança; o Conselho Fiscal só vê (a rota confere). O que não é centro de departamento ou de secretaria "não existe".
+// A parte 9 (o tesouro, issue #126, 08/12/2026): o livro, a saída, o estorno e o comprovante servem também aos 3 centros da Geral (o Presidente, o
+// Tesouro Geral e a Convenção), pelo CONJUNTO "tesouro" (a rota FinTesouro): o mesmo código, outros centros e a regra de shared/finTesouro.js. No
+// conjunto "tesouro" não há entrada à mão (o que entra é o rateio), e a linha do rateio não se estorna aqui.
 const { sql } = require("./db");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
 const L = require("./finLancamentos");
 const regra = require("./finCentros");
+const tesouro = require("./finTesouro");
 const ambiente = require("./ambiente");
 
 const RX_COMPROVANTE = /^ccm-\d{10,16}-[a-z0-9]{1,16}$/;
@@ -44,6 +48,31 @@ async function centros(pedirSql) {
   return new Map(r.recordset.map((x) => [Number(x.CentroCustoId),
     { id: Number(x.CentroCustoId), tipo: x.Tipo, ativo: x.Ativo === true || Number(x.Ativo) === 1, nome: x.Nome, sigla: x.Sigla }]));
 }
+
+// os 3 centros da Geral (a migração 200), na ordem do desenho: o Presidente, o Tesouro Geral e a Convenção
+const DO_TESOURO = `cc.Tipo = 'GERAL' AND cc.Codigo IN (${tesouro.CODIGOS.map((x) => `N'${x}'`).join(", ")})`;
+const ORDEM_DO_TESOURO = `CASE cc.Codigo ${tesouro.CODIGOS.map((x, i) => `WHEN N'${x}' THEN ${i}`).join(" ")} END`;
+/** os centros do tesouro: Map id → { id, tipo: "GERAL", codigo, ativo, nome } */
+async function centrosDoTesouro(pedirSql) {
+  const r = await pedirSql().query(`
+    SELECT cc.CentroCustoId, cc.Codigo, cc.Tipo, cc.Ativo, cc.Nome FROM FinCentrosCusto cc WHERE ${DO_TESOURO} ORDER BY ${ORDEM_DO_TESOURO}`);
+  return new Map(r.recordset.map((x) => [Number(x.CentroCustoId),
+    { id: Number(x.CentroCustoId), tipo: x.Tipo, codigo: x.Codigo, ativo: x.Ativo === true || Number(x.Ativo) === 1, nome: x.Nome }]));
+}
+
+/** os dois conjuntos de centros que usam este livro: o filtro (cc: FinCentrosCusto), a lista, o nome na tela, a regra e o "livro de quem" das
+ *  mensagens ("de UMADESPA", "do Tesouro Geral") */
+const CONJUNTOS = {
+  departamentos: { onde: DOS_DEPARTAMENTOS, centros, nomeDoCentro: regra.nomeDoCentro, validarEntrada: regra.validarEntrada, validarSaida: regra.validarSaida,
+    validarEstorno: regra.validarEstorno, livroDe: (x) => `de ${x.nome}` },
+  tesouro: { onde: DO_TESOURO, centros: centrosDoTesouro, nomeDoCentro: tesouro.nomeDoCentro, validarEntrada: null, validarSaida: tesouro.validarSaida,
+    validarEstorno: tesouro.validarEstorno, livroDe: (x) => tesouro.doCentro(x.codigo) }
+};
+const conjuntoDe = (nome) => {
+  const x = CONJUNTOS[nome];
+  if (!x) throw new Error(`conjunto de centros desconhecido: ${nome}`);
+  return x;
+};
 
 const linhaDoMes = (x) => ({ id: Number(x.MovimentoId), centro: Number(x.CentroCustoId), centroNome: x.Nome, dia: iso(x.DataMovimento),
   ...regra.linhaDoLivro({ tipo: x.Tipo, categoria: x.Categoria, descricao: x.Descricao }), valor: c(x.Valor), estornado: Number(x.Estornado) === 1 });
@@ -93,9 +122,10 @@ async function painel(pool, { todas = false } = {}) {
   };
 }
 
-/** o livro de um centro (null: não é centro de departamento ou de secretaria): a página pedida (sem página: a última, a de agora) */
-async function livro(pool, centroId, paginaPedida) {
-  const cs = await centros(() => pool.request());
+/** o livro de um centro (null: não é centro do conjunto): a página pedida (sem página: a última, a de agora) */
+async function livro(pool, centroId, paginaPedida, conjunto = "departamentos") {
+  const cj = conjuntoDe(conjunto);
+  const cs = await cj.centros(() => pool.request());
   const centro = cs.get(centroId);
   if (!centro) return { naoExiste: true };
   const tot = (await pool.request().input("cc", sql.Int, centroId).query(`
@@ -109,7 +139,7 @@ async function livro(pool, centroId, paginaPedida) {
           FROM FinMovimentosCentro m WHERE m.CentroCustoId = @cc) x
     ORDER BY ${PRIMEIRO_A_ABERTURA("x")}, x.DataMovimento, x.MovimentoId OFFSET @pular ROWS FETCH NEXT @n ROWS ONLY`);
   return {
-    sucesso: true, hoje: hojeBrasilia(), centro: { id: centro.id, tipo: centro.tipo, ativo: centro.ativo, ...regra.nomeDoCentro(centro) },
+    sucesso: true, hoje: hojeBrasilia(), centro: { id: centro.id, tipo: centro.tipo, ativo: centro.ativo, ...cj.nomeDoCentro(centro) },
     saldo: c(tot.Saldo), pagina, paginas, total,
     linhas: r.recordset.map((x) => ({ id: Number(x.MovimentoId), dia: iso(x.DataMovimento), tipo: x.Tipo,
       ...regra.linhaDoLivro({ tipo: x.Tipo, categoria: x.Categoria, descricao: x.Descricao }), valor: c(x.Valor), saldo: c(x.SaldoDepois),
@@ -119,23 +149,26 @@ async function livro(pool, centroId, paginaPedida) {
 }
 
 const MSG = {
-  ENTRADA: (nome) => `Entrada lançada no livro de ${nome}.`,
-  SAIDA: (nome) => `Saída lançada no livro de ${nome}.`
+  ENTRADA: (de) => `Entrada lançada no livro ${de}.`,
+  SAIDA: (de) => `Saída lançada no livro ${de}.`
 };
 
 /** lançar a entrada ou a saída: confere antes de guardar o comprovante (nada sobe com o pedido errado) e de novo dentro da transação */
-async function lancar(pool, tipo, { dados, por, comprovante, arquivo, guardar, apagar }) {
+async function lancar(pool, tipo, { dados, por, comprovante, arquivo, guardar, apagar }, conjunto = "departamentos") {
+  const cj = conjuntoDe(conjunto);
+  const regraDoTipo = tipo === "ENTRADA" ? cj.validarEntrada : cj.validarSaida;
+  if (!regraDoTipo) throw new Error(`o conjunto ${conjunto} não aceita ${tipo}`);
   // o de 2026 só vale na homologação, antes da virada (I1 do portão); na produção, nunca
   const homologacao = await ambiente.ehHomologacao(pool);
-  const validar = (cs) => (tipo === "ENTRADA" ? regra.validarEntrada : regra.validarSaida)(dados, { centros: cs, hoje: hojeBrasilia(), homologacao });
-  const antes = validar(await centros(() => pool.request()));
+  const validar = (cs) => regraDoTipo(dados, { centros: cs, hoje: hojeBrasilia(), homologacao });
+  const antes = validar(await cj.centros(() => pool.request()));
   if (!antes.ok) return { sucesso: false, mensagem: antes.mensagem };
   const nome = comprovante ? await guardar(comprovante.buffer, comprovante.tipo) : null;
   const t = await abrirTransacao(pool);
   let ok = false;
   try {
     const pedir = () => pedidoNaTransacao(t);
-    const cs = await centros(pedir);
+    const cs = await cj.centros(pedir);
     const v = validar(cs);
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     const r = await pedir().input("cc", sql.Int, v.centro).input("tipo", sql.NVarChar(12), tipo).input("v", sql.Decimal(14, 2), L.decimalDoBanco(Math.abs(v.valor)))
@@ -149,26 +182,27 @@ async function lancar(pool, tipo, { dados, por, comprovante, arquivo, guardar, a
     await registrarAuditoriaNaTransacao(t, { tabela: "FinMovimentosCentro", registroId: id, acao: tipo === "ENTRADA" ? "FIN_CENTRO_ENTRADA" : "FIN_CENTRO_SAIDA",
       usuarioId: por, dadosDepois: { centro: v.centro, valor: v.valor, dia: v.dia, categoria: v.categoria || null, arquivo: nome ? arquivo : null } });
     ok = true;
-    return { sucesso: true, id, mensagem: MSG[tipo](cs.get(v.centro).nome) };
+    return { sucesso: true, id, mensagem: MSG[tipo](cj.livroDe(cs.get(v.centro))) };
   } finally {
     await fecharTransacao(t, ok);
     if (!ok && nome) await apagar(nome);
   }
 }
 
-/** estornar uma entrada ou uma saída de um centro de departamento ou de secretaria: a linha travada, o movimento contrário com o motivo, hoje */
-async function estornar(pool, { id, dados, por }) {
+/** estornar uma entrada ou uma saída de um centro do conjunto: a linha travada, o movimento contrário com o motivo, hoje */
+async function estornar(pool, { id, dados, por }, conjunto = "departamentos") {
+  const cj = conjuntoDe(conjunto);
   const t = await abrirTransacao(pool);
   let ok = false;
   try {
     const pedir = () => pedidoNaTransacao(t);
     const m = (await pedir().input("id", sql.Int, id).query(`
-      SELECT m.MovimentoId, m.CentroCustoId, m.Tipo, m.Valor, d.Nome,
+      SELECT m.MovimentoId, m.CentroCustoId, m.Tipo, m.Valor, COALESCE(d.Nome, cc.Nome) AS Nome, cc.Codigo,
              CASE WHEN EXISTS (SELECT 1 FROM FinMovimentosCentro e WITH (UPDLOCK, HOLDLOCK) WHERE e.EstornoDeId = m.MovimentoId) THEN 1 ELSE 0 END AS Estornado
       FROM FinMovimentosCentro m WITH (UPDLOCK, HOLDLOCK) JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
-      JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
-      WHERE m.MovimentoId = @id AND ${DOS_DEPARTAMENTOS}`)).recordset[0];
-    const v = regra.validarEstorno(dados, { movimento: m ? { id: Number(m.MovimentoId), tipo: m.Tipo, valor: c(m.Valor), estornado: Number(m.Estornado) === 1 } : null });
+      LEFT JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+      WHERE m.MovimentoId = @id AND ${cj.onde}`)).recordset[0];
+    const v = cj.validarEstorno(dados, { movimento: m ? { id: Number(m.MovimentoId), tipo: m.Tipo, valor: c(m.Valor), estornado: Number(m.Estornado) === 1 } : null });
     if (v.naoExiste) return { naoExiste: true };
     if (!v.ok) return { sucesso: false, conflito: !!v.conflito, mensagem: v.mensagem };
     const hoje = hojeBrasilia();
@@ -180,17 +214,18 @@ async function estornar(pool, { id, dados, por }) {
     await registrarAuditoriaNaTransacao(t, { tabela: "FinMovimentosCentro", registroId: novo, acao: "FIN_CENTRO_ESTORNO", usuarioId: por,
       dadosDepois: { estornoDe: id, centro: Number(m.CentroCustoId), valor: v.valor, motivo: v.motivo } });
     ok = true;
-    return { sucesso: true, id: novo, mensagem: `Estornado no livro de ${m.Nome}, com o motivo.` };
+    return { sucesso: true, id: novo, mensagem: `Estornado no livro ${cj.livroDe({ nome: m.Nome, codigo: m.Codigo })}, com o motivo.` };
   } finally {
     await fecharTransacao(t, ok);
   }
 }
 
 /** o endereço assinado do comprovante de uma entrada ou de uma saída (ou o mesmo "não existe") */
-async function comprovante(pool, id, { urlAssinada }) {
+async function comprovante(pool, id, { urlAssinada }, conjunto = "departamentos") {
+  const cj = conjuntoDe(conjunto);
   const l = (await pool.request().input("id", sql.Int, id).query(`
     SELECT m.ComprovanteNome, m.ComprovanteTipo, m.ComprovanteArquivo FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
-    WHERE m.MovimentoId = @id AND ${DOS_DEPARTAMENTOS}`)).recordset[0];
+    WHERE m.MovimentoId = @id AND ${cj.onde}`)).recordset[0];
   if (!l || !l.ComprovanteNome || !RX_COMPROVANTE.test(l.ComprovanteNome)) return { naoExiste: true };
   const url = urlAssinada(l.ComprovanteNome);
   return url ? { sucesso: true, url, tipo: l.ComprovanteTipo, arquivo: l.ComprovanteArquivo } : { naoExiste: true };
@@ -203,4 +238,4 @@ async function dosDepartamentos(pool) {
   return c(x && x.Valor);
 }
 
-module.exports = { POR_PAGINA, centros, painel, livro, lancar, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO };
+module.exports = { POR_PAGINA, centros, centrosDoTesouro, painel, livro, lancar, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO, DO_TESOURO };

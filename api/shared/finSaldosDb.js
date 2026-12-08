@@ -102,11 +102,16 @@ async function numerosDaGeral(pool) {
            (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.Forma = N'PIX') AS Pix,
            (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.Situacao = N'ACEITO') AS Entregue,
            (SELECT SUM(r.ParteGeral) FROM FinRepasses r WHERE r.Situacao = N'ACEITO' AND r.ParteGeral IS NOT NULL) AS ParteGeral,
-           (SELECT COUNT(*) FROM Congregacoes WHERE Ativa = 1) AS Congregacoes`)).recordset[0];
+           (SELECT COUNT(*) FROM Congregacoes WHERE Ativa = 1) AS Congregacoes,
+           (SELECT SUM(m.Valor) FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+              WHERE ${centrosDb.DO_TESOURO} AND (m.Tipo = 'SAIDA' OR (m.Tipo = 'ESTORNO'
+                AND EXISTS (SELECT 1 FROM FinMovimentosCentro s WHERE s.MovimentoId = m.EstornoDeId AND s.Tipo = 'SAIDA')))) AS SaidasGerais`)).recordset[0];
   return regra.numerosDaGeral({
     dasCongregacoes: c(x.AberturasCongregacoes) + c(x.Pix) + c(x.Entregue) - c(x.ParteGeral),
     nCongregacoes: Number(x.Congregacoes) || 0,
-    daGeral: c(x.AberturasGerais) + c(x.ParteGeral),
+    // a parte 9 (o tesouro): o que a Geral pagou dos 3 centros dela sai do que é da Geral (a saída é negativa; o estorno dela volta). O rateio não
+    // entra: ele só divide os 60% (que já estão em ParteGeral) entre o Presidente, o Tesouro Geral e a Convenção
+    daGeral: c(x.AberturasGerais) + c(x.ParteGeral) + c(x.SaidasGerais),
     // issue #86: o que está na conta geral e é dos departamentos e das secretarias (a soma dos livros deles)
     dosDepartamentos: await centrosDb.dosDepartamentos(pool)
   });

@@ -63,6 +63,18 @@ const painel = (token, query = {}) => GET(H, "", token, query);
 const verNota = (token, id) => GET(H, "nota", token, { id });
 const acao = (token, a, corpo) => POST(H, a, token, corpo);
 const pool = async () => getPool();
+// as corridas: cada chamada num processo próprio (uma conexão própria, como duas pessoas de verdade), no mesmo instante (o worker.js do e2e-209)
+const { spawn } = require("child_process");
+async function aoMesmoTempo(chamadas) {
+  const t0 = Date.now() + 6000 + chamadas.length * 600;
+  const rs = await Promise.all(chamadas.map(([nome, args]) => new Promise((resolve) => {
+    const spec = { funcao: { modulo: "finFechamentoMesDb", nome, args: [args] }, t0 };
+    const p = spawn(process.execPath, ["-r", path.join(__dirname, "shim-mssql.js"), path.join(__dirname, "worker.js"), JSON.stringify(spec)], { env: process.env });
+    let saida = ""; p.stdout.on("data", (d) => { saida += d; });
+    p.on("exit", () => { const m = saida.split("\n").find((l) => l.startsWith("@@RESULTADO@@")); resolve(m ? JSON.parse(m.slice(13)) : { status: -1 }); });
+  })));
+  return rs.map((r) => r.resultado || { sucesso: false, mensagem: `o processo falhou (${r.status})` });
+}
 
 // um repasse aceito de janeiro de 2027 (o último fecha o relatório: a parte da Geral é 60% do arrecadado, sem despesas, provisório)
 let recibo = 7000;
@@ -199,8 +211,8 @@ async function movimento(tipo, dia, reais, descricao) {
     "a trilha guarda o problema e a resposta", tr.body && tr.body.trilha);
 
   console.log("== os repasses de Vila Nova: Ana e Paulo, ao mesmo tempo, no 1º (uma trava) ==");
-  const [x1, x2] = await Promise.all([DB.conferir(await pool(), { ref: `R${vn1}`, dados: { voto: "CONFERE" }, eu: CF_ANA }),
-    DB.conferir(await pool(), { ref: `R${vn1}`, dados: { voto: "CONFERE" }, eu: CF_PAULO })]);
+  const [x1, x2] = await aoMesmoTempo([["conferir", { ref: `R${vn1}`, dados: { voto: "CONFERE" }, eu: CF_ANA }],
+    ["conferir", { ref: `R${vn1}`, dados: { voto: "CONFERE" }, eu: CF_PAULO }]]);
   ok(x1.sucesso && x2.sucesso && [x1.estado, x2.estado].sort().join() === "conferencia,travada", "as duas conferências ao mesmo tempo: uma de cada vez, e travou", [x1, x2]);
   ok(Number(await escalar(`SELECT COUNT(*) FROM FinNotas WHERE RepasseId = ${vn1}`)) === 1, "uma nota só para o repasse");
   await acao(ana, "conferir", { nota: `R${vn2}`, voto: "CONFERE" });
@@ -239,8 +251,8 @@ async function movimento(tipo, dia, reais, descricao) {
   ok(pr.sucesso === true, "a data da prestação de contas: 18/02/2027", pr);
   v = await DB.votarFechamento(await pool(), { mes: "2027-01", dados: { voto: "AINDA_NAO", motivo: "Quero ver o extrato." }, eu: CF_PAULO, hoje: "2027-02-17" });
   ok(v.sucesso && !v.fechou, "Paulo: ainda não, com o motivo");
-  const [f1, f2] = await Promise.all([DB.votarFechamento(await pool(), { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_ANA, hoje: "2027-02-17" }),
-    DB.votarFechamento(await pool(), { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_PAULO, hoje: "2027-02-17" })]);
+  const [f1, f2] = await aoMesmoTempo([["votarFechamento", { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_ANA, hoje: "2027-02-17" }],
+    ["votarFechamento", { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_PAULO, hoje: "2027-02-17" }]]);
   ok(f1.sucesso && f2.sucesso && [f1.fechou, f2.fechou].filter(Boolean).length === 1, "Ana e Paulo pelo fechamento, ao mesmo tempo (Paulo mudou o voto): fechou uma vez", [f1, f2]);
   const fech = await um(`SELECT FechamentoId, Rodada, FechadoEm, PrestacaoEm FROM FinMesesFechamento WHERE Mes = '2027-01-01' AND ReabertoEm IS NULL`);
   ok(fech && fech.FechadoEm && Number(fech.Rodada) === 1, "janeiro fechado na 1ª rodada", fech);

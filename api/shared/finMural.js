@@ -109,12 +109,31 @@ function lerCodigo(texto) {
   return { codigo: `${x[1]}-${x[2]}`, folha: x[3] ? Number(x[3]) : null };
 }
 
-/** as 3 assinaturas do fim: o Tesoureiro Geral, a tesouraria local e o dirigente (quem falta, a linha em branco) */
-const assinaturasDoMural = ({ tesoureiroGeral, tesourariaLocal, dirigente } = {}, congregacao) => [
-  { nome: tesoureiroGeral || "", papel: "Tesoureiro Geral" },
-  { nome: tesourariaLocal || "", papel: `tesouraria · ${congregacao}` },
-  { nome: dirigente || "", papel: `dirigente · ${congregacao}` }
-];
+const nomeDe = (p) => (p && tem(p.nome) ? p.nome.trim() : "");
+const TRATAMENTO = { PASTOR: "Pr.", PRESBITERO: "Pb.", EVANGELISTA: "Ev." };
+/** o nome com o tratamento do cargo ministerial ("Pr. Daniel Matos", "Pb. Natanael Costa"); os outros cargos, só o nome */
+const nomeComTratamento = (p) => { const n = nomeDe(p); return n && TRATAMENTO[p.cargoMinisterial] ? `${TRATAMENTO[p.cargoMinisterial]} ${n}` : n; };
+/** as 3 assinaturas do fim: o Tesoureiro Geral, a tesouraria local (tesoureira ou tesoureiro pelo cadastro; sem o dado, "tesouraria") e o dirigente,
+ *  com o tratamento. Quem falta, a linha em branco. Cada um: { nome, sexo?, cargoMinisterial? } */
+function assinaturasDoMural({ tesoureiroGeral, tesourariaLocal, dirigente } = {}, congregacao) {
+  const local = nomeDe(tesourariaLocal), sexo = tesourariaLocal && tesourariaLocal.sexo;
+  return [
+    { nome: nomeDe(tesoureiroGeral), papel: "Tesoureiro Geral" },
+    { nome: local, papel: `${local && sexo === "F" ? "tesoureira" : local && sexo === "M" ? "tesoureiro" : "tesouraria"} · ${congregacao}` },
+    { nome: nomeComTratamento(dirigente), papel: `dirigente · ${congregacao}` }
+  ];
+}
+
+/** as folhas de outro mês (o quadro "Antes de imprimir" da tela): as que vieram marcadas "mês posterior" do mês anterior e somam aqui, as que são
+ *  do mês seguinte (só a linha) e as que somaram no anterior (só a tarja) */
+function marcasDoMural(linhas) {
+  const de = (f) => linhas.filter(f).map((l) => milhar(l.folha));
+  return {
+    veio: de((l) => (l.situacao === "lancada" || l.situacao === "preencher") && l.veioDoMesAnterior === true),
+    posterior: de((l) => l.situacao === "posterior" || l.situacao === "depois"),
+    anterior: de((l) => l.situacao === "anterior")
+  };
+}
 
 /** o mural inteiro de um mês fechado: o cabeçalho, as folhas (cada uma com o código, quantas linhas e a primeira e a última folha), as contas e as
  *  assinaturas. `linhas`: as da planilha do mês, na ordem; `codigo`: o do recibo do último repasse */
@@ -126,7 +145,7 @@ function montarMural({ congregacao, mes, linhas, fechamento, codigo, assinaturas
   }));
   return {
     congregacao, mes, mesNome: L.nomeDoMes(mes), cabecalho: cabecalho({ congregacao, mes, linhas }), total: folhas.length, folhas,
-    contas: contasDoMural({ fechamento, congregacao, mes }), assinaturas: assinaturasDoMural(assinaturas, congregacao)
+    contas: contasDoMural({ fechamento, congregacao, mes }), assinaturas: assinaturasDoMural(assinaturas, congregacao), marcas: marcasDoMural(linhas)
   };
 }
 
@@ -149,5 +168,5 @@ function conferenciaDoRecibo({ numero, congregacao, mes, aceitoEm, entregue, ult
 
 module.exports = {
   POR_FOLHA, MAX_COM_CONTAS, linhaDoMural, folhasDoMural, faixasTexto, blocosTexto, nomeNoPapel, cabecalho, contasDoMural, codigoDaFolha, lerCodigo,
-  assinaturasDoMural, montarMural, conferenciaDaFolha, conferenciaDoRecibo
+  nomeComTratamento, assinaturasDoMural, marcasDoMural, montarMural, conferenciaDaFolha, conferenciaDoRecibo
 };

@@ -10,7 +10,7 @@ const NOMES = ["Samuel Teixeira", "Rebeca Lima", "Carlos Eduardo Souza", "Joana 
 const lancada = (folha, bloco, nome = NOMES[folha % NOMES.length]) => ({ folha, bloco, situacao: "lancada", tipo: "DIZIMO", membroId: 1, membro: nome, nome: null });
 const linhasDe = (de, n, bloco = (f) => Math.floor((f - 1) / 50)) => Array.from({ length: n }, (_, i) => lancada(de + i, bloco(de + i)));
 const FECHAMENTO = { arrecadado: c(16520), despesas: c(1250), liquido: c(15270), parteGeral: c(9162), provisorio: false };
-const ASSINATURAS = { tesoureiroGeral: "João da Silva", tesourariaLocal: "Rute Santos", dirigente: "Daniel Matos" };
+const ASSINATURAS = { tesoureiroGeral: { nome: "João da Silva" }, tesourariaLocal: { nome: "Rute Santos", sexo: "F" }, dirigente: { nome: "Daniel Matos", cargoMinisterial: "PASTOR" } };
 
 describe("cada linha do mural", () => {
   test("a folha lançada: o bloco, a folha e o nome do dizimista (do cadastro ou digitado), sem valor", () => {
@@ -150,12 +150,36 @@ describe("o mural inteiro", () => {
     expect(mural.contas.titulo).toBe("As contas de novembro");
     expect(mural.mesNome).toBe("novembro");
   });
-  test("as 3 assinaturas: o Tesoureiro Geral, a tesouraria local e o dirigente (sem dirigente, a linha fica em branco)", () => {
+  test("as 3 assinaturas do r26: o Tesoureiro Geral, a tesoureira (ou o tesoureiro) e o dirigente, com o tratamento (\"Pr. Daniel Matos\")", () => {
     expect(mural.assinaturas).toEqual([
-      { nome: "João da Silva", papel: "Tesoureiro Geral" }, { nome: "Rute Santos", papel: "tesouraria · Vila Nova" }, { nome: "Daniel Matos", papel: "dirigente · Vila Nova" }
+      { nome: "João da Silva", papel: "Tesoureiro Geral" }, { nome: "Rute Santos", papel: "tesoureira · Vila Nova" }, { nome: "Pr. Daniel Matos", papel: "dirigente · Vila Nova" }
     ]);
-    const sem = m.montarMural({ congregacao: "Vila Nova", mes: "2026-11-01", linhas, fechamento: FECHAMENTO, codigo: "V3NB-K7NV", assinaturas: { tesoureiroGeral: "João da Silva" } });
-    expect(sem.assinaturas.map((a) => a.nome)).toEqual(["João da Silva", "", ""]);
+  });
+  test("o papel da tesouraria pelo sexo do cadastro (sem ele, \"tesouraria\"); sem ninguém, a linha fica em branco", () => {
+    const a = (tesourariaLocal, dirigente) => m.assinaturasDoMural({ tesoureiroGeral: { nome: "João da Silva" }, tesourariaLocal, dirigente }, "Boa Esperança");
+    expect(a({ nome: "Paulo Reis", sexo: "M" })[1]).toEqual({ nome: "Paulo Reis", papel: "tesoureiro · Boa Esperança" });
+    expect(a({ nome: "Marta Silva", sexo: null })[1]).toEqual({ nome: "Marta Silva", papel: "tesouraria · Boa Esperança" });
+    expect(a(null, null).slice(1)).toEqual([{ nome: "", papel: "tesouraria · Boa Esperança" }, { nome: "", papel: "dirigente · Boa Esperança" }]);
+    expect(m.assinaturasDoMural({}, "Vila Nova").map((x) => x.nome)).toEqual(["", "", ""]);
+  });
+  test("o tratamento do dirigente pelo cargo ministerial: Pr., Pb. e Ev.; os outros, só o nome", () => {
+    expect(m.nomeComTratamento({ nome: "Daniel Matos", cargoMinisterial: "PASTOR" })).toBe("Pr. Daniel Matos");
+    expect(m.nomeComTratamento({ nome: "Natanael Costa", cargoMinisterial: "PRESBITERO" })).toBe("Pb. Natanael Costa");
+    expect(m.nomeComTratamento({ nome: "Elias Moura", cargoMinisterial: "EVANGELISTA" })).toBe("Ev. Elias Moura");
+    expect(m.nomeComTratamento({ nome: "Josué Nunes", cargoMinisterial: "DIACONO" })).toBe("Josué Nunes");
+    expect(m.nomeComTratamento({ nome: "Josué Nunes", cargoMinisterial: null })).toBe("Josué Nunes");
+    expect(m.nomeComTratamento(null)).toBe("");
+  });
+  test("as folhas de outro mês, para o quadro \"Antes de imprimir\": as que vieram marcadas do mês anterior, as do mês seguinte e as do anterior", () => {
+    const comMarcas = [
+      { folha: 70063, bloco: 1401, situacao: "lancada", tipo: "DIZIMO", membro: "Samuel Teixeira", veioDoMesAnterior: true },
+      { folha: 70064, bloco: 1401, situacao: "lancada", tipo: "DIZIMO", membro: "Rebeca Lima", veioDoMesAnterior: true },
+      { folha: 70065, bloco: 1401, situacao: "anterior" }, lancada(70066, 1401),
+      { folha: 70161, bloco: 1403, situacao: "posterior" }, { folha: 70162, bloco: 1403, situacao: "depois" }
+    ];
+    expect(m.montarMural({ congregacao: "Vila Nova", mes: "2026-11-01", linhas: comMarcas, fechamento: FECHAMENTO, codigo: "V3NB-K7NV", assinaturas: ASSINATURAS }).marcas)
+      .toEqual({ veio: ["70.063", "70.064"], posterior: ["70.161", "70.162"], anterior: ["70.065"] });
+    expect(mural.marcas).toEqual({ veio: [], posterior: [], anterior: [] });
   });
   test("a folha só das contas (mais de 28 linhas na última): sem linhas, sem primeira nem última", () => {
     const so = m.montarMural({ congregacao: "Vila Nova", mes: "2026-11-01", linhas: linhasDe(70001, 100), fechamento: FECHAMENTO, codigo: "V3NB-K7NV", assinaturas: ASSINATURAS });

@@ -20,13 +20,14 @@ const c = (v) => L.centavosDoBanco(v);
 // o fechamento: o último repasse aceito do mês pedido (sem mês: o do último mês fechado da congregação)
 async function fechamentoDoMes(pool, congregacaoId, mes) {
   const r = (await pool.request().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes || null).query(`
-    SELECT TOP 1 r.Mes, r.Codigo, r.Arrecadado, r.Despesas, r.Liquido, r.ParteGeral, r.FechamentoProvisorio, mp.Nome AS MandadoPorNome, ap.Nome AS AceitoPorNome
+    SELECT TOP 1 r.Mes, r.Codigo, r.Arrecadado, r.Despesas, r.Liquido, r.ParteGeral, r.FechamentoProvisorio, mp.Nome AS MandadoPorNome, mp.Sexo AS MandadoPorSexo, ap.Nome AS AceitoPorNome
     FROM FinRepasses r LEFT JOIN MembroReferencia mp ON mp.MembroId = r.MandadoPor LEFT JOIN MembroReferencia ap ON ap.MembroId = r.AceitoPor
     WHERE r.CongregacaoId = @c AND r.Ultimo = 1 AND r.Situacao = 'ACEITO' AND (@m IS NULL OR r.Mes = @m)
     ORDER BY r.Mes DESC`)).recordset[0];
   if (!r) return null;
   return {
-    mes: iso(r.Mes), codigo: r.Codigo, mandadoPor: r.MandadoPorNome || null, aceitoPor: r.AceitoPorNome || null,
+    mes: iso(r.Mes), codigo: r.Codigo, mandadoPor: r.MandadoPorNome ? { nome: r.MandadoPorNome, sexo: r.MandadoPorSexo || null } : null,
+    aceitoPor: r.AceitoPorNome ? { nome: r.AceitoPorNome } : null,
     fechamento: { arrecadado: c(r.Arrecadado), despesas: c(r.Despesas), liquido: c(r.Liquido), parteGeral: c(r.ParteGeral), provisorio: Number(r.FechamentoProvisorio) === 1 || r.FechamentoProvisorio === true }
   };
 }
@@ -34,22 +35,30 @@ async function fechamentoDoMes(pool, congregacaoId, mes) {
 // quem tem hoje a tesouraria da congregação (um dos cargos da tesouraria, com o escopo dela)
 async function tesourariaDa(pool, congregacaoId) {
   const r = (await pool.request().input("c", sql.Int, congregacaoId).input("p1", sql.NVarChar(100), PAPEIS_DA_TESOURARIA[0]).input("p2", sql.NVarChar(100), PAPEIS_DA_TESOURARIA[1]).query(`
-    SELECT TOP 1 m.Nome FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome IN (@p1, @p2)
+    SELECT TOP 1 m.Nome, m.Sexo FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome IN (@p1, @p2)
     JOIN MembroReferencia m ON m.MembroId = l.MembroId
     WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND m.Status = 'ATIVO' AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
     ORDER BY l.LiderancaId DESC`)).recordset[0];
-  return r ? r.Nome : null;
+  return r ? { nome: r.Nome, sexo: r.Sexo || null } : null;
+}
+
+// o cargo ministerial de uma pessoa (o tratamento da assinatura: "Pr.", "Pb.", "Ev.")
+async function cargoMinisterialDe(pool, membroId) {
+  const r = (await pool.request().input("m", sql.Int, membroId).query(`SELECT CargoMinisterial FROM MembroReferencia WHERE MembroId = @m`)).recordset[0];
+  return r ? r.CargoMinisterial || null : null;
 }
 
 // o mural de um mês fechado. As assinaturas: o Tesoureiro Geral é quem aceitou o último repasse (o fechamento); a tesouraria local, quem tem o
-// cargo hoje (sem ninguém no cargo, quem mandou o último repasse); o dirigente, o de hoje (sem dirigente, a linha fica em branco)
+// cargo hoje (sem ninguém no cargo, quem mandou o último repasse), com o sexo do cadastro; o dirigente, o de hoje, com o cargo ministerial (sem
+// dirigente, a linha fica em branco)
 async function montar(pool, congregacaoId, f, { comAssinaturas = true } = {}) {
   const p = await lancamentos.planilha(pool, { congregacaoId, mes: f.mes, podeLancar: false });
   if (p.naoExiste) return null;
   let assinaturas = {};
   if (comAssinaturas) {
     const [local, dirigente] = [await tesourariaDa(pool, congregacaoId), await dirigenteDa(pool, congregacaoId)];
-    assinaturas = { tesoureiroGeral: f.aceitoPor, tesourariaLocal: local || f.mandadoPor, dirigente: dirigente ? dirigente.nome : null };
+    const cargo = dirigente ? await cargoMinisterialDe(pool, dirigente.membroId) : null;
+    assinaturas = { tesoureiroGeral: f.aceitoPor, tesourariaLocal: local || f.mandadoPor, dirigente: dirigente ? { nome: dirigente.nome, cargoMinisterial: cargo } : null };
   }
   return regra.montarMural({ congregacao: p.congregacao.nome, mes: f.mes, linhas: p.linhas, fechamento: f.fechamento, codigo: f.codigo, assinaturas });
 }

@@ -65,6 +65,8 @@ async function retrato() {
   ok(CENTRAL > 0 && VILA > 0, "as congregações do cenário");
   const nomeGeral = await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${TESOUREIRO_GERAL}`);
   const nomeLocal = await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${TESOUREIRA_LOCAL}`);
+  const sexoLocal = await escalar(`SELECT Sexo FROM MembroReferencia WHERE MembroId = ${TESOUREIRA_LOCAL}`);
+  const papelLocal = sexoLocal === "F" ? "tesoureira" : sexoLocal === "M" ? "tesoureiro" : "tesouraria";
 
   console.log("== o cenário: os blocos, as folhas do mês anterior, o 1º repasse ==");
   let r = await POST(HB, "lote", geral, { serie: 2026, primeiraFolha: 70001, totalFolhas: 10000 });
@@ -77,6 +79,7 @@ async function retrato() {
   }
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status) VALUES ${MEMBROS.map(([id, nome]) => `(${id}, N'${nome}', ${VILA}, 'ATIVO')`).join(", ")},
     (${DIRIGENTE}, N'Daniel Teste Dirigente', ${VILA}, 'ATIVO')`);
+  await q(`UPDATE MembroReferencia SET CargoMinisterial = N'PASTOR' WHERE MembroId = ${DIRIGENTE}`);
   const papelDirigente = await escalar(`SELECT TOP 1 PapelId FROM Papeis WHERE Nome = N'Dirigente de Congregação'`);
   if (papelDirigente) await q(`INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) VALUES (${DIRIGENTE}, ${papelDirigente}, 'CONGREGACAO', ${VILA})`);
   // 70.051 a 70.080: dízimos com o nome do cadastro; a 70.055 é oferta de culto sem nome; a 70.056, o nome digitado; a 70.060 arrancada, a 70.061 cancelada
@@ -143,9 +146,10 @@ async function retrato() {
     { rotulo: "(=) Líquido, para dividir", valor: arrecadado, forte: true },
     { rotulo: "Geral (60%)", valor: parteGeral, forte: false },
     { rotulo: "Congregação (40%): vai para o centro de custo de Vila Nova E2E", valor: arrecadado - parteGeral, forte: false }] }), "as contas do fechamento (provisório)", m.contas);
-  ok(m.assinaturas[0].nome === nomeGeral && m.assinaturas[0].papel === "Tesoureiro Geral" && m.assinaturas[1].nome === nomeLocal && m.assinaturas[1].papel === "tesouraria · Vila Nova E2E"
-    && m.assinaturas[2].nome === (papelDirigente ? "Daniel Teste Dirigente" : "") && m.assinaturas[2].papel === "dirigente · Vila Nova E2E",
-    "as 3 assinaturas: quem aceitou o último, a tesouraria de hoje e o dirigente", m.assinaturas);
+  ok(m.assinaturas[0].nome === nomeGeral && m.assinaturas[0].papel === "Tesoureiro Geral" && m.assinaturas[1].nome === nomeLocal && m.assinaturas[1].papel === `${papelLocal} · Vila Nova E2E`
+    && m.assinaturas[2].nome === (papelDirigente ? "Pr. Daniel Teste Dirigente" : "") && m.assinaturas[2].papel === "dirigente · Vila Nova E2E",
+    "as 3 assinaturas: quem aceitou o último, a tesouraria de hoje (pelo sexo do cadastro) e o dirigente, com o \"Pr.\"", m.assinaturas);
+  ok(JSON.stringify(m.marcas) === JSON.stringify({ veio: [], posterior: ["70.104", "70.105"], anterior: [] }), "as folhas de outro mês, para o quadro da tela", m.marcas);
   ok((await retrato()) === antes, "ver o mural não grava nada");
 
   console.log("== o mês pedido, a área, a Geral e o Conselho Fiscal ==");

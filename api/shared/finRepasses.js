@@ -130,6 +130,6 @@ function situacaoDoRelatorio({ mes, hoje, fechadoEm, esperando, aceitos }) {
 }
 
 module.exports = {
-  PARTE_DA_GERAL, DESPESAS_NO_FECHAMENTO, fechamento, fechamentoDoMes, mensagemDoAceite, mesDoRepasse, periodo, periodoTexto, ordinal, lerEspecie, validarMandar, validarAceitar,
+  PARTE_DA_GERAL, ALFABETO, DESPESAS_NO_FECHAMENTO, fechamento, fechamentoDoMes, mensagemDoAceite, mesDoRepasse, periodo, periodoTexto, ordinal, lerEspecie, validarMandar, validarAceitar,
   numeroDoRecibo, codigoDoRecibo, comoRepassa, entregaTexto, contagemTexto, situacaoDoRelatorio, tem
 };

@@ -1,0 +1,86 @@
+// shared/finMuralDb.js (FASE 10, Financeiro, parte 10, issue #127, 08/12/2026) — as CONSULTAS da FOLHA DO MURAL (a regra pura em
+// shared/finMural.js). O mural de um mês só existe depois do fechamento: o último repasse do mês ACEITO pela Tesouraria Geral (FinRepasses, Ultimo = 1,
+// com as contas e o código do recibo). As linhas são as da planilha do mês (finLancamentosDb.planilha, a mesma regra da tela de lançar), sem valor.
+// Nenhuma tabela nova: o código de cada folha é o do recibo que fechou o mês com o número da folha, e a conferência pública refaz o mural na hora.
+//
+// - mural(pool, {congregacaoId, mes}): o mural do mês pedido (ou do último mês fechado); { vazio: true } antes do fechamento.
+// - conferir(pool, {codigo, folha}): o que a página pública mostra do recibo ou da folha do mural; null quando não existe (a rota: o mesmo 404).
+const { sql } = require("./db");
+const L = require("./finLancamentos");
+const R = require("./finRepasses");
+const regra = require("./finMural");
+const lancamentos = require("./finLancamentosDb");
+const { dirigenteDa } = require("./cuidadoPastoralDb");
+
+// os cargos da tesouraria numa congregação (o "Tesoureiro Local" da migração 043; o "Tesoureiro" posto com o escopo da congregação)
+const PAPEIS_DA_TESOURARIA = ["Tesoureiro Local", "Tesoureiro"];
+const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+const c = (v) => L.centavosDoBanco(v);
+
+// o fechamento: o último repasse aceito do mês pedido (sem mês: o do último mês fechado da congregação)
+async function fechamentoDoMes(pool, congregacaoId, mes) {
+  const r = (await pool.request().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes || null).query(`
+    SELECT TOP 1 r.Mes, r.Codigo, r.Arrecadado, r.Despesas, r.Liquido, r.ParteGeral, r.FechamentoProvisorio, mp.Nome AS MandadoPorNome, ap.Nome AS AceitoPorNome
+    FROM FinRepasses r LEFT JOIN MembroReferencia mp ON mp.MembroId = r.MandadoPor LEFT JOIN MembroReferencia ap ON ap.MembroId = r.AceitoPor
+    WHERE r.CongregacaoId = @c AND r.Ultimo = 1 AND r.Situacao = 'ACEITO' AND (@m IS NULL OR r.Mes = @m)
+    ORDER BY r.Mes DESC`)).recordset[0];
+  if (!r) return null;
+  return {
+    mes: iso(r.Mes), codigo: r.Codigo, mandadoPor: r.MandadoPorNome || null, aceitoPor: r.AceitoPorNome || null,
+    fechamento: { arrecadado: c(r.Arrecadado), despesas: c(r.Despesas), liquido: c(r.Liquido), parteGeral: c(r.ParteGeral), provisorio: Number(r.FechamentoProvisorio) === 1 || r.FechamentoProvisorio === true }
+  };
+}
+
+// quem tem hoje a tesouraria da congregação (um dos cargos da tesouraria, com o escopo dela)
+async function tesourariaDa(pool, congregacaoId) {
+  const r = (await pool.request().input("c", sql.Int, congregacaoId).input("p1", sql.NVarChar(100), PAPEIS_DA_TESOURARIA[0]).input("p2", sql.NVarChar(100), PAPEIS_DA_TESOURARIA[1]).query(`
+    SELECT TOP 1 m.Nome FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome IN (@p1, @p2)
+    JOIN MembroReferencia m ON m.MembroId = l.MembroId
+    WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND m.Status = 'ATIVO' AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+    ORDER BY l.LiderancaId DESC`)).recordset[0];
+  return r ? r.Nome : null;
+}
+
+// o mural de um mês fechado. As assinaturas: o Tesoureiro Geral é quem aceitou o último repasse (o fechamento); a tesouraria local, quem tem o
+// cargo hoje (sem ninguém no cargo, quem mandou o último repasse); o dirigente, o de hoje (sem dirigente, a linha fica em branco)
+async function montar(pool, congregacaoId, f, { comAssinaturas = true } = {}) {
+  const p = await lancamentos.planilha(pool, { congregacaoId, mes: f.mes, podeLancar: false });
+  if (p.naoExiste) return null;
+  let assinaturas = {};
+  if (comAssinaturas) {
+    const [local, dirigente] = [await tesourariaDa(pool, congregacaoId), await dirigenteDa(pool, congregacaoId)];
+    assinaturas = { tesoureiroGeral: f.aceitoPor, tesourariaLocal: local || f.mandadoPor, dirigente: dirigente ? dirigente.nome : null };
+  }
+  return regra.montarMural({ congregacao: p.congregacao.nome, mes: f.mes, linhas: p.linhas, fechamento: f.fechamento, codigo: f.codigo, assinaturas });
+}
+
+/** o mural do mês pedido (ou do último fechado) de uma congregação já conferida no escopo pela rota */
+async function mural(pool, { congregacaoId, mes }) {
+  const f = await fechamentoDoMes(pool, congregacaoId, mes);
+  if (!f) return { sucesso: true, vazio: true, mes: mes || null, mural: null };
+  const m = await montar(pool, congregacaoId, f);
+  if (!m) return { naoExiste: true };
+  return { sucesso: true, vazio: false, mes: f.mes, mural: m };
+}
+
+/** a conferência pública de um código já lido (finMural.lerCodigo): o recibo de um repasse aceito, ou uma folha do mural do mês que ele fechou */
+async function conferir(pool, { codigo, folha }) {
+  const r = (await pool.request().input("cod", sql.NVarChar(9), codigo).query(`
+    SELECT r.CongregacaoId, r.Mes, r.Ultimo, r.ReciboAno, r.ReciboNumero, r.Entregue, CONVERT(char(10), DATEADD(HOUR, -3, r.AceitoEm), 23) AS AceitoDia,
+           cg.Nome AS Congregacao
+    FROM FinRepasses r JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId
+    WHERE r.Codigo = @cod AND r.Situacao = 'ACEITO'`)).recordset[0];
+  if (!r) return null;
+  const ultimo = Number(r.Ultimo) === 1 || r.Ultimo === true;
+  if (folha === null) {
+    return regra.conferenciaDoRecibo({ numero: R.numeroDoRecibo(Number(r.ReciboAno), Number(r.ReciboNumero)), congregacao: r.Congregacao, mes: iso(r.Mes),
+      aceitoEm: r.AceitoDia, entregue: c(r.Entregue), ultimo });
+  }
+  if (!ultimo) return null;
+  const f = await fechamentoDoMes(pool, Number(r.CongregacaoId), iso(r.Mes));
+  if (!f || f.codigo !== codigo) return null;
+  const m = await montar(pool, Number(r.CongregacaoId), f, { comAssinaturas: false });
+  return m ? regra.conferenciaDaFolha(m, folha) : null;
+}
+
+module.exports = { mural, conferir, fechamentoDoMes };

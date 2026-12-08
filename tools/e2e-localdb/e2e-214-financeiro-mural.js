@@ -1,0 +1,223 @@
+// e2e-214-financeiro-mural.js — FASE 10, Financeiro (módulo 2), parte 10 (issue #127): A FOLHA DO MURAL e a CONFERÊNCIA PÚBLICA do recibo e da
+// folha, contra o SQL Server de verdade. Tela aprovada: rodada 26, "r26-folha-mural", opção 1. Base: cenario-200, com a 207 a 213 aplicadas aqui de
+// novo (idempotentes; a parte 10 não tem migração), no LocalDB próprio do Financeiro:
+//   E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS='Server=(localdb)\fin;Database=ieadespa_fin;Integrated Security=true' BASE=cenario-200 bash rodar.sh roteiro e2e-214-financeiro-mural.js
+// Cobre:
+// - o caminho de verdade: os blocos entregues, as folhas do mês anterior lançadas (com o nome do cadastro, o digitado, a oferta sem nome, a arrancada,
+//   a cancelada e as 2 marcadas "mês posterior"), o 1º repasse e o último aceitos pela Geral (o fechamento);
+// - antes do fechamento, a folha não existe ({ vazio: true }); depois, as 2 folhas (50 + 5), sem valor, com o código do recibo que fechou o mês e o
+//   número da folha, o QR, as contas do fechamento (provisório) e as 3 assinaturas;
+// - a congregação, a área (que escolhe; sem escolher, a 1ª), a Geral e o Conselho Fiscal; o mês pedido;
+// - a conferência pública: o recibo (o último e o do meio), cada folha do mural (as contas só na última), nunca os nomes; o mesmo 404 para o que não
+//   existe e para o lixo; o limitador (429);
+// - a bateria de segurança: sem sessão 401, sem a permissão 403, outra congregação e a que não existe com o mesmo 404, lixo em cada campo, só GET.
+// Dados de mentira.
+const L = require("./lib");
+const { q, um, escalar, ok, fim, GET, POST, chamar, GERAL, LIDER, API, path, LIXO, hojeBr } = L;
+const HB = require(path.join(API, "FinBlocos/index.js"));
+const HL = require(path.join(API, "FinLancamentos/index.js"));
+const HR = require(path.join(API, "FinRepasses/index.js"));
+const H = require(path.join(API, "FinMural/index.js"));
+const HC = require(path.join(API, "ConferirDocumentoFin/index.js"));
+const R = require(path.join(API, "shared/finLancamentos.js"));
+
+const TESOUREIRO_GERAL = 1002, TESOUREIRA_LOCAL = 1003;
+const geral = GERAL(TESOUREIRO_GERAL, ["financeiro"]);
+const conselho = GERAL(TESOUREIRO_GERAL, ["conselho_fiscal"]);
+const semFinanceiro = GERAL(TESOUREIRO_GERAL, ["pessoas"]);
+const local = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Vila Nova E2E"]);
+const central = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Central E2E"]);
+const area = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Central E2E", "Vila Nova E2E"], "AREA");
+const MEMBROS = [[7921401, "Samuel Teste Mural"], [7921402, "Rebeca Teste Mural"], [7921403, "Joana Teste Mural"], [7921404, "Ivone Teste Mural"], [7921405, "Elias Teste Mural"]];
+const DIRIGENTE = 7921406;
+
+const hoje = hojeBr(), agora = R.mesDe(hoje), anterior = R.mesAnterior(agora), ano = anterior.slice(0, 4);
+const diaAnt = (d) => `${anterior.slice(0, 8)}${d}`;
+const igual = (a, b) => a.status === b.status && JSON.stringify(a.body) === JSON.stringify(b.body);
+const salvar = (token, congregacaoId, dia, linhas) => POST(HL, "salvar", token, { congregacaoId, dia, linhas });
+const dizimo = (folha, membroId, valor = "100,00") => ({ folha, referente: "ESTE_MES", tipo: "DIZIMO", forma: "ESPECIE", valor, pessoa: { membroId } });
+const mural = (token, query = {}) => GET(H, "", token, query);
+// a rota pública: o código vem no caminho; a origem, no cabeçalho (o limitador conta por origem)
+let origem = 10;
+async function conferir(codigo, ip) {
+  const ctx = { bindingData: { codigo }, log: { error() { }, info() { }, warn() { } } };
+  await HC(ctx, { method: "GET", query: {}, headers: { "x-forwarded-for": ip || `203.0.113.${origem}, 10.0.0.1` } });
+  return ctx.res || { status: 0, body: null };
+}
+async function aplicarMigracao(numero) {
+  const fs = require("fs");
+  const pasta = path.join(API, "..", "sql", "migrations");
+  const nome = fs.readdirSync(pasta).find((n) => n.startsWith(`${numero}_`) && n.endsWith(".sql"));
+  for (const lote of fs.readFileSync(path.join(pasta, nome), "utf8").split(/^\s*GO\s*$/gim).map((t) => t.trim()).filter(Boolean)) await q(lote);
+}
+const TABELAS = ["FinRepasses", "FinLancamentos", "FinFolhas", "FinRelatoriosMes", "AuditLog"];
+async function retrato() {
+  const partes = [];
+  for (const t of TABELAS) partes.push(JSON.stringify(await um(`SELECT COUNT(*) n, CHECKSUM_AGG(CHECKSUM(*)) c FROM ${t}`)));
+  return partes.join("|");
+}
+
+(async () => {
+  console.log(`== hoje (Belém): ${hoje}; o mês do mural: ${R.nomeDoMes(anterior)} de ${ano} ==`);
+  for (const n of [207, 208, 209, 210, 211, 212, 213]) await aplicarMigracao(n);
+  const CENTRAL = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Central E2E'`));
+  const VILA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`));
+  ok(CENTRAL > 0 && VILA > 0, "as congregações do cenário");
+  const nomeGeral = await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${TESOUREIRO_GERAL}`);
+  const nomeLocal = await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${TESOUREIRA_LOCAL}`);
+
+  console.log("== o cenário: os blocos, as folhas do mês anterior, o 1º repasse ==");
+  let r = await POST(HB, "lote", geral, { serie: 2026, primeiraFolha: 70001, totalFolhas: 10000 });
+  ok(r.status === 201, "o lote 70.001 a 80.000", r.body);
+  ok((await POST(HB, "chegada", geral, { loteId: r.body.loteId, ateFolha: 75000, data: diaAnt("01") })).status === 200, "chegaram os blocos");
+  await L.naLiderancaDe(TESOUREIRA_LOCAL, VILA);
+  for (const primeira of [70051, 70101]) {
+    ok((await POST(HB, "entregar", geral, { primeiraFolha: primeira, congregacaoId: VILA, pessoa: { membroId: TESOUREIRA_LOCAL }, data: diaAnt("02") })).status === 200,
+      `o bloco da ${primeira} entregue a Vila Nova`);
+  }
+  await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status) VALUES ${MEMBROS.map(([id, nome]) => `(${id}, N'${nome}', ${VILA}, 'ATIVO')`).join(", ")},
+    (${DIRIGENTE}, N'Daniel Teste Dirigente', ${VILA}, 'ATIVO')`);
+  const papelDirigente = await escalar(`SELECT TOP 1 PapelId FROM Papeis WHERE Nome = N'Dirigente de Congregação'`);
+  if (papelDirigente) await q(`INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) VALUES (${DIRIGENTE}, ${papelDirigente}, 'CONGREGACAO', ${VILA})`);
+  // 70.051 a 70.080: dízimos com o nome do cadastro; a 70.055 é oferta de culto sem nome; a 70.056, o nome digitado; a 70.060 arrancada, a 70.061 cancelada
+  const parte1 = [];
+  for (let f = 70051; f <= 70080; f++) {
+    if (f === 70055) parte1.push({ folha: f, referente: "ESTE_MES", tipo: "OFERTA_CULTO", forma: "ESPECIE", valor: "37,50" });
+    else if (f === 70056) parte1.push({ folha: f, referente: "ESTE_MES", tipo: "DIZIMO", forma: "PIX", valor: "80,00", pessoa: { nome: "Visitante Digitado Mural" } });
+    else if (f === 70060) parte1.push({ folha: f, excecao: { oQueAconteceu: "arrancada", observacao: "rasgou" } });
+    else if (f === 70061) parte1.push({ folha: f, excecao: { oQueAconteceu: "cancelada", observacao: "errou o valor" } });
+    else parte1.push(dizimo(f, MEMBROS[f % MEMBROS.length][0]));
+  }
+  r = await salvar(local, VILA, diaAnt("05"), parte1);
+  ok(r.status === 200, "Vila Nova lançou da 70.051 à 70.080", r.body);
+  r = await POST(HR, "mandar", local, { vaiLevar: "500,00", ultimo: false });
+  ok(r.status === 200, "o 1º repasse mandado", r.body);
+  r = await POST(HR, "aceitar", geral, { id: r.body.id, entregue: "500,00" });
+  ok(r.status === 200, "a Geral aceita o 1º (o recibo do meio)", r.body);
+  const codigoDoMeio = await escalar(`SELECT Codigo FROM FinRepasses WHERE CongregacaoId = ${VILA} AND Mes = '${anterior}' AND Numero = 1`);
+  ok(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(codigoDoMeio), "o recibo do meio tem o código", codigoDoMeio);
+
+  console.log("== antes do fechamento, a folha do mural não existe ==");
+  r = await mural(local);
+  ok(r.status === 200 && r.body.vazio === true && r.body.mural === null && r.body.congregacao.nome === "Vila Nova E2E" && r.body.congregacoes.length === 0,
+    "a congregação: { vazio: true }, sem seletor (uma congregação só)", r.body);
+  // o resto do mês: 70.081 a 70.103 com o nome; a 70.104 e a 70.105 marcadas "mês posterior" (somam no mês de agora)
+  const parte2 = [];
+  for (let f = 70081; f <= 70103; f++) parte2.push(dizimo(f, MEMBROS[f % MEMBROS.length][0], "50,00"));
+  parte2.push({ folha: 70104, referente: "MES_POSTERIOR" }, { folha: 70105, referente: "MES_POSTERIOR" });
+  r = await salvar(local, VILA, diaAnt("20"), parte2);
+  ok(r.status === 200, "Vila Nova lançou da 70.081 à 70.103 e marcou a 70.104 e a 70.105 \"mês posterior\"", r.body);
+  r = await POST(HR, "mandar", local, { vaiLevar: "0,00", ultimo: true });
+  ok(r.status === 200, "o último repasse mandado", r.body);
+  const idUltimo = r.body.id;
+  r = await mural(local);
+  ok(r.status === 200 && r.body.vazio === true, "mandado e ainda não aceito: a folha ainda não existe", r.body);
+  r = await POST(HR, "aceitar", geral, { id: idUltimo, entregue: "0,00" });
+  ok(r.status === 200, `a Geral aceita o último: ${R.nomeDoMes(anterior)} fechou`, r.body);
+  const ult = await um(`SELECT Codigo, Arrecadado, ParteGeral, FechamentoProvisorio FROM FinRepasses WHERE RepasseId = ${idUltimo}`);
+  const COD = ult.Codigo, arrecadado = Math.round(Number(ult.Arrecadado) * 100), parteGeral = Math.round(Number(ult.ParteGeral) * 100);
+  ok(arrecadado === 26 * 10000 + 3750 + 8000 + 23 * 5000 && ult.FechamentoProvisorio === true, "o fechamento: o arrecadado do mês (sem as 2 marcadas), provisório", ult);
+
+  console.log("== a folha do mural: a congregação ==");
+  const antes = await retrato();
+  r = await mural(local);
+  const m = r.body.mural;
+  ok(r.status === 200 && r.body.vazio === false && r.body.mes === anterior && m && m.total === 2, "2 folhas: 55 linhas, 50 + 5 (a última com as contas)", r.body);
+  ok(m.cabecalho.titulo === `Congregação Vila Nova E2E · relatório de ${R.nomeDoMes(anterior)} de ${ano}` && m.cabecalho.sub === "blocos 1.401 e 1.402 · folhas 70.051 a 70.105",
+    "o cabeçalho do r26: a congregação, o mês, os blocos e as folhas", m.cabecalho);
+  ok(m.folhas.map((f) => [f.n, f.codigo, f.quantas, f.primeira, f.ultima].join()).join("|") === `1,${COD}-1,50,70.051,70.100|2,${COD}-2,5,70.101,70.105`,
+    "cada folha: o código do recibo que fechou o mês com o número, quantas linhas e de qual a qual", m.folhas.map((f) => [f.n, f.codigo, f.quantas, f.primeira, f.ultima]));
+  const linhas = m.folhas.flatMap((f) => f.linhas), porFolha = new Map(linhas.map((l) => [l.folha, l]));
+  ok(porFolha.get("70.051").texto === MEMBROS[70051 % 5][1] && porFolha.get("70.051").marca === "nome" && porFolha.get("70.051").bloco === "1.401",
+    "a 70.051: o nome do cadastro, o bloco 1.401", porFolha.get("70.051"));
+  ok(porFolha.get("70.055").texto === "Oferta de culto (sem nome)" && porFolha.get("70.056").texto === "Visitante Digitado Mural", "a oferta sem nome e o nome digitado");
+  ok(porFolha.get("70.060").texto === "folha arrancada" && porFolha.get("70.061").texto === "folha cancelada", "a arrancada e a cancelada, só a linha");
+  ok(porFolha.get("70.104").texto === "referente ao mês posterior" && porFolha.get("70.105").marca === "posterior", "as 2 marcadas \"mês posterior\": só a linha, sem nome");
+  ok(linhas.every((l) => Object.keys(l).join() === "bloco,folha,texto,marca"), "nenhuma linha leva valor (só o bloco, a folha, o texto e a marca)");
+  const f1 = m.folhas[0];
+  ok(f1.url.endsWith(`/conferir-financeiro.html?c=${encodeURIComponent(`${COD}-1`)}`) && f1.qr && f1.qr.lado > 20 && /^M/.test(f1.qr.caminho) && r.body.endereco.endsWith("/conferir-financeiro.html"),
+    "o QR de cada folha abre a página pública com o código; o endereço que o papel mostra", { url: f1.url, endereco: r.body.endereco });
+  ok(JSON.stringify(m.contas) === JSON.stringify({ titulo: `As contas de ${R.nomeDoMes(anterior)}`, linhas: [
+    { rotulo: "Total arrecadado (dízimos e ofertas)", valor: arrecadado, forte: true },
+    { rotulo: "(−) Despesas congregacionais: ainda não entram no sistema", valor: 0, forte: false },
+    { rotulo: "(=) Líquido, para dividir", valor: arrecadado, forte: true },
+    { rotulo: "Geral (60%)", valor: parteGeral, forte: false },
+    { rotulo: "Congregação (40%): vai para o centro de custo de Vila Nova E2E", valor: arrecadado - parteGeral, forte: false }] }), "as contas do fechamento (provisório)", m.contas);
+  ok(m.assinaturas[0].nome === nomeGeral && m.assinaturas[0].papel === "Tesoureiro Geral" && m.assinaturas[1].nome === nomeLocal && m.assinaturas[1].papel === "tesouraria · Vila Nova E2E"
+    && m.assinaturas[2].nome === (papelDirigente ? "Daniel Teste Dirigente" : "") && m.assinaturas[2].papel === "dirigente · Vila Nova E2E",
+    "as 3 assinaturas: quem aceitou o último, a tesouraria de hoje e o dirigente", m.assinaturas);
+  ok((await retrato()) === antes, "ver o mural não grava nada");
+
+  console.log("== o mês pedido, a área, a Geral e o Conselho Fiscal ==");
+  r = await mural(local, { mes: anterior.slice(0, 7) });
+  ok(r.status === 200 && r.body.mural && r.body.mural.total === 2, "o mês pedido (o anterior): o mesmo mural");
+  r = await mural(local, { mes: agora.slice(0, 7) });
+  ok(r.status === 200 && r.body.vazio === true && r.body.mes === agora && r.body.mural === null, "o mês de agora, ainda aberto: { vazio: true }", r.body);
+  r = await mural(central);
+  ok(r.status === 200 && r.body.vazio === true && r.body.congregacao.nome === "Central E2E", "a Central, sem mês fechado: { vazio: true }", r.body);
+  r = await mural(area);
+  ok(r.status === 200 && r.body.congregacoes.map((x) => x.nome).sort().join() === "Central E2E,Vila Nova E2E" && r.body.congregacao.id === r.body.congregacoes[0].id,
+    "a área: o seletor com as 2 e, sem escolher, a 1ª da lista", r.body);
+  r = await mural(area, { congregacaoId: VILA });
+  ok(r.status === 200 && r.body.mural && r.body.mural.folhas[1].codigo === `${COD}-2`, "a área escolhe Vila Nova: o mesmo mural");
+  r = await mural(geral, { congregacaoId: VILA });
+  ok(r.status === 200 && r.body.mural && r.body.mural.total === 2 && r.body.congregacoes.length > 1, "a Geral escolhe Vila Nova (e tem o seletor)");
+  r = await mural(conselho, { congregacaoId: VILA });
+  ok(r.status === 200 && r.body.mural && r.body.mural.total === 2, "o Conselho Fiscal vê");
+
+  console.log("== a bateria de segurança da rota ==");
+  ok((await mural(null)).status === 401, "sem sessão: 401");
+  r = await mural(semFinanceiro, { congregacaoId: VILA });
+  ok(r.status === 403, "sem \"financeiro\" nem \"conselho_fiscal\": 403", r.body);
+  const fora = await mural(local, { congregacaoId: CENTRAL }), naoExiste = await mural(local, { congregacaoId: 999999 });
+  ok(fora.status === 404 && igual(fora, naoExiste), "outra congregação e a que não existe: o mesmo 404", [fora.body, naoExiste.body]);
+  const daGeral = await mural(geral, { congregacaoId: 999999 });
+  ok(daGeral.status === 404 && igual(daGeral, naoExiste), "a Geral pedindo a que não existe: o mesmo 404");
+  let lixoOk = true;
+  for (const x of LIXO) {
+    if (x === undefined || x === null || x === "") continue;
+    const rr = await mural(local, { congregacaoId: typeof x === "object" ? JSON.stringify(x) : x });
+    if (!(rr.status === 404 && igual(rr, naoExiste))) { lixoOk = false; console.log("  lixo na congregação:", JSON.stringify(x).slice(0, 60), rr.status); }
+    const rm = await mural(local, { mes: typeof x === "object" ? JSON.stringify(x) : x });
+    if (!(rm.status === 422 && rm.body.mensagem === "Mês inválido.")) { lixoOk = false; console.log("  lixo no mês:", JSON.stringify(x).slice(0, 60), rm.status); }
+  }
+  for (const mes of ["2026-11-15", "2026-13", anterior, "2019-12", "2999-01", "2026-11'; DROP TABLE FinRepasses; --"]) {
+    const rm = await mural(local, { mes });
+    if (rm.status !== 422) { lixoOk = false; console.log("  mês:", mes, rm.status); }
+  }
+  ok(lixoOk, "lixo na congregação: o mesmo 404; lixo no mês: 422 \"Mês inválido.\"");
+  r = await chamar(H, { metodo: "POST", token: local, corpo: {} });
+  ok(r.status === 405, "só GET: POST é 405", r.body);
+  ok((await retrato()) === antes, "nenhuma chamada da bateria gravou nada");
+
+  console.log("== a conferência pública ==");
+  r = await conferir(COD);
+  ok(r.status === 200 && r.body.tipo === "recibo" && r.body.codigo === COD && r.body.congregacao === "Vila Nova E2E" && r.body.mes === anterior
+    && r.body.mesNome === `${R.nomeDoMes(anterior)} de ${ano}` && /^\d{2}\/\d{2}\/\d{4}$/.test(r.body.aceitoEm) && r.body.entregue === 0 && r.body.fechouOMes === true
+    && /^\d{4}-\d{4}$/.test(r.body.numero), "o recibo do último: o número, a congregação, o mês, o dia do aceite, a espécie e que fechou o mês", r.body);
+  r = await conferir(codigoDoMeio.toLowerCase());
+  ok(r.status === 200 && r.body.tipo === "recibo" && r.body.entregue === 50000 && r.body.fechouOMes === false, "o recibo do meio (em minúsculas): não fechou o mês", r.body);
+  r = await conferir(`${COD}-1`);
+  ok(r.status === 200 && r.body.tipo === "mural" && r.body.folha === 1 && r.body.de === 2 && r.body.quantas === 50 && r.body.primeira === "70.051" && r.body.ultima === "70.100"
+    && r.body.contas === null && r.body.congregacao === "Vila Nova E2E", "a folha 1 de 2: quantas linhas e de qual a qual, sem as contas", r.body);
+  r = await conferir(`${COD.replace("-", "")}-2`);
+  ok(r.status === 200 && r.body.folha === 2 && r.body.quantas === 5 && JSON.stringify(r.body.contas) === JSON.stringify(m.contas), "a folha 2 de 2 (sem o traço do meio): com as contas", r.body);
+  const todos = JSON.stringify([await conferir(`${COD}-1`), await conferir(`${COD}-2`), await conferir(COD)]);
+  ok(!MEMBROS.some(([, nome]) => todos.includes(nome)) && !todos.includes("Visitante") && !todos.includes(nomeGeral) && !todos.includes(nomeLocal) && !todos.includes("Daniel"),
+    "a conferência nunca mostra os nomes (os dizimistas nem quem assina)");
+  origem = 11;
+  const n404 = await conferir("ZZZZ-ZZZZ");
+  ok(n404.status === 404 && n404.body.situacao === "NAO_ENCONTRADO", "o código que não existe: 404", n404.body);
+  let iguais = true;
+  for (const x of [`${COD}-3`, `${codigoDoMeio}-1`, `${COD}-0`, "abc", "'; DROP TABLE FinRepasses; --", "x".repeat(5000), "<script>", `${COD}-1-1`, "ZZZZ-ZZZ1"]) {
+    const rr = await conferir(x);
+    if (!igual(rr, n404)) { iguais = false; console.log("  diferente:", x.slice(0, 40), rr.status); }
+  }
+  ok(iguais, "a folha que não existe, o recibo do meio com folha, o lixo e o formato errado: o mesmo 404 do que não existe");
+  let limitado = false;
+  for (let i = 0; i < 40 && !limitado; i++) limitado = (await conferir(COD, "198.51.100.77, 10.0.0.1")).status === 429;
+  ok(limitado, "muitas leituras seguidas da mesma origem: 429");
+  ok((await retrato()) === antes, "a conferência não grava nada");
+
+  fim();
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -15,7 +15,7 @@
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { ir, voltar } from "../estado.svelte";
-  import { QUAIS, horaBr, dataBr, rotuloQual, type AgendaPadrao, type Domingo, type Qual } from "../agenda";
+  import { QUAIS, horaBr, dataBr, rotuloQual, diaCurto, noDiaEData, type AgendaPadrao, type Domingo, type Qual } from "../agenda";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -125,8 +125,9 @@
   <Cartao titulo={`Ceias gerais${anoCeias}`}>
     {#snippet direita()}<Mais onclick={() => ir({ tela: "ceias" })}>{celular ? "Marcar ›" : "+ Marcar data"}</Mais>{/snippet}
     {#if dados!.ceias.length}
-      <div class="chips">{#each dados!.ceias.slice(0, 4) as c (c.ceiaId)}<Etiq tom="ouro">{`sáb. ${dataBr(c.sabado, true)}`}</Etiq>{/each}</div>
-      <p class="nota">No domingo seguinte, a ceia local sai sozinha da agenda de cada igreja.</p>
+      <div class="chips">{#each dados!.ceias.slice(0, 4) as c (c.ceiaId)}<Etiq tom="ouro">{`${diaCurto(c.sabado).toLowerCase()}. ${dataBr(c.sabado, true)}`}</Etiq>{/each}</div>
+      <p class="nota">{dados!.ceias.every((c) => c.domingo) ? "No domingo seguinte, a ceia local sai sozinha da agenda de cada igreja."
+        : "No último domingo logo depois de cada uma, a ceia local sai sozinha da agenda de cada igreja; noutra semana do mês, ela continua."}</p>
     {:else}<p class="nota">Nenhuma ceia geral marcada. A ceia geral é no sábado antes do último domingo; no domingo seguinte não há ceia local.</p>{/if}
   </Cartao>
 {/snippet}
@@ -138,7 +139,7 @@
       <div class="dia">
         <strong class:ouro={d.alternativo}>{d.data.slice(8, 10)}</strong>
         <span>
-          {#if d.alternativo}<b class="ouro">Culto local</b><small>{`ceia geral no sábado, ${dataBr(d.ceiaGeral?.sabado, true)}`}</small>
+          {#if d.alternativo}<b class="ouro">Culto local</b><small>{`ceia geral ${d.ceiaGeral ? noDiaEData(d.ceiaGeral.sabado) : ""}`}</small>
           {:else if d.qual === "ULTIMO"}<b>{d.nome.replace(/ \(a ceia local\)$/, "")}</b><small>{`último domingo${d.tarde ? ` · ${horaBr(d.tarde.hora)}, ${curtoMinisterio(d.tarde.nome)}` : ""}`}</small>
           {:else}{d.nome}{/if}
         </span>

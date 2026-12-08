@@ -175,6 +175,8 @@ async function cultosDaCongregacao(pool, visao, congregacaoId, hoje) {
   const doMes = proximos[0];
   // o próximo fim de semana da ceia geral (nos três meses do cartão): o sábado, a reunião da tarde e o domingo sem ceia local
   const fds = proximos.flatMap((m) => m.domingos).find((d) => d.ceiaGeral && d.data >= hoje) || null;
+  // a ceia geral que não tira a ceia local (a regra noutro dia), se vem antes desse fim de semana: a congregação vê também
+  const ceiaAvulsa = A.proximaCeiaAvulsa(ceias, hoje, fimDoMes(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) + 2), fds);
   return {
     congregacao: { id, nome: c.Nome, numero: c.Numero === null || c.Numero === undefined ? null : Number(c.Numero), ehSede: sede, conferidoEm: iso(c.DadosConferidosEm),
       area: c.AreaId ? { id: c.AreaId, nome: c.AreaNome } : null, site: c.Slug ? `ieadespa.org.br/congregacao/${c.Slug}` : null },
@@ -185,6 +187,7 @@ async function cultosDaCongregacao(pool, visao, congregacaoId, hoje) {
     mes: doMes,
     proximos,
     fds,
+    ceiaAvulsa,
     acrescentados: listaAcresc,
     pontos: listaPontos,
     site: A.textoDoSite({ ...ctx, acrescentados: listaAcresc, pontos: listaPontos }, hoje)

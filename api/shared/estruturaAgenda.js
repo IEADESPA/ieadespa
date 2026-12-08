@@ -119,6 +119,15 @@ function aplicarMudancas(cultos, aceitos) {
 // os domingos de uma igreja entre duas datas: o culto das 18h (o que "muda a cada domingo"), o tipo daquele domingo, a reunião da tarde no último e a
 // ceia geral do sábado anterior (o domingo vira o culto local comum; noutro dia, a ceia geral até 6 dias antes do último domingo, ou nele).
 // `ctx`: { versoes, ceias, mudancas, ehSede }.
+/**
+ * a próxima ceia geral que NÃO tira a ceia local (`domingo` null: a regra noutro dia, r36-agenda), de hoje até `ate` e antes do fim de semana da ceia
+ * geral `fds` (o domingo que a tem), para a congregação ver também essa. `ceias` em ordem de data, como lerCeias devolve.
+ */
+function proximaCeiaAvulsa(ceias, hoje, ate, fds) {
+  const limite = fds && fds.ceiaGeral ? fds.ceiaGeral.sabado : null;
+  return (ceias || []).find((c) => c.domingo === null && c.sabado >= hoje && c.sabado <= ate && (!limite || c.sabado < limite)) || null;
+}
+
 function domingosDaIgreja(ctx, de, ate) {
   const lista = [];
   if (!dataValida(de) || !dataValida(ate)) return lista;
@@ -376,6 +385,12 @@ function textoDoSite(ctx, hoje) {
   const domingo = diaDaSemana(hoje) === 0 ? hoje : proximoDomingo(hoje);
   const [este, seguinte] = domingosDaIgreja(ctx, domingo, somaDias(domingo, 7));
   if (este) {
+    // a ceia geral desta semana que não tira a ceia local do domingo (a regra noutro dia): uma linha só dela, antes do domingo
+    const avulsa = este.ceiaGeral ? null : (ctx.ceias || []).find((c) => c.sabado >= hoje && c.sabado <= este.data);
+    if (avulsa) {
+      const onde = String(avulsa.onde || "").replace(/^\S/, (l) => l.toLowerCase());
+      linhas.push(`${DIAS[diaDaSemana(avulsa.sabado)]}, ${dataBr(avulsa.sabado)}, às ${horaBr(avulsa.hora)}: Ceia geral, ${onde}`);
+    }
     if (este.ceiaGeral && este.ceiaGeral.sabado >= hoje) {
       const onde = String(este.ceiaGeral.onde || "").replace(/^\S/, (l) => l.toLowerCase());
       const quem = ctx.ehSede ? "culto na Sede" : ctx.nome ? `culto em ${ctx.nome}` : "culto local";
@@ -430,7 +445,7 @@ function cultosDaFicha(ctx, hoje) {
 module.exports = {
   DIAS, DIAS_MIN, QUAIS, PARA_QUEM, OQUES, REPETES, NOME_ALTERNATIVO,
   dataValida, somaDias, diaDaSemana, domingosDoMes, qualDomingo, rotuloQual, proximoDomingo, horaValida, horaBr, hhmm, artigo,
-  versaoNaData, cultosDaIgreja, aplicarMudancas, domingosDaIgreja,
+  versaoNaData, cultosDaIgreja, aplicarMudancas, domingosDaIgreja, proximaCeiaAvulsa,
   validarCulto, validarDomingos, validarCeia, validarPedido, validarAcrescentado, validarEndereco, validarLinkDoMapa, oQueMudouNoEndereco,
   resumoDoPedido, etiquetaDoPedido, textoDoRepete, textoDoCulto, mudancasDoRascunho, textoDoSite, textosDasIgrejas, cultosDaFicha
 };

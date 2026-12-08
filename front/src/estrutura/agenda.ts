@@ -79,6 +79,8 @@ export interface CultosCongregacao {
   readonly mes: Mes;
   readonly proximos: readonly Mes[];
   readonly fds: Domingo | null;
+  /** a próxima ceia geral que não tira a ceia local (a regra noutro dia), se vem antes do fim de semana `fds` */
+  readonly ceiaAvulsa: Ceia | null;
   readonly acrescentados: readonly Acrescentado[];
   readonly pontos: readonly PontoDeCulto[];
   readonly site: string | null;
@@ -90,7 +92,20 @@ export interface CultosArea {
 }
 export interface TipoDomingo { readonly sede: string; readonly cong: string; readonly tardeHora: string | null; readonly tardeNome: string | null }
 export interface Mudanca { readonly chave?: string; readonly qual?: Qual; readonly tipo: string; readonly era?: string; readonly texto: string }
-export interface Ceia { readonly ceiaId: number; readonly sabado: string; readonly hora: string; readonly onde: string; readonly domingo: string }
+/** uma ceia geral: `sabado` é o dia dela (o nome antigo do campo; desde a r36-agenda, qualquer dia); `domingo`, o último domingo que fica sem a ceia local,
+ *  ou null (noutra semana, a ceia local continua); `daRegra`: a regra marcou; `movida`: a Geral mudou à mão (a troca de regra não mexe) */
+export interface Ceia {
+  readonly ceiaId: number; readonly sabado: string; readonly hora: string; readonly onde: string; readonly domingo: string | null;
+  readonly daRegra: boolean; readonly movida: boolean;
+}
+export type PosicaoCeia = "PRIMEIRO" | "SEGUNDO" | "TERCEIRO" | "QUARTO" | "ULTIMO" | "ANTES_ULTIMO";
+/** a regra das ceias gerais (r36-agenda): a gravada, ou o padrão aprovado (salva: false) */
+export interface RegraCeias {
+  readonly regraId: number | null; readonly porAno: number; readonly mesInicial: number; readonly diaSemana: number; readonly posicao: PosicaoCeia;
+  readonly hora: string; readonly onde: string; readonly valeDesde: string | null; readonly salva: boolean;
+  /** "4 por ano, a cada 3 meses, desde fevereiro · no sábado antes do último domingo · às 19h, na Sede" */
+  readonly texto: string;
+}
 export interface AgendaPadrao {
   readonly hoje: string;
   readonly rascunho: boolean;
@@ -103,6 +118,7 @@ export interface AgendaPadrao {
   readonly pedidos: number;
   readonly igrejas: { readonly sede: boolean; readonly congregacoes: number };
   readonly ceias: readonly Ceia[];
+  readonly regra: RegraCeias;
   readonly comoFica: readonly Mes[];
 }
 export interface PedidoDaGeral {
@@ -165,6 +181,35 @@ export function sabadoDaCeia(ano: number, mes: number): string {
   const fim = new Date(Date.UTC(ano, mes, 0));
   fim.setUTCDate(fim.getUTCDate() - fim.getUTCDay() - 1);
   return fim.toISOString().slice(0, 10);
+}
+/** 0 = domingo … 6 = sábado */
+export const diaDaSemana = (iso: string): number => new Date(`${iso}T12:00:00Z`).getUTCDay();
+/** o último domingo que fica sem a ceia local por causa de uma ceia geral neste dia (até 6 dias antes dele, ou no mesmo dia); null: a ceia local continua */
+export function domingoSemCeiaLocal(iso: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const domingo = somaDias(iso, (7 - diaDaSemana(iso)) % 7);
+  return somaDias(domingo, 7).slice(5, 7) !== domingo.slice(5, 7) ? domingo : null;
+}
+/** "Sáb", "Sex": o dia curto, no número das linhas */
+export const diaCurto = (iso: string): string => { const d = DIAS[diaDaSemana(iso)] ?? ""; return d.slice(0, 3); };
+/** "no sábado, 27/02", "na sexta, 26/02" */
+export const noDiaEData = (iso: string): string => { const d = diaDaSemana(iso); return `${d >= 1 && d <= 5 ? "na" : "no"} ${DIAS_MIN[d] ?? ""}, ${dataBr(iso, true)}`; };
+/** "sempre no sábado", "sempre na sexta" */
+export const sempreNo = (dia: number): string => `sempre ${dia >= 1 && dia <= 5 ? "na" : "no"} ${DIAS_MIN[dia] ?? "dia"}`;
+export const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"] as const;
+/** as escolhas da regra: quantas por ano e qual daquele dia no mês (curtas: cabem na caixa; a frase inteira vem do servidor) */
+export const POR_ANO: readonly { valor: number; rotulo: string }[] = [
+  { valor: 1, rotulo: "1 por ano" }, { valor: 2, rotulo: "2 por ano" }, { valor: 3, rotulo: "3 por ano" }, { valor: 4, rotulo: "4 por ano" }, { valor: 6, rotulo: "6 por ano" },
+  { valor: 12, rotulo: "Todo mês" }
+];
+export function opcoesPosicao(dia: number): { valor: PosicaoCeia; rotulo: string }[] {
+  const fem = dia >= 1 && dia <= 5;
+  const o = fem ? "ª" : "º";
+  return [
+    { valor: "PRIMEIRO", rotulo: `1${o} do mês` }, { valor: "SEGUNDO", rotulo: `2${o} do mês` }, { valor: "TERCEIRO", rotulo: `3${o} do mês` },
+    { valor: "QUARTO", rotulo: `4${o} do mês` }, { valor: "ULTIMO", rotulo: `${fem ? "Última" : "Último"} do mês` },
+    { valor: "ANTES_ULTIMO", rotulo: "Antes do último domingo" }
+  ];
 }
 export const somaDias = (iso: string, n: number): string => {
   const d = new Date(`${iso}T12:00:00Z`);

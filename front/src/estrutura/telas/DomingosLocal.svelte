@@ -1,6 +1,7 @@
 <!-- OS DOMINGOS DE UMA IGREJA (rodada 36, r36AgLocal, aprovada; a correção dele de 26/11: a ceia geral é no SÁBADO). O fim de semana da ceia geral
      (o sábado na Sede, a reunião do Ministério no domingo à tarde e o culto local comum à noite, sem a ceia local), como o site mostra, e os próximos
-     domingos com o tipo de cada um (veio da Geral). -->
+     domingos com o tipo de cada um (veio da Geral). Com a regra noutro dia (r36-agenda, 08/12), a ceia geral que não tira a ceia local aparece num cartão
+     só dela, antes (PARA CONFERIR: fora do desenho). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -9,7 +10,7 @@
   import Linha from "../partes/Linha.svelte";
   import SiteVista from "../partes/SiteVista.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
-  import { horaBr, dataBr, qualDomingo, type CultosCongregacao, type Domingo } from "../agenda";
+  import { horaBr, dataBr, qualDomingo, diaCurto, type CultosCongregacao, type Domingo } from "../agenda";
 
   interface Props { congregacaoId: number; celular: boolean; onnome: (n: string) => void }
   let { congregacaoId, celular, onnome }: Props = $props();
@@ -52,17 +53,29 @@
 
 {#snippet fds()}
   {@const f = dados!.fds}
+  {@const av = dados!.ceiaAvulsa}
+  {#if av}
+    <!-- a ceia geral noutra semana do mês (a regra noutro dia, r36-agenda): todas as igrejas vão, e a ceia local do último domingo continua -->
+    <Cartao titulo="A próxima ceia geral">
+      {#snippet direita()}<Etiq tom="ouro">{dataBr(av.sabado, true)}</Etiq>{/snippet}
+      <ul class="lista">
+        <Linha num={diaCurto(av.sabado)} tom="ouro" ouro alt={celular ? 48 : 52} titulo={`Ceia geral, ${minuscula(av.onde)}`}
+          sub={`${dataBr(av.sabado, true)}, às ${horaBr(av.hora)} · todas as igrejas juntas`} />
+      </ul>
+      <p class="nota-cg">Não é a semana do último domingo: a ceia local do último domingo do mês continua.</p>
+    </Cartao>
+  {/if}
   {#if f && f.ceiaGeral}
     {@const cg = f.ceiaGeral}
     <Cartao titulo="O fim de semana da ceia geral">
       {#snippet direita()}<Etiq tom="ouro">{etiquetaFds(f)}</Etiq>{/snippet}
       <ul class="lista">
-        <Linha num="Sáb" tom="ouro" ouro alt={celular ? 48 : 52} titulo={`Ceia geral, ${minuscula(cg.onde)}`} sub={`${dataBr(cg.sabado, true)}, às ${horaBr(cg.hora)} · todas as igrejas juntas`} />
+        <Linha num={diaCurto(cg.sabado)} tom="ouro" ouro alt={celular ? 48 : 52} titulo={`Ceia geral, ${minuscula(cg.onde)}`} sub={`${dataBr(cg.sabado, true)}, às ${horaBr(cg.hora)} · todas as igrejas juntas`} />
         {#if f.tarde}<Linha num="Dom" alt={celular ? 48 : 52} titulo={maiuscula(f.tarde.nome)} sub={`${dataBr(f.data, true)}, às ${horaBr(f.tarde.hora)} · como em todo último domingo`} />{/if}
         <Linha num="Dom" alt={celular ? 48 : 52} titulo={f.nome} sub={`${dataBr(f.data, true)}, às ${horaBr(f.hora)} · não há ceia local neste domingo`} />
       </ul>
     </Cartao>
-  {:else}
+  {:else if !av}
     <Cartao titulo="O fim de semana da ceia geral"><p class="vazio">Nenhuma ceia geral marcada nos próximos 3 meses.</p></Cartao>
   {/if}
 {/snippet}
@@ -108,6 +121,7 @@
   .dois { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
   .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .nota-cg { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: var(--sv-suave); }
   .vazio { margin: 0; font-size: 13px; color: var(--sv-suave); }
   @media (max-width: 1000px) { .dois { grid-template-columns: minmax(0, 1fr); } }
 </style>

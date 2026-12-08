@@ -7,7 +7,8 @@
 //  - gravar o padrão gera as datas até o fim do ano que vem (sábados antes do último domingo, que fica sem a ceia local); a rotina não duplica;
 //  - mudar uma data (MovidaEm) e tirar outra não mexem nas seguintes, e a rotina não as recria;
 //  - trocar a regra recalcula SÓ as futuras: as que a antiga gerou e ninguém mudou saem (guardadas, TrocadaPelaRegra), entram as da nova; a passada, a
-//    mudada e a marcada à mão ficam; o mês da data tirada fica sem ceia geral; na 1ª sexta, a ceia local do último domingo continua (domingo null);
+//    mudada e a marcada à mão ficam; o mês da data tirada fica sem ceia geral; na 1ª sexta, a ceia local do último domingo continua (domingo null), e a
+//    congregação vê essa ceia geral também (ceiaAvulsa);
 //  - a rotina, no ano seguinte, estende as datas até o fim do outro ano (e não duplica);
 //  - lixo (400, nunca 500); o texto com cara de SQL é guardado como texto;
 //  - as CORRIDAS: duas trocas de regra ao mesmo tempo, a troca contra a rotina, e as duas primeiras regras nascendo juntas: uma regra só valendo, nenhum mês
@@ -214,6 +215,9 @@ async function principal() {
   r = await G("geral", "GET", "ceias");
   const sexta = r.body.ceias.find((c) => c.sabado === novas[0]);
   ok(sexta && sexta.domingo === null && sexta.daRegra, "na 1ª sexta, a ceia local do último domingo continua (domingo null)", JSON.stringify(sexta));
+  r = await chamarRota("EstruturaAgenda/index.js", { metodo: "GET", binding: { acao: "congregacao", id: String(vn) }, token: TOKENS.local() });
+  ok(r.status === 200 && r.body.ceiaAvulsa && r.body.ceiaAvulsa.sabado === novas[0] && r.body.ceiaAvulsa.domingo === null,
+    "a congregação vê a próxima ceia geral, mesmo a que não tira a ceia local", JSON.stringify(r.body.ceiaAvulsa));
   r = await rotina();
   ok(r.body.ceias.geradas === 0, "a rotina com a regra nova: nada a mais", JSON.stringify(r.body.ceias));
 

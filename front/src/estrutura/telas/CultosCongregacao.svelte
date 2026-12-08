@@ -129,7 +129,7 @@
           {/each}
         </ul>
         <!-- PARA CONFERIR (fora do desenho): o caminho para "Os domingos de Vila Nova" (r36AgLocal), com o fim de semana da ceia geral -->
-        <div class="rodape"><Mais onclick={() => ir({ tela: "domingosLocal", congregacaoId: c.id })}>{d.fds ? "Os próximos domingos e a ceia geral ›" : "Os próximos domingos ›"}</Mais></div>
+        <div class="rodape"><Mais onclick={() => ir({ tela: "domingosLocal", congregacaoId: c.id })}>{d.fds || d.ceiaAvulsa ? "Os próximos domingos e a ceia geral ›" : "Os próximos domingos ›"}</Mais></div>
       </Cartao>
     {/if}
   {/snippet}

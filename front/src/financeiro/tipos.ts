@@ -865,3 +865,33 @@ export interface RespostaDoMural {
   /** o endereço da página pública que o papel mostra ("app.ieadespa.org.br/conferir-financeiro.html") */
   readonly endereco: string;
 }
+
+// ===== Monte o seu gráfico (parte 12, issue #128; rodada 20, "r20-relatorios", opção 3: a aba "Meus gráficos" da Visão geral) =====
+/** o nível do gráfico, como o servidor diz: a Igreja toda (a Tesouraria Geral e o Conselho Fiscal), a área ou a congregação */
+export type NivelDoGrafico = "geral" | "area" | "local";
+/** os números que se escolhem (os 3 centros da Geral só na Igreja toda) */
+export type ChaveDoNumero = "tesouro" | "presidente" | "convencao" | "retido" | "arrecadado" | "chegou" | "despesas" | "dizimos" | "ofertas";
+export type JeitoDoGrafico = "barras" | "linhas" | "faixas";
+/** o período: o mês, os 6 meses ou o ano (os 13 meses, com o mesmo mês do ano anterior) até o mês escolhido */
+export type PeriodoDoGrafico = "mes" | "6meses" | "ano";
+export type PorDoGrafico = "total" | "area" | "congregacao";
+/** a montagem: o que se guarda em "Meus gráficos" */
+export interface MontagemDoGrafico {
+  readonly numeros: readonly ChaveDoNumero[]; readonly jeito: JeitoDoGrafico; readonly periodo: PeriodoDoGrafico; readonly por: PorDoGrafico;
+}
+/** os valores de um mês de uma congregação (centavos), dos repasses aceitos; os 3 centros, do rateio, só na Igreja toda */
+export type LinhaDoGrafico = { readonly congregacaoId: number; readonly mes: string } & { readonly [K in ChaveDoNumero]?: number };
+export interface GraficoGuardado { readonly id: number; readonly nome: string; readonly montagem: MontagemDoGrafico }
+/** o que a rota financeiro/graficos devolve */
+export interface RespostaDosGraficos {
+  readonly nivel: NivelDoGrafico;
+  /** "Igreja toda", o nome da área ou o da congregação */
+  readonly rotulo: string;
+  /** o mês até onde vai ("2026-10-01") e os 13 meses da janela, do mais velho ao mais novo */
+  readonly ate: string; readonly meses: readonly string[];
+  readonly numeros: readonly { readonly chave: ChaveDoNumero; readonly rotulo: string }[];
+  readonly padrao: readonly ChaveDoNumero[]; readonly por: readonly PorDoGrafico[];
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly area: string | null }[];
+  readonly linhas: readonly LinhaDoGrafico[];
+  readonly guardados: readonly GraficoGuardado[]; readonly maxGuardados: number;
+}

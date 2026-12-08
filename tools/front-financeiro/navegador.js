@@ -13,6 +13,8 @@
 // Parte 9 (08/12/2026, issue #126): a situação do tesouro e o livro dos 3 centros da Geral (prova-tesouro.js; dados-tesouro.js, com a regra do servidor).
 // Parte 10 (08/12/2026, issue #127): a folha do mural, no relatório do mês (prova-mural.js; dados-mural.js, com a regra e o QR do servidor) e a página
 //   pública que o QR do recibo e o das folhas abre (prova-conferir.js; dados-mural.js, apiConferencia).
+// Parte 12 (08/12/2026, issue #128): "Monte o seu gráfico", a Visão geral, aba Meus gráficos (prova-graficos.js; dados-graficos.js, com a regra do
+//   servidor para guardar). SO=graficos.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
@@ -36,6 +38,7 @@ const { apiDepartamentos } = require("./dados-departamentos.js");
 const { apiRateio } = require("./dados-rateio.js");
 const { apiTesouro } = require("./dados-tesouro.js");
 const { apiMural } = require("./dados-mural.js");
+const { apiGraficos } = require("./dados-graficos.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const provarRepasses = require("./prova-repasses.js");
@@ -47,6 +50,7 @@ const provarRateio = require("./prova-rateio.js");
 const provarTesouro = require("./prova-tesouro.js");
 const provarMural = require("./prova-mural.js");
 const provarConferir = require("./prova-conferir.js");
+const provarGraficos = require("./prova-graficos.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -193,8 +197,10 @@ function apiFinanceiro(perfil, opcoes) {
   const rateio = apiRateio(nivel, opcoes);
   const tesouro = apiTesouro(perfil, opcoes);
   const mural = apiMural(perfil, opcoes);
+  const graficos = apiGraficos(perfil, opcoes);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
-    saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado };
+    saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado,
+    graficos: graficos.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
@@ -204,6 +210,8 @@ function apiFinanceiro(perfil, opcoes) {
     if (rtes) return rtes;
     const rmu = mural.responder(metodo, u);
     if (rmu) return rmu;
+    const rgr = graficos.responder(metodo, u, corpo);
+    if (rgr) return rgr;
     const rl = lancamentos.responder(metodo, u, corpo);
     if (rl) return rl;
     const rr = repasses.responder(metodo, u, corpo);
@@ -1516,6 +1524,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "conferir") {
       console.log("A conferência pública dos papéis do Financeiro (o recibo e a folha do mural)");
       await provarConferir({ abrirPublica, fechar, ok, calmo, espera, textoTela });
+    }
+    if (!SO || SO === "graficos") {
+      console.log("Monte o seu gráfico (a Visão geral, Meus gráficos)");
+      await provarGraficos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
   } finally {
     await nav.close();

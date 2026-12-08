@@ -1,15 +1,14 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 08/12/2026 15:34 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 08/12/2026 16:45 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Membros na produção — 18/12/2026
 
-Situação: 5 de 27 tarefas feitas. Estimado: 103,8 h; real: 8,6 h.
+Situação: 5 de 24 tarefas feitas. Estimado: 85,8 h; real: 8,6 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
-| [#78](https://github.com/IEADESPA/ieadespa/issues/78) | Membros: a saída do rol com a carta (rodadas 29 e 31) | Must | 16 h | — | aberta |
 | [#89](https://github.com/IEADESPA/ieadespa/issues/89) | Banco: o teste de restauração até 13/12 e o RPO e o RTO escritos | Must | 2,5 h | — | aberta |
 | [#90](https://github.com/IEADESPA/ieadespa/issues/90) | Segurança: a conferência de acesso tabela por tabela do Membros e do Financeiro | Must | 4 h | — | aberta |
 | [#104](https://github.com/IEADESPA/ieadespa/issues/104) | Membros: o nível geral vê a Sede com cadeado no painel (e o nome Sede administrativa) | Must | 2 h | 1 h | aberta |
@@ -29,8 +28,6 @@ Situação: 5 de 27 tarefas feitas. Estimado: 103,8 h; real: 8,6 h.
 | [#101](https://github.com/IEADESPA/ieadespa/issues/101) | Site: o cabeçalho quebra a 1.366 px com o botão de cadastro ligado | Should | 1,5 h | — | aberta |
 | [#114](https://github.com/IEADESPA/ieadespa/issues/114) | Membros: avisar no começo do cadastro que as matrículas novas só começam depois da importação | Should | 1 h | — | aberta |
 | [#115](https://github.com/IEADESPA/ieadespa/issues/115) | CI: o teste de telas compara com o app antigo e falha em todo commit | Should | 3 h | — | aberta |
-| [#117](https://github.com/IEADESPA/ieadespa/issues/117) | Carteirinha: a faixa da página do QR de quem saiu do rol fica ilegível | Should | 0,5 h | — | aberta |
-| [#119](https://github.com/IEADESPA/ieadespa/issues/119) | Carteirinhas: avisar na conferência quando a carteirinha está sem foto | Should | 1,5 h | — | aberta |
 | [#76](https://github.com/IEADESPA/ieadespa/issues/76) | Login parte 3: a correção apontada pelo portão de produção | Must | 3 h | 3,8 h | feita |
 | [#77](https://github.com/IEADESPA/ieadespa/issues/77) | Login parte 3: homologação e ida à produção por pull request | Must | 3 h | 0,6 h | feita |
 | [#96](https://github.com/IEADESPA/ieadespa/issues/96) | CI: o pull request para a main não pode migrar a produção nem publicar | Must | 1 h | 0,7 h | feita |
@@ -92,6 +89,16 @@ Situação: 0 de 8 tarefas feitas. Estimado: 88 h; real: 0 h.
 | [#128](https://github.com/IEADESPA/ieadespa/issues/128) | Financeiro parte 12: os relatórios e o Monte o seu gráfico | Should | 8 h | — | aberta |
 | [#129](https://github.com/IEADESPA/ieadespa/issues/129) | Financeiro parte 13: o contador, o ano numa linha e a planilha da ITG 2002 | Should | 10 h | — | aberta |
 | [#137](https://github.com/IEADESPA/ieadespa/issues/137) | Financeiro: as despesas, a conta e os bens de cada congregação na tela do contador (r21) | Should | 24 h | — | aberta |
+
+## Membros, 2ª leva — 30/01/2027
+
+Situação: 0 de 3 tarefas feitas. Estimado: 18 h; real: 0 h.
+
+| # | Tarefa | Prioridade | Estimativa | Real | Situação |
+| --- | --- | --- | --- | --- | --- |
+| [#78](https://github.com/IEADESPA/ieadespa/issues/78) | Membros: a saída do rol com a carta (rodadas 29 e 31) | Must | 16 h | — | aberta |
+| [#117](https://github.com/IEADESPA/ieadespa/issues/117) | Carteirinha: a faixa da página do QR de quem saiu do rol fica ilegível | Should | 0,5 h | — | aberta |
+| [#119](https://github.com/IEADESPA/ieadespa/issues/119) | Carteirinhas: avisar na conferência quando a carteirinha está sem foto | Should | 1,5 h | — | aberta |
 
 ## Estrutura e Configurações — 31/01/2027
 

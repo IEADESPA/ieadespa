@@ -67,7 +67,7 @@ async function quemTem(pool, cargoId, hoje) {
 }
 
 // POST estrutura/perfis/{cargoId}: troca os módulos do perfil numa transação, com a trilha; depois, as sessões de quem está no cargo (da congregação ou
-// da área) caem, para a entrada seguinte nascer com o perfil novo. `modulos` já vem limpo pela rota (os três, sem repetir, na ordem da tela).
+// da área) e de quem tem o acesso sem cargo com este perfil (F6c) caem, para a entrada seguinte nascer com o perfil novo. `modulos` já vem limpo pela rota (os três, sem repetir, na ordem da tela).
 async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
   const t = new sql.Transaction(pool);
   await t.begin();
@@ -92,7 +92,7 @@ async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
     let sessoesEncerradas = 0;
     if (mudou && NIVEIS_COM_ACESSO_PELO_CARGO.has(cargo.Nivel)) {
       const quem = (await pool.request().input("id", sql.Int, cargoId).input("hoje", sql.Date, hoje)
-        .query(`SELECT DISTINCT m.MembroId FROM EstruturaMandatos m WHERE m.CargoId = @id AND ${VIGENTE}`)).recordset;
+        .query(`SELECT DISTINCT m.MembroId FROM EstruturaMandatos m WHERE (m.CargoId = @id OR m.PerfilCargoId = @id) AND ${VIGENTE}`)).recordset;
       for (const l of quem) sessoesEncerradas += await auth.revogarSessoesDoMembro(pool, sql, Number(l.MembroId));
     }
     const pessoas = (await pool.request().input("id", sql.Int, cargoId).input("hoje", sql.Date, hoje)

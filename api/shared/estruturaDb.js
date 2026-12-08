@@ -35,7 +35,8 @@ async function lerCargos(pool, nivel) {
 const mapearMandato = (x) => ({ mandatoId: x.MandatoId, cargoId: x.CargoId, posicao: Number(x.Posicao), escopoId: x.EscopoId, membroId: x.MembroId, nome: x.Nome,
   cargoMinisterial: x.CargoMinisterial || null, inicio: iso(x.Inicio), fim: iso(x.Fim), encerradoEm: iso(x.EncerradoEm), motivo: x.Motivo || null });
 
-// os mandatos dos lugares (deste ano e do anterior: o vencido em 31/12 diz "vago desde 01/01 · o X saiu"); `ids` vira lista no banco (OPENJSON)
+// os mandatos dos lugares (deste ano e do anterior: o vencido em 31/12 diz "vago desde 01/01 · o X saiu"); `ids` vira lista no banco (OPENJSON). Só os
+// cargos da lista (Ativo = 1): o acesso sem cargo (F6c, migração 432) é um mandato de um cargo fora dela e aparece só nos acessos dos cargos.
 async function lerMandatos(pool, escopoTipo, ids, hoje) {
   if (!ids.length) return [];
   const ano = anoDe(hoje);
@@ -44,7 +45,7 @@ async function lerMandatos(pool, escopoTipo, ids, hoje) {
     .input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
     .input("anoDe", sql.SmallInt, ano - 1).input("anoAte", sql.SmallInt, ano)
     .query(`SELECT em.MandatoId, em.CargoId, em.Posicao, em.EscopoId, em.MembroId, m.Nome, m.CargoMinisterial, em.Inicio, em.Fim, em.EncerradoEm, em.Motivo
-      FROM EstruturaMandatos em JOIN MembroReferencia m ON m.MembroId = em.MembroId
+      FROM EstruturaMandatos em JOIN MembroReferencia m ON m.MembroId = em.MembroId JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Ativo = 1
       WHERE em.EscopoTipo = @tipo AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND em.Ano BETWEEN @anoDe AND @anoAte`);
   return r.recordset.map(mapearMandato);
 }
@@ -197,7 +198,7 @@ async function lerMandatosDoPainel(pool, nivel, congIds, areaIds, ano) {
   }
   const r = await rq.query(`SELECT em.EscopoTipo, em.MandatoId, em.CargoId, em.Posicao, em.EscopoId, em.MembroId, m.Nome, m.CargoMinisterial, em.Inicio, em.Fim,
       em.EncerradoEm, em.Motivo
-    FROM EstruturaMandatos em JOIN MembroReferencia m ON m.MembroId = em.MembroId
+    FROM EstruturaMandatos em JOIN MembroReferencia m ON m.MembroId = em.MembroId JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Ativo = 1
     WHERE em.Ano BETWEEN @anoDe AND @anoAte ${filtro}`);
   return r.recordset.map((x) => ({ escopoTipo: x.EscopoTipo, ...mapearMandato(x), escopoId: x.EscopoId ?? null }));
 }
@@ -341,10 +342,14 @@ const paraLike = (t) => `%${t.replace(ESCAPE_LIKE, (x) => "\\" + x)}%`;
 async function candidatos(pool, visao, pedido, hoje) {
   const prep = await prepararPosse(pool, visao, pedido);
   if (prep.erro) return prep;
-  const busca = String(pedido.busca || "").trim().slice(0, 60);
-  if (busca.length < 2) return { lista: [] };
+  return { lista: await buscarCandidatos(pool, alcanceDaBusca(prep), pedido.busca, hoje) };
+}
+// a busca no cadastro, no alcance dado ({ todas } | { ids } | { nomes }); também a do acesso sem cargo (shared/estruturaSemCargoDb.js, a Geral: todas)
+async function buscarCandidatos(pool, alcanceDaPessoa, texto, hoje) {
+  const busca = String(texto || "").trim().slice(0, 60);
+  if (busca.length < 2) return [];
   const rq = pool.request();
-  const alcance = filtroDoAlcance(rq, alcanceDaBusca(prep));
+  const alcance = filtroDoAlcance(rq, alcanceDaPessoa);
   const porMatricula = /^\d{1,9}$/.test(busca);
   rq.input("busca", sql.NVarChar(200), paraLike(busca));
   if (porMatricula) rq.input("mat", sql.Int, Number(busca));
@@ -352,12 +357,12 @@ async function candidatos(pool, visao, pedido, hoje) {
     WHERE ${ROL} AND m.SituacaoMembro = N'EM_COMUNHAO' AND (${alcance})
       AND (${porMatricula ? "m.MembroId = @mat OR " : ""}m.Nome LIKE @busca ESCAPE '\\')
     ORDER BY m.Nome`);
-  return { lista: r.recordset.map((m) => {
+  return r.recordset.map((m) => {
     const tempo = regras.tempoDeMembro(iso(m.DataAdmissao), hoje);
     return { membroId: m.MembroId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), matricula: m.MembroId, funcao: regras.funcaoDoCandidato(m.CargoMinisterial),
       congregacao: m.CongregacaoNome, membroDesde: iso(m.DataAdmissao), diasDeMembro: tempo.dias, podeAPartirDe: tempo.podeAPartirDe,
       aindaNaoPode: regras.recusaDoTempo(m.Nome, m.Sexo, iso(m.DataAdmissao), tempo) };
-  }) };
+  });
 }
 
 // POST estrutura/mandatos: "Dar a posse" / "Pôr o dirigente". 201 com o mandato; 409 se o cargo já foi preenchido (ou a pessoa já está noutro cargo
@@ -411,9 +416,10 @@ async function porNoCargo(pool, visao, pedido, hoje) {
       WHERE CargoId = @cargo AND Posicao = @pos AND EscopoTipo = @tipo AND (EscopoId = @lugar OR (EscopoId IS NULL AND @lugar IS NULL))
         AND Ano = @ano AND EncerradoEm IS NULL`)).recordset;
     if (abertos.some((x) => iso(x.Fim) >= pedido.inicio)) { await desfazer(); return recusa(409, "Este cargo já foi preenchido. Veja a diretoria de agora."); }
-    // a mesma pessoa em dois cargos do mesmo lugar ao mesmo tempo ("para conferir": em lugares e níveis diferentes pode, r35)
+    // a mesma pessoa em dois cargos do mesmo lugar ao mesmo tempo ("para conferir": em lugares e níveis diferentes pode, r35). O acesso sem cargo (um
+    // cargo fora da lista) não conta: a Geral o tira quando quiser (F6c)
     const outro = (await rq().query(`SELECT TOP 1 em.Posicao, ec.Nome, ec.Posicoes FROM EstruturaMandatos em WITH (UPDLOCK, HOLDLOCK)
-      JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+      JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Ativo = 1
       WHERE em.MembroId = @m AND em.EscopoTipo = @tipo AND (em.EscopoId = @lugar OR (em.EscopoId IS NULL AND @lugar IS NULL)) AND em.EncerradoEm IS NULL
         AND em.Inicio <= @fim AND em.Fim >= @ini`)).recordset[0];
     if (outro) {
@@ -442,4 +448,5 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   }
 }
 
-module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, porNoCargo, criarTermoNaTransacao };
+module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, porNoCargo,
+  criarTermoNaTransacao };

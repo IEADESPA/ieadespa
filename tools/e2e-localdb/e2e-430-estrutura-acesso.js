@@ -11,7 +11,7 @@
 //  - os 90 dias de membro (a admissão corrigida para 30 dias atrás: o acesso espera); o mandato encerrado (a vacância) ou vencido: nada;
 //  - o nível de cima: a senha provisória de quem tem cargo da Estrutura só pela secretaria do nível de cima (a do mesmo nível: 403);
 //  - a rota da Estrutura abre com o acesso do cargo (o painel do dirigente e da secretária) e a de quem não tem o módulo, não.
-// Roda sobre a base cenario-430 (cenario-402 + a 430 duas vezes): `BASE=cenario-430 bash rodar.sh roteiro e2e-430-estrutura-acesso.js`.
+// Roda sobre a base cenario-432 (desde a F6c: o acesso pelo cargo lê a coluna do acesso sem cargo): `BASE=cenario-432 bash rodar.sh roteiro e2e-430-estrutura-acesso.js`.
 process.env.AUTH_SECRET = "segredo-do-roteiro-do-acesso-pelo-cargo-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, q, escalar } = L;

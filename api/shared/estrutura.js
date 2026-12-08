@@ -219,6 +219,28 @@ function validarPosse(corpo, hoje) {
   return { cargoId, posicao, lugarTipo, lugarId, membroId, inicio, fim };
 }
 
+// O acesso sem cargo, a exceção (F6c, r36-varios "dar"): { membroId, perfilCargoId, lugar: { tipo, id }, fim, motivo }. Só a congregação ou a área (o
+// acesso pelo cargo não existe na Geral); vale de hoje até a data marcada, no máximo 31/12 do ano de hoje; o motivo fica guardado (de 10 a 500 letras, com
+// os espaços juntados). O perfil (um cargo da lista, do nível do lugar), o lugar e a pessoa de verdade são conferidos no banco (shared/estruturaSemCargoDb.js).
+const MOTIVO_MINIMO = 10, MOTIVO_MAXIMO = 500;
+function validarSemCargo(corpo, hoje) {
+  if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return { erro: "Pedido inválido." };
+  const membroId = idPositivo(corpo.membroId);
+  if (!membroId) return { erro: "Escolha quem recebe o acesso." };
+  const perfilCargoId = idPositivo(corpo.perfilCargoId);
+  if (!perfilCargoId) return { erro: "Escolha o perfil de que cargo." };
+  const lugar = corpo.lugar;
+  const l = lugar && typeof lugar === "object" && !Array.isArray(lugar) && lugar.tipo !== "GLOBAL" ? lerLugar(lugar.tipo, lugar.id) : { erro: true };
+  if (l.erro) return { erro: "Escolha onde: a congregação ou a área." };
+  const fim = typeof corpo.fim === "string" ? corpo.fim : "";
+  const ano = String(hoje).slice(0, 4);
+  if (!dataValida(fim) || fim < hoje || fim > `${ano}-12-31`) return { erro: `"Até" precisa ser de hoje a 31/12/${ano}.` };
+  const motivo = typeof corpo.motivo === "string" ? corpo.motivo.trim().split(/\s+/).join(" ") : "";
+  if (motivo.length < MOTIVO_MINIMO) return { erro: "Escreva o motivo (fica guardado)." };
+  if (motivo.length > MOTIVO_MAXIMO) return { erro: `O motivo passa de ${MOTIVO_MAXIMO} letras.` };
+  return { membroId, perfilCargoId, lugarTipo: l.lugarTipo, lugarId: l.lugarId, fim, motivo };
+}
+
 // O "Preencher ›" da ficha: cada linha VAGA diz se quem vê pode pôr alguém naquele cargo (a mesma conta do "Dar a posse"); as ocupadas ficam como vieram.
 function marcarQuemPreenche(diretoria, cargos, concessoes, nivelDoCargo, congregacoesDoLugar) {
   const nomes = new Map((cargos || []).map((c) => [c.cargoId, c.nome]));
@@ -228,4 +250,4 @@ function marcarQuemPreenche(diretoria, cargos, concessoes, nivelDoCargo, congreg
 }
 
 module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
-  podePor, concessoesQuePoem, validarPosse, validarAlvo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };
+  podePor, concessoesQuePoem, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };

@@ -4,6 +4,7 @@
 // O acesso vem com o cargo e vale desde o aceite do termo de posse (shared/acessoPeloCargo.js). Esta leitura mostra, cargo por cargo do lugar, quem está
 // no cargo e como está o acesso: "valendo" (o termo aceito), "esperando o termo" (posto, sem o aceite: com "Lembrar") ou "vago" (com "Escolher", para quem
 // pode pôr). Cada cargo vale no nível dele, e um não alarga o outro: quem tem cargo noutro lugar aparece marcado ("+1 na área"), para não haver surpresa.
+// Depois dos cargos, "Sem cargo": o acesso que a Geral deu, a exceção (F6c, shared/estruturaSemCargoDb.js), "dado pela Geral" até a data dele.
 // A área vê as suas congregações em números (com acesso, esperando, vagos e o que olhar), a diretoria dela e quem tem cargo em dois níveis.
 // O lugar vem de shared/estruturaDb.lugaresDoNivel (o mesmo recorte do painel): o que está fora do alcance e o que não existe dão null (a rota: 404).
 // Os 90 dias de membro não aparecem aqui: a posse já recusa quem não tem (shared/estrutura.recusaDoTempo).
@@ -35,13 +36,15 @@ async function lerMandatos(pool, tipo, ids, hoje) {
   const r = await pool.request().input("tipo", sql.NVarChar(12), tipo).input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
     .input("anoDe", sql.SmallInt, ano - 1).input("anoAte", sql.SmallInt, ano)
     .query(`SELECT em.MandatoId, em.CargoId, em.Posicao, em.EscopoId, em.MembroId, m.Nome, m.CargoMinisterial, em.Inicio, em.Fim, em.EncerradoEm, em.Motivo,
-        em.PostoEm, t.TermoId, t.AceitoEm
+        em.PostoEm, t.TermoId, t.AceitoEm, em.PerfilCargoId, pc.Nome AS Perfil
       FROM EstruturaMandatos em JOIN MembroReferencia m ON m.MembroId = em.MembroId
+      LEFT JOIN EstruturaCargos pc ON pc.CargoId = em.PerfilCargoId
       OUTER APPLY (SELECT TOP 1 x.TermoId, x.AceitoEm FROM EstruturaTermos x WHERE x.MandatoId = em.MandatoId ORDER BY x.TermoId DESC) t
       WHERE em.EscopoTipo = @tipo AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND em.Ano BETWEEN @anoDe AND @anoAte`);
   return r.recordset.map((x) => ({ mandatoId: Number(x.MandatoId), cargoId: Number(x.CargoId), posicao: Number(x.Posicao), escopoId: Number(x.EscopoId),
     membroId: Number(x.MembroId), nome: x.Nome, cargoMinisterial: x.CargoMinisterial || null, inicio: iso(x.Inicio), fim: iso(x.Fim), encerradoEm: iso(x.EncerradoEm),
-    motivo: x.Motivo || null, postoEm: iso(x.PostoEm), termoId: x.TermoId == null ? null : Number(x.TermoId), aceitoEm: iso(x.AceitoEm) }));
+    motivo: x.Motivo || null, postoEm: iso(x.PostoEm), termoId: x.TermoId == null ? null : Number(x.TermoId), aceitoEm: iso(x.AceitoEm),
+    perfilCargoId: x.PerfilCargoId == null ? null : Number(x.PerfilCargoId), perfil: x.Perfil || null }));
 }
 
 // "1º tesoureiro de Liberdade", "pastor da Área 4", "presidente"
@@ -52,7 +55,7 @@ function cargoComLugar(o) {
   return minuscula(rotulo);
 }
 
-// os cargos que valem hoje das pessoas, em qualquer lugar (o "+1 na área" e "com cargo em dois níveis")
+// os cargos que valem hoje das pessoas, em qualquer lugar (o "+1 na área" e "com cargo em dois níveis"); só os da lista (o acesso sem cargo não é cargo)
 async function cargosDasPessoas(pool, membroIds, hoje) {
   const porMembro = new Map();
   if (!membroIds.length) return porMembro;
@@ -61,7 +64,7 @@ async function cargosDasPessoas(pool, membroIds, hoje) {
       FROM EstruturaMandatos em JOIN EstruturaCargos c ON c.CargoId = em.CargoId
       LEFT JOIN Congregacoes cg ON em.EscopoTipo = N'CONGREGACAO' AND cg.CongregacaoId = em.EscopoId
       LEFT JOIN Areas a ON em.EscopoTipo = N'AREA' AND a.AreaId = em.EscopoId
-      WHERE em.MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje`);
+      WHERE em.MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje AND c.Ativo = 1`);
   for (const x of r.recordset) {
     const o = { mandatoId: Number(x.MandatoId), escopoTipo: x.EscopoTipo, escopoId: x.EscopoId == null ? null : Number(x.EscopoId), cargo: x.Cargo,
       posicoes: Number(x.Posicoes), posicao: Number(x.Posicao), ordem: Number(x.Ordem), lugar: x.EscopoTipo === "AREA" ? x.Area || "" : x.Congregacao || "" };
@@ -79,7 +82,7 @@ function linhasDoLugar({ cargos, mandatos, lugarTipo, lugar, nomesDoLugar, visao
   const porId = new Map(mandatos.map((m) => [m.mandatoId, m]));
   const nivelDoCargo = lugarTipo === "AREA" ? "AREA" : "CONGREGACAO";
   const dir = regras.marcarQuemPreenche(regras.montarDiretoria(cargos, mandatos, hoje), cargos, auth.concessoesDaVisao(visao), nivelDoCargo, nomesDoLugar);
-  return dir.linhas.map((l) => {
+  const doCargo = dir.linhas.map((l) => {
     const base = { cargoId: l.cargoId, posicao: l.posicao, rotulo: l.rotulo, cobrado: l.cobrado, lugarTipo, lugarId: lugar.id, lugarNome: lugar.nome };
     if (l.vago) return { ...base, situacao: "vago", vagoDesde: l.vagoDesde || null, quemSaiu: l.quemSaiu || null, podePreencher: !!l.podePreencher };
     const m = porId.get(l.mandatoId) || {};
@@ -87,9 +90,17 @@ function linhasDoLugar({ cargos, mandatos, lugarTipo, lugar, nomesDoLugar, visao
     return { ...base, situacao: m.aceitoEm ? "ok" : "termo", mandatoId: l.mandatoId, membroId: l.membroId, nome: l.nome, aceitoEm: m.aceitoEm || null,
       postoEm: m.postoEm || null, termoId: m.termoId || null, voce: l.membroId === visao.membroId, outros: fora };
   });
+  // o acesso sem cargo que vale hoje (dado pela Geral; antes do aceite, "esperando o termo", com o "Lembrar")
+  const semCargo = mandatos.filter((m) => m.perfilCargoId && regras.vigente(m, hoje)).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"))
+    .map((m) => ({ cargoId: m.perfilCargoId, posicao: 0, rotulo: "Sem cargo", cobrado: false, lugarTipo, lugarId: lugar.id, lugarNome: lugar.nome, semCargo: true,
+      perfil: m.perfil, ate: m.fim, situacao: m.aceitoEm ? "geral" : "termo", mandatoId: m.mandatoId, membroId: m.membroId,
+      nome: regras.nomeComTitulo(m.nome, m.cargoMinisterial), aceitoEm: m.aceitoEm || null, postoEm: m.postoEm || null, termoId: m.termoId || null,
+      voce: m.membroId === visao.membroId, outros: [] }));
+  return [...doCargo, ...semCargo];
 }
 const contar = (linhas) => ({
   ok: linhas.filter((l) => l.situacao === "ok").length,
+  geral: linhas.filter((l) => l.situacao === "geral").length,
   termo: linhas.filter((l) => l.situacao === "termo").length,
   vagos: linhas.filter((l) => l.situacao === "vago" && l.cobrado).length
 });
@@ -103,8 +114,7 @@ async function daCongregacao(pool, visao, lug, c, hoje) {
   return {
     tipo: "congregacao", nivel: lug.nivel,
     congregacao: { id: c.id, nome: c.nome, numero: c.numero, area: c.areaId ? { id: c.areaId, nome: c.areaNome } : null },
-    // o acesso sem cargo (dado pela Geral) entra com a F6c
-    numeros: { comAcesso: n.ok, peloCargo: n.ok, semCargo: 0, esperando: n.termo, vagos: n.vagos },
+    numeros: { comAcesso: n.ok + n.geral, peloCargo: n.ok, semCargo: n.geral, esperando: n.termo, vagos: n.vagos },
     linhas
   };
 }
@@ -130,7 +140,7 @@ async function daArea(pool, visao, lug, area, hoje) {
     const linhas = linhasDoLugar({ cargos: cargos.CONGREGACAO, mandatos: mCongs.filter((m) => m.escopoId === c.id), lugarTipo: "CONGREGACAO", lugar: c,
       nomesDoLugar: [c.nome], visao, outros, hoje });
     const n = contar(linhas);
-    return { id: c.id, nome: c.nome, numero: c.numero, comAcesso: n.ok, esperando: n.termo, vagos: n.vagos, olhar: oQueOlhar(linhas), linhas };
+    return { id: c.id, nome: c.nome, numero: c.numero, comAcesso: n.ok + n.geral, esperando: n.termo, vagos: n.vagos, olhar: oQueOlhar(linhas), linhas };
   });
   const diretoria = linhasDoLugar({ cargos: cargos.AREA, mandatos: mArea, lugarTipo: "AREA", lugar: area, nomesDoLugar: congs.map((c) => c.nome), visao, outros, hoje });
   // quem tem cargo aqui (na área ou numa congregação dela) e também noutro nível
@@ -150,7 +160,7 @@ async function daArea(pool, visao, lug, area, hoje) {
     tipo: "area", nivel: lug.nivel, area: { id: area.id, nome: area.nome, congregacoes: congs.length },
     // a Geral escolhe a área
     ...(lug.nivel === "geral" ? { areas: lug.areas.map((a) => ({ id: a.id, nome: a.nome })) } : {}),
-    numeros: { comAcesso: soma("comAcesso") + nd.ok, esperando: soma("esperando") + nd.termo, vagos: soma("vagos") + nd.vagos, doisNiveis: doisNiveis.length },
+    numeros: { comAcesso: soma("comAcesso") + nd.ok + nd.geral, esperando: soma("esperando") + nd.termo, vagos: soma("vagos") + nd.vagos, doisNiveis: doisNiveis.length },
     congregacoes: congregacoes.map(({ linhas, ...c }) => c),
     diretoria,
     doisNiveis
@@ -178,6 +188,7 @@ async function lembrar(pool, visao, mandatoId, hoje) {
   const naoAchou = { erro: { status: 404, body: { sucesso: false, mensagem: "Cargo não encontrado." } } };
   const m = (await pool.request().input("id", sql.Int, mandatoId).query(`
     SELECT em.MandatoId, em.MembroId, em.Posicao, em.EscopoTipo, em.EscopoId, em.Inicio, em.Fim, em.EncerradoEm, c.Nome AS Cargo, c.Posicoes, p.Nome, p.CargoMinisterial,
+           em.PerfilCargoId,
            cg.Nome AS Congregacao, a.Nome AS Area, t.TermoId, t.AceitoEm
     FROM EstruturaMandatos em JOIN EstruturaCargos c ON c.CargoId = em.CargoId JOIN MembroReferencia p ON p.MembroId = em.MembroId
     LEFT JOIN Congregacoes cg ON em.EscopoTipo = N'CONGREGACAO' AND cg.CongregacaoId = em.EscopoId
@@ -194,10 +205,13 @@ async function lembrar(pool, visao, mandatoId, hoje) {
   if (!m.TermoId) return { erro: { status: 409, body: { sucesso: false, mensagem: "Este cargo não tem termo de posse para aceitar." } } };
   if (m.AceitoEm) return { erro: { status: 409, body: { sucesso: false, mensagem: "O termo já foi aceito." } } };
   const nome = regras.nomeComTitulo(m.Nome, m.CargoMinisterial);
-  const cargo = cargoComLugar({ escopoTipo: m.EscopoTipo, cargo: m.Cargo, posicoes: Number(m.Posicoes), posicao: Number(m.Posicao),
-    lugar: m.EscopoTipo === "AREA" ? m.Area || "" : m.Congregacao || "" });
-  const aviso = { titulo: "O seu termo de posse espera o aceite",
-    mensagem: `Falta aceitar o termo de posse de ${cargo}. Abra o termo na Minha vida para ler e aceitar: o acesso do cargo começa no aceite.` };
+  const lugar = m.EscopoTipo === "AREA" ? m.Area || "" : m.Congregacao || "";
+  const cargo = cargoComLugar({ escopoTipo: m.EscopoTipo, cargo: m.Cargo, posicoes: Number(m.Posicoes), posicao: Number(m.Posicao), lugar });
+  const aviso = m.PerfilCargoId != null
+    ? { titulo: "O seu termo espera o aceite",
+      mensagem: `Falta aceitar o termo do acesso que a Secretaria Geral deu a você em ${lugar}. Abra o termo na Minha vida para ler e aceitar: o acesso começa no aceite.` }
+    : { titulo: "O seu termo de posse espera o aceite",
+      mensagem: `Falta aceitar o termo de posse de ${cargo}. Abra o termo na Minha vida para ler e aceitar: o acesso do cargo começa no aceite.` };
   const r = await criarNotificacao(pool, { regraChave: REGRA_LEMBRETE, destinatarioMembroId: Number(m.MembroId), ...aviso, categoria: "ESTRUTURA",
     referenciaTabela: "EstruturaTermos", referenciaId: Number(m.TermoId) });
   if (r.criada) {

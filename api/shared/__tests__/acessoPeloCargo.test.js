@@ -123,10 +123,14 @@ describe("a leitura no banco", () => {
     expect(r.nivel).toBe("AREA");
     const c = pool.consultas.find((x) => /FROM EstruturaMandatos/.test(x.q));
     expect(c.p).toMatchObject({ m: 50, hoje: HOJE });
-    // a consulta só roda com as tabelas da Estrutura no banco (a 430): sem elas, ninguém ganha acesso pelo cargo
+    // a consulta só roda com as tabelas da Estrutura no banco (a 430) e a coluna do acesso sem cargo (a 432): sem elas, ninguém ganha acesso pelo cargo.
+    // Vai por sp_executesql (compilada só quando roda), com as aspas do texto dobradas e os parâmetros repassados.
     expect(c.q).toMatch(/OBJECT_ID\(N'dbo\.EstruturaPerfis', N'U'\) IS NOT NULL/);
+    expect(c.q).toMatch(/COL_LENGTH\(N'dbo\.EstruturaMandatos', N'PerfilCargoId'\) IS NOT NULL/);
+    expect(c.q).toMatch(/EXEC sp_executesql N'SELECT/);
     expect(c.q).toMatch(/AceitoEm IS NOT NULL/);
-    expect(c.q).toMatch(/Status = 'ATIVO'/);
+    expect(c.q).toMatch(/Status = ''ATIVO''/);
+    expect(c.q).toMatch(/N'@m INT, @hoje DATE', @m = @m, @hoje = @hoje$/);
   });
   test("sem cargo que vale: nada (e sem consultar escopo)", async () => {
     const pool = poolCom([linha({ AceitoEm: null })]);

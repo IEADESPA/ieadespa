@@ -5,7 +5,7 @@
 //    níveis; a congregação da área abre como o dirigente vê, com o "+1 na área" de quem tem cargo também na área;
 //  - a Geral escolhe a área; o lugar fora do alcance e o que não existe dão a MESMA resposta (404);
 //  - "Lembrar" põe UM aviso no sino de quem não aceitou (lembrar de novo não repete); o termo aceito e o cargo fora do alcance são recusados.
-// Roda sobre a base cenario-431: `BASE=cenario-431 bash rodar.sh roteiro e2e-432-estrutura-acessos.js`.
+// Roda sobre a base cenario-432 (desde a F6c): `BASE=cenario-432 bash rodar.sh roteiro e2e-432-estrutura-acessos.js`.
 process.env.AUTH_SECRET = "segredo-do-roteiro-dos-acessos-dos-cargos-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, q, escalar } = L;

@@ -6,6 +6,9 @@
 // (EstruturaPerfis, migração 430; r36: membros, financeiro, estrutura). Várias por pessoa (o 2º tesoureiro de Vila Nova e o secretário da Área 2), sem
 // uma alargar a outra: a visão por permissão do auth (auth.visaoDaPermissao) só junta as concessões que têm aquela permissão.
 //
+// O ACESSO SEM CARGO (F6c, migração 432; shared/estruturaSemCargoDb.js) é um mandato do cargo "Outras funções com acesso", fora da lista: vale do mesmo
+// jeito (o aceite do termo, os 90 dias, a data), com os módulos do perfil do cargo escolhido pela Geral (PerfilCargoId).
+//
 // Os cargos da GERAL (Presidente, Secretário Geral, Tesoureiro Geral) não têm termo de posse e seguem com o acesso pela Lideranca (a tela de Permissões),
 // como hoje. A concessão vence sozinha no fim do mandato (`ate`); o fim antes da hora (a vacância: saída do rol, disciplina, licença) derruba as sessões.
 // Quem lê: shared/sessaoLideranca.js (a entrada) e shared/estruturaTermoDb.js (o aceite liga o acesso na hora).
@@ -34,7 +37,8 @@ function juntarPorMandato(linhas) {
     if (!m) {
       m = { mandatoId: Number(l.MandatoId), escopoTipo: l.EscopoTipo, escopoId: l.EscopoId == null ? null : Number(l.EscopoId), inicio: dia(l.Inicio), fim: dia(l.Fim),
         encerradoEm: dia(l.EncerradoEm), aceito: !!l.AceitoEm, admissao: dia(l.DataAdmissao), ordem: Number(l.Ordem) || 0, lugar: l.Lugar || "",
-        rotulo: regras.rotuloDoCargo({ nome: l.Cargo, posicoes: Number(l.Posicoes) }, Number(l.Posicao)), modulos: [] };
+        rotulo: l.Perfil ? `Sem cargo, perfil de ${String(l.Perfil).toLowerCase()}` : regras.rotuloDoCargo({ nome: l.Cargo, posicoes: Number(l.Posicoes) }, Number(l.Posicao)),
+        modulos: [] };
       porId.set(l.MandatoId, m);
     }
     if (l.Modulo) m.modulos.push(l.Modulo);
@@ -81,26 +85,30 @@ function acessoDoAceite(linhas, hoje) {
   return { vale: !aPartirDe, rotulo: m.rotulo, aPartirDe };
 }
 
-// A consulta: os mandatos com o cargo, o lugar, a admissão, o aceite do termo e os módulos do perfil (uma linha por módulo). Só roda com as tabelas da
-// Estrutura no banco (a 402 e a 430); sem elas, ninguém ganha acesso pelo cargo (a resposta vem sem recordset).
-const consulta = (filtro) => `IF OBJECT_ID(N'dbo.EstruturaPerfis', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL
-  SELECT em.MandatoId, em.EscopoTipo, em.EscopoId, CONVERT(char(10), em.Inicio, 23) AS Inicio, CONVERT(char(10), em.Fim, 23) AS Fim,
+// A consulta: os mandatos com o cargo, o lugar, a admissão, o aceite do termo e os módulos do perfil (uma linha por módulo; o do acesso sem cargo vem do
+// cargo escolhido). Só roda com as tabelas da Estrutura no banco (a 402 e a 430); sem elas, ninguém ganha acesso pelo cargo (a resposta vem sem
+// recordset). A consulta vai por sp_executesql, compilada só quando roda: num banco sem a coluna PerfilCargoId (a 432), o SQL Server recusaria o lote
+// inteiro mesmo com o IF (visto no e2e-402, na base de antes da 430); ali também ninguém ganha acesso pelo cargo. Os roteiros da F5 e da F6: cenario-432.
+const consulta = (filtro, parametros, valores) => `IF OBJECT_ID(N'dbo.EstruturaPerfis', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL
+    AND COL_LENGTH(N'dbo.EstruturaMandatos', N'PerfilCargoId') IS NOT NULL
+  EXEC sp_executesql N'${`SELECT em.MandatoId, em.EscopoTipo, em.EscopoId, CONVERT(char(10), em.Inicio, 23) AS Inicio, CONVERT(char(10), em.Fim, 23) AS Fim,
          CONVERT(char(10), em.EncerradoEm, 23) AS EncerradoEm, em.Posicao, ec.Nome AS Cargo, ec.Posicoes, ec.Nivel, ec.Ordem,
          CONVERT(char(10), m.DataAdmissao, 23) AS DataAdmissao,
          (SELECT MAX(t.AceitoEm) FROM EstruturaTermos t WHERE t.MandatoId = em.MandatoId) AS AceitoEm,
-         p.Modulo, CASE em.EscopoTipo WHEN N'CONGREGACAO' THEN c.Nome WHEN N'AREA' THEN a.Nome END AS Lugar
+         p.Modulo, CASE em.EscopoTipo WHEN N'CONGREGACAO' THEN c.Nome WHEN N'AREA' THEN a.Nome END AS Lugar, pc.Nome AS Perfil
   FROM EstruturaMandatos em
   JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
   JOIN MembroReferencia m ON m.MembroId = em.MembroId
-  LEFT JOIN EstruturaPerfis p ON p.CargoId = em.CargoId
+  LEFT JOIN EstruturaCargos pc ON pc.CargoId = em.PerfilCargoId
+  LEFT JOIN EstruturaPerfis p ON p.CargoId = ISNULL(em.PerfilCargoId, em.CargoId)
   LEFT JOIN Congregacoes c ON em.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = em.EscopoId
   LEFT JOIN Areas a ON em.EscopoTipo = N'AREA' AND a.AreaId = em.EscopoId
   WHERE ${filtro}
-  ORDER BY em.MandatoId, p.Modulo`;
+  ORDER BY em.MandatoId, p.Modulo`.replace(/'/g, "''")}', N'${parametros}', ${valores}`;
 const SQL_DA_PESSOA = consulta(`em.MembroId = @m AND m.Status = 'ATIVO' AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje
     AND em.EscopoTipo IN (N'CONGREGACAO', N'AREA')
-    AND EXISTS (SELECT 1 FROM EstruturaTermos t WHERE t.MandatoId = em.MandatoId AND t.AceitoEm IS NOT NULL)`);
-const SQL_DO_MANDATO = consulta(`em.MandatoId = @id`);
+    AND EXISTS (SELECT 1 FROM EstruturaTermos t WHERE t.MandatoId = em.MandatoId AND t.AceitoEm IS NOT NULL)`, "@m INT, @hoje DATE", "@m = @m, @hoje = @hoje");
+const SQL_DO_MANDATO = consulta(`em.MandatoId = @id`, "@id INT", "@id = @id");
 
 const NADA = () => ({ concessoes: [], tipo: null, nivel: null });
 

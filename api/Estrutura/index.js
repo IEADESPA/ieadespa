@@ -11,6 +11,11 @@
 // POST /api/estrutura/perfis/{cargoId}   -> { modulos: [...] } salvar o perfil (só a Geral, com a confirmação reforçada: 428 até a chave do aparelho)
 // GET  /api/estrutura/acessos[?congregacao=|?area=] -> F6b (r36-varios): os acessos dos cargos do lugar (sem lugar: o do nível de quem vê)
 // POST /api/estrutura/lembrar/{mandatoId} -> "Lembrar": o aviso no sino de quem foi posto no cargo e ainda não aceitou o termo
+// GET  /api/estrutura/sem-cargo           -> F6c (r36-varios "dar"): os acessos sem cargo de hoje, os perfis que se podem dar, os lugares e o máximo (só a Geral)
+// GET  /api/estrutura/sem-cargo/quem?busca= -> a busca de "Quem" (só a Geral)
+// POST /api/estrutura/sem-cargo           -> { membroId, perfilCargoId, lugar, fim, motivo } dar o acesso sem cargo, a exceção (só a Geral, com a confirmação
+//                                            reforçada: 428 até a chave do aparelho)
+// POST /api/estrutura/sem-cargo/{mandatoId} -> "Tirar": o acesso sem cargo acaba hoje e as sessões da pessoa caem (só a Geral)
 // ESCOPO: a permissão "estrutura" (auth.exigirPermissao devolve a VISÃO dela) e o lugar no alcance (shared/estruturaDb.js). A congregação ou a área que não
 // existe e a que está fora do escopo recebem a MESMA resposta (404): a rota não serve de sonda. Quem põe cada cargo: shared/estrutura.js (podePor).
 // Id malformado ou pedido lixo: 400, sem ir ao banco.
@@ -22,10 +27,11 @@ const db = require("../shared/estruturaDb");
 const termoDb = require("../shared/estruturaTermoDb");
 const perfisDb = require("../shared/estruturaPerfisDb");
 const acessosDb = require("../shared/estruturaAcessosDb");
+const semCargoDb = require("../shared/estruturaSemCargoDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
-const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos"], POST: ["mandatos", "perfis", "lembrar"] };
+const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo"], POST: ["mandatos", "perfis", "lembrar", "sem-cargo"] };
 const MODULOS = ["membros", "financeiro", "estrutura"];
 // os módulos do perfil: uma lista só com os três, sem repetir (vai na ordem da tela); qualquer outra coisa é null
 function lerModulos(corpo) {
@@ -117,6 +123,33 @@ module.exports = async function (context, req) {
       responder(r.status, r.body);
       return;
     }
+    if (acao === "sem-cargo") {
+      // só a Secretaria Geral dá, vê e tira (r35/r36: a exceção); GET sem id: a tela; GET quem: a busca; POST sem id: dar; POST com o id do mandato: tirar
+      if (regras.nivelDaVisao(visao) !== "geral") { responder(403, { sucesso: false, mensagem: "O acesso sem cargo, só a Secretaria Geral dá." }); return; }
+      const comId = dados.id != null && dados.id !== "";
+      if (metodo === "GET" && !comId) { responder(200, { sucesso: true, hoje, ...(await semCargoDb.tela(await getPool(), hoje)) }); return; }
+      if (metodo === "GET") {
+        if (dados.id !== "quem") { context.res = { status: 405, body: { sucesso: false, mensagem: "Método/rota não suportado." } }; return; }
+        const busca = typeof (req.query || {}).busca === "string" ? req.query.busca.trim().slice(0, 60) : "";
+        responder(200, { sucesso: true, lista: busca.length < 2 ? [] : await semCargoDb.quem(await getPool(), busca, hoje) });
+        return;
+      }
+      if (comId) {
+        const mandatoId = auth.idDeRota(dados.id);
+        if (!mandatoId) { responder(400, { sucesso: false, mensagem: "Acesso inválido." }); return; }
+        const r = await semCargoDb.tirar(await getPool(), visao, mandatoId, hoje);
+        if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+        responder(r.status, r.body);
+        return;
+      }
+      const pedido = regras.validarSemCargo(req.body, hoje);
+      if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
+      if (!auth.exigirFatorRecente(req, context)) return;
+      const r = await semCargoDb.dar(await getPool(), visao, pedido, hoje);
+      if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+      responder(r.status, r.body);
+      return;
+    }
     if (acao === "mandatos") {
       const pedido = regras.validarPosse(req.body, hoje);
       if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
@@ -133,7 +166,8 @@ module.exports = async function (context, req) {
     responder(200, { sucesso: true, ...ficha });
   } catch (e) {
     context.log.error("[Estrutura]", acao, e && e.message);
-    const falha = acao === "mandatos" ? "Não deu para dar a posse agora." : acao === "perfis" && metodo === "POST" ? "Não deu para salvar o perfil agora." : acao === "lembrar" ? "Não deu para lembrar agora." : "Não deu para abrir a Estrutura agora.";
+    const falha = acao === "mandatos" ? "Não deu para dar a posse agora." : acao === "perfis" && metodo === "POST" ? "Não deu para salvar o perfil agora." : acao === "lembrar" ? "Não deu para lembrar agora."
+      : acao === "sem-cargo" && metodo === "POST" ? (dados.id ? "Não deu para tirar o acesso agora." : "Não deu para dar o acesso agora.") : "Não deu para abrir a Estrutura agora.";
     responder(500, { sucesso: false, mensagem: `${falha} Tente de novo em instantes.` });
   }
 };

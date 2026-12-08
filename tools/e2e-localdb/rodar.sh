@@ -378,11 +378,20 @@ case "$1" in
     ;;
   preparar-431)
     # FASE 10, a Estrutura, F6b (08/12/2026): a partir da "cenario-430", a 431 duas vezes (a regra do aviso "Lembrar" do termo de posse; prova a
-    # idempotência); salva "cenario-431" (e2e-432, os acessos dos cargos).
+    # idempotência); salva "cenario-431". Desde a F6c, os roteiros da F5 e da F6 rodam na "cenario-432" (preparar-432).
     cd "$AQUI"
     base restaurar cenario-430
     migrar 431 2
     base salvar cenario-431
+    ;;
+  preparar-432)
+    # FASE 10, a Estrutura, F6c (08/12/2026): a partir da "cenario-431", a 432 duas vezes (o acesso sem cargo: o perfil e o motivo no mandato, os cargos
+    # fora da lista, os índices refeitos e os motivos TIRADO e SUBIU; prova a idempotência); salva "cenario-432". O acesso pelo cargo lê a coluna nova:
+    # e2e-430 (o acesso pelo cargo), e2e-431 (os perfis), e2e-432 (os acessos dos cargos) e e2e-433 (o acesso sem cargo) rodam nela.
+    cd "$AQUI"
+    base restaurar cenario-431
+    migrar 432 2
+    base salvar cenario-432
     ;;
   roteiro)
     shift

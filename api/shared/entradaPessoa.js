@@ -91,10 +91,9 @@ async function aposSenha(pool, req, pessoa, { lembrar = false } = {}) {
 }
 
 // O bilhete de "crie a sua senha" (5 minutos, fase "senha"): preso ao estado da senha de agora (o fim do hash, ou "-" sem senha) — criada a senha, ele
-// morre; o bilhete do 2º fator não vale aqui, nem este lá. `motivo`: PIN | PROVISORIA | FRACA | ESQUECI | LINK (o link do e-mail quando o cargo chega,
-// AuthLinkSenha: `extra.linkId`, o link que auth/criar-senha gasta junto com a senha).
+// morre; o bilhete do 2º fator não vale aqui, nem este lá. `motivo`: PIN | PROVISORIA | FRACA | ESQUECI.
 const estadoDaSenha = (registro) => (registro && registro.hash ? String(registro.hash).slice(-16) : "-");
-const bilheteDeCriarSenha = (membroId, registro, motivo, extra = {}) => segundoFator.emitirBilhete({ ...extra, membroId, estado: estadoDaSenha(registro), motivo }, "senha");
+const bilheteDeCriarSenha = (membroId, registro, motivo) => segundoFator.emitirBilhete({ membroId, estado: estadoDaSenha(registro), motivo }, "senha");
 const lerBilheteDeCriarSenha = (bilhete) => segundoFator.lerBilhete(bilhete, "senha");
 
 // A resposta HTTP, com o Set-Cookie quando houver.

@@ -57,7 +57,7 @@
     {:else if nav.rota.tela === "visao-geral"}
       <VisaoGeral celular={tela.celular} />
     {:else if nav.rota.tela === "fechamento"}
-      <Fechamento celular={tela.celular} />
+      <Fechamento celular={tela.celular} vistaPedida={nav.rota.vista ?? null} />
     {:else}
       <div class="pilha">
         {#if !tela.celular}<h1 class="tit">{rotuloAgora}</h1>{/if}

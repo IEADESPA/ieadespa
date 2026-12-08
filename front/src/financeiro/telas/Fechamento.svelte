@@ -26,8 +26,9 @@
     vistaInicial, votarCorrecaoNota, votarFechamento, votarReabertura, votosDaConferencia, votosDaCorrecao, votosDaReabertura, votosDoFinal,
     type FiltroDaFila, type LinhaDeVoto, type Tom, type VistaDoConselho } from "../fechamento";
 
-  interface Props { celular: boolean }
-  let { celular }: Props = $props();
+  /** vistaPedida "reabrir": a tela abre em reabrir o último mês fechado (o Relatório do mês do Conselho Fiscal leva para lá) */
+  interface Props { celular: boolean; vistaPedida?: "reabrir" | null }
+  let { celular, vistaPedida = null }: Props = $props();
 
   type Vista = VistaDoConselho | "correcao" | "pedido";
   let painel = $state.raw<PainelFechamento | null>(null);
@@ -107,7 +108,7 @@
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
     falha = "";
     painel = r.dados;
-    if (!manter) vista = vistaInicial(r.dados);
+    if (!manter) vista = untrack(() => vistaPedida) === "reabrir" && r.dados.ultimoFechado && r.dados.nivel === "conselho" ? "reabrir" : vistaInicial(r.dados);
   }
   function irPara(v: Vista): void {
     vista = v;

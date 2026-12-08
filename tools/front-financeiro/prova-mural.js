@@ -25,6 +25,10 @@ module.exports = async function provarMural(f) {
     await abrirGrupo(s.page);
     await s.page.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => x.textContent.replace(/\s+/g, " ").trim() === "Relatório do mês"); if (b) b.click(); });
     await calmo(s.page);
+    // o Relatório do mês abre no relatório do sistema (parte 11b): a folha do mural é a 2ª aba
+    await s.page.waitForFunction(() => [...document.querySelectorAll("#financeiroRaiz nav.abas button, #financeiroRaiz nav.abas-cel button")].length > 0, { timeout: 5000 }).catch(() => {});
+    await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz nav.abas button, #financeiroRaiz nav.abas-cel button")].find((x) => /^(Folha do mural|Mural)$/.test(x.textContent.trim())); if (b) b.click(); });
+    await calmo(s.page);
     const r = await esperarPedido(s.api, P, "GET", antes);
     await calmo(s.page);
     return r;
@@ -131,10 +135,10 @@ module.exports = async function provarMural(f) {
     && JSON.stringify(imp.impressoes[0].rotulos) === JSON.stringify(["Folha do mural 1 de 3", "Folha do mural 2 de 3", "Folha do mural 3 de 3"]) && imp.impressoes[0].escala === "none",
     "geral: na impressão, as 3 folhas inteiras (sem a escala da miniatura) direto no body", imp.impressoes);
   ok(imp.sobrou === 0 && !imp.classe, "geral: depois da impressão, nada sobra na página", imp);
-  // as outras abas ainda vão ser construídas: a tela diz isso e o botão de imprimir some
+  // a aba do relatório do sistema (parte 11b): a lista das congregações, sem as folhas nem o botão de imprimir
   ok(await clicarTexto(s.page, "Relatório do sistema"), "geral: a aba \"Relatório do sistema\"");
   t = await textoTela(s.page);
-  ok(t.includes("Esta parte do relatório do mês ainda vai ser construída") && (await papeis(s.page)).length === 0 && !(await botaoOuro(s.page)), "geral: a aba do sistema, em construção (sem folhas nem botão)", t.slice(0, 300));
+  ok(t.includes("Relatórios de janeiro de 2027 · as 45 congregações") && (await papeis(s.page)).length === 0 && !(await botaoOuro(s.page)), "geral: a aba do sistema (sem folhas nem botão)", t.slice(0, 300));
   await clicarTexto(s.page, "Folha do mural");
   ok((await papeis(s.page)).length === 3 && pedidos(s.api, P).length === 2, "geral: de volta ao mural, as folhas sem pedir de novo", pedidos(s.api, P).length);
   await fechar(s, "geral notebook");
@@ -226,7 +230,7 @@ module.exports = async function provarMural(f) {
   imp = await depoisDaImpressao(s.page);
   ok(imp.impressoes.length === 1 && imp.impressoes[0].paginas === 3 && imp.sobrou === 0, "local celular: imprime as 3 folhas (não só a da tela)", imp);
   await clicarTexto(s.page, "Sistema");
-  ok((await textoTela(s.page)).includes("Esta parte do relatório do mês ainda vai ser construída") && (await tituloCelular(s.page)).trim() !== "Folha do mural", "local celular: a aba Sistema, em construção");
+  ok((await textoTela(s.page)).includes("Vila Nova · janeiro de 2027") && (await tituloCelular(s.page)).trim() !== "Folha do mural", "local celular: a aba Sistema (o relatório de Vila Nova)");
   await fechar(s, "local celular");
 
   // ================= a área no celular: o seletor e uma folha (tudo) =================

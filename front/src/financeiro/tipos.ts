@@ -958,3 +958,36 @@ export interface NotaComTrilha {
   readonly trilha: readonly { readonly em: string; readonly quem: string; readonly texto: string }[];
   readonly correcao: (Omit<CorrecaoPedida, "votos" | "nota" | "titulo"> & { readonly votos: readonly VotoDaCorrecao[] }) | null;
 }
+
+// ---- o relatório do mês fechado, a aba "Relatório do sistema" (parte 11b, issue #135; rodada 37, "r37-relatorio") ----
+export type NivelDoRelatorio = "local" | "area" | "geral" | "conselho";
+export interface RepasseDoRelatorio { readonly numero: number; readonly de: string | null; readonly ate: string | null; readonly aceitoEm: string | null; readonly recibo: string | null; readonly valor: number }
+export interface DinheiroDoRelatorio {
+  readonly dizimos: number; readonly ofertaCulto: number; readonly ofertaVoluntaria: number; readonly nDizimos: number; readonly nCulto: number; readonly nVoluntaria: number;
+  readonly nRepasses: number; readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number; readonly provisorio: boolean;
+}
+export interface ConselhoDoRelatorio {
+  readonly estado: string; readonly fechadoEm: string | null; readonly prestacaoEm: string | null; readonly votos?: readonly string[]; readonly notas?: number; readonly travadas?: number;
+}
+/** o relatório de uma congregação num mês (os dias em "AAAA-MM-DD"; o dinheiro em centavos; dinheiro null = o relatório ainda não fechou) */
+export interface RelatorioDoSistema {
+  readonly hoje: string; readonly mes: string; readonly nivel: NivelDoRelatorio; readonly lista: boolean;
+  readonly congregacao: { readonly id: number; readonly nome: string; readonly area: string | null };
+  readonly repasses: readonly RepasseDoRelatorio[];
+  readonly fechou: { readonly dia: string | null; readonly numero: number; readonly recibo: string | null } | null;
+  readonly dinheiro: DinheiroDoRelatorio | null;
+  readonly folhas: { readonly primeira: number; readonly ultima: number; readonly posterior: number } | null;
+  readonly conselho: ConselhoDoRelatorio;
+  readonly vaiCom: string | null;
+  readonly reabrir: { readonly podePedir: boolean; readonly pedido: boolean } | null;
+}
+export interface ItemDoRelatorio {
+  readonly id: number; readonly nome: string; readonly area: string | null; readonly arrecadado: number | null; readonly liquido: number | null; readonly parteGeral: number | null;
+  readonly fechouEm: string | null; readonly vaiCom: string | null;
+}
+/** a lista das congregações num mês (a área, a Geral e o Conselho Fiscal) */
+export interface ListaDoRelatorio {
+  readonly hoje: string; readonly mes: string; readonly nivel: NivelDoRelatorio; readonly itens: readonly ItemDoRelatorio[];
+  readonly numeros: { readonly fechados: number; readonly total: number; readonly ultimoAceito: string | null; readonly vaiCom: readonly { readonly nome: string; readonly area?: string | null }[] };
+  readonly conselho: ConselhoDoRelatorio;
+}

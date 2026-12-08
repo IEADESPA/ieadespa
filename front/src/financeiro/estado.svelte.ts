@@ -96,7 +96,7 @@ export type Rota =
   | { readonly tela: "situacao-tesouro"; /** o livro de um dos 3 centros da Geral (sem: o painel; a congregação e a área, os 60% delas) */ readonly centro?: number }
   | { readonly tela: "relatorio-mes" }
   | { readonly tela: "visao-geral" }
-  | { readonly tela: "fechamento" }
+  | { readonly tela: "fechamento"; /** "reabrir": abre direto em reabrir o último mês fechado (o Relatório do mês do Conselho Fiscal leva para lá) */ readonly vista?: "reabrir" }
   | { readonly tela: "obra"; readonly item: ChaveMenu };
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
@@ -121,7 +121,7 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "situacao-tesouro") return typeof o.centro === "number" && Number.isInteger(o.centro) && o.centro > 0 ? { tela: "situacao-tesouro", centro: o.centro } : { tela: "situacao-tesouro" };
   if (o.tela === "relatorio-mes") return { tela: "relatorio-mes" };
   if (o.tela === "visao-geral") return { tela: "visao-geral" };
-  if (o.tela === "fechamento") return { tela: "fechamento" };
+  if (o.tela === "fechamento") return o.vista === "reabrir" ? { tela: "fechamento", vista: "reabrir" } : { tela: "fechamento" };
   if (o.tela === "obra" && typeof o.item === "string" && ITENS.has(o.item) && !CONSTRUIDAS.has(o.item as ChaveMenu)) return { tela: "obra", item: o.item as ChaveMenu };
   return null;
 }

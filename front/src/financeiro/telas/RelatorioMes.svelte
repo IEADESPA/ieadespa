@@ -5,7 +5,8 @@
      - A congregação vê a sua (o cadeado); a área e a Geral trocam (o seletor); o Conselho Fiscal confere. A folha é a do último mês fechado: ela
        só existe depois que a Tesouraria Geral aceita o último repasse do mês.
      - No celular, uma folha por vez ("Folha 1", "Folha 2", "Folha 3 (contas)") e o botão grande de imprimir.
-     As abas "Relatório do sistema" e "Parâmetros da congregação" ainda vão ser construídas. O servidor monta o mural; os textos estão em ../mural.ts. -->
+     A aba "Relatório do sistema" (a primeira, a que abre; parte 11b, issue #135, rodada 37) está em RelatorioSistema.svelte; a barra de abas entra
+     embaixo do título dela. A aba "Parâmetros da congregação" ainda vai ser construída. O servidor monta o mural; os textos estão em ../mural.ts. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { avisarFalha } from "../../comum/api";
@@ -15,6 +16,7 @@
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
   import FolhaMural from "../partes/FolhaMural.svelte";
+  import RelatorioSistema from "./RelatorioSistema.svelte";
   import { barra, nivelDaSessao } from "../estado.svelte";
   import { imprimirMural } from "../impressaoMural";
   import { ABAS_DO_RELATORIO, abasDasFolhas, botaoDeImprimir, LEGENDA, lerMural, notasDoMural, subDoCartao, subDoTituloMural, temLegenda, vazioDoMural, type AbaDoRelatorio } from "../mural";
@@ -31,7 +33,7 @@
   let carregando = $state(true);
   let falha = $state("");
   let aviso = $state("");
-  let aba = $state<AbaDoRelatorio>("mural");
+  let aba = $state<AbaDoRelatorio>("sistema");
   let escolhida = $state<number | null>(null);
   let folhaCel = $state(0);
   let seletorAberto = $state(false);
@@ -61,7 +63,13 @@
     dados = r.dados;
     folhaCel = 0;
   }
-  $effect(() => { untrack(() => void carregar()); });
+  // o mural só é pedido quando a aba dele abre (a tela abre no relatório do sistema)
+  let muralPedido = false;
+  $effect(() => {
+    if (aba !== "mural" || muralPedido) return;
+    muralPedido = true;
+    untrack(() => void carregar());
+  });
   // no celular, o título da barra do alto é o da aba
   $effect(() => {
     barra.tituloCelular = aba === "mural" ? "Folha do mural" : null;
@@ -112,26 +120,36 @@
   {/each}
 {/snippet}
 
+{#snippet abasBarra()}
+  <nav class="abas" aria-label="Partes do relatório do mês">
+    {#each ABAS_DO_RELATORIO as a (a.chave)}
+      <button type="button" class:ativa={a.chave === aba} aria-current={a.chave === aba ? "page" : undefined} onclick={() => (aba = a.chave)}>{a.rotulo}</button>
+    {/each}
+  </nav>
+{/snippet}
+
+{#snippet abasCel()}
+  <nav class="abas-cel" aria-label="Partes do relatório do mês">
+    {#each ABAS_DO_RELATORIO as a (a.chave)}
+      <button type="button" class:ativa={a.chave === aba} aria-current={a.chave === aba ? "page" : undefined} onclick={() => (aba = a.chave)}>{a.curto}</button>
+    {/each}
+  </nav>
+{/snippet}
+
 <div class="relatorio" class:cel={celular}>
+  {#if aba === "sistema"}
+    {#if celular}{@render abasCel()}{/if}
+    <RelatorioSistema {celular} abas={abasBarra} />
+  {:else}
   {#if !celular}
     <header class="cab-pag">
       <div class="textos"><h1>Relatório do mês</h1><p>{dados ? subDoTituloMural({ mes: dados.mes && mural ? dados.mes : null, congregacao: nomeDaCongregacao }) : ""}</p></div>
       <div class="acoes">{#if dados}{@render seletor()}{/if}{#if aba === "mural"}{@render botaoImprimir(false)}{/if}</div>
     </header>
-    <nav class="abas" aria-label="Partes do relatório do mês">
-      {#each ABAS_DO_RELATORIO as a (a.chave)}
-        <button type="button" class:ativa={a.chave === aba} aria-current={a.chave === aba ? "page" : undefined} onclick={() => (aba = a.chave)}>{a.rotulo}</button>
-      {/each}
-    </nav>
+    {@render abasBarra()}
   {:else}
     {#if dados && nivel !== "local"}{@render seletor()}{/if}
-    {#if !seletorAberto}
-      <nav class="abas-cel" aria-label="Partes do relatório do mês">
-        {#each ABAS_DO_RELATORIO as a (a.chave)}
-          <button type="button" class:ativa={a.chave === aba} aria-current={a.chave === aba ? "page" : undefined} onclick={() => (aba = a.chave)}>{a.curto}</button>
-        {/each}
-      </nav>
-    {/if}
+    {#if !seletorAberto}{@render abasCel()}{/if}
   {/if}
 
   {#if celular && seletorAberto}<!-- o seletor cobre a tela -->
@@ -165,6 +183,7 @@
         </section>
       </div>
     {/if}
+  {/if}
   {/if}
 </div>
 

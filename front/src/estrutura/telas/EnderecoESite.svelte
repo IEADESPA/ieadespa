@@ -161,7 +161,7 @@
   </div>
   {#if f.podeMudarLink && mudandoLink}
     <CampoCaixa rotulo="Link do Google Maps" para="en-link" icone="mapa" obrig dica="Abra a igreja no Google Maps e cole o endereço da barra do navegador (o que tem @ e os números).">
-      <input id="en-link" type="url" inputmode="url" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://www.google.com/maps/…" value={link} oninput={(e) => (link = e.currentTarget.value)} />
+      <input id="en-link" type="url" inputmode="url" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Cole aqui o link do Google Maps" value={link} oninput={(e) => (link = e.currentTarget.value)} />
     </CampoCaixa>
   {/if}
 {/snippet}

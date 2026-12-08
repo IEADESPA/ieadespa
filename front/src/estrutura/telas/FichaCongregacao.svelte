@@ -1,7 +1,9 @@
 <!-- A FICHA DA CONGREGAÇÃO (rodada 32, r32-ficha, aprovada sem mudança): o número de abertura, a área, quando abriu e quando conferiu os dados; as
      abas (Resumo, Diretoria, Cultos e pontos de culto, Endereço e site, Histórico); no Resumo, a diretoria do ano com o
      vago, os cultos, os pontos de culto, o endereço e o contato, e as pessoas. No celular: a diretoria e a lista curta (cultos, pontos, pessoas).
-     A congregação vem da rota; sem ela, a da pessoa (local) ou a primeira do alcance (a Geral escolhe no seletor). -->
+     A congregação vem da rota; sem ela, a da pessoa (local) ou a primeira do alcance (a Geral escolhe no seletor).
+     F10b (r32-ficha e r35-mudar): a Geral tem os dois botões só dela, "Mudar de área" e "Fechar ou juntar"; a congregação que recebeu os membros de outra
+     que fechou vê o aviso "chegaram de …" no resumo, com "Ver quem chegou" (r35MuLocal). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -12,6 +14,8 @@
   import Chip from "../../comum/Chip.svelte";
   import CartaoDiretoria from "../partes/CartaoDiretoria.svelte";
   import TrocaDaArea from "../partes/TrocaDaArea.svelte";
+  import AvisoChegaram from "../partes/AvisoChegaram.svelte";
+  import Botao from "../../comum/Botao.svelte";
   import Mais from "../partes/Mais.svelte";
   import EnderecoESite from "./EnderecoESite.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
@@ -113,6 +117,11 @@
               </select>
             </label>
           {/if}
+          <!-- r32-ficha: os dois botões que só a Geral tem (F10b); na aba do endereço, o "Ver no site" (r37) -->
+          {#if geral && aba !== "endereco"}
+            <Botao tipo="linha" icone="transferir" onclick={() => ir({ tela: "mudar", congregacaoId: c.id })}>Mudar de área</Botao>
+            <Botao tipo="linha" icone="saida" onclick={() => ir({ tela: "juntar", congregacaoId: c.id })}>Fechar ou juntar</Botao>
+          {/if}
           <!-- "Ver no site": a congregação e a área sempre; a Geral, na aba do endereço (r37; nas outras, as ações dela, da r32) -->
           {#if c.site && (!geral || aba === "endereco")}<a class="botao-linha" href={"https://" + c.site} target="_blank" rel="noopener noreferrer"><Icone nome="globo" tam={17} traco={2} />Ver no site</a>{/if}
         {/snippet}
@@ -127,6 +136,7 @@
     {#if aba === "resumo"}
       <!-- r36AreaLocal: a troca do pastor de área marcada (só quando há) -->
       <TrocaDaArea congregacaoId={c.id} titulo={`${c.nome}${c.numero ? ` (nº ${c.numero})` : ""}`} {celular} />
+      <AvisoChegaram congregacaoId={c.id} />
       {#if celular}
         <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} />
         <Cartao pad="justo">
@@ -136,6 +146,15 @@
             <li class="so-ler"><span><strong>As pessoas</strong><small>{n(ficha.pessoas.membros)} membros · {n(ficha.pessoas.congregados)} congregados</small></span></li>
           </ul>
         </Cartao>
+        {#if geral}
+          <!-- PARA CONFERIR (o desenho do celular não mostra): os dois botões da Geral no fim do resumo -->
+          <Cartao pad="justo">
+            <ul class="lista-cel">
+              <li><button type="button" onclick={() => ir({ tela: "mudar", congregacaoId: c.id })}><span><strong>Mudar de área</strong><small>o passado fica com a área antiga</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
+              <li><button type="button" onclick={() => ir({ tela: "juntar", congregacaoId: c.id })}><span><strong>Fechar ou juntar</strong><small>os membros passam para outra congregação</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
+            </ul>
+          </Cartao>
+        {/if}
       {:else}
         <div class="grade">
           <div class="col">

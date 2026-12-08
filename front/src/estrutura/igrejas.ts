@@ -75,6 +75,8 @@ export interface PessoaDaBusca extends PessoaAchada { readonly sub?: string; rea
 export interface AvisosDaArea {
   readonly hoje: string;
   readonly novas: readonly { readonly id: number; readonly nome: string; readonly numero: number | null; readonly abertaEm: string; readonly semDirigente: boolean }[];
+  /** a que chega numa mudança de área marcada (r35MuArea, F10b) */
+  readonly chegando?: readonly Chegando[];
 }
 
 /** "1 congregação" / "12 congregações" */
@@ -149,4 +151,77 @@ export function comArtigo(nome: string): string {
   const curto = nomeCurto(nome);
   const primeiro = curto.split(" ").pop() ?? "";
   return `${/^(Pr|Ev|Pb|Dc)\./.test(curto) || !/a$/i.test(primeiro) ? "o" : "a"} ${curto}`;
+}
+
+// ---------- mudar de área, fechar ou juntar (r35-mudar, F10b) ----------
+export interface LugarCurto { readonly id: number; readonly nome: string }
+export interface CongregacaoDaMudanca extends LugarCurto { readonly numero: number | null; readonly area: LugarCurto | null }
+export interface MudancaMarcada {
+  readonly mudancaId: number;
+  readonly tipo: "AREA" | "FECHAR";
+  readonly em: string;
+  readonly motivo: string | null;
+  readonly area: LugarCurto | null;
+  readonly recebe: (LugarCurto & { readonly numero: number | null }) | null;
+}
+export interface FormMudar {
+  readonly hoje: string;
+  readonly congregacao: CongregacaoDaMudanca;
+  readonly areas: readonly (LugarCurto & { readonly numero: number | null })[];
+  readonly marcada: MudancaMarcada | null;
+}
+export interface FormJuntar {
+  readonly hoje: string;
+  readonly congregacao: CongregacaoDaMudanca;
+  readonly fatos: { readonly membros: number; readonly congregados: number; readonly pessoas: number; readonly pontos: readonly LugarCurto[];
+    readonly cargos: number; readonly semDirigente: boolean };
+  readonly recebem: readonly (CongregacaoDaMudanca & { readonly fecha: string | null })[];
+  readonly numeracao: readonly (LugarCurto & { readonly de: number; readonly para: number })[];
+  readonly totalDepois: number;
+  readonly marcada: MudancaMarcada | null;
+  readonly vaiReceber: { readonly nome: string; readonly em: string } | null;
+}
+export interface MudancaFeita {
+  readonly mudancaId: number;
+  readonly aplicada: boolean;
+  readonly congregacao: string;
+  readonly area?: string;
+  readonly desde?: string;
+  readonly recebe?: string;
+  readonly em?: string;
+  readonly pessoas?: number;
+  readonly membros?: number;
+}
+/** a congregação que chega à área numa mudança marcada (r35MuArea) */
+export interface Chegando extends LugarCurto { readonly numero: number | null; readonly em: string; readonly de: string | null; readonly dirigente: string | null }
+/** os que chegaram de uma congregação que fechou (r35MuLocal), nos 30 dias depois do fechamento */
+export interface Chegada {
+  readonly hoje: string;
+  readonly chegada: {
+    readonly mudancaId: number;
+    readonly em: string;
+    readonly de: LugarCurto & { readonly numero: number | null };
+    readonly recebe: string;
+    readonly membros: number;
+    readonly pontos: number;
+    readonly pessoas: readonly { readonly membroId: number; readonly nome: string; readonly desde: string | null; readonly congregado: boolean }[];
+  } | null;
+}
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** "março" (o mês de uma data) */
+export const mesDe = (iso: string): string => MESES[Number(iso.slice(5, 7)) - 1] ?? "";
+/** o dia de antes ou de depois: "2027-03-01" e -1 → "2027-02-28" */
+export function somaDias(iso: string, n: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+/** "Monte Sião (nº 12)" */
+export const comNumero = (nome: string, numero: number | null): string => (numero !== null ? `${nome} (nº ${numero})` : nome);
+/** "64 membros", "1 membro", "62 membros e 2 congregados" (os que chegaram, r35MuLocal) */
+export function chegaramQuantos(membros: number, congregados: number): string {
+  const m = membros === 1 ? "1 membro" : `${membros} membros`;
+  const c = congregados === 1 ? "1 congregado" : `${congregados} congregados`;
+  if (!congregados) return m;
+  return membros ? `${m} e ${c}` : c;
 }

@@ -39,7 +39,12 @@ export type Rota =
   /** só por dentro (a Geral, de "Áreas e números"): a congregação nova (r35Nova), a área nova (r36AreaNova) e trocar o pastor de uma área (r36Trocar) */
   | { readonly tela: "nova" }
   | { readonly tela: "areaNova" }
-  | { readonly tela: "trocarPastor"; readonly areaId: number };
+  | { readonly tela: "trocarPastor"; readonly areaId: number }
+  /** só por dentro (a Geral, da ficha da congregação): mudar de área (r35Mudar) e fechar ou juntar (r35Juntar, com a numeração nova, r35Numeros) */
+  | { readonly tela: "mudar"; readonly congregacaoId: number }
+  | { readonly tela: "juntar"; readonly congregacaoId: number }
+  /** só por dentro (a ficha da congregação que recebeu os membros de outra que fechou): os que chegaram (r35MuLocal) */
+  | { readonly tela: "chegaram"; readonly congregacaoId: number };
 
 export type AbaFicha = "resumo" | "diretoria" | "cultos" | "endereco" | "historico";
 const ABAS: readonly AbaFicha[] = ["resumo", "diretoria", "cultos", "endereco", "historico"];
@@ -63,7 +68,8 @@ export function lerRota(x: unknown): Rota | null {
 export function itemDoMenu(r: Rota): ChaveMenu {
   if (r.tela === "domingosLocal" || r.tela === "pedirMudanca" || r.tela === "acrescentar" || r.tela === "ponto") return "cultos";
   if (r.tela === "agendaDomingos" || r.tela === "ceias" || r.tela === "pedidosAgenda") return "agenda";
-  if (r.tela === "nova" || r.tela === "areaNova" || r.tela === "trocarPastor") return "areas";
+  if (r.tela === "nova" || r.tela === "areaNova" || r.tela === "trocarPastor" || r.tela === "mudar" || r.tela === "juntar") return "areas";
+  if (r.tela === "chegaram") return "ficha";
   return r.tela === "area" ? "ficha" : r.tela === "preencher" ? "diretoria" : r.tela === "termo" ? r.de : r.tela === "balcao" ? "termos" : r.tela;
 }
 

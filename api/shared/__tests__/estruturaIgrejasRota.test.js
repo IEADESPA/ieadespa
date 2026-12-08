@@ -14,8 +14,20 @@ jest.mock("../estruturaIgrejasDb", () => ({
   avisosDaArea: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { novas: [] } : { erro: { status: 404, body: { sucesso: false, mensagem: "Não encontrado." } } }))
 }));
 
+const NAO_AREA = { erro: { status: 404, body: { sucesso: false, mensagem: "Não encontrado." } } };
+jest.mock("../estruturaAreasDb", () => ({
+  buscarPastor: jest.fn(async () => ({ pessoas: [] })),
+  formAreaNova: jest.fn(async () => ({ proximoNumero: 13, congregacoes: [] })),
+  criarArea: jest.fn(async () => ({ status: 201, body: { sucesso: true, areaId: 13 } })),
+  formTroca: jest.fn(async (pool, id) => (String(id) === "5" ? { area: { id: 5 }, pastor: null, marcada: null } : { erro: { status: 404, body: { sucesso: false, mensagem: "Não encontrado." } } })),
+  trocarPastor: jest.fn(async () => ({ status: 201, body: { sucesso: true, mandatoId: 9 } })),
+  trocaDaCongregacao: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { troca: null } : { erro: { status: 404, body: { sucesso: false, mensagem: "Não encontrado." } } })),
+  moverDeArea: jest.fn()
+}));
+
 const auth = require("../auth");
 const db = require("../estruturaIgrejasDb");
+const dbAreas = require("../estruturaAreasDb");
 const handler = require("../../EstruturaIgrejas/index.js");
 
 const fator = () => ({ via: "CHAVE", em: Date.now() });
@@ -30,7 +42,7 @@ async function chamar({ metodo = "GET", acao = "", id, token, corpo, query = {} 
   await handler(context, { method: metodo, query, body: corpo, headers: token ? { "x-auth-token": token } : {} });
   return context;
 }
-const chamadas = () => Object.values(db).reduce((n, f) => n + f.mock.calls.length, 0);
+const chamadas = () => [...Object.values(db), ...Object.values(dbAreas)].reduce((n, f) => n + f.mock.calls.length, 0);
 beforeEach(() => jest.clearAllMocks());
 
 describe("quem pode", () => {
@@ -119,5 +131,58 @@ describe("o lixo não passa", () => {
     const p = await chamar({ metodo: "POST", acao: "nova", token: tok.geral(), corpo: { nome: "x" } });
     expect(p.res.status).toBe(500);
     expect(JSON.stringify(p.res.body)).not.toMatch(/PRIMARY|dbo/);
+  });
+});
+
+describe("a área nova e trocar o pastor de área (r36-area)", () => {
+  test("só a Geral: a área e o local recebem 403 sem ir ao banco", async () => {
+    for (const token of [tok.local(), tok.area()]) {
+      for (const [metodo, acao, id] of [["GET", "pastor"], ["GET", "area-nova"], ["POST", "area-nova"], ["GET", "trocar-pastor", "5"], ["POST", "trocar-pastor", "5"]]) {
+        const c = await chamar({ metodo, acao, id, token, corpo: { nome: "Área 13", senha: "x" }, query: { q: "Otá" } });
+        expect([acao, metodo, c.res.status]).toEqual([acao, metodo, 403]);
+      }
+    }
+    expect(chamadas()).toBe(0);
+  });
+  test("a Geral: a busca do pastor (?q=), o formulário, criar a área (com o endereço do link da posse) e trocar o pastor", async () => {
+    const b = await chamar({ acao: "pastor", token: tok.geral(), query: { q: "Otávio" } });
+    expect(b.res.status).toBe(200);
+    expect(dbAreas.buscarPastor.mock.calls[0][1]).toBe("Otávio");
+    expect(dbAreas.buscarPastor.mock.calls[0][2]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const f = await chamar({ acao: "area-nova", token: tok.geral() });
+    expect(f.res.status).toBe(200);
+    expect(f.res.body).toMatchObject({ sucesso: true, proximoNumero: 13 });
+    const corpo = { nome: "Área 13", pastorMembroId: 41, congregacaoIds: [40, 42], senha: "x" };
+    const n = await chamar({ metodo: "POST", acao: "area-nova", token: tok.geral(), corpo });
+    expect(n.res.status).toBe(201);
+    expect(dbAreas.criarArea.mock.calls[0][1].membroId).toBe(100);
+    expect(dbAreas.criarArea.mock.calls[0][2]).toEqual(corpo);
+    expect(dbAreas.criarArea.mock.calls[0][4]).toEqual(expect.objectContaining({ log: expect.any(Function) }));
+    const t = await chamar({ metodo: "POST", acao: "trocar-pastor", id: "5", token: tok.geral(), corpo: { membroId: 77, desde: "2027-03-01", decididoPor: "a Presidência", senha: "x" } });
+    expect(t.res.status).toBe(201);
+    expect(dbAreas.trocarPastor.mock.calls[0][2]).toBe(5);
+    expect(dbAreas.trocarPastor.mock.calls[0][3]).toEqual({ membroId: 77, desde: "2027-03-01", decididoPor: "a Presidência", senha: "x" });
+  });
+  test("o formulário da troca: a área que não existe, 404", async () => {
+    expect((await chamar({ acao: "trocar-pastor", id: "5", token: tok.geral() })).res.status).toBe(200);
+    expect((await chamar({ acao: "trocar-pastor", id: "8", token: tok.geral() })).res.status).toBe(404);
+  });
+  test("a troca marcada na ficha: a congregação no alcance, 200; a de fora e a que não existe, 404 igual", async () => {
+    expect((await chamar({ acao: "troca", id: "2", token: tok.local() })).res.status).toBe(200);
+    const a = await chamar({ acao: "troca", id: "3", token: tok.local() });
+    expect(a.res.status).toBe(404);
+    expect(a.res.body).toEqual(NAO_AREA.erro.body);
+  });
+  test("o lixo: id malformado e corpo que não é objeto, 400 sem ir ao banco", async () => {
+    for (const id of ["abc", "-1", "0", "1.5", "99999999999"]) {
+      expect((await chamar({ acao: "trocar-pastor", id, token: tok.geral() })).res.status).toBe(400);
+      expect((await chamar({ metodo: "POST", acao: "trocar-pastor", id, token: tok.geral(), corpo: { membroId: 7 } })).res.status).toBe(400);
+      expect((await chamar({ acao: "troca", id, token: tok.local() })).res.status).toBe(400);
+    }
+    for (const corpo of [undefined, null, "x", 5, []]) {
+      expect((await chamar({ metodo: "POST", acao: "area-nova", token: tok.geral(), corpo })).res.status).toBe(400);
+      expect((await chamar({ metodo: "POST", acao: "trocar-pastor", id: "5", token: tok.geral(), corpo })).res.status).toBe(400);
+    }
+    expect(chamadas()).toBe(0);
   });
 });

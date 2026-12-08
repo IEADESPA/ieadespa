@@ -438,7 +438,10 @@ async function porNoCargo(pool, visao, pedido, hoje, opcoes = {}) {
     const antes = escopoTipo === "GLOBAL" ? null : await nivelDoCargo.todosOsCargos(naTransacao, sql, pessoa.MembroId, hoje);
     const ordemAntes = antes ? Math.max(-1, ...antes.map(nivelDoCargo.ordemParaNivelDeCima)) : null;
     const chega = !!antes && nivelDoCargo.ordemDoCargo(escopoTipo) > ordemAntes;
-    for (const v of abertos) {
+    // fecha como vencido só o mandato cujo fim já passou: o que ainda corre até a véspera do novo (o fim marcado, a troca do pastor com data) segue
+    // valendo até lá; fechado agora, a pessoa sairia da diretoria e perderia o acesso antes da hora (F10, r36-area)
+    const vencidos = abertos.filter((x) => iso(x.Fim) < hoje);
+    for (const v of vencidos) {
       await new sql.Request(t).input("id", sql.Int, v.MandatoId).input("por", sql.Int, visao.membroId || null)
         .query(`UPDATE EstruturaMandatos SET EncerradoEm = DATEADD(DAY, 1, Fim), Motivo = N'VENCIDO', EncerradoPor = @por WHERE MandatoId = @id AND EncerradoEm IS NULL`);
     }
@@ -448,7 +451,7 @@ async function porNoCargo(pool, visao, pedido, hoje, opcoes = {}) {
     const sessoesEncerradas = chega ? await cargoRecebido.zerarAcessoDeAntes(naTransacao, pessoa.MembroId) : null;
     await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: novo.MandatoId, acao: "INSERT", usuarioId: visao.membroId || null,
       dadosDepois: { cargoId: prep.cargo.cargoId, posicao: pedido.posicao, escopoTipo, escopoId, membroId: pessoa.MembroId, inicio: pedido.inicio, fim: pedido.fim,
-        vencidosFechados: abertos.map((v) => v.MandatoId), termoId, acessoDeAntesZerado: chega } });
+        vencidosFechados: vencidos.map((v) => v.MandatoId), termoId, acessoDeAntesZerado: chega } });
     await t.commit();
     fechou = true;
     const body = { sucesso: true, mandatoId: novo.MandatoId, termoId, rotulo: regras.rotuloDoCargo(prep.cargo, pedido.posicao), lugar: prep.lugar.nome,

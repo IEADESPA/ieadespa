@@ -123,3 +123,58 @@ describe("mudar de área (r35Mudar) e fechar ou juntar (r35Juntar)", () => {
     expect(R.nomeDoPassado({ nome: "Vila Nova", numero: 7, fechadaEm: null })).toBe("Vila Nova");
   });
 });
+
+describe("a área nova (r36AreaNova) e trocar o pastor de área (r36Trocar)", () => {
+  const hoje = "2027-02-15";
+  test("área nova: o nome, o pastor e ao menos uma congregação (sem repetir); o número vem sozinho", () => {
+    expect(R.validarAreaNova({ nome: "  Área   13 ", pastorMembroId: 41, congregacaoIds: [40, 42, 44, 42] }))
+      .toEqual({ ok: true, dados: { nome: "Área 13", pastorMembroId: 41, congregacaoIds: [40, 42, 44] } });
+    expect(R.validarAreaNova({ nome: "Á", pastorMembroId: 41, congregacaoIds: [40] }).mensagem).toMatch(/nome/i);
+    expect(R.validarAreaNova({ nome: "Área 13\u0007", pastorMembroId: 41, congregacaoIds: [40] }).mensagem).toMatch(/nome/i);
+    expect(R.validarAreaNova({ nome: "Área 13", pastorMembroId: null, congregacaoIds: [40] }).mensagem).toMatch(/pastor/i);
+    expect(R.validarAreaNova({ nome: "Área 13", pastorMembroId: 41, congregacaoIds: [] }).mensagem).toMatch(/congrega/i);
+    expect(R.validarAreaNova({ nome: "Área 13", pastorMembroId: 41, congregacaoIds: "40" }).mensagem).toMatch(/congrega/i);
+    expect(R.validarAreaNova({ nome: "Área 13", pastorMembroId: 41, congregacaoIds: [40, "x"] }).mensagem).toMatch(/congrega/i);
+    expect(R.validarAreaNova({ nome: "Área 13", pastorMembroId: 41, congregacaoIds: Array.from({ length: 201 }, (_, i) => i + 1) }).mensagem).toMatch(/congrega/i);
+    expect(R.validarAreaNova({ nome: "Área 13", pastorMembroId: 2 ** 40, congregacaoIds: [40] }).mensagem).toMatch(/pastor/i);
+  });
+  test("trocar: o pastor novo, a data (de hoje até um ano) e quem decidiu (até 100 letras)", () => {
+    expect(R.validarTroca({ membroId: 77, desde: "2027-03-01", decididoPor: " a  Presidência " }, hoje))
+      .toEqual({ ok: true, dados: { membroId: 77, desde: "2027-03-01", decididoPor: "a Presidência" } });
+    expect(R.validarTroca({ membroId: 77, desde: "2027-02-15", decididoPor: "a Presidência" }, hoje).ok).toBe(true);
+    expect(R.validarTroca({ membroId: null, desde: "2027-03-01", decididoPor: "a Presidência" }, hoje).mensagem).toMatch(/pastor novo/i);
+    expect(R.validarTroca({ membroId: 77, desde: "2027-02-14", decididoPor: "a Presidência" }, hoje).mensagem).toMatch(/passado/i);
+    expect(R.validarTroca({ membroId: 77, desde: "2028-02-16", decididoPor: "a Presidência" }, hoje).mensagem).toMatch(/ano/i);
+    expect(R.validarTroca({ membroId: 77, desde: "2027-03-01", decididoPor: "" }, hoje).mensagem).toMatch(/decidiu/i);
+    expect(R.validarTroca({ membroId: 77, desde: "2027-03-01", decididoPor: "x".repeat(101) }, hoje).mensagem).toMatch(/decidiu/i);
+  });
+  test("o plano da troca: o mandato que corre encurta até a véspera; o que ainda não começou é cancelado; o que acaba antes fica", () => {
+    const abertos = [
+      { mandatoId: 1, membroId: 10, inicio: "2027-01-01", fim: "2027-12-31" },   // o de hoje: vai até 28/02
+      { mandatoId: 2, membroId: 11, inicio: "2027-03-01", fim: "2027-12-31" },   // marcado para o mesmo dia: cancelado
+      { mandatoId: 3, membroId: 12, inicio: "2026-01-01", fim: "2026-12-31" }    // já acabou antes: não muda
+    ];
+    expect(R.planoDaTroca(abertos, "2027-03-01")).toEqual([
+      { mandatoId: 1, membroId: 10, acao: "ENCURTAR", fim: "2027-02-28" },
+      { mandatoId: 2, membroId: 11, acao: "CANCELAR", encerradoEm: "2027-03-01" }
+    ]);
+    expect(R.planoDaTroca([{ mandatoId: 4, membroId: 10, inicio: "2027-01-01", fim: "2027-12-31" }], "2027-01-01"))
+      .toEqual([{ mandatoId: 4, membroId: 10, acao: "CANCELAR", encerradoEm: "2027-01-01" }]);
+    expect(R.planoDaTroca([], "2027-03-01")).toEqual([]);
+  });
+  test("a troca marcada (r36AreaLocal): o pastor de hoje até a véspera e o que vem a partir do dia; sem troca, nada", () => {
+    const pastores = [
+      { membroId: 10, nome: "Pr. Natan Barros", inicio: "2027-01-01", fim: "2027-02-28" },
+      { membroId: 11, nome: "Pr. Elton Freitas", inicio: "2027-03-01", fim: "2027-12-31" }
+    ];
+    expect(R.trocaMarcada(pastores, hoje)).toEqual({ pastor: { membroId: 10, nome: "Pr. Natan Barros", ate: "2027-02-28" },
+      proximo: { membroId: 11, nome: "Pr. Elton Freitas", desde: "2027-03-01" } });
+    // a área sem pastor hoje, com o pastor marcado
+    expect(R.trocaMarcada([pastores[1]], hoje)).toEqual({ pastor: null, proximo: { membroId: 11, nome: "Pr. Elton Freitas", desde: "2027-03-01" } });
+    // só o pastor de hoje, até o fim do ano: não há troca
+    expect(R.trocaMarcada([{ membroId: 10, nome: "Pr. Natan Barros", inicio: "2027-01-01", fim: "2027-12-31" }], hoje)).toBeNull();
+    // o mandato do ano que vem (a virada) não é troca
+    expect(R.trocaMarcada([{ membroId: 10, nome: "Pr. Natan Barros", inicio: "2027-01-01", fim: "2027-12-31" },
+      { membroId: 10, nome: "Pr. Natan Barros", inicio: "2028-01-01", fim: "2028-12-31" }], hoje)).toBeNull();
+  });
+});

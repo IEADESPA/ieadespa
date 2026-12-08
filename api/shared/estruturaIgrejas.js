@@ -114,4 +114,45 @@ function nomeDoPassado({ nome, numero, fechadaEm }) {
   return `${nome} (${Number.isInteger(numero) ? `nº ${numero}, ` : ""}fechada em ${dataBr(fechadaEm)})`;
 }
 
-module.exports = { proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };
+/** a área nova (r36AreaNova): o nome, o pastor de área e as congregações que passam para ela (ao menos uma); o número vem sozinho (o próximo) */
+function validarAreaNova(corpo) {
+  const nome = texto(corpo.nome);
+  if (nome.length < 2 || nome.length > 150 || CONTROLE.test(String(corpo.nome || ""))) return recusa("Escreva o nome da área (até 150 letras).");
+  const pastorMembroId = inteiro(corpo.pastorMembroId);
+  if (!pastorMembroId) return recusa("Escolha o pastor de área.");
+  const ids = corpo.congregacaoIds;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every((x) => inteiro(x))) return recusa("Marque as congregações que passam para a área nova.");
+  return { ok: true, dados: { nome, pastorMembroId, congregacaoIds: [...new Set(ids)] } };
+}
+
+/** trocar o pastor de área (r36Trocar): o pastor novo, a partir de quando (de hoje até um ano) e quem decidiu (fica na trilha) */
+function validarTroca(corpo, hoje) {
+  const membroId = inteiro(corpo.membroId);
+  if (!membroId) return recusa("Escolha o pastor novo.");
+  const erro = dataDaMudanca(corpo.desde, hoje, "em que o pastor novo começa");
+  if (erro) return recusa(erro);
+  const decididoPor = texto(corpo.decididoPor);
+  if (!decididoPor || decididoPor.length > 100 || CONTROLE.test(String(corpo.decididoPor || ""))) return recusa("Escreva quem decidiu a troca (até 100 letras).");
+  return { ok: true, dados: { membroId, desde: corpo.desde, decididoPor } };
+}
+
+/** o que a troca faz com os mandatos de pastor da área que estão abertos: o que corre no dia acaba na véspera (o fim marcado; ele segue até lá, com o
+ *  acesso); o que começaria no dia ou depois é cancelado (encerrado no próprio início, com o motivo TROCA); o que acaba antes do dia não muda */
+function planoDaTroca(abertos, desde) {
+  return (abertos || []).filter((m) => m.fim >= desde).map((m) => (m.inicio < desde
+    ? { mandatoId: m.mandatoId, membroId: m.membroId, acao: "ENCURTAR", fim: somaDias(desde, -1) }
+    : { mandatoId: m.mandatoId, membroId: m.membroId, acao: "CANCELAR", encerradoEm: m.inicio }));
+}
+
+/** a troca marcada (r36AreaLocal), dos mandatos de pastor da área que não foram encerrados: o pastor de hoje (até quando) e o próximo, outra pessoa,
+ *  a partir do dia. O mandato do ano que vem da mesma pessoa (a virada) não é troca. Sem troca, null. */
+function trocaMarcada(pastores, hoje) {
+  const lista = (pastores || []).filter((m) => m.fim >= hoje).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const atual = lista.find((m) => m.inicio <= hoje) || null;
+  const proximo = lista.find((m) => m.inicio > hoje && (!atual || m.membroId !== atual.membroId)) || null;
+  if (!proximo) return null;
+  return { pastor: atual ? { membroId: atual.membroId, nome: atual.nome, ate: atual.fim } : null,
+    proximo: { membroId: proximo.membroId, nome: proximo.nome, desde: proximo.inicio } };
+}
+
+module.exports = { validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };

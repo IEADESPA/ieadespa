@@ -390,7 +390,8 @@ case "$1" in
     # FASE 10, a Estrutura, F10 (08/12/2026, ramo v10-estrutura-f8): a partir da "cenario-411", a 412 duas vezes (as áreas e os números: o número da área,
     # a área de cada época em VinculoCongregacaoArea, o número de cada época, as mudanças marcadas, o motivo FECHAMENTO; prova a idempotência) e a 430 da F5
     # depois (a ordem da produção: os números das migrações); e as do login novo (300 a 302 e 500 a 505, idempotentes: a congregação nova se cadastra com
-    # a senha de quem cadastra, e a cenario-411 não as tinha); salva "cenario-412" (e2e-412, as áreas, os números e a congregação nova).
+    # a senha de quem cadastra, e a cenario-411 não as tinha); salva "cenario-412" (e2e-412-estrutura-igrejas: as áreas, os números e a congregação nova;
+    # e2e-412-estrutura-areas: a área nova e trocar o pastor, com o índice do mandato aberto que passa a contar o início).
     cd "$AQUI"
     base restaurar cenario-411
     for n in 300 301 302; do migrar $n 1; done

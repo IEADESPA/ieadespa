@@ -291,4 +291,4 @@ async function avisosDaArea(pool, visao, areaIdRota, hoje) {
   };
 }
 
-module.exports = { areasDaGeral, formNova, criarCongregacao, formPonto, buscarResponsavel, salvarPonto, avisosDaArea, nomeComparavel };
+module.exports = { areasDaGeral, formNova, criarCongregacao, formPonto, buscarResponsavel, salvarPonto, avisosDaArea, nomeComparavel, congregacaoNoAlcance };

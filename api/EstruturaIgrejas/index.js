@@ -10,18 +10,28 @@
 // POST /api/estrutura-igrejas/ponto/{id}         -> o ponto de culto novo ou o que se muda { pontoId?, bairroId, dia, hora, responsavelMembroId, endereco? }
 // Quem alcança a área inteira:
 // GET  /api/estrutura-igrejas/area/{id}          -> o aviso da congregação nova na área (aberta nos últimos 30 dias)
+// A área nova e trocar o pastor de área (r36-area, 08/12/2026), só a Geral:
+// GET  /api/estrutura-igrejas/pastor?q=          -> quem pode ser pastor de área, pelo nome (com o cadeado de quem ainda não tem os 90 dias de membro)
+// GET  /api/estrutura-igrejas/area-nova          -> o formulário: o próximo número, o nome sugerido e as congregações (com a área de hoje)
+// POST /api/estrutura-igrejas/area-nova          -> cria { nome, pastorMembroId, congregacaoIds[], senha }; o pastor recebe o termo de posse
+// GET  /api/estrutura-igrejas/trocar-pastor/{id} -> a área, o pastor de hoje e a troca já marcada
+// POST /api/estrutura-igrejas/trocar-pastor/{id} -> troca { membroId, desde, decididoPor, senha }: o de hoje acaba na véspera, as sessões dele caem
+// A congregação (e quem a alcança):
+// GET  /api/estrutura-igrejas/troca/{id}         -> a troca do pastor de área marcada (r36AreaLocal), ou nada
 // ESCOPO: a permissão "estrutura" (a VISÃO dela). A congregação ou a área de fora e a que não existe recebem a MESMA resposta (404). Id malformado ou
 // corpo que não é objeto: 400, sem ir ao banco. As regras e o banco em shared/estruturaIgrejas.js e shared/estruturaIgrejasDb.js.
 const auth = require("../shared/auth");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { getPool } = require("../shared/db");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
+const links = require("../shared/linkCriarSenha");
 const db = require("../shared/estruturaIgrejasDb");
+const dbAreas = require("../shared/estruturaAreasDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
-const ROTAS = { GET: ["areas", "nova", "ponto", "responsavel", "area"], POST: ["nova", "ponto"] };
-const SO_GERAL = new Set(["GET areas", "GET nova", "POST nova"]);
-const COM_ID = new Set(["ponto", "responsavel", "area"]);
+const ROTAS = { GET: ["areas", "nova", "ponto", "responsavel", "area", "pastor", "area-nova", "trocar-pastor", "troca"], POST: ["nova", "ponto", "area-nova", "trocar-pastor"] };
+const SO_GERAL = new Set(["GET areas", "GET nova", "POST nova", "GET pastor", "GET area-nova", "POST area-nova", "GET trocar-pastor", "POST trocar-pastor"]);
+const COM_ID = new Set(["ponto", "responsavel", "area", "trocar-pastor", "troca"]);
 const objeto = (b) => !!b && typeof b === "object" && !Array.isArray(b);
 
 module.exports = async function (context, req) {
@@ -46,6 +56,8 @@ module.exports = async function (context, req) {
   try {
     const pool = await getPool();
     const hoje = hojeBrasilia();
+    // a posse do pastor (a área nova, a troca) manda o link de criar a senha para o e-mail da ficha, quando o cargo chega (shared/estruturaDb.porNoCargo)
+    const posse = () => ({ base: links.baseDoLink(req), log: context.log });
     const ATOS = {
       "GET areas": () => db.areasDaGeral(pool, hoje),
       "GET nova": () => db.formNova(pool, hoje),
@@ -53,7 +65,13 @@ module.exports = async function (context, req) {
       "GET ponto": () => db.formPonto(pool, visao, id, hoje),
       "GET responsavel": () => db.buscarResponsavel(pool, visao, id, busca),
       "POST ponto": () => db.salvarPonto(pool, visao, id, corpo, hoje),
-      "GET area": () => db.avisosDaArea(pool, visao, id, hoje)
+      "GET area": () => db.avisosDaArea(pool, visao, id, hoje),
+      "GET pastor": () => dbAreas.buscarPastor(pool, busca, hoje),
+      "GET area-nova": () => dbAreas.formAreaNova(pool, hoje),
+      "POST area-nova": () => dbAreas.criarArea(pool, visao, corpo, hoje, posse()),
+      "GET trocar-pastor": () => dbAreas.formTroca(pool, id, hoje),
+      "POST trocar-pastor": () => dbAreas.trocarPastor(pool, visao, id, corpo, hoje, posse()),
+      "GET troca": () => dbAreas.trocaDaCongregacao(pool, visao, id, hoje)
     };
     const r = await ATOS[`${metodo} ${acao}`]();
     if (r.erro) { responder(r.erro.status, r.erro.body); return; }

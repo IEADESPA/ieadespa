@@ -637,38 +637,88 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
 }
 
 // ================================================================ a lista: as fichas possivelmente repetidas (no escopo de quem vê)
-// Mesmo nome (sem acento e sem diferença de maiúscula) e mesma data de nascimento, ou marcadas por alguém como repetidas — as DUAS no escopo; menos as duplas
-// que alguém já disse "não são a mesma pessoa".
+// A aba "Parecem a mesma pessoa" da tela aprovada na rodada 37 (r37-repetidas, 08/12/2026). Entram: o mesmo nome (sem acento e sem diferença de maiúscula) e a
+// mesma data de nascimento; o nome PARECIDO (o mesmo primeiro e o mesmo último nome) com a mesma data de nascimento; e as marcadas por alguém como repetidas —
+// menos as duplas que alguém já disse "não são a mesma pessoa".
+// Quem vê o quê (o desenho aprovado): a congregação, só as duplas que estão inteiras nela; a ÁREA vê também a dupla em que uma ficha é dela e a outra de outra
+// área, para saber que existe (com "vai para a Secretaria Geral", sem juntar); a Geral, todas, primeiro as de áreas diferentes. Juntar continua exigindo as duas
+// fichas no escopo (avaliar). `total` = quantas duplas há, mesmo além do corte.
 async function listarCandidatos(pool, usuario, { limite = 200 } = {}) {
   const pedido = pool.request();
-  const condA = await condicaoSqlEscopoPessoa(pool, usuario, pedido, "m.CongregacaoId", "e.Nome", "esa");
-  if (condA === "") return [];
-  const filtro = condA ? `WHERE ${condA}` : "";
-  pedido.input("lim", sql.Int, Math.max(1, Math.min(500, limite)));
+  const cond = await condicaoSqlEscopoPessoa(pool, usuario, pedido, "m.CongregacaoId", "e.Nome", "esa");
+  if (cond === "") return { itens: [], total: 0 };
+  const geral = ehGeral(usuario);
+  const parcial = !geral && String(usuario.nivel || "").toUpperCase() === "AREA" && !!cond;
+  // a área precisa da tabela inteira (o par de fora dela); a congregação, só do escopo
+  const filtro = cond && !parcial ? `WHERE ${cond}` : "";
+  const noEscopo = cond ? `CASE WHEN ${cond} THEN 1 ELSE 0 END` : "1";
+  const ordem = geral ? "CASE WHEN a.AreaId IS NOT NULL AND a.AreaId = b.AreaId THEN 1 ELSE 0 END" : "CASE WHEN a.NoEscopo = 1 AND b.NoEscopo = 1 THEN 0 ELSE 1 END";
+  pedido.input("lim", sql.Int, Math.max(1, Math.min(500, Number.isInteger(limite) ? limite : 200)));
   const r = await pedido.query(`
     WITH base AS (
-      SELECT m.MembroId, m.Nome, m.DataNascimento, m.CongregacaoId, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome, m.CriadoEm,
-             LTRIM(RTRIM(REPLACE(REPLACE(m.Nome, N'  ', N' '), N'  ', N' '))) COLLATE Latin1_General_CI_AI AS Chave
-      FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+      SELECT m.MembroId, m.Nome, m.DataNascimento, m.CongregacaoId, c.AreaId, c.Nome AS CongregacaoNome, ar.Nome AS AreaNome, e.Nome AS ExtensaoNome, k.Chave,
+             LEFT(k.Chave, CHARINDEX(N' ', k.Chave + N' ') - 1) AS Primeiro, RIGHT(k.Chave, CHARINDEX(N' ', REVERSE(k.Chave) + N' ') - 1) AS Ultimo,
+             ${noEscopo} AS NoEscopo
+      FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN Areas ar ON ar.AreaId = c.AreaId
+      LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+      CROSS APPLY (SELECT LTRIM(RTRIM(REPLACE(REPLACE(m.Nome, N'  ', N' '), N'  ', N' '))) COLLATE Latin1_General_CI_AI AS Chave) k
       ${filtro}
     ), pares AS (
-      SELECT a.MembroId AS A, b.MembroId AS B, N'NOME_NASCIMENTO' AS Motivo FROM base a JOIN base b ON a.MembroId < b.MembroId AND a.DataNascimento = b.DataNascimento AND a.Chave = b.Chave
-      UNION
-      SELECT CASE WHEN p.MembroId < p.OutroMembroId THEN p.MembroId ELSE p.OutroMembroId END, CASE WHEN p.MembroId < p.OutroMembroId THEN p.OutroMembroId ELSE p.MembroId END, N'MARCADA'
+      SELECT a.MembroId AS A, b.MembroId AS B, CASE WHEN a.Chave = b.Chave THEN 1 ELSE 3 END AS Peso
+      FROM base a JOIN base b ON a.MembroId < b.MembroId AND a.DataNascimento = b.DataNascimento
+      WHERE (a.NoEscopo = 1 OR b.NoEscopo = 1)
+        AND (a.Chave = b.Chave OR (a.Primeiro = b.Primeiro AND a.Ultimo = b.Ultimo AND a.Primeiro <> a.Ultimo))
+      UNION ALL
+      SELECT CASE WHEN p.MembroId < p.OutroMembroId THEN p.MembroId ELSE p.OutroMembroId END, CASE WHEN p.MembroId < p.OutroMembroId THEN p.OutroMembroId ELSE p.MembroId END, 2
       FROM FichasPendencias p WHERE p.Situacao = N'ABERTA' AND p.Tipo = N'REPETIDA'
         AND p.MembroId IN (SELECT MembroId FROM base) AND p.OutroMembroId IN (SELECT MembroId FROM base)
+    ), duplas AS (
+      SELECT x.A, x.B, MIN(x.Peso) AS Peso FROM pares x
+      WHERE NOT EXISTS (SELECT 1 FROM FichasPendencias n WHERE n.Tipo = N'REPETIDA' AND n.Situacao = N'RESOLVIDA' AND n.Resolucao = N'NAO_E_A_MESMA'
+                        AND ((n.MembroId = x.A AND n.OutroMembroId = x.B) OR (n.MembroId = x.B AND n.OutroMembroId = x.A)))
+      GROUP BY x.A, x.B
     )
-    SELECT TOP (@lim) x.A, x.B, MAX(x.Motivo) AS Motivo, a.Nome AS NomeA, b.Nome AS NomeB, a.CongregacaoNome AS CongA, b.CongregacaoNome AS CongB,
-           a.ExtensaoNome AS ExtA, b.ExtensaoNome AS ExtB, CONVERT(varchar(10), a.DataNascimento, 120) AS NascA, CONVERT(varchar(10), b.DataNascimento, 120) AS NascB
-    FROM pares x JOIN base a ON a.MembroId = x.A JOIN base b ON b.MembroId = x.B
-    WHERE NOT EXISTS (SELECT 1 FROM FichasPendencias n WHERE n.Tipo = N'REPETIDA' AND n.Situacao = N'RESOLVIDA' AND n.Resolucao = N'NAO_E_A_MESMA'
-                      AND ((n.MembroId = x.A AND n.OutroMembroId = x.B) OR (n.MembroId = x.B AND n.OutroMembroId = x.A)))
-    GROUP BY x.A, x.B, a.Nome, b.Nome, a.CongregacaoNome, b.CongregacaoNome, a.ExtensaoNome, b.ExtensaoNome, a.DataNascimento, b.DataNascimento
-    ORDER BY a.Nome, x.A`);
-  return r.recordset
-    .filter((l) => noEscopoDaPessoa(usuario, l.CongA, l.ExtA) && noEscopoDaPessoa(usuario, l.CongB, l.ExtB))
-    .map((l) => ({ a: l.A, b: l.B, motivo: l.Motivo === "MARCADA" ? "marcada como repetida" : "mesmo nome e mesma data de nascimento",
-      pessoas: [{ matricula: l.A, nome: l.NomeA, congregacao: l.CongA || null, nascimento: l.NascA }, { matricula: l.B, nome: l.NomeB, congregacao: l.CongB || null, nascimento: l.NascB }] }));
+    SELECT TOP (@lim) d.A, d.B, d.Peso, COUNT(*) OVER () AS Total,
+           a.Nome AS NomeA, b.Nome AS NomeB, a.CongregacaoId AS CongIdA, b.CongregacaoId AS CongIdB, a.CongregacaoNome AS CongA, b.CongregacaoNome AS CongB,
+           a.AreaId AS AreaIdA, b.AreaId AS AreaIdB, a.AreaNome AS AreaA, b.AreaNome AS AreaB, a.ExtensaoNome AS ExtA, b.ExtensaoNome AS ExtB, a.NoEscopo AS EscA, b.NoEscopo AS EscB,
+           CONVERT(varchar(10), a.DataNascimento, 120) AS NascA, CONVERT(varchar(10), b.DataNascimento, 120) AS NascB,
+           mk.MarcadaPor, CONVERT(varchar(10), DATEADD(hour, -3, mk.AbertaEm), 120) AS MarcadaEm
+    FROM duplas d JOIN base a ON a.MembroId = d.A JOIN base b ON b.MembroId = d.B
+    OUTER APPLY (SELECT TOP 1 u.Nome AS MarcadaPor, p.AbertaEm FROM FichasPendencias p
+                 LEFT JOIN MembroReferencia u ON u.MembroId = p.AbertaPor AND u.CriadoEm <= p.AbertaEm
+                 WHERE d.Peso = 2 AND p.Situacao = N'ABERTA' AND p.Tipo = N'REPETIDA' AND p.Origem = N'MARCADA'
+                   AND ((p.MembroId = d.A AND p.OutroMembroId = d.B) OR (p.MembroId = d.B AND p.OutroMembroId = d.A)) ORDER BY p.PendenciaId) mk
+    ORDER BY ${ordem}, a.Nome, d.A, d.B`);
+  const total = r.recordset.length ? Number(r.recordset[0].Total) : 0;
+  const itens = r.recordset
+    // a dupla aparece se as duas estão no escopo (a área: ao menos uma; a outra é de outra área, porque o escopo da área são as congregações dela)
+    .map((l) => ({ l, ea: noEscopoDaPessoa(usuario, l.CongA, l.ExtA), eb: noEscopoDaPessoa(usuario, l.CongB, l.ExtB) }))
+    .filter(({ ea, eb }) => (ea && eb) || (parcial && (ea || eb)))
+    .map(({ l, ea, eb }) => {
+      const onde = R.ondeEstaDupla({ congA: l.CongIdA, congB: l.CongIdB, areaA: l.AreaIdA, areaB: l.AreaIdB });
+      const tipo = Number(l.Peso) === 1 ? "NOME_NASCIMENTO" : Number(l.Peso) === 2 ? "MARCADA" : "NOME_PARECIDO";
+      // nas duplas de áreas diferentes a congregação leva a área entre parênteses ("Monte Sião (Área 2)")
+      const cong = (c, a) => (c ? (onde === "AREAS" && a ? `${c} (${a})` : c) : null);
+      return {
+        a: l.A, b: l.B, tipo, onde, quemJunta: R.QUEM_JUNTA[onde], podeJuntar: ea && eb, marcada: tipo === "MARCADA",
+        motivo: R.motivoDaDupla({ motivo: tipo, onde, areaNome: l.AreaA, marcadaPor: l.MarcadaPor, marcadaEm: l.MarcadaEm }),
+        pessoas: [{ matricula: l.A, nome: l.NomeA, congregacao: cong(l.CongA, l.AreaA), nascimento: l.NascA },
+          { matricula: l.B, nome: l.NomeB, congregacao: cong(l.CongB, l.AreaB), nascimento: l.NascB }]
+      };
+    });
+  return { itens: R.ordenarDuplas(itens, { geral }), total: Math.max(total, itens.length) };
+}
+
+// O escopo de quem vê, para o alto da tela e para a regra embaixo da lista ("Área 2 · 12 congregações", "Congregação Vila Nova", "Secretaria Geral").
+async function descreverEscopo(pool, usuario) {
+  if (ehGeral(usuario)) return { nivel: "GERAL", area: null, congregacao: null, congregacoes: null };
+  const nomes = [...new Set(auth.concessoesDaVisao(usuario).flatMap((c) => (Array.isArray(c && c.escopoCongregacoes) ? c.escopoCongregacoes : [])))];
+  const nivel = String(usuario.nivel || "").toUpperCase() === "AREA" ? "AREA" : "LOCAL";
+  if (!nomes.length) return { nivel, area: null, congregacao: null, congregacoes: 0 };
+  const r = await pool.request().input("n", sql.NVarChar(sql.MAX), JSON.stringify(nomes)).query(`
+    SELECT c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Nome IN (SELECT value FROM OPENJSON(@n))`);
+  const areas = [...new Set(r.recordset.map((l) => l.Area).filter(Boolean))];
+  return { nivel, area: areas.length === 1 ? areas[0] : null, congregacao: r.recordset.length === 1 ? r.recordset[0].Nome : null, congregacoes: r.recordset.length };
 }
 
 // "Não são a mesma pessoa" e "marcar como repetida": uma pendência REPETIDA (aberta ou resolvida) na ficha mais nova, apontando para a outra.
@@ -736,20 +786,54 @@ async function pendenciasDaFicha(pool, usuario, membroId) {
 }
 // Os números a conferir (pendência NUMERO aberta) das fichas do escopo de quem vê, para a tela de Fichas repetidas (04/12/2026): a importação abre um em
 // cada pessoa que recebeu número novo, e a carteirinha física fica bloqueada até alguém conferir. Sem CPF nem contato: o nome, a congregação e o detalhe.
+// Para o cartão "Conferindo o número" (r37-repetidas, 08/12/2026): o que a importação gravou na linha do arquivo (a matrícula de lá e o motivo do número novo),
+// as outras linhas com a mesma matrícula e a ficha que já tinha o número (o nome só quando está no escopo de quem vê: shared/juntarFichas.js, fatosDoNumero).
+// `total` = quantos números há, mesmo além do corte.
 async function listarNumeros(pool, usuario, { limite = 200 } = {}) {
   const pedido = pool.request();
   const cond = await condicaoSqlEscopoPessoa(pool, usuario, pedido, "m.CongregacaoId", "e.Nome", "esn");
-  if (cond === "") return [];
+  if (cond === "") return { itens: [], total: 0 };
   pedido.input("lim", sql.Int, Math.max(1, Math.min(500, Number.isInteger(limite) ? limite : 200)));
   const r = await pedido.query(`
-    SELECT TOP (@lim) p.PendenciaId, p.MembroId, p.Detalhe, CONVERT(varchar(10), p.AbertaEm, 120) AS AbertaEm, m.Nome, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome
+    SELECT TOP (@lim) p.PendenciaId, p.MembroId, p.Detalhe, CONVERT(varchar(10), p.AbertaEm, 120) AS AbertaEm, m.Nome, c.Nome AS CongregacaoNome, ar.Nome AS AreaNome,
+           e.Nome AS ExtensaoNome, li.ImportacaoId, li.MatriculaArquivo, li.MotivoNumero, li.Matricula AS MatriculaDoArquivo, COUNT(*) OVER () AS Total
     FROM FichasPendencias p JOIN MembroReferencia m ON m.MembroId = p.MembroId
-    LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+    LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN Areas ar ON ar.AreaId = c.AreaId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+    LEFT JOIN (SELECT l.MatriculaFinal, l.ImportacaoId, l.MatriculaArquivo, l.MotivoNumero, l.Matricula,
+                      ROW_NUMBER() OVER (PARTITION BY l.MatriculaFinal ORDER BY l.ImportacaoId DESC) AS n
+               FROM ImportacoesMembrosLinhas l WHERE l.Estado = N'IMPORTADA' AND l.NumeroNovo = 1) li ON li.MatriculaFinal = p.MembroId AND li.n = 1
     WHERE p.Situacao = N'ABERTA' AND p.Tipo = N'NUMERO'${cond ? ` AND ${cond}` : ""}
     ORDER BY p.AbertaEm, m.Nome, p.PendenciaId`);
-  return r.recordset.filter((l) => noEscopoDaPessoa(usuario, l.CongregacaoNome, l.ExtensaoNome)).map((l) => ({
-    pendenciaId: l.PendenciaId, matricula: l.MembroId, nome: l.Nome, congregacao: l.CongregacaoNome || null, detalhe: l.Detalhe || null, abertaEm: l.AbertaEm,
-    podeConferir: Number(l.MembroId) !== Number(usuario.membroId) }));
+  const linhas = r.recordset.filter((l) => noEscopoDaPessoa(usuario, l.CongregacaoNome, l.ExtensaoNome));
+  // as outras linhas do mesmo arquivo com a mesma matrícula (a que veio repetida) e as fichas que já tinham o número (a de outra ficha): uma ida só
+  const chaves = linhas.filter((l) => l.MotivoNumero === "REPETIDA_NO_ARQUIVO" && l.MatriculaArquivo).map((l) => ({ i: l.ImportacaoId, a: l.MatriculaArquivo }));
+  const donos = [...new Set(linhas.filter((l) => l.MotivoNumero === "DE_OUTRA_FICHA" && l.MatriculaDoArquivo).map((l) => Number(l.MatriculaDoArquivo)))];
+  let outras = [], fichasDonas = [];
+  if (chaves.length || donos.length) {
+    const r2 = await pool.request().input("k", sql.NVarChar(sql.MAX), JSON.stringify(chaves)).input("d", sql.NVarChar(sql.MAX), JSON.stringify(donos)).query(`
+      SELECT l.ImportacaoId, l.MatriculaArquivo, l.MatriculaFinal, m.Nome, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome
+      FROM ImportacoesMembrosLinhas l JOIN OPENJSON(@k) WITH (i INT '$.i', a NVARCHAR(20) '$.a') k ON k.i = l.ImportacaoId AND k.a = l.MatriculaArquivo
+      LEFT JOIN MembroReferencia m ON m.MembroId = l.MatriculaFinal LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+      WHERE l.Estado = N'IMPORTADA';
+      SELECT m.MembroId, m.Nome, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome FROM MembroReferencia m
+      LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+      WHERE m.MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@d));`);
+    [outras, fichasDonas] = r2.recordsets;
+  }
+  const itens = linhas.map((l) => {
+    const propria = Number(l.MembroId) === Number(usuario.membroId);
+    const mesmas = outras.filter((o) => o.ImportacaoId === l.ImportacaoId && o.MatriculaArquivo === l.MatriculaArquivo);
+    const dono = fichasDonas.find((f) => Number(f.MembroId) === Number(l.MatriculaDoArquivo));
+    return {
+      pendenciaId: l.PendenciaId, matricula: l.MembroId, nome: l.Nome, congregacao: l.CongregacaoNome || null, area: l.AreaNome || null, abertaEm: l.AbertaEm,
+      detalhe: l.Detalhe || null, nota: R.notaDoNumero(l.Detalhe, propria), podeConferir: !propria,
+      fatos: R.fatosDoNumero({ matricula: l.MembroId, motivo: l.MotivoNumero || null, matriculaArquivo: l.MatriculaArquivo, vezes: mesmas.length,
+        outras: mesmas.filter((o) => Number(o.MatriculaFinal) !== Number(l.MembroId) && o.Nome)
+          .map((o) => ({ matricula: o.MatriculaFinal, nome: o.Nome, noEscopo: noEscopoDaPessoa(usuario, o.CongregacaoNome, o.ExtensaoNome) })),
+        dono: dono ? { matricula: dono.MembroId, nome: dono.Nome, noEscopo: noEscopoDaPessoa(usuario, dono.CongregacaoNome, dono.ExtensaoNome) } : null })
+    };
+  });
+  return { itens, total: Math.max(r.recordset.length ? Number(r.recordset[0].Total) : 0, itens.length) };
 }
 // A ficha tem pendência que BLOQUEIA a carteirinha física (REPETIDA ou NUMERO, aberta)? Decisão dele: nunca sai carteirinha física com o número de duas pessoas.
 async function bloqueiaImpressaoFisica(rq, membroId) {
@@ -808,26 +892,56 @@ function textoDoAlerta(c) {
 }
 
 // ================================================================ as junções feitas (para conferir) e a purga dos arquivos vencidos
+// A aba "Junções feitas" (r37-repetidas, 08/12/2026): as do escopo de quem vê, as mais novas primeiro. O escopo é filtrado NO BANCO, antes do corte (antes,
+// o corte pegava as 50 mais novas do campo inteiro e só depois filtrava: a local podia ficar sem nenhuma). A ficha que ficou só vale se já existia no dia da
+// junção (um número reaproveitado depois mostraria outra pessoa). Para cada uma, o estado de desfazer (shared/juntarFichas.js, estadoDaJuncao): até quando,
+// se mexeram na ficha que ficou depois (e quando, pela trilha da ficha) e se o número que saiu já foi dado a outra pessoa. `total` = quantas há.
 async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
   await purgarVencidas(pool);
-  const r = await pool.request().input("lim", sql.Int, Math.max(1, Math.min(200, limite))).query(`
+  const pedido = pool.request();
+  const cond = await condicaoSqlEscopoPessoa(pool, usuario, pedido, "m.CongregacaoId", "e.Nome", "esj");
+  if (cond === "") return { itens: [], total: 0 };
+  pedido.input("lim", sql.Int, Math.max(1, Math.min(200, Number.isInteger(limite) ? limite : 50)));
+  const r = await pedido.query(`
     SELECT TOP (@lim) j.JuncaoId, j.MatriculaFica, j.MatriculaSai, CONVERT(varchar(33), j.JuntadaEm, 126) AS JuntadaEm, j.JuntadaPor, u.Nome AS JuntadaPorNome, j.Escopo,
-           j.Situacao, CONVERT(varchar(33), j.DesfeitaEm, 126) AS DesfeitaEm, j.Resumo, CASE WHEN j.FichaSai IS NULL THEN 0 ELSE 1 END AS TemArquivo,
-           m.Nome AS NomeFica, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome
-    FROM JuncoesFichas j LEFT JOIN MembroReferencia m ON m.MembroId = j.MatriculaFica
+           j.Situacao, CONVERT(varchar(33), j.DesfeitaEm, 126) AS DesfeitaEm, j.MotivoDesfazer, j.Resumo, CASE WHEN j.FichaSai IS NULL THEN 0 ELSE 1 END AS TemArquivo,
+           j.FichaFicaDepois, CASE WHEN EXISTS (SELECT 1 FROM MembroReferencia o WHERE o.MembroId = j.MatriculaSai) THEN 1 ELSE 0 END AS SaiOcupado,
+           m.Nome AS NomeFica, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome, ${COLS_FICHA_SQL}, COUNT(*) OVER () AS Total
+    FROM JuncoesFichas j JOIN MembroReferencia m ON m.MembroId = j.MatriculaFica AND m.CriadoEm <= j.JuntadaEm
     LEFT JOIN MembroReferencia u ON u.MembroId = j.JuntadaPor AND u.CriadoEm <= j.JuntadaEm
     LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+    ${cond ? `WHERE ${cond}` : ""}
     ORDER BY j.JuncaoId DESC`);
   const geral = ehGeral(usuario);
-  return r.recordset.filter((l) => l.NomeFica && noEscopoDaPessoa(usuario, l.CongregacaoNome, l.ExtensaoNome)).map((l) => {
+  const hoje = new Date();
+  const linhas = r.recordset.filter((l) => noEscopoDaPessoa(usuario, l.CongregacaoNome, l.ExtensaoNome)).map((l) => {
+    let depois = null;
+    try { depois = l.FichaFicaDepois ? JSON.parse(l.FichaFicaDepois) : null; } catch (_) { depois = null; }
+    const mexeu = l.Situacao === "FEITA" && !!depois && mudouDepoisDaJuncao(l, depois);
+    return { l, mexeu, ...R.estadoDaJuncao({ situacao: l.Situacao, juntadaEm: l.JuntadaEm, temArquivo: !!l.TemArquivo, mexeu, numeroOcupado: l.Situacao === "FEITA" && !!l.SaiOcupado, hoje, dias: DIAS_DESFAZER }) };
+  });
+  // quando mexeram: a última linha da trilha da ficha depois da junção (o índice filtrado da trilha da ficha, migração 178)
+  const mexidas = linhas.filter((x) => x.estado === "MEXEU").map((x) => ({ id: x.l.MatriculaFica, desde: x.l.JuntadaEm }));
+  const quando = new Map();
+  if (mexidas.length) {
+    const t = await pool.request().input("k", sql.NVarChar(sql.MAX), JSON.stringify(mexidas)).query(`
+      SELECT a.RegistroId, CONVERT(varchar(10), DATEADD(hour, -3, MAX(a.DataHora)), 120) AS Em
+      FROM AuditLog a JOIN OPENJSON(@k) WITH (id INT '$.id', desde DATETIME2 '$.desde') k ON a.RegistroId = k.id AND a.DataHora > DATEADD(second, 5, k.desde)
+      WHERE a.Tabela = N'MembroReferencia' GROUP BY a.RegistroId`);
+    for (const x of t.recordset) quando.set(Number(x.RegistroId), x.Em);
+  }
+  const itens = linhas.map(({ l, estado, prazoAte, faltamDias }) => {
     let resumo = {};
     try { resumo = JSON.parse(l.Resumo || "{}") || {}; } catch (_) { resumo = {}; }
     const movidas = (resumo.movidas || []).reduce((s, x) => s + Number(x.n || 0), 0);
     return { juncaoId: l.JuncaoId, fica: l.MatriculaFica, sai: l.MatriculaSai, nome: l.NomeFica, congregacao: l.CongregacaoNome || null, juntadaEm: l.JuntadaEm,
       juntadaPor: l.JuntadaPorNome || null, escopo: l.Escopo, situacao: l.Situacao, desfeitaEm: l.DesfeitaEm || null, registrosMovidos: movidas,
+      motivoDesfazer: l.Situacao === "DESFEITA" ? l.MotivoDesfazer || null : null, estado, prazoAte, faltamDias,
+      mexeuEm: estado === "MEXEU" ? quando.get(Number(l.MatriculaFica)) || null : null,
       previa: R.previaParaTela((resumo.movidas || []).map((x) => ({ t: x.t, n: Number(x.n || 0) }))),
-      podeDesfazer: geral && l.Situacao === "FEITA" && !!l.TemArquivo && Date.now() - new Date(l.JuntadaEm).getTime() <= DIAS_DESFAZER * 86400000 };
+      podeDesfazer: geral && estado === "PODE" };
   });
+  return { itens, total: Math.max(r.recordset.length ? Number(r.recordset[0].Total) : 0, itens.length) };
 }
 // Passados 30 dias, a ficha que saiu, os retratos da que ficou, as chaves movidas e as linhas arquivadas saem do registro (fica só o resumo, sem dado pessoal).
 // Roda na rotina diária (NotificacoesAgendador: a falha entra na lista das falhas e a próxima rodada repete), ao juntar e ao listar.
@@ -877,5 +991,5 @@ async function apagarArquivosDaPessoa(rq, membroId) {
       FROM JuncoesFichas j JOIN @juncoes x ON x.JuncaoId = j.JuncaoId;`);
 }
 
-module.exports = { lerMapa, avaliar, comparar, juntar, desfazer, listarCandidatos, decidirDupla, pendenciasDaFicha, bloqueiaImpressaoFisica, resolverNumero,
+module.exports = { lerMapa, avaliar, comparar, juntar, desfazer, listarCandidatos, descreverEscopo, decidirDupla, pendenciasDaFicha, bloqueiaImpressaoFisica, resolverNumero,
   contarPendenciasGerais, textoDoAlerta, listarJuncoes, listarNumeros, aplicarRetencao, purgarVencidas, apagarArquivosDaPessoa, versaoDaDupla, paraGuardar, DIAS_DESFAZER };

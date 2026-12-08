@@ -58,8 +58,8 @@ BEGIN
         CONSTRAINT CK_FinContadorEntregas_Ano CHECK (Ano BETWEEN 2026 AND 2100),
         CONSTRAINT CK_FinContadorEntregas_Item CHECK (Item IN (N'PACOTE', N'ECD', N'ECF', N'DEMONSTRACOES')),
         CONSTRAINT CK_FinContadorEntregas_AteMes CHECK ((Item = N'PACOTE' AND AteMes BETWEEN 1 AND 12) OR (Item <> N'PACOTE' AND AteMes IS NULL)),
-        -- a entrega é depois do ano a que se refere (o pacote pode ir durante o próprio ano)
-        CONSTRAINT CK_FinContadorEntregas_Dia CHECK (YEAR(Dia) >= Ano AND YEAR(Dia) <= Ano + 2)
+        -- no máximo 2 anos depois do ano a que se refere (o pacote pode ir durante o próprio ano; a regra conferida no código é a do dia anotado)
+        CONSTRAINT CK_FinContadorEntregas_Dia CHECK (YEAR(Dia) <= Ano + 2)
     );
 END
 GO

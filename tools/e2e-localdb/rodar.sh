@@ -376,6 +376,14 @@ case "$1" in
     migrar 430 2
     base salvar cenario-430
     ;;
+  preparar-431)
+    # FASE 10, a Estrutura, F6b (08/12/2026): a partir da "cenario-430", a 431 duas vezes (a regra do aviso "Lembrar" do termo de posse; prova a
+    # idempotência); salva "cenario-431" (e2e-432, os acessos dos cargos).
+    cd "$AQUI"
+    base restaurar cenario-430
+    migrar 431 2
+    base salvar cenario-431
+    ;;
   roteiro)
     shift
     cd "$AQUI"

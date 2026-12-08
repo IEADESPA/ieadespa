@@ -9,6 +9,8 @@
 // GET  /api/estrutura/perfis             -> F6a (r36-perfis): o perfil de acesso de cada cargo (os módulos e quantas pessoas têm o cargo); só a Geral
 // GET  /api/estrutura/perfis/{cargoId}   -> "Quem tem este cargo": quem está no cargo agora (só a Geral)
 // POST /api/estrutura/perfis/{cargoId}   -> { modulos: [...] } salvar o perfil (só a Geral, com a confirmação reforçada: 428 até a chave do aparelho)
+// GET  /api/estrutura/acessos[?congregacao=|?area=] -> F6b (r36-varios): os acessos dos cargos do lugar (sem lugar: o do nível de quem vê)
+// POST /api/estrutura/lembrar/{mandatoId} -> "Lembrar": o aviso no sino de quem foi posto no cargo e ainda não aceitou o termo
 // ESCOPO: a permissão "estrutura" (auth.exigirPermissao devolve a VISÃO dela) e o lugar no alcance (shared/estruturaDb.js). A congregação ou a área que não
 // existe e a que está fora do escopo recebem a MESMA resposta (404): a rota não serve de sonda. Quem põe cada cargo: shared/estrutura.js (podePor).
 // Id malformado ou pedido lixo: 400, sem ir ao banco.
@@ -19,10 +21,11 @@ const regras = require("../shared/estrutura");
 const db = require("../shared/estruturaDb");
 const termoDb = require("../shared/estruturaTermoDb");
 const perfisDb = require("../shared/estruturaPerfisDb");
+const acessosDb = require("../shared/estruturaAcessosDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
-const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis"], POST: ["mandatos", "perfis"] };
+const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos"], POST: ["mandatos", "perfis", "lembrar"] };
 const MODULOS = ["membros", "financeiro", "estrutura"];
 // os módulos do perfil: uma lista só com os três, sem repetir (vai na ordem da tela); qualquer outra coisa é null
 function lerModulos(corpo) {
@@ -67,6 +70,31 @@ module.exports = async function (context, req) {
       responder(200, { sucesso: true, lista: r.lista });
       return;
     }
+    if (acao === "acessos") {
+      // o lugar: a congregação OU a área (nenhum: o do nível de quem vê); o id malformado é 400 sem ir ao banco
+      const q = req.query || {};
+      const tem = (k) => q[k] !== undefined && q[k] !== null && q[k] !== "";
+      const pedido = {};
+      if (tem("congregacao") && tem("area")) { responder(400, { sucesso: false, mensagem: "Escolha a congregação ou a área, não as duas." }); return; }
+      for (const k of ["congregacao", "area"]) {
+        if (!tem(k)) continue;
+        const id = typeof q[k] === "string" ? auth.idDeRota(q[k]) : null;
+        if (!id) { responder(400, { sucesso: false, mensagem: k === "area" ? "Área inválida." : "Congregação inválida." }); return; }
+        pedido[k] = id;
+      }
+      const r = await acessosDb.acessos(await getPool(), visao, pedido, hoje);
+      if (!r) { responder(404, { sucesso: false, mensagem: "Lugar não encontrado." }); return; }
+      responder(200, { sucesso: true, hoje, ...r });
+      return;
+    }
+    if (acao === "lembrar") {
+      const mandatoId = auth.idDeRota(dados.id);
+      if (!mandatoId) { responder(400, { sucesso: false, mensagem: "Cargo inválido." }); return; }
+      const r = await acessosDb.lembrar(await getPool(), visao, mandatoId, hoje);
+      if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+      responder(r.status, r.body);
+      return;
+    }
     if (acao === "perfis") {
       // só a Secretaria Geral cuida dos perfis (r35/r36); GET sem id: os perfis; GET com id: quem tem o cargo; POST com o id do cargo: salvar
       if (regras.nivelDaVisao(visao) !== "geral") { responder(403, { sucesso: false, mensagem: "Os perfis de acesso, só a Secretaria Geral cuida." }); return; }
@@ -105,7 +133,7 @@ module.exports = async function (context, req) {
     responder(200, { sucesso: true, ...ficha });
   } catch (e) {
     context.log.error("[Estrutura]", acao, e && e.message);
-    const falha = acao === "mandatos" ? "Não deu para dar a posse agora." : acao === "perfis" && metodo === "POST" ? "Não deu para salvar o perfil agora." : "Não deu para abrir a Estrutura agora.";
+    const falha = acao === "mandatos" ? "Não deu para dar a posse agora." : acao === "perfis" && metodo === "POST" ? "Não deu para salvar o perfil agora." : acao === "lembrar" ? "Não deu para lembrar agora." : "Não deu para abrir a Estrutura agora.";
     responder(500, { sucesso: false, mensagem: `${falha} Tente de novo em instantes.` });
   }
 };

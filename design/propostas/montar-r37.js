@@ -70,7 +70,8 @@ t('if (i >= 0 && TELAS[i].rodada === 36)', 'if (i >= 0 && TELAS[i].rodada === 37
 t("'geral-r36'", "'geral-r37'", true);
 t("escolhas/geral-r36'", "escolhas/geral-r37'", true);
 // 5. o HTML em volta
-t('<title>Propostas de tela · rodada 36</title>', '<title>Propostas de tela · rodada 37</title>');
+t('<title>Propostas de tela · rodada 36</title>', '<title>Propostas de tela · rodada 37</title>\n<meta name="claude:search" content="Página de propostas de tela de um sistema de igreja: cada tela aparece desenhada no notebook e no celular, em cada nível de quem está vendo. Quem aprova escolhe a versão, toca em Aprovo e escreve uma observação por tela. Fundo claro, azul-marinho e dourado; rodadas anteriores em links no alto.">');
+if (!html.startsWith('<!DOCTYPE')) html = '<!DOCTYPE html>\n' + html;
 t('IEADESPA · FASE 10 · rodada 36', 'IEADESPA · FASE 10 · rodada 37');
 t('Observação geral sobre a rodada 36', 'Observação geral sobre a rodada 37');
 { const r35 = '<a class="aprovados-btn" href="https://claude.ai/artifact/G6iCv25ZBDB6bcK9pjYHYC"';

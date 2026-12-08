@@ -10,6 +10,11 @@ Tudo aqui é **público**: só nomes e números de mentira, nenhum dado de membr
 
 | Arquivo | O que é |
 | --- | --- |
+| `propostas-r37/index.html` | A página da **rodada 37** (08/12/2026: só as telas que nunca tiveram desenho aprovado, antes de construir: fichas repetidas (#109), o endereço e o site da congregação (#87 F2), criar a senha pelo link do e-mail (#120), "+ Modelo novo" do termo (#87 F4), o relatório do mês fechado e Minhas contribuições (Financeiro, incremento 11)), 190 KB, só com a 37. Gerada; não editar à mão |
+| `r37-base.js` | As peças novas da 37 (`r37T`, a pergunta de regra de dinheiro no alto da tela `r37Pergunta`, abas, pílulas, campo, caixa) |
+| `r37-repetidas.js`, `r37-endereco.js`, `r37-senha.js`, `r37-modelo.js`, `r37-financeiro.js` | As 6 telas da 37 (28 perfis, 56 desenhos); o Financeiro traz as 2 telas (relatório e contribuições) e as 4 perguntas de dinheiro |
+| `r37-lista.js`, `r37-lista-mod3.js` | A explicação de cada tela e a lista; a explicação da rodada e as das telas da Estrutura ficam no `-mod3` (conferidas com a lista do Módulo 3, onde "culto" vale) |
+| `montar-r37.js`, `conferir-r37.js` | Montam a 37 a partir da página da 36 (as cascas que a poda tirou vêm das páginas da 35 e da 30, pelo importador) e conferem cada desenho (sem PIN: a entrada é pela senha desde 03/12) |
 | `propostas-r35/index.html` | A página da **rodada 35**, a última do Módulo 3 (os perfis de acesso de cada cargo com a passagem, afastar do cargo, o último domingo e a ceia geral, a assinatura reforçada do termo, as áreas e os números com a congregação nova e o ponto de culto novo, mudar de área, fechar ou juntar, e os termos guardados), 202 KB, só com a 35. Gerada; não editar à mão |
 | `r35-base.js` | As peças novas da 35 (o menu com “Acessos dos cargos” e “Perfis de acesso”, quem está vendo, a chave de ligar, a etiqueta da situação do acesso, a caixa “não mexe no rol”); o resto vem do código da 32 à 34 que continua na página |
 | `r35-perfis.js`, `r35-afastar.js`, `r35-agenda.js`, `r35-assinar.js`, `r35-igrejas.js`, `r35-mudar.js`, `r35-guardados.js` | As 7 telas da 35 (35 perfis, 70 desenhos) |
@@ -72,6 +77,7 @@ nunca dentro do desenho: o que está no desenho é o que o construtor faz.
 
 ## Publicar
 
+- **A página da rodada 37** (as telas sem desenho, antes de construir): `https://claude.ai/artifact/JHrrReUGP2d3wSp52AUwNs` ("Propostas de tela · rodada 37"), publicada em 08/12/2026 com o `logo.png` e o banco (`db`) das escolhas (ids `r37-*` e `geral-r37`; testado: gravar e apagar). Fontes: `r37-*.js`, `montar-r37.js` e `conferir-r37.js` (56 desenhos, 0 problema).
 - **A página da rodada 36, a ÚLTIMA de telas novas**: `https://claude.ai/artifact/XvrTGUH4v34BgVnMHFRaQY` ("Propostas de tela · rodada 36"), publicada em 27/11/2026 com o `logo.png` junto e o banco (`db`) das escolhas (ids `r36-*` e `geral-r36`; testado: gravar e apagar). Fontes: `r36-*.js`, `montar-r36.js` e `conferir-r36.js` (44 desenhos, 0 problema); uma r37 só existe para revisar uma tela da 36 que ele reprovar.
 - **A página da rodada 35**: `https://claude.ai/artifact/G6iCv25ZBDB6bcK9pjYHYC` ("Propostas de tela · rodada 35"), publicada em 26/11/2026, com o banco (`db`) das escolhas (ids `r35-*` e `geral-r35`).
 - **A página da rodada 34**: `https://claude.ai/artifact/6sztidgaZ5r3a46jdZYzfi` ("Propostas de tela · rodada 34"),

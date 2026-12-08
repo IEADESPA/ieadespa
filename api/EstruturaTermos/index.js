@@ -6,6 +6,8 @@
 //   POST /api/termos-posse/meu/{id}        -> { frase: true, senha } aceitar as três partes com a minha senha
 // A SECRETARIA (a permissão "estrutura"; o alcance do nível: local, área ou Geral):
 //   GET  /api/termos-posse/lista?ano=      -> os termos do alcance (r34-area), os números e o PDF de quem eu pus no cargo
+//   GET  /api/termos-posse/guardados?ano=&situacao=&q=&pagina=&congregacaoId= -> os termos guardados de todos os anos (F10c, r35-guardados:
+//                                             shared/estruturaTermosGuardadosDb.js)
 //   POST /api/termos-posse/balcao/{id}     -> { frase: true, senha } o aceite no balcão: a pessoa digita a senha DELA (r34-balcao)
 //   GET  /api/termos-posse/modelos         -> os modelos da parte 1 (só a Geral, r34-modelos)
 //   GET  /api/termos-posse/modelos/{chave} -> "Ver como fica no PDF": o termo de EXEMPLO do modelo (marcado, sem pessoa, sem QR)
@@ -28,9 +30,11 @@ const { nivelDaVisao } = require("../shared/estrutura");
 const db = require("../shared/estruturaTermoDb");
 const { gerarPdfTermo } = require("../shared/pdfTermoPosse");
 const entrada = require("../shared/entradaPessoa");
+const guardados = require("../shared/estruturaTermosGuardadosDb");
+const { validarPedido } = require("../shared/estruturaTermosGuardados");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
-const ROTAS = { GET: ["meus", "meu", "lista", "modelos", "assinar", "termo", "pdf"], POST: ["meu", "balcao", "modelos", "assinar"] };
+const ROTAS = { GET: ["meus", "meu", "lista", "guardados", "modelos", "assinar", "termo", "pdf"], POST: ["meu", "balcao", "modelos", "assinar"] };
 const COM_ID = new Set(["meu", "termo", "pdf", "balcao"]);
 const CHAVE_MODELO = /^[A-Z_]{3,20}$/;
 
@@ -61,10 +65,10 @@ module.exports = async function (context, req) {
     return;
   }
 
-  // quem é: a pessoa (meus, meu, pdf, termo, assinar) ou a secretaria (lista, balcao, modelos)
+  // quem é: a pessoa (meus, meu, pdf, termo, assinar) ou a secretaria (lista, guardados, balcao, modelos)
   let usuario;
   let visao = null;
-  if (["lista", "balcao", "modelos"].includes(acao)) {
+  if (["lista", "guardados", "balcao", "modelos"].includes(acao)) {
     visao = auth.exigirPermissao(req, context, "estrutura");
     if (!visao) return;
     usuario = visao;
@@ -103,6 +107,12 @@ module.exports = async function (context, req) {
         if (nova) r.entrada = nova;
       }
       devolver(r);
+      return;
+    }
+    if (acao === "guardados") {
+      const pedido = validarPedido(req.query);
+      if (!pedido.ok) { responder(400, { sucesso: false, mensagem: pedido.mensagem }); return; }
+      devolver(await guardados.termosGuardados(await getPool(), visao, hoje, pedido.dados));
       return;
     }
     if (acao === "lista") { devolver({ hoje, ...(await db.listaDoNivel(await getPool(), visao, hoje, ano)) }); return; }

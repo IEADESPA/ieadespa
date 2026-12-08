@@ -118,7 +118,8 @@
     `Congregação ${c.nome}`,
     [endereco.trim(), nomeDoBairro ? `bairro ${nomeDoBairro}` : ""].filter(Boolean).join(" · "),
     [`${CIDADE} - ${UF}`, cep.trim(), telefone.trim()].filter(Boolean).join(" · "),
-    ...(celular ? [] : [c.horariosTexto ?? "", pontosDoSite ? `Pontos de culto: ${pontosDoSite}` : ""])
+    // o texto da agenda já traz a linha dos pontos de culto (a mesma do site); só o texto antigo, sem a agenda, precisa dela aqui (não repetir)
+    ...(celular ? [] : [c.horariosTexto ?? "", pontosDoSite && !/(^|\n)Pontos de culto:/.test(c.horariosTexto ?? "") ? `Pontos de culto: ${pontosDoSite}` : ""])
   ].filter(Boolean).join("\n"));
   const quemMuda = $derived(`Mudam o endereço: o dirigente e a secretaria de ${c.nome}, ${c.area ? `o pastor da ${c.area.nome}` : "o pastor da área"} e a Secretaria Geral.`);
 </script>

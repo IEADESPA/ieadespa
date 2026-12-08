@@ -17,6 +17,7 @@
   import { diaMes, type Chegando } from "../igrejas";
   // F10 (ramo v10-estrutura-f8): o aviso da congregação nova na área (r35IgArea) e a marca "nova" na linha
   import AvisoAreaNova from "../partes/AvisoAreaNova.svelte";
+  import Mais from "../partes/Mais.svelte";
 
   interface Props { areaId: number | null; celular: boolean; onnome: (n: string) => void }
   let { areaId, celular, onnome }: Props = $props();
@@ -76,6 +77,8 @@
     {#if celular}
       <AvisoAreaNova areaId={f.area.id} areaNome={f.area.nome} onnovas={(ids) => (novas = ids)} onchegando={(l) => (chegando = l)} />
       <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} semQuem onpreencher={preencher} />
+      <!-- no celular, a Geral muda o pastor daqui (no computador, pelo "Mudar o pastor" de Áreas e números; r36-area) -->
+      {#if inicio.dados?.nivel === "geral"}<div class="troca-cel"><Mais onclick={() => ir({ tela: "trocarPastor", areaId: f.area.id })}>Mudar o pastor da área ›</Mais></div>{/if}
       <div class="faixa">
         <strong>{f.congregacoes.length === 1 ? "A congregação" : `As ${f.congregacoes.length} congregações`}</strong>
         {#if f.congregacoes.length > 6 && !todas}<button type="button" class="mais" onclick={() => (todas = true)}>Ver todas ›</button>{/if}
@@ -146,6 +149,7 @@
 {/if}
 
 <style>
+  .troca-cel { display: flex; justify-content: flex-end; margin-top: -4px; }
   .ficha { display: flex; flex-direction: column; gap: 14px; }
   .celular.ficha { gap: 10px; }
   .botao-linha { font: inherit; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--sv-campo-borda);

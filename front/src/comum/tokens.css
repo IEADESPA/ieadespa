@@ -55,3 +55,13 @@ html[data-tema="escuro"] .sv {
   .sv-impressao.pvc .folha { page: svcartao; width: 85.6mm; height: 54mm; overflow: hidden; break-after: page; }
   .sv-impressao .folha:last-child { break-after: auto; }
 }
+
+/* A folha do mural na impressora (FASE 10, Financeiro, parte 10): A4 retrato com margem de 7 mm, uma folha por página; a folha da tela (420 × 594)
+   aumentada 1,76 vez (196 × 277 mm), sem a borda nem a sombra da miniatura (financeiro/impressaoMural.ts). */
+@page svmural { size: A4 portrait; margin: 7mm; }
+@media print {
+  .sv-impressao.mural .pagina { page: svmural; width: 196mm; height: 280mm; overflow: hidden; break-after: page; }
+  .sv-impressao.mural .pagina:last-child { break-after: auto; }
+  .sv-impressao.mural .moldura { transform: scale(1.76); transform-origin: top left; }
+  .sv-impressao.mural .papel { border: 0; }
+}

@@ -838,3 +838,30 @@ export interface PainelTesouro {
   readonly saidas: readonly SaidaDoTesouro[]; readonly totalSaidas: number;
   readonly convencao: { readonly fundo: HojeEMes; readonly dizimoPastor: HojeEMes };
 }
+
+// ===== a folha do mural (parte 10, issue #127; rodada 26, "r26-folha-mural", opção 1) =====
+/** uma linha do mural: o bloco, a folha e o nome (nunca o valor); a marca diz como se desenha */
+export interface LinhaDoMural { readonly bloco: string; readonly folha: string; readonly texto: string; readonly marca: "nome" | "semNome" | "posterior" | "anterior" | "folha" }
+/** uma folha do papel: 50 linhas no máximo; o código (o do recibo que fechou o mês com o número da folha) e o QR da conferência pública */
+export interface FolhaDoMural {
+  readonly n: number; readonly codigo: string; readonly linhas: readonly LinhaDoMural[]; readonly quantas: number; readonly primeira: string | null; readonly ultima: string | null;
+  readonly url?: string; readonly qr?: { readonly lado: number; readonly caminho: string };
+}
+/** o mural de um mês fechado (finMural.montarMural): as contas e as assinaturas vão na última folha */
+export interface MuralDoMes {
+  readonly congregacao: string; readonly mes: string; readonly mesNome: string; readonly cabecalho: { readonly titulo: string; readonly sub: string };
+  readonly total: number; readonly folhas: readonly FolhaDoMural[];
+  readonly contas: { readonly titulo: string; readonly linhas: readonly { readonly rotulo: string; readonly valor: number; readonly forte: boolean }[] };
+  readonly assinaturas: readonly { readonly nome: string; readonly papel: string }[];
+  /** as folhas de outro mês: as que vieram marcadas "mês posterior" do anterior, as do mês seguinte e as que somaram no anterior */
+  readonly marcas: { readonly veio: readonly string[]; readonly posterior: readonly string[]; readonly anterior: readonly string[] };
+}
+/** o que a rota financeiro/mural devolve */
+export interface RespostaDoMural {
+  readonly congregacao: { readonly id: number; readonly nome: string; readonly area: string | null };
+  /** as congregações do seletor (vazio quando é uma só) */
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly area: string | null }[];
+  readonly vazio: boolean; readonly mes: string | null; readonly mural: MuralDoMes | null;
+  /** o endereço da página pública que o papel mostra ("app.ieadespa.org.br/conferir-financeiro.html") */
+  readonly endereco: string;
+}

@@ -6,6 +6,7 @@
 //                                                   permissões), a área (cada congregação dela, em números) e a congregação (os repasses dela)
 //  GET  financeiro/fechamento/nota?id=R12|M34       uma nota com a trilha (a congregação e a área, só os repasses delas)
 //  GET  financeiro/fechamento/ata?id=               o endereço assinado e curto da ata do Ministério (o Conselho Fiscal e a Geral)
+//  GET  financeiro/fechamento/comprovante?id=M34    o comprovante de uma entrada ou de uma saída da Geral (o Conselho Fiscal e a Geral: o "Abrir")
 //  POST financeiro/fechamento/conferir {nota, voto: CONFERE|PROBLEMA, motivo}           o Conselho Fiscal, com a confirmação recente
 //  POST financeiro/fechamento/responder {nota, texto}       a Tesouraria Geral (qualquer nota) e a congregação (o repasse dela): o problema corrigido
 //  POST financeiro/fechamento/pedir-correcao {nota, campo: VALOR, valor, justificativa}   a Tesouraria Geral, com a confirmação recente
@@ -26,6 +27,7 @@ const storage = require("../shared/storage");
 const { nomeDoArquivo } = require("../shared/finAbertura");
 const saldos = require("../shared/finSaldosDb");
 const db = require("../shared/finFechamentoMesDb");
+const livros = require("../shared/finCentrosDb");
 
 const SEM_CACHE = { "Cache-Control": "no-store" };
 const MSG_SO_CONSELHO = "Só os titulares do Conselho Fiscal votam no fechamento do mês.";
@@ -84,6 +86,17 @@ module.exports = comConflito(async function (context, req) {
     const id = auth.idDeRota(q.id);
     if (!id) return erro(context, 404, NAO_ACHOU);
     return responder(context, await db.ataDaReabertura(await getPool(), id, { urlAssinada: storage.urlDocumentoComSas }));
+  }
+  if (metodo === "GET" && acao === "comprovante") {
+    if (!daGeral && !doConselho) return erro(context, 403, MSG_SO_CONSELHO);
+    const ref = db.lerNota(q.id);
+    if (!ref || ref.tipo !== "MOVIMENTO") return erro(context, 404, NAO_ACHOU);
+    // as entradas e as saídas da Geral estão nos livros dos departamentos e das secretarias ou nos do tesouro
+    const pool = await getPool();
+    const chaves = { urlAssinada: storage.urlDocumentoComSas };
+    let r = await livros.comprovante(pool, ref.id, chaves, "departamentos");
+    if (r.naoExiste) r = await livros.comprovante(pool, ref.id, chaves, "tesouro");
+    return responder(context, r);
   }
   if (metodo !== "POST") return erro(context, 404, NAO_ACHOU);
   const corpo = corpoDe(req);

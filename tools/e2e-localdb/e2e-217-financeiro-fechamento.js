@@ -26,6 +26,8 @@ const DB = require(path.join(API, "shared/finFechamentoMesDb.js"));
 const TRAVA = require(path.join(API, "shared/finTravaMes.js"));
 const LIVROS = require(path.join(API, "shared/finCentrosDb.js"));
 const { getPool } = require(path.join(API, "shared/db.js"));
+// o Blob não existe no LocalDB: o endereço assinado é de mentira (o "Abrir" do comprovante da nota)
+require(path.join(API, "shared/storage.js")).urlDocumentoComSas = (nome) => `https://blob.e2e/documentos/${nome}?sas`;
 
 const TESOUREIRO_GERAL = 1002, TESOUREIRA_LOCAL = 1003;
 const CENTRAL = 1, VILA_NOVA = 2;
@@ -163,6 +165,16 @@ async function movimento(tipo, dia, reais, descricao) {
     "a área vê as congregações dela, em números", pa.body.congregacoes);
   const pg = await painel(geral);
   ok(pg.status === 200 && pg.body.nivel === "geral" && pg.body.notas.length === 5, "a Geral vê todas as notas");
+  const areaDb = (await q(`SELECT DISTINCT ar.Nome FROM Congregacoes cg LEFT JOIN Areas ar ON ar.AreaId = cg.AreaId WHERE cg.CongregacaoId IN (${CENTRAL}, ${VILA_NOVA})`)).map((x) => x.Nome);
+  ok(pl.body.congregacao === "Vila Nova E2E" && pa.body.area === (areaDb.length === 1 ? areaDb[0] : null), "o nome no título: a congregação e a área", { c: pl.body.congregacao, a: pa.body.area, areaDb });
+  const cpL = await GET(H, "comprovante", geral, { id: `M${luz}` });
+  ok(cpL.status === 200 && cpL.body.url === "https://blob.e2e/documentos/ccm-1700000000-e2esaida?sas", "a Geral abre o comprovante da conta de luz", cpL.body);
+  ok((await GET(H, "comprovante", ana, { id: `M${luz}` })).status === 200, "o Conselho Fiscal também abre");
+  const cpX = await GET(H, "comprovante", ana, { id: "M999999" });
+  ok(cpX.status === 404 && igual(cpX, await GET(H, "comprovante", ana, { id: `R${vn1}` })) && (await GET(H, "comprovante", ana, { id: "lixo" })).status === 404,
+    "o comprovante que não existe, o do repasse e o lixo: o mesmo 404");
+  ok((await GET(H, "comprovante", local, { id: `M${luz}` })).status === 403 && (await GET(H, "comprovante", area, { id: "M999999" })).status === 403,
+    "a congregação e a área não abrem o comprovante da Geral (o mesmo 403, exista ou não)");
   ok((await retrato()) === antesLer, "a leitura não grava nada");
   ok((await verNota(local, `R${ce1}`)).status === 404 && igual(await verNota(local, `R${ce1}`), await verNota(local, "R999999")) && (await verNota(local, `M${luz}`)).status === 404,
     "a congregação não vê a nota de outra (o mesmo 404 da que não existe) nem a da Geral");
@@ -239,6 +251,8 @@ async function movimento(tipo, dia, reais, descricao) {
   const trl = await verNota(geral, `M${luz}`);
   ok(trl.body.trilha.some((t) => /pediu a correção: R\$ 1\.248,60 → R\$ 1\.284,60/.test(t.texto)) && trl.body.trilha.some((t) => /Paulo Mendes E2E aceitou a correção/.test(t.texto)),
     "a trilha guarda o antes, o depois, quem pediu e quem aceitou", trl.body.trilha);
+  ok(trl.body.trilha.filter((t) => /conferiu\. Travada \(2 de 3\)$/.test(t.texto)).length === 1 && trl.body.trilha.every((t) => t.quem && t.texto.startsWith(t.quem)),
+    "a conferência que travou leva a marca (\"conferiu. Travada (2 de 3)\"), e cada linha diz quem", trl.body.trilha);
 
   console.log("== o voto final (o dia de 2027 dado à consulta de verdade) ==");
   let v = await DB.votarFechamento(await pool(), { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_ANA, hoje: "2027-01-31" });

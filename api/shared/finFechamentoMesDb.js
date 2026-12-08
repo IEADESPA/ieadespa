@@ -235,11 +235,16 @@ async function painel(pool, { nivel, eu, congregacoes = null, mes: mesPedido = n
     possoVotar: cons.some((y) => y.id === eu) && x.pedidaPor.id !== eu && !x.votos.some((v) => v.membro === eu) })));
   const base = { sucesso: true, nivel, hoje, mes, estado: est.estado, fechadoEm: est.fechadoEm, rodada: est.rodada, maioria: regra.MAIORIA, conselheiros: cons,
     souConselheiro: cons.some((x) => x.id === eu), notas, correcoesPedidas };
-  if (nivel === "area") {
+  if (nivel === "area" || nivel === "local") {
+    // o nome no título (r28: "as notas de Vila Nova", "Área 2"): a congregação e a área do alcance
     const lista = [...(congregacoes || [])];
     const nomes = (await pedir().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(lista)).query(`
-      SELECT CongregacaoId, Nome FROM Congregacoes WHERE CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND Ativa = 1 ORDER BY Nome`)).recordset;
-    base.congregacoes = nomes.map((x) => {
+      SELECT cg.CongregacaoId, cg.Nome, ar.Nome AS Area FROM Congregacoes cg LEFT JOIN Areas ar ON ar.AreaId = cg.AreaId
+      WHERE cg.CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND cg.Ativa = 1 ORDER BY cg.Nome`)).recordset;
+    const areas = [...new Set(nomes.map((x) => x.Area || null))];
+    base.area = areas.length === 1 ? areas[0] : null;
+    base.congregacao = nivel === "local" && nomes.length === 1 ? nomes[0].Nome : null;
+    if (nivel === "area") base.congregacoes = nomes.map((x) => {
       const d = notas.filter((n) => n.congregacaoId === Number(x.CongregacaoId));
       return { id: Number(x.CongregacaoId), nome: x.Nome, notas: d.length, travadas: d.filter((n) => n.estado === "travada").length,
         conferencia: d.filter((n) => n.estado === "conferencia").length, problema: d.filter((n) => n.estado === "problema").length, correcoes: d.filter((n) => n.correcao).length };
@@ -275,17 +280,20 @@ async function nota(pool, { ref, eu, nivel, hoje = hojeBrasilia() }) {
   const cons = await conselheiros(pedir, hoje);
   const mesFechado = fechados.has(n.mesAuditoria);
   const trilha = [{ em: n.lancadaEm, texto: `${n.lancadaPor.nome} lançou: ${n.valorTexto}`, quem: n.lancadaPor.nome }];
-  for (const v of n.todosVotos) trilha.push({ em: v.em, quem: v.nome, texto: v.voto === "CONFERE" ? `${v.nome} conferiu` : `${v.nome} viu um problema: ${v.motivo}` });
+  // a conferência que travou a nota leva a marca (r28: "Sérgio Lopes conferiu. Travada (2 de 3)")
+  for (const v of n.todosVotos) {
+    const travou = v.voto === "CONFERE" && n.travadaEm && v.em === n.travadaEm;
+    trilha.push({ em: v.em, quem: v.nome, texto: v.voto === "CONFERE" ? `${v.nome} conferiu${travou ? ". Travada (2 de 3)" : ""}` : `${v.nome} viu um problema: ${v.motivo}` });
+  }
   for (const r of n.respostas) trilha.push({ em: r.em, quem: r.por.nome, texto: `${r.por.nome} corrigiu: ${r.texto}` });
   for (const x of n.correcoes) {
     trilha.push({ em: x.pedidaEm, quem: x.pedidaPor.nome, texto: `${x.pedidaPor.nome} pediu a correção: R$ ${L.reais(x.antes)} → R$ ${L.reais(x.depois)}. Motivo: ${x.justificativa}` });
     for (const v of x.votos) trilha.push({ em: v.em, quem: v.nome, texto: v.voto === "ACEITA" ? `${v.nome} aceitou a correção` : `${v.nome} não aceitou a correção: ${v.motivo}` });
   }
-  if (n.travadaEm) trilha.push({ em: n.travadaEm, quem: "", texto: "Travada (2 de 3)", trava: true });
   trilha.sort((a, b) => String(a.em).localeCompare(String(b.em)));
   const pedida = n.correcoes.find((x) => x.situacao === "PEDIDA") || null;
   return { sucesso: true, hoje, mes: n.mesAuditoria, mesFechado, conselheiros: cons, nota: paraATela(n, { eu, cons, nivel, mesFechado }),
-    trilha: trilha.map(({ em, texto, trava }) => ({ em, texto, trava: !!trava })),
+    trilha: trilha.map(({ em, quem, texto }) => ({ em, quem, texto })),
     correcao: pedida && { ...pedida, possoVotar: cons.some((y) => y.id === eu) && pedida.pedidaPor.id !== eu && !pedida.votos.some((v) => v.membro === eu) && !mesFechado,
       votos: cons.map((x) => { const v = pedida.votos.find((y) => y.membro === x.id); return { id: x.id, nome: x.nome, eu: x.id === eu, voto: v ? v.voto : null, motivo: v ? v.motivo : null, em: v ? v.em : null }; }) } };
 }

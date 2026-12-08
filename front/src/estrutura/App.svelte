@@ -16,6 +16,8 @@
   import Balcao from "./telas/Balcao.svelte";
   import TermosAssinar from "./telas/TermosAssinar.svelte";
   import ModelosTermo from "./telas/ModelosTermo.svelte";
+  // os termos guardados (F10c, r35-guardados)
+  import TermosGuardados from "./telas/TermosGuardados.svelte";
   import CultosCongregacao from "./telas/CultosCongregacao.svelte";
   import CultosArea from "./telas/CultosArea.svelte";
   import DomingosLocal from "./telas/DomingosLocal.svelte";
@@ -49,7 +51,7 @@
   const DE_AREAS = { nova: "Congregação nova", areaNova: "Área nova", trocarPastor: "Trocar o pastor" } as const;
   type TelaDeAreas = keyof typeof DE_AREAS;
   type TelaDaMudanca = "mudar" | "juntar" | "chegaram";
-  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | TelaDaAgenda | TelaDeAreas | TelaDaMudanca>, string> = {
+  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | "guardados" | TelaDaAgenda | TelaDeAreas | TelaDaMudanca>, string> = {
     painel: "Painel da estrutura", cultos: "Cultos e pontos", mapa: "Mapa", diretoria: "Diretoria e cargos", acessos: "Acessos dos cargos",
     termos: "Termos de posse", assinar: "Termos para assinar", agenda: "Agenda padrão", modelos: "Modelos do termo", perfis: "Perfis de acesso",
     bairros: "Bairros da cidade", areas: "Áreas e números"
@@ -79,6 +81,15 @@
       titulo = r.alvo.lugarTipo === "CONGREGACAO" && r.alvo.rotulo === "Dirigente" ? "Pôr o dirigente" : "Preencher o cargo";
       if (r.alvo.lugarTipo !== "GLOBAL") partes.push({ rotulo: r.alvo.lugarNome, ir: () => voltar() });
       partes.push({ rotulo: titulo });
+    } else if (r.tela === "guardados") {
+      // r35-guardados: "Estrutura › Termos de posse › Guardados" (o dirigente: "Vila Nova › …"; a área: "Área 2 › …"; a congregação aberta pela área, "› Vila Nova")
+      const lugar = nivel === "area" ? inicio.dados?.areas[0]?.nome : nivel === "local" && inicio.dados?.congregacoes.length === 1 ? inicio.dados.congregacoes[0]?.nome : undefined;
+      if (lugar) partes.push({ rotulo: lugar });
+      partes.push({ rotulo: "Termos de posse", ir: () => ir({ tela: "termos" }, true) });
+      if (r.congregacaoId !== null) partes.push({ rotulo: "Guardados", ir: () => voltar({ tela: "guardados", congregacaoId: null }) }, { rotulo: nomeDaTela || "A congregação" });
+      else partes.push({ rotulo: "Guardados" });
+      // no celular, a barra: "Termos guardados" (a Geral) ou "Termos de posse" (a congregação e a área)
+      titulo = nivel === "geral" && r.congregacaoId === null ? "Termos guardados" : "Termos de posse";
     } else if (r.tela === "termos" || r.tela === "termo" || r.tela === "balcao") {
       // r34: "Estrutura › Vila Nova › Termos de posse" (a área: "Área 2 › Termos de posse"; a Geral, sem o lugar); o PDF e o balcão por dentro
       const lugar = nivel === "area" ? inicio.dados?.areas[0]?.nome : nivel === "local" && inicio.dados?.congregacoes.length === 1 ? inicio.dados.congregacoes[0]?.nome : undefined;
@@ -166,6 +177,7 @@
         {:else if nav.rota.tela === "termos"}<Termos celular={tela.celular} />
         {:else if nav.rota.tela === "termo"}{@const r = nav.rota}<TermoPdf termoId={r.termoId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "assinar"}<TermosAssinar celular={tela.celular} {onnome} />
+        {:else if nav.rota.tela === "guardados"}{@const r = nav.rota}<TermosGuardados congregacaoId={r.congregacaoId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "modelos"}<ModelosTermo celular={tela.celular} />
         {:else if nav.rota.tela === "balcao"}{@const r = nav.rota}<Balcao termoId={r.termoId} celular={tela.celular} />
         {:else if nav.rota.tela === "cultos"}{@const r = nav.rota}

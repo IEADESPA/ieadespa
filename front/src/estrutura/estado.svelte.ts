@@ -24,6 +24,8 @@ export type Rota =
   | { readonly tela: "termos" }
   /** o termo em PDF, as duas folhas (r34-termo): só por dentro (a lista dos termos ou a do lote) */
   | { readonly tela: "termo"; readonly termoId: number; readonly de: "termos" | "assinar" }
+  /** os termos guardados de todos os anos (r35-guardados): só por dentro (o "Termos guardados" dos termos de posse); congregacaoId: a área abre uma congregação */
+  | { readonly tela: "guardados"; readonly congregacaoId: number | null }
   /** o aceite no balcão (r34-balcao, r35AsBalcao só com a senha): só por dentro; o termo já escolhido, ou null para escolher */
   | { readonly tela: "balcao"; readonly termoId: number | null }
   | { readonly tela: "assinar" }
@@ -70,7 +72,7 @@ export function itemDoMenu(r: Rota): ChaveMenu {
   if (r.tela === "agendaDomingos" || r.tela === "ceias" || r.tela === "pedidosAgenda") return "agenda";
   if (r.tela === "nova" || r.tela === "areaNova" || r.tela === "trocarPastor" || r.tela === "mudar" || r.tela === "juntar") return "areas";
   if (r.tela === "chegaram") return "ficha";
-  return r.tela === "area" ? "ficha" : r.tela === "preencher" ? "diretoria" : r.tela === "termo" ? r.de : r.tela === "balcao" ? "termos" : r.tela;
+  return r.tela === "area" ? "ficha" : r.tela === "preencher" ? "diretoria" : r.tela === "termo" ? r.de : r.tela === "balcao" || r.tela === "guardados" ? "termos" : r.tela;
 }
 
 export const nav = $state<{ rota: Rota; pilha: Rota[] }>({ rota: { tela: "painel" }, pilha: [] });

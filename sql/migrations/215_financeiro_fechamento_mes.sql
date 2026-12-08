@@ -142,6 +142,9 @@ BEGIN
     );
 END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FinNotasCorrecoesVotos_Membro' AND object_id = OBJECT_ID(N'dbo.FinNotasCorrecoesVotos'))
+    CREATE INDEX IX_FinNotasCorrecoesVotos_Membro ON dbo.FinNotasCorrecoesVotos (MembroId);
+GO
 
 -- ---- 5. o fechamento de cada mês, por rodada ----
 IF OBJECT_ID(N'dbo.FinMesesFechamento', N'U') IS NULL
@@ -180,6 +183,9 @@ BEGIN
     );
 END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FinMesesFechamentoVotos_Membro' AND object_id = OBJECT_ID(N'dbo.FinMesesFechamentoVotos'))
+    CREATE INDEX IX_FinMesesFechamentoVotos_Membro ON dbo.FinMesesFechamentoVotos (MembroId);
+GO
 
 -- ---- 6. o retrato dos relatórios de cada fechamento ----
 IF OBJECT_ID(N'dbo.FinMesesRelatorios', N'U') IS NULL
@@ -200,6 +206,10 @@ END
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FinMesesRelatorios_Repasse' AND object_id = OBJECT_ID(N'dbo.FinMesesRelatorios'))
     CREATE INDEX IX_FinMesesRelatorios_Repasse ON dbo.FinMesesRelatorios (RepasseId);
+GO
+-- o relatório de cada congregação nos fechamentos (o mês da auditoria de um repasse; o acerto da reabertura)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FinMesesRelatorios_CongregacaoMes' AND object_id = OBJECT_ID(N'dbo.FinMesesRelatorios'))
+    CREATE INDEX IX_FinMesesRelatorios_CongregacaoMes ON dbo.FinMesesRelatorios (CongregacaoId, Mes) INCLUDE (FechamentoId, ParteGeral);
 GO
 
 -- ---- 7. a reabertura ----
@@ -250,4 +260,7 @@ BEGIN
         CONSTRAINT CK_FinMesesReaberturaVotos_Voto CHECK (Voto IN (N'REABRIR', N'NAO'))
     );
 END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FinMesesReaberturaVotos_Membro' AND object_id = OBJECT_ID(N'dbo.FinMesesReaberturaVotos'))
+    CREATE INDEX IX_FinMesesReaberturaVotos_Membro ON dbo.FinMesesReaberturaVotos (MembroId);
 GO

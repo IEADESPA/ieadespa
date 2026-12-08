@@ -59,9 +59,11 @@ function lerDia(v) {
 
 // ---- a nota ----
 
-/** o mês em que a nota é auditada: o movimento, o do dia dele; o repasse, o mês dele ou, se já fechou, o seguinte aberto (a regra 2 de 08/12) */
+/** o mês em que a nota é auditada: o movimento, o do dia dele; o repasse, o do fechamento que retratou o relatório dele (retratoMes) ou, ainda
+ *  sem retrato, o mês dele ou o seguinte aberto (a congregação que não fechou não segura: a regra 2 de 08/12) */
 function mesDaAuditoria(nota, fechados) {
   if (nota.tipo !== "REPASSE") return mesDe(nota.dia);
+  if (nota.retratoMes) return nota.retratoMes;
   let m = nota.mes;
   while (fechados.has(m)) m = proximoMes(m);
   return m;
@@ -83,7 +85,7 @@ function validarConferencia(d, { nota, eu, conselheiros, mesFechado }) {
   if (mesFechado) return { ok: false, conflito: true, mensagem: "O mês desta nota já foi fechado pelo Conselho Fiscal." };
   if (nota.estado === "travada") return { ok: false, conflito: true, mensagem: "Esta nota já está travada: 2 conselheiros conferiram." };
   if (nota.estado === "problema") return { ok: false, conflito: true, mensagem: "Esta nota está com problema: espera a tesouraria corrigir." };
-  if (nota.lancadoPor === eu) return { ok: false, mensagem: "Quem lançou a nota não confere o próprio lançamento." };
+  if ([].concat(nota.lancadoPor).includes(eu)) return { ok: false, mensagem: "Quem lançou a nota não confere o próprio lançamento." };
   if (nota.votos.some((v) => v.membro === eu)) return { ok: false, conflito: true, mensagem: "Você já conferiu esta nota." };
   if (d.voto === "CONFERE") return { ok: true, voto: "CONFERE", motivo: null };
   if (d.voto !== "PROBLEMA") return { ok: false, mensagem: "Diga se a nota está certa ou se tem um problema." };

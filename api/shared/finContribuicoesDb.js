@@ -9,16 +9,17 @@ const { hojeBrasilia } = require("./dataBrasilia");
 const L = require("./finLancamentos");
 const { CONTA } = require("./finDizimoDigitalDb");
 const regra = require("./finContribuicoes");
+const { fechamentosDosMeses } = require("./finFechamentoMesDb");
 
 const dia = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 // o PixEm é gravado na hora de Brasília que o membro digitou (DATETIME2 sem fuso): o driver o devolve como se fosse UTC, então o texto sai igual
 const quandoPix = (v) => (v instanceof Date ? v.toISOString().slice(0, 16) : String(v).slice(0, 16));
 const numero = (v) => (v === null || v === undefined ? null : Number(v));
 
-// O dia em que cada mês fechou para o membro (mês "AAAA-MM" → "AAAA-MM-DD"). A parte 11b (#135) liga aqui o fechamento do mês pelo Conselho Fiscal;
-// até lá, todo mês fica aberto.
-async function fechamentos() {
-  return {};
+// O dia em que cada mês fechou para o membro (mês "AAAA-MM" → "AAAA-MM-DD"): o fechamento do mês pelo Conselho Fiscal (parte 11b, #135). O mês
+// reaberto volta a aparecer aberto até o Conselho fechar de novo.
+async function fechamentos(pool) {
+  return fechamentosDosMeses(() => pool.request());
 }
 
 // `hoje` (o dia de Brasília) só muda no teste (o e2e confere 2027 antes de 2027); a rota usa o de agora

@@ -35,6 +35,10 @@ describe("o mês da auditoria de cada nota", () => {
     expect(F.mesDaAuditoria({ tipo: "REPASSE", mes: "2027-01" }, new Set(["2027-01"]))).toBe("2027-02");
     expect(F.mesDaAuditoria({ tipo: "REPASSE", mes: "2027-01" }, new Set(["2027-01", "2027-02"]))).toBe("2027-03");
   });
+  test("o repasse do relatório que entrou num fechamento fica no mês desse fechamento", () => {
+    expect(F.mesDaAuditoria({ tipo: "REPASSE", mes: "2027-01", retratoMes: "2027-01" }, new Set(["2027-01"]))).toBe("2027-01");
+    expect(F.mesDaAuditoria({ tipo: "REPASSE", mes: "2027-01", retratoMes: "2027-02" }, new Set(["2027-01", "2027-02"]))).toBe("2027-02");
+  });
 });
 
 describe("a conferência de cada nota: 2 de 3 trava", () => {
@@ -79,6 +83,7 @@ describe("conferir uma nota", () => {
   });
   test("quem lançou não confere a própria nota", () => {
     expect(F.validarConferencia({ voto: "CONFERE" }, ctx({ eu: ANA, nota: nota({ lancadoPor: ANA }) })).ok).toBe(false);
+    expect(F.validarConferencia({ voto: "CONFERE" }, ctx({ eu: ANA, nota: nota({ lancadoPor: [JOAO, ANA] }) })).ok).toBe(false);
   });
   test("a nota travada não se confere mais (conflito)", () => {
     expect(F.validarConferencia({ voto: "CONFERE" }, ctx({ nota: nota({ estado: "travada" }) }))).toMatchObject({ ok: false, conflito: true });

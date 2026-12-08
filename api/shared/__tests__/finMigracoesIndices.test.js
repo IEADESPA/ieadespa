@@ -2,14 +2,15 @@
 // Toda chave estrangeira das tabelas Fin* tem um índice que começa por ela (a chave primária, um UNIQUE ou um CREATE INDEX), menos a de
 // "quem registrou" (CriadoPor, RegistradoPor, DesfeitaPor; no dízimo digital da 206, quem ligou e quem excluiu: LigadoPor, ExcluidoPor; no
 // repasse da 207, quem mandou e quem aceitou: MandadoPor, AceitoPor; no caixa da 208, quem anotou que a espécie virou Pix: AnotadoPor; no saldo de
-// abertura da 209, quem lançou: LancadoPor; no rateio da 213, quem fez e quem estornou: FeitoPor, EstornadoPor),
+// abertura da 209, quem lançou: LancadoPor; no rateio da 213, quem fez e quem estornou: FeitoPor, EstornadoPor; no fechamento do mês da 215, quem
+// respondeu ao problema, quem pediu a correção ou a reabertura e quem registrou o Ministério: Por, PedidaPor, MinisterioPor),
 // que a regra dispensa. Sem o índice, a junção e o "apagar o pai" varrem a tabela.
 // A prova no banco de verdade é o e2e-200 (sys.index_columns depois de a 200 e a 201 rodarem duas vezes).
 const fs = require("fs");
 const path = require("path");
 
 const PASTA = path.join(__dirname, "..", "..", "..", "sql", "migrations");
-const QUEM_REGISTROU = new Set(["CriadoPor", "RegistradoPor", "DesfeitaPor", "LigadoPor", "ExcluidoPor", "MandadoPor", "AceitoPor", "AnotadoPor", "LancadoPor", "FeitoPor", "EstornadoPor"]);
+const QUEM_REGISTROU = new Set(["CriadoPor", "RegistradoPor", "DesfeitaPor", "LigadoPor", "ExcluidoPor", "MandadoPor", "AceitoPor", "AnotadoPor", "LancadoPor", "FeitoPor", "EstornadoPor", "Por", "PedidaPor", "MinisterioPor"]);
 
 function lerMigracoesDoFinanceiro() {
   return fs.readdirSync(PASTA).filter((n) => /^2\d\d_.*\.sql$/.test(n)).sort().map((n) => ({ nome: n, texto: fs.readFileSync(path.join(PASTA, n), "utf8") }));
@@ -26,6 +27,8 @@ function tabelasEChaves(migracoes) {
       const pk = corpo.match(/^\s*(\w+)\s+INT IDENTITY PRIMARY KEY/m);
       if (pk) comeca.add(pk[1]);
       for (const u of corpo.matchAll(/CONSTRAINT\s+\w+\s+UNIQUE\s*\(\s*(\w+)/g)) comeca.add(u[1]);
+      // a chave primária composta (CONSTRAINT PK_... PRIMARY KEY (Coluna, ...)): a primeira coluna começa o índice dela
+      for (const u of corpo.matchAll(/CONSTRAINT\s+\w+\s+PRIMARY KEY\s*\(\s*(\w+)/g)) comeca.add(u[1]);
       tabelas.set(tabela, { chaves, comeca });
     }
   }

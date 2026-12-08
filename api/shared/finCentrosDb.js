@@ -19,6 +19,7 @@ const L = require("./finLancamentos");
 const regra = require("./finCentros");
 const tesouro = require("./finTesouro");
 const ambiente = require("./ambiente");
+const trava = require("./finTravaMes");
 
 const RX_COMPROVANTE = /^ccm-\d{10,16}-[a-z0-9]{1,16}$/;
 const POR_PAGINA = 40;
@@ -153,6 +154,10 @@ const MSG = {
   SAIDA: (de) => `Saída lançada no livro ${de}.`
 };
 
+// a parte 11b (#135): a trava do fechamento do mês
+const MSG_MES_FECHADO = "Este mês já foi fechado pelo Conselho Fiscal: nada mais entra nele. Lance com um dia do mês aberto.";
+const MSG_NOTA_TRAVADA = "Esta nota foi conferida pelo Conselho Fiscal e está travada: peça a correção no Fechamento do mês.";
+
 /** lançar a entrada ou a saída: confere antes de guardar o comprovante (nada sobe com o pedido errado) e de novo dentro da transação */
 async function lancar(pool, tipo, { dados, por, comprovante, arquivo, guardar, apagar }, conjunto = "departamentos") {
   const cj = conjuntoDe(conjunto);
@@ -171,6 +176,8 @@ async function lancar(pool, tipo, { dados, por, comprovante, arquivo, guardar, a
     const cs = await cj.centros(pedir);
     const v = validar(cs);
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
+    // a parte 11b (#135): o mês fechado pelo Conselho Fiscal não recebe mais nada
+    if (await trava.mesFechadoNoDia(pedir, v.dia)) return { sucesso: false, conflito: true, mensagem: MSG_MES_FECHADO };
     const r = await pedir().input("cc", sql.Int, v.centro).input("tipo", sql.NVarChar(12), tipo).input("v", sql.Decimal(14, 2), L.decimalDoBanco(Math.abs(v.valor)))
       .input("d", sql.Date, v.dia).input("desc", sql.NVarChar(300), v.descricao).input("cat", sql.NVarChar(12), tipo === "ENTRADA" ? v.categoria : null)
       .input("nome", sql.NVarChar(60), nome).input("ctipo", sql.NVarChar(40), nome ? comprovante.tipo : null).input("arq", sql.NVarChar(120), nome ? arquivo : null)
@@ -205,6 +212,8 @@ async function estornar(pool, { id, dados, por }, conjunto = "departamentos") {
     const v = cj.validarEstorno(dados, { movimento: m ? { id: Number(m.MovimentoId), tipo: m.Tipo, valor: c(m.Valor), estornado: Number(m.Estornado) === 1 } : null });
     if (v.naoExiste) return { naoExiste: true };
     if (!v.ok) return { sucesso: false, conflito: !!v.conflito, mensagem: v.mensagem };
+    // a parte 11b (#135): a nota travada pelo Conselho Fiscal (2 de 3) só muda pelo pedido de correção
+    if (await trava.movimentoTravado(pedir, id)) return { sucesso: false, conflito: true, mensagem: MSG_NOTA_TRAVADA };
     const hoje = hojeBrasilia();
     const r = await pedir().input("cc", sql.Int, Number(m.CentroCustoId)).input("v", sql.Decimal(14, 2), L.decimalDoBanco(Math.abs(v.valor))).input("neg", sql.Bit, v.valor < 0)
       .input("d", sql.Date, hoje).input("motivo", sql.NVarChar(300), v.motivo).input("de", sql.Int, id).input("por", sql.Int, por).query(`

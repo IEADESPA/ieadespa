@@ -14,8 +14,8 @@ const ordemDoNivel = (nivel) => (Object.prototype.hasOwnProperty.call(ORDEM_DO_N
 
 // FASE 10, a Estrutura, F5 (04/12/2026): o cargo da Estrutura também dá acesso (shared/acessoPeloCargo.js), então ele conta nas duas réguas daqui, junto com as
 // linhas de Lideranca: o mandato que não foi encerrado e não venceu (o do ano que vem também: o que se faz agora vale quando ele começar). Sem isso, a
-// secretaria do MESMO nível geraria a senha provisória do tesoureiro da congregação e entraria com o acesso dele. O mandato vencido não conta: o cargo
-// posto de novo é um cargo que chega (a posse zera o acesso de antes: shared/estruturaDb.porNoCargo). Na MESMA consulta (uma ida ao banco); sem a tabela (o
+// secretaria do MESMO nível geraria a senha provisória do tesoureiro da congregação e entraria com o acesso dele. O mandato vencido não conta (o cargo
+// posto de novo conta de novo, desde a posse). Na MESMA consulta (uma ida ao banco); sem a tabela (o
 // banco antes da migração 400), só a Lideranca. O nível do cargo da Estrutura: CONGREGACAO, AREA ou, o da Geral, GLOBAL. `dia`: o parâmetro da data (em
 // todosOsCargos, @vigenteEm: lá a Lideranca vai sem data, a suspensa também conta).
 const CARGOS_DA_ESTRUTURA = (colunas, dia = "@hoje") => `IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
@@ -168,4 +168,4 @@ const mesmoTelefone = (a, b) => String(a || "").replace(/\D/g, "") === String(b 
 
 module.exports = { cargosVigentes, todosOsCargos, concessaoAlcanca, alcancaOsCargos, ordemDoCargo, conferirSaidaDeLideranca, conferirAtoSobreLideranca,
   conferirVoltaDeLideranca, conferirNivelDeCima, conferirPinDeLideranca, conferirTrocaDeContatoDeLideranca, mesmoEmail, mesmoTelefone, ordemMinimaDaProvisoria,
-  MENSAGEM_NIVEL, MENSAGEM_NIVEL_PIN, MENSAGEM_NIVEL_CONTATO, MENSAGEM_PROPRIA, ordemParaNivelDeCima, ORDEM_GERAL: GERAL };
+  MENSAGEM_NIVEL, MENSAGEM_NIVEL_PIN, MENSAGEM_NIVEL_CONTATO, MENSAGEM_PROPRIA };

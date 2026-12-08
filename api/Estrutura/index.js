@@ -14,7 +14,6 @@ const { getPool } = require("../shared/db");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
 const regras = require("../shared/estrutura");
 const db = require("../shared/estruturaDb");
-const links = require("../shared/linkCriarSenha");
 const termoDb = require("../shared/estruturaTermoDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
@@ -59,8 +58,7 @@ module.exports = async function (context, req) {
     if (acao === "mandatos") {
       const pedido = regras.validarPosse(req.body, hoje);
       if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
-      // F5: o cargo que chega zera o acesso de antes e manda o link de criar a senha (o endereço do link vem do pedido, como na tela de Permissões)
-      const r = await db.porNoCargo(await getPool(), visao, pedido, hoje, { base: links.baseDoLink(req), log: context.log });
+      const r = await db.porNoCargo(await getPool(), visao, pedido, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }
       responder(r.status, r.body);
       return;

@@ -29,7 +29,6 @@ const PUBLICAS = {
   VerificarContaMembro: "chamada servidor a servidor do site; só devolve um booleano; limitador por origem + chave combinada com o site (CHAVE_SITE_SISTEMA, ver chaveSiteSistema.test.js)",
   AuthEntrar: "login novo (#120): a porta única do membro e da liderança (matrícula + senha própria; limitador, freio da conexão e bloqueio por pessoa; a mesma resposta para quem existe e quem não existe)",
   AuthCriarSenha: "login novo (#120): criar a senha própria, só com o bilhete assinado (5 min, fase \"senha\") que a credencial certa abriu; limitador",
-  AuthLinkSenha: "login novo (#120, 04/12): o link do e-mail de quem recebeu um cargo (segredo de 32 bytes, só o hash no banco, 24 h, uso único) devolve só o bilhete de criar a senha, nunca a sessão; limitador",
   AuthRenovar: "login novo (#120): o aparelho lembrado, só com o cookie HttpOnly/SameSite=Strict de segredo rotativo (shared/aparelhoLembrado.js); limitador",
   LoginSecretaria: "aposentada pelo login novo (#120): responde 410 \"o jeito de entrar mudou\" a qualquer pedido, sem tocar o banco (shared/rotaAposentada.js)",
   SegundoFator: "segunda etapa do login da liderança (vD.4): só com o bilhete assinado que a senha certa abriu; limitador + bloqueio por pessoa",

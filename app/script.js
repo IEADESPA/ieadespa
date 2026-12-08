@@ -682,45 +682,7 @@ async function entrarPeloAparelhoLembrado() {
   if (data.termosPendentes && data.termosPendentes.length > 0) { await mostrarModalTermos(data.termosPendentes); return; }
   mostrarTelaPainelInicial();
 }
-
-// ---- O LINK de criar a senha (decisão do Presidente de 04/12/2026): quem recebe um cargo ganha no e-mail o endereço "…/#criar-senha=<segredo>". O segredo
-// vem depois do "#" (o navegador não o manda ao servidor) e sai do endereço na hora (não fica no histórico nem aparece se a tela for compartilhada). Abrir o
-// link dá só o "crie a sua senha" (auth/link-senha); o link é gasto quando a senha é salva (auth/criar-senha).
-const TEXTO_LINK_NAO_VALE = "Este link não vale mais: ele vale uma vez só, por 24 horas, e cai quando sai outro. Peça outro à secretaria, ou use \"Esqueci a senha\" na tela de entrar.";
-function lerLinkCriarSenha() {
-  const hash = String(location.hash || "");
-  if (!hash.startsWith("#criar-senha=")) return null;
-  try { history.replaceState(null, "", location.pathname + location.search); } catch (_) { /* navegador antigo: o endereço fica, o link vale uma vez só */ }
-  const m = /^#criar-senha=([A-Za-z0-9_-]{43})$/.exec(hash);
-  return m ? m[1] : "";
-}
-async function abrirLinkCriarSenha(segredo) {
-  esconderTodasAsTelas();
-  const tela = document.getElementById("telaPainel");
-  tela.style.display = "flex";
-  tela.classList.add("tela-entrada");
-  document.getElementById("cxPainelConteudo").style.display = "none";
-  document.getElementById("cxCriarSenha").style.display = "none";
-  document.getElementById("cxLoginPainel").style.display = "block";
-  const msg = document.getElementById("resultadoLogin");
-  msg.textContent = "Abrindo o link…";
-  const data = segredo ? await postJsonSemSessao(`${API_BASE}/auth/link-senha`, { link: segredo }) : { sucesso: false, mensagem: TEXTO_LINK_NAO_VALE };
-  if (!data.sucesso || !data.bilhete) { msg.textContent = data.mensagem || TEXTO_LINK_NAO_VALE; return; }
-  msg.textContent = "";
-  entradaPendente = null;
-  mostrarCriarSenha(data, data.matricula);
-}
-// Ao abrir a página: o link de criar a senha vem antes do aparelho lembrado (é outra pessoa, ou a mesma recomeçando com o cargo novo). Com a página já
-// aberta, o link colado na mesma aba só muda o "#" (o navegador não recarrega): o hashchange cuida dele.
-document.addEventListener("DOMContentLoaded", () => {
-  const segredo = lerLinkCriarSenha();
-  if (segredo !== null) { abrirLinkCriarSenha(segredo); return; }
-  entrarPeloAparelhoLembrado();
-});
-window.addEventListener("hashchange", () => {
-  const segredo = lerLinkCriarSenha();
-  if (segredo !== null) abrirLinkCriarSenha(segredo);
-});
+document.addEventListener("DOMContentLoaded", entrarPeloAparelhoLembrado);
 
 // O passo seguinte de qualquer resposta de entrada (auth/entrar, auth/criar-senha): a sessão, "crie a sua senha" ou a chave da Geral.
 async function seguirEntrada(data) {
@@ -846,13 +808,12 @@ function cancelarSegundoFatorAcao() {
   document.getElementById("senhaPainel").value = "";
 }
 
-// ---- "CRIE A SUA SENHA": uma vez, com o bilhete de 5 minutos que a credencial certa abriu (auth/entrar, o código do "esqueci" ou o link do cargo) ----
+// ---- "CRIE A SUA SENHA": uma vez, com o bilhete de 5 minutos que a credencial certa abriu (auth/entrar ou o código do "esqueci") ----
 const TEXTO_CRIAR_SENHA = {
   PIN: "O PIN de 4 números acabou: agora cada pessoa entra com a sua senha. Crie a sua (uma vez só) e entre.",
   PROVISORIA: "Você entrou com a senha provisória da secretaria. Crie agora a sua senha, que só você sabe.",
   FRACA: "A sua senha antiga é fácil de adivinhar. Crie uma nova: ela vale para tudo no sistema.",
-  ESQUECI: "Código confirmado. Crie a sua nova senha.",
-  LINK: "Você recebeu um cargo no sistema da IEADESPA. Crie a sua senha (uma vez só): ela vale para tudo no sistema, e o navegador pode guardá-la."
+  ESQUECI: "Código confirmado. Crie a sua nova senha."
 };
 function mostrarCriarSenha(data, matricula) {
   const lembrar = entradaPendente ? !!entradaPendente.lembrar : document.getElementById("lembrarAparelho").checked;

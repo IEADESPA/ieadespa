@@ -9,8 +9,6 @@ const regras = require("./estrutura");
 const { montarPainel } = require("./estruturaPainel");
 const { gerarCodigo } = require("./estruturaTermo");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
-const nivelDoCargo = require("./nivelDoCargo");
-const cargoRecebido = require("./cargoRecebido");
 
 const ESCOPO_AREA = "AREA";
 const ESCOPO_CONGREGACAO = "CONGREGACAO";
@@ -381,12 +379,9 @@ async function criarTermoNaTransacao(t, mandatoId) {
   throw new Error("termo de posse: não deu para sortear um código livre");
 }
 
-// F5 (04/12/2026; a decisão do Presidente no login, 04/12): o cargo da congregação ou da área que CHEGA — o 1º cargo da pessoa, ou um de nível acima dos que
-// ela tem (Lideranca e Estrutura, os que não acabaram: shared/nivelDoCargo.todosOsCargos) — leva o acesso, então o que dava acesso antes deixa de valer NA
-// MESMA transação da posse (a senha, a provisória, o PIN, a senha velha do cargo, os links e as sessões: shared/cargoRecebido.js), e depois vai o link para o
-// e-mail da ficha, onde a pessoa cria a senha com que vai aceitar o termo. O cargo no mesmo nível (o 2º cargo, a virada do ano) não mexe no acesso. O cargo
-// da Geral não zera aqui (o acesso dele vem da tela de Permissões, que já zera). `opcoes` = { base (o endereço do link), log }.
-async function porNoCargo(pool, visao, pedido, hoje, opcoes = {}) {
+// A posse não mexe na senha da pessoa (a senha nunca cai por causa de cargo: decisão final do Presidente de 08/12/2026, que substitui a de 04/12). O acesso
+// do cargo da congregação e da área chega quando ela aceita o termo de posse (shared/acessoPeloCargo.js; o aceite reassina a MESMA sessão).
+async function porNoCargo(pool, visao, pedido, hoje) {
   const prep = await prepararPosse(pool, visao, pedido);
   if (prep.erro) return prep;
   const rqM = pool.request().input("m", sql.Int, pedido.membroId);
@@ -426,11 +421,6 @@ async function porNoCargo(pool, visao, pedido, hoje, opcoes = {}) {
       const cargoDele = regras.rotuloDoCargo({ nome: outro.Nome, posicoes: Number(outro.Posicoes) }, Number(outro.Posicao)).toLowerCase();
       return recusa(409, `${regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial)} já é ${cargoDele} aqui, no mesmo período.`);
     }
-    // o cargo chega? (antes de gravar o novo: os cargos que a pessoa já tem). Os ajudantes de fora pedem `executor.request()`: a transação embrulhada.
-    const naTransacao = { request: () => new sql.Request(t) };
-    const antes = escopoTipo === "GLOBAL" ? null : await nivelDoCargo.todosOsCargos(naTransacao, sql, pessoa.MembroId, hoje);
-    const ordemAntes = antes ? Math.max(-1, ...antes.map(nivelDoCargo.ordemParaNivelDeCima)) : null;
-    const chega = !!antes && nivelDoCargo.ordemDoCargo(escopoTipo) > ordemAntes;
     for (const v of abertos) {
       await new sql.Request(t).input("id", sql.Int, v.MandatoId).input("por", sql.Int, visao.membroId || null)
         .query(`UPDATE EstruturaMandatos SET EncerradoEm = DATEADD(DAY, 1, Fim), Motivo = N'VENCIDO', EncerradoPor = @por WHERE MandatoId = @id AND EncerradoEm IS NULL`);
@@ -438,21 +428,13 @@ async function porNoCargo(pool, visao, pedido, hoje, opcoes = {}) {
     const novo = (await rq().input("por", sql.Int, visao.membroId || null).query(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoPor)
       OUTPUT INSERTED.MandatoId VALUES (@cargo, @pos, @tipo, @lugar, @m, @ini, @fim, @por)`)).recordset[0];
     const termoId = await criarTermoNaTransacao(t, novo.MandatoId);
-    const sessoesEncerradas = chega ? await cargoRecebido.zerarAcessoDeAntes(naTransacao, pessoa.MembroId) : null;
     await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: novo.MandatoId, acao: "INSERT", usuarioId: visao.membroId || null,
       dadosDepois: { cargoId: prep.cargo.cargoId, posicao: pedido.posicao, escopoTipo, escopoId, membroId: pessoa.MembroId, inicio: pedido.inicio, fim: pedido.fim,
-        vencidosFechados: abertos.map((v) => v.MandatoId), termoId, acessoDeAntesZerado: chega } });
+        vencidosFechados: abertos.map((v) => v.MandatoId), termoId } });
     await t.commit();
     fechou = true;
-    const body = { sucesso: true, mandatoId: novo.MandatoId, termoId, rotulo: regras.rotuloDoCargo(prep.cargo, pedido.posicao), lugar: prep.lugar.nome,
-      nome: regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial), inicio: pedido.inicio, fim: pedido.fim };
-    if (chega) {
-      // depois da gravação (nunca dentro da transação): o link para o e-mail da ficha e a trilha; nunca lança
-      const envio = await cargoRecebido.depoisDoCargo(pool, { membroId: pessoa.MembroId, origem: antes.length ? "CARGO_SUBIU" : "PRIMEIRO_CARGO",
-        por: { membroId: visao.membroId, nome: visao.nome }, base: opcoes.base, cargoDaGeral: false, sessoesEncerradas, log: opcoes.log });
-      body.acessoDeAntes = envio.mensagem;
-    }
-    return { status: 201, body };
+    return { status: 201, body: { sucesso: true, mandatoId: novo.MandatoId, termoId, rotulo: regras.rotuloDoCargo(prep.cargo, pedido.posicao), lugar: prep.lugar.nome,
+      nome: regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial), inicio: pedido.inicio, fim: pedido.fim } };
   } catch (e) {
     if (!fechou) await desfazer();
     if (e && (e.number === 2601 || e.number === 2627)) return recusa(409, "Este cargo já foi preenchido. Veja a diretoria de agora.");

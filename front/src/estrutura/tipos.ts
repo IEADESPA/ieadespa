@@ -113,8 +113,6 @@ export interface PosseFeita {
   readonly nome: string;
   readonly inicio: string;
   readonly fim: string;
-  /** F5: o cargo chegou (o 1º, ou um de nível acima): o que o servidor fez com o acesso de antes (a senha de antes caiu; o link foi para o e-mail) */
-  readonly acessoDeAntes?: string;
 }
 
 /** o painel da estrutura (GET estrutura/painel; r32-painel, com o texto da virada da r33) */

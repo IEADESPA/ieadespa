@@ -2,8 +2,8 @@
      escrito (o "Preencher ›" da diretoria); "Quem" é procurado no cadastro de membros; "Começa em" hoje e "Termina em" 31/12 (a virada do ano).
      Quem põe cada cargo, o servidor confere de novo (shared/estrutura.js). As linhas do termo de posse (F4; r32, com a r34 e a r35: a senha, e o
      Presidente e o Secretário Geral assinam na página deles) valem para os cargos da congregação e da área (os da Geral não têm termo). O "com o
-     acesso de..." (r32) desde a F5, o acesso pelo cargo; quando o cargo chega (o 1º, ou um de nível acima), o aviso do "Pronto" diz o que o servidor
-     fez com o acesso de antes (a senha de antes deixa de valer e o link vai para o e-mail da ficha: a regra do login, 04/12). -->
+     acesso de..." (r32) desde a F5, o acesso pelo cargo, que vale quando a pessoa aceita o termo. A posse não mexe na senha dela (a senha nunca cai por
+     causa de cargo: decisão final do Presidente de 08/12/2026). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -106,8 +106,7 @@
       cargoId: alvo.cargoId, posicao: alvo.posicao, lugar: { tipo: alvo.lugarTipo, id: alvo.lugarId }, membroId: pessoa.membroId, inicio, fim } });
     enviando = false;
     if (!r.ok) { erro = r.mensagem; return; }
-    const pronto = `Pronto: ${artigo(r.dados.nome)} ${primeiroNome(semTitulo(r.dados.nome))} é o ${cargoDoLugarMinusculo}.`;
-    ponte().avisar(r.dados.acessoDeAntes ? `${pronto} ${r.dados.acessoDeAntes}` : pronto, "sucesso");
+    ponte().avisar(`Pronto: ${artigo(r.dados.nome)} ${primeiroNome(semTitulo(r.dados.nome))} é o ${cargoDoLugarMinusculo}.`, "sucesso");
     voltar();
   }
 </script>

@@ -142,7 +142,7 @@ async function gravarSenha(executor, membroId, senha, { provisoriaPor = null } =
 
 // Tem algum cargo (mesmo suspenso ou sem a senha velha)? O bilhete do PIN não vale para quem ganhou um cargo depois de entrar com ele.
 // F5 (04/12/2026): o cargo da Estrutura (o mandato que não foi encerrado e não venceu; o do ano que vem também) também é cargo: dá acesso
-// (shared/acessoPeloCargo.js), o link de criar a senha chega quando ele chega e o PIN de membro não vale para ele.
+// (shared/acessoPeloCargo.js) e o PIN de membro não vale para ele.
 async function temCargoNaEstrutura(pool, membroId) {
   const r = await pool.request().input("m", sql.Int, membroId).input("hoje", sql.Date, hojeBrasilia())
     .query(`IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL

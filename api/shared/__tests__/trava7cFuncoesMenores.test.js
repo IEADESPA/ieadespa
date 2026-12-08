@@ -232,8 +232,6 @@ describe("quem ocupa (a consulta) e o aviso pelo motor", () => {
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------------------
 describe("a nomeação (GestaoLideranca): avisa, não impede", () => {
-  // o 1º cargo zera o acesso de antes e, sem e-mail na ficha, diz que a provisória é do nível de cima (decisão de 04/12/2026, shared/cargoRecebido.js)
-  const DE_SEMPRE = `✅ Liderança registrada. ${require("../cargoRecebido").MENSAGENS.SEM_EMAIL}`;
   const tk = () => auth.reassinarSessao({ membroId: 5, termosPendentes: [], via: "SENHA", fator: COM_FATOR, permissoes: ["permissoes"], nivel: "GLOBAL", escopoCongregacoes: "TODAS" });
   async function nomear(corpo, rota) {
     const context = { bindingData: rota ? { membroId: rota } : {}, log: { error() { }, info() { }, warn() { } } };
@@ -265,20 +263,20 @@ describe("a nomeação (GestaoLideranca): avisa, não impede", () => {
   test("apto, ou função sem marca: sem aviso (a mensagem de sempre)", async () => {
     bancoLideranca();
     let r = await nomear({ membroId: 22, papelId: 9, senha: "Senha#2026", escopoTipo: "CONGREGACAO", escopoId: 7 });
-    expect(r.body).toEqual({ sucesso: true, mensagem: DE_SEMPRE });
+    expect(r.body).toEqual({ sucesso: true, mensagem: "✅ Liderança registrada." });
     r = await nomear({ membroId: 30, papelId: 2, senha: "Senha#2026", escopoTipo: "CONGREGACAO", escopoId: 7 });
-    expect(r.body).toEqual({ sucesso: true, mensagem: DE_SEMPRE });
+    expect(r.body).toEqual({ sucesso: true, mensagem: "✅ Liderança registrada." });
   });
   test("no lote, cada pessoa leva o próprio aviso", async () => {
     bancoLideranca();
     const r = await nomear({ membroIds: [21, 22], papelId: 9, senha: "Senha#2026", escopoTipo: "CONGREGACAO", escopoId: 7 }, "lote");
     expect(r.body.resultados.find((x) => x.membroId === 21).mensagem).toMatch(/não está apto para função com menores/);
-    expect(r.body.resultados.find((x) => x.membroId === 22).mensagem).toBe(DE_SEMPRE);
+    expect(r.body.resultados.find((x) => x.membroId === 22).mensagem).toBe("✅ Liderança registrada.");
   });
   test("uma falha ao conferir a aptidão nunca desfaz a nomeação", async () => {
     bancoLideranca();
     mockRegras.unshift([/'PAPEL' AS Tipo/, () => { throw new Error("banco caiu no meio"); }]);
     const r = await nomear({ membroId: 21, papelId: 9, senha: "Senha#2026", escopoTipo: "CONGREGACAO", escopoId: 7 });
-    expect(r.body).toEqual({ sucesso: true, mensagem: DE_SEMPRE });
+    expect(r.body).toEqual({ sucesso: true, mensagem: "✅ Liderança registrada." });
   });
 });

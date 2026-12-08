@@ -18,6 +18,8 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   finCaixa: "FinCaixa/index.js",
   // FASE 10, Financeiro, parte 7 (e2e-209): os saldos de abertura (lançar e votar)
   finCentrosCusto: "FinCentrosCusto/index.js",
+  // FASE 10, Financeiro, parte 8 (e2e-213): o rateio (ratear e estornar)
+  finRateio: "FinRateio/index.js",
   // a trava do último administrador dentro da transação (e2e-153, revisão de fora de 26/11/2026)
   medidas: "GestaoMedidasCautelares/index.js" };
 (async () => {

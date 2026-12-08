@@ -110,5 +110,18 @@ function naoAparecem({ aConferir, semFechar, mes }) {
   return partes.length ? `${partes.join(", ")} e ${deptos}.` : `${deptos}.`;
 }
 
+const dmTexto = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+/** a mensagem do rateio feito */
+const mensagemDoRateio = ({ numero, total, n }) =>
+  `Rateio ${numero} feito: os 60% de ${n} ${n === 1 ? "repasse" : "repasses"}, R$ ${L.reais(total)}, foram para o Presidente, o Tesouro Geral e a Convenção.`;
+/** a mensagem do estorno (as linhas estornadas voltam para a lista do que ratear) */
+const mensagemDoEstorno = ({ numero, n }) => (n === 1
+  ? `Estornada 1 linha do rateio ${numero}, com o motivo. O repasse volta para a lista do que ratear.`
+  : `Estornadas ${n} linhas do rateio ${numero}, com o motivo. Os repasses voltam para a lista do que ratear.`);
+/** a caixa "Último estorno" da página 2: o dia, a congregação, o motivo e quem estornou */
+const ultimoEstornoTexto = ({ dia, congregacao, motivo, quem }) => `${dmTexto(dia)}, ${congregacao} · ${motivo}${quem ? ` · ${quem}, com o motivo` : ""}`;
+/** o mês que as congregações estão fechando (o "Não aparecem"): o anterior ao do fim do período; o de agora só fecha no fim dele */
+const mesQueFecha = (ate) => L.mesAnterior(L.mesDe(ate));
+
 module.exports = { PERCENTUAIS, PARTES, MAX_REPASSES, MAX_MOTIVO, dividir, somar, movimentosDaDivisao, validarRatear, validarEstorno, lerPeriodo, numeroDoRateio,
-  descricaoDoMovimento, naoAparecem };
+  descricaoDoMovimento, naoAparecem, mensagemDoRateio, mensagemDoEstorno, ultimoEstornoTexto, mesQueFecha };

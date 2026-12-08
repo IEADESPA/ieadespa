@@ -147,3 +147,27 @@ describe("os textos", () => {
     expect(r.naoAparecem({ aConferir: [], semFechar: 0, mes: "2027-01-01" })).toBe("os departamentos e secretarias (caixas próprios).");
   });
 });
+
+describe("as mensagens e o último estorno", () => {
+  test("a mensagem do rateio feito", () => {
+    expect(r.mensagemDoRateio({ numero: "R-2027-0003", total: c(17454), n: 8 }))
+      .toBe("Rateio R-2027-0003 feito: os 60% de 8 repasses, R$ 17.454,00, foram para o Presidente, o Tesouro Geral e a Convenção.");
+    expect(r.mensagemDoRateio({ numero: "R-2027-0004", total: c(588), n: 1 }))
+      .toBe("Rateio R-2027-0004 feito: os 60% de 1 repasse, R$ 588,00, foram para o Presidente, o Tesouro Geral e a Convenção.");
+  });
+  test("a mensagem do estorno", () => {
+    expect(r.mensagemDoEstorno({ numero: "R-2027-0003", n: 1 }))
+      .toBe("Estornada 1 linha do rateio R-2027-0003, com o motivo. O repasse volta para a lista do que ratear.");
+    expect(r.mensagemDoEstorno({ numero: "R-2027-0003", n: 3 }))
+      .toBe("Estornadas 3 linhas do rateio R-2027-0003, com o motivo. Os repasses voltam para a lista do que ratear.");
+  });
+  test("o último estorno (a caixa da página 2): o dia, a congregação, o motivo e quem", () => {
+    expect(r.ultimoEstornoTexto({ dia: "2027-01-12", congregacao: "Peniel", motivo: "R$ 90,00 digitados a mais", quem: "Tesoureiro de Teste" }))
+      .toBe("12/01, Peniel · R$ 90,00 digitados a mais · Tesoureiro de Teste, com o motivo");
+    expect(r.ultimoEstornoTexto({ dia: "2027-01-12", congregacao: "Peniel", motivo: "x", quem: null })).toBe("12/01, Peniel · x");
+  });
+  test("o mês que ainda não fechou (o 'Não aparecem'): o anterior ao fim do período", () => {
+    expect(r.mesQueFecha("2027-02-10")).toBe("2027-01-01");
+    expect(r.mesQueFecha("2027-01-01")).toBe("2026-12-01");
+  });
+});

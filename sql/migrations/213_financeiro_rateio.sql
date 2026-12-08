@@ -12,6 +12,7 @@
 --    único filtrado): o ESTORNO, com o motivo, quem e quando, tira a linha do rateio e o relatório volta à lista do que ratear.
 -- 3. FinMovimentosCentro ganha a linha do rateio que lançou cada movimento RATEIO (RateioRepasseId) e a parte (PRESIDENTE, TESOURO, FUNDO,
 --    DIZIMO_PASTOR): cada parte de cada linha, uma vez só. O estorno da linha é o movimento ESTORNO de cada uma (o índice único do estorno, da 200).
+-- 4. FinRepasses ganha o índice dos relatórios fechados (o último repasse aceito do mês) pelo dia da conferência: a página 1 lê por ele.
 --
 -- Nada se apaga nem se reabre. Idempotente: as tabelas, as colunas, os CHECKs e os índices só nascem se ainda não existirem.
 --
@@ -25,6 +26,7 @@ SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 IF EXISTS (SELECT 1 FROM dbo.FinRateios) OR EXISTS (SELECT 1 FROM dbo.FinMovimentosCentro WHERE Tipo = 'RATEIO')
     THROW 50213, N'A volta da 213 parou sem mexer em nada: já há rateio feito. Fique com a 213 (a volta A) ou restaure a cópia do banco.', 1;
+DROP INDEX IX_FinRepasses_Fechados ON dbo.FinRepasses;
 DROP INDEX UX_FinMovimentosCentro_ParteDaLinha ON dbo.FinMovimentosCentro;
 DROP INDEX IX_FinMovimentosCentro_RateioRepasse ON dbo.FinMovimentosCentro;
 ALTER TABLE dbo.FinMovimentosCentro DROP CONSTRAINT CK_FinMovimentosCentro_Rateio, FK_FinMovimentosCentro_RateioRepasse;
@@ -125,4 +127,8 @@ GO
 -- cada parte de cada linha, uma vez só
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_FinMovimentosCentro_ParteDaLinha' AND object_id = OBJECT_ID(N'dbo.FinMovimentosCentro'))
     CREATE UNIQUE INDEX UX_FinMovimentosCentro_ParteDaLinha ON dbo.FinMovimentosCentro (RateioRepasseId, ParteRateio) WHERE RateioRepasseId IS NOT NULL;
+GO
+-- a página 1 do rateio: os relatórios fechados (o último repasse aceito do mês), pelo dia em que foram conferidos
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FinRepasses_Fechados' AND object_id = OBJECT_ID(N'dbo.FinRepasses'))
+    CREATE INDEX IX_FinRepasses_Fechados ON dbo.FinRepasses (AceitoEm) INCLUDE (CongregacaoId, Mes, ParteGeral) WHERE Ultimo = 1 AND Situacao = N'ACEITO';
 GO

@@ -11,11 +11,12 @@
 // Issue #86 (03/12/2026): os departamentos e as secretarias (prova-departamentos.js; dados-departamentos.js) e o grupo deles nos saldos de abertura.
 // Parte 8 (08/12/2026, issue #125): o rateio dos 60% da Geral (prova-rateio.js; dados-rateio.js, com a regra do servidor).
 // Parte 9 (08/12/2026, issue #126): a situação do tesouro e o livro dos 3 centros da Geral (prova-tesouro.js; dados-tesouro.js, com a regra do servidor).
-// Parte 10 (08/12/2026, issue #127): a folha do mural, no relatório do mês (prova-mural.js; dados-mural.js, com a regra e o QR do servidor).
+// Parte 10 (08/12/2026, issue #127): a folha do mural, no relatório do mês (prova-mural.js; dados-mural.js, com a regra e o QR do servidor) e a página
+//   pública que o QR do recibo e o das folhas abre (prova-conferir.js; dados-mural.js, apiConferencia).
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro ou SO=mural roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural ou SO=conferir roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -45,6 +46,7 @@ const provarDepartamentos = require("./prova-departamentos.js");
 const provarRateio = require("./prova-rateio.js");
 const provarTesouro = require("./prova-tesouro.js");
 const provarMural = require("./prova-mural.js");
+const provarConferir = require("./prova-conferir.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -363,6 +365,29 @@ async function abrir(nivel, disp, opcoes = {}) {
   await calmo(page);
   if (membro) await page.evaluate(() => irMinhaParteCasca("minhavida"));
   else await page.evaluate(() => entrarModulo("financeiro"));
+  await calmo(page);
+  return { page, ctx, api, erros };
+}
+// uma página PÚBLICA (sem login nem casca: conferir-financeiro.html), com a CSP final e a API de mentira `api` (o que ela não atende em /api/ é 404)
+async function abrirPublica(caminho, disp, api) {
+  const [largura, altura] = disp === "notebook" ? [1280, 800] : [390, 796];
+  const ctx = await nav.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setViewport({ width: largura, height: altura, isMobile: largura < 700, hasTouch: largura < 700 });
+  const erros = [];
+  page.on("pageerror", (e) => erros.push(String(e.message)));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) erros.push(m.text()); });
+  await page.setRequestInterception(true);
+  page.on("request", (req) => {
+    const u = new URL(req.url());
+    if (!u.pathname.startsWith("/api/")) { req.continue(); return; }
+    const r = api.responder(req.method(), u) || { status: 404, corpo: { sucesso: false, mensagem: "sem simulação" } };
+    if (r.html) req.respond({ status: r.status || 200, contentType: "text/html; charset=utf-8", body: r.html });
+    else req.respond({ status: r.status || 200, contentType: "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(r.corpo) });
+  });
+  await page.evaluateOnNewDocument(instrumento, { modelo });
+  await page.evaluateOnNewDocument(() => { window.__xssChamado = 0; window.__xss = () => { window.__xssChamado++; }; });
+  await page.goto(srv.url + caminho, { waitUntil: "load" });
   await calmo(page);
   return { page, ctx, api, erros };
 }
@@ -1487,6 +1512,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "mural") {
       console.log("A folha do mural (o relatório do mês)");
       await provarMural({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "conferir") {
+      console.log("A conferência pública dos papéis do Financeiro (o recibo e a folha do mural)");
+      await provarConferir({ abrirPublica, fechar, ok, calmo, espera, textoTela });
     }
   } finally {
     await nav.close();

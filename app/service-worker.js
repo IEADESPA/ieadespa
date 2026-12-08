@@ -130,6 +130,8 @@ self.addEventListener("fetch", (evento) => {
   if (url.pathname === "/credencial.html" || url.pathname === "/credencial.js") return;
   // v72 — a página pública do QR da carteirinha (o QR fixo) também passa direto: o endereço leva o código, que nunca vence (portão v9, importante 3)
   if (url.pathname === "/conferir.html" || url.pathname === "/conferir.js") return;
+  // FASE 10, Financeiro, parte 10 (#127) — a página pública do QR do recibo do repasse e das folhas do mural também passa direto: o endereço leva o código do papel
+  if (url.pathname === "/conferir-financeiro.html" || url.pathname === "/conferir-financeiro.js") return;
   // v9.5 — a página do mapa do Google (moldura com sandbox) passa direto: nunca cai no index.html nem fica guardada
   if (url.pathname.startsWith("/mapa-territorial.")) return;
 

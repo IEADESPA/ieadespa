@@ -94,3 +94,40 @@ function apiMural(perfil, opcoes = {}) {
 }
 
 module.exports = { apiMural, ATAQUE, ENDERECO };
+
+// ---- a conferência pública (conferir-financeiro.html → GET /api/conferencia-financeira/{codigo}, a rota ConferirDocumentoFin) ----
+// O recibo que fechou novembro em Vila Nova ("V3NB-H2NV"), um recibo do meio do mês ("V3NB-K7MD") e as 3 folhas do mural de novembro ("V3NB-H2NV-1" a "-3"),
+// lidos pela regra de verdade (lerCodigo, conferenciaDoRecibo, conferenciaDaFolha); o resto, o 404 de verdade. opcoes.limite: 429; opcoes.falha: a página
+// de erro do Azure (500, em HTML); opcoes.ataque: o nome da congregação com HTML.
+const NAO_ENCONTRADO = { sucesso: false, situacao: "NAO_ENCONTRADO", mensagem: "Documento não encontrado. Confira o código e se o papel é desta Igreja." };
+const RECIBOS = {
+  "V3NB-H2NV": { numero: "2026-0412", mes: "2026-11-01", aceitoEm: "2026-12-03", entregue: c(1250), ultimo: true },
+  "V3NB-K7MD": { numero: "2026-0398", mes: "2026-11-01", aceitoEm: "2026-11-20", entregue: c(500), ultimo: false }
+};
+function apiConferencia(opcoes = {}) {
+  const estado = { pedidos: [] };
+  const PRE = "/api/conferencia-financeira/";
+  function responder(metodo, u) {
+    if (!u.pathname.startsWith(PRE)) return null;
+    const bruto = decodeURIComponent(u.pathname.slice(PRE.length));
+    estado.pedidos.push({ metodo, caminho: u.pathname, codigo: bruto });
+    if (opcoes.limite) return { status: 429, corpo: { sucesso: false, mensagem: "Muitas leituras seguidas. Aguarde um minuto e tente de novo." } };
+    if (opcoes.falha) return { status: 500, html: "<!doctype html><title>Erro</title><h1>O servidor falhou</h1>" };
+    const lido = regra.lerCodigo(bruto);
+    const rec = lido && RECIBOS[lido.codigo];
+    if (!rec) return { status: 404, corpo: NAO_ENCONTRADO };
+    const congregacao = opcoes.ataque ? ATAQUE : "Vila Nova";
+    let r;
+    if (lido.folha === null) r = regra.conferenciaDoRecibo({ ...rec, congregacao });
+    else {
+      if (!rec.ultimo) return { status: 404, corpo: NAO_ENCONTRADO };
+      const m = MURAIS.nov();
+      r = regra.conferenciaDaFolha(regra.montarMural({ congregacao, mes: m.mes, linhas: m.linhas.map(daPlanilha), fechamento: m.fechamento, codigo: m.codigo, assinaturas: m.assinaturas }), lido.folha);
+      if (!r) return { status: 404, corpo: NAO_ENCONTRADO };
+    }
+    return { corpo: { sucesso: true, codigo: lido.folha ? `${lido.codigo}-${lido.folha}` : lido.codigo, ...r, consultadoEm: "2026-12-08T13:00:00.000Z" } };
+  }
+  return { estado, responder };
+}
+
+module.exports.apiConferencia = apiConferencia;

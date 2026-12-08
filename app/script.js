@@ -808,12 +808,44 @@ function cancelarSegundoFatorAcao() {
 }
 
 // ---- "CRIE A SUA SENHA": uma vez, com o bilhete de 5 minutos que a credencial certa abriu (auth/entrar ou o código do "esqueci") ----
+// A tela é a da r37-senha "provisoria" (aprovada em 08/12/2026): a matrícula fixa com o nome, o olho na nova senha, as duas conferências enquanto a pessoa
+// digita, "Lembrar este aparelho" (começa como estava na entrada) e, para a provisória, o rodapé com a validade (senhaPessoa.VALIDADE_PROVISORIA_DIAS = 7).
 const TEXTO_CRIAR_SENHA = {
   PIN: "O PIN de 4 números acabou: agora cada pessoa entra com a sua senha. Crie a sua (uma vez só) e entre.",
-  PROVISORIA: "Você entrou com a senha provisória da secretaria. Crie agora a sua senha, que só você sabe.",
+  PROVISORIA: "Você entrou com a senha provisória da secretaria. Crie agora a sua senha, que só você sabe: ela vale para tudo no sistema.",
   FRACA: "A sua senha antiga é fácil de adivinhar. Crie uma nova: ela vale para tudo no sistema.",
   ESQUECI: "Código confirmado. Crie a sua nova senha."
 };
+// as boas-vindas sobre a foto (notebook): a de sempre e a de quem está criando a senha
+const FRASES_DA_ENTRADA = {
+  entrar: ["Que bom ter você de volta.", "Entre para cuidar da sua congregação, do seu departamento ou dos seus dados."],
+  criar: ["Seja bem-vindo ao sistema.", "Crie a sua senha uma vez e entre para cuidar do seu trabalho ou dos seus dados."]
+};
+function frasesDaEntrada(qual) {
+  const [titulo, texto] = FRASES_DA_ENTRADA[qual] || FRASES_DA_ENTRADA.entrar;
+  document.getElementById("boasvindasTitulo").textContent = titulo;
+  document.getElementById("boasvindasTexto").textContent = texto;
+}
+// a senha só aparece enquanto a pessoa quer: o olho alterna (os dois campos juntos, para ela conferir a repetição também)
+function verNovaSenha(mostrar) {
+  ["novaSenhaInput", "novaSenhaRepetir"].forEach((id) => { document.getElementById(id).type = mostrar ? "text" : "password"; });
+  const botao = document.getElementById("btnVerNovaSenha");
+  botao.setAttribute("aria-pressed", mostrar ? "true" : "false");
+  botao.setAttribute("aria-label", mostrar ? "Esconder a senha" : "Mostrar a senha");
+  const icone = botao.querySelector("[data-icone]");
+  icone.dataset.icone = mostrar ? "olhoRiscado" : "olho";
+  if (typeof pintarIcones === "function") pintarIcones(botao);
+}
+function alternarVerNovaSenhaAcao() {
+  verNovaSenha(document.getElementById("novaSenhaInput").type === "password");
+}
+// as duas conferências da tela, ao vivo: verde quando a regra já vale (a mesma regra que o "Salvar" confere e que o servidor confere de novo)
+function conferirNovaSenhaAcao() {
+  const senha = document.getElementById("novaSenhaInput").value;
+  const repetir = document.getElementById("novaSenhaRepetir").value;
+  document.getElementById("regraOitoCaracteres").classList.toggle("ok", [...senha].length >= 8);
+  document.getElementById("regraDuasIguais").classList.toggle("ok", senha.length > 0 && senha === repetir);
+}
 function mostrarCriarSenha(data, matricula) {
   const lembrar = entradaPendente ? !!entradaPendente.lembrar : document.getElementById("lembrarAparelho").checked;
   criarSenhaPendente = { bilhete: data.bilhete, matricula: String(matricula || "") };
@@ -823,8 +855,15 @@ function mostrarCriarSenha(data, matricula) {
   document.getElementById("cxCriarSenha").style.display = "block";
   document.getElementById("criarSenhaTexto").textContent = TEXTO_CRIAR_SENHA[data.criarSenha] || TEXTO_CRIAR_SENHA.ESQUECI;
   document.getElementById("criarSenhaMatricula").value = criarSenhaPendente.matricula;
+  const nome = typeof data.nome === "string" ? data.nome.trim() : "";
+  document.getElementById("criarSenhaQuem").textContent = nome ? `${criarSenhaPendente.matricula} · ${nome}` : criarSenhaPendente.matricula;
+  document.getElementById("criarSenhaRodape").hidden = data.criarSenha !== "PROVISORIA";
+  document.getElementById("criarLembrar").checked = lembrar;
   document.getElementById("resultadoCriarSenha").textContent = "";
   ["senhaPainel", "novaSenhaInput", "novaSenhaRepetir"].forEach((id) => { document.getElementById(id).value = ""; });
+  verNovaSenha(false);
+  conferirNovaSenhaAcao();
+  frasesDaEntrada("criar");
   document.getElementById("novaSenhaInput").focus();
 }
 
@@ -839,14 +878,16 @@ async function criarSenhaAcao() {
   if (p.enviando) return;   // o clique duplo em "Salvar" não manda dois pedidos
   p.enviando = true;
   msg.textContent = "Salvando…";
-  const lembrar = !!(entradaPendente && entradaPendente.lembrar);
+  const lembrar = document.getElementById("criarLembrar").checked;
   const data = await postJsonSemSessao(`${API_BASE}/auth/criar-senha`, { bilhete: p.bilhete, senha, lembrar });
   p.enviando = false;
   if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível salvar a senha."; return; }
   msg.textContent = "";
   criarSenhaPendente = null;
   entradaPendente = { matricula: p.matricula, senha, lembrar };
+  verNovaSenha(false);
   document.getElementById("cxCriarSenha").style.display = "none";
+  frasesDaEntrada("entrar");
   await seguirEntrada(data);
 }
 
@@ -854,9 +895,11 @@ function cancelarCriarSenhaAcao() {
   criarSenhaPendente = null;
   entradaPendente = null;
   ["novaSenhaInput", "novaSenhaRepetir"].forEach((id) => { document.getElementById(id).value = ""; });
+  verNovaSenha(false);
   document.getElementById("cxCriarSenha").style.display = "none";
   document.getElementById("cxLoginPainel").style.display = "block";
   document.getElementById("resultadoLogin").textContent = "";
+  frasesDaEntrada("entrar");
 }
 
 // Confirmação reforçada (os atos de dinheiro grande, cargo, delegação, exclusão LGPD): a rota responde 428 quando a última confirmação passou de 10 minutos e
@@ -2067,7 +2110,7 @@ registrarAcoes({
   cancelarDelegacaoAcao,
   confirmarCodigoAcessoAcao,
   criarDelegacaoAcao,
-  criarSenhaAcao, cancelarCriarSenhaAcao,
+  criarSenhaAcao, cancelarCriarSenhaAcao, conferirNovaSenhaAcao, alternarVerNovaSenhaAcao,
   encerrarSessaoAcao, entrarModulo, enviarAnexoModal,
   enviarPresenca,
   excluirAnexoModal,

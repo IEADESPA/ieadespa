@@ -2151,7 +2151,32 @@ html[data-tema="escuro"] [data-cor="conquistas"] { --cor-modulo: #67E8F9; --cor-
 .entrada-lembrar small { display: block; font-size: 0.82rem; color: var(--cor-texto-suave); }
 /* o aparelho lembrado: enquanto a entrada se renova sozinha ao abrir, o formulário de entrar não aparece (script.js, entrarPeloAparelhoLembrado) */
 #telaPainel.renovando-entrada #cxLoginPainel { visibility: hidden; }
-.campo-so-gerenciador { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; opacity: 0; pointer-events: none; }
+/* (input.campo-so-gerenciador vence a regra geral input[type="text"] { width: 100% }: sem isso o campo escondido media a tela inteira e a página
+   rolava de lado no "Crie a sua senha") */
+input.campo-so-gerenciador { position: absolute; top: 0; left: 0; width: 1px; min-width: 0; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; opacity: 0; pointer-events: none; }
+/* "Crie a sua senha" (r37-senha "provisoria", 08/12/2026): a matrícula fixa com o nome, o olho dentro do campo, as conferências que ficam verdes, a dica e
+   o rodapé da provisória; no celular a dica e a explicação do "Lembrar" saem, como no desenho */
+#cxCriarSenha .subtitle { margin: 0 0 14px; font-size: 0.9rem; }
+.criar-rotulo { display: block; margin-bottom: 6px; font-size: 0.8rem; color: var(--cor-texto-suave); }
+.criar-rotulo strong { font-size: 0.86rem; font-weight: 600; color: var(--cor-titulo); }
+.criar-quem { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--cor-campo-borda); border-radius: 10px; background: var(--cor-fundo); color: var(--cor-texto); font-size: 15px; font-variant-numeric: tabular-nums; }
+.criar-quem .icone { display: inline-flex; color: var(--cor-texto-suave); }
+.campo-com-olho { position: relative; }
+.campo-com-olho input { width: 100%; padding-right: 48px; }
+.btn-olho { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 10px; background: transparent; color: var(--cor-texto-suave); cursor: pointer; }
+.btn-olho:hover { color: var(--cor-titulo); }
+.btn-olho:focus-visible { outline: 2px solid var(--cor-foco); outline-offset: -4px; }
+.criar-regras { list-style: none; margin: -4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: var(--cor-texto-suave); }
+.criar-regras li { display: flex; align-items: center; gap: 6px; }
+.criar-regras .icone { display: inline-flex; opacity: 0.45; }
+.criar-regras li.ok { color: #0F766E; }
+.criar-regras li.ok .icone { opacity: 1; }
+.criar-dica { margin: 0 0 12px; font-size: 0.78rem; line-height: 1.45; color: var(--cor-texto-suave); }
+.criar-rodape { margin: 12px 0 0; font-size: 0.78rem; color: var(--cor-texto-suave); }
+@media (max-width: 899px) {
+  .criar-dica, #cxCriarSenha .entrada-lembrar small { display: none; }
+  #cxCriarSenha .entrada-lembrar { min-height: 0; margin-bottom: 12px; align-items: center; }
+}
 .prt-btn-ajuda {
   flex-direction: row; justify-content: flex-start; gap: 10px; text-align: left; min-height: 0; padding: 12px 14px; font-size: 14px; font-weight: 600;
   color: #991B1B; background: #FEF2F2; border: 1px solid #FCA5A5; border-radius: 12px;

@@ -114,6 +114,36 @@ export interface PosseFeita {
   readonly inicio: string;
   readonly fim: string;
 }
+/** F6d (r36-varios): um cargo que a pessoa escolhida já tem — "1º tesoureiro de Liberdade (nº 31)"; `acessoDe`: "tesoureiro de Liberdade" */
+export interface CargoQueTem {
+  readonly mandatoId: number;
+  readonly texto: string;
+  readonly acessoDe: string;
+  readonly nivel: LugarDoCargo;
+  readonly semCargo: boolean;
+}
+/** uma linha de "Como fica o acesso do João": o módulo, hoje (null: não entra), com o novo cargo e por que cargo */
+export interface ModuloComoFica {
+  readonly modulo: string;
+  readonly nome: string;
+  readonly hoje: string | null;
+  readonly depois: string | null;
+  readonly pelo: string;
+  readonly muda: boolean;
+}
+/** "Um cargo não alarga o outro": as partes da frase (o nome da pessoa entra na tela) */
+export interface RegraVariosCargos {
+  readonly ganha: string;
+  readonly fica: string;
+  readonly naoTraz: string;
+  readonly soDe: string | null;
+}
+/** GET estrutura/candidatos/{membroId}: null quando a pessoa não tem cargo nenhum (a tela de sempre) */
+export interface JaTem {
+  readonly cargos: readonly CargoQueTem[];
+  readonly modulos: readonly ModuloComoFica[];
+  readonly regra: RegraVariosCargos | null;
+}
 
 /** o painel da estrutura (GET estrutura/painel; r32-painel, com o texto da virada da r33) */
 export type AcaoDoAviso =

@@ -11,6 +11,7 @@
   import Linha from "../partes/Linha.svelte";
   import Etiq from "../partes/Etiq.svelte";
   import SiteVista from "../partes/SiteVista.svelte";
+  import BuscaPessoa from "../partes/BuscaPessoa.svelte";
   import { pedir, avisarFalha, qs } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { voltar } from "../estado.svelte";
@@ -29,7 +30,6 @@
   let dia = $state<number | null>(null);
   let hora = $state("");
   let responsavel = $state<PessoaAchada | null>(null);
-  let busca = $state("");
   let endereco = $state("");
   $effect(() => {
     void tentativa;
@@ -48,7 +48,7 @@
       const atual = pontoId ? f.dados.pontos.find((p) => p.id === pontoId) : null;
       if (atual) {
         bairroId = atual.bairroId; dia = atual.dia; hora = atual.hora ?? ""; endereco = atual.endereco ?? "";
-        responsavel = atual.responsavel; busca = atual.responsavel?.nome ?? "";
+        responsavel = atual.responsavel;
       }
     })();
     return () => ctl.abort();
@@ -57,30 +57,11 @@
   const achou = $derived(!editando || !!form?.pontos.some((p) => p.id === pontoId));
   const bairro = $derived(bairros.find((b) => b.bairroId === bairroId) ?? null);
 
-  // a busca do responsável: os membros da congregação, em comunhão (a partir de 2 letras, depois de uma pausa curta)
-  let achados = $state<readonly PessoaAchada[]>([]);
-  let buscando = $state(false);
-  $effect(() => {
-    const t = busca.trim();
-    if (responsavel && t === responsavel.nome) { achados = []; return; }
-    if (t.length < 2) { achados = []; return; }
-    const ctl = new AbortController();
-    const espera = setTimeout(() => {
-      buscando = true;
-      void (async () => {
-        const r = await pedir<{ pessoas: readonly PessoaAchada[] }>(`/estrutura-igrejas/responsavel/${congregacaoId}${qs({ q: t })}`, { sinal: ctl.signal });
-        if (ctl.signal.aborted) return;
-        buscando = false;
-        achados = r.ok ? r.dados.pessoas : [];
-      })();
-    }, 250);
-    return () => { clearTimeout(espera); ctl.abort(); };
-  });
-  function digitar(t: string) {
-    busca = t;
-    if (responsavel && t !== responsavel.nome) responsavel = null;
+  // a busca do responsável: os membros da congregação, em comunhão
+  async function buscarResponsavel(t: string, sinal: AbortSignal): Promise<readonly PessoaAchada[]> {
+    const r = await pedir<{ pessoas: readonly PessoaAchada[] }>(`/estrutura-igrejas/responsavel/${congregacaoId}${qs({ q: t })}`, { sinal });
+    return r.ok ? r.dados.pessoas : [];
   }
-  function escolher(p: PessoaAchada) { responsavel = p; busca = p.nome; achados = []; }
 
   const pronto = $derived(bairroId !== null && dia !== null && /^\d{2}:\d{2}$/.test(hora) && responsavel !== null);
   const siteTexto = $derived(`Ponto de culto no ${bairro?.nome ?? "bairro"}${dia !== null && hora ? ` · ${DIAS_MIN[dia]}, às ${horaBr(hora)}` : ""}\nSem o endereço da casa.`);
@@ -120,19 +101,8 @@
       <input type="time" class="hora" aria-label="Hora" step="300" value={hora} oninput={(e) => (hora = e.currentTarget.value)} />
     </CampoCaixa>
   </div>
-  <div class="resp">
-    <CampoCaixa rotulo="Responsável*" para="ponto-resp" icone="pessoa">
-      <input id="ponto-resp" type="text" maxlength="80" autocomplete="off" placeholder="Digite o nome" role="combobox" aria-expanded={achados.length > 0}
-        aria-controls="ponto-resp-lista" aria-autocomplete="list" value={busca} oninput={(e) => digitar(e.currentTarget.value)} />
-    </CampoCaixa>
-    {#if achados.length}
-      <ul class="achados" id="ponto-resp-lista" role="listbox" aria-label="Membros da congregação">
-        {#each achados as p (p.membroId)}<li role="option" aria-selected="false"><button type="button" onclick={() => escolher(p)}>{p.nome}</button></li>{/each}
-      </ul>
-    {:else if busca.trim().length >= 2 && !responsavel && !buscando}
-      <p class="dica">Nenhum membro em comunhão da congregação com esse nome.</p>
-    {/if}
-  </div>
+  <BuscaPessoa id="ponto-resp" rotulo="Responsável*" icone="pessoa" lista="Membros da congregação" vazio="Nenhum membro em comunhão da congregação com esse nome."
+    escolhido={responsavel} buscar={buscarResponsavel} onescolher={(p) => (responsavel = p)} />
   <CampoCaixa rotulo="Endereço da casa" para="ponto-casa" icone="cadeado" nota="só a liderança vê">
     <input id="ponto-casa" type="text" maxlength="300" autocomplete="off" value={endereco} oninput={(e) => (endereco = e.currentTarget.value)} />
   </CampoCaixa>
@@ -188,10 +158,6 @@
   .par { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
   .dia { flex: 1.2 !important; }
   .hora { flex: 1 !important; }
-  .resp { position: relative; display: flex; flex-direction: column; gap: 4px; }
-  .achados { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--sv-borda); border-radius: 10px; background: var(--sv-sup); box-shadow: 0 6px 18px rgba(10, 35, 66, .08); }
-  .achados button { font: inherit; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--sv-titulo); font-size: 13.5px; cursor: pointer; min-height: 40px; }
-  .achados button:hover, .achados button:focus-visible { background: #FFF8E1; outline: none; }
   .lista { list-style: none; margin: 0; padding: 0; }
   .dica { margin: 0; font-size: 12.5px; color: var(--sv-suave); }
   .falha { margin: 0; font-size: 13px; font-weight: 600; color: var(--sv-atr); }

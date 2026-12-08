@@ -32,6 +32,8 @@
   import AreasNumeros from "./telas/AreasNumeros.svelte";
   import CongregacaoNova from "./telas/CongregacaoNova.svelte";
   import PontoCulto from "./telas/PontoCulto.svelte";
+  import AreaNova from "./telas/AreaNova.svelte";
+  import TrocarPastor from "./telas/TrocarPastor.svelte";
 
   void lerInicio();
 
@@ -163,8 +165,10 @@
         {:else if nav.rota.tela === "areas"}<AreasNumeros celular={tela.celular} />
         {:else if nav.rota.tela === "nova"}<CongregacaoNova celular={tela.celular} />
         {:else if nav.rota.tela === "ponto"}{@const r = nav.rota}<PontoCulto congregacaoId={r.congregacaoId} pontoId={r.pontoId} celular={tela.celular} {onnome} />
+        {:else if nav.rota.tela === "areaNova"}<AreaNova celular={tela.celular} />
+        {:else if nav.rota.tela === "trocarPastor"}{@const r = nav.rota}<TrocarPastor areaId={r.areaId} celular={tela.celular} />
         {:else}
-          {@const rotulo = nav.rota.tela === "areaNova" || nav.rota.tela === "trocarPastor" ? DE_AREAS[nav.rota.tela] : ROTULOS[nav.rota.tela]}
+          {@const rotulo = ROTULOS[nav.rota.tela]}
           <div class="pilha">
             {#if !tela.celular}<Cabecalho titulo={rotulo} />{/if}
             <EmConstrucao titulo={rotulo} texto="Esta tela já foi aprovada e está sendo construída. Até lá, o que estava nas telas de hoje continua valendo." />

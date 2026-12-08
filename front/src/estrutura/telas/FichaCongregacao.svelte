@@ -11,6 +11,7 @@
   import EmConstrucao from "../../comum/EmConstrucao.svelte";
   import Chip from "../../comum/Chip.svelte";
   import CartaoDiretoria from "../partes/CartaoDiretoria.svelte";
+  import TrocaDaArea from "../partes/TrocaDaArea.svelte";
   import Mais from "../partes/Mais.svelte";
   import EnderecoESite from "./EnderecoESite.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
@@ -122,6 +123,8 @@
     {/if}
 
     {#if aba === "resumo"}
+      <!-- r36AreaLocal: a troca do pastor de área marcada (só quando há) -->
+      <TrocaDaArea congregacaoId={c.id} titulo={`${c.nome}${c.numero ? ` (nº ${c.numero})` : ""}`} {celular} />
       {#if celular}
         <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} />
         <Cartao pad="justo">

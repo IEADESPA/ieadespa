@@ -28,6 +28,10 @@
   // o mapa e os bairros (F9, ramo v10-estrutura-f8)
   import Mapa from "./telas/Mapa.svelte";
   import BairrosCidade from "./telas/BairrosCidade.svelte";
+  // as áreas, os números e as congregações (F10, ramo v10-estrutura-f8)
+  import AreasNumeros from "./telas/AreasNumeros.svelte";
+  import CongregacaoNova from "./telas/CongregacaoNova.svelte";
+  import PontoCulto from "./telas/PontoCulto.svelte";
 
   void lerInicio();
 
@@ -35,7 +39,10 @@
   let nomeDaTela = $state("");
   // a agenda (F8): as telas de dentro têm o caminho próprio, abaixo
   type TelaDaAgenda = "domingosLocal" | "pedirMudanca" | "acrescentar" | "ponto" | "agendaDomingos" | "ceias" | "pedidosAgenda";
-  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | TelaDaAgenda>, string> = {
+  // as telas de dentro de "Áreas e números" (F10): o caminho é "Estrutura › Áreas e números › …"
+  const DE_AREAS = { nova: "Congregação nova", areaNova: "Área nova", trocarPastor: "Trocar o pastor" } as const;
+  type TelaDeAreas = keyof typeof DE_AREAS;
+  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | TelaDaAgenda | TelaDeAreas>, string> = {
     painel: "Painel da estrutura", cultos: "Cultos e pontos", mapa: "Mapa", diretoria: "Diretoria e cargos", acessos: "Acessos dos cargos",
     termos: "Termos de posse", assinar: "Termos para assinar", agenda: "Agenda padrão", modelos: "Modelos do termo", perfis: "Perfis de acesso",
     bairros: "Bairros da cidade", areas: "Áreas e números"
@@ -86,7 +93,8 @@
       const lugar = nomeDaTela || (nivel === "area" && r.tela === "cultos" && r.congregacaoId === null ? inicio.dados?.areas[0]?.nome : inicio.dados?.congregacoes[0]?.nome);
       const deCultos = r.tela !== "cultos" && "congregacaoId" in r ? () => ir({ tela: "cultos", congregacaoId: r.congregacaoId }, true) : undefined;
       if (lugar) partes.push({ rotulo: lugar });
-      const SUB: Record<string, string> = { pedirMudanca: "Pedir mudança", acrescentar: "Acrescentar culto", ponto: "Ponto de culto" };
+      const SUB: Record<string, string> = { pedirMudanca: "Pedir mudança", acrescentar: "Acrescentar culto",
+        ponto: r.tela === "ponto" && r.pontoId !== null ? "Mudar o ponto de culto" : "Ponto de culto novo" };
       if (r.tela === "cultos" || r.tela === "domingosLocal") partes.push({ rotulo: "Cultos e pontos de culto", ...(deCultos ? { ir: deCultos } : {}) });
       else partes.push({ rotulo: SUB[r.tela] ?? "" });
       titulo = SUB[r.tela] ?? "Cultos e pontos";
@@ -101,6 +109,10 @@
       if (lugar) partes.push({ rotulo: lugar });
       partes.push({ rotulo: ROTULOS.mapa });
       titulo = ROTULOS.mapa;
+    } else if (r.tela === "nova" || r.tela === "areaNova" || r.tela === "trocarPastor") {
+      // r35Nova / r36: "Estrutura › Áreas e números › Congregação nova" (e "› Área nova", "› Trocar o pastor")
+      partes.push({ rotulo: ROTULOS.areas, ir: () => ir({ tela: "areas" }, true) }, { rotulo: DE_AREAS[r.tela] });
+      titulo = DE_AREAS[r.tela];
     } else if (r.tela === "painel") {
       // r32-painel: "Estrutura › Painel"; no celular, a barra diz "Estrutura"
       partes.push({ rotulo: "Painel" });
@@ -148,8 +160,11 @@
         {:else if nav.rota.tela === "pedidosAgenda"}{@const r = nav.rota}<PedidosAgenda pedidoId={r.pedidoId} celular={tela.celular} />
         {:else if nav.rota.tela === "mapa"}<Mapa celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "bairros"}<BairrosCidade celular={tela.celular} />
+        {:else if nav.rota.tela === "areas"}<AreasNumeros celular={tela.celular} />
+        {:else if nav.rota.tela === "nova"}<CongregacaoNova celular={tela.celular} />
+        {:else if nav.rota.tela === "ponto"}{@const r = nav.rota}<PontoCulto congregacaoId={r.congregacaoId} pontoId={r.pontoId} celular={tela.celular} {onnome} />
         {:else}
-          {@const rotulo = nav.rota.tela === "ponto" ? "Ponto de culto" : ROTULOS[nav.rota.tela]}
+          {@const rotulo = nav.rota.tela === "areaNova" || nav.rota.tela === "trocarPastor" ? DE_AREAS[nav.rota.tela] : ROTULOS[nav.rota.tela]}
           <div class="pilha">
             {#if !tela.celular}<Cabecalho titulo={rotulo} />{/if}
             <EmConstrucao titulo={rotulo} texto="Esta tela já foi aprovada e está sendo construída. Até lá, o que estava nas telas de hoje continua valendo." />

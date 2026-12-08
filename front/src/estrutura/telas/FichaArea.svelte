@@ -12,6 +12,8 @@
   import { pedir, avisarFalha } from "../../comum/api";
   import { ir, inicio } from "../estado.svelte";
   import type { FichaArea, LinhaDiretoria, Tom } from "../tipos";
+  // F10 (ramo v10-estrutura-f8): o aviso da congregação nova na área (r35IgArea) e a marca "nova" na linha
+  import AvisoAreaNova from "../partes/AvisoAreaNova.svelte";
 
   interface Props { areaId: number | null; celular: boolean; onnome: (n: string) => void }
   let { areaId, celular, onnome }: Props = $props();
@@ -21,6 +23,7 @@
   let erro = $state("");
   let tentativa = $state(0);
   let todas = $state(false);
+  let novas = $state<ReadonlySet<number>>(new Set());
   $effect(() => {
     const id = alvo;
     void tentativa;
@@ -65,6 +68,7 @@
   {@const f = ficha}
   <div class="ficha" class:celular>
     {#if celular}
+      <AvisoAreaNova areaId={f.area.id} onnovas={(ids) => (novas = ids)} />
       <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} semQuem onpreencher={preencher} />
       <div class="faixa">
         <strong>{f.congregacoes.length === 1 ? "A congregação" : `As ${f.congregacoes.length} congregações`}</strong>
@@ -74,7 +78,7 @@
         <ul class="lista-cel">
           {#each visiveis as c (c.id)}
             <li><button type="button" onclick={() => abrir(c.id)}>
-              <span class="txt"><strong>{c.numero ?? "—"} · {c.nome}</strong><small>{c.dirigente ?? "sem dirigente"}</small></span>
+              <span class="txt"><strong>{c.numero ?? "—"} · {c.nome}</strong><small>{novas.has(c.id) ? "nova · " : ""}{c.dirigente ?? "sem dirigente"}</small></span>
               <Chip tom={TOM[c.situacao.tom]}>{curta(c.situacao.texto)}</Chip>
             </button></li>
           {/each}
@@ -86,6 +90,7 @@
           <button type="button" class="botao-linha" onclick={() => ir({ tela: "mapa" })}><Icone nome="mapa" tam={17} traco={2} />Ver no mapa</button>
         {/snippet}
       </Cabecalho>
+      <AvisoAreaNova areaId={f.area.id} onnovas={(ids) => (novas = ids)} />
       <div class="dois">
         <div class="col">
           <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} onpreencher={preencher}
@@ -105,7 +110,7 @@
               {#each f.congregacoes as c (c.id)}
                 <tr>
                   <td class="num">{c.numero ?? "—"}</td>
-                  <td><button type="button" class="link" onclick={() => abrir(c.id)}>{c.nome}</button></td>
+                  <td><button type="button" class="link" onclick={() => abrir(c.id)}>{c.nome}</button>{#if novas.has(c.id)}{" "}<Chip tom="pendente">nova</Chip>{/if}</td>
                   <td>{#if c.dirigente}{c.dirigente}{:else}<Chip tom="atrasado">sem dirigente</Chip>{/if}</td>
                   <td class="vagos">{#if c.vagos}<Chip tom={TOM[tomDosVagos(c.situacao.tom)]}>{String(c.vagos)}</Chip>{:else}0{/if}</td>
                   <td><Chip tom={TOM[c.situacao.tom]}>{c.situacao.texto}</Chip></td>

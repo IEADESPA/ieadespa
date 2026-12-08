@@ -1,18 +1,18 @@
-<!-- "Como aparece no site" (r34CultosCong, r36AgLocal): a faixa marinho com o endereço da página da igreja e o texto dos cultos que o site mostra.
-     A primeira linha vai em negrito até o " · depois" (como no desenho). -->
+<!-- "Como aparece no site" (r34CultosCong, r36AgLocal, r35Ponto): a faixa marinho com o endereço da página da igreja (o ponto de culto não tem: só
+     "como aparece no site") e o texto que o site mostra. A primeira linha vai em negrito até o `corte` (" · depois" nos cultos; " · " no ponto). -->
 <script lang="ts">
-  interface Props { endereco: string; texto: string }
-  let { endereco, texto }: Props = $props();
+  interface Props { endereco?: string; texto: string; corte?: string }
+  let { endereco = "", texto, corte = " · depois" }: Props = $props();
   const linhas = $derived(texto.split("\n").filter(Boolean));
   const primeira = $derived.by(() => {
     const l = linhas[0] ?? "";
-    const i = l.indexOf(" · depois");
+    const i = l.indexOf(corte);
     return i > 0 ? { forte: l.slice(0, i), resto: l.slice(i) } : { forte: l, resto: "" };
   });
 </script>
 
 <div class="site">
-  <div class="faixa"><span class="logo" aria-hidden="true"><img src="icones/icone-192.png" alt="" /></span><span>{endereco} · como aparece no site</span></div>
+  <div class="faixa"><span class="logo" aria-hidden="true"><img src="icones/icone-192.png" alt="" /></span><span>{endereco ? `${endereco} · como aparece no site` : "como aparece no site"}</span></div>
   <p>
     <strong>{primeira.forte}</strong>{primeira.resto}
     {#each linhas.slice(1) as l, i (i)}<br />{l}{/each}

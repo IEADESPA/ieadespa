@@ -20,6 +20,7 @@
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { inicio } from "../estado.svelte";
+  import Numeros from "../partes/Numeros.svelte";
   import { dataBr } from "../agenda";
   import { membros, temLugar, PARAUAPEBAS, type BairrosDaGeral, type BairroDaLista, type Lugar } from "../mapa";
 
@@ -220,11 +221,7 @@
   {@const t = dados.totais}
   <div class="bairros" class:celular>
     {#if celular}
-      <div class="nums">
-        <div><strong>{t.naLista}</strong><small>na lista</small></div>
-        <div><strong>{t.pedidos}</strong><small>pedidos</small></div>
-        <div><strong>{t.aMao.toLocaleString("pt-BR")}</strong><small>à mão</small></div>
-      </div>
+      <Numeros itens={[{ n: t.naLista, rotulo: "na lista" }, { n: t.pedidos, rotulo: "pedidos" }, { n: t.aMao, rotulo: "à mão" }]} />
       {@render formulario()}
       {#if editando}{@render cartaoOndeFica()}{/if}
       {@render pedidos()}
@@ -299,10 +296,6 @@
   .botoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .marca { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--sv-texto); min-height: 36px; }
   .marca input { width: 18px; height: 18px; accent-color: #FFB800; }
-  .nums { display: flex; gap: 8px; }
-  .nums div { flex: 1; min-width: 0; background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 12px; padding: 7px 10px; line-height: 1.2; display: flex; flex-direction: column; }
-  .nums strong { font-size: 19px; color: var(--sv-titulo); }
-  .nums small { font-size: 11.5px; color: var(--sv-suave); }
   .lista-cel { list-style: none; margin: 0; padding: 0 12px; background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 14px; }
   .lista-cel li + li { border-top: 1px solid var(--sv-linha); }
   .lista-cel button { font: inherit; width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 0; background: transparent; border: 0; text-align: left; cursor: pointer; }

@@ -35,7 +35,11 @@ export type Rota =
   | { readonly tela: "modelos" }
   | { readonly tela: "perfis" }
   | { readonly tela: "bairros" }
-  | { readonly tela: "areas" };
+  | { readonly tela: "areas" }
+  /** só por dentro (a Geral, de "Áreas e números"): a congregação nova (r35Nova), a área nova (r36AreaNova) e trocar o pastor de uma área (r36Trocar) */
+  | { readonly tela: "nova" }
+  | { readonly tela: "areaNova" }
+  | { readonly tela: "trocarPastor"; readonly areaId: number };
 
 export type AbaFicha = "resumo" | "diretoria" | "cultos" | "endereco" | "historico";
 const ABAS: readonly AbaFicha[] = ["resumo", "diretoria", "cultos", "endereco", "historico"];
@@ -59,6 +63,7 @@ export function lerRota(x: unknown): Rota | null {
 export function itemDoMenu(r: Rota): ChaveMenu {
   if (r.tela === "domingosLocal" || r.tela === "pedirMudanca" || r.tela === "acrescentar" || r.tela === "ponto") return "cultos";
   if (r.tela === "agendaDomingos" || r.tela === "ceias" || r.tela === "pedidosAgenda") return "agenda";
+  if (r.tela === "nova" || r.tela === "areaNova" || r.tela === "trocarPastor") return "areas";
   return r.tela === "area" ? "ficha" : r.tela === "preencher" ? "diretoria" : r.tela === "termo" ? r.de : r.tela === "balcao" ? "termos" : r.tela;
 }
 

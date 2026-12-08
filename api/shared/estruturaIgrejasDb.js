@@ -73,7 +73,7 @@ async function areasDaGeral(pool, hoje) {
 // ---------- a congregação nova (r35Nova; só a Geral) ----------
 // o que o formulário precisa: as áreas (pelo número), o próximo número e os pontos de culto que podem virar congregação. Os bairros vêm da lista do mapa
 // (GET /api/estrutura-mapa/escolher), sem repetir aqui.
-async function formNova(pool) {
+async function formNova(pool, hoje) {
   const [areas, numeros, pontos] = await Promise.all([
     pool.request().query(`SELECT AreaId, Nome, Numero FROM Areas WHERE Ativa = 1`),
     pool.request().query(`SELECT MAX(Numero) AS Maior FROM Congregacoes WHERE Ativa = 1`),
@@ -83,6 +83,7 @@ async function formNova(pool) {
   ]);
   const maior = num((numeros.recordset[0] || {}).Maior);
   return {
+    hoje,
     areas: areas.recordset.map((a) => ({ id: a.AreaId, nome: a.Nome, numero: num(a.Numero) })).sort(porNumero),
     proximoNumero: R.proximoNumero(maior ? [maior] : []),
     pontos: pontos.recordset.map((e) => ({ id: e.ExtensaoId, nome: e.Nome, bairro: e.Bairro || null, bairroId: e.BairroId || null,
@@ -176,7 +177,7 @@ async function congregacaoNoAlcance(rq, visao, id) {
   return c && auth.estaNoEscopo(visao, c.Nome) ? c : null;
 }
 
-async function formPonto(pool, visao, congregacaoId) {
+async function formPonto(pool, visao, congregacaoId, hoje) {
   const id = auth.idDeRota(congregacaoId);
   if (!id) return NAO_ACHOU;
   const c = await congregacaoNoAlcance(() => pool.request(), visao, id);
@@ -187,6 +188,7 @@ async function formPonto(pool, visao, congregacaoId) {
     FROM ExtensoesTenda e LEFT JOIN MembroReferencia r ON r.MembroId = e.ResponsavelMembroId
     WHERE e.CongregacaoMaeId = @id AND e.Ativa = 1 AND e.EmancipadaEm IS NULL`);
   return {
+    hoje,
     congregacao: { id: c.CongregacaoId, nome: c.Nome },
     pontos: r.recordset.map((e) => ({ id: e.ExtensaoId, nome: e.Nome, bairro: e.Bairro || null, bairroId: e.BairroId || null,
       dia: e.DiaSemana === null || e.DiaSemana === undefined ? null : Number(e.DiaSemana), hora: e.Hora || null, endereco: e.Endereco || null,
@@ -283,6 +285,7 @@ async function avisosDaArea(pool, visao, areaIdRota, hoje) {
   const novas = congs.filter((c) => { const a = iso(c.AbertaEm); return a && a >= desde && a <= hoje; });
   const dirigentes = novas.length ? await cargosDeHoje(pool, "CONGREGACAO", "Dirigente", hoje) : new Map();
   return {
+    hoje,
     novas: novas.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: num(c.Numero), abertaEm: iso(c.AbertaEm), semDirigente: !dirigentes.has(c.CongregacaoId) }))
       .sort(porNumero)
   };

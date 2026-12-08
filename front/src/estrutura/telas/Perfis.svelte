@@ -1,0 +1,295 @@
+<!-- O PERFIL DE CADA CARGO (r36-perfis; só a Secretaria Geral). À esquerda, os 10 cargos da lista fixa por nível, com quantas pessoas estão no cargo e os
+     módulos; à direita, o cargo escolhido: o alcance (vem do nível), o 1º e o 2º (o mesmo perfil) ou de quando vale, o que exige, os 3 módulos com a chave
+     de ligar e, só para ler, as funções que cada módulo ligado traz no nível do cargo. "Salvar o perfil" vale na hora (o servidor derruba as sessões de
+     quem está no cargo, que entra de novo com o perfil novo e a mesma senha); "Quem tem este cargo" abre a lista ali mesmo. No celular: a lista e, ao
+     tocar, o cargo. -->
+<script lang="ts">
+  import Cabecalho from "../../comum/Cabecalho.svelte";
+  import Cartao from "../../comum/Cartao.svelte";
+  import Botao from "../../comum/Botao.svelte";
+  import Estado from "../../comum/Estado.svelte";
+  import Icone from "../../comum/Icone.svelte";
+  import Chip from "../../comum/Chip.svelte";
+  import Fatos from "../partes/Fatos.svelte";
+  import Interruptor from "../partes/Interruptor.svelte";
+  import { pedir, avisarFalha } from "../../comum/api";
+  import { ponte } from "../../comum/ponte";
+  import { dataBr } from "../../comum/formato";
+  import { MODULOS, FUNCOES, NO_NIVEL, ROTULO_DO_GRUPO, ALCANCE, nomeDoModulo, oQueNaoVe, resumoDosModulos, nomeNaLista, pessoas } from "../perfis";
+  import type { ModuloDoPerfil, PerfilDoCargo, PerfisDosCargos, PerfilSalvo, QuemTemOCargo } from "../tipos";
+
+  interface Props { celular: boolean }
+  let { celular }: Props = $props();
+
+  // ---------- os perfis ----------
+  let dados = $state<PerfisDosCargos | null>(null);
+  let erro = $state("");
+  let tentativa = $state(0);
+  $effect(() => {
+    void tentativa;
+    const ctl = new AbortController();
+    erro = "";
+    void (async () => {
+      const r = await pedir<PerfisDosCargos>("/estrutura/perfis", { sinal: ctl.signal });
+      if (ctl.signal.aborted) return;
+      if (r.ok) dados = r.dados;
+      else { erro = r.mensagem; avisarFalha(r); }
+    })();
+    return () => ctl.abort();
+  });
+  const todos = $derived(dados?.grupos.flatMap((g) => g.cargos) ?? []);
+
+  // o escolhido: no notebook, o primeiro da lista; no celular, nenhum até tocar
+  let cargoId = $state<number | null>(null);
+  const escolhido = $derived(todos.find((c) => c.cargoId === cargoId) ?? (celular ? null : todos[0] ?? null));
+
+  // ---------- os módulos ligados (o rascunho, até salvar) ----------
+  let ligados = $state<ModuloDoPerfil[]>([]);
+  let salvando = $state(false);
+  $effect(() => { ligados = escolhido ? [...escolhido.modulos] : []; });
+  const naOrdem = (lista: readonly ModuloDoPerfil[]) => MODULOS.map((m) => m.chave).filter((k) => lista.includes(k));
+  function alternar(m: ModuloDoPerfil) {
+    ligados = ligados.includes(m) ? ligados.filter((x) => x !== m) : naOrdem([...ligados, m]);
+  }
+
+  async function salvar() {
+    if (!escolhido || salvando) return;
+    const modulos = naOrdem(ligados);
+    if (modulos.join(",") === escolhido.modulos.join(",")) { ponte().avisar("O perfil já está assim: nada mudou."); return; }
+    salvando = true;
+    const r = await pedir<PerfilSalvo>(`/estrutura/perfis/${escolhido.cargoId}`, { metodo: "POST", corpo: { modulos } });
+    salvando = false;
+    if (!r.ok) { avisarFalha(r); return; }
+    const nome = nomeNaLista(escolhido.nome, escolhido.posicoes);
+    ponte().avisar(escolhido.nivel === "GERAL" || !r.dados.sessoesEncerradas
+      ? `Perfil de ${nome} salvo.`
+      : `Perfil de ${nome} salvo. Vale na hora: quem está no cargo entra de novo, com a mesma senha, e já com o perfil novo.`, "sucesso");
+    cargoId = escolhido.cargoId;
+    tentativa += 1;
+  }
+
+  // ---------- quem tem este cargo ----------
+  let quem = $state<QuemTemOCargo | null>(null);
+  let abrindoQuem = $state(false);
+  let erroQuem = $state("");
+  let quemAberto = $state(false);
+  $effect(() => { void escolhido?.cargoId; quemAberto = false; quem = null; erroQuem = ""; });
+  async function verQuem() {
+    if (!escolhido) return;
+    if (quemAberto) { quemAberto = false; return; }
+    quemAberto = true;
+    abrindoQuem = true;
+    erroQuem = "";
+    const r = await pedir<QuemTemOCargo>(`/estrutura/perfis/${escolhido.cargoId}`);
+    abrindoQuem = false;
+    if (r.ok) quem = r.dados;
+    else { erroQuem = r.mensagem; avisarFalha(r); }
+  }
+
+  const SEM_PERFIL_NOVO = "Os 10 cargos da lista fixa já têm o perfil deles: é só abrir o cargo e ligar ou desligar os módulos.";
+</script>
+
+{#snippet linhaDoCargo(c: PerfilDoCargo)}
+  <span class="ic" aria-hidden="true"><Icone nome="escudo" tam={15} traco={2} /></span>
+  <span class="txt"><strong>{nomeNaLista(c.nome, c.posicoes)}</strong><small>{pessoas(c.pessoas)} · {resumoDosModulos(c.modulos)}</small></span>
+{/snippet}
+
+{#snippet lista(d: PerfisDosCargos)}
+  <div class="grupos">
+  {#each d.grupos as g (g.nivel)}
+    <div class="grupo">{ROTULO_DO_GRUPO[g.nivel]}</div>
+    <ul class="lista">
+      {#each g.cargos as c (c.cargoId)}
+        <li class:sel={!celular && escolhido?.cargoId === c.cargoId}>
+          <button type="button" class="linha" aria-current={!celular && escolhido?.cargoId === c.cargoId ? "true" : undefined} onclick={() => (cargoId = c.cargoId)}>
+            {@render linhaDoCargo(c)}
+            {#if celular}<span class="seta" aria-hidden="true"><Icone nome="seta" tam={16} traco={2.2} /></span>{/if}
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/each}
+  </div>
+{/snippet}
+
+{#snippet funcoes(c: PerfilDoCargo, m: ModuloDoPerfil, max: number)}
+  {@const L = FUNCOES[m][c.nivel]}
+  {@const V = max ? L.slice(0, max) : L}
+  <div class="caixa">
+    <div class="caixa-topo">
+      <Icone nome="cadeado" tam={14} traco={2} />
+      <strong>{nomeDoModulo(m)} {NO_NIVEL[c.nivel]}: o que vê</strong>
+      <span class="ler">só para ler</span>
+    </div>
+    <ul class="funcoes" class:duas={!celular && L.length >= 6}>
+      {#each V as f (f)}<li><span class="ok" aria-hidden="true"><Icone nome="check" tam={14} traco={2.4} /></span><span>{f}</span></li>{/each}
+    </ul>
+    {#if L.length > V.length}<span class="mais">e mais {L.length - V.length}</span>{/if}
+  </div>
+{/snippet}
+
+{#snippet quemTem()}
+  {#if quemAberto}
+    <div class="quem" aria-live="polite">
+      {#if abrindoQuem}<Estado tipo="carregando" linhas={2} />
+      {:else if erroQuem}<p class="erro" role="alert">{erroQuem}</p>
+      {:else if quem && !quem.pessoas.length}<p class="nota">Ninguém está neste cargo hoje.</p>
+      {:else if quem}
+        <div class="subtit">Quem está no cargo hoje ({quem.pessoas.length})</div>
+        <ul class="lista">
+          {#each quem.pessoas as p (p.mandatoId)}
+            <li class="pessoa">
+              <span class="txt"><strong>{p.nome}</strong><small>{p.rotulo}{p.lugar ? ` · ${p.lugar}` : ""}{p.numero != null ? ` (nº ${p.numero})` : ""}</small></span>
+              {#if p.valendo === null}<Chip tom="neutro">pela tela de Permissões</Chip>
+              {:else if p.valendo}<Chip tom="ok">valendo</Chip>
+              {:else}<Chip tom="pendente">falta aceitar o termo</Chip>{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet perfil(c: PerfilDoCargo)}
+  {@const dois = c.posicoes > 1}
+  <Fatos {celular} linhas={[
+    ["Alcance", `${ALCANCE[c.nivel]} (vem do nível, não se muda)`],
+    dois ? ["O 1º e o 2º", "o mesmo perfil: os dois fazem as mesmas coisas"] : ["Vale", "desde o aceite do termo até o cargo acabar"],
+    ["Exige", "membro há 90 dias ou mais · o termo de posse aceito"]
+  ]} />
+  <div class="subtit">{celular ? "Os módulos do cargo" : "Os módulos do cargo: ligue o módulo, e as funções do nível vêm junto"}</div>
+  <div class="modulos" class:celular role="group" aria-label="Os módulos do cargo de {nomeNaLista(c.nome, c.posicoes)}">
+    {#each MODULOS as m (m.chave)}
+      {@const on = ligados.includes(m.chave)}
+      <button type="button" class="mod" class:on role="switch" aria-checked={on} onclick={() => alternar(m.chave)}>
+        {#if celular}
+          <span class="mod-nome">{m.nome}</span><span class="mod-sub">{on ? "entra" : "não entra"}</span>
+        {:else}
+          <span class="mod-txt"><span class="mod-nome">{m.nome}</span><span class="mod-sub">{on ? "entra no cargo" : "não entra"}</span></span>
+        {/if}
+        <Interruptor ligado={on} />
+      </button>
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet caixas(c: PerfilDoCargo)}
+  {@const mods = naOrdem(ligados)}
+  {#if !mods.length}
+    <p class="nota">Sem módulo nenhum, o cargo não dá acesso pelo sistema: a pessoa entra como membro.</p>
+  {:else if mods.length === 1}
+    {@render funcoes(c, mods[0] ?? "membros", celular ? 4 : 0)}
+  {:else}
+    <div class="caixas" class:celular>{#each mods as m (m)}{@render funcoes(c, m, celular ? 2 : 0)}{/each}</div>
+  {/if}
+{/snippet}
+
+{#if erro && !dados}
+  <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
+{:else if !dados}
+  <Estado tipo="carregando" linhas={6} />
+{:else}
+  {@const d = dados}
+  <div class="perfis" class:celular>
+    {#if celular && escolhido}
+      {@const c = escolhido}
+      <button type="button" class="link" onclick={() => (cargoId = null)}>‹ Voltar aos perfis</button>
+      <Cartao titulo="{nomeNaLista(c.nome, c.posicoes)} · {NO_NIVEL[c.nivel]}">
+        {#snippet direita()}<Chip tom="info">{c.pessoas}</Chip>{/snippet}
+        {@render perfil(c)}
+      </Cartao>
+      {@render caixas(c)}
+      {#if ligados.length <= 1}<p class="nota">As funções vêm do nível do cargo. Não se marca uma por uma.</p>{/if}
+      <Botao tipo="ouro" icone="chave" tam="grande" largo ocupado={salvando} onclick={salvar}>Salvar o perfil</Botao>
+    {:else if celular}
+      <Cartao titulo="Um perfil por cargo" pad="justo">
+        {#snippet direita()}<button type="button" class="novo" disabled title={SEM_PERFIL_NOVO}>+ Perfil novo</button>{/snippet}
+        {@render lista(d)}
+      </Cartao>
+      <p class="nota">A Secretaria Geral cuida dos perfis. O módulo traz as funções do nível do cargo.</p>
+    {:else}
+      <Cabecalho titulo="O perfil de cada cargo" sub="o módulo traz as funções do nível do cargo · a Secretaria Geral cuida dos perfis · {dataBr(d.hoje)}" />
+      <div class="dois">
+        <Cartao titulo="Um perfil por cargo" pad="justo">
+          {#snippet direita()}<button type="button" class="novo" disabled title={SEM_PERFIL_NOVO}>+ Perfil novo</button>{/snippet}
+          {@render lista(d)}
+        </Cartao>
+        {#if escolhido}
+          {@const c = escolhido}
+          <Cartao titulo="{nomeNaLista(c.nome, c.posicoes)} · {NO_NIVEL[c.nivel]}">
+            {#snippet direita()}<Chip tom="info">{pessoas(c.pessoas)}</Chip>{/snippet}
+            {@render perfil(c)}
+            {@render caixas(c)}
+            <p class="nota">{oQueNaoVe(c.nivel, ligados.includes("financeiro"))}</p>
+            <div class="botoes">
+              <span class="principal"><Botao tipo="ouro" icone="chave" largo ocupado={salvando} onclick={salvar}>Salvar o perfil</Botao></span>
+              <Botao tipo="linha" icone="pessoas" largo onclick={verQuem}>Quem tem este cargo</Botao>
+            </div>
+            {@render quemTem()}
+          </Cartao>
+        {/if}
+      </div>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .perfis { display: flex; flex-direction: column; gap: 14px; }
+  .celular { gap: 10px; }
+  .dois { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: 14px; align-items: start; }
+  .grupos { display: flex; flex-direction: column; }
+  .grupo { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sv-suave); padding: 6px 0 2px; }
+  .lista { list-style: none; margin: 0; padding: 0 0 4px; }
+  .lista li { border-radius: 8px; }
+  .lista li + li { border-top: 1px solid var(--sv-linha); }
+  .lista li.sel { background: var(--sv-ouro-tinta); box-shadow: inset 3px 0 0 var(--sv-ouro); border-top-color: transparent; }
+  .lista li.sel + li { border-top-color: transparent; }
+  .linha { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 3px 8px; border: 0; background: transparent; font: inherit; text-align: left;
+    cursor: pointer; color: var(--sv-texto); border-radius: 8px; }
+  .celular .linha { min-height: 44px; padding: 3px 2px; }
+  .ic { width: 26px; height: 26px; border-radius: 7px; flex: none; display: flex; align-items: center; justify-content: center; background: #DCFCE7; color: #15803D; }
+  .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+  .txt strong { font-size: 13.5px; color: var(--sv-titulo); }
+  .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seta { color: var(--sv-link); display: flex; flex: none; }
+  .novo { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; padding: 2px 0; cursor: pointer; white-space: nowrap; }
+  .novo:disabled { cursor: not-allowed; opacity: .55; }
+  .subtit { font-size: 12.5px; font-weight: 700; color: var(--sv-titulo); padding-top: 2px; }
+  .modulos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .mod { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--sv-borda); background: var(--sv-sup); font: inherit;
+    text-align: left; cursor: pointer; color: var(--sv-texto); min-width: 0; }
+  .mod.on { border-color: #86B89A; background: #F0FAF3; }
+  :global(html[data-tema="escuro"]) .mod.on { border-color: #166534; background: #14532D; }
+  .mod-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+  .mod-nome { font-size: 13.5px; font-weight: 700; color: var(--sv-suave); }
+  .mod.on .mod-nome { color: var(--sv-titulo); }
+  .mod-sub { font-size: 11.5px; color: var(--sv-suave); }
+  .modulos.celular { display: flex; flex-direction: column; gap: 0; }
+  .modulos.celular .mod { border: 0; border-radius: 0; background: transparent; padding: 0; min-height: 35px; }
+  .modulos.celular .mod + .mod { border-top: 1px solid var(--sv-linha); }
+  .modulos.celular .mod-nome { flex: 1; font-weight: 600; }
+  .mod:focus-visible { outline: 2px solid var(--sv-ouro); outline-offset: 2px; }
+  .caixas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .caixas.celular { grid-template-columns: 1fr; }
+  .caixa { border: 1px solid var(--sv-borda); border-radius: 12px; background: var(--sv-fundo); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .celular .caixa { padding: 8px 10px; }
+  .caixa-topo { display: flex; align-items: center; gap: 8px; padding-bottom: 2px; color: var(--sv-suave); }
+  .caixa-topo strong { flex: 1; min-width: 0; font-size: 12.5px; color: var(--sv-titulo); }
+  .ler { font-size: 11px; color: var(--sv-suave); white-space: nowrap; }
+  .funcoes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; column-gap: 16px; }
+  .funcoes.duas { grid-template-columns: 1fr 1fr; }
+  .funcoes li { display: flex; align-items: center; gap: 8px; min-height: 27px; font-size: 12.5px; line-height: 1.25; color: var(--sv-texto); }
+  .celular .funcoes li { min-height: 26px; }
+  .ok { color: #15803D; display: flex; flex: none; }
+  .mais { font-size: 12px; color: var(--sv-suave); }
+  .botoes { display: flex; gap: 10px; padding-top: 2px; }
+  .botoes > :global(*) { flex: 1; }
+  .botoes > .principal { flex: 1.3; display: flex; }
+  .quem { border-top: 1px solid var(--sv-linha); padding-top: 6px; }
+  .pessoa { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 3px 0; }
+  .nota { margin: 0; font-size: 12px; line-height: 1.55; color: var(--sv-suave); }
+  .erro { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--sv-atr); }
+  .link { font: inherit; font-size: 13px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; padding: 4px 0; text-align: left; align-self: flex-start; }
+  @media (max-width: 1100px) { .dois { grid-template-columns: minmax(0, 1fr); } }
+</style>

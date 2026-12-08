@@ -310,3 +310,20 @@ export interface ModeloTermo {
   readonly exemplo: readonly (readonly [string, string])[];
 }
 export interface ModelosDoTermo { readonly hoje: string; readonly ano: number; readonly lista: readonly ModeloTermo[] }
+
+/** os módulos que um cargo pode ter no perfil (os três do lançamento) */
+export type ModuloDoPerfil = "membros" | "financeiro" | "estrutura";
+export type NivelDoCargo = "CONGREGACAO" | "AREA" | "GERAL";
+/** o perfil de acesso de um cargo (r36-perfis; só a Geral): GET /api/estrutura/perfis. `pessoas`: quantas estão no cargo hoje. */
+export interface PerfilDoCargo {
+  readonly cargoId: number; readonly nome: string; readonly nivel: NivelDoCargo; readonly posicoes: number;
+  readonly modulos: readonly ModuloDoPerfil[]; readonly pessoas: number;
+}
+export interface PerfisDosCargos { readonly hoje: string; readonly grupos: readonly { readonly nivel: NivelDoCargo; readonly cargos: readonly PerfilDoCargo[] }[] }
+/** "Quem tem este cargo": GET /api/estrutura/perfis/{cargoId}. `valendo`: o termo aceito (null na Geral, que não passa pelo termo) */
+export interface QuemTemOCargo {
+  readonly cargo: { readonly cargoId: number; readonly nome: string };
+  readonly pessoas: readonly { readonly mandatoId: number; readonly nome: string; readonly rotulo: string; readonly lugar: string; readonly numero: number | null; readonly valendo: boolean | null }[];
+}
+/** POST /api/estrutura/perfis/{cargoId} */
+export interface PerfilSalvo { readonly mudou: boolean; readonly sessoesEncerradas: number; readonly cargo: PerfilDoCargo }

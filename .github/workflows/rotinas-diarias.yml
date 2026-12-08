@@ -56,9 +56,10 @@ jobs:
           curl -sf -X POST "https://app.ieadespa.org.br/api/notificacoes-agendador-interno" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}"
 
-      # r37-endereco (08/12/2026): a rotina da Estrutura encerra os pontos de culto marcados para parar até hoje ("Encerrar este ponto", com a data
-      # "A partir de"). Roda mesmo que o passo anterior falhe (são independentes); um ponto que não encerrou responde 500 e deixa o job vermelho.
-      - name: Encerra os pontos de culto marcados para hoje (Estrutura)
+      # r37-endereco e F10b (08/12/2026): a rotina da Estrutura encerra os pontos de culto marcados para parar até hoje ("Encerrar este ponto", com a
+      # data "A partir de") e aplica as mudanças de área e os fechamentos marcados (r35-mudar; a numeração desce no dia seguinte ao fechamento). Roda
+      # mesmo que o passo anterior falhe (são independentes); o que não deu certo responde 500 e deixa o job vermelho.
+      - name: Aplica o que a Estrutura marcou para hoje (pontos de culto, mudanças de área e fechamentos)
         if: ${{ !cancelled() }}
         run: |
           curl -sf -X POST "https://app.ieadespa.org.br/api/estrutura-rotina-interna" \

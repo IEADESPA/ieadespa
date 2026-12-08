@@ -127,17 +127,39 @@ BEGIN
         PorMembroId   INT NOT NULL,
         CriadoEm      DATETIME2(0) NOT NULL CONSTRAINT DF_EstruturaMudancas_CriadoEm DEFAULT SYSUTCDATETIME(),
         AplicadaEm    DATETIME2(0) NULL,
+        -- o fechamento vale no dia; a numeração desce no dia seguinte (a rotina das 7h): quando desceu
+        RenumeradaEm  DATETIME2(0) NULL,
         Resultado     NVARCHAR(2000) NULL,
         CONSTRAINT CK_EstruturaMudancas_Alvo CHECK ((Tipo = N'AREA' AND AreaId IS NOT NULL AND RecebeId IS NULL)
             OR (Tipo = N'FECHAR' AND RecebeId IS NOT NULL AND AreaId IS NULL AND RecebeId <> CongregacaoId))
     );
 END
 GO
+IF COL_LENGTH('dbo.EstruturaMudancas', 'RenumeradaEm') IS NULL
+    ALTER TABLE dbo.EstruturaMudancas ADD RenumeradaEm DATETIME2(0) NULL;
+GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_EstruturaMudancas_Marcada' AND object_id = OBJECT_ID(N'dbo.EstruturaMudancas'))
     CREATE UNIQUE INDEX UX_EstruturaMudancas_Marcada ON dbo.EstruturaMudancas (CongregacaoId) WHERE AplicadaEm IS NULL;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_EstruturaMudancas_Dia' AND object_id = OBJECT_ID(N'dbo.EstruturaMudancas'))
     CREATE INDEX IX_EstruturaMudancas_Dia ON dbo.EstruturaMudancas (Em) WHERE AplicadaEm IS NULL;
+GO
+-- "Chegaram de Monte Sião" (a que recebe) e "vai receber" (o formulário de juntar); a mudança marcada para a área (o aviso da área); as chaves estrangeiras
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_EstruturaMudancas_Recebe' AND object_id = OBJECT_ID(N'dbo.EstruturaMudancas'))
+    CREATE INDEX IX_EstruturaMudancas_Recebe ON dbo.EstruturaMudancas (RecebeId) INCLUDE (Tipo, Em, AplicadaEm) WHERE RecebeId IS NOT NULL;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_EstruturaMudancas_Area' AND object_id = OBJECT_ID(N'dbo.EstruturaMudancas'))
+    CREATE INDEX IX_EstruturaMudancas_Area ON dbo.EstruturaMudancas (AreaId) WHERE AreaId IS NOT NULL;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_EstruturaMudancas_AreaDe' AND object_id = OBJECT_ID(N'dbo.EstruturaMudancas'))
+    CREATE INDEX IX_EstruturaMudancas_AreaDe ON dbo.EstruturaMudancas (AreaDeId) WHERE AreaDeId IS NOT NULL;
+GO
+-- o número de cada época de uma congregação (o histórico) e a congregação que recebeu (o nome do passado: "fechada em…, juntou-se a…")
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_EstruturaNumeroPeriodos_Cong' AND object_id = OBJECT_ID(N'dbo.EstruturaNumeroPeriodos'))
+    CREATE INDEX IX_EstruturaNumeroPeriodos_Cong ON dbo.EstruturaNumeroPeriodos (CongregacaoId, Desde) INCLUDE (Numero, Ate);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Congregacoes_JuntadaA' AND object_id = OBJECT_ID(N'dbo.Congregacoes'))
+    CREATE INDEX IX_Congregacoes_JuntadaA ON dbo.Congregacoes (JuntadaAId) WHERE JuntadaAId IS NOT NULL;
 GO
 
 -- quem passou quando a congregação fechou (a tela "Chegaram de Monte Sião" da que recebe)
@@ -149,6 +171,10 @@ BEGIN
         CONSTRAINT PK_EstruturaMembrosJuntados PRIMARY KEY (MudancaId, MembroId)
     );
 END
+GO
+-- a chave estrangeira do membro (a ficha que se apaga ou se junta procura por ele)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_EstruturaMembrosJuntados_Membro' AND object_id = OBJECT_ID(N'dbo.EstruturaMembrosJuntados'))
+    CREATE INDEX IX_EstruturaMembrosJuntados_Membro ON dbo.EstruturaMembrosJuntados (MembroId);
 GO
 
 -- o cargo que acaba porque a congregação fechou (os outros motivos ficam como estão: o que a 401 ou outra migração já pôs continua valendo)

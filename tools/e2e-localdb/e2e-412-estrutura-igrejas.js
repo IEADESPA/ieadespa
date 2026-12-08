@@ -1,5 +1,5 @@
 // e2e-412-estrutura-igrejas.js — a Estrutura (FASE 10, módulo 3), fatia F10: AS ÁREAS, OS NÚMEROS E A CONGREGAÇÃO NOVA (r35-igrejas), contra o SQL
-// Server de verdade (base cenario-412). Só dados de mentira.
+// Server de verdade (base cenario-413: o ponto de culto lê as colunas da 413). Só dados de mentira.
 // Prova:
 //  - as áreas e os números (só a Geral): cada área pelo número, com o pastor de hoje e as congregações pelo número de abertura, com o dirigente; o
 //    próximo número; a área e o local recebem 403;
@@ -12,7 +12,7 @@
 //    existe, o MESMO 404; o lixo nunca dá 500 nem mexe no banco;
 //  - o aviso da área: a congregação nova aparece para quem alcança a área inteira; o bilhete velho (sem o nome da nova) não alcança — por isso as
 //    sessões caem.
-// `BASE=cenario-412 bash rodar.sh roteiro e2e-412-estrutura-igrejas.js`.
+// `BASE=cenario-413 bash rodar.sh roteiro e2e-412-estrutura-igrejas.js`.
 process.env.AUTH_SECRET = "segredo-das-igrejas-da-estrutura-" + "x".repeat(24);
 const crypto = require("crypto");
 const L = require("./lib");

@@ -117,6 +117,22 @@ describe("mudar de área (r35Mudar) e fechar ou juntar (r35Juntar)", () => {
     expect(R.validarJuntar({ recebeId: "7", em: "2027-02-28" }, hoje).mensagem).toMatch(/recebe/i);
     expect(R.validarJuntar({ recebeId: 7, em: "2027-01-01" }, hoje).mensagem).toMatch(/passado/i);
   });
+  test("fechar: a que recebe está aberta, não é ela mesma e não vai fechar; a que fecha não está recebendo outra", () => {
+    const recebe = { id: 7, nome: "Vila Nova" };
+    expect(R.conferirFechamento({ id: 12, recebe })).toBeNull();
+    expect(R.conferirFechamento({ id: 12, recebe: null })).toEqual({ status: 400, mensagem: expect.stringMatching(/da lista/i) });
+    expect(R.conferirFechamento({ id: 7, recebe })).toEqual({ status: 400, mensagem: expect.stringMatching(/si mesma/i) });
+    expect(R.conferirFechamento({ id: 12, recebe, fechaTambem: "2027-03-10" }))
+      .toEqual({ status: 409, mensagem: "Vila Nova também está marcada para fechar em 10/03/2027. Escolha outra." });
+    expect(R.conferirFechamento({ id: 12, recebe, vaiReceber: { nome: "Sião II", em: "2027-03-10" } }))
+      .toEqual({ status: 409, mensagem: "Esta congregação vai receber Sião II em 10/03/2027. Desmarque aquele fechamento antes." });
+  });
+  test("a numeração desce na ordem certa: o dia do fechamento primeiro; no mesmo dia, o número maior antes", () => {
+    const fechamentos = [{ mudancaId: 1, em: "2027-03-05", numero: 12 }, { mudancaId: 2, em: "2027-02-28", numero: 12 },
+      { mudancaId: 3, em: "2027-02-28", numero: 20 }, { mudancaId: 4, em: "2027-02-28", numero: null }];
+    expect(R.ordemDosFechamentos(fechamentos).map((f) => f.mudancaId)).toEqual([3, 2, 4, 1]);
+    expect(fechamentos.map((f) => f.mudancaId)).toEqual([1, 2, 3, 4]);
+  });
   test("o nome que o passado guarda: 'Monte Sião (nº 12, fechada em 28/02/2027)'", () => {
     expect(R.nomeDoPassado({ nome: "Monte Sião", numero: 12, fechadaEm: "2027-02-28" })).toBe("Monte Sião (nº 12, fechada em 28/02/2027)");
     expect(R.nomeDoPassado({ nome: "Monte Sião", numero: null, fechadaEm: "2027-02-28" })).toBe("Monte Sião (fechada em 28/02/2027)");

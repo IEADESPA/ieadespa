@@ -108,6 +108,22 @@ function validarJuntar(corpo, hoje) {
   return { ok: true, dados: { recebeId, em: corpo.em } };
 }
 
+/** fechar ou juntar: a que recebe está aberta (null = não está na lista), não é a própria, não está marcada para fechar; e a que fecha não está marcada
+ *  para receber outra (a fila de fechamentos encadeados deixaria membros numa congregação fechada) */
+function conferirFechamento({ id, recebe, fechaTambem = null, vaiReceber = null }) {
+  if (!recebe) return { status: 400, mensagem: "Escolha a congregação que recebe da lista." };
+  if (recebe.id === id) return { status: 400, mensagem: "A congregação que fecha não pode receber a si mesma." };
+  if (fechaTambem) return { status: 409, mensagem: `${recebe.nome} também está marcada para fechar em ${dataBr(fechaTambem)}. Escolha outra.` };
+  if (vaiReceber) return { status: 409, mensagem: `Esta congregação vai receber ${vaiReceber.nome} em ${dataBr(vaiReceber.em)}. Desmarque aquele fechamento antes.` };
+  return null;
+}
+
+/** a ordem em que as numerações descem (a rotina do dia seguinte): o dia do fechamento primeiro; no mesmo dia, o número maior antes — a 20 e a 12
+ *  fecham juntas: a 21 vira 19 e a 13 vira 12 */
+function ordemDosFechamentos(lista) {
+  return [...lista].sort((a, b) => (a.em < b.em ? -1 : a.em > b.em ? 1 : (b.numero ?? 0) - (a.numero ?? 0)));
+}
+
 /** o nome que o histórico e o dinheiro de antes guardam: "Monte Sião (nº 12, fechada em 28/02/2027)" */
 function nomeDoPassado({ nome, numero, fechadaEm }) {
   if (!fechadaEm) return nome;
@@ -155,4 +171,4 @@ function trocaMarcada(pastores, hoje) {
     proximo: { membroId: proximo.membroId, nome: proximo.nome, desde: proximo.inicio } };
 }
 
-module.exports = { validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };
+module.exports = { conferirFechamento, ordemDosFechamentos, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };

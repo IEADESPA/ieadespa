@@ -403,7 +403,8 @@ case "$1" in
   preparar-413)
     # FASE 10, a Estrutura, r37-endereco (08/12/2026, ramo v10-estrutura-f8): a partir da "cenario-412", a 413 duas vezes (o bairro da lista na congregação,
     # a casa de antes e o fim marcado do ponto de culto, o índice da trilha da congregação; prova a idempotência); salva "cenario-413"
-    # (e2e-413-estrutura-endereco: o endereço, o link do mapa só pela Geral, mudar e encerrar o ponto de culto). A 430 da F5 já está na cenario-412.
+    # (e2e-413-estrutura-endereco: o endereço, o link do mapa só pela Geral, mudar e encerrar o ponto de culto; e2e-412-estrutura-mudancas: mudar de
+    # área, fechar e juntar; e2e-412-estrutura-igrejas, porque o ponto de culto lê as colunas da 413). A 430 da F5 já está na cenario-412.
     cd "$AQUI"
     base restaurar cenario-412
     migrar 413 2

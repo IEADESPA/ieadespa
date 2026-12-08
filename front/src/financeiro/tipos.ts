@@ -991,3 +991,59 @@ export interface ListaDoRelatorio {
   readonly numeros: { readonly fechados: number; readonly total: number; readonly ultimoAceito: string | null; readonly vaiCom: readonly { readonly nome: string; readonly area?: string | null }[] };
   readonly conselho: ConselhoDoRelatorio;
 }
+
+// ---- Para o contador (parte 13, issue #129; rodada 21, "r21-contador", com as respostas dele de 08/12/2026) ----
+/** cada mês do ano numa linha: fechado pelo Conselho Fiscal; o 1º que falta fechar; outro que já começou; ainda não começou */
+export type EstadoDoMesContador = "fechado" | "agora" | "aberto" | "depois";
+export type ChaveDoPacote = "diario" | "razao" | "balancetes" | "base" | "extratos" | "comprovantes" | "patrimonio";
+/** pronto até o mês; nenhum mês fechado ainda; sai depois de dezembro; ainda não está no sistema */
+export type EstadoDoPacote = "pronto" | "nenhum" | "depois" | "ainda-nao";
+export type ItemEntregue = "PACOTE" | "ECD" | "ECF" | "DEMONSTRACOES";
+export interface MesDoContador { readonly mes: string; readonly estado: EstadoDoMesContador }
+export interface SituacaoDoPacote { readonly itens: readonly { readonly chave: ChaveDoPacote; readonly estado: EstadoDoPacote }[]; readonly emDia: number }
+/** o que foi entregue (a mais nova de cada item): o dia, quem anotou e, no pacote, até que mês ia */
+export interface EntregaDoContador { readonly dia: string; readonly por: string; readonly ateMes?: number }
+export type EntregasDoAno = Partial<Record<ItemEntregue, EntregaDoContador>>;
+export interface EscritorioContabil { readonly escritorio: string; readonly contador: string | null }
+/** o ano de que a tela fala: os 12 meses, até que mês o pacote está pronto e os prazos (o pacote em janeiro; a ECD e a ECF do ano seguinte) */
+export interface AnoDoContador {
+  readonly hoje: string; readonly ano: number; readonly anos: readonly number[]; readonly meses: readonly MesDoContador[]; readonly ateMes: number; readonly fechados: number;
+  readonly prazos: { readonly pacote: string; readonly ecd: string; readonly ecf: string };
+}
+/** a Tesouraria Geral: o ano numa linha, o pacote, o escritório e as entregas do ano e do ano passado */
+export interface ContadorDaGeral extends AnoDoContador {
+  readonly nivel: "geral"; readonly pacote: SituacaoDoPacote; readonly escritorio: EscritorioContabil | null; readonly entregas: EntregasDoAno;
+  readonly anoPassado: { readonly ano: number; readonly entregas: EntregasDoAno };
+}
+/** o que falta de uma congregação: os meses que acabaram sem o relatório fechado (vaiCom: o Conselho já fechou o mês, ele vai com o seguinte) */
+export interface CongregacaoDoContador {
+  readonly id: number; readonly nome: string; readonly area: string | null; readonly repasses: number; readonly relatorios: number; readonly ate: string | null;
+  readonly pendentes: readonly { readonly mes: string; readonly vaiCom: string | null }[];
+}
+/** a área (a lista das congregações dela, ou uma só) e a congregação (o que falta dela) */
+export interface ContadorDasCongregacoes extends AnoDoContador {
+  readonly nivel: "local" | "area"; readonly area: string | null; readonly total: number; readonly umaSo: boolean;
+  readonly todas: readonly { readonly id: number; readonly nome: string; readonly area: string | null }[];
+  readonly congregacoes: readonly CongregacaoDoContador[];
+}
+export interface LinhaDoResultado { readonly rotulo: string; readonly valor: number }
+/** o resultado do período no regime de caixa (os centavos) */
+export interface ResultadoDoPeriodo {
+  readonly receitas: readonly LinhaDoResultado[]; readonly despesas: readonly LinhaDoResultado[]; readonly totalReceitas: number; readonly totalDespesas: number; readonly superavit: number;
+}
+/** o resumo que abre ao mandar (a Geral) */
+export interface ResumoDoContador extends AnoDoContador {
+  readonly mesesDoPacote: readonly string[]; readonly pacote: SituacaoDoPacote; readonly escritorio: EscritorioContabil | null; readonly resultado: ResultadoDoPeriodo;
+}
+export interface LinhaDoDiario {
+  readonly dia: string; readonly tipo: string; readonly historico: string; readonly onde: string; readonly entrada: number; readonly saida: number; readonly entreCentros: number;
+}
+export interface RazaoDoCentro {
+  readonly centro: string; readonly saldoInicial: number; readonly saldoFinal: number;
+  readonly linhas: readonly { readonly dia: string; readonly tipo: string; readonly historico: string; readonly valor: number; readonly saldo: number }[];
+}
+export interface BalanceteDoMes { readonly mes: string; readonly resultado: ResultadoDoPeriodo; readonly saldos: readonly { readonly centro: string; readonly saldo: number }[] }
+/** o pacote inteiro, para a planilha: o diário, o razão, os balancetes e o resultado */
+export interface PacoteDoContador extends ResumoDoContador {
+  readonly diario: readonly LinhaDoDiario[]; readonly razao: readonly RazaoDoCentro[]; readonly balancetes: readonly BalanceteDoMes[];
+}

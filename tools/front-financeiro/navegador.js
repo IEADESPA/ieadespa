@@ -20,10 +20,12 @@
 //   dados-relatorio.js, nos formatos da rota). SO=relatorio. O Relatório do mês abre nela; a prova do mural troca para a aba dele.
 // Parte 11a (08/12/2026, issue #134): "Minhas contribuições", na Minha vida do membro (prova-contribuicoes.js; dados-contribuicoes.js, com a regra do
 //   servidor; o "Meus dízimos" da r22 cresceu e a prova do membro saiu de prova-dizimos.js). SO=contribuicoes.
+// Parte 13 (08/12/2026, issue #129): "Para o contador" (prova-contador.js; dados-contador.js, nos formatos da rota): a Geral (o ano numa linha, o
+//   resumo, a planilha e o envio anotado), a área e a congregação (o que falta no ano). SO=contador.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento ou SO=conferir roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador ou SO=conferir roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -62,6 +64,8 @@ const provarContribuicoes = require("./prova-contribuicoes.js");
 const provarFechamento = require("./prova-fechamento.js");
 const provarRelatorio = require("./prova-relatorio.js");
 const { apiRelatorioSistema } = require("./dados-relatorio.js");
+const provarContador = require("./prova-contador.js");
+const { apiContador } = require("./dados-contador.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -211,9 +215,10 @@ function apiFinanceiro(perfil, opcoes) {
   const graficos = apiGraficos(perfil, opcoes);
   const fechamento = apiFechamento(perfil, opcoes);
   const relatorioSistema = apiRelatorioSistema(perfil, opcoes);
+  const contador = apiContador(perfil, opcoes);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
     saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado,
-    graficos: graficos.estado, fechamento: fechamento.estado, relatorioSistema: relatorioSistema.estado };
+    graficos: graficos.estado, fechamento: fechamento.estado, relatorioSistema: relatorioSistema.estado, contador: contador.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
@@ -221,6 +226,8 @@ function apiFinanceiro(perfil, opcoes) {
     if (rf) return rf;
     const rrs = relatorioSistema.responder(metodo, u);
     if (rrs) return rrs;
+    const rco = contador.responder(metodo, u, corpo);
+    if (rco) return rco;
     const rt = rateio.responder(metodo, u, corpo);
     if (rt) return rt;
     const rtes = tesouro.responder(metodo, u, corpo);
@@ -1553,6 +1560,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "relatorio") {
       console.log("O relatório do mês fechado (a aba Relatório do sistema)");
       await provarRelatorio({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "contador") {
+      console.log("Para o contador (o ano numa linha, o resumo e o que falta de cada congregação)");
+      await provarContador({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
     if (!SO || SO === "contribuicoes") {
       console.log("Minhas contribuições (a Minha vida do membro)");

@@ -18,6 +18,7 @@
   import RelatorioMes from "./telas/RelatorioMes.svelte";
   import VisaoGeral from "./telas/VisaoGeral.svelte";
   import Fechamento from "./telas/Fechamento.svelte";
+  import Contador from "./telas/Contador.svelte";
 
   const rotuloAgora = $derived(itemDe(itemDoMenu(nav.rota))?.rotulo ?? "Finanças");
 
@@ -58,6 +59,8 @@
       <VisaoGeral celular={tela.celular} />
     {:else if nav.rota.tela === "fechamento"}
       <Fechamento celular={tela.celular} vistaPedida={nav.rota.vista ?? null} />
+    {:else if nav.rota.tela === "contador"}
+      <Contador celular={tela.celular} />
     {:else}
       <div class="pilha">
         {#if !tela.celular}<h1 class="tit">{rotuloAgora}</h1>{/if}

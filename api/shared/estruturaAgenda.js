@@ -143,6 +143,8 @@ const texto = (v, max) => (typeof v === "string" && v.trim() && v.trim().length 
 const diaOk = (v) => Number.isInteger(v) && v >= 0 && v <= 6;
 const objeto = (b) => b && typeof b === "object" && !Array.isArray(b);
 const { interpretarPonto } = require("./territorio");
+// os caracteres de controle e os que mudam a direção do texto (como o U+202E, que vira o texto ao contrário) não entram no que o site mostra
+const INVISIVEL = /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
 
 function validarCulto(b) {
   if (!objeto(b)) return { erro: "Pedido inválido." };
@@ -238,6 +240,9 @@ function validarEndereco(b) {
   };
   const endereco = texto(b.endereco, 300);
   if (!endereco) return { erro: "Escreva o endereço: a rua e o número (até 300 letras)." };
+  // o site mostra o endereço para todos: nada de caractere de controle nem do que inverte a direção do texto
+  if (INVISIVEL.test(endereco)) return { erro: "O endereço tem um caractere que não vale. Escreva de novo." };
+  if (typeof b.cidade === "string" && INVISIVEL.test(b.cidade)) return { erro: "A cidade tem um caractere que não vale. Escreva de novo." };
   // r37-endereco: o bairro se escolhe na lista fixa da cidade (a mesma da ficha do membro); o nome que o site mostra vem da lista
   const bairroId = typeof b.bairroId === "number" && Number.isInteger(b.bairroId) && b.bairroId > 0 && b.bairroId <= 2147483647 ? b.bairroId : null;
   if (!bairroId) return { erro: "Escolha o bairro da lista. Se ele não estiver lá, peça à Geral." };

@@ -8,6 +8,8 @@
 // GET  /api/estrutura-igrejas/ponto/{id}         -> os pontos de culto da congregação (para o formulário do ponto novo ou do que se muda)
 // GET  /api/estrutura-igrejas/responsavel/{id}?q -> quem pode ser o responsável pelo ponto (membro da congregação, em comunhão), pelo nome
 // POST /api/estrutura-igrejas/ponto/{id}         -> o ponto de culto novo ou o que se muda { pontoId?, bairroId, dia, hora, responsavelMembroId, endereco? }
+// POST /api/estrutura-igrejas/ponto-encerrar/{id} -> "Encerrar este ponto" (r37Ponto) { pontoId, desde } (desde: o primeiro dia sem o ponto; hoje, na hora;
+//                                                   depois, a rotina das 7h; null desmarca). Os membros dele continuam na congregação
 // Quem alcança a área inteira:
 // GET  /api/estrutura-igrejas/area/{id}          -> o aviso da congregação nova na área (aberta nos últimos 30 dias)
 // A área nova e trocar o pastor de área (r36-area, 08/12/2026), só a Geral:
@@ -29,9 +31,9 @@ const db = require("../shared/estruturaIgrejasDb");
 const dbAreas = require("../shared/estruturaAreasDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
-const ROTAS = { GET: ["areas", "nova", "ponto", "responsavel", "area", "pastor", "area-nova", "trocar-pastor", "troca"], POST: ["nova", "ponto", "area-nova", "trocar-pastor"] };
+const ROTAS = { GET: ["areas", "nova", "ponto", "responsavel", "area", "pastor", "area-nova", "trocar-pastor", "troca"], POST: ["nova", "ponto", "ponto-encerrar", "area-nova", "trocar-pastor"] };
 const SO_GERAL = new Set(["GET areas", "GET nova", "POST nova", "GET pastor", "GET area-nova", "POST area-nova", "GET trocar-pastor", "POST trocar-pastor"]);
-const COM_ID = new Set(["ponto", "responsavel", "area", "trocar-pastor", "troca"]);
+const COM_ID = new Set(["ponto", "ponto-encerrar", "responsavel", "area", "trocar-pastor", "troca"]);
 const objeto = (b) => !!b && typeof b === "object" && !Array.isArray(b);
 
 module.exports = async function (context, req) {
@@ -65,6 +67,7 @@ module.exports = async function (context, req) {
       "GET ponto": () => db.formPonto(pool, visao, id, hoje),
       "GET responsavel": () => db.buscarResponsavel(pool, visao, id, busca),
       "POST ponto": () => db.salvarPonto(pool, visao, id, corpo, hoje),
+      "POST ponto-encerrar": () => db.encerrarPonto(pool, visao, id, corpo, hoje),
       "GET area": () => db.avisosDaArea(pool, visao, id, hoje),
       "GET pastor": () => dbAreas.buscarPastor(pool, busca, hoje),
       "GET area-nova": () => dbAreas.formAreaNova(pool, hoje),

@@ -1,4 +1,4 @@
-// e2e-410b-estrutura-site.js — a Estrutura (FASE 10, módulo 3), fatia F2: O SITE E A FICHA LENDO A AGENDA, e o endereço e o contato editáveis, contra o
+// e2e-410b-estrutura-site.js — a Estrutura (FASE 10, módulo 3), fatia F2: O SITE E A FICHA LENDO A AGENDA, contra o
 // SQL Server de verdade (base cenario-410). Só dados de mentira.
 // Prova:
 //  - sem agenda mandada, o site (api/CongregacoesPublico) e a ficha mostram o texto antigo de cada congregação;
@@ -6,8 +6,7 @@
 //    MESMO texto; cada igreja só o que é dela (a Sede, a quarta; a congregação, a terça); o acrescentado entra na hora, só na igreja dele;
 //  - a versão da agenda pública (calendarioDb.pacotePublicoCompleto, a que o site compara para reconstruir) muda quando a agenda de uma igreja muda;
 //  - a lista do site lê a agenda sem uma consulta por igreja (o mesmo número de consultas com 4 e com 8 congregações);
-//  - o endereço e o contato: a secretaria e a área no alcance, e a Geral, corrigem (com a trilha); a de fora recebe o MESMO 404 da que não existe; sem a
-//    permissão, 403; lixo, 400 sem gravar; o site mostra o endereço novo;
+//  - (o endereço e o contato passaram para o e2e-413-estrutura-endereco, com a 413: o bairro da lista e o link do mapa só pela Geral);
 //  - o slug lixo da rota pública: 404, nunca 500; a congregação fechada não aparece.
 // `BASE=cenario-410 bash rodar.sh roteiro e2e-410b-estrutura-site.js`.
 process.env.AUTH_SECRET = "segredo-do-site-da-estrutura-" + "x".repeat(24);
@@ -134,36 +133,7 @@ async function principal() {
   ok(antes === depois && antes <= 8, "o mesmo número de consultas com mais congregações", `${antes} e ${depois}`);
   ok(/Domingo/.test((await doSite("nova-1-e2e410b")).horarios), "a congregação sem texto antigo recebe o da agenda");
 
-  console.log("== o endereço e o contato ==");
-  const corpo = { endereco: "Rua Sete, 412", bairro: "Vila Nova", cidade: "Parauapebas", estado: "pa", cep: "68515000", telefone: "94991000707" };
-  r = await G("local", "POST", "endereco", vn, corpo);
-  ok(r.status === 200 && r.body.cep === "68515-000" && r.body.telefone === "(94) 99100-0707" && r.body.estado === "PA", "a secretaria corrige o de Vila Nova (arrumado)", JSON.stringify(r.body));
-  let linha = (await q("SELECT Endereco, Cep, Telefone, Estado FROM Congregacoes WHERE CongregacaoId = @id", { id: vn }))[0];
-  ok(linha.Endereco === "Rua Sete, 412" && linha.Cep === "68515-000" && linha.Telefone === "(94) 99100-0707", "gravado", JSON.stringify(linha));
-  const trilha = await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'Congregacoes' AND RegistroId = @id AND DadosDepois LIKE N'%ENDERECO_E_CONTATO%'`, { id: vn });
-  ok(trilha === 1, "com a trilha (o antes e o depois)", trilha);
-  ok((await doSite("vila-nova-e2e410b")).endereco === "Rua Sete, 412", "o site mostra o endereço novo");
-  r = await E("local", "congregacoes", vn);
-  ok(r.body.congregacao.endereco === "Rua Sete, 412" && r.body.congregacao.telefone === "(94) 99100-0707", "a ficha também");
-  const fora = await G("local", "POST", "endereco", ms, corpo);
-  const naoExiste = await G("local", "POST", "endereco", 99999999, corpo);
-  ok(fora.status === 404 && JSON.stringify(fora.body) === JSON.stringify(naoExiste.body), "a de fora do alcance: o MESMO 404 da que não existe", JSON.stringify([fora.body, naoExiste.body]));
-  ok((await escalar("SELECT COUNT(*) FROM Congregacoes WHERE CongregacaoId = @id AND Endereco IS NULL", { id: ms })) === 1, "e nada gravado em Monte Sião");
-  r = await G("pastor", "POST", "endereco", ms, { endereco: "Travessa Sião, 12", bairro: "Liberdade" });
-  ok(r.status === 200, "o pastor da área corrige o de Monte Sião", JSON.stringify(r.body));
-  r = await G("geral", "POST", "endereco", sede, { endereco: "Rua Um, 10", bairro: "Centro", cidade: "Parauapebas", estado: "PA" });
-  ok(r.status === 200, "a Geral corrige o da Sede", JSON.stringify(r.body));
-  r = await G("semEstrutura", "POST", "endereco", vn, corpo);
-  ok(r.status === 403, "sem a permissão: 403", r.status);
-  for (const lixo of [{}, { endereco: "" }, { endereco: "Rua", cep: "123" }, { endereco: "Rua", telefone: "12" }, { endereco: "Rua", estado: "PAR" }, { endereco: "x".repeat(301) },
-    { endereco: "Rua'; DROP TABLE Congregacoes;--", estado: "1A" }, { endereco: ["Rua"] }]) {
-    r = await G("local", "POST", "endereco", vn, lixo);
-    ok(r.status === 400, `lixo: 400 (${JSON.stringify(lixo).slice(0, 50)})`, r.status);
-  }
-  linha = (await q("SELECT Endereco FROM Congregacoes WHERE CongregacaoId = @id", { id: vn }))[0];
-  ok(linha.Endereco === "Rua Sete, 412", "o lixo não gravou nada");
-  r = await G("local", "POST", "endereco", vn, { endereco: "Rua O'Neil, 7 — fundos" });
-  ok(r.status === 200 && (await doSite("vila-nova-e2e410b")).endereco === "Rua O'Neil, 7 — fundos", "o apóstrofo e o travessão gravam como texto (parâmetro)");
+  // o endereço e o contato: desde a r37-endereco (08/12), no e2e-413-estrutura-endereco (o bairro da lista e o link do mapa só pela Geral, da 413)
 
   console.log("== a rota pública com lixo ==");
   for (const slug of ["nao-existe", "'; DROP TABLE Congregacoes;--", "x".repeat(400), "betel-e2e410b"]) {

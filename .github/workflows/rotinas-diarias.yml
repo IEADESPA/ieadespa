@@ -56,6 +56,14 @@ jobs:
           curl -sf -X POST "https://app.ieadespa.org.br/api/notificacoes-agendador-interno" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}"
 
+      # r37-endereco (08/12/2026): a rotina da Estrutura encerra os pontos de culto marcados para parar até hoje ("Encerrar este ponto", com a data
+      # "A partir de"). Roda mesmo que o passo anterior falhe (são independentes); um ponto que não encerrou responde 500 e deixa o job vermelho.
+      - name: Encerra os pontos de culto marcados para hoje (Estrutura)
+        if: ${{ !cancelled() }}
+        run: |
+          curl -sf -X POST "https://app.ieadespa.org.br/api/estrutura-rotina-interna" \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}"
+
       # vD.5 (07/10/2026): com o banco já acordado, regrava a versão da agenda pública no Storage — é por
       # ela que o sincronizador do site (a cada 15 min) decide se reconstrói, sem tocar o banco. Rede de
       # segurança: toda mudança no calendário/canais/eventos já regrava na hora (shared/agendaPublicaVersao.js).

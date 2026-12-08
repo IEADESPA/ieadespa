@@ -264,6 +264,13 @@ describe("o endereço e o contato da congregação (F2 e r37-endereco; o que vai
     for (const b of lixo) expect([b, typeof A.validarEndereco({ bairroId: 12, ...(b && typeof b === "object" && !Array.isArray(b) ? b : {}) }).erro, typeof A.validarEndereco(b).erro])
       .toEqual([b, "string", "string"]);
   });
+  test("o site mostra o endereço para todos: caractere de controle e o que inverte o texto não passam (no endereço e na cidade)", () => {
+    for (const endereco of ["Rua\u0000Sete", "a\u0000b", "Rua\u0007 7", "Rua\u202Eevil", "Rua\u2066x", "Rua\u200FSete"]) {
+      expect([endereco, A.validarEndereco({ endereco, bairroId: 12 }).erro]).toEqual([endereco, "O endereço tem um caractere que não vale. Escreva de novo."]);
+      expect([endereco, typeof A.validarEndereco({ endereco: "Rua Sete", bairroId: 12, cidade: endereco }).erro]).toEqual([endereco, "string"]);
+    }
+    expect(A.validarEndereco({ endereco: "Rua O'Neil, 7 — fundos · nº 12", bairroId: 12 }).endereco).toBe("Rua O'Neil, 7 — fundos · nº 12");
+  });
 });
 
 describe("o link do Google Maps da igreja (r37-endereco: só a Geral põe; o lugar sai do link)", () => {

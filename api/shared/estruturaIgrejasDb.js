@@ -279,6 +279,89 @@ async function salvarPonto(pool, visao, congregacaoId, corpo, hoje) {
   });
 }
 
+// ---------- "Encerrar este ponto" (r37Ponto): a data "A partir de" é o primeiro dia sem o ponto ----------
+// Hoje: na hora. Depois: fica marcado (EncerraEm) e a rotina das 7h encerra no dia (aplicarPontosEncerrados, api/EstruturaRotina). Sem data: desmarca.
+// Encerrar tira o ponto do site e da agenda (Ativa = 0); os membros que iam a ele continuam na congregação (sem o ponto); o encarregado sai no dia
+// anterior; o acesso pelo ponto (Lideranca com escopo EXTENSAO) acaba no dia anterior, e as sessões dessas pessoas caem (o acesso vai no bilhete);
+// as duas casas (a de agora e a de antes) saem: é a casa de um membro, dado pessoal que perdeu a finalidade.
+async function aplicarEncerramento(t, pontoId, d, por) {
+  const r = await new sql.Request(t).input("p", sql.Int, pontoId).input("d", sql.Date, d).input("por", sql.Int, por || null).query(`
+    DECLARE @lid TABLE (MembroId INT);
+    UPDATE ExtensaoEncarregados SET Ate = CASE WHEN DATEADD(DAY, -1, @d) < Desde THEN Desde ELSE DATEADD(DAY, -1, @d) END,
+      MotivoSaida = N'O ponto de culto foi encerrado.', EncerradoPor = @por
+    WHERE ExtensaoId = @p AND Ate IS NULL;
+    UPDATE Lideranca SET AtivoAte = DATEADD(DAY, -1, @d) OUTPUT INSERTED.MembroId INTO @lid
+    WHERE EscopoTipo = N'EXTENSAO' AND EscopoId = @p AND (AtivoAte IS NULL OR AtivoAte >= @d);
+    UPDATE MembroReferencia SET ExtensaoId = NULL WHERE ExtensaoId = @p;
+    DECLARE @soltos INT = @@ROWCOUNT;
+    UPDATE ExtensoesTenda SET Ativa = 0, EncerraEm = @d, EncerradoPor = @por, Endereco = NULL, EnderecoAntes = NULL, EnderecoMudouEm = NULL WHERE ExtensaoId = @p;
+    SELECT DISTINCT MembroId FROM @lid;
+    SELECT @soltos AS Soltos;`);
+  const semAcesso = r.recordsets[0].map((l) => l.MembroId);
+  let sessoes = 0;
+  for (const membroId of semAcesso) sessoes += await auth.revogarSessoesDoMembro({ request: () => new sql.Request(t) }, sql, membroId);
+  return { semAcesso, membrosSoltos: Number(r.recordsets[1][0].Soltos) || 0, sessoesEncerradas: sessoes };
+}
+
+async function encerrarPonto(pool, visao, congregacaoId, corpo, hoje) {
+  const id = auth.idDeRota(congregacaoId);
+  if (!id) return NAO_ACHOU;
+  const v = P.validarEncerramento(corpo, hoje);
+  if (v.erro) return recusa(400, v.erro);
+  return naTransacao(pool, async (t) => {
+    const rq = () => new sql.Request(t);
+    const c = await congregacaoNoAlcance(rq, visao, id);
+    if (!c) return NAO_ACHOU;
+    const p = (await rq().input("p", sql.Int, v.pontoId).input("c", sql.Int, id).query(`SELECT ExtensaoId, Nome, Bairro, EncerraEm FROM ExtensoesTenda WITH (UPDLOCK, ROWLOCK)
+      WHERE ExtensaoId = @p AND CongregacaoMaeId = @c AND Ativa = 1 AND EmancipadaEm IS NULL`)).recordset[0];
+    if (!p) return NAO_ACHOU;
+    const por = visao.membroId || null;
+    const trilha = (acao, depois) => registrarAuditoriaNaTransacao(t, { tabela: "ExtensoesTenda", registroId: p.ExtensaoId, acao, usuarioId: por,
+      dadosAntes: { encerraEm: iso(p.EncerraEm) }, dadosDepois: { congregacaoId: id, ...depois } });
+    if (v.desmarcar) {
+      await rq().input("p", sql.Int, p.ExtensaoId).query(`UPDATE ExtensoesTenda SET EncerraEm = NULL, EncerradoPor = NULL WHERE ExtensaoId = @p`);
+      await trilha("PONTO_ENCERRAMENTO_DESMARCADO", { encerraEm: null });
+      return { status: 200, body: { sucesso: true, encerrado: false, encerraEm: null } };
+    }
+    if (!v.naHora) {
+      await rq().input("p", sql.Int, p.ExtensaoId).input("d", sql.Date, v.desde).input("por", sql.Int, por)
+        .query(`UPDATE ExtensoesTenda SET EncerraEm = @d, EncerradoPor = @por WHERE ExtensaoId = @p`);
+      await trilha("PONTO_ENCERRAMENTO_MARCADO", { encerraEm: v.desde });
+      return { status: 200, body: { sucesso: true, encerrado: false, encerraEm: v.desde } };
+    }
+    const feito = await aplicarEncerramento(t, p.ExtensaoId, v.desde, por);
+    await trilha("PONTO_ENCERRADO", { encerraEm: v.desde, naHora: true, membrosSoltos: feito.membrosSoltos, acessosEncerrados: feito.semAcesso.length });
+    return { status: 200, body: { sucesso: true, encerrado: true, encerraEm: v.desde } };
+  });
+}
+
+// a rotina das 7h (api/EstruturaRotina): os pontos marcados para parar até hoje, um por transação (um que falha não segura os outros)
+async function aplicarPontosEncerrados(pool, hoje, { log } = {}) {
+  const lista = (await pool.request().input("hoje", sql.Date, hoje).query(`SELECT ExtensaoId FROM ExtensoesTenda
+    WHERE EncerraEm IS NOT NULL AND EncerraEm <= @hoje AND Ativa = 1 AND EmancipadaEm IS NULL ORDER BY EncerraEm, ExtensaoId`)).recordset;
+  const resumo = { encerrados: 0, falhas: 0 };
+  for (const { ExtensaoId } of lista) {
+    try {
+      const r = await naTransacao(pool, async (t) => {
+        const p = (await new sql.Request(t).input("p", sql.Int, ExtensaoId).input("hoje", sql.Date, hoje).query(`SELECT ExtensaoId, CongregacaoMaeId, EncerraEm, EncerradoPor
+          FROM ExtensoesTenda WITH (UPDLOCK, ROWLOCK) WHERE ExtensaoId = @p AND EncerraEm IS NOT NULL AND EncerraEm <= @hoje AND Ativa = 1 AND EmancipadaEm IS NULL`)).recordset[0];
+        if (!p) return { pulado: true };
+        const d = iso(p.EncerraEm);
+        const feito = await aplicarEncerramento(t, p.ExtensaoId, d, p.EncerradoPor);
+        await registrarAuditoriaNaTransacao(t, { tabela: "ExtensoesTenda", registroId: p.ExtensaoId, acao: "PONTO_ENCERRADO", usuarioId: null,
+          dadosDepois: { congregacaoId: p.CongregacaoMaeId, encerraEm: d, pelaRotina: true, marcadoPor: p.EncerradoPor || null, membrosSoltos: feito.membrosSoltos,
+            acessosEncerrados: feito.semAcesso.length } });
+        return { feito: true };
+      });
+      if (r && r.feito) resumo.encerrados += 1;
+    } catch (e) {
+      resumo.falhas += 1;
+      if (log && log.error) log.error("[EstruturaRotina] o ponto", ExtensaoId, "não encerrou:", e && e.message);
+    }
+  }
+  return resumo;
+}
+
 // ---------- o aviso da área (r35IgArea): a congregação nova que chegou nos últimos 30 dias ----------
 const DIAS_DE_NOVA = 30;
 async function avisosDaArea(pool, visao, areaIdRota, hoje) {
@@ -299,4 +382,5 @@ async function avisosDaArea(pool, visao, areaIdRota, hoje) {
   };
 }
 
-module.exports = { areasDaGeral, formNova, criarCongregacao, formPonto, buscarResponsavel, salvarPonto, avisosDaArea, nomeComparavel, congregacaoNoAlcance };
+module.exports = { areasDaGeral, formNova, criarCongregacao, formPonto, buscarResponsavel, salvarPonto, encerrarPonto, aplicarPontosEncerrados, avisosDaArea, nomeComparavel,
+  congregacaoNoAlcance };

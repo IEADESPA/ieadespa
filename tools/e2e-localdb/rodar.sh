@@ -400,6 +400,15 @@ case "$1" in
     for n in 500 501 502 503 504 505; do migrar $n 1; done
     base salvar cenario-412
     ;;
+  preparar-413)
+    # FASE 10, a Estrutura, r37-endereco (08/12/2026, ramo v10-estrutura-f8): a partir da "cenario-412", a 413 duas vezes (o bairro da lista na congregação,
+    # a casa de antes e o fim marcado do ponto de culto, o índice da trilha da congregação; prova a idempotência); salva "cenario-413"
+    # (e2e-413-estrutura-endereco: o endereço, o link do mapa só pela Geral, mudar e encerrar o ponto de culto). A 430 da F5 já está na cenario-412.
+    cd "$AQUI"
+    base restaurar cenario-412
+    migrar 413 2
+    base salvar cenario-413
+    ;;
   preparar-430)
     # FASE 10, a Estrutura, F5 (04/12/2026): a partir da "cenario-402", a 430 duas vezes (os perfis dos cargos, com as marcas da r36; prova a
     # idempotência); salva "cenario-430" (e2e-430, o acesso pelo cargo).

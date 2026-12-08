@@ -52,12 +52,23 @@ describe("a congregação nova (r35Nova)", () => {
     expect(R.validarNova({ ...bom, abertaEm: "07/02/2027" }, hoje).mensagem).toMatch(/abertura/i);
     expect(R.validarNova({ ...bom, abertaEm: "2027-02-30" }, hoje).mensagem).toMatch(/abertura/i);
   });
-  test("a abertura vai no máximo um ano para a frente; o bairro e o ponto, quando vêm, são números", () => {
-    expect(R.validarNova({ ...bom, abertaEm: "2028-03-01" }, hoje).mensagem).toMatch(/abertura/i);
+  test("a abertura não fica no futuro (a congregação nasce no dia em que a Geral cadastra; pode ser de antes); o bairro e o ponto, quando vêm, são números", () => {
+    expect(R.validarNova({ ...bom, abertaEm: "2027-02-08" }, hoje).mensagem).toMatch(/abertura/i);
+    expect(R.validarNova({ ...bom, abertaEm: "2027-01-20" }, hoje).ok).toBe(true);
     expect(R.validarNova({ ...bom, abertaEm: "1899-12-31" }, hoje).mensagem).toMatch(/abertura/i);
     expect(R.validarNova({ ...bom, bairroId: "x" }, hoje).mensagem).toMatch(/bairro/i);
     expect(R.validarNova({ ...bom, pontoId: -1 }, hoje).mensagem).toMatch(/ponto/i);
     expect(R.validarNova({ ...bom, cepNumero: "abc" }, hoje).mensagem).toMatch(/CEP/);
+  });
+  test("o número que não cabe no banco (maior que 2.147.483.647) é recusado aqui, antes de virar erro do banco", () => {
+    expect(R.validarNova({ ...bom, areaId: 2 ** 40 }, hoje).mensagem).toMatch(/área/i);
+    expect(R.validarNova({ ...bom, bairroId: 2 ** 31 }, hoje).mensagem).toMatch(/bairro/i);
+    expect(R.validarNova({ ...bom, pontoId: 2 ** 40 }, hoje).mensagem).toMatch(/ponto/i);
+    expect(R.validarPonto({ bairroId: 2 ** 40, dia: 2, hora: "19:30", responsavelMembroId: 5 }).mensagem).toMatch(/bairro/i);
+    expect(R.validarPonto({ bairroId: 7, dia: 2, hora: "19:30", responsavelMembroId: 2 ** 40 }).mensagem).toMatch(/responsável/i);
+    expect(R.validarMudanca({ areaId: 2 ** 40, desde: "2027-03-01" }, "2027-02-15").mensagem).toMatch(/área/i);
+    expect(R.validarJuntar({ recebeId: 2 ** 40, em: "2027-03-01" }, "2027-02-15").mensagem).toMatch(/recebe/i);
+    expect(R.validarNova({ ...bom, areaId: 2147483647 }, hoje).ok).toBe(true);
   });
 });
 

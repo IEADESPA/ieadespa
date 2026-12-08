@@ -28,7 +28,9 @@ describe("mudouAAgenda: só mudança de verdade conta", () => {
     ["AgendaPublica", "POST", 200, false],
     ["EstruturaAgenda", "POST", 200, true],
     ["EstruturaAgenda", "POST", 409, false],
-    ["EstruturaAgenda", "GET", 200, false]
+    ["EstruturaAgenda", "GET", 200, false],
+    ["EstruturaIgrejas", "POST", 201, true],
+    ["EstruturaIgrejas", "GET", 200, false]
   ])("%s %s -> %s = %s", (pasta, metodo, status, esperado) => {
     expect(versao.mudouAAgenda(pasta, { method: metodo }, status === undefined ? {} : { status })).toBe(esperado);
   });
@@ -116,7 +118,7 @@ describe("ligação com o resto do código", () => {
     const posGancho = entrada.indexOf("agendaPublicaVersao.depoisDeMudanca(");
     expect(posHandler).toBeGreaterThan(-1);
     expect(posGancho).toBeGreaterThan(posHandler);
-    expect([...versao.FUNCOES_QUE_MUDAM_A_AGENDA].sort()).toEqual(["EstruturaAgenda", "GestaoCalendario", "GestaoCanais", "GestaoEventos"]);
+    expect([...versao.FUNCOES_QUE_MUDAM_A_AGENDA].sort()).toEqual(["EstruturaAgenda", "EstruturaIgrejas", "GestaoCalendario", "GestaoCanais", "GestaoEventos"]);
     for (const f of versao.FUNCOES_QUE_MUDAM_A_AGENDA) expect(fs.existsSync(path.join(__dirname, "..", "..", f, "index.js"))).toBe(true);
   });
   test("a rota pública da versão responde pelo blob e a rotina diária regrava com o segredo (texto da AgendaPublica)", () => {

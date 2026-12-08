@@ -7,7 +7,8 @@
 // O banco em shared/estruturaIgrejasDb.js; a rota em api/EstruturaIgrejas.
 const { dataValida } = require("./estrutura");
 
-const inteiro = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
+// o id vai a uma coluna INT do banco: maior que 2.147.483.647 é recusado aqui (no banco, viraria erro 500)
+const inteiro = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 2147483647 ? v : null);
 const opcional = (v) => v === undefined || v === null || v === "";
 const CONTROLE = /[\u0000-\u001F\u007F]/;
 const texto = (v) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
@@ -50,7 +51,8 @@ function validarNova(corpo, hoje) {
   const areaId = inteiro(corpo.areaId);
   if (!areaId) return recusa("Escolha a área da congregação.");
   const abertaEm = corpo.abertaEm;
-  if (!dataValida(abertaEm) || abertaEm < "1900-01-01" || abertaEm > umAnoDepois(hoje)) return recusa("Escolha a data de abertura (até um ano para a frente).");
+  // a congregação nasce no dia em que a Geral cadastra (entra no site e no mapa na hora): a abertura pode ser de antes, nunca do futuro
+  if (!dataValida(abertaEm) || abertaEm < "1900-01-01" || abertaEm > hoje) return recusa("Escolha a data de abertura (hoje ou antes).");
   const cn = lerCepENumero(corpo.cepNumero);
   if (cn.erro) return recusa(cn.erro);
   if (!opcional(corpo.bairroId) && !inteiro(corpo.bairroId)) return recusa("Escolha o bairro da lista.");

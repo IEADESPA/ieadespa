@@ -386,6 +386,19 @@ case "$1" in
     migrar 411 2
     base salvar cenario-411
     ;;
+  preparar-412)
+    # FASE 10, a Estrutura, F10 (08/12/2026, ramo v10-estrutura-f8): a partir da "cenario-411", a 412 duas vezes (as áreas e os números: o número da área,
+    # a área de cada época em VinculoCongregacaoArea, o número de cada época, as mudanças marcadas, o motivo FECHAMENTO; prova a idempotência) e a 430 da F5
+    # depois (a ordem da produção: os números das migrações); e as do login novo (300 a 302 e 500 a 505, idempotentes: a congregação nova se cadastra com
+    # a senha de quem cadastra, e a cenario-411 não as tinha); salva "cenario-412" (e2e-412, as áreas, os números e a congregação nova).
+    cd "$AQUI"
+    base restaurar cenario-411
+    for n in 300 301 302; do migrar $n 1; done
+    migrar 412 2
+    migrar 430 1
+    for n in 500 501 502 503 504 505; do migrar $n 1; done
+    base salvar cenario-412
+    ;;
   preparar-430)
     # FASE 10, a Estrutura, F5 (04/12/2026): a partir da "cenario-402", a 430 duas vezes (os perfis dos cargos, com as marcas da r36; prova a
     # idempotência); salva "cenario-430" (e2e-430, o acesso pelo cargo).

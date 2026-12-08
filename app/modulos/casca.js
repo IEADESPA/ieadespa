@@ -527,8 +527,10 @@ function desenharParaHojeCasca() {
     : `<p class="inicio-vazio">Nada esperando por você hoje.</p>`;
 }
 // o membro (sem cargo) vê, no lugar de "Meu trabalho", os atalhos de "Minha vida na igreja" (rodada 3: grandes, 3 por linha)
-// o atalho "credencial" (Minha carteirinha) abre a carteirinha digital nova (passo 8); os outros, a subaba deles
-const acaoVidaCasca = (sub) => (sub === "credencial" ? `data-on-click="abrirMinhaCarteirinhaCasca"` : `data-on-click="mostrarSubAbaMeupainel" data-args-click="${argsAttr(sub)}"`);
+// o atalho "credencial" (Minha carteirinha) abre a carteirinha digital nova (passo 8); "contribuicoes" (Minhas contribuições), a página nova da Minha
+// vida (Financeiro, parte 11a, rodada 37); os outros, a subaba deles
+const acaoVidaCasca = (sub) => (sub === "credencial" ? `data-on-click="abrirMinhaCarteirinhaCasca"` : sub === "contribuicoes" ? `data-on-click="abrirMinhasContribuicoesCasca"`
+  : `data-on-click="mostrarSubAbaMeupainel" data-args-click="${argsAttr(sub)}"`);
 const ATALHOS_INICIO_MEMBRO = [["dados", "pessoas", "pessoa", "Meus dados", "Endereço, telefone e família"], ["credencial", "eclesiastica", "cartao", "Minha carteirinha", "Mostrar no celular"],
   ["minhasescalas", "departamentos", "relogio", "Minhas escalas", "Onde e quando você serve"], ["contribuicoes", "financeiro", "dinheiro", "Minhas contribuições", "O que você entregou, mês a mês"],
   ["agenda", "calendario", "calendario", "Agenda da igreja", "Cultos e eventos do mês"], ["cuidado", "assistenciasocial", "coracao", "Pedido de oração", "A liderança ora por você"]];
@@ -1020,11 +1022,15 @@ function svLimparTela() {
 // FASE 10, passo 8: "Minha carteirinha" (os atalhos do Início e de "O que é meu") abre a carteirinha DIGITAL nova, dentro da Minha vida (o mesmo QR fixo
 // da física); a página antiga da credencial da v8.4 fica só para quem chegar a ela por outro caminho
 let parteMinhaVidaPedida = null;
-function abrirMinhaCarteirinhaCasca() {
-  parteMinhaVidaPedida = "carteirinha";
+function abrirParteMinhaVidaCasca(parte) {
+  parteMinhaVidaPedida = parte;
   if (typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === "minhavida") { svSubMudou("minhavida"); return; }
   mostrarSubAbaMeupainel("minhavida");
 }
+function abrirMinhaCarteirinhaCasca() { abrirParteMinhaVidaCasca("carteirinha"); }
+// Financeiro, parte 11a (rodada 37): "Minhas contribuições" (os atalhos do Início e de "O que é meu") abre a página nova da Minha vida, no lugar da
+// subaba antiga "contribuicoes" (a da v7, que fica só para quem chegar a ela por outro caminho)
+function abrirMinhasContribuicoesCasca() { abrirParteMinhaVidaCasca("dizimos"); }
 function svSubMudou(sub) {
   if (sub === "minhavida") { const parte = parteMinhaVidaPedida; parteMinhaVidaPedida = null; abrirMinhaVidaSvelte(parte); return; }
   if (!minhaVidaSvelteMontada) return;
@@ -1034,4 +1040,4 @@ function svSubMudou(sub) {
   atualizarVoltarCelularCasca();
 }
 
-registrarAcoes({ abrirMinhaCarteirinhaCasca, irTrilhaExternaCasca, voltarCelularCasca, abrirCartaoPerfilCasca, abrirItemHojeCasca, alternarMenuRecolhidoCasca, entrarModuloCasca, escolherFonteTesteAcao, irAbaAbertaCasca, alternarTemaAcao, escolherLetraAcao, escolherTemaAcao, irMenuPrincipalCasca, irPilulaCelular, irTrilhaCasca });
+registrarAcoes({ abrirMinhaCarteirinhaCasca, abrirMinhasContribuicoesCasca, irTrilhaExternaCasca, voltarCelularCasca, abrirCartaoPerfilCasca, abrirItemHojeCasca, alternarMenuRecolhidoCasca, entrarModuloCasca, escolherFonteTesteAcao, irAbaAbertaCasca, alternarTemaAcao, escolherLetraAcao, escolherTemaAcao, irMenuPrincipalCasca, irPilulaCelular, irTrilhaCasca });

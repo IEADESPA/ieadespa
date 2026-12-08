@@ -15,10 +15,12 @@
 //   pública que o QR do recibo e o das folhas abre (prova-conferir.js; dados-mural.js, apiConferencia).
 // Parte 12 (08/12/2026, issue #128): "Monte o seu gráfico", a Visão geral, aba Meus gráficos (prova-graficos.js; dados-graficos.js, com a regra do
 //   servidor para guardar). SO=graficos.
+// Parte 11a (08/12/2026, issue #134): "Minhas contribuições", na Minha vida do membro (prova-contribuicoes.js; dados-contribuicoes.js, com a regra do
+//   servidor; o "Meus dízimos" da r22 cresceu e a prova do membro saiu de prova-dizimos.js). SO=contribuicoes.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural ou SO=conferir roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes ou SO=conferir roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -29,7 +31,8 @@ const puppeteer = require(process.env.PUPPETEER_CORE || path.join(EQUIP, "node_m
 const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
 const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
-const { apiLancamentos, apiMembro } = require("./dados-lancamentos.js");
+const { apiLancamentos } = require("./dados-lancamentos.js");
+const { apiContribuicoes } = require("./dados-contribuicoes.js");
 const { apiRepasses } = require("./dados-repasses.js");
 const { apiCaixa } = require("./dados-caixa.js");
 const { apiSaldos } = require("./dados-saldos.js");
@@ -51,6 +54,7 @@ const provarTesouro = require("./prova-tesouro.js");
 const provarMural = require("./prova-mural.js");
 const provarConferir = require("./prova-conferir.js");
 const provarGraficos = require("./prova-graficos.js");
+const provarContribuicoes = require("./prova-contribuicoes.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -180,8 +184,8 @@ const PERFIS = {
   conselho: { authToken: "tok-conselho-simulado", authNome: "Paulo Mendes", authPermissoes: JSON.stringify(["conselho_fiscal"]), authMatricula: "700301", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // a tesoureira de uma congregação que também é do Conselho Fiscal
   localConselho: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
-  // o membro comum (a Helena Prado do desenho r22, de mentira): sem nenhuma permissão, só a página dele
-  membro: { authToken: "tok-membro-simulado", authNome: "Helena Prado", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" }
+  // o membro comum (a Márcia Alves do desenho r37, de mentira): sem nenhuma permissão, só a página dele
+  membro: { authToken: "tok-membro-simulado", authNome: "Márcia Alves", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" }
 };
 
 // a API simulada do Financeiro: cada página tem o seu estado (as folhas registradas) e a lista dos pedidos
@@ -341,8 +345,8 @@ async function abrir(nivel, disp, opcoes = {}) {
   page.on("pageerror", (e) => erros.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) erros.push(m.text()); });
   const api = apiFinanceiro(nivel, opcoes);
-  // o membro na Minha vida (os Meus dízimos): as leituras da página dele e a rota meu-dizimo-digital (dados-lancamentos.js, apiMembro)
-  const membro = nivel === "membro" ? apiMembro(opcoes) : null;
+  // o membro na Minha vida (Minhas contribuições): as leituras da página dele, a rota minhas-contribuicoes e o informe do Pix (dados-contribuicoes.js)
+  const membro = nivel === "membro" ? apiContribuicoes(opcoes) : null;
   if (membro) api.membro = membro;
   await page.setRequestInterception(true);
   page.on("request", (req) => {
@@ -1528,6 +1532,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "graficos") {
       console.log("Monte o seu gráfico (a Visão geral, Meus gráficos)");
       await provarGraficos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "contribuicoes") {
+      console.log("Minhas contribuições (a Minha vida do membro)");
+      await provarContribuicoes({ abrir, fechar, ok, calmo, espera, textoTela });
     }
   } finally {
     await nav.close();

@@ -10,10 +10,11 @@
 //   saldos de abertura (prova-aberturas.js; dados-aberturas.js), com o Conselho Fiscal (os perfis conselho e localConselho).
 // Issue #86 (03/12/2026): os departamentos e as secretarias (prova-departamentos.js; dados-departamentos.js) e o grupo deles nos saldos de abertura.
 // Parte 8 (08/12/2026, issue #125): o rateio dos 60% da Geral (prova-rateio.js; dados-rateio.js, com a regra do servidor).
+// Parte 9 (08/12/2026, issue #126): a situação do tesouro e o livro dos 3 centros da Geral (prova-tesouro.js; dados-tesouro.js, com a regra do servidor).
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos ou SO=rateio roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio ou SO=tesouro roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -31,6 +32,7 @@ const { apiSaldos } = require("./dados-saldos.js");
 const { apiAberturas } = require("./dados-aberturas.js");
 const { apiDepartamentos } = require("./dados-departamentos.js");
 const { apiRateio } = require("./dados-rateio.js");
+const { apiTesouro } = require("./dados-tesouro.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const provarRepasses = require("./prova-repasses.js");
@@ -39,6 +41,7 @@ const provarSaldos = require("./prova-saldos.js");
 const provarAberturas = require("./prova-aberturas.js");
 const provarDepartamentos = require("./prova-departamentos.js");
 const provarRateio = require("./prova-rateio.js");
+const provarTesouro = require("./prova-tesouro.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -183,13 +186,16 @@ function apiFinanceiro(perfil, opcoes) {
   const caixa = apiCaixa(nivel, opcoes);
   const saldos = apiSaldos(nivel, opcoes);
   const rateio = apiRateio(nivel, opcoes);
+  const tesouro = apiTesouro(perfil, opcoes);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
-    saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado };
+    saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
     const rt = rateio.responder(metodo, u, corpo);
     if (rt) return rt;
+    const rtes = tesouro.responder(metodo, u, corpo);
+    if (rtes) return rtes;
     const rl = lancamentos.responder(metodo, u, corpo);
     if (rl) return rl;
     const rr = repasses.responder(metodo, u, corpo);
@@ -1467,6 +1473,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "rateio") {
       console.log("O rateio dos 60% da Geral");
       await provarRateio({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "tesouro") {
+      console.log("A situação do tesouro");
+      await provarTesouro({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
   } finally {
     await nav.close();

@@ -50,6 +50,9 @@ export const vaiDividir = (total: number): string => `Vai dividir ${emReais(tota
 export const textoDosParametros = (p: PercentuaisRateio): string =>
   `Presidente ${p.presidente}% · Tesouro Geral ${p.tesouro}% · Convenção ${p.convencao}%. O dízimo do pastor sai dos ${p.presidente}% do Presidente e vai para a Convenção.`;
 
+/** os percentuais de sempre (a congregação e a área, que não leem os Parâmetros; os valores vêm prontos do servidor) */
+export const PERCENTUAIS_PADRAO: PercentuaisRateio = { presidente: 30, tesouro: 60, convencao: 10, dizimoPastor: 10 };
+
 export type ChaveDoBloco = "presidente" | "tesouro" | "convencao";
 export interface BlocoDaDivisao { readonly chave: ChaveDoBloco; readonly rotulo: string; readonly valor: number; readonly sub: string }
 /** os 3 blocos da divisão (o r21Divide): o Presidente (os 30% menos o dízimo do pastor), o Tesouro Geral e a Convenção (o fundo + o dízimo) */

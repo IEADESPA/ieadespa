@@ -695,7 +695,14 @@ export type PainelAberturas = AberturasGeral | AberturasConselho | AberturasArea
 // ---- os centros de custo dos departamentos e das secretarias (issue #86, aprovado por ele em 03/12/2026: o painel do r21-tesouro, o livro como o
 // extrato do r27, o cartão de lançar do r21-caixa, passo 3). Só a Tesouraria Geral e o Conselho Fiscal veem; só a Geral lança. ----
 export type CategoriaEntrada = "OFERTA_CULTO" | "MENSALIDADES" | "OUTRA";
-export type TipoDoCentro = "DEPARTAMENTO" | "SECRETARIA";
+/** "GERAL": um dos 3 centros do tesouro (parte 9), que só aparecem no livro (o painel deles é o PainelTesouro) */
+export type TipoDoCentro = "DEPARTAMENTO" | "SECRETARIA" | "GERAL";
+/** uma linha de "Cada centro de custo" (partes/CentrosDoPainel.svelte): os departamentos e o tesouro */
+export interface LinhaCentroDoPainel {
+  readonly id: number; readonly nome: string; readonly sub: string; readonly icone: string; readonly saldo: number;
+  /** "+ R$ 4.712,58 hoje", "+ R$ 300,00 em janeiro"; null: nada entrou */
+  readonly mais: string | null;
+}
 export interface NumeroDepartamentos { readonly valor: number; readonly rotulo: string; readonly sub: string; readonly tom: "verde" | "verm" | "azul" | "ouro" }
 /** um centro no painel: o saldo (a soma do livro) e o que entrou e saiu no mês (o estornado não conta) */
 export interface CentroDepartamento {
@@ -807,4 +814,27 @@ export interface RateioDaCongregacao {
   readonly hoje: string; readonly mes: string; readonly meses: readonly string[]; readonly total: DivisaoRateio; readonly linhas: readonly LinhaRateioDaCongregacao[];
   readonly nivel: "local" | "area"; readonly congregacao: string | null; readonly congregacaoId: number | null; readonly area: string | null;
   readonly congregacoes: readonly { readonly id: number; readonly nome: string }[];
+}
+
+// ===== a situação do tesouro (parte 9, issue #126; rodada 21, "r21-tesouro", opção 1) =====
+export type CodigoDoTesouro = "GERAL_PRESIDENTE" | "GERAL_TESOURO" | "GERAL_CONVENCAO";
+/** um dos 3 centros de custo da Geral: o saldo (a soma do livro) e o que entrou hoje pelo rateio */
+export interface CentroDoTesouro {
+  readonly id: number; readonly codigo: CodigoDoTesouro; readonly ativo: boolean; readonly nome: string; readonly sub: string; readonly saldo: number; readonly hoje: number;
+}
+/** uma saída de hoje de um dos 3 centros (o valor com o sinal de menos) */
+export interface SaidaDoTesouro {
+  readonly id: number; readonly codigo: CodigoDoTesouro; readonly centro: string; readonly valor: number; readonly descricao: string; readonly estornado: boolean;
+}
+/** o que entrou hoje e no mês (centavos) */
+export interface HojeEMes { readonly hoje: number; readonly mes: number }
+/** o painel de hoje (a Tesouraria Geral e o Conselho Fiscal) */
+export interface PainelTesouro {
+  readonly hoje: string; readonly mes: string; readonly numeros: readonly NumeroDepartamentos[]; readonly percentuais: PercentuaisRateio;
+  readonly centros: readonly CentroDoTesouro[];
+  /** a soma das linhas que valem dos rateios de hoje; o número é o do último */
+  readonly rateioHoje: { readonly id: number; readonly numero: string; readonly quantos: number; readonly repasses: number; readonly total: DivisaoRateio } | null;
+  /** as 50 mais novas de hoje (a estornada aparece riscada); `totalSaidas`, quantas houve */
+  readonly saidas: readonly SaidaDoTesouro[]; readonly totalSaidas: number;
+  readonly convencao: { readonly fundo: HojeEMes; readonly dizimoPastor: HojeEMes };
 }

@@ -30,7 +30,7 @@ const doCentro = (codigo) => (NOMES[codigo] || { de: `de ${codigo}` }).de;
 /** a linha de baixo da Convenção no painel: o fundo e o dízimo do pastor que entraram hoje; sem rateio hoje, os percentuais */
 function subDaConvencao({ fundo, dizimoPastor }) {
   if (!fundo && !dizimoPastor) return NOMES.GERAL_CONVENCAO.sub;
-  return `fundo convencional R$ ${L.reais(fundo)} + dízimo do pastor R$ ${L.reais(dizimoPastor)}`;
+  return `fundo convencional R$ ${L.reais(fundo)} + dízimo do pastor R$ ${L.reais(dizimoPastor)} hoje`;
 }
 
 /** a saída de um dos 3 centros: a mesma regra da saída dos departamentos (o valor, o que foi pago, o dia), com os centros da Geral */

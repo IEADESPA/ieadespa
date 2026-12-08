@@ -7,7 +7,7 @@
      - A congregação e a área veem para onde foram os 60% delas, por mês (a área escolhe uma congregação no "Vendo · Trocar").
      No celular, as mesmas peças em coluna ("Rateio · 1 de 2", "Rateio · 2 de 2"). O servidor confere tudo de novo; os textos estão em ../rateio.ts. -->
 <script lang="ts">
-  import { untrack, type Snippet } from "svelte";
+  import { untrack } from "svelte";
   import { avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import Estado from "../../comum/Estado.svelte";
@@ -15,12 +15,13 @@
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
   import Bola from "./repasses/Bola.svelte";
+  import DivisaoDos60 from "../partes/DivisaoDos60.svelte";
   import { barra, ir, irItem, nivelDaTesouraria } from "../estado.svelte";
-  import type { DivisaoRateio, LinhaDoRateio, PaginaUmRateio, PercentuaisRateio, RateioDaCongregacao, RateioFeito } from "../tipos";
+  import type { LinhaDoRateio, PaginaUmRateio, RateioDaCongregacao, RateioFeito } from "../tipos";
   import { emReais, nomeDoMes, reais } from "../lancamentos";
   import { dm, horaAgora } from "../saldos";
-  import { avisoDoRateio, blocosDaDivisao, botaoEstornar, botaoRatear, celulasDaCongregacao, colunasDaCongregacao, estornarLinhas, lerPaginaUm, lerRateio,
-    lerRateioDaCongregacao, linhaCelularDaCongregacao, marcadosCelular, marcadosTexto, mesesVizinhos, periodosDoRateio, PROVISORIO, QUARENTA, quandoConferido,
+  import { avisoDoRateio, botaoEstornar, botaoRatear, celulasDaCongregacao, colunasDaCongregacao, estornarLinhas, lerPaginaUm, lerRateio,
+    lerRateioDaCongregacao, linhaCelularDaCongregacao, PERCENTUAIS_PADRAO, marcadosCelular, marcadosTexto, mesesVizinhos, periodosDoRateio, PROVISORIO, QUARENTA, quandoConferido,
     quantosRepasses, ratearRepasses, subDaPaginaDois, subDaPaginaUm, subDoCandidatoCelular, subDoTituloDaCongregacao, textoDosParametros, tituloDaDivisao,
     vaiDividir, voltaDoEstorno, type ChavePeriodo } from "../rateio";
 
@@ -28,7 +29,6 @@
   let { celular, id }: Props = $props();
 
   const nivel = nivelDaTesouraria();
-  const PADRAO: PercentuaisRateio = { presidente: 30, tesouro: 60, convencao: 10, dizimoPastor: 10 };
 
   let carregando = $state(true);
   let falha = $state("");
@@ -226,25 +226,6 @@
   </nav>
 {/snippet}
 
-<!-- os 60% divididos (o r21Divide): o título e o valor, a barra das 3 partes e os 3 blocos -->
-{#snippet divisao(titulo: string, t: DivisaoRateio, p: PercentuaisRateio, extra?: Snippet)}
-  <section class="cartao divide" class:cel={celular} aria-label={titulo}>
-    <div class="d-cab"><span class="d-tit">{titulo}</span><strong class="d-val">{emReais(t.parteGeral)}</strong>{#if extra}{@render extra()}{/if}</div>
-    <div class="barra" aria-hidden="true">
-      <span class="b1" style:flex-grow={t.presidente || (t.parteGeral ? 0 : 3)}></span><span class="b2" style:flex-grow={t.tesouro || (t.parteGeral ? 0 : 6)}></span><span class="b3" style:flex-grow={t.convencao || (t.parteGeral ? 0 : 1)}></span>
-    </div>
-    <div class="blocos">
-      {#each blocosDaDivisao(t, p, celular) as b, i (b.chave)}
-        <div class="bloco b-{b.chave}">
-          <span class="b-rot">{#if !celular}<span class="tile" aria-hidden="true"><Icone nome={["pessoa", "banco", "igreja"][i] ?? "pessoa"} tam={14} traco={2} /></span>{/if}<span class="b-nome">{b.rotulo}</span></span>
-          <strong>{emReais(b.valor)}</strong>
-          <span class="b-sub">{b.sub}</span>
-        </div>
-      {/each}
-    </div>
-  </section>
-{/snippet}
-
 {#snippet caixinhaDoCheck(marcado: boolean)}
   <span class="caixa" class:on={marcado} aria-hidden="true">{#if marcado}<Icone nome="check" tam={12} traco={3} />{/if}</span>
 {/snippet}
@@ -339,7 +320,7 @@
     <!-- ===== a página 2: o rateio feito ===== -->
     {#if celular}
       <p class="sub-cel">{subDaPaginaDois(dois, true)}</p>
-      {@render divisao(tituloDaDivisao({ nivel: "geral" }), dois.total, dois.rateio.percentuais)}
+      <DivisaoDos60 titulo={tituloDaDivisao({ nivel: "geral" })} total={dois.total} percentuais={dois.rateio.percentuais} compacto={celular} />
       <section class="cartao lista-cel l2" aria-label="Os repasses deste rateio">
         <ul>
           {#each dois.linhas as x (x.id)}
@@ -356,7 +337,7 @@
         <button type="button" class="contorno" class:ativo={estornando} aria-pressed={estornando} onclick={abrirEstorno} disabled={!linhasAtivas.length}><Icone nome="voltar" tam={16} traco={2} />Corrigir com estorno</button>
         <button type="button" class="contorno" onclick={() => irItem("situacao-tesouro")}><Icone nome="banco" tam={17} traco={2} />Ver no tesouro</button>
       </header>
-      {@render divisao(tituloDaDivisao({ nivel: "geral" }), dois.total, dois.rateio.percentuais)}
+      <DivisaoDos60 titulo={tituloDaDivisao({ nivel: "geral" })} total={dois.total} percentuais={dois.rateio.percentuais} compacto={celular} />
       <div class="tab t2" class:estorno={estornando} role="table" aria-label="Os repasses deste rateio">
         <div class="fila cab" role="row">
           {#if estornando}<span role="columnheader"></span>{/if}
@@ -427,7 +408,7 @@
     {#if !(celular && seletorAberto)}
       {@const aviso = avisoDoRateio({ nivel: lado, nome: lado === "local" ? doLocal.congregacao : doLocal.area })}
       <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>{aviso.forte}</strong>{aviso.resto}</p></div>
-      {@render divisao(tituloDaDivisao({ nivel: lado, nome, mes: doLocal.mes }), doLocal.total, PADRAO, setas)}
+      <DivisaoDos60 titulo={tituloDaDivisao({ nivel: lado, nome, mes: doLocal.mes })} total={doLocal.total} percentuais={PERCENTUAIS_PADRAO} compacto={celular} extra={setas} />
       {#if celular}
         <section class="cartao lista-cel l2" aria-label="Para onde foram os 60%">
           <ul>
@@ -549,38 +530,6 @@
   .erro { font-size: 13px; color: #B91C1C; }
   :global(html[data-tema="escuro"]) .erro { color: #FCA5A5; }
   /* a divisão dos 60% (o r21Divide) */
-  .divide { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
-  .divide.cel { padding: 10px 12px; }
-  .d-cab { display: flex; align-items: baseline; gap: 10px; }
-  .d-tit { font-size: 13.5px; font-weight: 700; color: var(--sv-titulo); }
-  .cel .d-tit { font-size: 12.5px; }
-  .d-val { font-size: 22px; font-weight: 800; color: var(--sv-titulo); font-variant-numeric: tabular-nums; flex: 1; white-space: nowrap; }
-  .cel .d-val { font-size: 18px; }
-  .barra { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; }
-  .barra span { flex-basis: 0; min-width: 0; }
-  .b1 { background: #0F766E; }
-  .b2 { background: #14B8A6; }
-  .b3 { background: #115E59; }
-  :global(html[data-tema="escuro"]) .b1 { background: #5EEAD4; }
-  :global(html[data-tema="escuro"]) .b2 { background: #2DD4BF; }
-  :global(html[data-tema="escuro"]) .b3 { background: #99F6E4; }
-  .blocos { display: flex; gap: 10px; }
-  .cel .blocos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .bloco { min-width: 0; border-radius: 12px; padding: 10px 13px; background: #DDF3EF; display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
-  .cel .bloco { padding: 8px 10px; }
-  .b-presidente { flex: 4.6 1 0; }
-  .b-tesouro { flex: 7.6 1 0; }
-  .b-convencao { flex: 2.6 1 0; }
-  :global(html[data-tema="escuro"]) .bloco { background: #0F3D3A; }
-  .b-rot { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .b-nome { font-size: 12.5px; font-weight: 700; color: #0F766E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cel .b-nome { font-size: 11.5px; }
-  :global(html[data-tema="escuro"]) .b-nome { color: #5EEAD4; }
-  .bloco strong { font-size: 18px; font-weight: 800; color: var(--sv-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .cel .bloco strong { font-size: 15px; }
-  .b-sub { font-size: 11.5px; color: var(--sv-suave); }
-  .cel .b-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tile { width: 26px; height: 26px; border-radius: 7px; background: var(--sv-mod-fundo); color: var(--sv-mod); display: flex; align-items: center; justify-content: center; flex: none; }
   .setas { display: flex; gap: 6px; flex: none; }
   .seta-mes { height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--sv-borda); background: transparent; color: var(--sv-texto); font-size: 12.5px; font-weight: 600;
     display: inline-flex; align-items: center; gap: 4px; }

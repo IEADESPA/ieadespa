@@ -27,7 +27,7 @@ describe("os 3 centros do tesouro", () => {
     expect(t.CODIGOS.map(t.doCentro)).toEqual(["do Presidente", "do Tesouro Geral", "da Convenção"]);
   });
   test("a Convenção, no painel: o fundo e o dízimo de hoje; sem rateio hoje, os percentuais", () => {
-    expect(t.subDaConvencao({ fundo: c(1745.40), dizimoPastor: c(523.62) })).toBe("fundo convencional R$ 1.745,40 + dízimo do pastor R$ 523,62");
+    expect(t.subDaConvencao({ fundo: c(1745.40), dizimoPastor: c(523.62) })).toBe("fundo convencional R$ 1.745,40 + dízimo do pastor R$ 523,62 hoje");
     expect(t.subDaConvencao({ fundo: 0, dizimoPastor: 0 })).toBe("10% + dízimo do pastor");
   });
 });

@@ -166,6 +166,11 @@ export function marcaDaNota(n: Pick<NotaFech, "estado" | "confere" | "correcao">
   return { tipo: "bolinhas", confere: n.confere };
 }
 /** a congregação vê as notas dela: o nome dela sai da frente ("1º repasse: dízimos e ofertas") */
+/** a ordem das notas: a tabela do notebook do dia 1 em diante, a lista do celular das mais novas primeiro (o desenho) */
+export function notasDaTabela<N extends Pick<NotaFech, "dia" | "id">>(notas: readonly N[], celular: boolean): N[] {
+  const sinal = celular ? -1 : 1;
+  return [...notas].sort((a, b) => sinal * ((a.dia ?? "").localeCompare(b.dia ?? "") || a.id.localeCompare(b.id)));
+}
 export const tituloNaTabela = (n: Pick<NotaFech, "tipo" | "titulo">, nivel: NivelDoFechamento): string =>
   nivel === "local" && n.tipo === "REPASSE" ? n.titulo.split(" · ").slice(1).join(" · ") || n.titulo : n.titulo;
 export const acaoDaLinha = (n: Pick<NotaFech, "estado" | "possoResponder" | "possoPedirCorrecao">): string =>
@@ -324,6 +329,8 @@ export function etiquetaDaReabertura(r: Pick<ReaberturaFech, "votos">): { texto:
   const n = reabrem(r);
   return n >= 2 ? { texto: `${n} de 3 · maioria`, tom: "verde" } : { texto: `${n} de 3`, tom: "ouro" };
 }
+/** os botões do voto da reabertura: no notebook, sempre; no celular, só enquanto a maioria não chegou (o desenho do celular, com 2 de 3, não tem) */
+export const botoesDaReabertura = (r: Pick<ReaberturaFech, "votos">, celular: boolean): boolean => !celular || reabrem(r) < 2;
 export function pedidoDaReabertura(r: Pick<ReaberturaFech, "pedidaPor" | "pedidaEm" | "motivo">): { quem: string; quando: string; motivo: string } {
   const [d, h] = diaHora(r.pedidaEm).split(" ");
   return { quem: r.pedidaPor.nome, quando: `${d}, ${h}`, motivo: r.motivo };

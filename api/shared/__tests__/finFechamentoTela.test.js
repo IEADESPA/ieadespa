@@ -16,7 +16,7 @@ const NOMES = ["diaHora", "diaMes", "tituloDaAuditoria", "subDaAuditoria", "etiq
   "tituloDaCorrecao", "subDaCorrecao", "votosDaCorrecao", "etiquetaDaCorrecao", "linhasDaTrilha", "PASSOS_FINAL", "estadoDoPassoFinal", "tituloDoFinal",
   "subDoFinal", "etiquetaDasTravadas", "votosDoFinal", "etiquetaDoVotoFinal", "prestacaoTexto", "avisoDoFinal", "notaSemVotoFinal", "tituloDaReabertura",
   "subDaReabertura", "passosDaReabertura", "votosDaReabertura", "etiquetaDaReabertura", "trilhaDaReabertura", "pedidoDaReabertura", "vistaInicial",
-  "notaSemConferir", "tresTexto", "dataBr"];
+  "notaSemConferir", "tresTexto", "dataBr", "notasDaTabela", "botoesDaReabertura"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -141,6 +141,12 @@ describe("a tabela da congregação e da Geral", () => {
     expect(T.marcaDaNota(nota({ estado: "problema" })).tipo).toBe("problema");
     expect(T.marcaDaNota(nota({ estado: "travada", correcao: { id: 1, antes: 1, depois: 2, aceitas: 0 } })).tipo).toBe("correcao");
     expect(json(T.marcaDaNota(nota({ confere: 0 })))).toEqual({ tipo: "bolinhas", confere: 0 });
+  });
+  test("a ordem: a tabela do notebook do dia 1 em diante, a lista do celular das mais novas primeiro (o desenho)", () => {
+    const L = [nota({ id: "R3", dia: "2026-11-20" }), nota({ id: "M7", dia: "2026-11-20" }), nota({ id: "R2", dia: "2026-11-10" }), nota({ id: "R1", dia: "2026-11-03" })];
+    expect(T.notasDaTabela(L, false).map((n) => n.id)).toEqual(["R1", "R2", "M7", "R3"]);
+    expect(T.notasDaTabela(L, true).map((n) => n.id)).toEqual(["R3", "M7", "R2", "R1"]);
+    expect(L.map((n) => n.id)).toEqual(["R3", "M7", "R2", "R1"]);
   });
   test("o nome na tabela: a congregação tira o nome dela da frente", () => {
     expect(T.tituloNaTabela(nota({ tipo: "REPASSE", titulo: "Vila Nova · 1º repasse: dízimos e ofertas" }), "local")).toBe("1º repasse: dízimos e ofertas");
@@ -281,6 +287,10 @@ describe("reabrir o mês fechado", () => {
       { id: 2, nome: "Paulo Mendes (você)", estado: "voce", texto: "falta o seu voto" }, { id: 3, nome: "Sérgio Lopes", estado: "sim", texto: "reabrir · 12/12" }]);
     expect(json(T.etiquetaDaReabertura(r))).toEqual({ texto: "2 de 3 · maioria", tom: "verde" });
     expect(json(T.etiquetaDaReabertura({ ...r, votos: r.votos.slice(0, 1) }))).toEqual({ texto: "1 de 3", tom: "ouro" });
+    // os botões do voto: no celular, só enquanto a maioria não chegou (o desenho do celular, com 2 de 3, não tem botão)
+    expect(T.botoesDaReabertura(r, false)).toBe(true);
+    expect(T.botoesDaReabertura(r, true)).toBe(false);
+    expect(T.botoesDaReabertura({ ...r, votos: r.votos.slice(0, 1) }, true)).toBe(true);
   });
   test("o pedido e a trilha", () => {
     expect(json(T.pedidoDaReabertura(r))).toEqual({ quem: "Ana Lúcia Ramos", quando: "12/12, 18h40", motivo: "o relatório de outubro de Monte Sião somou o mesmo bloco duas vezes" });

@@ -21,9 +21,10 @@ const GERAL = { id: 900, nome: "João da Silva", de: "Tesouraria Geral" };
 const AGORA_FECHAMENTO = { auditoria: "2026-11-19T23:10:00Z", pedido: "2026-11-20T13:30:00Z", correcao: "2026-11-20T22:00:00Z", final: "2026-12-17T22:30:00Z",
   reabrir: "2026-12-15T23:10:00Z", local: "2026-11-20T12:00:00Z", area: "2026-11-20T12:00:00Z" };
 const HOJE = { auditoria: "2026-11-19", pedido: "2026-11-20", correcao: "2026-11-20", final: "2026-12-17", reabrir: "2026-12-15", local: "2026-11-20", area: "2026-11-20" };
-const AREA2 = [["Vila Nova", 14, 11, 2, 1, 0], ["Cidade Jardim", 9, 9, 0, 0, 0], ["Bela Vista", 11, 8, 3, 0, 0], ["Jardim das Oliveiras", 7, 7, 0, 0, 0], ["Monte Sião", 6, 4, 2, 0, 0],
-  ["Boa Esperança", 4, 2, 1, 1, 0], ["Getsêmani", 3, 3, 0, 0, 0], ["Nova Canaã", 2, 2, 0, 0, 0], ["Monte Moriá", 2, 1, 1, 0, 0], ["Esmirna", 1, 1, 0, 0, 0],
-  ["Filadélfia", 1, 1, 0, 0, 0], ["Siloé", 1, 0, 1, 0, 0]];
+// a Área 2 do desenho: as 6 da tabela somam os números do alto (51, 41, 8, 2); as outras 6 ainda sem nota em novembro
+const AREA2 = [["Vila Nova", 14, 11, 2, 1, 0], ["Cidade Jardim", 9, 9, 0, 0, 0], ["Bela Vista", 11, 8, 3, 0, 1], ["Jardim das Oliveiras", 7, 7, 0, 0, 0], ["Monte Sião", 6, 4, 2, 0, 0],
+  ["Boa Esperança", 4, 2, 1, 1, 0], ["Getsêmani", 0, 0, 0, 0, 0], ["Nova Canaã", 0, 0, 0, 0, 0], ["Monte Moriá", 0, 0, 0, 0, 0], ["Esmirna", 0, 0, 0, 0, 0],
+  ["Filadélfia", 0, 0, 0, 0, 0], ["Siloé", 0, 0, 0, 0, 0]];
 
 /** os votos de uma nota na rodada de agora: [membro, voto, instante] */
 function votosDe(lista, eu) {

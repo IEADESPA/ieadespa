@@ -142,7 +142,7 @@ module.exports = async function provarFechamento(f) {
   t = await textoTela(s.page);
   ok(/Auditoria de novembro: nota por nota/.test(t) && /Sede administrativa · conta de luz/.test(t) && /E a nota travada\?/.test(t), "geral: a tabela das notas e o cartão da nota travada", t.slice(0, 300));
   antes = pedidos(s.api, `${P}/nota`).length;
-  await s.page.evaluate(() => { const L = [...document.querySelectorAll("#financeiroRaiz .fila-t")].find((x) => /conta de luz/.test(x.textContent)); const b = L && L.querySelector("button.link"); if (b) b.click(); });
+  await s.page.evaluate(() => { const L = [...document.querySelectorAll("#financeiroRaiz .fila-t")].find((x) => /Sede administrativa · conta de luz/.test(x.textContent)); const b = L && L.querySelector("button.link"); if (b) b.click(); });
   ped = await esperarPedido(s.api, `${P}/nota`, "GET", antes);
   await calmo(s.page);
   t = await textoTela(s.page);
@@ -233,12 +233,12 @@ module.exports = async function provarFechamento(f) {
   s = await abrirCena("area", "notebook", "area");
   t = await textoTela(s.page);
   ok(/Auditoria de novembro: Área 2/.test(t) && /a área acompanha · sexta, 20\/11\/2026/.test(t) && /As 12 da Área 2/.test(t), "área: o título e o seletor", t.slice(0, 300));
-  ok(/Notas da área em novembro 61/.test(t) && /Travadas 49/.test(t) && /Em conferência 10/.test(t) && /Com problema 2/.test(t), "área: os 4 números (as 12 congregações)");
+  ok(/Notas da área em novembro 51/.test(t) && /Travadas 41/.test(t) && /Em conferência 8/.test(t) && /Com problema 2/.test(t), "área: os 4 números (as 12 congregações)");
   ok((await s.page.$$("#financeiroRaiz .fila-a:not(.cab)")).length === 6 && /\+ 6 congregações da Área 2/.test(t) && /A área acompanha\./.test(t), "área: 6 linhas, o resto e o aviso");
   await fechar(s, "área, notebook");
   s = await abrirCena("area", "celular", "area");
   t = await textoTela(s.page);
-  ok(/notas travadas 49 de 61/.test(t) && /Vila Nova 11 de 14 travadas · 1 com problema/.test(t), "área, celular: os 2 números e a lista", t.slice(0, 300));
+  ok(/notas travadas 41 de 51/.test(t) && /Vila Nova 11 de 14 travadas · 1 com problema/.test(t), "área, celular: os 2 números e a lista", t.slice(0, 300));
   await fechar(s, "área, celular");
 
   // ===== o menu =====

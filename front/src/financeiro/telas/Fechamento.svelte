@@ -17,7 +17,7 @@
   import { lerArquivo, type Comprovante } from "../caixa";
   import { centavos, emReais, nomeDoMes, NomeDoMes, soValor } from "../lancamentos";
   import { horaAgora } from "../saldos";
-  import { acaoDaLinha, anexoDaNota, avisoDoFinal, avisoDoLocal, conferirNota, conferirPedido, dataBr, diferencaTexto, estadoDoPassoFinal, etiquetaDaCorrecao,
+  import { acaoDaLinha, botoesDaReabertura, notasDaTabela, anexoDaNota, avisoDoFinal, avisoDoLocal, conferirNota, conferirPedido, dataBr, diferencaTexto, estadoDoPassoFinal, etiquetaDaCorrecao,
     etiquetaDaReabertura, etiquetaDasTravadas, etiquetaDoMes, etiquetaDoVotoFinal, etiquetaTravada, fatosDaNota, fatosDoPedido, filaDoConselho, FILTROS,
     informarPrestacao, atalhoDaCorrecao, lerAtaReabertura, lerComprovanteNota, lerFechamento, lerNotaFechamento, linhasDaTrilha, marcaDaNota, notaDaConferencia, notaSemConferir,
     notaSemVotoFinal, numerosDaArea, numerosDaAreaCelular, numerosDoConselho, numerosDoLocalCelular, PASSOS_FINAL, passosDaReabertura, pedidoDaReabertura, pedirCorrecaoNota,
@@ -86,12 +86,14 @@
   // a barra do alto: o passo a mais (o fechamento final, a reabertura, o pedido de correção) volta para a auditoria
   $effect(() => {
     const v = vista, m = mes, d = detalhe;
-    barra.tituloCelular = v === "auditoria" && painel && nivel !== "geral" ? `Auditoria de ${nomeDoMes(m)}` : null;
-    barra.passo = v === "final" ? { rotulo: "Fechamento final", voltar: () => irPara("auditoria") }
+    const passo = v === "final" ? { rotulo: "Fechamento final", voltar: () => irPara("auditoria") }
       : v === "reabrir" && ultimo ? { rotulo: `Reabrir ${nomeDoMes(ultimo.mes)}`, voltar: () => irPara("auditoria") }
       : v === "correcao" && d ? { rotulo: "Pedido de correção", voltar: () => irPara("auditoria") }
       : v === "pedido" && d ? { rotulo: "Pedir correção", voltar: () => irPara("auditoria") }
       : celular && listaCelular ? { rotulo: "Esperando você", voltar: () => { listaCelular = false; } } : null;
+    barra.passo = passo;
+    // o título do celular: o do passo (o desenho: "Pedido de correção"), ou o da auditoria
+    barra.tituloCelular = passo && v !== "auditoria" && v !== "final" ? passo.rotulo : v === "auditoria" && painel && nivel !== "geral" ? `Auditoria de ${nomeDoMes(m)}` : null;
   });
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });
 
@@ -231,7 +233,7 @@
   {#if m.tipo === "travada"}<span class="etiqueta verde com-ic"><Icone nome="cadeado" tam={12} traco={2.4} />travada</span>
   {:else if m.tipo === "problema"}{@render etiqueta("com problema", "verm")}
   {:else if m.tipo === "correcao"}{@render etiqueta("correção pedida", "roxo")}
-  {:else}{@render tres(m.confere, celular)}{/if}
+  {:else}{@render tres(m.confere)}{/if}
 {/snippet}
 
 {#snippet numeros(itens: readonly { valor: string; rotulo: string; sub?: string; tom: Tom }[], abrir?: (rotulo: string) => (() => void) | null)}
@@ -342,9 +344,9 @@
   {@const meus = p.correcoesPedidas.filter((c) => c.possoVotar)}
   {#if (p.final?.acabou && p.estado !== "fechado") || p.ultimoFechado || meus.length}
     <div class="atalhos">
-      {#each meus as c (c.id)}<button type="button" class="contorno roxo-b" onclick={() => void abrirDetalhe(c.nota, "correcao")}><Icone nome="lapis" tam={15} traco={2.2} />{atalhoDaCorrecao(c)}</button>{/each}
-      {#if p.final?.acabou && p.estado !== "fechado"}<button type="button" class="contorno" onclick={() => irPara("final")}><Icone nome="calendario" tam={16} traco={2.2} />Fechamento final de {nomeDoMes(p.mes)} ›</button>{/if}
-      {#if p.ultimoFechado}<button type="button" class="contorno" onclick={() => irPara("reabrir")}><Icone nome="cadeado" tam={16} traco={2.2} />{p.ultimoFechado.reabertura?.situacao === "PEDIDA" ? `Reabrir ${nomeDoMes(p.ultimoFechado.mes)}: o pedido ›` : `${NomeDoMes(p.ultimoFechado.mes)} fechado · reabrir ›`}</button>{/if}
+      {#each meus as c (c.id)}<button type="button" class="link atalho roxo" onclick={() => void abrirDetalhe(c.nota, "correcao")}><Icone nome="lapis" tam={14} traco={2.2} />{atalhoDaCorrecao(c)}</button>{/each}
+      {#if p.final?.acabou && p.estado !== "fechado"}<button type="button" class="link atalho" onclick={() => irPara("final")}><Icone nome="calendario" tam={14} traco={2.2} />Fechamento final de {nomeDoMes(p.mes)} ›</button>{/if}
+      {#if p.ultimoFechado}<button type="button" class="link atalho" onclick={() => irPara("reabrir")}><Icone nome="cadeado" tam={14} traco={2.2} />{p.ultimoFechado.reabertura?.situacao === "PEDIDA" ? `Reabrir ${nomeDoMes(p.ultimoFechado.mes)}: o pedido ›` : `${NomeDoMes(p.ultimoFechado.mes)} fechado · reabrir ›`}</button>{/if}
     </div>
   {/if}
 {/snippet}
@@ -353,7 +355,7 @@
 {#snippet tabelaNotas(p: PainelFechamento)}
   {#if celular}
     <section class="cartao lista" aria-label="As notas">
-      {#each p.notas as n (n.id)}
+      {#each notasDaTabela(p.notas, celular) as n (n.id)}
         {@const a = acaoDaLinha(n)}
         <div class="lin-cel">
           <span class="oq"><span class="t">{tituloNaTabela(n, p.nivel)} · {emReais(n.valor)}</span>
@@ -365,7 +367,7 @@
   {:else}
     <section class="cartao tabela" aria-label="As notas">
       <div class="fila-t cab" role="row"><span>Dia</span><span>Nota</span><span>Valor</span><span>Conferência</span><span></span></div>
-      {#each p.notas as n (n.id)}
+      {#each notasDaTabela(p.notas, celular) as n (n.id)}
         {@const a = acaoDaLinha(n)}
         <div class="fila-t" role="row">
           <span class="t">{n.dia ? `${n.dia.slice(8, 10)}/${n.dia.slice(5, 7)}` : "—"}</span>
@@ -461,7 +463,7 @@
   {/snippet}
   {@render cabeca(tituloDaAuditoria(p), subDaAuditoria({ nivel: p.nivel, hoje, hora }), dir)}
   {#if celular}
-    {@render dir()}
+    <!-- no celular, sem o seletor (o desenho): a lista mostra as congregações da área, uma embaixo da outra -->
     {@render numeros(numerosDaAreaCelular(vistasArea))}
     <section class="cartao lista" aria-label="As congregações da área">
       {#each vistasArea as c (c.id)}
@@ -513,9 +515,9 @@
       {:else if n.possoPedirCorrecao}
         <div class="campos3">
           <label class="campo"><span class="rotulo">O que está errado<span class="obrig" aria-hidden="true">*</span></span><select disabled><option>O valor</option></select></label>
-          <label class="campo"><span class="rotulo">Valor de agora</span><span class="valor auto"><span>R$</span><input value={emReais(n.valor).slice(3)} readonly /></span></label>
+          <label class="campo"><span class="rotulo">Valor de agora</span><span class="valor auto"><input value={emReais(n.valor).slice(3)} readonly /></span></label>
           <label class="campo"><span class="rotulo">Valor certo<span class="obrig" aria-hidden="true">*</span></span>
-            <span class="valor"><span>R$</span><input inputmode="decimal" bind:value={() => valorCerto, (v) => { valorCerto = soValor(v); }} placeholder="0,00" /></span></label>
+            <span class="valor"><input inputmode="decimal" bind:value={() => valorCerto, (v) => { valorCerto = soValor(v); }} placeholder="0,00" /></span></label>
         </div>
         <label class="campo"><span class="rotulo">A justificativa<span class="obrig" aria-hidden="true">*</span></span>
           <textarea rows="3" maxlength="300" bind:value={justificativa} placeholder="Ex.: erro de digitação; a conta anexada mostra o valor certo."></textarea></label>
@@ -573,7 +575,7 @@
             </div>
           {:else}
             {@render erro()}
-            <div class="botoes">
+            <div class="botoes auto">
               <button type="button" class="ouro" disabled={enviando} aria-busy={enviando} onclick={() => votarCorrecao(c.id, "ACEITA")}><Icone nome="check" tam={17} traco={2.4} />Aceito a correção</button>
               <button type="button" class="contorno" disabled={enviando} onclick={() => { escrevendo = true; erroAcao = ""; }}><Icone nome="lapis" tam={15} traco={2.2} />Não aceito: escrever o motivo</button>
             </div>
@@ -715,7 +717,7 @@
         <section class="cartao bloco" aria-label="Os votos do Conselho Fiscal">
           <div class="c-cab"><h2>{celular ? "Os votos" : "Os votos do Conselho Fiscal"}</h2>{@render etiqueta(e.texto, e.tom)}</div>
           {@render votos(votosDaReabertura(r, p.conselheiros, eu), "Os votos da reabertura")}
-          {#if p.souConselheiro && !meuVoto}
+          {#if p.souConselheiro && !meuVoto && botoesDaReabertura(r, celular)}
             {@render erro()}
             <div class="botoes">
               <button type="button" class="ouro" disabled={enviando} aria-busy={enviando} onclick={() => void agir(() => votarReabertura(r.id, "REABRIR"))}><Icone nome="check" tam={17} traco={2.4} />Voto pela reabertura</button>
@@ -735,8 +737,9 @@
             {#if !celular}<p class="texto">O Ministério (o órgão colegiado dos obreiros) autoriza em reunião. Registre a data e, se houver, a ata.</p>{/if}
             <div class="campos2">
               <label class="campo"><span class="rotulo">Data da reunião do Ministério<span class="obrig" aria-hidden="true">*</span></span><input class="data" type="date" bind:value={dataMinisterio} max={hoje} /></label>
-              <label class="arquivo"><Icone nome="doc" tam={16} traco={2} /><span class="nome" class:vazio={!ata}>{ata ? ata.nome : "A ata (foto ou PDF)"}</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="escondido" aria-label="A ata (foto ou PDF)" onchange={(e) => void escolherAta(e)} /></label>
+              <div class="campo"><span class="rotulo" aria-hidden="true">A ata (foto ou PDF)</span>
+                <label class="arquivo"><Icone nome="doc" tam={16} traco={2} /><span class="nome" class:vazio={!ata}>{ata ? ata.nome : "Escolher o arquivo"}</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="escondido" aria-label="A ata (foto ou PDF)" onchange={(e) => void escolherAta(e)} /></label></div>
             </div>
             {@render erro()}
             <button type="button" class="ouro largo" disabled={enviando} aria-busy={enviando} onclick={() => registrar(r.id)}><Icone nome="check" tam={17} traco={2.4} />Registrar a autorização</button>
@@ -815,7 +818,6 @@
   .numero.abre { text-align: left; font: inherit; cursor: pointer; }
   .numero.abre:hover { border-color: var(--sv-campo-borda); }
   .numero.abre:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
-  .contorno.roxo-b { color: #6D28D9; border-color: #C4B5FD; }
   /* as etiquetas */
   .etiqueta { height: 24px; padding: 0 9px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; flex: none; }
   .etiqueta.verde { background: #DCFCE7; color: #166534; }
@@ -853,8 +855,11 @@
   .oq .s { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .val { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sv-titulo); white-space: nowrap; text-align: right; }
   .val.esq { text-align: left; }
-  .atalhos { display: flex; flex-wrap: wrap; gap: 8px; }
-  .cel .atalhos { flex-direction: column; }
+  /* os atalhos (o pedido de correção, o fechamento final, o reabrir): links leves, fora do que o desenho mostra */
+  .atalhos { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0 2px; }
+  .cel .atalhos { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .link.atalho { display: inline-flex; align-items: center; gap: 6px; white-space: normal; text-align: left; font-size: 13px; }
+  .link.atalho.roxo { color: #6D28D9; }
   .vez { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--sv-texto); }
   .vez .tx { flex: 1; }
   .vez strong { color: var(--sv-titulo); }
@@ -888,6 +893,7 @@
   .v-tx.voce { color: #8A5A00; }
   .v-tx.falta { color: var(--sv-suave); }
   .botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .botoes.auto { grid-template-columns: auto auto; justify-content: start; }
   .cel .botoes { grid-template-columns: 1fr; }
   button.ouro { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex;
     align-items: center; justify-content: center; gap: 8px; }
@@ -907,15 +913,17 @@
   .obrig { color: #B91C1C; }
   select, .valor, textarea, .data { border: 1.5px solid var(--sv-campo-borda); background: var(--sv-campo); border-radius: 9px; font: inherit; font-size: 14px; color: var(--sv-titulo); box-sizing: border-box; }
   select { height: 40px; padding: 0 10px; }
+  select:disabled { color: var(--sv-titulo); opacity: 1; } /* "O que está errado": hoje só o valor (o desenho mostra o texto escuro) */
   .data { height: 40px; padding: 0 10px; }
   .valor { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; }
   .valor.auto { border-style: dashed; }
-  .valor input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-weight: 700; color: inherit; outline: none; }
-  .valor span { color: var(--sv-suave); }
+  .valor.auto input { font-weight: 400; }
+  .valor input { flex: 1; min-width: 0; border: 0; padding: 0; background: transparent; font: inherit; font-weight: 700; color: inherit; outline: none; }
   textarea { padding: 8px 11px; resize: vertical; line-height: 1.4; }
   select:focus-visible, .valor:focus-within, textarea:focus-visible, .data:focus-visible { box-shadow: 0 0 0 3px rgba(255, 184, 0, .45); outline: none; }
-  .campos3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-  .cel .campos3 { grid-template-columns: 1fr 1fr; }
+  .campos3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .cel .campos3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cel .campos3 > :last-child { grid-column: 1 / -1; }
   .campos2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
   .cel .campos2 { grid-template-columns: 1fr; }
   .arquivo { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 9px; border: 1.5px solid var(--sv-campo-borda); background: var(--sv-campo);

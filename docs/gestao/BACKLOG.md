@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 08/12/2026 12:00 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 08/12/2026 15:34 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Membros na produção — 18/12/2026
@@ -80,7 +80,7 @@ Situação: 0 de 3 tarefas feitas. Estimado: 37 h; real: 0 h.
 
 ## Financeiro, 2ª leva — 30/01/2027
 
-Situação: 0 de 7 tarefas feitas. Estimado: 64 h; real: 0 h.
+Situação: 0 de 8 tarefas feitas. Estimado: 88 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -91,6 +91,7 @@ Situação: 0 de 7 tarefas feitas. Estimado: 64 h; real: 0 h.
 | [#135](https://github.com/IEADESPA/ieadespa/issues/135) | Financeiro parte 11b: o fechamento do mês pelo Conselho Fiscal e o relatório do mês fechado | Must | 16 h | — | aberta |
 | [#128](https://github.com/IEADESPA/ieadespa/issues/128) | Financeiro parte 12: os relatórios e o Monte o seu gráfico | Should | 8 h | — | aberta |
 | [#129](https://github.com/IEADESPA/ieadespa/issues/129) | Financeiro parte 13: o contador, o ano numa linha e a planilha da ITG 2002 | Should | 10 h | — | aberta |
+| [#137](https://github.com/IEADESPA/ieadespa/issues/137) | Financeiro: as despesas, a conta e os bens de cada congregação na tela do contador (r21) | Should | 24 h | — | aberta |
 
 ## Estrutura e Configurações — 31/01/2027
 

@@ -120,7 +120,7 @@ async function fechamento(congregacaoId, mes, arrecadadoReais) {
   ok(r.body.numeros[0].valor === 807600 && r.body.numeros[1].valor === 807600 && r.body.numeros[1].sub === "os 60% de 2 repasses",
     "os números: nos centros e entrou hoje pelo rateio", r.body.numeros);
   ok(r.body.centros[0].saldo === DIA.presidente && r.body.centros[0].hoje === DIA.presidente && r.body.centros[1].hoje === DIA.tesouro && r.body.centros[2].hoje === DIA.convencao
-    && r.body.centros[2].sub === `fundo convencional R$ ${R.reais(DIA.fundo)} + dízimo do pastor R$ ${R.reais(DIA.dizimoPastor)}`, "cada centro com o \"+ hoje\" e a Convenção com o fundo e o dízimo", r.body.centros);
+    && r.body.centros[2].sub === `fundo convencional R$ ${R.reais(DIA.fundo)} + dízimo do pastor R$ ${R.reais(DIA.dizimoPastor)} hoje`, "cada centro com o \"+ hoje\" e a Convenção com o fundo e o dízimo", r.body.centros);
   ok(r.body.convencao.fundo.hoje === DIA.fundo && r.body.convencao.fundo.mes === DIA.fundo && r.body.convencao.dizimoPastor.hoje === DIA.dizimoPastor,
     "a Convenção: as duas entradas, hoje e no mês", r.body.convencao);
   const r26antes = await GET(HS, "", geral, {});

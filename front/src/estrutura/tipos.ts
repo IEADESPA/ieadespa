@@ -327,3 +327,37 @@ export interface QuemTemOCargo {
 }
 /** POST /api/estrutura/perfis/{cargoId} */
 export interface PerfilSalvo { readonly mudou: boolean; readonly sessoesEncerradas: number; readonly cargo: PerfilDoCargo }
+
+/** os acessos dos cargos (r36-varios, local e área; a Geral escolhe a área): GET /api/estrutura/acessos[?congregacao=|?area=] */
+export type SituacaoDoAcesso = "ok" | "termo" | "vago";
+export interface LinhaDoAcesso {
+  readonly cargoId: number; readonly posicao: number; readonly rotulo: string; readonly cobrado: boolean;
+  readonly lugarTipo: "CONGREGACAO" | "AREA"; readonly lugarId: number; readonly lugarNome: string;
+  readonly situacao: SituacaoDoAcesso;
+  /** o vago */
+  readonly vagoDesde?: string | null; readonly podePreencher?: boolean;
+  /** quem está no cargo */
+  readonly mandatoId?: number; readonly membroId?: number; readonly nome?: string; readonly aceitoEm?: string | null; readonly postoEm?: string | null;
+  readonly voce?: boolean;
+  /** os outros cargos da pessoa, noutros lugares ("tesoureiro da Área 2") */
+  readonly outros?: readonly { readonly nivel: "CONGREGACAO" | "AREA" | "GLOBAL"; readonly texto: string }[];
+}
+export interface AcessosDaCongregacao {
+  readonly tipo: "congregacao"; readonly hoje: string; readonly nivel: "local" | "area" | "geral";
+  readonly congregacao: { readonly id: number; readonly nome: string; readonly numero: number | null; readonly area: { readonly id: number; readonly nome: string } | null };
+  readonly numeros: { readonly comAcesso: number; readonly peloCargo: number; readonly semCargo: number; readonly esperando: number; readonly vagos: number };
+  readonly linhas: readonly LinhaDoAcesso[];
+}
+export interface AcessosDaArea {
+  readonly tipo: "area"; readonly hoje: string; readonly nivel: "local" | "area" | "geral";
+  readonly area: { readonly id: number; readonly nome: string; readonly congregacoes: number };
+  /** só para a Geral: as áreas para escolher */
+  readonly areas?: readonly { readonly id: number; readonly nome: string }[];
+  readonly numeros: { readonly comAcesso: number; readonly esperando: number; readonly vagos: number; readonly doisNiveis: number };
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly numero: number | null; readonly comAcesso: number; readonly esperando: number;
+    readonly vagos: number; readonly olhar: { readonly texto: string; readonly tom: "verm" | "ouro" | "verde" } }[];
+  readonly diretoria: readonly LinhaDoAcesso[];
+  readonly doisNiveis: readonly { readonly membroId: number; readonly nome: string; readonly cargos: readonly string[] }[];
+}
+export type AcessosDosCargos = AcessosDaCongregacao | AcessosDaArea;
+export interface Lembrado { readonly criada: boolean; readonly nome: string }

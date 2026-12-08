@@ -13,7 +13,8 @@ export type Rota =
   | { readonly tela: "cultos" }
   | { readonly tela: "mapa" }
   | { readonly tela: "diretoria" }
-  | { readonly tela: "acessos" }
+  /** os acessos dos cargos (r36-varios): sem lugar, o do nível de quem vê; a área abre a congregação, e a Geral escolhe a área */
+  | { readonly tela: "acessos"; readonly lugar?: { readonly tipo: "congregacao" | "area"; readonly id: number } }
   | { readonly tela: "termos" }
   /** o termo em PDF, as duas folhas (r34-termo): só por dentro (a lista dos termos ou a do lote) */
   | { readonly tela: "termo"; readonly termoId: number; readonly de: "termos" | "assinar" }

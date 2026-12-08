@@ -6,6 +6,9 @@
 // GET  /api/estrutura/areas/{id}         -> a ficha da área: a diretoria da área e as congregações pelo número, com o dirigente, os vagos e a situação
 // GET  /api/estrutura/candidatos?cargoId=&lugarTipo=&lugarId=&busca=  -> a busca de "Quem" de "Preencher o cargo" (r32-posse)
 // POST /api/estrutura/mandatos           -> "Dar a posse" / "Pôr o dirigente" (r32-posse): o cargo vago preenchido, valendo no cadastro
+// GET  /api/estrutura/perfis             -> F6a (r36-perfis): o perfil de acesso de cada cargo (os módulos e quantas pessoas têm o cargo); só a Geral
+// GET  /api/estrutura/perfis/{cargoId}   -> "Quem tem este cargo": quem está no cargo agora (só a Geral)
+// POST /api/estrutura/perfis/{cargoId}   -> { modulos: [...] } salvar o perfil (só a Geral, com a confirmação reforçada: 428 até a chave do aparelho)
 // ESCOPO: a permissão "estrutura" (auth.exigirPermissao devolve a VISÃO dela) e o lugar no alcance (shared/estruturaDb.js). A congregação ou a área que não
 // existe e a que está fora do escopo recebem a MESMA resposta (404): a rota não serve de sonda. Quem põe cada cargo: shared/estrutura.js (podePor).
 // Id malformado ou pedido lixo: 400, sem ir ao banco.
@@ -15,10 +18,19 @@ const { hojeBrasilia } = require("../shared/dataBrasilia");
 const regras = require("../shared/estrutura");
 const db = require("../shared/estruturaDb");
 const termoDb = require("../shared/estruturaTermoDb");
+const perfisDb = require("../shared/estruturaPerfisDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
-const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos"], POST: ["mandatos"] };
+const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis"], POST: ["mandatos", "perfis"] };
+const MODULOS = ["membros", "financeiro", "estrutura"];
+// os módulos do perfil: uma lista só com os três, sem repetir (vai na ordem da tela); qualquer outra coisa é null
+function lerModulos(corpo) {
+  const lista = corpo && typeof corpo === "object" ? corpo.modulos : undefined;
+  if (!Array.isArray(lista) || lista.length > MODULOS.length) return null;
+  if (lista.some((m) => !MODULOS.includes(m)) || new Set(lista).size !== lista.length) return null;
+  return MODULOS.filter((m) => lista.includes(m));
+}
 
 module.exports = async function (context, req) {
   const visao = auth.exigirPermissao(req, context, "estrutura");
@@ -55,6 +67,28 @@ module.exports = async function (context, req) {
       responder(200, { sucesso: true, lista: r.lista });
       return;
     }
+    if (acao === "perfis") {
+      // só a Secretaria Geral cuida dos perfis (r35/r36); GET sem id: os perfis; GET com id: quem tem o cargo; POST com o id do cargo: salvar
+      if (regras.nivelDaVisao(visao) !== "geral") { responder(403, { sucesso: false, mensagem: "Os perfis de acesso, só a Secretaria Geral cuida." }); return; }
+      const comId = dados.id != null && dados.id !== "";
+      if (metodo === "POST" && !comId) { context.res = { status: 405, body: { sucesso: false, mensagem: "Método/rota não suportado." } }; return; }
+      if (metodo === "GET" && !comId) { responder(200, { sucesso: true, hoje, ...(await perfisDb.perfis(await getPool(), hoje)) }); return; }
+      const cargoId = auth.idDeRota(dados.id);
+      if (metodo === "GET") {
+        if (!cargoId) { responder(400, { sucesso: false, mensagem: "Cargo inválido." }); return; }
+        const quem = await perfisDb.quemTem(await getPool(), cargoId, hoje);
+        if (!quem) { responder(404, { sucesso: false, mensagem: "Cargo não encontrado." }); return; }
+        responder(200, { sucesso: true, ...quem });
+        return;
+      }
+      const modulos = lerModulos(req.body);
+      if (!cargoId || !modulos) { responder(400, { sucesso: false, mensagem: !cargoId ? "Cargo inválido." : "Os módulos do perfil: membros, financeiro e estrutura, sem repetir." }); return; }
+      if (!auth.exigirFatorRecente(req, context)) return;
+      const r = await perfisDb.salvarPerfil(await getPool(), visao, cargoId, modulos, hoje);
+      if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+      responder(r.status, r.body);
+      return;
+    }
     if (acao === "mandatos") {
       const pedido = regras.validarPosse(req.body, hoje);
       if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
@@ -71,6 +105,7 @@ module.exports = async function (context, req) {
     responder(200, { sucesso: true, ...ficha });
   } catch (e) {
     context.log.error("[Estrutura]", acao, e && e.message);
-    responder(500, { sucesso: false, mensagem: acao === "mandatos" ? "Não deu para dar a posse agora. Tente de novo em instantes." : "Não deu para abrir a Estrutura agora. Tente de novo em instantes." });
+    const falha = acao === "mandatos" ? "Não deu para dar a posse agora." : acao === "perfis" && metodo === "POST" ? "Não deu para salvar o perfil agora." : "Não deu para abrir a Estrutura agora.";
+    responder(500, { sucesso: false, mensagem: `${falha} Tente de novo em instantes.` });
   }
 };

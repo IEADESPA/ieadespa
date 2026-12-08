@@ -1,0 +1,108 @@
+// shared/estruturaPerfisDb.js (FASE 10, módulo 3, F6a, 08/12/2026) — OS PERFIS DE ACESSO DE CADA CARGO (r36-perfis; a decisão dele de 26/11/2026).
+//
+// O perfil de um cargo é a lista dos módulos em que o cargo entra (membros, financeiro, estrutura: os três do lançamento), na tabela EstruturaPerfis
+// (migração 430). O módulo dado ao cargo já traz as funções do NÍVEL do cargo (a tela mostra só para ler); o 1º e o 2º do mesmo cargo têm o mesmo perfil.
+// Quem cuida é a Secretaria Geral (a rota confere). A mudança vale na hora: as sessões de quem está no cargo da congregação ou da área caem, e a entrada
+// seguinte já nasce com o perfil novo (shared/acessoPeloCargo.js), como a tela de Permissões faz quando o cargo muda. Os cargos da Geral guardam o perfil,
+// mas o acesso deles segue pela Lideranca (a tela de Permissões), como na F5: ali nenhuma sessão cai.
+const auth = require("./auth");
+const { sql } = require("./db");
+const regras = require("./estrutura");
+const { registrarAuditoriaNaTransacao } = require("./auditoria");
+
+const MODULOS = ["membros", "financeiro", "estrutura"];
+const NIVEIS = ["CONGREGACAO", "AREA", "GERAL"];
+const NIVEIS_COM_ACESSO_PELO_CARGO = new Set(["CONGREGACAO", "AREA"]);
+const naOrdem = (lista) => MODULOS.filter((m) => lista.includes(m));
+// o mandato que vale hoje: não foi encerrado, já começou e não venceu
+const VIGENTE = "m.EncerradoEm IS NULL AND m.Inicio <= @hoje AND m.Fim >= @hoje";
+
+async function lerCargos(executor, filtro = "") {
+  const rq = executor.request();
+  if (filtro) rq.input("id", sql.Int, filtro);
+  return (await rq.query(`SELECT CargoId, Nome, Nivel, Posicoes, Ordem FROM EstruturaCargos WHERE Ativo = 1${filtro ? " AND CargoId = @id" : ""}`)).recordset;
+}
+
+// GET estrutura/perfis: os cargos por nível (a congregação, a área, a Geral), com os módulos do perfil e quantas pessoas estão no cargo hoje
+async function perfis(pool, hoje) {
+  const cargos = await lerCargos(pool);
+  const mods = (await pool.request().query(`SELECT CargoId, Modulo FROM EstruturaPerfis`)).recordset;
+  const pessoas = (await pool.request().input("hoje", sql.Date, hoje)
+    .query(`SELECT m.CargoId, COUNT(DISTINCT m.MembroId) AS Pessoas FROM EstruturaMandatos m WHERE ${VIGENTE} GROUP BY m.CargoId`)).recordset;
+  const quantas = new Map(pessoas.map((l) => [Number(l.CargoId), Number(l.Pessoas) || 0]));
+  const grupos = NIVEIS.map((nivel) => ({
+    nivel,
+    cargos: cargos.filter((c) => c.Nivel === nivel).sort((a, b) => Number(a.Ordem) - Number(b.Ordem)).map((c) => ({
+      cargoId: Number(c.CargoId), nome: c.Nome, nivel: c.Nivel, posicoes: Number(c.Posicoes),
+      modulos: naOrdem(mods.filter((x) => Number(x.CargoId) === Number(c.CargoId)).map((x) => x.Modulo)), pessoas: quantas.get(Number(c.CargoId)) || 0
+    }))
+  }));
+  return { grupos };
+}
+
+// GET estrutura/perfis/{cargoId}: "Quem tem este cargo" — quem está no cargo hoje, o lugar e se o acesso já vale (o termo aceito). null: o cargo não existe.
+async function quemTem(pool, cargoId, hoje) {
+  const cargo = (await lerCargos(pool, cargoId))[0];
+  if (!cargo) return null;
+  const linhas = (await pool.request().input("id", sql.Int, cargoId).input("hoje", sql.Date, hoje).query(`
+    SELECT TOP 500 m.MandatoId, m.Posicao, m.EscopoTipo, m.Inicio, m.Fim, p.Nome, p.CargoMinisterial,
+           c.Nome AS Congregacao, c.Numero, a.Nome AS Area,
+           (SELECT MAX(t.AceitoEm) FROM EstruturaTermos t WHERE t.MandatoId = m.MandatoId) AS AceitoEm
+    FROM EstruturaMandatos m
+    JOIN MembroReferencia p ON p.MembroId = m.MembroId
+    LEFT JOIN Congregacoes c ON m.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = m.EscopoId
+    LEFT JOIN Areas a ON m.EscopoTipo = N'AREA' AND a.AreaId = m.EscopoId
+    WHERE m.CargoId = @id AND ${VIGENTE}
+    ORDER BY ISNULL(c.Numero, 99999), ISNULL(c.Nome, a.Nome), m.Posicao, p.Nome`)).recordset;
+  const c = { nome: cargo.Nome, posicoes: Number(cargo.Posicoes) };
+  return {
+    cargo: { cargoId: Number(cargo.CargoId), nome: cargo.Nome, nivel: cargo.Nivel, posicoes: Number(cargo.Posicoes) },
+    pessoas: linhas.map((l) => ({
+      mandatoId: Number(l.MandatoId), nome: regras.nomeComTitulo(l.Nome, l.CargoMinisterial), rotulo: regras.rotuloDoCargo(c, Number(l.Posicao)),
+      lugar: l.EscopoTipo === "GLOBAL" ? "a Geral" : l.EscopoTipo === "AREA" ? l.Area || "" : l.Congregacao || "", numero: l.Numero == null ? null : Number(l.Numero),
+      // na Geral não há termo: o acesso vem da tela de Permissões
+      valendo: l.EscopoTipo === "GLOBAL" ? null : !!l.AceitoEm
+    }))
+  };
+}
+
+// POST estrutura/perfis/{cargoId}: troca os módulos do perfil numa transação, com a trilha; depois, as sessões de quem está no cargo (da congregação ou
+// da área) caem, para a entrada seguinte nascer com o perfil novo. `modulos` já vem limpo pela rota (os três, sem repetir, na ordem da tela).
+async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
+  const t = new sql.Transaction(pool);
+  await t.begin();
+  let fechou = false;
+  try {
+    const rq = () => new sql.Request(t).input("id", sql.Int, cargoId);
+    const cargo = (await rq().query(`SELECT CargoId, Nome, Nivel, Posicoes FROM EstruturaCargos WITH (UPDLOCK, HOLDLOCK) WHERE CargoId = @id AND Ativo = 1`)).recordset[0];
+    if (!cargo) { fechou = true; await t.rollback(); return { erro: { status: 404, body: { sucesso: false, mensagem: "Cargo não encontrado." } } }; }
+    const antes = naOrdem((await rq().query(`SELECT Modulo FROM EstruturaPerfis WHERE CargoId = @id`)).recordset.map((l) => l.Modulo));
+    const mudou = antes.join(",") !== modulos.join(",");
+    if (mudou) {
+      await rq().query(`DELETE FROM EstruturaPerfis WHERE CargoId = @id`);
+      for (const m of modulos) {
+        await rq().input("modulo", sql.NVarChar(12), m).input("por", sql.Int, visao.membroId || null)
+          .query(`INSERT INTO EstruturaPerfis (CargoId, Modulo, CriadoPor) VALUES (@id, @modulo, @por)`);
+      }
+      await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaPerfis", registroId: cargoId, acao: "UPDATE", usuarioId: visao.membroId || null,
+        dadosAntes: { cargo: cargo.Nome, nivel: cargo.Nivel, modulos: antes }, dadosDepois: { cargo: cargo.Nome, nivel: cargo.Nivel, modulos } });
+    }
+    await t.commit();
+    fechou = true;
+    let sessoesEncerradas = 0;
+    if (mudou && NIVEIS_COM_ACESSO_PELO_CARGO.has(cargo.Nivel)) {
+      const quem = (await pool.request().input("id", sql.Int, cargoId).input("hoje", sql.Date, hoje)
+        .query(`SELECT DISTINCT m.MembroId FROM EstruturaMandatos m WHERE m.CargoId = @id AND ${VIGENTE}`)).recordset;
+      for (const l of quem) sessoesEncerradas += await auth.revogarSessoesDoMembro(pool, sql, Number(l.MembroId));
+    }
+    const pessoas = (await pool.request().input("id", sql.Int, cargoId).input("hoje", sql.Date, hoje)
+      .query(`SELECT COUNT(DISTINCT m.MembroId) AS n FROM EstruturaMandatos m WHERE m.CargoId = @id AND ${VIGENTE}`)).recordset[0];
+    return { status: 200, body: { sucesso: true, mudou, sessoesEncerradas,
+      cargo: { cargoId: Number(cargo.CargoId), nome: cargo.Nome, nivel: cargo.Nivel, posicoes: Number(cargo.Posicoes), modulos, pessoas: Number(pessoas && pessoas.n) || 0 } } };
+  } catch (e) {
+    if (!fechou) { try { await t.rollback(); } catch (_) { /* a transação já pode ter sido encerrada pelo servidor */ } }
+    throw e;
+  }
+}
+
+module.exports = { perfis, quemTem, salvarPerfil, MODULOS };

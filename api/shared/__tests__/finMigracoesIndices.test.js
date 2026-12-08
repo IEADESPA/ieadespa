@@ -2,14 +2,14 @@
 // Toda chave estrangeira das tabelas Fin* tem um índice que começa por ela (a chave primária, um UNIQUE ou um CREATE INDEX), menos a de
 // "quem registrou" (CriadoPor, RegistradoPor, DesfeitaPor; no dízimo digital da 206, quem ligou e quem excluiu: LigadoPor, ExcluidoPor; no
 // repasse da 207, quem mandou e quem aceitou: MandadoPor, AceitoPor; no caixa da 208, quem anotou que a espécie virou Pix: AnotadoPor; no saldo de
-// abertura da 209, quem lançou: LancadoPor),
+// abertura da 209, quem lançou: LancadoPor; no rateio da 213, quem fez e quem estornou: FeitoPor, EstornadoPor),
 // que a regra dispensa. Sem o índice, a junção e o "apagar o pai" varrem a tabela.
 // A prova no banco de verdade é o e2e-200 (sys.index_columns depois de a 200 e a 201 rodarem duas vezes).
 const fs = require("fs");
 const path = require("path");
 
 const PASTA = path.join(__dirname, "..", "..", "..", "sql", "migrations");
-const QUEM_REGISTROU = new Set(["CriadoPor", "RegistradoPor", "DesfeitaPor", "LigadoPor", "ExcluidoPor", "MandadoPor", "AceitoPor", "AnotadoPor", "LancadoPor"]);
+const QUEM_REGISTROU = new Set(["CriadoPor", "RegistradoPor", "DesfeitaPor", "LigadoPor", "ExcluidoPor", "MandadoPor", "AceitoPor", "AnotadoPor", "LancadoPor", "FeitoPor", "EstornadoPor"]);
 
 function lerMigracoesDoFinanceiro() {
   return fs.readdirSync(PASTA).filter((n) => /^2\d\d_.*\.sql$/.test(n)).sort().map((n) => ({ nome: n, texto: fs.readFileSync(path.join(PASTA, n), "utf8") }));

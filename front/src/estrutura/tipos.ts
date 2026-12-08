@@ -329,7 +329,8 @@ export interface QuemTemOCargo {
 export interface PerfilSalvo { readonly mudou: boolean; readonly sessoesEncerradas: number; readonly cargo: PerfilDoCargo }
 
 /** os acessos dos cargos (r36-varios, local e área; a Geral escolhe a área): GET /api/estrutura/acessos[?congregacao=|?area=] */
-export type SituacaoDoAcesso = "ok" | "termo" | "vago";
+/** "geral": o acesso sem cargo, dado pela Geral, com o termo aceito (F6c) */
+export type SituacaoDoAcesso = "ok" | "termo" | "vago" | "geral";
 export interface LinhaDoAcesso {
   readonly cargoId: number; readonly posicao: number; readonly rotulo: string; readonly cobrado: boolean;
   readonly lugarTipo: "CONGREGACAO" | "AREA"; readonly lugarId: number; readonly lugarNome: string;
@@ -341,6 +342,8 @@ export interface LinhaDoAcesso {
   readonly voce?: boolean;
   /** os outros cargos da pessoa, noutros lugares ("tesoureiro da Área 2") */
   readonly outros?: readonly { readonly nivel: "CONGREGACAO" | "AREA" | "GLOBAL"; readonly texto: string }[];
+  /** o acesso sem cargo (F6c): o cargo de que vem o perfil e até quando vale */
+  readonly semCargo?: boolean; readonly perfil?: string | null; readonly ate?: string;
 }
 export interface AcessosDaCongregacao {
   readonly tipo: "congregacao"; readonly hoje: string; readonly nivel: "local" | "area" | "geral";
@@ -361,3 +364,25 @@ export interface AcessosDaArea {
 }
 export type AcessosDosCargos = AcessosDaCongregacao | AcessosDaArea;
 export interface Lembrado { readonly criada: boolean; readonly nome: string }
+
+/** o acesso sem cargo, a exceção (r36-varios "dar"; só a Geral): GET /api/estrutura/sem-cargo */
+export interface AcessoSemCargo {
+  readonly mandatoId: number; readonly membroId: number; readonly nome: string;
+  readonly lugarTipo: "CONGREGACAO" | "AREA"; readonly lugarId: number; readonly lugarNome: string; readonly numero: number | null;
+  /** "Secretário (1º e 2º) · na congregação" */
+  readonly perfil: string; readonly inicio: string; readonly ate: string; readonly postoEm: string | null; readonly aceitoEm: string | null; readonly motivo: string;
+}
+export interface PerfilParaDar { readonly cargoId: number; readonly nome: string; readonly nivel: "CONGREGACAO" | "AREA"; readonly posicoes: number; readonly rotulo: string }
+export interface TelaSemCargo {
+  readonly hoje: string;
+  readonly semCargo: readonly AcessoSemCargo[];
+  readonly perfis: readonly PerfilParaDar[];
+  readonly lugares: { readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly numero: number | null; readonly area: string | null }[];
+    readonly areas: readonly { readonly id: number; readonly nome: string }[] };
+  /** o "Até" vai no máximo a 31/12 do ano de hoje */
+  readonly ateMaximo: string;
+}
+/** POST /api/estrutura/sem-cargo */
+export interface SemCargoDado { readonly mandatoId: number; readonly termoId: number | null; readonly nome: string; readonly lugar: string; readonly perfil: string; readonly fim: string }
+/** POST /api/estrutura/sem-cargo/{mandatoId} */
+export interface SemCargoTirado { readonly nome: string; readonly sessoesEncerradas: number }

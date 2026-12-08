@@ -15,6 +15,7 @@
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { dataBr } from "../../comum/formato";
+  import { ir } from "../estado.svelte";
   import { MODULOS, FUNCOES, NO_NIVEL, ROTULO_DO_GRUPO, ALCANCE, nomeDoModulo, oQueNaoVe, resumoDosModulos, nomeNaLista, pessoas } from "../perfis";
   import type { ModuloDoPerfil, PerfilDoCargo, PerfisDosCargos, PerfilSalvo, QuemTemOCargo } from "../tipos";
 
@@ -208,8 +209,13 @@
         {@render lista(d)}
       </Cartao>
       <p class="nota">A Secretaria Geral cuida dos perfis. O módulo traz as funções do nível do cargo.</p>
+      <!-- a entrada do acesso sem cargo, a exceção (F6c: r36-varios "dar", que mora em "Perfis de acesso") -->
+      <Botao tipo="linha" icone="chave" largo onclick={() => ir({ tela: "semCargo" })}>Acesso sem cargo, a exceção</Botao>
     {:else}
-      <Cabecalho titulo="O perfil de cada cargo" sub="o módulo traz as funções do nível do cargo · a Secretaria Geral cuida dos perfis · {dataBr(d.hoje)}" />
+      <Cabecalho titulo="O perfil de cada cargo" sub="o módulo traz as funções do nível do cargo · a Secretaria Geral cuida dos perfis · {dataBr(d.hoje)}">
+        <!-- a entrada do acesso sem cargo, a exceção (F6c: r36-varios "dar", que mora em "Perfis de acesso") -->
+        {#snippet acoes()}<Botao tipo="linha" icone="chave" onclick={() => ir({ tela: "semCargo" })}>Acesso sem cargo</Botao>{/snippet}
+      </Cabecalho>
       <div class="dois">
         <Cartao titulo="Um perfil por cargo" pad="justo">
           {#snippet direita()}<button type="button" class="novo" disabled title={SEM_PERFIL_NOVO}>+ Perfil novo</button>{/snippet}

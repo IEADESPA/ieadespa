@@ -18,6 +18,7 @@
   import ModelosTermo from "./telas/ModelosTermo.svelte";
   import Perfis from "./telas/Perfis.svelte";
   import Acessos from "./telas/Acessos.svelte";
+  import SemCargo from "./telas/SemCargo.svelte";
 
   void lerInicio();
 
@@ -25,7 +26,7 @@
   let nomeDaTela = $state("");
   // os acessos dos cargos: o lugar aberto é uma congregação ou uma área (a barra do celular diz "Acessos dos cargos" ou "Acessos da área")
   let tipoDosAcessos = $state<"congregacao" | "area">("congregacao");
-  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao">, string> = {
+  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | "semCargo">, string> = {
     painel: "Painel da estrutura", cultos: "Cultos e pontos", mapa: "Mapa", diretoria: "Diretoria e cargos", acessos: "Acessos dos cargos",
     termos: "Termos de posse", assinar: "Termos para assinar", agenda: "Agenda padrão", modelos: "Modelos do termo", perfis: "Perfis de acesso",
     bairros: "Bairros da cidade", areas: "Áreas e números"
@@ -76,6 +77,10 @@
       if (nomeDaTela) partes.push({ rotulo: nomeDaTela });
       partes.push({ rotulo: ROTULOS.acessos });
       titulo = tipoDosAcessos === "area" ? "Acessos da área" : ROTULOS.acessos;
+    } else if (r.tela === "semCargo") {
+      // r36-varios "dar": "Estrutura › Perfis de acesso › Acesso sem cargo"
+      partes.push({ rotulo: ROTULOS.perfis, ir: () => ir({ tela: "perfis" }, true) }, { rotulo: "Acesso sem cargo" });
+      titulo = "Acesso sem cargo";
     } else if (r.tela === "painel") {
       // r32-painel: "Estrutura › Painel"; no celular, a barra diz "Estrutura"
       partes.push({ rotulo: "Painel" });
@@ -111,6 +116,7 @@
         {:else if nav.rota.tela === "assinar"}<TermosAssinar celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "modelos"}<ModelosTermo celular={tela.celular} />
         {:else if nav.rota.tela === "perfis"}<Perfis celular={tela.celular} />
+        {:else if nav.rota.tela === "semCargo"}<SemCargo celular={tela.celular} />
         {:else if nav.rota.tela === "acessos"}{@const r = nav.rota}<Acessos celular={tela.celular} lugar={r.lugar} onlugar={(n, t) => { nomeDaTela = n; tipoDosAcessos = t; }} />
         {:else if nav.rota.tela === "balcao"}{@const r = nav.rota}<Balcao termoId={r.termoId} celular={tela.celular} />
         {:else}

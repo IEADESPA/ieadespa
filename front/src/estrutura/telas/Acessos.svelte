@@ -2,7 +2,8 @@
      A congregação: os números, a tabela cargo por cargo (quem está, o acesso — valendo, esperando o termo, vago —, desde quando e o que fazer: "Lembrar"
      quem não aceitou, "Escolher" quem põe no vago) e, à direita, como o acesso funciona. A área: os números, a tabela das congregações (tocar abre a
      congregação, como o dirigente vê), a diretoria da área e quem tem cargo aqui e noutro nível. Cada cargo vale no nível dele: o outro cargo da pessoa
-     aparece marcado ("+1 na área"), sem alargar o que ela vê aqui. No celular: três números e a lista. -->
+     aparece marcado ("+1 na área"), sem alargar o que ela vê aqui. Depois dos cargos, "Sem cargo": o acesso que a Geral deu, a exceção (F6c), "dado pela
+     Geral" até a data dele. No celular: três números e a lista. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -43,12 +44,16 @@
   });
 
   const SITUACAO: Record<SituacaoDoAcesso, { readonly texto: string; readonly curto: string; readonly tom: TomChip }> = {
-    ok: { texto: "valendo", curto: "valendo", tom: "ok" }, termo: { texto: "esperando o termo", curto: "termo", tom: "pendente" }, vago: { texto: "vago", curto: "vago", tom: "atrasado" }
+    ok: { texto: "valendo", curto: "valendo", tom: "ok" }, termo: { texto: "esperando o termo", curto: "termo", tom: "pendente" }, vago: { texto: "vago", curto: "vago", tom: "atrasado" },
+    geral: { texto: "dado pela Geral", curto: "Geral", tom: "roxo" }
   };
+  const chave = (l: LinhaDoAcesso) => (l.semCargo ? `s${l.mandatoId}` : `${l.cargoId}-${l.posicao}`);
+  const doPerfil = (l: LinhaDoAcesso) => (l.semCargo && l.perfil ? `com o perfil de ${l.perfil.toLowerCase()}` : undefined);
   const curta = (iso: string | null | undefined) => (iso ? dataBr(iso).slice(0, 5) : "");
   function desde(l: LinhaDoAcesso): string {
     if (l.situacao === "ok") return l.aceitoEm ? `aceite em ${curta(l.aceitoEm)}` : "valendo";
     if (l.situacao === "termo") return l.postoEm ? `posto em ${curta(l.postoEm)}` : "esperando o termo";
+    if (l.situacao === "geral") return l.ate ? `até ${curta(l.ate)}` : "dado pela Geral";
     return l.vagoDesde ? `vago desde ${curta(l.vagoDesde)}` : "vago";
   }
   const ONDE = { AREA: "na área", GLOBAL: "na Geral", CONGREGACAO: "noutra congregação" } as const;
@@ -107,8 +112,8 @@
 {/snippet}
 
 {#snippet linhaDaDiretoria(l: LinhaDoAcesso)}
-  <li class="pes">
-    <span class="ic" aria-hidden="true"><Icone nome="escudo" tam={15} traco={2} /></span>
+  <li class="pes" title={doPerfil(l)}>
+    <span class="ic" aria-hidden="true"><Icone nome={l.semCargo ? "chave" : "escudo"} tam={15} traco={2} /></span>
     <span class="txt"><strong>{l.rotulo} · {l.situacao === "vago" ? "ninguém" : l.nome}</strong><small>{desde(l)}</small></span>
     {#if l.voce}<span class="voce">você</span>{:else}<Chip tom={SITUACAO[l.situacao].tom}>{SITUACAO[l.situacao].texto}</Chip>{/if}
   </li>
@@ -138,8 +143,8 @@
       </div>
       <Cartao pad="justo">
         <ul class="lista-cel">
-          {#each d.linhas as l (`${l.cargoId}-${l.posicao}`)}
-            <li>
+          {#each d.linhas as l (chave(l))}
+            <li title={doPerfil(l)}>
               <span class="txt"><strong>{l.rotulo} · {l.situacao === "vago" ? "ninguém" : l.nome}</strong><small>{desde(l)}</small></span>
               <Chip tom={SITUACAO[l.situacao].tom}>{SITUACAO[l.situacao].curto}</Chip>
             </li>
@@ -164,9 +169,9 @@
             <table class="tab">
               <thead><tr><th>Cargo</th><th>Quem</th><th>O acesso</th><th>Desde</th><th class="c-acao"><span class="sr">O que fazer</span></th></tr></thead>
               <tbody>
-                {#each d.linhas as l (`${l.cargoId}-${l.posicao}`)}
+                {#each d.linhas as l (chave(l))}
                   <tr>
-                    <td class="cargo">{l.rotulo}</td>
+                    <td class="cargo" title={doPerfil(l)}>{l.rotulo}</td>
                     <td>{#if l.situacao === "vago"}<span class="suave">ninguém</span>{:else}<strong class="nome">{l.nome}</strong>{/if}</td>
                     <td><Chip tom={SITUACAO[l.situacao].tom}>{SITUACAO[l.situacao].texto}</Chip></td>
                     <td class="desde">{desde(l)}</td>
@@ -212,7 +217,7 @@
         </ul>
       </Cartao>
       <Cartao titulo="A diretoria da área" pad="justo">
-        <ul class="lista">{#each d.diretoria as l (`${l.cargoId}-${l.posicao}`)}{@render linhaDaDiretoria(l)}{/each}</ul>
+        <ul class="lista">{#each d.diretoria as l (chave(l))}{@render linhaDaDiretoria(l)}{/each}</ul>
       </Cartao>
     {:else}
       <Cabecalho titulo="Os acessos dos cargos da {d.area.nome}" sub="{d.area.congregacoes === 1 ? 'a congregação' : `as ${d.area.congregacoes} congregações`} e a diretoria da área · {dataBr(d.hoje)}">
@@ -251,7 +256,7 @@
         </div>
         <div class="col">
           <Cartao titulo="A diretoria da área" pad="justo">
-            <ul class="lista">{#each d.diretoria as l (`${l.cargoId}-${l.posicao}`)}{@render linhaDaDiretoria(l)}{/each}</ul>
+            <ul class="lista">{#each d.diretoria as l (chave(l))}{@render linhaDaDiretoria(l)}{/each}</ul>
           </Cartao>
           <Cartao titulo="Com cargo aqui e noutro nível" pad="justo">
             {#snippet direita()}<Chip tom="info">{d.doisNiveis.length}</Chip>{/snippet}

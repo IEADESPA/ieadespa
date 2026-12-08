@@ -51,6 +51,8 @@ export const subDoCartao = (x: { readonly mes: string; readonly total: number })
 export const LEGENDA: readonly { readonly marca: "posterior" | "anterior"; readonly rotulo: string }[] = [
   { marca: "posterior", rotulo: "referente ao mês posterior" }, { marca: "anterior", rotulo: "referente ao mês anterior" }
 ];
+/** a legenda só aparece quando o mês tem folha de outro mês (a que veio marcada, a de depois ou a de antes); sem nenhuma, o cartão fica sem ela */
+export const temLegenda = (m: MuralDoMes["marcas"]): boolean => m.veio.length + m.posterior.length + m.anterior.length > 0;
 
 const mesAo = (mes: string, n: number): string => { const d = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1 + n, 1)); return d.toISOString().slice(0, 10); };
 /** "A 70.161 e a 70.162", "A 70.065", "A 70.161, a 70.162 e a 70.163"; mais de 3: "As 4 folhas da 70.160 à 70.163". `meio`: no meio da frase */

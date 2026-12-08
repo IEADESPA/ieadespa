@@ -187,8 +187,8 @@ module.exports = async function provarMural(f) {
     && p1.endsWith(`Folha 1 de 1. Este relatório é verdadeiro? Aponte a câmera do celular para o código. Ou abra ${ENDERECO} e digite B5ES-H2ON-1.`),
     "área: a folha única (12 linhas, as contas sem despesas, as assinaturas com o Pb. e o pé sem \"a última\")", p1);
   q = await quadro(s.page, "section[aria-label=\"Antes de imprimir\"]");
-  ok(q === "Antes de imprimir novembro · 1 folha · retrato referente ao mês posterior referente ao mês anterior Contínua: 69.913 a 69.924, 50 nomes por folha, sem cortar "
-    + "As contas: 60% para a Geral e 40% para o centro de custo de Boa Esperança; o retido não entra no relatório Uma folha: a lista, as contas, as 3 assinaturas e o QR", "área: o cartão de uma folha", q);
+  ok(q === "Antes de imprimir novembro · 1 folha · retrato Contínua: 69.913 a 69.924, 50 nomes por folha, sem cortar "
+    + "As contas: 60% para a Geral e 40% para o centro de custo de Boa Esperança; o retido não entra no relatório Uma folha: a lista, as contas, as 3 assinaturas e o QR", "área: o cartão de uma folha (sem folha de outro mês, sem a legenda das tarjas)", q);
   pe = await trocarPara(s, "Vila Nova");
   ok(pe && pe.busca.congregacaoId === "2" && (await papeis(s.page)).length === 3, "área: troca para Vila Nova (as 3 folhas)", pe && pe.busca);
   await fechar(s, "área notebook");

@@ -17,7 +17,7 @@
   import FolhaMural from "../partes/FolhaMural.svelte";
   import { barra, nivelDaSessao } from "../estado.svelte";
   import { imprimirMural } from "../impressaoMural";
-  import { ABAS_DO_RELATORIO, abasDasFolhas, botaoDeImprimir, LEGENDA, lerMural, notasDoMural, subDoCartao, subDoTituloMural, vazioDoMural, type AbaDoRelatorio } from "../mural";
+  import { ABAS_DO_RELATORIO, abasDasFolhas, botaoDeImprimir, LEGENDA, lerMural, notasDoMural, subDoCartao, subDoTituloMural, temLegenda, vazioDoMural, type AbaDoRelatorio } from "../mural";
   import type { RespostaDoMural } from "../tipos";
 
   interface Props { celular: boolean }
@@ -154,13 +154,13 @@
       {@render botaoImprimir(true)}
     {:else if mural.total >= 3}
       <div class="folhas">{#each mural.folhas as f (f.n)}<FolhaMural {mural} folha={f} endereco={dados.endereco} {largura} />{/each}</div>
-      <div class="quadro-baixo">{@render itens()}{@render legenda()}</div>
+      <div class="quadro-baixo">{@render itens()}{#if temLegenda(mural.marcas)}{@render legenda()}{/if}</div>
     {:else}
       <div class="folhas">
         {#each mural.folhas as f (f.n)}<FolhaMural {mural} folha={f} endereco={dados.endereco} {largura} />{/each}
         <section class="cartao" aria-label="Antes de imprimir">
           <div class="cartao-cab"><strong>Antes de imprimir</strong><span>{subDoCartao({ mes: mural.mes, total: mural.total })}</span></div>
-          {@render legenda()}
+          {#if temLegenda(mural.marcas)}{@render legenda()}{/if}
           {@render itens()}
         </section>
       </div>

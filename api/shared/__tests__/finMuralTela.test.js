@@ -12,7 +12,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "nomeDoMes"];
 const NOMES = ["lerMural", "subDoTituloMural", "botaoDeImprimir", "ABAS_DO_RELATORIO", "abasDasFolhas", "seloDaFolha", "fechoDaFolha", "subDoCartao", "notasDoMural",
-  "vazioDoMural", "LEGENDA"];
+  "vazioDoMural", "LEGENDA", "temLegenda"];
 const chamadas = [];
 
 function carregar() {
@@ -83,6 +83,11 @@ describe("o que vai em cada folha (o cartão \"Antes de imprimir\" e o quadro de
   });
   test("a legenda: as duas tarjas", () => {
     expect(json(T.LEGENDA)).toEqual([{ marca: "posterior", rotulo: "referente ao mês posterior" }, { marca: "anterior", rotulo: "referente ao mês anterior" }]);
+  });
+  test("a legenda só aparece quando o mês tem folha de outro mês (o desenho: Boa Esperança, sem nenhuma, fica sem ela)", () => {
+    const vazio = { veio: [], posterior: [], anterior: [] };
+    expect([T.temLegenda(vazio), T.temLegenda({ ...vazio, veio: ["70.161"] }), T.temLegenda({ ...vazio, posterior: ["70.161"] }), T.temLegenda({ ...vazio, anterior: ["70.065"] })])
+      .toEqual([false, true, true, true]);
   });
   const base = { congregacao: "Vila Nova", primeira: "70.063", ultima: "70.164" };
   test("Vila Nova, novembro (3 folhas, o quadro de baixo): contínua, a de dezembro, as de outubro, as contas e o QR com as assinaturas juntos", () => {

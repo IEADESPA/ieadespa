@@ -98,8 +98,8 @@
 
 {#snippet dinheiro(r: RelatorioDoSistema)}
   {@const et = etiquetaDoDinheiro(r)}
-  <section class="cartao dinheiro" aria-label={tituloDoDinheiro(r, celular)}>
-    <div class="c-cab pad"><h2>{tituloDoDinheiro(r, celular)}</h2>{@render etiqueta(et.texto, et.tom, et.cadeado)}</div>
+  <section class="cartao bloco dinheiro" aria-label={tituloDoDinheiro(r, celular)}>
+    <div class="c-cab"><h2>{tituloDoDinheiro(r, celular)}</h2>{@render etiqueta(et.texto, et.tom, et.cadeado)}</div>
     {#if r.dinheiro}
       <dl class="contas">
         {#each linhasDoDinheiro(r, celular) as l (l.rotulo)}
@@ -117,7 +117,7 @@
     <div class="c-cab"><h2>Os repasses de {nomeDoMes(r.mes)}</h2><span class="conta-n">{r.repasses.length}</span></div>
     {#each r.repasses as x (x.numero)}
       {@const l = linhaDoRepasse(x)}
-      <div class="rep"><span class="ic-rep"><Icone nome="recibo" tam={18} traco={2} /></span><span class="oq"><span class="t">{l.titulo}</span><span class="s">{l.sub}</span></span><strong>{l.valor}</strong></div>
+      <div class="rep"><span class="ic-rep"><Icone nome="recibo" tam={17} traco={2} /></span><span class="oq"><span class="t">{l.titulo}</span><span class="s">{l.sub}</span></span><strong>{l.valor}</strong></div>
     {:else}<p class="peq">Nenhum repasse aceito pela Geral neste mês.</p>{/each}
   </section>
 {/snippet}
@@ -146,7 +146,7 @@
     {@render abas()}
     <ol class="passos" aria-label="Os 5 passos do mês">
       {#each passosDoRelatorio(r) as p, i (p.titulo)}
-        <li class="passo {p.estado}"><Bola n={i + 1} estado={p.estado} tam={24} /><span class="tx"><strong>{p.titulo}</strong><span>{p.sub}</span></span></li>
+        <li class="passo {p.estado}"><Bola n={i + 1} estado={p.estado} tam={22} /><span class="tx"><strong>{p.titulo}</strong><span>{p.sub}</span></span></li>
       {/each}
     </ol>
     <div class="dois">
@@ -183,7 +183,7 @@
 
 {#snippet resto(l: ListaDoRelatorio)}
   {#if !todas && itens.length > VISIVEIS}
-    <button type="button" class="resto" onclick={() => (todas = true)}>{restoDaLista(itens.length - VISIVEIS, l.nivel, areaDaLista)}</button>
+    <button type="button" class="ver-mais" onclick={() => (todas = true)}>{restoDaLista(itens.length - VISIVEIS, l.nivel, areaDaLista)}</button>
   {/if}
 {/snippet}
 
@@ -220,8 +220,8 @@
         {@const et = etiquetaDaLinha(x, false)}
         <button type="button" class="fila" class:com-area={geral} onclick={() => abrir(x.id)}>
           <span class="t">{x.nome}</span>{#if geral}<span>{x.area ?? "—"}</span>{/if}
-          <span class="v">{x.arrecadado === null ? "—" : emReais(x.arrecadado)}</span><span class="v">{x.liquido === null ? "—" : emReais(x.liquido)}</span>
-          <span class="v ouro-n">{x.parteGeral === null ? "—" : emReais(x.parteGeral)}</span><span>{@render etiqueta(et.texto, et.tom)}</span>
+          <span class="v" class:traco={x.arrecadado === null}>{x.arrecadado === null ? "—" : emReais(x.arrecadado)}</span><span class="v" class:traco={x.liquido === null}>{x.liquido === null ? "—" : emReais(x.liquido)}</span>
+          <span class="v ouro-n" class:traco={x.parteGeral === null}>{x.parteGeral === null ? "—" : emReais(x.parteGeral)}</span><span>{@render etiqueta(et.texto, et.tom)}</span>
         </button>
       {:else}<p class="vazio">Nenhuma congregação no seu alcance.</p>{/each}
     </section>
@@ -255,85 +255,89 @@
   .acoes { display: flex; gap: 10px; align-items: center; flex: none; }
   h2 { font-size: 15px; font-weight: 700; color: var(--sv-titulo); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pilha { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .dois { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .dois { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .cartao { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 14px; overflow: hidden; min-width: 0; }
-  .bloco { padding: 11px 14px; display: flex; flex-direction: column; gap: 8px; }
+  /* o cartão do desenho: o título e as linhas com a mesma margem; no celular, mais justo */
+  .bloco { padding: 11px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .cel .bloco { padding: 8px 12px; }
   .c-cab { display: flex; align-items: center; gap: 8px; min-height: 24px; }
-  .c-cab.pad { padding: 11px 14px 4px; }
-  .cel .c-cab.pad { padding: 10px 12px 4px; }
   .vazio { padding: 10px 14px 14px; font-size: 13px; color: var(--sv-suave); line-height: 1.4; }
   .peq { font-size: 12.5px; color: var(--sv-suave); }
-  .texto { font-size: 13px; color: var(--sv-texto); line-height: 1.45; }
+  .texto { font-size: 12.5px; color: var(--sv-texto); line-height: 1.45; margin-bottom: 4px; }
   .nota { font-size: 12.5px; color: var(--sv-suave); line-height: 1.45; }
   /* as etiquetas */
   .etiqueta { height: 24px; padding: 0 9px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; flex: none; }
-  .etiqueta.verde { background: #DCFCE7; color: #166534; }
+  .etiqueta.verde { background: #DDF3EF; color: #0F766E; }
   .etiqueta.ouro { background: #FFF4D1; color: #8A5A00; }
-  .etiqueta.verm { background: #FEE2E2; color: #B91C1C; }
-  .etiqueta.azul { background: #E8EEFF; color: #1D4ED8; }
-  .conta-n { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: #E8EEFF; color: #1D4ED8; font-size: 12px; font-weight: 800; display: inline-flex;
+  .etiqueta.verm { background: #FDE4E4; color: #B91C1C; }
+  .etiqueta.azul { background: #E3ECFD; color: #1D4ED8; }
+  .conta-n { min-width: 24px; height: 24px; padding: 0 9px; border-radius: 12px; background: #E3ECFD; color: #1D4ED8; font-size: 12px; font-weight: 700; display: inline-flex;
     align-items: center; justify-content: center; }
   /* os 5 passos */
-  .passos { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0; padding: 0; }
-  .passo { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--sv-borda); background: var(--sv-sup); min-width: 0; }
+  .passos { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; }
+  .passo { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 12px; border: 1px solid var(--sv-borda); background: var(--sv-sup); min-width: 0; }
   .passo.agora { background: #FFF4D1; border-color: #FFB800; }
   :global(html[data-tema="escuro"]) .passo.agora { background: #3A2E0B; }
   .passo .tx { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-  .passo strong { font-size: 13px; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .passo .tx span { font-size: 12px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .passo strong { font-size: 12.5px; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .passo .tx span { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* o dinheiro do mês */
   .contas { margin: 0; display: flex; flex-direction: column; }
-  .conta { display: flex; align-items: center; gap: 12px; padding: 5px 14px; border-top: 1px solid var(--sv-linha); }
+  .conta { display: flex; align-items: center; gap: 10px; min-height: 34px; border-top: 1px solid var(--sv-linha); }
   .conta:first-child { border-top: 0; }
-  .cel .conta { padding: 8px 12px; }
+  .cel .conta { min-height: 32px; }
   .conta dt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-  .conta .rot { font-size: 13.5px; color: var(--sv-titulo); }
-  .conta .sub { font-size: 12px; color: var(--sv-suave); }
-  .conta dd { margin: 0; font-size: 14px; font-weight: 700; color: var(--sv-titulo); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .conta.soma .rot, .conta.resto .rot { font-weight: 700; }
-  .conta.soma dd, .conta.resto dd { font-size: 15.5px; font-weight: 800; }
-  .conta.soma { border-top-color: var(--sv-campo-borda); }
-  .conta.geral { background: #FFF8E1; }
-  .conta.geral .rot { font-weight: 700; }
-  .conta.geral dd { color: #8A5A00; font-size: 15.5px; font-weight: 800; }
+  .conta .rot { font-size: 13px; font-weight: 500; color: var(--sv-titulo); }
+  .conta .sub { font-size: 11.5px; color: var(--sv-suave); }
+  .conta dd { margin: 0; font-size: 13px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .conta.soma .rot, .conta.geral .rot, .conta.resto .rot { font-weight: 700; }
+  .conta.soma dd, .conta.geral dd, .conta.resto dd { font-size: 14px; font-weight: 800; }
+  .conta.soma, .conta.geral { border-top: 1.5px solid var(--sv-borda); }
+  .conta.geral { background: #FFF8E1; margin: 0 -14px; padding: 0 14px; }
+  .cel .conta.geral { margin: 0 -12px; padding: 0 12px; }
+  .conta.geral dd { color: #8A5A00; }
+  .dinheiro .vazio { padding: 4px 0 6px; }
   :global(html[data-tema="escuro"]) .conta.geral { background: #3A2E0B; }
   :global(html[data-tema="escuro"]) .conta.geral dd { color: #FFC933; }
   /* os repasses */
-  .rep { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--sv-linha); }
+  .rep { display: flex; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid var(--sv-linha); }
   .c-cab + .rep { border-top: 0; }
-  .ic-rep { width: 32px; height: 32px; border-radius: 8px; background: #DCFCE7; color: #166534; display: flex; align-items: center; justify-content: center; flex: none; }
+  .ic-rep { width: 32px; height: 32px; border-radius: 9px; background: #DCFCE7; color: #15803D; display: flex; align-items: center; justify-content: center; flex: none; }
   .rep .oq { flex: 1; }
-  .rep strong { font-size: 14px; color: var(--sv-titulo); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rep strong { font-size: 13px; font-weight: 700; color: var(--sv-titulo); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rep .oq .t { font-size: 13.5px; }
+  .rep .oq .s { font-size: 11.5px; }
   .oq { min-width: 0; line-height: 1.25; display: flex; flex-direction: column; text-align: left; }
   .oq .t { font-size: 14px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .oq .s { font-size: 12px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* como fechou */
   .fatos { margin: 0; display: flex; flex-direction: column; }
-  .fatos div { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--sv-linha); font-size: 13px; line-height: 1.4; }
+  .fatos div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--sv-linha); font-size: 13px; line-height: 1.4; }
   .fatos div:first-child { border-top: 0; }
-  .fatos dt { color: var(--sv-suave); }
+  .fatos dt { color: var(--sv-suave); font-size: 12.5px; }
   .fatos dd { margin: 0; min-width: 0; color: var(--sv-titulo); font-weight: 600; }
   /* os números e a tabela da lista */
   .numeros { display: grid; grid-template-columns: repeat(var(--colunas), 1fr); gap: 10px; }
   .numero { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .numero .rot { font-size: 12.5px; color: var(--sv-suave); }
-  .numero strong { font-size: 19px; font-weight: 800; color: var(--sv-titulo); font-variant-numeric: tabular-nums; }
+  .numero .rot { font-size: 12px; color: var(--sv-suave); }
+  .numero strong { font-size: 18px; font-weight: 800; color: var(--sv-titulo); font-variant-numeric: tabular-nums; }
   .numero strong.verm { color: #B91C1C; }
   :global(html[data-tema="escuro"]) .numero strong.verm { color: #FCA5A5; }
-  .numero .sub { font-size: 12px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fila { display: grid; grid-template-columns: minmax(0, 2fr) 140px 140px 150px minmax(0, 1.1fr); gap: 12px; padding: 0 16px; min-height: 45px; align-items: center;
+  .numero .sub { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fila { display: grid; grid-template-columns: minmax(0, 1.3fr) 130px 130px 140px 150px; gap: 10px; padding: 0 16px; min-height: 44px; align-items: center;
     border: 0; border-top: 1px solid var(--sv-linha); background: transparent; width: 100%; text-align: left; font-size: 13.5px; color: var(--sv-texto); }
-  .fila.com-area { grid-template-columns: minmax(0, 1.8fr) 90px 130px 130px 140px minmax(0, 1.1fr); }
+  .fila.com-area { grid-template-columns: minmax(0, 1.2fr) 80px 120px 120px 130px 140px; }
   .fila.cab { min-height: 38px; border-top: 0; background: var(--sv-fundo); font-size: 12.5px; font-weight: 700; color: var(--sv-suave); cursor: default; }
   button.fila:hover { background: var(--sv-fundo); }
-  .fila .t { font-weight: 700; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fila .v { font-weight: 700; color: var(--sv-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fila .t { font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fila .v { font-size: 13px; font-weight: 700; color: var(--sv-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fila .v.traco { font-weight: 400; color: var(--sv-suave); }
   .fila .ouro-n { color: #8A5A00; }
   :global(html[data-tema="escuro"]) .fila .ouro-n { color: #FFC933; }
-  .resto { border: 0; background: transparent; padding: 0 4px; text-align: left; font-size: 12.5px; color: var(--sv-suave); align-self: flex-start; }
-  .resto:hover { color: var(--sv-link); }
-  .lista { display: flex; flex-direction: column; }
-  .lin-cel { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 12px; border: 0; border-top: 1px solid var(--sv-linha); background: transparent; width: 100%; }
+  .ver-mais { border: 0; background: transparent; padding: 0 4px; text-align: left; font-size: 12.5px; color: var(--sv-suave); align-self: flex-start; }
+  .ver-mais:hover { color: var(--sv-link); }
+  .lista { display: flex; flex-direction: column; padding: 0 12px; }
+  .lin-cel { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0; border: 0; border-top: 1px solid var(--sv-linha); background: transparent; width: 100%; }
   .lin-cel:first-child { border-top: 0; }
   .lin-cel .oq { flex: 1; }
   .chips { display: flex; gap: 6px; }
@@ -343,7 +347,7 @@
   :global(html[data-tema="escuro"]) .chip.marcado { background: #FFC933; border-color: #FFC933; color: #0A2342; }
   /* o celular */
   .cab-cel { display: flex; align-items: center; gap: 8px; }
-  .cab-cel strong { flex: 1; min-width: 0; font-size: 16px; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cab-cel strong { flex: 1; min-width: 0; font-size: 15px; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* os botões */
   .contorno { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 14px;
     font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
@@ -360,5 +364,5 @@
   .aviso-erro { background: #FEF2F2; border: 1px solid #FECACA; color: #7F1D1D; }
   .aviso-erro :global(svg) { color: #B91C1C; flex: none; margin-top: 1px; }
   :global(html[data-tema="escuro"]) .aviso-erro { background: #3B1212; border-color: #7F1D1D; color: #FECACA; }
-  .contorno:focus-visible, .chip:focus-visible, .fila:focus-visible, .lin-cel:focus-visible, .resto:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
+  .contorno:focus-visible, .chip:focus-visible, .fila:focus-visible, .lin-cel:focus-visible, .ver-mais:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
 </style>

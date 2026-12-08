@@ -408,7 +408,7 @@
     {@const nome = nomeLocal}
     {#snippet seletor()}
       <SeletorCongregacao nivel={lado} rotulo="Vendo" congregacoes={congregacoesDoSeletor} atual={lado === "local" ? doLocal?.congregacaoId ?? null : escolhida} {celular}
-        bind:aberto={seletorAberto} semEscolha={lado === "local" ? (doLocal?.congregacao ?? "A sua congregação") : `As ${doLocal?.congregacoes.length ?? 0} da área`}
+        bind:aberto={seletorAberto} semEscolha={lado === "local" ? (doLocal?.congregacao ?? "A sua congregação") : celular ? `As ${doLocal?.congregacoes.length ?? 0} da ${doLocal?.area ?? "área"}` : `As ${doLocal?.congregacoes.length ?? 0} da área`}
         onescolher={escolherCongregacao} />
     {/snippet}
     {#snippet setas()}
@@ -516,7 +516,7 @@
   .t2.estorno .fila { grid-template-columns: 30px 1.6fr .95fr 1fr 1fr 1fr 1fr; min-height: 32px; }
   .t2 .fila.cab { height: 32px; }
   .t2 .fila.total { min-height: 34px; font-size: 13px; }
-  .t3 .fila { grid-template-columns: 1.4fr 1.2fr 1.2fr 1fr; min-height: 44px; font-size: 13.5px; }
+  .t3 .fila { grid-template-columns: 1.4fr 1.2fr 1.2fr 1fr; min-height: 44px; font-size: 13.5px; font-variant-numeric: normal; }
   .t3 .fila.cab { height: 38px; font-size: 12.5px; }
   .nome { color: var(--sv-titulo); font-weight: 600; }
   .t1 .nome { font-weight: 700; }
@@ -580,7 +580,7 @@
   .cel .bloco strong { font-size: 15px; }
   .b-sub { font-size: 11.5px; color: var(--sv-suave); }
   .cel .b-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tile { width: 26px; height: 26px; border-radius: 7px; background: var(--sv-sup); color: var(--sv-mod); display: flex; align-items: center; justify-content: center; flex: none; }
+  .tile { width: 26px; height: 26px; border-radius: 7px; background: var(--sv-mod-fundo); color: var(--sv-mod); display: flex; align-items: center; justify-content: center; flex: none; }
   .setas { display: flex; gap: 6px; flex: none; }
   .seta-mes { height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--sv-borda); background: transparent; color: var(--sv-texto); font-size: 12.5px; font-weight: 600;
     display: inline-flex; align-items: center; gap: 4px; }

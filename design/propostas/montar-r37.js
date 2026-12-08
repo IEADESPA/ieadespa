@@ -37,7 +37,7 @@ function declaracoes(js) {
 const scriptDe = h => { const i = h.indexOf('<script>') + 8; const js = h.slice(i, h.indexOf('</script>', i)); return js.slice(0, js.indexOf('const $ = id')); };
 
 // 1. o IMPORTADOR: o que a 37 pede às páginas antigas (e tudo de que isso depende e a base não tem)
-const IMPORTAR = ['r29Mb', 'r27MbCel', 'r20Casca', 'r20Cel', 'r18R', 'r16aNum', 'r27Votos', 'r27Dois', 'r27Trilha', 'r27Caminho', 'r27Check', 'r20Num', 'm8Verde', 'r27Ouro', 'r18Troca', 'R35_AREAS', 'R32_PONTOS_VN', 'R27_CF'];
+const IMPORTAR = ['r29Mb', 'r27MbCel', 'r20Casca', 'r20Cel', 'r18R', 'r16aNum', 'r27Votos', 'r27Dois', 'r27Trilha', 'r27Caminho', 'r27Check', 'r20Num', 'm8Verde', 'r27Ouro', 'r18Troca', 'R35_AREAS', 'R35_A2', 'R27_CF'];
 const base = new Set(declaracoes(scriptDe(html)).flatMap(d => d.nomes || []));
 const ORIGENS = ['propostas-r35/index.html', 'propostas-r30/index.html'].map(f => { const ds = declaracoes(scriptDe(fs.readFileSync(path.join(pasta, f), 'utf8'))); const m = new Map(); ds.forEach(d => (d.nomes || []).forEach(n => m.set(n, d))); return { f, m }; });
 const importados = [], vistos = new Set(), deOnde = {};

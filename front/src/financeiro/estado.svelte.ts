@@ -58,7 +58,7 @@ export const MENU: readonly GrupoMenu[] = [
   { nome: "Pessoas e repasses", icone: "seta", itens: [
     it("resumo-repasses", "Resumo dos repasses", "grafico"), it("prebenda", "Prebenda", "pessoa", G), it("caixa", "Caixa único", "bandeja", G),
     it("repasses", "Repasses", "seta"),
-    it("repasses-area", "Repasses da área", "pasta", GA), it("rateio", "Rateio geral", "balanca", G)
+    it("repasses-area", "Repasses da área", "pasta", GA), it("rateio", "Rateio geral", "balanca")
   ] },
   { nome: "Relatórios", icone: "grafico", itens: [
     it("resumo-relatorios", "Resumo dos relatórios", "grafico", TC), it("visao-geral", "Visão geral", "grafico", TC), it("situacao-tesouro", "Situação do tesouro", "grafico", TC),
@@ -92,12 +92,13 @@ export type Rota =
   | { readonly tela: "saldo-geral" }
   | { readonly tela: "saldos-abertura" }
   | { readonly tela: "departamentos"; /** o livro de um centro (sem: o painel do mês) */ readonly centro?: number }
+  | { readonly tela: "rateio"; /** a página 2 de um rateio (só a Geral); sem: a página 1 (ou a congregação e a área) */ readonly id?: number }
   | { readonly tela: "obra"; readonly item: ChaveMenu };
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
 const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura",
-  "departamentos"]);
+  "departamentos", "rateio"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -112,6 +113,7 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "saldo-geral") return { tela: "saldo-geral" };
   if (o.tela === "saldos-abertura") return { tela: "saldos-abertura" };
   if (o.tela === "departamentos") return typeof o.centro === "number" && Number.isInteger(o.centro) && o.centro > 0 ? { tela: "departamentos", centro: o.centro } : { tela: "departamentos" };
+  if (o.tela === "rateio") return typeof o.id === "number" && Number.isInteger(o.id) && o.id > 0 ? { tela: "rateio", id: o.id } : { tela: "rateio" };
   if (o.tela === "obra" && typeof o.item === "string" && ITENS.has(o.item) && !CONSTRUIDAS.has(o.item as ChaveMenu)) return { tela: "obra", item: o.item as ChaveMenu };
   return null;
 }
@@ -135,7 +137,7 @@ export function irItem(chave: ChaveMenu): void {
     : chave === "repasses" ? { tela: "repasses" }
     : chave === "repasses-area" ? { tela: "repasses-area" }
     : chave === "saldo-congregacoes" ? { tela: "saldo-congregacoes" } : chave === "saldo-geral" ? { tela: "saldo-geral" }
-    : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : chave === "departamentos" ? { tela: "departamentos" } : { tela: "obra", item: chave });
+    : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : chave === "departamentos" ? { tela: "departamentos" } : chave === "rateio" ? { tela: "rateio" } : { tela: "obra", item: chave });
 }
 
 /** o que a tela de agora pede à barra do alto: o título no celular ("Lançar") e o passo a mais do caminho, com o voltar (a área que abriu a

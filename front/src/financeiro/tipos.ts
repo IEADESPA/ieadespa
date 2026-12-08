@@ -768,3 +768,43 @@ export interface DepartamentoAbertura {
   readonly sub: string;
   readonly saldo: SaldoDoCentro | null;
 }
+
+// ---- o rateio (parte 8, issue #125; rodada 21, "r21-rateio", opção 1) ----
+/** os Parâmetros do rateio: os 60% da Geral em 3 centros; o dízimo do pastor em % dos 30% do Presidente */
+export interface PercentuaisRateio { readonly presidente: number; readonly tesouro: number; readonly convencao: number; readonly dizimoPastor: number }
+/** a divisão (centavos): o Presidente já sem o dízimo do pastor; a Convenção, o fundo + o dízimo do pastor */
+export interface DivisaoRateio {
+  readonly parteGeral: number; readonly presidente: number; readonly dizimoPastor: number; readonly tesouro: number; readonly fundo: number; readonly convencao: number;
+}
+/** um relatório fechado (o último repasse aceito do mês) que ainda não foi rateado: a página 1 */
+export interface RepasseParaRatear {
+  readonly id: number; readonly congregacao: string; readonly mes: string; readonly periodo: string;
+  /** "AAAA-MM-DDTHH:MM", a hora de Brasília */
+  readonly conferidoEm: string; readonly recibo: string; readonly parteGeral: number; readonly provisorio: boolean;
+}
+export interface PaginaUmRateio {
+  readonly hoje: string; readonly de: string; readonly ate: string; readonly percentuais: PercentuaisRateio;
+  readonly repasses: readonly RepasseParaRatear[]; readonly quantos: number; readonly alem: number; readonly naoAparecem: string;
+  /** o último rateio feito (o passo "2 Rateio feito" o abre) */
+  readonly ultimo: number | null;
+}
+export interface LinhaDoRateio extends DivisaoRateio {
+  readonly id: number; readonly repasse: number; readonly congregacao: string; readonly mes: string; readonly periodo: string; readonly recibo: string;
+  readonly provisorio: boolean; readonly estornado: boolean; readonly estornadoEm: string | null; readonly estornadoPor: string | null; readonly motivo: string | null;
+}
+export interface RateioFeito {
+  readonly hoje: string;
+  readonly rateio: { readonly id: number; readonly numero: string; readonly dia: string; readonly feitoEm: string; readonly feitoPor: string | null; readonly percentuais: PercentuaisRateio };
+  readonly total: DivisaoRateio; readonly ativas: number; readonly linhas: readonly LinhaDoRateio[];
+  readonly ultimoEstorno: { readonly rateio: number; readonly texto: string } | null;
+}
+/** uma linha da congregação e da área: o relatório de um mês, o rateio que o dividiu e os 60% */
+export interface LinhaRateioDaCongregacao extends DivisaoRateio {
+  readonly id: number; readonly congregacao: string; readonly periodo: string; readonly conferido: string | null; readonly rateio: string; readonly rateioDia: string;
+  readonly provisorio: boolean;
+}
+export interface RateioDaCongregacao {
+  readonly hoje: string; readonly mes: string; readonly meses: readonly string[]; readonly total: DivisaoRateio; readonly linhas: readonly LinhaRateioDaCongregacao[];
+  readonly nivel: "local" | "area"; readonly congregacao: string | null; readonly congregacaoId: number | null; readonly area: string | null;
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string }[];
+}

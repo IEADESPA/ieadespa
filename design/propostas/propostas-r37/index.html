@@ -1006,7 +1006,7 @@ const R37_FIN_HOJE = '22/02/2027';
 const R37_VN_REP = [['1º', '01 a 10/01', '11/01', '0512', 5840], ['2º', '11 a 20/01', '21/01', '0538', 6110], ['3º', '21 a 31/01', '01/02', '0571', 4970]];
 const R37_VN_ENT = [['Dízimos', '158 folhas lançadas no mês', 15380], ['Oferta de culto', '9 lançamentos', 1260], ['Oferta voluntária', 'junto do dízimo, 14 folhas', 280]];
 const R37_VN_DESP = [['Despesas congregacionais', 'o aluguel do salão (R$ 900,00) e a parcela do lote (R$ 350,00), descontados antes', 1250]];
-const r37Soma = L => L.reduce((a, x) => a + x[x.length - 1], 0);
+const r37Soma = (L, i) => L.reduce((a, x) => a + x[i === undefined ? x.length - 1 : i], 0);
 const r37Liq = (arr, desp) => arr - desp, r37Geral = (arr, desp) => Math.round((arr - desp) * 0.6 * 100) / 100;
 // uma linha do relatório: rótulo, detalhe, valor (o tipo: 'soma' em negrito, 'menos' com o sinal, 'geral' em ouro)
 function r37RelLinha(p, rot, det, v, tipo, cel) {
@@ -1019,17 +1019,17 @@ function r37RelDinheiro(p, cel) {
   const linhas = `${R37_VN_ENT.map(x => r37RelLinha(p, x[0], x[1], x[2], '', cel)).join('')}${r37RelLinha(p, 'Arrecadado em janeiro', 'nos 3 repasses', arr, 'soma', cel)}${R37_VN_DESP.map(x => r37RelLinha(p, x[0], x[1], x[2], 'menos', cel)).join('')}${r37RelLinha(p, 'Líquido', '', liq, 'soma', cel)}${r37RelLinha(p, 'A parte da Geral (60% do líquido)', 'saiu do saldo de Vila Nova na Geral em 01/02', g, 'geral', cel)}${r37RelLinha(p, 'O resto, de Vila Nova', '40% do líquido e o dinheiro das despesas congregacionais', arr - g, 'fica', cel)}`;
   return r32Car(p, cel ? 'O dinheiro de janeiro' : 'O dinheiro de janeiro de 2027', r18Etiq(p, `${ic('cadeado', R17_TONS.verde[1], 12, 2.4)}fechado`, 'verde'), `<div style="display:flex;flex-direction:column">${linhas.replace(/border-top:1px solid [^;]*;/, '')}</div>`, cel);
 }
-const R37_CF_FECHOU = 'Fechado em 17/02/2027 pelo Conselho Fiscal, por maioria (Ana Lúcia Ramos e Paulo Mendes)';
+const R37_CF_FECHOU = 'Fechado em 17/02/2027 pelo Conselho Fiscal, por maioria';
 // o relatório de Vila Nova, para a tesouraria (e o mesmo para o Conselho, com o "reabrir")
 function r37RelLocal(p, cel, conselho) {
   const k = conselho ? 'conselho' : 'local';
-  const fatos = r31Fatos(p, [['As folhas', 'da 70.051 à 70.212 · 3 marcadas “mês posterior” somam em fevereiro'], ['O relatório fechou', '01/02, quando a Geral aceitou o 3º repasse (recibo 0571)'], ['O Conselho Fiscal', '41 notas de Vila Nova, todas travadas · o mês fechado em 17/02'], ['A prestação de contas', '18/02/2027']], cel);
+  const fatos = r31Fatos(p, [['As folhas', 'da 70.051 à 70.212 · 3 marcadas “mês posterior” somam em fevereiro'], ['O relatório fechou', '01/02, quando a Geral aceitou o 3º repasse (recibo 0571)'], ['O Conselho Fiscal', '41 notas de Vila Nova, todas travadas · o mês fechado em 17/02, com os votos de Ana Lúcia Ramos e Paulo Mendes'], ['A prestação de contas', '18/02/2027']], cel);
   const reps = r32Car(p, 'Os repasses de janeiro', r18Etiq(p, '3', 'azul'), R37_VN_REP.map((x, i) => r28Pes(p, r32Ic(p, 'recibo'), `${x[0]} repasse · ${x[1]}`, `aceito em ${x[2]} · recibo ${x[3]}`, `<span style="font-size:13px;font-weight:700;color:${p.titulo};font-variant-numeric:tabular-nums">${r18R(x[4])}</span>`, { i, alt: 42 })).join(''));
   const reabrir = conselho ? r32Car(p, 'Reabrir janeiro?', '', `<div style="font-size:12.5px;line-height:1.45;color:${p.texto}">Só com a maioria do Conselho Fiscal e a autorização do Ministério, com a data da reunião, como aprovado na rodada 28. Enquanto faltar uma das duas, janeiro continua fechado.</div>${r21Linha(p, 'Pedir a reabertura de janeiro', 'chave')}`, cel) : r20Nota(p, 'Fechado, nada mais muda em janeiro: o que chegar depois cai em fevereiro. Reabrir, só a maioria do Conselho Fiscal com a autorização do Ministério.');
   const baixar = m8Linha(p, 'Baixar para a prestação de contas', 'impressora');
   if (cel) return r20Cel(p, k, 'Relatório do mês', `<div style="display:flex;align-items:center;gap:8px"><strong style="flex:1;font-size:15px;color:${p.titulo}">Vila Nova · janeiro de 2027</strong>${r18Etiq(p, 'fechado em 17/02', 'verde')}</div>${r37RelDinheiro(p, 1)}${conselho ? r21Linha(p, 'Pedir a reabertura de janeiro', 'chave') : r21Linha(p, 'Baixar para a prestação de contas', 'impressora')}${r20Nota(p, conselho ? 'Reabrir: a maioria do Conselho e a autorização do Ministério.' : 'Fechado: nada mais muda em janeiro.')}`);
-  const tit = r18Tit(p, 'Relatório de janeiro de 2027 · Vila Nova', `${R37_CF_FECHOU} · ${R37_FIN_HOJE}`, `${conselho ? r18Troca(p, 'local') : ''}${baixar}`);
-  return r20Casca(p, k, 'Relatório do mês', `${tit}${r27Caminho(p, [['Aberto', '01/01', 'ok'], ['Repasses', '3 mandados e aceitos', 'ok'], ['O relatório fechou', '01/02, o 3º repasse', 'ok'], ['Notas travadas', '2 de 3 em cada', 'ok'], ['O mês fechado', 'Conselho, 17/02', 'ok']])}${r17Dois(r37RelDinheiro(p, 0), r18Col(reps, r32Car(p, 'Como fechou', '', fatos), reabrir), '1.1fr 1fr')}`);
+  const tit = r18Tit(p, 'Relatório de janeiro de 2027 · Vila Nova', conselho ? R37_CF_FECHOU : `${R37_CF_FECHOU} · ${R37_FIN_HOJE}`, `${conselho ? r18Troca(p, 'area', { nome: 'Vila Nova', rot: 'Vendo' }) : ''}${baixar}`);
+  return r20Casca(p, k, 'Relatório do mês', `${tit}${r27Caminho(p, [['Aberto', '01/01', 'ok'], ['Repasses', '3 mandados e aceitos', 'ok'], ['O relatório fechou', '01/02, o 3º repasse', 'ok'], ['Notas travadas', '2 de 3 em cada', 'ok'], ['O mês fechado', 'Conselho, 17/02', 'ok']])}${(conselho ? r17Dois(r18Col(r37RelDinheiro(p, 0), reabrir), r18Col(reps, r32Car(p, 'Como fechou', '', fatos)), '1.1fr 1fr') : r17Dois(r37RelDinheiro(p, 0), r18Col(reps, r32Car(p, 'Como fechou', '', fatos), reabrir), '1.1fr 1fr'))}`);
 }
 // as congregações no mês: [nome, área, arrecadado, despesas congregacionais, fechou em (ou '' = não fechou)]
 const R37_CONGS = [['Vila Nova', 'Área 2', 16920, 1250, '01/02'], ['Cidade Jardim', 'Área 2', 12480, 600, '31/01'], ['Bela Vista', 'Área 2', 10950, 0, '01/02'], ['Jardim Ipê', 'Área 2', 8730, 450, '31/01'], ['Monte Sião', 'Área 2', 6210, 0, '02/02'], ['Nova Esperança', 'Área 2', 0, 0, '']];
@@ -1064,10 +1064,10 @@ const R37_JAN = [['05/01', 'Dízimo e oferta voluntária', 70064, 320, ''], ['15
 const R37_FEV = [['30/01', 'Dízimo de fevereiro, entregue em janeiro', 70205, 300, 'mês posterior: soma em fevereiro'], ['10/02', 'Oferta voluntária', 70251, 40, '']];
 const r37RecLinha = (p, x, i, cel) => r28Pes(p, r32Ic(p, x[1].includes('Pix') ? 'celular' : 'recibo'), x[1], `${x[0]} · recibo nº ${r37Folha(x[2])} · bloco ${r37Bloco(x[2])}${x[4] && !cel ? ` · ${x[4]}` : ''}`, `<span style="font-size:13.5px;font-weight:700;color:${p.titulo};font-variant-numeric:tabular-nums">${r18R(x[3])}</span>`, { i, alt: cel ? 46 : 48 });
 function r37Meses(p, sel, cel) {
-  const M = [['Fevereiro', 'aberto · a tesouraria ainda lança', r37Soma(R37_FEV), 2, 'azul'], ['Janeiro', 'fechado pelo Conselho Fiscal em 17/02', r37Soma(R37_JAN), 3, 'verde']];
+  const M = [['Fevereiro', 'aberto · a tesouraria ainda lança', r37Soma(R37_FEV, 3), 2, 'azul'], ['Janeiro', 'fechado pelo Conselho Fiscal em 17/02', r37Soma(R37_JAN, 3), 3, 'verde']];
   return r32Car(p, '2027, mês a mês', '', `${M.map((x, i) => r28Pes(p, `<span style="width:32px;height:32px;border-radius:9px;flex:none;background:${x[4] === 'verde' ? '#DDF3EF' : '#E3ECFD'};display:flex;align-items:center;justify-content:center">${ic(x[4] === 'verde' ? 'cadeado' : 'calendario', x[4] === 'verde' ? '#0F766E' : '#1D4ED8', 16, 2)}</span>`, `${x[0]} · ${x[3]} recibos`, x[1], `<span style="font-size:14px;font-weight:800;color:${p.titulo};font-variant-numeric:tabular-nums">${r18R(x[2])}</span>`, { i, alt: 50, sel: x[0] === sel })).join('')}${r20Nota(p, 'Até 31/12/2026, as contribuições ficaram no sistema antigo.')}`, cel);
 }
-const r37ContNums = (p, cel) => r16aNum(p, [[r18R(r37Soma(R37_JAN) + r37Soma(R37_FEV)), 'Em 2027', 'janeiro e fevereiro'], ['5', 'Recibos', 'no seu nome'], ['1', 'Pix esperando', 'o recibo da tesouraria']].slice(0, cel ? 2 : 3), cel ? 2 : 3);
+const r37ContNums = (p, cel) => r16aNum(p, [[r18R(r37Soma(R37_JAN, 3) + r37Soma(R37_FEV, 3)), 'Em 2027', 'janeiro e fevereiro'], ['5', 'Recibos', 'no seu nome'], ['1', 'Pix esperando', 'o recibo da tesouraria']].slice(0, cel ? 2 : 3), cel ? 2 : 3);
 const r37PixInformar = (p, cel) => r21Ouro(p, 'Informar um dízimo dado por Pix', 'celular', cel ? 44 : 42);
 function r37ContMes(p, mes, cel) {
   const L = mes === 'Janeiro' ? R37_JAN : R37_FEV;

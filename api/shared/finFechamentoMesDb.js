@@ -246,7 +246,7 @@ async function painel(pool, { nivel, eu, congregacoes = null, mes: mesPedido = n
     base.congregacao = nivel === "local" && nomes.length === 1 ? nomes[0].Nome : null;
     if (nivel === "area") base.congregacoes = nomes.map((x) => {
       const d = notas.filter((n) => n.congregacaoId === Number(x.CongregacaoId));
-      return { id: Number(x.CongregacaoId), nome: x.Nome, notas: d.length, travadas: d.filter((n) => n.estado === "travada").length,
+      return { id: Number(x.CongregacaoId), nome: x.Nome, area: x.Area || null, notas: d.length, travadas: d.filter((n) => n.estado === "travada").length,
         conferencia: d.filter((n) => n.estado === "conferencia").length, problema: d.filter((n) => n.estado === "problema").length, correcoes: d.filter((n) => n.correcao).length };
     });
   }

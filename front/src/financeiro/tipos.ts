@@ -895,3 +895,66 @@ export interface RespostaDosGraficos {
   readonly linhas: readonly LinhaDoGrafico[];
   readonly guardados: readonly GraficoGuardado[]; readonly maxGuardados: number;
 }
+
+// ===== O fechamento do mês pelo Conselho Fiscal (parte 11b, issue #135; rodada 28, "r28-fechamento", com o "reabrir" da r27) =====
+/** o nível de quem vê, como o servidor diz */
+export type NivelDoFechamento = "conselho" | "geral" | "area" | "local";
+export type EstadoDaNota = "travada" | "problema" | "conferencia";
+export type EstadoDoMesFechamento = "aberto" | "fechado" | "reaberto";
+export interface ConselheiroFech { readonly id: number; readonly nome: string }
+/** a conferência de cada conselheiro na rodada de agora (null: ainda não conferiu) */
+export interface VotoDaNota { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "CONFERE" | "PROBLEMA" | null; readonly em: string | null }
+/** uma nota da auditoria: um repasse aceito (R12) ou uma entrada ou saída da Geral (M34); valores em centavos; dia "AAAA-MM-DD" */
+export interface NotaFech {
+  readonly id: string; readonly tipo: "REPASSE" | "MOVIMENTO"; readonly tipoMovimento: "ENTRADA" | "SAIDA" | "ESTORNO" | null;
+  readonly natureza: "entrada" | "despesa" | "estorno"; readonly dia: string | null; readonly titulo: string; readonly valor: number;
+  readonly lancadaPor: { readonly id: number; readonly nome: string; readonly de: string }; readonly centro: string; readonly categoria: string | null;
+  readonly congregacaoId: number | null; readonly comprovante: boolean; readonly arquivo: string | null; readonly estornada: boolean; readonly recibo: string | null;
+  /** conta no fechamento (o repasse da congregação que ainda não fechou o relatório não segura o mês) */
+  readonly conta: boolean;
+  readonly estado: EstadoDaNota; readonly confere: number; readonly travadaEm: string | null;
+  readonly problema: { readonly membro: number; readonly nome: string; readonly motivo: string; readonly em: string } | null;
+  readonly votos: readonly VotoDaNota[];
+  readonly correcao: { readonly id: number; readonly antes: number; readonly depois: number; readonly aceitas: number } | null;
+  readonly correcoes: number;
+  readonly possoConferir: boolean; readonly possoResponder: boolean; readonly possoPedirCorrecao: boolean;
+}
+export interface VotoDaCorrecao { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "ACEITA" | "RECUSA" | null; readonly motivo: string | null; readonly em: string | null }
+export interface CorrecaoPedida {
+  readonly id: number; readonly nota: string; readonly titulo: string; readonly antes: number; readonly depois: number; readonly justificativa: string;
+  readonly pedidaPor: { readonly id: number; readonly nome: string }; readonly pedidaEm: string; readonly situacao: "PEDIDA" | "ACEITA" | "RECUSADA";
+  readonly votos: readonly { readonly membro: number; readonly nome: string; readonly voto: "ACEITA" | "RECUSA"; readonly motivo: string | null; readonly em: string }[];
+  readonly possoVotar: boolean;
+}
+export interface ItemDaLista { readonly ok: boolean; readonly titulo: string; readonly detalhe: string }
+export interface VotoDoFinal { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "FECHAR" | "AINDA_NAO" | null; readonly motivo: string | null; readonly em: string | null }
+export interface ReaberturaFech {
+  readonly id: number; readonly motivo: string; readonly pedidaPor: { readonly id: number; readonly nome: string }; readonly pedidaEm: string;
+  readonly situacao: "PEDIDA" | "REABERTA" | "NEGADA"; readonly decididaEm: string | null;
+  /** a data da reunião do Ministério ("AAAA-MM-DD") e a ata, se houver */
+  readonly ministerio: string | null; readonly ata: { readonly arquivo: string } | null; readonly ministerioEm: string | null;
+  readonly votos: readonly { readonly membro: number; readonly nome: string; readonly voto: "REABRIR" | "NAO"; readonly em: string }[];
+}
+export interface CongregacaoDoFech {
+  readonly id: number; readonly nome: string; readonly area: string | null; readonly notas: number; readonly travadas: number; readonly conferencia: number;
+  readonly problema: number; readonly correcoes: number;
+}
+/** o que a rota financeiro/fechamento devolve: o mês da auditoria ("AAAA-MM"), as notas e, para o Conselho e a Geral, o voto final e o último mês fechado */
+export interface PainelFechamento {
+  readonly nivel: NivelDoFechamento; readonly hoje: string; readonly mes: string; readonly estado: EstadoDoMesFechamento; readonly fechadoEm: string | null;
+  readonly rodada: number; readonly maioria: number; readonly conselheiros: readonly ConselheiroFech[]; readonly souConselheiro: boolean;
+  readonly notas: readonly NotaFech[]; readonly correcoesPedidas: readonly CorrecaoPedida[];
+  readonly area?: string | null; readonly congregacao?: string | null; readonly congregacoes?: readonly CongregacaoDoFech[];
+  readonly final?: {
+    readonly acabou: boolean; readonly anteriorFechado: boolean; readonly prestacaoEm: string | null;
+    readonly lista: { readonly itens: readonly ItemDaLista[]; readonly pronto: boolean };
+    readonly votos: readonly VotoDoFinal[]; readonly possoVotar: boolean;
+  };
+  readonly ultimoFechado?: { readonly mes: string; readonly fechadoEm: string | null; readonly reabertura: ReaberturaFech | null } | null;
+}
+/** uma nota com a trilha (o pedido de correção e o Conselho que confere o pedido) */
+export interface NotaComTrilha {
+  readonly hoje: string; readonly mes: string; readonly mesFechado: boolean; readonly conselheiros: readonly ConselheiroFech[]; readonly nota: NotaFech;
+  readonly trilha: readonly { readonly em: string; readonly quem: string; readonly texto: string }[];
+  readonly correcao: (Omit<CorrecaoPedida, "votos" | "nota" | "titulo"> & { readonly votos: readonly VotoDaCorrecao[] }) | null;
+}

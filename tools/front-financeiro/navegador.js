@@ -15,12 +15,13 @@
 //   pública que o QR do recibo e o das folhas abre (prova-conferir.js; dados-mural.js, apiConferencia).
 // Parte 12 (08/12/2026, issue #128): "Monte o seu gráfico", a Visão geral, aba Meus gráficos (prova-graficos.js; dados-graficos.js, com a regra do
 //   servidor para guardar). SO=graficos.
+// Parte 11b (08/12/2026, issue #135): o Fechamento do mês pelo Conselho Fiscal (prova-fechamento.js; dados-fechamento.js, com a regra do servidor).
 // Parte 11a (08/12/2026, issue #134): "Minhas contribuições", na Minha vida do membro (prova-contribuicoes.js; dados-contribuicoes.js, com a regra do
 //   servidor; o "Meus dízimos" da r22 cresceu e a prova do membro saiu de prova-dizimos.js). SO=contribuicoes.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes ou SO=conferir roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento ou SO=conferir roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -42,6 +43,7 @@ const { apiRateio } = require("./dados-rateio.js");
 const { apiTesouro } = require("./dados-tesouro.js");
 const { apiMural } = require("./dados-mural.js");
 const { apiGraficos } = require("./dados-graficos.js");
+const { apiFechamento } = require("./dados-fechamento.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const provarRepasses = require("./prova-repasses.js");
@@ -55,6 +57,7 @@ const provarMural = require("./prova-mural.js");
 const provarConferir = require("./prova-conferir.js");
 const provarGraficos = require("./prova-graficos.js");
 const provarContribuicoes = require("./prova-contribuicoes.js");
+const provarFechamento = require("./prova-fechamento.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -202,12 +205,15 @@ function apiFinanceiro(perfil, opcoes) {
   const tesouro = apiTesouro(perfil, opcoes);
   const mural = apiMural(perfil, opcoes);
   const graficos = apiGraficos(perfil, opcoes);
+  const fechamento = apiFechamento(perfil, opcoes);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
     saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado,
-    graficos: graficos.estado };
+    graficos: graficos.estado, fechamento: fechamento.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
+    const rf = fechamento.responder(metodo, u, corpo);
+    if (rf) return rf;
     const rt = rateio.responder(metodo, u, corpo);
     if (rt) return rt;
     const rtes = tesouro.responder(metodo, u, corpo);
@@ -1532,6 +1538,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "graficos") {
       console.log("Monte o seu gráfico (a Visão geral, Meus gráficos)");
       await provarGraficos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "fechamento") {
+      console.log("O fechamento do mês pelo Conselho Fiscal");
+      await provarFechamento({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
     if (!SO || SO === "contribuicoes") {
       console.log("Minhas contribuições (a Minha vida do membro)");

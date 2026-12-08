@@ -12,7 +12,7 @@
 //    encerra no dia, pela rota com o segredo) e na hora: sai da lista, os membros continuam na congregação, o encarregado sai, o acesso pelo ponto
 //    acaba e a sessão dessa pessoa CAI (a de quem encerrou fica); as duas casas apagadas; a data de ontem, o ponto de outra congregação e o já
 //    encerrado não passam; dois "Encerrar" ao mesmo tempo: um só encerra.
-// `BASE=cenario-413 bash rodar.sh roteiro e2e-413-estrutura-endereco.js`.
+// `BASE=cenario-414 bash rodar.sh roteiro e2e-413-estrutura-endereco.js` (desde a 414, a rotina também estende as ceias gerais).
 process.env.AUTH_SECRET = "segredo-do-endereco-da-estrutura-" + "x".repeat(24);
 process.env.CRON_SECRET = "segredo-da-rotina-do-e2e-413";
 const crypto = require("crypto");

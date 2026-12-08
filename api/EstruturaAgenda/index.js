@@ -23,6 +23,8 @@
 // GET  /api/estrutura-agenda/ceias                    -> as ceias gerais de hoje em diante
 // POST /api/estrutura-agenda/ceias                    -> marca (ou muda, com ceiaId) uma ceia geral { sabado, hora, onde }
 // POST /api/estrutura-agenda/desmarcar-ceia           -> desmarca { ceiaId }
+// POST /api/estrutura-agenda/regra-ceias              -> a regra das ceias gerais { porAno, mesInicial, diaSemana, posicao, hora, onde }: recalcula as datas
+//                                                        futuras (shared/estruturaCeiaRegraDb.js; a regra que vale vem no GET padrao)
 // GET  /api/estrutura-agenda/pedidos                  -> os pedidos que esperam e os cultos acrescentados na semana
 // POST /api/estrutura-agenda/responder/{id}           -> aceita ou recusa { aceitar, motivo }
 // ESCOPO: a permissão "estrutura" (a VISÃO dela) e a congregação no alcance (shared/estruturaAgendaDb.js). A que não existe e a de fora recebem a MESMA
@@ -32,13 +34,14 @@ const { exigirGeral, ehGeral } = require("../shared/escopoRotas");
 const { getPool } = require("../shared/db");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
 const db = require("../shared/estruturaAgendaDb");
+const regraDb = require("../shared/estruturaCeiaRegraDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const ROTAS = {
   GET: ["congregacao", "area", "endereco", "padrao", "ceias", "pedidos"],
-  POST: ["conferir", "endereco", "pedir", "acrescentar", "acrescentado", "tirar-acrescentado", "cultos", "tirar-culto", "domingos", "mandar", "ceias", "desmarcar-ceia", "responder"]
+  POST: ["conferir", "endereco", "pedir", "acrescentar", "acrescentado", "tirar-acrescentado", "cultos", "tirar-culto", "domingos", "mandar", "ceias", "desmarcar-ceia", "regra-ceias", "responder"]
 };
-const SO_GERAL = new Set(["GET padrao", "GET ceias", "GET pedidos", "POST cultos", "POST tirar-culto", "POST domingos", "POST mandar", "POST ceias", "POST desmarcar-ceia", "POST responder"]);
+const SO_GERAL = new Set(["GET padrao", "GET ceias", "GET pedidos", "POST cultos", "POST tirar-culto", "POST domingos", "POST mandar", "POST ceias", "POST desmarcar-ceia", "POST regra-ceias", "POST responder"]);
 const COM_ID = new Set(["congregacao", "area", "conferir", "endereco", "pedir", "acrescentar", "acrescentado", "tirar-acrescentado", "responder"]);
 const SEM_CORPO = new Set(["conferir", "mandar", "tirar-acrescentado"]);
 const objeto = (b) => !!b && typeof b === "object" && !Array.isArray(b);
@@ -100,6 +103,7 @@ module.exports = async function (context, req) {
       mandar: () => db.mandar(pool, visao, hoje),
       ceias: () => db.marcarCeia(pool, visao, corpo, hoje),
       "desmarcar-ceia": () => db.desmarcarCeia(pool, visao, corpo),
+      "regra-ceias": () => regraDb.salvarRegra(pool, visao, corpo, hoje),
       responder: () => db.responder(pool, visao, id, corpo)
     };
     const r = await ATOS[acao]();

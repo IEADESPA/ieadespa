@@ -7,11 +7,12 @@
 //  - o pedido de mudança: a congregação pede (um aberto por culto), a Geral aceita (vale só ali) ou recusa com o motivo (a secretaria vê);
 //    o culto que não é daquela igreja e a congregação de fora: 404 igual;
 //  - os acrescentados (entram na hora; a congregação muda e tira; de fora, 404); "Está tudo certo" grava a data;
-//  - a ceia geral no sábado antes do último domingo: o domingo vira o culto local comum; o domingo, o dia que passou e o sábado repetido não passam;
+//  - a ceia geral marcada à mão (desde a r36-agenda, em qualquer dia): no sábado antes do último domingo, o domingo vira o culto local comum; no domingo
+//    também; noutra semana, a ceia local continua (domingo null); o dia repetido não passa;
 //  - a área acompanha; o rascunho não aparece para as igrejas até "Mandar"; o pedido aceito continua valendo na agenda nova (a mesma chave);
 //  - só a Geral monta, manda, marca e responde (403); lixo (400, nunca 500);
 //  - as CORRIDAS: dois rascunhos nascendo juntos (um só fica, com os dois cultos); duas respostas ao mesmo pedido (uma fica, a outra 409).
-// Roda sobre a base cenario-410 (cenario-402 + a 410 duas vezes): `BASE=cenario-410 bash rodar.sh roteiro e2e-410-estrutura-agenda.js`.
+// Roda sobre a base cenario-414 (a 410 a 414; a lista das ceias lê as colunas da 414): `BASE=cenario-414 bash rodar.sh roteiro e2e-410-estrutura-agenda.js`.
 process.env.AUTH_SECRET = "segredo-das-corridas-da-estrutura-" + "x".repeat(24);
 const { spawn } = require("child_process");
 const L = require("./lib");
@@ -102,9 +103,8 @@ async function principal() {
   let erro = null;
   try { await q(`INSERT INTO EstruturaAgendaVersoes (Estado) VALUES (N'RASCUNHO'), (N'RASCUNHO')`); } catch (e) { erro = e; }
   ok(erro && (await escalar("SELECT COUNT(*) FROM EstruturaAgendaVersoes")) === 0, "dois rascunhos: o banco recusa");
-  erro = null;
-  try { await q(`INSERT INTO EstruturaCeiasGerais (Sabado, Hora, Onde) VALUES ('2027-02-28', '19:00', N'Na Sede')`); } catch (e) { erro = e; }
-  ok(!!erro, "a ceia geral num domingo: o banco recusa (o CHECK do sábado, sem depender do DATEFIRST)");
+  ok((await escalar("SELECT COUNT(*) FROM sys.check_constraints WHERE name = N'CK_EstruturaCeiasGerais_Sabado'")) === 0,
+    "o CHECK do sábado saiu (a 414: a regra configurável põe a ceia geral em qualquer dia)");
   erro = null;
   try { await q(`INSERT INTO EstruturaAgendaVersoes (Estado) VALUES (N'MANDADA')`); } catch (e) { erro = e; }
   ok(!!erro, "a versão mandada sem o 'vale desde': o banco recusa");
@@ -137,7 +137,10 @@ async function principal() {
   r = await G("geral", "GET", "padrao");
   ok(r.body.rascunho === true && r.body.semana.length === 6 && r.body.mudancas.length >= 6, "o rascunho com os 6 cultos e as mudanças em frases", r.body.mudancas.length);
   ok(r.body.mudancas.some((m) => m.texto === "entra a Escola Bíblica Dominical, domingo, 8h30, em todas as igrejas"), "a frase com o artigo certo");
-  ok(r.body.comoFica.length === 3 && r.body.comoFica[0].domingos.length >= 4, "como fica nos próximos 3 meses, nas congregações");
+  // o mês de hoje, dos domingos de hoje em diante (no começo de dezembro, por exemplo, só 3); o mês que vem, inteiro (corrigido em 08/12: dependia do dia)
+  const restam = A.domingosDoMes(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7))).filter((d) => d >= hoje).length;
+  ok(r.body.comoFica.length === 3 && r.body.comoFica[0].domingos.length === restam && r.body.comoFica[1].domingos.length >= 4, "como fica nos próximos 3 meses, nas congregações",
+    `${r.body.comoFica.map((m) => m.domingos.length)} (restam ${restam})`);
   ok((await escalar("SELECT COUNT(*) FROM EstruturaAgendaVersoes WHERE Estado = N'RASCUNHO'")) === 1, "um rascunho só");
   r = await G("local", "GET", "congregacao", vn);
   ok(r.status === 200 && r.body.temAgenda === false && r.body.padrao.length === 0, "a congregação não vê o rascunho", JSON.stringify(r.body).slice(0, 160));
@@ -253,10 +256,15 @@ async function principal() {
   const ceia = r.body.ceiaId;
   r = await G("geral", "POST", "ceias", undefined, { sabado, hora: "18:00", onde: "Na Sede" });
   ok(r.status === 409, "o mesmo sábado de novo: 409", r.status);
+  // desde a r36-agenda, qualquer dia: no último domingo, a ceia local daquele domingo sai; noutra semana, continua (domingo null)
   r = await G("geral", "POST", "ceias", undefined, { sabado: doms.at(-1), hora: "19:00", onde: "Na Sede" });
-  ok(r.status === 400, "um domingo: 400", r.status);
+  ok(r.status === 201 && r.body.domingo === doms.at(-1), "no próprio último domingo: aceita, e aquele domingo fica sem a ceia local", JSON.stringify(r.body));
+  ok((await G("geral", "POST", "desmarcar-ceia", undefined, { ceiaId: r.body.ceiaId })).status === 200, "e desmarca");
   r = await G("geral", "POST", "ceias", undefined, { sabado: A.somaDias(doms[0], -1), hora: "19:00", onde: "Na Sede" });
-  ok(r.status === 400, "o sábado que não é o do último domingo: 400", r.status);
+  ok(r.status === 201 && r.body.domingo === null, "o sábado antes do 1º domingo: aceita, e a ceia local continua (domingo null)", JSON.stringify(r.body));
+  ok((await G("geral", "POST", "desmarcar-ceia", undefined, { ceiaId: r.body.ceiaId })).status === 200, "e desmarca");
+  r = await G("geral", "POST", "ceias", undefined, { sabado: A.somaDias(hoje, -1), hora: "19:00", onde: "Na Sede" });
+  ok(r.status === 400, "o dia que já passou: 400", r.status);
   r = await G("local", "GET", "congregacao", vn);
   const alt = r.body.proximos.flatMap((m) => m.domingos).find((d) => d.data === doms.at(-1));
   ok(alt && alt.alternativo === true && alt.nome === "Culto local (o culto alternativo)" && alt.tarde && alt.ceiaGeral.sabado === sabado,

@@ -411,6 +411,16 @@ case "$1" in
     migrar 413 2
     base salvar cenario-413
     ;;
+  preparar-414)
+    # FASE 10, a Estrutura, r36-agenda com a regra das ceias gerais (08/12/2026, ramo v10-estrutura-f8): a partir da "cenario-413", a 414 duas vezes (a
+    # regra, de que regra e de que mês é cada data, a movida e a trocada; o CHECK do sábado sai; prova a idempotência); salva "cenario-414"
+    # (e2e-414-estrutura-ceias: a regra; e2e-410-estrutura-agenda, porque a lista das ceias lê as colunas da 414; e2e-412-estrutura-mudancas e
+    # e2e-413-estrutura-endereco, porque a rotina das 7h também estende as ceias gerais).
+    cd "$AQUI"
+    base restaurar cenario-413
+    migrar 414 2
+    base salvar cenario-414
+    ;;
   preparar-430)
     # FASE 10, a Estrutura, F5 (04/12/2026): a partir da "cenario-402", a 430 duas vezes (os perfis dos cargos, com as marcas da r36; prova a
     # idempotência); salva "cenario-430" (e2e-430, o acesso pelo cargo).

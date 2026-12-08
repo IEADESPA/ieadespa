@@ -100,6 +100,14 @@ describe("os domingos de uma igreja", () => {
     // a Sede também não faz a ceia local
     expect(A.domingosDaIgreja({ ...base, ceias, ehSede: true }, "2027-02-28", "2027-02-28")[0].alternativo).toBe(true);
   });
+  test("a ceia geral noutro dia (a regra configurável): tira a ceia local do último domingo que vem até 6 dias depois; noutra semana, a ceia local continua", () => {
+    const quarta = A.domingosDaIgreja({ ...base, ceias: [{ ceiaId: 3, sabado: "2027-02-24", hora: "19:00", onde: "Na Sede" }], ehSede: false }, "2027-02-28", "2027-02-28");
+    expect(quarta[0]).toMatchObject({ alternativo: true, ceiaGeral: { sabado: "2027-02-24" } });
+    const julho = A.domingosDaIgreja({ ...base, ceias: [{ ceiaId: 4, sabado: "2027-07-31", hora: "19:00", onde: "Na Sede" }], ehSede: false }, "2027-07-25", "2027-08-01");
+    expect(julho.map((x) => [x.data, x.alternativo])).toEqual([["2027-07-25", false], ["2027-08-01", false]]);
+    const primeiro = A.domingosDaIgreja({ ...base, ceias: [{ ceiaId: 5, sabado: "2027-02-06", hora: "19:00", onde: "Na Sede" }], ehSede: false }, "2027-02-07", "2027-02-07");
+    expect(primeiro[0]).toMatchObject({ nome: "Culto da família", alternativo: false });
+  });
   test("o tipo de um domingo pedido pela congregação e aceito pela Geral vale só ali; sem agenda mandada, nada", () => {
     const mudancas = [{ pedidoId: 4, cultoChave: "b", oQue: "TIPO_DOMINGO", domingo: "3", novoNome: "Culto de jovens", respondidoEm: "2026-11-30" }];
     expect(A.domingosDaIgreja({ ...base, mudancas, ehSede: false }, "2026-12-20", "2026-12-20")[0]).toMatchObject({ nome: "Culto de jovens", mudado: true });
@@ -108,10 +116,12 @@ describe("os domingos de uma igreja", () => {
 });
 
 describe("a ceia geral", () => {
-  test("só num sábado que vem antes do último domingo, de hoje em diante, com a hora e o lugar", () => {
+  test("num dia de hoje em diante (a regra configurável: qualquer dia da semana), até 2 anos, com a hora e o lugar", () => {
     expect(A.validarCeia({ sabado: "2027-02-27", hora: "19:00", onde: "Na Sede" }, "2026-12-02")).toEqual({ sabado: "2027-02-27", hora: "19:00", onde: "Na Sede" });
-    expect(A.validarCeia({ sabado: "2027-02-28", hora: "19:00", onde: "Na Sede" }, "2026-12-02").erro).toMatch(/sábado/);
-    expect(A.validarCeia({ sabado: "2027-02-20", hora: "19:00", onde: "Na Sede" }, "2026-12-02").erro).toMatch(/último domingo/);
+    expect(A.validarCeia({ sabado: "2027-02-26", hora: "19:00", onde: "Na Sede" }, "2026-12-02")).toEqual({ sabado: "2027-02-26", hora: "19:00", onde: "Na Sede" });
+    expect(A.validarCeia({ sabado: "2027-02-20", hora: "19:00", onde: "Na Sede" }, "2026-12-02").sabado).toBe("2027-02-20");
+    expect(A.validarCeia({ sabado: "2027-02-30", hora: "19:00", onde: "Na Sede" }, "2026-12-02").erro).toMatch(/dia/);
+    expect(A.validarCeia({ sabado: "2029-01-06", hora: "19:00", onde: "Na Sede" }, "2026-12-02").erro).toMatch(/2 anos/);
     expect(A.validarCeia({ sabado: "2026-11-28", hora: "19:00", onde: "Na Sede" }, "2026-12-02").erro).toMatch(/passou/);
     expect(A.validarCeia({ sabado: "2027-02-27", hora: "25:00", onde: "Na Sede" }, "2026-12-02").erro).toMatch(/hora/);
     expect(A.validarCeia({ sabado: "2027-02-27", hora: "19:00", onde: "" }, "2026-12-02").erro).toMatch(/onde/i);
@@ -193,6 +203,8 @@ describe("o texto do site (o que o site de cada igreja mostra, a mesma fonte)", 
   test("o fim de semana da ceia geral: o sábado na Sede e o domingo com culto, sem ceia local", () => {
     const t = A.textoDoSite({ versoes: [VERSAO], ceias: [{ sabado: "2027-02-27", hora: "19:00", onde: "Na Sede" }], mudancas: [], ehSede: false, acrescentados: [], nome: "Vila Nova" }, "2027-02-22");
     expect(t.split("\n")[0]).toBe("Sábado, 27/02, às 19h: Ceia geral, na Sede · Domingo, 28/02, às 18h: culto em Vila Nova (não há ceia local)");
+    const sexta = A.textoDoSite({ versoes: [VERSAO], ceias: [{ sabado: "2027-02-26", hora: "19:30", onde: "Na Sede" }], mudancas: [], ehSede: false, acrescentados: [], nome: "Vila Nova" }, "2027-02-22");
+    expect(sexta.split("\n")[0]).toBe("Sexta, 26/02, às 19h30: Ceia geral, na Sede · Domingo, 28/02, às 18h: culto em Vila Nova (não há ceia local)");
   });
   test("o que não acontece ali sai do texto; sem agenda mandada, null (o site continua com o texto antigo)", () => {
     const mudancas = [{ pedidoId: 3, cultoChave: "c", oQue: "NAO_FAZER", respondidoEm: "2026-11-29" }];

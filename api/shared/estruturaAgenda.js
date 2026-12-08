@@ -6,8 +6,10 @@
 //    congregações; a congregação não mexe no padrão;
 //  - o culto de domingo das 18h muda de tipo a cada domingo do mês (1º, 2º, 3º, 4º — só nos meses de 5 domingos — e o ÚLTIMO); o último é REGRA, não
 //    número: o 5º quando o mês tem 5, o 4º quando tem 4; nele, à noite, a ceia local e, à tarde, a reunião do Ministério;
-//  - a ceia geral é no SÁBADO, nas datas que a Geral marca; no domingo seguinte (o último), a Sede e as congregações não fazem a ceia local: o culto das
-//    18h vira um culto local comum (o "culto alternativo"); a reunião do Ministério, à tarde, continua;
+//  - a ceia geral é no SÁBADO antes do último domingo, nas datas que a Geral marca; no domingo seguinte (o último), a Sede e as congregações não fazem a
+//    ceia local: o culto das 18h vira um culto local comum (o "culto alternativo"); a reunião do Ministério, à tarde, continua. Desde 08/12 (a observação
+//    dele sobre a r36) as datas seguem uma REGRA configurável (shared/estruturaCeiaRegra.js) e a Geral muda qualquer uma: noutro dia da semana, a ceia
+//    geral tira a ceia local do último domingo que vem até 6 dias depois dela (o campo `sabado` é o dia da ceia geral, o nome que a tabela guarda);
 //  - a congregação ACRESCENTA cultos (entram na hora) e PEDE mudança de um culto do padrão (a hora, o dia, o tipo de um domingo ou não fazer ali); a Geral
 //    aceita ou recusa; aceito, só aquela igreja muda; as mudanças aceitas e os acrescentados continuam quando a Geral manda uma agenda nova;
 //  - o site de cada igreja mostra o que vale para ela (a mesma fonte).
@@ -115,7 +117,8 @@ function aplicarMudancas(cultos, aceitos) {
 }
 
 // os domingos de uma igreja entre duas datas: o culto das 18h (o que "muda a cada domingo"), o tipo daquele domingo, a reunião da tarde no último e a
-// ceia geral do sábado anterior (o domingo vira o culto local comum). `ctx`: { versoes, ceias, mudancas, ehSede }.
+// ceia geral do sábado anterior (o domingo vira o culto local comum; noutro dia, a ceia geral até 6 dias antes do último domingo, ou nele).
+// `ctx`: { versoes, ceias, mudancas, ehSede }.
 function domingosDaIgreja(ctx, de, ate) {
   const lista = [];
   if (!dataValida(de) || !dataValida(ate)) return lista;
@@ -131,7 +134,7 @@ function domingosDaIgreja(ctx, de, ate) {
     const padrao = dom ? (ctx.ehSede ? dom.sede : dom.cong) : null;
     const item = { data: d, qual, hora: culto.hora, nome: proprio || padrao || culto.nome, mudado: !!proprio, alternativo: false, ceiaGeral: null,
       tarde: dom && dom.tardeHora && dom.tardeNome ? { hora: hhmm(dom.tardeHora), nome: dom.tardeNome } : null };
-    const ceia = (ctx.ceias || []).find((c) => c.sabado === somaDias(d, -1));
+    const ceia = qual === "ULTIMO" ? (ctx.ceias || []).find((c) => c.sabado <= d && c.sabado >= somaDias(d, -6)) : null;
     if (ceia) Object.assign(item, { nome: NOME_ALTERNATIVO, alternativo: true, ceiaGeral: { sabado: ceia.sabado, hora: hhmm(ceia.hora), onde: ceia.onde } });
     lista.push(item);
   }
@@ -185,10 +188,10 @@ function validarDomingos(b) {
 
 function validarCeia(b, hoje) {
   if (!objeto(b)) return { erro: "Pedido inválido." };
-  if (!dataValida(b.sabado)) return { erro: "Escolha o sábado da ceia geral." };
-  if (diaDaSemana(b.sabado) !== 6) return { erro: "A ceia geral é num sábado. Escolha o sábado antes do último domingo do mês." };
+  // qualquer dia da semana (a regra configurável, 08/12): a Geral muda a data que a regra gerou para outro dia, se precisar
+  if (!dataValida(b.sabado)) return { erro: "Escolha o dia da ceia geral." };
   if (b.sabado < hoje) return { erro: "Essa data já passou." };
-  if (qualDomingo(somaDias(b.sabado, 1)) !== "ULTIMO") return { erro: "Escolha o sábado antes do último domingo do mês: é no domingo seguinte que não há ceia local." };
+  if (b.sabado > somaDias(hoje, 731)) return { erro: "Escolha um dia nos próximos 2 anos." };
   if (!horaValida(b.hora)) return { erro: "Escolha a hora (ex.: 19:00)." };
   const onde = texto(b.onde, LIMITE_NOME);
   if (!onde) return { erro: "Diga onde é a ceia geral." };
@@ -376,7 +379,7 @@ function textoDoSite(ctx, hoje) {
     if (este.ceiaGeral && este.ceiaGeral.sabado >= hoje) {
       const onde = String(este.ceiaGeral.onde || "").replace(/^\S/, (l) => l.toLowerCase());
       const quem = ctx.ehSede ? "culto na Sede" : ctx.nome ? `culto em ${ctx.nome}` : "culto local";
-      linhas.push(`Sábado, ${dataBr(este.ceiaGeral.sabado)}, às ${horaBr(este.ceiaGeral.hora)}: Ceia geral, ${onde} · Domingo, ${dataBr(este.data)}, às ${horaBr(este.hora)}: ${quem} (não há ceia local)`);
+      linhas.push(`${DIAS[diaDaSemana(este.ceiaGeral.sabado)]}, ${dataBr(este.ceiaGeral.sabado)}, às ${horaBr(este.ceiaGeral.hora)}: Ceia geral, ${onde} · Domingo, ${dataBr(este.data)}, às ${horaBr(este.hora)}: ${quem} (não há ceia local)`);
     } else {
       linhas.push(`Domingo, ${dataBr(este.data)}, às ${horaBr(este.hora)}: ${este.nome}${seguinte ? ` · depois, ${dataBr(seguinte.data)}: ${seguinte.nome}` : ""}`);
     }

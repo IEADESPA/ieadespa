@@ -13,7 +13,7 @@
 //    fora e a que não existe, o MESMO 404);
 //  - a rotina das 7h fecha a marcada (a sessão de quem tinha cargo cai também);
 //  - dois fechamentos cruzados ao mesmo tempo (A junta em B e B junta em A): um só passa.
-// `BASE=cenario-413 bash rodar.sh roteiro e2e-412-estrutura-mudancas.js`.
+// `BASE=cenario-414 bash rodar.sh roteiro e2e-412-estrutura-mudancas.js` (desde a 414, a rotina também estende as ceias gerais).
 process.env.AUTH_SECRET = "segredo-das-mudancas-da-estrutura-" + "x".repeat(24);
 process.env.CRON_SECRET = "segredo-da-rotina-do-e2e-412m";
 const crypto = require("crypto");

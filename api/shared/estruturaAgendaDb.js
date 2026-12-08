@@ -9,6 +9,9 @@
 const auth = require("./auth");
 const { sql } = require("./db");
 const A = require("./estruturaAgenda");
+// a regra das ceias gerais (r36-agenda, 08/12): o domingo sem a ceia local e a regra que vale, para a tela da Geral
+const R = require("./estruturaCeiaRegra");
+const regraDb = require("./estruturaCeiaRegraDb");
 const regras = require("./estrutura");
 const { areaNoEscopo } = require("./estruturaDb");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
@@ -78,8 +81,12 @@ async function lerVersoes(pool, hoje, { rascunho = false, ultima = false } = {})
 
 async function lerCeias(pool, desde) {
   const r = await pool.request().input("desde", sql.Date, desde)
-    .query(`SELECT CeiaId, Sabado, CONVERT(varchar(5), Hora, 108) AS Hora, Onde FROM EstruturaCeiasGerais WHERE Ativa = 1 AND Sabado >= @desde ORDER BY Sabado`);
-  return r.recordset.map((c) => ({ ceiaId: c.CeiaId, sabado: iso(c.Sabado), hora: c.Hora, onde: c.Onde, domingo: A.somaDias(iso(c.Sabado), 1) }));
+    .query(`SELECT CeiaId, Sabado, CONVERT(varchar(5), Hora, 108) AS Hora, Onde, RegraId, MovidaEm FROM EstruturaCeiasGerais WHERE Ativa = 1 AND Sabado >= @desde
+      ORDER BY Sabado`);
+  // `sabado`: o dia da ceia geral (o nome da coluna); `domingo`: o último domingo que fica sem a ceia local, ou null (noutra semana, a ceia local continua);
+  // `daRegra`: a regra gerou; `movida`: a Geral mudou à mão (a troca de regra não mexe)
+  return r.recordset.map((c) => ({ ceiaId: c.CeiaId, sabado: iso(c.Sabado), hora: c.Hora, onde: c.Onde, domingo: R.domingoSemCeiaLocal(iso(c.Sabado)),
+    daRegra: c.RegraId !== null && c.RegraId !== undefined, movida: !!c.MovidaEm }));
 }
 
 const mapearMudanca = (p) => ({ pedidoId: p.PedidoId, congregacaoId: p.CongregacaoId, cultoChave: String(p.CultoChave).toLowerCase(), oQue: p.OQue, novaHora: p.NovaHora || null,
@@ -394,11 +401,12 @@ async function contarIgrejas(pool) {
 }
 
 async function agendaPadrao(pool, hoje) {
-  const [versoes, ceias, pend, igrejas] = await Promise.all([
+  const [versoes, ceias, pend, igrejas, regra] = await Promise.all([
     lerVersoes(pool, hoje, { rascunho: true, ultima: true }),
     lerCeias(pool, hoje),
     pool.request().query(`SELECT COUNT(*) AS N FROM EstruturaAgendaPedidos WHERE Estado = N'PENDENTE'`),
-    contarIgrejas(pool)
+    contarIgrejas(pool),
+    regraDb.lerRegra(pool)
   ]);
   const editando = versoes.rascunho || versoes.ultima;
   const mudancas = versoes.rascunho ? A.mudancasDoRascunho(versoes.rascunho, versoes.ultima) : [];
@@ -419,6 +427,7 @@ async function agendaPadrao(pool, hoje) {
     pedidos: num(pend.recordset[0] && pend.recordset[0].N),
     igrejas,
     ceias,
+    regra: regraDb.regraParaTela(regra),
     comoFica
   };
 }
@@ -540,7 +549,7 @@ async function mandar(pool, visao, hoje) {
   });
 }
 
-// as ceias gerais: marcar (ou mudar) e desmarcar; o sábado já marcado não se repete
+// as ceias gerais: marcar (ou mudar) e desmarcar; o dia já marcado não se repete. Mudar uma que a regra gerou marca "movida": a troca de regra não mexe nela
 async function marcarCeia(pool, visao, corpo, hoje) {
   const x = A.validarCeia(corpo, hoje);
   if (x.erro) return recusa(400, x.erro);
@@ -548,6 +557,8 @@ async function marcarCeia(pool, visao, corpo, hoje) {
   if (corpo.ceiaId !== undefined && corpo.ceiaId !== null && !ceiaId) return recusa(400, "Pedido inválido.");
   try {
     return await naTransacao(pool, async (t) => {
+      // a mesma trava da regra das ceias gerais: a troca de regra e a rotina não geram uma data no mês que a Geral está marcando à mão
+      if (!(await regraDb.travarCeias(t))) return recusa(409, regraDb.OCUPADO);
       const rq = () => new sql.Request(t).input("sab", sql.Date, x.sabado).input("hora", sql.VarChar(5), x.hora).input("onde", sql.NVarChar(80), x.onde)
         .input("por", sql.Int, visao.membroId || null);
       let id = ceiaId;
@@ -557,16 +568,16 @@ async function marcarCeia(pool, visao, corpo, hoje) {
           WHERE CeiaId = @id AND Ativa = 1`)).recordset[0];
         if (!antes) return recusa(404, "Ceia geral não encontrada.");
         await rq().input("id", sql.Int, ceiaId).query(`UPDATE EstruturaCeiasGerais SET Sabado = @sab, Hora = CAST(@hora AS TIME(0)), Onde = @onde, AlteradaEm = SYSUTCDATETIME(),
-          AlteradaPor = @por WHERE CeiaId = @id`);
+          AlteradaPor = @por, MovidaEm = CASE WHEN RegraId IS NULL THEN NULL ELSE SYSUTCDATETIME() END WHERE CeiaId = @id`);
       } else {
         id = (await rq().query(`INSERT INTO EstruturaCeiasGerais (Sabado, Hora, Onde, CriadaPor) OUTPUT INSERTED.CeiaId VALUES (@sab, CAST(@hora AS TIME(0)), @onde, @por)`)).recordset[0].CeiaId;
       }
       await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaCeiasGerais", registroId: id, acao: ceiaId ? "UPDATE" : "INSERT", usuarioId: visao.membroId || null,
         dadosAntes: antes ? { sabado: iso(antes.Sabado), hora: antes.Hora, onde: antes.Onde } : null, dadosDepois: x });
-      return { status: ceiaId ? 200 : 201, body: { sucesso: true, ceiaId: id, domingo: A.somaDias(x.sabado, 1) } };
+      return { status: ceiaId ? 200 : 201, body: { sucesso: true, ceiaId: id, domingo: R.domingoSemCeiaLocal(x.sabado) } };
     });
   } catch (e) {
-    if (e && (e.number === 2601 || e.number === 2627)) return recusa(409, "Já há uma ceia geral marcada nesse sábado.");
+    if (e && (e.number === 2601 || e.number === 2627)) return recusa(409, "Já há uma ceia geral marcada nesse dia.");
     throw e;
   }
 }

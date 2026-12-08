@@ -5,6 +5,9 @@
 jest.mock("../db", () => ({ getPool: jest.fn(async () => ({ fake: true })), sql: {} }));
 jest.mock("../estruturaIgrejasDb", () => ({ aplicarPontosEncerrados: jest.fn(async () => ({ encerrados: 2, falhas: 0 })) }));
 jest.mock("../estruturaMudancasDb", () => ({ aplicarMudancas: jest.fn(async () => ({ areas: 1, fechadas: 1, naoAplicadas: 0, desceram: 3, falhas: 0 })) }));
+// r36-agenda (08/12): a regra das ceias gerais estende as datas até o fim do ano que vem
+jest.mock("../estruturaCeiaRegraDb", () => ({ garantirCeias: jest.fn(async () => ({ geradas: 2 })) }));
+const dbCeias = require("../estruturaCeiaRegraDb");
 const db = require("../estruturaIgrejasDb");
 const dbMud = require("../estruturaMudancasDb");
 const handler = require("../../EstruturaRotina/index.js");
@@ -27,14 +30,22 @@ describe("a rotina das 7h da Estrutura", () => {
     expect((await chamar({ "x-cron-secret": "" })).res.status).toBe(401);
     expect(db.aplicarPontosEncerrados).not.toHaveBeenCalled();
     expect(dbMud.aplicarMudancas).not.toHaveBeenCalled();
+    expect(dbCeias.garantirCeias).not.toHaveBeenCalled();
   });
   test("com o segredo: encerra os pontos e aplica as mudanças marcadas até hoje (o dia de Brasília) e diz quantos", async () => {
     const c = await chamar({ "x-cron-secret": SEGREDO });
     expect(c.res.status).toBe(200);
-    expect(c.res.body).toEqual({ sucesso: true, pontos: { encerrados: 2, falhas: 0 }, mudancas: MUD });
+    expect(c.res.body).toEqual({ sucesso: true, pontos: { encerrados: 2, falhas: 0 }, mudancas: MUD, ceias: { geradas: 2, falhas: 0 } });
     const [pool, hoje] = db.aplicarPontosEncerrados.mock.calls[0];
     expect([pool, /^\d{4}-\d{2}-\d{2}$/.test(hoje)]).toEqual([{ fake: true }, true]);
     expect(dbMud.aplicarMudancas.mock.calls[0].slice(0, 2)).toEqual([{ fake: true }, hoje]);
+    expect(dbCeias.garantirCeias.mock.calls[0]).toEqual([{ fake: true }, hoje]);
+  });
+  test("as ceias gerais que falham: 500, sem detalhe; os outros passos rodam do mesmo jeito", async () => {
+    dbCeias.garantirCeias.mockRejectedValueOnce(new Error("Invalid object name 'Segredo'"));
+    const c = await chamar({ "x-cron-secret": SEGREDO });
+    expect([c.res.status, c.res.body.ceias.falhas, c.res.body.mudancas]).toEqual([500, 1, MUD]);
+    expect(JSON.stringify(c.res.body)).not.toMatch(/Segredo|object/);
   });
   test("um ponto ou uma mudança que falhou: 500 (o job fica vermelho e o aviso de falha sai), com o resumo; o outro passo roda do mesmo jeito", async () => {
     db.aplicarPontosEncerrados.mockResolvedValueOnce({ encerrados: 1, falhas: 1 });

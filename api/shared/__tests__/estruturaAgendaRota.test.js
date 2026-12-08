@@ -22,6 +22,9 @@ jest.mock("../estruturaAgendaDb", () => ({
   mudarEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { status: 200, body: { sucesso: true } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Congregação não encontrada." } } })),
   formEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { bairroId: 4, mapsUrl: null, podeMudarLink: false } : null))
 }));
+// a regra das ceias gerais (r36-agenda, 08/12)
+jest.mock("../estruturaCeiaRegraDb", () => ({ salvarRegra: jest.fn(async () => ({ status: 201, body: { sucesso: true, entraram: 4, sairam: 0 } })) }));
+const regraDb = require("../estruturaCeiaRegraDb");
 
 const auth = require("../auth");
 const db = require("../estruturaAgendaDb");
@@ -51,7 +54,7 @@ describe("quem pode", () => {
   });
   test("a agenda padrão, as ceias gerais, os pedidos e a resposta: só a Geral (o local recebe 403 sem ir ao banco)", async () => {
     const soGeral = [["GET", "padrao"], ["GET", "ceias"], ["GET", "pedidos"], ["POST", "cultos"], ["POST", "tirar-culto"], ["POST", "domingos"], ["POST", "mandar"],
-      ["POST", "ceias"], ["POST", "desmarcar-ceia"], ["POST", "responder", "5"]];
+      ["POST", "ceias"], ["POST", "desmarcar-ceia"], ["POST", "regra-ceias"], ["POST", "responder", "5"]];
     for (const [metodo, acao, id] of soGeral) {
       const c = await chamar({ metodo, acao, id, token: tok.local(), corpo: {} });
       expect([acao, c.res.status]).toEqual([acao, 403]);
@@ -162,5 +165,21 @@ describe("método e rota", () => {
     const c = await chamar({ acao: "congregacao", id: "2", token: tok.local() });
     expect(c.res.status).toBe(500);
     expect(JSON.stringify(c.res.body)).not.toMatch(/Login|sa'/);
+  });
+});
+
+describe("a regra das ceias gerais (r36-agenda, 08/12)", () => {
+  test("só a Geral grava a regra; o corpo que não é objeto é 400 sem ir ao banco; a Geral recebe o que a regra fez", async () => {
+    expect((await chamar({ metodo: "POST", acao: "regra-ceias", token: tok.area(), corpo: { porAno: 4 } })).res.status).toBe(403);
+    expect((await chamar({ metodo: "POST", acao: "regra-ceias", token: tok.geral(), corpo: "lixo" })).res.status).toBe(400);
+    expect((await chamar({ metodo: "POST", acao: "regra-ceias", token: tok.geral(), corpo: [1] })).res.status).toBe(400);
+    expect(regraDb.salvarRegra).not.toHaveBeenCalled();
+    const corpo = { porAno: 4, mesInicial: 2, diaSemana: 6, posicao: "ANTES_ULTIMO", hora: "19:00", onde: "Na Sede" };
+    const c = await chamar({ metodo: "POST", acao: "regra-ceias", token: tok.geral(), corpo });
+    expect(c.res.status).toBe(201);
+    expect(c.res.body).toEqual({ sucesso: true, entraram: 4, sairam: 0 });
+    const [, visao, recebido, hoje] = regraDb.salvarRegra.mock.calls[0];
+    expect([visao.membroId, recebido, /^\d{4}-\d{2}-\d{2}$/.test(hoje)]).toEqual([100, corpo, true]);
+    expect((await chamar({ acao: "regra-ceias", token: tok.geral() })).res.status).toBe(405);
   });
 });

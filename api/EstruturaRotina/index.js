@@ -1,7 +1,8 @@
-// EstruturaRotina (FASE 10, módulo 3, Estrutura; desenhos aprovados: r37-endereco e r35-mudar) — a rotina das 7h da Estrutura.
+// EstruturaRotina (FASE 10, módulo 3, Estrutura; desenhos aprovados: r37-endereco, r35-mudar e r36-agenda) — a rotina das 7h da Estrutura.
 //  1. encerra os pontos de culto marcados para parar até hoje ("Encerrar este ponto", com a data "A partir de": shared/estruturaIgrejasDb.aplicarPontosEncerrados);
 //  2. aplica as mudanças de área e os fechamentos marcados até hoje, com a numeração que desce no dia seguinte ao fechamento
-//     (shared/estruturaMudancasDb.aplicarMudancas); as sessões caem quando uma vale.
+//     (shared/estruturaMudancasDb.aplicarMudancas); as sessões caem quando uma vale;
+//  3. estende as datas da regra das ceias gerais até o fim do ano que vem (r36-agenda, 08/12: shared/estruturaCeiaRegraDb.garantirCeias).
 // Cada um por transação; um passo que falha não segura o outro. Chamada pelo job "notificacoes" de .github/workflows/rotinas-diarias.yml, depois do
 // aquecimento do banco.
 //
@@ -12,6 +13,7 @@ const { exigirSegredoRotina } = require("../shared/cronAuth");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
 const { aplicarPontosEncerrados } = require("../shared/estruturaIgrejasDb");
 const { aplicarMudancas } = require("../shared/estruturaMudancasDb");
+const { garantirCeias } = require("../shared/estruturaCeiaRegraDb");
 
 module.exports = async function (context, req) {
   if (!exigirSegredoRotina(req, context)) return;
@@ -31,8 +33,10 @@ module.exports = async function (context, req) {
   };
   const pontos = await passo("pontos de culto", () => aplicarPontosEncerrados(pool, hoje, { log: context.log }), { encerrados: 0 });
   const mudancas = await passo("mudanças", () => aplicarMudancas(pool, hoje, { log: context.log }), { areas: 0, fechadas: 0, naoAplicadas: 0, desceram: 0 });
+  const ceias = await passo("ceias gerais", async () => ({ ...(await garantirCeias(pool, hoje)), falhas: 0 }), { geradas: 0 });
   context.log(`[EstruturaRotina] pontos de culto: ${pontos.encerrados} encerrado(s), ${pontos.falhas} falha(s); mudanças: ${mudancas.areas} de área, `
-    + `${mudancas.fechadas} fechada(s), ${mudancas.naoAplicadas} não aplicada(s), ${mudancas.desceram} número(s) descido(s), ${mudancas.falhas} falha(s).`);
-  const falhou = !!(pontos.falhas || mudancas.falhas);
-  context.res = { status: falhou ? 500 : 200, headers: json, body: { sucesso: !falhou, pontos, mudancas } };
+    + `${mudancas.fechadas} fechada(s), ${mudancas.naoAplicadas} não aplicada(s), ${mudancas.desceram} número(s) descido(s), ${mudancas.falhas} falha(s); `
+    + `ceias gerais: ${ceias.geradas} data(s) nova(s), ${ceias.falhas} falha(s).`);
+  const falhou = !!(pontos.falhas || mudancas.falhas || ceias.falhas);
+  context.res = { status: falhou ? 500 : 200, headers: json, body: { sucesso: !falhou, pontos, mudancas, ceias } };
 };

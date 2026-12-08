@@ -1,6 +1,7 @@
 <!-- AS ÁREAS E OS NÚMEROS (rodada 35, r35AreasGeral, aprovada; só a Geral): as áreas pelo número, com o pastor e quantas congregações; a área
      marcada abre ao lado, com as congregações pelo número de abertura e o dirigente ("Mudar o pastor"); os níveis acima da área (desligados). No alto,
-     "+ Área nova" e "Congregação nova". No celular: os três números, a lista das áreas (tocar abre a ficha da área) e os níveis. -->
+     "+ Área nova" e "Congregação nova". No celular: os três números, "Congregação nova" e "Área nova" logo embaixo, no alto, longe da barra do telefone
+     (rodada 37, r37Areas, aprovada em 08/12), a lista das áreas (tocar abre a ficha da área) e os níveis (da 35). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -62,8 +63,11 @@
   <div class="areas" class:celular>
     {#if celular}
       <Numeros itens={[{ n: d.numeros.areas, rotulo: "áreas" }, { n: d.numeros.congregacoes, rotulo: "congregações" }, { n: d.numeros.proximo, rotulo: "o próximo nº" }]} />
+      <div class="botoes-cel">
+        <span class="nova"><Botao tipo="ouro" icone="mais" largo onclick={() => ir({ tela: "nova" })}>Congregação nova</Botao></span>
+        <Botao tipo="linha" icone="mais" onclick={() => ir({ tela: "areaNova" })}>Área nova</Botao>
+      </div>
       <Cartao titulo="As áreas">
-        {#snippet direita()}<Mais onclick={() => ir({ tela: "areaNova" })}>+ Área</Mais>{/snippet}
         <ul class="lista">
           {#each d.areas as a, i (a.id)}
             <Linha num={num(a.numero)} tom={i === 0 ? "ouro" : "verde"} titulo={a.nome} sub={subArea(a)} alt={40} rotulo={`Abrir a ${a.nome}`}
@@ -75,7 +79,6 @@
         {#if d.areas.length === 0}<p class="texto">Nenhuma área cadastrada.</p>{/if}
       </Cartao>
       {@render niveis(true)}
-      <Botao tipo="ouro" icone="mais" tam="grande" largo onclick={() => ir({ tela: "nova" })}>Congregação nova</Botao>
     {:else}
       <Cabecalho titulo="As áreas e os números"
         sub={`${d.numeros.areas} ${d.numeros.areas === 1 ? "área" : "áreas"} · ${congregacoes(d.numeros.congregacoes)} · o próximo número é o ${d.numeros.proximo} · ${dataBr(d.hoje)}`}>
@@ -130,6 +133,9 @@
 <style>
   .areas { display: flex; flex-direction: column; gap: 14px; }
   .celular { gap: 10px; }
+  .botoes-cel { display: flex; gap: 8px; }
+  .botoes-cel .nova { flex: 1.4; display: flex; }
+  .botoes-cel .nova :global(button) { flex: 1; }
   .dois { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 14px; align-items: start; }
   .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .lista, .grade { list-style: none; margin: 0; padding: 0; }

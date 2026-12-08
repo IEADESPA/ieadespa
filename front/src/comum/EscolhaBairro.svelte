@@ -16,11 +16,13 @@
     nota?: string;
     /** sem `onpedir`, a última linha não aparece */
     onpedir?: (nome: string) => void;
+    /** o texto da última linha (r37: "Não achei o bairro: pedir à Geral") */
+    textoPedir?: string;
     celular?: boolean;
     maximo?: number;
     id?: string;
   }
-  let { bairros, valor, onescolher, busca, onbuscar, rotulo = "Bairro", nota = "escolha na lista de Parauapebas", onpedir, celular = false, maximo = 5, id }: Props = $props();
+  let { bairros, valor, onescolher, busca, onbuscar, rotulo = "Bairro", nota = "escolha na lista de Parauapebas", onpedir, textoPedir = "O bairro não está na lista: pedir à Geral", celular = false, maximo = 5, id }: Props = $props();
   const reserva = `b-${Math.random().toString(36).slice(2, 9)}`;
   const uid = $derived(id ?? reserva);
 
@@ -54,7 +56,7 @@
     </ul>
     {#if onpedir}
       <button type="button" class="pedir" disabled={busca.trim().length < 2} onclick={() => onpedir?.(busca.trim())}>
-        <Icone nome="mais" tam={14} traco={2.4} />O bairro não está na lista: pedir à Geral
+        <Icone nome="mais" tam={14} traco={2.4} />{textoPedir}
       </button>
     {/if}
   </div>

@@ -1,105 +1,245 @@
-<!-- A ABA "ENDEREÇO E SITE" DA FICHA (F2). A ficha aprovada (r32-ficha) tem o cartão "Endereço e contato" com o "Editar ›", mas o formulário não tem
-     desenho: PARA CONFERIR com ele (decidido pelo simples, no jeito dos formulários aprovados da agenda): à esquerda, o endereço e o contato (a rua e o
-     número, o bairro, o CEP, a cidade, o estado e o telefone da secretaria) com "Guardar"; à direita, como o site mostra a congregação (o endereço e os
-     cultos, da mesma fonte) e o "Ver no site". Quem confere os dados (a secretaria, a área e a Geral) também corrige. O site muda sozinho. -->
+<!-- A ABA "ENDEREÇO E SITE" DA FICHA (rodada 37, r37Endereco, aprovada em 08/12/2026). À esquerda, "Endereço e contato": o endereço (a rua e o
+     número), o bairro da LISTA de Parauapebas (a mesma da ficha do membro; "Não achei o bairro: pedir à Geral"), o CEP (o geral da cidade não diz a
+     rua), o telefone da secretaria, a cidade e o estado (vêm do bairro da lista: só para ler), "O lugar no mapa" e "Guardar". À direita, como o site
+     mostra, a nota, quem muda (a congregação: a nota; a área, na congregação sem dirigente: o aviso) e, para a Geral, "Quem mudou o endereço".
+     A observação dele (08/12): NÃO há alfinete da igreja. O lugar é o LINK do Google Maps, e só a Secretaria Geral põe ou muda; a congregação e a área
+     só veem e abrem. O lugar (para o site achar a congregação mais perto) sai do link, no servidor, quando a Geral guarda. -->
 <script lang="ts">
   import Cartao from "../../comum/Cartao.svelte";
   import Botao from "../../comum/Botao.svelte";
   import Icone from "../../comum/Icone.svelte";
+  import Aviso from "../../comum/Aviso.svelte";
+  import Estado from "../../comum/Estado.svelte";
+  import EscolhaBairro from "../../comum/EscolhaBairro.svelte";
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import SiteVista from "../partes/SiteVista.svelte";
+  import Etiq from "../partes/Etiq.svelte";
+  import Fatos from "../partes/Fatos.svelte";
+  import Mais from "../partes/Mais.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
+  import { inicio } from "../estado.svelte";
+  import { DIAS_MIN, horaBr, dataBr } from "../agenda";
+  import type { BairroParaEscolher } from "../mapa";
   import type { FichaCongregacao } from "../tipos";
 
+  interface FormEndereco {
+    readonly endereco: string | null; readonly bairroId: number | null; readonly bairro: string | null; readonly cidade: string | null; readonly estado: string | null;
+    readonly cep: string | null; readonly telefone: string | null; readonly mapsUrl: string | null; readonly temLugar: boolean; readonly podeMudarLink: boolean;
+    readonly quemMudou?: readonly { readonly quando: string; readonly quem: string; readonly oQue: string }[];
+  }
   interface Props { ficha: FichaCongregacao; celular: boolean; onguardado: () => void }
   let { ficha, celular, onguardado }: Props = $props();
 
   const c = $derived(ficha.congregacao);
+  const nivel = $derived(inicio.dados?.nivel ?? "local");
+  const CIDADE = "Parauapebas", UF = "PA";
+
+  let form = $state<FormEndereco | null>(null);
+  let bairros = $state<readonly BairroParaEscolher[]>([]);
+  let erro = $state("");
+  let tentativa = $state(0);
   let endereco = $state("");
-  let bairro = $state("");
+  let bairroId = $state<number | null>(null);
+  let busca = $state("");
+  let lista = $state(false);
   let cep = $state("");
-  let cidade = $state("");
-  let estado = $state("");
   let telefone = $state("");
-  // a congregação aberta enche o formulário (e de novo quando a ficha recarrega depois de guardar)
+  let link = $state("");
+  let mudandoLink = $state(false);
   $effect(() => {
-    endereco = c.endereco ?? ""; bairro = c.bairro ?? ""; cep = c.cep ?? ""; cidade = c.cidade ?? ""; estado = c.estado ?? ""; telefone = c.telefone ?? "";
+    const id = c.id;
+    void tentativa;
+    const ctl = new AbortController();
+    form = null; erro = "";
+    void (async () => {
+      const [f, b] = await Promise.all([
+        pedir<FormEndereco>(`/estrutura-agenda/endereco/${id}`, { sinal: ctl.signal }),
+        pedir<{ bairros: readonly BairroParaEscolher[] }>("/estrutura-mapa/escolher", { sinal: ctl.signal })
+      ]);
+      if (ctl.signal.aborted) return;
+      if (!f.ok) { erro = f.mensagem; avisarFalha(f); return; }
+      form = f.dados;
+      bairros = b.ok ? b.dados.bairros : [];
+      endereco = f.dados.endereco ?? ""; bairroId = f.dados.bairroId; busca = ""; lista = false; cep = f.dados.cep ?? ""; telefone = f.dados.telefone ?? "";
+      link = f.dados.mapsUrl ?? ""; mudandoLink = false; erroCep = "";
+    })();
+    return () => ctl.abort();
   });
-  const mudou = $derived(endereco !== (c.endereco ?? "") || bairro !== (c.bairro ?? "") || cep !== (c.cep ?? "") || cidade !== (c.cidade ?? "")
-    || estado !== (c.estado ?? "") || telefone !== (c.telefone ?? ""));
+
+  const escolhido = $derived(bairros.find((b) => b.bairroId === bairroId) ?? null);
+  const nomeDoBairro = $derived(escolhido?.nome ?? (bairroId === null ? "" : form?.bairro ?? ""));
+  const mudou = $derived(!!form && (endereco.trim() !== (form.endereco ?? "") || bairroId !== form.bairroId || cep.trim() !== (form.cep ?? "")
+    || telefone.trim() !== (form.telefone ?? "") || (mudandoLink && link.trim() !== (form.mapsUrl ?? ""))));
+  const editando = $derived(mudou || lista);
+  // a área e a Geral cuidam da ficha da congregação sem dirigente (r37: o aviso da área)
+  const semDirigente = $derived(ficha.diretoria.linhas.some((l) => l.rotulo === "Dirigente" && l.vago));
+
+  function escolher(b: { readonly bairroId: number }) { bairroId = b.bairroId; busca = ""; lista = false; }
+  // o bairro que não está na lista: o pedido vai à Geral agora (o bairro é obrigatório; quando ela puser na lista, escolhe-se aqui)
+  async function pedirAGeral(nome: string) {
+    const r = await pedir<{ jaPedido: boolean }>(`/estrutura-mapa/pedir-bairro/${c.id}`, { metodo: "POST", corpo: { nome } });
+    if (!r.ok) { avisarFalha(r); return; }
+    ponte().avisar(r.dados.jaPedido ? `“${nome}” já foi pedido à Geral. Quando ela puser na lista, escolha aqui.` : `“${nome}” foi pedido à Geral. Quando ela puser na lista, escolha aqui.`, "sucesso");
+  }
+
+  let erroCep = $state("");
+  const conferirCep = () => {
+    const d = cep.replace(/\D/g, "");
+    erroCep = cep.trim() && (d.length !== 8 || !/^\d{5}-?\d{3}$/.test(cep.trim())) ? "O CEP tem 8 números" : "";
+  };
 
   let gravando = $state(false);
   let falha = $state("");
   async function guardar() {
-    if (gravando) return;
+    if (gravando || !form) return;
+    conferirCep();
     if (!endereco.trim()) { falha = "Escreva o endereço: a rua e o número."; return; }
+    if (bairroId === null) { falha = "Escolha o bairro da lista."; lista = true; return; }
+    if (erroCep) { falha = ""; return; }
+    if (mudandoLink && !link.trim()) { falha = "Cole o link do Google Maps da igreja."; return; }
     falha = "";
     gravando = true;
-    const r = await pedir(`/estrutura-agenda/endereco/${c.id}`, { metodo: "POST", corpo: { endereco, bairro, cep, cidade, estado, telefone } });
+    // o link só vai quando a Geral o muda (de outro nível, a rota recusa o pedido inteiro)
+    const corpo = { endereco: endereco.trim(), bairroId, cep: cep.trim(), telefone: telefone.trim(), ...(form.podeMudarLink && mudandoLink ? { mapsUrl: link.trim() } : {}) };
+    const r = await pedir(`/estrutura-agenda/endereco/${c.id}`, { metodo: "POST", corpo });
     gravando = false;
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
     ponte().avisar(`Guardado. O site de ${c.nome} muda sozinho.`, "sucesso");
+    tentativa += 1;
     onguardado();
   }
 
-  const linhaEndereco = $derived([[c.endereco, c.bairro ? `bairro ${c.bairro}` : null].filter(Boolean).join(" · "),
-    [[c.cidade, c.estado].filter(Boolean).join(" - "), c.cep].filter(Boolean).join(" · ")].filter(Boolean).join("\n"));
-  const textoDoSite = $derived([linhaEndereco, c.horariosTexto].filter(Boolean).join("\n"));
+  // como o site mostra (o que está no formulário): o nome, o endereço, a cidade, o CEP e o telefone; no computador, também os cultos e os pontos de culto
+  // (o ponto sem o endereço da casa)
+  const pontosDoSite = $derived(ficha.pontos.map((p) => [p.bairro ?? p.nome, p.diaSemana === null ? "" : DIAS_MIN[p.diaSemana], p.hora ? `às ${horaBr(p.hora)}` : ""]
+    .filter(Boolean).join(", ")).join(" · "));
+  const textoDoSite = $derived([
+    `Congregação ${c.nome}`,
+    [endereco.trim(), nomeDoBairro ? `bairro ${nomeDoBairro}` : ""].filter(Boolean).join(" · "),
+    [`${CIDADE} - ${UF}`, cep.trim(), telefone.trim()].filter(Boolean).join(" · "),
+    ...(celular ? [] : [c.horariosTexto ?? "", pontosDoSite ? `Pontos de culto: ${pontosDoSite}` : ""])
+  ].filter(Boolean).join("\n"));
+  const quemMuda = $derived(`Mudam o endereço: o dirigente e a secretaria de ${c.nome}, ${c.area ? `o pastor da ${c.area.nome}` : "o pastor da área"} e a Secretaria Geral.`);
 </script>
 
-<div class="end" class:celular>
-  <Cartao titulo="Endereço e contato">
-    <form class="form" onsubmit={(e) => { e.preventDefault(); void guardar(); }}>
-      <CampoCaixa rotulo="Endereço" nota="a rua e o número" para="en-rua" icone="casa">
-        <input id="en-rua" type="text" maxlength="300" autocomplete="street-address" value={endereco} oninput={(e) => (endereco = e.currentTarget.value)} />
-      </CampoCaixa>
-      <div class="dois">
-        <CampoCaixa rotulo="Bairro" para="en-bairro">
-          <input id="en-bairro" type="text" maxlength="150" value={bairro} oninput={(e) => (bairro = e.currentTarget.value)} />
-        </CampoCaixa>
-        <CampoCaixa rotulo="CEP" para="en-cep">
-          <input id="en-cep" type="text" inputmode="numeric" maxlength="10" autocomplete="postal-code" value={cep} oninput={(e) => (cep = e.currentTarget.value)} />
-        </CampoCaixa>
-      </div>
-      <div class="dois uf">
-        <CampoCaixa rotulo="Cidade" para="en-cidade">
-          <input id="en-cidade" type="text" maxlength="150" value={cidade} oninput={(e) => (cidade = e.currentTarget.value)} />
-        </CampoCaixa>
-        <CampoCaixa rotulo="Estado" para="en-uf">
-          <input id="en-uf" type="text" maxlength="2" autocapitalize="characters" value={estado} oninput={(e) => (estado = e.currentTarget.value.toUpperCase())} />
-        </CampoCaixa>
-      </div>
-      <CampoCaixa rotulo="Telefone" nota="da secretaria" para="en-tel" icone="celular">
-        <input id="en-tel" type="tel" inputmode="tel" maxlength="20" value={telefone} oninput={(e) => (telefone = e.currentTarget.value)} />
-      </CampoCaixa>
-      {#if falha}<p class="falha" role="alert">{falha}</p>{/if}
-      <Botao tipo="ouro" icone="check" largo tam={celular ? "grande" : "normal"} ocupado={gravando} desligado={!mudou} onclick={() => void guardar()}>Guardar</Botao>
-    </form>
-  </Cartao>
-  <div class="col">
-    {#if c.site}
-      <SiteVista endereco={c.site} texto={textoDoSite || "Sem endereço e sem cultos ainda."} />
-      <a class="botao-linha" href={"https://" + c.site} target="_blank" rel="noopener noreferrer"><Icone nome="globo" tam={17} traco={2} />Ver no site</a>
-    {:else}
-      <p class="vazio">Esta congregação ainda não tem página no site.</p>
+{#snippet bairroCampo()}
+  {#if lista}
+    <EscolhaBairro {bairros} valor={bairroId} {busca} {celular} rotulo="Bairro*" nota="da lista de Parauapebas" id="en-bairro" maximo={celular ? 3 : 4}
+      onbuscar={(t) => (busca = t)} onescolher={escolher} onpedir={nivel === "geral" ? undefined : (n) => void pedirAGeral(n)} textoPedir="Não achei o bairro: pedir à Geral" />
+  {:else}
+    <CampoCaixa rotulo="Bairro" obrig nota="da lista" icone="casas">
+      <button type="button" class="abre" aria-haspopup="listbox" aria-expanded="false" onclick={() => (lista = true)}>
+        <span class:vazio={!nomeDoBairro}>{nomeDoBairro || "Escolha na lista"}</span><Icone nome="setaBaixo" tam={14} traco={2} />
+      </button>
+    </CampoCaixa>
+  {/if}
+{/snippet}
+
+{#snippet cepCampo()}
+  <CampoCaixa rotulo="CEP" para="en-cep" erro={erroCep || undefined} dica={celular ? undefined : "o CEP geral da cidade: o site mostra a rua escrita"}>
+    <input id="en-cep" type="text" inputmode="numeric" maxlength="9" autocomplete="postal-code" value={cep} oninput={(e) => { cep = e.currentTarget.value; if (erroCep) conferirCep(); }}
+      onblur={conferirCep} aria-invalid={!!erroCep} />
+  </CampoCaixa>
+{/snippet}
+
+{#snippet telefoneCampo()}
+  <CampoCaixa rotulo="Telefone" para="en-tel" icone="celular" nota={celular ? undefined : "da secretaria"}>
+    <input id="en-tel" type="tel" inputmode="tel" maxlength="20" value={telefone} oninput={(e) => (telefone = e.currentTarget.value)} />
+  </CampoCaixa>
+{/snippet}
+
+{#snippet lugarNoMapa(f: FormEndereco)}
+  <div class="mapa">
+    <span class="ic-mapa"><Icone nome="mapa" tam={17} traco={2} /></span>
+    <span class="mapa-txt"><strong>O lugar no mapa</strong>{#if !celular}{f.mapsUrl ? (f.podeMudarLink ? " · o link do Google Maps" : " · o link do Google Maps, posto pela Secretaria Geral") : f.podeMudarLink ? " · ainda sem o link do Google Maps" : " · a Secretaria Geral ainda não pôs o link"}{/if}</span>
+    {#if f.podeMudarLink}
+      {#if !mudandoLink}<Mais onclick={() => (mudandoLink = true)} rotulo="Mudar o link do Google Maps da igreja">{f.mapsUrl ? "Mudar o link ›" : "Pôr o link ›"}</Mais>{/if}
+    {:else if f.mapsUrl}
+      <a class="abrir" href={f.mapsUrl} target="_blank" rel="noopener noreferrer">Abrir no mapa ›</a>
     {/if}
-    <p class="nota">O site mostra o endereço e os cultos daqui e muda sozinho quando você guarda. Os cultos se mudam em “Cultos e pontos de culto”.</p>
   </div>
-</div>
+  {#if f.podeMudarLink && mudandoLink}
+    <CampoCaixa rotulo="Link do Google Maps" para="en-link" icone="mapa" obrig dica="Abra a igreja no Google Maps e cole o endereço da barra do navegador (o que tem @ e os números).">
+      <input id="en-link" type="url" inputmode="url" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://www.google.com/maps/…" value={link} oninput={(e) => (link = e.currentTarget.value)} />
+    </CampoCaixa>
+  {/if}
+{/snippet}
+
+{#if erro}
+  <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
+{:else if !form}
+  <Estado tipo="carregando" linhas={5} />
+{:else}
+  {@const f = form}
+  <div class="end" class:celular>
+    <Cartao titulo="Endereço e contato">
+      {#snippet direita()}{#if editando}<Etiq tom="ouro">editando</Etiq>{/if}{/snippet}
+      <form class="form" onsubmit={(e) => { e.preventDefault(); void guardar(); }}>
+        <CampoCaixa rotulo="Endereço" obrig para="en-rua" nota="a rua e o número" icone="casa">
+          <input id="en-rua" type="text" maxlength="300" autocomplete="street-address" value={endereco} oninput={(e) => (endereco = e.currentTarget.value)} />
+        </CampoCaixa>
+        {#if celular}
+          {@render bairroCampo()}
+          <div class="par">{@render cepCampo()}{@render telefoneCampo()}</div>
+        {:else}
+          <div class="bairro-cep">{@render bairroCampo()}{@render cepCampo()}</div>
+          <div class="tel-uf">
+            {@render telefoneCampo()}
+            <CampoCaixa rotulo="Cidade" para="en-cidade"><input id="en-cidade" type="text" readonly value={CIDADE} title="A cidade vem do bairro da lista" /></CampoCaixa>
+            <CampoCaixa rotulo="Estado" para="en-uf"><input id="en-uf" type="text" readonly value={UF} title="O estado vem do bairro da lista" /></CampoCaixa>
+          </div>
+        {/if}
+        {@render lugarNoMapa(f)}
+        {#if falha}<p class="falha" role="alert">{falha}</p>{/if}
+        <Botao tipo="ouro" icone="check" largo tam={celular ? "grande" : "normal"} ocupado={gravando} desligado={!mudou} onclick={() => void guardar()}>Guardar</Botao>
+      </form>
+    </Cartao>
+    {#if !(celular && lista)}
+      <div class="col">
+        <SiteVista endereco={c.site ?? ""} texto={textoDoSite} />
+        {#if !celular}
+          <p class="nota">O site mostra o endereço, o telefone e os cultos daqui, e muda sozinho quando você guarda. Os cultos se mudam em “Cultos e pontos de culto”.</p>
+          {#if nivel === "area" && semDirigente}
+            <Aviso tom="alerta"><strong>{c.nome} está sem dirigente:</strong> enquanto isso, a área cuida da ficha, com o endereço.</Aviso>
+          {:else if nivel !== "geral"}
+            <p class="nota">{quemMuda}</p>
+          {/if}
+          {#if f.quemMudou}
+            <Cartao titulo="Quem mudou o endereço">
+              {#if f.quemMudou.length}
+                <Fatos linhas={f.quemMudou.map((x) => [dataBr(x.quando), `${x.quem}: ${x.oQue}`] as const)} />
+              {:else}<p class="nota">Ninguém mudou o endereço pelo sistema ainda.</p>{/if}
+            </Cartao>
+          {/if}
+        {/if}
+      </div>
+    {/if}
+  </div>
+{/if}
 
 <style>
   .end { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .celular { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .form { display: flex; flex-direction: column; gap: 12px; }
-  .dois { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr); gap: 10px; }
-  .dois.uf { grid-template-columns: minmax(0, 1fr) 90px; }
+  .form { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+  .bairro-cep { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+  .tel-uf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 70px; gap: 10px; }
+  .par { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .abre { font: inherit; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0; border: 0; background: transparent; cursor: pointer;
+    font-size: 13.5px; color: var(--sv-texto); text-align: left; }
+  .abre span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .abre .vazio { color: var(--sv-suave); }
+  .abre :global(svg) { color: var(--sv-suave); }
+  .abre:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; border-radius: 6px; }
+  .mapa { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--sv-fundo); border: 1px solid var(--sv-borda); }
+  .ic-mapa { display: flex; color: #15803D; }
+  .mapa-txt { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--sv-texto); }
+  .mapa-txt strong { color: var(--sv-titulo); }
+  .abrir { flex: none; font-size: 13px; font-weight: 700; color: var(--sv-link); text-decoration: none; white-space: nowrap; }
+  .abrir:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; border-radius: 4px; }
   .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .falha { margin: 0; font-size: 13px; font-weight: 600; color: var(--sv-atr); }
-  .vazio { margin: 0; font-size: 13px; color: var(--sv-suave); }
   .nota { margin: 0; font-size: 12px; line-height: 1.4; color: var(--sv-suave); }
-  .botao-linha { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--sv-campo-borda);
-    background: var(--sv-sup); color: var(--sv-titulo); font-size: 14px; font-weight: 600; text-decoration: none; }
-  .botao-linha:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
+  input[readonly] { color: var(--sv-suave); cursor: default; }
   @media (max-width: 1000px) { .end { grid-template-columns: minmax(0, 1fr); } }
 </style>

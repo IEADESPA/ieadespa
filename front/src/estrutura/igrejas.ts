@@ -56,6 +56,12 @@ export interface PontoDaCongregacao {
   readonly hora: string | null;
   readonly endereco: string | null;
   readonly responsavel: { readonly membroId: number; readonly nome: string } | null;
+  /** r37Ponto: o ano em que foi ligado à congregação ("ligado a Vila Nova desde 2019") */
+  readonly desdeAno?: number | null;
+  /** r37Ponto: "Antes: na casa da irmã Lúcia. Mudou de casa em janeiro." (só a última casa; a liderança vê) */
+  readonly antes?: string | null;
+  /** r37Ponto: o dia marcado para parar (o primeiro dia sem o ponto), aaaa-mm-dd */
+  readonly encerraEm?: string | null;
 }
 export interface FormPonto {
   readonly hoje: string;

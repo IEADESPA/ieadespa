@@ -23,8 +23,8 @@
   let { congregacaoId, aba, celular, onnome }: Props = $props();
 
   const geral = $derived(inicio.dados?.nivel === "geral");
-  // a Geral (e quem alcança mais de uma) escolhe a congregação; o pastor de área chega pela ficha da área
-  const outras = $derived(inicio.dados && inicio.dados.nivel !== "area" ? inicio.dados.congregacoes : []);
+  // r37FichaCab: a área e a Geral escolhem a congregação no "Vendo: X ▾" (a área, as dela); a congregação não tem a escolha
+  const outras = $derived(inicio.dados && inicio.dados.nivel !== "local" ? inicio.dados.congregacoes : []);
   const alvo = $derived(congregacaoId ?? inicio.dados?.congregacoes[0]?.id ?? null);
 
   let ficha = $state<FichaCongregacao | null>(null);
@@ -105,14 +105,16 @@
       <Cabecalho {titulo} sub={linhaSub}>
         {#snippet acoes()}
           {#if outras.length > 1}
-            <!-- PARA CONFERIR (fora do desenho): até a lista de "Áreas e números" (F10), a Geral troca de congregação por aqui -->
-            <label class="trocar"><span>Congregação</span>
-              <select value={alvo} onchange={(e) => ir({ tela: "ficha", congregacaoId: Number(e.currentTarget.value), aba }, true)}>
+            <!-- r37FichaCab: "Vendo: Vila Nova ▾" (o ícone da igreja; a lista mostra o número de abertura) -->
+            <label class="vendo">
+              <Icone nome="igreja" tam={16} traco={2} /><span class="suave">Vendo:</span><strong>{c.nome}</strong><Icone nome="setaBaixo" tam={14} traco={2} />
+              <select aria-label="Ver outra congregação" value={alvo} onchange={(e) => ir({ tela: "ficha", congregacaoId: Number(e.currentTarget.value), aba }, true)}>
                 {#each outras as o (o.id)}<option value={o.id}>{o.numero ? `${o.numero} · ` : ""}{o.nome}</option>{/each}
               </select>
             </label>
           {/if}
-          {#if c.site && !geral}<a class="botao-linha" href={"https://" + c.site} target="_blank" rel="noopener noreferrer"><Icone nome="globo" tam={17} traco={2} />Ver no site</a>{/if}
+          <!-- "Ver no site": a congregação e a área sempre; a Geral, na aba do endereço (r37; nas outras, as ações dela, da r32) -->
+          {#if c.site && (!geral || aba === "endereco")}<a class="botao-linha" href={"https://" + c.site} target="_blank" rel="noopener noreferrer"><Icone nome="globo" tam={17} traco={2} />Ver no site</a>{/if}
         {/snippet}
       </Cabecalho>
       <nav class="abas" aria-label="Partes da ficha">
@@ -209,10 +211,14 @@
   .botao-linha { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup);
     color: var(--sv-titulo); font-size: 14px; font-weight: 600; text-decoration: none; }
   .botao-linha:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
-  .trocar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sv-suave); }
-  .trocar select { font: inherit; font-size: 14px; height: 40px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo);
-    padding: 0 10px; max-width: 260px; }
-  .trocar select:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
+  .vendo { position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda);
+    font-size: 13.5px; color: var(--sv-titulo); white-space: nowrap; background: var(--sv-sup); cursor: pointer; }
+  .vendo :global(svg) { color: var(--sv-icone, var(--sv-suave)); }
+  .vendo .suave { color: var(--sv-suave); }
+  .vendo strong { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  /* o select de verdade por cima, transparente: o teclado, o leitor de tela e a lista do sistema continuam */
+  .vendo select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+  .vendo:focus-within { outline: 3px solid #FFB800; outline-offset: 2px; }
   .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--sv-borda); overflow-x: auto; scrollbar-width: none; }
   .abas button { font: inherit; font-size: 14px; font-weight: 500; color: var(--sv-suave); background: transparent; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px 9px;
     cursor: pointer; white-space: nowrap; }

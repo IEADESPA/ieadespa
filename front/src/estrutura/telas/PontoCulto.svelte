@@ -1,7 +1,9 @@
 <!-- O PONTO DE CULTO NOVO (rodada 35, r35Ponto, aprovada; a congregação cadastra): o bairro da lista, o dia e a hora, o responsável e o endereço da
      casa (só a liderança vê); ao lado, os pontos da congregação, "como aparece no site" (sem o endereço da casa) e "Cadastrar o ponto". Com `pontoId`,
-     a mesma tela muda um ponto que já existe (PARA CONFERIR: o desenho mostra o lápis na lista dos cultos, não a tela de mudar; aqui é o mesmo
-     formulário com "Guardar o ponto"). -->
+     MUDAR UM PONTO QUE JÁ EXISTE (rodada 37, r37Ponto, aprovada em 08/12): "Mudar o ponto de culto de {bairro}", "ligado a {congregação} desde {ano}",
+     o formulário com a etiqueta "mudando", a casa de antes ("Antes: …"), "Guardar o ponto"; ao lado, como aparece no site, "O ponto parou de
+     acontecer?" (a data "A partir de" e "Encerrar este ponto": tira do site e da agenda; os membros continuam na congregação) e quem muda. No celular,
+     "Encerrar este ponto ›" abre o cartão do encerramento embaixo. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -12,6 +14,7 @@
   import Etiq from "../partes/Etiq.svelte";
   import SiteVista from "../partes/SiteVista.svelte";
   import BuscaPessoa from "../partes/BuscaPessoa.svelte";
+  import Mais from "../partes/Mais.svelte";
   import { pedir, avisarFalha, qs } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { voltar } from "../estado.svelte";
@@ -55,6 +58,7 @@
   });
   const editando = $derived(pontoId !== null);
   const achou = $derived(!editando || !!form?.pontos.some((p) => p.id === pontoId));
+  const atualDoForm = $derived(editando ? form?.pontos.find((p) => p.id === pontoId) ?? null : null);
   const bairro = $derived(bairros.find((b) => b.bairroId === bairroId) ?? null);
 
   // a busca do responsável: os membros da congregação, em comunhão
@@ -64,7 +68,8 @@
   }
 
   const pronto = $derived(bairroId !== null && dia !== null && /^\d{2}:\d{2}$/.test(hora) && responsavel !== null);
-  const siteTexto = $derived(`Ponto de culto no ${bairro?.nome ?? "bairro"}${dia !== null && hora ? ` · ${DIAS_MIN[dia]}, às ${horaBr(hora)}` : ""}\nSem o endereço da casa.`);
+  // o site (r35Ponto: "no Jardim Canadá"; r37Ponto, ao mudar: "em Altamira")
+  const siteTexto = $derived(`Ponto de culto ${editando ? "em" : "no"} ${bairro?.nome ?? "bairro"}${dia !== null && hora ? ` · ${DIAS_MIN[dia]}, às ${horaBr(hora)}` : ""}\nSem o endereço da casa.`);
   const outros = $derived(form ? form.pontos.filter((p) => p.id !== pontoId) : []);
   const etiqueta = $derived(editando ? `${form?.pontos.length ?? 0}` : `${outros.length} + o novo`);
   const quando = (p: FormPonto["pontos"][number]) => (p.dia !== null && p.hora ? `${DIAS[p.dia]}, ${horaBr(p.hora)}` : "sem dia marcado");
@@ -82,6 +87,26 @@
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
     ponte().avisar(editando ? `Guardado. O site já mostra o ponto de culto no ${bairro?.nome ?? "bairro"}.` : `Cadastrado. O site já mostra o ponto de culto no ${bairro?.nome ?? "bairro"}, sem o endereço da casa.`, "sucesso");
     voltar();
+  }
+
+  // "Encerrar este ponto" (r37Ponto): a data "A partir de" é o primeiro dia sem o ponto; hoje, na hora; depois, marcado (a rotina das 7h encerra no dia)
+  let desde = $state("");
+  let encerrando = $state(false);
+  let falhaEnc = $state("");
+  let abrirEnc = $state(false);
+  async function encerrar(data: string | null) {
+    if (encerrando || !form || !atualDoForm) return;
+    if (data !== null && !/^\d{4}-\d{2}-\d{2}$/.test(data)) { falhaEnc = "Escolha a data em que o ponto para."; return; }
+    falhaEnc = "";
+    encerrando = true;
+    const r = await pedir<{ encerrado: boolean; encerraEm: string | null }>(`/estrutura-igrejas/ponto-encerrar/${congregacaoId}`, { metodo: "POST", corpo: { pontoId, desde: data } });
+    encerrando = false;
+    if (!r.ok) { falhaEnc = r.mensagem; avisarFalha(r); return; }
+    const nome = atualDoForm.bairro ?? atualDoForm.nome;
+    if (r.dados.encerrado) { ponte().avisar(`Encerrado. O ponto de culto de ${nome} saiu do site e da agenda.`, "sucesso"); voltar(); return; }
+    ponte().avisar(r.dados.encerraEm ? `Marcado: o ponto de culto de ${nome} para em ${dataBr(r.dados.encerraEm)}.` : `Desmarcado: o ponto de culto de ${nome} continua.`, "sucesso");
+    desde = "";
+    tentativa += 1;
   }
 </script>
 
@@ -108,6 +133,31 @@
   </CampoCaixa>
 {/snippet}
 
+{#snippet antes()}
+  {#if atualDoForm?.antes}<p class="nota">{atualDoForm.antes}</p>{/if}
+{/snippet}
+
+{#snippet encerramento(f: FormPonto)}
+  <Cartao titulo="O ponto parou de acontecer?">
+    <div class="pilha">
+      <p class="texto">Encerrar tira o ponto do site e da agenda. Os membros que vão a ele continuam em {f.congregacao.nome}. Se ele virou congregação, quem cadastra é a Geral.</p>
+      {#if atualDoForm?.encerraEm}
+        <!-- PARA CONFERIR (fora do desenho): o ponto já marcado para parar -->
+        <p class="marcado">Marcado: o ponto para em {dataBr(atualDoForm.encerraEm)} (sai do site e da agenda nesse dia).</p>
+        <Botao tipo="linha" ocupado={encerrando} onclick={() => void encerrar(null)}>Desmarcar</Botao>
+      {:else}
+        <div class="enc">
+          <CampoCaixa rotulo="A partir de" para="ponto-desde" icone="calendario">
+            <input id="ponto-desde" type="date" min={f.hoje} value={desde} oninput={(e) => (desde = e.currentTarget.value)} />
+          </CampoCaixa>
+          <Botao tipo="perigo" ocupado={encerrando} onclick={() => void encerrar(desde)}>Encerrar este ponto</Botao>
+        </div>
+      {/if}
+      {#if falhaEnc}<p class="falha" role="alert">{falhaEnc}</p>{/if}
+    </div>
+  </Cartao>
+{/snippet}
+
 {#snippet botao()}
   {#if falha}<p class="falha" role="alert">{falha}</p>{/if}
   <Botao tipo="ouro" icone="check" tam={celular ? "grande" : "normal"} largo ocupado={enviando} desligado={!pronto} onclick={() => void cadastrar()}>{editando ? "Guardar o ponto" : "Cadastrar o ponto"}</Botao>
@@ -124,10 +174,31 @@
   <div class="ponto" class:celular>
     {#if celular}
       {@render campos()}
+      {#if editando}{@render antes()}{/if}
       <SiteVista texto={siteTexto} corte=" · " />
       {@render botao()}
+      {#if editando}
+        {#if abrirEnc || atualDoForm?.encerraEm}{@render encerramento(f)}
+        {:else}<div class="link-enc"><Mais onclick={() => (abrirEnc = true)}>Encerrar este ponto ›</Mais></div>{/if}
+      {/if}
+    {:else if editando}
+      <Cabecalho titulo={`Mudar o ponto de culto de ${atualDoForm?.bairro ?? atualDoForm?.nome ?? ""}`}
+        sub={`ligado a ${f.congregacao.nome}${atualDoForm?.desdeAno ? ` desde ${atualDoForm.desdeAno}` : ""} · ${dataBr(f.hoje)}`}>
+        {#snippet acoes()}<Botao tipo="linha" icone="voltar" onclick={() => voltar()}>Cancelar</Botao>{/snippet}
+      </Cabecalho>
+      <div class="dois">
+        <Cartao titulo="O ponto de culto">
+          {#snippet direita()}<Etiq tom="ouro">mudando</Etiq>{/snippet}
+          <div class="pilha">{@render campos()}{@render antes()}{@render botao()}</div>
+        </Cartao>
+        <div class="col">
+          <SiteVista texto={siteTexto} corte=" · " />
+          {@render encerramento(f)}
+          <p class="nota">Muda: o dirigente e a secretaria de {f.congregacao.nome}, a área e a Geral. O site muda sozinho quando guarda.</p>
+        </div>
+      </div>
     {:else}
-      <Cabecalho titulo={editando ? "Mudar o ponto de culto" : "Ponto de culto novo"} sub={`um culto no lar, ligado a ${f.congregacao.nome} · ${dataBr(f.hoje)}`}>
+      <Cabecalho titulo="Ponto de culto novo" sub={`um culto no lar, ligado a ${f.congregacao.nome} · ${dataBr(f.hoje)}`}>
         {#snippet acoes()}<Botao tipo="linha" icone="voltar" onclick={() => voltar()}>Cancelar</Botao>{/snippet}
       </Cabecalho>
       <div class="dois">
@@ -161,5 +232,10 @@
   .lista { list-style: none; margin: 0; padding: 0; }
   .dica { margin: 0; font-size: 12.5px; color: var(--sv-suave); }
   .falha { margin: 0; font-size: 13px; font-weight: 600; color: var(--sv-atr); }
+  .nota { margin: 0; font-size: 12px; line-height: 1.4; color: var(--sv-suave); }
+  .texto { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--sv-texto); }
+  .marcado { margin: 0; font-size: 13px; font-weight: 600; color: var(--sv-pend); }
+  .enc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+  .link-enc { display: flex; justify-content: center; }
   @media (max-width: 1000px) { .dois { grid-template-columns: minmax(0, 1fr); } }
 </style>

@@ -1,106 +1,59 @@
-// "Confirmar a credencial da pessoa" (a resposta dele de 03/12, F4): UMA função do servidor confere a senha com que a pessoa assina o termo de posse.
-// Hoje, a senha é o que ela já usa para entrar: o PIN de 4 números (MembroPins) ou a senha da liderança (Lideranca.SenhaHash). As tentativas contam
-// junto com as da entrada (AcessoTentativas, o mesmo canal): a assinatura não vira caminho para adivinhar o PIN.
-jest.mock("../pinMembro", () => {
-  const real = jest.requireActual("../pinMembro");
-  return {
-    ...real,
-    lerPin: jest.fn(),
-    reservarTentativa: jest.fn(),
-    limparTentativas: jest.fn(async () => {}),
-    verificarPin: jest.fn(),
-    conferenciaFalsa: jest.fn()
-  };
-});
-const pinMembro = require("../pinMembro");
-const auth = require("../auth");
-const { confirmarCredencial } = require("../credencialPessoa");
+// "Confirmar a credencial da pessoa" (a resposta dele de 03/12, F4): UMA função do servidor confere a senha com que a pessoa aceita e assina o termo de
+// posse. Desde o login novo (#120, a mescla de 04/12), essa senha é a SENHA PRÓPRIA da pessoa (shared/senhaPessoa.js, a mesma da entrada), conferida SEM a
+// passagem: o PIN de 4 números e a senha velha do cargo não assinam, a provisória também não, e as tentativas contam junto com as da entrada (o canal SENHA).
+jest.mock("../senhaPessoa", () => ({ conferir: jest.fn() }));
+const senhaPessoa = require("../senhaPessoa");
+const { confirmarCredencial, respostaDaRecusa, MENSAGENS } = require("../credencialPessoa");
 
-function poolCom(linhasLideranca) {
-  const consultas = [];
-  return {
-    consultas,
-    request() {
-      const p = {};
-      return {
-        input(n, _t, v) { p[n] = v; return this; },
-        async query(q) { consultas.push({ q, p: { ...p } }); return { recordset: linhasLideranca }; }
-      };
-    }
-  };
-}
+const pool = { request() { throw new Error("a credencial não consulta o banco por conta própria"); } };
 
 beforeEach(() => { jest.clearAllMocks(); });
 
-describe("o PIN (4 números): o que o membro usa para entrar", () => {
-  test("certo: reserva a tentativa ANTES de conferir, limpa depois e confirma", async () => {
-    pinMembro.lerPin.mockResolvedValue({ pinHash: "h", provisorio: false });
-    pinMembro.reservarTentativa.mockResolvedValue({ bloqueado: false, falhas: 1 });
-    pinMembro.verificarPin.mockReturnValue(true);
-    const r = await confirmarCredencial(poolCom([]), 10, "4821");
-    expect(r).toEqual({ ok: true, via: "PIN" });
-    expect(pinMembro.reservarTentativa).toHaveBeenCalledWith(expect.anything(), 10, "PIN");
-    expect(pinMembro.limparTentativas).toHaveBeenCalledWith(expect.anything(), 10, "PIN");
+describe("a senha própria (a da entrada) é a que assina", () => {
+  test("certa: confirma pela senha, sem a passagem (o PIN e a senha velha do cargo não valem aqui)", async () => {
+    senhaPessoa.conferir.mockResolvedValue({ ok: true });
+    expect(await confirmarCredencial(pool, 10, "Senha-de-mentira-1")).toEqual({ ok: true, via: "SENHA" });
+    expect(senhaPessoa.conferir).toHaveBeenCalledWith(pool, 10, "Senha-de-mentira-1");
+    expect(senhaPessoa.conferir.mock.calls[0][3]).toBeUndefined();
   });
-  test("errado: não limpa (a tentativa fica contada) e responde ERRADA", async () => {
-    pinMembro.lerPin.mockResolvedValue({ pinHash: "h", provisorio: false });
-    pinMembro.reservarTentativa.mockResolvedValue({ bloqueado: false, falhas: 2 });
-    pinMembro.verificarPin.mockReturnValue(false);
-    expect(await confirmarCredencial(poolCom([]), 10, "0000")).toEqual({ ok: false, motivo: "ERRADA" });
-    expect(pinMembro.limparTentativas).not.toHaveBeenCalled();
+  test("errada: ERRADA (a tentativa fica contada lá dentro)", async () => {
+    senhaPessoa.conferir.mockResolvedValue({ ok: false, motivo: "ERRADA", falhas: 2, bloqueadaAgora: false });
+    expect(await confirmarCredencial(pool, 10, "outra-qualquer")).toEqual({ ok: false, motivo: "ERRADA" });
   });
-  test("bloqueada por muitas tentativas: nem confere", async () => {
-    pinMembro.lerPin.mockResolvedValue({ pinHash: "h", provisorio: false });
-    pinMembro.reservarTentativa.mockResolvedValue({ bloqueado: true, falhas: 5 });
-    expect(await confirmarCredencial(poolCom([]), 10, "4821")).toEqual({ ok: false, motivo: "BLOQUEADA" });
-    expect(pinMembro.verificarPin).not.toHaveBeenCalled();
+  test("bloqueada por muitas tentativas: BLOQUEADA", async () => {
+    senhaPessoa.conferir.mockResolvedValue({ ok: false, motivo: "BLOQUEADA", falhas: 5 });
+    expect(await confirmarCredencial(pool, 10, "Senha-de-mentira-1")).toEqual({ ok: false, motivo: "BLOQUEADA" });
   });
-  test("o PIN provisório (que a secretaria conhece) não assina", async () => {
-    pinMembro.lerPin.mockResolvedValue({ pinHash: "h", provisorio: true });
-    expect(await confirmarCredencial(poolCom([]), 10, "4821")).toEqual({ ok: false, motivo: "PROVISORIO" });
-    expect(pinMembro.reservarTentativa).not.toHaveBeenCalled();
+  test("a senha provisória (que a secretaria conhece) não assina: PROVISORIO", async () => {
+    senhaPessoa.conferir.mockResolvedValue({ ok: false, motivo: "PROVISORIA" });
+    expect(await confirmarCredencial(pool, 10, "ABCD-2345")).toEqual({ ok: false, motivo: "PROVISORIO" });
   });
-});
-
-describe("a senha da liderança: o que a liderança usa para entrar", () => {
-  test("certa em uma das linhas da pessoa: confirma, com o canal SENHA e o limite dela", async () => {
-    const hash = auth.hashSenha("Senha-de-mentira-1");
-    pinMembro.reservarTentativa.mockResolvedValue({ bloqueado: false, falhas: 1 });
-    const pool = poolCom([{ SenhaHash: null }, { SenhaHash: hash }]);
-    expect(await confirmarCredencial(pool, 20, "Senha-de-mentira-1")).toEqual({ ok: true, via: "SENHA" });
-    expect(pinMembro.reservarTentativa).toHaveBeenCalledWith(expect.anything(), 20, "SENHA", pinMembro.LIMITE_FALHAS_SENHA);
-    expect(pinMembro.limparTentativas).toHaveBeenCalledWith(expect.anything(), 20, "SENHA");
-    expect(pool.consultas[0].p.m).toBe(20);
-    expect(pool.consultas[0].q).toMatch(/FROM Lideranca/);
+  test("quem ainda não criou a senha própria: SEM_CREDENCIAL", async () => {
+    senhaPessoa.conferir.mockResolvedValue({ ok: false, motivo: "SEM_SENHA" });
+    expect(await confirmarCredencial(pool, 30, "1234")).toEqual({ ok: false, motivo: "SEM_CREDENCIAL" });
   });
-  test("errada: ERRADA, sem limpar", async () => {
-    pinMembro.reservarTentativa.mockResolvedValue({ bloqueado: false, falhas: 3 });
-    const pool = poolCom([{ SenhaHash: auth.hashSenha("outra-senha-qualquer") }]);
-    expect(await confirmarCredencial(pool, 20, "Senha-de-mentira-1")).toEqual({ ok: false, motivo: "ERRADA" });
-    expect(pinMembro.limparTentativas).not.toHaveBeenCalled();
-  });
-  test("bloqueada: nem confere a senha", async () => {
-    pinMembro.reservarTentativa.mockResolvedValue({ bloqueado: true, falhas: 10 });
-    const pool = poolCom([{ SenhaHash: auth.hashSenha("Senha-de-mentira-1") }]);
-    expect(await confirmarCredencial(pool, 20, "Senha-de-mentira-1")).toEqual({ ok: false, motivo: "BLOQUEADA" });
-    expect(pinMembro.limparTentativas).not.toHaveBeenCalled();
-  });
-  test("quem não tem senha da liderança nem PIN: SEM_CREDENCIAL, gastando o mesmo tempo", async () => {
-    pinMembro.lerPin.mockResolvedValue(null);
-    expect(await confirmarCredencial(poolCom([]), 30, "abcdefgh")).toEqual({ ok: false, motivo: "SEM_CREDENCIAL" });
-    expect(await confirmarCredencial(poolCom([]), 30, "1234")).toEqual({ ok: false, motivo: "SEM_CREDENCIAL" });
-    expect(pinMembro.conferenciaFalsa).toHaveBeenCalledTimes(2);
+  test("uma resposta 'certa, mas crie a sua senha' nunca assina (só existe na passagem da entrada)", async () => {
+    senhaPessoa.conferir.mockResolvedValue({ ok: true, criarSenha: "PIN" });
+    expect(await confirmarCredencial(pool, 10, "4821")).toEqual({ ok: false, motivo: "SEM_CREDENCIAL" });
   });
 });
 
-describe("lixo não chega ao banco", () => {
+describe("lixo não chega à conferência", () => {
   test.each([[undefined], [""], [1234], [["1234"]], ["x".repeat(201)]])("%p", async (senha) => {
-    const pool = poolCom([]);
     expect(await confirmarCredencial(pool, 10, senha)).toEqual({ ok: false, motivo: "ERRADA" });
-    expect(pool.consultas).toHaveLength(0);
-    expect(pinMembro.lerPin).not.toHaveBeenCalled();
+    expect(senhaPessoa.conferir).not.toHaveBeenCalled();
   });
   test("sem pessoa: ERRADA", async () => {
-    expect(await confirmarCredencial(poolCom([]), 0, "1234")).toEqual({ ok: false, motivo: "ERRADA" });
+    expect(await confirmarCredencial(pool, 0, "Senha-de-mentira-1")).toEqual({ ok: false, motivo: "ERRADA" });
+    expect(senhaPessoa.conferir).not.toHaveBeenCalled();
+  });
+});
+
+describe("a resposta HTTP da recusa", () => {
+  test("errada é 422 (a sessão continua); bloqueada é 429; as mensagens falam da senha, não do PIN", () => {
+    expect(respostaDaRecusa("ERRADA").status).toBe(422);
+    expect(respostaDaRecusa("BLOQUEADA").status).toBe(429);
+    expect(respostaDaRecusa("SEM_CREDENCIAL").body.motivo).toBe("SEM_CREDENCIAL");
+    for (const m of Object.values(MENSAGENS)) expect(m).not.toMatch(/PIN/);
   });
 });

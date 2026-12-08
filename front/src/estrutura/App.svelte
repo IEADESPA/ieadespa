@@ -15,6 +15,7 @@
   import TermoPdf from "./telas/TermoPdf.svelte";
   import Balcao from "./telas/Balcao.svelte";
   import TermosAssinar from "./telas/TermosAssinar.svelte";
+  import ModelosTermo from "./telas/ModelosTermo.svelte";
   import CultosCongregacao from "./telas/CultosCongregacao.svelte";
   import CultosArea from "./telas/CultosArea.svelte";
   import DomingosLocal from "./telas/DomingosLocal.svelte";
@@ -133,6 +134,7 @@
         {:else if nav.rota.tela === "termos"}<Termos celular={tela.celular} />
         {:else if nav.rota.tela === "termo"}{@const r = nav.rota}<TermoPdf termoId={r.termoId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "assinar"}<TermosAssinar celular={tela.celular} {onnome} />
+        {:else if nav.rota.tela === "modelos"}<ModelosTermo celular={tela.celular} />
         {:else if nav.rota.tela === "balcao"}{@const r = nav.rota}<Balcao termoId={r.termoId} celular={tela.celular} />
         {:else if nav.rota.tela === "cultos"}{@const r = nav.rota}
           {#if r.congregacaoId === null && inicio.dados.nivel === "area"}<CultosArea areaId={null} celular={tela.celular} {onnome} />

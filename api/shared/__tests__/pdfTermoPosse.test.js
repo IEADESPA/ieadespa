@@ -1,7 +1,7 @@
 // O termo de posse em PDF (F4, r34-posse "termo" e r35-assinar "pdf"): sempre duas folhas A4, também com o Art. 117 inteiro (o texto mais longo);
 // o QR leva só o endereço da página pública com o código (nunca CPF nem nome). Dados de mentira.
 const t = require("../estruturaTermo");
-const { gerarPdfTermo, urlDoQr } = require("../pdfTermoPosse");
+const { gerarPdfTermo, urlDoQr, linhaDoPe } = require("../pdfTermoPosse");
 
 function termoDe(chave, cargo) {
   const x = { modelo: { chave, texto: "manter em dia, no sistema da IEADESPA, o rol de membros e congregados, as atas e os documentos da Congregação." },
@@ -25,6 +25,13 @@ test("o dirigente (o Art. 117 inteiro) sai em duas folhas", async () => {
 test("o secretário também", async () => {
   const buf = await gerarPdfTermo(termoDe("SECRETARIO", { nome: "Secretário", posicoes: 2, nivel: "CONGREGACAO" }));
   expect(paginas(buf)).toBe(2);
+});
+test("o exemplo do modelo (r34-modelos, \"Ver como fica no PDF\"): duas folhas, e o pé diz que é exemplo, sem código de conferência", async () => {
+  const termo = { ...termoDe("TESOUREIRO", { nome: "[1º ou 2º] Tesoureiro", posicoes: 1, nivel: "CONGREGACAO" }), protocolo: "EXEMPLO", codigo: "", resumo: "" };
+  expect(paginas(await gerarPdfTermo(termo, { emitidoEm: "2027-01-08", exemplo: true }))).toBe(2);
+  expect(linhaDoPe(termo, { exemplo: true })).toMatch(/^EXEMPLO DO MODELO, SEM VALOR/);
+  expect(linhaDoPe(termo, { exemplo: true })).not.toMatch(/Código de conferência/);
+  expect(linhaDoPe(termoDe("SECRETARIO", { nome: "Secretário", posicoes: 2, nivel: "CONGREGACAO" }))).toMatch(/Código de conferência: D4M-8K2-7QX\./);
 });
 test("o QR leva só a página pública e o código, sem o hífen", () => {
   expect(urlDoQr("D4M-8K2-7QX")).toMatch(/^https:\/\/[^/]+\/conferir-termo\.html\?c=D4M8K27QX$/);

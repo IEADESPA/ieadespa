@@ -632,7 +632,7 @@ function desenharMeuPerfilCasca(jaCarregado) {
   const chaves = Array.isArray(d.chaves) ? d.chaves.length : null;
   const sessoes = Array.isArray(d.sessoes) ? d.sessoes : null;
   const aparelhos = sessoes === null ? `<p class="subtitle">${esperando}</p>`
-    : sessoes.length ? sessoes.slice(0, 3).map((s) => `<div class="perfil-aparelho">${iconeSvg(/android|iphone|celular|mobile/i.test(String(s.dispositivoInfo || "")) ? "celular" : "notebook", 20)}<div class="perfil-aparelho-textos"><strong>${escaparHtmlEbd(String(s.dispositivoInfo || "Aparelho").slice(0, 60))}</strong><span>entrou em ${escaparHtmlEbd(new Date(s.criadoEm).toLocaleDateString("pt-BR"))}</span></div><button type="button" class="btn-link btn-link-perigo" data-on-click="encerrarSessaoAcao" data-args-click="${argsAttr(String(s.sessaoId))}">Sair deste aparelho</button></div>`).join("")
+    : sessoes.length ? sessoes.slice(0, 3).map((s) => `<div class="perfil-aparelho">${iconeSvg(/android|iphone|celular|mobile/i.test(String(s.dispositivoInfo || "")) ? "celular" : "notebook", 20)}<div class="perfil-aparelho-textos"><strong>${escaparHtmlEbd(String(s.dispositivoInfo || "Aparelho").slice(0, 60))}</strong><span>${s.atual ? "este aparelho · " : ""}entrou em ${escaparHtmlEbd(new Date(s.criadoEm).toLocaleDateString("pt-BR"))}${s.lembrarAte ? ` · lembrado até ${escaparHtmlEbd(new Date(s.lembrarAte + "Z").toLocaleDateString("pt-BR"))}` : ""}</span></div><button type="button" class="btn-link btn-link-perigo" data-on-click="encerrarSessaoAcao" data-args-click="${argsAttr(String(s.sessaoId))}">Sair deste aparelho</button></div>`).join("")
       : `<p class="subtitle">Nenhum outro aparelho com a sua sessão aberta.</p>`;
   caixa.innerHTML = `
     <section class="perfil-cartao" data-qual="dados" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("dados")}"><h2>${iconeSvg("pessoa", 20)}Meus dados</h2><p class="perfil-resumo-cel">nome, contato, endereço</p>
@@ -645,7 +645,7 @@ function desenharMeuPerfilCasca(jaCarregado) {
     </section>
     <section class="perfil-cartao" data-qual="seguranca" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("seguranca")}"><h2>${iconeSvg("chave", 20)}Segurança</h2><p class="perfil-resumo-cel">chave do aparelho e senha</p>
       ${lideranca ? linhaPerfil("Chave deste aparelho", chaves === null ? esperando : chaves ? `<span class="chip-casca chip-emdia">Ativa</span> entra com a digital ou o rosto` : "nenhuma ainda", linkPerfil("seguranca", chaves ? "Ver" : "Cadastrar")) : ""}
-      ${linhaPerfil(lideranca ? "Senha" : "PIN", "••••••••", linkPerfil("dados", "Trocar"))}
+      ${linhaPerfil("Senha", "••••••••", linkPerfil("seguranca", "Trocar"))}
       ${lideranca ? linhaPerfil("Chaves cadastradas", chaves === null ? esperando : String(chaves), linkPerfil("seguranca", "Ver")) : ""}
     </section>
     <section class="perfil-cartao" data-qual="aparelhos" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("aparelhos")}"><h2>${iconeSvg("notebook", 20)}Aparelhos de confiança</h2><p class="perfil-resumo-cel">onde a sua sessão está aberta</p>${aparelhos}
@@ -889,7 +889,9 @@ function ponteSvelteCasca(contexto) {
     abrirAba: (aba) => { if (aba === "orgaos" && typeof irParaBlocoPainel === "function") comTransicaoCasca(() => irParaBlocoPainel("orgaos")); },
     fecharGavetaCelular: () => { if (window.innerWidth <= 640 && typeof alternarMenuCelular === "function") alternarMenuCelular(false); },
     escopoDoModulo: (texto) => { const el = document.getElementById("menuModuloEscopo"); if (el) el.textContent = String(texto || ""); },
-    abrirMeuTermo: (termoId) => abrirMeuTermoCasca(termoId)
+    abrirMeuTermo: (termoId) => abrirMeuTermoCasca(termoId),
+    // F5 (04/12/2026): o aceite do termo de posse devolve a mesma sessão com o crachá do cargo (script.js, aplicarEntradaRenovada)
+    sessaoNova: (entrada) => { if (typeof aplicarEntradaRenovada === "function") aplicarEntradaRenovada(entrada); }
   };
 }
 function irMinhaParteCasca(sub) {

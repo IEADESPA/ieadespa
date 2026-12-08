@@ -240,3 +240,51 @@ describe("os dias até a virada", () => {
     expect(faltamAteAVirada("2026-12-31")).toBe("vence hoje");
   });
 });
+
+// F4, o termo de posse no painel (r33: "o painel cobra o termo até o aceite"; r34: o termo pendente conta até a PESSOA aceitar, e o que falta do
+// Presidente e do Secretário Geral aparece no painel dos dois, como "termos para assinar"). O mandato chega com `termoPendente` (a consulta).
+describe("o termo de posse pendente no painel (F4)", () => {
+  const pend = (lista, pred) => lista.map((x) => (pred(x) ? { ...x, termoPendente: true } : x));
+  test("o local conta os termos ainda sem o aceite da pessoa, só dos mandatos que valem (o encerrado não conta)", () => {
+    const ms = pend(mandatosVN(), (x) => x.nome === "Débora Lima" || x.nome === "Carlos Souza");
+    const p = montarPainel({ nivel: "local", hoje: HOJE, concessoes: LOCAL_VN, cargos: CARGOS, mandatos: ms, congregacoes: [VN], areas: [] });
+    expect(p.numeros.termos).toBe(1);
+  });
+
+  test("a área: a congregação só com o termo pendente vem antes das em dia, com a etiqueta \"termo\"; a diretoria da área conta no número", () => {
+    const ms = pend(mandatosArea(), (x) => (x.escopoTipo === "CONGREGACAO" && x.escopoId === 8 && x.cargoId === 3 && x.posicao === 1)
+      || (x.escopoTipo === "AREA" && x.cargoId === 12));
+    const p = montarPainel({ nivel: "area", hoje: HOJE, concessoes: AREA2, cargos: CARGOS, mandatos: ms, congregacoes: [VN, MS, BT, NE, BV], areas: [{ id: 5, nome: "Área 2" }] });
+    expect(p.numeros.termos).toBe(2);
+    expect(p.congregacoes.at(-1)).toMatchObject({ numero: 15, nome: "Bela Vista", texto: "o 1º secretário ainda não aceitou o termo", curto: "o 1º secretário ainda não aceitou o termo",
+      etiqueta: { texto: "termo", tom: "ouro" }, emDia: false });
+  });
+
+  test("dois termos pendentes na mesma congregação: \"2 termos sem o aceite\"; com vago, a etiqueta continua a do vago", () => {
+    const ms = pend(mandatosArea(), (x) => x.escopoTipo === "CONGREGACAO" && [7, 2].includes(x.escopoId) && x.cargoId === 3);
+    const p = montarPainel({ nivel: "area", hoje: HOJE, concessoes: AREA2, cargos: CARGOS, mandatos: ms, congregacoes: [VN, MS, BT, NE, BV], areas: [{ id: 5, nome: "Área 2" }] });
+    expect(p.congregacoes.find((c) => c.nome === "Nova Esperança")).toMatchObject({ texto: "cultos há 8 meses · 2 termos sem o aceite", etiqueta: { texto: "conferir" } });
+    expect(p.congregacoes.find((c) => c.nome === "Vila Nova")).toMatchObject({ texto: "1º tesoureiro vago · cultos há 6 meses · 2 termos sem o aceite", etiqueta: { texto: "1 vago" } });
+    expect(p.numeros.termos).toBe(4);
+  });
+
+  test("a Geral: os termos de cada área na tabela das áreas e no total", () => {
+    const GERAL = [{ nivel: "GLOBAL", escopoCongregacoes: "TODAS" }];
+    const ms = pend(mandatosArea(), (x) => x.escopoTipo === "CONGREGACAO" && x.escopoId === 8);
+    const p = montarPainel({ nivel: "geral", hoje: HOJE, concessoes: GERAL, cargos: CARGOS, mandatos: ms, congregacoes: [VN, MS, BT, NE, BV], areas: [{ id: 5, nome: "Área 2" }] });
+    expect(p.numeros.termos).toBe(6);
+    expect(p.areas[0]).toMatchObject({ nome: "Área 2", termos: 6 });
+  });
+
+  test("o Presidente e o Secretário Geral: \"N termos para assinar\" em primeiro, com as áreas e o Assinar; sem nenhum pronto, nada", () => {
+    const GERAL = [{ nivel: "GLOBAL", escopoCongregacoes: "TODAS" }];
+    const base = { nivel: "geral", hoje: HOJE, concessoes: GERAL, cargos: CARGOS, mandatos: mandatosArea(), congregacoes: [VN, MS, BT, NE, BV], areas: [{ id: 5, nome: "Área 2" }] };
+    const p = montarPainel({ ...base, paraAssinar: { total: 3, areas: ["Área 4", "Área 6"] } });
+    expect(p.precisa[0]).toEqual({ chave: "assinar", icone: "doc", tom: "ouro", titulo: "3 termos para assinar", sub: "já aceitos pela pessoa · Área 4 e Área 6", meu: true,
+      acao: { rotulo: "Assinar", tela: "assinar" }, etiqueta: null });
+    expect(montarPainel({ ...base, paraAssinar: { total: 1, areas: ["Área 1", "Área 2", "Área 3", "Área 5"] } }).precisa[0])
+      .toMatchObject({ titulo: "1 termo para assinar", sub: "já aceitos pela pessoa · Área 1, Área 2 e mais 2" });
+    expect(montarPainel({ ...base, paraAssinar: { total: 0, areas: [] } }).precisa.map((x) => x.chave)).not.toContain("assinar");
+    expect(montarPainel(base).precisa.map((x) => x.chave)).not.toContain("assinar");
+  });
+});

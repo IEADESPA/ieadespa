@@ -8,7 +8,8 @@
 //  - o aviso de "cargo vencendo" aparece em dezembro; a congregação confirma os dados a cada 6 meses (vencido, vai para o painel);
 //  - a virada (r33): a Geral renova em lote só o executivo (os dirigentes e os pastores de área); a diretoria da congregação, o dirigente cadastra em
 //    janeiro; "com a diretoria de 2027" e "2027 pronta" contam só os dirigentes e os pastores renovados.
-// O termo de posse pendente entra com a F4 (o termo): até lá, 0.
+// O termo de posse pendente (F4; r33: "o painel cobra o termo até o aceite"; r34: conta até a PESSOA aceitar): o mandato que vale com o termo ainda sem
+// o aceite (`termoPendente`, da consulta). O que falta do Presidente e do Secretário Geral aparece no painel dos dois, como "termos para assinar".
 const regras = require("./estrutura");
 
 const anoDe = (hoje) => Number(String(hoje).slice(0, 4));
@@ -58,13 +59,16 @@ function lerLugares({ hoje, concessoes, cargos, mandatos, congregacoes, areas, c
   const montar = (lista, ms, nivel, nomes) => regras.marcarQuemPreenche(regras.montarDiretoria(lista, desteAno(ms), hoje), lista, concessoes, nivel, nomes);
   const cargosC = cargos.CONGREGACAO || [], cargosA = cargos.AREA || [], cargosG = cargos.GERAL || [];
 
+  // os termos ainda sem o aceite da pessoa, dos mandatos que valem (deste ano e o do ano que vem, já posto)
+  const termosPendentes = (lista) => lista.filter((x) => x.termoPendente && !x.encerradoEm && String(x.fim) >= String(hoje));
   const congs = (congregacoes || []).map((c) => {
     const ms = doLugar("CONGREGACAO", c.id);
     const diretoria = montar(cargosC, ms, "CONGREGACAO", [c.nome]);
     const vagos = diretoria.linhas.filter((l) => l.vago && l.cobrado);
     const dirigente = vagos.find((l) => nomeDoCargo(cargosC, l.cargoId) === regras.CARGO_DIRIGENTE) || null;
     const proximo = doAnoQueVem(ms);
-    return { ...c, diretoria, vagos, dirigenteVago: dirigente, outrosVagos: vagos.filter((l) => l !== dirigente), proximo,
+    const termos = termosPendentes(ms).map((x) => ({ ...x, rotulo: regras.rotuloDoCargo(cargosC.find((k) => k.cargoId === x.cargoId) || { nome: "cargo", posicoes: 1 }, x.posicao) }));
+    return { ...c, diretoria, vagos, dirigenteVago: dirigente, outrosVagos: vagos.filter((l) => l !== dirigente), proximo, termos,
       conferir: paraConferir(c.conferidoEm, hoje),
       renovado: proximo.some((x) => nomeDoCargo(cargosC, x.cargoId) === regras.CARGO_DIRIGENTE) };
   });
@@ -73,7 +77,7 @@ function lerLugares({ hoje, concessoes, cargos, mandatos, congregacoes, areas, c
     const ms = doLugar("AREA", a.id);
     const diretoria = montar(cargosA, ms, "AREA", nomes);
     const vagos = diretoria.linhas.filter((l) => l.vago && l.cobrado);
-    return { ...a, diretoria, vagos, pastorVago: vagos.find((l) => nomeDoCargo(cargosA, l.cargoId) === regras.CARGO_PASTOR_DE_AREA) || null,
+    return { ...a, diretoria, vagos, termos: termosPendentes(ms), pastorVago: vagos.find((l) => nomeDoCargo(cargosA, l.cargoId) === regras.CARGO_PASTOR_DE_AREA) || null,
       renovado: doAnoQueVem(ms).some((x) => nomeDoCargo(cargosA, x.cargoId) === regras.CARGO_PASTOR_DE_AREA) };
   });
   const geral = comGeral ? (() => {
@@ -167,6 +171,16 @@ function avisosDaGeral(L, hoje) {
   return avisos;
 }
 
+// o Presidente e o Secretário Geral (r34): "3 termos para assinar · já aceitos pela pessoa · Área 4 e Área 6 · Assinar ›" (a página deles)
+function avisoParaAssinar(paraAssinar) {
+  const n = paraAssinar ? Number(paraAssinar.total) || 0 : 0;
+  if (!n) return [];
+  const nomes = paraAssinar.areas || [];
+  const ondeEstao = nomes.length <= 2 ? nomes.join(" e ") : `${nomes.slice(0, 2).join(", ")} e mais ${nomes.length - 2}`;
+  return [aviso("assinar", "doc", "ouro", n === 1 ? "1 termo para assinar" : `${n} termos para assinar`, `já aceitos pela pessoa${ondeEstao ? ` · ${ondeEstao}` : ""}`, true,
+    { rotulo: "Assinar", tela: "assinar" })];
+}
+
 // ---------- a lista da área: quem precisa de atenção primeiro ----------
 const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR");
 function textoDosVagos(vagos, sozinho, hoje, nomeDoCargo, cargosC) {
@@ -190,10 +204,13 @@ function linhaDaCongregacao(c, hoje, L) {
       : textoDosVagos(c.outrosVagos, !temCultos, hoje, L.nomeDoCargo, L.cargosC));
   }
   if (temCultos) partes.push(c.conferidoEm ? `cultos há ${regras.mesesEntre(String(c.conferidoEm).slice(0, 10), hoje)} meses` : "cultos sem conferir");
+  // o termo de posse sem o aceite (r32-painel: "o secretário novo ainda não aceitou o termo", com a etiqueta "termo")
+  if (c.termos.length === 1) partes.push(`o ${c.termos[0].rotulo.charAt(0).toLowerCase()}${c.termos[0].rotulo.slice(1)} ainda não aceitou o termo`);
+  else if (c.termos.length) partes.push(`${c.termos.length} termos sem o aceite`);
   const emDia = !partes.length;
   const n = c.outrosVagos.length;
   const etiqueta = c.dirigenteVago ? { texto: "sem dirigente", tom: "verm" } : n ? { texto: `${n} ${n === 1 ? "vago" : "vagos"}`, tom: "ouro" }
-    : temCultos ? { texto: "conferir", tom: "ouro" } : { texto: "em dia", tom: "verde" };
+    : temCultos ? { texto: "conferir", tom: "ouro" } : c.termos.length ? { texto: "termo", tom: "ouro" } : { texto: "em dia", tom: "verde" };
   return { id: c.id, numero: c.numero ?? null, nome: c.nome, texto: emDia ? "em dia" : partes.join(" · "), curto: emDia ? "em dia" : partes[0], etiqueta, emDia };
 }
 // a ordem: sem dirigente primeiro; depois mais vagos; depois os cultos mais velhos (nunca conferidos antes); as em dia no fim; o número desempata
@@ -201,24 +218,24 @@ const mesesSemConferir = (c, hoje) => (!c.conferir ? -1 : c.conferidoEm ? regras
 function listaDaArea(L, hoje) {
   return [...L.congs]
     .sort((a, b) => Number(!!b.dirigenteVago) - Number(!!a.dirigenteVago) || b.outrosVagos.length - a.outrosVagos.length
-      || mesesSemConferir(b, hoje) - mesesSemConferir(a, hoje) || porNumero(a, b))
+      || mesesSemConferir(b, hoje) - mesesSemConferir(a, hoje) || Number(b.termos.length > 0) - Number(a.termos.length > 0) || porNumero(a, b))
     .map((c) => linhaDaCongregacao(c, hoje, L));
 }
 
 // ---------- a lista das áreas (a Geral) ----------
 function listaDasAreas(L, mostrarRenovados) {
-  const conta = (congs, extraVagos, renovadoPastor, comPastor) => ({
+  const conta = (congs, extraVagos, renovadoPastor, comPastor, extraTermos) => ({
     vagos: congs.reduce((s, c) => s + c.vagos.length, 0) + extraVagos,
     semDirigente: congs.filter((c) => c.dirigenteVago).length,
-    termos: 0,
+    termos: congs.reduce((s, c) => s + c.termos.length, 0) + extraTermos,
     paraConferir: congs.filter((c) => c.conferir).length,
     renovados: mostrarRenovados ? { feitos: congs.filter((c) => c.renovado).length + (renovadoPastor ? 1 : 0), total: congs.length + (comPastor ? 1 : 0) } : null
   });
-  const linhas = L.areas.map((a) => ({ id: a.id, nome: a.nome, ...conta(L.congs.filter((c) => c.areaId === a.id), a.vagos.length, a.renovado, true) }))
+  const linhas = L.areas.map((a) => ({ id: a.id, nome: a.nome, ...conta(L.congs.filter((c) => c.areaId === a.id), a.vagos.length, a.renovado, true, a.termos.length) }))
     .sort((x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true }));
   const ids = new Set(L.areas.map((a) => a.id));
   const soltas = L.congs.filter((c) => !c.areaId || !ids.has(c.areaId));
-  if (soltas.length) linhas.push({ id: null, nome: "Sem área", ...conta(soltas, 0, false, false) });
+  if (soltas.length) linhas.push({ id: null, nome: "Sem área", ...conta(soltas, 0, false, false, 0) });
   return linhas;
 }
 
@@ -226,7 +243,8 @@ function listaDasAreas(L, mostrarRenovados) {
 // `nivel`: "local" | "area" | "geral"; `concessoes`: as da visão da permissão "estrutura"; `cargos`: { CONGREGACAO, AREA, GERAL } (a lista fixa da Geral);
 // `mandatos`: os dos lugares do painel, deste ano, do anterior e do que vem ({ escopoTipo, escopoId, cargoId, posicao, membroId, nome, cargoMinisterial,
 // inicio, fim, encerradoEm, motivo }); `congregacoes`: as do painel ({ id, nome, numero, areaId, areaNome, conferidoEm }); `areas`: as da área e da Geral.
-function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes, areas }) {
+// `paraAssinar` (só o Presidente e o Secretário Geral): { total, areas } — os termos já aceitos pela pessoa que esperam a assinatura de quem vê.
+function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes, areas, paraAssinar = null }) {
   const ano = anoDe(hoje);
   const L = lerLugares({ hoje, concessoes, cargos: cargos || {}, mandatos, congregacoes, areas: nivel === "local" ? [] : areas, comGeral: nivel === "geral" });
   const vencem = [...L.congs.map((c) => c.diretoria), ...L.areas.map((a) => a.diretoria), ...(L.geral ? [L.geral.diretoria] : [])]
@@ -236,7 +254,7 @@ function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes,
   const numeros = {
     vagos: L.congs.reduce((s, c) => s + c.vagos.length, 0) + L.areas.reduce((s, a) => s + a.vagos.length, 0) + (L.geral ? L.geral.vagos.length : 0),
     semDirigente: L.congs.filter((c) => c.dirigenteVago).length,
-    termos: 0,
+    termos: L.congs.reduce((s, c) => s + c.termos.length, 0) + L.areas.reduce((s, a) => s + a.termos.length, 0),
     paraConferir: L.congs.filter((c) => c.conferir).length,
     vencem,
     renovados: mostrarRenovados ? { feitos, total: L.congs.length + L.areas.length } : null
@@ -260,7 +278,7 @@ function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes,
     virada = { ano: ano + 1, faltam: faltamAteAVirada(hoje), vencem: linhas,
       nota: `O dirigente, a Geral renova em dezembro. A diretoria de ${ano + 1}, você cadastra em janeiro, um cargo por vez.` };
   }
-  const precisa = nivel === "geral" ? avisosDaGeral(L, hoje) : nivel === "area" ? avisosDaArea(L, hoje) : avisosDoLocal(L, hoje);
+  const precisa = nivel === "geral" ? [...avisoParaAssinar(paraAssinar), ...avisosDaGeral(L, hoje)] : nivel === "area" ? avisosDaArea(L, hoje) : avisosDoLocal(L, hoje);
   return { nivel, onde, numeros, precisa, virada, congregacoes: nivel === "area" ? listaDaArea(L, hoje) : null,
     areas: nivel === "geral" ? listaDasAreas(L, mostrarRenovados) : null };
 }

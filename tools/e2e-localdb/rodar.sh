@@ -333,15 +333,30 @@ case "$1" in
     migrar 175 2
     base salvar cenario-175
     ;;
-  preparar-400)
-    # FASE 10, a Estrutura (módulo 3, 02/12/2026): a partir da base "cenario-189", aplica a 300, a 301 e a 302 (as da produção de 01/12) e a 400 duas vezes
-    # (os cargos, os mandatos e a ficha; prova a idempotência); salva "cenario-400" (e2e-400). Depois, a 401 duas vezes (o motivo VENCIDO); salva
-    # "cenario-401" (e2e-401, pôr no cargo).
+  preparar-500)
+    # O LOGIN NOVO (issue #120, 03/12/2026): a partir da base "cenario-189", aplica a 300, a 301 e a 302 (as da produção de 01/12) e a 500 a 505
+    # duas vezes (a senha própria, o aparelho lembrado, a marca da chave, o aviso da provisória na Geral e o aviso do acesso da Geral com as delegações da
+    # Geral canceladas; e a 505, os links de criar a senha de quem recebe um cargo, 04/12; prova a idempotência); salva "cenario-500" (e2e-500 monta o próprio
+    # cenário).
     cd "$AQUI"
     base restaurar cenario-189
     migrar 300 1
     migrar 301 1
     migrar 302 1
+    migrar 500 2
+    migrar 501 2
+    migrar 502 2
+    migrar 503 2
+    migrar 504 2
+    migrar 505 2
+    base salvar cenario-500
+    ;;
+  preparar-400)
+    # FASE 10, a Estrutura (módulo 3, 02/12/2026): a partir da base "cenario-500" (o login novo vai à produção antes da Estrutura: rode preparar-500 antes),
+    # aplica a 400 duas vezes (os cargos, os mandatos e a ficha; prova a idempotência); salva "cenario-400" (e2e-400). Depois, a 401 duas vezes (o motivo
+    # VENCIDO); salva "cenario-401". Desde a F4, pôr no cargo cria o termo de posse: o e2e-401 (pôr no cargo e o painel) roda na "cenario-402" (preparar-402).
+    cd "$AQUI"
+    base restaurar cenario-500
     migrar 400 2
     base salvar cenario-400
     migrar 401 2
@@ -349,7 +364,7 @@ case "$1" in
     ;;
   preparar-402)
     # FASE 10, a Estrutura, F4 (03/12/2026): a partir da "cenario-401", a 402 duas vezes (o termo de posse: os modelos, o modelo de cada cargo, o termo de
-    # cada mandato; prova a idempotência); salva "cenario-402" (e2e-402, o termo de posse).
+    # cada mandato; prova a idempotência); salva "cenario-402" (e2e-402, o termo de posse; o aceite com a senha própria do login novo).
     cd "$AQUI"
     base restaurar cenario-401
     migrar 402 2
@@ -370,6 +385,14 @@ case "$1" in
     base restaurar cenario-410
     migrar 411 2
     base salvar cenario-411
+    ;;
+  preparar-430)
+    # FASE 10, a Estrutura, F5 (04/12/2026): a partir da "cenario-402", a 430 duas vezes (os perfis dos cargos, com as marcas da r36; prova a
+    # idempotência); salva "cenario-430" (e2e-430, o acesso pelo cargo).
+    cd "$AQUI"
+    base restaurar cenario-402
+    migrar 430 2
+    base salvar cenario-430
     ;;
   roteiro)
     shift

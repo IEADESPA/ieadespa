@@ -48,7 +48,14 @@ function paragrafo(doc, titulo, texto, { tamanho = 9.5 } = {}) {
   doc.moveDown(0.35);
 }
 
-function gerarPdfTermo(termo, { emitidoEm } = {}) {
+// A linha do pé da folha 2: a assinatura eletrônica com o código de conferência; no EXEMPLO do modelo (r34-modelos, "Ver como fica no PDF"), o aviso de
+// que é exemplo, sem código, sem QR e sem assinatura.
+const linhaDoPe = (termo, { exemplo = false } = {}) => (exemplo
+  ? "EXEMPLO DO MODELO, SEM VALOR: o termo de verdade sai com o nome, o CPF e o endereço da pessoa, as quatro assinaturas, o código de conferência e o QR."
+  : `Assinado eletronicamente pelo sistema da IEADESPA (MP nº 2.200-2/2001, art. 10, § 2º, e Lei nº 14.063/2020), com a senha de cada um. `
+    + `Código de conferência: ${termo.codigo}. Resumo do texto assinado: ${regras.resumoCurto(termo.resumo)}.`);
+
+function gerarPdfTermo(termo, { emitidoEm, exemplo = false } = {}) {
   const doc = new PDFDocument({ size: "A4", margins: { top: M, bottom: 24, left: M, right: M }, info: { Title: `Termo de posse ${termo.protocolo}`, Author: "IEADESPA", Lang: "pt-BR" } });
   const largura = doc.page.width - 2 * M;
 
@@ -84,23 +91,26 @@ function gerarPdfTermo(termo, { emitidoEm } = {}) {
   }
   doc.roundedRect(M, yCaixa, largura, y - yCaixa + 3, 6).lineWidth(0.8).strokeColor(LINHA).stroke();
   doc.y = y + 12;
-  doc.font("Helvetica").fontSize(8.5).fillColor("#3B4A63")
-    .text("Baixam este PDF, que tem o CPF e o endereço: a própria pessoa, quem a pôs no cargo, o Presidente e o Secretário Geral.", M, doc.y, { width: largura });
+  if (!exemplo) {
+    doc.font("Helvetica").fontSize(8.5).fillColor("#3B4A63")
+      .text("Baixam este PDF, que tem o CPF e o endereço: a própria pessoa, quem a pôs no cargo, o Presidente e o Secretário Geral.", M, doc.y, { width: largura });
+  }
 
   // a linha da assinatura eletrônica (r35), embaixo, com o QR ao lado
   const qr = 92;
   const yBase = doc.page.height - M - qr;
-  const linha = `Assinado eletronicamente pelo sistema da IEADESPA (MP nº 2.200-2/2001, art. 10, § 2º, e Lei nº 14.063/2020), com a senha de cada um. `
-    + `Código de conferência: ${termo.codigo}. Resumo do texto assinado: ${regras.resumoCurto(termo.resumo)}.`;
-  const larguraLinha = largura - qr - 16;
+  const linha = linhaDoPe(termo, { exemplo });
+  const larguraLinha = exemplo ? largura : largura - qr - 16;
   doc.font("Helvetica").fontSize(8.5);
   const alturaLinha = doc.heightOfString(linha, { width: larguraLinha - 16 }) + 14;
   doc.roundedRect(M, yBase - 4, larguraLinha, alturaLinha, 5).lineWidth(1.2).strokeColor(MARINHO).fillAndStroke("#F7F9FC", MARINHO);
   doc.fillColor(MARINHO).font("Helvetica").fontSize(8.5).text(linha, M + 8, yBase + 3, { width: larguraLinha - 16 });
   const emitido = emitidoEm || new Date().toISOString().slice(0, 10);
+  const dia = `${emitido.slice(8, 10)}/${emitido.slice(5, 7)}/${emitido.slice(0, 4)}`;
   doc.font("Helvetica").fontSize(8).fillColor("#3B4A63")
-    .text(`Emitido pelo sistema da IEADESPA em ${emitido.slice(8, 10)}/${emitido.slice(5, 7)}/${emitido.slice(0, 4)}. Vale sem assinatura de caneta: confira pelo QR.`,
+    .text(exemplo ? `Exemplo gerado pelo sistema da IEADESPA em ${dia}.` : `Emitido pelo sistema da IEADESPA em ${dia}. Vale sem assinatura de caneta: confira pelo QR.`,
       M, yBase + alturaLinha + 4, { width: larguraLinha });
+  if (exemplo) return gerarBuffer(doc);
   desenharQrNoPdf(doc, urlDoQr(termo.codigo), { x: M + largura - qr, y: yBase - 18, tamanho: qr });
   doc.font("Helvetica").fontSize(7).fillColor(CINZA)
     .text("Confira se este termo é verdadeiro: aponte a câmera do celular para o código.", M + largura - qr - 8, yBase + qr - 14, { width: qr + 8, align: "center" });
@@ -108,4 +118,4 @@ function gerarPdfTermo(termo, { emitidoEm } = {}) {
   return gerarBuffer(doc);
 }
 
-module.exports = { gerarPdfTermo, urlDoQr };
+module.exports = { gerarPdfTermo, linhaDoPe, urlDoQr };

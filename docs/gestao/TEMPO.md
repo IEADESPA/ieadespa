@@ -9,3 +9,10 @@
 | --- | --- | --- | --- | --- | --- |
 | 01/12/2026 | #103 | Perfis de acesso: o erro 500 ao salvar um cargo com muitas funções (com o ajuste do portão) | 1,0 | 2,5 | +1,5 |
 | 01/12/2026 | #104 | Membros: o cadeado da Sede para a área e a Geral e o nome Sede administrativa | 2,0 | 1,0 | −1,0 |
+| 02/12/2026 | #82 | Financeiro parte 4: o dízimo digital fechado (pares r22, homolog; parcial: falta o portão) | — | 1,2 | — |
+| 02/12/2026 | #78 | Saída do rol: a fatia 1 (o membro sai, a carta e o PDF, homolog) e o começo da fatia 2 (parcial) | — | 2,4 | — |
+| 02/12/2026 | #106 | Conferência das telas do Membros, missões 1 a 10 (parcial: pausada por ordem) | — | 1,3 | — |
+| 02/12/2026 | #83 | Financeiro parte 5: o repasse e o recibo (parcial: faltam o homolog e o portão) | — | 2,5 | — |
+| 02/12/2026 | #84 | Financeiro parte 6: o caixa único, o servidor e a tela (parcial) | — | 0,8 | — |
+| 02/12/2026 | #87 | Estrutura: F1 (a leitura) e F3 (a diretoria e os cargos) (parcial) | — | 2,0 | — |
+| 02/12/2026 | — | Sessão principal: coordenação e a queda da API do Azure (14h20 a 15h51, prova e acompanhamento) | — | 2,0 | — |

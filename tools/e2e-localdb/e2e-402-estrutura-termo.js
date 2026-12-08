@@ -4,9 +4,11 @@
 //  - o esquema da 402 (duas vezes): os 7 modelos, o modelo de cada cargo (os da Geral sem termo), o termo dos mandatos que já existiam;
 //  - pôr no cargo cria o termo pendente, com o código de conferência e o protocolo; quem deu a posse já assinou;
 //  - a pessoa: os meus termos, o meu termo com o CPF inteiro, o de outra pessoa igual ao que não existe (404);
-//  - o aceite com o PIN: sem a frase (400), a senha errada (422, a tentativa contada junto com a entrada), a certa (o texto guardado com o resumo SHA-256,
-//    o aparelho, a tentativa limpa), de novo (409); o PIN provisório não assina; o bloqueio depois de 5 erros (429, mesmo com a senha certa);
-//  - o aceite com a senha da liderança (o Art. 117 do dirigente) e no balcão (a senha DELA, quem atendeu e onde; fora do alcance, 404);
+//  - o aceite com a SENHA PRÓPRIA (a do login novo, #120): o PIN de 4 números não assina (crie a senha); sem a frase (400), a senha errada (422, a tentativa
+//    contada junto com a entrada, no canal SENHA), a certa (o texto guardado com o resumo SHA-256, o aparelho, a tentativa limpa), de novo (409); a senha
+//    provisória não assina; o bloqueio depois de 5 erros (429, mesmo com a senha certa);
+//  - a senha velha do cargo não assina; a senha própria do dirigente, sim (o Art. 117); o aceite no balcão (a senha DELA, quem atendeu e onde; fora do
+//    alcance, 404);
 //  - as listas do nível (local, área, Geral) e o PDF de quem pôs no cargo; o lote do Presidente (a sessão da Geral) e do Secretário Geral (a sessão do PIN:
 //    vale o mandato, não a permissão), só o que está pronto; quem não tem o cargo da Geral recebe 404;
 //  - o PDF só para os quatro (o CPF inteiro só para a pessoa e a Geral; a trilha de cada PDF); os modelos (só a Geral; o do dirigente não muda; o
@@ -62,6 +64,7 @@ async function principal() {
   const { chamarRota } = require("./lib-afm");
   const pool = await L.obterPool();
   const pinMembro = require(path.join(L.API, "shared/pinMembro"));
+  const senhas = require(path.join(L.API, "shared/senhaPessoa"));
   if (process.env.E2E_RCSI !== "0") {
     await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE");
     ok((await escalar("SELECT CAST(is_read_committed_snapshot_on AS INT) FROM sys.databases WHERE name = DB_NAME()")) === 1, "READ_COMMITTED_SNAPSHOT ligado (como o Azure SQL)");
@@ -148,58 +151,64 @@ async function principal() {
   const nada = await T(TOKENS.pin(M.sueli), "GET", "meu", 99999999);
   ok(outra.status === 404 && JSON.stringify(outra.body) === JSON.stringify(nada.body), "o termo de outra pessoa responde igual ao que não existe (404)");
 
-  console.log("== o aceite com o PIN ==");
+  console.log("== o aceite com a senha própria ==");
   await pinMembro.gravarPin(pool, M.debora, "4821");
-  r = await T(TOKENS.pin(M.debora), "POST", "meu", tDebora, { senha: "4821" });
+  r = await T(TOKENS.pin(M.debora), "POST", "meu", tDebora, { frase: true, senha: "4821" });
+  ok(r.status === 422 && r.body.motivo === "SEM_CREDENCIAL" && !/PIN/.test(r.body.mensagem), "o PIN de 4 números não assina: crie a senha própria", JSON.stringify(r.body));
+  await senhas.gravarSenha(pool, M.debora, "Debora-Senha-402");
+  r = await T(TOKENS.pin(M.debora), "POST", "meu", tDebora, { senha: "Debora-Senha-402" });
   ok(r.status === 400, "sem a frase marcada: 400", r.status);
-  r = await T(TOKENS.pin(M.debora), "POST", "meu", tDebora, { frase: true, senha: "4822" }, {}, ANDROID);
+  r = await T(TOKENS.pin(M.debora), "POST", "meu", tDebora, { frase: true, senha: "Debora-Senha-403" }, {}, ANDROID);
   ok(r.status === 422 && r.body.motivo === "ERRADA", "a senha errada: 422 (a sessão continua)", JSON.stringify(r.body));
-  ok((await escalar("SELECT Falhas FROM AcessoTentativas WHERE MembroId = @m AND Canal = N'PIN'", { m: M.debora })) === 1, "a tentativa errada conta junto com as da entrada (canal PIN)");
-  ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaTermos' AND RegistroId = @id AND Acao = N'ACEITE_RECUSADO'", { id: tDebora })) === 1, "a recusa fica na trilha");
-  r = await T(TOKENS.pin(M.debora), "POST", "meu", tDebora, { frase: true, senha: "4821" }, {}, ANDROID);
+  ok((await escalar("SELECT Falhas FROM AcessoTentativas WHERE MembroId = @m AND Canal = N'SENHA'", { m: M.debora })) === 1, "a tentativa errada conta junto com as da entrada (canal SENHA)");
+  ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaTermos' AND RegistroId = @id AND Acao = N'ACEITE_RECUSADO'", { id: tDebora })) === 2, "as recusas ficam na trilha (o PIN e a senha errada)");
+  r = await T(TOKENS.pin(M.debora), "POST", "meu", tDebora, { frase: true, senha: "Debora-Senha-402" }, {}, ANDROID);
   ok(r.status === 200 && r.body.codigo === linha.Codigo && /^\d{2}\/\d{2}\/\d{4}, às \d{1,2}h\d{2}$/.test(r.body.aceitoEm), "a senha certa: aceito, com o código e a hora", JSON.stringify(r.body));
   const aceito = await L.um("SELECT AceitoComo, AceitoAparelho, Texto, Resumo FROM EstruturaTermos WHERE TermoId = @id", { id: tDebora });
   ok(aceito.AceitoComo === "PESSOA" && aceito.AceitoAparelho === "celular Android", "aceito pela pessoa, no celular Android");
   ok(aceito.Texto.includes("529.982.247-25") && aceito.Texto.endsWith("e que essa assinatura eletrônica vale como a minha."), "o texto guardado tem a qualificação e termina com a frase");
   ok(crypto.createHash("sha256").update(aceito.Texto, "utf8").digest("hex").toUpperCase() === aceito.Resumo, "o resumo guardado é o SHA-256 do texto guardado");
-  ok((await escalar("SELECT Falhas FROM AcessoTentativas WHERE MembroId = @m AND Canal = N'PIN'", { m: M.debora })) === 0, "o acerto limpa a conta das tentativas");
-  r = await T(TOKENS.pin(M.debora), "POST", "meu", tDebora, { frase: true, senha: "4821" });
+  ok((await escalar("SELECT Falhas FROM AcessoTentativas WHERE MembroId = @m AND Canal = N'SENHA'", { m: M.debora })) === 0, "o acerto limpa a conta das tentativas");
+  r = await T(TOKENS.pin(M.debora), "POST", "meu", tDebora, { frase: true, senha: "Debora-Senha-402" });
   ok(r.status === 409, "aceitar de novo: 409", r.status);
   ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaTermos' AND RegistroId = @id AND Acao = N'ACEITO'", { id: tDebora })) === 1, "um aceite só na trilha");
 
-  console.log("== o PIN provisório e o bloqueio ==");
-  await pinMembro.gravarPin(pool, M.sueli, "5937", { provisorioPor: M.abel });
-  r = await T(TOKENS.pin(M.sueli), "POST", "meu", tSueli, { frase: true, senha: "5937" });
-  ok(r.status === 422 && r.body.motivo === "PROVISORIO", "o PIN provisório (que a secretaria conhece) não assina", JSON.stringify(r.body));
-  await pinMembro.gravarPin(pool, M.sueli, "5937");
+  console.log("== a senha provisória e o bloqueio ==");
+  await senhas.gravarSenha(pool, M.sueli, senhas.formaDaProvisoria("K7P3-XM9Q"), { provisoriaPor: M.abel });   // como a rota grava (GestaoPinMembro)
+  r = await T(TOKENS.pin(M.sueli), "POST", "meu", tSueli, { frase: true, senha: "K7P3-XM9Q" });
+  ok(r.status === 422 && r.body.motivo === "PROVISORIO", "a senha provisória (que a secretaria conhece) não assina", JSON.stringify(r.body));
+  await senhas.gravarSenha(pool, M.sueli, "Sueli-Senha-402");
   const st = [];
-  for (let i = 0; i < 6; i++) st.push((await T(TOKENS.pin(M.sueli), "POST", "meu", tSueli, { frase: true, senha: "1111" })).status);
+  for (let i = 0; i < 6; i++) st.push((await T(TOKENS.pin(M.sueli), "POST", "meu", tSueli, { frase: true, senha: "Sueli-Errada-1" })).status);
   ok(JSON.stringify(st) === JSON.stringify([422, 422, 422, 422, 422, 429]), "5 erros bloqueiam: o 6º já é 429", JSON.stringify(st));
-  r = await T(TOKENS.pin(M.sueli), "POST", "meu", tSueli, { frase: true, senha: "5937" });
+  r = await T(TOKENS.pin(M.sueli), "POST", "meu", tSueli, { frase: true, senha: "Sueli-Senha-402" });
   ok(r.status === 429, "bloqueada: nem a senha certa passa", r.status);
-  await pinMembro.limparTentativas(pool, M.sueli, "PIN");
+  await pinMembro.limparTentativas(pool, M.sueli, "SENHA");
 
   console.log("== o aceite no balcão ==");
-  r = await T(TOKENS.localMS, "POST", "balcao", tSueli, { frase: true, senha: "5937" });
-  const nadaB = await T(TOKENS.localMS, "POST", "balcao", 99999999, { frase: true, senha: "5937" });
+  r = await T(TOKENS.localMS, "POST", "balcao", tSueli, { frase: true, senha: "Sueli-Senha-402" });
+  const nadaB = await T(TOKENS.localMS, "POST", "balcao", 99999999, { frase: true, senha: "Sueli-Senha-402" });
   ok(r.status === 404 && JSON.stringify(r.body) === JSON.stringify(nadaB.body), "a secretaria de outra congregação: igual ao que não existe (404)");
   ok((await escalar("SELECT COUNT(*) FROM AcessoTentativas WHERE MembroId = @m AND Falhas > 0", { m: M.sueli })) === 0, "e nem gastou tentativa da Sueli");
-  r = await T(TOKENS.semEstrutura, "POST", "balcao", tSueli, { frase: true, senha: "5937" });
+  r = await T(TOKENS.semEstrutura, "POST", "balcao", tSueli, { frase: true, senha: "Sueli-Senha-402" });
   ok(r.status === 403, "sem a permissão 'estrutura': 403", r.status);
-  r = await T(TOKENS.local, "POST", "balcao", tSueli, { frase: true, senha: "5937" });
+  r = await T(TOKENS.local, "POST", "balcao", tSueli, { frase: true, senha: "Sueli-Senha-402" });
   ok(r.status === 200, "no balcão de Vila Nova, a Sueli digita a senha dela: aceito", JSON.stringify(r.body));
   const balcao = await L.um("SELECT AceitoComo, AtendidoPor, AtendidoOnde FROM EstruturaTermos WHERE TermoId = @id", { id: tSueli });
   ok(balcao.AceitoComo === "BALCAO" && Number(balcao.AtendidoPor) === M.abel && balcao.AtendidoOnde === `secretaria de ${VN}`, "fica quem atendeu e onde", JSON.stringify(balcao));
 
-  console.log("== a senha da liderança (o dirigente, com o Art. 117) ==");
+  console.log("== a senha velha do cargo não assina; a própria, sim (o dirigente, com o Art. 117) ==");
   const papel = await escalar("SELECT TOP 1 PapelId FROM Papeis ORDER BY PapelId");
   await q("INSERT INTO Lideranca (MembroId, Tipo, Escopo, PapelId, EscopoTipo, EscopoId, SenhaHash) VALUES (@m, N'Dirigente', N'congregação', @p, N'CONGREGACAO', @c, @h)",
     { m: M.abel, p: papel, c: vn, h: L.auth.hashSenha("Senha-Abel-E2E-402") });
-  r = await T(TOKENS.pin(M.abel), "POST", "meu", tAbel, { frase: true, senha: "Senha-errada-402" });
-  ok(r.status === 422, "a senha da liderança errada: 422", r.status);
-  ok((await escalar("SELECT Falhas FROM AcessoTentativas WHERE MembroId = @m AND Canal = N'SENHA'", { m: M.abel })) === 1, "conta no canal da senha");
   r = await T(TOKENS.pin(M.abel), "POST", "meu", tAbel, { frase: true, senha: "Senha-Abel-E2E-402" });
-  ok(r.status === 200, "a senha da liderança certa: aceito", JSON.stringify(r.body));
+  ok(r.status === 422 && r.body.motivo === "SEM_CREDENCIAL", "a senha velha do cargo, mesmo certa, não assina (a passagem é só na entrada)", JSON.stringify(r.body));
+  await senhas.gravarSenha(pool, M.abel, "Abel-Senha-402");
+  r = await T(TOKENS.pin(M.abel), "POST", "meu", tAbel, { frase: true, senha: "Senha-errada-402" });
+  ok(r.status === 422, "a senha própria errada: 422", r.status);
+  ok((await escalar("SELECT Falhas FROM AcessoTentativas WHERE MembroId = @m AND Canal = N'SENHA'", { m: M.abel })) === 1, "conta no canal da senha");
+  r = await T(TOKENS.pin(M.abel), "POST", "meu", tAbel, { frase: true, senha: "Abel-Senha-402" });
+  ok(r.status === 200, "a senha própria certa: aceito", JSON.stringify(r.body));
   ok((await escalar("SELECT CASE WHEN Texto LIKE N'%DA ADESÃO LEGAL E ESTATUTÁRIA:%' AND Texto LIKE N'TERMO DE POSSE E ADESÃO AO REGIMENTO INTERNO - IEADESPA%' THEN 1 ELSE 0 END FROM EstruturaTermos WHERE TermoId = @id", { id: tAbel })) === 1,
     "o termo do dirigente é o do Art. 117");
 
@@ -234,18 +243,38 @@ async function principal() {
   r = await T(TOKENS.geral, "GET", "assinar");
   ok(r.status === 200 && r.body.papel === "PRESIDENTE" && r.body.numeros.prontos === 3 && r.body.numeros.esperandoPessoa >= 2, "o Presidente: 3 prontos para assinar", JSON.stringify(r.body.numeros));
   ok(/^\d{4}-\d{2}-\d{2}$/.test(r.body.hoje || "") && r.body.papelNome === "Presidente", "a lista do lote traz o dia de hoje e o nome do papel (o cabeçalho da tela)", r.body.hoje);
-  await pinMembro.gravarPin(pool, M.samuel, "7315");
-  r = await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: [tDebora, tSueli, tDavi, 99999999], frase: true, senha: "7316" });
+  // o painel (F4): o termo pendente conta até a pessoa aceitar; o Presidente vê "N termos para assinar" em primeiro, a mesma conta da página dele
+  const PAINEL = async (quem) => (await chamarRota("Estrutura/index.js", { metodo: "GET", binding: { acao: "painel" }, token: TOKENS[quem]() })).body;
+  const pendentesEm = (tipo, nomes) => escalar(`SELECT COUNT(*) FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
+      LEFT JOIN Congregacoes c ON em.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = em.EscopoId LEFT JOIN Areas a ON em.EscopoTipo = N'AREA' AND a.AreaId = em.EscopoId
+    WHERE t.AceitoEm IS NULL AND em.EncerradoEm IS NULL AND em.Fim >= CAST(SYSDATETIME() AS DATE)
+      AND (${tipo === "todas" ? "1 = 1" : "c.Nome IN (SELECT value FROM OPENJSON(@n)) OR a.AreaId IN (SELECT AreaId FROM Congregacoes WHERE Nome IN (SELECT value FROM OPENJSON(@n)) AND @area = 1)"})`,
+  { n: JSON.stringify(nomes || []), area: tipo === "area" ? 1 : 0 });
+  const lotePres = r.body.numeros;
+  let pn = await PAINEL("geral");
+  ok(pn.precisa[0] && pn.precisa[0].chave === "assinar" && pn.precisa[0].titulo === `${lotePres.prontos} termos para assinar` && pn.precisa[0].acao.tela === "assinar",
+    "o painel do Presidente: \"3 termos para assinar\" em primeiro", JSON.stringify(pn.precisa[0]));
+  ok(pn.numeros.termos === await pendentesEm("todas") && pn.numeros.termos > 0, "o painel da Geral: os termos ainda sem o aceite da pessoa", pn.numeros.termos);
+  ok(pn.areas.reduce((s, a) => s + a.termos, 0) === pn.numeros.termos, "a coluna Termos das áreas soma o total");
+  pn = await PAINEL("local");
+  ok(pn.numeros.termos === await pendentesEm("cong", [VN]), "o painel de Vila Nova: os termos dela sem o aceite", pn.numeros.termos);
+  ok(!pn.precisa.some((x) => x.chave === "assinar"), "o local não vê \"termos para assinar\"");
+  pn = await PAINEL("pastor");
+  ok(pn.numeros.termos === await pendentesEm("area", [VN, MS]), "o painel da área: as congregações e a diretoria da área", pn.numeros.termos);
+  await senhas.gravarSenha(pool, M.samuel, "Samuel-Senha-402");
+  r = await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: [tDebora, tSueli, tDavi, 99999999], frase: true, senha: "Samuel-Senha-403" });
   ok(r.status === 422, "a senha errada do Presidente: 422", r.status);
-  r = await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: [tDebora, tSueli, tDavi, 99999999], frase: true, senha: "7315" });
+  r = await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: [tDebora, tSueli, tDavi, 99999999], frase: true, senha: "Samuel-Senha-402" });
   ok(r.status === 200 && r.body.assinados === 2 && r.body.deFora === 2, "assina só o que está pronto (o da área ainda espera a pessoa)", JSON.stringify(r.body));
   ok((await escalar("SELECT COUNT(*) FROM EstruturaTermos WHERE TermoId IN (@a, @b) AND PresidenteId = @s AND PresidenteEm IS NOT NULL", { a: tDebora, b: tSueli, s: M.samuel })) === 2, "as duas assinaturas do Presidente gravadas");
-  r = await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: [tDebora], frase: true, senha: "7315" });
+  r = await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: [tDebora], frase: true, senha: "Samuel-Senha-402" });
   ok(r.status === 200 && r.body.assinados === 0, "assinar de novo não muda nada");
-  await pinMembro.gravarPin(pool, M.jonas, "2864");
+  pn = await PAINEL("geral");
+  ok(pn.precisa[0] && pn.precisa[0].titulo === `${lotePres.prontos - 2} termo para assinar`, "depois de assinar 2, o painel do Presidente diz o que falta", JSON.stringify(pn.precisa[0]));
+  await senhas.gravarSenha(pool, M.jonas, "Jonas-Senha-402");
   r = await T(TOKENS.pin(M.jonas), "GET", "assinar");
   ok(r.status === 200 && r.body.papel === "SECRETARIO" && r.body.numeros.presidenteAssinou === 2, "o Secretário Geral (pela sessão do PIN: vale o mandato) vê o que o Presidente já assinou", JSON.stringify(r.body.numeros));
-  r = await T(TOKENS.pin(M.jonas), "POST", "assinar", undefined, { termoIds: [tDebora, tAbel], frase: true, senha: "2864" });
+  r = await T(TOKENS.pin(M.jonas), "POST", "assinar", undefined, { termoIds: [tDebora, tAbel], frase: true, senha: "Jonas-Senha-402" });
   ok(r.status === 200 && r.body.assinados === 2, "o Secretário Geral assina antes ou depois do Presidente", JSON.stringify(r.body));
   r = await T(TOKENS.pastor, "GET", "lista");
   ok(r.body.numeros.completos + r.body.numeros.faltaGeral + r.body.numeros.esperandoPessoa === r.body.numeros.termos && r.body.numeros.completos === r.body.lista.filter((x) => x.falta === "completo").length,
@@ -276,6 +305,16 @@ async function principal() {
   r = await T(TOKENS.pin(M.comum), "GET", "meu", tComum);
   ok(r.body.termo.parte1[1][1].endsWith(NOVO), "o termo ainda pendente usa o modelo novo");
   ok(!(await escalar("SELECT Texto FROM EstruturaTermos WHERE TermoId = @id", { id: tSueli })).includes(NOVO), "o termo já aceito fica como foi aceito");
+  // "Ver como fica no PDF": o termo de exemplo do modelo, com o texto de hoje, só para a Geral
+  ok(/^\d{4}-\d{2}-\d{2}$/.test((await T(TOKENS.geral, "GET", "modelos")).body.hoje), "a lista dos modelos traz o dia de hoje");
+  ok((await T(TOKENS.local, "GET", "modelos", "TESOUREIRO")).status === 403, "o local não baixa o exemplo do modelo (403)");
+  ok((await T(TOKENS.geral, "GET", "modelos", "NAOEXISTE")).status === 404, "o modelo que não existe: 404");
+  ok((await T(TOKENS.geral, "GET", "modelos", "teso'; --")).status === 400, "a chave lixo: 400, sem ir ao banco");
+  const trilhaAntes = await escalar("SELECT COUNT(*) FROM AuditLog WHERE Acao = N'PDF_BAIXADO'");
+  r = await T(TOKENS.geral, "GET", "modelos", "TESOUREIRO");
+  ok(r.status === 200 && Buffer.isBuffer(r.body) && r.body.subarray(0, 5).toString() === "%PDF-" && /exemplo-termo-tesoureiro\.pdf/.test(r.headers["Content-Disposition"]),
+    "a Geral baixa o PDF de exemplo do tesoureiro", r.status);
+  ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE Acao = N'PDF_BAIXADO'")) === trilhaAntes, "o exemplo não é o termo de ninguém: não entra na trilha dos PDFs");
 
   console.log("== a página pública do QR ==");
   const cod = (id) => escalar("SELECT Codigo FROM EstruturaTermos WHERE TermoId = @id", { id });
@@ -293,8 +332,8 @@ async function principal() {
 
   console.log("== o mandato encerrado ==");
   await q("UPDATE EstruturaMandatos SET EncerradoEm = @h, Motivo = N'ERRO' WHERE MandatoId = (SELECT MandatoId FROM EstruturaTermos WHERE TermoId = @id)", { h: hoje, id: tComum });
-  await pinMembro.gravarPin(pool, M.comum, "3846");
-  r = await T(TOKENS.pin(M.comum), "POST", "meu", tComum, { frase: true, senha: "3846" });
+  await senhas.gravarSenha(pool, M.comum, "Comum-Senha-402");
+  r = await T(TOKENS.pin(M.comum), "POST", "meu", tComum, { frase: true, senha: "Comum-Senha-402" });
   ok(r.status === 409, "o cargo que não está mais com a pessoa: o termo não se aceita (409)", r.status);
   r = await T(TOKENS.pin(M.comum), "GET", "meus");
   ok(r.body.lista.length === 0, "e sai dos meus termos");
@@ -321,7 +360,7 @@ async function principal() {
       const s = (await T(TOKENS.pin(M.raul), "POST", "meu", tDavi, corpo)).status;
       if (s >= 500) quinhentos++;
     }
-    const s2 = (await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: v, frase: true, senha: "7315" })).status;
+    const s2 = (await T(TOKENS.geral, "POST", "assinar", undefined, { termoIds: v, frase: true, senha: "Samuel-Senha-402" })).status;
     const s3 = (await T(TOKENS.local, "GET", "termo", v)).status;
     const s4 = (await QR(v)).status;
     if (s2 >= 500 || s3 >= 500 || s4 >= 500) quinhentos++;
@@ -331,8 +370,8 @@ async function principal() {
   console.log("== a corrida: dois aceites do mesmo termo ao mesmo tempo ==");
   r = await POR("local", pedido(K.vice, 1, "CONGREGACAO", vn, M.raul));
   const tRaul = r.body.termoId;
-  await pinMembro.gravarPin(pool, M.raul, "6174");
-  const rs = await disparar([{ termoId: tRaul, membroId: M.raul, senha: "6174" }, { termoId: tRaul, membroId: M.raul, senha: "6174" }]);
+  await senhas.gravarSenha(pool, M.raul, "Raul-Senha-402");
+  const rs = await disparar([{ termoId: tRaul, membroId: M.raul, senha: "Raul-Senha-402" }, { termoId: tRaul, membroId: M.raul, senha: "Raul-Senha-402" }]);
   ok(rs.every((x) => x.ok && x.status < 500), "sem erro 500", JSON.stringify(rs));
   ok(rs.filter((x) => x.status === 200).length === 1 && rs.filter((x) => x.status === 409).length === 1, "um aceite só fica; o outro recebe 409", JSON.stringify(rs));
   ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaTermos' AND RegistroId = @id AND Acao = N'ACEITO'", { id: tRaul })) === 1, "uma linha só na trilha");

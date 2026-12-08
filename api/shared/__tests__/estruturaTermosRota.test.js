@@ -13,6 +13,7 @@ jest.mock("../estruturaTermoDb", () => ({
   listaDoNivel: jest.fn(async () => ({ nivel: "local", ano: 2027, numeros: { termos: 1 }, lista: [] })),
   modelos: jest.fn(async () => ({ ano: 2027, lista: [] })),
   salvarModelo: jest.fn(async () => ({ salvo: true })),
+  exemploDoModelo: jest.fn(async (pool, chave) => (chave === "TESOUREIRO" ? { termo: { arquivo: "exemplo-termo-tesoureiro.pdf" } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Modelo não encontrado." } } })),
   loteDoAssinante: jest.fn(async (pool, membroId) => (membroId === 100 ? { papel: "PRESIDENTE", lista: [] } : { erro: { status: 404, body: { sucesso: false, mensagem: "Termo não encontrado." } } })),
   assinarLote: jest.fn(async () => ({ assinados: 2, deFora: 0 })),
   abrir: jest.fn(async () => ({ termo: { termoId: 7 } })),
@@ -20,9 +21,17 @@ jest.mock("../estruturaTermoDb", () => ({
   conferir: jest.fn(async (pool, codigo) => (codigo === "D4M8K27QX" ? { situacao: "VALENDO", protocolo: "TP-2027-00112", nome: "Débora Lima" } : null))
 }));
 jest.mock("../pdfTermoPosse", () => ({ gerarPdfTermo: jest.fn(async () => Buffer.from("%PDF-1.3 de mentira")) }));
+// F5: o aceite que liga o acesso do cargo reassina a MESMA sessão pela entrada (a mesma de auth/renovar)
+jest.mock("../entradaPessoa", () => ({
+  cargoDaPessoa: jest.fn(async (pool, membroId) => (membroId === 52 ? { suspenso: true } : membroId === 53 ? { cargo: { papelId: 1, geral: true } } : { cargo: null })),
+  pedeChave: jest.fn(async (pool, membroId, cargo) => !!(cargo && cargo.geral)),
+  concluir: jest.fn(async (pool, req, pessoa, cargo, opcoes) => ({ body: { sucesso: true, token: "token-novo", nome: pessoa.nome, tipo: "1º secretário · Vila Nova",
+    permissoes: ["pessoas", "estrutura"], matricula: pessoa.membroId, sid: opcoes.sid } }))
+}));
 
 const auth = require("../auth");
 const db = require("../estruturaTermoDb");
+const entrada = require("../entradaPessoa");
 const handler = require("../../EstruturaTermos/index.js");
 const conferir = require("../../ConferirTermo/index.js");
 
@@ -44,9 +53,9 @@ async function chamar({ metodo = "GET", acao = "", id, token, query = {}, corpo,
 beforeEach(() => jest.clearAllMocks());
 
 describe("a pessoa: os meus termos e o aceite com a senha", () => {
-  test("sem sessão: 401; a sessão do PIN provisório: 403 (cria o PIN antes); a do PIN: 200", async () => {
+  test("sem sessão: 401; a sessão do PIN provisório (de antes do login novo): 401, entre de novo; a do PIN: 200", async () => {
     expect((await chamar({ acao: "meus" })).res.status).toBe(401);
-    expect((await chamar({ acao: "meus", token: tok.provisorio() })).res.status).toBe(403);
+    expect((await chamar({ acao: "meus", token: tok.provisorio() })).res.status).toBe(401);
     const c = await chamar({ acao: "meus", token: tok.pin() });
     expect(c.res.status).toBe(200);
     expect(c.res.headers["Cache-Control"]).toBe("no-store");
@@ -74,6 +83,66 @@ describe("a pessoa: os meus termos e o aceite com a senha", () => {
   });
 });
 
+// F5 — o aceite liga o acesso do cargo NA HORA (r35-assinar: "O seu acesso de 1ª secretária já vale."): a MESMA sessão (o mesmo sid) volta reassinada com o
+// crachá relido do banco e a senha que acabou de ser digitada como a confirmação recente. Sem sid (token de teste), suspenso ou o acesso que ainda não vale
+// (a virada, os 90 dias): nada de sessão nova.
+describe("F5: o aceite que liga o acesso do cargo", () => {
+  const SID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  const comSid = (membroId = 50) => auth.reassinarSessao({ membroId, nome: "Débora Lima", via: "MEMBRO", sid: SID, nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [] });
+  const aceitou = (acesso) => db.aceitarMeu.mockImplementationOnce(async () => ({ aceitoEm: "05/01/2027, às 18h20", codigo: "D4M-8K2-7QX", acesso }));
+  test("vale hoje: a resposta traz o acesso e a MESMA sessão reassinada (o mesmo sid, a confirmação pela senha)", async () => {
+    aceitou({ vale: true, rotulo: "1º secretário", aPartirDe: null });
+    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: comSid(), corpo: { frase: true, senha: "Senha-Debora-1" } });
+    expect(c.res.status).toBe(200);
+    expect(c.res.body).toMatchObject({ sucesso: true, acesso: { vale: true, rotulo: "1º secretário" }, entrada: { token: "token-novo", matricula: 50, sid: SID } });
+    const [, , pessoa, cargo, opcoes] = entrada.concluir.mock.calls[0];
+    expect(pessoa).toEqual({ membroId: 50, nome: "Débora Lima" });
+    expect(cargo).toBeNull();
+    expect(opcoes).toMatchObject({ sid: SID, fator: { via: "SENHA" } });
+  });
+  test("o acesso que ainda não vale (o mandato do ano que vem): a resposta diz a partir de quando, sem sessão nova", async () => {
+    aceitou({ vale: false, rotulo: "1º secretário", aPartirDe: "2028-01-01" });
+    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: comSid(), corpo: { frase: true, senha: "Senha-Debora-1" } });
+    expect(c.res.body.acesso).toEqual({ vale: false, rotulo: "1º secretário", aPartirDe: "2028-01-01" });
+    expect(c.res.body.entrada).toBeUndefined();
+    expect(entrada.concluir).not.toHaveBeenCalled();
+  });
+  test("sem sid (a sessão sem linha) ou com o cargo suspenso: sem sessão nova", async () => {
+    aceitou({ vale: true, rotulo: "1º secretário", aPartirDe: null });
+    let c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: tok.pin(), corpo: { frase: true, senha: "Senha-Debora-1" } });
+    expect(c.res.status).toBe(200);
+    expect(c.res.body.entrada).toBeUndefined();
+    aceitou({ vale: true, rotulo: "1º secretário", aPartirDe: null });
+    c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: comSid(52), corpo: { frase: true, senha: "Senha-Debora-1" } });
+    expect(c.res.body.entrada).toBeUndefined();
+    expect(entrada.concluir).not.toHaveBeenCalled();
+  });
+  test("quem pede a chave do aparelho (a Geral, o Conselho Fiscal) numa sessão sem a chave: sem sessão nova (o acesso chega na entrada com a chave)", async () => {
+    aceitou({ vale: true, rotulo: "Dirigente", aPartirDe: null });
+    const semChave = auth.reassinarSessao({ membroId: 53, nome: "Samuel", via: "MEMBRO", sid: SID, nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [] });
+    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: semChave, corpo: { frase: true, senha: "Senha-Samuel-1" } });
+    expect(c.res.status).toBe(200);
+    expect(c.res.body.entrada).toBeUndefined();
+    expect(entrada.concluir).not.toHaveBeenCalled();
+  });
+  test("quem entrou com a chave: a sessão nova guarda a chave (a senha do aceite não rebaixa o fator)", async () => {
+    aceitou({ vale: true, rotulo: "Dirigente", aPartirDe: null });
+    const em = Date.now() - 60000;
+    const comChave = auth.reassinarSessao({ membroId: 53, nome: "Samuel", via: "SENHA", sid: SID, fator: { via: "CHAVE", em }, nivel: "GLOBAL",
+      escopoCongregacoes: "TODAS", permissoes: ["permissoes"], termosPendentes: [] });
+    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: comChave, corpo: { frase: true, senha: "Senha-Samuel-1" } });
+    expect(c.res.body.entrada).toMatchObject({ token: "token-novo" });
+    expect(entrada.concluir.mock.calls[0][4]).toMatchObject({ sid: SID, fator: { via: "CHAVE", em } });
+  });
+  test("o aceite no balcão não mexe na sessão de ninguém (a secretaria está na dela)", async () => {
+    db.aceitarNoBalcao.mockImplementationOnce(async () => ({ aceitoEm: "07/01/2027, às 9h00", codigo: "AAA-BBB-CCC", acesso: { vale: true, rotulo: "2º tesoureiro", aPartirDe: null } }));
+    const c = await chamar({ metodo: "POST", acao: "balcao", id: "7", token: tok.local(), corpo: { frase: true, senha: "Senha-Sueli-1" } });
+    expect(c.res.status).toBe(200);
+    expect(c.res.body.entrada).toBeUndefined();
+    expect(entrada.concluir).not.toHaveBeenCalled();
+  });
+});
+
 describe("a secretaria: a lista, o balcão e os modelos", () => {
   test("sem a permissão 'estrutura': 403 e o banco nem é chamado", async () => {
     for (const [metodo, acao, id] of [["GET", "lista"], ["POST", "balcao", "7"], ["GET", "modelos"]]) {
@@ -97,11 +166,25 @@ describe("a secretaria: a lista, o balcão e os modelos", () => {
   });
   test("os modelos: só a Geral; a chave malformada e o texto lixo são 400", async () => {
     expect((await chamar({ acao: "modelos", token: tok.local() })).res.status).toBe(403);
-    expect((await chamar({ acao: "modelos", token: tok.geral() })).res.status).toBe(200);
+    const lista = await chamar({ acao: "modelos", token: tok.geral() });
+    expect(lista.res.status).toBe(200);
+    expect(lista.res.body.hoje).toMatch(/^\d{4}-\d{2}-\d{2}$/); // a tela mostra a data no cabeçalho
     expect((await chamar({ metodo: "POST", acao: "modelos", id: "teso'; --", token: tok.geral(), corpo: { texto: "x".repeat(40) } })).res.status).toBe(400);
     expect((await chamar({ metodo: "POST", acao: "modelos", id: "TESOUREIRO", token: tok.geral(), corpo: { texto: "<b>curto</b>" } })).res.status).toBe(400);
     expect(db.salvarModelo).not.toHaveBeenCalled();
     expect((await chamar({ metodo: "POST", acao: "modelos", id: "TESOUREIRO", token: tok.geral(), corpo: { texto: "cuidar das contas da Congregação com zelo." } })).res.status).toBe(200);
+  });
+  test("ver como fica no PDF (r34-modelos): o exemplo do modelo, só a Geral, marcado como exemplo; a chave lixo é 400 e a que não existe, 404", async () => {
+    const pdf = require("../pdfTermoPosse");
+    expect((await chamar({ acao: "modelos", id: "TESOUREIRO", token: tok.local() })).res.status).toBe(403);
+    expect((await chamar({ acao: "modelos", id: "teso'; --", token: tok.geral() })).res.status).toBe(400);
+    expect((await chamar({ acao: "modelos", id: "NAOEXISTE", token: tok.geral() })).res.status).toBe(404);
+    expect(pdf.gerarPdfTermo).not.toHaveBeenCalled();
+    const c = await chamar({ acao: "modelos", id: "TESOUREIRO", token: tok.geral() });
+    expect(c.res.status).toBe(200);
+    expect(c.res.headers["Content-Type"]).toBe("application/pdf");
+    expect(c.res.headers["Content-Disposition"]).toMatch(/exemplo-termo-tesoureiro\.pdf/);
+    expect(pdf.gerarPdfTermo.mock.calls[0][1]).toMatchObject({ exemplo: true });
   });
 });
 

@@ -7,6 +7,9 @@ import type { Congregacao, Departamento, PaginaPreCadastros, PaginaTransferencia
 export type SecaoFicha = "resumo" | "dados" | "familia" | "vida" | "cargos" | "ministerios" | "assembleia" | "documentos" | "alteracoes";
 // as caixas do servidor (GestaoTransferencias): "andamento" = todas as pendentes do escopo; "paradas" só a Geral
 export type AbaTransferencias = "chegando" | "saindo" | "concluidos" | "paradas" | "andamento";
+// as abas de Fichas repetidas (r37-repetidas, aprovada em 08/12/2026)
+export type AbaRepetidas = "parecidas" | "numeros" | "juncoes" | "marcar";
+const ABAS_REPETIDAS: readonly AbaRepetidas[] = ["parecidas", "numeros", "juncoes", "marcar"];
 
 /** as telas do módulo (as do menu e as de dentro) */
 export type Rota =
@@ -19,7 +22,7 @@ export type Rota =
   | { readonly tela: "transferir"; readonly membroId: number | null }
   | { readonly tela: "transferencia"; readonly id: number }
   | { readonly tela: "desligamentos" }
-  | { readonly tela: "repetidas" }
+  | { readonly tela: "repetidas"; readonly aba: AbaRepetidas }
   | { readonly tela: "juntar"; readonly a: number; readonly b: number }
   | { readonly tela: "sugestoes" }
   | { readonly tela: "importar" }
@@ -31,7 +34,7 @@ export type Rota =
   | { readonly tela: "ficha"; readonly id: number; readonly secao: SecaoFicha };
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
-const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "repetidas", "sugestoes", "importar"] as const;
+const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "sugestoes", "importar"] as const;
 const SECOES: readonly SecaoFicha[] = ["resumo", "dados", "familia", "vida", "cargos", "ministerios", "assembleia", "documentos", "alteracoes"];
 /** a rota que chega de FORA (a casca, a busca do alto): só telas conhecidas, com ids inteiros; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -41,6 +44,7 @@ export function lerRota(x: unknown): Rota | null {
   if ((TELAS_SIMPLES as readonly unknown[]).includes(tela)) return { tela: tela as (typeof TELAS_SIMPLES)[number] };
   if (tela === "ficha") { const id = inteiro(o.id); return id ? { tela, id, secao: SECOES.includes(o.secao as SecaoFicha) ? (o.secao as SecaoFicha) : "resumo" } : null; }
   if (tela === "transferencias") return { tela, aba: o.aba === "saindo" || o.aba === "concluidos" || o.aba === "paradas" || o.aba === "andamento" ? o.aba : "chegando" };
+  if (tela === "repetidas") return { tela, aba: ABAS_REPETIDAS.includes(o.aba as AbaRepetidas) ? (o.aba as AbaRepetidas) : "parecidas" };
   if (tela === "transferir") return { tela, membroId: inteiro(o.membroId) };
   if (tela === "transferencia") { const id = inteiro(o.id); return id ? { tela, id } : null; }
   if (tela === "carteirinhas") return { tela, congregacaoId: inteiro(o.congregacaoId) };

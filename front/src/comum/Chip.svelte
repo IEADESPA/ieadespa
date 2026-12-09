@@ -17,4 +17,5 @@
   .info { background: var(--sv-mod-fundo); color: var(--sv-mod); }
   .neutro { background: var(--sv-linha); color: var(--sv-texto); }
   .ouro { background: var(--sv-ouro); color: #0A2342; }
+  .roxo { background: var(--sv-roxo-fundo); color: var(--sv-roxo); }
 </style>

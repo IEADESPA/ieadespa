@@ -8,7 +8,12 @@ const { registrarAuditoria } = require("./auditoria");
 // `soDaSecretaria` (a lista do próprio membro, M-1 da #90, decisão de 09/12/2026: "só a secretaria liga"): só o vínculo que a secretaria ligou. Quem ligou
 // não é nenhuma das duas pontas (o autoatendimento antigo gravava CriadoPor = a própria ficha); sem o registro de quem ligou (os antigos), vale como da secretaria.
 async function listarVinculosDeMembro(pool, sql, membroId, { soDaSecretaria = false } = {}) {
-  const filtro = soDaSecretaria ? "\n      AND (v.CriadoPor IS NULL OR v.CriadoPor NOT IN (v.MembroId, v.MembroParenteId))" : "";
+  // A lista da secretaria (GestaoVinculosFamiliares) fica com o SQL de sempre; só a do próprio membro (Meus vínculos)
+  // esconde o que ele mesmo ligou pelo autoatendimento antigo (M-1 da #90, 09/12/2026).
+  const ondeDoMembro = "v.MembroId = @membroId OR v.MembroParenteId = @membroId";
+  const onde = soDaSecretaria
+    ? `(${ondeDoMembro})\n      AND (v.CriadoPor IS NULL OR v.CriadoPor NOT IN (v.MembroId, v.MembroParenteId))`
+    : ondeDoMembro;
   const result = await pool.request().input("membroId", sql.Int, membroId).query(`
     SELECT v.VinculoId AS vinculoId,
            CASE WHEN v.MembroId = @membroId THEN v.MembroParenteId ELSE v.MembroId END AS outraPessoaId,
@@ -19,7 +24,7 @@ async function listarVinculosDeMembro(pool, sql, membroId, { soDaSecretaria = fa
     FROM VinculosFamiliares v
     JOIN TiposVinculoFamiliar t ON t.TipoVinculoId = v.TipoVinculoId
     JOIN MembroReferencia m2 ON m2.MembroId = CASE WHEN v.MembroId = @membroId THEN v.MembroParenteId ELSE v.MembroId END
-    WHERE (v.MembroId = @membroId OR v.MembroParenteId = @membroId)${filtro}
+    WHERE ${onde}
     ORDER BY m2.Nome`);
   return result.recordset;
 }

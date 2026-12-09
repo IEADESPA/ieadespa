@@ -131,3 +131,11 @@ describe("o estado de cada junção feita", () => {
     expect(R.estadoDaJuncao({ ...base, situacao: "DESFEITA" }).estado).toBe("DESFEITA");
   });
 });
+
+describe("#111: o aviso do registro reservado na comparação", () => {
+  test("a quem não tem \"disciplina\" nas duas fichas, só diz que é a Geral que junta; a quem tem, diz que é registro reservado", () => {
+    expect(R.avisoDoReservado(false)).toBe("Esta dupla só a Secretaria Geral junta: peça à Secretaria Geral.");
+    expect(R.avisoDoReservado(false)).not.toMatch(/registro|reservad|disciplin/i);
+    expect(R.avisoDoReservado(true)).toBe("Uma das fichas tem registros que só a Secretaria Geral pode juntar: peça à Secretaria Geral.");
+  });
+});

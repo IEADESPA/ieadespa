@@ -306,6 +306,47 @@ async function principal() {
   ok(jT.status === 200 && sem.status === 428 && (await juncao(jT.body.juncaoId)).Situacao === "FEITA", "desfazer sem a confirmação recente: 428, e nada muda", resumo(sem));
   const com = await desfazer(jT.body.juncaoId);
   ok(com.status === 200, "com a confirmação, desfaz", resumo(com));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== #111: a comparação não conta a quem não tem \"disciplina\" que a pessoa tem registro reservado ==");
+  // a pessoa com registro reservado, a ficha repetida dela (o mesmo nome e nascimento) e uma ficha "isca" limpa, sem nada a ver (dados de mentira)
+  await ficha(971201, "Reservada Cento Um", { criado: "2011-03-03", nasc: "1966-04-04" });
+  await ficha(971202, "RESERVADA CENTO UM", { criado: "2024-03-03", nasc: "1966-04-04" });
+  await ficha(971203, "Isca Limpa Cento Tres", { criado: "2012-03-03", nasc: "1977-07-07" });
+  await q("INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status) VALUES (971201, '2026-01-10', N'EM_ANDAMENTO')");
+  tok.localDisc = () => L.sessao(971002, { via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: [CONG], permissoes: ["pessoas", "disciplina"] });
+  const textos = (r) => ((r.body && r.body.bloqueios) || []).join(" ");
+  // 1) a sonda do relatório: comparar a pessoa com a isca (um par que não está na lista) não responde nada sobre ela
+  const sonda = await F("local", "comparar", { query: { a: 971201, b: 971203 } });
+  const limpa = await F("local", "comparar", { query: { a: 971202, b: 971203 } });
+  ok(sonda.status === 409 && limpa.status === 409 && sonda.body.mensagem === limpa.body.mensagem && !/registro|reservad|disciplin/i.test(JSON.stringify(sonda.body)),
+    "fora da Geral, comparar um par que não está na lista: a mesma recusa, com ou sem registro reservado", `${resumo(sonda)} | ${resumo(limpa)}`);
+  // juntar um par limpo que não está na lista, com a versão certa (a da Geral): recusado do mesmo jeito, e nada muda
+  const vLimpa = ((await F("geral", "comparar", { query: { a: 971202, b: 971203 } })).body || {}).versao;
+  const jSonda = await F("local", "juntar", { metodo: "POST", corpo: { a: 971202, b: 971203, escolhas: {}, versao: vLimpa } });
+  ok(vLimpa && jSonda.status === 409 && jSonda.body.mensagem === limpa.body.mensagem && (await L.um("SELECT COUNT(*) AS n FROM MembroReferencia WHERE MembroId IN (971202, 971203)")).n === 2,
+    "e juntar um par fora da lista também é recusado (nada muda)", resumo(jSonda));
+  // 2) a dupla de verdade (na lista): o aviso não diz que é registro; só que é a Geral que junta
+  const daDupla = await F("local", "comparar", { query: { a: 971201, b: 971202 } });
+  ok(daDupla.status === 200 && daDupla.body.podeJuntar === false && tem(textos(daDupla), "Esta dupla só a Secretaria Geral junta: peça à Secretaria Geral.")
+    && !/registro|reservad|disciplin/i.test(textos(daDupla)), "a dupla da lista com registro reservado: \"só a Secretaria Geral junta\", sem dizer por quê", textos(daDupla));
+  // 3) quem tem "disciplina" nas duas fichas continua vendo o motivo
+  const dDisc = await F("localDisc", "comparar", { query: { a: 971201, b: 971202 } });
+  ok(dDisc.status === 200 && tem(textos(dDisc), "registros que só a Secretaria Geral pode juntar"), "quem tem \"disciplina\" vê que é registro reservado", textos(dDisc));
+  // 4) marcada por alguém (fica o rastro: quem marcou e quando), a dupla entra na lista e se compara
+  const marca111 = await F("local", "marcar", { metodo: "POST", corpo: { a: 971203, b: 971202, nota: "teste da #111" } });
+  const marcada = await F("local", "comparar", { query: { a: 971202, b: 971203 } });
+  ok(marca111.status === 200 && marcada.status === 200 && marcada.body.sucesso === true, "marcada, a dupla se compara", `${resumo(marca111)} | ${resumo(marcada)}`);
+  // 5) a Geral compara qualquer par (ela junta os de registro reservado)
+  const geralSonda = await F("geral", "comparar", { query: { a: 971201, b: 971203 } });
+  ok(geralSonda.status === 200 && geralSonda.body.sucesso === true, "a Geral compara qualquer par", resumo(geralSonda));
+  // 6) "não são a mesma pessoa": a dupla sai da lista e não se compara mais fora da Geral
+  await F("local", "nao-sao-a-mesma", { metodo: "POST", corpo: { a: 971202, b: 971203 } });
+  ok((await F("local", "comparar", { query: { a: 971202, b: 971203 } })).status === 409, "\"não são a mesma pessoa\": a dupla sai da lista e não se compara mais");
+  // 7) fora do escopo e inexistente continuam iguais (404), antes da regra da lista
+  const inex = await F("local", "comparar", { query: { a: 971201, b: 979999 } });
+  ok(inex.status === 404, "inexistente continua 404 (a regra do escopo vem antes)", resumo(inex));
+  await q("DELETE FROM ProcessosDisciplinares WHERE MembroId = 971201");
 }
 
 principal().then(() => fim("e2e-107 (juntar fichas: o contato único e o que a junção guarda)"))

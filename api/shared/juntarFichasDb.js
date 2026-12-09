@@ -27,7 +27,15 @@ const { mascararCpf } = require("./fichaMembro");
 
 const DIAS_DESFAZER = 30;
 const NAO_ENCONTRADA = "Ficha não encontrada.";
+// #111 (09/12/2026): fora da Geral, só se compara e se junta uma dupla de "Parecem a mesma pessoa" (achada pelo nome e nascimento, ou marcada por alguém,
+// com o rastro de quem marcou). Comparar qualquer par do escopo contava, pessoa por pessoa e sem rastro, quem tem registro reservado.
+const FORA_DA_LISTA = "Estas duas fichas não estão em “Parecem a mesma pessoa”: marque as duas em “Marcar duas fichas” antes de comparar.";
 const q = (nome) => `[${String(nome).replace(/]/g, "]]")}]`;
+// A regra de "parecem a mesma pessoa" (a lista e a trava da comparação usam a mesma): o mesmo nascimento e o nome igual (sem acento, sem maiúscula, sem
+// espaço dobrado) ou o mesmo primeiro e último nome. `nome` e `chave` são expressões SQL; `x` e `y`, os apelidos de duas linhas com Chave, Primeiro e Ultimo.
+const sqlChaveDoNome = (nome) => `LTRIM(RTRIM(REPLACE(REPLACE(${nome}, N'  ', N' '), N'  ', N' '))) COLLATE Latin1_General_CI_AI`;
+const sqlPrimeiroEUltimo = (chave) => `LEFT(${chave}, CHARINDEX(N' ', ${chave} + N' ') - 1) AS Primeiro, RIGHT(${chave}, CHARINDEX(N' ', REVERSE(${chave}) + N' ') - 1) AS Ultimo`;
+const sqlNomesParecidos = (x, y) => `(${x}.Chave = ${y}.Chave OR (${x}.Primeiro = ${y}.Primeiro AND ${x}.Ultimo = ${y}.Ultimo AND ${x}.Primeiro <> ${x}.Ultimo))`;
 const erroNumero = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 
 // ================================================================ o mapa do banco (o catálogo), uma vez por processo (10 minutos)
@@ -205,6 +213,24 @@ async function linhasDeLigacao(rq, mapa, t, fica, sai) {
 }
 
 // Tudo o que a tela e a gravação precisam saber da dupla. `rq` = pool.request ou o da transação. Devolve { erro } ou a avaliação inteira.
+// A dupla está em "Parecem a mesma pessoa"? A mesma regra da lista (listarCandidatos): o mesmo nascimento e o nome parecido, ou uma pendência REPETIDA
+// aberta entre as duas (marcada por alguém ou aberta pela importação); e ninguém disse que não são a mesma pessoa.
+async function ehDuplaDaLista(rq, a, b) {
+  const r = await rq().input("a", sql.Int, a).input("b", sql.Int, b).query(`
+    WITH f AS (
+      SELECT m.MembroId, m.DataNascimento, k.Chave, ${sqlPrimeiroEUltimo("k.Chave")}
+      FROM MembroReferencia m CROSS APPLY (SELECT ${sqlChaveDoNome("m.Nome")} AS Chave) k WHERE m.MembroId IN (@a, @b)
+    )
+    SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM FichasPendencias n WHERE n.Tipo = N'REPETIDA' AND n.Situacao = N'RESOLVIDA' AND n.Resolucao = N'NAO_E_A_MESMA'
+                                 AND ((n.MembroId = @a AND n.OutroMembroId = @b) OR (n.MembroId = @b AND n.OutroMembroId = @a)))
+                 AND (EXISTS (SELECT 1 FROM FichasPendencias p WHERE p.Tipo = N'REPETIDA' AND p.Situacao = N'ABERTA'
+                              AND ((p.MembroId = @a AND p.OutroMembroId = @b) OR (p.MembroId = @b AND p.OutroMembroId = @a)))
+                   OR EXISTS (SELECT 1 FROM f x JOIN f y ON x.MembroId = @a AND y.MembroId = @b AND x.DataNascimento = y.DataNascimento
+                              WHERE ${sqlNomesParecidos("x", "y")}))
+           THEN 1 ELSE 0 END AS NaLista`);
+  return Number(r.recordset[0] && r.recordset[0].NaLista) === 1;
+}
+
 async function avaliar(rq, usuario, idA, idB) {
   const a = auth.idDeRota(idA), b = auth.idDeRota(idB);
   if (!a || !b) return { erro: { status: 400, mensagem: "Informe as duas matrículas." } };
@@ -214,6 +240,8 @@ async function avaliar(rq, usuario, idA, idB) {
   if (!la || !lb || !noEscopoDaPessoa(usuario, la.CongregacaoNome, la.ExtensaoNome) || !noEscopoDaPessoa(usuario, lb.CongregacaoNome, lb.ExtensaoNome)) {
     return { erro: { status: 404, mensagem: NAO_ENCONTRADA } };
   }
+  // fora da Geral, só a dupla da lista (#111); a recusa é a mesma com ou sem registro reservado, e vem antes de olhar o que impede
+  if (!ehGeral(usuario) && !(await ehDuplaDaLista(rq, a, b))) return { erro: { status: 409, mensagem: FORA_DA_LISTA } };
   const { fica: f, sai: s } = R.quemFica({ membroId: la.MembroId, criadoEm: la.CriadoEm, reaproveitada: !!la.Reaproveitada, linha: la },
     { membroId: lb.MembroId, criadoEm: lb.CriadoEm, reaproveitada: !!lb.Reaproveitada, linha: lb });
   const fica = f.linha, sai = s.linha;
@@ -230,7 +258,7 @@ async function avaliar(rq, usuario, idA, idB) {
   if (ehProprio) bloqueios.push("Ninguém junta a própria ficha: peça a outra pessoa da Secretaria.");
   if (fica.TransferenciaPendente || sai.TransferenciaPendente) bloqueios.push("Há um pedido de transferência em andamento numa das fichas: conclua ou cancele antes de juntar.");
   if (fica.SugestaoPendente || sai.SugestaoPendente) bloqueios.push("Há sugestões de alteração esperando na caixa de sugestões: decida-as antes de juntar.");
-  if (!geral && (fica.TemReservado || sai.TemReservado)) bloqueios.push("Uma das fichas tem registros que só a Secretaria Geral pode juntar: peça à Secretaria Geral.");
+  if (!geral && (fica.TemReservado || sai.TemReservado)) bloqueios.push(R.avisoDoReservado(podeDisciplina));
   if (!geral && emProcessoDeCargo) bloqueios.push("Uma das fichas tem um processo de cargo em andamento: só a Secretaria Geral junta.");
 
   // os campos: só os diferentes vão para a tela (os iguais só contados)
@@ -657,17 +685,17 @@ async function listarCandidatos(pool, usuario, { limite = 200 } = {}) {
   const r = await pedido.query(`
     WITH base AS (
       SELECT m.MembroId, m.Nome, m.DataNascimento, m.CongregacaoId, c.AreaId, c.Nome AS CongregacaoNome, ar.Nome AS AreaNome, e.Nome AS ExtensaoNome, k.Chave,
-             LEFT(k.Chave, CHARINDEX(N' ', k.Chave + N' ') - 1) AS Primeiro, RIGHT(k.Chave, CHARINDEX(N' ', REVERSE(k.Chave) + N' ') - 1) AS Ultimo,
+             ${sqlPrimeiroEUltimo("k.Chave")},
              ${noEscopo} AS NoEscopo
       FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN Areas ar ON ar.AreaId = c.AreaId
       LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
-      CROSS APPLY (SELECT LTRIM(RTRIM(REPLACE(REPLACE(m.Nome, N'  ', N' '), N'  ', N' '))) COLLATE Latin1_General_CI_AI AS Chave) k
+      CROSS APPLY (SELECT ${sqlChaveDoNome("m.Nome")} AS Chave) k
       ${filtro}
     ), pares AS (
       SELECT a.MembroId AS A, b.MembroId AS B, CASE WHEN a.Chave = b.Chave THEN 1 ELSE 3 END AS Peso
       FROM base a JOIN base b ON a.MembroId < b.MembroId AND a.DataNascimento = b.DataNascimento
       WHERE (a.NoEscopo = 1 OR b.NoEscopo = 1)
-        AND (a.Chave = b.Chave OR (a.Primeiro = b.Primeiro AND a.Ultimo = b.Ultimo AND a.Primeiro <> a.Ultimo))
+        AND ${sqlNomesParecidos("a", "b")}
       UNION ALL
       SELECT CASE WHEN p.MembroId < p.OutroMembroId THEN p.MembroId ELSE p.OutroMembroId END, CASE WHEN p.MembroId < p.OutroMembroId THEN p.OutroMembroId ELSE p.MembroId END, 2
       FROM FichasPendencias p WHERE p.Situacao = N'ABERTA' AND p.Tipo = N'REPETIDA'

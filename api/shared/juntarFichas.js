@@ -366,6 +366,13 @@ function estadoDaJuncao({ situacao, juntadaEm, temArquivo, mexeu, numeroOcupado,
   return { estado: "PODE", prazoAte, faltamDias };
 }
 
+// O aviso da comparação quando uma das fichas tem registro reservado (processo disciplinar, abandono, medida cautelar, incidente de proteção): só a Geral
+// junta. A quem não tem "disciplina" nas duas fichas, o aviso não diz que é registro (#111, 09/12/2026): só que a dupla é da Secretaria Geral.
+function avisoDoReservado(podeDisciplina) {
+  return podeDisciplina ? "Uma das fichas tem registros que só a Secretaria Geral pode juntar: peça à Secretaria Geral."
+    : "Esta dupla só a Secretaria Geral junta: peça à Secretaria Geral.";
+}
+
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
   MOTIVO_EMAIL_DO_CARGO, ladoDoEmailDoCargo, ladoDoCampo, DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
-  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao };
+  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, avisoDoReservado };

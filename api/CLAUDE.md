@@ -8,7 +8,8 @@ As rotas do sistema de gestão (`/api/...`), publicadas junto com o `app/` no St
   comentário do alto de cada `index.js` diz a versão, a regra e o caminho.
 - **`shared/`** (~165 módulos): as regras de negócio reaproveitadas. As que mais aparecem:
   - `db.js` (o `mssql` com `SQL_CONNECTION_STRING`), `auth.js` (sessão, senha, permissões, `exigirTitular`,
-    `exigirFatorRecente` = confirmação reforçada 428), `escopo.js` e `escopoRotas.js` (o que cada nível alcança:
+    `exigirFatorRecente` = confirmação reforçada 428; `financeiro_ver` vale como `financeiro` só em GET e HEAD, #142),
+    `escopo.js` e `escopoRotas.js` (o que cada nível alcança:
     congregação, área... até o Geral), `auditoria.js` (`AuditLog`), `entrada.js`;
   - `<tema>.js` (a regra pura) + `<tema>Db.js` (as consultas), por módulo.
 - **`scripts/`**: `executar-migracoes.js` (o deploy roda TODAS as `sql/migrations/NNN_*.sql`, em ordem),

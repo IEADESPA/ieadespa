@@ -1512,7 +1512,8 @@ const ABA_PERMISSOES_ALT = {
   // geral de departamento) também acessa Financeiro → Saídas, pra gastar o
   // saldo do próprio departamento (Centro de Custo DEPTO_<SIGLA>) pelo
   // mesmo motor auditado de sempre — o backend restringe à categoria certa.
-  financeiro: ["financeiro", "tesouraria_departamental"]
+  // #142 (09/12/2026) — "financeiro_ver" (o Secretário Geral): a aba abre para VER; o servidor só atende a leitura (GET).
+  financeiro: ["financeiro", "tesouraria_departamental", "financeiro_ver"]
 };
 function permissoesDaAba(nome) {
   return ABA_PERMISSOES_ALT[nome] || [nome];

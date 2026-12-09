@@ -792,7 +792,7 @@ async function pendenciasDaFicha(pool, usuario, membroId) {
 async function listarNumeros(pool, usuario, { limite = 200 } = {}) {
   const pedido = pool.request();
   const cond = await condicaoSqlEscopoPessoa(pool, usuario, pedido, "m.CongregacaoId", "e.Nome", "esn");
-  if (cond === "") return { itens: [], total: 0 };
+  if (cond === "") return { itens: [], total: 0, ondeEstao: [] };
   pedido.input("lim", sql.Int, Math.max(1, Math.min(500, Number.isInteger(limite) ? limite : 200)));
   const r = await pedido.query(`
     SELECT TOP (@lim) p.PendenciaId, p.MembroId, p.Detalhe, CONVERT(varchar(10), p.AbertaEm, 120) AS AbertaEm, m.Nome, c.Nome AS CongregacaoNome, ar.Nome AS AreaNome,
@@ -803,7 +803,14 @@ async function listarNumeros(pool, usuario, { limite = 200 } = {}) {
                       ROW_NUMBER() OVER (PARTITION BY l.MatriculaFinal ORDER BY l.ImportacaoId DESC) AS n
                FROM ImportacoesMembrosLinhas l WHERE l.Estado = N'IMPORTADA' AND l.NumeroNovo = 1) li ON li.MatriculaFinal = p.MembroId AND li.n = 1
     WHERE p.Situacao = N'ABERTA' AND p.Tipo = N'NUMERO'${cond ? ` AND ${cond}` : ""}
-    ORDER BY p.AbertaEm, m.Nome, p.PendenciaId`);
+    ORDER BY p.AbertaEm, m.Nome, p.PendenciaId;
+    SELECT ar.Nome AS Area, c.Nome AS Congregacao, COUNT(*) AS N
+    FROM FichasPendencias p JOIN MembroReferencia m ON m.MembroId = p.MembroId
+    LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN Areas ar ON ar.AreaId = c.AreaId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+    WHERE p.Situacao = N'ABERTA' AND p.Tipo = N'NUMERO'${cond ? ` AND ${cond}` : ""}
+    GROUP BY ar.Nome, c.Nome`);
+  // o cartão "Onde estão os N" (a área e a Geral): a contagem do banco, no escopo, mesmo além do corte
+  const ondeEstao = R.ondeEstaoOsNumeros((r.recordsets[1] || []).map((g) => ({ area: g.Area, congregacao: g.Congregacao, n: g.N })), { geral: ehGeral(usuario) });
   const linhas = r.recordset.filter((l) => noEscopoDaPessoa(usuario, l.CongregacaoNome, l.ExtensaoNome));
   // as outras linhas do mesmo arquivo com a mesma matrícula (a que veio repetida) e as fichas que já tinham o número (a de outra ficha): uma ida só
   const chaves = linhas.filter((l) => l.MotivoNumero === "REPETIDA_NO_ARQUIVO" && l.MatriculaArquivo).map((l) => ({ i: l.ImportacaoId, a: l.MatriculaArquivo }));
@@ -833,7 +840,7 @@ async function listarNumeros(pool, usuario, { limite = 200 } = {}) {
         dono: dono ? { matricula: dono.MembroId, nome: dono.Nome, noEscopo: noEscopoDaPessoa(usuario, dono.CongregacaoNome, dono.ExtensaoNome) } : null })
     };
   });
-  return { itens, total: Math.max(r.recordset.length ? Number(r.recordset[0].Total) : 0, itens.length) };
+  return { itens, total: Math.max(r.recordset.length ? Number(r.recordset[0].Total) : 0, itens.length), ondeEstao };
 }
 // A ficha tem pendência que BLOQUEIA a carteirinha física (REPETIDA ou NUMERO, aberta)? Decisão dele: nunca sai carteirinha física com o número de duas pessoas.
 async function bloqueiaImpressaoFisica(rq, membroId) {
@@ -904,6 +911,7 @@ async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
   pedido.input("lim", sql.Int, Math.max(1, Math.min(200, Number.isInteger(limite) ? limite : 50)));
   const r = await pedido.query(`
     SELECT TOP (@lim) j.JuncaoId, j.MatriculaFica, j.MatriculaSai, CONVERT(varchar(33), j.JuntadaEm, 126) AS JuntadaEm, j.JuntadaPor, u.Nome AS JuntadaPorNome, j.Escopo,
+           CONVERT(varchar(10), DATEADD(hour, -3, j.JuntadaEm), 120) AS JuntadaDia, CONVERT(varchar(10), DATEADD(hour, -3, j.DesfeitaEm), 120) AS DesfeitaDia,
            j.Situacao, CONVERT(varchar(33), j.DesfeitaEm, 126) AS DesfeitaEm, j.MotivoDesfazer, j.Resumo, CASE WHEN j.FichaSai IS NULL THEN 0 ELSE 1 END AS TemArquivo,
            j.FichaFicaDepois, CASE WHEN EXISTS (SELECT 1 FROM MembroReferencia o WHERE o.MembroId = j.MatriculaSai) THEN 1 ELSE 0 END AS SaiOcupado,
            m.Nome AS NomeFica, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome, ${COLS_FICHA_SQL}, COUNT(*) OVER () AS Total
@@ -934,7 +942,9 @@ async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
     let resumo = {};
     try { resumo = JSON.parse(l.Resumo || "{}") || {}; } catch (_) { resumo = {}; }
     const movidas = (resumo.movidas || []).reduce((s, x) => s + Number(x.n || 0), 0);
+    // juntadaDia e desfeitaDia: o dia no calendário de Brasília (as colunas são UTC), para a tela escrever "juntadas em 12/01", "desfeita em 27/01"
     return { juncaoId: l.JuncaoId, fica: l.MatriculaFica, sai: l.MatriculaSai, nome: l.NomeFica, congregacao: l.CongregacaoNome || null, juntadaEm: l.JuntadaEm,
+      juntadaDia: l.JuntadaDia || null, desfeitaDia: l.DesfeitaDia || null,
       juntadaPor: l.JuntadaPorNome || null, escopo: l.Escopo, situacao: l.Situacao, desfeitaEm: l.DesfeitaEm || null, registrosMovidos: movidas,
       motivoDesfazer: l.Situacao === "DESFEITA" ? l.MotivoDesfazer || null : null, estado, prazoAte, faltamDias,
       mexeuEm: estado === "MEXEU" ? quando.get(Number(l.MatriculaFica)) || null : null,

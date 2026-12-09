@@ -7,7 +7,8 @@
 // POST /api/fichas-repetidas/marcar              -> { a, b, nota? } — marca como possível repetida (bloqueia a carteirinha física das duas)
 // GET  /api/fichas-repetidas/juncoes             -> as junções feitas no escopo (para conferir; a Geral desfaz em até 30 dias)
 // POST /api/fichas-repetidas/desfazer            -> { juncaoId, motivo } — só a Secretaria Geral, com a confirmação de quem é (428)
-// GET  /api/fichas-repetidas/numeros             -> os números a conferir do escopo, com o que a importação gravou (a matrícula de lá e a outra ficha)
+// GET  /api/fichas-repetidas/numeros             -> os números a conferir do escopo, com o que a importação gravou (a matrícula de lá e a outra ficha) e
+//                                                   onde estão (a Geral por área, a área por congregação: o cartão "Onde estão os N")
 // GET  /api/fichas-repetidas/pendencias?membroId= -> as pendências de cadastro abertas da ficha (repetida, número, arrolamento)
 // POST /api/fichas-repetidas/conferir-numero     -> { pendenciaId, nota } — o número da ficha foi conferido
 // GET  /api/fichas-repetidas/alerta              -> (Secretaria Geral) quantos cadastros a acertar antes da assembleia geral, sem nome de ninguém
@@ -58,8 +59,8 @@ module.exports = async function (context, req) {
     return;
   }
   if (metodo === "GET" && acao === "numeros") {
-    const { itens, total } = await db.listarNumeros(pool, usuario, { limite: 200 });
-    responder({ sucesso: true, itens, total });
+    const { itens, total, ondeEstao } = await db.listarNumeros(pool, usuario, { limite: 200 });
+    responder({ sucesso: true, itens, total, ondeEstao });
     return;
   }
   if (metodo === "GET" && acao === "pendencias") {

@@ -315,6 +315,39 @@ function fatosDoNumero({ matricula, motivo, matriculaArquivo, vezes, outras, don
   }
   return fatos;
 }
+// O cartão "Onde estão os N" da aba dos números a conferir (r37-repetidas): a Geral vê por área (a congregação sem área vale pelo próprio nome), a área vê
+// por congregação. As três com mais números e as outras somadas numa linha só (sobrou uma, ela aparece com o nome); na primeira linha da Geral, a congregação
+// com mais números daquela área. `grupos` = [{ area, congregacao, n }] (a contagem do banco, no escopo de quem vê).
+const milhar = (n) => Number(n).toLocaleString("pt-BR");
+function ondeEstaoOsNumeros(grupos, { geral = false } = {}) {
+  const porLugar = new Map();
+  for (const g of Array.isArray(grupos) ? grupos : []) {
+    const n = Number(g && g.n) || 0;
+    if (n <= 0) continue;
+    const cong = (g.congregacao && String(g.congregacao)) || "Sem congregação";
+    const rotulo = geral ? (g.area && String(g.area)) || cong : cong;
+    const lugar = porLugar.get(rotulo) || { rotulo, area: geral && !!g.area, n: 0, congs: new Map() };
+    lugar.n += n;
+    lugar.congs.set(cong, (lugar.congs.get(cong) || 0) + n);
+    porLugar.set(rotulo, lugar);
+  }
+  const ordem = [...porLugar.values()].sort((x, y) => y.n - x.n || x.rotulo.localeCompare(y.rotulo, "pt-BR"));
+  const linhas = ordem.length <= 4 ? ordem : ordem.slice(0, 3);
+  const fatos = linhas.map((l, i) => {
+    let valor = milhar(l.n);
+    if (geral && i === 0 && l.congs.size > 1) {
+      const [nome, n] = [...l.congs.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "pt-BR"))[0];
+      valor += ` · ${nome} tem ${milhar(n)}`;
+    }
+    return { rotulo: l.rotulo, valor };
+  });
+  if (ordem.length > 4) {
+    const resto = ordem.slice(3);
+    const soAreas = resto.every((l) => l.area);
+    fatos.push({ rotulo: `As outras ${resto.length}${soAreas ? " áreas" : ""}`, valor: milhar(resto.reduce((s, l) => s + l.n, 0)) });
+  }
+  return fatos;
+}
 // O estado de uma junção feita, para a lista "Junções feitas": PODE desfazer (até o dia `prazoAte`, faltando `faltamDias`), MEXEU (alguém mudou a ficha que
 // ficou depois), OCUPADO (o número que saiu já foi dado a outra pessoa), PRAZO (passou dos dias, ou a limpeza já tirou o que a junção guardava) ou DESFEITA.
 // Os dias contam no calendário de Brasília (UTC−3, sem horário de verão desde 2019); o prazo vale até a hora exata (a mesma conta do desfazer).
@@ -335,4 +368,4 @@ function estadoDaJuncao({ situacao, juntadaEm, temArquivo, mexeu, numeroOcupado,
 
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
   MOTIVO_EMAIL_DO_CARGO, ladoDoEmailDoCargo, ladoDoCampo, DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
-  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, estadoDaJuncao };
+  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao };

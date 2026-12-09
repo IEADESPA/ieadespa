@@ -84,6 +84,33 @@ describe("o número a conferir: a nota da linha e os fatos do cartão", () => {
   });
 });
 
+describe("onde estão os números a conferir (o cartão da área e da Geral, r37-repetidas)", () => {
+  const grupos = [
+    { area: "Área 2", congregacao: "Vila Nova", n: 3 }, { area: "Área 2", congregacao: "Bela Vista", n: 6 }, { area: "Área 2", congregacao: "Monte Sião", n: 5 },
+    { area: "Área 2", congregacao: "Cidade Jardim", n: 9 }, { area: "Área 5", congregacao: "Primavera", n: 19 }, { area: null, congregacao: "Sede", n: 14 },
+    { area: "Área 7", congregacao: "Betel", n: 4 }, { area: "Área 9", congregacao: "Esperança", n: 2 }, { area: "Área 9", congregacao: "Canaã", n: 1 }
+  ];
+  test("a Geral: por área, as três com mais e as outras somadas; a primeira diz a congregação com mais", () => {
+    expect(R.ondeEstaoOsNumeros(grupos, { geral: true })).toEqual([
+      { rotulo: "Área 2", valor: "23 · Cidade Jardim tem 9" }, { rotulo: "Área 5", valor: "19" }, { rotulo: "Sede", valor: "14" },
+      { rotulo: "As outras 2 áreas", valor: "7" }
+    ]);
+  });
+  test("a área: por congregação, as três com mais e as outras somadas", () => {
+    const daArea = grupos.filter((g) => g.area === "Área 2").concat([{ area: "Área 2", congregacao: "Betânia", n: 1 }]);
+    expect(R.ondeEstaoOsNumeros(daArea, { geral: false })).toEqual([
+      { rotulo: "Cidade Jardim", valor: "9" }, { rotulo: "Bela Vista", valor: "6" }, { rotulo: "Monte Sião", valor: "5" }, { rotulo: "As outras 2", valor: "4" }
+    ]);
+  });
+  test("sobrou um só: aparece com o nome; a ficha sem congregação; o milhar com ponto", () => {
+    expect(R.ondeEstaoOsNumeros([{ area: "Área 2", congregacao: "A", n: 1200 }, { area: "Área 2", congregacao: "B", n: 2 }, { area: "Área 2", congregacao: "C", n: 2 },
+      { area: null, congregacao: null, n: 1 }], { geral: false })).toEqual([
+      { rotulo: "A", valor: "1.200" }, { rotulo: "B", valor: "2" }, { rotulo: "C", valor: "2" }, { rotulo: "Sem congregação", valor: "1" }]);
+    expect(R.ondeEstaoOsNumeros([], { geral: true })).toEqual([]);
+    expect(R.ondeEstaoOsNumeros(null, { geral: true })).toEqual([]);
+  });
+});
+
 describe("o estado de cada junção feita", () => {
   const hoje = new Date("2027-02-01T12:00:00Z");
   const base = { situacao: "FEITA", juntadaEm: "2027-01-12T15:00:00Z", temArquivo: true, mexeu: false, numeroOcupado: false, hoje, dias: 30 };

@@ -251,6 +251,17 @@ async function principal() {
   ok(JSON.stringify(n2.fatos || []).includes("971101, que já era de outra ficha") && JSON.stringify(n2.fatos || []).includes("já tinha a 971101"),
     "o número que já era de outra ficha: a ficha que o tinha", JSON.stringify(n2.fatos));
   ok(typeof nl.body.total === "number" && nl.body.total >= 2 && n1.area === "Área E2E107", "o total dos números e a área de cada um (para o \"Onde estão\")", `${nl.body.total} ${n1.area}`);
+  // o cartão "Onde estão os N": a área por congregação (as duas dela: 971181 e 971184 na CONG, 971162 na Dois; 971183 é de outra área), a Geral por área, a
+  // soma igual ao total
+  await q(`INSERT INTO FichasPendencias (MembroId, Tipo, Detalhe, Origem, AbertaPor) VALUES (971183, N'NUMERO', N'A matrícula 4521 veio repetida no arquivo do sistema pago: confira o número.', N'IMPORTACAO', 971001)`);
+  const na = await F("area", "numeros"), ng = await F("geral", "numeros");
+  ok(na.status === 200 && JSON.stringify(na.body.ondeEstao) === JSON.stringify([{ rotulo: CONG, valor: "2" }, { rotulo: "Congregação E2E107 Dois", valor: "1" }]),
+    "onde estão os números da área: por congregação, a de mais primeiro (a de outra área não entra)", JSON.stringify(na.body.ondeEstao));
+  const soma = (r) => ((r.body && r.body.ondeEstao) || []).reduce((s, x) => s + Number(String(x.valor).split(" ")[0].replace(/\./g, "")), 0);
+  ok(ng.status === 200 && soma(ng) === ng.body.total && ng.body.ondeEstao.length <= 4 && ng.body.ondeEstao[0].rotulo === "Área E2E107"
+    && ng.body.ondeEstao[0].valor === "3 · Congregação E2E107 tem 2" && ng.body.ondeEstao.some((x) => x.rotulo === "Área E2E107 Cinco" && x.valor === "1"),
+  "onde estão os números da Geral: por área, a primeira com a congregação de mais, a soma igual ao total", `${ng.body.total} ${JSON.stringify(ng.body.ondeEstao)}`);
+  ok(Array.isArray(nl.body.ondeEstao), "a local recebe o cartão também (a tela não mostra)", JSON.stringify(nl.body.ondeEstao));
 
   // as junções: o escopo filtrado no banco antes do corte; o estado de desfazer (até quando, mexeram depois, passou do prazo, desfeita com o motivo)
   await ficha(971191, "Fora Da Local Muitas Juncoes", { criado: "2010-01-01" });
@@ -264,6 +275,8 @@ async function principal() {
   await q("DELETE FROM JuncoesFichas WHERE MatriculaFica = 971191");
   const atual = daLista(jg2, novaId) || {};
   ok(atual.estado === "PODE" && /^\d{4}-\d{2}-\d{2}$/.test(atual.prazoAte || "") && atual.faltamDias >= 29 && atual.podeDesfazer === true, "a junção nova: dá para desfazer, até quando e quantos dias faltam", JSON.stringify(atual));
+  const diaBrasilia = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+  ok(atual.juntadaDia === diaBrasilia && atual.desfeitaDia === null, "o dia da junção no calendário de Brasília (a coluna é UTC)", `${atual.juntadaDia} × ${diaBrasilia}`);
   const fica = atual.fica;
   await q("UPDATE MembroReferencia SET IgrejaAnterior = N'mudou depois da junção' WHERE MembroId = @f", { f: fica });
   await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', @f, N'UPDATE', 971001, DATEADD(minute, 10, SYSUTCDATETIME()))", { f: fica });
@@ -274,6 +287,7 @@ async function principal() {
   ok(venc.estado === "PRAZO" && venc.podeDesfazer === false, "passou dos 30 dias", JSON.stringify(venc));
   const desfeitas = ((jg2.body && jg2.body.itens) || []).filter((x) => x.estado === "DESFEITA");
   ok(desfeitas.length && desfeitas.every((x) => typeof x.motivoDesfazer === "string" && x.motivoDesfazer.length >= 5), "a desfeita leva o motivo", JSON.stringify(desfeitas.slice(0, 1)));
+  ok(desfeitas.every((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.desfeitaDia || "")), "a desfeita leva o dia em que foi desfeita (Brasília)", JSON.stringify(desfeitas.map((x) => x.desfeitaDia)));
   ok(((jl2.body && jl2.body.itens) || []).every((x) => x.podeDesfazer === false), "a local nunca desfaz");
 
   // desfazer pede a confirmação de quem é (428), como o desenho: "confirma com a senha"

@@ -12,6 +12,8 @@ const disciplina = require("../shared/disciplina");
 const vacancia = require("../shared/vacancia");
 const storage = require("../shared/storage");
 const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
+const { avisarAtoNaGeral, agora: agoraBrasilia } = require("../shared/avisoCargoDaGeral");
+const REGRA_AVISO_GERAL = "ACESSO_DE_CARGO_DA_GERAL";      // migração 504 (sino só)
 // v9.5 — o endereço em linhas (o bairro da lista alimenta o mapa territorial); a linha única Endereco passa a ser montada com elas
 const territorioDb = require("../shared/territorioDb");
 
@@ -650,6 +652,7 @@ module.exports = async function (context, req) {
     const motivoOculto = existia && SAIDAS_DISCIPLINARES.has(motivoAnterior) && !veDisciplinaDaPessoa;
     const statusAnterior = existia ? existente.recordset[0].Status : null;
     const emailAnterior = existia ? existente.recordset[0].EmailAnterior : null;
+    // (o telefoneAnterior já vem de cima, da régua do celular da #124)
     // Sem a situação no pedido, ATIVO (como sempre). A situação já gravada fica, mesmo que a Secretaria a tenha desativado no catálogo. Outra situação: só a ativa
     // do catálogo, e a gravação usa a sigla que o catálogo devolve (o banco compara sem caixa e sem o espaço do fim; as conferências abaixo comparam a sigla).
     let statusFinal = "ATIVO";
@@ -702,10 +705,18 @@ module.exports = async function (context, req) {
     // a confirmação recente, sem a trava do último administrador. A ficha sem o campo da situação vale ATIVO: também é volta.
     const voltandoAoRolAtivo = existia && statusAnterior !== statusFinal && statusFinal === "ATIVO";
     if (voltandoAoRolAtivo && !(await nivelDoCargo.conferirVoltaDeLideranca(pool, sql, req, context, usuario, membroId))) return;
-    // O e-mail é o destino do código de acesso (a segunda etapa do login e o "esqueci o PIN"): trocar ou apagar o de quem tem cargo segue o nível do cargo + 428.
-    // Sem o campo no pedido, o e-mail é apagado (como sempre): também conta como troca.
-    const emailMudou = existia && String(emailAnterior || "").trim().toLowerCase() !== String(email || "").trim().toLowerCase();
-    if (emailMudou && !(await nivelDoCargo.conferirTrocaDeEmailDeLideranca(pool, sql, req, context, usuario, membroId))) return;
+    // O e-mail e o celular de quem tem cargo (o e-mail recebe o código do "Esqueci a senha"): só a própria pessoa ou a secretaria do NÍVEL DE CIMA, com a
+    // confirmação recente (428); na Geral, outra pessoa da Secretaria Geral, com o aviso no sino (decisão do responsável de 03/12/2026, na reconferência do
+    // login; a mesma régua da senha provisória). Sem o campo no pedido, o valor é apagado (como sempre): também conta como troca. O mesmo valor escrito de
+    // outro jeito (caixa e espaços no e-mail; parênteses e traços no celular) não é troca.
+    const emailMudou = existia && !nivelDoCargo.mesmoEmail(emailAnterior, email);
+    const telefoneMudou = existia && !nivelDoCargo.mesmoTelefone(telefoneAnterior, telefone);
+    let contatoDaGeral = false;
+    if (emailMudou || telefoneMudou) {
+      const situacao = await nivelDoCargo.conferirTrocaDeContatoDeLideranca(pool, sql, req, context, usuario, membroId);
+      if (!situacao) return;
+      contatoDaGeral = situacao.cargoDaGeral;
+    }
     const hojeISO = hojeBrasilia();   // a data da saída é o dia de Brasília (depois das 21h o de Greenwich já é amanhã)
     const situacaoFinal = entrandoEmStatusTerminal
       ? "SEM_COMUNHAO"
@@ -926,6 +937,12 @@ module.exports = async function (context, req) {
         await registrarAuditoria({ tabela: "MembroReferencia", registroId: Number(membroId), acao: "Aviso da troca de e-mail não enviado", usuarioId: usuario.membroId,
           dadosDepois: { emailAnterior: mascararEmail(emailAnterior) } });
       }
+    }
+    if (contatoDaGeral) {
+      const oQue = emailMudou && telefoneMudou ? "o e-mail e o celular" : emailMudou ? "o e-mail" : "o celular";
+      await avisarAtoNaGeral(pool, { regraChave: REGRA_AVISO_GERAL, alvoMembroId: membroId, trilha: { tabela: "MembroReferencia", registroId: Number(membroId) },
+        log: context.log, titulo: "Contato de um cargo da Geral trocado",
+        mensagem: `${usuario.nome || "A Secretaria Geral"} (matrícula ${usuario.membroId}) trocou ${oQue} de ${nome} (matrícula ${membroId}), que tem cargo da Geral, em ${agoraBrasilia()}. Se não foi combinado, procure a Secretaria Geral.` });
     }
     if (entrandoEmStatusTerminal) await require("../shared/credencialDb").recolherSemFalhar(pool, membroId, motivoDaVacancia, usuario.membroId);   // v8.4: a credencial, depois do commit
 

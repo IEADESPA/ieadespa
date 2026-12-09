@@ -73,3 +73,44 @@ describe("juntar fichas de quem tem cargo de liderança", () => {
     expect((await chamar("desfazer", { juncaoId: 7, motivo: "engano" }, GERAL())).body.sucesso).toBe(true);
   });
 });
+
+// Decisão do responsável (03/12/2026, na reconferência do login): juntar a ficha de quem tem cargo segue a régua do NÍVEL DE CIMA (a da senha provisória):
+// o cargo passa para a ficha que fica, e quem junta não pode ser a secretaria do mesmo nível. Na Geral, outra pessoa da Secretaria Geral, com o aviso no sino.
+describe("juntar a ficha de quem tem cargo: o nível de cima", () => {
+  const AREA = () => tokenDe(7, { via: "SENHA", fator: fator(), nivel: "AREA", escopoCongregacoes: ["Central", "Vila Nova"], permissoes: ["pessoas"] });
+  let avisos;
+  beforeEach(() => {
+    avisos = [];
+    quando(/SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id/, [{ Nome: "Central" }]);
+    quando(/INSERT INTO Notificacoes/, (i) => { avisos.push(i); return [{ NotificacaoId: avisos.length }]; });
+  });
+  test("cargo da congregação na ficha que sai: a secretaria da MESMA congregação não junta (403, nada chamado); a da área junta", async () => {
+    CARGOS[11] = [{ EscopoTipo: "CONGREGACAO", EscopoId: 1 }];
+    const local = await chamar("juntar", { a: 10, b: 11, escolhas: {}, versao: "x" }, LOCAL());
+    expect(local.status).toBe(403);
+    expect(local.body.mensagem).toMatch(/nível de cima/);
+    expect(db.juntar).not.toHaveBeenCalled();
+    expect((await chamar("juntar", { a: 10, b: 11, escolhas: {}, versao: "x" }, AREA())).body.sucesso).toBe(true);
+    expect(db.juntar).toHaveBeenCalledTimes(1);
+    expect(avisos).toHaveLength(0);                                          // o aviso é só do cargo da Geral
+  });
+  test("cargo da Geral: outra pessoa da Geral junta, e o Presidente recebe o aviso no sino (com a trilha da junção)", async () => {
+    CARGOS[11] = [{ EscopoTipo: "GLOBAL", EscopoId: null }];
+    quando(/p\.Nome = N'Presidente'/, [{ MembroId: 3, Nome: "Pr. Presidente de Mentira" }]);
+    quando(/SELECT TOP 1 AuditId FROM AuditLog/, (i) => (i.t === "JuncoesFichas" && Number(i.m) === 1 ? [{ AuditId: 555 }] : []));
+    const r = await chamar("juntar", { a: 10, b: 11, escolhas: {}, versao: "x" }, GERAL());
+    expect(r.body.sucesso).toBe(true);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ regraChave: "ACESSO_DE_CARGO_DA_GERAL", destinatarioMembroId: 3, referenciaTabela: "AuditLog", referenciaId: 555 });
+    expect(avisos[0].mensagem).toMatch(/10/);
+    expect(avisos[0].mensagem).toMatch(/11/);
+  });
+  test("a junção recusada pela camada (nada mudou) não avisa ninguém", async () => {
+    CARGOS[11] = [{ EscopoTipo: "GLOBAL", EscopoId: null }];
+    quando(/p\.Nome = N'Presidente'/, [{ MembroId: 3, Nome: "Pr. Presidente de Mentira" }]);
+    db.juntar.mockResolvedValueOnce({ sucesso: false, status: 409, mensagem: "As fichas mudaram enquanto você conferia." });
+    const r = await chamar("juntar", { a: 10, b: 11, escolhas: {}, versao: "x" }, GERAL());
+    expect(r.body.sucesso).toBe(false);
+    expect(avisos).toHaveLength(0);
+  });
+});

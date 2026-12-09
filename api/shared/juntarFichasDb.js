@@ -386,6 +386,20 @@ async function juntarUmaVez(pool, usuario, corpo) {
     sids = sess.recordset.map((l) => l.SessaoId);
     // os desafios da chave de acesso em andamento (passageiros) da ficha que sai
     if (mapa.colunas.some((x) => x.t === "DesafiosWebAuthn")) await p().query(`DELETE FROM DesafiosWebAuthn WHERE MembroId = @s`);
+    // a senha e o PIN da ficha que sai (presos à matrícula dela: na que fica não confeririam): apagados, nunca movidos (shared/juntarFichas.js)
+    for (const tab of R.APAGAR_DA_QUE_SAI) {
+      if (mapa.colunas.some((x) => x.t === tab && x.c === "MembroId")) await p().query(`DELETE FROM dbo.${q(tab)} WHERE MembroId = @s`);
+    }
+    // Só a ficha que SAI tem cargo: o cargo passa para a que fica. A senha da que fica CONTINUA (a senha nunca cai por causa de cargo: decisão final do
+    // Presidente de 08/12/2026, que substitui a de 03/12, quando a senha dela era apagada); as sessões dela caem (o aparelho lembrado junto), porque o crachá
+    // de agora é o de membro: ela entra de novo com a MESMA senha e a sessão já nasce com o cargo. (Com cargo nas duas, a junção nem chega aqui: o conflito de
+    // Lideranca a bloqueia, shared/juntarFichas.js.)
+    const cargos = (await p().query(`SELECT (SELECT COUNT(*) FROM Lideranca WHERE MembroId = @s) AS Sai, (SELECT COUNT(*) FROM Lideranca WHERE MembroId = @f) AS Fica`)).recordset[0];
+    const cargoVeioDaQueSai = Number(cargos.Sai) > 0 && Number(cargos.Fica) === 0;
+    if (cargoVeioDaQueSai) {
+      const sf = await p().query(`UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME() OUTPUT INSERTED.SessaoId WHERE MembroId = @f AND Encerrada = 0`);
+      sids = sids.concat(sf.recordset.map((l) => l.SessaoId));
+    }
 
     // ---- 2) os conflitos: descartar ou arquivar (os que bloqueiam já pararam acima)
     for (const cf of av.conflitos) {
@@ -451,12 +465,14 @@ async function juntarUmaVez(pool, usuario, corpo) {
     const mudou = Object.entries(escolhas).filter(([, lado]) => lado === "SAI").map(([campo]) => campo);
     await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: fica, acao: `Juntou a ficha ${sai} nesta (fichas repetidas)`.slice(0, 100), usuarioId: usuario.membroId,
       dadosAntes: Object.fromEntries(mudou.map((campo) => [campo, mascaraTrilha(campo, av.fica)])),
-      dadosDepois: { juncaoId, matriculaQueSaiu: sai, ...Object.fromEntries(mudou.map((campo) => [campo, mascaraTrilha(campo, av.sai)])), registrosMovidos: movimentos.reduce((s, m) => s + m.k.length, 0) } });
+      dadosDepois: { juncaoId, matriculaQueSaiu: sai, ...Object.fromEntries(mudou.map((campo) => [campo, mascaraTrilha(campo, av.sai)])), registrosMovidos: movimentos.reduce((s, m) => s + m.k.length, 0),
+        ...(cargoVeioDaQueSai ? { cargoVeioDaQueSai: true } : {}) } });
     await registrarAuditoriaNaTransacao(t, { tabela: "JuncoesFichas", registroId: juncaoId, acao: "Juntou fichas repetidas", usuarioId: usuario.membroId,
-      dadosDepois: { fica, sai, escopo, resumo } });
+      dadosDepois: { fica, sai, escopo, resumo, ...(cargoVeioDaQueSai ? { cargoVeioDaQueSai: true } : {}) } });
     await t.commit();
     auth.marcarRevogadas(sids);
-    return { sucesso: true, status: 200, mensagem: `Fichas juntadas: a ${sai} deixou de existir e o histórico das duas está na ${fica}.`, juncaoId, fica, sai };
+    const aviso = cargoVeioDaQueSai ? ` O cargo veio da ${sai} e passou para a ${fica}.` : "";
+    return { sucesso: true, status: 200, mensagem: `Fichas juntadas: a ${sai} deixou de existir e o histórico das duas está na ${fica}.${aviso}`, juncaoId, fica, sai };
   } catch (e) {
     try { await t.rollback(); } catch (_) { /* já desfeita */ }
     throw e;

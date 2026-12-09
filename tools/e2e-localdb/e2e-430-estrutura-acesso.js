@@ -58,13 +58,14 @@ async function principal() {
 
   console.log("== o esquema da 430 ==");
   ok((await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = N'EstruturaPerfis'")) === 1, "a tabela dos perfis dos cargos existe");
-  ok((await escalar("SELECT COUNT(*) FROM EstruturaPerfis")) === 19, "as 19 marcas de partida da r36 (a 430 rodou duas vezes e não duplicou)");
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaPerfis")) === 18, "as 18 marcas de partida da r36, com o Secretário Geral sem o Financeiro inteiro (09/12/2026; a 430 rodou duas vezes e não duplicou)");
   const perfil = async (nivel, nome) => (await q(`SELECT p.Modulo FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId
     WHERE c.Nivel = @n AND c.Nome = @c ORDER BY p.Modulo`, { n: nivel, c: nome })).map((l) => l.Modulo).join(",");
   ok(await perfil("CONGREGACAO", "Dirigente") === "estrutura,membros" && await perfil("CONGREGACAO", "Secretário") === "estrutura,membros"
     && await perfil("CONGREGACAO", "Tesoureiro") === "financeiro" && await perfil("AREA", "Pastor de área") === "estrutura,membros"
-    && await perfil("GERAL", "Presidente") === "estrutura,financeiro,membros" && await perfil("GERAL", "Tesoureiro Geral") === "financeiro",
-  "o dirigente, o secretário e o pastor de área: membros e estrutura; o tesoureiro: financeiro; o Presidente: os três");
+    && await perfil("GERAL", "Presidente") === "estrutura,financeiro,membros" && await perfil("GERAL", "Tesoureiro Geral") === "financeiro"
+    && await perfil("GERAL", "Secretário Geral") === "estrutura,membros",
+  "o dirigente, o secretário e o pastor de área: membros e estrutura; o tesoureiro: financeiro; o Presidente: os três; o Secretário Geral: membros e estrutura");
   let recusou = false;
   try { await q(`INSERT INTO EstruturaPerfis (CargoId, Modulo) SELECT TOP 1 CargoId, N'permissoes' FROM EstruturaCargos`); } catch (_) { recusou = true; }
   ok(recusou, "um módulo fora dos três é recusado pelo banco");
@@ -93,6 +94,16 @@ async function principal() {
   await pessoa(M.nina, "Nina Prado E2E430", vn, null, "F", EMAIL.nina);
   await pessoa(M.secVN, "Rute Sales E2E430", vn, null, "F");
   await pessoa(M.secArea, "Paulo Viana E2E430", ms);
+  // a importação concluída de mentira (só enquanto a conferência do cadastro roda; se o cenário já tiver uma, não mexe)
+  const comMatriculasLiberadas = async (fn) => {
+    const ja = await escalar("SELECT COUNT(*) FROM ImportacoesMembros WHERE Situacao = N'CONCLUIDA'");
+    let id = null;
+    if (!ja) {
+      id = await escalar(`INSERT INTO ImportacoesMembros (Situacao, NomeArquivo, HashArquivo, CriadaPor, ConfirmadaEm, ConfirmadaPor, ConcluidaEm)
+        OUTPUT inserted.ImportacaoId VALUES (N'CONCLUIDA', N'E2E430 cadastro pelo cargo', REPLICATE('0', 64), 997001, SYSUTCDATETIME(), 997001, SYSUTCDATETIME())`);
+    }
+    try { return await fn(); } finally { if (id) await q("DELETE FROM ImportacoesMembros WHERE ImportacaoId = @i", { i: id }); }
+  };
   const cargo = async (nivel, nome) => escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = @n AND Nome = @c", { n: nivel, c: nome });
   const K = { dir: await cargo("CONGREGACAO", "Dirigente"), sec: await cargo("CONGREGACAO", "Secretário"), tes: await cargo("CONGREGACAO", "Tesoureiro"), tesArea: await cargo("AREA", "Tesoureiro da área"),
     pastor: await cargo("AREA", "Pastor de área"), secArea: await cargo("AREA", "Secretário da área"), tesGeral: await cargo("GERAL", "Tesoureiro Geral") };
@@ -143,6 +154,15 @@ async function principal() {
     "o nome do cargo na sessão e nenhum termo do sistema pendente", JSON.stringify({ tipo: aAbel.body.entrada.tipo, nivel: aAbel.body.entrada.nivel }));
   ok((await PAINEL(aAbel.body.entrada.token)).status === 200, "com a sessão nova, o painel da Estrutura abre");
   ok(!L.auth.visaoDaPermissao(novaAbel, "financeiro") && !L.auth.visaoDaPermissao(novaAbel, "permissoes"), "o dirigente não ganha o financeiro nem as permissões");
+  // o cadastro de pessoas vem PELO CARGO (decisão dele de 09/12/2026: sem papel de acesso duplicado): o dirigente cadastra na congregação dele, não noutra
+  // (a ficha nova só nasce depois da importação do sistema pago, para todos; aqui a importação aparece concluída só durante a conferência)
+  const CADASTRO = (token, corpo) => comMatriculasLiberadas(() => chamarRota("GestaoPessoas/index.js", { metodo: "POST", token, corpo }));
+  const cadVN = await CADASTRO(aAbel.body.entrada.token, { membroId: 997090, nome: "Pessoa Nova do Abel E2E430", congregacaoId: vn, status: "ATIVO" });
+  const cadMS = await CADASTRO(aAbel.body.entrada.token, { membroId: 997091, nome: "Pessoa de Fora do Abel E2E430", congregacaoId: ms, status: "ATIVO" });
+  const criadas = await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId IN (997090, 997091)");
+  const ondeFicou = await escalar("SELECT CongregacaoId FROM MembroReferencia WHERE MembroId = 997090");
+  ok(cadVN.status === 200 && cadVN.body.sucesso === true && ondeFicou === vn && [403, 404].includes(cadMS.status) && criadas === 1,
+    "o dirigente, pelo cargo, cadastra uma pessoa em Vila Nova; em Monte Sião (fora do cargo), não", `${resumo(cadVN)} | ${resumo(cadMS)}`);
   const eAbel2 = await entrar(M.abel, "Senha do Abel de antes 1");
   ok(eAbel2.body.sucesso === true && doCargo(sessao(eAbel2.body.token)).length === 1 && (await hashDaSenha(M.abel)) === hashAbel,
     "a entrada seguinte também traz o acesso do cargo, com a MESMA senha (o aceite não mexe nela)", resumo(eAbel2));
@@ -180,6 +200,12 @@ async function principal() {
     && JSON.stringify([...vFin.escopoCongregacoes].sort()) === JSON.stringify([MS, VN].sort()) && eDebora.body.tipo === "Tesoureiro da área · Área E2E430",
   "com os dois aceitos: os membros só de Vila Nova e o financeiro da área inteira (um cargo não alarga o outro); a sessão mostra o cargo da área",
     JSON.stringify({ pessoas: vPessoas && vPessoas.escopoCongregacoes, financeiro: vFin && vFin.escopoCongregacoes, tipo: eDebora.body.tipo }));
+  // a secretária, pelo cargo, também cadastra pessoas na congregação dela (09/12/2026); o cargo da área (o financeiro) não leva o cadastro às outras
+  const cadDebVN = await CADASTRO(eDebora.body.token, { membroId: 997092, nome: "Pessoa Nova da Débora E2E430", congregacaoId: vn, status: "ATIVO" });
+  const cadDebMS = await CADASTRO(eDebora.body.token, { membroId: 997093, nome: "Pessoa de Fora da Débora E2E430", congregacaoId: ms, status: "ATIVO" });
+  ok(cadDebVN.status === 200 && cadDebVN.body.sucesso === true && [403, 404].includes(cadDebMS.status)
+    && (await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId IN (997092, 997093)")) === 1,
+  "a secretária, pelo cargo, cadastra uma pessoa em Vila Nova; em Monte Sião (o cargo da área é só o financeiro), não", `${resumo(cadDebVN)} | ${resumo(cadDebMS)}`);
 
   console.log("== o nível de cima: a senha provisória de quem tem cargo da Estrutura ==");
   await senhas.gravarSenha(pool, M.sueli, "Senha nova da Sueli 2027");

@@ -13,9 +13,9 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const MODULOS = ["membros", "financeiro", "estrutura"];
 const NIVEIS = ["CONGREGACAO", "AREA", "GERAL"];
 const NIVEIS_COM_ACESSO_PELO_CARGO = new Set(["CONGREGACAO", "AREA"]);
-// o Presidente e o Secretário Geral só VEEM o Financeiro (decisão dele de 09/12/2026, #142: a permissão de ver vem da tela de Permissões): o módulo inteiro
-// não entra no perfil deles, e a tela mostra "só vê"
-const SO_VEEM_O_FINANCEIRO = new Set(["Presidente", "Secretário Geral"]);
+// o Secretário Geral só VÊ o Financeiro (decisão dele de 09/12/2026, #142: a permissão de ver vem da tela de Permissões): o módulo inteiro não entra no
+// perfil dele, e a tela mostra "só vê". O Presidente continua com o Financeiro inteiro (a correção do mesmo dia).
+const SO_VEEM_O_FINANCEIRO = new Set(["Secretário Geral"]);
 const soVe = (c) => (c.Nivel === "GERAL" && SO_VEEM_O_FINANCEIRO.has(c.Nome) ? ["financeiro"] : []);
 const naOrdem = (lista) => MODULOS.filter((m) => lista.includes(m));
 // o mandato que vale hoje: não foi encerrado, já começou e não venceu

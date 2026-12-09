@@ -163,7 +163,7 @@
   <div class="modulos" class:celular role="group" aria-label="Os módulos do cargo de {nomeNaLista(c.nome, c.posicoes)}">
     {#each MODULOS as m (m.chave)}
       {@const on = ligados.includes(m.chave)}
-      <!-- o que o cargo só vê (o Financeiro do Presidente e do Secretário Geral, 09/12/2026) não se liga: "só vê" -->
+      <!-- o que o cargo só vê (o Financeiro do Secretário Geral, 09/12/2026) não se liga: "só vê" -->
       {@const ve = c.soVe.includes(m.chave)}
       <button type="button" class="mod" class:on role="switch" aria-checked={on} disabled={ve} onclick={() => alternar(m.chave)}>
         {#if celular}

@@ -479,7 +479,7 @@ export type NivelDoCargo = "CONGREGACAO" | "AREA" | "GERAL";
 export interface PerfilDoCargo {
   readonly cargoId: number; readonly nome: string; readonly nivel: NivelDoCargo; readonly posicoes: number;
   readonly modulos: readonly ModuloDoPerfil[]; readonly pessoas: number;
-  /** o módulo que o cargo só VÊ (o Presidente e o Secretário Geral: o Financeiro; decisão de 09/12/2026): não se liga, a tela diz "só vê" */
+  /** o módulo que o cargo só VÊ (o Secretário Geral: o Financeiro; decisão de 09/12/2026): não se liga, a tela diz "só vê" */
   readonly soVe: readonly ModuloDoPerfil[];
 }
 export interface PerfisDosCargos { readonly hoje: string; readonly grupos: readonly { readonly nivel: NivelDoCargo; readonly cargos: readonly PerfilDoCargo[] }[] }

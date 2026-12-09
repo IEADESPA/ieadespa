@@ -9,8 +9,8 @@
 -- O que nasce aqui:
 --  - dbo.EstruturaPerfis: os módulos de cada cargo (uma linha por cargo e módulo). A leitura é de shared/acessoPeloCargo.js (a entrada e o aceite).
 --  - As marcas de partida (r36): na congregação e na área, o dirigente, o vice, o secretário e o pastor de área = membros e estrutura; o tesoureiro =
---    financeiro. Na Geral, o Presidente e o Secretário Geral = membros e estrutura (o Financeiro, os dois só VEEM: decisão dele de 09/12/2026, #142); o
---    Tesoureiro Geral = financeiro (os cargos da Geral seguem com o acesso pela Lideranca, a tela de Permissões: as marcas deles servem à tela da F6).
+--    financeiro. Na Geral, o Presidente = os três; o Secretário Geral = membros e estrutura (o Financeiro, ele só VÊ: decisão dele de 09/12/2026, #142);
+--    o Tesoureiro Geral = financeiro (os cargos da Geral seguem com o acesso pela Lideranca, a tela de Permissões: as marcas deles servem à tela da F6).
 --
 -- Faixa 430 a 449 (a Estrutura, F5 e F6). Idempotente: seguro para reexecutar sem apagar dados. As marcas de partida só entram com a tabela vazia: o que a
 -- Secretaria Geral mudar depois não volta numa reexecução.
@@ -39,7 +39,7 @@ SELECT c.CargoId, v.Modulo FROM (VALUES
     (N'AREA', N'Pastor de área', N'membros'), (N'AREA', N'Pastor de área', N'estrutura'),
     (N'AREA', N'Secretário da área', N'membros'), (N'AREA', N'Secretário da área', N'estrutura'),
     (N'AREA', N'Tesoureiro da área', N'financeiro'),
-    (N'GERAL', N'Presidente', N'membros'), (N'GERAL', N'Presidente', N'estrutura'),
+    (N'GERAL', N'Presidente', N'membros'), (N'GERAL', N'Presidente', N'financeiro'), (N'GERAL', N'Presidente', N'estrutura'),
     (N'GERAL', N'Secretário Geral', N'membros'), (N'GERAL', N'Secretário Geral', N'estrutura'),
     (N'GERAL', N'Tesoureiro Geral', N'financeiro')
 ) AS v(Nivel, Nome, Modulo)

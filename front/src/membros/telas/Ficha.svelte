@@ -166,8 +166,9 @@
       return;
     }
     if (r.status === 409) { erroCampo = r.mensagem; campos = null; void carregarCampos(); return; }
-    const corpo = r.corpo as { cpfRepetido?: string; matricula?: number } | null;
-    if (corpo?.cpfRepetido === "NO_ESCOPO" && corpo.matricula) outraFicha = corpo.matricula;
+    const corpo = r.corpo as { cpfRepetido?: string; campoRepetido?: string; matricula?: number } | null;
+    // o CPF (17/11) e, desde a #124, o nome, o e-mail e o celular de outra ficha: a matrícula só vem quando quem edita alcança a outra ficha
+    if ((corpo?.cpfRepetido === "NO_ESCOPO" || corpo?.campoRepetido) && corpo.matricula) outraFicha = corpo.matricula;
     erroCampo = r.mensagem;
   }
   async function mostrarCpf() {
@@ -213,6 +214,8 @@
   <!-- no celular, como no desenho: Editar primeiro; no notebook, Transferência, Carteirinha e Editar -->
   {#if celular && cuidaDoCadastro()}<Botao tipo="ouro" icone="lapis" onclick={() => ir2("dados")}>Editar</Botao>{/if}
   {#if !saiu && cuidaDoCadastro()}<Botao tipo="linha" icone="seta" onclick={() => ir({ tela: "transferir", membroId: id })}>Transferência</Botao>{/if}
+  <!-- r37-senha: a senha provisória (ninguém gera a própria: o servidor também recusa) -->
+  {#if !saiu && cuidaDoCadastro() && String(id) !== sessao.matricula}<Botao tipo="linha" icone="chave" onclick={() => ir({ tela: "senha", id })}>Senha para entrar</Botao>{/if}
   {#if !celular}<Botao tipo="linha" icone="cartao" onclick={() => ir2("documentos")}>Carteirinha</Botao>{/if}
   {#if !celular && cuidaDoCadastro()}<Botao tipo="ouro" icone="lapis" onclick={() => ir2("dados")}>Editar</Botao>{/if}
 {/snippet}

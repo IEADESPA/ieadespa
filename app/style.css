@@ -2056,6 +2056,9 @@ html[data-tema="escuro"] [data-cor="conquistas"] { --cor-modulo: #67E8F9; --cor-
 .linha-vida-textos span { font-size: 13px; color: var(--cor-texto-suave); }
 .linha-vida-seta { display: inline-flex; color: var(--cor-texto-suave); }
 .vida-mais-secao { margin-top: 18px; }
+/* os Meus dízimos (o r22 do membro, a parte "dizimos" da Minha vida em Svelte) ocupam a página: sem os compromissos e o "O que é meu" embaixo */
+#subMeupainelMinhavida:has(> #mvFicha .sv.minha.cheia) > .vida-grade,
+#subMeupainelMinhavida:has(> #mvFicha .sv.minha.cheia) > .vida-mais-secao { display: none; }
 .vida-mais { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .atalho-vida-mini {
   display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 12px; background: var(--cor-superficie); border: 1px solid var(--cor-borda);
@@ -2065,9 +2068,30 @@ html[data-tema="escuro"] [data-cor="conquistas"] { --cor-modulo: #67E8F9; --cor-
 .atalho-vida-mini .tile-casca { width: 30px; height: 30px; border-radius: 9px; }
 .vida-data span { text-transform: none; }
 
-/* ---- NOTEBOOK: o menu com 248 px, a rolagem própria e o modo RECOLHIDO (só os ícones) ---- */
+/* ---- NOTEBOOK: o menu com a largura do desenho, a rolagem própria e o modo RECOLHIDO (só os ícones) ----
+   As páginas de propostas não usam box-sizing: o menu principal (lateralSimples, 248 px + 14 px de cada lado) aparece com 276 px e o menu
+   de cada módulo (menuCor, 256 px + 12 px de cada lado) com 280 px. Aqui tudo é border-box, por isso as larguras já somam o recuo. */
 @media (min-width: 641px) {
-  .sidebar { width: 248px; min-width: 248px; height: 100vh; height: 100dvh; overflow-y: auto; padding: 20px 14px 14px; gap: 6px; }
+  .sidebar { width: 276px; min-width: 276px; height: 100vh; height: 100dvh; overflow-y: auto; padding: 20px 14px 14px; gap: 6px; }
+  /* dentro de um módulo, o menuCor do desenho: 280 px, 18 px em cima e 12 dos lados, o logo de 36 px (40 com a borda), 2 px entre as linhas,
+     a pessoa logo depois do último grupo */
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) { width: 280px; min-width: 280px; padding: 18px 12px 12px; gap: 2px; }
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) .sidebar-topo { padding: 0 8px 8px; }
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) .sidebar-logo { width: 40px; height: 40px; }
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) .sidebar-titulo { font-size: 15px; }
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) .abas-secretaria { gap: 2px; }
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) .menu-modulo-cabecalho { line-height: 1.35; }
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) .menu-modulo-titulo { line-height: 1.35; }
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) .sidebar-rodape { padding-top: 0; }
+  /* como no desenho, as linhas ENCOLHEM um pouco quando o menu não cabe na altura (no notebook de 800 px, o Financeiro da Geral: o item de 40
+     vira 37, o grupo de 36 vira 33, e o último grupo aparece); quando cabe (o Membros), ficam inteiras; abaixo do mínimo, a barra rola.
+     No desenho cada linha é filha direta da barra; aqui os invólucros (as abas, o grupo do módulo, a raiz do menu Svelte) viram
+     display:contents e o menu do módulo (front/src/comum/MenuModulo.svelte) faz o mesmo com os seus. O grupo do módulo recebe display:block
+     da casca (entrarModulo), por isso o !important. */
+  .painel-layout[data-modulo] .sidebar:not(.recolhido):has(.grupo-modulo[style*="block"] > .menu-svelte .menu-mod) .abas-secretaria { display: contents; }
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) .grupo-modulo[style*="block"]:has(> .menu-svelte .menu-mod) { display: contents !important; }
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) .menu-svelte { display: contents; }
+  .painel-layout[data-modulo] .sidebar:not(.recolhido) #btnVoltarModulo { flex: 0 1 30px; min-height: 28px; }
   .sidebar.recolhido { width: 76px; min-width: 76px; padding: 16px 10px 12px; }
   .sidebar.recolhido .sidebar-topo { flex-direction: column; gap: 10px; padding: 0 0 12px; }
   .sidebar.recolhido .sidebar-titulo, .sidebar.recolhido .rotulo, .sidebar.recolhido .cartao-usuario-textos, .sidebar.recolhido .seta-grupo,
@@ -2144,6 +2168,39 @@ html[data-tema="escuro"] [data-cor="conquistas"] { --cor-modulo: #67E8F9; --cor-
 .entrada-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }
 .entrada-links .link-secretaria { margin: 0; font-weight: 600; text-decoration: none; color: var(--cor-link); }
 .link-presenca { text-align: center; font-size: 0.85rem; }
+/* login novo (issue #120): "Lembrar este aparelho" com a explicação embaixo; a matrícula escondida que o gerenciador de senhas do navegador lê ao guardar
+   a senha nova (fora da vista e do teclado, sem display:none, que o navegador ignora) */
+.entrada-lembrar { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; margin: 4px 0 14px; font-size: 0.95rem; line-height: 1.35; cursor: pointer; }
+.entrada-lembrar input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.entrada-lembrar small { display: block; font-size: 0.82rem; color: var(--cor-texto-suave); }
+/* o aparelho lembrado: enquanto a entrada se renova sozinha ao abrir, o formulário de entrar não aparece (script.js, entrarPeloAparelhoLembrado) */
+#telaPainel.renovando-entrada #cxLoginPainel { visibility: hidden; }
+/* (input.campo-so-gerenciador vence a regra geral input[type="text"] { width: 100% }: sem isso o campo escondido media a tela inteira e a página
+   rolava de lado no "Crie a sua senha") */
+input.campo-so-gerenciador { position: absolute; top: 0; left: 0; width: 1px; min-width: 0; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; opacity: 0; pointer-events: none; }
+/* "Crie a sua senha" (r37-senha "provisoria", 08/12/2026): a matrícula fixa com o nome, o olho dentro do campo, as conferências que ficam verdes, a dica e
+   o rodapé da provisória; no celular a dica e a explicação do "Lembrar" saem, como no desenho */
+#cxCriarSenha .subtitle { margin: 0 0 14px; font-size: 0.9rem; }
+.criar-rotulo { display: block; margin-bottom: 6px; font-size: 0.8rem; color: var(--cor-texto-suave); }
+.criar-rotulo strong { font-size: 0.86rem; font-weight: 600; color: var(--cor-titulo); }
+.criar-quem { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--cor-campo-borda); border-radius: 10px; background: var(--cor-fundo); color: var(--cor-texto); font-size: 15px; font-variant-numeric: tabular-nums; }
+.criar-quem .icone { display: inline-flex; color: var(--cor-texto-suave); }
+.campo-com-olho { position: relative; }
+.campo-com-olho input { width: 100%; padding-right: 48px; }
+.btn-olho { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 10px; background: transparent; color: var(--cor-texto-suave); cursor: pointer; }
+.btn-olho:hover { color: var(--cor-titulo); }
+.btn-olho:focus-visible { outline: 2px solid var(--cor-foco); outline-offset: -4px; }
+.criar-regras { list-style: none; margin: -4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; color: var(--cor-texto-suave); }
+.criar-regras li { display: flex; align-items: center; gap: 6px; }
+.criar-regras .icone { display: inline-flex; opacity: 0.45; }
+.criar-regras li.ok { color: #0F766E; }
+.criar-regras li.ok .icone { opacity: 1; }
+.criar-dica { margin: 0 0 12px; font-size: 0.78rem; line-height: 1.45; color: var(--cor-texto-suave); }
+.criar-rodape { margin: 12px 0 0; font-size: 0.78rem; color: var(--cor-texto-suave); }
+@media (max-width: 899px) {
+  .criar-dica, #cxCriarSenha .entrada-lembrar small { display: none; }
+  #cxCriarSenha .entrada-lembrar { min-height: 0; margin-bottom: 12px; align-items: center; }
+}
 .prt-btn-ajuda {
   flex-direction: row; justify-content: flex-start; gap: 10px; text-align: left; min-height: 0; padding: 12px 14px; font-size: 14px; font-weight: 600;
   color: #991B1B; background: #FEF2F2; border: 1px solid #FCA5A5; border-radius: 12px;
@@ -2258,7 +2315,8 @@ body { font-family: var(--fonte-sistema); }
   .painel-layout[data-modulo="membresia"] .cabecalho-secretaria .btn-sino,
   .painel-layout[data-modulo="membresia"] .cabecalho-secretaria .btn-tema { color: #FFFFFF; background: transparent; border-color: transparent; }
   .painel-layout[data-modulo="membresia"] .faixa-modulo-casca { display: none; }
-  .painel-layout.sv-minhavida #pilulasCelular { display: none; }
+  /* a ficha tem as pílulas dela; a página cheia dos Meus dízimos (r22) não tem, e as da casca (Início, Minha vida, Avisos) voltam */
+  .painel-layout.sv-minhavida:not(:has(.sv.minha.cheia)) #pilulasCelular { display: none; }
   .painel-layout.sv-minhavida .cabecalho-secretaria { background: #1D4ED8; border-bottom-color: #1D4ED8; }
   html[data-tema="escuro"] .painel-layout.sv-minhavida .cabecalho-secretaria { background: #14306B; border-bottom-color: #14306B; }
   .painel-layout.sv-minhavida .cabecalho-secretaria #tituloModulo,
@@ -2267,4 +2325,55 @@ body { font-family: var(--fonte-sistema); }
   .painel-layout.sv-minhavida .cabecalho-secretaria .btn-tema { color: #FFFFFF; background: transparent; border-color: transparent; }
   .painel-layout.com-voltar .btn-voltar-celular:not([hidden]) { display: inline-flex; }
   .painel-layout.com-voltar #btnMenuCelular { display: none; }
+}
+/* FASE 10 (22/11/2026): as telas do Financeiro novo no notebook com o recuo do desenho aprovado (r16bAperta das rodadas 16 e 17: 18 px em cima e
+   28 dos lados, no lugar de 24 e 32) */
+@media (min-width: 641px) {
+  .conteudo > #abaFinancas.aba-svelte { margin: 18px 28px 0; }
+}
+/* FASE 10 (22/11/2026): o Financeiro novo ("Finanças") no celular — a barra do alto na cor do módulo (rodadas 13 a 26); as pílulas da casca
+   (Início, Trabalho, Minha vida, Avisos) ficam, como no desenho aprovado. */
+@media (max-width: 640px) {
+  .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .cabecalho-secretaria { background: #0F766E; border-bottom-color: #0F766E; }
+  html[data-tema="escuro"] .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .cabecalho-secretaria { background: #0F3D3A; border-bottom-color: #0F3D3A; }
+  .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .cabecalho-secretaria #tituloModulo,
+  .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .cabecalho-secretaria .btn-icon,
+  .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .cabecalho-secretaria .btn-sino,
+  .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .cabecalho-secretaria .btn-tema { color: #FFFFFF; background: transparent; border-color: transparent; }
+  .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .faixa-modulo-casca { display: none; }
+}
+
+/* ---- FASE 10, rodada 30 (o "r30Toast"; decisão de 26/11/2026): o AVISO das telas novas, Membros e Finanças, embaixo, no meio do conteúdo,
+   verde-água com o ✓; o erro em vermelho, com o alerta. A classe vem do mostrarToast (script.js), que pergunta à casca (svAvisoEmbaixo) a cada
+   aviso; fora das telas novas, o aviso continua no alto, à direita. No notebook, o meio do conteúdo fica à direita do menu do módulo (280 px;
+   recolhido, 76 px); no celular, 30 px de cada lado, logo acima da barra do telefone. ---- */
+#toastContainer.toast-embaixo {
+  top: auto; right: auto; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 32px); align-items: center; gap: 8px;
+}
+#toastContainer.toast-embaixo .toast {
+  display: flex; align-items: center; gap: 9px; padding: 10px 14px; border: 0; border-radius: 12px; background: #0F766E; color: #FFFFFF;
+  font-size: 13.5px; font-weight: 600; line-height: 1.35; box-shadow: 0 10px 28px rgba(0, 0, 0, .22); animation-name: toast-subir;
+}
+#toastContainer.toast-embaixo .toast > svg { flex: none; }
+#toastContainer.toast-embaixo .toast > span { min-width: 0; }
+#toastContainer.toast-embaixo .toast.toast-erro { background: #B91C1C; }
+#toastContainer.toast-embaixo .toast.toast-saindo { animation-name: toast-descer; }
+html[data-tema="escuro"] #toastContainer.toast-embaixo .toast { background: #115E59; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+html[data-tema="escuro"] #toastContainer.toast-embaixo .toast.toast-erro { background: #991B1B; }
+@keyframes toast-subir { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes toast-descer { to { opacity: 0; transform: translateY(8px); } }
+@media (min-width: 641px) {
+  #toastContainer.toast-embaixo { left: calc(50% + 140px); max-width: calc(100vw - 328px); }
+  body:has(.sidebar.recolhido) #toastContainer.toast-embaixo { left: calc(50% + 38px); max-width: calc(100vw - 124px); }
+}
+@media (max-width: 640px) {
+  #toastContainer.toast-embaixo { left: 16px; right: 16px; transform: none; width: auto; max-width: none; align-items: stretch; }
+  #toastContainer.toast-embaixo .toast { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #toastContainer.toast-embaixo .toast { animation-name: toast-aparecer; }
+  #toastContainer.toast-embaixo .toast.toast-saindo { animation-name: toast-sumir; }
+  @keyframes toast-aparecer { from { opacity: 0; } }
+  @keyframes toast-sumir { to { opacity: 0; } }
 }

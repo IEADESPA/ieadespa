@@ -1,12 +1,15 @@
 // O estado do módulo Membros que várias telas dividem: em que tela a pessoa está (com o "voltar"), os contadores do menu e das pílulas,
 // e os catálogos lidos uma vez (departamentos e congregações).
-import { pedir, qs } from "../comum/api";
+import { pedir, qs, type Resultado } from "../comum/api";
 import { ponte } from "../comum/ponte";
 import type { Congregacao, Departamento, PaginaPreCadastros, PaginaTransferencias, ResumoPainel, Sugestao } from "./tipos";
 
 export type SecaoFicha = "resumo" | "dados" | "familia" | "vida" | "cargos" | "ministerios" | "assembleia" | "documentos" | "alteracoes";
 // as caixas do servidor (GestaoTransferencias): "andamento" = todas as pendentes do escopo; "paradas" só a Geral
 export type AbaTransferencias = "chegando" | "saindo" | "concluidos" | "paradas" | "andamento";
+// as abas de Fichas repetidas (r37-repetidas, aprovada em 08/12/2026)
+export type AbaRepetidas = "parecidas" | "numeros" | "juncoes" | "marcar";
+const ABAS_REPETIDAS: readonly AbaRepetidas[] = ["parecidas", "numeros", "juncoes", "marcar"];
 
 /** as telas do módulo (as do menu e as de dentro) */
 export type Rota =
@@ -19,7 +22,7 @@ export type Rota =
   | { readonly tela: "transferir"; readonly membroId: number | null }
   | { readonly tela: "transferencia"; readonly id: number }
   | { readonly tela: "desligamentos" }
-  | { readonly tela: "repetidas" }
+  | { readonly tela: "repetidas"; readonly aba: AbaRepetidas }
   | { readonly tela: "juntar"; readonly a: number; readonly b: number }
   | { readonly tela: "sugestoes" }
   | { readonly tela: "importar" }
@@ -28,10 +31,12 @@ export type Rota =
   // completar o arrolamento (rodada 28): uma ficha da lista ou a primeira de uma congregação ("uma por uma"). A fila das que vieram sem congregação não existe
   // mais (G3, decisão dele de 24/11/2026: sem congregação não há importação)
   | { readonly tela: "completar"; readonly matricula: number | null; readonly congregacaoId: number | null }
-  | { readonly tela: "ficha"; readonly id: number; readonly secao: SecaoFicha };
+  | { readonly tela: "ficha"; readonly id: number; readonly secao: SecaoFicha }
+  // r37-senha (#120): "Sueli Rocha · a senha para entrar", a senha provisória que a secretaria gera na ficha
+  | { readonly tela: "senha"; readonly id: number };
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
-const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "repetidas", "sugestoes", "importar"] as const;
+const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "sugestoes", "importar"] as const;
 const SECOES: readonly SecaoFicha[] = ["resumo", "dados", "familia", "vida", "cargos", "ministerios", "assembleia", "documentos", "alteracoes"];
 /** a rota que chega de FORA (a casca, a busca do alto): só telas conhecidas, com ids inteiros; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -41,8 +46,9 @@ export function lerRota(x: unknown): Rota | null {
   if ((TELAS_SIMPLES as readonly unknown[]).includes(tela)) return { tela: tela as (typeof TELAS_SIMPLES)[number] };
   if (tela === "ficha") { const id = inteiro(o.id); return id ? { tela, id, secao: SECOES.includes(o.secao as SecaoFicha) ? (o.secao as SecaoFicha) : "resumo" } : null; }
   if (tela === "transferencias") return { tela, aba: o.aba === "saindo" || o.aba === "concluidos" || o.aba === "paradas" || o.aba === "andamento" ? o.aba : "chegando" };
+  if (tela === "repetidas") return { tela, aba: ABAS_REPETIDAS.includes(o.aba as AbaRepetidas) ? (o.aba as AbaRepetidas) : "parecidas" };
   if (tela === "transferir") return { tela, membroId: inteiro(o.membroId) };
-  if (tela === "transferencia") { const id = inteiro(o.id); return id ? { tela, id } : null; }
+  if (tela === "transferencia" || tela === "senha") { const id = inteiro(o.id); return id ? { tela, id } : null; }
   if (tela === "carteirinhas") return { tela, congregacaoId: inteiro(o.congregacaoId) };
   if (tela === "editor") { const id = inteiro(o.modeloId); return id ? { tela, modeloId: id } : null; }
   if (tela === "completar") {
@@ -58,7 +64,7 @@ export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transfere
 /** a qual item do menu cada tela pertence (o item marcado e o caminho do topo) */
 export function itemDoMenu(r: Rota): ChaveMenu {
   switch (r.tela) {
-    case "ficha": case "completar": return "pessoas";
+    case "ficha": case "completar": case "senha": return "pessoas";
     case "rapido": return "fila";
     case "transferir": case "transferencia": return "transferencias";
     case "juntar": return "repetidas";
@@ -129,6 +135,29 @@ export function congregacoesDestino(): Promise<readonly Congregacao[]> {
   });
   return congsPromessa;
 }
+/** o que as duas telas do cadastro leem ao abrir: onde quem está logado cadastra (#113) e se as matrículas novas já começaram (#114) */
+export interface CadastroAoAbrir { readonly congregacoes: readonly Congregacao[]; readonly matriculasLiberadas: boolean }
+let congsCadastroPromessa: Promise<Resultado<CadastroAoAbrir>> | null = null;
+/**
+ * as congregações onde quem está logado cadastra gente (#113): as ativas do escopo dele, com ou sem ninguém no rol (antes vinham do resumo do painel, que só
+ * conta quem já está no rol, e a congregação vazia não recebia a primeira pessoa). Lidas uma vez por entrada no módulo; a falha não fica guardada.
+ * #114: e se as matrículas novas já começaram (a importação do sistema pago concluída). Enquanto travadas, a leitura também não fica guardada: a Geral pode
+ * terminar a importação nesta mesma entrada, e o aviso tem de sumir na próxima abertura. A API de antes (sem o campo) não acende o aviso.
+ */
+export function congregacoesDoCadastro(): Promise<Resultado<CadastroAoAbrir>> {
+  congsCadastroPromessa ??= pedir<{ congregacoes?: Congregacao[]; matriculasLiberadas?: boolean }>("/pessoas" + qs({ lista: "congregacoes" })).then((r): Resultado<CadastroAoAbrir> => {
+    if (!r.ok) { congsCadastroPromessa = null; return r; }
+    const liberadas = r.dados.matriculasLiberadas !== false;
+    if (!liberadas) congsCadastroPromessa = null;
+    return { ok: true, dados: { congregacoes: r.dados.congregacoes ?? [], matriculasLiberadas: liberadas }, status: r.status };
+  });
+  return congsCadastroPromessa;
+}
+/** #114: o aviso das duas telas do cadastro enquanto a importação do sistema pago não terminou (o título é a frase da recusa ao salvar, shared/matriculaNova.js) */
+export const MATRICULAS_TRAVADAS = {
+  titulo: "As matrículas novas só começam depois da importação do sistema pago.",
+  texto: "Até lá, não dá para cadastrar pessoa nova por aqui; quem já está no sistema pago chega pela importação."
+} as const;
 
 // ---- o resumo do painel: guardado para o escopo do menu e para a lista saber se há várias congregações ----
 export const escopo = $state<{ resumo: ResumoPainel | null }>({ resumo: null });
@@ -167,6 +196,7 @@ export function zerarModulo(): void {
   nav.pilha = [];
   depsPromessa = null;
   congsPromessa = null;
+  congsCadastroPromessa = null;
   escopo.resumo = null;
   contadores.lidos = false;
   falhasCatalogo.departamentos = "";

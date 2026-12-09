@@ -1,7 +1,9 @@
 // ConferenciaCadastro (FASE 10, v10.1b passo 4, 17/11/2026) — a CONFERÊNCIA AO DIGITAR do cadastro pelo sistema e os CASOS que vão à Secretaria Geral.
 // Decisão do responsável (17/11/2026): na tela de cadastro, uma barra de avisos confere enquanto a secretaria digita nome, nascimento e CPF.
-//   POST /api/cadastro/conferir           { cpf?, nome?, dataNascimento?, congregacaoId?, excluirMembroId? }   (permissão "pessoas")
-//        → { cpf: { situacao: SEM_CPF | INVALIDO | LIVRE | NO_ESCOPO | FORA_DO_ESCOPO, … }, parecidos: [...], bloqueia }
+//   POST /api/cadastro/conferir           { cpf?, nome?, dataNascimento?, congregacaoId?, excluirMembroId?, email?, telefone? }   (permissão "pessoas")
+//        → { cpf: { situacao: SEM_CPF | INVALIDO | LIVRE | NO_ESCOPO | FORA_DO_ESCOPO, … }, parecidos: [...], repetidos: [...], bloqueia }
+//        #124 (04/12/2026, "tudo trava"): o nome completo, o e-mail e o celular de outra ficha também não deixam concluir (repetidos: { campo, situacao,
+//        mensagem, matricula? }), com a mesma régua do CPF (no escopo, a ficha; fora, o caso à Secretaria Geral).
 //        CPF que já está numa ficha NÃO deixa concluir: no escopo de quem cadastra, devolve a ficha (matrícula e nome, para ir até ela); FORA do escopo, só
 //        "já tem cadastro" e o caso vai à Secretaria Geral (sem nome, congregação ou matrícula da outra ficha). Nome + nascimento parecidos: só aviso, e só das
 //        fichas que quem cadastra alcança. Com limite por pessoa (a conferência não pode virar um buscador de quem é da Igreja).
@@ -36,7 +38,8 @@ module.exports = async function (context, req) {
     const r = await pdb.conferir(pool, visao, {
       cpf: typeof corpo.cpf === "string" || typeof corpo.cpf === "number" ? String(corpo.cpf) : null,
       nome: textoOuNulo(corpo.nome), dataNascimento: textoOuNulo(corpo.dataNascimento),
-      congregacaoId: auth.idDeRota(corpo.congregacaoId) || null, excluirMembroId: auth.idDeRota(corpo.excluirMembroId) || null
+      congregacaoId: auth.idDeRota(corpo.congregacaoId) || null, excluirMembroId: auth.idDeRota(corpo.excluirMembroId) || null,
+      email: textoOuNulo(corpo.email), telefone: typeof corpo.telefone === "string" || typeof corpo.telefone === "number" ? String(corpo.telefone) : null
     });
     return responder(context, 200, { sucesso: true, ...r });
   }

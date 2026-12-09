@@ -8,6 +8,7 @@ const auth = require("./auth");
 const { ehGeral } = require("./escopoRotas");
 const { secretariaLocalDe } = require("./transferencias");
 const { escolaridadeValida, ESCOLARIDADES, lerCpf, mascararCpf, lerNomeFiliacao } = require("./fichaMembro");
+const { lerCelular } = require("./dadosUnicos");
 
 const ESTADOS_CIVIS = ["SOLTEIRO", "CASADO", "VIUVO", "DIVORCIADO", "UNIAO_ESTAVEL"];
 const FORMAS_ADMISSAO = ["BATISMO", "CARTA_MUDANCA", "RECONCILIACAO", "ACLAMACAO"];
@@ -40,15 +41,20 @@ const CAMPOS = {
   ministranteRito: { coluna: "MinistranteRito", rotulo: "Ministrante do rito", tipo: "texto", max: 150, grupo: "Na igreja", membro: "SUGERIR" }
 };
 // O que NÃO muda por aqui e por onde muda (a tela mostra o caminho certo). Sem protótipo: "constructor" ou "__proto__" vindos de fora não viram mensagem.
+// #118 (04/12/2026): a situação e a saída diziam "muda pelo desligamento, pela carta ou pelo processo" — caminhos que saíram do menu com as telas antigas. Até a
+// saída do rol nova (#78) entrar, a frase diz a verdade de hoje: a baixa ainda não está no sistema.
+const FRASE_BAIXA_DE_HOJE = "A situação no rol não muda por aqui. A baixa de quem saiu do rol (a pedido, por falecimento ou pelo processo da Igreja) ainda não está no "
+  + "sistema: vem com a tela de Desligamentos.";
+const FRASE_SAIDA_DE_HOJE = "A saída do rol ainda não está no sistema: vem com a tela de Desligamentos.";
 const OUTRO_CAMINHO = Object.assign(Object.create(null), {
   congregacaoId: "A congregação muda pela transferência.",
   cargoMinisterial: "O cargo muda pela esteira de consagração (a Secretaria Geral corrige no cadastro completo).",
-  status: "A situação no rol muda pelo desligamento, pela carta ou pelo processo.",
-  situacaoMembro: "A situação no rol muda pelo desligamento, pela carta ou pelo processo.",
+  status: FRASE_BAIXA_DE_HOJE,
+  situacaoMembro: FRASE_BAIXA_DE_HOJE,
   dizimistaFiel: "\"Dizimista fiel\" só a Secretaria Geral afirma, no cadastro completo.",
   extensaoId: "A Extensão da Tenda muda pelo cadastro completo ou pela transferência.",
-  motivoSaida: "A saída é registrada pelo desligamento.",
-  dataSaida: "A saída é registrada pelo desligamento."
+  motivoSaida: FRASE_SAIDA_DE_HOJE,
+  dataSaida: FRASE_SAIDA_DE_HOJE
 });
 
 const ehCampo = (chave) => typeof chave === "string" && Object.prototype.hasOwnProperty.call(CAMPOS, chave);
@@ -145,11 +151,8 @@ function validar(chave, valor, hoje) {
     if (txt.length > 150 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(txt)) return { ok: false, mensagem: "E-mail inválido." };
     return { ok: true, valor: txt };
   }
-  if (c.tipo === "telefone") {
-    if (txt === null) return { ok: true, valor: null };
-    if (txt.length > 20 || !/^[\d\s()+-]+$/.test(txt) || txt.replace(/\D/g, "").length < 8) return { ok: false, mensagem: "Telefone inválido." };
-    return { ok: true, valor: txt };
-  }
+  // o celular: a régua de todos os caminhos (shared/dadosUnicos.js, lerCelular; reconferência de 09/12/2026): só os números com o DDD, sem o +55 e sem o 0
+  if (c.tipo === "telefone") return lerCelular(txt);
   // texto
   if (txt === null) return chave === "nome" ? { ok: false, mensagem: "O nome não pode ficar vazio." } : { ok: true, valor: null };
   if (txt.length > (c.max || 200)) return { ok: false, mensagem: `${c.rotulo}: passa de ${c.max || 200} letras.` };

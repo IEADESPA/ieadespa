@@ -13,7 +13,7 @@
 const COM_ROTA = "comunicacao";
 const COM_SECOES = ["enviar", "envios", "modelos", "ficha"];
 const COM_TEMPO_LIMITE_MS = 20000;
-const COM_MSG_FATOR = "Este ato precisa de uma confirmação recente de quem você é (chave de acesso ou código por e-mail). Tente de novo e confirme quando a tela pedir.";
+const COM_MSG_FATOR = "Este ato precisa de uma confirmação recente de quem você é (a senha de novo ou, na Geral, a chave do aparelho). Tente de novo e confirme quando a tela pedir.";
 const COM_MSG_TEMPO = "Não foi possível falar com o servidor a tempo (20 segundos sem resposta). Verifique a internet e tente de novo. Se você estava enviando, confira em Envios antes de repetir.";
 const COM_MSG_REDE = "Não foi possível falar com o servidor agora. Verifique a internet e tente de novo.";
 const COM_CODIGO = /^[A-Z][A-Z_]{1,29}$/;      // código vindo do servidor que pode entrar em id de elemento
@@ -70,7 +70,7 @@ async function comRequisitar(caminho, opcoes) {
   const url = `${API_BASE}/${COM_ROTA}/${caminho}`;
   try {
     let r = await comTentar(url, opcoes);
-    if (r.res.status === 428) { const ok = await confirmarFatorAgora(); if (ok) r = await comTentar(url, opcoes); }
+    if (r.res.status === 428) { const ok = await confirmarFatorAgora(r.corpo && r.corpo.confirmarCom); if (ok) r = await comTentar(url, opcoes); }
     const { res, corpo } = r;
     if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return { sucesso: false, mensagem: `Resposta inesperada do servidor (${res.status}).`, httpStatus: res.status };
     if (res.status >= 400) corpo.sucesso = false;

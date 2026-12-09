@@ -485,8 +485,19 @@ async function atualizar(pool, config, id, dados) {
   return buscarPorId(pool, config, id);
 }
 
+// o registro que outra tabela usa (a chave estrangeira: o erro 547 do banco), como a secretaria que já tem o centro de custo no Financeiro: a
+// mesma recusa do "em uso", não 500 (M1 do portão da issue #86, 03/12/2026). Os outros erros sobem como antes.
+const EM_USO = "Não é possível excluir: registro em uso. Desative em vez de excluir.";
+const usadoPorOutraTabela = (e) => (e && (e.number !== undefined ? e.number : e.originalError && e.originalError.number)) === 547;
+
 async function excluir(pool, config, id) {
-  const del = await pool.request().input("id", sql.Int, id).query(`DELETE FROM ${config.tabela} WHERE ${config.chave} = @id`);
+  let del;
+  try {
+    del = await pool.request().input("id", sql.Int, id).query(`DELETE FROM ${config.tabela} WHERE ${config.chave} = @id`);
+  } catch (e) {
+    if (usadoPorOutraTabela(e)) return { emUso: true };
+    throw e;
+  }
   return del.rowsAffected[0] > 0;
 }
 
@@ -583,11 +594,15 @@ module.exports = comConflito(async function (context, req) {
       return;
     }
     if (config.emUso && (await config.emUso(pool, id))) {
-      context.res = { status: 200, body: { sucesso: false, mensagem: "Não é possível excluir: registro em uso. Desative em vez de excluir." } };
+      context.res = { status: 200, body: { sucesso: false, mensagem: EM_USO } };
       return;
     }
     const dadosAntes = await buscarPorId(pool, config, id);
     const ok = await excluir(pool, config, id);
+    if (ok && ok.emUso) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: EM_USO } };
+      return;
+    }
     if (ok) {
       const sessoesEncerradas = await derrubarSessoesSeMudouOToken(pool, catalogoNome, dadosAntes, null, usuario);
       await registrarAuditoria({ tabela: config.tabela, registroId: Number(id), acao: "Excluiu registro", usuarioId: usuario.membroId, dadosAntes, dadosDepois: sessoesEncerradas ? { sessoesEncerradas } : undefined });

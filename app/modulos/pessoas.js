@@ -500,10 +500,10 @@ function renderizarDadosPerfil(membroId) {
     </div>
     ${authPermissoes.includes("pessoas") ? `
     <div class="cartao-perfil" style="margin-top:12px;">
-      <h4 style="margin:0 0 8px; color: var(--cor-primaria);">Acesso ao Meu Painel (PIN)</h4>
-      <p class="subtitle">O membro entra com a matrícula e um PIN de 4 números que ele mesmo cria, confirmando o e-mail cadastrado. Para quem não tem e-mail (ou perdeu o acesso a ele), gere um PIN provisório e entregue pessoalmente.</p>
-      <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="gerarPinProvisorioAcao" data-args-click="${argsAttr(Number(membroId))}">🔐 Gerar PIN provisório</button>
-      <div id="resultadoPinProvisorio"></div>
+      <h4 style="margin:0 0 8px; color: var(--cor-primaria);">Acesso ao sistema (senha)</h4>
+      <p class="subtitle">Cada pessoa entra com a matrícula e a senha que ela mesma cria. Quem esqueceu usa "Esqueci a senha" na entrada (o código vai para o e-mail cadastrado). Para quem não tem e-mail, perdeu o acesso a ele ou ficou bloqueado, gere uma senha provisória e entregue pessoalmente: ela vale 7 dias e só serve para a pessoa criar a dela.</p>
+      <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="gerarSenhaProvisoriaAcao" data-args-click="${argsAttr(Number(membroId))}">🔐 Gerar senha provisória</button>
+      <div id="resultadoSenhaProvisoria"></div>
     </div>` : ""}`;
   carregarHistoricoSiteMembro(membroId);
 }
@@ -1036,7 +1036,6 @@ async function carregarMinhasCartas() {
       <td>${escaparHtmlEbd(c.dataPedido) || "-"}</td>
       <td>${escaparHtmlEbd(c.dataValidade) || "-"}</td>
       <td class="acoes-inline">
-        ${c.tipo === "MUDANCA" && c.status === "SOLICITADA" ? `<button class="btn-link" data-on-click="confirmarCartaPendente">Confirmar</button>` : ""}
         ${c.status !== "SOLICITADA" ? `<button class="btn-link" data-on-click="imprimirMinhaCarta" data-args-click="${argsAttr(c.cartaId)}">🖨️ Imprimir</button>` : ""}
         ${["EMITIDA", "CONFIRMADA"].includes(c.status) ? `<button class="btn-link" data-on-click="baixarPdfCarta" data-args-click="${argsAttr(c.cartaId, c.membroId)}">📄 Baixar PDF</button>` : ""}
       </td>
@@ -1048,48 +1047,13 @@ async function solicitarCarta(tipo) {
   const msg = document.getElementById("resultadoSolicitacaoCarta");
   const matricula = Number(authMatricula);
   const headers = { "Content-Type": "application/json" };
-
-  if (tipo === "MUDANCA") {
-    const ok = await confirmarAcao(
-      "⚠️ A Carta de Mudança desliga você do rol de membros da IEADESPA. Após 30 dias, seus dados pessoais serão minimizados (mantendo apenas matrícula, nome, data de admissão e batismo — Reg. Art. 132 §2º). Confirma a solicitação?",
-      "Confirmar desligamento"
-    );
-    if (!ok) return;
-    const manterAcessoSite = await confirmarAcao(
-      "Você quer manter acesso ao site institucional (Minha Conta, com seu e-mail atual) mesmo depois de desligado? Se sim, garantimos essa conta agora, antes da minimização apagar seu e-mail daqui. Se não, seus dados são só minimizados, como sempre.",
-      "Manter acesso ao site"
-    );
-    await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });
-    const res2 = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo, confirmar: true, manterAcessoSite }) });
-    const data2 = await res2.json();
-    msg.textContent = data2.mensagem;
-    carregarMinhasCartas();
-    return;
-  }
-
+  // #118 (04/12/2026): a carta de mudança saiu desta tela (o servidor a recusa com a frase de hoje; a nova é a saída do rol da #78)
   const res = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });
   const data = await res.json();
   msg.textContent = data.mensagem;
   carregarMinhasCartas();
 }
 
-async function confirmarCartaPendente() {
-  if (!authMatricula) return;
-  const ok = await confirmarAcao("Confirmar esta solicitação de Carta de Mudança (declaração de ciência do desligamento)?", "Confirmar");
-  if (!ok) return;
-  const manterAcessoSite = await confirmarAcao(
-    "Você quer manter acesso ao site institucional (Minha Conta, com seu e-mail atual) mesmo depois de desligado? Se sim, garantimos essa conta agora, antes da minimização apagar seu e-mail daqui. Se não, seus dados são só minimizados, como sempre.",
-    "Manter acesso ao site"
-  );
-  const res = await fetchProtegido(`${API_BASE}/cartas/minhas`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ matricula: Number(authMatricula), tipo: "MUDANCA", confirmar: true, manterAcessoSite })
-  });
-  const data = await res.json();
-  avisarResultado(data);
-  carregarMinhasCartas();
-}
 let cartasCache = [];
 async function carregarCartas() {
   const res = await fetchProtegido(`${API_BASE}/cartas`);
@@ -2007,7 +1971,7 @@ function credPdfDeAcao(membroId) { return credBaixarPdf(Number(membroId), "credR
 
 registrarAcoes({
   abrirModalExportarPessoas, abrirPerfilPessoa, aplicarFiltroPessoas, aprovarTodaSolicitacaoAcao, baixarModeloPessoas, baixarPdfCarta, cancelarCarta,
-  concederConsentimentoFotoAcao, confirmarCartaPendente, corrigirMarcoMembroAcao, decidirCampoFilaAcao, definirDecisaoImportacao,
+  concederConsentimentoFotoAcao, corrigirMarcoMembroAcao, decidirCampoFilaAcao, definirDecisaoImportacao,
   desligarPessoaPerfilAcao, emitirCarta, enviarFotoMembroAcao, excluirApresentacaoCriancaAcao, excluirCasamentoAcao, imprimirCarta,
   imprimirMinhaCarta, mostrarAbaPerfil, mostrarSubAbaPessoas, mudarPaginaPessoas, mudouCargoPessoaAcao, prepararImportacaoPessoas, processarSaidasCartas,
   registrarMarcoMembroAcao, registrarRetornoLicencaAcao, removerVinculoFamiliar, salvarApresentacaoCrianca, salvarCasamento,

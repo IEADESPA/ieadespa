@@ -178,6 +178,16 @@ async function main() {
   // (sem chave e sem e-mail a senha certa entra com aviso; depois do cadastro, a entrada passa a exigir a chave). Os demais têm e-mail
   // (@exemplo.com) e mostram o caminho do código.
   if (terceiroAlfa) await q("UPDATE dbo.MembroReferencia SET Email = NULL WHERE MembroId = @m AND Email IS NOT NULL", { m: terceiroAlfa.matricula });
+  // Login novo (#120, 03/12/2026): a senha própria e os erros de entrada dos fictícios zerados a cada semeadura — quem trocou a senha de um fictício (ou
+  // o bloqueou de tanto errar) não trava a prova seguinte; a senha de semeadura do cargo volta a valer na passagem (vira a senha própria na 1ª entrada).
+  try {
+    const temSenhas = await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = 'SenhasPessoa'");
+    if (temSenhas) {
+      const r2 = await q("DELETE FROM dbo.SenhasPessoa WHERE MembroId BETWEEN 900001 AND 900060");
+      await q("DELETE FROM dbo.AcessoTentativas WHERE MembroId BETWEEN 900001 AND 900060");
+      if (r2.rowsAffected[0]) feito.push(`${r2.rowsAffected[0]} senha(s) própria(s) dos fictícios zerada(s)`);
+    }
+  } catch (e) { console.log("(senhas dos fictícios: " + e.message.slice(0, 80) + ")"); }
   // vD.4: chaves de acesso dos fictícios zeradas a cada semeadura — a prova em navegador cadastra uma chave num autenticador
   // VIRTUAL que some com a sessão; sem isto o pastor (sem e-mail) ficaria trancado fora na rodada seguinte.
   try {
@@ -185,6 +195,36 @@ async function main() {
     await q("DELETE FROM dbo.DesafiosWebAuthn WHERE MembroId BETWEEN 900001 AND 900060");
     if (r1.rowsAffected[0]) feito.push(`${r1.rowsAffected[0]} chave(s) de acesso dos fictícios zerada(s)`);
   } catch (e) { console.log("(chaves de acesso: " + e.message.slice(0, 80) + ")"); }
+
+  // FASE 10, Financeiro novo (incremento 1b, 22/11/2026): os BLOCOS DE RECIBO fictícios, pelas mesmas funções da rota (shared/finBlocosDb.js) —
+  // o lote da gráfica série 2026 (70.001 a 80.000 = 200 blocos de 50; o número de cada bloco sai da 1ª folha), a chegada das primeiras 5.000
+  // folhas, 2 blocos entregues a cada congregação fictícia e algumas folhas com destino no 1º bloco da Alfa (para "Em uso" e "Esperando").
+  try {
+    const temFin = await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = 'FinLotesGrafica'");
+    const jaTem = temFin ? await escalar("SELECT COUNT(*) FROM dbo.FinLotesGrafica WHERE Serie = 2026 AND PrimeiraFolha = 70001") : 1;
+    const por = quartoAlfa && quartoAlfa.matricula;
+    if (!jaTem && por) {
+      const finDb = require("../shared/finBlocosDb");
+      const lote = await finDb.cadastrarLote(pool, { dados: { serie: 2026, primeiraFolha: 70001, totalFolhas: 10000 }, por });
+      if (!lote.sucesso) throw new Error(lote.mensagem);
+      const loteId = await escalar("SELECT LoteId FROM dbo.FinLotesGrafica WHERE Serie = 2026 AND PrimeiraFolha = 70001");
+      const chegada = await finDb.registrarChegada(pool, { loteId, ateFolha: 75000, data: "2026-10-28", por });
+      if (!chegada.sucesso) throw new Error(chegada.mensagem);
+      let primeira = 70051;
+      for (const c of congs) for (let k = 0; k < 2; k++, primeira += 50) {
+        const r = await finDb.entregar(pool, { primeiraFolha: primeira, congregacaoId: c.id, pessoa: { nome: `Tesouraria ${c.nome}` }, data: "2026-11-02", por });
+        if (!r.sucesso) throw new Error(r.mensagem);
+      }
+      const blocoAlfa = await escalar("SELECT BlocoId FROM dbo.FinBlocos WHERE PrimeiraFolha = 70051");
+      for (let f = 70051; f <= 70088; f++) {
+        const destino = f === 70067 ? "CANCELADA" : f === 70079 ? "ARRANCADA" : "LANCADA";
+        // a folha guarda a entrega que a usou (a regra de 24/11/2026: FinFolhas.SaidaId, a saída do bloco no livro)
+        await q("INSERT INTO dbo.FinFolhas (BlocoId, Folha, Destino, Observacao, RegistradoPor, SaidaId) SELECT @b, @f, @d, @o, @p, (SELECT TOP 1 RegistroId FROM dbo.FinLivroBlocos WHERE Tipo = 'SAIDA' AND BlocoId = @b ORDER BY RegistroId DESC)",
+          { b: blocoAlfa, f, d: destino, o: destino === "LANCADA" ? null : "Dado fictício de homologação", p: por });
+      }
+      feito.push("blocos de recibo fictícios (lote 2026 de 200 blocos, 100 chegaram, 6 entregues, 38 folhas com destino)");
+    }
+  } catch (e) { console.log("(blocos de recibo: " + e.message.slice(0, 160) + ")"); }
 
   await pool.close();
   console.log(feito.length ? `Semeado em "${banco}": ${feito.join("; ")}.` : `Nada a criar em "${banco}": a massa fictícia já existia.`);

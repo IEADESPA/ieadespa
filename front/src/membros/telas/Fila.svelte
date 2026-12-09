@@ -45,7 +45,8 @@
   }
   void carregar();
 
-  const PARECIDA = ["POSSIVEL_REPETICAO", "CPF_REPETIDO", "CPF_EM_OUTRO_PRECADASTRO"];
+  // #124: o nome completo, o e-mail e o celular de outra ficha também pedem a pergunta "é a mesma pessoa?" (a pendência vem junto da ficha que já existe)
+  const PARECIDA = ["POSSIVEL_REPETICAO", "CPF_REPETIDO", "CPF_EM_OUTRO_PRECADASTRO", "NOME_REPETIDO", "EMAIL_REPETIDO", "TELEFONE_REPETIDO"];
   const ehParecida = (p: PreCadastro) => (p.pendencias ?? []).some((x) => PARECIDA.includes(x.codigo));
   // a coluna "a pessoa completa": chamada pelo e-mail e o link ainda vale (vencido volta para a secretaria)
   const comAPessoa = (p: PreCadastro) => !!p.pedidoPessoa && !p.pedidoPessoa.vencido && !ehParecida(p);

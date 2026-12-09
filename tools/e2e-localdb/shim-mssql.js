@@ -51,6 +51,7 @@ function paraValor(valor, nomeTipo) {
   if (valor === undefined || valor === null) return null;
   if (nomeTipo === "Date" || nomeTipo === "DateTime" || nomeTipo === "DateTime2") return valor instanceof Date ? valor.toISOString() : String(valor);
   if (nomeTipo === "Bit") return valor === true || valor === 1 || valor === "1" || valor === "true";
+  if (nomeTipo === "VarBinary") return Buffer.from(valor).toString("base64");   // a ponte devolve em bytes (FromBase64String)
   if (nomeTipo === "Int" || nomeTipo === "SmallInt" || nomeTipo === "TinyInt" || nomeTipo === "BigInt" || nomeTipo === "Decimal" || nomeTipo === "Float") return Number(valor);
   return String(valor);
 }
@@ -69,12 +70,14 @@ class Request {
     if (b === undefined && typeof a !== "function" && !(a && a.__tipo)) { valor = a; t = { nome: typeof a === "number" ? (Number.isInteger(a) ? "Int" : "Float") : typeof a === "boolean" ? "Bit" : a instanceof Date ? "DateTime2" : "NVarChar", args: [] }; }
     else { t = normalizarTipo(a); valor = b; }
     const p = { nome, tipo: t.nome, valor: paraValor(valor, t.nome) };
-    if (t.nome === "NVarChar" || t.nome === "VarChar" || t.nome === "Char" || t.nome === "NChar") p.tam = typeof t.args[0] === "number" ? t.args[0] : -1;
+    if (t.nome === "NVarChar" || t.nome === "VarChar" || t.nome === "Char" || t.nome === "NChar" || t.nome === "VarBinary") p.tam = typeof t.args[0] === "number" ? t.args[0] : -1;
     if (t.nome === "Decimal") { p.prec = t.args[0]; p.escala = t.args[1]; }
     this._params.push(p);
     return this;
   }
   on(evento, fn) { (this._ouvintes[evento] = this._ouvintes[evento] || []).push(fn); return this; }
+  // o lote solto do mssql (execSqlBatch, sem sp_executesql): a ponte manda o texto sem parâmetro, que o SQL Server também roda como lote
+  async batch(texto) { return this.query(texto); }
   async query(texto) {
     const r = await this._ponte.enviar({ op: "query", sql: texto, params: this._params, limiteMs: this._limiteMs });
     if (!r.ok && r.erro.tempo) throw new ErroSql(`Timeout: Request failed to complete in ${this._limiteMs}ms`, 0, "ETIMEOUT");
@@ -83,7 +86,12 @@ class Request {
     const recordsets = r.conjuntos.map((c) => {
       const linhas = c.linhas.map((l) => {
         const o = {};
-        c.colunas.forEach((nome, i) => { let v = l[i]; if (v != null && c.datas.includes(i)) v = new Date(v); o[nome] = v; });
+        c.colunas.forEach((nome, i) => {
+          let v = l[i];
+          if (v != null && c.datas.includes(i)) v = new Date(v);
+          if (v != null && (c.binarios || []).includes(i)) v = Buffer.from(v, "base64");   // varbinary chega como Buffer, igual ao driver mssql
+          o[nome] = v;
+        });
         return o;
       });
       linhas.columns = c.colunas;

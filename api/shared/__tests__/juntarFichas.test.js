@@ -1,7 +1,8 @@
 // FASE 10, v10.1b passo 6 (18/11/2026) — as regras puras de JUNTAR FICHAS REPETIDAS (shared/juntarFichas.js) e o texto do alerta da assembleia. O comportamento
 // contra o SQL Server de verdade (a transação, as ~420 colunas, os conflitos, desfazer, as corridas) está em tools/e2e-localdb/e2e-93-juntar-fichas.js.
+const crypto = require("crypto");
 const R = require("../juntarFichas");
-const { textoDoAlerta } = require("../juntarFichasDb");
+const { textoDoAlerta, versaoDaDupla, paraGuardar } = require("../juntarFichasDb");
 
 describe("quem fica: a ficha mais antiga", () => {
   test("sem número reaproveitado: o número menor (\"juntando a 15 e a 500, fica a 15\")", () => {
@@ -111,6 +112,11 @@ describe("as outras tabelas", () => {
     expect(R.politicaDoConflito("Lideranca")).toBe("BLOQUEAR");
     expect(R.politicaDoConflito("TabelaNova")).toBe("BLOQUEAR");
   });
+  test("a senha da pessoa e o PIN (login novo) são presos à matrícula: os da ficha que sai são APAGADOS, nunca passam para a que fica (nem travam a junção)", () => {
+    expect(R.politicaDoConflito("SenhasPessoa")).toBe("DESCARTAR");
+    expect([...R.APAGAR_DA_QUE_SAI].sort()).toEqual(["MembroPins", "SenhasPessoa"]);
+    expect(R.rotuloDaTabela("SenhasPessoa")).toBe("senha de acesso");
+  });
   test("a prévia: só os nomes conhecidos; o resto (disciplina, proteção, cuidado pastoral) em \"outros registros\"", () => {
     const p = R.previaParaTela([{ t: "Presencas", n: 3 }, { t: "ProcessosDisciplinares", n: 1 }, { t: "NotasPastorais", n: 2 }, { t: "IncidenteEnvolvidos", n: 1 }, { t: "Dizimistas", n: 1 }]);
     expect(p).toEqual([{ rotulo: "presenças em reuniões", n: 3 }, { rotulo: "cadastro de dizimista", n: 1 }, { rotulo: "outros registros", n: 4 }]);
@@ -119,6 +125,78 @@ describe("as outras tabelas", () => {
   test("o bloqueio diz o que encerrar; tabela sem texto próprio ganha a mensagem geral", () => {
     expect(R.motivoDoBloqueio("Lideranca")).toMatch(/liderança/);
     expect(R.motivoDoBloqueio("Qualquer")).toMatch(/Secretaria Geral/);
+  });
+});
+
+// #107 (04/12/2026): a "versão" da comparação (o que impede juntar fichas que mudaram enquanto alguém conferia) leva a chave do servidor.
+describe("a versão da comparação", () => {
+  const ficha = (extra = {}) => {
+    const l = { MembroId: 15 };
+    for (const c of R.COLUNAS_FICHA) l[c] = null;
+    return Object.assign(l, { Nome: "Ana de Mentira", Cpf: "52998224725", Email: "ana@exemplo.org", Telefone: "91988887777" }, extra);
+  };
+  test("a mesma dupla dá a mesma versão; qualquer mudança numa das fichas (o CPF também) dá outra", () => {
+    const f = ficha(), s = ficha({ MembroId: 500, Nome: "ANA DE MENTIRA", Cpf: null });
+    const v = versaoDaDupla(f, s);
+    expect(v).toMatch(/^[0-9a-f]{20}$/);
+    expect(versaoDaDupla(ficha(), ficha({ MembroId: 500, Nome: "ANA DE MENTIRA", Cpf: null }))).toBe(v);
+    expect(versaoDaDupla(ficha({ Cpf: "11144477735" }), s)).not.toBe(v);
+    expect(versaoDaDupla(f, ficha({ MembroId: 500, Nome: "ANA DE MENTIRA", Cpf: null, Telefone: "91900000000" }))).not.toBe(v);
+    expect(versaoDaDupla(s, f)).not.toBe(v);
+  });
+  test("a versão depende da chave do servidor (a mesma conta sem ela dá outro valor)", () => {
+    const f = ficha(), s = ficha({ MembroId: 500, Cpf: null });
+    const dados = [f.MembroId, s.MembroId, ...[f, s].map((l) => R.COLUNAS_FICHA.map((c) => R.textoDaColuna(l[c])))];
+    const semSegredo = crypto.createHash("sha256").update(JSON.stringify(dados)).digest("hex").slice(0, 20);
+    expect(versaoDaDupla(f, s)).not.toBe(semSegredo);
+  });
+});
+
+// #108 (04/12/2026): o que a junção guarda para desfazer segue a regra de guarda do cadastro — o CPF não fica guardado em texto (só quando a junção o troca,
+// para poder desfazer, e sai com o resto em 30 dias, ao desfazer e na exclusão LGPD).
+describe("o que a junção guarda da ficha que fica", () => {
+  const linha = (cpf) => { const l = {}; for (const c of R.COLUNAS_FICHA) l[c] = null; return Object.assign(l, { Nome: "Ana de Mentira", Cpf: cpf, Email: "ana@exemplo.org" }); };
+  test("o retrato de depois nunca leva o CPF: só uma marca que confere se ele mudou", () => {
+    const g = paraGuardar(linha("52998224725"), { cpfMudou: true, retrato: "DEPOIS" });
+    expect(JSON.stringify(g)).not.toMatch(/52998224725/);
+    expect(g.Cpf).toBeUndefined();
+    expect(g.CpfMarca).toMatch(/^[0-9a-f]{64}$/);
+    expect(paraGuardar(linha("52998224725"), { retrato: "DEPOIS" }).CpfMarca).toBe(g.CpfMarca);
+    expect(paraGuardar(linha("11144477735"), { retrato: "DEPOIS" }).CpfMarca).not.toBe(g.CpfMarca);
+    expect(paraGuardar(linha(null), { retrato: "DEPOIS" }).CpfMarca).toBe(null);
+    expect(g.Email).toBe("ana@exemplo.org");
+  });
+  test("o retrato de antes leva o CPF só quando a junção o troca (para desfazer); senão, nada dele", () => {
+    const fica = paraGuardar(linha("52998224725"), { cpfMudou: false, retrato: "ANTES" });
+    expect(JSON.stringify(fica)).not.toMatch(/52998224725/);
+    expect(Object.prototype.hasOwnProperty.call(fica, "Cpf")).toBe(false);
+    expect(paraGuardar(linha("52998224725"), { cpfMudou: true, retrato: "ANTES" }).Cpf).toBe("52998224725");
+    expect(paraGuardar(linha(null), { cpfMudou: true, retrato: "ANTES" }).Cpf).toBe(null);
+  });
+});
+
+// #109 (04/12/2026): a ficha mostrava a palavra crua da pendência ("NUMERO", "REPETIDA", "ARROLAMENTO"); agora vem o texto para a tela.
+describe("o texto da pendência na ficha", () => {
+  test("o número a conferir leva o detalhe que a importação escreveu", () => {
+    expect(R.textoDaPendencia({ tipo: "NUMERO", detalhe: "Veio com a matrícula 0 do sistema pago: confira o número." }))
+      .toBe("Número a conferir. Veio com a matrícula 0 do sistema pago: confira o número.");
+    expect(R.textoDaPendencia({ tipo: "NUMERO", detalhe: null })).toBe("Número a conferir. Confira o número em Fichas repetidas → Números a conferir.");
+  });
+  test("a ficha repetida diz com quem (só a do escopo de quem vê) e o que fazer", () => {
+    const t = R.textoDaPendencia({ tipo: "REPETIDA", detalhe: null, outra: { matricula: 930100, nome: "Ana de Mentira" } });
+    expect(t).toMatch(/^Ficha repetida com a 930100 \(Ana de Mentira\)\./);
+    expect(t).toMatch(/junte as fichas ou diga que não são a mesma pessoa/);
+    const fora = R.textoDaPendencia({ tipo: "REPETIDA", detalhe: null, outra: { foraDoEscopo: true } });
+    expect(fora).toMatch(/^Ficha repetida com uma ficha de fora do seu escopo\./);
+    expect(fora).not.toMatch(/\d{4}/);
+  });
+  test("o arrolamento e a pendência desconhecida nunca mostram a palavra crua", () => {
+    expect(R.textoDaPendencia({ tipo: "ARROLAMENTO", detalhe: "Importada do sistema pago: complete a situação." })).toBe("Arrolamento a completar. Importada do sistema pago: complete a situação.");
+    for (const tipo of ["NUMERO", "REPETIDA", "ARROLAMENTO", "OUTRA", "", null]) {
+      const t = R.textoDaPendencia({ tipo, detalhe: null });
+      expect(t).not.toMatch(/NUMERO|REPETIDA|ARROLAMENTO|OUTRA|null|undefined/);
+      expect(t.length).toBeGreaterThan(10);
+    }
   });
 });
 

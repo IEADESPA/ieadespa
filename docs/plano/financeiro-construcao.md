@@ -75,6 +75,9 @@ e o código de validação da folha do mural e do recibo) toma os números livre
 ### O plano de volta da 212 (vai no pull request da produção, com a cópia do banco tirada antes do deploy)
 
 O texto inteiro e o script estão no cabeçalho da própria migração (`sql/migrations/212_financeiro_centros_departamentos.sql`).
+Ele foi escrito para tirar só a #86 de um Financeiro que já estivesse na produção. O pull request de verdade leva as 200 a 212
+juntas (a `main` não tem nada do Financeiro novo): o plano de volta dele, a cópia do banco e a ordem das migrações estão em
+[`financeiro-1a-leva-producao.md`](financeiro-1a-leva-producao.md) (09/12/2026).
 
 - **A volta só do código** (o caminho normal, se a tela ou a regra der defeito): reverter a mescla na `main` por pull request. A 212
   **fica** no banco: ela só acrescenta, e o código de antes não a vê. O que foi lançado fica guardado e volta a aparecer quando o código

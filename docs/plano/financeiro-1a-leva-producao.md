@@ -1,0 +1,207 @@
+# Financeiro, 1ª leva: a ida à produção (o corpo do pull request)
+
+Preparado em 09/12/2026 (issue #86, condições N1 e N2 da reconferência do portão de 04/12). Este texto é o corpo do pull request
+que leva o ramo `v10-financeiro-svelte` (com as pendências da 1ª leva) à `main`. A ordem dele de 09/12 (`docs/gestao/MUDANCAS.md`):
+o Financeiro é a prioridade máxima e a 1ª leva vai à produção logo, sem a conferência na homologação, depois das pendências e do
+portão antes da produção.
+
+## O que vai à produção
+
+Fecha #81, #82, #83, #84, #85 e #86 (e o que vier das pendências: #90, #91, #92 e o "só ver" da #142).
+
+O módulo **Finanças** novo (as telas das rodadas 17 a 30, em Svelte), com tabelas próprias (`Fin*`). A entrada "Finanças" do
+menu passa a abrir o módulo novo; a aba antiga "financeiro" continua dentro dele (as Saídas da tesouraria de departamento).
+
+- **Blocos de recibo** (incrementos 1 e 2): a Tesouraria Geral cadastra o lote da gráfica, entrega os blocos às congregações e
+  recebe de volta (inteiro ou em parte); cada folha tem o destino (lançada, cancelada, arrancada, extraviada ou que não veio
+  impressa) e o livro de entrada e saída fica registrado.
+- **Lançar dízimos e ofertas** (parte 3, #81): a folha do bloco numa planilha, com a linha de lançar e os totais ao vivo; a área e
+  a Geral escolhem a congregação no seletor.
+- **O dízimo por Pix** (parte 4, #82): o membro informa o Pix em "Meus dízimos"; a tesouraria liga o Pix a uma folha do bloco ou
+  recusa com o motivo, e o membro é avisado; a folha ligada a um Pix só se corrige depois de desligar o Pix, com o motivo.
+- **O repasse e o recibo** (parte 5, #83): a congregação manda o repasse; a Tesouraria Geral recebe, conta a espécie e dá o recibo
+  com o QR. O fechamento do mês fica **provisório** até as despesas da congregação (parte 8, na 2ª leva).
+- **O caixa único e o recibo** (parte 6, #84): o livro do dia da Tesouraria Geral, a espécie e o Pix em contas separadas, e a
+  espécie que vira Pix, com a foto do comprovante.
+- **O saldo de cada congregação e os saldos de abertura** (parte 7, #85): o saldo de cada congregação na Geral (r26) e os saldos de
+  abertura de 31/12/2026, lançados pela Tesouraria Geral com o comprovante e confirmados pelo Conselho Fiscal (2 dos 3 titulares).
+- **Departamentos e secretarias** (#86): os 8 centros gerais; só a Tesouraria Geral lança a entrada e a saída (com a nota), o
+  Conselho Fiscal confere o saldo de abertura dos 8 de uma vez; a conta geral mostra à parte o dinheiro deles. Nada de 2026 entra
+  na produção (só a homologação aceitava 2026, até a virada).
+
+Fora das tabelas `Fin*`, o ramo muda: `api/GestaoCatalogos` (excluir o que outra tabela usa dá a recusa "em uso", não erro 500),
+`api/shared/storage.js` e `certificadoQr.js` (a foto da nota e o QR do recibo), `api/shared/ambiente.js` (o banco diz se é
+homologação), a rota `MeuDizimoDigital`, o menu (`app/script.js`, `app/modulos/casca.js`, `app/index.html`, `app/style.css`), as
+peças comuns de `front/src/comum/` e a saída `app/svelte/` (reconstruída; o carimbo confere).
+
+## Antes de mesclar (as condições)
+
+1. **O login novo (#120) na produção antes deste PR, ou junto.** A #92 (S9) pede que a Tesouraria Geral, a Secretaria Geral e o
+   Conselho Fiscal entrem com a senha **e** a chave do aparelho. Isso só existe no login novo (`api/shared/entradaPessoa.js`,
+   `pedeChave`; a prova é o `tools/e2e-localdb/e2e-500b-geral-chave.js`, ramo `seguranca-92-chave-geral`). O login da produção
+   de hoje (`api/LoginSecretaria`) deixa a Geral entrar com a chave, com o código por e-mail ou, sem os dois, sem fator nenhum.
+2. As pendências mescladas no ramo e provadas: #90 (o escopo tabela por tabela), #91, o "só ver" da #142 e as correções dos
+   pares da #81. As migrações que elas trouxerem entram na tabela abaixo antes de abrir o PR.
+3. O portão antes da produção aprovou o ramo final (o relatório na bancada privada).
+4. O OK dele.
+5. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
+
+## A cópia do banco antes (passo a passo, na hora do merge)
+
+O merge do PR dispara o deploy, e as migrações rodam **antes** da publicação do código (`Executar Migrações SQL` e depois
+`Build And Deploy`, no fluxo "Governanca - CI/CD"). A cópia se tira antes de apertar o merge:
+
+```bash
+export AZURE_CONFIG_DIR="$HOME/.azure-ieadespa"
+date -u +%Y-%m-%dT%H:%M:%SZ          # anotar no PR: a hora de antes (serve também para a restauração a um ponto no tempo)
+az sql db copy --resource-group ieadespa --server srv-app-sql --name app-db-prod --dest-name app-db-prod-antes-fin1a
+az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod-antes-fin1a --query status   # esperar "Online"
+```
+
+- Só depois de "Online" se aperta o merge. A cópia fica 7 dias e depois se apaga
+  (`az sql db delete ... --name app-db-prod-antes-fin1a --yes`): é um banco Basic a mais na conta enquanto existir.
+- Reserva: a restauração a um ponto no tempo (os últimos 7 dias), pela hora anotada (`HOMOLOGACAO.md`; levou ~49 minutos em
+  09/12/2026, #89).
+
+## As migrações, na ordem
+
+O executor do deploy (`api/scripts/executar-migracoes.js`) roda **todas** as `sql/migrations/NNN_*.sql` em cada deploy, na ordem do
+número; cada uma é idempotente (só cria o que falta e nunca regrava o que a tela edita). As do Financeiro são a **200 a 212**, e a
+`main` termina hoje na 189 e na 300 a 302: elas rodam pela 1ª vez entre a 189 e a 300. No LocalDB, a `preparar-200` aplica cada
+uma **duas vezes** (o e2e-212 de 04/12, 156/156, rodou sobre essa base).
+
+| Migração | O que cria | Toca fora das `Fin*`? |
+| --- | --- | --- |
+| 200 | `FinCentrosCusto` (os 3 da Geral e um por congregação, semeados), `FinMovimentosCentro`, `FinLotesGrafica`, `FinBlocos`, `FinFolhas`, `FinLivroBlocos` | chaves para `Congregacoes`, `Areas` e `MembroReferencia` |
+| 201 | os índices, `FinFolhasDesfeitas` e a devolução parcial do bloco | chave para `MembroReferencia` |
+| 202 | a saída e a faixa conferidas no banco (chaves compostas e CHECKs nas tabelas de blocos) | não |
+| 203 | a folha inexistente (o destino em `NVARCHAR(12)`) | não |
+| 204 | `FinLancamentos`, `FinLancamentosCorrecoes`, `FinRelatoriosMes` | chaves para `Congregacoes` e `MembroReferencia` |
+| 205 | o papel na hora no histórico da folha | não |
+| 206 | `FinDizimosDigitais` | chaves; **1 linha** em `NotificacaoRegras` (`DIZIMO_DIGITAL_EXCLUIDO`) |
+| 207 | `FinRepasses` e `FinLancamentos.RepasseId` | chaves |
+| 208 | `FinCaixaViradas` | chave para `MembroReferencia` |
+| 209 | `FinSaldosAbertura`, `FinSaldosAberturaVotos` | **1 linha** em `Funcionalidades` (a permissão `conselho_fiscal`) |
+| 210 | `FinRepasses.FechamentoProvisorio` | não |
+| 211 | a regra do aviso do Pix desligado | **1 linha** em `NotificacaoRegras` (`DIZIMO_DIGITAL_DESLIGADO`) |
+| 212 | os 8 centros dos departamentos e secretarias gerais, a entrada e a saída, o grupo da abertura | chave `FK_FinCentrosCusto_Departamento` para `Departamentos` |
+
+Nenhuma migração altera coluna, gatilho ou dado de tabela que já existia: fora das `Fin*`, só as chaves estrangeiras que apontam
+para as tabelas de antes e as 3 linhas de catálogo. Se uma delas falhar no deploy, o código novo não sobe (as migrações vêm antes
+da publicação) e o que já rodou fica: são só tabelas novas, que o deploy seguinte completa.
+
+As outras levas trazem migrações de outros números (o Membros: a 190 e a 500 a 504; a Estrutura: a faixa 4xx). Pela leitura, não
+tocam as tabelas `Fin*` nem as chaves que elas usam: a ordem entre os PRs não importa, porque o executor roda tudo de novo, pelo
+número, a cada deploy.
+
+## O plano de volta
+
+### A. A volta do código (o caminho normal, se a tela ou a regra der defeito)
+
+(O plano de volta do cabeçalho da 212 e da seção 2 de `financeiro-construcao.md` foi escrito para tirar só a #86 de um Financeiro
+que já estivesse na produção. A `main` não tem nada do Financeiro novo: neste PR vale o que segue.)
+
+`git revert -m 1 <commit do merge>` na `main`, por pull request, e o deploy (~10 minutos). Sai o Financeiro novo **inteiro**: as
+rotas `Fin*` e `MeuDizimoDigital`, as telas, a entrada nova do menu e as mudanças de fora listadas acima. A entrada "Finanças"
+volta a abrir as telas antigas, com as tabelas antigas, que o Financeiro novo nunca regravou.
+
+O banco **fica como está**: as 200 a 212 só acrescentaram, e o código de antes não lê nenhuma tabela `Fin*`. O que foi lançado no
+tempo em que o Financeiro novo esteve no ar fica guardado e volta a aparecer se o código voltar (as migrações rodam de novo sem
+mexer no que já existe). Enquanto o código de antes roda:
+
+1. **Não excluir no catálogo uma congregação, uma área ou um departamento ou secretaria geral.** Toda congregação tem o centro de
+   custo dela (a 200 semeia um para cada uma) e os 8 departamentos e secretarias gerais têm o deles (a 212); o catálogo antigo não
+   trata a chave estrangeira e responde com erro 500. Desativar continua funcionando.
+2. **A permissão "Conselho Fiscal"** (`conselho_fiscal`, da 209) continua na lista de funcionalidades da tela de Permissões, sem
+   efeito no código de antes. As 2 regras de aviso do dízimo por Pix (206 e 211) ficam no catálogo de avisos, sem ninguém que as
+   dispare.
+3. **Juntar fichas** (o código de antes) lê as chaves estrangeiras do próprio banco e leva para a ficha que fica as linhas `Fin*` da
+   ficha que sai: nada se perde.
+4. **O saldo de abertura em grupo:** se um grupo estiver esperando o Conselho Fiscal (a consulta da 212:
+   `SELECT COUNT(*) FROM dbo.FinSaldosAbertura WHERE GrupoId IS NOT NULL AND Situacao = N'CONSELHO'` maior que 0), o Conselho confere
+   ou devolve o grupo antes da volta; senão, quando o código voltar, ele está como estava.
+5. **Se outro PR tiver mesclado depois** (o Membros e a Estrutura também reconstroem `app/svelte/` e mexem no menu), o revert pede
+   a resolução à mão desses arquivos: refazer o `npm run build` do `front/` e conferir com `npm run conferir`.
+
+### B. A volta do banco (só se uma migração deixar o banco com defeito)
+
+1. **Primeiro a volta do código (A),** senão o deploy seguinte roda as migrações de novo.
+2. **Só a 212:** o script `VOLTA-212`, no cabeçalho da própria migração (`sql/migrations/212_financeiro_centros_departamentos.sql`),
+   uma vez. Ele só anda se nada foi lançado nos departamentos; se já houver, para sem mexer em nada (erro 50212). Provado no LocalDB
+   em 04/12/2026: o esquema volta igual ao da 211, a 212 roda de novo por cima e, com lançamento, o script para.
+3. **As 200 a 211 não têm script de volta:** são tabelas novas que o código de antes não lê, e deixá-las no banco é o caminho
+   seguro. Tirá-las só numa missão própria, com o script provado no LocalDB antes.
+4. **O banco inteiro de volta** (o último recurso, se as tabelas de antes tiverem sido estragadas): a cópia `app-db-prod-antes-fin1a`
+   no lugar do banco da produção (`az sql db rename` do banco de agora para outro nome e da cópia para `app-db-prod`). Perde-se
+   **tudo** o que entrou depois da cópia, em todos os módulos: só nas primeiras horas, e lançando de novo o que veio depois.
+
+## Os testes rodados (até 04/12/2026, no 00794820)
+
+| O que | Resultado |
+| --- | --- |
+| jest inteiro da `api` | 236 suítes, **8.099/8.099** (reconferência do portão, 04/12) |
+| e2e no LocalDB, base `cenario-200` | e2e-204 **158/158**, e2e-206 **125/125**, e2e-207 **70/70**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **112/112**, e2e-212 **156/156** |
+| A prova das telas no navegador (Edge sem janela, `--disable-gpu`, com a CSP, 390 e 1.280 px) | **1.139/1.139** |
+| `front`: `npm run check` e `npm run conferir` | 204 arquivos, 0 erros, 0 avisos; `app/svelte` corresponde ao fonte |
+| A volta da 212 no LocalDB | os 6 casos da reconferência (sem lançamento, de novo, por cima, com lançamento) |
+
+As pendências da 1ª leva (#90, #91, #92, o "só ver" e os pares da #81) trazem as provas delas; o portão antes da produção roda a
+bateria inteira sobre o ramo final.
+
+## O tempo real e os critérios de aceite (N2)
+
+Das notas dos construtores (o diário do Financeiro, `docs/gestao/TEMPO.md`), dos comentários das issues e dos relatórios do portão.
+Onde a nota não deu a hora, a conta vem dos horários dos commits e está marcada **(estimado)**.
+
+| Issue | Estimativa | Tempo real | De onde |
+| --- | --- | --- | --- |
+| #81 parte 3: conferir a tela de lançar | 4 h | ~1,0 h em 27/11 **(estimado)** + os pares de 09/12 (no fim desta tabela) | os pares de 27/11 (c500a21a, 09h33); a construção da parte 3, antes da issue existir, levou ~5 h em 26/11 **(estimado: 10h18 a 17h27, menos a correção da parte 2)** |
+| #82 parte 4: o dízimo digital | 12 h | ~3,0 h | o servidor em 27/11 (~0,8 h, **estimado** pelos commits, 09h33 a 10h22), a tela em 01/12 (~1,0 h, **estimado** pelos commits, até 16h38) e a retomada de 02/12 (1,2 h, registrado) |
+| #83 parte 5: o repasse e o recibo | 12 h | ~2,5 h + a parte dele no corretor | registrado (02/12, 15h20 a 17h00) |
+| #84 parte 6: o caixa único e o recibo | 10 h | ~1,1 h + a parte dele no corretor | registrado (0,8 h em 02/12 e 0,3 h em 03/12) |
+| #85 parte 7: os saldos | 10 h | ~2,1 h + a parte dele no corretor | registrado (03/12, 09h15 a 11h20) |
+| #83 a #85: o corretor do portão das partes 3 a 7 | — | 1,6 h | registrado (03/12, 11h39 a 13h13); dividido igual, ~0,5 h em cada |
+| #86 os centros de custo | 26 h (era 32 h; `MUDANCAS.md`, 03/12) | ~6,4 h | registrado: o construtor 4,0 h em 03/12 e 1,45 h em 04/12 (diário), o portão 0,4 h (`TEMPO.md`) e a reconferência 0,5 h (11h15 a 11h45) |
+
+Os critérios de aceite, um a um:
+
+| Issue | Critério | | Prova |
+| --- | --- | --- | --- |
+| #81 | A lista ✔/✘ da tela de lançar | em andamento | os pares de 27/11 (c500a21a); os de 09/12, refeitos no ramo final, vão no comentário da issue |
+| #81 | As divergências corrigidas | em andamento | c500a21a (27/11); o que os pares de 09/12 acharem, no ramo `fin-1a-pendencias` |
+| #82 a #85 | Igual ao aprovado | ✔ | os pares aprovado × construído de cada parte (r22, r24, r27, r21-caixa, r26) |
+| #82 a #84 | e2e e bateria rápida | ✔ | e2e-206, 207, 207b e 208 (acima) |
+| #85 | O Conselho Fiscal confirma o saldo | ✔ | a regra dos 2 dos 3 titulares (e2e-209, 112/112) |
+| #82 a #85 | O portão aprova | ✔ | o portão das partes 3 a 7 (03/12, aprovado com condições) e a correção I1 a I7 |
+| #86 | O saldo de abertura de cada centro | ✔ | o grupo dos 8, conferido pelo Conselho numa vez só (e2e-212) |
+| #86 | O lançar de entradas e saídas no livro do centro | ✔ | a entrada e a saída com a nota (e2e-212) |
+| #86 | Fora do 60/40 | ✔ | o dinheiro dos departamentos fica à parte na conta geral (r26) |
+
+## As linhas do CHANGELOG (para o dia da produção)
+
+- **Finanças novo no ar (1ª leva):** a entrada "Finanças" abre o módulo novo. A Tesouraria Geral cadastra os blocos de recibo da
+  gráfica, entrega às congregações e recebe de volta; cada folha mostra o que aconteceu com ela (lançada, cancelada, arrancada,
+  extraviada ou que não veio impressa).
+- **Lançar dízimos e ofertas (#81):** a congregação lança as folhas do bloco numa planilha, com os totais do mês ao vivo; a área e a
+  Geral escolhem a congregação.
+- **Dízimo por Pix (#82):** o membro informa o Pix em "Meus dízimos"; a tesouraria liga o Pix a uma folha do bloco ou o recusa com o
+  motivo, e o membro é avisado.
+- **Repasse e recibo (#83):** a congregação manda o repasse para a Geral e a Tesouraria Geral recebe, conta a espécie na hora e dá o
+  recibo com o QR; a área acompanha os repasses do mês. O fechamento do mês fica provisório até as despesas da congregação entrarem.
+- **Caixa único (#84):** o caixa da Tesouraria Geral mostra o livro do dia, a espécie e o Pix em contas separadas, e anota, com a
+  foto do comprovante, quando a espécie é levada ao banco e vira Pix.
+- **Saldos (#85):** a Tesouraria Geral, a área e a congregação veem quanto cada congregação tem na Geral, como um extrato sem mês;
+  os saldos de abertura de 31/12/2026 são lançados pela Tesouraria Geral com o comprovante e valem quando a maioria do Conselho
+  Fiscal confirma.
+- **Departamentos e secretarias (#86):** a Tesouraria Geral lança as entradas e as saídas de cada departamento e secretaria geral
+  (com a nota na saída), o livro de cada um mostra o saldo, e o Conselho Fiscal confere o saldo de abertura dos 8 de uma vez.
+
+## Para quem revisa
+
+- A tabela de cada migração, como foi construída: `docs/plano/financeiro-construcao.md`, seção 2. O plano de volta da 212, com o
+  script: o cabeçalho da própria 212.
+- Os relatórios do portão (bancada privada): partes 3 a 7 (03/12), #86 (03/12) e a reconferência da #86 (04/12, que pediu este
+  texto: N1 e N2).
+- Ficam para depois do lançamento, já registrados pelo portão (N3 a N8 da reconferência): o estorno num centro fechado, a leitura do
+  Conselho Fiscal por permissão em qualquer nível, a saída sem a confirmação recente, o Conselho sem ver quem lançou, o teste do M1 e
+  o lançamento mandado duas vezes.

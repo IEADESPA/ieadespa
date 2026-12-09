@@ -4,6 +4,13 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 09/12/2026
+
+- **Site em dia (#136):** as 9 atualizações de peças do site, que o robô do GitHub tinha aberto uma a uma, entraram
+  num pedido só. O site foi publicado e passou nos testes contra o site no ar. Nada muda para quem o visita.
+- **Robô de atualizações (#138):** a cada semana, as atualizações pequenas chegam num pedido só, um para o site e um
+  para as ações do GitHub. As grandes, que podem quebrar alguma coisa, continuam vindo uma a uma.
+
 ## 03/12/2026
 
 Nada novo no ar hoje; o que segue está em teste na homologação, para ele conferir antes da produção.

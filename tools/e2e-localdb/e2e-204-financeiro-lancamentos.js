@@ -11,6 +11,8 @@
 //   regra da aba Folhas (o papel da hora no histórico, o mesmo desfazer da r30), na ordem do bloco, tudo ou nada, só na entrega em curso;
 // - o dia do lançamento (o mês de agora ou o anterior, nunca depois de hoje, o anterior só antes de mandar o relatório);
 // - a correção com o motivo (a r27) e o histórico; a procura do dizimista (a Igreja inteira, só o nome, o número e a congregação);
+// - (#90) ao lançar e ao corrigir, só se escolhe quem a procura traz: o inativo e quem pediu a exclusão pela LGPD respondem como quem não existe;
+//   quem já está na folha continua nela;
 // - a Geral lançando por uma congregação; a área que acompanha e não grava;
 // - a bateria de segurança: cada nível, outra congregação, o "403/404 igual" para o que existe e o que não existe, injeção, lixo e a corrida de duas
 //   gravações na mesma folha (a 2ª recusada), do lançamento com a exceção da mesma folha e da marca na planilha com a marca na aba Folhas.
@@ -169,6 +171,9 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
     [[dizimo(70051, BRUNO, "10")], hoje, 409, "A folha 70.051 já foi lançada: para mudar, use Corrigir."],
     [[{ folha: 70057, referente: "ESTE_MES", tipo: "DIZIMO", forma: "PIX", valor: "10,00" }], hoje, 422, "Folha 70.057: o dízimo precisa de quem deu (do cadastro ou o nome digitado)."],
     [[dizimo(70057, 99999999, "10")], hoje, 422, "Folha 70.057: o membro escolhido não foi encontrado no cadastro."],
+    // #90 (S7): quem a procura do dizimista não traz (o inativo, quem pediu a exclusão pela LGPD) também não se escolhe: a resposta é a de quem não existe
+    [[dizimo(70057, INATIVO, "10")], hoje, 422, "Folha 70.057: o membro escolhido não foi encontrado no cadastro."],
+    [[dizimo(70057, EXCLUIDO, "10")], hoje, 422, "Folha 70.057: o membro escolhido não foi encontrado no cadastro."],
     [[{ folha: 70057, referente: "MES_POSTERIOR", valor: "10,00" }], hoje, 422, "Folha 70.057: a folha do mês posterior fica sem nome e sem valor; eles entram na planilha do mês seguinte."],
     [[dizimo(70057, BRUNO, "10")], R.mesSeguinte(agora), 422, "Depois de hoje: confira a data."],
     [[dizimo(70057, BRUNO, "10")], R.ultimoDia(R.mesAnterior(anterior)), 422, `Só se lança no mês de agora ou no anterior (${nomeAnterior}).`],
@@ -230,7 +235,10 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
     [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: ANA }, motivo: "   " }, 422, "Escreva o motivo da correção."],
     [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: ANA }, motivo: "de novo" }, 422, "Nada mudou: confira os campos."],
     [{ folha: 70055, tipo: "OFERTA_CULTO", forma: "PIX", valor: "230,00", voluntaria: "5,00", motivo: "x" }, 422, "A oferta voluntária junto só vai com o dízimo."],
-    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: 99999999 }, motivo: "x" }, 422, "O membro escolhido não foi encontrado no cadastro."]
+    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: 99999999 }, motivo: "x" }, 422, "O membro escolhido não foi encontrado no cadastro."],
+    // #90 (S7): na correção também, o inativo e quem pediu a exclusão pela LGPD respondem como quem não existe
+    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: INATIVO }, motivo: "x" }, 422, "O membro escolhido não foi encontrado no cadastro."],
+    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: EXCLUIDO }, motivo: "x" }, 422, "O membro escolhido não foi encontrado no cadastro."]
   ];
   for (const [corpo, status, mensagem] of recusasCorrecao) {
     r = await POST(H, "corrigir", local, corpo);
@@ -465,6 +473,15 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   const trilha = await q(`SELECT x.Antes, x.Depois FROM FinLancamentosCorrecoes x JOIN FinLancamentos l ON l.LancamentoId = x.LancamentoId WHERE l.Folha = 70056 ORDER BY x.CorrecaoId`);
   const encadeada = trilha.length < 2 || JSON.parse(trilha[trilha.length - 1].Antes).valor === JSON.parse(trilha[trilha.length - 2].Depois).valor;
   ok(z1.status === 200 && z2.status === 200 && encadeada, "duas correções da 70.056 juntas: a trilha encadeia o antes de uma no depois da outra", trilha);
+
+  console.log("== #90 (S7): quem já está na folha continua nela ==");
+  // o membro que deixou de estar ativo depois do lançamento: a correção que não troca quem deu continua valendo (só a escolha NOVA segue a procura)
+  await q(`UPDATE MembroReferencia SET Status = 'INATIVO' WHERE MembroId = ${BRUNO}`);
+  r = await POST(H, "corrigir", local, { folha: 70056, tipo: "DIZIMO", forma: "ESPECIE", valor: "403,33", pessoa: { membroId: BRUNO }, motivo: "o valor certo" });
+  ok(r.status === 200 && r.body.mensagem === "Folha 70.056 corrigida.", "a 70.056 corrige o valor e continua com o Bruno, que ficou inativo depois", r.body);
+  r = await POST(H, "corrigir", local, { folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: BRUNO }, motivo: "trocar para o Bruno" });
+  ok(r.status === 422 && r.body.mensagem === "O membro escolhido não foi encontrado no cadastro.", "mas trocar a 70.055 para o Bruno inativo: a resposta de quem não existe", r.body);
+  await q(`UPDATE MembroReferencia SET Status = 'ATIVO' WHERE MembroId = ${BRUNO}`);
 
   console.log("== a trilha da auditoria ==");
   const aud = await q(`SELECT Acao, DadosDepois FROM AuditLog WHERE Acao IN ('FIN_LANCAMENTO_SALVO', 'FIN_LANCAMENTO_CORRIGIDO')`);

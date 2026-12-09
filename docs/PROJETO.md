@@ -151,11 +151,11 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 | Marco | Entregas | Data prevista | Data real | Status |
 | --- | --- | --- | --- | --- |
 | Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 05/12/2026 | — | 0 de 2 tarefas feitas |
-| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 5 de 26 tarefas feitas |
+| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 5 de 27 tarefas feitas |
 | Congelamento | Desde 20/12, só correção | 20/12/2026 | — | 0 de 1 tarefas feitas |
 | Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 0 de 7 tarefas feitas |
 | Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 0 de 3 tarefas feitas |
-| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 0 de 3 tarefas feitas |
+| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 0 de 4 tarefas feitas |
 <!-- marcos:fim -->
 
 As datas de "vai ou não vai" e o plano B de cada uma estão no plano, seção 4: se o ensaio de 05/12 falhar, há 10 dias

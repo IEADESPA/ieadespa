@@ -170,7 +170,7 @@ describe("o importador antigo (POST /api/pessoas/importar)", () => {
   test("TRAVADA só com fichas que já existem (sobrescrever): continua livre", async () => {
     const r = await chamar(hImportar, { corpo: { linhas: [{ membroId: 101, nome: "Existente Renomeada", sobrescrever: true }] }, token: tokenGeral() });
     expect(r.status).toBe(200);
-    expect(r.body.resumo).toEqual({ criados: 0, atualizados: 1, ignorados: 0 });
+    expect(r.body.resumo).toEqual({ criados: 0, atualizados: 1, ignorados: 0, nomeRepetido: 0 });
     expect(mockTransacao).toEqual({ begin: 1, commit: 1, rollback: 0 });
   });
   test("LIBERADA: a linha nova é criada", async () => {

@@ -20,6 +20,7 @@
 // matrícula, a ficha do mesmo CPF) → resumir (os números da prévia e os avisos gerais, sem dado pessoal).
 const ficha = require("./fichaMembro");
 const pre = require("./preCadastro");
+const dadosUnicos = require("./dadosUnicos");
 
 const LIMITE_TEXTO = 8 * 1024 * 1024;   // 8 milhões de letras (o arquivo real tem uns 5 mil membros: ~1 milhão)
 const LIMITE_LINHAS = 20000;
@@ -247,6 +248,11 @@ const PROBLEMAS = Object.freeze({
   SEM_CONGREGACAO: "Sem congregação (no arquivo: GERAL ou vazio): fica de fora. Ponha a congregação na planilha e faça a prévia de novo, ou continue sem esta linha",
   COLUNAS_A_MAIS: "A linha tem mais colunas que o cabeçalho (um ';' no meio de um nome?)",
   MATRICULA_JA_EXISTE: "A matrícula já é de uma ficha do sistema: fica de fora (essa ficha se completa à mão)",
+  // #124 (04/12/2026, "tudo trava"): o nome completo não repete — a 2ª ficha não nasce; a secretaria confere se é a mesma pessoa ou corrige o nome
+  NOME_REPETIDO_NO_ARQUIVO: "O mesmo nome completo de outra linha do arquivo (a de matrícula menor fica): o nome não pode repetir, então esta fica de fora. "
+    + "Confira se é a mesma pessoa; se não for, corrija o nome e cadastre à mão",
+  NOME_EM_OUTRA_FICHA: "O nome completo já é de uma ficha do sistema: o nome não pode repetir, então esta fica de fora. Confira se é a mesma pessoa; se não for, "
+    + "corrija o nome e cadastre à mão",
   // na hora de gravar (não na prévia): o banco recusou a linha sempre, e o resto da importação seguiu sem ela (shared/importacaoMembrosDb.js, revisão de 23/11)
   ERRO_AO_GRAVAR: "O sistema não conseguiu gravar esta linha na importação: ficou de fora (confira os dados e cadastre à mão)",
   // a importação que parou e passou do prazo da guarda dos dados (G2, revisão de 24/11): a rotina deixa de fora as linhas que faltavam (importacaoMembrosDb)
@@ -272,8 +278,14 @@ const AVISOS = Object.freeze({
   MESMA_PESSOA_EM_OUTRA_FICHA: "Parece a mesma pessoa da ficha que tem essa matrícula: marcada como possível ficha repetida",
   CPF_REPETIDO_NO_ARQUIVO: "O mesmo CPF de outra linha do arquivo: entra sem o CPF, marcada como possível ficha repetida",
   CPF_EM_OUTRA_FICHA: "O CPF já está em outra ficha do sistema: entra sem o CPF, marcada como possível ficha repetida",
+  // (até 04/12/2026; ficam para as listas das prévias de antes: desde a #124, o nome igual fica de fora — NOME_REPETIDO_NO_ARQUIVO e NOME_EM_OUTRA_FICHA)
   NOME_NASCIMENTO_NO_ARQUIVO: "O mesmo nome e nascimento de outra linha do arquivo: marcada como possível ficha repetida",
   NOME_NASCIMENTO_EM_OUTRA_FICHA: "O mesmo nome e nascimento de uma ficha do sistema: marcada como possível ficha repetida",
+  // #124: a família que divide o celular ou o e-mail — o 1º (a menor matrícula do arquivo) fica com ele; os outros entram sem ele, para a secretaria completar
+  EMAIL_REPETIDO_NO_ARQUIVO: "O mesmo e-mail de outra linha do arquivo (a de matrícula menor fica com ele): entra sem o e-mail",
+  EMAIL_EM_OUTRA_FICHA: "O e-mail já é de uma ficha do sistema: entra sem o e-mail",
+  CELULAR_REPETIDO_NO_ARQUIVO: "O mesmo celular de outra linha do arquivo (a de matrícula menor fica com ele): entra sem o celular",
+  CELULAR_EM_OUTRA_FICHA: "O celular já é de uma ficha do sistema: entra sem o celular",
   CPF_INVALIDO: "CPF inválido: entra sem o CPF",
   NASCIMENTO_INVALIDO: "Data de nascimento inválida: entra sem ela",
   SEXO_DESCONHECIDO: "Sexo não reconhecido: entra sem ele",
@@ -385,12 +397,36 @@ function mesmaPessoa(a, b) {
 //   linha anterior ou a ficha de que ela pode ser repetida: pendência REPETIDA).
 // A matrícula que JÁ É de uma ficha do sistema (as regras da rodada 28, 22/11/2026): a linha fica de fora (o problema MATRICULA_JA_EXISTE), seja quem for —
 // a ficha de lá continua como está e se completa à mão. O resto entra uma vez só, marcado (NUMERO, REPETIDA) para a secretaria acertar.
-// `fichasPorNomeNascimento`: Map(chaveNomeNascimento -> matrícula) das fichas do sistema com o mesmo nome e nascimento de alguma linha.
+// #124 (04/12/2026): `fichasPorNome` (Map(chaveNome -> matrícula)), `fichasPorEmail` e `fichasPorTelefone` (Map(chave normalizada -> matrícula)): as fichas do
+// sistema com o mesmo nome completo, e-mail ou celular de alguma linha. O nome igual fica de fora (PROBLEMA); o e-mail e o celular entram vazios.
 // `continuacao` (G2, a importação só das linhas que faltaram): a matrícula do arquivo pode ter sido tomada DEPOIS da importação de antes (por ela mesma, quando
 // a linha repetia a matrícula de outra que entrou, ou por um cadastro novo). A linha não fica de fora por isso: entra com a próxima do sistema (NUMERO, como o
 // lote faz com a matrícula tomada depois da prévia) e, se parece a mesma pessoa da ficha que tem a matrícula, é possível repetida dela.
-function classificar(linhas, { fichasPorMatricula = new Map(), fichasPorCpf = new Map(), fichasPorNomeNascimento = new Map(), continuacao = false } = {}) {
+function classificar(linhas, { fichasPorMatricula = new Map(), fichasPorCpf = new Map(), fichasPorNome = new Map(), fichasPorEmail = new Map(),
+  fichasPorTelefone = new Map(), continuacao = false } = {}) {
   const primeiraDaMatricula = new Map();   // matrícula do arquivo -> a primeira linha (não PROBLEMA) que a usa
+  const problema = (l, codigo) => { if (!l.problemas.includes(codigo)) l.problemas.push(codigo); };
+  // a mais antiga primeiro: a menor matrícula do arquivo; sem matrícula, a primeira linha
+  const antiga = (num) => (a, b) => (num(a) == null) - (num(b) == null) || (num(a) || 0) - (num(b) || 0) || a.linha - b.linha;
+
+  // #124 — o NOME completo não repete (antes da matrícula: a linha que fica de fora pelo nome não ocupa a matrícula nem o CPF de ninguém). A matrícula que já
+  // é de uma ficha deixa a linha de fora antes de tudo (ela não disputa o nome). Já é de uma ficha do sistema: fica de fora. Repetido no arquivo: fica a linha
+  // da menor matrícula do arquivo; as outras ficam de fora.
+  for (const l of linhas) {
+    if (!continuacao && l.matricula && l.matricula.numero && fichasPorMatricula.has(l.matricula.numero)) problema(l, "MATRICULA_JA_EXISTE");
+  }
+  const porNome = new Map();
+  for (const l of linhas) {
+    if (l.problemas.length || !l.dados.nome) continue;
+    const k = chaveNome(l.dados.nome);
+    if (fichasPorNome.has(k)) { problema(l, "NOME_EM_OUTRA_FICHA"); continue; }
+    if (!porNome.has(k)) porNome.set(k, []);
+    porNome.get(k).push(l);
+  }
+  for (const grupo of porNome.values()) {
+    if (grupo.length < 2) continue;
+    for (const l of [...grupo].sort(antiga((x) => x.matricula.numero || null)).slice(1)) problema(l, "NOME_REPETIDO_NO_ARQUIVO");
+  }
   const numeroNovo = (l, motivo, aviso) => { l.numeroNovo = true; l.motivoNumero = motivo; l.avisos.push(aviso); };
   const repetida = (l, { linha = null, membro = null }, aviso) => {
     if (l.repetidaLinha == null && l.repetidaMembro == null) { l.repetidaLinha = linha; l.repetidaMembro = membro; }
@@ -400,7 +436,7 @@ function classificar(linhas, { fichasPorMatricula = new Map(), fichasPorCpf = ne
     l.numeroNovo = false; l.motivoNumero = null; l.matriculaNumero = null; l.repetidaLinha = null; l.repetidaMembro = null;
     const m = l.matricula;
     const tomada = !!m.numero && fichasPorMatricula.has(m.numero);
-    if (tomada && !continuacao && !l.problemas.includes("MATRICULA_JA_EXISTE")) l.problemas.push("MATRICULA_JA_EXISTE");
+    if (tomada && !continuacao) problema(l, "MATRICULA_JA_EXISTE");
     if (l.problemas.length) { l.acao = "PROBLEMA"; continue; }
     l.acao = "NOVA";
     if (tomada) {
@@ -433,34 +469,35 @@ function classificar(linhas, { fichasPorMatricula = new Map(), fichasPorCpf = ne
   }
   for (const grupo of porCpf.values()) {
     if (grupo.length < 2) continue;
-    const ordem = [...grupo].sort((a, b) => (a.matriculaNumero == null) - (b.matriculaNumero == null) || (a.matriculaNumero || 0) - (b.matriculaNumero || 0) || a.linha - b.linha);
+    const ordem = [...grupo].sort(antiga((x) => x.matriculaNumero));
     const dono = ordem[0];
     for (const l of ordem.slice(1)) { repetida(l, { linha: dono.linha }, "CPF_REPETIDO_NO_ARQUIVO"); l.dados.cpf = null; }
   }
 
-  // O mesmo NOME e o mesmo NASCIMENTO (a tela r27 aprovada: "o mesmo CPF, ou o mesmo nome e nascimento, de uma ficha que já está no sistema ou de outra linha do
-  // arquivo"; a chave é a mesma da tela Fichas repetidas: sem acento nem maiúscula, os espaços juntos). A ficha do sistema vem primeiro; no arquivo, a primeira
-  // linha fica e as outras são marcadas como possíveis repetidas dela. Quem já é possível repetida (o CPF, a matrícula) não ganha outra marca.
-  const primeiraDoNome = new Map();
-  for (const l of linhas) {
-    if (l.acao !== "NOVA" || !l.dados.nome || !l.dados.dataNascimento) continue;
-    const k = chaveNomeNascimento(l.dados.nome, l.dados.dataNascimento);
-    const ficha = fichasPorNomeNascimento.get(k);
-    const primeira = primeiraDoNome.get(k);
-    if (!primeira) primeiraDoNome.set(k, l);
-    if (l.repetidaLinha != null || l.repetidaMembro != null) continue;
-    if (ficha != null) repetida(l, { membro: ficha }, "NOME_NASCIMENTO_EM_OUTRA_FICHA");
-    else if (primeira) repetida(l, { linha: primeira.linha }, "NOME_NASCIMENTO_NO_ARQUIVO");
-  }
+  // #124 — o E-MAIL e o CELULAR não repetem (a família que divide o número): já é de uma ficha do sistema, a linha entra sem ele; repetido no arquivo, fica com a
+  // MENOR matrícula do arquivo e as outras entram sem ele. Não vira possível repetida (são pessoas diferentes): o aviso diz que entrou sem o dado.
+  const semContatoRepetido = (campo, chaveDe, fichas, avisoFicha, avisoArquivo) => {
+    const grupos = new Map();
+    for (const l of linhas) {
+      if (l.acao !== "NOVA") continue;
+      const k = chaveDe(l.dados[campo]);
+      if (!k) continue;
+      if (fichas.has(k)) { l.avisos.push(avisoFicha); l.dados[campo] = null; continue; }
+      if (!grupos.has(k)) grupos.set(k, []);
+      grupos.get(k).push(l);
+    }
+    for (const grupo of grupos.values()) {
+      if (grupo.length < 2) continue;
+      for (const l of [...grupo].sort(antiga((x) => x.matriculaNumero)).slice(1)) { l.avisos.push(avisoArquivo); l.dados[campo] = null; }
+    }
+  };
+  semContatoRepetido("email", dadosUnicos.chaveEmail, fichasPorEmail, "EMAIL_EM_OUTRA_FICHA", "EMAIL_REPETIDO_NO_ARQUIVO");
+  semContatoRepetido("telefone", dadosUnicos.chaveTelefone, fichasPorTelefone, "CELULAR_EM_OUTRA_FICHA", "CELULAR_REPETIDO_NO_ARQUIVO");
   return linhas;
 }
-// A chave do "mesmo nome e nascimento": o nome sem acento nem maiúscula, com os espaços juntos (como o COLLATE Latin1_General_CI_AI da tela Fichas repetidas),
-// e a data AAAA-MM-DD.
+// A chave do nome: sem acento nem maiúscula, com os espaços juntos (a mesma comparação da coluna NomeChave da migração 190 e da tela Fichas repetidas).
 function chaveNome(nome) {
   return String(nome == null ? "" : nome).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
-}
-function chaveNomeNascimento(nome, dataISO) {
-  return `${chaveNome(nome)}|${String(dataISO == null ? "" : dataISO).slice(0, 10)}`;
 }
 
 // ------------------------------------------------------------------ a importação só das linhas que faltaram (G2, decisão dele de 24/11/2026)
@@ -572,8 +609,23 @@ function resumir(prep, { maiorMatriculaSistema = 0 } = {}) {
       ? "1 linha está sem congregação (no arquivo: GERAL ou vazio) e fica de fora: ponha a congregação na planilha e faça a prévia de novo, ou continue sem ela."
       : `${semCong.toLocaleString("pt-BR")} linhas estão sem congregação (no arquivo: GERAL ou vazio) e ficam de fora: ponha a congregação na planilha e faça a prévia de novo, ou continue sem elas.` });
   }
+  // #124: os dois casos do nome e do contato repetidos, para a secretaria corrigir (a lista mostra quem é)
+  const nomeRepetido = conta((l) => l.problemas.includes("NOME_REPETIDO_NO_ARQUIVO") || l.problemas.includes("NOME_EM_OUTRA_FICHA"));
+  if (nomeRepetido) {
+    avisosGerais.push({ codigo: "NOME_REPETIDO", texto: (nomeRepetido === 1 ? "1 linha tem" : nomeRepetido.toLocaleString("pt-BR") + " linhas têm") + " o nome completo de outra linha ou de "
+      + "uma ficha do sistema e " + (nomeRepetido === 1 ? "fica" : "ficam") + " de fora: o nome não pode repetir. Veja na lista quem é, confira se é a mesma pessoa e, se não "
+      + "for, corrija o nome e cadastre à mão." });
+  }
+  const CONTATO = ["EMAIL_REPETIDO_NO_ARQUIVO", "EMAIL_EM_OUTRA_FICHA", "CELULAR_REPETIDO_NO_ARQUIVO", "CELULAR_EM_OUTRA_FICHA"];
+  const contatoRepetido = conta((l) => l.acao === "NOVA" && l.avisos.some((a) => CONTATO.includes(a)));
+  if (contatoRepetido) {
+    avisosGerais.push({ codigo: "CONTATO_REPETIDO", texto: (contatoRepetido === 1 ? "1 pessoa entra" : contatoRepetido.toLocaleString("pt-BR") + " pessoas entram") + " sem o "
+      + "celular ou o e-mail, que já são de outra pessoa (a família que divide o número): o celular e o e-mail não repetem entre as fichas. A secretaria completa depois." });
+  }
   const ehRepetida = (l) => l.repetidaLinha != null || l.repetidaMembro != null;
   return {
+    nomeRepetido,
+    contatoRepetido,
     total: ls.length,
     vazias: Number(prep.vazias) || 0,
     totalColunas: Number(prep.totalColunas) || 0,
@@ -637,6 +689,6 @@ function mapaDeCongregacoes(lista) {
   return m;
 }
 
-module.exports = { LIMITE_TEXTO, LIMITE_LINHAS, SALTO_MATRICULA, COLUNAS, CAMPOS, PROBLEMAS, AVISOS, semDadoPessoal, chave, chaveNome, chaveNomeNascimento, casarResto, resumoDoResto, lerCsv, mapearColunas, lerData, lerSexo, lerEstadoCivil,
+module.exports = { LIMITE_TEXTO, LIMITE_LINHAS, SALTO_MATRICULA, COLUNAS, CAMPOS, PROBLEMAS, AVISOS, semDadoPessoal, chave, chaveNome, casarResto, resumoDoResto, lerCsv, mapearColunas, lerData, lerSexo, lerEstadoCivil,
   lerFormaAdmissao, lerEscolaridade, lerCpf, lerCelular, lerMatricula, chaveDaIgreja, lerLinha, prepararArquivo, mesmaPessoa, classificar, resumir, linhaParaLista,
   csvDaLista, mapaDeCongregacoes, textoDe };

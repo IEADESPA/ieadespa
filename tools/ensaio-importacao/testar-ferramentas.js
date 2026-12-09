@@ -1,8 +1,10 @@
 // tools/ensaio-importacao/testar-ferramentas.js — os testes das ferramentas do ensaio, sem banco e sem rede (01/12/2026). Gera a massa e passa pelas MESMAS
 // regras da prévia (api/shared/importacaoMembros.js), com as fichas do banco simuladas, e confere que o gabarito do plantio é o que a prévia diz:
-// - na homologação (--colidir-com): só as 5 matrículas de fichas que já existem lá batem com o banco; os casos "CPF em outra ficha" e "nome e nascimento em
-//   outra ficha" não entram (lá ninguém cria essas fichas antes), e o gabarito diz o primeiro número novo (a maior matrícula da homologação + 1);
-// - no LocalDB: o ensaio cria as fichas do plantio antes da prévia, e os 15 casos que batem com o banco entram no gabarito;
+// - na homologação (--colidir-com): só as 5 matrículas de fichas que já existem lá batem com o banco; os casos "CPF em outra ficha", "nome em outra ficha",
+//   "celular em outra ficha" e "e-mail em outra ficha" não entram (lá ninguém cria essas fichas antes), e o gabarito diz o primeiro número novo (a maior
+//   matrícula da homologação + 1);
+// - no LocalDB: o ensaio cria as fichas do plantio antes da prévia, e os 21 casos que batem com o banco entram no gabarito;
+// - desde a #124 (04/12/2026): o nome completo repetido fica de fora e o celular e o e-mail repetidos não entram (as contas nomeRepetido e contatoRepetido);
 // - a massa em Windows-1252 é lida como a tela lê (cai no Windows-1252) e dá a mesma prévia, com os acentos inteiros.
 // Só dados de mentira. Como rodar (da raiz do repositório):  node tools/ensaio-importacao/testar-ferramentas.js
 "use strict";
@@ -10,6 +12,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const regras = require(path.resolve(__dirname, "..", "..", "api", "shared", "importacaoMembros.js"));
+const dadosUnicos = require(path.resolve(__dirname, "..", "..", "api", "shared", "dadosUnicos.js"));
 const { gerarMassa } = require("./gerar-massa");
 const { lerTexto } = require("./conferir-planilha");
 
@@ -26,11 +29,12 @@ const COLIDIR = [700101, 700102, 700103, 700104, 700105];
 const MAIOR_HOMOLOGACAO = 900060;
 
 // a prévia sem banco: as mesmas regras da rota, com as fichas que "já existem" passadas à mão
-function previaSemBanco(texto, { fichasPorMatricula = new Map(), fichasPorCpf = new Map(), fichasPorNomeNascimento = new Map(), maiorMatriculaSistema }) {
+function previaSemBanco(texto, { fichasPorMatricula = new Map(), fichasPorCpf = new Map(), fichasPorNome = new Map(), fichasPorEmail = new Map(),
+  fichasPorTelefone = new Map(), maiorMatriculaSistema }) {
   const congs = CONGS.map((nome, i) => ({ congregacaoId: i + 1, nome, ativa: true }));
   const prep = regras.prepararArquivo(texto, { congregacoes: regras.mapaDeCongregacoes(congs), hojeISO: HOJE });
   if (prep.erro) throw new Error(prep.erro);
-  regras.classificar(prep.linhas, { fichasPorMatricula, fichasPorCpf, fichasPorNomeNascimento });
+  regras.classificar(prep.linhas, { fichasPorMatricula, fichasPorCpf, fichasPorNome, fichasPorEmail, fichasPorTelefone });
   return regras.resumir(prep, { maiorMatriculaSistema });
 }
 const codigos = (resumo) => (resumo.avisosGerais || []).map((a) => a.codigo).sort();
@@ -42,6 +46,8 @@ function conferirGabarito(nome, resumo, g) {
   ok(resumo.numeroNovo === g.numeroNovo, `${nome}: com a próxima matrícula (${g.numeroNovo})`, resumo.numeroNovo);
   // sem banco de verdade não há outra coincidência: a conta é exata (no dia, "pelo menos")
   ok(resumo.possivelRepetida === g.possivelRepetidaNoMinimo, `${nome}: as possíveis repetidas (${g.possivelRepetidaNoMinimo})`, resumo.possivelRepetida);
+  ok(resumo.nomeRepetido === g.nomeRepetido, `${nome}: as de fora pelo nome completo repetido (${g.nomeRepetido})`, resumo.nomeRepetido);
+  ok(resumo.contatoRepetido === g.contatoRepetido, `${nome}: as que entram sem o celular ou o e-mail repetido (${g.contatoRepetido})`, resumo.contatoRepetido);
   ok(igual(codigos(resumo), g.avisosGerais), `${nome}: os avisos gerais ${JSON.stringify(g.avisosGerais)}`, codigos(resumo));
   ok(resumo.primeiraMatriculaNova === g.primeiraMatriculaNova, `${nome}: o primeiro número novo (${g.primeiraMatriculaNova})`, resumo.primeiraMatriculaNova);
 }
@@ -51,8 +57,11 @@ const homolog = gerarMassa({ linhas: 6000, congregacoes: CONGS, colidirCom: COLI
 {
   const g = homolog.plantio.gabarito;
   ok(homolog.plantio.fichasNoBanco.length === 0, "nenhuma ficha para criar antes (a homologação não grava nada antes da prévia)", homolog.plantio.fichasNoBanco.length);
-  ok(homolog.plantio.casos.CPF_EM_OUTRA_FICHA === 0 && homolog.plantio.casos.NOME_NASCIMENTO_EM_OUTRA_FICHA === 0,
-    "sem os casos de CPF e de nome e nascimento em outra ficha (lá ninguém as cria)", homolog.plantio.casos);
+  const c = homolog.plantio.casos;
+  ok(c.CPF_EM_OUTRA_FICHA === 0 && c.NOME_EM_OUTRA_FICHA === 0 && c.CELULAR_EM_OUTRA_FICHA === 0 && c.EMAIL_EM_OUTRA_FICHA === 0,
+    "sem os casos de CPF, nome, celular e e-mail em outra ficha (lá ninguém as cria)", c);
+  ok(c.NOME_REPETIDO_NO_ARQUIVO > 0 && c.CELULAR_REPETIDO_NO_ARQUIVO > 0 && c.EMAIL_REPETIDO_NO_ARQUIVO > 0,
+    "com o nome completo, o celular e o e-mail repetidos dentro do arquivo (#124)", c);
   ok(g.primeiraMatriculaNova === MAIOR_HOMOLOGACAO + 1, "o gabarito diz que o número novo começa na 900.061", g.primeiraMatriculaNova);
   const fichasPorMatricula = new Map();
   for (const m of COLIDIR) fichasPorMatricula.set(m, { nome: `Ficha da Massa Grande ${m}` });
@@ -75,14 +84,17 @@ console.log("== a massa do LocalDB (as fichas do plantio criadas antes) ==");
 {
   const local = gerarMassa({ linhas: 6000, congregacoes: CONGS });
   const fichas = local.plantio.fichasNoBanco;
-  ok(fichas.length === 15, "15 fichas para criar antes: 5 da matrícula, 5 do CPF, 5 do nome e nascimento", fichas.length);
+  ok(fichas.length === 21, "21 fichas para criar antes: 5 da matrícula, 5 do CPF, 5 do nome completo, 3 do celular e 3 do e-mail", fichas.length);
   const maior = Math.max(...fichas.map((f) => f.membroId));
   const fichasPorMatricula = new Map(fichas.map((f) => [f.membroId, { nome: f.nome, cpf: f.cpf || null }]));
   const fichasPorCpf = new Map(fichas.filter((f) => f.cpf).map((f) => [f.cpf, f.membroId]));
-  const fichasPorNomeNascimento = new Map(fichas.filter((f) => f.dataNascimento).map((f) => [regras.chaveNomeNascimento(f.nome, f.dataNascimento), f.membroId]));
+  // as chaves da prévia de verdade (importacaoMembrosDb.criarPrevia): o nome pela chave da regra, o e-mail e o celular pelas da migração 190
+  const fichasPorNome = new Map(fichas.map((f) => [regras.chaveNome(f.nome), f.membroId]));
+  const fichasPorEmail = new Map(fichas.filter((f) => f.email).map((f) => [dadosUnicos.chaveEmail(f.email), f.membroId]));
+  const fichasPorTelefone = new Map(fichas.filter((f) => f.telefone).map((f) => [dadosUnicos.chaveTelefone(f.telefone), f.membroId]));
   const { avisosDaPrevia } = require("./gerar-massa");
   const g = { ...local.plantio.gabarito, ...avisosDaPrevia(local.plantio.gabarito, maior) };
-  conferirGabarito("LocalDB", previaSemBanco(local.texto, { fichasPorMatricula, fichasPorCpf, fichasPorNomeNascimento, maiorMatriculaSistema: maior }), g);
+  conferirGabarito("LocalDB", previaSemBanco(local.texto, { fichasPorMatricula, fichasPorCpf, fichasPorNome, fichasPorEmail, fichasPorTelefone, maiorMatriculaSistema: maior }), g);
 }
 
 console.log("== a maior matrícula do arquivo (o banco sem ficha nenhuma) ==");

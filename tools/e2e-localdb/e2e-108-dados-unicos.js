@@ -15,7 +15,11 @@
 //  10. a própria pessoa (Meus Dados e a sugestão): só "já está em outro cadastro", sem dizer de quem;
 //  11. a decisão da sugestão: o nome que foi para outra ficha nesse meio-tempo não é aplicado;
 //  12. a fila de cadastros: o repetido vai para CORREÇÃO junto da ficha, sem ficha nova (e o caso à Geral quando é de outra congregação);
-//  13. o importador antigo: o nome de outra ficha fica de fora.
+//  13. o importador antigo: o nome de outra ficha fica de fora;
+//  14. as corridas do nome (seis pedidos ao mesmo tempo, cada um num processo): a ficha campo a campo, o cadastro novo (matrícula gerada e digitada), a
+//      decisão da sugestão e a fila de cadastros. As da reconferência de 09/12 (N-3) falham sem o UPDLOCK, HOLDLOCK de dadosUnicosDb.procurar.
+// Reconferência de 09/12/2026: o celular grava só os números com o DDD em todos os caminhos (N-1, seções 8 e 9) e o acento do próprio nome, na ficha que já
+// tinha homônimo, não é repetição (N-2, seções 9 e 11).
 process.env.AUTH_SECRET = "segredo-do-e2e-108-dados-unicos-" + "x".repeat(24);
 const fs = require("fs");
 const { spawn } = require("child_process");
@@ -423,6 +427,35 @@ async function parteRotas() {
   rr = await disparar([1, 2, 3, 4, 5, 6].map(() => ({ quem: "geral", rota: "GestaoPessoas/index.js", corpo: { nome: NOME_NOVO, congregacaoId: VA, gerarMatricula: true, status: "ATIVO" } })));
   ok(rr.filter((x) => x.sucesso === true).length === 1 && Number(await comNome(NOME_NOVO)) === 1 && rr.every((x) => x.ok && x.status === 200),
     "o cadastro novo: seis pedidos com o mesmo nome ao mesmo tempo, só uma ficha nasce", rr);
+
+  // Reconferência de 09/12/2026 (N-3): as três corridas abaixo NÃO passam sem a trava da faixa do nome (o UPDLOCK, HOLDLOCK de dadosUnicosDb.procurar). A de
+  // cima, com a matrícula gerada, passava mesmo sem ela: os seis disputam a MESMA matrícula, e a chave primária já os põe em fila. Aqui cada pedido tem a sua
+  // ficha (a matrícula digitada da tela antiga; a ficha de quem sugeriu) ou o seu pré-cadastro (CPF, e-mail e nascimento próprios): só a trava do nome segura.
+  const NOME_DIGITADA = "Nome Da Corrida Digitada Teste E2E108";
+  rr = await disparar([1, 2, 3, 4, 5, 6].map((i) => ({ quem: "geral", rota: "GestaoPessoas/index.js",
+    corpo: { membroId: ID(600 + i), nome: NOME_DIGITADA, congregacaoId: VA, status: "ATIVO" } })));
+  ok(rr.filter((x) => x.sucesso === true).length === 1 && Number(await comNome(NOME_DIGITADA)) === 1 && rr.every((x) => x.ok && x.status === 200),
+    "o cadastro novo com a matrícula digitada (cada pedido com a sua): seis com o mesmo nome ao mesmo tempo, só uma ficha nasce", rr);
+
+  const NOME_SUGESTAO = "Nome Da Corrida Sugestao Teste E2E108";
+  const pedidosDaCorrida = [];
+  for (let i = 1; i <= 6; i++) {
+    await ficha(510 + i, { nome: `Membro ${i} Da Sugestao Teste E2E108`, congregacaoId: VA });
+    await sugerirComo(510 + i, { nome: NOME_SUGESTAO });
+    pedidosDaCorrida.push(await pedidoDoNome(510 + i));
+  }
+  ok(pedidosDaCorrida.every(Boolean), "seis membros sugerem o mesmo nome novo: seis pedidos na caixa da secretaria", pedidosDaCorrida);
+  rr = await disparar(pedidosDaCorrida.filter(Boolean).map((p) => ({ quem: "geral", rota: "GestaoFilaAprovacoes/index.js", ...decisaoDe(p) })));
+  ok(rr.filter((x) => x.sucesso === true).length === 1 && Number(await comNome(NOME_SUGESTAO)) === 1 && rr.every((x) => x.ok && x.status === 200),
+    "a decisão da sugestão: seis aprovações com o mesmo nome ao mesmo tempo, só uma aplica", rr);
+
+  const NOME_FILA = "Nome Da Corrida Fila Teste E2E108";
+  rr = await disparar([1, 2, 3, 4, 5, 6].map((i) => ({ quem: "va", rota: "PreCadastros/index.js", corpo: { nome: NOME_FILA, cpf: cpfDe(108000600 + i),
+    email: `corrida.fila${i}@example.org`, dataNascimento: `1980-01-0${i}`, sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: VA, consentimentoDaPessoa: true } })));
+  const aceitos = Number(await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Nome = @n AND Situacao = N'ACEITO'", { n: NOME_FILA }));
+  const corrigir = Number(await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Nome = @n AND Situacao = N'CORRECAO' AND Pendencias LIKE N'%NOME_REPETIDO%'", { n: NOME_FILA }));
+  ok(aceitos === 1 && corrigir === 5 && Number(await comNome(NOME_FILA)) === 1 && rr.every((x) => x.ok && x.status === 200),
+    "a fila de cadastros: seis lançamentos com o mesmo nome ao mesmo tempo, só uma ficha nasce (os outros cinco vão para CORREÇÃO)", { aceitos, corrigir, rr });
 }
 
 // um processo = uma conexão própria: espera o instante T0 e faz UMA chamada à rota real (as corridas da seção 14; o mesmo jeito do e2e-91)

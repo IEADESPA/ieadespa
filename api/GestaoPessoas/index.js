@@ -35,6 +35,9 @@ const { ehMatriculaRepetida, ehCpfRepetido } = matriculaNova;
 // v10.1b passo 4 — a conferência do CPF repetido (no escopo: a ficha; fora: o caso à Secretaria Geral)
 const preCadastroDb = require("../shared/preCadastroDb");
 const MSG_CPF_REPETIDO = "Esse CPF já está na ficha de outra pessoa. Se for a mesma pessoa, as duas fichas precisam ser juntadas.";
+// #124 (04/12/2026, "tudo trava") — o nome completo, o e-mail e o celular também não repetem entre as fichas (shared/dadosUnicos.js e dadosUnicosDb.js)
+const dadosUnicos = require("../shared/dadosUnicos");
+const dadosUnicosDb = require("../shared/dadosUnicosDb");
 // v10.1c — a lista em páginas (?pagina=N): 20 por página, no máximo 100
 const POR_PAGINA_PADRAO = 20;
 const POR_PAGINA_MAX = 100;
@@ -593,6 +596,27 @@ module.exports = async function (context, req) {
         return;
       }
     }
+    // #124 (decisão do Presidente de 04/12/2026, "tudo trava") — o nome completo, o e-mail e o celular de OUTRA ficha não deixam concluir, com a régua do CPF
+    // acima (no escopo de quem cadastra, a ficha; fora dele, só "já está em outra ficha" e o caso à Secretaria Geral). Só o que muda: a ficha antiga que já
+    // repetia continua editável no resto. Sem o campo no pedido, o e-mail e o celular são apagados (como sempre): apagar nunca repete.
+    // O celular: a régua de todos os caminhos (shared/dadosUnicos.js, lerCelular; reconferência de 09/12/2026): grava só os números com o DDD, sem o +55 e sem
+    // o 0 (antes gravava como veio, e "91 98888-7777 zap" escapava do índice único do banco). O que veio com o MESMO texto que já está na ficha fica como está:
+    // a tela antiga reenvia o celular velho a cada gravação, e o de antes da régua não impede de salvar o resto.
+    const telefoneAnterior = existia ? existente.recordset[0].TelefoneAnterior : null;
+    const celular = existia && telefoneAnterior != null && typeof telefone === "string" && telefone === telefoneAnterior
+      ? { ok: true, valor: telefoneAnterior } : dadosUnicos.lerCelular(telefone || null);
+    if (!celular.ok) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: celular.mensagem } };
+      return;
+    }
+    const telefoneGravar = celular.valor;
+    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: email || null, telefone: telefoneGravar });
+    const repete = await dadosUnicosDb.conferir(pool, usuario, unicosQueMudam, { excluirMembroId: existia ? Number(membroId) : null,
+      congregacaoId: auth.idDeRota(congregacaoId) || null, nomeInformado: nome, nascimento: dataNascimento || null });
+    if (repete.bloqueia) {
+      context.res = { status: 200, body: dadosUnicosDb.respostaRepetido(repete.repetidos[0]) };
+      return;
+    }
     const semCargo = (c) => c === null || c === "MEMBRO";
     if (!geral && ((cargoAnterior !== cargoNovo && !(semCargo(cargoAnterior) && semCargo(cargoNovo))) || cargoDesdeFinal)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "O cargo ministerial muda pela esteira de consagração. Só a Secretaria (nível geral) corrige o cargo no cadastro." } };
@@ -644,7 +668,7 @@ module.exports = async function (context, req) {
     const motivoOculto = existia && SAIDAS_DISCIPLINARES.has(motivoAnterior) && !veDisciplinaDaPessoa;
     const statusAnterior = existia ? existente.recordset[0].Status : null;
     const emailAnterior = existia ? existente.recordset[0].EmailAnterior : null;
-    const telefoneAnterior = existia ? existente.recordset[0].TelefoneAnterior : null;
+    // (o telefoneAnterior já vem de cima, da régua do celular da #124)
     // Sem a situação no pedido, ATIVO (como sempre). A situação já gravada fica, mesmo que a Secretaria a tenha desativado no catálogo. Outra situação: só a ativa
     // do catálogo, e a gravação usa a sigla que o catálogo devolve (o banco compara sem caixa e sem o espaço do fim; as conferências abaixo comparam a sigla).
     let statusFinal = "ATIVO";
@@ -763,7 +787,7 @@ module.exports = async function (context, req) {
       .input("situacaoMembro", sql.NVarChar(30), situacaoFinal)
       .input("departamentoId", sql.Int, departamentoId || null)
       .input("cargoMinisterial", sql.NVarChar(30), cargoMinisterial || null)
-      .input("telefone", sql.NVarChar(20), telefone || null)
+      .input("telefone", sql.NVarChar(20), telefoneGravar)
       .input("email", sql.NVarChar(150), email || null)
       .input("extensaoId", sql.Int, extensaoId || null)
       .input("dataBatismo", sql.Date, dataBatismo || null)
@@ -835,6 +859,12 @@ module.exports = async function (context, req) {
         if (recusa) { await desistir(); return recusa; }
       }
       await territorioDb.travarBairroDaFicha(rq, prepEnd);   // com um bairro da lista, a linha única é refeita com o bairro travado (revisão de 06/11/2026)
+      // #124 — o nome completo (sem índice único) conferido de novo aqui dentro, com a faixa travada até o fim: outro cadastro com o mesmo nome no mesmo
+      // instante espera e, depois, recusa (a conferência de fora, acima, é a que responde e abre o caso da Geral)
+      if (unicosQueMudam.nome !== undefined && (await dadosUnicosDb.nomeEmOutraFicha(rq, nome, existia ? Number(membroId) : null)) != null) {
+        await desistir();
+        return "NOME_REPETIDO";
+      }
       const gravacao = await gravarPessoa(preencher(rq()), prepEnd);
       if (!gravacao.gravou) { await desistir(); return "FICHA_MUDOU"; }
       if (mexeNoHistorico) await escadaDb.sincronizarCadastroNaTransacao(transacao, { membroId, cargoAnterior, cargoNovo, desde: cargoDesdeFinal, por: usuario.membroId });
@@ -872,6 +902,12 @@ module.exports = async function (context, req) {
           context.res = { status: 200, body: { sucesso: false, mensagem: MSG_CPF_REPETIDO } };
           return;
         }
+        // #124 — o e-mail ou o celular gravado por outro cadastro no mesmo instante (o índice único da migração 190 recusou): a ficha não grava
+        const campoRep = dadosUnicos.campoRepetidoDoErro(e);
+        if (campoRep === "email" || campoRep === "telefone") {
+          context.res = { status: 200, body: { sucesso: false, mensagem: `${dadosUnicos.CAMPOS[campoRep].este} acabou de ser gravado em outra ficha. Confira e tente de novo.`, campoRepetido: campoRep } };
+          return;
+        }
         // a matrícula gerada foi tomada por outro cadastro no mesmo instante: pede o próximo número e refaz a transação inteira com ele
         if (matriculaGerada && ehMatriculaRepetida(e) && tentativa < 5) {
           membroId = await proximaMatricula(pool);
@@ -890,6 +926,10 @@ module.exports = async function (context, req) {
     }
     if (desfecho === "LICENCA_ABERTA") {
       context.res = { status: 409, body: { sucesso: false, mensagem: MSG_LICENCA_ABERTA } };
+      return;
+    }
+    if (desfecho === "NOME_REPETIDO") {
+      context.res = { status: 200, body: { sucesso: false, mensagem: `${dadosUnicos.CAMPOS.nome.este} acabou de ser gravado em outra ficha. Confira e tente de novo.`, campoRepetido: "nome" } };
       return;
     }
     if (desfecho === "FICHA_MUDOU") {

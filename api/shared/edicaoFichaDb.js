@@ -522,15 +522,20 @@ async function decidirCampo(pool, { visao, solicitacaoId, campoId, decisao, moti
 
 // Fecha o pedido quando nenhum campo dele está mais pendente (dentro da transação de quem decidiu o último). O CPF de um pedido decidido não fica inteiro guardado
 // no pedido (minimização: depois da decisão ele só serve de registro, e a ficha é o lugar do número).
+// As duas consultas vão pelo índice da solicitação (IX_SolicitacoesEdicaoCampos_Solicitacao, migração 178): cada decisão só toca as linhas do próprio
+// pedido. Sem a dica, a tabela pequena era varrida pela chave primária e o pedido esbarrava na linha do campo que OUTRA decisão segura (UPDLOCK) desde o
+// começo — duas decisões ao mesmo tempo davam impasse (achado na corrida da sugestão do e2e-108, reconferência de 09/12/2026). O SQL Server não aceita
+// FORCESEEK no alvo de um UPDATE nem a dica de índice fora do FROM: no UPDATE, INDEX no FROM com apelido; na leitura do NOT EXISTS, FORCESEEK.
 async function fecharSeDecidida(rq, solicitacaoId) {
   await rq().input("s", sql.Int, solicitacaoId).query(`
-    UPDATE SolicitacoesEdicaoCampos
-    SET ValorAnterior = CASE WHEN ValorAnterior IS NULL OR LEN(ValorAnterior) <> 11 THEN ValorAnterior ELSE N'***.' + SUBSTRING(ValorAnterior, 4, 3) + N'.' + SUBSTRING(ValorAnterior, 7, 3) + N'-**' END,
-        ValorProposto = CASE WHEN LEN(ValorProposto) <> 11 THEN ValorProposto ELSE N'***.' + SUBSTRING(ValorProposto, 4, 3) + N'.' + SUBSTRING(ValorProposto, 7, 3) + N'-**' END
-    WHERE SolicitacaoId = @s AND NomeCampo = N'cpf' AND Status <> N'PENDENTE'`);
+    UPDATE c
+    SET ValorAnterior = CASE WHEN c.ValorAnterior IS NULL OR LEN(c.ValorAnterior) <> 11 THEN c.ValorAnterior ELSE N'***.' + SUBSTRING(c.ValorAnterior, 4, 3) + N'.' + SUBSTRING(c.ValorAnterior, 7, 3) + N'-**' END,
+        ValorProposto = CASE WHEN LEN(c.ValorProposto) <> 11 THEN c.ValorProposto ELSE N'***.' + SUBSTRING(c.ValorProposto, 4, 3) + N'.' + SUBSTRING(c.ValorProposto, 7, 3) + N'-**' END
+    FROM SolicitacoesEdicaoCampos c WITH (INDEX(IX_SolicitacoesEdicaoCampos_Solicitacao))
+    WHERE c.SolicitacaoId = @s AND c.NomeCampo = N'cpf' AND c.Status <> N'PENDENTE'`);
   await rq().input("s", sql.Int, solicitacaoId).query(`
     UPDATE SolicitacoesEdicaoPessoa SET Status = N'CONCLUIDA'
-    WHERE SolicitacaoId = @s AND Status = N'PENDENTE' AND NOT EXISTS (SELECT 1 FROM SolicitacoesEdicaoCampos WHERE SolicitacaoId = @s AND Status = N'PENDENTE')`);
+    WHERE SolicitacaoId = @s AND Status = N'PENDENTE' AND NOT EXISTS (SELECT 1 FROM SolicitacoesEdicaoCampos WITH (FORCESEEK) WHERE SolicitacaoId = @s AND Status = N'PENDENTE')`);
 }
 
 module.exports = { lerFicha, camposParaSecretaria, gravarCampoSecretaria, gravarDoMembro, regrasDoMembro, sugerir, minhasSugestoes, lerAlteracoes, mudancasDaLinha,

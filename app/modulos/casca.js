@@ -77,7 +77,10 @@ const ICONES_CASCA = {
   hospital: "M4 21V7h16v14M9 21v-4h6v4M12 10v4M10 12h4M8 7V3h8v4",
   prancheta: "M8 4h8v3H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4",
   bandeja: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5",
-  transferir: "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"
+  transferir: "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4",
+  // o olho do campo de senha ("Crie a sua senha", r37-senha): aberto mostra a senha; riscado esconde de novo
+  olho: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  olhoRiscado: "M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"
 };
 // o desenho do ícone (texto fixo: o nome vem de lista fechada; nome desconhecido não desenha nada)
 function iconeSvg(nome, tam) {

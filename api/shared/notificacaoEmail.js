@@ -21,8 +21,7 @@ function escaparHtml(texto) {
 // Trava 7-C: o cliente SEM novas tentativas (o mesmo da comunicação, abaixo): o padrão do SDK repete o 429 esperando o Retry-After (minutos, com o limite da hora estourado) e a
 // rodada das 7h passava do tempo da função, atrasando as retenções e o aviso de risco. O 429 volta na hora como "não enviado": a notificação fica com EnviadaEmail = 0 e o
 // reenvio das regras obrigatórias (protecaoDb.reenviarEmailsPendentes) a manda depois.
-// `html` (opcional): o corpo em HTML já montado e escapado por quem chama (o link de criar a senha, shared/cargoRecebido.js); sem ele, o texto escapado.
-async function enviarEmailNotificacao({ email, titulo, mensagem, html = null, aguardarEntrega = true }) {
+async function enviarEmailNotificacao({ email, titulo, mensagem, aguardarEntrega = true }) {
   const emailClient = getClienteComunicado();
   if (!emailClient || !email) return false;
   try {
@@ -31,7 +30,7 @@ async function enviarEmailNotificacao({ email, titulo, mensagem, html = null, ag
       content: {
         subject: titulo,
         plainText: mensagem,
-        html: typeof html === "string" && html ? html : `<p>${escaparHtml(mensagem).replace(/\n/g, "<br>")}</p>`
+        html: `<p>${escaparHtml(mensagem).replace(/\n/g, "<br>")}</p>`
       },
       recipients: { to: [{ address: email }] }
     });

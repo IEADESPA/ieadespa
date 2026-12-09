@@ -21,8 +21,6 @@ const db = require("../shared/juntarFichasDb");
 const { criarLimitador } = require("../shared/limiteTaxa");
 const nivelDoCargo = require("../shared/nivelDoCargo");
 const { avisarAtoNaGeral, agora } = require("../shared/avisoCargoDaGeral");
-const cargoRecebido = require("../shared/cargoRecebido");
-const links = require("../shared/linkCriarSenha");
 
 // juntar e desfazer mexem em muitas tabelas: no máximo 10 por minuto por pessoa (por instância)
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 10 });
@@ -102,23 +100,12 @@ module.exports = async function (context, req) {
       if (situacao.cargoDaGeral && daGeral === null) daGeral = membroId;
     }
     const r = acao === "juntar" ? await db.juntar(pool, usuario, corpo) : await db.desfazer(pool, usuario, corpo);
-    // o cargo chegou pela junção (só a ficha que saiu tinha o cargo; decisão do Presidente de 04/12/2026): a camada já zerou o acesso de antes da ficha que
-    // ficou; aqui sai o link para o e-mail que ficou (o da ficha que tinha o cargo) e a resposta diz o que aconteceu com ele. Na Geral, o aviso é o de baixo.
-    let doLink = "";
-    if (r.sucesso && r.cargoChegou) {
-      const c = r.cargoChegou;
-      delete r.cargoChegou;
-      const envio = await cargoRecebido.depoisDoCargo(pool, { membroId: c.membroId, origem: c.origem, por: { membroId: usuario.membroId, nome: usuario.nome },
-        base: links.baseDoLink(req), cargoDaGeral: daGeral !== null, avisar: false, sessoesEncerradas: c.sessoesEncerradas, log: context.log });
-      r.mensagem = `${r.mensagem} ${envio.mensagem}`;
-      doLink = ` A senha e os aparelhos de antes deixaram de valer; ${envio.naGeral}.`;
-    }
     if (r.sucesso && daGeral !== null) {
       const [x, y] = fichas;
       const juncaoId = acao === "juntar" ? r.juncaoId : auth.idDeRota(corpo.juncaoId);
       await avisarAtoNaGeral(pool, { regraChave: REGRA_AVISO_GERAL, alvoMembroId: daGeral, log: context.log, titulo: "Ficha de um cargo da Geral juntada",
         trilha: { tabela: "JuncoesFichas", registroId: juncaoId, acao: acao === "juntar" ? "Juntou fichas repetidas" : "Desfez a junção de fichas" },
-        mensagem: `${usuario.nome || "A Secretaria Geral"} (matrícula ${usuario.membroId}) ${acao === "juntar" ? "juntou" : "desfez a junção d"}as fichas ${x} e ${y}; a ${daGeral} tem cargo da Geral (${agora()}).${doLink} Se não foi combinado, procure a Secretaria Geral.` });
+        mensagem: `${usuario.nome || "A Secretaria Geral"} (matrícula ${usuario.membroId}) ${acao === "juntar" ? "juntou" : "desfez a junção d"}as fichas ${x} e ${y}; a ${daGeral} tem cargo da Geral (${agora()}). Se não foi combinado, procure a Secretaria Geral.` });
     }
     responder(r);
     return;

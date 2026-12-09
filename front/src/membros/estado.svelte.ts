@@ -31,7 +31,9 @@ export type Rota =
   // completar o arrolamento (rodada 28): uma ficha da lista ou a primeira de uma congregação ("uma por uma"). A fila das que vieram sem congregação não existe
   // mais (G3, decisão dele de 24/11/2026: sem congregação não há importação)
   | { readonly tela: "completar"; readonly matricula: number | null; readonly congregacaoId: number | null }
-  | { readonly tela: "ficha"; readonly id: number; readonly secao: SecaoFicha };
+  | { readonly tela: "ficha"; readonly id: number; readonly secao: SecaoFicha }
+  // r37-senha (#120): "Sueli Rocha · a senha para entrar", a senha provisória que a secretaria gera na ficha
+  | { readonly tela: "senha"; readonly id: number };
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
 const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "sugestoes", "importar"] as const;
@@ -46,7 +48,7 @@ export function lerRota(x: unknown): Rota | null {
   if (tela === "transferencias") return { tela, aba: o.aba === "saindo" || o.aba === "concluidos" || o.aba === "paradas" || o.aba === "andamento" ? o.aba : "chegando" };
   if (tela === "repetidas") return { tela, aba: ABAS_REPETIDAS.includes(o.aba as AbaRepetidas) ? (o.aba as AbaRepetidas) : "parecidas" };
   if (tela === "transferir") return { tela, membroId: inteiro(o.membroId) };
-  if (tela === "transferencia") { const id = inteiro(o.id); return id ? { tela, id } : null; }
+  if (tela === "transferencia" || tela === "senha") { const id = inteiro(o.id); return id ? { tela, id } : null; }
   if (tela === "carteirinhas") return { tela, congregacaoId: inteiro(o.congregacaoId) };
   if (tela === "editor") { const id = inteiro(o.modeloId); return id ? { tela, modeloId: id } : null; }
   if (tela === "completar") {
@@ -62,7 +64,7 @@ export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transfere
 /** a qual item do menu cada tela pertence (o item marcado e o caminho do topo) */
 export function itemDoMenu(r: Rota): ChaveMenu {
   switch (r.tela) {
-    case "ficha": case "completar": return "pessoas";
+    case "ficha": case "completar": case "senha": return "pessoas";
     case "rapido": return "fila";
     case "transferir": case "transferencia": return "transferencias";
     case "juntar": return "repetidas";

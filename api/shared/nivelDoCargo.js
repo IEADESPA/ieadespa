@@ -140,4 +140,4 @@ const mesmoTelefone = (a, b) => String(a || "").replace(/\D/g, "") === String(b 
 
 module.exports = { cargosVigentes, concessaoAlcanca, alcancaOsCargos, ordemDoCargo, conferirSaidaDeLideranca, conferirAtoSobreLideranca,
   conferirVoltaDeLideranca, conferirNivelDeCima, conferirPinDeLideranca, conferirTrocaDeContatoDeLideranca, mesmoEmail, mesmoTelefone, ordemMinimaDaProvisoria,
-  MENSAGEM_NIVEL, MENSAGEM_NIVEL_PIN, MENSAGEM_NIVEL_CONTATO, MENSAGEM_PROPRIA, ordemParaNivelDeCima, ORDEM_GERAL: GERAL };
+  MENSAGEM_NIVEL, MENSAGEM_NIVEL_PIN, MENSAGEM_NIVEL_CONTATO, MENSAGEM_PROPRIA };

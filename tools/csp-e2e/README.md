@@ -34,6 +34,49 @@ Cobertura dos atributos `on*` da original: `node cobertura.js planos/<plano>.jso
 Saída: `resultados/relatorio.txt` (resumo + cada divergência com a identidade do controle e o caminho até ele),
 `resultados/nova-transcritos.json`. Código de saída 0 = tudo igual, zero violação de CSP e peças especiais conferidas.
 
+## A linha de base do CI (`base/commit.txt`) e como trocá-la
+
+O fluxo "Sistema - testes de tela (vD.1)" (`.github/workflows/sistema-testes-tela.yml`) extrai o `app/` do commit
+escrito em `base/commit.txt` (a ORIGINAL) e compara com o `app/` do commit que está sendo testado (a NOVA). Por isso a
+base de cada ramo tem de ser a versão de tela **aprovada** daquele ramo:
+
+- **Na `main`, a base é a versão que está na produção:** o último commit da `main` que mexeu em `app/`. Desde 09/12/2026
+  é `0e6a8ec` (a mesclagem do PR #112, de 01/12/2026, já com a casca nova e o Membros novo). Assim o teste fica verde na
+  `main` e só falha quando uma tela muda de verdade. Até 09/12 a base era `0707967` (um estado antigo do ramo do
+  Membros), e o teste falhava em todo commit desde 25/11 (issue #115).
+- **No `homolog`, a base é a do próprio `homolog`** (commit direto nele, nunca levado à `main`).
+
+**Quando trocar:** toda vez que uma mudança de tela **intencional** for para a `main` (ou para o `homolog`). Uma
+divergência que ninguém pediu é defeito: corrija a tela, não a base.
+
+**Como trocar (no ramo da mudança, no mesmo pull request que leva a tela):**
+
+1. Rode o teste no ramo e espere o fim (a 1ª rodada de uma base nova refaz a descoberta: cerca de 1h30 no trabalho
+   `telas`):
+
+   ```sh
+   gh workflow run "Sistema - testes de tela (vD.1)" --ref <ramo>
+   gh run list --workflow "Sistema - testes de tela (vD.1)" --branch <ramo> -L 1
+   ```
+
+2. Leia as divergências no relatório (artefato `testes-de-tela-<n>`, arquivo `relatorio.txt`). Só troque a base se
+   **todas** forem as esperadas da mudança, com **0 violação de CSP** e **nenhum erro de script "só na B"**.
+3. Aponte a base para o último commit do ramo que mexeu em `app/` e confira que o `app/` dele é o mesmo do ramo:
+
+   ```sh
+   git log -1 --format=%H -- app > tools/csp-e2e/base/commit.txt
+   test "$(git rev-parse "$(cat tools/csp-e2e/base/commit.txt):app")" = "$(git rev-parse HEAD:app)" && echo "base certa"
+   ```
+
+4. Commit estreito (`git add tools/csp-e2e/base/commit.txt`), com a mensagem no padrão
+   `test(tela): base do teste de tela em <commit> — as divergências da execução <n> são as esperadas: <quais>; 0
+   violação de CSP e nenhum erro de script na versão nova`.
+5. Rode o teste de novo no ramo: tem de dar **0 ações com divergência** e código de saída 0. Depois da mesclagem, a
+   execução da `main` tem de ficar verde.
+
+Se outra mudança de tela entrar na `main` antes da sua, o `app/` da mesclagem deixa de ser o do seu ramo: traga a
+`main` para o ramo e refaça os passos 1 a 5.
+
 ## Peças
 
 - `servidor.js` — serve a pasta (com a CSP final, se pedido); `/api/*` simulada, registrada por ação (método, rota, corpo normalizado).

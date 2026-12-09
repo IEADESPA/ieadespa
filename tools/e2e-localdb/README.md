@@ -238,7 +238,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   de Membros da Geral traz as cadeiras e as vagas de comissão antigas de quem não é membro (as contas e até 3 nomes; a local e a área não recebem), a Geral
   encerra com o motivo (na cadeira e na trilha) e ela sai do aviso; a conversão lançada e corrigida à mão vem antes do batismo e nunca no futuro; a
   Minha carteirinha e a página pública do QR de quem está em arrolamento dizem "ficha em atualização", só com o nome, e o botão da ficha não imprime).
-  `e2e-103` (volta 10, o portão v9): quem está em arrolamento entra pelo PIN, pede a Carta de Recomendação e o Atestado Supletivo e recebe a recusa
+  `e2e-103` (volta 10, o portão v9; desde 09/12/2026 na base `cenario-500-190`): quem está em arrolamento entra pela porta única do login novo (o
+  PIN antigo só abre "crie a sua senha", e a senha nova abre a sessão de membro), pede a Carta de Recomendação e o Atestado Supletivo e recebe a recusa
   neutra, sem carta gravada; o PDF de uma carta antiga dele é 422 para ele e para a secretaria, sem gastar protocolo (em comunhão e congregado
   continuam); "Encerrar" a cadeira e a vaga de comissão sem motivo, com só espaços, nulo, número ou com mais de 200 letras é 400 e nada muda, nem a
   trilha; a local recebe 403; com o motivo, a Geral encerra e o motivo vai sem os espaços das pontas para a cadeira, a vaga e a trilha; a Minha vida de
@@ -275,7 +276,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam
   fora; 401, 403 e lixo no parâmetro), o aviso das matrículas ao abrir o cadastro (`matriculasLiberadas` false antes da importação concluída e true
   depois; quem não vê a lista também não vê a situação) e a carta de mudança antiga fechada (pedir e confirmar recusados com a frase de hoje, sem carta, trilha nem
-  aviso; a Recomendação e o Atestado continuam saindo na hora). O `e2e-152` (seção 8) prova o mesmo fechamento na `cenario-185`.
+  aviso; a Recomendação e o Atestado continuam saindo na hora). O `e2e-152` (seção 8) prova o mesmo fechamento; desde 09/12/2026 roda na
+  `cenario-500-190`, com o login novo: a entrada pela porta única (`AuthEntrar`), o e-mail e o celular de quem tem cargo e a senha provisória dele
+  só pela secretaria do nível de cima (na Geral, outra pessoa da Geral), com a confirmação recente (428), e nunca a de si mesmo.
 - **O login novo** (issue #120, 03/12/2026; migrações 500 a 504), base `cenario-500` (`bash rodar.sh preparar-500`: a `cenario-189` com a 300, a 301 e a
   302, e da 500 à 504 aplicadas duas vezes). O `e2e-500-login.js` monta o próprio cenário e prova: o PIN antigo e a senha antiga do cargo (a boa vira a
   própria; a fraca e o PIN só abrem "crie a sua senha"), a mesma resposta para quem não tem credencial, o aparelho lembrado (o cookie, os 30 dias, o

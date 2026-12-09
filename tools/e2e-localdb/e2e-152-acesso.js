@@ -1,5 +1,5 @@
 // e2e-152-acesso.js — as regras de acesso contra o SQL Server de verdade (ramo v10-acesso-ajustes-3, 25/11/2026). Monta o próprio cenário sobre a base
-// cenario-175 (`BASE=cenario-175 bash rodar.sh roteiro e2e-152-acesso.js`). Cobre:
+// cenario-175 no começo; hoje, a cenario-500-190 (ver abaixo). Cobre:
 //   1. a matrícula da ficha só como número inteiro (o banco nunca recebe outra forma);
 //   2. salvar a ficha de quem já saiu mantém a data de saída; a data da saída pelo dia de Brasília;
 //   2b. a situação no rol só do catálogo (gravada com a sigla dele), a licença por candidatura só pela aba dela e as outras datas da ficha conferidas;
@@ -15,8 +15,12 @@
 //        a rota recusa a segunda licença e o retorno diz a situação real;
 //   8. a Carta de Mudança: a secretaria não emite a só pedida; a confirmação do próprio membro (o último que administra os acessos) vale e avisa a Geral
 //      (migração 302); o processamento minimiza só a confirmada, conta da confirmação e a trilha marca o último administrador;
-//   9. o e-mail de quem tem cargo (o nível do cargo e o 428), o aviso ao e-mail antigo que não sai, e a data de saída entre as situações terminais;
-//   10. a medida cautelar: concluir o relatório uma vez só, e as restrições só sim/não.
+//   9. o e-mail de quem tem cargo (a secretaria do NÍVEL DE CIMA e o 428), o aviso ao e-mail antigo que não sai, e a data de saída entre as situações terminais;
+//   10. a medida cautelar: concluir o relatório uma vez só, e as restrições só sim/não;
+//   11. a volta ao rol ativo (o nível do cargo ou de cima) e a senha provisória de quem tem cargo (o NÍVEL DE CIMA; do cargo da Geral, outra pessoa da Geral).
+// O login novo (#120; decisões do responsável de 03/12 e 08/12/2026): a entrada é a porta única AuthEntrar (a matrícula e a senha; a senha boa do cargo vira
+// a senha própria na primeira entrada), e o PIN provisório virou a SENHA PROVISÓRIA (SenhasPessoa), do nível de cima (shared/nivelDoCargo.js). Roda sobre a
+// base cenario-500-190 (`BASE=cenario-500-190 bash rodar.sh roteiro e2e-152-acesso.js`).
 process.env.AUTH_SECRET = "segredo-do-roteiro-do-acesso-3-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool, path, API } = L;
@@ -207,6 +211,9 @@ async function principal() {
   console.log("== 2b. a situação no rol pelo catálogo, a licença só pela aba dela e as outras datas da ficha ==");
   const tentar = async (chamada) => { try { return await chamada(); } catch (e) { return { status: "exceção", body: { mensagem: String(e && e.message).slice(0, 80) } }; } };
   const resumo = (r) => `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`;
+  // a porta única do login novo (#120): a matrícula e a senha; o token não vai para o log
+  const entrarComSenha = (matricula) => chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula, senha: SENHA }, headers: cab() });
+  const resumoEntrada = (r) => `${r.status} ${JSON.stringify({ ...(r.body || {}), token: r.body && r.body.token ? "(token)" : undefined }).slice(0, 160)}`;
   const foraDoCatalogo = await tentar(() => pessoas("POST", { token: geral(), corpo: ficha(ID.fichaSituacao, { status: "XPTO" }) }));
   ok(foraDoCatalogo.status === 400 && (await statusDe(ID.fichaSituacao)) === "ATIVO", "situação fora do catálogo: 400 e nada muda", resumo(foraDoCatalogo));
   const minusculas = await tentar(() => pessoas("POST", { token: geral(), corpo: ficha(ID.fichaSituacao, { status: "desligado", motivoSaida: "DESLIGAMENTO" }) }));
@@ -304,8 +311,9 @@ async function principal() {
     "a secretaria local desliga quem tem cargo local, e o cargo acaba", JSON.stringify(localDesliga.body).slice(0, 120));
   const localInativa = await pessoas("POST", { token: local(), corpo: ficha(ID.liderInativar, { status: "INATIVO" }) });
   ok(localInativa.body && localInativa.body.sucesso === true && (await statusDe(ID.liderInativar)) === "INATIVO", "a secretaria local muda para INATIVO quem tem cargo local", JSON.stringify(localInativa.body).slice(0, 120));
-  const loginInativo = await chamarRota("LoginSecretaria/index.js", { metodo: "POST", corpo: { matricula: ID.liderInativar, senha: SENHA }, headers: cab() });
-  ok(!(loginInativo.body && loginInativo.body.token), "e quem ficou INATIVO perde o acesso do cargo na hora (o login recusa)");
+  const loginInativo = await entrarComSenha(ID.liderInativar);
+  ok(loginInativo.status === 200 && loginInativo.body && loginInativo.body.sucesso === false && !loginInativo.body.token,
+    "e quem ficou INATIVO perde o acesso do cargo na hora (a porta única recusa)", resumoEntrada(loginInativo));
   const semFator = await pessoas("DELETE", { token: geralSemFator(ID.geral, ["pessoas"]), binding: { membroId: String(ID.lider) } });
   ok(semFator.status === 428 && semFator.body && semFator.body.precisaFator === true && (await statusDe(ID.lider)) === "ATIVO", "o nível geral sem a confirmação recente: 428, nada muda");
   const fichaSemFator = await pessoas("POST", { token: geralSemFator(ID.geral, ["pessoas"]), corpo: ficha(ID.liderGeral, { status: "INATIVO" }) });
@@ -334,13 +342,16 @@ async function principal() {
   console.log("== 4. a delegação e a recertificação vencida do titular ==");
   await q(`INSERT INTO DelegacoesAcesso (LiderancaId, DeleganteMembroId, DelegadoMembroId, DataInicio, DataFim, Motivo) VALUES (@l, @de, @para, '2026-01-01', '2099-12-31', N'Viagem (roteiro)')`,
     { l: LID.titular, de: ID.titular, para: ID.delegado });
-  const login = (matricula) => chamarRota("LoginSecretaria/index.js", { metodo: "POST", corpo: { matricula, senha: SENHA }, headers: cab() });
-  const delegadas = (token) => { const s = L.auth.getSessao(token); return s && Array.isArray(s.concessoes) ? s.concessoes.filter((c) => c.origem === "DELEGACAO") : []; };
+  const login = entrarComSenha;
+  const delegadas = (token) => { const s = token && L.auth.getSessao(token); return s && Array.isArray(s.concessoes) ? s.concessoes.filter((c) => c.origem === "DELEGACAO") : []; };
+  const permissoesDa = (r) => { const s = r.body && r.body.token && L.auth.getSessao(r.body.token); return s ? s.permissoes : null; };
   const antes = await login(ID.delegado);
+  ok(antes.body && typeof antes.body.token === "string", "o delegado entra pela porta única (a senha boa do cargo vira a senha própria)", resumoEntrada(antes));
   ok(delegadas(antes.body && antes.body.token).some((c) => c.permissoes.includes("financeiro")), "com a recertificação do titular em dia, o delegado recebe o financeiro", JSON.stringify(delegadas(antes.body && antes.body.token)));
   await q(`INSERT INTO RecertificacoesAcesso (MembroId, PapelId, Permissao, Status, Prazo) VALUES (@m, @p, N'financeiro', 'EXPIRADA', '2026-01-01')`, { m: ID.titular, p: pTes });
   const titular = await login(ID.titular);
-  ok(titular.body && titular.body.sucesso === true && !(titular.body.permissoes || []).includes("financeiro"), "o titular entra sem o financeiro vencido");
+  ok(titular.body && titular.body.sucesso === true && Array.isArray(permissoesDa(titular)) && !permissoesDa(titular).includes("financeiro") && permissoesDa(titular).includes("pessoas"),
+    "o titular entra sem o financeiro vencido", JSON.stringify(permissoesDa(titular)));
   const depois = await login(ID.delegado);
   const conc = delegadas(depois.body && depois.body.token);
   ok(conc.length === 1 && !conc[0].permissoes.includes("financeiro") && conc[0].permissoes.includes("pessoas"), "e o delegado também não recebe o financeiro (o resto do papel continua)", JSON.stringify(conc));
@@ -666,12 +677,17 @@ async function principal() {
   const apagaLocal = await tentar(() => pessoas("POST", { token: local(), corpo: ficha(ID.emailArea) }));
   ok(apagaLocal.status === 403 && (await emailDe(ID.emailArea)) === "pastor.area@exemplo.org", "nem apaga (a ficha sem o e-mail)", resumo(apagaLocal));
   const daAreaSemFator = L.sessao(ID.secArea, { via: "SENHA", fator: { via: "NENHUM", em: Date.now() }, nivel: "AREA", escopoCongregacoes: [NOME_SEDE], permissoes: ["pessoas"] });
-  const trocaSemFator = await tentar(() => pessoas("POST", { token: daAreaSemFator, corpo: ficha(ID.emailArea, { email: "novo.area@exemplo.org" }) }));
-  ok(trocaSemFator.status === 428 && (await emailDe(ID.emailArea)) === "pastor.area@exemplo.org", "a secretaria da área sem a confirmação recente: 428", resumo(trocaSemFator));
-  const trocaArea = await tentar(() => pessoas("POST", { token: daArea(), corpo: ficha(ID.emailArea, { email: "novo.area@exemplo.org" }) }));
+  // o login novo (decisões de 03/12/2026): o e-mail de quem tem cargo é da própria pessoa ou da secretaria do NÍVEL DE CIMA (do cargo da área, a Secretaria
+  // Geral); a do mesmo nível não troca (o e-mail recebe o código do "Esqueci a senha": quem troca o e-mail assume a conta)
+  const trocaAreaMesmoNivel = await tentar(() => pessoas("POST", { token: daArea(), corpo: ficha(ID.emailArea, { email: "novo.area@exemplo.org" }) }));
+  ok(trocaAreaMesmoNivel.status === 403 && /nível de cima/.test(trocaAreaMesmoNivel.body && trocaAreaMesmoNivel.body.mensagem) && (await emailDe(ID.emailArea)) === "pastor.area@exemplo.org",
+    "cargo de área: a secretaria da área (o mesmo nível) não troca, mesmo com a confirmação recente (403, nada muda)", resumo(trocaAreaMesmoNivel));
+  const trocaSemFator = await tentar(() => pessoas("POST", { token: geralSemFator(ID.geral, ["pessoas"]), corpo: ficha(ID.emailArea, { email: "novo.area@exemplo.org" }) }));
+  ok(trocaSemFator.status === 428 && (await emailDe(ID.emailArea)) === "pastor.area@exemplo.org", "a Secretaria Geral sem a confirmação recente: 428", resumo(trocaSemFator));
+  const trocaArea = await tentar(() => pessoas("POST", { token: geral(), corpo: ficha(ID.emailArea, { email: "novo.area@exemplo.org" }) }));
   const trilhaAviso = await escalar("SELECT TOP 1 DadosDepois FROM AuditLog WHERE Tabela = N'MembroReferencia' AND RegistroId = @id AND Acao = N'Aviso da troca de e-mail não enviado' ORDER BY AuditId DESC", { id: ID.emailArea });
   ok(trocaArea.status === 200 && trocaArea.body && trocaArea.body.sucesso === true && (await emailDe(ID.emailArea)) === "novo.area@exemplo.org",
-    "com a confirmação recente, a secretaria da área troca", resumo(trocaArea));
+    "com a confirmação recente, a Secretaria Geral (o nível de cima) troca", resumo(trocaArea));
   ok(/aviso da troca de e-mail não saiu/.test(trocaArea.body && trocaArea.body.mensagem) && /\*\*\*@exemplo\.org/.test(trilhaAviso || "") && !/pastor\.area@/.test(trilhaAviso || ""),
     "sem o serviço de e-mail (o roteiro), o aviso ao endereço antigo não sai: a resposta diz e a trilha registra, mascarado", `${trocaArea.body && trocaArea.body.mensagem} | ${trilhaAviso}`);
   const semCargo = await tentar(() => pessoas("POST", { token: localSemFator(), corpo: ficha(ID.emailSemCargo, { email: "comum.novo@exemplo.org" }) }));
@@ -699,9 +715,11 @@ async function principal() {
     "o texto \"false\" em suspender o acesso: 400, nenhuma medida a mais", resumo(textoFalse));
 
   // ------------------------------------------------------------------------------------------------------------------
-  console.log("== 11. a volta ao rol ativo e o PIN provisório de quem tem cargo: a regra do nível do cargo e a confirmação recente ==");
+  console.log("== 11. a volta ao rol ativo (o nível do cargo) e a senha provisória de quem tem cargo (o nível de cima), com a confirmação recente ==");
   // Quando a secretaria age pela pessoa que tem cargo, vale a regra do nível do cargo e a confirmação reforçada (25 e 26/11/2026). INATIVO não encerra o cargo
-  // (o login só exige ATIVO): devolver a ATIVO devolve o acesso do cargo; o PIN provisório abre a sessão de titular da pessoa.
+  // (o login só exige ATIVO): devolver a ATIVO devolve o acesso do cargo. A senha provisória (o login novo, #120, no lugar do PIN provisório) entrega a conta
+  // inteira: é da secretaria do NÍVEL DE CIMA (do cargo da congregação, a da área; do cargo da área, a Secretaria Geral; do cargo da Geral, OUTRA pessoa da
+  // Secretaria Geral), nunca da do mesmo nível (shared/nivelDoCargo.js).
   LID.voltaArea = await lideranca(ID.voltaArea, pArea, "AREA", area);
   LID.voltaLocal = await lideranca(ID.voltaLocal, pTes, "CONGREGACAO", sede);
   LID.pinGeral = await lideranca(ID.pinGeral, pGeralFin, "GLOBAL", null);
@@ -727,25 +745,38 @@ async function principal() {
   const voltaSemCargo = await tentar(() => pessoas("POST", { token: localSemFator(), corpo: ficha(ID.voltaSemCargo, { status: "ATIVO" }) }));
   ok(voltaSemCargo.body && voltaSemCargo.body.sucesso === true && (await statusDe(ID.voltaSemCargo)) === "ATIVO", "sem cargo: a secretaria local devolve como sempre", resumo(voltaSemCargo));
 
-  const pinProvisorio = (token, membroId) => tentar(() => chamarRota("GestaoPinMembro/index.js", { metodo: "POST", token, corpo: { membroId } }));
-  const resumoPin = (r) => resumo(r).replace(/"pin":"\d+"/g, '"pin":"####"');   // o PIN (de mentira) não vai para o log
-  const pinsDe = (m) => escalar("SELECT COUNT(*) FROM MembroPins WHERE MembroId = @m", { m });
+  const provisoria = (token, membroId) => tentar(() => chamarRota("GestaoPinMembro/index.js", { metodo: "POST", token, corpo: { membroId } }));
+  const resumoProv = (r) => resumo(r).replace(/"senhaProvisoria":"[^"]*"/g, '"senhaProvisoria":"########"');   // a senha (de mentira) não vai para o log
+  const provisoriasDe = (m) => escalar("SELECT COUNT(*) FROM SenhasPessoa WHERE MembroId = @m AND Provisoria = 1", { m });
+  const recusada = (r, alvo) => r.status === 403 && /nível de cima/.test(r.body && r.body.mensagem) && !(r.body && r.body.senhaProvisoria);
+  const FORMA = /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/;   // 8 letras e números, sem os parecidos, mostrados como "K7P3-XM9Q" (shared/senhaPessoa.js)
   for (const [rotulo, alvo] of [["de área", ID.voltaArea], ["geral", ID.pinGeral]]) {
-    const r = await pinProvisorio(local(), alvo);
-    ok(r.status === 403 && /PIN/.test(r.body && r.body.mensagem) && !(r.body && r.body.pin) && (await pinsDe(alvo)) === 0,
-      `cargo ${rotulo}: a secretaria local não gera o PIN provisório (403, nada gravado)`, resumoPin(r));
+    const r = await provisoria(local(), alvo);
+    ok(recusada(r) && (await provisoriasDe(alvo)) === 0, `cargo ${rotulo}: a secretaria local não gera a senha provisória (403, nada gravado)`, resumoProv(r));
   }
-  const pinAreaSemFator = await pinProvisorio(daAreaSemFator, ID.voltaArea);
-  ok(pinAreaSemFator.status === 428 && (await pinsDe(ID.voltaArea)) === 0, "a secretaria da área sem a confirmação recente: 428", resumoPin(pinAreaSemFator));
-  const pinArea = await pinProvisorio(daArea(), ID.voltaArea);
-  ok(pinArea.status === 200 && /^\d{4}$/.test((pinArea.body && pinArea.body.pin) || "") && (await pinsDe(ID.voltaArea)) === 1,
-    "com a confirmação recente, a secretaria da área gera", `${pinArea.status} ${pinArea.body && pinArea.body.sucesso}`);
-  const pinLocalSemFator = await pinProvisorio(localSemFator(), ID.voltaLocal);
-  ok(pinLocalSemFator.status === 428 && (await pinsDe(ID.voltaLocal)) === 0, "cargo local: a secretaria local sem a confirmação recente recebe 428", resumoPin(pinLocalSemFator));
-  const pinLocal = await pinProvisorio(local(), ID.voltaLocal);
-  ok(pinLocal.status === 200 && (await pinsDe(ID.voltaLocal)) === 1, "e com ela gera", `${pinLocal.status} ${pinLocal.body && pinLocal.body.sucesso}`);
-  const pinSemCargo = await pinProvisorio(localSemFator(), ID.voltaSemCargo);
-  ok(pinSemCargo.status === 200 && (await pinsDe(ID.voltaSemCargo)) === 1, "sem cargo: a secretaria local gera como sempre", `${pinSemCargo.status} ${pinSemCargo.body && pinSemCargo.body.sucesso}`);
+  for (const [rotulo, alvo] of [["de área", ID.voltaArea], ["geral", ID.pinGeral]]) {
+    const r = await provisoria(daArea(), alvo);
+    ok(recusada(r) && (await provisoriasDe(alvo)) === 0, `cargo ${rotulo}: a secretaria da área também não (o cargo de área é o mesmo nível; o geral, de cima)`, resumoProv(r));
+  }
+  const provAreaSemFator = await provisoria(geralSemFator(ID.geral, ["pessoas"]), ID.voltaArea);
+  ok(provAreaSemFator.status === 428 && (await provisoriasDe(ID.voltaArea)) === 0, "cargo de área: a Secretaria Geral sem a confirmação recente recebe 428", resumoProv(provAreaSemFator));
+  const provArea = await provisoria(geral(), ID.voltaArea);
+  ok(provArea.status === 200 && FORMA.test((provArea.body && provArea.body.senhaProvisoria) || "") && (await provisoriasDe(ID.voltaArea)) === 1,
+    "e com ela a Secretaria Geral (o nível de cima) gera a senha provisória", `${provArea.status} ${provArea.body && provArea.body.sucesso}`);
+  const provGeral = await provisoria(geral(), ID.pinGeral);
+  ok(provGeral.status === 200 && FORMA.test((provGeral.body && provGeral.body.senhaProvisoria) || "") && (await provisoriasDe(ID.pinGeral)) === 1,
+    "cargo geral: outra pessoa da Secretaria Geral gera", `${provGeral.status} ${provGeral.body && provGeral.body.sucesso}`);
+  const propria = await provisoria(geral(), ID.geral);
+  ok(propria.status === 403 && /outra pessoa da secretaria/.test(propria.body && propria.body.mensagem) && (await provisoriasDe(ID.geral)) === 0,
+    "ninguém gera a provisória de si mesmo (403, nada gravado)", resumoProv(propria));
+  const provLocalMesmoNivel = await provisoria(local(), ID.voltaLocal);
+  ok(recusada(provLocalMesmoNivel) && (await provisoriasDe(ID.voltaLocal)) === 0, "cargo local: a secretaria local (o mesmo nível) não gera (403, nada gravado)", resumoProv(provLocalMesmoNivel));
+  const provLocalSemFator = await provisoria(daAreaSemFator, ID.voltaLocal);
+  ok(provLocalSemFator.status === 428 && (await provisoriasDe(ID.voltaLocal)) === 0, "cargo local: a secretaria da área sem a confirmação recente recebe 428", resumoProv(provLocalSemFator));
+  const provLocal = await provisoria(daArea(), ID.voltaLocal);
+  ok(provLocal.status === 200 && (await provisoriasDe(ID.voltaLocal)) === 1, "e com ela a secretaria da área (o nível de cima) gera", `${provLocal.status} ${provLocal.body && provLocal.body.sucesso}`);
+  const provSemCargo = await provisoria(localSemFator(), ID.voltaSemCargo);
+  ok(provSemCargo.status === 200 && (await provisoriasDe(ID.voltaSemCargo)) === 1, "sem cargo: a secretaria local gera como sempre, sem a confirmação recente", `${provSemCargo.status} ${provSemCargo.body && provSemCargo.body.sucesso}`);
 }
 
 principal().then(() => fim("e2e-152 (acesso, parte 3)")).catch((e) => { console.error(e); ok(false, "o roteiro quebrou: " + (e && e.message)); fim("e2e-152 (acesso, parte 3)"); });

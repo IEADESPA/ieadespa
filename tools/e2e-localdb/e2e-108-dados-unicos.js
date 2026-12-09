@@ -15,7 +15,11 @@
 //  10. a própria pessoa (Meus Dados e a sugestão): só "já está em outro cadastro", sem dizer de quem;
 //  11. a decisão da sugestão: o nome que foi para outra ficha nesse meio-tempo não é aplicado;
 //  12. a fila de cadastros: o repetido vai para CORREÇÃO junto da ficha, sem ficha nova (e o caso à Geral quando é de outra congregação);
-//  13. o importador antigo: o nome de outra ficha fica de fora.
+//  13. o importador antigo: o nome de outra ficha fica de fora;
+//  14. as corridas do nome (seis pedidos ao mesmo tempo, cada um num processo): a ficha campo a campo, o cadastro novo (matrícula gerada e digitada), a
+//      decisão da sugestão e a fila de cadastros. As da reconferência de 09/12 (N-3) falham sem o UPDLOCK, HOLDLOCK de dadosUnicosDb.procurar.
+// Reconferência de 09/12/2026: o celular grava só os números com o DDD em todos os caminhos (N-1, seções 8 e 9) e o acento do próprio nome, na ficha que já
+// tinha homônimo, não é repetição (N-2, seções 9 e 11).
 process.env.AUTH_SECRET = "segredo-do-e2e-108-dados-unicos-" + "x".repeat(24);
 const fs = require("fs");
 const { spawn } = require("child_process");
@@ -134,6 +138,12 @@ const tok = {
   davi: () => L.PIN(ID(104))
 };
 const corpoDe = (r) => JSON.stringify((r && r.body) || {});
+// a sugestão do próprio membro (ele entra com o PIN dele) e a decisão da Geral (aplicar)
+const sugerirComo = (n, campos) => chamarRota("SolicitarEdicaoPessoa/index.js", { metodo: "POST", token: L.PIN(ID(n)), binding: { matricula: String(ID(n)) }, corpo: { campos } });
+const pedidoDoNome = (n) => L.um(`SELECT TOP 1 c.SolicitacaoId, c.CampoId FROM SolicitacoesEdicaoCampos c JOIN SolicitacoesEdicaoPessoa s ON s.SolicitacaoId = c.SolicitacaoId
+  WHERE s.MembroId = ${ID(n)} AND c.NomeCampo = N'nome' ORDER BY c.CampoId DESC`);
+const decisaoDe = (p) => ({ binding: { solicitacaoId: String(p.SolicitacaoId), acao: "decidir" }, corpo: { decisoes: [{ campoId: p.CampoId, decisao: "APROVADO" }] } });
+const aprovar = (p) => chamarRota("GestaoFilaAprovacoes/index.js", { metodo: "POST", token: tok.geral(), ...decisaoDe(p) });
 const casos = (tipo, membroId) => escalar(`SELECT COUNT(*) FROM CasosCadastroGeral WHERE Tipo = @t AND MembroIdExistente = @m AND Situacao = N'ABERTO'`, { t: tipo, m: membroId });
 
 async function parteRotas() {
@@ -267,6 +277,28 @@ async function parteRotas() {
   r = await pessoas("va", { membroId: ID(103), nome: "Ana Unica Teste E2E108", congregacaoId: VA, status: "ATIVO" });
   ok(r.body.sucesso === false && r.body.campoRepetido === "nome" && (await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${ID(103)}`)) === "Carla Livre Teste E2E108",
     "editar pondo o nome de outra ficha: recusa e a ficha fica como estava", corpoDe(r));
+  // reconferência de 09/12/2026 (N-1): o celular com uma palavra ou com um espaço especial gravava como veio e ganhava no banco a chave "#matrícula", que nunca
+  // colide; depois, o mesmo número limpo entrava em outra ficha. Agora todos os caminhos gravam só os números com o DDD (shared/dadosUnicos.js, lerCelular).
+  const novaCom = (nome, telefone) => pessoas("va", { nome, telefone, congregacaoId: VA, gerarMatricula: true, status: "ATIVO" });
+  const telDe = (nome) => escalar("SELECT Telefone FROM MembroReferencia WHERE Nome = @n", { n: nome });
+  r = await novaCom("Zeca Zap Teste E2E108", "91 98108-0557 zap");
+  ok(r.body.sucesso === true && (await telDe("Zeca Zap Teste E2E108")) === "91981080557", "o celular com uma palavra: grava só os números com o DDD", corpoDe(r));
+  r = await novaCom("Lia Limpo Teste E2E108", "(91) 98108-0557");
+  ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && Number(await contar("Lia Limpo Teste E2E108")) === 0,
+    "depois, o mesmo número limpo em outra ficha: recusa, sem gravar", corpoDe(r));
+  r = await novaCom("Nina Espaco Teste E2E108", "91\u00a098108-0558");
+  ok(r.body.sucesso === true && (await telDe("Nina Espaco Teste E2E108")) === "91981080558", "o celular com um espaço especial (NBSP): grava só os números", corpoDe(r));
+  r = await novaCom("Otto Mais55 Teste E2E108", "+55 91 98108-0558");
+  ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && Number(await contar("Otto Mais55 Teste E2E108")) === 0, "depois, o mesmo número com +55: recusa", corpoDe(r));
+  r = await novaCom("Rui Ramal Teste E2E108", "91 98108-0559 r22");
+  ok(r.body.sucesso === false && /Celular inválido/.test(r.body.mensagem || "") && Number(await contar("Rui Ramal Teste E2E108")) === 0,
+    "o que não dá um celular com o DDD (o ramal junto): recusa, sem gravar", corpoDe(r));
+  const chavesIguais = await escalar(`SELECT COUNT(*) FROM MembroReferencia WHERE Nome IN (N'Zeca Zap Teste E2E108', N'Nina Espaco Teste E2E108') AND TelefoneChave = Telefone`);
+  ok(Number(chavesIguais) === 2, "o que se grava é a própria chave do banco (TelefoneChave = Telefone)", chavesIguais);
+  await q(`UPDATE MembroReferencia SET Telefone = N'ramal 22' WHERE MembroId = ${ID(106)}`);   // um celular de antes da régua
+  r = await pessoas("va", { membroId: ID(106), nome: "Elias Antigo Teste E2E108", congregacaoId: VA, status: "ATIVO", telefone: "ramal 22", estadoCivil: "CASADO" });
+  ok(r.body.sucesso === true && (await escalar(`SELECT CONCAT(Telefone, '/', EstadoCivil) FROM MembroReferencia WHERE MembroId = ${ID(106)}`)) === "ramal 22/CASADO",
+    "a tela antiga reenvia o celular de antes da régua com o mesmo texto: não impede de salvar o resto", corpoDe(r));
 
   // 9. a ficha campo a campo (EdicaoFicha)
   console.log("== 9. a ficha campo a campo ==");
@@ -287,6 +319,22 @@ async function parteRotas() {
   ok(r.body.sucesso === true && r.body.campoRepetido === undefined, "o próprio celular escrito de outro jeito: não é repetição", corpoDe(r));
   r = await campo("va", ID(103), { campo: "telefone", valor: "91981080103" });
   ok(r.body.sucesso === true && (await escalar(`SELECT Telefone FROM MembroReferencia WHERE MembroId = ${ID(103)}`)) === "91981080103", "um celular livre: grava", corpoDe(r));
+  r = await campo("va", ID(106), { campo: "telefone", valor: "91 98108-0560 zap" });   // N-1: a mesma régua do cadastro completo
+  ok(r.body.sucesso === true && (await escalar(`SELECT Telefone FROM MembroReferencia WHERE MembroId = ${ID(106)}`)) === "91981080560",
+    "a ficha campo a campo: o celular com uma palavra grava só os números com o DDD", corpoDe(r));
+  r = await campo("va", ID(103), { campo: "telefone", valor: "+55 91 98108-0560" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && r.body.matricula === ID(106), "depois, o mesmo número com +55 em outra ficha: recusa, com a ficha", corpoDe(r));
+  // reconferência de 09/12/2026 (N-2): a ficha que já tinha homônimo (de antes da 190) acerta só o acento do próprio nome. A chave do nome não muda: não é
+  // repetição, e a frase "acabou de ser gravado em outra ficha" não pode aparecer (o cadastro completo já deixava).
+  await ficha(120, { nome: "Jose Homonimo Teste E2E108", congregacaoId: VA });
+  await ficha(121, { nome: "Jose Homonimo Teste E2E108", congregacaoId: VA });
+  r = await campo("geral", ID(120), { campo: "nome", valor: "José Homônimo Teste E2E108" });
+  ok(r.body.sucesso === true && (await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${ID(120)}`)) === "José Homônimo Teste E2E108",
+    "a ficha campo a campo: a ficha com homônimo antigo acerta só o acento do próprio nome", corpoDe(r));
+  r = await campo("geral", ID(120), { campo: "nome", valor: "Jose Homonimo Outro Teste E2E108" });
+  ok(r.body.sucesso === true, "e troca para um nome livre", corpoDe(r));
+  r = await campo("geral", ID(120), { campo: "nome", valor: "JOSÉ HOMÔNIMO TESTE E2E108" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "nome" && r.body.matricula === ID(121), "mas voltar para o nome da outra ficha continua recusado, com a ficha", corpoDe(r));
 
   // 10. a própria pessoa: Meus Dados e a sugestão (só "já está em outro cadastro", sem caso)
   console.log("== 10. a própria pessoa: Meus Dados e a sugestão ==");
@@ -330,6 +378,16 @@ async function parteRotas() {
     corpo: { decisoes: [{ campoId: pedido.CampoId, decisao: "APROVADO" }] } });
   ok(r.body.sucesso === false && /Recuse a sugestão/.test(r.body.mensagem || "") && (await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${ID(104)}`)) === "Davi Membro Teste E2E108",
     "aplicar o nome que já está em outra ficha: não aplica e pede para recusar com o motivo", corpoDe(r));
+  // reconferência de 09/12/2026 (N-2): a sugestão que só acerta o acento do próprio nome (a ficha tem homônimo de antes da 190) é aplicada: a chave do nome
+  // não muda, não é repetição
+  await ficha(122, { nome: "Joao Homonimo Teste E2E108", congregacaoId: VA });
+  await ficha(123, { nome: "Joao Homonimo Teste E2E108", congregacaoId: VA });
+  r = await sugerirComo(122, { nome: "João Homônimo Teste E2E108" });
+  const pedidoAcento = await pedidoDoNome(122);
+  ok(!!pedidoAcento, "o membro com homônimo antigo sugere só o acento do próprio nome: o pedido vai para a caixa", corpoDe(r));
+  r = pedidoAcento ? await aprovar(pedidoAcento) : r;
+  ok(r.body.sucesso === true && (await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${ID(122)}`)) === "João Homônimo Teste E2E108",
+    "a decisão da sugestão: o acento do próprio nome é aplicado (a ficha com homônimo antigo)", corpoDe(r));
 
   // 12. a fila de cadastros (o pré-cadastro): o repetido vai para CORREÇÃO, sem ficha nova
   console.log("== 12. a fila de cadastros ==");
@@ -369,6 +427,35 @@ async function parteRotas() {
   rr = await disparar([1, 2, 3, 4, 5, 6].map(() => ({ quem: "geral", rota: "GestaoPessoas/index.js", corpo: { nome: NOME_NOVO, congregacaoId: VA, gerarMatricula: true, status: "ATIVO" } })));
   ok(rr.filter((x) => x.sucesso === true).length === 1 && Number(await comNome(NOME_NOVO)) === 1 && rr.every((x) => x.ok && x.status === 200),
     "o cadastro novo: seis pedidos com o mesmo nome ao mesmo tempo, só uma ficha nasce", rr);
+
+  // Reconferência de 09/12/2026 (N-3): as três corridas abaixo NÃO passam sem a trava da faixa do nome (o UPDLOCK, HOLDLOCK de dadosUnicosDb.procurar). A de
+  // cima, com a matrícula gerada, passava mesmo sem ela: os seis disputam a MESMA matrícula, e a chave primária já os põe em fila. Aqui cada pedido tem a sua
+  // ficha (a matrícula digitada da tela antiga; a ficha de quem sugeriu) ou o seu pré-cadastro (CPF, e-mail e nascimento próprios): só a trava do nome segura.
+  const NOME_DIGITADA = "Nome Da Corrida Digitada Teste E2E108";
+  rr = await disparar([1, 2, 3, 4, 5, 6].map((i) => ({ quem: "geral", rota: "GestaoPessoas/index.js",
+    corpo: { membroId: ID(600 + i), nome: NOME_DIGITADA, congregacaoId: VA, status: "ATIVO" } })));
+  ok(rr.filter((x) => x.sucesso === true).length === 1 && Number(await comNome(NOME_DIGITADA)) === 1 && rr.every((x) => x.ok && x.status === 200),
+    "o cadastro novo com a matrícula digitada (cada pedido com a sua): seis com o mesmo nome ao mesmo tempo, só uma ficha nasce", rr);
+
+  const NOME_SUGESTAO = "Nome Da Corrida Sugestao Teste E2E108";
+  const pedidosDaCorrida = [];
+  for (let i = 1; i <= 6; i++) {
+    await ficha(510 + i, { nome: `Membro ${i} Da Sugestao Teste E2E108`, congregacaoId: VA });
+    await sugerirComo(510 + i, { nome: NOME_SUGESTAO });
+    pedidosDaCorrida.push(await pedidoDoNome(510 + i));
+  }
+  ok(pedidosDaCorrida.every(Boolean), "seis membros sugerem o mesmo nome novo: seis pedidos na caixa da secretaria", pedidosDaCorrida);
+  rr = await disparar(pedidosDaCorrida.filter(Boolean).map((p) => ({ quem: "geral", rota: "GestaoFilaAprovacoes/index.js", ...decisaoDe(p) })));
+  ok(rr.filter((x) => x.sucesso === true).length === 1 && Number(await comNome(NOME_SUGESTAO)) === 1 && rr.every((x) => x.ok && x.status === 200),
+    "a decisão da sugestão: seis aprovações com o mesmo nome ao mesmo tempo, só uma aplica", rr);
+
+  const NOME_FILA = "Nome Da Corrida Fila Teste E2E108";
+  rr = await disparar([1, 2, 3, 4, 5, 6].map((i) => ({ quem: "va", rota: "PreCadastros/index.js", corpo: { nome: NOME_FILA, cpf: cpfDe(108000600 + i),
+    email: `corrida.fila${i}@example.org`, dataNascimento: `1980-01-0${i}`, sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: VA, consentimentoDaPessoa: true } })));
+  const aceitos = Number(await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Nome = @n AND Situacao = N'ACEITO'", { n: NOME_FILA }));
+  const corrigir = Number(await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Nome = @n AND Situacao = N'CORRECAO' AND Pendencias LIKE N'%NOME_REPETIDO%'", { n: NOME_FILA }));
+  ok(aceitos === 1 && corrigir === 5 && Number(await comNome(NOME_FILA)) === 1 && rr.every((x) => x.ok && x.status === 200),
+    "a fila de cadastros: seis lançamentos com o mesmo nome ao mesmo tempo, só uma ficha nasce (os outros cinco vão para CORREÇÃO)", { aceitos, corrigir, rr });
 }
 
 // um processo = uma conexão própria: espera o instante T0 e faz UMA chamada à rota real (as corridas da seção 14; o mesmo jeito do e2e-91)

@@ -48,6 +48,36 @@ describe("as chaves normalizadas (a mesma régua das colunas calculadas da migra
   });
 });
 
+// Reconferência de 09/12/2026 (N-1): o celular com uma palavra ou com espaço especial gravava como veio e ganhava no banco a chave "#matrícula", que nunca
+// colide. Agora todos os caminhos gravam só os números (o número com o DDD, sem o +55 e sem o 0), e a chave do banco é sempre a da API.
+describe("o celular que se grava: uma régua só em todos os caminhos (lerCelular)", () => {
+  test("grava só os números com o DDD: a palavra, o espaço especial, o +55 e o 0 da frente saem", () => {
+    for (const v of ["(91) 98888-7777", "91 98888-7777 zap", "91\u00a098888-7777", "91\t98888 7777", "mãe: 91 98888.7777", "+55 (91) 98888-7777",
+      "0055 91 98888-7777", "091 98888-7777", 91988887777]) {
+      expect([v, du.lerCelular(v)]).toEqual([v, { ok: true, valor: "91988887777" }]);
+    }
+    expect(du.lerCelular("(91) 3222-1111")).toEqual({ ok: true, valor: "9132221111" });     // o fixo
+    expect(du.lerCelular("(55) 99999-8888")).toEqual({ ok: true, valor: "55999998888" });  // o DDD 55 (RS) fica
+  });
+  test("vazio (ou só espaço) é ficar sem o celular", () => {
+    for (const v of [null, undefined, "", "   ", "\u00a0"]) expect([v, du.lerCelular(v)]).toEqual([v, { ok: true, valor: null }]);
+  });
+  test("o que não dá um número com o DDD (10 ou 11 números) é recusado, sempre com a mesma frase", () => {
+    for (const v of ["não tem", "98888-7777", "3222-1111", "123", "91 98888-7777 / 91 3222-1111", "(91) 98888-7777 ramal 22", {}, [], true]) {
+      const r = du.lerCelular(v);
+      expect([v, r.ok]).toEqual([v, false]);
+      expect(r.mensagem).toBe("Celular inválido: informe o número com o DDD (10 ou 11 números).");
+    }
+  });
+  test("o que se grava é a própria chave (a coluna TelefoneChave do banco dá o mesmo valor)", () => {
+    for (const v of ["91 98888-7777 zap", "91\u00a098888-7777", "+55 (91) 98888-7777", "091 3222-1111"]) {
+      const { valor } = du.lerCelular(v);
+      expect(/^\d{10,11}$/.test(valor)).toBe(true);
+      expect(du.chaveTelefone(valor)).toBe(valor);
+    }
+  });
+});
+
 describe("o campo de cada índice único", () => {
   const erro = (indice, numero = 2601) => Object.assign(new Error(`Cannot insert duplicate key row in object 'dbo.MembroReferencia' with unique index '${indice}'. The duplicate key value is (x).`), { number: numero });
   test("o índice do e-mail, do celular e do CPF", () => {

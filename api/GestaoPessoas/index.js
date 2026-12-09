@@ -599,7 +599,18 @@ module.exports = async function (context, req) {
     // #124 (decisão do Presidente de 04/12/2026, "tudo trava") — o nome completo, o e-mail e o celular de OUTRA ficha não deixam concluir, com a régua do CPF
     // acima (no escopo de quem cadastra, a ficha; fora dele, só "já está em outra ficha" e o caso à Secretaria Geral). Só o que muda: a ficha antiga que já
     // repetia continua editável no resto. Sem o campo no pedido, o e-mail e o celular são apagados (como sempre): apagar nunca repete.
-    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: email || null, telefone: telefone || null });
+    // O celular: a régua de todos os caminhos (shared/dadosUnicos.js, lerCelular; reconferência de 09/12/2026): grava só os números com o DDD, sem o +55 e sem
+    // o 0 (antes gravava como veio, e "91 98888-7777 zap" escapava do índice único do banco). O que veio com o MESMO texto que já está na ficha fica como está:
+    // a tela antiga reenvia o celular velho a cada gravação, e o de antes da régua não impede de salvar o resto.
+    const telefoneAnterior = existia ? existente.recordset[0].TelefoneAnterior : null;
+    const celular = existia && telefoneAnterior != null && typeof telefone === "string" && telefone === telefoneAnterior
+      ? { ok: true, valor: telefoneAnterior } : dadosUnicos.lerCelular(telefone || null);
+    if (!celular.ok) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: celular.mensagem } };
+      return;
+    }
+    const telefoneGravar = celular.valor;
+    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: email || null, telefone: telefoneGravar });
     const repete = await dadosUnicosDb.conferir(pool, usuario, unicosQueMudam, { excluirMembroId: existia ? Number(membroId) : null,
       congregacaoId: auth.idDeRota(congregacaoId) || null, nomeInformado: nome, nascimento: dataNascimento || null });
     if (repete.bloqueia) {
@@ -657,7 +668,7 @@ module.exports = async function (context, req) {
     const motivoOculto = existia && SAIDAS_DISCIPLINARES.has(motivoAnterior) && !veDisciplinaDaPessoa;
     const statusAnterior = existia ? existente.recordset[0].Status : null;
     const emailAnterior = existia ? existente.recordset[0].EmailAnterior : null;
-    const telefoneAnterior = existia ? existente.recordset[0].TelefoneAnterior : null;
+    // (o telefoneAnterior já vem de cima, da régua do celular da #124)
     // Sem a situação no pedido, ATIVO (como sempre). A situação já gravada fica, mesmo que a Secretaria a tenha desativado no catálogo. Outra situação: só a ativa
     // do catálogo, e a gravação usa a sigla que o catálogo devolve (o banco compara sem caixa e sem o espaço do fim; as conferências abaixo comparam a sigla).
     let statusFinal = "ATIVO";
@@ -776,7 +787,7 @@ module.exports = async function (context, req) {
       .input("situacaoMembro", sql.NVarChar(30), situacaoFinal)
       .input("departamentoId", sql.Int, departamentoId || null)
       .input("cargoMinisterial", sql.NVarChar(30), cargoMinisterial || null)
-      .input("telefone", sql.NVarChar(20), telefone || null)
+      .input("telefone", sql.NVarChar(20), telefoneGravar)
       .input("email", sql.NVarChar(150), email || null)
       .input("extensaoId", sql.Int, extensaoId || null)
       .input("dataBatismo", sql.Date, dataBatismo || null)

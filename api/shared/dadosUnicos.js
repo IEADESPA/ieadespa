@@ -45,6 +45,19 @@ function chaveTelefone(v) {
   return d.slice(corte);
 }
 
+// O celular que se GRAVA, a mesma régua em todos os caminhos (o cadastro completo, o rápido e a fila, a ficha campo a campo, Meus Dados, a sugestão e a
+// importação). Reconferência de 09/12/2026: o cadastro completo gravava o celular como veio, e um "91 98888-7777 zap" (ou com um espaço especial) ganhava no
+// banco a chave "#matrícula", que nunca colide: o mesmo número, limpo, entrava em outra ficha. Agora só os números do número nacional são gravados (a própria
+// chaveTelefone), e a coluna TelefoneChave do banco dá sempre o mesmo valor que a API. Com o DDD: 10 (fixo) ou 11 (celular) números; o resto é recusado.
+//   "91 98888-7777 zap", "+55 (91) 98888-7777", "091 98888-7777" -> { ok: true, valor: "91988887777" }; vazio -> { ok: true, valor: null }
+const MSG_CELULAR_INVALIDO = "Celular inválido: informe o número com o DDD (10 ou 11 números).";
+function lerCelular(v) {
+  if (v === null || v === undefined || (typeof v === "string" && !v.trim())) return { ok: true, valor: null };
+  if (typeof v !== "string" && typeof v !== "number") return { ok: false, mensagem: MSG_CELULAR_INVALIDO };
+  const n = chaveTelefone(v);
+  return n && (n.length === 10 || n.length === 11) ? { ok: true, valor: n } : { ok: false, mensagem: MSG_CELULAR_INVALIDO };
+}
+
 // "  José   da  Conceição " -> "jose da conceicao" (a régua da comparação; nunca é gravada)
 function chaveNome(v) {
   const s = texto(v).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -95,5 +108,5 @@ function mensagemParaOMembro(campo) {
   return `${CAMPOS[campo].este} já está em outro cadastro e não pode repetir. Use outro, ou procure a secretaria da sua congregação (pode ser uma ficha sua em dobro).`;
 }
 
-module.exports = { CAMPOS, chaveEmail, chaveTelefone, soDigitos, chaveNome, nomeParaBanco, mesmoValor, campoRepetidoDoErro, tipoDoCaso, mensagemNoEscopo, mensagemForaDoEscopo,
+module.exports = { CAMPOS, chaveEmail, chaveTelefone, lerCelular, MSG_CELULAR_INVALIDO, soDigitos, chaveNome, nomeParaBanco, mesmoValor, campoRepetidoDoErro, tipoDoCaso, mensagemNoEscopo, mensagemForaDoEscopo,
   mensagemParaOMembro };

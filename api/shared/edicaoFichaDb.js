@@ -129,8 +129,10 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
         await gravar.query(`UPDATE MembroReferencia SET Endereco = @endereco, ${territorioDb.SET_ENDERECO} WHERE MembroId = @id`);
       } else {
         if (mesmo(atual, novo)) return { sucesso: true, status: 200, mensagem: "Nada mudou.", valor: valorParaTela(chave, atual) };
-        // o nome não tem índice único: conferido de novo aqui, com a faixa travada até o fim (outro pedido com o mesmo nome no mesmo instante espera e recusa)
-        if (chave === "nome" && (await dadosUnicosDb.nomeEmOutraFicha(rq, novo, Number(membroId))) != null) {
+        // o nome não tem índice único: conferido de novo aqui, com a faixa travada até o fim (outro pedido com o mesmo nome no mesmo instante espera e recusa).
+        // Só quando a chave do nome muda (reconferência de 09/12/2026, N-2): acertar o acento ou a caixa do próprio nome não é repetição, mesmo na ficha que
+        // já tinha homônimo de antes da 190 (a conferência de fora, acima, pula o mesmo caso).
+        if (chave === "nome" && !dadosUnicos.mesmoValor("nome", novo, atual) && (await dadosUnicosDb.nomeEmOutraFicha(rq, novo, Number(membroId))) != null) {
           return { sucesso: false, status: 200, mensagem: `${dadosUnicos.CAMPOS.nome.este} acabou de ser gravado em outra ficha. Abra a ficha de novo.`, campoRepetido: "nome" };
         }
         if (chave === "departamentoId" && novo != null) {
@@ -491,13 +493,15 @@ async function decidirCampo(pool, { visao, solicitacaoId, campoId, decisao, moti
         if (!d.recordset.length) return { sucesso: false, status: 200, mensagem: "Departamento inválido: recuse com o motivo." };
       }
       // #124 — o nome completo, o e-mail, o celular ou o CPF que, nesse meio-tempo, já estão em outra ficha: não aplica. A conferência vai pelo pool (fora desta
-      // transação, que se desfaz na recusa): o caso aberto para a Geral, quando a outra ficha está fora do alcance, fica.
-      if (UNICOS.includes(chave) && v.valor) {
+      // transação, que se desfaz na recusa): o caso aberto para a Geral, quando a outra ficha está fora do alcance, fica. Só quando a chave muda (reconferência
+      // de 09/12/2026, N-2): acertar o acento ou a caixa do próprio nome não é repetição, mesmo na ficha que já tinha homônimo de antes da 190.
+      const mudaAChave = UNICOS.includes(chave) && !!v.valor && !dadosUnicos.mesmoValor(chave, v.valor, ficha.valores[chave]);
+      if (mudaAChave) {
         const rep = await dadosUnicosDb.conferir(pool, visao, { [chave]: v.valor }, { excluirMembroId: Number(campo.MembroId), nomeInformado: ficha.valores.nome });
         if (rep.bloqueia) return { status: 200, ...dadosUnicosDb.respostaRepetido(rep.repetidos[0]), mensagem: `${rep.mensagem} Recuse a sugestão com o motivo.` };
       }
       // o nome (sem índice único) de novo, aqui dentro, com a faixa travada até o fim: outro pedido com o mesmo nome no mesmo instante espera e recusa
-      if (chave === "nome" && v.valor && (await dadosUnicosDb.nomeEmOutraFicha(rq, v.valor, Number(campo.MembroId))) != null) {
+      if (chave === "nome" && mudaAChave && (await dadosUnicosDb.nomeEmOutraFicha(rq, v.valor, Number(campo.MembroId))) != null) {
         return { sucesso: false, status: 200, mensagem: `${dadosUnicos.CAMPOS.nome.este} já está em outra ficha. Recuse a sugestão com o motivo.`, campoRepetido: "nome" };
       }
       await rq().input("id", sql.Int, campo.MembroId).input("v", tipoSql(c), v.valor).query(`UPDATE MembroReferencia SET ${c.coluna} = @v WHERE MembroId = @id`);
@@ -518,15 +522,20 @@ async function decidirCampo(pool, { visao, solicitacaoId, campoId, decisao, moti
 
 // Fecha o pedido quando nenhum campo dele está mais pendente (dentro da transação de quem decidiu o último). O CPF de um pedido decidido não fica inteiro guardado
 // no pedido (minimização: depois da decisão ele só serve de registro, e a ficha é o lugar do número).
+// As duas consultas vão pelo índice da solicitação (IX_SolicitacoesEdicaoCampos_Solicitacao, migração 178): cada decisão só toca as linhas do próprio
+// pedido. Sem a dica, a tabela pequena era varrida pela chave primária e o pedido esbarrava na linha do campo que OUTRA decisão segura (UPDLOCK) desde o
+// começo — duas decisões ao mesmo tempo davam impasse (achado na corrida da sugestão do e2e-108, reconferência de 09/12/2026). O SQL Server não aceita
+// FORCESEEK no alvo de um UPDATE nem a dica de índice fora do FROM: no UPDATE, INDEX no FROM com apelido; na leitura do NOT EXISTS, FORCESEEK.
 async function fecharSeDecidida(rq, solicitacaoId) {
   await rq().input("s", sql.Int, solicitacaoId).query(`
-    UPDATE SolicitacoesEdicaoCampos
-    SET ValorAnterior = CASE WHEN ValorAnterior IS NULL OR LEN(ValorAnterior) <> 11 THEN ValorAnterior ELSE N'***.' + SUBSTRING(ValorAnterior, 4, 3) + N'.' + SUBSTRING(ValorAnterior, 7, 3) + N'-**' END,
-        ValorProposto = CASE WHEN LEN(ValorProposto) <> 11 THEN ValorProposto ELSE N'***.' + SUBSTRING(ValorProposto, 4, 3) + N'.' + SUBSTRING(ValorProposto, 7, 3) + N'-**' END
-    WHERE SolicitacaoId = @s AND NomeCampo = N'cpf' AND Status <> N'PENDENTE'`);
+    UPDATE c
+    SET ValorAnterior = CASE WHEN c.ValorAnterior IS NULL OR LEN(c.ValorAnterior) <> 11 THEN c.ValorAnterior ELSE N'***.' + SUBSTRING(c.ValorAnterior, 4, 3) + N'.' + SUBSTRING(c.ValorAnterior, 7, 3) + N'-**' END,
+        ValorProposto = CASE WHEN LEN(c.ValorProposto) <> 11 THEN c.ValorProposto ELSE N'***.' + SUBSTRING(c.ValorProposto, 4, 3) + N'.' + SUBSTRING(c.ValorProposto, 7, 3) + N'-**' END
+    FROM SolicitacoesEdicaoCampos c WITH (INDEX(IX_SolicitacoesEdicaoCampos_Solicitacao))
+    WHERE c.SolicitacaoId = @s AND c.NomeCampo = N'cpf' AND c.Status <> N'PENDENTE'`);
   await rq().input("s", sql.Int, solicitacaoId).query(`
     UPDATE SolicitacoesEdicaoPessoa SET Status = N'CONCLUIDA'
-    WHERE SolicitacaoId = @s AND Status = N'PENDENTE' AND NOT EXISTS (SELECT 1 FROM SolicitacoesEdicaoCampos WHERE SolicitacaoId = @s AND Status = N'PENDENTE')`);
+    WHERE SolicitacaoId = @s AND Status = N'PENDENTE' AND NOT EXISTS (SELECT 1 FROM SolicitacoesEdicaoCampos WITH (FORCESEEK) WHERE SolicitacaoId = @s AND Status = N'PENDENTE')`);
 }
 
 module.exports = { lerFicha, camposParaSecretaria, gravarCampoSecretaria, gravarDoMembro, regrasDoMembro, sugerir, minhasSugestoes, lerAlteracoes, mudancasDaLinha,

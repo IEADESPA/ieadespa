@@ -107,10 +107,11 @@ async function principal() {
 
   console.log("== a secretaria muda UM campo: a trilha certa ==");
   let r = await campo("vn", P1, { campo: "telefone", valor: "(91) 97777-2222", valorLido: "(91) 98888-1111" });
-  ok(r.body && r.body.sucesso === true && await col(P1, "Telefone") === "(91) 97777-2222", "a secretaria local muda o celular", JSON.stringify(r.body));
+  // (reconferência de 09/12/2026, N-1: o celular grava só os números com o DDD, a régua de todos os caminhos — shared/dadosUnicos.js, lerCelular)
+  ok(r.body && r.body.sucesso === true && await col(P1, "Telefone") === "91977772222", "a secretaria local muda o celular (grava só os números)", JSON.stringify(r.body));
   let t = await ultimaTrilha(P1);
   ok(t.Acao === "Mudou celular (campo a campo)" && t.UsuarioId === 9102, "a trilha: quem mudou e o quê", JSON.stringify(t));
-  ok(!/97777-2222|98888-1111/.test(t.DadosAntes + t.DadosDepois) && /2222/.test(t.DadosDepois) && /1111/.test(t.DadosAntes), "o telefone na trilha só com o fim (antes e depois)", t.DadosAntes + t.DadosDepois);
+  ok(!/97777-?2222|98888-?1111/.test(t.DadosAntes + t.DadosDepois) && /2222/.test(t.DadosDepois) && /1111/.test(t.DadosAntes), "o telefone na trilha só com o fim (antes e depois)", t.DadosAntes + t.DadosDepois);
   const cpfP1 = cpfDe(910000001);
   r = await campo("vn", P1, { campo: "cpf", valor: `${cpfP1.slice(0, 3)}.${cpfP1.slice(3, 6)}.${cpfP1.slice(6, 9)}-${cpfP1.slice(9)}`, valorLido: null });
   ok(r.body && r.body.sucesso === true && String(await col(P1, "Cpf")) === cpfP1, "a secretaria local preenche o CPF vazio", JSON.stringify(r.body));
@@ -146,7 +147,7 @@ async function principal() {
 
   console.log("== mudou enquanto a tela estava aberta; o CPF de outra ficha ==");
   r = await campo("vn", P1, { campo: "telefone", valor: "(91) 96666-3333", valorLido: "(91) 98888-1111" });
-  ok(r.status === 409 && await col(P1, "Telefone") === "(91) 97777-2222", "a tela leu o valor antigo: 409, nada gravado", JSON.stringify(r.body));
+  ok(r.status === 409 && await col(P1, "Telefone") === "91977772222", "a tela leu o valor antigo: 409, nada gravado", JSON.stringify(r.body));
   const casosAntes = await escalar("SELECT COUNT(*) FROM CasosCadastroGeral WHERE MembroIdExistente = @p", { p: P7 });
   r = await campo("vn", P5, { campo: "cpf", valor: cpfDe(910000007) });
   ok(r.body.sucesso === false && !r.body.matricula && !JSON.stringify(r.body).includes(String(P7)) && await col(P5, "Cpf") === null,
@@ -176,7 +177,7 @@ async function principal() {
   ok(r.body.sucesso && r.body.total === totalTrilha && r.body.itens.length === 3, "o histórico paginado conta a trilha inteira", `${r.body.total} × ${totalTrilha}`);
   ok(r.body.itens[0].acao === "Mudou cpf (campo a campo)" && r.body.itens[0].quem.matricula === 9101, "o histórico: do mais novo, com quem mudou");
   const hist = JSON.stringify((await F("area1", P1, "alteracoes", { query: { porPagina: 100 } })).body);
-  ok(!hist.includes(cpfP1) && !hist.includes(cpfDe(910000011)) && !hist.includes("97777-2222"), "o histórico nunca leva o CPF nem o telefone inteiros");
+  ok(!hist.includes(cpfP1) && !hist.includes(cpfDe(910000011)) && !hist.includes("97777-2222") && !hist.includes("977772222"), "o histórico nunca leva o CPF nem o telefone inteiros");
 
   console.log("== o membro muda o que pode e sugere o resto ==");
   r = await meus(P1);
@@ -184,12 +185,12 @@ async function principal() {
   ok(modo.telefone === "MUDA" && modo.escolaridade === "MUDA" && modo.estadoCivil === "SUGERE" && modo.nome === "SUGERE" && modo.dataAdmissao === "SUGERE" && modo.departamentoId === "NAO",
     "Meus Dados diz o que o membro muda e o que sugere", JSON.stringify(modo));
   r = await meus(P1, { telefone: "(91) 94444-5555", escolaridade: "SUPERIOR_COMPLETO", estadoCivil: "CASADO", nomeMae: "Maria E2E91" });
-  ok(r.body.sucesso === true && await col(P1, "Telefone") === "(91) 94444-5555" && await col(P1, "Escolaridade") === "SUPERIOR_COMPLETO" && await col(P1, "NomeMae") === "Maria E2E91",
+  ok(r.body.sucesso === true && await col(P1, "Telefone") === "91944445555" && await col(P1, "Escolaridade") === "SUPERIOR_COMPLETO" && await col(P1, "NomeMae") === "Maria E2E91",
     "o membro muda o contato e preenche o vazio (escolaridade, nome da mãe)", JSON.stringify(r.body));
   t = await ultimaTrilha(P1);
-  ok(t.Acao === "Atualizou os próprios dados (autoatendimento)" && t.UsuarioId === P1 && !/94444-5555/.test(t.DadosDepois), "a trilha do membro, com o telefone mascarado");
+  ok(t.Acao === "Atualizou os próprios dados (autoatendimento)" && t.UsuarioId === P1 && !/94444-?5555/.test(t.DadosDepois), "a trilha do membro, com o telefone mascarado");
   r = await meus(P1, { estadoCivil: "DIVORCIADO", telefone: "(91) 93333-0000" });
-  ok(r.body.sucesso === false && r.body.campo === "estadoCivil" && await col(P1, "EstadoCivil") === "CASADO" && await col(P1, "Telefone") === "(91) 94444-5555",
+  ok(r.body.sucesso === false && r.body.campo === "estadoCivil" && await col(P1, "EstadoCivil") === "CASADO" && await col(P1, "Telefone") === "91944445555",
     "o estado civil preenchido não muda sozinho: nada é gravado e a mensagem manda sugerir", JSON.stringify(r.body));
   r = await meus(P1, { escolaridade: "MEDIO_COMPLETO" });
   ok(r.body.sucesso === false && await col(P1, "Escolaridade") === "SUPERIOR_COMPLETO", "o que ele mesmo preencheu, agora preenchido, também vira sugestão");
@@ -301,7 +302,7 @@ async function principal() {
   const venceu = rr.filter((x) => x.sucesso === true);
   ok(rr.every((x) => x.ok && x.status !== 500) && venceu.length === 1 && rr.filter((x) => x.status === 409).length === 1, "duas mudanças no mesmo campo: uma vale, a outra recebe 409", JSON.stringify(rr));
   const telDepois = await col(P5, "Telefone");
-  ok(["(91) 91111-0001", "(91) 91111-0002"].includes(telDepois) && await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'MembroReferencia' AND RegistroId = @p", { p: P5 }) === trilhaAntes + 1,
+  ok(["91911110001", "91911110002"].includes(telDepois) && await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'MembroReferencia' AND RegistroId = @p", { p: P5 }) === trilhaAntes + 1,
     "a ficha fica com o valor de quem venceu, e a trilha com UMA linha", telDepois);
   // 2) sugestão aplicada × o membro salvando Meus Dados (a tela antiga reenvia o estado civil que leu)
   r = await sugerir(P5, { estadoCivil: "CASADO" });
@@ -315,7 +316,7 @@ async function principal() {
   ok(await col(P5, "EstadoCivil") === "CASADO" && await escalar("SELECT Status FROM SolicitacoesEdicaoCampos WHERE CampoId = @c", { c: c4 }) === "APROVADO",
     "o estado civil aplicado NÃO volta ao valor antigo (sem atualização perdida)");
   const telP5 = await col(P5, "Telefone");
-  ok(rr[1].sucesso === true ? telP5 === "(91) 92222-0000" : telP5 === telDepois, "o telefone do membro: gravado se ele chegou antes, intacto se chegou depois (tudo ou nada)", `${rr[1].sucesso} ${telP5}`);
+  ok(rr[1].sucesso === true ? telP5 === "91922220000" : telP5 === telDepois, "o telefone do membro: gravado se ele chegou antes, intacto se chegou depois (tudo ou nada)", `${rr[1].sucesso} ${telP5}`);
   // 3) duas decisões no mesmo campo (aplicar × recusar)
   r = await sugerir(P6, { dataBatismo: "2010-10-10" });
   const s5 = r.body && r.body.solicitacaoId;

@@ -12,11 +12,11 @@
   import Icone from "../../comum/Icone.svelte";
   import Aviso from "../../comum/Aviso.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import { ir, escopo, departamentos, lerContadores, ehDepartamento, presoNaCongregacao } from "../estado.svelte";
+  import { ir, escopo, departamentos, congregacoesDoCadastro, lerContadores, ehDepartamento, presoNaCongregacao, MATRICULAS_TRAVADAS } from "../estado.svelte";
   import { cadastro, limparRascunho } from "../rascunho.svelte";
   import { sugerirDepartamento } from "../departamento";
   import { ESCOLARIDADE, ESTADO_CIVIL } from "../rotulos";
-  import type { Departamento, ResumoPainel } from "../tipos";
+  import type { Departamento } from "../tipos";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -35,14 +35,18 @@
 
   void departamentos().then((d) => (deps = d));
   void pedir<{ sigla: string; nome: string; ativo?: boolean }[]>("/catalogos/cargosMinisteriais").then((x) => { if (x.ok && Array.isArray(x.dados)) cargos = x.dados.filter((c) => c.ativo !== false); });
-  const lerCongs = (res: ResumoPainel | null) => (congs = (res?.congregacoes ?? []).map((c) => ({ congregacaoId: c.congregacaoId, nome: c.nome })));
-  if (escopo.resumo) lerCongs(escopo.resumo);
+  // as congregações do escopo de quem cadastra, com ou sem gente no rol (#113; não o resumo do painel, que esconde a congregação vazia)
   let erroCongs = $state("");
-  function lerResumo() {
+  let travadas = $state(false);   // #114: as matrículas novas ainda não começaram (o aviso ao abrir, não só a recusa ao salvar)
+  function lerCongregacoes() {
     erroCongs = "";
-    void pedir<{ resumo: ResumoPainel }>("/pessoas?resumo=1").then((x) => { if (x.ok) { escopo.resumo = x.dados.resumo; lerCongs(x.dados.resumo); } else erroCongs = x.mensagem; });
+    void congregacoesDoCadastro().then((x) => {
+      if (!x.ok) { erroCongs = x.mensagem; return; }
+      congs = x.dados.congregacoes.map((c) => ({ congregacaoId: c.congregacaoId, nome: c.nome }));
+      travadas = x.dados.matriculasLiberadas === false;
+    });
   }
-  if (!escopo.resumo) lerResumo();
+  lerCongregacoes();
   $effect(() => { if (congs.length === 1 && congs[0] && cadastro.r.congregacaoId === null) cadastro.r.congregacaoId = congs[0].congregacaoId; });
 
   // o departamento pela idade (a secretaria pode trocar)
@@ -186,7 +190,7 @@
   {:else if r.etapa === 3}
     <div class="duas">
       <div class="grupo"><span class="rot">Congregação <span class="obr">*</span></span>
-        {#if erroCongs}<Estado tipo="erro" texto="Não deu para ler as congregações: {erroCongs}" ontentar={lerResumo} />{/if}
+        {#if erroCongs}<Estado tipo="erro" texto="Não deu para ler as congregações: {erroCongs}" ontentar={lerCongregacoes} />{/if}
         {#if congs.length === 1 && presoNaCongregacao()}<Escolha rotulo={`${nomeCong} (a sua congregação)`} estilo="trava" larga valor={null} opcoes={[]} onescolher={() => {}} />
         {:else}<Escolha rotulo="Escolha a congregação" estilo="campo" larga valor={r.congregacaoId} opcoes={congs.map((c) => ({ valor: c.congregacaoId, rotulo: c.nome }))} onescolher={(v) => (cadastro.r.congregacaoId = v)} />{/if}
       </div>
@@ -232,6 +236,7 @@
     </div>
   {:else}
     {#if !celular}<Cabecalho titulo="Cadastrar pessoa" sub="Etapa {r.etapa + 1} de 5 · os campos com * são obrigatórios" />{/if}
+    {#if travadas}<Aviso tom="alerta"><strong>{MATRICULAS_TRAVADAS.titulo}</strong> {MATRICULAS_TRAVADAS.texto}</Aviso>{/if}
     <Etapas passos={ETAPAS} atual={r.etapa} onir={(i) => (cadastro.r.etapa = i)} />
     <div class="lado-a-lado">
       <form class="form" onsubmit={(e) => { e.preventDefault(); if (r.etapa < 4) proximo(); else void salvar(); }}>

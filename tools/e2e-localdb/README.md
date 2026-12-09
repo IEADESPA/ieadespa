@@ -270,6 +270,12 @@ Cada versão parte da base da anterior (`BASE=...`):
   situação e o tratamento da carta tirados da ficha e dos processos de verdade (as respostas dele de 26/11) e o rodapé (o Dirigente vigente e a
   secretaria, nunca quem sai). O `e2e-105-volta-sem-cargo.js` (mesma base) prova a regra da rodada 36: a saída do rol encerra o cargo, o assento,
   a função e o histórico, e quem volta não recebe nada disso de volta.
+- **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
+  `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
+  vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam
+  fora; 401, 403 e lixo no parâmetro), o aviso das matrículas ao abrir o cadastro (`matriculasLiberadas` false antes da importação concluída e true
+  depois; quem não vê a lista também não vê a situação) e a carta de mudança antiga fechada (pedir e confirmar recusados com a frase de hoje, sem carta, trilha nem
+  aviso; a Recomendação e o Atestado continuam saindo na hora). O `e2e-152` (seção 8) prova o mesmo fechamento na `cenario-185`.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

@@ -8,6 +8,7 @@ const auth = require("./auth");
 const { ehGeral } = require("./escopoRotas");
 const { secretariaLocalDe } = require("./transferencias");
 const { escolaridadeValida, ESCOLARIDADES, lerCpf, mascararCpf, lerNomeFiliacao } = require("./fichaMembro");
+const { lerCelular } = require("./dadosUnicos");
 
 const ESTADOS_CIVIS = ["SOLTEIRO", "CASADO", "VIUVO", "DIVORCIADO", "UNIAO_ESTAVEL"];
 const FORMAS_ADMISSAO = ["BATISMO", "CARTA_MUDANCA", "RECONCILIACAO", "ACLAMACAO"];
@@ -145,11 +146,8 @@ function validar(chave, valor, hoje) {
     if (txt.length > 150 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(txt)) return { ok: false, mensagem: "E-mail inválido." };
     return { ok: true, valor: txt };
   }
-  if (c.tipo === "telefone") {
-    if (txt === null) return { ok: true, valor: null };
-    if (txt.length > 20 || !/^[\d\s()+-]+$/.test(txt) || txt.replace(/\D/g, "").length < 8) return { ok: false, mensagem: "Telefone inválido." };
-    return { ok: true, valor: txt };
-  }
+  // o celular: a régua de todos os caminhos (shared/dadosUnicos.js, lerCelular; reconferência de 09/12/2026): só os números com o DDD, sem o +55 e sem o 0
+  if (c.tipo === "telefone") return lerCelular(txt);
   // texto
   if (txt === null) return chave === "nome" ? { ok: false, mensagem: "O nome não pode ficar vazio." } : { ok: true, valor: null };
   if (txt.length > (c.max || 200)) return { ok: false, mensagem: `${c.rotulo}: passa de ${c.max || 200} letras.` };

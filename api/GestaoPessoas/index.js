@@ -493,7 +493,7 @@ module.exports = async function (context, req) {
     }
 
     const lerExistente = () => pool.request().input("id", sql.Int, membroId).query(`
-      SELECT m.MembroId, m.Status, m.Email AS EmailAnterior, m.MotivoSaida AS MotivoAnterior, m.Cpf AS CpfAnterior, m.CargoMinisterial AS CargoAnterior, m.DizimistaFiel AS DizimistaAnterior, m.Sexo AS SexoAnterior,
+      SELECT m.MembroId, m.Status, m.Email AS EmailAnterior, m.Telefone AS TelefoneAnterior, m.MotivoSaida AS MotivoAnterior, m.Cpf AS CpfAnterior, m.CargoMinisterial AS CargoAnterior, m.DizimistaFiel AS DizimistaAnterior, m.Sexo AS SexoAnterior,
              CONVERT(varchar(10), m.DataNascimento, 120) AS NascimentoAnterior, CONVERT(varchar(10), m.DataAdmissao, 120) AS AdmissaoAnterior, m.EstadoCivil AS EstadoCivilAnterior,
              CONVERT(varchar(10), m.DataSaida, 120) AS DataSaidaAnterior,
              CASE WHEN EXISTS (SELECT 1 FROM Consagracoes cs LEFT JOIN TiposConsagracao tc ON tc.Nome = cs.Assunto
@@ -581,7 +581,18 @@ module.exports = async function (context, req) {
     // #124 (decisão do Presidente de 04/12/2026, "tudo trava") — o nome completo, o e-mail e o celular de OUTRA ficha não deixam concluir, com a régua do CPF
     // acima (no escopo de quem cadastra, a ficha; fora dele, só "já está em outra ficha" e o caso à Secretaria Geral). Só o que muda: a ficha antiga que já
     // repetia continua editável no resto. Sem o campo no pedido, o e-mail e o celular são apagados (como sempre): apagar nunca repete.
-    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: email || null, telefone: telefone || null });
+    // O celular: a régua de todos os caminhos (shared/dadosUnicos.js, lerCelular; reconferência de 09/12/2026): grava só os números com o DDD, sem o +55 e sem
+    // o 0 (antes gravava como veio, e "91 98888-7777 zap" escapava do índice único do banco). O que veio com o MESMO texto que já está na ficha fica como está:
+    // a tela antiga reenvia o celular velho a cada gravação, e o de antes da régua não impede de salvar o resto.
+    const telefoneAnterior = existia ? existente.recordset[0].TelefoneAnterior : null;
+    const celular = existia && telefoneAnterior != null && typeof telefone === "string" && telefone === telefoneAnterior
+      ? { ok: true, valor: telefoneAnterior } : dadosUnicos.lerCelular(telefone || null);
+    if (!celular.ok) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: celular.mensagem } };
+      return;
+    }
+    const telefoneGravar = celular.valor;
+    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: email || null, telefone: telefoneGravar });
     const repete = await dadosUnicosDb.conferir(pool, usuario, unicosQueMudam, { excluirMembroId: existia ? Number(membroId) : null,
       congregacaoId: auth.idDeRota(congregacaoId) || null, nomeInformado: nome, nascimento: dataNascimento || null });
     if (repete.bloqueia) {
@@ -749,7 +760,7 @@ module.exports = async function (context, req) {
       .input("situacaoMembro", sql.NVarChar(30), situacaoFinal)
       .input("departamentoId", sql.Int, departamentoId || null)
       .input("cargoMinisterial", sql.NVarChar(30), cargoMinisterial || null)
-      .input("telefone", sql.NVarChar(20), telefone || null)
+      .input("telefone", sql.NVarChar(20), telefoneGravar)
       .input("email", sql.NVarChar(150), email || null)
       .input("extensaoId", sql.Int, extensaoId || null)
       .input("dataBatismo", sql.Date, dataBatismo || null)

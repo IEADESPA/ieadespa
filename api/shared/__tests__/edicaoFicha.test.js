@@ -137,6 +137,12 @@ describe("regras puras (shared/edicaoFicha.js)", () => {
     expect(regras.validar("email", "a@b", hoje).ok).toBe(false);
     expect(regras.validar("email", "ana@exemplo.org", hoje).ok).toBe(true);
     expect(regras.validar("telefone", "abc", hoje).ok).toBe(false);
+    // reconferência de 09/12/2026 (N-1): a régua do celular de todos os caminhos (shared/dadosUnicos.js, lerCelular): só os números com o DDD
+    expect(regras.validar("telefone", "(91) 98888-7777", hoje)).toEqual({ ok: true, valor: "91988887777" });
+    expect(regras.validar("telefone", "+55 91 98888-7777 zap", hoje)).toEqual({ ok: true, valor: "91988887777" });
+    expect(regras.validar("telefone", "091 98888-7777", hoje)).toEqual({ ok: true, valor: "91988887777" });
+    expect(regras.validar("telefone", "9888-7777", hoje).ok).toBe(false);
+    expect(regras.validar("telefone", "", hoje)).toEqual({ ok: true, valor: null });
     expect(regras.validar("nome", "<script>", hoje).ok).toBe(false);
     expect(regras.validar("nome", " ", hoje).ok).toBe(false);
     expect(regras.validar("origem", { a: 1 }, hoje).ok).toBe(false);

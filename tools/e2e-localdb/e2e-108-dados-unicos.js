@@ -267,6 +267,28 @@ async function parteRotas() {
   r = await pessoas("va", { membroId: ID(103), nome: "Ana Unica Teste E2E108", congregacaoId: VA, status: "ATIVO" });
   ok(r.body.sucesso === false && r.body.campoRepetido === "nome" && (await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${ID(103)}`)) === "Carla Livre Teste E2E108",
     "editar pondo o nome de outra ficha: recusa e a ficha fica como estava", corpoDe(r));
+  // reconferência de 09/12/2026 (N-1): o celular com uma palavra ou com um espaço especial gravava como veio e ganhava no banco a chave "#matrícula", que nunca
+  // colide; depois, o mesmo número limpo entrava em outra ficha. Agora todos os caminhos gravam só os números com o DDD (shared/dadosUnicos.js, lerCelular).
+  const novaCom = (nome, telefone) => pessoas("va", { nome, telefone, congregacaoId: VA, gerarMatricula: true, status: "ATIVO" });
+  const telDe = (nome) => escalar("SELECT Telefone FROM MembroReferencia WHERE Nome = @n", { n: nome });
+  r = await novaCom("Zeca Zap Teste E2E108", "91 98108-0557 zap");
+  ok(r.body.sucesso === true && (await telDe("Zeca Zap Teste E2E108")) === "91981080557", "o celular com uma palavra: grava só os números com o DDD", corpoDe(r));
+  r = await novaCom("Lia Limpo Teste E2E108", "(91) 98108-0557");
+  ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && Number(await contar("Lia Limpo Teste E2E108")) === 0,
+    "depois, o mesmo número limpo em outra ficha: recusa, sem gravar", corpoDe(r));
+  r = await novaCom("Nina Espaco Teste E2E108", "91\u00a098108-0558");
+  ok(r.body.sucesso === true && (await telDe("Nina Espaco Teste E2E108")) === "91981080558", "o celular com um espaço especial (NBSP): grava só os números", corpoDe(r));
+  r = await novaCom("Otto Mais55 Teste E2E108", "+55 91 98108-0558");
+  ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && Number(await contar("Otto Mais55 Teste E2E108")) === 0, "depois, o mesmo número com +55: recusa", corpoDe(r));
+  r = await novaCom("Rui Ramal Teste E2E108", "91 98108-0559 r22");
+  ok(r.body.sucesso === false && /Celular inválido/.test(r.body.mensagem || "") && Number(await contar("Rui Ramal Teste E2E108")) === 0,
+    "o que não dá um celular com o DDD (o ramal junto): recusa, sem gravar", corpoDe(r));
+  const chavesIguais = await escalar(`SELECT COUNT(*) FROM MembroReferencia WHERE Nome IN (N'Zeca Zap Teste E2E108', N'Nina Espaco Teste E2E108') AND TelefoneChave = Telefone`);
+  ok(Number(chavesIguais) === 2, "o que se grava é a própria chave do banco (TelefoneChave = Telefone)", chavesIguais);
+  await q(`UPDATE MembroReferencia SET Telefone = N'ramal 22' WHERE MembroId = ${ID(106)}`);   // um celular de antes da régua
+  r = await pessoas("va", { membroId: ID(106), nome: "Elias Antigo Teste E2E108", congregacaoId: VA, status: "ATIVO", telefone: "ramal 22", estadoCivil: "CASADO" });
+  ok(r.body.sucesso === true && (await escalar(`SELECT CONCAT(Telefone, '/', EstadoCivil) FROM MembroReferencia WHERE MembroId = ${ID(106)}`)) === "ramal 22/CASADO",
+    "a tela antiga reenvia o celular de antes da régua com o mesmo texto: não impede de salvar o resto", corpoDe(r));
 
   // 9. a ficha campo a campo (EdicaoFicha)
   console.log("== 9. a ficha campo a campo ==");
@@ -287,6 +309,11 @@ async function parteRotas() {
   ok(r.body.sucesso === true && r.body.campoRepetido === undefined, "o próprio celular escrito de outro jeito: não é repetição", corpoDe(r));
   r = await campo("va", ID(103), { campo: "telefone", valor: "91981080103" });
   ok(r.body.sucesso === true && (await escalar(`SELECT Telefone FROM MembroReferencia WHERE MembroId = ${ID(103)}`)) === "91981080103", "um celular livre: grava", corpoDe(r));
+  r = await campo("va", ID(106), { campo: "telefone", valor: "91 98108-0560 zap" });   // N-1: a mesma régua do cadastro completo
+  ok(r.body.sucesso === true && (await escalar(`SELECT Telefone FROM MembroReferencia WHERE MembroId = ${ID(106)}`)) === "91981080560",
+    "a ficha campo a campo: o celular com uma palavra grava só os números com o DDD", corpoDe(r));
+  r = await campo("va", ID(103), { campo: "telefone", valor: "+55 91 98108-0560" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && r.body.matricula === ID(106), "depois, o mesmo número com +55 em outra ficha: recusa, com a ficha", corpoDe(r));
 
   // 10. a própria pessoa: Meus Dados e a sugestão (só "já está em outro cadastro", sem caso)
   console.log("== 10. a própria pessoa: Meus Dados e a sugestão ==");

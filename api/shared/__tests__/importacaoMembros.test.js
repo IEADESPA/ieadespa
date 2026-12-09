@@ -129,6 +129,18 @@ describe("cada linha", () => {
     expect(p.linhas[0].avisos).toEqual(expect.arrayContaining(["SEXO_DESCONHECIDO", "NASCIMENTO_INVALIDO", "ESTADO_CIVIL_DESCONHECIDO", "EMAIL_INVALIDO", "CELULAR_INVALIDO", "CPF_INVALIDO"]));
     expect(p.linhas[0].dados).toMatchObject({ sexo: null, dataNascimento: null, estadoCivil: null, email: null, telefone: null, cpf: null });
   });
+  // Reconferência de 09/12/2026 (N-1): a mesma régua do celular dos outros caminhos (shared/dadosUnicos.js, lerCelular). A planilha de 30/12 pode trazer o
+  // celular com texto: dá um número com o DDD, entra só com os números; não dá, a pessoa entra sem o celular, com o aviso na conferência.
+  test("o celular da planilha: só os números com o DDD (sem o +55 e sem o 0); o que não dá número entra vazio, com o aviso", () => {
+    for (const v of ["91 98888-7777 zap", "(091) 98888-7777", "0055 91 98888-7777", "+55 91 98888 7777", "mãe 91 98888-7777"]) {
+      expect([v, r.lerCelular(v)]).toEqual([v, "91988887777"]);
+    }
+    for (const v of ["98888-7777", "(91) 98888-7777 / (91) 3222-1111", "91 98888-7777 ramal 22"]) expect([v, r.lerCelular(v)]).toEqual([v, false]);
+    for (const v of ["  ", "não tem", ".: NAO INFORMADO :."]) expect([v, r.lerCelular(v)]).toEqual([v, null]);   // sem número nenhum: vazio, sem aviso
+    const p = preparar(["9;Davi;IEADESPA - Vila Nova;MASCULINO;;;;091 98888-7777 zap;;;", "10;Eva;IEADESPA - Vila Nova;FEMININO;;;;98888-7777 zap;;;",
+      "11;Ivo;IEADESPA - Vila Nova;MASCULINO;;;;sem celular;;;"]);
+    expect(p.linhas.map((l) => [l.dados.telefone, l.avisos])).toEqual([["91988887777", []], [null, ["CELULAR_INVALIDO"]], [null, []]]);
+  });
   test("'.: NAO INFORMADO :.' é vazio; o CPF que a planilha comeu o zero da frente volta", () => {
     const p = preparar(["9;Davi;IEADESPA - Vila Nova;MASCULINO;;.: NAO INFORMADO :.;;;;;1234567890"]);
     expect(p.linhas[0].avisos).toEqual([]);

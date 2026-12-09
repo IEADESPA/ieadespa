@@ -212,12 +212,13 @@ function lerCpf(v) {
   return ficha.cpfValido(cpf) ? cpf : false;
 }
 
-// O celular: com DDD (10 ou 11 números); o +55 da frente sai. Vazio -> null; inválido -> false.
+// O celular: a régua de todos os caminhos (shared/dadosUnicos.js, lerCelular; reconferência de 09/12/2026): só os números com o DDD (10 ou 11), sem o +55 e
+// sem o 0. A planilha pode trazer texto junto ("91 98888-7777 zap"): a pessoa entra só com os números. Sem número nenhum -> null (vazio, como sempre, sem
+// aviso); com números que não dão um celular com o DDD -> false (entra sem ele, com o aviso CELULAR_INVALIDO na conferência).
 function lerCelular(v) {
-  let d = String(v == null ? "" : v).replace(/\D/g, "");
-  if (!d) return null;
-  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) d = d.slice(2);
-  const r = pre.lerTelefone(d);
+  const t = String(v == null ? "" : v);
+  if (!dadosUnicos.soDigitos(t)) return null;
+  const r = dadosUnicos.lerCelular(t);
   return r.ok && r.valor ? r.valor : false;
 }
 

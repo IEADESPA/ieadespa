@@ -91,7 +91,7 @@
               <div class="tx">
                 <button type="button" class="nome" onclick={() => ir({ tela: "ficha", id: j.fica, secao: "resumo" })}>{j.nome}</button>
                 <small class="sv-num">a {j.sai} entrou na {j.fica} · {j.congregacao ?? "sem congregação"}</small>
-                {#if !celular}<span class="nota sv-num">{t.base}{#if t.fim} · <span class:verm={t.verm}>{t.fim}</span>{/if}</span>{/if}
+                {#if !celular}<span class="nota sv-num">{t.base}{#if t.fim}{" · "}<span class:verm={t.verm}>{t.fim}</span>{/if}</span>{/if}
               </div>
               <span class="acao">
                 {#if e}<Chip tom={e.tom}>{e.texto}</Chip>
@@ -107,7 +107,7 @@
     {#if desfazendo}
       {@const j = desfazendo}
       <section class="r-cartao" aria-labelledby="tit-desfazer">
-        <div class="r-topo"><h3 id="tit-desfazer">{celular ? `Desfazer: ${j.nome}` : `Desfazer a junção de ${j.nome}`}</h3><Chip tom="info">até {ddmm(j.prazoAte)}</Chip></div>
+        <div class="r-topo"><h2 id="tit-desfazer">{celular ? `Desfazer: ${j.nome}` : `Desfazer a junção de ${j.nome}`}</h2><Chip tom="info">até {ddmm(j.prazoAte)}</Chip></div>
         <OQueAcontece itens={vai(j)} {celular} />
         <label class="r-rot" for="motivo-desfazer">O motivo<span class="obr" aria-hidden="true">*</span></label>
         <textarea id="motivo-desfazer" class="r-campo" rows="2" maxlength="300" required aria-invalid={erroMotivo ? true : undefined}
@@ -120,7 +120,7 @@
       </section>
     {:else}
       <section class="r-cartao" aria-labelledby="tit-quem-desfaz">
-        <div class="r-topo"><h3 id="tit-quem-desfaz">Quem desfaz uma junção</h3></div>
+        <div class="r-topo"><h2 id="tit-quem-desfaz">Quem desfaz uma junção</h2></div>
         <p class="regra">Só a Secretaria Geral, em até {dias} dias, e só se ninguém mexeu nas fichas depois. O motivo fica registrado.</p>
         <p class="r-nota">{nivel === "LOCAL" ? `Juntou por engano? Peça à Secretaria Geral: ela desfaz em até ${dias} dias.` : "A área vê as junções das congregações dela; quem desfaz é a Geral."}</p>
       </section>
@@ -155,7 +155,7 @@
   .botoes :global(button.b) { height: 40px; font-size: 14px; border-radius: 10px; border-width: 1.5px; }
 
   .celular.r-dois, .celular.r-dois.geral { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .celular .r-lista { padding: 0 12px; }
+  .celular ul.r-lista { padding: 0 12px; }
   .celular .jun { min-height: 50px; padding: 0; }
   .celular .jun.r-sel { margin: 0 -12px; padding: 0 12px; }
   .celular .botoes :global(button.b) { height: 42px; }

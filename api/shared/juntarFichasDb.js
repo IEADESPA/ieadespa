@@ -794,6 +794,8 @@ async function listarNumeros(pool, usuario, { limite = 200 } = {}) {
   const cond = await condicaoSqlEscopoPessoa(pool, usuario, pedido, "m.CongregacaoId", "e.Nome", "esn");
   if (cond === "") return { itens: [], total: 0, ondeEstao: [] };
   pedido.input("lim", sql.Int, Math.max(1, Math.min(500, Number.isInteger(limite) ? limite : 200)));
+  pedido.input("eu", sql.Int, Number.isInteger(Number(usuario.membroId)) ? Number(usuario.membroId) : 0);
+  // a própria ficha de quem vê vai para o fim (ninguém confere a própria: r37-repetidas, 09/12/2026)
   const r = await pedido.query(`
     SELECT TOP (@lim) p.PendenciaId, p.MembroId, p.Detalhe, CONVERT(varchar(10), p.AbertaEm, 120) AS AbertaEm, m.Nome, c.Nome AS CongregacaoNome, ar.Nome AS AreaNome,
            e.Nome AS ExtensaoNome, li.ImportacaoId, li.MatriculaArquivo, li.MotivoNumero, li.Matricula AS MatriculaDoArquivo, COUNT(*) OVER () AS Total
@@ -803,7 +805,7 @@ async function listarNumeros(pool, usuario, { limite = 200 } = {}) {
                       ROW_NUMBER() OVER (PARTITION BY l.MatriculaFinal ORDER BY l.ImportacaoId DESC) AS n
                FROM ImportacoesMembrosLinhas l WHERE l.Estado = N'IMPORTADA' AND l.NumeroNovo = 1) li ON li.MatriculaFinal = p.MembroId AND li.n = 1
     WHERE p.Situacao = N'ABERTA' AND p.Tipo = N'NUMERO'${cond ? ` AND ${cond}` : ""}
-    ORDER BY p.AbertaEm, m.Nome, p.PendenciaId;
+    ORDER BY CASE WHEN p.MembroId = @eu THEN 1 ELSE 0 END, p.AbertaEm, m.Nome, p.PendenciaId;
     SELECT ar.Nome AS Area, c.Nome AS Congregacao, COUNT(*) AS N
     FROM FichasPendencias p JOIN MembroReferencia m ON m.MembroId = p.MembroId
     LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN Areas ar ON ar.AreaId = c.AreaId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId

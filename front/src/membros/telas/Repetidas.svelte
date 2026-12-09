@@ -157,12 +157,12 @@
 
   /* as peças que as quatro abas dividem (só dentro desta tela) */
   .rep :global(.r-caixa) { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); overflow: hidden; min-width: 0; }
-  .rep :global(.r-lista) { list-style: none; margin: 0; padding: 0; }
+  :where(.rep) :global(.r-lista) { list-style: none; margin: 0; padding: 0; }
   .rep :global(.r-pe) { display: flex; align-items: center; min-height: 36px; padding: 0 16px; border-top: 1px solid var(--sv-linha); font-size: 12.5px; color: var(--sv-suave); }
-  .rep :global(.r-cartao) {
+  :where(.rep) :global(.r-cartao) {
     background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); padding: 11px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0;
   }
-  .rep :global(.r-cartao h3) { font-size: 15px; font-weight: 700; color: var(--sv-titulo); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rep :global(.r-cartao h2) { margin: 0; font-size: 15px; font-weight: 700; color: var(--sv-titulo); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rep :global(.r-topo) { display: flex; align-items: center; gap: 8px; min-height: 24px; }
   .rep :global(.r-nota) { font-size: 12px; line-height: 1.4; color: var(--sv-suave); }
   .rep :global(.r-dois) { display: grid; gap: 14px; align-items: start; }
@@ -179,6 +179,7 @@
   .rep :global(textarea.r-campo:focus) { padding: 7px 10px; }
   /* no celular a letra do campo fica em 16 px: menor que isso, o iPhone aumenta a página ao tocar */
   .celular :global(.r-campo) { font-size: 16px; }
+  .celular :global(textarea.r-campo) { min-height: 84px; }
   .rep :global(.r-desistir) {
     border: 0; background: transparent; padding: 0 4px; min-height: 40px; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); cursor: pointer; white-space: nowrap;
   }

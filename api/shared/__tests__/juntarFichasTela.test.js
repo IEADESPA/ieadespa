@@ -64,6 +64,9 @@ describe("o número a conferir: a nota da linha e os fatos do cartão", () => {
     expect(fora[1]).toEqual({ rotulo: "No sistema pago", valor: "4521, que veio 3 vezes" });
     expect(fora[2]).toEqual({ rotulo: "As outras 4521", valor: "uma ficha de outra congregação · e mais 1" });
     expect(JSON.stringify(fora)).not.toContain("Rosa");
+    // a outra linha da mesma matrícula foi descartada na importação (só sobrou esta): veio repetida, então veio ao menos duas vezes; nunca "1 vezes"
+    const so = R.fatosDoNumero({ matricula: 972015, motivo: "REPETIDA_NO_ARQUIVO", matriculaArquivo: "3310", vezes: 1, outras: [] });
+    expect(so[1]).toEqual({ rotulo: "No sistema pago", valor: "3310, que veio duas vezes" });
   });
   test("a outra que ficou com o número do arquivo diz 'ficou com a'", () => {
     const f = R.fatosDoNumero({ matricula: 972112, motivo: "REPETIDA_NO_ARQUIVO", matriculaArquivo: "4521", vezes: 2, outras: [{ matricula: 4521, nome: "Rosa Souza", noEscopo: true }] });

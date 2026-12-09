@@ -80,7 +80,7 @@
     {#if lado === "conferir" && conferindo}
       {@const n = conferindo}
       <section class="r-cartao" aria-labelledby="tit-conferindo">
-        <div class="r-topo"><h3 id="tit-conferindo">{celular ? `Conferindo: ${n.nome}` : `Conferindo o número de ${n.nome}`}</h3><Chip tom="info"><span class="sv-num">{n.matricula}</span></Chip></div>
+        <div class="r-topo"><h2 id="tit-conferindo">{celular ? `Conferindo: ${n.nome}` : `Conferindo o número de ${n.nome}`}</h2><Chip tom="info"><span class="sv-num">{n.matricula}</span></Chip></div>
         <dl class="fatos">
           {#each n.fatos as f, i (i)}<div><dt>{f.rotulo}</dt><dd>{f.valor}</dd></div>{/each}
         </dl>
@@ -97,7 +97,7 @@
       </section>
     {:else if lado === "onde"}
       <section class="r-cartao" aria-labelledby="tit-onde">
-        <div class="r-topo"><h3 id="tit-onde">{tituloOnde}</h3></div>
+        <div class="r-topo"><h2 id="tit-onde">{tituloOnde}</h2></div>
         <dl class="fatos">
           {#each ondeEstao as f, i (i)}<div><dt>{f.rotulo}</dt><dd class="sv-num">{f.valor}</dd></div>{/each}
         </dl>
@@ -141,7 +141,7 @@
   .botoes :global(button.b) { height: 40px; font-size: 14px; border-radius: 10px; }
 
   .celular.r-dois, .celular.r-dois.local { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .celular .r-lista { padding: 0 12px; }
+  .celular ul.r-lista { padding: 0 12px; }
   .celular .num { min-height: 50px; padding: 0; }
   .celular .num.r-sel { margin: 0 -12px; padding: 0 12px; }
   .celular .fatos div { grid-template-columns: 96px minmax(0, 1fr); padding: 5px 0; }

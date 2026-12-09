@@ -262,6 +262,13 @@ async function principal() {
     && ng.body.ondeEstao[0].valor === "3 · Congregação E2E107 tem 2" && ng.body.ondeEstao.some((x) => x.rotulo === "Área E2E107 Cinco" && x.valor === "1"),
   "onde estão os números da Geral: por área, a primeira com a congregação de mais, a soma igual ao total", `${ng.body.total} ${JSON.stringify(ng.body.ondeEstao)}`);
   ok(Array.isArray(nl.body.ondeEstao), "a local recebe o cartão também (a tela não mostra)", JSON.stringify(nl.body.ondeEstao));
+  // a própria ficha de quem vê (a mais antiga de todas) vai para o fim da lista, como no desenho aprovado: ninguém confere a própria
+  const propriaId = (await q(`INSERT INTO FichasPendencias (MembroId, Tipo, Detalhe, Origem, AbertaPor, AbertaEm) VALUES (971002, N'NUMERO', N'Veio sem matrícula do sistema pago: confira o número.', N'IMPORTACAO', 971001, '2026-01-02');
+    SELECT CAST(SCOPE_IDENTITY() AS INT) AS id`))[0].id;
+  const nlp = ((await F("local", "numeros")).body || {}).itens || [];
+  ok(nlp.length >= 3 && nlp[nlp.length - 1].matricula === 971002 && nlp[nlp.length - 1].podeConferir === false && nlp.slice(0, -1).every((x) => x.podeConferir),
+    "a própria ficha de quem vê fica por último (e não se confere)", JSON.stringify(nlp.map((x) => [x.matricula, x.podeConferir])));
+  await q("DELETE FROM FichasPendencias WHERE PendenciaId = @p", { p: propriaId });
 
   // as junções: o escopo filtrado no banco antes do corte; o estado de desfazer (até quando, mexeram depois, passou do prazo, desfeita com o motivo)
   await ficha(971191, "Fora Da Local Muitas Juncoes", { criado: "2010-01-01" });

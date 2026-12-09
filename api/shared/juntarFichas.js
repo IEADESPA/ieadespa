@@ -300,7 +300,7 @@ function fatosDoNumero({ matricula, motivo, matriculaArquivo, vezes, outras, don
     ZERO: () => "0",
     VAZIA: () => "sem matrícula",
     INVALIDA: () => `${arq} (não é um número)`,
-    REPETIDA_NO_ARQUIVO: () => `${arq}, que veio ${Number(vezes) === 2 || !Number(vezes) ? "duas" : Number(vezes)} vezes`,
+    REPETIDA_NO_ARQUIVO: () => `${arq}, que veio ${!(Number(vezes) > 2) ? "duas" : Number(vezes)} vezes`,
     DE_OUTRA_FICHA: () => `${arq}, que já era de outra ficha`
   };
   if (!Object.prototype.hasOwnProperty.call(pago, motivo)) return fatos;

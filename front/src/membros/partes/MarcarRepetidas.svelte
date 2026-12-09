@@ -80,7 +80,7 @@
 
 <div class="r-dois" class:celular>
   <section class="r-cartao" aria-labelledby="tit-marcar">
-    <div class="r-topo"><h3 id="tit-marcar">As duas fichas</h3></div>
+    <div class="r-topo"><h2 id="tit-marcar">As duas fichas</h2></div>
     <p class="r-nota">A mesma pessoa com o nome escrito diferente ou o nascimento errado não aparece sozinha na lista: marque as duas matrículas.</p>
     <div class="mats">
       <div class="campo">
@@ -94,7 +94,7 @@
     </div>
     <div class="achadas" aria-live="polite">{@render ficha(achadas.a)}{@render ficha(achadas.b)}</div>
     <div class="campo">
-      <label class="r-rot" for="marcar-nota">Por quê<span class="opc"> · se quiser</span></label>
+      <label class="r-rot" for="marcar-nota">Por quê<span class="opc">{" · se quiser"}</span></label>
       <input id="marcar-nota" class="r-campo" maxlength="300" autocomplete="off" bind:value={nota} />
     </div>
     {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
@@ -103,7 +103,7 @@
   {#if !celular}
     <div class="col">
       <section class="r-cartao" aria-labelledby="tit-acontece">
-        <div class="r-topo"><h3 id="tit-acontece">O que acontece</h3></div>
+        <div class="r-topo"><h2 id="tit-acontece">O que acontece</h2></div>
         <OQueAcontece itens={vai} />
       </section>
       <p class="r-nota">Só se marcam fichas que você vê. Marcar não junta nada: só põe a dupla na lista.</p>

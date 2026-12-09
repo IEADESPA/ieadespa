@@ -1,9 +1,10 @@
-// Mede o cabeçalho do site público em várias larguras e tira as fotos de conferência (issue #101, 09/12/2026).
+// Mede o cabeçalho do site público em várias larguras e tira as fotos de conferência (issues #101 e #140, 09/12/2026).
 // Uso (com o site no ar, por exemplo `npx astro dev --port 4381` dentro de site/):
 //   node tools/site-cabecalho/medir.js <endereço-da-página> <pasta-das-fotos> [--com-botao]
 //   LARGURAS=1280,1366 node tools/site-cabecalho/medir.js ...   (só essas larguras)
-// Código de saída 0 = em toda largura de computador: o logotipo inteiro (40 px), cada item do menu numa linha, nada
-// encavalado, tudo dentro do cabeçalho e sem rolagem lateral (e, com --com-botao, o "Quero me cadastrar" à vista).
+// Código de saída 0 = em toda largura de 768 a 1.920 px: o logotipo inteiro (40 px), o menu ao alcance (o menu do
+// topo, com cada item numa linha e nada encavalado, ou o botão do menu do celular), tudo dentro do cabeçalho e sem
+// rolagem lateral; com --com-botao, o "Quero me cadastrar" à vista onde o menu do topo aparece (1.280 px para cima).
 // Navegador: o Edge desta máquina (ou NAVEGADOR=<caminho>), sem cabeça e SEMPRE com --disable-gpu.
 "use strict";
 const fs = require("fs");
@@ -17,7 +18,7 @@ const COM_BOTAO = args.includes("--com-botao");
 const [URL_PAGINA, PASTA] = args.filter((a) => !a.startsWith("--"));
 const LARGURAS = process.env.LARGURAS
   ? process.env.LARGURAS.split(",").map(Number)
-  : [1280, 1366, 1440, 1536, 1600, 1920];
+  : [768, 1024, 1180, 1279, 1280, 1366, 1440, 1536, 1600, 1920];
 const NAVEGADOR = process.env.NAVEGADOR || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const PORTA = Number(process.env.PORTA || 9334);
 
@@ -32,20 +33,25 @@ function medir(pagina) {
     const logo = cab.querySelector(".wordmark img").getBoundingClientRect();
     const links = [...cab.querySelectorAll("nav a.nav-link")].map((a) => {
       const r = a.getBoundingClientRect();
-      return { t: a.textContent.trim(), h: Math.round(r.height), l: Math.round(r.left), r: Math.round(r.right) };
-    });
+      return { t: a.textContent.trim(), w: r.width, h: Math.round(r.height), l: Math.round(r.left), r: Math.round(r.right) };
+    }).filter((x) => x.w > 0);
     const botao = [...cab.querySelectorAll("a")].find((a) => a.textContent.trim() === "Quero me cadastrar");
     const rb = botao ? botao.getBoundingClientRect() : null;
     const visivel = Boolean(rb && rb.width > 0);
-    const fim = cab.querySelector("[data-theme-toggle]").getBoundingClientRect();
+    const botaoMenu = cab.querySelector("[data-mobile-menu-toggle]").getBoundingClientRect();
+    // a borda direita do que se vê no cabeçalho (o último ícone, o botão do menu do celular...)
+    const fim = Math.max(...[...cab.querySelectorAll("*")].map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0).map((r) => r.right));
     let encavalado = false;
     for (let i = 1; i < links.length; i++) if (links[i].l < links[i - 1].r) encavalado = true;
     if (visivel && links.length && rb.left < links[links.length - 1].r) encavalado = true;
     return {
       logo: Math.round(logo.width),
-      menu: links.length ? links[0].l + "-" + links[links.length - 1].r : "-",
+      menu: links.length ? links[0].l + "-" + links[links.length - 1].r : (botaoMenu.width > 0 ? "o do celular" : "-"),
+      menuAoAlcance: links.length > 0 || botaoMenu.width > 0,
+      menuDoTopo: links.length > 0,
       botao: visivel ? Math.round(rb.left) + "-" + Math.round(rb.right) : null,
-      fim: Math.round(fim.right),
+      fim: Math.round(fim),
       limite: Math.round(cab.getBoundingClientRect().right),
       quebrados: links.filter((x) => x.h > 20).map((x) => x.t),
       encavalado,
@@ -100,13 +106,25 @@ async function abrirNavegador() {
           console.log((rl > 0 ? "RUIM " : "OK   ") + tema + " celular 390 px: rolagem lateral " + rl);
         } else {
           const m = await medir(p);
-          const ok = m.logo >= 40 && m.quebrados.length === 0 && !m.encavalado && m.fim <= m.limite + 1 &&
-            m.rolagemLateral <= 0 && (!COM_BOTAO || m.botao !== null);
+          const ok = m.logo >= 40 && m.menuAoAlcance && m.quebrados.length === 0 && !m.encavalado &&
+            m.fim <= m.limite + 1 && m.rolagemLateral <= 0 && (!COM_BOTAO || !m.menuDoTopo || m.botao !== null);
           if (!ok) ruins++;
           console.log((ok ? "OK   " : "RUIM ") + tema + " " + w + " px: logo " + m.logo + " px; menu " + m.menu +
             "; botão " + (m.botao || "não aparece") + "; fim " + m.fim + " de " + m.limite + "; quebrados [" +
             m.quebrados.join(", ") + "]; encavalado " + m.encavalado + "; rolagem lateral " + m.rolagemLateral);
           await p.screenshot({ path: path.join(PASTA, nome + ".png"), clip: { x: 0, y: 0, width: w, height: 120 } });
+          if (!m.menuDoTopo) {
+            // sem o menu do topo (abaixo de 1.280 px), o menu do celular tem de abrir
+            await p.click("[data-mobile-menu-toggle]");
+            await new Promise((r) => setTimeout(r, 400));
+            const abriu = await p.evaluate(() => {
+              const painel = document.getElementById("mobile-menu-panel");
+              return Boolean(painel && !painel.hidden && painel.getBoundingClientRect().width > 0);
+            });
+            if (!abriu) ruins++;
+            console.log((abriu ? "OK   " : "RUIM ") + tema + " " + w + " px: o menu do celular " + (abriu ? "abre" : "NÃO abre"));
+            await p.screenshot({ path: path.join(PASTA, nome + "-menu.png") });
+          }
         }
         await p.close();
       }

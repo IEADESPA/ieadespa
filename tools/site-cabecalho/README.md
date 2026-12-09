@@ -1,8 +1,9 @@
 # site-cabecalho — o cabeçalho do site em cada largura
 
-Mede o cabeçalho do site público (`site/src/components/SiteHeader.astro`) de 1.280 a 1.920 px e no celular (390 px),
-no tema claro e no escuro, e tira uma foto de cada largura. Nasceu na issue #101 (09/12/2026): com o botão "Quero me
-cadastrar" ligado, o logotipo sumia e "Nossa História" quebrava em duas linhas em todas as larguras de computador.
+Mede o cabeçalho do site público (`site/src/components/SiteHeader.astro`) de 768 a 1.920 px e no celular (390 px), no
+tema claro e no escuro, e tira uma foto de cada largura. Nasceu nas issues #101 e #140 (09/12/2026): com o botão "Quero
+me cadastrar" ligado, o logotipo sumia e "Nossa História" quebrava em duas linhas em todas as larguras de computador; e
+de 768 a 1.279 px o menu do topo passava da largura da tela, com ou sem o botão.
 
 ## Como rodar
 
@@ -21,12 +22,14 @@ cd .. && node tools/site-cabecalho/medir.js http://127.0.0.1:4381/contato/ C:/tm
 
 ## O que ele confere
 
-Em cada largura de computador: o logotipo inteiro (40 px), cada item do menu numa linha só, nada encavalado, tudo
-dentro do cabeçalho e sem rolagem lateral. No celular: sem rolagem lateral, com a foto do menu aberto. Código de
+Em cada largura de 768 a 1.920 px: o logotipo inteiro (40 px), tudo dentro do cabeçalho e sem rolagem lateral; onde
+há o menu do topo (1.280 px para cima), cada item numa linha só e nada encavalado; onde não há (abaixo de 1.280 px), o
+menu do celular abre (com a foto dele aberto). No celular: sem rolagem lateral, com a foto do menu aberto. Código de
 saída 0 = tudo certo; 1 = alguma largura com defeito (a linha `RUIM` diz qual e por quê).
 
 ## Resultado de referência (09/12/2026, com o botão ligado)
 
-- Antes da correção: `RUIM` em todas as 12 medidas de computador (logo 0 px, "Nossa História" quebrada).
-- Depois: `CABEÇALHO OK em todas as larguras`; a 1.280 px sobram cerca de 20 px de folga entre o logotipo e o menu.
-- Abaixo de 1.280 px (tablet) nada mudou: o menu já passa da largura do tablet hoje, com ou sem o botão (fora da #101).
+- Antes da #101: `RUIM` em todas as 12 medidas de 1.280 a 1.920 px (logo 0 px, "Nossa História" quebrada).
+- Antes da #140: `RUIM` de 768 a 1.180 px (329 px de rolagem lateral a 768, 73 a 1.024; logo de 0 a 28 px).
+- Depois das duas: `CABEÇALHO OK em todas as larguras`, com o botão ligado e desligado; a 1.280 px sobram cerca de
+  20 px de folga entre o logotipo e o menu.

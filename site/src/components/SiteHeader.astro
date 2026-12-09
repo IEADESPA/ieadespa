@@ -14,7 +14,9 @@ const isCurrentPath = (href: string) =>
   currentPath === href || (href !== "/" && currentPath.startsWith(href));
 /* #101 (09/12/2026): com o "Quero me cadastrar" ligado, o menu, o botão e os ícones passam da largura do cabeçalho
    (1.200 px, fixa de 1.280 a 1.920): o logotipo encolhia até sumir e "Nossa História" quebrava. Com o botão, o menu
-   fica mais justo nas telas largas (onde o botão aparece) e, de 1.280 px para cima, o logotipo nunca encolhe. */
+   fica mais justo nas telas largas (onde o botão aparece) e, de 1.280 px para cima, o logotipo nunca encolhe.
+   #140 (09/12/2026): o menu do topo só aparece de 1.280 px para cima (o `xl`); abaixo disso (tablet e celular) fica
+   o menu do celular. De 768 a 1.279 px o menu do topo não cabia: passava da tela (329 px a mais a 768 px). */
 const comCadastro = siteConfig.cadastroPeloSite;
 ---
 
@@ -24,7 +26,7 @@ const comCadastro = siteConfig.cadastroPeloSite;
 
     <div class:list={["flex items-center gap-5", { "xl:gap-4": comCadastro }]}>
       <nav
-        class:list={["hidden items-center gap-6 md:flex", { "nav-compacta xl:gap-3": comCadastro }]}
+        class:list={["hidden items-center gap-6 xl:flex", { "nav-compacta xl:gap-3": comCadastro }]}
         aria-label="Navegação principal"
       >
         {
@@ -116,7 +118,7 @@ const comCadastro = siteConfig.cadastroPeloSite;
 
         <button
           type="button"
-          class="icon-btn md:hidden"
+          class="icon-btn xl:hidden"
           aria-controls="mobile-menu-panel"
           aria-expanded="false"
           data-mobile-menu-toggle
@@ -195,7 +197,7 @@ const comCadastro = siteConfig.cadastroPeloSite;
 
 <div
   id="mobile-menu-panel"
-  class="mobile-menu-panel md:hidden"
+  class="mobile-menu-panel xl:hidden"
   role="dialog"
   aria-modal="true"
   aria-label="Menu de navegação"
@@ -514,7 +516,7 @@ const comCadastro = siteConfig.cadastroPeloSite;
 
     if (menuButton && menuPanel) {
       const menuClose = menuPanel.querySelector("[data-mobile-menu-close]");
-      const desktopMedia = window.matchMedia("(min-width: 768px)");
+      const desktopMedia = window.matchMedia("(min-width: 1280px)");
       const focusableSelector =
         'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
       let inerted = [];

@@ -130,7 +130,7 @@
     {#snippet direita()}<Etiq tom={g.continuam < g.total ? "ouro" : "verde"}>{celular ? `${g.continuam} de ${g.total}` : `${g.continuam} de ${g.total} continuam`}</Etiq>{/snippet}
     <ul class="linhas">
       {#each g.linhas as l (l.chave)}
-        <LinhaMarca titulo={l.titulo} sub={l.sub} marcada={l.marcada} desligada={!l.podeMarcar || marcando === l.mandatoId || mandando} alt={celular ? 42 : 40}
+        <LinhaMarca tom="verde" titulo={l.titulo} sub={l.sub} marcada={l.marcada} desligada={!l.podeMarcar || marcando === l.mandatoId || mandando} alt={celular ? 42 : 40}
           onmudar={(v) => void marcar(l, v)}>
           {#snippet fim()}{#if l.porONovo}{@const alvo = l.porONovo}<Mais onclick={() => ir({ tela: "preencher", alvo })}>Pôr o novo ›</Mais>{/if}{/snippet}
         </LinhaMarca>
@@ -154,9 +154,11 @@
 {#snippet botao()}
   {#if dados}
     {#if aMandar.total}
-      <Botao tipo="ouro" icone="envelope" tam={celular ? "grande" : "normal"} largo ocupado={mandando} desligado={marcando !== null} onclick={() => void mandar()}>
-        {celular ? textoDoBotao : `${textoDoBotao} (${quantos})`}
-      </Botao>
+      <div class="envio">
+        <Botao tipo="ouro" icone="envelope" tam={celular ? "grande" : "normal"} largo ocupado={mandando} desligado={marcando !== null} onclick={() => void mandar()}>
+          {celular ? textoDoBotao : `${textoDoBotao} (${quantos})`}
+        </Botao>
+      </div>
     {:else}
       <p class="nota">{algumMandado ? `Os termos de ${dados.ano} de quem continua já foram mandados.` : `Marque quem continua para mandar os termos de ${dados.ano}.`}</p>
     {/if}
@@ -231,5 +233,9 @@
   .linhas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .nota { font-size: 12.5px; color: var(--sv-suave); line-height: 1.4; margin: 0; }
   .vazio { font-size: 13px; color: var(--sv-suave); margin: 0; }
+  /* o botão do Mandar (r21Ouro do desenho): numa linha só, com 42 de altura no notebook (13px: a coluna do notebook é justa para o texto com os números);
+     o texto mais longo quebra em vez de passar da coluna */
+  .envio :global(.b) { font-size: 13px; white-space: normal; text-align: center; line-height: 1.2; height: auto; min-height: 42px; padding: 8px 12px; gap: 6px; }
+  .celular .envio :global(.b) { min-height: 44px; font-size: 14px; }
   @media (max-width: 1100px) { .dois { grid-template-columns: minmax(0, 1fr); } }
 </style>

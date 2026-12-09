@@ -129,7 +129,8 @@ async function mandar(pool, visao, pedido, hoje) {
       const termos = await db.criarTermosNaTransacao(t, novos.map((x) => x.MandatoId));
       const deQual = new Map(atuais.map((x) => [`${x.CargoId}:${x.EscopoTipo}:${x.EscopoId}`, x.MandatoId]));
       const lote = novos.map((x) => ({ de: deQual.get(`${x.CargoId}:${x.EscopoTipo}:${x.EscopoId}`), mandatoId: x.MandatoId, termoId: termos.get(x.MandatoId) ?? null }));
-      await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: null, acao: "INSERT", usuarioId: visao.membroId || null,
+      // registroId 0 = vários registros (a convenção da trilha para o lote: ImportarPessoas, as cadernetas); cada mandato novo vai no "lote"
+      await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: 0, acao: "INSERT", usuarioId: visao.membroId || null,
         dadosDepois: { virada: ano, inicio: `${ano}-01-01`, fim: `${ano}-12-31`, lote } });
       const dirigentes = novos.filter((x) => x.CargoId === cargos.dirigente).length;
       return { status: 201, body: { sucesso: true, ano, mandados: novos.length, dirigentes, pastores: novos.length - dirigentes } };

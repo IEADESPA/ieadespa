@@ -1,4 +1,4 @@
-// "Monte o seu gráfico" para quem só VÊ o Financeiro (issue #142, 09/12/2026: o Presidente e o Secretário Geral, com "financeiro_ver"). Guardar e
+// "Monte o seu gráfico" para quem só VÊ o Financeiro (issue #142, 09/12/2026: o Secretário Geral, ou quem tiver só o "financeiro_ver"). Guardar e
 // apagar um gráfico não mexe no dinheiro: é a montagem da própria pessoa (até 8), sempre pelo membroId dela. Quem só vê guarda e apaga os PRÓPRIOS
 // gráficos, no mesmo nível em que os vê (a Geral, a área ou a congregação); o resto do Financeiro continua recusando a gravação (financeiroVer.test.js).
 // O banco é simulado: aqui se prova a porta da rota e o que ela manda ao banco (a pessoa e o nível).
@@ -14,7 +14,7 @@ const db = require("../finGraficosDb");
 const rota = require("../../FinGraficos/index.js");
 
 let n = 0;
-const sessao = (permissoes, extra = {}) => auth.reassinarSessao({ membroId: 91420, sid: `graf-ver-${++n}`, nome: "Presidente de Teste", via: "SENHA",
+const sessao = (permissoes, extra = {}) => auth.reassinarSessao({ membroId: 91420, sid: `graf-ver-${++n}`, nome: "Secretário de Teste", via: "SENHA",
   nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes, ...extra });
 const chamar = async (method, acao, token, body) => {
   const ctx = { bindingData: { acao }, log: Object.assign(() => { }, { error() { }, warn() { }, info() { } }) };

@@ -7,7 +7,7 @@
 // Quem vê: a tesouraria (financeiro) no escopo dela e o Conselho Fiscal. A Tesouraria Geral e o Conselho Fiscal veem a Igreja toda (com os 3
 // centros da Geral); a área, as congregações dela; a congregação, a dela. O gráfico guardado é só da pessoa: o de outra pessoa e o que não existe
 // têm a mesma resposta (404).
-// Quem só VÊ o Financeiro ("financeiro_ver", issue #142: o Presidente e o Secretário Geral) também guarda e apaga os PRÓPRIOS gráficos, no nível em que
+// Quem só VÊ o Financeiro ("financeiro_ver", issue #142: o Secretário Geral, ou quem tiver só ele) também guarda e apaga os PRÓPRIOS gráficos, no nível em que
 // os vê: não mexe no dinheiro, só na montagem dele (sempre pelo membroId de quem pede). Lançar, fechar e pagar continuam recusados nas outras rotas.
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");

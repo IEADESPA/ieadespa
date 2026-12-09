@@ -1,10 +1,12 @@
 <!-- Uma linha com a caixinha de marcar no lugar do ícone (r36Marca dentro do r28Pes): a caixinha azul-escura com o ✓ quando marcada, o título
-     ("40 · Novo Horizonte") e a linha de baixo ("hoje na Área 9"). A linha inteira marca e desmarca; a que não pode vem apagada. -->
+     ("40 · Novo Horizonte") e a linha de baixo ("hoje na Área 9"). A linha inteira marca e desmarca; a que não pode vem apagada. `fim`: o que fica à direita, fora da marca (a virada: o
+     "Pôr o novo ›"). -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import Icone from "../../comum/Icone.svelte";
 
-  interface Props { titulo: string; sub?: string; marcada: boolean; desligada?: boolean; alt?: number; onmudar: (marcada: boolean) => void }
-  let { titulo, sub = "", marcada, desligada = false, alt = 42, onmudar }: Props = $props();
+  interface Props { titulo: string; sub?: string; marcada: boolean; desligada?: boolean; alt?: number; onmudar: (marcada: boolean) => void; fim?: Snippet }
+  let { titulo, sub = "", marcada, desligada = false, alt = 42, onmudar, fim }: Props = $props();
 </script>
 
 <li class="linha" class:desligada style:min-height="{alt}px">
@@ -13,6 +15,7 @@
     <span class="marca" class:on={marcada} aria-hidden="true">{#if marcada}<Icone nome="check" tam={13} traco={3} />{/if}</span>
     <span class="txt"><strong>{titulo}</strong>{#if sub}<small>{sub}</small>{/if}</span>
   </label>
+  {#if fim}{@render fim()}{/if}
 </li>
 
 <style>

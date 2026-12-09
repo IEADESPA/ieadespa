@@ -39,7 +39,9 @@ export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly strin
 
 /** a linha do que o cargo NÃO vê do dinheiro (o mesmo módulo, de outro nível). As três do desenho (o tesoureiro da congregação, o tesoureiro geral e o
  *  pastor de área); as outras três seguem o mesmo jeito. */
-export function oQueNaoVe(nivel: NivelDoCargo, comFinanceiro: boolean): string {
+export function oQueNaoVe(nivel: NivelDoCargo, comFinanceiro: boolean, soVeOFinanceiro = false): string {
+  // o Presidente e o Secretário Geral (decisão de 09/12/2026): veem, sem mexer
+  if (soVeOFinanceiro) return "Vê o Financeiro da igreja toda, só para ler: receber o repasse, o caixa único e o rateio são do tesoureiro geral.";
   if (nivel === "CONGREGACAO") return comFinanceiro
     ? "Do Financeiro da área e da Geral, não vê nada: o repasse recebido, o caixa único e o rateio são do tesoureiro geral."
     : "O Financeiro não entra: o dinheiro da congregação quem vê é o tesoureiro.";
@@ -51,8 +53,12 @@ export function oQueNaoVe(nivel: NivelDoCargo, comFinanceiro: boolean): string {
     : "O Financeiro não entra: o dinheiro da igreja toda quem vê é o tesoureiro geral.";
 }
 
-/** "Membros e Estrutura", "os 3 módulos", "Financeiro", "nenhum módulo" */
-export function resumoDosModulos(lista: readonly ModuloDoPerfil[]): string {
+/** "Membros e Estrutura", "os 3 módulos", "Financeiro", "nenhum módulo"; com o que só vê: "Membros e Estrutura · vê o Financeiro" */
+export function resumoDosModulos(lista: readonly ModuloDoPerfil[], soVe: readonly ModuloDoPerfil[] = []): string {
+  const ve = soVe.length ? ` · vê o ${soVe.map(nomeDoModulo).join(" e o ")}` : "";
+  return resumoSo(lista) + ve;
+}
+function resumoSo(lista: readonly ModuloDoPerfil[]): string {
   if (!lista.length) return "nenhum módulo";
   if (lista.length === MODULOS.length) return `os ${MODULOS.length} módulos`;
   const nomes = lista.map(nomeDoModulo);

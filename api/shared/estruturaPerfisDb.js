@@ -13,6 +13,10 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const MODULOS = ["membros", "financeiro", "estrutura"];
 const NIVEIS = ["CONGREGACAO", "AREA", "GERAL"];
 const NIVEIS_COM_ACESSO_PELO_CARGO = new Set(["CONGREGACAO", "AREA"]);
+// o Presidente e o Secretário Geral só VEEM o Financeiro (decisão dele de 09/12/2026, #142: a permissão de ver vem da tela de Permissões): o módulo inteiro
+// não entra no perfil deles, e a tela mostra "só vê"
+const SO_VEEM_O_FINANCEIRO = new Set(["Presidente", "Secretário Geral"]);
+const soVe = (c) => (c.Nivel === "GERAL" && SO_VEEM_O_FINANCEIRO.has(c.Nome) ? ["financeiro"] : []);
 const naOrdem = (lista) => MODULOS.filter((m) => lista.includes(m));
 // o mandato que vale hoje: não foi encerrado, já começou e não venceu
 const VIGENTE = "m.EncerradoEm IS NULL AND m.Inicio <= @hoje AND m.Fim >= @hoje";
@@ -34,7 +38,7 @@ async function perfis(pool, hoje) {
     nivel,
     cargos: cargos.filter((c) => c.Nivel === nivel).sort((a, b) => Number(a.Ordem) - Number(b.Ordem)).map((c) => ({
       cargoId: Number(c.CargoId), nome: c.Nome, nivel: c.Nivel, posicoes: Number(c.Posicoes),
-      modulos: naOrdem(mods.filter((x) => Number(x.CargoId) === Number(c.CargoId)).map((x) => x.Modulo)), pessoas: quantas.get(Number(c.CargoId)) || 0
+      modulos: naOrdem(mods.filter((x) => Number(x.CargoId) === Number(c.CargoId)).map((x) => x.Modulo)), soVe: soVe(c), pessoas: quantas.get(Number(c.CargoId)) || 0
     }))
   }));
   return { grupos };
@@ -76,6 +80,10 @@ async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
     const rq = () => new sql.Request(t).input("id", sql.Int, cargoId);
     const cargo = (await rq().query(`SELECT CargoId, Nome, Nivel, Posicoes FROM EstruturaCargos WITH (UPDLOCK, HOLDLOCK) WHERE CargoId = @id AND Ativo = 1`)).recordset[0];
     if (!cargo) { fechou = true; await t.rollback(); return { erro: { status: 404, body: { sucesso: false, mensagem: "Cargo não encontrado." } } }; }
+    if (modulos.some((m) => soVe(cargo).includes(m))) {
+      fechou = true; await t.rollback();
+      return { erro: { status: 409, body: { sucesso: false, mensagem: `O ${cargo.Nome} só vê o Financeiro: o módulo inteiro não entra no cargo.` } } };
+    }
     const antes = naOrdem((await rq().query(`SELECT Modulo FROM EstruturaPerfis WHERE CargoId = @id`)).recordset.map((l) => l.Modulo));
     const mudou = antes.join(",") !== modulos.join(",");
     if (mudou) {
@@ -98,7 +106,7 @@ async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
     const pessoas = (await pool.request().input("id", sql.Int, cargoId).input("hoje", sql.Date, hoje)
       .query(`SELECT COUNT(DISTINCT m.MembroId) AS n FROM EstruturaMandatos m WHERE m.CargoId = @id AND ${VIGENTE}`)).recordset[0];
     return { status: 200, body: { sucesso: true, mudou, sessoesEncerradas,
-      cargo: { cargoId: Number(cargo.CargoId), nome: cargo.Nome, nivel: cargo.Nivel, posicoes: Number(cargo.Posicoes), modulos, pessoas: Number(pessoas && pessoas.n) || 0 } } };
+      cargo: { cargoId: Number(cargo.CargoId), nome: cargo.Nome, nivel: cargo.Nivel, posicoes: Number(cargo.Posicoes), modulos, soVe: soVe(cargo), pessoas: Number(pessoas && pessoas.n) || 0 } } };
   } catch (e) {
     if (!fechou) { try { await t.rollback(); } catch (_) { /* a transação já pode ter sido encerrada pelo servidor */ } }
     throw e;

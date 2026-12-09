@@ -407,6 +407,31 @@ async function criarTermoNaTransacao(t, mandatoId) {
   throw new Error("termo de posse: não deu para sortear um código livre");
 }
 
+// Os termos de muitos mandatos de uma vez (a virada da Geral, shared/estruturaViradaDb.js): a mesma regra do criarTermoNaTransacao, numa consulta só (sem
+// consulta dentro de laço). Os códigos são sorteados sem repetir dentro do lote; o que bater num código já guardado (chance desprezível) é sorteado de novo.
+// Devolve o Map mandatoId -> termoId (só os cargos com modelo da parte 1).
+async function criarTermosNaTransacao(t, mandatoIds) {
+  const feitos = new Map();
+  let faltam = [...mandatoIds];
+  for (let i = 0; i < 5 && faltam.length; i++) {
+    const usados = new Set();
+    const lista = faltam.map((m) => { let c; do { c = gerarCodigo(); } while (usados.has(c)); usados.add(c); return { m, c }; });
+    const r = (await new sql.Request(t).input("lista", sql.NVarChar(sql.MAX), JSON.stringify(lista)).query(`
+      INSERT INTO EstruturaTermos (MandatoId, Ano, Codigo)
+      OUTPUT INSERTED.TermoId, INSERTED.MandatoId
+      SELECT em.MandatoId, em.Ano, j.c FROM OPENJSON(@lista) WITH (m INT N'$.m', c CHAR(11) N'$.c') j
+      JOIN EstruturaMandatos em ON em.MandatoId = j.m JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+      WHERE ec.TermoModelo IS NOT NULL AND NOT EXISTS (SELECT 1 FROM EstruturaTermos x WHERE x.Codigo = j.c);
+      SELECT em.MandatoId FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+      WHERE ec.TermoModelo IS NOT NULL AND em.MandatoId IN (SELECT m FROM OPENJSON(@lista) WITH (m INT N'$.m'))`)).recordsets;
+    for (const x of r[0] || []) feitos.set(x.MandatoId, x.TermoId);
+    const comModelo = new Set((r[1] || []).map((x) => x.MandatoId));
+    faltam = faltam.filter((m) => comModelo.has(m) && !feitos.has(m));
+  }
+  if (faltam.length) throw new Error("termo de posse: não deu para sortear um código livre");
+  return feitos;
+}
+
 // A posse não mexe na senha da pessoa (a senha nunca cai por causa de cargo: decisão final do Presidente de 08/12/2026, que substitui a de 04/12). O acesso
 // do cargo da congregação e da área chega quando ela aceita o termo de posse (shared/acessoPeloCargo.js; o aceite reassina a MESMA sessão).
 // O cargo, o lugar e quem pode pôr (prepararPosse) e a pessoa, no alcance da busca de "Quem": a conferência do "Dar a posse" e de "como fica o acesso" de quem
@@ -483,4 +508,4 @@ async function porNoCargo(pool, visao, pedido, hoje) {
 }
 
 module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, pessoaParaPosse, porNoCargo,
-  criarTermoNaTransacao, prepararPosse, lerTodosCargos, lerMandatosDoPainel, marcarTermosPendentes, recusa };
+  criarTermoNaTransacao, criarTermosNaTransacao, prepararPosse, lerTodosCargos, lerMandatosDoPainel, marcarTermosPendentes, recusa };

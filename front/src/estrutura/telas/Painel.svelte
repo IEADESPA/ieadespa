@@ -104,6 +104,7 @@
     if (!a.acao) return;
     if (a.acao.tela === "preencher") ir({ tela: "preencher", alvo: a.acao.alvo });
     else if (a.acao.tela === "assinar") ir({ tela: "assinar" });
+    else if (a.acao.tela === "virada") ir({ tela: "virada" });
     else if (a.acao.tela === "resolver") {
       escolhido = a.acao.chave;
       if (celular) document.getElementById("o-que-fazer")?.scrollIntoView({ behavior: "smooth", block: "start" });

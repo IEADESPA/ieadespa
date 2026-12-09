@@ -204,8 +204,10 @@ describe("o painel da Geral", () => {
       ["Boa Sorte sem dirigente", "Área 7 · desde 20/10", "Pôr"],
       ["Área 7 sem pastor de área", "ninguém no cargo ainda", "Pôr"],
       ["Tesoureiro Geral vago", "ninguém no cargo ainda", "Preencher"],
-      ["A diretoria geral de 2027", "os cargos da Geral vencem em 31/12", null]
+      ["A diretoria geral de 2027", "os cargos da Geral vencem em 31/12", "Montar"]
     ]);
+    // r32 com a r33: o "Montar ›" abre a virada do executivo (os dirigentes e os pastores de área que continuam)
+    expect(p.precisa[4].acao).toEqual({ rotulo: "Montar", tela: "virada" });
     expect(p.precisa[3].acao.alvo).toEqual({ cargoId: 23, posicao: 1, lugarTipo: "GLOBAL", lugarId: null, rotulo: "Tesoureiro Geral", lugarNome: "a Geral", vagoDesde: null });
     expect(p.precisa.every((x) => x.meu)).toBe(true);
   });

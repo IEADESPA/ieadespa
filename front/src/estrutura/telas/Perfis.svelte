@@ -92,7 +92,7 @@
 
 {#snippet linhaDoCargo(c: PerfilDoCargo)}
   <span class="ic" aria-hidden="true"><Icone nome="escudo" tam={15} traco={2} /></span>
-  <span class="txt"><strong>{nomeNaLista(c.nome, c.posicoes)}</strong><small>{pessoas(c.pessoas)} · {resumoDosModulos(c.modulos)}</small></span>
+  <span class="txt"><strong>{nomeNaLista(c.nome, c.posicoes)}</strong><small>{pessoas(c.pessoas)} · {resumoDosModulos(c.modulos, c.soVe)}</small></span>
 {/snippet}
 
 {#snippet lista(d: PerfisDosCargos)}
@@ -163,11 +163,13 @@
   <div class="modulos" class:celular role="group" aria-label="Os módulos do cargo de {nomeNaLista(c.nome, c.posicoes)}">
     {#each MODULOS as m (m.chave)}
       {@const on = ligados.includes(m.chave)}
-      <button type="button" class="mod" class:on role="switch" aria-checked={on} onclick={() => alternar(m.chave)}>
+      <!-- o que o cargo só vê (o Financeiro do Presidente e do Secretário Geral, 09/12/2026) não se liga: "só vê" -->
+      {@const ve = c.soVe.includes(m.chave)}
+      <button type="button" class="mod" class:on role="switch" aria-checked={on} disabled={ve} onclick={() => alternar(m.chave)}>
         {#if celular}
-          <span class="mod-nome">{m.nome}</span><span class="mod-sub">{on ? "entra" : "não entra"}</span>
+          <span class="mod-nome">{m.nome}</span><span class="mod-sub">{ve ? "só vê" : on ? "entra" : "não entra"}</span>
         {:else}
-          <span class="mod-txt"><span class="mod-nome">{m.nome}</span><span class="mod-sub">{on ? "entra no cargo" : "não entra"}</span></span>
+          <span class="mod-txt"><span class="mod-nome">{m.nome}</span><span class="mod-sub">{ve ? "só vê, sem mexer" : on ? "entra no cargo" : "não entra"}</span></span>
         {/if}
         <Interruptor ligado={on} />
       </button>
@@ -227,7 +229,7 @@
             {#snippet direita()}<Chip tom="info">{pessoas(c.pessoas)}</Chip>{/snippet}
             {@render perfil(c)}
             {@render caixas(c)}
-            <p class="nota">{oQueNaoVe(c.nivel, ligados.includes("financeiro"))}</p>
+            <p class="nota">{oQueNaoVe(c.nivel, ligados.includes("financeiro"), c.soVe.includes("financeiro"))}</p>
             <div class="botoes">
               <span class="principal"><Botao tipo="ouro" icone="chave" largo ocupado={salvando} onclick={salvar}>Salvar o perfil</Botao></span>
               <Botao tipo="linha" icone="pessoas" largo onclick={verQuem}>Quem tem este cargo</Botao>
@@ -266,6 +268,7 @@
   .mod { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--sv-borda); background: var(--sv-sup); font: inherit;
     text-align: left; cursor: pointer; color: var(--sv-texto); min-width: 0; }
   .mod.on { border-color: #86B89A; background: #F0FAF3; }
+  .mod:disabled { cursor: default; opacity: .7; }
   :global(html[data-tema="escuro"]) .mod.on { border-color: #166534; background: #14532D; }
   .mod-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
   .mod-nome { font-size: 13.5px; font-weight: 700; color: var(--sv-suave); }

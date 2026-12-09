@@ -11,6 +11,7 @@
      congregação com o cadeado e a busca à esquerda; "Quem a busca achou" (só membros; o escolhido marcado, quem ainda não tem os 90 dias com o
      cadeado) e o que vai acontecer à direita; "Pôr no cargo". As datas do mandato continuam (dúvida 12: sem elas não há como pôr o fim). -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
   import Botao from "../../comum/Botao.svelte";
@@ -96,8 +97,10 @@
   const subDe = (p: Candidato) => `matrícula ${numero(p.matricula)} · ${p.funcao === "em comunhão" ? "membro em comunhão" : p.funcao}${p.congregacao ? ` · ${p.congregacao}` : ""}`;
 
   // ---------- as datas: hoje e a virada do ano ----------
-  let inicio = $state(hoje);
-  let fim = $state(`${hoje.slice(0, 4)}-12-31`);
+  // a virada (r33-posse "virada"): o "Pôr o novo ›" já vem com o 01/01 do ano que vem (a tela é refeita a cada alvo: vale o primeiro)
+  const comeco = untrack(() => alvo.inicio) ?? hoje;
+  let inicio = $state(comeco);
+  let fim = $state(`${comeco.slice(0, 4)}-12-31`);
   function mudouInicio(v: string) {
     inicio = v;
     // o mandato não passa da virada: "Começa em" noutro ano leva o "Termina em" para o 31/12 dele
@@ -187,7 +190,7 @@
   {:else}
     <div class="campo">
       <span class="rot">O cargo</span>
-      <div class="caixa fixa"><Icone nome="maleta" tam={16} traco={2} /><span>{cargoDoLugar}{alvo.vagoDesde ? ` · vago desde ${dataBr(alvo.vagoDesde).slice(0, 5)}` : " · vago"}</span></div>
+      <div class="caixa fixa"><Icone nome="maleta" tam={16} traco={2} /><span>{cargoDoLugar}{alvo.inicio ? ` · ${alvo.inicio.slice(0, 4)}` : alvo.vagoDesde ? ` · vago desde ${dataBr(alvo.vagoDesde).slice(0, 5)}` : " · vago"}</span></div>
     </div>
   {/if}
   <div class="campo">

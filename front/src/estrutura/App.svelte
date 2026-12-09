@@ -21,6 +21,7 @@
   import SemCargo from "./telas/SemCargo.svelte";
   import Subir from "./telas/Subir.svelte";
   import Vagos from "./telas/Vagos.svelte";
+  import Virada from "./telas/Virada.svelte";
   import ModeloNovo from "./telas/ModeloNovo.svelte";
   // os termos guardados (F10c, r35-guardados)
   import TermosGuardados from "./telas/TermosGuardados.svelte";
@@ -59,7 +60,7 @@
   const DE_AREAS = { nova: "Congregação nova", areaNova: "Área nova", trocarPastor: "Trocar o pastor" } as const;
   type TelaDeAreas = keyof typeof DE_AREAS;
   type TelaDaMudanca = "mudar" | "juntar" | "chegaram";
-  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | "semCargo" | "subir" | "vagos" | "modeloNovo" | "guardados"
+  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | "semCargo" | "subir" | "vagos" | "virada" | "modeloNovo" | "guardados"
     | TelaDaAgenda | TelaDeAreas | TelaDaMudanca>, string> = {
     painel: "Painel da estrutura", cultos: "Cultos e pontos", mapa: "Mapa", diretoria: "Diretoria e cargos", acessos: "Acessos dos cargos",
     termos: "Termos de posse", assinar: "Termos para assinar", agenda: "Agenda padrão", modelos: "Modelos do termo", perfis: "Perfis de acesso",
@@ -133,6 +134,10 @@
       if (nomeDaTela) partes.push({ rotulo: nomeDaTela, ir: () => voltar() });
       partes.push({ rotulo: ROTULOS.diretoria }, { rotulo: "O 2º passa a 1º" });
       titulo = "O 2º passa a 1º";
+    } else if (r.tela === "virada") {
+      // r33-posse "virada": "Estrutura › Diretoria e cargos › A virada para 2027"; no celular, a barra diz "A virada para 2027"
+      titulo = nomeDaTela || "A virada do ano";
+      partes.push({ rotulo: ROTULOS.diretoria }, { rotulo: titulo });
     } else if (r.tela === "vagos") {
       // r36-vago "area" e "geral": "Estrutura › Área 2 › Painel" / "Estrutura › Painel"; no celular, a barra diz "Cargos vagos"
       const area = nivel === "area" ? inicio.dados?.areas[0] : undefined;
@@ -221,6 +226,7 @@
         {:else if nav.rota.tela === "semCargo"}<SemCargo celular={tela.celular} />
         {:else if nav.rota.tela === "subir"}{@const r = nav.rota}<Subir mandatoId={r.mandatoId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "vagos"}<Vagos celular={tela.celular} />
+        {:else if nav.rota.tela === "virada"}<Virada celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "acessos"}{@const r = nav.rota}<Acessos celular={tela.celular} lugar={r.lugar} onlugar={(n, t) => { nomeDaTela = n; tipoDosAcessos = t; }} />
         {:else if nav.rota.tela === "balcao"}{@const r = nav.rota}<Balcao termoId={r.termoId} celular={tela.celular} />
         {:else if nav.rota.tela === "cultos"}{@const r = nav.rota}

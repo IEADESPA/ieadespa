@@ -462,6 +462,14 @@ case "$1" in
     migrar 434 2
     base salvar cenario-434
     ;;
+  preparar-435)
+    # FASE 10, a Estrutura, a virada da Geral (r33-posse "virada", 09/12/2026): a partir da "cenario-434", a 435 duas vezes (a marca de quem não continua
+    # no ano que vem, EstruturaMandatos.NaoContinua; prova a idempotência); salva "cenario-435". O e2e-437 (a virada) roda nela.
+    cd "$AQUI"
+    base restaurar cenario-434
+    migrar 435 2
+    base salvar cenario-435
+    ;;
   roteiro)
     shift
     cd "$AQUI"

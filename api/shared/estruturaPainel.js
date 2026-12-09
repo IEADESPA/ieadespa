@@ -196,7 +196,8 @@ function avisosDaGeral(L, hoje) {
       l.podePreencher, acao(l, "Preencher", "GLOBAL", null, "a Geral")));
   }
   if (mesDe(hoje) === 12 && L.geral && venceNaVirada(L.geral.diretoria, ano).length) {
-    avisos.push(aviso("virada", "calendario", "ouro", `A diretoria geral de ${ano + 1}`, "os cargos da Geral vencem em 31/12", true, null,
+    // o "Montar ›" (r32) abre a virada do executivo (r33-posse "virada": os dirigentes e os pastores de área que continuam no ano que vem)
+    avisos.push(aviso("virada", "calendario", "ouro", `A diretoria geral de ${ano + 1}`, "os cargos da Geral vencem em 31/12", true, { rotulo: "Montar", tela: "virada" },
       { texto: faltamAteAVirada(hoje), tom: "ouro" }));
   }
   return avisos;

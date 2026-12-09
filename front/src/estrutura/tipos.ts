@@ -92,6 +92,8 @@ export interface AlvoPosse {
   readonly vagoDesde: string | null;
   /** F6e (r36-novo2): o 2º vago porque o 2º subiu a 1º ("a Sueli"): a tela vira "Escolher o novo 2º ..." */
   readonly subiu?: string;
+  /** AAAA-MM-DD: o "Começa em" já escrito (a virada: o "Pôr o novo ›" põe o de AAAA a partir de 01/01) */
+  readonly inicio?: string;
 }
 
 /** quem pode tomar posse (GET estrutura/candidatos) */
@@ -198,7 +200,9 @@ export type AcaoDoAviso =
   /** F6e (r36-vago): o cargo que acabou por causa: o "Resolver" abre o "o que fazer" (o cartão de `resolver` com a mesma chave) */
   | { readonly rotulo: string; readonly tela: "resolver"; readonly chave: string }
   /** F6e: o termo pendente: "Lembrar" põe o aviso no sino de quem ainda não aceitou */
-  | { readonly rotulo: string; readonly tela: "lembrar"; readonly mandatoId: number };
+  | { readonly rotulo: string; readonly tela: "lembrar"; readonly mandatoId: number }
+  /** a Geral, em dezembro: "A diretoria geral de AAAA · Montar ›" abre a virada do executivo (r33-posse "virada") */
+  | { readonly rotulo: string; readonly tela: "virada" };
 export interface AvisoDoPainel {
   readonly chave: string;
   readonly icone: string;
@@ -475,6 +479,8 @@ export type NivelDoCargo = "CONGREGACAO" | "AREA" | "GERAL";
 export interface PerfilDoCargo {
   readonly cargoId: number; readonly nome: string; readonly nivel: NivelDoCargo; readonly posicoes: number;
   readonly modulos: readonly ModuloDoPerfil[]; readonly pessoas: number;
+  /** o módulo que o cargo só VÊ (o Presidente e o Secretário Geral: o Financeiro; decisão de 09/12/2026): não se liga, a tela diz "só vê" */
+  readonly soVe: readonly ModuloDoPerfil[];
 }
 export interface PerfisDosCargos { readonly hoje: string; readonly grupos: readonly { readonly nivel: NivelDoCargo; readonly cargos: readonly PerfilDoCargo[] }[] }
 /** "Quem tem este cargo": GET /api/estrutura/perfis/{cargoId}. `valendo`: o termo aceito (null na Geral, que não passa pelo termo) */
@@ -545,3 +551,45 @@ export interface TelaSemCargo {
 export interface SemCargoDado { readonly mandatoId: number; readonly termoId: number | null; readonly nome: string; readonly lugar: string; readonly perfil: string; readonly fim: string }
 /** POST /api/estrutura/sem-cargo/{mandatoId} */
 export interface SemCargoTirado { readonly nome: string; readonly sessoesEncerradas: number }
+
+/** a virada do ano da Geral (GET estrutura/virada; r33-posse "virada"): os dirigentes e os pastores de área de agora e quem continua no ano que vem */
+export type EstadoDaVirada = "A_MANDAR" | "MANDADO" | "NAO_CONTINUA" | "NOVO_POSTO" | "SEM_NINGUEM";
+export interface LinhaDaVirada {
+  readonly chave: string;
+  readonly lugarTipo: "CONGREGACAO" | "AREA";
+  readonly lugarId: number;
+  readonly numero: number | null;
+  /** "7 · Vila Nova" ou "Área 2" */
+  readonly titulo: string;
+  /** "Pr. Abel Nogueira · continua em 2027", "Pb. Sérgio Alves não continua · sai em 31/12" */
+  readonly sub: string;
+  readonly estado: EstadoDaVirada;
+  readonly marcada: boolean;
+  /** a marca se tira (e se põe de volta) só até o termo do ano que vem sair */
+  readonly podeMarcar: boolean;
+  /** o mandato de agora (o que vence em 31/12); null sem ninguém no cargo */
+  readonly mandatoId: number | null;
+  /** "Pôr o novo ›": o cargo do ano que vem, a partir de 01/01 */
+  readonly porONovo: AlvoPosse | null;
+}
+export interface GrupoDaVirada { readonly linhas: readonly LinhaDaVirada[]; readonly continuam: number; readonly total: number }
+export interface Virada {
+  readonly hoje: string;
+  /** o ano que vem (2027) e o de agora (2026) */
+  readonly ano: number;
+  readonly deAno: number;
+  readonly numeros: {
+    readonly dirigentes: { readonly continuam: number; readonly total: number };
+    readonly pastores: { readonly continuam: number; readonly total: number };
+    readonly paraPor: number;
+    /** o que vai no "Mandar os N termos" (os marcados ainda sem o termo do ano que vem) */
+    readonly aMandar: { readonly total: number; readonly dirigentes: number; readonly pastores: number };
+    /** os dias até 31/12 */
+    readonly dias: number;
+  };
+  /** os dirigentes, por área (a congregação sem área no fim, em "Sem área", com id null) */
+  readonly areas: readonly (GrupoDaVirada & { readonly id: number | null; readonly nome: string })[];
+  readonly pastores: GrupoDaVirada;
+}
+/** POST /api/estrutura/virada */
+export interface ViradaMandada { readonly ano: number; readonly mandados: number; readonly dirigentes: number; readonly pastores: number }

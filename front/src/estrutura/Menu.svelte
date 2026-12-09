@@ -37,8 +37,9 @@
   function escolher(k: ChaveMenu) {
     let r: Rota;
     if (k === "ficha") r = nivel === "area" ? { tela: "area", areaId: null } : { tela: "ficha", congregacaoId: null, aba: "resumo" };
-    // "Diretoria e cargos": ENQUANTO a tela da virada (a diretoria do ano que vem) não está pronta, leva à diretoria do nível na ficha ("para conferir")
-    else if (k === "diretoria") r = nivel === "area" ? { tela: "area", areaId: null } : { tela: "ficha", congregacaoId: null, aba: "diretoria" };
+    // "Diretoria e cargos": a Geral, a virada do executivo (r33-posse "virada": "Estrutura › Diretoria e cargos › A virada para 2027"); a área, a ficha
+    // da área; o local, ENQUANTO a diretoria de janeiro (r33-posse "janeiro") não está pronta, a diretoria na ficha ("para conferir")
+    else if (k === "diretoria") r = nivel === "geral" ? { tela: "virada" } : nivel === "area" ? { tela: "area", areaId: null } : { tela: "ficha", congregacaoId: null, aba: "diretoria" };
     else if (k === "cultos") r = { tela: "cultos", congregacaoId: null };
     else r = { tela: k };
     ir(r, true);

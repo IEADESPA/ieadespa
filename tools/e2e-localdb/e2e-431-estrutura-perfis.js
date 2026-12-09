@@ -39,7 +39,7 @@ async function principal() {
              VALUES (@id, @n, N'ATIVO', N'EM_COMUNHAO', @c, @s, '1980-01-01', '2015-01-01')`, { id, n: nome, c: vn, s: sexo });
   }
   const cargo = (nivel, nome) => escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = @n AND Nome = @c", { n: nivel, c: nome });
-  const K = { tes: await cargo("CONGREGACAO", "Tesoureiro"), tesGeral: await cargo("GERAL", "Tesoureiro Geral") };
+  const K = { tes: await cargo("CONGREGACAO", "Tesoureiro"), tesGeral: await cargo("GERAL", "Tesoureiro Geral"), pres: await cargo("GERAL", "Presidente") };
 
   console.log("== a leitura: os 10 cargos, com as marcas da r36 ==");
   const ler = await PERFIS(geral());
@@ -48,8 +48,16 @@ async function principal() {
   ok(ler.status === 200 && grupos.map((g) => g.nivel).join(",") === "CONGREGACAO,AREA,GERAL" && grupos.map((g) => g.cargos.length).join(",") === "4,3,3",
     "os 10 cargos da lista fixa em 3 níveis (4, 3 e 3), na ordem da tela", resumo(ler));
   ok(achar("Tesoureiro").modulos.join(",") === "financeiro" && achar("Dirigente").modulos.join(",") === "membros,estrutura"
-    && achar("Presidente").modulos.join(",") === "membros,financeiro,estrutura" && achar("Tesoureiro Geral").modulos.join(",") === "financeiro",
-  "as marcas de partida da r36 (na ordem membros, financeiro, estrutura)", JSON.stringify(grupos.flatMap((g) => g.cargos).map((c) => [c.nome, c.modulos])));
+    && achar("Presidente").modulos.join(",") === "membros,estrutura" && achar("Tesoureiro Geral").modulos.join(",") === "financeiro",
+  "as marcas de partida da r36 (na ordem membros, financeiro, estrutura); o Presidente sem o Financeiro inteiro (09/12)", JSON.stringify(grupos.flatMap((g) => g.cargos).map((c) => [c.nome, c.modulos])));
+  ok(achar("Presidente").soVe.join(",") === "financeiro" && achar("Secretário Geral").soVe.join(",") === "financeiro" && achar("Tesoureiro Geral").soVe.length === 0
+    && achar("Dirigente").soVe.length === 0, "o Presidente e o Secretário Geral só VEEM o Financeiro (decisão de 09/12/2026); os outros cargos, nada de só ver",
+  JSON.stringify(grupos.flatMap((g) => g.cargos).map((c) => [c.nome, c.soVe])));
+  const presFin = await PERFIS(geral(), "POST", K.pres, { modulos: ["membros", "financeiro", "estrutura"] });
+  const presDepois = await PERFIS(geral());
+  const presAinda = ((presDepois.body && presDepois.body.grupos) || []).flatMap((g) => g.cargos).find((c) => c.nome === "Presidente");
+  ok(presFin.status === 409 && /só vê o Financeiro/.test(presFin.body.mensagem) && presAinda && presAinda.modulos.join(",") === "membros,estrutura",
+    "pôr o Financeiro inteiro no Presidente: 409, nada muda", resumo(presFin));
 
   console.log("== só a Secretaria Geral ==");
   const loc = await PERFIS(L.LIDER(M.local, ["estrutura"], [VN]));

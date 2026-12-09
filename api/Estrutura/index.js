@@ -22,6 +22,11 @@
 // GET  /api/estrutura/subir/{mandatoId}  -> "O 2º passa a 1º": a tela (o mandato do 2º; quem põe aquele cargo, com o 1º vago)
 // POST /api/estrutura/subir/{mandatoId}  -> { confirmo: true } o 2º passa a 1º: o mandato de 2º fecha (SUBIU), o de 1º nasce hoje com o termo novo; o acesso
 //                                           não para (shared/estruturaVagoDb.js)
+// GET  /api/estrutura/virada            -> a virada do ano (r33-posse "virada"): os dirigentes e os pastores de área de agora, quem continua no ano que vem
+//                                           e quem não continua (shared/estruturaVirada.js); só a Geral
+// POST /api/estrutura/virada            -> { ano, mandatos } "Mandar os N termos de AAAA": o mandato do ano que vem e o termo de quem continua, de uma vez
+//                                           (shared/estruturaViradaDb.js); só a Geral
+// POST /api/estrutura/virada/{mandatoId} -> { continua } a marca da linha ("não continua · sai em 31/12"); só a Geral, até o termo do ano que vem sair
 // ESCOPO: a permissão "estrutura" (auth.exigirPermissao devolve a VISÃO dela) e o lugar no alcance (shared/estruturaDb.js). A congregação ou a área que não
 // existe e a que está fora do escopo recebem a MESMA resposta (404): a rota não serve de sonda. Quem põe cada cargo: shared/estrutura.js (podePor).
 // Id malformado ou pedido lixo: 400, sem ir ao banco.
@@ -36,11 +41,13 @@ const acessosDb = require("../shared/estruturaAcessosDb");
 const semCargoDb = require("../shared/estruturaSemCargoDb");
 const variosDb = require("../shared/estruturaVariosCargos");
 const vagoDb = require("../shared/estruturaVagoDb");
+const viradaRegras = require("../shared/estruturaVirada");
+const viradaDb = require("../shared/estruturaViradaDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
-const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir"],
-  POST: ["mandatos", "perfis", "lembrar", "sem-cargo", "subir"] };
+const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir", "virada"],
+  POST: ["mandatos", "perfis", "lembrar", "sem-cargo", "subir", "virada"] };
 const MODULOS = ["membros", "financeiro", "estrutura"];
 // os módulos do perfil: uma lista só com os três, sem repetir (vai na ordem da tela); qualquer outra coisa é null
 function lerModulos(corpo) {
@@ -192,6 +199,32 @@ module.exports = async function (context, req) {
       responder(r.status, r.body);
       return;
     }
+    if (acao === "virada") {
+      // só a Secretaria Geral monta a virada (r33: "só o executivo, renovado pela Geral"); a área e o local recebem o mesmo 403, com ou sem o mandato
+      if (regras.nivelDaVisao(visao) !== "geral") { responder(403, { sucesso: false, mensagem: "A virada do ano, só a Secretaria Geral faz." }); return; }
+      const comId = dados.id != null && dados.id !== "";
+      if (metodo === "GET") {
+        if (comId) { context.res = { status: 405, body: { sucesso: false, mensagem: "Método/rota não suportado." } }; return; }
+        responder(200, { sucesso: true, hoje, ...(await viradaDb.virada(await getPool(), hoje)) });
+        return;
+      }
+      if (comId) {
+        const mandatoId = auth.idDeRota(dados.id);
+        if (!mandatoId) { responder(400, { sucesso: false, mensagem: "Cargo inválido." }); return; }
+        const marca = viradaRegras.validarMarca(req.body);
+        if (marca.erro) { responder(400, { sucesso: false, mensagem: marca.erro }); return; }
+        const r = await viradaDb.marcar(await getPool(), visao, mandatoId, marca.continua, hoje);
+        if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+        responder(r.status, r.body);
+        return;
+      }
+      const pedido = viradaRegras.validarMandar(req.body, hoje);
+      if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
+      const r = await viradaDb.mandar(await getPool(), visao, pedido, hoje);
+      if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+      responder(r.status, r.body);
+      return;
+    }
     if (acao === "mandatos") {
       const pedido = regras.validarPosse(req.body, hoje);
       if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
@@ -209,7 +242,8 @@ module.exports = async function (context, req) {
   } catch (e) {
     context.log.error("[Estrutura]", acao, e && e.message);
     const falha = acao === "mandatos" ? "Não deu para dar a posse agora." : acao === "subir" && metodo === "POST" ? "Não deu para confirmar agora." : acao === "perfis" && metodo === "POST" ? "Não deu para salvar o perfil agora." : acao === "lembrar" ? "Não deu para lembrar agora."
-      : acao === "sem-cargo" && metodo === "POST" ? (dados.id ? "Não deu para tirar o acesso agora." : "Não deu para dar o acesso agora.") : "Não deu para abrir a Estrutura agora.";
+      : acao === "sem-cargo" && metodo === "POST" ? (dados.id ? "Não deu para tirar o acesso agora." : "Não deu para dar o acesso agora.")
+      : acao === "virada" && metodo === "POST" ? (dados.id ? "Não deu para marcar agora." : "Não deu para mandar os termos agora.") : "Não deu para abrir a Estrutura agora.";
     responder(500, { sucesso: false, mensagem: `${falha} Tente de novo em instantes.` });
   }
 };

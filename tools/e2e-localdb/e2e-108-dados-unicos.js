@@ -18,6 +18,7 @@
 //  13. o importador antigo: o nome de outra ficha fica de fora.
 process.env.AUTH_SECRET = "segredo-do-e2e-108-dados-unicos-" + "x".repeat(24);
 const fs = require("fs");
+const { spawn } = require("child_process");
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool } = L;
 
@@ -353,6 +354,45 @@ async function parteRotas() {
   ok(r.status === 200 && r.body.resumo && r.body.resumo.criados === 1 && r.body.resumo.atualizados === 1 && r.body.resumo.nomeRepetido === 1
     && Number(await escalar(`SELECT COUNT(*) FROM MembroReferencia WHERE MembroId = ${ID(110)}`)) === 0,
     "o nome de outra ficha fica de fora; o nome que não muda (a ficha antiga repetida) atualiza", corpoDe(r));
+
+  // 14. a corrida do nome (portão de 09/12/2026): o índice do nome não é único, então a conferência tem de ficar dentro da transação de quem grava, com a
+  //     faixa da chave travada. Seis pedidos ao mesmo tempo, cada um com a sua conexão, com o MESMO nome novo: só um grava.
+  console.log("== 14. a corrida do nome: seis pedidos ao mesmo tempo com o mesmo nome ==");
+  for (let i = 1; i <= 6; i++) await ficha(500 + i, { nome: `Pessoa ${i} Da Corrida Teste E2E108`, congregacaoId: VA });
+  const NOME_CAMPO = "Nome Da Corrida Campo Teste E2E108";
+  let rr = await disparar([1, 2, 3, 4, 5, 6].map((i) => ({ quem: "geral", rota: "EdicaoFicha/index.js", binding: { membroId: String(ID(500 + i)), acao: "campo" },
+    corpo: { campo: "nome", valor: NOME_CAMPO } })));
+  const comNome = (n) => escalar("SELECT COUNT(*) FROM MembroReferencia WHERE NomeChave = @n", { n });
+  ok(rr.filter((x) => x.sucesso === true).length === 1 && Number(await comNome(NOME_CAMPO)) === 1 && rr.every((x) => x.ok && x.status === 200),
+    "a ficha campo a campo: seis pedidos com o mesmo nome ao mesmo tempo, só um grava (os outros recusam, sem erro)", rr);
+  const NOME_NOVO = "Nome Da Corrida Cadastro Teste E2E108";
+  rr = await disparar([1, 2, 3, 4, 5, 6].map(() => ({ quem: "geral", rota: "GestaoPessoas/index.js", corpo: { nome: NOME_NOVO, congregacaoId: VA, gerarMatricula: true, status: "ATIVO" } })));
+  ok(rr.filter((x) => x.sucesso === true).length === 1 && Number(await comNome(NOME_NOVO)) === 1 && rr.every((x) => x.ok && x.status === 200),
+    "o cadastro novo: seis pedidos com o mesmo nome ao mesmo tempo, só uma ficha nasce", rr);
+}
+
+// um processo = uma conexão própria: espera o instante T0 e faz UMA chamada à rota real (as corridas da seção 14; o mesmo jeito do e2e-91)
+async function filho() {
+  const spec = JSON.parse(process.argv[3]);
+  await obterPool();
+  const espera = spec.t0 - Date.now();
+  if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+  try {
+    const res = await chamarRota(spec.rota, { metodo: "POST", token: tok[spec.quem](), binding: spec.binding || {}, corpo: spec.corpo || {} });
+    const b = res.body || {};
+    process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: true, status: res.status, sucesso: b.sucesso, mensagem: b.mensagem }) + "\n");
+  } catch (e) {
+    process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: false, erro: e && e.message }) + "\n");
+  }
+  L.shimEncerrar();
+}
+async function disparar(specs) {
+  const t0 = Date.now() + 7000 + specs.length * 800;
+  return Promise.all(specs.map((s, i) => new Promise((resolve) => {
+    const p = spawn(process.execPath, ["-r", L.path.join(__dirname, "shim-mssql.js"), __filename, "filho", JSON.stringify({ n: i, t0, ...s })], { env: process.env });
+    let saida = ""; p.stdout.on("data", (d) => { saida += d; });
+    p.on("exit", () => { const m = saida.split("\n").find((l) => l.startsWith("@@RESULTADO@@")); resolve(m ? JSON.parse(m.slice(13)) : { ok: false, erro: "sem resultado" }); });
+  })));
 }
 
 async function principal() {
@@ -361,4 +401,5 @@ async function principal() {
   await parteRotas();   // (as fichas da parte 2 ficam: a base é restaurada a cada roteiro, e os casos e pedidos apontam para elas)
   fim("e2e-108 dados que não repetem");
 }
-principal().catch((e) => { console.log("ERRO no roteiro:", e && e.stack ? e.stack : e); L.shimEncerrar(); process.exitCode = 1; });
+if (process.argv[2] === "filho") filho();
+else principal().catch((e) => { console.log("ERRO no roteiro:", e && e.stack ? e.stack : e); L.shimEncerrar(); process.exitCode = 1; });

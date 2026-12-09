@@ -821,6 +821,12 @@ module.exports = async function (context, req) {
         if (recusa) { await desistir(); return recusa; }
       }
       await territorioDb.travarBairroDaFicha(rq, prepEnd);   // com um bairro da lista, a linha única é refeita com o bairro travado (revisão de 06/11/2026)
+      // #124 — o nome completo (sem índice único) conferido de novo aqui dentro, com a faixa travada até o fim: outro cadastro com o mesmo nome no mesmo
+      // instante espera e, depois, recusa (a conferência de fora, acima, é a que responde e abre o caso da Geral)
+      if (unicosQueMudam.nome !== undefined && (await dadosUnicosDb.nomeEmOutraFicha(rq, nome, existia ? Number(membroId) : null)) != null) {
+        await desistir();
+        return "NOME_REPETIDO";
+      }
       const gravacao = await gravarPessoa(preencher(rq()), prepEnd);
       if (!gravacao.gravou) { await desistir(); return "FICHA_MUDOU"; }
       if (mexeNoHistorico) await escadaDb.sincronizarCadastroNaTransacao(transacao, { membroId, cargoAnterior, cargoNovo, desde: cargoDesdeFinal, por: usuario.membroId });
@@ -882,6 +888,10 @@ module.exports = async function (context, req) {
     }
     if (desfecho === "LICENCA_ABERTA") {
       context.res = { status: 409, body: { sucesso: false, mensagem: MSG_LICENCA_ABERTA } };
+      return;
+    }
+    if (desfecho === "NOME_REPETIDO") {
+      context.res = { status: 200, body: { sucesso: false, mensagem: `${dadosUnicos.CAMPOS.nome.este} acabou de ser gravado em outra ficha. Confira e tente de novo.`, campoRepetido: "nome" } };
       return;
     }
     if (desfecho === "FICHA_MUDOU") {

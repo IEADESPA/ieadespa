@@ -52,6 +52,23 @@ describe("procurar: uma ida ao banco, só os campos que vieram, com o valor norm
     await dudb.procurar(() => p.request(), { telefone: "+55 (91) 98888-7777", cpf: "012.345.678-90" });
     expect(mockConsultas[0].inputs).toMatchObject({ telefone: "91988887777", cpf: "01234567890" });
   });
+  test("travar (dentro da transação de quem grava): a faixa da chave fica presa até o fim (UPDLOCK, HOLDLOCK); sem travar, a leitura é a comum", async () => {
+    const p = await poolSimulado();
+    await dudb.procurar(() => p.request(), { nome: "José Teste" }, { travar: true });
+    expect(mockConsultas[0].sql).toMatch(/FROM MembroReferencia WITH \(UPDLOCK, HOLDLOCK\) WHERE NomeChave = @nome/);
+    await dudb.procurar(() => p.request(), { nome: "José Teste" });
+    expect(mockConsultas[1].sql).not.toMatch(/UPDLOCK/);
+  });
+  test("nomeEmOutraFicha: a matrícula da outra ficha com o nome, com a trava, sem contar a própria", async () => {
+    const p = await poolSimulado();
+    quando(/NomeChave = @nome/, { recordset: [linha("nome", 41, "José Teste")] });
+    expect(await dudb.nomeEmOutraFicha(() => p.request(), "  josé   teste ", 9)).toBe(41);
+    expect(mockConsultas[0].sql).toMatch(/UPDLOCK, HOLDLOCK/);
+    expect(mockConsultas[0].inputs).toMatchObject({ nome: "josé teste", ex: 9 });
+    mockRegras = [];
+    expect(await dudb.nomeEmOutraFicha(() => p.request(), "Livre Teste", 9)).toBeNull();
+    expect(await dudb.nomeEmOutraFicha(() => p.request(), "   ", 9)).toBeNull();
+  });
   test("só o e-mail: a consulta não procura os outros campos", async () => {
     const p = await poolSimulado();
     await dudb.procurar(() => p.request(), { email: "a@b.com" });

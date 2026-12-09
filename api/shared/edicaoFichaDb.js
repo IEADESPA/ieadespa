@@ -129,6 +129,10 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
         await gravar.query(`UPDATE MembroReferencia SET Endereco = @endereco, ${territorioDb.SET_ENDERECO} WHERE MembroId = @id`);
       } else {
         if (mesmo(atual, novo)) return { sucesso: true, status: 200, mensagem: "Nada mudou.", valor: valorParaTela(chave, atual) };
+        // o nome não tem índice único: conferido de novo aqui, com a faixa travada até o fim (outro pedido com o mesmo nome no mesmo instante espera e recusa)
+        if (chave === "nome" && (await dadosUnicosDb.nomeEmOutraFicha(rq, novo, Number(membroId))) != null) {
+          return { sucesso: false, status: 200, mensagem: `${dadosUnicos.CAMPOS.nome.este} acabou de ser gravado em outra ficha. Abra a ficha de novo.`, campoRepetido: "nome" };
+        }
         if (chave === "departamentoId" && novo != null) {
           const d = await rq().input("d", sql.Int, novo).query(`SELECT TOP 1 1 AS x FROM Departamentos WHERE DepartamentoId = @d`);
           if (!d.recordset.length) return { sucesso: false, status: 200, mensagem: "Departamento inválido." };
@@ -491,6 +495,10 @@ async function decidirCampo(pool, { visao, solicitacaoId, campoId, decisao, moti
       if (UNICOS.includes(chave) && v.valor) {
         const rep = await dadosUnicosDb.conferir(pool, visao, { [chave]: v.valor }, { excluirMembroId: Number(campo.MembroId), nomeInformado: ficha.valores.nome });
         if (rep.bloqueia) return { status: 200, ...dadosUnicosDb.respostaRepetido(rep.repetidos[0]), mensagem: `${rep.mensagem} Recuse a sugestão com o motivo.` };
+      }
+      // o nome (sem índice único) de novo, aqui dentro, com a faixa travada até o fim: outro pedido com o mesmo nome no mesmo instante espera e recusa
+      if (chave === "nome" && v.valor && (await dadosUnicosDb.nomeEmOutraFicha(rq, v.valor, Number(campo.MembroId))) != null) {
+        return { sucesso: false, status: 200, mensagem: `${dadosUnicos.CAMPOS.nome.este} já está em outra ficha. Recuse a sugestão com o motivo.`, campoRepetido: "nome" };
       }
       await rq().input("id", sql.Int, campo.MembroId).input("v", tipoSql(c), v.valor).query(`UPDATE MembroReferencia SET ${c.coluna} = @v WHERE MembroId = @id`);
       await rq().input("c", sql.Int, campoId).input("por", sql.Int, visao.membroId)

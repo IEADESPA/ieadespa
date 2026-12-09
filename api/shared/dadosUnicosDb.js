@@ -18,15 +18,17 @@ const PARAM = {
 };
 
 // rq: () => request (do pool ou da transação). valores: { nome?, email?, telefone?, cpf? }. excluirMembroId: a ficha em edição (ela mesma não conta).
+// travar (só dentro da transação de quem grava): a faixa do NOME fica presa (UPDLOCK, HOLDLOCK) até o fim da transação; outro pedido com o mesmo nome no mesmo
+// instante espera e, depois, encontra a ficha gravada. Só o nome: é o único dos quatro sem índice único (o e-mail, o celular e o CPF o próprio banco barra).
 // Devolve Map(campo -> { membroId, nome, congregacaoId, congregacaoNome, extensaoNome }).
-async function procurar(rq, valores, { excluirMembroId = null } = {}) {
+async function procurar(rq, valores, { excluirMembroId = null, travar = false } = {}) {
   const campos = ORDEM.filter((c) => valores && valores[c] !== undefined && PARAM[c].valor(valores[c]) !== null);
   const achados = new Map();
   if (!campos.length) return achados;
   const pedido = rq().input("ex", sql.Int, excluirMembroId == null ? null : Number(excluirMembroId));
   for (const c of campos) pedido.input(c, PARAM[c].tipo(), PARAM[c].valor(valores[c]));
   // cada campo, a ficha mais antiga que o tem (TOP 1 pela matrícula, pelo índice do campo); o texto da consulta só leva os filtros fixos acima
-  const partes = campos.map((c) => `SELECT N'${c}' AS Campo, (SELECT TOP 1 MembroId FROM MembroReferencia WHERE ${PARAM[c].filtro} AND (@ex IS NULL OR MembroId <> @ex) ORDER BY MembroId) AS MembroId`);
+  const partes = campos.map((c) => `SELECT N'${c}' AS Campo, (SELECT TOP 1 MembroId FROM MembroReferencia${travar && c === "nome" ? " WITH (UPDLOCK, HOLDLOCK)" : ""} WHERE ${PARAM[c].filtro} AND (@ex IS NULL OR MembroId <> @ex) ORDER BY MembroId) AS MembroId`);
   const r = await pedido.query(`
     SELECT x.Campo, m.MembroId, m.Nome, m.CongregacaoId, cg.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome
     FROM (${partes.join(" UNION ALL ")}) x
@@ -38,6 +40,13 @@ async function procurar(rq, valores, { excluirMembroId = null } = {}) {
       congregacaoNome: l.CongregacaoNome || null, extensaoNome: l.ExtensaoNome || null });
   }
   return achados;
+}
+
+// A conferência de novo do nome, DENTRO da transação que grava, com a faixa travada (portão de 09/12/2026): a conferência de fora (conferir) responde e abre o
+// caso da Geral; esta só garante que dois pedidos com o mesmo nome no mesmo instante não gravam os dois. Devolve a matrícula da outra ficha ou null.
+async function nomeEmOutraFicha(rq, nome, excluirMembroId = null) {
+  const f = (await procurar(rq, { nome }, { excluirMembroId, travar: true })).get("nome");
+  return f ? f.membroId : null;
 }
 
 // A conferência: visao = a sessão de quem cadastra ou edita (a secretaria); null = a própria pessoa (Meus Dados, a sugestão).
@@ -101,4 +110,4 @@ function respostaRepetido(r) {
   return { sucesso: false, mensagem: r.mensagem, campoRepetido: r.campo, ...(r.situacao === "NO_ESCOPO" && r.matricula ? { matricula: r.matricula } : {}) };
 }
 
-module.exports = { procurar, conferir, casoDaPropriaPessoa, soOQueMuda, respostaRepetido };
+module.exports = { procurar, nomeEmOutraFicha, conferir, casoDaPropriaPessoa, soOQueMuda, respostaRepetido };

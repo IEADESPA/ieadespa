@@ -204,8 +204,9 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
       }
     }
     // #124 (04/12/2026, "tudo trava"): o nome completo, o e-mail e o celular de outra ficha (comparados como a migração 190) também mandam para CORREÇÃO, com a
-    // ficha mais antiga que os tem (a do CPF vem primeiro). "Não é a mesma pessoa" não libera o nome igual: o nome completo não repete.
-    const repetidos = await dadosUnicosDb.procurar(rq, { nome: dados.nome, email: dados.email, telefone: dados.telefone });
+    // ficha mais antiga que os tem (a do CPF vem primeiro). "Não é a mesma pessoa" não libera o nome igual: o nome completo não repete. A faixa do nome fica
+    // travada até o fim desta transação (o nome não tem índice único): outro cadastro com o mesmo nome no mesmo instante espera e, depois, encontra a ficha.
+    const repetidos = await dadosUnicosDb.procurar(rq, { nome: dados.nome, email: dados.email, telefone: dados.telefone }, { travar: true });
     for (const [campo, f] of repetidos) {
       pend.push(PEND_REPETIDO[campo]);
       if (membroRep == null && preRep == null) { membroRep = f.membroId; congregacaoDaFichaRep = f.congregacaoId; }

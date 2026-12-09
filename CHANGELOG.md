@@ -4,6 +4,20 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 03/12/2026
+
+Nada novo no ar hoje; o que segue está em teste na homologação, para ele conferir antes da produção.
+
+- **O plano da FASE 10 foi refeito** (#121) com o que de fato aconteceu; o texto antigo ficou como registro.
+- **Login com senha própria (#120), em teste:** a pessoa entra com a matrícula e uma senha que o navegador guarda; o
+  aparelho fica lembrado; nada de código por e-mail (o e-mail só no "esqueci a senha"). A Geral entra com a senha e a
+  digital do aparelho. A senha provisória, a troca do telefone e do e-mail e a junção de fichas de quem tem cargo só
+  pela própria pessoa ou pela secretaria do nível de cima; a Geral não se delega; o "Sair" sem internet termina quando
+  a internet volta.
+- **Finanças, tela nova "Deptos. e secretarias" (#86), em teste:** a Tesouraria Geral lança as entradas e as saídas
+  de cada departamento e secretaria geral (com a nota na saída), o livro de cada um mostra o saldo, e o saldo de
+  abertura dos 8 é conferido pelo Conselho Fiscal de uma vez.
+
 ## 01/12/2026
 
 - **As Regras de Gestão de Projetos passam a valer.** O projeto ganhou os documentos de gestão:

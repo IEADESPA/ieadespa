@@ -610,27 +610,31 @@ async function principal() {
   ok(/"situacaoNoRol":"AFASTADO"/.test(trilhaRetorno || "") && /"situacaoMudou":false/.test(trilhaRetorno || ""), "e a trilha registra a situação real", String(trilhaRetorno).slice(0, 160));
 
   // ------------------------------------------------------------------------------------------------------------------
-  console.log("== 8. a Carta de Mudança: a confirmação do membro, o aviso à Geral e o processamento ==");
-  // A pessoa A é a única que administra os acessos (o fim da seção 5d). Quem recebe o aviso: uma secretaria geral com "pessoas" (sem "permissoes").
+  console.log("== 8. a Carta de Mudança: a porta antiga fechada e o processamento da carta antiga já confirmada ==");
+  // A pessoa A é a única que administra os acessos (o fim da seção 5d): a trilha do processamento marca isso. A secretaria geral com "pessoas" fica no cenário.
   const pSecGeral = await papel("Secretaria Geral E2E152", "GLOBAL", "pessoas");
   LID.avisoSecGeral = await lideranca(ID.avisoSecGeral, pSecGeral, "GLOBAL", null);
   const minhas = (membroId, corpo) => chamarRota("SolicitarCarta/index.js", { metodo: "POST", token: L.PIN(membroId), corpo: { matricula: membroId, ...corpo } });
   const cartas = (acao, corpo) => chamarRota("GestaoCartas/index.js", { metodo: "POST", binding: { acao }, token: local(), corpo });
   const cartaDe = (id) => escalar("SELECT Status FROM CartasTransito WHERE CartaId = @id", { id });
+  // #118 (04/12/2026): a porta antiga não faz mais a carta de mudança (o pedido ficava "confirmado" sem chegar a ninguém; a nova é a saída do rol da #78, ainda
+  // fora do ar). É o mesmo fechamento da fatia 1 da #78 (c2f60fa8), com a frase de hoje. A carta antiga JÁ CONFIRMADA (dado de antes) segue para o "processar".
+  const cartasAntesPorta = await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = @m", { m: ID.adminA });
+  const auditoriaAntesPorta = await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'CartasTransito'");
   const pedido = await tentar(() => minhas(ID.adminA, { tipo: "MUDANCA", destino: "Igreja de Teste", motivoSaida: "Mudança de cidade (roteiro)" }));
-  const cartaA = pedido.body && pedido.body.cartaId;
-  ok(pedido.status === 201 && cartaA && (await cartaDe(cartaA)) === "SOLICITADA", "o próprio membro pede a Carta de Mudança", resumo(pedido));
+  const confirmouPorta = await tentar(() => minhas(ID.adminA, { tipo: "MUDANCA", confirmar: true }));
+  ok(pedido.body && pedido.body.sucesso === false && /ainda não sai pelo aplicativo/.test(pedido.body.mensagem) && confirmouPorta.body && confirmouPorta.body.sucesso === false
+    && (await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = @m", { m: ID.adminA })) === cartasAntesPorta
+    && (await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'CartasTransito'")) === auditoriaAntesPorta,
+  "a porta antiga recusa pedir e confirmar a Carta de Mudança, com a frase de hoje, e não grava nada", [resumo(pedido), resumo(confirmouPorta)]);
+  const cartaA = await escalar(`INSERT INTO CartasTransito (MembroId, Tipo, Destino, MotivoSaida, SolicitadoPor, Status, DeclaracaoCiencia, DataConfirmacao)
+    OUTPUT INSERTED.CartaId VALUES (@m, N'MUDANCA', N'Igreja de Teste', N'Mudança de cidade (roteiro)', @m, N'SOLICITADA', NULL, NULL)`, { m: ID.adminA });
   const emitirPedida = await tentar(() => cartas("emitir", { cartaId: cartaA }));
   ok(emitirPedida.body && emitirPedida.body.sucesso === false && /confirma/.test(emitirPedida.body.mensagem) && (await cartaDe(cartaA)) === "SOLICITADA",
-    "a secretaria não emite a Carta de Mudança só pedida", resumo(emitirPedida));
-  const confirmou = await tentar(() => minhas(ID.adminA, { tipo: "MUDANCA", confirmar: true }));
-  ok(confirmou.body && confirmou.body.sucesso === true && (await cartaDe(cartaA)) === "CONFIRMADA", "a confirmação do último que administra os acessos vale (não se barra a saída do membro)", resumo(confirmou));
-  const avisos = await q("SELECT DestinatarioMembroId AS d, Titulo, Mensagem FROM Notificacoes WHERE RegraChave = N'ACESSO_ULTIMO_ADMIN_SAINDO' AND ReferenciaTabela = N'CartasTransito' AND ReferenciaId = @c", { c: cartaA });
-  ok(avisos.some((a) => a.d === ID.avisoSecGeral) && !avisos.some((a) => a.d === ID.adminA) && avisos.every((a) => !/adminA|E2E152/.test(`${a.Titulo} ${a.Mensagem}`)),
-    "a Geral é avisada na confirmação (o próprio membro não), e o aviso não leva o nome", JSON.stringify(avisos.map((a) => a.d)));
-  const trilhaConfirmacao = await escalar("SELECT TOP 1 DadosDepois FROM AuditLog WHERE Tabela = N'CartasTransito' AND RegistroId = @c AND Acao = N'Confirmou solicitação de carta' ORDER BY AuditId DESC", { c: cartaA });
-  ok(new RegExp(`"confirmadoPor":${ID.adminA}`).test(trilhaConfirmacao || "") && /"via":"PIN"/.test(trilhaConfirmacao || "") && /"ultimoAdministrador":true/.test(trilhaConfirmacao || "")
-    && /"avisados":[1-9]/.test(trilhaConfirmacao || ""), "a trilha da confirmação diz quem confirmou (o próprio membro), por onde, e que a Geral foi avisada", String(trilhaConfirmacao).slice(0, 200));
+    "a secretaria não emite a Carta de Mudança antiga só pedida", resumo(emitirPedida));
+  await q(`UPDATE CartasTransito SET Status = N'CONFIRMADA', DataConfirmacao = SYSUTCDATETIME(),
+             DeclaracaoCiencia = N'Eu, pessoa de teste, solicito minha Carta de Mudança e estou ciente do meu desligamento do rol de membros da IEADESPA.'
+           WHERE CartaId = @c`, { c: cartaA });
   // o prazo da política (ou o padrão) já passou desde a CONFIRMAÇÃO; e uma Mudança EMITIDA sem a confirmação do membro (dado de antes da regra), pedida há muito tempo
   const minimizacao = require(path.join(API, "shared/minimizacaoLgpd.js"));   // (o código de antes da revisão só tinha diasMinimizacaoExMembro: a prova com ele)
   const prazoCarta = minimizacao.prazoMinimizacaoExMembro ? await minimizacao.prazoMinimizacaoExMembro(await obterPool()) : { dias: await minimizacao.diasMinimizacaoExMembro(await obterPool()) };

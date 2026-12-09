@@ -1,11 +1,14 @@
 // GestaoPessoas
 // Cadastro de obreiros (MembroReferencia). Exige a permissão "pessoas".
 // GET    /api/pessoas            -> lista (filtrada pelo escopo de quem está logado)
+// GET    /api/pessoas?lista=congregacoes -> as congregações ativas onde quem está logado cadastra (o escopo de "pessoas"; #113) e se as matrículas novas já
+//                                          começaram (matriculasLiberadas, #114)
 // POST   /api/pessoas            -> body: { membroId, nome, cargoMinisterial, congregacaoId, status, ... } -> cria ou atualiza
 // DELETE /api/pessoas/{membroId} -> não remove de verdade: marca status = DESLIGADO
 const auth = require("../shared/auth");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("../shared/auditoria");
 const { MSG: { NA_CONGREGACAO: MSG_TRANSFERENCIA } } = require("../shared/transferencias");
+const { congregacoesAtivas } = require("../shared/transferenciasDb");   // #113: o catálogo das ativas, para a lista de onde se cadastra
 const { getPool, sql } = require("../shared/db");
 const estatuto = require("../shared/estatuto");
 const disciplina = require("../shared/disciplina");
@@ -162,6 +165,19 @@ module.exports = async function (context, req) {
   // ---- GET ?lista=bairros: o catálogo dos bairros para o endereço em linhas (v9.5) — nome, cidade e UF, sem dado de ninguém ----
   if (method === "GET" && req.query && req.query.lista === "bairros") {
     context.res = { status: 200, body: { sucesso: true, bairros: await territorioDb.bairrosParaEscolher(pool) } };
+    return;
+  }
+
+  // ---- GET ?lista=congregacoes: as congregações onde quem está logado CADASTRA gente (#113, 04/12/2026) — as ativas do escopo de "pessoas", com ou sem
+  // ninguém no rol. Antes, o "Cadastrar pessoa" e o "Cadastro rápido" tiravam a lista do resumo do painel, que só conta quem já está no rol: a congregação vazia
+  // não recebia a primeira pessoa. A regra é a mesma do POST abaixo (noEscopoDaPessoa com a congregação inteira: a tela não escolhe Extensão da Tenda), sobre o
+  // catálogo das ativas que as transferências já usam (nome e área; nada de pessoa). O catálogo é pequeno (uma linha por congregação): o corte no Node é o do POST.
+  // #114 (04/12/2026): a mesma resposta diz se as matrículas novas já começaram (a importação do sistema pago concluída, a trava de 23/11/2026), para as duas
+  // telas avisarem AO ABRIR, e não só na recusa ao salvar. É a mesma consulta da recusa (matriculaNova.matriculasLiberadas, falha fechada); nada de pessoa.
+  if (method === "GET" && req.query && req.query.lista === "congregacoes") {
+    const congregacoes = (await congregacoesAtivas(pool)).filter((c) => noEscopoDaPessoa(usuario, c.nome, null));
+    const matriculasLiberadas = await matriculaNova.matriculasLiberadas(() => pool.request());
+    context.res = { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: { sucesso: true, congregacoes, matriculasLiberadas } };
     return;
   }
 

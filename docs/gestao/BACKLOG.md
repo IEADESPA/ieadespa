@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 03/12/2026 09:00 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 04/12/2026 10:09 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Ensaio da importação — 05/12/2026
@@ -14,7 +14,7 @@ Situação: 0 de 2 tarefas feitas. Estimado: 10 h; real: 0 h.
 
 ## Membros na produção — 18/12/2026
 
-Situação: 4 de 25 tarefas feitas. Estimado: 94,8 h; real: 8,6 h.
+Situação: 5 de 26 tarefas feitas. Estimado: 97,8 h; real: 8,6 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -43,6 +43,7 @@ Situação: 4 de 25 tarefas feitas. Estimado: 94,8 h; real: 8,6 h.
 | [#77](https://github.com/IEADESPA/ieadespa/issues/77) | Login parte 3: homologação e ida à produção por pull request | Must | 3 h | 0,6 h | feita |
 | [#96](https://github.com/IEADESPA/ieadespa/issues/96) | CI: o pull request para a main não pode migrar a produção nem publicar | Must | 1 h | 0,7 h | feita |
 | [#103](https://github.com/IEADESPA/ieadespa/issues/103) | Perfis de acesso: erro 500 ao salvar um cargo com muitas funções | Must | 1 h | 2,5 h | feita |
+| [#121](https://github.com/IEADESPA/ieadespa/issues/121) | Plano: refazer a FASE 10 com o que de fato aconteceu | Should | 3 h | — | feita |
 
 ## Congelamento — 20/12/2026
 
@@ -78,9 +79,11 @@ Situação: 0 de 3 tarefas feitas. Estimado: 37 h; real: 0 h.
 
 ## Estrutura e Configurações — 31/01/2027
 
-Situação: 0 de 2 tarefas feitas. Estimado: 83 h; real: 0 h.
+Situação: 0 de 4 tarefas feitas. Estimado: 90 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#87](https://github.com/IEADESPA/ieadespa/issues/87) | Estrutura: construir as rodadas 34 a 36 (perfis por cargo, cargo vago, agenda, áreas) | Must | 80 h | — | aberta |
+| [#122](https://github.com/IEADESPA/ieadespa/issues/122) | Cofre de segredos com chave resistente ao quântico (SOPS + Age), em todos os repositórios | Should | 4 h | — | aberta |
+| [#123](https://github.com/IEADESPA/ieadespa/issues/123) | Plano de resposta a incidente de dados (LGPD) | Should | 3 h | — | aberta |
 | [#116](https://github.com/IEADESPA/ieadespa/issues/116) | Membros: guardar a data de conversão na ficha da pessoa | Could | 3 h | — | aberta |

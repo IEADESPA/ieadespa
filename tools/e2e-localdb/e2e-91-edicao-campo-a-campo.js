@@ -4,6 +4,7 @@
 // Geral aplica tudo), aplicar e recusar com motivo (a pessoa lê), o histórico da ficha, fora do escopo = não existe, e as corridas com vários processos node
 // (duas mudanças no mesmo campo, sugestão aplicada × membro mudando, duas decisões, dois pedidos, secretaria × membro no mesmo campo vazio).
 // Roda sobre a base cenario-178 (`bash rodar.sh preparar-178` e depois `BASE=cenario-178 bash rodar.sh roteiro e2e-91-edicao-campo-a-campo.js`); monta o próprio cenário.
+// Desde a migração 190 (#124, o celular não repete), roda também na cenario-190: cada ficha do cenário tem o seu celular.
 process.env.AUTH_SECRET = "segredo-da-edicao-campo-a-campo-" + "x".repeat(24);
 const { spawn } = require("child_process");
 const L = require("./lib");
@@ -89,13 +90,13 @@ async function principal() {
   const pessoa = (id, nome, c, extra = {}) => q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro, DataNascimento, DataAdmissao, FormaAdmissao,
       Telefone, Email, EstadoCivil, Sexo, Cpf)
       VALUES (@id, @n, @c, 'ATIVO', 'EM_COMUNHAO', '1990-01-01', '2015-04-12', 'BATISMO', @t, @e, @ec, @s, @cpf)`,
-    { id, n: nome, c, t: extra.telefone === undefined ? "(91) 98888-1111" : extra.telefone, e: extra.email === undefined ? `p${id}@exemplo.org` : extra.email,
+    { id, n: nome, c, t: extra.telefone === undefined ? `(91) 9${String(id).slice(-4)}-1111` : extra.telefone, e: extra.email === undefined ? `p${id}@exemplo.org` : extra.email,
       ec: extra.estadoCivil === undefined ? "CASADO" : extra.estadoCivil, s: extra.sexo === undefined ? "F" : extra.sexo, cpf: extra.cpf || null });
   for (const [id, nome] of [[9101, "Geral E2E91"], [9102, "Sec VN E2E91"], [9103, "Sec CJ E2E91"], [9104, "Area E2E91"], [9105, "Ext E2E91"], [9106, "Sec2 VN E2E91"]]) await pessoa(id, nome, VN);
   const P1 = 910001, P2 = 910002, P3 = 910003, P4 = 910004, P5 = 910005, P6 = 910006, P7 = 910007, P8 = 910008;
-  await pessoa(P1, "Ana E2E91", VN);
+  await pessoa(P1, "Ana E2E91", VN, { telefone: "(91) 98888-1111" });
   await pessoa(P2, "Bia em processo E2E91", VN);
-  await pessoa(P3, "Caio de fora E2E91", BP);
+  await pessoa(P3, "Caio de fora E2E91", BP, { telefone: "(91) 98888-3333" });
   await pessoa(P4, "Davi com CPF E2E91", VN, { cpf: cpfDe(910000004) });
   await pessoa(P5, "Eva corridas E2E91", VN, { estadoCivil: "SOLTEIRO" });
   await pessoa(P6, "Fábio da CJ E2E91", CJ);
@@ -160,7 +161,7 @@ async function principal() {
   ok(JSON.stringify(fora) === JSON.stringify(inexistente) && fora.body.mensagem === "Matrícula não encontrada.", "gravar fora do escopo = matrícula inexistente", JSON.stringify(fora));
   ok(JSON.stringify(await F("vn", P3, "alteracoes")) === JSON.stringify(await F("vn", 999991, "alteracoes")), "o histórico de fora do escopo = matrícula inexistente");
   ok(JSON.stringify(await F("vn", P3, "campos")) === JSON.stringify(await F("vn", 999991, "campos")), "os campos de fora do escopo = matrícula inexistente");
-  ok(await col(P3, "Telefone") === "(91) 98888-1111", "a ficha de fora não mudou");
+  ok(await col(P3, "Telefone") === "(91) 98888-3333", "a ficha de fora não mudou");
   r = await F("extVn", P1, "campos");
   ok(r.body.sucesso === false, "a concessão presa à Extensão não abre quem está fora dela");
 

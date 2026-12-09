@@ -5,7 +5,8 @@
 </script>
 
 <dl class="fatos" class:celular>
-  {#each linhas as [rotulo, valor] (rotulo)}
+  <!-- pela posição: dois fatos podem ter o mesmo rótulo ("Quem mudou o endereço": duas mudanças no mesmo dia) -->
+  {#each linhas as [rotulo, valor], i (i)}
     <div><dt>{rotulo}</dt><dd>{valor}</dd></div>
   {/each}
 </dl>

@@ -61,6 +61,8 @@ export interface FichaCongregacao {
   readonly diretoria: Diretoria;
   readonly pontos: readonly PontoDeCulto[];
   readonly pessoas: { readonly membros: number; readonly emComunhao: number; readonly congregados: number; readonly criancas: number };
+  /** as linhas do cartão "Cultos" (F2: da agenda da Estrutura; vazio sem agenda mandada) */
+  readonly cultos: readonly { readonly dia: number; readonly hora: string; readonly nome: string }[];
 }
 
 export interface CongregacaoDaArea {
@@ -191,7 +193,7 @@ export interface TermoMeuCurto { readonly termoId: number; readonly ano: number;
 /** o painel da estrutura (GET estrutura/painel; r32-painel, com o texto da virada da r33) */
 export type AcaoDoAviso =
   | { readonly rotulo: string; readonly tela: "preencher"; readonly alvo: AlvoPosse }
-  | { readonly rotulo: string; readonly tela: "cultos" }
+  | { readonly rotulo: string; readonly tela: "cultos"; readonly congregacaoId: number }
   | { readonly rotulo: string; readonly tela: "assinar" }
   /** F6e (r36-vago): o cargo que acabou por causa: o "Resolver" abre o "o que fazer" (o cartão de `resolver` com a mesma chave) */
   | { readonly rotulo: string; readonly tela: "resolver"; readonly chave: string }

@@ -17,14 +17,14 @@
 -- Faixa 430 a 449 (a Estrutura, F5 e F6). Idempotente: seguro para reexecutar sem apagar dados.
 -- ============================================================
 
--- os motivos do fim do mandato (a 401 pôs o VENCIDO)
+-- os motivos do fim do mandato (a 401 pôs o VENCIDO; a 412 pôs o FECHAMENTO, que fica: a junção dos dois ramos da Estrutura, 09/12/2026)
 IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_EstruturaMandatos_Motivo' AND parent_object_id = OBJECT_ID(N'dbo.EstruturaMandatos')
            AND definition NOT LIKE N'%SUBIU%')
     ALTER TABLE dbo.EstruturaMandatos DROP CONSTRAINT CK_EstruturaMandatos_Motivo;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_EstruturaMandatos_Motivo' AND parent_object_id = OBJECT_ID(N'dbo.EstruturaMandatos'))
     ALTER TABLE dbo.EstruturaMandatos ADD CONSTRAINT CK_EstruturaMandatos_Motivo
-        CHECK (Motivo IN (N'TROCA', N'DISCIPLINA', N'CANDIDATURA', N'SAIDA_DO_ROL', N'ERRO', N'VENCIDO', N'TIRADO', N'SUBIU'));
+        CHECK (Motivo IN (N'TROCA', N'DISCIPLINA', N'CANDIDATURA', N'SAIDA_DO_ROL', N'ERRO', N'VENCIDO', N'FECHAMENTO', N'TIRADO', N'SUBIU'));
 GO
 
 -- o perfil e o motivo do acesso sem cargo
@@ -45,13 +45,18 @@ SELECT v.Nome, v.Nivel, 1, 900, 0, 0, N'OUTRAS' FROM (VALUES (N'Outras funções
 WHERE NOT EXISTS (SELECT 1 FROM dbo.EstruturaCargos c WHERE c.Nivel = v.Nivel AND c.Nome = v.Nome);
 GO
 
--- o índice único dos cargos da lista deixa de fora o acesso sem cargo
+-- o índice único dos cargos da lista deixa de fora o acesso sem cargo. A chave guarda o Inicio que a 412 pôs (a troca do pastor de área com data: o de
+-- hoje segue até a véspera e o novo começa no dia, dois mandatos abertos no mesmo ano; a junção dos dois ramos da Estrutura, 09/12/2026): refaz o índice
+-- sem o filtro do acesso sem cargo OU sem o Inicio (o que esta migração deixava antes da junção)
 IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_EstruturaMandatos_Aberto' AND object_id = OBJECT_ID(N'dbo.EstruturaMandatos')
-           AND (filter_definition IS NULL OR filter_definition NOT LIKE N'%PerfilCargoId%'))
+           AND (filter_definition IS NULL OR filter_definition NOT LIKE N'%PerfilCargoId%'
+                OR NOT EXISTS (SELECT 1 FROM sys.index_columns ic JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+                               JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+                               WHERE i.name = N'UX_EstruturaMandatos_Aberto' AND i.object_id = OBJECT_ID(N'dbo.EstruturaMandatos') AND c.name = N'Inicio')))
     DROP INDEX UX_EstruturaMandatos_Aberto ON dbo.EstruturaMandatos;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_EstruturaMandatos_Aberto' AND object_id = OBJECT_ID(N'dbo.EstruturaMandatos'))
-    CREATE UNIQUE INDEX UX_EstruturaMandatos_Aberto ON dbo.EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, Ano) WHERE EncerradoEm IS NULL AND PerfilCargoId IS NULL;
+    CREATE UNIQUE INDEX UX_EstruturaMandatos_Aberto ON dbo.EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, Ano, Inicio) WHERE EncerradoEm IS NULL AND PerfilCargoId IS NULL;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_EstruturaMandatos_SemCargo' AND object_id = OBJECT_ID(N'dbo.EstruturaMandatos'))
     CREATE UNIQUE INDEX UX_EstruturaMandatos_SemCargo ON dbo.EstruturaMandatos (MembroId, EscopoTipo, EscopoId, Ano) WHERE EncerradoEm IS NULL AND PerfilCargoId IS NOT NULL;

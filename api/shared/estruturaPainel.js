@@ -147,7 +147,7 @@ function avisosDoLocal(L, hoje, resolver) {
     const pre = varias ? `${c.nome} · ` : "";
     avisos.push(aviso(`conferir:${c.id}`, "relogio", "ouro", "Cultos e pontos de culto",
       `${pre}${c.conferidoEm ? `conferidos em ${dataDoAviso(String(c.conferidoEm).slice(0, 10), hoje)} · passou dos 6 meses` : "ainda não conferidos"}`, true,
-      { rotulo: "Conferir", tela: "cultos" }));
+      { rotulo: "Conferir", tela: "cultos", congregacaoId: c.id }));
   }
   return avisos;
 }

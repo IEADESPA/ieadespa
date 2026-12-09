@@ -48,7 +48,7 @@ const PUBLICAS = {
   Saude: "vD.5: 'está no ar?' para o teste de disponibilidade (GitHub Actions a cada 5 min); não toca no banco e só devolve ok + hora"
 };
 // Rotinas agendadas: protegidas por segredo (x-cron-secret), não por sessão.
-const ROTINAS = new Set(["NotificacoesAgendador", "EbdFechamentoAutomatico", "FluxosEscalonador", "AvaliarNotificacoes", "ProtecaoVerificador", "ComunicacaoFila"]);
+const ROTINAS = new Set(["NotificacoesAgendador", "EbdFechamentoAutomatico", "FluxosEscalonador", "AvaliarNotificacoes", "ProtecaoVerificador", "ComunicacaoFila", "EstruturaRotina"]);
 
 function rotas() {
   const saida = [];

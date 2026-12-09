@@ -108,7 +108,7 @@
       escolhido = a.acao.chave;
       if (celular) document.getElementById("o-que-fazer")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } else if (a.acao.tela === "lembrar") void lembrar(a.acao.mandatoId);
-    else ir({ tela: "cultos" });
+    else ir({ tela: "cultos", congregacaoId: a.acao.congregacaoId });
   }
   const subir = (c: OQueFazer) => { const p = c.passos.find((x) => x.acao); if (p?.acao) ir({ tela: "subir", mandatoId: p.acao.mandatoId }); };
   const abrirCongregacao = (id: number) => ir({ tela: "ficha", congregacaoId: id, aba: "resumo" });

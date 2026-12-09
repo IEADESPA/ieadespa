@@ -1,7 +1,8 @@
 <!-- OS TERMOS DE POSSE DO NÍVEL (r34-area, "Pastor da Área 2 · os termos da área"; o mesmo para o local e a Geral): todos que trabalham e usam o
      sistema, com os números, as pílulas por grupo e a tabela (quem tomou posse, o cargo e onde, quem pôs no cargo, as quatro assinaturas em bolinhas e
      o que falta, o PDF). O PDF (CPF e endereço) só de quem a pessoa pôs no cargo, ou de todos para o Presidente e o Secretário Geral, e só depois do
-     aceite; dos outros, "só o QR". "Aceite no balcão" leva ao aceite de quem não usa celular. No celular: três números, a lista e o botão. -->
+     aceite; dos outros, "só o QR". "Aceite no balcão" leva ao aceite de quem não usa celular; "Termos guardados", aos de todos os anos (F10c,
+     r35-guardados). No celular: três números, a lista e o botão. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -59,6 +60,8 @@
     baixando = null;
   }
   const balcao = () => ir({ tela: "balcao", termoId: null });
+  // os termos guardados de todos os anos (F10c, r35-guardados)
+  const guardados = () => ir({ tela: "guardados", congregacaoId: null });
 </script>
 
 {#snippet bolinhas(t: TermoDaLista)}
@@ -99,9 +102,13 @@
       {/if}
       <p class="nota">O PDF tem CPF e endereço: você baixa só o de quem pôs no cargo. Dos outros, vê a situação e o QR.</p>
       <Botao tipo="linha" icone="pessoa" largo onclick={balcao}>{d.nivel === "area" ? "Aceite no balcão da área" : "Aceite no balcão"}</Botao>
+      <button type="button" class="link guardados" onclick={guardados}>Os termos guardados, de todos os anos ›</button>
     {:else}
       <Cabecalho {titulo} sub="todos que trabalham e usam o sistema · o PDF, só de quem você pôs no cargo · {dataBr(d.hoje)}">
-        {#snippet acoes()}<Botao tipo="linha" icone="pessoa" onclick={balcao}>Aceite no balcão</Botao>{/snippet}
+        {#snippet acoes()}
+          <Botao tipo="linha" icone="relogio" onclick={guardados}>Termos guardados</Botao>
+          <Botao tipo="linha" icone="pessoa" onclick={balcao}>Aceite no balcão</Botao>
+        {/snippet}
       </Cabecalho>
       <div class="nums">
         <div class="num"><strong class="sv-num">{numero(d.numeros.termos)}</strong><span>{plural(d.numeros.termos, "termo", "termos")} de {d.ano} {naArea}</span></div>
@@ -188,4 +195,5 @@
   .txt small { font-size: 12px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cad { color: var(--sv-suave); display: flex; }
   .mais { padding: 8px 0 2px; }
+  .guardados { align-self: center; padding: 6px 0; }
 </style>

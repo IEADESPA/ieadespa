@@ -1,7 +1,9 @@
 <!-- A FICHA DA CONGREGAÇÃO (rodada 32, r32-ficha, aprovada sem mudança): o número de abertura, a área, quando abriu e quando conferiu os dados; as
      abas (Resumo, Diretoria, Cultos e pontos de culto, Endereço e site, Histórico); no Resumo, a diretoria do ano com o
      vago, os cultos, os pontos de culto, o endereço e o contato, e as pessoas. No celular: a diretoria e a lista curta (cultos, pontos, pessoas).
-     A congregação vem da rota; sem ela, a da pessoa (local) ou a primeira do alcance (a Geral escolhe no seletor). -->
+     A congregação vem da rota; sem ela, a da pessoa (local) ou a primeira do alcance (a Geral escolhe no seletor).
+     F10b (r32-ficha e r35-mudar): a Geral tem os dois botões só dela, "Mudar de área" e "Fechar ou juntar"; a congregação que recebeu os membros de outra
+     que fechou vê o aviso "chegaram de …" no resumo, com "Ver quem chegou" (r35MuLocal). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -11,16 +13,22 @@
   import EmConstrucao from "../../comum/EmConstrucao.svelte";
   import Chip from "../../comum/Chip.svelte";
   import CartaoDiretoria from "../partes/CartaoDiretoria.svelte";
+  import TrocaDaArea from "../partes/TrocaDaArea.svelte";
+  import AvisoChegaram from "../partes/AvisoChegaram.svelte";
+  import Botao from "../../comum/Botao.svelte";
+  import Mais from "../partes/Mais.svelte";
+  import EnderecoESite from "./EnderecoESite.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ir, inicio, type AbaFicha } from "../estado.svelte";
   import type { FichaCongregacao, LinhaDiretoria } from "../tipos";
+  import { DIAS_MIN } from "../agenda";
 
   interface Props { congregacaoId: number | null; aba: AbaFicha; celular: boolean; onnome: (n: string) => void }
   let { congregacaoId, aba, celular, onnome }: Props = $props();
 
   const geral = $derived(inicio.dados?.nivel === "geral");
-  // a Geral (e quem alcança mais de uma) escolhe a congregação; o pastor de área chega pela ficha da área
-  const outras = $derived(inicio.dados && inicio.dados.nivel !== "area" ? inicio.dados.congregacoes : []);
+  // r37FichaCab: a área e a Geral escolhem a congregação no "Vendo: X ▾" (a área, as dela); a congregação não tem a escolha
+  const outras = $derived(inicio.dados && inicio.dados.nivel !== "local" ? inicio.dados.congregacoes : []);
   const alvo = $derived(congregacaoId ?? inicio.dados?.congregacoes[0]?.id ?? null);
 
   let ficha = $state<FichaCongregacao | null>(null);
@@ -63,7 +71,8 @@
     { chave: "endereco", rotulo: "Endereço e site" }, { chave: "historico", rotulo: "Histórico" }
   ];
   const abasCelular: { valor: AbaFicha; rotulo: string }[] = [{ valor: "resumo", rotulo: "Resumo" }, { valor: "diretoria", rotulo: "Diretoria" }, { valor: "cultos", rotulo: "Cultos" }, { valor: "endereco", rotulo: "Endereço" }];
-  const irAba = (a: AbaFicha) => ir({ tela: "ficha", congregacaoId: alvo, aba: a });
+  // "Cultos e pontos de culto" abre a tela dos cultos (r34-cultos), a mesma do menu
+  const irAba = (a: AbaFicha) => (a === "cultos" ? ir({ tela: "cultos", congregacaoId: alvo }) : ir({ tela: "ficha", congregacaoId: alvo, aba: a }));
   // o "Preencher ›" leva ao formulário do cargo vago (r32-posse), com o cargo e o lugar já escritos
   const preencher = (l: LinhaDiretoria) => {
     if (!ficha) return;
@@ -71,6 +80,14 @@
       lugarNome: ficha.congregacao.nome, vagoDesde: l.vagoDesde ?? null } });
   };
   const resumoPontos = $derived(ficha ? ficha.pontos.map((p) => p.bairro ?? p.nome).join(" e ") : "");
+  // F2: a linha curta do celular (r32-ficha): "5 por semana · domingo, terça, quinta e sábado", dos cultos da agenda; sem agenda, o texto antigo
+  const resumoCultos = $derived.by(() => {
+    if (!ficha) return "";
+    if (!ficha.cultos.length) return ficha.congregacao.horariosTexto ?? "ainda sem os cultos na agenda";
+    const dias = [...new Set(ficha.cultos.map((x) => x.dia))].sort((a, b) => a - b).map((d) => DIAS_MIN[d]);
+    const lista = dias.length > 1 ? `${dias.slice(0, -1).join(", ")} e ${dias.at(-1)}` : dias[0];
+    return `${ficha.cultos.length} por semana · ${lista}`;
+  });
 </script>
 
 {#if !alvo}
@@ -92,14 +109,21 @@
       <Cabecalho {titulo} sub={linhaSub}>
         {#snippet acoes()}
           {#if outras.length > 1}
-            <!-- PARA CONFERIR (fora do desenho): até a lista de "Áreas e números" (F10), a Geral troca de congregação por aqui -->
-            <label class="trocar"><span>Congregação</span>
-              <select value={alvo} onchange={(e) => ir({ tela: "ficha", congregacaoId: Number(e.currentTarget.value), aba }, true)}>
+            <!-- r37FichaCab: "Vendo: Vila Nova ▾" (o ícone da igreja; a lista mostra o número de abertura) -->
+            <label class="vendo">
+              <Icone nome="igreja" tam={16} traco={2} /><span class="suave">Vendo:</span><strong>{c.nome}</strong><Icone nome="setaBaixo" tam={14} traco={2} />
+              <select aria-label="Ver outra congregação" value={alvo} onchange={(e) => ir({ tela: "ficha", congregacaoId: Number(e.currentTarget.value), aba }, true)}>
                 {#each outras as o (o.id)}<option value={o.id}>{o.numero ? `${o.numero} · ` : ""}{o.nome}</option>{/each}
               </select>
             </label>
           {/if}
-          {#if c.site && !geral}<a class="botao-linha" href={"https://" + c.site} target="_blank" rel="noopener noreferrer"><Icone nome="globo" tam={17} traco={2} />Ver no site</a>{/if}
+          <!-- r32-ficha: os dois botões que só a Geral tem (F10b); na aba do endereço, o "Ver no site" (r37) -->
+          {#if geral && aba !== "endereco"}
+            <Botao tipo="linha" icone="transferir" onclick={() => ir({ tela: "mudar", congregacaoId: c.id })}>Mudar de área</Botao>
+            <Botao tipo="linha" icone="saida" onclick={() => ir({ tela: "juntar", congregacaoId: c.id })}>Fechar ou juntar</Botao>
+          {/if}
+          <!-- "Ver no site": a congregação e a área sempre; a Geral, na aba do endereço (r37; nas outras, as ações dela, da r32) -->
+          {#if c.site && (!geral || aba === "endereco")}<a class="botao-linha" href={"https://" + c.site} target="_blank" rel="noopener noreferrer"><Icone nome="globo" tam={17} traco={2} />Ver no site</a>{/if}
         {/snippet}
       </Cabecalho>
       <nav class="abas" aria-label="Partes da ficha">
@@ -110,15 +134,27 @@
     {/if}
 
     {#if aba === "resumo"}
+      <!-- r36AreaLocal: a troca do pastor de área marcada (só quando há) -->
+      <TrocaDaArea congregacaoId={c.id} titulo={`${c.nome}${c.numero ? ` (nº ${c.numero})` : ""}`} {celular} />
+      <AvisoChegaram congregacaoId={c.id} />
       {#if celular}
         <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} />
         <Cartao pad="justo">
           <ul class="lista-cel">
-            <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Cultos</strong><small>{c.horariosTexto ?? "ainda sem os cultos na agenda"}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
+            <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Cultos</strong><small>{resumoCultos}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
             <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Pontos de culto</strong><small>{ficha.pontos.length ? resumoPontos : "nenhum"}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
             <li class="so-ler"><span><strong>As pessoas</strong><small>{n(ficha.pessoas.membros)} membros · {n(ficha.pessoas.congregados)} congregados</small></span></li>
           </ul>
         </Cartao>
+        {#if geral}
+          <!-- PARA CONFERIR (o desenho do celular não mostra): os dois botões da Geral no fim do resumo -->
+          <Cartao pad="justo">
+            <ul class="lista-cel">
+              <li><button type="button" onclick={() => ir({ tela: "mudar", congregacaoId: c.id })}><span><strong>Mudar de área</strong><small>o passado fica com a área antiga</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
+              <li><button type="button" onclick={() => ir({ tela: "juntar", congregacaoId: c.id })}><span><strong>Fechar ou juntar</strong><small>os membros passam para outra congregação</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
+            </ul>
+          </Cartao>
+        {/if}
       {:else}
         <div class="grade">
           <div class="col">
@@ -126,8 +162,14 @@
               nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente cadastra a diretoria de ${ficha.ano + 1}.`} />
           </div>
           <div class="col">
+            <!-- F2: as linhas dos cultos vêm da agenda (a mesma fonte do site); sem agenda mandada, o texto antigo da congregação -->
             <Cartao titulo="Cultos">
-              {#if c.horariosTexto}<p class="texto">{c.horariosTexto}</p>{:else}<p class="vazio">Os cultos ainda não estão na agenda.</p>{/if}
+              {#snippet direita()}<Mais onclick={() => irAba("cultos")} rotulo="Editar os cultos">Editar ›</Mais>{/snippet}
+              {#if ficha.cultos.length}
+                <ul class="cultos">
+                  {#each ficha.cultos as x, i (i)}<li><strong>{quando(x.dia, x.hora)}</strong><span>{x.nome}</span></li>{/each}
+                </ul>
+              {:else if c.horariosTexto}<p class="texto">{c.horariosTexto}</p>{:else}<p class="vazio">Os cultos ainda não estão na agenda.</p>{/if}
             </Cartao>
             <Cartao titulo="Pontos de culto">
               {#snippet direita()}<Chip tom="ok">{ficha!.pontos.length}</Chip>{/snippet}
@@ -146,6 +188,7 @@
           </div>
           <div class="col">
             <Cartao titulo="Endereço e contato">
+              {#snippet direita()}<Mais onclick={() => irAba("endereco")} rotulo="Editar o endereço e o contato">Editar ›</Mais>{/snippet}
               <dl class="dados">
                 <dt>Endereço</dt><dd>{[c.endereco, c.bairro ? `bairro ${c.bairro}` : null].filter(Boolean).join(" · ") || "—"}</dd>
                 <dt>Cidade</dt><dd>{[[c.cidade, c.estado].filter(Boolean).join(" - "), c.cep].filter(Boolean).join(" · ") || "—"}</dd>
@@ -170,6 +213,8 @@
           </div>
         </div>
       {/if}
+    {:else if aba === "endereco"}
+      <EnderecoESite {ficha} {celular} onguardado={() => (tentativa += 1)} />
     {:else if aba === "diretoria"}
       <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente cadastra a diretoria de ${ficha.ano + 1}.`} />
     {:else}
@@ -185,10 +230,14 @@
   .botao-linha { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup);
     color: var(--sv-titulo); font-size: 14px; font-weight: 600; text-decoration: none; }
   .botao-linha:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
-  .trocar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sv-suave); }
-  .trocar select { font: inherit; font-size: 14px; height: 40px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo);
-    padding: 0 10px; max-width: 260px; }
-  .trocar select:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
+  .vendo { position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda);
+    font-size: 13.5px; color: var(--sv-titulo); white-space: nowrap; background: var(--sv-sup); cursor: pointer; }
+  .vendo :global(svg) { color: var(--sv-icone, var(--sv-suave)); }
+  .vendo .suave { color: var(--sv-suave); }
+  .vendo strong { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  /* o select de verdade por cima, transparente: o teclado, o leitor de tela e a lista do sistema continuam */
+  .vendo select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+  .vendo:focus-within { outline: 3px solid #FFB800; outline-offset: 2px; }
   .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--sv-borda); overflow-x: auto; scrollbar-width: none; }
   .abas button { font: inherit; font-size: 14px; font-weight: 500; color: var(--sv-suave); background: transparent; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px 9px;
     cursor: pointer; white-space: nowrap; }
@@ -199,6 +248,11 @@
   .texto { font-size: 13.5px; color: var(--sv-texto); line-height: 1.45; margin: 0; }
   .vazio { font-size: 13px; color: var(--sv-suave); margin: 0; }
   .pontos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .cultos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .cultos li { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+  .cultos li + li { border-top: 1px solid var(--sv-linha); }
+  .cultos strong { width: 112px; flex: none; font-size: 13px; font-weight: 700; color: var(--sv-titulo); }
+  .cultos span { flex: 1; min-width: 0; font-size: 13px; color: var(--sv-texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pontos li { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
   .pontos li + li { border-top: 1px solid var(--sv-linha); }
   .ic-ponto { width: 32px; height: 32px; border-radius: 9px; flex: none; background: #DCFCE7; color: #15803D; display: flex; align-items: center; justify-content: center; }

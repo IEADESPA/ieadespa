@@ -22,12 +22,13 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_EstruturaMandatos_Sub
     CREATE INDEX IX_EstruturaMandatos_SubiuDe ON dbo.EstruturaMandatos (SubiuDeMandatoId) WHERE SubiuDeMandatoId IS NOT NULL;
 GO
 
--- os motivos do fim do mandato (a 432 pôs o TIRADO e o SUBIU): a carta de mudança
+-- os motivos do fim do mandato (a 412 pôs o FECHAMENTO; a 432, o TIRADO e o SUBIU): a carta de mudança. Refaz também a regra que a 433 de antes
+-- deixou sem o FECHAMENTO (a junção dos dois ramos da Estrutura, 09/12/2026)
 IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_EstruturaMandatos_Motivo' AND parent_object_id = OBJECT_ID(N'dbo.EstruturaMandatos')
-           AND definition NOT LIKE N'%CARTA_MUDANCA%')
+           AND (definition NOT LIKE N'%CARTA_MUDANCA%' OR definition NOT LIKE N'%FECHAMENTO%'))
     ALTER TABLE dbo.EstruturaMandatos DROP CONSTRAINT CK_EstruturaMandatos_Motivo;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_EstruturaMandatos_Motivo' AND parent_object_id = OBJECT_ID(N'dbo.EstruturaMandatos'))
     ALTER TABLE dbo.EstruturaMandatos ADD CONSTRAINT CK_EstruturaMandatos_Motivo
-        CHECK (Motivo IN (N'TROCA', N'DISCIPLINA', N'CANDIDATURA', N'SAIDA_DO_ROL', N'ERRO', N'VENCIDO', N'TIRADO', N'SUBIU', N'CARTA_MUDANCA'));
+        CHECK (Motivo IN (N'TROCA', N'DISCIPLINA', N'CANDIDATURA', N'SAIDA_DO_ROL', N'ERRO', N'VENCIDO', N'FECHAMENTO', N'TIRADO', N'SUBIU', N'CARTA_MUDANCA'));
 GO

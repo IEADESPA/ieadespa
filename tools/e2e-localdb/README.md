@@ -292,6 +292,14 @@ Cada versão parte da base da anterior (`BASE=...`):
   O `e2e-152` (acesso, parte 3) roda desde 09/12/2026 na `cenario-500-190`, com o login novo: a entrada pela porta única (`AuthEntrar`), o e-mail e o
   celular de quem tem cargo e a senha provisória dele só pela secretaria do nível de cima (na Geral, outra pessoa da Geral), com a confirmação recente
   (428), e nunca a de si mesmo; o mesmo celular escrito com o +55 ou o 0 não conta como troca.
+- **As decisões de 09/12/2026 para o Membros ir à produção** (ramo `membros-ajustes-0912`; sem migração), base `cenario-500-190`; cada roteiro monta
+  o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"): a secretaria liga como sempre; a lista do membro só traz o
+  parente que a secretaria ligou (o que ele ligou sozinho antes e o que outro membro ligou a ele não mostram o nome); ligar e desligar pelo membro
+  dão 403 com a mesma resposta, sem nada mudar; a matrícula de outra pessoa continua com o 403 do titular e sem sessão é 401; a secretaria vê e
+  desliga todos. O `e2e-110-papel-secretaria.js` (a secretária da congregação até a Estrutura): dois papéis de nomes quaisquer, criados pela rota
+  da tela Catálogos › Papéis só com `pessoas` no nível da congregação e dados pela rota da Liderança presos a uma congregação, pelo login de
+  verdade: a secretária lista, edita e cadastra só na congregação dela, não mexe na outra (403, nada muda), não abre o Financeiro, e os dois
+  papéis dão o mesmo resultado (o nome não decide).
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

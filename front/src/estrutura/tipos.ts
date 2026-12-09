@@ -145,6 +145,37 @@ export interface JaTem {
   readonly regra: RegraVariosCargos | null;
 }
 
+/** "O meu acesso no sistema" (GET termos-posse/meu-acesso; r36-varios, o João): um dos meus cargos, no nível dele */
+export interface CargoDoMeuAcesso {
+  readonly mandatoId: number;
+  /** "Pastor da Área 4", "1º tesoureiro de Liberdade", "Sem cargo, perfil de secretário" */
+  readonly titulo: string;
+  /** "as 7 congregações da Área 4", "só Liberdade (nº 31)", "a igreja toda" */
+  readonly onde: string;
+  /** "Membros e Estrutura" ou "nenhum módulo ainda" */
+  readonly modulos: string;
+  readonly nivel: "GLOBAL" | "AREA" | "CONGREGACAO" | "SEM_CARGO";
+  /** já vale (o termo aceito e os 90 dias de membro; o da Geral, sempre) */
+  readonly vale: boolean;
+  readonly falta: "termo" | "tempo" | null;
+  readonly aPartirDe: string | null;
+  /** o acesso sem cargo: até quando */
+  readonly ate: string | null;
+}
+/** onde vejo um módulo: "a Área 4 inteira", "pelo cargo de pastor de área" (só o que já vale) */
+export interface ModuloDoMeuAcesso { readonly modulo: string; readonly nome: string; readonly onde: string; readonly pelo: string }
+export interface MeuAcesso {
+  readonly hoje: string;
+  readonly cargos: readonly CargoDoMeuAcesso[];
+  readonly modulos: readonly ModuloDoMeuAcesso[];
+  /** "O Financeiro das outras 6 congregações da Área 4: o cargo de pastor não traz o Financeiro." */
+  readonly naoVe: readonly string[];
+  /** "O Financeiro abre direto em Liberdade; o seletor de congregação não mostra as outras." */
+  readonly abre: readonly string[];
+}
+/** GET termos-posse/meus: os meus termos de posse (os do mandato que vale) */
+export interface TermoMeuCurto { readonly termoId: number; readonly ano: number; readonly cargo: string; readonly aceito: boolean }
+
 /** o painel da estrutura (GET estrutura/painel; r32-painel, com o texto da virada da r33) */
 export type AcaoDoAviso =
   | { readonly rotulo: string; readonly tela: "preencher"; readonly alvo: AlvoPosse }

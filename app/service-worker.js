@@ -104,8 +104,9 @@
 // instalação, como as de Membros. Número bem acima da homologação (v75) e dos outros ramos em construção, para não colidir. Só no ramo v10-estrutura-svelte.
 // v91 (04/12/2026): a mescla do login novo (v76) no ramo da Estrutura (v90): os dois mudaram a casca, o script.js e o index.html; acima dos dois.
 // v92 (04/12/2026): a Estrutura F5 (o acesso pelo cargo). v93 (08/12/2026): a mescla do login sem o link de criar a senha (v77; a senha nunca cai por
-// causa de cargo, decisão final do Presidente): a casca nova troca o script.js; acima das duas.
-const CACHE_NOME = "ieadespa-app-shell-v93";
+// causa de cargo, decisão final do Presidente): a casca nova troca o script.js; acima das duas. v94 (09/12/2026): a Estrutura F6d, "O meu acesso no
+// sistema" aberto da Minha vida (a casca ganhou abrirMeuAcesso).
+const CACHE_NOME = "ieadespa-app-shell-v94";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

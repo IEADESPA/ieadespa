@@ -890,6 +890,7 @@ function ponteSvelteCasca(contexto) {
     fecharGavetaCelular: () => { if (window.innerWidth <= 640 && typeof alternarMenuCelular === "function") alternarMenuCelular(false); },
     escopoDoModulo: (texto) => { const el = document.getElementById("menuModuloEscopo"); if (el) el.textContent = String(texto || ""); },
     abrirMeuTermo: (termoId) => abrirMeuTermoCasca(termoId),
+    abrirMeuAcesso: () => abrirMeuAcessoCasca(),
     // F5 (04/12/2026): o aceite do termo de posse devolve a mesma sessão com o crachá do cargo (script.js, aplicarEntradaRenovada)
     sessaoNova: (entrada) => { if (typeof aplicarEntradaRenovada === "function") aplicarEntradaRenovada(entrada); }
   };
@@ -971,33 +972,44 @@ function mostrarMeuTermoCasca(aberto) {
   // o resto da página da Minha vida (os compromissos, "O que é meu" e "Mais da minha vida na igreja") sai junto: a tela do termo fica sozinha (r34)
   document.querySelectorAll("#subMeupainelMinhavida .vida-grade, #subMeupainelMinhavida .vida-mais-secao").forEach((el) => { el.style.display = aberto ? "none" : ""; });
 }
-function abrirMeuTermoCasca(termoId) {
-  const id = Number(termoId);
+// F6d (r36-varios, 09/12/2026): o cartão "O meu acesso no sistema" (ponte.abrirMeuAcesso) abre, do mesmo jeito e no mesmo lugar, a tela "O meu acesso"
+// ("Minha vida na igreja › Meu acesso"). Uma tela da Estrutura por vez em #mvTermo: abrir uma desmonta a outra (estrutura.ts, desmontarNaMinhaVida).
+function abrirEstruturaNaMinhaVidaCasca(montar, falhou) {
   const alvo = document.getElementById("mvTermo");
-  if (!alvo || !authMatricula || !Number.isInteger(id) || id <= 0) return;
+  if (!alvo || !authMatricula) return;
   if (typeof subAbaMeupainelAtual === "undefined" || subAbaMeupainelAtual !== "minhavida") return;
   carregarModuloSvelte("estrutura").then((m) => {
     if (subAbaMeupainelAtual !== "minhavida") return;   // a pessoa saiu antes de baixar
-    // a minha ficha sai enquanto o termo está aberto; volta ao fechar (fecharMeuTermoCasca)
+    // a minha ficha sai enquanto a tela está aberta; volta ao fechar (fecharMeuTermoCasca)
     if (minhaVidaSvelteMontada) {
       minhaVidaSvelteMontada = false;
       carregarModuloSvelte("membros").then((mm) => mm.desmontarMinhaVida()).catch(() => { /* nada montado */ });
     }
     mostrarMeuTermoCasca(true);
     meuTermoMontado = true;
-    m.montarMeuTermo(alvo, ponteSvelteCasca("minhavida"), id, fecharMeuTermoCasca);
+    montar(m, alvo, ponteSvelteCasca("minhavida"));
     atualizarVoltarCelularCasca();
   }).catch((e) => {
-    console.error("O termo de posse (Svelte) não abriu:", e);
+    console.error("A tela da Estrutura na Minha vida (Svelte) não abriu:", e);
     meuTermoMontado = false;
     mostrarMeuTermoCasca(false);
-    mostrarToast("Não deu para abrir o termo agora. Confira a internet (ou recarregue a página) e tente de novo.", "erro");
+    mostrarToast(falhou, "erro");
   });
+}
+function abrirMeuTermoCasca(termoId) {
+  const id = Number(termoId);
+  if (!Number.isInteger(id) || id <= 0) return;
+  abrirEstruturaNaMinhaVidaCasca((m, alvo, p) => m.montarMeuTermo(alvo, p, id, fecharMeuTermoCasca),
+    "Não deu para abrir o termo agora. Confira a internet (ou recarregue a página) e tente de novo.");
+}
+function abrirMeuAcessoCasca() {
+  abrirEstruturaNaMinhaVidaCasca((m, alvo, p) => m.montarMeuAcesso(alvo, p, fecharMeuTermoCasca),
+    "Não deu para abrir o seu acesso agora. Confira a internet (ou recarregue a página) e tente de novo.");
 }
 function desmontarMeuTermoCasca() {
   if (!meuTermoMontado) return;
   meuTermoMontado = false;
-  carregarModuloSvelte("estrutura").then((m) => m.desmontarMeuTermo()).catch(() => { /* nada montado */ });
+  carregarModuloSvelte("estrutura").then((m) => m.desmontarNaMinhaVida()).catch(() => { /* nada montado */ });
   mostrarMeuTermoCasca(false);
 }
 function fecharMeuTermoCasca() {

@@ -78,6 +78,13 @@
   let termos = $state<TermoMeu[]>([]);
   if (typeof ponte().abrirMeuTermo === "function") void pedir<{ lista: TermoMeu[] }>("/termos-posse/meus").then((r) => { if (r.ok) termos = r.dados.lista; });
   const termoDoCartao = $derived(termos.find((t) => !t.aceito) ?? termos[0] ?? null);
+  // F6d (r36-varios): quem tem cargo vê, embaixo do termo, o cartão "O meu acesso no sistema" (a tela da Estrutura, pela casca), com os cargos dele; quem
+  // não tem cargo não vê o cartão. A casca antiga, sem abrirMeuAcesso, também não.
+  interface CargoCurto { titulo: string; nivel: string }
+  let meusCargos = $state<CargoCurto[]>([]);
+  if (typeof ponte().abrirMeuAcesso === "function") void pedir<{ cargos: CargoCurto[] }>("/termos-posse/meu-acesso").then((r) => { if (r.ok) meusCargos = r.dados.cargos; });
+  const resumoDoAcesso = $derived(meusCargos.length === 1 ? meusCargos[0]!.titulo
+    : meusCargos.every((c) => c.nivel !== "SEM_CARGO") ? `${meusCargos.length} cargos, cada um no nível dele` : `${meusCargos.length} acessos, cada um no nível dele`);
   // como no desenho: o menu principal recolhido (o trilho) enquanto a ficha está aberta; ao sair, volta a escolha da pessoa
   onMount(() => { ponte().menuRecolhido(true); return () => ponte().menuRecolhido(null); });
   $effect(() => {
@@ -256,6 +263,13 @@
         <Icone nome="doc" tam={20} traco={2} />
         <span class="t-txt"><strong>{t.aceito ? `Meu termo de posse de ${t.ano}` : "Termo de posse para aceitar"}</strong><small>{t.cargo}{t.aceito ? " · aceito" : ""}</small></span>
         <Botao tipo={t.aceito ? "texto" : "ouro"} tam="pequeno" onclick={() => ponte().abrirMeuTermo?.(t.termoId)}>{t.aceito ? "Abrir" : "Ler e aceitar"}</Botao>
+      </section>
+    {/if}
+    {#if meusCargos.length}
+      <section class="termo aceito acesso">
+        <Icone nome="chave" tam={20} traco={2} />
+        <span class="t-txt"><strong>O meu acesso no sistema</strong><small>{resumoDoAcesso}</small></span>
+        <Botao tipo="texto" tam="pequeno" onclick={() => ponte().abrirMeuAcesso?.()}>Ver</Botao>
       </section>
     {/if}
     <Cartao titulo="A minha vida na Igreja" nota={tela.celular ? "tudo, por inteiro" : "tudo, por inteiro · você vê o mesmo que a secretaria"}>

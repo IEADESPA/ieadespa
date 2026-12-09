@@ -8,6 +8,7 @@ import { vigiarTela } from "./comum/tela.svelte";
 import App from "./estrutura/App.svelte";
 import Menu from "./estrutura/Menu.svelte";
 import MeuTermo from "./estrutura/telas/MeuTermo.svelte";
+import MeuAcesso from "./estrutura/telas/MeuAcesso.svelte";
 import { ir, zerarModulo, lerRota } from "./estrutura/estado.svelte";
 
 type Montado = ReturnType<typeof mount>;
@@ -40,19 +41,29 @@ export function desmontar(): void {
   zerarModulo();
 }
 
-// ---- F4: o MEU TERMO DE POSSE, aberto da Minha vida (o cartão "Termo de posse para aceitar"). A casca (abrirMeuTermoCasca) monta a tela no lugar da
-// minha ficha, dentro da própria Minha vida, e o ← volta (onfechar). Não mexe no estado do módulo (a Estrutura da secretaria pode estar aberta noutra aba).
-let meuTermo: Montado | null = null;
+// ---- As telas da Estrutura DENTRO da Minha vida: o MEU TERMO DE POSSE (F4, o cartão "Termo de posse para aceitar") e O MEU ACESSO NO SISTEMA (F6d,
+// r36-varios). A casca (abrirEstruturaNaMinhaVidaCasca) monta a tela no lugar da minha ficha, dentro da própria Minha vida, e o ← volta (onfechar). Uma
+// só fica montada de cada vez (montar uma desmonta a outra). Não mexe no estado do módulo (a Estrutura da secretaria pode estar aberta noutra aba).
+let naMinhaVida: Montado | null = null;
 /** monta "o meu termo" (só ids inteiros positivos: o resto não monta) */
 export function montarMeuTermo(alvo: HTMLElement, p: Ponte, termoId: unknown, onfechar: () => void): void {
   guardarPonte(p);
   vigiarTela();
   const id = typeof termoId === "number" && Number.isInteger(termoId) && termoId > 0 ? termoId : null;
   if (!id || typeof onfechar !== "function") throw new Error("O termo pedido não é válido.");
-  desmontarMeuTermo();
-  meuTermo = mount(MeuTermo, { target: alvo, props: { termoId: id, onfechar } });
+  desmontarNaMinhaVida();
+  naMinhaVida = mount(MeuTermo, { target: alvo, props: { termoId: id, onfechar } });
 }
-export function desmontarMeuTermo(): void {
-  if (meuTermo) void unmount(meuTermo);
-  meuTermo = null;
+/** monta "o meu acesso no sistema" (sempre o da sessão: a tela não recebe de quem) */
+export function montarMeuAcesso(alvo: HTMLElement, p: Ponte, onfechar: () => void): void {
+  guardarPonte(p);
+  vigiarTela();
+  if (typeof onfechar !== "function") throw new Error("Falta o caminho de volta.");
+  desmontarNaMinhaVida();
+  naMinhaVida = mount(MeuAcesso, { target: alvo, props: { onfechar } });
+}
+/** desmonta a tela da Estrutura aberta na Minha vida (o termo ou o acesso), se houver */
+export function desmontarNaMinhaVida(): void {
+  if (naMinhaVida) void unmount(naMinhaVida);
+  naMinhaVida = null;
 }

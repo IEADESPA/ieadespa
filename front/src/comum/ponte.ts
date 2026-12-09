@@ -48,6 +48,8 @@ export interface Ponte {
   escopoDoModulo(texto: string): void;
   /** F4: abre "o meu termo de posse" (a tela do módulo Estrutura) dentro da Minha vida. Opcional: a casca antiga não tem, e o cartão não aparece */
   abrirMeuTermo?(termoId: number): void;
+  /** F6d: abre "o meu acesso no sistema" (a tela do módulo Estrutura) dentro da Minha vida. Opcional: a casca antiga não tem, e o cartão não aparece */
+  abrirMeuAcesso?(): void;
   /** F5: a MESMA sessão reassinada com o crachá novo (o aceite do termo liga o acesso do cargo): a casca troca o crachá, o cartão e o menu sem sair da
    * tela. Opcional: a casca antiga não tem, e o acesso chega na próxima entrada */
   sessaoNova?(entrada: unknown): void;

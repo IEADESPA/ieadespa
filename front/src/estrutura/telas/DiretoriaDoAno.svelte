@@ -72,7 +72,7 @@
         {:else}
           <strong>Os cargos de {d.deAno} venceram em 31/12, às 23h59.</strong>
           {d.voceRenovado ? "Você continua, porque a Geral renovou." : ""}
-          A diretoria, você cadastra agora, cargo por cargo: até lá, o cargo vago fica sem o acesso que dava{d.tesoureiroVago ? ` (o ${d.tesoureiroVago} não entra na tesouraria)` : ""}.
+          A diretoria, você cadastra agora, cargo por cargo: até lá, o cargo vago fica sem o acesso que dava{d.tesoureiroVago ? ` (o ${d.tesoureiroVago.charAt(0).toLowerCase()}${d.tesoureiroVago.slice(1)} não entra na tesouraria)` : ""}.
         {/if}
       </Aviso>
     {/if}

@@ -1,15 +1,14 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 08/12/2026 16:45 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 09/12/2026 14:18 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Membros na produção — 18/12/2026
 
-Situação: 5 de 24 tarefas feitas. Estimado: 85,8 h; real: 8,6 h.
+Situação: 8 de 25 tarefas feitas. Estimado: 86,3 h; real: 8,6 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
-| [#89](https://github.com/IEADESPA/ieadespa/issues/89) | Banco: o teste de restauração até 13/12 e o RPO e o RTO escritos | Must | 2,5 h | — | aberta |
 | [#90](https://github.com/IEADESPA/ieadespa/issues/90) | Segurança: a conferência de acesso tabela por tabela do Membros e do Financeiro | Must | 4 h | — | aberta |
 | [#104](https://github.com/IEADESPA/ieadespa/issues/104) | Membros: o nível geral vê a Sede com cadeado no painel (e o nome Sede administrativa) | Must | 2 h | 1 h | aberta |
 | [#106](https://github.com/IEADESPA/ieadespa/issues/106) | Membros: conferência tela por tela na homologação (níveis e celular) | Must | 6 h | — | aberta |
@@ -22,25 +21,28 @@ Situação: 5 de 24 tarefas feitas. Estimado: 85,8 h; real: 8,6 h.
 | [#124](https://github.com/IEADESPA/ieadespa/issues/124) | Membros: e-mail, telefone, CPF e nome completo não repetem | Must | 6 h | — | aberta |
 | [#80](https://github.com/IEADESPA/ieadespa/issues/80) | Membros: a revisão permanente dos blocos seguintes (juntar fichas, arrolamento, fichas) | Should | 10 h | — | aberta |
 | [#94](https://github.com/IEADESPA/ieadespa/issues/94) | Treinamento: o manual curto e o POP da secretaria e da tesouraria da congregação | Should | 6 h | — | aberta |
-| [#95](https://github.com/IEADESPA/ieadespa/issues/95) | Azure: o alerta de orçamento no teto de R$ 450 | Should | 0,5 h | — | aberta |
 | [#99](https://github.com/IEADESPA/ieadespa/issues/99) | Rotas: duas rotas fixas atendidas pela função errada no Azure | Should | 2 h | — | aberta |
 | [#100](https://github.com/IEADESPA/ieadespa/issues/100) | Site: ligar o "Quero me cadastrar" no dia da importação | Should | 0,3 h | — | aberta |
 | [#101](https://github.com/IEADESPA/ieadespa/issues/101) | Site: o cabeçalho quebra a 1.366 px com o botão de cadastro ligado | Should | 1,5 h | — | aberta |
 | [#114](https://github.com/IEADESPA/ieadespa/issues/114) | Membros: avisar no começo do cadastro que as matrículas novas só começam depois da importação | Should | 1 h | — | aberta |
-| [#115](https://github.com/IEADESPA/ieadespa/issues/115) | CI: o teste de telas compara com o app antigo e falha em todo commit | Should | 3 h | — | aberta |
+| [#140](https://github.com/IEADESPA/ieadespa/issues/140) | Site: o menu do cabeçalho passa da largura da tela de 768 a 1.279 px (tablet) | Should | 0,5 h | — | aberta |
 | [#76](https://github.com/IEADESPA/ieadespa/issues/76) | Login parte 3: a correção apontada pelo portão de produção | Must | 3 h | 3,8 h | feita |
 | [#77](https://github.com/IEADESPA/ieadespa/issues/77) | Login parte 3: homologação e ida à produção por pull request | Must | 3 h | 0,6 h | feita |
+| [#89](https://github.com/IEADESPA/ieadespa/issues/89) | Banco: o teste de restauração até 13/12 e o RPO e o RTO escritos | Must | 2,5 h | — | feita |
 | [#96](https://github.com/IEADESPA/ieadespa/issues/96) | CI: o pull request para a main não pode migrar a produção nem publicar | Must | 1 h | 0,7 h | feita |
 | [#103](https://github.com/IEADESPA/ieadespa/issues/103) | Perfis de acesso: erro 500 ao salvar um cargo com muitas funções | Must | 1 h | 2,5 h | feita |
+| [#95](https://github.com/IEADESPA/ieadespa/issues/95) | Azure: o alerta de orçamento no teto de R$ 450 | Should | 0,5 h | — | feita |
+| [#115](https://github.com/IEADESPA/ieadespa/issues/115) | CI: o teste de telas compara com o app antigo e falha em todo commit | Should | 3 h | — | feita |
 | [#121](https://github.com/IEADESPA/ieadespa/issues/121) | Plano: refazer a FASE 10 com o que de fato aconteceu | Should | 3 h | — | feita |
 
 ## Congelamento — 20/12/2026
 
-Situação: 0 de 1 tarefas feitas. Estimado: 1 h; real: 0 h.
+Situação: 1 de 2 tarefas feitas. Estimado: 1,5 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#93](https://github.com/IEADESPA/ieadespa/issues/93) | Acesso: a matriz de acesso e a lista de quem entra no dia 1º | Must | 1 h | — | aberta |
+| [#138](https://github.com/IEADESPA/ieadespa/issues/138) | Robô de atualizações: um pedido só por semana | Could | 0,5 h | — | feita |
 
 ## Ensaio da importação — 28/12/2026
 
@@ -102,11 +104,12 @@ Situação: 0 de 3 tarefas feitas. Estimado: 18 h; real: 0 h.
 
 ## Estrutura e Configurações — 31/01/2027
 
-Situação: 0 de 4 tarefas feitas. Estimado: 90 h; real: 0 h.
+Situação: 0 de 5 tarefas feitas. Estimado: 93 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#87](https://github.com/IEADESPA/ieadespa/issues/87) | Estrutura: construir as rodadas 34 a 36 (perfis por cargo, cargo vago, agenda, áreas) | Must | 80 h | — | aberta |
+| [#141](https://github.com/IEADESPA/ieadespa/issues/141) | Juntar fichas: reforço da #111 antes de a Disciplina e a Proteção voltarem | Must | 3 h | — | aberta |
 | [#122](https://github.com/IEADESPA/ieadespa/issues/122) | Cofre de segredos com chave resistente ao quântico (SOPS + Age), em todos os repositórios | Should | 4 h | — | aberta |
 | [#123](https://github.com/IEADESPA/ieadespa/issues/123) | Plano de resposta a incidente de dados (LGPD) | Should | 3 h | — | aberta |
 | [#116](https://github.com/IEADESPA/ieadespa/issues/116) | Membros: guardar a data de conversão na ficha da pessoa | Could | 3 h | — | aberta |

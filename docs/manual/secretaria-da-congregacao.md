@@ -40,8 +40,10 @@ Toque em **Salvar a senha e entrar**. Sem e-mail na ficha, o código não tem pa
   pílulas do alto).
 - **Para corrigir um dado:** toque em **Editar** (ou no lápis ao lado do dado), mude e toque no **✓**: salva na hora. O
   **✕** desiste. Fica registrado quando mudou e quem mudou; a lista inteira está em **Alterações**.
-- **O cadeado** quer dizer que você não muda aquele dado, e a tela diz o motivo. Exemplos: a função eclesiástica; o
-  e-mail e o celular de quem tem cargo (só a própria pessoa ou a secretaria do nível de cima).
+- **O cadeado** quer dizer que você não muda aquele dado, e a tela diz o motivo. Exemplos: o nome (só a Secretaria
+  Geral); o CPF já gravado (só a Secretaria Geral troca); a função eclesiástica; o e-mail e o celular de quem tem cargo
+  (só a própria pessoa ou a secretaria do nível de cima); e, na sua própria ficha, o nascimento, o sexo, o estado civil e
+  a data de entrada.
 - **E-mail, celular, CPF e nome completo não repetem** entre as fichas. Se o dado já está em outra ficha, o sistema diz em
   qual. Se for a mesma pessoa, são fichas repetidas (seção 5).
 
@@ -83,7 +85,7 @@ Se aparecer alguém que já faleceu ou já saiu do rol, **não complete**: use *
 
 ## 5. Fichas repetidas e juntar fichas
 
-Em **Membros › Fichas repetidas** há quatro abas:
+Em **Membros › Cuidados com o cadastro › Fichas repetidas** há quatro abas:
 
 - **Parecem a mesma pessoa:** as duplas que o sistema achou ou que alguém marcou. **Comparar** abre a tela de juntar.
 - **Números a conferir:** quem a importação deixou com número novo (veio sem matrícula ou com matrícula repetida). Até

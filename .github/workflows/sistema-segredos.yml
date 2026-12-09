@@ -4,7 +4,8 @@ name: Sistema - verificador de segredos
 # com o hash conferido) sobre os COMMITS NOVOS de cada envio e de cada pedido de mesclagem: o envio para um ramo que já existia,
 # os commits desde o último envio; o ramo novo (ou empurrado à força), os commits que não estão na main; o pedido de mesclagem,
 # os commits dele. Achou segredo: o fluxo fica vermelho e mostra o arquivo, a linha, a regra e o commit, nunca o valor (--redact).
-# As exceções (os valores cifrados pelo SOPS e os segredos de mentira dos testes) estão em .gitleaks.toml.
+# As exceções (os valores cifrados pelo SOPS e os segredos de mentira dos testes) estão em .gitleaks.toml; os achados antigos do
+# histórico já conferidos (um por linha, pela impressão do achado), no .gitleaksignore, que o gitleaks lê sozinho da raiz.
 #
 # A varredura do HISTÓRICO INTEIRO (todos os ramos), uma vez: Actions → "Sistema - verificador de segredos" → Run workflow →
 # marque "historico". O que ela achar se registra na bancada privada, não aqui (o repositório é público).

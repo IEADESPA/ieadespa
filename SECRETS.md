@@ -252,3 +252,9 @@ segredos de mentira dos testes (palavras ligadas por hífen, como `segredo-do-e2
 
 **A varredura do histórico inteiro** (todos os ramos), uma vez: Actions → "Sistema - verificador de segredos" → Run
 workflow → marque "historico". O resultado se registra na bancada privada, não neste repositório.
+
+**Os achados antigos já conferidos** ficam no `.gitleaksignore`, um por linha, pela impressão do achado
+(`commit:arquivo:regra:linha`, que o registro do fluxo mostra), com o motivo num comentário logo acima. Só entra ali o
+que foi conferido e não é segredo (o valor de mentira de um teste, o nome de um algoritmo num guia); o mesmo arquivo
+num commit novo volta a ser conferido. A varredura de 09/12/2026 (1.714 commits) achou 8, todos assim: 7 de mentira e
+a chave do mapa do site, que é pública por natureza (vai no navegador do visitante, restrita a ieadespa.org.br).

@@ -15,6 +15,10 @@ regexTarget = "line"
 regexes = [
   '''ENC\[AES256_GCM,data:[A-Za-z0-9+/=]*,iv:[A-Za-z0-9+/=]+,tag:[A-Za-z0-9+/=]+,type:[a-z]+\]''',
   '''-----BEGIN AGE ENCRYPTED FILE-----''',
+  # A chave do mapa do site (site/src/config/site.ts, Maps Embed API): pública por natureza, vai no navegador do visitante e
+  # é restrita por referenciador HTTP a ieadespa.org.br (o comentário do próprio arquivo). Só este campo, com o formato
+  # exato de uma chave do Google; a mesma chave em qualquer outro lugar continua sendo pega.
+  '''^\s*googleMapsEmbedKey: "AIza[0-9A-Za-z_-]{35}",\s*$''',
 ]
 # 2. Os segredos de mentira dos testes e dos roteiros (process.env.AUTH_SECRET = "segredo-do-e2e-...", "token-de-teste..."):
 #    palavras em português ligadas por hífen. Um segredo de verdade é sorteado (letras e números misturados) e não casa.

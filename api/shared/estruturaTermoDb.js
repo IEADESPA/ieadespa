@@ -30,7 +30,7 @@ const SELECT_TERMO = `
   SELECT t.TermoId, t.Ano, t.Protocolo, t.Codigo, t.CriadoEm, t.AceitoEm, t.AceitoComo, t.AceitoAparelho, t.AtendidoOnde, t.Texto, t.Resumo,
          t.PresidenteEm, t.PresidenteAparelho, t.SecretarioEm, t.SecretarioAparelho,
          em.MandatoId, em.MembroId AS PessoaId, em.Posicao, em.EscopoTipo, em.EscopoId, em.Inicio, em.Fim, em.EncerradoEm, em.PostoPor, em.PostoEm,
-         ec.Nome AS CargoNome, ec.Nivel AS CargoNivel, ec.Posicoes, ec.TermoModelo, tm.Nome AS ModeloNome,
+         ec.Nome AS CargoNome, ec.Nivel AS CargoNivel, ec.Posicoes, ec.TermoModelo, tm.Nome AS ModeloNome, CONVERT(varchar(10), DATEADD(HOUR, -3, tm.CriadoEm), 23) AS ModeloCriadoEm,
          p.Nome AS PessoaNome, p.CargoMinisterial AS PessoaTitulo,
          pp.Nome AS PostoPorNome, pp.CargoMinisterial AS PostoPorTitulo,
          pr.Nome AS PresidenteNome, pr.CargoMinisterial AS PresidenteTitulo,
@@ -62,7 +62,7 @@ function mapear(x) {
     secretarioEm: quandoIso(x.SecretarioEm), secretarioAparelho: x.SecretarioAparelho || null, secretarioNome: comTitulo(x.SecretarioNome, x.SecretarioTitulo),
     mandatoId: x.MandatoId, pessoaId: x.PessoaId, posicao: Number(x.Posicao), inicio: iso(x.Inicio), fim: iso(x.Fim), encerradoEm: iso(x.EncerradoEm),
     postoPor: x.PostoPor ?? null, postoEm: quandoIso(x.PostoEm), postoPorNome: comTitulo(x.PostoPorNome, x.PostoPorTitulo),
-    cargo, modeloChave: x.TermoModelo, modeloNome: x.ModeloNome || null, lugar, rotulo: rotulo.charAt(0).toLowerCase() + rotulo.slice(1),
+    cargo, modeloChave: x.TermoModelo, modeloNome: x.ModeloNome || null, modeloCriadoEm: x.ModeloCriadoEm || null, lugar, rotulo: rotulo.charAt(0).toLowerCase() + rotulo.slice(1),
     pessoaNome: comTitulo(x.PessoaNome, x.PessoaTitulo), pessoaNomeSimples: x.PessoaNome || "",
     congNumero: x.CongNumero === null || x.CongNumero === undefined ? null : Number(x.CongNumero), areaId: x.AreaId || null, areaNome: x.AreaNome || null
   };
@@ -141,11 +141,19 @@ async function meusTermos(pool, membroId, hoje) {
     .query(`${SELECT_TERMO} WHERE em.MembroId = @m AND em.EncerradoEm IS NULL AND em.Fim >= @hoje ORDER BY em.Inicio, t.TermoId`);
   return r.recordset.map(mapear).map(resumoDoTermo);
 }
+// r37-modelo ("pessoa"): de que modelo vem a parte 1 do termo ainda não aceito — "o modelo “Líder da EBD”, de hoje" (o criado pela Geral leva a data); o
+// do dirigente é o Art. 117. O aceito não diz: o texto aceito pode ser de um modelo de antes.
+function modeloDaParte1(t, hoje) {
+  if (t.aceitoEm || !t.modeloNome) return null;
+  if (t.modeloChave === "DIRIGENTE") return "o texto do Regimento (Art. 117)";
+  const de = !t.modeloCriadoEm ? "" : t.modeloCriadoEm === hoje ? ", de hoje" : `, de ${t.modeloCriadoEm.slice(8, 10)}/${t.modeloCriadoEm.slice(5, 7)}/${t.modeloCriadoEm.slice(0, 4)}`;
+  return `o modelo “${t.modeloNome}”${de}`;
+}
 async function meuTermo(pool, membroId, termoId, hoje) {
   const t = await lerTermo(pool, termoId);
   if (!t || Number(t.pessoaId) !== Number(membroId)) return NAO_ACHOU();
   const partes = await partesDoTermo(pool, t, { membroId }, hoje);
-  return { termo: { ...resumoDoTermo(t), aberto: mandatoAberto(t, hoje), ...partes } };
+  return { termo: { ...resumoDoTermo(t), aberto: mandatoAberto(t, hoje), modeloDaParte1: modeloDaParte1(t, hoje), ...partes } };
 }
 
 // O aceite (a pessoa, ou no balcão): a senha da PESSOA confere (credencialPessoa), o texto de agora é guardado com o resumo, numa transação curta.

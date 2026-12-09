@@ -21,6 +21,7 @@
   import SemCargo from "./telas/SemCargo.svelte";
   import Subir from "./telas/Subir.svelte";
   import Vagos from "./telas/Vagos.svelte";
+  import ModeloNovo from "./telas/ModeloNovo.svelte";
 
   void lerInicio();
 
@@ -28,7 +29,7 @@
   let nomeDaTela = $state("");
   // os acessos dos cargos: o lugar aberto é uma congregação ou uma área (a barra do celular diz "Acessos dos cargos" ou "Acessos da área")
   let tipoDosAcessos = $state<"congregacao" | "area">("congregacao");
-  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | "semCargo" | "subir" | "vagos">, string> = {
+  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | "semCargo" | "subir" | "vagos" | "modeloNovo">, string> = {
     painel: "Painel da estrutura", cultos: "Cultos e pontos", mapa: "Mapa", diretoria: "Diretoria e cargos", acessos: "Acessos dos cargos",
     termos: "Termos de posse", assinar: "Termos para assinar", agenda: "Agenda padrão", modelos: "Modelos do termo", perfis: "Perfis de acesso",
     bairros: "Bairros da cidade", areas: "Áreas e números"
@@ -98,6 +99,10 @@
       if (area) partes.push({ rotulo: area.nome });
       partes.push({ rotulo: "Painel" });
       titulo = "Cargos vagos";
+    } else if (r.tela === "modeloNovo") {
+      // r37-modelo: "Estrutura › Modelos do termo › Modelo novo"; no celular, a barra diz "Modelo novo"
+      partes.push({ rotulo: ROTULOS.modelos, ir: () => voltar({ tela: "modelos" }) }, { rotulo: "Modelo novo" });
+      titulo = "Modelo novo";
     } else if (r.tela === "painel") {
       // r32-painel: "Estrutura › Painel"; no celular, a barra diz "Estrutura"
       partes.push({ rotulo: "Painel" });
@@ -131,7 +136,8 @@
         {:else if nav.rota.tela === "termos"}<Termos celular={tela.celular} />
         {:else if nav.rota.tela === "termo"}{@const r = nav.rota}<TermoPdf termoId={r.termoId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "assinar"}<TermosAssinar celular={tela.celular} {onnome} />
-        {:else if nav.rota.tela === "modelos"}<ModelosTermo celular={tela.celular} />
+        {:else if nav.rota.tela === "modelos"}{@const r = nav.rota}<ModelosTermo celular={tela.celular} salvo={r.salvo ?? null} />
+        {:else if nav.rota.tela === "modeloNovo"}<ModeloNovo celular={tela.celular} />
         {:else if nav.rota.tela === "perfis"}<Perfis celular={tela.celular} />
         {:else if nav.rota.tela === "semCargo"}<SemCargo celular={tela.celular} />
         {:else if nav.rota.tela === "subir"}{@const r = nav.rota}<Subir mandatoId={r.mandatoId} celular={tela.celular} {onnome} />

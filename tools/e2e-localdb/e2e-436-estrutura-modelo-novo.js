@@ -10,6 +10,7 @@
 //  - o termo novo do cargo sai com o texto novo, com os campos preenchidos com a pessoa; o termo já aceito continua com o texto aceito;
 //  - "Ver como fica no PDF" antes de salvar (o rascunho) e depois (o modelo salvo).
 // Roda sobre a base cenario-434: `BASE=cenario-434 bash rodar.sh roteiro e2e-436-estrutura-modelo-novo.js`.
+// Os modelos que ele cria ficam na base: na mesma corrida, ele vem DEPOIS do e2e-402 (que conta os 7 modelos da 402).
 process.env.AUTH_SECRET = "segredo-do-roteiro-do-modelo-novo-" + "x".repeat(28);
 const L = require("./lib");
 const { ok, q, escalar } = L;
@@ -176,10 +177,12 @@ async function principal() {
   const servicoLucas = ((meu.body.termo && meu.body.termo.parte1) || []).find(([tit]) => tit === "DO SERVIÇO:");
   ok(meu.status === 200 && servicoLucas && servicoLucas[1].endsWith(`para dirigir a Escola Bíblica Dominical da ${VN} como ${C.lider}, desde ${regras.dataPorExtenso(hoje)}, e prestar contas a quem o pôs na função.`),
     "o Lucas, líder da EBD, recebe o termo com o texto novo e os campos preenchidos com ele", resumo(meu));
+  ok(meu.body.termo.modeloDaParte1 === `o modelo “${corpo.nome}”, de hoje`, "o termo do Lucas diz de que modelo vem a parte 1 (r37-modelo: \"de hoje\")", meu.body.termo.modeloDaParte1);
   const daRute = await chamarRota("EstruturaTermos/index.js", { metodo: "GET", binding: { acao: "meu", id: String(rute.termoId) }, token: tokRute });
   const servicoRute = ((daRute.body.termo && daRute.body.termo.parte1) || []).find(([tit]) => tit === "DO SERVIÇO:");
   ok(daRute.status === 200 && servicoRute && servicoRute[1].includes("exercer a função indicada na Congregação"), "o termo da Rute, já aceito, continua com o texto que ela aceitou",
     servicoRute && servicoRute[1]);
+  ok(daRute.body.termo.modeloDaParte1 === null, "o termo aceito não diz o modelo (o texto aceito pode ser de outro)", String(daRute.body.termo.modeloDaParte1));
 
   console.log("== ver como fica no PDF ==");
   const pdfR = await T("geral", "POST", "modelos", "exemplo", { texto: corpo.texto });

@@ -120,6 +120,8 @@
     if (!termo) return [];
     return [["O cargo", termo.cargo], ["Mandato", termo.mandato],
       ["Deu a posse", termo.postoPor ? `${termo.postoPor}${termo.postoEm ? `, em ${termo.postoEm}` : ""}` : "não registrado no sistema"],
+      // r37-modelo ("pessoa"): de que modelo vem a parte 1
+      ...(termo.modeloDaParte1 ? [["A parte 1", termo.modeloDaParte1] as const] : []),
       ["Depois", "assinam o Presidente e o Secretário Geral"]];
   });
 </script>

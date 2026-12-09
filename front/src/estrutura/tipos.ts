@@ -364,6 +364,8 @@ export interface PartesTermo {
 export interface MeuTermo extends ResumoTermo, PartesTermo {
   /** o mandato ainda vale (o aceite só vale com o mandato aberto) */
   readonly aberto: boolean;
+  /** r37-modelo: de que modelo vem a parte 1 ("o modelo “Líder da EBD”, de hoje"); null no termo já aceito */
+  readonly modeloDaParte1: string | null;
 }
 /** o aceite feito (POST /termos-posse/meu/{id} e /balcao/{id}) */
 /** F5: o acesso que o aceite liga (null: o cargo não dá acesso por aqui) */
@@ -447,9 +449,22 @@ export interface TermoAberto extends ResumoTermo, Partial<PartesTermo> {
  *  com o que o sistema preenche entre colchetes ("[congregação]"); o modelo do dirigente (`regimento`) é o Art. 117 e não se muda. */
 export interface ModeloTermo {
   readonly chave: string; readonly nome: string; readonly quemUsa: string; readonly texto: string; readonly regimento: boolean; readonly termos: number;
+  /** r37-modelo: criado hoje (a lista mostra "novo hoje") */
+  readonly novoHoje: boolean;
   readonly exemplo: readonly (readonly [string, string])[];
 }
-export interface ModelosDoTermo { readonly hoje: string; readonly ano: number; readonly lista: readonly ModeloTermo[] }
+/** r37-modelo, "+ Modelo novo": um cargo da lista com termo. `modelo` null = usa hoje "Outras funções com acesso" (se escolhe); com nome = já tem modelo
+ *  (travado). `aceitos`: os termos do cargo já aceitos no ano (ficam como foram aceitos). */
+export interface CargoDoModelo { readonly id: number; readonly nome: string; readonly nivel: string; readonly modelo: string | null; readonly aceitos: number }
+export interface ModelosDoTermo {
+  readonly hoje: string; readonly ano: number; readonly lista: readonly ModeloTermo[];
+  /** r37-modelo: o começo da cláusula do serviço, igual em todos ("O OUTORGADO assume, de [data da posse] ... para "), e os cargos */
+  readonly novo: { readonly prefixo: string; readonly cargos: readonly CargoDoModelo[] };
+}
+/** r37-modelo: o modelo que se acabou de salvar (POST /api/termos-posse/modelos, 201): a lista mostra o aviso e "O que acontece agora" */
+export interface ModeloSalvo {
+  readonly chave: string; readonly nome: string; readonly quemUsa: string; readonly cargos: readonly string[]; readonly aceitos: number; readonly ano: number;
+}
 
 /** os módulos que um cargo pode ter no perfil (os três do lançamento) */
 export type ModuloDoPerfil = "membros" | "financeiro" | "estrutura";

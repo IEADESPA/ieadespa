@@ -1,7 +1,7 @@
 // O estado do módulo Estrutura que as telas dividem: em que tela a pessoa está (com o "voltar") e o início (o nível de quem vê, o texto de
 // "quem está vendo", as congregações e as áreas que alcança), lido uma vez por entrada no módulo.
 import { pedir, avisarFalha } from "../comum/api";
-import type { AlvoPosse, Inicio } from "./tipos";
+import type { AlvoPosse, Inicio, ModeloSalvo } from "./tipos";
 
 /** as telas do módulo (o menu aprovado na rodada 35: r35Grupos) */
 export type Rota =
@@ -22,7 +22,10 @@ export type Rota =
   | { readonly tela: "balcao"; readonly termoId: number | null }
   | { readonly tela: "assinar" }
   | { readonly tela: "agenda" }
-  | { readonly tela: "modelos" }
+  /** os modelos do termo (r34-modelos); depois de salvar um modelo novo, `salvo` (r37-modelo: o aviso e "O que acontece agora") */
+  | { readonly tela: "modelos"; readonly salvo?: ModeloSalvo }
+  /** "+ Modelo novo" do termo (r37-modelo): só por dentro (a lista dos modelos), só a Geral */
+  | { readonly tela: "modeloNovo" }
   | { readonly tela: "perfis" }
   /** dar acesso sem cargo, a exceção (r36-varios "dar"): só por dentro (o cabeçalho dos perfis), só a Geral */
   | { readonly tela: "semCargo" }
@@ -53,7 +56,7 @@ export function lerRota(x: unknown): Rota | null {
 /** a qual item do menu cada tela pertence (o item marcado) */
 export function itemDoMenu(r: Rota): ChaveMenu {
   return r.tela === "area" ? "ficha" : r.tela === "preencher" || r.tela === "subir" ? "diretoria" : r.tela === "termo" ? r.de : r.tela === "balcao" ? "termos"
-    : r.tela === "semCargo" ? "perfis" : r.tela === "vagos" ? "painel" : r.tela;
+    : r.tela === "semCargo" ? "perfis" : r.tela === "vagos" ? "painel" : r.tela === "modeloNovo" ? "modelos" : r.tela;
 }
 
 export const nav = $state<{ rota: Rota; pilha: Rota[] }>({ rota: { tela: "painel" }, pilha: [] });

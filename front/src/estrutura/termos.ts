@@ -25,10 +25,10 @@ export function depoisDoAceite(falta: string): string {
 }
 
 /** um PDF pelo fetch da casca (o do termo: só os quatro podem; o exemplo do modelo: só a Geral; o servidor confere): o arquivo, ou a mensagem de erro */
-async function lerPdf(caminho: string, nomePadrao: string): Promise<{ readonly blob: Blob; readonly nome: string } | string> {
+async function lerPdf(caminho: string, nomePadrao: string, opcoes?: RequestInit): Promise<{ readonly blob: Blob; readonly nome: string } | string> {
   const p = ponte();
   let res: Response;
-  try { res = await p.pedir(`${p.apiBase}${caminho}`); } catch { return "Não deu para baixar o PDF agora. Confira a internet e tente de novo."; }
+  try { res = await p.pedir(`${p.apiBase}${caminho}`, opcoes); } catch { return "Não deu para baixar o PDF agora. Confira a internet e tente de novo."; }
   if (!res.ok) return res.status === 404 || res.status === 403 ? "Este PDF não está disponível para você." : "Não deu para baixar o PDF agora. Tente de novo.";
   // o nome do arquivo vem do servidor ("termo-2027-debora-lima.pdf", "exemplo-termo-tesoureiro.pdf"); só letras, números e hífens
   const nome = /filename="([a-z0-9-]+\.pdf)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? nomePadrao;
@@ -56,6 +56,11 @@ export function baixarPdf(termoId: number): Promise<string> {
 /** "Ver como fica no PDF" (r34-modelos): baixa o termo de EXEMPLO do modelo, com o texto de hoje. Devolve "" ou a mensagem de erro. */
 export function baixarExemplo(chave: string): Promise<string> {
   return salvarPdf(lerPdf(`/termos-posse/modelos/${encodeURIComponent(chave)}`, "exemplo-do-termo.pdf"));
+}
+/** "Ver como fica no PDF" do modelo novo, antes de salvar (r37-modelo): o termo de EXEMPLO com o texto do rascunho (nada se guarda). "" ou o erro. */
+export function baixarExemploDoRascunho(texto: string): Promise<string> {
+  return salvarPdf(lerPdf("/termos-posse/modelos/exemplo", "exemplo-termo-modelo-novo.pdf",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto }) }));
 }
 
 async function salvarPdf(pedido: ReturnType<typeof lerPdf>): Promise<string> {

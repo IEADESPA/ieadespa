@@ -1,7 +1,9 @@
 <!-- MODELOS DO TERMO (r34-modelos; só a Geral). A parte 1 do termo muda conforme o cargo: à esquerda, os modelos (o do dirigente é o texto do Regimento,
      Art. 117, e não se muda aqui); à direita, o modelo escolhido como fica no termo, com o que o sistema preenche com a pessoa em amarelo. O texto do
      serviço do cargo se ajusta ali mesmo, no meio da cláusula ("Salvar o modelo"); "Ver como fica no PDF" baixa o termo de exemplo. A mudança vale para
-     os termos novos; os já aceitos ficam como foram aceitos (o servidor guarda o texto aceito). No celular: o aviso, a lista e, ao tocar, o modelo. -->
+     os termos novos; os já aceitos ficam como foram aceitos (o servidor guarda o texto aceito). No celular: o aviso, a lista e, ao tocar, o modelo.
+     r37-modelo: "+ Modelo novo" no cartão da lista (a tela ModeloNovo); o criado hoje leva "novo hoje"; logo depois de salvar, o aviso "O modelo ... foi
+     salvo", o novo marcado na lista e, à direita, "O que acontece agora" (até se tocar num modelo). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -14,10 +16,11 @@
   import { ponte } from "../../comum/ponte";
   import { dataBr } from "../../comum/formato";
   import { baixarExemplo } from "../termos";
-  import type { ModeloTermo, ModelosDoTermo } from "../tipos";
+  import { ir } from "../estado.svelte";
+  import type { ModeloSalvo, ModeloTermo, ModelosDoTermo } from "../tipos";
 
-  interface Props { celular: boolean }
-  let { celular }: Props = $props();
+  interface Props { celular: boolean; salvo?: ModeloSalvo | null }
+  let { celular, salvo = null }: Props = $props();
 
   // ---------- os modelos ----------
   let dados = $state<ModelosDoTermo | null>(null);
@@ -36,9 +39,16 @@
     return () => ctl.abort();
   });
 
-  // o escolhido: no notebook, o primeiro que se pode mudar; no celular, nenhum até tocar
+  // o escolhido: no notebook, o primeiro que se pode mudar; no celular, nenhum até tocar. Logo depois de salvar um modelo novo (r37-modelo), o novo fica
+  // marcado na lista e, à direita, "O que acontece agora", até se tocar num modelo.
   let chave = $state<string | null>(null);
-  const escolhido = $derived(dados?.lista.find((m) => m.chave === chave) ?? (celular ? null : dados?.lista.find((m) => !m.regimento) ?? dados?.lista[0] ?? null));
+  const agora = $derived(salvo !== null && chave === null);
+  const escolhido = $derived(dados?.lista.find((m) => m.chave === chave)
+    ?? (celular || agora ? null : dados?.lista.find((m) => !m.regimento) ?? dados?.lista[0] ?? null));
+  const marcado = $derived(agora ? salvo?.chave : escolhido?.chave);
+  // "líder da EBD ou vice-líder da EBD" (os cargos do modelo salvo, em minúscula como na frase)
+  const minusculo = (x: string) => (/^\p{Lu}\p{Ll}/u.test(x) ? x[0]!.toLowerCase() + x.slice(1) : x);
+  const ouCargos = (s: ModeloSalvo) => { const n = s.cargos.map(minusculo); return n.length > 1 ? `${n.slice(0, -1).join(", ")} ou ${n[n.length - 1]}` : n[0] ?? ""; };
 
   // ---------- o texto do serviço, que se muda no meio da cláusula ----------
   let rascunho = $state("");
@@ -92,11 +102,12 @@
     erroPdf = await baixarExemplo(escolhido.chave);
     baixando = false;
   }
-  const sub = (m: ModeloTermo, ano: number) => `${m.quemUsa} · ${m.termos} em ${ano}`;
+  const sub = (m: ModeloTermo, ano: number) => `${m.quemUsa} · ${m.termos} ${m.termos === 1 ? "termo" : "termos"} em ${ano}`;
+  const novo = () => ir({ tela: "modeloNovo" });
 </script>
 
 {#snippet icone(m: ModeloTermo)}
-  <span class="ic" class:regimento={m.regimento} aria-hidden="true"><Icone nome={m.regimento ? "livro" : "doc"} tam={15} traco={2} /></span>
+  <span class="ic" class:regimento={m.regimento} class:novo={m.novoHoje} aria-hidden="true"><Icone nome={m.regimento ? "livro" : "doc"} tam={15} traco={2} /></span>
 {/snippet}
 
 {#snippet modelo(m: ModeloTermo, ano: number)}
@@ -120,6 +131,28 @@
   {#if celular}<p class="nota">{m.termos} {m.termos === 1 ? "termo" : "termos"} em {ano} usam este modelo.</p>{/if}
 {/snippet}
 
+{#snippet aviso(s: ModeloSalvo)}
+  <Aviso>
+    {#if celular}<strong>Modelo salvo.</strong> Os termos novos para {s.quemUsa} já saem com ele.
+    {:else}<strong>O modelo “{s.nome}” foi salvo.</strong> Os termos novos para {s.quemUsa} já saem com ele.{/if}
+  </Aviso>
+{/snippet}
+
+{#snippet acontece(s: ModeloSalvo)}
+  <div class="col">
+    <Cartao titulo="O que acontece agora">
+      <ul class="vai">
+        <li><span class="ic-vai"><Icone nome="doc" tam={15} traco={2.2} /></span><span>Quem for posto como {ouCargos(s)} recebe o termo com este texto.</span></li>
+        <li><span class="ic-vai"><Icone nome="cadeado" tam={15} traco={2.2} /></span><span>{#if s.aceitos > 0}{s.aceitos === 1 ? "O termo desses cargos já aceito" : `Os ${s.aceitos} termos desses cargos já aceitos`} em {s.ano}
+          {s.aceitos === 1 ? "fica como foi aceito" : "ficam como foram aceitos"}, com o texto de “Outras funções”.{:else}Os termos já aceitos ficam como foram aceitos; desses
+          cargos, nenhum tinha sido aceito em {s.ano}.{/if}</span></li>
+        <li><span class="ic-vai"><Icone nome="lapis" tam={15} traco={2.2} /></span><span>Mudar o modelo depois vale só para os termos novos, como nos outros modelos.</span></li>
+      </ul>
+    </Cartao>
+    <p class="nota">Um modelo não se apaga: os termos aceitos com ele continuam guardados com o texto dele.</p>
+  </div>
+{/snippet}
+
 {#if erro && !dados}
   <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
 {:else if !dados}
@@ -134,40 +167,47 @@
         {@render modelo(m, d.ano)}
       </Cartao>
     {:else if celular}
-      <Aviso>A parte 1 muda conforme o cargo. A LGPD e o acesso são iguais para todos, com o nome e o cargo de cada um.</Aviso>
+      {#if salvo}{@render aviso(salvo)}
+      {:else}<Aviso>A parte 1 muda conforme o cargo. A LGPD e o acesso são iguais para todos, com o nome e o cargo de cada um.</Aviso>{/if}
       <Cartao titulo="Os modelos da parte 1" pad="justo">
         <ul class="lista">
           {#each d.lista as m (m.chave)}
-            <li>
+            <li class:sel={marcado === m.chave}>
               <button type="button" class="linha" onclick={() => (chave = m.chave)}>
                 {@render icone(m)}
                 <span class="txt"><strong>{m.nome}</strong><small>{sub(m, d.ano)}</small></span>
-                {#if m.regimento}<span class="cadeado" aria-label="não se muda aqui"><Icone nome="cadeado" tam={14} traco={2} /></span>
+                {#if m.regimento}<Chip tom="pendente">Regimento</Chip>
+                {:else if m.novoHoje}<Chip tom="ok">novo hoje</Chip>
                 {:else}<span class="seta" aria-hidden="true"><Icone nome="seta" tam={16} traco={2.2} /></span>{/if}
               </button>
             </li>
           {/each}
         </ul>
       </Cartao>
-      <p class="nota">Mudar um modelo vale para os termos novos; os já aceitos ficam como foram aceitos.</p>
+      {#if !salvo}<p class="nota">Mudar um modelo vale para os termos novos; os já aceitos ficam como foram aceitos.</p>{/if}
+      <button type="button" class="link" onclick={novo}>+ Modelo novo</button>
     {:else}
       <Cabecalho titulo="Os modelos do termo, por cargo" sub="a parte 1 muda conforme o cargo · a LGPD e o acesso são iguais para todos · {dataBr(d.hoje)}" />
-      <Aviso><strong>O modelo do dirigente é o texto do Regimento (Art. 117)</strong> e não se muda aqui. Os outros a Secretaria Geral ajusta; a mudança vale para os termos novos, e os já aceitos ficam como foram aceitos.</Aviso>
-      <div class="dois">
+      {#if salvo}{@render aviso(salvo)}
+      {:else}<Aviso><strong>O modelo do dirigente é o texto do Regimento (Art. 117)</strong> e não se muda aqui. Os outros a Secretaria Geral ajusta; a mudança vale para os termos novos, e os já aceitos ficam como foram aceitos.</Aviso>{/if}
+      <div class="dois" class:meio={agora}>
         <Cartao titulo="Os modelos da parte 1" pad="justo">
+          {#snippet direita()}<button type="button" class="link mais" onclick={novo}>+ Modelo novo</button>{/snippet}
           <ul class="lista">
             {#each d.lista as m (m.chave)}
-              <li class:sel={escolhido?.chave === m.chave}>
-                <button type="button" class="linha" aria-current={escolhido?.chave === m.chave ? "true" : undefined} onclick={() => (chave = m.chave)}>
+              <li class:sel={marcado === m.chave}>
+                <button type="button" class="linha" aria-current={marcado === m.chave ? "true" : undefined} onclick={() => (chave = m.chave)}>
                   {@render icone(m)}
                   <span class="txt"><strong>{m.nome}</strong><small>{sub(m, d.ano)}</small></span>
-                  {#if m.regimento}<Chip tom="pendente">Regimento</Chip>{/if}
+                  {#if m.regimento}<Chip tom="pendente">Regimento</Chip>{:else if m.novoHoje}<Chip tom="ok">novo hoje</Chip>{/if}
                 </button>
               </li>
             {/each}
           </ul>
         </Cartao>
-        {#if escolhido}
+        {#if agora && salvo}
+          {@render acontece(salvo)}
+        {:else if escolhido}
           {@const m = escolhido}
           <Cartao titulo="{m.nome} · {m.quemUsa}">
             {#snippet direita()}<Chip tom="info">{m.termos} {m.termos === 1 ? "termo" : "termos"} em {d.ano}</Chip>{/snippet}
@@ -191,12 +231,19 @@
   .linha { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 8px; border: 0; background: transparent; font: inherit; text-align: left;
     cursor: pointer; color: var(--sv-texto); border-radius: 8px; }
   .celular .linha { padding: 4px 2px; }
+  .dois.meio { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .link.mais { padding: 0; font-size: 13px; }
+  .vai { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .vai li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; font-size: 13px; line-height: 1.35; color: var(--sv-texto); }
+  .vai li + li { border-top: 1px solid var(--sv-linha); }
+  .ic-vai { width: 26px; height: 26px; border-radius: 8px; flex: none; display: flex; align-items: center; justify-content: center; background: #E3ECFD; color: #1D4ED8; }
+  .vai li > span:last-child { padding-top: 3px; }
   .ic { width: 26px; height: 26px; border-radius: 7px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--sv-ok-fundo); color: var(--sv-ok); }
-  .ic.regimento { background: var(--sv-pend-fundo); color: var(--sv-pend); }
+  .ic.regimento, .ic.novo { background: var(--sv-pend-fundo); color: var(--sv-pend); }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); }
   .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cadeado { width: 26px; height: 26px; border-radius: 7px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--sv-fundo); color: var(--sv-suave); }
   .seta { color: var(--sv-link); display: flex; flex: none; }
   .pre { border: 1px solid var(--sv-borda); border-radius: 10px; background: var(--sv-fundo); padding: 10px 12px; font-size: 12.5px; line-height: 1.55; color: var(--sv-texto);
     text-align: justify; hyphens: auto; }

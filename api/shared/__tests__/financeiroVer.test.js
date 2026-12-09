@@ -1,10 +1,10 @@
-// "financeiro_ver" (issue #142, decisão do Presidente de 09/12/2026): o Presidente e o Secretário Geral só VEEM o Financeiro; quem lança, fecha e paga é a
+// "financeiro_ver" (issue #142, decisão do Presidente de 09/12/2026): o Secretário Geral só VÊ o Financeiro; quem lança, fecha e paga é a
 // Tesouraria Geral. A permissão de ver vale como "financeiro" só num pedido de LEITURA (GET ou HEAD), decidido num lugar só (shared/auth.js: a marca de
 // leitura posta pelo exigirLogin e herdada pelas visões). Gravar (POST, PUT, PATCH, DELETE) com ela dá 403, como quem não tem permissão nenhuma.
 const auth = require("../auth");
 
 let n = 0;
-const sessao = (permissoes, extra = {}) => auth.reassinarSessao({ membroId: 9142, sid: `fin-ver-${++n}`, nome: "Presidente de Teste", via: "SENHA",
+const sessao = (permissoes, extra = {}) => auth.reassinarSessao({ membroId: 9142, sid: `fin-ver-${++n}`, nome: "Secretário de Teste", via: "SENHA",
   nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes, ...extra });
 const pedido = (method, token) => ({ method, headers: { "x-auth-token": token } });
 

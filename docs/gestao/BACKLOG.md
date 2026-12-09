@@ -1,11 +1,11 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 09/12/2026 14:18 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 09/12/2026 14:24 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Membros na produção — 18/12/2026
 
-Situação: 8 de 25 tarefas feitas. Estimado: 86,3 h; real: 8,6 h.
+Situação: 8 de 26 tarefas feitas. Estimado: 89,3 h; real: 8,6 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -19,6 +19,7 @@ Situação: 8 de 25 tarefas feitas. Estimado: 86,3 h; real: 8,6 h.
 | [#118](https://github.com/IEADESPA/ieadespa/issues/118) | Membros: as telas prometem a baixa de quem saiu do rol antes da saída nova estar no ar | Must | 2 h | — | aberta |
 | [#120](https://github.com/IEADESPA/ieadespa/issues/120) | Login: senha própria que o navegador guarda, sem código por e-mail (membro e liderança) | Must | 12 h | — | aberta |
 | [#124](https://github.com/IEADESPA/ieadespa/issues/124) | Membros: e-mail, telefone, CPF e nome completo não repetem | Must | 6 h | — | aberta |
+| [#142](https://github.com/IEADESPA/ieadespa/issues/142) | Acesso: os papéis às decisões de 09/12 (Presidente só vê o Financeiro; disciplina só na Geral; dirigente cadastra) | Must | 3 h | — | aberta |
 | [#80](https://github.com/IEADESPA/ieadespa/issues/80) | Membros: a revisão permanente dos blocos seguintes (juntar fichas, arrolamento, fichas) | Should | 10 h | — | aberta |
 | [#94](https://github.com/IEADESPA/ieadespa/issues/94) | Treinamento: o manual curto e o POP da secretaria e da tesouraria da congregação | Should | 6 h | — | aberta |
 | [#99](https://github.com/IEADESPA/ieadespa/issues/99) | Rotas: duas rotas fixas atendidas pela função errada no Azure | Should | 2 h | — | aberta |

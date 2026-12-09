@@ -793,18 +793,11 @@
           <div class="rolagem-tabela"><div id="resultadoListaSolicitacoesEdicao"></div></div>
         </div>
 
-        <!-- SUB-ABA: VÍNCULOS FAMILIARES (v4.2.2 — fatiado de "Meu Perfil") -->
+        <!-- SUB-ABA: VÍNCULOS FAMILIARES (v4.2.2 — fatiado de "Meu Perfil"). Desde 09/12/2026 (M-1 da #90, "só a secretaria liga"): só lê, como a
+             tela nova (Minha vida, "Parentes ligados à minha ficha"); quem liga e desliga é a secretaria. -->
         <div id="subMeupainelVinculos" class="sub-aba-secretaria" style="display:none;">
           <h3>👪 Meus Vínculos Familiares</h3>
-          <p class="subtitle">Cadastre você mesmo quem é da sua família no sistema.</p>
-          <div class="barra-lista">
-            <select id="meuVinculoTipo"></select>
-            <input type="number" id="meuVinculoMatriculaParente" placeholder="Matrícula da outra pessoa" style="min-width:180px;" />
-            <label style="display:flex;align-items:center;gap:4px;">
-              <input type="checkbox" id="meuVinculoResponsavelLegal" /> A outra pessoa é meu Responsável Legal
-            </label>
-            <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="salvarMeuVinculoAcao">➕ Adicionar Vínculo</button>
-          </div>
+          <p class="subtitle">Os parentes ligados à sua ficha. Para ligar ou desligar alguém, fale com a secretaria da sua congregação.</p>
           <div class="rolagem-tabela"><div id="resultadoListaMeusVinculos"></div></div>
         </div>
 

@@ -5,7 +5,10 @@
 // precisam existir, tipo de vínculo precisa estar ativo, sem duplicata.
 const { registrarAuditoria } = require("./auditoria");
 
-async function listarVinculosDeMembro(pool, sql, membroId) {
+// `soDaSecretaria` (a lista do próprio membro, M-1 da #90, decisão de 09/12/2026: "só a secretaria liga"): só o vínculo que a secretaria ligou. Quem ligou
+// não é nenhuma das duas pontas (o autoatendimento antigo gravava CriadoPor = a própria ficha); sem o registro de quem ligou (os antigos), vale como da secretaria.
+async function listarVinculosDeMembro(pool, sql, membroId, { soDaSecretaria = false } = {}) {
+  const filtro = soDaSecretaria ? "\n      AND (v.CriadoPor IS NULL OR v.CriadoPor NOT IN (v.MembroId, v.MembroParenteId))" : "";
   const result = await pool.request().input("membroId", sql.Int, membroId).query(`
     SELECT v.VinculoId AS vinculoId,
            CASE WHEN v.MembroId = @membroId THEN v.MembroParenteId ELSE v.MembroId END AS outraPessoaId,
@@ -16,7 +19,7 @@ async function listarVinculosDeMembro(pool, sql, membroId) {
     FROM VinculosFamiliares v
     JOIN TiposVinculoFamiliar t ON t.TipoVinculoId = v.TipoVinculoId
     JOIN MembroReferencia m2 ON m2.MembroId = CASE WHEN v.MembroId = @membroId THEN v.MembroParenteId ELSE v.MembroId END
-    WHERE v.MembroId = @membroId OR v.MembroParenteId = @membroId
+    WHERE (v.MembroId = @membroId OR v.MembroParenteId = @membroId)${filtro}
     ORDER BY m2.Nome`);
   return result.recordset;
 }

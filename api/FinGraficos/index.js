@@ -7,6 +7,8 @@
 // Quem vê: a tesouraria (financeiro) no escopo dela e o Conselho Fiscal. A Tesouraria Geral e o Conselho Fiscal veem a Igreja toda (com os 3
 // centros da Geral); a área, as congregações dela; a congregação, a dela. O gráfico guardado é só da pessoa: o de outra pessoa e o que não existe
 // têm a mesma resposta (404).
+// Quem só VÊ o Financeiro ("financeiro_ver", issue #142: o Presidente e o Secretário Geral) também guarda e apaga os PRÓPRIOS gráficos, no nível em que
+// os vê: não mexe no dinheiro, só na montagem dele (sempre pelo membroId de quem pede). Lançar, fechar e pagar continuam recusados nas outras rotas.
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
 const { ehGeral } = require("../shared/escopoRotas");
@@ -27,10 +29,10 @@ const corpoDe = (req) => (req.body && typeof req.body === "object" && !Array.isA
 module.exports = async function (context, req) {
   const acao = String((context.bindingData && context.bindingData.acao) || "");
   const metodo = String(req.method || "GET").toUpperCase();
-  // a porta vem antes de tudo: sem sessão é 401, sem "financeiro" nem "conselho_fiscal" é 403, mesmo numa ação que não existe
-  const usuario = auth.exigirAlgumaPermissao(req, context, ["financeiro", "conselho_fiscal"]);
+  // a porta vem antes de tudo: sem sessão é 401, sem "financeiro", "financeiro_ver" nem "conselho_fiscal" é 403, mesmo numa ação que não existe
+  const usuario = auth.exigirAlgumaPermissao(req, context, ["financeiro", "financeiro_ver", "conselho_fiscal"]);
   if (!usuario) return;
-  const financeiro = auth.visaoDaPermissao(usuario, "financeiro");
+  const financeiro = auth.visaoDaPermissao(usuario, ["financeiro", "financeiro_ver"]);
   const conselho = auth.temPermissao(usuario, "conselho_fiscal");
   const nivel = regra.nivelDaVisao({ daGeral: !!financeiro && ehGeral(financeiro), conselho, nivel: financeiro && financeiro.nivel });
   // a Igreja toda vê todas as congregações (o Conselho Fiscal também, como no tesouro); a área e a congregação, o escopo da tesouraria

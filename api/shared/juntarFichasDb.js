@@ -686,8 +686,11 @@ async function listarCandidatos(pool, usuario, { limite = 200 } = {}) {
         AND ${sqlNomesParecidos("a", "b")}
       UNION ALL
       SELECT CASE WHEN p.MembroId < p.OutroMembroId THEN p.MembroId ELSE p.OutroMembroId END, CASE WHEN p.MembroId < p.OutroMembroId THEN p.OutroMembroId ELSE p.MembroId END, 2
-      FROM FichasPendencias p WHERE p.Situacao = N'ABERTA' AND p.Tipo = N'REPETIDA'
-        AND p.MembroId IN (SELECT MembroId FROM base) AND p.OutroMembroId IN (SELECT MembroId FROM base)
+      FROM FichasPendencias p JOIN base pa ON pa.MembroId = p.MembroId JOIN base pb ON pb.MembroId = p.OutroMembroId
+      WHERE p.Situacao = N'ABERTA' AND p.Tipo = N'REPETIDA'
+        -- a mesma regra das achadas pelo nome: ao menos uma das fichas no escopo (a área tem a tabela inteira em base; sem isto, o total contava as duplas
+        -- marcadas inteiras em outra área, que a lista não mostra)
+        AND (pa.NoEscopo = 1 OR pb.NoEscopo = 1)
     ), duplas AS (
       SELECT x.A, x.B, MIN(x.Peso) AS Peso FROM pares x
       WHERE NOT EXISTS (SELECT 1 FROM FichasPendencias n WHERE n.Tipo = N'REPETIDA' AND n.Situacao = N'RESOLVIDA' AND n.Resolucao = N'NAO_E_A_MESMA'

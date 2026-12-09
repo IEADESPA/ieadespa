@@ -224,6 +224,18 @@ async function principal() {
   ok(lg.r.body.total >= lg.itens.length && lg.r.body.escopo && lg.r.body.escopo.nivel === "GERAL", "o total e o escopo da Geral", JSON.stringify(lg.r.body.escopo));
   ok(la.r.body.escopo && la.r.body.escopo.nivel === "AREA" && la.r.body.escopo.area === "Área E2E107" && la.r.body.escopo.congregacoes === 2, "o escopo da área: o nome e quantas congregações", JSON.stringify(la.r.body.escopo));
   ok(ll.r.body.escopo && ll.r.body.escopo.nivel === "LOCAL" && ll.r.body.escopo.congregacao === CONG, "o escopo da local: a congregação", JSON.stringify(ll.r.body.escopo));
+  // a conta da aba é a das duplas que quem vê enxerga: uma dupla marcada inteira em outra área não entra na conta da área (portão de 09/12/2026)
+  await ficha(971186, "Fulana Marcada Noutra Area", { criado: "2011-01-01", nasc: "1950-01-01" });
+  await ficha(971187, "Beltrana Marcada Noutra Area", { criado: "2024-01-01", nasc: "1951-01-01" });
+  await mover(971186, cong5);
+  await mover(971187, cong5);
+  const mOutra = await F("geral", "marcar", { metodo: "POST", corpo: { a: 971186, b: 971187, nota: "marcada na outra área" } });
+  ok(mOutra.status === 200, "a Geral marca uma dupla inteira de outra área", resumo(mOutra));
+  const la2 = await lista("area"), lg2 = await lista("geral"), ll2 = await lista("local");
+  ok(!dupla(la2.itens, 971186) && la2.r.body.total === la2.itens.length && la2.r.body.total === la.r.body.total,
+    "a conta da lista da área não conta a dupla marcada inteira em outra área", `antes ${la.r.body.total}, depois ${la2.r.body.total}, itens ${la2.itens.length}`);
+  ok(ll2.r.body.total === ll2.itens.length, "a conta da lista da local é a das duplas que ela vê", `${ll2.r.body.total} x ${ll2.itens.length}`);
+  ok(!!dupla(lg2.itens, 971186) && lg2.r.body.total === lg.r.body.total + 1, "a Geral vê (e conta) a dupla marcada em outra área", `${lg.r.body.total} -> ${lg2.r.body.total}`);
 
   // os números a conferir com o que a importação gravou (a matrícula de lá, a outra linha com o mesmo número e a ficha que já o tinha)
   const imp = await escalar("SELECT TOP 1 ImportacaoId FROM ImportacoesMembros WHERE Situacao = N'CONCLUIDA' ORDER BY ImportacaoId DESC");

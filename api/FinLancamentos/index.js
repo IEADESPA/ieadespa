@@ -7,7 +7,7 @@
 //  GET  financeiro/lancamentos/area?mes=AAAA-MM             (financeiro, no escopo) a área acompanha: cada congregação, o último lançamento, o
 //                                                           lançado no mês, o bloco e a folha agora, o que precisa
 //  GET  financeiro/lancamentos/historico?folha=             (financeiro, no escopo) quem lançou, quem preencheu e cada correção
-//  GET  financeiro/lancamentos/membros?procura=             (quem lança) a procura do dizimista: a Igreja inteira, só o nome, o número e a congregação
+//  GET  financeiro/lancamentos/membros?procura=             (quem lança) a procura do dizimista: a congregação de quem lança (a Geral, a Igreja inteira), só o nome, o número e a congregação
 //  POST financeiro/lancamentos/salvar   {congregacaoId, dia, linhas:[{folha, referente, tipo, forma, valor, voluntaria, pessoa:{membroId|nome}}
 //                                         | {folha, excecao:{oQueAconteceu, observacao}}]}
 //                                                           (quem lança) as linhas de uma vez, tudo ou nada; a cancelada, a arrancada e a
@@ -73,7 +73,7 @@ module.exports = comConflito(async function (context, req) {
   }
   if (metodo === "GET" && acao === "membros") {
     if (!podeLancar) return erro(context, 403, MSG_SO_ACOMPANHA);
-    context.res = { status: 200, headers: SEM_CACHE, body: await db.procurarMembros(await getPool(), { procura: q.procura }) };
+    context.res = { status: 200, headers: SEM_CACHE, body: await db.procurarMembros(await getPool(), usuario, { procura: q.procura }) };
     return;
   }
   if (metodo === "POST" && (acao === "salvar" || acao === "corrigir")) {

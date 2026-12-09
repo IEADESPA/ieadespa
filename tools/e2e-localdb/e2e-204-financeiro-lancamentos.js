@@ -10,9 +10,10 @@
 // - a folha marcada na própria planilha (a decisão 4 corrigida de 26/11/2026): a cancelada, a arrancada e a inexistente, com o motivo, pela mesma
 //   regra da aba Folhas (o papel da hora no histórico, o mesmo desfazer da r30), na ordem do bloco, tudo ou nada, só na entrega em curso;
 // - o dia do lançamento (o mês de agora ou o anterior, nunca depois de hoje, o anterior só antes de mandar o relatório);
-// - a correção com o motivo (a r27) e o histórico; a procura do dizimista (a Igreja inteira, só o nome, o número e a congregação);
-// - (#90) ao lançar e ao corrigir, só se escolhe quem a procura traz: o inativo e quem pediu a exclusão pela LGPD respondem como quem não existe;
-//   quem já está na folha continua nela;
+// - a correção com o motivo (a r27) e o histórico; a procura do dizimista (só a congregação de quem lança, a decisão dele de 09/12/2026; a Geral
+//   alcança a Igreja inteira; só o nome, o número e a congregação);
+// - (#90) ao lançar e ao corrigir, só se escolhe quem a procura traz: o inativo, quem pediu a exclusão pela LGPD e o membro de outra congregação
+//   respondem como quem não existe; quem já está na folha continua nela; o visitante vai pelo nome digitado;
 // - a Geral lançando por uma congregação; a área que acompanha e não grava;
 // - a bateria de segurança: cada nível, outra congregação, o "403/404 igual" para o que existe e o que não existe, injeção, lixo e a corrida de duas
 //   gravações na mesma folha (a 2ª recusada), do lançamento com a exceção da mesma folha e da marca na planilha com a marca na aba Folhas.
@@ -32,7 +33,7 @@ const area = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Central E2E", "Vila Nova 
 const semFinanceiro = LIDER(TESOUREIRA_LOCAL, ["pessoas"], ["Vila Nova E2E"]);
 
 // os dizimistas de mentira (os números da faixa 7.900.xxx não existem na base)
-const ANA = 7900001, BRUNO = 7900002, CARLA = 7900003, INATIVO = 7900004, EXCLUIDO = 7900005, DAVI = 7900006;
+const ANA = 7900001, BRUNO = 7900002, CARLA = 7900003, INATIVO = 7900004, EXCLUIDO = 7900005, DAVI = 7900006, EVA = 7900007;
 
 const hoje = hojeBr(), agora = R.mesDe(hoje), anterior = R.mesAnterior(agora);
 const nomeAgora = R.nomeDoMes(agora), nomeAnterior = R.nomeDoMes(anterior);
@@ -97,7 +98,8 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   const saida1401 = await escalar(`SELECT RegistroId FROM FinLivroBlocos WHERE Tipo = 'SAIDA' AND BlocoId = ${b1401}`);
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status) VALUES
     (${ANA}, N'Ana Teste Cidade', ${CENTRAL}, 'ATIVO'), (${BRUNO}, N'Bruno Teste Vila', ${VILA_NOVA}, 'ATIVO'), (${CARLA}, N'Carla Teste Beta', ${BETA}, 'ATIVO'),
-    (${INATIVO}, N'Anastácio Teste Inativo', ${VILA_NOVA}, 'INATIVO'), (${EXCLUIDO}, N'Anabela Teste Excluída', ${VILA_NOVA}, 'ATIVO'), (${DAVI}, N'Davi Teste 100% [x]_y', ${VILA_NOVA}, 'ATIVO')`);
+    (${INATIVO}, N'Anastácio Teste Inativo', ${VILA_NOVA}, 'INATIVO'), (${EXCLUIDO}, N'Anabela Teste Excluída', ${VILA_NOVA}, 'ATIVO'), (${DAVI}, N'Davi Teste 100% [x]_y', ${VILA_NOVA}, 'ATIVO'),
+    (${EVA}, N'Eva Teste Vila', ${VILA_NOVA}, 'ATIVO')`);
   await q(`INSERT INTO SolicitacoesTitularLGPD (MembroId, Tipo, Status) VALUES (${EXCLUIDO}, 'EXCLUSAO', 'ATENDIDA')`);
   // a tesoureira já é da liderança de Vila Nova, como tesoureira (acima): o papel da hora vai para o histórico da folha que ela marca (205)
   const PAPEL_VN = `${String(await escalar(`SELECT p.Nome FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId WHERE l.MembroId = ${TESOUREIRA_LOCAL}`)).toLowerCase()} de Vila Nova E2E`;
@@ -143,7 +145,7 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   ok(r.status === 422 && r.body.mensagem === "Folha 70.053: informe quem deu (a folha veio marcada do mês anterior).", "a marcada sem quem deu é recusada", r.body);
   ok(r.body.folha === 70053, "a recusa diz a folha (a tela marca a linha)", r.body);
   r = await salvar(local, VILA_NOVA, hoje, [{ folha: 70053, referente: "MES_POSTERIOR", tipo: "DIZIMO", forma: "ESPECIE", valor: "250,00", voluntaria: "30,00", pessoa: { membroId: BRUNO } },
-    { folha: 70054, tipo: "DIZIMO", forma: "PIX", valor: "280,00", pessoa: { nome: "  Lídia   Teste " } }, dizimo(70055, ANA, "320,00"), dizimo(70056, BRUNO, "410,00", { forma: "ESPECIE" })]);
+    { folha: 70054, tipo: "DIZIMO", forma: "PIX", valor: "280,00", pessoa: { nome: "  Lídia   Teste " } }, dizimo(70055, EVA, "320,00"), dizimo(70056, BRUNO, "410,00", { forma: "ESPECIE" })]);
   ok(r.status === 200 && r.body.mensagem === "4 folhas salvas (70.053 a 70.056).", "a 70.053 e a 70.054 preenchidas, a 70.055 e a 70.056 novas, de uma vez", r.body);
   lin = await q(`SELECT Folha, CONVERT(char(10), Dia, 23) AS Dia, Referente, CONVERT(char(10), MesSoma, 23) AS MesSoma, Valor, Voluntaria, MembroId, NomeDigitado, PreenchidoPor, PreenchidoEm FROM FinLancamentos WHERE Folha IN (70053, 70054, 70055) ORDER BY Folha`);
   ok(lin[0].Dia === ultimoAnterior && lin[0].Referente === "MES_POSTERIOR" && Number(lin[0].Valor) === 250 && Number(lin[0].Voluntaria) === 30 && lin[0].PreenchidoPor === TESOUREIRA_LOCAL && lin[0].PreenchidoEm,
@@ -174,6 +176,9 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
     // #90 (S7): quem a procura do dizimista não traz (o inativo, quem pediu a exclusão pela LGPD) também não se escolhe: a resposta é a de quem não existe
     [[dizimo(70057, INATIVO, "10")], hoje, 422, "Folha 70.057: o membro escolhido não foi encontrado no cadastro."],
     [[dizimo(70057, EXCLUIDO, "10")], hoje, 422, "Folha 70.057: o membro escolhido não foi encontrado no cadastro."],
+    // a decisão dele de 09/12/2026: só os membros da congregação de quem lança; o de outra congregação responde como quem não existe
+    [[dizimo(70057, ANA, "10")], hoje, 422, "Folha 70.057: o membro escolhido não foi encontrado no cadastro."],
+    [[dizimo(70057, CARLA, "10")], hoje, 422, "Folha 70.057: o membro escolhido não foi encontrado no cadastro."],
     [[{ folha: 70057, referente: "MES_POSTERIOR", valor: "10,00" }], hoje, 422, "Folha 70.057: a folha do mês posterior fica sem nome e sem valor; eles entram na planilha do mês seguinte."],
     [[dizimo(70057, BRUNO, "10")], R.mesSeguinte(agora), 422, "Depois de hoje: confira a data."],
     [[dizimo(70057, BRUNO, "10")], R.ultimoDia(R.mesAnterior(anterior)), 422, `Só se lança no mês de agora ou no anterior (${nomeAnterior}).`],
@@ -220,10 +225,10 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   ok((await retratoFin()) === contagem, "a 204 de novo não muda nada (idempotente)");
 
   console.log("== a correção (a regra da r27) e o histórico ==");
-  r = await POST(H, "corrigir", local, { folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: ANA }, motivo: "  digitei 320 no lugar de 230 " });
+  r = await POST(H, "corrigir", local, { folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: EVA }, motivo: "  digitei 320 no lugar de 230 " });
   ok(r.status === 200 && r.body.mensagem === "Folha 70.055 corrigida.", "Vila Nova corrige a 70.055 de R$ 320,00 para R$ 230,00", r.body);
   const cor = await um(`SELECT l.Valor, l.CorrigidoEm, x.Antes, x.Depois, x.Motivo, x.RegistradoPor FROM FinLancamentos l JOIN FinLancamentosCorrecoes x ON x.LancamentoId = l.LancamentoId WHERE l.Folha = 70055`);
-  ok(cor && Number(cor.Valor) === 230 && cor.CorrigidoEm && JSON.parse(cor.Antes).valor === 32000 && JSON.parse(cor.Depois).valor === 23000 && JSON.parse(cor.Antes).quem === "Ana Teste Cidade"
+  ok(cor && Number(cor.Valor) === 230 && cor.CorrigidoEm && JSON.parse(cor.Antes).valor === 32000 && JSON.parse(cor.Depois).valor === 23000 && JSON.parse(cor.Antes).quem === "Eva Teste Vila"
     && cor.Motivo === "digitei 320 no lugar de 230" && cor.RegistradoPor === TESOUREIRA_LOCAL, "a linha muda e a trilha guarda o antes, o depois, o motivo e quem", cor);
   r = await GET(H, "historico", local, { folha: 70055 });
   ok(r.status === 200 && r.body.lancamento.dia === hoje && r.body.correcoes.length === 1 && r.body.correcoes[0].antes.valor === 32000 && r.body.correcoes[0].depois.valor === 23000
@@ -232,13 +237,15 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   ok(r.status === 200 && r.body.lancamento.preenchidoEm && r.body.lancamento.dia === ultimoAnterior && r.body.correcoes.length === 0, "o histórico da 70.053: quem preencheu e quando", r.body.lancamento);
   antes = await retratoFin();
   const recusasCorrecao = [
-    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: ANA }, motivo: "   " }, 422, "Escreva o motivo da correção."],
-    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: ANA }, motivo: "de novo" }, 422, "Nada mudou: confira os campos."],
+    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: EVA }, motivo: "   " }, 422, "Escreva o motivo da correção."],
+    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: EVA }, motivo: "de novo" }, 422, "Nada mudou: confira os campos."],
     [{ folha: 70055, tipo: "OFERTA_CULTO", forma: "PIX", valor: "230,00", voluntaria: "5,00", motivo: "x" }, 422, "A oferta voluntária junto só vai com o dízimo."],
     [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: 99999999 }, motivo: "x" }, 422, "O membro escolhido não foi encontrado no cadastro."],
     // #90 (S7): na correção também, o inativo e quem pediu a exclusão pela LGPD respondem como quem não existe
     [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: INATIVO }, motivo: "x" }, 422, "O membro escolhido não foi encontrado no cadastro."],
-    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: EXCLUIDO }, motivo: "x" }, 422, "O membro escolhido não foi encontrado no cadastro."]
+    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: EXCLUIDO }, motivo: "x" }, 422, "O membro escolhido não foi encontrado no cadastro."],
+    // a decisão dele de 09/12/2026: trocar para um membro de outra congregação também responde como quem não existe
+    [{ folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "230,00", pessoa: { membroId: ANA }, motivo: "x" }, 422, "O membro escolhido não foi encontrado no cadastro."]
   ];
   for (const [corpo, status, mensagem] of recusasCorrecao) {
     r = await POST(H, "corrigir", local, corpo);
@@ -385,19 +392,25 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   ok((await GET(H, "", local, { mes: "2099-01" })).status === 422 && (await GET(H, "", local, { mes: "' OR 1=1 --" })).status === 422, "o mês depois de agora e o lixo no mês: 422");
   ok((await GET(H, "nada", local, {})).status === 404 && (await POST(H, "apagar", local, {})).status === 404, "a ação que não existe: 404");
 
-  console.log("== a procura do dizimista: a Igreja inteira, só o nome, o número e a congregação ==");
-  r = await GET(H, "membros", local, { procura: "ana teste" });
+  console.log("== a procura do dizimista: só a congregação de quem lança (a decisão dele de 09/12/2026), só o nome, o número e a congregação ==");
+  r = await GET(H, "membros", local, { procura: "teste vila" });
   const nomes = r.body.membros.map((m) => m.nome);
-  ok(r.status === 200 && nomes.includes("Ana Teste Cidade"), "a Ana de Cidade aparece em Vila Nova", nomes);
+  ok(r.status === 200 && nomes.includes("Bruno Teste Vila") && nomes.includes("Eva Teste Vila"), "Vila Nova acha os membros de Vila Nova", nomes);
+  ok(r.body.membros.every((m) => JSON.stringify(Object.keys(m).sort()) === JSON.stringify(["congregacao", "membroId", "nome"])), "só o nome, o número e a congregação", r.body.membros[0]);
+  ok(r.body.membros.find((m) => m.nome === "Bruno Teste Vila").congregacao === "Vila Nova E2E", "com a congregação dele");
   ok((await GET(H, "membros", local, { procura: "Teste Inativo" })).body.membros.length === 0 && (await GET(H, "membros", local, { procura: "Teste Excluída" })).body.membros.length === 0,
     "o inativo e quem pediu a exclusão (LGPD) não aparecem");
-  ok(r.body.membros.every((m) => JSON.stringify(Object.keys(m).sort()) === JSON.stringify(["congregacao", "membroId", "nome"])), "só o nome, o número e a congregação", r.body.membros[0]);
-  ok(r.body.membros.find((m) => m.nome === "Ana Teste Cidade").congregacao === "Central E2E", "com a congregação dela");
-  r = await GET(H, "membros", local, { procura: "ÁNÂ TÉSTE" });
-  ok(r.body.membros.some((m) => m.membroId === ANA), "sem acento e sem maiúscula");
+  r = await GET(H, "membros", local, { procura: "ana teste" });
+  ok(r.status === 200 && !r.body.membros.some((m) => m.membroId === ANA), "a Ana, membro da Central, não aparece para Vila Nova", r.body.membros);
   r = await GET(H, "membros", local, { procura: String(CARLA) });
-  ok(r.body.membros.length === 1 && r.body.membros[0].nome === "Carla Teste Beta", "pelo número (de outra área também)", r.body.membros);
-  r = await GET(H, "membros", local, { procura: "7.900.003" });
+  ok(r.status === 200 && r.body.membros.length === 0, "nem pelo número (a Carla é de Beta)", r.body.membros);
+  r = await GET(H, "membros", central, { procura: "ana teste" });
+  ok(r.body.membros.length === 1 && r.body.membros[0].membroId === ANA && r.body.membros[0].congregacao === "Central E2E", "a Central acha a Ana, da Central", r.body.membros);
+  r = await GET(H, "membros", central, { procura: "ÁNÂ TÉSTE" });
+  ok(r.body.membros.some((m) => m.membroId === ANA), "sem acento e sem maiúscula");
+  r = await GET(H, "membros", geral, { procura: String(CARLA) });
+  ok(r.body.membros.length === 1 && r.body.membros[0].nome === "Carla Teste Beta", "a Geral, que alcança a Igreja inteira, acha pelo número em qualquer congregação", r.body.membros);
+  r = await GET(H, "membros", geral, { procura: "7.900.003" });
   ok(r.body.membros.length === 1 && r.body.membros[0].membroId === CARLA, "o número com o ponto do milhar", r.body.membros);
   for (const termo of ["a", "", "%", "_", "[", "' OR 1=1 --", "'; DROP TABLE FinLancamentos; --", "x".repeat(5000)]) {
     r = await GET(H, "membros", local, { procura: termo });
@@ -483,10 +496,30 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   ok(r.status === 422 && r.body.mensagem === "O membro escolhido não foi encontrado no cadastro.", "mas trocar a 70.055 para o Bruno inativo: a resposta de quem não existe", r.body);
   await q(`UPDATE MembroReferencia SET Status = 'ATIVO' WHERE MembroId = ${BRUNO}`);
 
+  console.log("== a decisão dele de 09/12/2026: só os membros da congregação de quem lança; o visitante vai pelo nome ==");
+  // a Eva mudou para a Central depois do lançamento: a folha dela em Vila Nova continua com ela, mas ela não se escolhe mais em Vila Nova
+  await q(`UPDATE MembroReferencia SET CongregacaoId = ${CENTRAL} WHERE MembroId = ${EVA}`);
+  r = await POST(H, "corrigir", local, { folha: 70055, tipo: "DIZIMO", forma: "PIX", valor: "231,00", pessoa: { membroId: EVA }, motivo: "o valor certo" });
+  ok(r.status === 200 && r.body.mensagem === "Folha 70.055 corrigida.", "a 70.055 corrige o valor e continua com a Eva, que mudou de congregação depois", r.body);
+  r = await POST(H, "corrigir", local, { folha: 70056, tipo: "DIZIMO", forma: "ESPECIE", valor: "403,33", pessoa: { membroId: EVA }, motivo: "trocar para a Eva" });
+  ok(r.status === 422 && r.body.mensagem === "O membro escolhido não foi encontrado no cadastro.", "mas trocar a 70.056 para a Eva, agora da Central: a resposta de quem não existe", r.body);
+  r = await GET(H, "membros", local, { procura: "eva teste" });
+  ok(r.status === 200 && r.body.membros.length === 0, "e a procura de Vila Nova não a traz mais", r.body.membros);
+  await q(`UPDATE MembroReferencia SET CongregacaoId = ${VILA_NOVA} WHERE MembroId = ${EVA}`);
+  // a Geral alcança a Igreja inteira: escolhe o membro de qualquer congregação
+  r = await POST(H, "corrigir", geral, { folha: 70056, tipo: "DIZIMO", forma: "ESPECIE", valor: "403,33", pessoa: { membroId: CARLA }, motivo: "quem deu foi a Carla" });
+  ok(r.status === 200 && r.body.mensagem === "Folha 70.056 corrigida.", "a Geral troca a 70.056 para a Carla, de Beta", r.body);
+  ok(Number(await escalar(`SELECT MembroId FROM FinLancamentos WHERE Folha = 70056`)) === CARLA, "a 70.056 fica com a Carla");
+  // o visitante (ou quem não é membro daqui) se lança só com o nome digitado
+  r = await POST(H, "corrigir", local, { folha: 70056, tipo: "DIZIMO", forma: "ESPECIE", valor: "403,33", pessoa: { nome: "Visitante Teste de Fora" }, motivo: "era um visitante" });
+  ok(r.status === 200 && r.body.mensagem === "Folha 70.056 corrigida.", "a 70.056 passa para o nome digitado de um visitante", r.body);
+  const visitante = await um(`SELECT MembroId, NomeDigitado FROM FinLancamentos WHERE Folha = 70056`);
+  ok(visitante.MembroId === null && visitante.NomeDigitado === "Visitante Teste de Fora", "sem membro, com o nome digitado", visitante);
+
   console.log("== a trilha da auditoria ==");
   const aud = await q(`SELECT Acao, DadosDepois FROM AuditLog WHERE Acao IN ('FIN_LANCAMENTO_SALVO', 'FIN_LANCAMENTO_CORRIGIDO')`);
   ok(aud.some((a) => a.Acao === "FIN_LANCAMENTO_SALVO") && aud.some((a) => a.Acao === "FIN_LANCAMENTO_CORRIGIDO"), "cada gravação e cada correção ficam na auditoria", aud.length);
-  ok(!aud.some((a) => /Lídia|Bruno|Ana Teste/.test(String(a.DadosDepois))), "sem o nome de quem deu na auditoria (só o número e se houve nome digitado)");
+  ok(!aud.some((a) => /Lídia|Bruno|Ana Teste|Eva Teste|Carla Teste|Visitante/.test(String(a.DadosDepois))), "sem o nome de quem deu na auditoria (só o número e se houve nome digitado)");
 
   fim("e2e-204 (lançar dízimos e ofertas)");
 })().catch((e) => { console.error("ERRO", e); process.exit(1); });

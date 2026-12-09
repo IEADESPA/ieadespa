@@ -303,6 +303,22 @@ async function parteRotas() {
   ok(r.body.sucesso === false && /outro cadastro/.test(r.body.mensagem || "") && Number(await pedidos()) === 0, "sugerir o nome de outra pessoa: recusa, sem criar o pedido", corpoDe(r));
   r = await sugerir({ nome: "Fábio Futuro Teste E2E108" });
   ok((r.status === 201 || r.body.sucesso === true) && Number(await pedidos()) === 1, "sugerir um nome livre: o pedido vai para a caixa da secretaria", corpoDe(r));
+  // a própria pessoa não confere os dados dos outros sem rastro nem freio (portão de 09/12/2026): cada repetição abre o caso da Secretaria Geral com quem
+  // tentou (a mesma régua do CPF dela), e Meus Dados e a sugestão somam no máximo 10 conferências por hora, com a mesma resposta para o que existe e o que não
+  const casoDoDavi = (tipo, de) => escalar(`SELECT COUNT(*) FROM CasosCadastroGeral WHERE Tipo = @t AND MembroIdExistente = @m AND PedidoPor = @p AND Situacao = N'ABERTO'`,
+    { t: tipo, m: de, p: ID(104) });
+  ok(Number(await casoDoDavi("EMAIL_FORA_DO_ESCOPO", ID(102))) === 1 && Number(await casoDoDavi("TELEFONE_FORA_DO_ESCOPO", ID(101))) === 1
+    && Number(await casoDoDavi("NOME_FORA_DO_ESCOPO", ID(101))) === 1, "cada dado de outro cadastro que a própria pessoa tentou abre o caso da Geral, com quem tentou");
+  const tentativas = [];
+  for (let i = 0; i < 8; i++) tentativas.push(await meus({ email: "bruno.unico@example.org" }));
+  const barradas = tentativas.filter((x) => x.status === 429);
+  ok(tentativas[0].status === 200 && /outro cadastro/.test(tentativas[0].body.mensagem || "") && barradas.length >= 1 && tentativas[tentativas.length - 1].status === 429,
+    "passadas 10 conferências na hora (Meus Dados e a sugestão somados), a própria pessoa recebe 429", tentativas.map((x) => x.status));
+  const livreDepois = await meus({ email: "livre.depois.do.limite@example.org" });
+  const sugestaoDepois = await sugerir({ nome: "Bruno Unico Teste E2E108" });
+  ok(livreDepois.status === 429 && sugestaoDepois.status === 429 && corpoDe(livreDepois) === corpoDe(barradas[0]) && !/Bruno|outro cadastro/.test(corpoDe(barradas[0]))
+    && (await escalar(`SELECT Email FROM MembroReferencia WHERE MembroId = ${ID(104)}`)) === "davi.novo@example.org",
+    "depois do limite, a mesma resposta para o dado livre e para o de outro cadastro, também na sugestão, e nada muda", [corpoDe(livreDepois), corpoDe(sugestaoDepois)]);
 
   // 11. a decisão da sugestão: o nome que, nesse meio-tempo, foi para outra ficha não é aplicado
   console.log("== 11. a decisão da sugestão ==");

@@ -80,6 +80,6 @@ module.exports = async function (context, req) {
         mensagem: `O e-mail do cadastro da matrícula ${matricula} foi alterado em Meus Dados. Se foi você, não há nada a fazer; se não foi, avise a Secretaria da sua congregação.` });
     } catch (e) { context.log.error("Falha ao avisar o e-mail antigo:", e.message); }
   }
-  context.res = { status: 200, headers: { "Content-Type": "application/json" },
+  context.res = { status: r.status || 200, headers: { "Content-Type": "application/json" },
     body: { sucesso: !!r.sucesso, mensagem: r.mensagem, ...(r.mudou ? { mudou: r.mudou } : {}), ...(r.campo ? { campo: r.campo } : {}) } };
 };

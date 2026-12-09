@@ -12,6 +12,18 @@ const territorioDb = require("./territorioDb");
 const dadosUnicos = require("./dadosUnicos");
 const dadosUnicosDb = require("./dadosUnicosDb");
 const UNICOS = ["nome", "email", "telefone", "cpf"];
+// A própria pessoa (Meus Dados e a sugestão, somados) confere o nome, o e-mail, o celular e o CPF de outro cadastro no máximo 10 vezes por hora (portão de
+// 09/12/2026: sem freio, dava para descobrir quem é da Igreja por esses dados). O limite conta antes de procurar: depois dele, a mesma resposta para o dado
+// livre e para o de outro cadastro. Contenção por instância das Functions, como os outros limites (shared/limiteTaxa.js).
+const { criarLimitador } = require("./limiteTaxa");
+const limiteDoMembro = criarLimitador({ janelaMs: 60 * 60 * 1000, maximo: 10 });
+const MSG_LIMITE_DO_MEMBRO = "Muitas tentativas seguidas com o nome, o e-mail, o celular ou o CPF. Espere uma hora para tentar de novo, ou procure a secretaria da sua congregação.";
+// Os dados únicos que mudam (o que não muda não conta no limite); null = passou do limite.
+async function unicosDoMembroQueMudam(pool, membroId, unicos) {
+  const muda = await dadosUnicosDb.soOQueMuda(() => pool.request(), membroId, unicos);
+  if (Object.keys(muda).length && !limiteDoMembro.registrar(`membro:${Number(membroId)}`).permitido) return null;
+  return muda;
+}
 
 const SAIDAS_DISCIPLINARES = new Set(["EXCLUSAO", "ABANDONO_MATERIAL", "ABANDONO_DIGITAL"]);
 const MSG_CPF_REPETIDO = "Esse CPF já está na ficha de outra pessoa. Se for a mesma pessoa, as duas fichas precisam ser juntadas.";
@@ -147,11 +159,16 @@ async function gravarDoMembro(pool, { membroId, valores, prepEnd, hoje }) {
     const m = regras.CAMPOS[chave].membro;
     if (m !== "DIRETO" && m !== "VAZIO") return { sucesso: false, mensagem: `${regras.CAMPOS[chave].rotulo}: peça a mudança à secretaria ("Sugerir mudança").` };
   }
-  // #124 — o e-mail e o celular de outro cadastro: a pessoa só fica sabendo que já estão em outro cadastro (o CPF dela tem o caminho próprio, abaixo)
+  // #124 — o e-mail e o celular de outro cadastro: a pessoa só fica sabendo que já estão em outro cadastro, e o caso vai à Geral com quem tentou (o CPF dela
+  // tem o caminho próprio, abaixo, e conta no mesmo limite)
   const unicos = {};
-  for (const ch of ["email", "telefone"]) if (valores && typeof valores[ch] === "string" && valores[ch].trim()) unicos[ch] = valores[ch];
+  for (const ch of ["email", "telefone", "cpf"]) if (valores && typeof valores[ch] === "string" && valores[ch].trim()) unicos[ch] = valores[ch];
   if (Object.keys(unicos).length) {
-    const rep = await dadosUnicosDb.conferir(pool, null, await dadosUnicosDb.soOQueMuda(() => pool.request(), membroId, unicos), { excluirMembroId: Number(membroId) });
+    const muda = await unicosDoMembroQueMudam(pool, membroId, unicos);
+    if (!muda) return { sucesso: false, status: 429, mensagem: MSG_LIMITE_DO_MEMBRO };
+    const semCpf = { ...muda };
+    delete semCpf.cpf;
+    const rep = await dadosUnicosDb.conferir(pool, null, semCpf, { excluirMembroId: Number(membroId), pedidoPor: Number(membroId) });
     if (rep.bloqueia) return { sucesso: false, campo: rep.repetidos[0].campo, mensagem: rep.mensagem };
   }
   try {
@@ -198,17 +215,12 @@ async function gravarDoMembro(pool, { membroId, valores, prepEnd, hoje }) {
     const campoRep = dadosUnicos.campoRepetidoDoErro(e);   // #124: o e-mail ou o celular gravado em outro cadastro no mesmo instante
     if (campoRep === "email" || campoRep === "telefone") return { sucesso: false, campo: campoRep, mensagem: dadosUnicos.mensagemParaOMembro(campoRep) };
     if (!violouCpfUnico(e)) throw e;
-    // o CPF dele já está noutra ficha (muitas vezes, a mesma pessoa com duas fichas): ele não fica sabendo de quem é, e o caso vai à Secretaria Geral
-    try {
-      const cpf = regras.validar("cpf", valores.cpf).valor;
-      const outra = cpf ? (await pool.request().input("c", sql.Char(11), cpf).input("m", sql.Int, membroId)
-        .query(`SELECT TOP 1 MembroId FROM MembroReferencia WHERE Cpf = @c AND MembroId <> @m`)).recordset[0] : null;
-      const eu = (await pool.request().input("m", sql.Int, membroId).query(`SELECT Nome, CongregacaoId, CONVERT(varchar(10), DataNascimento, 120) AS Nasc FROM MembroReferencia WHERE MembroId = @m`)).recordset[0];
-      if (outra && eu) {
-        await require("./preCadastroDb").registrarCaso(() => pool.request(), { tipo: "CPF_FORA_DO_ESCOPO", membroIdExistente: Number(outra.MembroId),
-          congregacaoQuePediuId: eu.CongregacaoId || null, pedidoPor: Number(membroId), nome: eu.Nome, nascimento: eu.Nasc || null });
-      }
-    } catch (_) { /* o caso é ajuda à Geral: a resposta ao membro não depende dele */ }
+    // o CPF dele já está noutra ficha (muitas vezes, a mesma pessoa com duas fichas): ele não fica sabendo de quem é, e o caso vai à Secretaria Geral (a
+    // mensagem diz que a Geral vai conferir: o erro ao gravar o caso sobe, nunca a frase sem o caso)
+    const cpf = regras.validar("cpf", valores.cpf).valor;
+    const outra = cpf ? (await pool.request().input("c", sql.Char(11), cpf).input("m", sql.Int, membroId)
+      .query(`SELECT TOP 1 MembroId FROM MembroReferencia WHERE Cpf = @c AND MembroId <> @m`)).recordset[0] : null;
+    if (outra) await dadosUnicosDb.casoDaPropriaPessoa(() => pool.request(), membroId, "cpf", outra.MembroId);
     return { sucesso: false, campo: "cpf", mensagem: MSG_CPF_REPETIDO_MEMBRO };
   }
 }
@@ -248,7 +260,9 @@ async function sugerir(pool, { membroId, campos, hoje }) {
   // #124 — o nome completo, o e-mail, o celular ou o CPF de outro cadastro não viram sugestão (a pessoa só fica sabendo que já estão em outro cadastro)
   const unicosSugeridos = Object.fromEntries(Object.entries(normal).filter(([ch]) => UNICOS.includes(ch)));
   if (Object.keys(unicosSugeridos).length) {
-    const rep = await dadosUnicosDb.conferir(pool, null, await dadosUnicosDb.soOQueMuda(() => pool.request(), membroId, unicosSugeridos), { excluirMembroId: Number(membroId) });
+    const muda = await unicosDoMembroQueMudam(pool, membroId, unicosSugeridos);
+    if (!muda) return { sucesso: false, status: 429, mensagem: MSG_LIMITE_DO_MEMBRO };
+    const rep = await dadosUnicosDb.conferir(pool, null, muda, { excluirMembroId: Number(membroId), pedidoPor: Number(membroId) });
     if (rep.bloqueia) return { sucesso: false, status: 200, mensagem: rep.mensagem };
   }
   return emTransacao(pool, null, async (rq, t) => {

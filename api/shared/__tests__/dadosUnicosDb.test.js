@@ -11,12 +11,13 @@ jest.mock("../db", () => {
   return { getPool: async () => ({ request: novaRequisicao }), sql: new Proxy({}, { get: () => () => undefined }) };
 });
 const mockCaso = jest.fn(async () => {});
-jest.mock("../preCadastroDb", () => ({ registrarCasoForaDoEscopo: (...a) => mockCaso(...a) }));
+const mockCasoDireto = jest.fn(async () => {});
+jest.mock("../preCadastroDb", () => ({ registrarCasoForaDoEscopo: (...a) => mockCaso(...a), registrarCaso: (...a) => mockCasoDireto(...a) }));
 
 const db = require("../db");
 const dudb = require("../dadosUnicosDb");
 
-beforeEach(() => { mockRegras = []; mockConsultas = []; mockCaso.mockClear(); });
+beforeEach(() => { mockRegras = []; mockConsultas = []; mockCaso.mockClear(); mockCasoDireto.mockClear(); });
 const poolSimulado = async () => db.getPool();
 const quando = (padrao, valor) => mockRegras.push([padrao, valor]);
 const linha = (campo, membroId, nome, congregacao = "Vila Nova", extensao = null) => ({ Campo: campo, MembroId: membroId, Nome: nome, CongregacaoId: 2, CongregacaoNome: congregacao, ExtensaoNome: extensao });
@@ -101,6 +102,16 @@ describe("conferir: a régua do CPF repetido (17/11) para os quatro campos", () 
     expect(r.repetidos[0]).toEqual({ campo: "email", situacao: "OUTRO_CADASTRO", mensagem: expect.stringMatching(/outro cadastro/) });
     expect(JSON.stringify(r)).not.toMatch(/Fulana|40/);
     expect(mockCaso).not.toHaveBeenCalled();
+  });
+  test("a própria pessoa (pedidoPor): a resposta continua só 'outro cadastro', e o caso vai à Geral com quem tentou e a congregação dela", async () => {
+    const p = await poolSimulado();
+    quando(/EmailChave/, { recordset: [linha("email", 40, "Fulana Teste")] });
+    quando(/SELECT Nome, CongregacaoId/, { recordset: [{ Nome: "Davi Teste", CongregacaoId: 3, Nasc: "1990-01-02" }] });
+    const r = await dudb.conferir(p, null, { email: "fulana@teste.com" }, { pedidoPor: 12 });
+    expect(r.repetidos[0]).toEqual({ campo: "email", situacao: "OUTRO_CADASTRO", mensagem: expect.stringMatching(/outro cadastro/) });
+    expect(JSON.stringify(r)).not.toMatch(/Fulana|40/);
+    expect(mockCasoDireto).toHaveBeenCalledWith(expect.any(Function), { tipo: "EMAIL_FORA_DO_ESCOPO", membroIdExistente: 40, congregacaoQuePediuId: 3, pedidoPor: 12,
+      nome: "Davi Teste", nascimento: "1990-01-02" });
   });
   test("vários campos repetidos: um por campo, na ordem nome, e-mail, celular, CPF", async () => {
     const p = await poolSimulado();

@@ -43,11 +43,12 @@ async function procurar(rq, valores, { excluirMembroId = null } = {}) {
 // A conferência: visao = a sessão de quem cadastra ou edita (a secretaria); null = a própria pessoa (Meus Dados, a sugestão).
 //  - no escopo de quem cadastra (ou a Geral): o nome e a matrícula da outra ficha, para ir até ela (NO_ESCOPO);
 //  - fora dele: só "já está em outra ficha", e o caso vai à Secretaria Geral (FORA_DO_ESCOPO; tipo <CAMPO>_FORA_DO_ESCOPO);
-//  - a própria pessoa: só "já está em outro cadastro" (OUTRO_CADASTRO), sem caso (o CPF dela tem o caso próprio em edicaoFichaDb).
+//  - a própria pessoa: só "já está em outro cadastro" (OUTRO_CADASTRO); com pedidoPor, o caso vai à Geral com quem tentou (portão de 09/12/2026).
 // congregacaoId / nomeInformado / nascimento: o que vai no caso da Geral (de onde veio o pedido e quem se queria cadastrar; a congregação só entra se existir e
 // estiver no alcance de quem confere: preCadastroDb.registrarCasoForaDoEscopo).
 // Devolve { bloqueia, repetidos: [{ campo, situacao, mensagem, matricula?, nome?, enviadoGeral? }], mensagem (a do primeiro) }.
-async function conferir(pool, visao, valores, { excluirMembroId = null, congregacaoId = null, nomeInformado = null, nascimento = null, rq = null } = {}) {
+// pedidoPor: a matrícula da própria pessoa (visao null): quando repete, o caso vai à Secretaria Geral com quem tentou (casoDaPropriaPessoa); a resposta não muda.
+async function conferir(pool, visao, valores, { excluirMembroId = null, congregacaoId = null, nomeInformado = null, nascimento = null, rq = null, pedidoPor = null } = {}) {
   const pedir = rq || (() => pool.request());
   const achados = await procurar(pedir, valores, { excluirMembroId });
   const repetidos = [];
@@ -55,6 +56,7 @@ async function conferir(pool, visao, valores, { excluirMembroId = null, congrega
     const f = achados.get(campo);
     if (!f) continue;
     if (!visao) {
+      if (pedidoPor) await casoDaPropriaPessoa(pedir, pedidoPor, campo, f.membroId);
       repetidos.push({ campo, situacao: "OUTRO_CADASTRO", mensagem: regras.mensagemParaOMembro(campo) });
     } else if (ehGeral(visao) || noEscopoDaPessoa(visao, f.congregacaoNome, f.extensaoNome)) {
       repetidos.push({ campo, situacao: "NO_ESCOPO", matricula: f.membroId, nome: f.nome, mensagem: regras.mensagemNoEscopo(campo, { nome: f.nome, matricula: f.membroId }) });
@@ -66,6 +68,17 @@ async function conferir(pool, visao, valores, { excluirMembroId = null, congrega
     }
   }
   return { bloqueia: repetidos.length > 0, repetidos, mensagem: repetidos.length ? repetidos[0].mensagem : null };
+}
+
+// A própria pessoa (Meus Dados, a sugestão) tentou um dado que já está em outro cadastro (portão de 09/12/2026): ela só fica sabendo que já está em outro
+// cadastro, e o caso vai à Secretaria Geral com quem tentou, a congregação e o nome dela (a mesma régua do CPF dela, de 17/11). Pode ser uma ficha dela em
+// dobro; se não for, é o rastro de quem anda testando os dados dos outros. Erro ao gravar sobe.
+async function casoDaPropriaPessoa(rq, membroId, campo, membroIdExistente) {
+  const eu = (await rq().input("eu", sql.Int, Number(membroId))
+    .query("SELECT Nome, CongregacaoId, CONVERT(varchar(10), DataNascimento, 120) AS Nasc FROM MembroReferencia WHERE MembroId = @eu")).recordset[0];
+  await require("./preCadastroDb").registrarCaso(rq, { tipo: regras.tipoDoCaso(campo), membroIdExistente: Number(membroIdExistente),
+    congregacaoQuePediuId: eu && eu.CongregacaoId != null ? Number(eu.CongregacaoId) : null, pedidoPor: Number(membroId), nome: eu ? eu.Nome : null,
+    nascimento: eu ? eu.Nasc || null : null });
 }
 
 // Só o que MUDA na ficha que já existe: o valor igual ao de agora (pela mesma chave normalizada) não é conferido — a ficha antiga que já repetia continua
@@ -88,4 +101,4 @@ function respostaRepetido(r) {
   return { sucesso: false, mensagem: r.mensagem, campoRepetido: r.campo, ...(r.situacao === "NO_ESCOPO" && r.matricula ? { matricula: r.matricula } : {}) };
 }
 
-module.exports = { procurar, conferir, soOQueMuda, respostaRepetido };
+module.exports = { procurar, conferir, casoDaPropriaPessoa, soOQueMuda, respostaRepetido };

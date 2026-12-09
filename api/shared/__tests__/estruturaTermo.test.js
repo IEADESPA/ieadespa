@@ -193,4 +193,47 @@ describe("os pedidos (lixo vira 400 antes do banco)", () => {
     expect(t.validarModelo({ texto: "<script>alert(1)</script> e mais texto aqui" }).erro).toBe("O texto não pode ter < nem >.");
     expect(t.validarModelo({}).erro).toBeDefined();
   });
+  test("r37-modelo: entre colchetes, só os três campos que o sistema preenche", () => {
+    expect(t.validarModelo({ texto: "dirigir a EBD da [congregação] como [cargo], desde [data da posse]." }).texto).toBe("dirigir a EBD da [congregação] como [cargo], desde [data da posse].");
+    expect(t.validarModelo({ texto: "dirigir a EBD e falar com [nome] sobre as revistas." }).erro).toBe("Entre colchetes, só [cargo], [congregação] e [data da posse].");
+    expect(t.validarModelo({ texto: "dirigir a EBD [cargo e cuidar das revistas da classe." }).erro).toBe("Entre colchetes, só [cargo], [congregação] e [data da posse].");
+  });
+  test("r37-modelo: o modelo novo pede o nome, os cargos (de 1 a 30, sem repetir) e o texto", () => {
+    const bom = { nome: "  Líder   da EBD ", cargoIds: [12, 13], texto: "dirigir a Escola Bíblica Dominical da Congregação." };
+    expect(t.validarModeloNovo(bom)).toEqual({ nome: "Líder da EBD", cargoIds: [12, 13], texto: "dirigir a Escola Bíblica Dominical da Congregação." });
+    expect(t.validarModeloNovo({ ...bom, nome: "EB" }).erro).toBe("O nome do modelo tem de ter de 3 a 60 letras.");
+    expect(t.validarModeloNovo({ ...bom, nome: "x".repeat(61) }).erro).toBe("O nome do modelo tem de ter de 3 a 60 letras.");
+    expect(t.validarModeloNovo({ ...bom, nome: "<b>EBD</b>" }).erro).toBe("O nome não pode ter < nem >.");
+    expect(t.validarModeloNovo({ ...bom, nome: 7 }).erro).toBe("Escreva o nome do modelo.");
+    expect(t.validarModeloNovo({ ...bom, cargoIds: [] }).erro).toBe("Escolha para quais cargos é o modelo.");
+    expect(t.validarModeloNovo({ ...bom, cargoIds: "12" }).erro).toBe("Escolha para quais cargos é o modelo.");
+    expect(t.validarModeloNovo({ ...bom, cargoIds: [12, 12] }).erro).toBe("Escolha para quais cargos é o modelo.");
+    expect(t.validarModeloNovo({ ...bom, cargoIds: [12, 1.5] }).erro).toBe("Escolha para quais cargos é o modelo.");
+    expect(t.validarModeloNovo({ ...bom, cargoIds: [0] }).erro).toBe("Escolha para quais cargos é o modelo.");
+    expect(t.validarModeloNovo({ ...bom, cargoIds: Array.from({ length: 31 }, (_, i) => i + 1) }).erro).toBe("Escolha para quais cargos é o modelo.");
+    expect(t.validarModeloNovo({ ...bom, texto: "curto" }).erro).toBe("O texto do modelo tem de ter de 20 a 1.500 letras.");
+    expect(t.validarModeloNovo(null).erro).toBeDefined();
+  });
+  test("r37-modelo: a chave do modelo vem do nome (só letras sem acento e _, de 3 a 20)", () => {
+    expect(t.chaveDoNome("Líder da EBD")).toBe("LIDER_DA_EBD");
+    expect(t.chaveDoNome("Ação social e missões urbanas")).toBe("ACAO_SOCIAL_E_MISSOE");
+    expect(t.chaveDoNome("Classe 2 da EBD")).toBe("CLASSE_DA_EBD");
+    expect(t.chaveDoNome("EB")).toBe("MODELO_EB");
+    expect(t.chaveDoNome("12345")).toBe("MODELO");
+    expect(t.chaveDoNome("Música e louvor de jovens adultos")).toMatch(/^[A-Z_]{3,20}$/);
+    expect(t.chaveDoNome("Música e louvor de jovens adultos")).not.toMatch(/_$/);
+  });
+  test("r37-modelo: quem usa, dito pelos cargos escolhidos", () => {
+    expect(t.quemUsaDosCargos(["Líder da EBD"])).toBe("líder da EBD");
+    expect(t.quemUsaDosCargos(["Líder da EBD", "Vice-líder da EBD"])).toBe("líder da EBD e vice-líder da EBD");
+    expect(t.quemUsaDosCargos(["Líder da EBD", "Vice-líder da EBD", "Secretário da EBD"])).toBe("líder da EBD, vice-líder da EBD e secretário da EBD");
+    expect(t.quemUsaDosCargos(["EBD infantil", "Líder dos jovens"])).toBe("EBD infantil e líder dos jovens");
+    const longo = t.quemUsaDosCargos(Array.from({ length: 8 }, (_, i) => `Coordenador da classe número ${"abcdefgh"[i]}`));
+    expect(longo).toBe("8 cargos");
+  });
+  test("r37-modelo: o texto do serviço com os campos preenchidos com a pessoa", () => {
+    const p = t.parte1({ ...DEBORA, modelo: { chave: "LIDER_DA_EBD", texto: "dirigir a EBD da [congregação] como [cargo] desde [data da posse]." } });
+    const servico = p.find(([tit]) => tit === "DO SERVIÇO:")[1];
+    expect(servico).toMatch(/para dirigir a EBD da Vila Nova como 1º Secretário desde 5 de janeiro de 2027\.$/);
+  });
 });

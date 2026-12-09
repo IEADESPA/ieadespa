@@ -12,6 +12,9 @@
 //   GET  /api/termos-posse/modelos         -> os modelos da parte 1 (só a Geral, r34-modelos)
 //   GET  /api/termos-posse/modelos/{chave} -> "Ver como fica no PDF": o termo de EXEMPLO do modelo (marcado, sem pessoa, sem QR)
 //   POST /api/termos-posse/modelos/{chave} -> { texto } salvar um modelo (o do dirigente é o Art. 117 e não se muda)
+//   POST /api/termos-posse/modelos         -> { nome, cargoIds, texto } "+ Modelo novo" (r37-modelo): para os cargos que hoje usam "Outras funções com
+//                                            acesso"; 201; o nome repetido e o cargo que já tem modelo, 409
+//   POST /api/termos-posse/modelos/exemplo -> { texto } "Ver como fica no PDF" do modelo novo, antes de salvar (o rascunho não se guarda)
 // O PRESIDENTE E O SECRETÁRIO GERAL (o mandato vigente do cargo da Geral):
 //   GET  /api/termos-posse/assinar?ano=    -> os termos de todo mundo, com o que está pronto para eu assinar (r34-pres, r34-secg)
 //   POST /api/termos-posse/assinar         -> { termoIds: [...], frase: true, senha } assinar os marcados, de uma vez (r35-pres)
@@ -112,15 +115,33 @@ module.exports = async function (context, req) {
     if (acao === "lista") { devolver({ hoje, ...(await db.listaDoNivel(await getPool(), visao, hoje, ano)) }); return; }
     if (acao === "modelos") {
       if (nivelDaVisao(visao) !== "geral") { responder(403, { sucesso: false, mensagem: "Os modelos do termo, só a Secretaria Geral cuida." }); return; }
+      // o termo de EXEMPLO em PDF (marcado, sem pessoa, sem QR): o de um modelo salvo ou o do rascunho do modelo novo
+      const exemploEmPdf = async (termo) => {
+        const pdf = await gerarPdfTermo(termo, { emitidoEm: hoje, exemplo: true });
+        context.res = { status: 200, isRaw: true, body: pdf,
+          headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="${termo.arquivo}"` } };
+      };
       if (metodo === "GET" && !dados.id) { devolver({ hoje, ...(await db.modelos(await getPool(), hoje)) }); return; }
+      if (metodo === "POST" && !dados.id) {
+        // r37-modelo: "+ Modelo novo" (o nome, os cargos que hoje usam "Outras funções com acesso" e o texto do serviço)
+        const pedido = regras.validarModeloNovo(req.body);
+        if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
+        devolver(await db.criarModelo(await getPool(), visao, pedido, hoje), 201);
+        return;
+      }
+      if (metodo === "POST" && dados.id === "exemplo") {
+        // r37-modelo: "Ver como fica no PDF" antes de salvar (o rascunho não se guarda)
+        const pedido = regras.validarModelo(req.body);
+        if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
+        await exemploEmPdf(db.exemploDoRascunho(pedido.texto, hoje).termo);
+        return;
+      }
       const chave = typeof dados.id === "string" && CHAVE_MODELO.test(dados.id) ? dados.id : null;
       if (!chave) { responder(400, { sucesso: false, mensagem: "Modelo inválido." }); return; }
       if (metodo === "GET") {
         const r = await db.exemploDoModelo(await getPool(), chave, hoje);
         if (r.erro) { responder(r.erro.status, r.erro.body); return; }
-        const pdf = await gerarPdfTermo(r.termo, { emitidoEm: hoje, exemplo: true });
-        context.res = { status: 200, isRaw: true, body: pdf,
-          headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="${r.termo.arquivo}"` } };
+        await exemploEmPdf(r.termo);
         return;
       }
       const pedido = regras.validarModelo(req.body);

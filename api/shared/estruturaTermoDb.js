@@ -321,17 +321,41 @@ async function assinarLote(pool, membroId, pedido, aparelho, hoje) {
 }
 
 // ---------- os modelos da parte 1 (r34-modelos; só a Geral) ----------
-const EXEMPLO = { nome: "[nome]", cpf: "[CPF]", endereco: "[endereço]", data: null };
+// exemplo: true — os campos do texto do serviço ([cargo], [congregação], [data da posse]) ficam entre colchetes (estruturaTermo.servicoDoModelo)
+const EXEMPLO = { nome: "[nome]", cpf: "[CPF]", endereco: "[endereço]", data: null, exemplo: true };
+const exemploDoAno = (ano) => ({ inicio: `${ano}-01-01`, fim: `${ano}-12-31`, data: `${ano}-01-01` });
+// A lista (r34-modelos) e o que o "+ Modelo novo" pede (r37-modelo). Os termos de cada modelo no ano: os do cargo que usa o modelo; o termo ACEITO antes de o
+// cargo ganhar o modelo novo ficou com o texto de antes ("Outras funções com acesso", o único de onde um cargo sai para um modelo novo). O "Outras funções"
+// fica por último. Os cargos do modelo novo: os da lista com termo (Ativo = 1; os da Geral não têm termo nesta fatia); os que usam "Outras funções com
+// acesso" se escolhem, os outros "já têm modelo". O "acesso sem cargo" (os dois cargos fora da lista, da 432) não entra: ele é o próprio "Outras funções".
 async function modelos(pool, hoje) {
   const ano = anoDe(hoje);
-  const r = await pool.request().input("ano", sql.SmallInt, ano).query(`
-    SELECT m.Chave, m.Nome, m.QuemUsa, m.Texto, m.Regimento, m.Ordem, CONVERT(varchar(10), m.AtualizadoEm, 23) AS AtualizadoEm,
-           (SELECT COUNT(*) FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
-             WHERE t.Ano = @ano AND em.EncerradoEm IS NULL AND ec.TermoModelo = m.Chave) AS Termos
-    FROM EstruturaTermoModelos m ORDER BY m.Ordem`);
-  return { ano, lista: r.recordset.map((m) => ({ chave: m.Chave, nome: m.Nome, quemUsa: m.QuemUsa, texto: m.Texto, regimento: !!m.Regimento, termos: Number(m.Termos) || 0,
-    exemplo: regras.parte1({ ...EXEMPLO, modelo: { chave: m.Chave, texto: m.Texto }, ...exemploDoCargo(m.Chave), inicio: `${ano}-01-01`, fim: `${ano}-12-31`, data: `${ano}-01-01` })
-      .map(([tit, txt]) => [tit, exemploMarcado(txt, ano)]) })) };
+  const [lista, cargos] = (await pool.request().input("ano", sql.SmallInt, ano).input("hoje", sql.Date, hoje).query(`
+    WITH doAno AS (
+      SELECT CASE WHEN t.AceitoEm IS NOT NULL AND cm.CriadoEm IS NOT NULL AND t.AceitoEm < cm.CriadoEm THEN N'OUTRAS' ELSE ec.TermoModelo END AS Modelo
+      FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+      JOIN EstruturaTermoModelos cm ON cm.Chave = ec.TermoModelo
+      WHERE t.Ano = @ano AND em.EncerradoEm IS NULL)
+    SELECT m.Chave, m.Nome, m.QuemUsa, m.Texto, m.Regimento, m.Ordem,
+           CASE WHEN m.CriadoEm IS NOT NULL AND CAST(DATEADD(HOUR, -3, m.CriadoEm) AS DATE) = @hoje THEN 1 ELSE 0 END AS NovoHoje,
+           (SELECT COUNT(*) FROM doAno WHERE doAno.Modelo = m.Chave) AS Termos
+    FROM EstruturaTermoModelos m ORDER BY CASE WHEN m.Chave = N'OUTRAS' THEN 1 ELSE 0 END, m.Ordem;
+    SELECT ec.CargoId, ec.Nome, ec.Nivel, ec.TermoModelo, mm.Nome AS ModeloNome,
+           (SELECT COUNT(*) FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
+             WHERE em.CargoId = ec.CargoId AND t.Ano = @ano AND em.EncerradoEm IS NULL AND t.AceitoEm IS NOT NULL) AS Aceitos
+    FROM EstruturaCargos ec JOIN EstruturaTermoModelos mm ON mm.Chave = ec.TermoModelo
+    WHERE ec.Ativo = 1
+    ORDER BY CASE WHEN ec.TermoModelo = N'OUTRAS' THEN 0 ELSE 1 END, CASE ec.Nivel WHEN N'CONGREGACAO' THEN 0 WHEN N'AREA' THEN 1 ELSE 2 END, ec.Ordem, ec.Nome`)).recordsets;
+  // o começo da cláusula do serviço, igual em todos os modelos (o editor do modelo novo escreve depois do "para")
+  const servico = regras.parte1({ ...EXEMPLO, modelo: { chave: "MODELO_NOVO", texto: "" }, ...exemploDoCargo("MODELO_NOVO"), ...exemploDoAno(ano) })
+    .find(([tit]) => tit === "DO SERVIÇO:");
+  return { ano,
+    lista: lista.map((m) => ({ chave: m.Chave, nome: m.Nome, quemUsa: m.QuemUsa, texto: m.Texto, regimento: !!m.Regimento, termos: Number(m.Termos) || 0,
+      novoHoje: !!m.NovoHoje,
+      exemplo: regras.parte1({ ...EXEMPLO, modelo: { chave: m.Chave, texto: m.Texto }, ...exemploDoCargo(m.Chave), ...exemploDoAno(ano) })
+        .map(([tit, txt]) => [tit, exemploMarcado(txt, ano)]) })),
+    novo: { prefixo: exemploMarcado(servico[1], ano),
+      cargos: cargos.map((c) => ({ id: c.CargoId, nome: c.Nome, nivel: c.Nivel, modelo: c.TermoModelo === "OUTRAS" ? null : c.ModeloNome, aceitos: Number(c.Aceitos) || 0 })) } };
 }
 // o cargo e o lugar de exemplo de cada modelo (o que está entre colchetes o sistema preenche com a pessoa)
 function exemploDoCargo(chave) {
@@ -346,26 +370,88 @@ function exemploDoCargo(chave) {
     DIRETORIA_AREA: { cargo: { nome: "[Secretário ou Tesoureiro] da área", posicoes: 1, nivel: "AREA" }, lugar: area },
     OUTRAS: { cargo: { nome: "[função]", posicoes: 1, nivel: "CONGREGACAO" }, lugar: cong }
   };
-  return m[chave] || m.OUTRAS;
+  // os modelos novos (r37-modelo): o cargo que cada pessoa tem
+  return m[chave] || { cargo: { nome: "[cargo]", posicoes: 1, nivel: "CONGREGACAO" }, lugar: cong };
 }
 // "Ver como fica no PDF" (r34-modelos): o termo de EXEMPLO do modelo, com o texto de hoje e os colchetes no lugar da pessoa. Sem CPF, sem endereço, sem
 // código e sem assinatura: o PDF sai marcado "EXEMPLO DO MODELO, SEM VALOR" e sem o QR (pdfTermoPosse, { exemplo: true }).
 async function exemploDoModelo(pool, chave, hoje) {
   const m = await lerModelo(pool, chave);
   if (!m) return recusa(404, "Modelo não encontrado.");
-  const ano = anoDe(hoje);
-  const x = { ...EXEMPLO, modelo: { chave: m.Chave, texto: m.Texto }, ...exemploDoCargo(m.Chave), inicio: `${ano}-01-01`, fim: `${ano}-12-31`, data: `${ano}-01-01` };
+  return { termo: termoDeExemplo(m, `do modelo ${m.Nome}`, `exemplo-termo-${m.Chave.toLowerCase().replace(/_/g, "-")}.pdf`, anoDe(hoje)) };
+}
+// r37-modelo: "Ver como fica no PDF" do modelo novo, antes de salvar (o texto do rascunho; nada se guarda)
+function exemploDoRascunho(texto, hoje) {
+  return { termo: termoDeExemplo({ Chave: "MODELO_NOVO", Nome: "novo", Texto: texto }, "do modelo novo", "exemplo-termo-modelo-novo.pdf", anoDe(hoje)) };
+}
+function termoDeExemplo(m, deQue, arquivo, ano) {
+  const x = { ...EXEMPLO, modelo: { chave: m.Chave, texto: m.Texto }, ...exemploDoCargo(m.Chave), ...exemploDoAno(ano) };
   const marcar = (txt) => exemploMarcado(txt, ano);
-  return { termo: {
-    protocolo: "EXEMPLO", codigo: "", resumo: "", cabecalho: `Exemplo do modelo ${m.Nome} · mandato de [data da posse] a 31/12/${ano}`,
+  return {
+    protocolo: "EXEMPLO", codigo: "", resumo: "", cabecalho: `Exemplo ${deQue} · mandato de [data da posse] a 31/12/${ano}`,
     titulo: marcar(regras.tituloDoTermo(x)), parte1: regras.parte1(x).map(([tit, txt]) => [tit, marcar(txt)]), parte2: marcar(regras.parte2(x)), parte3: marcar(regras.parte3(x)),
     frase: regras.FRASE, assinaturas: ["Tomou posse", "Deu a posse", "Presidente", "Secretário Geral"].map((papel) => ({ papel, nome: "", quando: "", como: "", feita: false })),
-    arquivo: `exemplo-termo-${m.Chave.toLowerCase().replace(/_/g, "-")}.pdf`
-  } };
+    arquivo
+  };
 }
 // as datas do exemplo também vão entre colchetes: "de [data da posse]"
 const exemploMarcado = (txt, ano) => String(txt).replace(`de 1º de janeiro a 31 de dezembro de ${ano}`, `de [data da posse] a 31 de dezembro de ${ano}`)
   .replace(`Parauapebas-PA, 1º de janeiro de ${ano}.`, "Parauapebas-PA, [data da assinatura].");
+// r37-modelo: "+ Modelo novo" (só a Geral; a rota confere). Numa transação: os cargos escolhidos, travados (dois "Salvar" ao mesmo tempo com o mesmo cargo:
+// um vale, o outro 409), têm de ser da lista e usar hoje "Outras funções com acesso"; o nome não se repete; a chave sai do nome. O modelo nasce com o
+// texto, e os cargos passam a usá-lo: os termos novos (e os ainda não aceitos) saem com ele; os aceitos ficam como foram aceitos (EstruturaTermos.Texto).
+async function criarModelo(pool, visao, pedido, hoje) {
+  const ano = anoDe(hoje);
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  const nao = async (status, mensagem) => { await tx.rollback(); return recusa(status, mensagem); };
+  try {
+    const rq = () => new sql.Request(tx);
+    const ids = JSON.stringify(pedido.cargoIds);
+    const cargos = (await rq().input("ids", sql.NVarChar(sql.MAX), ids).input("ano", sql.SmallInt, ano).query(`
+      SELECT c.CargoId, c.Nome, c.TermoModelo, c.Ativo,
+             (SELECT COUNT(*) FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
+               WHERE em.CargoId = c.CargoId AND t.Ano = @ano AND em.EncerradoEm IS NULL AND t.AceitoEm IS NOT NULL) AS Aceitos
+      FROM EstruturaCargos c WITH (UPDLOCK, HOLDLOCK)
+      WHERE c.CargoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`)).recordset;
+    const porId = new Map(cargos.map((c) => [c.CargoId, c]));
+    const escolhidos = pedido.cargoIds.map((id) => porId.get(id));
+    if (escolhidos.some((c) => !c || !c.Ativo || !c.TermoModelo)) return await nao(409, "Escolha só os cargos da lista.");
+    const comModelo = escolhidos.find((c) => c.TermoModelo !== "OUTRAS");
+    if (comModelo) return await nao(409, `O cargo ${comModelo.Nome} já tem modelo: cada cargo tem um modelo só.`);
+    // a tabela dos modelos inteira, travada até o fim (é pequena): o nome repetido e a chave que já existe
+    const modelos = (await rq().query(`SELECT Chave, Ordem FROM EstruturaTermoModelos WITH (UPDLOCK, HOLDLOCK)`)).recordset;
+    const mesmoNome = (await rq().input("n", sql.NVarChar(80), pedido.nome).query(`SELECT 1 AS Ha FROM EstruturaTermoModelos WHERE Nome = @n`)).recordset[0];
+    if (mesmoNome) return await nao(409, "Já existe um modelo com esse nome.");
+    const usadas = new Set(modelos.map((m) => m.Chave));
+    const base = regras.chaveDoNome(pedido.nome);
+    let chave = base;
+    for (let i = 0; usadas.has(chave); i++) {
+      if (i >= 25) return await nao(409, "Já existe um modelo com um nome parecido: mude o nome.");
+      chave = `${base.slice(0, 18).replace(/_+$/, "")}_${"BCDEFGHIJKLMNOPQRSTUVWXYZ"[i]}`;
+    }
+    const ordem = Math.min(32000, Math.max(0, ...modelos.map((m) => Number(m.Ordem) || 0)) + 10);
+    const nomes = escolhidos.map((c) => c.Nome);
+    const quemUsa = regras.quemUsaDosCargos(nomes);
+    const por = visao.membroId || null;
+    await rq().input("c", sql.NVarChar(20), chave).input("n", sql.NVarChar(80), pedido.nome).input("q", sql.NVarChar(80), quemUsa)
+      .input("t", sql.NVarChar(1500), pedido.texto).input("o", sql.SmallInt, ordem).input("por", sql.Int, por)
+      .query(`INSERT INTO EstruturaTermoModelos (Chave, Nome, QuemUsa, Texto, Regimento, Ordem, AtualizadoEm, AtualizadoPor, CriadoEm, CriadoPor)
+              VALUES (@c, @n, @q, @t, 0, @o, SYSUTCDATETIME(), @por, SYSUTCDATETIME(), @por)`);
+    const u = await rq().input("c", sql.NVarChar(20), chave).input("ids", sql.NVarChar(sql.MAX), ids)
+      .query(`UPDATE EstruturaCargos SET TermoModelo = @c WHERE CargoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND TermoModelo = N'OUTRAS' AND Ativo = 1`);
+    if (u.rowsAffected[0] !== escolhidos.length) return await nao(409, "Os cargos mudaram enquanto você escrevia. Abra o modelo novo de novo.");
+    await registrarAuditoriaNaTransacao(tx, { tabela: "EstruturaTermoModelos", registroId: 0, acao: "INSERT", usuarioId: por,
+      dadosDepois: { chave, nome: pedido.nome, quemUsa, texto: pedido.texto, cargos: escolhidos.map((c) => ({ id: c.CargoId, nome: c.Nome, antes: "OUTRAS" })) } });
+    await tx.commit();
+    return { chave, nome: pedido.nome, quemUsa, cargos: nomes, aceitos: escolhidos.reduce((n, c) => n + (Number(c.Aceitos) || 0), 0), ano };
+  } catch (e) {
+    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    // o mesmo nome criado por outro no mesmo instante (o índice único da 434)
+    if (e && (e.number === 2627 || e.number === 2601)) return recusa(409, "Já existe um modelo com esse nome.");
+    throw e;
+  }
+}
 async function salvarModelo(pool, visao, chave, texto) {
   const tx = new sql.Transaction(pool);
   await tx.begin();
@@ -432,4 +518,4 @@ async function conferir(pool, codigoBruto, hoje) {
 }
 
 module.exports = { lerTermo, papeisDaGeral, meusTermos, meuTermo, aceitarMeu, aceitarNoBalcao, listaDoNivel, abrir, loteDoAssinante, assinarLote,
-  modelos, exemploDoModelo, salvarModelo, dadosDoPdf, conferir, resumoDoTermo };
+  modelos, exemploDoModelo, exemploDoRascunho, criarModelo, salvarModelo, dadosDoPdf, conferir, resumoDoTermo };

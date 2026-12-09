@@ -402,6 +402,14 @@ case "$1" in
     migrar 433 2
     base salvar cenario-433
     ;;
+  preparar-434)
+    # FASE 10, a Estrutura, F4 com a r37 (09/12/2026): a partir da "cenario-433", a 434 duas vezes (o "+ Modelo novo" do termo: quando e quem criou o
+    # modelo e o nome que não se repete; prova a idempotência); salva "cenario-434". O e2e-436 (o modelo novo) roda nela.
+    cd "$AQUI"
+    base restaurar cenario-433
+    migrar 434 2
+    base salvar cenario-434
+    ;;
   roteiro)
     shift
     cd "$AQUI"

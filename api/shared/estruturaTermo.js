@@ -55,6 +55,16 @@ function tituloDoTermo(x) {
   return `TERMO DE POSSE E SERVIÇO VOLUNTÁRIO · ${funcaoNoTermo(x.cargo, x.posicao).toUpperCase()}`;
 }
 
+// r37-modelo: o texto do serviço (o do modelo) pode ter os campos que o sistema preenche com a pessoa: [cargo], [congregação] e [data da posse]. No termo
+// de EXEMPLO (x.exemplo: a lista dos modelos e "Ver como fica no PDF") os campos ficam entre colchetes, como o resto do que o sistema preenche.
+const CAMPOS_DO_MODELO = /\[(cargo|congregação|data da posse)\]/g;
+function servicoDoModelo(x) {
+  const texto = String((x.modelo && x.modelo.texto) || "").trim();
+  if (x.exemplo) return texto;
+  const valor = { cargo: funcaoNoTermo(x.cargo, x.posicao), "congregação": x.lugar ? x.lugar.nome : "", "data da posse": dataPorExtenso(x.inicio) };
+  return texto.replace(CAMPOS_DO_MODELO, (_, campo) => valor[campo]);
+}
+
 // A parte 1, montada para a pessoa: [título da cláusula, texto]. `x.cpf` já vem como deve sair (inteiro ou mascarado: cpfNoTermo).
 function parte1(x) {
   const cpf = x.cpf && /^\d{11}$/.test(x.cpf) ? cpfFormatado(x.cpf) : (x.cpf || "não informado");
@@ -72,7 +82,7 @@ function parte1(x) {
   const fim = dataPorExtenso(x.fim);
   return [
     ["QUALIFICAÇÃO:", `OUTORGANTE: ${IGREJA}, CNPJ nº ${CNPJ}, neste ato representada por seu Presidente e por seu Secretário Geral. OUTORGADO: ${x.nome}, CPF nº ${cpf}, residente em ${endereco}. FUNÇÃO: ${funcao}.`],
-    ["DO SERVIÇO:", `O OUTORGADO assume, ${inicioPorExtenso(x.inicio)} a ${fim}, a função de ${funcao}, para ${String(x.modelo.texto || "").trim()}`],
+    ["DO SERVIÇO:", `O OUTORGADO assume, ${inicioPorExtenso(x.inicio)} a ${fim}, a função de ${funcao}, para ${servicoDoModelo(x)}`],
     ["DA NATUREZA VOLUNTÁRIA:", "O OUTORGADO declara exercer a função de forma voluntária, nos termos da Lei nº 9.608/98 (Voluntariado), sem vínculo empregatício nem salário, e aderir ao Estatuto Social e ao Regimento Interno da IEADESPA."],
     ["DA ENTREGA:", `Compromete-se a entregar a função, os documentos e o acesso ao sistema em dia em ${fim}, ou antes, quando outro for posto em seu lugar.`]
   ];
@@ -199,12 +209,38 @@ function validarModelo(body) {
   const texto = body.texto.replace(/\s+/g, " ").trim();
   if (/[<>]/.test(texto)) return { erro: "O texto não pode ter < nem >." };
   if (texto.length < 20 || texto.length > 1500) return { erro: "O texto do modelo tem de ter de 20 a 1.500 letras." };
+  if (/[[\]]/.test(texto.replace(CAMPOS_DO_MODELO, ""))) return { erro: "Entre colchetes, só [cargo], [congregação] e [data da posse]." };
   return { texto };
+}
+// r37-modelo: "+ Modelo novo" (só a Geral): o nome, para quais cargos (de 1 a 30, sem repetir; o servidor confere que cada um usa "Outras funções com
+// acesso") e o texto do serviço.
+function validarModeloNovo(body) {
+  if (!objeto(body) || typeof body.nome !== "string") return { erro: "Escreva o nome do modelo." };
+  const nome = body.nome.replace(/\s+/g, " ").trim();
+  if (/[<>]/.test(nome)) return { erro: "O nome não pode ter < nem >." };
+  if (nome.length < 3 || nome.length > 60) return { erro: "O nome do modelo tem de ter de 3 a 60 letras." };
+  const ids = body.cargoIds;
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 30 || !ids.every((i) => Number.isInteger(i) && i > 0 && i <= 2147483647) || new Set(ids).size !== ids.length) {
+    return { erro: "Escolha para quais cargos é o modelo." };
+  }
+  const m = validarModelo(body);
+  return m.erro ? m : { nome, cargoIds: ids, texto: m.texto };
+}
+// a chave do modelo, tirada do nome: "Líder da EBD" -> "LIDER_DA_EBD" (só letras sem acento e _, de 3 a 20; a repetida o banco desempata)
+function chaveDoNome(nome) {
+  const base = String(nome || "").normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().replace(/[^A-Z]+/g, "_").replace(/^_+|_+$/g, "");
+  return (base.length >= 3 ? base : `MODELO${base ? `_${base}` : ""}`).slice(0, 20).replace(/_+$/, "");
+}
+// "quem usa" o modelo (a linha de baixo na lista): os cargos escolhidos, "líder da EBD e vice-líder da EBD"; se não couber, "8 cargos"
+function quemUsaDosCargos(nomes) {
+  const n = nomes.map((x) => (/^\p{Lu}\p{Ll}/u.test(x) ? x[0].toLowerCase() + x.slice(1) : x));
+  const t = n.length === 1 ? n[0] : `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}`;
+  return t.length <= 80 ? t : `${nomes.length} cargos`;
 }
 
 module.exports = {
   IGREJA, CNPJ, FRASE, FRASE_LOTE, PAPEIS, SECOES, LOTE_MAXIMO,
   dataPorExtenso, funcaoNoTermo, lugarNoTermo, tituloDoTermo, parte1, parte2, parte3, textoDoTermo, partesDoTexto, resumo, resumoCurto,
   gerarCodigo, normalizarCodigo, feitas, falta, quando, aparelhoDe, assinaturas, podeBaixarPdf, cpfNoTermo,
-  validarAceite, validarLote, validarModelo
+  validarAceite, validarLote, validarModelo, validarModeloNovo, chaveDoNome, quemUsaDosCargos
 };

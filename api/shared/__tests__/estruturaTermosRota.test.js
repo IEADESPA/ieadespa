@@ -13,6 +13,9 @@ jest.mock("../estruturaTermoDb", () => ({
   listaDoNivel: jest.fn(async () => ({ nivel: "local", ano: 2027, numeros: { termos: 1 }, lista: [] })),
   modelos: jest.fn(async () => ({ ano: 2027, lista: [] })),
   salvarModelo: jest.fn(async () => ({ salvo: true })),
+  criarModelo: jest.fn(async (pool, visao, pedido) => (pedido.nome === "Tesoureiro" ? { erro: { status: 409, body: { sucesso: false, mensagem: "Já existe um modelo com esse nome." } } }
+    : { chave: "LIDER_DA_EBD", nome: pedido.nome, quemUsa: "líder da EBD", cargos: ["Líder da EBD"], aceitos: 0 })),
+  exemploDoRascunho: jest.fn((texto, hoje) => ({ termo: { arquivo: "exemplo-termo-modelo-novo.pdf", texto, hoje } })),
   exemploDoModelo: jest.fn(async (pool, chave) => (chave === "TESOUREIRO" ? { termo: { arquivo: "exemplo-termo-tesoureiro.pdf" } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Modelo não encontrado." } } })),
   loteDoAssinante: jest.fn(async (pool, membroId) => (membroId === 100 ? { papel: "PRESIDENTE", lista: [] } : { erro: { status: 404, body: { sucesso: false, mensagem: "Termo não encontrado." } } })),
   assinarLote: jest.fn(async () => ({ assinados: 2, deFora: 0 })),
@@ -173,6 +176,34 @@ describe("a secretaria: a lista, o balcão e os modelos", () => {
     expect((await chamar({ metodo: "POST", acao: "modelos", id: "TESOUREIRO", token: tok.geral(), corpo: { texto: "<b>curto</b>" } })).res.status).toBe(400);
     expect(db.salvarModelo).not.toHaveBeenCalled();
     expect((await chamar({ metodo: "POST", acao: "modelos", id: "TESOUREIRO", token: tok.geral(), corpo: { texto: "cuidar das contas da Congregação com zelo." } })).res.status).toBe(200);
+  });
+  test("r37-modelo, + Modelo novo: só a Geral; o pedido lixo é 400 antes do banco; o criado é 201; o nome repetido, 409", async () => {
+    const corpo = { nome: "Líder da EBD", cargoIds: [12, 13], texto: "dirigir a Escola Bíblica Dominical da [congregação]." };
+    expect((await chamar({ metodo: "POST", acao: "modelos", token: tok.local(), corpo })).res.status).toBe(403);
+    for (const lixo of [{ ...corpo, cargoIds: "12" }, { ...corpo, nome: "<x>" }, { ...corpo, texto: "curto" }, { ...corpo, texto: "dirigir a EBD com o [nome] da pessoa." }, null]) {
+      expect((await chamar({ metodo: "POST", acao: "modelos", token: tok.geral(), corpo: lixo })).res.status).toBe(400);
+    }
+    expect(db.criarModelo).not.toHaveBeenCalled();
+    const c = await chamar({ metodo: "POST", acao: "modelos", token: tok.geral(), corpo });
+    expect(c.res.status).toBe(201);
+    expect(c.res.body).toMatchObject({ sucesso: true, chave: "LIDER_DA_EBD", nome: "Líder da EBD" });
+    expect(db.criarModelo.mock.calls[0][2]).toEqual({ nome: "Líder da EBD", cargoIds: [12, 13], texto: "dirigir a Escola Bíblica Dominical da [congregação]." });
+    expect(db.criarModelo.mock.calls[0][3]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect((await chamar({ metodo: "POST", acao: "modelos", token: tok.geral(), corpo: { ...corpo, nome: "Tesoureiro" } })).res.status).toBe(409);
+  });
+  test("r37-modelo, ver como fica no PDF antes de salvar: o exemplo do rascunho, só a Geral, marcado como exemplo; o texto lixo é 400", async () => {
+    const pdf = require("../pdfTermoPosse");
+    expect((await chamar({ metodo: "POST", acao: "modelos", id: "exemplo", token: tok.local(), corpo: { texto: "dirigir a Escola Bíblica Dominical." } })).res.status).toBe(403);
+    expect((await chamar({ metodo: "POST", acao: "modelos", id: "exemplo", token: tok.geral(), corpo: { texto: "<b>x</b>" } })).res.status).toBe(400);
+    expect(pdf.gerarPdfTermo).not.toHaveBeenCalled();
+    const c = await chamar({ metodo: "POST", acao: "modelos", id: "exemplo", token: tok.geral(), corpo: { nome: "Líder da EBD", texto: "dirigir a Escola Bíblica Dominical." } });
+    expect(c.res.status).toBe(200);
+    expect(c.res.headers["Content-Type"]).toBe("application/pdf");
+    expect(c.res.headers["Content-Disposition"]).toMatch(/exemplo-termo-modelo-novo\.pdf/);
+    expect(db.exemploDoRascunho.mock.calls[0][0]).toBe("dirigir a Escola Bíblica Dominical.");
+    expect(pdf.gerarPdfTermo.mock.calls[0][1]).toMatchObject({ exemplo: true });
+    expect(db.salvarModelo).not.toHaveBeenCalled();
+    expect(db.criarModelo).not.toHaveBeenCalled();
   });
   test("ver como fica no PDF (r34-modelos): o exemplo do modelo, só a Geral, marcado como exemplo; a chave lixo é 400 e a que não existe, 404", async () => {
     const pdf = require("../pdfTermoPosse");

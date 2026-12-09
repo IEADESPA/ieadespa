@@ -11,7 +11,9 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   // o login novo (e2e-500, issue #120): a entrada e o "crie a sua senha", rotas sem sessão (spec.publica)
   entrar: "AuthEntrar/index.js", criarSenha: "AuthCriarSenha/index.js",
   // a Estrutura (e2e-435): os dois "Confirmar" do 2º que passa a 1º ao mesmo tempo (spec.id é o mandato)
-  estrutura: "Estrutura/index.js" };
+  estrutura: "Estrutura/index.js",
+  // o termo de posse (e2e-436): dois "Salvar o modelo" ao mesmo tempo com o mesmo cargo
+  termos: "EstruturaTermos/index.js" };
 (async () => {
   const pool = await obterPool();                      // a ponte já está de pé e conectada
   const espera = () => spec.t0 - Date.now();

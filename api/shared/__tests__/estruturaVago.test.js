@@ -182,14 +182,15 @@ describe("os cargos vagos da Área 2 (r36-area): o pastor de área", () => {
       ["Área 2", "Tesoureiro da área", "2027-01-12", "pôr outro (não tem 2º)", "você"],
       ["7 · Vila Nova", "2º tesoureiro", "2027-02-01", "escolher o novo 2º", "o dirigente"],
       ["12 · Monte Sião", "Dirigente", "2026-11-02", "pôr o dirigente", "você"],
-      ["12 · Monte Sião", "2º secretário", "2027-01-15", "escolher o novo 2º", "o dirigente"],
+      ["12 · Monte Sião", "2º secretário", "2027-01-15", "escolher o novo 2º", "você"],
       ["15 · Bela Vista", "Vice-dirigente", "2027-01-20", "pôr outro (não tem 2º)", "o dirigente"],
       ["27 · Betel", "1º tesoureiro", "2027-01-28", "o 2º subir a 1º", "o dirigente"]
     ]);
   });
 
-  test("os números: 6 vagos, 1 sem dirigente, 1 esperando o 2º subir, 2 seus para resolver", () => {
-    expect(r.numeros).toMatchObject({ vagos: 6, semDirigente: 1, esperandoSubir: 1, seus: 2 });
+  // Monte Sião está sem dirigente: o 2º secretário, quem põe é o pastor de área (a pergunta 14, decisão dele de 09/12/2026)
+  test("os números: 6 vagos, 1 sem dirigente, 1 esperando o 2º subir, 3 seus para resolver (o 2º secretário de Monte Sião, sem dirigente)", () => {
+    expect(r.numeros).toMatchObject({ vagos: 6, semDirigente: 1, esperandoSubir: 1, seus: 3 });
   });
 
   test("a área nunca vê a causa nem quem saiu", () => {
@@ -200,6 +201,7 @@ describe("os cargos vagos da Área 2 (r36-area): o pastor de área", () => {
   test("tocar: o que é seu abre o pôr no cargo; o que é do dirigente abre a ficha da congregação", () => {
     expect(r.linhas[2].acao).toEqual({ tela: "preencher", alvo: { cargoId: 1, posicao: 1, lugarTipo: "CONGREGACAO", lugarId: 3, rotulo: "Dirigente", lugarNome: "Monte Sião", vagoDesde: "2026-11-02" } });
     expect(r.linhas[5].acao).toEqual({ tela: "ficha", congregacaoId: 7 });
+    expect(r.linhas[3].acao).toMatchObject({ tela: "preencher", alvo: { cargoId: 3, posicao: 2, lugarId: 3 } });
   });
 });
 
@@ -227,6 +229,10 @@ describe("os cargos vagos da igreja toda (r36-geral): a Geral vê a causa", () =
     expect(r.numeros).toMatchObject({ vagos: 7, semDirigente: 1, esperandoSubir: 1, daGeral: 1 });
   });
 
+  test("quem resolve: a diretoria da congregação sem dirigente é do pastor de área (Monte Sião); com dirigente, do dirigente", () => {
+    expect(r.linhas.find((x) => x.cargo === "2º secretário" && x.lugarId === 3).quemResolve).toBe("o pastor de área");
+    expect(r.linhas.find((x) => x.cargo === "1º tesoureiro" && x.lugarId === 7).quemResolve).toBe("o dirigente");
+  });
   test("tocar: a Geral põe o dirigente e o pastor; a diretoria das congregações abre a ficha", () => {
     expect(r.linhas.find((x) => x.cargo === "Pastor de área").acao).toMatchObject({ tela: "preencher" });
     expect(r.linhas.find((x) => x.cargo === "Dirigente").acao).toMatchObject({ tela: "preencher" });

@@ -145,7 +145,7 @@ async function principal() {
   ok(naoExiste.status === 404 && fora.status === 404 && JSON.stringify(naoExiste.body) === JSON.stringify(fora.body),
     "fora do alcance (a dirigente de outra congregação) e o que não existe: a MESMA resposta (404)", `${resumo(naoExiste)} | ${resumo(fora)}`);
   const daArea = await R("area", "GET", "subir", sueli2.mandatoId);
-  ok(daArea.status === 403 && daArea.body.mensagem === "A diretoria da congregação, quem põe é o dirigente.", "a área vê, mas não confirma (403)", resumo(daArea));
+  ok(daArea.status === 403 && daArea.body.mensagem === "A diretoria da congregação, quem põe é o dirigente; sem dirigente, o pastor de área.", "a área vê, mas não confirma (403: Vila Nova tem dirigente)", resumo(daArea));
   const tes = await R("tesoureiro", "GET", "subir", sueli2.mandatoId);
   ok(tes.status === 403, "o tesoureiro (sem a Estrutura): 403", resumo(tes));
   const doPrimeiro = await R("abel", "GET", "subir", marcos.mandatoId);

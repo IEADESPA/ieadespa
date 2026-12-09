@@ -9,6 +9,7 @@ const regras = require("./estrutura");
 const { montarPainel } = require("./estruturaPainel");
 const { gerarCodigo } = require("./estruturaTermo");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { hojeBrasilia } = require("./dataBrasilia");
 
 const ESCOPO_AREA = "AREA";
 const ESCOPO_CONGREGACAO = "CONGREGACAO";
@@ -127,7 +128,8 @@ async function fichaArea(pool, visao, areaIdRota, hoje) {
     lerCargos(pool, ESCOPO_AREA),
     lerMandatos(pool, ESCOPO_AREA, [areaId], hoje),
     lerCargos(pool, ESCOPO_CONGREGACAO),
-    lerMandatos(pool, ESCOPO_CONGREGACAO, ids, hoje),
+    // o termo pendente de cada mandato (r32: a situação "termo pendente" na lista da área)
+    lerMandatos(pool, ESCOPO_CONGREGACAO, ids, hoje).then((ms) => marcarTermosPendentes(pool, ms)),
     pool.request().input("id", sql.Int, areaId).query(`
       SELECT COUNT(*) AS total, COUNT(DISTINCT e.CongregacaoMaeId) AS congregacoes FROM ExtensoesTenda e JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId
       WHERE c.AreaId = @id AND c.Ativa = 1 AND e.Ativa = 1 AND e.EmancipadaEm IS NULL`),
@@ -135,6 +137,7 @@ async function fichaArea(pool, visao, areaIdRota, hoje) {
       SELECT ${CONTAGEM_PESSOAS} FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId WHERE c.AreaId = @id AND c.Ativa = 1 AND ${ROL}`)
   ]);
   const dirigente = cargosCong.find((c) => c.nome === "Dirigente");
+  const comTermoPendente = new Set(mandatosCong.filter((m) => m.termoPendente).map((m) => m.mandatoId));
   const lista = congs.map((c) => {
     const diretoria = regras.montarDiretoria(cargosCong, mandatosCong.filter((m) => m.escopoId === c.CongregacaoId), hoje);
     const linhaDirigente = dirigente ? diretoria.linhas.find((l) => l.cargoId === dirigente.cargoId) : null;
@@ -145,7 +148,8 @@ async function fichaArea(pool, visao, areaIdRota, hoje) {
       dirigente: linhaDirigente && !linhaDirigente.vago ? linhaDirigente.nome : null,
       vagos: vagos.length,
       situacao: regras.situacaoDaCongregacao({ semDirigente, semDirigenteDesde: semDirigente ? linhaDirigente.vagoDesde : null,
-        vagos: vagos.map((l) => l.rotulo), conferidoEm: iso(c.DadosConferidosEm) }, hoje)
+        vagos: vagos.map((l) => l.rotulo), conferidoEm: iso(c.DadosConferidosEm),
+        termosPendentes: diretoria.linhas.filter((l) => !l.vago && comTermoPendente.has(l.mandatoId)).length }, hoje)
     };
   }).sort(porNumero);
   const pt = pontos.recordset[0] || {};
@@ -299,11 +303,19 @@ async function lerParaAssinar(pool, membroId, hoje) {
 // igual ao que não existe (404).
 const NIVEL_DO_LUGAR = { CONGREGACAO: "CONGREGACAO", AREA: "AREA", GLOBAL: "GERAL" };
 function recusaPorCargo(cargo) {
-  if (cargo.Nivel === "CONGREGACAO") return cargo.Nome === regras.CARGO_DIRIGENTE ? "Quem põe o dirigente é o pastor de área ou a Geral." : "A diretoria da congregação, quem põe é o dirigente.";
+  if (cargo.Nivel === "CONGREGACAO") return cargo.Nome === regras.CARGO_DIRIGENTE ? "Quem põe o dirigente é o pastor de área ou a Geral." : "A diretoria da congregação, quem põe é o dirigente; sem dirigente, o pastor de área.";
   if (cargo.Nivel === "AREA") return cargo.Nome === regras.CARGO_PASTOR_DE_AREA ? "Quem põe o pastor de área é a Geral." : "A diretoria da área, quem põe é o pastor de área.";
   return "Os cargos da Geral, quem põe é a Geral.";
 }
 const recusa = (status, mensagem) => ({ erro: { status, body: { sucesso: false, mensagem } } });
+
+// a congregação tem dirigente hoje? (o mandato de dirigente aberto, que já começou e ainda não venceu; o acesso sem cargo não conta)
+async function temDirigenteHoje(pool, congregacaoId) {
+  const r = await pool.request().input("id", sql.Int, congregacaoId).input("hoje", sql.Date, hojeBrasilia()).input("dir", sql.NVarChar(60), regras.CARGO_DIRIGENTE)
+    .query(`SELECT TOP 1 1 AS Tem FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Nivel = N'CONGREGACAO' AND ec.Nome = @dir AND ec.Ativo = 1
+      WHERE em.EscopoTipo = N'CONGREGACAO' AND em.EscopoId = @id AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje`);
+  return r.recordset.length > 0;
+}
 
 // O cargo, o lugar (no alcance) e as concessões que põem: tudo o que a busca de "Quem" e o "Dar a posse" conferem antes.
 async function prepararPosse(pool, visao, { cargoId, posicao, lugarTipo, lugarId }) {
@@ -322,7 +334,9 @@ async function prepararPosse(pool, visao, { cargoId, posicao, lugarTipo, lugarId
     if (!a || !areaNoEscopo(visao, congs)) return recusa(404, "Área não encontrada.");
     lugar = { tipo: lugarTipo, id: a.AreaId, nome: a.Nome, congregacoes: congs.map((c) => ({ id: c.CongregacaoId, nome: c.Nome })) };
   }
-  const alvo = { nivelDoCargo: cargo.Nivel, cargo: cargo.Nome, congregacoesDoLugar: lugar.congregacoes.map((c) => c.nome) };
+  // a diretoria da congregação sem dirigente hoje: o pastor de área também põe (a pergunta 14, decisão dele de 09/12/2026)
+  const semDirigente = lugarTipo === "CONGREGACAO" && cargo.Nome !== regras.CARGO_DIRIGENTE && !(await temDirigenteHoje(pool, lugar.id));
+  const alvo = { nivelDoCargo: cargo.Nivel, cargo: cargo.Nome, congregacoesDoLugar: lugar.congregacoes.map((c) => c.nome), semDirigente };
   const quePoem = regras.concessoesQuePoem(auth.concessoesDaVisao(visao), alvo);
   if (!quePoem.length) return recusa(403, recusaPorCargo(cargo));
   return { cargo: { cargoId: cargo.CargoId, nome: cargo.Nome, nivel: cargo.Nivel, posicoes: Number(cargo.Posicoes) }, lugar, quePoem };

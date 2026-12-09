@@ -92,7 +92,8 @@ function mesesEntre(de, ate) {
 }
 const dataCurta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-// A situação da congregação na lista da área (a mais urgente primeiro). `info`: { semDirigente, semDirigenteDesde, vagos: [rótulos], conferidoEm }.
+// A situação da congregação na lista da área (a mais urgente primeiro). `info`: { semDirigente, semDirigenteDesde, vagos: [rótulos], conferidoEm,
+// termosPendentes (os termos de posse da diretoria de agora ainda sem o aceite: r32, "termo pendente", depois dos vagos) }.
 const MESES_PARA_CONFERIR = 6;
 function situacaoDaCongregacao(info, hoje) {
   const vagos = (info && info.vagos) || [];
@@ -109,6 +110,8 @@ function situacaoDaCongregacao(info, hoje) {
     if (nomes.size === 1) return { texto: `${[...nomes][0].toLowerCase()}${vagos.length > 1 ? "s vagos" : " vago"}`, tom: "ouro" };
     return { texto: `${vagos.length} cargos vagos`, tom: "ouro" };
   }
+  const termos = Number(info && info.termosPendentes) || 0;
+  if (termos > 0) return { texto: termos === 1 ? "termo pendente" : `${termos} termos pendentes`, tom: "ouro" };
   return { texto: "em dia", tom: "verde" };
 }
 
@@ -156,8 +159,10 @@ function recusaDoTempo(nome, sexo, dataAdmissao, tempo) {
 // dirigente, o pastor de área (a congregação na área dele) ou a Geral; a diretoria da área, o pastor de área; o pastor de área e os cargos da Geral, a
 // Geral. A conta é CONCESSÃO POR CONCESSÃO (r35: um cargo não alarga o outro): o tesoureiro local que é pastor de área põe o dirigente pela área e o
 // vice só na congregação dele. "Para conferir" (decisão da construção): a Geral não põe a diretoria da congregação nem a da área (é do dirigente e do
-// pastor de área), como diz a regra.
-// `concessoes`: as da visão da permissão "estrutura"; `alvo`: { nivelDoCargo: "CONGREGACAO" | "AREA" | "GERAL", cargo: o nome, congregacoesDoLugar }.
+// pastor de área), como diz a regra. A CONGREGAÇÃO SEM DIRIGENTE (decisão dele, 09/12/2026, a pergunta 14 da Estrutura: o 2º secretário de Monte Sião):
+// a diretoria dela, o pastor de área também põe (generalizado do 2º secretário para a diretoria inteira: a conferir com ele).
+// `concessoes`: as da visão da permissão "estrutura"; `alvo`: { nivelDoCargo: "CONGREGACAO" | "AREA" | "GERAL", cargo: o nome, congregacoesDoLugar,
+// semDirigente (só na diretoria da congregação: o cargo de dirigente vago hoje) }.
 const CARGO_DIRIGENTE = "Dirigente";
 const CARGO_PASTOR_DE_AREA = "Pastor de área";
 const concessaoGeral = (c) => !!c && c.nivel === "GLOBAL" && c.escopoCongregacoes === "TODAS";
@@ -174,7 +179,7 @@ function concessoesQuePoem(concessoes, alvo) {
   const daGeral = lista.filter(concessaoGeral);
   const daArea = lista.filter((c) => NIVEIS_DE_AREA.has(c.nivel) && alcanca(c, nomes));
   const doLocal = lista.filter((c) => c.nivel === "CONGREGACAO" && alcanca(c, nomes));
-  if (alvo.nivelDoCargo === "CONGREGACAO") return alvo.cargo === CARGO_DIRIGENTE ? [...daGeral, ...daArea] : doLocal;
+  if (alvo.nivelDoCargo === "CONGREGACAO") return alvo.cargo === CARGO_DIRIGENTE ? [...daGeral, ...daArea] : alvo.semDirigente === true ? [...doLocal, ...daArea] : doLocal;
   if (alvo.nivelDoCargo === "AREA") return alvo.cargo === CARGO_PASTOR_DE_AREA ? daGeral : daArea;
   if (alvo.nivelDoCargo === "GERAL") return daGeral;
   return [];
@@ -248,10 +253,12 @@ function validarSemCargo(corpo, hoje) {
 }
 
 // O "Preencher ›" da ficha: cada linha VAGA diz se quem vê pode pôr alguém naquele cargo (a mesma conta do "Dar a posse"); as ocupadas ficam como vieram.
+// Na congregação, o dirigente vago (a linha dele) abre a diretoria para o pastor de área (a pergunta 14).
 function marcarQuemPreenche(diretoria, cargos, concessoes, nivelDoCargo, congregacoesDoLugar) {
   const nomes = new Map((cargos || []).map((c) => [c.cargoId, c.nome]));
+  const semDirigente = nivelDoCargo === "CONGREGACAO" && diretoria.linhas.some((l) => l.vago && nomes.get(l.cargoId) === CARGO_DIRIGENTE);
   return { ...diretoria, linhas: diretoria.linhas.map((l) => (l.vago
-    ? { ...l, podePreencher: podePor(concessoes, { nivelDoCargo, cargo: nomes.get(l.cargoId), congregacoesDoLugar }) }
+    ? { ...l, podePreencher: podePor(concessoes, { nivelDoCargo, cargo: nomes.get(l.cargoId), congregacoesDoLugar, semDirigente }) }
     : l)) };
 }
 

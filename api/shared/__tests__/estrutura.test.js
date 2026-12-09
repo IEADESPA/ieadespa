@@ -118,6 +118,13 @@ describe("a situação de cada congregação (a lista da área)", () => {
     expect(e.situacaoDaCongregacao({ vagos: ["1º tesoureiro", "2º tesoureiro"], conferidoEm: "2026-10-01" }, hoje)).toEqual({ texto: "tesoureiros vagos", tom: "ouro" });
     expect(e.situacaoDaCongregacao({ vagos: ["Vice-dirigente", "1º tesoureiro"], conferidoEm: "2026-10-01" }, hoje)).toEqual({ texto: "2 cargos vagos", tom: "ouro" });
   });
+  test("o termo de posse pendente (r32, Cidade Jardim): depois dos vagos, antes do em dia", () => {
+    expect(e.situacaoDaCongregacao({ vagos: [], conferidoEm: "2026-10-01", termosPendentes: 1 }, hoje)).toEqual({ texto: "termo pendente", tom: "ouro" });
+    expect(e.situacaoDaCongregacao({ vagos: [], conferidoEm: "2026-10-01", termosPendentes: 3 }, hoje)).toEqual({ texto: "3 termos pendentes", tom: "ouro" });
+    expect(e.situacaoDaCongregacao({ vagos: ["2º secretário"], conferidoEm: "2026-10-01", termosPendentes: 2 }, hoje)).toEqual({ texto: "secretário vago", tom: "ouro" });
+    expect(e.situacaoDaCongregacao({ vagos: [], conferidoEm: "2026-04-01", termosPendentes: 2 }, hoje)).toEqual({ texto: "sem conferir há 8 meses", tom: "ouro" });
+    expect(e.situacaoDaCongregacao({ vagos: [], conferidoEm: "2026-10-01", termosPendentes: 0 }, hoje)).toEqual({ texto: "em dia", tom: "verde" });
+  });
   test("tudo certo: em dia", () => {
     expect(e.situacaoDaCongregacao({ vagos: [], conferidoEm: "2026-10-01" }, hoje)).toEqual({ texto: "em dia", tom: "verde" });
   });

@@ -21,6 +21,18 @@ describe("quem põe cada cargo", () => {
       expect(e.podePor([GERAL], cong(c))).toBe(false);
     }
   });
+  test("sem dirigente (decisão dele, 09/12/2026, a pergunta 14): a diretoria da congregação, também o pastor de área dela; a Geral continua de fora", () => {
+    const sem = (c, nome) => ({ ...cong(c, nome), semDirigente: true });
+    for (const c of ["Vice-dirigente", "Secretário", "Tesoureiro"]) {
+      expect(e.podePor([AREA2], sem(c))).toBe(true);
+      expect(e.podePor([AREA2], sem(c, "Betel"))).toBe(false);
+      expect(e.podePor([LOCAL_VN], sem(c))).toBe(true);
+      expect(e.podePor([GERAL], sem(c))).toBe(false);
+      expect(e.podePor([AREA2], { ...cong(c), semDirigente: false })).toBe(false);
+    }
+    // a concessão que põe, para a busca de "Quem": a da área
+    expect(e.concessoesQuePoem([LOCAL_VN, AREA2], sem("Secretário"))).toEqual([LOCAL_VN, AREA2]);
+  });
   test("o dirigente: o pastor de área (a congregação na área dele) ou a Geral; o nível local não põe o dirigente", () => {
     expect(e.podePor([AREA2], cong("Dirigente"))).toBe(true);
     expect(e.podePor([AREA2], cong("Dirigente", "Betel"))).toBe(false);
@@ -115,10 +127,15 @@ describe("o \"Preencher ›\" da ficha: só nas linhas vagas, só para quem põe
   test("o local: o tesoureiro sim, o dirigente não; a linha ocupada não tem o botão", () => {
     expect(marcar([LOCAL_VN])).toEqual([false, true, undefined]);
   });
-  test("o pastor de área: o dirigente sim, a diretoria não; a Geral: o dirigente", () => {
-    expect(marcar([AREA2])).toEqual([true, false, undefined]);
+  test("o pastor de área, com o dirigente vago: o dirigente e também a diretoria (a pergunta 14); a Geral: só o dirigente", () => {
+    expect(marcar([AREA2])).toEqual([true, true, undefined]);
     expect(marcar([GERAL])).toEqual([true, false, undefined]);
     expect(marcar([])).toEqual([false, false, undefined]);
+  });
+  test("o pastor de área, com o dirigente no cargo: a diretoria não", () => {
+    const comDirigente = { vagos: 1, linhas: [{ cargoId: 1, posicao: 1, rotulo: "Dirigente", vago: false, nome: "Abel" }, diretoria.linhas[1], diretoria.linhas[2]] };
+    const r = e.marcarQuemPreenche(comDirigente, cargos, [AREA2], "CONGREGACAO", ["Vila Nova"]).linhas.map((l) => l.podePreencher);
+    expect(r).toEqual([undefined, false, undefined]);
   });
   test("não muda a diretoria de entrada (os vagos e as outras linhas continuam)", () => {
     const r = e.marcarQuemPreenche(diretoria, cargos, [LOCAL_VN], "CONGREGACAO", ["Vila Nova"]);

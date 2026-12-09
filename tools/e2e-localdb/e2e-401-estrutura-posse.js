@@ -27,7 +27,7 @@ const TOKENS = {
   semEstrutura: () => L.GERAL(995093, ["pessoas"])
 };
 const M = { abel: 995001, marcos: 995002, rui: 995003, ze: 995004, saiu: 995005, lia: 995006, beto: 995007, tito: 995008, lucas: 995009, sara: 995010,
-  nair: 995011, vera: 995012, davi: 995013 };
+  nair: 995011, vera: 995012, davi: 995013, noemi: 995014 };
 
 // o processo filho: espera o instante T0 e faz UM "Dar a posse"
 async function filho() {
@@ -95,6 +95,7 @@ async function principal() {
   await pessoa(M.ze, "Zé Congregado E2E401", vn, "CONGREGADO");
   await pessoa(M.saiu, "Saulo Saiu E2E401", vn, "EM_COMUNHAO", "DESLIGADO");
   await pessoa(M.lia, "Lia Moura E2E401", ms);
+  await pessoa(M.noemi, "Noemi Sá E2E401", ms);
   await pessoa(M.beto, "Beto Araújo E2E401", be, "EM_COMUNHAO", "ATIVO", "PRESBITERO");
   await pessoa(M.tito, "Tito Ramos E2E401", vn);
   await pessoa(M.lucas, "Lucas Pinto E2E401", vn);
@@ -127,7 +128,8 @@ async function principal() {
   ok(linha(f, "Vice-dirigente").podePreencher === true && linha(f, "1º tesoureiro").podePreencher === true && linha(f, "Dirigente").podePreencher === undefined,
     "a local: o Preencher na diretoria vaga; o dirigente ocupado não tem", f.body.diretoria.linhas);
   f = await ficha("pastor", "congregacoes", ms);
-  ok(linha(f, "Dirigente").podePreencher === true && linha(f, "Vice-dirigente").podePreencher === false, "o pastor, em Monte Sião: o dirigente sim, o vice não", f.body.diretoria.linhas);
+  ok(linha(f, "Dirigente").podePreencher === true && linha(f, "Vice-dirigente").podePreencher === true,
+    "o pastor, em Monte Sião sem dirigente: o dirigente e também a diretoria (a pergunta 14)", f.body.diretoria.linhas);
   f = await ficha("pastor", "areas", areaA);
   ok(linha(f, "Secretário da área").podePreencher === true && linha(f, "Pastor de área").podePreencher === false, "o pastor, na área: a diretoria da área sim, o pastor de área não", f.body.diretoria.linhas);
   f = await ficha("geral", "areas", areaA);
@@ -151,7 +153,7 @@ async function principal() {
   ok(r.status === 200 && nomes(r).includes("Lia Moura E2E401") && nomes(r).includes("Rui Sales E2E401") && !nomes(r).some((n) => /Beto/.test(n)),
     "o dirigente, pelo pastor: da área dele inteira (não de outra área)", nomes(r));
   r = await GET("geral", "candidatos", { cargoId: K.pres, lugarTipo: "GLOBAL", busca: "E2E401" });
-  ok(r.status === 200 && nomes(r).some((n) => /Beto/.test(n)) && nomes(r).length === 11, "o cargo da Geral, pela Geral: de todas as congregações", nomes(r));
+  ok(r.status === 200 && nomes(r).some((n) => /Beto/.test(n)) && nomes(r).length === 12, "o cargo da Geral, pela Geral: de todas as congregações (12: a Noemi, de Monte Sião, entrou com a pergunta 14)", nomes(r));
   ok((await GET("local", "candidatos", { cargoId: K.dir, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "E2E401" })).status === 403, "a local não busca para o dirigente: 403");
   const foraB = await GET("local", "candidatos", { ...alvoTes, lugarId: be, busca: "E2E401" });
   const naoExisteB = await GET("local", "candidatos", { ...alvoTes, lugarId: 999999, busca: "E2E401" });
@@ -206,9 +208,25 @@ async function principal() {
   r = await POR("geral", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui));
   ok(r.status === 403 && /dirigente/.test(r.body.mensagem), "a Geral não põe a diretoria da congregação: 403", r.body);
 
+  console.log("== a congregação sem dirigente: o pastor de área põe a diretoria (a pergunta 14, decisão dele de 09/12/2026) ==");
+  r = await GET("pastor", "candidatos", { cargoId: K.sec, lugarTipo: "CONGREGACAO", lugarId: ms, busca: "E2E401" });
+  ok(r.status === 200 && nomes(r).includes("Noemi Sá E2E401") && nomes(r).includes("Lia Moura E2E401") && !nomes(r).some((n) => /Marcos|Rui|Beto/.test(n)),
+    "a busca do pastor para o secretário de Monte Sião: só gente de Monte Sião", nomes(r));
+  r = await POR("pastor", pedido(K.sec, 2, "CONGREGACAO", ms, M.noemi));
+  ok(r.status === 201 && r.body.rotulo === "2º secretário" && r.body.lugar === MS, "sem dirigente, o pastor põe o 2º secretário de Monte Sião", r.body);
+  r = await POR("pastor", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui));
+  ok(r.status === 403 && r.body.mensagem === "A diretoria da congregação, quem põe é o dirigente; sem dirigente, o pastor de área.",
+    "com dirigente (Vila Nova), o pastor não põe a diretoria: 403, dizendo quem põe", r.body);
+  r = await POR("geral", pedido(K.sec, 1, "CONGREGACAO", ms, M.lia));
+  ok(r.status === 403, "a Geral continua sem pôr a diretoria da congregação, mesmo sem dirigente: 403", r.body);
+  f = await ficha("pastor", "congregacoes", vn);
+  ok(linha(f, "Vice-dirigente").podePreencher === false, "o pastor, em Vila Nova (com dirigente): o vice não", f.body.diretoria.linhas);
+
   r = await POR("pastor", pedido(K.dir, 1, "CONGREGACAO", ms, M.lia));
   ok(r.status === 201 && r.body.rotulo === "Dirigente" && r.body.lugar === MS, "o pastor põe o dirigente de Monte Sião", r.body);
   ok((await POR("pastor", pedido(K.dir, 1, "CONGREGACAO", be, M.beto))).status === 404, "o pastor não põe o dirigente de outra área (404)");
+  r = await POR("pastor", pedido(K.sec, 1, "CONGREGACAO", ms, M.noemi));
+  ok(r.status === 403, "com o dirigente posto, o pastor já não põe a diretoria de Monte Sião: 403", r.body);
   r = await POR("pastor", pedido(K.pastor, 1, "AREA", areaA, M.davi));
   ok(r.status === 403 && /Geral/.test(r.body.mensagem), "o pastor não põe o pastor de área: 403", r.body);
   r = await POR("pastor", pedido(K.secArea, 1, "AREA", areaA, M.marcos));

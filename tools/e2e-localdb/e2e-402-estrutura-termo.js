@@ -353,6 +353,30 @@ async function principal() {
   ok((await escalar("SELECT COUNT(*) FROM EstruturaTermoModelos")) === 7, "e os modelos continuam 7");
   ok((await escalar("SELECT Texto FROM EstruturaTermoModelos WHERE Chave = N'TESOUREIRO'")) === NOVO, "a migração não regrava o modelo que a Geral editou");
 
+  console.log("== a ficha da área: \"termo pendente\" na situação (r32, a lista das congregações) ==");
+  // Jardim E2E402 na Área B: conferida hoje, a diretoria cobrada cheia menos o 2º tesoureiro; a local põe o 2º e o termo dele fica pendente
+  const JD = "Jardim E2E402";
+  await q(`INSERT INTO Congregacoes (Nome, Ativa, AreaId, DadosConferidosEm) VALUES (@n, 1, @b, @h)`, { n: JD, b: areaB, h: hoje });
+  const jd = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = @n", { n: JD });
+  const daJd = [[996020, K.dir, 1], [996021, K.vice, 1], [996022, K.sec, 1], [996023, K.sec, 2], [996024, K.tes, 1]];
+  for (const [id, cargoId, pos] of daJd) {
+    await pessoa(id, `Pessoa ${id} E2E402`, jd);
+    await q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim) VALUES (@c, @p, N'CONGREGACAO', @l, @m, @i, @f)`,
+      { c: cargoId, p: pos, l: jd, m: id, i: `${ano}-01-02`, f: `${ano}-12-31` });
+  }
+  await pessoa(996025, "Pessoa 996025 E2E402", jd);
+  const situacaoJd = async () => {
+    const fa = await chamarRota("Estrutura/index.js", { binding: { acao: "areas", id: String(areaB) }, token: TOKENS.geral() });
+    return fa.status === 200 ? (fa.body.congregacoes.find((x) => x.nome === JD) || {}).situacao : { status: fa.status };
+  };
+  let sj = await situacaoJd();
+  ok(sj && sj.texto === "tesoureiro vago", "antes: o 2º tesoureiro vago", sj);
+  r = await chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "mandatos" }, token: L.LIDER(996020, ["estrutura"], [JD]),
+    corpo: pedido(K.tes, 2, "CONGREGACAO", jd, 996025) });
+  ok(r.status === 201 && r.body.termoId, "a local de Jardim põe o 2º tesoureiro (o termo nasce pendente)", r.body);
+  sj = await situacaoJd();
+  ok(sj && sj.texto === "termo pendente" && sj.tom === "ouro", "depois: \"termo pendente\", em ouro", sj);
+
   console.log("== lixo ==");
   let quinhentos = 0;
   for (const v of L.LIXO) {

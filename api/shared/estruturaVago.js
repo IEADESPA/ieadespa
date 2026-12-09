@@ -156,11 +156,12 @@ const AREA_FALTA = { subir: "o 2º subir a 1º", novo2: "escolher o novo 2º", p
 const GERAL_FALTA = { subir: "o 2º subir a 1º", novo2: "escolher o novo 2º", primeiro: "pôr o 1º", dirigente: "pôr o dirigente", pastor: "a Geral põe outro",
   geral: "a Geral põe outro", outro: "pôr outro" };
 // quem resolve, pela regra (shared/estrutura.concessoesQuePoem): a diretoria da congregação, o dirigente; o dirigente, o pastor de área (ou a Geral); a
-// diretoria da área, o pastor de área; o pastor de área e os cargos da Geral, a Geral
-function quemResolve(caso, lugarTipo) {
+// diretoria da área, o pastor de área; o pastor de área e os cargos da Geral, a Geral. A congregação sem dirigente: a diretoria, o pastor de área (a pergunta
+// 14, decisão dele de 09/12/2026)
+function quemResolve(caso, lugarTipo, semDirigente) {
   if (lugarTipo === "GLOBAL" || caso.tipo === "pastor") return "a Geral";
   if (lugarTipo === "AREA") return "o pastor de área";
-  return caso.tipo === "dirigente" ? "o pastor de área" : "o dirigente";
+  return caso.tipo === "dirigente" || semDirigente ? "o pastor de área" : "o dirigente";
 }
 const ehDaGeral = (caso, lugarTipo, temArea) => lugarTipo === "GLOBAL" || caso.tipo === "pastor" || (caso.tipo === "dirigente" && !temArea);
 
@@ -178,6 +179,7 @@ function listaDeVagos({ lugares, comCausa, hoje, alvoDe }) {
   const linhas = [];
   for (const lug of lugares) {
     const porId = new Map((lug.cargos || []).map((c) => [c.cargoId, c]));
+    const semDirigente = lug.tipo === "CONGREGACAO" && lug.diretoria.linhas.some((l) => l.vago && (porId.get(l.cargoId) || {}).nome === regras.CARGO_DIRIGENTE);
     for (const l of lug.diretoria.linhas) {
       if (!l.vago || !l.cobrado) continue;
       const cargo = porId.get(l.cargoId) || { nome: l.rotulo, posicoes: 1 };
@@ -187,7 +189,7 @@ function listaDeVagos({ lugares, comCausa, hoje, alvoDe }) {
       const linha = {
         chave: `${lug.tipo}:${lug.id ?? 0}:${l.cargoId}:${l.posicao}`, tipo: caso.tipo, lugarTipo: lug.tipo, lugarId: lug.id ?? null,
         congregacao: lug.tipo === "CONGREGACAO" ? `${lug.numero ?? "—"} · ${lug.nome}` : lug.nome,
-        cargo: l.rotulo, desde: desdeDoLugar, oQueFalta: AREA_FALTA[caso.tipo], quemResolve: l.podePreencher ? "você" : quemResolve(caso, lug.tipo), voce: !!l.podePreencher,
+        cargo: l.rotulo, desde: desdeDoLugar, oQueFalta: AREA_FALTA[caso.tipo], quemResolve: l.podePreencher ? "você" : quemResolve(caso, lug.tipo, semDirigente), voce: !!l.podePreencher,
         daGeral: ehDaGeral(caso, lug.tipo, lug.temArea), ordem: [lug.numero ?? 99999, cargo.ordem ?? 0, l.posicao],
         acao: acaoDaLinha(l, caso, lug, alvo)
       };

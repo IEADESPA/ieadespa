@@ -54,8 +54,9 @@
   const n = (v: number) => v.toLocaleString("pt-BR");
   const hoje = new Date().toLocaleDateString("pt-BR");
   const qtd = (v: number, um: string, varios: string) => `${n(v)} ${v === 1 ? um : varios}`;
-  // no celular a situação vem curta (como no desenho): sem a data do "sem dirigente" e o "conferir" no lugar dos meses
-  const curta = (t: string) => t.replace(/^sem dirigente desde .*$/, "sem dirigente").replace(/^(sem conferir|conferido) há \d+ meses$/, "conferir");
+  // no celular a situação vem curta (como no desenho): sem a data do "sem dirigente", o "conferir" no lugar dos meses e o "termo" sem o "pendente"
+  const curta = (t: string) => t.replace(/^sem dirigente desde .*$/, "sem dirigente").replace(/^(sem conferir|conferido) há \d+ meses$/, "conferir")
+    .replace(/^(\d+ termos|termo) pendentes?$/, "$1");
   const tomDosVagos = (tom: Tom): Tom => (tom === "verm" ? "verm" : "ouro");
   // as etiquetas do desenho (vermelho, ouro claro, verde) nas cores do Chip comum
   const TOM: Record<Tom, TomChip> = { verm: "atrasado", ouro: "pendente", verde: "ok" };

@@ -155,7 +155,7 @@ Onde a nota não deu a hora, a conta vem dos horários dos commits e está marca
 
 | Issue | Estimativa | Tempo real | De onde |
 | --- | --- | --- | --- |
-| #81 parte 3: conferir a tela de lançar | 4 h | ~1,5 h: ~1,0 h em 27/11 **(estimado)** + 0,5 h em 09/12 (registrado, 16h50 a 17h20: os pares de novo, das 6 telas) | os pares de 27/11 (c500a21a, 09h33); a construção da parte 3, antes da issue existir, levou ~5 h em 26/11 **(estimado: 10h18 a 17h27, menos a correção da parte 2)** |
+| #81 parte 3: conferir a tela de lançar | 4 h | ~1,3 h: ~1,0 h em 27/11 **(estimado)** + 0,3 h em 09/12 (registrado, 16h45 a 17h02: os pares de novo, das 6 telas) | os pares de 27/11 (c500a21a, 09h33); a construção da parte 3, antes da issue existir, levou ~5 h em 26/11 **(estimado: 10h18 a 17h27, menos a correção da parte 2)** |
 | #82 parte 4: o dízimo digital | 12 h | ~3,0 h | o servidor em 27/11 (~0,8 h, **estimado** pelos commits, 09h33 a 10h22), a tela em 01/12 (~1,0 h, **estimado** pelos commits, até 16h38) e a retomada de 02/12 (1,2 h, registrado) |
 | #83 parte 5: o repasse e o recibo | 12 h | ~2,5 h + a parte dele no corretor | registrado (02/12, 15h20 a 17h00) |
 | #84 parte 6: o caixa único e o recibo | 10 h | ~1,1 h + a parte dele no corretor | registrado (0,8 h em 02/12 e 0,3 h em 03/12) |

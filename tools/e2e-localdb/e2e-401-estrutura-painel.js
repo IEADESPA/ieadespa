@@ -93,8 +93,13 @@ async function principal() {
   ok(JSON.stringify(titulos(r)) === JSON.stringify(["1º tesoureiro vago", ...(dezembro ? ["A virada do ano"] : []), "Cultos e pontos de culto"]),
     "Precisa de você: o vago, a virada (em dezembro) e os cultos", titulos(r));
   const vago = achar(r, "1º tesoureiro vago");
-  ok(vago.meu === true && / · o Carlos saiu$/.test(vago.sub) && vago.acao.rotulo === "Preencher" && vago.acao.alvo.cargoId === K.tes && vago.acao.alvo.posicao === 1
-    && vago.acao.alvo.lugarTipo === "CONGREGACAO" && vago.acao.alvo.lugarId === vn && vago.acao.alvo.vagoDesde === antes(8), "o vago: \"o Carlos saiu\", o Preencher com o alvo certo", vago);
+  // desde a F6e (r36-vago, 09/12/2026): o cargo que acabou por causa (aqui, a saída do rol) diz "o cargo do Carlos … acabou", sem a causa, e o "Resolver"
+  // abre o "o que fazer" com a mesma chave (com o 2º no cargo: a Sueli passa a 1º)
+  const card = (r.body.resolver || []).find((x) => x.chave === vago.chave);
+  ok(vago.meu === true && vago.sub === `desde ${antes(8).slice(8, 10)}/${antes(8).slice(5, 7)} · o cargo do Carlos Souza ${SUF} acabou`
+    && vago.acao.rotulo === "Resolver" && vago.acao.tela === "resolver" && vago.acao.chave === vago.chave && !!card
+    && card.passos[0].titulo === `O 2º tesoureiro, Sueli Rocha ${SUF}, passa a 1º` && card.passos[0].acao.tela === "subir" && !/sa[ií]da do rol/i.test(JSON.stringify(r.body)),
+  "o vago: \"o cargo do Carlos acabou\" (sem a causa), o Resolver e o \"o que fazer\" (a Sueli passa a 1º)", { vago, card });
   ok(achar(r, "Cultos e pontos de culto").acao.tela === "cultos" && /passou dos 6 meses$/.test(achar(r, "Cultos e pontos de culto").sub), "os cultos: \"passou dos 6 meses\" e o Conferir");
   if (dezembro) ok(/^falta/.test(achar(r, "A virada do ano").etiqueta.texto) || achar(r, "A virada do ano").etiqueta.texto === "vence hoje", "a virada: os dias que faltam");
   ok(r.body.virada && r.body.virada.vencem.length === 5 && r.body.virada.vencem[0].nome === `Pr. Abel Nogueira ${SUF}`

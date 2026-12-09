@@ -661,6 +661,20 @@
     transition: color var(--duration-fast) var(--ease-out);
   }
 
+  /* #101 (09/12/2026): de 1.280 px para cima, cada item do menu fica numa linha só (antes "Nossa História" quebrava).
+     Com o "Quero me cadastrar" no cabeçalho (o botão só aparece nessas larguras), as letras do menu ficam um pouco
+     mais juntas, para o logotipo, o menu, o botão e os ícones caberem nos 1.200 px do cabeçalho. Abaixo de 1.280 px
+     nada muda. */
+  @media (min-width: 1280px) {
+    .nav-link {
+      white-space: nowrap;
+    }
+
+    .nav-compacta .nav-link {
+      letter-spacing: 0.02em;
+    }
+  }
+
   .nav-link:hover,
   .nav-link:focus-visible,
   .nav-link[aria-current="page"] {

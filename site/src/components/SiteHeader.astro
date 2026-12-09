@@ -12,14 +12,21 @@ const currentPath = Astro.url.pathname;
 const searchFallback = (await buildSearchIndex()).slice(0, 12);
 const isCurrentPath = (href: string) =>
   currentPath === href || (href !== "/" && currentPath.startsWith(href));
+/* #101 (09/12/2026): com o "Quero me cadastrar" ligado, o menu, o botão e os ícones passam da largura do cabeçalho
+   (1.200 px, fixa de 1.280 a 1.920): o logotipo encolhia até sumir e "Nossa História" quebrava. Com o botão, o menu
+   fica mais justo nas telas largas (onde o botão aparece) e, de 1.280 px para cima, o logotipo nunca encolhe. */
+const comCadastro = siteConfig.cadastroPeloSite;
 ---
 
 <header class="site-header outer">
-  <div class="inner flex items-center justify-between gap-6 py-2.5">
-    <a href="/" class="wordmark"><img src="/logo-icon.png" alt={siteConfig.name} width="40" height="40" /></a>
+  <div class:list={["inner flex items-center justify-between gap-6 py-2.5", { "xl:gap-4": comCadastro }]}>
+    <a href="/" class="wordmark xl:shrink-0"><img src="/logo-icon.png" alt={siteConfig.name} width="40" height="40" /></a>
 
-    <div class="flex items-center gap-5">
-      <nav class="hidden items-center gap-6 md:flex" aria-label="Navegação principal">
+    <div class:list={["flex items-center gap-5", { "xl:gap-4": comCadastro }]}>
+      <nav
+        class:list={["hidden items-center gap-6 md:flex", { "nav-compacta xl:gap-3": comCadastro }]}
+        aria-label="Navegação principal"
+      >
         {
           navigation.map((item) => (
             <a
@@ -36,7 +43,7 @@ const isCurrentPath = (href: string) =>
         siteConfig.cadastroPeloSite && (
           <a
             href="/quero-me-cadastrar/"
-            class="hidden h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#ffb800] px-4 text-sm font-extrabold text-[#0a2342] xl:inline-flex"
+            class="hidden h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#ffb800] px-3 text-sm font-extrabold text-[#0a2342] xl:inline-flex"
             aria-current={isCurrentPath("/quero-me-cadastrar/") ? "page" : undefined}>Quero me cadastrar</a
           >
         )

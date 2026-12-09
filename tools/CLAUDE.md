@@ -20,6 +20,8 @@ Nada aqui vai para o ar: são equipamentos para provar o sistema antes de public
 - `raio-x/`: medições de velocidade (front, rotas, tesouraria) e varredura de padrões.
 - `modularizar/`: os scripts que tiraram o `script.js` gigante em módulos (vD.2).
 - `vd4/`: a prova da chave de acesso (passkey) com autenticador virtual.
+- `site-cabecalho/`: o cabeçalho do site de 1.280 a 1.920 px e no celular (logotipo, menu numa linha, o "Quero me
+  cadastrar"), com as fotos de conferência (#101).
 
 ## Regras
 

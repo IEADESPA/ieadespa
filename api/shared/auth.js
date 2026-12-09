@@ -276,7 +276,7 @@ function restringirVisao(usuario, filtro) {
   return herdarLeitura(montarVisao(base, concessoesVigentes(usuario), escolhidas), usuario);
 }
 
-// O Financeiro só para VER (issue #142, decisão do Presidente de 09/12/2026): o Presidente e o Secretário Geral veem o Financeiro, mas quem lança, fecha e paga
+// O Financeiro só para VER (issue #142, decisão do Presidente de 09/12/2026): o Secretário Geral (e quem tiver "financeiro_ver") vê o Financeiro; quem lança, fecha e paga
 // é a Tesouraria Geral. A permissão "financeiro_ver" vale como "financeiro" só num pedido de LEITURA (GET ou HEAD): o exigirLogin marca a visão do pedido (uma
 // propriedade não enumerável, fora do JSON da sessão) e cada visão tirada dela herda a marca. Num pedido que grava, "financeiro_ver" não vale nada: 403, como
 // quem não tem a permissão. Um lugar só, para as rotas antigas e as novas do Financeiro (todas pedem "financeiro" por exigirPermissao, exigirAlgumaPermissao,

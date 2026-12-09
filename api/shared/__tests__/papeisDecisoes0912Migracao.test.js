@@ -4,8 +4,9 @@
 //  (1) tudo num lote só, UMA vez (quando a funcionalidade "financeiro_ver" ainda não existe), numa transação: nos deploys seguintes nada se repete, e o que a
 //      Geral mudar depois na tela fica (README 2.4);
 //  (2) a disciplina sai de todo papel abaixo da Geral (Nivel diferente de GLOBAL), e cada linha tirada fica guardada para poder devolver (o Regimento, 2027);
-//  (3) o Presidente e o Secretário Geral trocam "financeiro" por "financeiro_ver" (só ver), também guardado;
-//  (4) o papel "Secretaria da Congregação" (CONGREGACAO, só "pessoas") nasce se não existir;
+//  (3) o Secretário Geral troca "financeiro" e "tesouraria_departamental" por "financeiro_ver" (só ver), também guardado; o Presidente continua
+//      agindo no Financeiro ("em tese ele pode mexer, a depender da situação": a decisão dele, refeita em 09/12/2026);
+//  (4) nenhum papel novo: quem cadastra na congregação tem o acesso pelo CARGO (a Estrutura, os perfis por cargo).
 //  (5) nada se apaga: nem papel, nem liderança, nem a funcionalidade "disciplina".
 const fs = require("fs");
 const path = require("path");
@@ -42,7 +43,7 @@ describe("migração 303: os papéis de acesso de 09/12/2026 (#142)", () => {
     expect(tran).toBeGreaterThan(guarda);
     expect(funcionalidade).toBeGreaterThan(tran);
     expect(commit).toBeGreaterThan(funcionalidade);
-    for (const passo of ["N'disciplina'", "N'financeiro'", "N'Secretaria da Congregação'", "FROM dbo.Papeis p"]) expect(l.indexOf(passo)).toBeGreaterThan(tran);
+    for (const passo of ["N'disciplina'", "N'financeiro'", "FROM dbo.Papeis p"]) expect(l.indexOf(passo)).toBeGreaterThan(tran);
     expect(lotes.filter((x) => /UPDATE \w+ SET Permissoes/.test(x))).toEqual([l]);
     expect(codigo).toContain("SET XACT_ABORT ON");
   });
@@ -56,19 +57,21 @@ describe("migração 303: os papéis de acesso de 09/12/2026 (#142)", () => {
     expect(tirar).toBeGreaterThan(guardar);
   });
 
-  test("o Presidente e o Secretário Geral: \"financeiro\" e \"tesouraria_departamental\" saem (guardados) e entra \"financeiro_ver\"", () => {
+  test("o Secretário Geral: \"financeiro\" e \"tesouraria_departamental\" saem (guardados) e entra \"financeiro_ver\"; o Presidente fica como está", () => {
     const l = lotes.find((x) => x.includes("BEGIN TRAN"));
     const guardar = l.indexOf("SELECT PapelId, Nome, N'financeiro', Permissoes,");
     const tirar = l.indexOf("', ',financeiro,', ','), ',financeiro,', ',')");
     expect(guardar).toBeGreaterThanOrEqual(0);
-    expect(l).toMatch(/SELECT PapelId, Nome, N'financeiro', .* FROM dbo\.Papeis WHERE Nome IN \(N'Presidente', N'Secretário Geral'\)/);
+    expect(l).toMatch(/SELECT PapelId, Nome, N'financeiro', .* FROM dbo\.Papeis WHERE Nome = N'Secretário Geral' AND/);
+    expect(l).not.toContain("N'Presidente'");
     expect(tirar).toBeGreaterThan(guardar);
     expect(l.indexOf("'financeiro_ver,'")).toBeGreaterThan(tirar);
     // a tesouraria dos departamentos também lança e paga (Financeiro › Saídas): sai junto, guardada antes
     const guardarDep = l.indexOf("SELECT PapelId, Nome, N'tesouraria_departamental', Permissoes,");
     const tirarDep = l.indexOf("',tesouraria_departamental,', ','), ',tesouraria_departamental,', ',')");
     expect(guardarDep).toBeGreaterThanOrEqual(0);
-    expect(l).toMatch(/SELECT PapelId, Nome, N'tesouraria_departamental', .* FROM dbo\.Papeis WHERE Nome IN \(N'Presidente', N'Secretário Geral'\) AND .* LIKE '%,tesouraria\[_\]departamental,%'/);
+    expect(l).toMatch(/SELECT PapelId, Nome, N'tesouraria_departamental', .* FROM dbo\.Papeis WHERE Nome = N'Secretário Geral' AND .* LIKE '%,tesouraria\[_\]departamental,%'/);
+    expect(l).toMatch(/UPDATE p SET Permissoes = .* WHERE p\.Nome = N'Secretário Geral' AND/);
     expect(tirarDep).toBeGreaterThan(guardarDep);
   });
 
@@ -80,8 +83,9 @@ describe("migração 303: os papéis de acesso de 09/12/2026 (#142)", () => {
     expect(t096.indexOf("UPDATE dbo.Papeis")).toBeGreaterThan(guarda);
   });
 
-  test("a Secretaria da Congregação nasce no nível da congregação, só com \"pessoas\", se ainda não existe", () => {
-    expect(codigo).toContain("IF NOT EXISTS (SELECT 1 FROM dbo.Papeis WHERE Nome = N'Secretaria da Congregação') INSERT INTO dbo.Papeis (Nome, Nivel, Permissoes) VALUES (N'Secretaria da Congregação', 'CONGREGACAO', 'pessoas')");
+  test("nenhum papel novo (o acesso de quem cadastra na congregação vem do cargo)", () => {
+    expect(codigo).not.toMatch(/INSERT INTO dbo\.Papeis\b/);
+    expect(codigo).not.toContain("Secretaria da Congregação");
   });
 
   test("nada se apaga: nenhum DELETE, DROP ou TRUNCATE", () => {

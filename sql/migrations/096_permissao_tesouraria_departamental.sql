@@ -9,8 +9,8 @@
 -- Idempotente: seguro para reexecutar sem apagar dados.
 -- ============================================================
 
--- #142 (09/12/2026): só até a migração 303. Depois dela o Presidente e o Secretário Geral só VEEM o Financeiro ("financeiro_ver") e esta concessão, que
--- roda a cada deploy, devolveria a eles a "tesouraria_departamental" (lançar e pagar as Saídas dos departamentos). A funcionalidade "financeiro_ver" é a
+-- #142 (09/12/2026): só até a migração 303. Depois dela o Secretário Geral só VÊ o Financeiro ("financeiro_ver") e esta concessão, que roda a cada
+-- deploy, devolveria a ele a "tesouraria_departamental" (lançar e pagar as Saídas dos departamentos). O Presidente já a tem e fica com ela. A funcionalidade "financeiro_ver" é a
 -- marca de que a 303 rodou.
 IF NOT EXISTS (SELECT 1 FROM dbo.Funcionalidades WHERE Chave = N'financeiro_ver')
     UPDATE dbo.Papeis

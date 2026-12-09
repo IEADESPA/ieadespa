@@ -16,7 +16,7 @@
     pessoas: () => import("./telas/Pessoas.svelte"), ficha: () => import("./telas/Ficha.svelte"), cadastrar: () => import("./telas/Cadastrar.svelte"),
     fila: () => import("./telas/Fila.svelte"), rapido: () => import("./telas/CadastroRapido.svelte"), transferencias: () => import("./telas/Transferencias.svelte"),
     transferir: () => import("./telas/Transferir.svelte"), transferencia: () => import("./telas/Transferencia.svelte"), sugestoes: () => import("./telas/Sugestoes.svelte"),
-    repetidas: () => import("./telas/Repetidas.svelte"), juntar: () => import("./telas/Juntar.svelte"),
+    repetidas: () => import("./telas/Repetidas.svelte"), juntar: () => import("./telas/Juntar.svelte"), senha: () => import("./telas/Senha.svelte"),
     carteirinhas: () => import("./carteirinhas/Carteirinhas.svelte"), editor: () => import("./carteirinhas/Editor.svelte"),
     importar: () => import("./telas/Importar.svelte"), completar: () => import("./telas/Completar.svelte")
   };
@@ -46,6 +46,7 @@
       case "painel": partes.push({ rotulo: "Painel executivo" }); break;
       case "pessoas": partes.push({ rotulo: "Pessoas" }); titulo = "Pessoas"; break;
       case "ficha": partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: nomeDaTela || "Ficha" }); titulo = "Ficha da pessoa"; break;
+      case "senha": partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: nomeDaTela || "A senha para entrar" }); titulo = nomeDaTela || "A senha para entrar"; break;
       case "cadastrar": partes.push({ rotulo: "Cadastrar" }); titulo = "Cadastrar pessoa"; break;
       case "fila": partes.push({ rotulo: "Fila de cadastros" }); titulo = "Fila de cadastros"; break;
       case "rapido": partes.push(m("Fila de cadastros", { tela: "fila" }), { rotulo: "Cadastro rápido" }); titulo = "Cadastro rápido"; break;
@@ -54,7 +55,7 @@
       case "transferencia": partes.push(m("Transferências", { tela: "transferencias", aba: "chegando" }), { rotulo: nomeDaTela || "Pedido" }); titulo = "Pedido de transferência"; break;
       case "desligamentos": partes.push({ rotulo: "Desligamentos" }); titulo = "Desligamentos"; break;
       case "repetidas": partes.push({ rotulo: "Fichas repetidas" }); titulo = "Fichas repetidas"; break;
-      case "juntar": partes.push(m("Fichas repetidas", { tela: "repetidas" }), { rotulo: nomeDaTela || "Juntar" }); titulo = "Juntar fichas"; break;
+      case "juntar": partes.push(m("Fichas repetidas", { tela: "repetidas", aba: "parecidas" }), { rotulo: nomeDaTela || "Juntar" }); titulo = "Juntar fichas"; break;
       case "sugestoes": partes.push({ rotulo: "Sugestões de alteração" }); titulo = "Sugestões"; break;
       case "importar": partes.push({ rotulo: "Importar do sistema pago" }); titulo = "Importar"; break;
       case "completar": partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: nomeDaTela || "Completar o arrolamento" }); titulo = "Completar"; break;
@@ -72,7 +73,7 @@
   let tentativa = $state(0);
   $effect(() => { void nav.rota; tentativa = 0; });
   function registrar(e: unknown): string { console.error("tela de Membros não baixou", e); return ""; }
-  const chaveTela = $derived(`${tentativa}:` + (nav.rota.tela === "ficha" ? `ficha-${nav.rota.id}` : nav.rota.tela === "transferencias" ? "transferencias" : JSON.stringify(nav.rota)));
+  const chaveTela = $derived(`${tentativa}:` + (nav.rota.tela === "ficha" ? `ficha-${nav.rota.id}` : nav.rota.tela === "transferencias" || nav.rota.tela === "repetidas" ? nav.rota.tela : JSON.stringify(nav.rota)));
   // a tela de dentro avisa o nome da pessoa (para o caminho do topo)
   $effect(() => { void chaveTela; nomeDaTela = ""; });
 </script>
@@ -98,10 +99,11 @@
       {:else if nav.rota.tela === "transferencias"}{@const r = nav.rota}{#await telas.transferencias()}{@render esperando()}{:then m}<m.default aba={r.aba} celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "transferir"}{@const r = nav.rota}{#await telas.transferir()}{@render esperando()}{:then m}<m.default membroId={r.membroId} celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "transferencia"}{@const r = nav.rota}{#await telas.transferencia()}{@render esperando()}{:then m}<m.default id={r.id} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "senha"}{@const r = nav.rota}{#await telas.senha()}{@render esperando()}{:then m}<m.default id={r.id} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "sugestoes"}{#await telas.sugestoes()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "importar"}{#await telas.importar()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "completar"}{@const r = nav.rota}{#await telas.completar()}{@render esperando()}{:then m}<m.default matricula={r.matricula} congregacaoId={r.congregacaoId} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
-      {:else if nav.rota.tela === "repetidas"}{#await telas.repetidas()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "repetidas"}{@const r = nav.rota}{#await telas.repetidas()}{@render esperando()}{:then m}<m.default aba={r.aba} celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "juntar"}{@const r = nav.rota}{#await telas.juntar()}{@render esperando()}{:then m}<m.default a={r.a} b={r.b} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "desligamentos"}
         <div class="pilha">

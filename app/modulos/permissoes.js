@@ -118,20 +118,18 @@ async function salvarPermissao() {
   const papelId = document.getElementById("permissaoPapel").value;
   const escopoTipo = document.getElementById("permissaoEscopoTipo").value;
   const escopoId = escopoTipo === "GLOBAL" ? null : document.getElementById("permissaoEscopoId").value;
-  const senha = document.getElementById("permissaoSenha").value;
   const duracaoMeses = document.getElementById("permissaoDuracaoMeses").value || undefined;
   const msg = document.getElementById("resultadoPermissao");
   if (!membroId || !papelId) { msg.textContent = "Informe matrícula e papel."; return; }
   const res = await fetchProtegido(`${API_BASE}/lideranca`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ membroId, papelId, escopoTipo, escopoId, senha: senha || undefined, duracaoMeses })
+    body: JSON.stringify({ membroId, papelId, escopoTipo, escopoId, duracaoMeses })
   });
   const data = await res.json();
   msg.textContent = data.mensagem;
   if (data.sucesso) {
     document.getElementById("permissaoMatricula").value = "";
-    document.getElementById("permissaoSenha").value = "";
     document.getElementById("permissaoDuracaoMeses").value = "";
     carregarPermissoes();
   }
@@ -160,15 +158,13 @@ async function salvarPermissaoLote() {
   const escopoTipo = document.getElementById("loteEscopoTipo").value;
   const escopoIdBruto = escopoTipo === "GLOBAL" ? "" : document.getElementById("loteEscopoId").value;
   const escopoId = escopoIdBruto || null;
-  const senha = document.getElementById("loteSenha").value;
   const duracaoMeses = document.getElementById("loteDuracaoMeses").value || undefined;
   const container = document.getElementById("resultadoPermissaoLote");
   if (membroIds.length === 0 || !papelId) { container.textContent = "Informe ao menos uma matrícula e o papel."; return; }
-  if (!senha) { container.textContent = "Informe a senha inicial."; return; }
   const res = await fetchProtegido(`${API_BASE}/lideranca/lote`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ membroIds, papelId, escopoTipo, escopoId, senha, duracaoMeses })
+    body: JSON.stringify({ membroIds, papelId, escopoTipo, escopoId, duracaoMeses })
   });
   const data = await res.json();
   if (!data.sucesso) { container.textContent = data.mensagem || "Erro ao processar o lote."; return; }
@@ -210,7 +206,6 @@ async function carregarPermissoes() {
       <td>${escaparHtmlEbd((l.permissoes || []).join(", ") || "-")}</td>
       <td class="acoes-inline">
         <button class="btn-link" data-on-click="editarPermissao" data-args-click="${argsAttr(Number(l.membroId))}">Editar</button>
-        <button class="btn-link" data-on-click="redefinirSenhaLideranca" data-args-click="${argsAttr(Number(l.membroId))}">🔑 Redefinir senha</button>
         <button class="btn-link btn-link-perigo" data-on-click="derrubarAcessosPessoa" data-args-click="${argsAttr(Number(l.membroId))}">⛔ Derrubar acessos desta pessoa agora</button>
         <button class="btn-link btn-link-perigo" data-on-click="removerPermissao" data-args-click="${argsAttr(Number(l.membroId))}">Remover</button>
       </td>
@@ -263,30 +258,7 @@ async function editarTituloNotificacaoRegra(chave, tituloAtual) {
   await atualizarNotificacaoRegra(chave, { titulo: novoTitulo });
 }
 
-// Reseta só a senha, sem mexer em papel/escopo — pra quando a pessoa esqueceu
-// e não consegue mais logar sozinha (self-service exige estar logado, então
-// não serve nesse caso). Reaproveita o mesmo POST /api/lideranca de sempre,
-// só reenviando o papel/escopo que já existiam junto com a senha nova.
-async function redefinirSenhaLideranca(membroId) {
-  const res = await fetchProtegido(`${API_BASE}/lideranca`);
-  const liderancas = await listaDaApi(res);
-  const l = liderancas.find(x => String(x.membroId) === String(membroId));
-  if (!l) return;
-
-  const novaSenha = await pedirTexto(`Nova senha para ${l.nome}`, "Ex: 1234");
-  if (!novaSenha) return;
-
-  const confirmacao = await fetchProtegido(`${API_BASE}/lideranca`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ membroId: l.membroId, papelId: l.papelId, escopoTipo: l.escopoTipo, escopoId: l.escopoId, senha: novaSenha })
-  });
-  const data = await confirmacao.json();
-  avisarResultado(data.sucesso ? { sucesso: true, mensagem: `✅ Senha de ${l.nome} redefinida.` } : data);
-}
-
-// Pré-preenche o formulário de cima com uma liderança já existente — permite
-// trocar papel/escopo, ou resetar a senha (deixando em branco mantém a atual).
+// Pré-preenche o formulário de cima com uma liderança já existente — permite trocar papel/escopo ou renovar o mandato (a senha é da pessoa: não passa por aqui).
 async function editarPermissao(membroId) {
   const res = await fetchProtegido(`${API_BASE}/lideranca`);
   const liderancas = await listaDaApi(res);
@@ -297,7 +269,6 @@ async function editarPermissao(membroId) {
   document.getElementById("permissaoEscopoTipo").value = l.escopoTipo || "GLOBAL";
   await onChangeEscopoTipoPermissao();
   if (l.escopoId) document.getElementById("permissaoEscopoId").value = l.escopoId;
-  document.getElementById("permissaoSenha").value = "";
   document.getElementById("permissaoMatricula").scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
@@ -328,7 +299,7 @@ async function carregarChavesAcessoAdminAcao() {
   if (data === null) return;
   if (data.sucesso === false) { c.innerHTML = `<p class='subtitle'>${escaparHtmlEbd(data.mensagem || "")}</p>`; return; }
   const lideres = Array.isArray(data.lideres) ? data.lideres : [];
-  if (!lideres.length) { c.innerHTML = "<p class='subtitle'>Nenhum líder com senha de acesso.</p>"; return; }
+  if (!lideres.length) { c.innerHTML = "<p class='subtitle'>Ninguém da Geral nem com chave de acesso cadastrada.</p>"; return; }
   c.innerHTML = `<table class="tabela-frequencia"><thead><tr><th>Líder</th><th>Papel</th><th>Chaves</th><th>Último uso</th><th>E-mail</th><th></th></tr></thead><tbody>` + lideres.map((l) => `
     <tr>
       <td>${escaparHtmlEbd(l.nome)} <span class="subtitle">(${escaparHtmlEbd(String(l.membroId))})</span></td>
@@ -341,7 +312,7 @@ async function carregarChavesAcessoAdminAcao() {
 }
 
 async function removerChavesAcessoAdminAcao(membroId) {
-  const motivo = await pedirTexto("Remover TODAS as chaves de acesso desta pessoa? Informe o motivo (ex.: perdeu o celular). Ela volta a entrar pelo código no e-mail.", "Motivo", "");
+  const motivo = await pedirTexto("Remover TODAS as chaves de acesso desta pessoa? Informe o motivo (ex.: perdeu o celular). Na Geral, a próxima entrada com a senha pede o cadastro da chave do aparelho novo.", "Motivo", "");
   if (!motivo) return;
   const res = await fetchProtegido(`${API_BASE}/chaves-acesso/admin/remover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ membroId: Number(membroId), motivo: String(motivo).trim() }) });
   const data = await res.json().catch(() => ({ sucesso: false, mensagem: "Resposta inválida." }));
@@ -352,5 +323,5 @@ async function removerChavesAcessoAdminAcao(membroId) {
 registrarAcoes({
   carregarChavesAcessoAdminAcao, removerChavesAcessoAdminAcao,
   atualizarNotificacaoRegra, derrubarAcessosPessoa, editarPapel, editarPermissao, editarTituloNotificacaoRegra, onChangeEscopoTipoLote,
-  onChangeEscopoTipoPermissao, redefinirSenhaLideranca, removerPermissao, salvarPapel, salvarPermissao, salvarPermissaoLote
+  onChangeEscopoTipoPermissao, removerPermissao, salvarPapel, salvarPermissao, salvarPermissaoLote
 });

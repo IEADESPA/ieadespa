@@ -178,6 +178,16 @@ async function main() {
   // (sem chave e sem e-mail a senha certa entra com aviso; depois do cadastro, a entrada passa a exigir a chave). Os demais têm e-mail
   // (@exemplo.com) e mostram o caminho do código.
   if (terceiroAlfa) await q("UPDATE dbo.MembroReferencia SET Email = NULL WHERE MembroId = @m AND Email IS NOT NULL", { m: terceiroAlfa.matricula });
+  // Login novo (#120, 03/12/2026): a senha própria e os erros de entrada dos fictícios zerados a cada semeadura — quem trocou a senha de um fictício (ou
+  // o bloqueou de tanto errar) não trava a prova seguinte; a senha de semeadura do cargo volta a valer na passagem (vira a senha própria na 1ª entrada).
+  try {
+    const temSenhas = await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = 'SenhasPessoa'");
+    if (temSenhas) {
+      const r2 = await q("DELETE FROM dbo.SenhasPessoa WHERE MembroId BETWEEN 900001 AND 900060");
+      await q("DELETE FROM dbo.AcessoTentativas WHERE MembroId BETWEEN 900001 AND 900060");
+      if (r2.rowsAffected[0]) feito.push(`${r2.rowsAffected[0]} senha(s) própria(s) dos fictícios zerada(s)`);
+    }
+  } catch (e) { console.log("(senhas dos fictícios: " + e.message.slice(0, 80) + ")"); }
   // vD.4: chaves de acesso dos fictícios zeradas a cada semeadura — a prova em navegador cadastra uma chave num autenticador
   // VIRTUAL que some com a sessão; sem isto o pastor (sem e-mail) ficaria trancado fora na rodada seguinte.
   try {

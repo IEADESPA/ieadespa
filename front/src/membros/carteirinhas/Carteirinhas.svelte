@@ -261,7 +261,7 @@
       <Icone nome="cadeado" tam={16} traco={2} />
       <p><strong>{totalBloq} {plural(totalBloq, "carteirinha bloqueada", "carteirinhas bloqueadas")} {geral ? "na Igreja" : "no seu escopo"}: resolva antes de imprimir.</strong>
         {resumo?.repetidas ? `${resumo.repetidas} ${plural(resumo.repetidas, "ficha repetida", "fichas repetidas")}` : ""}{resumo?.repetidas && resumo?.numeros ? " e " : ""}{resumo?.numeros ? `${resumo.numeros} ${plural(resumo.numeros, "número de matrícula", "números de matrícula")} a acertar` : ""} — nunca sai carteirinha com o número de duas pessoas.</p>
-      <button type="button" class="link forte" onclick={() => ir({ tela: "repetidas" }, true)}>Resolver ›</button>
+      <button type="button" class="link forte" onclick={() => ir({ tela: "repetidas", aba: resumo?.repetidas || !resumo?.numeros ? "parecidas" : "numeros" }, true)}>Resolver ›</button>
     </div>
   {/if}
 {/snippet}

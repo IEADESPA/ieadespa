@@ -1,5 +1,5 @@
 // Tipos das peças comuns.
-export type TomChip = "ok" | "pendente" | "atrasado" | "info" | "neutro" | "ouro";
+export type TomChip = "ok" | "pendente" | "atrasado" | "info" | "neutro" | "ouro" | "roxo";
 export interface ItemTempo {
   readonly data: string | null;
   readonly aproximada?: boolean;

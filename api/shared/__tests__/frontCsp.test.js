@@ -352,9 +352,9 @@ if (typeof describe === "function") {
       expect(ler("completar-cadastro.js")).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage|sessionStorage|document\.cookie/);
     });
 
-    test("service-worker: cache novo (v96: no homolog, sem a fatia 1 da #78 e com as pendências do Membros), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
+    test("service-worker: cache novo (v97: no homolog, o juntar fichas junto das pendências do Membros), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
       const sw = ler("service-worker.js");
-      expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v96";/);
+      expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v97";/);
       expect(sw).not.toMatch(/"\/svelte\//);
       const casca = JSON.parse(/const ARQUIVOS_SHELL = (\[[^\]]*\]);/.exec(sw)[1]);
       expect(casca).toEqual(expect.arrayContaining(["/index.html", "/eventos.js", "/script.js", "/style.css", ...MODULOS.map(m => "/" + m)]));

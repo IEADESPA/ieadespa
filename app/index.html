@@ -54,7 +54,8 @@
   <div id="telaPainel" class="tela-entrada" style="display:flex;">
     <div class="entrada-marca"><img src="icones/icone-192.png" alt="" /><div><strong>IEADESPA</strong><span>Graça e paz!</span></div></div>
     <!-- FASE 10 (conformidade): as boas-vindas sobre a foto, no notebook (rodada 2, "foto na tela inteira") -->
-    <div class="entrada-boasvindas"><strong>Que bom ter você de volta.</strong><span>Entre para cuidar da sua congregação, do seu departamento ou dos seus dados.</span></div>
+    <!-- enquanto "Crie a sua senha" está aberto, a frase muda (r37-senha, aprovada em 08/12/2026); script.js, frasesDaEntrada -->
+    <div class="entrada-boasvindas"><strong id="boasvindasTitulo">Que bom ter você de volta.</strong><span id="boasvindasTexto">Entre para cuidar da sua congregação, do seu departamento ou dos seus dados.</span></div>
 
     <!-- Portão de entrada (login novo, issue #120, 03/12/2026): a matrícula e a SENHA da pessoa (uma só, para o membro e para a liderança), num formulário
          que o navegador reconhece e oferece salvar. "Lembrar este aparelho" mantém a entrada por 30 dias sem uso (um cookie só do servidor). -->
@@ -103,7 +104,9 @@
       <a href="#" class="link-secretaria link-presenca" data-on-click="voltarParaCheckin">Registrar presença numa reunião</a>
     </div>
 
-    <!-- "Crie a sua senha" (login novo): uma vez, depois do PIN antigo, da senha provisória da secretaria, da senha antiga fraca ou do código do "esqueci" -->
+    <!-- "Crie a sua senha" (login novo; tela da r37-senha "provisoria", aprovada em 08/12/2026): uma vez, depois do PIN antigo, da senha provisória da
+         secretaria, da senha antiga fraca ou do código do "esqueci". A matrícula aparece fixa (é com ela que a pessoa entra); as duas conferências mudam
+         enquanto ela digita; "Lembrar este aparelho" começa como estava na entrada. -->
     <div class="caixa-login" id="cxCriarSenha" style="display:none;">
       <h2>Crie a sua senha</h2>
       <p class="subtitle" id="criarSenhaTexto"></p>
@@ -111,17 +114,30 @@
         <!-- a matrícula, para o navegador guardar a senha nova junto dela (fica fora da vista) -->
         <input type="text" id="criarSenhaMatricula" name="username" class="campo-so-gerenciador" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
         <div class="input-group">
+          <span class="criar-rotulo" id="criarSenhaQuemRotulo"><strong>A sua matrícula</strong> · é com ela que você entra</span>
+          <div class="criar-quem" role="group" aria-labelledby="criarSenhaQuemRotulo"><span class="icone" data-icone="pessoa" data-icone-tam="16" aria-hidden="true"></span><span id="criarSenhaQuem"></span></div>
+        </div>
+        <div class="input-group">
           <label for="novaSenhaInput">Nova senha</label>
-          <input type="password" id="novaSenhaInput" name="new-password" maxlength="200" autocomplete="new-password" />
+          <div class="campo-com-olho">
+            <input type="password" id="novaSenhaInput" name="new-password" maxlength="200" autocomplete="new-password" aria-describedby="criarSenhaRegras" data-on-input="conferirNovaSenhaAcao" />
+            <button type="button" class="btn-olho" id="btnVerNovaSenha" aria-label="Mostrar a senha" aria-pressed="false" data-on-click="alternarVerNovaSenhaAcao"><span class="icone" data-icone="olho" data-icone-tam="18" aria-hidden="true"></span></button>
+          </div>
         </div>
         <div class="input-group">
           <label for="novaSenhaRepetir">Repita a senha</label>
-          <input type="password" id="novaSenhaRepetir" maxlength="200" autocomplete="new-password" />
+          <input type="password" id="novaSenhaRepetir" maxlength="200" autocomplete="new-password" aria-describedby="criarSenhaRegras" data-on-input="conferirNovaSenhaAcao" />
         </div>
-        <p class="subtitle">Pelo menos 8 caracteres; pode ser uma frase fácil de lembrar. Não use 12345678, a sua matrícula nem a sua data de nascimento.</p>
+        <ul class="criar-regras" id="criarSenhaRegras">
+          <li id="regraOitoCaracteres"><span class="icone" data-icone="check" data-icone-tam="14" aria-hidden="true"></span>Pelo menos 8 caracteres</li>
+          <li id="regraDuasIguais"><span class="icone" data-icone="check" data-icone-tam="14" aria-hidden="true"></span>As duas iguais</li>
+        </ul>
+        <p class="criar-dica">Pode ser uma frase fácil de lembrar. Não use 12345678, a sua matrícula nem a sua data de nascimento.</p>
+        <label class="opcao-checkbox entrada-lembrar"><input type="checkbox" id="criarLembrar" checked /><span>Lembrar este aparelho<small>Desmarque num computador que outras pessoas usam.</small></span></label>
         <button class="btn-confirmar" type="submit">Salvar a senha e entrar</button>
       </form>
       <p id="resultadoCriarSenha" role="status" aria-live="polite"></p>
+      <p class="criar-rodape" id="criarSenhaRodape" hidden>A provisória vale 7 dias e uma vez só.</p>
       <p><a href="#" class="link-secretaria" data-on-click="cancelarCriarSenhaAcao" data-prevent="click">✖ Cancelar</a></p>
     </div>
 

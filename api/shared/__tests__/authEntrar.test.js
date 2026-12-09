@@ -53,6 +53,9 @@ const senhaPropria = (s = SENHA, id = 20) => [{ SenhaHash: senhas.hashSenha(s, i
 const cargo = (extra = {}) => [{ membroId: 20, papelId: 3, escopoTipo: "CONGREGACAO", escopoId: 7, senhaHash: null, departamentoId: null, ativoAte: null,
   papelNome: "Dirigente", papelNivel: "CONGREGACAO", permissoesStr: "pessoas", nome: "Ana Souza", ativo: 1, ...extra }];
 const daGeral = (extra = {}) => cargo({ papelId: 9, escopoTipo: "GLOBAL", escopoId: null, papelNome: "Tesoureiro Geral", papelNivel: "GLOBAL", permissoesStr: "financeiro", ...extra });
+// o Conselho Fiscal da área (um cargo fora da Geral com a permissão conselho_fiscal)
+const conselheiro = (extra = {}) => cargo({ papelId: 31, escopoTipo: "AREA", escopoId: 2, papelNome: "Conselheiro fiscal da área", papelNivel: "AREA",
+  permissoesStr: "conselho_fiscal", ...extra });
 const chave = [{ chaveId: 1, credencialId: "Y3JlZA", chavePublica: "cGs", contador: 0, transportes: "internal", apelido: "celular", dispositivoInfo: null, criadoEm: null, ultimoUsoEm: null }];
 
 function basicoDaEntrada({ registro = senhaPropria(), membro = membroAtivo(), cargos = [] } = {}) {
@@ -156,6 +159,49 @@ describe("auth/entrar", () => {
     expect(r.body.opcoes && r.body.opcoes.challenge).toBeTruthy();
     expect(segundoFator.lerBilhete(r.body.bilhete)).toMatchObject({ membroId: 20, cadastrar: true });
     expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
+  });
+
+  // Decisão do Presidente (04/12/2026): quem tem a permissão do Conselho Fiscal entra com a senha e a chave do aparelho, como a Geral, seja qual for o nível
+  // do cargo (o Conselho Fiscal vê os livros e as fotos das notas).
+  test("o Conselho Fiscal fora da Geral (a permissão no cargo): a senha certa pede a chave do aparelho, sem sessão", async () => {
+    basicoDaEntrada({ cargos: conselheiro() });
+    quando(/FROM dbo\.ChavesAcesso WHERE MembroId = @m AND Ativa = 1/, chave);
+    const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+    expect(r.body).toMatchObject({ sucesso: true, segundoFator: "chave" });
+    expect(r.body.token).toBeUndefined();
+    expect(segundoFator.lerBilhete(r.body.bilhete)).toMatchObject({ membroId: 20, papelId: 31, escopoTipo: "AREA", escopoId: 2 });
+    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
+  });
+
+  test("o Conselho Fiscal sem chave ainda: a 1ª se cadastra ali, como na Geral", async () => {
+    basicoDaEntrada({ cargos: conselheiro() });
+    const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+    expect(r.body).toMatchObject({ sucesso: true, segundoFator: "cadastrar" });
+    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
+  });
+
+  test("a permissão do Conselho Fiscal recebida por delegação também pede a chave; a delegação de outra permissão, não", async () => {
+    basicoDaEntrada({ cargos: cargo() });
+    quando(/FROM DelegacoesAcesso d/, [{ DelegacaoId: 5, LiderancaId: 40, DataFimTexto: "2099-12-31", EscopoTipo: "AREA", EscopoId: 2, papelNivel: "AREA",
+      papelNome: "Conselheiro fiscal da área", permissoesStr: "conselho_fiscal", deleganteNome: "Rui Andrade" }]);
+    quando(/FROM dbo\.ChavesAcesso WHERE MembroId = @m AND Ativa = 1/, chave);
+    let r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+    expect(r.body).toMatchObject({ sucesso: true, segundoFator: "chave" });
+    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
+    mockRegras = []; mockConsultas = [];
+    basicoDaEntrada({ cargos: cargo() });
+    quando(/FROM DelegacoesAcesso d/, [{ DelegacaoId: 6, LiderancaId: 41, DataFimTexto: "2099-12-31", EscopoTipo: "CONGREGACAO", EscopoId: 7, papelNivel: "CONGREGACAO",
+      papelNome: "Secretário", permissoesStr: "pessoas", deleganteNome: "Rui Andrade" }]);
+    r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+    expect(r.body).toMatchObject({ sucesso: true, tipo: "Dirigente" });
+    expect(auth.getSessao(r.body.token).fator.via).toBe("SENHA");
+  });
+
+  test("a confirmação reforçada do Conselho Fiscal é a chave do aparelho, como na Geral; o cargo comum confirma com a senha", () => {
+    const sessao = (permissoes, nivel = "AREA") => ({ membroId: 20, concessoes: [{ origem: "PROPRIA", nivel, permissoes, escopoCongregacoes: ["Vila Nova"] }] });
+    expect(auth.confirmarCom(sessao(["conselho_fiscal"]))).toBe("CHAVE");
+    expect(auth.confirmarCom(sessao(["pessoas"]))).toBe("SENHA");
+    expect(auth.confirmarCom(sessao(["financeiro"], "GLOBAL"))).toBe("CHAVE");
   });
 
   test("o PIN antigo: só abre 'crie a sua senha' (bilhete de 5 minutos), sem sessão", async () => {
@@ -312,6 +358,16 @@ describe("auth/renovar e o sair", () => {
       expect(setCookie(r)).toMatch(/Max-Age=0/);
       expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(1);
     }
+    // o Conselho Fiscal fora da Geral (04/12/2026): também não renova o aparelho lembrado sem a chave
+    mockRegras = []; mockConsultas = []; auth._reiniciarRevogacoes();
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ LembradoComChave: false }));
+    quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
+    quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
+    quando(/FROM Lideranca l\s/, conselheiro());
+    quando(/SELECT MembroId FROM SessoesAtivas WHERE SessaoId = @id/, [{ MembroId: 20 }]);
+    const rc = await chamar(hRenovar, { cookie });
+    expect(rc.status).toBe(401);
+    expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(1);
     // o cargo que não é da Geral renova sem a marca
     mockRegras = []; mockConsultas = []; auth._reiniciarRevogacoes();
     quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao());

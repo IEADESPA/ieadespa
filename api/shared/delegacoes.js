@@ -173,4 +173,4 @@ async function concessoesDelegadas(pool, sql, membroId, hoje, expiradas = []) {
   };
 }
 
-module.exports = { MENSAGEM_SEM_DELEGACAO_NA_GERAL, criarDelegacao, delegacoesAtivasRecebidas, permissoesEscopoDelegados, concessoesDelegadas, cancelarDelegacoes, derrubarSessoesDosDelegados, encerrarDelegacoesDaPessoa };
+module.exports = { MENSAGEM_SEM_DELEGACAO_NA_GERAL, criarDelegacao, delegacoesAtivasRecebidas, permissoesDaDelegacao, permissoesEscopoDelegados, concessoesDelegadas, cancelarDelegacoes, derrubarSessoesDosDelegados, encerrarDelegacoesDaPessoa };

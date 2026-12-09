@@ -32,7 +32,8 @@ const ID = {
   corridaA: BASE_ID + 20, corridaB: BASE_ID + 21, corridaC: BASE_ID + 22, lixo: BASE_ID + 23,
   liderPin: BASE_ID + 30, pinViraLider: BASE_ID + 31, viraLider: BASE_ID + 32, viraGeral: BASE_ID + 33, geral2: BASE_ID + 34, secArea: BASE_ID + 35,
   presidente: BASE_ID + 36, muitas: BASE_ID + 37, delegado: BASE_ID + 38, juntaA: BASE_ID + 39, juntaB: BASE_ID + 40,
-  antigaSemCargo: BASE_ID + 41, tesNova: BASE_ID + 42, m5Fica: BASE_ID + 43, m5Sai: BASE_ID + 44, vice: BASE_ID + 45, tesContato: BASE_ID + 46
+  antigaSemCargo: BASE_ID + 41, tesNova: BASE_ID + 42, m5Fica: BASE_ID + 43, m5Sai: BASE_ID + 44, vice: BASE_ID + 45, tesContato: BASE_ID + 46,
+  conselho: BASE_ID + 58
 };
 const NOME_SEDE = "Sede Login E2E500";
 const NOME_OUTRA = "Outra Login E2E500";
@@ -307,11 +308,28 @@ async function principal() {
 
   // ------------------------------------------------------------------------------------------------------------------
   console.log("== 9. dar o cargo não mexe em senha; a trava do último administrador conta a senha própria ==");
+  // a senha nunca cai por causa de cargo (decisão final do Presidente de 08/12/2026): quem já tem a senha dela recebe o 1º cargo, sobe para a Geral e
+  // perde o cargo com a MESMA senha (as sessões caem quando o cargo muda: o crachá novo nasce na entrada seguinte)
+  await senhaPessoa.gravarSenha(pool, ID.novoLider, SENHA.nova);
+  const hash9 = (await senhaLinha(ID.novoLider)).SenhaHash;
   const da9 = await chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: L.GERAL(ID.geral, ["pessoas", "permissoes"]),
     corpo: { membroId: ID.novoLider, papelId: pDir, escopoTipo: "CONGREGACAO", escopoId: sede, senha: "senha-que-a-secretaria-escolheu" } });
   const cargo9 = await L.um("SELECT SenhaHash FROM Lideranca WHERE MembroId = @id", { id: ID.novoLider });
-  ok(da9.status === 200 && da9.body.sucesso === true && cargo9 && cargo9.SenhaHash === null && !(await senhaLinha(ID.novoLider)), "o cargo é dado sem gravar senha nenhuma (nem a que veio no pedido)", resumo(da9));
+  ok(da9.status === 200 && da9.body.sucesso === true && cargo9 && cargo9.SenhaHash === null && ((await senhaLinha(ID.novoLider)) || {}).SenhaHash === hash9
+    && !/senha|link/i.test(da9.body.mensagem),
+  "o 1º cargo é dado sem gravar senha nenhuma (nem a que veio no pedido) e sem mexer na senha que a pessoa já tinha", resumo(da9));
   ok((await entrar(ID.novoLider, "senha-que-a-secretaria-escolheu")).body.sucesso === false, "e a senha que veio no pedido não entra");
+  const e9 = await entrar(ID.novoLider, SENHA.nova);
+  ok(e9.body.sucesso === true && !!e9.body.token && (e9.body.permissoes || []).length > 0, "com o cargo, ela entra com a MESMA senha, já com o crachá do cargo", resumo(e9));
+  const sobe9 = await chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: L.GERAL(ID.geral, ["pessoas", "permissoes"]),
+    corpo: { membroId: ID.novoLider, papelId: pGeral, escopoTipo: "GLOBAL" } });
+  const e9g = await entrar(ID.novoLider, SENHA.nova, {}, ORIGEM_APP);
+  ok(sobe9.body.sucesso === true && ((await senhaLinha(ID.novoLider)) || {}).SenhaHash === hash9 && e9g.status === 200 && e9g.body.segundoFator === "cadastrar",
+    "o cargo que sobe para a Geral: a MESMA senha abre a etapa da chave", `${resumo(sobe9)} | ${resumo(e9g)}`);
+  const tira9 = await chamarRota("GestaoLideranca/index.js", { metodo: "DELETE", token: L.GERAL(ID.geral, ["pessoas", "permissoes"]), binding: { membroId: String(ID.novoLider) } });
+  const e9m = await entrar(ID.novoLider, SENHA.nova);
+  ok(tira9.body.sucesso === true && e9m.body.sucesso === true && (e9m.body.permissoes || []).length === 0, "tirado o cargo, ela entra como membro com a MESMA senha",
+    `${resumo(tira9)} | ${resumo(e9m)}`);
   const travaPermissoes = require(L.path.join(L.API, "shared/travaPermissoes.js"));
   await q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, SenhaHash) VALUES (@m, @p, 'GLOBAL', NULL, NULL)", { m: ID.adminX, p: pGeral });
   const sem9 = await travaPermissoes.situacaoDoCargo(pool, L.sql, ID.adminX, hojeBrasilia());
@@ -563,7 +581,8 @@ async function principal() {
   ok(pp13.status === 200 && ap13.length === 1 && ap13[0].DestinatarioMembroId === ID.vice,
     "a provisória do próprio Presidente: o aviso vai ao 1º vice, não a ele", `${pp13.status} ${JSON.stringify(ap13.map((a) => a.DestinatarioMembroId))}`);
 
-  // juntar a ficha de quem tem cargo: o nível de cima; o cargo veio da ficha que sai → a senha e as sessões da que fica caem
+  // juntar a ficha de quem tem cargo: o nível de cima; o cargo veio da ficha que sai → as sessões da que fica caem (o crachá novo), a senha dela fica
+  // (a senha nunca cai por causa de cargo: decisão final do Presidente de 08/12/2026)
   await senhaPessoa.gravarSenha(pool, ID.antigaSemCargo, SENHA.nova);
   const sessA13 = await entrar(ID.antigaSemCargo, SENHA.nova, { lembrar: true });
   const sidA13 = sidDe(sessA13.body.token); // lido antes da junção: depois dela o token está revogado e não diz mais o id da sessão
@@ -578,11 +597,12 @@ async function principal() {
     "juntar a ficha de quem tem cargo da congregação: a secretaria da mesma congregação não junta (403, as duas continuam)", resumo(jL13));
   const jA13 = await juntar13(secArea(), ID.antigaSemCargo, ID.tesNova);
   const cargoFicou13 = Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId = @m", { m: ID.antigaSemCargo }));
-  ok(jA13.status === 200 && jA13.body.sucesso === true && cargoFicou13 === 1 && /Esqueci a senha/.test(jA13.body.mensagem),
-    "a secretaria da área junta: o cargo passa para a ficha que fica (a mais antiga), e a resposta diz como criar a senha", resumo(jA13));
-  ok(!(await senhaLinha(ID.antigaSemCargo)) && (await sessaoLinha(sidA13)).Encerrada === 1 && (await renovar(cookieDe(sessA13))).status === 401
-    && (await entrar(ID.antigaSemCargo, SENHA.nova)).body.sucesso === false,
-  "a senha da ficha que ficou (que não era de quem tem o cargo) é apagada e as sessões dela caem, o aparelho lembrado junto");
+  ok(jA13.status === 200 && jA13.body.sucesso === true && cargoFicou13 === 1 && !/senha|link/i.test(jA13.body.mensagem),
+    "a secretaria da área junta: o cargo passa para a ficha que fica (a mais antiga), sem nada de senha nova", resumo(jA13));
+  const eJ13 = await entrar(ID.antigaSemCargo, SENHA.nova);
+  ok(!!(await senhaLinha(ID.antigaSemCargo)) && (await sessaoLinha(sidA13)).Encerrada === 1 && (await renovar(cookieDe(sessA13))).status === 401
+    && eJ13.body.sucesso === true && (eJ13.body.permissoes || []).length > 0,
+  "a senha da ficha que ficou continua: as sessões dela caem (o aparelho lembrado junto) e ela entra de novo com a MESMA senha, já com o cargo", resumo(eJ13));
   // (o 2º caso do portão, sem teste até aqui) só a ficha que sai tinha senha e PIN: nenhum dos dois passa para a que fica
   await senhaPessoa.gravarSenha(pool, ID.m5Sai, SENHA.outraNova);
   await pinMembro.gravarPin(pool, ID.m5Sai, "7391");
@@ -615,6 +635,20 @@ async function principal() {
   ok(antes13.some((x) => x.Nivel === "GLOBAL" && x.Status === "ATIVA") && depois13.filter((x) => x.Nivel === "GLOBAL").every((x) => x.Status === "CANCELADA")
     && depois13.some((x) => x.Nivel !== "GLOBAL") && depois13.filter((x) => x.Nivel !== "GLOBAL").every((x) => x.Status === "ATIVA"),
   "a migração 504 cancela a delegação da Geral de antes; a dos outros níveis continua ATIVA", `${JSON.stringify(antes13)} -> ${JSON.stringify(depois13)}`);
+
+  // ------------------------------------------------------------------------------------------------------------------
+  // Decisão do Presidente (04/12/2026): quem tem a permissão do Conselho Fiscal entra com a senha e a chave do aparelho, como a Geral, em qualquer nível.
+  console.log("== 15. o Conselho Fiscal fora da Geral: a senha abre a etapa da chave ==");
+  const pConselho = await papel("Conselho Fiscal da Área E2E500", "AREA", "conselho_fiscal");
+  await cargo(ID.conselho, pConselho, "AREA", area, null);
+  await senhaPessoa.gravarSenha(pool, ID.conselho, SENHA.nova);
+  const antes15 = Number(await contarSessoes(ID.conselho));
+  const c15 = await entrar(ID.conselho, SENHA.nova, { lembrar: true }, ORIGEM_APP);
+  ok(c15.status === 200 && c15.body.segundoFator === "cadastrar" && typeof c15.body.bilhete === "string" && !c15.body.token && !(c15.headers || {})["Set-Cookie"]
+    && Number(await contarSessoes(ID.conselho)) === antes15,
+  "o Conselho Fiscal da área, com a senha certa: o cadastro da chave deste aparelho, sem token, sem cookie e sem sessão", resumo(c15));
+  const d15 = await entrar(ID.secLocal, SENHA.nova);
+  ok(d15.status === 200 && typeof d15.body.token === "string" && !d15.body.segundoFator, "o cargo comum (a secretaria local) continua entrando só com a senha", resumo(d15));
 }
 
 principal().then(() => fim("e2e-500 (o login novo)")).catch((e) => { console.error("ERRO NO ROTEIRO:", e); ok(false, "o roteiro chegou ao fim sem erro", String(e && e.stack)); fim("e2e-500 (o login novo)"); });

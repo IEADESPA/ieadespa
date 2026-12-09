@@ -62,7 +62,12 @@ async function abrirNavegador() {
       // espera a resposta: a sessão, a etapa da chave ou uma mensagem que NÃO seja o "Entrando…" da espera (na homologação a entrada leva alguns segundos)
       await page.waitForFunction(() => { const m = document.querySelector("#resultadoLogin").textContent.trim();
         return sessionStorage.getItem("authToken") || document.querySelector("#cxSegundoFator").style.display === "block" || (m && !/^Entrando/.test(m)); }, { timeout: 60000 }).catch(() => {});
-      await dormir(3000);   // a chave (automática) e a abertura do painel
+      // a chave (automática) e a abertura do painel, ou o pedido de cadastrar a chave: na homologação com as funções frias, a 2ª chamada (a chave) passou
+      // dos 3 s de antes (a 2ª reconferência, 04/12) — espera até 45 s pelo fim da entrada, não por um tempo fixo
+      await page.waitForFunction(() => (sessionStorage.getItem("authToken") && document.querySelector("#cxPainelConteudo").style.display !== "none")
+        || (document.querySelector("#cxSegundoFator").style.display === "block" && document.querySelector("#btnCadastrarPrimeiraChave").style.display !== "none"),
+      { timeout: 45000 }).catch(() => {});
+      await dormir(500);
       return estado();
     };
     const minhasChaves = async () => page.evaluate(async () => { const r = await fetch("/api/chaves-acesso", { headers: { "x-auth-token": sessionStorage.getItem("authToken") } }); return r.json(); });

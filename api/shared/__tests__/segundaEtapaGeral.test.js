@@ -299,6 +299,8 @@ describe("a confirmação reforçada: na Geral a chave; nos outros cargos, a sen
     expect(derrubou[0].inputs.exceto == null).toBe(true);
     expect(derrubou[0].sql).toMatch(/LembrarAte > SYSUTCDATETIME\(\)/);                      // até o aparelho lembrado de dias atrás
     expect(r.body.mensagem).toMatch(/aparelhos lembrados/);
+    // o aparelho perdido guarda a senha no navegador (o login novo): a resposta lembra de gerar também a senha provisória (a 2ª reconferência, D1)
+    expect(r.body.mensagem).toMatch(/aparelho foi perdido, gere também a senha provisória/);
 
     mockConsultas = [];
     quando(/UPDATE dbo\.ChavesAcesso SET Ativa = 0, RemovidaEm = SYSUTCDATETIME\(\), RemovidaPor = @por WHERE ChaveId/, []);

@@ -293,9 +293,13 @@ Cada versão parte da base da anterior (`BASE=...`):
   a chave só se cadastra com a confirmação recente, a provisória do nível de cima (e o aviso ao Presidente), a Geral que não se delega, a junção de
   fichas e a origem do aplicativo no renovar e no sair. O renovar e o sair do roteiro vão com a origem do aplicativo.
   A seção 13 traz a reconferência (03/12): o e-mail e o celular de quem tem cargo só pela própria pessoa ou pelo nível de cima (com o aviso na Geral, que
-  vai ao 1º vice quando o alvo é o Presidente), a junção de quem tem cargo pelo nível de cima (a senha e as sessões da ficha que fica caem quando o cargo
-  vem da que sai; a senha e o PIN da que sai nunca passam), três abas no mesmo minuto sem "cookie copiado" e a 504 cancelando as delegações da Geral.
-  Resultado de referência (04/12/2026): **111/111**; cada correção da seção 13 desligada derruba a verificação dela.
+  vai ao 1º vice quando o alvo é o Presidente), a junção de quem tem cargo pelo nível de cima (as sessões da ficha que fica caem quando o cargo vem da
+  que sai, a senha dela fica; a senha e o PIN da que sai nunca passam), três abas no mesmo minuto sem "cookie copiado" e a 504 cancelando as delegações da Geral.
+  A seção 15 traz a decisão do Presidente de 04/12: quem tem a permissão do Conselho Fiscal entra com a senha e a chave do aparelho, como a Geral, em
+  qualquer nível (o cargo comum continua só com a senha).
+  A decisão final do Presidente de 08/12 (a senha nunca cai por causa de cargo) está nas seções 9 e 13: o 1º cargo, o que sobe para a Geral, o cargo
+  tirado e a junção que traz o cargo deixam a MESMA senha (as sessões caem quando o cargo muda, para o crachá novo).
+  Resultado de referência (08/12/2026): **116/116**; cada correção da seção 13 desligada derruba a verificação dela.
   A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
 - **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
   `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
@@ -303,6 +307,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   fora; 401, 403 e lixo no parâmetro), o aviso das matrículas ao abrir o cadastro (`matriculasLiberadas` false antes da importação concluída e true
   depois; quem não vê a lista também não vê a situação) e a carta de mudança antiga fechada (pedir e confirmar recusados com a frase de hoje, sem carta, trilha nem
   aviso; a Recomendação e o Atestado continuam saindo na hora). O `e2e-152` (seção 8) prova o mesmo fechamento na `cenario-185`.
+- **Juntar fichas antes da importação** (issues #107 e #108, 04/12/2026), mesma base `cenario-500`. O `e2e-107-juntar-guarda.js` monta o próprio
+  cenário e prova: o e-mail e o celular que passam da ficha que sai para a que fica (e voltam ao desfazer) com o índice único deles (o equivalente ao da
+  migração 190, criado pelo roteiro se a base ainda não o tiver); o CPF fora dos retratos da ficha que fica (só o de antes, quando a junção o troca, para
+  desfazer); desfazer limpando o que a junção guardou; a limpeza dos 30 dias rodando ao juntar e levando o retrato de depois; a exclusão LGPD alcançando as
+  junções em cadeia e não tocando a junção de outra pessoa. Resultado de referência (04/12/2026): **14/14**; no código de antes, 6/14.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

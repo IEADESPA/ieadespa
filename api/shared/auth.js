@@ -537,7 +537,10 @@ function exigirNivelGlobal(req, context) {
 // permissão ou cargo, exclusão LGPD) exigem que a última confirmação por chave de acesso ou código tenha menos de 10 minutos.
 // Responde 428 com { precisaFator: true }: a tela confirma de novo (chaves-acesso/confirmar) e repete a chamada.
 // Como a pessoa confirma quem é (login novo, decisão de 03/12/2026): o cargo próprio da Geral, com a chave do aparelho; os outros, com a senha de novo.
-const confirmarCom = (sessao) => (nivelDoCargoProprio(sessao) === "GLOBAL" ? "CHAVE" : "SENHA");
+// As permissões que pedem a chave do aparelho como a Geral, seja qual for o nível do cargo (decisão do Presidente de 04/12/2026: o Conselho Fiscal vê os
+// livros e as fotos das notas). Valem para a entrada (shared/entradaPessoa.pedeChave) e para a confirmação reforçada.
+const PERMISSOES_COM_CHAVE = Object.freeze(["conselho_fiscal"]);
+const confirmarCom = (sessao) => (nivelDoCargoProprio(sessao) === "GLOBAL" || PERMISSOES_COM_CHAVE.some((p) => temPermissao(sessao, p)) ? "CHAVE" : "SENHA");
 
 function exigirFatorRecente(req, context) {
   const sessao = getSessao(extrairToken(req));
@@ -554,5 +557,5 @@ function exigirFatorRecente(req, context) {
   return false;
 }
 
-module.exports = { exigirFatorRecente, confirmarCom, sincronizarRevogacoes, revogarSessoesDoMembro, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
+module.exports = { exigirFatorRecente, confirmarCom, PERMISSOES_COM_CHAVE, sincronizarRevogacoes, revogarSessoesDoMembro, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
   visaoDaPermissao, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };

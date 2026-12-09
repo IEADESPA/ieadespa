@@ -45,9 +45,10 @@ module.exports = async function (context, req) {
     naoLembrado(suspenso ? entrada.MENSAGEM_SUSPENSO : undefined);
     return;
   }
-  // O cargo de hoje é da Geral, e este aparelho foi lembrado sem passar pela chave (a pessoa era membro ou de outro cargo quando entrou): a sessão acaba
-  // aqui; ela entra com a senha e a chave do aparelho, como toda entrada da Geral. (O cargo dado ou mudado também derruba a sessão: isto cobre todo caminho.)
-  if (entrada.ehDaGeral(cargo) && !r.comChave) {
+  // O cargo de hoje é da Geral (ou tem a permissão do Conselho Fiscal: entrada.pedeChave), e este aparelho foi lembrado sem passar pela chave (a pessoa era
+  // membro ou de outro cargo quando entrou): a sessão acaba aqui; ela entra com a senha e a chave do aparelho, como toda entrada da Geral. (O cargo dado ou
+  // mudado também derruba a sessão: isto cobre todo caminho.)
+  if (!r.comChave && await entrada.pedeChave(pool, r.membroId, cargo)) {
     await auth.encerrarSessaoEspecifica(pool, sql, r.membroId, r.sid);
     naoLembrado("Entre com a matrícula e a senha: o seu cargo pede a chave deste aparelho.");
     return;

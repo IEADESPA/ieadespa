@@ -1,11 +1,14 @@
 // FichasRepetidas (FASE 10, v10.1b passo 6, 18/11/2026) — JUNTAR FICHAS REPETIDAS e as PENDÊNCIAS DE CADASTRO (migração 179). Exige a permissão "pessoas".
-// GET  /api/fichas-repetidas                     -> as duplas possivelmente repetidas no escopo (mesmo nome e nascimento, ou marcadas), as duas no escopo
+// GET  /api/fichas-repetidas                     -> as duplas que parecem a mesma pessoa (mesmo nome e nascimento, nome parecido ou marcadas) e o escopo de quem vê
+//                                                   (a área vê também a dupla com uma ficha de outra área, sem juntar: r37-repetidas, 08/12/2026)
 // GET  /api/fichas-repetidas/comparar?a=&b=      -> só o que é diferente, quem fica (a mais antiga), o que impede, a prévia do que muda e a "versão"
 // POST /api/fichas-repetidas/juntar              -> { a, b, escolhas: { campo: "FICA" | "SAI" }, versao } — junta numa transação (409 se as fichas mudaram)
 // POST /api/fichas-repetidas/nao-sao-a-mesma     -> { a, b, nota? } — tira a dupla da lista (e resolve a marcação, se houver)
 // POST /api/fichas-repetidas/marcar              -> { a, b, nota? } — marca como possível repetida (bloqueia a carteirinha física das duas)
 // GET  /api/fichas-repetidas/juncoes             -> as junções feitas no escopo (para conferir; a Geral desfaz em até 30 dias)
-// POST /api/fichas-repetidas/desfazer            -> { juncaoId, motivo } — só a Secretaria Geral
+// POST /api/fichas-repetidas/desfazer            -> { juncaoId, motivo } — só a Secretaria Geral, com a confirmação de quem é (428)
+// GET  /api/fichas-repetidas/numeros             -> os números a conferir do escopo, com o que a importação gravou (a matrícula de lá e a outra ficha) e
+//                                                   onde estão (a Geral por área, a área por congregação: o cartão "Onde estão os N")
 // GET  /api/fichas-repetidas/pendencias?membroId= -> as pendências de cadastro abertas da ficha (repetida, número, arrolamento)
 // POST /api/fichas-repetidas/conferir-numero     -> { pendenciaId, nota } — o número da ficha foi conferido
 // GET  /api/fichas-repetidas/alerta              -> (Secretaria Geral) quantos cadastros a acertar antes da assembleia geral, sem nome de ninguém
@@ -40,8 +43,8 @@ module.exports = async function (context, req) {
   const responder = (r) => { const { status, ...corpo } = r; context.res = { status: status || 200, headers: semCache, body: corpo }; };
 
   if (metodo === "GET" && acao === "") {
-    const itens = await db.listarCandidatos(pool, usuario, { limite: 200 });
-    responder({ sucesso: true, itens, total: itens.length });
+    const { itens, total } = await db.listarCandidatos(pool, usuario, { limite: 200 });
+    responder({ sucesso: true, itens, total, escopo: await db.descreverEscopo(pool, usuario) });
     return;
   }
   if (metodo === "GET" && acao === "comparar") {
@@ -49,7 +52,13 @@ module.exports = async function (context, req) {
     return;
   }
   if (metodo === "GET" && acao === "juncoes") {
-    responder({ sucesso: true, itens: await db.listarJuncoes(pool, usuario, { limite: 50 }), diasParaDesfazer: db.DIAS_DESFAZER });
+    const { itens, total } = await db.listarJuncoes(pool, usuario, { limite: 50 });
+    responder({ sucesso: true, itens, total, diasParaDesfazer: db.DIAS_DESFAZER });
+    return;
+  }
+  if (metodo === "GET" && acao === "numeros") {
+    const { itens, total, ondeEstao } = await db.listarNumeros(pool, usuario, { limite: 200 });
+    responder({ sucesso: true, itens, total, ondeEstao });
     return;
   }
   if (metodo === "GET" && acao === "pendencias") {
@@ -78,6 +87,8 @@ module.exports = async function (context, req) {
       const pa = await pessoaAlcancavel(pool, usuario, corpo.a), pb = await pessoaAlcancavel(pool, usuario, corpo.b);
       if (pa && pb && pa.membroId !== pb.membroId) fichas = [pa.membroId, pb.membroId];
     } else if (ehGeral(usuario)) {
+      // desfazer devolve as duas fichas e todos os registros de uma vez: a Geral confirma quem é (428; na Geral, a chave do aparelho) — r37-repetidas, 08/12/2026
+      if (!auth.exigirFatorRecente(req, context)) return;
       const juncaoId = auth.idDeRota(corpo.juncaoId);
       const j = juncaoId ? (await pool.request().input("id", sql.Int, juncaoId).query(`SELECT MatriculaFica, MatriculaSai FROM JuncoesFichas WHERE JuncaoId = @id`)).recordset[0] : null;
       if (j) fichas = [Number(j.MatriculaFica), Number(j.MatriculaSai)];

@@ -123,7 +123,9 @@ module.exports = async function (context, req) {
     const encerradas = await auth.revogarSessoesDoMembro(pool, sql, membroId, { exceto: Number(membroId) === Number(usuario.membroId) ? usuario.sid : null });
     await registrarAuditoria({ tabela: "ChavesAcesso", registroId: membroId, acao: "CHAVES_ACESSO_REMOVIDAS_PELA_GESTAO", usuarioId: usuario.membroId, dadosDepois: { alvoMembroId: membroId, removidas: n, sessoesEncerradas: encerradas, motivo: String(corpo.motivo || "").slice(0, 200) } }).catch(() => {});
     responder(200, { sucesso: true, mensagem: `${n ? `${n} chave(s) removida(s). Na próxima entrada, com a senha, a pessoa cadastra a chave do aparelho de novo.` : "A pessoa não tinha chave ativa."}`
-      + (encerradas ? " Os aparelhos lembrados e as sessões abertas dela foram encerrados." : " Ela não tinha aparelhos lembrados nem sessões abertas.") });
+      + (encerradas ? " Os aparelhos lembrados e as sessões abertas dela foram encerrados." : " Ela não tinha aparelhos lembrados nem sessões abertas.")
+      // o navegador do aparelho perdido pode ter guardado a matrícula e a senha (o login novo): com elas, quem está com o aparelho cadastraria outra chave
+      + " Se o aparelho foi perdido, gere também a senha provisória na ficha da pessoa: o navegador dele pode ter guardado a senha dela." });
     return;
   }
 

@@ -88,6 +88,8 @@ export interface AlvoPosse {
   /** "Vila Nova", "Área 2" (a Geral: "a Geral") */
   readonly lugarNome: string;
   readonly vagoDesde: string | null;
+  /** F6e (r36-novo2): o 2º vago porque o 2º subiu a 1º ("a Sueli"): a tela vira "Escolher o novo 2º ..." */
+  readonly subiu?: string;
 }
 
 /** quem pode tomar posse (GET estrutura/candidatos) */
@@ -174,6 +176,14 @@ export interface MeuAcesso {
   readonly naoVe: readonly string[];
   /** "O Financeiro abre direto em Liberdade; o seletor de congregação não mostra as outras." */
   readonly abre: readonly string[];
+  /** F6e (r36-saiu): o cargo que acabou há pouco pela disciplina ou pela candidatura (o aviso na Minha vida) */
+  readonly acabou: CargoQueAcabou | null;
+}
+export interface CargoQueAcabou {
+  /** "O seu cargo de 1º tesoureiro de Vila Nova acabou" e " em 30/01/2027, com a decisão do processo disciplinar. O Financeiro ... saiu do seu menu." */
+  readonly aviso: { readonly forte: string; readonly texto: string };
+  /** [["Cargo", ...], ["Acabou em", ...], ["Por quê", ...], ["Depois", ...]] */
+  readonly fatos: readonly (readonly [string, string])[];
 }
 /** GET termos-posse/meus: os meus termos de posse (os do mandato que vale) */
 export interface TermoMeuCurto { readonly termoId: number; readonly ano: number; readonly cargo: string; readonly aceito: boolean }
@@ -182,7 +192,11 @@ export interface TermoMeuCurto { readonly termoId: number; readonly ano: number;
 export type AcaoDoAviso =
   | { readonly rotulo: string; readonly tela: "preencher"; readonly alvo: AlvoPosse }
   | { readonly rotulo: string; readonly tela: "cultos" }
-  | { readonly rotulo: string; readonly tela: "assinar" };
+  | { readonly rotulo: string; readonly tela: "assinar" }
+  /** F6e (r36-vago): o cargo que acabou por causa: o "Resolver" abre o "o que fazer" (o cartão de `resolver` com a mesma chave) */
+  | { readonly rotulo: string; readonly tela: "resolver"; readonly chave: string }
+  /** F6e: o termo pendente: "Lembrar" põe o aviso no sino de quem ainda não aceitou */
+  | { readonly rotulo: string; readonly tela: "lembrar"; readonly mandatoId: number };
 export interface AvisoDoPainel {
   readonly chave: string;
   readonly icone: string;
@@ -219,14 +233,77 @@ export interface Painel {
   readonly numeros: {
     readonly vagos: number; readonly semDirigente: number; readonly termos: number; readonly paraConferir: number; readonly vencem: number;
     readonly renovados: Feitos | null;
+    /** F6e (r36-vago): o local, "6 de 7 cargos com gente" (fora de dezembro) */
+    readonly comGente: Feitos | null;
   };
   readonly precisa: readonly AvisoDoPainel[];
+  /** F6e (r36-vago): os cartões "o que fazer" dos cargos que acabaram por causa (o local; só quem põe o cargo) */
+  readonly resolver: readonly OQueFazer[];
   /** o local: quem vence em 31/12 e o que perde */
   readonly virada: { readonly ano: number; readonly faltam: string; readonly vencem: readonly { readonly nome: string; readonly sub: string }[]; readonly nota: string } | null;
   /** a área: quem precisa de atenção primeiro */
   readonly congregacoes: readonly CongregacaoDoPainel[] | null;
   /** a Geral: as áreas */
   readonly areas: readonly AreaDoPainel[] | null;
+}
+
+// ---------- F6e, O CARGO VAGO (r36-vago) ----------
+/** "1º tesoureiro vago: o que fazer": a 2ª passa a 1ª e depois se escolhe o novo 2º */
+export interface OQueFazer {
+  readonly chave: string;
+  readonly titulo: string;
+  /** "desde 30/01" */
+  readonly desde: string | null;
+  readonly passos: readonly {
+    readonly titulo: string; readonly sub: string; readonly subCurto?: string; readonly depois?: boolean;
+    readonly acao?: { readonly rotulo: string; readonly tela: "subir"; readonly mandatoId: number };
+  }[];
+  readonly nota: string;
+  readonly notaCurta: string;
+  /** "Passar a Sueli a 1ª" (o botão do celular) */
+  readonly botao: string;
+}
+/** GET estrutura/subir/{mandatoId}: a tela "O 2º passa a 1º" (r36-subir) */
+export interface TelaDoSubir {
+  readonly titulo: string; readonly sub: string;
+  readonly sobe: { readonly mandatoId: number; readonly nome: string; readonly sub: string };
+  /** "2º tesoureiro" → "1º tesoureiro", até o fim do mandato */
+  readonly de: string; readonly para: string; readonly ate: string;
+  readonly confirmo: string;
+  readonly termo: { readonly titulo: string; readonly assinaturas: readonly { readonly quem: string; readonly situacao: string; readonly dono: boolean }[] } | null;
+  readonly vai: readonly { readonly icone: string; readonly forte: string; readonly texto: string }[];
+  readonly nota: string;
+  readonly botao: string;
+  readonly lugar: { readonly tipo: LugarDoCargo; readonly id: number | null; readonly nome: string };
+}
+export interface SubiuFeito { readonly mandatoId: number; readonly termoId: number | null; readonly nome: string; readonly rotulo: string; readonly lugar: string }
+export type TipoDoVago = "subir" | "novo2" | "primeiro" | "dirigente" | "pastor" | "geral" | "outro";
+export type AcaoDoVago =
+  | { readonly tela: "subir"; readonly mandatoId: number }
+  | { readonly tela: "preencher"; readonly alvo: AlvoPosse }
+  | { readonly tela: "ficha"; readonly congregacaoId: number }
+  | { readonly tela: "area"; readonly areaId: number };
+export interface CausaDoFim { readonly chave: string; readonly texto: string; readonly curto: string; readonly tom: "verm" | "roxo" | "azul" | "cinza" }
+/** uma linha dos cargos vagos (r36-area; a Geral, r36-geral, com a causa e quem saiu) */
+export interface LinhaDoVago {
+  readonly chave: string; readonly tipo: TipoDoVago; readonly lugarTipo: LugarDoCargo; readonly lugarId: number | null;
+  /** "7 · Vila Nova" ou "Área 2" */
+  readonly congregacao: string;
+  readonly cargo: string; readonly desde: string | null;
+  readonly oQueFalta: string; readonly quemResolve: string; readonly voce: boolean; readonly daGeral: boolean;
+  readonly acao: AcaoDoVago | null;
+  /** só a Geral */
+  readonly quemSaiu?: string | null; readonly causa?: CausaDoFim | null; readonly cargoGeral?: string; readonly onde?: string;
+  readonly desdeGeral?: string | null; readonly oQueFaltaGeral?: string;
+}
+export interface CargosVagos {
+  readonly hoje: string; readonly nivel: Nivel;
+  /** "da Área 2", "a igreja toda", "de Vila Nova" */
+  readonly onde: string;
+  readonly numeros: { readonly vagos: number; readonly semDirigente: number; readonly esperandoSubir: number; readonly seus: number; readonly daGeral: number };
+  readonly linhas: readonly LinhaDoVago[];
+  /** a área: a diretoria da área está toda com gente */
+  readonly areaCompleta: boolean | null;
 }
 
 // ---------- o TERMO DE POSSE (F4: r34-posse e r35-assinar, só com a senha) — o que a rota api/EstruturaTermos devolve ----------
@@ -402,6 +479,8 @@ export interface LinhaDoAcesso {
   readonly vagoDesde?: string | null; readonly podePreencher?: boolean;
   /** quem está no cargo */
   readonly mandatoId?: number; readonly membroId?: number; readonly nome?: string; readonly aceitoEm?: string | null; readonly postoEm?: string | null;
+  /** F6e: subiu de 2º a 1º e o acesso vale pelo termo de 2º já aceito ("subiu de 2ª em 01/02") */
+  readonly subiuEm?: string; readonly subiuDe?: string;
   readonly voce?: boolean;
   /** os outros cargos da pessoa, noutros lugares ("tesoureiro da Área 2") */
   readonly outros?: readonly { readonly nivel: "CONGREGACAO" | "AREA" | "GLOBAL"; readonly texto: string }[];

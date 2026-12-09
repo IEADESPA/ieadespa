@@ -6,7 +6,10 @@
      causa de cargo: decisão final do Presidente de 08/12/2026).
      F6d (r36-varios, "Pôr no cargo: pastor da Área 4"): quem já tem um cargo ganha o outro, cada um no nível dele. Escolhida a pessoa, o servidor diz os
      cargos que ela já tem (GET estrutura/candidatos/{membroId}); com algum, a tela vira "Pôr no cargo": o aviso, "Como fica o acesso do João" (módulo,
-     hoje, com o novo cargo, pelo cargo de), a regra "Um cargo não alarga o outro" e o que vai acontecer. Sem cargo nenhum, a tela de sempre. -->
+     hoje, com o novo cargo, pelo cargo de), a regra "Um cargo não alarga o outro" e o que vai acontecer. Sem cargo nenhum, a tela de sempre.
+     F6e (r36-vago "novo2", "Escolher o novo 2º tesoureiro"): o 2º vago porque o 2º subiu a 1º. O cargo ("vago desde 01/02, quando a Sueli subiu") e a
+     congregação com o cadeado e a busca à esquerda; "Quem a busca achou" (só membros; o escolhido marcado, quem ainda não tem os 90 dias com o
+     cadeado) e o que vai acontecer à direita; "Pôr no cargo". As datas do mandato continuam (dúvida 12: sem elas não há como pôr o fim). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -15,6 +18,7 @@
   import Aviso from "../../comum/Aviso.svelte";
   import Icone from "../../comum/Icone.svelte";
   import Fatos from "../partes/Fatos.svelte";
+  import Chip from "../../comum/Chip.svelte";
   import { pedir, qs } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { dataBr, numero, primeiroNome } from "../../comum/formato";
@@ -75,7 +79,9 @@
   let recusa = $state("");
   function escolher(p: Candidato) {
     if (p.aindaNaoPode) { recusa = p.aindaNaoPode; return; }
-    pessoa = p; achados = []; busca = ""; erro = ""; recusa = "";
+    // r36-novo2: a lista fica, com o escolhido marcado, e a busca mostra o nome dele
+    if (novo2) { pessoa = p; busca = p.nome; erro = ""; recusa = ""; }
+    else { pessoa = p; achados = []; busca = ""; erro = ""; recusa = ""; }
     void lerJaTem(p);
   }
   function trocar() {
@@ -117,8 +123,8 @@
     if (c !== controleJa || !r.ok) return;
     jaTem = r.dados.jaTem && r.dados.jaTem.cargos.length ? r.dados.jaTem : null;
   }
-  // r36-varios: com quem já tem cargo, a trilha e o título do celular dizem "Pôr no cargo"
-  $effect(() => { onnome?.(jaTem ? "Pôr no cargo" : ""); });
+  // r36-varios: com quem já tem cargo, a trilha e o título do celular dizem "Pôr no cargo" (r36-novo2: o novo 2º também)
+  $effect(() => { onnome?.(jaTem || novo2 ? "Pôr no cargo" : ""); });
   const juntar = (l: readonly string[]) => (l.length <= 1 ? l[0] ?? "" : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
   // "O João já tem um cargo: 1º tesoureiro de Liberdade (nº 31). Ele continua; o novo cargo soma, cada um no nível dele." (r36)
   const avisoJa = $derived.by(() => {
@@ -138,6 +144,17 @@
     return l.length === 1 ? `O acesso de ${l[0]} não muda nada enquanto isso.` : `Os acessos de ${juntar(l.map((x, i) => (i ? `de ${x}` : x)))} não mudam nada enquanto isso.`;
   });
   const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+  // ---------- F6e (r36-novo2): o novo 2º depois que o 2º subiu ----------
+  const novo2 = $derived(!!alvo.subiu && alvo.posicao === 2 && alvo.lugarTipo !== "GLOBAL");
+  // "Vila Nova (nº 7), Área 2" (a congregação que quem vê alcança; a área, o nome dela)
+  const lugarLongo = $derived.by(() => {
+    if (alvo.lugarTipo !== "CONGREGACAO") return alvo.lugarNome;
+    const c = inicioDoModulo.dados?.congregacoes.find((x) => x.id === alvo.lugarId);
+    return c ? `${c.nome}${c.numero ? ` (nº ${c.numero})` : ""}${c.areaNome ? `, ${c.areaNome}` : ""}` : alvo.lugarNome;
+  });
+  // "da Sueli" (de "a Sueli")
+  const daQuemSubiu = $derived((alvo.subiu ?? "").replace(/^a /, "da ").replace(/^o /, "do "));
 
   // ---------- dar a posse ----------
   let erro = $state("");
@@ -203,6 +220,10 @@
       {/if}
     {/if}
   </div>
+  {@render datas()}
+{/snippet}
+
+{#snippet datas()}
   <div class="datas">
     <div class="campo">
       <label class="rot" for="posse-inicio">Começa em</label>
@@ -213,6 +234,45 @@
       <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-fim" type="date" min={inicio} max={`${inicio.slice(0, 4)}-12-31`} value={fim} oninput={(e) => (fim = e.currentTarget.value)} /></div>
     </div>
   </div>
+{/snippet}
+
+<!-- r36-novo2: a busca, a lista que fica (o escolhido marcado) e o que vai acontecer -->
+{#snippet buscaNovo2()}
+  <div class="campo">
+    <label class="rot" for="posse-quem">{`Quem vai ser o ${cargoMinusculo}`}</label>
+    <div class="caixa busca"><Icone nome="busca" tam={16} traco={2} />
+      <input id="posse-quem" type="search" placeholder="Nome ou matrícula" autocomplete="off" value={busca} oninput={(e) => procurar(e.currentTarget.value)} />
+    </div>
+    {#if recusa}
+      <div class="recusa" role="alert"><Icone nome="alerta" tam={18} traco={2} /><span><strong>Ainda não pode.</strong>{recusa.replace(/^Ainda não pode\./, "")}</span></div>
+    {/if}
+  </div>
+{/snippet}
+{#snippet achadosNovo2()}
+  <Cartao titulo="Quem a busca achou">
+    {#snippet direita()}<Chip tom="info">só membros</Chip>{/snippet}
+    {#if erroBusca}<p class="msg erro" role="alert">{erroBusca}</p>
+    {:else if buscando}<p class="msg">Procurando…</p>
+    {:else if !achados.length}<p class="msg">{busca.trim().length >= 2 ? "Ninguém com esse nome ou matrícula pode tomar posse deste cargo." : "Procure pelo nome ou pela matrícula."}</p>{/if}
+    {#if achados.length}
+      <ul class="lista-n2">
+        {#each achados as p (p.membroId)}
+          {@const sel = pessoa?.membroId === p.membroId}
+          <li class:sel><button type="button" aria-pressed={sel} onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={30} cor="#15803D" />
+            <span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDaLista(p)}</small></span>
+            {#if sel}<Chip tom="ok">escolhido</Chip>{:else if p.aindaNaoPode}<span class="cadeado" title="Ainda não tem os 90 dias de membro"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}
+          </button></li>
+        {/each}
+      </ul>
+    {/if}
+  </Cartao>
+{/snippet}
+{#snippet vaiNovo2()}
+  <ul class="vai">
+    <li><span class="ic"><Icone nome="doc" tam={15} traco={2.2} /></span><span>{pessoa ? quem : "Quem você escolher"} recebe o termo de posse de {cargoMinusculo}.</span></li>
+    <li><span class="ic"><Icone nome="chave" tam={15} traco={2.2} /></span><span>O acesso vale desde o aceite: o mesmo perfil {daQuemSubiu}, só {alvo.lugarNome}.</span></li>
+    <li><span class="ic"><Icone nome="grafico" tam={15} traco={2.2} /></span><span>O aviso do cargo vago sai do painel.</span></li>
+  </ul>
 {/snippet}
 
 {#snippet vai()}
@@ -235,8 +295,8 @@
 
 {#snippet botao()}
   {#if erro}<p class="msg erro" role="alert">{erro}</p>{/if}
-  {#if jaTem}
-    <Botao tipo="ouro" icone="chave" tam="grande" largo ocupado={enviando} onclick={() => void darPosse()}>Pôr no cargo</Botao>
+  {#if jaTem || novo2}
+    <Botao tipo="ouro" icone="chave" tam="grande" largo ocupado={enviando} desligado={!pessoa} onclick={() => void darPosse()}>Pôr no cargo</Botao>
   {:else}
     <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={enviando} desligado={!pessoa} onclick={() => void darPosse()}>{ehDirigente ? "Pôr o dirigente" : "Dar a posse"}</Botao>
   {/if}
@@ -271,7 +331,19 @@
 {/snippet}
 
 <div class="posse" class:celular>
-  {#if celular}
+  {#if celular && novo2 && !jaTem}
+    <div class="pilha n2">
+      <div class="campo">
+        <span class="rot">O cargo</span>
+        <div class="caixa fixa"><Icone nome="cadeado" tam={16} traco={2} /><span>{alvo.rotulo} · {alvo.lugarNome}</span></div>
+      </div>
+      {@render buscaNovo2()}
+      {@render datas()}
+      {@render achadosNovo2()}
+      <Cartao titulo="O que vai acontecer">{@render vaiNovo2()}</Cartao>
+      {@render botao()}
+    </div>
+  {:else if celular}
     <div class="pilha">
       {@render campos()}
       {#if jaTem}
@@ -293,6 +365,34 @@
         {@render tabelaJa(jaTem)}
         {@render regraJa(jaTem)}
         <Cartao titulo="O que vai acontecer">{@render vaiJa()}</Cartao>
+        {@render botao()}
+      </div>
+    </div>
+  {:else if novo2}
+    <Cabecalho titulo={`Escolher o novo ${cargoMinusculo}`} sub={`o cargo leva o acesso, por isso só membro com 90 dias ou mais · ${dataBr(hoje)}`}>
+      {#snippet acoes()}<Botao tipo="linha" icone="voltar" onclick={() => voltar()}>Cancelar</Botao>{/snippet}
+    </Cabecalho>
+    <div class="dois n2">
+      <div class="col">
+        <Cartao titulo="O cargo">
+          <div class="pilha">
+            <div class="campo">
+              <span class="rot">Cargo</span>
+              <div class="caixa fixa"><Icone nome="cadeado" tam={16} traco={2} /><span>{alvo.rotulo}{alvo.vagoDesde ? ` (vago desde ${dataBr(alvo.vagoDesde).slice(0, 5)}, quando ${alvo.subiu} subiu)` : ` (vago, quando ${alvo.subiu} subiu)`}</span></div>
+            </div>
+            <div class="campo">
+              <span class="rot">{alvo.lugarTipo === "AREA" ? "Área" : "Congregação"}</span>
+              <div class="caixa fixa"><Icone nome="cadeado" tam={16} traco={2} /><span>{lugarLongo}</span></div>
+            </div>
+            {@render buscaNovo2()}
+            {@render datas()}
+          </div>
+        </Cartao>
+        <p class="nota fora">Os congregados não aparecem na busca: não têm cargo. Quem ainda não tem os 90 dias aparece com o cadeado e a data.</p>
+      </div>
+      <div class="col">
+        {@render achadosNovo2()}
+        <Cartao titulo="O que vai acontecer">{@render vaiNovo2()}</Cartao>
         {@render botao()}
       </div>
     </div>
@@ -319,6 +419,16 @@
   /* F6d (r36-varios): o cargo à esquerda, "Como fica o acesso" à direita */
   .dois.ja { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); }
   .tit-ja { font-size: 14.5px; color: var(--sv-titulo); }
+  /* F6e (r36-novo2): o cargo à esquerda, a busca achou e o que vai acontecer à direita */
+  .dois.n2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+  .n2 .fixa { border-style: dashed; }
+  .lista-n2 { list-style: none; margin: 0 -16px; padding: 0; display: flex; flex-direction: column; }
+  .lista-n2 li + li { border-top: 1px solid var(--sv-linha); }
+  .lista-n2 li.sel { background: #FFF8E1; box-shadow: inset 3px 0 0 #FFB800; }
+  .lista-n2 button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 46px; background: transparent; border: 0; padding: 4px 16px; font: inherit; cursor: pointer;
+    text-align: left; color: inherit; }
+  .lista-n2 button:focus-visible { outline: 3px solid #FFB800; outline-offset: -3px; }
+  .celular .lista-n2 button { min-height: 42px; }
   .tab { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
   .tab th { text-align: left; font-size: 12px; font-weight: 600; color: var(--sv-suave); padding: 0 14px; height: 34px; background: var(--sv-fundo); }
   .tab td { padding: 4px 14px; height: 44px; border-top: 1px solid var(--sv-linha); color: var(--sv-texto); vertical-align: middle; }

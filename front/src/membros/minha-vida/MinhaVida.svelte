@@ -82,7 +82,12 @@
   // não tem cargo não vê o cartão. A casca antiga, sem abrirMeuAcesso, também não.
   interface CargoCurto { titulo: string; nivel: string }
   let meusCargos = $state<CargoCurto[]>([]);
-  if (typeof ponte().abrirMeuAcesso === "function") void pedir<{ cargos: CargoCurto[] }>("/termos-posse/meu-acesso").then((r) => { if (r.ok) meusCargos = r.dados.cargos; });
+  // F6e (r36-vago "saiu"): o cargo que acabou há pouco pela disciplina ou pela candidatura: o aviso, "O que continua" e "O seu cargo" no alto
+  interface CargoQueAcabou { aviso: { forte: string; texto: string }; fatos: [string, string][] }
+  let acabou = $state<CargoQueAcabou | null>(null);
+  if (typeof ponte().abrirMeuAcesso === "function") void pedir<{ cargos: CargoCurto[]; acabou?: CargoQueAcabou | null }>("/termos-posse/meu-acesso").then((r) => {
+    if (r.ok) { meusCargos = r.dados.cargos; acabou = r.dados.acabou ?? null; }
+  });
   const resumoDoAcesso = $derived(meusCargos.length === 1 ? meusCargos[0]!.titulo
     : meusCargos.every((c) => c.nivel !== "SEM_CARGO") ? `${meusCargos.length} cargos, cada um no nível dele` : `${meusCargos.length} acessos, cada um no nível dele`);
   // como no desenho: o menu principal recolhido (o trilho) enquanto a ficha está aberta; ao sair, volta a escolha da pessoa
@@ -255,8 +260,28 @@
   </Cartao>
 {/snippet}
 
+<!-- r36-vago "saiu" (o Marcos): o aviso em âmbar; "O que continua" e "O seu cargo" lado a lado (no celular, um embaixo do outro), com a nota -->
+{#snippet cargoAcabou(a: CargoQueAcabou)}
+  <Aviso tom="alerta"><strong>{a.aviso.forte}</strong>{a.aviso.texto}</Aviso>
+  <div class="saiu">
+    <Cartao titulo="O que continua">
+      <ul class="continua">
+        <li><span class="ic-c"><Icone nome="igreja" tam={15} traco={2.2} /></span><span>Minha vida, a agenda e os avisos da igreja, como sempre.</span></li>
+        <li><span class="ic-c"><Icone nome="dinheiro" tam={15} traco={2.2} /></span><span>As suas contribuições e os recibos continuam aqui.</span></li>
+      </ul>
+    </Cartao>
+    <div class="saiu-col">
+      <Cartao titulo="O seu cargo">
+        <dl class="fatos-c">{#each a.fatos as [rot, val] (rot)}<div><dt>{rot}</dt><dd>{val}</dd></div>{/each}</dl>
+      </Cartao>
+      {#if !tela.celular}<p class="nota-c">Para ter um cargo de novo, o caminho é o de todo membro: ser posto no cargo outra vez, com o termo.</p>{/if}
+    </div>
+  </div>
+{/snippet}
+
 {#snippet conteudo()}
   {#if parte === "linha"}
+    {#if acabou}{@render cargoAcabou(acabou)}{/if}
     {#if termoDoCartao}
       {@const t = termoDoCartao}
       <section class="termo" class:aceito={t.aceito}>
@@ -450,6 +475,21 @@
 
 <style>
   .minha { display: flex; flex-direction: column; }
+  /* F6e (r36-vago "saiu") */
+  .saiu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: start; }
+  .celular .saiu { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .saiu-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .continua { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .continua li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; font-size: 12.5px; line-height: 1.45; color: var(--sv-texto); }
+  .continua li + li { border-top: 1px solid var(--sv-linha); }
+  .ic-c { width: 22px; height: 22px; flex: none; border-radius: 6px; background: #E8EEFB; color: #1D4ED8; display: flex; align-items: center; justify-content: center; }
+  .fatos-c { display: flex; flex-direction: column; margin: 0; }
+  .fatos-c div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; padding: 6px 0; }
+  .celular .fatos-c div { grid-template-columns: 84px minmax(0, 1fr); padding: 5px 0; }
+  .fatos-c div + div { border-top: 1px solid var(--sv-linha); }
+  .fatos-c dt { font-size: 12.5px; color: var(--sv-suave); line-height: 1.4; }
+  .fatos-c dd { margin: 0; font-size: 13px; font-weight: 700; color: var(--sv-titulo); line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+  .nota-c { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--sv-suave); }
   .termo { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--sv-raio); border: 2px solid var(--sv-ouro); background: var(--sv-ouro-tinta); color: var(--sv-icone); }
   .termo.aceito { border: 1px solid var(--sv-borda); background: var(--sv-sup); }
   .t-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }

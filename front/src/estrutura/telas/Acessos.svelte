@@ -51,6 +51,8 @@
   const doPerfil = (l: LinhaDoAcesso) => (l.semCargo && l.perfil ? `com o perfil de ${l.perfil.toLowerCase()}` : undefined);
   const curta = (iso: string | null | undefined) => (iso ? dataBr(iso).slice(0, 5) : "");
   function desde(l: LinhaDoAcesso): string {
+    // F6e: quem subiu de 2º a 1º vale pelo termo de 2º já aceito até aceitar o de 1º
+    if (l.situacao === "ok" && l.subiuEm) return `subiu de ${l.subiuDe ?? "2º"} em ${curta(l.subiuEm)}`;
     if (l.situacao === "ok") return l.aceitoEm ? `aceite em ${curta(l.aceitoEm)}` : "valendo";
     if (l.situacao === "termo") return l.postoEm ? `posto em ${curta(l.postoEm)}` : "esperando o termo";
     if (l.situacao === "geral") return l.ate ? `até ${curta(l.ate)}` : "dado pela Geral";

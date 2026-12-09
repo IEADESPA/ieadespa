@@ -2,7 +2,12 @@
      vê — os números, o "Precisa de você" (o cargo vago com o "Preencher ›" / "Pôr ›", a virada do ano, os cultos para conferir) e, à direita, a
      virada do ano (local), as congregações que precisam de atenção primeiro (área) ou as áreas (Geral). O filtro "Só o que eu preciso resolver" deixa
      só os avisos que quem vê resolve; "Tudo do meu nível" mostra também os outros e, na área, as congregações em dia. No celular: três números, o
-     filtro, o "Precisa de você" e a lista curta ("Vem aí", "Quem precisa de atenção primeiro", "As áreas com mais coisa"). -->
+     filtro, o "Precisa de você" e a lista curta ("Vem aí", "Quem precisa de atenção primeiro", "As áreas com mais coisa").
+     F6e (r36-vago, o painel de Vila Nova): o cargo que acabou por causa aparece "o cargo do Marcos acabou · Resolver ›" (sem a causa); o "Resolver"
+     marca o aviso e abre, à direita (no celular, embaixo, com o botão dourado), o "o que fazer": a 2ª passa a 1ª e depois se escolhe o novo 2º. O
+     termo pendente tem o "Lembrar ›" (o aviso no sino). Fora de dezembro, os números do local são os da r36 (o termo pendente e o dado para conferir
+     em ouro, "6 de 7 cargos com gente"); em dezembro, os da r32 (o "vencem em 31/12"), com a virada à direita quando não há o que resolver. Na área
+     e na Geral, o número "cargos vagos" abre a lista dos cargos vagos (r36-area, r36-geral). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -12,9 +17,11 @@
   import Chip from "../../comum/Chip.svelte";
   import type { TomChip } from "../../comum/tipos";
   import { dataBr, numero, plural } from "../../comum/formato";
+  import Botao from "../../comum/Botao.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
+  import { ponte } from "../../comum/ponte";
   import { ir } from "../estado.svelte";
-  import type { AvisoDoPainel, Painel, Tom } from "../tipos";
+  import type { AvisoDoPainel, Lembrado, OQueFazer, Painel, Tom } from "../tipos";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -49,12 +56,20 @@
 
   // os tons do desenho nas cores do Chip comum; os números com cor (vermelho e ouro) só quando passam de zero
   const TOM: Record<Tom, TomChip> = { verm: "atrasado", ouro: "pendente", verde: "ok" };
-  interface Numero { readonly v: string; readonly rotulo: string; readonly curto: string; readonly tom: Tom | null }
+  interface Numero { readonly v: string; readonly rotulo: string; readonly curto: string; readonly tom: Tom | null; readonly vagos?: true }
+  // r36-vago: fora de dezembro, o local mostra "6 de 7 cargos com gente" no lugar do "vencem em 31/12" (a r32, em dezembro)
+  const r36Local = $derived(!!painel && painel.nivel === "local" && !!painel.numeros.comGente && painel.hoje.slice(5, 7) !== "12");
   const numeros = $derived.by((): Numero[] => {
     if (!painel) return [];
     const n = painel.numeros;
     const cor = (v: number, tom: Tom): Tom | null => (v > 0 ? tom : null);
-    const vagos: Numero = { v: numero(n.vagos), rotulo: plural(n.vagos, "cargo vago", "cargos vagos"), curto: plural(n.vagos, "cargo vago", "cargos vagos"), tom: cor(n.vagos, "verm") };
+    const vagos: Numero = { v: numero(n.vagos), rotulo: plural(n.vagos, "cargo vago", "cargos vagos"), curto: plural(n.vagos, "cargo vago", "cargos vagos"), tom: cor(n.vagos, "verm"),
+      ...(painel.nivel !== "local" ? { vagos: true as const } : {}) };
+    if (r36Local && n.comGente) {
+      return [vagos, { v: numero(n.termos), rotulo: plural(n.termos, "termo pendente", "termos pendentes"), curto: plural(n.termos, "termo", "termos"), tom: cor(n.termos, "ouro") },
+        { v: numero(n.paraConferir), rotulo: plural(n.paraConferir, "dado para conferir", "dados para conferir"), curto: "conferir", tom: cor(n.paraConferir, "ouro") },
+        { v: `${n.comGente.feitos} de ${n.comGente.total}`, rotulo: "cargos com gente", curto: "com gente", tom: null }];
+    }
     const termos: Numero = { v: numero(n.termos), rotulo: plural(n.termos, "termo pendente", "termos pendentes"), curto: plural(n.termos, "termo", "termos"),
       tom: painel.nivel === "local" ? null : cor(n.termos, "ouro") };
     const semDir: Numero = { v: numero(n.semDirigente), rotulo: plural(n.semDirigente, "congregação sem dirigente", "congregações sem dirigente"), curto: "sem dirigente",
@@ -69,12 +84,33 @@
   });
   const numerosVistos = $derived(celular ? numeros.slice(0, 3) : numeros);
 
+  // F6e: o "o que fazer" marcado (o primeiro, até a pessoa tocar noutro "Resolver")
+  let escolhido = $state<string | null>(null);
+  const cartao = $derived.by((): OQueFazer | null => {
+    if (!painel || !painel.resolver.length) return null;
+    return painel.resolver.find((c) => c.chave === escolhido) ?? painel.resolver[0] ?? null;
+  });
+  const marcado = (a: AvisoDoPainel) => !!cartao && a.acao?.tela === "resolver" && a.acao.chave === cartao.chave;
+  let lembrando = $state<number | null>(null);
+  async function lembrar(mandatoId: number) {
+    if (lembrando) return;
+    lembrando = mandatoId;
+    const r = await pedir<Lembrado>(`/estrutura/lembrar/${mandatoId}`, { metodo: "POST", corpo: {} });
+    lembrando = null;
+    if (!r.ok) { avisarFalha(r); return; }
+    ponte().avisar(r.dados.criada ? `Lembrete posto no sino de ${r.dados.nome}.` : `${r.dados.nome} já tinha sido lembrado: o aviso continua no sino.`, "sucesso");
+  }
   function fazer(a: AvisoDoPainel) {
     if (!a.acao) return;
     if (a.acao.tela === "preencher") ir({ tela: "preencher", alvo: a.acao.alvo });
     else if (a.acao.tela === "assinar") ir({ tela: "assinar" });
+    else if (a.acao.tela === "resolver") {
+      escolhido = a.acao.chave;
+      if (celular) document.getElementById("o-que-fazer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (a.acao.tela === "lembrar") void lembrar(a.acao.mandatoId);
     else ir({ tela: "cultos" });
   }
+  const subir = (c: OQueFazer) => { const p = c.passos.find((x) => x.acao); if (p?.acao) ir({ tela: "subir", mandatoId: p.acao.mandatoId }); };
   const abrirCongregacao = (id: number) => ir({ tela: "ficha", congregacaoId: id, aba: "resumo" });
   const abrirArea = (id: number | null) => { if (id) ir({ tela: "area", areaId: id }); };
   // o "29 dias" do aviso e do celular (o cartão da virada do notebook diz "faltam 29 dias")
@@ -98,7 +134,8 @@
         {#each avisosVisiveis as a (a.chave)}
           <li>
             {#if a.acao}
-              <button type="button" class="aviso" onclick={() => fazer(a)}>
+              <button type="button" class="aviso" class:sel={marcado(a)} aria-current={marcado(a) ? "true" : undefined}
+                disabled={a.acao.tela === "lembrar" && lembrando === a.acao.mandatoId} onclick={() => fazer(a)}>
                 <span class="ic {a.tom}" aria-hidden="true"><Icone nome={a.icone} tam={17} traco={2} /></span>
                 <span class="txt"><strong>{a.titulo}</strong><small>{a.sub}</small></span>
                 <span class="acao">{celular ? "›" : `${a.acao.rotulo} ›`}</span>
@@ -115,6 +152,26 @@
       </ul>
       {#if avisos.length > LIMITE && !todos}<button type="button" class="mais" onclick={() => (todos = true)}>Ver todos ({avisos.length}) ›</button>{/if}
     {/if}
+  </Cartao>
+{/snippet}
+
+<!-- r36-vago: "1º tesoureiro vago: o que fazer" (os passos, o "depois" e a nota; no celular, sem os botões dos passos) -->
+{#snippet oQueFazer(c: OQueFazer)}
+  <Cartao titulo={c.titulo} id="o-que-fazer">
+    {#snippet direita()}{#if c.desde}<Chip tom="atrasado">{c.desde}</Chip>{/if}{/snippet}
+    <ol class="passos">
+      {#each c.passos as p, i (i)}
+        <li>
+          <span class="n" aria-hidden="true">{i + 1}</span>
+          <span class="txt passo"><strong>{p.titulo}</strong><small>{celular && p.subCurto ? p.subCurto : p.sub}</small></span>
+          {#if !celular}
+            {#if p.acao}{@const ac = p.acao}<button type="button" class="link-acao" onclick={() => ir({ tela: "subir", mandatoId: ac.mandatoId })}>{ac.rotulo} ›</button>
+            {:else if p.depois}<span class="depois">depois</span>{/if}
+          {/if}
+        </li>
+      {/each}
+    </ol>
+    <p class="nota">{celular ? c.notaCurta : c.nota}</p>
   </Cartao>
 {/snippet}
 
@@ -136,14 +193,22 @@
     {/if}
     <div class="nums" style:grid-template-columns={`repeat(${numerosVistos.length}, minmax(0, 1fr))`}>
       {#each numerosVistos as n (n.rotulo)}
-        <div class="num"><strong class="sv-num {n.tom ?? ''}">{n.v}</strong><span>{celular ? n.curto : n.rotulo}</span></div>
+        {#if n.vagos}
+          <button type="button" class="num abre" onclick={() => ir({ tela: "vagos" })}><strong class="sv-num {n.tom ?? ''}">{n.v}</strong><span>{celular ? n.curto : n.rotulo}</span></button>
+        {:else}
+          <div class="num"><strong class="sv-num {n.tom ?? ''}">{n.v}</strong><span>{celular ? n.curto : n.rotulo}</span></div>
+        {/if}
       {/each}
     </div>
 
     {#if celular}
       {@render filtro()}
       {@render precisa()}
-      {#if p.nivel === "local" && p.virada}
+      {#if p.nivel === "local" && cartao}
+        {@const c = cartao}
+        {@render oQueFazer(c)}
+        <Botao tipo="ouro" icone="check" tam="grande" largo onclick={() => subir(c)}>{c.botao}</Botao>
+      {:else if p.nivel === "local" && p.virada}
         <strong class="faixa">Vem aí</strong>
         <ul class="lista-cel">
           <li><span class="txt"><strong>A virada do ano</strong><small>{p.virada.vencem.length} {plural(p.virada.vencem.length, "vence", "vencem")} em 31/12 · a de {p.virada.ano} em janeiro</small></span>
@@ -172,9 +237,11 @@
         {:else}<p class="vazio">Todas as áreas em dia.</p>{/if}
       {/if}
     {:else}
-      <div class="dois {p.nivel}">
+      <div class="dois {p.nivel}" class:r36={!!cartao}>
         {@render precisa()}
-        {#if p.nivel === "local" && p.virada}
+        {#if p.nivel === "local" && cartao}
+          {@render oQueFazer(cartao)}
+        {:else if p.nivel === "local" && p.virada}
           {@const v = p.virada}
           <Cartao titulo="A virada do ano: vencem em 31/12">
             {#snippet direita()}<Chip tom="pendente">{v.faltam}</Chip>{/snippet}
@@ -260,6 +327,23 @@
   .aviso { font: inherit; width: 100%; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 4px 0; background: transparent; border: 0; text-align: left; color: inherit; }
   button.aviso { cursor: pointer; }
   button.aviso:hover .acao { text-decoration: underline; }
+  /* r36-vago: o aviso marcado (o "o que fazer" aberto ao lado) */
+  .avisos li:has(.aviso.sel) { margin: 0 -16px; padding: 0 16px; background: #FFF8E1; box-shadow: inset 3px 0 0 #FFB800; }
+  button.aviso:disabled { cursor: progress; opacity: .7; }
+  .num.abre { font: inherit; text-align: left; cursor: pointer; color: inherit; }
+  .num.abre:hover { border-color: var(--sv-link); }
+  .num.abre:focus-visible, .link-acao:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
+  .passos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .passos li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; }
+  .passos li + li { border-top: 1px solid var(--sv-linha); }
+  .passos .n { width: 26px; height: 26px; border-radius: 13px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 800;
+    background: #FFB800; color: #0A2342; }
+  .txt.passo strong { font-size: 13.5px; font-weight: 700; white-space: normal; }
+  .txt.passo small { font-size: 12.5px; white-space: normal; line-height: 1.35; }
+  .link-acao { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+  .link-acao:hover { text-decoration: underline; }
+  .depois { font-size: 12px; color: var(--sv-suave); white-space: nowrap; }
+  .dois.r36 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
   .celular .aviso { min-height: 50px; }
   .ic { width: 32px; height: 32px; border-radius: 9px; flex: none; display: flex; align-items: center; justify-content: center; }
   .ic.verm { background: #FDE4E4; color: #B91C1C; }

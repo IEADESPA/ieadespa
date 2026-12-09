@@ -79,6 +79,27 @@ async function parteBanco() {
   ok((await erroDe(() => ficha(13, { telefone: "91988880000" }))) === 0, "outro celular: grava");
   ok((await erroDe(() => ficha(14, { telefone: "não tem" }))) === 0 && (await erroDe(() => ficha(15, { telefone: "não tem" }))) === 0, "o valor com letras não colide");
   ok((await erroDe(() => ficha(16, { telefone: "" }))) === 0 && (await erroDe(() => ficha(17, { telefone: "" }))) === 0, "o celular vazio não colide");
+  // o código do país e o 0 da frente saem da chave (portão de 09/12/2026): o mesmo número copiado do WhatsApp ou da planilha colide
+  ok((await erroDe(() => ficha(18, { telefone: "+55 (91) 98888-7777" }))) === 2601, "o mesmo celular com +55: o banco recusa");
+  ok((await erroDe(() => ficha(19, { telefone: "091 98888-7777" }))) === 2601, "o mesmo celular com o 0 do DDD: o banco recusa");
+  ok((await erroDe(() => ficha(25, { telefone: "0055 91 98888-7777" }))) === 2601, "o mesmo celular com 0055: o banco recusa");
+  ok((await escalar(`SELECT TelefoneChave FROM MembroReferencia WHERE MembroId = ${ID(10)}`)) === "91988887777", "a chave é o número com o DDD", null);
+  await ficha(26, { telefone: "+55 91 3222-1111" });
+  ok((await escalar(`SELECT TelefoneChave FROM MembroReferencia WHERE MembroId = ${ID(26)}`)) === "9132221111"
+    && (await erroDe(() => ficha(27, { telefone: "(91) 3222-1111" }))) === 2601, "o fixo com +55 e sem: a mesma chave");
+  // a chave do banco é a mesma da API (shared/dadosUnicos.js, chaveTelefone) em cada formato
+  const regrasUnicos = require(L.path.join(L.API, "shared", "dadosUnicos.js"));
+  const formatos = ["+55 (91) 98100-0040", "5591981000041", "091 98100-0042", "(091) 3100-0043", "0055 91 98100-0044", "+55 091 98100-0045", "(55) 98100-0046",
+    "+55 (55) 98100-0047", "98100-0048", "+1 555 0100049", "0 91 3100-0050", "91.98100.0051"];
+  const diferentes = [];
+  for (let i = 0; i < formatos.length; i++) {
+    await ficha(40 + i, { telefone: formatos[i] });
+    const doBanco = await escalar(`SELECT TelefoneChave FROM MembroReferencia WHERE MembroId = ${ID(40 + i)}`);
+    if (doBanco !== regrasUnicos.chaveTelefone(formatos[i])) diferentes.push({ v: formatos[i], banco: doBanco, api: regrasUnicos.chaveTelefone(formatos[i]) });
+  }
+  ok(diferentes.length === 0, `a chave do celular no banco é a mesma da API (${formatos.length} formatos)`, diferentes);
+  ok((await erroDe(() => ficha(28, { telefone: "(55) 99999-8888" }))) === 0
+    && (await escalar(`SELECT TelefoneChave FROM MembroReferencia WHERE MembroId = ${ID(28)}`)) === "55999998888", "o DDD 55 não é confundido com o código do país");
 
   // 4. o nome
   await ficha(20, { nome: "  José   da  Conceição Teste " });
@@ -251,6 +272,12 @@ async function parteRotas() {
   const campo = (quem, membroId, corpo) => chamarRota("EdicaoFicha/index.js", { metodo: "POST", token: tok[quem](), binding: { membroId: String(membroId), acao: "campo" }, corpo });
   r = await campo("va", ID(103), { campo: "telefone", valor: "(91) 98108-0101" });
   ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && r.body.matricula === ID(101), "o celular de outra ficha da Vila A: recusa, com a ficha", corpoDe(r));
+  r = await campo("va", ID(103), { campo: "telefone", valor: "+55 (91) 98108-0101" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && r.body.matricula === ID(101), "o mesmo celular com +55: recusa, com a ficha", corpoDe(r));
+  r = await campo("va", ID(103), { campo: "telefone", valor: "091 98108-0101" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "telefone", "o mesmo celular com o 0 do DDD: recusa", corpoDe(r));
+  r = await conferir(tok.va(), { telefone: "+55 91 98108-0101" });
+  ok(r.body.bloqueia === true && r.body.repetidos[0] && r.body.repetidos[0].matricula === ID(101), "a conferência ao digitar acha o celular com +55", corpoDe(r));
   r = await campo("va", ID(103), { campo: "email", valor: "BRUNO.unico@example.org" });
   ok(r.body.sucesso === false && r.body.campoRepetido === "email" && r.body.matricula === undefined && !/Bruno/.test(corpoDe(r)), "o e-mail de uma ficha fora do alcance: recusa sem dizer de quem", corpoDe(r));
   r = await campo("geral", ID(103), { campo: "nome", valor: "bruno unico teste e2e108" });

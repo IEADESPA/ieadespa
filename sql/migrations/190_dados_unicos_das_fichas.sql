@@ -8,7 +8,9 @@
 --
 -- A comparação é normalizada (a mesma régua da API):
 --   * EmailChave    — o e-mail em minúsculas e sem espaço nenhum;
---   * TelefoneChave — o celular só com os dígitos (saem espaço, parênteses, traço, ponto, "+" e "/");
+--   * TelefoneChave — o celular só com os dígitos (saem espaço, parênteses, traço, ponto, "+" e "/"), sem o código do país (55) e sem o 0 da frente do DDD
+--                     (ajuste do portão de 09/12/2026, feito neste arquivo porque a 190 ainda não tinha rodado na homologação nem na produção: só no LocalDB,
+--                     cuja base "cenario-190" se prepara de novo com `bash rodar.sh preparar-190`);
 --   * NomeChave     — o nome sem os espaços das pontas e com os espaços repetidos juntos, comparado SEM acento e SEM maiúscula (COLLATE ..._CI_AI).
 -- São colunas CALCULADAS e guardadas (PERSISTED): seguem sozinhas qualquer gravação do e-mail, do celular ou do nome, por qualquer caminho.
 --
@@ -42,11 +44,24 @@ IF COL_LENGTH('dbo.MembroReferencia', 'EmailChave') IS NULL
              ELSE N'#' + CONVERT(NVARCHAR(11), MembroId) END) PERSISTED;
 GO
 
+-- O celular sem o código do país e sem o 0 da frente do DDD (a mesma conta de chaveTelefone, em shared/dadosUnicos.js): o número nacional tem 10 ou 11
+-- dígitos, então só o que passa disso perde a frente, na ordem "0055", "55" + "0", "55", "0" (o DDD 55, com 11 dígitos, fica). Abaixo, D é sempre a mesma
+-- expressão: o Telefone sem espaço, parênteses, traço, ponto, "+" e "/".
 IF COL_LENGTH('dbo.MembroReferencia', 'TelefoneChave') IS NULL
     ALTER TABLE dbo.MembroReferencia ADD TelefoneChave AS CONVERT(NVARCHAR(24),
         CASE WHEN REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'') LIKE N'%[0-9]%'
               AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'') NOT LIKE N'%[^0-9]%'
-             THEN REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'')
+             THEN SUBSTRING(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N''),
+                  1 + CASE
+                      WHEN LEN(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'')) >= 14
+                       AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'') LIKE N'0055%' THEN 4
+                      WHEN LEN(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'')) >= 13
+                       AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'') LIKE N'550%' THEN 3
+                      WHEN LEN(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'')) >= 12
+                       AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'') LIKE N'55%' THEN 2
+                      WHEN LEN(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'')) >= 11
+                       AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Telefone, N' ', N''), N'(', N''), N')', N''), N'-', N''), N'.', N''), N'+', N''), N'/', N'') LIKE N'0%' THEN 1
+                      ELSE 0 END, 24)
              ELSE N'#' + CONVERT(NVARCHAR(11), MembroId) END) PERSISTED;
 GO
 

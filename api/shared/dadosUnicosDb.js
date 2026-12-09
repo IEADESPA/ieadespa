@@ -14,7 +14,7 @@ const PARAM = {
   nome: { tipo: () => sql.NVarChar(200), valor: ate(200, regras.nomeParaBanco), filtro: "NomeChave = @nome" },
   email: { tipo: () => sql.NVarChar(160), valor: ate(160, regras.chaveEmail), filtro: "EmailChave = @email" },
   telefone: { tipo: () => sql.NVarChar(24), valor: ate(24, regras.chaveTelefone), filtro: "TelefoneChave = @telefone" },
-  cpf: { tipo: () => sql.Char(11), valor: (v) => { const d = regras.chaveTelefone(v); return d && d.length === 11 ? d : null; }, filtro: "Cpf = @cpf" }
+  cpf: { tipo: () => sql.Char(11), valor: (v) => { const d = regras.soDigitos(v); return d && d.length === 11 ? d : null; }, filtro: "Cpf = @cpf" }
 };
 
 // rq: () => request (do pool ou da transação). valores: { nome?, email?, telefone?, cpf? }. excluirMembroId: a ficha em edição (ela mesma não conta).

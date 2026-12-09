@@ -46,6 +46,11 @@ describe("procurar: uma ida ao banco, só os campos que vieram, com o valor norm
     expect(r.get("nome").membroId).toBe(41);
     expect(r.has("telefone")).toBe(false);
   });
+  test("o celular com +55 ou 0 na frente vai com a chave do número; o CPF com 0 na frente fica inteiro", async () => {
+    const p = await poolSimulado();
+    await dudb.procurar(() => p.request(), { telefone: "+55 (91) 98888-7777", cpf: "012.345.678-90" });
+    expect(mockConsultas[0].inputs).toMatchObject({ telefone: "91988887777", cpf: "01234567890" });
+  });
   test("só o e-mail: a consulta não procura os outros campos", async () => {
     const p = await poolSimulado();
     await dudb.procurar(() => p.request(), { email: "a@b.com" });

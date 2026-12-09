@@ -19,6 +19,21 @@ describe("as chaves normalizadas (a mesma régua das colunas calculadas da migra
     expect(du.chaveTelefone("")).toBeNull();
     expect(du.chaveTelefone(null)).toBeNull();
   });
+  test("celular: o +55 e o 0 da frente saem (o número com o DDD é a chave; portão de 09/12/2026)", () => {
+    for (const v of ["+55 (91) 98888-7777", "5591988887777", "091 98888-7777", "(091) 98888-7777", "0055 91 98888-7777", "+55 091 98888-7777"]) {
+      expect([v, du.chaveTelefone(v)]).toEqual([v, "91988887777"]);
+    }
+    expect(du.chaveTelefone("+55 91 3222-1111")).toBe("9132221111");   // o fixo, com o código do país
+    expect(du.chaveTelefone("091 3222-1111")).toBe("9132221111");      // o fixo, com o 0
+    expect(du.chaveTelefone("(55) 99999-8888")).toBe("55999998888");   // o DDD 55 (RS) não é o código do país
+    expect(du.chaveTelefone("+55 (55) 99999-8888")).toBe("55999998888");
+    expect(du.chaveTelefone("98888-7777")).toBe("988887777");          // sem o DDD: fica como veio
+    expect(du.mesmoValor("telefone", "+55 (91) 98888-7777", "(91) 98888-7777")).toBe(true);
+  });
+  test("o CPF não perde o 0 da frente (a chave do CPF é só os dígitos)", () => {
+    expect(du.mesmoValor("cpf", "012.345.678-90", "01234567890")).toBe(true);
+    expect(du.mesmoValor("cpf", "01234567890", "1234567890")).toBe(false);
+  });
   test("nome: sem acento, sem diferença de maiúscula e sem espaço repetido", () => {
     expect(du.chaveNome("  José   da  Conceição ")).toBe("jose da conceicao");
     expect(du.chaveNome("JOSE DA CONCEICAO")).toBe("jose da conceicao");

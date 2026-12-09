@@ -8,7 +8,7 @@
 //
 // A comparação é normalizada, igual à das colunas calculadas da migração 190 (o banco é a última palavra):
 //   e-mail  — minúsculas e sem espaço nenhum;
-//   celular — só os dígitos;
+//   celular — só os dígitos, sem o +55 e sem o 0 da frente do DDD (chaveTelefone);
 //   nome    — sem acento, sem diferença de maiúscula e sem espaço repetido (no banco, a coluna NomeChave com COLLATE Latin1_General_100_CI_AI).
 // O CPF já era único desde a migração 174 (UX_MembroReferencia_Cpf); continua com a conferência própria (shared/preCadastroDb.js, conferir).
 
@@ -27,10 +27,22 @@ function chaveEmail(v) {
   return s || null;
 }
 
-// "(91) 98888-7777" -> "91988887777"
-function chaveTelefone(v) {
+// Só os dígitos ("529.982.247-25" -> "52998224725"): a chave do CPF.
+function soDigitos(v) {
   const s = texto(v).replace(/\D/g, "");
   return s || null;
+}
+
+// O celular: os dígitos, sem o código do país e sem o 0 da frente do DDD (portão de 09/12/2026: o número copiado do WhatsApp vem com +55, e o da planilha
+// às vezes com o 0 do DDD). O número nacional tem 10 ou 11 dígitos (o DDD, que nunca começa com 0, e o número), então só o que passa disso perde a frente,
+// na ordem: "0055", "55" + "0", "55", "0". O DDD 55 (11 dígitos) fica. A coluna TelefoneChave da migração 190 faz a mesma conta.
+//   "(91) 98888-7777", "+55 (91) 98888-7777", "091 98888-7777", "0055 91 98888-7777" -> "91988887777"
+function chaveTelefone(v) {
+  const d = soDigitos(v);
+  if (!d) return null;
+  const n = d.length;
+  const corte = n >= 14 && d.startsWith("0055") ? 4 : n >= 13 && d.startsWith("550") ? 3 : n >= 12 && d.startsWith("55") ? 2 : n >= 11 && d.startsWith("0") ? 1 : 0;
+  return d.slice(corte);
 }
 
 // "  José   da  Conceição " -> "jose da conceicao" (a régua da comparação; nunca é gravada)
@@ -48,7 +60,7 @@ function nomeParaBanco(v) {
 }
 
 // O mesmo valor escrito de outro jeito (caixa e espaços no e-mail; pontuação no celular e no CPF; acento, caixa e espaços no nome) não é mudança.
-const CHAVE = { nome: chaveNome, email: chaveEmail, telefone: chaveTelefone, cpf: chaveTelefone };
+const CHAVE = { nome: chaveNome, email: chaveEmail, telefone: chaveTelefone, cpf: soDigitos };
 const mesmoValor = (campo, a, b) => CHAVE[campo](a) === CHAVE[campo](b);
 
 // O erro do banco é a recusa de um destes índices únicos? Devolve o campo ("email" | "telefone" | "cpf") ou null. A mensagem do erro traz o VALOR repetido:
@@ -83,5 +95,5 @@ function mensagemParaOMembro(campo) {
   return `${CAMPOS[campo].este} já está em outro cadastro e não pode repetir. Use outro, ou procure a secretaria da sua congregação (pode ser uma ficha sua em dobro).`;
 }
 
-module.exports = { CAMPOS, chaveEmail, chaveTelefone, chaveNome, nomeParaBanco, mesmoValor, campoRepetidoDoErro, tipoDoCaso, mensagemNoEscopo, mensagemForaDoEscopo,
+module.exports = { CAMPOS, chaveEmail, chaveTelefone, soDigitos, chaveNome, nomeParaBanco, mesmoValor, campoRepetidoDoErro, tipoDoCaso, mensagemNoEscopo, mensagemForaDoEscopo,
   mensagemParaOMembro };

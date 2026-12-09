@@ -1,5 +1,5 @@
-<!-- "Quem deu · procura no cadastro de membros" (r24-lancamento): a procura na Igreja inteira, só o nome, o número e a congregação (a resposta 2
-     de 26/11/2026). Escolhido do cadastro, fica o membro; digitado e não achado, fica o "nome digitado". Teclado: ↑ ↓ escolhe, Enter fica com o
+<!-- "Quem deu · procura no cadastro de membros" (r24-lancamento): a procura na congregação de quem lança (a Geral, na Igreja inteira; a decisão
+     dele de 09/12/2026), só o nome, o número e a congregação. Escolhido do cadastro, fica o membro; digitado e não achado, fica o "nome digitado". Teclado: ↑ ↓ escolhe, Enter fica com o
      marcado, Esc fecha a lista. Enquanto a procura do que foi digitado não volta, a lista velha some e o Enter espera: com achados, a lista
      abre para a pessoa escolher; sem achados, fica o nome digitado e a tela segue.
      - O desenho: na linha de lançar, o número logo depois do nome; no cartão do celular, o escolhido em duas linhas ("nº 700.087 · Dízimo ·

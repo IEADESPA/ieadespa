@@ -340,8 +340,10 @@ dos centros de custo vai mexer em dezembro).
    quando, como o histórico da folha na r30. Nada se apaga. Com a nota já conferida pelo Conselho (auditoria, 2ª leva), "Corrigir" vira
    "Pedir correção": fica só o ponto de encaixe. A correção alcança o tipo, a forma, o valor, a voluntária e quem deu; o dia e o
    "Referente a" não mudam (para conferir).
-2. **A procura do dizimista** cobre a Igreja inteira e mostra só o nome, o número e a congregação (a Ana de Cidade Jardim aparece em
-   Vila Nova; nada mais da ficha).
+2. **A procura do dizimista** mostra só o nome, o número e a congregação (nada mais da ficha). Trocada pela decisão dele de
+   09/12/2026: traz só os membros da congregação de quem lança (a Geral alcança a Igreja inteira), e a gravação segue a mesma régua.
+   O visitante, quem não é membro e quem mora em outra cidade vão pelo nome digitado; o membro que mudou de congregação sem pedir a
+   transferência não é achado, para que ele a peça e o cadastro fique certo. Antes (26/11) a procura cobria a Igreja inteira.
 3. **O dia do lançamento:** só o mês de agora e o anterior, nunca depois de hoje; o anterior só enquanto a congregação não mandou
    aquele relatório (o envio vem com o desenho dele; a 204 deixa o ponto de encaixe, `FinRelatoriosMes`).
 4. **A folha cancelada, arrancada ou inexistente** (corrigida em 26/11/2026) se **marca na própria planilha**, com o motivo, como na

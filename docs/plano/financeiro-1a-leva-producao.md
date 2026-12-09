@@ -1,13 +1,29 @@
 # Financeiro, 1ª leva: a ida à produção (o corpo do pull request)
 
 Preparado em 09/12/2026 (issue #86, condições N1 e N2 da reconferência do portão de 04/12). Este texto é o corpo do pull request
-que leva o ramo `v10-financeiro-svelte` (com as pendências da 1ª leva) à `main`. A ordem dele de 09/12 (`docs/gestao/MUDANCAS.md`):
-o Financeiro é a prioridade máxima e a 1ª leva vai à produção logo, sem a conferência na homologação, depois das pendências e do
-portão antes da produção.
+que leva o ramo `producao-financeiro-0912` à `main`. A ordem dele de 09/12 (`docs/gestao/MUDANCAS.md`): o Financeiro é a
+prioridade máxima e a 1ª leva vai à produção logo, sem a conferência na homologação, depois das pendências e do portão antes da
+produção. A 2ª metade fica para janeiro.
+
+**A ordem dos PRs: este vai DEPOIS do PR do Membros.** A chave obrigatória da Geral (o login novo, #120, pedido pela #92) vem no
+ramo do Membros; sem ela no ar, a Tesouraria Geral e o Conselho Fiscal mexeriam no dinheiro com o login de hoje (condição 1,
+abaixo).
 
 ## O que vai à produção
 
-Fecha #81, #82, #83, #84, #85 e #86 (e o que vier das pendências: #90, #91, #92 e o "só ver" da #142).
+Fecha #81, #82, #83, #84, #85, #86 e #91, e a parte do Financeiro da #90 e da #142.
+
+O ramo `producao-financeiro-0912` saiu da `main` (`aeb6b775`) e recebeu, cada um com `--no-ff` (o `homolog` não entra):
+
+| Ramo | Commit | Issue | O que traz |
+| --- | --- | --- | --- |
+| `v10-financeiro-svelte` | `00794820` | #81 a #86 | a 1ª leva inteira (abaixo) e as migrações 200 a 212 |
+| `fin-seguranca-91` | `29e718ed` | #91 | a prova de que a pessoa da saída e da entrada do bloco é só da liderança ativa da congregação (só testes: o código já fazia) |
+| `escopo-fin-s7` | (o último) | #90 | ao lançar e ao corrigir, só se escolhe o dizimista que a procura traz; a procura e a gravação só na congregação de quem lança (a decisão dele de 09/12) |
+| `fin-so-ver` | `4177653d` | #142 | o Secretário Geral só vê o Financeiro; o Presidente continua agindo; a disciplina só na Geral (com o `acesso-papeis-0912`, `0b69d9af`); a migração 303 e a guarda na 096 |
+| `fin-1a-pendencias` | `6a0a90ef` | #81, #86 (N1 e N2) | os pares de 09/12 e este texto (só documentos) |
+
+**Não entram:** a 2ª metade (`v10-financeiro-2a-metade`), nada da Estrutura e nada da fatia 1 da #78.
 
 O módulo **Finanças** novo (as telas das rodadas 17 a 30, em Svelte), com tabelas próprias (`Fin*`). A entrada "Finanças" do
 menu passa a abrir o módulo novo; a aba antiga "financeiro" continua dentro dele (as Saídas da tesouraria de departamento).
@@ -16,7 +32,11 @@ menu passa a abrir o módulo novo; a aba antiga "financeiro" continua dentro del
   recebe de volta (inteiro ou em parte); cada folha tem o destino (lançada, cancelada, arrancada, extraviada ou que não veio
   impressa) e o livro de entrada e saída fica registrado.
 - **Lançar dízimos e ofertas** (parte 3, #81): a folha do bloco numa planilha, com a linha de lançar e os totais ao vivo; a área e
-  a Geral escolhem a congregação no seletor.
+  a Geral escolhem a congregação no seletor. A procura do dizimista traz só os membros ativos, sem exclusão pela LGPD, da
+  congregação de quem lança (a Geral alcança a Igreja inteira); a gravação segue a mesma régua, e quem já está na folha continua
+  nela (#90 e a decisão dele de 09/12). O visitante e quem não é membro dali vão pelo nome digitado.
+- **Quem só vê o Financeiro** (#142): o Secretário Geral vê todas as telas, sem os botões de lançar, pagar e fechar (a permissão
+  nova `financeiro_ver`, que só vale nos pedidos de leitura); o Presidente continua lançando.
 - **O dízimo por Pix** (parte 4, #82): o membro informa o Pix em "Meus dízimos"; a tesouraria liga o Pix a uma folha do bloco ou
   recusa com o motivo, e o membro é avisado; a folha ligada a um Pix só se corrige depois de desligar o Pix, com o motivo.
 - **O repasse e o recibo** (parte 5, #83): a congregação manda o repasse; a Tesouraria Geral recebe, conta a espécie e dá o recibo
@@ -31,17 +51,18 @@ menu passa a abrir o módulo novo; a aba antiga "financeiro" continua dentro del
 
 Fora das tabelas `Fin*`, o ramo muda: `api/GestaoCatalogos` (excluir o que outra tabela usa dá a recusa "em uso", não erro 500),
 `api/shared/storage.js` e `certificadoQr.js` (a foto da nota e o QR do recibo), `api/shared/ambiente.js` (o banco diz se é
-homologação), a rota `MeuDizimoDigital`, o menu (`app/script.js`, `app/modulos/casca.js`, `app/index.html`, `app/style.css`), as
+homologação), `api/shared/auth.js` (o `financeiro_ver` da #142), a rota `MeuDizimoDigital`, o menu (`app/script.js`, `app/modulos/casca.js`, `app/index.html`, `app/style.css`), as
 peças comuns de `front/src/comum/` e a saída `app/svelte/` (reconstruída; o carimbo confere).
 
 ## Antes de mesclar (as condições)
 
-1. **O login novo (#120) na produção antes deste PR, ou junto.** A #92 (S9) pede que a Tesouraria Geral, a Secretaria Geral e o
+1. **O PR do Membros, com o login novo (#120), mesclado e no ar antes deste.** A #92 (S9) pede que a Tesouraria Geral, a Secretaria Geral e o
    Conselho Fiscal entrem com a senha **e** a chave do aparelho. Isso só existe no login novo (`api/shared/entradaPessoa.js`,
    `pedeChave`; a prova é o `tools/e2e-localdb/e2e-500b-geral-chave.js`, ramo `seguranca-92-chave-geral`). O login da produção
    de hoje (`api/LoginSecretaria`) deixa a Geral entrar com a chave, com o código por e-mail ou, sem os dois, sem fator nenhum.
 2. As pendências mescladas no ramo e provadas: #90 (o escopo tabela por tabela), #91 e o "só ver" da #142 (os pares
-   da #81, de 09/12, não acharam defeito: nada a mesclar deles). As migrações que elas trouxerem entram na tabela abaixo antes de abrir o PR.
+   da #81, de 09/12, não acharam defeito: nada a mesclar deles). Feito em 09/12 (a tabela do começo); a 303 e a 096 estão na
+   tabela das migrações.
 3. O portão antes da produção aprovou o ramo final (o relatório na bancada privada).
 4. O OK dele.
 5. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
@@ -66,9 +87,14 @@ az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod
 ## As migrações, na ordem
 
 O executor do deploy (`api/scripts/executar-migracoes.js`) roda **todas** as `sql/migrations/NNN_*.sql` em cada deploy, na ordem do
-número; cada uma é idempotente (só cria o que falta e nunca regrava o que a tela edita). As do Financeiro são a **200 a 212**, e a
-`main` termina hoje na 189 e na 300 a 302: elas rodam pela 1ª vez entre a 189 e a 300. No LocalDB, a `preparar-200` aplica cada
-uma **duas vezes** (o e2e-212 de 04/12, 156/156, rodou sobre essa base).
+número; cada uma é idempotente (só cria o que falta e nunca regrava o que a tela edita). As do Financeiro são a **200 a 212**; a
+#142 traz a **303** e muda a **096**. A `main` termina hoje na 189 e na 300 a 302: a 200 a 212 rodam pela 1ª vez entre a 189 e a
+300, e a 303 depois da 302.
+
+**Todas rodam duas vezes sem erro.** No LocalDB, a `preparar-200` aplica cada uma da 200 à 212 **duas vezes** (o e2e-212 de 04/12,
+156/156, rodou sobre essa base) e o e2e-303 aplica a 303 duas vezes (e uma 3ª depois de uma mudança na tela, que fica). No ramo
+final, em 09/12, sobre a base `cenario-189` com a 300 a 302 (como a produção de hoje), **o executor do deploy de verdade rodou
+duas vezes seguidas**: as 203 migrações, nas duas vezes, sem erro (saída 0).
 
 | Migração | O que cria | Toca fora das `Fin*`? |
 | --- | --- | --- |
@@ -85,14 +111,36 @@ uma **duas vezes** (o e2e-212 de 04/12, 156/156, rodou sobre essa base).
 | 210 | `FinRepasses.FechamentoProvisorio` | não |
 | 211 | a regra do aviso do Pix desligado | **1 linha** em `NotificacaoRegras` (`DIZIMO_DIGITAL_DESLIGADO`) |
 | 212 | os 8 centros dos departamentos e secretarias gerais, a entrada e a saída, o grupo da abertura | chave `FK_FinCentrosCusto_Departamento` para `Departamentos` |
+| 096 (alterada, #142) | a concessão da `tesouraria_departamental` ao Presidente e ao Secretário Geral, que roda a cada deploy, **para** quando a 303 já rodou (a marca é a funcionalidade `financeiro_ver`) | `Papeis` (só enquanto a 303 não rodou) |
+| 303 (#142) | os papéis de 09/12: a `disciplina` sai de todo papel abaixo da Geral; o Secretário Geral perde `financeiro` e `tesouraria_departamental` e ganha `financeiro_ver`; cada permissão tirada fica guardada em `PapeisPermissoesRetiradas` (nova). Age **uma vez só** (quando `financeiro_ver` ainda não existe), numa transação; depois não repete e respeita o que a Geral mudar na tela | **sim:** `Papeis.Permissoes`, 1 linha em `Funcionalidades` e a tabela nova |
 
-Nenhuma migração altera coluna, gatilho ou dado de tabela que já existia: fora das `Fin*`, só as chaves estrangeiras que apontam
-para as tabelas de antes e as 3 linhas de catálogo. Se uma delas falhar no deploy, o código novo não sobe (as migrações vêm antes
-da publicação) e o que já rodou fica: são só tabelas novas, que o deploy seguinte completa.
+Fora das `Fin*`, a 200 a 212 só acrescentam as chaves estrangeiras que apontam para as tabelas de antes e as 3 linhas de catálogo;
+nenhuma altera coluna, gatilho ou dado que já existia. A **303 é a exceção**: muda as permissões dos papéis (o que ela tira fica
+guardado para voltar). Se uma migração falhar no deploy, o código novo não sobe (as migrações vêm antes da publicação) e o que já
+rodou fica, inofensivo para o código de antes; o deploy seguinte completa.
 
-As outras levas trazem migrações de outros números (o Membros: a 190 e a 500 a 504; a Estrutura: a faixa 4xx). Pela leitura, não
-tocam as tabelas `Fin*` nem as chaves que elas usam: a ordem entre os PRs não importa, porque o executor roda tudo de novo, pelo
-número, a cada deploy.
+### A 2ª mescla: o que este ramo e o do Membros mudam em comum
+
+O ramo de produção do Membros também sai da `main`, e este PR vai depois dele: este ramo vai precisar receber a `main` nova e
+resolver estes arquivos (conferido com `git merge-tree` contra `v10-membros-unicos`, `v10-juntar-fichas` com o login,
+`seguranca-92-chave-geral` e `v10-membros-pendencias`, em 09/12):
+
+- **Os números das migrações não colidem:** o Financeiro traz a 096 (alterada), a 200 a 212 e a 303; o Membros, a 190 e a 500 a
+  504 (a Estrutura, a faixa 4xx). A 303 e a 500 a 504 não mexem nas mesmas linhas (a 504 só lê `Papeis`). A ordem entre os PRs não
+  muda o banco: o executor roda tudo, pelo número, a cada deploy.
+- **A #142 (a 303) já está aqui** pelo `fin-so-ver`. Se o ramo do Membros também trouxer o `acesso-papeis-0912`, são os mesmos
+  commits e a mescla é limpa.
+- **Conflitos esperados** (os dois lados mudam o mesmo trecho):
+  - `app/svelte/` (a saída do `front`: o `carimbo.json`, o `membros.js`, o `comum.js`, o `membros.css` e os arquivos com hash):
+    não se resolve à mão. Fica o fonte dos dois lados em `front/`, roda-se `npm run build` e `npm run conferir`, e a saída nova vai
+    no commit da mescla.
+  - `app/service-worker.js` (a versão do cache) e `api/shared/__tests__/frontCsp.test.js`: ficam as duas mudanças, com uma versão
+    do cache nova, maior que as duas.
+  - `tools/e2e-localdb/README.md` e `tools/e2e-localdb/rodar.sh`: ficam os dois textos e os dois preparos.
+- **Mudam nos dois e mesclam sozinhos:** `api/shared/auth.js`, `api/scripts/semear-homologacao.js`,
+  `api/shared/__tests__/escopoCatalogos.test.js`, `app/index.html`, `app/modulos/casca.js`, `app/script.js`, `app/style.css`,
+  `front/src/comum/tipos.ts`, `tools/e2e-localdb/shim-mssql.js` e `tools/e2e-localdb/worker.js`. Depois da mescla, rodar de novo o
+  jest inteiro, os e2e do login e os do Financeiro.
 
 ## O plano de volta
 
@@ -122,6 +170,11 @@ mexer no que já existe). Enquanto o código de antes roda:
    ou devolve o grupo antes da volta; senão, quando o código voltar, ele está como estava.
 5. **Se outro PR tiver mesclado depois** (o Membros e a Estrutura também reconstroem `app/svelte/` e mexem no menu), o revert pede
    a resolução à mão desses arquivos: refazer o `npm run build` do `front/` e conferir com `npm run conferir`.
+6. **Os papéis (303) não voltam sozinhos com o código.** O código de antes não conhece o `financeiro_ver`: o Secretário Geral fica
+   sem ver o Financeiro; a 096 antiga volta e lhe devolve a `tesouraria_departamental` no deploy seguinte; a `disciplina` continua
+   fora dos papéis abaixo da Geral. Para o Secretário Geral ver o Financeiro de novo, a Geral devolve o `financeiro` ao papel na
+   tela Catálogos › Papéis (ou uma migração nova devolve o que está em `PapeisPermissoesRetiradas`, como diz o cabeçalho da 303).
+   A `disciplina` fica fora, como ele decidiu, até o Regimento.
 
 ### B. A volta do banco (só se uma migração deixar o banco com defeito)
 
@@ -131,7 +184,8 @@ mexer no que já existe). Enquanto o código de antes roda:
    em 04/12/2026: o esquema volta igual ao da 211, a 212 roda de novo por cima e, com lançamento, o script para.
 3. **As 200 a 211 não têm script de volta:** são tabelas novas que o código de antes não lê, e deixá-las no banco é o caminho
    seguro. Tirá-las só numa missão própria, com o script provado no LocalDB antes.
-4. **O banco inteiro de volta** (o último recurso, se as tabelas de antes tiverem sido estragadas): a cópia `app-db-prod-antes-fin1a`
+4. **A 303:** a volta é devolver as permissões guardadas em `PapeisPermissoesRetiradas` aos papéis (o item A.6); nada se apagou.
+5. **O banco inteiro de volta** (o último recurso, se as tabelas de antes tiverem sido estragadas): a cópia `app-db-prod-antes-fin1a`
    no lugar do banco da produção (`az sql db rename` do banco de agora para outro nome e da cópia para `app-db-prod`). Perde-se
    **tudo** o que entrou depois da cópia, em todos os módulos: só nas primeiras horas, e lançando de novo o que veio depois.
 
@@ -145,8 +199,19 @@ mexer no que já existe). Enquanto o código de antes roda:
 | `front`: `npm run check` e `npm run conferir` | 204 arquivos, 0 erros, 0 avisos; `app/svelte` corresponde ao fonte |
 | A volta da 212 no LocalDB | os 6 casos da reconferência (sem lançamento, de novo, por cima, com lançamento) |
 
-As pendências da 1ª leva (#90, #91, #92 e o "só ver") trazem as provas delas; o portão antes da produção roda a
-bateria inteira sobre o ramo final.
+### No ramo final `producao-financeiro-0912` (09/12/2026, no LocalDB próprio `psc8`)
+
+| O que | Resultado |
+| --- | --- |
+| `node --check` nos arquivos `.js` mudados (fora a saída `app/svelte/`) | (a preencher) |
+| `front`: `npm run check` e `npm run conferir` | (a preencher) |
+| jest inteiro da `api` | (a preencher) |
+| O executor do deploy duas vezes sobre a `cenario-189` com a 300 a 302 (como a produção) | 203 migrações nas duas vezes, sem erro |
+| e2e, base `cenario-200` | (a preencher) |
+| e2e-303, base `cenario-189` | (a preencher) |
+
+A prova das telas no navegador do "só ver" (`tools/front-financeiro`, `SO=sover`) foi rodada no ramo `fin-so-ver`; o portão antes
+da produção roda a bateria inteira sobre o ramo final.
 
 ## O tempo real e os critérios de aceite (N2)
 
@@ -162,6 +227,9 @@ Onde a nota não deu a hora, a conta vem dos horários dos commits e está marca
 | #85 parte 7: os saldos | 10 h | ~2,1 h + a parte dele no corretor | registrado (03/12, 09h15 a 11h20) |
 | #83 a #85: o corretor do portão das partes 3 a 7 | — | 1,6 h | registrado (03/12, 11h39 a 13h13); dividido igual, ~0,5 h em cada |
 | #86 os centros de custo | 26 h (era 32 h; `MUDANCAS.md`, 03/12) | ~6,4 h | registrado: o construtor 4,0 h em 03/12 e 1,45 h em 04/12 (diário), o portão 0,4 h (`TEMPO.md`) e a reconferência 0,5 h (11h15 a 11h45) |
+| #90 o escopo tabela por tabela (a parte do Financeiro, com a decisão do dizimista de 09/12) | 4 h (com o Membros) | (a preencher) | registrado (o diário do construtor, 09/12, desde 16h15) |
+| #91 e #142 (a parte do Financeiro) | — | o registrado em cada issue | os agentes de cada ramo |
+| O ramo de produção (as mesclas, as provas e este texto) | — | (a preencher) | registrado (09/12, desde 16h48) |
 
 Os critérios de aceite, um a um:
 
@@ -203,6 +271,8 @@ Em todas: a barra do telefone não sai na foto (o arnês não a desenha) e o rod
   extraviada ou que não veio impressa).
 - **Lançar dízimos e ofertas (#81):** a congregação lança as folhas do bloco numa planilha, com os totais do mês ao vivo; a área e a
   Geral escolhem a congregação.
+- **Quem deu (#90 e a decisão de 09/12):** a procura do dizimista traz só os membros da própria congregação; o visitante é lançado
+  pelo nome. Ao lançar ou corrigir, só se escolhe quem aparece na procura (membro ativo, sem pedido de exclusão).
 - **Dízimo por Pix (#82):** o membro informa o Pix em "Meus dízimos"; a tesouraria liga o Pix a uma folha do bloco ou o recusa com o
   motivo, e o membro é avisado.
 - **Repasse e recibo (#83):** a congregação manda o repasse para a Geral e a Tesouraria Geral recebe, conta a espécie na hora e dá o
@@ -214,13 +284,15 @@ Em todas: a barra do telefone não sai na foto (o arnês não a desenha) e o rod
   Fiscal confirma.
 - **Departamentos e secretarias (#86):** a Tesouraria Geral lança as entradas e as saídas de cada departamento e secretaria geral
   (com a nota na saída), o livro de cada um mostra o saldo, e o Conselho Fiscal confere o saldo de abertura dos 8 de uma vez.
+- **Finanças, quem só consulta (#142):** o Secretário Geral passa a só consultar o Financeiro: vê todas as telas, sem os botões de
+  lançar, pagar e fechar; o Presidente continua lançando.
 
 ## Para quem revisa
 
 - A tabela de cada migração, como foi construída: `docs/plano/financeiro-construcao.md`, seção 2. O plano de volta da 212, com o
-  script: o cabeçalho da própria 212.
-- Os relatórios do portão (bancada privada): partes 3 a 7 (03/12), #86 (03/12) e a reconferência da #86 (04/12, que pediu este
-  texto: N1 e N2).
+  script: o cabeçalho da própria 212; o da 303, o cabeçalho dela.
+- Os relatórios do portão (bancada privada): partes 3 a 7 (03/12), #86 (03/12), a reconferência da #86 (04/12, que pediu este
+  texto: N1 e N2), o da #91 (09/12) e o mapa do escopo da #90 (09/12).
 - Ficam para depois do lançamento, já registrados pelo portão (N3 a N8 da reconferência): o estorno num centro fechado, a leitura do
   Conselho Fiscal por permissão em qualquer nível, a saída sem a confirmação recente, o Conselho sem ver quem lançou, o teste do M1 e
   o lançamento mandado duas vezes.

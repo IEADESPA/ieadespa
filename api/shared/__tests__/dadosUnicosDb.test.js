@@ -11,7 +11,7 @@ jest.mock("../db", () => {
   return { getPool: async () => ({ request: novaRequisicao }), sql: new Proxy({}, { get: () => () => undefined }) };
 });
 const mockCaso = jest.fn(async () => {});
-jest.mock("../preCadastroDb", () => ({ registrarCaso: (...a) => mockCaso(...a) }));
+jest.mock("../preCadastroDb", () => ({ registrarCasoForaDoEscopo: (...a) => mockCaso(...a) }));
 
 const db = require("../db");
 const dudb = require("../dadosUnicosDb");
@@ -80,8 +80,8 @@ describe("conferir: a régua do CPF repetido (17/11) para os quatro campos", () 
     expect(r.bloqueia).toBe(true);
     expect(r.repetidos[0]).toEqual({ campo: "telefone", situacao: "FORA_DO_ESCOPO", mensagem: expect.stringMatching(/Secretaria Geral/), enviadoGeral: true });
     expect(JSON.stringify(r)).not.toMatch(/Outra Pessoa|77|Marabá/);
-    expect(mockCaso).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ tipo: "TELEFONE_FORA_DO_ESCOPO", membroIdExistente: 77, congregacaoQuePediuId: 2,
-      pedidoPor: 5, nome: "Nova Teste" }));
+    expect(mockCaso).toHaveBeenCalledWith(expect.any(Function), LOCAL, expect.objectContaining({ tipo: "TELEFONE_FORA_DO_ESCOPO", membroIdExistente: 77, congregacaoId: 2,
+      nome: "Nova Teste" }));
   });
   test("a Geral alcança todas as fichas", async () => {
     const p = await poolSimulado();
@@ -104,13 +104,11 @@ describe("conferir: a régua do CPF repetido (17/11) para os quatro campos", () 
     expect(r.repetidos.map((x) => x.campo)).toEqual(["email", "telefone"]);
     expect(r.mensagem).toBe(r.repetidos[0].mensagem);
   });
-  test("o caso que falha não muda a resposta (é ajuda à Geral)", async () => {
+  test("o caso que não grava não vira \"o caso foi enviado à Secretaria Geral\": o erro sobe (portão de 09/12/2026)", async () => {
     const p = await poolSimulado();
     mockCaso.mockRejectedValueOnce(new Error("caiu"));
     quando(/EmailChave/, { recordset: [linha("email", 77, "Outra", "Marabá")] });
-    const r = await dudb.conferir(p, LOCAL, { email: "x@y.com" });
-    expect(r.bloqueia).toBe(true);
-    expect(r.repetidos[0].situacao).toBe("FORA_DO_ESCOPO");
+    await expect(dudb.conferir(p, LOCAL, { email: "x@y.com" })).rejects.toThrow("caiu");
   });
 });
 

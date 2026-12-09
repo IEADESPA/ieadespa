@@ -44,7 +44,8 @@ async function procurar(rq, valores, { excluirMembroId = null } = {}) {
 //  - no escopo de quem cadastra (ou a Geral): o nome e a matrícula da outra ficha, para ir até ela (NO_ESCOPO);
 //  - fora dele: só "já está em outra ficha", e o caso vai à Secretaria Geral (FORA_DO_ESCOPO; tipo <CAMPO>_FORA_DO_ESCOPO);
 //  - a própria pessoa: só "já está em outro cadastro" (OUTRO_CADASTRO), sem caso (o CPF dela tem o caso próprio em edicaoFichaDb).
-// congregacaoId / nomeInformado / nascimento: o que vai no caso da Geral (de onde veio o pedido e quem se queria cadastrar).
+// congregacaoId / nomeInformado / nascimento: o que vai no caso da Geral (de onde veio o pedido e quem se queria cadastrar; a congregação só entra se existir e
+// estiver no alcance de quem confere: preCadastroDb.registrarCasoForaDoEscopo).
 // Devolve { bloqueia, repetidos: [{ campo, situacao, mensagem, matricula?, nome?, enviadoGeral? }], mensagem (a do primeiro) }.
 async function conferir(pool, visao, valores, { excluirMembroId = null, congregacaoId = null, nomeInformado = null, nascimento = null, rq = null } = {}) {
   const pedir = rq || (() => pool.request());
@@ -58,10 +59,9 @@ async function conferir(pool, visao, valores, { excluirMembroId = null, congrega
     } else if (ehGeral(visao) || noEscopoDaPessoa(visao, f.congregacaoNome, f.extensaoNome)) {
       repetidos.push({ campo, situacao: "NO_ESCOPO", matricula: f.membroId, nome: f.nome, mensagem: regras.mensagemNoEscopo(campo, { nome: f.nome, matricula: f.membroId }) });
     } else {
-      try {
-        await require("./preCadastroDb").registrarCaso(pedir, { tipo: regras.tipoDoCaso(campo), membroIdExistente: f.membroId, congregacaoQuePediuId: congregacaoId || null,
-          pedidoPor: Number(visao.membroId) || null, nome: typeof nomeInformado === "string" ? nomeInformado.trim() || null : null, nascimento: nascimento || null });
-      } catch (_) { /* o caso é ajuda à Geral: a resposta a quem cadastra não depende dele */ }
+      // a resposta diz "o caso foi enviado à Secretaria Geral": o caso nasce antes dela, e o erro ao gravá-lo sobe (nunca a frase sem o caso)
+      await require("./preCadastroDb").registrarCasoForaDoEscopo(pedir, visao, { tipo: regras.tipoDoCaso(campo), membroIdExistente: f.membroId, congregacaoId,
+        nome: nomeInformado, nascimento });
       repetidos.push({ campo, situacao: "FORA_DO_ESCOPO", mensagem: regras.mensagemForaDoEscopo(campo), enviadoGeral: true });
     }
   }

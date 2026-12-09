@@ -24,6 +24,13 @@ const { ok, fim, q, escalar, obterPool } = L;
 const B = 1080000;   // as matrículas deste roteiro: 1080001 em diante
 const ID = (n) => B + n;
 
+// um CPF de teste com os dígitos verificadores certos (de mentira)
+function cpfDe(base9) {
+  const d = String(base9).padStart(9, "0").split("").map(Number);
+  const dv = (arr) => { const n = arr.length + 1; const s = arr.reduce((acc, x, i) => acc + x * (n - i), 0); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  const d1 = dv(d);
+  return [...d, d1, dv([...d, d1])].join("");
+}
 async function erroDe(fn) {
   try { await fn(); return 0; } catch (e) { return (e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number))) || -1; }
 }
@@ -187,6 +194,33 @@ async function parteRotas() {
     if (![200, 400].includes(rr.status)) estranhos.push({ campo, lixo: String(lixo).slice(0, 20), status: rr.status });
   }
   ok(estranhos.length === 0, `o lixo no e-mail, no celular e no nome (${k} chamadas): só 200 ou 400, nunca 500`, estranhos);
+
+  // 7b. "o caso foi enviado à Secretaria Geral" só quando o caso existe (portão de 09/12/2026): a congregação que pediu entra no caso só se existir e estiver
+  //     no alcance de quem confere; senão o caso fica sem ela (quem conferiu continua no caso). O CPF tem a mesma regra.
+  console.log("== 7b. o caso à Geral nasce sempre que a resposta diz que foi enviado (também o do CPF) ==");
+  await ficha(108, { nome: "Heloisa Fora Teste E2E108", email: "heloisa.fora@example.org", telefone: "91981080108", cpf: cpfDe(108000108), congregacaoId: VB });
+  const vc = () => LOCAL_VA(ID(903));
+  const casoDe = (tipo) => L.um(`SELECT COUNT(*) AS n, MAX(CongregacaoQuePediuId) AS cong, MAX(PedidoPor) AS por FROM CasosCadastroGeral
+    WHERE Tipo = @t AND MembroIdExistente = @m AND Situacao = N'ABERTO'`, { t: tipo, m: ID(108) });
+  for (const [campo, valor, tipo] of [["nome", "Heloisa Fora Teste E2E108", "NOME_FORA_DO_ESCOPO"], ["email", "heloisa.fora@example.org", "EMAIL_FORA_DO_ESCOPO"],
+    ["telefone", "91981080108", "TELEFONE_FORA_DO_ESCOPO"]]) {
+    r = await conferir(vc(), { [campo]: valor, congregacaoId: 987654 });
+    const c = await casoDe(tipo);
+    ok(r.status === 200 && r.body.repetidos[0] && r.body.repetidos[0].enviadoGeral === true && c && c.n === 1 && c.cong === null && c.por === ID(903),
+      `${campo} de fora com uma congregação que não existe: a resposta diz "enviado" e o caso existe (sem a congregação, com quem conferiu)`, { r: corpoDe(r), c });
+  }
+  r = await conferir(vc(), { cpf: cpfDe(108000108), congregacaoId: 987654 });
+  let cc = await casoDe("CPF_FORA_DO_ESCOPO");
+  ok(r.status === 200 && r.body.cpf && r.body.cpf.situacao === "FORA_DO_ESCOPO" && r.body.cpf.enviadoGeral === true && cc && cc.n === 1 && cc.por === ID(903),
+    "o CPF de fora com uma congregação que não existe: 200, \"enviado\" e o caso existe", { r: corpoDe(r), cc });
+  await q(`UPDATE CasosCadastroGeral SET Situacao = N'RESOLVIDO', ResolvidoEm = SYSUTCDATETIME() WHERE MembroIdExistente = ${ID(108)}`);
+  r = await conferir(vc(), { cpf: cpfDe(108000108), congregacaoId: VB });
+  cc = await casoDe("CPF_FORA_DO_ESCOPO");
+  ok(r.status === 200 && cc && cc.n === 1 && cc.cong === null, "uma congregação que existe mas está fora do alcance de quem confere não entra no caso", { r: corpoDe(r), cc });
+  await q(`UPDATE CasosCadastroGeral SET Situacao = N'RESOLVIDO', ResolvidoEm = SYSUTCDATETIME() WHERE MembroIdExistente = ${ID(108)}`);
+  r = await conferir(vc(), { email: "heloisa.fora@example.org", congregacaoId: VA });
+  cc = await casoDe("EMAIL_FORA_DO_ESCOPO");
+  ok(r.status === 200 && cc && cc.n === 1 && cc.cong === VA, "a congregação de quem confere entra no caso", { r: corpoDe(r), cc });
 
   // 8. o cadastro completo (GestaoPessoas): a gravação confere de novo
   console.log("== 8. o cadastro completo: criar e editar ==");

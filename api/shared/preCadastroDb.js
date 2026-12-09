@@ -158,6 +158,17 @@ async function registrarCaso(rq, { tipo, membroIdExistente, congregacaoQuePediuI
   }
 }
 
+// O caso de quem confere um dado (CPF, nome completo, e-mail, celular) que está numa ficha FORA do alcance dele (portão de 09/12/2026). A resposta diz "o caso
+// foi enviado à Secretaria Geral": por isso o caso TEM de nascer. A congregação que pediu vem do pedido; entra no caso só se existir e estiver no alcance de
+// quem confere (a Geral: qualquer uma que exista); senão o caso fica sem ela (quem conferiu continua em PedidoPor). Erro ao gravar sobe (nunca é engolido).
+async function registrarCasoForaDoEscopo(rq, visao, { tipo, membroIdExistente, congregacaoId = null, nome = null, nascimento = null }) {
+  const c = congregacaoId ? await lerCongregacao(rq, congregacaoId) : null;
+  const concessoes = visao && Array.isArray(visao._daVisao) && visao._daVisao.length > 1 ? visao._daVisao : [visao];
+  const noAlcance = !!c && (ehGeral(visao) || concessoes.some((k) => auth.estaNoEscopo(k, c.nome)));
+  await registrarCaso(rq, { tipo, membroIdExistente, congregacaoQuePediuId: noAlcance ? c.congregacaoId : null, pedidoPor: Number(visao && visao.membroId) || null,
+    nome: typeof nome === "string" ? nome.trim() || null : null, nascimento: nascimento || null });
+}
+
 // ---------------------------------------------------------------- a fila: processar um pré-cadastro (o aceite automático)
 // porQuem/como: quem resolveu (null/AUTOMATICO no aceite sozinho; o membroId e LOCAL/GERAL quando a secretaria completou ou aceitou).
 // naoERepeticao: a secretaria conferiu que nome e nascimento parecidos NÃO são a mesma pessoa. responsavelConfirmado: o menor tem o consentimento do responsável.
@@ -444,8 +455,7 @@ async function conferir(pool, visao, { cpf, nome, dataNascimento, congregacaoId 
           mensagem: `Este CPF já está na ficha de ${f.Nome} (matrícula ${f.MembroId}). Abra essa ficha em vez de cadastrar de novo.` };
         saida.bloqueia = true;
       } else {
-        await registrarCaso(() => pool.request(), { tipo: "CPF_FORA_DO_ESCOPO", membroIdExistente: Number(f.MembroId), congregacaoQuePediuId: congregacaoId,
-          pedidoPor: Number(visao.membroId) || null, nome: typeof nome === "string" ? nome.trim() : null, nascimento });
+        await registrarCasoForaDoEscopo(() => pool.request(), visao, { tipo: "CPF_FORA_DO_ESCOPO", membroIdExistente: Number(f.MembroId), congregacaoId, nome, nascimento });
         saida.cpf = { situacao: "FORA_DO_ESCOPO", mensagem: regras.MSG.CPF_FORA_DO_ESCOPO, enviadoGeral: true };
         saida.bloqueia = true;
       }
@@ -488,5 +498,5 @@ async function resolverCaso(pool, { casoId, por, nota }) {
   return r.rowsAffected && r.rowsAffected[0] ? { sucesso: true } : { sucesso: false, mensagem: "Caso não encontrado ou já resolvido." };
 }
 
-module.exports = { ENVIO_ID, hashOrigem, lerCongregacao, origemDeQuemLanca, mapear, lerPreCadastro, visivelPara, papelParaResolver, registrarCaso, processar, inserir,
+module.exports = { ENVIO_ID, hashOrigem, lerCongregacao, origemDeQuemLanca, mapear, lerPreCadastro, visivelPara, papelParaResolver, registrarCaso, registrarCasoForaDoEscopo, processar, inserir,
   inserirDoSite, completar, descartar, listar, meus, conferir, listarCasos, resolverCaso, PrazoEsgotado, ehPrazoEsgotado, pedidoNoPrazo };

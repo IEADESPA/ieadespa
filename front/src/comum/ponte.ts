@@ -46,9 +46,6 @@ export interface Ponte {
   abrirAba?(aba: "orgaos"): void;
   /** o texto de "quem está vendo" no cabeçalho do módulo, no menu da esquerda */
   escopoDoModulo(texto: string): void;
-  /** depois da saída do rol: guarda a sessão nova, que só abre as cartas, e abre "Minhas cartas" (a casca só das cartas). Opcional: a casca antiga não
-   *  tem, e a tela pede para entrar de novo */
-  entrarSoNasCartas?(token: string): void;
 }
 
 /** as partes do Meu Painel que as telas Svelte abrem */

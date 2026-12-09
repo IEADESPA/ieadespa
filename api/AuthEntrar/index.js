@@ -54,7 +54,7 @@ module.exports = async function (context, req) {
   };
 
   const pool = await semContarSeCair(() => getPool());
-  const membro = await semContarSeCair(() => entrada.lerPessoaQueEntra(pool, matricula));   // (a ativa, ou quem saiu do rol com a carta viva)
+  const membro = await semContarSeCair(() => entrada.lerMembroAtivo(pool, matricula));
   if (!membro) {
     senhas.conferenciaFalsa(senha);
     await falhar();
@@ -80,6 +80,6 @@ module.exports = async function (context, req) {
   }
   if (r.migrada) await registrarAuditoria({ tabela: "SenhasPessoa", registroId: matricula, acao: "SENHA_PROPRIA_DA_SENHA_DO_CARGO", usuarioId: matricula });
 
-  const resultado = await entrada.aposSenha(pool, req, { membroId: matricula, nome: membro.Nome, soCartas: !!membro.soCartas }, { lembrar: corpo.lembrar === true });
+  const resultado = await entrada.aposSenha(pool, req, { membroId: matricula, nome: membro.Nome }, { lembrar: corpo.lembrar === true });
   entrada.responder(context, resultado);
 };

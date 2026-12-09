@@ -27,7 +27,7 @@ module.exports = async function (context, req) {
   const membroId = bilhete.membroId;
 
   const pool = await getPool();
-  const membro = await entrada.lerPessoaQueEntra(pool, membroId);   // (a ativa, ou quem saiu do rol com a carta viva)
+  const membro = await entrada.lerMembroAtivo(pool, membroId);
   const registro = membro ? await senhas.lerSenha(pool, membroId) : null;
   if (!membro || entrada.estadoDaSenha(registro) !== bilhete.estado) { context.res = { status: 401, body: { sucesso: false, mensagem: MENSAGEM_BILHETE } }; return; }
   // o PIN é de membro: quem ganhou um cargo depois de entrar com ele não cria a senha por aqui (shared/senhaPessoa.js, a passagem)
@@ -41,6 +41,6 @@ module.exports = async function (context, req) {
   await auth.revogarSessoesDoMembro(pool, sql, membroId);
   await registrarAuditoria({ tabela: "SenhasPessoa", registroId: membroId, acao: "SENHA_CRIADA", usuarioId: membroId, dadosDepois: { motivo: bilhete.motivo || null } });
 
-  const resultado = await entrada.aposSenha(pool, req, { membroId, nome: membro.Nome, soCartas: !!membro.soCartas }, { lembrar: corpo.lembrar === true });
+  const resultado = await entrada.aposSenha(pool, req, { membroId, nome: membro.Nome }, { lembrar: corpo.lembrar === true });
   entrada.responder(context, resultado);
 };

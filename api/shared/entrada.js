@@ -13,7 +13,6 @@
 const path = require("path");
 const auth = require("./auth");
 const agendaPublicaVersao = require("./agendaPublicaVersao");
-const sessaoRestrita = require("./sessaoRestrita");
 
 const RAIZ_API = path.resolve(__dirname, "..");
 const NOME_DE_FUNCAO = /^[A-Za-z0-9_-]+$/;
@@ -41,6 +40,7 @@ function carregarHandler(context) {
 }
 
 module.exports = async function entrada(context, ...args) {
+  const handler = carregarHandler(context);
   const req = args[0];
   // Só quando há uma sessão NOSSA a conferir (token assinado e no prazo), e não em qualquer `Authorization`: o Azure SWA entrega um `Authorization` próprio em TODA chamada
   // (ver auth.temSessaoAssinada). Até 16/10/2026 esta condição era "tem algum token" e valia para tudo — o "está no ar" (a cada 5 min) e a agenda pública (a cada 15 min)
@@ -58,15 +58,7 @@ module.exports = async function entrada(context, ...args) {
       };
       return;
     }
-    // FASE 10, missão B, fatia 1 (decisão D3): a sessão restrita (quem saiu do rol, só as cartas) alcança só a lista curta de shared/sessaoRestrita.js.
-    // Nega por padrão, ANTES de carregar o handler: uma rota nova nasce fechada para ela.
-    const recusa = sessaoRestrita.recusaDaRestricao(auth.getSessao(auth.extrairToken(req)), pastaDaFuncao(context));
-    if (recusa) {
-      context.res = recusa;
-      return;
-    }
   }
-  const handler = carregarHandler(context);
   const resultado = await handler(context, ...args);
   // vD.5: mudança no calendário, nos canais ou nos eventos → guarda a versão da agenda pública fora do banco, para o
   // sincronizador do site não precisar acordar o banco (shared/agendaPublicaVersao.js; nunca lança, só loga).

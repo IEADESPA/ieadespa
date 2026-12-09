@@ -9,8 +9,6 @@ const { gerarCodigo, podeSolicitarCodigo, registrarCodigo } = require("../shared
 const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
 const auth = require("../shared/auth");
 const { criarLimitador, chaveDeOrigem } = require("../shared/limiteTaxa");
-const { lerQuemSaiuComCartaViva } = require("../shared/saidaRolDb");
-const { hojeBrasilia } = require("../shared/dataBrasilia");
 
 // fecho da v7.5 — além do teto por matrícula (shared/codigoAcesso.js), contenção por origem (por instância): a rota é anônima e manda e-mail.
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
@@ -30,11 +28,9 @@ module.exports = async function (context, req) {
     return;
   }
   const pool = await getPool();
-  const ativo = (await pool.request().input("id", sql.Int, matricula).query(
+  const membro = (await pool.request().input("id", sql.Int, matricula).query(
     `SELECT MembroId, Nome, Email FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`
   )).recordset[0];
-  // quem saiu do rol com a carta ainda viva também recebe o código: entra só para as cartas (D3, FASE 10 missão B). A resposta continua a mesma.
-  const membro = ativo || await lerQuemSaiuComCartaViva(pool, sql, matricula, hojeBrasilia());
 
   if (membro && membro.Email) {
     const cooldown = await podeSolicitarCodigo(pool, membro.MembroId);

@@ -3,7 +3,7 @@
 // pessoa cria a senha nova em auth/criar-senha, que segue como a entrada (na Geral, ainda pede a chave do aparelho: o e-mail não substitui a chave).
 // É o ÚNICO uso do e-mail no acesso (decisão de 03/12/2026).
 // POST /api/membro/confirmar-codigo -> { matricula, codigo } -> { sucesso, criarSenha: "ESQUECI", bilhete }
-const { getPool } = require("../shared/db");
+const { getPool, sql } = require("../shared/db");
 const { confirmarCodigo, MENSAGEM_FALHA } = require("../shared/codigoAcesso");
 const senhas = require("../shared/senhaPessoa");
 const entrada = require("../shared/entradaPessoa");
@@ -27,8 +27,9 @@ module.exports = async function (context, req) {
     return;
   }
   const pool = await getPool();
-  // a ficha ativa, ou a de quem saiu do rol com a carta ainda viva (D3: criada a senha, a sessão nasce restrita às cartas)
-  const membro = await entrada.lerPessoaQueEntra(pool, matricula);
+  const membro = (await pool.request().input("id", sql.Int, matricula).query(
+    `SELECT MembroId, Nome FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`
+  )).recordset[0];
   if (!membro) {
     context.res = { status: 200, body: { sucesso: false, mensagem: MENSAGEM_FALHA } }; // a MESMA mensagem de qualquer falha de código — não confirma se a matrícula existe
     return;

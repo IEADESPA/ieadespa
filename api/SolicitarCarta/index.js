@@ -7,11 +7,19 @@
 // GET  /api/cartas/minhas?matricula=123        -> lista as cartas do próprio membro
 // POST /api/cartas/minhas                      -> body: { matricula, tipo, destino?, motivoSaida?, confirmar?, manterAcessoSite? }
 //
-// FASE 10, Membros, missão B, fatia 1 (02/12/2026): a Carta de Mudança NÃO sai mais por aqui. Ela é a saída do rol, que agora vale na hora, pela porta
-// nova (MinhaSaida, "Pedir a minha carta" na Minha vida; shared/saidaRol.js). Pedir ou confirmar a MUDANCA aqui é recusado, sem gravar nada (antes, os dois
-// passos — SOLICITADA e a confirmação com a declaração de ciência — ficavam esperando o "processar" de 30 dias da GestaoCartas). As cartas antigas já
-// confirmadas seguem para o "processar" como antes. Com a MUDANCA fora, a confirmação (confirmar=true) não tem mais o que confirmar: as outras duas saem
-// na hora.
+// Carta de Mudança tem 2 passos (Reg. Art. 131 §3º, II): o 1º cria SOLICITADA; o
+// 2º (confirmar=true) grava a "declaração de ciência" digital e avança para
+// CONFIRMADA — a partir daí corre o prazo de 30 dias para a minimização (Reg.
+// Art. 132 §2º). É a única que passa por essa etapa, por ser um desligamento.
+//
+// vC.3 — na confirmação, o próprio membro escolhe (manterAcessoSite) se
+// quer manter acesso ao site institucional (Minha Conta, e-mail + código)
+// mesmo depois de desligado. Se sim, garante aqui uma conta no site pra
+// esse e-mail — só o e-mail, dado essencial da conta (nunca nome/matrícula
+// nem qualquer outro dado do sistema) — antes que a minimização de 30 dias
+// zere o e-mail em MembroReferencia (ver api/GestaoCartas). As duas contas
+// nunca se fundem: a do site continua sendo só e-mail + código, igual pra
+// qualquer visitante, sem nenhum vínculo de volta com a matrícula.
 //
 // Carta de Recomendação e Atestado de Trânsito Supletivo (Reg. Art. 131 §2º,
 // III) saem direto como EMITIDA, com validade de 30 dias: como é o próprio
@@ -19,11 +27,14 @@
 // (Dirigente/Secretário/CEI) a intermediar.
 const { getPool, sql } = require("../shared/db");
 const { registrarAuditoria } = require("../shared/auditoria");
+const { garantirContaSite } = require("../shared/directusContas");
 const auth = require("../shared/auth");
 const { recusaDaEmissaoNaHora } = require("../shared/cartaSituacao");   // volta 10 do Membros: quem está em arrolamento não emite na hora
+const travaPermissoes = require("../shared/travaPermissoes");
+const { hojeBrasilia } = require("../shared/dataBrasilia");
 
 const TIPOS = ["RECOMENDACAO", "MUDANCA", "ATESTADO_SUPLETIVO"];
-const MSG_MUDANCA_NA_PORTA_NOVA = "A carta de mudança agora sai na hora, em “Pedir a minha carta”, na Minha vida.";
+const EMISSAO_IMEDIATA = ["RECOMENDACAO", "ATESTADO_SUPLETIVO"];
 
 function dataISO(data) {
   const d = new Date(data);
@@ -73,19 +84,9 @@ module.exports = async function (context, req) {
   const usuarioCarta = auth.exigirTitular(req, context, corpoCarta.matricula);
   if (!usuarioCarta) return;
   const matricula = Number(usuarioCarta.membroId);
-  const { tipo, destino, motivoSaida, confirmar } = corpoCarta;
+  const { tipo, destino, motivoSaida, confirmar, manterAcessoSite } = corpoCarta;
   if (!tipo || !TIPOS.includes(tipo)) {
     context.res = { status: 400, body: { sucesso: false, mensagem: `Informe o tipo válido (${TIPOS.join(", ")}).` } };
-    return;
-  }
-  // a carta de mudança só pela porta nova (MinhaSaida), nem pedida nem confirmada aqui
-  if (tipo === "MUDANCA") {
-    context.res = { status: 200, body: { sucesso: false, mensagem: MSG_MUDANCA_NA_PORTA_NOVA } };
-    return;
-  }
-  // a Recomendação e o Atestado saem na hora: não há o que confirmar
-  if (confirmar) {
-    context.res = { status: 200, body: { sucesso: false, mensagem: "Nenhuma solicitação pendente para confirmar." } };
     return;
   }
   const textoOk = (v, max) => v == null || v === "" || (typeof v === "string" && v.length <= max);
@@ -102,6 +103,7 @@ module.exports = async function (context, req) {
     return;
   }
   const nome = membro.recordset[0].Nome;
+  const email = membro.recordset[0].Email;
 
   // Para Recomendação/Atestado Supletivo (emissão imediata, validade de 30 dias),
   // uma carta EMITIDA só bloqueia pedido novo enquanto ainda estiver dentro da
@@ -117,6 +119,41 @@ module.exports = async function (context, req) {
             ORDER BY CartaId DESC`);
   const cartaAtiva = ativa.recordset[0];
 
+  if (confirmar) {
+    if (!cartaAtiva) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: "Nenhuma solicitação pendente para confirmar." } };
+      return;
+    }
+    const querManterAcessoSite = tipo === "MUDANCA" && !!manterAcessoSite;
+    let contaSiteGarantida = false;
+    if (querManterAcessoSite && email) {
+      contaSiteGarantida = await garantirContaSite(email);
+    }
+    const declaracao = `Eu, ${nome}, solicito minha Carta de Mudança e estou ciente do meu desligamento do rol de membros da IEADESPA.`;
+    // O membro sai sozinho, seja qual for o cargo (regra do responsável, 23/11/2026): a confirmação nunca é barrada. Se ele é a última pessoa que administra
+    // os acessos, a Geral é avisada agora (shared/travaPermissoes.js); a situação é lida antes de gravar, com o cargo ainda vigente.
+    const ultimoAdministrador = tipo === "MUDANCA"
+      && travaPermissoes.ficariaSemAdministrador(await travaPermissoes.situacaoDoCargo(pool, sql, matricula, hojeBrasilia()));
+    await pool.request()
+      .input("id", sql.Int, cartaAtiva.CartaId)
+      .input("declaracao", sql.NVarChar(500), declaracao)
+      .input("manterAcessoSite", sql.Bit, querManterAcessoSite)
+      .query(`UPDATE CartasTransito SET Status = 'CONFIRMADA', DeclaracaoCiencia = @declaracao,
+                DataConfirmacao = SYSUTCDATETIME(), ManterAcessoSite = @manterAcessoSite WHERE CartaId = @id`);
+    const avisoGeral = ultimoAdministrador ? await travaPermissoes.avisarGeralSaidaDoUltimo(pool, { cartaId: cartaAtiva.CartaId, membroId: matricula }) : null;
+    // Quem confirmou fica na trilha: a própria pessoa, pela sessão dela (exigirTitular), e por qual entrada. É o que distingue a confirmação do membro.
+    await registrarAuditoria({
+      tabela: "CartasTransito", registroId: Number(cartaAtiva.CartaId), acao: "Confirmou solicitação de carta",
+      usuarioId: Number(matricula), dadosDepois: { tipo, declaracao, manterAcessoSite: querManterAcessoSite, contaSiteGarantida,
+        confirmadoPor: Number(usuarioCarta.membroId), via: usuarioCarta.via || null, ...(ultimoAdministrador ? { ultimoAdministrador: true, avisoGeral } : {}) }
+    });
+    const mensagem = querManterAcessoSite && !contaSiteGarantida
+      ? "✅ Solicitação confirmada. Não foi possível garantir o acesso ao site agora — tente de novo em Minha Conta, no site, usando o mesmo e-mail."
+      : "✅ Solicitação confirmada.";
+    context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem, cartaId: cartaAtiva.CartaId } };
+    return;
+  }
+
   if (cartaAtiva) {
     context.res = { status: 200, body: { sucesso: false, mensagem: "Você já tem uma carta deste tipo em aberto (aguardando ou ainda dentro da validade)." } };
     return;
@@ -129,25 +166,42 @@ module.exports = async function (context, req) {
     return;
   }
 
-  // a Recomendação e o Atestado saem direto como EMITIDA, com validade de 30 dias
-  const hoje = new Date();
-  const validade = dataISO(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 30));
-  const declaracao = tipo === "ATESTADO_SUPLETIVO"
-    ? `Eu, ${nome}, solicito o Atestado de Trânsito Supletivo diretamente pelo sistema (Reg. Art. 131 §2º, III), por não dispor da carta da igreja de origem.`
-    : `Eu, ${nome}, solicito esta Carta de Recomendação diretamente pelo sistema (Reg. Art. 131 §1º).`;
+  if (EMISSAO_IMEDIATA.includes(tipo)) {
+    const hoje = new Date();
+    const validade = dataISO(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 30));
+    const declaracao = tipo === "ATESTADO_SUPLETIVO"
+      ? `Eu, ${nome}, solicito o Atestado de Trânsito Supletivo diretamente pelo sistema (Reg. Art. 131 §2º, III), por não dispor da carta da igreja de origem.`
+      : `Eu, ${nome}, solicito esta Carta de Recomendação diretamente pelo sistema (Reg. Art. 131 §1º).`;
+    const result = await pool.request()
+      .input("membroId", sql.Int, matricula)
+      .input("tipo", sql.NVarChar(30), tipo)
+      .input("destino", sql.NVarChar(150), destino || null)
+      .input("motivoSaida", sql.NVarChar(200), motivoSaida || null)
+      .input("solicitadoPor", sql.Int, matricula)
+      .input("declaracao", sql.NVarChar(500), declaracao)
+      .input("hoje", sql.Date, dataISO(hoje))
+      .input("validade", sql.Date, validade)
+      .query(`INSERT INTO CartasTransito (MembroId, Tipo, Destino, MotivoSaida, SolicitadoPor, EmitidoPor, DeclaracaoCiencia, Status, DataConfirmacao, DataEmissao, DataValidade)
+              OUTPUT INSERTED.CartaId
+              VALUES (@membroId, @tipo, @destino, @motivoSaida, @solicitadoPor, @solicitadoPor, @declaracao, 'EMITIDA', SYSUTCDATETIME(), @hoje, @validade)`);
+    const cartaId = result.recordset[0].CartaId;
+    await registrarAuditoria({ tabela: "CartasTransito", registroId: Number(cartaId), acao: "Emitiu carta (autoatendimento)", usuarioId: Number(matricula), dadosDepois: { tipo, destino, validade } });
+    context.res = { status: 201, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ Carta emitida — já pode imprimir.", cartaId } };
+    return;
+  }
+
   const result = await pool.request()
     .input("membroId", sql.Int, matricula)
     .input("tipo", sql.NVarChar(30), tipo)
     .input("destino", sql.NVarChar(150), destino || null)
     .input("motivoSaida", sql.NVarChar(200), motivoSaida || null)
     .input("solicitadoPor", sql.Int, matricula)
-    .input("declaracao", sql.NVarChar(500), declaracao)
-    .input("hoje", sql.Date, dataISO(hoje))
-    .input("validade", sql.Date, validade)
-    .query(`INSERT INTO CartasTransito (MembroId, Tipo, Destino, MotivoSaida, SolicitadoPor, EmitidoPor, DeclaracaoCiencia, Status, DataConfirmacao, DataEmissao, DataValidade)
+    .query(`INSERT INTO CartasTransito (MembroId, Tipo, Destino, MotivoSaida, SolicitadoPor, Status)
             OUTPUT INSERTED.CartaId
-            VALUES (@membroId, @tipo, @destino, @motivoSaida, @solicitadoPor, @solicitadoPor, @declaracao, 'EMITIDA', SYSUTCDATETIME(), @hoje, @validade)`);
+            VALUES (@membroId, @tipo, @destino, @motivoSaida, @solicitadoPor, 'SOLICITADA')`);
   const cartaId = result.recordset[0].CartaId;
-  await registrarAuditoria({ tabela: "CartasTransito", registroId: Number(cartaId), acao: "Emitiu carta (autoatendimento)", usuarioId: Number(matricula), dadosDepois: { tipo, destino, validade } });
-  context.res = { status: 201, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ Carta emitida — já pode imprimir.", cartaId } };
+
+  await registrarAuditoria({ tabela: "CartasTransito", registroId: Number(cartaId), acao: "Solicitou carta", usuarioId: Number(matricula), dadosDepois: { tipo, destino } });
+
+  context.res = { status: 201, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ Solicitação registrada.", cartaId } };
 };

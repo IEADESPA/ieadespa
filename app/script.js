@@ -400,9 +400,6 @@ let authNome = sessionStorage.getItem("authNome") || null;
 let authPermissoes = JSON.parse(sessionStorage.getItem("authPermissoes") || "[]");
 let authMatricula = sessionStorage.getItem("authMatricula") || null;
 let authNivel = sessionStorage.getItem("authNivel") || null;
-// FASE 10, saída do rol (02/12/2026, decisão D3): a sessão de quem saiu do rol com a carta de mudança só abre as cartas ("CARTAS"); a casca mostra só "Minhas
-// cartas" (modulos/casca.js, abrirCascaDasCartas). O servidor nega o resto de qualquer jeito (shared/entrada.js): aqui é só o que aparece.
-let authRestrita = sessionStorage.getItem("authRestrita") || null;
 // "Geral" = papel de nível Global E escopo de todas as congregações (o servidor confere de novo em cada rota; aqui só decide o que aparece na tela).
 let authGeral = sessionStorage.getItem("authGeral") === "1";
 // v8.2 — em QUAIS permissões a sessão é do nível geral (o login diz). Sem a lista (sessão de antes da v8.2, servidor antigo), vale o authGeral de sempre.
@@ -415,10 +412,8 @@ document.addEventListener("DOMContentLoaded", marcarSessaoGeralNaPagina);
 // professor da aba EBD) — recarregada a cada abrirPainelConteudo.
 let ebdTurmasProfessor = [];
 
-function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, permissoesGerais, restrita) {
+function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, permissoesGerais) {
   authToken = token;
-  authRestrita = restrita === "CARTAS" ? "CARTAS" : null;
-  if (authRestrita) sessionStorage.setItem("authRestrita", authRestrita); else sessionStorage.removeItem("authRestrita");
   authNome = nome;
   authPermissoes = permissoes || [];
   authMatricula = matricula != null ? String(matricula) : authMatricula;
@@ -485,8 +480,6 @@ function limparSessao() {
   sessionStorage.removeItem("authPermissoes");
   sessionStorage.removeItem("authMatricula");
   sessionStorage.removeItem("authNivel");
-  authRestrita = null;
-  sessionStorage.removeItem("authRestrita");
 }
 
 // fetch com o header de autenticação da Secretaria; se a sessão expirou (401)
@@ -679,7 +672,7 @@ function renovarEntrada() {
         const data = await res.json().catch(() => null);
         if (res.status === 401) { try { localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento */ } }
         if (!res.ok || !data || !data.sucesso || !data.token) return null;
-        salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.restrita);
+        salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
         return data;
       } catch (_) { return null; }
     })().finally(() => { renovandoEntrada = null; });
@@ -713,9 +706,8 @@ async function concluirEntrada(data) {
   criarSenhaPendente = null;
   segundoFatorPendente = null;
   const matricula = data.matricula != null ? String(data.matricula) : p.matricula;
-  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.restrita);
-  // (a sessão restrita às cartas, de quem saiu do rol, não lembra o aparelho: o servidor não manda o cookie)
-  try { if (p.lembrar && !data.restrita) localStorage.setItem(CHAVE_LEMBRADO, "1"); else localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento: só não renova sozinho */ }
+  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+  try { if (p.lembrar) localStorage.setItem(CHAVE_LEMBRADO, "1"); else localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento: só não renova sozinho */ }
   guardarSenhaNoNavegador(matricula, p.senha, data.nome);
   ["senhaPainel", "novaSenhaInput", "novaSenhaRepetir"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
   document.getElementById("cxSegundoFator").style.display = "none";
@@ -1057,8 +1049,6 @@ async function abrirPainelConteudo(matricula) {
   document.getElementById("telaPainel").classList.remove("tela-entrada");
   document.getElementById("nomeLogado").textContent = authNome || "";
   if (typeof atualizarCartaoUsuarioCasca === "function") atualizarCartaoUsuarioCasca();   // FASE 10: o cartão da pessoa no pé do menu
-  // quem saiu do rol com a carta: só "Minhas cartas" (nada do painel, dos avisos nem da busca, que o servidor recusa para esta sessão)
-  if (authRestrita === "CARTAS" && typeof abrirCascaDasCartas === "function") { abrirCascaDasCartas(); return; }
   // FASE 10 — o Início: "Graça e paz, <primeiro nome>" (textContent: o nome nunca vira HTML)
   const saudacao = document.getElementById("inicioSaudacao");
   if (saudacao) saudacao.textContent = authNome ? `Graça e paz, ${String(authNome).trim().split(/\s+/)[0]}` : "Graça e paz!";

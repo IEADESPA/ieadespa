@@ -271,4 +271,4 @@ async function lerFontes(pool, sql, membroId, { disciplina = false } = {}) {
   };
 }
 
-module.exports = { montarLinhaDoTempo, paginar, lerFontes, ordenar, POR_PAGINA_PADRAO, POR_PAGINA_MAX, SAIDAS_DISCIPLINARES, FORMA_ADMISSAO };
+module.exports = { montarLinhaDoTempo, paginar, lerFontes, ordenar, POR_PAGINA_PADRAO, POR_PAGINA_MAX, SAIDAS_DISCIPLINARES };

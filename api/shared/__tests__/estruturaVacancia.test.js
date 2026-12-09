@@ -18,7 +18,9 @@ describe("a vacância fecha os mandatos da Estrutura", () => {
 
   test.each([
     ["DESLIGAMENTO", "SAIDA_DO_ROL"],
-    ["Carta de Mudança", "SAIDA_DO_ROL"],
+    ["FALECIMENTO", "SAIDA_DO_ROL"],
+    ["CARTA_MUDANCA", "CARTA_MUDANCA"],
+    ["Carta de Mudança", "CARTA_MUDANCA"],
     ["DISCIPLINA", "DISCIPLINA"],
     ["LICENCA_CANDIDATURA", "CANDIDATURA"]
   ])("o motivo %s fecha o mandato como %s, no dia de Brasília", async (motivo, esperado) => {
@@ -31,5 +33,15 @@ describe("a vacância fecha os mandatos da Estrutura", () => {
     expect(m[0].sql).toMatch(/EncerradoEm IS NULL/);
     expect(m[0].sql).toMatch(/Fim\s*>=\s*@hoje/);
     expect(m[0].sql).toMatch(/OBJECT_ID\(N'dbo\.EstruturaMandatos'/);
+  });
+
+  // F6e (r36-vago): a Geral vê a causa, e a carta de mudança é uma das três ("Disciplina", "Candidatura", "Carta de mudança"). O motivo CARTA_MUDANCA entra
+  // com a migração 433; antes dela (as bases antigas dos roteiros), a carta continua gravando SAIDA_DO_ROL (o CK de antes recusaria o motivo novo).
+  test("a carta de mudança: CARTA_MUDANCA só com a migração 433 no banco (a coluna SubiuDeMandatoId é a marca)", async () => {
+    const { pool, consultas } = poolFalso();
+    await vacancia.encerrarVinculos(pool, sqlFalso, 42, "CARTA_MUDANCA");
+    const [m] = doMandato(consultas);
+    expect(m.sql).toMatch(/COL_LENGTH\(N'dbo\.EstruturaMandatos', N'SubiuDeMandatoId'\) IS NULL/);
+    expect(m.sql).toMatch(/N'SAIDA_DO_ROL'/);
   });
 });

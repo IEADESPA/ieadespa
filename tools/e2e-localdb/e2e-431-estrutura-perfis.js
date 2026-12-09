@@ -5,7 +5,7 @@
 //  - salvar troca os módulos e deixa a trilha; vale na hora: a sessão de quem está no cargo cai e a entrada seguinte já traz o perfil novo, com a MESMA
 //    senha; salvar o mesmo perfil não derruba ninguém; o cargo da Geral guarda o perfil sem derrubar sessão (o acesso dele segue pela tela de Permissões);
 //  - "Quem tem este cargo": quem está no cargo, o lugar e se o acesso já vale.
-// Roda sobre a base cenario-432 (desde a F6c): `BASE=cenario-432 bash rodar.sh roteiro e2e-431-estrutura-perfis.js`.
+// Roda sobre a base cenario-433 (desde a F6e; a 432 desde a F6c): `BASE=cenario-433 bash rodar.sh roteiro e2e-431-estrutura-perfis.js`.
 process.env.AUTH_SECRET = "segredo-do-roteiro-dos-perfis-de-acesso-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, q, escalar } = L;

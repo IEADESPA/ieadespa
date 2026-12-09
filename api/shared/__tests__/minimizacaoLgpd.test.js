@@ -44,7 +44,8 @@ describe("minimizarCamposExMembro", () => {
     expect(chamadas[0].inputs.motivo).toBe("SAIDA_DO_ROL");
     expect(chamadas[1].sql).toMatch(/Natureza = N'CHM'/);
     expect(chamadas[4].sql).toMatch(/UPDATE EstruturaMandatos SET EncerradoEm/);
-    expect(chamadas[4].inputs.motivoMandato).toBe("SAIDA_DO_ROL");
+    // (F6e, 09/12/2026) a carta de mudança fecha o cargo com o motivo próprio (a migração 433), que a Geral vê nos cargos vagos
+    expect(chamadas[4].inputs.motivoMandato).toBe("CARTA_MUDANCA");
     expect(chamadas[6].sql).toMatch(/UPDATE CargosMinisteriaisHistorico SET Ate/);
     expect(chamadas[7].sql).toMatch(/UPDATE EbdTurmaProfessores SET Ativo = 0/);
     expect(chamadas[8].sql).toMatch(/UPDATE EbdAlunos SET Ativo = 0/); // saiu da igreja: a matrícula de aluno também se encerra

@@ -63,13 +63,20 @@ async function encerrarVinculos(pool, sql, membroId, motivo) {
   // FASE 10, a Estrutura (módulo 3, 02/12/2026; mudança pequena num arquivo comum): o cargo da diretoria (dirigente, vice, secretários, tesoureiros, a
   // diretoria da área e os cargos da Geral) SÓ acaba por causa (r35, a regra dele): a disciplina, a licença de candidatura e a saída do rol. Fecha os
   // mandatos ainda valendo no dia de Brasília; o cargo fica vago ("vago desde hoje · o X saiu"). A tabela entra com a migração 400.
+  // F6e (r36-vago, 09/12/2026): a Geral vê a causa de cada cargo vago, e a carta de mudança é uma das três; ela grava CARTA_MUDANCA (a migração 433 põe o
+  // motivo no CK). Antes da 433 (as bases antigas dos roteiros), a carta continua SAIDA_DO_ROL; a coluna SubiuDeMandatoId, da mesma migração, é a marca.
+  const carta = motivo === "CARTA_MUDANCA" || /^carta de mudan/i.test(String(motivo || ""));
   await pool.request()
     .input("id", sql.Int, membroId)
     .input("hoje", sql.Date, require("./dataBrasilia").hojeBrasilia())
-    .input("motivoMandato", sql.NVarChar(20), motivo === "DISCIPLINA" ? "DISCIPLINA" : licenca ? "CANDIDATURA" : "SAIDA_DO_ROL")
+    .input("motivoMandato", sql.NVarChar(20), motivo === "DISCIPLINA" ? "DISCIPLINA" : licenca ? "CANDIDATURA" : carta ? "CARTA_MUDANCA" : "SAIDA_DO_ROL")
     .query(`IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
-              UPDATE EstruturaMandatos SET EncerradoEm = CASE WHEN Inicio > @hoje THEN Inicio ELSE @hoje END, Motivo = @motivoMandato
-              WHERE MembroId = @id AND EncerradoEm IS NULL AND Fim >= @hoje`);
+            BEGIN
+              DECLARE @motivoGravado NVARCHAR(20) = @motivoMandato;
+              IF @motivoGravado = N'CARTA_MUDANCA' AND COL_LENGTH(N'dbo.EstruturaMandatos', N'SubiuDeMandatoId') IS NULL SET @motivoGravado = N'SAIDA_DO_ROL';
+              UPDATE EstruturaMandatos SET EncerradoEm = CASE WHEN Inicio > @hoje THEN Inicio ELSE @hoje END, Motivo = @motivoGravado
+              WHERE MembroId = @id AND EncerradoEm IS NULL AND Fim >= @hoje;
+            END`);
 
   await pool.request()
     .input("id", sql.Int, membroId)

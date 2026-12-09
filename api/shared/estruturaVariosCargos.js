@@ -186,7 +186,8 @@ async function lerFontes(pool, membroIds, hoje) {
   const r = await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).input("hoje", sql.Date, hoje)
     .query(`SELECT em.MandatoId, em.MembroId, em.EscopoTipo, em.EscopoId, em.Posicao, CONVERT(char(10), em.Inicio, 23) AS Inicio, CONVERT(char(10), em.Fim, 23) AS Fim,
         ec.Nome AS Cargo, ec.Posicoes, ec.Ordem, pc.Nome AS Perfil, CONVERT(char(10), m.DataAdmissao, 23) AS DataAdmissao,
-        (SELECT MAX(t.AceitoEm) FROM EstruturaTermos t WHERE t.MandatoId = em.MandatoId) AS AceitoEm,
+        -- F6e: o 2º que subiu a 1º vale pelo termo de 2º já aceito até aceitar o de 1º (shared/acessoPeloCargo.js)
+        (SELECT MAX(t.AceitoEm) FROM EstruturaTermos t WHERE t.MandatoId = em.MandatoId OR (em.SubiuDeMandatoId IS NOT NULL AND t.MandatoId = em.SubiuDeMandatoId)) AS AceitoEm,
         p.Modulo, c.Nome AS Congregacao, c.Numero, c.AreaId, a.Nome AS Area
       FROM EstruturaMandatos em
       JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
@@ -236,11 +237,13 @@ async function comoFicaDaPosse(pool, visao, alvo, membroId, hoje) {
   return { jaTem: { cargos: emOrdem(atuais).map(descreverCargo), onde, ...comoFica(atuais, nova) } };
 }
 
-// GET termos-posse/meu-acesso: o meu acesso no sistema
+// GET termos-posse/meu-acesso: o meu acesso no sistema; `acabou` (F6e, r36-saiu): o cargo que acabou há pouco pela disciplina ou pela candidatura, para o
+// aviso na Minha vida (shared/estruturaVagoDb.js)
 async function meuAcessoDb(pool, membroId, hoje) {
   const fontes = (await lerFontes(pool, [membroId], hoje)).get(Number(membroId)) || [];
-  const congs = await congregacoesDasAreas(pool, fontes.filter((f) => f.escopoTipo === "AREA").map((f) => f.escopoId));
-  return meuAcesso(fontes, congs, hoje);
+  const [congs, acabou] = await Promise.all([congregacoesDasAreas(pool, fontes.filter((f) => f.escopoTipo === "AREA").map((f) => f.escopoId)),
+    require("./estruturaVagoDb").meuCargoAcabou(pool, membroId, hoje)]);
+  return { ...meuAcesso(fontes, congs, hoje), acabou };
 }
 
 module.exports = { MODULOS, ondeVe, comoFica, descreverCargo, meuAcesso, fontesDasLinhas, lerFontes, comoFicaDaPosse, meuAcessoDb };

@@ -51,6 +51,16 @@ const primeiroNome = (nome) => String(nome || "").trim().split(/\s+/)[0] || null
 // O mandato vale hoje: começou, não acabou e não foi encerrado antes.
 const vigente = (m, hoje) => !m.encerradoEm && m.inicio <= hoje && m.fim >= hoje;
 
+// O último que saiu de um cargo e posição (encerrado antes da hora ou com o mandato vencido): { m, saiu } ou null. `doLugar`: os mandatos daquele cargo e
+// posição no lugar. O "vago desde ... · o X saiu" da diretoria e o cargo vago (F6e, shared/estruturaVago.js).
+function ultimaSaida(doLugar, hoje) {
+  const saidas = (doLugar || [])
+    .map((m) => ({ m, saiu: m.encerradoEm ? m.encerradoEm : m.fim < hoje ? diaSeguinte(m.fim) : null }))
+    .filter((x) => x.saiu && x.saiu <= hoje)
+    .sort((a, b) => (a.saiu < b.saiu ? 1 : a.saiu > b.saiu ? -1 : 0));
+  return saidas[0] || null;
+}
+
 // A diretoria: uma linha por cargo e posição (na ordem da lista), com quem está hoje ou o vago (desde quando e quem saiu).
 // `cargos`: [{ cargoId, nome, posicoes, ordem, cobrado }]; `mandatos`: os do lugar, de qualquer ano, [{ cargoId, posicao, membroId, nome, inicio, fim, encerradoEm, motivo }].
 function montarDiretoria(cargos, mandatos, hoje) {
@@ -67,11 +77,7 @@ function montarDiretoria(cargos, mandatos, hoje) {
         continue;
       }
       // o último que saiu (encerrado antes da hora ou com o mandato vencido), para o "vago desde ... · o X saiu"
-      const saidas = doLugar
-        .map((m) => ({ m, saiu: m.encerradoEm ? m.encerradoEm : m.fim < hoje ? diaSeguinte(m.fim) : null }))
-        .filter((x) => x.saiu && x.saiu <= hoje)
-        .sort((a, b) => (a.saiu < b.saiu ? 1 : a.saiu > b.saiu ? -1 : 0));
-      const ultimo = saidas[0] || null;
+      const ultimo = ultimaSaida(doLugar, hoje);
       if (c.cobrado) vagos++;
       linhas.push({ ...base, vago: true, vagoDesde: ultimo ? ultimo.saiu : null, quemSaiu: ultimo ? primeiroNome(ultimo.m.nome) : null });
     }
@@ -249,5 +255,5 @@ function marcarQuemPreenche(diretoria, cargos, concessoes, nivelDoCargo, congreg
     : l)) };
 }
 
-module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
+module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
   podePor, concessoesQuePoem, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };

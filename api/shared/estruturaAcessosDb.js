@@ -29,22 +29,25 @@ async function lerCargos(pool) {
   return cargos;
 }
 
-// os mandatos dos lugares (deste ano e do anterior, para o "vago desde"), com o termo de cada um
+// os mandatos dos lugares (deste ano e do anterior, para o "vago desde"), com o termo de cada um. F6e (migração 433): o 2º que subiu a 1º vale pelo termo
+// de 2º já aceito até aceitar o de 1º ("subiu de 2ª em 01/02", r36-varios; shared/acessoPeloCargo.js)
 async function lerMandatos(pool, tipo, ids, hoje) {
   if (!ids.length) return [];
   const ano = anoDe(hoje);
   const r = await pool.request().input("tipo", sql.NVarChar(12), tipo).input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
     .input("anoDe", sql.SmallInt, ano - 1).input("anoAte", sql.SmallInt, ano)
     .query(`SELECT em.MandatoId, em.CargoId, em.Posicao, em.EscopoId, em.MembroId, m.Nome, m.CargoMinisterial, em.Inicio, em.Fim, em.EncerradoEm, em.Motivo,
-        em.PostoEm, t.TermoId, t.AceitoEm, em.PerfilCargoId, pc.Nome AS Perfil
+        em.PostoEm, t.TermoId, t.AceitoEm, em.PerfilCargoId, pc.Nome AS Perfil, em.SubiuDeMandatoId, m.Sexo, ts.AceitoEm AS AceitoAntes
       FROM EstruturaMandatos em JOIN MembroReferencia m ON m.MembroId = em.MembroId
       LEFT JOIN EstruturaCargos pc ON pc.CargoId = em.PerfilCargoId
       OUTER APPLY (SELECT TOP 1 x.TermoId, x.AceitoEm FROM EstruturaTermos x WHERE x.MandatoId = em.MandatoId ORDER BY x.TermoId DESC) t
+      OUTER APPLY (SELECT MAX(y.AceitoEm) AS AceitoEm FROM EstruturaTermos y WHERE em.SubiuDeMandatoId IS NOT NULL AND y.MandatoId = em.SubiuDeMandatoId) ts
       WHERE em.EscopoTipo = @tipo AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND em.Ano BETWEEN @anoDe AND @anoAte`);
   return r.recordset.map((x) => ({ mandatoId: Number(x.MandatoId), cargoId: Number(x.CargoId), posicao: Number(x.Posicao), escopoId: Number(x.EscopoId),
     membroId: Number(x.MembroId), nome: x.Nome, cargoMinisterial: x.CargoMinisterial || null, inicio: iso(x.Inicio), fim: iso(x.Fim), encerradoEm: iso(x.EncerradoEm),
     motivo: x.Motivo || null, postoEm: iso(x.PostoEm), termoId: x.TermoId == null ? null : Number(x.TermoId), aceitoEm: iso(x.AceitoEm),
-    perfilCargoId: x.PerfilCargoId == null ? null : Number(x.PerfilCargoId), perfil: x.Perfil || null }));
+    perfilCargoId: x.PerfilCargoId == null ? null : Number(x.PerfilCargoId), perfil: x.Perfil || null,
+    subiuDe: x.SubiuDeMandatoId == null ? null : Number(x.SubiuDeMandatoId), sexo: x.Sexo || null, aceitoAntes: iso(x.AceitoAntes) }));
 }
 
 // "1º tesoureiro de Liberdade", "pastor da Área 4", "presidente"
@@ -87,8 +90,10 @@ function linhasDoLugar({ cargos, mandatos, lugarTipo, lugar, nomesDoLugar, visao
     if (l.vago) return { ...base, situacao: "vago", vagoDesde: l.vagoDesde || null, quemSaiu: l.quemSaiu || null, podePreencher: !!l.podePreencher };
     const m = porId.get(l.mandatoId) || {};
     const fora = (outros.get(l.membroId) || []).filter((o) => o.mandatoId !== l.mandatoId).map((o) => ({ nivel: o.escopoTipo, texto: o.texto }));
-    return { ...base, situacao: m.aceitoEm ? "ok" : "termo", mandatoId: l.mandatoId, membroId: l.membroId, nome: l.nome, aceitoEm: m.aceitoEm || null,
-      postoEm: m.postoEm || null, termoId: m.termoId || null, voce: l.membroId === visao.membroId, outros: fora };
+    // o 2º que subiu a 1º e ainda não aceitou o termo de 1º: "valendo · subiu de 2ª em 01/02" (r36-varios)
+    const subiu = !m.aceitoEm && m.subiuDe && m.aceitoAntes ? { subiuEm: m.inicio, subiuDe: m.sexo === "F" ? "2ª" : "2º" } : {};
+    return { ...base, situacao: m.aceitoEm || subiu.subiuEm ? "ok" : "termo", mandatoId: l.mandatoId, membroId: l.membroId, nome: l.nome, aceitoEm: m.aceitoEm || null,
+      postoEm: m.postoEm || null, termoId: m.termoId || null, voce: l.membroId === visao.membroId, outros: fora, ...subiu };
   });
   // o acesso sem cargo que vale hoje (dado pela Geral; antes do aceite, "esperando o termo", com o "Lembrar")
   const semCargo = mandatos.filter((m) => m.perfilCargoId && regras.vigente(m, hoje)).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"))

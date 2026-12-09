@@ -88,13 +88,16 @@ function acessoDoAceite(linhas, hoje) {
 // A consulta: os mandatos com o cargo, o lugar, a admissão, o aceite do termo e os módulos do perfil (uma linha por módulo; o do acesso sem cargo vem do
 // cargo escolhido). Só roda com as tabelas da Estrutura no banco (a 402 e a 430); sem elas, ninguém ganha acesso pelo cargo (a resposta vem sem
 // recordset). A consulta vai por sp_executesql, compilada só quando roda: num banco sem a coluna PerfilCargoId (a 432), o SQL Server recusaria o lote
-// inteiro mesmo com o IF (visto no e2e-402, na base de antes da 430); ali também ninguém ganha acesso pelo cargo. Os roteiros da F5 e da F6: cenario-432.
+// inteiro mesmo com o IF (visto no e2e-402, na base de antes da 430); ali também ninguém ganha acesso pelo cargo. Os roteiros da F5 e da F6: cenario-433.
+// F6e (r36-vago, migração 433): "o acesso dela não muda" — o 2º que subiu a 1º continua com o acesso pelo termo de 2º que já aceitou, até aceitar o de 1º
+// (SubiuDeMandatoId: o aceite do mandato de onde subiu conta). Sem a coluna (a base de antes da 433), ninguém ganha acesso pelo cargo, como acima.
+const ACEITE = "(SELECT MAX(t.AceitoEm) FROM EstruturaTermos t WHERE t.MandatoId = em.MandatoId OR (em.SubiuDeMandatoId IS NOT NULL AND t.MandatoId = em.SubiuDeMandatoId))";
 const consulta = (filtro, parametros, valores) => `IF OBJECT_ID(N'dbo.EstruturaPerfis', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL
-    AND COL_LENGTH(N'dbo.EstruturaMandatos', N'PerfilCargoId') IS NOT NULL
+    AND COL_LENGTH(N'dbo.EstruturaMandatos', N'PerfilCargoId') IS NOT NULL AND COL_LENGTH(N'dbo.EstruturaMandatos', N'SubiuDeMandatoId') IS NOT NULL
   EXEC sp_executesql N'${`SELECT em.MandatoId, em.EscopoTipo, em.EscopoId, CONVERT(char(10), em.Inicio, 23) AS Inicio, CONVERT(char(10), em.Fim, 23) AS Fim,
          CONVERT(char(10), em.EncerradoEm, 23) AS EncerradoEm, em.Posicao, ec.Nome AS Cargo, ec.Posicoes, ec.Nivel, ec.Ordem,
          CONVERT(char(10), m.DataAdmissao, 23) AS DataAdmissao,
-         (SELECT MAX(t.AceitoEm) FROM EstruturaTermos t WHERE t.MandatoId = em.MandatoId) AS AceitoEm,
+         ${ACEITE} AS AceitoEm,
          p.Modulo, CASE em.EscopoTipo WHEN N'CONGREGACAO' THEN c.Nome WHEN N'AREA' THEN a.Nome END AS Lugar, pc.Nome AS Perfil
   FROM EstruturaMandatos em
   JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
@@ -107,7 +110,7 @@ const consulta = (filtro, parametros, valores) => `IF OBJECT_ID(N'dbo.EstruturaP
   ORDER BY em.MandatoId, p.Modulo`.replace(/'/g, "''")}', N'${parametros}', ${valores}`;
 const SQL_DA_PESSOA = consulta(`em.MembroId = @m AND m.Status = 'ATIVO' AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje
     AND em.EscopoTipo IN (N'CONGREGACAO', N'AREA')
-    AND EXISTS (SELECT 1 FROM EstruturaTermos t WHERE t.MandatoId = em.MandatoId AND t.AceitoEm IS NOT NULL)`, "@m INT, @hoje DATE", "@m = @m, @hoje = @hoje");
+    AND ${ACEITE} IS NOT NULL`, "@m INT, @hoje DATE", "@m = @m, @hoje = @hoje");
 const SQL_DO_MANDATO = consulta(`em.MandatoId = @id`, "@id INT", "@id = @id");
 
 const NADA = () => ({ concessoes: [], tipo: null, nivel: null });

@@ -18,6 +18,10 @@
 // POST /api/estrutura/sem-cargo           -> { membroId, perfilCargoId, lugar, fim, motivo } dar o acesso sem cargo, a exceção (só a Geral, com a confirmação
 //                                            reforçada: 428 até a chave do aparelho)
 // POST /api/estrutura/sem-cargo/{mandatoId} -> "Tirar": o acesso sem cargo acaba hoje e as sessões da pessoa caem (só a Geral)
+// GET  /api/estrutura/vagos              -> F6e (r36-vago): os cargos vagos do nível de quem vê, o que falta e quem resolve; a causa e quem saiu, só a Geral
+// GET  /api/estrutura/subir/{mandatoId}  -> "O 2º passa a 1º": a tela (o mandato do 2º; quem põe aquele cargo, com o 1º vago)
+// POST /api/estrutura/subir/{mandatoId}  -> { confirmo: true } o 2º passa a 1º: o mandato de 2º fecha (SUBIU), o de 1º nasce hoje com o termo novo; o acesso
+//                                           não para (shared/estruturaVagoDb.js)
 // ESCOPO: a permissão "estrutura" (auth.exigirPermissao devolve a VISÃO dela) e o lugar no alcance (shared/estruturaDb.js). A congregação ou a área que não
 // existe e a que está fora do escopo recebem a MESMA resposta (404): a rota não serve de sonda. Quem põe cada cargo: shared/estrutura.js (podePor).
 // Id malformado ou pedido lixo: 400, sem ir ao banco.
@@ -31,10 +35,12 @@ const perfisDb = require("../shared/estruturaPerfisDb");
 const acessosDb = require("../shared/estruturaAcessosDb");
 const semCargoDb = require("../shared/estruturaSemCargoDb");
 const variosDb = require("../shared/estruturaVariosCargos");
+const vagoDb = require("../shared/estruturaVagoDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
-const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo"], POST: ["mandatos", "perfis", "lembrar", "sem-cargo"] };
+const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir"],
+  POST: ["mandatos", "perfis", "lembrar", "sem-cargo", "subir"] };
 const MODULOS = ["membros", "financeiro", "estrutura"];
 // os módulos do perfil: uma lista só com os três, sem repetir (vai na ordem da tela); qualquer outra coisa é null
 function lerModulos(corpo) {
@@ -103,6 +109,30 @@ module.exports = async function (context, req) {
       const r = await acessosDb.acessos(await getPool(), visao, pedido, hoje);
       if (!r) { responder(404, { sucesso: false, mensagem: "Lugar não encontrado." }); return; }
       responder(200, { sucesso: true, hoje, ...r });
+      return;
+    }
+    if (acao === "vagos") {
+      responder(200, { sucesso: true, hoje, ...(await vagoDb.vagos(await getPool(), visao, hoje)) });
+      return;
+    }
+    if (acao === "subir") {
+      // o id é o do mandato do 2º; o POST pede a marca de quem confirma ("Confirmo que a Sueli Rocha passa a 1ª tesoureira...")
+      const mandatoId = auth.idDeRota(dados.id);
+      if (!mandatoId) { responder(400, { sucesso: false, mensagem: "Cargo inválido." }); return; }
+      if (metodo === "GET") {
+        const r = await vagoDb.telaDoSubir(await getPool(), visao, mandatoId, hoje);
+        if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+        responder(200, { sucesso: true, hoje, ...r.tela });
+        return;
+      }
+      const corpo = req.body;
+      if (!corpo || typeof corpo !== "object" || Array.isArray(corpo) || corpo.confirmo !== true) {
+        responder(400, { sucesso: false, mensagem: "Marque a confirmação de quem sobe." });
+        return;
+      }
+      const r = await vagoDb.subir(await getPool(), visao, mandatoId, hoje);
+      if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+      responder(r.status, r.body);
       return;
     }
     if (acao === "lembrar") {
@@ -178,7 +208,7 @@ module.exports = async function (context, req) {
     responder(200, { sucesso: true, ...ficha });
   } catch (e) {
     context.log.error("[Estrutura]", acao, e && e.message);
-    const falha = acao === "mandatos" ? "Não deu para dar a posse agora." : acao === "perfis" && metodo === "POST" ? "Não deu para salvar o perfil agora." : acao === "lembrar" ? "Não deu para lembrar agora."
+    const falha = acao === "mandatos" ? "Não deu para dar a posse agora." : acao === "subir" && metodo === "POST" ? "Não deu para confirmar agora." : acao === "perfis" && metodo === "POST" ? "Não deu para salvar o perfil agora." : acao === "lembrar" ? "Não deu para lembrar agora."
       : acao === "sem-cargo" && metodo === "POST" ? (dados.id ? "Não deu para tirar o acesso agora." : "Não deu para dar o acesso agora.") : "Não deu para abrir a Estrutura agora.";
     responder(500, { sucesso: false, mensagem: `${falha} Tente de novo em instantes.` });
   }

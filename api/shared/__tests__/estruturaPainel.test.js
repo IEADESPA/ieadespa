@@ -45,15 +45,16 @@ describe("o painel do dirigente (local)", () => {
   test("o título e os números: 1 cargo vago, 5 vencem em 31/12, 0 termos pendentes, 1 dado para conferir", () => {
     expect(p.nivel).toBe("local");
     expect(p.onde).toBe("em Vila Nova");
-    expect(p.numeros).toEqual({ vagos: 1, semDirigente: 0, termos: 0, paraConferir: 1, vencem: 5, renovados: null });
+    expect(p.numeros).toEqual({ vagos: 1, semDirigente: 0, termos: 0, paraConferir: 1, vencem: 5, renovados: null, comGente: { feitos: 5, total: 6 } });
   });
 
   test("Precisa de você: o cargo vago, a virada do ano (dezembro) e os cultos para conferir, nesta ordem", () => {
     expect(p.precisa.map((x) => x.titulo)).toEqual(["1º tesoureiro vago", "A virada do ano", "Cultos e pontos de culto"]);
     const [vago, virada, conferir] = p.precisa;
-    expect(vago).toMatchObject({ icone: "maleta", tom: "verm", sub: "desde 25/11 · o Carlos saiu", meu: true });
-    expect(vago.acao).toEqual({ rotulo: "Preencher", tela: "preencher",
-      alvo: { cargoId: 4, posicao: 1, lugarTipo: "CONGREGACAO", lugarId: 2, rotulo: "1º tesoureiro", lugarNome: "Vila Nova", vagoDesde: "2026-11-25" } });
+    // F6e (r36-vago): o cargo que acabou por causa diz isso, sem a causa ("o cargo do Carlos Souza acabou"); o que venceu continua "o Carlos saiu"
+    expect(vago).toMatchObject({ icone: "maleta", tom: "verm", sub: "desde 25/11 · o cargo do Carlos Souza acabou", meu: true });
+    // F6e (r36-vago): o 1º vago com a 2ª no cargo se resolve com o "Resolver ›" (a 2ª passa a 1ª; depois, o novo 2º): shared/__tests__/estruturaVago.test.js
+    expect(vago.acao).toEqual({ rotulo: "Resolver", tela: "resolver", chave: "vago:C:2:4:1" });
     // a r33: "A diretoria de 2027 · Montar" virou "A virada do ano: em janeiro, você cadastra a diretoria de 2027" (sem o Montar)
     expect(virada).toMatchObject({ icone: "calendario", tom: "ouro", sub: "em janeiro, você cadastra a diretoria de 2027", acao: null, meu: true,
       etiqueta: { texto: "faltam 29 dias", tom: "ouro" } });
@@ -110,7 +111,7 @@ describe("o painel do dirigente (local)", () => {
     const ms = mandatosVN().filter((x) => !(x.cargoId === 4 && x.posicao === 1))
       .concat([m("CONGREGACAO", 2, 4, 1, "Carlos Souza", { inicio: "2025-01-05", fim: "2025-12-31", encerradoEm: "2025-11-25", motivo: "SAIDA_DO_ROL" })]);
     const q = montarPainel({ nivel: "local", hoje: HOJE, concessoes: LOCAL_VN, cargos: CARGOS, mandatos: ms, congregacoes: [VN], areas: [] });
-    expect(q.precisa[0].sub).toBe("desde 25/11/2025 · o Carlos saiu");
+    expect(q.precisa[0].sub).toBe("desde 25/11/2025 · o cargo do Carlos Souza acabou");
     const sem = montarPainel({ nivel: "local", hoje: HOJE, concessoes: LOCAL_VN, cargos: CARGOS, mandatos: mandatosVN().filter((x) => x.cargoId !== 2), congregacoes: [VN], areas: [] });
     expect(sem.precisa.find((x) => x.titulo === "Vice-dirigente vago").sub).toBe("ninguém no cargo ainda");
   });
@@ -120,7 +121,7 @@ describe("o painel do dirigente (local)", () => {
     const conc = [{ nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova", "Betel"] }];
     const q = montarPainel({ nivel: "local", hoje: HOJE, concessoes: conc, cargos: CARGOS, mandatos: mandatosVN(), congregacoes: [VN, outra], areas: [] });
     expect(q.onde).toBe("nas suas 2 congregações");
-    expect(q.precisa.find((x) => x.titulo === "1º tesoureiro vago").sub).toBe("Vila Nova · desde 25/11 · o Carlos saiu");
+    expect(q.precisa.find((x) => x.titulo === "1º tesoureiro vago").sub).toBe("Vila Nova · desde 25/11 · o cargo do Carlos Souza acabou");
     expect(q.precisa.find((x) => x.titulo === "Dirigente vago").sub).toBe("Betel · o pastor de área ou a Geral põe");
   });
 });
@@ -193,7 +194,7 @@ describe("o painel da Geral", () => {
 
   test("os números da igreja toda e, em dezembro, os dirigentes e os pastores renovados para 2027 (r33)", () => {
     expect(p.onde).toBe("na igreja toda");
-    expect(p.numeros).toEqual({ vagos: 6 + 1 + 1 + 1, semDirigente: 2, termos: 0, paraConferir: 2, vencem: expect.any(Number), renovados: { feitos: 0, total: 6 + 2 } });
+    expect(p.numeros).toEqual({ vagos: 6 + 1 + 1 + 1, semDirigente: 2, termos: 0, paraConferir: 2, vencem: expect.any(Number), renovados: { feitos: 0, total: 6 + 2 }, comGente: null });
   });
 
   test("Precisa de você: as congregações sem dirigente (pela ordem do número), a área sem pastor, o cargo da Geral vago e a diretoria geral de 2027", () => {

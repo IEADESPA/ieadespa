@@ -33,7 +33,8 @@ async function lerCargos(pool, nivel) {
 }
 
 const mapearMandato = (x) => ({ mandatoId: x.MandatoId, cargoId: x.CargoId, posicao: Number(x.Posicao), escopoId: x.EscopoId, membroId: x.MembroId, nome: x.Nome,
-  cargoMinisterial: x.CargoMinisterial || null, inicio: iso(x.Inicio), fim: iso(x.Fim), encerradoEm: iso(x.EncerradoEm), motivo: x.Motivo || null });
+  cargoMinisterial: x.CargoMinisterial || null, inicio: iso(x.Inicio), fim: iso(x.Fim), encerradoEm: iso(x.EncerradoEm), motivo: x.Motivo || null,
+  sexo: x.Sexo || null });
 
 // os mandatos dos lugares (deste ano e do anterior: o vencido em 31/12 diz "vago desde 01/01 · o X saiu"); `ids` vira lista no banco (OPENJSON). Só os
 // cargos da lista (Ativo = 1): o acesso sem cargo (F6c, migração 432) é um mandato de um cargo fora dela e aparece só nos acessos dos cargos.
@@ -196,7 +197,8 @@ async function lerMandatosDoPainel(pool, nivel, congIds, areaIds, ano) {
     filtro = `AND ((em.EscopoTipo = N'CONGREGACAO' AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@congs)))
       OR (em.EscopoTipo = N'AREA' AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@areas))))`;
   }
-  const r = await rq.query(`SELECT em.EscopoTipo, em.MandatoId, em.CargoId, em.Posicao, em.EscopoId, em.MembroId, m.Nome, m.CargoMinisterial, em.Inicio, em.Fim,
+  // m.Sexo (F6e): "a 2ª tesoureira, Sueli Rocha, passa a 1ª", "o cargo da Rute Campos acabou"
+  const r = await rq.query(`SELECT em.EscopoTipo, em.MandatoId, em.CargoId, em.Posicao, em.EscopoId, em.MembroId, m.Nome, m.CargoMinisterial, m.Sexo, em.Inicio, em.Fim,
       em.EncerradoEm, em.Motivo
     FROM EstruturaMandatos em JOIN MembroReferencia m ON m.MembroId = em.MembroId JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Ativo = 1
     WHERE em.Ano BETWEEN @anoDe AND @anoAte ${filtro}`);
@@ -457,4 +459,4 @@ async function porNoCargo(pool, visao, pedido, hoje) {
 }
 
 module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, pessoaParaPosse, porNoCargo,
-  criarTermoNaTransacao };
+  criarTermoNaTransacao, prepararPosse, lerTodosCargos, lerMandatosDoPainel, marcarTermosPendentes, recusa };

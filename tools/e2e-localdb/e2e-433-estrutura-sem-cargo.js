@@ -7,7 +7,7 @@
 //  - dar cria o mandato do cargo fora da lista, com o perfil e o motivo, e o termo pendente; vale desde o aceite, com os módulos do perfil;
 //  - os acessos de Vila Nova mostram "Sem cargo" (esperando o termo, depois "dado pela Geral"), e a diretoria, o painel e a posse não o contam como cargo;
 //  - mudar o perfil derruba as sessões de quem tem o acesso sem cargo com ele; "Tirar" encerra hoje (TIRADO), derruba as sessões e tira o acesso.
-// Roda sobre a base cenario-432: `BASE=cenario-432 bash rodar.sh roteiro e2e-433-estrutura-sem-cargo.js`.
+// Roda sobre a base cenario-433 (desde a F6e): `BASE=cenario-433 bash rodar.sh roteiro e2e-433-estrutura-sem-cargo.js`.
 process.env.AUTH_SECRET = "segredo-do-roteiro-do-acesso-sem-cargo-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, q, escalar } = L;

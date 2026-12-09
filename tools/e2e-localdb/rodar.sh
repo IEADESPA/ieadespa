@@ -393,6 +393,15 @@ case "$1" in
     migrar 432 2
     base salvar cenario-432
     ;;
+  preparar-433)
+    # FASE 10, a Estrutura, F6e (09/12/2026): a partir da "cenario-432", a 433 duas vezes (o cargo vago: o mandato de onde o 2º subiu e o motivo
+    # CARTA_MUDANCA; prova a idempotência); salva "cenario-433". O acesso pelo cargo lê a coluna nova: desde a F6e, os roteiros da F5 e da F6 (e2e-430 a
+    # e2e-435) rodam nela.
+    cd "$AQUI"
+    base restaurar cenario-432
+    migrar 433 2
+    base salvar cenario-433
+    ;;
   roteiro)
     shift
     cd "$AQUI"

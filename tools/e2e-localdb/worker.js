@@ -9,7 +9,9 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   // a trava do último administrador dentro da transação (e2e-153, revisão de fora de 26/11/2026)
   medidas: "GestaoMedidasCautelares/index.js",
   // o login novo (e2e-500, issue #120): a entrada e o "crie a sua senha", rotas sem sessão (spec.publica)
-  entrar: "AuthEntrar/index.js", criarSenha: "AuthCriarSenha/index.js" };
+  entrar: "AuthEntrar/index.js", criarSenha: "AuthCriarSenha/index.js",
+  // a Estrutura (e2e-435): os dois "Confirmar" do 2º que passa a 1º ao mesmo tempo (spec.id é o mandato)
+  estrutura: "Estrutura/index.js" };
 (async () => {
   const pool = await obterPool();                      // a ponte já está de pé e conectada
   const espera = () => spec.t0 - Date.now();
@@ -37,7 +39,7 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   const t = spec.token;
   const token = t.tipo === "PIN" ? PIN(t.membroId) : t.tipo === "GERAL" ? GERAL(t.membroId, t.permissoes) : LIDER(t.membroId, t.permissoes, t.escopo, t.nivel);
   if (espera() > 0) await new Promise((r) => setTimeout(r, espera()));
-  const r = await chamar(h, { acao: spec.acao, metodo: spec.metodo || "POST", token, corpo: spec.corpo, headers: spec.headers || {} });
+  const r = await chamar(h, { acao: spec.acao, id: spec.id, metodo: spec.metodo || "POST", token, corpo: spec.corpo, headers: spec.headers || {} });
   // `flags`: os indicadores que as corridas do check-in conferem (código errado, travada, divergente...), sem o resto da resposta (nunca o código).
   const flags = {}; for (const k of ["codigoErrado", "travada", "divergente", "aguardaLideranca", "retirada", "aprovada", "negada", "jaEstava", "termoMudou"]) if (r.body && r.body[k] !== undefined) flags[k] = r.body[k];
   process.stdout.write("@@RESULTADO@@" + JSON.stringify({ status: r.status, mensagem: r.body && r.body.mensagem, flags, body: r.body && r.body.sucesso !== undefined ? { sucesso: r.body.sucesso } : null }) + "\n");

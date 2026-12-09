@@ -11,6 +11,7 @@
 // O termo de posse pendente (F4; r33: "o painel cobra o termo até o aceite"; r34: conta até a PESSOA aceitar): o mandato que vale com o termo ainda sem
 // o aceite (`termoPendente`, da consulta). O que falta do Presidente e do Secretário Geral aparece no painel dos dois, como "termos para assinar".
 const regras = require("./estrutura");
+const vago = require("./estruturaVago");
 
 const anoDe = (hoje) => Number(String(hoje).slice(0, 4));
 const mesDe = (hoje) => Number(String(hoje).slice(5, 7));
@@ -44,9 +45,10 @@ function oQuePerde(nomeDoCargo, lugar) {
 
 const desdeOuNinguem = (l, hoje, comVago) => (l.vagoDesde ? `${comVago ? "vago " : ""}desde ${dataDoAviso(l.vagoDesde, hoje)}` : NINGUEM);
 const quemSaiu = (l) => (l.quemSaiu && l.vagoDesde ? ` · ${artigo(l.quemSaiu)} ${l.quemSaiu} saiu` : "");
-const alvoDe = (l, lugarTipo, lugarId, lugarNome) => ({ cargoId: l.cargoId, posicao: l.posicao, lugarTipo, lugarId, rotulo: l.rotulo, lugarNome,
-  vagoDesde: l.vagoDesde ?? null });
-const acao = (l, rotulo, lugarTipo, lugarId, lugarNome) => (l.podePreencher ? { rotulo, tela: "preencher", alvo: alvoDe(l, lugarTipo, lugarId, lugarNome) } : null);
+// `subiu` (F6e): o 2º vago porque quem era o 2º subiu a 1º ("vago desde 01/02, quando a Sueli subiu")
+const alvoDe = (l, lugarTipo, lugarId, lugarNome, subiu = null) => ({ cargoId: l.cargoId, posicao: l.posicao, lugarTipo, lugarId, rotulo: l.rotulo, lugarNome,
+  vagoDesde: l.vagoDesde ?? null, ...(subiu ? { subiu } : {}) });
+const acao = (l, rotulo, lugarTipo, lugarId, lugarNome, subiu = null) => (l.podePreencher ? { rotulo, tela: "preencher", alvo: alvoDe(l, lugarTipo, lugarId, lugarNome, subiu) } : null);
 const aviso = (chave, icone, tom, titulo, sub, meu, acaoDoAviso, etiqueta = null) => ({ chave, icone, tom, titulo, sub, meu: !!meu, acao: acaoDoAviso, etiqueta });
 
 // A situação de cada lugar: a diretoria montada (com o "Preencher" de quem vê), os vagos cobrados, o dirigente que falta e o executivo renovado.
@@ -68,7 +70,7 @@ function lerLugares({ hoje, concessoes, cargos, mandatos, congregacoes, areas, c
     const dirigente = vagos.find((l) => nomeDoCargo(cargosC, l.cargoId) === regras.CARGO_DIRIGENTE) || null;
     const proximo = doAnoQueVem(ms);
     const termos = termosPendentes(ms).map((x) => ({ ...x, rotulo: regras.rotuloDoCargo(cargosC.find((k) => k.cargoId === x.cargoId) || { nome: "cargo", posicoes: 1 }, x.posicao) }));
-    return { ...c, diretoria, vagos, dirigenteVago: dirigente, outrosVagos: vagos.filter((l) => l !== dirigente), proximo, termos,
+    return { ...c, mandatos: desteAno(ms), diretoria, vagos, dirigenteVago: dirigente, outrosVagos: vagos.filter((l) => l !== dirigente), proximo, termos,
       conferir: paraConferir(c.conferidoEm, hoje),
       renovado: proximo.some((x) => nomeDoCargo(cargosC, x.cargoId) === regras.CARGO_DIRIGENTE) };
   });
@@ -90,20 +92,49 @@ function lerLugares({ hoje, concessoes, cargos, mandatos, congregacoes, areas, c
 const venceNaVirada = (diretoria, ano) => diretoria.linhas.filter((l) => !l.vago && l.ate === `${ano}-12-31`);
 
 // ---------- os avisos ("Precisa de você") de cada nível ----------
-function avisosDoLocal(L, hoje) {
+// F6e (r36-vago): o vago da congregação diz que o cargo acabou ("o cargo do Marcos Vieira acabou", sem a causa); o 1º vago com o 2º no cargo tem o
+// "Resolver ›" (o cartão "o que fazer", com os 2 passos: o 2º passa a 1º, depois o novo 2º); o 2º vago tem o "Escolher ›" (depois que o 2º subiu: "2º
+// tesoureiro vago: escolher quem"). O fim sem causa (o mandato que venceu) continua o "o Carlos saiu" da r32. `resolver` recebe os cartões.
+function avisosDoLocal(L, hoje, resolver) {
   const ano = anoDe(hoje);
   const varias = L.congs.length > 1;
   const avisos = [];
   for (const c of L.congs) {
     const pre = varias ? `${c.nome} · ` : "";
     for (const l of c.vagos) {
+      const chave = `vago:C:${c.id}:${l.cargoId}:${l.posicao}`;
       if (l === c.dirigenteVago) {
-        avisos.push(aviso(`vago:C:${c.id}:${l.cargoId}:${l.posicao}`, "igreja", "verm", "Dirigente vago",
+        avisos.push(aviso(chave, "igreja", "verm", "Dirigente vago",
           `${pre}${l.vagoDesde ? `desde ${dataDoAviso(l.vagoDesde, hoje)} · ` : ""}o pastor de área ou a Geral põe`, l.podePreencher, acao(l, "Pôr", "CONGREGACAO", c.id, c.nome)));
-      } else {
-        avisos.push(aviso(`vago:C:${c.id}:${l.cargoId}:${l.posicao}`, "maleta", "verm", `${l.rotulo} vago`, `${pre}${desdeOuNinguem(l, hoje)}${quemSaiu(l)}`,
-          l.podePreencher, acao(l, "Preencher", "CONGREGACAO", c.id, c.nome)));
+        continue;
       }
+      const cargo = L.cargosC.find((k) => k.cargoId === l.cargoId) || { nome: l.rotulo, posicoes: 1 };
+      const caso = vago.casoDoVago(l, c.diretoria.linhas, c.mandatos, cargo, "CONGREGACAO", hoje);
+      const saida = vago.textoDaSaida(caso.saida);
+      const desde = `${pre}${desdeOuNinguem(l, hoje)}`;
+      if (caso.tipo === "subir") {
+        avisos.push(aviso(chave, "maleta", "verm", `${l.rotulo} vago`, `${desde}${saida ? ` · ${saida}` : ""}`, l.podePreencher,
+          l.podePreencher ? { rotulo: "Resolver", tela: "resolver", chave } : null));
+        if (l.podePreencher) resolver.push(vago.oQueFazer(chave, l, caso, cargo, c.nome, true, hoje));
+      } else if (caso.tipo === "novo2" && caso.subiu) {
+        const ela = vago.ehEla(caso.subiu.sexo, caso.subiu.nome);
+        const quem = `${ela ? "a" : "o"} ${String(caso.subiu.nome || "").trim().split(/\s+/)[0]}`;
+        avisos.push(aviso(chave, "maleta", "verm", `${l.rotulo} vago: escolher quem`, `${desde} · ${quem} subiu a ${ela ? "1ª" : "1º"}`, l.podePreencher,
+          acao(l, "Escolher", "CONGREGACAO", c.id, c.nome, quem)));
+      } else {
+        avisos.push(aviso(chave, "maleta", "verm", `${l.rotulo} vago`, `${desde}${saida ? ` · ${saida}` : ""}`, l.podePreencher,
+          acao(l, caso.tipo === "novo2" ? "Escolher" : "Preencher", "CONGREGACAO", c.id, c.nome)));
+      }
+    }
+  }
+  // o termo de posse sem o aceite (r36-vago: "O termo do 2º secretário · o Paulo Mendes ainda não aceitou · Lembrar ›"; o aviso no sino da pessoa)
+  for (const c of L.congs) {
+    const pre = varias ? `${c.nome} · ` : "";
+    const ordem = (x) => ((L.cargosC.find((k) => k.cargoId === x.cargoId) || {}).ordem ?? 0) * 10 + Number(x.posicao);
+    for (const t of [...c.termos].sort((a, b) => ordem(a) - ordem(b))) {
+      const nome = regras.nomeComTitulo(t.nome, t.cargoMinisterial);
+      avisos.push(aviso(`termo:${t.mandatoId}`, "doc", "ouro", `O termo do ${t.rotulo.charAt(0).toLowerCase()}${t.rotulo.slice(1)}`,
+        `${pre}${vago.ehEla(t.sexo, t.nome) ? "a" : "o"} ${nome} ainda não aceitou`, true, { rotulo: "Lembrar", tela: "lembrar", mandatoId: t.mandatoId }));
     }
   }
   // a virada (r33): em dezembro, o aviso de que a diretoria vence e que em janeiro o dirigente cadastra a do ano novo (sem o "Montar")
@@ -257,7 +288,12 @@ function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes,
     termos: L.congs.reduce((s, c) => s + c.termos.length, 0) + L.areas.reduce((s, a) => s + a.termos.length, 0),
     paraConferir: L.congs.filter((c) => c.conferir).length,
     vencem,
-    renovados: mostrarRenovados ? { feitos, total: L.congs.length + L.areas.length } : null
+    renovados: mostrarRenovados ? { feitos, total: L.congs.length + L.areas.length } : null,
+    // F6e (r36-vago, o local fora de dezembro): "6 de 7 cargos com gente" (os cobrados da diretoria das congregações de quem vê)
+    comGente: nivel === "local" ? (() => {
+      const linhas = L.congs.flatMap((c) => c.diretoria.linhas.filter((l) => l.cobrado));
+      return { feitos: linhas.filter((l) => !l.vago).length, total: linhas.length };
+    })() : null
   };
   let onde;
   if (nivel === "geral") onde = "na igreja toda";
@@ -278,8 +314,9 @@ function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes,
     virada = { ano: ano + 1, faltam: faltamAteAVirada(hoje), vencem: linhas,
       nota: `O dirigente, a Geral renova em dezembro. A diretoria de ${ano + 1}, você cadastra em janeiro, um cargo por vez.` };
   }
-  const precisa = nivel === "geral" ? [...avisoParaAssinar(paraAssinar), ...avisosDaGeral(L, hoje)] : nivel === "area" ? avisosDaArea(L, hoje) : avisosDoLocal(L, hoje);
-  return { nivel, onde, numeros, precisa, virada, congregacoes: nivel === "area" ? listaDaArea(L, hoje) : null,
+  const resolver = [];
+  const precisa = nivel === "geral" ? [...avisoParaAssinar(paraAssinar), ...avisosDaGeral(L, hoje)] : nivel === "area" ? avisosDaArea(L, hoje) : avisosDoLocal(L, hoje, resolver);
+  return { nivel, onde, numeros, precisa, resolver, virada, congregacoes: nivel === "area" ? listaDaArea(L, hoje) : null,
     areas: nivel === "geral" ? listaDasAreas(L, mostrarRenovados) : null };
 }
 

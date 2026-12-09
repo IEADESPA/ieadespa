@@ -6,7 +6,7 @@
 //  - o acesso de verdade (a sessão): cada cargo no nível dele, um não alarga o outro (o Financeiro só de Liberdade; Membros e Estrutura, a área inteira);
 //  - "O meu acesso no sistema" (GET termos-posse/meu-acesso): o cargo sem o termo aceito aparece e não conta; depois do aceite, onde vejo cada módulo, o que
 //    não vejo e onde o Financeiro abre; quem não tem cargo: tudo vazio; sem sessão, 401.
-// Roda sobre a base cenario-432: `BASE=cenario-432 bash rodar.sh roteiro e2e-434-estrutura-varios-cargos.js`.
+// Roda sobre a base cenario-433 (desde a F6e): `BASE=cenario-433 bash rodar.sh roteiro e2e-434-estrutura-varios-cargos.js`.
 process.env.AUTH_SECRET = "segredo-do-roteiro-dos-varios-cargos-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, q, escalar } = L;

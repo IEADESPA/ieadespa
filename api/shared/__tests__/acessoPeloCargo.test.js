@@ -128,7 +128,9 @@ describe("a leitura no banco", () => {
     expect(c.q).toMatch(/OBJECT_ID\(N'dbo\.EstruturaPerfis', N'U'\) IS NOT NULL/);
     expect(c.q).toMatch(/COL_LENGTH\(N'dbo\.EstruturaMandatos', N'PerfilCargoId'\) IS NOT NULL/);
     expect(c.q).toMatch(/EXEC sp_executesql N'SELECT/);
-    expect(c.q).toMatch(/AceitoEm IS NOT NULL/);
+    // (F6e) o termo aceito é o do mandato ou, para quem subiu de 2º a 1º, o do mandato de onde subiu (a coluna da 433; sem ela, ninguém ganha pelo cargo)
+    expect(c.q).toMatch(/COL_LENGTH\(N'dbo\.EstruturaMandatos', N'SubiuDeMandatoId'\) IS NOT NULL/);
+    expect(c.q).toMatch(/\(SELECT MAX\(t\.AceitoEm\) FROM EstruturaTermos t WHERE t\.MandatoId = em\.MandatoId OR \(em\.SubiuDeMandatoId IS NOT NULL AND t\.MandatoId = em\.SubiuDeMandatoId\)\) IS NOT NULL/);
     expect(c.q).toMatch(/Status = ''ATIVO''/);
     expect(c.q).toMatch(/N'@m INT, @hoje DATE', @m = @m, @hoje = @hoje$/);
   });

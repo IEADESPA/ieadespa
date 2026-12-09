@@ -708,9 +708,10 @@ module.exports = async function (context, req) {
     // O e-mail e o celular de quem tem cargo (o e-mail recebe o código do "Esqueci a senha"): só a própria pessoa ou a secretaria do NÍVEL DE CIMA, com a
     // confirmação recente (428); na Geral, outra pessoa da Secretaria Geral, com o aviso no sino (decisão do responsável de 03/12/2026, na reconferência do
     // login; a mesma régua da senha provisória). Sem o campo no pedido, o valor é apagado (como sempre): também conta como troca. O mesmo valor escrito de
-    // outro jeito (caixa e espaços no e-mail; parênteses e traços no celular) não é troca.
+    // outro jeito (caixa e espaços no e-mail; parênteses, traços, o +55 e o 0 no celular) não é troca: o celular compara o que já está na ficha com o que vai
+    // ser gravado (telefoneGravar, já pela régua; 09/12/2026), não com o que foi digitado.
     const emailMudou = existia && !nivelDoCargo.mesmoEmail(emailAnterior, email);
-    const telefoneMudou = existia && !nivelDoCargo.mesmoTelefone(telefoneAnterior, telefone);
+    const telefoneMudou = existia && !nivelDoCargo.mesmoTelefone(telefoneAnterior, telefoneGravar);
     let contatoDaGeral = false;
     if (emailMudou || telefoneMudou) {
       const situacao = await nivelDoCargo.conferirTrocaDeContatoDeLideranca(pool, sql, req, context, usuario, membroId);

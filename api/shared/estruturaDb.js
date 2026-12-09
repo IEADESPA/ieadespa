@@ -508,4 +508,5 @@ async function porNoCargo(pool, visao, pedido, hoje) {
 }
 
 module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, pessoaParaPosse, porNoCargo,
-  criarTermoNaTransacao, criarTermosNaTransacao, prepararPosse, lerTodosCargos, lerMandatosDoPainel, marcarTermosPendentes, recusa };
+  criarTermoNaTransacao, criarTermosNaTransacao, prepararPosse, lerTodosCargos, lerMandatosDoPainel, marcarTermosPendentes, recusa,
+  lerCargos, lerMandatos, lerCongregacoesDaArea };

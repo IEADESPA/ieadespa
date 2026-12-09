@@ -593,3 +593,37 @@ export interface Virada {
 }
 /** POST /api/estrutura/virada */
 export interface ViradaMandada { readonly ano: number; readonly mandados: number; readonly dirigentes: number; readonly pastores: number }
+
+/** a linha da diretoria de janeiro (r33-posse "janeiro"): VALENDO (com o aceite, ou sem termo), TERMO (esperando o aceite) ou VAGO (com o "Preencher ›") */
+export type EstadoDoAno = "VALENDO" | "TERMO" | "VAGO";
+export interface LinhaDoAno {
+  readonly chave: string;
+  readonly cargoId: number;
+  readonly posicao: number;
+  readonly rotulo: string;
+  readonly cobrado: boolean;
+  readonly estado: EstadoDoAno;
+  /** "Dirigente · Pr. Abel Nogueira" ou "Vice-dirigente: vago" */
+  readonly titulo: string;
+  /** "renovado pela Geral · aceito em 18/12", "posta hoje · esperando o aceite dela", "vago desde 01/01" */
+  readonly sub: string;
+  readonly nome?: string;
+  readonly mandatoId?: number | null;
+  readonly vagoDesde?: string | null;
+  /** só no vago: quem vê pode pôr aquele cargo (o servidor marca, como na ficha) */
+  readonly podePreencher: boolean;
+}
+/** GET /estrutura/diretoria-do-ano/{id} (?tipo=area): a diretoria do ano novo de um lugar */
+export interface DiretoriaDoAno {
+  readonly hoje: string;
+  readonly ano: number;
+  readonly deAno: number;
+  readonly lugar: { readonly tipo: "CONGREGACAO" | "AREA"; readonly id: number; readonly nome: string; readonly numero: number | null };
+  readonly linhas: readonly LinhaDoAno[];
+  readonly vagos: number;
+  readonly total: number;
+  /** quem vê é o dirigente (ou o pastor de área) que a Geral renovou: o aviso diz "Você continua, porque a Geral renovou" */
+  readonly voceRenovado: boolean;
+  /** o exemplo do aviso: o primeiro tesoureiro vago ("o 2º tesoureiro não entra na tesouraria"), ou null */
+  readonly tesoureiroVago: string | null;
+}

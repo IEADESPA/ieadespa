@@ -37,9 +37,14 @@
   function escolher(k: ChaveMenu) {
     let r: Rota;
     if (k === "ficha") r = nivel === "area" ? { tela: "area", areaId: null } : { tela: "ficha", congregacaoId: null, aba: "resumo" };
-    // "Diretoria e cargos": a Geral, a virada do executivo (r33-posse "virada": "Estrutura › Diretoria e cargos › A virada para 2027"); a área, a ficha
-    // da área; o local, ENQUANTO a diretoria de janeiro (r33-posse "janeiro") não está pronta, a diretoria na ficha ("para conferir")
-    else if (k === "diretoria") r = nivel === "geral" ? { tela: "virada" } : nivel === "area" ? { tela: "area", areaId: null } : { tela: "ficha", congregacaoId: null, aba: "diretoria" };
+    // "Diretoria e cargos": a Geral, a virada do executivo (r33-posse "virada": "Estrutura › Diretoria e cargos › A virada para 2027"). Em janeiro (a data
+    // do servidor), o local e o pastor de área cadastram a diretoria do ano novo (r33-posse "janeiro"); no resto do ano, a diretoria na ficha
+    else if (k === "diretoria") {
+      const janeiro = (inicio.dados?.hoje ?? "").slice(5, 7) === "01";
+      r = nivel === "geral" ? { tela: "virada" }
+        : janeiro ? { tela: "diretoria-do-ano", tipo: nivel === "area" ? "area" : "congregacao", id: null }
+        : nivel === "area" ? { tela: "area", areaId: null } : { tela: "ficha", congregacaoId: null, aba: "diretoria" };
+    }
     else if (k === "cultos") r = { tela: "cultos", congregacaoId: null };
     else r = { tela: k };
     ir(r, true);

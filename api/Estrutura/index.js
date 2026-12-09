@@ -27,6 +27,8 @@
 // POST /api/estrutura/virada            -> { ano, mandatos } "Mandar os N termos de AAAA": o mandato do ano que vem e o termo de quem continua, de uma vez
 //                                           (shared/estruturaViradaDb.js); só a Geral
 // POST /api/estrutura/virada/{mandatoId} -> { continua } a marca da linha ("não continua · sai em 31/12"); só a Geral, até o termo do ano que vem sair
+// GET  /api/estrutura/diretoria-do-ano/{id} -> a diretoria de janeiro (r33-posse "janeiro"): o dirigente cadastra a do ano novo, cargo por cargo; ?tipo=area,
+//                                          a da área (o pastor de área). Fora do escopo e o que não existe: o mesmo 404
 // ESCOPO: a permissão "estrutura" (auth.exigirPermissao devolve a VISÃO dela) e o lugar no alcance (shared/estruturaDb.js). A congregação ou a área que não
 // existe e a que está fora do escopo recebem a MESMA resposta (404): a rota não serve de sonda. Quem põe cada cargo: shared/estrutura.js (podePor).
 // Id malformado ou pedido lixo: 400, sem ir ao banco.
@@ -43,10 +45,11 @@ const variosDb = require("../shared/estruturaVariosCargos");
 const vagoDb = require("../shared/estruturaVagoDb");
 const viradaRegras = require("../shared/estruturaVirada");
 const viradaDb = require("../shared/estruturaViradaDb");
+const anoDb = require("../shared/estruturaDiretoriaDoAnoDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
-const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir", "virada"],
+const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir", "virada", "diretoria-do-ano"],
   POST: ["mandatos", "perfis", "lembrar", "sem-cargo", "subir", "virada"] };
 const MODULOS = ["membros", "financeiro", "estrutura"];
 // os módulos do perfil: uma lista só com os três, sem repetir (vai na ordem da tela); qualquer outra coisa é null
@@ -197,6 +200,18 @@ module.exports = async function (context, req) {
       const r = await semCargoDb.dar(await getPool(), visao, pedido, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }
       responder(r.status, r.body);
+      return;
+    }
+    if (acao === "diretoria-do-ano") {
+      // a diretoria do ano novo do lugar: a congregação (o padrão) ou a área (?tipo=area); o lixo para antes do banco
+      const tipoPedido = req.query ? req.query.tipo : undefined;
+      const tipo = tipoPedido === undefined || tipoPedido === "" || tipoPedido === "congregacao" ? "CONGREGACAO" : tipoPedido === "area" ? "AREA" : null;
+      if (!tipo) { responder(400, { sucesso: false, mensagem: "Pedido inválido." }); return; }
+      const lugarId = auth.idDeRota(dados.id);
+      if (!lugarId) { responder(400, { sucesso: false, mensagem: tipo === "AREA" ? "Área inválida." : "Congregação inválida." }); return; }
+      const r = await anoDb.diretoriaDoAno(await getPool(), visao, tipo, lugarId, hoje);
+      if (!r) { responder(404, { sucesso: false, mensagem: tipo === "AREA" ? NAO_ACHOU.areas : NAO_ACHOU.congregacoes }); return; }
+      responder(200, { sucesso: true, hoje, ...r });
       return;
     }
     if (acao === "virada") {

@@ -40,8 +40,8 @@ peças comuns de `front/src/comum/` e a saída `app/svelte/` (reconstruída; o c
    Conselho Fiscal entrem com a senha **e** a chave do aparelho. Isso só existe no login novo (`api/shared/entradaPessoa.js`,
    `pedeChave`; a prova é o `tools/e2e-localdb/e2e-500b-geral-chave.js`, ramo `seguranca-92-chave-geral`). O login da produção
    de hoje (`api/LoginSecretaria`) deixa a Geral entrar com a chave, com o código por e-mail ou, sem os dois, sem fator nenhum.
-2. As pendências mescladas no ramo e provadas: #90 (o escopo tabela por tabela), #91, o "só ver" da #142 e as correções dos
-   pares da #81. As migrações que elas trouxerem entram na tabela abaixo antes de abrir o PR.
+2. As pendências mescladas no ramo e provadas: #90 (o escopo tabela por tabela), #91 e o "só ver" da #142 (os pares
+   da #81, de 09/12, não acharam defeito: nada a mesclar deles). As migrações que elas trouxerem entram na tabela abaixo antes de abrir o PR.
 3. O portão antes da produção aprovou o ramo final (o relatório na bancada privada).
 4. O OK dele.
 5. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
@@ -145,7 +145,7 @@ mexer no que já existe). Enquanto o código de antes roda:
 | `front`: `npm run check` e `npm run conferir` | 204 arquivos, 0 erros, 0 avisos; `app/svelte` corresponde ao fonte |
 | A volta da 212 no LocalDB | os 6 casos da reconferência (sem lançamento, de novo, por cima, com lançamento) |
 
-As pendências da 1ª leva (#90, #91, #92, o "só ver" e os pares da #81) trazem as provas delas; o portão antes da produção roda a
+As pendências da 1ª leva (#90, #91, #92 e o "só ver") trazem as provas delas; o portão antes da produção roda a
 bateria inteira sobre o ramo final.
 
 ## O tempo real e os critérios de aceite (N2)
@@ -155,7 +155,7 @@ Onde a nota não deu a hora, a conta vem dos horários dos commits e está marca
 
 | Issue | Estimativa | Tempo real | De onde |
 | --- | --- | --- | --- |
-| #81 parte 3: conferir a tela de lançar | 4 h | ~1,0 h em 27/11 **(estimado)** + os pares de 09/12 (no fim desta tabela) | os pares de 27/11 (c500a21a, 09h33); a construção da parte 3, antes da issue existir, levou ~5 h em 26/11 **(estimado: 10h18 a 17h27, menos a correção da parte 2)** |
+| #81 parte 3: conferir a tela de lançar | 4 h | ~1,5 h: ~1,0 h em 27/11 **(estimado)** + 0,5 h em 09/12 (registrado, 16h50 a 17h20: os pares de novo, das 6 telas) | os pares de 27/11 (c500a21a, 09h33); a construção da parte 3, antes da issue existir, levou ~5 h em 26/11 **(estimado: 10h18 a 17h27, menos a correção da parte 2)** |
 | #82 parte 4: o dízimo digital | 12 h | ~3,0 h | o servidor em 27/11 (~0,8 h, **estimado** pelos commits, 09h33 a 10h22), a tela em 01/12 (~1,0 h, **estimado** pelos commits, até 16h38) e a retomada de 02/12 (1,2 h, registrado) |
 | #83 parte 5: o repasse e o recibo | 12 h | ~2,5 h + a parte dele no corretor | registrado (02/12, 15h20 a 17h00) |
 | #84 parte 6: o caixa único e o recibo | 10 h | ~1,1 h + a parte dele no corretor | registrado (0,8 h em 02/12 e 0,3 h em 03/12) |
@@ -167,8 +167,8 @@ Os critérios de aceite, um a um:
 
 | Issue | Critério | | Prova |
 | --- | --- | --- | --- |
-| #81 | A lista ✔/✘ da tela de lançar | em andamento | os pares de 27/11 (c500a21a); os de 09/12, refeitos no ramo final, vão no comentário da issue |
-| #81 | As divergências corrigidas | em andamento | c500a21a (27/11); o que os pares de 09/12 acharem, no ramo `fin-1a-pendencias` |
+| #81 | A lista ✔/✘ da tela de lançar | ✔ | os pares de 27/11 (c500a21a) e os de 09/12, das 6 telas, refeitos na ponta do ramo (abaixo e no comentário da issue) |
+| #81 | As divergências corrigidas | ✔ | c500a21a (27/11); os pares de 09/12 não acharam defeito novo: os ✘ que ficam são decisões ou partes de depois (abaixo) |
 | #82 a #85 | Igual ao aprovado | ✔ | os pares aprovado × construído de cada parte (r22, r24, r27, r21-caixa, r26) |
 | #82 a #84 | e2e e bateria rápida | ✔ | e2e-206, 207, 207b e 208 (acima) |
 | #85 | O Conselho Fiscal confirma o saldo | ✔ | a regra dos 2 dos 3 titulares (e2e-209, 112/112) |
@@ -176,6 +176,25 @@ Os critérios de aceite, um a um:
 | #86 | O saldo de abertura de cada centro | ✔ | o grupo dos 8, conferido pelo Conselho numa vez só (e2e-212) |
 | #86 | O lançar de entradas e saídas no livro do centro | ✔ | a entrada e a saída com a nota (e2e-212) |
 | #86 | Fora do 60/40 | ✔ | o dinheiro dos departamentos fica à parte na conta geral (r26) |
+
+### Os pares aprovado × construído de 09/12 (#81, no lugar da conferência dele)
+
+As fotos do construído foram tiradas de novo da ponta do ramo (00794820), no notebook e no celular, em cada nível (a congregação, a
+área, a Geral, o Conselho Fiscal e o membro), com dados de mentira, ao lado das fotos do aprovado (claro: o sistema não tem escuro,
+decisão de 24/11). Comparadas pixel a pixel com as de 03 e 04/12, que já tinham a lista ✔/✘ de cada parte: 54 de 68 iguais; o que
+mudou é só o que a #86 trouxe (o item "Deptos. e secretarias" no menu, o grupo dos departamentos nos saldos de abertura) e os
+contadores do menu. **Nenhum defeito novo.** Os ✘ que ficam, nenhum é defeito:
+
+| Tela | ✔ | ✘ que fica, e por quê |
+| --- | --- | --- |
+| Lançar (r24) e o seletor (r20) | a planilha, a tira do bloco, a linha de lançar, os totais, a área, o seletor | "marcada em novembro" saiu (decisão 5 de 26/11); Tipo e Forma em pílulas no celular, a "Sede administrativa" fora do seletor e o seletor sobre Lançamentos (para conferir); o nome comprido ao lado do chip "Pix ligado" ganha reticências (o desenho passa 4 px da coluna) |
+| Dízimo digital (r22) | os 3 passos, ligar à folha, a área, os "Meus dízimos" do membro | sem "Comprovante que ela mandou · ver" (o servidor não guarda arquivo); o 3º passo "Conferido no extrato" espera o extrato |
+| Repasse e o recibo (r27) | os 5 passos, o recibo com o QR, a congregação que manda, a área | despesas congregacionais R$ 0,00 com o aviso "Provisório" e o menu sem elas (parte 8); o Pix "lançados, para conferir no extrato" (o extrato vem depois); no papel, "Tesouraria Geral" na assinatura e sem a linha "Fica de Vila Nova na Geral" |
+| Caixa único (r21-caixa) | o livro do dia, a espécie e o Pix separados, a espécie que vira Pix, o fim do dia | receber e dar o recibo é o "Receber o repasse" (o recorte; por isso os passos 1 e 2 do desenho não estão no caixa); sem "Ver o rateio de hoje" (o rateio é de janeiro) |
+| Saldos (r26) e saldos de abertura (r27) | o extrato sem mês, as 3 caixas, a área, a congregação, o voto do Conselho Fiscal | Vila Nova sem "Já era" e sem a conta de luz (despesas, parte 8); a ordem da lista; o comprovante pelo nome do arquivo |
+| Departamentos e secretarias (#86) | o painel, o livro, o grupo da abertura, o estorno, o Conselho só vê | sem rodada própria (o modelo é o r21-tesouro): as entradas do mês no lugar do rateio, sem a Convenção (não é centro), pelo plano aprovado |
+
+Em todas: a barra do telefone não sai na foto (o arnês não a desenha) e o rodapé do menu mostra a sessão de mentira do arnês.
 
 ## As linhas do CHANGELOG (para o dia da produção)
 

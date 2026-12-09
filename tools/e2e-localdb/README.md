@@ -238,7 +238,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   de Membros da Geral traz as cadeiras e as vagas de comissão antigas de quem não é membro (as contas e até 3 nomes; a local e a área não recebem), a Geral
   encerra com o motivo (na cadeira e na trilha) e ela sai do aviso; a conversão lançada e corrigida à mão vem antes do batismo e nunca no futuro; a
   Minha carteirinha e a página pública do QR de quem está em arrolamento dizem "ficha em atualização", só com o nome, e o botão da ficha não imprime).
-  `e2e-103` (volta 10, o portão v9): quem está em arrolamento entra pelo PIN, pede a Carta de Recomendação e o Atestado Supletivo e recebe a recusa
+  `e2e-103` (volta 10, o portão v9; desde 09/12/2026 na base `cenario-500-190`): quem está em arrolamento entra pela porta única do login novo (o
+  PIN antigo só abre "crie a sua senha", e a senha nova abre a sessão de membro), pede a Carta de Recomendação e o Atestado Supletivo e recebe a recusa
   neutra, sem carta gravada; o PDF de uma carta antiga dele é 422 para ele e para a secretaria, sem gastar protocolo (em comunhão e congregado
   continuam); "Encerrar" a cadeira e a vaga de comissão sem motivo, com só espaços, nulo, número ou com mais de 200 letras é 400 e nada muda, nem a
   trilha; a local recebe 403; com o motivo, a Geral encerra e o motivo vai sem os espaços das pontas para a cadeira, a vaga e a trilha; a Minha vida de
@@ -288,6 +289,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   tirado e a junção que traz o cargo deixam a MESMA senha (as sessões caem quando o cargo muda, para o crachá novo).
   Resultado de referência (08/12/2026): **116/116**; cada correção da seção 13 desligada derruba a verificação dela.
   A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
+  O `e2e-152` (acesso, parte 3) roda desde 09/12/2026 na `cenario-500-190`, com o login novo: a entrada pela porta única (`AuthEntrar`), o e-mail e o
+  celular de quem tem cargo e a senha provisória dele só pela secretaria do nível de cima (na Geral, outra pessoa da Geral), com a confirmação recente
+  (428), e nunca a de si mesmo; o mesmo celular escrito com o +55 ou o 0 não conta como troca.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

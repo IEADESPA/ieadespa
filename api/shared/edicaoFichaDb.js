@@ -129,8 +129,10 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
         await gravar.query(`UPDATE MembroReferencia SET Endereco = @endereco, ${territorioDb.SET_ENDERECO} WHERE MembroId = @id`);
       } else {
         if (mesmo(atual, novo)) return { sucesso: true, status: 200, mensagem: "Nada mudou.", valor: valorParaTela(chave, atual) };
-        // o nome não tem índice único: conferido de novo aqui, com a faixa travada até o fim (outro pedido com o mesmo nome no mesmo instante espera e recusa)
-        if (chave === "nome" && (await dadosUnicosDb.nomeEmOutraFicha(rq, novo, Number(membroId))) != null) {
+        // o nome não tem índice único: conferido de novo aqui, com a faixa travada até o fim (outro pedido com o mesmo nome no mesmo instante espera e recusa).
+        // Só quando a chave do nome muda (reconferência de 09/12/2026, N-2): acertar o acento ou a caixa do próprio nome não é repetição, mesmo na ficha que
+        // já tinha homônimo de antes da 190 (a conferência de fora, acima, pula o mesmo caso).
+        if (chave === "nome" && !dadosUnicos.mesmoValor("nome", novo, atual) && (await dadosUnicosDb.nomeEmOutraFicha(rq, novo, Number(membroId))) != null) {
           return { sucesso: false, status: 200, mensagem: `${dadosUnicos.CAMPOS.nome.este} acabou de ser gravado em outra ficha. Abra a ficha de novo.`, campoRepetido: "nome" };
         }
         if (chave === "departamentoId" && novo != null) {
@@ -491,13 +493,15 @@ async function decidirCampo(pool, { visao, solicitacaoId, campoId, decisao, moti
         if (!d.recordset.length) return { sucesso: false, status: 200, mensagem: "Departamento inválido: recuse com o motivo." };
       }
       // #124 — o nome completo, o e-mail, o celular ou o CPF que, nesse meio-tempo, já estão em outra ficha: não aplica. A conferência vai pelo pool (fora desta
-      // transação, que se desfaz na recusa): o caso aberto para a Geral, quando a outra ficha está fora do alcance, fica.
-      if (UNICOS.includes(chave) && v.valor) {
+      // transação, que se desfaz na recusa): o caso aberto para a Geral, quando a outra ficha está fora do alcance, fica. Só quando a chave muda (reconferência
+      // de 09/12/2026, N-2): acertar o acento ou a caixa do próprio nome não é repetição, mesmo na ficha que já tinha homônimo de antes da 190.
+      const mudaAChave = UNICOS.includes(chave) && !!v.valor && !dadosUnicos.mesmoValor(chave, v.valor, ficha.valores[chave]);
+      if (mudaAChave) {
         const rep = await dadosUnicosDb.conferir(pool, visao, { [chave]: v.valor }, { excluirMembroId: Number(campo.MembroId), nomeInformado: ficha.valores.nome });
         if (rep.bloqueia) return { status: 200, ...dadosUnicosDb.respostaRepetido(rep.repetidos[0]), mensagem: `${rep.mensagem} Recuse a sugestão com o motivo.` };
       }
       // o nome (sem índice único) de novo, aqui dentro, com a faixa travada até o fim: outro pedido com o mesmo nome no mesmo instante espera e recusa
-      if (chave === "nome" && v.valor && (await dadosUnicosDb.nomeEmOutraFicha(rq, v.valor, Number(campo.MembroId))) != null) {
+      if (chave === "nome" && mudaAChave && (await dadosUnicosDb.nomeEmOutraFicha(rq, v.valor, Number(campo.MembroId))) != null) {
         return { sucesso: false, status: 200, mensagem: `${dadosUnicos.CAMPOS.nome.este} já está em outra ficha. Recuse a sugestão com o motivo.`, campoRepetido: "nome" };
       }
       await rq().input("id", sql.Int, campo.MembroId).input("v", tipoSql(c), v.valor).query(`UPDATE MembroReferencia SET ${c.coluna} = @v WHERE MembroId = @id`);

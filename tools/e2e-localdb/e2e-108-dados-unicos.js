@@ -134,6 +134,12 @@ const tok = {
   davi: () => L.PIN(ID(104))
 };
 const corpoDe = (r) => JSON.stringify((r && r.body) || {});
+// a sugestão do próprio membro (ele entra com o PIN dele) e a decisão da Geral (aplicar)
+const sugerirComo = (n, campos) => chamarRota("SolicitarEdicaoPessoa/index.js", { metodo: "POST", token: L.PIN(ID(n)), binding: { matricula: String(ID(n)) }, corpo: { campos } });
+const pedidoDoNome = (n) => L.um(`SELECT TOP 1 c.SolicitacaoId, c.CampoId FROM SolicitacoesEdicaoCampos c JOIN SolicitacoesEdicaoPessoa s ON s.SolicitacaoId = c.SolicitacaoId
+  WHERE s.MembroId = ${ID(n)} AND c.NomeCampo = N'nome' ORDER BY c.CampoId DESC`);
+const decisaoDe = (p) => ({ binding: { solicitacaoId: String(p.SolicitacaoId), acao: "decidir" }, corpo: { decisoes: [{ campoId: p.CampoId, decisao: "APROVADO" }] } });
+const aprovar = (p) => chamarRota("GestaoFilaAprovacoes/index.js", { metodo: "POST", token: tok.geral(), ...decisaoDe(p) });
 const casos = (tipo, membroId) => escalar(`SELECT COUNT(*) FROM CasosCadastroGeral WHERE Tipo = @t AND MembroIdExistente = @m AND Situacao = N'ABERTO'`, { t: tipo, m: membroId });
 
 async function parteRotas() {
@@ -314,6 +320,17 @@ async function parteRotas() {
     "a ficha campo a campo: o celular com uma palavra grava só os números com o DDD", corpoDe(r));
   r = await campo("va", ID(103), { campo: "telefone", valor: "+55 91 98108-0560" });
   ok(r.body.sucesso === false && r.body.campoRepetido === "telefone" && r.body.matricula === ID(106), "depois, o mesmo número com +55 em outra ficha: recusa, com a ficha", corpoDe(r));
+  // reconferência de 09/12/2026 (N-2): a ficha que já tinha homônimo (de antes da 190) acerta só o acento do próprio nome. A chave do nome não muda: não é
+  // repetição, e a frase "acabou de ser gravado em outra ficha" não pode aparecer (o cadastro completo já deixava).
+  await ficha(120, { nome: "Jose Homonimo Teste E2E108", congregacaoId: VA });
+  await ficha(121, { nome: "Jose Homonimo Teste E2E108", congregacaoId: VA });
+  r = await campo("geral", ID(120), { campo: "nome", valor: "José Homônimo Teste E2E108" });
+  ok(r.body.sucesso === true && (await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${ID(120)}`)) === "José Homônimo Teste E2E108",
+    "a ficha campo a campo: a ficha com homônimo antigo acerta só o acento do próprio nome", corpoDe(r));
+  r = await campo("geral", ID(120), { campo: "nome", valor: "Jose Homonimo Outro Teste E2E108" });
+  ok(r.body.sucesso === true, "e troca para um nome livre", corpoDe(r));
+  r = await campo("geral", ID(120), { campo: "nome", valor: "JOSÉ HOMÔNIMO TESTE E2E108" });
+  ok(r.body.sucesso === false && r.body.campoRepetido === "nome" && r.body.matricula === ID(121), "mas voltar para o nome da outra ficha continua recusado, com a ficha", corpoDe(r));
 
   // 10. a própria pessoa: Meus Dados e a sugestão (só "já está em outro cadastro", sem caso)
   console.log("== 10. a própria pessoa: Meus Dados e a sugestão ==");
@@ -357,6 +374,16 @@ async function parteRotas() {
     corpo: { decisoes: [{ campoId: pedido.CampoId, decisao: "APROVADO" }] } });
   ok(r.body.sucesso === false && /Recuse a sugestão/.test(r.body.mensagem || "") && (await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${ID(104)}`)) === "Davi Membro Teste E2E108",
     "aplicar o nome que já está em outra ficha: não aplica e pede para recusar com o motivo", corpoDe(r));
+  // reconferência de 09/12/2026 (N-2): a sugestão que só acerta o acento do próprio nome (a ficha tem homônimo de antes da 190) é aplicada: a chave do nome
+  // não muda, não é repetição
+  await ficha(122, { nome: "Joao Homonimo Teste E2E108", congregacaoId: VA });
+  await ficha(123, { nome: "Joao Homonimo Teste E2E108", congregacaoId: VA });
+  r = await sugerirComo(122, { nome: "João Homônimo Teste E2E108" });
+  const pedidoAcento = await pedidoDoNome(122);
+  ok(!!pedidoAcento, "o membro com homônimo antigo sugere só o acento do próprio nome: o pedido vai para a caixa", corpoDe(r));
+  r = pedidoAcento ? await aprovar(pedidoAcento) : r;
+  ok(r.body.sucesso === true && (await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${ID(122)}`)) === "João Homônimo Teste E2E108",
+    "a decisão da sugestão: o acento do próprio nome é aplicado (a ficha com homônimo antigo)", corpoDe(r));
 
   // 12. a fila de cadastros (o pré-cadastro): o repetido vai para CORREÇÃO, sem ficha nova
   console.log("== 12. a fila de cadastros ==");

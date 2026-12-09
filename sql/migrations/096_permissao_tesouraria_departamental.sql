@@ -9,8 +9,12 @@
 -- Idempotente: seguro para reexecutar sem apagar dados.
 -- ============================================================
 
-UPDATE dbo.Papeis
-SET Permissoes = Permissoes + ',tesouraria_departamental'
-WHERE Nome IN ('Presidente', 'Secretário Geral')
-  AND (',' + ISNULL(Permissoes, '') + ',') NOT LIKE '%,tesouraria_departamental,%';
+-- #142 (09/12/2026): só até a migração 303. Depois dela o Presidente e o Secretário Geral só VEEM o Financeiro ("financeiro_ver") e esta concessão, que
+-- roda a cada deploy, devolveria a eles a "tesouraria_departamental" (lançar e pagar as Saídas dos departamentos). A funcionalidade "financeiro_ver" é a
+-- marca de que a 303 rodou.
+IF NOT EXISTS (SELECT 1 FROM dbo.Funcionalidades WHERE Chave = N'financeiro_ver')
+    UPDATE dbo.Papeis
+    SET Permissoes = Permissoes + ',tesouraria_departamental'
+    WHERE Nome IN ('Presidente', 'Secretário Geral')
+      AND (',' + ISNULL(Permissoes, '') + ',') NOT LIKE '%,tesouraria_departamental,%';
 GO

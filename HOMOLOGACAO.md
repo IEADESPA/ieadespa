@@ -24,11 +24,13 @@ reproduzir/manter** cada peça — não é mais um runbook pendente.
 | Data | Quem/o quê | Resultado |
 | --- | --- | --- |
 | 2026-09-13 | Sessão Claude Code, restore de `app-db-prod` para `ieadespa-teste-restore` (point-in-time, ~10min atrás) | ✅ Restaurou limpo. Contagem de linhas nas tabelas-chave (`MembroReferencia`, `Congregacoes`, `LancamentosTesouraria`, `SaidasTesouraria`, `Doacoes`, `ReceitasAcessorias`) bateu exatamente com a produção. Banco de teste apagado logo depois (evita cobrança). Levou ~35-40 minutos do pedido de restore até o banco ficar `Online` — planeje esse tempo numa recuperação de desastre real. |
+| 2026-12-09 | Sessão Claude Code (agente construtor, issue #89), restore de `app-db-prod` (Basic, 5 DTU) para `ieadespa-teste-restore-0912` (point-in-time, 10 min antes do pedido) | ✅ Restaurou limpo. **~49 minutos** do pedido (10:00:50) até `Online` (10:49:49). A contagem de linhas de **todas as 374 tabelas** bateu exatamente com a produção (e os 59 procedimentos, visões, funções e gatilhos), com a soma de conferência (`CHECKSUM_AGG`) igual em 17 tabelas-chave: as seis de 13/09, `Areas` e as do Membros novo (`FichasPendencias`, `PreCadastros`, `TransferenciasCongregacao`, `JuncoesFichas`, `MembrosMinisterios`, `SaidasDoRol`, `ImportacoesMembros`, `ImportacoesMembrosLinhas`, `CarteirinhasPedidos`, `MatriculasLivres`); o Financeiro novo ainda não está na produção. Conexão só de leitura pelo Azure AD (sem senha nem SOPS), com regra de firewall temporária para o IP da máquina, autorizada pelo responsável, aberta por ~1,5 min e apagada. Banco de teste apagado às 10:51 e conferido. Cabe folgado no RTO de 48 h. |
 
 Pra rodar de novo (ex.: auditoria periódica, ou treino de recuperação de
 desastre):
 
 ```powershell
+# nesta máquina, antes de todo az: $env:AZURE_CONFIG_DIR = "$HOME\.azure-ieadespa" (Git Bash: export AZURE_CONFIG_DIR="$HOME/.azure-ieadespa")
 az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod --query earliestRestoreDate
 
 az sql db restore `
@@ -40,6 +42,14 @@ az sql db delete --resource-group ieadespa --server srv-app-sql --name ieadespa-
 ```
 
 **Registre aqui** (nova linha na tabela acima) toda vez que rodar de novo.
+
+Como conferir sem senha (09/12/2026): o administrador do Azure AD do `srv-app-sql` é a conta da igreja, então um script
+Node pega o token com `az account get-access-token --resource https://database.windows.net/` (sem imprimir) e conecta
+com `authentication: { type: "azure-active-directory-access-token" }`, só leitura, nos dois bancos: conta as linhas de
+todas as tabelas (`sys.tables` e `COUNT_BIG(*)`) e compara o `CHECKSUM_AGG(BINARY_CHECKSUM(*))` das tabelas-chave. O IP
+da máquina precisa de uma regra de firewall **temporária**, só com o OK do responsável, apagada logo depois da contagem
+(`az sql server firewall-rule delete` e conferir com `list`). A cópia automática guarda **7 dias** (o banco Basic) e não
+há retenção longa configurada.
 
 ---
 

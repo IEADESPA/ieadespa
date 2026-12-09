@@ -283,6 +283,14 @@ Cada versão parte da base da anterior (`BASE=...`):
   quem marcou e quem desfez, no escopo de cada nível, a saída da r30 (as congregações ativas com a área, a liderança da escolhida, o rastreio
   do bloco que nunca saiu e a linha do livro com a primeira folha do bloco), a devolução da r30 (quem trouxe, a primeira em branco que já
   tem destino, as usadas da entrega na linha do livro e as inexistentes da entrega no rastreio) e a 203 rodada de novo sobre dados). Os roteiros seguintes (`e2e-204` a `e2e-209`, o `e2e-207b`, os meses do lançamento e do repasse, e o `e2e-212`, os centros de custo dos departamentos e das secretarias) dizem no alto o que cobrem; rode cada um numa chamada própria do `roteiro`, que restaura a base uma vez só por chamada.
+- **Os papéis de acesso de 09/12/2026** (issue #142, ramo `acesso-papeis-0912`; migração 303), base `cenario-189`
+  (`BASE=cenario-189 bash rodar.sh roteiro e2e-303-papeis-0912.js`: o roteiro aplica a 300, a 301 e a 302 duas vezes, como a main, e depois a 303).
+  O `e2e-303-papeis-0912.js` entra pelo login de verdade (`buscarLiderancas` e `concluirLogin`, a permissão vem do papel no banco) e prova: a 303
+  duas vezes sem erro, nenhum papel abaixo da Geral com `disciplina` (com espaço, repetida e o nome parecido), cada permissão tirada guardada para
+  voltar pelo Regimento, a 3ª aplicação respeitando o que a Geral mudou na tela; o Presidente e o Secretário Geral sem `financeiro` nem
+  `tesouraria_departamental` (e a 096 não a devolvendo depois da 303), vendo o Financeiro (GET 200) e recebendo ao lançar, fechar e pagar o mesmo
+  403 de quem não tem permissão; a JAI sem a lista disciplinar; o dirigente e a secretaria da congregação
+  cadastrando só na congregação deles.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

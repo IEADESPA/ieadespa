@@ -258,13 +258,13 @@ function concessoesDaVisao(usuario) {
 // seguido de conferência de escopo com o `usuario` de outra permissão.
 function visaoDaPermissao(usuario, chaves) {
   if (!usuario) return null;
-  const lista = Array.isArray(chaves) ? chaves : [chaves];
+  const lista = comAPermissaoDeVer(usuario, Array.isArray(chaves) ? chaves : [chaves]);
   const vigentes = concessoesVigentes(usuario);
   const escolhidas = vigentes.filter((c) => lista.some((k) => listaDePermissoes(c).includes(k)));
   if (escolhidas.length === 0) return null;
   const base = {};
   for (const k of Object.keys(usuario)) if (!CAMPOS_DA_VISAO.includes(k)) base[k] = usuario[k];
-  return montarVisao(base, vigentes, escolhidas);
+  return herdarLeitura(montarVisao(base, vigentes, escolhidas), usuario);
 }
 // Estreita uma visão às concessões dela que passam no filtro (ex.: só as do nível geral). null = nenhuma passa.
 function restringirVisao(usuario, filtro) {
@@ -273,7 +273,30 @@ function restringirVisao(usuario, filtro) {
   if (escolhidas.length === 0) return null;
   const base = {};
   for (const k of Object.keys(usuario)) if (!CAMPOS_DA_VISAO.includes(k)) base[k] = usuario[k];
-  return montarVisao(base, concessoesVigentes(usuario), escolhidas);
+  return herdarLeitura(montarVisao(base, concessoesVigentes(usuario), escolhidas), usuario);
+}
+
+// O Financeiro só para VER (issue #142, decisão do Presidente de 09/12/2026): o Presidente e o Secretário Geral veem o Financeiro, mas quem lança, fecha e paga
+// é a Tesouraria Geral. A permissão "financeiro_ver" vale como "financeiro" só num pedido de LEITURA (GET ou HEAD): o exigirLogin marca a visão do pedido (uma
+// propriedade não enumerável, fora do JSON da sessão) e cada visão tirada dela herda a marca. Num pedido que grava, "financeiro_ver" não vale nada: 403, como
+// quem não tem a permissão. Um lugar só, para as rotas antigas e as novas do Financeiro (todas pedem "financeiro" por exigirPermissao, exigirAlgumaPermissao,
+// exigirGeral, visaoDaPermissao ou temPermissao). A tesouraria dos departamentos ("tesouraria_departamental", Financeiro › Saídas) também é Financeiro: ver sim,
+// lançar e pagar não.
+const PERMISSAO_DE_VER = { financeiro: "financeiro_ver", tesouraria_departamental: "financeiro_ver" };
+const METODOS_DE_LEITURA = new Set(["GET", "HEAD"]);
+function comAPermissaoDeVer(usuario, lista) {
+  if (!usuario._leitura) return lista;
+  const extras = [...new Set(lista.map((k) => PERMISSAO_DE_VER[k]).filter((k) => k && !lista.includes(k)))];
+  return extras.length ? [...lista, ...extras] : lista;
+}
+function herdarLeitura(visao, de) {
+  if (visao && de && de._leitura && !visao._leitura) Object.defineProperty(visao, "_leitura", { value: true, enumerable: false });
+  return visao;
+}
+function marcarLeitura(sessao, req) {
+  const metodo = req && typeof req.method === "string" ? req.method.toUpperCase() : "";
+  if (sessao && METODOS_DE_LEITURA.has(metodo) && !sessao._leitura) Object.defineProperty(sessao, "_leitura", { value: true, enumerable: false });
+  return sessao;
 }
 // O nível do CARGO PRÓPRIO (não o maior das concessões): é o que decide quais termos a pessoa assina (o Termo de Compromisso do Dirigente é do papel dela, não
 // de uma delegação recebida) — o mesmo que o login usa em termosPendentes.
@@ -419,7 +442,7 @@ function exigirLogin(req, context) {
     };
     return null;
   }
-  return sessao;
+  return marcarLeitura(sessao, req);   // #142: o pedido de leitura deixa "financeiro_ver" valer como "financeiro" (ver comAPermissaoDeVer)
 }
 
 // Número inteiro positivo na forma canônica (só dígitos, sem zero à esquerda nem espaço), como chega na rota ou na query, dentro do INT do SQL.

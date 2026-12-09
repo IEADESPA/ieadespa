@@ -233,36 +233,21 @@ Arquivo: [`fase-9-entidades-vinculadas.md`](fase-9-entidades-vinculadas.md) — 
 | v9.6 | [Parcerias públicas, CEBAS e projetos sociais *(7ª rodada — fora do plano em 11/11/2026)*](fase-9-entidades-vinculadas.md#v96--parcerias-públicas-cebas-e-projetos-sociais-7ª-rodada--fora-do-plano-em-11112026) | — |
 | 🔒 9-B | [antes de encerrar a FASE 9 e avançar para a FASE 10](fase-9-entidades-vinculadas.md#-trava-de-revisão-9-b--antes-de-encerrar-a-fase-9-e-avançar-para-a-fase-10) | ✅ 1/1 |
 
-## FASE 10 — Experiência, Design, Desempenho e Indicadores
+## FASE 10 — Experiência, design e o lançamento de 01/01/2027
 
-Arquivo: [`fase-10-experiencia-design-performance.md`](fase-10-experiencia-design-performance.md) — 24 bloco(s) · itens 9/100 concluídos.
+Arquivo: [`fase-10-experiencia-design-performance.md`](fase-10-experiencia-design-performance.md) — 9 bloco(s) · itens 0/0 concluídos.
 
 | Versão | Título | Itens |
 | --- | --- | --- |
-| · | [O que é "excelente" — as metas desta fase (medidas, não adjetivos)](fase-10-experiencia-design-performance.md#o-que-é-excelente--as-metas-desta-fase-medidas-não-adjetivos) | — |
-| v10.1 | [A homologação de verdade, o raio-x e as referências (a linha de base)](fase-10-experiencia-design-performance.md#v101--a-homologação-de-verdade-o-raio-x-e-as-referências-a-linha-de-base) | 🟡 8/14 |
-| · | [v10.1a a v10.1e — Gestão de membros: o primeiro módulo *(trazida da FASE 11 em 13/11/2026)*](fase-10-experiencia-design-performance.md#v101a-a-v101e--gestão-de-membros-o-primeiro-módulo-trazida-da-fase-11-em-13112026) | 🟡 1/5 |
-| · | [Financeiro (módulo 2): o desenho aprovado e o que a Igreja vive hoje](fase-10-experiencia-design-performance.md#financeiro-módulo-2-o-desenho-aprovado-e-o-que-a-igreja-vive-hoje) | — |
-| v10.2 | [A porta de entrada (a página inicial e o login)](fase-10-experiencia-design-performance.md#v102--a-porta-de-entrada-a-página-inicial-e-o-login) | ⬜ 0/5 |
-| v10.3 | [Sistema de design (a "identidade" da tela)](fase-10-experiencia-design-performance.md#v103--sistema-de-design-a-identidade-da-tela) | ⬜ 0/8 |
-| v10.4 | [Linguagem limpa](fase-10-experiencia-design-performance.md#v104--linguagem-limpa) | ⬜ 0/5 |
-| v10.5 | [Estrutura da tela e navegação (o menu da esquerda e o conteúdo da direita)](fase-10-experiencia-design-performance.md#v105--estrutura-da-tela-e-navegação-o-menu-da-esquerda-e-o-conteúdo-da-direita) | ⬜ 0/6 |
-| v10.6 | [Organização das informações (módulos, submódulos e páginas)](fase-10-experiencia-design-performance.md#v106--organização-das-informações-módulos-submódulos-e-páginas) | ⬜ 0/6 |
-| v10.7 | [Peças padrão, lançamento rápido e celular](fase-10-experiencia-design-performance.md#v107--peças-padrão-lançamento-rápido-e-celular) | ⬜ 0/11 |
-| v10.8 | [Aplicação tela por tela (a varredura)](fase-10-experiencia-design-performance.md#v108--aplicação-tela-por-tela-a-varredura) | ⬜ 0/3 |
-| 🔒 10-A | [antes de avançar para a v10.9](fase-10-experiencia-design-performance.md#-trava-de-revisão-10-a--antes-de-avançar-para-a-v109) | — |
-| v10.9 | [Desempenho e capacidade (100 pessoas sem travar; assembleia de 1.000)](fase-10-experiencia-design-performance.md#v109--desempenho-e-capacidade-100-pessoas-sem-travar-assembleia-de-1000) | ⬜ 0/8 |
-| · | [Varredura de segurança e de defeitos do que já existe (plano de 18/11/2026)](fase-10-experiencia-design-performance.md#varredura-de-segurança-e-de-defeitos-do-que-já-existe-plano-de-18112026) | — |
-| v10.10 | [Importação periódica do cadastro de membros (o sistema que a Igreja paga)](fase-10-experiencia-design-performance.md#v1010--importação-periódica-do-cadastro-de-membros-o-sistema-que-a-igreja-paga) | ⬜ 0/5 |
-| v10.11 | [Indicadores de saúde e comparação entre congregações *(a antiga v12.1 e v12.2)*](fase-10-experiencia-design-performance.md#v1011--indicadores-de-saúde-e-comparação-entre-congregações-a-antiga-v121-e-v122) | ⬜ 0/4 |
-| v10.12 | [Alerta de evasão e painel do Presidente *(a antiga v12.3 e v12.4)*](fase-10-experiencia-design-performance.md#v1012--alerta-de-evasão-e-painel-do-presidente-a-antiga-v123-e-v124) | ⬜ 0/4 |
-| v10.13 | [Impressão e planilhas padronizadas *(a antiga v10.5)*](fase-10-experiencia-design-performance.md#v1013--impressão-e-planilhas-padronizadas-a-antiga-v105) | ⬜ 0/2 |
-| 🔒 10-B | [antes de avançar para a v10.14](fase-10-experiencia-design-performance.md#-trava-de-revisão-10-b--antes-de-avançar-para-a-v1014) | — |
-| v10.14 | [O site vira conteúdo; o que é "vivo" vai para o sistema *(a antiga v10.6; só depois do evento que está no ar)*](fase-10-experiencia-design-performance.md#v1014--o-site-vira-conteúdo-o-que-é-vivo-vai-para-o-sistema-a-antiga-v106-só-depois-do-evento-que-está-no-ar) | ⬜ 0/5 |
-| v10.15 | [Domínio, DNS e segurança da borda *(a antiga v10.7)*](fase-10-experiencia-design-performance.md#v1015--domínio-dns-e-segurança-da-borda-a-antiga-v107) | ⬜ 0/5 |
-| v10.16 | [Pagamento online pelo Pix (conta da Igreja no banco Cora) *(a antiga v10.8)*](fase-10-experiencia-design-performance.md#v1016--pagamento-online-pelo-pix-conta-da-igreja-no-banco-cora-a-antiga-v108) | ⬜ 0/4 |
-| 🔒 10-C | [antes de encerrar a FASE 10](fase-10-experiencia-design-performance.md#-trava-de-revisão-10-c--antes-de-encerrar-a-fase-10) | — |
-| · | [Números antigos desta fase (para quem achar uma citação antiga)](fase-10-experiencia-design-performance.md#números-antigos-desta-fase-para-quem-achar-uma-citação-antiga) | — |
+| · | [1. O que a FASE 10 era e o que ela virou](fase-10-experiencia-design-performance.md#1-o-que-a-fase-10-era-e-o-que-ela-virou) | — |
+| · | [2. O objetivo agora e as datas](fase-10-experiencia-design-performance.md#2-o-objetivo-agora-e-as-datas) | — |
+| · | [3. Os três módulos do lançamento, parte por parte](fase-10-experiencia-design-performance.md#3-os-três-módulos-do-lançamento-parte-por-parte) | — |
+| · | [4. O que estava no plano e ficou para trás](fase-10-experiencia-design-performance.md#4-o-que-estava-no-plano-e-ficou-para-trás) | — |
+| · | [5. As travas e a qualidade](fase-10-experiencia-design-performance.md#5-as-travas-e-a-qualidade) | — |
+| · | [6. As metas da fase (medidas, não adjetivos)](fase-10-experiencia-design-performance.md#6-as-metas-da-fase-medidas-não-adjetivos) | — |
+| · | [7. As decisões que mudaram (o que vale agora)](fase-10-experiencia-design-performance.md#7-as-decisões-que-mudaram-o-que-vale-agora) | — |
+| · | [8. Depois do lançamento: o resto da fase](fase-10-experiencia-design-performance.md#8-depois-do-lançamento-o-resto-da-fase) | — |
+| · | [9. Onde está cada decisão (o registro)](fase-10-experiencia-design-performance.md#9-onde-está-cada-decisão-o-registro) | — |
 
 ## FASE 11 — Escuta e gestor de ofícios
 

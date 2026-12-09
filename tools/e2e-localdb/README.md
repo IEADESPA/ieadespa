@@ -291,6 +291,12 @@ Cada versão parte da base da anterior (`BASE=...`):
   `tesouraria_departamental` (e a 096 não a devolvendo depois da 303), vendo o Financeiro (GET 200) e recebendo ao lançar, fechar e pagar o mesmo
   403 de quem não tem permissão; o Presidente agindo no Financeiro como antes; nenhum papel novo; a JAI sem a lista disciplinar; o dirigente
   cadastrando só na congregação dele.
+  O `e2e-303b-fin-so-ver.js` (ramo `fin-so-ver`, a 1ª leva do Financeiro; base `cenario-200`:
+  `BASE=cenario-200 bash rodar.sh roteiro e2e-303b-fin-so-ver.js`, a 303 aplicada duas vezes pelo roteiro) prova o mesmo nas rotas do Financeiro
+  novo, pelo login de verdade: o Secretário Geral vê cada tela (lançamentos, blocos e o livro deles, caixa único, saldos de abertura,
+  departamentos, Pix, repasses e o saldo de cada congregação) com a MESMA resposta da Tesouraria Geral (fora o relógio "agora"); recebe em cada
+  gravação (20, e a ação que não existe) o mesmo 403 de quem não tem permissão, sem nada gravado nas tabelas `Fin*`; o Presidente e a Tesouraria
+  Geral passam da permissão nas mesmas gravações; a marca de leitura nunca vai para o token.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

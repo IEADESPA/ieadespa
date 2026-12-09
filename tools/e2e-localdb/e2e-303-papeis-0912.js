@@ -4,7 +4,8 @@
 // com o cargo gravado em Lideranca: a permissão vem do papel no banco, não do roteiro. Cobre:
 //   1. a migração 303 duas vezes sem erro: nenhum papel abaixo da Geral com "disciplina" (os da 041 e os criados à mão, com espaço e repetida); a Geral
 //      mantém; "disciplina_extra" não é "disciplina"; cada permissão tirada guardada com as permissões de antes; nada apagado;
-//   2. o Presidente e o Secretário Geral: "financeiro" trocado por "financeiro_ver"; a Tesouraria Geral continua com "financeiro";
+//   2. o Presidente e o Secretário Geral: "financeiro" e "tesouraria_departamental" trocados por "financeiro_ver"; a 096 (que dava a segunda a cada
+//      deploy) não a devolve depois da 303; a Tesouraria Geral continua com "financeiro";
 //   3. a Geral devolve a disciplina a um órgão na tela e a 303 aplicada de novo (o deploy seguinte) não a tira outra vez;
 //   4. o Presidente e o Secretário Geral VEEM o Financeiro (GET 200) e recebem 403 ao lançar, fechar e pagar, o mesmo 403 de quem não tem permissão;
 //      a Tesouraria Geral passa da permissão (não é a rota fechada para todos);
@@ -61,13 +62,14 @@ async function principal() {
     (N'Parecida E2E303', 'AREA', N'disciplina_extra,reunioes'),
     (N'Geral Com Disciplina E2E303', 'GLOBAL', N'reunioes,disciplina')`);
   const antes = {
-    papeis: await escalar("SELECT COUNT(*) FROM Papeis"), lideranca: await escalar("SELECT COUNT(*) FROM Lideranca"),
+    papeis: await escalar("SELECT COUNT(*) FROM Papeis"),
     funcDisciplina: await escalar("SELECT COUNT(*) FROM Funcionalidades WHERE Chave = N'disciplina'"),
     presidente: await permissoesDe("Presidente"), secGeral: await permissoesDe("Secretário Geral"), tesoureiro: await permissoesDe("Tesoureiro"),
     jai: await permissoesDe("Membro da JAI"), jea: await permissoesDe("Membro da JEA")
   };
-  ok(antes.presidente.includes("financeiro") && antes.secGeral.includes("financeiro") && antes.jai.includes("disciplina") && antes.jea.includes("disciplina"),
-    "antes da 303: o Presidente e o Secretário Geral com \"financeiro\", a JAI e a JEA com \"disciplina\" (o roteiro prova a mudança)", antes);
+  ok(antes.presidente.includes("financeiro") && antes.secGeral.includes("financeiro") && antes.presidente.includes("tesouraria_departamental")
+    && antes.secGeral.includes("tesouraria_departamental") && antes.jai.includes("disciplina") && antes.jea.includes("disciplina"),
+  "antes da 303: o Presidente e o Secretário Geral com \"financeiro\" e \"tesouraria_departamental\", a JAI e a JEA com \"disciplina\" (o roteiro prova a mudança)", antes);
   // os cargos (EscopoTipo do papel): a Geral para os três do nível geral, a congregação para os outros
   const cargo = async (membroId, nomePapel, escopoTipo, escopoId) => q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, SenhaHash) VALUES (@m, @p, @t, @e, @h)",
     { m: membroId, p: await papelId(nomePapel), t: escopoTipo, e: escopoId, h: auth.hashSenha("Senha-Do-Roteiro-303#2026") });
@@ -79,6 +81,8 @@ async function principal() {
   const jaiAntes = await entrar(ID.jai);
   const listaJaiAntes = await chamarRota("ListarProcessosDisciplinares/index.js", { metodo: "GET", token: jaiAntes });
   console.log(`  (antes da 303, o membro da JAI na lista dos processos disciplinares: ${listaJaiAntes.status})`);
+
+  const liderancaAntes303 = await escalar("SELECT COUNT(*) FROM Lideranca");
 
   console.log("== 1 e 2. a migração 303, duas vezes (dois deploys) ==");
   let erro = null;
@@ -98,11 +102,16 @@ async function principal() {
   ok(await escalar("SELECT Permissoes FROM Papeis WHERE Nome = N'Parecida E2E303'") === "disciplina_extra,reunioes", "\"disciplina_extra\" não é \"disciplina\": fica como estava");
   ok(await escalar("SELECT Permissoes FROM Papeis WHERE Nome = N'Geral Com Disciplina E2E303'") === "reunioes,disciplina", "o papel da Geral mantém a disciplina");
   const presidente = await permissoesDe("Presidente"), secGeral = await permissoesDe("Secretário Geral");
-  ok(!presidente.includes("financeiro") && presidente.filter((p) => p === "financeiro_ver").length === 1
-    && JSON.stringify(presidente.filter((p) => p !== "financeiro_ver")) === JSON.stringify(antes.presidente.filter((p) => p !== "financeiro")),
-  "o Presidente: \"financeiro\" trocado por \"financeiro_ver\", uma vez só, e o resto igual", presidente);
-  ok(!secGeral.includes("financeiro") && secGeral.filter((p) => p === "financeiro_ver").length === 1 && secGeral.includes("disciplina"),
-    "o Secretário Geral: \"financeiro_ver\" no lugar de \"financeiro\"; a disciplina continua (é da Geral)", secGeral);
+  const DO_DINHEIRO = ["financeiro", "tesouraria_departamental"];
+  ok(!presidente.some((p) => DO_DINHEIRO.includes(p)) && presidente.filter((p) => p === "financeiro_ver").length === 1
+    && JSON.stringify(presidente.filter((p) => p !== "financeiro_ver")) === JSON.stringify(antes.presidente.filter((p) => !DO_DINHEIRO.includes(p))),
+  "o Presidente: \"financeiro\" e \"tesouraria_departamental\" trocados por \"financeiro_ver\", uma vez só, e o resto igual", presidente);
+  ok(!secGeral.some((p) => DO_DINHEIRO.includes(p)) && secGeral.filter((p) => p === "financeiro_ver").length === 1 && secGeral.includes("disciplina"),
+    "o Secretário Geral: \"financeiro_ver\" no lugar das duas; a disciplina continua (é da Geral)", secGeral);
+  // a 096 roda a cada deploy ANTES da 303 (a ordem dos arquivos): depois da 303 ela não devolve a tesouraria dos departamentos aos dois
+  for (let vez = 0; vez < 2; vez++) await aplicar("096");
+  ok(!(await permissoesDe("Presidente")).includes("tesouraria_departamental") && !(await permissoesDe("Secretário Geral")).includes("tesouraria_departamental"),
+    "a 096 de novo (dois deploys depois da 303) não devolve a \"tesouraria_departamental\" aos dois");
   ok(JSON.stringify(await permissoesDe("Tesoureiro")) === JSON.stringify(antes.tesoureiro) && antes.tesoureiro.includes("financeiro"), "a Tesouraria Geral continua com \"financeiro\"");
   ok((await escalar("SELECT COUNT(*) FROM Funcionalidades WHERE Chave = N'financeiro_ver'")) === 1, "a funcionalidade \"financeiro_ver\" uma vez só (a tela de Permissões a mostra)");
   const sec = await q("SELECT Nivel, Permissoes FROM Papeis WHERE Nome = N'Secretaria da Congregação'");
@@ -116,13 +125,16 @@ async function principal() {
   ok(guardadas.filter((g) => g.Permissao === "financeiro").map((g) => g.PapelNome).sort().join("|") === "Presidente|Secretário Geral"
     && guardadas.filter((g) => g.Permissao === "financeiro").every((g) => lista(g.PermissoesAntes).includes("financeiro") && /Tesouraria Geral/.test(g.Motivo)),
   "o \"financeiro\" tirado do Presidente e do Secretário Geral também fica guardado");
+  ok(guardadas.filter((g) => g.Permissao === "tesouraria_departamental").map((g) => g.PapelNome).sort().join("|") === "Presidente|Secretário Geral",
+    "e a \"tesouraria_departamental\" também", guardadas.filter((g) => g.Permissao === "tesouraria_departamental"));
   ok(new Set(guardadas.map((g) => `${g.PapelId}|${g.Permissao}`)).size === guardadas.length, "a segunda aplicação não guardou nada de novo (nenhuma linha repetida)");
-  ok((await escalar("SELECT COUNT(*) FROM Papeis")) === antes.papeis + 1 && (await escalar("SELECT COUNT(*) FROM Lideranca")) === antes.lideranca
+  ok((await escalar("SELECT COUNT(*) FROM Papeis")) === antes.papeis + 1 && (await escalar("SELECT COUNT(*) FROM Lideranca")) === liderancaAntes303
     && (await escalar("SELECT COUNT(*) FROM Funcionalidades WHERE Chave = N'disciplina'")) === antes.funcDisciplina,
   "nada apagado: os papéis (mais a Secretaria), os cargos e a funcionalidade \"disciplina\"");
 
   console.log("== 3. a Geral devolve a disciplina na tela; o deploy seguinte não a tira de novo ==");
   await q("UPDATE Papeis SET Permissoes = N'reunioes,disciplina' WHERE Nome = N'Membro da JAI'");
+  const presidenteDa303 = await escalar("SELECT Permissoes FROM Papeis WHERE Nome = N'Presidente'");
   await q("UPDATE Papeis SET Permissoes = Permissoes + N',financeiro' WHERE Nome = N'Presidente'");
   const linhasGuardadas = await escalar("SELECT COUNT(*) FROM PapeisPermissoesRetiradas");
   erro = null;
@@ -131,7 +143,7 @@ async function principal() {
     && (await escalar("SELECT COUNT(*) FROM PapeisPermissoesRetiradas")) === linhasGuardadas,
   "a 303 de novo (3ª vez) não mexe no que a Geral mudou depois (README 2.4)", erro);
   await q("UPDATE Papeis SET Permissoes = N'reunioes' WHERE Nome = N'Membro da JAI'");
-  await q("UPDATE Papeis SET Permissoes = REPLACE(Permissoes, N',financeiro', N'') WHERE Nome = N'Presidente'");
+  await q("UPDATE Papeis SET Permissoes = @p WHERE Nome = N'Presidente'", { p: presidenteDa303 });
   ok(!(await permissoesDe("Presidente")).includes("financeiro") && (await permissoesDe("Presidente")).includes("financeiro_ver"), "(o roteiro volta os dois papéis ao estado da 303)");
 
   console.log("== 4. o Presidente e o Secretário Geral veem o Financeiro, sem lançar, fechar nem pagar ==");

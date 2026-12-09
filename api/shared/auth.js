@@ -280,12 +280,13 @@ function restringirVisao(usuario, filtro) {
 // é a Tesouraria Geral. A permissão "financeiro_ver" vale como "financeiro" só num pedido de LEITURA (GET ou HEAD): o exigirLogin marca a visão do pedido (uma
 // propriedade não enumerável, fora do JSON da sessão) e cada visão tirada dela herda a marca. Num pedido que grava, "financeiro_ver" não vale nada: 403, como
 // quem não tem a permissão. Um lugar só, para as rotas antigas e as novas do Financeiro (todas pedem "financeiro" por exigirPermissao, exigirAlgumaPermissao,
-// exigirGeral, visaoDaPermissao ou temPermissao).
-const PERMISSAO_DE_VER = { financeiro: "financeiro_ver" };
+// exigirGeral, visaoDaPermissao ou temPermissao). A tesouraria dos departamentos ("tesouraria_departamental", Financeiro › Saídas) também é Financeiro: ver sim,
+// lançar e pagar não.
+const PERMISSAO_DE_VER = { financeiro: "financeiro_ver", tesouraria_departamental: "financeiro_ver" };
 const METODOS_DE_LEITURA = new Set(["GET", "HEAD"]);
 function comAPermissaoDeVer(usuario, lista) {
   if (!usuario._leitura) return lista;
-  const extras = lista.map((k) => PERMISSAO_DE_VER[k]).filter((k) => k && !lista.includes(k));
+  const extras = [...new Set(lista.map((k) => PERMISSAO_DE_VER[k]).filter((k) => k && !lista.includes(k)))];
   return extras.length ? [...lista, ...extras] : lista;
 }
 function herdarLeitura(visao, de) {

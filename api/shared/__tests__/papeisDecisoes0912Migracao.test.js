@@ -56,7 +56,7 @@ describe("migração 303: os papéis de acesso de 09/12/2026 (#142)", () => {
     expect(tirar).toBeGreaterThan(guardar);
   });
 
-  test("o Presidente e o Secretário Geral: \"financeiro\" sai (guardado) e entra \"financeiro_ver\"", () => {
+  test("o Presidente e o Secretário Geral: \"financeiro\" e \"tesouraria_departamental\" saem (guardados) e entra \"financeiro_ver\"", () => {
     const l = lotes.find((x) => x.includes("BEGIN TRAN"));
     const guardar = l.indexOf("SELECT PapelId, Nome, N'financeiro', Permissoes,");
     const tirar = l.indexOf("', ',financeiro,', ','), ',financeiro,', ',')");
@@ -64,6 +64,20 @@ describe("migração 303: os papéis de acesso de 09/12/2026 (#142)", () => {
     expect(l).toMatch(/SELECT PapelId, Nome, N'financeiro', .* FROM dbo\.Papeis WHERE Nome IN \(N'Presidente', N'Secretário Geral'\)/);
     expect(tirar).toBeGreaterThan(guardar);
     expect(l.indexOf("'financeiro_ver,'")).toBeGreaterThan(tirar);
+    // a tesouraria dos departamentos também lança e paga (Financeiro › Saídas): sai junto, guardada antes
+    const guardarDep = l.indexOf("SELECT PapelId, Nome, N'tesouraria_departamental', Permissoes,");
+    const tirarDep = l.indexOf("',tesouraria_departamental,', ','), ',tesouraria_departamental,', ',')");
+    expect(guardarDep).toBeGreaterThanOrEqual(0);
+    expect(l).toMatch(/SELECT PapelId, Nome, N'tesouraria_departamental', .* FROM dbo\.Papeis WHERE Nome IN \(N'Presidente', N'Secretário Geral'\) AND .* LIKE '%,tesouraria\[_\]departamental,%'/);
+    expect(tirarDep).toBeGreaterThan(guardarDep);
+  });
+
+  test("a 096 (que dava a tesouraria dos departamentos aos dois a cada deploy) para depois da 303", () => {
+    const m096 = fs.readdirSync(PASTA).find((n) => n.startsWith("096_"));
+    const t096 = norm(semComentarios(fs.readFileSync(path.join(PASTA, m096), "utf8")));
+    const guarda = t096.indexOf("IF NOT EXISTS (SELECT 1 FROM dbo.Funcionalidades WHERE Chave = N'financeiro_ver')");
+    expect(guarda).toBeGreaterThanOrEqual(0);
+    expect(t096.indexOf("UPDATE dbo.Papeis")).toBeGreaterThan(guarda);
   });
 
   test("a Secretaria da Congregação nasce no nível da congregação, só com \"pessoas\", se ainda não existe", () => {

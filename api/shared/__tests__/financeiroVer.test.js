@@ -61,12 +61,23 @@ describe("financeiro_ver: ver o Financeiro sem lançar, fechar nem pagar (#142)"
     expect(JSON.stringify(usuario)).not.toContain("leitura");
   });
 
-  test("financeiro_ver não abre nenhuma outra permissão, nem na leitura", () => {
-    for (const outra of ["pessoas", "conselho_fiscal", "tesouraria_departamental", "disciplina", "financeiro_ver_x"]) {
+  test("financeiro_ver não abre nenhuma outra permissão além das do Financeiro, nem na leitura", () => {
+    for (const outra of ["pessoas", "conselho_fiscal", "disciplina", "financeiro_ver_x"]) {
       const ctx = {};
       expect(auth.exigirPermissao(pedido("GET", sessao(["financeiro_ver"])), ctx, outra)).toBeNull();
       expect(ctx.res.status).toBe(403);
     }
+  });
+
+  test("a tesouraria dos departamentos (\"tesouraria_departamental\") também é Financeiro: ver sim, lançar e pagar não", () => {
+    expect(auth.exigirPermissao(pedido("GET", sessao(["financeiro_ver"])), {}, "tesouraria_departamental")).not.toBeNull();
+    for (const metodo of ["POST", "PUT"]) {
+      const ctx = {};
+      expect(auth.exigirPermissao(pedido(metodo, sessao(["financeiro_ver"])), ctx, "tesouraria_departamental")).toBeNull();
+      expect(ctx.res.status).toBe(403);
+    }
+    const naLeitura = auth.exigirLogin(pedido("GET", sessao(["financeiro_ver"])), {});
+    expect(auth.temPermissao(naLeitura, "tesouraria_departamental")).toBe(true);
   });
 
   test("quem tem \"financeiro\" de verdade continua lançando (POST passa)", () => {

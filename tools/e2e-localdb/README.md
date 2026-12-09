@@ -274,8 +274,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   (`BASE=cenario-189 bash rodar.sh roteiro e2e-303-papeis-0912.js`: o roteiro aplica a 300, a 301 e a 302 duas vezes, como a main, e depois a 303).
   O `e2e-303-papeis-0912.js` entra pelo login de verdade (`buscarLiderancas` e `concluirLogin`, a permissão vem do papel no banco) e prova: a 303
   duas vezes sem erro, nenhum papel abaixo da Geral com `disciplina` (com espaço, repetida e o nome parecido), cada permissão tirada guardada para
-  voltar pelo Regimento, a 3ª aplicação respeitando o que a Geral mudou na tela; o Presidente e o Secretário Geral veem o Financeiro (GET 200) e
-  recebem ao lançar, fechar e pagar o mesmo 403 de quem não tem permissão; a JAI sem a lista disciplinar; o dirigente e a secretaria da congregação
+  voltar pelo Regimento, a 3ª aplicação respeitando o que a Geral mudou na tela; o Presidente e o Secretário Geral sem `financeiro` nem
+  `tesouraria_departamental` (e a 096 não a devolvendo depois da 303), vendo o Financeiro (GET 200) e recebendo ao lançar, fechar e pagar o mesmo
+  403 de quem não tem permissão; a JAI sem a lista disciplinar; o dirigente e a secretaria da congregação
   cadastrando só na congregação deles.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.

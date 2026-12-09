@@ -9,10 +9,12 @@
 // Parte 7 (03/12/2026): o saldo de cada congregação na Geral (prova-saldos.js; a API simulada em dados-saldos.js, com a regra do servidor) e os
 //   saldos de abertura (prova-aberturas.js; dados-aberturas.js), com o Conselho Fiscal (os perfis conselho e localConselho).
 // Issue #86 (03/12/2026): os departamentos e as secretarias (prova-departamentos.js; dados-departamentos.js) e o grupo deles nos saldos de abertura.
+// Issue #142 (09/12/2026): quem só VÊ o Financeiro (o Secretário Geral, "financeiro_ver"): cada tela em que a Geral grava, sem nenhum botão de lançar,
+//   fechar ou pagar (prova-so-ver.js; o perfil "soVer", com os dados da Geral). SO=sover.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas ou SO=departamentos roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos ou SO=sover roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -36,6 +38,7 @@ const provarCaixa = require("./prova-caixa.js");
 const provarSaldos = require("./prova-saldos.js");
 const provarAberturas = require("./prova-aberturas.js");
 const provarDepartamentos = require("./prova-departamentos.js");
+const provarSoVer = require("./prova-so-ver.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -166,11 +169,15 @@ const PERFIS = {
   // a tesoureira de uma congregação que também é do Conselho Fiscal
   localConselho: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // o membro comum (a Helena Prado do desenho r22, de mentira): sem nenhuma permissão, só a página dele
-  membro: { authToken: "tok-membro-simulado", authNome: "Helena Prado", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" }
+  membro: { authToken: "tok-membro-simulado", authNome: "Helena Prado", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  // quem só VÊ o Financeiro (#142: o Secretário Geral, o Davi Moreira de mentira): a Geral com "financeiro_ver", sem "financeiro"; a API simulada é a da Geral
+  soVer: { authToken: "tok-geral-simulado", authNome: "Davi Moreira", authPermissoes: JSON.stringify(["financeiro_ver", "pessoas"]), authMatricula: "700003", authNivel: "GLOBAL", authGeral: "1" }
 };
 
 // a API simulada do Financeiro: cada página tem o seu estado (as folhas registradas) e a lista dos pedidos
-function apiFinanceiro(perfil, opcoes) {
+function apiFinanceiro(perfilDaSessao, opcoes) {
+  // quem só vê (#142) pede o mesmo que a Geral: o servidor de verdade responde a leitura a ele como à Geral (as telas é que escondem o gravar)
+  const perfil = perfilDaSessao === "soVer" ? "geral" : perfilDaSessao;
   // as telas da tesouraria conhecem a Geral, a área e a congregação: o Conselho Fiscal entra nelas como a congregação
   const nivel = perfil === "conselho" || perfil === "localConselho" ? "local" : perfil;
   const aberturas = apiAberturas(perfil, opcoes);
@@ -1457,6 +1464,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "departamentos") {
       console.log("Os departamentos e as secretarias");
       await provarDepartamentos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "sover") {
+      console.log("Quem só vê o Financeiro (#142: o Secretário Geral)");
+      await provarSoVer({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
   } finally {
     await nav.close();

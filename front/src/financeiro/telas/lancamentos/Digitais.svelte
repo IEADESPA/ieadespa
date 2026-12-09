@@ -15,7 +15,7 @@
   import Icone from "../../../comum/Icone.svelte";
   import Estado from "../../../comum/Estado.svelte";
   import PassosPix from "../../../comum/PassosPix.svelte";
-  import type { Nivel } from "../../estado.svelte";
+  import { soVeOFinanceiro, type Nivel } from "../../estado.svelte";
   import type { AreaDigitais, DizimoDigital, FolhaParaLigar, ListaDigitais } from "../../tipos";
   import { diaComSemana, emReais, folhaTxt, nomeDoMes } from "../../lancamentos";
   import { conferirFolha, desligarPix, dicaDaFolha, excluirPix, haParaLigar, lerAreaDigitais, lerDigitais, lerFolha, ligarOs, ligarPix, ordemDaArea, quandoPix } from "../../dizimoDigital";
@@ -56,7 +56,9 @@
   const geral = $derived(nivel === "geral");
   const digitais = $derived(lista?.digitais ?? []);
   const paraLigar = $derived(lista?.paraLigar ?? 0);
-  const podeLigar = $derived(lista?.podeLigar === true);
+  /** quem só vê o Financeiro (#142) consulta: não liga, não exclui nem desliga */
+  const soVe = soVeOFinanceiro();
+  const podeLigar = $derived(lista?.podeLigar === true && !soVe);
   const cong = $derived(lista?.congregacao ?? null);
   const mes = $derived(lista?.mes ?? area?.mes ?? "");
   const pix = $derived(digitais.find((d) => d.id === escolhido) ?? null);
@@ -95,7 +97,7 @@
     if (nivel === "area" && !congregacaoId) return area ? `${areaNome ? `${areaNome} · ` : ""}${nomeDoMes(area.mes)} de ${area.mes.slice(0, 4)} · a área acompanha` : "";
     if (!lista?.hoje || !cong) return "";
     const quando = `${diaComSemana(lista.hoje)}, ${horaAgora()}`;
-    if (!podeLigar) return `${quando} · ${cong.nome} · a área acompanha`;
+    if (!podeLigar) return `${quando} · ${cong.nome} · ${soVe ? "só consulta" : "a área acompanha"}`;
     return geral && paraLigar ? `${quando} · ${cong.nome} trouxe o bloco · a Geral liga por ela` : `${quando} · ${cong.nome} · cada Pix em 3 passos`;
   });
 
@@ -347,7 +349,7 @@
   {:else if falha}<Estado tipo="erro" texto={falha} ontentar={() => void carregar()} />
   {:else if nivel === "area" && !congregacaoId && area}{@render tabelaArea(area)}
   {:else if lista && !cong}
-    <p class="vazio">Escolha a congregação em “Lançando por”.</p>
+    <p class="vazio">Escolha a congregação em {soVe ? "“Vendo”" : "“Lançando por”"}.</p>
   {:else if lista}
     {@render aviso()}
     {#if celular}

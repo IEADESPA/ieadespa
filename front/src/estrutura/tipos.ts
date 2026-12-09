@@ -141,6 +141,8 @@ export interface RegraVariosCargos {
 /** GET estrutura/candidatos/{membroId}: null quando a pessoa não tem cargo nenhum (a tela de sempre) */
 export interface JaTem {
   readonly cargos: readonly CargoQueTem[];
+  /** o lugar do cargo novo: "Área 4 · 7 congregações", "Liberdade (nº 31)", "a igreja toda" */
+  readonly onde: string;
   readonly modulos: readonly ModuloComoFica[];
   readonly regra: RegraVariosCargos | null;
 }

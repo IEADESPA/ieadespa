@@ -21,8 +21,8 @@
   import { voltar, inicio as inicioDoModulo } from "../estado.svelte";
   import type { AlvoPosse, Candidato, JaTem, PosseFeita } from "../tipos";
 
-  interface Props { alvo: AlvoPosse; celular: boolean }
-  let { alvo, celular }: Props = $props();
+  interface Props { alvo: AlvoPosse; celular: boolean; onnome?: (nome: string) => void }
+  let { alvo, celular, onnome }: Props = $props();
 
   const isoLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   // a data do servidor (Brasília); o relógio do aparelho só se o início ainda não chegou
@@ -117,6 +117,8 @@
     if (c !== controleJa || !r.ok) return;
     jaTem = r.dados.jaTem && r.dados.jaTem.cargos.length ? r.dados.jaTem : null;
   }
+  // r36-varios: com quem já tem cargo, a trilha e o título do celular dizem "Pôr no cargo"
+  $effect(() => { onnome?.(jaTem ? "Pôr no cargo" : ""); });
   const juntar = (l: readonly string[]) => (l.length <= 1 ? l[0] ?? "" : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
   // "O João já tem um cargo: 1º tesoureiro de Liberdade (nº 31). Ele continua; o novo cargo soma, cada um no nível dele." (r36)
   const avisoJa = $derived.by(() => {
@@ -155,16 +157,28 @@
 </script>
 
 {#snippet campos()}
-  <div class="campo">
-    <span class="rot">O cargo</span>
-    <div class="caixa fixa"><Icone nome="maleta" tam={16} traco={2} /><span>{cargoDoLugar}{alvo.vagoDesde ? ` · vago desde ${dataBr(alvo.vagoDesde).slice(0, 5)}` : " · vago"}</span></div>
-  </div>
+  {#if jaTem}
+    <!-- r36-varios: o cargo e onde, cada um no seu campo, com o cadeado (já vêm escritos) -->
+    <div class="campo">
+      <span class="rot">O cargo</span>
+      <div class="caixa fixa"><Icone nome="cadeado" tam={16} traco={2} /><span>{alvo.rotulo}</span></div>
+    </div>
+    <div class="campo">
+      <span class="rot">Onde</span>
+      <div class="caixa fixa"><Icone nome="igreja" tam={16} traco={2} /><span>{jaTem.onde}</span></div>
+    </div>
+  {:else}
+    <div class="campo">
+      <span class="rot">O cargo</span>
+      <div class="caixa fixa"><Icone nome="maleta" tam={16} traco={2} /><span>{cargoDoLugar}{alvo.vagoDesde ? ` · vago desde ${dataBr(alvo.vagoDesde).slice(0, 5)}` : " · vago"}</span></div>
+    </div>
+  {/if}
   <div class="campo">
     {#if pessoa}
-      <span class="rot">Quem<span class="sub">{" · procurado no cadastro de membros"}</span></span>
+      <span class="rot">Quem{#if !jaTem}<span class="sub">{" · procurado no cadastro de membros"}</span>{/if}</span>
       <div class="escolhido">
         <Avatar nome={semTitulo(pessoa.nome)} tam={30} cor="#15803D" />
-        <span class="txt"><strong>{pessoa.nome}</strong><small class="sv-num">{subDe(pessoa)}</small></span>
+        <span class="txt"><strong>{pessoa.nome}</strong><small class="sv-num">{jaTem && pessoa.membroDesde ? `membro desde ${pessoa.membroDesde.slice(0, 4)}` : subDe(pessoa)}</small></span>
         <button type="button" class="trocar" onclick={trocar}>Trocar</button>
       </div>
       {#if avisoJa}<Aviso><strong>{avisoJa.forte}</strong>{avisoJa.resto}</Aviso>{/if}

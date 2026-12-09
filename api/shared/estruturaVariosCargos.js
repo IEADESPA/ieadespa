@@ -220,13 +220,20 @@ async function comoFicaDaPosse(pool, visao, alvo, membroId, hoje) {
   if (!atuais.length) return { jaTem: null };
   const { prep } = p;
   const extra = (await pool.request().input("cargo", sql.Int, prep.cargo.cargoId).input("cong", sql.Int, prep.lugar.tipo === "CONGREGACAO" ? prep.lugar.id : 0)
+    .input("area", sql.Int, prep.lugar.tipo === "AREA" ? prep.lugar.id : 0)
     .query(`SELECT Modulo FROM EstruturaPerfis WHERE CargoId = @cargo;
-      SELECT Numero, AreaId FROM Congregacoes WHERE CongregacaoId = @cong`)).recordsets;
+      SELECT Numero, AreaId FROM Congregacoes WHERE CongregacaoId = @cong;
+      SELECT COUNT(*) AS n FROM Congregacoes WHERE AreaId = @area AND Ativa = 1`)).recordsets;
   const cong = (extra[1] && extra[1][0]) || {};
+  // o lugar do cargo novo (r36: "Onde: Área 4 · 7 congregações"; na congregação, "Liberdade (nº 31)"; na Geral, a igreja toda)
+  const nCongs = Number((extra[2] && extra[2][0] && extra[2][0].n) || 0);
+  const onde = prep.lugar.tipo === "GLOBAL" ? "a igreja toda"
+    : prep.lugar.tipo === "AREA" ? `${prep.lugar.nome} · ${nCongs === 1 ? "1 congregação" : `${nCongs} congregações`}`
+    : `${prep.lugar.nome}${cong.Numero == null ? "" : ` (nº ${cong.Numero})`}`;
   const nova = { mandatoId: 0, escopoTipo: prep.lugar.tipo, escopoId: prep.lugar.id, lugar: prep.lugar.tipo === "GLOBAL" ? "" : prep.lugar.nome,
     numero: cong.Numero == null ? null : Number(cong.Numero), areaId: cong.AreaId == null ? null : Number(cong.AreaId), cargo: prep.cargo.nome, posicoes: prep.cargo.posicoes,
     posicao: alvo.posicao || 1, ordem: 0, perfil: null, semCargo: false, modulos: MODULOS.filter((m) => (extra[0] || []).some((x) => x.Modulo === m)) };
-  return { jaTem: { cargos: emOrdem(atuais).map(descreverCargo), ...comoFica(atuais, nova) } };
+  return { jaTem: { cargos: emOrdem(atuais).map(descreverCargo), onde, ...comoFica(atuais, nova) } };
 }
 
 // GET termos-posse/meu-acesso: o meu acesso no sistema

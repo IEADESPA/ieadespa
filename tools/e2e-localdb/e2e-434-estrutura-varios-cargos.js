@@ -109,6 +109,10 @@ async function principal() {
   ok(j && j.regra && j.regra.ganha === `as fichas e a estrutura da ${AREA} inteira` && j.regra.fica === `o Financeiro continua só de ${LB}`
     && j.regra.naoTraz === "o cargo de pastor não traz o Financeiro" && j.regra.soDe === "o de tesoureiro é só da congregação",
   "a regra: um cargo não alarga o outro", JSON.stringify(j && j.regra));
+  // 09/12 (r36: "Onde: Área 4 · 7 congregações"): o lugar do cargo novo, com as congregações ativas da área (a Jardim é de outra área)
+  ok(j && j.onde === `${AREA} · 3 congregações`, "o onde do cargo novo: a área com as 3 congregações", JSON.stringify(j && j.onde));
+  const c1b = await COMO("local", M.joao, { cargoId: K.sec, lugarTipo: "CONGREGACAO", lugarId: lbId });
+  ok(c1b.status === 200 && c1b.body.jaTem && c1b.body.jaTem.onde === `${LB} (nº 31)`, "o onde de um cargo da congregação: o nome e o número", resumo(c1b));
   const semCargo = await COMO("geral", M.lia, PASTOR);
   ok(semCargo.status === 200 && semCargo.body.jaTem === null, "quem não tem cargo: nada a mostrar (a tela de sempre)", resumo(semCargo));
 

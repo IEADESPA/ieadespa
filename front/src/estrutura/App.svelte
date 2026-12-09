@@ -53,7 +53,8 @@
       titulo = "Ficha da área";
     } else if (r.tela === "preencher") {
       // r32-posse: "Estrutura › Vila Nova › Preencher o cargo" / "Estrutura › Monte Sião › Pôr o dirigente"; o lugar volta para a ficha
-      titulo = r.alvo.lugarTipo === "CONGREGACAO" && r.alvo.rotulo === "Dirigente" ? "Pôr o dirigente" : "Preencher o cargo";
+      // r36-varios: quem já tem cargo, "Pôr no cargo" (o Preencher avisa pelo onnome)
+      titulo = nomeDaTela || (r.alvo.lugarTipo === "CONGREGACAO" && r.alvo.rotulo === "Dirigente" ? "Pôr o dirigente" : "Preencher o cargo");
       if (r.alvo.lugarTipo !== "GLOBAL") partes.push({ rotulo: r.alvo.lugarNome, ir: () => voltar() });
       partes.push({ rotulo: titulo });
     } else if (r.tela === "termos" || r.tela === "termo" || r.tela === "balcao") {
@@ -109,7 +110,7 @@
       {#key chaveTela}
         {#if nav.rota.tela === "ficha"}{@const r = nav.rota}<FichaCongregacao congregacaoId={r.congregacaoId} aba={r.aba} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "area"}{@const r = nav.rota}<FichaArea areaId={r.areaId} celular={tela.celular} {onnome} />
-        {:else if nav.rota.tela === "preencher"}{@const r = nav.rota}<PreencherCargo alvo={r.alvo} celular={tela.celular} />
+        {:else if nav.rota.tela === "preencher"}{@const r = nav.rota}<PreencherCargo alvo={r.alvo} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "painel"}<Painel celular={tela.celular} />
         {:else if nav.rota.tela === "termos"}<Termos celular={tela.celular} />
         {:else if nav.rota.tela === "termo"}{@const r = nav.rota}<TermoPdf termoId={r.termoId} celular={tela.celular} {onnome} />

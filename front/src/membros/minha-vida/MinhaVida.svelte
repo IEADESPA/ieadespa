@@ -25,22 +25,27 @@
   interface Props { parteInicial: string }
   let { parteInicial }: Props = $props();
 
-  type Parte = "linha" | "dados" | "familia" | "vida" | "igreja" | "contato" | "transferencias" | "sugestoes" | "sugerir" | "carteirinha";
+  type Parte = "linha" | "dados" | "familia" | "vida" | "igreja" | "contato" | "transferencias" | "sugestoes" | "sugerir" | "carteirinha" | "dizimos";
   const MENU: readonly { chave: Parte | "ebd"; rotulo: string; icone: string }[] = [
     { chave: "linha", rotulo: "Minha linha do tempo", icone: "relogio" }, { chave: "dados", rotulo: "Meus dados", icone: "pessoa" },
     { chave: "familia", rotulo: "Família", icone: "pessoas" }, { chave: "vida", rotulo: "Vida espiritual", icone: "coracao" },
     { chave: "igreja", rotulo: "Na igreja", icone: "igreja" }, { chave: "contato", rotulo: "Contato e endereço", icone: "celular" },
-    { chave: "carteirinha", rotulo: "Minha carteirinha", icone: "cartao" }, { chave: "transferencias", rotulo: "Minhas transferências", icone: "seta" },
+    { chave: "carteirinha", rotulo: "Minha carteirinha", icone: "cartao" }, { chave: "dizimos", rotulo: "Meus dízimos", icone: "recibo" },
+    { chave: "transferencias", rotulo: "Minhas transferências", icone: "seta" },
     { chave: "sugestoes", rotulo: "Minhas sugestões", icone: "lapis" }, { chave: "ebd", rotulo: "Escola Bíblica", icone: "livro" }
   ];
   const TITULOS: Record<Parte, string> = { linha: "Minha linha do tempo", dados: "Meus dados", familia: "Família", vida: "Vida espiritual", igreja: "Na igreja",
-    contato: "Contato e endereço", transferencias: "Minhas transferências", sugestoes: "Minhas sugestões", sugerir: "Sugerir alteração", carteirinha: "Minha carteirinha" };
+    contato: "Contato e endereço", transferencias: "Minhas transferências", sugestoes: "Minhas sugestões", sugerir: "Sugerir alteração", carteirinha: "Minha carteirinha",
+    dizimos: "Meus dízimos" };
 
   const mat = ponte().sessao().matricula;
-  const PARTES: readonly Parte[] = ["linha", "dados", "familia", "vida", "igreja", "contato", "transferencias", "sugestoes", "sugerir", "carteirinha"];
+  const PARTES: readonly Parte[] = ["linha", "dados", "familia", "vida", "igreja", "contato", "transferencias", "sugestoes", "sugerir", "carteirinha", "dizimos"];
   const inicial = untrack(() => String(parteInicial ?? "linha"));
   let parte = $state<Parte>((PARTES as readonly string[]).includes(inicial.split(":")[0] ?? "") ? (inicial.split(":")[0] as Parte) : "linha");
   let tentativaCart = $state(0);
+  let tentativaDiz = $state(0);
+  // os Meus dízimos (r22 do membro) ocupam a página: sem o cabeçalho da pessoa, sem o menu "Minha ficha" e, no celular, sem as pílulas
+  const paginaCheia = $derived(parte === "dizimos");
   let campoSugerir = $state<string | null>(inicial.startsWith("sugerir:") ? inicial.slice(8) : null);
 
   interface CampoMembro { chave: string; rotulo: string; grupo: string; tipo: string; opcoes: string[] | null; modo: "MUDA" | "SUGERE" | "NAO"; sugestaoPendente: boolean }
@@ -72,8 +77,10 @@
     if (t.ok) { transf = t.dados; falhas.transf = ""; } else falhas.transf = t.mensagem;
   }
   void carregar();
-  // como no desenho: o menu principal recolhido (o trilho) enquanto a ficha está aberta; ao sair, volta a escolha da pessoa
-  onMount(() => { ponte().menuRecolhido(true); return () => ponte().menuRecolhido(null); });
+  // como no desenho: o menu principal recolhido (o trilho) enquanto a ficha está aberta; os Meus dízimos (r22) com o menu aberto; ao sair, volta a
+  // escolha da pessoa
+  $effect(() => { ponte().menuRecolhido(paginaCheia ? null : true); });
+  onMount(() => () => ponte().menuRecolhido(null));
   $effect(() => {
     if (parte === "familia" && vinculos === null) {
       void lerVinculos();
@@ -90,8 +97,10 @@
   $effect(() => {
     const p = ponte();
     const titulo = parte === "sugerir" && campoSugerir ? `Sugerir: ${rotuloDe(campoSugerir)}` : TITULOS[parte];
-    p.trilha([{ rotulo: "Minha vida na igreja", ir: () => irParte("linha") }, { rotulo: titulo }], "Minha vida na igreja",
-      parte === "linha" ? () => p.irMeuPainel("perfil") : () => irParte("linha"));
+    // os Meus dízimos têm o título próprio no alto do celular (o r22 do membro)
+    // os Meus dízimos no celular: o menu (≡) e as pílulas da casca no alto, sem a seta de voltar (o r22); a pílula "Minha vida" volta à ficha
+    p.trilha([{ rotulo: "Minha vida na igreja", ir: () => irParte("linha") }, { rotulo: titulo }], paginaCheia ? titulo : "Minha vida na igreja",
+      paginaCheia ? null : parte === "linha" ? () => p.irMeuPainel("perfil") : () => irParte("linha"));
   });
   function irParte(k: string) {
     if (k === "ebd") { ponte().irMeuPainel("minhaformacao"); return; }
@@ -359,6 +368,9 @@
         <ul class="sugs">{#each vinculos as v (v.vinculoId)}<li><span><strong>{v.outraPessoaNome}</strong> · {v.rotulo}</span></li>{/each}</ul>{/if}
     </Cartao>
     {#if eventos.filter((e) => e.categoria === "FAMILIA").length}<Cartao titulo="Casamento e filhos"><LinhaTempo eventos={eventos.filter((e) => e.categoria === "FAMILIA")} /></Cartao>{/if}
+  {:else if parte === "dizimos"}
+    <!-- os Meus dízimos (o dízimo digital, incremento 4 do Financeiro): baixados só quando a pessoa abre -->
+    {#key tentativaDiz}{#await import("./MeusDizimos.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={tela.celular} nome={linha?.nome ?? ponte().sessao().nome} />{:catch}<Estado tipo="erro" texto="Não deu para abrir os seus dízimos agora. Confira a internet e tente de novo." ontentar={() => (tentativaDiz += 1)} />{/await}{/key}
   {:else if parte === "carteirinha"}
     <!-- a carteirinha digital (passo 8): baixada só quando a pessoa abre -->
     {#key tentativaCart}{#await import("../carteirinhas/MinhaCarteirinha.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={tela.celular} onfechar={() => irParte("linha")} />{:catch}<Estado tipo="erro" texto="Não deu para abrir a carteirinha agora. Confira a internet e tente de novo." ontentar={() => (tentativaCart += 1)} />{/await}{/key}
@@ -384,16 +396,16 @@
   {/if}
 {/snippet}
 
-<div class="sv minha" class:celular={tela.celular}>
-  {#if tela.celular}
+<div class="sv minha" class:celular={tela.celular} class:cheia={paginaCheia}>
+  {#if tela.celular && !paginaCheia}
     <Pilulas rotulo="Minha ficha" ativa={parte === "linha" || parte === "dados" || parte === "sugestoes" || parte === "carteirinha" ? parte : null} onescolher={(k) => irParte(k)}
-      itens={[{ chave: "linha", rotulo: "Linha do tempo" }, { chave: "dados", rotulo: "Dados" }, { chave: "carteirinha", rotulo: "Carteirinha" }, { chave: "sugestoes", rotulo: "Sugestões", n: pendentes }]} />
+      itens={[{ chave: "linha", rotulo: "Linha do tempo" }, { chave: "dados", rotulo: "Dados" }, { chave: "carteirinha", rotulo: "Carteirinha" }, { chave: "dizimos", rotulo: "Dízimos" }, { chave: "sugestoes", rotulo: "Sugestões", n: pendentes }]} />
   {/if}
   <div class="corpo">
     {#if erro}<Estado tipo="erro" texto={erro} ontentar={carregar} />{:else}
       <div class="centro">
         <!-- no celular, a carteirinha digital ocupa a tela inteira (o desenho aprovado): sem o cabeçalho da pessoa em cima -->
-        {#if !(tela.celular && parte === "carteirinha")}
+        {#if !(tela.celular && parte === "carteirinha") && !paginaCheia}
         <div class="cab">
           <div class="foto"><strong>{iniciais(linha?.nome ?? ponte().sessao().nome)}</strong><span>foto</span></div>
           <div class="quem">
@@ -405,7 +417,7 @@
         {/if}
         {@render conteudo()}
       </div>
-      {#if !tela.celular}
+      {#if !tela.celular && !paginaCheia}
         <nav class="sub" aria-label="Minha ficha">
           <span class="sub-tit">Minha ficha</span>
           {#each MENU as m (m.chave)}

@@ -34,6 +34,7 @@ const ICONES_CASCA = {
   mais: "M12 5v14M5 12h14",
   grafico: "M4 20V11M10 20V5M16 20v-7M21 20H3",
   doc: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6",
+  camera: "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   relogio: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   maleta: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
   igreja: "M12 2v4M10 4h4M12 6l6 5v10H6V11zM10 21v-5h4v5",
@@ -794,11 +795,12 @@ const svelteCarregados = {};
 function carregarModuloSvelte(nome) {
   if (!/^[a-z-]+$/.test(nome)) return Promise.reject(new Error("módulo inválido"));
   if (!svelteCarregados[nome]) {
-    if (!document.querySelector(`link[data-svelte="${nome}"]`)) {
+    // o estilo de TODAS as telas Svelte vem num arquivo só (telas.css, um CSS para os módulos todos): o <link> entra na primeira vez
+    if (!document.querySelector("link[data-svelte]")) {
       const css = document.createElement("link");
       css.rel = "stylesheet";
-      css.href = `/svelte/${nome}.css`;
-      css.dataset.svelte = nome;
+      css.href = "/svelte/telas.css";
+      css.dataset.svelte = "telas";
       document.head.appendChild(css);
       // o pedaço comum (o Svelte e as peças de todas as telas) vem junto, sem esperar a entrada chegar
       const comum = document.createElement("link");
@@ -815,7 +817,7 @@ let trilhaExternaCasca = null;
 function trilhaExternaValendo() {
   const t = trilhaExternaCasca;
   if (!t) return null;
-  if (t.contexto === "membresia") return typeof moduloAtual !== "undefined" && moduloAtual === "membresia" ? t : null;
+  if (t.contexto === "membresia" || t.contexto === "financeiro") return typeof moduloAtual !== "undefined" && moduloAtual === t.contexto ? t : null;
   return (typeof moduloAtual === "undefined" || !moduloAtual) && typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === t.contexto ? t : null;
 }
 function desenharTrilhaExternaCasca(trilha, t) {
@@ -926,10 +928,53 @@ function fecharMembrosSvelte() {
   ponteSvelteCasca("membresia").menuRecolhido(null);
   atualizarVoltarCelularCasca();
 }
-// chamada pela troca de aba (mostrarAbaSecretaria): entrar em "membros" abre as telas novas; sair desmonta
+// o módulo Financeiro ("Finanças", FASE 10, módulo 2): o menu aprovado vai para a barra da esquerda (#financeiroMenuRaiz, no lugar do menu antigo,
+// que fica escondido enquanto as telas novas estão abertas) e as telas para #financeiroRaiz. Quem só tem "tesouraria_departamental" continua na aba
+// antiga (Saídas do departamento): os departamentos ficam fora da 1ª entrega do Financeiro novo.
+let financeiroSvelteMontado = false;
+function abrirFinanceiroSvelte(rota) {
+  const menu = document.getElementById("financeiroMenuRaiz");
+  const conteudo = document.getElementById("financeiroRaiz");
+  if (!menu || !conteudo) return;
+  const antigo = document.getElementById("financeiroMenuAntigo");
+  if (antigo) antigo.hidden = true;
+  if (!financeiroSvelteMontado) conteudo.innerHTML = "<p class=\"subtitle\" style=\"padding:8px 0\">Abrindo Finanças…</p>";
+  carregarModuloSvelte("financeiro").then((m) => {
+    if (typeof moduloAtual === "undefined" || moduloAtual !== "financeiro") return;   // a pessoa saiu antes de baixar
+    if (!financeiroSvelteMontado) conteudo.innerHTML = "";
+    try {
+      m.montar({ menu, conteudo }, ponteSvelteCasca("financeiro"), rota || undefined);
+      financeiroSvelteMontado = true;
+    } catch (e) {
+      console.error("Finanças (Svelte) não montou:", e);
+      conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Finanças não abriu por um problema do sistema. Recarregue a página; se continuar, avise a equipe técnica.</p>";
+    }
+  }, (e) => {
+    console.error("Finanças (Svelte) não baixou:", e);
+    conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir Finanças agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
+  });
+}
+function fecharFinanceiroSvelte() {
+  const antigo = document.getElementById("financeiroMenuAntigo");
+  if (antigo) antigo.hidden = false;
+  if (!financeiroSvelteMontado) return;
+  financeiroSvelteMontado = false;
+  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "financeiro") trilhaExternaCasca = null;
+  carregarModuloSvelte("financeiro").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
+  ponteSvelteCasca("financeiro").menuRecolhido(null);
+  atualizarVoltarCelularCasca();
+}
+// o AVISO (toast) das telas novas, Membros e Finanças (rodada 30, o "r30Toast"; decisão de 26/11, peça comum dos dois módulos): embaixo, no meio
+// do conteúdo, verde-água com o ✓ (o erro em vermelho, com o alerta). O resto do sistema continua com o aviso no alto, à direita. O mostrarToast
+// (script.js) pergunta aqui a cada aviso: vale também para o aviso que o fetchProtegido dá enquanto a tela nova está aberta.
+function svAvisoEmbaixo() { return membrosSvelteMontado || financeiroSvelteMontado; }
+function svIconeDoAviso(tipo) { return iconeSvg(tipo === "erro" ? "alerta" : "check", 17).replace('stroke-width="1.8"', 'stroke-width="2.4"'); }
+// chamada pela troca de aba (mostrarAbaSecretaria): entrar em "membros" ou "financas" abre as telas novas; sair desmonta
 function svAbaMudou(aba) {
   if (aba === "membros") abrirMembrosSvelte(null);
   else fecharMembrosSvelte();
+  if (aba === "financas") abrirFinanceiroSvelte(null);
+  else fecharFinanceiroSvelte();
 }
 // abrir Membros já numa tela (a busca do alto acha uma pessoa; a Minha vida pede a ficha de alguém)
 function abrirMembrosCasca(rota) {
@@ -963,7 +1008,13 @@ function svLimparTela() {
   if (estavam || svelteCarregados.membros) {
     carregarModuloSvelte("membros").then((m) => { m.desmontar(); m.desmontarMinhaVida(); m.limparRascunho(); }).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
   }
-  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+  if (financeiroSvelteMontado || svelteCarregados.financeiro) {
+    financeiroSvelteMontado = false;
+    carregarModuloSvelte("financeiro").then((m) => m.desmontar()).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
+  }
+  const antigo = document.getElementById("financeiroMenuAntigo");
+  if (antigo) antigo.hidden = false;
+  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "financeiroRaiz", "financeiroMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
   atualizarVoltarCelularCasca();
 }
 // FASE 10, passo 8: "Minha carteirinha" (os atalhos do Início e de "O que é meu") abre a carteirinha DIGITAL nova, dentro da Minha vida (o mesmo QR fixo

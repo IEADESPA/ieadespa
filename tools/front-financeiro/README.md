@@ -35,6 +35,13 @@ virando código (há texto de ataque nos nomes e nas observações).
   Tesouraria Geral, `departamentos:` em reais nos dados): o 1º número soma o livro deles, à parte ("é dos departamentos e
   secretarias: a Geral não pode gastar"); negativo, "os departamentos e secretarias devem R$ x à conta geral".
 
+## Quem só vê o Financeiro (issue #142, 09/12/2026)
+
+- **`SO=sover`** (`prova-so-ver.js`, o perfil `soVer`: a Geral com `financeiro_ver` e sem `financeiro`, o Secretário Geral):
+  cada tela em que a Tesouraria Geral grava, aberta pela Geral (o botão de gravar aparece) e por quem só vê (nenhum botão
+  de lançar, fechar ou pagar, nenhum pedido que grava, nenhum erro de script). A API simulada é a da Geral, como no
+  servidor de verdade, que só recusa a gravação.
+
 ## Rodar
 
 Pelo PowerShell (pelo Bash o Edge sem tela não abre no notebook do responsável). O `puppeteer-core` vem de

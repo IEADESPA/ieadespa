@@ -10,7 +10,7 @@
   import Aviso from "../../../comum/Aviso.svelte";
   import Estado from "../../../comum/Estado.svelte";
   import type { TomChip } from "../../../comum/tipos";
-  import { escopo, nivelDaSessao } from "../../estado.svelte";
+  import { escopo, nivelDaSessao, soVeOFinanceiro } from "../../estado.svelte";
   import { plural, diaMes } from "../../blocos";
   import type { Bloco, FiltroBlocos, PaginaBlocos, SituacaoBloco } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
@@ -38,6 +38,8 @@
   let erro = $state("");
   let carregando = $state(true);
   let avisoLote = $state(false);
+  /** quem só vê o Financeiro (#142) não cadastra o lote da gráfica */
+  const cadastraLote = nivel === "geral" && !soVeOFinanceiro();
   /** a pílula e a procura com que a página que está na tela foi lida (a lista vazia diz o porquê) */
   let lidoCom = $state<{ filtro: FiltroBlocos; procura: string }>({ filtro: "todos", procura: "" });
 
@@ -181,7 +183,7 @@
         <Numeros itens={[[lote.blocos, `blocos de ${lote.folhasPorBloco}`], [lote.folhas, "folhas"]]} />
         <p class="lote">{textoLote}</p>
       {:else}
-        <p class="lote sem">Nenhum lote da gráfica cadastrado ainda.{nivel === "geral" ? " Use o botão “Cadastrar lote da gráfica”, no alto." : ""}</p>
+        <p class="lote sem">Nenhum lote da gráfica cadastrado ainda.{cadastraLote ? " Use o botão “Cadastrar lote da gráfica”, no alto." : ""}</p>
       {/if}
     </Quadro>
     <Aviso><strong>Bloco só fica com a Tesouraria Geral ou com a congregação.</strong> A área é só intermediária.</Aviso>
@@ -189,7 +191,7 @@
 {/snippet}
 
 {#snippet acaoGeral()}
-  {#if nivel === "geral"}
+  {#if cadastraLote}
     <button type="button" class="ouro" aria-expanded={avisoLote} onclick={() => (avisoLote = !avisoLote)}><Icone nome="mais" tam={18} traco={2.2} />Cadastrar lote da gráfica</button>
   {/if}
 {/snippet}

@@ -10,7 +10,7 @@
   import Icone from "../../../comum/Icone.svelte";
   import Aviso from "../../../comum/Aviso.svelte";
   import Estado from "../../../comum/Estado.svelte";
-  import { escopo, nav, nivelDaSessao } from "../../estado.svelte";
+  import { escopo, nav, nivelDaSessao, soVeOFinanceiro } from "../../estado.svelte";
   import { confirmacaoNoCelular, diaMes, linhaDoLivro } from "../../blocos";
   import type { PaginaLivro } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
@@ -61,7 +61,10 @@
   // ---- os botões da Geral: no notebook um formulário fica sempre aberto (a entrada, de começo); no celular, nenhum até tocar, e o formulário
   // fica no lugar dos botões e do livro. Da aba Folhas (o bloco que voltou em parte), a saída já abre com a primeira folha livre ----
   type Form = "entrada" | "saida";
-  const inicialSaida = nivel === "geral" && nav.rota.tela === "blocos" && nav.rota.saida ? nav.rota.saida : undefined;
+  /** quem só vê o Financeiro (#142) consulta o livro: sem registrar entrada nem saída */
+  const soVe = soVeOFinanceiro();
+  const registra = nivel === "geral" && !soVe;
+  const inicialSaida = registra && nav.rota.tela === "blocos" && nav.rota.saida ? nav.rota.saida : undefined;
   let noNotebook = $state<Form>(inicialSaida ? "saida" : "entrada");
   let noCelular = $state<Form | null>(inicialSaida ? "saida" : null);
   /** o botão dourado: o do formulário aberto (no celular, o do último aberto) */
@@ -122,6 +125,8 @@
 {#snippet aviso()}
   {#if nivel === "area"}
     <Aviso><strong>Entrada e saída de blocos quem registra é a Tesouraria Geral.</strong> A área é só intermediária: o bloco nunca fica com a área.</Aviso>
+  {:else if soVe}
+    <Aviso><strong>Entrada e saída de blocos quem registra é a Tesouraria Geral.</strong></Aviso>
   {:else}
     <Aviso><strong>Entrada e saída de blocos quem registra é a Tesouraria Geral.</strong> Para pedir um bloco novo, fale com a Tesouraria Geral; a entrega fica registrada aqui.</Aviso>
   {/if}
@@ -144,7 +149,7 @@
 <div class="pagina" class:cel={celular}>
   <Cabecalho aba="livro" {celular} />
   {#if celular}
-    {#if nivel !== "geral"}
+    {#if !registra}
       {@render aviso()}
       {@render livro()}
     {:else if mostrar === "entrada"}
@@ -158,9 +163,11 @@
   {:else}
     <div class="dois">
       <div class="col">
-        {#if nivel === "geral"}
+        {#if registra}
           {@render botoes()}
           {#if mostrar === "entrada"}{@render entrada()}{:else if mostrar === "saida"}{@render saida()}{/if}
+        {:else if soVe}
+          {@render aviso()}
         {:else}
           {@render agora()}
         {/if}

@@ -13,7 +13,7 @@
   import Icone from "../../comum/Icone.svelte";
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import Bola from "./repasses/Bola.svelte";
-  import { barra } from "../estado.svelte";
+  import { barra, soVeOFinanceiro } from "../estado.svelte";
   import type { AberturasArea, AberturasConselho, AberturasGeral, CentroAbertura, PainelAberturas, ParaConferir } from "../tipos";
   import { lerArquivo, type Comprovante } from "../caixa";
   import { soValor } from "../lancamentos";
@@ -43,6 +43,8 @@
   let erro = $state("");
   /** o formulário aberto no celular (no notebook ele está sempre ao lado) */
   let formAberto = $state(false);
+  /** quem só vê o Financeiro (#142) acompanha a Geral: as listas, sem o formulário de lançar */
+  const soVe = soVeOFinanceiro();
   // o Conselho Fiscal
   let escolhido = $state<number | null>(null);
   /** no celular: o saldo que a pessoa tocou na lista (o cartão com o voltar) */
@@ -393,14 +395,14 @@
   {:else if falha && !painel}<Estado tipo="erro" texto={falha} ontentar={() => void carregar()} />
   {:else if geral}
     <!-- ===== a Tesouraria Geral lança ===== -->
-    {#if celular && formAberto}
+    {#if celular && formAberto && !soVe}
       {@render formulario(geral)}
     {:else}
       {#if !celular}
         <header class="cab-pag"><div class="textos"><h1>Saldos de abertura</h1><p>{subDoTituloAbertura({ nivel: "geral", hoje, hora: horaAgora(), saldoEm })}</p></div></header>
       {/if}
       {@render passos("geral")}
-      <div class="dois ab">
+      <div class="dois ab" class:um={soVe}>
         <div class="pilha">
           <section class="cartao lista" aria-label="Primeiro, os gerais">
             <div class="l-cab"><h2>Primeiro, os gerais</h2>{#if !celular}<span>{quaisGerais(geral.gerais)}</span>{/if}</div>
@@ -466,10 +468,10 @@
           {/if}
           {#if celular}
             {@render ajuda("", "Só vale depois que o Conselho Fiscal confirma. O negativo fica em vermelho.")}
-            {#if geral.opcoes.length || geral.livresDoGrupo.length}<button type="button" class="ouro largo" onclick={() => { formAberto = true; erro = ""; }}><Icone nome="mais" tam={17} traco={2.4} />Lançar um saldo de abertura</button>{/if}
+            {#if !soVe && (geral.opcoes.length || geral.livresDoGrupo.length)}<button type="button" class="ouro largo" onclick={() => { formAberto = true; erro = ""; }}><Icone nome="mais" tam={17} traco={2.4} />Lançar um saldo de abertura</button>{/if}
           {/if}
         </div>
-        {#if !celular}{@render formulario(geral)}{/if}
+        {#if !celular && !soVe}{@render formulario(geral)}{/if}
       </div>
     {/if}
   {:else if conselho}
@@ -544,6 +546,7 @@
   .vazio { padding: 14px; font-size: 13px; color: var(--sv-suave); }
   .dois { display: grid; gap: 14px; align-items: start; }
   .dois.ab { grid-template-columns: 1.3fr 1fr; }
+  .dois.ab.um { grid-template-columns: 1fr; }
   .dois.cs { grid-template-columns: 1fr 1.2fr; }
   .cel .dois { display: flex; flex-direction: column; gap: 10px; }
   .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

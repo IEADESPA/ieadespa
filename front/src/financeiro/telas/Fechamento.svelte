@@ -12,7 +12,7 @@
   import Icone from "../../comum/Icone.svelte";
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import Bola from "./repasses/Bola.svelte";
-  import { barra, temConselhoFiscal } from "../estado.svelte";
+  import { barra, soVeOFinanceiro, temConselhoFiscal } from "../estado.svelte";
   import type { NotaComTrilha, NotaFech, PainelFechamento } from "../tipos";
   import { lerArquivo, type Comprovante } from "../caixa";
   import { centavos, emReais, nomeDoMes, NomeDoMes, soValor } from "../lancamentos";
@@ -63,6 +63,8 @@
   let seletorAberto = $state(false);
 
   const conselho = $derived(painel?.nivel === "conselho");
+  /** quem só vê o Financeiro (#142) acompanha o fechamento da tesouraria: sem corrigir a nota nem pedir correção */
+  const soVe = soVeOFinanceiro();
   const nivel = $derived(painel?.nivel ?? "local");
   const hoje = $derived(painel?.hoje ?? "");
   const mes = $derived(painel?.mes ?? "");
@@ -357,7 +359,7 @@
   {#if celular}
     <section class="cartao lista" aria-label="As notas">
       {#each notasDaTabela(p.notas, celular) as n (n.id)}
-        {@const a = acaoDaLinha(n)}
+        {@const a = soVe ? "" : acaoDaLinha(n)}
         <div class="lin-cel">
           <span class="oq"><span class="t">{tituloNaTabela(n, p.nivel)} · {emReais(n.valor)}</span>
             <span class="s">{n.dia ? `${n.dia.slice(8, 10)}/${n.dia.slice(5, 7)} · ` : ""}{n.estado === "travada" ? "travada" : n.estado === "problema" && n.problema ? `${n.problema.nome.split(" ")[0]}: ${n.problema.motivo}` : `${n.confere} de 3 conferiram`}</span></span>
@@ -369,7 +371,7 @@
     <section class="cartao tabela" aria-label="As notas">
       <div class="fila-t cab" role="row"><span>Dia</span><span>Nota</span><span>Valor</span><span>Conferência</span><span></span></div>
       {#each notasDaTabela(p.notas, celular) as n (n.id)}
-        {@const a = acaoDaLinha(n)}
+        {@const a = soVe ? "" : acaoDaLinha(n)}
         <div class="fila-t" role="row">
           <span class="t">{n.dia ? `${n.dia.slice(8, 10)}/${n.dia.slice(5, 7)}` : "—"}</span>
           <span class="corta">{tituloNaTabela(n, p.nivel)}</span>
@@ -389,7 +391,7 @@
     <div class="c-cab"><h2 class="corta">Com problema: {tituloNaTabela(n, p.nivel)}</h2>{@render etiqueta("ainda não travada", "ouro")}</div>
     {#if t}<p class="texto"><strong>{t.quem}</strong> {t.motivo}</p>{/if}
     <p class="nota">Como ainda não travou, a tesouraria corrige direto: conte o que fez e a nota volta para a conferência.</p>
-    {#if n.possoResponder}
+    {#if n.possoResponder && !soVe}
       <label class="campo"><span class="rotulo">O que foi corrigido<span class="obrig" aria-hidden="true">*</span></span>
         <textarea rows="2" maxlength="300" value={respostas[n.id] ?? ""} oninput={(e) => { respostas = { ...respostas, [n.id]: (e.currentTarget as HTMLTextAreaElement).value }; }}
           placeholder="Ex.: anexei a foto da conta no repasse."></textarea></label>
@@ -513,7 +515,7 @@
           <div><span class="peq">Depois</span><strong class="depois">{emReais(d.correcao.depois)}</strong></div>
         </div>
         <p class="nota">O pedido foi ao Conselho Fiscal: com 2 dos 3 aceites, a própria nota fica corrigida. Até lá, ela continua travada com o valor de agora.</p>
-      {:else if n.possoPedirCorrecao}
+      {:else if n.possoPedirCorrecao && !soVe}
         <div class="campos3">
           <label class="campo"><span class="rotulo">O que está errado<span class="obrig" aria-hidden="true">*</span></span><select disabled><option>O valor</option></select></label>
           <label class="campo"><span class="rotulo">Valor de agora</span><span class="valor auto"><input value={emReais(n.valor).slice(3)} readonly /></span></label>

@@ -18,7 +18,7 @@
   import Icone from "../../comum/Icone.svelte";
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
-  import { barra } from "../estado.svelte";
+  import { barra, soVeOFinanceiro } from "../estado.svelte";
   import { ABA_DO_RESULTADO, ABAS_DO_RESUMO, AVISO_DO_RESUMO, abaAindaNao, anotarEntrega, anotarMandado, avisoDasCongregacoes, baixarPlanilha, barraDoMes, botaoMandar,
     ehDaGeral, etiquetaDoPacote, guardarEscritorio, ITENS_DO_PACOTE, lerContador, lerPacote, lerResumo, linhaDaArea, linhasDaCongregacao, linhasDoAnoPassado, mandadoTexto,
     marcosDoAno, notaDaArea, ordemDaArea, subDaDemonstracao, subDoAno, subDoPacote, subDoResumo, textoDoEscritorio, tituloDaFalta, tituloDoAno, tituloDoResultadoCelular,
@@ -41,6 +41,8 @@
   let seletorAberto = $state(false);
   let todas = $state(false);
   let aba = $state(ABA_DO_RESULTADO);
+  /** quem só vê o Financeiro (#142) acompanha o ano e baixa o que está pronto: não manda ao contador nem anota */
+  const soVe = soVeOFinanceiro();
   let ocupado = $state<"" | "baixar" | "mandar" | "resumo" | "escritorio" | "anotar">("");
   let editandoEscritorio = $state(false);
   let campoEscritorio = $state("");
@@ -220,13 +222,15 @@
   {/snippet}
   {#if celular}
     {@render pacoteDoAno()}
-    {@render mandar()}
+    {#if !soVe}{@render mandar()}{/if}
   {:else}
     {@const esc = textoDoEscritorio(d.escritorio)}
     <div class="dois">
       {@render pacoteDoAno()}
       <div class="pilha">
-        {#if editandoEscritorio}
+        {#if soVe}
+          <div class="escritorio" class:vazio-esc={!esc.cadastrado}>{@render escritorioTexto(esc)}</div>
+        {:else if editandoEscritorio}
           <form class="cartao form-esc" aria-label="O escritório de contabilidade" onsubmit={(ev) => void salvarEscritorio(ev)}>
             <div class="c-cab"><h2>O escritório de contabilidade</h2></div>
             <Campo rotulo="Escritório" obrigatorio valor={campoEscritorio} oninput={(v) => { campoEscritorio = v; erroEscritorio = ""; }} maxlength={120} erro={erroEscritorio || undefined} />
@@ -237,11 +241,7 @@
             </div>
           </form>
         {:else}
-          <button type="button" class="escritorio" class:vazio-esc={!esc.cadastrado} aria-label={esc.cadastrado ? `Trocar o escritório: ${esc.titulo}` : "Cadastrar o escritório de contabilidade"} onclick={editarEscritorio}>
-            <span class="tile grande"><Icone nome="maleta" tam={18} traco={1.9} /></span>
-            <span class="oq"><span class="t">{esc.titulo}</span><span class="s">{esc.sub}</span></span>
-            {@render etiqueta(esc.etiqueta, esc.cadastrado ? "azul" : "")}
-          </button>
+          <button type="button" class="escritorio" class:vazio-esc={!esc.cadastrado} aria-label={esc.cadastrado ? `Trocar o escritório: ${esc.titulo}` : "Cadastrar o escritório de contabilidade"} onclick={editarEscritorio}>{@render escritorioTexto(esc)}</button>
         {/if}
         <section class="cartao passado" aria-label="O ano passado ({d.anoPassado.ano})">
           <div class="c-cab"><h2>O ano passado ({d.anoPassado.ano})</h2></div>
@@ -249,7 +249,7 @@
             <div class="lin-passado">
               {#if l.feito}<span class="ic-ok"><Icone nome="check" tam={16} traco={2.6} /></span>{:else}<span class="ic-falta" aria-hidden="true"></span>{/if}
               <span class="rot">{l.rotulo}</span>
-              {#if l.anotavel}<button type="button" class="link" onclick={() => abrirAnotar(l.item)} aria-label="Anotar: {l.rotulo}">{l.texto} ›</button>
+              {#if l.anotavel && !soVe}<button type="button" class="link" onclick={() => abrirAnotar(l.item)} aria-label="Anotar: {l.rotulo}">{l.texto} ›</button>
               {:else}<span class="quando">{l.texto}</span>{/if}
             </div>
             {#if anotando === l.item}
@@ -263,10 +263,16 @@
             {/if}
           {/each}
         </section>
-        {@render mandar()}
+        {#if !soVe}{@render mandar()}{/if}
       </div>
     </div>
   {/if}
+{/snippet}
+
+{#snippet escritorioTexto(esc: ReturnType<typeof textoDoEscritorio>)}
+  <span class="tile grande"><Icone nome="maleta" tam={18} traco={1.9} /></span>
+  <span class="oq"><span class="t">{esc.titulo}</span><span class="s">{esc.sub}</span></span>
+  {@render etiqueta(esc.etiqueta, esc.cadastrado ? "azul" : "")}
 {/snippet}
 
 {#snippet linhaDoResultado(rotulo: string, valor: number)}
@@ -294,7 +300,7 @@
   {#snippet botoes()}
     <div class="botoes-res">
       <button type="button" class="contorno voltar" onclick={() => (resumo = null)}><Icone nome="voltar" tam={17} traco={2.2} />Voltar</button>
-      <button type="button" class="ouro mandar-ja" disabled={!!ocupado} aria-busy={ocupado === "mandar"} onclick={() => void baixar(true)}><Icone nome="envelope" tam={18} traco={2.2} />Mandar ao contador</button>
+      {#if !soVe}<button type="button" class="ouro mandar-ja" disabled={!!ocupado} aria-busy={ocupado === "mandar"} onclick={() => void baixar(true)}><Icone nome="envelope" tam={18} traco={2.2} />Mandar ao contador</button>{/if}
     </div>
   {/snippet}
   {#snippet avisoResumo()}

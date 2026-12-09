@@ -17,7 +17,7 @@
   import NumerosDoPainel from "../partes/NumerosDoPainel.svelte";
   import Paginas from "../partes/Paginas.svelte";
   import Quadro from "../partes/Quadro.svelte";
-  import { barra, ir, nivelDaSessao } from "../estado.svelte";
+  import { barra, ir, nivelDaSessao, soVeOFinanceiro } from "../estado.svelte";
   import type { CategoriaEntrada, LinhaCentroDoPainel, LinhaLivroCentro, LivroCentro, PainelDepartamentos } from "../tipos";
   import { lerArquivo, type Comprovante } from "../caixa";
   import { emReais, nomeDoMes, soValor } from "../lancamentos";
@@ -30,8 +30,9 @@
   let { celular, centro, conjunto = "departamentos" }: Props = $props();
   const cfg = $derived(LIVROS[conjunto]);
 
-  // só a Tesouraria Geral lança e estorna (o Conselho Fiscal vê); o servidor confere de novo
-  const daGeral = nivelDaSessao() === "geral";
+  // só a Tesouraria Geral lança e estorna (o Conselho Fiscal e quem só vê o Financeiro, #142, veem); o servidor confere de novo
+  const soVe = soVeOFinanceiro();
+  const lancaEEstorna = nivelDaSessao() === "geral" && !soVe;
 
   let painel = $state.raw<PainelDepartamentos | null>(null);
   let livro = $state.raw<LivroCentro | null>(null);
@@ -63,7 +64,7 @@
   const linhasDosCentros = $derived<readonly LinhaCentroDoPainel[]>(painel ? painel.centros.map((x) => ({ id: x.id, nome: x.nome, sub: x.sub, icone: iconeDoCentro(x.sub),
     saldo: x.saldo, mais: x.entrou ? `+ ${emReais(x.entrou)} em ${mes}` : null })) : []);
   const nota = $derived(livro ? notaDoCentro({ saldo: livro.saldo, ativo: livro.centro.ativo, total: livro.total }) : "");
-  const podeLancar = $derived(daGeral && !!livro?.centro.ativo);
+  const podeLancar = $derived(lancaEEstorna && !!livro?.centro.ativo);
   const descricaoDoCartao = $derived(rotuloDaDescricao(tipo, categoria));
   const paraEstornar = $derived(estornando ? linhaParaEstornar(estornando) : null);
 
@@ -245,7 +246,7 @@
       {#if !celular}<div class="fila cab" role="row"><span role="columnheader">Dia</span><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Entrou / saiu</span><span role="columnheader" class="dir">Saldo</span></div>{/if}
       {#each l.linhas as x (x.id)}
         {@const st = subDaLinhaDoLivro(x, celular)}
-        {@const estorna = daGeral && x.estornavel && l.centro.ativo}
+        {@const estorna = lancaEEstorna && x.estornavel && l.centro.ativo}
         <div class="fila" class:abr={x.tipo === "ABERTURA"} class:riscada={x.estornado} class:sel={estornando?.id === x.id} role="row">
           {#if !celular}<span role="cell" class="dia">{dm(x.dia)}</span>{/if}
           <span role="cell" class="oq"><span class="t">{x.titulo}</span>
@@ -345,7 +346,7 @@
         <div class="pilha">{@render movimentos(painel, "entradas")}{@render movimentos(painel, "saidas")}</div>
         <div class="pilha">
           {@render centros()}
-          <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>O dinheiro está na conta geral.</strong> O livro de cada departamento e secretaria separa quanto é dele: a Geral não gasta o que é deles.{#if daGeral}{" Toque num centro para lançar."}{/if}</p></div>
+          <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>O dinheiro está na conta geral.</strong> O livro de cada departamento e secretaria separa quanto é dele: a Geral não gasta o que é deles.{#if lancaEEstorna}{" Toque num centro para lançar."}{/if}</p></div>
         </div>
       </div>
     {/if}
@@ -367,7 +368,7 @@
           {#if podeLancar}
             {#if estornando}{@render cartaoEstornar(livro)}{:else}{@render cartaoLancar(livro, painel?.categorias ?? CATEGORIAS_DA_ENTRADA)}{/if}
           {:else}
-            <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>{daGeral ? "Este centro está fechado: o livro fica, e não recebe lançamento." : cfg.naoLanca}</p></div>
+            <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>{lancaEEstorna ? "Este centro está fechado: o livro fica, e não recebe lançamento." : cfg.naoLanca}</p></div>
           {/if}
         </div>
       {/if}

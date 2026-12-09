@@ -3,6 +3,7 @@
 // Os itens do menu que ainda não foram construídos abrem o aviso "em construção" (nunca a tela antiga no lugar). Os itens que as rodadas 18 a
 // 26 acrescentaram (despesas congregacionais, caixa único, para o contador, saldo das congregações) entram no incremento da tela de cada um.
 import { ponte } from "../comum/ponte";
+import { soVeAsPermissoes } from "./soVer";
 import type { EscopoTela } from "./tipos";
 
 /** a Geral, a área, a congregação e o Conselho Fiscal (quem tem só a permissão do Conselho Fiscal: confere os saldos de abertura e lê os relatórios) */
@@ -179,6 +180,10 @@ export function nivelDaTesouraria(): NivelTesouraria {
 
 /** quem é do Conselho Fiscal (confere os saldos de abertura), seja qual for o nível */
 export const temConselhoFiscal = (): boolean => ponte().sessao().permissoes.includes("conselho_fiscal");
+
+/** quem só VÊ o Financeiro (issue #142: o Secretário Geral, ou quem tiver só o "financeiro_ver"): as telas escondem lançar, fechar e pagar.
+ *  A sessão não muda com o módulo aberto (a saída dela fecha o módulo): cada tela lê uma vez. */
+export const soVeOFinanceiro = (): boolean => soVeAsPermissoes(ponte().sessao().permissoes);
 
 /** o alcance de quem está vendo, como o servidor disse (a 1ª lista dos blocos o traz) */
 export const escopo = $state<{ tela: EscopoTela | null }>({ tela: null });

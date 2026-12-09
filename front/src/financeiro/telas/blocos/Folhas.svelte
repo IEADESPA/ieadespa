@@ -14,7 +14,7 @@
   import Icone from "../../../comum/Icone.svelte";
   import Aviso from "../../../comum/Aviso.svelte";
   import Estado from "../../../comum/Estado.svelte";
-  import { escopo, ir, nivelDaSessao } from "../../estado.svelte";
+  import { escopo, ir, nivelDaSessao, soVeOFinanceiro } from "../../estado.svelte";
   import { NOME_DESTINO, EXCECOES, posicao, recolhidasNoCelular, plural, diaMes, partesDaContagem, textoFaixa, tituloDoSeletor } from "../../blocos";
   import type { DestinoFolha, ExcecaoFolha, Faixa, HistoricoFolha, PaginaFolhas } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
@@ -30,6 +30,8 @@
 
   const nivel = nivelDaSessao();
   const local = nivel === "local";
+  /** quem só vê o Financeiro (#142) consulta as folhas e o histórico: não marca, não desfaz nem registra a saída */
+  const soVe = soVeOFinanceiro();
   /** a legenda: sempre todas as situações, na mesma ordem (a r30); no celular, os nomes curtos */
   const LEGENDA: readonly { readonly chave: DestinoFolha | "livre" | "escolhida"; readonly nome: string; readonly curto: string }[] = [
     { chave: "lancada", nome: "lançada na planilha", curto: "lançada" }, { chave: "cancelada", nome: "cancelada", curto: "cancelada" },
@@ -93,7 +95,7 @@
   const comDestino = $derived(folhas.filter((f) => f.destino !== null).length);
   /** a faixa que se marca: a da entrega em curso (as folhas de uma entrega anterior ficam só para consulta) */
   const faixa = $derived<Faixa | null>(bloco ? (bloco.faixa ?? { primeiraFolha: bloco.primeiraFolha, ultimaFolha: bloco.ultimaFolha }) : null);
-  const marcavel = (f: { n: number; destino: DestinoFolha | null }) => aberto && f.destino === null && !!faixa && f.n >= faixa.primeiraFolha && f.n <= faixa.ultimaFolha;
+  const marcavel = (f: { n: number; destino: DestinoFolha | null }) => !soVe && aberto && f.destino === null && !!faixa && f.n >= faixa.primeiraFolha && f.n <= faixa.ultimaFolha;
   const comHistorico = $derived(new Set(dados?.comHistorico ?? []));
   /** a folha se clica: a livre da entrega em curso (o formulário) e a que tem histórico (o cartão dela, ou o formulário com o histórico) */
   const clicavel = (f: { n: number; destino: DestinoFolha | null }) => marcavel(f) || comHistorico.has(f.n);
@@ -106,7 +108,7 @@
   });
   /** a exceção (não a lançada) da entrega em curso: a Tesouraria Geral desfaz; a área e a congregação veem o cadeado */
   const excecaoEmCurso = $derived(!!sel && sel.destino !== null && sel.destino !== "lancada" && aberto && !!faixa && sel.n >= faixa.primeiraFolha && sel.n <= faixa.ultimaFolha);
-  const podeDesfazer = $derived(nivel === "geral" && excecaoEmCurso);
+  const podeDesfazer = $derived(nivel === "geral" && !soVe && excecaoEmCurso);
   const trava = $derived(
     excecaoEmCurso ? (celular ? "Marcou errado? Só a Tesouraria Geral desfaz, com o motivo." : "Marcou errado? Só a Tesouraria Geral desfaz, com o motivo. Fale com ela.")
       : sel?.destino === "lancada" ? "A folha lançada se corrige pelo lançamento." : "Só para consulta: a folha já voltou com o bloco."
@@ -263,7 +265,7 @@
           As {numero(bloco.livres)} livres ({textoFaixa(faixa)}) estão prontas para outra entrega.
         {/if}
       </p>
-      <button type="button" class="linha-botao" onclick={irSaida}><Icone nome="seta" tam={17} traco={2} />Registrar saída</button>
+      {#if !soVe}<button type="button" class="linha-botao" onclick={irSaida}><Icone nome="seta" tam={17} traco={2} />Registrar saída</button>{/if}
     </div>
   {/if}
 {/snippet}
@@ -301,7 +303,7 @@
     {/if}
     {#if modo !== "formulario"}
       {@render folhaMarcada()}
-    {:else if aberto}
+    {:else if aberto && !soVe}
       <Quadro titulo={escolhida !== null ? `Folha ${numero(escolhida)} · a ${posicao(escolhida, bloco.primeiraFolha)}ª` : "Toque numa folha livre"} celular>
         {@render escolhas()}
         {@render quandoUsar()}
@@ -319,7 +321,7 @@
     {/if}
     {#if modo === "marcada"}
       {@render folhaMarcada()}
-    {:else if aberto}
+    {:else if aberto && !soVe}
     <Quadro titulo="A folha que você clicou" nota="só escolha o que aconteceu">
         <div class="formulario">
           <div class="campo">
@@ -339,7 +341,7 @@
       {@render grade()}
       {@render legenda()}
     </Quadro>
-    {#if aberto && exemplo !== null && modo === "formulario" && !historico}
+    {#if aberto && !soVe && exemplo !== null && modo === "formulario" && !historico}
       <div class="nota">
         <Aviso><strong>Normalmente é automático:</strong> a folha lançada na planilha sai daqui sozinha. Esta tela é só para a exceção. Ninguém digita número: clique na folha e o sistema sabe a posição ({numero(exemplo)} = {posicao(exemplo, bloco.primeiraFolha)}ª do bloco {numero(bloco.primeiraFolha)} a {numero(bloco.ultimaFolha)}).</Aviso>
       </div>

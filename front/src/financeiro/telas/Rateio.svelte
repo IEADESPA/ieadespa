@@ -16,7 +16,7 @@
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
   import Bola from "./repasses/Bola.svelte";
   import DivisaoDos60 from "../partes/DivisaoDos60.svelte";
-  import { barra, ir, irItem, nivelDaTesouraria } from "../estado.svelte";
+  import { barra, ir, irItem, nivelDaTesouraria, soVeOFinanceiro } from "../estado.svelte";
   import type { LinhaDoRateio, PaginaUmRateio, RateioDaCongregacao, RateioFeito } from "../tipos";
   import { emReais, nomeDoMes, reais } from "../lancamentos";
   import { dm, horaAgora } from "../saldos";
@@ -29,6 +29,8 @@
   let { celular, id }: Props = $props();
 
   const nivel = nivelDaTesouraria();
+  /** quem só vê o Financeiro (#142) acompanha o rateio da Geral: sem ratear nem estornar */
+  const soVe = soVeOFinanceiro();
 
   let carregando = $state(true);
   let falha = $state("");
@@ -280,7 +282,7 @@
       </section>
       <div class="soma-cel"><span>{marcadosCelular(marcadosLista.length)}</span><strong>{emReais(totalMarcado)}</strong></div>
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
-      <button type="button" class="ouro largo" disabled={gravando || !marcadosLista.length} aria-busy={gravando} onclick={() => void ratear()}><Icone nome="balanca" tam={18} traco={2} />{botaoRatear(marcadosLista.length)}</button>
+      {#if !soVe}<button type="button" class="ouro largo" disabled={gravando || !marcadosLista.length} aria-busy={gravando} onclick={() => void ratear()}><Icone nome="balanca" tam={18} traco={2} />{botaoRatear(marcadosLista.length)}</button>{/if}
     {:else}
       <div class="tab t1" role="table" aria-label="Os repasses conferidos e ainda não rateados">
         <div class="fila cab" role="row">
@@ -311,7 +313,7 @@
           <div class="v-cab"><h2>{vaiDividir(totalMarcado)}</h2><span>pelos Parâmetros</span></div>
           <p>{textoDosParametros(um.percentuais)}</p>
           {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
-          <button type="button" class="ouro" disabled={gravando || !marcadosLista.length} aria-busy={gravando} onclick={() => void ratear()}><Icone nome="balanca" tam={18} traco={2} />{botaoRatear(marcadosLista.length)}</button>
+          {#if !soVe}<button type="button" class="ouro" disabled={gravando || !marcadosLista.length} aria-busy={gravando} onclick={() => void ratear()}><Icone nome="balanca" tam={18} traco={2} />{botaoRatear(marcadosLista.length)}</button>{/if}
         </section>
       </div>
     {/if}
@@ -334,7 +336,7 @@
       <header class="cab-pag">
         <div class="textos"><h1>Rateio feito</h1><p>{subDaPaginaDois(dois, false)}</p></div>
         {@render paginas(2)}
-        <button type="button" class="contorno" class:ativo={estornando} aria-pressed={estornando} onclick={abrirEstorno} disabled={!linhasAtivas.length}><Icone nome="voltar" tam={16} traco={2} />Corrigir com estorno</button>
+        {#if !soVe}<button type="button" class="contorno" class:ativo={estornando} aria-pressed={estornando} onclick={abrirEstorno} disabled={!linhasAtivas.length}><Icone nome="voltar" tam={16} traco={2} />Corrigir com estorno</button>{/if}
         <button type="button" class="contorno" onclick={() => irItem("situacao-tesouro")}><Icone nome="banco" tam={17} traco={2} />Ver no tesouro</button>
       </header>
       <DivisaoDos60 titulo={tituloDaDivisao({ nivel: "geral" })} total={dois.total} percentuais={dois.rateio.percentuais} compacto={celular} />

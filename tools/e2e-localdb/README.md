@@ -302,6 +302,13 @@ Cada versão parte da base da anterior (`BASE=...`):
   migração 190, criado pelo roteiro se a base ainda não o tiver); o CPF fora dos retratos da ficha que fica (só o de antes, quando a junção o troca, para
   desfazer); desfazer limpando o que a junção guardou; a limpeza dos 30 dias rodando ao juntar e levando o retrato de depois; a exclusão LGPD alcançando as
   junções em cadeia e não tocando a junção de outra pessoa. Resultado de referência (04/12/2026): **14/14**; no código de antes, 6/14.
+- **Todo perfil da Geral pede a chave** (issue #92, S9, 09/12/2026), na mesma base `cenario-500`: o `e2e-500b-geral-chave.js` passa por **cada papel de
+  nível GLOBAL do catálogo** (o Presidente, o Secretário Geral, o Tesoureiro...) e por 2 papéis novos da Geral, como a tela de Permissões os cria: a senha
+  certa abre só a etapa da chave, sem token, cookie nem sessão. Prova também a chave já cadastrada (o desafio dela; o código por e-mail é 410), o Conselho
+  Fiscal fora da Geral (no cargo da congregação, no da área e por delegação; o dirigente e o Tesoureiro Local, sem ele, entram só com a senha), a
+  provisória que leva à chave, o aparelho lembrado sem a chave, a `LoginSecretaria` aposentada (410) e a confirmação reforçada pela senha recusada.
+  Resultado de referência (09/12/2026): **29/29**. Desligar a regra da Geral (`ehDaGeral` sempre falso) dá 4/17; tirar o Conselho Fiscal da lista
+  (`PERMISSOES_COM_CHAVE` vazia, como antes do dab1e668) dá 24/29; o renovar sem conferir a chave dá 27/29.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

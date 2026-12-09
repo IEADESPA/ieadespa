@@ -13,7 +13,7 @@
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
   import Vazio from "../partes/Vazio.svelte";
-  import { barra, nivelDaTesouraria } from "../estado.svelte";
+  import { barra, nivelDaTesouraria, soVeOFinanceiro } from "../estado.svelte";
   import type { AreaRepasses as TipoArea, DadosDoRecibo, PainelRepasses } from "../tipos";
   import { diaComSemana, lerCongregacoes } from "../lancamentos";
   import { hojeBrasilia } from "../blocos";
@@ -28,6 +28,8 @@
 
   const nivel = nivelDaTesouraria();
   const sessao = ponte().sessao();
+  /** quem só vê o Financeiro (#142) acompanha os repasses, como a área: nem recebe nem manda */
+  const soVe = soVeOFinanceiro();
 
   let congregacoes = $state.raw<readonly CongregacaoDoSeletor[]>([]);
   let atual = $state<number | null>(null);
@@ -56,7 +58,7 @@
 
   // a barra do alto (o celular) e o passo a mais do caminho: quem abriu uma congregação pela tabela volta para ela
   $effect(() => {
-    barra.tituloCelular = vista === "repasses-area" || (nivel === "area" && atual === null) ? "Repasses da área" : nivel === "geral" ? "Receber o repasse" : "Repasses";
+    barra.tituloCelular = vista === "repasses-area" || (nivel === "area" && atual === null) ? "Repasses da área" : nivel === "geral" && !soVe ? "Receber o repasse" : "Repasses";
     const c = painel?.congregacao;
     barra.passo = atual !== null && c && (vista === "repasses-area" || nivel === "area") ? { rotulo: c.nome, voltar: () => escolher(null) } : null;
   });
@@ -84,7 +86,7 @@
     if (n !== pedido) return;
     carregando = false;
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
-    painel = r.dados;
+    painel = soVe ? { ...r.dados, podeReceber: false, podeMandar: false } : r.dados;
   }
   function marcarSeletor(a: TipoArea): void {
     const sit = new Map(a.congregacoes.map((c) => [c.id, c.situacao] as const));
@@ -136,7 +138,7 @@
 </script>
 
 {#snippet seletor()}
-  <SeletorCongregacao {nivel} rotulo={nivel === "area" ? "Vendo" : nivel === "geral" ? "Recebendo de" : "Repasses de"} {congregacoes} {atual} {celular} bind:aberto={seletorAberto}
+  <SeletorCongregacao {nivel} rotulo={nivel === "area" || soVe ? "Vendo" : nivel === "geral" ? "Recebendo de" : "Repasses de"} {congregacoes} {atual} {celular} bind:aberto={seletorAberto}
     semEscolha={nivel === "area" ? `As ${congregacoes.length} da ${areaNome ?? "área"}` : nivel === "geral" ? (mostraArea ? "A Igreja toda" : "Escolha a congregação") : (painel?.congregacao?.nome ?? "A sua congregação")}
     onescolher={escolher} />
 {/snippet}

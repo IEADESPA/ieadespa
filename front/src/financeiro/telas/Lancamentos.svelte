@@ -19,7 +19,7 @@
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
   import Vazio from "../partes/Vazio.svelte";
-  import { barra, nivelDaTesouraria } from "../estado.svelte";
+  import { barra, nivelDaTesouraria, soVeOFinanceiro } from "../estado.svelte";
   import { hojeBrasilia } from "../blocos";
   import type { AreaLancamentos, DestinoFolha, HistoricoFolha, HistoricoLancamento, LinhaPlanilha, PlanilhaMes } from "../tipos";
   import {
@@ -74,7 +74,11 @@
   let pixMudou = false;
   let pedido = 0;
 
-  const lancavel = $derived(planilha?.lancavel === true);
+  /** quem só vê o Financeiro (#142, o Secretário Geral) abre a planilha para consultar, como a área: nada se digita nem se desfaz */
+  const soVe = soVeOFinanceiro();
+  const lancavel = $derived(planilha?.lancavel === true && !soVe);
+  /** a Geral que só vê acompanha, como a área: "Vendo" no seletor e o título de quem consulta */
+  const soAcompanha = nivel === "area" || soVe;
   /** as folhas reservadas para um Pix (vêm preenchidas) e os Pix esperando a tesouraria (a trava do salvar) */
   const ligadas = $derived(new Map((planilha?.ligadas ?? []).map((x) => [x.folha, x] as const)));
   const paraLigar = $derived(planilha?.paraLigar ?? 0);
@@ -114,7 +118,7 @@
   const aGravar = $derived(paraGravar(rascunhos, ordem, ligadas));
   const digitadas = $derived(Object.values(rascunhos).filter((r) => !rascunhoVazio(r)).length);
 
-  const titulo = $derived(nivel === "area" ? (congregacao ? `Lançamentos de ${congregacao.nome}` : "Lançamentos da área") : "Lançar dízimos e ofertas");
+  const titulo = $derived(soAcompanha ? (congregacao ? `Lançamentos de ${congregacao.nome}` : nivel === "area" ? "Lançamentos da área" : "Lançamentos") : "Lançar dízimos e ofertas");
   const subtitulo = $derived.by(() => {
     if (nivel === "area" && !congregacao) {
       const n = congregacoes.length;
@@ -298,7 +302,7 @@
 <svelte:window onkeydown={teclas} />
 
 {#snippet seletor()}
-  <SeletorCongregacao {nivel} rotulo={nivel === "area" ? "Vendo" : "Lançando por"} {congregacoes} {atual} {celular} bind:aberto={seletorAberto}
+  <SeletorCongregacao {nivel} rotulo={soAcompanha ? "Vendo" : "Lançando por"} {congregacoes} {atual} {celular} bind:aberto={seletorAberto}
     semEscolha={nivel === "area" ? `As ${congregacoes.length} da ${celular && congregacoes[0]?.area ? congregacoes[0].area : "área"}` : "Escolha a congregação"} onescolher={escolherCongregacao} />
 {/snippet}
 
@@ -338,8 +342,8 @@
     {/key}
   {:else if clicada && clicada.situacao === "excecao"}
     <FolhaMarcada {celular} blocoNumero={clicada.bloco} folha={clicada.folha} posicao={clicada.folha - clicada.bloco * 50}
-      destino={(clicada.destino ?? "").toLowerCase() as DestinoFolha} historico={historicoFolha} pode={nivel === "geral"}
-      trava="Marcou errado? Só a Tesouraria Geral desfaz, com o motivo. Fale com ela." nota={nivel === "geral" ? "desfazer pede o motivo" : "só a Tesouraria Geral desfaz"}
+      destino={(clicada.destino ?? "").toLowerCase() as DestinoFolha} historico={historicoFolha} pode={nivel === "geral" && !soVe}
+      trava="Marcou errado? Só a Tesouraria Geral desfaz, com o motivo. Fale com ela." nota={nivel === "geral" && !soVe ? "desfazer pede o motivo" : "só a Tesouraria Geral desfaz"}
       gravando={desfazendo} falta={faltaDesfazer} bind:motivo={motivoDesfazer} ondesfazer={() => void desfazer()} oneditar={() => (faltaDesfazer = "")} />
   {/if}
 {/snippet}
@@ -354,7 +358,7 @@
       {#if carregando && !planilha && !area}<Estado tipo="carregando" linhas={4} />
       {:else if falhaCarga}<Estado tipo="erro" texto={falhaCarga} ontentar={() => void carregar()} />
       {:else if nivel === "area" && !congregacao && area}{@render entradaPixArea()}<Area {celular} {area} onver={escolherCongregacao} />
-      {:else if !congregacao}<Vazio titulo="Escolha a congregação" texto="A Tesouraria Geral lança por uma congregação de cada vez. Fica registrado que a Geral lançou." {celular} />
+      {:else if !congregacao}<Vazio titulo="Escolha a congregação" texto={soVe ? "Escolha em “Vendo” a congregação que quer consultar." : "A Tesouraria Geral lança por uma congregação de cada vez. Fica registrado que a Geral lançou."} {celular} />
       {:else if planilha}
         {#if travado}<AvisoDigital n={paraLigar} celular congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />{/if}
         <Avisos tipo="comeco" mes={planilha.mes} {marcadas} celular />
@@ -383,7 +387,7 @@
     {#if carregando && !planilha && !area}<Estado tipo="carregando" linhas={6} />
     {:else if falhaCarga}<Estado tipo="erro" texto={falhaCarga} ontentar={() => void carregar()} />
     {:else if nivel === "area" && !congregacao && area}<Area {celular} {area} onver={escolherCongregacao} />
-    {:else if !congregacao}<Vazio titulo="Escolha a congregação" texto="A Tesouraria Geral lança por uma congregação de cada vez: escolha em “Lançando por”. Fica registrado que a Geral lançou." />
+    {:else if !congregacao}<Vazio titulo="Escolha a congregação" texto={soVe ? "Escolha em “Vendo” a congregação que quer consultar." : "A Tesouraria Geral lança por uma congregação de cada vez: escolha em “Lançando por”. Fica registrado que a Geral lançou."} />
     {:else if planilha}
       {#if modo === "linha" && lancavel}
         {#if travado}<AvisoDigital n={paraLigar} celular={false} congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />{/if}

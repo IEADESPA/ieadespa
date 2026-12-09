@@ -9,7 +9,7 @@
   import { ponte } from "../../comum/ponte";
   import Estado from "../../comum/Estado.svelte";
   import Icone from "../../comum/Icone.svelte";
-  import { barra } from "../estado.svelte";
+  import { barra, soVeOFinanceiro } from "../estado.svelte";
   import type { PainelCaixa } from "../tipos";
   import { diaComSemana, emReais, reais } from "../lancamentos";
   import { quandoFoi } from "../repasses";
@@ -19,6 +19,8 @@
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
+  /** quem só vê o Financeiro (#142) acompanha o dia: no lugar de "A espécie vira Pix", o cartão do fim do dia */
+  const soVe = soVeOFinanceiro();
 
   let painel = $state.raw<PainelCaixa | null>(null);
   let carregando = $state(true);
@@ -182,7 +184,7 @@
       <p class="data">{quando}</p>
       {@render passos(painel)}
       {@render contas(painel)}
-      {#if painel.passo === 3}{@render virar(painel)}{:else}{@render fimDoDia(painel)}{/if}
+      {#if painel.passo === 3 && !soVe}{@render virar(painel)}{:else}{@render fimDoDia(painel)}{/if}
     {:else}
       <header class="cab-pag">
         <div class="textos"><h1>Caixa único</h1><p>{quando} · {subDoTitulo(painel)}</p></div>
@@ -192,7 +194,7 @@
       {@render contas(painel)}
       <div class="dois">
         {@render livro(painel)}
-        {#if painel.passo === 3}{@render virar(painel)}{:else}{@render fimDoDia(painel)}{/if}
+        {#if painel.passo === 3 && !soVe}{@render virar(painel)}{:else}{@render fimDoDia(painel)}{/if}
       </div>
     {/if}
   {/if}

@@ -1404,7 +1404,7 @@ const NOMES_ABAS = ["meupainel", "financeiro", "reunioes", "pessoas", "cartas", 
 const ABA_PERMISSOES_ALT = {
   reunioes: ["reunioes", "assembleia", "cli"],
   membros: ["pessoas"],   // FASE 10 (19/11/2026): as telas novas de Membros (Svelte)
-  financas: ["financeiro", "conselho_fiscal"],   // FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para conferir os saldos de abertura
+  financas: ["financeiro", "conselho_fiscal", "financeiro_ver"],   // FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para conferir os saldos de abertura. #142 (09/12/2026): quem só vê ("financeiro_ver", o Secretário Geral) abre para ver; as telas escondem lançar, fechar e pagar
   congregacoes: ["pessoas"], orgaos: ["pessoas"], estrutura: ["pessoas"], catalogos: ["pessoas"], cartas: ["pessoas"],
   abandono: ["disciplina"],
   consagracoes: ["consagracoes", "cei", "financeiro"],   // v8.3: o CEI chega à aba para dar o parecer (Regimento Art. 74, III); Trava 8-A: a tesouraria, para a taxa
@@ -1512,7 +1512,8 @@ const ABA_PERMISSOES_ALT = {
   // geral de departamento) também acessa Financeiro → Saídas, pra gastar o
   // saldo do próprio departamento (Centro de Custo DEPTO_<SIGLA>) pelo
   // mesmo motor auditado de sempre — o backend restringe à categoria certa.
-  financeiro: ["financeiro", "tesouraria_departamental"]
+  // #142 (09/12/2026) — "financeiro_ver" (o Secretário Geral): a aba abre para VER; o servidor só atende a leitura (GET).
+  financeiro: ["financeiro", "tesouraria_departamental", "financeiro_ver"]
 };
 function permissoesDaAba(nome) {
   return ABA_PERMISSOES_ALT[nome] || [nome];

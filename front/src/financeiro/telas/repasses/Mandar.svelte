@@ -122,7 +122,7 @@
 {:else}
   <div class="pilha">
     <header class="cab-pag">
-      <div class="textos">{#if pelaGeral}<h1>Os repasses de {C}</h1><p>nada esperando a Geral · {quando}</p>{:else if !painel.podeMandar}<h1>Os repasses de {C}</h1><p>{mes} · a área acompanha · {quando}</p>{:else}<h1>Mandar o repasse para a Geral</h1><p>{C} · {quando}</p>{/if}</div>
+      <div class="textos">{#if pelaGeral}<h1>Os repasses de {C}</h1><p>{E ? "esperando a Geral conferir" : "nada esperando a Geral"} · {quando}</p>{:else if !painel.podeMandar}<h1>Os repasses de {C}</h1><p>{mes} · a área acompanha · {quando}</p>{:else}<h1>Mandar o repasse para a Geral</h1><p>{C} · {quando}</p>{/if}</div>
       <div class="acoes">{@render seletor()}</div>
     </header>
     <div class="dois">

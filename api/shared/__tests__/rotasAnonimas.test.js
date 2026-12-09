@@ -64,7 +64,8 @@ function rotas() {
 // no valor passa no teste e dá 500 em produção (aconteceu em GestaoComissoes).
 const VALORES = [undefined, "1", 1, "x", "CCJ", "votar", "responder", "congregacoes"];
 function combinacoes(route) {
-  const nomes = [...route.matchAll(/\{\*?([a-zA-Z]+)\??\}/g)].map(m => m[1]);
+  // #99 (09/12/2026): o parâmetro pode vir com restrição ({membroId:int?}, {acao:regex(...)?}); o nome é o que vem antes do ":"
+  const nomes = [...route.matchAll(/\{\*?([a-zA-Z]+)[^}]*\}/g)].map(m => m[1]);
   let todas = [{}];
   for (const n of nomes) {
     const prox = [];

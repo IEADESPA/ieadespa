@@ -318,6 +318,13 @@ Cada versão parte da base da anterior (`BASE=...`):
   da tela Catálogos › Papéis só com `pessoas` no nível da congregação e dados pela rota da Liderança presos a uma congregação, pelo login de
   verdade: a secretária lista, edita e cadastra só na congregação dela, não mexe na outra (403, nada muda), não abre o Financeiro, e os dois
   papéis dão o mesmo resultado (o nome não decide).
+- **A permissão do banco que o juntar fichas pede** (issue #110, 10/12/2026; sem migração), base `cenario-prod-membros` (ou a `cenario-190`). O
+  `e2e-110-permissao-juntar.js` cria três usuários sem login (sem o ALTER, com o ALTER no esquema e com o ALTER negado numa tabela) e, para cada um:
+  a leitura só de leitura (`api/shared/permissaoJuntar.js`, a mesma da tarefa manual do GitHub) dá o veredito certo, só com números; o par de
+  `tools/ensaio-importacao/par-juntar.js` (um consentimento na ficha que sai e as duas no mesmo ministério) junta e desfaz, mandando o `DISABLE
+  TRIGGER` e o `SET IDENTITY_INSERT`, ou falha com a mensagem clara sem estragar nada. Roda sem o pool de conexões (põe `Pooling=false` na
+  `E2E_CS`): a ponte recicla a conexão depois de um erro, e o pool mataria a sessão ainda personificada (erro 596). Resultado de referência
+  (10/12/2026): **29/29**; com o desfazer de antes (sem traduzir o erro 1088), a parte 5 cai.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

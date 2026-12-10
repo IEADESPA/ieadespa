@@ -815,6 +815,13 @@ describe("GestaoRateioGeral", () => {
     expect(rodou(/<<ROLLBACK>>/)).toHaveLength(1);
     expect(escritas()).toHaveLength(0);
   });
+  test("o pedido da trava cortado pelo driver (ETIMEOUT, #153): o mesmo 409 e ROLLBACK, nada gravado (antes, 500)", async () => {
+    quando(/sp_getapplock/, () => { throw Object.assign(new Error("Timeout: Request failed to complete in 15000ms"), { code: "ETIMEOUT" }); });
+    const r = await chamar(hRateio, { metodo: "POST", token: geral(), corpo: { mesReferencia: "2026-10" } });
+    expect(r.status).toBe(409);
+    expect(rodou(/<<ROLLBACK>>/)).toHaveLength(1);
+    expect(escritas()).toHaveLength(0);
+  });
   test("o geral lê o malote pendente e o detalhe; id malformado = 'não encontrado'", async () => {
     quando(/FROM FechamentosTesouraria f\s+JOIN Congregacoes/, [{ fechamentoId: 1, congregacaoId: 3, congregacaoNome: "Central", mesReferencia: "2026-09", valor: 100, mesesAtraso: 1 }]);
     quando(/FROM RateioGeralDestinos/, [{ Codigo: "CONVENCAO", Nome: "Convenção", Percentual: 10 }]);
@@ -1142,5 +1149,21 @@ describe("financeiroSeguro", () => {
     expect(await seguro.obterTrava(fabrica(-1), "X")).toBe(false);
     expect(await seguro.obterTrava(fabrica(-3), "X")).toBe(false);
     expect(await seguro.obterTrava(fabrica(undefined), "X")).toBe(false);
+  });
+  // #153 (portão de 10/12/2026): o mssql corta em 15 s todo pedido sem limite próprio, e o erro sai com o código ETIMEOUT. A espera da trava fica abaixo
+  // disso, para a recusa vir da própria trava (o 409 "tente de novo"), e o pedido da trava cortado mesmo assim também é "a trava não veio".
+  test("obterTrava (#153): a espera padrão fica abaixo do corte de 15 s do driver (12 s)", async () => {
+    let espera;
+    const fabrica = () => ({ input(nome, _tipo, valor) { if (nome === "espera") espera = valor; return this; }, async query() { return { recordset: [{ resultado: 0 }] }; } });
+    expect(await seguro.obterTrava(fabrica, "X")).toBe(true);
+    expect(espera).toBe(12000);
+    expect(espera).toBeLessThan(15000);
+    expect(seguro.ESPERA_TRAVA_MS).toBe(12000);
+  });
+  test("obterTrava (#153): o pedido cortado pelo driver (ETIMEOUT) é 'a trava não veio'; outro erro continua sendo erro", async () => {
+    const falha = (erro) => () => ({ input() { return this; }, async query() { throw erro; } });
+    const corte = Object.assign(new Error("Timeout: Request failed to complete in 15000ms"), { code: "ETIMEOUT" });
+    expect(await seguro.obterTrava(falha(corte), "X")).toBe(false);
+    await expect(seguro.obterTrava(falha(Object.assign(new Error("a conexão caiu"), { code: "ESOCKET" })), "X")).rejects.toThrow("a conexão caiu");
   });
 });

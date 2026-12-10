@@ -8,9 +8,13 @@ O ramo nasceu da `main` (aeb6b775) e recebeu, com `--no-ff`, **os ramos de cada 
 
 ## A ordem de produção: este PR vai ANTES do PR do Financeiro
 
-Hoje, na produção, a Geral entra **sem fator nenhum** (só a senha velha do cargo). O login novo (#120), que vai neste PR, é o
-que exige a chave do aparelho (a digital ou o rosto) da Geral e do Conselho Fiscal, e a confirmação dos atos de dinheiro grande
-pela chave. O Financeiro (1ª leva) depende disso. Por isso:
+Hoje, na produção, quem tem cargo entra com a senha velha do cargo e, depois dela, com a chave do aparelho (se já tem) ou com um
+código de 6 números no e-mail (se tem e-mail); só quem não tem nem chave nem e-mail entra só com a senha, com um aviso
+(`api/LoginSecretaria` da `main`). O login novo (#120), que vai neste PR, é o que **exige** a chave do aparelho (a digital ou o
+rosto) da Geral e do Conselho Fiscal, sem o código por e-mail, e a confirmação dos atos de dinheiro grande pela chave. O
+Financeiro (1ª leva) depende disso. Com o login novo, quem é da Geral e ainda não tem chave entra com a senha e cadastra a 1ª
+chave ali mesmo (decisão de 03/12): então cada conta da Geral cadastra a chave **no mesmo dia** do deploy (ver "Depois do
+deploy"). A ordem:
 
 1. Mesclar **este PR primeiro** e esperar o "DEPLOY OK" e a conferência "Depois do deploy" (abaixo).
 2. Só então o PR do Financeiro. O ramo de produção do Financeiro recebe a `main` (com este PR) antes de ir; a versão da casca do
@@ -82,11 +86,14 @@ sem erro (`git apply --check -R`): nada deles se perdeu; e o `npm run build` nã
 
 ## Conferências (Regras de Gestão, Seção 3.3, e `CLAUDE.md`, regra 1)
 
-- [ ] O portão aprovou (o `revisor` no ramo, antes da produção)
+- [x] O portão aprovou (o `revisor` no ramo, antes da produção): aprovado em 10/12 na ponta e6dfcfe4, sem achado que bloqueie;
+  os menores P-1, P-2, P-3 e P-5 (do documento) estão acertados aqui; o P-4 (a secretária que liga a própria família) vai numa
+  issue
 - [x] Homologação dispensada por ordem do responsável (09/12); valem os e2e no LocalDB e o portão do revisor
 - [ ] O responsável deu o OK
 - [x] Os testes rodaram de verdade: ver "Os testes"
-- [ ] A cópia do banco antes de mesclar e a consulta da 504 (abaixo), com o nome, a hora e o resultado anotados
+- [ ] A cópia do banco antes de mesclar, a consulta da 504, a chave do site (só o nome) e a contagem da 190 (abaixo), com o
+  nome, a hora e os resultados anotados
 - [ ] As linhas no `CHANGELOG.md` (abaixo) e o tempo real nas issues
 - [x] As mudanças de escopo do login e da #111 já estão no `docs/gestao/MUDANCAS.md`
 
@@ -98,7 +105,24 @@ sem erro (`git apply --check -R`): nada deles se perdeu; e o `npm run build` nã
 - `node --check` nos 18 `.js` que a mescla trouxe: nenhuma falha.
 - `front/`: `npm run check` sem erro nem aviso (152 arquivos); `npm run build` não muda nada no `app/svelte`; `npm run conferir`
   diz que a saída corresponde ao fonte.
-- e2e de 10/12: em andamento (108, 91, 152, 109, 110, 500, 500b, os dois 107 e 93, na base `cenario-prod-membros`).
+- e2e no LocalDB, na ponta ad5c18c1, sobre a mesma base `cenario-prod-membros` (a de 09/12, abaixo), cada roteiro com a base
+  restaurada:
+
+| Roteiro | O que prova | Resultado |
+| --- | --- | --- |
+| `e2e-109-meus-vinculos.js` | Só a secretaria liga os parentes; "Meus vínculos" só lê (M-1 da #90) | **16/16** |
+| `e2e-110-papel-secretaria.js` | A secretária da congregação por um papel criado na tela de Papéis, presa à congregação | **21/21** |
+| `e2e-108-dados-unicos.js` | Os dados que não repetem (#124) | **101/101** |
+| `e2e-91-edicao-campo-a-campo.js` | A edição campo a campo e a caixa de sugestões | **93/93** |
+| `e2e-152-acesso.js` | O e-mail, o celular e a provisória de quem tem cargo; o mesmo celular com o +55 ou o 0 não é troca | **174/174** (os 171 de 09/12 mais 3 do +55) |
+| `e2e-500-login.js` | O login novo inteiro (#120) | **116/116** |
+| `e2e-500b-geral-chave.js` | Todo perfil da Geral e o Conselho Fiscal só com a chave (#92, S9) | **29/29** |
+| `e2e-107-pendencias-membros.js` | As pendências #113, #114 e #118 | **35/35** |
+| `e2e-107-juntar-guarda.js` | O juntar fichas: o contato único e o que a junção guarda | **63/63** |
+| `e2e-93-juntar-fichas.js` | O juntar fichas (#109 e #111) | **117/117** |
+
+Os registros de 10/12 estão na máquina do construtor (`C:/tmp/ieadespa-membros-1012-logs/`). O portão do revisor (10/12, na
+ponta e6dfcfe4) rodou de novo os roteiros e o código da `main` sobre o banco migrado (a janela do deploy e a volta).
 
 ### 09/12/2026
 
@@ -162,6 +186,48 @@ WHERE d.Status = N'ATIVA' AND p.Nivel = N'GLOBAL';
 
 Delegações da Geral canceladas pela 504: `(anotar: nenhuma / os números)`.
 
+Antes de mesclar, também:
+
+- [ ] **A chave do site na produção (M-2), só pelo NOME, nunca o valor.** Com este PR, a pergunta "este e-mail é de membro?"
+  (`VerificarContaMembro`) responde 401 se a `CHAVE_SITE_SISTEMA` faltar no aplicativo do sistema; o site, então, cria a conta
+  de visitante sem conferir, em silêncio (só um aviso no log). Os dois comandos respondem só `true` ou `false`:
+
+  ```powershell
+  az staticwebapp appsettings list --name app-meusite-web --resource-group ieadespa --query "contains(keys(properties), 'CHAVE_SITE_SISTEMA')"
+  az staticwebapp appsettings list --name site-institucional --resource-group ieadespa --query "contains(keys(properties), 'CHAVE_SITE_SISTEMA')"
+  ```
+
+  Resultado: `(anotar: true / false nos dois)`. Com `false`, não mesclar: cadastrar a chave pelo `SECRETS.md` (seção da
+  `CHAVE_SITE_SISTEMA`) antes.
+- [ ] **Os e-mails e os celulares repetidos de hoje (a 190), na cópia do banco.** Se houver repetidos, o índice único deles não
+  nasce no deploy (a regra continua pela API; ver acima). Para saber antes, rodar na cópia (só leitura; devolve só as duas
+  contagens, nunca o dado; usa a mesma conta da 190, porque as colunas dela ainda não existem antes do deploy):
+
+  ```sql
+  SELECT
+    (SELECT COUNT(*) FROM (
+       SELECT e.Chave FROM dbo.MembroReferencia m
+       CROSS APPLY (SELECT LOWER(REPLACE(m.Email, N' ', N'')) AS Chave) e
+       WHERE e.Chave LIKE N'%_@_%'
+       GROUP BY e.Chave HAVING COUNT(*) > 1) x) AS EmailsRepetidos,
+    (SELECT COUNT(*) FROM (
+       SELECT t.Chave FROM dbo.MembroReferencia m
+       CROSS APPLY (SELECT REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(m.Telefone, N' ', N''), N'(', N''), N')', N''),
+                           N'-', N''), N'.', N''), N'+', N''), N'/', N'') AS D) d
+       CROSS APPLY (SELECT SUBSTRING(d.D, 1 + CASE WHEN LEN(d.D) >= 14 AND d.D LIKE N'0055%' THEN 4
+                                                   WHEN LEN(d.D) >= 13 AND d.D LIKE N'550%' THEN 3
+                                                   WHEN LEN(d.D) >= 12 AND d.D LIKE N'55%' THEN 2
+                                                   WHEN LEN(d.D) >= 11 AND d.D LIKE N'0%' THEN 1 ELSE 0 END, 24) AS Chave) t
+       WHERE d.D LIKE N'%[0-9]%' AND d.D NOT LIKE N'%[^0-9]%'
+       GROUP BY t.Chave HAVING COUNT(*) > 1) y) AS CelularesRepetidos;
+  ```
+
+  Conferida no LocalDB em 10/12, numa transação desfeita: nas 66 fichas da base e em 10 casos de borda (o +55, o 0055, o 55 0,
+  o 0 do DDD, o DDD 55, letras, vazio, e-mail sem arroba, com caixa e espaço), a conta dá a mesma chave das colunas da 190; com
+  2 celulares e 1 e-mail repetidos de propósito, ela dá 2 e 1, como as consultas do cabeçalho da 190.
+  Resultado: `(anotar: e-mails N, celulares N)`. Com um número acima de 0, avisar a Secretaria (juntar as fichas ou corrigir o
+  dado); o deploy pode seguir.
+
 A 190 diz sozinha, no registro do deploy, se algum índice único não nasceu (só a contagem). Se nascer com AVISO, a regra continua
 valendo pela API; o índice nasce no próximo deploy depois que a Secretaria resolver os repetidos (juntar as fichas ou corrigir o
 dado).
@@ -179,6 +245,10 @@ dado).
      tirá-la na volta, só com o sim dele:
      `DROP INDEX UX_MembroReferencia_EmailChave ON dbo.MembroReferencia; DROP INDEX UX_MembroReferencia_TelefoneChave ON dbo.MembroReferencia;`
      (depois do revert a 190 sai do repositório e não roda mais, então eles não voltam sozinhos).
+     O **juntar fichas do código antigo** também esbarra neles: a junção que leva o celular ou o e-mail da ficha que sai para a
+     que fica é recusada inteira ("Nada foi alterado"), sem dano, porque a transação volta (o portão de 10/12 viu isso no
+     e2e-93 da `main` sobre o banco migrado). Vale na janela do deploy (minutos) e depois de um revert, enquanto os dois índices
+     existirem; o `DROP INDEX` acima resolve, com o sim dele.
    - **500 a 503:** só acrescentam (uma tabela, colunas nulas, uma regra do sino); o código antigo não lê nenhuma.
    - **504:** a regra do sino fica sem uso. As delegações da Geral anotadas antes ficam `CANCELADA`; o código antigo volta a
      aceitar delegação da Geral. Se o responsável quiser alguma de volta, só com o sim dele:
@@ -202,6 +272,8 @@ dado).
   Se a 190 der AVISO de índice único não criado, anotar a contagem (nunca o dado) e avisar a Secretaria.
 - As duas contas de hoje entram com a matrícula e a senha de hoje: a senha boa do cargo entra direto (vira a senha da pessoa);
   a fraca pede "Crie a sua senha". Na Geral, depois da senha, a digital (ou o cadastro da chave, se ainda não tiver).
+- **Cada conta da Geral entra e cadastra a chave do aparelho logo depois do "DEPLOY OK", no mesmo dia.** Com o login novo, a
+  senha velha sozinha cadastra a 1ª chave de quem ainda não tem (decisão de 03/12); cadastrar logo fecha essa janela.
 - Fechar a aba e abrir de novo: entra sozinho (aparelho lembrado), sem pedir a digital. "Sair" e abrir de novo: pede a senha.
 - Membros → Fichas repetidas abre nas 4 abas; Cadastrar pessoa mostra o aviso das matrículas e todas as congregações do
   alcance.
@@ -247,5 +319,7 @@ Para a seção do dia da produção:
 | #124 | 6 h | ~3,25 h (~1,5 h da construção e 1,75 h das correções) |
 | #92 S9 e S10 | (na issue) | anotado pelos agentes da #92 na issue |
 | Este ramo de produção | — | ~0,5 h (09/12, 16:47 às 17:15: as 7 entradas, a base na ordem do deploy, os testes e este documento) |
+| #90 (M-1 e M-2) | ~1 h (M-1, no `MUDANCAS.md`) | ~0,4 h (09/12, de 16:51 a 17:18, pelos commits: o M-2, o M-1 e o conserto da lista da secretaria) |
+| A mescla de 10/12 (os ajustes) | — | ~0,7 h (10/12: a mescla, o jest, os 10 e2e, a contagem da 190 e os acertos do portão neste documento) |
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

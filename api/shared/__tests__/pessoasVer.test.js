@@ -257,6 +257,14 @@ describe("as telas: quem só vê abre o Membros, sem os botões de mudar (#147)"
     // o "Mostrar" do CPF inteiro: só a Geral que cuida do cadastro
     expect(ler("front", "src", "membros", "telas", "Ficha.svelte")).toMatch(/\{#if sessao\.geral && cuidaDoCadastro\(\) && pessoa\?\.cpfMascarado && !cpfInteiro\}<Botao[^>]*onclick=\{mostrarCpf\}/);
   });
+  // B-1 do portão, na tela antiga: a lista das credenciais (app/modulos/pessoas.js) mostra o PDF de outra pessoa e os atos (impressa, nova via,
+  // cancelar) só a quem cuida do cadastro; quem só vê lê a lista, sem botões (o servidor já recusa com 403)
+  test("a lista das credenciais: o PDF de outra pessoa e os atos só para quem tem \"pessoas\"", () => {
+    const tela = ler("app", "modulos", "pessoas.js");
+    const corpo = tela.slice(tela.indexOf("function credFiltrarAcao()"), tela.indexOf("function credFiltrarAcao()") + 2500);
+    expect(corpo).toMatch(/const cuida = authPermissoes\.includes\("pessoas"\);/);
+    expect(corpo).toMatch(/const acoes = valida && cuida \? \[\s*`<button class="btn-link" data-on-click="credPdfDeAcao"/);
+  });
   test("o menu de quem só vê: o painel, as pessoas e as transferências (a fila, cadastrar, desligar e os cuidados só para quem cuida)", () => {
     const menu = ler("front", "src", "membros", "Menu.svelte");
     expect(menu).toMatch(/\.\.\.\(cadastro \? \[\{ chave: "fila"[^\]]*chave: "cadastrar"/);

@@ -1874,11 +1874,13 @@ function credFiltrarAcao() {
   const itens = credCache;
   if (!itens.length) { caixa.innerHTML = `<p class='subtitle'>${credBuscaAtual ? "Nenhuma credencial encontrada com essa busca." : "Nenhuma credencial emitida ainda."}</p>`; return; }
   const mostrados = itens.slice(0, 300);
+  // o PDF de outra pessoa e os atos (impressa, nova via, cancelar) são de quem cuida do cadastro; quem só vê (pessoas_ver) lê a lista, sem botões (B-1 do portão)
+  const cuida = authPermissoes.includes("pessoas");
   caixa.innerHTML = `<table class="tabela-frequencia"><thead><tr><th>Nome</th><th>Categoria</th><th>Congregação</th><th>Via</th><th>Situação</th><th>Impressão</th><th></th></tr></thead><tbody>`
     + mostrados.map((c) => {
       const valida = c.situacao === "VALIDA";
       const impressao = c.impressaEm ? `impressa em ${escaparHtmlEbd(credDataBr(c.impressaEm))}` : c.impressaoSolicitadaEm ? `<strong>pedida em ${escaparHtmlEbd(credDataBr(c.impressaoSolicitadaEm))}</strong>` : "-";
-      const acoes = valida ? [
+      const acoes = valida && cuida ? [
         `<button class="btn-link" data-on-click="credPdfDeAcao" data-args-click="${argsAttr(Number(c.membroId))}">📄 PDF</button>`,
         c.impressaEm ? "" : `<button class="btn-link" data-on-click="credMarcarImpressaAcao" data-args-click="${argsAttr(Number(c.credencialId), String(c.nome ?? ""))}">Marcar impressa</button>`,
         `<button class="btn-link" data-on-click="credNovaViaAcao" data-args-click="${argsAttr(Number(c.membroId), String(c.nome ?? ""))}">Nova via</button>`,

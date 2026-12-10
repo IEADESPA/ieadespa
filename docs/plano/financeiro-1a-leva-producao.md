@@ -139,8 +139,12 @@ resolver estes arquivos (conferido com `git merge-tree` contra `v10-membros-unic
   - `tools/e2e-localdb/README.md` e `tools/e2e-localdb/rodar.sh`: ficam os dois textos e os dois preparos.
 - **Mudam nos dois e mesclam sozinhos:** `api/shared/auth.js`, `api/scripts/semear-homologacao.js`,
   `api/shared/__tests__/escopoCatalogos.test.js`, `app/index.html`, `app/modulos/casca.js`, `app/script.js`, `app/style.css`,
-  `front/src/comum/tipos.ts`, `tools/e2e-localdb/shim-mssql.js` e `tools/e2e-localdb/worker.js`. Depois da mescla, rodar de novo o
-  jest inteiro, os e2e do login e os do Financeiro.
+  `front/src/comum/tipos.ts`, `app/modulos/meus-dados.js`, `tools/e2e-localdb/shim-mssql.js` e `tools/e2e-localdb/worker.js` (o
+  `meus-dados.js` faltava nesta lista: o portão de 10/12, G2).
+- **Depois da mescla:** rodar de novo o jest inteiro, o `check` e o `conferir` do `front`, os e2e do login e os do Financeiro; o
+  **executor das migrações duas vezes** sobre a base com as migrações do Membros (a 190 e a 500 a 504, que já estarão na produção
+  quando o Financeiro for); e o **e2e do juntar fichas com linhas `Fin*`** (o juntar acha as chaves por `sys.foreign_keys`, e as 15
+  tabelas novas têm 20 chaves para `MembroReferencia`).
 
 ## O plano de volta
 

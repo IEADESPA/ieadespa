@@ -1,15 +1,15 @@
 // e2e-214-financeiro-mural.js — FASE 10, Financeiro (módulo 2), parte 10 (issue #127): A FOLHA DO MURAL e a CONFERÊNCIA PÚBLICA do recibo e da
 // folha, contra o SQL Server de verdade. Tela aprovada: rodada 26, "r26-folha-mural", opção 1. Base: cenario-200, com a 207 a 213 aplicadas aqui de
-// novo (idempotentes; a parte 10 não tem migração), no LocalDB próprio do Financeiro:
+// novo (idempotentes) e a 217 (o código próprio da folha) duas vezes, no LocalDB próprio do Financeiro:
 //   E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS='Server=(localdb)\fin;Database=ieadespa_fin;Integrated Security=true' BASE=cenario-200 bash rodar.sh roteiro e2e-214-financeiro-mural.js
 // Cobre:
 // - o caminho de verdade: os blocos entregues, as folhas do mês anterior lançadas (com o nome do cadastro, o digitado, a oferta sem nome, a arrancada,
 //   a cancelada e as 2 marcadas "mês posterior"), o 1º repasse e o último aceitos pela Geral (o fechamento);
-// - antes do fechamento, a folha não existe ({ vazio: true }); depois, as 2 folhas (50 + 5), sem valor, com o código do recibo que fechou o mês e o
-//   número da folha, o QR, as contas do fechamento (provisório) e as 3 assinaturas;
+// - antes do fechamento, a folha não existe ({ vazio: true }); depois, as 2 folhas (50 + 5), sem valor, com o código próprio do mural (a 217, A8 do
+//   portão de 09/12) e o número da folha, o QR, as contas do fechamento (provisório) e as 3 assinaturas;
 // - a congregação, a área (que escolhe; sem escolher, a 1ª), a Geral e o Conselho Fiscal; o mês pedido;
 // - a conferência pública: o recibo (o último e o do meio), cada folha do mural (as contas só na última), nunca os nomes; o mesmo 404 para o que não
-//   existe e para o lixo; o limitador (429);
+//   existe e para o lixo; o código da folha sem o número não abre recibo nenhum, e o do recibo com um número não abre folha (A8); o limitador (429);
 // - a bateria de segurança: sem sessão 401, sem a permissão 403, outra congregação e a que não existe com o mesmo 404, lixo em cada campo, só GET.
 // Dados de mentira.
 // O relógio é fixo (relogio.js, a issue #152): o roteiro anda em 15/03/2027, na produção (o mês de agora é março; o anterior, fevereiro). Com o
@@ -63,7 +63,7 @@ async function retrato() {
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje}; o mês do mural: ${R.nomeDoMes(anterior)} de ${ano} ==`);
-  for (const n of [207, 208, 209, 210, 211, 212, 213]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 217, 217]) await aplicarMigracao(n);
   const CENTRAL = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Central E2E'`));
   const VILA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`));
   ok(CENTRAL > 0 && VILA > 0, "as congregações do cenário");
@@ -132,8 +132,10 @@ async function retrato() {
   ok(r.status === 200 && r.body.vazio === false && r.body.mes === anterior && m && m.total === 2, "2 folhas: 55 linhas, 50 + 5 (a última com as contas)", r.body);
   ok(m.cabecalho.titulo === `Congregação Vila Nova E2E · relatório de ${R.nomeDoMes(anterior)} de ${ano}` && m.cabecalho.sub === "blocos 1.401 e 1.402 · folhas 70.051 a 70.105",
     "o cabeçalho do r26: a congregação, o mês, os blocos e as folhas", m.cabecalho);
-  ok(m.folhas.map((f) => [f.n, f.codigo, f.quantas, f.primeira, f.ultima].join()).join("|") === `1,${COD}-1,50,70.051,70.100|2,${COD}-2,5,70.101,70.105`,
-    "cada folha: o código do recibo que fechou o mês com o número, quantas linhas e de qual a qual", m.folhas.map((f) => [f.n, f.codigo, f.quantas, f.primeira, f.ultima]));
+  const MURAL = String(m.folhas[0].codigo).replace(/-1$/, "");
+  ok(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(MURAL) && MURAL !== COD, "A8: a folha do mural tem o código próprio, não o do recibo que fechou o mês", { MURAL, COD });
+  ok(m.folhas.map((f) => [f.n, f.codigo, f.quantas, f.primeira, f.ultima].join()).join("|") === `1,${MURAL}-1,50,70.051,70.100|2,${MURAL}-2,5,70.101,70.105`,
+    "cada folha: o código do mural com o número, quantas linhas e de qual a qual", m.folhas.map((f) => [f.n, f.codigo, f.quantas, f.primeira, f.ultima]));
   const linhas = m.folhas.flatMap((f) => f.linhas), porFolha = new Map(linhas.map((l) => [l.folha, l]));
   ok(porFolha.get("70.051").texto === MEMBROS[70051 % 5][1] && porFolha.get("70.051").marca === "nome" && porFolha.get("70.051").bloco === "1.401",
     "a 70.051: o nome do cadastro, o bloco 1.401", porFolha.get("70.051"));
@@ -142,7 +144,7 @@ async function retrato() {
   ok(porFolha.get("70.104").texto === "referente ao mês posterior" && porFolha.get("70.105").marca === "posterior", "as 2 marcadas \"mês posterior\": só a linha, sem nome");
   ok(linhas.every((l) => Object.keys(l).join() === "bloco,folha,texto,marca"), "nenhuma linha leva valor (só o bloco, a folha, o texto e a marca)");
   const f1 = m.folhas[0];
-  ok(f1.url.endsWith(`/conferir-financeiro.html?c=${encodeURIComponent(`${COD}-1`)}`) && f1.qr && f1.qr.lado > 20 && /^M/.test(f1.qr.caminho) && r.body.endereco.endsWith("/conferir-financeiro.html"),
+  ok(f1.url.endsWith(`/conferir-financeiro.html?c=${encodeURIComponent(`${MURAL}-1`)}`) && f1.qr && f1.qr.lado > 20 && /^M/.test(f1.qr.caminho) && r.body.endereco.endsWith("/conferir-financeiro.html"),
     "o QR de cada folha abre a página pública com o código; o endereço que o papel mostra", { url: f1.url, endereco: r.body.endereco });
   ok(JSON.stringify(m.contas) === JSON.stringify({ titulo: `As contas de ${R.nomeDoMes(anterior)}`, linhas: [
     { rotulo: "Total arrecadado (dízimos e ofertas)", valor: arrecadado, forte: true },
@@ -167,7 +169,7 @@ async function retrato() {
   ok(r.status === 200 && r.body.congregacoes.map((x) => x.nome).sort().join() === "Central E2E,Vila Nova E2E" && r.body.congregacao.id === r.body.congregacoes[0].id,
     "a área: o seletor com as 2 e, sem escolher, a 1ª da lista", r.body);
   r = await mural(area, { congregacaoId: VILA });
-  ok(r.status === 200 && r.body.mural && r.body.mural.folhas[1].codigo === `${COD}-2`, "a área escolhe Vila Nova: o mesmo mural");
+  ok(r.status === 200 && r.body.mural && r.body.mural.folhas[1].codigo === `${MURAL}-2`, "a área escolhe Vila Nova: o mesmo mural");
   r = await mural(geral, { congregacaoId: VILA });
   ok(r.status === 200 && r.body.mural && r.body.mural.total === 2 && r.body.congregacoes.length > 1, "a Geral escolhe Vila Nova (e tem o seletor)");
   r = await mural(conselho, { congregacaoId: VILA });
@@ -205,27 +207,40 @@ async function retrato() {
     && /^\d{4}-\d{4}$/.test(r.body.numero), "o recibo do último: o número, a congregação, o mês, o dia do aceite, a espécie e que fechou o mês", r.body);
   r = await conferir(codigoDoMeio.toLowerCase());
   ok(r.status === 200 && r.body.tipo === "recibo" && r.body.entregue === 50000 && r.body.fechouOMes === false, "o recibo do meio (em minúsculas): não fechou o mês", r.body);
-  r = await conferir(`${COD}-1`);
+  r = await conferir(`${MURAL}-1`);
   ok(r.status === 200 && r.body.tipo === "mural" && r.body.folha === 1 && r.body.de === 2 && r.body.quantas === 50 && r.body.primeira === "70.051" && r.body.ultima === "70.100"
     && r.body.contas === null && r.body.congregacao === "Vila Nova E2E", "a folha 1 de 2: quantas linhas e de qual a qual, sem as contas", r.body);
-  r = await conferir(`${COD.replace("-", "")}-2`);
+  r = await conferir(`${MURAL.replace("-", "")}-2`);
   ok(r.status === 200 && r.body.folha === 2 && r.body.quantas === 5 && JSON.stringify(r.body.contas) === JSON.stringify(m.contas), "a folha 2 de 2 (sem o traço do meio): com as contas", r.body);
-  const todos = JSON.stringify([await conferir(`${COD}-1`), await conferir(`${COD}-2`), await conferir(COD)]);
+  const todos = JSON.stringify([await conferir(`${MURAL}-1`), await conferir(`${MURAL}-2`), await conferir(COD)]);
   ok(!MEMBROS.some(([, nome]) => todos.includes(nome)) && !todos.includes("Visitante") && !todos.includes(nomeGeral) && !todos.includes(nomeLocal) && !todos.includes("Daniel"),
     "a conferência nunca mostra os nomes (os dizimistas nem quem assina)");
   origem = 11;
   const n404 = await conferir("ZZZZ-ZZZZ");
   ok(n404.status === 404 && n404.body.situacao === "NAO_ENCONTRADO", "o código que não existe: 404", n404.body);
   let iguais = true;
-  for (const x of [`${COD}-3`, `${codigoDoMeio}-1`, `${COD}-0`, "abc", "'; DROP TABLE FinRepasses; --", "x".repeat(5000), "<script>", `${COD}-1-1`, "ZZZZ-ZZZ1"]) {
+  for (const x of [MURAL, MURAL.replace("-", "").toLowerCase(), `${COD}-1`, `${COD}-2`, `${MURAL}-3`, `${codigoDoMeio}-1`, `${COD}-0`, "abc", "'; DROP TABLE FinRepasses; --", "x".repeat(5000), "<script>", `${COD}-1-1`, "ZZZZ-ZZZ1"]) {
     const rr = await conferir(x);
     if (!igual(rr, n404)) { iguais = false; console.log("  diferente:", x.slice(0, 40), rr.status); }
   }
-  ok(iguais, "a folha que não existe, o recibo do meio com folha, o lixo e o formato errado: o mesmo 404 do que não existe");
+  ok(iguais, "A8: o código da folha sem o número e o do recibo com um número, a folha que não existe, o lixo e o formato errado: o mesmo 404 do que não existe");
   let limitado = false;
   for (let i = 0; i < 40 && !limitado; i++) limitado = (await conferir(COD, "198.51.100.77, 10.0.0.1")).status === 429;
   ok(limitado, "muitas leituras seguidas da mesma origem: 429");
   ok((await retrato()) === antes, "a conferência não grava nada");
+
+  console.log("== a 217: o fechamento de antes dela ganha o código do mural, uma vez ==");
+  ok((await escalar(`SELECT CodigoMural FROM FinRepasses WHERE RepasseId = ${idUltimo}`)) === MURAL, "o aceite do último gravou o código do mural");
+  await q(`UPDATE FinRepasses SET CodigoMural = NULL WHERE RepasseId = ${idUltimo}`);
+  await aplicarMigracao(217);
+  const novo = await escalar(`SELECT CodigoMural FROM FinRepasses WHERE RepasseId = ${idUltimo}`);
+  ok(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(novo) && novo !== COD && novo !== MURAL, "a 217 sorteia o código do fechamento que não tinha", { novo, COD });
+  await aplicarMigracao(217);
+  ok((await escalar(`SELECT CodigoMural FROM FinRepasses WHERE RepasseId = ${idUltimo}`)) === novo, "de novo, não muda o que já tem");
+  ok(Number(await escalar(`SELECT COUNT(*) FROM FinRepasses WHERE CodigoMural IS NOT NULL AND (Ultimo = 0 OR Situacao <> N'ACEITO')`)) === 0, "só o último aceito tem o código do mural");
+  origem = 12;
+  r = await conferir(`${novo}-1`);
+  ok(r.status === 200 && r.body.tipo === "mural" && r.body.folha === 1, "a folha confere pelo código sorteado", r.body);
 
   fim("e2e-214 financeiro: a folha do mural e a conferência pelo QR");
 })().catch((e) => { console.error(e); process.exit(1); });

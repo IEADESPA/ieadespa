@@ -72,10 +72,11 @@ motivo), e toda ação grava na trilha. Toda migração é idempotente (`IF NOT 
 | 214 | `FinGraficosGuardados` | a parte 12 (issue #128, construída): os gráficos que cada pessoa guarda em "Monte o seu gráfico" (até 8; só a própria pessoa vê e apaga; os valores não se guardam) |
 | 215 | `FinNotas`, `FinNotasVotos`, `FinNotasRespostas`, `FinNotasCorrecoes`, `FinNotasCorrecoesVotos`, `FinMesesFechamento`, `FinMesesFechamentoVotos`, `FinMesesRelatorios`, `FinMesesReaberturas`, `FinMesesReaberturaVotos` | a parte 11b (issue #135, 08/12/2026, construída): a auditoria ao vivo pelo Conselho Fiscal (cada nota trava com 2 dos 3 conselheiros), o pedido de correção, o fechamento do mês pela maioria, o retrato dos relatórios fechados e a reabertura com a maioria e o Ministério |
 | 216 | `FinContadorEscritorio`, `FinContadorEntregas` | a parte 13 (issue #129, 08/12/2026, construída): o escritório de contabilidade e o que foi entregue de cada ano (o pacote, a ECD, a ECF e as demonstrações, anotados pela Geral) |
+| 217 | `FinRepasses.CodigoMural` | a parte 10 (issue #127, 10/12/2026, A8 do portão de 09/12): a folha do mural com código próprio, sorteado no aceite do último repasse do mês (o que já fechou ganha o dele, uma vez) |
 
-As 213 a 216 vão à produção com a 2ª leva; o plano de volta de cada uma está no cabeçalho dela e o da leva inteira em
+As 213 a 217 vão à produção com a 2ª leva; o plano de volta de cada uma está no cabeçalho dela e o da leva inteira em
 [`financeiro-2a-leva-producao.md`](financeiro-2a-leva-producao.md). O que o plano ainda tem a construir (o extrato da Cora e as
-despesas, a conta e os bens da congregação, a #137) toma os números livres a partir da **217**.
+despesas, a conta e os bens da congregação, a #137) toma os números livres a partir da **218**.
 
 ### O plano de volta da 212 (vai no pull request da produção, com a cópia do banco tirada antes do deploy)
 

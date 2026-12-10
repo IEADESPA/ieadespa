@@ -253,6 +253,8 @@ async function aceitar(pool, { dados, por }) {
     const ano = Number(hoje.slice(0, 4));
     const numero = await proximoRecibo(pedir, ano);
     const codigo = regra.codigoDoRecibo();
+    // a folha do mural do mês tem o código dela, sorteado no aceite do último repasse (a 217; A8 do portão de 09/12)
+    const codigoMural = ehVerdade(r.Ultimo) ? regra.codigoDoRecibo() : null;
     let f = null;
     if (ehVerdade(r.Ultimo)) {
       const x = (await pedir().input("c", sql.Int, congregacaoId).input("m", sql.Date, iso(r.Mes)).query(`
@@ -261,12 +263,12 @@ async function aceitar(pool, { dados, por }) {
       f = regra.fechamentoDoMes(c(x.Arrecadado));
     }
     const u = await pedir().input("id", sql.Int, id).input("ent", sql.Decimal(14, 2), dec(v.entregue)).input("por", sql.Int, por)
-      .input("ano", sql.Int, ano).input("num", sql.Int, numero).input("cod", sql.NVarChar(9), codigo)
+      .input("ano", sql.Int, ano).input("num", sql.Int, numero).input("cod", sql.NVarChar(9), codigo).input("codm", sql.NVarChar(9), codigoMural)
       .input("arr", sql.Decimal(14, 2), f ? dec(f.arrecadado) : null).input("desp", sql.Decimal(14, 2), f ? dec(f.despesas) : null)
       .input("liq", sql.Decimal(14, 2), f ? dec(f.liquido) : null).input("pg", sql.Decimal(14, 2), f ? dec(f.parteGeral) : null)
       .input("prov", sql.Bit, f ? f.provisorio : false).query(`
         UPDATE FinRepasses SET Situacao = 'ACEITO', Entregue = @ent, AceitoPor = @por, AceitoEm = SYSUTCDATETIME(), ReciboAno = @ano, ReciboNumero = @num,
-               Codigo = @cod, Arrecadado = @arr, Despesas = @desp, Liquido = @liq, ParteGeral = @pg, FechamentoProvisorio = @prov
+               Codigo = @cod, CodigoMural = @codm, Arrecadado = @arr, Despesas = @desp, Liquido = @liq, ParteGeral = @pg, FechamentoProvisorio = @prov
         WHERE RepasseId = @id AND Situacao = 'MANDADO'`);
     if (u.rowsAffected[0] !== 1) return MUDOU("Este repasse acabou de mudar. Confira a lista.");
     const recibo = regra.numeroDoRecibo(ano, numero);

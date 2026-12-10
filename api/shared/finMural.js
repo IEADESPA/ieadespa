@@ -95,7 +95,7 @@ function contasDoMural({ fechamento: f, congregacao, mes }) {
   };
 }
 
-/** o código de cada folha: o do recibo que fechou o mês, com o número da folha */
+/** o código de cada folha: o do mural do mês (FinRepasses.CodigoMural, a 217), com o número da folha */
 const codigoDaFolha = (codigo, n) => `${codigo}-${n}`;
 
 const LETRA = `[${ALFABETO}]`;
@@ -136,7 +136,7 @@ function marcasDoMural(linhas) {
 }
 
 /** o mural inteiro de um mês fechado: o cabeçalho, as folhas (cada uma com o código, quantas linhas e a primeira e a última folha), as contas e as
- *  assinaturas. `linhas`: as da planilha do mês, na ordem; `codigo`: o do recibo do último repasse */
+ *  assinaturas. `linhas`: as da planilha do mês, na ordem; `codigo`: o do mural do mês (FinRepasses.CodigoMural) */
 function montarMural({ congregacao, mes, linhas, fechamento, codigo, assinaturas }) {
   const doMural = linhas.map(linhaDoMural);
   const folhas = folhasDoMural(doMural).slice(0, MAX_FOLHAS).map((ls, i) => ({

@@ -349,6 +349,7 @@ case "$1" in
     migrar 210 2   # o portão das partes 3 a 7 (03/12/2026, I5): o fechamento do mês provisório até a parte 8 (e2e-207)
     migrar 211 2   # a decisão dele de 03/12/2026 (I7): desligar o Pix da folha, com o aviso ao membro (e2e-206)
     migrar 212 2   # a issue #86 (03/12/2026): os centros de custo dos departamentos e das secretarias; o saldo de abertura em grupo (e2e-212)
+    migrar 217 2   # a folha do mural com código próprio (10/12/2026, A8): o aceite do último repasse já grava o CodigoMural (e2e-207 em diante)
     base salvar cenario-200
     ;;
   preparar-190)

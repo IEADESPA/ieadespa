@@ -20,13 +20,13 @@ const c = (v) => L.centavosDoBanco(v);
 // o fechamento: o último repasse aceito do mês pedido (sem mês: o do último mês fechado da congregação)
 async function fechamentoDoMes(pool, congregacaoId, mes) {
   const r = (await pool.request().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes || null).query(`
-    SELECT TOP 1 r.Mes, r.Codigo, r.Arrecadado, r.Despesas, r.Liquido, r.ParteGeral, r.FechamentoProvisorio, mp.Nome AS MandadoPorNome, mp.Sexo AS MandadoPorSexo, ap.Nome AS AceitoPorNome
+    SELECT TOP 1 r.Mes, r.Codigo, r.CodigoMural, r.Arrecadado, r.Despesas, r.Liquido, r.ParteGeral, r.FechamentoProvisorio, mp.Nome AS MandadoPorNome, mp.Sexo AS MandadoPorSexo, ap.Nome AS AceitoPorNome
     FROM FinRepasses r LEFT JOIN MembroReferencia mp ON mp.MembroId = r.MandadoPor LEFT JOIN MembroReferencia ap ON ap.MembroId = r.AceitoPor
     WHERE r.CongregacaoId = @c AND r.Ultimo = 1 AND r.Situacao = 'ACEITO' AND (@m IS NULL OR r.Mes = @m)
     ORDER BY r.Mes DESC`)).recordset[0];
   if (!r) return null;
   return {
-    mes: iso(r.Mes), codigo: r.Codigo, mandadoPor: r.MandadoPorNome ? { nome: r.MandadoPorNome, sexo: r.MandadoPorSexo || null } : null,
+    mes: iso(r.Mes), codigo: r.Codigo, codigoMural: r.CodigoMural, mandadoPor: r.MandadoPorNome ? { nome: r.MandadoPorNome, sexo: r.MandadoPorSexo || null } : null,
     aceitoPor: r.AceitoPorNome ? { nome: r.AceitoPorNome } : null,
     fechamento: { arrecadado: c(r.Arrecadado), despesas: c(r.Despesas), liquido: c(r.Liquido), parteGeral: c(r.ParteGeral), provisorio: Number(r.FechamentoProvisorio) === 1 || r.FechamentoProvisorio === true }
   };
@@ -60,7 +60,7 @@ async function montar(pool, congregacaoId, f, { comAssinaturas = true } = {}) {
     const cargo = dirigente ? await cargoMinisterialDe(pool, dirigente.membroId) : null;
     assinaturas = { tesoureiroGeral: f.aceitoPor, tesourariaLocal: local || f.mandadoPor, dirigente: dirigente ? { nome: dirigente.nome, cargoMinisterial: cargo } : null };
   }
-  return regra.montarMural({ congregacao: p.congregacao.nome, mes: f.mes, linhas: p.linhas, fechamento: f.fechamento, codigo: f.codigo, assinaturas });
+  return regra.montarMural({ congregacao: p.congregacao.nome, mes: f.mes, linhas: p.linhas, fechamento: f.fechamento, codigo: f.codigoMural, assinaturas });
 }
 
 /** o mural do mês pedido (ou do último fechado) de uma congregação já conferida no escopo pela rota */
@@ -72,13 +72,15 @@ async function mural(pool, { congregacaoId, mes }) {
   return { sucesso: true, vazio: false, mes: f.mes, mural: m };
 }
 
-/** a conferência pública de um código já lido (finMural.lerCodigo): o recibo de um repasse aceito, ou uma folha do mural do mês que ele fechou */
+/** a conferência pública de um código já lido (finMural.lerCodigo): o recibo de um repasse aceito (o Codigo dele), ou uma folha do mural do mês
+ *  (o CodigoMural do último repasse, com o número da folha; a 217) */
 async function conferir(pool, { codigo, folha }) {
+  const coluna = folha === null ? "Codigo" : "CodigoMural";   // um dos dois nomes fixos, nunca o que veio de fora
   const r = (await pool.request().input("cod", sql.NVarChar(9), codigo).query(`
     SELECT r.CongregacaoId, r.Mes, r.Ultimo, r.ReciboAno, r.ReciboNumero, r.Entregue, CONVERT(char(10), DATEADD(HOUR, -3, r.AceitoEm), 23) AS AceitoDia,
            cg.Nome AS Congregacao
     FROM FinRepasses r JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId
-    WHERE r.Codigo = @cod AND r.Situacao = 'ACEITO'`)).recordset[0];
+    WHERE r.${coluna} = @cod AND r.Situacao = 'ACEITO'`)).recordset[0];
   if (!r) return null;
   const ultimo = Number(r.Ultimo) === 1 || r.Ultimo === true;
   if (folha === null) {
@@ -87,7 +89,7 @@ async function conferir(pool, { codigo, folha }) {
   }
   if (!ultimo) return null;
   const f = await fechamentoDoMes(pool, Number(r.CongregacaoId), iso(r.Mes));
-  if (!f || f.codigo !== codigo) return null;
+  if (!f || f.codigoMural !== codigo) return null;
   const m = await montar(pool, Number(r.CongregacaoId), f, { comAssinaturas: false });
   return m ? regra.conferenciaDaFolha(m, folha) : null;
 }

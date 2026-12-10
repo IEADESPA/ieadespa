@@ -99,7 +99,7 @@
 {/snippet}
 
 {#snippet botao()}
-  <button type="button" class="ouro" disabled={!conf.lote || gravando || soVer} aria-busy={gravando} onclick={() => void cadastrar()}><Icone nome="check" tam={18} traco={2.2} />Cadastrar o lote</button>
+  <button type="button" class="dourado" disabled={!conf.lote || gravando || soVer} aria-busy={gravando} onclick={() => void cadastrar()}><Icone nome="check" tam={18} traco={2.2} />Cadastrar o lote</button>
 {/snippet}
 
 {#snippet confere()}{#if conf.lote}<span class="etiqueta verde">confere</span>{/if}{/snippet}
@@ -133,7 +133,7 @@
   {#if feito}<Aviso tom="ok"><strong>{feito}</strong> Os blocos entram “esperando a gráfica”: quando chegarem, marque a chegada.</Aviso>{/if}
   {#if celular}
     <Quadro titulo="Cadastrar lote da gráfica" celular>{@render campos()}</Quadro>
-    <Quadro titulo="O sistema calcula" celular extra={confere}>{@render calcula()}</Quadro>
+    <Quadro titulo="O sistema calcula" celular>{@render calcula()}</Quadro>
     {@render botao()}
     <Quadro titulo="Os lotes" celular>{@render lotes()}</Quadro>
   {:else}
@@ -197,15 +197,15 @@
   .bl.mais { display: flex; min-height: 22px; font-size: 12px; color: var(--sv-suave); }
 
   /* o botão dourado (o r21Ouro: 42 px, o texto no meio) */
-  .ouro {
+  .dourado {
     height: 42px; padding: 0 16px; border-radius: 10px; border: 0; background: #FFB800; color: #0A2342; display: flex; align-items: center; justify-content: center; gap: 8px;
     font-size: 14px; font-weight: 700; white-space: nowrap; transition: transform .12s ease, box-shadow .15s ease;
   }
-  .cel .ouro { height: 44px; }
-  .ouro:active:not(:disabled) { transform: scale(.97); }
-  .ouro:disabled { opacity: .6; cursor: default; }
-  @media (hover: hover) { .ouro:hover:not(:disabled) { box-shadow: 0 2px 6px rgba(10, 35, 66, .18); } }
-  .ouro:focus-visible, .link:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
+  .cel .dourado { height: 44px; }
+  .dourado:active:not(:disabled) { transform: scale(.97); }
+  .dourado:disabled { opacity: .6; cursor: default; }
+  @media (hover: hover) { .dourado:hover:not(:disabled) { box-shadow: 0 2px 6px rgba(10, 35, 66, .18); } }
+  .dourado:focus-visible, .link:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
 
   /* a etiqueta (o r18Etiq) */
   .etiqueta { height: 24px; padding: 0 9px; border-radius: 12px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; white-space: nowrap; flex: none; }

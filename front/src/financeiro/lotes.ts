@@ -82,7 +82,7 @@ export function situacaoDoLote(l: LoteDaGrafica): {
   const base = {
     titulo: `Lote ${l.serie} · ${numero(l.pedidos)} blocos`,
     folhas: `folhas ${faixaTxt(l.primeiraFolha, l.ultimaFolha)} · blocos ${blocosTxt(l)}`,
-    linha: `${numero(l.criados)} chegaram · ${numero(l.entregues)} entregues`,
+    linha: `${numero(l.criados - l.esperando)} chegaram · ${numero(l.entregues)} entregues`,
     chegada: l.pulados > 0 || l.esperando > 0, blocos: l.chegadas > 0
   };
   if (l.pulados > 0) return { ...base, etiqueta: l.pulados === 1 ? "1 pulado" : `${numero(l.pulados)} pulados`, tom: "verm" };

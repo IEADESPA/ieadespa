@@ -320,7 +320,7 @@ async function chegadaPorFaixas(pool, { loteId, faixas, data, por }) {
     await registrarAuditoriaNaTransacao(t, { tabela: "FinLotesGrafica", registroId: id, acao: "FIN_LOTE_CHEGADA", usuarioId: por, dadosDepois: { faixas: v.faixas, blocos: n, pulados } });
     ok = true;
     const veio = n === 1 ? "Chegou 1 bloco da gráfica." : `Chegaram ${milhar(n)} blocos da gráfica.`;
-    return { sucesso: true, blocos: n, pulados, mensagem: pulados ? `${veio} ${pulados === 1 ? "1 bloco do pedido foi pulado" : `${milhar(pulados)} blocos do pedido foram pulados`}: não foram criados.` : veio };
+    return { sucesso: true, blocos: n, pulados, mensagem: pulados ? `${veio} ${pulados === 1 ? "1 bloco do pedido foi pulado: não foi criado." : `${milhar(pulados)} blocos do pedido foram pulados: não foram criados.`}` : veio };
   } finally {
     await fecharTransacao(t, ok);
   }

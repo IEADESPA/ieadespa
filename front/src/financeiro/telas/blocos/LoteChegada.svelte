@@ -137,7 +137,7 @@
       <p class="nota">{FAIXA_VAZIA}</p>
     {/if}
     {#if erroServidor}<p class="erro" role="alert">{erroServidor}</p>{/if}
-    <button type="button" class="ouro" disabled={!pronto || gravando || soVer} aria-busy={gravando} onclick={() => void confirmar()}><Icone nome="check" tam={18} traco={2.2} />{pronto ? rotuloBotao : "Confirmar a chegada"}</button>
+    <button type="button" class="dourado" disabled={!pronto || gravando || soVer} aria-busy={gravando} onclick={() => void confirmar()}><Icone nome="check" tam={18} traco={2.2} />{pronto ? rotuloBotao : "Confirmar a chegada"}</button>
   </Quadro>
 {/snippet}
 
@@ -182,6 +182,7 @@
   .res { min-height: 38px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--sv-texto); line-height: 1.3; min-width: 0; }
   .cel .res:empty { display: none; }
   .res .txt { min-width: 0; }
+  .res .etiqueta { margin-left: 4px; }
   .res strong { color: var(--sv-titulo); }
   .bola { width: 18px; height: 18px; border-radius: 9px; flex: none; background: var(--verde); color: #FFFFFF; display: flex; align-items: center; justify-content: center; }
   :global(html[data-tema="escuro"]) .bola { color: #0B1F3A; }
@@ -210,16 +211,16 @@
   .pulo strong { color: var(--verm); }
 
   /* o botão dourado (o r21Ouro) e o link */
-  .ouro {
+  .dourado {
     height: 42px; padding: 0 16px; border-radius: 10px; border: 0; background: #FFB800; color: #0A2342; display: flex; align-items: center; justify-content: center; gap: 8px;
     font-size: 14px; font-weight: 700; white-space: nowrap; transition: transform .12s ease, box-shadow .15s ease;
   }
-  .cel .ouro { height: 44px; }
-  .ouro:active:not(:disabled) { transform: scale(.97); }
-  .ouro:disabled { opacity: .6; cursor: default; }
-  @media (hover: hover) { .ouro:hover:not(:disabled) { box-shadow: 0 2px 6px rgba(10, 35, 66, .18); } }
+  .cel .dourado { height: 44px; }
+  .dourado:active:not(:disabled) { transform: scale(.97); }
+  .dourado:disabled { opacity: .6; cursor: default; }
+  @media (hover: hover) { .dourado:hover:not(:disabled) { box-shadow: 0 2px 6px rgba(10, 35, 66, .18); } }
   .link { align-self: flex-start; border: 0; background: transparent; padding: 2px 0; font-size: 12.5px; font-weight: 700; color: var(--sv-link); }
-  .ouro:focus-visible, .link:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
+  .dourado:focus-visible, .link:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
 
   /* as etiquetas (o r18Etiq) */
   .etiqueta { height: 24px; padding: 0 9px; border-radius: 12px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; white-space: nowrap; flex: none; vertical-align: middle; }

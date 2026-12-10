@@ -55,3 +55,12 @@ html[data-tema="escuro"] .sv {
   .sv-impressao.pvc .folha { page: svcartao; width: 85.6mm; height: 54mm; overflow: hidden; break-after: page; }
   .sv-impressao .folha:last-child { break-after: auto; }
 }
+
+/* O recibo do repasse na impressora (#155; financeiro/telas/repasses/imprimirRecibo.ts): o papel do recibo (420 × 594, a proporção do A4) numa folha
+   A4 com margem de 10 mm, aumentado 1,7 vez (714 × 1.010 px cabem nos 718 × 1.047 px da folha), com as cores do papel. */
+@page svrecibo { size: A4; margin: 10mm; }
+@media print {
+  .sv-impressao.recibo { page: svrecibo; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sv-impressao.recibo .moldura { zoom: 1.7; margin: 0 auto; }
+  .sv-impressao.recibo .papel { border-color: transparent; }
+}

@@ -1,0 +1,89 @@
+// dados-lotes.js — a API simulada do lote da gráfica (#155: financeiro/blocos/lotes, lote e chegada), para o navegador.js e as fotos do construído.
+// Os dados são os do desenho aprovado, todos de mentira: o caso real da r28 (o lote 2026 pedido da 60.001 à 70.000; a gráfica fez da 60.001 à 65.000 e
+// da 70.001 à 75.000) e o cadastro da r27 (o lote 2027, 200 blocos a partir da 80.001). As recusas e os textos saem da REGRA DE VERDADE
+// (api/shared/finBlocos.js: blocosDoLote, faixasDaChegada, textoDasFaixas); o formato das respostas é o de api/shared/finBlocosDb.js.
+// Os casos (opcoes.lote): sem nada, o lote 2026 esperando a gráfica; "chegou", o lote 2026 depois da chegada com os pulados.
+"use strict";
+const path = require("path");
+const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finBlocos.js"));
+
+const POR = 50;
+const blocoDe = (f) => Math.floor((f - 1) / POR);
+const milhar = (n) => Number(n).toLocaleString("pt-BR");
+
+function apiLotes(nivel, opcoes) {
+  const L2025 = { id: 6, serie: 2025, primeiraFolha: 50001, ultimaFolha: 60000, pedidos: 200, criados: 200, esperando: 0, pulados: 0, entregues: 186, menorFolha: 50001,
+    maiorFolha: 60000, chegadas: 1 };
+  const CADASTRO = { tipo: "cadastro", quantidade: 200, quando: "2026-01-10T12:05:00.000Z", por: "João da Silva", faixas: null };
+  const estado = {
+    lotes: [{ id: 7, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, pedidos: 200, criados: 200, esperando: 200, pulados: 0, entregues: 0, menorFolha: 60001,
+      maiorFolha: 70000, chegadas: 0 }, L2025],
+    ilhas: { 7: [{ primeiraFolha: 60001, ultimaFolha: 70000, chegou: false }], 6: [{ primeiraFolha: 50001, ultimaFolha: 60000, chegou: true }] },
+    trilha: { 7: [CADASTRO], 6: [{ ...CADASTRO, quando: "2025-01-09T12:00:00.000Z" }, { tipo: "chegada", quantidade: 200, quando: "2025-02-03T13:00:00.000Z", por: "João da Silva", faixas: null }] },
+    cadastros: [], chegadas: []
+  };
+
+  // a chegada por faixas (a mesma conta de chegadaPorFaixas, sem banco): os blocos das faixas chegam; os que esperavam e não vieram somem
+  function chegar(lote, faixas, data) {
+    const ilhas = faixas.map((f) => ({ primeiraFolha: f.primeiraFolha, ultimaFolha: f.ultimaFolha, chegou: true }));
+    const criados = faixas.reduce((s, f) => s + (f.ultimaFolha - f.primeiraFolha + 1) / POR, 0);
+    const noPedido = faixas.reduce((s, f) => s + Math.max(0, (Math.min(f.ultimaFolha, lote.ultimaFolha) - Math.max(f.primeiraFolha, lote.primeiraFolha) + 1) / POR), 0);
+    Object.assign(lote, { criados, esperando: 0, pulados: lote.pedidos - noPedido, menorFolha: Math.min(...faixas.map((f) => f.primeiraFolha)),
+      maiorFolha: Math.max(...faixas.map((f) => f.ultimaFolha)), chegadas: lote.chegadas + 1 });
+    estado.ilhas[lote.id] = ilhas;
+    estado.trilha[lote.id] = [...estado.trilha[lote.id], { tipo: "chegada", quantidade: criados, quando: `${data}T13:20:00.000Z`, por: "João da Silva", faixas: regra.textoDasFaixas(faixas) }];
+    return { criados, pulados: lote.pedidos - noPedido };
+  }
+  if (opcoes.lote === "chegou") chegar(estado.lotes[0], [{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }], "2026-02-05");
+
+  const proximaFolha = () => Math.max(...estado.lotes.map((l) => Math.max(l.ultimaFolha, l.maiorFolha))) + 1;
+  // as pontas de cada trecho que chegou (os dois primeiros e os dois últimos blocos), todos na Tesouraria Geral
+  function borda(id) {
+    const numeros = new Set();
+    for (const i of estado.ilhas[id].filter((x) => x.chegou)) {
+      const a = blocoDe(i.primeiraFolha), b = blocoDe(i.ultimaFolha);
+      [a, a + 1, b - 1, b].filter((n) => n >= a && n <= b).forEach((n) => numeros.add(n));
+    }
+    return [...numeros].sort((x, y) => x - y).map((n) => ({ numero: n, primeiraFolha: n * POR + 1, ultimaFolha: n * POR + POR, situacao: "na-geral", congregacao: null }));
+  }
+
+  function responder(metodo, u, corpo) {
+    const p = u.pathname;
+    if (!["/api/financeiro/blocos/lotes", "/api/financeiro/blocos/lote", "/api/financeiro/blocos/chegada"].includes(p)) return null;
+    // só a Tesouraria Geral (a área e a congregação recebem o 403 antes de tudo, como no servidor)
+    if (nivel !== "geral") return { status: 403, corpo: { sucesso: false, mensagem: "Acesso negado." } };
+    if (p.endsWith("/lotes") && metodo === "GET") {
+      const id = u.searchParams.get("id");
+      if (!id) return { corpo: { sucesso: true, lotes: estado.lotes, proximaFolha: proximaFolha() } };
+      const lote = estado.lotes.find((l) => String(l.id) === id);
+      if (!lote) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
+      return { corpo: { sucesso: true, lote, proximaFolha: proximaFolha(), ilhas: estado.ilhas[lote.id] || [], borda: borda(lote.id), trilha: estado.trilha[lote.id] || [] } };
+    }
+    if (p.endsWith("/lote") && metodo === "POST") {
+      estado.cadastros.push(corpo);
+      const v = regra.blocosDoLote(corpo || {});
+      if (v.erro) return { status: 422, corpo: { sucesso: false, mensagem: v.erro } };
+      const { lote, blocos } = v;
+      const id = 8 + estado.cadastros.length;
+      estado.lotes.unshift({ id, serie: lote.serie, primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha, pedidos: blocos.length, criados: blocos.length,
+        esperando: blocos.length, pulados: 0, entregues: 0, menorFolha: lote.primeiraFolha, maiorFolha: lote.ultimaFolha, chegadas: 0 });
+      estado.ilhas[id] = [{ primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha, chegou: false }];
+      estado.trilha[id] = [{ ...CADASTRO, quantidade: blocos.length, quando: "2026-12-15T12:41:00.000Z" }];
+      return { corpo: { sucesso: true, loteId: id, blocos: blocos.length, mensagem: `Lote da série ${lote.serie} cadastrado: ${milhar(blocos.length)} blocos, folhas ${milhar(lote.primeiraFolha)} a ${milhar(lote.ultimaFolha)}.` } };
+    }
+    if (p.endsWith("/chegada") && metodo === "POST") {
+      estado.chegadas.push(corpo);
+      const lote = estado.lotes.find((l) => l.id === (corpo && corpo.loteId));
+      if (!lote) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
+      const v = regra.faixasDaChegada(corpo.faixas);
+      if (v.erro) return { status: 422, corpo: { sucesso: false, mensagem: v.erro } };
+      const r = chegar(lote, v.faixas, corpo.data);
+      const pul = r.pulados ? ` ${r.pulados === 1 ? "1 bloco do pedido foi pulado: não foi criado." : `${milhar(r.pulados)} blocos do pedido foram pulados: não foram criados.`}` : "";
+      return { corpo: { sucesso: true, blocos: r.criados, pulados: r.pulados, mensagem: `Chegaram ${milhar(r.criados)} blocos da gráfica.${pul}` } };
+    }
+    return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
+  }
+  return { estado, responder };
+}
+
+module.exports = { apiLotes };

@@ -68,9 +68,10 @@ async function emTransacao(pool, fazer, { ate = null } = {}) {
     throw e;
   }
 }
-// esperaMs: quanto esperar pela trava (o padrão, 20 s). comPrazo: a espera veio do prazo do trabalho (a trava que não vem é PrazoEsgotado).
-async function travar(rq, recurso, esperaMs = 20000, { comPrazo = false } = {}) {
-  const espera = Math.max(0, Math.min(Math.floor(Number(esperaMs) || 0), 20000));
+// esperaMs: quanto esperar pela trava (no máximo matriculaNova.ESPERA_TRAVA_MS, abaixo do corte de 15 s do driver). comPrazo: a espera veio do prazo do
+// trabalho (a trava que não vem é PrazoEsgotado).
+async function travar(rq, recurso, esperaMs = matriculaNova.ESPERA_TRAVA_MS, { comPrazo = false } = {}) {
+  const espera = Math.max(0, Math.min(Math.floor(Number(esperaMs) || 0), matriculaNova.ESPERA_TRAVA_MS));
   const r = await rq().input("r", sql.NVarChar(255), recurso).input("ms", sql.Int, espera)
     .query("DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @ms; SELECT @rc AS rc");
   if (Number(r.recordset[0].rc) < 0) throw comPrazo ? new PrazoEsgotado() : new Error("trava do pré-cadastro não obtida a tempo");
@@ -174,10 +175,10 @@ async function registrarCasoForaDoEscopo(rq, visao, { tipo, membroIdExistente, c
 // naoERepeticao: a secretaria conferiu que nome e nascimento parecidos NÃO são a mesma pessoa. responsavelConfirmado: o menor tem o consentimento do responsável.
 // ate: o PRAZO do trabalho (o formulário do site passa o fim do tempo fixo da resposta menos a folga). O que não couber nele — a espera da trava do CPF, ou
 // qualquer passo depois dela — é desfeito (é uma transação só) e sai PrazoEsgotado: o pré-cadastro fica na fila sem avaliar (PENDENTE sem pendência), para
-// a secretaria aceitar ou para o reenvio do mesmo envio. Sem prazo, a trava espera até 20 s.
+// a secretaria aceitar ou para o reenvio do mesmo envio. Sem prazo, a trava espera até 12 s (matriculaNova.ESPERA_TRAVA_MS, abaixo do corte do driver).
 async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERepeticao = false, responsavelConfirmado = false, versaoLida = null, ate = null } = {}) {
   return emTransacao(pool, async (t, rq) => {
-    const travarCpf = (recurso) => travar(rq, recurso, esperaDaTrava(ate, 20000), { comPrazo: ate != null });
+    const travarCpf = (recurso) => travar(rq, recurso, esperaDaTrava(ate, matriculaNova.ESPERA_TRAVA_MS), { comPrazo: ate != null });
     const base = (await rq().input("id", sql.Int, id).query("SELECT Cpf FROM PreCadastros WHERE PreCadastroId = @id")).recordset[0];
     if (!base) return { sucesso: false, naoExiste: true, mensagem: regras.MSG.NAO_EXISTE };
     await travarCpf(base.Cpf ? `precad-cpf:${base.Cpf}` : `precad:${id}`);
@@ -241,7 +242,7 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
     // A trava das matrículas (23/11/2026, shared/matriculaNova.js): antes da importação do sistema pago concluída, nada de ficha nova (nada foi gravado: desfaz)
     if (!(await matriculaNova.matriculasLiberadas(rq))) return { sucesso: false, travada: true, mensagem: matriculaNova.MSG_TRAVADA };
     // #143: o número sai debaixo da trava da matrícula nova (a mesma do "Cadastrar"), depois da trava do nome acima; a que não vem desfaz tudo (fica na fila)
-    await travar(rq, matriculaNova.TRAVA_MATRICULA_NOVA, esperaDaTrava(ate, 20000), { comPrazo: ate != null });
+    await travar(rq, matriculaNova.TRAVA_MATRICULA_NOVA, esperaDaTrava(ate, matriculaNova.ESPERA_TRAVA_MS), { comPrazo: ate != null });
     let matricula = null;
     for (let tentativa = 0; tentativa < 6; tentativa++) {
       const numero = await matriculaNova.proximaMatricula(rq);

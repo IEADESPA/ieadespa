@@ -308,6 +308,9 @@ describe("#143: a matrícula nova sai debaixo da trava (vários cadastros no mes
   const ultima = (f) => mockConsultas.reduce((p, c, i) => (f(c) ? i : p), -1);
   let ultimoNumero;
   const numerosEmSequencia = () => { let n = 700980; quando(/FROM MatriculasLivres l/, () => [{ id: (ultimoNumero = ++n) }]); };
+  // o mssql corta em 15 s todo pedido sem limite próprio (mssql/lib/tedious/connection-pool.js, requestTimeout padrão) e o erro sai com o código ETIMEOUT
+  const LIMITE_DO_DRIVER_MS = 15000;
+  const cortePeloDriver = () => Object.assign(new Error("Timeout: Request failed to complete in 15000ms"), { code: "ETIMEOUT" });
   test("a trava tem um nome só, o mesmo nos dois caminhos", () => {
     expect(matriculaNova.TRAVA_MATRICULA_NOVA).toBe(TRAVA);
   });
@@ -366,6 +369,23 @@ describe("#143: a matrícula nova sai debaixo da trava (vários cadastros no mes
       expect(mockTransacao.commit).toBe(0);
       expect(mockTransacao.rollback).toBe(1);
     });
+    // Portão de 10/12 (I-1): o driver corta em 15 s todo pedido sem limite próprio; a espera da trava precisa acabar antes, para a recusa vir da trava (409)
+    test("a espera da trava fica abaixo do limite de 15 s que o driver põe em todo pedido", async () => {
+      await chamar(hPessoas, { corpo: novo(), token: tokenGeral() });
+      const travas = mockConsultas.filter(ehTrava);
+      expect(travas).toHaveLength(1);
+      expect(travas[0].inputs.espera).toBeGreaterThan(0);
+      expect(travas[0].inputs.espera).toBeLessThan(LIMITE_DO_DRIVER_MS);
+    });
+    test("o pedido da trava cortado pelo driver (ETIMEOUT): o mesmo 409 \"tente de novo\", nada gravado, a transação desfeita", async () => {
+      mockApplock = (i) => { if (i.recurso === TRAVA) throw cortePeloDriver(); return 0; };
+      const r = await chamar(hPessoas, { corpo: novo(), token: tokenGeral() });
+      expect(r.status).toBe(409);
+      expect(r.body).toEqual({ sucesso: false, mensagem: "Não foi possível gerar a matrícula agora. Tente de novo." });
+      expect(mockConsultas.filter(ehGravacao)).toHaveLength(0);
+      expect(mockTransacao.commit).toBe(0);
+      expect(mockTransacao.rollback).toBe(1);
+    });
     test("a matrícula DIGITADA não passa pela trava (o número é o de quem digitou)", async () => {
       const r = await chamar(hPessoas, { corpo: novo({ gerarMatricula: undefined, membroId: "700500" }), token: tokenGeral() });
       expect(r.body.sucesso).toBe(true);
@@ -394,6 +414,17 @@ describe("#143: a matrícula nova sai debaixo da trava (vários cadastros no mes
       expect(primeira(ehNomeTravado)).toBeLessThan(trava);
       expect(primeira(ehNumero)).toBeGreaterThan(trava);
       expect(mockConsultas[primeira(ehGravacao)].inputs.id).toBe(ultimoNumero);
+    });
+    test("a espera das duas travas (a do CPF e a da matrícula nova) fica abaixo do limite de 15 s do driver", async () => {
+      quando(/SELECT p\.\*/, [preCadastro()]);
+      const pool = await require("../db").getPool();
+      await pdb.processar(pool, 501);
+      const travas = mockConsultas.filter((c) => /sp_getapplock/.test(c.sql));
+      expect(travas.map((c) => c.inputs.r)).toEqual(["precad-cpf:52998224725", TRAVA]);
+      for (const t of travas) {
+        expect(t.inputs.ms).toBeGreaterThan(0);
+        expect(t.inputs.ms).toBeLessThan(LIMITE_DO_DRIVER_MS);
+      }
     });
     test("com pendência (fica na fila): nem a trava nem o número", async () => {
       quando(/SELECT p\.\*/, [preCadastro({ Email: null })]);

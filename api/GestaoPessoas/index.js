@@ -862,7 +862,10 @@ module.exports = async function (context, req) {
       // #143 — a matrícula gerada sai aqui, debaixo da trava da matrícula nova (a mesma do aceite da fila), DEPOIS da trava do nome: vários cadastros no mesmo
       // instante gravam um de cada vez, cada um com o seu número (shared/matriculaNova.js)
       if (matriculaGerada) {
-        if (!(await obterTrava(rq, matriculaNova.TRAVA_MATRICULA_NOVA, 20000))) { await desistir(); return "MATRICULA_OCUPADA"; }
+        // a espera fica abaixo do corte de 15 s do driver; o pedido da trava cortado mesmo assim (ETIMEOUT) também é "a trava não veio" (portão de 10/12, I-1)
+        const veio = await obterTrava(rq, matriculaNova.TRAVA_MATRICULA_NOVA, matriculaNova.ESPERA_TRAVA_MS)
+          .catch((e) => { if (e && e.code === "ETIMEOUT") return false; throw e; });
+        if (!veio) { await desistir(); return "MATRICULA_OCUPADA"; }
         membroId = await matriculaNova.proximaMatricula(rq);
       }
       const gravacao = await gravarPessoa(preencher(rq()), prepEnd);

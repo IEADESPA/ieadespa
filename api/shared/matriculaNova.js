@@ -29,5 +29,9 @@ const ehMatriculaRepetida = (e) => !!e && (e.number === 2627 || e.number === 260
 const ehCpfRepetido = (e) => !!e && (e.number === 2627 || e.number === 2601) && /UX_MembroReferencia_Cpf/i.test(String(e.message || ""));
 
 const TRAVA_MATRICULA_NOVA = "matricula-nova";
+// Quanto os dois caminhos esperam pelas travas do cadastro (a da matrícula nova e, na fila, a do CPF). Fica ABAIXO dos 15 s que o driver (mssql) põe em
+// todo pedido sem limite próprio: a recusa vem da própria trava ("não veio"), não do corte do pedido (portão de 10/12/2026, I-1: com 20 s, o corte chegava
+// antes e o "Tente de novo" virava um erro 500).
+const ESPERA_TRAVA_MS = 12000;
 
-module.exports = { proximaMatricula, matriculasLiberadas, MSG_TRAVADA, ehMatriculaRepetida, ehCpfRepetido, TRAVA_MATRICULA_NOVA };
+module.exports = { proximaMatricula, matriculasLiberadas, MSG_TRAVADA, ehMatriculaRepetida, ehCpfRepetido, TRAVA_MATRICULA_NOVA, ESPERA_TRAVA_MS };

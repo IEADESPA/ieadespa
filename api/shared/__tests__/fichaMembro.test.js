@@ -215,6 +215,8 @@ describe("GestaoPessoas: gravar o CPF, a filiação e a escolaridade", () => {
 
 describe("GestaoPessoas: a matrícula gerada pelo sistema", () => {
   const novo = (extra = {}) => ({ nome: "Pessoa Nova", congregacaoId: 2, status: "ATIVO", dataNascimento: "2000-01-01", gerarMatricula: true, ...extra });
+  // #143: o número sai dentro da transação, debaixo da trava da matrícula nova (sp_getapplock; 0 = a trava veio)
+  beforeEach(() => quando(/sp_getapplock/, { recordset: [{ resultado: 0 }] }));
   test("sem matrícula e sem pedir para gerar: recusado como antes (uma tela que mandasse vazio por engano não cria ninguém)", async () => {
     const r = await chamar("POST", tokenLocal(), { body: novo({ gerarMatricula: undefined }) });
     expect(r.status).toBe(400);
@@ -231,8 +233,8 @@ describe("GestaoPessoas: a matrícula gerada pelo sistema", () => {
     expect(ins.sql).toMatch(/IF EXISTS \(SELECT 1 FROM MembroReferencia WHERE MembroId = @id\) DELETE FROM MatriculasLivres WHERE MembroId = @id/);
     expect(mockAuditoria).toHaveBeenCalledWith(expect.objectContaining({ registroId: 700981, dadosDepois: expect.objectContaining({ matriculaGerada: true }) }));
   });
-  test("o número foi tomado no mesmo instante (chave primária): pede o próximo e grava", async () => {
-    const numeros = [700981, 700982];
+  test("o número foi tomado no mesmo instante (chave primária): refaz a transação, calcula o próximo debaixo da trava e grava", async () => {
+    const numeros = [700981, 700982];   // o 1º de dentro (tomado) e o 2º de dentro (fora da transação não há número: portão de 10/12, M-1)
     quando(/FROM MatriculasLivres l/, () => ({ recordset: [{ id: numeros.shift() }] }));
     let tentativas = 0;
     quando(/INSERT INTO MembroReferencia/, (i) => {
@@ -243,6 +245,7 @@ describe("GestaoPessoas: a matrícula gerada pelo sistema", () => {
     const r = await chamar("POST", tokenLocal(), { body: novo() });
     expect(r.body.sucesso).toBe(true);
     expect(tentativas).toBe(2);
+    expect(rodou(/sp_getapplock/).filter((c) => c.inputs.recurso === "matricula-nova")).toHaveLength(2);
     expect(r.body.mensagem).toContain("700982");
   });
   test("matrícula digitada continua valendo; texto que não é número é recusado", async () => {

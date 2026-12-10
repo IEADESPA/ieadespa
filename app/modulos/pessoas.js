@@ -210,11 +210,14 @@ async function salvarPessoa() {
     msg.textContent = opcoesFormPessoaCarregando ? "Aguarde um instante: as listas do formulário ainda estão carregando." : (opcoesFormPessoaFalha || "As listas do formulário não carregaram. Saia da aba Pessoas e entre de novo.");
     return;
   }
+  // #149 — o formulário no Cadastrar (não no Editar do perfil) é pessoa NOVA: a matrícula digitada que já é de outra ficha volta recusada, nunca grava por cima
+  const novaPessoa = document.getElementById("blocoFormPessoa").parentElement.id === "slotFormPessoaCadastrar";
 
   const res = await fetchProtegido(`${API_BASE}/pessoas`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      ...(novaPessoa ? { novaPessoa: true } : {}),
       membroId, nome, congregacaoId, status, dataNascimento, dataAdmissao, situacaoMembro, dizimistaFiel,
       departamentoId, cargoMinisterial, telefone, email, extensaoId,
       // v9.5 — o endereço em linhas (enderecoPartes) ou, sem nenhuma linha, a linha única de antes (endereco): modulos/endereco.js

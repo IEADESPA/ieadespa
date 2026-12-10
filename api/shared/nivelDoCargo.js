@@ -134,9 +134,11 @@ async function conferirTrocaDeContatoDeLideranca(pool, sql, req, context, usuari
   if (cargos.length === 0) return { temCargo: false, cargoDaGeral: false };
   return auth.exigirFatorRecente(req, context) ? { temCargo: true, cargoDaGeral: false } : false;
 }
-// o mesmo e-mail (sem caixa e sem espaço em volta) e o mesmo celular (só os algarismos) não são troca
+// o mesmo e-mail (sem caixa e sem espaço em volta) e o mesmo celular não são troca. O celular passa pela régua do que se grava (dadosUnicos.chaveTelefone: o
+// número nacional, sem o +55 e sem o 0; 09/12/2026): o "+55 (91) 98888-7777" de quem já tem "91988887777" na ficha não pede a secretaria do nível de cima.
+const { chaveTelefone } = require("./dadosUnicos");
 const mesmoEmail = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
-const mesmoTelefone = (a, b) => String(a || "").replace(/\D/g, "") === String(b || "").replace(/\D/g, "");
+const mesmoTelefone = (a, b) => (chaveTelefone(a) || "") === (chaveTelefone(b) || "");
 
 module.exports = { cargosVigentes, concessaoAlcanca, alcancaOsCargos, ordemDoCargo, conferirSaidaDeLideranca, conferirAtoSobreLideranca,
   conferirVoltaDeLideranca, conferirNivelDeCima, conferirPinDeLideranca, conferirTrocaDeContatoDeLideranca, mesmoEmail, mesmoTelefone, ordemMinimaDaProvisoria,

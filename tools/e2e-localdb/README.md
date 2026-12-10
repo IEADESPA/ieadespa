@@ -339,6 +339,12 @@ Cada versão parte da base da anterior (`BASE=...`):
   provisória que leva à chave, o aparelho lembrado sem a chave, a `LoginSecretaria` aposentada (410) e a confirmação reforçada pela senha recusada.
   Resultado de referência (09/12/2026): **29/29**. Desligar a regra da Geral (`ehDaGeral` sempre falso) dá 4/17; tirar o Conselho Fiscal da lista
   (`PERMISSOES_COM_CHAVE` vazia, como antes do dab1e668) dá 24/29; o renovar sem conferir a chave dá 27/29.
+- **A trava que não vem é 409, nunca 500** (#153 e #154, 10/12/2026, ramo `travas-153-154`; sem migração), base `cenario-prod-membros`
+  (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-153-154-trava-nao-vem.js`). Outro processo, com uma conexão própria, segura a trava e o roteiro
+  chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na
+  fila, o lançar com a trava do CPF presa fica PENDENTE, e o aceitar com ela ainda presa responde 409 "tente de novo", sem gravar. Solta a trava, o
+  aceitar entra (ACEITO, com a ficha). Resultado de referência (10/12/2026): **7/7**. No código de antes, 5/7: a recusa do Rateio só veio aos 15 s e o
+  aceitar deu erro.
 - **As decisões de 09/12/2026 para o Membros ir à produção** (ramo `membros-ajustes-0912`; sem migração), base `cenario-500-190`; cada roteiro monta
   o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"): a secretaria liga como sempre; a lista do membro só traz o
   parente que a secretaria ligou (o que ele ligou sozinho antes e o que outro membro ligou a ele não mostram o nome); ligar e desligar pelo membro

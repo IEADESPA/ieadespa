@@ -260,13 +260,22 @@ function concessoesDaVisao(usuario) {
 // seguido de conferência de escopo com o `usuario` de outra permissão.
 function visaoDaPermissao(usuario, chaves) {
   if (!usuario) return null;
-  const lista = comAPermissaoDeVer(usuario, Array.isArray(chaves) ? chaves : [chaves]);
+  return herdarLeitura(visaoDasChaves(usuario, comAPermissaoDeVer(usuario, Array.isArray(chaves) ? chaves : [chaves])), usuario);
+}
+// #147: a visão para AGIR — só as concessões com a permissão de verdade, mesmo num pedido de leitura ("pessoas_ver" e "financeiro_ver" não contam), e sem a
+// marca de leitura (as visões tiradas dela também não contam o só ver). Para o GET que é ato (emitir o documento que grava o protocolo) ou que mostra o que
+// quem só vê não vê (o CPF inteiro), e para os botões que a resposta liga (decidir, cancelar).
+function visaoParaAgir(usuario, chave) {
+  if (!usuario) return null;
+  return visaoDasChaves(usuario, [chave]);
+}
+function visaoDasChaves(usuario, lista) {
   const vigentes = concessoesVigentes(usuario);
   const escolhidas = vigentes.filter((c) => lista.some((k) => listaDePermissoes(c).includes(k)));
   if (escolhidas.length === 0) return null;
   const base = {};
   for (const k of Object.keys(usuario)) if (!CAMPOS_DA_VISAO.includes(k)) base[k] = usuario[k];
-  return herdarLeitura(montarVisao(base, vigentes, escolhidas), usuario);
+  return montarVisao(base, vigentes, escolhidas);
 }
 // Estreita uma visão às concessões dela que passam no filtro (ex.: só as do nível geral). null = nenhuma passa.
 function restringirVisao(usuario, filtro) {
@@ -284,7 +293,9 @@ function restringirVisao(usuario, filtro) {
 // quem não tem a permissão. Um lugar só, para as rotas antigas e as novas do Financeiro (todas pedem "financeiro" por exigirPermissao, exigirAlgumaPermissao,
 // exigirGeral, visaoDaPermissao ou temPermissao). A tesouraria dos departamentos ("tesouraria_departamental", Financeiro › Saídas) também é Financeiro: ver sim,
 // lançar e pagar não.
-const PERMISSAO_DE_VER = { financeiro: "financeiro_ver", tesouraria_departamental: "financeiro_ver" };
+// O cadastro de membros só para VER (#147, decisão do responsável de 10/12/2026): "pessoas_ver" vale como "pessoas" do mesmo jeito (o Pastor de Área vê o
+// cadastro do lugar dele; a Geral liga o editar na tela, em Catálogos › Papéis, marcando "pessoas"). O GET que é ato pede a permissão de verdade (visaoParaAgir).
+const PERMISSAO_DE_VER = { financeiro: "financeiro_ver", tesouraria_departamental: "financeiro_ver", pessoas: "pessoas_ver" };
 const METODOS_DE_LEITURA = new Set(["GET", "HEAD"]);
 function comAPermissaoDeVer(usuario, lista) {
   if (!usuario._leitura) return lista;
@@ -490,6 +501,18 @@ function exigirPermissao(req, context, chave) {
   return visao;
 }
 
+// #147: como exigirPermissao, mas só com a permissão de verdade, mesmo num GET (ver visaoParaAgir). Quem só vê recebe o mesmo 403 de quem não tem a permissão.
+function exigirPermissaoParaAgir(req, context, chave) {
+  const usuario = exigirLogin(req, context);
+  if (!usuario) return null;
+  const visao = visaoParaAgir(usuario, chave);
+  if (!visao) {
+    context.res = { status: 403, body: { sucesso: false, mensagem: "Você não tem permissão para isso. Fale com quem administra as Permissões." } };
+    return null;
+  }
+  return visao;
+}
+
 // Uso: const usuario = exigirAlgumaPermissao(req, context, ["reunioes", "assembleia"]); if (!usuario) return;
 // Passa se a pessoa tiver QUALQUER uma das chaves - usado pelo motor generico de
 // Sessoes/Presencas (AbrirReuniao, EncerrarReuniao, ListarFrequencia etc.), que e
@@ -581,4 +604,4 @@ function exigirFatorRecente(req, context) {
 }
 
 module.exports = { exigirFatorRecente, confirmarCom, PERMISSOES_COM_CHAVE, sincronizarRevogacoes, revogarSessoesDoMembro, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
-  visaoDaPermissao, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };
+  visaoDaPermissao, visaoParaAgir, exigirPermissaoParaAgir, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };

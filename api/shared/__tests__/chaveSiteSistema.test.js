@@ -19,7 +19,7 @@ const COM_CHAVE = (valor) => { process.env.CHAVE_SITE_SISTEMA = valor; };
 afterEach(() => { delete process.env.CHAVE_SITE_SISTEMA; mockLinhas = []; });
 
 describe("conferirChaveDoSite", () => {
-  test("sem a variável configurada: não exige nada (compatível com o ambiente antes da configuração)", () => {
+  test("sem a variável configurada: `exigida` false (as rotas do site recusam com 401; ver abaixo)", () => {
     expect(conferirChaveDoSite({ headers: {} }, {})).toEqual({ exigida: false, ok: true });
     expect(conferirChaveDoSite({ headers: {} }, { CHAVE_SITE_SISTEMA: "" })).toEqual({ exigida: false, ok: true });
     expect(conferirChaveDoSite({ headers: {} }, { CHAVE_SITE_SISTEMA: "   " })).toEqual({ exigida: false, ok: true });
@@ -72,10 +72,33 @@ describe("VerificarContaMembro com a chave configurada", () => {
   });
 });
 
-describe("VerificarContaMembro sem a chave configurada (antes de combinar com o site)", () => {
-  test("segue como antes: sem cabeçalho responde o booleano", async () => {
+// Falha fechada (M-2 da #90, 09/12/2026): a chave já está configurada no site e no sistema (produção e homologação). Faltou a chave neste aplicativo, a rota
+// recusa como as outras duas que o site chama (PreCadastroSite e CuidadoPastoralSite) e deixa um aviso no log, sem nenhum valor.
+describe("VerificarContaMembro sem a chave configurada: fechada", () => {
+  async function chamarComLog(headers) {
+    const avisos = [];
+    const context = { bindingData: {}, log: Object.assign(() => {}, { error() {}, info() {}, warn: (...a) => avisos.push(a.join(" ")) }) };
+    await handler(context, req(headers));
+    return { r: context.res, avisos };
+  }
+  test.each([["sem cabeçalho", {}], ["com um cabeçalho qualquer", { "x-site-key": "qualquer-coisa" }], ["com o cabeçalho vazio", { "x-site-key": "" }]])(
+    "%s: 401, sem consultar o banco nem dizer se o e-mail é de membro", async (_rotulo, headers) => {
+      mockLinhas = [{ Total: 1 }];
+      const { r } = await chamarComLog(headers);
+      expect(r.status).toBe(401);
+      expect(r.body).toEqual({ sucesso: false, mensagem: "Não autorizado." });
+      expect(JSON.stringify(r.body)).not.toMatch(/ehMembroAtivo/);
+    });
+  test("a variável só com espaços também conta como faltando", async () => {
+    process.env.CHAVE_SITE_SISTEMA = "   ";
     mockLinhas = [{ Total: 1 }];
-    expect((await chamar({})).body).toEqual({ ehMembroAtivo: true });
+    expect((await chamarComLog({ "x-site-key": "   " })).r.status).toBe(401);
+  });
+  test("deixa um aviso no log com o nome da configuração que falta, sem o cabeçalho nem o e-mail", async () => {
+    const { avisos } = await chamarComLog({ "x-site-key": "palpite-secreto" });
+    expect(avisos.length).toBe(1);
+    expect(avisos[0]).toMatch(/CHAVE_SITE_SISTEMA/);
+    expect(avisos[0]).not.toMatch(/palpite-secreto|alguem@exemplo\.org/);
   });
 });
 

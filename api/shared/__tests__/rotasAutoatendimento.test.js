@@ -54,8 +54,7 @@ const SO_DO_TITULAR = [
   ["AtualizarMeusDados GET", H.dados, (m) => ({ ligacao: { matricula: m } })],
   ["AtualizarMeusDados POST", H.dados, (m) => ({ metodo: "POST", ligacao: { matricula: m }, corpo: { email: "x@y.org" } })],
   ["MeusVinculosFamiliares GET", H.vinculos, (m) => ({ ligacao: { matricula: m } })],
-  ["MeusVinculosFamiliares POST", H.vinculos, (m) => ({ metodo: "POST", ligacao: { matricula: m }, corpo: { membroParenteId: 2, tipoVinculoId: 1 } })],
-  ["MeusVinculosFamiliares DELETE", H.vinculos, (m) => ({ metodo: "DELETE", ligacao: { matricula: m, id: "3" } })],
+  // o POST e o DELETE de "Meus vínculos" saíram daqui: só a secretaria liga (M-1 da #90, decisão de 09/12/2026; o describe do fim)
   ["SolicitarEdicaoPessoa GET", H.edicao, (m) => ({ ligacao: { matricula: m } })],
   ["SolicitarEdicaoPessoa POST", H.edicao, (m) => ({ metodo: "POST", ligacao: { matricula: m }, corpo: { campos: { dataNascimento: "1990-01-01" } } })],
   ["MinhasSolicitacoesLGPD GET", H.solicitacoes, (m) => ({ ligacao: { matricula: m } })],
@@ -210,5 +209,35 @@ describe("RadarDisciplinar", () => {
     expect((await chamar(H.radar, { token: t })).body.membrosEmRisco).toHaveLength(2);
     expect((await chamar(H.radar, { token: t, query: { orgaoId: "0x10" } })).status).toBe(400);
     expect((await chamar(H.radar, { token: t, query: { orgaoId: "abc" } })).status).toBe(400);
+  });
+});
+
+// M-1 da #90 (decisão do responsável de 09/12/2026): "SÓ A SECRETARIA LIGA". O membro não liga a própria ficha à de outra pessoa nem desliga um vínculo
+// pela tela antiga "Meus vínculos" (a nova, Minha vida, só lê); e a lista dele só traz o parente que a secretaria ligou (o que ele mesmo ligou antes some).
+describe("MeusVinculosFamiliares: só a secretaria liga", () => {
+  const ligar = (m) => ({ metodo: "POST", ligacao: { matricula: m }, corpo: { membroParenteId: 2, tipoVinculoId: 1, responsavelLegal: true } });
+  const desligar = (m) => ({ metodo: "DELETE", ligacao: { matricula: m, id: "3" } });
+  test.each([["ligar", ligar], ["desligar", desligar]])("%s a PRÓPRIA ficha: 403, sem consultar nem gravar nada", async (_r, montar) => {
+    const r = await chamar(H.vinculos, { ...montar("20"), token: tokenDe(20) });
+    expect(r.status).toBe(403);
+    expect(r.body).toEqual({ sucesso: false, mensagem: "Quem liga e desliga os parentes da sua ficha é a secretaria da sua congregação." });
+    expect(consultas).toHaveLength(0);
+  });
+  test.each([["ligar", ligar], ["desligar", desligar]])("%s pela matrícula de outra pessoa: o 403 do titular, igual para quem existe e quem não existe", async (_r, montar) => {
+    const existente = await chamar(H.vinculos, { ...montar("21"), token: tokenDe(20) });
+    const inexistente = await chamar(H.vinculos, { ...montar("99999999"), token: tokenDe(20) });
+    expect(existente.status).toBe(403);
+    expect(existente.body).toEqual(inexistente.body);
+    expect(consultas).toHaveLength(0);
+  });
+  test.each([["ligar", ligar], ["desligar", desligar]])("%s sem sessão: 401", async (_r, montar) => {
+    expect((await chamar(H.vinculos, montar("20"))).status).toBe(401);
+    expect(consultas).toHaveLength(0);
+  });
+  test("a lista do membro só traz o vínculo que a secretaria ligou (quem ligou não é nenhuma das duas pontas)", async () => {
+    const r = await chamar(H.vinculos, { ligacao: { matricula: "20" }, token: tokenDe(20) });
+    expect(r.status).toBe(200);
+    expect(consultas).toHaveLength(1);
+    expect(consultas[0].sql).toMatch(/v\.CriadoPor IS NULL OR v\.CriadoPor NOT IN \(v\.MembroId, v\.MembroParenteId\)/);
   });
 });

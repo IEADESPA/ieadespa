@@ -137,6 +137,12 @@ describe("regras puras (shared/edicaoFicha.js)", () => {
     expect(regras.validar("email", "a@b", hoje).ok).toBe(false);
     expect(regras.validar("email", "ana@exemplo.org", hoje).ok).toBe(true);
     expect(regras.validar("telefone", "abc", hoje).ok).toBe(false);
+    // reconferência de 09/12/2026 (N-1): a régua do celular de todos os caminhos (shared/dadosUnicos.js, lerCelular): só os números com o DDD
+    expect(regras.validar("telefone", "(91) 98888-7777", hoje)).toEqual({ ok: true, valor: "91988887777" });
+    expect(regras.validar("telefone", "+55 91 98888-7777 zap", hoje)).toEqual({ ok: true, valor: "91988887777" });
+    expect(regras.validar("telefone", "091 98888-7777", hoje)).toEqual({ ok: true, valor: "91988887777" });
+    expect(regras.validar("telefone", "9888-7777", hoje).ok).toBe(false);
+    expect(regras.validar("telefone", "", hoje)).toEqual({ ok: true, valor: null });
     expect(regras.validar("nome", "<script>", hoje).ok).toBe(false);
     expect(regras.validar("nome", " ", hoje).ok).toBe(false);
     expect(regras.validar("origem", { a: 1 }, hoje).ok).toBe(false);
@@ -268,6 +274,61 @@ describe("EdicaoFicha — a secretaria, campo a campo", () => {
     expect(igual.status).not.toBe(428);
     expect(igual.status).not.toBe(403);
   });
+  // Decisão do responsável (03/12/2026, na reconferência do login): o e-mail e o celular de quem tem cargo só são trocados pela PRÓPRIA pessoa ou pela
+  // secretaria do NÍVEL DE CIMA (a régua da senha provisória); na Geral, outra pessoa da Secretaria Geral, com o aviso no sino. Sem cargo, como sempre.
+  describe("o contato de quem tem cargo: a própria pessoa ou o nível de cima", () => {
+    const comCargo = (tipo, id) => {
+      quando(/FROM Lideranca l WHERE l\.MembroId = @id/, (i) => (Number(i.id) === 10 ? [{ EscopoTipo: tipo, EscopoId: id }] : []));
+      quando(/SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id/, [{ Nome: "Central" }]);
+      quando(/SELECT Nome FROM Congregacoes WHERE AreaId = @id/, [{ Nome: "Central" }, { Nome: "Vila Nova" }]);
+    };
+    const avisos = () => rodou(/INSERT INTO Notificacoes/);
+    test("cargo da congregação: a secretaria da MESMA congregação não troca o e-mail nem o celular (403); a da área troca", async () => {
+      comCargo("CONGREGACAO", 1);
+      const email = await campo(LOCAL(), 10, { campo: "email", valor: "nova@exemplo.org", valorLido: "ana@exemplo.org" });
+      expect(email.status).toBe(403);
+      expect(email.body.mensagem).toMatch(/nível de cima/);
+      const celular = await campo(LOCAL(), 10, { campo: "telefone", valor: "(91) 97777-2222", valorLido: "(91) 98888-1111" });
+      expect(celular.status).toBe(403);
+      expect(celular.body.mensagem).toMatch(/nível de cima/);
+      expect(rodou(/UPDATE MembroReferencia/)).toHaveLength(0);
+      expect((await campo(AREA(), 10, { campo: "email", valor: "nova@exemplo.org", valorLido: "ana@exemplo.org" })).body.sucesso).toBe(true);
+      expect((await campo(AREA(), 10, { campo: "telefone", valor: "(91) 97777-2222", valorLido: "(91) 98888-1111" })).body.sucesso).toBe(true);
+      expect(avisos()).toHaveLength(0);                                       // o aviso é só do cargo da Geral
+    });
+    test("a própria pessoa troca o próprio e-mail e o próprio celular (com a confirmação recente)", async () => {
+      comCargo("CONGREGACAO", 1);
+      const propria = (comFator = true) => tokenDe(10, { via: "SENHA", ...(comFator ? { fator: fator() } : {}), nivel: "CONGREGACAO", escopoCongregacoes: ["Central"], permissoes: ["pessoas"] });
+      expect((await campo(propria(false), 10, { campo: "telefone", valor: "(91) 97777-2222", valorLido: "(91) 98888-1111" })).status).toBe(428);
+      expect((await campo(propria(), 10, { campo: "email", valor: "nova@exemplo.org", valorLido: "ana@exemplo.org" })).body.sucesso).toBe(true);
+      expect((await campo(propria(), 10, { campo: "telefone", valor: "(91) 97777-2222", valorLido: "(91) 98888-1111" })).body.sucesso).toBe(true);
+    });
+    test("o mesmo celular escrito de outro jeito não é troca: a secretaria do mesmo nível salva sem a conferência", async () => {
+      comCargo("CONGREGACAO", 1);
+      const r = await campo(LOCAL(), 10, { campo: "telefone", valor: "91 98888 1111", valorLido: "(91) 98888-1111" });
+      expect(r.status).not.toBe(403);
+      expect(r.status).not.toBe(428);
+    });
+    test("cargo da Geral: OUTRA pessoa da Geral troca, e o Presidente recebe o aviso no sino (com a trilha)", async () => {
+      comCargo("GLOBAL", null);
+      quando(/p\.Nome = N'Presidente'/, [{ MembroId: 3, Nome: "Pr. Presidente de Mentira" }]);
+      quando(/SELECT TOP 1 AuditId FROM AuditLog/, [{ AuditId: 4321 }]);
+      const r = await campo(GERAL(), 10, { campo: "telefone", valor: "(91) 97777-2222", valorLido: "(91) 98888-1111" });
+      expect(r.body.sucesso).toBe(true);
+      expect(avisos()).toHaveLength(1);
+      expect(avisos()[0].inputs).toMatchObject({ regraChave: "ACESSO_DE_CARGO_DA_GERAL", destinatarioMembroId: 3, referenciaTabela: "AuditLog", referenciaId: 4321 });
+      expect(avisos()[0].inputs.mensagem).toMatch(/Ana/);
+      expect(avisos()[0].inputs.mensagem).not.toMatch(/97777/);              // o número novo não vai no aviso
+    });
+    test("o alvo é o próprio Presidente: o aviso vai ao 1º vice-presidente em exercício, não a ele", async () => {
+      comCargo("GLOBAL", null);
+      quando(/p\.Nome = N'Presidente'/, [{ MembroId: 10, Nome: "Ana" }]);
+      quando(/FROM Assentos a[\s\S]*VICE_PRESIDENTE_1/, (i) => (Number(i.alvo) === 10 ? [{ MembroId: 4 }] : []));
+      const r = await campo(GERAL(), 10, { campo: "email", valor: "nova@exemplo.org", valorLido: "ana@exemplo.org" });
+      expect(r.body.sucesso).toBe(true);
+      expect(avisos().map((a) => a.inputs.destinatarioMembroId)).toEqual([4]);
+    });
+  });
   test("GET campos: cada campo com o valor (CPF mascarado), pode/motivo pelo papel, e a tabela de quem muda o quê", async () => {
     FICHAS[10].Cpf = "52998224725";
     const r = await chamar(hFicha, { token: LOCAL(), ligado: { membroId: "10", acao: "campos" } });
@@ -364,5 +425,20 @@ describe("SolicitarEdicaoPessoa — a sugestão do membro", () => {
     const r = await chamar(hSugerir, { token: PIN(10), ligado: { matricula: "10" } });
     expect(r.body[0].campos[0]).toMatchObject({ status: "REJEITADO", motivo: "a data no livro é outra", rotulo: "Batismo nas águas" });
     expect(JSON.stringify(r.body)).not.toMatch(/decididoPor/);
+  });
+});
+
+// Achado ao construir a corrida da sugestão (reconferência de 09/12/2026, N-3): duas decisões de sugestão ao mesmo tempo davam IMPASSE (deadlock) no fim
+// (fecharSeDecidida): a tabela pequena de campos era varrida pela chave primária e o pedido esbarrava na linha do campo que o OUTRO pedido segura (UPDLOCK)
+// desde o começo. As duas consultas do fim vão pelo índice da solicitação (INDEX no alvo do UPDATE, FORCESEEK na leitura): cada decisão só toca as linhas do próprio pedido. A prova contra o
+// SQL Server de verdade é a corrida da sugestão do e2e-108 (seção 14); aqui, que o texto não perde a dica.
+describe("o fim da decisão só toca as linhas do próprio pedido", () => {
+  test("as duas consultas de fecharSeDecidida vão pelo índice da solicitação", () => {
+    const fonte = require("fs").readFileSync(require("path").join(__dirname, "..", "edicaoFichaDb.js"), "utf8");
+    const corpo = fonte.slice(fonte.indexOf("async function fecharSeDecidida"), fonte.indexOf("module.exports"));
+    expect(corpo).toMatch(/UPDATE c\s+SET [\s\S]*FROM SolicitacoesEdicaoCampos c WITH \(INDEX\(IX_SolicitacoesEdicaoCampos_Solicitacao\)\)\s+WHERE c\.SolicitacaoId = @s/);
+    // o SQL Server recusa FORCESEEK e FORCESCAN no alvo de um UPDATE e a dica de índice fora do FROM (os erros dos dois primeiros ensaios desta correção)
+    expect(corpo).not.toMatch(/UPDATE \w+ WITH \(/);
+    expect(corpo).toMatch(/FROM SolicitacoesEdicaoCampos WITH \(FORCESEEK\) WHERE SolicitacaoId = @s AND Status = N'PENDENTE'/);
   });
 });

@@ -94,8 +94,8 @@ describe("GET: cada um vê o que é para ele", () => {
     expect((await chamar({ headers: { "x-auth-token": "" } })).status).toBe(200);
     expect((await chamar({ headers: { "X-Auth-Token": "lixo" } })).status).toBe(401);
   });
-  test("sessão de PIN provisório: 403 (precisa criar o PIN antes)", async () => {
-    expect((await chamar({ tk: token({ via: "PIN", permissoes: [], pinProvisorio: true }) })).status).toBe(403);
+  test("sessão de PIN provisório (de antes do login novo): 401, entrar de novo", async () => {
+    expect((await chamar({ tk: token({ via: "PIN", permissoes: [], pinProvisorio: true }) })).status).toBe(401);
   });
   test("a lista pública tem limite por origem: depois de 60 consultas no minuto, 429", async () => {
     quando(/FROM Documentos d/, []);

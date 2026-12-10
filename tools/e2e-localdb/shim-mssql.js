@@ -54,6 +54,7 @@ function paraValor(valor, nomeTipo) {
   // o Decimal como o driver da produção (tedious, data-types/decimal.js: parseFloat): o texto mal formado ("-2450.-50") grava o que se lê até o
   // caractere estranho (−2.450), em vez de virar NaN e dar erro. Assim o e2e mostra o MESMO defeito que a produção mostraria (o C1 do portão de 10/12/2026)
   if (nomeTipo === "Decimal") return parseFloat(valor);
+  if (nomeTipo === "VarBinary") return Buffer.from(valor).toString("base64");   // a ponte devolve em bytes (FromBase64String)
   if (nomeTipo === "Int" || nomeTipo === "SmallInt" || nomeTipo === "TinyInt" || nomeTipo === "BigInt" || nomeTipo === "Float") return Number(valor);
   return String(valor);
 }
@@ -72,7 +73,7 @@ class Request {
     if (b === undefined && typeof a !== "function" && !(a && a.__tipo)) { valor = a; t = { nome: typeof a === "number" ? (Number.isInteger(a) ? "Int" : "Float") : typeof a === "boolean" ? "Bit" : a instanceof Date ? "DateTime2" : "NVarChar", args: [] }; }
     else { t = normalizarTipo(a); valor = b; }
     const p = { nome, tipo: t.nome, valor: paraValor(valor, t.nome) };
-    if (t.nome === "NVarChar" || t.nome === "VarChar" || t.nome === "Char" || t.nome === "NChar") p.tam = typeof t.args[0] === "number" ? t.args[0] : -1;
+    if (t.nome === "NVarChar" || t.nome === "VarChar" || t.nome === "Char" || t.nome === "NChar" || t.nome === "VarBinary") p.tam = typeof t.args[0] === "number" ? t.args[0] : -1;
     if (t.nome === "Decimal") { p.prec = t.args[0]; p.escala = t.args[1]; }
     this._params.push(p);
     return this;
@@ -88,7 +89,12 @@ class Request {
     const recordsets = r.conjuntos.map((c) => {
       const linhas = c.linhas.map((l) => {
         const o = {};
-        c.colunas.forEach((nome, i) => { let v = l[i]; if (v != null && c.datas.includes(i)) v = new Date(v); o[nome] = v; });
+        c.colunas.forEach((nome, i) => {
+          let v = l[i];
+          if (v != null && c.datas.includes(i)) v = new Date(v);
+          if (v != null && (c.binarios || []).includes(i)) v = Buffer.from(v, "base64");   // varbinary chega como Buffer, igual ao driver mssql
+          o[nome] = v;
+        });
         return o;
       });
       linhas.columns = c.colunas;

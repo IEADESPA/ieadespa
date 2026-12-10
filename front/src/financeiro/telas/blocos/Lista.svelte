@@ -1,7 +1,8 @@
 <!-- Blocos de recibo: os blocos (rodada 17, "r17-blocos", opção 1). A procura pelo número do bloco ou de uma folha, as pílulas (todos, em uso,
      esperando, fechado), a lista em páginas de 40 e, à direita, o lote da gráfica (Geral e área) ou "Seus blocos" (a congregação). O número do bloco
      sai da primeira folha (70.051 → 1.401): ninguém digita. No celular: as abas, a procura e as pílulas no alto (a procura veio da r30, "o desenho
-     mais novo vale", 26/11), a lista em linhas e "Próxima página". O botão do lote é dourado, como na r30. -->
+     mais novo vale", 26/11), a lista em linhas e "Próxima página". O botão do lote é dourado, como na r30, e abre o cadastro do lote da gráfica
+     (#155, r27); no celular ele fica no fim da página (a r30 não o desenha no celular; o cadastro tem a versão do celular na r27). -->
 <script lang="ts">
   import { pedir, qs } from "../../../comum/api";
   import { numero } from "../../../comum/formato";
@@ -10,7 +11,7 @@
   import Aviso from "../../../comum/Aviso.svelte";
   import Estado from "../../../comum/Estado.svelte";
   import type { TomChip } from "../../../comum/tipos";
-  import { escopo, nivelDaSessao, soVeOFinanceiro } from "../../estado.svelte";
+  import { escopo, ir, nivelDaSessao, soVeOFinanceiro } from "../../estado.svelte";
   import { plural, diaMes } from "../../blocos";
   import type { Bloco, FiltroBlocos, PaginaBlocos, SituacaoBloco } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
@@ -37,7 +38,6 @@
   let dados = $state.raw<PaginaBlocos | null>(null);
   let erro = $state("");
   let carregando = $state(true);
-  let avisoLote = $state(false);
   /** quem só vê o Financeiro (#142) não cadastra o lote da gráfica */
   const cadastraLote = nivel === "geral" && !soVeOFinanceiro();
   /** a pílula e a procura com que a página que está na tela foi lida (a lista vazia diz o porquê) */
@@ -192,13 +192,7 @@
 
 {#snippet acaoGeral()}
   {#if cadastraLote}
-    <button type="button" class="ouro" aria-expanded={avisoLote} onclick={() => (avisoLote = !avisoLote)}><Icone nome="mais" tam={18} traco={2.2} />Cadastrar lote da gráfica</button>
-  {/if}
-{/snippet}
-
-{#snippet recadoLote()}
-  {#if avisoLote}
-    <Aviso tom="alerta"><strong>O cadastro do lote da gráfica ainda vai ser construído.</strong></Aviso>
+    <button type="button" class="ouro" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "cadastrar" } })}><Icone nome="mais" tam={18} traco={2.2} />Cadastrar lote da gráfica</button>
   {/if}
 {/snippet}
 
@@ -216,10 +210,11 @@
     {@render busca()}
     {@render pilulas()}
     {@render lista()}
+    {@render acaoGeral()}
   </div>
 {:else}
   <div class="pagina">
-    <Cabecalho aba="blocos" {celular} acoes={acaoGeral} abaixo={recadoLote} />
+    <Cabecalho aba="blocos" {celular} acoes={acaoGeral} />
     <div class="filtros">
       {@render busca()}
       {@render pilulas()}
@@ -241,6 +236,7 @@
     height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: #FFB800; color: #0A2342; display: inline-flex; align-items: center; gap: 8px;
     font-size: 14px; font-weight: 700; white-space: nowrap; transition: transform .12s ease, box-shadow .15s ease;
   }
+  .cel .ouro { height: 44px; justify-content: center; }
   .ouro:active { transform: scale(.97); }
   @media (hover: hover) { .ouro:hover { box-shadow: 0 2px 6px rgba(10, 35, 66, .18); } }
 

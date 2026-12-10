@@ -35,6 +35,42 @@ export interface LoteGrafica {
   readonly folhasFaltam: number;
 }
 
+/** um lote da gráfica na lista "Os lotes" (#155; r27-lote-grafica e r28-lote-chegada; só a Tesouraria Geral). O pedido é primeiraFolha a
+ *  ultimaFolha; pulados = os blocos do pedido que não existem; menorFolha e maiorFolha contam também o que veio fora do pedido. */
+export interface LoteDaGrafica {
+  readonly id: number;
+  readonly serie: number;
+  readonly primeiraFolha: number;
+  readonly ultimaFolha: number;
+  readonly pedidos: number;
+  readonly criados: number;
+  readonly esperando: number;
+  readonly pulados: number;
+  readonly entregues: number;
+  readonly menorFolha: number;
+  readonly maiorFolha: number;
+  readonly chegadas: number;
+}
+export interface ListaLotes { readonly lotes: readonly LoteDaGrafica[]; readonly proximaFolha: number }
+/** um trecho de blocos seguidos do lote: os que chegaram ou os que esperam a gráfica */
+export interface IlhaDoLote { readonly primeiraFolha: number; readonly ultimaFolha: number; readonly chegou: boolean }
+/** um bloco da ponta de um trecho (os dois primeiros e os dois últimos), com onde está */
+export interface BlocoDaBorda {
+  readonly numero: number; readonly primeiraFolha: number; readonly ultimaFolha: number;
+  readonly situacao: "na-geral" | "entregue" | "devolvido"; readonly congregacao: string | null;
+}
+/** a trilha do lote: o cadastro e cada chegada (as faixas, na chegada da r28) */
+export interface ItemTrilhaLote {
+  readonly tipo: "cadastro" | "chegada"; readonly quantidade: number | null; readonly quando: string | null; readonly por: string; readonly faixas: string | null;
+}
+export interface DetalheLote {
+  readonly lote: LoteDaGrafica;
+  readonly proximaFolha: number;
+  readonly ilhas: readonly IlhaDoLote[];
+  readonly borda: readonly BlocoDaBorda[];
+  readonly trilha: readonly ItemTrilhaLote[];
+}
+
 /** o quadro da direita: o lote da gráfica (Geral e área) ou "Seus blocos" (a congregação) */
 export type ResumoBlocos =
   | { readonly tipo: "lote"; readonly lote: LoteGrafica | null }

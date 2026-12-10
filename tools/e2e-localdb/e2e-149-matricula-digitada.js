@@ -91,8 +91,9 @@ async function disparar(specs) {
 }
 
 // Confere uma rodada das partes 2 e 3: as respostas e o banco.
-// filaPodeFicar (só com o READ_COMMITTED_SNAPSHOT): a leitura do próximo número não espera a digitada ainda não confirmada, e o lançamento que esbarra
-// nela leva a chave repetida. No driver de verdade, a fila volta ao ponto salvo (SAVE TRANSACTION) e pede o próximo número; ESTA PONTE recicla a conexão
+// filaPodeFicar (nos dois modos, com e sem o READ_COMMITTED_SNAPSHOT; reconferência do portão de 10/12/2026): o lançamento lê o próximo número, a
+// digitada grava esse número e confirma antes, e o lançamento leva a chave repetida. Com o RCSI a leitura nem espera a digitada; sem ele a janela é
+// menor, mas existe (o portão viu 33/34 duas vezes, sempre na parte 3 sem RCSI). No driver de verdade, a fila volta ao ponto salvo (SAVE TRANSACTION) e pede o próximo número; ESTA PONTE recicla a conexão
 // depois de qualquer erro de SQL (ponte.ps1), a transação se perde e o lançamento fica na fila (PENDENTE, sem ficha, sem nada gravado). Isso não se
 // prova aqui: conta-se à parte, e o que a #149 pede (nenhum 500, nada por cima) continua conferido.
 async function conferirRodada(rotulo, specs, rr, { filaPodeFicar = false } = {}) {
@@ -139,7 +140,7 @@ async function bateria(modo) {
   for (let rodada = 0; rodada < 2; rodada++) {
     const maior = Number(await escalar("SELECT MAX(MembroId) FROM MembroReferencia"));
     const specs = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i % 2 ? digitada(nomeDe(`${modo} Ptres R${ORDINAL[rodada]}`, i), maior + 1 + (i >> 1)) : lancamento(nomeDe(`${modo} Ptres R${ORDINAL[rodada]} Fila`, i))));
-    recusadas += await conferirRodada(`[${modo}] 3. digitadas × fila, rodada ${rodada + 1}`, specs, await disparar(specs), { filaPodeFicar: modo === "RCSI" });
+    recusadas += await conferirRodada(`[${modo}] 3. digitadas × fila, rodada ${rodada + 1}`, specs, await disparar(specs), { filaPodeFicar: true });
   }
   console.log(`  [${modo}] digitadas recusadas com 409 nas 4 rodadas: ${recusadas} de 16`);
 }

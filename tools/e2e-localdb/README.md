@@ -331,8 +331,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   (2 e 3) 4 matrículas digitadas de pessoa nova (`novaPessoa`, a tela antiga) iguais às próximas contra 4 geradas e contra 4 lançamentos da fila,
   2 rodadas cada, com e sem o `READ_COMMITTED_SNAPSHOT`: nenhum 500, a digitada grava com o número dela ou volta 409, ninguém grava por cima;
   (4) a digitada de pessoa nova com a matrícula que já existe volta 409, e a tela de editar continua gravando. Limite do equipamento: a ponte
-  recicla a conexão depois de qualquer erro de SQL, então a fila que leva a chave repetida com RCSI não volta ao `SAVE TRANSACTION` (como no driver
-  de verdade): fica na fila, sem ficha, e é contada à parte. Resultado de referência (10/12/2026): **34/34**; no código de antes, 19/34 (os dois
+  recicla a conexão depois de qualquer erro de SQL, então a fila que leva a chave repetida não volta ao `SAVE TRANSACTION` (como no driver de
+  verdade): fica na fila, sem ficha, e é contada à parte. Isso acontece com e sem o `READ_COMMITTED_SNAPSHOT`: sem ele, a janela é menor, mas
+  existe (o portão viu duas vezes na parte 3, rodada 2). O ponto salvo do driver de verdade foi provado à parte pelo portão (`XACT_STATE() = 1`
+  depois da chave repetida, com XACT_ABORT desligado). Resultado de referência (10/12/2026, depois da reconferência): **34/34**, com 1 lançamento contado
+  à parte (modo comum, parte 3, rodada 2); no código de antes, 19/34 (os dois
   ETIMEOUT em erro, "Violation of PRIMARY KEY" em 500 e 4 digitadas "Pessoa atualizada" por cima da ficha que outro cadastro acabava de criar).
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.

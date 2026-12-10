@@ -33,6 +33,12 @@ class PrazoEsgotado extends Error {
   constructor(causa) { super("o trabalho não coube no prazo"); this.name = "PrazoEsgotado"; this.prazoEsgotado = true; if (causa) this.causa = causa; }
 }
 const ehPrazoEsgotado = (e) => !!(e && e.prazoEsgotado === true);
+// Sem prazo (a secretaria), a trava que não veio dentro da espera sai TravaNaoVeio. ehTravaQueNaoVeio conta também o pedido cortado pelo driver (ETIMEOUT):
+// nos dois casos a transação inteira foi desfeita (nada gravado) e a resposta é o 409 "tente de novo", não um erro 500 (#154, portão de 10/12/2026).
+class TravaNaoVeio extends Error {
+  constructor() { super("trava do pré-cadastro não obtida a tempo"); this.name = "TravaNaoVeio"; this.travaNaoVeio = true; }
+}
+const ehTravaQueNaoVeio = (e) => !!e && (e.travaNaoVeio === true || e.code === "ETIMEOUT");
 // A espera da trava termina um pouco antes do prazo do pedido: a recusa vem da própria trava (limpa), não do corte do pedido.
 const MARGEM_TRAVA_MS = 50;
 const esperaDaTrava = (ate, semPrazoMs) => (ate == null ? semPrazoMs : Math.max(0, Math.min(semPrazoMs, ate - Date.now() - MARGEM_TRAVA_MS)));
@@ -73,7 +79,7 @@ async function travar(rq, recurso, esperaMs = 20000, { comPrazo = false } = {}) 
   const espera = Math.max(0, Math.min(Math.floor(Number(esperaMs) || 0), 20000));
   const r = await rq().input("r", sql.NVarChar(255), recurso).input("ms", sql.Int, espera)
     .query("DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @ms; SELECT @rc AS rc");
-  if (Number(r.recordset[0].rc) < 0) throw comPrazo ? new PrazoEsgotado() : new Error("trava do pré-cadastro não obtida a tempo");
+  if (Number(r.recordset[0].rc) < 0) throw comPrazo ? new PrazoEsgotado() : new TravaNaoVeio();
 }
 
 // O hash truncado de quem enviou pelo site (o site manda um identificador do visitante; aqui guardamos só 16 letras do hash, nunca o valor em claro).
@@ -500,4 +506,4 @@ async function resolverCaso(pool, { casoId, por, nota }) {
 }
 
 module.exports = { ENVIO_ID, hashOrigem, lerCongregacao, origemDeQuemLanca, mapear, lerPreCadastro, visivelPara, papelParaResolver, registrarCaso, registrarCasoForaDoEscopo, processar, inserir,
-  inserirDoSite, completar, descartar, listar, meus, conferir, listarCasos, resolverCaso, PrazoEsgotado, ehPrazoEsgotado, pedidoNoPrazo };
+  inserirDoSite, completar, descartar, listar, meus, conferir, listarCasos, resolverCaso, PrazoEsgotado, ehPrazoEsgotado, pedidoNoPrazo, ehTravaQueNaoVeio };

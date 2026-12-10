@@ -40,6 +40,9 @@
     carregando = false;
     if (!f.ok) { erro = f.mensagem; return; }
     fila = [...f.dados.itens];
+    // o cartão aberto passa a ser o da lista nova (a versão e as pendências de agora): depois de um 409 "tente de novo" (#156: os campos já
+    // ficaram guardados), tentar de novo não esbarra na versão velha; se ele saiu da fila, fecha
+    if (aberto) { const id = aberto.preCadastroId; aberto = fila.find((p) => p.preCadastroId === id) ?? null; }
     aceitos = a.ok ? [...a.dados.itens] : [];
     aceitosTotal = a.ok ? a.dados.total : 0;
   }

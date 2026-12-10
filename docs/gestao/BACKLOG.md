@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 10/12/2026 11:08 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 10/12/2026 14:21 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Membros na produção — 18/12/2026
@@ -40,14 +40,17 @@ Situação: 10 de 28 tarefas feitas. Estimado: 92,3 h; real: 8,9 h.
 
 ## Congelamento — 20/12/2026
 
-Situação: 1 de 5 tarefas feitas. Estimado: 1,5 h; real: 0 h.
+Situação: 1 de 8 tarefas feitas. Estimado: 1,5 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#93](https://github.com/IEADESPA/ieadespa/issues/93) | Acesso: a matriz de acesso e a lista de quem entra no dia 1º | Must | 1 h | — | aberta |
 | [#147](https://github.com/IEADESPA/ieadespa/issues/147) | Acesso: "só ver" do cadastro de membros, escolhível por papel na tela | Must | — | — | aberta |
 | [#149](https://github.com/IEADESPA/ieadespa/issues/149) | Membros: matrícula digitada igual à próxima, no mesmo instante de outro cadastro, dá 500 ou grava por cima | Must | — | — | aberta |
+| [#155](https://github.com/IEADESPA/ieadespa/issues/155) | Financeiro: a tela de cadastrar o lote da gráfica e a chegada (falta para o dia 1º) e o imprimir do recibo | Must | — | — | aberta |
 | [#148](https://github.com/IEADESPA/ieadespa/issues/148) | Acesso: prazo com data exata em Permissões | Should | — | — | aberta |
+| [#153](https://github.com/IEADESPA/ieadespa/issues/153) | Financeiro: a trava espera 15 s, o mesmo corte do driver (o 409 pode virar 500) | Should | — | — | aberta |
+| [#154](https://github.com/IEADESPA/ieadespa/issues/154) | Membros: o aceitar da fila dá 500 quando a trava não vem | Should | — | — | aberta |
 | [#138](https://github.com/IEADESPA/ieadespa/issues/138) | Robô de atualizações: um pedido só por semana | Could | 0,5 h | — | feita |
 
 ## Ensaio da importação — 28/12/2026
@@ -75,30 +78,31 @@ Situação: 6 de 7 tarefas feitas. Estimado: 54 h; real: 0 h.
 
 ## Lançamento — 01/01/2027
 
-Situação: 1 de 5 tarefas feitas. Estimado: 37 h; real: 0 h.
+Situação: 1 de 15 tarefas feitas. Estimado: 125 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#88](https://github.com/IEADESPA/ieadespa/issues/88) | Gestão: o PROJETO.md, o diagnóstico e o plano de correção | Must | 4 h | — | aberta |
-| [#151](https://github.com/IEADESPA/ieadespa/issues/151) | Manual: o Financeiro, 1ª leva | Must | — | — | aberta |
-| [#111](https://github.com/IEADESPA/ieadespa/issues/111) | Juntar fichas: ajuste de um aviso da tela | Should | 1 h | — | aberta |
-| [#152](https://github.com/IEADESPA/ieadespa/issues/152) | e2e do Financeiro (204, 206, 207) vão falhar em janeiro pela regra da virada | Should | — | — | aberta |
-| [#86](https://github.com/IEADESPA/ieadespa/issues/86) | Financeiro: os centros de custo dos departamentos e das secretarias | Must | 32 h | — | feita |
-
-## Financeiro, 2ª leva — 30/01/2027
-
-Situação: 0 de 8 tarefas feitas. Estimado: 88 h; real: 0 h.
-
-| # | Tarefa | Prioridade | Estimativa | Real | Situação |
-| --- | --- | --- | --- | --- | --- |
 | [#125](https://github.com/IEADESPA/ieadespa/issues/125) | Financeiro parte 8: o rateio em duas páginas, com estorno | Must | 8 h | — | aberta |
 | [#126](https://github.com/IEADESPA/ieadespa/issues/126) | Financeiro parte 9: o tesouro e as saídas de cada centro de custo da Geral | Must | 6 h | — | aberta |
 | [#127](https://github.com/IEADESPA/ieadespa/issues/127) | Financeiro parte 10: a folha do mural e a página do QR | Must | 8 h | — | aberta |
 | [#134](https://github.com/IEADESPA/ieadespa/issues/134) | Financeiro parte 11a: Minhas contribuições na Minha vida | Must | 8 h | — | aberta |
 | [#135](https://github.com/IEADESPA/ieadespa/issues/135) | Financeiro parte 11b: o fechamento do mês pelo Conselho Fiscal e o relatório do mês fechado | Must | 16 h | — | aberta |
+| [#151](https://github.com/IEADESPA/ieadespa/issues/151) | Manual: o Financeiro, 1ª leva | Must | — | — | aberta |
+| [#111](https://github.com/IEADESPA/ieadespa/issues/111) | Juntar fichas: ajuste de um aviso da tela | Should | 1 h | — | aberta |
 | [#128](https://github.com/IEADESPA/ieadespa/issues/128) | Financeiro parte 12: os relatórios e o Monte o seu gráfico | Should | 8 h | — | aberta |
 | [#129](https://github.com/IEADESPA/ieadespa/issues/129) | Financeiro parte 13: o contador, o ano numa linha e a planilha da ITG 2002 | Should | 10 h | — | aberta |
 | [#137](https://github.com/IEADESPA/ieadespa/issues/137) | Financeiro: as despesas, a conta e os bens de cada congregação na tela do contador (r21) | Should | 24 h | — | aberta |
+| [#152](https://github.com/IEADESPA/ieadespa/issues/152) | e2e do Financeiro (204, 206, 207) vão falhar em janeiro pela regra da virada | Should | — | — | aberta |
+| [#156](https://github.com/IEADESPA/ieadespa/issues/156) | Membros: o completar da fila dá 500 quando a trava não vem | Should | — | — | aberta |
+| [#157](https://github.com/IEADESPA/ieadespa/issues/157) | Acesso: ~25 consultas comparam o fim do acesso com o dia em UTC (vence 3 h antes) | Should | — | — | aberta |
+| [#86](https://github.com/IEADESPA/ieadespa/issues/86) | Financeiro: os centros de custo dos departamentos e das secretarias | Must | 32 h | — | feita |
+
+## Financeiro, 2ª leva — 30/01/2027
+
+Situação: 0 de 0 tarefas feitas. Estimado: 0 h; real: 0 h.
+
+Nenhuma tarefa neste marco.
 
 ## Membros, 2ª leva — 30/01/2027
 
@@ -125,6 +129,11 @@ Situação: 0 de 5 tarefas feitas. Estimado: 93 h; real: 0 h.
 
 ## Tarefas abertas sem estimativa ou sem prioridade (não entram na sprint, Seção 3.4)
 
+- [#157](https://github.com/IEADESPA/ieadespa/issues/157) Acesso: ~25 consultas comparam o fim do acesso com o dia em UTC (vence 3 h antes)
+- [#156](https://github.com/IEADESPA/ieadespa/issues/156) Membros: o completar da fila dá 500 quando a trava não vem
+- [#155](https://github.com/IEADESPA/ieadespa/issues/155) Financeiro: a tela de cadastrar o lote da gráfica e a chegada (falta para o dia 1º) e o imprimir do recibo
+- [#154](https://github.com/IEADESPA/ieadespa/issues/154) Membros: o aceitar da fila dá 500 quando a trava não vem
+- [#153](https://github.com/IEADESPA/ieadespa/issues/153) Financeiro: a trava espera 15 s, o mesmo corte do driver (o 409 pode virar 500)
 - [#152](https://github.com/IEADESPA/ieadespa/issues/152) e2e do Financeiro (204, 206, 207) vão falhar em janeiro pela regra da virada
 - [#151](https://github.com/IEADESPA/ieadespa/issues/151) Manual: o Financeiro, 1ª leva
 - [#149](https://github.com/IEADESPA/ieadespa/issues/149) Membros: matrícula digitada igual à próxima, no mesmo instante de outro cadastro, dá 500 ou grava por cima

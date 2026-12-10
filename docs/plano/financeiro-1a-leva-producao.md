@@ -25,6 +25,14 @@ O ramo `producao-financeiro-0912` saiu da `main` (`aeb6b775`) e recebeu, cada um
 
 **Não entram:** a 2ª metade (`v10-financeiro-2a-metade`), nada da Estrutura e nada da fatia 1 da #78.
 
+**Fica para a 2ª leva (janeiro), além das partes dela:**
+
+- **A volta do QR no recibo do repasse** (o F2 do portão de 10/12, decisão dele: `docs/gestao/MUDANCAS.md`). A página pública de
+  conferência (`/conferir-financeiro.html` e a rota `ConferirDocumentoFin`) nasceu com o mural da 2ª leva; até ela chegar, o recibo
+  sai com o código impresso (ex.: R4VN-27KD), sem o QR e sem a frase "Este papel é verdadeiro?". Quando o ramo da 2ª leva receber a
+  `main` com este PR, a mescla traz a retirada do QR: reverter nele o commit `235dd3ff` (`git revert`), refazer o `app/svelte`
+  (`npm run build` e `npm run conferir`) e rodar o jest do recibo, o e2e-207 e a prova das telas do repasse, que voltam a pedir o QR.
+
 O módulo **Finanças** novo (as telas das rodadas 17 a 30, em Svelte), com tabelas próprias (`Fin*`). A entrada "Finanças" do
 menu passa a abrir o módulo novo; a aba antiga "financeiro" continua dentro dele (as Saídas da tesouraria de departamento).
 
@@ -40,7 +48,7 @@ menu passa a abrir o módulo novo; a aba antiga "financeiro" continua dentro del
 - **O dízimo por Pix** (parte 4, #82): o membro informa o Pix em "Meus dízimos"; a tesouraria liga o Pix a uma folha do bloco ou
   recusa com o motivo, e o membro é avisado; a folha ligada a um Pix só se corrige depois de desligar o Pix, com o motivo.
 - **O repasse e o recibo** (parte 5, #83): a congregação manda o repasse; a Tesouraria Geral recebe, conta a espécie e dá o recibo
-  com o QR. O fechamento do mês fica **provisório** até as despesas da congregação (parte 8, na 2ª leva).
+  com o código (o QR volta com a 2ª leva, acima). O fechamento do mês fica **provisório** até as despesas da congregação (parte 8, na 2ª leva).
 - **O caixa único e o recibo** (parte 6, #84): o livro do dia da Tesouraria Geral, a espécie e o Pix em contas separadas, e a
   espécie que vira Pix, com a foto do comprovante.
 - **O saldo de cada congregação e os saldos de abertura** (parte 7, #85): o saldo de cada congregação na Geral (r26) e os saldos de
@@ -53,13 +61,14 @@ menu passa a abrir o módulo novo; a aba antiga "financeiro" continua dentro del
   homologação (o banco "homolog"), o de 2026 vale até a virada, para os testes de dezembro.
 
 Fora das tabelas `Fin*`, o ramo muda: `api/GestaoCatalogos` (excluir o que outra tabela usa dá a recusa "em uso", não erro 500),
-`api/shared/storage.js` e `certificadoQr.js` (a foto da nota e o QR do recibo), `api/shared/ambiente.js` (o banco diz se é
+`api/shared/storage.js` e `certificadoQr.js` (a foto da nota; o caminho do QR, que o recibo volta a usar na 2ª leva), `api/shared/ambiente.js` (o banco diz se é
 homologação), `api/shared/auth.js` (o `financeiro_ver` da #142), a rota `MeuDizimoDigital`, o menu (`app/script.js`, `app/modulos/casca.js`, `app/index.html`, `app/style.css`), as
 peças comuns de `front/src/comum/` e a saída `app/svelte/` (reconstruída; o carimbo confere).
 
 ## Antes de mesclar (as condições)
 
-1. **O PR do Membros, com o login novo (#120), mesclado e no ar antes deste.** A #92 (S9) pede que a Tesouraria Geral, a Secretaria Geral e o
+1. **O PR do Membros, com o login novo (#120), mesclado e no ar antes deste.** (Mesclado na `main` em 10/12, #145; este ramo já o
+   recebeu: a 2ª mescla, abaixo.) A #92 (S9) pede que a Tesouraria Geral, a Secretaria Geral e o
    Conselho Fiscal entrem com a senha **e** a chave do aparelho. Isso só existe no login novo (`api/shared/entradaPessoa.js`,
    `pedeChave`; a prova é o `tools/e2e-localdb/e2e-500b-geral-chave.js`, ramo `seguranca-92-chave-geral`). O login da produção
    de hoje (`api/LoginSecretaria`) deixa a Geral entrar com a chave, com o código por e-mail ou, sem os dois, sem fator nenhum.
@@ -124,6 +133,11 @@ rodou fica, inofensivo para o código de antes; o deploy seguinte completa.
 
 ### A 2ª mescla: o que este ramo e o do Membros mudam em comum
 
+**Feita em 10/12/2026** (o merge `01e754fa`, a `main` 855b92b4 com o #145). Os conflitos foram os previstos abaixo e mais o
+`tools/e2e-localdb/shim-mssql.js` (ficam o `VarBinary` da `main` e o `Decimal` por `parseFloat`, do C1); a casca foi para a **v115**
+(acima da v110 da `main` e da v111 que um ramo em construção sobre a `main` pode pegar). As provas depois dela estão em "Depois do
+portão de 10/12", no fim dos testes. O texto abaixo é o plano de 09/12, mantido como registro.
+
 O ramo de produção do Membros também sai da `main`, e este PR vai depois dele: este ramo vai precisar receber a `main` nova e
 resolver estes arquivos (conferido com `git merge-tree` contra `v10-membros-unicos`, `v10-juntar-fichas` com o login,
 `seguranca-92-chave-geral` e `v10-membros-pendencias`, em 09/12):
@@ -146,8 +160,8 @@ resolver estes arquivos (conferido com `git merge-tree` contra `v10-membros-unic
   `meus-dados.js` faltava nesta lista: o portão de 10/12, G2).
 - **Depois da mescla:** rodar de novo o jest inteiro, o `check` e o `conferir` do `front`, os e2e do login e os do Financeiro; o
   **executor das migrações duas vezes** sobre a base com as migrações do Membros (a 190 e a 500 a 504, que já estarão na produção
-  quando o Financeiro for); e o **e2e do juntar fichas com linhas `Fin*`** (o juntar acha as chaves por `sys.foreign_keys`, e as 15
-  tabelas novas têm 20 chaves para `MembroReferencia`).
+  quando o Financeiro for); e o **e2e do juntar fichas com linhas `Fin*`** (o juntar acha as chaves por `sys.foreign_keys`, e 13 das 15
+  tabelas novas têm, juntas, 20 chaves para `MembroReferencia`; o `e2e-200j`).
 
 ## O plano de volta
 
@@ -171,7 +185,7 @@ mexer no que já existe). Enquanto o código de antes roda:
    efeito no código de antes. As 2 regras de aviso do dízimo por Pix (206 e 211) ficam no catálogo de avisos, sem ninguém que as
    dispare.
 3. **Juntar fichas** (o código de antes) lê as chaves estrangeiras do próprio banco e leva para a ficha que fica as linhas `Fin*` da
-   ficha que sai: nada se perde.
+   ficha que sai: nada se perde (provado no `e2e-200j`, 10/12: juntar e desfazer).
 4. **O saldo de abertura em grupo:** se um grupo estiver esperando o Conselho Fiscal (a consulta da 212:
    `SELECT COUNT(*) FROM dbo.FinSaldosAbertura WHERE GrupoId IS NOT NULL AND Situacao = N'CONSELHO'` maior que 0), o Conselho confere
    ou devolve o grupo antes da volta; senão, quando o código voltar, ele está como estava.
@@ -232,6 +246,21 @@ chamada (a base restaurada antes de cada um).
 A prova das telas no navegador do "só ver" (`tools/front-financeiro`, `SO=sover`) foi rodada no ramo `fin-so-ver`; o portão antes
 da produção roda a bateria inteira sobre o ramo final.
 
+### Depois do portão de 10/12/2026 (o corretor; no código final `cc7829f4`)
+
+Os achados C1, F1, F2, F3 e G2 corrigidos (um commit cada) e a 2ª mescla feita. Cada teste novo foi visto falhando antes da
+correção. Os e2e rodaram no LocalDB `psc8`, num banco próprio, cada roteiro na sua chamada.
+
+| O que | Resultado |
+| --- | --- |
+| jest inteiro da `api` | 250 suítes, **8.386/8.386** |
+| `front`: `npm run check` e `npm run conferir` | 211 arquivos, 0 erros, 0 avisos; `app/svelte` corresponde ao fonte |
+| O executor do deploy como na produção: o da `main` (o deploy do Membros, 195 migrações) sobre a `cenario-189` com a 300 a 302, e o deste ramo (209) duas vezes por cima | sem erro nas três vezes; a 303 tira do Secretário Geral o `financeiro` e a `tesouraria_departamental`; 15 tabelas `Fin*`; salva como `cenario-200m` |
+| e2e, base `cenario-200m` | e2e-200 **161/161**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75** (de novo depois do F2), e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-303b **93/93**, e2e-200j (o juntar fichas com as linhas `Fin*`) **17/17** |
+| e2e do login e do Membros sobre a mescla | base `cenario-500-190`: e2e-500 **116/116**, e2e-152 **174/174**, e2e-109 **16/16**, e2e-110 **21/21**, e2e-103 **27/27**; base `cenario-500`: e2e-500b **29/29**, e2e-107-juntar-guarda **63/63** (o e2e-500 pede a 190: na `cenario-500`, sem ela, para na coluna `EmailChave`) |
+| A prova das telas do repasse no navegador (Edge sem janela, `--disable-gpu`, `SO=repasses`) | **76/76** |
+| Vistos falhando antes da correção | C1: e2e-209 116/122 (−2.150,50 virava −2.150,00; o simulador do LocalDB agora lê o decimal como o driver da produção); F1: o e2e-204, o 206 e o 207 gravaram o de 2026 com o código anterior; F2: jest do recibo 5 falhas, e2e-207 74/75, a prova das telas 71/76 |
+
 ## O tempo real e os critérios de aceite (N2)
 
 Das notas dos construtores (o diário do Financeiro, `docs/gestao/TEMPO.md`), dos comentários das issues e dos relatórios do portão.
@@ -249,6 +278,7 @@ Onde a nota não deu a hora, a conta vem dos horários dos commits e está marca
 | #90 o escopo tabela por tabela (a parte do Financeiro, com a decisão do dizimista de 09/12) | 4 h (com o Membros) | ~0,7 h: 16h15 a 16h48, com o inventário do Membros (`3e9fb938` às 16h35), e ~17h02 a 17h11, a decisão do dizimista (`87b7de42`) **(estimado)** | o diário do construtor (09/12, desde 16h15; as horas do meio foram estimadas) e os horários dos commits |
 | #91 e #142 (a parte do Financeiro) | — | o registrado em cada issue | os agentes de cada ramo |
 | O ramo de produção (as mesclas, as provas e este texto) | — | ~0,7 h: 0,4 h em 09/12 (16h48 a 17h12) e 0,3 h em 10/12 (09h05 a 09h20: as provas de novo no código final e este preenchimento) | registrado (os diários do construtor de 09 e 10/12) |
+| O corretor do portão de 10/12 (C1, F1, F2, F3, G2 e a 2ª mescla) | — | ~1,1 h (10/12, 09h45 a 10h50) | registrado (o diário do corretor) |
 
 Os critérios de aceite, um a um:
 
@@ -276,7 +306,7 @@ contadores do menu. **Nenhum defeito novo.** Os ✘ que ficam, nenhum é defeito
 | --- | --- | --- |
 | Lançar (r24) e o seletor (r20) | a planilha, a tira do bloco, a linha de lançar, os totais, a área, o seletor | "marcada em novembro" saiu (decisão 5 de 26/11); Tipo e Forma em pílulas no celular, a "Sede administrativa" fora do seletor e o seletor sobre Lançamentos (para conferir); o nome comprido ao lado do chip "Pix ligado" ganha reticências (o desenho passa 4 px da coluna) |
 | Dízimo digital (r22) | os 3 passos, ligar à folha, a área, os "Meus dízimos" do membro | sem "Comprovante que ela mandou · ver" (o servidor não guarda arquivo); o 3º passo "Conferido no extrato" espera o extrato |
-| Repasse e o recibo (r27) | os 5 passos, o recibo com o QR, a congregação que manda, a área | despesas congregacionais R$ 0,00 com o aviso "Provisório" e o menu sem elas (parte 8); o Pix "lançados, para conferir no extrato" (o extrato vem depois); no papel, "Tesouraria Geral" na assinatura e sem a linha "Fica de Vila Nova na Geral" |
+| Repasse e o recibo (r27) | os 5 passos, o recibo com o QR, a congregação que manda, a área | desde 10/12, o recibo sem o QR e sem a frase da conferência até a 2ª leva (o F2, decisão dele; o código continua impresso); despesas congregacionais R$ 0,00 com o aviso "Provisório" e o menu sem elas (parte 8); o Pix "lançados, para conferir no extrato" (o extrato vem depois); no papel, "Tesouraria Geral" na assinatura e sem a linha "Fica de Vila Nova na Geral" |
 | Caixa único (r21-caixa) | o livro do dia, a espécie e o Pix separados, a espécie que vira Pix, o fim do dia | receber e dar o recibo é o "Receber o repasse" (o recorte; por isso os passos 1 e 2 do desenho não estão no caixa); sem "Ver o rateio de hoje" (o rateio é de janeiro) |
 | Saldos (r26) e saldos de abertura (r27) | o extrato sem mês, as 3 caixas, a área, a congregação, o voto do Conselho Fiscal | Vila Nova sem "Já era" e sem a conta de luz (despesas, parte 8); a ordem da lista; o comprovante pelo nome do arquivo |
 | Departamentos e secretarias (#86) | o painel, o livro, o grupo da abertura, o estorno, o Conselho só vê | sem rodada própria (o modelo é o r21-tesouro): as entradas do mês no lugar do rateio, sem a Convenção (não é centro), pelo plano aprovado |
@@ -295,7 +325,7 @@ Em todas: a barra do telefone não sai na foto (o arnês não a desenha) e o rod
 - **Dízimo por Pix (#82):** o membro informa o Pix em "Meus dízimos"; a tesouraria liga o Pix a uma folha do bloco ou o recusa com o
   motivo, e o membro é avisado.
 - **Repasse e recibo (#83):** a congregação manda o repasse para a Geral e a Tesouraria Geral recebe, conta a espécie na hora e dá o
-  recibo com o QR; a área acompanha os repasses do mês. O fechamento do mês fica provisório até as despesas da congregação entrarem.
+  recibo, com o código do recibo impresso; a área acompanha os repasses do mês. O fechamento do mês fica provisório até as despesas da congregação entrarem.
 - **Caixa único (#84):** o caixa da Tesouraria Geral mostra o livro do dia, a espécie e o Pix em contas separadas, e anota, com a
   foto do comprovante, quando a espécie é levada ao banco e vira Pix.
 - **Saldos (#85):** a Tesouraria Geral, a área e a congregação veem quanto cada congregação tem na Geral, como um extrato sem mês;

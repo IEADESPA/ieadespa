@@ -446,3 +446,59 @@ describe("#143: a matrícula nova sai debaixo da trava (vários cadastros no mes
     });
   });
 });
+
+// #149 (portão de 10/12/2026): a matrícula DIGITADA de pessoa nova (a tela antiga) igual à próxima, no mesmo instante de outro cadastro, dava 500 (a chave
+// primária) ou gravava por cima da ficha que o outro cadastro tinha acabado de criar. Agora: recusada com 409 e a mensagem, e nunca grava por cima. A tela
+// antiga diz que é pessoa nova (novaPessoa: true); sem isso, a matrícula que existe continua sendo a ficha a editar. Contra o SQL Server de verdade, com
+// vários processos: tools/e2e-localdb/e2e-149-matricula-digitada.js.
+describe("#149: a matrícula digitada de pessoa nova nunca grava por cima de outra ficha", () => {
+  const MSG_EM_USO = (n) => `A matrícula ${n} já é de outra ficha. Nada foi gravado: confira o número (ou deixe o sistema gerar a matrícula).`;
+  const nova = (extra = {}) => ({ membroId: "700412", nome: "Pessoa Digitada Nova", congregacaoId: 2, status: "ATIVO", dataNascimento: "2000-01-01", novaPessoa: true, ...extra });
+  beforeEach(() => {
+    mockLiberadas = true;
+    quando(/FROM StatusMembro WHERE Sigla = @sigla/, (i) => (i.sigla === "ATIVO" ? [{ Sigla: "ATIVO", Ativa: 1 }] : []));
+    quando(/SELECT TOP 1 Nome FROM Congregacoes/, [{ Nome: "Vila Nova" }]);
+    quando(/AS cpfMascarado[\s\S]*WHERE m\.MembroId = @id/, (i) => [linhaFicha(i.id)]);
+  });
+  test("pessoa nova com a matrícula que já é de outra ficha: 409 com a mensagem, nada gravado (nem o UPDATE da outra ficha)", async () => {
+    quando(/SELECT m\.MembroId, m\.Status, m\.Email AS EmailAnterior/, existente(700412));
+    for (const token of [tokenLocal(), tokenGeral()]) {
+      mockConsultas = [];
+      const r = await chamar(hPessoas, { corpo: nova(), token });
+      expect(r.status).toBe(409);
+      expect(r.body).toEqual({ sucesso: false, mensagem: MSG_EM_USO(700412) });
+      expect(rodou(/UPDATE MembroReferencia SET Nome/)).toHaveLength(0);
+      expect(rodou(/INSERT INTO MembroReferencia/)).toHaveLength(0);
+    }
+    expect(mockTransacao.begin).toBe(0);
+  });
+  test("a matrícula que já existe fora do escopo: o 403 de sempre vem antes (a resposta não diz quem tem cadastro)", async () => {
+    quando(/SELECT m\.MembroId, m\.Status, m\.Email AS EmailAnterior/, [{ ...existente(700412)[0], CongregacaoNome: "Outra Congregação" }]);
+    const r = await chamar(hPessoas, { corpo: nova(), token: tokenLocal() });
+    expect(r.status).toBe(403);
+    expect(rodou(/UPDATE MembroReferencia SET Nome|INSERT INTO MembroReferencia/)).toHaveLength(0);
+  });
+  test.each([["com", true], ["sem (a página antiga ainda aberta)", undefined]])(
+    "a matrícula tomada no mesmo instante (a chave primária recusa o INSERT), %s o aviso de pessoa nova: 409 com a mensagem, sem 500 e sem tentar de novo", async (_r, novaPessoa) => {
+      quando(/INSERT INTO MembroReferencia/, () => {
+        throw Object.assign(new Error("Violation of PRIMARY KEY constraint 'PK__MembroRe__6D50D4E6'. Cannot insert duplicate key."), { number: 2627 });
+      });
+      const r = await chamar(hPessoas, { corpo: nova({ membroId: "700500", novaPessoa }), token: tokenGeral() });
+      expect(r.status).toBe(409);
+      expect(r.body).toEqual({ sucesso: false, mensagem: MSG_EM_USO(700500) });
+      expect(rodou(/INSERT INTO MembroReferencia/)).toHaveLength(1);
+      expect(mockTransacao.commit).toBe(0);
+    });
+  test("sem o aviso de pessoa nova, a matrícula que existe continua sendo a ficha a editar (a tela de editar)", async () => {
+    quando(/SELECT m\.MembroId, m\.Status, m\.Email AS EmailAnterior/, existente(700412));
+    const r = await chamar(hPessoas, { corpo: nova({ novaPessoa: undefined, nome: "Ana Renomeada" }), token: tokenGeral() });
+    expect(r.body.sucesso).toBe(true);
+    expect(rodou(/UPDATE MembroReferencia SET Nome/)).toHaveLength(1);
+  });
+  test("a tela antiga manda o aviso de pessoa nova só quando o formulário está no Cadastrar (no Editar, não)", () => {
+    const fonte = require("fs").readFileSync(require("path").join(__dirname, "../../../app/modulos/pessoas.js"), "utf8");
+    const salvar = fonte.slice(fonte.indexOf("async function salvarPessoa"), fonte.indexOf("await carregarPessoas();", fonte.indexOf("async function salvarPessoa")));
+    expect(salvar).toMatch(/const novaPessoa = document\.getElementById\("blocoFormPessoa"\)\.parentElement\.id === "slotFormPessoaCadastrar"/);
+    expect(salvar).toMatch(/\.\.\.\(novaPessoa \? \{ novaPessoa: true \} : \{\}\)/);
+  });
+});

@@ -35,6 +35,8 @@ const { ehMatriculaRepetida, ehCpfRepetido } = matriculaNova;
 // v10.1b passo 4 — a conferência do CPF repetido (no escopo: a ficha; fora: o caso à Secretaria Geral)
 const preCadastroDb = require("../shared/preCadastroDb");
 const MSG_CPF_REPETIDO = "Esse CPF já está na ficha de outra pessoa. Se for a mesma pessoa, as duas fichas precisam ser juntadas.";
+// #149 — a matrícula DIGITADA de pessoa nova que já é de outra ficha (ou que outro cadastro tomou no mesmo instante)
+const MSG_MATRICULA_EM_USO = (n) => `A matrícula ${n} já é de outra ficha. Nada foi gravado: confira o número (ou deixe o sistema gerar a matrícula).`;
 // #124 (04/12/2026, "tudo trava") — o nome completo, o e-mail e o celular também não repetem entre as fichas (shared/dadosUnicos.js e dadosUnicosDb.js)
 const dadosUnicos = require("../shared/dadosUnicos");
 const dadosUnicosDb = require("../shared/dadosUnicosDb");
@@ -531,6 +533,12 @@ module.exports = async function (context, req) {
       context.res = { status: 403, body: FORA_DO_ESCOPO };
       return;
     }
+    // #149 — a tela antiga avisa quando é pessoa NOVA (novaPessoa): a matrícula digitada que já é de outra ficha é recusada, nunca vira a edição daquela
+    // ficha (antes, a que outro cadastro acabava de criar com o mesmo número recebia o nome e os dados desta pessoa)
+    if (existia && corpo.novaPessoa === true) {
+      context.res = { status: 409, body: { sucesso: false, mensagem: MSG_MATRICULA_EM_USO(membroId) } };
+      return;
+    }
     if (extensaoId) {
       // v9.2 — a Extensão precisa estar ativa (a emancipada ou desativada só vale para quem já está nela: o registro histórico) e ser da congregação da pessoa
       const ex = await pool.request().input("id", sql.Int, extensaoId).input("m", sql.Int, membroId).input("c", sql.Int, congregacaoId || null)
@@ -914,6 +922,11 @@ module.exports = async function (context, req) {
         // a matrícula gerada foi tomada no mesmo instante por quem não passa pela trava (o número digitado na tela antiga): refaz a transação inteira, que
         // calcula o número de novo debaixo da trava
         if (matriculaGerada && ehMatriculaRepetida(e) && tentativa < 5) continue;
+        // #149 — a matrícula DIGITADA de pessoa nova tomada no mesmo instante por outro cadastro: recusa sem 500 (o número é o de quem digitou: não troca)
+        if (!existia && !matriculaGerada && ehMatriculaRepetida(e)) {
+          context.res = { status: 409, body: { sucesso: false, mensagem: MSG_MATRICULA_EM_USO(membroId) } };
+          return;
+        }
         throw e;
       }
     }

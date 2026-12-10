@@ -692,6 +692,18 @@ async function principal() {
     "sem o serviço de e-mail (o roteiro), o aviso ao endereço antigo não sai: a resposta diz e a trilha registra, mascarado", `${trocaArea.body && trocaArea.body.mensagem} | ${trilhaAviso}`);
   const semCargo = await tentar(() => pessoas("POST", { token: localSemFator(), corpo: ficha(ID.emailSemCargo, { email: "comum.novo@exemplo.org" }) }));
   ok(semCargo.status === 200 && (await emailDe(ID.emailSemCargo)) === "comum.novo@exemplo.org", "sem cargo: a secretaria local troca o e-mail como sempre, sem a confirmação recente", resumo(semCargo));
+  // o mesmo celular escrito de outro jeito (o +55 e o 0 da frente) não é troca: a secretaria local salva o resto da ficha de quem tem cargo de área sem
+  // pedir o nível de cima, e o número gravado continua o mesmo; um número diferente, sim, é troca (09/12/2026, a régua do celular na comparação)
+  await q("UPDATE MembroReferencia SET Telefone = N'91900001529' WHERE MembroId = @id", { id: ID.emailArea });
+  const telDe = (id) => escalar("SELECT ISNULL(Telefone, '-') FROM MembroReferencia WHERE MembroId = @id", { id });
+  for (const escrito of ["+55 (91) 90000-1529", "091 90000-1529"]) {
+    const mesmoCel = await tentar(() => pessoas("POST", { token: local(), corpo: ficha(ID.emailArea, { email: "novo.area@exemplo.org", telefone: escrito }) }));
+    ok(mesmoCel.status === 200 && mesmoCel.body && mesmoCel.body.sucesso === true && (await telDe(ID.emailArea)) === "91900001529",
+      `cargo de área: o mesmo celular escrito "${escrito}" não é troca (a secretaria local salva; fica 91900001529)`, resumo(mesmoCel));
+  }
+  const outroCel = await tentar(() => pessoas("POST", { token: local(), corpo: ficha(ID.emailArea, { email: "novo.area@exemplo.org", telefone: "+55 (91) 90000-1528" }) }));
+  ok(outroCel.status === 403 && /nível de cima/.test(outroCel.body && outroCel.body.mensagem) && (await telDe(ID.emailArea)) === "91900001529",
+    "cargo de área: outro número é troca (a secretaria local recebe 403, nada muda)", resumo(outroCel));
   await q("UPDATE MembroReferencia SET Status = 'DESLIGADO', SituacaoMembro = 'SEM_COMUNHAO', MotivoSaida = 'DESLIGAMENTO', DataSaida = '2019-03-10' WHERE MembroId = @id", { id: ID.terminalL4 });
   const faleceuDepois = await tentar(() => pessoas("POST", { token: geral(), corpo: ficha(ID.terminalL4, { status: "FALECIDO" }) }));
   ok(faleceuDepois.status === 200 && (await statusDe(ID.terminalL4)) === "FALECIDO"

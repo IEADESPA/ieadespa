@@ -408,19 +408,23 @@ describe("portas anônimas com contenção por origem", () => {
     expect(Number(r.headers["Retry-After"])).toBeGreaterThan(0);
     expect((await chamar(hPresenca, { headers: h("177.99.0.2"), corpo: {} })).status).toBe(400);
   });
+  // a rota falha fechada sem a chave combinada com o site (09/12/2026, chaveSiteSistema.test.js): aqui ela está configurada e o "site" a manda
+  const CHAVE_DO_SITE = "chave-do-site-no-teste-v75";
+  beforeEach(() => { process.env.CHAVE_SITE_SISTEMA = CHAVE_DO_SITE; });
+  afterEach(() => { delete process.env.CHAVE_SITE_SISTEMA; });
   test("VerificarContaMembro: depois de 20 consultas no minuto vem 429 (e trocar o 1º valor do x-forwarded-for não escapa)", async () => {
     quando(/COUNT\(\*\) AS Total FROM MembroReferencia/, [{ Total: 0 }]);
     let r;
     for (let i = 0; i < 20; i++) {
-      r = await chamar(hConta, { metodo: "GET", query: { email: "a@b.org" }, headers: { "x-forwarded-for": `10.0.0.${i + 1}:1, 177.99.0.9:2, 40.70.146.136:3` } });
+      r = await chamar(hConta, { metodo: "GET", query: { email: "a@b.org" }, headers: { "x-forwarded-for": `10.0.0.${i + 1}:1, 177.99.0.9:2, 40.70.146.136:3`, "x-site-key": CHAVE_DO_SITE } });
       expect(r.status).toBe(200);
     }
-    r = await chamar(hConta, { metodo: "GET", query: { email: "a@b.org" }, headers: { "x-forwarded-for": "6.6.6.6:1, 177.99.0.9:2, 40.70.146.136:3" } });
+    r = await chamar(hConta, { metodo: "GET", query: { email: "a@b.org" }, headers: { "x-forwarded-for": "6.6.6.6:1, 177.99.0.9:2, 40.70.146.136:3", "x-site-key": CHAVE_DO_SITE } });
     expect(r.status).toBe(429);
   });
   test("VerificarContaMembro só devolve o booleano", async () => {
     quando(/COUNT\(\*\) AS Total FROM MembroReferencia/, [{ Total: 1 }]);
-    const r = await chamar(hConta, { metodo: "GET", query: { email: "Alguem@Exemplo.org" } });
+    const r = await chamar(hConta, { metodo: "GET", query: { email: "Alguem@Exemplo.org" }, headers: { ...cabecalhos(), "x-site-key": CHAVE_DO_SITE } });
     expect(r.body).toEqual({ ehMembroAtivo: true });
     expect(rodou(/COUNT/)[0].inputs.email).toBe("alguem@exemplo.org");
   });

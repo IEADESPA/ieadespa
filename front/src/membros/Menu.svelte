@@ -26,7 +26,7 @@
   ]);
 
   function escolher(k: ChaveMenu) {
-    const r = k === "transferencias" ? { tela: k, aba: "chegando" as const } : k === "carteirinhas" ? { tela: k, congregacaoId: null } : { tela: k };
+    const r = k === "transferencias" ? { tela: k, aba: "chegando" as const } : k === "repetidas" ? { tela: k, aba: "parecidas" as const } : k === "carteirinhas" ? { tela: k, congregacaoId: null } : { tela: k };
     ir(r as Parameters<typeof ir>[0], true);
     ponte().fecharGavetaCelular();
   }

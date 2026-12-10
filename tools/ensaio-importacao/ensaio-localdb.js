@@ -4,13 +4,13 @@
 // (sys.dm_exec_query_stats). Confere o resultado contra o gabarito da massa (gerar-massa.js). Só dados de mentira. A ponte não conta o BEGIN e o COMMIT de
 // cada transação: na nuvem, são mais duas idas por chamada.
 //
-// Roda sobre a base cenario-188 (ou mais nova; a 188 é o índice do nascimento das fichas), com a trava do banco de teste:
+// Roda sobre a base cenario-190 (ou mais nova; a 190 são as chaves do nome, do e-mail e do celular que não repetem, #124), com a trava do banco de teste:
 //   until mkdir /c/tmp/localdb-trava 2>/dev/null; do sleep 20; done && \
-//   (cd tools/e2e-localdb && BASE=cenario-188 bash rodar.sh roteiro ../ensaio-importacao/ensaio-localdb.js) ; rmdir /c/tmp/localdb-trava
+//   (cd tools/e2e-localdb && BASE=cenario-190 bash rodar.sh roteiro ../ensaio-importacao/ensaio-localdb.js) ; rmdir /c/tmp/localdb-trava
 // Variáveis: ENSAIO_LINHAS (padrão 6000), ENSAIO_SEMENTE, ENSAIO_SAIDA (a pasta do relatório; padrão C:/tmp/ieadespa-membros/ensaio), ENSAIO_ORCAMENTO_MS
 // (os lotes chamam a camada do banco com esse orçamento de tempo, em vez da rota com o de sempre: simula a nuvem longe, com o lote cortado pelo tempo) e
 // ENSAIO_FICHAS_EXTRA (padrão 0: as fichas fictícias postas no banco antes da importação. Com 0, o banco tem poucas fichas, como a produção antes da
-// importação grande: é o caso em que, sem o índice da 188, a procura do mesmo nome e nascimento relia o arquivo inteiro para cada ficha. Com 5000, o
+// importação grande: é o caso em que, sem os índices da 190, a procura do mesmo nome, e-mail e celular releria o arquivo inteiro para cada ficha. Com 5000, o
 // banco fica como a massa grande da homologação, onde o plano é outro).
 process.env.AUTH_SECRET = "segredo-do-ensaio-da-importacao-" + "x".repeat(24);
 const fs = require("fs");
@@ -70,10 +70,11 @@ async function principal() {
   await q(`IF NOT EXISTS (SELECT 1 FROM MembroReferencia WHERE MembroId = @id) INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro)
     VALUES (@id, N'Secretaria Geral Ensaio', @c, N'ATIVO', N'EM_COMUNHAO')`, { id: GERAL_ID, c: congSede });
   const { texto, plantio } = gerarMassa({ linhas: LINHAS, semente: SEMENTE, congregacoes: nomesCongs });
-  // as fichas que já existem e batem com linhas do arquivo (a matrícula, o CPF, o nome e o nascimento)
+  // as fichas que já existem e batem com linhas do arquivo (a matrícula, o CPF, o nome completo, o celular e o e-mail)
   for (const f of plantio.fichasNoBanco) {
-    await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro, DataNascimento, Cpf) VALUES (@id, @n, @c, N'ATIVO', N'EM_COMUNHAO', @d, @cpf)`,
-      { id: f.membroId, n: f.nome, c: congSede, d: f.dataNascimento || "1970-01-01", cpf: f.cpf || null });
+    await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro, DataNascimento, Cpf, Email, Telefone)
+      VALUES (@id, @n, @c, N'ATIVO', N'EM_COMUNHAO', @d, @cpf, @em, @tel)`,
+      { id: f.membroId, n: f.nome, c: congSede, d: f.dataNascimento || "1970-01-01", cpf: f.cpf || null, em: f.email || null, tel: f.telefone || null });
   }
   // as fichas que já estão no banco antes da importação (fictícias, matrículas 600001 em diante: fora da massa, das fichas plantadas e da base), com o
   // nascimento espalhado em 70 anos; nenhuma tem o nome de uma linha do arquivo
@@ -85,7 +86,7 @@ async function principal() {
   }
   const fichasAntes = await escalar("SELECT COUNT(*) FROM MembroReferencia");
   relatorio.fichasNoBancoAntes = fichasAntes;
-  // a maior matrícula do banco antes da prévia (as fichas plantadas vão até 900205): diz os avisos gerais esperados e o primeiro número novo
+  // a maior matrícula do banco antes da prévia (as fichas plantadas vão até 900403): diz os avisos gerais esperados e o primeiro número novo
   const esperadoDaPrevia = avisosDaPrevia(plantio.gabarito, await escalar("SELECT ISNULL(MAX(MembroId), 0) FROM MembroReferencia"));
   relatorio.arquivo ={ bytes: Buffer.byteLength(texto, "utf8"), corpoJsonBytes: Buffer.byteLength(JSON.stringify({ nomeArquivo: "massa.csv", texto }), "utf8") };
   relatorio.gabarito = plantio.gabarito;
@@ -104,7 +105,8 @@ async function principal() {
   ok(pv.r.status === 200 && pv.r.body.sucesso === true, "a prévia passou", pv.r.status === 200 ? undefined : pv.r.body);
   const resumo = (pv.r.body && pv.r.body.resumo) || {};
   relatorio.previa = { ms: pv.ms, idas: fp.idas, idasMs: Math.round(fp.ms), memoria: pv.memoria,
-    resumo: { total: resumo.total, novas: resumo.novas, problemas: resumo.problemas, numeroNovo: resumo.numeroNovo, possivelRepetida: resumo.possivelRepetida, jaExistem: resumo.jaExistem },
+    resumo: { total: resumo.total, novas: resumo.novas, problemas: resumo.problemas, numeroNovo: resumo.numeroNovo, possivelRepetida: resumo.possivelRepetida, jaExistem: resumo.jaExistem,
+      nomeRepetido: resumo.nomeRepetido, contatoRepetido: resumo.contatoRepetido },
     avisosGerais: (resumo.avisosGerais || []).map((a) => a.codigo).sort(), primeiraMatriculaNova: resumo.primeiraMatriculaNova };
   console.log(`  ${pv.ms} ms, ${fp.idas} idas ao banco, memória: ${JSON.stringify(pv.memoria)}`);
   ok(JSON.stringify(relatorio.previa.avisosGerais) === JSON.stringify(esperadoDaPrevia.avisosGerais),
@@ -114,6 +116,8 @@ async function principal() {
   ok(resumo.problemas === plantio.gabarito.problemas, `as que ficam de fora: ${plantio.gabarito.problemas} (congregação desconhecida, GERAL e vazia, sem nome, ';' solto, matrícula de outra ficha)`, resumo.problemas);
   ok(resumo.numeroNovo === plantio.gabarito.numeroNovo, `as que entram com a próxima matrícula: ${plantio.gabarito.numeroNovo} (zerada, vazia, que não é número, repetida)`, resumo.numeroNovo);
   ok(resumo.possivelRepetida >= plantio.gabarito.possivelRepetidaNoMinimo, `as possíveis repetidas: pelo menos ${plantio.gabarito.possivelRepetidaNoMinimo}`, resumo.possivelRepetida);
+  ok(resumo.nomeRepetido === plantio.gabarito.nomeRepetido, `as de fora pelo nome completo repetido: ${plantio.gabarito.nomeRepetido} (#124)`, resumo.nomeRepetido);
+  ok(resumo.contatoRepetido === plantio.gabarito.contatoRepetido, `as que entram sem o celular ou o e-mail repetido: ${plantio.gabarito.contatoRepetido} (#124)`, resumo.contatoRepetido);
   const importacaoId = pv.r.body && pv.r.body.importacaoId;
   const linhasGravadas = await escalar("SELECT COUNT(*) FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @id", { id: importacaoId });
   ok(linhasGravadas === LINHAS, "a prévia gravou uma linha por pessoa do arquivo", linhasGravadas);
@@ -167,6 +171,11 @@ async function principal() {
     { id: importacaoId }) === 0, "no fim, as linhas da importação sem o CPF, o celular, a mãe e o e-mail");
   ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId BETWEEN 810001 AND 899999 AND (Nome LIKE N'%ã%' OR Nome LIKE N'%ç%' OR Nome LIKE N'%''%')") > 0,
     "os acentos e o apóstrofo chegaram inteiros nas fichas");
+  // (só os grupos com alguma ficha desta importação: a base pode ter nomes repetidos de antes, que a 190 lista e não apaga)
+  const repetidosComImportada = (col) => escalar(`SELECT COUNT(*) FROM (SELECT m.${col} FROM MembroReferencia m LEFT JOIN ImportacoesMembrosLinhas l
+    ON l.ImportacaoId = @id AND l.MatriculaFinal = m.MembroId GROUP BY m.${col} HAVING COUNT(*) > 1 AND COUNT(l.Linha) > 0) x`, { id: importacaoId });
+  ok(await repetidosComImportada("NomeChave") === 0 && await repetidosComImportada("TelefoneChave") === 0 && await repetidosComImportada("EmailChave") === 0,
+    "depois da importação, nenhum nome completo, celular ou e-mail repetido entre as fichas (#124)");
 
   // as consultas mais pesadas do banco durante o ensaio (o plano de cada uma fica para quem for olhar; aqui, o custo). O banco do comando vem dos atributos
   // do plano: no comando com parâmetros (sp_executesql), o dbid do texto vem nulo (o primeiro ensaio, de 26/11, voltou sem nenhuma linha por isso)

@@ -15,6 +15,7 @@
 const crypto = require("crypto");
 const { sql } = require("./db");
 const regras = require("./importacaoMembros");
+const dadosUnicos = require("./dadosUnicos");
 const ficha = require("./fichaMembro");
 const matriculaNova = require("./matriculaNova");
 const { registrarAuditoriaNaTransacao, registrarAuditoriaEmLoteNaTransacao } = require("./auditoria");
@@ -281,21 +282,31 @@ async function criarPrevia(pool, usuario, { nomeArquivo, texto, colunas, resto }
       .query("SELECT m.MembroId, m.Cpf FROM OPENJSON(@j) WITH (v CHAR(11) '$') j JOIN MembroReferencia m ON m.Cpf = j.v");
     for (const l of r.recordset) fichasPorCpf.set(String(l.Cpf).trim(), Number(l.MembroId));
   }
-  // as fichas com o mesmo nome e nascimento de alguma linha (a mesma chave da tela Fichas repetidas: sem acento nem maiúscula, os espaços juntos); a chave é a
-  // do nome do ARQUIVO (j.n), para o Map bater com a linha
-  const fichasPorNomeNascimento = new Map();
-  const pares = [...new Map(prep.linhas.filter((l) => !l.problemas.length && l.dados.nome && l.dados.dataNascimento)
-    .map((l) => [regras.chaveNomeNascimento(l.dados.nome, l.dados.dataNascimento), { n: l.dados.nome, d: l.dados.dataNascimento }])).values()];
-  if (pares.length) {
-    const r = await pool.request().input("j", sql.NVarChar(sql.MAX), JSON.stringify(pares)).query(`
-      SELECT j.n AS N, CONVERT(varchar(10), j.d, 120) AS D, MIN(m.MembroId) AS MembroId
-      FROM OPENJSON(@j) WITH (n NVARCHAR(200), d DATE) j
-      JOIN MembroReferencia m ON m.DataNascimento = j.d
-        AND LTRIM(RTRIM(REPLACE(REPLACE(m.Nome, N'  ', N' '), N'  ', N' '))) COLLATE Latin1_General_CI_AI = j.n COLLATE Latin1_General_CI_AI
-      GROUP BY j.n, j.d`);
-    for (const l of r.recordset) fichasPorNomeNascimento.set(regras.chaveNomeNascimento(l.N, l.D), Number(l.MembroId));
+  // #124 (04/12/2026, "tudo trava") — as fichas com o mesmo nome completo, e-mail ou celular de alguma linha, pelas chaves da migração 190 (cada uma com o seu
+  // índice; uma ida ao banco para cada). A chave do Map é a do valor do ARQUIVO (j.v), para bater com a linha. O nome compara sem acento e sem maiúscula
+  // (NomeChave tem COLLATE Latin1_General_100_CI_AI; o do arquivo vai com a mesma collation, senão as duas não se comparam).
+  const fichasPorNome = new Map(), fichasPorEmail = new Map(), fichasPorTelefone = new Map();
+  const unicosDe = (f) => [...new Set(prep.linhas.filter((l) => !l.problemas.length).map(f).filter(Boolean))];
+  const nomes = unicosDe((l) => dadosUnicos.nomeParaBanco(l.dados.nome)).filter((n) => n.length <= 200);
+  if (nomes.length) {
+    const r = await pool.request().input("j", sql.NVarChar(sql.MAX), JSON.stringify(nomes)).query(`
+      SELECT j.v AS V, MIN(m.MembroId) AS MembroId FROM OPENJSON(@j) WITH (v NVARCHAR(200) '$') j
+      JOIN MembroReferencia m ON m.NomeChave = j.v COLLATE Latin1_General_100_CI_AI GROUP BY j.v`);
+    for (const l of r.recordset) fichasPorNome.set(regras.chaveNome(l.V), Number(l.MembroId));
   }
-  regras.classificar(prep.linhas, { fichasPorMatricula, fichasPorCpf, fichasPorNomeNascimento, continuacao: ehResto });
+  const emails = unicosDe((l) => dadosUnicos.chaveEmail(l.dados.email)).filter((e) => e.length <= 160);
+  if (emails.length) {
+    const r = await pool.request().input("j", sql.NVarChar(sql.MAX), JSON.stringify(emails)).query(`
+      SELECT j.v AS V, MIN(m.MembroId) AS MembroId FROM OPENJSON(@j) WITH (v NVARCHAR(160) '$') j JOIN MembroReferencia m ON m.EmailChave = j.v GROUP BY j.v`);
+    for (const l of r.recordset) fichasPorEmail.set(dadosUnicos.chaveEmail(l.V), Number(l.MembroId));
+  }
+  const telefones = unicosDe((l) => dadosUnicos.chaveTelefone(l.dados.telefone)).filter((t) => t.length <= 24);
+  if (telefones.length) {
+    const r = await pool.request().input("j", sql.NVarChar(sql.MAX), JSON.stringify(telefones)).query(`
+      SELECT j.v AS V, MIN(m.MembroId) AS MembroId FROM OPENJSON(@j) WITH (v NVARCHAR(24) '$') j JOIN MembroReferencia m ON m.TelefoneChave = j.v GROUP BY j.v`);
+    for (const l of r.recordset) fichasPorTelefone.set(dadosUnicos.chaveTelefone(l.V), Number(l.MembroId));
+  }
+  regras.classificar(prep.linhas, { fichasPorMatricula, fichasPorCpf, fichasPorNome, fichasPorEmail, fichasPorTelefone, continuacao: ehResto });
   const maior = Number((await pool.request().query("SELECT ISNULL(MAX(MembroId), 0) AS m FROM MembroReferencia")).recordset[0].m);
   const resumo = regras.resumir(prep, { maiorMatriculaSistema: maior });
   if (ehResto) {
@@ -641,6 +652,10 @@ async function gravarLinha(rq, id, l, por) {
   let numero = numeroNovo ? null : Number(l.Matricula);
   let cpf = l.Cpf ? String(l.Cpf).trim() : null;
   let repetidaMembro = l.RepetidaMembro == null ? null : Number(l.RepetidaMembro);
+  // #124: o e-mail e o celular de uma ficha gravada depois da prévia saem (a linha entra sem eles, com o aviso); o nome dela deixa a linha de fora
+  let email = l.Email || null, telefone = l.Telefone || null;
+  const avisosNovos = [];
+  const nomeChave = dadosUnicos.nomeParaBanco(l.Nome);
   // A matrícula e o CPF são conferidos e a ficha gravada no MESMO comando, com a faixa da chave travada (UPDLOCK, HOLDLOCK) da conferência até a gravação:
   // outro cadastro no mesmo instante espera, e a gravação não falha no meio da transação (o lote inteiro não se perde por uma linha).
   let feito = false, adiada = false;
@@ -648,20 +663,35 @@ async function gravarLinha(rq, id, l, por) {
     if (numero == null) numero = await matriculaNova.proximaMatricula(rq);
     const r = (await rq().input("id", sql.Int, numero).input("nome", sql.NVarChar(200), l.Nome).input("c", sql.Int, l.CongregacaoId)
       .input("nasc", sql.Date, l.DataNascimento || null).input("sexo", sql.NChar(1), l.Sexo ? String(l.Sexo).trim() : null).input("ec", sql.NVarChar(20), l.EstadoCivil)
-      .input("email", sql.NVarChar(150), l.Email).input("tel", sql.NVarChar(20), l.Telefone).input("cpf", sql.Char(11), cpf)
+      .input("email", sql.NVarChar(150), email).input("tel", sql.NVarChar(20), telefone).input("cpf", sql.Char(11), cpf)
+      .input("nomeChave", sql.NVarChar(200), nomeChave).input("emailChave", sql.NVarChar(160), dadosUnicos.chaveEmail(email))
+      .input("telChave", sql.NVarChar(24), dadosUnicos.chaveTelefone(telefone))
       .input("mae", sql.NVarChar(150), l.NomeMae).input("pai", sql.NVarChar(150), l.NomePai).input("esc", sql.NVarChar(30), l.Escolaridade)
       .input("adm", sql.Date, l.DataAdmissao || null).input("fa", sql.NVarChar(30), l.FormaAdmissao).input("bat", sql.Date, l.DataBatismo || null)
       .query(`DECLARE @ocupada BIT = CASE WHEN EXISTS (SELECT 1 FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @id) THEN 1 ELSE 0 END;
-              DECLARE @donoCpf INT = NULL;
+              DECLARE @donoCpf INT = NULL, @donoNome INT = NULL, @donoEmail INT = NULL, @donoTel INT = NULL;
               IF @cpf IS NOT NULL SELECT TOP 1 @donoCpf = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE Cpf = @cpf;
-              IF @ocupada = 0 AND @donoCpf IS NULL
+              IF @nomeChave IS NOT NULL SELECT TOP 1 @donoNome = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE NomeChave = @nomeChave;
+              IF @emailChave IS NOT NULL SELECT TOP 1 @donoEmail = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE EmailChave = @emailChave;
+              IF @telChave IS NOT NULL SELECT TOP 1 @donoTel = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE TelefoneChave = @telChave;
+              IF @ocupada = 0 AND @donoCpf IS NULL AND @donoNome IS NULL AND @donoEmail IS NULL AND @donoTel IS NULL
               BEGIN
                 INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro, DataNascimento, Sexo, EstadoCivil, Email, Telefone, Cpf, NomeMae, NomePai,
                   Escolaridade, DataAdmissao, FormaAdmissao, DataBatismo)
                 VALUES (@id, @nome, @c, N'ATIVO', N'ARROLAMENTO', @nasc, @sexo, @ec, @email, @tel, @cpf, @mae, @pai, @esc, @adm, @fa, @bat);
                 DELETE FROM MatriculasLivres WHERE MembroId = @id;
               END
-              SELECT @ocupada AS ocupada, @donoCpf AS donoCpf`)).recordset[0];
+              SELECT @ocupada AS ocupada, @donoCpf AS donoCpf, @donoNome AS donoNome, @donoEmail AS donoEmail, @donoTel AS donoTel`)).recordset[0];
+    if (r.donoNome != null) {
+      // #124: uma ficha com o mesmo nome completo foi gravada depois da prévia: a linha fica de fora (o nome não repete), com o motivo, para a secretaria corrigir
+      await rq().input("id", sql.Int, id).input("l", sql.Int, Number(l.Linha)).query(`
+        UPDATE ImportacoesMembrosLinhas SET Acao = N'PROBLEMA', Estado = N'FORA', Problemas = N'NOME_EM_OUTRA_FICHA'
+        WHERE ImportacaoId = @id AND Linha = @l AND Estado = N'PENDENTE'`);
+      adiada = true;
+      break;
+    }
+    if (r.donoEmail != null) { email = null; avisosNovos.push("EMAIL_EM_OUTRA_FICHA"); }
+    if (r.donoTel != null) { telefone = null; avisosNovos.push("CELULAR_EM_OUTRA_FICHA"); }
     if (r.donoCpf != null) {
       // alguém gravou o mesmo CPF depois da prévia: entra sem ele, como possível repetida da ficha que tem o CPF
       if (repetidaMembro == null) repetidaMembro = Number(r.donoCpf);
@@ -679,7 +709,7 @@ async function gravarLinha(rq, id, l, por) {
     }
     // no número novo, outro cadastro pegou o mesmo número no mesmo instante: a próxima do sistema
     if (r.ocupada === true || r.ocupada === 1) numero = null;
-    feito = !(r.donoCpf != null) && !(r.ocupada === true || r.ocupada === 1);
+    feito = !(r.donoCpf != null) && !(r.ocupada === true || r.ocupada === 1) && r.donoEmail == null && r.donoTel == null;
   }
   if (adiada) return null;
   if (!feito) throw new Error(`importação: não foi possível gravar a linha ${l.Linha}`);
@@ -687,8 +717,9 @@ async function gravarLinha(rq, id, l, por) {
   if (numeroNovo) await abrirPendencia(rq, { membroId: numero, tipo: "NUMERO", detalhe: (DETALHE_NUMERO[motivo] || DETALHE_NUMERO.VAZIA)(l.MatriculaArquivo), por });
   if (repetidaMembro != null && repetidaMembro !== numero) await abrirPendencia(rq, { membroId: numero, tipo: "REPETIDA", outro: repetidaMembro, detalhe: DETALHE_REPETIDA, por });
   await rq().input("id", sql.Int, id).input("l", sql.Int, Number(l.Linha)).input("m", sql.Int, numero).input("nn", sql.Bit, numeroNovo).input("mn", sql.NVarChar(30), numeroNovo ? motivo : null)
-    .input("rm", sql.Int, repetidaMembro).query(`UPDATE ImportacoesMembrosLinhas SET Estado = N'IMPORTADA', MatriculaFinal = @m, NumeroNovo = @nn, MotivoNumero = @mn,
-      RepetidaMembro = @rm WHERE ImportacaoId = @id AND Linha = @l`);
+    .input("rm", sql.Int, repetidaMembro).input("av", sql.NVarChar(400), avisosNovos.length ? avisosNovos.join(",") : null)
+    .query(`UPDATE ImportacoesMembrosLinhas SET Estado = N'IMPORTADA', MatriculaFinal = @m, NumeroNovo = @nn, MotivoNumero = @mn,
+      RepetidaMembro = @rm, Avisos = CASE WHEN @av IS NULL THEN Avisos ELSE LEFT(CONCAT(Avisos + N',', @av), 400) END WHERE ImportacaoId = @id AND Linha = @l`);
   return { registroId: numero, acao: "Importou pessoa do sistema pago", usuarioId: por,
     dadosDepois: { importacaoId: id, linha: Number(l.Linha), congregacaoId: l.CongregacaoId == null ? null : Number(l.CongregacaoId), cpf: ficha.mascararCpf(cpf),
       numeroNovo, possivelRepetida: repetidaMembro != null } };

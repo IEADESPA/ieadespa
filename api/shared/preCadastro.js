@@ -6,6 +6,7 @@
 //  - a pessoa entra como CONGREGADO (ainda não é membro: a membresia vem pelo batismo/recepção, como sempre);
 //  - menor de 18 anos não entra sozinho: a secretaria confirma o consentimento do responsável (LGPD, art. 14) antes de aceitar.
 const ficha = require("./fichaMembro");
+const dadosUnicos = require("./dadosUnicos");
 
 const ORIGENS = new Set(["SITE", "LIDER", "SECRETARIA"]);
 const ESTADOS_CIVIS = ["SOLTEIRO", "CASADO", "VIUVO", "DIVORCIADO", "UNIAO_ESTAVEL"];
@@ -35,7 +36,11 @@ const PENDENCIAS = {
   MENOR_DE_IDADE: { rotulo: "Menor de 18 anos: confirmar o consentimento do responsável", quem: "a secretaria local" },
   POSSIVEL_REPETICAO: { rotulo: "Nome e nascimento parecidos com uma ficha que já existe: conferir se é a mesma pessoa", quem: "a secretaria local" },
   CPF_REPETIDO: { rotulo: "Este CPF já está numa ficha: corrigir junto com o cadastro mais antigo", quem: "a secretaria local ou a Secretaria Geral" },
-  CPF_EM_OUTRO_PRECADASTRO: { rotulo: "Este CPF já está noutro pré-cadastro aberto: corrigir junto com o mais antigo", quem: "a secretaria local ou a Secretaria Geral" }
+  CPF_EM_OUTRO_PRECADASTRO: { rotulo: "Este CPF já está noutro pré-cadastro aberto: corrigir junto com o mais antigo", quem: "a secretaria local ou a Secretaria Geral" },
+  // #124 (04/12/2026, "tudo trava"): o nome completo, o e-mail e o celular não repetem entre as fichas
+  NOME_REPETIDO: { rotulo: "Este nome completo já é de uma ficha: se for a mesma pessoa, use a ficha que já existe; se não, corrija o nome", quem: "a secretaria local ou a Secretaria Geral" },
+  EMAIL_REPETIDO: { rotulo: "Este e-mail já está numa ficha: corrija o e-mail (ou, se for a mesma pessoa, use a ficha que já existe)", quem: "a secretaria local ou a Secretaria Geral" },
+  TELEFONE_REPETIDO: { rotulo: "Este celular já está numa ficha: corrija o celular (ou, se for a mesma pessoa, use a ficha que já existe)", quem: "a secretaria local ou a Secretaria Geral" }
 };
 
 const MSG = {
@@ -71,13 +76,8 @@ function lerEmail(v) {
   if (e.length > EMAIL_MAX || !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/.test(e)) return { ok: false, mensagem: "E-mail inválido: confira." };
   return { ok: true, valor: e };
 }
-function lerTelefone(v) {
-  if (v === null || v === undefined || (typeof v === "string" && !v.trim())) return { ok: true, valor: null };
-  if (typeof v !== "string" && typeof v !== "number") return { ok: false, mensagem: "Telefone inválido." };
-  const d = String(v).replace(/\D/g, "");
-  if (d.length < 10 || d.length > 11) return { ok: false, mensagem: "Telefone com DDD: 10 ou 11 números." };
-  return { ok: true, valor: d };
-}
+// O celular: a régua de todos os caminhos (shared/dadosUnicos.js, lerCelular; reconferência de 09/12/2026): só os números com o DDD, sem o +55 e sem o 0.
+const lerTelefone = (v) => dadosUnicos.lerCelular(v);
 // A data AAAA-MM-DD existe no calendário? (o 30/02 e o mês 13 não; o banco recusaria com erro)
 const dataNoCalendario = (t) => typeof t === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(`${t}T00:00:00Z`)) && new Date(`${t}T00:00:00Z`).toISOString().slice(0, 10) === t;
 // A data (AAAA-MM-DD), que existe no calendário, entre 1900 e hoje.

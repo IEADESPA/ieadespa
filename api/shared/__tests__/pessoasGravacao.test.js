@@ -63,7 +63,7 @@ function regrasDaFicha(ficha) {
     [/FROM CargosMinisteriais WHERE Sigla/, (e) => ({ recordset: [{ Sigla: String(e.sigla).replace(/ +$/, "").toUpperCase(), x: 1 }] })],
     [/FROM SituacoesMembro WHERE Sigla/, (e) => { const s = String(e.sigla).replace(/ +$/, "").toUpperCase(); return { recordset: CATALOGO_SITUACAO.includes(s) ? [{ Sigla: s, x: 1 }] : [] }; }],
     [/sp_getapplock/, { recordset: [{ resultado: 0 }] }],
-    [/SELECT l\.EscopoTipo, l\.EscopoId FROM Lideranca l/, () => ({ recordset: mockCargo ? [{ EscopoTipo: mockCargo.tipo, EscopoId: mockCargo.id }] : [] })],
+    [/SELECT l\.EscopoTipo, l\.EscopoId[\s\S]*?FROM Lideranca l/, () => ({ recordset: mockCargo ? [{ EscopoTipo: mockCargo.tipo, EscopoId: mockCargo.id }] : [] })],
     [/SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id/, { recordset: [{ Nome: "Central" }] }],
     [/SELECT Nome FROM Congregacoes WHERE AreaId = @id/, { recordset: [{ Nome: "Central" }, { Nome: "Vila Nova" }] }],
     [/EmProcessoDeCargo/, () => ({ recordset: ficha ? [ficha] : [] })],
@@ -241,7 +241,7 @@ describe("tirar do rol ativo quem tem cargo de liderança", () => {
       [/AS CongregacaoNome, e\.Nome AS ExtensaoNome FROM MembroReferencia m/, { recordset: existe ? [{ CongregacaoNome: "Central", ExtensaoNome: null }] : [] }],
       [/UPDATE MembroReferencia SET Status = 'DESLIGADO'/, { recordset: [{ MembroId: 5 }], rowsAffected: [1] }],
       [/sp_getapplock/, { recordset: [{ resultado: 0 }] }],
-      [/SELECT l\.EscopoTipo, l\.EscopoId FROM Lideranca l/, () => ({ recordset: [{ EscopoTipo: mockCargo.tipo, EscopoId: mockCargo.id }] })],
+      [/SELECT l\.EscopoTipo, l\.EscopoId[\s\S]*?FROM Lideranca l/, () => ({ recordset: [{ EscopoTipo: mockCargo.tipo, EscopoId: mockCargo.id }] })],
       [/SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id/, { recordset: [{ Nome: "Central" }] }],
       [/SELECT Nome FROM Congregacoes WHERE AreaId = @id/, { recordset: [{ Nome: "Central" }, { Nome: "Vila Nova" }] }]
     ];
@@ -473,7 +473,8 @@ describe("tirar do rol ativo quem tem cargo de liderança", () => {
 
   test("quem tem cargo e continua ATIVO: a congregação salva a ficha sem a conferência", async () => {
     mockRegras.unshift(situacao(1));
-    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone: "91900000001" }) });
+    // (sem trocar o celular: o contato de quem tem cargo é do nível de cima desde 03/12/2026 — "o e-mail de quem tem cargo de liderança", abaixo)
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ estadoCivil: "CASADO" }) });
     expect(r.status).toBe(200);
     expect(consultouSituacao()).toBe(false);
   });
@@ -684,7 +685,7 @@ describe("a saída do rol de quem está em licença por candidatura fecha a lice
       [/UPDATE MembroReferencia SET Status = 'DESLIGADO'/, { recordset: [{ MembroId: 5, StatusAnterior: statusAnterior }], rowsAffected: [1] }],
       [/UPDATE LicencasCandidatura/, { recordset: [], rowsAffected: [1] }],
       [/sp_getapplock/, { recordset: [{ resultado: 0 }] }],
-      [/SELECT l\.EscopoTipo, l\.EscopoId FROM Lideranca l/, { recordset: [] }]
+      [/SELECT l\.EscopoTipo, l\.EscopoId[\s\S]*?FROM Lideranca l/, { recordset: [] }]
     ];
   };
 
@@ -723,15 +724,33 @@ describe("o e-mail de quem tem cargo de liderança", () => {
       expect(gravacoes()).toHaveLength(0);
     });
 
-  test("cargo local: a secretaria local troca o e-mail com a confirmação recente; sem ela, 428 e nada é gravado", async () => {
+  // Decisão do responsável (03/12/2026, na reconferência do login): o e-mail e o celular de quem tem cargo, só a própria pessoa ou a secretaria do NÍVEL DE
+  // CIMA (a régua da senha provisória). Antes (25/11) a secretaria do mesmo nível trocava.
+  test("cargo local: a secretaria local NÃO troca o e-mail nem o celular (403); a da área troca com a confirmação recente (sem ela, 428)", async () => {
     mockCargo = { tipo: "CONGREGACAO", id: 1 };
     comEmail();
-    const semFator = await chamar("POST", { token: localSemFator(), corpo: corpoFicha({ email: "nova@exemplo.org" }) });
-    expect(semFator.status).toBe(428);
-    expect(gravacoes()).toHaveLength(0);
     const r = await chamar("POST", { token: local(), corpo: corpoFicha({ email: "nova@exemplo.org" }) });
+    expect(r.status).toBe(403);
+    expect(r.body.mensagem).toMatch(/nível de cima/);
+    comEmail({ EmailAnterior: null, TelefoneAnterior: "(91) 98888-1111" });
+    const tel = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone: "(91) 97777-2222" }) });
+    expect(tel.status).toBe(403);
+    const mesmoNumero = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone: "91 98888 1111" }) });
+    expect(mesmoNumero.body.sucesso).toBe(true);
+    expect(gravacoes()).toHaveLength(1);
+    comEmail();
+    const area = (extra = {}) => sessao(78, { nivel: "AREA", escopoCongregacoes: ["Central", "Vila Nova"], ...extra });
+    const semFator = await chamar("POST", { token: area({ fator: { via: "NENHUM", em: Date.now() } }), corpo: corpoFicha({ email: "nova@exemplo.org" }) });
+    expect(semFator.status).toBe(428);
+    const r2 = await chamar("POST", { token: area(), corpo: corpoFicha({ email: "nova@exemplo.org" }) });
+    expect(r2.body.sucesso).toBe(true);
+    expect(gravacoes().at(-1).entradas.email).toBe("nova@exemplo.org");
+  });
+  test("cargo local: a própria pessoa troca o próprio e-mail pelo cadastro (com a confirmação recente)", async () => {
+    mockCargo = { tipo: "CONGREGACAO", id: 1 };
+    comEmail();
+    const r = await chamar("POST", { token: sessao(5, { nivel: "CONGREGACAO", escopoCongregacoes: ["Central"] }), corpo: corpoFicha({ email: "nova@exemplo.org" }) });
     expect(r.body.sucesso).toBe(true);
-    expect(gravacoes()[0].entradas.email).toBe("nova@exemplo.org");
   });
 
   test("cargo geral: a Geral troca, com a confirmação recente", async () => {
@@ -1081,10 +1100,11 @@ describe("a conferência de entrada vem antes de tudo o que depende da pessoa", 
 
   test("no limite de cada campo, grava como antes", async () => {
     mockCargo = null;   // sem cargo de liderança: o e-mail novo não passa pela regra do nível do cargo
-    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ nome: "a".repeat(200), telefone: "9".repeat(20), email: `${"a".repeat(138)}@exemplo.org`,
+    // o celular no limite (20 letras) com um número de verdade: grava só os números com o DDD (reconferência de 09/12/2026, N-1: shared/dadosUnicos.js, lerCelular)
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ nome: "a".repeat(200), telefone: "+55 (091) 98888-7777", email: `${"a".repeat(138)}@exemplo.org`,
       origem: "o".repeat(150), igrejaAnterior: "i".repeat(150), nomeLidoRito: "n".repeat(200), ministranteRito: "m".repeat(150), endereco: "r".repeat(300) }) });
     expect(r.body.sucesso).toBe(true);
-    expect(gravacoes()[0].entradas).toMatchObject({ telefone: "9".repeat(20), nome: "a".repeat(200) });
+    expect(gravacoes()[0].entradas).toMatchObject({ telefone: "91988887777", nome: "a".repeat(200) });
   });
 
   test("os campos vazios (vazio, zero, falso) continuam valendo como \"sem o dado\"", async () => {
@@ -1097,5 +1117,34 @@ describe("a conferência de entrada vem antes de tudo o que depende da pessoa", 
     const r = await chamar("POST", { token: local(), corpo: corpoFicha({ endereco: "r".repeat(301), enderecoPartes: { logradouro: "Rua das Flores", numero: "12" } }) });
     expect(r.body.sucesso).toBe(true);
     expect(gravacoes()[0].entradas.endereco).toBe("Rua das Flores, 12");
+  });
+});
+
+// Reconferência de 09/12/2026 (N-1): o cadastro completo gravava o celular como veio, e "91 98888-7777 zap" (ou com um espaço especial) ganhava no banco a
+// chave "#matrícula", que nunca colide. Agora ele passa pela régua de todos os caminhos (shared/dadosUnicos.js, lerCelular): só os números com o DDD.
+describe("o celular do cadastro completo: a régua de todos os caminhos", () => {
+  const local = () => sessao(77, { nivel: "CONGREGACAO", escopoCongregacoes: ["Central"] });
+  beforeEach(() => { mockCargo = null; });
+  test("com uma palavra, com um espaço especial ou com o +55: grava só os números com o DDD", async () => {
+    for (const telefone of ["91 98888-7777 zap", "91\u00a098888-7777", "+55 (91) 98888-7777", "091 98888-7777"]) {
+      mockConsultas = [];
+      const r = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone }) });
+      expect([telefone, r.body.sucesso]).toEqual([telefone, true]);
+      expect([telefone, gravacoes()[0].entradas.telefone]).toEqual([telefone, "91988887777"]);
+    }
+  });
+  test("o que não dá um número com o DDD: recusa com a frase da régua, sem gravar", async () => {
+    for (const telefone of ["91 98888-7777 r22", "98888-7777", "sem celular"]) {
+      mockConsultas = [];
+      const r = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone }) });
+      expect([telefone, r.body]).toEqual([telefone, { sucesso: false, mensagem: "Celular inválido: informe o número com o DDD (10 ou 11 números)." }]);
+      expect(gravacoes()).toHaveLength(0);
+    }
+  });
+  test("o mesmo texto que já está na ficha (a tela antiga reenvia o celular de antes da régua): fica como está e não impede o resto", async () => {
+    regrasDaFicha(fichaNoBanco({ TelefoneAnterior: "ramal 22" }));
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone: "ramal 22" }) });
+    expect(r.body.sucesso).toBe(true);
+    expect(gravacoes()[0].entradas.telefone).toBe("ramal 22");
   });
 });

@@ -5,11 +5,13 @@
 // Cobre:
 // - a migração 213: as tabelas, as colunas, os CHECKs e os índices; o banco recusa a divisão que não fecha, o estorno pela metade, o mesmo
 //   relatório em dois rateios que valem, a linha de outra congregação, o movimento RATEIO sem a linha (ou negativo) e o percentual que não soma 100;
-// - a página 1: só os relatórios fechados (o último repasse aceito do mês, com a parte da Geral) conferidos no período e ainda não rateados; o
-//   "Não aparecem" (o repasse a conferir, a congregação que ainda não fechou o mês anterior); o período errado;
+// - a página 1: cada repasse conferido no período e ainda não rateado, com os 60% DELE (ele, 10/12/2026: "O rateio é por repasse, não do mês"; o
+//   1º de Delta, que não fecha o mês, também entra, e os dois somam a parte da Geral do relatório, ao centavo); o "Não aparecem" (o repasse a
+//   conferir, as congregações que ainda não mandaram repasse no mês); o período errado;
 // - ratear: a divisão do desenho (Presidente 30% menos o dízimo do pastor, Tesouro Geral 60%, Convenção 10% mais o dízimo do pastor), o número
-//   do ano, cada parte no livro de cada centro de custo da Geral, a auditoria; o mesmo relatório duas vezes (409);
-// - a página 2, a congregação e a área (só o escopo; o mês; a área que escolhe uma);
+//   do ano, cada parte no livro de cada centro de custo da Geral (com o período do repasse), a auditoria; o mesmo repasse duas vezes (409); o
+//   repasse que não trouxe nada (409);
+// - a página 2, a congregação e a área (só o escopo; o mês; a área que escolhe uma; uma linha por repasse, o mais novo primeiro);
 // - estornar com o motivo: a linha sai, os movimentos ganham o estorno, o relatório volta à lista e se rateia de novo; o "Último estorno";
 // - a bateria de segurança: só a Geral vê a página 2, rateia e estorna (a área e a congregação recebem o MESMO 403, exista o rateio ou não); sem a
 //   permissão, 403; sem sessão, 401; a confirmação recente (428); o 404 igual; lixo em cada campo (nada gravado); as corridas (dois rateios do mesmo
@@ -30,6 +32,7 @@ const geralSemFator = sessao(TESOUREIRO_GERAL, { via: "SENHA", nivel: "GLOBAL", 
 const local = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Vila Nova E2E"]);
 const area = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Central E2E", "Vila Nova E2E"], "AREA");
 const conselho = LIDER(TESOUREIRA_LOCAL, ["conselho_fiscal"], ["Central E2E"]);
+const deDelta = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Delta E2E"]);
 
 const hoje = hojeBr(), agora = R.mesDe(hoje), anterior = R.mesAnterior(agora), antes = R.mesAnterior(anterior);
 const ontem = new Date(Date.parse(`${hoje}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
@@ -73,23 +76,25 @@ async function disparar(chamadas) {
 }
 const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["financeiro"] };
 
-// um relatório fechado de mentira (o último repasse do mês, aceito): a parte da Geral é 60% do arrecadado (sem despesas: provisório)
+// um repasse de mentira (aceito: o último fecha o relatório, e a parte da Geral é 60% do que o mês trouxe, sem despesas: provisório). `de` e
+// `ate`: o período (sem eles, o mês inteiro); `doMes`: o que o mês trouxe, com os anteriores (sem ele, só o deste)
 let recibo = 9000;
-async function fechamento(congregacaoId, mes, arrecadadoReais, { aceitoEm = "SYSUTCDATETIME()", ultimo = 1, situacao = "ACEITO", numero = 1 } = {}) {
-  const arr = centavos(arrecadadoReais), pg = Math.floor((arr * 60 + 50) / 100);
+async function fechamento(congregacaoId, mes, arrecadadoReais, { aceitoEm = "SYSUTCDATETIME()", ultimo = 1, situacao = "ACEITO", numero = 1, de = mes, ate = R.ultimoDia(mes),
+  doMes = arrecadadoReais } = {}) {
+  const arr = centavos(arrecadadoReais), mesTodo = centavos(doMes), pg = Math.floor((mesTodo * 60 + 50) / 100);
   const d = (cent) => (cent / 100).toFixed(2);
   const aceito = situacao === "ACEITO";
   recibo += 1;
   const cols = ["CongregacaoId", "Mes", "Numero", "De", "Ate", "Dizimos", "OfertaCulto", "OfertaVoluntaria", "Pix", "NPix", "Especie", "NFolhas", "VaiLevar", "Ultimo",
     "MandadoPor", "Situacao"];
-  const vals = [congregacaoId, `'${mes}'`, numero, `'${mes}'`, `'${R.ultimoDia(mes)}'`, d(arr), "0", "0", d(arr), 1, "0", 0, "0", ultimo, TESOUREIRA_LOCAL, `N'${situacao}'`];
+  const vals = [congregacaoId, `'${mes}'`, numero, `'${de}'`, `'${ate}'`, d(arr), "0", "0", d(arr), 1, "0", 0, "0", ultimo, TESOUREIRA_LOCAL, `N'${situacao}'`];
   if (aceito) {
     cols.push("Entregue", "AceitoPor", "AceitoEm", "ReciboAno", "ReciboNumero", "Codigo");
     vals.push("0", TESOUREIRO_GERAL, aceitoEm, ano, recibo, `N'E2E${recibo}'`);
   }
   if (aceito && ultimo) {
     cols.push("Arrecadado", "Despesas", "Liquido", "ParteGeral", "FechamentoProvisorio");
-    vals.push(d(arr), "0", d(arr), d(pg), 1);
+    vals.push(d(mesTodo), "0", d(mesTodo), d(pg), 1);
   }
   return Number(await escalar(`INSERT INTO FinRepasses (${cols.join(", ")}) OUTPUT INSERTED.RepasseId VALUES (${vals.join(", ")})`));
 }
@@ -121,10 +126,15 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   const F_CENTRAL = await fechamento(CENTRAL, anterior, 3600);
   const F_VILA = await fechamento(VILA, anterior, 9860);
   const F_BETA = await fechamento(BETA, anterior, 980, { aceitoEm: "DATEADD(DAY, -1, SYSUTCDATETIME())" });
-  await fechamento(VILA, antes, 0);                                                         // o mês sem arrecadação: parte da Geral zero, não entra
+  const F_ZERO = await fechamento(VILA, antes, 0);                                          // o mês sem arrecadação: os 60% zero, não entra
   await fechamento(CENTRAL, agora, 500, { situacao: "MANDADO" });                           // o último de agora esperando a Geral: "a conferir"
-  await fechamento(DELTA, anterior, 300, { ultimo: 0 });                                    // Delta ainda não fechou o mês anterior
-  ok(F_CENTRAL > 0 && F_VILA > 0 && F_BETA > 0, "os relatórios fechados de mentira");
+  // Delta manda 2 repasses no mês anterior, R$ 1.000,01 cada: os 60% do 1º são R$ 600,01; os do 2º (o que fecha), R$ 600,00, e os dois somam a
+  // parte da Geral do relatório, R$ 1.200,01 (cada um com os seus 60% arredondados daria R$ 1.200,02)
+  const dd = (n) => `${anterior.slice(0, 8)}${String(n).padStart(2, "0")}`, ULT = R.ultimoDia(anterior);
+  const D1 = await fechamento(DELTA, anterior, 1000.01, { ultimo: 0, numero: 1, ate: dd(10) });
+  const D2 = await fechamento(DELTA, anterior, 1000.01, { numero: 2, de: dd(11), doMes: 2000.02 });
+  const PER = `01 a ${ULT.slice(8, 10)}/${anterior.slice(5, 7)}`, PER_D1 = `01 a 10/${anterior.slice(5, 7)}`, PER_D2 = `11 a ${ULT.slice(8, 10)}/${anterior.slice(5, 7)}`;
+  ok(F_CENTRAL > 0 && F_VILA > 0 && F_BETA > 0 && D1 > 0 && D2 > 0, "os repasses de mentira");
 
   console.log("== o banco recusa ==");
   ok(await recusaNoBanco(`INSERT INTO FinRateios (Ano, Numero, Dia, FeitoPor, PctPresidente, PctTesouro, PctConvencao, PctDizimoPastor)
@@ -135,15 +145,22 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
 
   console.log("== a página 1 ==");
   let r = await pagina1(geral);
-  ok(r.status === 200 && r.body.de === hoje && r.body.ate === hoje && r.body.repasses.map((x) => x.id).join() === `${F_CENTRAL},${F_VILA}`
-    && r.body.repasses[0].parteGeral === 216000 && r.body.repasses[1].parteGeral === 591600 && r.body.repasses.every((x) => x.provisorio === true)
-    && r.body.repasses[0].congregacao === "Central E2E" && r.body.repasses[0].periodo === `01 a ${R.ultimoDia(anterior).slice(8, 10)}/${anterior.slice(5, 7)}`
+  ok(r.status === 200 && r.body.de === hoje && r.body.ate === hoje && r.body.repasses.map((x) => x.id).join() === `${F_CENTRAL},${F_VILA},${D1},${D2}`
+    && r.body.repasses[0].parteGeral === 216000 && r.body.repasses[1].parteGeral === 591600 && r.body.repasses.every((x) => !("provisorio" in x))
+    && r.body.repasses[0].congregacao === "Central E2E" && r.body.repasses[0].periodo === PER
     && r.body.repasses[0].recibo.startsWith(`${ano}-`) && r.body.repasses[0].conferidoEm.slice(0, 10) === hoje && r.body.ultimo === null && r.body.alem === 0,
-  "hoje: os 2 fechados hoje, com os 60%, o período do mês, o recibo e a hora (Beta, de ontem, e o mês sem arrecadação ficam fora)", r.body);
-  ok(r.body.naoAparecem === `Central E2E (repasse a conferir), a 1 que ainda não fechou ${R.nomeDoMes(anterior)} e os departamentos e secretarias (caixas próprios).`,
-    "o \"Não aparecem\": o último repasse esperando a Geral e a congregação que ainda não fechou o mês anterior", r.body.naoAparecem);
+  "hoje: os 4 conferidos hoje, com os 60%, o período, o recibo e a hora (Beta, de ontem, e o mês sem arrecadação ficam fora)", r.body);
+  ok(r.body.repasses[2].periodo === PER_D1 && r.body.repasses[2].parteGeral === 60001 && r.body.repasses[3].periodo === PER_D2 && r.body.repasses[3].parteGeral === 60000
+    && 60001 + 60000 === centavos(await escalar(`SELECT ParteGeral FROM FinRepasses WHERE RepasseId = ${D2}`)),
+  "uma linha por repasse: o 1º de Delta (que não fecha o mês) e o 2º, cada um com o período e os 60% dele; os dois somam a parte da Geral do relatório", r.body.repasses.slice(2));
+  const semRepasse = Number(await escalar(`SELECT COUNT(*) FROM Congregacoes cg WHERE cg.Ativa = 1
+    AND EXISTS (SELECT 1 FROM FinLancamentos l WHERE l.CongregacaoId = cg.CongregacaoId AND l.MesSoma = '${agora}' AND l.Valor IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM FinRepasses x WHERE x.CongregacaoId = cg.CongregacaoId AND x.Mes = '${agora}')`));
+  ok(r.body.naoAparecem === RR.naoAparecem({ aConferir: ["Central E2E"], semRepasse, mes: agora })
+    && r.body.naoAparecem.startsWith("Central E2E (repasse a conferir), ") && r.body.naoAparecem.endsWith(" e os departamentos e secretarias (caixas próprios)."),
+  `o "Não aparecem": o repasse esperando a Geral e as ${semRepasse} que ainda não mandaram repasse do mês`, r.body.naoAparecem);
   r = await pagina1(geral, { de: ontem, ate: hoje });
-  ok(r.status === 200 && r.body.repasses.map((x) => x.id).join() === `${F_BETA},${F_CENTRAL},${F_VILA}`, "de ontem até hoje: os 3, na ordem da conferência", r.body.repasses);
+  ok(r.status === 200 && r.body.repasses.map((x) => x.id).join() === `${F_BETA},${F_CENTRAL},${F_VILA},${D1},${D2}`, "de ontem até hoje: os 5, na ordem da conferência", r.body.repasses);
   for (const [query, msg] of [[{ de: hoje, ate: ontem }, "O começo vem depois do fim: confira o período."], [{ de: "2027-02-30" }, "Confira o período."],
     [{ ate: "2999-01-01" }, "Depois de hoje: confira o período."], [{ de: "2020-01-01", ate: hoje }, "No máximo um ano de cada vez."]]) {
     r = await pagina1(geral, query);
@@ -173,7 +190,7 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   console.log("== lixo no ratear (nada gravado) ==");
   let quebras = [];
   const antesDoLixo = await retrato();
-  const candidatos = new Set([F_CENTRAL, F_VILA, F_BETA]);
+  const candidatos = new Set([F_CENTRAL, F_VILA, F_BETA, D1, D2]);
   for (const v of LIXO.concat([[F_CENTRAL, F_CENTRAL], [F_CENTRAL, "x"], [0], [-5], [2 ** 40], Array.from({ length: 501 }, (_, i) => i + 1)])) {
     if (Array.isArray(v) && v.length && v.length <= 500 && v.every((id) => candidatos.has(id)) && new Set(v).size === v.length) continue;   // é um pedido de verdade
     const corpo = v === undefined ? {} : { repasses: v };
@@ -186,9 +203,8 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   ok(r.status === 422 && r.body.mensagem === "No máximo 500 repasses num rateio.", "mais de 500 de uma vez: 422", r.body);
   r = await ratear(geral, [F_CENTRAL, 999999]);
   ok(r.status === 409 && r.body.mensagem === "Um dos repasses marcados já foi rateado ou mudou. Confira a lista de novo.", "um relatório que não existe na lista: 409, nada rateado", r.body);
-  const semFechamento = Number(await escalar(`SELECT TOP 1 RepasseId FROM FinRepasses WHERE Ultimo = 0 ORDER BY RepasseId`));
-  r = await ratear(geral, [semFechamento]);
-  ok(r.status === 409, "o repasse que não fecha o mês não se rateia", r.body);
+  r = await ratear(geral, [F_ZERO]);
+  ok(r.status === 409, "o repasse que não trouxe nada não se rateia", r.body);
 
   console.log("== ratear ==");
   r = await ratear(geral, [F_BETA, F_CENTRAL, F_VILA]);
@@ -208,15 +224,15 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
     && movs1.filter((x) => x.ParteRateio === "PRESIDENTE").every((x) => x.Codigo === "GERAL_PRESIDENTE")
     && movs1.filter((x) => x.ParteRateio === "TESOURO").every((x) => x.Codigo === "GERAL_TESOURO")
     && movs1.filter((x) => ["FUNDO", "DIZIMO_PASTOR"].includes(x.ParteRateio)).every((x) => x.Codigo === "GERAL_CONVENCAO")
-    && movs1.some((x) => x.Descricao === `Dízimo do pastor · rateio ${NUM1} · Vila Nova E2E, ${R.nomeDoMes(anterior)}`)
-    && movs1.some((x) => x.Descricao === `Rateio ${NUM1} · Central E2E, ${R.nomeDoMes(anterior)}`), "12 movimentos: cada parte no livro do centro dela, hoje, com a descrição", movs1);
+    && movs1.some((x) => x.Descricao === `Dízimo do pastor · rateio ${NUM1} · Vila Nova E2E, ${PER}`)
+    && movs1.some((x) => x.Descricao === `Rateio ${NUM1} · Central E2E, ${PER}`), "12 movimentos: cada parte no livro do centro dela, hoje, com a descrição (o período do repasse)", movs1);
   ok(await somaDoCentro("GERAL_PRESIDENTE") === 233928 && await somaDoCentro("GERAL_TESOURO") === 519840 && await somaDoCentro("GERAL_CONVENCAO") === 112632,
     "os livros: Presidente 2.339,28, Tesouro Geral 5.198,40, Convenção 1.126,32 (somam 8.664,00)");
   ok(Number(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'FinRateios' AND RegistroId = ${RAT1} AND Acao = N'FIN_RATEIO'`)) === 1, "a auditoria do rateio");
   r = await ratear(geral, [F_CENTRAL]);
   ok(r.status === 409, "o mesmo relatório de novo: 409", r.body);
   r = await pagina1(geral, { de: ontem, ate: hoje });
-  ok(r.status === 200 && r.body.repasses.length === 0 && r.body.ultimo === RAT1, "a página 1 fica vazia e aponta o último rateio", r.body);
+  ok(r.status === 200 && r.body.repasses.map((x) => x.id).join() === `${D1},${D2}` && r.body.ultimo === RAT1, "a página 1 fica só com os de Delta e aponta o último rateio", r.body);
 
   console.log("== o banco recusa (com o rateio feito) ==");
   const L1 = Number(linhas1[1].RateioRepasseId);
@@ -251,6 +267,7 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   r = await pagina1(local);
   ok(r.status === 200 && r.body.nivel === "local" && r.body.congregacao === "Vila Nova E2E" && r.body.mes === anterior && r.body.linhas.length === 1
     && r.body.linhas[0].parteGeral === 591600 && r.body.linhas[0].rateio === NUM1 && r.body.linhas[0].conferido === hoje && r.body.total.presidente === 159732
+    && r.body.linhas[0].periodo === PER
     && r.body.meses.join() === anterior && !("repasses" in r.body), "a congregação: os 60% dela no mês do último rateio, para onde foram (e nada da página 1)", r.body);
   r = await pagina1(area);
   ok(r.status === 200 && r.body.nivel === "area" && r.body.linhas.map((x) => x.congregacao).join() === "Central E2E,Vila Nova E2E" && r.body.total.parteGeral === 216000 + 591600
@@ -302,7 +319,7 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   r = await estornar(geral, BASE);
   ok(r.status === 409 && r.body.mensagem === "Uma das linhas já foi estornada. Confira o rateio de novo.", "estornar de novo: 409", r.body);
   r = await pagina1(geral, { de: ontem, ate: hoje });
-  ok(r.status === 200 && r.body.repasses.map((x) => x.id).join() === String(F_VILA), "Vila Nova volta para a lista do que ratear", r.body.repasses);
+  ok(r.status === 200 && r.body.repasses.map((x) => x.id).join() === `${F_VILA},${D1},${D2}`, "Vila Nova volta para a lista do que ratear", r.body.repasses);
   r = await pagina1(local);
   ok(r.status === 200 && r.body.linhas.length === 0 && r.body.meses.length === 0, "a congregação não vê mais o rateio estornado", r.body);
   r = await ver(geral, RAT1);
@@ -328,6 +345,20 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   ok([e1.status, e2.status].sort().join() === "201,409" && Number(await escalar(`SELECT COUNT(*) FROM FinMovimentosCentro e JOIN FinMovimentosCentro m ON m.MovimentoId = e.EstornoDeId
     WHERE m.RateioRepasseId = ${LN}`)) === 4, "dois estornos da mesma linha juntos: um vence, o outro 409 (4 estornos, não 8)", [e1, e2]);
   ok(RAT2 > RAT1, "os rateios em ordem");
+
+  console.log("== os 2 repasses de Delta, cada um com os seus 60% ==");
+  r = await ratear(geral, [D1, D2]);
+  const NUM4 = RR.numeroDoRateio(ano, 4);
+  ok(r.status === 201 && r.body.numero === NUM4 && r.body.mensagem === `Rateio ${NUM4} feito: os 60% de 2 repasses, R$ 1.200,01, foram para o Presidente, o Tesouro Geral e a Convenção.`,
+    "o rateio dos 2 repasses de Delta: R$ 1.200,01, a parte da Geral do relatório", r.body);
+  const linhas4 = await q(`SELECT RepasseId, ParteGeral FROM FinRateioRepasses WHERE RateioId = ${r.body.id} ORDER BY RateioRepasseId`);
+  const movs4 = await q(`SELECT m.Descricao FROM FinMovimentosCentro m JOIN FinRateioRepasses x ON x.RateioRepasseId = m.RateioRepasseId WHERE x.RateioId = ${r.body.id}`);
+  ok(linhas4.map((x) => `${x.RepasseId}:${centavos(x.ParteGeral)}`).join() === `${D1}:60001,${D2}:60000`
+    && movs4.some((x) => x.Descricao === `Rateio ${NUM4} · Delta E2E, ${PER_D1}`) && movs4.some((x) => x.Descricao === `Rateio ${NUM4} · Delta E2E, ${PER_D2}`),
+  "uma linha por repasse, e o livro diz o período de cada um", { linhas4, movs4 });
+  r = await pagina1(deDelta);
+  ok(r.status === 200 && r.body.mes === anterior && r.body.linhas.map((x) => `${x.periodo}:${x.parteGeral}`).join() === `${PER_D2}:60000,${PER_D1}:60001`
+    && r.body.total.parteGeral === 120001, "a congregação: uma linha por repasse, o mais novo primeiro, e os 60% do mês", r.body);
 
   console.log("== o plano de volta B da 213 ==");
   const antesDaVolta = await retrato();

@@ -2,8 +2,9 @@
 // rota FinRateio, financeiro/rateio). Tela aprovada: rodada 21, "r21-rateio", opção 1 (versão única: "do rateio, já vai para cada um, seu
 // próprio centro de custo e não precisa ficar lançando no centro de custo").
 //
-// - O rateio divide só os 60% da Geral: a parte da Geral de cada relatório fechado (o último repasse do mês, r27: "do saldo sai só a parte da
-//   Geral"; nada de adiantado esperando). Os 40% da congregação já ficaram com ela no fechamento e não aparecem aqui.
+// - O rateio divide só os 60% da Geral, REPASSE POR REPASSE (ele, 10/12/2026: "O rateio é por repasse, não do mês"; o desenho mostra cada repasse
+//   conferido): os 60% do que o repasse trouxe, assim que a Geral o confere. A soma dos repasses do mês é, ao centavo, a parte da Geral do relatório
+//   que o último fecha (parteDoRepasse). Os 40% da congregação ficam com ela e não aparecem aqui.
 // - Presidente 30%, Tesouro Geral 60%, Convenção 10% (os Parâmetros que ele deu em 19/11/2026). O dízimo do pastor é 10% dos 30% do Presidente e
 //   vai para a Convenção: o Presidente fica com o que sobra; a Convenção tem as duas entradas, o fundo convencional e o dízimo do pastor.
 // - Cada repasse se divide sozinho (o meio centavo sobe, como no fechamento do repasse); o centavo que sobra do arredondamento fica no Tesouro
@@ -12,6 +13,7 @@
 // - Não se desfaz nem se reabre: um erro se corrige com ESTORNO, com o motivo (o repasse estornado volta à lista do que ratear).
 // Valores em centavos; dias "AAAA-MM-DD" (o dia de Brasília).
 const L = require("./finLancamentos");
+const RP = require("./finRepasses");
 
 /** os Parâmetros (19/11/2026): os 60% da Geral em 3 centros; o dízimo do pastor em % dos 30% do Presidente */
 const PERCENTUAIS = Object.freeze({ presidente: 30, tesouro: 60, convencao: 10, dizimoPastor: 10 });
@@ -24,6 +26,15 @@ const CAMPO_DA_PARTE = { PRESIDENTE: "presidente", TESOURO: "tesouro", FUNDO: "f
 /** p% de x centavos, ao centavo mais perto (meio centavo sobe) */
 const pct = (x, p) => Math.floor((x * p + 50) / 100);
 const idValido = (v) => Number.isInteger(v) && v > 0 && v <= 2147483647;
+
+const centavosInteiros = (v) => Number.isInteger(v) && v >= 0;
+/** os 60% da Geral de um repasse (centavos): os 60% do que o mês somou até ele menos os 60% do que somou até o anterior (`antes`: o que os repasses
+ *  anteriores do mesmo mês trouxeram; `trouxe`: os dízimos e as ofertas lançados no período dele). Assim o arredondamento não sobra nem falta: a soma
+ *  dos repasses do mês é a parte da Geral do relatório que fecha (RP.fechamentoDoMes), enquanto as despesas congregacionais não entram (#137). */
+function parteDoRepasse({ antes, trouxe }) {
+  if (!centavosInteiros(antes) || !centavosInteiros(trouxe)) throw new Error("o que os repasses trouxeram, em centavos inteiros");
+  return RP.fechamentoDoMes(antes + trouxe).parteGeral - RP.fechamentoDoMes(antes).parteGeral;
+}
 
 /** a divisão dos 60% de um repasse (centavos): o Presidente (os 30% menos o dízimo do pastor), o dízimo do pastor, o Tesouro Geral (o resto, com
  *  o centavo do arredondamento), o fundo convencional (10%) e a Convenção (o fundo + o dízimo do pastor) */
@@ -47,7 +58,7 @@ function movimentosDaDivisao(d) {
   return PARTES.map(([parte, centro]) => ({ parte, centro, valor: d[CAMPO_DA_PARTE[parte]] })).filter((m) => m.valor > 0);
 }
 
-/** ratear: os repasses marcados (os fechamentos conferidos e ainda não rateados; `candidatos`: Map id → linha, lidos com a trava) */
+/** ratear: os repasses marcados (os conferidos e ainda não rateados; `candidatos`: Map id → linha, lidos com a trava) */
 function validarRatear(d, { candidatos }) {
   const ids = d && d.repasses;
   if (!Array.isArray(ids)) return { ok: false, mensagem: "Marque o que vai ratear." };
@@ -89,23 +100,23 @@ function lerPeriodo(q, hoje) {
 /** "R-2027-0001": o número do rateio, por ano */
 const numeroDoRateio = (ano, n) => `R-${ano}-${String(n).padStart(4, "0")}`;
 
-/** a descrição do movimento no livro do centro: o rateio, a congregação e o mês do relatório */
-function descricaoDoMovimento({ parte, numero, congregacao, mes }) {
-  const base = `${congregacao}, ${L.nomeDoMes(mes)}`;
+/** a descrição do movimento no livro do centro: o rateio, a congregação e o período do repasse */
+function descricaoDoMovimento({ parte, numero, congregacao, periodo }) {
+  const base = `${congregacao}, ${periodo}`;
   if (parte === "DIZIMO_PASTOR") return `Dízimo do pastor · rateio ${numero} · ${base}`;
   if (parte === "FUNDO") return `Fundo convencional · rateio ${numero} · ${base}`;
   return `Rateio ${numero} · ${base}`;
 }
 
-/** o "Não aparecem" da página 1: os repasses a conferir, as congregações que ainda não fecharam o mês e os departamentos e secretarias */
-function naoAparecem({ aConferir, semFechar, mes }) {
+/** o "Não aparecem" da página 1: os repasses a conferir, as congregações que ainda não mandaram repasse no mês e os departamentos e secretarias */
+function naoAparecem({ aConferir, semRepasse, mes }) {
   const partes = [];
   if (aConferir.length) {
     const nomes = aConferir.length > 4 ? `${aConferir.slice(0, 3).join(", ")} e mais ${aConferir.length - 3}`
       : aConferir.length === 1 ? aConferir[0] : `${aConferir.slice(0, -1).join(", ")} e ${aConferir[aConferir.length - 1]}`;
     partes.push(`${nomes} (${aConferir.length === 1 ? "repasse a conferir" : "repasses a conferir"})`);
   }
-  if (semFechar > 0) partes.push(semFechar === 1 ? `a 1 que ainda não fechou ${L.nomeDoMes(mes)}` : `as ${semFechar} que ainda não fecharam ${L.nomeDoMes(mes)}`);
+  if (semRepasse > 0) partes.push(semRepasse === 1 ? `a 1 que ainda não mandou repasse de ${L.nomeDoMes(mes)}` : `as ${semRepasse} que ainda não mandaram repasse de ${L.nomeDoMes(mes)}`);
   const deptos = "os departamentos e secretarias (caixas próprios)";
   return partes.length ? `${partes.join(", ")} e ${deptos}.` : `${deptos}.`;
 }
@@ -120,8 +131,8 @@ const mensagemDoEstorno = ({ numero, n }) => (n === 1
   : `Estornadas ${n} linhas do rateio ${numero}, com o motivo. Os repasses voltam para a lista do que ratear.`);
 /** a caixa "Último estorno" da página 2: o dia, a congregação, o motivo e quem estornou */
 const ultimoEstornoTexto = ({ dia, congregacao, motivo, quem }) => `${dmTexto(dia)}, ${congregacao} · ${motivo}${quem ? ` · ${quem}, com o motivo` : ""}`;
-/** o mês que as congregações estão fechando (o "Não aparecem"): o anterior ao do fim do período; o de agora só fecha no fim dele */
-const mesQueFecha = (ate) => L.mesAnterior(L.mesDe(ate));
+/** o mês do "Não aparecem": o do fim do período (os repasses dele vão chegando) */
+const mesDoPeriodo = (ate) => L.mesDe(ate);
 
-module.exports = { PERCENTUAIS, PARTES, MAX_REPASSES, MAX_MOTIVO, dividir, somar, movimentosDaDivisao, validarRatear, validarEstorno, lerPeriodo, numeroDoRateio,
-  descricaoDoMovimento, naoAparecem, mensagemDoRateio, mensagemDoEstorno, ultimoEstornoTexto, mesQueFecha };
+module.exports = { PERCENTUAIS, PARTES, MAX_REPASSES, MAX_MOTIVO, parteDoRepasse, dividir, somar, movimentosDaDivisao, validarRatear, validarEstorno, lerPeriodo, numeroDoRateio,
+  descricaoDoMovimento, naoAparecem, mensagemDoRateio, mensagemDoEstorno, ultimoEstornoTexto, mesDoPeriodo };

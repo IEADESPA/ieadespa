@@ -198,6 +198,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   resposta medido com e sem ficha, com e sem o tempo fixo; rajadas em vários processos contra os limites; o mesmo envio repetido, em sequência e em
   quatro processos; a trava do CPF ocupada e o reenvio que avalia; o texto e a versão do consentimento), a parte 6 (22/11/2026: o banco lento, simulado
   por outro processo que segura a tabela inteira; a resposta nunca passa do tempo fixo, o que não cabe é desfeito) e `e2e-90` (o pré-cadastro e a fila).
+  Desde a #146 (10/12/2026) cada pessoa desses dois roteiros tem o seu celular e o seu e-mail (desde a #124 o repetido vai para a correção), e o `e2e-90`
+  confere de propósito o envio do site com o celular e o e-mail de outra ficha: a mesma resposta, a correção e nenhuma ficha nova.
   A ponte aceita o limite por pedido do driver (`requestTimeout`): o comando é cancelado no banco e o erro sai com o código `ETIMEOUT`, como no tedious.
 - **FASE 10, a importação dos membros do sistema pago** (migração 185), base `cenario-185` (`bash rodar.sh preparar-185`: a `cenario-184` com a 185 aplicada
   duas vezes): `e2e-96` (só a Secretaria Geral; a prévia e a que substitui a anterior; a lista e o CSV sem dado pessoal; a confirmação com o 428; a

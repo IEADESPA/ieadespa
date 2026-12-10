@@ -364,4 +364,10 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - O aceite digital exige o hash do texto que a tela mostrou: o `POST` do `lib.js` o busca em Meu Painel (`termoHashDo`) sozinho; passe `termoHash` no
   corpo só para testar hash velho ou forjado. Nas corridas (`e2e-6`), calcule o hash no processo principal e leve-o no corpo de cada chamada.
 - "Líder" = liderança territorial **com a permissão `pessoas`**: o token dos roteiros só com as permissões dos setores não é líder.
+- Roteiro que escolhe o mês pelo relógio de verdade quebra quando o mês vira (issue #152: em janeiro de 2027 o "mês anterior" é dezembro de 2026, que
+  a virada do Financeiro recusa). Os roteiros do Financeiro carregam o `relogio.js` antes do `lib.js` e andam num dia fixo (`RELOGIO.fixar`; um
+  trecho noutro dia, `RELOGIO.em`); o `worker.js` herda o mesmo dia. O banco anda junto: o servidor compara o "hoje" do Node com o que o banco
+  carimba, e o `shim-mssql.js` leva ao mesmo dia o texto das consultas e os DEFAULTs com `sysutcdatetime()` (a `dbo.E2E_Agora()`, só no banco
+  restaurado do roteiro). Para provar que um roteiro não depende do dia de hoje:
+  `E2E_RELOGIO=2027-01-15T15:00:00Z NODE_OPTIONS="--require <caminho>/relogio.js" bash rodar.sh roteiro ...`.
 - Quem indicou ou aprovou a pessoa não registra a ficha dela em setor com poder: registre com outra pessoa da Diretoria (`GERAL(1002, TUDO)`).

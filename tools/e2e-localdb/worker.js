@@ -1,10 +1,10 @@
 // worker.js — um processo = uma conexão própria. Espera o instante T0 e faz UMA chamada ao handler real, imprimindo { status, body }. Uso: node -r ./shim-mssql.js worker.js '<json>'
 // `handler`: setores | vistorias | menores | escalas | habilitacao (as rotas HTTP); ou `funcao: { modulo: "ministerioMenoresDb", nome, args }` para chamar direto uma função de banco (a rotina diária).
+// o relógio do roteiro (relogio.js, a issue #152): com E2E_RELOGIO_DESVIO no ambiente, a corrida anda no mesmo dia que ele, e o T0 é o mesmo
+require("./relogio");
 const L = require("./lib");
 const { chamar, GERAL, LIDER, PIN, API, path, obterPool } = L;
 const spec = JSON.parse(process.argv[2]);
-// o roteiro que roda como a homologação (lib.comoHomologacao): a corrida também
-if (process.env.E2E_COMO_HOMOLOGACAO === "1") L.comoHomologacao();
 const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "GestaoVistoriasAntecedentes/index.js", menores: "GestaoMinisterioMenores/index.js", escalas: "GestaoEscalas/index.js", habilitacao: "GestaoHabilitacaoVoluntarios/index.js", protecao: "GestaoProtecaoMenores/index.js", ajuda: "ProtecaoAjuda/index.js", verificador: "ProtecaoVerificador/index.js", checkin: "GestaoCheckinInfantil/index.js", consentimento: "GestaoConsentimentoMenor/index.js", agendador: "NotificacoesAgendador/index.js", cuidado: "GestaoCuidadoPastoral/index.js",
   // Trava 7-C (decisões de 23/10/2026): o fornecedor ligado à matrícula e a saída com os avisos do voluntário (e2e-46)
   fornecedores: "GestaoFornecedores/index.js", saidas: "GestaoSaidas/index.js",

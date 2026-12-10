@@ -3,9 +3,12 @@
 // (shared/juntarFichasDb.js, lerMapa): as tabelas Fin* entram sozinhas (20 colunas em 13 tabelas, em 10/12/2026). Este roteiro prova que entram de verdade e que nada se perde: a pessoa da ficha
 // repetida é a tesoureira de Vila Nova e também dizimista, e a ficha que sai (a mais nova) recebeu o bloco, lançou a folha (e é a dizimista dela),
 // mandou o repasse e informou um Pix. Depois de juntar, tudo aponta para a ficha que fica; desfazer devolve tudo à que saiu.
-// Base: cenario-200 (todas as migrações do Financeiro). Lança com o dia de hoje (dezembro de 2026): roda como a homologação (lib.comoHomologacao).
+// Base: cenario-200 (todas as migrações do Financeiro). O relógio é fixo (relogio.js, a issue #152): o roteiro anda em 15/03/2027, na produção (o
+// mês anterior é fevereiro). Com o relógio de verdade, em janeiro de 2027 o anterior seria dezembro de 2026, que a virada recusa.
 //   BASE=cenario-200 bash rodar.sh roteiro e2e-200j-financeiro-juntar-fichas.js
 // Dados de mentira.
+const RELOGIO = require("./relogio");
+RELOGIO.fixar(RELOGIO.DEPOIS_DA_VIRADA);
 const L = require("./lib");
 const { q, escalar, ok, fim, GET, POST, GERAL, LIDER, PIN, API, path, hojeBr, obterPool } = L;
 const { chamarRota } = require("./lib-afm");
@@ -36,7 +39,6 @@ const existe = async (id) => Number(await escalar(`SELECT COUNT(*) FROM MembroRe
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje} ==`);
-  L.comoHomologacao();
   await obterPool();
   await L.importacaoConcluida();
 

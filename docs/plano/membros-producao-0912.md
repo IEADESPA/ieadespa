@@ -1,7 +1,7 @@
 # Membros na produção: as pendências, o juntar fichas, os dados que não repetem e o login novo (09/12/2026)
 
-Ramo `producao-membros-0912` → `main`. Issues #113, #114, #118, #109, #111, #124, #120 e #92 (S9 e S10). Marco: Membros na
-produção (18/12/2026).
+Ramo `producao-membros-0912` → `main`. Issues #113, #114, #118, #109, #111, #124, #120, #92 (S9 e S10) e #90 (M-1 e M-2).
+Marco: Membros na produção (18/12/2026).
 
 O ramo nasceu da `main` (aeb6b775) e recebeu, com `--no-ff`, **os ramos de cada mudança**, nunca o `homolog` (regra do
 `CLAUDE.md`). O que está na homologação e não vai aqui fica listado em "O que NÃO vai neste PR".
@@ -14,7 +14,7 @@ pela chave. O Financeiro (1ª leva) depende disso. Por isso:
 
 1. Mesclar **este PR primeiro** e esperar o "DEPLOY OK" e a conferência "Depois do deploy" (abaixo).
 2. Só então o PR do Financeiro. O ramo de produção do Financeiro recebe a `main` (com este PR) antes de ir; a versão da casca do
-   service worker dele fica acima da v107 deste ramo.
+   service worker dele fica acima da **v110** deste ramo (era a v107 antes dos ajustes de 09/12).
 3. Se for preciso voltar este PR depois que o Financeiro já estiver na produção, volta-se o Financeiro primeiro (ele perderia a
    chave da Geral).
 
@@ -40,6 +40,12 @@ Em linguagem de quem usa:
   começam depois da importação (#114); a tela de Desligamentos diz o que fazer até a saída nova (#118).
 - **Segurança (#92):** o roteiro que prova que todo perfil da Geral e o Conselho Fiscal entram só com a chave (S9; a regra
   está no login); e o verificador de segredos (gitleaks) em todo envio de código ao GitHub (S10).
+- **Os ajustes de 09/12 (#90 e a régua do celular da #124):** só a secretaria liga e desliga os parentes da ficha; a tela
+  "Meus vínculos" do membro só mostra os parentes que a secretaria ligou (M-1). A pergunta do site "este e-mail é de membro?"
+  só responde com a chave combinada entre o site e o sistema; sem ela, recusa (M-2). O mesmo celular escrito com o +55 ou o
+  0 não conta como troca do contato de quem tem cargo (não pede a secretaria do nível de cima à toa). A secretária da
+  congregação pode ser um papel criado na tela de Papéis, só com "pessoas", preso à congregação: o roteiro `e2e-110` prova
+  que ela fica só na congregação dela (nada novo construído).
 
 ### As mesclas, nesta ordem
 
@@ -52,14 +58,17 @@ Em linguagem de quem usa:
 | 77b2642d | O `e2e-500` espera o celular só com os números e o DDD | O roteiro do login é de antes da régua do celular da #124 (b97615bf); só a expectativa muda. No `homolog`, o mesmo roteiro tem a mesma expectativa velha |
 | 18b0b452 | `origin/seguranca-92-chave-geral` (5a5d4d34): o `e2e-500b-geral-chave.js` | Conflito só de posição no README do e2e |
 | 18aaa5b5 | `origin/ci-verificador-segredos` (d132fc7d): o fluxo do gitleaks, `.gitleaks.toml`, `.gitleaksignore` e a seção 11 do `SECRETS.md` | Sem conflito |
+| ad5c18c1 | `origin/membros-ajustes-0912` (cbb569ba, 10/12): o +55, o M-2, o M-1 e os roteiros `e2e-109` e `e2e-110` | Conflito na casca (fica a **v110**: a v107 daqui e a v109 dos ajustes juntas; nenhum ramo usa a v110), no README do e2e (os dois lados; a frase do `e2e-152` que os dois tinham fica uma só) e no `app/svelte` (fica o daqui: o `front/` mesclado é idêntico ao deste ramo) |
 
 Cada mescla foi comparada, arquivo por arquivo, com o diff do próprio ramo: as únicas diferenças são a versão da casca e o M-3.
-O `app/svelte` foi gerado de novo (`npm run build` e `npm run conferir`) depois de cada mescla que mexeu no `front/`.
+O `app/svelte` foi gerado de novo (`npm run build` e `npm run conferir`) depois de cada mescla que mexeu no `front/`. Na ad5c18c1,
+o diff dos commits próprios dos ajustes (8ee395a2..cbb569ba, menos os três arquivos resolvidos à mão) se aplica ao contrário
+sem erro (`git apply --check -R`): nada deles se perdeu; e o `npm run build` não mudou nada no `app/svelte`.
 
 ### Ainda entra neste ramo
 
-- [ ] `membros-ajustes-0912` (do `v10-membros-unicos`: o "telefone mudou" comparando o número limpo; o `VerificarContaMembro`
-  fechado sem a chave), quando o outro agente terminar. Depois da mescla: `node --check`, o jest e os e2e 500, 107 e 93.
+- [x] `membros-ajustes-0912` (cbb569ba), mesclado em 10/12 (ad5c18c1). Depois da mescla: `node --check` (18 arquivos, nenhuma
+  falha), o jest inteiro e os e2e (ver "Os testes").
 
 ### O que NÃO vai neste PR
 
@@ -74,15 +83,24 @@ O `app/svelte` foi gerado de novo (`npm run build` e `npm run conferir`) depois 
 ## Conferências (Regras de Gestão, Seção 3.3, e `CLAUDE.md`, regra 1)
 
 - [ ] O portão aprovou (o `revisor` no ramo, antes da produção)
-- [x] Passou na homologação: o mesmo conteúdo está no `homolog` desde 6e60c4d2 ("Governanca - CI/CD", run 48386810134,
-  sucesso, 09/12/2026)
+- [x] Homologação dispensada por ordem do responsável (09/12); valem os e2e no LocalDB e o portão do revisor
 - [ ] O responsável deu o OK
 - [x] Os testes rodaram de verdade: ver "Os testes"
 - [ ] A cópia do banco antes de mesclar e a consulta da 504 (abaixo), com o nome, a hora e o resultado anotados
 - [ ] As linhas no `CHANGELOG.md` (abaixo) e o tempo real nas issues
 - [x] As mudanças de escopo do login e da #111 já estão no `docs/gestao/MUDANCAS.md`
 
-## Os testes (09/12/2026)
+## Os testes
+
+### 10/12/2026, depois da mescla dos ajustes (ad5c18c1)
+
+- jest inteiro (`api/`): **231 suítes, 7.821 de 7.821**.
+- `node --check` nos 18 `.js` que a mescla trouxe: nenhuma falha.
+- `front/`: `npm run check` sem erro nem aviso (152 arquivos); `npm run build` não muda nada no `app/svelte`; `npm run conferir`
+  diz que a saída corresponde ao fonte.
+- e2e de 10/12: em andamento (108, 91, 152, 109, 110, 500, 500b, os dois 107 e 93, na base `cenario-prod-membros`).
+
+### 09/12/2026
 
 - `node --check` em todos os `.js` mudados no ramo: nenhuma falha (sem o ajuste do M-3:
   `SyntaxError: Identifier 'telefoneAnterior' has already been declared`).
@@ -210,6 +228,11 @@ Para a seção do dia da produção:
   nome, data e motivo) e guardar na secretaria da congregação; a carta de mudança sai no papel.
 - **Segurança (#92):** todo envio de código passa por um verificador de segredos (senhas e chaves) no GitHub; se alguém colar
   um segredo, o envio fica vermelho sem mostrar o valor.
+- **Membros, parentes da ficha (#90):** só a secretaria da congregação liga e desliga os parentes da ficha; em "Meus vínculos"
+  o membro vê os parentes que a secretaria ligou.
+- **Site (#90):** a pergunta "este e-mail é de membro?" só responde ao site da igreja, com a chave combinada.
+- **Login (#120):** o mesmo celular escrito com o +55 ou com o 0 na frente não conta mais como troca do contato de quem tem
+  cargo.
 
 ## Tempo real
 

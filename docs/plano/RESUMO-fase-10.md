@@ -1,6 +1,6 @@
 # FASE 10 em uma página (resumo para começar o dia)
 
-Estado em **03/12/2026**. O plano completo, refeito nesta data com o que de fato aconteceu, está em
+Estado em **10/12/2026**. O plano completo, refeito nesta data com o que de fato aconteceu, está em
 [`fase-10-experiencia-design-performance.md`](fase-10-experiencia-design-performance.md); as decisões rodada a rodada,
 no registro [`fase-10-registro-ate-02-12-2026.md`](fase-10-registro-ate-02-12-2026.md). As tarefas estão no backlog
 ([`../gestao/BACKLOG.md`](../gestao/BACKLOG.md)) e as datas, no [`../PROJETO.md`](../PROJETO.md) e no
@@ -16,25 +16,30 @@ fechamento (começo de fevereiro). Até lá, **só esses 3 módulos**; o resto f
 
 | Data | Marco |
 | --- | --- |
-| 05/12 | O ensaio da importação no tamanho real (#79) |
-| 13/12 | O teste de restauração do banco (#89) |
-| 16 a 18/12 | O Membros completo na produção e a importação de todo o povo; o login com senha própria antes (#120) |
-| 20/12 | O congelamento: só correção |
-| 28/12 | O Financeiro, 1ª leva, na produção, com o OK dele |
+| 10/12 | ✔ O Membros na produção (PR #145) e o Financeiro, 1ª leva, na produção (PR #150) |
+| 11 a 13/12 | O pacote do Membros (#143, #149, #110, #147, #148, #153, #154, #158) e o lote da gráfica (#155) na produção |
+| até 20/12 | **O Financeiro, 2ª leva, na produção** (decisão de 10/12: era 30/01): o rateio por repasse, o tesouro da Geral, o mural e o QR, os relatórios, o contador, Minhas contribuições e o fechamento pelo Conselho Fiscal |
+| 20/12 | O congelamento do que vai no dia 1º: só correção |
+| 28/12 | O ensaio da importação no tamanho real (#79) |
+| 30/12 | A importação real de todo o povo; o "Quero me cadastrar" do site (#100) |
 | 01/01 | O lançamento |
-| 31/01 | A Estrutura e Configurações na produção |
+| dezembro, depois da 2ª leva | **Adiantar o que era de janeiro** (decisão de 10/12): melhorar a Estrutura (#87, as rodadas 34 a 36) e o Financeiro (as despesas da congregação #137, depois de desenhar o cadastro; o reabrir do mês #159) |
+| 31/01 | A Estrutura e Configurações na produção (ou antes, se o adiantamento couber) |
 
 ## Onde cada módulo está
 
-- **Membros:** na produção desde 01/12 (a casca nova, o cadastro, as fichas, juntar fichas, a transferência, as
-  carteirinhas, a Minha vida, o importador). Falta: a saída do rol com a carta (#78, a fatia 2 **pausada**), a #118
-  (antes de os membros entrarem), os ajustes de juntar fichas (#107 a #111), a importação real.
-- **Financeiro:** partes 1 a 4 na homologação; a 5 (o repasse) fechada no código; a 6 (o caixa) em construção; a 7 (os
-  saldos) e os centros de custo (#86) por começar. Nada do Financeiro novo na produção ainda.
-- **Estrutura:** a construção começou em 02/12 (antes do previsto): a ficha da congregação e da área e a posse nos
-  cargos feitas no ramo; o painel em construção. A rodada 36 ainda espera a resposta dele.
-- **Login:** as partes 1 a 3 na produção. **Novo (03/12, #120):** uma senha própria que o navegador guarda, para todos,
-  **sem código por e-mail**.
+- **Membros:** na produção, com o login novo (senha própria), os dados que não repetem, o juntar fichas e a fila de
+  cadastros. O que era deste mês está pronto; o último pacote (a matrícula sem erro, o "só ver" escolhível por papel, o
+  prazo com data) passa pelo revisor e vai à produção. Falta só o ensaio (#79) e a importação real (30/12). Fica para
+  janeiro (Membros, 2ª leva): a saída do rol com a carta (#78), as carteirinhas (#117, #119) e os vínculos (#144).
+- **Financeiro:** a 1ª leva na produção (lançar, Pix do membro, repasse e recibo, caixa único, saldos e saldos de
+  abertura, departamentos, o "só ver" da Secretaria Geral) e o manual (`docs/manual/financeiro/`). O lançamento só aceita
+  dia a partir de 01/01/2027. A 2ª leva está construída e corrigida, e passa pelo revisor. As telas do menu sem
+  desenho (a tela inicial com os resumos, Dizimistas, Conciliação, Planejamento, Patrimônio, Regras) ficam para depois
+  do lançamento.
+- **Estrutura:** parada na F6 desde 08/12, para o Membros e o Financeiro fecharem; volta em dezembro, depois da 2ª leva.
+- **Acesso:** cada papel se personaliza pela tela (Catálogos › Papéis), com o "ver × editar" por módulo; cada pessoa tem
+  um papel só.
 
 ## Como a fase trabalha hoje
 
@@ -42,8 +47,8 @@ fechamento (começo de fevereiro). Até lá, **só esses 3 módulos**; o resto f
   níveis (local, área, Geral e o membro) e o notebook e o celular.
 - **Construir exatamente o aprovado,** com o par "aprovado × construído" de toda tela; as telas novas em Svelte 5 +
   TypeScript; o servidor e o banco (SQL Server) ficam.
-- **2 agentes ao mesmo tempo;** desde 02/12, os dois são construtores (o Financeiro e a Estrutura). O revisor entra no
-  portão de cada ramo, antes da homologação e antes da produção.
+- **3 agentes ao mesmo tempo** (desde 09/12): construtores e o revisor, que entra no portão de cada ramo antes da
+  produção.
 - **Nada vai à produção sem ele ver e aprovar,** e o código vai só por pull request, com a cópia do banco antes de
   migração e o plano de volta.
 - **A realidade da Igreja vale mais que o Regimento.**

@@ -51,7 +51,10 @@ function paraValor(valor, nomeTipo) {
   if (valor === undefined || valor === null) return null;
   if (nomeTipo === "Date" || nomeTipo === "DateTime" || nomeTipo === "DateTime2") return valor instanceof Date ? valor.toISOString() : String(valor);
   if (nomeTipo === "Bit") return valor === true || valor === 1 || valor === "1" || valor === "true";
-  if (nomeTipo === "Int" || nomeTipo === "SmallInt" || nomeTipo === "TinyInt" || nomeTipo === "BigInt" || nomeTipo === "Decimal" || nomeTipo === "Float") return Number(valor);
+  // o Decimal como o driver da produção (tedious, data-types/decimal.js: parseFloat): o texto mal formado ("-2450.-50") grava o que se lê até o
+  // caractere estranho (−2.450), em vez de virar NaN e dar erro. Assim o e2e mostra o MESMO defeito que a produção mostraria (o C1 do portão de 10/12/2026)
+  if (nomeTipo === "Decimal") return parseFloat(valor);
+  if (nomeTipo === "Int" || nomeTipo === "SmallInt" || nomeTipo === "TinyInt" || nomeTipo === "BigInt" || nomeTipo === "Float") return Number(valor);
   return String(valor);
 }
 

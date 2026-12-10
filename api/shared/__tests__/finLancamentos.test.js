@@ -15,6 +15,14 @@ describe("o valor digitado vira centavos, sem número quebrado", () => {
     expect(r.reais(145400)).toBe("1.454,00");
     expect(r.reais(5)).toBe("0,05");
   });
+  // o C1 do portão de 10/12/2026: o saldo de abertura NEGATIVO com centavos ia ao banco como "-2450.-50" (o driver grava -2450) e o − R$ 0,50 como "0.-50" (grava 0)
+  test.each([[-245050, "-2450.50"], [-50, "-0.50"], [-99999, "-999.99"], [-5, "-0.05"], [-215000, "-2150.00"], [0, "0.00"], [5, "0.05"], [9999999999, "99999999.99"]])(
+    "%p centavos → %p no banco (o sinal na frente, a conta no valor sem sinal)", (c, texto) => expect(r.decimalDoBanco(c)).toBe(texto));
+  test.each([[-245050, "-2450.50"], [-50, "-0.50"], [-99999, "-999.99"]])("o negativo com centavos volta inteiro do banco: %p", (c, texto) => {
+    expect(r.centavosDoBanco(r.decimalDoBanco(c))).toBe(c);
+    expect(parseFloat(r.decimalDoBanco(c))).toBe(Number(texto));   // o que o driver da produção (tedious) faz com o texto: parseFloat
+  });
+  test.each([[-245050, "-2.450,50"], [-50, "-0,50"], [-5, "-0,05"]])("a tela de um negativo com centavos: %p → %p", (c, texto) => expect(r.reais(c)).toBe(texto));
 });
 
 describe("o mês em que a folha soma", () => {

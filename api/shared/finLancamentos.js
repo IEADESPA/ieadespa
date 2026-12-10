@@ -42,12 +42,18 @@ function lerValor(v) {
   } else return null;
   return centavos > 0 && centavos <= MAX_CENTAVOS ? centavos : null;
 }
-/** centavos → o texto que o DECIMAL do banco recebe ("1454.00"), sem passar por número quebrado */
-const decimalDoBanco = (c) => `${Math.trunc(c / 100)}.${String(c % 100).padStart(2, "0")}`;
+/** centavos → o sinal ("-" ou ""), os reais e os 2 algarismos dos centavos, com a conta no valor SEM sinal (o C1 do portão de 10/12/2026: com o
+ *  negativo, o resto da divisão também é negativo e −245050 virava "-2450.-50", que o driver grava como −2.450,00) */
+function partes(c) {
+  const v = Math.abs(c);
+  return { sinal: c < 0 ? "-" : "", inteiro: Math.trunc(v / 100), centavos: String(v % 100).padStart(2, "0") };
+}
+/** centavos → o texto que o DECIMAL do banco recebe ("1454.00", "-2450.50"), sem passar por número quebrado */
+const decimalDoBanco = (c) => { const p = partes(c); return `${p.sinal}${p.inteiro}.${p.centavos}`; };
 /** o DECIMAL que o banco devolve (número ou texto) → centavos */
 const centavosDoBanco = (v) => (v === null || v === undefined ? null : Math.round(Number(v) * 100));
-/** centavos → como a tela mostra ("1.454,00") */
-const reais = (c) => `${milhar(Math.trunc(c / 100))},${String(c % 100).padStart(2, "0")}`;
+/** centavos → como a tela mostra ("1.454,00", "-2.450,50") */
+const reais = (c) => { const p = partes(c); return `${p.sinal}${milhar(p.inteiro)},${p.centavos}`; };
 
 // ---- o mês ----
 

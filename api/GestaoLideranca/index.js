@@ -5,8 +5,9 @@
 // decide quem vê o quê em toda a igreja, então não pode ser um papel local (um
 // "permissoes" local concederia a si mesmo ou a um aliado o papel de Presidente).
 // GET    /api/lideranca            -> lista todos os líderes
-// POST   /api/lideranca            -> body: { membroId, papelId, escopoTipo, escopoId, duracaoMeses? } -> concede/atualiza acesso
-// POST   /api/lideranca/lote       -> body: { membroIds[], papelId, escopoTipo, escopoId?, duracaoMeses? } -> concede em massa
+// POST   /api/lideranca            -> body: { membroId, papelId, escopoTipo, escopoId, duracaoMeses? | ativoAte? } -> concede/atualiza acesso
+// POST   /api/lideranca/lote       -> body: { membroIds[], papelId, escopoTipo, escopoId?, duracaoMeses? | ativoAte? } -> concede em massa
+// ativoAte (#148, 10/12/2026): o prazo por DATA exata, "aaaa-mm-dd", vale até o dia, inclusive (shared/prazoAcesso.js; a data no passado é recusada).
 // Login novo (issue #120, 03/12/2026): dar o cargo não cria nem troca senha. Cada pessoa entra com a SUA senha (shared/senhaPessoa.js); quem ainda não tem
 // recebe a senha provisória da secretaria (GestaoPinMembro). A coluna Lideranca.SenhaHash fica só com o que já existia (a passagem das pessoas de antes).
 // DELETE /api/lideranca/{membroId} -> remove liderança (e o acesso de login) daquele membro
@@ -34,6 +35,7 @@ const funcoesMenoresDb = require("../shared/funcoesMenoresDb");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { comConflito, violouUnicidade } = require("../shared/violacaoUnica");
 const distritosDb = require("../shared/distritosDb");
+const { lerPrazo } = require("../shared/prazoAcesso");
 
 // v7.3 — quem sai da liderança de uma congregação/Área/departamento obriga a troca de senha dos canais
 // oficiais dele (Regimento Art. 160, §4º, I). Falha aqui nunca derruba a operação de liderança: a próxima
@@ -96,7 +98,12 @@ async function escopoExiste(pool, escopoTipo, escopoId) {
 // Concede ou atualiza a liderança de UMA pessoa — usado tanto pelo POST
 // individual quanto, em loop, pelo POST em lote. Retorna { sucesso, mensagem }.
 async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
-  const { duracaoMeses, escopoTipo } = dados;
+  const { escopoTipo } = dados;
+  // #148: o prazo em meses OU por data exata (shared/prazoAcesso.js); a data no passado, os dois juntos e o que não é número nem data voltam com a mensagem
+  const prazo = lerPrazo(dados);
+  if (!prazo.ok) return { sucesso: false, mensagem: prazo.mensagem };
+  const { duracaoMeses, ativoAte } = prazo;
+  const temPrazo = !!(duracaoMeses || ativoAte);
   const membroId = auth.idDeRota(dados.membroId), papelId = auth.idDeRota(dados.papelId);
   const escopoId = escopoTipo === "GLOBAL" ? null : dados.escopoId;
   if (!membroId || !papelId) {
@@ -131,16 +138,16 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
   const recusaDistrito = await distritosDb.conferirPapelReservado(pool, {
     usuarioId, membroId,
     antes: linhaAtual ? { PapelId: linhaAtual.PapelId, EscopoTipo: linhaAtual.EscopoTipo, EscopoId: linhaAtual.EscopoId, vigente: vigenteAntes } : null,
-    depois: { papelId, escopoTipo, escopoId: escopoTipo === "GLOBAL" ? null : escopoId, vigente: !linhaAtual || vigenteAntes || !!duracaoMeses }
+    depois: { papelId, escopoTipo, escopoId: escopoTipo === "GLOBAL" ? null : escopoId, vigente: !linhaAtual || vigenteAntes || temPrazo }
   });
   if (recusaDistrito) return { sucesso: false, mensagem: recusaDistrito };
 
   // v6.9 — formação exigida para este papel (TrilhaRequisitos, contexto
   // LIDERANCA, alvo = PapelId). Vale para nomeação nova, troca de papel e
-  // renovação de mandato (duracaoMeses). NÃO vale para só trocar o escopo de
+  // renovação de mandato (o prazo em meses ou por data, #148). NÃO vale para só trocar o escopo de
   // quem já tem o mesmo papel.
   const mesmoPapel = jaTemAcesso && Number(existente.recordset[0].PapelId) === Number(papelId);
-  if (!mesmoPapel || duracaoMeses) {
+  if (!mesmoPapel || temPrazo) {
     const formacao = await trilhas.avaliarRequisitos(pool, { contexto: "LIDERANCA", alvoChave: String(papelId), membroId });
     if (formacao.bloqueado) return { sucesso: false, mensagem: formacao.mensagemBloqueio };
   }
@@ -161,7 +168,10 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
       .input("escopoTipo", sql.NVarChar(30), escopoTipo)
       .input("escopoId", sql.Int, escopoId ? auth.idDeRota(escopoId) : null);
     let query = `UPDATE Lideranca SET PapelId = @papelId, EscopoTipo = @escopoTipo, EscopoId = @escopoId`;
-    if (duracaoMeses) {
+    if (ativoAte) {
+      request.input("ativoAte", sql.Date, ativoAte);
+      query += `, AtivoAte = @ativoAte`;
+    } else if (duracaoMeses) {
       request.input("duracaoMeses", sql.Int, duracaoMeses);
       query += `, AtivoAte = DATEADD(month, @duracaoMeses, CAST(SYSUTCDATETIME() AS DATE))`;
     }
@@ -181,12 +191,13 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
       .input("papelId", sql.Int, papelId)
       .input("escopoTipo", sql.NVarChar(30), escopoTipo)
       .input("escopoId", sql.Int, escopoId ? auth.idDeRota(escopoId) : null)
-      .input("duracaoMeses", sql.Int, duracaoMeses || null);
+      .input("duracaoMeses", sql.Int, duracaoMeses || null)
+      .input("ativoAte", sql.Date, ativoAte || null);
     try {
       await request.query(`
         INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, AtivoAte)
         VALUES (@membroId, @papelId, @escopoTipo, @escopoId,
-                CASE WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, CAST(SYSUTCDATETIME() AS DATE)) END)
+                CASE WHEN @ativoAte IS NOT NULL THEN @ativoAte WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, CAST(SYSUTCDATETIME() AS DATE)) END)
       `);
     } catch (erro) {
       // UX_Lideranca_Membro (migração 124): outro pedido concedeu acesso à MESMA pessoa entre a conferência acima e a gravação. Num lote, só esta pessoa é recusada.
@@ -211,7 +222,7 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
     registroId: Number(membroId),
     acao: jaTemAcesso ? "Atualizou liderança" : "Concedeu liderança",
     usuarioId,
-    dadosDepois: Object.assign({ membroId, papelId, escopoTipo, escopoId, duracaoMeses: duracaoMeses || null }, avisoMenores ? { avisoFuncaoComMenores: true } : {})
+    dadosDepois: Object.assign({ membroId, papelId, escopoTipo, escopoId, duracaoMeses: duracaoMeses || null, ativoAte: ativoAte || null }, avisoMenores ? { avisoFuncaoComMenores: true } : {})
   });
 
   return avisoMenores
@@ -284,9 +295,15 @@ module.exports = comConflito(async function (context, req) {
   // ---- POST /lideranca/lote: conceder o mesmo papel a várias matrículas ----
   if (method === "POST" && membroIdRota === "lote") {
     if (!auth.exigirFatorRecente(req, context)) return;   // vD.4 — concessão em lote exige confirmação recente
-    const { membroIds, papelId, escopoTipo, escopoId, duracaoMeses } = req.body || {};
+    const { membroIds, papelId, escopoTipo, escopoId, duracaoMeses, ativoAte } = req.body || {};
     if (!Array.isArray(membroIds) || membroIds.length === 0 || !papelId) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Campos obrigatórios: membroIds (lista), papelId." } };
+      return;
+    }
+    // #148: o prazo errado (a data no passado, os dois juntos) recusa o lote inteiro antes de gravar alguém
+    const prazo = lerPrazo({ duracaoMeses, ativoAte });
+    if (!prazo.ok) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: prazo.mensagem } };
       return;
     }
     if (escopoTipo && !ESCOPO_TIPOS_VALIDOS.includes(escopoTipo)) {
@@ -323,7 +340,7 @@ module.exports = comConflito(async function (context, req) {
       }
 
       const resultado = await concederOuAtualizarLideranca(
-        pool, { membroId, papelId, escopoTipo, escopoId: escopoIdEfetivo, duracaoMeses }, usuarioId
+        pool, { membroId, papelId, escopoTipo, escopoId: escopoIdEfetivo, duracaoMeses, ativoAte }, usuarioId
       );
       resultados.push(Object.assign({ membroId }, resultado));
     }

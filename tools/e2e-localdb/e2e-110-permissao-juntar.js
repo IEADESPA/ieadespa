@@ -24,6 +24,8 @@ const sql = require("mssql");
 const GERAL_ID = 911000;
 const token = () => L.GERAL(GERAL_ID, ["pessoas"]);
 const PROTECAO = /não deixou desligar a proteção do histórico/;
+// o desfazer sem o ALTER: a mensagem fala do SET IDENTITY_INSERT (devolver com o número de antes) e da proteção (portão de 10/12/2026, M-3)
+const SEM_ALTER_DESFAZER = /não deu a permissão \(ALTER\) para devolver os registros: o SET IDENTITY_INSERT/;
 
 // cada usuário sem login, com o que a API precisa para ler e gravar (e executar), mais o ALTER do caso
 const USUARIOS = {
@@ -120,7 +122,7 @@ async function principal() {
   const antes3 = await retratoDoPar(q, p3);
   const r4 = await comoUsuario("e2e110_uma_negada", () => juntarEDesfazer({ sql, chamarRota, token, ...p3 }));
   ok(r4.juntar.r.status === 200, "o juntar passa (o ministério não tem gatilho)", r4.juntar.r.body);
-  ok(r4.desfazer && r4.desfazer.r.status === 500 && PROTECAO.test(r4.desfazer.r.body.mensagem),
+  ok(r4.desfazer && r4.desfazer.r.status === 500 && SEM_ALTER_DESFAZER.test(r4.desfazer.r.body.mensagem),
     "o desfazer recusa com a mensagem clara (o SET IDENTITY_INSERT pede o ALTER no ministério)", r4.desfazer && r4.desfazer.r);
   ok(!(await existe(p3.sai)), "a junção continua de pé (o desfazer não deixou nada pela metade)");
   const juncao = await escalar("SELECT TOP 1 JuncaoId FROM JuncoesFichas WHERE MatriculaSai = @s ORDER BY JuncaoId DESC", { s: p3.sai });

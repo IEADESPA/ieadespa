@@ -648,9 +648,10 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
   } catch (e) {
     try { await t.rollback(); } catch (_) { /* já desfeita */ }
     if ([547, 2601, 2627, 1205].includes(erroNumero(e))) return { sucesso: false, status: 409, mensagem: "Não deu para desfazer: algum registro mudou depois da junção. Nada foi alterado." };
-    // sem o ALTER (#110): o banco recusa desligar a proteção do histórico ou devolver a linha com o número de antes (SET IDENTITY_INSERT)
+    // sem o ALTER (#110): o banco recusa devolver a linha com o número de antes (SET IDENTITY_INSERT) ou desligar a proteção do histórico; a mensagem serve
+    // aos dois (portão de 10/12/2026, M-3: antes falava só da proteção, e no ensaio quem recusou foi o SET IDENTITY_INSERT)
     if (erroNumero(e) === 1088 || /permission|permiss/i.test(String(e && e.message))) {
-      return { sucesso: false, status: 500, mensagem: "O banco não deixou desligar a proteção do histórico para devolver os registros. Nada foi alterado; avise o suporte." };
+      return { sucesso: false, status: 500, mensagem: "O banco não deu a permissão (ALTER) para devolver os registros: o SET IDENTITY_INSERT, que devolve cada um com o número de antes, ou o desligar da proteção do histórico. Nada foi alterado; avise o suporte." };
     }
     throw e;
   }

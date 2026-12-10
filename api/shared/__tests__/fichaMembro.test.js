@@ -234,7 +234,7 @@ describe("GestaoPessoas: a matrícula gerada pelo sistema", () => {
     expect(mockAuditoria).toHaveBeenCalledWith(expect.objectContaining({ registroId: 700981, dadosDepois: expect.objectContaining({ matriculaGerada: true }) }));
   });
   test("o número foi tomado no mesmo instante (chave primária): refaz a transação, calcula o próximo debaixo da trava e grava", async () => {
-    const numeros = [700980, 700981, 700982];   // o provável de fora, o 1º de dentro (tomado) e o 2º de dentro
+    const numeros = [700981, 700982];   // o 1º de dentro (tomado) e o 2º de dentro (fora da transação não há número: portão de 10/12, M-1)
     quando(/FROM MatriculasLivres l/, () => ({ recordset: [{ id: numeros.shift() }] }));
     let tentativas = 0;
     quando(/INSERT INTO MembroReferencia/, (i) => {

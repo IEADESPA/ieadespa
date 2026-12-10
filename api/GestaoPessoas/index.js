@@ -30,7 +30,6 @@ const { escaparLike } = require("../shared/ebdLgpd");
 const ficha = require("../shared/fichaMembro");
 // A matrícula da pessoa nova (uma regra só, com a fila de cadastros do passo 4): o menor número liberado ao juntar fichas que ninguém usa, senão a maior + 1.
 const matriculaNova = require("../shared/matriculaNova");
-const proximaMatricula = (pool) => matriculaNova.proximaMatricula(() => pool.request());
 const { ehMatriculaRepetida, ehCpfRepetido } = matriculaNova;
 // v10.1b passo 4 — a conferência do CPF repetido (no escopo: a ficha; fora: o caso à Secretaria Geral)
 const preCadastroDb = require("../shared/preCadastroDb");
@@ -411,7 +410,6 @@ module.exports = async function (context, req) {
       context.res = { status: 409, body: { sucesso: false, mensagem: matriculaNova.MSG_TRAVADA } };
       return;
     }
-    if (matriculaGerada) membroId = await proximaMatricula(pool);
     let destinoCongregacaoNome = null, destinoExtensaoNome = null;
     if (congregacaoId) {
       const c = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT TOP 1 Nome FROM Congregacoes WHERE CongregacaoId = @id`);
@@ -523,8 +521,9 @@ module.exports = async function (context, req) {
                                AND pdx.Status IN (N'JULGADO', N'EM_RECURSO')) THEN 1 ELSE 0 END AS TemExclusao,
              c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome, m.CongregacaoId AS CongregacaoIdAnterior, m.SituacaoMembro AS SituacaoAnterior
       FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId WHERE m.MembroId = @id`);
-    // A matrícula gerada é sempre pessoa NOVA (nunca atualiza a ficha de outra pessoa): o número daqui de fora é só o provável; o de verdade sai dentro da
-    // transação, debaixo da trava da matrícula nova (#143, abaixo). Antes, com o número tomado no meio do caminho, pedia outro e, na 6ª vez, dava erro.
+    // A matrícula gerada é sempre pessoa NOVA (nunca atualiza a ficha de outra pessoa): até a transação, ela não tem número (membroId fica nulo: a Extensão
+    // e o CPF são conferidos sem ficha própria, e não há trava da escada de uma ficha que ainda não existe; portão de 10/12/2026, M-1). O número sai dentro
+    // da transação, debaixo da trava da matrícula nova (#143, abaixo).
     const existente = matriculaGerada ? { recordset: [] } : await lerExistente();
     const existia = existente.recordset.length > 0;
     // O alvo (se já existe) e o destino (a congregação/extensão para onde vai) precisam estar no escopo de quem altera. O alvo vem PRIMEIRO, antes de qualquer
@@ -850,7 +849,8 @@ module.exports = async function (context, req) {
     let licencaEncerrada = 0;
     const gravarNaTransacao = () => emTransacao(pool, async ({ rq, executor, transacao, desistir }) => {
       licencaEncerrada = 0;
-      if ((mexeNoHistorico || entrandoEmStatusTerminal || saindoDaLicenca) && !(await obterTrava(rq, `escada_${membroId}`))) { await desistir(); return "OCUPADA"; }
+      // (a matrícula gerada não tem ficha nem número até a trava da matrícula nova, abaixo: não há escada de outra pessoa para travar; M-1 do portão de 10/12)
+      if (!matriculaGerada && (mexeNoHistorico || entrandoEmStatusTerminal || saindoDaLicenca) && !(await obterTrava(rq, `escada_${membroId}`))) { await desistir(); return "OCUPADA"; }
       if (conferirLicencaFechada && ((await rq().input("id", sql.Int, membroId).query(SQL_LICENCA_ABERTA(" WITH (UPDLOCK, HOLDLOCK)"))).recordset || []).length) {
         await desistir();
         return "LICENCA_ABERTA";

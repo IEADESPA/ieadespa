@@ -386,6 +386,19 @@ describe("#143: a matrícula nova sai debaixo da trava (vários cadastros no mes
       expect(mockTransacao.commit).toBe(0);
       expect(mockTransacao.rollback).toBe(1);
     });
+    // Portão de 10/12 (M-1): fora da transação não há número "provável"; a Extensão, o CPF e a trava da escada não olham a ficha de outra pessoa
+    test("nada usa um número de fora: a Extensão e o CPF conferidos sem ficha própria, e sem a trava da escada (a ficha ainda não existe)", async () => {
+      quando(/SELECT TOP 1 Sigla FROM CargosMinisteriais/, [{ Sigla: "AUXILIAR" }]);
+      quando(/FROM ExtensoesTenda WHERE ExtensaoId = @id/, [{ Nome: "Extensão Teste" }]);
+      const r = await chamar(hPessoas, { corpo: novo({ cargoMinisterial: "AUXILIAR", extensaoId: 4, cpf: "52998224725", sexo: "M" }), token: tokenGeral() });
+      expect(r.body.sucesso).toBe(true);
+      expect(mockConsultas.filter(ehNumero)).toHaveLength(1);
+      expect(primeira(ehNumero)).toBeGreaterThan(primeira(ehTrava));
+      expect(rodou(/FROM ExtensoesTenda WHERE ExtensaoId = @id/)[0].inputs.m).toBeNull();
+      expect(rodou(/WHERE m\.Cpf = @cpf AND \(@ex IS NULL/)[0].inputs.ex).toBeNull();
+      expect(mockConsultas.filter((c) => /sp_getapplock/.test(c.sql) && /^escada_/.test(String(c.inputs.recurso)))).toHaveLength(0);
+      expect(mockConsultas[primeira(ehGravacao)].inputs.id).toBe(ultimoNumero);
+    });
     test("a matrícula DIGITADA não passa pela trava (o número é o de quem digitou)", async () => {
       const r = await chamar(hPessoas, { corpo: novo({ gerarMatricula: undefined, membroId: "700500" }), token: tokenGeral() });
       expect(r.body.sucesso).toBe(true);

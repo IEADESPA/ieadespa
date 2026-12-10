@@ -298,3 +298,60 @@ describe("(d) o aceitar da fila sem a trava: 409 \"tente de novo\", nada gravado
     expect(pdb.ehPrazoEsgotado(doSite)).toBe(true);
   });
 });
+
+// #156 (10/12/2026): o completar grava os campos numa transação própria e só depois aceita (o processar, com a trava). Se a trava não vem, os
+// campos JÁ ficaram gravados: a resposta é 409 com "os dados foram guardados; tente de novo", nunca 500 nem "nada foi aceito" sozinho.
+describe("(e) o completar da fila sem a trava: 409, os dados guardados e o aceite para tentar de novo (#156)", () => {
+  const auth = require("../auth");
+  const hFila = require("../../PreCadastros/index.js");
+  const linha = { PreCadastroId: 78, Origem: "SECRETARIA", CriadoPor: null, CongregacaoId: 2, CongregacaoNome: "Vila Nova", Nome: "Joana Exemplo Teste",
+    Cpf: "52998224725", Email: "joana@example.org", Telefone: null, DataNascimento: null, Sexo: "F", EstadoCivil: "SOLTEIRO",
+    Situacao: "PENDENTE", Pendencias: null, MembroIdResultado: null, MembroIdRepetido: null, PreCadastroRepetidoId: null, ResponsavelConfirmado: false,
+    RepeticaoConferida: false, CriadoEm: new Date(), Versao: "1", VersaoTexto: "1" };
+  const naFila = (trava) => (texto) => {
+    if (/FROM PreCadastros WITH \(UPDLOCK, HOLDLOCK\) WHERE PreCadastroId = @id/.test(texto)) return [linha];
+    if (/WHERE p\.PreCadastroId = @id/.test(texto)) return [linha];
+    if (/SELECT Cpf FROM PreCadastros/.test(texto)) return [{ Cpf: linha.Cpf }];
+    if (/sp_getapplock/.test(texto)) return [{ rc: trava }];
+    return [];
+  };
+  const corte = () => Object.assign(new Error("Timeout: Request failed to complete in 15000ms"), { code: "ETIMEOUT" });
+  let logDeErro = [];
+  async function completar() {
+    const token = auth.reassinarSessao({ membroId: 7, via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, nivel: "GLOBAL", permissoes: ["pessoas"],
+      escopoCongregacoes: "TODAS", termosPendentes: [] });
+    logDeErro = [];
+    const c = { bindingData: { id: "78", acao: "completar" }, log: Object.assign(() => {}, { error: (...a) => logDeErro.push(a.join(" ")), info() {}, warn() {}, verbose() {} }) };
+    await hFila(c, { method: "POST", query: {}, body: { campos: { dataNascimento: "1991-03-15" }, versao: "1" },
+      headers: { "x-auth-token": token, "x-forwarded-for": "177.40.1.2:5000" } });
+    return c.res;
+  }
+  const camposGuardados = () => {
+    expect(mockLog.filter((l) => /^\s*UPDATE PreCadastros SET CongregacaoId/.test(l.sql))).toHaveLength(1);
+    expect(mockLog.filter((l) => l.sql === "COMMIT")).toHaveLength(1);     // a 1ª transação (os campos) confirmou
+    expect(mockLog.filter((l) => l.sql === "ROLLBACK")).toHaveLength(1);   // a do aceite foi desfeita
+  };
+  test("a trava não vem dentro da espera: 409 com 'os dados foram guardados; tente de novo', sem 500", async () => {
+    mockResponder = naFila(-1);
+    const r = await completar();
+    expect(r.status).toBe(409);
+    expect(r.body).toEqual({ sucesso: false, mensagem: regras.MSG.GUARDADO_OCUPADA });
+    expect(regras.MSG.GUARDADO_OCUPADA).toMatch(/dados foram guardados/);
+    expect(regras.MSG.GUARDADO_OCUPADA).toMatch(/[Tt]ente de novo/);
+    camposGuardados();
+  });
+  test("o pedido da trava cortado pelo driver (ETIMEOUT): o mesmo 409", async () => {
+    mockResponder = naFila(0);
+    mockFalhar = Object.assign((t) => /sp_getapplock/.test(t), { erro: corte });
+    const r = await completar();
+    expect(r.status).toBe(409);
+    expect(r.body).toEqual({ sucesso: false, mensagem: regras.MSG.GUARDADO_OCUPADA });
+    camposGuardados();
+  });
+  test("outro erro do banco no aceite continua erro, registrado no log (não vira 'tente de novo')", async () => {
+    mockResponder = naFila(0);
+    mockFalhar = Object.assign((t) => /SELECT Cpf FROM PreCadastros/.test(t), { erro: corte });
+    await expect(completar()).rejects.toThrow(/Timeout/);
+    expect(logDeErro.some((l) => /PreCadastros/.test(l) && /completar/.test(l) && /Timeout/.test(l))).toBe(true);
+  });
+});

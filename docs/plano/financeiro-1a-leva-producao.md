@@ -19,7 +19,7 @@ O ramo `producao-financeiro-0912` saiu da `main` (`aeb6b775`) e recebeu, cada um
 | --- | --- | --- | --- |
 | `v10-financeiro-svelte` | `00794820` | #81 a #86 | a 1ª leva inteira (abaixo) e as migrações 200 a 212 |
 | `fin-seguranca-91` | `29e718ed` | #91 | a prova de que a pessoa da saída e da entrada do bloco é só da liderança ativa da congregação (só testes: o código já fazia) |
-| `escopo-fin-s7` | (o último) | #90 | ao lançar e ao corrigir, só se escolhe o dizimista que a procura traz; a procura e a gravação só na congregação de quem lança (a decisão dele de 09/12) |
+| `escopo-fin-s7` | `87b7de42` | #90 | ao lançar e ao corrigir, só se escolhe o dizimista que a procura traz; a procura e a gravação só na congregação de quem lança (a decisão dele de 09/12) |
 | `fin-so-ver` | `4177653d` | #142 | o Secretário Geral só vê o Financeiro; o Presidente continua agindo; a disciplina só na Geral (com o `acesso-papeis-0912`, `0b69d9af`); a migração 303 e a guarda na 096 |
 | `fin-1a-pendencias` | `6a0a90ef` | #81, #86 (N1 e N2) | os pares de 09/12 e este texto (só documentos) |
 
@@ -199,16 +199,19 @@ mexer no que já existe). Enquanto o código de antes roda:
 | `front`: `npm run check` e `npm run conferir` | 204 arquivos, 0 erros, 0 avisos; `app/svelte` corresponde ao fonte |
 | A volta da 212 no LocalDB | os 6 casos da reconferência (sem lançamento, de novo, por cima, com lançamento) |
 
-### No ramo final `producao-financeiro-0912` (09/12/2026, no LocalDB próprio `psc8`)
+### No ramo final `producao-financeiro-0912` (10/12/2026, no código final `96e14023`)
+
+Depois do `96e14023`, o ramo só recebeu este texto. Os e2e rodaram no LocalDB `psc7`, num banco próprio, cada roteiro na sua
+chamada (a base restaurada antes de cada um).
 
 | O que | Resultado |
 | --- | --- |
-| `node --check` nos arquivos `.js` mudados (fora a saída `app/svelte/`) | (a preencher) |
-| `front`: `npm run check` e `npm run conferir` | (a preencher) |
-| jest inteiro da `api` | (a preencher) |
-| O executor do deploy duas vezes sobre a `cenario-189` com a 300 a 302 (como a produção) | 203 migrações nas duas vezes, sem erro |
-| e2e, base `cenario-200` | (a preencher) |
-| e2e-303, base `cenario-189` | (a preencher) |
+| `node --check` nos arquivos `.js` mudados (fora a saída `app/svelte/`) | 87 arquivos, 0 falhas |
+| `front`: `npm run check` e `npm run conferir` | 205 arquivos, 0 erros, 0 avisos; `app/svelte` corresponde ao fonte, e o `npm run build` de novo dá a mesma saída do commit |
+| jest inteiro da `api` | 239 suítes, **8.139/8.139** |
+| O executor do deploy duas vezes sobre a `cenario-189` com a 300 a 302 (como a produção) | 203 migrações nas duas vezes, sem erro (09/12, no LocalDB `psc8`; a pasta `sql/` não mudou depois) |
+| e2e, base `cenario-200` | e2e-200 **161/161**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **177/177** (com a decisão do dizimista de 09/12), e2e-206 **125/125**, e2e-207 **70/70**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **112/112**, e2e-212 **156/156**, e2e-303b **93/93** |
+| e2e-303, base `cenario-189` | **46/46** |
 
 A prova das telas no navegador do "só ver" (`tools/front-financeiro`, `SO=sover`) foi rodada no ramo `fin-so-ver`; o portão antes
 da produção roda a bateria inteira sobre o ramo final.
@@ -227,9 +230,9 @@ Onde a nota não deu a hora, a conta vem dos horários dos commits e está marca
 | #85 parte 7: os saldos | 10 h | ~2,1 h + a parte dele no corretor | registrado (03/12, 09h15 a 11h20) |
 | #83 a #85: o corretor do portão das partes 3 a 7 | — | 1,6 h | registrado (03/12, 11h39 a 13h13); dividido igual, ~0,5 h em cada |
 | #86 os centros de custo | 26 h (era 32 h; `MUDANCAS.md`, 03/12) | ~6,4 h | registrado: o construtor 4,0 h em 03/12 e 1,45 h em 04/12 (diário), o portão 0,4 h (`TEMPO.md`) e a reconferência 0,5 h (11h15 a 11h45) |
-| #90 o escopo tabela por tabela (a parte do Financeiro, com a decisão do dizimista de 09/12) | 4 h (com o Membros) | (a preencher) | registrado (o diário do construtor, 09/12, desde 16h15) |
+| #90 o escopo tabela por tabela (a parte do Financeiro, com a decisão do dizimista de 09/12) | 4 h (com o Membros) | ~0,7 h: 16h15 a 16h48, com o inventário do Membros (`3e9fb938` às 16h35), e ~17h02 a 17h11, a decisão do dizimista (`87b7de42`) **(estimado)** | o diário do construtor (09/12, desde 16h15; as horas do meio foram estimadas) e os horários dos commits |
 | #91 e #142 (a parte do Financeiro) | — | o registrado em cada issue | os agentes de cada ramo |
-| O ramo de produção (as mesclas, as provas e este texto) | — | (a preencher) | registrado (09/12, desde 16h48) |
+| O ramo de produção (as mesclas, as provas e este texto) | — | ~0,7 h: 0,4 h em 09/12 (16h48 a 17h12) e 0,3 h em 10/12 (09h05 a 09h20: as provas de novo no código final e este preenchimento) | registrado (os diários do construtor de 09 e 10/12) |
 
 Os critérios de aceite, um a um:
 

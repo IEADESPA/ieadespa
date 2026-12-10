@@ -18,7 +18,7 @@ const regra = require("./finFechamentoMes");
 const { diaEHora } = require("./finAbertura");
 const { conselheiros } = require("./finAberturaDb");
 
-const TRAVA = "fin-fechamento";
+const { TRAVA_DO_FECHAMENTO: TRAVA } = require("./finTravaMes");
 const RX_ATA = /^ata-\d{10,16}-[a-z0-9]{1,16}$/;
 const RX_NOTA = /^([RM])([1-9]\d{0,9})$/;
 const RX_MES = /^(\d{4})-(0[1-9]|1[0-2])$/;

@@ -3,6 +3,14 @@
 // - O mês fechado pelo Conselho Fiscal (a rodada que vale, com FechadoEm): nada mais entra nele (o que chegar depois cai no mês aberto).
 // - A nota travada (2 dos 3 conselheiros conferiram na rodada de agora): ninguém muda; só pelo pedido de correção, no Fechamento do mês.
 const { sql } = require("./db");
+const { obterTrava } = require("./financeiroSeguro");
+
+/** a trava de aplicação das ações do fechamento (finFechamentoMesDb): o lançar e o estornar dos centros pegam a mesma, para não correr com o voto
+ *  que fecha o mês (A1 do portão de 09/12: o voto lê as notas e só depois grava o FechadoEm) nem com a conferência que trava a nota */
+const TRAVA_DO_FECHAMENTO = "fin-fechamento";
+const OCUPADO = "O Conselho Fiscal está gravando um voto agora. Tente de novo.";
+/** pega a trava do fechamento dentro da transação de quem lança ou estorna (false: não conseguiu na espera) */
+const pegarTravaDoFechamento = (pedirSql) => obterTrava(pedirSql, TRAVA_DO_FECHAMENTO);
 
 /** o mês do dia ("AAAA-MM-DD") está fechado pelo Conselho Fiscal? */
 async function mesFechadoNoDia(pedirSql, dia) {
@@ -20,4 +28,4 @@ async function movimentoTravado(pedirSql, movimentoId) {
   return Number(r.recordset[0].N) >= 2;
 }
 
-module.exports = { mesFechadoNoDia, movimentoTravado };
+module.exports = { TRAVA_DO_FECHAMENTO, OCUPADO, pegarTravaDoFechamento, mesFechadoNoDia, movimentoTravado };

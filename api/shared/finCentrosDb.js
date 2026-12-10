@@ -176,7 +176,9 @@ async function lancar(pool, tipo, { dados, por, comprovante, arquivo, guardar, a
     const cs = await cj.centros(pedir);
     const v = validar(cs);
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
-    // a parte 11b (#135): o mês fechado pelo Conselho Fiscal não recebe mais nada
+    // a parte 11b (#135): o mês fechado pelo Conselho Fiscal não recebe mais nada. A trava do fechamento antes de olhar o mês: o voto que fecha
+    // (finFechamentoMesDb) pega a mesma, e o lançar espera ele gravar (A1 do portão de 09/12)
+    if (!(await trava.pegarTravaDoFechamento(pedir))) return { sucesso: false, conflito: true, mensagem: trava.OCUPADO };
     if (await trava.mesFechadoNoDia(pedir, v.dia)) return { sucesso: false, conflito: true, mensagem: MSG_MES_FECHADO };
     const r = await pedir().input("cc", sql.Int, v.centro).input("tipo", sql.NVarChar(12), tipo).input("v", sql.Decimal(14, 2), L.decimalDoBanco(Math.abs(v.valor)))
       .input("d", sql.Date, v.dia).input("desc", sql.NVarChar(300), v.descricao).input("cat", sql.NVarChar(12), tipo === "ENTRADA" ? v.categoria : null)
@@ -203,6 +205,8 @@ async function estornar(pool, { id, dados, por }, conjunto = "departamentos") {
   let ok = false;
   try {
     const pedir = () => pedidoNaTransacao(t);
+    // a trava do fechamento primeiro (a mesma do conferir que trava a nota; A1 do portão de 09/12)
+    if (!(await trava.pegarTravaDoFechamento(pedir))) return { sucesso: false, conflito: true, mensagem: trava.OCUPADO };
     const m = (await pedir().input("id", sql.Int, id).query(`
       SELECT m.MovimentoId, m.CentroCustoId, m.Tipo, m.Valor, COALESCE(d.Nome, cc.Nome) AS Nome, cc.Codigo,
              CASE WHEN EXISTS (SELECT 1 FROM FinMovimentosCentro e WITH (UPDLOCK, HOLDLOCK) WHERE e.EstornoDeId = m.MovimentoId) THEN 1 ELSE 0 END AS Estornado

@@ -16,7 +16,10 @@
 //   congregação só vê os repasses dela (a nota de fora é o mesmo 404 da que não existe); o lixo (nunca 200 nem 500); a leitura não grava;
 // - as corridas: dois conselheiros conferindo a mesma nota e votando o fechamento ao mesmo tempo (uma trava, um retrato).
 // Os dias de 2027 são conferidos pela consulta de verdade (finFechamentoMesDb, com o dia de hoje dado); a rota usa o dia de agora.
+// - a corrida do lançar com o voto que fecha o mês (A1 do portão de 09/12): o lançar espera a trava do fechamento e não cai no mês que fechou.
 // Dados de mentira.
+// o relógio (relogio.js, a issue #152): só o trecho da corrida do lançar anda em março de 2027 (RELOGIO.em); o resto, no dia de hoje
+const RELOGIO = require("./relogio");
 const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path, LIXO, hojeBr, sessao } = L;
 const fs = require("fs");
@@ -345,6 +348,39 @@ async function movimento(tipo, dia, reais, descricao, por = TESOUREIRO_GERAL) {
   const rod2 = await um(`SELECT FechamentoId, Rodada FROM FinMesesFechamento WHERE Mes = '2027-01-01' AND ReabertoEm IS NULL`);
   const ret2 = await q(`SELECT RepasseId, ParteGeral FROM FinMesesRelatorios WHERE FechamentoId = ${rod2.FechamentoId}`);
   ok(Number(rod2.Rodada) === 2 && ret2.length === 1 && Number(ret2[0].RepasseId) === vn2, "o novo retrato tem o mesmo relatório (nada mudou: sem acerto)", ret2);
+
+  console.log("== a corrida do lançar com o voto que fecha o mês (A1 do portão de 09/12), com o relógio em 10/03/2027 ==");
+  // um voto que fecha fevereiro em andamento: a transação dele pega a trava do fechamento, lê as notas e só depois grava o FechadoEm. Aqui o
+  // roteiro faz o papel do voto (a mesma trava, na mesma ordem); o lançar da Tesouraria Geral num dia de fevereiro corre num processo próprio
+  await RELOGIO.em("2027-03-10T15:00:00Z", async () => {
+    const DEP = Number(await escalar(`SELECT TOP 1 CentroCustoId FROM FinCentrosCusto WHERE Tipo = N'DEPARTAMENTO' AND Ativo = 1 ORDER BY CentroCustoId`));
+    const DESC = "corrida do fechamento (e2e-217)";
+    const { sql } = L;
+    const voto = new sql.Transaction(await pool());
+    await voto.begin();
+    const tr = await new sql.Request(voto).query(`DECLARE @r INT; EXEC @r = sp_getapplock @Resource = N'fin-fechamento', @LockMode = 'Exclusive',
+      @LockOwner = 'Transaction', @LockTimeout = 5000; SELECT @r AS r`);
+    ok(Number(tr.recordset[0].r) >= 0, "o voto pegou a trava do fechamento");
+    const spec = { funcao: { modulo: "finCentrosDb", nome: "lancar", args: ["ENTRADA",
+      { dados: { centro: DEP, categoria: "OUTRA", descricao: DESC, valor: "75,00", dia: "2027-02-20" }, por: TESOUREIRO_GERAL }, "departamentos"] }, t0: Date.now() };
+    const lancando = new Promise((resolve) => {
+      const p = spawn(process.execPath, ["-r", path.join(__dirname, "shim-mssql.js"), path.join(__dirname, "worker.js"), JSON.stringify(spec)], { env: process.env });
+      let saida = ""; p.stdout.on("data", (d) => { saida += d; });
+      p.on("exit", () => { const m = saida.split("\n").find((l) => l.startsWith("@@RESULTADO@@")); resolve(m ? JSON.parse(m.slice(13)).resultado : { sucesso: null, saida }); });
+    });
+    await new Promise((r) => setTimeout(r, 5000));
+    const durante = Number((await new sql.Request(voto).query(`SELECT COUNT(*) AS n FROM FinMovimentosCentro WHERE Descricao = N'${DESC}'`)).recordset[0].n);
+    ok(durante === 0, "com o voto em andamento, o lançar espera a trava (nada entrou em fevereiro)", { durante });
+    await new sql.Request(voto).query(`INSERT INTO FinMesesFechamento (Mes, Rodada, FechadoEm) VALUES ('2027-02-01', 1, SYSUTCDATETIME())`);
+    await voto.commit();
+    const res = await lancando;
+    ok(res.sucesso === false && res.conflito === true && /já foi fechado pelo Conselho Fiscal/.test(res.mensagem || ""),
+      "o voto fechou fevereiro: o lançar que esperava é recusado (não cai no mês fechado)", res);
+    ok(Number(await escalar(`SELECT COUNT(*) FROM FinMovimentosCentro WHERE Descricao = N'${DESC}'`)) === 0, "nada entrou no mês fechado");
+    // a sobra do caso sai (o fevereiro fechado era de mentira)
+    await q(`DELETE FROM FinMovimentosCentro WHERE Descricao = N'${DESC}'; DELETE FROM FinMesesFechamento WHERE Mes = '2027-02-01' AND Rodada = 1 AND NOT EXISTS
+      (SELECT 1 FROM FinMesesFechamentoVotos v WHERE v.FechamentoId = FinMesesFechamento.FechamentoId)`);
+  });
 
   console.log("== a volta da 215 com votos: para sem mexer em nada ==");
   const antesVolta = await retrato();

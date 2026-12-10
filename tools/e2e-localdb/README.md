@@ -364,6 +364,13 @@ Cada versão parte da base da anterior (`BASE=...`):
   depois da chave repetida, com XACT_ABORT desligado). Resultado de referência (10/12/2026, depois da reconferência): **34/34**, com 1 lançamento contado
   à parte (modo comum, parte 3, rodada 2); no código de antes, 19/34 (os dois
   ETIMEOUT em erro, "Violation of PRIMARY KEY" em 500 e 4 digitadas "Pessoa atualizada" por cima da ficha que outro cadastro acabava de criar).
+- **A permissão do banco que o juntar fichas pede** (issue #110, 10/12/2026; sem migração), base `cenario-prod-membros` (ou a `cenario-190`). O
+  `e2e-110-permissao-juntar.js` cria três usuários sem login (sem o ALTER, com o ALTER no esquema e com o ALTER negado numa tabela) e, para cada um:
+  a leitura só de leitura (`api/shared/permissaoJuntar.js`, a mesma da tarefa manual do GitHub) dá o veredito certo, só com números; o par de
+  `tools/ensaio-importacao/par-juntar.js` (um consentimento na ficha que sai e as duas no mesmo ministério) junta e desfaz, mandando o `DISABLE
+  TRIGGER` e o `SET IDENTITY_INSERT`, ou falha com a mensagem clara sem estragar nada. Roda sem o pool de conexões (põe `Pooling=false` na
+  `E2E_CS`): a ponte recicla a conexão depois de um erro, e o pool mataria a sessão ainda personificada (erro 596). Resultado de referência
+  (10/12/2026): **29/29**; com o desfazer de antes (sem traduzir o erro 1088), a parte 5 cai.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

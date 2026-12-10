@@ -94,3 +94,26 @@ describe("permissaoJuntar: o que se imprime", () => {
     expect(motivoDaFalha(embrulhado)).toBe("ELOGIN 40615 (o firewall do banco recusou o IP do runner: dispare de novo)");
   });
 });
+
+// Portão de 10/12/2026 (M-2): a tarefa manual escolhe o segredo do banco SEM atalho. Com "producao && segredoProd || segredoHomolog", o segredo da produção
+// vazio (apagado ou renomeado um dia) caía no da homologação, e o relatório dizia "producao" com o veredito do outro banco. Agora, um passo por banco: o
+// segredo vazio chega vazio ao script, que para ("Defina SQL_CONNECTION_STRING") e a tarefa falha.
+describe("a tarefa do GitHub escolhe o segredo do banco sem cair no outro", () => {
+  const fluxo = require("fs").readFileSync(require("path").join(__dirname, "../../../.github/workflows/sistema-permissao-juntar.yml"), "utf8");
+  const passos = fluxo.split(/\n(?=      - )/).filter((p) => /conferir-permissao-juntar\.js/.test(p));
+  test("nenhum segredo cai no outro (sem o atalho && ||)", () => {
+    expect(fluxo).not.toMatch(/secrets\.[A-Z_]+\s*\|\|/);
+    expect(fluxo).not.toMatch(/&&\s*secrets\./);
+  });
+  test.each([["producao", "AZURE_SQL_CONNECTION_STRING"], ["homologacao", "AZURE_SQL_CONNECTION_STRING_HOMOLOG"]])(
+    "%s: um passo só, que roda só para ele, com o segredo dele e o nome dele no relatório", (ambiente, segredo) => {
+      const dele = passos.filter((p) => new RegExp(`if: inputs\\.ambiente == '${ambiente}'`).test(p));
+      expect(dele).toHaveLength(1);
+      expect(dele[0]).toMatch(new RegExp(`SQL_CONNECTION_STRING: \\$\\{\\{ secrets\\.${segredo} \\}\\}\\s*$`, "m"));
+      expect(dele[0]).toMatch(new RegExp(`AMBIENTE: ${ambiente}\\s*$`, "m"));
+    });
+  test("todo passo que confere roda para um banco só", () => {
+    expect(passos).toHaveLength(2);
+    for (const p of passos) expect(p).toMatch(/if: inputs\.ambiente == '(producao|homologacao)'/);
+  });
+});

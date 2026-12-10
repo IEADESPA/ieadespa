@@ -36,9 +36,21 @@ jobs:
         working-directory: api
         run: npm ci --omit=dev
 
-      - name: Conferir a permissão (só leitura)
+      # Um passo por banco, cada um com o seu segredo (portão de 10/12/2026, M-2): o segredo vazio chega vazio ao script, que para ("Defina
+      # SQL_CONNECTION_STRING") e a tarefa falha. Antes, com o atalho "producao && prod || homolog", o da produção vazio caía no da homologação e o
+      # relatório dizia "producao" com o veredito do outro banco.
+      - name: Conferir a permissão (só leitura) - produção
+        if: inputs.ambiente == 'producao'
         working-directory: api
         env:
-          AMBIENTE: ${{ inputs.ambiente }}
-          SQL_CONNECTION_STRING: ${{ inputs.ambiente == 'producao' && secrets.AZURE_SQL_CONNECTION_STRING || secrets.AZURE_SQL_CONNECTION_STRING_HOMOLOG }}
+          AMBIENTE: producao
+          SQL_CONNECTION_STRING: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
+        run: node scripts/conferir-permissao-juntar.js
+
+      - name: Conferir a permissão (só leitura) - homologação
+        if: inputs.ambiente == 'homologacao'
+        working-directory: api
+        env:
+          AMBIENTE: homologacao
+          SQL_CONNECTION_STRING: ${{ secrets.AZURE_SQL_CONNECTION_STRING_HOMOLOG }}
         run: node scripts/conferir-permissao-juntar.js

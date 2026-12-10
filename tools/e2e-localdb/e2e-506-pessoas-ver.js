@@ -99,9 +99,18 @@ async function principal() {
   const lista = await chamarRota("GestaoPessoas/index.js", { metodo: "GET", token: tk });
   const ids = idsDaLista(lista);
   ok(lista.status === 200 && ids.includes(ID.membroA1) && ids.includes(ID.membroA2) && !ids.includes(ID.membroB), "a lista: as duas congregações da área, não a de fora", `${lista.status} ${ids.length} fichas`);
-  const fichaA1 = await chamarRota("GestaoPessoas/index.js", { metodo: "GET", token: tk, binding: { membroId: String(ID.membroA1) } });
-  ok(fichaA1.status === 200 && JSON.stringify(fichaA1.body).includes("Abel Membro Um") && !JSON.stringify(fichaA1.body).includes(CPF_A1),
-    "a ficha da área abre, com o CPF mascarado", resumo(fichaA1));
+  // a ficha como a tela pede (front/src/membros/telas/Ficha.svelte): a lista com a matrícula, os campos e a linha do tempo
+  const fichaDe = (token, id) => chamarRota("GestaoPessoas/index.js", { metodo: "GET", token, query: { pagina: "1", porPagina: "1", matricula: String(id) } });
+  const fichaA1 = await fichaDe(tk, ID.membroA1);
+  const itensA1 = (fichaA1.body && fichaA1.body.itens) || [];
+  ok(fichaA1.status === 200 && itensA1.length === 1 && Number(itensA1[0].membroId) === ID.membroA1 && !JSON.stringify(fichaA1.body).includes(CPF_A1)
+    && /\*/.test(String(itensA1[0].cpfMascarado || "")), "a ficha da área abre, com o CPF mascarado", resumo(fichaA1));
+  const campos = await chamarRota("EdicaoFicha/index.js", { metodo: "GET", token: tk, binding: { membroId: String(ID.membroA1), acao: "campos" } });
+  ok(campos.status === 200 && !JSON.stringify(campos.body).includes(CPF_A1), "os campos da ficha abrem (leitura), sem o CPF inteiro", resumo(campos));
+  const linha = await chamarRota("LinhaDoTempoMembro/index.js", { metodo: "GET", token: tk, binding: { membroId: String(ID.membroA1) }, query: { porPagina: "200" } });
+  ok(linha.status === 200, "a linha do tempo da pessoa abre", resumo(linha));
+  const gravaCampo = await chamarRota("EdicaoFicha/index.js", { metodo: "POST", token: tk, binding: { membroId: String(ID.membroA1), acao: "campo" }, corpo: { campo: "endereco", valor: "Rua Do Campo, 3" } });
+  ok(gravaCampo.status === 403, "mudar um campo da ficha: 403", resumo(gravaCampo));
   const painel = await chamarRota("GestaoPessoas/index.js", { metodo: "GET", token: tk, query: { resumo: "1" } });
   ok(painel.status === 200 && painel.body && painel.body.resumo, "o painel do Membros abre", resumo(painel));
   const transf = await chamarRota("GestaoTransferencias/index.js", { metodo: "GET", token: tk, query: { caixa: "chegando" } });
@@ -125,12 +134,15 @@ async function principal() {
   ok(JSON.stringify(await q("SELECT * FROM MembroReferencia WHERE MembroId = @m", { m: ID.membroA1 })) === retratoA1
     && (await escalar("SELECT COUNT(*) FROM TransferenciasCongregacao")) === transfAntes
     && (await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE Nome = N'Pessoa Nova Do Pastor E2E506'")) === 0, "o banco ficou igual (a ficha, as transferências, ninguém novo)");
-  const fora = await chamarRota("GestaoPessoas/index.js", { metodo: "GET", token: tk, binding: { membroId: String(ID.membroB) } });
-  const inexistente = await chamarRota("GestaoPessoas/index.js", { metodo: "GET", token: tk, binding: { membroId: String(ID.naoExiste) } });
-  ok(fora.status !== 200 && fora.status === inexistente.status && JSON.stringify(fora.body) === JSON.stringify(inexistente.body),
-    "a ficha de fora da área e a que não existe: a mesma resposta (não revela quem existe)", `${resumo(fora)} × ${resumo(inexistente)}`);
+  const fora = await fichaDe(tk, ID.membroB);
+  const inexistente = await fichaDe(tk, ID.naoExiste);
+  const camposFora = await chamarRota("EdicaoFicha/index.js", { metodo: "GET", token: tk, binding: { membroId: String(ID.membroB), acao: "campos" } });
+  const camposNada = await chamarRota("EdicaoFicha/index.js", { metodo: "GET", token: tk, binding: { membroId: String(ID.naoExiste), acao: "campos" } });
+  ok(!JSON.stringify(fora.body).includes("Caleb") && JSON.stringify(fora.body) === JSON.stringify(inexistente.body)
+    && camposFora.body && camposFora.body.sucesso === false && camposFora.status === camposNada.status && JSON.stringify(camposFora.body) === JSON.stringify(camposNada.body),
+    "a ficha (e os campos) de fora da área e a que não existe: a mesma resposta (não revela quem existe)", `${resumo(fora)} × ${resumo(inexistente)} | ${resumo(camposFora)} × ${resumo(camposNada)}`);
   for (const lixo of ["1 OR 1=1", "'; DROP TABLE MembroReferencia;--", "-5", "9".repeat(30)]) {
-    const r = await chamarRota("GestaoPessoas/index.js", { metodo: "GET", token: tk, binding: { membroId: lixo } });
+    const r = await chamarRota("GestaoPessoas/index.js", { metodo: "GET", token: tk, query: { pagina: "1", porPagina: "1", matricula: lixo } });
     ok([200, 400, 403, 404].includes(r.status) && !JSON.stringify(r.body || "").includes("Caleb"), `lixo na matrícula (${lixo.slice(0, 16)}): sem erro 500 e sem a ficha de fora`, resumo(r));
   }
 

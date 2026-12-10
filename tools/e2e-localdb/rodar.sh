@@ -325,6 +325,32 @@ case "$1" in
     migrar 189 2
     base salvar cenario-189
     ;;
+  preparar-200)
+    # FASE 10, Financeiro (módulo 2), incremento 1a (21/11/2026): aplica a 200 duas vezes (a base do Financeiro novo: centros de custo, blocos de
+    # recibo e o livro; prova a idempotência e que os centros de custo nascem uma vez só) e as seguintes; salva "cenario-200" (e2e-200 em diante).
+    # O Financeiro roda no LocalDB próprio (E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS=...), para não atropelar quem trabalha no psc7.
+    # Desde 01/12/2026 (a main trazida para o ramo): a partir da "cenario-189" com a 300, a 301 e a 302 já aplicadas, como na produção, onde elas
+    # entraram antes; a 200 a 212 vêm por cima (o executor do deploy roda todas, em ordem, a cada vez: o número menor não as pula).
+    cd "$AQUI"
+    base restaurar cenario-189
+    migrar 300
+    migrar 301
+    migrar 302
+    migrar 200 2
+    migrar 201 2   # a revisão de 23/11/2026: os índices que faltavam, FinFolhasDesfeitas e a Quantidade em blocos (e2e-200 e e2e-201)
+    migrar 202 2   # a revisão de 24/11/2026 (m2): a SaidaId e a faixa conferidas no banco (e2e-200 e e2e-201)
+    migrar 203 2   # a decisão dele de 24/11/2026: a folha inexistente (o destino com 11 letras e os CHECKs; e2e-202)
+    migrar 204 2   # o incremento 3 (26/11/2026): os lançamentos, a correção e o relatório do mês (e2e-204)
+    migrar 205 2   # o portão da parte 2 (26/11/2026, I2): o papel de quem marcou e de quem desfez, gravado na hora (e2e-202)
+    migrar 206 2   # o incremento 4 (27/11/2026): o dízimo digital, o Pix ligado à folha do recibo de papel (e2e-206)
+    migrar 207 2   # a parte 5 (02/12/2026): o repasse e o recibo do repasse; a folha lançada guarda o repasse (e2e-207)
+    migrar 208 2   # a parte 6 (02/12/2026): o caixa único (e2e-208)
+    migrar 209 2   # a parte 7 (03/12/2026): os saldos de abertura e o Conselho Fiscal; a tela do repasse lê o saldo do extrato (e2e-209)
+    migrar 210 2   # o portão das partes 3 a 7 (03/12/2026, I5): o fechamento do mês provisório até a parte 8 (e2e-207)
+    migrar 211 2   # a decisão dele de 03/12/2026 (I7): desligar o Pix da folha, com o aviso ao membro (e2e-206)
+    migrar 212 2   # a issue #86 (03/12/2026): os centros de custo dos departamentos e das secretarias; o saldo de abertura em grupo (e2e-212)
+    base salvar cenario-200
+    ;;
   preparar-190)
     # FASE 10, os dados que não repetem (#124, 04/12/2026): a partir da base "cenario-189", aplica as da main que vieram depois (300, 301 e 302) e a 190
     # duas vezes (as chaves calculadas do e-mail, do celular e do nome e os índices; prova a idempotência); salva "cenario-190". O e2e-108 roda nela.
@@ -362,7 +388,10 @@ case "$1" in
     shift
     cd "$AQUI"
     base restaurar "${BASE:-cenario}"
-    for s in "$@"; do echo "################ $s"; node -r ./shim-mssql.js "$s" 2>&1 | tail -${LINHAS:-60}; done
+    # o código de saída é o do roteiro (o `tail` não engole a falha: o portão de 03/12/2026, M7); qualquer roteiro com falha → sai com 1
+    falhou=0
+    for s in "$@"; do echo "################ $s"; node -r ./shim-mssql.js "$s" 2>&1 | tail -${LINHAS:-60}; [ "${PIPESTATUS[0]}" -eq 0 ] || falhou=1; done
+    exit $falhou
     ;;
   *) echo "uso: bash rodar.sh preparar | roteiro <script.js>..."; exit 2 ;;
 esac

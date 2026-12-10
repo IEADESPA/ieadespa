@@ -51,8 +51,11 @@ function paraValor(valor, nomeTipo) {
   if (valor === undefined || valor === null) return null;
   if (nomeTipo === "Date" || nomeTipo === "DateTime" || nomeTipo === "DateTime2") return valor instanceof Date ? valor.toISOString() : String(valor);
   if (nomeTipo === "Bit") return valor === true || valor === 1 || valor === "1" || valor === "true";
+  // o Decimal como o driver da produção (tedious, data-types/decimal.js: parseFloat): o texto mal formado ("-2450.-50") grava o que se lê até o
+  // caractere estranho (−2.450), em vez de virar NaN e dar erro. Assim o e2e mostra o MESMO defeito que a produção mostraria (o C1 do portão de 10/12/2026)
+  if (nomeTipo === "Decimal") return parseFloat(valor);
   if (nomeTipo === "VarBinary") return Buffer.from(valor).toString("base64");   // a ponte devolve em bytes (FromBase64String)
-  if (nomeTipo === "Int" || nomeTipo === "SmallInt" || nomeTipo === "TinyInt" || nomeTipo === "BigInt" || nomeTipo === "Decimal" || nomeTipo === "Float") return Number(valor);
+  if (nomeTipo === "Int" || nomeTipo === "SmallInt" || nomeTipo === "TinyInt" || nomeTipo === "BigInt" || nomeTipo === "Float") return Number(valor);
   return String(valor);
 }
 
@@ -76,6 +79,8 @@ class Request {
     return this;
   }
   on(evento, fn) { (this._ouvintes[evento] = this._ouvintes[evento] || []).push(fn); return this; }
+  // o lote solto do mssql (execSqlBatch, sem sp_executesql): a ponte manda o texto sem parâmetro, que o SQL Server também roda como lote
+  async batch(texto) { return this.query(texto); }
   async query(texto) {
     const r = await this._ponte.enviar({ op: "query", sql: texto, params: this._params, limiteMs: this._limiteMs });
     if (!r.ok && r.erro.tempo) throw new ErroSql(`Timeout: Request failed to complete in ${this._limiteMs}ms`, 0, "ETIMEOUT");

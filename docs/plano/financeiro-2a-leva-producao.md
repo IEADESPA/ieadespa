@@ -18,7 +18,7 @@ recebeu (o `homolog` não entra):
 | --- | --- | --- |
 | `origin/main` de 10/12 | `a1cc2cfa` (mescla de `11a1cc89`) | a 1ª leva do Financeiro (#150), o Membros e o login novo (#145), as migrações até a 504 |
 | `origin/e2e-virada-152` | `53ed6ff2` (mescla de `cdf62ac8`) | #152: o relógio dos roteiros (`tools/e2e-localdb/relogio.js`; os 7 roteiros da 1ª leva andam num dia fixo e não quebram na virada) |
-| as correções do portão de 09/12 | `2f081bfe`, `7f0014bd`, `3a32678b`, `eae4ec89`, `12994199`, `4b3f0a80` | abaixo, em "Depois do portão" |
+| as correções do portão de 09/12 | `2f081bfe`, `7f0014bd`, `3a32678b`, `eae4ec89`, `12994199`, `4b3f0a80`, `30b61380` | abaixo, em "Depois do portão" |
 | a volta do QR do recibo | `659a2f1b` | o `git revert` do `235dd3ff` (abaixo) |
 
 **Não entram:** nada da Estrutura, nada da #78 (a saída do rol) e as telas do menu sem desenho (a tela inicial com os resumos,
@@ -79,7 +79,7 @@ az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod
 ## As migrações, na ordem
 
 O executor do deploy (`api/scripts/executar-migracoes.js`) roda **todas** as `sql/migrations/NNN_*.sql` em cada deploy, na ordem do
-número; cada uma é idempotente. A 2ª leva traz **4 migrações novas, a 213 a 216**, que rodam pela 1ª vez entre a 212 e a 300. A 096,
+número; cada uma é idempotente. A 2ª leva traz **5 migrações novas, a 213 a 217**, que rodam pela 1ª vez entre a 212 e a 300. A 096,
 a 190, a 200 a 212, a 300 a 303 e a 500 a 504 são **idênticas às da `main`** (nenhum arquivo de `sql/` da `main` mudou neste ramo).
 
 | Migração | O que cria | Toca fora das `Fin*`? |
@@ -88,8 +88,9 @@ a 190, a 200 a 212, a 300 a 303 e a 500 a 504 são **idênticas às da `main`** 
 | 214 | `FinGraficosGuardados` (os gráficos de cada pessoa) | só a chave para `MembroReferencia` |
 | 215 | `FinNotas`, `FinNotasVotos`, `FinNotasRespostas`, `FinNotasCorrecoes`, `FinNotasCorrecoesVotos`, `FinMesesFechamento`, `FinMesesFechamentoVotos`, `FinMesesRelatorios`, `FinMesesReaberturas`, `FinMesesReaberturaVotos` | só as chaves para `Congregacoes` e `MembroReferencia` |
 | 216 | `FinContadorEscritorio`, `FinContadorEntregas` | só a chave para `MembroReferencia` |
+| 217 | em `FinRepasses` (da 207), a coluna `CodigoMural`, o índice único e o CHECK: o código próprio da folha do mural, sorteado no aceite do último repasse do mês (o fechamento que já existia ganha o dele, uma vez) | não |
 
-Nenhuma das 4 grava linha em catálogo (`Funcionalidades`, `NotificacaoRegras`, `Papeis`) nem altera coluna, gatilho ou dado que já
+Nenhuma das 5 grava linha em catálogo (`Funcionalidades`, `NotificacaoRegras`, `Papeis`) nem altera coluna, gatilho ou dado que já
 existia fora das `Fin*`. Se uma migração falhar no deploy, o código novo não sobe (as migrações vêm antes da publicação) e o que já
 rodou fica, inofensivo para o código de antes; o deploy seguinte completa.
 
@@ -104,7 +105,7 @@ deste ramo, duas vezes.
 telas das 7 partes, a página pública de conferência e o QR do recibo do repasse (o recibo volta a sair só com o código, como na 1ª
 leva). A 1ª leva continua no ar.
 
-O banco **fica como está**: a 213 a 216 só acrescentam, e o código de antes não lê as tabelas novas. Enquanto o código de antes roda:
+O banco **fica como está**: a 213 a 217 só acrescentam, e o código de antes não lê as tabelas e a coluna novas. Enquanto o código de antes roda:
 
 1. **O rateio já feito fica no banco** (as linhas do tipo `RATEIO` em `FinMovimentosCentro`, que a 200 já aceitava): o código de
    antes não tem a tela do tesouro e, como diz o cabeçalho da 213, o r26 conta a parte da Geral sem as saídas do tesouro. Nada se
@@ -120,10 +121,10 @@ O banco **fica como está**: a 213 a 216 só acrescentam, e o código de antes n
 ### B. A volta do banco (só se uma migração deixar o banco com defeito)
 
 1. **Primeiro a volta do código (A),** senão o deploy seguinte roda as migrações de novo.
-2. **Cada migração tem o seu script de volta, no cabeçalho dela** (`VOLTA-213` a `VOLTA-216`), para rodar uma vez, na ordem inversa
-   (216, 215, 214, 213). Cada um **para sem mexer em nada** se a tabela já tiver uso de verdade: a 216 se houver escritório ou
+2. **Cada migração tem o seu script de volta, no cabeçalho dela** (`VOLTA-213` a `VOLTA-217`), para rodar uma vez, na ordem inversa
+   (217, 216, 215, 214, 213). Cada um **para sem mexer em nada** se a tabela já tiver uso de verdade: a 216 se houver escritório ou
    entrega anotada (erro 50216); a 215 se o Conselho Fiscal já conferiu ou votou (50215); a 213 se já houver rateio (50213). A 214
-   só apaga os gráficos guardados (nenhum dinheiro).
+   só apaga os gráficos guardados e a 217, os códigos das folhas do mural (nenhum dinheiro).
 3. **Com uso de verdade, o caminho seguro é ficar com a migração** (a volta A): as tabelas novas não atrapalham o código de antes.
 4. **O banco inteiro de volta** (o último recurso, se as tabelas de antes tiverem sido estragadas): a cópia `app-db-prod-antes-fin2a`
    no lugar do banco da produção (`az sql db rename` do banco de agora para outro nome e da cópia para `app-db-prod`). Perde-se
@@ -142,6 +143,8 @@ antes de cada um). Cada teste novo das correções foi visto falhando antes dela
 | e2e da 1ª leva, base `cenario-pf2` | e2e-200 **161/161**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75** (com o QR de volta), e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-303b **93/93**, e2e-200j (o juntar fichas com as linhas `Fin*`, as tabelas novas incluídas) **17/17** |
 | e2e da 2ª leva, base `cenario-pf2` | e2e-213-rateio **86/86**, e2e-213-tesouro **71/71**, e2e-214 **51/51**, e2e-215 **61/61**, e2e-216 **33/33**, e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42** |
 | Os mesmos da 2ª leva com o relógio em 15/01/2027 (`E2E_RELOGIO`, a #152) | todos passam (o 214 com o relógio fixo dele); nenhum depende do dia de hoje |
+| Com a 217 (o A8): o executor deste ramo (214 migrações) duas vezes sobre a `cenario-pf2` | sem erro nas duas vezes; salva como `cenario-pf2b` |
+| e2e com a 217, base `cenario-pf2b` | e2e-214 **57/57**, e2e-207 **75/75**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-303b **93/93**, e2e-200j **17/17**, e2e-218 **27/27** |
 | A prova das telas do repasse no navegador (Edge sem janela, `--disable-gpu`, `SO=repasses`), com o QR de volta | **76/76** |
 | As rotas antigas do Financeiro com quem só vê (`financeiro_ver`, #142): uma sonda em 78 rotas com GET, 278 chamadas | nenhum GET grava; toda gravação recebe o mesmo status de quem não tem a permissão, sem gravar (a única diferença, de propósito: em Monte o seu gráfico, quem só vê guarda os próprios gráficos) |
 
@@ -156,6 +159,7 @@ antes de cada um). Cada teste novo das correções foi visto falhando antes dela
 | A5, A6 e A7: o contador sem a trilha, o ano velho com erro 500 e o pacote com o repasse ainda em conferência | `12994199` | jest 4 falhas; e2e-219 37/42 |
 | A volta do QR do recibo (o revert do `235dd3ff`) | `659a2f1b` | jest do recibo 2 falhas |
 | O e2e-214 dependia do dia de hoje | `4b3f0a80` | saída 1 com o relógio de verdade e com o de 15/01/2027 |
+| A8: a folha do mural com código próprio (a 217) | `30b61380` | e2e-214 53/57 com o servidor de antes |
 
 O A2 e o D1 do portão são decisões dele (as perguntas estão no relatório do corretor). Os outros menores e as suspeitas do portão
 estão no relatório privado do corretor.

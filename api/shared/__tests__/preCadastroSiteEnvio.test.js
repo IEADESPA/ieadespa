@@ -126,7 +126,7 @@ describe("(a) o processamento do site com PRAZO (banco lento, decisão de 22/11/
     return [];
   };
   const { PrazoEsgotado } = pdb;
-  test("o prazo vira o tempo de espera da trava (menos a margem; nunca mais que 20 s) e o limite de CADA pedido ao banco", async () => {
+  test("o prazo vira o tempo de espera da trava (menos a margem; nunca mais que 12 s) e o limite de CADA pedido ao banco", async () => {
     mockResponder = processado;
     const t0 = Date.now();
     await pdb.processar(pool, 501, { ate: t0 + 1200 });
@@ -137,10 +137,10 @@ describe("(a) o processamento do site com PRAZO (banco lento, decisão de 22/11/
     const pedidos = mockLog.filter((l) => !["BEGIN", "COMMIT", "ROLLBACK"].includes(l.sql));
     expect(pedidos.length).toBeGreaterThanOrEqual(3);
     for (const p of pedidos) { expect(p.limite).toBeGreaterThan(0); expect(p.limite).toBeLessThanOrEqual(1200); }
-    // sem prazo (a secretaria, o líder): a trava espera até 20 s e o pedido fica com o limite padrão do driver
+    // sem prazo (a secretaria, o líder): a trava espera até 12 s, abaixo dos 15 s do limite padrão do driver, que o pedido mantém (portão de 10/12, I-1)
     mockLog = [];
     await pdb.processar(pool, 501);
-    expect(mockLog.find((l) => /sp_getapplock/.test(l.sql)).inputs.ms).toBeGreaterThan(19000);
+    expect(mockLog.find((l) => /sp_getapplock/.test(l.sql)).inputs.ms).toBe(12000);
     expect(mockLog.every((l) => l.limite === undefined)).toBe(true);
   });
   test("o prazo que já passou: nem começa (nada no banco) e sai PrazoEsgotado", async () => {

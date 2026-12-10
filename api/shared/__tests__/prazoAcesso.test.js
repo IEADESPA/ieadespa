@@ -35,6 +35,14 @@ describe("lerPrazo: meses ou data (regra pura)", () => {
     expect(lerPrazo({ ativoAte: "2027-12-31" }, HOJE)).toEqual({ ok: true, duracaoMeses: null, ativoAte: "2027-12-31" });
     expect(lerPrazo({ ativoAte: HOJE }, HOJE)).toEqual({ ok: true, duracaoMeses: null, ativoAte: HOJE });
   });
+  // M-1 do portão de 10/12/2026: o "hoje" é o de Belém/Brasília (UTC-3), não o do servidor (UTC). Das 21h à meia-noite o servidor já está no dia seguinte.
+  test("o hoje do relógio é o de Belém: às 21h30 de 31/12/2027 (já 01/01 em UTC), o próprio 31/12 ainda vale e o 30/12 não", () => {
+    jest.useFakeTimers({ now: new Date("2028-01-01T00:30:00Z"), doNotFake: ["nextTick", "setImmediate"] });
+    try {
+      expect(lerPrazo({ ativoAte: "2027-12-31" })).toEqual({ ok: true, duracaoMeses: null, ativoAte: "2027-12-31" });
+      expect(lerPrazo({ ativoAte: "2027-12-30" }).ok).toBe(false);
+    } finally { jest.useRealTimers(); }
+  });
   test("a data no passado: recusada, com a data na mensagem em dd/mm/aaaa", () => {
     const r = lerPrazo({ ativoAte: "2026-12-27" }, HOJE);
     expect(r.ok).toBe(false);

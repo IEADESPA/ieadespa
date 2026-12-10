@@ -513,6 +513,14 @@ function exigirPermissaoParaAgir(req, context, chave) {
   return visao;
 }
 
+// A rota que só grava confere o método no próprio handler (I-1 do portão de 10/12/2026): o GET e o HEAD levam a marca de leitura, que deixa o "só ver"
+// passar (#147), e o function.json sozinho não é a barreira. Outro método: 405, antes de olhar a sessão.
+function exigirPost(req, context) {
+  if (String((req && req.method) || "").toUpperCase() === "POST") return true;
+  context.res = { status: 405, body: { sucesso: false, mensagem: "Método não suportado." } };
+  return false;
+}
+
 // Uso: const usuario = exigirAlgumaPermissao(req, context, ["reunioes", "assembleia"]); if (!usuario) return;
 // Passa se a pessoa tiver QUALQUER uma das chaves - usado pelo motor generico de
 // Sessoes/Presencas (AbrirReuniao, EncerrarReuniao, ListarFrequencia etc.), que e
@@ -604,4 +612,4 @@ function exigirFatorRecente(req, context) {
 }
 
 module.exports = { exigirFatorRecente, confirmarCom, PERMISSOES_COM_CHAVE, sincronizarRevogacoes, revogarSessoesDoMembro, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
-  visaoDaPermissao, visaoParaAgir, exigirPermissaoParaAgir, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };
+  visaoDaPermissao, visaoParaAgir, exigirPermissaoParaAgir, exigirPost, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };

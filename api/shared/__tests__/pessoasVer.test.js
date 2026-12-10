@@ -40,6 +40,7 @@ const hTransferencias = require("../../GestaoTransferencias/index.js");
 const hApresentacaoPdf = require("../../ApresentacaoCriancaPdf/index.js");
 const hImportacao = require("../../ImportacaoMembros/index.js");
 const hCartaPdf = require("../../CartaPdf/index.js");
+const hCredenciais = require("../../GestaoCredenciais/index.js");
 
 let n = 0;
 const ESCOPO_AREA = ["Vila Nova", "Jardim"];
@@ -193,6 +194,53 @@ describe("pessoas_ver nas rotas do Membros (#147)", () => {
     const c = ctx({ id: "8" });
     await hCartaPdf(c, pedido("GET", sessaoArea(["pessoas_ver"]), { query: { matricula: "700412" } }));
     expect(c.res.status).toBe(403);
+  });
+
+  // B-1 do portão de 10/12/2026: o PDF para imprimir e o QR da credencial de OUTRA pessoa são da Secretaria Geral que cuida do cadastro (Art. 76 §2º)
+  test.each(["pdf", "qr"])("a credencial (%s) de outra pessoa: 403 para a Geral que só vê, sem tocar no banco", async (acao) => {
+    const c = ctx({ acao });
+    await hCredenciais(c, pedido("GET", sessaoGeral(["pessoas_ver"]), { query: { membroId: "700412" } }));
+    expect(c.res.status).toBe(403);
+    expect(mockConsultas).toHaveLength(0);
+  });
+  test.each(["pdf", "qr"])("a credencial (%s) de outra pessoa: a Geral que cuida passa da permissão (prova de que o teste acima vale)", async (acao) => {
+    const c = ctx({ acao });
+    await hCredenciais(c, pedido("GET", sessaoGeral(["pessoas"]), { query: { membroId: "700412" } }));
+    expect(c.res.status).toBe(404);   // passou da permissão; o banco simulado não tem a credencial
+    expect(mockConsultas.length).toBeGreaterThan(0);
+  });
+  test("a própria credencial continua aberta para quem só vê (é dela)", async () => {
+    const c = ctx({ acao: "qr" });
+    await hCredenciais(c, pedido("GET", sessaoGeral(["pessoas_ver"])));
+    expect(c.res.status).toBe(404);   // passou; o banco simulado não tem a credencial
+  });
+});
+
+// I-1 do portão de 10/12/2026: o GET e o HEAD levam a marca de leitura, que deixa o "só ver" passar. As rotas que só gravam conferem o método no próprio
+// handler (405), e não só pelo function.json (na prova do portão, um HEAD de quem só vê gerou a senha provisória de outra pessoa).
+describe("as rotas só de POST recusam outro método no próprio handler (I-1)", () => {
+  const SO_POST = [["GestaoPinMembro", { membroId: "700412" }], ["UploadFotoMembro", { membroId: "700412" }], ["RegistrarMarcoMembro", { membroId: "700412" }],
+    ["EditarMarcoMembro", { marcoId: "5" }], ["ImportarPessoas", {}], ["ExportarPessoas", {}]];
+  test.each(SO_POST)("%s: GET, HEAD, PUT e DELETE dão 405, para quem só vê e para quem cuida, sem tocar no banco", async (nome, binding) => {
+    const h = require(`../../${nome}/index.js`);
+    for (const metodo of ["GET", "HEAD", "PUT", "DELETE"]) {
+      for (const permissoes of [["pessoas_ver"], ["pessoas"]]) {
+        for (const sessao of [sessaoArea, sessaoGeral]) {
+          const c = ctx(binding);
+          await h(c, pedido(metodo, sessao(permissoes), { body: { membroId: 700412, pin: "1234", linhas: [] } }));
+          expect([metodo, permissoes[0], c.res && c.res.status]).toEqual([metodo, permissoes[0], 405]);
+        }
+      }
+    }
+    expect(mockConsultas).toHaveLength(0);
+    expect(mockAuditoria).not.toHaveBeenCalled();
+  });
+  test.each(SO_POST)("%s: o POST de quem só vê continua 403", async (nome, binding) => {
+    const h = require(`../../${nome}/index.js`);
+    const c = ctx(binding);
+    await h(c, pedido("POST", sessaoGeral(["pessoas_ver"])));
+    expect(c.res.status).toBe(403);
+    expect(mockConsultas).toHaveLength(0);
   });
 });
 

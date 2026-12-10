@@ -176,6 +176,15 @@ mexer no que já existe). Enquanto o código de antes roda:
    tela Catálogos › Papéis (ou uma migração nova devolve o que está em `PapeisPermissoesRetiradas`, como diz o cabeçalho da 303).
    A `disciplina` fica fora, como ele decidiu, até o Regimento.
 
+   **Ao levar o código de novo (a ida depois de uma volta), tirar a `tesouraria_departamental` do Secretário Geral.** A 096 antiga, no
+   código que voltou, devolveu-lhe essa permissão; na nova ida, a 303 **não roda de novo** (a marca dela, a funcionalidade
+   `financeiro_ver`, ficou no banco) e a 096 nova só deixa de dar, não tira (provado no portão de 10/12, a prova P2). Sem este passo, o
+   Secretário Geral, que por decisão de 09/12 só vê o Financeiro, continua lançando e pagando nas Saídas dos departamentos. No mesmo
+   dia da nova ida, a Geral, na tela Catálogos › Papéis, tira do papel "Secretário Geral" a `tesouraria_departamental` (e o
+   `financeiro`, se foi devolvido a ele durante a volta) e confere que ficou o `financeiro_ver`. Para conferir no banco, só leitura:
+   `SELECT Permissoes FROM dbo.Papeis WHERE Nome = N'Secretário Geral'` tem `financeiro_ver` e não tem `financeiro` nem
+   `tesouraria_departamental`.
+
 ### B. A volta do banco (só se uma migração deixar o banco com defeito)
 
 1. **Primeiro a volta do código (A),** senão o deploy seguinte roda as migrações de novo.

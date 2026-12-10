@@ -8,7 +8,8 @@
 //   4. não muda nada: editar, excluir e pedir transferência dão 403 e o banco fica igual; o CPF inteiro, 403; a ficha de fora e a que não existe, a
 //      mesma resposta;
 //   5. a Geral liga o editar na tela (marca "pessoas" no papel): depois do login de novo, ele edita, sem código novo;
-//   6. a Geral que só vê: o CPF inteiro, o certificado de apresentação e a importação, 403; a Geral que cuida vê o CPF (controle);
+//   6. a Geral que só vê: o CPF inteiro, o certificado de apresentação, a importação e o PDF e o QR da credencial de outra pessoa, 403; a Geral que
+//      cuida vê o CPF (controle); as rotas só de POST respondem 405 ao HEAD e ao GET, sem senha nova nem registro (o B-1 e o I-1 do portão de 10/12);
 //   7. o prazo: a data no passado e o lixo recusados sem gravar; o lote com a data grava a mesma data em todos; o lote com a data passada não grava
 //      ninguém; a data de hoje ainda vale no login e a de ontem não.
 process.env.AUTH_SECRET = "segredo-do-roteiro-pessoas-ver-506-" + "x".repeat(24);
@@ -175,6 +176,24 @@ async function principal() {
   ok(imp.status === 403, "a Geral que só vê: a importação do sistema pago, 403", resumo(imp));
   const edGeral = await chamarRota("GestaoPessoas/index.js", { metodo: "POST", token: tGeralSoVe, corpo: { ...corpoFicha, endereco: "Rua Da Geral Que Só Vê, 2" } });
   ok(edGeral.status === 403, "a Geral que só vê: editar, 403", resumo(edGeral));
+  // B-1 do portão de 10/12/2026: o PDF para imprimir e o QR da credencial de OUTRA pessoa são da Secretaria Geral que cuida (Art. 76 §2º)
+  for (const acao of ["pdf", "qr"]) {
+    const deOutro = await chamarRota("GestaoCredenciais/index.js", { metodo: "GET", token: tGeralSoVe, binding: { acao }, query: { membroId: String(ID.membroA1) } });
+    const cuida = await chamarRota("GestaoCredenciais/index.js", { metodo: "GET", token: geral, binding: { acao }, query: { membroId: String(ID.membroA1) } });
+    ok(deOutro.status === 403 && cuida.status !== 403, `a Geral que só vê: o ${acao.toUpperCase()} da credencial de outra pessoa, 403 (a Geral que cuida passa: ${cuida.status})`, resumo(deOutro));
+  }
+  // I-1 do portão: as rotas só de POST recusam o GET e o HEAD no próprio handler (405), sem gravar (o HEAD de quem só vê gerava a senha provisória)
+  const senhasAntes = JSON.stringify(await q("SELECT COUNT(*) AS n FROM SenhasPessoa WHERE MembroId = @m", { m: ID.membroA1 }));
+  const auditAntes = await escalar("SELECT COUNT(*) FROM AuditLog");
+  const naoPost = [];
+  for (const metodo of ["HEAD", "GET"]) {
+    for (const [rota, binding] of [["GestaoPinMembro/index.js", {}], ["UploadFotoMembro/index.js", { membroId: String(ID.membroA1) }], ["ExportarPessoas/index.js", {}]]) {
+      const r = await chamarRota(rota, { metodo, token: tGeralSoVe, binding, corpo: { membroId: ID.membroA1 } });
+      naoPost.push(`${metodo} ${rota.split("/")[0]} ${r.status}`);
+    }
+  }
+  ok(naoPost.every((t) => t.endsWith(" 405")) && JSON.stringify(await q("SELECT COUNT(*) AS n FROM SenhasPessoa WHERE MembroId = @m", { m: ID.membroA1 })) === senhasAntes
+    && (await escalar("SELECT COUNT(*) FROM AuditLog")) === auditAntes, "as rotas só de POST: o HEAD e o GET de quem só vê dão 405, sem senha nova nem registro", naoPost);
 
   console.log("== 7. o prazo por data ==");
   const linhaAntes = JSON.stringify(await q("SELECT PapelId, EscopoTipo, EscopoId, CONVERT(char(10), AtivoAte, 23) AS ate FROM Lideranca WHERE MembroId = @m", { m: ID.pastor }));

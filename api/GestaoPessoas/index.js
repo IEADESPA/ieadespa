@@ -521,16 +521,9 @@ module.exports = async function (context, req) {
                                AND pdx.Status IN (N'JULGADO', N'EM_RECURSO')) THEN 1 ELSE 0 END AS TemExclusao,
              c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome, m.CongregacaoId AS CongregacaoIdAnterior, m.SituacaoMembro AS SituacaoAnterior
       FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId WHERE m.MembroId = @id`);
-    let existente = await lerExistente();
-    // a matrícula gerada nunca atualiza a ficha de outra pessoa: se o número foi tomado no meio do caminho, pede outro
-    for (let tentativa = 0; matriculaGerada && existente.recordset.length > 0 && tentativa < 5; tentativa++) {
-      membroId = await proximaMatricula(pool);
-      existente = await lerExistente();
-    }
-    if (matriculaGerada && existente.recordset.length > 0) {
-      context.res = { status: 409, body: { sucesso: false, mensagem: "Não foi possível gerar a matrícula agora. Tente de novo." } };
-      return;
-    }
+    // A matrícula gerada é sempre pessoa NOVA (nunca atualiza a ficha de outra pessoa): o número daqui de fora é só o provável; o de verdade sai dentro da
+    // transação, debaixo da trava da matrícula nova (#143, abaixo). Antes, com o número tomado no meio do caminho, pedia outro e, na 6ª vez, dava erro.
+    const existente = matriculaGerada ? { recordset: [] } : await lerExistente();
     const existia = existente.recordset.length > 0;
     // O alvo (se já existe) e o destino (a congregação/extensão para onde vai) precisam estar no escopo de quem altera. O alvo vem PRIMEIRO, antes de qualquer
     // consulta que dependa dos dados dele (a Extensão abaixo olha a Extensão atual da pessoa): fora do escopo, a resposta é a mesma, qualquer que seja o pedido.
@@ -866,6 +859,12 @@ module.exports = async function (context, req) {
         await desistir();
         return "NOME_REPETIDO";
       }
+      // #143 — a matrícula gerada sai aqui, debaixo da trava da matrícula nova (a mesma do aceite da fila), DEPOIS da trava do nome: vários cadastros no mesmo
+      // instante gravam um de cada vez, cada um com o seu número (shared/matriculaNova.js)
+      if (matriculaGerada) {
+        if (!(await obterTrava(rq, matriculaNova.TRAVA_MATRICULA_NOVA, 20000))) { await desistir(); return "MATRICULA_OCUPADA"; }
+        membroId = await matriculaNova.proximaMatricula(rq);
+      }
       const gravacao = await gravarPessoa(preencher(rq()), prepEnd);
       if (!gravacao.gravou) { await desistir(); return "FICHA_MUDOU"; }
       if (mexeNoHistorico) await escadaDb.sincronizarCadastroNaTransacao(transacao, { membroId, cargoAnterior, cargoNovo, desde: cargoDesdeFinal, por: usuario.membroId });
@@ -909,16 +908,18 @@ module.exports = async function (context, req) {
           context.res = { status: 200, body: { sucesso: false, mensagem: `${dadosUnicos.CAMPOS[campoRep].este} acabou de ser gravado em outra ficha. Confira e tente de novo.`, campoRepetido: campoRep } };
           return;
         }
-        // a matrícula gerada foi tomada por outro cadastro no mesmo instante: pede o próximo número e refaz a transação inteira com ele
-        if (matriculaGerada && ehMatriculaRepetida(e) && tentativa < 5) {
-          membroId = await proximaMatricula(pool);
-          continue;
-        }
+        // a matrícula gerada foi tomada no mesmo instante por quem não passa pela trava (o número digitado na tela antiga): refaz a transação inteira, que
+        // calcula o número de novo debaixo da trava
+        if (matriculaGerada && ehMatriculaRepetida(e) && tentativa < 5) continue;
         throw e;
       }
     }
     if (desfecho === "OCUPADA") {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Outra alteração desta pessoa está em andamento. Tente de novo em instantes." } };
+      return;
+    }
+    if (desfecho === "MATRICULA_OCUPADA") {
+      context.res = { status: 409, body: { sucesso: false, mensagem: "Não foi possível gerar a matrícula agora. Tente de novo." } };
       return;
     }
     if (desfecho === "ULTIMO") {

@@ -1,6 +1,9 @@
 // shared/matriculaNova.js (FASE 10, v10.1b) — a matrícula da pessoa nova, uma regra só para o cadastro (GestaoPessoas) e para o aceite da fila (passo 4).
-// Decisão do responsável (13/11/2026): o menor número liberado ao juntar fichas que ninguém usa (MatriculasLivres), senão a maior + 1. Sem trava: a corrida entre
-// dois cadastros ao mesmo tempo é resolvida na gravação (a chave primária recusa o segundo, que pede outro número — ver ehMatriculaRepetida).
+// Decisão do responsável (13/11/2026): o menor número liberado ao juntar fichas que ninguém usa (MatriculasLivres), senão a maior + 1.
+// #143 (10/12/2026): quem cria a ficha calcula o número DENTRO da própria transação, debaixo da trava de aplicação TRAVA_MATRICULA_NOVA (sp_getapplock, dona a
+// transação, solta no commit): vários cadastros no mesmo instante saem um de cada vez, cada um com o seu número, sem erro. Os dois caminhos (o "Cadastrar" e o
+// aceite da fila) pegam esta trava DEPOIS da trava do nome (dadosUnicosDb), sempre nessa ordem, para um nunca esperar o outro em roda. A chave primária
+// continua de guarda (ehMatriculaRepetida): o número digitado na tela antiga não passa pela trava.
 
 // rq = uma função que devolve um pedido novo (pool.request ou new sql.Request(tx))
 async function proximaMatricula(rq) {
@@ -25,4 +28,6 @@ async function matriculasLiberadas(rq) {
 const ehMatriculaRepetida = (e) => !!e && (e.number === 2627 || e.number === 2601) && !/UX_MembroReferencia_Cpf/i.test(String(e.message || "")) && /PRIMARY KEY|PK_/i.test(String(e.message || ""));
 const ehCpfRepetido = (e) => !!e && (e.number === 2627 || e.number === 2601) && /UX_MembroReferencia_Cpf/i.test(String(e.message || ""));
 
-module.exports = { proximaMatricula, matriculasLiberadas, MSG_TRAVADA, ehMatriculaRepetida, ehCpfRepetido };
+const TRAVA_MATRICULA_NOVA = "matricula-nova";
+
+module.exports = { proximaMatricula, matriculasLiberadas, MSG_TRAVADA, ehMatriculaRepetida, ehCpfRepetido, TRAVA_MATRICULA_NOVA };

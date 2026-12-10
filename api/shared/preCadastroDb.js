@@ -240,6 +240,8 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
     // ---- sem pendência: entra sozinho (a ficha nova, como CONGREGADO, com a matrícula gerada) ----
     // A trava das matrículas (23/11/2026, shared/matriculaNova.js): antes da importação do sistema pago concluída, nada de ficha nova (nada foi gravado: desfaz)
     if (!(await matriculaNova.matriculasLiberadas(rq))) return { sucesso: false, travada: true, mensagem: matriculaNova.MSG_TRAVADA };
+    // #143: o número sai debaixo da trava da matrícula nova (a mesma do "Cadastrar"), depois da trava do nome acima; a que não vem desfaz tudo (fica na fila)
+    await travar(rq, matriculaNova.TRAVA_MATRICULA_NOVA, esperaDaTrava(ate, 20000), { comPrazo: ate != null });
     let matricula = null;
     for (let tentativa = 0; tentativa < 6; tentativa++) {
       const numero = await matriculaNova.proximaMatricula(rq);

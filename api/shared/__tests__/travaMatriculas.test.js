@@ -9,11 +9,12 @@ let mockConsultas = [];
 let mockRegras = [];
 let mockLiberadas = false;
 let mockTransacao = { begin: 0, commit: 0, rollback: 0 };
+let mockApplock = () => 0;   // o resultado do sp_getapplock (negativo = a trava não veio dentro da espera)
 jest.mock("../db", () => {
   const rodar = async (texto, inputs) => {
     mockConsultas.push({ sql: texto, inputs: { ...inputs } });
     if (/FROM ImportacoesMembros WHERE Situacao = N'CONCLUIDA'/.test(texto)) return { recordset: [{ liberadas: mockLiberadas ? 1 : 0 }], rowsAffected: [0] };
-    if (/sp_getapplock/.test(texto)) return { recordset: [{ rc: 0, resultado: 0 }], rowsAffected: [0] };
+    if (/sp_getapplock/.test(texto)) { const rc = mockApplock(inputs); return { recordset: [{ rc, resultado: rc }], rowsAffected: [0] }; }
     for (const [padrao, valor, afetadas] of mockRegras) {
       if (padrao.test(texto)) return { recordset: typeof valor === "function" ? valor(inputs) : valor, rowsAffected: [afetadas === undefined ? 1 : afetadas] };
     }
@@ -62,7 +63,7 @@ const existente = (id) => [{ MembroId: id, Status: "ATIVO", EmailAnterior: null,
   CongregacaoIdAnterior: 2 }];
 
 beforeEach(() => {
-  mockConsultas = []; mockRegras = []; mockLiberadas = false; mockTransacao = { begin: 0, commit: 0, rollback: 0 };
+  mockConsultas = []; mockRegras = []; mockLiberadas = false; mockTransacao = { begin: 0, commit: 0, rollback: 0 }; mockApplock = () => 0;
   delete process.env.CHAVE_SITE_SISTEMA;
 });
 
@@ -290,5 +291,127 @@ describe("a importação que terminaria com ZERO pessoas (confirmar)", () => {
     const r = await importacao.confirmar(pool, { membroId: 7 }, 7);
     expect(r).toEqual({ sucesso: true, importacaoId: 7, restantes: 3 });
     expect(rodou(/SET Situacao = N'IMPORTANDO'/)).toHaveLength(1);
+  });
+});
+
+// #143 (Membros na produção, 10/12/2026): vários cadastros NOVOS no mesmo instante não dão erro de matrícula. O número sai DENTRO da transação de quem grava,
+// debaixo da trava de aplicação da matrícula nova (sp_getapplock, dona a transação), a mesma no "Cadastrar" e no aceite da fila, e sempre DEPOIS da trava do
+// nome (nos dois caminhos: nome → matrícula; na ordem trocada, um cadastro e um aceite podiam se esperar em roda). Contra o SQL Server de verdade, com vários
+// processos ao mesmo tempo: tools/e2e-localdb/e2e-143-matricula-corrida.js.
+describe("#143: a matrícula nova sai debaixo da trava (vários cadastros no mesmo instante)", () => {
+  const TRAVA = "matricula-nova";
+  const ehTrava = (c) => /sp_getapplock/.test(c.sql) && (c.inputs.recurso === TRAVA || c.inputs.r === TRAVA);
+  const ehNomeTravado = (c) => /NomeChave = @nome/.test(c.sql) && /UPDLOCK, HOLDLOCK/.test(c.sql);
+  const ehNumero = (c) => /FROM MatriculasLivres l/.test(c.sql);
+  const ehGravacao = (c) => /INSERT INTO MembroReferencia/.test(c.sql);
+  const primeira = (f) => mockConsultas.findIndex(f);
+  const ultima = (f) => mockConsultas.reduce((p, c, i) => (f(c) ? i : p), -1);
+  let ultimoNumero;
+  const numerosEmSequencia = () => { let n = 700980; quando(/FROM MatriculasLivres l/, () => [{ id: (ultimoNumero = ++n) }]); };
+  test("a trava tem um nome só, o mesmo nos dois caminhos", () => {
+    expect(matriculaNova.TRAVA_MATRICULA_NOVA).toBe(TRAVA);
+  });
+
+  describe("o \"Cadastrar\" (GestaoPessoas)", () => {
+    const novo = (extra = {}) => ({ nome: "Pessoa Nova Corrida", congregacaoId: 2, status: "ATIVO", dataNascimento: "2000-01-01", gerarMatricula: true, ...extra });
+    beforeEach(() => {
+      mockLiberadas = true;
+      quando(/FROM StatusMembro WHERE Sigla = @sigla/, (i) => (i.sigla === "ATIVO" ? [{ Sigla: "ATIVO", Ativa: 1 }] : []));
+      quando(/SELECT TOP 1 Nome FROM Congregacoes/, [{ Nome: "Vila Nova" }]);
+      quando(/AS cpfMascarado[\s\S]*WHERE m\.MembroId = @id/, (i) => [linhaFicha(i.id)]);
+      numerosEmSequencia();
+    });
+    test("o número gravado é o calculado DENTRO da transação, debaixo da trava, e a trava vem depois da do nome", async () => {
+      const r = await chamar(hPessoas, { corpo: novo(), token: tokenGeral() });
+      expect(r.body.sucesso).toBe(true);
+      expect(mockConsultas.filter(ehTrava)).toHaveLength(1);
+      const trava = primeira(ehTrava);
+      expect(primeira(ehNomeTravado)).toBeGreaterThan(-1);
+      expect(primeira(ehNomeTravado)).toBeLessThan(trava);
+      expect(ultima(ehNumero)).toBeGreaterThan(trava);
+      expect(primeira(ehGravacao)).toBeGreaterThan(ultima(ehNumero));
+      expect(mockConsultas[primeira(ehGravacao)].inputs.id).toBe(ultimoNumero);
+      expect(r.body.mensagem).toContain(`matrícula ${ultimoNumero}`);
+      expect(mockTransacao.commit).toBe(1);
+    });
+    test("o número de fora tomado por outro cadastro no meio: grava a pessoa NOVA com o número de dentro (nem 409, nem a ficha do outro)", async () => {
+      quando(/AS CongregacaoIdAnterior/, (i) => existente(i.id));   // qualquer número procurado fora da transação já tem ficha
+      const r = await chamar(hPessoas, { corpo: novo(), token: tokenGeral() });
+      expect(r.status).toBe(200);
+      expect(r.body.sucesso).toBe(true);
+      expect(mockConsultas.filter(ehGravacao)).toHaveLength(1);
+      expect(rodou(/UPDATE MembroReferencia SET Nome/)).toHaveLength(0);
+      expect(mockConsultas[primeira(ehGravacao)].inputs.id).toBe(ultimoNumero);
+    });
+    test("a matrícula repetida na gravação (um número digitado por outra tela no meio): refaz a transação e calcula de novo, debaixo da trava", async () => {
+      let vez = 0;
+      quando(/INSERT INTO MembroReferencia/, () => {
+        if (vez++ === 0) throw Object.assign(new Error("Violation of PRIMARY KEY constraint 'PK_MembroReferencia'. Cannot insert duplicate key."), { number: 2627 });
+        return [];
+      });
+      const r = await chamar(hPessoas, { corpo: novo(), token: tokenGeral() });
+      expect(r.body.sucesso).toBe(true);
+      expect(mockConsultas.filter(ehTrava)).toHaveLength(2);
+      const gravacoes = mockConsultas.filter(ehGravacao);
+      expect(gravacoes).toHaveLength(2);
+      expect(gravacoes[1].inputs.id).toBe(ultimoNumero);
+      expect(gravacoes[1].inputs.id).not.toBe(gravacoes[0].inputs.id);
+    });
+    test("a trava não vem dentro da espera: 409 \"tente de novo\", nada gravado, a transação desfeita", async () => {
+      mockApplock = (i) => (i.recurso === TRAVA || i.r === TRAVA ? -1 : 0);
+      const r = await chamar(hPessoas, { corpo: novo(), token: tokenGeral() });
+      expect(r.status).toBe(409);
+      expect(r.body).toEqual({ sucesso: false, mensagem: "Não foi possível gerar a matrícula agora. Tente de novo." });
+      expect(mockConsultas.filter(ehGravacao)).toHaveLength(0);
+      expect(mockTransacao.commit).toBe(0);
+      expect(mockTransacao.rollback).toBe(1);
+    });
+    test("a matrícula DIGITADA não passa pela trava (o número é o de quem digitou)", async () => {
+      const r = await chamar(hPessoas, { corpo: novo({ gerarMatricula: undefined, membroId: "700500" }), token: tokenGeral() });
+      expect(r.body.sucesso).toBe(true);
+      expect(mockConsultas.filter(ehTrava)).toHaveLength(0);
+      expect(mockConsultas[primeira(ehGravacao)].inputs.id).toBe(700500);
+    });
+  });
+
+  describe("o aceite da fila (preCadastroDb.processar)", () => {
+    const preCadastro = (extra = {}) => ({ Cpf: "52998224725", Situacao: "PENDENTE", VersaoTexto: "1", Nome: "Maria Nova Corrida", Email: "maria.corrida@example.org",
+      Telefone: null, DataNascimento: new Date("1990-05-10T00:00:00Z"), Sexo: "F", EstadoCivil: "SOLTEIRO", CongregacaoId: 2, CriadoPor: null, Origem: "SECRETARIA",
+      ResponsavelConfirmado: false, RepeticaoConferida: false, ...extra });
+    beforeEach(() => {
+      mockLiberadas = true;
+      quando(/SELECT Cpf FROM PreCadastros/, [{ Cpf: "52998224725" }]);
+      numerosEmSequencia();
+    });
+    test("sem pendência: a trava vem depois da do nome e antes do número; a ficha nasce com ele", async () => {
+      quando(/SELECT p\.\*/, [preCadastro()]);
+      const pool = await require("../db").getPool();
+      const r = await pdb.processar(pool, 501);
+      expect(r).toEqual({ sucesso: true, situacao: "ACEITO", matricula: ultimoNumero });
+      expect(mockConsultas.filter(ehTrava)).toHaveLength(1);
+      const trava = primeira(ehTrava);
+      expect(primeira(ehNomeTravado)).toBeGreaterThan(-1);
+      expect(primeira(ehNomeTravado)).toBeLessThan(trava);
+      expect(primeira(ehNumero)).toBeGreaterThan(trava);
+      expect(mockConsultas[primeira(ehGravacao)].inputs.id).toBe(ultimoNumero);
+    });
+    test("com pendência (fica na fila): nem a trava nem o número", async () => {
+      quando(/SELECT p\.\*/, [preCadastro({ Email: null })]);
+      const pool = await require("../db").getPool();
+      const r = await pdb.processar(pool, 501);
+      expect(r).toMatchObject({ sucesso: true, situacao: "PENDENTE" });
+      expect(mockConsultas.filter(ehTrava)).toHaveLength(0);
+      expect(mockConsultas.filter(ehNumero)).toHaveLength(0);
+    });
+    test("a trava não vem dentro da espera: nada gravado e a transação desfeita (o pré-cadastro fica na fila)", async () => {
+      quando(/SELECT p\.\*/, [preCadastro()]);
+      mockApplock = (i) => (i.recurso === TRAVA || i.r === TRAVA ? -1 : 0);
+      const pool = await require("../db").getPool();
+      await expect(pdb.processar(pool, 501)).rejects.toThrow();
+      expect(mockConsultas.filter(ehGravacao)).toHaveLength(0);
+      expect(rodou(/SET Situacao = N'ACEITO'/)).toHaveLength(0);
+      expect(mockTransacao.commit).toBe(0);
+      expect(mockTransacao.rollback).toBe(1);
+    });
   });
 });

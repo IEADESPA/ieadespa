@@ -44,11 +44,11 @@ const nomeDe = (modo, parte, rodada, i) => `${PRIMEIROS[i % 8]} ${ORDINAL[i]} Co
 
 // o que cada nome virou no banco: as fichas com ele (deve ser uma) e, na fila, a situação e a matrícula do pré-cadastro
 const fichasDo = (nome) => q("SELECT MembroId FROM MembroReferencia WHERE Nome = @n", { n: nome });
-const preDo = (nome) => L.um("SELECT Situacao, MembroIdResultado FROM PreCadastros WHERE Nome = @n", { n: nome });
+const preDo = (nome) => L.um("SELECT Situacao, Pendencias, MembroIdResultado FROM PreCadastros WHERE Nome = @n", { n: nome });
 
 // Confere uma rodada: as respostas (nenhum erro) e o banco (uma ficha por nome, a do pré-cadastro aceito, matrículas todas diferentes).
 async function conferir(rotulo, specs, rr) {
-  const respostas = rr.map((x) => (x.ok ? `${x.status}:${x.sucesso}${x.mensagem ? ":" + String(x.mensagem).slice(0, 50) : ""}` : `ERRO ${String(x.erro).slice(0, 70)}`));
+  const respostas = rr.map((x) => (x.ok ? `${x.status}:${x.sucesso}${x.situacao ? ":" + x.situacao : ""}${x.mensagem ? ":" + String(x.mensagem).slice(0, 50) : ""}` : `ERRO ${String(x.erro).slice(0, 70)}`));
   ok(rr.every((x) => x.ok && x.status === 200 && x.sucesso === true), `${rotulo}: todos os ${specs.length} pedidos respondem 200 com sucesso (nenhum erro)`, respostas);
   const matriculas = [];
   const problemas = [];
@@ -59,7 +59,7 @@ async function conferir(rotulo, specs, rr) {
     if (s.rota === "PreCadastros/index.js") {
       const p = await preDo(s.corpo.nome);
       if (!p || p.Situacao !== "ACEITO" || !fichas.length || Number(p.MembroIdResultado) !== Number(fichas[0].MembroId)) {
-        problemas.push(`${s.corpo.nome}: pré-cadastro ${p ? p.Situacao : "?"} (${p ? p.MembroIdResultado : "?"})`);
+        problemas.push(`${s.corpo.nome}: pré-cadastro ${p ? p.Situacao : "?"} [${p ? p.Pendencias : "?"}] (${p ? p.MembroIdResultado : "?"})`);
       }
     }
   }
@@ -106,7 +106,7 @@ async function filho() {
   try {
     const res = await chamarRota(spec.rota, { metodo: "POST", token: tok[spec.quem](), binding: spec.binding || {}, corpo: spec.corpo || {} });
     const b = res.body || {};
-    process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: true, status: res.status, sucesso: b.sucesso, mensagem: b.mensagem }) + "\n");
+    process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: true, status: res.status, sucesso: b.sucesso, situacao: b.situacao, mensagem: b.mensagem }) + "\n");
   } catch (e) {
     process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: false, erro: e && e.message }) + "\n");
   }

@@ -100,8 +100,8 @@ az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod
 
 O executor do deploy (`api/scripts/executar-migracoes.js`) roda **todas** as `sql/migrations/NNN_*.sql` em cada deploy, na ordem do
 número; cada uma é idempotente (só cria o que falta e nunca regrava o que a tela edita). As do Financeiro são a **200 a 212**;
-a issue #142 traz a **303** e muda a **096**. A `main` termina hoje na 189 e na 300 a 302: a 200 a 212 rodam pela 1ª vez entre a 189 e a
-300, e a 303 depois da 302.
+a issue #142 traz a **303** e muda a **096**. A `main` termina hoje (10/12, depois do #145) na 190, na 300 a 302 e na 500 a 504: a 200 a 212 rodam pela 1ª vez entre
+a 190 e a 300, e a 303 depois da 302.
 
 **Todas rodam duas vezes sem erro.** No LocalDB, a `preparar-200` aplica cada uma da 200 à 212 **duas vezes** (o e2e-212 de 04/12,
 156/156, rodou sobre essa base) e o e2e-303 aplica a 303 duas vezes (e uma 3ª depois de uma mudança na tela, que fica). No ramo

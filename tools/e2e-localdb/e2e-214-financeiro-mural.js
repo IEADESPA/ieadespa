@@ -12,6 +12,10 @@
 //   existe e para o lixo; o limitador (429);
 // - a bateria de segurança: sem sessão 401, sem a permissão 403, outra congregação e a que não existe com o mesmo 404, lixo em cada campo, só GET.
 // Dados de mentira.
+// O relógio é fixo (relogio.js, a issue #152): o roteiro anda em 15/03/2027, na produção (o mês de agora é março; o anterior, fevereiro). Com o
+// relógio de verdade, em dezembro de 2026 o anterior era novembro, que a virada recusa desde a 1ª leva (o F1 do portão de 10/12).
+const RELOGIO = require("./relogio");
+RELOGIO.fixar(RELOGIO.DEPOIS_DA_VIRADA);
 const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, chamar, GERAL, LIDER, API, path, LIXO, hojeBr } = L;
 const HB = require(path.join(API, "FinBlocos/index.js"));
@@ -223,5 +227,5 @@ async function retrato() {
   ok(limitado, "muitas leituras seguidas da mesma origem: 429");
   ok((await retrato()) === antes, "a conferência não grava nada");
 
-  fim();
+  fim("e2e-214 financeiro: a folha do mural e a conferência pelo QR");
 })().catch((e) => { console.error(e); process.exit(1); });

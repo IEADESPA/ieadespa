@@ -167,5 +167,5 @@ async function pix({ membro, congregacao = VILA_NOVA, valor, pixEm, situacao = "
   ok(pior === null, "o lixo na matrícula: só 400 ou 403 (nunca 200 nem 500)", pior);
   ok((await retratoFin()) === antes, "a leitura não gravou nada (lançamentos, folhas, Pix, avisos, auditoria)");
 
-  await fim();
-})().catch(async (e) => { console.error(e); process.exitCode = 1; await fim(); });
+  await fim("e2e-216 financeiro: Minhas contribuições");
+})().catch(async (e) => { console.error(e); process.exitCode = 1; await fim("e2e-216 financeiro: Minhas contribuições"); });

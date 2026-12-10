@@ -11,14 +11,15 @@
 // (os lotes chamam a camada do banco com esse orçamento de tempo, em vez da rota com o de sempre: simula a nuvem longe, com o lote cortado pelo tempo) e
 // ENSAIO_FICHAS_EXTRA (padrão 0: as fichas fictícias postas no banco antes da importação. Com 0, o banco tem poucas fichas, como a produção antes da
 // importação grande: é o caso em que, sem os índices da 190, a procura do mesmo nome, e-mail e celular releria o arquivo inteiro para cada ficha. Com 5000, o
-// banco fica como a massa grande da homologação, onde o plano é outro).
+// banco fica como a massa grande da homologação, onde o plano é outro). ENSAIO_REALISTA=1 (#79, decisão de 08/12/2026): a massa com a variedade de uma
+// igreja de verdade (gerar-massa.js --realista) e, depois da importação, a conferência de cada caso no banco. O ensaio dele: ENSAIO_LINHAS=300 ENSAIO_REALISTA=1.
 process.env.AUTH_SECRET = "segredo-do-ensaio-da-importacao-" + "x".repeat(24);
 const fs = require("fs");
 const sql = require("mssql");
 const L = require("../e2e-localdb/lib");
 const { chamarRota } = require("../e2e-localdb/lib-afm");
 const { gerarMassa, avisosDaPrevia } = require("./gerar-massa");
-const { prepararPar, retratoDoPar, juntarEDesfazer } = require("./par-juntar");
+const { prepararPar, retratoDoPar, quemFicaPelaRota, juntarEDesfazer } = require("./par-juntar");
 const { ok, fim, q, escalar, obterPool } = L;
 
 const LINHAS = Number(process.env.ENSAIO_LINHAS || 6000);
@@ -26,6 +27,7 @@ const SEMENTE = Number(process.env.ENSAIO_SEMENTE || 20261205);
 const SAIDA = process.env.ENSAIO_SAIDA || "C:/tmp/ieadespa-membros/ensaio";
 const ORCAMENTO = process.env.ENSAIO_ORCAMENTO_MS ? Number(process.env.ENSAIO_ORCAMENTO_MS) : null;
 const FICHAS_EXTRA = Number(process.env.ENSAIO_FICHAS_EXTRA || 0);
+const REALISTA = process.env.ENSAIO_REALISTA === "1";
 const TETO_LEITURAS = 100000;   // páginas lidas numa execução de uma consulta: acima disso, ela lê a tabela inteira (ou mais) e não aguenta o Basic
 const GERAL_ID = 9701;
 const tok = () => L.GERAL(GERAL_ID, ["pessoas"]);
@@ -55,12 +57,58 @@ async function medirMemoria(fazer) {
 }
 
 const R = (opcoes) => chamarRota("ImportacaoMembros/index.js", { token: tok(), ...opcoes });
+
+// (#79) Depois da importação da massa realista, cada caso da variedade conferido nas fichas e nas pendências que ficaram no banco. Devolve as contas para o
+// relatório; `mesmaPessoaSemAviso` é o que a regra de hoje deixa passar (a mesma pessoa com duas matrículas, o nome escrito de outro jeito e sem CPF).
+async function conferirVariedade(importacaoId, plantio) {
+  const V = plantio.realista;
+  console.log("== a variedade de uma igreja de verdade (a massa realista, #79) ==");
+  const { chaveNome } = require(L.path.join(L.API, "shared/importacaoMembros"));
+  const linhas = await q(`SELECT l.MatriculaArquivo AS arq, l.Estado AS estado, l.Problemas AS problemas, l.MatriculaFinal AS final, l.Nome AS nome,
+      m.Telefone AS telefone, m.DataNascimento AS nascimento, m.Sexo AS sexo
+    FROM ImportacoesMembrosLinhas l LEFT JOIN MembroReferencia m ON m.MembroId = l.MatriculaFinal WHERE l.ImportacaoId = @id`, { id: importacaoId });
+  const porMatricula = new Map(linhas.map((l) => [String(l.arq), l]));
+  const linha = (m) => porMatricula.get(String(m)) || {};
+  const entrou = (m) => linha(m).estado === "IMPORTADA" && Number.isInteger(linha(m).final);
+  const digitos = (v) => String(v || "").replace(/\D/g, "");
+  const repetidas = await q(`SELECT MembroId AS a, OutroMembroId AS b FROM FichasPendencias WHERE Origem = N'IMPORTACAO' AND Tipo = N'REPETIDA'`);
+  const marcadas = (x, y) => repetidas.some((p) => (p.a === x && p.b === y) || (p.a === y && p.b === x));
+  const marcadasNoArquivo = (d) => marcadas(linha(d.matriculas[0]).final, linha(d.matriculas[1]).final);
+
+  ok(V.familias.every((f) => f.matriculas.every(entrou)), `as ${V.familias.length} famílias entraram inteiras`);
+  ok(V.familias.every((f) => {
+    const ordem = [...f.matriculas].sort((a, b) => Number(a) - Number(b));
+    return digitos(linha(ordem[0]).telefone) === f.celular && ordem.slice(1).every((m) => !linha(m).telefone);
+  }), "o celular da família ficou só na ficha de menor matrícula; as outras, sem celular (para a secretaria completar)");
+  const comCpf = V.mesmaPessoa.filter((d) => d.comCpf), semCpf = V.mesmaPessoa.filter((d) => !d.comCpf);
+  ok(comCpf.every((d) => d.matriculas.every(entrou) && marcadasNoArquivo(d)),
+    "a mesma pessoa com duas matrículas e o mesmo CPF: as duas entram, marcadas como possível repetida");
+  const semAviso = semCpf.filter((d) => d.matriculas.every(entrou) && !marcadasNoArquivo(d));
+  ok(semAviso.length === semCpf.length, `a mesma pessoa com duas matrículas e sem CPF: as duas entram, sem aviso (a regra de hoje; ${semCpf.length} duplas)`);
+  ok(V.homonimos.every((par) => par.every(entrou)), `os ${V.homonimos.length} pares de homônimos (pessoas diferentes) entraram os dois`);
+  // a linha que fica de fora não guarda a matrícula do arquivo (a minimização): acha-se pelo nome, com a chave da regra (sem acento e sem maiúscula)
+  const foraPeloNome = new Set(linhas.filter((l) => l.estado === "FORA" && /NOME_REPETIDO_NO_ARQUIVO/.test(l.problemas || "")).map((l) => chaveNome(l.nome)));
+  ok(V.mesmoNomeSemAcento.every((par) => {
+    const menor = [...par].sort((a, b) => Number(a) - Number(b))[0];
+    return entrou(menor) && !porMatricula.has(String(par.find((m) => m !== menor))) && foraPeloNome.has(chaveNome(linha(menor).nome));
+  }), "o mesmo nome escrito sem acento: a de menor matrícula entra; a outra fica de fora pelo nome repetido");
+  ok(V.camposFaltando.every((m) => entrou(m) && (linha(m).nascimento == null || linha(m).sexo == null)),
+    `as ${V.camposFaltando.length} sem o nascimento ou o sexo entraram assim mesmo`);
+  const cadastradas = plantio.fichasNoBanco.filter((f) => f.cpf);
+  const agora = new Map((await q(`SELECT MembroId, Cpf, Telefone, Email FROM MembroReferencia WHERE MembroId IN (${cadastradas.map((f) => Number(f.membroId)).join(",") || 0})`))
+    .map((l) => [l.MembroId, l]));
+  ok(cadastradas.length > 0 && cadastradas.every((f) => { const a = agora.get(f.membroId) || {}; return a.Cpf === f.cpf && digitos(a.Telefone) === digitos(f.telefone) && (a.Email || null) === (f.email || null); }),
+    `as ${cadastradas.length} pessoas já cadastradas no sistema continuaram como estavam (o CPF, o celular e o e-mail)`);
+  return { familias: V.familias.length, pessoasNasFamilias: V.familias.reduce((s, f) => s + f.matriculas.length, 0), mesmaPessoaComCpf: comCpf.length,
+    mesmaPessoaSemAviso: semAviso.length, homonimos: V.homonimos.length, mesmoNomeSemAcento: V.mesmoNomeSemAcento.length, camposFaltando: V.camposFaltando.length,
+    jaCadastradas: cadastradas.length };
+}
 const percentil = (lista, p) => { const o = [...lista].sort((a, b) => a - b); return o.length ? o[Math.min(o.length - 1, Math.ceil((p / 100) * o.length) - 1)] : 0; };
 
 async function principal() {
   await obterPool();
   fs.mkdirSync(SAIDA, { recursive: true });
-  const relatorio = { quando: new Date().toISOString(), linhas: LINHAS, semente: SEMENTE, banco: "LocalDB (ponte PowerShell)", orcamentoMs: ORCAMENTO };
+  const relatorio = { quando: new Date().toISOString(), linhas: LINHAS, semente: SEMENTE, banco: "LocalDB (ponte PowerShell)", orcamentoMs: ORCAMENTO, realista: REALISTA };
 
   console.log("== o cenário ==");
   ok(await escalar("SELECT COUNT(*) FROM ImportacoesMembros") === 0, "nenhuma importação na base");
@@ -70,7 +118,7 @@ async function principal() {
   const congSede = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = @n", { n: nomesCongs[0] });
   await q(`IF NOT EXISTS (SELECT 1 FROM MembroReferencia WHERE MembroId = @id) INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro)
     VALUES (@id, N'Secretaria Geral Ensaio', @c, N'ATIVO', N'EM_COMUNHAO')`, { id: GERAL_ID, c: congSede });
-  const { texto, plantio } = gerarMassa({ linhas: LINHAS, semente: SEMENTE, congregacoes: nomesCongs });
+  const { texto, plantio } = gerarMassa({ linhas: LINHAS, semente: SEMENTE, congregacoes: nomesCongs, realista: REALISTA });
   // as fichas que já existem e batem com linhas do arquivo (a matrícula, o CPF, o nome completo, o celular e o e-mail)
   for (const f of plantio.fichasNoBanco) {
     await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro, DataNascimento, Cpf, Email, Telefone)
@@ -177,6 +225,7 @@ async function principal() {
     ON l.ImportacaoId = @id AND l.MatriculaFinal = m.MembroId GROUP BY m.${col} HAVING COUNT(*) > 1 AND COUNT(l.Linha) > 0) x`, { id: importacaoId });
   ok(await repetidosComImportada("NomeChave") === 0 && await repetidosComImportada("TelefoneChave") === 0 && await repetidosComImportada("EmailChave") === 0,
     "depois da importação, nenhum nome completo, celular ou e-mail repetido entre as fichas (#124)");
+  if (REALISTA) relatorio.variedade = await conferirVariedade(importacaoId, plantio);
 
   // as consultas mais pesadas do banco durante o ensaio (o plano de cada uma fica para quem for olhar; aqui, o custo). O banco do comando vem dos atributos
   // do plano: no comando com parâmetros (sp_executesql), o dbid do texto vem nulo (o primeiro ensaio, de 26/11, voltou sem nenhuma linha por isso)
@@ -204,10 +253,13 @@ async function principal() {
   // #110: o par que exercita os dois comandos que pedem o ALTER do banco (par-juntar.js). Depois da medida das consultas, para o juntar não entrar nela.
   console.log("== o juntar e o desfazer com um par que pede o ALTER (#110) ==");
   fase("juntar");
-  const par = (await q(`SELECT TOP 1 p.MembroId AS sai, p.OutroMembroId AS fica FROM FichasPendencias p
+  const dupla = (await q(`SELECT TOP 1 p.MembroId AS a, p.OutroMembroId AS b FROM FichasPendencias p
     JOIN MembroReferencia a ON a.MembroId = p.MembroId JOIN MembroReferencia b ON b.MembroId = p.OutroMembroId
     WHERE p.Origem = N'IMPORTACAO' AND p.Tipo = N'REPETIDA' AND p.Situacao = N'ABERTA' ORDER BY p.PendenciaId`))[0];
-  ok(!!par, "a importação marcou ao menos um par de possíveis repetidas", par);
+  ok(!!dupla, "a importação marcou ao menos um par de possíveis repetidas", dupla);
+  // quem fica é a rota que decide (a regra dela): o consentimento e o ministério vão na ficha que SAI de verdade
+  const par = dupla ? await quemFicaPelaRota({ chamarRota, token: tok, a: dupla.a, b: dupla.b }) : null;
+  ok(!dupla || !!par, "a comparação diz quem fica e quem sai", dupla);
   if (par) {
     const departamentoId = await escalar("SELECT TOP 1 DepartamentoId FROM Departamentos WHERE Ativo = 1 ORDER BY DepartamentoId");
     await prepararPar(q, { fica: par.fica, sai: par.sai, departamentoId });

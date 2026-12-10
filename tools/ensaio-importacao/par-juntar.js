@@ -42,6 +42,13 @@ async function contandoComandos(sql, fazer) {
   try { return { r: await fazer(), ...c }; } finally { sql.Request.prototype.query = original; }
 }
 
+/** Quem fica e quem sai, como a rota decide (a comparação usa a regra dela): o par se prepara na ficha que SAI de verdade. Sem resposta, null. */
+async function quemFicaPelaRota({ chamarRota, token, a, b }) {
+  const c = await chamarRota("FichasRepetidas/index.js", { token: token(), metodo: "GET", binding: { acao: "comparar" }, query: { a, b } });
+  const corpo = c && c.status === 200 ? c.body || {} : {};
+  return corpo.fica && corpo.sai ? { fica: corpo.fica.matricula, sai: corpo.sai.matricula } : null;
+}
+
 /** Compara, junta e desfaz o par pela rota de verdade (FichasRepetidas), com a sessão da Secretaria Geral; conta os comandos de cada passo. */
 async function juntarEDesfazer({ sql, chamarRota, token, fica, sai }) {
   const F = (acao, extra) => chamarRota("FichasRepetidas/index.js", { token: token(), binding: { acao }, ...extra });
@@ -55,4 +62,4 @@ async function juntarEDesfazer({ sql, chamarRota, token, fica, sai }) {
   return { comparar: c, juntar, desfazer };
 }
 
-module.exports = { prepararPar, retratoDoPar, contandoComandos, juntarEDesfazer };
+module.exports = { prepararPar, retratoDoPar, contandoComandos, quemFicaPelaRota, juntarEDesfazer };

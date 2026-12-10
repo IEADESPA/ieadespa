@@ -22,7 +22,7 @@ const PRT_MS_HORA = 3600000;
 const PRT_LIMITE_ATENCAO_HORAS = 12, PRT_LIMITE_CRITICO_HORAS = 4;    // as mesmas faixas do servidor (shared/protecaoMenores.js → relogio)
 const PRT_INTERVALO_RELOGIO_MS = 30000;
 const PRT_MAX_HORAS_CIENCIA = 24 * 30;                      // "a Igreja soube há..." até 30 dias atrás (o servidor recusa mais)
-const PRT_MSG_FATOR = "Este ato precisa de uma confirmação recente de quem você é (chave de acesso ou código por e-mail). Tente de novo e confirme quando a tela pedir.";
+const PRT_MSG_FATOR = "Este ato precisa de uma confirmação recente de quem você é (a senha de novo ou, na Geral, a chave do aparelho). Tente de novo e confirme quando a tela pedir.";
 const PRT_MSG_NAO_ABRIU = "Não foi possível abrir este incidente. Ele pode não existir ou estar fora do seu alcance.";
 const PRT_MSG_AJUDA_FALHA = "Não conseguimos enviar a sua mensagem agora. Ela NÃO foi enviada. Se existe perigo agora, ligue 190. Para contar que uma criança ou adolescente está sofrendo violência, ligue 100 (de graça, a qualquer hora).";
 // os mesmos telefones do servidor (api/shared/protecaoMenores.js): só aparecem se a resposta do servidor não os trouxer (rede caída, resposta que não é JSON)
@@ -145,7 +145,7 @@ async function prtRequisitar(rota, caminho, opcoes) {
     try { corpo = await res.json(); } catch { /* sem JSON */ }
     if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return { sucesso: false, mensagem: `Resposta inesperada do servidor (${res.status}).`, httpStatus: res.status };
     if (res.status >= 400) corpo.sucesso = false;
-    // 428: a confirmação reforçada (chave de acesso ou código por e-mail) não foi concluída; o fetchProtegido já tentou uma vez
+    // 428: a confirmação reforçada (a senha de novo ou, na Geral, a chave do aparelho) não foi concluída; o fetchProtegido já tentou uma vez
     if (res.status === 428 || corpo.precisaFator) corpo.mensagem = PRT_MSG_FATOR;
     corpo.httpStatus = res.status;
     // 403 e erro de servidor (5xx) o fetchProtegido já avisou com um toast; repetir o toast deixaria dois iguais na tela
@@ -502,7 +502,7 @@ async function carregarMeuPainelProtecaoAcao() {
   prtMontarFormAjuda("Log");
   if (!authToken) {
     prtLimparTela();
-    aviso.textContent = "Entre com a sua matrícula e o seu PIN (ou senha) para registrar um incidente. O pedido de ajuda acima funciona sem entrar.";
+    aviso.textContent = "Entre com a sua matrícula e a sua senha para registrar um incidente. O pedido de ajuda acima funciona sem entrar.";
     return;
   }
   const seq = ++prtSeqMeu;
@@ -1179,7 +1179,7 @@ function prtFormReclassificar() {
     <textarea id="prtFrMotivo" rows="2" maxlength="300" style="width:100%;" data-on-input="prtContarAcao" data-args-input="${argsAttr("prtFrMotivo")}"></textarea>
     <p class="psc-legenda"><span id="prtFrMotivoContador">0</span>/300 caracteres.</p>
     <div id="prtFrAlegCx" style="display:none;">
-      <p class="cnl-aviso-senha" role="note">Para subir a suspeita ou relato de violência, registre também quem contou e o relato, do jeito que foi dito. Este ato pede <strong>uma confirmação recente de quem você é</strong> (chave de acesso ou código por e-mail): a tela pede na hora de registrar.</p>
+      <p class="cnl-aviso-senha" role="note">Para subir a suspeita ou relato de violência, registre também quem contou e o relato, do jeito que foi dito. Este ato pede <strong>uma confirmação recente de quem você é</strong> (a senha de novo ou, na Geral, a chave do aparelho): a tela pede na hora de registrar.</p>
       ${prtHtmlRoteiro()}
       <label for="prtFrQuem">Quem contou ou percebeu o fato</label>
       <select id="prtFrQuem">${prtOpcoes(cat.quemRelatou, x => x.codigo, x => x.rotulo, "— escolha —")}</select>
@@ -1258,7 +1258,7 @@ function prtFormEncerrar() {
   const motivos = enc && enc.ok === false && Array.isArray(enc.motivos) ? enc.motivos : [];
   return `<div class="cal-form-inline">
     <strong>✅ Encerrar o caso</strong>
-    <p class="cnl-aviso-senha" role="note">Este ato pede <strong>uma confirmação recente de quem você é</strong> (chave de acesso ou código por e-mail). O registro fica guardado para sempre, mas o caso sai da fila de abertos e não recebe mais comunicação, adendo nem reclassificação.</p>
+    <p class="cnl-aviso-senha" role="note">Este ato pede <strong>uma confirmação recente de quem você é</strong> (a senha de novo ou, na Geral, a chave do aparelho). O registro fica guardado para sempre, mas o caso sai da fila de abertos e não recebe mais comunicação, adendo nem reclassificação.</p>
     ${motivos.length ? `<p class="psc-aviso" role="status"><strong>Ainda falta:</strong> ${motivos.map(m => escaparHtmlEbd(m)).join(" ")}</p>` : ""}
     <label for="prtFeResultado">Como o caso termina para a Igreja</label>
     <select id="prtFeResultado" data-on-change="prtMudouResultadoAcao">${prtOpcoes(prtResultadosPossiveis(d), x => x.codigo, x => x.rotulo, "— escolha —")}</select>

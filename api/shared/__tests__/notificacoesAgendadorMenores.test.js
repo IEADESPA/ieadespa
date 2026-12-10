@@ -19,6 +19,7 @@ jest.mock("../identidadeVisualDb", () => ({ rotinaAntesDosAvisos: jest.fn(async 
 jest.mock("../enquetes", () => ({ encerrarVencidas: jest.fn(async () => ({ encerradas: 0 })) }));
 jest.mock("../afmDb", () => ({ rotinaDiaria: jest.fn(async () => ({ falhas: [] })) }));
 jest.mock("../importacaoMembrosDb", () => ({ aplicarRetencao: jest.fn(async () => ({ previasDescartadas: 1, linhasForaApagadas: 4, diasPrevia: 7, diasFora: 90 })) }));
+jest.mock("../juntarFichasDb", () => ({ aplicarRetencao: jest.fn(async () => ({ juncoesLimpas: 2, linhasArquivadasApagadas: 3, dias: 30 })) }));
 
 const { avaliarRegras } = require("../notificacaoMotor");
 const cuidadoDb = require("../cuidadoPastoralDb");
@@ -158,6 +159,20 @@ test("rotinas-diarias.yml: a versão da agenda pública roda mesmo com a rotina 
 
 // a guarda dos dados da importação dos membros (respostas dele de 23/11/2026): a prévia não confirmada sai em 7 dias e a lista dos de fora 90 dias depois do fim,
 // na mesma fila das retenções anotadas (fail-soft: a falha aparece na resposta e a rotina de amanhã repete)
+// #108 (04/12/2026): passados 30 dias, o que a junção de fichas guardou para desfazer (a ficha que saiu, as linhas arquivadas, os retratos da que ficou) sai
+// sozinho pela rotina diária — antes só saía quando alguém abria a lista das junções, que não tinha tela
+test("a limpeza do que a junção de fichas guardou roda na rotina diária; a falha fica na lista das falhas sem derrubar a rodada", async () => {
+  const jf = require("../juntarFichasDb");
+  jf.aplicarRetencao.mockClear();
+  const ok = await rodar();
+  expect(jf.aplicarRetencao).toHaveBeenCalledTimes(1);
+  expect(ok.body.retencaoAnotadas.juncoesFichas).toEqual({ juncoesLimpas: 2, linhasArquivadasApagadas: 3, dias: 30 });
+  jf.aplicarRetencao.mockRejectedValueOnce(new Error("o banco estava ocupado"));
+  const falhou = await rodar();
+  expect(falhou.status).toBe(200);
+  expect(falhou.body.retencaoAnotadas.falhas).toContain("juncoesFichas");
+});
+
 test("a guarda dos dados da importação roda na rotina diária; a falha fica na lista das falhas sem derrubar a rodada", async () => {
   const imp = require("../importacaoMembrosDb");
   imp.aplicarRetencao.mockClear();

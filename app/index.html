@@ -54,54 +54,48 @@
   <div id="telaPainel" class="tela-entrada" style="display:flex;">
     <div class="entrada-marca"><img src="icones/icone-192.png" alt="" /><div><strong>IEADESPA</strong><span>Graça e paz!</span></div></div>
     <!-- FASE 10 (conformidade): as boas-vindas sobre a foto, no notebook (rodada 2, "foto na tela inteira") -->
-    <div class="entrada-boasvindas"><strong>Que bom ter você de volta.</strong><span>Entre para cuidar da sua congregação, do seu departamento ou dos seus dados.</span></div>
+    <!-- enquanto "Crie a sua senha" está aberto, a frase muda (r37-senha, aprovada em 08/12/2026); script.js, frasesDaEntrada -->
+    <div class="entrada-boasvindas"><strong id="boasvindasTitulo">Que bom ter você de volta.</strong><span id="boasvindasTexto">Entre para cuidar da sua congregação, do seu departamento ou dos seus dados.</span></div>
 
-    <!-- Portão de entrada (fecho da v7.5): matrícula + PIN de 4 números. Quem tem acesso administrativo digita a senha no lugar do PIN. -->
+    <!-- Portão de entrada (login novo, issue #120, 03/12/2026): a matrícula e a SENHA da pessoa (uma só, para o membro e para a liderança), num formulário
+         que o navegador reconhece e oferece salvar. "Lembrar este aparelho" mantém a entrada por 30 dias sem uso (um cookie só do servidor). -->
     <div class="caixa-login" id="cxLoginPainel">
       <h2>Entrar no sistema</h2>
-      <p class="subtitle">Use a sua matrícula e o seu PIN de 4 números. Quem tem acesso administrativo usa a senha no lugar do PIN.</p>
+      <p class="subtitle">Use a sua matrícula e a sua senha.</p>
 
-      <form data-on-submit="acessarPainel" data-prevent="submit">
+      <form id="formEntrar" data-on-submit="acessarPainel" data-prevent="submit" method="post" action="#">
         <div class="input-group">
           <label for="matriculaPainel">Matrícula</label>
-          <input type="number" id="matriculaPainel" placeholder="Ex: 3" autocomplete="username" />
+          <input type="text" id="matriculaPainel" name="username" inputmode="numeric" maxlength="9" placeholder="Ex: 3" autocomplete="username" autocapitalize="off" spellcheck="false" />
         </div>
         <div class="input-group">
-          <label for="senhaPainel">PIN ou senha</label>
-          <input type="password" id="senhaPainel" placeholder="Seu PIN" autocomplete="current-password" />
+          <label for="senhaPainel">Senha</label>
+          <input type="password" id="senhaPainel" name="password" maxlength="200" placeholder="Sua senha" autocomplete="current-password" />
         </div>
+        <label class="opcao-checkbox entrada-lembrar"><input type="checkbox" id="lembrarAparelho" checked /><span>Lembrar este aparelho<small>Desmarque num computador que outras pessoas usam.</small></span></label>
         <button class="btn-confirmar" type="submit">Entrar</button>
       </form>
 
-      <p id="resultadoLogin"></p>
+      <p id="resultadoLogin" role="status" aria-live="polite"></p>
 
-      <!-- vD.4 — segunda etapa do login da liderança: chave de acesso do aparelho (passkey) ou, na falta dela, código por e-mail -->
+      <!-- a GERAL, depois da senha: a chave do aparelho (a digital, o rosto ou o bloqueio de tela); quem ainda não tem, cadastra ali, uma vez -->
       <div id="cxSegundoFator" style="display:none; margin-top:12px;">
         <p class="subtitle" id="segundoFatorTexto"></p>
-        <button class="btn-confirmar" type="button" id="btnUsarChaveAcesso" data-on-click="usarChaveAcessoAcao">🔑 Confirmar com a chave de acesso</button>
-        <div id="cxCodigoFator" style="display:none; margin-top:8px;">
-          <div class="input-group">
-            <label>Código recebido por e-mail:</label>
-            <input type="text" id="codigoFatorInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 números" />
-          </div>
-          <button class="btn-confirmar" type="button" data-on-click="confirmarCodigoFatorAcao">Confirmar código</button>
-        </div>
-        <p style="margin-top:8px;">
-          <a href="#" class="link-secretaria" id="linkCodigoFator" data-on-click="pedirCodigoFatorAcao" data-prevent="click">📧 Receber um código por e-mail</a>
-          <a href="#" class="link-secretaria" data-on-click="cancelarSegundoFatorAcao" data-prevent="click">✖ Cancelar</a>
-        </p>
+        <button class="btn-confirmar" type="button" id="btnUsarChaveAcesso" data-on-click="usarChaveAcessoAcao">🔑 Confirmar com a chave deste aparelho</button>
+        <button class="btn-confirmar" type="button" id="btnCadastrarPrimeiraChave" style="display:none;" data-on-click="cadastrarPrimeiraChaveAcao">🔑 Cadastrar a chave deste aparelho</button>
+        <p style="margin-top:8px;"><a href="#" class="link-secretaria" data-on-click="cancelarSegundoFatorAcao" data-prevent="click">✖ Cancelar</a></p>
       </div>
 
-      <!-- vB.5 — código de 6 dígitos verificado por e-mail. Desde o fecho da v7.5 é o caminho do PRIMEIRO ACESSO e do "esqueci meu PIN": depois de confirmar o
-           código, a pessoa cria o PIN. Quem não tem e-mail cadastrado pede à Secretaria um PIN provisório. -->
-      <div class="entrada-links"><a href="#" class="link-secretaria" data-on-click="alternarLoginPorCodigo">Esqueci o PIN ou a senha</a><a href="#" class="link-secretaria" data-on-click="alternarLoginPorCodigo">Primeiro acesso</a></div>
+      <!-- "Esqueci a senha" e o primeiro acesso: o código de 6 números no e-mail da matrícula (o ÚNICO uso do e-mail) e, em seguida, "Crie a sua senha".
+           Sem e-mail cadastrado, a secretaria gera a senha provisória. -->
+      <div class="entrada-links"><a href="#" class="link-secretaria" data-on-click="alternarLoginPorCodigo">Esqueci a senha</a><a href="#" class="link-secretaria" data-on-click="alternarLoginPorCodigo">Primeiro acesso</a></div>
       <div id="cxLoginCodigo" style="display:none; margin-top:12px;">
-        <p class="subtitle">Enviamos um código de 6 dígitos pro e-mail já cadastrado da sua matrícula (acima). Sem e-mail cadastrado? Peça à Secretaria da sua congregação um PIN provisório.</p>
+        <p class="subtitle">Digite a matrícula acima e toque em "Enviar código": ele vai para o e-mail da sua matrícula. Sem e-mail cadastrado? Peça à secretaria da sua congregação uma senha provisória.</p>
         <button class="btn-confirmar btn-secundario" type="button" data-on-click="solicitarCodigoAcessoAcao">Enviar código</button>
         <div class="input-group" id="cxCampoCodigoAcesso" style="display:none; margin-top:10px;">
-          <label>Código recebido por e-mail:</label>
-          <input type="text" id="codigoAcessoInput" inputmode="numeric" maxlength="6" placeholder="000000" />
-          <button class="btn-confirmar" type="button" data-on-click="confirmarCodigoAcessoAcao">Confirmar e entrar</button>
+          <label for="codigoAcessoInput">Código recebido por e-mail:</label>
+          <input type="text" id="codigoAcessoInput" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" />
+          <button class="btn-confirmar" type="button" data-on-click="confirmarCodigoAcessoAcao">Confirmar</button>
         </div>
       </div>
 
@@ -110,22 +104,41 @@
       <a href="#" class="link-secretaria link-presenca" data-on-click="voltarParaCheckin">Registrar presença numa reunião</a>
     </div>
 
-    <!-- Criar o PIN (fecho da v7.5): aparece depois do código por e-mail, ou depois de entrar com o PIN provisório que a Secretaria gerou -->
-    <div class="caixa-login" id="cxCriarPin" style="display:none;">
-      <h2>🔐 Crie o seu PIN</h2>
-      <p class="subtitle">O PIN são 4 números que só você sabe; com ele e a matrícula você entra no Meu Painel. Evite 1234, 0000, o ano em que nasceu ou o final da matrícula.</p>
-      <form data-on-submit="criarPinAcao" data-prevent="submit">
+    <!-- "Crie a sua senha" (login novo; tela da r37-senha "provisoria", aprovada em 08/12/2026): uma vez, depois do PIN antigo, da senha provisória da
+         secretaria, da senha antiga fraca ou do código do "esqueci". A matrícula aparece fixa (é com ela que a pessoa entra); as duas conferências mudam
+         enquanto ela digita; "Lembrar este aparelho" começa como estava na entrada. -->
+    <div class="caixa-login" id="cxCriarSenha" style="display:none;">
+      <h2>Crie a sua senha</h2>
+      <p class="subtitle" id="criarSenhaTexto"></p>
+      <form id="formCriarSenha" data-on-submit="criarSenhaAcao" data-prevent="submit" method="post" action="#">
+        <!-- a matrícula, para o navegador guardar a senha nova junto dela (fica fora da vista) -->
+        <input type="text" id="criarSenhaMatricula" name="username" class="campo-so-gerenciador" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
         <div class="input-group">
-          <label>Novo PIN (4 números):</label>
-          <input type="password" id="novoPinInput" inputmode="numeric" maxlength="4" autocomplete="new-password" />
+          <span class="criar-rotulo" id="criarSenhaQuemRotulo"><strong>A sua matrícula</strong> · é com ela que você entra</span>
+          <div class="criar-quem" role="group" aria-labelledby="criarSenhaQuemRotulo"><span class="icone" data-icone="pessoa" data-icone-tam="16" aria-hidden="true"></span><span id="criarSenhaQuem"></span></div>
         </div>
         <div class="input-group">
-          <label>Repita o PIN:</label>
-          <input type="password" id="novoPinRepetir" inputmode="numeric" maxlength="4" autocomplete="new-password" />
+          <label for="novaSenhaInput">Nova senha</label>
+          <div class="campo-com-olho">
+            <input type="password" id="novaSenhaInput" name="new-password" maxlength="200" autocomplete="new-password" aria-describedby="criarSenhaRegras" data-on-input="conferirNovaSenhaAcao" />
+            <button type="button" class="btn-olho" id="btnVerNovaSenha" aria-label="Mostrar a senha" aria-pressed="false" data-on-click="alternarVerNovaSenhaAcao"><span class="icone" data-icone="olho" data-icone-tam="18" aria-hidden="true"></span></button>
+          </div>
         </div>
-        <button class="btn-confirmar" type="submit">Salvar PIN e entrar</button>
+        <div class="input-group">
+          <label for="novaSenhaRepetir">Repita a senha</label>
+          <input type="password" id="novaSenhaRepetir" maxlength="200" autocomplete="new-password" aria-describedby="criarSenhaRegras" data-on-input="conferirNovaSenhaAcao" />
+        </div>
+        <ul class="criar-regras" id="criarSenhaRegras">
+          <li id="regraOitoCaracteres"><span class="icone" data-icone="check" data-icone-tam="14" aria-hidden="true"></span>Pelo menos 8 caracteres</li>
+          <li id="regraDuasIguais"><span class="icone" data-icone="check" data-icone-tam="14" aria-hidden="true"></span>As duas iguais</li>
+        </ul>
+        <p class="criar-dica">Pode ser uma frase fácil de lembrar. Não use 12345678, a sua matrícula nem a sua data de nascimento.</p>
+        <label class="opcao-checkbox entrada-lembrar"><input type="checkbox" id="criarLembrar" checked /><span>Lembrar este aparelho<small>Desmarque num computador que outras pessoas usam.</small></span></label>
+        <button class="btn-confirmar" type="submit">Salvar a senha e entrar</button>
       </form>
-      <p id="resultadoCriarPin"></p>
+      <p id="resultadoCriarSenha" role="status" aria-live="polite"></p>
+      <p class="criar-rodape" id="criarSenhaRodape" hidden>A provisória vale 7 dias e uma vez só.</p>
+      <p><a href="#" class="link-secretaria" data-on-click="cancelarCriarSenhaAcao" data-prevent="click">✖ Cancelar</a></p>
     </div>
 
     <!-- Conteúdo do painel (dashboard com abas) -->
@@ -685,47 +698,6 @@
              pedido explícito: mais submenus de autoatendimento). -->
         <div id="subMeupainelDados" class="sub-aba-secretaria" style="display:none;">
 
-          <!-- Meu PIN (fecho da v7.5): para todo membro -->
-          <div id="cxAlterarPin">
-            <h3>🔐 Meu PIN de acesso</h3>
-            <p class="subtitle">São os 4 números que você usa com a matrícula para entrar no Meu Painel.</p>
-            <form data-on-submit="alterarMeuPinAcao" data-prevent="submit">
-              <div class="input-group">
-                <label>PIN atual (deixe em branco se acabou de entrar pelo código do e-mail):</label>
-                <input type="password" id="pinAtualPessoal" inputmode="numeric" maxlength="4" autocomplete="current-password" />
-              </div>
-              <div class="input-group">
-                <label>Novo PIN (4 números):</label>
-                <input type="password" id="pinNovoPessoal" inputmode="numeric" maxlength="4" autocomplete="new-password" />
-              </div>
-              <div class="input-group">
-                <label>Repita o novo PIN:</label>
-                <input type="password" id="pinNovoRepetirPessoal" inputmode="numeric" maxlength="4" autocomplete="new-password" />
-              </div>
-              <button class="btn-confirmar" type="submit">Salvar novo PIN</button>
-            </form>
-            <p id="resultadoAlterarPin"></p>
-            <hr />
-          </div>
-
-          <!-- Só aparece pra quem logou com senha (tem acesso à Secretaria) -->
-          <div id="cxTrocarSenha" style="display:none;">
-            <h3>🔑 Trocar minha senha</h3>
-            <form data-on-submit="trocarMinhaSenha" data-prevent="submit">
-              <div class="input-group">
-                <label>Senha atual:</label>
-                <input type="password" id="senhaAtualPessoal" placeholder="Digite a senha atual" autocomplete="current-password" />
-              </div>
-              <div class="input-group">
-                <label>Nova senha:</label>
-                <input type="password" id="novaSenhaPessoal" placeholder="Digite a nova senha" autocomplete="new-password" />
-              </div>
-              <button class="btn-confirmar" type="submit">Salvar nova senha</button>
-            </form>
-            <p id="resultadoTrocaSenha"></p>
-            <hr />
-          </div>
-
           <h3>✏️ Atualizar meus dados</h3>
           <p class="subtitle">Dados que você pode corrigir sozinho, sem precisar da Secretaria — baixo risco,
             ninguém mais sabe isso melhor do que você.</p>
@@ -821,18 +793,11 @@
           <div class="rolagem-tabela"><div id="resultadoListaSolicitacoesEdicao"></div></div>
         </div>
 
-        <!-- SUB-ABA: VÍNCULOS FAMILIARES (v4.2.2 — fatiado de "Meu Perfil") -->
+        <!-- SUB-ABA: VÍNCULOS FAMILIARES (v4.2.2 — fatiado de "Meu Perfil"). Desde 09/12/2026 (M-1 da #90, "só a secretaria liga"): só lê, como a
+             tela nova (Minha vida, "Parentes ligados à minha ficha"); quem liga e desliga é a secretaria. -->
         <div id="subMeupainelVinculos" class="sub-aba-secretaria" style="display:none;">
           <h3>👪 Meus Vínculos Familiares</h3>
-          <p class="subtitle">Cadastre você mesmo quem é da sua família no sistema.</p>
-          <div class="barra-lista">
-            <select id="meuVinculoTipo"></select>
-            <input type="number" id="meuVinculoMatriculaParente" placeholder="Matrícula da outra pessoa" style="min-width:180px;" />
-            <label style="display:flex;align-items:center;gap:4px;">
-              <input type="checkbox" id="meuVinculoResponsavelLegal" /> A outra pessoa é meu Responsável Legal
-            </label>
-            <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="salvarMeuVinculoAcao">➕ Adicionar Vínculo</button>
-          </div>
+          <p class="subtitle">Os parentes ligados à sua ficha. Para ligar ou desligar alguém, fale com a secretaria da sua congregação.</p>
           <div class="rolagem-tabela"><div id="resultadoListaMeusVinculos"></div></div>
         </div>
 
@@ -922,10 +887,11 @@
         <!-- SUB-ABA: CARTAS DE TRÂNSITO -->
         <div id="subMeupainelCartas" class="sub-aba-secretaria" style="display:none;">
           <h3>📨 Cartas de Trânsito</h3>
-          <p class="subtitle">Solicite você mesmo (somente pela sua matrícula). <strong>Carta de Recomendação</strong> e <strong>Atestado de Trânsito Supletivo</strong> (Reg. Art. 131 §1º e §2º, III) saem emitidos na hora — validade de 30 dias, um por vez. A <strong>Carta de Mudança</strong> desliga você do rol e, após 30 dias, seus dados pessoais são minimizados (Reg. Art. 132 §2º).</p>
+          <p class="subtitle">Solicite você mesmo (somente pela sua matrícula). <strong>Carta de Recomendação</strong> e <strong>Atestado de Trânsito Supletivo</strong> (Reg. Art. 131 §1º e §2º, III) saem emitidos na hora — validade de 30 dias, um por vez.</p>
+          <!-- #118 (04/12/2026): a carta de mudança antiga ficava "confirmada" sem chegar a ninguém; a nova é a saída do rol da #78, que ainda não está no ar -->
+          <p class="subtitle">A <strong>carta de mudança</strong> ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.</p>
           <div class="barra-lista">
             <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["RECOMENDACAO"]'>✉️ Carta de Recomendação</button>
-            <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["MUDANCA"]'>📤 Carta de Mudança</button>
             <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["ATESTADO_SUPLETIVO"]'>📄 Atestado de Trânsito Supletivo</button>
           </div>
           <p id="resultadoSolicitacaoCarta" class="subtitle"></p>
@@ -1623,16 +1589,40 @@
 
         <!-- SUB-ABA: SEGURANÇA (vB.9 — trilha de sessão + delegação temporária) -->
         <div id="subMeupainelSeguranca" class="sub-aba-secretaria" style="display:none;">
+          <!-- Trocar a minha senha (login novo, no lugar do plano aprovado: Meu Perfil → Segurança): a mesma senha para tudo, de qualquer pessoa que entrou -->
+          <div id="cxTrocarSenha">
+            <h3>🔑 Trocar a minha senha</h3>
+            <p class="subtitle">É a senha que você usa com a matrícula para entrar. Trocar encerra as outras sessões e os outros aparelhos lembrados.</p>
+            <form id="formTrocarSenha" data-on-submit="trocarMinhaSenha" data-prevent="submit" method="post" action="#">
+              <input type="text" id="trocarSenhaMatricula" name="username" class="campo-so-gerenciador" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
+              <div class="input-group">
+                <label for="senhaAtualPessoal">Senha atual</label>
+                <input type="password" id="senhaAtualPessoal" maxlength="200" autocomplete="current-password" />
+              </div>
+              <div class="input-group">
+                <label for="novaSenhaPessoal">Nova senha</label>
+                <input type="password" id="novaSenhaPessoal" maxlength="200" autocomplete="new-password" />
+              </div>
+              <div class="input-group">
+                <label for="novaSenhaRepetirPessoal">Repita a nova senha</label>
+                <input type="password" id="novaSenhaRepetirPessoal" maxlength="200" autocomplete="new-password" />
+              </div>
+              <button class="btn-confirmar" type="submit">Salvar a nova senha</button>
+            </form>
+            <p id="resultadoTrocaSenha" role="status" aria-live="polite"></p>
+            <hr />
+          </div>
+
           <h3>💻 Minhas Sessões</h3>
-          <p class="subtitle">Dispositivos onde você entrou. "Encerrar" derruba aquela sessão de verdade —
+          <p class="subtitle">Aparelhos onde você entrou, e os que ficaram lembrados. "Encerrar" derruba aquela sessão de verdade (e esquece o aparelho):
             se estiver aberta em outro aparelho, ele sai em poucos segundos. Trocar a senha também encerra as outras sessões.</p>
           <div class="rolagem-tabela"><div id="resultadoMinhasSessoes"></div></div>
 
           <hr />
           <!-- vD.4 — chaves de acesso (passkeys): o aparelho confiável confirma a entrada da liderança; a privada nunca sai dele -->
           <h3>🔑 Chaves de acesso</h3>
-          <p class="subtitle">Para quem entra com senha de liderança: cadastre o seu celular ou notebook como aparelho confiável. Na entrada, depois da senha,
-            você confirma com a digital, o rosto ou a senha do aparelho — sem decorar nem digitar código. Sem chave, a confirmação vai por código no e-mail do cadastro.</p>
+          <p class="subtitle">Para a liderança da Geral: o celular ou o notebook confirma a entrada e os atos de dinheiro grande com a digital, o rosto ou o
+            bloqueio de tela do aparelho, sem código nenhum. Nos outros cargos, a confirmação é a sua senha.</p>
           <div class="rolagem-tabela"><div id="resultadoChavesAcesso"></div></div>
 
           <hr />
@@ -2736,6 +2726,7 @@
         <hr />
 
         <h3>Atribuir acesso a uma pessoa</h3>
+        <p class="subtitle">Dar o cargo não cria senha: cada pessoa entra com a matrícula e a senha dela. Quem ainda não tem senha, esqueceu ou ficou bloqueado usa "Esqueci a senha" na entrada, ou recebe a senha provisória na ficha da pessoa (Pessoas).</p>
         <form data-on-submit="salvarPermissao" data-prevent="submit">
           <div class="barra-lista">
             <input type="number" id="permissaoMatricula" placeholder="Matrícula" style="min-width:140px;" />
@@ -2751,7 +2742,6 @@
               <option value="DEPARTAMENTO">Escopo: Departamento/Secretaria</option>
             </select>
             <select id="permissaoEscopoId" style="display:none;"></select>
-            <input type="password" id="permissaoSenha" placeholder="Senha (deixe em branco pra manter a atual)" autocomplete="new-password" style="min-width:220px;" />
             <input type="number" id="permissaoDuracaoMeses" placeholder="Duração do mandato (meses, opcional)" min="1" style="min-width:220px;" />
             <button class="btn-confirmar" style="width:auto;margin:0;" type="submit">💾 Salvar Acesso</button>
           </div>
@@ -2762,7 +2752,7 @@
         <hr />
 
         <h3>Conceder em lote</h3>
-        <p class="subtitle">Cadastra o mesmo papel pra várias matrículas de uma vez, com uma senha inicial única (cada um troca depois em "Meu Painel"). No escopo Congregação, deixando o campo de congregação em branco, cada matrícula usa a própria congregação já cadastrada.</p>
+        <p class="subtitle">Cadastra o mesmo papel pra várias matrículas de uma vez (cada pessoa entra com a senha dela). No escopo Congregação, deixando o campo de congregação em branco, cada matrícula usa a própria congregação já cadastrada.</p>
         <form data-on-submit="salvarPermissaoLote" data-prevent="submit">
           <div class="input-group">
             <label>Matrículas (separadas por vírgula, espaço ou quebra de linha):</label>
@@ -2781,7 +2771,6 @@
               <option value="DEPARTAMENTO">Escopo: Departamento/Secretaria</option>
             </select>
             <select id="loteEscopoId" style="display:none;"></select>
-            <input type="password" id="loteSenha" placeholder="Senha inicial única" autocomplete="new-password" style="min-width:200px;" />
             <input type="number" id="loteDuracaoMeses" placeholder="Duração do mandato (meses, opcional)" min="1" style="min-width:220px;" />
             <button class="btn-confirmar" style="width:auto;margin:0;" type="submit">📥 Conceder em Lote</button>
           </div>
@@ -3905,7 +3894,7 @@
         <div class="vol-form">
           <h5>Responsável legal de menor de idade</h5>
           <p class="subtitle">Menor de 18 anos não adere sozinho. Depois de conferir um documento (certidão de nascimento, RG, termo de tutela), cadastre aqui quem é o responsável: ele entra no Meu Painel dele
-            (matrícula + PIN), lê a Autorização e a aceita pelo menor, com o IP, a data e a hora dele. Quem não tem responsável membro do sistema segue pela ficha assinada, acima.</p>
+            (matrícula e senha), lê a Autorização e a aceita pelo menor, com o IP, a data e a hora dele. Quem não tem responsável membro do sistema segue pela ficha assinada, acima.</p>
           <div class="vol-grade">
             <div class="vol-campo">
               <label for="volRespMenor">Matrícula do menor</label>

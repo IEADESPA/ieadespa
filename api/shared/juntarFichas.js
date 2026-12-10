@@ -130,7 +130,11 @@ function lerEscolhas(entrada, { fica, sai }) {
 //  - ARQUIVAR: o mesmo fato registrado duas vezes — a linha da que sai vai INTEIRA para JuncoesFichasArquivo (para conferir e desfazer) e sai da tabela;
 //  - o resto BLOQUEIA a junção: as duas fichas têm algo EM ANDAMENTO que só uma pode ter (liderança, cargo em aberto, matrícula ativa...) — alguém da
 //    secretaria encerra o da ficha que sai antes (a tela diz o quê).
-const DESCARTAR = new Set(["MembroPins", "AcessoTentativas", "NotificacaoPreferencias", "Notificacoes", "ConquistasDesbloqueadas", "ConquistasEventos", "DesafiosWebAuthn"]);
+const DESCARTAR = new Set(["MembroPins", "SenhasPessoa", "AcessoTentativas", "NotificacaoPreferencias", "Notificacoes", "ConquistasDesbloqueadas", "ConquistasEventos", "DesafiosWebAuthn"]);
+// A senha da pessoa e o PIN (login novo, 03/12/2026) são guardados presos à matrícula (o hash leva o número): os da ficha que sai nunca passam para a que fica
+// (lá não confeririam nunca, e a linha ainda tiraria da pessoa a passagem pelo PIN ou pela senha antiga). São apagados antes do movimento, haja conflito ou
+// não; a pessoa entra com a senha da ficha que fica ou cria a dela pelo "Esqueci a senha" ou pela senha provisória. Desfazer a junção não os devolve.
+const APAGAR_DA_QUE_SAI = new Set(["SenhasPessoa", "MembroPins"]);
 const ARQUIVAR = new Set(["Presencas", "RespostasEnquete", "PublicoEnqueteCustom", "MinisterioMenoresPoliticaAceites", "CodigoCondutaAceites", "EscalasAlocacoes",
   "EscalasEquipeMembros", "EbdTurmaProfessores", "OficiantesBatismo", "AFMTurmaAlunos", "CerimoniasComissaoUncao", "SaidaAprovacoes", "VinculosFamiliares",
   "CredenciamentosAssembleia", "ComunicacaoEntregas", "DeclaracoesConflitoInteresse", "EscalasRodizioGrupoMembros", "CpfLeituras",
@@ -164,7 +168,7 @@ const ROTULOS = {
   CredenciaisEclesiasticas: "credencial", CargosMinisteriaisHistorico: "histórico de cargos", Consagracoes: "consagrações", Lideranca: "acesso de liderança",
   SessoesAtivas: "sessões (encerradas)", TransferenciasCongregacao: "transferências", SolicitacoesEdicaoPessoa: "sugestões de alteração", CpfLeituras: "leituras do CPF",
   RespostasEnquete: "respostas de enquetes", PublicoEnqueteCustom: "público de enquetes", Notificacoes: "avisos", NotificacaoPreferencias: "preferências de aviso",
-  PushInscricoesMembro: "avisos no celular", MembroPins: "PIN de acesso", ChavesAcesso: "chaves de acesso do aparelho", TermosAssinados: "termos assinados",
+  PushInscricoesMembro: "avisos no celular", MembroPins: "PIN de acesso", SenhasPessoa: "senha de acesso", ChavesAcesso: "chaves de acesso do aparelho", TermosAssinados: "termos assinados",
   ConsentimentosLGPD: "consentimentos (LGPD)", ComunicacaoConsentimentos: "consentimentos de comunicação", ComunicacaoEntregas: "comunicados recebidos",
   Matriculas_AFM: "matrícula na AFM", AFMTurmaAlunos: "turmas da AFM", TrilhaMatriculas: "trilhas de formação", VoluntariadoAdesoes: "adesões ao voluntariado",
   VoluntariosHabilitacao: "habilitação de voluntário", EventoOrganizadores: "organização de eventos", SetoresTecnicosMembros: "setores técnicos",
@@ -215,5 +219,145 @@ function previaParaTela(contagens) {
 // O texto para o nome comparável (sem acento e sem diferença de maiúscula; o banco usa a ordenação Latin1_General_CI_AI para o mesmo fim).
 const chaveDoNome = (nome) => String(nome || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
+// O texto de uma pendência de cadastro para a tela (04/12/2026): a ficha mostrava a palavra crua ("NUMERO", "REPETIDA", "ARROLAMENTO"). O detalhe é o que a
+// importação escreveu; a outra ficha da repetida só aparece com o número e o nome quando está no escopo de quem vê.
+const TITULO_DA_PENDENCIA = { NUMERO: "Número a conferir", REPETIDA: "Ficha repetida", ARROLAMENTO: "Arrolamento a completar" };
+const O_QUE_FAZER = {
+  NUMERO: "Confira o número em Fichas repetidas → Números a conferir.",
+  ARROLAMENTO: "Complete a situação, a data e a forma de entrada."
+};
+function textoDaPendencia({ tipo, detalhe, outra } = {}) {
+  const t = Object.prototype.hasOwnProperty.call(TITULO_DA_PENDENCIA, tipo) ? tipo : null;
+  if (!t) return "Pendência de cadastro: confira a ficha com a Secretaria.";
+  const det = typeof detalhe === "string" && detalhe.trim() ? detalhe.trim() : null;
+  if (t === "REPETIDA") {
+    if (outra && outra.foraDoEscopo) return `Ficha repetida com uma ficha de fora do seu escopo. ${det ? `${det} ` : ""}A Secretaria Geral junta as fichas ou diz que não são a mesma pessoa.`;
+    const com = outra && outra.matricula ? ` com a ${outra.matricula} (${outra.nome})` : "";
+    return `Ficha repetida${com}. ${det ? `${det} ` : ""}Em Fichas repetidas: junte as fichas ou diga que não são a mesma pessoa.`;
+  }
+  return `${TITULO_DA_PENDENCIA[t]}. ${det || O_QUE_FAZER[t]}`;
+}
+
+// ================================================================ a tela "Fichas repetidas" da rodada 37 (r37-repetidas, aprovada em 08/12/2026)
+// "dd/mm" de uma data AAAA-MM-DD (ou de um carimbo ISO); null se não for data.
+function dataCurta(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  return m ? `${m[3]}/${m[2]}` : null;
+}
+// Onde está a dupla: na MESMA congregação, em duas CONGREGACOES da mesma área, ou em AREAS diferentes (a ficha sem congregação ou sem área conta como de
+// outra área: só a Secretaria Geral alcança as duas). Quem junta, por onde está.
+function ondeEstaDupla({ congA, congB, areaA, areaB } = {}) {
+  if (congA != null && Number(congA) === Number(congB)) return "MESMA";
+  if (areaA != null && Number(areaA) === Number(areaB)) return "CONGREGACOES";
+  return "AREAS";
+}
+const QUEM_JUNTA = Object.freeze({ MESMA: "CONGREGACAO", CONGREGACOES: "AREA", AREAS: "GERAL" });
+// O texto do motivo, na linha da dupla (os textos do desenho aprovado).
+function motivoDaDupla({ motivo, onde, areaNome, marcadaPor, marcadaEm } = {}) {
+  if (motivo === "MARCADA") {
+    const d = dataCurta(marcadaEm);
+    return `${marcadaPor ? `marcada por ${marcadaPor}` : "marcada como repetida"}${d ? ` em ${d}` : ""}`;
+  }
+  const base = motivo === "NOME_PARECIDO" ? "mesmo nascimento, nome parecido" : onde === "MESMA" ? "mesmo nome e mesma data de nascimento" : "mesmo nome e nascimento";
+  if (onde === "MESMA") return base;
+  return `${base} · ${onde === "CONGREGACOES" ? `duas congregações da ${areaNome || "mesma área"}` : "áreas diferentes"}`;
+}
+// A ordem da lista: a Geral vê primeiro as duplas de áreas diferentes (que só ela junta); a área e a congregação, primeiro as que elas mesmas juntam (a que vai
+// para a Secretaria Geral fica no fim). Depois, pelo nome.
+function ordenarDuplas(itens, { geral = false } = {}) {
+  const peso = geral ? (d) => (d.onde === "AREAS" ? 0 : 1) : (d) => (d.podeJuntar ? 0 : 1);
+  const nome = (d) => chaveDoNome((d.pessoas && d.pessoas[0] && d.pessoas[0].nome) || "");
+  return [...itens].sort((x, y) => peso(x) - peso(y) || nome(x).localeCompare(nome(y)));
+}
+// A nota da linha do número a conferir: o que a importação escreveu, dizendo que a pessoa ganhou o número novo (na própria ficha, que outra pessoa confere).
+function notaDoNumero(detalhe, propria) {
+  const d = typeof detalhe === "string" && detalhe.trim() ? detalhe.trim() : null;
+  if (!d) return "Confira o número da matrícula.";
+  const fim = propria ? ": outra pessoa da secretaria confere." : ": ganhou o número novo.";
+  return /: confira o número\.$/.test(d) ? d.replace(/: confira o número\.$/, fim) : d;
+}
+// Os fatos do cartão "Conferindo o número" (o que a importação gravou na linha do arquivo). A outra ficha só aparece com o nome quando está no escopo de quem
+// vê. `outras` = as outras linhas do arquivo com a mesma matrícula ({ matricula, nome, noEscopo }); `dono` = a ficha que já tinha o número do arquivo.
+function fatosDoNumero({ matricula, motivo, matriculaArquivo, vezes, outras, dono } = {}) {
+  const fatos = [{ rotulo: "Número novo", valor: `${matricula} · fica com ele` }];
+  const arq = matriculaArquivo == null ? "" : String(matriculaArquivo).slice(0, 20);
+  const pago = {
+    ZERO: () => "0",
+    VAZIA: () => "sem matrícula",
+    INVALIDA: () => `${arq} (não é um número)`,
+    REPETIDA_NO_ARQUIVO: () => `${arq}, que veio ${!(Number(vezes) > 2) ? "duas" : Number(vezes)} vezes`,
+    DE_OUTRA_FICHA: () => `${arq}, que já era de outra ficha`
+  };
+  if (!Object.prototype.hasOwnProperty.call(pago, motivo)) return fatos;
+  fatos.push({ rotulo: "No sistema pago", valor: pago[motivo]() });
+  if (motivo === "REPETIDA_NO_ARQUIVO" && Array.isArray(outras) && outras.length) {
+    const o = outras[0];
+    const quem = o.noEscopo ? `${o.nome} · ${Number(o.matricula) === Number(arq) ? `ficou com a ${arq}` : `ganhou a ${o.matricula}`}` : "uma ficha de outra congregação";
+    fatos.push({ rotulo: outras.length > 1 ? `As outras ${arq}` : `A outra ${arq}`, valor: `${quem}${outras.length > 1 ? ` · e mais ${outras.length - 1}` : ""}` });
+  }
+  if (motivo === "DE_OUTRA_FICHA" && dono) {
+    fatos.push({ rotulo: `A ${arq}`, valor: dono.noEscopo ? `${dono.nome} · já tinha a ${arq}` : "é de uma ficha de outra congregação" });
+  }
+  return fatos;
+}
+// O cartão "Onde estão os N" da aba dos números a conferir (r37-repetidas): a Geral vê por área (a congregação sem área vale pelo próprio nome), a área vê
+// por congregação. As três com mais números e as outras somadas numa linha só (sobrou uma, ela aparece com o nome); na primeira linha da Geral, a congregação
+// com mais números daquela área. `grupos` = [{ area, congregacao, n }] (a contagem do banco, no escopo de quem vê).
+const milhar = (n) => Number(n).toLocaleString("pt-BR");
+function ondeEstaoOsNumeros(grupos, { geral = false } = {}) {
+  const porLugar = new Map();
+  for (const g of Array.isArray(grupos) ? grupos : []) {
+    const n = Number(g && g.n) || 0;
+    if (n <= 0) continue;
+    const cong = (g.congregacao && String(g.congregacao)) || "Sem congregação";
+    const rotulo = geral ? (g.area && String(g.area)) || cong : cong;
+    const lugar = porLugar.get(rotulo) || { rotulo, area: geral && !!g.area, n: 0, congs: new Map() };
+    lugar.n += n;
+    lugar.congs.set(cong, (lugar.congs.get(cong) || 0) + n);
+    porLugar.set(rotulo, lugar);
+  }
+  const ordem = [...porLugar.values()].sort((x, y) => y.n - x.n || x.rotulo.localeCompare(y.rotulo, "pt-BR"));
+  const linhas = ordem.length <= 4 ? ordem : ordem.slice(0, 3);
+  const fatos = linhas.map((l, i) => {
+    let valor = milhar(l.n);
+    if (geral && i === 0 && l.congs.size > 1) {
+      const [nome, n] = [...l.congs.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "pt-BR"))[0];
+      valor += ` · ${nome} tem ${milhar(n)}`;
+    }
+    return { rotulo: l.rotulo, valor };
+  });
+  if (ordem.length > 4) {
+    const resto = ordem.slice(3);
+    const soAreas = resto.every((l) => l.area);
+    fatos.push({ rotulo: `As outras ${resto.length}${soAreas ? " áreas" : ""}`, valor: milhar(resto.reduce((s, l) => s + l.n, 0)) });
+  }
+  return fatos;
+}
+// O estado de uma junção feita, para a lista "Junções feitas": PODE desfazer (até o dia `prazoAte`, faltando `faltamDias`), MEXEU (alguém mudou a ficha que
+// ficou depois), OCUPADO (o número que saiu já foi dado a outra pessoa), PRAZO (passou dos dias, ou a limpeza já tirou o que a junção guardava) ou DESFEITA.
+// Os dias contam no calendário de Brasília (UTC−3, sem horário de verão desde 2019); o prazo vale até a hora exata (a mesma conta do desfazer).
+const BRASILIA_MS = 3 * 3600000;
+const diaDeBrasilia = (ms) => new Date(ms - BRASILIA_MS).toISOString().slice(0, 10);
+function estadoDaJuncao({ situacao, juntadaEm, temArquivo, mexeu, numeroOcupado, hoje = new Date(), dias = 30 } = {}) {
+  const fim = new Date(juntadaEm).getTime() + dias * 86400000;
+  const agora = new Date(hoje).getTime();
+  const prazoAte = Number.isFinite(fim) ? diaDeBrasilia(fim) : null;
+  const aberto = Number.isFinite(fim) && fim > agora;
+  const faltamDias = aberto ? Math.max(0, Math.round((Date.parse(prazoAte) - Date.parse(diaDeBrasilia(agora))) / 86400000)) : 0;
+  if (situacao === "DESFEITA") return { estado: "DESFEITA", prazoAte, faltamDias: 0 };
+  if (!temArquivo || !aberto) return { estado: "PRAZO", prazoAte, faltamDias: 0 };
+  if (numeroOcupado) return { estado: "OCUPADO", prazoAte, faltamDias };
+  if (mexeu) return { estado: "MEXEU", prazoAte, faltamDias };
+  return { estado: "PODE", prazoAte, faltamDias };
+}
+
+// O aviso da comparação quando uma das fichas tem registro reservado (processo disciplinar, abandono, medida cautelar, incidente de proteção): só a Geral
+// junta. A quem não tem "disciplina" nas duas fichas, o aviso não diz que é registro (#111, 09/12/2026): só que a dupla é da Secretaria Geral.
+function avisoDoReservado(podeDisciplina) {
+  return podeDisciplina ? "Uma das fichas tem registros que só a Secretaria Geral pode juntar: peça à Secretaria Geral."
+    : "Esta dupla só a Secretaria Geral junta: peça à Secretaria Geral.";
+}
+
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
-  DESCARTAR, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES };
+  DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
+  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, avisoDoReservado };

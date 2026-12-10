@@ -1,17 +1,22 @@
 // GestaoPessoas
 // Cadastro de obreiros (MembroReferencia). Exige a permissão "pessoas".
 // GET    /api/pessoas            -> lista (filtrada pelo escopo de quem está logado)
+// GET    /api/pessoas?lista=congregacoes -> as congregações ativas onde quem está logado cadastra (o escopo de "pessoas"; #113) e se as matrículas novas já
+//                                          começaram (matriculasLiberadas, #114)
 // POST   /api/pessoas            -> body: { membroId, nome, cargoMinisterial, congregacaoId, status, ... } -> cria ou atualiza
 // DELETE /api/pessoas/{membroId} -> não remove de verdade: marca status = DESLIGADO
 const auth = require("../shared/auth");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("../shared/auditoria");
 const { MSG: { NA_CONGREGACAO: MSG_TRANSFERENCIA } } = require("../shared/transferencias");
+const { congregacoesAtivas } = require("../shared/transferenciasDb");   // #113: o catálogo das ativas, para a lista de onde se cadastra
 const { getPool, sql } = require("../shared/db");
 const estatuto = require("../shared/estatuto");
 const disciplina = require("../shared/disciplina");
 const vacancia = require("../shared/vacancia");
 const storage = require("../shared/storage");
 const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
+const { avisarAtoNaGeral, agora: agoraBrasilia } = require("../shared/avisoCargoDaGeral");
+const REGRA_AVISO_GERAL = "ACESSO_DE_CARGO_DA_GERAL";      // migração 504 (sino só)
 // v9.5 — o endereço em linhas (o bairro da lista alimenta o mapa territorial); a linha única Endereco passa a ser montada com elas
 const territorioDb = require("../shared/territorioDb");
 
@@ -163,6 +168,19 @@ module.exports = async function (context, req) {
   // ---- GET ?lista=bairros: o catálogo dos bairros para o endereço em linhas (v9.5) — nome, cidade e UF, sem dado de ninguém ----
   if (method === "GET" && req.query && req.query.lista === "bairros") {
     context.res = { status: 200, body: { sucesso: true, bairros: await territorioDb.bairrosParaEscolher(pool) } };
+    return;
+  }
+
+  // ---- GET ?lista=congregacoes: as congregações onde quem está logado CADASTRA gente (#113, 04/12/2026) — as ativas do escopo de "pessoas", com ou sem
+  // ninguém no rol. Antes, o "Cadastrar pessoa" e o "Cadastro rápido" tiravam a lista do resumo do painel, que só conta quem já está no rol: a congregação vazia
+  // não recebia a primeira pessoa. A regra é a mesma do POST abaixo (noEscopoDaPessoa com a congregação inteira: a tela não escolhe Extensão da Tenda), sobre o
+  // catálogo das ativas que as transferências já usam (nome e área; nada de pessoa). O catálogo é pequeno (uma linha por congregação): o corte no Node é o do POST.
+  // #114 (04/12/2026): a mesma resposta diz se as matrículas novas já começaram (a importação do sistema pago concluída, a trava de 23/11/2026), para as duas
+  // telas avisarem AO ABRIR, e não só na recusa ao salvar. É a mesma consulta da recusa (matriculaNova.matriculasLiberadas, falha fechada); nada de pessoa.
+  if (method === "GET" && req.query && req.query.lista === "congregacoes") {
+    const congregacoes = (await congregacoesAtivas(pool)).filter((c) => noEscopoDaPessoa(usuario, c.nome, null));
+    const matriculasLiberadas = await matriculaNova.matriculasLiberadas(() => pool.request());
+    context.res = { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: { sucesso: true, congregacoes, matriculasLiberadas } };
     return;
   }
 
@@ -650,6 +668,7 @@ module.exports = async function (context, req) {
     const motivoOculto = existia && SAIDAS_DISCIPLINARES.has(motivoAnterior) && !veDisciplinaDaPessoa;
     const statusAnterior = existia ? existente.recordset[0].Status : null;
     const emailAnterior = existia ? existente.recordset[0].EmailAnterior : null;
+    // (o telefoneAnterior já vem de cima, da régua do celular da #124)
     // Sem a situação no pedido, ATIVO (como sempre). A situação já gravada fica, mesmo que a Secretaria a tenha desativado no catálogo. Outra situação: só a ativa
     // do catálogo, e a gravação usa a sigla que o catálogo devolve (o banco compara sem caixa e sem o espaço do fim; as conferências abaixo comparam a sigla).
     let statusFinal = "ATIVO";
@@ -702,10 +721,19 @@ module.exports = async function (context, req) {
     // a confirmação recente, sem a trava do último administrador. A ficha sem o campo da situação vale ATIVO: também é volta.
     const voltandoAoRolAtivo = existia && statusAnterior !== statusFinal && statusFinal === "ATIVO";
     if (voltandoAoRolAtivo && !(await nivelDoCargo.conferirVoltaDeLideranca(pool, sql, req, context, usuario, membroId))) return;
-    // O e-mail é o destino do código de acesso (a segunda etapa do login e o "esqueci o PIN"): trocar ou apagar o de quem tem cargo segue o nível do cargo + 428.
-    // Sem o campo no pedido, o e-mail é apagado (como sempre): também conta como troca.
-    const emailMudou = existia && String(emailAnterior || "").trim().toLowerCase() !== String(email || "").trim().toLowerCase();
-    if (emailMudou && !(await nivelDoCargo.conferirTrocaDeEmailDeLideranca(pool, sql, req, context, usuario, membroId))) return;
+    // O e-mail e o celular de quem tem cargo (o e-mail recebe o código do "Esqueci a senha"): só a própria pessoa ou a secretaria do NÍVEL DE CIMA, com a
+    // confirmação recente (428); na Geral, outra pessoa da Secretaria Geral, com o aviso no sino (decisão do responsável de 03/12/2026, na reconferência do
+    // login; a mesma régua da senha provisória). Sem o campo no pedido, o valor é apagado (como sempre): também conta como troca. O mesmo valor escrito de
+    // outro jeito (caixa e espaços no e-mail; parênteses, traços, o +55 e o 0 no celular) não é troca: o celular compara o que já está na ficha com o que vai
+    // ser gravado (telefoneGravar, já pela régua; 09/12/2026), não com o que foi digitado.
+    const emailMudou = existia && !nivelDoCargo.mesmoEmail(emailAnterior, email);
+    const telefoneMudou = existia && !nivelDoCargo.mesmoTelefone(telefoneAnterior, telefoneGravar);
+    let contatoDaGeral = false;
+    if (emailMudou || telefoneMudou) {
+      const situacao = await nivelDoCargo.conferirTrocaDeContatoDeLideranca(pool, sql, req, context, usuario, membroId);
+      if (!situacao) return;
+      contatoDaGeral = situacao.cargoDaGeral;
+    }
     const hojeISO = hojeBrasilia();   // a data da saída é o dia de Brasília (depois das 21h o de Greenwich já é amanhã)
     const situacaoFinal = entrandoEmStatusTerminal
       ? "SEM_COMUNHAO"
@@ -926,6 +954,12 @@ module.exports = async function (context, req) {
         await registrarAuditoria({ tabela: "MembroReferencia", registroId: Number(membroId), acao: "Aviso da troca de e-mail não enviado", usuarioId: usuario.membroId,
           dadosDepois: { emailAnterior: mascararEmail(emailAnterior) } });
       }
+    }
+    if (contatoDaGeral) {
+      const oQue = emailMudou && telefoneMudou ? "o e-mail e o celular" : emailMudou ? "o e-mail" : "o celular";
+      await avisarAtoNaGeral(pool, { regraChave: REGRA_AVISO_GERAL, alvoMembroId: membroId, trilha: { tabela: "MembroReferencia", registroId: Number(membroId) },
+        log: context.log, titulo: "Contato de um cargo da Geral trocado",
+        mensagem: `${usuario.nome || "A Secretaria Geral"} (matrícula ${usuario.membroId}) trocou ${oQue} de ${nome} (matrícula ${membroId}), que tem cargo da Geral, em ${agoraBrasilia()}. Se não foi combinado, procure a Secretaria Geral.` });
     }
     if (entrandoEmStatusTerminal) await require("../shared/credencialDb").recolherSemFalhar(pool, membroId, motivoDaVacancia, usuario.membroId);   // v8.4: a credencial, depois do commit
 

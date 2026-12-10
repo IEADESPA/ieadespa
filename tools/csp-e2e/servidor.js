@@ -1,7 +1,8 @@
 // Servidor de teste (node puro, sem dependências): serve uma pasta app/ e responde /api/* com uma API SIMULADA determinística.
 // - Opcional: cabeçalho Content-Security-Policy (a política final do projeto) em todas as respostas.
 // - Registra TODA chamada a /api (método, rota, corpo normalizado), separada pelo cabeçalho x-acao que o cobertor põe em cada aba.
-// - Respostas: login (auth/login = líder GERAL com todas as permissões; membro/entrar = membro por PIN) e verificação de certificado têm JSON
+// - Respostas: login (auth/entrar, o login novo de 03/12/2026: a matrícula 5 = líder GERAL com todas as permissões, a 20 = membro; e as rotas antigas
+//   auth/login e membro/entrar, que a BASE comparada ainda usa) e verificação de certificado têm JSON
 //   explícito; as demais rotas respondem {"sucesso":true} com o cabeçalho "x-simulado: universal" — o instrumento da página troca o corpo por um
 //   registro "universal" montado a partir do modelo (modelo-respostas.json: todos os campos que o front lê, listas com 2 itens, textos simples).
 //   Assim as ~590 chamadas do front recebem o formato que esperam sem escrever 590 respostas à mão, e as duas versões recebem exatamente o mesmo.
@@ -47,8 +48,16 @@ function respostaApi(metodo, r, bruto, permissoes) {
   // só as credenciais de teste entram (qualquer outra combinação é recusada, como no servidor de verdade)
   if (metodo === "POST" && r === "/api/auth/login") return { corpo: (String(dados.matricula) === "5" && dados.senha === "senha-simulada-geral") ? LOGIN_GERAL(permissoes) : { sucesso: false, mensagem: "Matrícula ou senha incorretos." } };
   if (metodo === "POST" && r === "/api/membro/entrar") return { corpo: (String(dados.matricula) === "20" && dados.pin === "1234") ? LOGIN_MEMBRO : { sucesso: false, mensagem: "Matrícula ou PIN incorretos." } };
+  if (metodo === "POST" && r === "/api/auth/entrar") {
+    if (String(dados.matricula) === "5" && dados.senha === "senha-simulada-geral") return { corpo: LOGIN_GERAL(permissoes) };
+    if (String(dados.matricula) === "20" && dados.senha === "1234") return { corpo: LOGIN_MEMBRO };
+    return { corpo: { sucesso: false, mensagem: "Matrícula ou senha incorretas." } };
+  }
+  if (metodo === "POST" && r === "/api/auth/renovar") return { corpo: { sucesso: false, mensagem: "Entre com a matrícula e a senha." } };   // nenhum aparelho lembrado no teste
+  if (metodo === "POST" && r === "/api/auth/criar-senha") return { corpo: Object.assign({}, LOGIN_MEMBRO, { matricula: "20" }) };
   if (metodo === "POST" && r === "/api/membro/solicitar-codigo") return { corpo: { sucesso: true, mensagem: "Se a matrícula tiver e-mail cadastrado, o código foi enviado." } };
-  if (metodo === "POST" && r === "/api/membro/confirmar-codigo") return { corpo: Object.assign({}, LOGIN_MEMBRO, { matricula: String(dados.matricula || "20"), precisaCriarPin: true }) };
+  // a base antiga recebe a sessão com "crie o PIN"; o login novo lê só criarSenha e bilhete (o código não abre sessão)
+  if (metodo === "POST" && r === "/api/membro/confirmar-codigo") return { corpo: Object.assign({}, LOGIN_MEMBRO, { matricula: String(dados.matricula || "20"), precisaCriarPin: true, criarSenha: "ESQUECI", bilhete: "bilhete-simulado" }) };
   if (metodo === "POST" && r === "/api/membro/pin") return { corpo: { sucesso: true, token: "tok-membro-simulado-2", mensagem: "PIN salvo." } };
   if (r.startsWith("/api/verificacao-certificado/")) return { corpo: respostaVerificacao(decodeURIComponent(r.split("/").pop())) };
   return { corpo: { sucesso: true }, universal: true };

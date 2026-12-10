@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (03/12/2026)
+## Status atual (08/12/2026)
 
 - Fase: Execução
-- % concluído: cerca de 60% (estimativa)
-- Próximo marco: Ensaio da importação — 05/12/2026
-- Atrasos / alertas: em 03/12 o plano da FASE 10 foi refeito com o que de fato aconteceu (#121). O login mudou por decisão dele: senha própria que o navegador guarda, sem código por e-mail (#120); passou na reconferência do portão e entra na homologação, com 3 correções a fechar antes da produção (a regra do nível de cima para quem tem cargo, decidida por ele). O Financeiro, partes 3 a 7, está na homologação esperando a conferência dele; os centros de custo (#86) passaram no portão, só com os 8 centros gerais, e estão nas correções. A Estrutura tem F1, F3, F4 e F7 feitas no ramo, esperando o revisor; a F6 espera a resposta da rodada 36. A #78 (a página do QR) e a #106 continuam pausadas; a #118 tem de estar resolvida antes de os membros entrarem. Falta o plano de incidente (Regras de Gestão), a decidir com ele. A restauração do banco vence em 13/12 (#89); o teste de telas do CI está parado desde 25/11 (#115).
+- % concluído: cerca de 65% (estimativa)
+- Próximo marco: Membros na produção — 18/12/2026
+- Atrasos / alertas: desde 04/12, por ordem dele, os construtores constroem tudo primeiro e os revisores entram só no fim, num portão em lote; nada novo vai à homologação nem à produção antes disso. O Financeiro, 2ª metade, está construído (partes 8 a 13, #125 a #129, #134 e #135), esperando o portão. O Membros fecha antes da Estrutura (decisão de 08/12): falta só a tela do juntar fichas da rodada 37 (#109, #111), com o servidor já pronto; o login (#120, com a decisão final da senha e as telas da r37) está construído. A Estrutura parou na F6 até o Membros fechar. A saída do rol com a carta (#78) e a carteirinha (#117, #119) ficam para depois do lançamento. As despesas, a conta e os bens da congregação vão para janeiro (#137). O ensaio da importação (#79), com 300 pessoas inventadas, é a última tarefa do mês (marco em 28/12); a importação real é em 30/12. A restauração do banco foi testada em 09/12 (#89; a próxima até 09/03/2027); o teste de telas do CI está parado desde 25/11 (#115). As 9 atualizações do site estão no PR #136, esperando o OK dele.
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está
@@ -28,8 +28,8 @@ prazo e de custo começam a ser medidos com o registro de tempo de [`gestao/TEMP
 3. **Depende do responsável:** a resposta da rodada 36 (a F6 da Estrutura), a conferência do Financeiro na homologação e o OK para o ensaio de 05/12 (veja a dúvida
    sobre dado real no teste, no diagnóstico).
 4. **O revisor de fora está desligado até janeiro.** Em dezembro, a qualidade fica só com o revisor do portão.
-5. **O último teste de restauração do banco é de 13/09/2026.** A regra pede um a cada 3 meses: vence em
-   **13/12/2026**, antes da importação grande.
+5. **O teste de restauração do banco foi feito em 09/12/2026** (#89), antes da importação grande: a cópia ficou no ar
+   em cerca de 49 minutos e todas as tabelas bateram com a produção. O próximo vence em **09/03/2027**.
 
 ### Como foi feita a conta do % concluído
 
@@ -150,12 +150,14 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 <!-- marcos:inicio -->
 | Marco | Entregas | Data prevista | Data real | Status |
 | --- | --- | --- | --- | --- |
-| Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 05/12/2026 | — | 0 de 2 tarefas feitas |
-| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 5 de 27 tarefas feitas |
-| Congelamento | Desde 20/12, só correção | 20/12/2026 | — | 0 de 1 tarefas feitas |
+| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 8 de 26 tarefas feitas |
+| Congelamento | Desde 20/12, só correção | 20/12/2026 | — | 1 de 2 tarefas feitas |
+| Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 28/12/2026 | — | 0 de 2 tarefas feitas |
 | Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 0 de 7 tarefas feitas |
 | Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 0 de 3 tarefas feitas |
-| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 0 de 4 tarefas feitas |
+| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 0 de 8 tarefas feitas |
+| Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 0 de 3 tarefas feitas |
+| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 0 de 5 tarefas feitas |
 <!-- marcos:fim -->
 
 As datas de "vai ou não vai" e o plano B de cada uma estão no plano, seção 4: se o ensaio de 05/12 falhar, há 10 dias
@@ -209,7 +211,7 @@ diagnóstico. O mapa de custos com os limites e a projeção de 12 e 24 meses (S
 | Achado grave do revisor tarde demais | Média | Alto | o congelamento em 20/12; o revisor do portão em toda parte | operador técnico |
 | Só 2 agentes ao mesmo tempo (o plano supõe 3) | Alta | Médio | a Estrutura escorrega para fevereiro, sem mexer no dia 1º | responsável |
 | Saída de quem mantém o sistema (quantas pessoas sabem operar: não conferido) | Média | Alto | documento de continuidade (a fazer, na bancada privada), segundo administrador nos serviços | responsável |
-| Perda de dados | Baixa | Alto | cópias automáticas do Azure; teste de restauração a cada 3 meses (o próximo até 13/12); cópia antes de toda migração na produção | operador técnico |
+| Perda de dados | Baixa | Alto | cópias automáticas do Azure; teste de restauração a cada 3 meses (o último em 09/12/2026, em cerca de 49 minutos; o próximo até 09/03/2027); cópia antes de toda migração na produção | operador técnico |
 | Fim da oferta gratuita do banco do painel do site | Média | Médio | já anotado o preço de tabela; entra no mapa de custos | operador técnico |
 | O custo do Azure passa do teto de R$ 450 | Baixa | Médio | alerta de orçamento ajustado ao teto; subir o banco só por hora nos picos | operador técnico |
 | Troca de diretoria | Baixa | Alto | contas em nome da IEADESPA, com dois administradores (a conferir) | responsável |
@@ -234,10 +236,13 @@ diagnóstico. O mapa de custos com os limites e a projeção de 12 e 24 meses (S
 
 - **Responsável:** o Presidente decide; o operador técnico executa, com os agentes, pelas regras da bancada. Quem é o segundo
   administrador de cada serviço não foi conferido (veja o diagnóstico).
-- **Rotina de backup:** a cópia automática do Azure SQL (restauração a um ponto no tempo). Teste de restauração a cada 3
-  meses, registrado em `HOMOLOGACAO.md` (o último: 13/09/2026; o próximo: até 13/12/2026). Cópia do banco antes de toda
-  migração na produção (decisão de 01/12/2026). **RPO de 24 h e RTO de 48 h** (decisão dele, 01/12/2026): se o banco
-  quebrar, perde-se no máximo 1 dia de lançamentos e o sistema volta em até 2 dias (issue #89).
+- **Rotina de backup:** a cópia automática do Azure SQL (restauração a um ponto no tempo, a qualquer minuto dos últimos
+  7 dias). Teste de restauração a cada 3 meses, registrado em `HOMOLOGACAO.md` (o último: 09/12/2026; o próximo: até
+  **09/03/2027**). Cópia do banco antes de toda migração na produção (decisão de 01/12/2026).
+- **RPO de 24 h e RTO de 48 h** (decisão dele, 01/12/2026): se o banco quebrar, perde-se no máximo 1 dia de lançamentos
+  (RPO, o quanto se pode perder) e o sistema volta em até 2 dias (RTO, o tempo para voltar). O teste de 09/12/2026
+  (issue #89) mostrou que cabe com folga: a cópia ficou no ar em cerca de 49 minutos e todas as 374 tabelas bateram com
+  a produção.
 - **Rotina de atualização de dependências:** o Dependabot, toda semana, para o site e para as Actions do GitHub. O
   servidor (`api/`) e as telas novas (`front/`) ainda não entram nessa rotina (veja o diagnóstico).
 - **Revisão periódica:** o plano até 01/01 é conferido toda sexta-feira; este documento, a cada marco; o diagnóstico, a

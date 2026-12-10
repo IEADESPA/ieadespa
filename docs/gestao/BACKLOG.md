@@ -1,11 +1,11 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 09/12/2026 14:24 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 10/12/2026 10:44 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Membros na produção — 18/12/2026
 
-Situação: 8 de 26 tarefas feitas. Estimado: 89,3 h; real: 8,6 h.
+Situação: 8 de 28 tarefas feitas. Estimado: 92,3 h; real: 8,9 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -27,6 +27,8 @@ Situação: 8 de 26 tarefas feitas. Estimado: 89,3 h; real: 8,6 h.
 | [#101](https://github.com/IEADESPA/ieadespa/issues/101) | Site: o cabeçalho quebra a 1.366 px com o botão de cadastro ligado | Should | 1,5 h | — | aberta |
 | [#114](https://github.com/IEADESPA/ieadespa/issues/114) | Membros: avisar no começo do cadastro que as matrículas novas só começam depois da importação | Should | 1 h | — | aberta |
 | [#140](https://github.com/IEADESPA/ieadespa/issues/140) | Site: o menu do cabeçalho passa da largura da tela de 768 a 1.279 px (tablet) | Should | 0,5 h | — | aberta |
+| [#143](https://github.com/IEADESPA/ieadespa/issues/143) | Membros: vários cadastros novos no mesmo instante não podem dar erro de matrícula | Should | 2 h | — | aberta |
+| [#146](https://github.com/IEADESPA/ieadespa/issues/146) | e2e-90 e e2e-95 desatualizados desde a #124 (celular e e-mail repetidos no roteiro) | Should | 1 h | 0,3 h | aberta |
 | [#76](https://github.com/IEADESPA/ieadespa/issues/76) | Login parte 3: a correção apontada pelo portão de produção | Must | 3 h | 3,8 h | feita |
 | [#77](https://github.com/IEADESPA/ieadespa/issues/77) | Login parte 3: homologação e ida à produção por pull request | Must | 3 h | 0,6 h | feita |
 | [#89](https://github.com/IEADESPA/ieadespa/issues/89) | Banco: o teste de restauração até 13/12 e o RPO e o RTO escritos | Must | 2,5 h | — | feita |
@@ -38,11 +40,13 @@ Situação: 8 de 26 tarefas feitas. Estimado: 89,3 h; real: 8,6 h.
 
 ## Congelamento — 20/12/2026
 
-Situação: 1 de 2 tarefas feitas. Estimado: 1,5 h; real: 0 h.
+Situação: 1 de 4 tarefas feitas. Estimado: 1,5 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#93](https://github.com/IEADESPA/ieadespa/issues/93) | Acesso: a matriz de acesso e a lista de quem entra no dia 1º | Must | 1 h | — | aberta |
+| [#147](https://github.com/IEADESPA/ieadespa/issues/147) | Acesso: "só ver" do cadastro de membros, escolhível por papel na tela | Must | — | — | aberta |
+| [#148](https://github.com/IEADESPA/ieadespa/issues/148) | Acesso: prazo com data exata em Permissões | Should | — | — | aberta |
 | [#138](https://github.com/IEADESPA/ieadespa/issues/138) | Robô de atualizações: um pedido só por semana | Could | 0,5 h | — | feita |
 
 ## Ensaio da importação — 28/12/2026
@@ -95,13 +99,14 @@ Situação: 0 de 8 tarefas feitas. Estimado: 88 h; real: 0 h.
 
 ## Membros, 2ª leva — 30/01/2027
 
-Situação: 0 de 3 tarefas feitas. Estimado: 18 h; real: 0 h.
+Situação: 0 de 4 tarefas feitas. Estimado: 19 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#78](https://github.com/IEADESPA/ieadespa/issues/78) | Membros: a saída do rol com a carta (rodadas 29 e 31) | Must | 16 h | — | aberta |
 | [#117](https://github.com/IEADESPA/ieadespa/issues/117) | Carteirinha: a faixa da página do QR de quem saiu do rol fica ilegível | Should | 0,5 h | — | aberta |
 | [#119](https://github.com/IEADESPA/ieadespa/issues/119) | Carteirinhas: avisar na conferência quando a carteirinha está sem foto | Should | 1,5 h | — | aberta |
+| [#144](https://github.com/IEADESPA/ieadespa/issues/144) | Meus vínculos: o vínculo que a secretária faz na própria ficha não aparece (P-4 do portão de 10/12) | Should | 1 h | — | aberta |
 
 ## Estrutura e Configurações — 31/01/2027
 
@@ -114,3 +119,8 @@ Situação: 0 de 5 tarefas feitas. Estimado: 93 h; real: 0 h.
 | [#122](https://github.com/IEADESPA/ieadespa/issues/122) | Cofre de segredos com chave resistente ao quântico (SOPS + Age), em todos os repositórios | Should | 4 h | — | aberta |
 | [#123](https://github.com/IEADESPA/ieadespa/issues/123) | Plano de resposta a incidente de dados (LGPD) | Should | 3 h | — | aberta |
 | [#116](https://github.com/IEADESPA/ieadespa/issues/116) | Membros: guardar a data de conversão na ficha da pessoa | Could | 3 h | — | aberta |
+
+## Tarefas abertas sem estimativa ou sem prioridade (não entram na sprint, Seção 3.4)
+
+- [#148](https://github.com/IEADESPA/ieadespa/issues/148) Acesso: prazo com data exata em Permissões
+- [#147](https://github.com/IEADESPA/ieadespa/issues/147) Acesso: "só ver" do cadastro de membros, escolhível por papel na tela

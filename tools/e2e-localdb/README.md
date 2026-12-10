@@ -325,6 +325,15 @@ Cada versão parte da base da anterior (`BASE=...`):
   (o lançamento ACEITO com a dele), nenhuma matrícula repetida e as livres usadas primeiro, uma vez cada. Resultado de referência (10/12/2026):
   **54/54**; no código de antes (o número calculado sem trava), 36/54: 9 cadastros com "Violation of PRIMARY KEY" e 28 lançamentos parados na
   fila sem pendência (o aceite caía e a rota o deixava PENDENTE).
+- **A matrícula digitada nunca grava por cima** (issue #149 e o I-1 do portão da #143, 10/12/2026; sem migração), mesma base. O
+  `e2e-149-matricula-digitada.js`: (1) a trava da matrícula nova presa 20 s por outra conexão, com o limite de 15 s do driver de verdade nos
+  pedidos: o Cadastrar responde 409 "Tente de novo" antes dos 15 s, e também com o pedido da trava cortado (ETIMEOUT); a fila fica PENDENTE;
+  (2 e 3) 4 matrículas digitadas de pessoa nova (`novaPessoa`, a tela antiga) iguais às próximas contra 4 geradas e contra 4 lançamentos da fila,
+  2 rodadas cada, com e sem o `READ_COMMITTED_SNAPSHOT`: nenhum 500, a digitada grava com o número dela ou volta 409, ninguém grava por cima;
+  (4) a digitada de pessoa nova com a matrícula que já existe volta 409, e a tela de editar continua gravando. Limite do equipamento: a ponte
+  recicla a conexão depois de qualquer erro de SQL, então a fila que leva a chave repetida com RCSI não volta ao `SAVE TRANSACTION` (como no driver
+  de verdade): fica na fila, sem ficha, e é contada à parte. Resultado de referência (10/12/2026): **34/34**; no código de antes, 19/34 (os dois
+  ETIMEOUT em erro, "Violation of PRIMARY KEY" em 500 e 4 digitadas "Pessoa atualizada" por cima da ficha que outro cadastro acabava de criar).
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

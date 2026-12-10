@@ -145,9 +145,9 @@
           {#if !repasses.length && !E && !P}<p class="nota">Nenhum repasse em {mes}.</p>{/if}
         </section>
         <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>
-          {#if E}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR.
-          {:else if P && ultimo}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR. Como é o último de {mes}, o relatório fecha: do saldo de {C} na Geral sai só a parte da Geral ({emReais(P.seUltimo.parteGeral)}). O resto já é de {C}.
-          {:else}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR. O relatório de {mes} fecha no último repasse do mês: até lá, nada sai do saldo de {C} na Geral.{/if}
+          {#if E}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só.
+          {:else if P && ultimo}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só. Como é o último de {mes}, o relatório fecha: do saldo de {C} na Geral sai só a parte da Geral ({emReais(P.seUltimo.parteGeral)}). O resto já é de {C}.
+          {:else}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só. O relatório de {mes} fecha no último repasse do mês: até lá, nada sai do saldo de {C} na Geral.{/if}
         </p></div>
       </div>
     </div>

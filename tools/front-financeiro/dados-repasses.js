@@ -1,13 +1,12 @@
 // dados-repasses.js — a API simulada do repasse e do recibo do repasse (financeiro/repasses/*), para o navegador.js e as fotos do construído.
 // Os dados são os do desenho aprovado (r27-repasse: Vila Nova repassa a cada 10 dias em novembro de 2026), todos de mentira. As contas, as
 // recusas e os textos saem da REGRA DE VERDADE (api/shared/finRepasses.js: validarMandar, validarAceitar, fechamentoDoMes, mensagemDoAceite, periodoTexto,
-// numeroDoRecibo) e o QR do recibo do mesmo certificadoQr do servidor; o formato das respostas é o de api/shared/finRepassesDb.js.
+// numeroDoRecibo); o formato das respostas é o de api/shared/finRepassesDb.js (o recibo com o código, sem o QR até a 2ª leva).
 // Os casos (opcoes.repasse): "semana" (a Geral recebe o 2º, 20/11), "fim" (a Geral recebe o 3º, o último, 03/12), "local" (Vila Nova manda o 3º,
 // 03/12) e "area" (a tabela da Área 2, 03/12). As despesas congregacionais ficam 0 (entram com a parte 8), como o servidor faz hoje.
 "use strict";
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finRepasses.js"));
-const { gerarMatriz, caminhoDoQr } = require(path.join(__dirname, "..", "..", "api", "shared", "certificadoQr.js"));
 
 const ATAQUE = '<img src=x onerror="__xss(1)">';
 const MES = "2026-11-01";
@@ -106,8 +105,7 @@ function apiRepasses(nivel, opcoes = {}) {
       const r = estado.repasses.find((x) => x.id === Number(q.get("id")) && x.situacao === "ACEITO");
       if (!r) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
       const codigo = r.id === 43 ? "R4VN-27KD" : "R4VN-27HB";
-      const url = `https://app.ieadespa.exemplo/conferir-financeiro.html?c=${codigo}`;
-      return { corpo: { sucesso: true, congregacao: { nome: VN.nome, area: VN.area }, repasse: r, codigo, url, qr: caminhoDoQr(gerarMatriz(url)),
+      return { corpo: { sucesso: true, congregacao: { nome: VN.nome, area: VN.area }, repasse: r, codigo,
         doMes: estado.repasses.map((x) => ({ numero: x.numero, periodo: x.periodo, recebido: x.recebido, recibo: x.recibo, situacao: x.situacao, ultimo: x.ultimo })) } };
     }
     if (p === "/api/financeiro/repasses/mandar" && metodo === "POST") {

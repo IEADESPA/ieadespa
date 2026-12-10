@@ -4,7 +4,7 @@
 //                                                     ou o próximo a mandar, o saldo na Geral e a espécie com ela; a de quem tem uma só vem sozinha
 //  GET  financeiro/repasses/area                      (financeiro, no escopo) a área acompanha: cada congregação, como repassa, quantos repasses, o
 //                                                     relatório do mês, o recebido no mês e a espécie com ela
-//  GET  financeiro/repasses/recibo?id=                (financeiro, no escopo) o recibo do repasse aceito, com o QR
+//  GET  financeiro/repasses/recibo?id=                (financeiro, no escopo) o recibo do repasse aceito, com o código (o QR volta com a 2ª leva)
 //  POST financeiro/repasses/mandar  {congregacaoId, vaiLevar, ultimo}   (a congregação, ou a Geral por ela) manda o repasse para a Geral conferir
 //  POST financeiro/repasses/aceitar {id, entregue}    (só a Tesouraria Geral) aceita, com a espécie contada na hora, e dá o recibo; o último do mês
 //                                                     fecha o relatório
@@ -13,8 +13,6 @@ const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
 const { ehGeral, congregacaoNoEscopo } = require("../shared/escopoRotas");
 const { comConflito } = require("../shared/violacaoUnica");
-const { gerarMatriz, caminhoDoQr } = require("../shared/certificadoQr");
-const { urlPublicaBase } = require("../shared/certificados");
 const lancamentos = require("../shared/finLancamentosDb");
 const db = require("../shared/finRepassesDb");
 
@@ -27,10 +25,8 @@ const responder = (context, r, statusOk = 200) => {
   const { naoExiste, conflito, ...corpo } = r;
   context.res = { status: r.sucesso ? statusOk : conflito ? 409 : 422, headers: SEM_CACHE, body: corpo };
 };
-// o endereço que o QR do recibo abre (a página pública de conferência vem com a folha do mural, parte 10: para conferir)
-const urlDoCodigo = (codigo) => `${urlPublicaBase()}/conferir-financeiro.html?c=${encodeURIComponent(codigo)}`;
-// o QR como o lado e o caminho (a tela desenha o SVG; nada de HTML pronto do servidor)
-const qrDoCodigo = (url) => caminhoDoQr(gerarMatriz(url));
+// O recibo sai com o código impresso, SEM o QR: a página pública de conferência só chega na 2ª leva, com a folha do mural (o F2 do portão de
+// 10/12/2026, a decisão dele, opção A). A 2ª leva devolve o QR (e o endereço) quando trouxer a página.
 
 module.exports = comConflito(async function (context, req) {
   const acao = String((context.bindingData && context.bindingData.acao) || "");
@@ -67,7 +63,7 @@ module.exports = comConflito(async function (context, req) {
   if (metodo === "GET" && acao === "recibo") {
     const id = auth.idDeRota(q.id);
     if (!id) return erro(context, 404, "Registro não encontrado.");
-    return responder(context, await db.recibo(await getPool(), usuario, { geral, id, urlDoCodigo, qrDoCodigo }));
+    return responder(context, await db.recibo(await getPool(), usuario, { geral, id }));
   }
   if (metodo === "POST" && (acao === "mandar" || acao === "aceitar")) {
     const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};

@@ -4,7 +4,7 @@
 // - A tesouraria da congregação MANDA o repasse: o sistema continua de onde parou (o período começa no dia depois do anterior) e soma o que foi
 //   lançado no bloco e ainda não foi em repasse; ela diz quanto leva em espécie e se é o último do mês (o relatório vai junto). O mês pode ter
 //   QUALQUER número de repasses (a regra dele na aprovação da 27).
-// - A Tesouraria Geral RECEBE: confere o lançado, o Pix e a espécie (contada na hora), aceita e dá o recibo, numa via só, com o QR.
+// - A Tesouraria Geral RECEBE: confere o lançado, o Pix e a espécie (contada na hora), aceita e dá o recibo, numa via só, com o código (o QR volta com a 2ª leva).
 // - O último repasse do mês (ou o único) fecha o relatório: do saldo da congregação na Geral sai só a parte da Geral, 60% do líquido (o
 //   arrecadado menos as despesas congregacionais); o resto já é dela. Nada de adiantado esperando (a regra da rodada 25).
 const crypto = require("crypto");
@@ -98,7 +98,7 @@ function validarAceitar(d, { comEla, congregacao }) {
 
 /** o número do recibo: o ano e a sequência do ano, com 4 algarismos ("2026-0438") */
 const numeroDoRecibo = (ano, n) => `${ano}-${String(n).padStart(4, "0")}`;
-/** o código do QR e da conferência ("R4VN-27KD"): 8 letras e números de um alfabeto sem os que se confundem */
+/** o código do recibo ("R4VN-27KD"; o do QR e da conferência quando a 2ª leva os trouxer): 8 letras e números de um alfabeto sem os que se confundem */
 function codigoDoRecibo(bytes = crypto.randomBytes(8)) {
   const s = [...bytes.subarray(0, 8)].map((b) => ALFABETO[b % ALFABETO.length]).join("");
   return `${s.slice(0, 4)}-${s.slice(4, 8)}`;

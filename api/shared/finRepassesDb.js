@@ -5,7 +5,7 @@
 //   do repasse ser exatamente a das folhas que ele leva), guarda o período (o sistema continua de onde parou), quanto vai em espécie e se é o
 //   último do mês. O último manda o relatório junto (FinRelatoriosMes: dali em diante o mês não recebe lançamento). Um só esperando por
 //   congregação; sem ligar cada dízimo por Pix, não se manda (a trava do r22).
-// - ACEITAR (só a Tesouraria Geral): a espécie contada na hora, o recibo do ano (sequência única, com a trava de aplicação) e o código do QR.
+// - ACEITAR (só a Tesouraria Geral): a espécie contada na hora, o recibo do ano (sequência única, com a trava de aplicação) e o código do recibo.
 //   O último do mês fecha o relatório: sai do saldo da congregação na Geral só a parte da Geral (60% do líquido).
 // - O SALDO da congregação na Geral é o do extrato dela (shared/finSaldosDb.js, r26: o saldo de abertura que vale, o Pix lançado, a espécie
 //   entregue, menos a parte da Geral de cada relatório fechado): um número só nas duas telas (o I4 do portão de 03/12/2026).
@@ -279,11 +279,10 @@ async function aceitar(pool, { dados, por }) {
   }
 }
 
-// ---- o recibo (uma via só, com o QR) ----
+// ---- o recibo (uma via só, com o código; o QR volta com a 2ª leva, que traz a página de conferência) ----
 
-// `urlDoCodigo` e `qrDoCodigo` vêm da rota (o endereço público e o caminho do QR). Fora do escopo, o que não existe e o que ainda não foi aceito: a
-// mesma resposta.
-async function recibo(pool, usuario, { geral, id, urlDoCodigo, qrDoCodigo }) {
+// Fora do escopo, o que não existe e o que ainda não foi aceito: a mesma resposta.
+async function recibo(pool, usuario, { geral, id }) {
   const r = (await pool.request().input("id", sql.Int, id).query(`
     SELECT ${COLUNAS}, cg.Nome AS Congregacao, a.Nome AS Area
     FROM FinRepasses r ${JUNTAS} JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId LEFT JOIN Areas a ON a.AreaId = cg.AreaId
@@ -291,9 +290,8 @@ async function recibo(pool, usuario, { geral, id, urlDoCodigo, qrDoCodigo }) {
   if (!r || (!geral && !auth.estaNoEscopo(usuario, r.Congregacao))) return { naoExiste: true };
   const rep = repasseDaLinha(r);
   const doMes = await repassesDoMes(() => pool.request(), Number(r.CongregacaoId), rep.mes);
-  const url = urlDoCodigo(r.Codigo);
   return {
-    sucesso: true, congregacao: { nome: r.Congregacao, area: r.Area || null }, repasse: rep, codigo: r.Codigo, url, qr: qrDoCodigo(url),
+    sucesso: true, congregacao: { nome: r.Congregacao, area: r.Area || null }, repasse: rep, codigo: r.Codigo,
     doMes: doMes.map((x) => ({ numero: x.numero, periodo: x.periodo, recebido: x.recebido, recibo: x.recibo, situacao: x.situacao, ultimo: x.ultimo }))
   };
 }

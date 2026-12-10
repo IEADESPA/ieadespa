@@ -8,6 +8,57 @@ Escrito em 26/11/2026 (missão C da fase 10). As ferramentas estão em
 [`tools/ensaio-importacao/`](../../tools/ensaio-importacao/README.md). **Este roteiro não roda nada sozinho:** cada passo na
 nuvem é feito pela conversa principal, com o OK do responsável.
 
+> **Mudou em 08/12/2026 (decisão do Presidente, `docs/gestao/MUDANCAS.md`):** o ensaio roda **neste computador**, num banco
+> de teste, com **300 pessoas inventadas mas realistas** (item 0), e a importação de verdade passa para **30/12/2026**, feita
+> por ele **direto na produção**. Os itens 2 a 5 e 7 (o ensaio na homologação em 05/12 e a importação de 16 a 18/12) ficam
+> como registro do plano de antes; os itens 6, 8 e 9 continuam valendo para o dia 30/12.
+
+## 0. O ensaio com 300 pessoas inventadas (#79, 10/12/2026)
+
+**Como rodar** (no banco de teste do computador, com a trava do banco de teste; base `cenario-prod-membros`, a da produção):
+
+```bash
+(cd tools/e2e-localdb && ENSAIO_LINHAS=300 ENSAIO_REALISTA=1 BASE=cenario-prod-membros \
+  bash rodar.sh roteiro ../ensaio-importacao/ensaio-localdb.js)
+```
+
+**A massa** (`gerar-massa.js --realista`, no formato das 11 colunas do sistema pago, que não traz endereço): além dos casos
+difíceis de sempre (matrícula zerada, vazia ou repetida, congregação desconhecida, aspas, acentos e datas ruins), a variedade de
+uma igreja de verdade:
+
+| O caso | Quantos | O que tem de acontecer |
+| --- | --- | --- |
+| Famílias (mãe, pai e filhos) dividindo o celular, escrito de jeitos diferentes | 8 famílias, 28 pessoas | Entram todas; o celular fica só na de menor matrícula, as outras entram sem ele, com o aviso |
+| A mesma pessoa com duas matrículas (a transferência cadastrada de novo), o nome escrito de outro jeito | 4 duplas (1 com CPF) | Com o mesmo CPF, a segunda vira possível repetida; sem CPF, as duas entram (veja o achado) |
+| Pessoas diferentes com o mesmo primeiro e último nome | 3 pares | Entram as duas |
+| O mesmo nome escrito sem acento e em maiúsculas, de outra pessoa | 2 pares | Entra a de menor matrícula; a outra fica de fora pelo nome repetido (#124) |
+| Sem o nascimento ou sem o sexo | 5 | Entram assim mesmo |
+| Pessoas que já têm ficha no sistema (pelo CPF ou pelo nome completo) | 10 | As fichas delas ficam como estavam |
+
+**O resultado medido** (10/12/2026, base `cenario-prod-membros`, banco de teste do computador): **39/39 verificações**.
+
+| O quê | Medido |
+| --- | --- |
+| A prévia | 232 ms, 14 idas ao banco; o resumo bateu com o gabarito (300 linhas, 24 de fora, 12 com a próxima matrícula, 10 possíveis repetidas, 9 de fora pelo nome, 30 sem o celular ou o e-mail repetido) |
+| A confirmação | 64 ms (sem o fator recente, 428) |
+| Os lotes | 2 lotes, 5,8 s no total (o maior, 4,0 s); 440 idas ao banco por lote, em média |
+| No fim | 276 fichas em arrolamento; as pendências: 276 de arrolamento, 12 de número, 10 de possível repetida |
+| A consulta que mais leu | 3.390 páginas numa execução (o teto é 100 mil) |
+| O juntar e o desfazer (item 6) | Um par marcado pela importação juntou e desfez pela rota, mandando o `DISABLE TRIGGER` e o `SET IDENTITY_INSERT`; tudo voltou como era |
+
+**A conferência depois**, que o ensaio faz no banco caso a caso: as famílias inteiras e o celular numa ficha só; a mesma pessoa
+com o mesmo CPF marcada como possível repetida; os homônimos dentro; o nome sem acento de fora; as sem nascimento ou sexo dentro;
+as fichas que já existiam sem nenhuma mudança no CPF, no celular e no e-mail; nenhum nome, celular ou e-mail repetido depois.
+
+**Os critérios de parada (item 8) no ensaio:** nenhuma chamada com erro; as contas iguais ao gabarito; nenhuma consulta acima de
+100 mil páginas; o juntar e o desfazer funcionando. Ficam para a nuvem, porque só ela responde: a leitura da permissão nos dois
+bancos (item 6) e a CPU e a E/S do banco durante os lotes (no dia 30/12, na produção). O tempo das 6 mil pessoas está no item 1.
+
+**O achado (a regra de hoje):** a mesma pessoa cadastrada duas vezes no sistema pago, com o nome escrito diferente e **sem
+CPF**, entra **duas vezes, sem aviso** (3 duplas no ensaio). A importação só marca possível repetida pela matrícula repetida ou
+pelo CPF, e a lista de Fichas repetidas pede o mesmo nome completo e o mesmo nascimento. Exemplo: "Ana da Silva Costa Lima"
+(Congregação A) e "Ana da Silva C. Lima" (Congregação B), nascidas no mesmo dia. É a pergunta 6 do item 10.
+
 ## 1. O que já foi provado no computador (LocalDB, 26/11/2026)
 
 A massa fictícia tem 6 mil pessoas no formato da planilha do sistema pago, com os casos difíceis plantados: matrícula zerada,
@@ -249,3 +300,9 @@ corrigem antes de 16/12. A importação de verdade é feita direto na produção
 4. **O limite de 45 s por chamada** é uma anotação, não uma medida. Com o orçamento de 10 s ele deixa de decidir, mas a prévia
    (uma chamada só) ainda depende dele.
 5. **O Basic durante o ensaio** (item 5, forma B): sim ou não.
+6. **A mesma pessoa com duas matrículas, o nome diferente e sem CPF** (o achado do item 0). Enquanto ele não decide, fica como
+   está (a). As opções:
+   - (a) como está: entram as duas, e a secretaria junta quando perceber (em Fichas repetidas, o botão "Marcar como repetidas" e depois juntar);
+   - (b) a importação marca como **possível repetida** quem tem o mesmo primeiro e o mesmo último nome **e** o mesmo
+     nascimento, mesmo com matrículas diferentes. As duas entram do mesmo jeito; a segunda ganha a pendência para a secretaria
+     conferir. Os homônimos de nascimento diferente não são marcados. É uma mudança pequena na regra da prévia, com teste.

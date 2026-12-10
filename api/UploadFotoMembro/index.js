@@ -26,6 +26,7 @@ const TAMANHO_MAXIMO_BASE64 = Math.ceil(TAMANHO_MAXIMO_BYTES / 3) * 4 + 16;
 const { assinaturaConfere } = require("../shared/imagemArquivo");
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (I-1 do portão de 10/12/2026)
   const usuario = auth.exigirPermissao(req, context, "pessoas");
   if (!usuario) return;
 

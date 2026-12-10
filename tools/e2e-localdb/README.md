@@ -300,6 +300,16 @@ Cada versão parte da base da anterior (`BASE=...`):
   departamentos, Pix, repasses e o saldo de cada congregação) com a MESMA resposta da Tesouraria Geral (fora o relógio "agora"); recebe em cada
   gravação (20, e a ação que não existe) o mesmo 403 de quem não tem permissão, sem nada gravado nas tabelas `Fin*`; o Presidente e a Tesouraria
   Geral passam da permissão nas mesmas gravações; a marca de leitura nunca vai para o token.
+- **O "só ver" do cadastro e o prazo com data** (#147 e #148, 10/12/2026, ramo `acesso-147-148`; migração 506), base `cenario-prod-membros`
+  (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-506-pessoas-ver.js`, a 506 aplicada duas vezes pelo roteiro). Pelas rotas da tela e pelo
+  login de verdade: a caixinha `pessoas_ver` no catálogo; o papel de Área só com ela, dado até 31/12/2027; o pastor vê a lista da área (não a de
+  fora), a ficha com o CPF mascarado, o painel e as transferências, e recebe 403 ao editar, cadastrar, excluir, pedir transferência e ver o CPF
+  inteiro, com o banco igual; a ficha de fora e a que não existe com a mesma resposta; a Geral marca "Pessoas" no papel e ele edita; a Geral que só
+  vê não abre o CPF inteiro, o certificado, a importação nem o PDF e o QR da credencial de outra pessoa (B-1 do portão); as rotas só de POST
+  respondem 405 ao HEAD e ao GET, sem senha nova (I-1 do portão); o prazo: a data passada, os dois juntos e o lixo recusados sem gravar, os meses como
+  antes, o lote com a data em todos (e com a data passada, ninguém), o acesso que vence hoje ainda vale e o de ontem não. Resultado de referência
+  (10/12/2026, depois do portão): **53/53**. No código de antes do ramo, 29/50; no de antes das correções do portão, 50/53: a credencial de
+  outra pessoa abria e o HEAD da senha provisória dava 200.
 - **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
   `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam

@@ -188,7 +188,9 @@ module.exports = async function (context, req) {
   // ---- GET /api/pessoas/{membroId}?ver=cpf: o CPF inteiro — só a Secretaria Geral, e cada leitura fica registrada (CpfLeituras e a trilha) ----
   if (method === "GET" && req.query && req.query.ver === "cpf") {
     const alvoId = auth.idDeRota(membroIdRota);
-    if (!ehGeral(usuario)) {
+    // #147: a Secretaria Geral que CUIDA do cadastro ("pessoas" de verdade); quem só vê ("pessoas_ver"), mesmo na Geral, fica com o mascarado
+    const quemCuida = auth.visaoParaAgir(usuario, "pessoas");
+    if (!ehGeral(quemCuida)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Só a Secretaria Geral vê o CPF inteiro." } };
       return;
     }
@@ -199,7 +201,7 @@ module.exports = async function (context, req) {
     const alvo = (await pool.request().input("id", sql.Int, alvoId).query(`
       SELECT m.Cpf, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
       LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId WHERE m.MembroId = @id`)).recordset[0];
-    if (!alvo || !noEscopoDaPessoa(usuario, alvo.CongregacaoNome, alvo.ExtensaoNome)) {
+    if (!alvo || !noEscopoDaPessoa(quemCuida, alvo.CongregacaoNome, alvo.ExtensaoNome)) {
       context.res = { status: 403, body: FORA_DO_ESCOPO };
       return;
     }

@@ -119,18 +119,21 @@ async function salvarPermissao() {
   const escopoTipo = document.getElementById("permissaoEscopoTipo").value;
   const escopoId = escopoTipo === "GLOBAL" ? null : document.getElementById("permissaoEscopoId").value;
   const duracaoMeses = document.getElementById("permissaoDuracaoMeses").value || undefined;
+  // #148: ou o prazo por data exata ("vale até", inclusive); o servidor recusa a data no passado e os dois juntos
+  const ativoAte = document.getElementById("permissaoAtivoAte").value || undefined;
   const msg = document.getElementById("resultadoPermissao");
   if (!membroId || !papelId) { msg.textContent = "Informe matrícula e papel."; return; }
   const res = await fetchProtegido(`${API_BASE}/lideranca`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ membroId, papelId, escopoTipo, escopoId, duracaoMeses })
+    body: JSON.stringify({ membroId, papelId, escopoTipo, escopoId, duracaoMeses, ativoAte })
   });
   const data = await res.json();
   msg.textContent = data.mensagem;
   if (data.sucesso) {
     document.getElementById("permissaoMatricula").value = "";
     document.getElementById("permissaoDuracaoMeses").value = "";
+    document.getElementById("permissaoAtivoAte").value = "";
     carregarPermissoes();
   }
 }
@@ -159,12 +162,13 @@ async function salvarPermissaoLote() {
   const escopoIdBruto = escopoTipo === "GLOBAL" ? "" : document.getElementById("loteEscopoId").value;
   const escopoId = escopoIdBruto || null;
   const duracaoMeses = document.getElementById("loteDuracaoMeses").value || undefined;
+  const ativoAte = document.getElementById("loteAtivoAte").value || undefined;   // #148: ou a data exata
   const container = document.getElementById("resultadoPermissaoLote");
   if (membroIds.length === 0 || !papelId) { container.textContent = "Informe ao menos uma matrícula e o papel."; return; }
   const res = await fetchProtegido(`${API_BASE}/lideranca/lote`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ membroIds, papelId, escopoTipo, escopoId, duracaoMeses })
+    body: JSON.stringify({ membroIds, papelId, escopoTipo, escopoId, duracaoMeses, ativoAte })
   });
   const data = await res.json();
   if (!data.sucesso) { container.textContent = data.mensagem || "Erro ao processar o lote."; return; }
@@ -176,8 +180,9 @@ async function salvarPermissaoLote() {
   container.innerHTML = html;
   if (data.resultados.some(r => r.sucesso)) {
     document.getElementById("loteMatriculas").value = "";
-    document.getElementById("loteSenha").value = "";
+    // (o campo da senha do lote saiu com o login novo, #120: limpá-lo dava erro e o lote deixava a tela suja, sem recarregar a lista)
     document.getElementById("loteDuracaoMeses").value = "";
+    document.getElementById("loteAtivoAte").value = "";
     carregarPermissoes();
   }
 }

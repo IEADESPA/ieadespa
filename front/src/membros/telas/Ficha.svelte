@@ -266,7 +266,7 @@
       <Dado rotulo="Nascimento" valor={pessoa?.dataNascimento ? `${dataBr(pessoa.dataNascimento)}${anos !== null ? ` · ${anos} anos` : ""}` : ""} vazio="não informado" />
       <Dado rotulo="CPF">
         <strong class="cpf sv-num">{cpfInteiro ?? pessoa?.cpfMascarado ?? "—"}{#if pessoa?.cpfMascarado && !cpfInteiro}<span class="masc"> (mascarado)</span>{/if}</strong>
-        {#snippet acao()}{#if sessao.geral && pessoa?.cpfMascarado && !cpfInteiro}<Botao tipo="texto" onclick={mostrarCpf}>Mostrar</Botao>{/if}{/snippet}
+        {#snippet acao()}{#if sessao.geral && cuidaDoCadastro() && pessoa?.cpfMascarado && !cpfInteiro}<Botao tipo="texto" onclick={mostrarCpf}>Mostrar</Botao>{/if}{/snippet}
       </Dado>
       <Dado rotulo="Estado civil" valor={estadoCivil(pessoa?.estadoCivil, pessoa?.sexo)} vazio="não informado" />
       <Dado rotulo="Escolaridade" valor={pessoa?.escolaridade ? ESCOLARIDADE[pessoa.escolaridade] ?? pessoa.escolaridade : ""} vazio="não informada" />

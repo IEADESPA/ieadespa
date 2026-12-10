@@ -18,6 +18,7 @@ const sql = require("mssql");
 const L = require("../e2e-localdb/lib");
 const { chamarRota } = require("../e2e-localdb/lib-afm");
 const { gerarMassa, avisosDaPrevia } = require("./gerar-massa");
+const { prepararPar, retratoDoPar, juntarEDesfazer } = require("./par-juntar");
 const { ok, fim, q, escalar, obterPool } = L;
 
 const LINHAS = Number(process.env.ENSAIO_LINHAS || 6000);
@@ -199,6 +200,26 @@ async function principal() {
     relatorio.consultaQueMaisLeu.trecho.slice(0, 120));
   relatorio.consultasPesadas = pesadas.map((l) => ({ ...l, totalMs: Number(l.totalMs), maxMs: Number(l.maxMs), trecho: String(l.trecho).replace(/\s+/g, " ").trim() }));
   relatorio.idasPorFase = Object.fromEntries(Object.entries(idas.porFase).filter(([k]) => !/^lote\d+$/.test(k)));
+
+  // #110: o par que exercita os dois comandos que pedem o ALTER do banco (par-juntar.js). Depois da medida das consultas, para o juntar não entrar nela.
+  console.log("== o juntar e o desfazer com um par que pede o ALTER (#110) ==");
+  fase("juntar");
+  const par = (await q(`SELECT TOP 1 p.MembroId AS sai, p.OutroMembroId AS fica FROM FichasPendencias p
+    JOIN MembroReferencia a ON a.MembroId = p.MembroId JOIN MembroReferencia b ON b.MembroId = p.OutroMembroId
+    WHERE p.Origem = N'IMPORTACAO' AND p.Tipo = N'REPETIDA' AND p.Situacao = N'ABERTA' ORDER BY p.PendenciaId`))[0];
+  ok(!!par, "a importação marcou ao menos um par de possíveis repetidas", par);
+  if (par) {
+    const departamentoId = await escalar("SELECT TOP 1 DepartamentoId FROM Departamentos WHERE Ativo = 1 ORDER BY DepartamentoId");
+    await prepararPar(q, { fica: par.fica, sai: par.sai, departamentoId });
+    const antesDoPar = await retratoDoPar(q, par);
+    const jd = await juntarEDesfazer({ sql, chamarRota, token: tok, fica: par.fica, sai: par.sai });
+    ok(jd.juntar.r.status === 200 && jd.juntar.r.body.sucesso === true, "juntou o par", jd.juntar.r.body);
+    ok(jd.juntar.desligar >= 1, "o juntar desligou a proteção do histórico (DISABLE TRIGGER: pede o ALTER)", jd.juntar.desligar);
+    ok(jd.desfazer && jd.desfazer.r.status === 200 && jd.desfazer.r.body.sucesso === true, "desfez a junção (pela rota: a tela não tem o botão)", jd.desfazer && jd.desfazer.r.body);
+    ok(jd.desfazer && jd.desfazer.numero >= 1, "o desfazer devolveu a linha arquivada com o número de antes (SET IDENTITY_INSERT: pede o ALTER)", jd.desfazer && jd.desfazer.numero);
+    ok(await retratoDoPar(q, par) === antesDoPar, "tudo voltou como era");
+    relatorio.juntar = { desligar: jd.juntar.desligar, numeroNoDesfazer: jd.desfazer ? jd.desfazer.numero : 0 };
+  }
 
   const arq = `${SAIDA}/relatorio-ensaio-${LINHAS}${ORCAMENTO == null ? "" : `-orcamento-${ORCAMENTO}`}.json`;
   fs.writeFileSync(arq, JSON.stringify(relatorio, null, 2));

@@ -98,7 +98,7 @@ function quantidades(linhas) {
   };
 }
 
-function gerarMassa({ linhas = 6000, semente = 20261205, congregacoes, colidirCom = [], maiorMatriculaSistema = null } = {}) {
+function gerarMassa({ linhas = 6000, semente = 20261205, congregacoes, colidirCom = [], maiorMatriculaSistema = null, realista = false } = {}) {
   if (!Number.isInteger(linhas) || linhas < 200 || linhas > 20000) throw new Error("linhas: de 200 a 20.000 (o limite da importação)");
   const s = sorteador(semente);
   const congs = congregacoes && congregacoes.length ? congregacoes : lerCongregacoes(null);
@@ -137,6 +137,108 @@ function gerarMassa({ linhas = 6000, semente = 20261205, congregacoes, colidirCo
   const marcar = (caso, quantas, fazer) => { for (let n = 0; n < quantas; n++) { const k = livres(); pessoas[k].caso = caso; fazer(pessoas[k], k, n); } };
   const plantio = { semente, linhas, casos: {}, fichasNoBanco: [] };
   const conta = (caso, n) => { plantio.casos[caso] = (plantio.casos[caso] || 0) + n; };
+
+  // 1b) (#79, decisão dele de 08/12/2026: o ensaio com 300 pessoas inventadas mas REALISTAS) a variedade de uma igreja de verdade, antes dos casos difíceis
+  // (eles pegam só as linhas que sobram): as famílias que dividem o celular, a mesma pessoa com duas matrículas, os homônimos, o mesmo nome escrito sem
+  // acento e os campos faltando. As pessoas já cadastradas no sistema estão no passo 5 (com o CPF e o celular delas, nesta massa).
+  if (realista) plantio.realista = plantarRealista();
+  function plantarRealista() {
+    const R = { familias: [], mesmaPessoa: [], homonimos: [], mesmoNomeSemAcento: [], camposFaltando: [] };
+    const usados = new Set(pessoas.map((p) => chave(p.nome)));
+    const tomar = (caso) => { const k = livres(); pessoas[k].caso = caso; return k; };
+    const quantas = (por1000, minimo) => Math.max(minimo, Math.round((linhas * por1000) / 1000));
+    // um nome que ninguém do arquivo tem (sem acento e sem maiúscula), tentando com um nome do meio quando o simples já existe
+    const nomeLivre = (partes) => {
+      for (let t = 0; t < 40; t++) {
+        const meio = t === 0 ? "" : s.um([...MEIOS_F, ...MEIOS_M].filter(Boolean));
+        const nome = [partes[0], meio, ...partes.slice(1)].filter(Boolean).join(" ");
+        if (!usados.has(chave(nome))) { usados.add(chave(nome)); return nome; }
+      }
+      throw new Error("massa realista: não achei um nome livre (troque a semente)");
+    };
+    const nascimento = (de, ate) => { const iso = `${s.inteiro(de, ate)}-${String(s.inteiro(1, 12)).padStart(2, "0")}-${String(s.inteiro(1, 28)).padStart(2, "0")}`; return { iso, br: dataBr(iso) }; };
+    const pessoa = (k, campos) => { const p = pessoas[k]; Object.assign(p, campos); if (campos.nasc) { p.nascIso = campos.nasc.iso; p.nascimento = campos.nasc.br; delete p.nasc; } return p; };
+
+    // as famílias: a mãe, o pai e de 0 a 3 filhos, da mesma congregação, com o mesmo celular (escrito de jeitos diferentes) e o sobrenome do pai no fim.
+    // Fica com o celular a de menor matrícula; as outras entram sem ele, com o aviso (#124: o celular não repete entre as fichas)
+    const nFamilias = quantas(27, 6);
+    for (let f = 0; f < nFamilias; f++) {
+      const tam = 2 + (f % 4);
+      const ks = Array.from({ length: tam }, () => tomar("FAMILIA"));
+      const sMae = s.um(SOBRENOMES), sPai = s.um(SOBRENOMES.filter((x) => x !== sMae));
+      const igreja = pessoas[ks[0]].igreja;
+      const digitos = `9190003${String(f + 1).padStart(4, "0")}`;
+      const jeitos = [`(91) 90003-${digitos.slice(7)}`, digitos, `(91)90003-${digitos.slice(7)}`, `91 90003 ${digitos.slice(7)}`];
+      const primeiros = new Set();
+      const primeiro = (lista) => { let x; do { x = s.um(lista); } while (primeiros.has(x)); primeiros.add(x); return x; };
+      const mae = nomeLivre([primeiro(PRIMEIROS_F), sMae, sPai]);
+      const pai = nomeLivre([primeiro(PRIMEIROS_M), s.um(SOBRENOMES.filter((x) => x !== sPai)), sPai]);
+      pessoa(ks[0], { nome: mae, sexo: "FEMININO", nasc: nascimento(1960, 1988), estadoCivil: "CASADO(A)", igreja, celular: jeitos[0] });
+      pessoa(ks[1], { nome: pai, sexo: "MASCULINO", nasc: nascimento(1958, 1985), estadoCivil: "CASADO(A)", igreja, celular: jeitos[1] });
+      for (let i = 2; i < tam; i++) {
+        const fem = s.proximo() < 0.5;
+        const nasc = nascimento(1994, 2018);
+        pessoa(ks[i], { nome: nomeLivre([primeiro(fem ? PRIMEIROS_F : PRIMEIROS_M), sMae, sPai]), sexo: fem ? "FEMININO" : "MASCULINO", nasc, igreja,
+          estadoCivil: Number(nasc.iso.slice(0, 4)) <= 2006 ? "SOLTEIRO(A)" : ".: NAO INFORMADO :.", mae, pai, celular: jeitos[i % jeitos.length] });
+      }
+      R.familias.push({ matriculas: ks.map((k) => pessoas[k].matricula), filhos: ks.slice(2).map((k) => pessoas[k].matricula), mae, celular: digitos });
+      conta("FAMILIA_SEM_CELULAR", tam - 1);
+    }
+
+    // a mesma pessoa com DUAS matrículas (a transferência que o sistema pago cadastrou de novo): o nome escrito de outro jeito, a mesma data de nascimento,
+    // outra congregação, sem o celular e o e-mail. Com o mesmo CPF (a primeira dupla), a segunda vira possível repetida; sem o CPF, as duas entram como
+    // pessoas diferentes, sem aviso (a regra de hoje: mesmaPessoaSemAviso no gabarito)
+    const nMesma = quantas(13, 4);
+    for (let d = 0; d < nMesma; d++) {
+      const a = tomar("MESMA_PESSOA_DUAS_MATRICULAS"), b = tomar("MESMA_PESSOA_DUAS_MATRICULAS");
+      const A = pessoas[a], t = A.nome.split(" ");
+      const variante = t.length >= 4 ? [t[0], ...t.slice(2)].join(" ") : abreviado(A.nome);
+      if (usados.has(chave(variante)) || chave(variante) === chave(A.nome)) throw new Error("massa realista: a variante do nome já existe (troque a semente)");
+      usados.add(chave(variante));
+      const outraIgreja = `IEADESPA - ${s.um(congs.filter((c) => `IEADESPA - ${c}` !== A.igreja))}`;
+      const comCpf = d === 0;
+      if (comCpf && !A.cpf) A.cpf = cpfDe(986000000 + a);
+      if (!comCpf) A.cpf = "";
+      pessoa(b, { nome: variante, sexo: A.sexo, nascimento: A.nascimento, nascIso: A.nascIso, mae: A.mae, pai: A.pai, igreja: outraIgreja,
+        cpf: comCpf ? A.cpf.replace(/\D/g, "") : "", celular: "", email: "" });
+      R.mesmaPessoa.push({ matriculas: [A.matricula, pessoas[b].matricula], comCpf });
+      conta(comCpf ? "MESMA_PESSOA_COM_CPF" : "MESMA_PESSOA_SEM_CPF", 1);
+    }
+
+    // os homônimos: pessoas DIFERENTES com o mesmo primeiro e o mesmo último nome, outra data de nascimento: entram as duas
+    const nHomonimos = quantas(10, 3);
+    for (let h = 0; h < nHomonimos; h++) {
+      const a = tomar("HOMONIMO"), b = tomar("HOMONIMO");
+      const A = pessoas[a], t = A.nome.split(" ");
+      let nasc; do { nasc = nascimento(1940, 2015); } while (nasc.br === A.nascimento);
+      pessoa(b, { nome: nomeLivre([t[0], s.um(SOBRENOMES.filter((x) => !t.includes(x))), t[t.length - 1]]), sexo: A.sexo, nasc });
+      R.homonimos.push([A.matricula, pessoas[b].matricula]);
+    }
+
+    // o mesmo nome escrito sem acento e em maiúsculas (o sistema antigo), de outra pessoa: o nome completo não repete (#124), a de matrícula maior fica de fora
+    const nAcento = quantas(7, 2);
+    for (let h = 0; h < nAcento; h++) {
+      const a = tomar("DONA_DO_NOME"), b = tomar("DONA_DO_NOME");
+      const A = pessoa(a, { nome: nomeLivre([s.um(["Antônia", "Conceição", "Lúcia", "Ângela", "Márcia"]), s.um(["Araújo", "Gonçalves", "Simões", "Assunção", "Magalhães"]),
+        s.um(SOBRENOMES)]), sexo: "FEMININO" });
+      let nasc; do { nasc = nascimento(1945, 2010); } while (nasc.br === A.nascimento);
+      pessoa(b, { nome: semAcento(A.nome).toUpperCase(), sexo: "FEMININO", nasc, cpf: "", celular: "", email: "" });
+      A.cpf = "";
+      const maior = Number(A.matricula) > Number(pessoas[b].matricula) ? A : pessoas[b];
+      maior.caso = "NOME_REPETIDO_NO_ARQUIVO";
+      R.mesmoNomeSemAcento.push([A.matricula, pessoas[b].matricula]);
+      conta("NOME_REPETIDO_NO_ARQUIVO", 1);
+    }
+
+    // os campos faltando: sem o nascimento ou sem o sexo, e sem nada do que é opcional (entram assim mesmo)
+    const nFaltando = quantas(17, 4);
+    for (let i = 0; i < nFaltando; i++) {
+      const k = tomar("CAMPOS_FALTANDO");
+      pessoa(k, { estadoCivil: ".: NAO INFORMADO :.", email: "", celular: "", mae: "", pai: "", cpf: "", ...(i % 2 === 0 ? { nascimento: "", nascIso: null } : { sexo: "" }) });
+      R.camposFaltando.push(pessoas[k].matricula);
+    }
+    return R;
+  }
 
   // 2) a matrícula: zerada, vazia, que não é número, repetida (de outra pessoa e da mesma pessoa)
   marcar("MATRICULA_ZERO", qt.matriculaZero, (p) => { p.matricula = s.proximo() < 0.5 ? "0" : "000"; }); conta("MATRICULA_ZERO", qt.matriculaZero);
@@ -214,7 +316,9 @@ function gerarMassa({ linhas = 6000, semente = 20261205, congregacoes, colidirCo
   conta("CPF_EM_OUTRA_FICHA", qt.jaExisteCpf);
   marcar("NOME_EM_OUTRA_FICHA", qt.jaExisteNome, (p, k, n) => {
     p.cpf = "";
-    plantio.fichasNoBanco.push({ membroId: 900201 + n, nome: p.nome, dataNascimento: p.nascIso });
+    // na massa realista, a ficha que já existe é a mesma pessoa, com o CPF e o celular dela (a linha fica de fora pelo nome antes de olhar o resto)
+    plantio.fichasNoBanco.push({ membroId: 900201 + n, nome: p.nome, dataNascimento: p.nascIso,
+      ...(realista ? { cpf: cpfDe(991000000 + n), telefone: `9190004${String(n + 1).padStart(4, "0")}`, email: `cadastrada${n + 1}.ensaio@example.org` } : {}) });
   });
   conta("NOME_EM_OUTRA_FICHA", qt.jaExisteNome);
   marcar("CELULAR_EM_OUTRA_FICHA", qt.jaExisteCelular, (p, k, n) => {
@@ -265,14 +369,21 @@ function gerarMassa({ linhas = 6000, semente = 20261205, congregacoes, colidirCo
     possivelRepetidaNoMinimo: c.MESMA_PESSOA_NO_ARQUIVO + c.CPF_REPETIDO_NO_ARQUIVO + c.CPF_EM_OUTRA_FICHA,
     // #124: as de fora pelo nome completo; as que entram sem o celular ou o e-mail (uma por par da família, e as de fichas do banco)
     nomeRepetido: c.NOME_REPETIDO_NO_ARQUIVO + c.NOME_EM_OUTRA_FICHA,
-    contatoRepetido: c.CELULAR_REPETIDO_NO_ARQUIVO + c.EMAIL_REPETIDO_NO_ARQUIVO + c.CELULAR_EM_OUTRA_FICHA + c.EMAIL_EM_OUTRA_FICHA
+    contatoRepetido: c.CELULAR_REPETIDO_NO_ARQUIVO + c.EMAIL_REPETIDO_NO_ARQUIVO + c.CELULAR_EM_OUTRA_FICHA + c.EMAIL_EM_OUTRA_FICHA + (c.FAMILIA_SEM_CELULAR || 0),
+    // (a massa realista) as duplas da mesma pessoa com duas matrículas e sem CPF: entram as duas, sem aviso (a regra de hoje)
+    mesmaPessoaSemAviso: c.MESMA_PESSOA_SEM_CPF || 0
   };
+  plantio.gabarito.possivelRepetidaNoMinimo += c.MESMA_PESSOA_COM_CPF || 0;
   plantio.gabarito.entram = linhas - plantio.gabarito.problemas;
   const fora = new Set(["CONGREGACAO_NAO_ENCONTRADA", "SEM_CONGREGACAO", "SEM_NOME", "COLUNAS_A_MAIS", "MATRICULA_JA_EXISTE", "NOME_REPETIDO_NO_ARQUIVO", "NOME_EM_OUTRA_FICHA"]);
   plantio.gabarito.maiorMatriculaDoArquivo = Math.max(0, ...pessoas.filter((p) => !fora.has(p.caso) && /^\d+$/.test(p.matricula)).map((p) => Number(p.matricula)));
   if (maiorMatriculaSistema != null) Object.assign(plantio.gabarito, avisosDaPrevia(plantio.gabarito, maiorMatriculaSistema));
   return { texto, plantio };
 }
+
+// A chave do nome, como a regra compara (sem acento, sem maiúscula, os espaços juntos), e o nome sem acento (o sistema antigo)
+const semAcento = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const chave = (t) => semAcento(t).toLowerCase().replace(/\s+/g, " ").trim();
 
 // O nome da mesma pessoa escrito de outro jeito: o sobrenome do meio abreviado ("Ana da Silva Costa Lima" -> "Ana da Silva C. Lima"). O primeiro e o último
 // nomes ficam (a regra da possível repetida os compara); o nome completo muda (o igual fica de fora desde a #124).
@@ -304,7 +415,7 @@ if (require.main === module) {
   const { texto, plantio } = gerarMassa({
     linhas: Number(a.linhas || 6000), semente: Number(a.semente || 20261205), congregacoes: lerCongregacoes(a.congregacoes),
     colidirCom: a["colidir-com"] ? String(a["colidir-com"]).split(",").map((v) => Number(v.trim())).filter(Number.isInteger) : [],
-    maiorMatriculaSistema: a["maior-matricula-sistema"] ? Number(a["maior-matricula-sistema"]) : null
+    maiorMatriculaSistema: a["maior-matricula-sistema"] ? Number(a["maior-matricula-sistema"]) : null, realista: a.realista === "1"
   });
   const saida = a.saida || "massa-ensaio.csv";
   // Windows-1252 (o padrão do Excel no Windows): os acentos do português cabem no latin1; a tela lê os dois (front/src/membros/importar/importar.ts)

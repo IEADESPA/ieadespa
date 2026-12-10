@@ -152,19 +152,31 @@ Duas formas de levar o resultado à produção (decisão da conversa principal):
     --family Gen5 --capacity 1 --min-capacity <o mínimo anotado> --auto-pause-delay 60 --max-size <o teto anotado>
   ```
 
-## 6. A prova da permissão de ALTER (juntar fichas)
+## 6. A prova da permissão de ALTER (juntar fichas, #110)
 
-Juntar fichas desliga por um instante a proteção do histórico (`DISABLE TRIGGER`). Isso exige a permissão de ALTER nas
-tabelas, e ela nunca foi provada no Azure.
+Juntar desliga por um instante a proteção do histórico das tabelas com gatilho (`DISABLE TRIGGER`), e o desfazer devolve as
+linhas arquivadas com o número de antes (`SET IDENTITY_INSERT`). Os dois pedem a permissão de ALTER na tabela. **Um par como a
+importação deixa** (só a ficha e as pendências) **não manda nenhum dos dois:** junta e desfaz com ou sem a permissão, e por isso
+não prova nada (revisão de 01/12/2026). E o desfazer **não tem botão na tela**: é a rota `POST /api/fichas-repetidas/desfazer`,
+só da Secretaria Geral, com a confirmação recente.
 
-- **A prova:** em Membros → Cuidados → Fichas repetidas, escolha um par que a importação marcou como possível repetida.
-  Junte as duas, confira a ficha que ficou e use "desfazer a junção".
-- **Deu certo:** o ALTER existe para o usuário do banco da homologação.
-- **Falhou** com "O banco não deixou desligar a proteção do histórico": falta o ALTER. A importação pode ir; o juntar
-  espera a permissão, que se dá no banco com o OK do responsável.
-- **Para valer na produção:** confirmar se a produção e a homologação usam o **mesmo usuário do SQL** (o `SECRETS.md` fala
-  de uma senha só no servidor). Se for o mesmo, a prova da homologação vale para a produção. Se não, a primeira junção na
-  produção é a prova, logo depois da importação grande, com o "desfazer" à mão.
+A prova tem duas partes:
+
+1. **A leitura, que não muda nada no banco.** A tarefa manual do GitHub "Sistema - permissão do banco do juntar fichas (só
+   leitura)" (`.github/workflows/sistema-permissao-juntar.yml`), uma vez com `homologacao` e outra com `producao`. Ela pergunta
+   ao banco a permissão de quem está conectado, no esquema e em cada tabela, e imprime só números. **Vale a última linha:**
+   "PERMISSAO OK" ou "FALTA O ALTER (...)". Se o firewall do banco recusar o runner, é só disparar de novo. Ela usa o segredo da
+   conexão do deploy, que é o mesmo que o aplicativo usa (`SECRETS.md`: uma senha só no servidor SQL, gravada no aplicativo, no
+   GitHub e no cofre). Quem dispara: a conversa principal, avisando o responsável.
+2. **O par que exercita os dois comandos**, no ensaio do computador (`tools/ensaio-importacao/ensaio-localdb.js`, no fim): um par
+   de possíveis repetidas da importação ganha um consentimento de comunicação na ficha que sai e as duas entram no mesmo
+   ministério (`tools/ensaio-importacao/par-juntar.js`). O ensaio junta e desfaz pela rota de verdade e confere que o juntar mandou
+   o `DISABLE TRIGGER` e o desfazer, o `SET IDENTITY_INSERT`. O roteiro `tools/e2e-localdb/e2e-110-permissao-juntar.js` prova que a
+   leitura e o par dizem a mesma coisa: com o mesmo par, a junção falha sem o ALTER e passa com o ALTER no esquema.
+
+- **PERMISSAO OK nos dois bancos:** o juntar e o desfazer funcionam na nuvem.
+- **FALTA O ALTER:** a importação pode ir; o juntar espera a permissão, que se dá no banco com o OK do responsável
+  (`GRANT ALTER ON SCHEMA::dbo TO <o usuário da API>`). Nada estraga enquanto isso: a junção que falha volta inteira.
 
 ## 7. Como desfazer na homologação
 
@@ -192,14 +204,15 @@ item 5 mostra).
 - o resultado bate com o gabarito: as importadas, as de fora e as pendências;
 - o banco fica com a CPU e a E/S de log médias abaixo de 80% durante os lotes (no Basic, o DTU médio abaixo de 90%);
 - nenhuma consulta lê mais de 100 mil páginas numa execução (a consulta do Query Store do item 4, passo 8);
-- juntar e desfazer a junção funcionam.
+- a leitura da permissão diz "PERMISSAO OK" na homologação e na produção, e o par do ensaio junta e desfaz mandando os
+  dois comandos (item 6).
 
 **Não vai**, se acontecer qualquer um destes:
 
 - chamadas com erro ou tempo esgotado, mais de 3 seguidas, ou a importação presa;
 - as 6 mil pessoas levam mais de 90 min;
 - alguma conta diferente do gabarito (é defeito: corrigir antes de 16/12);
-- o juntar recusado por falta de ALTER (só o juntar não vai; a importação pode ir).
+- a leitura diz "FALTA O ALTER" (só o juntar não vai; a importação pode ir).
 
 **Se não for**, nesta ordem, até 16/12:
 
@@ -226,7 +239,8 @@ corrigem antes de 16/12. A importação de verdade é feita direto na produção
 
 1. **A planilha do ensaio.** O plano fala de "a planilha do sistema pago para o ensaio de 05/12". A proposta deste roteiro:
    no ensaio, só a fictícia; a real só na conferência local (item 9).
-2. **O mesmo usuário do SQL** na produção e na homologação? É o que diz se a prova do ALTER vale para a produção (item 6).
+2. **Respondida pela leitura (#110):** a tarefa do GitHub confere cada banco com o segredo dele, então não depende de a produção e a
+   homologação usarem o mesmo usuário (item 6).
 3. **Respondida (ele, 26/11/2026): "Novo vai direto no sistema novo".** Há só a importação grande, de 16 a 18/12; não existe
    a importação complementar de 29 e 30/12. Depois da importação grande, cadastro novo só no sistema novo (as matrículas
    novas se liberam sozinhas quando ela conclui). Continua como está: depois de uma importação concluída, a prévia recusa

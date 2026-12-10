@@ -200,10 +200,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
 
   console.log("== o recibo ==");
   r = await GET(H, "recibo", local, { id: id1 });
-  // o F2 do portão de 10/12/2026 (decisão dele, opção A): a página de conferência só chega na 2ª leva; até lá, o recibo leva o código, sem o QR nem o endereço
-  ok(r.status === 200 && r.body.repasse.recibo === `${ano}-0001` && r.body.repasse.recebido === 15000 && r.body.codigo === x.Codigo && !("qr" in r.body) && !("url" in r.body)
-    && !JSON.stringify(r.body).includes("conferir-financeiro") && r.body.congregacao.nome === "Vila Nova E2E" && r.body.doMes.length === 1 && r.body.repasse.mandadoPor
-    && r.body.repasse.aceitoPor, "a congregação vê o recibo: o recebido (Pix + espécie) e o código, sem o QR (a conferência vem com a 2ª leva)", r.body);
+  ok(r.status === 200 && r.body.repasse.recibo === `${ano}-0001` && r.body.repasse.recebido === 15000 && r.body.codigo === x.Codigo && r.body.qr.lado > 21 && /^M\d+ \d+h/.test(r.body.qr.caminho)
+    && r.body.url.endsWith(`/conferir-financeiro.html?c=${x.Codigo}`) && r.body.congregacao.nome === "Vila Nova E2E" && r.body.doMes.length === 1 && r.body.repasse.mandadoPor
+    && r.body.repasse.aceitoPor, "a congregação vê o recibo: o recebido (Pix + espécie), o QR e o código", { ...r.body, qr: "…" });
   const outro = await GET(H, "recibo", central, { id: id1 }), nenhum = await GET(H, "recibo", central, { id: 999999 });
   ok(outro.status === 404 && igual(outro, nenhum), "outra congregação e o que não existe: o mesmo 404", [outro.status, nenhum.status]);
   ok((await GET(H, "recibo", area, { id: id1 })).status === 200 && (await GET(H, "recibo", geral, { id: id1 })).status === 200, "a área dela e a Geral veem o recibo");

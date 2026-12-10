@@ -1,8 +1,7 @@
 <!-- O recibo do repasse, numa via só (o r27PapelRec do desenho): quem entregou e o período, o recebido, o que foi lançado, o Pix, a espécie, o
-     que ficou com a congregação, as folhas do período, o relatório (no último do mês), os repasses do mês, as assinaturas e o código do recibo.
+     que ficou com a congregação, as folhas do período, o relatório (no último do mês), os repasses do mês, as assinaturas e o QR para conferir.
      É papel: branco e com as letras escuras também no tema escuro. `largura` encolhe a folha inteira (420 × 594) para a miniatura do 4º passo.
-     Antes de aceitar (a miniatura), o número é o previsto e o código ainda não existe: sai ao aceitar. O QR e a frase da conferência ("Este papel é
-     verdadeiro?") voltam com a 2ª leva, que traz a página pública de conferência (o F2 do portão de 10/12/2026, a decisão dele, opção A). -->
+     Antes de aceitar (a miniatura), o número é o previsto e o QR ainda não existe: sai ao aceitar. -->
 <script lang="ts">
   import { emReais } from "../../lancamentos";
   import type { DadosDoRecibo } from "../../tipos";
@@ -60,7 +59,14 @@
       <div class="a"><span class="traco"></span><strong>{d.quem ?? ""}</strong><span>quem entregou · {d.congregacao}</span></div>
     </div>
     <span class="vao"></span>
-    <p class="codigo">Código do recibo: <strong class="cod">{d.codigo ?? "····-····"}</strong></p>
+    <div class="qr">
+      {#if d.qr}
+        <svg viewBox="0 0 {d.qr.lado} {d.qr.lado}" width="54" height="54" shape-rendering="crispEdges" role="img" aria-label="QR para conferir o recibo">
+          <rect width={d.qr.lado} height={d.qr.lado} fill="#FFFFFF" /><path d={d.qr.caminho} fill="#0A2342" />
+        </svg>
+      {:else}<span class="qr-vazio">o QR sai ao aceitar</span>{/if}
+      <p><strong>Este papel é verdadeiro?</strong><br />Aponte a câmera do celular para o código, ou abra {d.endereco} e digite <strong class="cod">{d.codigo ?? "····-····"}</strong>.</p>
+    </div>
     <p class="rodape">Emitido pelo sistema {d.emitido}{d.aceitoPor ? `, por ${d.aceitoPor}` : ""} · uma via só</p>
   </div>
 </div>
@@ -109,7 +115,11 @@
   .a strong { font-size: 9.5px; }
   .a span:last-child { font-size: 8.5px; color: #5B6678; }
   .vao { flex: 1; }
-  .codigo { font-size: 8.8px; line-height: 1.38; }
-  .cod { letter-spacing: .04em; font-size: 10px; }
+  .qr { display: flex; align-items: center; gap: 10px; border: 1.5px solid #0A2342; border-radius: 7px; padding: 5px 8px; }
+  .qr svg { flex: none; }
+  .qr-vazio { width: 54px; height: 54px; flex: none; border: 1px dashed #8A96A8; border-radius: 4px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 7px; color: #5B6678; padding: 3px; box-sizing: border-box; }
+  .qr p { font-size: 8.8px; line-height: 1.38; }
+  .qr p > strong:first-child { font-size: 10px; }
+  .cod { letter-spacing: .04em; }
   .rodape { font-size: 7.6px; color: #5B6678; text-align: center; }
 </style>

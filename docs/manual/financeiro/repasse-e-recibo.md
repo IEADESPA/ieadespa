@@ -10,8 +10,8 @@ o recibo, numa via só. [Voltar ao índice](README.md).
 - **O Pix não precisa de comprovante pelo telefone:** a Geral confere cada um no extrato da conta geral.
 - **O mês pode ter quantos repasses a congregação quiser** (toda semana, a cada 10 ou 15 dias, ou um só). O **último**
   do mês leva o relatório junto e fecha o mês.
-- **O recibo sai do sistema**, com o número do ano e o **código do recibo** impresso nele (por exemplo, K7MQ-4PXT). O QR
-  no recibo volta com a 2ª leva.
+- **O recibo sai do sistema**, com o número do ano, o **código do recibo** impresso nele (por exemplo, K7MQ-4PXT) e o
+  **QR** para conferir o papel.
 
 ## 1. A congregação: mandar o repasse
 
@@ -70,9 +70,9 @@ O recibo do repasse tem uma via só. Nele estão:
 - os repasses do mês, as duas assinaturas (a Tesouraria Geral e quem entregou);
 - embaixo, **Código do recibo** e "Emitido pelo sistema em (data e hora), por (quem aceitou) · uma via só".
 
-O código fica impresso no recibo. Com a 2ª leva, ele e o QR vão servir para qualquer pessoa conferir se o papel é
-verdadeiro. Até lá, o recibo se vê de novo em **Os repasses do mês**, no botão **Ver**. O sistema ainda não tem um botão
-próprio de imprimir o recibo.
+O código e o QR servem para qualquer pessoa conferir se o papel é verdadeiro ("Este papel é verdadeiro?"): aponta a câmera
+para o QR ou digita o código na página **Conferir papel do Financeiro** (veja [relatorio-do-mes.md](relatorio-do-mes.md)). O
+recibo se vê de novo em **Os repasses do mês**, no botão **Ver**. O sistema ainda não tem um botão próprio de imprimir o recibo.
 
 ## 4. A área
 

@@ -115,23 +115,25 @@ function emitidoEm(iso: string | null): string {
   const d = new Date(new Date(iso).getTime() - 3 * 60 * 60 * 1000);
   return `em ${dm(d.toISOString().slice(0, 10))}/${d.getUTCFullYear()}, às ${String(d.getUTCHours()).padStart(2, "0")}h${String(d.getUTCMinutes()).padStart(2, "0")}`;
 }
-type PapelBase = Omit<DadosDoRecibo, "numero" | "entregue" | "fechamento" | "nRepasses" | "doMes" | "aceitoPor" | "emitido" | "codigo">;
+type PapelBase = Omit<DadosDoRecibo, "numero" | "entregue" | "fechamento" | "nRepasses" | "doMes" | "aceitoPor" | "emitido" | "codigo" | "endereco" | "qr">;
 const base = (congregacao: { readonly nome: string; readonly area: string | null }, r: Repasse): PapelBase => ({
   congregacao: congregacao.nome, area: congregacao.area, quem: r.mandadoPor, periodo: periodoComAno(r.de, r.ate), mesNome: nomeDoMes(r.mes), mesTitulo: NomeDoMes(r.mes),
   dizimos: r.dizimos, ofertaCulto: r.ofertaCulto, ofertaVoluntaria: r.ofertaVoluntaria, pix: r.pix, nPix: r.nPix, especie: r.especie, folhas: folhasDoPeriodo(r), ultimo: r.ultimo
 });
-/** o recibo aceito, como o servidor mandou: os repasses do mês até este e o código */
+/** o recibo aceito, como o servidor mandou: os repasses do mês até este, o endereço da conferência e o QR */
 export function reciboDoServidor(x: ReciboRepasse): DadosDoRecibo {
   const r = x.repasse;
   const doMes = x.doMes.filter((m) => m.numero <= r.numero);
+  let endereco = "";
+  try { const u = new URL(x.url); endereco = `${u.host}${u.pathname}`; } catch { endereco = x.url; }
   return {
     ...base(x.congregacao, r), numero: r.recibo ?? "", entregue: r.entregue ?? 0, fechamento: r.fechamento, nRepasses: doMes.length,
     doMes: doMes.map((m) => ({ periodo: m.periodo, valor: m.recebido, nota: m.numero === r.numero ? "este recibo" : `recibo ${reciboCurto(m.recibo)}` })),
-    aceitoPor: r.aceitoPor, emitido: emitidoEm(r.aceitoEm), codigo: x.codigo
+    aceitoPor: r.aceitoPor, emitido: emitidoEm(r.aceitoEm), codigo: x.codigo, endereco, qr: x.qr
   };
 }
-/** a prévia do 4º passo (antes de aceitar): o número que o recibo vai ter, a espécie digitada e quem vai aceitar; o código sai ao aceitar */
-export function reciboPrevisto(p: Pick<PainelRepasses, "congregacao" | "repasses" | "esperando">, entregue: number | null, aceitoPor: string | null): DadosDoRecibo {
+/** a prévia do 4º passo (antes de aceitar): o número que o recibo vai ter, a espécie digitada e quem vai aceitar; o QR sai ao aceitar */
+export function reciboPrevisto(p: Pick<PainelRepasses, "congregacao" | "repasses" | "esperando">, entregue: number | null, aceitoPor: string | null, host: string): DadosDoRecibo {
   const e = p.esperando;
   const c = p.congregacao;
   if (!e || !c) throw new Error("sem repasse esperando");
@@ -140,6 +142,6 @@ export function reciboPrevisto(p: Pick<PainelRepasses, "congregacao" | "repasses
     ...base(c, e), numero: e.reciboPrevisto ?? "", entregue: entregue ?? 0, fechamento: e.fechamento, nRepasses: doMes.length,
     doMes: doMes.map((m) => ({ periodo: m.periodo, valor: m.id === e.id ? e.pix + (entregue ?? 0) : m.recebido,
       nota: m.id === e.id ? "este recibo" : `recibo ${reciboCurto(m.recibo)}` })),
-    aceitoPor, emitido: "ao aceitar", codigo: null
+    aceitoPor, emitido: "ao aceitar", codigo: null, endereco: `${host}/conferir-financeiro.html`, qr: null
   };
 }

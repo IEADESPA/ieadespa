@@ -75,6 +75,5 @@ confirmação é com a chave do aparelho; nos outros cargos, com a senha de novo
   **provisório** e é refeito quando elas entrarem.
 - **O extrato da conta geral:** o Pix se confere no extrato do banco, fora do sistema; o 3º passo do Pix do membro,
   "Conferido no extrato", espera essa parte.
-- **O QR no recibo do repasse:** até a 2ª leva, o recibo sai com o código impresso (por exemplo, K7MQ-4PXT), sem o QR.
 - **O cadastro do lote da gráfica:** o botão existe na aba Blocos da Geral, mas só mostra "O cadastro do lote da gráfica
   ainda vai ser construído" (veja [blocos-e-folhas.md](blocos-e-folhas.md)).

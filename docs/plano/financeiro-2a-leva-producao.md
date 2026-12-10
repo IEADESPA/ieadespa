@@ -1,0 +1,224 @@
+# Financeiro, 2ª leva: a ida à produção (o corpo do pull request)
+
+Preparado em 10/12/2026 pelo corretor do portão de 09/12. Este texto é o corpo do pull request que leva o ramo
+`producao-financeiro-2a` à `main`. A ordem dele de 10/12 (`docs/gestao/MUDANCAS.md`): a 2ª leva, já construída, vai à
+produção **antes de 01/01/2027** (era 30/01), e o QR do recibo do repasse volta junto.
+
+**A ordem dos PRs:** a 1ª leva (PR #150) e o Membros (PR #145) já estão na `main`; este ramo já os tem (a mescla abaixo).
+
+## O que vai à produção
+
+Fecha #125, #126, #127, #128, #129, #134 e #135. Traz também a #152 (o relógio dos roteiros e2e; se o PR próprio dela for mesclado
+antes, esta parte não muda nada).
+
+O ramo `producao-financeiro-2a` saiu de `origin/v10-financeiro-2a-metade` (`eaca1b68`, o que o portão de 09/12 revisou) e
+recebeu (o `homolog` não entra):
+
+| De onde | Commit | O que traz |
+| --- | --- | --- |
+| `origin/main` de 10/12 | `a1cc2cfa` (mescla de `11a1cc89`) | a 1ª leva do Financeiro (#150), o Membros e o login novo (#145), as migrações até a 504 |
+| `origin/e2e-virada-152` | `53ed6ff2` (mescla de `cdf62ac8`) | #152: o relógio dos roteiros (`tools/e2e-localdb/relogio.js`; os 7 roteiros da 1ª leva andam num dia fixo e não quebram na virada) |
+| as correções do portão de 09/12 | `2f081bfe`, `7f0014bd`, `3a32678b`, `eae4ec89`, `12994199`, `4b3f0a80` | abaixo, em "Depois do portão" |
+| a volta do QR do recibo | `659a2f1b` | o `git revert` do `235dd3ff` (abaixo) |
+
+**Não entram:** nada da Estrutura, nada da #78 (a saída do rol) e as telas do menu sem desenho (a tela inicial com os resumos,
+Dizimistas, Conciliação, Planejamento, Patrimônio, Regras etc.), que ficam para depois do lançamento (`MUDANCAS.md`, 10/12). As
+despesas, a conta e os bens da congregação (#137) vêm num PR próprio.
+
+As 7 partes da 2ª leva (o manual de cada uma em `docs/manual/financeiro/`):
+
+- **O rateio dos 60% (parte 8, #125):** a Tesouraria Geral escolhe os relatórios fechados e vê a divisão entre o Presidente (30%), o
+  Tesouro Geral (60%) e a Convenção (10%, com o dízimo do pastor), lançada sozinha no livro de cada centro; o erro se corrige com
+  estorno e o motivo. A congregação e a área veem para onde foram os 60% delas.
+- **A situação do tesouro e as saídas dos centros da Geral (parte 9, #126):** o que está nos centros do Presidente, do Tesouro Geral e
+  da Convenção, o que entrou pelo rateio e o que saiu; a saída se lança com a foto da nota e se corrige com estorno.
+- **A folha do mural e a página do QR (parte 10, #127):** a folha do mês fechado (50 nomes por folha, sem valor, com as contas, as
+  assinaturas e um QR), pronta para imprimir; a página pública **Conferir papel do Financeiro** (`/conferir-financeiro.html`, a rota
+  `ConferirDocumentoFin`) confere a folha do mural e o recibo do repasse, sem entrar no sistema.
+- **Os relatórios e o Monte o seu gráfico (parte 12, #128):** cada um monta o seu gráfico, vê como tabela e guarda até 8.
+- **Para o contador e a ITG 2002 (parte 13, #129):** o ano numa linha, o escritório de contabilidade, o pacote do ano (o livro
+  diário, o razão, os balancetes e o resultado do período, no regime de caixa) e as anotações da ECD, da ECF e das demonstrações.
+- **Minhas contribuições (parte 11a, #134):** o "Meus dízimos" do membro vira "Minhas contribuições", mês a mês desde 01/01/2027.
+- **O fechamento do mês pelo Conselho Fiscal e o Relatório do mês (parte 11b, #135):** cada nota conferida por 2 dos 3
+  conselheiros, o pedido de correção, o voto final por maioria, a reabertura com a autorização do Ministério e o relatório fechado
+  de cada congregação.
+
+**A volta do QR do recibo do repasse** (o F2 do portão de 10/12, decisão dele: `docs/gestao/MUDANCAS.md`): o recibo volta a sair com
+o QR e a frase "Este papel é verdadeiro?", que abrem a página de conferência da #127. Feito pelo `git revert 235dd3ff`, com o
+`app/svelte` refeito.
+
+Fora das tabelas `Fin*`, a 2ª leva muda: a rota nova `MinhasContribuicoes` e a `MeuDizimoDigital`, o menu do Financeiro, a página pública
+`app/conferir-financeiro.html` (com o script dela), as peças comuns de `front/src/comum/` e a saída `app/svelte/` (reconstruída; o
+carimbo confere). O service worker passa à **v117** (a `main` está na v115; a v116 ficou para outro ramo).
+
+## Antes de mesclar (as condições)
+
+1. As respostas dele às perguntas do portão de 09/12 que são decisão dele (o A2 e o D1; o relatório do corretor). Se ele mandar
+   segurar algum ponto, este PR espera.
+2. O portão antes da produção aprova o ramo final (o relatório na bancada privada).
+3. O OK dele.
+4. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
+
+## A cópia do banco antes (passo a passo, na hora do merge)
+
+O merge do PR dispara o deploy, e as migrações rodam **antes** da publicação do código (`Executar Migrações SQL` e depois
+`Build And Deploy`, no fluxo "Governanca - CI/CD"). A cópia se tira antes de apertar o merge:
+
+```bash
+export AZURE_CONFIG_DIR="$HOME/.azure-ieadespa"
+date -u +%Y-%m-%dT%H:%M:%SZ          # anotar no PR: a hora de antes (serve também para a restauração a um ponto no tempo)
+az sql db copy --resource-group ieadespa --server srv-app-sql --name app-db-prod --dest-name app-db-prod-antes-fin2a
+az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod-antes-fin2a --query status   # esperar "Online"
+```
+
+- Só depois de "Online" se aperta o merge. A cópia fica 7 dias e depois se apaga
+  (`az sql db delete ... --name app-db-prod-antes-fin2a --yes`): é um banco Basic a mais na conta enquanto existir.
+- Reserva: a restauração a um ponto no tempo (os últimos 7 dias), pela hora anotada (`HOMOLOGACAO.md`; levou ~49 minutos em
+  09/12/2026, #89).
+
+## As migrações, na ordem
+
+O executor do deploy (`api/scripts/executar-migracoes.js`) roda **todas** as `sql/migrations/NNN_*.sql` em cada deploy, na ordem do
+número; cada uma é idempotente. A 2ª leva traz **4 migrações novas, a 213 a 216**, que rodam pela 1ª vez entre a 212 e a 300. A 096,
+a 190, a 200 a 212, a 300 a 303 e a 500 a 504 são **idênticas às da `main`** (nenhum arquivo de `sql/` da `main` mudou neste ramo).
+
+| Migração | O que cria | Toca fora das `Fin*`? |
+| --- | --- | --- |
+| 213 | `FinRateios`, `FinRateioRepasses`; em `FinMovimentosCentro`, as colunas `RateioRepasseId` e `ParteRateio` (o tipo `RATEIO`) e os índices | só as chaves para `Congregacoes` e `MembroReferencia` |
+| 214 | `FinGraficosGuardados` (os gráficos de cada pessoa) | só a chave para `MembroReferencia` |
+| 215 | `FinNotas`, `FinNotasVotos`, `FinNotasRespostas`, `FinNotasCorrecoes`, `FinNotasCorrecoesVotos`, `FinMesesFechamento`, `FinMesesFechamentoVotos`, `FinMesesRelatorios`, `FinMesesReaberturas`, `FinMesesReaberturaVotos` | só as chaves para `Congregacoes` e `MembroReferencia` |
+| 216 | `FinContadorEscritorio`, `FinContadorEntregas` | só a chave para `MembroReferencia` |
+
+Nenhuma das 4 grava linha em catálogo (`Funcionalidades`, `NotificacaoRegras`, `Papeis`) nem altera coluna, gatilho ou dado que já
+existia fora das `Fin*`. Se uma migração falhar no deploy, o código novo não sobe (as migrações vêm antes da publicação) e o que já
+rodou fica, inofensivo para o código de antes; o deploy seguinte completa.
+
+**Todas rodam duas vezes sem erro** (abaixo, "Os testes"): sobre uma base igual à produção de hoje, o executor da `main` e depois o
+deste ramo, duas vezes.
+
+## O plano de volta
+
+### A. A volta do código (o caminho normal, se a tela ou a regra der defeito)
+
+`git revert -m 1 <commit do merge>` na `main`, por pull request, e o deploy (~10 minutos). Sai a 2ª leva **inteira**: as rotas e as
+telas das 7 partes, a página pública de conferência e o QR do recibo do repasse (o recibo volta a sair só com o código, como na 1ª
+leva). A 1ª leva continua no ar.
+
+O banco **fica como está**: a 213 a 216 só acrescentam, e o código de antes não lê as tabelas novas. Enquanto o código de antes roda:
+
+1. **O rateio já feito fica no banco** (as linhas do tipo `RATEIO` em `FinMovimentosCentro`, que a 200 já aceitava): o código de
+   antes não tem a tela do tesouro e, como diz o cabeçalho da 213, o r26 conta a parte da Geral sem as saídas do tesouro. Nada se
+   perde; volta a aparecer na nova ida. Não se rateia até lá.
+2. **O mês fechado pelo Conselho Fiscal deixa de travar** o lançamento da Geral (a trava é da 2ª leva). Combinar com a Tesouraria
+   Geral não lançar em mês fechado até a nova ida.
+3. **Os papéis do mural já impressos** mostram o QR, que abre uma página que não existe mais (a página é da 2ª leva): o papel
+   continua valendo; a conferência volta com a nova ida.
+4. **Se outro PR tiver mesclado depois** (o Membros e a Estrutura também reconstroem `app/svelte/` e mexem no menu), o revert pede a
+   resolução à mão desses arquivos: refazer o `npm run build` do `front/` e conferir com `npm run conferir`. O service worker sobe de
+   versão (a v118 ou a seguinte livre), para os aparelhos trocarem a casca.
+
+### B. A volta do banco (só se uma migração deixar o banco com defeito)
+
+1. **Primeiro a volta do código (A),** senão o deploy seguinte roda as migrações de novo.
+2. **Cada migração tem o seu script de volta, no cabeçalho dela** (`VOLTA-213` a `VOLTA-216`), para rodar uma vez, na ordem inversa
+   (216, 215, 214, 213). Cada um **para sem mexer em nada** se a tabela já tiver uso de verdade: a 216 se houver escritório ou
+   entrega anotada (erro 50216); a 215 se o Conselho Fiscal já conferiu ou votou (50215); a 213 se já houver rateio (50213). A 214
+   só apaga os gráficos guardados (nenhum dinheiro).
+3. **Com uso de verdade, o caminho seguro é ficar com a migração** (a volta A): as tabelas novas não atrapalham o código de antes.
+4. **O banco inteiro de volta** (o último recurso, se as tabelas de antes tiverem sido estragadas): a cópia `app-db-prod-antes-fin2a`
+   no lugar do banco da produção (`az sql db rename` do banco de agora para outro nome e da cópia para `app-db-prod`). Perde-se
+   **tudo** o que entrou depois da cópia, em todos os módulos: só nas primeiras horas, e lançando de novo o que veio depois.
+
+## Os testes rodados
+
+Na ponta do ramo (10/12/2026). Os e2e rodaram no LocalDB `psc7`, num banco próprio, cada roteiro na sua chamada (a base restaurada
+antes de cada um). Cada teste novo das correções foi visto falhando antes delas.
+
+| O que | Resultado |
+| --- | --- |
+| jest inteiro da `api` | 266 suítes, **8.748/8.748** |
+| `front`: `npm run check` e `npm run conferir` | 236 arquivos, 0 erros, 0 avisos; `app/svelte` corresponde ao fonte |
+| O executor do deploy como na produção: o da `main` (`7682f094`, 209 migrações) sobre a `cenario-189` com a 300 a 302, e o deste ramo (213) duas vezes por cima | sem erro nas três vezes; as tabelas `Fin*` passam de 15 a 30; os papéis da 303 como na produção; salva como `cenario-pf2` |
+| e2e da 1ª leva, base `cenario-pf2` | e2e-200 **161/161**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75** (com o QR de volta), e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-303b **93/93**, e2e-200j (o juntar fichas com as linhas `Fin*`, as tabelas novas incluídas) **17/17** |
+| e2e da 2ª leva, base `cenario-pf2` | e2e-213-rateio **86/86**, e2e-213-tesouro **71/71**, e2e-214 **51/51**, e2e-215 **61/61**, e2e-216 **33/33**, e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42** |
+| Os mesmos da 2ª leva com o relógio em 15/01/2027 (`E2E_RELOGIO`, a #152) | todos passam (o 214 com o relógio fixo dele); nenhum depende do dia de hoje |
+| A prova das telas do repasse no navegador (Edge sem janela, `--disable-gpu`, `SO=repasses`), com o QR de volta | **76/76** |
+| As rotas antigas do Financeiro com quem só vê (`financeiro_ver`, #142): uma sonda em 78 rotas com GET, 278 chamadas | nenhum GET grava; toda gravação recebe o mesmo status de quem não tem a permissão, sem gravar (a única diferença, de propósito: em Monte o seu gráfico, quem só vê guarda os próprios gráficos) |
+
+### Depois do portão de 09/12/2026 (o corretor)
+
+| Achado | Commit | Vistos falhando antes da correção |
+| --- | --- | --- |
+| A4: quem lançou a nota votava a correção do valor dela | `2f081bfe` | jest 1 falha; e2e-217 99/103 (a nota de R$ 310,40 virava R$ 9.999.999,00) |
+| T1: o e2e-212 e o 213-tesouro paravam sem a 215 | `7f0014bd` | os dois com saída 1 ("Invalid object name 'FinMesesFechamento'") |
+| G1: a Definição de Pronto (o manual das 7 telas, a tabela das migrações 213 a 216; as linhas do CHANGELOG estão abaixo) | `3a32678b` | — |
+| A1: o lançar e o estornar da Geral não esperavam o voto que fecha o mês | `eae4ec89` | e2e-217 104/107 (o lançamento entrava no mês fechado) |
+| A5, A6 e A7: o contador sem a trilha, o ano velho com erro 500 e o pacote com o repasse ainda em conferência | `12994199` | jest 4 falhas; e2e-219 37/42 |
+| A volta do QR do recibo (o revert do `235dd3ff`) | `659a2f1b` | jest do recibo 2 falhas |
+| O e2e-214 dependia do dia de hoje | `4b3f0a80` | saída 1 com o relógio de verdade e com o de 15/01/2027 |
+
+O A2 e o D1 do portão são decisões dele (as perguntas estão no relatório do corretor). Os outros menores e as suspeitas do portão
+estão no relatório privado do corretor.
+
+## O tempo real e os critérios de aceite
+
+Das notas dos construtores (`docs/gestao/TEMPO.md`, 08/12), do relatório do portão de 09/12 e do diário do corretor.
+
+| Issue | Estimativa (na issue) | Tempo real | De onde |
+| --- | --- | --- | --- |
+| #125 parte 8: o rateio | 8 h | 2,5 h | `TEMPO.md` (08/12) |
+| #126 parte 9: o tesouro e as saídas dos centros | 6 h | 1,0 h | `TEMPO.md` (08/12) |
+| #127 parte 10: a folha do mural e a página do QR | 8 h | 1,0 h | `TEMPO.md` (08/12) |
+| #128 parte 12: os relatórios e o Monte o seu gráfico | 8 h | 0,75 h | `TEMPO.md` (08/12) |
+| #129 parte 13: Para o contador | 10 h | 1,2 h | `TEMPO.md` (08/12) |
+| #134 parte 11a: Minhas contribuições | 8 h | 0,6 h | `TEMPO.md` (08/12) |
+| #135 parte 11b: o fechamento do mês e o Relatório do mês | 16 h | 2,0 h | `TEMPO.md` (08/12) |
+| O portão da 2ª leva (09/12) | — | ~0,8 h (16h35 a 17h21; o relatório foi escrito em 10/12 com o que estava no diário) | o relatório do portão |
+| O corretor do portão e o ramo de produção (as 2 mesclas, A1, A4, A5 a A7, G1, T1, a volta do QR, as provas e este texto) | — | ~1,3 h (10/12, 14h05 a 15h25) | registrado (o diário do corretor) |
+
+Os critérios de aceite, um a um:
+
+| Issue | Critério | | Prova |
+| --- | --- | --- | --- |
+| #125 a #129, #134, #135 | Igual ao aprovado | ✔ com ressalva | os pares de cada parte (o diário do construtor) e os do portão (r28 conselho, r28 reabrir, r21 rateio, r28 no celular: batem no leiaute); as 5 diferenças do D1 esperam a resposta dele (condição 1) |
+| #125 | O rateio lança sozinho no livro de cada centro da Geral; o estorno com o motivo | ✔ | e2e-213-rateio |
+| #126 | A saída com a foto da nota, o estorno com o motivo; o r26 conta o rateio e as saídas | ✔ | e2e-213-tesouro |
+| #127 | A página do QR pública, com limitador (30 leituras por minuto por origem), sem dado pessoal além do que a folha mostra | ✔ | e2e-214; a A8 do portão fica registrada no relatório privado |
+| #128, #135 | Cada nível vê só o que é dele | ✔ | e2e-215 e e2e-217/218 (a bateria de segurança de cada um) |
+| #129 | A planilha do ano no formato da ITG 2002 | ✔ | e2e-219 (o diário, o razão, os balancetes e o resultado do período) |
+| #134 | Cada membro vê só o próprio; nada antes de 01/01/2027; o "não confirmado" com o motivo e o aviso | ✔ | e2e-216 (o aviso no sininho é o da 1ª leva: as regras da 206 e da 211, e2e-206) |
+| #135 | O voto do Conselho (2 de 3), o mês travado depois de fechado, a reabertura pelo caminho da r28 | ✔ | e2e-217 (com a A1 e a A4) |
+| todas | Testes e o portão | ✔ / falta o portão antes da produção | "Os testes rodados", acima; o portão de 09/12 aprovou para a homologação |
+
+## As linhas do CHANGELOG (para o dia da produção)
+
+- **Financeiro, o rateio dos 60% (#125):** a Tesouraria Geral faz o rateio em duas páginas (escolhe os relatórios conferidos e vê a
+  divisão entre o Presidente, o Tesouro Geral e a Convenção, com o dízimo do pastor) e corrige com estorno e o motivo; a congregação
+  e a área veem, mês a mês, para onde foram os 60% delas.
+- **Financeiro, a situação do tesouro (#126):** a Tesouraria Geral e o Conselho Fiscal veem o que está nos centros do Presidente, do
+  Tesouro Geral e da Convenção, o que entrou pelo rateio e o que saiu; a saída de cada centro se lança com a foto da nota e se
+  corrige com estorno; a congregação e a área veem o que os 60% delas levaram a cada centro.
+- **Financeiro, a folha do mural (#127):** a folha do mural do mês fechado (50 nomes por folha, sem valor, com as contas, as
+  assinaturas e um QR em cada folha) sai pronta para imprimir no Relatório do mês; quem tem o papel na mão (a folha do mural ou o
+  recibo do repasse, que volta a ter o QR) confere pelo QR, sem entrar no sistema.
+- **Financeiro, os gráficos (#128):** na Visão geral, cada um monta o seu gráfico (os números; barras, linhas ou faixas; o mês, 6
+  meses ou o ano; a Igreja toda, por área ou por congregação), vê como tabela e guarda até 8 em Meus gráficos; cada nível vê só o
+  que é dele.
+- **Financeiro, Para o contador (#129):** a Tesouraria Geral vê o ano numa linha (os meses fechados pelo Conselho Fiscal, o pacote e
+  os prazos da ECD e da ECF), cadastra o escritório de contabilidade, baixa a planilha do pacote (o livro diário, o razão, os
+  balancetes e o resultado do período, no regime de caixa) e anota quando mandou; a área e a congregação veem os relatórios que
+  faltam no ano.
+- **Minha vida, Minhas contribuições (#134):** "Meus dízimos" agora é "Minhas contribuições": o membro vê, mês a mês desde
+  01/01/2027, o dízimo e a oferta voluntária que a tesouraria lançou no nome dele (com o número do recibo e do bloco), o Pix que
+  informou esperando o recibo e o Pix não confirmado, com o motivo; só ele vê.
+- **Financeiro, o fechamento do mês (#135):** o Conselho Fiscal confere e fecha o mês no sistema (cada nota conferida por 2 dos 3
+  conselheiros, o pedido de correção, o voto final por maioria e a reabertura só com a autorização do Ministério), e o Relatório do
+  mês mostra o relatório fechado de cada congregação, para a congregação, a área, a Geral e o Conselho, com a impressão para a
+  prestação de contas.
+
+## Para quem revisa
+
+- A tabela de cada migração, como foi construída: `docs/plano/financeiro-construcao.md`, seção 2. O plano de volta de cada uma, com
+  o script: o cabeçalho da própria migração.
+- O manual das telas: `docs/manual/financeiro/README.md` (o índice das 1ª e 2ª levas).
+- O relatório do portão de 09/12 e o do corretor (bancada privada).

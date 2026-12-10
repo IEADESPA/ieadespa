@@ -19,7 +19,8 @@ resultado), o que **Vai no pacote** e o botão **Mandar ao contador**. Ele baixa
 baixa a planilha sem anotar nada.
 
 **A planilha** (regime de caixa, sem nome de membro): o livro diário, o livro razão por centro de custo, o balancete de
-cada mês fechado pelo Conselho Fiscal e o resultado do período.
+cada mês fechado pelo Conselho Fiscal e o resultado do período. O repasse que chega depois do mês fechado (ou o da
+congregação que ainda não fechou o mês) entra no pacote quando o Conselho Fiscal fechar o mês em que ele é conferido.
 
 Fica fora do pacote o que ainda não está no sistema: os gastos das congregações com os 40% delas, os extratos, os
 comprovantes e o patrimônio. O balanço, as mutações, os fluxos e as notas dizem "ainda não no sistema".

@@ -91,12 +91,12 @@ async function repasse(congregacaoId, numero, reais, { ultimo = 0 } = {}) {
       ${v}, 0, 0, ${v}, 1, 0, 0, 0, ${ultimo}, ${TESOUREIRA_LOCAL}, N'ACEITO', 0, ${TESOUREIRO_GERAL}, SYSUTCDATETIME(), 2027, ${recibo}, N'F${recibo}'${valores})`));
 }
 // uma entrada ou uma saída da Geral em janeiro de 2027 (direto no banco: a rota só aceita até hoje)
-async function movimento(tipo, dia, reais, descricao) {
+async function movimento(tipo, dia, reais, descricao, por = TESOUREIRO_GERAL) {
   const centro = Number(await escalar(`SELECT CentroCustoId FROM FinCentrosCusto WHERE Codigo = N'GERAL_TESOURO'`));
   const valor = tipo === "SAIDA" ? -reais : reais;
   return Number(await escalar(`INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, Descricao, Categoria, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo, CriadoPor)
     OUTPUT INSERTED.MovimentoId VALUES (${centro}, N'${tipo}', ${valor.toFixed(2)}, '${dia}', N'${descricao}', ${tipo === "ENTRADA" ? "N'OUTRA'" : "NULL"},
-      N'ccm-1700000000-e2e${tipo.toLowerCase()}', N'application/pdf', N'conta-e2e.pdf', ${TESOUREIRO_GERAL})`));
+      N'ccm-1700000000-e2e${tipo.toLowerCase()}', N'application/pdf', N'conta-e2e.pdf', ${por})`));
 }
 
 (async () => {
@@ -253,6 +253,33 @@ async function movimento(tipo, dia, reais, descricao) {
     "a trilha guarda o antes, o depois, quem pediu e quem aceitou", trl.body.trilha);
   ok(trl.body.trilha.filter((t) => /conferiu\. Travada \(2 de 3\)$/.test(t.texto)).length === 1 && trl.body.trilha.every((t) => t.quem && t.texto.startsWith(t.quem)),
     "a conferência que travou leva a marca (\"conferiu. Travada (2 de 3)\"), e cada linha diz quem", trl.body.trilha);
+
+  console.log("== quem LANÇOU a nota não confere a correção dela (A4 do portão de 09/12: a mesma pessoa não lança e aprova) ==");
+  // um titular do Conselho Fiscal que também lança pela Geral: o Sérgio lançou a conta de água
+  const agua = await movimento("SAIDA", "2027-01-20", 310.4, "conta de água", CF_SERGIO);
+  ok((await acao(sergio, "conferir", { nota: `M${agua}`, voto: "CONFERE" })).status === 422, "o Sérgio não confere a nota que lançou (como sempre)");
+  await acao(ana, "conferir", { nota: `M${agua}`, voto: "CONFERE" });
+  r = await acao(paulo, "conferir", { nota: `M${agua}`, voto: "CONFERE" });
+  ok(r.status === 201 && r.body.estado === "travada", "Ana e Paulo conferiram a conta de água: travada", r.body);
+  r = await acao(geral, "pedir-correcao", { nota: `M${agua}`, campo: "VALOR", valor: "9.999.999,00", justificativa: "Teste: o valor da conta de água." });
+  ok(r.status === 201, "a Geral pediu a correção da conta de água", r.body);
+  const corrAgua = Number(r.body.id);
+  const vNota = await verNota(sergio, `M${agua}`);
+  ok(vNota.status === 200 && vNota.body.correcao && vNota.body.correcao.possoVotar === false, "a tela não oferece o voto ao Sérgio, que lançou", vNota.body && vNota.body.correcao);
+  ok((await verNota(ana, `M${agua}`)).body.correcao.possoVotar === true, "a Ana, que não lançou, vota");
+  const antesA4 = await retrato();
+  r = await acao(sergio, "votar-correcao", { id: corrAgua, voto: "ACEITA" });
+  ok(r.status === 422 && r.body.mensagem === "Quem lançou a nota não confere a correção dela." && (await retrato()) === antesA4,
+    "o voto do Sérgio na correção da nota que ele lançou: 422, sem gravar nada", r.body);
+  await acao(ana, "votar-correcao", { id: corrAgua, voto: "ACEITA" });
+  r = await acao(paulo, "votar-correcao", { id: corrAgua, voto: "RECUSA", motivo: "Valor fora da conta anexada." });
+  ok(r.status === 201 && r.body.situacao === "PEDIDA", "Ana e Paulo votam; sem o Sérgio, a correção segue esperando (1 a 1)", r.body);
+  ok(Number(await escalar(`SELECT Valor FROM FinMovimentosCentro WHERE MovimentoId = ${agua}`)) === -310.4, "a conta de água continua com R$ 310,40");
+  // a sobra do caso sai do banco: o resto do roteiro conta as notas de janeiro (4 e 5)
+  await q(`DELETE v FROM FinNotasCorrecoesVotos v JOIN FinNotasCorrecoes c ON c.CorrecaoId = v.CorrecaoId JOIN FinNotas n ON n.NotaId = c.NotaId WHERE n.MovimentoId = ${agua};
+    DELETE c FROM FinNotasCorrecoes c JOIN FinNotas n ON n.NotaId = c.NotaId WHERE n.MovimentoId = ${agua};
+    DELETE v FROM FinNotasVotos v JOIN FinNotas n ON n.NotaId = v.NotaId WHERE n.MovimentoId = ${agua};
+    DELETE FROM FinNotas WHERE MovimentoId = ${agua}; DELETE FROM FinMovimentosCentro WHERE MovimentoId = ${agua}`);
 
   console.log("== o voto final (o dia de 2027 dado à consulta de verdade) ==");
   let v = await DB.votarFechamento(await pool(), { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_ANA, hoje: "2027-01-31" });

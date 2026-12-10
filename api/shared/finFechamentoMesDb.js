@@ -294,7 +294,7 @@ async function nota(pool, { ref, eu, nivel, hoje = hojeBrasilia() }) {
   const pedida = n.correcoes.find((x) => x.situacao === "PEDIDA") || null;
   return { sucesso: true, hoje, mes: n.mesAuditoria, mesFechado, conselheiros: cons, nota: paraATela(n, { eu, cons, nivel, mesFechado }),
     trilha: trilha.map(({ em, quem, texto }) => ({ em, quem, texto })),
-    correcao: pedida && { ...pedida, possoVotar: cons.some((y) => y.id === eu) && pedida.pedidaPor.id !== eu && !pedida.votos.some((v) => v.membro === eu) && !mesFechado,
+    correcao: pedida && { ...pedida, possoVotar: cons.some((y) => y.id === eu) && pedida.pedidaPor.id !== eu && !n.lancadoPor.includes(eu) && !pedida.votos.some((v) => v.membro === eu) && !mesFechado,
       votos: cons.map((x) => { const v = pedida.votos.find((y) => y.membro === x.id); return { id: x.id, nome: x.nome, eu: x.id === eu, voto: v ? v.voto : null, motivo: v ? v.motivo : null, em: v ? v.em : null }; }) } };
 }
 
@@ -425,13 +425,13 @@ async function votarCorrecao(pool, { id, dados, eu }) {
     const cons = await conselheiros(pedir);
     if (!cons.some((x) => x.id === eu)) return falha({ proibido: true, mensagem: "Só os titulares do Conselho Fiscal conferem o pedido de correção." });
     const x = (await pedir().input("id", sql.Int, id).query(`
-      SELECT c.CorrecaoId, c.NotaId, c.Depois, c.PedidaPor, c.Situacao, n.MovimentoId, m.Tipo, m.DataMovimento FROM FinNotasCorrecoes c WITH (UPDLOCK, HOLDLOCK)
+      SELECT c.CorrecaoId, c.NotaId, c.Depois, c.PedidaPor, c.Situacao, n.MovimentoId, m.Tipo, m.DataMovimento, m.CriadoPor FROM FinNotasCorrecoes c WITH (UPDLOCK, HOLDLOCK)
       JOIN FinNotas n ON n.NotaId = c.NotaId JOIN FinMovimentosCentro m ON m.MovimentoId = n.MovimentoId WHERE c.CorrecaoId = @id`)).recordset[0];
     if (!x) return { naoExiste: true };
     const votos = (await pedir().input("id", sql.Int, id).query(`SELECT MembroId, Voto FROM FinNotasCorrecoesVotos WHERE CorrecaoId = @id`))
       .recordset.map((v) => ({ membro: Number(v.MembroId), voto: v.Voto }));
     const fechados = fechadosDe(await rodadas(pedir));
-    const v = regra.validarVotoCorrecao(dados, { correcao: { situacao: x.Situacao, pedidaPor: Number(x.PedidaPor) }, eu, conselheiros: cons, votos,
+    const v = regra.validarVotoCorrecao(dados, { correcao: { situacao: x.Situacao, pedidaPor: Number(x.PedidaPor), lancadoPor: [Number(x.CriadoPor)] }, eu, conselheiros: cons, votos,
       mesFechado: fechados.has(regra.mesDe(diaDe(x.DataMovimento))) });
     if (!v.ok) return falha(v);
     await pedir().input("id", sql.Int, id).input("m", sql.Int, eu).input("v", sql.NVarChar(7), v.voto).input("motivo", sql.NVarChar(300), v.motivo)

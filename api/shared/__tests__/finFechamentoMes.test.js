@@ -157,6 +157,14 @@ describe("o Conselho confere o pedido de correção (2 de 3)", () => {
     expect(F.validarVotoCorrecao({ voto: "ACEITA" }, ctx({ correcao: { situacao: "ACEITA", pedidaPor: JOAO } }))).toMatchObject({ ok: false, conflito: true });
     expect(F.validarVotoCorrecao({ voto: "ACEITA" }, ctx({ correcao: { situacao: "PEDIDA", pedidaPor: SERGIO } })).ok).toBe(false);
   });
+  test("quem LANÇOU a nota também não confere a correção dela (a mesma pessoa não lança e aprova; A4 do portão de 09/12)", () => {
+    // o conselheiro que também lança pela Geral: a Geral (João) pede a correção da nota que o Sérgio lançou
+    const r = F.validarVotoCorrecao({ voto: "ACEITA" }, ctx({ correcao: { situacao: "PEDIDA", pedidaPor: JOAO, lancadoPor: [SERGIO] } }));
+    expect(r).toEqual({ ok: false, mensagem: "Quem lançou a nota não confere a correção dela." });
+    expect(F.validarVotoCorrecao({ voto: "RECUSA", motivo: "Não confere." }, ctx({ correcao: { situacao: "PEDIDA", pedidaPor: JOAO, lancadoPor: [SERGIO] } })).ok).toBe(false);
+    // os outros conselheiros votam como sempre
+    expect(F.validarVotoCorrecao({ voto: "ACEITA" }, ctx({ eu: ANA, correcao: { situacao: "PEDIDA", pedidaPor: JOAO, lancadoPor: [SERGIO] } })).ok).toBe(true);
+  });
   test("a apuração: 2 aceitam, aceita; 2 recusam, recusada; senão, esperando", () => {
     expect(F.apurarCorrecao([voto(ANA, "ACEITA", "a"), voto(SERGIO, "ACEITA", "b")])).toBe("ACEITA");
     expect(F.apurarCorrecao([voto(ANA, "RECUSA", "a"), voto(SERGIO, "RECUSA", "b")])).toBe("RECUSADA");

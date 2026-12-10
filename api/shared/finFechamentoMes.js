@@ -127,6 +127,8 @@ function validarVotoCorrecao(d, { correcao, eu, conselheiros, votos, mesFechado 
   if (mesFechado) return { ok: false, conflito: true, mensagem: "O mês desta nota já foi fechado pelo Conselho Fiscal." };
   if (correcao.situacao !== "PEDIDA") return { ok: false, conflito: true, mensagem: "Este pedido de correção já foi decidido." };
   if (correcao.pedidaPor === eu) return { ok: false, mensagem: "Quem pediu a correção não confere o próprio pedido." };
+  // a mesma barra do conferir: quem lançou a nota não aprova a mudança do valor dela (a mesma pessoa não lança e aprova)
+  if ([].concat(correcao.lancadoPor ?? []).includes(eu)) return { ok: false, mensagem: "Quem lançou a nota não confere a correção dela." };
   if (votos.some((v) => v.membro === eu)) return { ok: false, conflito: true, mensagem: "Você já conferiu este pedido." };
   if (d.voto === "ACEITA") return { ok: true, voto: "ACEITA", motivo: null };
   if (d.voto !== "RECUSA") return { ok: false, mensagem: "Diga se aceita a correção ou não." };

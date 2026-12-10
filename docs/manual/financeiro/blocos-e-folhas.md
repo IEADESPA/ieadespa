@@ -22,8 +22,38 @@ dela, em **Seus blocos**; a área, os das congregações dela; a Tesouraria Gera
 
 **Bloco novo:** a congregação pede à Tesouraria Geral.
 
-**O cadastro do lote da gráfica ainda não tem tela.** Na Tesouraria Geral, o botão **Cadastrar lote da gráfica** só
-mostra o aviso "O cadastro do lote da gráfica ainda vai ser construído".
+### O lote da gráfica (só a Tesouraria Geral)
+
+Os blocos novos entram no sistema pelo lote que a gráfica imprime. Quem cadastra e marca a chegada é a Tesouraria
+Geral; quem só consulta o Financeiro vê os lotes, mas não vê os botões.
+
+**Cadastrar o lote**, no botão **Cadastrar lote da gráfica** da aba Blocos:
+
+1. Preencha os três campos: o **Ano (série)**, **Quantos blocos** e **A primeira folha** (o número impresso na 1ª
+   folha do 1º bloco).
+2. Em **O sistema calcula**, confira a conta (os blocos × 50 folhas), as folhas do lote e os blocos que serão
+   criados. O bloco tem sempre 50 folhas: não se escolhe.
+3. Toque em **Cadastrar o lote**. Os blocos entram "esperando a gráfica". Uma folha nunca repete de um lote para
+   outro: se repetir, o sistema avisa antes de salvar.
+
+Em **Os lotes**, embaixo, cada lote mostra quantos blocos chegaram e quantos foram entregues, com os links **Os
+blocos ›** e **Marcar a chegada ›**.
+
+**Marcar a chegada** (quando o pacote da gráfica chega):
+
+1. Confira a 1ª folha do 1º bloco e a última folha do último bloco de cada pacote. Em **As folhas que vieram de
+   verdade**, digite **Da folha** e **Até a folha**: uma faixa para cada sequência. Se a gráfica pulou números, use
+   **+ outra faixa**.
+2. Em **Quando chegaram**, a data (já vem com hoje; no celular, vale hoje). **Quem recebeu** é quem está no sistema.
+3. Em **O que o sistema vê**, a régua mostra o que veio e o que foi pulado. A faixa que passa do pedido aparece como
+   **fora do pedido**: ela vale, desde que não repita folha de outro lote.
+4. Toque em **Confirmar a chegada e criar os blocos**. Só os blocos que vieram são criados; os números pulados não viram
+   bloco, e a folha pulada não pode ser lançada.
+
+A faixa precisa começar no início de um bloco (folha terminada em 001 ou 051): se não começar, o sistema avisa antes de
+salvar. Depois da chegada, a tela **Os blocos que vieram** mostra os blocos pedidos, os criados, os números pulados, a
+folha em que o próximo lote começa, a régua e a trilha do lote. Os blocos criados ficam na Tesouraria Geral, prontos
+para a saída a uma congregação (a aba Livro de entrada e saída, abaixo).
 
 ## 2. A aba Folhas do bloco: a folha que não foi usada
 
@@ -72,5 +102,8 @@ a área veem o livro e os blocos que estão com elas agora.
 - **O bloco veio da gráfica sem a folha 70.150:** a congregação marca a 70.150 como Inexistente, com a observação "a
   gráfica pulou o número".
 - **A folha 70.077 sumiu e ninguém sabe dela:** na aba Folhas do bloco, Extraviada, com a observação do que aconteceu.
+- **A gráfica mandou o lote 2027 com um buraco:** o pedido era da 80.001 à 90.000 (200 blocos), mas vieram da 80.001 à
+  85.000 e da 90.001 à 95.000. A Tesouraria Geral marca a chegada com as duas faixas: são criados 200 blocos, os 100 do
+  meio ficam como pulados e a última faixa aparece como fora do pedido.
 - **A congregação Monte Exemplo mudou de bloco no meio:** devolve o bloco com 20 folhas em branco. A Tesouraria Geral
   registra a entrada **Parcial**; as 20 folhas voltam livres para outra entrega.

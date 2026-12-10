@@ -42,12 +42,18 @@ function lerValor(v) {
   } else return null;
   return centavos > 0 && centavos <= MAX_CENTAVOS ? centavos : null;
 }
-/** centavos → o texto que o DECIMAL do banco recebe ("1454.00"), sem passar por número quebrado */
-const decimalDoBanco = (c) => `${Math.trunc(c / 100)}.${String(c % 100).padStart(2, "0")}`;
+/** centavos → o sinal ("-" ou ""), os reais e os 2 algarismos dos centavos, com a conta no valor SEM sinal (o C1 do portão de 10/12/2026: com o
+ *  negativo, o resto da divisão também é negativo e −245050 virava "-2450.-50", que o driver grava como −2.450,00) */
+function partes(c) {
+  const v = Math.abs(c);
+  return { sinal: c < 0 ? "-" : "", inteiro: Math.trunc(v / 100), centavos: String(v % 100).padStart(2, "0") };
+}
+/** centavos → o texto que o DECIMAL do banco recebe ("1454.00", "-2450.50"), sem passar por número quebrado */
+const decimalDoBanco = (c) => { const p = partes(c); return `${p.sinal}${p.inteiro}.${p.centavos}`; };
 /** o DECIMAL que o banco devolve (número ou texto) → centavos */
 const centavosDoBanco = (v) => (v === null || v === undefined ? null : Math.round(Number(v) * 100));
-/** centavos → como a tela mostra ("1.454,00") */
-const reais = (c) => `${milhar(Math.trunc(c / 100))},${String(c % 100).padStart(2, "0")}`;
+/** centavos → como a tela mostra ("1.454,00", "-2.450,50") */
+const reais = (c) => { const p = partes(c); return `${p.sinal}${milhar(p.inteiro)},${p.centavos}`; };
 
 // ---- o mês ----
 
@@ -70,11 +76,24 @@ function dataValida(s) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-/** o dia do lançamento (sem dia = hoje): o mês de agora ou o anterior, nunca depois de hoje; o anterior só se aquele relatório não foi mandado */
-function diaDoLancamento(dia, hoje, mandouOAnterior, abertoDesde = null) {
+// ---- a virada: o sistema começa em 01/01/2027, com os saldos de abertura de 31/12/2026 (shared/finAbertura.js) ----
+
+/** o dia em que o saldo de abertura entra no extrato e o sistema começa (o 1º do ano novo) */
+const DIA_DA_ABERTURA = "2027-01-01";
+const NO_SALDO_DE_ABERTURA = "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.";
+/** o dia é de 2026, que já está no saldo de abertura? Na PRODUÇÃO, sempre: também em dezembro de 2026 (o código chega antes da virada e o de 2026
+ *  entraria duas vezes, no extrato e no saldo de abertura). Na HOMOLOGAÇÃO (o banco "homolog", shared/ambiente.js), antes da virada o de 2026 vale,
+ *  para ele testar em dezembro; depois dela, a mesma regra. Uma regra só para o livro dos departamentos (o I1 do portão de 03/12/2026), o lançar, o
+ *  Pix do membro e o repasse (o F1 do portão de 10/12/2026). */
+const jaNoSaldoDeAbertura = (dia, hoje, { homologacao = false } = {}) => dia < DIA_DA_ABERTURA && (!homologacao || hoje >= DIA_DA_ABERTURA);
+
+/** o dia do lançamento (sem dia = hoje): o mês de agora ou o anterior, nunca depois de hoje, nunca de 2026 (a virada); o anterior só se aquele
+ *  relatório não foi mandado */
+function diaDoLancamento(dia, hoje, mandouOAnterior, abertoDesde = null, { homologacao = false } = {}) {
   const d = tem(dia) ? dia : hoje;
   if (!dataValida(d)) return { ok: false, mensagem: "Confira o dia do lançamento." };
   if (d > hoje) return { ok: false, mensagem: "Depois de hoje: confira a data." };
+  if (jaNoSaldoDeAbertura(d, hoje, { homologacao })) return { ok: false, mensagem: NO_SALDO_DE_ABERTURA };
   const agora = mesDe(hoje), antes = mesAnterior(agora), mes = mesDe(d);
   // "todo mês tem de vir" (o I3 do portão de 03/12/2026): o mês mais antigo ainda sem o relatório, antes do anterior, continua recebendo
   // lançamento (o servidor recusa depois o mês que já tem o relatório)
@@ -355,6 +374,7 @@ function tiraDoBloco({ bloco, lancamentos, excecoes, lancadasSemDados, proxima, 
 module.exports = {
   TIPOS, FORMAS, REFERENTES, MAX_CENTAVOS, MAX_NOME, MAX_MOTIVO,
   lerValor, decimalDoBanco, centavosDoBanco, reais,
+  DIA_DA_ABERTURA, NO_SALDO_DE_ABERTURA, jaNoSaldoDeAbertura,
   mesDe, mesSeguinte, mesAnterior, mesSoma, nomeDoMes, dataValida, diaDoLancamento, primeiroMesAberto, recusaDasMarcadas, recusaDoUltimoComMarcadas, mesDaTela, ultimoDia,
   lerPessoa, validarLinha, excecaoNaPlanilha, validarCorrecao, mudancas,
   montarPlanilha, totaisDoMes, posicoesEmTexto, tiraDoBloco

@@ -15,6 +15,14 @@ describe("o valor digitado vira centavos, sem número quebrado", () => {
     expect(r.reais(145400)).toBe("1.454,00");
     expect(r.reais(5)).toBe("0,05");
   });
+  // o C1 do portão de 10/12/2026: o saldo de abertura NEGATIVO com centavos ia ao banco como "-2450.-50" (o driver grava -2450) e o − R$ 0,50 como "0.-50" (grava 0)
+  test.each([[-245050, "-2450.50"], [-50, "-0.50"], [-99999, "-999.99"], [-5, "-0.05"], [-215000, "-2150.00"], [0, "0.00"], [5, "0.05"], [9999999999, "99999999.99"]])(
+    "%p centavos → %p no banco (o sinal na frente, a conta no valor sem sinal)", (c, texto) => expect(r.decimalDoBanco(c)).toBe(texto));
+  test.each([[-245050, "-2450.50"], [-50, "-0.50"], [-99999, "-999.99"]])("o negativo com centavos volta inteiro do banco: %p", (c, texto) => {
+    expect(r.centavosDoBanco(r.decimalDoBanco(c))).toBe(c);
+    expect(parseFloat(r.decimalDoBanco(c))).toBe(Number(texto));   // o que o driver da produção (tedious) faz com o texto: parseFloat
+  });
+  test.each([[-245050, "-2.450,50"], [-50, "-0,50"], [-5, "-0,05"]])("a tela de um negativo com centavos: %p → %p", (c, texto) => expect(r.reais(c)).toBe(texto));
 });
 
 describe("o mês em que a folha soma", () => {
@@ -36,26 +44,57 @@ describe("o mês em que a folha soma", () => {
 
 describe("o dia do lançamento: o mês de agora ou o anterior, nunca depois de hoje, e o anterior só antes de mandar o relatório", () => {
   const hoje = "2026-12-02";
+  const H = { homologacao: true };   // dezembro de 2026 na HOMOLOGAÇÃO (o de 2026 vale até a virada); a produção está no bloco da virada, abaixo
   test("hoje e um dia do mês anterior valem", () => {
-    expect(r.diaDoLancamento("2026-12-02", hoje, false)).toEqual({ ok: true, dia: "2026-12-02", mes: "2026-12-01" });
-    expect(r.diaDoLancamento("2026-11-30", hoje, false)).toEqual({ ok: true, dia: "2026-11-30", mes: "2026-11-01" });
-    expect(r.diaDoLancamento(undefined, hoje, false)).toEqual({ ok: true, dia: hoje, mes: "2026-12-01" });
+    expect(r.diaDoLancamento("2026-12-02", hoje, false, null, H)).toEqual({ ok: true, dia: "2026-12-02", mes: "2026-12-01" });
+    expect(r.diaDoLancamento("2026-11-30", hoje, false, null, H)).toEqual({ ok: true, dia: "2026-11-30", mes: "2026-11-01" });
+    expect(r.diaDoLancamento(undefined, hoje, false, null, H)).toEqual({ ok: true, dia: hoje, mes: "2026-12-01" });
   });
   test("depois de hoje, antes do mês anterior, a data que não existe e o mês já mandado não valem", () => {
-    expect(r.diaDoLancamento("2026-12-03", hoje, false)).toEqual({ ok: false, mensagem: "Depois de hoje: confira a data." });
-    expect(r.diaDoLancamento("2026-10-31", hoje, false)).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (novembro)." });
-    expect(r.diaDoLancamento("2026-02-30", hoje, false).ok).toBe(false);
-    expect(r.diaDoLancamento("02/12/2026", hoje, false).ok).toBe(false);
-    expect(r.diaDoLancamento("2026-11-30", hoje, true)).toEqual({ ok: false, mensagem: "O relatório de novembro já foi mandado: lance em dezembro." });
+    expect(r.diaDoLancamento("2026-12-03", hoje, false, null, H)).toEqual({ ok: false, mensagem: "Depois de hoje: confira a data." });
+    expect(r.diaDoLancamento("2026-10-31", hoje, false, null, H)).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (novembro)." });
+    expect(r.diaDoLancamento("2026-02-30", hoje, false, null, H).ok).toBe(false);
+    expect(r.diaDoLancamento("02/12/2026", hoje, false, null, H).ok).toBe(false);
+    expect(r.diaDoLancamento("2026-11-30", hoje, true, null, H)).toEqual({ ok: false, mensagem: "O relatório de novembro já foi mandado: lance em dezembro." });
   });
   // o I3 do portão de 03/12/2026: "todo mês tem de vir"; o mês mais antigo ainda sem o relatório continua recebendo lançamento
   test("com outubro ainda sem o relatório, outubro e os meses depois dele valem; antes dele, não", () => {
-    expect(r.diaDoLancamento("2026-10-20", hoje, false, "2026-10-01")).toEqual({ ok: true, dia: "2026-10-20", mes: "2026-10-01" });
-    expect(r.diaDoLancamento("2026-11-05", hoje, false, "2026-10-01")).toEqual({ ok: true, dia: "2026-11-05", mes: "2026-11-01" });
-    expect(r.diaDoLancamento("2026-09-30", hoje, false, "2026-10-01")).toEqual({ ok: false, mensagem: "Só se lança de outubro (o relatório ainda não foi mandado) ao mês de agora." });
+    expect(r.diaDoLancamento("2026-10-20", hoje, false, "2026-10-01", H)).toEqual({ ok: true, dia: "2026-10-20", mes: "2026-10-01" });
+    expect(r.diaDoLancamento("2026-11-05", hoje, false, "2026-10-01", H)).toEqual({ ok: true, dia: "2026-11-05", mes: "2026-11-01" });
+    expect(r.diaDoLancamento("2026-09-30", hoje, false, "2026-10-01", H)).toEqual({ ok: false, mensagem: "Só se lança de outubro (o relatório ainda não foi mandado) ao mês de agora." });
     // o aberto mais antigo é o anterior (ou nenhum): a regra de sempre
-    expect(r.diaDoLancamento("2026-10-31", hoje, false, "2026-11-01")).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (novembro)." });
-    expect(r.diaDoLancamento("2026-10-31", hoje, false, null)).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (novembro)." });
+    expect(r.diaDoLancamento("2026-10-31", hoje, false, "2026-11-01", H)).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (novembro)." });
+    expect(r.diaDoLancamento("2026-10-31", hoje, false, null, H)).toEqual({ ok: false, mensagem: "Só se lança no mês de agora ou no anterior (novembro)." });
+  });
+});
+
+// o F1 do portão de 10/12/2026: a MESMA regra da virada dos departamentos (o I1 do portão de 03/12/2026) no lançar, no Pix do membro e no repasse:
+// o saldo de abertura é o fechamento de 31/12/2026, e o que é de 2026 lançado no módulo novo entraria duas vezes (no extrato e no saldo de abertura)
+describe("a virada: o que é de 2026 já está no saldo de abertura", () => {
+  const NAO_2026 = { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." };
+  const H = { homologacao: true };
+  test("a regra única: na produção, nada antes de 01/01/2027, nem em dezembro; na homologação, o de 2026 vale até a virada", () => {
+    expect(r.DIA_DA_ABERTURA).toBe("2027-01-01");
+    expect(r.jaNoSaldoDeAbertura("2026-12-10", "2026-12-10")).toBe(true);
+    expect(r.jaNoSaldoDeAbertura("2026-12-10", "2026-12-10", { homologacao: false })).toBe(true);
+    expect(r.jaNoSaldoDeAbertura("2026-12-10", "2026-12-10", H)).toBe(false);
+    expect(r.jaNoSaldoDeAbertura("2026-12-31", "2027-01-04", H)).toBe(true);
+    expect(r.jaNoSaldoDeAbertura("2026-12-31", "2027-01-04")).toBe(true);
+    expect(r.jaNoSaldoDeAbertura("2027-01-01", "2027-01-01")).toBe(false);
+    expect(r.jaNoSaldoDeAbertura("2027-01-04", "2027-01-04", H)).toBe(false);
+  });
+  test("lançar na produção (o padrão): dezembro de 2026 não vale; janeiro de 2027 vale", () => {
+    expect(r.diaDoLancamento("2026-12-10", "2026-12-10", false)).toEqual(NAO_2026);
+    expect(r.diaDoLancamento(undefined, "2026-12-10", false)).toEqual(NAO_2026);
+    expect(r.diaDoLancamento("2026-11-30", "2026-12-10", false, null, { homologacao: false })).toEqual(NAO_2026);
+    expect(r.diaDoLancamento("2026-12-31", "2027-01-04", false)).toEqual(NAO_2026);
+    expect(r.diaDoLancamento("2027-01-04", "2027-01-04", false)).toEqual({ ok: true, dia: "2027-01-04", mes: "2027-01-01" });
+  });
+  test("lançar na homologação: dezembro vale até a virada; depois dela, nem o mês ainda aberto de 2026", () => {
+    expect(r.diaDoLancamento("2026-12-10", "2026-12-10", false, null, H)).toEqual({ ok: true, dia: "2026-12-10", mes: "2026-12-01" });
+    expect(r.diaDoLancamento("2026-12-31", "2027-01-04", false, null, H)).toEqual(NAO_2026);
+    expect(r.diaDoLancamento("2026-12-20", "2027-02-03", false, "2026-12-01", H)).toEqual(NAO_2026);
+    expect(r.diaDoLancamento("2027-01-20", "2027-02-03", false, "2026-12-01", H)).toEqual({ ok: true, dia: "2027-01-20", mes: "2027-01-01" });
   });
 });
 

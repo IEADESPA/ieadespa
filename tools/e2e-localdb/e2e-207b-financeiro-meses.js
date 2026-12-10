@@ -49,6 +49,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
 (async () => {
   console.log(`== hoje (Belém): ${hoje}; agora: ${nome(agora)}; o anterior: ${nome(anterior)}; dois meses atrás: ${nome(doisAntes)} ==`);
 
+  // o F1 do portão de 10/12/2026: o roteiro lança com o dia de hoje (dezembro de 2026); roda como a HOMOLOGAÇÃO, onde o de 2026 vale até a virada (a
+  // recusa da produção está provada no e2e-204, 206, 207 e 212)
+  L.comoHomologacao();
   console.log("== o cenário: o lote, as entregas e os dizimistas ==");
   let r = await POST(HB, "lote", geral, { serie: 2026, primeiraFolha: 70001, totalFolhas: 10000 });
   ok(r.status === 201, "o lote 70.001 a 80.000", r.body);

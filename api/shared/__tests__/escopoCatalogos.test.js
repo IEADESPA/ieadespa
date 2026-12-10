@@ -34,7 +34,7 @@ describe("LEITURA", () => {
   });
   test("token forjado e sessão de PIN provisório também são recusados", async () => {
     expect((await chamar("congregacoes", { tk: "lixo.lixo" })).status).toBe(401);
-    expect((await chamar("congregacoes", { tk: token({ via: "PIN", pinProvisorio: true }) })).status).toBe(403);
+    expect((await chamar("congregacoes", { tk: token({ via: "PIN", pinProvisorio: true }) })).status).toBe(401);       // a do PIN provisório, de antes do login novo
   });
   test.each(COM_LOGIN)("%s (referência): qualquer pessoa logada lê, inclusive o membro comum (sessão de PIN)", async (c) => {
     for (const tk of [MEMBRO(), LOCAL(["pessoas"]), GERAL(["pessoas"])]) expect((await chamar(c, { tk })).status).toBe(200);

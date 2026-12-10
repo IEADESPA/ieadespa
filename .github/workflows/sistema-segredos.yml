@@ -1,0 +1,74 @@
+name: Sistema - verificador de segredos
+
+# Issue #92 (04/12/2026): o repositório é público; nenhum segredo pode entrar num commit. Este fluxo roda o gitleaks (versão fixa,
+# com o hash conferido) sobre os COMMITS NOVOS de cada envio e de cada pedido de mesclagem: o envio para um ramo que já existia,
+# os commits desde o último envio; o ramo novo (ou empurrado à força), os commits que não estão na main; o pedido de mesclagem,
+# os commits dele. Achou segredo: o fluxo fica vermelho e mostra o arquivo, a linha, a regra e o commit, nunca o valor (--redact).
+# As exceções (os valores cifrados pelo SOPS e os segredos de mentira dos testes) estão em .gitleaks.toml; os achados antigos do
+# histórico já conferidos (um por linha, pela impressão do achado), no .gitleaksignore, que o gitleaks lê sozinho da raiz.
+#
+# A varredura do HISTÓRICO INTEIRO (todos os ramos), uma vez: Actions → "Sistema - verificador de segredos" → Run workflow →
+# marque "historico". O que ela achar se registra na bancada privada, não aqui (o repositório é público).
+# O que fazer quando acusar: SECRETS.md, seção 11.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      historico:
+        description: "Varrer o histórico inteiro (todos os ramos), uma vez"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: segredos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  segredos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Baixar o gitleaks (versão fixa, hash conferido)
+        env:
+          VERSAO: "8.30.1"
+          HASH: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${VERSAO}/gitleaks_${VERSAO}_linux_x64.tar.gz"
+          echo "${HASH}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+
+      - name: Conferir os commits novos
+        env:
+          EVENTO: ${{ github.event_name }}
+          ANTES: ${{ github.event.before }}
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          HISTORICO: ${{ github.event.inputs.historico }}
+        run: |
+          set -euo pipefail
+          ZERO="0000000000000000000000000000000000000000"
+          if [ "$EVENTO" = "workflow_dispatch" ] && [ "$HISTORICO" = "true" ]; then
+            FAIXA="--all"
+            echo "A varredura do histórico inteiro (todos os ramos)."
+          elif [ "$EVENTO" = "pull_request" ]; then
+            FAIXA="${BASE_PR}..HEAD"
+            echo "Os commits do pedido de mesclagem."
+          elif [ -n "$ANTES" ] && [ "$ANTES" != "$ZERO" ] && git cat-file -e "${ANTES}^{commit}" 2>/dev/null; then
+            FAIXA="${ANTES}..HEAD"
+            echo "Os commits deste envio."
+          else
+            FAIXA="origin/main..HEAD"
+            echo "Ramo novo (ou empurrado à força): os commits que não estão na main."
+          fi
+          echo "Commits a conferir: $(git rev-list --count $FAIXA)"
+          "$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact --verbose --no-banner --log-opts="$FAIXA" .

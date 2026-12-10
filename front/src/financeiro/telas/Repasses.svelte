@@ -3,7 +3,7 @@
        sem nada esperando, manda pela congregação que trouxe o dinheiro (Mandar, fica registrado); a área vê a tabela e abre uma congregação só
        para acompanhar.
      - "Repasses da área": a tabela da área (a Geral: a Igreja toda); clicar abre a congregação.
-     O recibo inteiro abre por cima da tela (VerRecibo): a prévia antes de aceitar e o de verdade depois (com o QR). O servidor confere tudo de
+     O recibo inteiro abre por cima da tela (VerRecibo): a prévia antes de aceitar e o de verdade depois (com o código). O servidor confere tudo de
      novo; os textos e os pedidos estão em ../repasses.ts. -->
 <script lang="ts">
   import { untrack } from "svelte";

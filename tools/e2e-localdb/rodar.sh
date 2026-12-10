@@ -351,6 +351,15 @@ case "$1" in
     migrar 212 2   # a issue #86 (03/12/2026): os centros de custo dos departamentos e das secretarias; o saldo de abertura em grupo (e2e-212)
     base salvar cenario-200
     ;;
+  preparar-190)
+    # FASE 10, os dados que não repetem (#124, 04/12/2026): a partir da base "cenario-189", aplica as da main que vieram depois (300, 301 e 302) e a 190
+    # duas vezes (as chaves calculadas do e-mail, do celular e do nome e os índices; prova a idempotência); salva "cenario-190". O e2e-108 roda nela.
+    cd "$AQUI"
+    base restaurar cenario-189
+    for m in 300 301 302; do migrar $m; done
+    migrar 190 2
+    base salvar cenario-190
+    ;;
   preparar-175)
     # FASE 10 (17/11/2026, raio-x de velocidade): a partir da base "cenario-173", aplica a 175 duas vezes (os índices das tabelas grandes; prova a idempotência);
     # salva "cenario-175" (e2e-88 monta o próprio cenário).
@@ -358,6 +367,22 @@ case "$1" in
     base restaurar cenario-173
     migrar 175 2
     base salvar cenario-175
+    ;;
+  preparar-500)
+    # O LOGIN NOVO (issue #120, 03/12/2026): a partir da base "cenario-189", aplica a 300, a 301 e a 302 (as da produção de 01/12) e a 500 a 504
+    # duas vezes (a senha própria, o aparelho lembrado, a marca da chave, o aviso da provisória na Geral e o aviso do acesso da Geral com as delegações da
+    # Geral canceladas; prova a idempotência); salva "cenario-500" (e2e-500 monta o próprio cenário).
+    cd "$AQUI"
+    base restaurar cenario-189
+    migrar 300 1
+    migrar 301 1
+    migrar 302 1
+    migrar 500 2
+    migrar 501 2
+    migrar 502 2
+    migrar 503 2
+    migrar 504 2
+    base salvar cenario-500
     ;;
   roteiro)
     shift

@@ -137,6 +137,9 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok((await GET(HC, "nao-existe", geral, {})).status === 404 && (await POST(HC, "", geral, {})).status === 404 && (await POST(HS, "", geral, {})).status === 404,
     "uma ação que não existe: 404");
 
+  // o F1 do portão de 10/12/2026: o roteiro lança com o dia de hoje (dezembro de 2026); roda como a HOMOLOGAÇÃO, onde o de 2026 vale até a virada (a
+  // recusa da produção está provada no e2e-204, 206, 207 e 212)
+  L.comoHomologacao();
   console.log("== o cenário: Vila Nova repassa (espécie e Pix) e fecha o mês anterior; a Central só por Pix; Beta lançou e não fechou ==");
   const BETA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Beta E2E'`));
   const AREA_ALFA = Number(await escalar(`SELECT AreaId FROM Congregacoes WHERE CongregacaoId = ${VILA_NOVA}`));
@@ -338,8 +341,11 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(gConv.saldo.etiqueta === "Devolvido" && gConv.saldo.tom === "verm" && gConv.saldo.detalhe === `devolvido em ${dm(hoje)}: a planilha é de 2025`
     && r.body.opcoes.some((x) => x.centro === CONVENCAO) && !r.body.opcoes.some((x) => x.centro === TESOURO), "a Convenção: devolvida, pode lançar de novo", gConv);
   ok(r.body.congregacoes.map((x) => x.centro).join() === [CC_CENTRAL, CC_VILA].join() && r.body.faltam === nAtivas - 2, "as congregações que começaram (a mais nova em cima) e quantas faltam", r.body.congregacoes);
-  ok((await lancar(geral, { centro: CONVENCAO, valor: "2.150,00", sinal: "NEGATIVO", comprovante: arq("planilha do fechamento de 2026 (certa).pdf") })).status === 201,
-    "a Convenção lançada de novo (o devolvido fica guardado)");
+  ok((await lancar(geral, { centro: CONVENCAO, valor: "2.150,50", sinal: "NEGATIVO", comprovante: arq("planilha do fechamento de 2026 (certa).pdf") })).status === 201,
+    "a Convenção lançada de novo, − R$ 2.150,50 (o devolvido fica guardado)");
+  // o C1 do portão de 10/12/2026: o negativo com centavos ia ao banco como "-2150.-50" e ficava − R$ 2.150,00
+  ok(Math.round(Number(await escalar(`SELECT Valor FROM FinSaldosAbertura WHERE CentroCustoId = ${CONVENCAO} AND Situacao = N'CONSELHO'`)) * 100) === -215050,
+    "guardado com o sinal E os centavos: − R$ 2.150,50");
   ok(Number(await escalar(`SELECT COUNT(*) FROM FinSaldosAbertura WHERE CentroCustoId = ${CONVENCAO}`)) === 2, "2 linhas da Convenção: a devolvida e a nova");
   r = await aberturas(paulo);
   ok(r.body.paraConferir.map((x) => x.nome).join() === "Central E2E,Convenção" && r.body.jaValem.map((x) => x.nome).join() === "Tesouro Geral,Presidente,Vila Nova E2E",
@@ -399,6 +405,25 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   r = await saldo(geral, { area: AREA_ALFA });
   ok(r.body.numeros[1].valor === 6000 + 245000 + valorBeta && r.body.numeros[2].valor === 4832000 + 12000 && r.body.numeros[0].valor === r.body.numeros[1].valor + r.body.numeros[2].valor,
     "das congregações + Vila Nova e Beta; da Geral + o Tesouro (a Convenção no Conselho e o Presidente zero não mudam)", r.body.numeros);
+
+  console.log("== o saldo NEGATIVO com centavos vale inteiro (o C1 do portão de 10/12/2026): a Convenção (− R$ 2.150,50) e a Central (− R$ 0,50) ==");
+  // a Central (R$ 300,00, ainda no Conselho Fiscal) volta à Geral e é lançada de novo com − R$ 0,50
+  ok((await votar(paulo, { id: ID_CENTRAL, voto: "DEVOLVE", motivo: "o saldo certo é negativo" })).body.situacao === "DEVOLVIDO", "Paulo devolve a Central");
+  ok((await lancar(geral, { centro: CC_CENTRAL, valor: "0,50", sinal: "NEGATIVO", comprovante: arq("planilha-2026-central.pdf") })).status === 201, "a Central lançada de novo: − R$ 0,50");
+  const ID_CENTRAL2 = await saldoId(CC_CENTRAL);
+  ok(Math.round(Number(await escalar(`SELECT Valor FROM FinSaldosAbertura WHERE SaldoAberturaId = ${ID_CENTRAL2}`)) * 100) === -50, "guardado − R$ 0,50 (antes: zero)");
+  ok((await aberturas(paulo)).body.paraConferir.find((x) => x.id === ID_CENTRAL2).valor === -50, "o conselheiro vê − R$ 0,50");
+  const ID_CONV2 = await saldoId(CONVENCAO);
+  for (const id of [ID_CONV2, ID_CENTRAL2]) {
+    ok((await votar(paulo, { id, voto: "CONFIRMA" })).status === 200 && (await votar(sergio, { id, voto: "CONFIRMA" })).body.situacao === "VALE", `o saldo ${id} vale (2 de 3)`);
+  }
+  const movimento = async (id) => Math.round(Number(await escalar(`SELECT m.Valor FROM FinSaldosAbertura s JOIN FinMovimentosCentro m ON m.MovimentoId = s.MovimentoId
+    WHERE s.SaldoAberturaId = ${id} AND m.Tipo = 'ABERTURA'`)) * 100);
+  ok((await movimento(ID_CONV2)) === -215050, "o movimento ABERTURA da Convenção no livro: − R$ 2.150,50", await movimento(ID_CONV2));
+  ok((await movimento(ID_CENTRAL2)) === -50, "o movimento ABERTURA da Central no livro: − R$ 0,50", await movimento(ID_CENTRAL2));
+  cg = (await saldo(geral, { congregacao: CENTRAL })).body.congregacao;
+  ok(cg.abertura && cg.abertura.valor === -50 && cg.naGeral === 7000 - 50 && cg.linhas[cg.linhas.length - 1].valor === -50,
+    "o extrato da Central: a linha do saldo de abertura (− R$ 0,50) e R$ 69,50 na Geral (o Pix de R$ 70,00 menos R$ 0,50)", { abertura: cg.abertura, naGeral: cg.naGeral, linhas: cg.linhas });
 
   fim("e2e-209 (o saldo de cada congregação e os saldos de abertura)");
 })().catch((e) => { console.error(e); process.exit(1); });

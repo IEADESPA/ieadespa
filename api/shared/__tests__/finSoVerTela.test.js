@@ -80,7 +80,7 @@ const PODE_GRAVAR = new Set(["guardarGrafico", "apagarGrafico"]);
 describe("toda tela que grava esconde a gravação de quem só vê", () => {
   const G = gravacoes();
   test("as gravações conhecidas estão na lista (a varredura acha os POST)", () => {
-    for (const n of ["salvarLinhas", "corrigirLinha", "lancarAbertura", "votarAbertura", "virarPix", "anotarMandado", "lancarNoCentro", "estornarNoCentro",
+    for (const n of ["salvarLinhas", "corrigirLinha", "lancarAbertura", "votarAbertura", "lancarGrupoAbertura", "virarPix", "anotarMandado", "lancarNoCentro", "estornarNoCentro",
       "ligarPix", "excluirPix", "desligarPix", "responderNota", "informarPrestacao", "pedirReabertura", "registrarMinisterio", "ratearRepasses",
       "estornarLinhas", "mandarRepasse", "aceitarRepasse"]) expect(G).toContain(n);
   });

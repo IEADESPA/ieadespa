@@ -1,6 +1,5 @@
-// shared/sessaoLideranca.js (vD.4, 07/10/2026) — o que o login da liderança faz DEPOIS da senha certa, em módulo
-// próprio, porque agora duas rotas concluem o login: LoginSecretaria (quem não tem segundo fator) e SegundoFator
-// (depois da chave de acesso ou do código). O texto das regras é o mesmo que estava em LoginSecretaria/index.js.
+// shared/sessaoLideranca.js (vD.4, 07/10/2026) — a sessão da LIDERANÇA: as linhas de cargo da pessoa e o crachá (concessões, escopo, termos).
+// Login novo (#120, 03/12/2026): quem chama é shared/entradaPessoa.js (auth/entrar, auth/criar-senha, auth/segundo-fator, auth/renovar).
 const auth = require("./auth");
 const { sql } = require("./db");
 const { resolverEscopoCongregacoes, resolverNomeExtensao } = require("./escopo");
@@ -15,7 +14,7 @@ const { permissoesComRecertificacaoExpirada } = require("./compliance");
 // (GestaoPessoas) e não volta a entrar pela senha. Sem linha, o login responde como para quem não é da liderança. Serve às duas etapas (`reler`).
 async function buscarLiderancas(pool, matricula) {
   const result = await pool.request().input("mat", sql.Int, matricula).query(`
-    SELECT l.MembroId AS membroId, l.PapelId AS papelId, l.EscopoTipo AS escopoTipo, l.EscopoId AS escopoId, l.SenhaHash AS senhaHash,
+    SELECT l.MembroId AS membroId, l.PapelId AS papelId, l.EscopoTipo AS escopoTipo, l.EscopoId AS escopoId,
            l.DepartamentoId AS departamentoId,
            CONVERT(varchar(10), l.AtivoAte, 120) AS ativoAte,
            p.Nome AS papelNome, p.Nivel AS papelNivel, p.Permissoes AS permissoesStr, m.Nome AS nome,
@@ -29,14 +28,8 @@ async function buscarLiderancas(pool, matricula) {
   return result.recordset.filter((l) => l.ativo === 1 || l.ativo === true);
 }
 
-// vB.9 — achado real (v4.5): com mais de um cargo, confere a senha contra TODAS as linhas com hash e, entre as que baterem, escolhe a de MAIOR
-// amplitude territorial (RANKING_NIVEL) — critério único e sempre o mesmo.
-function escolherPelaSenha(linhas, senha) {
-  const candidatas = linhas.filter((l) => l.senhaHash && auth.verificarSenha(senha, l.senhaHash));
-  if (candidatas.length === 0) return null;
-  candidatas.sort((a, b) => (auth.RANKING_NIVEL[b.papelNivel] || 0) - (auth.RANKING_NIVEL[a.papelNivel] || 0));
-  return candidatas[0];
-}
+// (Login novo, #120: a escolha do cargo pela senha saiu — a senha é uma por pessoa; com mais de um cargo, shared/entradaPessoa.escolherCargo fica com o de
+// maior alcance, fora os suspensos.)
 
 // A segunda etapa recebe só a matrícula e o cargo pelo bilhete; a linha é relida do banco (nada de permissão vem do bilhete).
 async function reler(pool, { membroId, papelId, escopoTipo, escopoId }) {
@@ -49,7 +42,9 @@ const suspensa = (lideranca, hoje) => !!(lideranca.ativoAte && lideranca.ativoAt
 
 // Monta a sessão e a resposta do login. `fator` = { via: "CHAVE" | "CODIGO" | "NENHUM", em: Date.now() } (vD.4): fica na sessão para a
 // confirmação reforçada dos quatro atos saber se a confirmação é recente.
-async function concluirLogin(pool, req, lideranca, { fator }) {
+// `sid` (login novo, #120): o aparelho lembrado renova a MESMA sessão (a mesma linha de SessoesAtivas, que "Sair" e "Minhas sessões" encerram): o token é
+// reassinado com o crachá relido do banco, sem abrir linha nova.
+async function concluirLogin(pool, req, lideranca, { fator, sid = null }) {
   const hoje = hojeBrasilia();
   const permissoesProprias = lideranca.permissoesStr ? lideranca.permissoesStr.split(",").map((p) => p.trim()).filter(Boolean) : [];
 
@@ -80,7 +75,7 @@ async function concluirLogin(pool, req, lideranca, { fator }) {
 
   // vB.9 — trilha de sessão: o dispositivo (User-Agent) que logou.
   const dispositivoInfo = (req.headers && (req.headers["user-agent"] || req.headers["User-Agent"])) || null;
-  const token = await auth.criarSessao(pool, sql, {
+  const claims = {
     membroId: lideranca.membroId,
     nome: lideranca.nome,
     tipo: lideranca.papelNome,
@@ -89,7 +84,8 @@ async function concluirLogin(pool, req, lideranca, { fator }) {
     // fecho da v7.5 — a sessão nasceu da SENHA de acesso administrativo (via "SENHA"); as rotas que dependem de "ser a liderança" exigem isso.
     via: "SENHA",
     fator: fator || { via: "NENHUM", em: Date.now() }
-  }, dispositivoInfo);
+  };
+  const token = sid ? auth.reassinarSessao({ ...claims, sid }) : await auth.criarSessao(pool, sql, claims, dispositivoInfo);
   const sessao = auth.getSessao(token);
 
   return {
@@ -110,4 +106,4 @@ async function concluirLogin(pool, req, lideranca, { fator }) {
   };
 }
 
-module.exports = { buscarLiderancas, escolherPelaSenha, reler, suspensa, concluirLogin };
+module.exports = { buscarLiderancas, reler, suspensa, concluirLogin };

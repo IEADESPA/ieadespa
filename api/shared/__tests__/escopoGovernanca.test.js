@@ -147,11 +147,11 @@ describe.each(INSTITUCIONAIS)("%s — institucional: só o geral", (_nome, handl
 // =====================================================================================================================
 describe("GetOrgaos", () => {
   const orgaoNovo = { orgaoId: 15, sigla: "NOVO", nome: "Novo órgão", quorumMinimoPct: null, quorumDeliberativoPct: null, faltasParaPerdaAssento: null };
-  test("GET exige sessão: sem sessão 401 (antes era público); PIN provisório 403; PIN comum e liderança leem", async () => {
+  test("GET exige sessão: sem sessão 401 (antes era público); PIN provisório (de antes do login novo) 401; PIN comum e liderança leem", async () => {
     quando(/FROM Orgaos ORDER BY OrgaoId/, [orgaoNovo]);
     expect((await chamar(hOrgaos, {})).status).toBe(401);
     expect(nada()).toBe(0);
-    expect((await chamar(hOrgaos, { token: tokenDe(20, { via: "PIN", pinProvisorio: true }) })).status).toBe(403);
+    expect((await chamar(hOrgaos, { token: tokenDe(20, { via: "PIN", pinProvisorio: true }) })).status).toBe(401);
     expect(nada()).toBe(0);
     expect((await chamar(hOrgaos, { token: PIN() })).status).toBe(200);
     const r = await chamar(hOrgaos, { token: LOCAL(["pessoas"]) });
@@ -867,9 +867,9 @@ describe("GestaoEnquetes", () => {
 
   describe("GET", () => {
     beforeEach(montaTudo);
-    test("sem sessão 401; PIN provisório 403 (nada lido)", async () => {
+    test("sem sessão e PIN provisório (de antes do login novo): 401 (nada lido)", async () => {
       expect((await chamar(hEnquetes, {})).status).toBe(401);
-      expect((await chamar(hEnquetes, { token: tokenDe(20, { via: "PIN", pinProvisorio: true }) })).status).toBe(403);
+      expect((await chamar(hEnquetes, { token: tokenDe(20, { via: "PIN", pinProvisorio: true }) })).status).toBe(401);
       expect(nada()).toBe(0);
     });
     test("membro (PIN) só vê as enquetes em que está no público, e nelas só a própria participação", async () => {
@@ -1183,9 +1183,9 @@ describe("GestaoMediacoesArbitragens", () => {
   });
 
   describe("instaurar (POST)", () => {
-    test("sem sessão 401; PIN provisório 403", async () => {
+    test("sem sessão e PIN provisório (de antes do login novo): 401", async () => {
       expect((await chamar(hMediacoes, { metodo: "POST", corpo: caso() })).status).toBe(401);
-      expect((await chamar(hMediacoes, { metodo: "POST", token: tokenDe(20, { via: "PIN", pinProvisorio: true }), corpo: caso() })).status).toBe(403);
+      expect((await chamar(hMediacoes, { metodo: "POST", token: tokenDe(20, { via: "PIN", pinProvisorio: true }), corpo: caso() })).status).toBe(401);
       expect(nada()).toBe(0);
     });
     test("membro que É uma das partes instaura o caso (grava com ele como instaurador)", async () => {

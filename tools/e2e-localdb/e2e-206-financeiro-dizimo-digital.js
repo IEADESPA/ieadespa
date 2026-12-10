@@ -112,6 +112,19 @@ const ligarEm = (token, id, folha) => ({ handler: "finDizimoDigital", acao: "lig
     (${MARIA}, N'Maria Teste Central', ${CENTRAL}, 'ATIVO'), (${INATIVO}, N'Ivo Teste Inativo', ${VILA_NOVA}, 'INATIVO'), (${APAGADO}, N'Abel Teste Apagado', ${VILA_NOVA}, 'ATIVO'),
     (${RUTE}, N'Rute Teste Beta', 3, 'ATIVO')`);
   await q(`INSERT INTO SolicitacoesTitularLGPD (MembroId, Tipo, Status) VALUES (${APAGADO}, 'EXCLUSAO', 'ATENDIDA')`);
+  // o F1 do portão de 10/12/2026: o LocalDB do roteiro é a PRODUÇÃO, onde nada de 2026 entra, nem em dezembro: nem o Pix que o membro informa nem o
+  // lançamento. Daqui em diante o roteiro roda como a HOMOLOGAÇÃO (lib.comoHomologacao), onde o de 2026 vale até a virada
+  const AMB = require(path.join(API, "shared/ambiente.js"));
+  ok((await AMB.ehHomologacao(await require(path.join(API, "shared/db.js")).getPool())) === false, "o LocalDB do roteiro é a produção (o nome do banco não tem \"homolog\")");
+  if (hoje < "2027-01-01") {
+    const antesVirada = await retratoFin();
+    r = await informar(HELENA, "350,00", `${hoje}T09:15`);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: informe o Pix feito a partir de 01/01/2027.", "na produção, o Pix de hoje não vale: 422", r.body);
+    r = await salvar(local, VILA_NOVA, ultimoAnterior, [dizimo(70051, LUCAS, "50,00")]);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "nem o lançamento: 422", r.body);
+    ok((await retratoFin()) === antesVirada && Number(await escalar(`SELECT COUNT(*) FROM FinDizimosDigitais`)) === 0, "na produção, nada gravado");
+  }
+  L.comoHomologacao();
   r = await salvar(local, VILA_NOVA, ultimoAnterior, [dizimo(70051, LUCAS, "50,00"), dizimo(70052, LUCAS, "60,00")]);
   ok(r.status === 200, `Vila Nova lançou a 70.051 e a 70.052 em ${ultimoAnterior} (antes de qualquer Pix)`, r.body);
 

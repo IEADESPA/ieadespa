@@ -46,7 +46,7 @@
   const proximo = $derived(cartoes.find((c) => c.estado === "depois") ?? null);
   const nRepasses = $derived((painel.repasses ?? []).length);
   const restoPix = $derived(R.pix - R.pixes.reduce((t, x) => t + x.valor, 0));
-  const previa = $derived(reciboPrevisto(painel, ent, quem, location.host));
+  const previa = $derived(reciboPrevisto(painel, ent, quem));
   const textoBotao = $derived(f ? `Aceitar, fechar ${mes} e dar o recibo` : "Aceitar e dar o recibo");
 
   const diaHora = (x: PixDoRepasse): string => (x.dia ? `${x.dia.slice(8, 10)}/${x.dia.slice(5, 7)}` : "—");
@@ -94,7 +94,7 @@
       <div class="lc"><Bola n={1} estado="ok" tam={22} /><div class="lc-txt"><strong>Lançado</strong><span>Pix {reais(R.pix)} · espécie {reais(R.especie)}</span></div><span class="v">{emReais(R.lancado)}</span></div>
       <div class="lc"><Bola n={2} estado="ok" tam={22} /><div class="lc-txt"><strong>Pix: {R.nPix} {R.nPix === 1 ? "lançado" : "lançados"}</strong><span>confira no extrato da conta geral</span></div><span class="v verde">{reais(R.pix)}</span></div>
       <div class="lc"><Bola n={3} estado="ok" tam={22} /><div class="lc-txt"><strong>Espécie: {quemTrouxe ? `${quemTrouxe} entregou` : "entregue"}</strong><span>{esp.bate ? "bate com o lançado" : `ficam ${reais(esp.fica)} com ${C}`}</span></div>{@render campoEspecie(92, false)}</div>
-      <div class="lc"><Bola n={4} estado="agora" tam={22} /><div class="lc-txt"><strong>Recebido neste repasse</strong><span>recibo {reciboCurto(R.reciboPrevisto)} · uma via, com o QR</span></div><span class="v grande">{emReais(rec)}</span></div>
+      <div class="lc"><Bola n={4} estado="agora" tam={22} /><div class="lc-txt"><strong>Recebido neste repasse</strong><span>recibo {reciboCurto(R.reciboPrevisto)} · uma via</span></div><span class="v grande">{emReais(rec)}</span></div>
     </section>
     {#if f}
       <section class="cartao quinto" aria-label="O relatório de {mes} fecha">
@@ -140,7 +140,7 @@
         </Passo>
       </div>
       <div class="col">
-        <Passo n={4} estado="agora" titulo="Aceitar e dar o recibo" sub="recibo {reciboCurto(R.reciboPrevisto)} · uma via, com as assinaturas e o QR">
+        <Passo n={4} estado="agora" titulo="Aceitar e dar o recibo" sub="recibo {reciboCurto(R.reciboPrevisto)} · uma via, com as assinaturas">
           <div class="p4">
             <button type="button" class="mini" aria-label="Ver o recibo inteiro" onclick={() => onprevia(previa)}><ReciboPapel d={previa} largura={92} /></button>
             <div class="p4-txt">

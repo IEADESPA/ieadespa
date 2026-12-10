@@ -451,13 +451,11 @@ export interface AreaRepasses {
     readonly comEla: number;
   }[];
 }
-/** o recibo do repasse aceito (financeiro/repasses/recibo): o QR vem como o lado e o caminho do SVG */
+/** o recibo do repasse aceito (financeiro/repasses/recibo): com o código; o QR volta com a 2ª leva */
 export interface ReciboRepasse {
   readonly congregacao: { readonly nome: string; readonly area: string | null };
   readonly repasse: Repasse;
   readonly codigo: string;
-  readonly url: string;
-  readonly qr: { readonly lado: number; readonly caminho: string };
   readonly doMes: readonly { readonly numero: number; readonly periodo: string; readonly recebido: number | null; readonly recibo: string | null; readonly situacao: string; readonly ultimo: boolean }[];
 }
 
@@ -486,8 +484,6 @@ export interface DadosDoRecibo {
   readonly aceitoPor: string | null;
   readonly emitido: string;
   readonly codigo: string | null;
-  readonly endereco: string;
-  readonly qr: { readonly lado: number; readonly caminho: string } | null;
 }
 
 // ---- o caixa único (parte 6; rodada 21, "r21-caixa", opção 1: só da Tesouraria Geral, em 4 passos) ----

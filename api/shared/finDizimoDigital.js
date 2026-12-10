@@ -21,8 +21,9 @@ const tem = (v) => v !== undefined && v !== null && v !== "";
 const milhar = (x) => Number(x).toLocaleString("pt-BR");
 
 /** o que o membro informa: { valor, pixEm: "AAAA-MM-DDTHH:MM" } → { ok, valor (centavos), pixEm (com os segundos), dia }. O dia do Pix: o mês de agora
- *  ou o anterior, nunca depois de hoje (a mesma janela do lançamento). */
-function validarInforme(d, hoje) {
+ *  ou o anterior, nunca depois de hoje (a mesma janela do lançamento) e nunca de 2026, que já está no saldo de abertura (a regra da virada,
+ *  L.jaNoSaldoDeAbertura; o F1 do portão de 10/12/2026). */
+function validarInforme(d, hoje, { homologacao = false } = {}) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return { ok: false, mensagem: "Informe o valor do Pix." };
   const valor = L.lerValor(d.valor);
   if (valor === null) return { ok: false, mensagem: "Informe o valor do Pix." };
@@ -30,6 +31,7 @@ function validarInforme(d, hoje) {
   if (!m || !L.dataValida(m[1])) return { ok: false, mensagem: "Informe o dia e a hora do Pix." };
   const dia = m[1];
   if (dia > hoje) return { ok: false, mensagem: "O dia do Pix é depois de hoje: confira a data." };
+  if (L.jaNoSaldoDeAbertura(dia, hoje, { homologacao })) return { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: informe o Pix feito a partir de 01/01/2027." };
   const antes = L.mesAnterior(L.mesDe(hoje));
   if (dia < antes) return { ok: false, mensagem: `Só se informa o Pix deste mês ou do anterior (${L.nomeDoMes(antes)}).` };
   return { ok: true, valor, pixEm: `${dia}T${m[2]}:${m[3]}:00`, dia };

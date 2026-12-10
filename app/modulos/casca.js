@@ -78,7 +78,10 @@ const ICONES_CASCA = {
   hospital: "M4 21V7h16v14M9 21v-4h6v4M12 10v4M10 12h4M8 7V3h8v4",
   prancheta: "M8 4h8v3H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4",
   bandeja: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5",
-  transferir: "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"
+  transferir: "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4",
+  // o olho do campo de senha ("Crie a sua senha", r37-senha): aberto mostra a senha; riscado esconde de novo
+  olho: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  olhoRiscado: "M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"
 };
 // o desenho do ícone (texto fixo: o nome vem de lista fechada; nome desconhecido não desenha nada)
 function iconeSvg(nome, tam) {
@@ -635,7 +638,7 @@ function desenharMeuPerfilCasca(jaCarregado) {
   const chaves = Array.isArray(d.chaves) ? d.chaves.length : null;
   const sessoes = Array.isArray(d.sessoes) ? d.sessoes : null;
   const aparelhos = sessoes === null ? `<p class="subtitle">${esperando}</p>`
-    : sessoes.length ? sessoes.slice(0, 3).map((s) => `<div class="perfil-aparelho">${iconeSvg(/android|iphone|celular|mobile/i.test(String(s.dispositivoInfo || "")) ? "celular" : "notebook", 20)}<div class="perfil-aparelho-textos"><strong>${escaparHtmlEbd(String(s.dispositivoInfo || "Aparelho").slice(0, 60))}</strong><span>entrou em ${escaparHtmlEbd(new Date(s.criadoEm).toLocaleDateString("pt-BR"))}</span></div><button type="button" class="btn-link btn-link-perigo" data-on-click="encerrarSessaoAcao" data-args-click="${argsAttr(String(s.sessaoId))}">Sair deste aparelho</button></div>`).join("")
+    : sessoes.length ? sessoes.slice(0, 3).map((s) => `<div class="perfil-aparelho">${iconeSvg(/android|iphone|celular|mobile/i.test(String(s.dispositivoInfo || "")) ? "celular" : "notebook", 20)}<div class="perfil-aparelho-textos"><strong>${escaparHtmlEbd(String(s.dispositivoInfo || "Aparelho").slice(0, 60))}</strong><span>${s.atual ? "este aparelho · " : ""}entrou em ${escaparHtmlEbd(new Date(s.criadoEm).toLocaleDateString("pt-BR"))}${s.lembrarAte ? ` · lembrado até ${escaparHtmlEbd(new Date(s.lembrarAte + "Z").toLocaleDateString("pt-BR"))}` : ""}</span></div><button type="button" class="btn-link btn-link-perigo" data-on-click="encerrarSessaoAcao" data-args-click="${argsAttr(String(s.sessaoId))}">Sair deste aparelho</button></div>`).join("")
       : `<p class="subtitle">Nenhum outro aparelho com a sua sessão aberta.</p>`;
   caixa.innerHTML = `
     <section class="perfil-cartao" data-qual="dados" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("dados")}"><h2>${iconeSvg("pessoa", 20)}Meus dados</h2><p class="perfil-resumo-cel">nome, contato, endereço</p>
@@ -648,7 +651,7 @@ function desenharMeuPerfilCasca(jaCarregado) {
     </section>
     <section class="perfil-cartao" data-qual="seguranca" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("seguranca")}"><h2>${iconeSvg("chave", 20)}Segurança</h2><p class="perfil-resumo-cel">chave do aparelho e senha</p>
       ${lideranca ? linhaPerfil("Chave deste aparelho", chaves === null ? esperando : chaves ? `<span class="chip-casca chip-emdia">Ativa</span> entra com a digital ou o rosto` : "nenhuma ainda", linkPerfil("seguranca", chaves ? "Ver" : "Cadastrar")) : ""}
-      ${linhaPerfil(lideranca ? "Senha" : "PIN", "••••••••", linkPerfil("dados", "Trocar"))}
+      ${linhaPerfil("Senha", "••••••••", linkPerfil("seguranca", "Trocar"))}
       ${lideranca ? linhaPerfil("Chaves cadastradas", chaves === null ? esperando : String(chaves), linkPerfil("seguranca", "Ver")) : ""}
     </section>
     <section class="perfil-cartao" data-qual="aparelhos" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("aparelhos")}"><h2>${iconeSvg("notebook", 20)}Aparelhos de confiança</h2><p class="perfil-resumo-cel">onde a sua sessão está aberta</p>${aparelhos}

@@ -9,7 +9,6 @@
 // - Nada se apaga: o erro se corrige com ESTORNO (o movimento contrário, com o motivo), uma vez só. O livro pode ficar negativo (em vermelho).
 // Telas: o painel é o r21-tesouro (op. 1), o livro é o extrato do r27 e o cartão de lançar é o do r21-caixa, passo 3. Valores em centavos.
 const L = require("./finLancamentos");
-const { DIA_DA_ABERTURA } = require("./finAbertura");
 
 /** as categorias da entrada, na ordem do formulário */
 const CATEGORIAS = [["OFERTA_CULTO", "Oferta de culto"], ["MENSALIDADES", "Mensalidades"], ["OUTRA", "Outra entrada"]];
@@ -21,13 +20,12 @@ const inteiro = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? 
 const ehDoDepartamento = (tipo) => TIPOS_DO_DEPARTAMENTO.includes(tipo);
 
 /** o dia do movimento (sem dia = hoje): o mês de agora ou o anterior, nunca depois de hoje, e nunca antes de 01/01/2027: o que é de 2026 já está no
- *  saldo de abertura. Na PRODUÇÃO isso vale sempre, também em dezembro de 2026 (o código chega antes da virada; I1 do portão, 03/12/2026). Na
- *  HOMOLOGAÇÃO (o banco "homolog", shared/ambiente.js), antes da virada o de 2026 vale, para ele testar em dezembro; depois dela, a mesma regra */
+ *  saldo de abertura (a regra da virada, L.jaNoSaldoDeAbertura: na produção, também em dezembro de 2026; na homologação, o de 2026 vale até a virada) */
 function diaDoMovimento(dia, hoje, { homologacao = false } = {}) {
   const d = dia === undefined || dia === null || dia === "" ? hoje : dia;
   if (!L.dataValida(d)) return { ok: false, mensagem: "Confira o dia." };
   if (d > hoje) return { ok: false, mensagem: "Depois de hoje: confira a data." };
-  if (d < DIA_DA_ABERTURA && (!homologacao || hoje >= DIA_DA_ABERTURA)) return { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." };
+  if (L.jaNoSaldoDeAbertura(d, hoje, { homologacao })) return { ok: false, mensagem: L.NO_SALDO_DE_ABERTURA };
   const agora = L.mesDe(hoje), antes = L.mesAnterior(agora), mes = L.mesDe(d);
   if (mes !== agora && mes !== antes) return { ok: false, mensagem: `Só se lança no mês de agora ou no anterior (${L.nomeDoMes(antes)}).` };
   return { ok: true, dia: d };

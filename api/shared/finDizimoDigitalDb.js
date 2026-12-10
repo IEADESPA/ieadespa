@@ -14,6 +14,7 @@ const auth = require("./auth");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
+const ambiente = require("./ambiente");
 const { criarNotificacao } = require("./notificacoes");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
 const { FAIXAS } = require("./finLancamentosDb");
@@ -37,7 +38,7 @@ const paraLigarTexto = (n) => (n === 1 ? "Há 1 dízimo por Pix para ligar" : `H
 
 // O membro informa um Pix. `membroId` é o da sessão (a rota confere com exigirTitular).
 async function informar(pool, { membroId, dados }) {
-  const v = regra.validarInforme(dados, hojeBrasilia());
+  const v = regra.validarInforme(dados, hojeBrasilia(), { homologacao: await ambiente.ehHomologacao(pool) });
   if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
   const t = await abrirTransacao(pool);
   let ok = false;

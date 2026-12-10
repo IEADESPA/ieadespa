@@ -22,7 +22,7 @@
       <strong>{previa ? "Assim sai o recibo" : `Recibo nº ${d.numero}`}</strong>
       <button bind:this={botao} type="button" class="fechar" onclick={onfechar}><Icone nome="fechar" tam={16} traco={2.2} />Fechar</button>
     </div>
-    {#if previa}<p class="nota">O número é o próximo do ano; o QR e o código saem ao aceitar.</p>{/if}
+    {#if previa}<p class="nota">O número é o próximo do ano; o código sai ao aceitar.</p>{/if}
     <ReciboPapel {d} {largura} />
   </div>
 </div>

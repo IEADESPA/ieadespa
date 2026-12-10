@@ -13,6 +13,7 @@ const auth = require("./auth");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
+const ambiente = require("./ambiente");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao, marcarExcecaoNaTransacao } = require("./finBlocosDb");
 const regraBlocos = require("./finBlocos");
 const regra = require("./finLancamentos");
@@ -25,6 +26,10 @@ const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const MAX_LINHAS = 200;          // uma planilha cheia (quatro blocos) de uma vez
 const MAX_FOLHA = 999999999;
 const EXCLUIDO_LGPD = "EXISTS (SELECT 1 FROM SolicitacoesTitularLGPD s WHERE s.MembroId = m.MembroId AND s.Tipo = 'EXCLUSAO' AND s.Status = 'ATENDIDA')";
+// quem a procura do dizimista traz: o ativo, sem quem pediu a exclusão pela LGPD (a resposta de 26/11), da congregação de quem lança (a decisão
+// dele de 09/12/2026: a congregação acha só os membros dela; a Geral, a Igreja inteira; o visitante e quem é de fora vão pelo nome digitado). A mesma
+// régua vale para quem se escolhe ao gravar. O escopo é o do resto do Financeiro (auth.estaNoEscopo, pelo nome da congregação do membro).
+const PROCURAVEL = `m.Status = 'ATIVO' AND NOT ${EXCLUIDO_LGPD}`;
 // o dia em Belém de um carimbo gravado em UTC (a hora do registro)
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
@@ -168,13 +173,20 @@ async function planilha(pool, { congregacaoId, mes, podeLancar }) {
   };
 }
 
-// O membro escolhido em cada linha existe? (a chave estrangeira recusaria com erro do banco; aqui vira a mensagem da folha)
-async function membrosQueFaltam(t, linhas) {
+// A primeira linha cujo membro não vale (ou null). A escolha NOVA de quem deu segue a procura do dizimista (#90, S7): o ativo, sem a exclusão pela
+// LGPD, da congregação de quem lança; quem a procura não traz responde como quem não existe, e o nome dele não chega à planilha. O membro que vem do
+// próprio registro (o do Pix ligado à folha, o que a correção mantém: `membroDoRegistro`) só precisa existir, mesmo que tenha mudado de congregação
+// depois. A chave estrangeira recusaria com erro do banco; aqui vira a mensagem.
+async function linhaComMembroQueNaoVale(t, usuario, linhas) {
   const ids = [...new Set(linhas.map((l) => l.membroId).filter(Boolean))];
-  if (!ids.length) return new Set();
-  const achados = (await pedidoNaTransacao(t).input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
-    .query(`SELECT MembroId FROM MembroReferencia WHERE MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`)).recordset.map((x) => Number(x.MembroId));
-  return new Set(ids.filter((id) => !achados.includes(id)));
+  if (!ids.length) return null;
+  const lidos = (await pedidoNaTransacao(t).input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).query(`
+    SELECT m.MembroId, CASE WHEN ${PROCURAVEL} THEN 1 ELSE 0 END AS Procuravel, c.Nome AS Congregacao
+    FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
+    WHERE m.MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`)).recordset;
+  const existe = new Set(lidos.map((x) => Number(x.MembroId)));
+  const procuravel = new Set(lidos.filter((x) => Number(x.Procuravel) === 1 && auth.estaNoEscopo(usuario, x.Congregacao)).map((x) => Number(x.MembroId)));
+  return linhas.find((l) => l.membroId && !(l.membroDoRegistro ? existe : procuravel).has(l.membroId)) || null;
 }
 
 // Salva as linhas da planilha de uma vez (tudo ou nada): a folha nova (FinFolhas LANCADA e o lançamento), a folha que veio marcada "mês posterior"
@@ -194,6 +206,7 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
   const linhas = [...entrada].sort((a, b) => a.folha - b.folha);
   const folhas = linhas.map((l) => l.folha);
   const hoje = hojeBrasilia();
+  const homologacao = await ambiente.ehHomologacao(pool);   // a virada: na produção, nada de 2026 (L.jaNoSaldoDeAbertura)
   const t = await abrirTransacao(pool);
   let ok = false;
   try {
@@ -204,7 +217,7 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
     if (!c) return { sucesso: false, naoExiste: true };
     const pedir = () => pedidoNaTransacao(t);
     const mandou = await relatorioMandado(pedir(), congregacaoId, regra.mesAnterior(regra.mesDe(hoje)));
-    const d = regra.diaDoLancamento(dados.dia, hoje, mandou, await primeiroMesAberto(pedir, congregacaoId, hoje));
+    const d = regra.diaDoLancamento(dados.dia, hoje, mandou, await primeiroMesAberto(pedir, congregacaoId, hoje), { homologacao });
     if (!d.ok) return { sucesso: false, mensagem: d.mensagem };
     // o relatório do mês já mandado (o último repasse do mês, parte 5): o mês não recebe mais lançamento
     if (await relatorioMandado(pedir(), congregacaoId, d.mes)) {
@@ -254,7 +267,7 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
           if (l.folha !== proxima) return recusa(`Folha ${n}: a próxima folha deste bloco é a ${milhar(proxima)} (as folhas vão na ordem do bloco).`);
           esperada.set(fx.saidaId, proxima + 1);
         }
-        acoes.push(marca ? { marca: v.excecao, folha: l.folha } : { nova: true, fx, ...v.linha });
+        acoes.push(marca ? { marca: v.excecao, folha: l.folha } : { nova: true, fx, ...v.linha, membroDoRegistro: !!pix });
         continue;
       }
       if (x.Destino !== "LANCADA") return { ...MUDOU(`A folha ${n} está marcada como ${regraBlocos.destinoDaTela(x.Destino)}.`), folha: l.folha };
@@ -263,13 +276,12 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
       if (somaEm !== d.mes) return recusa(`A folha ${n} soma em ${regra.nomeDoMes(somaEm)}: o nome e o valor entram na planilha de ${regra.nomeDoMes(somaEm)}.`);
       const v = pix ? regraPix.linhaDaFolhaLigada(l, pix, { preencher: true }) : regra.validarLinha(l, { preencher: true });
       if (!v.ok) return recusa(v.mensagem);
-      acoes.push({ nova: false, lancamentoId: Number(x.LancamentoId), ...v.linha });
+      acoes.push({ nova: false, lancamentoId: Number(x.LancamentoId), ...v.linha, membroDoRegistro: !!pix });
     }
     // o mês começa nas folhas que vieram marcadas "mês posterior" (a regra de 20/11): sem o nome e o valor delas, a planilha do mês não se salva
     const semNome = (await marcadasSemNome(pedir, congregacaoId, d.mes)).filter((f) => !acoes.some((a) => !a.marca && a.folha === f));
     if (semNome.length) return { sucesso: false, mensagem: regra.recusaDasMarcadas(semNome, d.mes), folha: semNome[0] };
-    const faltam = await membrosQueFaltam(t, acoes);
-    const semMembro = acoes.find((a) => faltam.has(a.membroId));
+    const semMembro = await linhaComMembroQueNaoVale(t, usuario, acoes);
     if (semMembro) return { sucesso: false, mensagem: `Folha ${milhar(semMembro.folha)}: o membro escolhido não foi encontrado no cadastro.`, folha: semMembro.folha };
 
     // 2ª passada: grava
@@ -354,7 +366,9 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     const antes = lancamentoDoBanco(l), depois = v.campos;
     if (!regra.mudancas(antes, depois).length) return { sucesso: false, mensagem: "Nada mudou: confira os campos." };
-    if ((await membrosQueFaltam(t, [depois])).size) return { sucesso: false, mensagem: "O membro escolhido não foi encontrado no cadastro." };
+    // quem já está na folha continua valendo; trocar de pessoa segue a procura do dizimista
+    const mantem = l.MembroId !== null && l.MembroId !== undefined && depois.membroId === Number(l.MembroId);
+    if (await linhaComMembroQueNaoVale(t, usuario, [{ ...depois, membroDoRegistro: mantem }])) return { sucesso: false, mensagem: "O membro escolhido não foi encontrado no cadastro." };
     const dec = (c) => (c === null ? null : regra.decimalDoBanco(c));
     await pedidoNaTransacao(t).input("id", sql.Int, l.LancamentoId).input("tipo", sql.NVarChar(17), depois.tipo).input("forma", sql.NVarChar(7), depois.forma)
       .input("valor", sql.Decimal(14, 2), dec(depois.valor)).input("vol", sql.Decimal(14, 2), dec(depois.voluntaria))
@@ -407,9 +421,10 @@ async function historico(pool, usuario, { geral, folha }) {
   };
 }
 
-// A procura do dizimista (a resposta de 26/11): a Igreja inteira, só o nome, o número e a congregação; nada mais da ficha. Os ativos, sem quem
-// pediu a exclusão pela LGPD. Por parte do nome (2 letras ou mais, sem acento e sem maiúscula) ou pelo número.
-async function procurarMembros(pool, { procura }) {
+// A procura do dizimista: só o nome, o número e a congregação; nada mais da ficha. Os ativos, sem quem pediu a exclusão pela LGPD (a resposta de
+// 26/11), da congregação de quem lança (a decisão dele de 09/12/2026; a Geral alcança a Igreja inteira). Por parte do nome (2 letras ou mais, sem
+// acento e sem maiúscula) ou pelo número.
+async function procurarMembros(pool, usuario, { procura }) {
   const termo = typeof procura === "string" ? procura.replace(/[\u0000-\u001F\u007F]+/g, " ").trim().replace(/\s+/g, " ").slice(0, 60) : "";
   const digitos = termo.replace(/\./g, "");
   const numero = /^\d{1,9}$/.test(digitos) ? Number(digitos) : null;
@@ -417,12 +432,14 @@ async function procurarMembros(pool, { procura }) {
   // o %, o _ e o [ valem como letra; o ] sozinho já é letra no LIKE (o "[]]" quebrava a procura: o e2e-204 pegou)
   const like = (t) => t.replace(/[[%_]/g, (x) => `[${x}]`);
   const pedido = pool.request();
+  const escopo = await condicaoSqlEscopoCongregacao(pool, usuario, pedido, "m.CongregacaoId");
+  if (escopo === "") return { sucesso: true, membros: [] };
   if (numero !== null) pedido.input("n", sql.Int, numero);
   else pedido.input("t", sql.NVarChar(130), `%${like(termo)}%`).input("ini", sql.NVarChar(130), `${like(termo)}%`);
   const r = await pedido.query(`
     SELECT TOP 8 m.MembroId, m.Nome, c.Nome AS Congregacao
     FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
-    WHERE m.Status = 'ATIVO' AND NOT ${EXCLUIDO_LGPD}
+    WHERE ${PROCURAVEL}${escopo ? ` AND ${escopo}` : ""}
       AND ${numero !== null ? "m.MembroId = @n" : "m.Nome COLLATE Latin1_General_CI_AI LIKE @t"}
     ORDER BY ${numero !== null ? "m.Nome" : "CASE WHEN m.Nome COLLATE Latin1_General_CI_AI LIKE @ini THEN 0 ELSE 1 END, m.Nome"}`);
   return { sucesso: true, membros: r.recordset.map((m) => ({ membroId: Number(m.MembroId), nome: m.Nome, congregacao: m.Congregacao || null })) };

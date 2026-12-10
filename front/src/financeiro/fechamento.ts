@@ -117,7 +117,7 @@ export function filaDoConselho(p: { readonly notas: readonly NotaFech[] }, filtr
   const resto = linhas.length - vistas;
   return { vistas: linhas.slice(0, vistas), resto: resto > 0 ? `+ ${resto} ${resto === 1 ? "nota" : "notas"} · as mais novas primeiro` : "", total: linhas.length };
 }
-/** o pedido de correção que espera o meu voto: o atalho embaixo da fila (e o número do alto, que também abre) */
+/** o pedido de correção que espera o meu voto: no celular, o atalho embaixo da fila (no notebook, o número do alto abre) */
 export const atalhoDaCorrecao = (c: Pick<CorrecaoPedida, "titulo">): string => `Pedido de correção: ${c.titulo} ›`;
 
 // ---- a nota aberta para conferir ----

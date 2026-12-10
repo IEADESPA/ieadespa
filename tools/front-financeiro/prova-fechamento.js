@@ -52,6 +52,9 @@ module.exports = async function provarFechamento(f) {
     "conselho: os 4 números do desenho (186, 141, 23 das 45, 1 pedido)", t.slice(0, 600));
   ok(/Esperando você \(23\)/.test(t) && /\+ 17 notas · as mais novas primeiro/.test(t), "conselho: a fila com 6 à vista e o resto");
   ok(/Cada nota trava quando 2 dos 3 conselheiros conferem\./.test(t), "conselho: o aviso da regra");
+  // D1-5 (ele, 10/12): sem os 2 atalhos a mais do rodapé, como o desenho (o número do alto abre o pedido; o Relatório do mês leva a reabrir)
+  ok(!/Pedido de correção: Sede administrativa · conta de luz ›/.test(t) && !/Outubro fechado · reabrir ›/.test(t)
+    && !(await s.page.$("#financeiroRaiz .atalhos")), "conselho: sem os atalhos do rodapé fora do desenho", t.slice(-300));
   const linhas = await s.page.$$eval("#financeiroRaiz .lin-fila", (L) => L.map((x) => x.innerText.replace(/\s+/g, " ").trim()));
   ok(linhas.length === 6 && /^19\/11 Cidade Jardim · 2º repasse/.test(linhas[0]) && /Bela Vista · conserto do portão despesa R\$ 680,00 1 de 3/.test(linhas[2]), "conselho: as 6 linhas da fila, como o desenho", linhas);
   await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz .lin-fila")][2]; if (b) b.click(); });

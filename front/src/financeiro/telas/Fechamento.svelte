@@ -342,14 +342,14 @@
   </section>
 {/snippet}
 
-<!-- os atalhos do conselheiro: o fechamento final e a reabertura do último mês fechado -->
+<!-- os atalhos do conselheiro: o fechamento final e, só no celular (sem os números do alto), o pedido de correção que espera o voto. Sem o
+     "reabrir" (ele, 10/12: como o desenho): o Relatório do mês leva para lá, e o pedido de reabertura abre sozinho -->
 {#snippet atalhos(p: PainelFechamento)}
-  {@const meus = p.correcoesPedidas.filter((c) => c.possoVotar)}
-  {#if (p.final?.acabou && p.estado !== "fechado") || p.ultimoFechado || meus.length}
+  {@const meus = celular ? p.correcoesPedidas.filter((c) => c.possoVotar) : []}
+  {#if (p.final?.acabou && p.estado !== "fechado") || meus.length}
     <div class="atalhos">
       {#each meus as c (c.id)}<button type="button" class="link atalho roxo" onclick={() => void abrirDetalhe(c.nota, "correcao")}><Icone nome="lapis" tam={14} traco={2.2} />{atalhoDaCorrecao(c)}</button>{/each}
       {#if p.final?.acabou && p.estado !== "fechado"}<button type="button" class="link atalho" onclick={() => irPara("final")}><Icone nome="calendario" tam={14} traco={2.2} />Fechamento final de {nomeDoMes(p.mes)} ›</button>{/if}
-      {#if p.ultimoFechado}<button type="button" class="link atalho" onclick={() => irPara("reabrir")}><Icone nome="cadeado" tam={14} traco={2.2} />{p.ultimoFechado.reabertura?.situacao === "PEDIDA" ? `Reabrir ${nomeDoMes(p.ultimoFechado.mes)}: o pedido ›` : `${NomeDoMes(p.ultimoFechado.mes)} fechado · reabrir ›`}</button>{/if}
     </div>
   {/if}
 {/snippet}

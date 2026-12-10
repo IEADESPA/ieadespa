@@ -19,7 +19,7 @@
   interface Props { celular: boolean }
   let { celular }: Props = $props();
 
-  const soVer = soVeOFinanceiro();
+  const soVe = soVeOFinanceiro();
   let ano = $state(hojeBrasilia().slice(0, 4));
   let blocos = $state("");
   let primeira = $state("");
@@ -46,7 +46,7 @@
   });
 
   async function cadastrar(): Promise<void> {
-    if (!conf.lote || gravando || soVer) return;
+    if (!conf.lote || gravando || soVe) return;
     gravando = true;
     erroServidor = "";
     const r = await cadastrarLote(conf.lote);
@@ -99,7 +99,7 @@
 {/snippet}
 
 {#snippet botao()}
-  <button type="button" class="dourado" disabled={!conf.lote || gravando || soVer} aria-busy={gravando} onclick={() => void cadastrar()}><Icone nome="check" tam={18} traco={2.2} />Cadastrar o lote</button>
+  <button type="button" class="dourado" disabled={!conf.lote || gravando || soVe} aria-busy={gravando} onclick={() => void cadastrar()}><Icone nome="check" tam={18} traco={2.2} />Cadastrar o lote</button>
 {/snippet}
 
 {#snippet confere()}{#if conf.lote}<span class="etiqueta verde">confere</span>{/if}{/snippet}
@@ -120,7 +120,7 @@
           <div class="l2">{s.folhas}</div>
           <div class="l3"><span>{s.linha}</span>
             {#if s.blocos}<button type="button" class="link" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "blocos", id: l.id } })}>Os blocos ›</button>{/if}
-            {#if s.chegada && !soVer}<button type="button" class="link" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "chegada", id: l.id } })}>Marcar a chegada ›</button>{/if}
+            {#if s.chegada && !soVe}<button type="button" class="link" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "chegada", id: l.id } })}>Marcar a chegada ›</button>{/if}
           </div>
         </li>
       {/each}

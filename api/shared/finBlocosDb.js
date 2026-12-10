@@ -331,11 +331,13 @@ async function chegadaPorFaixas(pool, { loteId, faixas, data, por }) {
 // começa depois da maior folha de todas (o pedido ou o que veio). Com `id`, o lote (o desenho "depois de confirmar" da r28): os trechos seguidos de
 // blocos (as ilhas), os dois primeiros e os dois últimos blocos de cada trecho, com onde estão, e a trilha (o cadastro e as chegadas).
 const LINHA_DO_LOTE = `
-  SELECT l.LoteId, l.Serie, l.PrimeiraFolha, l.UltimaFolha, l.FolhasPorBloco, x.Criados, x.Esperando, x.NoPedido, x.Entregues, x.Menor, x.Maior,
+  SELECT l.LoteId, l.Serie, l.PrimeiraFolha, l.UltimaFolha, l.FolhasPorBloco, x.Criados, x.Esperando, x.Entregues, x.Menor, x.Maior,
+         (SELECT COUNT(*) FROM FinBlocos p WHERE p.LoteId = l.LoteId AND p.PrimeiraFolha >= l.PrimeiraFolha AND p.UltimaFolha <= l.UltimaFolha) AS NoPedido,
          (SELECT COUNT(*) FROM FinLivroBlocos c WHERE c.LoteId = l.LoteId AND c.Tipo = 'CHEGADA') AS Chegadas
   FROM FinLotesGrafica l
+  -- Criados: os blocos que chegaram (os que vieram de verdade, r28); Esperando: os que existem e ainda não chegaram. O NoPedido fica fora do
+  -- OUTER APPLY: uma soma com a coluna de fora (l) e a de dentro (b) juntas é recusada pelo SQL Server (erro 8124, visto no e2e-155)
   OUTER APPLY (SELECT SUM(CASE WHEN b.ChegouEm IS NOT NULL THEN 1 ELSE 0 END) AS Criados, SUM(CASE WHEN b.ChegouEm IS NULL THEN 1 ELSE 0 END) AS Esperando,
-                      SUM(CASE WHEN b.PrimeiraFolha >= l.PrimeiraFolha AND b.UltimaFolha <= l.UltimaFolha THEN 1 ELSE 0 END) AS NoPedido,
                       SUM(CASE WHEN b.Situacao <> 'NA_GERAL' THEN 1 ELSE 0 END) AS Entregues, MIN(b.PrimeiraFolha) AS Menor, MAX(b.UltimaFolha) AS Maior
                FROM FinBlocos b WHERE b.LoteId = l.LoteId) x`;
 const loteDaLinha = (l) => {

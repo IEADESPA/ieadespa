@@ -2,7 +2,8 @@
 // Os dados são os do desenho aprovado, todos de mentira: o caso real da r28 (o lote 2026 pedido da 60.001 à 70.000; a gráfica fez da 60.001 à 65.000 e
 // da 70.001 à 75.000) e o cadastro da r27 (o lote 2027, 200 blocos a partir da 80.001). As recusas e os textos saem da REGRA DE VERDADE
 // (api/shared/finBlocos.js: blocosDoLote, faixasDaChegada, textoDasFaixas); o formato das respostas é o de api/shared/finBlocosDb.js.
-// Os casos (opcoes.lote): sem nada, o lote 2026 esperando a gráfica; "chegou", o lote 2026 depois da chegada com os pulados.
+// Os casos (opcoes.lote): sem nada, o lote 2026 esperando a gráfica; "chegou", o lote 2026 depois da chegada com os pulados. Como no servidor
+// (LINHA_DO_LOTE): "criados" são os blocos que chegaram; "esperando", os que existem e ainda não chegaram.
 "use strict";
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finBlocos.js"));
@@ -16,7 +17,7 @@ function apiLotes(nivel, opcoes) {
     maiorFolha: 60000, chegadas: 1 };
   const CADASTRO = { tipo: "cadastro", quantidade: 200, quando: "2026-01-10T12:05:00.000Z", por: "João da Silva", faixas: null };
   const estado = {
-    lotes: [{ id: 7, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, pedidos: 200, criados: 200, esperando: 200, pulados: 0, entregues: 0, menorFolha: 60001,
+    lotes: [{ id: 7, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, pedidos: 200, criados: 0, esperando: 200, pulados: 0, entregues: 0, menorFolha: 60001,
       maiorFolha: 70000, chegadas: 0 }, L2025],
     ilhas: { 7: [{ primeiraFolha: 60001, ultimaFolha: 70000, chegou: false }], 6: [{ primeiraFolha: 50001, ultimaFolha: 60000, chegou: true }] },
     trilha: { 7: [CADASTRO], 6: [{ ...CADASTRO, quando: "2025-01-09T12:00:00.000Z" }, { tipo: "chegada", quantidade: 200, quando: "2025-02-03T13:00:00.000Z", por: "João da Silva", faixas: null }] },
@@ -65,7 +66,7 @@ function apiLotes(nivel, opcoes) {
       if (v.erro) return { status: 422, corpo: { sucesso: false, mensagem: v.erro } };
       const { lote, blocos } = v;
       const id = 8 + estado.cadastros.length;
-      estado.lotes.unshift({ id, serie: lote.serie, primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha, pedidos: blocos.length, criados: blocos.length,
+      estado.lotes.unshift({ id, serie: lote.serie, primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha, pedidos: blocos.length, criados: 0,
         esperando: blocos.length, pulados: 0, entregues: 0, menorFolha: lote.primeiraFolha, maiorFolha: lote.ultimaFolha, chegadas: 0 });
       estado.ilhas[id] = [{ primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha, chegou: false }];
       estado.trilha[id] = [{ ...CADASTRO, quantidade: blocos.length, quando: "2026-12-15T12:41:00.000Z" }];

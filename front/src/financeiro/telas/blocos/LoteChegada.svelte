@@ -23,7 +23,7 @@
   interface Props { id: number; celular: boolean }
   let { id, celular }: Props = $props();
 
-  const soVer = soVeOFinanceiro();
+  const soVe = soVeOFinanceiro();
   const quem = ponte().sessao().nome;
   const MAX_LINHAS = 10;
   let detalhe = $state.raw<DetalheLote | null>(null);
@@ -73,7 +73,7 @@
   }
 
   async function confirmar(): Promise<void> {
-    if (!pronto || gravando || soVer) return;
+    if (!pronto || gravando || soVe) return;
     gravando = true;
     erroServidor = "";
     const r = await marcarChegada(id, conf.faixas, data);
@@ -137,7 +137,7 @@
       <p class="nota">{FAIXA_VAZIA}</p>
     {/if}
     {#if erroServidor}<p class="erro" role="alert">{erroServidor}</p>{/if}
-    <button type="button" class="dourado" disabled={!pronto || gravando || soVer} aria-busy={gravando} onclick={() => void confirmar()}><Icone nome="check" tam={18} traco={2.2} />{pronto ? rotuloBotao : "Confirmar a chegada"}</button>
+    <button type="button" class="dourado" disabled={!pronto || gravando || soVe} aria-busy={gravando} onclick={() => void confirmar()}><Icone nome="check" tam={18} traco={2.2} />{pronto ? rotuloBotao : "Confirmar a chegada"}</button>
   </Quadro>
 {/snippet}
 

@@ -26,8 +26,8 @@ function carregar() {
 const T = carregar();
 const igual = (a, b) => expect(JSON.parse(JSON.stringify(a))).toEqual(b);
 
-// como o servidor conta (LINHA_DO_LOTE): "criados" são os blocos que existem, chegados ou não; "esperando", os que ainda não chegaram
-const lote = (o) => ({ id: 3, serie: 2026, primeiraFolha: 70001, ultimaFolha: 80000, pedidos: 200, criados: 200, esperando: 200, pulados: 0, entregues: 0,
+// como o servidor conta (LINHA_DO_LOTE): "criados" são os blocos que chegaram (os que vieram de verdade, r28); "esperando", os que existem e ainda não chegaram
+const lote = (o) => ({ id: 3, serie: 2026, primeiraFolha: 70001, ultimaFolha: 80000, pedidos: 200, criados: 0, esperando: 200, pulados: 0, entregues: 0,
   menorFolha: 70001, maiorFolha: 80000, chegadas: 0, ...o });
 
 describe("o número da folha e do bloco (a conta do desenho)", () => {

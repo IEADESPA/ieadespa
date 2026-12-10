@@ -178,3 +178,30 @@ describe("o que a Geral cadastra e anota", () => {
     expect(r.validarAnotacao({ ano: 2027, item: "ECF", dia: "2028-02-30" }, "2028-08-01").ok).toBe(false);
   });
 });
+
+describe("mandar o pacote: o ano que ainda se anota (A6 do portão de 09/12)", () => {
+  test("o pacote de um ano se anota até 2 anos depois dele; depois, recusa com a explicação (e nunca um erro do banco)", () => {
+    expect(r.validarMandar(2027, "2027-03-10")).toEqual({ ok: true });
+    expect(r.validarMandar(2027, "2029-12-31")).toEqual({ ok: true });
+    const v = r.validarMandar(2027, "2030-01-02");
+    expect(v.ok).toBe(false);
+    expect(v.mensagem).toMatch(/2029/);
+  });
+});
+
+describe("o que vai no pacote: só o repasse que o Conselho Fiscal já fechou (A7 do portão de 09/12)", () => {
+  const jan = new Set(["2027-01"]), janFev = new Set(["2027-01", "2027-02"]);
+  test("o do mês fechado, retratado no fechamento dele: vai", () => {
+    expect(r.repasseNoPacote({ mes: "2027-01", retratoMes: "2027-01" }, jan)).toBe(true);
+  });
+  test("o atrasado de janeiro (ou o da congregação que não fechou) é conferido em fevereiro: só vai quando fevereiro fechar", () => {
+    expect(r.repasseNoPacote({ mes: "2027-01", retratoMes: null }, jan)).toBe(false);
+    // fevereiro fechou e a congregação ainda não fechou janeiro (sem retrato): vai com março
+    expect(r.repasseNoPacote({ mes: "2027-01", retratoMes: null }, janFev)).toBe(false);
+    expect(r.repasseNoPacote({ mes: "2027-01", retratoMes: "2027-02" }, jan)).toBe(false);
+    expect(r.repasseNoPacote({ mes: "2027-01", retratoMes: "2027-02" }, janFev)).toBe(true);
+  });
+  test("o do mês ainda aberto: não vai", () => {
+    expect(r.repasseNoPacote({ mes: "2027-02", retratoMes: null }, jan)).toBe(false);
+  });
+});

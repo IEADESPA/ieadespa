@@ -7,7 +7,9 @@
 // - a Tesouraria Geral: o ano numa linha (janeiro fechado pelo Conselho Fiscal), o pacote pronto até janeiro, o resumo (o resultado do período no
 //   regime de caixa: os dízimos, as ofertas, a entrada de um departamento, as despesas das congregações e a saída do Tesouro Geral) e o pacote
 //   inteiro (o diário, o razão, o balancete), sem nome de membro;
-// - o escritório cadastrado, o pacote mandado (só com um mês fechado; anota o dia, quem e até que mês) e a ECD do ano passado anotada;
+// - o escritório cadastrado, o pacote mandado (só com um mês fechado; anota o dia, quem e até que mês) e a ECD do ano passado anotada, cada um
+//   com a linha na trilha (AuditLog; A5 do portão de 09/12); o pacote de um ano velho demais recusado com a explicação, sem 500 (A6);
+// - o pacote leva só o que o Conselho Fiscal fechou: o repasse de Central (janeiro não fechou; vai com fevereiro) fica fora (A7);
 // - a área e a congregação: o que falta de cada uma (os meses que acabaram sem o relatório fechado; o que o Conselho fechou vai com o seguinte);
 // - a bateria de segurança: sem sessão 401; sem "financeiro" 403 (o Conselho Fiscal sozinho também); o que é da Geral pedido pela área ou pela
 //   congregação 403; a congregação de fora é o mesmo 404 da que não existe; o ano malformado 422; a ação que não existe 404; o método errado 405; o
@@ -143,15 +145,17 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
   ok(g.body.pacote.itens.filter((x) => x.estado === "ainda-nao").map((x) => x.chave).join() === "extratos,comprovantes,patrimonio", "extratos, comprovantes e patrimônio: ainda não no sistema");
   const rs = await ver(geral, { ano: "2027" }, "resumo");
   const rec = Object.fromEntries(rs.body.resultado.receitas.map((x) => [x.rotulo, x.valor])), des = Object.fromEntries(rs.body.resultado.despesas.map((x) => [x.rotulo, x.valor]));
-  ok(rs.status === 200 && rec["Dízimos"] === 145900 && rec["Oferta de culto e oferta voluntária"] === 7000 && (!depId || rec["Departamentos e secretarias"] === 3000),
-    "o resumo, as receitas: os dízimos (Vila Nova e Central), as ofertas e a entrada do departamento", rs.body.resultado);
+  ok(rs.status === 200 && rec["Dízimos"] === 46000 && rec["Oferta de culto e oferta voluntária"] === 7000 && (!depId || rec["Departamentos e secretarias"] === 3000),
+    "o resumo, as receitas: os dízimos de Vila Nova (Central não fechou janeiro: vai com fevereiro), as ofertas e a entrada do departamento", rs.body.resultado);
   ok(des["Despesas das congregações"] === 2500 && des["Tesouro Geral"] === 4550, "as despesas: as das congregações (R$ 25,00) e a saída do Tesouro Geral (R$ 45,50)", rs.body.resultado.despesas);
   ok(rs.body.resultado.superavit === rs.body.resultado.totalReceitas - rs.body.resultado.totalDespesas && rs.body.mesesDoPacote.join() === "2027-01", "o superávit; o pacote é só janeiro");
   const pc = await ver(geral, { ano: "2027" }, "pacote");
   const texto = JSON.stringify(pc.body);
-  ok(pc.status === 200 && pc.body.diario.filter((x) => x.tipo === "Repasse").length === 3 && pc.body.diario.some((x) => x.tipo === "Despesas congregacionais" && x.saida === 2500)
+  ok(pc.status === 200 && pc.body.diario.filter((x) => x.tipo === "Repasse").length === 2 && pc.body.diario.some((x) => x.tipo === "Despesas congregacionais" && x.saida === 2500)
     && pc.body.diario.some((x) => x.tipo === "Saída" && x.saida === 4550) && !pc.body.diario.some((x) => x.tipo === "Saldo de abertura"),
-    "o diário: os 3 repasses, as despesas congregacionais e a saída; o saldo de abertura fica no razão", pc.body.diario);
+    "o diário: os 2 repasses de Vila Nova, as despesas congregacionais e a saída; o saldo de abertura fica no razão", pc.body.diario);
+  ok(!pc.body.diario.some((x) => x.onde === "Central E2E"), "A7: o repasse de Central (janeiro não fechou; conferido com fevereiro) fica fora do pacote até fevereiro fechar",
+    pc.body.diario.filter((x) => x.onde === "Central E2E"));
   const tz = pc.body.razao.find((x) => x.centro === "Tesouro Geral");
   ok(tz && tz.linhas[0].tipo === "Saldo de abertura" && tz.saldoFinal === tz.saldoInicial + 100000 - 4550, "o razão do Tesouro Geral: o saldo de abertura primeiro e o saldo final", tz);
   ok(pc.body.balancetes.length === 1 && pc.body.balancetes[0].mes === "2027-01", "um balancete: janeiro");
@@ -175,6 +179,15 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
   ok(an.status === 201 && an.body.entregas.ECD.dia === "2026-06-26", "a ECD de 2026 anotada", an.body);
   g = await ver(geral, { ano: "2027" });
   ok(g.body.anoPassado.ano === 2026 && g.body.anoPassado.entregas.ECD.dia === "2026-06-26", "o ano passado (2026): a ECD entregue em 26/06/2026", g.body.anoPassado);
+  const trilha = await q(`SELECT Acao, COUNT(*) n FROM AuditLog WHERE Acao LIKE 'FIN[_]CONTADOR[_]%' AND UsuarioId = ${TESOUREIRO_GERAL} GROUP BY Acao`);
+  const naTrilha = Object.fromEntries(trilha.map((x) => [x.Acao, Number(x.n)]));
+  ok(naTrilha.FIN_CONTADOR_ESCRITORIO === 2 && naTrilha.FIN_CONTADOR_PACOTE === 1 && naTrilha.FIN_CONTADOR_ANOTACAO === 1,
+    "A5: o escritório (2 vezes), o pacote mandado e a ECD anotada ficam na trilha (AuditLog), com quem fez", naTrilha);
+  const entregasAntes = Number(await escalar(`SELECT COUNT(*) FROM FinContadorEntregas`));
+  let velho;
+  try { velho = await DB.mandar(pool, { ano: 2027, por: TESOUREIRO_GERAL, hoje: "2030-01-02" }); } catch (e) { velho = { erro: e.message }; }
+  ok(velho.sucesso === false && /31\/12\/2029/.test(velho.mensagem) && Number(await escalar(`SELECT COUNT(*) FROM FinContadorEntregas`)) === entregasAntes,
+    "A6: em 2030, mandar o pacote de 2027 é recusado com a explicação (antes, o banco recusava e dava 500), sem gravar", velho);
 
   console.log("== o que falta de cada congregação (o dia de 2027, pela consulta de verdade) ==");
   const congs = [{ id: CENTRAL, nome: "Central E2E", area: null }, { id: VILA_NOVA, nome: "Vila Nova E2E", area: null }];

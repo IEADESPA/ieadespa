@@ -15,6 +15,8 @@ const estado = require("./finFechamentoMes");
 const { diaEHora } = require("./finAbertura");
 const centrosRegra = require("./finCentros");
 const tesouro = require("./finTesouro");
+const { emTransacao } = require("./transacaoCurta");
+const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
 const c = (v) => L.centavosDoBanco(v) || 0;
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
@@ -97,9 +99,13 @@ async function dadosDoPacote(pedir, ano, fechados) {
   const listaMeses = JSON.stringify(meses.map((m) => `${m}-01`));
   const reps = (await pedir().input("m", sql.NVarChar(sql.MAX), listaMeses).query(`
     SELECT r.RepasseId, CONVERT(char(7), r.Mes, 126) AS Mes, r.AceitoEm, c.Nome, r.Numero, r.De, r.Ate, r.ReciboNumero, r.Dizimos, r.OfertaCulto, r.OfertaVoluntaria,
-           r.Ultimo, r.Despesas
+           r.Ultimo, r.Despesas,
+           (SELECT TOP 1 CONVERT(char(7), f.Mes, 126) FROM FinMesesRelatorios mr JOIN FinMesesFechamento f ON f.FechamentoId = mr.FechamentoId AND f.ReabertoEm IS NULL
+              WHERE mr.CongregacaoId = r.CongregacaoId AND mr.Mes = r.Mes) AS RetratoMes
     FROM FinRepasses r JOIN Congregacoes c ON c.CongregacaoId = r.CongregacaoId
-    WHERE r.Situacao = N'ACEITO' AND r.Mes IN (SELECT CAST(value AS DATE) FROM OPENJSON(@m)) ORDER BY r.AceitoEm, r.RepasseId`)).recordset;
+    WHERE r.Situacao = N'ACEITO' AND r.Mes IN (SELECT CAST(value AS DATE) FROM OPENJSON(@m)) ORDER BY r.AceitoEm, r.RepasseId`)).recordset
+    // só o que o Conselho Fiscal já fechou: o atrasado e o da congregação que não fechou vão com o fechamento seguinte (A7 do portão de 09/12)
+    .filter((x) => regra.repasseNoPacote({ mes: x.Mes, retratoMes: x.RetratoMes }, fechados));
   const repasses = reps.map((x) => ({ id: Number(x.RepasseId), mes: x.Mes, dia: diaBr(x.AceitoEm), congregacao: x.Nome, numero: Number(x.Numero), de: iso(x.De), ate: iso(x.Ate),
     recibo: x.ReciboNumero ? String(x.ReciboNumero).padStart(4, "0") : null, dizimos: c(x.Dizimos), ofertas: c(x.OfertaCulto) + c(x.OfertaVoluntaria) }));
   const despesas = reps.filter((x) => (x.Ultimo === true || Number(x.Ultimo) === 1) && c(x.Despesas) > 0)
@@ -163,8 +169,14 @@ async function mandar(pool, { ano, por, hoje = hojeBrasilia() }) {
   const fechados = await mesesFechados(pedir);
   const a = oAno(ano, fechados, hoje);
   if (!a.ateMes) return { sucesso: false, mensagem: "Nenhum mês deste ano foi fechado pelo Conselho Fiscal: ainda não há pacote para mandar." };
-  await pedir().input("a", sql.SmallInt, ano).input("d", sql.Date, hoje).input("m", sql.TinyInt, a.ateMes).input("p", sql.Int, por).query(`
-    INSERT INTO FinContadorEntregas (Ano, Item, Dia, AteMes, RegistradoPor) VALUES (@a, N'PACOTE', @d, @m, @p)`);
+  const v = regra.validarMandar(ano, hoje);
+  if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
+  await emTransacao(pool, async ({ rq, transacao }) => {
+    const id = Number((await rq().input("a", sql.SmallInt, ano).input("d", sql.Date, hoje).input("m", sql.TinyInt, a.ateMes).input("p", sql.Int, por).query(`
+      INSERT INTO FinContadorEntregas (Ano, Item, Dia, AteMes, RegistradoPor) OUTPUT INSERTED.EntregaId VALUES (@a, N'PACOTE', @d, @m, @p)`)).recordset[0].EntregaId);
+    await registrarAuditoriaNaTransacao(transacao, { tabela: "FinContadorEntregas", registroId: id, acao: "FIN_CONTADOR_PACOTE", usuarioId: por,
+      dadosDepois: { ano, dia: hoje, ateMes: a.ateMes } });
+  });
   return { sucesso: true, entrega: (await entregas(pedir, ano)).PACOTE };
 }
 
@@ -172,8 +184,12 @@ async function mandar(pool, { ano, por, hoje = hojeBrasilia() }) {
 async function cadastrarEscritorio(pool, { dados, por }) {
   const v = regra.validarEscritorio(dados);
   if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
-  await pool.request().input("e", sql.NVarChar(120), v.escritorio).input("c", sql.NVarChar(120), v.contador).input("p", sql.Int, por).query(`
-    INSERT INTO FinContadorEscritorio (Escritorio, Contador, RegistradoPor) VALUES (@e, @c, @p)`);
+  await emTransacao(pool, async ({ rq, transacao }) => {
+    const id = Number((await rq().input("e", sql.NVarChar(120), v.escritorio).input("c", sql.NVarChar(120), v.contador).input("p", sql.Int, por).query(`
+      INSERT INTO FinContadorEscritorio (Escritorio, Contador, RegistradoPor) OUTPUT INSERTED.EscritorioId VALUES (@e, @c, @p)`)).recordset[0].EscritorioId);
+    await registrarAuditoriaNaTransacao(transacao, { tabela: "FinContadorEscritorio", registroId: id, acao: "FIN_CONTADOR_ESCRITORIO", usuarioId: por,
+      dadosDepois: { escritorio: v.escritorio, contador: v.contador } });
+  });
   return { sucesso: true, escritorio: { escritorio: v.escritorio, contador: v.contador } };
 }
 
@@ -181,8 +197,12 @@ async function cadastrarEscritorio(pool, { dados, por }) {
 async function anotar(pool, { dados, por, hoje = hojeBrasilia() }) {
   const v = regra.validarAnotacao(dados, hoje);
   if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
-  await pool.request().input("a", sql.SmallInt, v.ano).input("i", sql.NVarChar(14), v.item).input("d", sql.Date, v.dia).input("p", sql.Int, por).query(`
-    INSERT INTO FinContadorEntregas (Ano, Item, Dia, RegistradoPor) VALUES (@a, @i, @d, @p)`);
+  await emTransacao(pool, async ({ rq, transacao }) => {
+    const id = Number((await rq().input("a", sql.SmallInt, v.ano).input("i", sql.NVarChar(14), v.item).input("d", sql.Date, v.dia).input("p", sql.Int, por).query(`
+      INSERT INTO FinContadorEntregas (Ano, Item, Dia, RegistradoPor) OUTPUT INSERTED.EntregaId VALUES (@a, @i, @d, @p)`)).recordset[0].EntregaId);
+    await registrarAuditoriaNaTransacao(transacao, { tabela: "FinContadorEntregas", registroId: id, acao: "FIN_CONTADOR_ANOTACAO", usuarioId: por,
+      dadosDepois: { ano: v.ano, item: v.item, dia: v.dia } });
+  });
   return { sucesso: true, ano: v.ano, entregas: await entregas(() => pool.request(), v.ano) };
 }
 

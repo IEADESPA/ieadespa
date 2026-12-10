@@ -8,7 +8,7 @@
 //   e o patrimônio "ainda não estão no sistema";
 // - a congregação e a área veem só o que o sistema guarda: os meses que acabaram sem o relatório fechado.
 // Valores em centavos (inteiros). Os dias são "AAAA-MM-DD" (o de Brasília).
-const { PRIMEIRO_MES, nomeDoMes, mesDe, proximoMes, mesAnterior } = require("./finFechamentoMes");
+const { PRIMEIRO_MES, nomeDoMes, mesDe, proximoMes, mesAnterior, mesDaAuditoria } = require("./finFechamentoMes");
 const { dataValida } = require("./finLancamentos");
 
 const PRIMEIRO_ANO = Number(PRIMEIRO_MES.slice(0, 4));
@@ -203,7 +203,17 @@ function validarAnotacao(d, hoje) {
   return { ok: true, ano, item, dia };
 }
 
+/** mandar o pacote de um ano: anota-se até 2 anos depois dele (a CK_FinContadorEntregas_Dia da 216); depois, a recusa com a explicação (A6 do portão
+ *  de 09/12: antes, o banco recusava e a rota dava 500) */
+function validarMandar(ano, hoje) {
+  return Number(String(hoje).slice(0, 4)) <= ano + 2 ? { ok: true } : { ok: false, mensagem: `O pacote de ${ano} só se anota até 31/12/${ano + 2}.` };
+}
+
+/** o repasse vai no pacote só quando o Conselho Fiscal fechou o mês em que ele é conferido: o atrasado de um mês já fechado e o da congregação que
+ *  não fechou vão com o fechamento do mês seguinte (a regra 2 de 08/12; A7 do portão de 09/12). rep: { mes, retratoMes }; fechados: Set "AAAA-MM" */
+const repasseNoPacote = (rep, fechados) => fechados.has(mesDaAuditoria({ tipo: "REPASSE", mes: rep.mes, retratoMes: rep.retratoMes || null }, fechados));
+
 module.exports = {
   PRIMEIRO_ANO, ITENS_ANOTADOS, ultimoDiaUtil, prazos, anoPedido, anoPadrao, mesesDoAno, ateMes, situacaoDoPacote,
-  diario, resultado, razao, balancetes, faltasDaCongregacao, validarEscritorio, validarAnotacao
+  diario, resultado, razao, balancetes, faltasDaCongregacao, validarEscritorio, validarAnotacao, validarMandar, repasseNoPacote
 };

@@ -91,12 +91,16 @@ async function disparar(specs) {
 }
 
 // Confere uma rodada das partes 2 e 3: as respostas e o banco.
-async function conferirRodada(rotulo, specs, rr) {
+// filaPodeFicar (só com o READ_COMMITTED_SNAPSHOT): a leitura do próximo número não espera a digitada ainda não confirmada, e o lançamento que esbarra
+// nela leva a chave repetida. No driver de verdade, a fila volta ao ponto salvo (SAVE TRANSACTION) e pede o próximo número; ESTA PONTE recicla a conexão
+// depois de qualquer erro de SQL (ponte.ps1), a transação se perde e o lançamento fica na fila (PENDENTE, sem ficha, sem nada gravado). Isso não se
+// prova aqui: conta-se à parte, e o que a #149 pede (nenhum 500, nada por cima) continua conferido.
+async function conferirRodada(rotulo, specs, rr, { filaPodeFicar = false } = {}) {
   console.log(`  ${rotulo}:`, rr.map(resumo));
   ok(rr.every((x) => x.ok && x.status !== 500), `${rotulo}: nenhum 500 e nenhuma exceção`, rr.map(resumo));
   const matriculas = [];
   const problemas = [];
-  let recusadas = 0;
+  let recusadas = 0, ficaramNaFila = 0;
   for (let i = 0; i < specs.length; i++) {
     const s = specs[i], x = rr[i];
     const fichas = await fichasDo(s.corpo.nome);
@@ -111,15 +115,17 @@ async function conferirRodada(rotulo, specs, rr) {
       }
     } else if (s.rota === "PreCadastros/index.js") {
       const p = await preDo(s.corpo.nome);
-      if (!(x.ok && x.status === 200) || !p || p.Situacao !== "ACEITO" || fichas.length !== 1 || Number(p.MembroIdResultado) !== Number(fichas[0].MembroId)) {
-        problemas.push(`${s.corpo.nome}: ${resumo(x)}; pré-cadastro ${p ? `${p.Situacao} [${p.Pendencias}] (${p.MembroIdResultado})` : "?"}; fichas ${fichas.length}`);
-      }
+      const aceito = x.ok && x.status === 200 && p && p.Situacao === "ACEITO" && fichas.length === 1 && Number(p.MembroIdResultado) === Number(fichas[0].MembroId);
+      const naFila = filaPodeFicar && x.ok && x.status === 200 && p && p.Situacao === "PENDENTE" && p.MembroIdResultado == null && !fichas.length;
+      if (naFila) ficaramNaFila++;
+      else if (!aceito) problemas.push(`${s.corpo.nome}: ${resumo(x)}; pré-cadastro ${p ? `${p.Situacao} [${p.Pendencias}] (${p.MembroIdResultado})` : "?"}; fichas ${fichas.length}`);
     } else if (!(x.ok && x.status === 200 && x.sucesso === true && fichas.length === 1)) {
       problemas.push(`${s.corpo.nome}: ${resumo(x)}; fichas ${fichas.length}`);
     }
   }
   ok(problemas.length === 0, `${rotulo}: a digitada grava com o número dela ou volta 409 com a mensagem; cada gerada e cada lançamento com a ficha dele (ninguém por cima)`, problemas);
   ok(new Set(matriculas).size === matriculas.length, `${rotulo}: nenhuma matrícula repetida`, matriculas);
+  if (ficaramNaFila) console.log(`  ${rotulo}: ${ficaramNaFila} lançamento(s) ficaram na fila, sem ficha (o limite da ponte, acima)`);
   return recusadas;
 }
 
@@ -133,7 +139,7 @@ async function bateria(modo) {
   for (let rodada = 0; rodada < 2; rodada++) {
     const maior = Number(await escalar("SELECT MAX(MembroId) FROM MembroReferencia"));
     const specs = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i % 2 ? digitada(nomeDe(`${modo} Ptres R${ORDINAL[rodada]}`, i), maior + 1 + (i >> 1)) : lancamento(nomeDe(`${modo} Ptres R${ORDINAL[rodada]} Fila`, i))));
-    recusadas += await conferirRodada(`[${modo}] 3. digitadas × fila, rodada ${rodada + 1}`, specs, await disparar(specs));
+    recusadas += await conferirRodada(`[${modo}] 3. digitadas × fila, rodada ${rodada + 1}`, specs, await disparar(specs), { filaPodeFicar: modo === "RCSI" });
   }
   console.log(`  [${modo}] digitadas recusadas com 409 nas 4 rodadas: ${recusadas} de 16`);
 }
@@ -181,7 +187,7 @@ async function principal() {
 
   if (partes.includes("4")) {
     console.log("== 4. a digitada de pessoa nova com a matrícula de uma ficha que já existe ==");
-    const alvo = ID(903);
+    const alvo = Number(await escalar("SELECT MAX(MembroId) FROM MembroReferencia")) + 100;   // um número que nenhuma parte anterior tomou
     await q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId) VALUES (${alvo}, N'Ficha Existente Teste E2E149', N'ATIVO', N'CONGREGADO', ${VA})`);
     const r = await chamarRota("GestaoPessoas/index.js", { metodo: "POST", token: tok.geral(), corpo: digitada("Outra Pessoa Nova Teste E2E149", alvo).corpo });
     ok(r.status === 409 && r.body && r.body.mensagem === MSG_EM_USO(alvo), "4: 409 com a mensagem", { status: r.status, body: r.body });

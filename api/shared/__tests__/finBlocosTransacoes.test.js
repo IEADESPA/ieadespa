@@ -196,3 +196,45 @@ describe("a exceção da folha confere o escopo na mesma conexão da transação
     expect(mockLog.filter((x) => /INSERT/.test(x.sql || ""))).toEqual([]);
   });
 });
+
+describe("a chegada por faixas (#155, a r28): os pulados saem, o que veio fora do pedido entra, o livro guarda as faixas", () => {
+  const LOTE_2026 = [{ LoteId: 1, Serie: 2026, PrimeiraFolha: 60001, UltimaFolha: 70000 }];
+  const caminho = (noPedido) => [[/SELECT LoteId, Serie, PrimeiraFolha, UltimaFolha FROM FinLotesGrafica/, LOTE_2026], [/AS NoPedido/, [{ NoPedido: noPedido }]]];
+  const faixasDoCasoReal = [{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }];
+
+  test("o caso real: 200 blocos chegam, 100 do pedido são pulados; numa transação só, até o commit", async () => {
+    mockRegras = caminho(100);
+    const r = await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: faixasDoCasoReal, data: "2026-02-05", por: 1002 });
+    expect(r).toEqual({ sucesso: true, blocos: 200, pulados: 100, mensagem: "Chegaram 200 blocos da gráfica. 100 blocos do pedido foram pulados: não foram criados." });
+    const { ops } = daTransacao();
+    expect(ops.map((o) => o.op).slice(-1)).toEqual(["commit"]);
+    const grava = ops.find((o) => /UPDATE b SET b\.ChegouEm/.test(o.sql || ""));
+    // os do pedido chegam, os de fora são criados e os que esperavam e não vieram saem, só se nada os usa
+    expect(grava.sql).toMatch(/INSERT INTO FinBlocos \(LoteId, Numero, PrimeiraFolha, UltimaFolha, ChegouEm\)/);
+    expect(grava.sql).toMatch(/DELETE b FROM FinBlocos b\s+WHERE b\.LoteId = @id AND b\.ChegouEm IS NULL AND b\.Situacao = 'NA_GERAL'/);
+    for (const t of ["FinFolhas f", "FinFolhasDesfeitas d", "FinLivroBlocos x", "FinLancamentos n", "FinDizimosDigitais z"]) expect(grava.sql).toContain(`NOT EXISTS (SELECT 1 FROM ${t} WHERE`);
+    expect(JSON.parse(grava.entradas.blocos)).toHaveLength(200);
+    expect([grava.entradas.p, grava.entradas.u, grava.entradas.d]).toEqual([60001, 70000, "2026-02-05"]);
+    const livro = ops.find((o) => /INSERT INTO FinLivroBlocos/.test(o.sql || ""));
+    expect(livro.entradas).toMatchObject({ q: 200, obs: "60.001 a 65.000 e 70.001 a 75.000", d: "2026-02-05" });
+  });
+  test("a folha de outro lote recusa antes de gravar (o pedido dele ou um bloco dele), com a faixa e a série", async () => {
+    mockRegras = [...caminho(0), [/SELECT TOP 1 x\.Serie, x\.De, x\.Ate/, [{ Serie: 2025, De: 70001, Ate: 75000 }]]];
+    const r = await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: faixasDoCasoReal, por: 1002 });
+    expect(r).toEqual({ sucesso: false, mensagem: "As folhas 70.001 a 75.000 cruzam o lote da série 2025: uma folha nunca repete de um lote para outro." });
+    expect(daTransacao().ops.filter((o) => /UPDATE|INSERT|DELETE/.test(o.sql || ""))).toHaveLength(0);
+    expect(daTransacao().ops.map((o) => o.op).slice(-1)).toEqual(["rollback"]);
+  });
+  test("o bloco que já tinha chegado recusa (a mesma faixa duas vezes), sem gravar", async () => {
+    mockRegras = [...caminho(0), [/b\.ChegouEm IS NOT NULL ORDER BY b\.Numero/, [{ Numero: 1200, ChegouEm: new Date("2026-02-05T00:00:00Z") }]]];
+    const r = await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: faixasDoCasoReal, por: 1002 });
+    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 1.200 já tinha chegado em 05/02/2026: confira as faixas." });
+    expect(daTransacao().ops.filter((o) => /UPDATE|INSERT|DELETE/.test(o.sql || ""))).toHaveLength(0);
+  });
+  test("o lote que não existe e a data que não confere", async () => {
+    expect(await finDb.registrarChegada(await getPool(), { loteId: 9, faixas: faixasDoCasoReal, por: 1002 })).toEqual({ sucesso: false, naoExiste: true });
+    mockLog = [];
+    expect(await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: faixasDoCasoReal, data: "2099-01-01", por: 1002 })).toEqual({ sucesso: false, mensagem: "A data da chegada não confere." });
+    expect(mockLog).toHaveLength(0);
+  });
+});

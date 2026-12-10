@@ -46,6 +46,8 @@ function blocosDoLote(dados) {
   if (nBlocos > MAX_BLOCOS_POR_LOTE) return { erro: `Um lote tem no máximo ${MAX_BLOCOS_POR_LOTE.toLocaleString("pt-BR")} blocos. Cadastre em partes.` };
   const ultima = primeira + total - 1;
   if (ultima > MAX_FOLHA) return { erro: "O número da última folha passou do limite." };
+  // #155: o lote começa na 1ª folha de um bloco (a regra da r28): senão os blocos dele não batem com as faixas da chegada
+  if (primeira % FOLHAS_POR_BLOCO !== 1) return { erro: naoComecaBloco(primeira) };
   const blocos = [];
   for (let i = 0; i < nBlocos; i++) {
     const p = primeira + i * porBloco;
@@ -275,9 +277,64 @@ function folhaForaDoBloco(folha, { numero, primeiraFolha, ultimaFolha }) {
   return `A folha ${milhar(folha)} não é do bloco ${milhar(numero)}: confira o número.`;
 }
 
+// ---- #155 (10/12/2026): a chegada do lote com os números pulados (rodada 28, "r28-lote-chegada", aprovada sem mudança) ----
+// A Tesouraria Geral digita o que veio de verdade, uma faixa para cada sequência ("da folha … até a folha …"), em blocos inteiros: a faixa começa
+// na 1ª folha de um bloco (terminada em 001 ou 051) e termina na última (050 ou 000). O que estava no pedido e não veio são os números pulados.
+const MAX_FAIXAS = 10;
+const FAIXA_VAZIA = "Informe as folhas que vieram: da folha, até a folha.";
+const FAIXA_TORTA = "Confira os números da faixa: da folha e até a folha.";
+
+/** "70.000 não começa um bloco": em que bloco ela está e onde começa o seguinte (o aviso da r28) */
+function naoComecaBloco(folha) {
+  const bloco = numeroDoBloco(folha);
+  const posicao = folha - (bloco * FOLHAS_POR_BLOCO + 1) + 1;
+  return `A folha ${milhar(folha)} não começa um bloco: é a ${posicao}ª folha do bloco ${milhar(bloco)}. O bloco ${milhar(bloco + 1)} começa na ${milhar((bloco + 1) * FOLHAS_POR_BLOCO + 1)}.`;
+}
+
+/** o número da folha vindo da tela: inteiro de 1 até o limite; o texto aceita o ponto do milhar ("60.001") */
+function folhaDaFaixa(v) {
+  const t = typeof v === "string" && /^\d{1,3}(\.\d{3}){1,2}$/.test(v.trim()) ? v.trim().replace(/\./g, "") : v;
+  const n = inteiro(t);
+  return n !== null && n >= 1 && n <= MAX_FOLHA ? n : null;
+}
+
+/** confere as faixas da chegada e devolve as faixas (em ordem) e os blocos que elas trazem, ou a mensagem do que não confere */
+function faixasDaChegada(lista) {
+  if (!Array.isArray(lista) || !lista.length) return { erro: FAIXA_VAZIA };
+  if (lista.length > MAX_FAIXAS) return { erro: `Uma chegada tem no máximo ${MAX_FAIXAS} faixas.` };
+  const faixas = [];
+  for (const f of lista) {
+    const de = f && typeof f === "object" ? folhaDaFaixa(f.primeiraFolha) : null;
+    const ate = f && typeof f === "object" ? folhaDaFaixa(f.ultimaFolha) : null;
+    if (de === null || ate === null) return { erro: FAIXA_TORTA };
+    if (de > ate) return { erro: `Na faixa ${milhar(de)} a ${milhar(ate)}, a primeira folha vem depois da última.` };
+    if (de % FOLHAS_POR_BLOCO !== 1) return { erro: naoComecaBloco(de) };
+    if (ate % FOLHAS_POR_BLOCO !== 0) return { erro: `A folha ${milhar(ate)} não fecha um bloco: o bloco ${milhar(numeroDoBloco(ate))} vai até a ${milhar((numeroDoBloco(ate) + 1) * FOLHAS_POR_BLOCO)}.` };
+    faixas.push({ primeiraFolha: de, ultimaFolha: ate });
+  }
+  faixas.sort((a, b) => a.primeiraFolha - b.primeiraFolha);
+  for (let i = 1; i < faixas.length; i++) {
+    const a = faixas[i - 1], b = faixas[i];
+    if (b.primeiraFolha <= a.ultimaFolha) return { erro: `As faixas ${milhar(a.primeiraFolha)} a ${milhar(a.ultimaFolha)} e ${milhar(b.primeiraFolha)} a ${milhar(b.ultimaFolha)} se cruzam: cada folha entra numa faixa só.` };
+  }
+  const total = faixas.reduce((s, f) => s + (f.ultimaFolha - f.primeiraFolha + 1) / FOLHAS_POR_BLOCO, 0);
+  if (total > MAX_BLOCOS_POR_LOTE) return { erro: `Uma chegada tem no máximo ${milhar(MAX_BLOCOS_POR_LOTE)} blocos. Marque em partes.` };
+  const blocos = [];
+  for (const f of faixas) {
+    for (let p = f.primeiraFolha; p < f.ultimaFolha; p += FOLHAS_POR_BLOCO) blocos.push({ numero: numeroDoBloco(p), primeiraFolha: p, ultimaFolha: p + FOLHAS_POR_BLOCO - 1 });
+  }
+  return { faixas, blocos };
+}
+
+/** as faixas como a trilha escreve: "60.001 a 65.000 e 70.001 a 75.000" */
+function textoDasFaixas(faixas) {
+  const t = faixas.map((f) => `${milhar(f.primeiraFolha)} a ${milhar(f.ultimaFolha)}`);
+  return t.length > 1 ? `${t.slice(0, -1).join(", ")} e ${t[t.length - 1]}` : t.join("");
+}
+
 module.exports = {
-  FOLHAS_POR_BLOCO, POR_PAGINA, MAX_BLOCOS_POR_LOTE,
-  numeroDoBloco, blocosDoLote, posicaoDaFolha, situacaoDoBloco, filtroDaLista, procuraDaLista, paginaDaLista, excecaoDaFolha,
+  FOLHAS_POR_BLOCO, POR_PAGINA, MAX_BLOCOS_POR_LOTE, MAX_FAIXAS,
+  numeroDoBloco, blocosDoLote, faixasDaChegada, textoDasFaixas, posicaoDaFolha, situacaoDoBloco, filtroDaLista, procuraDaLista, paginaDaLista, excecaoDaFolha,
   destinoDaTela, contagemDasFolhas, pessoaDoLivro, nomeDoDestino, porPaginaDoLivro, blocosAgora,
   levadoPelaArea, desfazimentoDaFolha, devolucaoParcial, faixaLivre, mensagemDaParcial, mensagemJaVoltouParcial, horaBrasilia, papelNoHistorico,
   folhaDigitada, folhaForaDoBloco, recusaDaSaidaEntregue

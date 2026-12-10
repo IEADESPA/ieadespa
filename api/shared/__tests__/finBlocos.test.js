@@ -534,3 +534,124 @@ describe("a recusa da saída do bloco que já está entregue (portão da parte 2
     expect(regra.recusaDaSaidaEntregue({ ...b, minutosDesdeASaida: null })).toEqual({ conflito: false, mensagem: "O bloco 1.403 já saiu: está com Vila Nova desde 02/11/2026." });
   });
 });
+
+// ---- #155 (10/12/2026): a chegada do lote com os números pulados (rodada 28, "r28-lote-chegada", aprovada sem mudança) ----
+describe("o lote começa no início de um bloco (a r28: a folha terminada em 001 ou 051)", () => {
+  test("a 70.000 é a última folha do bloco 1.399: o lote não começa nela (o bloco 1.400 começa na 70.001)", () => {
+    expect(regra.blocosDoLote({ serie: 2026, primeiraFolha: 70000, totalFolhas: 10000 }).erro)
+      .toBe("A folha 70.000 não começa um bloco: é a 50ª folha do bloco 1.399. O bloco 1.400 começa na 70.001.");
+    expect(regra.blocosDoLote({ serie: 2026, primeiraFolha: 70060, totalFolhas: 50 }).erro).toMatch(/é a 10ª folha do bloco 1\.401\. O bloco 1\.402 começa na 70\.101/);
+    expect(regra.blocosDoLote({ serie: 2027, primeiraFolha: 80001, totalFolhas: 10000 }).erro).toBeUndefined();
+    expect(regra.blocosDoLote({ serie: 2027, primeiraFolha: 1, totalFolhas: 50 }).erro).toBeUndefined();
+  });
+});
+
+describe("as faixas da chegada (r28): o que veio de verdade, em blocos inteiros", () => {
+  test("o caso real: 60.001 a 65.000 e 70.001 a 75.000 são 200 blocos (1.200 a 1.299 e 1.400 a 1.499)", () => {
+    const r = regra.faixasDaChegada([{ primeiraFolha: 70001, ultimaFolha: 75000 }, { primeiraFolha: "60.001", ultimaFolha: "65.000" }]);
+    expect(r.erro).toBeUndefined();
+    expect(r.faixas).toEqual([{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }]);
+    expect(r.blocos).toHaveLength(200);
+    expect(r.blocos[0]).toEqual({ numero: 1200, primeiraFolha: 60001, ultimaFolha: 60050 });
+    expect(r.blocos[99]).toEqual({ numero: 1299, primeiraFolha: 64951, ultimaFolha: 65000 });
+    expect(r.blocos[100]).toEqual({ numero: 1400, primeiraFolha: 70001, ultimaFolha: 70050 });
+    expect(r.blocos[199]).toEqual({ numero: 1499, primeiraFolha: 74951, ultimaFolha: 75000 });
+    expect(regra.textoDasFaixas(r.faixas)).toBe("60.001 a 65.000 e 70.001 a 75.000");
+    expect(regra.textoDasFaixas([{ primeiraFolha: 1, ultimaFolha: 50 }, { primeiraFolha: 101, ultimaFolha: 150 }, { primeiraFolha: 201, ultimaFolha: 250 }])).toBe("1 a 50, 101 a 150 e 201 a 250");
+  });
+  test("a faixa que não começa no início de um bloco: o aviso do desenho (a 70.000 é a última do 1.399; o 1.400 começa na 70.001)", () => {
+    expect(regra.faixasDaChegada([{ primeiraFolha: 70000, ultimaFolha: 75000 }]).erro)
+      .toBe("A folha 70.000 não começa um bloco: é a 50ª folha do bloco 1.399. O bloco 1.400 começa na 70.001.");
+  });
+  test("a faixa que não fecha um bloco: até onde vai o bloco", () => {
+    expect(regra.faixasDaChegada([{ primeiraFolha: 60001, ultimaFolha: 64999 }]).erro)
+      .toBe("A folha 64.999 não fecha um bloco: o bloco 1.299 vai até a 65.000.");
+  });
+  test("as faixas que se cruzam e a primeira depois da última", () => {
+    expect(regra.faixasDaChegada([{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 64951, ultimaFolha: 66000 }]).erro)
+      .toBe("As faixas 60.001 a 65.000 e 64.951 a 66.000 se cruzam: cada folha entra numa faixa só.");
+    expect(regra.faixasDaChegada([{ primeiraFolha: 65001, ultimaFolha: 60000 }]).erro).toBe("Na faixa 65.001 a 60.000, a primeira folha vem depois da última.");
+  });
+  test("nada, mais de 10 faixas ou mais de 1.000 blocos não passam", () => {
+    for (const vazio of [undefined, null, [], {}, "60001-65000", 5]) expect(regra.faixasDaChegada(vazio).erro).toBe("Informe as folhas que vieram: da folha, até a folha.");
+    const onze = Array.from({ length: 11 }, (_, i) => ({ primeiraFolha: i * 100 + 1, ultimaFolha: i * 100 + 50 }));
+    expect(regra.faixasDaChegada(onze).erro).toBe("Uma chegada tem no máximo 10 faixas.");
+    expect(regra.faixasDaChegada([{ primeiraFolha: 1, ultimaFolha: 50050 }]).erro).toBe("Uma chegada tem no máximo 1.000 blocos. Marque em partes.");
+  });
+  test("lixo nos números: a mensagem do campo, nunca um número torto", () => {
+    for (const lixo of [0, -1, 1.5, "1e3", "1 OR 1=1", 2147483648, true, [1], { a: 1 }, "", null]) {
+      expect(regra.faixasDaChegada([{ primeiraFolha: lixo, ultimaFolha: 50 }]).erro).toBe("Confira os números da faixa: da folha e até a folha.");
+      expect(regra.faixasDaChegada([{ primeiraFolha: 1, ultimaFolha: lixo }]).erro).toBe("Confira os números da faixa: da folha e até a folha.");
+    }
+    expect(regra.faixasDaChegada([null]).erro).toBe("Confira os números da faixa: da folha e até a folha.");
+  });
+});
+
+describe("a porta dos lotes e da chegada por faixas (#155): só a Tesouraria Geral", () => {
+  beforeAll(() => { process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-so-do-teste-" + "x".repeat(24); });
+  beforeEach(() => { mockConsultas = []; mockRegras = []; });
+  const sessao = (extra) => auth.reassinarSessao({ membroId: 700002, permissoes: [], escopoCongregacoes: [], termosPendentes: [], via: "SENHA", ...extra });
+  const GERAL = () => sessao({ nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["financeiro"] });
+  const SO_VER = () => sessao({ nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["financeiro_ver"] });
+  const AREA = () => sessao({ nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Bela Vista"], permissoes: ["financeiro"] });
+  const LOCAL = () => sessao({ nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"], permissoes: ["financeiro"] });
+  async function chamar({ acao, metodo = "GET", query = {}, corpo, token }) {
+    const context = { bindingData: { acao }, log: { error() {}, info() {}, warn() {}, verbose() {} } };
+    const qs = {}; for (const [k, v] of Object.entries(query)) qs[k] = String(v);
+    await rota(context, { method: metodo, query: qs, body: corpo, headers: token ? { "x-auth-token": token } : {} });
+    return context.res;
+  }
+  const LOTE = { LoteId: 3, Serie: 2026, PrimeiraFolha: 60001, UltimaFolha: 70000, FolhasPorBloco: 50, Criados: 200, Esperando: 0, NoPedido: 100, Entregues: 6,
+    Menor: 60001, Maior: 75000, Chegadas: 1 };
+
+  test("sem sessão 401; a congregação e a área 403, igual para o lote que existe e o que não existe, sem tocar no banco", async () => {
+    expect((await chamar({ acao: "lotes" })).status).toBe(401);
+    expect((await chamar({ acao: "chegada", metodo: "POST", corpo: { loteId: 3, faixas: [] } })).status).toBe(401);
+    for (const token of [LOCAL(), AREA()]) {
+      const existe = await chamar({ acao: "lotes", query: { id: 3 }, token });
+      const naoExiste = await chamar({ acao: "lotes", query: { id: 999 }, token });
+      const lista = await chamar({ acao: "lotes", token });
+      const chegada = await chamar({ acao: "chegada", metodo: "POST", corpo: { loteId: 3, faixas: [{ primeiraFolha: 60001, ultimaFolha: 65000 }] }, token });
+      expect([existe.status, naoExiste.status, lista.status, chegada.status]).toEqual([403, 403, 403, 403]);
+      expect(existe.body).toEqual(naoExiste.body);
+    }
+    expect(mockConsultas).toHaveLength(0);
+  });
+  test("o lote que não é número (lixo, injeção) tem a resposta do que não existe (404), sem tocar no banco", async () => {
+    for (const id of ["1 OR 1=1", "-1", "0", "1.5", "abc", "99999999999"]) {
+      const r = await chamar({ acao: "lotes", query: { id }, token: GERAL() });
+      expect(r.status).toBe(404);
+      expect(r.body.mensagem).toBe("Registro não encontrado.");
+    }
+    expect(mockConsultas).toHaveLength(0);
+  });
+  test("a lista dos lotes: o pedido, os criados, os pulados e o próximo lote", async () => {
+    mockRegras.push([/FROM FinLotesGrafica l/, [LOTE]], [/AS ProximaFolha/, [{ ProximaFolha: 75001 }]]);
+    const r = await chamar({ acao: "lotes", token: GERAL() });
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ sucesso: true, proximaFolha: 75001, lotes: [{ id: 3, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, pedidos: 200, criados: 200, esperando: 0,
+      pulados: 100, entregues: 6, menorFolha: 60001, maiorFolha: 75000, chegadas: 1 }] });
+  });
+  test("o lote que não existe: 404, a mesma mensagem", async () => {
+    const r = await chamar({ acao: "lotes", query: { id: 999 }, token: GERAL() });
+    expect(r.status).toBe(404);
+    expect(r.body.mensagem).toBe("Registro não encontrado.");
+  });
+  test("quem só vê o Financeiro lê os lotes, mas não registra a chegada nem cadastra o lote (403)", async () => {
+    mockRegras.push([/FROM FinLotesGrafica l/, []], [/AS ProximaFolha/, [{ ProximaFolha: 1 }]]);
+    expect((await chamar({ acao: "lotes", token: SO_VER() })).status).toBe(200);
+    expect((await chamar({ acao: "chegada", metodo: "POST", corpo: { loteId: 3, faixas: [{ primeiraFolha: 60001, ultimaFolha: 65000 }] }, token: SO_VER() })).status).toBe(403);
+    expect((await chamar({ acao: "lote", metodo: "POST", corpo: { serie: 2027, primeiraFolha: 80001, totalFolhas: 10000 }, token: SO_VER() })).status).toBe(403);
+    expect(mockConsultas.filter((c) => /INSERT|UPDATE|DELETE/.test(c.sql))).toHaveLength(0);
+  });
+  test("as faixas que não conferem voltam 422 com a mensagem, sem gravar; lixo no lote é 404", async () => {
+    const torta = await chamar({ acao: "chegada", metodo: "POST", corpo: { loteId: 3, faixas: [{ primeiraFolha: 70000, ultimaFolha: 75000 }] }, token: GERAL() });
+    expect(torta.status).toBe(422);
+    expect(torta.body.mensagem).toMatch(/O bloco 1\.400 começa na 70\.001/);
+    const lixo = await chamar({ acao: "chegada", metodo: "POST", corpo: { loteId: "3; DROP TABLE FinBlocos", faixas: [{ primeiraFolha: 60001, ultimaFolha: 65000 }] }, token: GERAL() });
+    expect(lixo.status).toBe(404);
+    const semFaixa = await chamar({ acao: "chegada", metodo: "POST", corpo: { loteId: 3, faixas: "60001-65000" }, token: GERAL() });
+    expect(semFaixa.status).toBe(422);
+    expect(mockConsultas.filter((c) => /INSERT|UPDATE|DELETE/.test(c.sql))).toHaveLength(0);
+  });
+});

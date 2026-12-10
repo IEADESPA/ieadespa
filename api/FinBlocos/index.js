@@ -3,6 +3,9 @@
 //  GET  financeiro/blocos?situacao=&procura=&pagina=&congregacaoId=    (financeiro, no escopo) a lista em páginas de 40 e o quadro da direita
 //  POST financeiro/blocos/lote     {serie, primeiraFolha, totalFolhas, folhasPorBloco?}           (Tesouraria Geral) o lote da gráfica
 //  POST financeiro/blocos/chegada  {loteId, ateFolha, data?}                                       (Tesouraria Geral) a chegada da gráfica
+// #155 (10/12/2026; telas r27-lote-grafica e r28-lote-chegada):
+//  POST financeiro/blocos/chegada  {loteId, faixas:[{primeiraFolha, ultimaFolha}], data?}          (Tesouraria Geral) a chegada com os números pulados
+//  GET  financeiro/blocos/lotes[?id=]                                                              (Tesouraria Geral) os lotes da gráfica; com id, um lote
 //  POST financeiro/blocos/entregar {primeiraFolha, folha?, congregacaoId, pessoa:{membroId|nome}, levadoPelaArea?, data?} (Tesouraria Geral) a saída do livro
 // Incremento 2 (22/11/2026; telas r17-blocos-folhas e r17-blocos-livro, opção 1):
 //  GET  financeiro/blocos/folhas?bloco=                 (financeiro, no escopo) as folhas de um bloco (vazio = o em uso mais recente) e o seletor
@@ -89,6 +92,14 @@ module.exports = comConflito(async function (context, req) {
   if (!geral) return;
   const pool = await getPool();
   if (metodo === "GET" && acao === "rastreio") return responder(context, await db.rastreio(pool, { folha: (req.query || {}).folha }));
+  if (metodo === "GET" && acao === "lotes") {
+    const q = req.query || {};
+    if (q.id === undefined || q.id === "") return responder(context, await db.lotesDaGrafica(pool, {}));
+    // o número que não é lote tem a resposta do lote que não existe, sem tocar no banco
+    const loteId = auth.idDeRota(q.id);
+    if (!loteId) return erro(context, 404, "Registro não encontrado.");
+    return responder(context, await db.lotesDaGrafica(pool, { loteId }));
+  }
   if (metodo === "GET" && acao === "para-saida") {
     const q = req.query || {};
     let congregacaoId = null;
@@ -106,7 +117,7 @@ module.exports = comConflito(async function (context, req) {
   if (acao === "chegada") {
     const loteId = auth.idDeRota(corpo.loteId);
     if (!loteId) return erro(context, 404, "Registro não encontrado.");
-    return responder(context, await db.registrarChegada(pool, { loteId, ateFolha: corpo.ateFolha, data: corpo.data, por }));
+    return responder(context, await db.registrarChegada(pool, { loteId, ateFolha: corpo.ateFolha, faixas: corpo.faixas, data: corpo.data, por }));
   }
   return responder(context, await db.entregar(pool, {
     primeiraFolha: corpo.primeiraFolha, folha: corpo.folha, congregacaoId: corpo.congregacaoId, pessoa: corpo.pessoa, levadoPelaArea: corpo.levadoPelaArea, data: corpo.data, por

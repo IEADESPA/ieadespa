@@ -1,0 +1,36 @@
+# O saldo de cada congregação na Geral
+
+Na congregação, **Finanças › Saldo na Geral**; na Geral e na área, **Finanças › Saldo das congregações**. Mostra quanto
+cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar ao índice](README.md).
+
+## O que muda
+
+- **O dinheiro da congregação que está na Geral é dela:** a Geral não pode gastar.
+- **O que entra:** o Pix, na conta geral, quando é lançado, e a espécie, quando é entregue no repasse.
+- **O que sai:** quando o relatório de um mês fecha (no último repasse do mês), sai **só a parte da Geral**; o resto já é
+  da congregação. Se faltar, a congregação cobre com a espécie.
+- **O extrato começa no saldo de abertura** de 31/12/2026, depois que o Conselho Fiscal confirma
+  ([saldos-de-abertura.md](saldos-de-abertura.md)).
+
+## A congregação
+
+Em **Saldo na Geral**, duas caixas:
+
+- **É nosso, na Geral:** o saldo da congregação guardado na Geral (o negativo aparece em vermelho);
+- **Com a congregação:** a espécie lançada e ainda não entregue à Geral.
+
+Embaixo, o extrato, linha a linha, com o saldo de abertura como a 1ª linha. No computador, ao lado, o cartão do saldo de
+abertura: quanto tinha em 31/12/2026, quando a Tesouraria Geral lançou, o comprovante e a conferência do Conselho Fiscal.
+
+## A área e a Geral
+
+- **A área** vê os números das congregações dela e a tabela, com o último movimento de cada uma. Ao trocar para uma
+  congregação, abre o extrato dela.
+- **A Geral** vê os números da Igreja toda, troca a área em **Vendo · Trocar**, e a lista das congregações; tocar numa
+  abre o extrato dela ao lado (no celular, numa tela própria).
+
+## Exemplo
+
+A congregação Vila Exemplo começou com R$ 2.450,00 de saldo de abertura. Em janeiro de 2027, lançou R$ 1.300,00 em Pix
+(entram no extrato quando são lançados) e entregou R$ 1.180,00 em espécie no repasse (entram quando a Geral aceita).
+Quando janeiro fecha, sai do extrato só a parte da Geral; o resto continua sendo de Vila Exemplo.

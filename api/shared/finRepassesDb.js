@@ -16,6 +16,7 @@ const auth = require("./auth");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
+const ambiente = require("./ambiente");
 const { obterTrava } = require("./financeiroSeguro");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
 const L = require("./finLancamentos");
@@ -162,6 +163,10 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
 
 async function mandar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
   const hoje = hojeBrasilia();
+  // a virada (o F1 do portão de 10/12/2026): o repasse é do dia em que é mandado, e o de 2026 já está no saldo de abertura. Na produção, nenhum antes
+  // de 01/01/2027 (dá o mesmo que olhar o mês: sem lançamento de 2026, não há mês de 2026); na homologação, vale até a virada, e depois dela o mês
+  // de 2026 que ficou aberto ainda fecha (olhar o mês deixaria a congregação presa)
+  if (L.jaNoSaldoDeAbertura(hoje, hoje, { homologacao: await ambiente.ehHomologacao(pool) })) return { sucesso: false, mensagem: regra.NO_SALDO_DE_ABERTURA };
   const t = await abrirTransacao(pool);
   let ok = false;
   try {

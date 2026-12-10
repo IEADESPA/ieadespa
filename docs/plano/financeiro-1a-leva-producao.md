@@ -46,8 +46,11 @@ menu passa a abrir o módulo novo; a aba antiga "financeiro" continua dentro del
 - **O saldo de cada congregação e os saldos de abertura** (parte 7, #85): o saldo de cada congregação na Geral (r26) e os saldos de
   abertura de 31/12/2026, lançados pela Tesouraria Geral com o comprovante e confirmados pelo Conselho Fiscal (2 dos 3 titulares).
 - **Departamentos e secretarias** (#86): os 8 centros gerais; só a Tesouraria Geral lança a entrada e a saída (com a nota), o
-  Conselho Fiscal confere o saldo de abertura dos 8 de uma vez; a conta geral mostra à parte o dinheiro deles. Nada de 2026 entra
-  na produção (só a homologação aceitava 2026, até a virada).
+  Conselho Fiscal confere o saldo de abertura dos 8 de uma vez; a conta geral mostra à parte o dinheiro deles.
+- **A virada (o I1 do portão de 03/12 e o F1 do de 10/12):** nada de 2026 entra na produção, nem em dezembro, porque o de 2026 já
+  está nos saldos de abertura de 31/12/2026. Uma regra só (`api/shared/finLancamentos.js`, `jaNoSaldoDeAbertura`) no lançamento, no
+  Pix que o membro informa, no repasse e no livro dos departamentos e secretarias: na produção, só dia a partir de 01/01/2027; na
+  homologação (o banco "homolog"), o de 2026 vale até a virada, para os testes de dezembro.
 
 Fora das tabelas `Fin*`, o ramo muda: `api/GestaoCatalogos` (excluir o que outra tabela usa dá a recusa "em uso", não erro 500),
 `api/shared/storage.js` e `certificadoQr.js` (a foto da nota e o QR do recibo), `api/shared/ambiente.js` (o banco diz se é
@@ -300,6 +303,8 @@ Em todas: a barra do telefone não sai na foto (o arnês não a desenha) e o rod
   Fiscal confirma.
 - **Departamentos e secretarias (#86):** a Tesouraria Geral lança as entradas e as saídas de cada departamento e secretaria geral
   (com a nota na saída), o livro de cada um mostra o saldo, e o Conselho Fiscal confere o saldo de abertura dos 8 de uma vez.
+- **A virada para 2027:** o que é de 2026 já está nos saldos de abertura de 31/12/2026: o lançamento, o Pix do membro, o repasse e o
+  livro dos departamentos e secretarias só aceitam dia a partir de 01/01/2027.
 - **Finanças, quem só consulta (#142):** o Secretário Geral passa a só consultar o Financeiro: vê todas as telas, sem os botões de
   lançar, pagar e fechar; o Presidente continua lançando.
 

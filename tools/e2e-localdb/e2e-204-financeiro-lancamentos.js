@@ -113,6 +113,23 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   ok(r.body.tira && r.body.tira.numero === 1401 && r.body.tira.posicoes.length === 50 && r.body.tira.posicoes[0] === "proxima" && r.body.tira.legenda.length === 1,
     "a tira do 1.401: a 1ª é a próxima", r.body.tira && r.body.tira.legenda);
 
+  // o F1 do portão de 10/12/2026: o LocalDB do roteiro é a PRODUÇÃO, onde nada de 2026 entra, nem em dezembro (o de 2026 está no saldo de abertura).
+  // Daqui em diante o roteiro roda como a HOMOLOGAÇÃO (lib.comoHomologacao), onde o de 2026 vale até a virada
+  console.log("== a virada: na produção, o lançamento de 2026 não vale ==");
+  const AMB = require(path.join(API, "shared/ambiente.js"));
+  ok((await AMB.ehHomologacao(await require(path.join(API, "shared/db.js")).getPool())) === false, "o LocalDB do roteiro é a produção (o nome do banco não tem \"homolog\")");
+  if (hoje < "2027-01-01") {
+    const antesVirada = await retratoFin();
+    for (const dia of [hoje, penultimoAnterior]) {
+      r = await salvar(local, VILA_NOVA, dia, [dizimo(70051, BRUNO, "250,00")]);
+      ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", `na produção, o lançamento de ${dia} não vale: 422`, r.body);
+    }
+    r = await salvar(geral, CENTRAL, hoje, [dizimo(70101, ANA, "10,00")]);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "nem pela Geral: 422", r.body);
+    ok((await retratoFin()) === antesVirada, "na produção, nada gravado");
+  }
+  L.comoHomologacao();
+
   console.log(`== ${nomeAnterior}: lançado no último dia, com uma folha marcada "mês posterior" ==`);
   r = await salvar(local, VILA_NOVA, penultimoAnterior, [dizimo(70051, BRUNO, "250,00"), { folha: 70052, referente: "ESTE_MES", tipo: "OFERTA_CULTO", forma: "ESPECIE", valor: "486,50" }]);
   ok(r.status === 200 && r.body.mensagem === "2 folhas salvas (70.051 a 70.052).", `Vila Nova lança a 70.051 e a 70.052 em ${penultimoAnterior}`, r.body);

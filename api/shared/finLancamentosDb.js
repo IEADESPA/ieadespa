@@ -13,6 +13,7 @@ const auth = require("./auth");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
+const ambiente = require("./ambiente");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao, marcarExcecaoNaTransacao } = require("./finBlocosDb");
 const regraBlocos = require("./finBlocos");
 const regra = require("./finLancamentos");
@@ -205,6 +206,7 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
   const linhas = [...entrada].sort((a, b) => a.folha - b.folha);
   const folhas = linhas.map((l) => l.folha);
   const hoje = hojeBrasilia();
+  const homologacao = await ambiente.ehHomologacao(pool);   // a virada: na produção, nada de 2026 (L.jaNoSaldoDeAbertura)
   const t = await abrirTransacao(pool);
   let ok = false;
   try {
@@ -215,7 +217,7 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
     if (!c) return { sucesso: false, naoExiste: true };
     const pedir = () => pedidoNaTransacao(t);
     const mandou = await relatorioMandado(pedir(), congregacaoId, regra.mesAnterior(regra.mesDe(hoje)));
-    const d = regra.diaDoLancamento(dados.dia, hoje, mandou, await primeiroMesAberto(pedir, congregacaoId, hoje));
+    const d = regra.diaDoLancamento(dados.dia, hoje, mandou, await primeiroMesAberto(pedir, congregacaoId, hoje), { homologacao });
     if (!d.ok) return { sucesso: false, mensagem: d.mensagem };
     // o relatório do mês já mandado (o último repasse do mês, parte 5): o mês não recebe mais lançamento
     if (await relatorioMandado(pedir(), congregacaoId, d.mes)) {

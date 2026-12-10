@@ -92,6 +92,22 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok((await POST(HB, "entregar", geral, { primeiraFolha: 70051, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL }, data: diaAnt("02") })).status === 200, "o 1.401 entregue a Vila Nova");
   ok((await POST(HB, "entregar", geral, { primeiraFolha: 70101, congregacaoId: CENTRAL, pessoa: { nome: "Rute Santos" }, data: diaAnt("02") })).status === 200, "o 1.402 entregue à Central");
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status) VALUES (${ANA}, N'Ana Teste Repasse', ${VILA_NOVA}, 'ATIVO'), (${BRUNO}, N'Bruno Teste Repasse', ${VILA_NOVA}, 'ATIVO')`);
+  // o F1 do portão de 10/12/2026: o LocalDB do roteiro é a PRODUÇÃO, onde nada de 2026 entra, nem em dezembro: nem o lançamento nem o repasse (o
+  // repasse vazio fecharia o relatório de 2026). Daqui em diante o roteiro roda como a HOMOLOGAÇÃO (lib.comoHomologacao), onde o de 2026 vale até a virada
+  const AMB = require(path.join(API, "shared/ambiente.js"));
+  ok((await AMB.ehHomologacao(await require(path.join(API, "shared/db.js")).getPool())) === false, "o LocalDB do roteiro é a produção (o nome do banco não tem \"homolog\")");
+  if (hoje < "2027-01-01") {
+    const antesVirada = await retratoFin();
+    r = await salvar(local, VILA_NOVA, diaAnt("05"), [linha(70051, "DIZIMO", "ESPECIE", "100,00", ANA)]);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, o lançamento de 2026 não vale: 422", r.body);
+    const MANDE = "O que é de 2026 já está no saldo de abertura: mande o repasse a partir de 01/01/2027.";
+    r = await mandar(local, { vaiLevar: "0,00", ultimo: true });
+    ok(r.status === 422 && r.body.mensagem === MANDE, "na produção, o repasse de hoje (o relatório vazio) não vale: 422", r.body);
+    r = await mandar(geral, { congregacaoId: CENTRAL, vaiLevar: "0,00", ultimo: true });
+    ok(r.status === 422 && r.body.mensagem === MANDE, "nem pela Geral: 422", r.body);
+    ok((await retratoFin()) === antesVirada, "na produção, nada gravado");
+  }
+  L.comoHomologacao();
   r = await salvar(local, VILA_NOVA, diaAnt("05"), [
     linha(70051, "DIZIMO", "ESPECIE", "100,00", ANA, { voluntaria: "20,00" }), linha(70052, "DIZIMO", "PIX", "50,00", BRUNO), linha(70053, "OFERTA_CULTO", "ESPECIE", "30,00")]);
   ok(r.status === 200, `Vila Nova lançou 3 folhas em ${diaAnt("05")}`, r.body);

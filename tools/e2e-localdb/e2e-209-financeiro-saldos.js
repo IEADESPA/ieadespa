@@ -137,6 +137,9 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok((await GET(HC, "nao-existe", geral, {})).status === 404 && (await POST(HC, "", geral, {})).status === 404 && (await POST(HS, "", geral, {})).status === 404,
     "uma ação que não existe: 404");
 
+  // o F1 do portão de 10/12/2026: o roteiro lança com o dia de hoje (dezembro de 2026); roda como a HOMOLOGAÇÃO, onde o de 2026 vale até a virada (a
+  // recusa da produção está provada no e2e-204, 206, 207 e 212)
+  L.comoHomologacao();
   console.log("== o cenário: Vila Nova repassa (espécie e Pix) e fecha o mês anterior; a Central só por Pix; Beta lançou e não fechou ==");
   const BETA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Beta E2E'`));
   const AREA_ALFA = Number(await escalar(`SELECT AreaId FROM Congregacoes WHERE CongregacaoId = ${VILA_NOVA}`));

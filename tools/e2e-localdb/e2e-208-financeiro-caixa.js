@@ -109,6 +109,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   r = await virar(geral, { como: "BANCO", valor: 0, comprovante: FOTO });
   ok(r.status === 422 && r.body.mensagem === "Não há espécie no caixa para virar Pix." && guardadas.length === 0, "sem espécie, nada a virar (e a foto não sobe)", r.body);
 
+  // o F1 do portão de 10/12/2026: o roteiro lança com o dia de hoje (dezembro de 2026); roda como a HOMOLOGAÇÃO, onde o de 2026 vale até a virada (a
+  // recusa da produção está provada no e2e-204, 206, 207 e 212)
+  L.comoHomologacao();
   console.log("== o cenário: Vila Nova repassa (espécie e Pix) e a Central só por Pix ==");
   r = await POST(HB, "lote", geral, { serie: 2026, primeiraFolha: 70001, totalFolhas: 10000 });
   ok(r.status === 201, "o lote 70.001 a 80.000", r.body);

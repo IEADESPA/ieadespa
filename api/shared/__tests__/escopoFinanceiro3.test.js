@@ -1111,6 +1111,29 @@ describe("shared/prebenda.prebendadoComCpf — vedação à pejotização", () =
 // =============================================================================================================================================================
 // 13. shared/financeiroSeguro.js
 // =============================================================================================================================================================
+// #158 (reconferência do portão de 10/12/2026): as rotas do Financeiro que só gravam conferem o método no próprio handler (405). O GET e o HEAD levam a
+// marca de leitura, que deixa quem só vê (financeiro_ver) passar da permissão; o function.json sozinho não é a barreira.
+describe("as rotas só de POST do Financeiro recusam outro método (#158)", () => {
+  const SO_POST = [["FecharMesTesouraria", {}], ["ConfirmarAutolancamentoTesouraria", { id: "3" }], ["ConfirmarDadosBancariosFornecedor", { id: "3" }],
+    ["ProcessarRetornoRemessa", { id: "3" }], ["RegistrarRepasseTesouraria", { fechamentoId: "3" }]];
+  test.each(SO_POST)("%s: GET, HEAD, PUT e DELETE dão 405, para quem só vê e para quem lança, sem tocar no banco", async (nome, ligado) => {
+    const h = require(`../../${nome}/index.js`);
+    for (const metodo of ["GET", "HEAD", "PUT", "DELETE"]) {
+      for (const permissoes of [["financeiro_ver"], ["financeiro"]]) {
+        const r = await chamar(h, { metodo, token: geral(permissoes), ligado, corpo: { mesReferencia: "2026-10", congregacaoId: 3 } });
+        expect([metodo, permissoes[0], r && r.status]).toEqual([metodo, permissoes[0], 405]);
+      }
+    }
+    expect(mockConsultas).toHaveLength(0);
+    expect(registrarAuditoria).not.toHaveBeenCalled();
+  });
+  test.each(SO_POST)("%s: o POST de quem só vê continua 403", async (nome, ligado) => {
+    const r = await chamar(require(`../../${nome}/index.js`), { metodo: "POST", token: geral(["financeiro_ver"]), ligado });
+    expect(r.status).toBe(403);
+    expect(mockConsultas).toHaveLength(0);
+  });
+});
+
 describe("financeiroSeguro", () => {
   test("mesReferenciaValido: só AAAA-MM com mês 01 a 12", () => {
     for (const ok of ["2026-01", "2026-12", "1999-09"]) expect(seguro.mesReferenciaValido(ok)).toBe(true);

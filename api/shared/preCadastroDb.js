@@ -33,12 +33,13 @@ class PrazoEsgotado extends Error {
   constructor(causa) { super("o trabalho não coube no prazo"); this.name = "PrazoEsgotado"; this.prazoEsgotado = true; if (causa) this.causa = causa; }
 }
 const ehPrazoEsgotado = (e) => !!(e && e.prazoEsgotado === true);
-// Sem prazo (a secretaria), a trava que não veio dentro da espera sai TravaNaoVeio. ehTravaQueNaoVeio conta também o pedido cortado pelo driver (ETIMEOUT):
-// nos dois casos a transação inteira foi desfeita (nada gravado) e a resposta é o 409 "tente de novo", não um erro 500 (#154, portão de 10/12/2026).
+// Sem prazo (a secretaria), a trava que não veio dentro da espera sai TravaNaoVeio, e o pedido DA TRAVA cortado pelo driver (ETIMEOUT) também: a transação
+// inteira foi desfeita (nada gravado) e a resposta é o 409 "tente de novo", não um erro 500 (#154). O corte de outro pedido continua erro (I-1 do portão de
+// 10/12/2026: um banco lento não pode sumir do log nem virar "outro cadastro está sendo gravado").
 class TravaNaoVeio extends Error {
-  constructor() { super("trava do pré-cadastro não obtida a tempo"); this.name = "TravaNaoVeio"; this.travaNaoVeio = true; }
+  constructor(causa) { super("trava do pré-cadastro não obtida a tempo"); this.name = "TravaNaoVeio"; this.travaNaoVeio = true; if (causa) this.causa = causa; }
 }
-const ehTravaQueNaoVeio = (e) => !!e && (e.travaNaoVeio === true || e.code === "ETIMEOUT");
+const ehTravaQueNaoVeio = (e) => !!(e && e.travaNaoVeio === true);
 // A espera da trava termina um pouco antes do prazo do pedido: a recusa vem da própria trava (limpa), não do corte do pedido.
 const MARGEM_TRAVA_MS = 50;
 const esperaDaTrava = (ate, semPrazoMs) => (ate == null ? semPrazoMs : Math.max(0, Math.min(semPrazoMs, ate - Date.now() - MARGEM_TRAVA_MS)));
@@ -78,7 +79,8 @@ async function emTransacao(pool, fazer, { ate = null } = {}) {
 async function travar(rq, recurso, esperaMs = 20000, { comPrazo = false } = {}) {
   const espera = Math.max(0, Math.min(Math.floor(Number(esperaMs) || 0), 20000));
   const r = await rq().input("r", sql.NVarChar(255), recurso).input("ms", sql.Int, espera)
-    .query("DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @ms; SELECT @rc AS rc");
+    .query("DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @ms; SELECT @rc AS rc")
+    .catch((e) => { throw !comPrazo && e && e.code === "ETIMEOUT" ? new TravaNaoVeio(e) : e; });   // com prazo, o emTransacao já o faz PrazoEsgotado
   if (Number(r.recordset[0].rc) < 0) throw comPrazo ? new PrazoEsgotado() : new TravaNaoVeio();
 }
 

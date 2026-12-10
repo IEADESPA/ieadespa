@@ -107,9 +107,10 @@ module.exports = async function (context, req) {
     for (const k of CAMPOS) if (Object.prototype.hasOwnProperty.call(fonte, k)) campos[k] = fonte[k];
     r = await pdb.completar(pool, { id, campos, papel, por: eu, versaoLida, ...confirmacoes });
   } else {
-    // a trava que não veio (ou o pedido dela cortado pelo driver): a transação foi desfeita, nada aceito; 409 "tente de novo", não 500 (#154)
+    // a trava que não veio (ou o pedido dela cortado pelo driver): a transação foi desfeita, nada aceito; 409 "tente de novo", não 500 (#154).
+    // Outro erro (inclusive o corte de outra consulta) continua erro, registrado (I-1 do portão de 10/12/2026).
     try { r = await pdb.processar(pool, id, { porQuem: eu, como: papel, versaoLida, ...confirmacoes }); } catch (e) {
-      if (!pdb.ehTravaQueNaoVeio(e)) throw e;
+      if (!pdb.ehTravaQueNaoVeio(e)) { context.log.error("[PreCadastros] aceitar:", e && e.message); throw e; }
       return responder(context, 409, { sucesso: false, mensagem: regras.MSG.OCUPADA });
     }
     if (r.sucesso && r.situacao !== "ACEITO" && !r.jaResolvido) {

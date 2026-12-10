@@ -239,10 +239,12 @@ describe("(d) o aceitar da fila sem a trava: 409 \"tente de novo\", nada gravado
     return [];
   };
   const corte = () => Object.assign(new Error("Timeout: Request failed to complete in 15000ms"), { code: "ETIMEOUT" });
+  let logDeErro = [];
   async function aceitar() {
     const token = auth.reassinarSessao({ membroId: 7, via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, nivel: "GLOBAL", permissoes: ["pessoas"],
       escopoCongregacoes: "TODAS", termosPendentes: [] });
-    const c = { bindingData: { id: "77", acao: "aceitar" }, log: Object.assign(() => {}, { error() {}, info() {}, warn() {}, verbose() {} }) };
+    logDeErro = [];
+    const c = { bindingData: { id: "77", acao: "aceitar" }, log: Object.assign(() => {}, { error: (...a) => logDeErro.push(a.join(" ")), info() {}, warn() {}, verbose() {} }) };
     await hFila(c, { method: "POST", query: {}, body: {}, headers: { "x-auth-token": token, "x-forwarded-for": "177.40.1.2:5000" } });
     return c.res;
   }
@@ -268,6 +270,14 @@ describe("(d) o aceitar da fila sem a trava: 409 \"tente de novo\", nada gravado
     expect(r.body).toEqual({ sucesso: false, mensagem: regras.MSG.OCUPADA });
     nadaGravado();
   });
+  // I-1 do portão de 10/12/2026: o corte de OUTRA consulta (aqui, a leitura do CPF, antes da trava) não é "outro cadastro gravando": continua erro, no log
+  test("o corte de outra consulta do aceitar (não a da trava) continua erro, registrado no log", async () => {
+    mockResponder = naFila(0);
+    mockFalhar = Object.assign((t) => /SELECT Cpf FROM PreCadastros/.test(t), { erro: corte });
+    await expect(aceitar()).rejects.toThrow(/Timeout/);
+    expect(logDeErro.some((l) => /PreCadastros/.test(l) && /Timeout/.test(l))).toBe(true);
+    expect(gravacoes()).toHaveLength(0);
+  });
   test("outro erro do banco continua sendo erro (não vira 'tente de novo')", async () => {
     mockResponder = naFila(0);
     mockFalhar = Object.assign((t) => /sp_getapplock/.test(t), { erro: () => Object.assign(new Error("a conexão caiu"), { code: "ESOCKET" }) });
@@ -278,7 +288,11 @@ describe("(d) o aceitar da fila sem a trava: 409 \"tente de novo\", nada gravado
     const e = await pdb.processar(pool, 77).catch((x) => x);
     expect(pdb.ehTravaQueNaoVeio(e)).toBe(true);
     expect(pdb.ehPrazoEsgotado(e)).toBe(false);
-    expect(pdb.ehTravaQueNaoVeio(corte())).toBe(true);
+    // o corte de um pedido qualquer NÃO é a trava (I-1 do portão de 10/12/2026): só o pedido da trava cortado vira TravaNaoVeio
+    expect(pdb.ehTravaQueNaoVeio(corte())).toBe(false);
+    mockFalhar = Object.assign((t) => /sp_getapplock/.test(t), { erro: corte });
+    const cortada = await pdb.processar(pool, 77).catch((x) => x);
+    expect(pdb.ehTravaQueNaoVeio(cortada)).toBe(true);
     expect(pdb.ehTravaQueNaoVeio(new Error("outra coisa"))).toBe(false);
     const doSite = await pdb.processar(pool, 77, { ate: Date.now() + 1000 }).catch((x) => x);
     expect(pdb.ehPrazoEsgotado(doSite)).toBe(true);

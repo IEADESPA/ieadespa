@@ -68,9 +68,14 @@ motivo), e toda ação grava na trilha. Toda migração é idempotente (`IF NOT 
 | 210 | `FinRepasses.FechamentoProvisorio` | o portão das partes 3 a 7 (03/12/2026, I5): o fechamento do mês fica provisório (sem as despesas congregacionais) até a parte 8 |
 | 211 | a regra `DIZIMO_DIGITAL_DESLIGADO` | a decisão dele de 03/12/2026 (I7): desligar o Pix da folha, com o motivo e o aviso ao membro |
 | 212 | `FinCentrosCusto.DepartamentoId`, a entrada e a saída no `FinMovimentosCentro`, `FinSaldosAbertura.GrupoId` | a issue #86 (03/12/2026, construída): os centros de custo dos 8 departamentos e secretarias gerais (nascem sozinhos do catálogo), a entrada e a saída com a foto da nota no livro de cada um e o saldo de abertura deles em grupo, conferido pelo Conselho Fiscal numa conferência só. O plano de volta está logo abaixo |
+| 213 | `FinRateios`, `FinRateioRepasses`, `FinMovimentosCentro.RateioRepasseId` e `Parte` | a parte 8 (issue #125, 04/12/2026, construída): o rateio dos 60% da Geral (Presidente 30%, Tesouro Geral 60%, Convenção 10%; o dízimo do pastor, 10% dos 30% do Presidente, vai para a Convenção), lançado sozinho no livro de cada centro de custo da Geral (tipo `RATEIO`); o erro se corrige com estorno e o motivo |
+| 214 | `FinGraficosGuardados` | a parte 12 (issue #128, construída): os gráficos que cada pessoa guarda em "Monte o seu gráfico" (até 8; só a própria pessoa vê e apaga; os valores não se guardam) |
+| 215 | `FinNotas`, `FinNotasVotos`, `FinNotasRespostas`, `FinNotasCorrecoes`, `FinNotasCorrecoesVotos`, `FinMesesFechamento`, `FinMesesFechamentoVotos`, `FinMesesRelatorios`, `FinMesesReaberturas`, `FinMesesReaberturaVotos` | a parte 11b (issue #135, 08/12/2026, construída): a auditoria ao vivo pelo Conselho Fiscal (cada nota trava com 2 dos 3 conselheiros), o pedido de correção, o fechamento do mês pela maioria, o retrato dos relatórios fechados e a reabertura com a maioria e o Ministério |
+| 216 | `FinContadorEscritorio`, `FinContadorEntregas` | a parte 13 (issue #129, 08/12/2026, construída): o escritório de contabilidade e o que foi entregue de cada ano (o pacote, a ECD, a ECF e as demonstrações, anotados pela Geral) |
 
-O que o plano ainda tem a construir (o extrato da Cora, o rateio, as saídas dos centros de custo da Geral, as despesas congregacionais
-e o código de validação da folha do mural e do recibo) toma os números livres a partir da **213**.
+As 213 a 216 vão à produção com a 2ª leva; o plano de volta de cada uma está no cabeçalho dela e o da leva inteira em
+[`financeiro-2a-leva-producao.md`](financeiro-2a-leva-producao.md). O que o plano ainda tem a construir (o extrato da Cora e as
+despesas, a conta e os bens da congregação, a #137) toma os números livres a partir da **217**.
 
 ### O plano de volta da 212 (vai no pull request da produção, com a cópia do banco tirada antes do deploy)
 

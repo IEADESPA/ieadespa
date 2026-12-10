@@ -1,0 +1,36 @@
+# A situação do tesouro e as saídas da Geral
+
+Em **Finanças › Relatórios › Situação do tesouro**. A **Tesouraria Geral** e o **Conselho Fiscal** veem os centros de
+custo da Geral; só a Tesouraria Geral lança a saída e faz o rateio. A **congregação** e a **área** veem o que os 60% delas
+levaram a cada centro. [Voltar ao índice](README.md).
+
+## O painel de hoje
+
+- **Os 3 números:** o que está nos centros de custo da Geral, o que entrou hoje pelo rateio e o que saiu hoje.
+- **À esquerda:** **O rateio de hoje** (os 60% divididos; sem rateio, "Nenhum rateio hoje") e as saídas de hoje. O botão
+  **Fazer o rateio** leva ao [rateio.md](rateio.md).
+- **À direita:** cada centro (o **Presidente**, o **Tesouro Geral** e a **Convenção**) com o saldo, o que entrou hoje e a
+  barra; e as duas entradas da Convenção, o **Fundo convencional** e o **Dízimo do pastor**, hoje e no mês.
+
+No celular: os números, os centros e a Convenção.
+
+## O livro de um centro e a saída
+
+Tocar num centro abre o livro dele, igual ao dos departamentos ([departamentos-e-secretarias.md](departamentos-e-secretarias.md)):
+o saldo de abertura é a 1ª linha, depois as entradas do rateio e as saídas, com o saldo depois de cada uma.
+
+**Lançar a saída** (só a Tesouraria Geral): **O que foi pago**, o dia (a partir de 01/01/2027), o valor e a **Foto da
+nota ou do recibo** (obrigatória). Toque em **Lançar a saída**. O livro pode ficar negativo (o saldo fica em vermelho).
+
+**Estornar:** na linha errada, **estornar**, com **O motivo**. A linha fica riscada e o estorno entra hoje. A saída que o
+Conselho Fiscal já travou não se estorna: corrige-se pelo pedido de correção ([fechamento-do-mes.md](fechamento-do-mes.md)).
+
+## A congregação e a área
+
+Um aviso explica que o tesouro é da Tesouraria Geral e, embaixo, o que os 60% da congregação levaram a cada centro no
+último mês rateado.
+
+## Exemplo
+
+Em 05/02/2027, a Geral pagou R$ 350,00 de material de escritório pelo Tesouro Geral: abre o livro do Tesouro Geral, lança
+a saída "material de escritório", 350,00, com a foto da nota. O número "saiu hoje" do painel sobe R$ 350,00.

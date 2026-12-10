@@ -6,7 +6,7 @@
 //  4. a matrícula liberada ao juntar fichas (MatriculasLivres) continua saindo primeiro: 3 livres e 6 cadastros no mesmo instante.
 // Tudo duas vezes: com o banco como o LocalDB vem e com READ_COMMITTED_SNAPSHOT ligado (como o Azure SQL vem: a leitura comum não espera a gravação em curso).
 // Esperado em cada um: nenhum erro (nenhuma exceção, nenhum "tente de novo"), cada pedido com a sua ficha, nenhuma matrícula repetida, nenhuma ficha em dobro.
-// Roda sobre a base com a 190 (o login novo não é preciso): `BASE=cenario-500-190 bash rodar.sh roteiro e2e-143-matricula-corrida.js`.
+// Roda sobre uma base com a 190 (o login novo não é preciso): `BASE=cenario-500-190 bash rodar.sh roteiro e2e-143-matricula-corrida.js` (ou a cenario-prod-membros).
 process.env.AUTH_SECRET = "segredo-do-e2e-143-matricula-corrida-" + "x".repeat(24);
 const { spawn } = require("child_process");
 const L = require("./lib");

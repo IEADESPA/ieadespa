@@ -318,6 +318,13 @@ Cada versão parte da base da anterior (`BASE=...`):
   da tela Catálogos › Papéis só com `pessoas` no nível da congregação e dados pela rota da Liderança presos a uma congregação, pelo login de
   verdade: a secretária lista, edita e cadastra só na congregação dela, não mexe na outra (403, nada muda), não abre o Financeiro, e os dois
   papéis dão o mesmo resultado (o nome não decide).
+- **Vários cadastros novos no mesmo instante** (issue #143, 10/12/2026; sem migração), base `cenario-500-190` ou `cenario-prod-membros`. O
+  `e2e-143-matricula-corrida.js` solta 8 pedidos de uma vez, cada um num processo (uma conexão própria), pela rota de verdade: o Cadastrar com a
+  matrícula gerada (4 rodadas), o lançar da secretaria com o aceite da fila (2 rodadas), os dois juntos e 3 matrículas livres (as do juntar fichas)
+  com 6 cadastros; tudo com o banco como o LocalDB vem e com o `READ_COMMITTED_SNAPSHOT` do Azure SQL. Espera nenhum erro, uma ficha por pedido
+  (o lançamento ACEITO com a dele), nenhuma matrícula repetida e as livres usadas primeiro, uma vez cada. Resultado de referência (10/12/2026):
+  **54/54**; no código de antes (o número calculado sem trava), 36/54: 9 cadastros com "Violation of PRIMARY KEY" e 28 lançamentos parados na
+  fila sem pendência (o aceite caía e a rota o deixava PENDENTE).
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

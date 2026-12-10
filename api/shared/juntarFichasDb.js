@@ -560,6 +560,10 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
   } catch (e) {
     try { await t.rollback(); } catch (_) { /* já desfeita */ }
     if ([547, 2601, 2627, 1205].includes(erroNumero(e))) return { sucesso: false, status: 409, mensagem: "Não deu para desfazer: algum registro mudou depois da junção. Nada foi alterado." };
+    // sem o ALTER (#110): o banco recusa desligar a proteção do histórico ou devolver a linha com o número de antes (SET IDENTITY_INSERT)
+    if (erroNumero(e) === 1088 || /permission|permiss/i.test(String(e && e.message))) {
+      return { sucesso: false, status: 500, mensagem: "O banco não deixou desligar a proteção do histórico para devolver os registros. Nada foi alterado; avise o suporte." };
+    }
     throw e;
   }
 }

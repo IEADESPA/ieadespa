@@ -23,6 +23,8 @@ describe("permissaoJuntar: o veredito", () => {
     expect(veredito({ alterNoEsquema: "1", tabelasSemAlter: "0", tabelas: 300 }).ok).toBe(false);
     expect(veredito({ alterNoEsquema: null, tabelasSemAlter: 0, tabelas: 300 }).ok).toBe(false);
     expect(veredito({ alterNoEsquema: 1, tabelasSemAlter: null, tabelas: 300 }).ok).toBe(false);
+    // cada número conferido sozinho: a contagem das tabelas como texto também não vale
+    expect(veredito({ alterNoEsquema: 1, tabelasSemAlter: 0, tabelas: "300" }).ok).toBe(false);
   });
 });
 
@@ -67,6 +69,14 @@ describe("permissaoJuntar: o que se imprime", () => {
   test("a falta termina com a linha que o fluxo procura", () => {
     const linhas = linhasDoRelatorio({ alterNoEsquema: 1, tabelasSemAlter: 2, tabelas: 312, tabelasComGatilho: 55, tabelasComNumeroAutomatico: 280 }, "producao");
     expect(linhas[linhas.length - 1]).toBe("FALTA O ALTER (FALTA_ALTER_EM_TABELA)");
+  });
+
+  test("o que não é número inteiro sai como '?'", () => {
+    const texto = linhasDoRelatorio({ alterNoEsquema: "1", tabelasSemAlter: 0, tabelas: 2.5, tabelasComGatilho: "x" }, "localdb").join("\n");
+    expect(texto).toContain("alter_no_esquema: ?");
+    expect(texto).toContain("tabelas: ?");
+    expect(texto).toContain("tabelas_com_gatilho: ?");
+    expect(texto).toContain("tabelas_com_numero_automatico: ?");
   });
 
   test("o ambiente só sai se for um dos dois conhecidos", () => {

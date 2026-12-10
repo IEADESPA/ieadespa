@@ -4,6 +4,33 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 10/12/2026
+
+O Membros foi à produção (PR #145).
+
+- **Login novo (#120):** todos entram com a matrícula e a sua senha, que o navegador guarda; o aparelho fica lembrado por 30
+  dias; sem PIN e sem código por e-mail (o e-mail só no "Esqueci a senha"); na Geral, a digital depois da senha. Ganhar,
+  trocar ou perder um cargo não muda a senha de ninguém.
+- **Membros, dados que não repetem (#124):** o nome completo, o celular e o e-mail não repetem entre as fichas (como o CPF): o
+  cadastro, a ficha, Meus Dados e as sugestões recusam e dizem com quem repete; na importação, o nome repetido fica de fora e
+  quem divide o celular ou o e-mail com a família entra sem ele, tudo no relatório.
+- **Membros, fichas repetidas (#109 e #111):** a tela nova em 4 abas mostra as fichas que parecem da mesma pessoa, os números a
+  conferir e as junções feitas, e permite desfazer uma junção e marcar duas fichas; fora da Geral, só se juntam as duplas que o
+  sistema aponta.
+- **Membros, cadastro (#113):** a lista de congregações do cadastro traz todas as congregações do seu alcance, mesmo a que ainda
+  não tem ninguém no rol.
+- **Membros, cadastro (#114):** o Cadastrar pessoa e o Cadastro rápido avisam ao abrir, antes da importação, que as matrículas
+  novas só começam depois dela (antes só se descobria ao salvar).
+- **Membros, desligamentos (#118):** a tela de Desligamentos diz o que fazer até a saída nova: anotar quem saiu (matrícula,
+  nome, data e motivo) e guardar na secretaria da congregação; a carta de mudança sai no papel.
+- **Segurança (#92):** todo envio de código passa por um verificador de segredos (senhas e chaves) no GitHub; se alguém colar
+  um segredo, o envio fica vermelho sem mostrar o valor.
+- **Membros, parentes da ficha (#90):** só a secretaria da congregação liga e desliga os parentes da ficha; em "Meus vínculos"
+  o membro vê os parentes que a secretaria ligou.
+- **Site (#90):** a pergunta "este e-mail é de membro?" só responde ao site da igreja, com a chave combinada.
+- **Login (#120):** o mesmo celular escrito com o +55 ou com o 0 na frente não conta mais como troca do contato de quem tem
+  cargo.
+
 ## 09/12/2026
 
 - **Site em dia (#136):** as 9 atualizações de peças do site, que o robô do GitHub tinha aberto uma a uma, entraram

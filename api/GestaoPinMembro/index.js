@@ -26,6 +26,7 @@ const avisarPresidente = (pool, { alvo, por, log }) => avisarAtoNaGeral(pool, {
   mensagem: `${por.nome || "A Secretaria Geral"} (matrícula ${por.membroId}) gerou uma senha provisória para ${alvo.Nome} (matrícula ${alvo.MembroId}), que tem cargo da Geral, em ${agora()}. Se não foi combinado, procure a Secretaria Geral.` });
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (I-1 do portão de 10/12/2026)
   const usuario = auth.exigirPermissao(req, context, "pessoas");
   if (!usuario) return;
   const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};

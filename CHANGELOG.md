@@ -4,6 +4,26 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 11/12/2026
+
+O Membros foi à produção de novo (PR #160).
+
+- **Depois da publicação, recarregue a tela** (F5; no aplicativo instalado, feche e abra de novo): o menu e as telas de
+  Permissões e do Membros mudaram.
+- **Membros, cadastro (#143 e #149):** várias secretarias podem cadastrar ao mesmo tempo sem erro e sem matrícula repetida; a
+  matrícula digitada que já é de outra ficha é recusada com um aviso, e nada é gravado por cima.
+- **Membros, quem só consulta (#147):** a Geral pode dar a um papel só o "ver" do cadastro de membros (por exemplo, ao pastor
+  de área), sem poder mudar nem ver o CPF inteiro.
+- **Permissões, prazo (#148):** o acesso pode vencer numa data exata, como 31/12/2027, além do prazo em meses.
+- **Financeiro e fila de cadastros (#153 e #154):** quando duas pessoas gravam a mesma coisa ao mesmo tempo, o sistema responde
+  "Tente de novo" em vez de dar erro, e nada fica gravado pela metade.
+- **Segurança (#158):** as rotas que só gravam, no Financeiro e no Membros, recusam qualquer pedido que não seja de gravar; quem
+  só vê não muda nada por esse caminho.
+- **Membros, juntar fichas (#110):** antes da importação, uma conferência no GitHub diz se o banco deixa juntar e desfazer as
+  fichas; sem essa permissão, o desfazer explica o motivo e não estraga nada.
+- **Membros, importação (#79):** o ensaio com 300 pessoas inventadas rodou e foi medido: 276 entraram e 24 ficaram de fora, como
+  o esperado.
+
 ## 10/12/2026
 
 O Membros foi à produção (PR #145).

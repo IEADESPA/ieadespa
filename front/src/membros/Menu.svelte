@@ -5,24 +5,26 @@
   import { ponte } from "../comum/ponte";
 
   const cadastro = cuidaDoCadastro();
+  // quem só vê ("pessoas_ver", #147): o painel, as pessoas e as transferências; o que é trabalho da secretaria (a fila, cadastrar, desligar, os cuidados
+  // com o cadastro) não aparece
   const grupos = $derived([
     { nome: "Painéis", icone: "grafico", itens: [{ chave: "painel" as ChaveMenu, rotulo: "Painel executivo", icone: "grafico" }] },
     { nome: "Membros", icone: "pessoas", itens: [
       { chave: "pessoas" as ChaveMenu, rotulo: "Pessoas", icone: "pessoas" },
-      { chave: "fila" as ChaveMenu, rotulo: "Fila de cadastros", icone: "doc", n: contadores.fila },
-      ...(cadastro ? [{ chave: "cadastrar" as ChaveMenu, rotulo: "Cadastrar", icone: "mais" }] : [])
+      ...(cadastro ? [{ chave: "fila" as ChaveMenu, rotulo: "Fila de cadastros", icone: "doc", n: contadores.fila },
+        { chave: "cadastrar" as ChaveMenu, rotulo: "Cadastrar", icone: "mais" }] : [])
     ] },
     { nome: "Movimentações", icone: "seta", itens: [
       { chave: "transferencias" as ChaveMenu, rotulo: "Transferências", icone: "seta", n: contadores.transferencias },
-      { chave: "desligamentos" as ChaveMenu, rotulo: "Desligamentos", icone: "balanca" }
+      ...(cadastro ? [{ chave: "desligamentos" as ChaveMenu, rotulo: "Desligamentos", icone: "balanca" }] : [])
     ] },
-    { nome: "Cuidados com o cadastro", icone: "cartao", itens: [
+    ...(!cadastro ? [] : [{ nome: "Cuidados com o cadastro", icone: "cartao", itens: [
       { chave: "repetidas" as ChaveMenu, rotulo: "Fichas repetidas", icone: "pessoas", n: contadores.repetidas },
       { chave: "sugestoes" as ChaveMenu, rotulo: "Sugestões de alteração", icone: "lapis", n: contadores.sugestoes },
       { chave: "carteirinhas" as ChaveMenu, rotulo: "Carteirinhas", icone: "cartao" },
       // a importação do sistema pago (r27): só a Secretaria Geral
       ...(ponte().sessao().geral ? [{ chave: "importar" as ChaveMenu, rotulo: "Importar do sistema pago", icone: "bandeja" }] : [])
-    ] }
+    ] }])
   ]);
 
   function escolher(k: ChaveMenu) {

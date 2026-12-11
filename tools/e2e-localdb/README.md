@@ -198,6 +198,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   resposta medido com e sem ficha, com e sem o tempo fixo; rajadas em vários processos contra os limites; o mesmo envio repetido, em sequência e em
   quatro processos; a trava do CPF ocupada e o reenvio que avalia; o texto e a versão do consentimento), a parte 6 (22/11/2026: o banco lento, simulado
   por outro processo que segura a tabela inteira; a resposta nunca passa do tempo fixo, o que não cabe é desfeito) e `e2e-90` (o pré-cadastro e a fila).
+  Desde a #146 (10/12/2026) cada pessoa desses dois roteiros tem o seu celular e o seu e-mail (desde a #124 o repetido vai para a correção), e o `e2e-90`
+  confere de propósito o envio do site com o celular e o e-mail de outra ficha: a mesma resposta, a correção e nenhuma ficha nova.
   A ponte aceita o limite por pedido do driver (`requestTimeout`): o comando é cancelado no banco e o erro sai com o código `ETIMEOUT`, como no tedious.
 - **FASE 10, a importação dos membros do sistema pago** (migração 185), base `cenario-185` (`bash rodar.sh preparar-185`: a `cenario-184` com a 185 aplicada
   duas vezes): `e2e-96` (só a Secretaria Geral; a prévia e a que substitui a anterior; a lista e o CSV sem dado pessoal; a confirmação com o 428; a
@@ -298,6 +300,16 @@ Cada versão parte da base da anterior (`BASE=...`):
   departamentos, Pix, repasses e o saldo de cada congregação) com a MESMA resposta da Tesouraria Geral (fora o relógio "agora"); recebe em cada
   gravação (20, e a ação que não existe) o mesmo 403 de quem não tem permissão, sem nada gravado nas tabelas `Fin*`; o Presidente e a Tesouraria
   Geral passam da permissão nas mesmas gravações; a marca de leitura nunca vai para o token.
+- **O "só ver" do cadastro e o prazo com data** (#147 e #148, 10/12/2026, ramo `acesso-147-148`; migração 506), base `cenario-prod-membros`
+  (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-506-pessoas-ver.js`, a 506 aplicada duas vezes pelo roteiro). Pelas rotas da tela e pelo
+  login de verdade: a caixinha `pessoas_ver` no catálogo; o papel de Área só com ela, dado até 31/12/2027; o pastor vê a lista da área (não a de
+  fora), a ficha com o CPF mascarado, o painel e as transferências, e recebe 403 ao editar, cadastrar, excluir, pedir transferência e ver o CPF
+  inteiro, com o banco igual; a ficha de fora e a que não existe com a mesma resposta; a Geral marca "Pessoas" no papel e ele edita; a Geral que só
+  vê não abre o CPF inteiro, o certificado, a importação nem o PDF e o QR da credencial de outra pessoa (B-1 do portão); as rotas só de POST
+  respondem 405 ao HEAD e ao GET, sem senha nova (I-1 do portão); o prazo: a data passada, os dois juntos e o lixo recusados sem gravar, os meses como
+  antes, o lote com a data em todos (e com a data passada, ninguém), o acesso que vence hoje ainda vale e o de ontem não. Resultado de referência
+  (10/12/2026, depois do portão): **53/53**. No código de antes do ramo, 29/50; no de antes das correções do portão, 50/53: a credencial de
+  outra pessoa abria e o HEAD da senha provisória dava 200.
 - **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
   `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam
@@ -337,6 +349,12 @@ Cada versão parte da base da anterior (`BASE=...`):
   provisória que leva à chave, o aparelho lembrado sem a chave, a `LoginSecretaria` aposentada (410) e a confirmação reforçada pela senha recusada.
   Resultado de referência (09/12/2026): **29/29**. Desligar a regra da Geral (`ehDaGeral` sempre falso) dá 4/17; tirar o Conselho Fiscal da lista
   (`PERMISSOES_COM_CHAVE` vazia, como antes do dab1e668) dá 24/29; o renovar sem conferir a chave dá 27/29.
+- **A trava que não vem é 409, nunca 500** (#153 e #154, 10/12/2026, ramo `travas-153-154`; sem migração), base `cenario-prod-membros`
+  (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-153-154-trava-nao-vem.js`). Outro processo, com uma conexão própria, segura a trava e o roteiro
+  chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na
+  fila, o lançar com a trava do CPF presa fica PENDENTE, e o aceitar com ela ainda presa responde 409 "tente de novo", sem gravar. Solta a trava, o
+  aceitar entra (ACEITO, com a ficha). Resultado de referência (10/12/2026): **7/7**. No código de antes, 5/7: a recusa do Rateio só veio aos 15 s e o
+  aceitar deu erro.
 - **As decisões de 09/12/2026 para o Membros ir à produção** (ramo `membros-ajustes-0912`; sem migração), base `cenario-500-190`; cada roteiro monta
   o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"): a secretaria liga como sempre; a lista do membro só traz o
   parente que a secretaria ligou (o que ele ligou sozinho antes e o que outro membro ligou a ele não mostram o nome); ligar e desligar pelo membro
@@ -345,6 +363,32 @@ Cada versão parte da base da anterior (`BASE=...`):
   da tela Catálogos › Papéis só com `pessoas` no nível da congregação e dados pela rota da Liderança presos a uma congregação, pelo login de
   verdade: a secretária lista, edita e cadastra só na congregação dela, não mexe na outra (403, nada muda), não abre o Financeiro, e os dois
   papéis dão o mesmo resultado (o nome não decide).
+- **Vários cadastros novos no mesmo instante** (issue #143, 10/12/2026; sem migração), base `cenario-500-190` ou `cenario-prod-membros`. O
+  `e2e-143-matricula-corrida.js` solta 8 pedidos de uma vez, cada um num processo (uma conexão própria), pela rota de verdade: o Cadastrar com a
+  matrícula gerada (4 rodadas), o lançar da secretaria com o aceite da fila (2 rodadas), os dois juntos e 3 matrículas livres (as do juntar fichas)
+  com 6 cadastros; tudo com o banco como o LocalDB vem e com o `READ_COMMITTED_SNAPSHOT` do Azure SQL. Espera nenhum erro, uma ficha por pedido
+  (o lançamento ACEITO com a dele), nenhuma matrícula repetida e as livres usadas primeiro, uma vez cada. Resultado de referência (10/12/2026):
+  **54/54**; no código de antes (o número calculado sem trava), 36/54: 9 cadastros com "Violation of PRIMARY KEY" e 28 lançamentos parados na
+  fila sem pendência (o aceite caía e a rota o deixava PENDENTE).
+- **A matrícula digitada nunca grava por cima** (issue #149 e o I-1 do portão da #143, 10/12/2026; sem migração), mesma base. O
+  `e2e-149-matricula-digitada.js`: (1) a trava da matrícula nova presa 20 s por outra conexão, com o limite de 15 s do driver de verdade nos
+  pedidos: o Cadastrar responde 409 "Tente de novo" antes dos 15 s, e também com o pedido da trava cortado (ETIMEOUT); a fila fica PENDENTE;
+  (2 e 3) 4 matrículas digitadas de pessoa nova (`novaPessoa`, a tela antiga) iguais às próximas contra 4 geradas e contra 4 lançamentos da fila,
+  2 rodadas cada, com e sem o `READ_COMMITTED_SNAPSHOT`: nenhum 500, a digitada grava com o número dela ou volta 409, ninguém grava por cima;
+  (4) a digitada de pessoa nova com a matrícula que já existe volta 409, e a tela de editar continua gravando. Limite do equipamento: a ponte
+  recicla a conexão depois de qualquer erro de SQL, então a fila que leva a chave repetida não volta ao `SAVE TRANSACTION` (como no driver de
+  verdade): fica na fila, sem ficha, e é contada à parte. Isso acontece com e sem o `READ_COMMITTED_SNAPSHOT`: sem ele, a janela é menor, mas
+  existe (o portão viu duas vezes na parte 3, rodada 2). O ponto salvo do driver de verdade foi provado à parte pelo portão (`XACT_STATE() = 1`
+  depois da chave repetida, com XACT_ABORT desligado). Resultado de referência (10/12/2026, depois da reconferência): **34/34**, com 1 lançamento contado
+  à parte (modo comum, parte 3, rodada 2); no código de antes, 19/34 (os dois
+  ETIMEOUT em erro, "Violation of PRIMARY KEY" em 500 e 4 digitadas "Pessoa atualizada" por cima da ficha que outro cadastro acabava de criar).
+- **A permissão do banco que o juntar fichas pede** (issue #110, 10/12/2026; sem migração), base `cenario-prod-membros` (ou a `cenario-190`). O
+  `e2e-110-permissao-juntar.js` cria três usuários sem login (sem o ALTER, com o ALTER no esquema e com o ALTER negado numa tabela) e, para cada um:
+  a leitura só de leitura (`api/shared/permissaoJuntar.js`, a mesma da tarefa manual do GitHub) dá o veredito certo, só com números; o par de
+  `tools/ensaio-importacao/par-juntar.js` (um consentimento na ficha que sai e as duas no mesmo ministério) junta e desfaz, mandando o `DISABLE
+  TRIGGER` e o `SET IDENTITY_INSERT`, ou falha com a mensagem clara sem estragar nada. Roda sem o pool de conexões (põe `Pooling=false` na
+  `E2E_CS`): a ponte recicla a conexão depois de um erro, e o pool mataria a sessão ainda personificada (erro 596). Resultado de referência
+  (10/12/2026): **29/29**; com o desfazer de antes (sem traduzir o erro 1088), a parte 5 cai.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

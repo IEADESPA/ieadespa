@@ -1,12 +1,12 @@
 {
-  "fonte": "99959159caeb33b493fd4a3c21a0a97172e906ba24bd7cb7bd0bdfccac92b554",
+  "fonte": "6baf73646cb2ba8a3baec626c7d58f69371e48bd9e7a05a1bd71768a56d83665",
   "arquivos": {
     "Cadastrar-Cy2XrCvV.js": "1ec9535c3d4ef6ba447e2e02d52b49eedfb0596288efe922cd74220153dbdf23",
     "CadastroRapido-DLX4f-56.js": "cb7dafeb251889b2154cfe26f859f3f8be2ca3084369e9b884e0cd528091fb3f",
     "Carteirinhas-B4tn9lu9.js": "48d44898aa041375b16cd7aede7d12b2e9c767b39f1ad37654ac2ae35809728e",
     "Completar-CLaUjj0R.js": "119db43246f9028dc1f2772c061d3f47fb55bbb3ebc00c082489435b55796a9a",
     "Editor-CMVo2JAC.js": "51a8624e483f1d919a63a538b1002e09c473a680a41a126a7566f7e20eed9973",
-    "Ficha-IenHJQ2P.js": "08ff1e616ef97539c2609e88619af31a49dc431e3a8e7d57aac7fc65c63e94c7",
+    "Ficha-Bxh0F9t3.js": "0bd1e89036ec1205b59588eeaf2380be60c7ffff1f9db34f0c91a6fe48594483",
     "Fila-C6Buyf2g.js": "90f4232e1534bbbb02a92c420ffedb45ab4e2ab6e454de9fd9d3290a58181acb",
     "Importar-CV7pZ3Ov.js": "1ddc5f940fb79decbefd3bdc2b6ccb458dfb4cad72f144d771d6b28b46a62625",
     "Juntar-DYJsU6eN.js": "52f8263369b1f193192587e869b003046112a83f1102c8aa081dc825bbe8546d",
@@ -23,7 +23,7 @@
     "comum.js": "446a2794ded7271640190c1421a1d599484edc8b1e17346818d37bee07bdd75f",
     "financeiro.js": "a8abdbba43c456cd34d5bd995a0c370ebbc954c89428abf3cd12faa434383b42",
     "imprimir-BeBx1e4_.js": "fa334bee0c9ef197e8943b4192f21ba7afa3117559206f2169356815c215ec84",
-    "membros.js": "3760845d5f1c9d6565e126c21f77ce165da49dd7c401247c01817e7639d85f2e",
+    "membros.js": "fd493d3f923004e4ebcdcdf2c7b310530d64aa02b09d6d37560404945b636578",
     "preload-helper-ARvDcSUK.js": "e0ef356954b6894e9b3940a8e868e0ca0fa2a8540243bcee48a3b05ae3c61ea1",
     "telas.css": "db662b1dd17bdfce101a92e9dc036fc540f10e1ffe3411e64a6b9480421f2c39",
     "tipos-Bzmr7GoI.js": "8df21ecd75a6cebd243a18eda7b35cebec34e9e686fee0fddd260798a8b6e47a"

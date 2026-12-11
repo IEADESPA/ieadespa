@@ -126,7 +126,7 @@ describe("(a) o processamento do site com PRAZO (banco lento, decisão de 22/11/
     return [];
   };
   const { PrazoEsgotado } = pdb;
-  test("o prazo vira o tempo de espera da trava (menos a margem; nunca mais que 20 s) e o limite de CADA pedido ao banco", async () => {
+  test("o prazo vira o tempo de espera da trava (menos a margem; nunca mais que 12 s) e o limite de CADA pedido ao banco", async () => {
     mockResponder = processado;
     const t0 = Date.now();
     await pdb.processar(pool, 501, { ate: t0 + 1200 });
@@ -137,10 +137,10 @@ describe("(a) o processamento do site com PRAZO (banco lento, decisão de 22/11/
     const pedidos = mockLog.filter((l) => !["BEGIN", "COMMIT", "ROLLBACK"].includes(l.sql));
     expect(pedidos.length).toBeGreaterThanOrEqual(3);
     for (const p of pedidos) { expect(p.limite).toBeGreaterThan(0); expect(p.limite).toBeLessThanOrEqual(1200); }
-    // sem prazo (a secretaria, o líder): a trava espera até 20 s e o pedido fica com o limite padrão do driver
+    // sem prazo (a secretaria, o líder): a trava espera até 12 s, abaixo dos 15 s do limite padrão do driver, que o pedido mantém (portão de 10/12, I-1)
     mockLog = [];
     await pdb.processar(pool, 501);
-    expect(mockLog.find((l) => /sp_getapplock/.test(l.sql)).inputs.ms).toBeGreaterThan(19000);
+    expect(mockLog.find((l) => /sp_getapplock/.test(l.sql)).inputs.ms).toBe(12000);
     expect(mockLog.every((l) => l.limite === undefined)).toBe(true);
   });
   test("o prazo que já passou: nem começa (nada no banco) e sai PrazoEsgotado", async () => {
@@ -220,5 +220,81 @@ describe("a GRAVAÇÃO do site com PRAZO (banco lento): o que não couber é des
     const e = await pdb.inserirDoSite(pool, dados, opcoes()).catch((x) => x);
     expect(pdb.ehPrazoEsgotado(e)).toBe(false);
     expect(e.message).toMatch(/trava/);
+  });
+});
+
+// #154 (portão de 10/12/2026): o "aceitar" da fila (a secretaria, sem prazo) quando a trava não vem. Era um erro 500; o certo é o 409 "tente de novo",
+// como o "Cadastrar", com a transação desfeita e nada gravado. O "lançar" continua como sempre (o pré-cadastro fica PENDENTE na fila).
+describe("(d) o aceitar da fila sem a trava: 409 \"tente de novo\", nada gravado (#154)", () => {
+  const auth = require("../auth");
+  const hFila = require("../../PreCadastros/index.js");
+  const linha = { PreCadastroId: 77, Origem: "SECRETARIA", CriadoPor: null, CongregacaoId: 2, CongregacaoNome: "Vila Nova", Nome: "Maria Nova Teste",
+    CpfMascarado: "***.982.247-**", Email: "maria@example.org", Telefone: null, DataNascimento: "1990-05-10", Sexo: "F", EstadoCivil: "SOLTEIRO",
+    Situacao: "PENDENTE", Pendencias: null, MembroIdResultado: null, MembroIdRepetido: null, PreCadastroRepetidoId: null, ResponsavelConfirmado: false,
+    RepeticaoConferida: false, CriadoEm: new Date(), Versao: "1" };
+  const naFila = (trava) => (texto) => {
+    if (/WHERE p\.PreCadastroId = @id/.test(texto)) return [linha];
+    if (/SELECT Cpf FROM PreCadastros/.test(texto)) return [{ Cpf: "52998224725" }];
+    if (/sp_getapplock/.test(texto)) return [{ rc: trava }];
+    return [];
+  };
+  const corte = () => Object.assign(new Error("Timeout: Request failed to complete in 15000ms"), { code: "ETIMEOUT" });
+  let logDeErro = [];
+  async function aceitar() {
+    const token = auth.reassinarSessao({ membroId: 7, via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, nivel: "GLOBAL", permissoes: ["pessoas"],
+      escopoCongregacoes: "TODAS", termosPendentes: [] });
+    logDeErro = [];
+    const c = { bindingData: { id: "77", acao: "aceitar" }, log: Object.assign(() => {}, { error: (...a) => logDeErro.push(a.join(" ")), info() {}, warn() {}, verbose() {} }) };
+    await hFila(c, { method: "POST", query: {}, body: {}, headers: { "x-auth-token": token, "x-forwarded-for": "177.40.1.2:5000" } });
+    return c.res;
+  }
+  const gravacoes = () => mockLog.filter((l) => /\b(INSERT|UPDATE|DELETE|MERGE)\b/i.test(l.sql) && !/sp_getapplock/.test(l.sql));
+  const nadaGravado = () => {
+    expect(gravacoes()).toHaveLength(0);
+    expect(mockLog.filter((l) => l.sql === "COMMIT")).toHaveLength(0);
+    expect(mockLog.filter((l) => l.sql === "ROLLBACK")).toHaveLength(1);
+  };
+  test("a trava do CPF não vem dentro da espera: 409 com 'tente de novo', a transação desfeita", async () => {
+    mockResponder = naFila(-1);
+    const r = await aceitar();
+    expect(r.status).toBe(409);
+    expect(r.body).toEqual({ sucesso: false, mensagem: regras.MSG.OCUPADA });
+    expect(regras.MSG.OCUPADA).toMatch(/Tente de novo/);
+    nadaGravado();
+  });
+  test("o pedido da trava cortado pelo driver (ETIMEOUT): o mesmo 409, a transação desfeita", async () => {
+    mockResponder = naFila(0);
+    mockFalhar = Object.assign((t) => /sp_getapplock/.test(t), { erro: corte });
+    const r = await aceitar();
+    expect(r.status).toBe(409);
+    expect(r.body).toEqual({ sucesso: false, mensagem: regras.MSG.OCUPADA });
+    nadaGravado();
+  });
+  // I-1 do portão de 10/12/2026: o corte de OUTRA consulta (aqui, a leitura do CPF, antes da trava) não é "outro cadastro gravando": continua erro, no log
+  test("o corte de outra consulta do aceitar (não a da trava) continua erro, registrado no log", async () => {
+    mockResponder = naFila(0);
+    mockFalhar = Object.assign((t) => /SELECT Cpf FROM PreCadastros/.test(t), { erro: corte });
+    await expect(aceitar()).rejects.toThrow(/Timeout/);
+    expect(logDeErro.some((l) => /PreCadastros/.test(l) && /Timeout/.test(l))).toBe(true);
+    expect(gravacoes()).toHaveLength(0);
+  });
+  test("outro erro do banco continua sendo erro (não vira 'tente de novo')", async () => {
+    mockResponder = naFila(0);
+    mockFalhar = Object.assign((t) => /sp_getapplock/.test(t), { erro: () => Object.assign(new Error("a conexão caiu"), { code: "ESOCKET" }) });
+    await expect(aceitar()).rejects.toThrow("a conexão caiu");
+  });
+  test("a trava que não vem é reconhecida pelo tipo (a do prazo do site continua PrazoEsgotado)", async () => {
+    mockResponder = naFila(-1);
+    const e = await pdb.processar(pool, 77).catch((x) => x);
+    expect(pdb.ehTravaQueNaoVeio(e)).toBe(true);
+    expect(pdb.ehPrazoEsgotado(e)).toBe(false);
+    // o corte de um pedido qualquer NÃO é a trava (I-1 do portão de 10/12/2026): só o pedido da trava cortado vira TravaNaoVeio
+    expect(pdb.ehTravaQueNaoVeio(corte())).toBe(false);
+    mockFalhar = Object.assign((t) => /sp_getapplock/.test(t), { erro: corte });
+    const cortada = await pdb.processar(pool, 77).catch((x) => x);
+    expect(pdb.ehTravaQueNaoVeio(cortada)).toBe(true);
+    expect(pdb.ehTravaQueNaoVeio(new Error("outra coisa"))).toBe(false);
+    const doSite = await pdb.processar(pool, 77, { ate: Date.now() + 1000 }).catch((x) => x);
+    expect(pdb.ehPrazoEsgotado(doSite)).toBe(true);
   });
 });

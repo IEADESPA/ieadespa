@@ -33,6 +33,13 @@ class PrazoEsgotado extends Error {
   constructor(causa) { super("o trabalho não coube no prazo"); this.name = "PrazoEsgotado"; this.prazoEsgotado = true; if (causa) this.causa = causa; }
 }
 const ehPrazoEsgotado = (e) => !!(e && e.prazoEsgotado === true);
+// Sem prazo (a secretaria), a trava que não veio dentro da espera sai TravaNaoVeio, e o pedido DA TRAVA cortado pelo driver (ETIMEOUT) também: a transação
+// inteira foi desfeita (nada gravado) e a resposta é o 409 "tente de novo", não um erro 500 (#154). O corte de outro pedido continua erro (I-1 do portão de
+// 10/12/2026: um banco lento não pode sumir do log nem virar "outro cadastro está sendo gravado").
+class TravaNaoVeio extends Error {
+  constructor(causa) { super("trava do pré-cadastro não obtida a tempo"); this.name = "TravaNaoVeio"; this.travaNaoVeio = true; if (causa) this.causa = causa; }
+}
+const ehTravaQueNaoVeio = (e) => !!(e && e.travaNaoVeio === true);
 // A espera da trava termina um pouco antes do prazo do pedido: a recusa vem da própria trava (limpa), não do corte do pedido.
 const MARGEM_TRAVA_MS = 50;
 const esperaDaTrava = (ate, semPrazoMs) => (ate == null ? semPrazoMs : Math.max(0, Math.min(semPrazoMs, ate - Date.now() - MARGEM_TRAVA_MS)));
@@ -68,12 +75,14 @@ async function emTransacao(pool, fazer, { ate = null } = {}) {
     throw e;
   }
 }
-// esperaMs: quanto esperar pela trava (o padrão, 20 s). comPrazo: a espera veio do prazo do trabalho (a trava que não vem é PrazoEsgotado).
-async function travar(rq, recurso, esperaMs = 20000, { comPrazo = false } = {}) {
-  const espera = Math.max(0, Math.min(Math.floor(Number(esperaMs) || 0), 20000));
+// esperaMs: quanto esperar pela trava (no máximo matriculaNova.ESPERA_TRAVA_MS, abaixo do corte de 15 s do driver). comPrazo: a espera veio do prazo do
+// trabalho (a trava que não vem é PrazoEsgotado).
+async function travar(rq, recurso, esperaMs = matriculaNova.ESPERA_TRAVA_MS, { comPrazo = false } = {}) {
+  const espera = Math.max(0, Math.min(Math.floor(Number(esperaMs) || 0), matriculaNova.ESPERA_TRAVA_MS));
   const r = await rq().input("r", sql.NVarChar(255), recurso).input("ms", sql.Int, espera)
-    .query("DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @ms; SELECT @rc AS rc");
-  if (Number(r.recordset[0].rc) < 0) throw comPrazo ? new PrazoEsgotado() : new Error("trava do pré-cadastro não obtida a tempo");
+    .query("DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @ms; SELECT @rc AS rc")
+    .catch((e) => { throw !comPrazo && e && e.code === "ETIMEOUT" ? new TravaNaoVeio(e) : e; });   // com prazo, o emTransacao já o faz PrazoEsgotado
+  if (Number(r.recordset[0].rc) < 0) throw comPrazo ? new PrazoEsgotado() : new TravaNaoVeio();
 }
 
 // O hash truncado de quem enviou pelo site (o site manda um identificador do visitante; aqui guardamos só 16 letras do hash, nunca o valor em claro).
@@ -174,10 +183,10 @@ async function registrarCasoForaDoEscopo(rq, visao, { tipo, membroIdExistente, c
 // naoERepeticao: a secretaria conferiu que nome e nascimento parecidos NÃO são a mesma pessoa. responsavelConfirmado: o menor tem o consentimento do responsável.
 // ate: o PRAZO do trabalho (o formulário do site passa o fim do tempo fixo da resposta menos a folga). O que não couber nele — a espera da trava do CPF, ou
 // qualquer passo depois dela — é desfeito (é uma transação só) e sai PrazoEsgotado: o pré-cadastro fica na fila sem avaliar (PENDENTE sem pendência), para
-// a secretaria aceitar ou para o reenvio do mesmo envio. Sem prazo, a trava espera até 20 s.
+// a secretaria aceitar ou para o reenvio do mesmo envio. Sem prazo, a trava espera até 12 s (matriculaNova.ESPERA_TRAVA_MS, abaixo do corte do driver).
 async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERepeticao = false, responsavelConfirmado = false, versaoLida = null, ate = null } = {}) {
   return emTransacao(pool, async (t, rq) => {
-    const travarCpf = (recurso) => travar(rq, recurso, esperaDaTrava(ate, 20000), { comPrazo: ate != null });
+    const travarCpf = (recurso) => travar(rq, recurso, esperaDaTrava(ate, matriculaNova.ESPERA_TRAVA_MS), { comPrazo: ate != null });
     const base = (await rq().input("id", sql.Int, id).query("SELECT Cpf FROM PreCadastros WHERE PreCadastroId = @id")).recordset[0];
     if (!base) return { sucesso: false, naoExiste: true, mensagem: regras.MSG.NAO_EXISTE };
     await travarCpf(base.Cpf ? `precad-cpf:${base.Cpf}` : `precad:${id}`);
@@ -240,6 +249,8 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
     // ---- sem pendência: entra sozinho (a ficha nova, como CONGREGADO, com a matrícula gerada) ----
     // A trava das matrículas (23/11/2026, shared/matriculaNova.js): antes da importação do sistema pago concluída, nada de ficha nova (nada foi gravado: desfaz)
     if (!(await matriculaNova.matriculasLiberadas(rq))) return { sucesso: false, travada: true, mensagem: matriculaNova.MSG_TRAVADA };
+    // #143: o número sai debaixo da trava da matrícula nova (a mesma do "Cadastrar"), depois da trava do nome acima; a que não vem desfaz tudo (fica na fila)
+    await travar(rq, matriculaNova.TRAVA_MATRICULA_NOVA, esperaDaTrava(ate, matriculaNova.ESPERA_TRAVA_MS), { comPrazo: ate != null });
     let matricula = null;
     for (let tentativa = 0; tentativa < 6; tentativa++) {
       const numero = await matriculaNova.proximaMatricula(rq);
@@ -500,4 +511,4 @@ async function resolverCaso(pool, { casoId, por, nota }) {
 }
 
 module.exports = { ENVIO_ID, hashOrigem, lerCongregacao, origemDeQuemLanca, mapear, lerPreCadastro, visivelPara, papelParaResolver, registrarCaso, registrarCasoForaDoEscopo, processar, inserir,
-  inserirDoSite, completar, descartar, listar, meus, conferir, listarCasos, resolverCaso, PrazoEsgotado, ehPrazoEsgotado, pedidoNoPrazo };
+  inserirDoSite, completar, descartar, listar, meus, conferir, listarCasos, resolverCaso, PrazoEsgotado, ehPrazoEsgotado, pedidoNoPrazo, ehTravaQueNaoVeio };

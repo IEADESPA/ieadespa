@@ -33,3 +33,14 @@
 | 08/12/2026 | #120 | Login: as telas da r37 (a senha provisória e o "Crie a sua senha") e a decisão final da senha (parcial: falta o portão do fim) | — | 2,5 | — |
 | 08/12/2026 | #87 | Estrutura F6b: os acessos dos cargos (parcial: a F6 parou até o Membros fechar) | — | 1,7 | — |
 | 08/12/2026 | #109 | Juntar fichas r37: o servidor das telas (parcial: falta a tela em 4 abas) | — | 4,0 | — |
+| 10/12/2026 | #145 | Membros à produção: a mescla, a cópia do banco e as conferências | — | 0,5 | — |
+| 10/12/2026 | #150 | Financeiro, 1ª leva, à produção: o corretor do portão (C1, F1, F2, F3, G2), a reconferência e a mescla | — | 1,6 | — |
+| 10/12/2026 | #151 | O manual do Financeiro, 1ª leva | 3,0 | 0,2 | −2,8 |
+| 10/12/2026 | #152 | Os e2e do Financeiro com o relógio fixo (7 roteiros) | 1,0 | 0,5 | −0,5 |
+| 10/12/2026 | #93 | O que se personaliza pela tela (a lista; virou a #147 e a #148) | — | 0,6 | — |
+| 10/12/2026 | #147, #148 | O "só ver" do Membros e o prazo com data, com as correções do portão | 6,5 | 1,8 | −4,7 |
+| 10/12/2026 | #143, #149, #110 | As correções do portão (I-1, #149, M-1 a M-3) | 1,5 | 1,1 | −0,4 |
+| 10/12/2026 | #153, #154, #158 | As travas que não vêm e as 5 rotas só de gravar | 2,5 | 0,7 | −1,8 |
+| 10/12/2026 | #155 | O lote da gráfica, a chegada e o Imprimir do recibo (construído; falta o portão) | 5,0 | 4,5 | −0,5 |
+| 10/12/2026 | #125 a #135 | A 2ª leva: a correção do portão de 09/12 e a mescla da main (falta o A8, o rateio por repasse e a reconferência) | — | 1,3 | — |
+| 10/12/2026 | — | O ramo de produção do Membros de 10/12 (as mesclas e o documento do PR #160) | — | 0,6 | — |

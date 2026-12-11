@@ -27,10 +27,12 @@ function resposta(context, resultado, statusOk = 200) {
   context.res = { status, body: corpo };
 }
 // O dono da credencial pedida: a própria pessoa, ou (só para o nível geral de "pessoas") a matrícula informada. null = recusado (a resposta já foi escrita).
+// A credencial de OUTRA pessoa (o PDF para imprimir e o QR) é ato da Secretaria Geral que cuida do cadastro (Art. 76 §2º): quem só vê (pessoas_ver) não
+// alcança, mesmo na Geral (B-1 do portão de 10/12/2026; visaoParaAgir, como o CPF inteiro e o certificado).
 function alvoDaLeitura(req, context, usuario) {
   const pedido = (req.query || {}).membroId;
   if (pedido === undefined || pedido === "" || Number(pedido) === Number(usuario.membroId)) return Number(usuario.membroId);
-  const visao = auth.visaoDaPermissao(usuario, "pessoas");
+  const visao = auth.visaoParaAgir(usuario, "pessoas");
   if (!visao || !ehGeral(visao)) { erro(context, 403, "Só a Secretaria Geral vê a credencial de outra pessoa."); return null; }
   const id = auth.idDeRota(pedido);
   if (!id) { erro(context, 404, "Credencial não encontrada."); return null; }

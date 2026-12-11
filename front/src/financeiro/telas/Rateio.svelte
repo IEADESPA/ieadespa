@@ -1,10 +1,11 @@
 <!-- O rateio dos 60% da Geral (parte 8, issue #125; rodada 21, "r21-rateio", opção 1, versão única: "do rateio, já vai para cada um, seu próprio
      centro de custo"). Só divide os 60% da Geral: os 40% da congregação ficaram com ela no repasse.
-     - A Tesouraria Geral, PÁGINA 1 (escolher): o período, os relatórios fechados (o último repasse aceito do mês) ainda não rateados, marcados um
-       a um, o que não aparece e o cartão "Vai dividir", com o botão de ratear.
+     - A Tesouraria Geral, PÁGINA 1 (escolher): o período, os repasses conferidos e ainda não rateados (ele, 10/12/2026: "O rateio é por repasse,
+       não do mês"; cada um com os 60% dele), marcados um a um, o que não aparece e o cartão "Vai dividir", com o botão de ratear.
      - PÁGINA 2 (o rateio feito): os 60% divididos (Presidente, Tesouro Geral e Convenção, com o dízimo do pastor), cada repasse com a parte de cada
        um e o último estorno. Não se desfaz: "Corrigir com estorno", com o motivo (as linhas marcadas saem e voltam para a página 1).
-     - A congregação e a área veem para onde foram os 60% delas, por mês (a área escolhe uma congregação no "Vendo · Trocar").
+     - A congregação e a área veem para onde foram os 60% delas, uma linha por repasse, sem o mês a mês, como o desenho
+       (ele, 11/12/2026): a congregação, o que foi rateado no mês de agora; a área, o rateio de HOJE, e escolhe uma congregação no "Vendo · Trocar".
      No celular, as mesmas peças em coluna ("Rateio · 1 de 2", "Rateio · 2 de 2"). O servidor confere tudo de novo; os textos estão em ../rateio.ts. -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -18,12 +19,12 @@
   import DivisaoDos60 from "../partes/DivisaoDos60.svelte";
   import { barra, ir, irItem, nivelDaTesouraria, soVeOFinanceiro } from "../estado.svelte";
   import type { LinhaDoRateio, PaginaUmRateio, RateioDaCongregacao, RateioFeito } from "../tipos";
-  import { emReais, nomeDoMes, reais } from "../lancamentos";
+  import { emReais, reais } from "../lancamentos";
   import { dm, horaAgora } from "../saldos";
   import { avisoDoRateio, botaoEstornar, botaoRatear, celulasDaCongregacao, colunasDaCongregacao, estornarLinhas, lerPaginaUm, lerRateio,
-    lerRateioDaCongregacao, linhaCelularDaCongregacao, PERCENTUAIS_PADRAO, marcadosCelular, marcadosTexto, mesesVizinhos, periodosDoRateio, PROVISORIO, QUARENTA, quandoConferido,
+    lerRateioDaCongregacao, linhaCelularDaCongregacao, PERCENTUAIS_PADRAO, marcadosCelular, marcadosTexto, periodosDoRateio, QUARENTA, quandoConferido,
     quantosRepasses, ratearRepasses, subDaPaginaDois, subDaPaginaUm, subDoCandidatoCelular, subDoTituloDaCongregacao, textoDosParametros, tituloDaDivisao,
-    vaiDividir, voltaDoEstorno, type ChavePeriodo } from "../rateio";
+    vaiDividir, vazioDaCongregacao, voltaDoEstorno, type ChavePeriodo } from "../rateio";
 
   interface Props { celular: boolean; /** a página 2 de um rateio (a Geral); null: a página 1 (ou a congregação e a área) */ id: number | null }
   let { celular, id }: Props = $props();
@@ -51,7 +52,6 @@
   let erroEstorno = $state("");
   // a congregação e a área
   let doLocal = $state.raw<RateioDaCongregacao | null>(null);
-  let mes = $state<string | null>(null);
   let escolhida = $state<number | null>(null);
   let seletorAberto = $state(false);
 
@@ -60,9 +60,7 @@
   const marcadosLista = $derived(um ? um.repasses.filter((x) => marcados.has(x.id)) : []);
   const totalMarcado = $derived(marcadosLista.reduce((t, x) => t + x.parteGeral, 0));
   const todosMarcados = $derived(!!um && um.repasses.length > 0 && marcadosLista.length === um.repasses.length);
-  const temProvisorio = $derived(!!um && marcadosLista.some((x) => x.provisorio));
   const linhasAtivas = $derived(dois ? dois.linhas.filter((x) => !x.estornado) : []);
-  const vizinhos = $derived(doLocal ? mesesVizinhos(doLocal.meses, doLocal.mes) : { antes: null, depois: null });
   const congregacoesDoSeletor = $derived<readonly CongregacaoDoSeletor[]>(!doLocal ? [] : doLocal.nivel === "local"
     ? (doLocal.congregacaoId ? [{ id: doLocal.congregacaoId, nome: doLocal.congregacao ?? "", area: null }] : [])
     : doLocal.congregacoes.map((x) => ({ id: x.id, nome: x.nome, area: doLocal?.area ?? null })));
@@ -88,7 +86,7 @@
     carregando = true;
     falha = "";
     if (nivel !== "geral") {
-      const r = await lerRateioDaCongregacao(mes, escolhida);
+      const r = await lerRateioDaCongregacao(escolhida);
       if (n !== pedido) return;
       carregando = false;
       if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
@@ -199,14 +197,8 @@
     if (n) ir({ tela: "rateio", id: n });
   }
 
-  function trocarMes(m: string | null): void {
-    if (!m) return;
-    mes = m;
-    void carregar();
-  }
   function escolherCongregacao(c: number | null): void {
     escolhida = c;
-    mes = null;
     seletorAberto = false;
     void carregar();
   }
@@ -292,7 +284,7 @@
         </div>
         {#each um.repasses as x (x.id)}
           <div class="fila" role="row">
-            <span role="cell"><button type="button" class="chk" role="checkbox" aria-checked={marcados.has(x.id)} aria-label={`Ratear ${x.congregacao}, ${nomeDoMes(x.mes)}`} onclick={() => marcar(x.id)}>{@render caixinhaDoCheck(marcados.has(x.id))}</button></span>
+            <span role="cell"><button type="button" class="chk" role="checkbox" aria-checked={marcados.has(x.id)} aria-label={`Ratear ${x.congregacao}, ${x.periodo}`} onclick={() => marcar(x.id)}>{@render caixinhaDoCheck(marcados.has(x.id))}</button></span>
             <span role="cell" class="nome">{x.congregacao}</span><span role="cell">{x.periodo}</span><span role="cell">{quandoConferido(x.conferidoEm)}</span>
             <span role="cell" class="suave">nº {x.recibo}</span><span role="cell" class="dir forte">{reais(x.parteGeral)}</span>
           </div>
@@ -307,7 +299,6 @@
         <div class="pilha">
           <div class="fora"><Icone nome="relogio" tam={16} traco={2} /><span><strong>Não aparecem:</strong> {um.naoAparecem}</span></div>
           {@render quarenta(QUARENTA.pagina1)}
-          {#if temProvisorio}<div class="prov"><Icone nome="alerta" tam={15} traco={2} /><span><strong>Provisório:</strong> {PROVISORIO}</span></div>{/if}
         </div>
         <section class="cartao vai" aria-label="O que vai dividir">
           <div class="v-cab"><h2>{vaiDividir(totalMarcado)}</h2><span>pelos Parâmetros</span></div>
@@ -348,7 +339,7 @@
         </div>
         {#each dois.linhas as x (x.id)}
           <div class="fila" class:riscada={x.estornado} class:sel={paraEstornar.has(x.id)} role="row">
-            {#if estornando}<span role="cell">{#if !x.estornado}<button type="button" class="chk" role="checkbox" aria-checked={paraEstornar.has(x.id)} aria-label={`Estornar ${x.congregacao}`} onclick={() => marcarEstorno(x)}>{@render caixinhaDoCheck(paraEstornar.has(x.id))}</button>{/if}</span>{/if}
+            {#if estornando}<span role="cell">{#if !x.estornado}<button type="button" class="chk" role="checkbox" aria-checked={paraEstornar.has(x.id)} aria-label={`Estornar ${x.congregacao}, ${x.periodo}`} onclick={() => marcarEstorno(x)}>{@render caixinhaDoCheck(paraEstornar.has(x.id))}</button>{/if}</span>{/if}
             <span role="cell" class="quem"><strong>{x.congregacao}</strong><span class="peq">{` · ${x.periodo}`}</span>{#if x.estornado}<span class="motivo">estornado {dm(x.estornadoEm)}{x.estornadoPor ? `, ${x.estornadoPor}` : ""}: {x.motivo}</span>{/if}</span>
             <span role="cell" class="suave">{x.recibo}</span><span role="cell" class="dir forte">{reais(x.parteGeral)}</span>
             <span role="cell" class="dir">{reais(x.presidente)}</span><span role="cell" class="dir">{reais(x.tesouro)}</span><span role="cell" class="dir">{reais(x.convencao)}</span>
@@ -394,14 +385,6 @@
         bind:aberto={seletorAberto} semEscolha={lado === "local" ? (doLocal?.congregacao ?? "A sua congregação") : celular ? `As ${doLocal?.congregacoes.length ?? 0} da ${doLocal?.area ?? "área"}` : `As ${doLocal?.congregacoes.length ?? 0} da área`}
         onescolher={escolherCongregacao} />
     {/snippet}
-    {#snippet setas()}
-      {#if vizinhos.antes || vizinhos.depois}
-        <span class="setas">
-          <button type="button" class="seta-mes" disabled={!vizinhos.antes} onclick={() => trocarMes(vizinhos.antes)} aria-label={vizinhos.antes ? `Ver ${nomeDoMes(vizinhos.antes)}` : "Nenhum mês antes"}><Icone nome="voltar" tam={14} traco={2.4} />{#if !celular && vizinhos.antes}{nomeDoMes(vizinhos.antes)}{/if}</button>
-          <button type="button" class="seta-mes" disabled={!vizinhos.depois} onclick={() => trocarMes(vizinhos.depois)} aria-label={vizinhos.depois ? `Ver ${nomeDoMes(vizinhos.depois)}` : "Nenhum mês depois"}>{#if !celular && vizinhos.depois}{nomeDoMes(vizinhos.depois)}{/if}<Icone nome="seta" tam={14} traco={2.4} /></button>
-        </span>
-      {/if}
-    {/snippet}
     {#if celular}
       {#if lado === "area"}{@render seletor()}{/if}
     {:else}
@@ -410,14 +393,14 @@
     {#if !(celular && seletorAberto)}
       {@const aviso = avisoDoRateio({ nivel: lado, nome: lado === "local" ? doLocal.congregacao : doLocal.area })}
       <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>{aviso.forte}</strong>{aviso.resto}</p></div>
-      <DivisaoDos60 titulo={tituloDaDivisao({ nivel: lado, nome, mes: doLocal.mes })} total={doLocal.total} percentuais={PERCENTUAIS_PADRAO} compacto={celular} extra={setas} />
+      <DivisaoDos60 titulo={tituloDaDivisao({ nivel: lado, nome, mes: doLocal.mes })} total={doLocal.total} percentuais={PERCENTUAIS_PADRAO} compacto={celular} />
       {#if celular}
         <section class="cartao lista-cel l2" aria-label="Para onde foram os 60%">
           <ul>
             {#each doLocal.linhas as x (x.id)}
               {@const l = linhaCelularDaCongregacao(x, lado)}
               <li class="linha-cel"><span class="oq"><span class="t">{l.titulo}</span><span class="s">{l.sub}</span></span><strong class="val">{emReais(x.parteGeral)}</strong></li>
-            {:else}<li class="vazio">Nenhum rateio dos 60% em {nomeDoMes(doLocal.mes)}.</li>{/each}
+            {:else}<li class="vazio">{vazioDaCongregacao(lado, doLocal.mes)}</li>{/each}
           </ul>
         </section>
         {@render quarenta(lado === "local" ? QUARENTA.localCelular : QUARENTA.areaCelular)}
@@ -427,7 +410,7 @@
           {#each doLocal.linhas as x (x.id)}
             {@const cs = celulasDaCongregacao(x, lado)}
             <div class="fila" role="row"><span role="cell" class="nome">{cs[0]}</span><span role="cell">{cs[1]}</span><span role="cell">{cs[2]}</span><span role="cell" class="forte">{emReais(x.parteGeral)}</span></div>
-          {:else}<p class="vazio pad">Nenhum rateio dos 60% em {nomeDoMes(doLocal.mes)}.</p>{/each}
+          {:else}<p class="vazio pad">{vazioDaCongregacao(lado, doLocal.mes)}</p>{/each}
         </div>
         {@render quarenta(lado === "local" ? QUARENTA.local(doLocal.congregacao ?? "a sua congregação") : QUARENTA.area)}
       {/if}
@@ -468,8 +451,8 @@
   .contorno[disabled] { opacity: .6; }
   .verm-b { border-color: #B91C1C; color: #B91C1C; font-weight: 700; }
   :global(html[data-tema="escuro"]) .verm-b { border-color: #FCA5A5; color: #FCA5A5; }
-  .pag:focus-visible, .contorno:focus-visible, .chk:focus-visible, .linha-cel:focus-visible, .pilulas button:focus-visible, button.ouro:focus-visible, .link:focus-visible,
-  .seta-mes:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
+  .pag:focus-visible, .contorno:focus-visible, .chk:focus-visible, .linha-cel:focus-visible, .pilulas button:focus-visible, button.ouro:focus-visible,
+  .link:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
   /* o período (o r18Escolha) */
   .periodo { padding: 10px 16px; display: flex; flex-direction: column; gap: 6px; }
   .periodo-cel { display: flex; flex-direction: column; gap: 6px; }
@@ -512,13 +495,10 @@
   /* as caixas tracejadas de baixo */
   .fora { display: flex; align-items: flex-start; gap: 10px; padding: 9px 14px; border-radius: 12px; border: 1.5px dashed var(--sv-campo-borda); font-size: 12.5px; color: var(--sv-texto); line-height: 1.4; }
   .fora :global(svg) { color: var(--sv-suave); margin-top: 1px; }
-  .fora strong, .prov strong { color: var(--sv-titulo); }
+  .fora strong { color: var(--sv-titulo); }
   .quarenta { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; border: 1px dashed var(--sv-campo-borda); font-size: 12.5px; color: var(--sv-suave); line-height: 1.4; }
   .quarenta :global(svg) { flex: none; }
   .quarenta strong { color: var(--sv-texto); }
-  .prov { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #FFF8E1; border: 1px solid #F2D27A; font-size: 12.5px; color: var(--sv-texto); line-height: 1.4; }
-  .prov :global(svg) { color: #7A5800; flex: none; margin-top: 1px; }
-  :global(html[data-tema="escuro"]) .prov { background: #2A2410; border-color: #5C4A12; }
   /* o cartão "Vai dividir" */
   .vai { padding: 11px 16px; display: flex; flex-direction: column; gap: 8px; }
   .v-cab { display: flex; align-items: baseline; gap: 8px; }
@@ -532,10 +512,6 @@
   .erro { font-size: 13px; color: #B91C1C; }
   :global(html[data-tema="escuro"]) .erro { color: #FCA5A5; }
   /* a divisão dos 60% (o r21Divide) */
-  .setas { display: flex; gap: 6px; flex: none; }
-  .seta-mes { height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--sv-borda); background: transparent; color: var(--sv-texto); font-size: 12.5px; font-weight: 600;
-    display: inline-flex; align-items: center; gap: 4px; }
-  .seta-mes[disabled] { opacity: .45; }
   /* o último estorno */
   .estorno-ult { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 12px; border: 1px solid var(--sv-borda); font-size: 12.5px; color: var(--sv-texto); }
   .estorno-ult :global(svg) { color: var(--sv-suave); flex: none; }

@@ -5,7 +5,7 @@
 // Cobre:
 // - os valores de cada congregação, mês a mês, dos repasses ACEITOS (o do meio e o último; o mandado e ainda não aceito não entra; as despesas só do
 //   último), nos 13 meses até o mês pedido (o de 13 meses atrás só entra quando o mês pedido é o anterior);
-// - na Igreja toda, os 3 centros da Geral do rateio de verdade (FinRateio), sem a linha estornada;
+// - na Igreja toda, os 3 centros da Geral do rateio de verdade (FinRateio, por repasse), sem a linha estornada;
 // - cada nível vê o que é dele: a Tesouraria Geral e o Conselho Fiscal (até o da congregação), a Igreja toda; a área, as 2 dela; a congregação, a dela;
 //   ninguém fora da Geral vê os centros;
 // - guardar e apagar: o gráfico é da pessoa e do nível; até 8; o nome repetido; o de outra pessoa e o que não existe com o mesmo 404; o lixo;
@@ -97,13 +97,17 @@ async function repasse(congregacaoId, mes, numero, { dizimos, ofertaCulto = 0, o
   await q(`INSERT INTO FinRepasses (CongregacaoId, Mes, Numero, De, Ate, Dizimos, OfertaCulto, OfertaVoluntaria, Pix, NPix, Especie, NFolhas, VaiLevar, Ultimo, MandadoPor)
     VALUES (${VILA}, '${agora}', 1, '${agora}', '${agora}', 777.00, 0, 0, 777.00, 1, 0, 0, 0, 0, ${TESOUREIRA_LOCAL})`);
   ok(C1a > 0 && C1b > 0 && C2 > 0 && V1 > 0 && O1 > 0, "os repasses de mentira gravados");
-  r = await POST(HR, "ratear", geral, { repasses: [C1b, C2, V1, O1] });
-  ok(r.status === 201, "o rateio de verdade dos 4 fechamentos", r.body);
+  r = await POST(HR, "ratear", geral, { repasses: [C1a, C1b, C2, V1, O1] });
+  ok(r.status === 201, "o rateio de verdade dos 5 repasses (por repasse: ele, 10/12/2026)", r.body);
   const RAT = r.body.id;
   const linhaC2 = Number(await escalar(`SELECT RateioRepasseId FROM FinRateioRepasses WHERE RateioId = ${RAT} AND RepasseId = ${C2}`));
   r = await POST(HR, "estornar", geral, { rateio: RAT, linhas: [linhaC2], motivo: "o relatório de mentira estava errado" });
   ok(r.status < 300 && r.body.sucesso === true, "o estorno da linha da Central no mês retrasado", r.body);
-  const dC1 = RR.dividir(96000), dV1 = RR.dividir(120000), dO1 = RR.dividir(300000);
+  // os 60% de cada repasse, do que ele trouxe (regra.parteDoRepasse); a Central de A1 soma o do meio (R$ 750,00) e o último (R$ 300,00)
+  const sessenta = [[0, 125000], [125000, 50000], [0, 210000], [0, 500000]].map(([antes, trouxe]) => RR.parteDoRepasse({ antes, trouxe }));
+  ok(sessenta.join() === "75000,30000,126000,300000", "os 60% de cada repasse, do que ele trouxe", sessenta);
+  const [dC1a, dC1b, dV1, dO1] = sessenta.map((x) => RR.dividir(x));
+  const dC1 = { presidente: dC1a.presidente + dC1b.presidente, tesouro: dC1a.tesouro + dC1b.tesouro, convencao: dC1a.convencao + dC1b.convencao };
 
   const ESPERADO = {
     [`${CENTRAL}|${A1}`]: { arrecadado: 175000, dizimos: 150000, ofertas: 25000, chegou: 155000, retido: 20000, despesas: 15000 },

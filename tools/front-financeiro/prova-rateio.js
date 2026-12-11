@@ -1,6 +1,7 @@
 // prova-rateio.js — a prova da tela do RATEIO (parte 8, issue #125; rodada 21, "r21-rateio", opção 1, versão única) no Edge sem tela, com a CSP
 // final. Chamada pelo navegador.js (SO=rateio), que passa as ferramentas. Os dados são de mentira (dados-rateio.js, a regra de verdade do servidor).
-// Prova o que cada nível vê (a Tesouraria Geral faz o rateio nas duas páginas; a congregação e a área só veem para onde foram os 60% delas, por mês;
+// Prova o que cada nível vê (a Tesouraria Geral faz o rateio nas duas páginas, POR REPASSE, ele em 10/12/2026; a congregação e a área só veem para
+// onde foram os 60% delas, uma linha por repasse: a congregação por mês, a área o de hoje, como o desenho, ele em 11/12/2026;
 // o Conselho Fiscal não tem o item), no notebook e no celular; o que a tela manda ao servidor (o período, os repasses marcados, o estorno com as
 // linhas e o motivo, o mês e a congregação); as recusas na tela e do servidor; a falha; a lista vazia e que o nome com HTML fica texto.
 "use strict";
@@ -63,12 +64,13 @@ module.exports = async function provarRateio(f) {
   ok(/Período Hoje, 20\/11 Esta semana Novembro até hoje Outro período/.test(t), "geral: os 4 períodos do desenho", t.slice(0, 400));
   ok(t.includes("1 Escolher") && t.includes("2 Rateio feito") && t.includes("Percentuais nos Parâmetros"), "geral: as duas páginas e os Parâmetros");
   let ls = await linhas(s.page, ".t1 .fila:not(.cab):not(.total)");
-  ok(ls.length === 8 && ls[0].startsWith("Cidade Jardim 01 a 31/10 sex 20/11, 09h10 nº 2026-1185 2.160,00") && ls[7].startsWith("Canaã"),
-    "geral: os 8 relatórios fechados de hoje, na ordem em que foram conferidos", ls.slice(0, 2));
+  ok(ls.length === 8 && ls[0].startsWith("Cidade Jardim 16 a 19/11 sex 20/11, 09h10 nº 2026-1185 2.160,00") && ls[6].startsWith("Vila Nova 11 a 20/11")
+    && ls[7].startsWith("Canaã 16 a 20/11"), "geral: os 8 repasses conferidos hoje, cada um com o período dele, na ordem em que foram conferidos (o desenho)", ls.slice(0, 2));
   ok(t.includes("8 de 8 marcados 17.454,00") && t.includes("Vai dividir R$ 17.454,00") && t.includes("Ratear os 8 repasses"), "geral: tudo marcado, o total e o botão");
-  ok(t.includes("Não aparecem: Monte Hermon (repasse a conferir), as 22 que ainda não fecharam outubro e os departamentos e secretarias (caixas próprios)."),
+  ok(t.includes("Não aparecem: Monte Hermon (repasse a conferir), as 22 que ainda não mandaram repasse de novembro e os departamentos e secretarias (caixas próprios)."),
     "geral: o \"Não aparecem\"");
-  ok(t.includes("40% da congregação: separado no repasse. Só os 60% da Geral entram aqui.") && t.includes("Provisório:"), "geral: os 40% e o aviso do provisório");
+  ok(t.includes("40% da congregação: separado no repasse. Só os 60% da Geral entram aqui.") && !/provis/i.test(t),
+    "geral: os 40%, sem a caixa do provisório (o rateio é por repasse, como o desenho)");
   ok(t.includes("Presidente 30% · Tesouro Geral 60% · Convenção 10%. O dízimo do pastor sai dos 30% do Presidente e vai para a Convenção."), "geral: os percentuais");
 
   // os períodos: a semana (de domingo) traz o da terça; o "Hoje" volta aos 8
@@ -83,6 +85,11 @@ module.exports = async function provarRateio(f) {
   await clicar(s.page, "Novembro até hoje");
   pe = await esperarPedido(s.api, P, "GET", antes);
   ok(pe && pe.busca.de === "2026-11-01" && pe.busca.ate === "2026-11-20", "geral: \"Novembro até hoje\" pede de 01/11", pe && pe.busca);
+  await calmo(s.page);
+  ls = await linhas(s.page, ".t1 .fila:not(.cab):not(.total)");
+  ok(ls.length === 10 && ls[0].startsWith("Peniel 01 a 08/11 qua 11/11, 16h00") && ls.some((x) => x.startsWith("Peniel 09 a 20/11"))
+    && (await marcado(s.page, "Ratear Peniel, 01 a 08/11")) === "true" && (await marcado(s.page, "Ratear Peniel, 09 a 20/11")) === "true",
+  "geral: uma linha por repasse (os 2 de Peniel em novembro, o 1º estornado em 12/11, cada um com o período e a marca dele)", ls.slice(0, 2));
   await clicar(s.page, "Outro período");
   antes = pedidos(s.api, P).length;
   await porData(s.page, "de", "2026-11-17");
@@ -104,9 +111,9 @@ module.exports = async function provarRateio(f) {
   ok((await linhas(s.page, ".t1 .fila:not(.cab):not(.total)")).length === 8 && !(await erroNaTela(s.page)), "geral: o \"Hoje\" volta aos 8, sem a recusa");
 
   // marcar e desmarcar
-  await clicarRotulo(s.page, "Ratear Canaã, outubro");
+  await clicarRotulo(s.page, "Ratear Canaã, 16 a 20/11");
   t = await textoTela(s.page);
-  ok((await marcado(s.page, "Ratear Canaã, outubro")) === "false" && t.includes("7 de 8 marcados 16.866,00") && t.includes("Vai dividir R$ 16.866,00") && t.includes("Ratear os 7 repasses"),
+  ok((await marcado(s.page, "Ratear Canaã, 16 a 20/11")) === "false" && t.includes("7 de 8 marcados 16.866,00") && t.includes("Vai dividir R$ 16.866,00") && t.includes("Ratear os 7 repasses"),
     "geral: desmarcar Canaã tira os 588,00");
   await clicarRotulo(s.page, "Marcar todos");
   ok((await textoTela(s.page)).includes("8 de 8 marcados 17.454,00"), "geral: \"Marcar todos\" marca os 8");
@@ -133,7 +140,7 @@ module.exports = async function provarRateio(f) {
   ok(t.includes("Os 60% da Geral R$ 17.454,00") && t.includes("Presidente · 30% R$ 4.712,58 R$ 5.236,20 − dízimo do pastor R$ 523,62") && t.includes("Tesouro Geral · 60% R$ 10.472,40 Sede administrativa")
     && t.includes("Convenção · 10% R$ 2.269,02 R$ 1.745,40 + dízimo do pastor R$ 523,62"), "página 2: os 60% divididos, com o dízimo do pastor", t.slice(150, 600));
   ls = await linhas(s.page, ".t2 .fila:not(.cab):not(.total)");
-  ok(ls.length === 8 && ls[0] === "Cidade Jardim · 01 a 31/10 2026-1185 2.160,00 583,20 1.296,00 280,80" && ls[2].includes("5.916,00 1.597,32 3.549,60 769,08"), "página 2: cada repasse com a parte de cada um", ls.slice(0, 3));
+  ok(ls.length === 8 && ls[0] === "Cidade Jardim · 16 a 19/11 2026-1185 2.160,00 583,20 1.296,00 280,80" && ls[2].includes("5.916,00 1.597,32 3.549,60 769,08"), "página 2: cada repasse com a parte de cada um", ls.slice(0, 3));
   ok(t.includes("8 repasses 17.454,00 4.712,58 10.472,40 2.269,02"), "página 2: o total");
   ok(t.includes("Último estorno: 12/11, Peniel · R$ 90,00 digitados a mais · João da Silva, com o motivo") && t.includes("Ver a trilha ›"), "página 2: o último estorno");
   // "Ver a trilha" abre o rateio do último estorno (o 398, de 12/11)
@@ -164,9 +171,9 @@ module.exports = async function provarRateio(f) {
   await clicar(s.page, "Corrigir com estorno");
   t = await textoTela(s.page);
   ok(t.includes("Marque na tabela as linhas que vão sair deste rateio.") && t.includes("Nada se apaga"), "estorno: abre o cartão com a explicação");
-  await clicarRotulo(s.page, "Estornar Peniel");
+  await clicarRotulo(s.page, "Estornar Peniel, 09 a 20/11");
   t = await textoTela(s.page);
-  ok((await marcado(s.page, "Estornar Peniel")) === "true" && t.includes("Estornar 1 linha com o motivo") && t.includes("O repasse sai deste rateio e volta para a lista do que ratear."), "estorno: marcar Peniel", t.slice(t.indexOf("Corrigir com estorno R-"), t.indexOf("Corrigir com estorno R-") + 220));
+  ok((await marcado(s.page, "Estornar Peniel, 09 a 20/11")) === "true" && t.includes("Estornar 1 linha com o motivo") && t.includes("O repasse sai deste rateio e volta para a lista do que ratear."), "estorno: marcar Peniel", t.slice(t.indexOf("Corrigir com estorno R-"), t.indexOf("Corrigir com estorno R-") + 220));
   antes = pedidos(s.api, ESTORNAR, "POST").length;
   await clicar(s.page, "Estornar 1 linha com o motivo");
   ok((await erroNaTela(s.page)) === "Diga o motivo do estorno." && pedidos(s.api, ESTORNAR, "POST").length === antes, "estorno: sem o motivo, a tela recusa e não chama o servidor");
@@ -185,13 +192,13 @@ module.exports = async function provarRateio(f) {
   ok(t.includes("os 7 repasses · 1 estornado") && t.includes("7 repasses 16.464,00") && ls.length === 1 && ls[0].includes("estornado 20/11, João da Silva: R$ 90,00 digitados a mais no relatório"),
     "estorno: a linha fica riscada, com o motivo, e o total sai dela", { ls, t: t.slice(0, 120) });
   ok(t.includes("Último estorno: 20/11, Peniel · R$ 90,00 digitados a mais no relatório · João da Silva, com o motivo"), "estorno: o último estorno muda");
-  // o relatório estornado volta para a página 1
+  // o repasse estornado volta para a página 1
   antes = pedidos(s.api, P).length;
   await clicarRotulo(s.page, "Voltar a escolher o que vai ratear");
   await esperarPedido(s.api, P, "GET", antes);
   await calmo(s.page);
   ls = await linhas(s.page, ".t1 .fila:not(.cab):not(.total)");
-  ok(ls.length === 1 && ls[0].startsWith("Peniel 01 a 31/10") && (await textoTela(s.page)).includes("1 de 1 marcado 990,00"), "estorno: o relatório de Peniel volta para a lista do que ratear", ls);
+  ok(ls.length === 1 && ls[0].startsWith("Peniel 09 a 20/11") && (await textoTela(s.page)).includes("1 de 1 marcado 990,00"), "estorno: o repasse de Peniel volta para a lista do que ratear", ls);
   await fechar(s, "geral, notebook");
 
   // a recusa do servidor no ratear (outro rateio levou um dos repasses): a mensagem fica na tela e a lista se lê de novo
@@ -251,21 +258,20 @@ module.exports = async function provarRateio(f) {
   await abrirGrupo(s.page);
   ok(await temItem(s.page, "Rateio geral"), "local: o item \"Rateio geral\" no menu");
   pe = await irMenu(s);
-  ok(pe && !pe.busca.de && !pe.busca.mes && !pe.busca.congregacao, "local: pede sem período (o último mês com rateio)", pe && pe.busca);
+  ok(pe && !pe.busca.de && !("mes" in pe.busca) && !pe.busca.congregacao, "local: pede sem período nem mês (o mês de agora, como o desenho)", pe && pe.busca);
   t = await textoTela(s.page);
   ok(t.includes("Rateio Vila Nova · para onde foram os seus 60%") && t.includes("A sua congregação Vila Nova") && !t.includes("Fazer o rateio") && !t.includes("Ratear"),
     "local: o título e a congregação com o cadeado, sem o ratear", t.slice(0, 220));
-  ok(t.includes("O rateio é da Tesouraria Geral") && t.includes("Os 60% de Vila Nova em outubro R$ 3.000,00") && t.includes("Presidente · 30% R$ 810,00"), "local: o aviso e os 60% de outubro divididos",
+  ok(t.includes("O rateio é da Tesouraria Geral") && t.includes("Os 60% de Vila Nova em novembro R$ 5.994,00") && t.includes("Presidente · 30% R$ 1.618,38 R$ 1.798,20 − dízimo do pastor R$ 179,82")
+    && t.includes("Tesouro Geral · 60% R$ 3.596,40") && t.includes("Convenção · 10% R$ 779,22 R$ 599,40 + dízimo do pastor R$ 179,82"), "local: o aviso e os 60% de novembro divididos (os números do desenho)",
     t.slice(0, 500));
   ls = await linhas(s.page, ".t3 .fila:not(.cab)");
-  ok(ls.length === 1 && ls[0] === "01 a 31/10 conferido 20/11 R-2026-0412 · 20/11 R$ 3.000,00", "local: a linha do relatório", ls);
+  ok(ls.length === 2 && ls[0] === "11 a 20/11 conferido 20/11 R-2026-0412 · 20/11 R$ 3.000,00" && ls[1] === "01 a 10/11 conferido 11/11 R-2026-0398 · 12/11 R$ 2.994,00",
+    "local: uma linha por repasse, o mais novo primeiro (o desenho)", ls);
   ok(t.includes("Os 40% de Vila Nova aparecem em Repasses, não aqui."), "local: os 40%");
-  antes = pedidos(s.api, P).length;
-  await clicarRotulo(s.page, "Ver setembro");
-  pe = await esperarPedido(s.api, P, "GET", antes);
-  await calmo(s.page);
-  t = await textoTela(s.page);
-  ok(pe && pe.busca.mes === "2026-09-01" && t.includes("Os 60% de Vila Nova em setembro R$ 2.994,00"), "local: a seta volta a setembro", { busca: pe && pe.busca });
+  // sem o mês a mês, como o desenho (11/12/2026): nem as setas, nem o rateio de 31/10 (o de outubro, de outro mês)
+  ok((await s.page.evaluate(() => document.querySelectorAll("#financeiroRaiz .seta-mes, #financeiroRaiz .setas").length)) === 0
+    && !t.includes("outubro") && !t.includes("R-2026-0390"), "local: sem as setas do mês e sem o rateio de outubro");
   ok(pedidos(s.api, VER).length === 0 && pedidos(s.api, RATEAR, "POST").length === 0, "local: nunca chama a página 2 nem o ratear");
   await fechar(s, "local, notebook");
 
@@ -274,10 +280,15 @@ module.exports = async function provarRateio(f) {
   await irMenu(s);
   t = await textoTela(s.page);
   ok(t.includes("Rateio Área 2 · para onde foram os 60% das congregações") && /Vendo As 12 da área Trocar/.test(t), "área: o título e o \"Vendo · As 12 da área · Trocar\"", t.slice(0, 220));
-  ok(t.includes("Os 60% da Área 2 em outubro R$ 8.520,00") && t.includes("Presidente · 30% R$ 2.300,40") && t.includes("Tesouro Geral · 60% R$ 5.112,00") && t.includes("Convenção · 10% R$ 1.107,60"),
-    "área: os 60% das 4 congregações de outubro", t.slice(200, 600));
+  // a área vê o rateio de HOJE, como o desenho (a resposta dele de 11/12/2026: sem o mês a mês com as setas)
+  ok(t.includes("Os 60% da Área 2 hoje R$ 8.520,00") && t.includes("Presidente · 30% R$ 2.300,40 R$ 2.556,00 − dízimo do pastor R$ 255,60")
+    && t.includes("Tesouro Geral · 60% R$ 5.112,00") && t.includes("Convenção · 10% R$ 1.107,60 R$ 852,00 + dízimo do pastor R$ 255,60"),
+  "área: os 60% do rateio de hoje (os números do desenho)", t.slice(200, 600));
   ls = await linhas(s.page, ".t3 .fila:not(.cab)");
-  ok(ls.length === 4 && ls[0] === "Bela Vista 01 a 31/10 R-2026-0412 · 20/11 R$ 2.370,00", "área: as congregações, a ordem pelo nome", ls);
+  ok(ls.length === 4 && ls[0] === "Cidade Jardim 16 a 19/11 R-2026-0412 · 20/11 R$ 2.160,00" && ls[1] === "Jardim das Oliveiras 01 a 19/11 R-2026-0412 · 20/11 R$ 990,00"
+    && ls[2] === "Bela Vista 01 a 19/11 R-2026-0412 · 20/11 R$ 2.370,00" && ls[3] === "Vila Nova 11 a 20/11 R-2026-0412 · 20/11 R$ 3.000,00",
+  "área: uma linha por repasse rateado hoje, na ordem em que a Geral conferiu (o desenho)", ls);
+  ok((await s.page.evaluate(() => document.querySelectorAll("#financeiroRaiz .seta-mes").length)) === 0, "área: sem as setas do mês");
   await s.page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button.troca"); if (b) b.click(); });
   await calmo(s.page);
   antes = pedidos(s.api, P).length;
@@ -287,21 +298,38 @@ module.exports = async function provarRateio(f) {
   pe = await esperarPedido(s.api, P, "GET", antes);
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(pe && pe.busca.congregacao === "2" && t.includes("Os 60% de Vila Nova em outubro R$ 3.000,00"), "área: escolher Vila Nova pede só ela", { busca: pe && pe.busca, t: t.slice(0, 300) });
+  ok(pe && pe.busca.congregacao === "2" && t.includes("Os 60% de Vila Nova hoje R$ 3.000,00"), "área: escolher Vila Nova pede só ela (o de hoje)", { busca: pe && pe.busca, t: t.slice(0, 300) });
   await fechar(s, "área, notebook");
+  // a área num dia sem rateio: zero e a lista vazia de hoje
+  s = await abrir("area", "notebook", comHora());
+  await irMenu(s);
+  t = await textoTela(s.page);
+  ok(t.includes("Os 60% da Área 2 hoje R$ 0,00") && t.includes("Nenhum rateio dos 60% hoje."), "área: o dia sem rateio", t.slice(200, 700));
+  await fechar(s, "área, sem rateio hoje");
 
   // ================= a congregação e a área, celular =================
   s = await abrir("local", "celular", comHora({ rateioFeito: true }));
   await irMenu(s);
   t = await textoTela(s.page);
   ls = await linhas(s.page, ".l2 .linha-cel");
-  ok((await tituloCelular(s.page)) === "Rateio" && t.includes("R$ 3.000,00") && ls.length === 1 && t.includes("Veja em Repasses."), "local celular: os 60% e a lista", { ls, t: t.slice(0, 300) });
+  ok((await tituloCelular(s.page)) === "Rateio" && t.includes("R$ 5.994,00") && ls.length === 2 && ls[0] === "11 a 20/11 rateio R-2026-0412 · 20/11 R$ 3.000,00" && t.includes("Veja em Repasses."),
+    "local celular: os 60% e uma linha por repasse", { ls, t: t.slice(0, 300) });
+  // o título numa linha só, como o desenho (com as setas ele quebrava em 2)
+  const titCel = await s.page.evaluate(() => {
+    const el = document.querySelector("#financeiroRaiz .d-tit");
+    if (!el || !el.firstChild) return null;
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return { texto: el.textContent, linhas: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, setas: document.querySelectorAll("#financeiroRaiz .seta-mes").length };
+  });
+  ok(titCel && titCel.texto === "Os 60% de Vila Nova em novembro" && titCel.linhas === 1 && titCel.setas === 0, "local celular: o título numa linha, sem as setas", titCel);
   await fechar(s, "local, celular");
   s = await abrir("area", "celular", comHora({ rateioFeito: true }));
   await irMenu(s);
   t = await textoTela(s.page);
   ls = await linhas(s.page, ".l2 .linha-cel");
-  ok(t.includes("R$ 8.520,00") && ls.length === 4 && /Vendo As 12 da Área 2 Trocar/.test(t), "área celular: o seletor (\"As 12 da Área 2\"), os 60% e as 4", { ls, t: t.slice(0, 300) });
+  ok(t.includes("R$ 8.520,00") && ls.length === 4 && ls[0] === "Cidade Jardim 16 a 19/11 · rateio R-2026-0412 · 20/11 R$ 2.160,00" && /Vendo As 12 da Área 2 Trocar/.test(t),
+    "área celular: o seletor (\"As 12 da Área 2\"), os 60% de hoje e os 4 repasses", { ls, t: t.slice(0, 300) });
   await fechar(s, "área, celular");
 
   // ================= o Conselho Fiscal: sem o item =================

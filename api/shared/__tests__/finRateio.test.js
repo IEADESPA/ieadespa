@@ -1,10 +1,33 @@
 // FASE 10, Financeiro, parte 8 (issue #125): a regra pura do RATEIO (shared/finRateio.js). Tela aprovada: rodada 21, "r21-rateio", opção 1
-// (versão única, "Gostei ... do rateio, já vai para cada um, seu próprio centro de custo"). O rateio divide só os 60% da Geral (a parte da Geral de
-// cada relatório fechado, r27): Presidente 30%, Tesouro Geral 60%, Convenção 10%; o dízimo do pastor sai dos 30% do Presidente (10% deles) e vai
-// para a Convenção. Os 40% da congregação já ficaram com ela no fechamento. Corrige-se com estorno, com o motivo. Dados de mentira.
+// (versão única, "Gostei ... do rateio, já vai para cada um, seu próprio centro de custo"). O rateio divide só os 60% da Geral, repasse por repasse
+// (ele, 10/12/2026: "O rateio é por repasse, não do mês"): Presidente 30%, Tesouro Geral 60%, Convenção 10%; o dízimo do pastor sai dos 30% do
+// Presidente (10% deles) e vai para a Convenção. Os 40% da congregação ficam com ela. Corrige-se com estorno, com o motivo. Dados de mentira.
 const r = require("../finRateio");
 
 const c = (reais) => Math.round(reais * 100);
+
+describe("os 60% da Geral de cada repasse (ele, 10/12/2026: o rateio é por repasse, não do mês)", () => {
+  test("os 60% do que o repasse trouxe (os dízimos e as ofertas lançados no período dele)", () => {
+    // o desenho (r21-rateio, a congregação): Vila Nova, 01 a 10/11 trouxe R$ 4.990,00 → R$ 2.994,00; 11 a 20/11 trouxe R$ 5.000,00 → R$ 3.000,00
+    expect(r.parteDoRepasse({ antes: 0, trouxe: c(4990) })).toBe(c(2994));
+    expect(r.parteDoRepasse({ antes: c(4990), trouxe: c(5000) })).toBe(c(3000));
+    expect(r.parteDoRepasse({ antes: c(4990), trouxe: 0 })).toBe(0);
+  });
+  test("a soma dos repasses do mês é a parte da Geral do relatório que fecha, ao centavo (o arredondamento não sobra nem falta)", () => {
+    const RP = require("../finRepasses");
+    for (const trouxe of [[1, 1, 1], [5, 5, 5, 5], [333, 333, 334], [c(1000.01), c(0.03), c(2500.55), 7], [c(4990), c(5000)], [0, c(10), 0]]) {
+      let antes = 0, soma = 0;
+      for (const t of trouxe) { const p = r.parteDoRepasse({ antes, trouxe: t }); expect(p).toBeGreaterThanOrEqual(0); soma += p; antes += t; }
+      expect(soma).toBe(RP.fechamentoDoMes(antes).parteGeral);
+    }
+  });
+  test("o que não é centavo inteiro não se calcula", () => {
+    for (const x of [-1, 1.5, NaN, "100", null]) {
+      expect(() => r.parteDoRepasse({ antes: 0, trouxe: x })).toThrow();
+      expect(() => r.parteDoRepasse({ antes: x, trouxe: 0 })).toThrow();
+    }
+  });
+});
 
 describe("a divisão dos 60% da Geral", () => {
   test("os números do desenho (r21-rateio, página 2): cada repasse dividido em Presidente, Tesouro Geral e Convenção", () => {
@@ -127,24 +150,24 @@ describe("os textos", () => {
     expect(r.numeroDoRateio(2026, 412)).toBe("R-2026-0412");
     expect(r.numeroDoRateio(2027, 12345)).toBe("R-2027-12345");
   });
-  test("a descrição do movimento no livro do centro", () => {
-    expect(r.descricaoDoMovimento({ parte: "PRESIDENTE", numero: "R-2027-0003", congregacao: "Vila Nova", mes: "2027-01-01" }))
-      .toBe("Rateio R-2027-0003 · Vila Nova, janeiro");
-    expect(r.descricaoDoMovimento({ parte: "DIZIMO_PASTOR", numero: "R-2027-0003", congregacao: "Vila Nova", mes: "2027-01-01" }))
-      .toBe("Dízimo do pastor · rateio R-2027-0003 · Vila Nova, janeiro");
-    expect(r.descricaoDoMovimento({ parte: "FUNDO", numero: "R-2027-0003", congregacao: "Vila Nova", mes: "2027-01-01" }))
-      .toBe("Fundo convencional · rateio R-2027-0003 · Vila Nova, janeiro");
+  test("a descrição do movimento no livro do centro: o rateio, a congregação e o período do repasse", () => {
+    expect(r.descricaoDoMovimento({ parte: "PRESIDENTE", numero: "R-2027-0003", congregacao: "Vila Nova", periodo: "11 a 20/01" }))
+      .toBe("Rateio R-2027-0003 · Vila Nova, 11 a 20/01");
+    expect(r.descricaoDoMovimento({ parte: "DIZIMO_PASTOR", numero: "R-2027-0003", congregacao: "Vila Nova", periodo: "11 a 20/01" }))
+      .toBe("Dízimo do pastor · rateio R-2027-0003 · Vila Nova, 11 a 20/01");
+    expect(r.descricaoDoMovimento({ parte: "FUNDO", numero: "R-2027-0003", congregacao: "Vila Nova", periodo: "11 a 20/01" }))
+      .toBe("Fundo convencional · rateio R-2027-0003 · Vila Nova, 11 a 20/01");
   });
-  test("o que não aparece na página 1", () => {
-    expect(r.naoAparecem({ aConferir: ["Monte Hermon"], semFechar: 22, mes: "2027-01-01" }))
-      .toBe("Monte Hermon (repasse a conferir), as 22 que ainda não fecharam janeiro e os departamentos e secretarias (caixas próprios).");
-    expect(r.naoAparecem({ aConferir: [], semFechar: 1, mes: "2027-01-01" }))
-      .toBe("a 1 que ainda não fechou janeiro e os departamentos e secretarias (caixas próprios).");
-    expect(r.naoAparecem({ aConferir: ["Betel", "Peniel"], semFechar: 0, mes: "2027-01-01" }))
+  test("o que não aparece na página 1: os repasses a conferir e as congregações que ainda não mandaram repasse no mês", () => {
+    expect(r.naoAparecem({ aConferir: ["Monte Hermon"], semRepasse: 22, mes: "2027-01-01" }))
+      .toBe("Monte Hermon (repasse a conferir), as 22 que ainda não mandaram repasse de janeiro e os departamentos e secretarias (caixas próprios).");
+    expect(r.naoAparecem({ aConferir: [], semRepasse: 1, mes: "2027-01-01" }))
+      .toBe("a 1 que ainda não mandou repasse de janeiro e os departamentos e secretarias (caixas próprios).");
+    expect(r.naoAparecem({ aConferir: ["Betel", "Peniel"], semRepasse: 0, mes: "2027-01-01" }))
       .toBe("Betel e Peniel (repasses a conferir) e os departamentos e secretarias (caixas próprios).");
-    expect(r.naoAparecem({ aConferir: ["A", "B", "C", "D", "E"], semFechar: 0, mes: "2027-01-01" }))
+    expect(r.naoAparecem({ aConferir: ["A", "B", "C", "D", "E"], semRepasse: 0, mes: "2027-01-01" }))
       .toBe("A, B, C e mais 2 (repasses a conferir) e os departamentos e secretarias (caixas próprios).");
-    expect(r.naoAparecem({ aConferir: [], semFechar: 0, mes: "2027-01-01" })).toBe("os departamentos e secretarias (caixas próprios).");
+    expect(r.naoAparecem({ aConferir: [], semRepasse: 0, mes: "2027-01-01" })).toBe("os departamentos e secretarias (caixas próprios).");
   });
 });
 
@@ -166,8 +189,8 @@ describe("as mensagens e o último estorno", () => {
       .toBe("12/01, Peniel · R$ 90,00 digitados a mais · Tesoureiro de Teste, com o motivo");
     expect(r.ultimoEstornoTexto({ dia: "2027-01-12", congregacao: "Peniel", motivo: "x", quem: null })).toBe("12/01, Peniel · x");
   });
-  test("o mês que ainda não fechou (o 'Não aparecem'): o anterior ao fim do período", () => {
-    expect(r.mesQueFecha("2027-02-10")).toBe("2027-01-01");
-    expect(r.mesQueFecha("2027-01-01")).toBe("2026-12-01");
+  test("o mês do 'Não aparecem': o do fim do período (os repasses dele vão chegando)", () => {
+    expect(r.mesDoPeriodo("2027-02-10")).toBe("2027-02-01");
+    expect(r.mesDoPeriodo("2027-01-01")).toBe("2027-01-01");
   });
 });

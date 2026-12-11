@@ -1,8 +1,9 @@
 // FinRateio (FASE 10, Financeiro, parte 8, issue #125, 08/12/2026) — O RATEIO dos 60% da Geral (migração 213; regra em shared/finRateio.js,
 // consultas em shared/finRateioDb.js). Tela aprovada: rodada 21, "r21-rateio", opção 1 (versão única, as duas páginas, a congregação e a área).
-//  GET  financeiro/rateio?de=&ate=           a Tesouraria Geral: a página 1 (os relatórios fechados conferidos no período e ainda não rateados;
-//                                            sem período, hoje); a área e a congregação: para onde foram os 60% delas num mês (?mes=AAAA-MM-01;
-//                                            sem mês, o último que teve rateio) e a área escolhe uma (?congregacao=ID)
+//  GET  financeiro/rateio?de=&ate=           a Tesouraria Geral: a página 1 (os repasses conferidos no período e ainda não rateados, cada um
+//                                            com os 60% dele; sem período, hoje); sem o mês a mês, como o desenho (ele, 11/12/2026): a
+//                                            congregação vê para onde foram os 60% dela rateados no mês de agora; a área, o rateio de HOJE,
+//                                            e escolhe uma (?congregacao=ID)
 //  GET  financeiro/rateio/ver?id=            a página 2: um rateio (só a Tesouraria Geral)
 //  POST financeiro/rateio/ratear {repasses: [id]}                 só a Tesouraria Geral
 //  POST financeiro/rateio/estornar {rateio, linhas: [id], motivo}  só a Tesouraria Geral, com a confirmação recente
@@ -14,13 +15,11 @@ const { ehGeral, congregacaoNoEscopo } = require("../shared/escopoRotas");
 const { comConflito } = require("../shared/violacaoUnica");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
 const { congregacoesDoEscopo } = require("../shared/finLancamentosDb");
-const L = require("../shared/finLancamentos");
 const regra = require("../shared/finRateio");
 const db = require("../shared/finRateioDb");
 
 const SEM_CACHE = { "Cache-Control": "no-store" };
 const MSG_SO_GERAL = "O rateio é da Tesouraria Geral.";
-const RX_MES = /^\d{4}-\d{2}-01$/;
 const erro = (context, status, mensagem) => { context.res = { status, headers: SEM_CACHE, body: { sucesso: false, mensagem } }; };
 const responder = (context, r, statusOk = 200) => {
   if (r.naoExiste) return erro(context, 404, "Registro não encontrado.");
@@ -45,11 +44,6 @@ module.exports = comConflito(async function (context, req) {
       if (!p.ok) return erro(context, 422, p.mensagem);
       return responder(context, await db.paginaUm(pool, { de: p.de, ate: p.ate }));
     }
-    let mes = null;
-    if (q.mes !== undefined && q.mes !== "") {
-      if (typeof q.mes !== "string" || !RX_MES.test(q.mes) || !L.dataValida(q.mes)) return erro(context, 422, "Confira o mês.");
-      mes = q.mes;
-    }
     let congregacaoId = null;
     if (q.congregacao !== undefined && q.congregacao !== "") {
       congregacaoId = auth.idDeRota(q.congregacao);
@@ -57,7 +51,8 @@ module.exports = comConflito(async function (context, req) {
     }
     const minhas = await congregacoesDoEscopo(pool, usuario);
     const local = usuario.nivel === "CONGREGACAO" && minhas.length === 1;
-    const r = await db.daCongregacoes(pool, usuario, { mes, congregacaoId });
+    // a área vê o rateio de hoje e a congregação, o do mês de agora, como o desenho (ele, 11/12/2026)
+    const r = await db.daCongregacoes(pool, usuario, { congregacaoId, hoje: !local });
     context.res = { status: 200, headers: SEM_CACHE, body: { ...r, nivel: local ? "local" : "area",
       congregacao: local ? minhas[0].nome : null, congregacaoId: local ? minhas[0].id : null, area: local ? null : (minhas.find((x) => x.area) || {}).area || null,
       congregacoes: local ? [] : minhas.map((x) => ({ id: x.id, nome: x.nome })) } };

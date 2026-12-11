@@ -12,7 +12,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
 const NOMES_LANC = ["reais", "emReais", "diaComSemana", "nomeDoMes", "NomeDoMes"];
 const NOMES = ["periodosDoRateio", "subDaPaginaUm", "quandoConferido", "subDoCandidatoCelular", "marcadosTexto", "marcadosCelular", "botaoRatear", "vaiDividir",
   "textoDosParametros", "blocosDaDivisao", "subDaPaginaDois", "quantosRepasses", "tituloDaDivisao", "subDoTituloDaCongregacao", "avisoDoRateio", "QUARENTA",
-  "colunasDaCongregacao", "celulasDaCongregacao", "linhaCelularDaCongregacao", "mesesVizinhos", "botaoEstornar", "voltaDoEstorno", "PROVISORIO", "lerRateio"];
+  "colunasDaCongregacao", "celulasDaCongregacao", "linhaCelularDaCongregacao", "botaoEstornar", "voltaDoEstorno", "vazioDaCongregacao", "lerRateio"];
 const chamadas = [];
 
 function carregar() {
@@ -76,8 +76,14 @@ describe("a divisão dos 60% (as páginas 2, a congregação e a área)", () => 
   test("o título da divisão em cada nível", () => {
     expect(T.tituloDaDivisao({ nivel: "geral" })).toBe("Os 60% da Geral");
     expect(T.tituloDaDivisao({ nivel: "local", nome: "Vila Nova", mes: "2026-11-01" })).toBe("Os 60% de Vila Nova em novembro");
-    expect(T.tituloDaDivisao({ nivel: "area", nome: "Área 2", mes: "2026-11-01" })).toBe("Os 60% da Área 2 em novembro");
-    expect(T.tituloDaDivisao({ nivel: "area", nome: null, mes: "2026-11-01" })).toBe("Os 60% das congregações em novembro");
+    // a área vê o rateio de HOJE, como o desenho (a resposta dele de 11/12/2026: "igual ao desenho", sem o mês a mês com as setas)
+    expect(T.tituloDaDivisao({ nivel: "area", nome: "Área 2", mes: "2026-11-01" })).toBe("Os 60% da Área 2 hoje");
+    expect(T.tituloDaDivisao({ nivel: "area", nome: "Vila Nova", mes: "2026-11-01" })).toBe("Os 60% de Vila Nova hoje");
+    expect(T.tituloDaDivisao({ nivel: "area", nome: null })).toBe("Os 60% das congregações hoje");
+  });
+  test("a lista vazia: a congregação no mês, a área hoje", () => {
+    expect(T.vazioDaCongregacao("local", "2026-11-01")).toBe("Nenhum rateio dos 60% em novembro.");
+    expect(T.vazioDaCongregacao("area", "2026-11-01")).toBe("Nenhum rateio dos 60% hoje.");
   });
 });
 
@@ -136,16 +142,32 @@ describe("a congregação e a área", () => {
     expect(json(T.linhaCelularDaCongregacao(x, "local"))).toEqual({ titulo: "01 a 30/11", sub: "rateio R-2026-0412 · 03/12" });
     expect(json(T.linhaCelularDaCongregacao(x, "area"))).toEqual({ titulo: "Vila Nova", sub: "01 a 30/11 · rateio R-2026-0412 · 03/12" });
   });
-  test("o mês de antes e o de depois (as setas), entre os meses que tiveram rateio", () => {
-    const meses = ["2027-03-01", "2027-02-01", "2026-12-01"];
-    expect(json(T.mesesVizinhos(meses, "2027-02-01"))).toEqual({ antes: "2026-12-01", depois: "2027-03-01" });
-    expect(json(T.mesesVizinhos(meses, "2027-03-01"))).toEqual({ antes: "2027-02-01", depois: null });
-    expect(json(T.mesesVizinhos(meses, "2026-12-01"))).toEqual({ antes: null, depois: "2027-02-01" });
-    // o mês sem rateio (o de agora, quando nada foi rateado): o mais novo antes dele
-    expect(json(T.mesesVizinhos(meses, "2027-04-01"))).toEqual({ antes: "2027-03-01", depois: null });
-    expect(json(T.mesesVizinhos([], "2027-04-01"))).toEqual({ antes: null, depois: null });
+});
+
+describe("o rateio por repasse (ele, 10/12/2026: \"O rateio é por repasse, não do mês\")", () => {
+  const tela = fs.readFileSync(path.join(PASTA, "telas", "Rateio.svelte"), "utf8");
+  test("sem a caixa \"Provisório\": cada repasse com os 60% dele, como o desenho", () => {
+    expect(semTipos("rateio.ts")).not.toMatch(/PROVISORIO/);
+    expect(tela).not.toMatch(/provis/i);
+    const tipos = fs.readFileSync(path.join(PASTA, "tipos.ts"), "utf8").match(/interface (RepasseParaRatear|LinhaDoRateio|LinhaRateioDaCongregacao)\b[^}]*\}/g);
+    expect(tipos).toHaveLength(3);
+    expect(tipos.join()).not.toMatch(/provisorio/);
   });
-  test("o provisório", () => {
-    expect(T.PROVISORIO).toBe("as despesas congregacionais ainda não entram no sistema; os 60% saem do arrecadado inteiro. Quando entrarem, o fechamento é refeito e o rateio se corrige com estorno.");
+  test("sem as setas do mês: a congregação vê o mês de agora e a área o rateio de hoje, como o desenho (11/12/2026)", () => {
+    expect(tela).not.toMatch(/setas|seta-mes|trocarMes|mesesVizinhos|vizinhos/);
+    expect(tela).not.toMatch(/extra=/);
+    expect(tela).toContain("{vazioDaCongregacao(lado, doLocal.mes)}");
+    expect(tela).not.toMatch(/Nenhum rateio dos 60% em \{/);
+    const ts = semTipos("rateio.ts");
+    expect(ts).not.toMatch(/mesesVizinhos/);
+    expect(ts).toMatch(/lerRateioDaCongregacao = \(congregacao\s*\)/);
+    const tipo = fs.readFileSync(path.join(PASTA, "tipos.ts"), "utf8").match(/interface RateioDaCongregacao\b[^}]*\}/);
+    expect(tipo).not.toBeNull();
+    expect(tipo[0]).not.toMatch(/meses/);
+    expect(fs.readFileSync(path.join(PASTA, "telas", "Tesouro.svelte"), "utf8")).toContain("lerRateioDaCongregacao(escolhida)");
+  });
+  test("cada repasse se marca pelo nome e pelo período (os dois de Delta no mesmo mês não se confundem no leitor de tela)", () => {
+    expect(tela).toContain("aria-label={`Ratear ${x.congregacao}, ${x.periodo}`}");
+    expect(tela).toContain("aria-label={`Estornar ${x.congregacao}, ${x.periodo}`}");
   });
 });

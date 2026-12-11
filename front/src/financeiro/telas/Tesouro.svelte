@@ -4,7 +4,8 @@
        a Convenção) com o saldo, o que entrou hoje e a barra, e as duas entradas da Convenção, hoje e no mês. Tocar num centro abre o livro dele
        (o mesmo dos departamentos, Departamentos.svelte com conjunto="tesouro"). No celular, os números, os centros e a Convenção. Só a Geral tem
        o botão do rateio (o Conselho Fiscal confere, não rateia).
-     - A CONGREGAÇÃO e a ÁREA: o aviso e o que os 60% delas levaram a cada centro, no último mês rateado (pela rota do rateio).
+     - A CONGREGAÇÃO e a ÁREA: o aviso e o que os 60% delas levaram a cada centro (pela rota do rateio): a congregação, o que foi
+       rateado no mês de agora; a área, o rateio de hoje, como o desenho (ele, 11/12/2026).
      O servidor confere tudo de novo; os textos estão em ../tesouro.ts. -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -56,7 +57,7 @@
     const n = ++pedido;
     carregando = true;
     falha = "";
-    const r = doPainel ? await lerPainelTesouro() : await lerRateioDaCongregacao(null, escolhida);
+    const r = doPainel ? await lerPainelTesouro() : await lerRateioDaCongregacao(escolhida);
     if (n !== pedido) return;
     carregando = false;
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }

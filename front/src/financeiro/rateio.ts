@@ -1,6 +1,7 @@
 // O rateio dos 60% da Geral (parte 8, issue #125; rodada 21, "r21-rateio", opção 1, versão única): os pedidos ao servidor e os textos como o
-// desenho escreve. A página 1 escolhe o que vai ratear (o período e os relatórios fechados ainda não rateados); a página 2 é o rateio feito, com o
-// estorno; a congregação e a área veem para onde foram os 60% delas. O servidor confere tudo de novo (a regra pura em api/shared/finRateio.js).
+// desenho escreve. A página 1 escolhe o que vai ratear (o período e os repasses conferidos ainda não rateados, cada um com os 60% dele: ele,
+// 10/12/2026, "O rateio é por repasse, não do mês"); a página 2 é o rateio feito, com o estorno; a congregação e a área veem para onde foram os
+// 60% delas. O servidor confere tudo de novo (a regra pura em api/shared/finRateio.js).
 import { pedir, qs } from "../comum/api";
 import type { DivisaoRateio, PaginaUmRateio, PercentuaisRateio, RateioDaCongregacao, RateioFeito } from "./tipos";
 import { diaComSemana, emReais, NomeDoMes, nomeDoMes } from "./lancamentos";
@@ -9,8 +10,8 @@ import { dm } from "./saldos";
 const BASE = "/financeiro/rateio";
 export const lerPaginaUm = (de: string, ate: string) => pedir<PaginaUmRateio & { sucesso: true }>(`${BASE}${qs({ de, ate })}`);
 export const lerRateio = (id: number) => pedir<RateioFeito & { sucesso: true }>(`${BASE}/ver${qs({ id })}`);
-export const lerRateioDaCongregacao = (mes: string | null, congregacao: number | null) =>
-  pedir<RateioDaCongregacao & { sucesso: true }>(`${BASE}${qs({ mes: mes ?? undefined, congregacao: congregacao ?? undefined })}`);
+export const lerRateioDaCongregacao = (congregacao: number | null) =>
+  pedir<RateioDaCongregacao & { sucesso: true }>(`${BASE}${qs({ congregacao: congregacao ?? undefined })}`);
 export const ratearRepasses = (repasses: readonly number[]) =>
   pedir<{ sucesso: true; id: number; numero: string; mensagem: string }>(`${BASE}/ratear`, { metodo: "POST", corpo: { repasses } });
 export const estornarLinhas = (rateio: number, linhas: readonly number[], motivo: string) =>
@@ -84,14 +85,16 @@ export const voltaDoEstorno = (n: number): string => (n === 1 ? "O repasse sai d
   : `Os ${n} repasses saem deste rateio e voltam para a lista do que ratear.`);
 
 export type NivelDoRateio = "geral" | "local" | "area";
-/** "Os 60% da Geral", "Os 60% de Vila Nova em novembro", "Os 60% da Área 2 em novembro" */
+/** "Os 60% da Geral", "Os 60% de Vila Nova em novembro", "Os 60% da Área 2 hoje" (a área vê o rateio de hoje, como o desenho: ele, 11/12/2026) */
 export function tituloDaDivisao(x: { readonly nivel: NivelDoRateio; readonly nome?: string | null; readonly mes?: string }): string {
   if (x.nivel === "geral") return "Os 60% da Geral";
-  const mes = x.mes ? ` em ${nomeDoMes(x.mes)}` : "";
-  if (x.nivel === "local") return `Os 60% de ${x.nome ?? "da congregação"}${mes}`;
-  if (!x.nome) return `Os 60% das congregações${mes}`;
-  return `Os 60% ${/^área/i.test(x.nome) ? "da" : "de"} ${x.nome}${mes}`;
+  if (x.nivel === "local") return `Os 60% de ${x.nome ?? "da congregação"}${x.mes ? ` em ${nomeDoMes(x.mes)}` : ""}`;
+  if (!x.nome) return "Os 60% das congregações hoje";
+  return `Os 60% ${/^área/i.test(x.nome) ? "da" : "de"} ${x.nome} hoje`;
 }
+/** a lista vazia: a congregação no mês; a área, hoje */
+export const vazioDaCongregacao = (nivel: "local" | "area", mes: string): string =>
+  nivel === "local" ? `Nenhum rateio dos 60% em ${nomeDoMes(mes)}.` : "Nenhum rateio dos 60% hoje.";
 export const subDoTituloDaCongregacao = (x: { readonly nivel: "local" | "area"; readonly nome: string | null }): string =>
   x.nivel === "local" ? `${x.nome ?? "A sua congregação"} · para onde foram os seus 60%` : `${x.nome ?? "A área"} · para onde foram os 60% das congregações`;
 export const avisoDoRateio = (x: { readonly nivel: "local" | "area"; readonly nome: string | null }): { readonly forte: string; readonly resto: string } => ({
@@ -117,10 +120,3 @@ export const celulasDaCongregacao = (x: LinhaDaCongregacao, nivel: "local" | "ar
   nivel === "local" ? [x.periodo, `conferido ${dm(x.conferido)}`, rateioTxt(x)] : [x.congregacao, x.periodo, rateioTxt(x)];
 export const linhaCelularDaCongregacao = (x: LinhaDaCongregacao, nivel: "local" | "area"): { readonly titulo: string; readonly sub: string } =>
   nivel === "local" ? { titulo: x.periodo, sub: `rateio ${rateioTxt(x)}` } : { titulo: x.congregacao, sub: `${x.periodo} · rateio ${rateioTxt(x)}` };
-/** as setas do mês: o mês com rateio antes e o depois do de agora (os meses vêm do mais novo para o mais velho) */
-export function mesesVizinhos(meses: readonly string[], mes: string): { readonly antes: string | null; readonly depois: string | null } {
-  const antes = meses.find((m) => m < mes) ?? null;
-  const depois = [...meses].reverse().find((m) => m > mes) ?? null;
-  return { antes, depois };
-}
-export const PROVISORIO = "as despesas congregacionais ainda não entram no sistema; os 60% saem do arrecadado inteiro. Quando entrarem, o fechamento é refeito e o rateio se corrige com estorno.";

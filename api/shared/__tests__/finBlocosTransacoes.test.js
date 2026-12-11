@@ -282,7 +282,7 @@ describe("desfazer a chegada (#155, decisão dele de 11/12/2026: \"travar e ter 
   const CHEGADAS = [{ Observacao: "60.001 a 65.000 e 70.001 a 75.000", Quantidade: 200, DataRegistro: new Date("2026-02-05T00:00:00Z") }];
   const caminho = ({ chegaram = 200, chegadas = CHEGADAS, usado = [] } = {}) => [
     [/FROM FinLotesGrafica WHERE LoteId = @id/, LOTE],
-    [/FROM FinBlocos b WITH \(UPDLOCK, HOLDLOCK\) WHERE b\.LoteId = @id/, [{ Blocos: 200, Chegaram: chegaram }]],
+    [/FROM FinBlocos b WITH \(UPDLOCK, HOLDLOCK[^)]*\) WHERE b\.LoteId = @id/, [{ Blocos: 200, Chegaram: chegaram }]],
     [/FROM FinLivroBlocos WHERE LoteId = @id AND Tipo = 'CHEGADA' ORDER BY RegistroId/, chegadas],
     [/AS Saiu/, usado]];
   const semGravar = () => {
@@ -314,6 +314,20 @@ describe("desfazer a chegada (#155, decisão dele de 11/12/2026: \"travar e ter 
     expect(registrarAuditoriaNaTransacao).toHaveBeenCalledTimes(1);
     expect(registrarAuditoriaNaTransacao.mock.calls[0][1]).toMatchObject({ tabela: "FinLotesGrafica", registroId: 1, acao: "FIN_LOTE_CHEGADA_DESFEITA", usuarioId: 1002,
       dadosAntes: { chegadas: [{ faixas: "60.001 a 65.000 e 70.001 a 75.000", blocos: 200, data: "2026-02-05" }], blocosQueChegaram: 200 }, dadosDepois: { esperando: 200 } });
+  });
+  test("os blocos ficam presos na linha de cada um (a chave que a entrega trava), antes de conferir o que foi usado (a corrida do e2e-155)", async () => {
+    // o índice do lote (IX_FinBlocos_Lote: LoteId, UltimaFolha, com o ChegouEm e a chave BlocoId) cobria a consulta toda: a trava ficava só nele, a
+    // entrega (que trava a linha pela chave) passava no meio e o UPDATE do desfazer batia no CK_FinBlocos_Chegou (erro 500, visto no e2e-155)
+    mockRegras = caminho();
+    await finDb.desfazerChegada(await getPool(), { loteId: 1, por: 1002 });
+    const { ops } = daTransacao();
+    const trava = ops.findIndex((o) => /FROM FinBlocos b WITH \(UPDLOCK, HOLDLOCK/.test(o.sql || ""));
+    expect(trava).toBeGreaterThan(-1);
+    expect(trava).toBeLessThan(ops.findIndex((o) => /AS Saiu/.test(o.sql || "")));
+    const lidas = [...ops[trava].sql.matchAll(/\bb\.(\w+)/g)].map((m) => m[1]);
+    expect(lidas.filter((c) => !["LoteId", "UltimaFolha", "ChegouEm", "BlocoId"].includes(c)).length).toBeGreaterThan(0);
+    // pela busca no índice do lote (só as linhas dele), nunca a tabela inteira
+    expect(ops[trava].sql).toMatch(/WITH \(UPDLOCK, HOLDLOCK, FORCESEEK\)/);
   });
   test("um bloco que saiu para uma congregação: recusa com a frase clara, sem gravar", async () => {
     mockRegras = caminho({ usado: [{ Numero: 1250, Saiu: 1, Congregacao: "Vila Nova" }] });

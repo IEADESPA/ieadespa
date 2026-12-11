@@ -286,7 +286,14 @@ Cada versão parte da base da anterior (`BASE=...`):
   tem destino, as usadas da entrega na linha do livro e as inexistentes da entrega no rastreio) e a 203 rodada de novo sobre dados). Os roteiros seguintes (`e2e-204` a `e2e-209`, o `e2e-207b`, os meses do lançamento e do repasse, e o `e2e-212`, os centros de custo dos departamentos e das secretarias) dizem no alto o que cobrem; rode cada um numa chamada própria do `roteiro`, que restaura a base uma vez só por chamada.
   O `e2e-155-financeiro-lote.js` (issue #155, base `cenario-200m`) faz o caminho inteiro do lote da gráfica: o cadastro, a chegada com
   números pulados e uma faixa fora do pedido (com a bateria de quem pode, lixo, injeção e a corrida de duas chegadas), a lista dos lotes,
-  a entrega a uma congregação, a recusa do bloco pulado e da folha pulada no lançamento, e a chegada atrasada dos pulados.
+  a entrega a uma congregação, a recusa do bloco pulado e da folha pulada no lançamento. Desde o portão de 11/12/2026 (a decisão dele,
+  "travar e ter o desfazer"), cobre também o método errado nas gravações, a trava presa por outro processo (o próprio roteiro, com
+  `--segurar`, prende a trava dos lotes; 409 em ~10 s), a trava do pedido (a data antes do cadastro, antes do pedido, acima do tanto
+  pedido, longe dele, o bloco 0, o zero à esquerda, os pulados que chegam depois: recusados), a chegada × o cadastro nas mesmas folhas
+  (nos dois sentidos, com o vão entre o pedido e o que veio fora dele) e o desfazer da chegada (a porta, a recusa depois da entrega e da
+  folha registrada, o desfazer certo com a auditoria, o marcar de novo e a corrida com a entrega). A entrega no meio do desfazer não
+  depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
+  blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
 - **Os papéis de acesso de 09/12/2026** (issue #142, ramo `acesso-papeis-0912`; migração 303), base `cenario-189`
   (`BASE=cenario-189 bash rodar.sh roteiro e2e-303-papeis-0912.js`: o roteiro aplica a 300, a 301 e a 302 duas vezes, como a main, e depois a 303).
   O `e2e-303-papeis-0912.js` entra pelo login de verdade (`buscarLiderancas` e `concluirLogin`, a permissão vem do papel no banco) e prova: a 303

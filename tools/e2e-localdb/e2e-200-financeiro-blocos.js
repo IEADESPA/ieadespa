@@ -287,7 +287,7 @@ async function disparar(chamadas) {
   const b = r.body.blocos.find((x) => x.numero === 1401);
   ok(b && b.situacao === "em-uso" && b.usadas === 1 && b.livres === 49 && b.congregacao.nome === "Vila Nova E2E" && b.primeiraFolha === 70051 && b.ultimaFolha === 70100, "o 1.401: em uso, 1 usada e 49 livres, de Vila Nova", b);
   ok(r.body.blocos.find((x) => x.numero === 1402).situacao === "esperando", "o 1.402: esperando (entregue, nenhuma folha usada)");
-  ok(JSON.stringify(r.body.resumo) === JSON.stringify({ tipo: "lote", lote: { id: loteId, serie: 2026, primeiraFolha: 70001, ultimaFolha: 80000, folhasPorBloco: 50, blocos: 200, folhas: 10000, folhasChegaram: 5000, blocosChegaram: 100, folhasFaltam: 5000 } }),
+  ok(JSON.stringify(r.body.resumo) === JSON.stringify({ tipo: "lote", lote: { id: loteId, serie: 2026, primeiraFolha: 70001, ultimaFolha: 80000, folhasPorBloco: 50, blocos: 200, folhas: 10000, folhasChegaram: 5000, blocosChegaram: 100, folhasFaltam: 5000, pulados: 0 } }),
     "o quadro do lote: 200 blocos, 10.000 folhas, chegaram 5.000 e faltam 5.000 (como no desenho)", r.body.resumo);
   ok((await GET(H, "", geral, { pagina: 5 })).body.blocos.length === 40 && (await GET(H, "", geral, { pagina: 6 })).body.blocos.length === 0, "a página 5 é a última");
   // revisão de fora (E2/L4): a página além do fim devolve a contagem certa (a tela volta para a última), na Geral e na congregação (o escopo

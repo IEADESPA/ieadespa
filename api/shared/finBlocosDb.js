@@ -309,13 +309,14 @@ async function chegadaPorFaixas(pool, { loteId, faixas, data, por }) {
       .query(`SELECT LoteId, Serie, PrimeiraFolha, UltimaFolha, ${DIA_BRASILIA("CriadoEm")} AS Cadastro FROM FinLotesGrafica WHERE LoteId = @id`)).recordset[0];
     if (!lote) return { sucesso: false, naoExiste: true };
     if (dia < String(lote.Cadastro)) return { sucesso: false, mensagem: `A chegada não pode ser antes do cadastro do lote (${dataBr(lote.Cadastro)}).` };
-    // a folha de outro lote: o pedido dele (mesmo o que a gráfica pulou) ou um bloco dele (mesmo o que veio fora do pedido)
+    // a folha de outro lote: o pedido dele (mesmo o que a gráfica pulou) ou um bloco dele (mesmo o que veio fora do pedido). No empate, a faixa
+    // inteira vem antes do bloco (o mesmo texto da tela, que cita a faixa)
     const outro = (await pedidoNaTransacao(t).input("id", sql.Int, id).input("faixas", sql.NVarChar(sql.MAX), jsonFaixas).input("blocos", sql.NVarChar(sql.MAX), jsonBlocos)
       .query(`SELECT TOP 1 x.Serie, x.De, x.Ate FROM (
                 SELECT l.Serie, j.de AS De, j.ate AS Ate FROM ${FAIXAS_JSON} JOIN FinLotesGrafica l ON l.LoteId <> @id AND l.PrimeiraFolha <= j.ate AND l.UltimaFolha >= j.de
                 UNION ALL
                 SELECT l.Serie, j.primeiraFolha, j.ultimaFolha FROM ${BLOCOS_JSON} JOIN FinBlocos b ON b.Numero = j.numero JOIN FinLotesGrafica l ON l.LoteId = b.LoteId WHERE b.LoteId <> @id
-              ) x ORDER BY x.De`)).recordset[0];
+              ) x ORDER BY x.De, x.Ate DESC`)).recordset[0];
     if (outro) return { sucesso: false, mensagem: `As folhas ${milhar(outro.De)} a ${milhar(outro.Ate)} cruzam o lote da série ${outro.Serie}: uma folha nunca repete de um lote para outro.` };
     const jaChegou = (await pedidoNaTransacao(t).input("id", sql.Int, id).input("blocos", sql.NVarChar(sql.MAX), jsonBlocos)
       .query(`SELECT TOP 1 b.Numero, b.ChegouEm FROM ${BLOCOS_JSON} JOIN FinBlocos b ON b.Numero = j.numero WHERE b.LoteId = @id AND b.ChegouEm IS NOT NULL ORDER BY b.Numero`)).recordset[0];
@@ -374,8 +375,13 @@ async function desfazerChegada(pool, { loteId, por }) {
     if (!(await obterTrava(() => pedidoNaTransacao(t), "fin_lotes_grafica", 10000))) return MUDOU("Outro registro do lote está em andamento. Tente de novo.");
     const lote = (await pedidoNaTransacao(t).input("id", sql.Int, id).query(`SELECT LoteId, Serie, PrimeiraFolha, UltimaFolha FROM FinLotesGrafica WHERE LoteId = @id`)).recordset[0];
     if (!lote) return { sucesso: false, naoExiste: true };
+    // a trava tem de cair na linha de cada bloco, a chave que a entrega trava: só com as colunas do índice do lote (IX_FinBlocos_Lote) ela ficava
+    // nele, a entrega passava no meio e o UPDATE abaixo batia no CK_FinBlocos_Chegou (erro 500, visto no e2e-155). A Situacao só está na linha:
+    // lida aqui, obriga a ir a cada linha do lote, buscadas pelo índice (FORCESEEK: só as do lote, nunca a tabela inteira)
     const presos = (await pedidoNaTransacao(t).input("id", sql.Int, id).query(`
-      SELECT COUNT(*) AS Blocos, ISNULL(SUM(CASE WHEN b.ChegouEm IS NOT NULL THEN 1 ELSE 0 END), 0) AS Chegaram FROM FinBlocos b WITH (UPDLOCK, HOLDLOCK) WHERE b.LoteId = @id`)).recordset[0] || {};
+      SELECT COUNT(*) AS Blocos, ISNULL(SUM(CASE WHEN b.ChegouEm IS NOT NULL THEN 1 ELSE 0 END), 0) AS Chegaram,
+             ISNULL(SUM(CASE WHEN b.Situacao <> 'NA_GERAL' THEN 1 ELSE 0 END), 0) AS Sairam
+      FROM FinBlocos b WITH (UPDLOCK, HOLDLOCK, FORCESEEK) WHERE b.LoteId = @id`)).recordset[0] || {};
     const chegadas = (await pedidoNaTransacao(t).input("id", sql.Int, id)
       .query(`SELECT Observacao, Quantidade, DataRegistro FROM FinLivroBlocos WHERE LoteId = @id AND Tipo = 'CHEGADA' ORDER BY RegistroId`)).recordset;
     if (!Number(presos.Chegaram || 0) && !chegadas.length) return { sucesso: false, mensagem: "A chegada deste lote ainda não foi marcada: não há o que desfazer." };

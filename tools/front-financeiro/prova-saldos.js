@@ -34,6 +34,9 @@ module.exports = async function provarSaldos(f) {
     nome: b.querySelector(".t").textContent.trim(), sel: b.getAttribute("aria-current") === "true" })));
   const destaques = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .fila.rel, #financeiroRaiz .fila.abr, #financeiroRaiz .lc-ex.rel, #financeiroRaiz .lc-ex.abr")]
     .map((x) => `${x.classList.contains("rel") ? "rel" : "abr"}: ${x.innerText.replace(/\s+/g, " ").trim()}`));
+  // os títulos das linhas em destaque (a parte da Geral) que o leiaute cortou com reticências
+  const cortados = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .rel .t")]
+    .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim()));
   const extratoDireita = (page) => page.evaluate(() => { const e = document.querySelector("#financeiroRaiz .extrato"); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; });
   const trilha = (page) => page.evaluate(() => (document.getElementById("trilhaCasca") || {}).textContent || "");
   async function clicarLinha(s, nome, seletor) {
@@ -150,6 +153,7 @@ module.exports = async function provarSaldos(f) {
   t = await textoTela(s.page);
   ok(t.startsWith("É dela, na Geral R$ 7.228,00 a Geral não gasta Com a congregação R$ 410,00 espécie não entregue Vila Nova · o extrato Pix na conta geral 01 a 09/11 · 11 Pix lançados + 2.300,00"),
     "celular: o extrato de Vila Nova (as caixas curtas e a lista)", t.slice(0, 300));
+  ok(!(await cortados(s.page)).length, "celular: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
   const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
   ok(voltar, "celular: a seta de voltar aparece na barra");
   await s.page.evaluate(() => document.getElementById("btnVoltarCelular").click());
@@ -245,7 +249,15 @@ module.exports = async function provarSaldos(f) {
     && t.includes("30/11 Parte da Geral · repasse 20 a 30/11 recibo nº 2026-0461 − 2.190,00 R$ 6.228,00") && !t.includes("Relatório de novembro")
     && t.includes("Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação.") && t.endsWith("Se faltar, a congregação cobre com a espécie.")
     && !t.includes("O saldo de abertura de"), "local r26: o extrato sem mês e a ajuda ao lado (sem o cartão)", t.slice(0, 400));
+  ok(!(await cortados(s.page)).length, "local r26: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
   await fechar(s, "saldo local r26 (notebook)");
+
+  s = await abrir("local", "celular", R26);
+  await irMenu(s, "Saldo na Geral");
+  t = await textoTela(s.page);
+  ok(t.includes("Parte da Geral · repasse 20 a 30/11 30/11 · recibo nº 2026-0461 − 2.190,00"), "local celular r26: a parte da Geral de cada repasse", t.slice(0, 900));
+  ok(!(await cortados(s.page)).length, "local celular r26: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
+  await fechar(s, "saldo local r26 (celular)");
 
   s = await abrir("local", "celular", R27);
   await irMenu(s, "Saldo na Geral");

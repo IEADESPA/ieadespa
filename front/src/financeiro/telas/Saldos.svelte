@@ -374,6 +374,7 @@
   :global(html[data-tema="escuro"]) .fila.abr, :global(html[data-tema="escuro"]) .lc-ex.abr { background: #13294A; }
   .oq { min-width: 0; line-height: 1.25; display: flex; flex-direction: column; }
   .oq .t, .fila .t { font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rel .oq .t { white-space: normal; text-wrap: balance; }
   .oq .s { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .s.falta, .obs.falta { color: #B91C1C; }
   :global(html[data-tema="escuro"]) .s.falta, :global(html[data-tema="escuro"]) .obs.falta { color: #FCA5A5; }

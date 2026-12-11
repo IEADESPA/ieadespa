@@ -208,8 +208,8 @@ async function principal() {
   ok(JSON.stringify(await q("SELECT PapelId, EscopoTipo, EscopoId, CONVERT(char(10), AtivoAte, 23) AS ate FROM Lideranca WHERE MembroId = @m", { m: ID.pastor })) === linhaAntes,
     "nenhuma recusa mexeu no acesso dele");
   const meses = await chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: geral, corpo: { membroId: ID.lote1, papelId, escopoTipo: "AREA", escopoId: areaA, duracaoMeses: "12" } });
-  ok(meses.body && meses.body.sucesso === true && (await escalar("SELECT CASE WHEN AtivoAte = DATEADD(month, 12, CAST(SYSUTCDATETIME() AS DATE)) THEN 1 ELSE 0 END FROM Lideranca WHERE MembroId = @m", { m: ID.lote1 })) === 1,
-    "os meses continuam (12 meses contados do dia)", resumo(meses));
+  ok(meses.body && meses.body.sucesso === true && (await escalar("SELECT CASE WHEN AtivoAte = DATEADD(month, 12, CAST(@h AS DATE)) THEN 1 ELSE 0 END FROM Lideranca WHERE MembroId = @m", { m: ID.lote1, h: hojeBrasilia() })) === 1,
+    "os meses continuam (12 meses contados do dia de Belém, #157)", resumo(meses));
   const lotePassado = await chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: geral, binding: { membroId: "lote" }, corpo: { membroIds: [ID.lote1, ID.lote2], papelId, escopoTipo: "AREA", escopoId: areaA, ativoAte: diaMais(-3) } });
   ok(lotePassado.body && lotePassado.body.sucesso === false && (await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId = @m", { m: ID.lote2 })) === 0,
     "o lote com a data passada: recusado inteiro, ninguém gravado", resumo(lotePassado));

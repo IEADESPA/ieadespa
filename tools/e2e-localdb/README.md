@@ -309,7 +309,15 @@ Cada versão parte da base da anterior (`BASE=...`):
   respondem 405 ao HEAD e ao GET, sem senha nova (I-1 do portão); o prazo: a data passada, os dois juntos e o lixo recusados sem gravar, os meses como
   antes, o lote com a data em todos (e com a data passada, ninguém), o acesso que vence hoje ainda vale e o de ontem não. Resultado de referência
   (10/12/2026, depois do portão): **53/53**. No código de antes do ramo, 29/50; no de antes das correções do portão, 50/53: a credencial de
-  outra pessoa abria e o HEAD da senha provisória dava 200.
+  outra pessoa abria e o HEAD da senha provisória dava 200. Desde a #157, os meses contam do dia de Belém.
+- **O fim do acesso no dia de Belém** (#157, 11/12/2026, ramo `acesso-156-157`; sem migração), base `cenario-prod-membros`
+  (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-157-vigencia-belem.js`). O roteiro anda pelo relógio (`relogio.js`) no último dia de um
+  acesso até 31/12/2027: às 21h00 e às 23h59 de Belém (já 01/01 em UTC) o dirigente ainda aparece no site e na Estrutura, entra e lê as
+  congregações, vê o próprio papel em "Delegações", e quem recebeu a delegação até 31/12 ainda a vê; às 23h59 a delegação até 31/12 ainda se cria;
+  à 00h00 de 01/01 tudo acaba junto (o site, a Estrutura, o login, "Delegações" e a delegação recusada sem gravar); o prazo em meses dado às 21h
+  conta do dia de Belém (1 mês até 31/01/2028; renovado, 2 meses até 29/02/2028). Resultado de referência (11/12/2026): **25/25**. No código de
+  antes, 14/25: o site, a Estrutura, "Delegações" e a delegação recebida tratavam o acesso como vencido às 21h e às 23h59, a delegação das 23h59
+  era recusada e os meses iam a 01/02 e 01/03.
 - **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
   `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam

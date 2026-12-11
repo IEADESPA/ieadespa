@@ -3,7 +3,7 @@
 // banco (UTC): das 21h à meia-noite do último dia, os avisos, as listas de líderes e as delegações já tratavam o acesso como vencido, 3 horas antes do
 // login. Agora todas perguntam o dia por uma função só, a de shared/dataBrasilia.js (a mesma do login): hojeBrasilia() no Node e HOJE_BRASILIA_SQL, o
 // mesmo cálculo (a hora UTC menos 3 horas), dentro da consulta. A prova no banco de verdade, com o relógio às 21h, às 23h59 e à 00h00, está no roteiro
-// tools/e2e-localdb/roteiros/e2e-157.js.
+// tools/e2e-localdb/e2e-157-vigencia-belem.js.
 let mockRegras = [];
 let mockConsultas = [];
 jest.mock("../db", () => ({

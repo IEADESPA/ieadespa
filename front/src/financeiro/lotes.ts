@@ -77,13 +77,13 @@ export function contaDoCadastro(l: CadastroLote): {
 /** um lote na lista "Os lotes" (r27), com a chegada da r28: a etiqueta (esperando a gráfica, os pulados ou todos chegaram) e o que dá para fazer */
 export function situacaoDoLote(l: LoteDaGrafica): {
   readonly titulo: string; readonly etiqueta: string; readonly tom: "ouro" | "verm" | "verde"; readonly folhas: string; readonly linha: string;
-  readonly chegada: boolean; readonly blocos: boolean;
+  readonly chegada: boolean;
 } {
   const base = {
     titulo: `Lote ${l.serie} · ${numero(l.pedidos)} blocos`,
     folhas: `folhas ${faixaTxt(l.primeiraFolha, l.ultimaFolha)} · blocos ${blocosTxt(l)}`,
     linha: `${numero(l.criados)} chegaram · ${numero(l.entregues)} entregues`,
-    chegada: l.pulados > 0 || l.esperando > 0, blocos: l.chegadas > 0
+    chegada: l.pulados > 0 || l.esperando > 0
   };
   if (l.pulados > 0) return { ...base, etiqueta: l.pulados === 1 ? "1 pulado" : `${numero(l.pulados)} pulados`, tom: "verm" };
   if (l.esperando > 0) return { ...base, etiqueta: "esperando a gráfica", tom: "ouro" };
@@ -118,13 +118,6 @@ export function conferirFaixas(linhas: readonly LinhaFaixa[]): { readonly faixas
   }
   if (faixas.reduce((s, f) => s + (f.ultimaFolha - f.primeiraFolha + 1) / POR_BLOCO, 0) > MAX_BLOCOS) return { faixas: [], erro: "Uma chegada tem no máximo 1.000 blocos. Marque em partes." };
   return { faixas, erro: "" };
-}
-
-/** a faixa que já vem preenchida: na 1ª chegada, o pedido inteiro; depois, o 1º trecho pulado (a gráfica mandou o que faltava) */
-export function faixaInicial(l: LoteDaGrafica, ilhas: readonly IlhaDoLote[]): LinhaFaixa {
-  const pedido = { primeiraFolha: l.primeiraFolha, ultimaFolha: l.ultimaFolha };
-  const pulo = l.chegadas > 0 ? trechosDaRegua(pedido, ilhas.filter((i) => i.chegou)).find((t) => t.tipo === "pulado") : pedido;
-  return pulo ? { de: numero(pulo.primeiraFolha), ate: numero(pulo.ultimaFolha) } : { de: "", ate: "" };
 }
 
 export interface Trecho { readonly tipo: "veio" | "pulado" | "fora"; readonly primeiraFolha: number; readonly ultimaFolha: number }

@@ -2,7 +2,7 @@
      esperando, fechado), a lista em páginas de 40 e, à direita, o lote da gráfica (Geral e área) ou "Seus blocos" (a congregação). O número do bloco
      sai da primeira folha (70.051 → 1.401): ninguém digita. No celular: as abas, a procura e as pílulas no alto (a procura veio da r30, "o desenho
      mais novo vale", 26/11), a lista em linhas e "Próxima página". O botão do lote é dourado, como na r30, e abre o cadastro do lote da gráfica
-     (#155, r27); no celular ele fica no fim da página (a r30 não o desenha no celular; o cadastro tem a versão do celular na r27). -->
+     (#155, r27); no celular ele não aparece (a r30 não o desenha no celular; decisão dele de 11/12/2026). -->
 <script lang="ts">
   import { pedir, qs } from "../../../comum/api";
   import { numero } from "../../../comum/formato";
@@ -210,7 +210,6 @@
     {@render busca()}
     {@render pilulas()}
     {@render lista()}
-    {@render acaoGeral()}
   </div>
 {:else}
   <div class="pagina">
@@ -236,7 +235,6 @@
     height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: #FFB800; color: #0A2342; display: inline-flex; align-items: center; gap: 8px;
     font-size: 14px; font-weight: 700; white-space: nowrap; transition: transform .12s ease, box-shadow .15s ease;
   }
-  .cel .ouro { height: 44px; justify-content: center; }
   .ouro:active { transform: scale(.97); }
   @media (hover: hover) { .ouro:hover { box-shadow: 0 2px 6px rgba(10, 35, 66, .18); } }
 

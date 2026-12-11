@@ -2,7 +2,7 @@
      lote da gráfica" da tela dos blocos. Só a Tesouraria Geral. Três campos (o ano, quantos blocos e a primeira folha); os blocos são sempre de 50
      folhas e o número de cada um sai sozinho da primeira folha (80.001 → 1.600). À esquerda os campos e os lotes já cadastrados; à direita a conta
      que o sistema faz e o botão. No celular, o formulário e a conta, um embaixo do outro, e os lotes por último (o desenho do celular não traz os
-     lotes; sem eles não se chega à chegada pelo celular). Quem só vê o Financeiro (#142) não chega aqui: o botão não aparece para ele. -->
+     lotes). Quem só vê o Financeiro (#142) não chega aqui: o botão não aparece para ele. -->
 <script lang="ts">
   import { numero } from "../../../comum/formato";
   import Icone from "../../../comum/Icone.svelte";
@@ -119,7 +119,6 @@
           <div class="l1"><strong>{s.titulo}</strong><span class="etiqueta {s.tom}">{s.etiqueta}</span></div>
           <div class="l2">{s.folhas}</div>
           <div class="l3"><span>{s.linha}</span>
-            {#if s.blocos}<button type="button" class="link" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "blocos", id: l.id } })}>Os blocos ›</button>{/if}
             {#if s.chegada && !soVe}<button type="button" class="link" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "chegada", id: l.id } })}>Marcar a chegada ›</button>{/if}
           </div>
         </li>

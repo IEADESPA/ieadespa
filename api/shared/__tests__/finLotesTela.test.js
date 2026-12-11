@@ -12,7 +12,7 @@ const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES = ["blocoDe", "folhaDigitada", "conferirCadastro", "contaDoCadastro", "situacaoDoLote", "conferirFaixas", "trechosDaRegua", "avisoDosPulados",
-  "cruzamentoDasFaixas", "proximaFolhaCom", "linhasDosBlocos", "linhasDaTrilha", "horaDaTrilha", "faixaInicial"];
+  "cruzamentoDasFaixas", "proximaFolhaCom", "linhasDosBlocos", "linhasDaTrilha", "horaDaTrilha"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -77,16 +77,16 @@ describe("os lotes (r27, “Os lotes”), com a chegada da r28", () => {
   test("esperando a gráfica: ouro, a chegada para marcar; nada para ver ainda", () => {
     igual(T.situacaoDoLote(lote({ serie: 2027, primeiraFolha: 80001, ultimaFolha: 90000 })), {
       titulo: "Lote 2027 · 200 blocos", etiqueta: "esperando a gráfica", tom: "ouro", folhas: "folhas 80.001 a 90.000 · blocos 1.600 a 1.799",
-      linha: "0 chegaram · 0 entregues", chegada: true, blocos: false });
+      linha: "0 chegaram · 0 entregues", chegada: true });
   });
-  test("com pulados: vermelho (a cor dos pulados da r28), marcar a chegada de novo e ver os blocos", () => {
+  test("com pulados: vermelho (a cor dos pulados da r28)", () => {
     const s = T.situacaoDoLote(lote({ primeiraFolha: 60001, ultimaFolha: 70000, criados: 200, esperando: 0, pulados: 100, entregues: 6, chegadas: 1 }));
-    expect([s.etiqueta, s.tom, s.linha, s.chegada, s.blocos]).toEqual(["100 pulados", "verm", "200 chegaram · 6 entregues", true, true]);
+    expect([s.etiqueta, s.tom, s.linha, s.chegada]).toEqual(["100 pulados", "verm", "200 chegaram · 6 entregues", true]);
     expect(T.situacaoDoLote(lote({ pulados: 1, chegadas: 1, criados: 199, esperando: 0 })).etiqueta).toBe("1 pulado");
   });
   test("todos chegaram: verde, sem marcar a chegada", () => {
     const s = T.situacaoDoLote(lote({ serie: 2025, primeiraFolha: 60001, ultimaFolha: 70000, criados: 200, esperando: 0, entregues: 200, chegadas: 1 }));
-    expect([s.etiqueta, s.tom, s.linha, s.chegada, s.blocos]).toEqual(["todos chegaram", "verde", "200 chegaram · 200 entregues", false, true]);
+    expect([s.etiqueta, s.tom, s.linha, s.chegada]).toEqual(["todos chegaram", "verde", "200 chegaram · 200 entregues", false]);
   });
 });
 
@@ -106,10 +106,15 @@ describe("a chegada (r28): as faixas que vieram de verdade", () => {
     expect(T.conferirFaixas([{ de: "60001", ate: "" }]).erro).toBe(servidor([{ primeiraFolha: 60001, ultimaFolha: "" }]));
     expect(T.conferirFaixas([{ de: "1", ate: "50050" }]).erro).toBe(servidor([{ primeiraFolha: 1, ultimaFolha: 50050 }]));
   });
-  test("a faixa que já começa preenchida: o pedido inteiro na 1ª chegada; o 1º pulado numa chegada depois", () => {
-    igual(T.faixaInicial(lote({ primeiraFolha: 60001, ultimaFolha: 70000 }), []), { de: "60.001", ate: "70.000" });
-    const ilhas = [{ primeiraFolha: 60001, ultimaFolha: 65000, chegou: true }, { primeiraFolha: 70001, ultimaFolha: 75000, chegou: true }];
-    igual(T.faixaInicial(lote({ primeiraFolha: 60001, ultimaFolha: 70000, chegadas: 1, pulados: 100 }), ilhas), { de: "65.001", ate: "70.000" });
+  test("nada vem preenchido (I1 do portão; a r28: “digite o que veio”): a faixa começa vazia e o botão só liga com o que se digitou", () => {
+    const tela = fs.readFileSync(path.join(PASTA, "telas", "blocos", "LoteChegada.svelte"), "utf8");
+    expect(tela).toMatch(/let linhas = \$state<LinhaFaixa\[\]>\(\[\{ de: "", ate: "" \}\]\);/);
+    // a leitura do lote não mexe nas faixas (antes, ela punha o pedido inteiro ou o 1º trecho pulado): só digitar e "+ outra faixa" mudam
+    expect(tela.match(/linhas = /g)).toHaveLength(3);
+    expect(tela).not.toMatch(/faixaInicial/);
+    expect(fs.readFileSync(path.join(PASTA, "lotes.ts"), "utf8")).not.toMatch(/faixaInicial/);
+    // sem faixa, nada para confirmar: a régua e o botão dependem só do que se digitou
+    igual(T.conferirFaixas([{ de: "", ate: "" }]), { erro: "", faixas: [] });
   });
   test("a régua do caso real: veio (verde), pulados (vermelho) e veio fora do pedido (azul)", () => {
     const pedido = { primeiraFolha: 60001, ultimaFolha: 70000 };

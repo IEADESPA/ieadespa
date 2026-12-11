@@ -48,8 +48,10 @@ module.exports = async function provarLotes(f) {
   ok(/O lote que a gráfica mandou três campos; o resto sai sozinho/.test(t) && /Folhas por bloco: 50, sempre\. Não se escolhe\./.test(t)
     && /O número da primeira folha está impresso na 1ª folha do 1º bloco\. Uma folha nunca repete de um lote para outro: se repetir, o sistema avisa antes de salvar\./.test(t),
   "cadastro: o cartão dos três campos, com o aviso e o cadeado", t.slice(0, 900));
-  ok(/Os lotes Lote 2026 · 200 blocos 100 pulados folhas 60\.001 a 70\.000 · blocos 1\.200 a 1\.399 200 chegaram · 0 entregues Os blocos › Marcar a chegada ›/.test(t)
-    && /Lote 2025 · 200 blocos todos chegaram folhas 50\.001 a 60\.000 · blocos 1\.000 a 1\.199 200 chegaram · 186 entregues Os blocos ›/.test(t), "cadastro: os lotes, com a chegada e os blocos", t);
+  ok(/Os lotes Lote 2026 · 200 blocos 100 pulados folhas 60\.001 a 70\.000 · blocos 1\.200 a 1\.399 200 chegaram · 0 entregues/.test(t)
+    && /Lote 2025 · 200 blocos todos chegaram folhas 50\.001 a 60\.000 · blocos 1\.000 a 1\.199 200 chegaram · 186 entregues/.test(t), "cadastro: os lotes, como no desenho", t);
+  // m4 do portão (decisão dele de 11/12/2026): o link "Os blocos ›" saiu (o desenho não o tem)
+  ok(!/Os blocos ›/.test(t), "cadastro: sem o link \"Os blocos ›\" (fora do desenho)");
   ok((await botao(s.page, "Cadastrar o lote"))?.desligado === true, "cadastro: sem os três campos, o botão fica parado");
   ok(await escrever(s.page, ".campos input", 0, "2027") && await escrever(s.page, ".campos input", 1, "200") && await escrever(s.page, ".campos input", 2, "80.001"), "cadastro: digita o lote do desenho");
   t = await textoTela(s.page);
@@ -93,12 +95,15 @@ module.exports = async function provarLotes(f) {
   ok(lidos.includes("7") && lidos.includes("lista"), "chegada: lê o lote 2026 (o id) e a lista dos lotes (as outras séries)", lidos);
   t = await textoTela(s.page);
   ok(/Lote 2026: a chegada Blocos de recibo · só a Tesouraria Geral · quinta, 05\/02\/2026, 10h15 Voltar aos blocos/.test(t), "chegada: o título do desenho", t.slice(0, 300));
-  ok(JSON.stringify(await valores(s.page, ".faixa input")) === JSON.stringify(["60.001", "70.000"]), "chegada: a 1ª faixa vem com o pedido inteiro", await valores(s.page, ".faixa input"));
+  // I1 do portão: a r28 manda digitar o que veio de verdade; nada vem preenchido e o botão só liga depois de digitar
+  ok(JSON.stringify(await valores(s.page, ".faixa input")) === JSON.stringify(["", ""]), "chegada: a faixa vem vazia (digitar o que veio)", await valores(s.page, ".faixa input"));
+  ok((await botao(s.page, "Confirmar a chegada"))?.desligado === true, "chegada: sem digitar, o botão fica desligado");
   ok(/As folhas que vieram de verdade pedido: 60\.001 a 70\.000 Confira na 1ª folha do 1º bloco e na última folha do último bloco de cada pacote, e digite o que veio\. Uma faixa para cada sequência\./.test(t)
     && /Quem recebeu João da Silva/.test(t), "chegada: o cartão das faixas e quem recebeu", t.slice(0, 900));
   ok(/Se a faixa não começa no início de um bloco \(folha terminada em 001 ou 051\), o sistema avisa antes de salvar: a 70\.000 é a última folha do bloco 1\.399; o bloco 1\.400 começa na 70\.001\./.test(t),
     "chegada: o aviso amarelo, com os números do pedido");
   ok(await s.page.evaluate(() => document.querySelector('#financeiroRaiz input[type="date"]').value) === "2026-02-05", "chegada: \"Quando chegaram\" vem com hoje");
+  await escrever(s.page, ".faixa input", 0, "60.001");
   await escrever(s.page, ".faixa input", 1, "65.000");
   await clicar(s.page, "+ outra faixa");
   await escrever(s.page, ".faixa input", 2, "70.001");
@@ -145,9 +150,17 @@ module.exports = async function provarLotes(f) {
   await foto(s.page, "construido-r28-pronto-notebook");
   await fechar(s, "a chegada (notebook)");
 
-  // ---- 3. No celular: o cadastro, a chegada e os blocos que vieram ----
+  // ---- 3. No celular: a lista sem o botão do lote (m4: a r30 não o desenha no celular; decisão dele de 11/12/2026) ----
   s = await abrir("geral", "celular", { agora: AGORA.chegada });
-  ok(await clicar(s.page, "Cadastrar lote da gráfica"), "celular: o botão dourado no fim da lista");
+  t = await textoTela(s.page);
+  ok(/Procurar pelo número do bloco ou de uma folha/.test(t) && /Bloco 1\.401/.test(t) && !/Cadastrar lote da gráfica/.test(t) && pedidos(s.api, LOTES).length === 0,
+    "celular: a lista dos blocos sem o botão dourado do lote", t.slice(-400));
+  await fechar(s, "a lista (celular)");
+  // as telas do lote no celular (os pares da r27 e da r28): abertas no notebook e vistas com a janela estreita (a tela muda sozinha até 640 px)
+  s = await abrir("geral", "notebook", { agora: AGORA.chegada });
+  await clicar(s.page, "Cadastrar lote da gráfica");
+  await calmo(s.page);
+  await s.page.setViewport({ width: 390, height: 796 });
   await calmo(s.page);
   t = await textoTela(s.page);
   ok(/Cadastrar lote da gráfica Ano \(série\)\*/.test(t) && /O sistema calcula/.test(t) && /Os lotes/.test(t), "celular: o cartão do cadastro, a conta e os lotes", t.slice(0, 600));
@@ -158,6 +171,9 @@ module.exports = async function provarLotes(f) {
   await foto(s.page, "construido-r27-cadastrar-celular");
   await clicar(s.page, "Marcar a chegada ›");
   await calmo(s.page);
+  ok(JSON.stringify(await valores(s.page, ".faixa input")) === JSON.stringify(["", ""]) && (await botao(s.page, "Confirmar a chegada"))?.desligado === true,
+    "celular: a faixa vazia e o botão desligado até digitar");
+  await escrever(s.page, ".faixa input", 0, "60.001");
   await escrever(s.page, ".faixa input", 1, "65.000");
   await clicar(s.page, "+ outra faixa");
   await escrever(s.page, ".faixa input", 2, "70.001");

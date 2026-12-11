@@ -100,12 +100,12 @@
       <section class="cartao quinto" aria-label="O relatório de {mes} fecha">
         <h2>5. O relatório de {mes} fecha</h2>
         <Conta fs={12.5} alt={24} linhas={[{ op: "", rotulo: "Arrecadado no mês", valor: f.arrecadado }, { op: "−", rotulo: "Despesas congregacionais", valor: f.despesas },
-          { op: "=", rotulo: "Líquido", valor: f.liquido }, { op: "", rotulo: "Sai a parte da Geral (60%)", valor: f.parteGeral, forte: true },
-          { op: "", rotulo: `Fica de ${C} na Geral`, valor: antes - f.parteGeral }]} />
+          { op: "=", rotulo: "Líquido", valor: f.liquido }, { op: "", rotulo: "A parte da Geral do mês (60%)", valor: f.parteGeral, forte: true },
+          { op: "", rotulo: `Fica de ${C} na Geral`, valor: antes - R.parteGeral }]} />
         {#if f.provisorio}{@render provisorio()}{/if}
       </section>
     {:else}
-      <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Não é o último do mês:</strong> o relatório só fecha no {proximo ? `repasse de ${proximo.curto}` : `último repasse de ${mes}`}. Nada sai do saldo.</p></div>
+      <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Não é o último do mês:</strong> o relatório só fecha no {proximo ? `repasse de ${proximo.curto}` : `último repasse de ${mes}`}. Do saldo sai só a parte da Geral deste repasse ({emReais(R.parteGeral)}).</p></div>
     {/if}
     {@render botao()}
   </div>
@@ -151,15 +151,15 @@
           </div>
         </Passo>
         {#if f}
-          <Passo n={5} estado="depois" titulo="O último de {mes}: o relatório fecha" sub="ao aceitar, sai do saldo de {C} só a parte da Geral">
+          <Passo n={5} estado="depois" titulo="O último de {mes}: o relatório fecha" sub="ao aceitar, sai do saldo de {C} só a parte da Geral deste repasse">
             <Conta linhas={[{ op: "", rotulo: `Arrecadado em ${mes} (${nRepasses} ${nRepasses === 1 ? "repasse" : "repasses"})`, valor: f.arrecadado },
               { op: "−", rotulo: "Despesas congregacionais", valor: f.despesas }, { op: "=", rotulo: "Líquido", valor: f.liquido },
-              { op: "", rotulo: "A parte da Geral (60% do líquido)", valor: f.parteGeral, forte: true }]} />
-            <div class="saldo"><Icone nome="banco" tam={16} traco={2.2} /><span>Saldo de {C} na Geral: <strong>{emReais(antes)} − {emReais(f.parteGeral)} = {emReais(antes - f.parteGeral)}</strong>, que já são dela.</span></div>
+              { op: "", rotulo: "A parte da Geral do mês (60% do líquido)", valor: f.parteGeral, forte: true }]} />
+            <div class="saldo"><Icone nome="banco" tam={16} traco={2.2} /><span>Saldo de {C} na Geral: <strong>{emReais(antes)} − {emReais(R.parteGeral)} = {emReais(antes - R.parteGeral)}</strong>, que já são dela.</span></div>
             {#if f.provisorio}{@render provisorio()}{/if}
           </Passo>
         {:else}
-          <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Ainda não é o último de {mes}.</strong> O relatório só fecha {proximo ? `no ${proximo.numero}º repasse (${proximo.curto})` : "no último repasse do mês"}. Até lá, nada sai do saldo de {C} na Geral: a espécie de hoje só soma.</p></div>
+          <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Ainda não é o último de {mes}.</strong> O relatório só fecha {proximo ? `no ${proximo.numero}º repasse (${proximo.curto})` : "no último repasse do mês"}. Do saldo de {C} na Geral sai só a parte da Geral deste repasse ({emReais(R.parteGeral)}); a espécie de hoje soma.</p></div>
         {/if}
         {@render botao()}
       </div>

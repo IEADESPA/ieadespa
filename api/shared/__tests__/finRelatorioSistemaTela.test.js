@@ -72,7 +72,7 @@ describe("o relatório de uma congregação (r37: a congregação e o Conselho F
       { rotulo: "Arrecadado em janeiro", sub: "nos 3 repasses", valor: "R$ 16.920,00", tipo: "soma" },
       { rotulo: "Despesas congregacionais", sub: "descontadas antes da parte da Geral", valor: "– R$ 1.250,00", tipo: "" },
       { rotulo: "Líquido", sub: "", valor: "R$ 15.670,00", tipo: "soma" },
-      { rotulo: "A parte da Geral (60% do líquido)", sub: "saiu do saldo de Vila Nova na Geral em 01/02", valor: "R$ 9.402,00", tipo: "geral" },
+      { rotulo: "A parte da Geral (60% do líquido)", sub: "saiu do saldo de Vila Nova na Geral a cada repasse conferido", valor: "R$ 9.402,00", tipo: "geral" },
       { rotulo: "O resto, de Vila Nova", sub: "40% do líquido e o dinheiro das despesas congregacionais", valor: "R$ 7.518,00", tipo: "resto" }]);
     // no celular, sem as linhas de baixo
     expect(T.linhasDoDinheiro(REL, true).every((l) => l.sub === "")).toBe(true);
@@ -189,7 +189,7 @@ describe("a lista das congregações (r37: a área e a Geral)", () => {
       "Eles vão junto com o de fevereiro, “referente aos meses de janeiro e fevereiro”.");
     expect(T.avisoDaLista({ ...AREA, numeros: { ...AREA.numeros, vaiCom: [] } })).toBeNull();
     expect(json(T.avisoDaLista(GERAL))).toEqual({ tipo: "info", forte: "",
-      texto: "A parte da Geral de cada relatório já saiu do saldo de cada congregação quando a Geral aceitou o último repasse do mês. O rateio divide só a parte da Geral." });
+      texto: "A parte da Geral de cada repasse sai do saldo da congregação quando a Geral o confere. O rateio divide só a parte da Geral." });
   });
   test("o resto da tabela e a ordem (pelo número de abertura, ou por área)", () => {
     expect(T.restoDaLista(6, "area", "Área 2")).toBe("+ 6 congregações da Área 2 · toque numa linha para abrir o relatório");

@@ -48,7 +48,7 @@ module.exports = async function provarRelatorio(f) {
 
   const DINHEIRO = ["Dízimos 158 folhas lançadas no mês R$ 15.380,00", "Oferta de culto 9 lançamentos R$ 1.260,00", "Oferta voluntária junto do dízimo, 14 folhas R$ 280,00",
     "Arrecadado em janeiro nos 3 repasses R$ 16.920,00", "Despesas congregacionais descontadas antes da parte da Geral – R$ 1.250,00", "Líquido R$ 15.670,00",
-    "A parte da Geral (60% do líquido) saiu do saldo de Vila Nova na Geral em 01/02 R$ 9.402,00", "O resto, de Vila Nova 40% do líquido e o dinheiro das despesas congregacionais R$ 7.518,00"];
+    "A parte da Geral (60% do líquido) saiu do saldo de Vila Nova na Geral a cada repasse conferido R$ 9.402,00", "O resto, de Vila Nova 40% do líquido e o dinheiro das despesas congregacionais R$ 7.518,00"];
 
   // ===== a congregação (notebook): o relatório dela =====
   let s = await abrir("local", "notebook");
@@ -76,7 +76,7 @@ module.exports = async function provarRelatorio(f) {
   await s.page.waitForFunction(() => (window.__impressoes || []).length > 0 && !document.querySelector(".sv-impressao"), { timeout: 5000 }).catch(() => {});
   let imp = await depoisDaImpressao(s.page);
   ok(imp.impressoes.length === 1 && imp.impressoes[0].classe && imp.impressoes[0].noBody && imp.impressoes[0].texto.includes("Relatório de janeiro de 2027 · Vila Nova")
-    && imp.impressoes[0].texto.includes("A parte da Geral (60% do líquido)saiu do saldo de Vila Nova na Geral em 01/02R$ 9.402,00")
+    && imp.impressoes[0].texto.includes("A parte da Geral (60% do líquido)saiu do saldo de Vila Nova na Geral a cada repasse conferidoR$ 9.402,00")
     && imp.impressoes[0].texto.includes("da 70.051 a 70.212"), "local: \"Baixar\" manda o relatório inteiro para a impressora (direto no body)", imp.impressoes);
   ok(imp.sobrou === 0 && !imp.classe, "local: depois da impressão, nada sobra na página", imp);
   // a folha do mural é a 2ª aba
@@ -150,7 +150,7 @@ module.exports = async function provarRelatorio(f) {
   L = await linhas(s.page, "button.fila");
   ok(L.length === 6 && L[0] === "Cristo Rei Área 1 R$ 14.650,00 R$ 13.850,00 R$ 8.310,00 fechou em 31/01" && L[4] === "Nova Esperança Área 2 — — — vai com fevereiro", "geral: as 6 linhas com a área", L);
   ok(t.includes("+ 39 congregações · a ordem é pelo número de abertura")
-    && t.includes("A parte da Geral de cada relatório já saiu do saldo de cada congregação quando a Geral aceitou o último repasse do mês. O rateio divide só a parte da Geral."), "geral: o resto e o aviso");
+    && t.includes("A parte da Geral de cada repasse sai do saldo da congregação quando a Geral o confere. O rateio divide só a parte da Geral."), "geral: o resto e o aviso");
   await clicarComeco(s.page, "Por área");
   L = await linhas(s.page, "button.fila");
   const nAreas = L.map((x) => Number((/ Área (\d+) /.exec(x) || [])[1]));

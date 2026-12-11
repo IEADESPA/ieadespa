@@ -150,3 +150,26 @@ describe("o papel do recibo", () => {
     igual(d.fechamento, { arrecadado: 1652000, despesas: 0, liquido: 1652000, parteGeral: 991200 });
   });
 });
+
+describe("a parte da Geral sai a cada repasse conferido (a decisão de 11/12/2026, com o rateio por repasse): os textos que diziam o contrário", () => {
+  const tela = (arq) => fs.readFileSync(path.join(PASTA, "telas", "repasses", arq), "utf8");
+  test("o Mandar, o Receber e o recibo não dizem mais que nada sai do saldo até o último, nem que o último tira a parte do mês inteiro", () => {
+    for (const arq of ["Mandar.svelte", "Receber.svelte", "ReciboPapel.svelte"]) {
+      expect(tela(arq)).not.toMatch(/nada sai do saldo|Nada sai do saldo|sai só a parte da Geral \(\{emReais\(P\.seUltimo|Sai do saldo de \$\{d\.congregacao\}: só a parte da Geral/);
+    }
+    expect(tela("Mandar.svelte")).toContain("do saldo de {C} na Geral sai só a parte da Geral deste repasse (60% do que ele traz).");
+    expect(tela("Mandar.svelte")).toContain("a parte da Geral do mês é {emReais(P.seUltimo.parteGeral)}; do saldo de {C} na Geral sai só a parte da Geral deste repasse.");
+    expect(tela("ReciboPapel.svelte")).toContain("{@render l(\"A parte da Geral do mês (60%)\", emReais(d.fechamento.parteGeral), true)}");
+    expect(tela("ReciboPapel.svelte")).toContain("A parte da Geral deste repasse (60% do que ele trouxe) saiu do saldo de {d.congregacao} na conferência.");
+  });
+  test("o Receber: o saldo que fica tira só a parte da Geral DESTE repasse (a do servidor), e a do mês aparece como do mês", () => {
+    const t = tela("Receber.svelte");
+    expect(t).toContain("{ op: \"\", rotulo: `Fica de ${C} na Geral`, valor: antes - R.parteGeral }");
+    expect(t).toContain("{emReais(antes)} − {emReais(R.parteGeral)} = {emReais(antes - R.parteGeral)}");
+    expect(t).toContain("rotulo: \"A parte da Geral do mês (60%)\"");
+    expect(t).toContain("rotulo: \"A parte da Geral do mês (60% do líquido)\"");
+    expect(t).toContain("sub=\"ao aceitar, sai do saldo de {C} só a parte da Geral deste repasse\"");
+    expect(t).toContain("Do saldo sai só a parte da Geral deste repasse ({emReais(R.parteGeral)}).");
+    expect(t).toContain("Do saldo de {C} na Geral sai só a parte da Geral deste repasse ({emReais(R.parteGeral)}); a espécie de hoje soma.");
+  });
+});

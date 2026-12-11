@@ -34,12 +34,15 @@ function fechamentoDoMes(arrecadado) {
   return { ...fechamento({ arrecadado, despesas: 0 }), provisorio: !DESPESAS_NO_FECHAMENTO };
 }
 
-/** a mensagem de quem aceitou o repasse (o recibo; no último, o relatório que fechou, e se é provisório) */
-function mensagemDoAceite({ recibo, mes, congregacao, fechamento: f }) {
-  if (!f) return `Recibo ${recibo}: a espécie entrou no saldo de ${congregacao} na Geral.`;
-  if (!f.provisorio) return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou: saiu do saldo de ${congregacao} só a parte da Geral, R$ ${L.reais(f.parteGeral)}.`;
-  return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou provisório: saiu do saldo de ${congregacao} a parte da Geral sobre o arrecadado `
-    + `inteiro, R$ ${L.reais(f.parteGeral)}, porque as despesas congregacionais ainda não entram no sistema. Quando entrarem, este fechamento é refeito.`;
+/** a mensagem de quem aceitou o repasse (o recibo; no último, o relatório que fechou, e se é provisório). parte: a parte da Geral DESTE repasse
+ *  (centavos), que sai do saldo da congregação no aceite (a decisão de 11/12/2026, com o rateio por repasse: finSaldos.partesDosRepasses) */
+function mensagemDoAceite({ recibo, mes, congregacao, fechamento: f, parte = 0 }) {
+  const desta = parte > 0 ? `a parte da Geral deste repasse, R$ ${L.reais(parte)}.` : "";
+  if (!f) return `Recibo ${recibo}: a espécie entrou no saldo de ${congregacao} na Geral${desta ? `, e saiu dele ${desta}` : "."}`;
+  const saiu = desta ? ` Do saldo de ${congregacao} saiu agora ${desta}` : "";
+  if (!f.provisorio) return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou: a parte da Geral do mês é R$ ${L.reais(f.parteGeral)}.${saiu}`;
+  return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou provisório: a parte da Geral do mês é R$ ${L.reais(f.parteGeral)}, sobre o arrecadado `
+    + `inteiro, porque as despesas congregacionais ainda não entram no sistema (quando entrarem, este fechamento é refeito).${saiu}`;
 }
 
 /** o mês do repasse: o mais antigo ainda sem o relatório (L.primeiroMesAberto: todo mês tem de vir, do 1º movimento da congregação até o

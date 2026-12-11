@@ -44,11 +44,11 @@
         {@render l(`Arrecadado em ${d.mesNome} (${d.nRepasses} ${d.nRepasses === 1 ? "repasse" : "repasses"})`, emReais(d.fechamento.arrecadado))}
         {@render l("(−) Despesas congregacionais", emReais(d.fechamento.despesas))}
         {@render l("(=) Líquido", emReais(d.fechamento.liquido))}
-        {@render l(`Sai do saldo de ${d.congregacao}: só a parte da Geral (60%)`, emReais(d.fechamento.parteGeral), true)}
+        {@render l("A parte da Geral do mês (60%)", emReais(d.fechamento.parteGeral), true)}
         {#if d.fechamento.provisorio}<span class="prov"><strong>Fechamento provisório:</strong> as despesas congregacionais ainda não entram no sistema; ele é refeito quando entrarem.</span>{/if}
       </div>
     {:else}
-      <p class="rel nota">O relatório de {d.mesNome} ainda não fecha: fecha no último repasse do mês. Até lá, nada sai do saldo de {d.congregacao}.</p>
+      <p class="rel nota">O relatório de {d.mesNome} ainda não fecha: fecha no último repasse do mês. A parte da Geral deste repasse (60% do que ele trouxe) saiu do saldo de {d.congregacao} na conferência.</p>
     {/if}
     <div class="mes">
       <strong>{d.mesTitulo} de {d.congregacao}</strong>

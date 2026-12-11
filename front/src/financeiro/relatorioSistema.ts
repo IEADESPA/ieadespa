@@ -76,7 +76,7 @@ export function linhasDoDinheiro(r: Pick<RelatorioDoSistema, "mes" | "congregaca
     { rotulo: "Despesas congregacionais", sub: sub(d.provisorio ? "ainda fora do sistema: o fechamento é provisório" : "descontadas antes da parte da Geral"),
       valor: d.despesas ? `– ${emReais(d.despesas)}` : emReais(0), tipo: "" },
     { rotulo: "Líquido", sub: "", valor: emReais(d.liquido), tipo: "soma" },
-    { rotulo: "A parte da Geral (60% do líquido)", sub: sub(`saiu do saldo de ${nome} na Geral em ${dm(r.fechou?.dia)}`), valor: emReais(d.parteGeral), tipo: "geral" },
+    { rotulo: "A parte da Geral (60% do líquido)", sub: sub(`saiu do saldo de ${nome} na Geral a cada repasse conferido`), valor: emReais(d.parteGeral), tipo: "geral" },
     { rotulo: `O resto, de ${nome}`, sub: sub("40% do líquido e o dinheiro das despesas congregacionais"), valor: emReais(d.liquido - d.parteGeral + d.despesas), tipo: "resto" }
   ];
 }
@@ -165,7 +165,7 @@ export const subDaLinhaCelular = (x: Pick<ItemDoRelatorio, "fechouEm" | "parteGe
 export const nomeNaLinha = (x: Pick<ItemDoRelatorio, "nome" | "area">, nivel: NivelDoRelatorio): string => (nivel !== "area" && x.area ? `${x.nome} · ${x.area}` : x.nome);
 export function avisoDaLista(l: Pick<ListaDoRelatorio, "mes" | "nivel" | "numeros">): { tipo: "atencao" | "info"; forte: string; texto: string } | null {
   if (l.nivel !== "area") {
-    return { tipo: "info", forte: "", texto: "A parte da Geral de cada relatório já saiu do saldo de cada congregação quando a Geral aceitou o último repasse do mês. O rateio divide só a parte da Geral." };
+    return { tipo: "info", forte: "", texto: "A parte da Geral de cada repasse sai do saldo da congregação quando a Geral o confere. O rateio divide só a parte da Geral." };
   }
   const v = l.numeros.vaiCom;
   if (!v.length) return null;

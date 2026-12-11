@@ -21,6 +21,7 @@ const { obterTrava } = require("./financeiroSeguro");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
 const L = require("./finLancamentos");
 const regra = require("./finRepasses");
+const { parteDoRepasse } = require("./finRateio");
 const { saldoDaCongregacao } = require("./finSaldosDb");
 const { primeiroMesAberto, marcadasSemNome } = require("./finLancamentosDb");
 
@@ -143,7 +144,10 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
     // o número que o recibo vai ter (a Geral vê no 4º passo; se outro recibo sair antes, o aceito leva o seguinte)
     const previsto = podeReceber ? regra.numeroDoRecibo(Number(hoje.slice(0, 4)), await proximoRecibo(pedir, Number(hoje.slice(0, 4)))) : null;
     // os Pix com o nome e o valor só para quem recebe (a Geral confere no extrato); a congregação e a área não precisam (LGPD; o portão de 03/12, M4)
-    resposta.esperando = { ...esperando, pixes: podeReceber ? await pixDoRepasse(pool, esperando.id) : [], fechamento: f, reciboPrevisto: previsto };
+    // a parte da Geral deste repasse, que sai do saldo da congregação no aceite (a decisão de 11/12/2026; a mesma conta do rateio e do extrato)
+    const antes = repasses.filter((r) => r.numero < esperando.numero).reduce((t, r) => t + r.lancado, 0);
+    const parteGeral = parteDoRepasse({ antes, trouxe: esperando.lancado });
+    resposta.esperando = { ...esperando, pixes: podeReceber ? await pixDoRepasse(pool, esperando.id) : [], fechamento: f, parteGeral, reciboPrevisto: previsto };
     return resposta;
   }
   const mandado = !!(await pool.request().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes)
@@ -272,10 +276,14 @@ async function aceitar(pool, { dados, por }) {
         WHERE RepasseId = @id AND Situacao = 'MANDADO'`);
     if (u.rowsAffected[0] !== 1) return MUDOU("Este repasse acabou de mudar. Confira a lista.");
     const recibo = regra.numeroDoRecibo(ano, numero);
+    // a parte da Geral deste repasse sai agora do saldo da congregação (a decisão de 11/12/2026; a mesma conta do rateio e do extrato)
+    const ant = (await pedir().input("c", sql.Int, congregacaoId).input("m", sql.Date, iso(r.Mes)).input("n", sql.Int, Number(r.Numero)).query(`
+      SELECT SUM(Dizimos + OfertaCulto + OfertaVoluntaria) AS Antes FROM FinRepasses WHERE CongregacaoId = @c AND Mes = @m AND Numero < @n`)).recordset[0];
+    const parte = parteDoRepasse({ antes: c(ant && ant.Antes), trouxe: c(r.Dizimos) + c(r.OfertaCulto) + c(r.OfertaVoluntaria) });
     await registrarAuditoriaNaTransacao(t, { tabela: "FinRepasses", registroId: id, acao: "FIN_REPASSE_ACEITO", usuarioId: por,
-      dadosDepois: { congregacaoId, mes: iso(r.Mes), numero: Number(r.Numero), entregue: v.entregue, recibo, fechamento: f } });
+      dadosDepois: { congregacaoId, mes: iso(r.Mes), numero: Number(r.Numero), entregue: v.entregue, recibo, parteGeral: parte, fechamento: f } });
     ok = true;
-    return { sucesso: true, id, recibo, mensagem: regra.mensagemDoAceite({ recibo, mes: iso(r.Mes), congregacao: r.Congregacao, fechamento: f }) };
+    return { sucesso: true, id, recibo, mensagem: regra.mensagemDoAceite({ recibo, mes: iso(r.Mes), congregacao: r.Congregacao, fechamento: f, parte }) };
   } finally {
     await fecharTransacao(t, ok);
   }

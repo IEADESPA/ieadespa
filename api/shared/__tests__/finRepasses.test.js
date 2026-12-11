@@ -28,19 +28,30 @@ describe("até a parte 8 (o cadastro das despesas congregacionais), o fechamento
     expect(r.DESPESAS_NO_FECHAMENTO).toBe(false);
     expect(r.fechamentoDoMes(1652000)).toEqual({ arrecadado: 1652000, despesas: 0, liquido: 1652000, parteGeral: 991200, provisorio: true });
   });
+  // a decisão de 11/12/2026 (com o rateio por repasse): a parte da Geral de cada repasse sai do saldo da congregação quando a Geral o confere;
+  // o último diz a parte do mês e a deste repasse (a dos outros já saiu)
   test("a mensagem do aceite diz que é provisório e que será refeito", () => {
-    expect(r.mensagemDoAceite({ recibo: "2026-0002", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: r.fechamentoDoMes(24000) }))
-      .toBe("Recibo 2026-0002. O relatório de novembro fechou provisório: saiu do saldo de Vila Nova a parte da Geral sobre o arrecadado inteiro, "
-        + "R$ 144,00, porque as despesas congregacionais ainda não entram no sistema. Quando entrarem, este fechamento é refeito.");
+    expect(r.mensagemDoAceite({ recibo: "2026-0002", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: r.fechamentoDoMes(24000), parte: 6000 }))
+      .toBe("Recibo 2026-0002. O relatório de novembro fechou provisório: a parte da Geral do mês é R$ 144,00, sobre o arrecadado inteiro, porque as "
+        + "despesas congregacionais ainda não entram no sistema (quando entrarem, este fechamento é refeito). Do saldo de Vila Nova saiu agora a parte da "
+        + "Geral deste repasse, R$ 60,00.");
   });
-  test("com as despesas no sistema (a parte 8), a mensagem é a do desenho", () => {
+  test("com as despesas no sistema (a #137): a parte do mês e a deste repasse", () => {
     expect(r.mensagemDoAceite({ recibo: "2026-0002", mes: "2026-11-01", congregacao: "Vila Nova",
-      fechamento: { ...r.fechamento({ arrecadado: 1652000, despesas: 125000 }), provisorio: false } }))
-      .toBe("Recibo 2026-0002. O relatório de novembro fechou: saiu do saldo de Vila Nova só a parte da Geral, R$ 9.162,00.");
+      fechamento: { ...r.fechamento({ arrecadado: 1652000, despesas: 125000 }), provisorio: false }, parte: 300000 }))
+      .toBe("Recibo 2026-0002. O relatório de novembro fechou: a parte da Geral do mês é R$ 9.162,00. Do saldo de Vila Nova saiu agora a parte da Geral "
+        + "deste repasse, R$ 3.000,00.");
   });
-  test("não é o último: a espécie só entra no saldo", () => {
-    expect(r.mensagemDoAceite({ recibo: "2026-0001", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: null }))
+  test("não é o último: a espécie entra no saldo, e a parte da Geral do repasse sai dele", () => {
+    expect(r.mensagemDoAceite({ recibo: "2026-0001", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: null, parte: 60000 }))
+      .toBe("Recibo 2026-0001: a espécie entrou no saldo de Vila Nova na Geral, e saiu dele a parte da Geral deste repasse, R$ 600,00.");
+  });
+  test("o repasse que não trouxe dízimo nem oferta (parte R$ 0,00): só a espécie", () => {
+    expect(r.mensagemDoAceite({ recibo: "2026-0001", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: null, parte: 0 }))
       .toBe("Recibo 2026-0001: a espécie entrou no saldo de Vila Nova na Geral.");
+    expect(r.mensagemDoAceite({ recibo: "2026-0002", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: r.fechamentoDoMes(24000), parte: 0 }))
+      .toBe("Recibo 2026-0002. O relatório de novembro fechou provisório: a parte da Geral do mês é R$ 144,00, sobre o arrecadado inteiro, porque as "
+        + "despesas congregacionais ainda não entram no sistema (quando entrarem, este fechamento é refeito).");
   });
 });
 

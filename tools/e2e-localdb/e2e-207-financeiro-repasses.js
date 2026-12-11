@@ -191,10 +191,11 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   r = await aceitar(geral, { id: id1, entregue: "150,01" });
   ok(r.status === 422 && r.body.mensagem === "Vila Nova E2E tem R$ 150,00 em espécie para entregar: confira o valor contado.", "contou mais do que ela tem: 422", r.body);
   r = await aceitar(geral, { id: id1, entregue: "100,00" });
-  ok(r.status === 200 && r.body.recibo === `${ano}-0001` && r.body.mensagem === `Recibo ${ano}-0001: a espécie entrou no saldo de Vila Nova E2E na Geral.`, "aceito: o recibo 0001 do ano", r.body);
+  ok(r.status === 200 && r.body.recibo === `${ano}-0001` && r.body.mensagem === `Recibo ${ano}-0001: a espécie entrou no saldo de Vila Nova E2E na Geral, e saiu dele a parte da Geral deste repasse, R$ 120,00.`,
+    "aceito: o recibo 0001 do ano; a parte da Geral do repasse (60% de R$ 200,00) sai do saldo (a decisão de 11/12/2026)", r.body);
   x = await repasseDo(id1);
   ok(x.Situacao === "ACEITO" && cent(x.Entregue) === 10000 && x.AceitoPor === TESOUREIRO_GERAL && x.ReciboAno === ano && x.ReciboNumero === 1 && /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(x.Codigo)
-    && x.ParteGeral === null, "gravado: a espécie, quem, o recibo e o código; não é o último, nada sai do saldo", x);
+    && x.ParteGeral === null, "gravado: a espécie, quem, o recibo e o código; não é o último, o fechamento do mês fica para o último", x);
   r = await aceitar(geral, { id: id1, entregue: "100,00" });
   ok(r.status === 409 && r.body.mensagem === `Este repasse já foi aceito: recibo ${ano}-0001.`, "aceitar de novo: 409", r.body);
 
@@ -236,10 +237,12 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   r = await GET(H, "", geral, { congregacaoId: VILA_NOVA });
   ok(r.body.esperando && r.body.esperando.ultimo === true && JSON.stringify(r.body.esperando.fechamento) === JSON.stringify({ arrecadado: 24000, despesas: 0, liquido: 24000, parteGeral: 14400, provisorio: true })
     && r.body.esperando.reciboPrevisto === `${ano}-0002`
-    && r.body.naGeral === 15000, "a Geral vê o 5º passo: arrecadado R$ 240,00, líquido R$ 240,00, a parte da Geral R$ 144,00", r.body.esperando);
+    && r.body.naGeral === 3000, "a Geral vê o 5º passo: arrecadado R$ 240,00, líquido R$ 240,00, a parte da Geral R$ 144,00; na Geral, Pix 50 + espécie 100 − 120 do 1º = R$ 30,00",
+    { esperando: r.body.esperando, naGeral: r.body.naGeral });
   r = await aceitar(geral, { id: id2, entregue: "80,00" });
-  ok(r.status === 200 && r.body.recibo === `${ano}-0002` && r.body.mensagem === `Recibo ${ano}-0002. O relatório de ${R.nomeDoMes(anterior)} fechou provisório: saiu do saldo de Vila Nova E2E a parte da Geral `
-    + "sobre o arrecadado inteiro, R$ 144,00, porque as despesas congregacionais ainda não entram no sistema. Quando entrarem, este fechamento é refeito.",
+  ok(r.status === 200 && r.body.recibo === `${ano}-0002` && r.body.mensagem === `Recibo ${ano}-0002. O relatório de ${R.nomeDoMes(anterior)} fechou provisório: a parte da Geral do mês é R$ 144,00, sobre o arrecadado `
+    + "inteiro, porque as despesas congregacionais ainda não entram no sistema (quando entrarem, este fechamento é refeito). Do saldo de Vila Nova E2E saiu agora a parte da "
+    + "Geral deste repasse, R$ 24,00.",
     "aceito o último: o recibo 0002 e o relatório fechado, provisório (I5: as despesas congregacionais são da parte 8)", r.body);
   x = await repasseDo(id2);
   ok(cent(x.Arrecadado) === 24000 && cent(x.Despesas) === 0 && cent(x.Liquido) === 24000 && cent(x.ParteGeral) === 14400 && x.FechamentoProvisorio === true,

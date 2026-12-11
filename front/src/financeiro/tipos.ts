@@ -432,7 +432,8 @@ export interface PainelRepasses {
   readonly repasses?: readonly Repasse[];
   readonly fechado?: boolean;
   /** o repasse que espera a Geral: os 4 primeiros Pix, o relatório que fecha (o último) e o número que o recibo vai ter (só a Geral vê) */
-  readonly esperando?: (Repasse & { readonly pixes: readonly PixDoRepasse[]; readonly reciboPrevisto: string | null }) | null;
+  /** parteGeral: a parte da Geral deste repasse, que sai do saldo da congregação no aceite (a decisão de 11/12/2026) */
+  readonly esperando?: (Repasse & { readonly pixes: readonly PixDoRepasse[]; readonly parteGeral: number; readonly reciboPrevisto: string | null }) | null;
   readonly proximo?: ProximoRepasse | null;
 }
 export type TomDoRelatorio = "verde" | "ouro" | "azul" | "verm" | "neutro";

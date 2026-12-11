@@ -7,6 +7,7 @@
 "use strict";
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finRepasses.js"));
+const { parteDoRepasse } = require(path.join(__dirname, "..", "..", "api", "shared", "finRateio.js"));
 const { gerarMatriz, caminhoDoQr } = require(path.join(__dirname, "..", "..", "api", "shared", "certificadoQr.js"));
 
 const ATAQUE = '<img src=x onerror="__xss(1)">';
@@ -56,20 +57,23 @@ function apiRepasses(nivel, opcoes = {}) {
   const estado = { pedidos: [], repasses: [], naGeral: 0, comEla: 0, proximo: null, recibos: {} };
   if (caso === "semana") {
     estado.repasses = [repasse(PRIMEIRO), repasse({ ...SEGUNDO, situacao: "MANDADO" })];
-    estado.naGeral = c(10970); estado.comEla = c(3100);
+    // o saldo na Geral já sem a parte da Geral dos repasses conferidos antes (a decisão de 11/12/2026: o desenho tinha R$ 10.970,00 − R$ 3.420,00 do 1º)
+    estado.naGeral = c(7550); estado.comEla = c(3100);
   } else if (caso === "local") {
     estado.repasses = [repasse(PRIMEIRO), repasse(SEGUNDO)];
-    estado.naGeral = c(13690); estado.comEla = c(1520);
+    estado.naGeral = c(6718); estado.comEla = c(1520);   // o desenho: R$ 13.690,00, menos as partes do 1º e do 2º (R$ 6.972,00), que já saíram
     const t = repasse({ ...TERCEIRO, situacao: "MANDADO" });
     estado.proximo = { numero: 3, de: t.de, ate: t.ate, periodo: t.periodo, dizimos: t.dizimos, ofertaCulto: t.ofertaCulto, ofertaVoluntaria: t.ofertaVoluntaria, lancado: t.lancado,
       pix: t.pix, nPix: t.nPix, especie: t.especie, nFolhas: t.nFolhas, primeiraFolha: t.primeiraFolha, ultimaFolha: t.ultimaFolha,
       seUltimo: regra.fechamentoDoMes(c(16520)) };
   } else {
     estado.repasses = [repasse(PRIMEIRO), repasse(SEGUNDO), repasse({ ...TERCEIRO, situacao: "MANDADO" })];
-    estado.naGeral = c(17070); estado.comEla = c(1520);
+    estado.naGeral = c(10098); estado.comEla = c(1520);   // o desenho: R$ 17.070,00, menos as partes do 1º e do 2º (R$ 6.972,00): o que fica no fim é o mesmo
   }
   const esperando = () => estado.repasses.find((r) => r.situacao === "MANDADO") || null;
   const doMesLancado = () => estado.repasses.reduce((t, r) => t + r.lancado, 0);
+  // a parte da Geral do repasse que espera (a regra de verdade: finRateio.parteDoRepasse, a decisão de 11/12/2026)
+  const parteDeste = (e) => parteDoRepasse({ antes: estado.repasses.filter((r) => r.numero < e.numero).reduce((t, r) => t + r.lancado, 0), trouxe: e.lancado });
   const geral = nivel === "geral";
 
   function painel(congregacaoId) {
@@ -86,7 +90,7 @@ function apiRepasses(nivel, opcoes = {}) {
       comEla: estado.comEla, comoRepassa: "a cada 10 dias", repasses: estado.repasses, fechado: estado.repasses.some((r) => r.ultimo && r.situacao === "ACEITO"),
       esperando: null, proximo: null };
     if (e) {
-      corpo.esperando = { ...e, pixes: PIX[e.id] || [], fechamento: e.ultimo ? regra.fechamentoDoMes(doMesLancado()) : null,
+      corpo.esperando = { ...e, pixes: PIX[e.id] || [], fechamento: e.ultimo ? regra.fechamentoDoMes(doMesLancado()) : null, parteGeral: parteDeste(e),
         reciboPrevisto: geral ? e.recibo || regra.numeroDoRecibo(2026, 500) : null };
     } else if (!corpo.fechado) corpo.proximo = estado.proximo;
     return { corpo };
@@ -129,9 +133,10 @@ function apiRepasses(nivel, opcoes = {}) {
       const f = e.ultimo ? regra.fechamentoDoMes(doMesLancado()) : null;
       const aceito = { ...e, situacao: "ACEITO", entregue: v.entregue, recebido: e.pix + v.entregue, aceitoPor: "João da Silva", aceitoEm: `${hoje}T13:31:00.000Z`, fechamento: f };
       estado.repasses = estado.repasses.map((r) => (r.id === e.id ? aceito : r));
-      estado.naGeral += v.entregue - (f ? f.parteGeral : 0);
+      const parte = parteDeste(e);
+      estado.naGeral += v.entregue - parte;
       estado.comEla -= v.entregue;
-      return { corpo: { sucesso: true, id: e.id, recibo: e.recibo, mensagem: regra.mensagemDoAceite({ recibo: e.recibo, mes: "2026-11-01", congregacao: "Vila Nova", fechamento: f }) } };
+      return { corpo: { sucesso: true, id: e.id, recibo: e.recibo, mensagem: regra.mensagemDoAceite({ recibo: e.recibo, mes: "2026-11-01", congregacao: "Vila Nova", fechamento: f, parte }) } };
     }
     return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
   };

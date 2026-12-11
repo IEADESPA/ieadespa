@@ -61,7 +61,7 @@ module.exports = async function provarRepasses(f) {
   ok(/O Pix: 12 lançados, para conferir no extrato/.test(t) && /Dalva Ribeiro 120,00 folha 70\.131/.test(t) && /\+ 8 Pix 2\.555,00/.test(t), "geral fim: 2. os Pix (4 e o resto em número)", t.slice(0, 1200));
   ok(/A espécie: contada na hora/.test(t) && /Lançado em espécie R\$ 1\.520,00/.test(t) && /Rute entregou \(contado agora\)/.test(t), "geral fim: 3. a espécie com o campo", t.slice(0, 1400));
   ok(/Aceitar e dar o recibo recibo 0461 · uma via, com as assinaturas e o QR/.test(t), "geral fim: 4. o número do recibo previsto");
-  ok(/O último de novembro: o relatório fecha/.test(t) && /Arrecadado em novembro \(3 repasses\) R\$ 16\.520,00/.test(t) && /A parte da Geral \(60% do líquido\) R\$ 9\.912,00/.test(t),
+  ok(/O último de novembro: o relatório fecha/.test(t) && /Arrecadado em novembro \(3 repasses\) R\$ 16\.520,00/.test(t) && /A parte da Geral do mês \(60% do líquido\) R\$ 9\.912,00/.test(t) && /ao aceitar, sai do saldo de Vila Nova só a parte da Geral deste repasse/.test(t),
     "geral fim: 5. o relatório que fecha (as despesas congregacionais 0 até a parte 8)", t.slice(-900));
   ok(/Provisório: as despesas congregacionais \(o aluguel, o lote\) ainda não entram no sistema; a parte da Geral sai do arrecadado inteiro e é refeita quando elas entrarem\./.test(t),
     "geral fim: 5. o aviso de que o fechamento é provisório até a parte 8 (I5)", t.slice(-900));
@@ -82,7 +82,7 @@ module.exports = async function provarRepasses(f) {
   await digitarEspecie(s.page, "Quanto foi entregue em espécie, contado agora", "1.110,00");
   t = await textoTela(s.page);
   ok(/Fica com Vila Nova, em espécie R\$ 410,00/.test(t) && /A espécie, que entra agora R\$ 1\.110,00/.test(t) && /Recebido neste repasse R\$ 4\.490,00/.test(t)
-    && /Saldo de Vila Nova na Geral: R\$ 18\.180,00 − R\$ 9\.912,00 = R\$ 8\.268,00, que já são dela\./.test(t), "geral: com a espécie digitada, as contas do 3º, do 4º e do 5º passo", t.slice(-1200));
+    && /Saldo de Vila Nova na Geral: R\$ 11\.208,00 − R\$ 2\.940,00 = R\$ 8\.268,00, que já são dela\./.test(t), "geral: com a espécie digitada, as contas do 3º, do 4º e do 5º passo", t.slice(-1200));
   // a prévia do recibo inteiro
   await clicar(s.page, "Ver o recibo inteiro ›");
   let d = await dialogo(s.page);
@@ -102,14 +102,14 @@ module.exports = async function provarRepasses(f) {
   d = await dialogo(s.page);
   ok(d && /Recibo nº 2026-0461/.test(d.texto) && d.qr && /R4VN-27KD/.test(d.texto) && /app\.ieadespa\.exemplo\/conferir-financeiro\.html/.test(d.texto)
     && /Emitido pelo sistema em 03\/12\/2026, às 10h31, por João da Silva · uma via só/.test(d.texto) && /O último de novembro: o relatório fecha/.test(d.texto)
-    && /Sai do saldo de Vila Nova: só a parte da Geral \(60%\) R\$ 9\.912,00/.test(d.texto) && /21 a 30\/11 R\$ 4\.490,00 este recibo/.test(d.texto)
+    && /A parte da Geral do mês \(60%\) R\$ 9\.912,00/.test(d.texto) && !/Sai do saldo de Vila Nova/.test(d.texto) && /21 a 30\/11 R\$ 4\.490,00 este recibo/.test(d.texto)
     && /Fechamento provisório: as despesas congregacionais ainda não entram no sistema; ele é refeito quando entrarem\./.test(d.texto),
     "geral: o recibo aceito, com o QR, o código, o relatório e o rodapé", d && d.texto.slice(0, 1200));
   await fecharDialogo(s.page);
   t = await textoTela(s.page);
   ok(/O relatório de novembro fechou/.test(t), "geral: depois de aceitar o último, novembro fechou", t.slice(0, 400));
   const aviso = await s.page.evaluate(() => { const x = [...document.querySelectorAll("#toastContainer .toast")]; return x.length ? x[x.length - 1].textContent : ""; });
-  ok(/O relatório de novembro fechou provisório: saiu do saldo de Vila Nova a parte da Geral sobre o arrecadado inteiro, R\$ 9\.912,00/.test(aviso),
+  ok(/O relatório de novembro fechou provisório: a parte da Geral do mês é R\$ 9\.912,00, sobre o arrecadado inteiro, .*Do saldo de Vila Nova saiu agora a parte da Geral deste repasse, R\$ 2\.940,00\./.test(aviso),
     "geral: o aviso do aceite diz que o fechamento é provisório (I5)", aviso);
   await fechar(s, "repasses geral fim (notebook)");
 
@@ -120,7 +120,7 @@ module.exports = async function provarRepasses(f) {
   t = await textoTela(s.page);
   ok(/o 2º de novembro \(11 a 20\/11\) · sexta, 20\/11\/2026, 15h40/.test(t) && /Ainda não é o último de novembro\./.test(t) && !/O último de novembro: o relatório fecha/.test(t)
     && /O Pix: 13 lançados/.test(t), "geral semana: o 2º, sem o 5º passo e com o aviso", t.slice(0, 800));
-  ok(/3 3º repasse · 21 a 30\/11 o último do mês/.test(t) && /O relatório só fecha no 3º repasse \(21 a 30\/11\)\. Até lá, nada sai do saldo de Vila Nova/.test(t),
+  ok(/3 3º repasse · 21 a 30\/11 o último do mês/.test(t) && /O relatório só fecha no 3º repasse \(21 a 30\/11\)\. Do saldo de Vila Nova na Geral sai só a parte da Geral deste repasse \(R\$ 3\.552,00\); a espécie de hoje soma\./.test(t),
     "geral semana: o 3º vem depois, no alto e no aviso (o r27)", t.slice(0, 1600));
   ok(await page$Botao(s.page, "Aceitar e dar o recibo"), "geral semana: o botão sem \"fechar novembro\"");
   await fechar(s, "repasses geral semana (notebook)");
@@ -138,7 +138,7 @@ module.exports = async function provarRepasses(f) {
   ok(marcado.join("|") === "Sim: mandar o relatório de novembro junto=true|Não=false", "local: novembro já passou: \"Sim\" vem marcado", marcado);
   ok(/1º · 01 a 10\/11 recebido em 10\/11 · recibo 0412 R\$ 5\.700,00 Ver/.test(t) && /2º · 11 a 20\/11 recebido em 20\/11 · recibo 0438 R\$ 5\.920,00 Ver/.test(t),
     "local: os repasses de novembro à direita, com o recibo de cada um", t.slice(-900));
-  ok(/do saldo de Vila Nova na Geral sai só a parte da Geral \(R\$ 9\.912,00\)/.test(t), "local: o aviso do último, com a parte da Geral do mês");
+  ok(/o relatório fecha: a parte da Geral do mês é R\$ 9\.912,00; do saldo de Vila Nova na Geral sai só a parte da Geral deste repasse\./.test(t), "local: o aviso do último, com a parte da Geral do mês", t.slice(-900));
   await digitarEspecie(s.page, "Quanto vai levar à Geral, em espécie", "1.110,00");
   t = await textoTela(s.page);
   ok(/Ficam R\$ 410,00 aqui: aparecem no saldo, em “com a congregação”\./.test(t) && /3º · 21 a 30\/11 vai: Pix 3\.380,00 \+ espécie 1\.110,00 R\$ 4\.490,00/.test(t),

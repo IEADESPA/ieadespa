@@ -20,7 +20,7 @@ recebeu (o `homolog` não entra):
 | `origin/e2e-virada-152` | `53ed6ff2` (mescla de `cdf62ac8`) | #152: o relógio dos roteiros (`tools/e2e-localdb/relogio.js`; os 7 roteiros da 1ª leva andam num dia fixo e não quebram na virada) |
 | as correções do portão de 09/12 | `2f081bfe`, `7f0014bd`, `3a32678b`, `eae4ec89`, `12994199`, `4b3f0a80`, `30b61380` | abaixo, em "Depois do portão" |
 | a volta do QR do recibo | `659a2f1b` | o `git revert` do `235dd3ff` (abaixo) |
-| o rateio por repasse (o D1-2, decisões dele de 10/12 e 11/12) | `ed79f38c`, `02d8ceb0`, `b33f0e84`, `69ff416b` e o deste texto (o ramo `wip-d1-2-rateio-por-repasse`) | abaixo, em "O rateio por repasse" |
+| o rateio por repasse (o D1-2, decisões dele de 10/12 e 11/12) | `4a1ca56f` (mescla do ramo `wip-d1-2-rateio-por-repasse`: `ed79f38c`, `02d8ceb0`, `b33f0e84`, `69ff416b`, `eab10495`, `45072103`) | abaixo, em "O rateio por repasse" |
 
 **Não entram:** nada da Estrutura, nada da #78 (a saída do rol) e as telas do menu sem desenho (a tela inicial com os resumos,
 Dizimistas, Conciliação, Planejamento, Patrimônio, Regras etc.), que ficam para depois do lançamento (`MUDANCAS.md`, 10/12). As
@@ -58,10 +58,9 @@ carimbo confere). O service worker passa à **v117** (a `main` está na v115; a 
 1. As respostas dele às perguntas do portão de 09/12 que são decisão dele (o A2 e o D1; o relatório do corretor). Se ele mandar
    segurar algum ponto, este PR espera. O D1-2 está respondido e construído (o rateio por repasse, 10/12; a área com o rateio de
    hoje, 11/12; a congregação sem setas, 11/12); a diferença que sobrou nele, de propósito, está em "O rateio por repasse".
-2. O ramo `wip-d1-2-rateio-por-repasse` mesclado neste.
-3. O portão antes da produção aprova o ramo final (o relatório na bancada privada).
-4. O OK dele.
-5. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
+2. O portão antes da produção aprova o ramo final (o relatório na bancada privada).
+3. O OK dele.
+4. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
 
 ## A cópia do banco antes (passo a passo, na hora do merge)
 
@@ -187,7 +186,8 @@ mês de agora, como o desenho (11/12).
   **97/97**, e2e-213-tesouro **71/71**, e2e-214 **57/57**, e2e-215 **62/62**, e2e-216 **33/33**, e2e-217 **107/107**, e2e-218
   **27/27**, e2e-219 **42/42**; no Edge sem janela (`--disable-gpu`): `SO=rateio` **112/112**, `SO=tesouro` **102/102**,
   `SO=sover` **172/172**, `SO=caixa` **77/77**, `SO=relatorio` **79/79**. A congregação sem setas mexeu só na rota do rateio
-  (`daCongregacoes`) e na tela; os roteiros que não a chamam (213-tesouro, 214 a 219) rodaram antes dessa mudança.
+  (`daCongregacoes`) e na tela; os roteiros que não a chamam (213-tesouro, 214 a 219) rodaram antes dessa mudança. Depois da
+  mescla neste ramo (`4a1ca56f`): `npm run build`, `npm run conferir` ok, `npm run check` 0/0 e o jest inteiro **8.753/8.753**.
 - **Os testes vistos falhando antes:** a congregação sem setas: o e2e-213-rateio com o servidor de antes, 9 falhas; a prova
   `SO=rateio` com a tela de antes, 104/112; o jest da tela, 1 falha. O rateio por repasse: o e2e-213-rateio com o `finRateio` e o `finRateioDb` de antes, 8 falhas e para no meio; com o
   servidor da 1ª volta (a área por mês), 93/95; a prova `SO=rateio` com a tela de antes, 83/105; o jest da tela, 2 falhas; o
@@ -220,7 +220,7 @@ Das notas dos construtores (`docs/gestao/TEMPO.md`, 08/12), do relatório do por
 | #135 parte 11b: o fechamento do mês e o Relatório do mês | 16 h | 2,0 h | `TEMPO.md` (08/12) |
 | O portão da 2ª leva (09/12) | — | ~0,8 h (16h35 a 17h21; o relatório foi escrito em 10/12 com o que estava no diário) | o relatório do portão |
 | O corretor do portão e o ramo de produção (as 2 mesclas, A1, A4, A5 a A7, G1, T1, a volta do QR, as provas e este texto) | — | ~1,3 h (10/12, 14h05 a 15h25) | registrado (o diário do corretor) |
-| O rateio por repasse (D1-2) e a área com o rateio de hoje | — | ~2,0 h (10/12, ~0,8 h, o começo; 11/12, ~1,2 h, a tela, as provas, os pares, o manual e este texto) | o diário do construtor |
+| O rateio por repasse (D1-2), a área com o rateio de hoje e a congregação sem setas | — | ~2,5 h (10/12, ~0,8 h, o começo; 11/12, ~1,7 h, das 08h20 às 10h00: a tela, as provas, os pares, o manual, a mescla neste ramo e este texto) | o diário do construtor |
 
 Os critérios de aceite, um a um:
 

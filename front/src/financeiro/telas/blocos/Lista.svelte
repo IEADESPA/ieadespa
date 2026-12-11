@@ -13,6 +13,7 @@
   import type { TomChip } from "../../../comum/tipos";
   import { escopo, ir, nivelDaSessao, soVeOFinanceiro } from "../../estado.svelte";
   import { plural, diaMes } from "../../blocos";
+  import { textoDoQuadro } from "../../lotes";
   import type { Bloco, FiltroBlocos, PaginaBlocos, SituacaoBloco } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
   import Numeros from "../../partes/Numeros.svelte";
@@ -103,13 +104,7 @@
   });
 
   const lote = $derived(dados?.resumo.tipo === "lote" ? dados.resumo.lote : null);
-  const textoLote = $derived.by(() => {
-    if (!lote) return "";
-    const base = `Primeira folha ${numero(lote.primeiraFolha)} → o sistema numera os ${numero(lote.blocos)} blocos.`;
-    if (lote.folhasFaltam <= 0) return `${base} Chegaram as ${numero(lote.folhas)} folhas.`;
-    if (lote.folhasChegaram <= 0) return `${base} Ainda não chegou nenhuma folha; faltam ${numero(lote.folhas)}.`;
-    return `${base} Chegaram ${numero(lote.folhasChegaram)} folhas (${plural(lote.blocosChegaram, "bloco", "blocos")}); faltam ${numero(lote.folhasFaltam)}.`;
-  });
+  const textoLote = $derived(textoDoQuadro(lote));
 </script>
 
 {#snippet pilulas()}

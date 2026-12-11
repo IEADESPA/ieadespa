@@ -2,7 +2,9 @@
      lote da gráfica" da tela dos blocos. Só a Tesouraria Geral. Três campos (o ano, quantos blocos e a primeira folha); os blocos são sempre de 50
      folhas e o número de cada um sai sozinho da primeira folha (80.001 → 1.600). À esquerda os campos e os lotes já cadastrados; à direita a conta
      que o sistema faz e o botão. No celular, o formulário e a conta, um embaixo do outro, e os lotes por último (o desenho do celular não traz os
-     lotes). Quem só vê o Financeiro (#142) não chega aqui: o botão não aparece para ele. -->
+     lotes). Quem só vê o Financeiro (#142) não chega aqui: o botão não aparece para ele. Em cada lote, o "Desfazer a chegada" (fora do desenho,
+     decisão dele de 11/12/2026): um link discreto e o cartão que pergunta antes, com o Cancelar e o botão vermelho, como em lancamentos/Digitais;
+     só enquanto nenhum bloco do lote foi entregue (o servidor confere também as folhas registradas e diz o porquê da recusa). -->
 <script lang="ts">
   import { numero } from "../../../comum/formato";
   import Icone from "../../../comum/Icone.svelte";
@@ -10,7 +12,7 @@
   import Estado from "../../../comum/Estado.svelte";
   import { ir, soVeOFinanceiro } from "../../estado.svelte";
   import { hojeBrasilia } from "../../blocos";
-  import { cadastrarLote, conferirCadastro, contaDoCadastro, lerLotes, situacaoDoLote } from "../../lotes";
+  import { cadastrarLote, conferirCadastro, contaDoCadastro, desfazerChegada, lerLotes, situacaoDoLote } from "../../lotes";
   import type { ListaLotes } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
   import Conta from "../repasses/Conta.svelte";
@@ -28,6 +30,10 @@
   let gravando = $state(false);
   let erroServidor = $state("");
   let feito = $state("");
+  // o desfazer da chegada: o lote com o cartão aberto, a recusa do servidor e o aviso de feito
+  let desfazendo = $state<number | null>(null);
+  let erroDesfazer = $state("");
+  let desfeito = $state("");
 
   async function carregar(): Promise<void> {
     const r = await lerLotes();
@@ -53,11 +59,27 @@
     gravando = false;
     if (!r.ok) { if (!r.cancelado) erroServidor = r.mensagem; return; }
     feito = r.dados.mensagem;
+    desfeito = "";
     blocos = "";
     primeira = "";
     await carregar();
   }
-  const mudou = (): void => { erroServidor = ""; feito = ""; };
+  const mudou = (): void => { erroServidor = ""; feito = ""; desfeito = ""; };
+
+  async function desfazer(id: number): Promise<void> {
+    if (gravando || soVe) return;
+    gravando = true;
+    erroDesfazer = "";
+    const r = await desfazerChegada(id);
+    gravando = false;
+    if (!r.ok) { if (!r.cancelado) erroDesfazer = r.mensagem; return; }
+    desfazendo = null;
+    feito = "";
+    desfeito = r.dados.mensagem;
+    await carregar();
+  }
+  const abrirDesfazer = (id: number): void => { desfazendo = id; erroDesfazer = ""; };
+  const fecharDesfazer = (): void => { desfazendo = null; erroDesfazer = ""; };
 </script>
 
 {#snippet campo(rot: string, icone: string, valor: string, mudar: (v: string) => void, largo: boolean, dica: string)}
@@ -120,7 +142,19 @@
           <div class="l2">{s.folhas}</div>
           <div class="l3"><span>{s.linha}</span>
             {#if s.chegada && !soVe}<button type="button" class="link" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "chegada", id: l.id } })}>Marcar a chegada ›</button>{/if}
+            {#if s.desfazer && !soVe && desfazendo !== l.id}<button type="button" class="link-excluir" onclick={() => abrirDesfazer(l.id)}>Desfazer a chegada</button>{/if}
           </div>
+          {#if desfazendo === l.id}
+            <div class="cartao-motivo">
+              <span class="rot">Desfazer a chegada do lote {l.serie}?</span>
+              <p class="nota">Os blocos que chegaram voltam a esperar a gráfica, como no cadastro: os que vieram fora do pedido saem e os pulados voltam a existir. Depois, marque a chegada de novo, com todas as faixas.</p>
+              {#if erroDesfazer}<p class="erro" role="alert">{erroDesfazer}</p>{/if}
+              <div class="acoes-motivo">
+                <button type="button" class="texto" onclick={fecharDesfazer}>Cancelar</button>
+                <button type="button" class="perigo" disabled={gravando} aria-busy={gravando} onclick={() => void desfazer(l.id)}>Desfazer a chegada</button>
+              </div>
+            </div>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -130,6 +164,7 @@
 <div class="pagina" class:cel={celular}>
   <TituloLote titulo="Cadastrar lote da gráfica" tituloCelular="Lote da gráfica" {celular} />
   {#if feito}<Aviso tom="ok"><strong>{feito}</strong> Os blocos entram “esperando a gráfica”: quando chegarem, marque a chegada.</Aviso>{/if}
+  {#if desfeito}<Aviso tom="ok"><strong>{desfeito}</strong> Marque a chegada de novo, com todas as faixas que vieram.</Aviso>{/if}
   {#if celular}
     <Quadro titulo="Cadastrar lote da gráfica" celular>{@render campos()}</Quadro>
     <Quadro titulo="O sistema calcula" celular>{@render calcula()}</Quadro>
@@ -225,4 +260,14 @@
   .l3 { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--sv-texto); }
   .l3 span { flex: 1; min-width: 0; }
   .link { border: 0; background: transparent; padding: 4px 0; font-size: 12.5px; font-weight: 700; color: var(--sv-link); white-space: nowrap; }
+
+  /* o desfazer da chegada (fora do desenho): o link discreto e o cartão de lancamentos/Digitais (o Cancelar e o botão vermelho) */
+  .link-excluir, .texto { border: 0; background: transparent; padding: 0; color: var(--sv-link); font-weight: 600; font-size: 12.5px; text-align: left; white-space: nowrap; }
+  .cartao-motivo { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sv-borda); background: var(--sv-fundo); margin-top: 4px; }
+  .cartao-motivo .rot { white-space: normal; }
+  .acoes-motivo { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
+  .perigo { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #B91C1C; background: var(--sv-sup); color: #B91C1C; font-weight: 700; font-size: 13.5px; }
+  :global(html[data-tema="escuro"]) .perigo { border-color: #FCA5A5; color: #FCA5A5; }
+  .perigo:disabled { opacity: .6; cursor: default; }
+  .link-excluir:focus-visible, .texto:focus-visible, .perigo:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
 </style>

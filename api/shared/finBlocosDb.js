@@ -164,22 +164,25 @@ async function listar(pool, usuario, { geral, congregacaoId, filtro, procura, pa
 
 // O quadro da direita: na Geral e na área (o desenho mostra o mesmo quadro às duas), o lote da gráfica mais novo (quantos blocos e folhas, quantas
 // chegaram e quantas faltam); na congregação (o alcance é uma congregação, ou a Geral escolheu uma), "Seus blocos" (em uso ou esperando, e as
-// folhas livres deles).
+// folhas livres deles). Com a chegada por faixas (#155, m1 do portão): os blocos e as folhas são os do pedido; chegaram são os blocos que chegaram
+// (dentro e fora do pedido); faltam são os que ainda esperam a gráfica; pulados são os do pedido que não existem.
 async function resumo(pool, usuario, { geral, congregacaoId, variasCongregacoes = false }) {
   if (!congregacaoId && (geral || variasCongregacoes)) {
     const l = (await pool.request().query(`
       SELECT TOP 1 l.LoteId, l.Serie, l.PrimeiraFolha, l.UltimaFolha, l.FolhasPorBloco,
-             (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = l.LoteId) AS Blocos,
-             (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = l.LoteId AND b.ChegouEm IS NOT NULL) AS BlocosChegaram
+             (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = l.LoteId AND b.ChegouEm IS NOT NULL) AS BlocosChegaram,
+             (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = l.LoteId AND b.ChegouEm IS NULL) AS Esperando,
+             (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = l.LoteId AND b.PrimeiraFolha >= l.PrimeiraFolha AND b.UltimaFolha <= l.UltimaFolha) AS NoPedido
       FROM FinLotesGrafica l ORDER BY l.LoteId DESC`)).recordset[0];
     if (!l) return { tipo: "lote", lote: null };
     const porBloco = Number(l.FolhasPorBloco);
     const folhas = Number(l.UltimaFolha) - Number(l.PrimeiraFolha) + 1;
-    const chegaram = Number(l.BlocosChegaram) * porBloco;
+    const pedidos = folhas / porBloco;
     return {
       tipo: "lote",
       lote: { id: Number(l.LoteId), serie: Number(l.Serie), primeiraFolha: Number(l.PrimeiraFolha), ultimaFolha: Number(l.UltimaFolha), folhasPorBloco: porBloco,
-        blocos: Number(l.Blocos), folhas, folhasChegaram: chegaram, blocosChegaram: Number(l.BlocosChegaram), folhasFaltam: folhas - chegaram }
+        blocos: pedidos, folhas, folhasChegaram: Number(l.BlocosChegaram || 0) * porBloco, blocosChegaram: Number(l.BlocosChegaram || 0),
+        folhasFaltam: Number(l.Esperando || 0) * porBloco, pulados: Math.max(0, pedidos - Number(l.NoPedido || 0)) }
     };
   }
   const pedido = pool.request();
@@ -198,7 +201,9 @@ async function resumo(pool, usuario, { geral, congregacaoId, variasCongregacoes 
 }
 
 // Cadastrar o lote da gráfica (só a Tesouraria Geral): cria os blocos numerados e a linha "Cadastro" do livro. A faixa de folhas não pode cruzar
-// a de nenhum lote já cadastrado (a numeração da série nunca se repete).
+// a de nenhum lote já cadastrado (a numeração da série nunca se repete): a faixa de verdade de cada lote, do pedido e do que veio fora dele, da
+// menor à maior folha (a mesma conta da tela, lotes.ts; m2 do portão de 11/12/2026). O MIN e o MAX ficam no OUTER APPLY e a comparação com o
+// pedido fica fora dele (a soma com a coluna de fora e a de dentro juntas é o erro 8124).
 async function cadastrarLote(pool, { dados, por }) {
   const v = regra.blocosDoLote(dados);
   if (v.erro) return { sucesso: false, mensagem: v.erro };
@@ -207,9 +212,15 @@ async function cadastrarLote(pool, { dados, por }) {
   let ok = false;
   try {
     if (!(await obterTrava(() => pedidoNaTransacao(t), "fin_lotes_grafica", 10000))) return MUDOU("Outro lote está sendo cadastrado agora. Tente de novo.");
-    const cruza = (await pedidoNaTransacao(t).input("p", sql.Int, lote.primeiraFolha).input("u", sql.Int, lote.ultimaFolha)
-      .query(`SELECT TOP 1 Serie, PrimeiraFolha, UltimaFolha FROM FinLotesGrafica WHERE PrimeiraFolha <= @u AND UltimaFolha >= @p`)).recordset[0];
-    if (cruza) return { sucesso: false, mensagem: `As folhas ${milhar(lote.primeiraFolha)} a ${milhar(lote.ultimaFolha)} cruzam o lote da série ${cruza.Serie} (${milhar(cruza.PrimeiraFolha)} a ${milhar(cruza.UltimaFolha)}).` };
+    const cruza = (await pedidoNaTransacao(t).input("p", sql.Int, lote.primeiraFolha).input("u", sql.Int, lote.ultimaFolha).query(`
+      SELECT TOP 1 v.Serie, v.Menor, v.Maior FROM (
+        SELECT l.LoteId, l.Serie,
+               CASE WHEN x.Menor IS NOT NULL AND x.Menor < l.PrimeiraFolha THEN x.Menor ELSE l.PrimeiraFolha END AS Menor,
+               CASE WHEN x.Maior IS NOT NULL AND x.Maior > l.UltimaFolha THEN x.Maior ELSE l.UltimaFolha END AS Maior
+        FROM FinLotesGrafica l
+        OUTER APPLY (SELECT MIN(b.PrimeiraFolha) AS Menor, MAX(b.UltimaFolha) AS Maior FROM FinBlocos b WHERE b.LoteId = l.LoteId) x
+      ) v WHERE v.Menor <= @u AND v.Maior >= @p ORDER BY v.LoteId`)).recordset[0];
+    if (cruza) return { sucesso: false, mensagem: `As folhas ${milhar(lote.primeiraFolha)} a ${milhar(lote.ultimaFolha)} cruzam o lote da série ${cruza.Serie} (${milhar(cruza.Menor)} a ${milhar(cruza.Maior)}).` };
     const numeros = (await pedidoNaTransacao(t).input("a", sql.Int, blocos[0].numero).input("b", sql.Int, blocos[blocos.length - 1].numero)
       .query(`SELECT TOP 1 Numero FROM FinBlocos WHERE Numero BETWEEN @a AND @b`)).recordset[0];
     if (numeros) return { sucesso: false, mensagem: `O bloco ${milhar(numeros.Numero)} já existe: confira a primeira folha do lote.` };
@@ -408,7 +419,8 @@ async function desfazerChegada(pool, { loteId, por }) {
 const LINHA_DO_LOTE = `
   SELECT l.LoteId, l.Serie, l.PrimeiraFolha, l.UltimaFolha, l.FolhasPorBloco, x.Criados, x.Esperando, x.Entregues, x.Menor, x.Maior,
          (SELECT COUNT(*) FROM FinBlocos p WHERE p.LoteId = l.LoteId AND p.PrimeiraFolha >= l.PrimeiraFolha AND p.UltimaFolha <= l.UltimaFolha) AS NoPedido,
-         (SELECT COUNT(*) FROM FinLivroBlocos c WHERE c.LoteId = l.LoteId AND c.Tipo = 'CHEGADA') AS Chegadas
+         (SELECT COUNT(*) FROM FinLivroBlocos c WHERE c.LoteId = l.LoteId AND c.Tipo = 'CHEGADA') AS Chegadas,
+         ${DIA_BRASILIA("l.CriadoEm")} AS Cadastro
   FROM FinLotesGrafica l
   -- Criados: os blocos que chegaram (os que vieram de verdade, r28); Esperando: os que existem e ainda não chegaram. O NoPedido fica fora do
   -- OUTER APPLY: uma soma com a coluna de fora (l) e a de dentro (b) juntas é recusada pelo SQL Server (erro 8124, visto no e2e-155)
@@ -419,7 +431,8 @@ const loteDaLinha = (l) => {
   const pedidos = (Number(l.UltimaFolha) - Number(l.PrimeiraFolha) + 1) / Number(l.FolhasPorBloco);
   return { id: Number(l.LoteId), serie: Number(l.Serie), primeiraFolha: Number(l.PrimeiraFolha), ultimaFolha: Number(l.UltimaFolha), pedidos,
     criados: Number(l.Criados || 0), esperando: Number(l.Esperando || 0), pulados: pedidos - Number(l.NoPedido || 0), entregues: Number(l.Entregues || 0),
-    menorFolha: Math.min(Number(l.PrimeiraFolha), Number(l.Menor || l.PrimeiraFolha)), maiorFolha: Math.max(Number(l.UltimaFolha), Number(l.Maior || 0)), chegadas: Number(l.Chegadas || 0) };
+    menorFolha: Math.min(Number(l.PrimeiraFolha), Number(l.Menor || l.PrimeiraFolha)), maiorFolha: Math.max(Number(l.UltimaFolha), Number(l.Maior || 0)), chegadas: Number(l.Chegadas || 0),
+    cadastro: l.Cadastro ? String(l.Cadastro) : null };
 };
 async function lotesDaGrafica(pool, { loteId }) {
   const proxima = async () => Number((await pool.request().query(`

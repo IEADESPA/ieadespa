@@ -1,7 +1,9 @@
 <!-- A chegada do lote da gráfica com os números pulados (#155; rodada 28, "r28-lote-chegada", a chegada, aprovada sem mudança). A Tesouraria
      Geral confere a 1ª e a última folha de cada pacote e digita o que veio de verdade, uma faixa para cada sequência. À direita, o que o sistema
      vê: a régua (o que veio em verde, o fora do pedido em azul, os pulados em vermelho), a conta dos blocos criados e o botão. Só os blocos que
-     vieram são criados; os pulados não existem. Nada vem preenchido (I1 do portão de 11/12/2026): o botão só liga depois de digitar. -->
+     vieram são criados; os pulados não existem. Nada vem preenchido (I1 do portão de 11/12/2026): o botão só liga depois de digitar. A trava do
+     pedido (decisão dele de 11/12/2026) avisa antes de salvar, com o texto do servidor: nada antes do pedido nem acima do tanto pedido, fora dele só
+     o que continua logo depois, o bloco pulado numa chegada anterior (desfazer e marcar de novo) e a data antes do cadastro do lote. -->
 <script lang="ts">
   import { numero } from "../../../comum/formato";
   import { ponte } from "../../../comum/ponte";
@@ -11,8 +13,8 @@
   import { ir, soVeOFinanceiro } from "../../estado.svelte";
   import { hojeBrasilia } from "../../blocos";
   import {
-    avisoDosPulados, blocoDe, conferirFaixas, cruzamentoDasFaixas, FAIXA_VAZIA, lerLote, lerLotes, marcarChegada, proximaFolhaCom,
-    trechosDaRegua, type LinhaFaixa
+    avisoDosPulados, blocoDe, conferirFaixas, cruzamentoDasFaixas, erroDaData, FAIXA_VAZIA, lerLote, lerLotes, marcarChegada, proximaFolhaCom,
+    travaDaChegada, trechosDaRegua, type LinhaFaixa
   } from "../../lotes";
   import type { DetalheLote, Faixa, ListaLotes } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
@@ -48,8 +50,9 @@
   const pedido = $derived<Faixa | null>(lote ? { primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha } : null);
   const conf = $derived(conferirFaixas(linhas));
   const cruza = $derived(conf.faixas.length && detalhe ? cruzamentoDasFaixas(conf.faixas, id, detalhe.ilhas, lista?.lotes ?? []) : "");
-  const erroFaixas = $derived(conf.erro || cruza);
-  const erroData = $derived(!/^\d{4}-\d{2}-\d{2}$/.test(data) ? "Informe quando chegaram." : data > hojeBrasilia() ? "Depois de hoje: confira a data." : "");
+  const trava = $derived(conf.faixas.length && !cruza && lote && detalhe ? travaDaChegada(lote, conf.faixas, detalhe.ilhas) : "");
+  const erroFaixas = $derived(conf.erro || cruza || trava);
+  const erroData = $derived(erroDaData(data, lote?.cadastro ?? null, hojeBrasilia()));
   // a régua: o que já tinha chegado mais as faixas de agora
   const trechos = $derived(pedido && conf.faixas.length && !erroFaixas ? trechosDaRegua(pedido, [...(detalhe?.ilhas ?? []).filter((i) => i.chegou), ...conf.faixas]) : []);
   const pulados = $derived(avisoDosPulados(trechos));

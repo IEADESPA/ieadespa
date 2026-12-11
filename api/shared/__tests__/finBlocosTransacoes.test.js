@@ -77,7 +77,8 @@ const GRAVACOES = {
   entregar: (pool) => finDb.entregar(pool, { primeiraFolha: 70051, congregacaoId: 2, pessoa: { nome: "Rute Santos" }, por: 1002 }),
   registrarFolha: (pool) => finDb.registrarFolha(pool, LIDER_VILA_NOVA, { geral: false, dados: { folha: 70090, oQueAconteceu: "cancelada", observacao: "Rasgou" }, por: 1003 }),
   devolver: (pool) => finDb.devolver(pool, { primeiraFolha: 70051, pessoa: { nome: "Lia Fontes" }, por: 1002 }),
-  desfazerFolha: (pool) => finDb.desfazerFolha(pool, { dados: { folha: 70090, motivo: "Marcada na folha errada" }, por: 1002 })
+  desfazerFolha: (pool) => finDb.desfazerFolha(pool, { dados: { folha: 70090, motivo: "Marcada na folha errada" }, por: 1002 }),
+  desfazerChegada: (pool) => finDb.desfazerChegada(pool, { loteId: 1, por: 1002 })
 };
 
 describe("as transações dos blocos de recibo: SET XACT_ABORT ON dentro de cada consulta (regra 7 do banco; revisão m1)", () => {
@@ -343,5 +344,17 @@ describe("desfazer a chegada (#155, decisão dele de 11/12/2026: \"travar e ter 
     const r = await finDb.desfazerChegada(await getPool(), { loteId: 1, por: 1002 });
     expect(r).toMatchObject({ sucesso: false, conflito: true });
     semGravar();
+  });
+});
+
+describe("o cadastro do lote (m2 do portão): a folha de outro lote conta o pedido e o que veio fora dele, como a tela", () => {
+  test("o lote novo nas folhas que vieram fora do pedido de outro é recusado, com a faixa de verdade dele", async () => {
+    mockRegras = [[/AS Maior\s+FROM FinLotesGrafica l\b/, [{ Serie: 2026, Menor: 60001, Maior: 75000 }]]];
+    const r = await finDb.cadastrarLote(await getPool(), { dados: { serie: 2027, primeiraFolha: 70001, totalFolhas: 10000 }, por: 1002 });
+    expect(r).toEqual({ sucesso: false, mensagem: "As folhas 70.001 a 80.000 cruzam o lote da série 2026 (60.001 a 75.000)." });
+    const q = daTransacao().ops.find((o) => /AS Maior\s+FROM FinLotesGrafica l\b/.test(o.sql || ""));
+    expect(q.entradas).toMatchObject({ p: 70001, u: 80000 });
+    expect(q.sql).toMatch(/OUTER APPLY \(SELECT MIN\(b\.PrimeiraFolha\) AS Menor, MAX\(b\.UltimaFolha\) AS Maior FROM FinBlocos b WHERE b\.LoteId = l\.LoteId\) x/);
+    expect(daTransacao().ops.filter((o) => /INSERT|UPDATE|DELETE/.test(o.sql || ""))).toHaveLength(0);
   });
 });

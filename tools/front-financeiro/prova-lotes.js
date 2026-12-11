@@ -9,6 +9,7 @@ const path = require("path");
 module.exports = async function provarLotes(f) {
   const { abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar } = f;
   const LOTES = "/api/financeiro/blocos/lotes", LOTE = "/api/financeiro/blocos/lote", CHEGADA = "/api/financeiro/blocos/chegada";
+  const DESFAZER = "/api/financeiro/blocos/desfazer-chegada";
   const AGORA = { cadastro: "2026-12-15T12:40:00Z", chegada: "2026-02-05T13:15:00Z" };
   const FOTOS = process.env.FOTOS || "";
   async function foto(page, nome) {
@@ -33,6 +34,13 @@ module.exports = async function provarLotes(f) {
     const b = [...document.querySelectorAll("#financeiroRaiz button")].find((x) => x.textContent.replace(/\s+/g, " ").trim() === t && x.offsetParent !== null);
     return b ? { desligado: b.disabled } : null;
   }, texto);
+  // quantos botões visíveis com este texto
+  const quantos = (page, texto) => page.evaluate((t) => [...document.querySelectorAll("#financeiroRaiz button")].filter((x) => x.textContent.replace(/\s+/g, " ").trim() === t && x.offsetParent !== null).length, texto);
+  const dataDaChegada = (page, v) => page.evaluate((v) => {
+    const i = document.querySelector('#financeiroRaiz input[type="date"]');
+    i.value = v;
+    i.dispatchEvent(new Event("input", { bubbles: true }));
+  }, v);
   const tituloBarra = (page) => page.evaluate(() => { const h = document.querySelector("#tituloCelularFin, .barra-fin h1, header h1"); return h ? h.textContent.trim() : ""; });
 
   // ---- 1. Cadastrar lote da gráfica (r27), a Geral no notebook, terça 15/12/2026 09h40; o lote 2026 já chegou, com os pulados ----
@@ -52,6 +60,8 @@ module.exports = async function provarLotes(f) {
     && /Lote 2025 · 200 blocos todos chegaram folhas 50\.001 a 60\.000 · blocos 1\.000 a 1\.199 200 chegaram · 186 entregues/.test(t), "cadastro: os lotes, como no desenho", t);
   // m4 do portão (decisão dele de 11/12/2026): o link "Os blocos ›" saiu (o desenho não o tem)
   ok(!/Os blocos ›/.test(t), "cadastro: sem o link \"Os blocos ›\" (fora do desenho)");
+  // a trava do pedido: o lote 2026 já recebeu os 200 blocos do pedido (nada mais chega); o desfazer só no que não tem bloco entregue (o 2025 tem 186)
+  ok(await quantos(s.page, "Marcar a chegada ›") === 0 && await quantos(s.page, "Desfazer a chegada") === 1, "cadastro: o lote 2026 sem \"Marcar a chegada\", com o desfazer; o 2025 sem nenhum");
   ok((await botao(s.page, "Cadastrar o lote"))?.desligado === true, "cadastro: sem os três campos, o botão fica parado");
   ok(await escrever(s.page, ".campos input", 0, "2027") && await escrever(s.page, ".campos input", 1, "200") && await escrever(s.page, ".campos input", 2, "80.001"), "cadastro: digita o lote do desenho");
   t = await textoTela(s.page);
@@ -68,7 +78,12 @@ module.exports = async function provarLotes(f) {
     "cadastro: a primeira folha fora do começo de um bloco é recusada antes de salvar");
   await escrever(s.page, ".campos input", 2, "70.001");
   t = await textoTela(s.page);
-  ok(/As folhas 70\.001 a 80\.000 cruzam o lote 2026 \(60\.001 a 75\.000\): uma folha nunca repete de um lote para outro\./.test(t), "cadastro: a folha de outro lote é recusada antes de salvar (com a faixa fora do pedido)", t.slice(0, 1500));
+  ok(/As folhas 70\.001 a 80\.000 cruzam o lote da série 2026 \(60\.001 a 75\.000\)\./.test(t), "cadastro: a folha de outro lote é recusada antes de salvar (com a faixa fora do pedido; o texto do servidor)", t.slice(0, 1500));
+  // m5 do portão: o bloco 0 e o zero à esquerda, recusados antes de salvar
+  await escrever(s.page, ".campos input", 2, "1");
+  ok(/As folhas 1 a 50 seriam o bloco 0, que não existe: o bloco 1 começa na folha 51\./.test(await textoTela(s.page)), "cadastro: a folha 1 (o bloco 0) é recusada antes de salvar");
+  await escrever(s.page, ".campos input", 2, "080001");
+  ok(/Confira o número da primeira folha\./.test(await textoTela(s.page)) && (await botao(s.page, "Cadastrar o lote"))?.desligado, "cadastro: o zero à esquerda é recusado antes de salvar");
   await escrever(s.page, ".campos input", 2, "80.001");
   const c0 = pedidos(s.api, LOTE, "POST").length;
   l0 = pedidos(s.api, LOTES).length;
@@ -80,8 +95,38 @@ module.exports = async function provarLotes(f) {
   t = await textoTela(s.page);
   ok(/Lote da série 2027 cadastrado: 200 blocos, folhas 80\.001 a 90\.000\./.test(t) && /Lote 2027 · 200 blocos esperando a gráfica folhas 80\.001 a 90\.000 · blocos 1\.600 a 1\.799 0 chegaram · 0 entregues Marcar a chegada ›/.test(t),
     "cadastro: depois de salvar, o aviso e o lote novo esperando a gráfica", t.slice(0, 1600));
+  // ---- desfazer a chegada (fora do desenho; decisão dele de 11/12/2026): o link discreto, o cartão com Cancelar e o botão vermelho, como nas outras telas ----
+  const d0 = pedidos(s.api, DESFAZER, "POST").length;
+  ok(await clicar(s.page, "Desfazer a chegada"), "desfazer: o link discreto no lote 2026");
+  t = await textoTela(s.page);
+  ok(/Desfazer a chegada do lote 2026\? Os blocos que chegaram voltam a esperar a gráfica, como no cadastro: os que vieram fora do pedido saem e os pulados voltam a existir\. Depois, marque a chegada de novo, com todas as faixas\. Cancelar Desfazer a chegada/.test(t),
+    "desfazer: o cartão pergunta antes, com o que acontece", t.slice(0, 1600));
+  await foto(s.page, "construido-desfazer-chegada-notebook");
+  ok(await clicar(s.page, "Cancelar") && await quantos(s.page, "Cancelar") === 0 && pedidos(s.api, DESFAZER, "POST").length === d0, "desfazer: \"Cancelar\" fecha o cartão sem mandar nada");
+  l0 = pedidos(s.api, LOTES).length;
+  await clicar(s.page, "Desfazer a chegada");
+  await clicar(s.page, "Desfazer a chegada");
+  const df = await esperarPedido(s.api, DESFAZER, "POST", d0);
+  ok(df && JSON.stringify(df.corpo) === JSON.stringify({ loteId: 7 }), "desfazer: manda {loteId}", df && df.corpo);
+  await esperarPedido(s.api, LOTES, "GET", l0);
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(/Chegada desfeita: os 200 blocos do lote 2026 voltaram a esperar a gráfica\. Marque a chegada de novo, com todas as faixas que vieram\./.test(t)
+    && /Lote 2026 · 200 blocos esperando a gráfica folhas 60\.001 a 70\.000 · blocos 1\.200 a 1\.399 0 chegaram · 0 entregues Marcar a chegada ›/.test(t)
+    && await quantos(s.page, "Desfazer a chegada") === 0, "desfazer: o aviso e o lote 2026 de volta, esperando a gráfica", t.slice(0, 1600));
   ok(await clicar(s.page, "Voltar aos blocos") && /Blocos de recibo/.test(await textoTela(s.page)), "cadastro: \"Voltar aos blocos\" volta para a lista");
-  await fechar(s, "cadastrar lote (notebook)");
+  await fechar(s, "cadastrar lote e desfazer a chegada (notebook)");
+  // a recusa do servidor (um bloco do lote já tem folha registrada): a frase aparece no cartão e o lote fica como estava
+  s = await abrir("geral", "notebook", { lote: "chegou", recusarDesfazer: true, agora: AGORA.cadastro });
+  await clicar(s.page, "Cadastrar lote da gráfica");
+  await calmo(s.page);
+  await clicar(s.page, "Desfazer a chegada");
+  await clicar(s.page, "Desfazer a chegada");
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(/O bloco 1\.200 já tem folha registrada: a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tesouraria Geral nem tem folha registrada\./.test(t)
+    && /Lote 2026 · 200 blocos 100 pulados/.test(t) && await quantos(s.page, "Cancelar") === 1, "desfazer: a recusa do servidor no cartão; o lote fica como estava", t.slice(0, 1600));
+  await fechar(s, "a recusa do desfazer (notebook)");
 
   // ---- 2. A chegada com os números pulados (r28), a Geral no notebook, quinta 05/02/2026 10h15; o lote 2026 esperando a gráfica ----
   s = await abrir("geral", "notebook", { agora: AGORA.chegada });
@@ -128,6 +173,25 @@ module.exports = async function provarLotes(f) {
   await escrever(s.page, ".faixa input", 3, "50.050");
   t = await textoTela(s.page);
   ok(/As folhas 50\.001 a 50\.050 cruzam o lote da série 2025: uma folha nunca repete de um lote para outro\./.test(t), "chegada: a folha de outro lote é recusada antes de salvar", t.slice(-700));
+  // a trava do pedido (decisão dele de 11/12/2026), com o texto do servidor: um zero a mais (longe do pedido) e mais blocos do que o pedido
+  await escrever(s.page, ".faixa input", 2, "600.001");
+  await escrever(s.page, ".faixa input", 3, "605.000");
+  t = await textoTela(s.page);
+  ok(/As folhas 600\.001 a 605\.000 ficam longe do pedido do lote \(60\.001 a 70\.000\): fora dele, só vale o que continua logo depois, até a folha 75\.000 \(o tanto que a gráfica pulou\)\./.test(t)
+    && (await botao(s.page, "Confirmar a chegada"))?.desligado === true, "chegada: a faixa longe do pedido é recusada antes de salvar", t.slice(-700));
+  await escrever(s.page, ".faixa input", 2, "70.001");
+  await escrever(s.page, ".faixa input", 3, "75.050");
+  t = await textoTela(s.page);
+  ok(/O pedido do lote foi de 200 blocos; com estas faixas, chegariam 201: confira as faixas\./.test(t) && (await botao(s.page, "Confirmar a chegada"))?.desligado === true,
+    "chegada: mais blocos do que o pedido é recusado antes de salvar", t.slice(-700));
+  await escrever(s.page, ".faixa input", 3, "75.000");
+  // a data antes do cadastro do lote (10/01/2026)
+  await dataDaChegada(s.page, "2026-01-09");
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(/A chegada não pode ser antes do cadastro do lote \(10\/01\/2026\)\./.test(t) && (await botao(s.page, "Confirmar a chegada"))?.desligado === true, "chegada: a data antes do cadastro é recusada antes de salvar", t.slice(0, 1500));
+  await dataDaChegada(s.page, "2026-02-05");
+  await calmo(s.page);
   await escrever(s.page, ".faixa input", 2, "70.001");
   await escrever(s.page, ".faixa input", 3, "75.000");
   const h0 = pedidos(s.api, CHEGADA, "POST").length;

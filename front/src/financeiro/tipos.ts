@@ -33,6 +33,8 @@ export interface LoteGrafica {
   readonly folhasChegaram: number;
   readonly blocosChegaram: number;
   readonly folhasFaltam: number;
+  /** os blocos do pedido que a gráfica pulou (a chegada por faixas, #155) */
+  readonly pulados: number;
 }
 
 /** um lote da gráfica na lista "Os lotes" (#155; r27-lote-grafica e r28-lote-chegada; só a Tesouraria Geral). O pedido é primeiraFolha a
@@ -50,6 +52,8 @@ export interface LoteDaGrafica {
   readonly menorFolha: number;
   readonly maiorFolha: number;
   readonly chegadas: number;
+  /** o dia do cadastro, em Belém ("2026-01-10"): a chegada não vem antes dele */
+  readonly cadastro: string | null;
 }
 export interface ListaLotes { readonly lotes: readonly LoteDaGrafica[]; readonly proximaFolha: number }
 /** um trecho de blocos seguidos do lote: os que chegaram ou os que esperam a gráfica */

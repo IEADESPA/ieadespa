@@ -3,7 +3,7 @@
 // (api/shared/finBlocos.js), que confere tudo de novo.
 import { pedir, qs } from "../comum/api";
 import { numero } from "../comum/formato";
-import type { BlocoDaBorda, DetalheLote, Faixa, IlhaDoLote, ItemTrilhaLote, ListaLotes, LoteDaGrafica } from "./tipos";
+import type { BlocoDaBorda, DetalheLote, Faixa, IlhaDoLote, ItemTrilhaLote, ListaLotes, LoteDaGrafica, LoteGrafica } from "./tipos";
 
 const POR_BLOCO = 50;
 const MAX_BLOCOS = 1000;
@@ -21,13 +21,18 @@ const blocosTxt = (f: Faixa): string => {
 /** "a, b e c" */
 const juntar = (t: readonly string[]): string => (t.length > 1 ? `${t.slice(0, -1).join(", ")} e ${t[t.length - 1]}` : t.join(""));
 
-/** o número digitado: algarismos, com ou sem o ponto do milhar ("80.001"); vazio ou outra coisa = null */
+/** o número digitado: algarismos, com ou sem o ponto do milhar ("80.001"); vazio, zero à esquerda ("060001", engano de digitação, como no
+ *  servidor) ou outra coisa = null */
 export function folhaDigitada(v: string): number | null {
   const t = v.trim();
+  if (/^0\d/.test(t)) return null;
   if (!/^\d{1,9}$/.test(t) && !/^\d{1,3}(\.\d{3}){1,2}$/.test(t)) return null;
   const n = Number(t.replace(/\./g, ""));
   return n >= 1 ? n : null;
 }
+
+/** as folhas 1 a 50 dariam o bloco 0, que não existe (o texto do servidor; m5 do portão) */
+const BLOCO_0 = `As folhas 1 a ${POR_BLOCO} seriam o bloco 0, que não existe: o bloco 1 começa na folha ${POR_BLOCO + 1}.`;
 
 /** a folha que não começa um bloco (o aviso da r28: a 70.000 é a última do 1.399; o 1.400 começa na 70.001) */
 function naoComecaBloco(folha: number): string {
@@ -52,10 +57,10 @@ export function conferirCadastro(c: CamposDoLote, lotes: readonly LoteDaGrafica[
   const ultimaFolha = primeiraFolha + blocos * POR_BLOCO - 1;
   if (ultimaFolha > MAX_FOLHA) return { lote: null, aviso: "O número da última folha passou do limite." };
   if (primeiraFolha % POR_BLOCO !== 1) return { lote: null, aviso: naoComecaBloco(primeiraFolha) };
+  if (primeiraFolha <= POR_BLOCO) return { lote: null, aviso: BLOCO_0 };
+  // a faixa de verdade de cada lote (o pedido e o que veio fora dele), como o servidor confere (m2 do portão)
   const cruza = lotes.find((l) => l.menorFolha <= ultimaFolha && l.maiorFolha >= primeiraFolha);
-  if (cruza) {
-    return { lote: null, aviso: `As folhas ${faixaTxt(primeiraFolha, ultimaFolha)} cruzam o lote ${cruza.serie} (${faixaTxt(cruza.menorFolha, cruza.maiorFolha)}): uma folha nunca repete de um lote para outro.` };
-  }
+  if (cruza) return { lote: null, aviso: `As folhas ${faixaTxt(primeiraFolha, ultimaFolha)} cruzam o lote da série ${cruza.serie} (${faixaTxt(cruza.menorFolha, cruza.maiorFolha)}).` };
   return { lote: { serie: Number(ano), blocos, primeiraFolha, ultimaFolha }, aviso: "" };
 }
 
@@ -74,16 +79,19 @@ export function contaDoCadastro(l: CadastroLote): {
   };
 }
 
-/** um lote na lista "Os lotes" (r27), com a chegada da r28: a etiqueta (esperando a gráfica, os pulados ou todos chegaram) e o que dá para fazer */
+/** um lote na lista "Os lotes" (r27), com a chegada da r28: a etiqueta (esperando a gráfica, os pulados ou todos chegaram) e o que dá para fazer.
+ *  Marcar a chegada: enquanto não chegou o tanto pedido (a trava do pedido; decisão dele de 11/12/2026). Desfazer a chegada (fora do desenho,
+ *  decisão dele de 11/12/2026): com a chegada marcada e nenhum bloco entregue (o servidor confere também as folhas registradas). */
 export function situacaoDoLote(l: LoteDaGrafica): {
   readonly titulo: string; readonly etiqueta: string; readonly tom: "ouro" | "verm" | "verde"; readonly folhas: string; readonly linha: string;
-  readonly chegada: boolean;
+  readonly chegada: boolean; readonly desfazer: boolean;
 } {
   const base = {
     titulo: `Lote ${l.serie} · ${numero(l.pedidos)} blocos`,
     folhas: `folhas ${faixaTxt(l.primeiraFolha, l.ultimaFolha)} · blocos ${blocosTxt(l)}`,
     linha: `${numero(l.criados)} chegaram · ${numero(l.entregues)} entregues`,
-    chegada: l.pulados > 0 || l.esperando > 0
+    chegada: l.criados < l.pedidos,
+    desfazer: (l.chegadas > 0 || l.criados > 0) && l.entregues === 0
   };
   if (l.pulados > 0) return { ...base, etiqueta: l.pulados === 1 ? "1 pulado" : `${numero(l.pulados)} pulados`, tom: "verm" };
   if (l.esperando > 0) return { ...base, etiqueta: "esperando a gráfica", tom: "ouro" };
@@ -107,6 +115,7 @@ export function conferirFaixas(linhas: readonly LinhaFaixa[]): { readonly faixas
     if (de === null || ate === null) return { faixas: [], erro: FAIXA_TORTA };
     if (de > ate) return { faixas: [], erro: `Na faixa ${faixaTxt(de, ate)}, a primeira folha vem depois da última.` };
     if (de % POR_BLOCO !== 1) return { faixas: [], erro: naoComecaBloco(de) };
+    if (de <= POR_BLOCO) return { faixas: [], erro: BLOCO_0 };
     if (ate % POR_BLOCO !== 0) return { faixas: [], erro: `A folha ${numero(ate)} não fecha um bloco: o bloco ${numero(blocoDe(ate))} vai até a ${numero((blocoDe(ate) + 1) * POR_BLOCO)}.` };
     faixas.push({ primeiraFolha: de, ultimaFolha: ate });
   }
@@ -171,6 +180,40 @@ export function cruzamentoDasFaixas(faixas: readonly Faixa[], loteId: number, il
     const outro = lotes.find((l) => l.id !== loteId && l.primeiraFolha <= f.ultimaFolha && l.ultimaFolha >= f.primeiraFolha);
     if (outro) return `As folhas ${faixaTxt(f.primeiraFolha, f.ultimaFolha)} cruzam o lote da série ${outro.serie}: uma folha nunca repete de um lote para outro.`;
   }
+  return "";
+}
+
+/**
+ * A trava do pedido (decisão dele de 11/12/2026, "travar e ter o desfazer"), com o texto do servidor (finBlocos.travaDoPedido e o pulado de
+ * finBlocosDb.chegadaPorFaixas): o bloco que a gráfica pulou numa chegada anterior não existe mais (desfazer e marcar de novo); nada antes do
+ * pedido; o lote não recebe mais blocos do que pediu; fora do pedido, só o que continua logo depois dele, até a última folha mais as puladas.
+ * "" = passa. As ilhas são os blocos que existem (os que chegaram e os que esperam).
+ */
+export function travaDaChegada(l: LoteDaGrafica, faixas: readonly Faixa[], ilhas: readonly IlhaDoLote[]): string {
+  const em = [...faixas].sort((a, b) => a.primeiraFolha - b.primeiraFolha);
+  const blocos = em.flatMap((f) => Array.from({ length: (f.ultimaFolha - f.primeiraFolha + 1) / POR_BLOCO }, (_, i) => f.primeiraFolha + i * POR_BLOCO));
+  const pulado = blocos.find((p) => p >= l.primeiraFolha && p + POR_BLOCO - 1 <= l.ultimaFolha && !ilhas.some((i) => i.primeiraFolha <= p && i.ultimaFolha >= p));
+  if (pulado !== undefined) {
+    return `O bloco ${numero(blocoDe(pulado))} foi pulado pela gráfica na chegada deste lote: ele não existe. Se veio de verdade, desfaça a chegada e marque de novo, com todas as faixas.`;
+  }
+  const doPedido = `do pedido do lote (${faixaTxt(l.primeiraFolha, l.ultimaFolha)})`;
+  const antes = em.find((f) => f.primeiraFolha < l.primeiraFolha);
+  if (antes) return `A folha ${numero(antes.primeiraFolha)} vem antes ${doPedido}: confira as faixas.`;
+  const total = l.criados + blocos.length;
+  if (total > l.pedidos) return `O pedido do lote foi de ${numero(l.pedidos)} blocos; com estas faixas, chegariam ${numero(total)}: confira as faixas.`;
+  // os que chegaram dentro do pedido: os que existem nele (o pedido menos os pulados) menos os que ainda esperam (esses estão sempre no pedido)
+  const noPedido = l.pedidos - l.pulados - l.esperando + blocos.filter((p) => p + POR_BLOCO - 1 <= l.ultimaFolha).length;
+  const limite = l.ultimaFolha + (l.pedidos - noPedido) * POR_BLOCO;
+  const longe = em.find((f) => f.ultimaFolha > limite);
+  if (longe) return `As folhas ${faixaTxt(longe.primeiraFolha, longe.ultimaFolha)} ficam longe ${doPedido}: fora dele, só vale o que continua logo depois, até a folha ${numero(limite)} (o tanto que a gráfica pulou).`;
+  return "";
+}
+
+/** a data da chegada: vazia, depois de hoje ou antes do cadastro do lote (o dia do cadastro vale), com o texto do servidor ("" = passa) */
+export function erroDaData(data: string, cadastro: string | null, hoje: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return "Informe quando chegaram.";
+  if (data > hoje) return "Depois de hoje: confira a data.";
+  if (cadastro && data < cadastro) return `A chegada não pode ser antes do cadastro do lote (${cadastro.split("-").reverse().join("/")}).`;
   return "";
 }
 
@@ -245,6 +288,20 @@ export function linhasDaTrilha(trilha: readonly ItemTrilhaLote[], pedido: Faixa,
   return linhas;
 }
 
+// ---------------- o quadro do lote na lista dos blocos (r17) ----------------
+
+/** "Primeira folha 60.001 → o sistema numera os 200 blocos." e o que chegou; com a chegada por faixas, os pulados (m1 do portão) */
+export function textoDoQuadro(l: LoteGrafica | null): string {
+  if (!l) return "";
+  const base = `Primeira folha ${numero(l.primeiraFolha)} → o sistema numera os ${numero(l.blocos)} blocos.`;
+  if (l.folhasChegaram <= 0) return `${base} Ainda não chegou nenhuma folha; faltam ${numero(l.folhas)}.`;
+  if (l.folhasFaltam <= 0 && !l.pulados) return `${base} Chegaram as ${numero(l.folhas)} folhas.`;
+  const qtd = (n: number): string => (n === 1 ? "1 bloco" : `${numero(n)} blocos`);
+  const faltam = l.folhasFaltam > 0 ? `; faltam ${numero(l.folhasFaltam)}` : "";
+  const pulou = l.pulados > 0 ? `; a gráfica pulou ${qtd(l.pulados)}` : "";
+  return `${base} Chegaram ${numero(l.folhasChegaram)} folhas (${qtd(l.blocosChegaram)})${faltam}${pulou}.`;
+}
+
 // ---------------- o servidor ----------------
 
 export const lerLotes = () => pedir<ListaLotes>("/financeiro/blocos/lotes");
@@ -255,3 +312,6 @@ export const cadastrarLote = (l: CadastroLote) =>
   });
 export const marcarChegada = (loteId: number, faixas: readonly Faixa[], data: string) =>
   pedir<{ readonly blocos: number; readonly pulados: number; readonly mensagem: string }>("/financeiro/blocos/chegada", { metodo: "POST", corpo: { loteId, faixas, data } });
+/** desfazer a chegada (fora do desenho; decisão dele de 11/12/2026): o lote volta a esperar a gráfica */
+export const desfazerChegada = (loteId: number) =>
+  pedir<{ readonly blocos: number; readonly mensagem: string }>("/financeiro/blocos/desfazer-chegada", { metodo: "POST", corpo: { loteId } });

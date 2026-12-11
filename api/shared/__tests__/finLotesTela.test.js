@@ -12,7 +12,7 @@ const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES = ["blocoDe", "folhaDigitada", "conferirCadastro", "contaDoCadastro", "situacaoDoLote", "conferirFaixas", "trechosDaRegua", "avisoDosPulados",
-  "cruzamentoDasFaixas", "proximaFolhaCom", "linhasDosBlocos", "linhasDaTrilha", "horaDaTrilha"];
+  "cruzamentoDasFaixas", "proximaFolhaCom", "linhasDosBlocos", "linhasDaTrilha", "horaDaTrilha", "travaDaChegada", "erroDaData", "textoDoQuadro"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -28,14 +28,14 @@ const igual = (a, b) => expect(JSON.parse(JSON.stringify(a))).toEqual(b);
 
 // como o servidor conta (LINHA_DO_LOTE): "criados" são os blocos que chegaram (os que vieram de verdade, r28); "esperando", os que existem e ainda não chegaram
 const lote = (o) => ({ id: 3, serie: 2026, primeiraFolha: 70001, ultimaFolha: 80000, pedidos: 200, criados: 0, esperando: 200, pulados: 0, entregues: 0,
-  menorFolha: 70001, maiorFolha: 80000, chegadas: 0, ...o });
+  menorFolha: 70001, maiorFolha: 80000, chegadas: 0, cadastro: "2026-01-10", ...o });
 
 describe("o número da folha e do bloco (a conta do desenho)", () => {
   test("o bloco sai da primeira folha: 80.001 → 1.600, 80.051 → 1.601, 70.051 → 1.401", () => {
     expect([T.blocoDe(80001), T.blocoDe(80051), T.blocoDe(70051), T.blocoDe(90000)]).toEqual([1600, 1601, 1401, 1799]);
   });
   test.each([["80.001", 80001], ["80001", 80001], [" 1 ", 1], ["1.000.001", 1000001]])("a folha digitada %s vale %s", (v, n) => expect(T.folhaDigitada(v)).toBe(n));
-  test.each(["", "0", "abc", "80,001", "8.0001", "-5", "1e3", "1234567890"])("%s não é folha", (v) => expect(T.folhaDigitada(v)).toBeNull());
+  test.each(["", "0", "abc", "80,001", "8.0001", "-5", "1e3", "1234567890", "060001", "060.001", " 080001"])("%s não é folha", (v) => expect(T.folhaDigitada(v)).toBeNull());
 });
 
 describe("cadastrar o lote (r27): os três campos e a conta que o sistema faz", () => {
@@ -63,30 +63,57 @@ describe("cadastrar o lote (r27): os três campos e a conta que o sistema faz", 
     const torta = T.conferirCadastro({ ano: "2027", blocos: "200", primeira: "70000" }, []);
     expect(torta.aviso).toBe(regraServidor.blocosDoLote({ serie: 2027, primeiraFolha: 70000, totalFolhas: 10000 }).erro);
     expect(torta.lote).toBeNull();
+    // o bloco 0 não existe (m5 do portão): o mesmo texto do servidor
+    expect(T.conferirCadastro({ ano: "2027", blocos: "1", primeira: "1" }, []).aviso).toBe(regraServidor.blocosDoLote({ serie: 2027, primeiraFolha: 1, totalFolhas: 50 }).erro);
   });
   test("a folha que repete a de outro lote avisa antes de salvar (o pedido e o que veio fora dele contam)", () => {
     const lotes = [lote({ serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, menorFolha: 60001, maiorFolha: 75000 })];
     const r = T.conferirCadastro({ ano: "2027", blocos: "200", primeira: "70001" }, lotes);
-    expect(r.aviso).toBe("As folhas 70.001 a 80.000 cruzam o lote 2026 (60.001 a 75.000): uma folha nunca repete de um lote para outro.");
+    // o texto do servidor (m2 do portão: o servidor também conta o que veio fora do pedido)
+    expect(r.aviso).toBe("As folhas 70.001 a 80.000 cruzam o lote da série 2026 (60.001 a 75.000).");
     expect(r.lote).toBeNull();
     expect(T.conferirCadastro({ ano: "2027", blocos: "200", primeira: "75001" }, lotes).aviso).toBe("");
   });
 });
 
 describe("os lotes (r27, “Os lotes”), com a chegada da r28", () => {
-  test("esperando a gráfica: ouro, a chegada para marcar; nada para ver ainda", () => {
+  test("esperando a gráfica: ouro, a chegada para marcar; nada para desfazer", () => {
     igual(T.situacaoDoLote(lote({ serie: 2027, primeiraFolha: 80001, ultimaFolha: 90000 })), {
       titulo: "Lote 2027 · 200 blocos", etiqueta: "esperando a gráfica", tom: "ouro", folhas: "folhas 80.001 a 90.000 · blocos 1.600 a 1.799",
-      linha: "0 chegaram · 0 entregues", chegada: true });
+      linha: "0 chegaram · 0 entregues", chegada: true, desfazer: false });
   });
-  test("com pulados: vermelho (a cor dos pulados da r28)", () => {
+  test("com pulados: vermelho (a cor dos pulados da r28); o caso real já recebeu os 200 do pedido: nada mais chega (o I1 do portão)", () => {
     const s = T.situacaoDoLote(lote({ primeiraFolha: 60001, ultimaFolha: 70000, criados: 200, esperando: 0, pulados: 100, entregues: 6, chegadas: 1 }));
-    expect([s.etiqueta, s.tom, s.linha, s.chegada]).toEqual(["100 pulados", "verm", "200 chegaram · 6 entregues", true]);
+    expect([s.etiqueta, s.tom, s.linha, s.chegada, s.desfazer]).toEqual(["100 pulados", "verm", "200 chegaram · 6 entregues", false, false]);
     expect(T.situacaoDoLote(lote({ pulados: 1, chegadas: 1, criados: 199, esperando: 0 })).etiqueta).toBe("1 pulado");
+    // só a 1ª caixa chegou (100, sem nada fora do pedido): ainda cabe o que a gráfica mandar logo depois do pedido
+    expect(T.situacaoDoLote(lote({ primeiraFolha: 60001, ultimaFolha: 70000, criados: 100, esperando: 0, pulados: 100, chegadas: 1 })).chegada).toBe(true);
+  });
+  test("desfazer a chegada (decisão dele de 11/12/2026): só com a chegada marcada e nenhum bloco entregue", () => {
+    expect(T.situacaoDoLote(lote({ primeiraFolha: 60001, ultimaFolha: 70000, criados: 200, esperando: 0, pulados: 100, entregues: 0, chegadas: 1 })).desfazer).toBe(true);
+    expect(T.situacaoDoLote(lote({ criados: 200, esperando: 0, entregues: 1, chegadas: 1 })).desfazer).toBe(false);
+    expect(T.situacaoDoLote(lote({})).desfazer).toBe(false);
   });
   test("todos chegaram: verde, sem marcar a chegada", () => {
     const s = T.situacaoDoLote(lote({ serie: 2025, primeiraFolha: 60001, ultimaFolha: 70000, criados: 200, esperando: 0, entregues: 200, chegadas: 1 }));
-    expect([s.etiqueta, s.tom, s.linha, s.chegada]).toEqual(["todos chegaram", "verde", "200 chegaram · 200 entregues", false]);
+    expect([s.etiqueta, s.tom, s.linha, s.chegada, s.desfazer]).toEqual(["todos chegaram", "verde", "200 chegaram · 200 entregues", false, false]);
+  });
+});
+
+describe("o quadro do lote na lista dos blocos (r17; m1 do portão): o pedido, o que chegou e os pulados", () => {
+  const q = (o) => ({ id: 3, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, folhasPorBloco: 50, blocos: 200, folhas: 10000, folhasChegaram: 0, blocosChegaram: 0,
+    folhasFaltam: 10000, pulados: 0, ...o });
+  test("como o desenho escreve: nada chegou, uma parte e tudo", () => {
+    expect(T.textoDoQuadro(q({}))).toBe("Primeira folha 60.001 → o sistema numera os 200 blocos. Ainda não chegou nenhuma folha; faltam 10.000.");
+    expect(T.textoDoQuadro(q({ folhasChegaram: 5000, blocosChegaram: 100, folhasFaltam: 5000 }))).toBe("Primeira folha 60.001 → o sistema numera os 200 blocos. Chegaram 5.000 folhas (100 blocos); faltam 5.000.");
+    expect(T.textoDoQuadro(q({ folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0 }))).toBe("Primeira folha 60.001 → o sistema numera os 200 blocos. Chegaram as 10.000 folhas.");
+  });
+  test("o caso real da r28 (5.000 folhas puladas e 5.000 fora do pedido): não diz que chegaram as 10.000 do pedido", () => {
+    expect(T.textoDoQuadro(q({ folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100 })))
+      .toBe("Primeira folha 60.001 → o sistema numera os 200 blocos. Chegaram 10.000 folhas (200 blocos); a gráfica pulou 100 blocos.");
+    expect(T.textoDoQuadro(q({ folhasChegaram: 9950, blocosChegaram: 199, folhasFaltam: 0, pulados: 1 })))
+      .toBe("Primeira folha 60.001 → o sistema numera os 200 blocos. Chegaram 9.950 folhas (199 blocos); a gráfica pulou 1 bloco.");
+    expect(T.textoDoQuadro(null)).toBe("");
   });
 });
 
@@ -105,6 +132,10 @@ describe("a chegada (r28): as faixas que vieram de verdade", () => {
       .toBe(servidor([{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 64951, ultimaFolha: 66000 }]));
     expect(T.conferirFaixas([{ de: "60001", ate: "" }]).erro).toBe(servidor([{ primeiraFolha: 60001, ultimaFolha: "" }]));
     expect(T.conferirFaixas([{ de: "51", ate: "50100" }]).erro).toBe(servidor([{ primeiraFolha: 51, ultimaFolha: 50100 }]));
+    // m5 do portão: o bloco 0 e o zero à esquerda
+    expect(T.conferirFaixas([{ de: "1", ate: "50" }]).erro).toBe(servidor([{ primeiraFolha: 1, ultimaFolha: 50 }]));
+    expect(T.conferirFaixas([{ de: "060001", ate: "65000" }]).erro).toBe(servidor([{ primeiraFolha: "060001", ultimaFolha: "65000" }]));
+    expect(T.conferirFaixas([{ de: "60001", ate: "065.000" }]).erro).toBe(servidor([{ primeiraFolha: "60001", ultimaFolha: "065.000" }]));
   });
   test("nada vem preenchido (I1 do portão; a r28: “digite o que veio”): a faixa começa vazia e o botão só liga com o que se digitou", () => {
     const tela = fs.readFileSync(path.join(PASTA, "telas", "blocos", "LoteChegada.svelte"), "utf8");
@@ -145,6 +176,42 @@ describe("a chegada (r28): as faixas que vieram de verdade", () => {
     expect(T.cruzamentoDasFaixas([{ primeiraFolha: 65001, ultimaFolha: 70000 }, { primeiraFolha: 70001, ultimaFolha: 76000 }], 3, ilhas, lotes))
       .toBe("As folhas 70.001 a 76.000 cruzam o lote da série 2027: uma folha nunca repete de um lote para outro.");
     expect(T.cruzamentoDasFaixas([{ primeiraFolha: 65001, ultimaFolha: 75000 }], 3, ilhas, lotes)).toBe("");
+  });
+  test("a trava do pedido (decisão dele de 11/12/2026), com o texto do servidor: antes, acima da quantidade e longe do pedido", () => {
+    const fresco = lote({ primeiraFolha: 60001, ultimaFolha: 70000 });
+    const esperando = [{ primeiraFolha: 60001, ultimaFolha: 70000, chegou: false }];
+    const servidor = (fx, antes = { chegaram: 0, chegaramNoPedido: 0 }) => {
+      const v = regraServidor.faixasDaChegada(fx);
+      return regraServidor.travaDoPedido({ pedido: { primeiraFolha: 60001, ultimaFolha: 70000 }, faixas: v.faixas, blocos: v.blocos, ...antes });
+    };
+    for (const fx of [
+      [{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }],
+      [{ primeiraFolha: 60001, ultimaFolha: 70000 }, { primeiraFolha: 900001, ultimaFolha: 900050 }],
+      [{ primeiraFolha: 60001, ultimaFolha: 110000 }],
+      [{ primeiraFolha: 59001, ultimaFolha: 65000 }],
+      [{ primeiraFolha: 600001, ultimaFolha: 610000 }],
+      [{ primeiraFolha: 60001, ultimaFolha: 69950 }, { primeiraFolha: 900001, ultimaFolha: 900050 }]
+    ]) expect(T.travaDaChegada(fresco, fx, esperando)).toBe(servidor(fx));
+    expect(T.travaDaChegada(fresco, [{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }], esperando)).toBe("");
+    // depois da chegada do caso real: o que já chegou conta (dentro e fora do pedido)
+    const chegou = lote({ primeiraFolha: 60001, ultimaFolha: 70000, criados: 100, esperando: 0, pulados: 100, chegadas: 1 });
+    const ilhas = [{ primeiraFolha: 60001, ultimaFolha: 65000, chegou: true }];
+    expect(T.travaDaChegada(chegou, [{ primeiraFolha: 70001, ultimaFolha: 75000 }], ilhas)).toBe("");
+    expect(T.travaDaChegada(chegou, [{ primeiraFolha: 75001, ultimaFolha: 75050 }], ilhas)).toBe(servidor([{ primeiraFolha: 75001, ultimaFolha: 75050 }], { chegaram: 100, chegaramNoPedido: 100 }));
+  });
+  test("os pulados de uma chegada anterior não entram depois (o I1 do portão): o texto do servidor", () => {
+    const chegou = lote({ primeiraFolha: 60001, ultimaFolha: 70000, criados: 200, esperando: 0, pulados: 100, chegadas: 1 });
+    const ilhas = [{ primeiraFolha: 60001, ultimaFolha: 65000, chegou: true }, { primeiraFolha: 70001, ultimaFolha: 75000, chegou: true }];
+    expect(T.travaDaChegada(chegou, [{ primeiraFolha: 65001, ultimaFolha: 70000 }], ilhas))
+      .toBe("O bloco 1.300 foi pulado pela gráfica na chegada deste lote: ele não existe. Se veio de verdade, desfaça a chegada e marque de novo, com todas as faixas.");
+    // antes de qualquer chegada, os blocos do pedido esperam a gráfica: nada é pulado
+    expect(T.travaDaChegada(lote({ primeiraFolha: 60001, ultimaFolha: 70000 }), [{ primeiraFolha: 65001, ultimaFolha: 70000 }], [{ primeiraFolha: 60001, ultimaFolha: 70000, chegou: false }])).toBe("");
+  });
+  test("a data da chegada: vazia, depois de hoje e antes do cadastro do lote (o dia do cadastro vale)", () => {
+    expect(T.erroDaData("", "2026-01-10", "2026-02-05")).toBe("Informe quando chegaram.");
+    expect(T.erroDaData("2026-02-06", "2026-01-10", "2026-02-05")).toBe("Depois de hoje: confira a data.");
+    expect(T.erroDaData("2026-01-09", "2026-01-10", "2026-02-05")).toBe("A chegada não pode ser antes do cadastro do lote (10/01/2026).");
+    expect(T.erroDaData("2026-01-10", "2026-01-10", "2026-02-05")).toBe("");
   });
   test("o próximo lote começa depois da maior folha, contando o que veio fora do pedido", () => {
     expect(T.proximaFolhaCom(70001, [{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }])).toBe(75001);

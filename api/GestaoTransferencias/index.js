@@ -15,10 +15,12 @@ const { criarNotificacao } = require("../shared/notificacoes");
 
 const NAO_EXISTE = { sucesso: false, mensagem: regras.MSG.NAO_EXISTE };
 const responder = (context, status, body) => { context.res = { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body }; };
-// O que a tela pode fazer com o pedido (os botões): decidir, cancelar.
+// O que a tela pode fazer com o pedido (os botões): decidir, cancelar. #147: pela visão para AGIR ("pessoas" de verdade): quem só vê ("pessoas_ver") lê o
+// pedido sem os botões.
 function comAcoes(visao, membroIdDeQuem, t) {
-  return { ...t, podeDecidir: t.situacao === "PENDENTE" && t.regra === "ENTRE_AREAS" && !!regras.papelParaDecidir(visao, t.destinoNome),
-    podeCancelar: regras.podeCancelar(visao, membroIdDeQuem, t) };
+  const age = auth.visaoParaAgir(visao, "pessoas");
+  return { ...t, podeDecidir: t.situacao === "PENDENTE" && t.regra === "ENTRE_AREAS" && !!regras.papelParaDecidir(age, t.destinoNome),
+    podeCancelar: !!age && regras.podeCancelar(age, membroIdDeQuem, t) };
 }
 
 module.exports = async function (context, req) {

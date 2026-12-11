@@ -1,0 +1,56 @@
+name: Sistema - permissão do banco do juntar fichas (só leitura)
+
+# #110 (09/12/2026): antes da importação dos membros, provar que o usuário do banco tem o ALTER que o juntar fichas (DISABLE TRIGGER) e o desfazer
+# (SET IDENTITY_INSERT) pedem. É uma LEITURA: a consulta (api/shared/permissaoJuntar.js) só pergunta ao banco a permissão de quem está conectado e
+# não muda nada. Usa o mesmo segredo da conexão que o deploy grava no aplicativo (SECRETS.md: uma senha só no servidor SQL).
+#
+# Só roda à mão (Actions -> este fluxo -> Run workflow), escolhendo o banco. O registro de um repositório público é público: o script imprime só
+# números e o veredito, nunca o usuário, o servidor nem a mensagem do driver. A última linha diz "PERMISSAO OK" ou "FALTA O ALTER (...)".
+# Se o firewall do banco recusar o IP do runner (40615), é só disparar de novo: outro runner vem com outro IP.
+on:
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: "Qual banco conferir"
+        required: true
+        type: choice
+        options:
+          - homologacao
+          - producao
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Instalar as dependências da API (só as de produção)
+        working-directory: api
+        run: npm ci --omit=dev
+
+      # Um passo por banco, cada um com o seu segredo (portão de 10/12/2026, M-2): o segredo vazio chega vazio ao script, que para ("Defina
+      # SQL_CONNECTION_STRING") e a tarefa falha. Antes, com o atalho "producao && prod || homolog", o da produção vazio caía no da homologação e o
+      # relatório dizia "producao" com o veredito do outro banco.
+      - name: Conferir a permissão (só leitura) - produção
+        if: inputs.ambiente == 'producao'
+        working-directory: api
+        env:
+          AMBIENTE: producao
+          SQL_CONNECTION_STRING: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
+        run: node scripts/conferir-permissao-juntar.js
+
+      - name: Conferir a permissão (só leitura) - homologação
+        if: inputs.ambiente == 'homologacao'
+        working-directory: api
+        env:
+          AMBIENTE: homologacao
+          SQL_CONNECTION_STRING: ${{ secrets.AZURE_SQL_CONNECTION_STRING_HOMOLOG }}
+        run: node scripts/conferir-permissao-juntar.js

@@ -47,7 +47,7 @@ async function abrir(perfil, largura, ir, mexer) {
   if (mexer) mexer(estado);
   const ctx = await nav.createBrowserContext();
   const page = await ctx.newPage();
-  await page.setViewport({ width: largura, height: 800, isMobile: true, hasTouch: true });
+  await page.setViewport({ width: largura, height: 800, isMobile: largura < 700, hasTouch: largura < 700 });
   const erros = [];
   page.on("pageerror", (e) => erros.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) erros.push(m.text()); });
@@ -58,7 +58,7 @@ async function abrir(perfil, largura, ir, mexer) {
     try { corpo = req.postData() ? JSON.parse(req.postData()) : null; } catch (_) { corpo = req.postData(); }
     const r = u.pathname.startsWith("/api/") ? responder(estado, req.method(), u, corpo) : null;
     if (!r) { req.continue(); return; }
-    req.respond({ status: r.status || 200, contentType: "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(r.corpo) });
+    req.respond({ status: r.status || 200, contentType: r.tipo || "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: r.texto !== undefined ? r.texto : JSON.stringify(r.corpo) });
   });
   const s = PERFIS[perfil];
   const sessao = { authToken: `tok-${perfil}-simulado`, authNome: s.authNome, authPermissoes: JSON.stringify(s.authPermissoes), authMatricula: s.authMatricula, authNivel: s.authNivel, authGeral: s.authGeral };
@@ -223,6 +223,60 @@ async function carteirinhas(largura) {
   ok(s.estado.pedidos.some((p) => p.metodo === "POST" && p.caminho === "/carteirinhas/ativar/54"), `${rot}: o pedido de usar o modelo guardado vai ao servidor`);
   await fim(s, rot);
 }
+// a importação do sistema pago (só a Geral): no passo 2, as listas e o "Baixar"; no resultado, a trilha e o "Baixar"
+async function importarPrevia(largura) {
+  const rot = `importar, os números ${largura} (Geral)`;
+  const s = await abrir("geral", largura, { tela: "importar" });
+  ok(await visivel(s.page, ".imp h2", "Matrícula a acertar (2)"), `${rot}: a lista "Matrícula a acertar" aparece`);
+  ok(pediu(s.estado, "/importacao-membros/lista", "filtro=acertar"), `${rot}: a lista é lida do servidor`);
+  ok((await textoTela(s.page)).includes("Otávio Teste Planilha"), `${rot}: a pessoa da lista aparece, com o número que recebe`);
+  ok(await clicar(s.page, ".imp button", "Ver as 1"), `${rot}: abre as possíveis repetidas`);
+  ok((await textoTela(s.page)).includes("Quitéria Teste Planilha"), `${rot}: a possível repetida aparece`);
+  await rolarPara(s.page, "Matrícula a acertar");
+  await foto(s, "importar-numeros", largura);
+  ok(await clicar(s.page, ".imp button", "Baixar a lista, sem CPF"), `${rot}: toca em "Baixar a lista, sem CPF"`);
+  ok(pediu(s.estado, "/importacao-membros/lista.csv", "importacaoId=9"), `${rot}: a lista sem CPF é pedida ao servidor`);
+  ok(await visivel(s.page, ".imp button", "Confirmar e trazer"), `${rot}: o "Confirmar" continua lá`);
+  await fim(s, rot);
+}
+async function importarFeita(largura) {
+  const rot = `importar, o resultado ${largura} (Geral)`;
+  const s = await abrir("geral", largura, { tela: "importar" }, (e) => { e.importacaoFeita = true; });
+  ok(await visivel(s.page, ".imp h2", "A trilha"), `${rot}: a trilha aparece`);
+  ok((await textoTela(s.page)).includes("importou"), `${rot}: a trilha diz quem importou`);
+  await rolarPara(s.page, "A trilha");
+  await foto(s, "importar-trilha", largura);
+  ok(await clicar(s.page, ".imp button", "Baixar a lista do que aconteceu"), `${rot}: toca em "Baixar a lista do que aconteceu"`);
+  ok(pediu(s.estado, "/importacao-membros/lista.csv", "importacaoId=9"), `${rot}: a lista é pedida ao servidor`);
+  await fim(s, rot);
+}
+
+// o notebook continua como era (os pedaços que passaram a servir aos dois: o lugar do painel, o filtro dos avisos, a 4ª coluna da fila, os cartões
+// da ficha, os modelos guardados, as listas e a trilha da importação)
+async function notebook() {
+  const rot = "notebook 1280 (Geral)";
+  let s = await abrir("geral", 1280, { tela: "painel" });
+  ok(await visivel(s.page, ".painel .esc button.botao", "Sede administrativa"), `${rot}: o chip da congregação no cabeçalho`);
+  ok(await visivel(s.page, ".painel button", "Ajustar os gráficos"), `${rot}: "Ajustar os gráficos" (a gaveta)`);
+  ok(!(await visivel(s.page, ".painel .esc button.botao", "Mostrar:")), `${rot}: o chip "Mostrar" é só do celular`);
+  ok(await visivel(s.page, ".painel .avisos-col button", "Tudo da Igreja"), `${rot}: o filtro dos avisos na coluna da direita`);
+  ok(!(await visivel(s.page, ".painel button", "Ver todos os avisos")), `${rot}: "Ver todos os avisos" é só do celular`);
+  await fim(s, `${rot}, painel`);
+  s = await abrir("geral", 1280, { tela: "fila" });
+  ok((await s.page.evaluate(() => document.querySelectorAll(".fila .quadro > section.col").length)) === 4, `${rot}: a fila com as 4 colunas`);
+  ok(await visivel(s.page, ".fila .quadro button", "~Elias Teste Sozinho"), `${rot}: quem entrou sozinho na 4ª coluna`);
+  await fim(s, `${rot}, fila`);
+  s = await abrir("geral", 1280, { tela: "ficha", id: 4101, secao: "resumo" });
+  ok(await visivel(s.page, ".sv button", "Mostrar"), `${rot}: o "Mostrar" do CPF na ficha`);
+  await fim(s, `${rot}, ficha`);
+  s = await abrir("geral", 1280, { tela: "carteirinhas", congregacaoId: null });
+  ok(await visivel(s.page, ".pilha button", "Editar o modelo") && await visivel(s.page, ".pilha button", "Usar este modelo"), `${rot}: editar e usar o modelo`);
+  await fim(s, `${rot}, carteirinhas`);
+  s = await abrir("geral", 1280, { tela: "importar" });
+  ok(await visivel(s.page, ".imp .cab span", "Pessoa"), `${rot}: a tabela da matrícula a acertar com o cabeçalho`);
+  await fim(s, `${rot}, importar`);
+}
+
 const PARTES_VIDA = ["Família", "Vida espiritual", "Na igreja", "Contato", "Transferências", "Escola Bíblica"];
 async function minhaVida(largura) {
   const rot = `minha vida ${largura} (membro)`;
@@ -245,8 +299,9 @@ async function minhaVida(largura) {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, pessoas, ficha, fila, completar, repetidas, carteirinhas, minhaVida };
+  const provas = { painel, soVe, pessoas, ficha, fila, completar, repetidas, carteirinhas, importarPrevia, importarFeita, minhaVida };
   try {
+    if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     for (const largura of [360, 412]) {
       for (const [nome, f] of Object.entries(provas)) {
         if (so && !so.includes(nome)) continue;

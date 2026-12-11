@@ -44,6 +44,24 @@ const dupla = (a, b, onde, marcada, nomeA, nomeB) => ({
 });
 const modelo = (modeloId, nome, publico, ativo, usadoPor) => ({ modeloId, nome, publico, ativo, desenho: null, arteFrente: null, arteVerso: null, versao: "1", usadoPor });
 
+// a importação do sistema pago (só a Geral): a prévia (o passo 2) ou a feita (o resultado); as listas sem CPF nem contato
+const resumoImp = (extra = {}) => Object.assign({
+  total: 210, vazias: 0, totalColunas: 11, novas: 205, quadros: { comMatricula: 202, acertar: 2, repetidas: 1 }, congregacoesReconhecidas: 3, jaExistem: 0,
+  primeiraMatriculaNova: 5001, problemas: 5, numeroNovo: 2, possivelRepetida: 1, semCongregacao: 0, separador: ";",
+  colunas: { lista: [{ indice: 0, coluna: "MATRICULA", campo: "matricula" }, { indice: 1, coluna: "NOME", campo: "nome" }], escolhidas: true }, avisosGerais: []
+}, extra);
+const itemImp = (linha, nome, extra) => Object.assign({ linha, matricula: "0", nome, acao: "NOVA", matriculaFinal: null, motivos: [],
+  detalhe: { motivoNumero: "ZERO", dono: null, repetidaDe: null, recebe: 5000 + linha, prevista: true } }, extra);
+function estadoImp(feita) {
+  if (!feita) return { feita: false, emAndamento: false, restantes: null, retrato: null, campos: [], guarda: { diasPrevia: 7, diasFora: 30 },
+    importacao: { importacaoId: 9, situacao: "PREVIA", nomeArquivo: "membros.csv", criadaEm: "2026-10-04T12:00:00Z", confirmadaEm: null, concluidaEm: null, resumo: resumoImp() } };
+  return { feita: true, emAndamento: false, restantes: 0, campos: [], guarda: { diasPrevia: 7, diasFora: 30 }, resto: null,
+    importacao: { importacaoId: 9, situacao: "CONCLUIDA", nomeArquivo: "membros.csv", criadaEm: "2026-10-03T12:00:00Z", confirmadaEm: "2026-10-03T13:00:00Z", concluidaEm: "2026-10-03T13:20:00Z",
+      resumo: resumoImp({ resultado: { importadas: 205, fora: 5, numeroNovo: 2, possivelRepetida: 1, semCongregacao: 0 } }) },
+    retrato: { confirmadaPor: "João da Silva", matriculasNovas: { total: 2, de: 5001, ate: 5002 }, quadros: { comMatricula: 202, acertar: 2, repetidas: 1 },
+      porArea: [{ area: "Área 3", semCongregacao: false, congregacoes: 2, fichas: 160, completas: 10 }, { area: "Área 5", semCongregacao: false, congregacoes: 1, fichas: 45, completas: 0 }] } };
+}
+
 /** o estado de uma página: os pedidos gravados e o que cada rota responde (as provas mudam o que precisarem) */
 function novoEstado() {
   return {
@@ -115,6 +133,15 @@ function responder(estado, metodo, u, corpo) {
     estado.modelos = estado.modelos.map((x) => (x.publico === alvo.publico ? Object.assign({}, x, { ativo: x.modeloId === alvo.modeloId }) : x));
     return json({ mensagem: `"${alvo.nome}" passa a sair para os membros.` });
   }
+  if (p === "/importacao-membros") { registra(); return json(estadoImp(!!estado.importacaoFeita)); }
+  if (p === "/importacao-membros/lista") {
+    registra();
+    const itens = q("filtro") === "repetidas"
+      ? [itemImp(40, "Quitéria Teste Planilha", { detalhe: { motivoNumero: null, dono: null, repetidaDe: { linha: 12, matricula: null, nome: "Quitéria Teste" }, recebe: null, prevista: false } })]
+      : [itemImp(7, "Otávio Teste Planilha"), itemImp(9, "Priscila Teste Planilha")];
+    return json({ total: itens.length, pagina: 1, porPagina: 100, itens });
+  }
+  if (p === "/importacao-membros/lista.csv") { registra(); return { status: 200, texto: "linha;nome;o que aconteceu\n7;Otávio Teste Planilha;matrícula nova\n", tipo: "text/csv; charset=utf-8" }; }
   // a minha vida (o membro comum)
   if (/^\/meus-dados\//.test(p) && metodo === "GET") { registra(); return json({ dados: { nome: "Rute Teste Membro" }, campos: [] }); }
   if (/^\/minha-linha-do-tempo\//.test(p)) { registra(); return json({ membroId: 4501, nome: "Rute Teste Membro", congregacao: "Vila Nova", situacao: "EM_COMUNHAO", dataAdmissao: "2015-05-05", eventos: [], total: 0, vidaEspiritual: null }); }

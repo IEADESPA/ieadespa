@@ -16,6 +16,7 @@
 // GET /api/congregacoes -> lista (inclusive inativas), com dirigenteAtual calculado
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
+const { acessoVigente } = require("../shared/dataBrasilia");
 
 // Subconsulta reaproveitada pelo GET: mesmo critério de "quem dirige essa
 // congregação hoje" usado em api/shared/universo.js (composição da CLI) —
@@ -29,7 +30,7 @@ const DIRIGENTE_ATUAL_SQL = `
     JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome = 'Dirigente de Congregação'
     JOIN MembroReferencia m ON m.MembroId = l.MembroId
     WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = c.CongregacaoId
-      AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+      AND ${acessoVigente("l")}
     ORDER BY l.LiderancaId DESC
   ) dirigente
 `;

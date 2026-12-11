@@ -7,6 +7,7 @@
 // GET /api/congregacoes-publico          -> lista todas as ativas
 // GET /api/congregacoes-publico/{slug}   -> uma congregação por slug
 const { getPool, sql } = require("../shared/db");
+const { acessoVigente } = require("../shared/dataBrasilia");
 
 // O catálogo interno numera pra ordenar a administração ("11 - Nova
 // Jerusalém") — esse número não tem nenhum sentido pro visitante do site,
@@ -26,7 +27,7 @@ const SELECT_PUBLICO = `
     JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome = 'Dirigente de Congregação'
     JOIN MembroReferencia m ON m.MembroId = l.MembroId
     WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = c.CongregacaoId
-      AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+      AND ${acessoVigente("l")}
     ORDER BY l.LiderancaId DESC
   ) dirigente
   WHERE c.Ativa = 1

@@ -26,7 +26,7 @@
 const { sql } = require("./db");
 const { registrarAuditoria } = require("./auditoria");
 const cp = require("./cuidadoPastoral");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const { notificarAgora, lerPrazoDias } = require("./canaisDb");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
 const { ancestraisTerritoriais } = require("./escopo");
@@ -126,7 +126,7 @@ async function liderancaDoTerritorio(pool, congregacaoId) {
     .input("rg", sql.Int, anc.regiaoId || null).input("q", sql.Int, anc.quadranteId || null).input("d", sql.Int, anc.distritoId || null).query(`
     SELECT DISTINCT l.EscopoTipo, m.MembroId AS membroId, m.Nome AS nome, m.Email AS email, m.CargoMinisterial
     FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
-    WHERE (',' + p.Permissoes + ',') LIKE @perm AND m.Status = 'ATIVO' AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE)) AND l.DepartamentoId IS NULL
+    WHERE (',' + p.Permissoes + ',') LIKE @perm AND m.Status = 'ATIVO' AND ${acessoVigente("l")} AND l.DepartamentoId IS NULL
       AND ((l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c) OR (l.EscopoTipo = 'AREA' AND l.EscopoId = @a) OR (l.EscopoTipo = 'REGIAO' AND l.EscopoId = @rg)
         OR (l.EscopoTipo = 'QUADRANTE' AND l.EscopoId = @q) OR (l.EscopoTipo = 'DISTRITO' AND l.EscopoId = @d) OR l.EscopoTipo = 'GLOBAL')`);
   const t = { CONGREGACAO: [], AREA: [], REGIAO: [], QUADRANTE: [], DISTRITO: [], GERAL: [] };
@@ -145,7 +145,7 @@ async function dirigenteDa(pool, congregacaoId) {
   return (await pool.request().input("c", sql.Int, congregacaoId).input("papel", sql.NVarChar(100), PAPEL_DIRIGENTE).query(`
     SELECT TOP 1 m.MembroId AS membroId, m.Nome AS nome, m.Email AS email FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome = @papel
     JOIN MembroReferencia m ON m.MembroId = l.MembroId
-    WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND m.Status = 'ATIVO' AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+    WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND m.Status = 'ATIVO' AND ${acessoVigente("l")}
     ORDER BY l.LiderancaId DESC`)).recordset[0] || null;
 }
 async function ehPastor(pool, membroId) {
@@ -1178,7 +1178,7 @@ async function regioesSemSuperintendente(pool) {
     FROM Regioes rg JOIN Areas a ON a.RegiaoId = rg.RegiaoId JOIN Congregacoes c ON c.AreaId = a.AreaId AND c.Ativa = 1
     WHERE NOT EXISTS (SELECT 1 FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
                       WHERE l.EscopoTipo = 'REGIAO' AND l.EscopoId = rg.RegiaoId AND (',' + p.Permissoes + ',') LIKE @perm AND m.Status = 'ATIVO'
-                        AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE)))
+                        AND ${acessoVigente("l")})
     GROUP BY rg.RegiaoId, rg.Nome ORDER BY rg.Nome`);
   return r.recordset.map((x) => ({ regiaoId: x.RegiaoId, nome: x.Nome, congregacoes: Number(x.Congregacoes) || 0 }));
 }

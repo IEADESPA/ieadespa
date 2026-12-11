@@ -105,7 +105,11 @@ module.exports = async function (context, req) {
     const fonte = corpo.campos && typeof corpo.campos === "object" && !Array.isArray(corpo.campos) ? corpo.campos : {};
     const campos = {};
     for (const k of CAMPOS) if (Object.prototype.hasOwnProperty.call(fonte, k)) campos[k] = fonte[k];
-    r = await pdb.completar(pool, { id, campos, papel, por: eu, versaoLida, ...confirmacoes });
+    // #156: os campos já ficaram gravados (a 1ª transação) quando a trava do aceite não vem: 409 dizendo isso; outro erro continua erro, no log
+    try { r = await pdb.completar(pool, { id, campos, papel, por: eu, versaoLida, ...confirmacoes }); } catch (e) {
+      if (!pdb.ehTravaQueNaoVeio(e)) { context.log.error("[PreCadastros] completar:", e && e.message); throw e; }
+      return responder(context, 409, { sucesso: false, mensagem: regras.MSG.GUARDADO_OCUPADA });
+    }
   } else {
     // a trava que não veio (ou o pedido dela cortado pelo driver): a transação foi desfeita, nada aceito; 409 "tente de novo", não 500 (#154).
     // Outro erro (inclusive o corte de outra consulta) continua erro, registrado (I-1 do portão de 10/12/2026).

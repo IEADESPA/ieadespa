@@ -315,9 +315,10 @@ Cada versão parte da base da anterior (`BASE=...`):
   acesso até 31/12/2027: às 21h00 e às 23h59 de Belém (já 01/01 em UTC) o dirigente ainda aparece no site e na Estrutura, entra e lê as
   congregações, vê o próprio papel em "Delegações", e quem recebeu a delegação até 31/12 ainda a vê; às 23h59 a delegação até 31/12 ainda se cria;
   à 00h00 de 01/01 tudo acaba junto (o site, a Estrutura, o login, "Delegações" e a delegação recusada sem gravar); o prazo em meses dado às 21h
-  conta do dia de Belém (1 mês até 31/01/2028; renovado, 2 meses até 29/02/2028). Resultado de referência (11/12/2026): **25/25**. No código de
-  antes, 14/25: o site, a Estrutura, "Delegações" e a delegação recebida tratavam o acesso como vencido às 21h e às 23h59, a delegação das 23h59
-  era recusada e os meses iam a 01/02 e 01/03.
+  conta do dia de Belém (1 mês até 31/01/2028; renovado, 2 meses até 29/02/2028); os avisos da segurança da congregação (`criseSegurancaDb.detectar`)
+  alcançam quem recebeu a delegação até 31/12 às 21h e às 23h59, e não à 00h00 (o portão de 11/12/2026). Resultado de referência (11/12/2026):
+  **35/35**. No código de antes, 14/25: o site, a Estrutura, "Delegações" e a delegação recebida tratavam o acesso como vencido às 21h e às 23h59,
+  a delegação das 23h59 era recusada e os meses iam a 01/02 e 01/03; sem a correção da crise, 33/35 (a delegação fora do aviso às 21h e às 23h59).
 - **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
   `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam
@@ -362,7 +363,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na
   fila, o lançar com a trava do CPF presa fica PENDENTE, e o aceitar com ela ainda presa responde 409 "tente de novo", sem gravar. Solta a trava, o
   aceitar entra (ACEITO, com a ficha). Resultado de referência (10/12/2026): **7/7**. No código de antes, 5/7: a recusa do Rateio só veio aos 15 s e o
-  aceitar deu erro.
+  aceitar deu erro. Desde a #156 (11/12/2026), também o completar com a trava presa: 409 "os dados foram guardados", os campos gravados, nenhuma
+  ficha; a versão velha recusada sem esperar a trava; solta a trava, a versão nova da fila entra no rol (**17/17**; sem a #156, 16/17: o erro sobe).
 - **As decisões de 09/12/2026 para o Membros ir à produção** (ramo `membros-ajustes-0912`; sem migração), base `cenario-500-190`; cada roteiro monta
   o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"): a secretaria liga como sempre; a lista do membro só traz o
   parente que a secretaria ligou (o que ele ligou sozinho antes e o que outro membro ligou a ele não mostram o nome); ligar e desligar pelo membro

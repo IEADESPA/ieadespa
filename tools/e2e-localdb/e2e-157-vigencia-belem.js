@@ -7,7 +7,9 @@
 //   2. às 23h59 a delegação até 31/12 ainda se cria; à 00h00 de 01/01 já não ("já passou");
 //   3. à 00h00 de 01/01 o acesso acabou em todo lugar ao mesmo tempo: o site e a Estrutura sem o dirigente, o login sem a permissão, o papel fora de
 //      "Delegações", a delegação recebida fora;
-//   4. o prazo em meses dado às 21h de 31/12 conta do dia de Belém: 1 mês vai a 31/01/2028 (no dia UTC seria 01/02) e, renovado, 2 meses vão a 29/02/2028.
+//   4. o prazo em meses dado às 21h de 31/12 conta do dia de Belém: 1 mês vai a 31/01/2028 (no dia UTC seria 01/02) e, renovado, 2 meses vão a 29/02/2028;
+//   5. os avisos da segurança da congregação (criseSegurancaDb.detectar, a função de verdade): quem recebeu a delegação até 31/12 ainda é avisado às
+//      21h00 e às 23h59 e já não à 00h00, como no login (o portão de 11/12/2026, I-1: a janela da delegação ficara no dia UTC).
 process.env.AUTH_SECRET = "segredo-do-roteiro-vigencia-belem-157-" + "x".repeat(24);
 const RELOGIO = require("./relogio");   // antes do lib.js: o relógio do Node e o do banco andam juntos
 const L = require("./lib");
@@ -17,7 +19,7 @@ const sessaoLideranca = require(path.join(API, "shared/sessaoLideranca.js"));
 const { hojeBrasilia } = require(path.join(API, "shared/dataBrasilia.js"));
 
 const BASE_ID = 3157000;
-const ID = { geral: BASE_ID + 1, dirigente: BASE_ID + 2, auxiliar: BASE_ID + 3, novo: BASE_ID + 4 };
+const ID = { geral: BASE_ID + 1, dirigente: BASE_ID + 2, auxiliar: BASE_ID + 3, novo: BASE_ID + 4, seguranca: BASE_ID + 5, guarda: BASE_ID + 6 };
 const ULTIMO_DIA = "2027-12-31";
 const MEIO_DIA = "2027-12-31T15:00:00Z";      // 12h00 de 31/12 em Belém
 const AS_21H = "2028-01-01T00:00:00Z";        // 21h00 de 31/12 em Belém (01/01 em UTC)
@@ -47,6 +49,8 @@ async function principal() {
   await pessoa(ID.dirigente, "Dirigente Até O Fim Do Ano E2E157");
   await pessoa(ID.auxiliar, "Auxiliar Que Recebe E2E157");
   await pessoa(ID.novo, "Obreiro Do Prazo Em Meses E2E157");
+  await pessoa(ID.seguranca, "Responsável Pela Segurança E2E157");
+  await pessoa(ID.guarda, "Guarda Que Recebe E2E157");
   const geral = () => L.GERAL(ID.geral, ["permissoes", "pessoas", "catalogos"]);
 
   const NOME_AUXILIAR = "Auxiliar de Vigência E2E157";
@@ -129,6 +133,27 @@ async function principal() {
   const doisMeses = await chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: geral(), corpo: { membroId: ID.novo, papelId: papelAuxiliar, escopoTipo: "CONGREGACAO", escopoId: cong, duracaoMeses: 2 } });
   const ate2 = await ate();
   ok(doisMeses.body && doisMeses.body.sucesso === true && ate2 === "2028-02-29", "a renovação por 2 meses, às 21h de 31/12, vai a 29/02/2028 (não 01/03)", `${resumo(doisMeses)} ${ate2}`);
+
+  console.log("== 5. os avisos da segurança: a delegação vale até o fim do dia de Belém, como no login ==");
+  RELOGIO.fixar(MEIO_DIA);
+  const crise = require(path.join(API, "shared/criseSegurancaDb.js"));
+  const NOME_SEGURANCA = "Segurança da Congregação E2E157";
+  const criouSeg = await chamarRota("GestaoCatalogos/index.js", { metodo: "POST", token: geral(), binding: { catalogo: "papeis" }, corpo: { nome: NOME_SEGURANCA, nivel: "CONGREGACAO", permissoes: ["seguranca_congregacao"] } });
+  const papelSeg = await escalar("SELECT PapelId FROM Papeis WHERE Nome = @n", { n: NOME_SEGURANCA });
+  ok(!!papelSeg, "o papel da segurança da congregação criado pela rota da tela", resumo(criouSeg));
+  const lidSeg = (await q(`INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) OUTPUT INSERTED.LiderancaId
+    VALUES (@m, @p, 'CONGREGACAO', @c)`, { m: ID.seguranca, p: papelSeg, c: cong }))[0].LiderancaId;
+  const delSeg = await chamarRota("GestaoDelegacoes/index.js", { metodo: "POST", token: await entrar(ID.seguranca),
+    corpo: { liderancaId: lidSeg, delegadoMembroId: ID.guarda, dataInicio: ULTIMO_DIA, dataFim: ULTIMO_DIA, motivo: "Férias de mentira E2E157" } });
+  ok(delSeg.status === 201, "ao meio-dia de 31/12 quem cuida da segurança delega o papel até 31/12", resumo(delSeg));
+  // a congregação do roteiro não tem plano de emergência: o aviso "SEGURANCA_PLANO_REVISAO" vai a quem cuida da segurança dela
+  const avisados = async () => (await crise.detectar(await obterPool(), "SEGURANCA_PLANO_REVISAO")).flatMap((a) => a.destinatarios.map((d) => Number(d.membroId)));
+  for (const [hora, iso, vale] of [["12h00 de 31/12", MEIO_DIA, true], ["21h00 de 31/12", AS_21H, true], ["23h59 de 31/12", AS_23H59, true], ["00h00 de 01/01", A_MEIA_NOITE, false]]) {
+    RELOGIO.fixar(iso);
+    const lista = await avisados();
+    ok(lista.includes(ID.seguranca), `${hora}: quem cuida da segurança recebe o aviso da congregação sem plano`);
+    ok(lista.includes(ID.guarda) === vale, `${hora}: quem recebeu a delegação até 31/12 ${vale ? "ainda recebe" : "já não recebe"} o aviso (como no login)`);
+  }
 }
 
 principal().then(() => fim("e2e-157 (o fim do acesso no dia de Belém)"))

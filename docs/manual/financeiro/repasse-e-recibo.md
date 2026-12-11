@@ -46,8 +46,9 @@ mostra os repasses do mês no alto e os passos:
    a congregação" ou quanto fica com ela, em espécie.
 4. **Aceitar e dar o recibo:** a miniatura do recibo; **Ver o recibo inteiro ›** abre a prévia ("O número é o próximo do
    ano; o código sai ao aceitar").
-5. **No último repasse do mês, o relatório fecha:** Arrecadado no mês − Despesas congregacionais = Líquido. Do saldo da
-   congregação na Geral sai **só a parte da Geral (60% do líquido)**; o resto já é da congregação.
+5. **Ao aceitar, do saldo da congregação na Geral sai só a parte da Geral deste repasse** (60% do que ele trouxe); o
+   resto já é da congregação. **No último repasse do mês, o relatório fecha:** Arrecadado no mês − Despesas
+   congregacionais = Líquido, e a parte da Geral do mês é 60% do líquido.
 
 Toque em **Aceitar e dar o recibo** (no último do mês, **Aceitar, fechar janeiro e dar o recibo**).
 
@@ -86,8 +87,10 @@ mesma tabela com a Igreja toda.
 - **Segunda, 11/01/2027:** a congregação Vila Exemplo lançou R$ 2.480,00 de 01 a 10/01 (R$ 1.300,00 em Pix e R$ 1.180,00
   em espécie). A tesoureira Ana Modelo digita 1.180,00 em "Quanto vai levar à Geral?", responde "Não" e manda.
 - **Na Geral, o caixa conta R$ 1.180,00:** a tela mostra "Bate". O caixa toca em Aceitar e dar o recibo; o recibo sai com
-  o número e o código, e Ana passa a vê-lo em Os repasses de janeiro.
+  o número e o código, e Ana passa a vê-lo em Os repasses de janeiro. Do saldo de Vila Exemplo na Geral sai a parte da
+  Geral desse repasse: 60% de R$ 2.480,00, R$ 1.488,00.
 - **No último domingo do mês, 31/01/2027,** Ana manda o 3º repasse com "Sim: mandar o relatório junto". Na Geral, ao
-  aceitar, janeiro fecha e sai do saldo da congregação só a parte da Geral, marcada como provisória.
+  aceitar, janeiro fecha, marcado como provisório, e sai do saldo da congregação só a parte da Geral desse repasse, como
+  nos outros.
 - **A congregação Monte Exemplo levou só R$ 800,00 dos R$ 900,00 em espécie:** ficam R$ 100,00 com ela, e o recibo mostra
   "Ficou com a congregação, em espécie".

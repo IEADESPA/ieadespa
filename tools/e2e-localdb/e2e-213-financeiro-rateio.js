@@ -116,7 +116,9 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
     N'CK_FinRateioRepasses_Estorno', N'CK_FinMovimentosCentro_Rateio')`)) === 5, "os 5 CHECKs novos");
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name IN (N'IX_FinRateios_Dia', N'UX_FinRateioRepasses_Ativo', N'IX_FinRateioRepasses_Repasse',
     N'IX_FinRateioRepasses_Rateio', N'IX_FinRateioRepasses_Congregacao', N'IX_FinRateioRepasses_Estornado', N'IX_FinMovimentosCentro_RateioRepasse',
-    N'UX_FinMovimentosCentro_ParteDaLinha', N'IX_FinRepasses_Fechados')`)) === 9, "os 9 índices novos (uma vez só: a 213 rodou três vezes)");
+    N'UX_FinMovimentosCentro_ParteDaLinha', N'IX_FinRepasses_Conferidos')`)) === 9, "os 9 índices novos (uma vez só: a 213 rodou três vezes)");
+  ok(Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name = N'IX_FinRepasses_Fechados'`)) === 0,
+    "o índice da 1ª versão (só o último repasse do mês) sai: a página 1 lê todo repasse aceito");
 
   const CENTRAL = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Central E2E'`));
   const VILA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`));
@@ -406,10 +408,10 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   await q(blocoDaVolta());
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name IN (N'FinRateios', N'FinRateioRepasses')`)) === 0
     && Number(await escalar(`SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.FinMovimentosCentro') AND name IN (N'RateioRepasseId', N'ParteRateio')`)) === 0
-    && Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name = N'IX_FinRepasses_Fechados'`)) === 0, "sem rateio, a volta desfaz as tabelas, as colunas e o índice");
+    && Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name = N'IX_FinRepasses_Conferidos'`)) === 0, "sem rateio, a volta desfaz as tabelas, as colunas e o índice");
   await aplicarMigracao(213);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name IN (N'FinRateios', N'FinRateioRepasses')`)) === 2
-    && Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name = N'IX_FinRepasses_Fechados'`)) === 1, "e a 213 volta inteira depois da volta");
+    && Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name = N'IX_FinRepasses_Conferidos'`)) === 1, "e a 213 volta inteira depois da volta");
 
   fim("e2e-213 (o rateio dos 60% da Geral)");
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -6,9 +6,10 @@
 // - Ratear: uma vez por vez na Igreja inteira (a trava de aplicação "fin-rateio", a mesma do estorno), cada repasse dividido sozinho e lançado no
 //   livro de cada centro de custo da Geral (Presidente, Tesouro Geral e Convenção: um movimento RATEIO por parte), num lote só (OPENJSON).
 // - A página 2: o rateio feito, cada linha com a divisão dela (a estornada fica, riscada, com o motivo) e o último estorno da Igreja.
-// - Estornar: as linhas marcadas, com o motivo: a linha sai do rateio (o índice único filtrado da 213 deixa o relatório ser rateado de novo) e cada
+// - Estornar: as linhas marcadas, com o motivo: a linha sai do rateio (o índice único filtrado da 213 deixa o repasse ser rateado de novo) e cada
 //   movimento dela no livro ganha o ESTORNO (o índice único do estorno, da 200). Nada se apaga.
-// - A congregação e a área: para onde foram os 60% delas, num mês (as linhas que valem), só do escopo.
+// - A congregação e a área: para onde foram os 60% delas (as linhas que valem), só do escopo: a congregação, o rateado no mês de agora; a área,
+//   o rateio de hoje (sem o mês a mês, como o desenho; ele, 11/12/2026).
 // Valores em centavos; dias "AAAA-MM-DD" (o dia de Brasília); instantes "AAAA-MM-DDTHH:MM" (a hora de Brasília).
 const { sql } = require("./db");
 const { hojeBrasilia } = require("./dataBrasilia");

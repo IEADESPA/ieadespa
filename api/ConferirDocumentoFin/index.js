@@ -2,7 +2,8 @@
 // o que a página conferir-financeiro.html mostra quando alguém aponta a câmera para o QR ou digita o código.
 //
 // - O recibo do repasse ("R4VN-27KD", o QR do recibo da parte 5): o número, a congregação, o mês, o dia do aceite, a espécie entregue e se fechou o mês.
-// - A folha do mural ("R4VN-27KD-2": o código do recibo que fechou o mês com o número da folha): a congregação, o mês, "folha 2 de 3", quantas linhas
+// - A folha do mural ("M7QX-3HPA-2": o código próprio do mural do mês, FinRepasses.CodigoMural da 217, sorteado no aceite do último repasse e nunca
+//   igual ao do recibo, com o número da folha): a congregação, o mês, "folha 2 de 3", quantas linhas
 //   e de qual folha a qual; na última, as contas do mês. NUNCA os nomes (os dizimistas nem quem assina): quem confere compara com o papel.
 // O código é um segredo portador (8 letras de um alfabeto de 31, ~40 bits, com o limitador): não há listagem nem busca. "Não encontrado" e "código com
 // formato inválido" respondem igual (404). Regra em shared/finMural.js; consulta em shared/finMuralDb.js.

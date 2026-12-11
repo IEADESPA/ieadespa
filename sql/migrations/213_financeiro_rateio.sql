@@ -1,18 +1,20 @@
 -- ============================================================
 -- Migração 213 — FASE 10, Financeiro (módulo 2), parte 8 (issue #125): O RATEIO (tela aprovada r21 "r21-rateio", opção 1, versão única).
 --
--- O rateio divide só os 60% da Geral: a parte da Geral de cada relatório fechado (FinRepasses.ParteGeral, o último repasse aceito do mês). Os 40%
--- da congregação já ficaram com ela no fechamento. Presidente 30%, Tesouro Geral 60%, Convenção 10%; o dízimo do pastor (10% dos 30% do Presidente)
+-- O rateio divide só os 60% da Geral, REPASSE POR REPASSE (ele, 10/12/2026: "O rateio é por repasse, não do mês"): cada repasse conferido (aceito,
+-- com dinheiro) entra com os 60% do que trouxe (a conta em api/shared/finRateio.js, parteDoRepasse). Os 40% da congregação ficam com ela no
+-- repasse. Presidente 30%, Tesouro Geral 60%, Convenção 10%; o dízimo do pastor (10% dos 30% do Presidente)
 -- vai para a Convenção. O rateio lança sozinho no livro de cada centro de custo da Geral (FinMovimentosCentro, tipo RATEIO, que a 200 já aceita).
 --
 -- 1. FinRateios: cada rateio feito pela Tesouraria Geral: o número do ano (R-2027-0001), o dia, quem fez e os percentuais da hora (os Parâmetros
 --    podem mudar um dia; o rateio de antes guarda os dele).
--- 2. FinRateioRepasses: cada relatório fechado (o repasse que fechou o mês) dentro de um rateio, com a divisão dele em centavos. A chave composta
---    (RepasseId, CongregacaoId, Mes) aponta para o FinRepasses (a congregação e o mês certos). Um relatório só está num rateio que vale (o índice
---    único filtrado): o ESTORNO, com o motivo, quem e quando, tira a linha do rateio e o relatório volta à lista do que ratear.
+-- 2. FinRateioRepasses: cada repasse conferido dentro de um rateio, com a divisão dele em centavos. A chave composta (RepasseId, CongregacaoId,
+--    Mes) aponta para o FinRepasses (a congregação e o mês certos). Um repasse só está num rateio que vale (o índice único filtrado): o ESTORNO,
+--    com o motivo, quem e quando, tira a linha do rateio e o repasse volta à lista do que ratear.
 -- 3. FinMovimentosCentro ganha a linha do rateio que lançou cada movimento RATEIO (RateioRepasseId) e a parte (PRESIDENTE, TESOURO, FUNDO,
 --    DIZIMO_PASTOR): cada parte de cada linha, uma vez só. O estorno da linha é o movimento ESTORNO de cada uma (o índice único do estorno, da 200).
--- 4. FinRepasses ganha o índice dos relatórios fechados (o último repasse aceito do mês) pelo dia da conferência: a página 1 lê por ele.
+-- 4. FinRepasses ganha o índice dos repasses aceitos pelo dia da conferência: a página 1 lê por ele. O índice da 1ª versão (só o último repasse
+--    do mês, IX_FinRepasses_Fechados) sai onde já existir (a homologação e as bases de teste): a página 1 lê todo repasse aceito.
 --
 -- Nada se apaga nem se reabre. Idempotente: as tabelas, as colunas, os CHECKs e os índices só nascem se ainda não existirem.
 --
@@ -26,7 +28,7 @@ SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 IF EXISTS (SELECT 1 FROM dbo.FinRateios) OR EXISTS (SELECT 1 FROM dbo.FinMovimentosCentro WHERE Tipo = 'RATEIO')
     THROW 50213, N'A volta da 213 parou sem mexer em nada: já há rateio feito. Fique com a 213 (a volta A) ou restaure a cópia do banco.', 1;
-DROP INDEX IX_FinRepasses_Fechados ON dbo.FinRepasses;
+DROP INDEX IX_FinRepasses_Conferidos ON dbo.FinRepasses;
 DROP INDEX UX_FinMovimentosCentro_ParteDaLinha ON dbo.FinMovimentosCentro;
 DROP INDEX IX_FinMovimentosCentro_RateioRepasse ON dbo.FinMovimentosCentro;
 ALTER TABLE dbo.FinMovimentosCentro DROP CONSTRAINT CK_FinMovimentosCentro_Rateio, FK_FinMovimentosCentro_RateioRepasse;
@@ -90,7 +92,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_FinRateioRepasse
     ALTER TABLE dbo.FinRateioRepasses WITH CHECK ADD CONSTRAINT FK_FinRateioRepasses_Repasse FOREIGN KEY (RepasseId, CongregacaoId, Mes)
         REFERENCES dbo.FinRepasses (RepasseId, CongregacaoId, Mes);
 GO
--- um relatório só num rateio que vale (o estornado sai e pode ser rateado de novo)
+-- um repasse só num rateio que vale (o estornado sai e pode ser rateado de novo)
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_FinRateioRepasses_Ativo' AND object_id = OBJECT_ID(N'dbo.FinRateioRepasses'))
     CREATE UNIQUE INDEX UX_FinRateioRepasses_Ativo ON dbo.FinRateioRepasses (RepasseId) WHERE EstornadoEm IS NULL;
 GO
@@ -128,7 +130,11 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_FinMovimentosCentro_ParteDaLinha' AND object_id = OBJECT_ID(N'dbo.FinMovimentosCentro'))
     CREATE UNIQUE INDEX UX_FinMovimentosCentro_ParteDaLinha ON dbo.FinMovimentosCentro (RateioRepasseId, ParteRateio) WHERE RateioRepasseId IS NOT NULL;
 GO
--- a página 1 do rateio: os relatórios fechados (o último repasse aceito do mês), pelo dia em que foram conferidos
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FinRepasses_Fechados' AND object_id = OBJECT_ID(N'dbo.FinRepasses'))
-    CREATE INDEX IX_FinRepasses_Fechados ON dbo.FinRepasses (AceitoEm) INCLUDE (CongregacaoId, Mes, ParteGeral) WHERE Ultimo = 1 AND Situacao = N'ACEITO';
+-- a página 1 do rateio: os repasses aceitos, pelo dia em que foram conferidos (o da 1ª versão, só do último repasse do mês, sai)
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FinRepasses_Fechados' AND object_id = OBJECT_ID(N'dbo.FinRepasses'))
+    DROP INDEX IX_FinRepasses_Fechados ON dbo.FinRepasses;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_FinRepasses_Conferidos' AND object_id = OBJECT_ID(N'dbo.FinRepasses'))
+    CREATE INDEX IX_FinRepasses_Conferidos ON dbo.FinRepasses (AceitoEm)
+        INCLUDE (CongregacaoId, Mes, Numero, De, Ate, ReciboAno, ReciboNumero, Dizimos, OfertaCulto, OfertaVoluntaria) WHERE Situacao = N'ACEITO';
 GO

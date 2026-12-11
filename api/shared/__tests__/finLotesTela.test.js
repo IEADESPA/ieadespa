@@ -104,7 +104,7 @@ describe("a chegada (r28): as faixas que vieram de verdade", () => {
     expect(T.conferirFaixas([{ de: "60001", ate: "65000" }, { de: "64951", ate: "66000" }]).erro)
       .toBe(servidor([{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 64951, ultimaFolha: 66000 }]));
     expect(T.conferirFaixas([{ de: "60001", ate: "" }]).erro).toBe(servidor([{ primeiraFolha: 60001, ultimaFolha: "" }]));
-    expect(T.conferirFaixas([{ de: "1", ate: "50050" }]).erro).toBe(servidor([{ primeiraFolha: 1, ultimaFolha: 50050 }]));
+    expect(T.conferirFaixas([{ de: "51", ate: "50100" }]).erro).toBe(servidor([{ primeiraFolha: 51, ultimaFolha: 50100 }]));
   });
   test("nada vem preenchido (I1 do portão; a r28: “digite o que veio”): a faixa começa vazia e o botão só liga com o que se digitou", () => {
     const tela = fs.readFileSync(path.join(PASTA, "telas", "blocos", "LoteChegada.svelte"), "utf8");

@@ -542,7 +542,64 @@ describe("o lote começa no início de um bloco (a r28: a folha terminada em 001
       .toBe("A folha 70.000 não começa um bloco: é a 50ª folha do bloco 1.399. O bloco 1.400 começa na 70.001.");
     expect(regra.blocosDoLote({ serie: 2026, primeiraFolha: 70060, totalFolhas: 50 }).erro).toMatch(/é a 10ª folha do bloco 1\.401\. O bloco 1\.402 começa na 70\.101/);
     expect(regra.blocosDoLote({ serie: 2027, primeiraFolha: 80001, totalFolhas: 10000 }).erro).toBeUndefined();
-    expect(regra.blocosDoLote({ serie: 2027, primeiraFolha: 1, totalFolhas: 50 }).erro).toBeUndefined();
+    expect(regra.blocosDoLote({ serie: 2027, primeiraFolha: 51, totalFolhas: 50 }).erro).toBeUndefined();
+  });
+});
+
+describe("a trava da chegada (decisão dele de 11/12/2026: \"travar e ter o desfazer\"; m5 do portão)", () => {
+  const BLOCO_0 = "As folhas 1 a 50 seriam o bloco 0, que não existe: o bloco 1 começa na folha 51.";
+  test("o bloco 0 não existe: a faixa 1 a 50 e o lote que começa na folha 1 são recusados", () => {
+    expect(regra.faixasDaChegada([{ primeiraFolha: 1, ultimaFolha: 50 }]).erro).toBe(BLOCO_0);
+    expect(regra.faixasDaChegada([{ primeiraFolha: "1", ultimaFolha: "5.000" }]).erro).toBe(BLOCO_0);
+    expect(regra.blocosDoLote({ serie: 2027, primeiraFolha: 1, totalFolhas: 50 }).erro).toBe(BLOCO_0);
+    expect(regra.faixasDaChegada([{ primeiraFolha: 51, ultimaFolha: 100 }]).erro).toBeUndefined();
+  });
+  test("o número com zero à esquerda é recusado (060001 e 060.001), na faixa e no lote; sem o zero, passa", () => {
+    for (const torto of ["060001", "060.001", "0060001", " 060001"]) {
+      expect(regra.faixasDaChegada([{ primeiraFolha: torto, ultimaFolha: "65000" }]).erro).toBe("Confira os números da faixa: da folha e até a folha.");
+      expect(regra.faixasDaChegada([{ primeiraFolha: "60001", ultimaFolha: torto.replace("60001", "65000").replace("60.001", "65.000") }]).erro)
+        .toBe("Confira os números da faixa: da folha e até a folha.");
+      expect(regra.blocosDoLote({ serie: 2026, primeiraFolha: torto, totalFolhas: 10000 }).erro).toBe("Informe o número da primeira folha do lote.");
+    }
+    expect(regra.faixasDaChegada([{ primeiraFolha: "60001", ultimaFolha: "65.000" }]).erro).toBeUndefined();
+    expect(regra.blocosDoLote({ serie: 2026, primeiraFolha: "60001", totalFolhas: 10000 }).erro).toBeUndefined();
+  });
+
+  // o pedido do caso real da r28: 60.001 a 70.000 (200 blocos); o que já tinha chegado antes desta chegada
+  const PEDIDO = { primeiraFolha: 60001, ultimaFolha: 70000 };
+  const trava = (faixas, antes = { chegaram: 0, chegaramNoPedido: 0 }) => {
+    const v = regra.faixasDaChegada(faixas);
+    if (v.erro) throw new Error(v.erro);
+    return regra.travaDoPedido({ pedido: PEDIDO, faixas: v.faixas, blocos: v.blocos, ...antes });
+  };
+  test("o caso real da r28 passa: o que veio fora do pedido logo depois dele, no lugar dos pulados (a régua azul)", () => {
+    expect(trava([{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }])).toBe("");
+    expect(trava([{ primeiraFolha: 60001, ultimaFolha: 70000 }])).toBe("");
+    expect(trava([{ primeiraFolha: 60001, ultimaFolha: 62500 }])).toBe("");
+    // a 2ª caixa só com o que veio depois do pedido, cabendo no que a gráfica pulou
+    expect(trava([{ primeiraFolha: 70001, ultimaFolha: 75000 }], { chegaram: 100, chegaramNoPedido: 100 })).toBe("");
+  });
+  test("acima da quantidade pedida: o zero a mais e os 1.000 blocos num pedido de 200 (o I2 do portão)", () => {
+    expect(trava([{ primeiraFolha: 60001, ultimaFolha: 70000 }, { primeiraFolha: 900001, ultimaFolha: 900050 }]))
+      .toBe("O pedido do lote foi de 200 blocos; com estas faixas, chegariam 201: confira as faixas.");
+    expect(trava([{ primeiraFolha: 60001, ultimaFolha: 110000 }])).toBe("O pedido do lote foi de 200 blocos; com estas faixas, chegariam 1.000: confira as faixas.");
+    // contando o que já tinha chegado
+    expect(trava([{ primeiraFolha: 75001, ultimaFolha: 75050 }], { chegaram: 200, chegaramNoPedido: 100 }))
+      .toBe("O pedido do lote foi de 200 blocos; com estas faixas, chegariam 201: confira as faixas.");
+  });
+  test("fora da faixa do pedido: antes dele, ou longe dele (depois do que a gráfica pulou)", () => {
+    expect(trava([{ primeiraFolha: 59001, ultimaFolha: 65000 }])).toBe("A folha 59.001 vem antes do pedido do lote (60.001 a 70.000): confira as faixas.");
+    // 200 blocos digitados com um zero a mais: nenhum no pedido, longe dele
+    expect(trava([{ primeiraFolha: 600001, ultimaFolha: 610000 }]))
+      .toBe("As folhas 600.001 a 610.000 ficam longe do pedido do lote (60.001 a 70.000): fora dele, só vale o que continua logo depois, até a folha 80.000 (o tanto que a gráfica pulou).");
+    // 199 no pedido e 1 bloco com um zero a mais
+    expect(trava([{ primeiraFolha: 60001, ultimaFolha: 69950 }, { primeiraFolha: 900001, ultimaFolha: 900050 }]))
+      .toBe("As folhas 900.001 a 900.050 ficam longe do pedido do lote (60.001 a 70.000): fora dele, só vale o que continua logo depois, até a folha 70.050 (o tanto que a gráfica pulou).");
+    // passar do que foi pulado, mesmo colado ao pedido
+    expect(trava([{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75050 }]))
+      .toBe("O pedido do lote foi de 200 blocos; com estas faixas, chegariam 201: confira as faixas.");
+    expect(trava([{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 75001, ultimaFolha: 75050 }]))
+      .toBe("As folhas 75.001 a 75.050 ficam longe do pedido do lote (60.001 a 70.000): fora dele, só vale o que continua logo depois, até a folha 75.000 (o tanto que a gráfica pulou).");
   });
 });
 
@@ -576,7 +633,7 @@ describe("as faixas da chegada (r28): o que veio de verdade, em blocos inteiros"
     for (const vazio of [undefined, null, [], {}, "60001-65000", 5]) expect(regra.faixasDaChegada(vazio).erro).toBe("Informe as folhas que vieram: da folha, até a folha.");
     const onze = Array.from({ length: 11 }, (_, i) => ({ primeiraFolha: i * 100 + 1, ultimaFolha: i * 100 + 50 }));
     expect(regra.faixasDaChegada(onze).erro).toBe("Uma chegada tem no máximo 10 faixas.");
-    expect(regra.faixasDaChegada([{ primeiraFolha: 1, ultimaFolha: 50050 }]).erro).toBe("Uma chegada tem no máximo 1.000 blocos. Marque em partes.");
+    expect(regra.faixasDaChegada([{ primeiraFolha: 51, ultimaFolha: 50100 }]).erro).toBe("Uma chegada tem no máximo 1.000 blocos. Marque em partes.");
   });
   test("lixo nos números: a mensagem do campo, nunca um número torto", () => {
     for (const lixo of [0, -1, 1.5, "1e3", "1 OR 1=1", 2147483648, true, [1], { a: 1 }, "", null]) {

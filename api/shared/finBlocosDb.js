@@ -22,6 +22,8 @@ const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const dataBr = (d) => iso(d).split("-").reverse().join("/");
 const hojeBrasilia = () => new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
+// o dia em Belém de uma coluna gravada em UTC ("2026-01-10"), como em finLancamentosDb.js
+const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 // o JavaScript aceita 30/02 e o vira em 02/03: a data só vale se voltar igual (senão o banco a recusaria e a rota daria 500)
 const dataValida = (v) => {
   if (typeof v !== "string" || !DATA.test(v) || v < "2000-01-01") return false;
@@ -272,9 +274,12 @@ async function registrarChegada(pool, { loteId, ateFolha, faixas, data, por }) {
 }
 
 // ---- #155 (10/12/2026): a chegada com os números pulados (rodada 28, "r28-lote-chegada", aprovada sem mudança) ----
-// O que a faixa traz: os blocos do pedido que esperavam a gráfica chegam; os de fora do pedido (e os pulados de uma chegada anterior, que a gráfica
-// mandou depois) são criados já chegados. Os que esperavam e não vieram são os números pulados: "não são criados" (a r28), então saem da tabela,
-// só se nada os usa (um bloco que não chegou não sai para congregação; a conferência é a defesa). Uma folha nunca repete de um lote para outro.
+// O que a faixa traz: os blocos do pedido que esperavam a gráfica chegam; os de fora do pedido são criados já chegados. Os que esperavam e não
+// vieram são os números pulados: "não são criados" (a r28), então saem da tabela, só se nada os usa (um bloco que não chegou não sai para
+// congregação; a conferência é a defesa). Uma folha nunca repete de um lote para outro.
+// A trava (decisão dele de 11/12/2026, "travar e ter o desfazer"; o I2 do portão), antes de gravar: a data não vem antes do cadastro do lote; os
+// pulados de uma chegada anterior não entram depois (a nota "a chegada é marcada de novo" da r28 deu lugar ao desfazer: desfazerChegada); nada
+// antes do pedido, nada acima da quantidade pedida e nada longe dele (regra.travaDoPedido).
 const FAIXAS_JSON = "OPENJSON(@faixas) WITH (de INT '$.primeiraFolha', ate INT '$.ultimaFolha') j";
 const BLOCOS_JSON = "OPENJSON(@blocos) WITH (numero INT '$.numero', primeiraFolha INT '$.primeiraFolha', ultimaFolha INT '$.ultimaFolha') j";
 async function chegadaPorFaixas(pool, { loteId, faixas, data, por }) {
@@ -289,8 +294,10 @@ async function chegadaPorFaixas(pool, { loteId, faixas, data, por }) {
   let ok = false;
   try {
     if (!(await obterTrava(() => pedidoNaTransacao(t), "fin_lotes_grafica", 10000))) return MUDOU("Outro registro do lote está em andamento. Tente de novo.");
-    const lote = (await pedidoNaTransacao(t).input("id", sql.Int, id).query(`SELECT LoteId, Serie, PrimeiraFolha, UltimaFolha FROM FinLotesGrafica WHERE LoteId = @id`)).recordset[0];
+    const lote = (await pedidoNaTransacao(t).input("id", sql.Int, id)
+      .query(`SELECT LoteId, Serie, PrimeiraFolha, UltimaFolha, ${DIA_BRASILIA("CriadoEm")} AS Cadastro FROM FinLotesGrafica WHERE LoteId = @id`)).recordset[0];
     if (!lote) return { sucesso: false, naoExiste: true };
+    if (dia < String(lote.Cadastro)) return { sucesso: false, mensagem: `A chegada não pode ser antes do cadastro do lote (${dataBr(lote.Cadastro)}).` };
     // a folha de outro lote: o pedido dele (mesmo o que a gráfica pulou) ou um bloco dele (mesmo o que veio fora do pedido)
     const outro = (await pedidoNaTransacao(t).input("id", sql.Int, id).input("faixas", sql.NVarChar(sql.MAX), jsonFaixas).input("blocos", sql.NVarChar(sql.MAX), jsonBlocos)
       .query(`SELECT TOP 1 x.Serie, x.De, x.Ate FROM (
@@ -302,8 +309,23 @@ async function chegadaPorFaixas(pool, { loteId, faixas, data, por }) {
     const jaChegou = (await pedidoNaTransacao(t).input("id", sql.Int, id).input("blocos", sql.NVarChar(sql.MAX), jsonBlocos)
       .query(`SELECT TOP 1 b.Numero, b.ChegouEm FROM ${BLOCOS_JSON} JOIN FinBlocos b ON b.Numero = j.numero WHERE b.LoteId = @id AND b.ChegouEm IS NOT NULL ORDER BY b.Numero`)).recordset[0];
     if (jaChegou) return { sucesso: false, mensagem: `O bloco ${milhar(jaChegou.Numero)} já tinha chegado em ${dataBr(jaChegou.ChegouEm)}: confira as faixas.` };
+    // os pulados de uma chegada anterior: os números do pedido que não existem mais (a chegada os tirou)
+    const p = Number(lote.PrimeiraFolha), u = Number(lote.UltimaFolha);
+    const pulado = (await pedidoNaTransacao(t).input("blocos", sql.NVarChar(sql.MAX), jsonBlocos).input("p", sql.Int, p).input("u", sql.Int, u)
+      .query(`SELECT TOP 1 j.numero AS BlocoPulado FROM ${BLOCOS_JSON}
+              WHERE j.primeiraFolha >= @p AND j.ultimaFolha <= @u AND NOT EXISTS (SELECT 1 FROM FinBlocos b WHERE b.Numero = j.numero) ORDER BY j.numero`)).recordset[0];
+    if (pulado) {
+      return { sucesso: false, mensagem: `O bloco ${milhar(pulado.BlocoPulado)} foi pulado pela gráfica na chegada deste lote: ele não existe. Se veio de verdade, desfaça a chegada e marque de novo, com todas as faixas.` };
+    }
+    const antes = (await pedidoNaTransacao(t).input("id", sql.Int, id).input("p", sql.Int, p).input("u", sql.Int, u).query(`
+      SELECT ISNULL(SUM(CASE WHEN b.ChegouEm IS NOT NULL THEN 1 ELSE 0 END), 0) AS Chegaram,
+             ISNULL(SUM(CASE WHEN b.ChegouEm IS NOT NULL AND b.PrimeiraFolha >= @p AND b.UltimaFolha <= @u THEN 1 ELSE 0 END), 0) AS ChegaramNoPedido
+      FROM FinBlocos b WHERE b.LoteId = @id`)).recordset[0] || {};
+    const trava = regra.travaDoPedido({ pedido: { primeiraFolha: p, ultimaFolha: u }, faixas: v.faixas, blocos: v.blocos,
+      chegaram: Number(antes.Chegaram || 0), chegaramNoPedido: Number(antes.ChegaramNoPedido || 0) });
+    if (trava) return { sucesso: false, mensagem: trava };
     const r = await pedidoNaTransacao(t).input("id", sql.Int, id).input("blocos", sql.NVarChar(sql.MAX), jsonBlocos).input("d", sql.Date, dia)
-      .input("p", sql.Int, Number(lote.PrimeiraFolha)).input("u", sql.Int, Number(lote.UltimaFolha))
+      .input("p", sql.Int, p).input("u", sql.Int, u)
       .query(`UPDATE b SET b.ChegouEm = @d FROM FinBlocos b JOIN ${BLOCOS_JSON} ON j.numero = b.Numero WHERE b.LoteId = @id AND b.ChegouEm IS NULL;
               INSERT INTO FinBlocos (LoteId, Numero, PrimeiraFolha, UltimaFolha, ChegouEm)
               SELECT @id, j.numero, j.primeiraFolha, j.ultimaFolha, @d FROM ${BLOCOS_JSON} WHERE NOT EXISTS (SELECT 1 FROM FinBlocos b WHERE b.Numero = j.numero);
@@ -313,7 +335,7 @@ async function chegadaPorFaixas(pool, { loteId, faixas, data, por }) {
                 AND NOT EXISTS (SELECT 1 FROM FinLivroBlocos x WHERE x.BlocoId = b.BlocoId) AND NOT EXISTS (SELECT 1 FROM FinLancamentos n WHERE n.BlocoId = b.BlocoId)
                 AND NOT EXISTS (SELECT 1 FROM FinDizimosDigitais z WHERE z.BlocoId = b.BlocoId);
               SELECT (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = @id AND b.PrimeiraFolha >= @p AND b.UltimaFolha <= @u) AS NoPedido`);
-    const pulados = (Number(lote.UltimaFolha) - Number(lote.PrimeiraFolha) + 1) / regra.FOLHAS_POR_BLOCO - Number(r.recordset[0].NoPedido);
+    const pulados = (u - p + 1) / regra.FOLHAS_POR_BLOCO - Number(r.recordset[0].NoPedido);
     const n = v.blocos.length, texto = regra.textoDasFaixas(v.faixas);
     await pedidoNaTransacao(t).input("lote", sql.Int, id).input("q", sql.Int, n).input("d", sql.Date, dia).input("obs", sql.NVarChar(300), texto).input("por", sql.Int, por)
       .query(`INSERT INTO FinLivroBlocos (Tipo, LoteId, Quantidade, DataRegistro, Observacao, RegistradoPor) VALUES ('CHEGADA', @lote, @q, @d, @obs, @por)`);

@@ -198,8 +198,10 @@ describe("a exceção da folha confere o escopo na mesma conexão da transação
 });
 
 describe("a chegada por faixas (#155, a r28): os pulados saem, o que veio fora do pedido entra, o livro guarda as faixas", () => {
-  const LOTE_2026 = [{ LoteId: 1, Serie: 2026, PrimeiraFolha: 60001, UltimaFolha: 70000 }];
-  const caminho = (noPedido) => [[/SELECT LoteId, Serie, PrimeiraFolha, UltimaFolha FROM FinLotesGrafica/, LOTE_2026], [/AS NoPedido/, [{ NoPedido: noPedido }]]];
+  const LOTE_2026 = [{ LoteId: 1, Serie: 2026, PrimeiraFolha: 60001, UltimaFolha: 70000, Cadastro: "2026-01-10" }];
+  // o que já tinha chegado antes desta chegada (a trava do pedido conta com isso) e o que a gravação deixa no pedido
+  const caminho = (noPedido, antes = { Chegaram: 0, ChegaramNoPedido: 0 }) => [
+    [/AS Cadastro FROM FinLotesGrafica WHERE LoteId = @id/, LOTE_2026], [/AS ChegaramNoPedido/, [antes]], [/AS NoPedido/, [{ NoPedido: noPedido }]]];
   const faixasDoCasoReal = [{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }];
 
   test("o caso real: 200 blocos chegam, 100 do pedido são pulados; numa transação só, até o commit", async () => {
@@ -230,6 +232,40 @@ describe("a chegada por faixas (#155, a r28): os pulados saem, o que veio fora d
     const r = await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: faixasDoCasoReal, por: 1002 });
     expect(r).toEqual({ sucesso: false, mensagem: "O bloco 1.200 já tinha chegado em 05/02/2026: confira as faixas." });
     expect(daTransacao().ops.filter((o) => /UPDATE|INSERT|DELETE/.test(o.sql || ""))).toHaveLength(0);
+  });
+  // a trava (decisão dele de 11/12/2026): nada disso grava; a transação volta atrás
+  const semGravar = () => {
+    expect(daTransacao().ops.filter((o) => /UPDATE|INSERT|DELETE/.test(o.sql || ""))).toHaveLength(0);
+    expect(daTransacao().ops.map((o) => o.op).slice(-1)).toEqual(["rollback"]);
+  };
+  test("a data antes do cadastro do lote é recusada (o dia do cadastro vale)", async () => {
+    mockRegras = caminho(0);
+    expect(await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: faixasDoCasoReal, data: "2026-01-09", por: 1002 }))
+      .toEqual({ sucesso: false, mensagem: "A chegada não pode ser antes do cadastro do lote (10/01/2026)." });
+    semGravar();
+    mockLog = [];
+    mockRegras = caminho(100);
+    expect((await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: faixasDoCasoReal, data: "2026-01-10", por: 1002 })).sucesso).toBe(true);
+  });
+  test("os blocos que a gráfica pulou numa chegada anterior não entram depois (o I1 do portão): desfazer e marcar de novo", async () => {
+    mockRegras = [...caminho(100, { Chegaram: 200, ChegaramNoPedido: 100 }), [/AS BlocoPulado/, [{ BlocoPulado: 1300 }]]];
+    const r = await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: [{ primeiraFolha: 65001, ultimaFolha: 70000 }], data: "2026-02-06", por: 1002 });
+    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 1.300 foi pulado pela gráfica na chegada deste lote: ele não existe. Se veio de verdade, desfaça a chegada e marque de novo, com todas as faixas." });
+    semGravar();
+    // a procura dos pulados é só dentro do pedido, pelos números que não existem
+    const q = daTransacao().ops.find((o) => /AS BlocoPulado/.test(o.sql || ""));
+    expect(q.sql).toMatch(/j\.primeiraFolha >= @p AND j\.ultimaFolha <= @u AND NOT EXISTS \(SELECT 1 FROM FinBlocos b WHERE b\.Numero = j\.numero\)/);
+  });
+  test("acima da quantidade pedida e longe do pedido, contando o que já chegou: recusa sem gravar", async () => {
+    mockRegras = caminho(100, { Chegaram: 200, ChegaramNoPedido: 100 });
+    expect(await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: [{ primeiraFolha: 75001, ultimaFolha: 75050 }], data: "2026-02-06", por: 1002 }))
+      .toEqual({ sucesso: false, mensagem: "O pedido do lote foi de 200 blocos; com estas faixas, chegariam 201: confira as faixas." });
+    semGravar();
+    mockLog = [];
+    mockRegras = caminho(0);
+    expect(await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: [{ primeiraFolha: 600001, ultimaFolha: 610000 }], data: "2026-02-05", por: 1002 }))
+      .toEqual({ sucesso: false, mensagem: "As folhas 600.001 a 610.000 ficam longe do pedido do lote (60.001 a 70.000): fora dele, só vale o que continua logo depois, até a folha 80.000 (o tanto que a gráfica pulou)." });
+    semGravar();
   });
   test("o lote que não existe e a data que não confere", async () => {
     expect(await finDb.registrarChegada(await getPool(), { loteId: 9, faixas: faixasDoCasoReal, por: 1002 })).toEqual({ sucesso: false, naoExiste: true });

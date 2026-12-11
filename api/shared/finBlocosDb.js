@@ -348,6 +348,59 @@ async function chegadaPorFaixas(pool, { loteId, faixas, data, por }) {
   }
 }
 
+// Desfazer a chegada (#155, decisão dele de 11/12/2026, "travar e ter o desfazer"; fora do desenho): o lote volta a "esperando a gráfica", como
+// no cadastro. O que veio fora do pedido sai, o que chegou volta a esperar e os pulados voltam a existir; as linhas da chegada saem do livro (a
+// auditoria guarda o que foi desfeito: as faixas, quantos blocos e o dia de cada chegada). Só enquanto nenhum bloco do lote saiu da Tesouraria Geral
+// nem tem folha registrada; senão, recusa com o porquê. Os blocos do lote ficam presos (UPDLOCK, HOLDLOCK) até o fim: a entrega que chegar no
+// meio espera e depois acha o bloco esperando a gráfica (recusa); a que veio antes faz o desfazer recusar.
+const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tesouraria Geral nem tem folha registrada.";
+async function desfazerChegada(pool, { loteId, por }) {
+  const id = inteiroPositivo(loteId);
+  if (!id) return { sucesso: false, naoExiste: true };
+  const t = await abrirTransacao(pool);
+  let ok = false;
+  try {
+    if (!(await obterTrava(() => pedidoNaTransacao(t), "fin_lotes_grafica", 10000))) return MUDOU("Outro registro do lote está em andamento. Tente de novo.");
+    const lote = (await pedidoNaTransacao(t).input("id", sql.Int, id).query(`SELECT LoteId, Serie, PrimeiraFolha, UltimaFolha FROM FinLotesGrafica WHERE LoteId = @id`)).recordset[0];
+    if (!lote) return { sucesso: false, naoExiste: true };
+    const presos = (await pedidoNaTransacao(t).input("id", sql.Int, id).query(`
+      SELECT COUNT(*) AS Blocos, ISNULL(SUM(CASE WHEN b.ChegouEm IS NOT NULL THEN 1 ELSE 0 END), 0) AS Chegaram FROM FinBlocos b WITH (UPDLOCK, HOLDLOCK) WHERE b.LoteId = @id`)).recordset[0] || {};
+    const chegadas = (await pedidoNaTransacao(t).input("id", sql.Int, id)
+      .query(`SELECT Observacao, Quantidade, DataRegistro FROM FinLivroBlocos WHERE LoteId = @id AND Tipo = 'CHEGADA' ORDER BY RegistroId`)).recordset;
+    if (!Number(presos.Chegaram || 0) && !chegadas.length) return { sucesso: false, mensagem: "A chegada deste lote ainda não foi marcada: não há o que desfazer." };
+    // o que já foi usado: o bloco que saiu (entregue ou devolvido) primeiro; depois, o que tem folha, lançamento, dízimo digital ou linha no livro
+    const usado = (await pedidoNaTransacao(t).input("id", sql.Int, id).query(`
+      SELECT TOP 1 b.Numero, CASE WHEN b.Situacao <> 'NA_GERAL' THEN 1 ELSE 0 END AS Saiu, c.Nome AS Congregacao
+      FROM FinBlocos b LEFT JOIN Congregacoes c ON c.CongregacaoId = b.CongregacaoId
+      WHERE b.LoteId = @id AND (b.Situacao <> 'NA_GERAL'
+        OR EXISTS (SELECT 1 FROM FinFolhas f WHERE f.BlocoId = b.BlocoId) OR EXISTS (SELECT 1 FROM FinFolhasDesfeitas d WHERE d.BlocoId = b.BlocoId)
+        OR EXISTS (SELECT 1 FROM FinLivroBlocos x WHERE x.BlocoId = b.BlocoId) OR EXISTS (SELECT 1 FROM FinLancamentos n WHERE n.BlocoId = b.BlocoId)
+        OR EXISTS (SELECT 1 FROM FinDizimosDigitais z WHERE z.BlocoId = b.BlocoId))
+      ORDER BY CASE WHEN b.Situacao <> 'NA_GERAL' THEN 0 ELSE 1 END, b.Numero`)).recordset[0];
+    if (usado) {
+      const porque = Number(usado.Saiu) === 1 ? `já foi entregue a ${usado.Congregacao || "uma congregação"}` : "já tem folha registrada";
+      return { sucesso: false, mensagem: `O bloco ${milhar(usado.Numero)} ${porque}: ${USADO}` };
+    }
+    // os blocos do pedido, como no cadastro (a folha 1 de um lote antigo também volta)
+    const p = Number(lote.PrimeiraFolha), u = Number(lote.UltimaFolha);
+    const pedido = [];
+    for (let f = p; f < u; f += regra.FOLHAS_POR_BLOCO) pedido.push({ numero: regra.numeroDoBloco(f), primeiraFolha: f, ultimaFolha: f + regra.FOLHAS_POR_BLOCO - 1 });
+    await pedidoNaTransacao(t).input("id", sql.Int, id).input("p", sql.Int, p).input("u", sql.Int, u).input("blocos", sql.NVarChar(sql.MAX), JSON.stringify(pedido))
+      .query(`DELETE FROM FinLivroBlocos WHERE LoteId = @id AND Tipo = 'CHEGADA';
+              DELETE FROM FinBlocos WHERE LoteId = @id AND (PrimeiraFolha < @p OR UltimaFolha > @u);
+              UPDATE FinBlocos SET ChegouEm = NULL WHERE LoteId = @id AND ChegouEm IS NOT NULL;
+              INSERT INTO FinBlocos (LoteId, Numero, PrimeiraFolha, UltimaFolha)
+              SELECT @id, j.numero, j.primeiraFolha, j.ultimaFolha FROM ${BLOCOS_JSON} WHERE NOT EXISTS (SELECT 1 FROM FinBlocos b WHERE b.Numero = j.numero);`);
+    await registrarAuditoriaNaTransacao(t, { tabela: "FinLotesGrafica", registroId: id, acao: "FIN_LOTE_CHEGADA_DESFEITA", usuarioId: por,
+      dadosAntes: { chegadas: chegadas.map((c) => ({ faixas: c.Observacao || null, blocos: Number(c.Quantidade || 0), data: iso(c.DataRegistro) })), blocosQueChegaram: Number(presos.Chegaram || 0) },
+      dadosDepois: { esperando: pedido.length } });
+    ok = true;
+    return { sucesso: true, blocos: pedido.length, mensagem: `Chegada desfeita: os ${milhar(pedido.length)} blocos do lote ${lote.Serie} voltaram a esperar a gráfica.` };
+  } finally {
+    await fecharTransacao(t, ok);
+  }
+}
+
 // Os lotes da gráfica (só a Tesouraria Geral, a r27 "Os lotes"): de cada um, o pedido, os blocos criados (chegaram), os que esperam a gráfica, os
 // pulados (o pedido menos os blocos que existem dentro dele), os entregues e a faixa de verdade (o que veio fora do pedido entra nela). O próximo lote
 // começa depois da maior folha de todas (o pedido ou o que veio). Com `id`, o lote (o desenho "depois de confirmar" da r28): os trechos seguidos de
@@ -1047,7 +1100,7 @@ async function desfazerFolha(pool, { dados, por }) {
 
 module.exports = {
   listar, resumo, escopoDaTela, cadastrarLote, registrarChegada, paraSaida, entregar, folhasDoBloco, registrarFolha, livroDosBlocos, rastreio, devolver, desfazerFolha,
-  historicoDaFolha, lotesDaGrafica,
+  historicoDaFolha, lotesDaGrafica, desfazerChegada,
   // a transação com o XACT_ABORT em cada consulta: o lançamento (shared/finLancamentosDb.js) usa as mesmas
   abrirTransacao, pedidoNaTransacao, fecharTransacao,
   // a exceção da folha com a mesma regra na aba Folhas e na planilha (a decisão 4 corrigida de 26/11/2026)

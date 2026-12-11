@@ -701,6 +701,24 @@ describe("a porta dos lotes e da chegada por faixas (#155): só a Tesouraria Ger
     expect((await chamar({ acao: "lote", metodo: "POST", corpo: { serie: 2027, primeiraFolha: 80001, totalFolhas: 10000 }, token: SO_VER() })).status).toBe(403);
     expect(mockConsultas.filter((c) => /INSERT|UPDATE|DELETE/.test(c.sql))).toHaveLength(0);
   });
+  test("desfazer a chegada (decisão dele de 11/12/2026): a mesma porta da chegada, só a Tesouraria Geral; lixo é 404; outro método é 404", async () => {
+    expect((await chamar({ acao: "desfazer-chegada", metodo: "POST", corpo: { loteId: 3 } })).status).toBe(401);
+    for (const token of [LOCAL(), AREA(), SO_VER()]) {
+      const existe = await chamar({ acao: "desfazer-chegada", metodo: "POST", corpo: { loteId: 3 }, token });
+      const naoExiste = await chamar({ acao: "desfazer-chegada", metodo: "POST", corpo: { loteId: 999 }, token });
+      expect([existe.status, naoExiste.status]).toEqual([403, 403]);
+      expect(existe.body).toEqual(naoExiste.body);
+    }
+    for (const loteId of ["3; DROP TABLE FinBlocos", "1 OR 1=1", -1, 0, 1.5, null, undefined, [3], { id: 3 }, "99999999999"]) {
+      const r = await chamar({ acao: "desfazer-chegada", metodo: "POST", corpo: { loteId }, token: GERAL() });
+      expect([r.status, r.body.mensagem]).toEqual([404, "Registro não encontrado."]);
+    }
+    for (const metodo of ["GET", "HEAD", "PUT", "DELETE", "PATCH"]) {
+      const r = await chamar({ acao: "desfazer-chegada", metodo, query: { loteId: 3 }, corpo: { loteId: 3 }, token: GERAL() });
+      expect(r.status).toBe(404);
+    }
+    expect(mockConsultas).toHaveLength(0);
+  });
   test("as faixas que não conferem voltam 422 com a mensagem, sem gravar; lixo no lote é 404", async () => {
     const torta = await chamar({ acao: "chegada", metodo: "POST", corpo: { loteId: 3, faixas: [{ primeiraFolha: 70000, ultimaFolha: 75000 }] }, token: GERAL() });
     expect(torta.status).toBe(422);

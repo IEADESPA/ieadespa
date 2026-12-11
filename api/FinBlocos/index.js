@@ -6,6 +6,9 @@
 // #155 (10/12/2026; telas r27-lote-grafica e r28-lote-chegada):
 //  POST financeiro/blocos/chegada  {loteId, faixas:[{primeiraFolha, ultimaFolha}], data?}          (Tesouraria Geral) a chegada com os números pulados
 //  GET  financeiro/blocos/lotes[?id=]                                                              (Tesouraria Geral) os lotes da gráfica; com id, um lote
+// #155, decisão dele de 11/12/2026 ("travar e ter o desfazer"; fora do desenho):
+//  POST financeiro/blocos/desfazer-chegada {loteId}                                                (Tesouraria Geral) o lote volta a esperar a gráfica,
+//                                                       só enquanto nenhum bloco dele saiu nem tem folha registrada
 //  POST financeiro/blocos/entregar {primeiraFolha, folha?, congregacaoId, pessoa:{membroId|nome}, levadoPelaArea?, data?} (Tesouraria Geral) a saída do livro
 // Incremento 2 (22/11/2026; telas r17-blocos-folhas e r17-blocos-livro, opção 1):
 //  GET  financeiro/blocos/folhas?bloco=                 (financeiro, no escopo) as folhas de um bloco (vazio = o em uso mais recente) e o seletor
@@ -109,11 +112,16 @@ module.exports = comConflito(async function (context, req) {
     }
     return responder(context, await db.paraSaida(pool, { congregacaoId }));
   }
-  if (metodo !== "POST" || !["lote", "chegada", "entregar", "devolver", "desfazer-folha"].includes(acao)) return erro(context, 404, "Ação inválida.");
+  if (metodo !== "POST" || !["lote", "chegada", "desfazer-chegada", "entregar", "devolver", "desfazer-folha"].includes(acao)) return erro(context, 404, "Ação inválida.");
   const por = Number(geral.membroId);
   if (acao === "desfazer-folha") return responder(context, await db.desfazerFolha(pool, { dados: corpo, por }));
   if (acao === "devolver") return responder(context, await db.devolver(pool, { primeiraFolha: corpo.primeiraFolha, folha: corpo.folha, pessoa: corpo.pessoa, parcial: corpo.parcial, primeiraEmBranco: corpo.primeiraEmBranco, data: corpo.data, por }));
   if (acao === "lote") return responder(context, await db.cadastrarLote(pool, { dados: corpo, por }), 201);
+  if (acao === "desfazer-chegada") {
+    const loteId = auth.idDeRota(corpo.loteId);
+    if (!loteId) return erro(context, 404, "Registro não encontrado.");
+    return responder(context, await db.desfazerChegada(pool, { loteId, por }));
+  }
   if (acao === "chegada") {
     const loteId = auth.idDeRota(corpo.loteId);
     if (!loteId) return erro(context, 404, "Registro não encontrado.");

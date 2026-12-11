@@ -274,3 +274,74 @@ describe("a chegada por faixas (#155, a r28): os pulados saem, o que veio fora d
     expect(mockLog).toHaveLength(0);
   });
 });
+
+describe("desfazer a chegada (#155, decisão dele de 11/12/2026: \"travar e ter o desfazer\"; fora do desenho)", () => {
+  const { registrarAuditoriaNaTransacao } = require("../auditoria");
+  const LOTE = [{ LoteId: 1, Serie: 2026, PrimeiraFolha: 60001, UltimaFolha: 70000 }];
+  const CHEGADAS = [{ Observacao: "60.001 a 65.000 e 70.001 a 75.000", Quantidade: 200, DataRegistro: new Date("2026-02-05T00:00:00Z") }];
+  const caminho = ({ chegaram = 200, chegadas = CHEGADAS, usado = [] } = {}) => [
+    [/FROM FinLotesGrafica WHERE LoteId = @id/, LOTE],
+    [/FROM FinBlocos b WITH \(UPDLOCK, HOLDLOCK\) WHERE b\.LoteId = @id/, [{ Blocos: 200, Chegaram: chegaram }]],
+    [/FROM FinLivroBlocos WHERE LoteId = @id AND Tipo = 'CHEGADA' ORDER BY RegistroId/, chegadas],
+    [/AS Saiu/, usado]];
+  const semGravar = () => {
+    expect(daTransacao().ops.filter((o) => /UPDATE|INSERT|DELETE/.test(o.sql || ""))).toHaveLength(0);
+    expect(daTransacao().ops.map((o) => o.op).slice(-1)).toEqual(["rollback"]);
+  };
+
+  test("o lote volta a esperar a gráfica, como no cadastro: numa transação só, com os blocos presos, a auditoria e o commit no fim", async () => {
+    registrarAuditoriaNaTransacao.mockClear();
+    mockRegras = caminho();
+    const r = await finDb.desfazerChegada(await getPool(), { loteId: 1, por: 1002 });
+    expect(r).toEqual({ sucesso: true, blocos: 200, mensagem: "Chegada desfeita: os 200 blocos do lote 2026 voltaram a esperar a gráfica." });
+    const { ops } = daTransacao();
+    expect(ops.map((o) => o.op).slice(-1)).toEqual(["commit"]);
+    const grava = ops.find((o) => /DELETE FROM FinLivroBlocos/.test(o.sql || ""));
+    // a linha da chegada sai do livro; o que veio fora do pedido sai; o que chegou volta a esperar; os pulados voltam a existir
+    expect(grava.sql).toMatch(/DELETE FROM FinLivroBlocos WHERE LoteId = @id AND Tipo = 'CHEGADA'/);
+    expect(grava.sql).toMatch(/DELETE FROM FinBlocos WHERE LoteId = @id AND \(PrimeiraFolha < @p OR UltimaFolha > @u\)/);
+    expect(grava.sql).toMatch(/UPDATE FinBlocos SET ChegouEm = NULL WHERE LoteId = @id AND ChegouEm IS NOT NULL/);
+    expect(grava.sql).toMatch(/INSERT INTO FinBlocos \(LoteId, Numero, PrimeiraFolha, UltimaFolha\)/);
+    const pedido = JSON.parse(grava.entradas.blocos);
+    expect(pedido).toHaveLength(200);
+    expect([pedido[0], pedido[199]]).toEqual([{ numero: 1200, primeiraFolha: 60001, ultimaFolha: 60050 }, { numero: 1399, primeiraFolha: 69951, ultimaFolha: 70000 }]);
+    // a conferência do que foi usado vem antes de gravar, na mesma transação
+    const usado = ops.findIndex((o) => /AS Saiu/.test(o.sql || "")), gravou = ops.indexOf(grava);
+    expect(usado).toBeGreaterThan(-1);
+    expect(usado).toBeLessThan(gravou);
+    for (const t of ["FinFolhas f", "FinFolhasDesfeitas d", "FinLivroBlocos x", "FinLancamentos n", "FinDizimosDigitais z"]) expect(ops[usado].sql).toContain(`EXISTS (SELECT 1 FROM ${t} WHERE`);
+    expect(registrarAuditoriaNaTransacao).toHaveBeenCalledTimes(1);
+    expect(registrarAuditoriaNaTransacao.mock.calls[0][1]).toMatchObject({ tabela: "FinLotesGrafica", registroId: 1, acao: "FIN_LOTE_CHEGADA_DESFEITA", usuarioId: 1002,
+      dadosAntes: { chegadas: [{ faixas: "60.001 a 65.000 e 70.001 a 75.000", blocos: 200, data: "2026-02-05" }], blocosQueChegaram: 200 }, dadosDepois: { esperando: 200 } });
+  });
+  test("um bloco que saiu para uma congregação: recusa com a frase clara, sem gravar", async () => {
+    mockRegras = caminho({ usado: [{ Numero: 1250, Saiu: 1, Congregacao: "Vila Nova" }] });
+    expect(await finDb.desfazerChegada(await getPool(), { loteId: 1, por: 1002 })).toEqual({ sucesso: false,
+      mensagem: "O bloco 1.250 já foi entregue a Vila Nova: a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tesouraria Geral nem tem folha registrada." });
+    semGravar();
+  });
+  test("um bloco com folha registrada (ainda na Geral): recusa, sem gravar", async () => {
+    mockRegras = caminho({ usado: [{ Numero: 1201, Saiu: 0, Congregacao: null }] });
+    expect(await finDb.desfazerChegada(await getPool(), { loteId: 1, por: 1002 })).toEqual({ sucesso: false,
+      mensagem: "O bloco 1.201 já tem folha registrada: a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tesouraria Geral nem tem folha registrada." });
+    semGravar();
+  });
+  test("o lote sem chegada não tem o que desfazer; o lote que não existe", async () => {
+    mockRegras = caminho({ chegaram: 0, chegadas: [] });
+    expect(await finDb.desfazerChegada(await getPool(), { loteId: 1, por: 1002 }))
+      .toEqual({ sucesso: false, mensagem: "A chegada deste lote ainda não foi marcada: não há o que desfazer." });
+    semGravar();
+    mockLog = [];
+    mockRegras = [];
+    expect(await finDb.desfazerChegada(await getPool(), { loteId: 9, por: 1002 })).toEqual({ sucesso: false, naoExiste: true });
+    expect(await finDb.desfazerChegada(await getPool(), { loteId: "x", por: 1002 })).toEqual({ sucesso: false, naoExiste: true });
+  });
+  test("a trava do lote ocupada (outra chegada ou cadastro agora): 409, sem gravar", async () => {
+    const { obterTrava } = require("../financeiroSeguro");
+    obterTrava.mockImplementationOnce(async () => false);
+    mockRegras = caminho();
+    const r = await finDb.desfazerChegada(await getPool(), { loteId: 1, por: 1002 });
+    expect(r).toMatchObject({ sucesso: false, conflito: true });
+    semGravar();
+  });
+});

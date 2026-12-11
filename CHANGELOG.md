@@ -4,6 +4,16 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## Na próxima ida à produção (ramo `fin-lote-155`; a data entra no dia do merge)
+
+O lote da gráfica (#155).
+
+- **Financeiro, lote da gráfica (#155):** a Tesouraria Geral cadastra o lote de blocos que a gráfica imprime e marca a
+  chegada digitando as faixas que vieram de verdade; os números que a gráfica pulou não viram bloco. O sistema recusa, antes
+  de salvar, a faixa antes do pedido, acima do tanto pedido ou longe dele, e a data antes do cadastro do lote. Digitou
+  errado? "Desfazer a chegada" volta o lote a esperar a gráfica, enquanto nenhum bloco foi entregue.
+- **Financeiro, recibo do repasse (#155):** o recibo aceito sai impresso numa folha A4, com o código.
+
 ## 10/12/2026
 
 O Membros foi à produção (PR #145).

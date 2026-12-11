@@ -24,8 +24,9 @@ dela, em **Seus blocos**; a área, os das congregações dela; a Tesouraria Gera
 
 ### O lote da gráfica (só a Tesouraria Geral)
 
-Os blocos novos entram no sistema pelo lote que a gráfica imprime. Quem cadastra e marca a chegada é a Tesouraria
-Geral; quem só consulta o Financeiro vê os lotes, mas não vê os botões.
+Os blocos novos entram no sistema pelo lote que a gráfica imprime. Quem cadastra, marca e desfaz a chegada é a
+Tesouraria Geral, no computador: o botão **Cadastrar lote da gráfica** só aparece para ela, e não aparece no celular.
+Quem só consulta o Financeiro não chega às telas do lote.
 
 **Cadastrar o lote**, no botão **Cadastrar lote da gráfica** da aba Blocos:
 
@@ -36,24 +37,43 @@ Geral; quem só consulta o Financeiro vê os lotes, mas não vê os botões.
 3. Toque em **Cadastrar o lote**. Os blocos entram "esperando a gráfica". Uma folha nunca repete de um lote para
    outro: se repetir, o sistema avisa antes de salvar.
 
-Em **Os lotes**, embaixo, cada lote mostra quantos blocos chegaram e quantos foram entregues, com os links **Os
-blocos ›** e **Marcar a chegada ›**.
+Em **Os lotes**, embaixo, cada lote mostra quantos blocos chegaram e quantos foram entregues. **Marcar a chegada ›**
+aparece enquanto não chegou o tanto que foi pedido; **Desfazer a chegada** aparece enquanto nenhum bloco do lote foi
+entregue.
 
 **Marcar a chegada** (quando o pacote da gráfica chega):
 
 1. Confira a 1ª folha do 1º bloco e a última folha do último bloco de cada pacote. Em **As folhas que vieram de
-   verdade**, digite **Da folha** e **Até a folha**: uma faixa para cada sequência. Se a gráfica pulou números, use
-   **+ outra faixa**.
-2. Em **Quando chegaram**, a data (já vem com hoje; no celular, vale hoje). **Quem recebeu** é quem está no sistema.
+   verdade**, digite **Da folha** e **Até a folha**: uma faixa para cada sequência. Nada vem preenchido: o sistema não
+   adivinha o que veio. Se a gráfica pulou números, use **+ outra faixa**.
+2. Em **Quando chegaram**, a data (já vem com hoje; no celular, vale hoje). A data não pode ser depois de hoje nem antes
+   do dia em que o lote foi cadastrado. **Quem recebeu** é quem está no sistema.
 3. Em **O que o sistema vê**, a régua mostra o que veio e o que foi pulado. A faixa que passa do pedido aparece como
-   **fora do pedido**: ela vale, desde que não repita folha de outro lote.
-4. Toque em **Confirmar a chegada e criar os blocos**. Só os blocos que vieram são criados; os números pulados não viram
-   bloco, e a folha pulada não pode ser lançada.
+   **fora do pedido**: ela vale se continuar logo depois do pedido, só até cobrir o que a gráfica pulou, e se não
+   repetir folha de outro lote.
+4. O botão **Confirmar a chegada e criar os blocos** só liga depois que as faixas conferem. Só os blocos que vieram são
+   criados; os números pulados não viram bloco, e a folha pulada não pode ser lançada.
 
-A faixa precisa começar no início de um bloco (folha terminada em 001 ou 051): se não começar, o sistema avisa antes de
-salvar. Depois da chegada, a tela **Os blocos que vieram** mostra os blocos pedidos, os criados, os números pulados, a
+**O sistema recusa, antes de salvar** (a trava, decisão de 11/12/2026):
+
+- a faixa que não começa no início de um bloco (folha terminada em 001 ou 051) ou não termina no fim de um (000 ou 050);
+- a faixa que começa antes da primeira folha do pedido;
+- mais blocos do que o lote pediu (somando o que já tinha chegado);
+- a faixa fora do pedido que fica longe dele (por exemplo, um zero a mais: 600.001 no lugar de 60.001);
+- as folhas 1 a 50 (seriam o bloco 0, que não existe) e o número com zero na frente (060.001);
+- os números que a gráfica pulou numa chegada que já foi marcada: eles não existem mais. Se vieram de verdade, desfaça a
+  chegada e marque de novo, com todas as faixas.
+
+Logo depois de confirmar, a tela **Os blocos que vieram** mostra os blocos pedidos, os criados, os números pulados, a
 folha em que o próximo lote começa, a régua e a trilha do lote. Os blocos criados ficam na Tesouraria Geral, prontos
 para a saída a uma congregação (a aba Livro de entrada e saída, abaixo).
+
+**Desfazer a chegada** (digitou a faixa errada): em **Os lotes**, toque em **Desfazer a chegada** no lote. O sistema
+pergunta antes; toque em **Desfazer a chegada** de novo para confirmar, ou em **Cancelar**. O lote volta a "esperando a
+gráfica", como no cadastro: os blocos que chegaram voltam a esperar, os que vieram fora do pedido saem e os pulados
+voltam a existir. Depois, marque a chegada de novo, com todas as faixas. Só se desfaz enquanto nenhum bloco do lote saiu
+da Tesouraria Geral nem tem folha registrada; senão, o sistema diz qual bloco impede. Quem desfez e o que foi desfeito
+ficam guardados na auditoria.
 
 ## 2. A aba Folhas do bloco: a folha que não foi usada
 

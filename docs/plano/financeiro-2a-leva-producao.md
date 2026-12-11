@@ -20,6 +20,7 @@ recebeu (o `homolog` não entra):
 | `origin/e2e-virada-152` | `53ed6ff2` (mescla de `cdf62ac8`) | #152: o relógio dos roteiros (`tools/e2e-localdb/relogio.js`; os 7 roteiros da 1ª leva andam num dia fixo e não quebram na virada) |
 | as correções do portão de 09/12 | `2f081bfe`, `7f0014bd`, `3a32678b`, `eae4ec89`, `12994199`, `4b3f0a80`, `30b61380` | abaixo, em "Depois do portão" |
 | a volta do QR do recibo | `659a2f1b` | o `git revert` do `235dd3ff` (abaixo) |
+| o rateio por repasse (o D1-2, decisões dele de 10/12 e 11/12) | `ed79f38c`, `02d8ceb0`, `b33f0e84`, `69ff416b` e o deste texto (o ramo `wip-d1-2-rateio-por-repasse`) | abaixo, em "O rateio por repasse" |
 
 **Não entram:** nada da Estrutura, nada da #78 (a saída do rol) e as telas do menu sem desenho (a tela inicial com os resumos,
 Dizimistas, Conciliação, Planejamento, Patrimônio, Regras etc.), que ficam para depois do lançamento (`MUDANCAS.md`, 10/12). As
@@ -27,9 +28,10 @@ despesas, a conta e os bens da congregação (#137) vêm num PR próprio.
 
 As 7 partes da 2ª leva (o manual de cada uma em `docs/manual/financeiro/`):
 
-- **O rateio dos 60% (parte 8, #125):** a Tesouraria Geral escolhe os relatórios fechados e vê a divisão entre o Presidente (30%), o
-  Tesouro Geral (60%) e a Convenção (10%, com o dízimo do pastor), lançada sozinha no livro de cada centro; o erro se corrige com
-  estorno e o motivo. A congregação e a área veem para onde foram os 60% delas.
+- **O rateio dos 60% (parte 8, #125):** a Tesouraria Geral escolhe os repasses conferidos (cada um leva os 60% do que trouxe) e vê a
+  divisão entre o Presidente (30%), o Tesouro Geral (60%) e a Convenção (10%, com o dízimo do pastor), lançada sozinha no livro de
+  cada centro; o erro se corrige com estorno e o motivo. A congregação vê, mês a mês, para onde foram os 60% dela; a área vê o
+  rateio de hoje.
 - **A situação do tesouro e as saídas dos centros da Geral (parte 9, #126):** o que está nos centros do Presidente, do Tesouro Geral e
   da Convenção, o que entrou pelo rateio e o que saiu; a saída se lança com a foto da nota e se corrige com estorno.
 - **A folha do mural e a página do QR (parte 10, #127):** a folha do mês fechado (50 nomes por folha, sem valor, com as contas, as
@@ -54,10 +56,12 @@ carimbo confere). O service worker passa à **v117** (a `main` está na v115; a 
 ## Antes de mesclar (as condições)
 
 1. As respostas dele às perguntas do portão de 09/12 que são decisão dele (o A2 e o D1; o relatório do corretor). Se ele mandar
-   segurar algum ponto, este PR espera.
-2. O portão antes da produção aprova o ramo final (o relatório na bancada privada).
-3. O OK dele.
-4. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
+   segurar algum ponto, este PR espera. O D1-2 está respondido e construído (o rateio por repasse, 10/12; a área com o rateio de
+   hoje, 11/12); as 2 diferenças que sobraram nele estão em "O rateio por repasse".
+2. O ramo `wip-d1-2-rateio-por-repasse` mesclado neste.
+3. O portão antes da produção aprova o ramo final (o relatório na bancada privada).
+4. O OK dele.
+5. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
 
 ## A cópia do banco antes (passo a passo, na hora do merge)
 
@@ -164,6 +168,35 @@ antes de cada um). Cada teste novo das correções foi visto falhando antes dela
 O A2 e o D1 do portão são decisões dele (as perguntas estão no relatório do corretor). Os outros menores e as suspeitas do portão
 estão no relatório privado do corretor.
 
+### O rateio por repasse (o D1-2, 11/12/2026)
+
+As decisões dele: **"o rateio é POR REPASSE"** (10/12) e, na tela da área, **igual ao desenho aprovado, o rateio de "hoje", sem
+o mês a mês com setas** (11/12).
+
+- **A regra:** cada repasse conferido (aceito, com dinheiro) entra no rateio com os 60% do que ele trouxe (dízimos e ofertas),
+  sem esperar o último repasse do mês. A conta é a do fechamento, acumulada no mês: a parte do repasse é a parte da Geral com ele
+  menos a parte da Geral sem ele (os repasses de número menor do mesmo mês). A soma do mês dá a parte da Geral ao centavo.
+- **A tela:** a página 1 lista os repasses (o período que cada um cobre, a conferência, o recibo); o "Não aparecem" conta as
+  congregações que ainda não mandaram repasse do mês; sai a caixa "Provisório". A congregação vê o mês com as setas; a área vê o
+  rateio de hoje (a rota ignora o mês pedido), e a Situação do tesouro da área também (a mesma rota). Sem migração nova (a 213
+  já guarda o rateio por repasse).
+- **Os testes na ponta do ramo** (11/12; os e2e no LocalDB `psc8`, base `cenario-pf2b`, um roteiro por chamada): jest inteiro da
+  `api` 266 suítes, **8.754/8.754**; `npm run check` 236 arquivos, 0 erros, 0 avisos; `npm run conferir` ok; e2e-213-rateio
+  **95/95**, e2e-213-tesouro **71/71**, e2e-214 **57/57**, e2e-215 **62/62**, e2e-216 **33/33**, e2e-217 **107/107**, e2e-218
+  **27/27**, e2e-219 **42/42**; no Edge sem janela (`--disable-gpu`): `SO=rateio` **111/111**, `SO=tesouro` **102/102**,
+  `SO=sover` **172/172**, `SO=caixa` **77/77**, `SO=relatorio` **79/79**.
+- **Os testes vistos falhando antes:** o e2e-213-rateio com o `finRateio` e o `finRateioDb` de antes, 8 falhas e para no meio; com o
+  servidor da 1ª volta (a área por mês), 93/95; a prova `SO=rateio` com a tela de antes, 83/105; o jest da tela, 2 falhas; o
+  e2e-215 com a conta de antes, 60/61.
+- **Igual ao aprovado (os pares r21-rateio e r21-tesouro, no notebook e no celular, refeitos em 11/12):** ✔ a página 1, a página 2,
+  a área (R$ 8.520,00 hoje, na ordem do desenho) e os 3 níveis do tesouro. ✘ 2 diferenças, para ele decidir: (a) a congregação
+  ainda tem as setas do mês, e o desenho da congregação mostra "em novembro" sem setas; (b) o "Não aparecem" diz "repasse a
+  conferir" e "as 22 que ainda não mandaram repasse de novembro", e o desenho diz "pré-repasse a conferir" e "as 22 mensais
+  (entregam em 30/11)".
+- **Para a #137 (janeiro):** hoje as despesas congregacionais não entram no sistema (o fechamento é provisório, despesas = 0), e a
+  soma dos repasses bate com a parte da Geral. Quando elas entrarem, a conta por repasse precisa decidir de qual repasse sai a
+  despesa; até lá, nada muda.
+
 ## O tempo real e os critérios de aceite
 
 Das notas dos construtores (`docs/gestao/TEMPO.md`, 08/12), do relatório do portão de 09/12 e do diário do corretor.
@@ -179,13 +212,14 @@ Das notas dos construtores (`docs/gestao/TEMPO.md`, 08/12), do relatório do por
 | #135 parte 11b: o fechamento do mês e o Relatório do mês | 16 h | 2,0 h | `TEMPO.md` (08/12) |
 | O portão da 2ª leva (09/12) | — | ~0,8 h (16h35 a 17h21; o relatório foi escrito em 10/12 com o que estava no diário) | o relatório do portão |
 | O corretor do portão e o ramo de produção (as 2 mesclas, A1, A4, A5 a A7, G1, T1, a volta do QR, as provas e este texto) | — | ~1,3 h (10/12, 14h05 a 15h25) | registrado (o diário do corretor) |
+| O rateio por repasse (D1-2) e a área com o rateio de hoje | — | ~2,0 h (10/12, ~0,8 h, o começo; 11/12, ~1,2 h, a tela, as provas, os pares, o manual e este texto) | o diário do construtor |
 
 Os critérios de aceite, um a um:
 
 | Issue | Critério | | Prova |
 | --- | --- | --- | --- |
-| #125 a #129, #134, #135 | Igual ao aprovado | ✔ com ressalva | os pares de cada parte (o diário do construtor) e os do portão (r28 conselho, r28 reabrir, r21 rateio, r28 no celular: batem no leiaute); as 5 diferenças do D1 esperam a resposta dele (condição 1) |
-| #125 | O rateio lança sozinho no livro de cada centro da Geral; o estorno com o motivo | ✔ | e2e-213-rateio |
+| #125 a #129, #134, #135 | Igual ao aprovado | ✔ com ressalva | os pares de cada parte (o diário do construtor) e os do portão (r28 conselho, r28 reabrir, r21 rateio, r28 no celular: batem no leiaute); os do rateio por repasse refeitos em 11/12; as diferenças do D1 que sobram esperam a resposta dele (condição 1) |
+| #125 | O rateio lança sozinho no livro de cada centro da Geral, repasse por repasse; o estorno com o motivo | ✔ | e2e-213-rateio 95/95 |
 | #126 | A saída com a foto da nota, o estorno com o motivo; o r26 conta o rateio e as saídas | ✔ | e2e-213-tesouro |
 | #127 | A página do QR pública, com limitador (30 leituras por minuto por origem), sem dado pessoal além do que a folha mostra | ✔ | e2e-214; a A8 do portão fica registrada no relatório privado |
 | #128, #135 | Cada nível vê só o que é dele | ✔ | e2e-215 e e2e-217/218 (a bateria de segurança de cada um) |
@@ -196,12 +230,13 @@ Os critérios de aceite, um a um:
 
 ## As linhas do CHANGELOG (para o dia da produção)
 
-- **Financeiro, o rateio dos 60% (#125):** a Tesouraria Geral faz o rateio em duas páginas (escolhe os relatórios conferidos e vê a
-  divisão entre o Presidente, o Tesouro Geral e a Convenção, com o dízimo do pastor) e corrige com estorno e o motivo; a congregação
-  e a área veem, mês a mês, para onde foram os 60% delas.
+- **Financeiro, o rateio dos 60% (#125):** a Tesouraria Geral faz o rateio repasse por repasse, em duas páginas (escolhe os
+  repasses conferidos, cada um com os 60% do que trouxe, e vê a divisão entre o Presidente, o Tesouro Geral e a Convenção, com o
+  dízimo do pastor) e corrige com estorno e o motivo; a congregação vê, mês a mês, para onde foram os 60% dela, e a área vê o
+  rateio de hoje.
 - **Financeiro, a situação do tesouro (#126):** a Tesouraria Geral e o Conselho Fiscal veem o que está nos centros do Presidente, do
   Tesouro Geral e da Convenção, o que entrou pelo rateio e o que saiu; a saída de cada centro se lança com a foto da nota e se
-  corrige com estorno; a congregação e a área veem o que os 60% delas levaram a cada centro.
+  corrige com estorno; a congregação vê o que os 60% dela levaram a cada centro no mês, e a área, no rateio de hoje.
 - **Financeiro, a folha do mural (#127):** a folha do mural do mês fechado (50 nomes por folha, sem valor, com as contas, as
   assinaturas e um QR em cada folha) sai pronta para imprimir no Relatório do mês; quem tem o papel na mão (a folha do mural ou o
   recibo do repasse, que volta a ter o QR) confere pelo QR, sem entrar no sistema.

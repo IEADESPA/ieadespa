@@ -27,8 +27,8 @@ Conselho Fiscal já travou não se estorna: corrige-se pelo pedido de correção
 
 ## A congregação e a área
 
-Um aviso explica que o tesouro é da Tesouraria Geral e, embaixo, o que os 60% da congregação levaram a cada centro no
-último mês rateado.
+Um aviso explica que o tesouro é da Tesouraria Geral e, embaixo, o que os 60% levaram a cada centro: a congregação vê o
+último mês rateado (**Os 60% de Vila Nova em novembro**); a área vê o rateio de hoje (**Os 60% da Área 2 hoje**).
 
 ## Exemplo
 

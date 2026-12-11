@@ -52,7 +52,7 @@
   {@const ch = dados!.chegada!}
   <ul class="pessoas">
     {#each todos ? ch.pessoas : ch.pessoas.slice(0, 5) as p (p.membroId)}
-      <li><Avatar nome={p.nome} tam={30} /><span class="txt"><strong>{p.nome}</strong><small>{sub(p, ch.de.nome)}</small></span></li>
+      <li><Avatar nome={p.nome} tam={30} cor="#15803D" /><span class="txt"><strong>{p.nome}</strong><small>{sub(p, ch.de.nome)}</small></span></li>
     {/each}
   </ul>
 {/snippet}

@@ -72,9 +72,11 @@ export interface PessoaAchada { readonly membroId: number; readonly nome: string
 /** a pessoa na lista da busca (partes/BuscaPessoa): a linha de baixo ("membro desde 2005") e o motivo de ainda não poder (o cadeado) */
 export interface PessoaDaBusca extends PessoaAchada { readonly sub?: string; readonly bloqueio?: string | null }
 
+/** a congregação nova na área (r35IgArea), nos 30 dias depois da abertura */
+export interface NovaNaArea { readonly id: number; readonly nome: string; readonly numero: number | null; readonly abertaEm: string; readonly semDirigente: boolean }
 export interface AvisosDaArea {
   readonly hoje: string;
-  readonly novas: readonly { readonly id: number; readonly nome: string; readonly numero: number | null; readonly abertaEm: string; readonly semDirigente: boolean }[];
+  readonly novas: readonly NovaNaArea[];
   /** a que chega numa mudança de área marcada (r35MuArea, F10b) */
   readonly chegando?: readonly Chegando[];
 }

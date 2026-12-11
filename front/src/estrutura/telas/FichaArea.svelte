@@ -2,7 +2,10 @@
      de culto e as pessoas) e as congregações pela ordem do número de abertura, com o dirigente, os cargos vagos e a situação de cada uma.
      No celular: a diretoria e a lista curta das congregações, com o "Ver todas". A linha abre a ficha da congregação.
      F10b (r35MuArea): a congregação que chega numa mudança de área marcada aparece no fim da lista, marcada, com "chega em 01/03, vinda da Área 2" (ainda
-     não abre: até o dia, ela é da outra área), e o subtítulo diz "e Recanto chega em 01/03". -->
+     não abre: até o dia, ela é da outra área), e o subtítulo diz "e Recanto chega em 01/03".
+     r35IgArea: a congregação nova (nos 30 dias depois da abertura) fica marcada na lista, com "nova, aberta hoje · sem dirigente" e o "Pôr o dirigente"
+     (a diretoria dela). A linha marcada é a do desenho: o fundo ouro claro e a barra ouro à esquerda. No celular, a lista curta mostra sempre a nova e a
+     que chega, depois das primeiras (como no desenho: 5 e a nova). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -14,7 +17,7 @@
   import { pedir, avisarFalha } from "../../comum/api";
   import { ir, inicio } from "../estado.svelte";
   import type { FichaArea, LinhaDiretoria, Tom } from "../tipos";
-  import { diaMes, type Chegando } from "../igrejas";
+  import { abertaQuando, diaMes, type Chegando, type NovaNaArea } from "../igrejas";
   // F10 (ramo v10-estrutura-f8): o aviso da congregação nova na área (r35IgArea) e a marca "nova" na linha
   import AvisoAreaNova from "../partes/AvisoAreaNova.svelte";
   import Mais from "../partes/Mais.svelte";
@@ -27,7 +30,10 @@
   let erro = $state("");
   let tentativa = $state(0);
   let todas = $state(false);
-  let novas = $state<ReadonlySet<number>>(new Set());
+  // a congregação nova: o texto da linha ("nova, aberta hoje") e se a diretoria começa vaga (o "Pôr o dirigente")
+  let novas = $state<ReadonlyMap<number, { quando: string; semDirigente: boolean }>>(new Map());
+  const marcarNovas = (lista: readonly NovaNaArea[], hoje: string) => (novas = new Map(lista.map((n) => [n.id, { quando: `nova, ${abertaQuando(n.abertaEm, hoje)}`, semDirigente: n.semDirigente }])));
+  const porDirigente = (id: number) => ir({ tela: "ficha", congregacaoId: id, aba: "diretoria" });
   let chegando = $state<readonly Chegando[]>([]);
   $effect(() => {
     const id = alvo;
@@ -63,7 +69,13 @@
   const abrir = (id: number) => ir({ tela: "ficha", congregacaoId: id, aba: "resumo" });
   const chegaTexto = $derived(chegando.length === 1 ? `, e ${chegando[0]!.nome} chega em ${diaMes(chegando[0]!.em)}` : chegando.length > 1 ? `, e chegam mais ${chegando.length}` : "");
   const chegaSub = (x: Chegando) => [`chega em ${diaMes(x.em)}${x.de ? `, vinda da ${x.de}` : ""}`, x.dirigente].filter(Boolean).join(" · ");
-  const visiveis = $derived(ficha ? (celular && !todas ? ficha.congregacoes.slice(0, 6) : ficha.congregacoes) : []);
+  // no celular, a lista curta: as primeiras e, no fim, sempre as novas (as 6 linhas contam a nova)
+  const visiveis = $derived.by(() => {
+    if (!ficha) return [];
+    if (!celular || todas) return ficha.congregacoes;
+    const marcadas = ficha.congregacoes.filter((c) => novas.has(c.id));
+    return ficha.congregacoes.filter((c) => !novas.has(c.id)).slice(0, Math.max(0, 6 - marcadas.length)).concat(marcadas);
+  });
 </script>
 
 {#if !alvo}
@@ -76,7 +88,7 @@
   {@const f = ficha}
   <div class="ficha" class:celular>
     {#if celular}
-      <AvisoAreaNova areaId={f.area.id} areaNome={f.area.nome} onnovas={(ids) => (novas = ids)} onchegando={(l) => (chegando = l)} />
+      <AvisoAreaNova areaId={f.area.id} areaNome={f.area.nome} onnovas={marcarNovas} onchegando={(l) => (chegando = l)} />
       <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} semQuem onpreencher={preencher} />
       <!-- no celular, a Geral muda o pastor daqui (no computador, pelo "Mudar o pastor" de Áreas e números; r36-area) -->
       {#if inicio.dados?.nivel === "geral"}<div class="troca-cel"><Mais onclick={() => ir({ tela: "trocarPastor", areaId: f.area.id })}>Mudar o pastor da área ›</Mais></div>{/if}
@@ -87,16 +99,15 @@
       <Cartao pad="justo">
         <ul class="lista-cel">
           {#each visiveis as c (c.id)}
-            <li><button type="button" onclick={() => abrir(c.id)}>
-              <span class="txt"><strong>{c.numero ?? "—"} · {c.nome}</strong><small>{novas.has(c.id) ? "nova · " : ""}{c.dirigente ?? "sem dirigente"}</small></span>
-              <Chip tom={TOM[c.situacao.tom]}>{curta(c.situacao.texto)}</Chip>
-            </button></li>
+            {@const nova = novas.get(c.id)}
+            <li class:marcada={!!nova}><button type="button" onclick={() => abrir(c.id)}>
+              <span class="txt"><strong>{c.numero ?? "—"} · {c.nome}</strong><small>{nova ? `${nova.quando} · ` : ""}{c.dirigente ?? "sem dirigente"}</small></span>
+              {#if !nova?.semDirigente}<Chip tom={TOM[c.situacao.tom]}>{curta(c.situacao.texto)}</Chip>{/if}
+            </button>{#if nova?.semDirigente}<Mais onclick={() => porDirigente(c.id)}>Pôr o dirigente</Mais>{/if}</li>
           {/each}
-          {#if todas || f.congregacoes.length <= 6}
-            {#each chegando as x (x.id)}
-              <li class="chega"><span class="txt"><strong>{x.numero ?? "—"} · {x.nome}</strong><small>{chegaSub(x)}</small></span></li>
-            {/each}
-          {/if}
+          {#each chegando as x (x.id)}
+            <li class="chega marcada"><span class="txt"><strong>{x.numero ?? "—"} · {x.nome}</strong><small>{chegaSub(x)}</small></span></li>
+          {/each}
         </ul>
       </Cartao>
     {:else}
@@ -105,7 +116,7 @@
           <button type="button" class="botao-linha" onclick={() => ir({ tela: "mapa" })}><Icone nome="mapa" tam={17} traco={2} />Ver no mapa</button>
         {/snippet}
       </Cabecalho>
-      <AvisoAreaNova areaId={f.area.id} areaNome={f.area.nome} onnovas={(ids) => (novas = ids)} onchegando={(l) => (chegando = l)} />
+      <AvisoAreaNova areaId={f.area.id} areaNome={f.area.nome} onnovas={marcarNovas} onchegando={(l) => (chegando = l)} />
       <div class="dois">
         <div class="col">
           <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} onpreencher={preencher}
@@ -123,16 +134,17 @@
             <thead><tr><th class="num">Nº</th><th>Congregação</th><th>Dirigente</th><th class="vagos">Vagos</th><th>Situação</th></tr></thead>
             <tbody>
               {#each f.congregacoes as c (c.id)}
-                <tr>
+                {@const nova = novas.get(c.id)}
+                <tr class:marcada={!!nova}>
                   <td class="num">{c.numero ?? "—"}</td>
-                  <td><button type="button" class="link" onclick={() => abrir(c.id)}>{c.nome}</button>{#if novas.has(c.id)}{" "}<Chip tom="pendente">nova</Chip>{/if}</td>
+                  <td><button type="button" class="link" onclick={() => abrir(c.id)}>{c.nome}</button>{#if nova}<small class="sub">{nova.quando}</small>{/if}</td>
                   <td>{#if c.dirigente}{c.dirigente}{:else}<Chip tom="atrasado">sem dirigente</Chip>{/if}</td>
                   <td class="vagos">{#if c.vagos}<Chip tom={TOM[tomDosVagos(c.situacao.tom)]}>{String(c.vagos)}</Chip>{:else}0{/if}</td>
-                  <td><Chip tom={TOM[c.situacao.tom]}>{c.situacao.texto}</Chip></td>
+                  <td>{#if nova?.semDirigente}<Mais onclick={() => porDirigente(c.id)}>Pôr o dirigente</Mais>{:else}<Chip tom={TOM[c.situacao.tom]}>{c.situacao.texto}</Chip>{/if}</td>
                 </tr>
               {/each}
               {#each chegando as x (x.id)}
-                <tr class="chega">
+                <tr class="chega marcada">
                   <td class="num">{x.numero ?? "—"}</td>
                   <td>{x.nome}{" "}<Chip tom="pendente">{`chega em ${diaMes(x.em)}`}</Chip></td>
                   <td>{#if x.dirigente}{x.dirigente}{:else}<Chip tom="atrasado">sem dirigente</Chip>{/if}</td>
@@ -170,9 +182,13 @@
   .tab .vagos { width: 56px; }
   .link { font: inherit; font-weight: 400; color: var(--sv-titulo); background: transparent; border: 0; padding: 0; cursor: pointer; text-align: left; }
   .link:hover { color: var(--sv-link); text-decoration: underline; }
-  .tab tr.chega td, .lista-cel li.chega { background: #FFFBEB; }
+  .tab tr.marcada td, .lista-cel li.marcada { background: #FFF8E1; }
+  .tab tr.marcada td:first-child, .lista-cel li.marcada { box-shadow: inset 3px 0 0 #FFB800; }
+  .tab td .sub { display: block; font-size: 11.5px; color: var(--sv-suave); }
   .tab td.suave { color: var(--sv-suave); }
-  .lista-cel li.chega { display: flex; padding: 9px 8px; margin: 0 -8px; border-radius: 8px; }
+  .lista-cel li.marcada { display: flex; align-items: center; gap: 8px; padding: 0 16px; margin: 0 -16px; }
+  .lista-cel li.marcada button { flex: 1; min-width: 0; width: auto; }
+  .lista-cel li.chega { padding: 9px 16px; }
   .vazio { font-size: 13px; color: var(--sv-suave); padding: 12px 16px; margin: 0; }
   .faixa { display: flex; align-items: center; }
   .faixa strong { flex: 1; font-size: 14.5px; color: var(--sv-titulo); }

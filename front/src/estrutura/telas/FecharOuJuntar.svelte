@@ -262,7 +262,8 @@
   .num-lista li { display: flex; align-items: center; gap: 10px; min-height: 40px; }
   .num-lista li + li:not(.sem-borda) { border-top: 1px solid var(--sv-linha); }
   .celular .num-lista li { min-height: 38px; }
-  .num { min-width: 32px; height: 26px; padding: 0 6px; border-radius: 8px; background: var(--sv-fundo-leve, #F1F5F9); color: var(--sv-titulo); font-size: 12.5px; font-weight: 800;
+  /* r35Numeros (o r35Num do desenho): o número de antes em verde e o novo em ouro, 46 × 28 */
+  .num { min-width: 46px; height: 28px; padding: 0 6px; border-radius: 8px; box-sizing: border-box; background: #DCFCE7; color: #15803D; font-size: 12.5px; font-weight: 800;
     display: inline-flex; align-items: center; justify-content: center; flex: none; }
   .num.novo { background: #FFF4D1; color: #8A5A00; }
   .seta { color: var(--sv-suave); display: flex; }

@@ -38,6 +38,8 @@
   const avisos = $derived(resumo ? montarAvisos(resumo, chegando, alerta, contadores, sessao.geral, cuidaDoCadastro() ? abrirArrolamento : null, abrirOrgaos)
     .filter((a) => cuidaDoCadastro() || !a.meu) : []);
   let soMeu = $state(true);
+  // no celular, a faixa mostra os 2 primeiros; "Ver todos os avisos" abre a lista inteira com o filtro do notebook (#163, regra dele de 11/12/2026)
+  let todosAvisos = $state(false);
 
   // ---- o gráfico grande: o que mostrar e como agrupar ficam guardados neste aparelho ----
   const CHAVE = "ieadespaMembrosGrafico";
@@ -52,6 +54,7 @@
     { valor: "departamento", rotulo: "departamento" }, { valor: "congregacao", rotulo: "congregação" }, { valor: "faixa", rotulo: "faixa etária" }, { valor: "sexo", rotulo: "sexo" }
   ];
   interface Ajuste { recorte: Recorte; agrupar: Agrupamento; modo: "qtd" | "pct" }
+  const MODOS: readonly { valor: Ajuste["modo"]; rotulo: string }[] = [{ valor: "qtd", rotulo: "Quantidade" }, { valor: "pct", rotulo: "Porcentagem" }];
   function lerAjuste(): Ajuste {
     try {
       const o: unknown = JSON.parse(localStorage.getItem(CHAVE) ?? "null");
@@ -177,6 +180,16 @@
   {/if}
 {/snippet}
 
+<!-- a congregação do painel: a área e a Geral escolhem (no notebook, no cabeçalho; no celular, no alto: #163); a local vê o cadeado -->
+{#snippet lugar()}
+  {#if escolhe}
+    <Escolha rotulo={sessao.geral ? NOME_GERAL : "A área toda"} icone="mapa" valor={congregacaoId} limpavel
+      opcoes={congregacoes.map((c) => ({ valor: c.congregacaoId, rotulo: nomeDaCongregacao(c.nome), sub: numero(c.total) }))} onescolher={(v) => (congregacaoId = v)} />
+  {:else if congregacoes[0]}
+    <Escolha rotulo={nomeDaCongregacao(congregacoes[0].nome)} icone="cadeado" estilo="trava" valor={null} opcoes={[]} onescolher={() => {}} />
+  {/if}
+{/snippet}
+
 {#snippet kpiArrol()}
   <div class="kpi ouro"><span>Arrolamento a completar</span><strong class="sv-num">{numero(resumo?.arrolamento)}</strong><small>sem voto até completar</small></div>
 {/snippet}
@@ -281,6 +294,8 @@
       <div class="chips">
         <Escolha rotulo="Recorte" prefixo="Recorte: " valor={ajuste.recorte} opcoes={RECORTES.map((r) => ({ valor: r.valor, rotulo: r.rotulo }))} onescolher={(v) => v && guardar({ recorte: v })} />
         <Escolha rotulo="Agrupar" prefixo="Por " valor={ajuste.agrupar} opcoes={AGRUPAR} onescolher={(v) => v && guardar({ agrupar: v })} />
+        <!-- no notebook o "Mostrar" fica na gaveta "Ajustar os gráficos"; no celular, um chip a mais (#163) -->
+        {#if celular}<Escolha rotulo="Mostrar" prefixo="Mostrar: " valor={ajuste.modo} opcoes={MODOS} onescolher={(v) => v && guardar({ modo: v })} />{/if}
       </div>
       {#if !celular}<Botao tipo="linha" tam="pequeno" icone="engrenagem" onclick={() => (gaveta = true)}>Ajustar os gráficos</Botao>{/if}
     </div>
@@ -340,7 +355,7 @@
 {/snippet}
 
 {#snippet listaAvisos(curta: boolean)}
-  {#each (curta ? avisosVisiveis.slice(0, 2) : avisosVisiveis) as a (a.chave)}
+  {#each (curta && !todosAvisos ? avisosVisiveis.slice(0, 2) : avisosVisiveis) as a (a.chave)}
     <button type="button" class="aviso" class:curto={curta} onclick={a.abrir}>
       <span class="tile"><Icone nome={a.icone} tam={curta ? 16 : 16} traco={2} /></span>
       <span class="at"><strong>{a.titulo}</strong>{#if !curta && a.sub}<small>{a.sub}</small>{/if}</span>
@@ -351,11 +366,28 @@
   {/each}
 {/snippet}
 
+{#snippet filtroAvisos()}
+  <div class="filtro-av">
+    <button type="button" class:on={soMeu} aria-pressed={soMeu} onclick={() => (soMeu = true)}>Só o que eu preciso resolver ({qtdMeu})</button>
+    <button type="button" class:on={!soMeu} aria-pressed={!soMeu} onclick={() => (soMeu = false)}>{rotuloTudo} ({avisos.length})</button>
+  </div>
+{/snippet}
+
+{#snippet falhaAvisos()}
+  {#if contadores.falhou}<p class="pe falha">Parte dos avisos não pôde ser conferida agora (a fila, as repetidas ou as sugestões).</p>{/if}
+{/snippet}
+
 <div class="painel" class:celular>
   {#if celular}
+    {#if escolhe || congregacoes[0]}<div class="lugar-cel">{@render lugar()}</div>{/if}
     <section class="faixa" aria-label="Avisos de Membros">
       <div class="faixa-tit"><Icone nome="sino" tam={17} traco={2} /><strong>Avisos de Membros</strong>{#if qtdMeu}<span class="bola sv-num">{qtdMeu}</span>{/if}</div>
+      {#if todosAvisos}{@render filtroAvisos()}{/if}
       {#if resumo}{@render listaAvisos(true)}{:else}<Estado tipo="carregando" linhas={2} />{/if}
+      {#if todosAvisos}{@render falhaAvisos()}{/if}
+      {#if resumo && (todosAvisos || avisos.length > Math.min(2, avisosVisiveis.length))}
+        <button type="button" class="ver-todos botao-txt" aria-expanded={todosAvisos} onclick={() => (todosAvisos = !todosAvisos)}>{todosAvisos ? "Ver menos" : `Ver todos os avisos (${avisos.length})`}</button>
+      {/if}
     </section>
     {#if erro}<Estado tipo="erro" texto={erro} ontentar={carregar} />{/if}
     {@render kpis()}
@@ -366,12 +398,7 @@
   {:else}
     <Cabecalho titulo="Membros" {sub}>
       {#snippet acoes()}
-        {#if escolhe}
-          <Escolha rotulo={sessao.geral ? NOME_GERAL : "A área toda"} icone="mapa" valor={congregacaoId} limpavel
-            opcoes={congregacoes.map((c) => ({ valor: c.congregacaoId, rotulo: nomeDaCongregacao(c.nome), sub: numero(c.total) }))} onescolher={(v) => (congregacaoId = v)} />
-        {:else if congregacoes[0]}
-          <Escolha rotulo={nomeDaCongregacao(congregacoes[0].nome)} icone="cadeado" estilo="trava" valor={null} opcoes={[]} onescolher={() => {}} />
-        {/if}
+        {@render lugar()}
         {#if cuidaDoCadastro()}<Botao tipo="ouro" icone="mais" onclick={() => ir({ tela: "cadastrar" }, true)}>Cadastrar pessoa</Botao>{/if}
       {/snippet}
     </Cabecalho>
@@ -389,12 +416,9 @@
       </div>
       <aside class="avisos-col" aria-label="Avisos de Membros">
         <Cartao titulo="Avisos de Membros" nota="só deste módulo">
-          <div class="filtro-av">
-            <button type="button" class:on={soMeu} aria-pressed={soMeu} onclick={() => (soMeu = true)}>Só o que eu preciso resolver ({qtdMeu})</button>
-            <button type="button" class:on={!soMeu} aria-pressed={!soMeu} onclick={() => (soMeu = false)}>{rotuloTudo} ({avisos.length})</button>
-          </div>
+          {@render filtroAvisos()}
           <div class="lista-av">{#if resumo}{@render listaAvisos(false)}{:else}<Estado tipo="carregando" linhas={3} />{/if}</div>
-          {#if contadores.falhou}<p class="pe falha">Parte dos avisos não pôde ser conferida agora (a fila, as repetidas ou as sugestões).</p>{/if}
+          {@render falhaAvisos()}
           <p class="pe">O sino lá de cima continua com os avisos do sistema todo; aqui, só os de Membros.</p>
         </Cartao>
       </aside>
@@ -409,7 +433,7 @@
     <p class="g-sub">Só muda o seu painel. Os números seguem o seu nível.</p>
     <div class="g-grupo"><span>Gráfico grande: o que mostrar</span><Opcoes rotulo="O que mostrar" valor={ajuste.recorte} opcoes={RECORTES.map((r) => ({ valor: r.valor, rotulo: r.sim }))} onescolher={(v) => guardar({ recorte: v })} /></div>
     <div class="g-grupo"><span>Agrupar por</span><Opcoes rotulo="Agrupar por" valor={ajuste.agrupar} opcoes={AGRUPAR.map((g) => ({ valor: g.valor, rotulo: g.rotulo[0]!.toUpperCase() + g.rotulo.slice(1) }))} onescolher={(v) => guardar({ agrupar: v })} /></div>
-    <div class="g-grupo"><span>Mostrar</span><Opcoes rotulo="Mostrar" valor={ajuste.modo} opcoes={[{ valor: "qtd", rotulo: "Quantidade" }, { valor: "pct", rotulo: "Porcentagem" }]} onescolher={(v) => guardar({ modo: v })} /></div>
+    <div class="g-grupo"><span>Mostrar</span><Opcoes rotulo="Mostrar" valor={ajuste.modo} opcoes={MODOS} onescolher={(v) => guardar({ modo: v })} /></div>
     <div class="g-fim"><Botao tipo="ouro" icone="check" onclick={() => (gaveta = false)}>Pronto</Botao></div>
   </div>
 {/if}
@@ -477,6 +501,8 @@
   .faixa-tit { display: flex; align-items: center; gap: 8px; color: var(--sv-icone); }
   .faixa-tit strong { font-size: 14px; font-weight: 800; color: var(--sv-titulo); }
   .bola { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--sv-ouro); color: #0A2342; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .lugar-cel { display: flex; }
+  .faixa .ver-todos { align-self: flex-start; font-size: 13.5px; font-weight: 700; color: var(--sv-link); padding: 2px 2px 0; }
   .aviso.curto { align-items: center; padding: 8px 10px; border: 1px solid var(--sv-borda); border-radius: 10px; background: var(--sv-sup); }
   .aviso.curto .tile { width: auto; height: auto; background: transparent; color: var(--sv-icone); }
   .celular .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }

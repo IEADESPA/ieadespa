@@ -314,7 +314,8 @@
         {#if falhas.linha}<Estado tipo="erro" texto={falhas.linha} ontentar={carregarPessoa} />{:else if !linha}<Estado tipo="carregando" linhas={5} />{:else if eventos.length}<LinhaTempo eventos={eventos} max={celular ? 4 : 7} />{:else}<Estado tipo="vazio" texto="Nada registrado ainda na vida desta pessoa na Igreja." />{/if}
         {#if eventos.length > (celular ? 4 : 7)}<Botao tipo="texto" onclick={() => ir2("vida")}>Ver a linha do tempo inteira ({eventos.length})</Botao>{/if}
       </Cartao>
-      {#if !celular}<div class="col">{@render blocoEspiritual()}{@render blocoPessoais()}</div>{/if}
+      <!-- no celular também (#163): os dados pessoais têm o "Mostrar" do CPF inteiro, que a Geral só tinha no notebook -->
+      <div class="col">{@render blocoEspiritual()}{@render blocoPessoais()}</div>
     </div>
   {:else if secao === "dados"}
     <div class="duas">
@@ -567,7 +568,7 @@
   .cab-cel { display: flex; gap: 14px; align-items: center; }
   .cab-cel h1 { font-size: 19px; }
   .cab-cel p { font-size: 12.5px; color: var(--sv-suave); margin-top: 4px; }
-  .botoes-cel { display: flex; gap: 8px; }
+  .botoes-cel { display: flex; flex-wrap: wrap; gap: 8px; }
   .tit-sec { font-size: 19px; font-weight: 800; color: var(--sv-titulo); }
   .ficha-cel .resumo, .ficha-cel .duas { grid-template-columns: 1fr; }
   @media (max-width: 1180px) { .resumo, .duas { grid-template-columns: 1fr; } }

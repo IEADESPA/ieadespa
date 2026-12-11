@@ -118,6 +118,11 @@
     {#if deps.length}
       <Escolha rotulo="Departamento" valor={filtro.departamentoId} limpavel opcoes={deps.map((d) => ({ valor: d.departamentoId, rotulo: d.nome }))} onescolher={(v) => { filtro.departamentoId = v; filtro.pagina = 1; }} />
     {/if}
+    <!-- no notebook, a ordem é o cabeçalho da tabela; no celular, um chip com as mesmas colunas: a mesma de novo inverte (#163) -->
+    {#if celular}
+      <Escolha rotulo="Ordem" prefixo="Ordem: " valor={filtro.ordem} onescolher={(v) => v && ordenar(v)}
+        opcoes={colunas.map((c) => ({ valor: c.chave, rotulo: c.rot + (filtro.ordem === c.chave ? (filtro.desc ? " ↓" : " ↑") : ""), sub: filtro.ordem === c.chave ? "tocar de novo inverte" : undefined }))} />
+    {/if}
   </div>
 {/snippet}
 

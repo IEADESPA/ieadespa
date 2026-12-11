@@ -8,7 +8,7 @@
   import Cabecalho from "../comum/Cabecalho.svelte";
   import Estado from "../comum/Estado.svelte";
   import Aviso from "../comum/Aviso.svelte";
-  import { nav, ir, voltar, contadores, escopo, textoEscopo, lerContadores, type Rota } from "./estado.svelte";
+  import { nav, ir, voltar, contadores, escopo, textoEscopo, lerContadores, cuidaDoCadastro, type Rota } from "./estado.svelte";
   import Painel from "./telas/Painel.svelte";
   // as outras telas vêm em pedaços próprios, baixados na primeira vez que a pessoa abre cada uma (a lista e a ficha já vêm logo depois do painel, com o
   // aparelho parado): entrar em Membros baixa só o painel
@@ -33,6 +33,9 @@
   type Pilula = "painel" | "pessoas" | "fila" | "transferencias";
   const pilulaDe = (r: Rota): Pilula | null => (r.tela === "painel" || r.tela === "pessoas" || r.tela === "fila" || r.tela === "transferencias" ? r.tela : null);
   const pilula = $derived(pilulaDe(nav.rota));
+  // quem só vê ("pessoas_ver", #147) não tem a fila de cadastros no menu do notebook; no celular, também não tem a pílula (#163)
+  const pilulas = $derived<{ chave: Pilula; rotulo: string; n?: number }[]>([{ chave: "painel", rotulo: "Painel" }, { chave: "pessoas", rotulo: "Pessoas" },
+    ...(cuidaDoCadastro() ? [{ chave: "fila" as const, rotulo: "Fila", n: contadores.fila }] : []), { chave: "transferencias", rotulo: "Transferências" }]);
 
   // o caminho do topo, o título do celular e o ← de cada tela; o menu recolhido (o trilho) nas telas em que o desenho o mostra
   $effect(() => {
@@ -85,7 +88,7 @@
   {#if tela.celular && pilula}
     <div class="pilulas-topo">
       <Pilulas rotulo="Telas de Membros" ativa={pilula} onescolher={(k) => ir(k === "transferencias" ? { tela: k, aba: "chegando" } : { tela: k }, true)}
-        itens={[{ chave: "painel", rotulo: "Painel" }, { chave: "pessoas", rotulo: "Pessoas" }, { chave: "fila", rotulo: "Fila", n: contadores.fila }, { chave: "transferencias", rotulo: "Transferências" }]} />
+        itens={pilulas} />
     </div>
   {/if}
   <div class="tela">

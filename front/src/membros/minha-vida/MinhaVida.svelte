@@ -398,8 +398,11 @@
 
 <div class="sv minha" class:celular={tela.celular} class:cheia={paginaCheia}>
   {#if tela.celular && !paginaCheia}
-    <Pilulas rotulo="Minha ficha" ativa={parte === "linha" || parte === "dados" || parte === "sugestoes" || parte === "carteirinha" ? parte : null} onescolher={(k) => irParte(k)}
-      itens={[{ chave: "linha", rotulo: "Linha do tempo" }, { chave: "dados", rotulo: "Dados" }, { chave: "carteirinha", rotulo: "Carteirinha" }, { chave: "dizimos", rotulo: "Dízimos" }, { chave: "sugestoes", rotulo: "Sugestões", n: pendentes }]} />
+    <!-- as 5 do desenho primeiro; depois as outras partes do menu "Minha ficha" do notebook, que o celular não tinha (#163): a fileira rola para o lado -->
+    <Pilulas rotulo="Minha ficha" cheias={false} ativa={parte === "sugerir" ? "sugestoes" : parte} onescolher={(k) => irParte(k)}
+      itens={[{ chave: "linha", rotulo: "Linha do tempo" }, { chave: "dados", rotulo: "Dados" }, { chave: "carteirinha", rotulo: "Carteirinha" }, { chave: "dizimos", rotulo: "Dízimos" }, { chave: "sugestoes", rotulo: "Sugestões", n: pendentes },
+        { chave: "familia", rotulo: "Família" }, { chave: "vida", rotulo: "Vida espiritual" }, { chave: "igreja", rotulo: "Na igreja" }, { chave: "contato", rotulo: "Contato" },
+        { chave: "transferencias", rotulo: "Transferências" }, { chave: "ebd", rotulo: "Escola Bíblica" }]} />
   {/if}
   <div class="corpo">
     {#if erro}<Estado tipo="erro" texto={erro} ontentar={carregar} />{:else}

@@ -175,6 +175,20 @@
   {/if}
 {/snippet}
 
+<!-- quem entrou sozinho hoje (tocar abre a ficha): a 4ª coluna do notebook; no celular, embaixo da lista (#163) -->
+{#snippet entraram()}
+  <section class="col"><h2><i class="d verde"></i>Entraram sozinhos hoje<span class="sv-num">{entraramHoje.length}</span></h2>
+    <div class="entraram">
+      {#each entraramHoje.slice(0, 3) as p (p.preCadastroId)}
+        {@const o = origemDe(p.origem)}
+        <button type="button" class="ent" onclick={() => p.matricula && ir({ tela: "ficha", id: p.matricula, secao: "resumo" })}>
+          <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
+        </button>
+      {:else}<p class="vazio">Ninguém ainda hoje.</p>{/each}
+      {#if entraramHoje.length > 3}<span class="mais">+ {entraramHoje.length - 3} mais hoje · {numero(aceitosTotal)} no total</span>{/if}
+    </div></section>
+{/snippet}
+
 <div class="fila" class:celular>
   {#if !celular}
     <Cabecalho titulo="Esteira de cadastros" {sub}>
@@ -198,6 +212,7 @@
       {#each fila as p (p.preCadastroId)}{@render cartao(p)}{:else}<Estado tipo="vazio" texto="Nenhum cadastro com pendência." />{/each}
     </div>
     {@render resolverPainel()}
+    {@render entraram()}
   {:else}
     <div class="quadro">
       <section class="col"><h2><i class="d marrom"></i>Falta dado: você completa<span class="sv-num">{voceCompleta.length}</span></h2>
@@ -206,16 +221,7 @@
         {#each pessoaCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">Ninguém esperando. Abra um cadastro que tem e-mail e use "Pedir à pessoa".</p>{/each}</section>
       <section class="col"><h2><i class="d vermelho"></i>Parecida com outra ficha<span class="sv-num">{parecidas.length}</span></h2>
         {#each parecidas as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">Nada aqui.</p>{/each}</section>
-      <section class="col"><h2><i class="d verde"></i>Entraram sozinhos hoje<span class="sv-num">{entraramHoje.length}</span></h2>
-        <div class="entraram">
-          {#each entraramHoje.slice(0, 3) as p (p.preCadastroId)}
-            {@const o = origemDe(p.origem)}
-            <button type="button" class="ent" onclick={() => p.matricula && ir({ tela: "ficha", id: p.matricula, secao: "resumo" })}>
-              <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
-            </button>
-          {:else}<p class="vazio">Ninguém ainda hoje.</p>{/each}
-          {#if entraramHoje.length > 3}<span class="mais">+ {entraramHoje.length - 3} mais hoje · {numero(aceitosTotal)} no total</span>{/if}
-        </div></section>
+      {@render entraram()}
     </div>
     {@render resolverPainel()}
   {/if}

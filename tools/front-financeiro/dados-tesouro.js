@@ -1,6 +1,6 @@
 // dados-tesouro.js — a API simulada do TESOURO (parte 9, issue #126; tela da rodada 21, "r21-tesouro", opção 1; financeiro/tesouro: o painel, o livro,
 // a saída, o estorno e o comprovante) para o navegador.js (prova-tesouro.js) e as fotos do construído. Tudo de mentira, os números do desenho
-// aprovado (sexta, 20/11/2026, 16h40): o rateio R-2026-0412 de hoje (os 60% dos 8 relatórios conferidos hoje, R$ 17.454,00, divididos pela regra de
+// aprovado (sexta, 20/11/2026, 16h40): o rateio R-2026-0412 de hoje (os 60% dos 8 repasses conferidos hoje, R$ 17.454,00, divididos pela regra de
 // verdade de api/shared/finRateio.js), o R-2026-0398 de 12/11, as duas saídas de hoje do Tesouro Geral (R$ 1.280,00) e os saldos do desenho
 // (R$ 295.616,74 nos 3 centros). Os textos e as recusas saem da REGRA DE VERDADE (api/shared/finTesouro.js e finCentros.js); o formato das
 // respostas é o de api/shared/finTesouroDb.js e finCentrosDb.js (o conjunto "tesouro"). Lançar e estornar mudam o estado da página. Só a Geral e o
@@ -23,11 +23,11 @@ const NAS_SAIDAS = 50;
 const IDS = { GERAL_PRESIDENTE: 901, GERAL_TESOURO: 902, GERAL_CONVENCAO: 903 };
 // os saldos do desenho (o "Cada centro de custo" do r21-tesouro)
 const SALDO_DO_DESENHO = { 901: c(58430.12), 902: c(216112.40), 903: c(21074.22) };
-// os 60% dos 8 relatórios conferidos hoje (os mesmos de dados-rateio.js) e os 3 de setembro do rateio de 12/11 (R$ 25.670,00: com os de hoje, a
-// Convenção do desenho em novembro, o fundo R$ 4.312,40 e o dízimo do pastor R$ 1.293,72)
-const DE_HOJE = [["Cidade Jardim", 2160], ["Jardim das Oliveiras", 990], ["Congregação Sede", 5916], ["Bela Vista", 2370], ["Betel", 1440], ["Peniel", 990],
-  ["Vila Nova", 3000], ["Canaã", 588]];
-const DE_12_11 = [["Vila Nova", 9994], ["Peniel", 6080], ["Cidade Jardim", 9596]];
+// os 60% dos 8 repasses conferidos hoje, com o período de cada um (os mesmos de dados-rateio.js), e os 3 do rateio de 12/11 (R$ 25.670,00: com os
+// de hoje, a Convenção do desenho em novembro, o fundo R$ 4.312,40 e o dízimo do pastor R$ 1.293,72). O rateio é por repasse (ele, 10/12/2026).
+const DE_HOJE = [["Cidade Jardim", 2160, "16 a 19/11"], ["Jardim das Oliveiras", 990, "01 a 19/11"], ["Congregação Sede", 5916, "15 a 20/11"],
+  ["Bela Vista", 2370, "01 a 19/11"], ["Betel", 1440, "01 a 20/11"], ["Peniel", 990, "09 a 20/11"], ["Vila Nova", 3000, "11 a 20/11"], ["Canaã", 588, "16 a 20/11"]];
+const DE_12_11 = [["Vila Nova", 9994, "01 a 10/11"], ["Peniel", 6080, "01 a 08/11"], ["Cidade Jardim", 9596, "01 a 10/11"]];
 
 function apiTesouro(perfil, opcoes = {}) {
   const estado = { pedidos: [] };
@@ -35,18 +35,18 @@ function apiTesouro(perfil, opcoes = {}) {
   let proximo = 7000;
   const mov = (centro, dia, tipo, valor, extra = {}) => ({ id: proximo++, centro, dia, tipo, valor, descricao: null, arquivo: null, estornoDe: null, rateio: null, ...extra });
   const movimentos = [];
-  // as linhas de um rateio: uma por parte de cada relatório (o fundo e o dízimo do pastor são duas linhas na Convenção), como finRateioDb
-  function ratear(numero, dia, lista, mes) {
-    for (const [cong, reais] of lista) {
+  // as linhas de um rateio: uma por parte de cada repasse (o fundo e o dízimo do pastor são duas linhas na Convenção), como finRateioDb
+  function ratear(numero, dia, lista) {
+    for (const [cong, reais, periodo] of lista) {
       const d = rateio.dividir(c(reais));
       for (const m of rateio.movimentosDaDivisao(d)) {
         movimentos.push(mov(IDS[m.centro], dia, "RATEIO", m.valor, { rateio: numero, parte: m.parte,
-          descricao: rateio.descricaoDoMovimento({ parte: m.parte, numero, congregacao: cong, mes }) }));
+          descricao: rateio.descricaoDoMovimento({ parte: m.parte, numero, congregacao: cong, periodo }) }));
       }
     }
   }
-  ratear(rateio.numeroDoRateio(2026, 398), "2026-11-12", DE_12_11, "2026-09-01");
-  if (!opcoes.tesouroSemRateio) ratear(rateio.numeroDoRateio(2026, 412), HOJE, DE_HOJE, "2026-10-01");
+  ratear(rateio.numeroDoRateio(2026, 398), "2026-11-12", DE_12_11);
+  if (!opcoes.tesouroSemRateio) ratear(rateio.numeroDoRateio(2026, 412), HOJE, DE_HOJE);
   // as saídas de hoje (o desenho: a energia, a mais nova, e o material de escritório, do Tesouro Geral)
   movimentos.push(mov(902, HOJE, "SAIDA", -c(500), { descricao: "Material de escritório", arquivo: "cct-material.jpg" }));
   movimentos.push(mov(902, HOJE, "SAIDA", -c(780), { descricao: opcoes.ataque ? `Energia ${ATAQUE}` : "Energia da Sede administrativa", arquivo: "cct-energia.jpg" }));

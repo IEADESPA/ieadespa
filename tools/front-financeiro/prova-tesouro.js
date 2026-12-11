@@ -138,7 +138,8 @@ module.exports = async function provarTesouro(f) {
   t = await textoTela(s.page);
   ok(t.startsWith("Tesouro Geral (Sede administrativa) 60% · o livro do centro de custo · na conta geral Situação do tesouro"), "geral: o título do livro e o voltar \"Situação do tesouro\"", t.slice(0, 160));
   ok(t.includes("O saldo do centro de custo R$ 216.112,40 na conta geral"), "geral: a caixa do saldo (o centro é da Geral)", t.slice(0, 400));
-  ok(JSON.stringify(await linksDaLinha(s.page, "Rateio R-2026-0412 · Vila Nova, outubro")) === "[]", "geral: a linha do rateio não se estorna aqui (nem tem comprovante)");
+  ok(JSON.stringify(await linksDaLinha(s.page, "Rateio R-2026-0412 · Vila Nova, 11 a 20/11")) === "[]",
+    "geral: a linha do rateio (com o período do repasse) não se estorna aqui (nem tem comprovante)");
   ok(JSON.stringify(await linksDaLinha(s.page, "Energia da Sede administrativa")) === JSON.stringify(["comprovante", "estornar"]), "geral: a saída tem o comprovante e o estornar");
   let ct = await cartao(s.page);
   ok(ct.startsWith("Lançar uma saída: Tesouro Geral (Sede administrativa) Valor") && !ct.includes("Uma entrada") && !ct.includes("O tipo da entrada"), "geral: o cartão só da saída (sem \"É\" nem o tipo da entrada)", ct.slice(0, 200));
@@ -259,15 +260,15 @@ module.exports = async function provarTesouro(f) {
   ok(pe && !pe.busca.mes && !pe.busca.congregacao && pedidos(s.api, P).length === 0, "local: pede ao rateio os 60% dela (o último mês), nunca o painel do tesouro", pe && pe.busca);
   t = await textoTela(s.page);
   ok(t.startsWith("Situação do tesouro Vila Nova · os centros de custo da Geral A sua congregação Vila Nova"), "local: o título e a congregação com o cadeado", t.slice(0, 160));
-  ok(t.includes("O tesouro mostra os centros de custo da Tesouraria Geral. Aqui você vê o que os 60% de Vila Nova levaram a cada um em outubro. Os 40% de Vila Nova são o repasse à congregação: estão em Repasses."),
+  ok(t.includes("O tesouro mostra os centros de custo da Tesouraria Geral. Aqui você vê o que os 60% de Vila Nova levaram a cada um em novembro. Os 40% de Vila Nova são o repasse à congregação: estão em Repasses."),
     "local: o aviso", t.slice(0, 500));
-  ok(t.includes("Os 60% de Vila Nova em outubro R$ 3.000,00 Presidente · 30% R$ 810,00 R$ 900,00 − dízimo do pastor R$ 90,00 Tesouro Geral · 60% R$ 1.800,00 Sede administrativa Convenção · 10% R$ 390,00 R$ 300,00 + dízimo do pastor R$ 90,00"),
-    "local: os 60% de Vila Nova divididos", t.slice(0, 800));
+  ok(t.includes("Os 60% de Vila Nova em novembro R$ 5.994,00 Presidente · 30% R$ 1.618,38 R$ 1.798,20 − dízimo do pastor R$ 179,82 Tesouro Geral · 60% R$ 3.596,40 Sede administrativa Convenção · 10% R$ 779,22 R$ 599,40 + dízimo do pastor R$ 179,82"),
+    "local: os 60% dos 2 repasses de Vila Nova em novembro divididos (os números do desenho)", t.slice(0, 800));
   await fechar(s, "local, notebook");
   s = await abrir("local", "celular", comHora({ rateioFeito: true }));
   await irMenu(s, RATEIO);
   t = await textoTela(s.page);
-  ok((await tituloCelular(s.page)) === "Situação do tesouro" && t.startsWith("O tesouro mostra os centros de custo da Tesouraria Geral.") && t.includes("Os 60% de Vila Nova em outubro R$ 3.000,00 Presidente R$ 810,00"),
+  ok((await tituloCelular(s.page)) === "Situação do tesouro" && t.startsWith("O tesouro mostra os centros de custo da Tesouraria Geral.") && t.includes("Os 60% de Vila Nova em novembro R$ 5.994,00 Presidente R$ 1.618,38"),
     "local celular: o aviso e os 60% (os blocos curtos)", t.slice(0, 400));
   await fechar(s, "local, celular");
 
@@ -276,8 +277,10 @@ module.exports = async function provarTesouro(f) {
   await irMenu(s, RATEIO);
   t = await textoTela(s.page);
   ok(t.startsWith("Situação do tesouro Área 2 · os centros de custo da Geral") && /Vendo As 12 da área Trocar/.test(t), "área: o título e o \"Vendo · As 12 da área · Trocar\"", t.slice(0, 200));
-  ok(t.includes("Aqui a área vê o que os 60% das suas congregações levaram a cada centro de custo em outubro.") && t.includes("Os 60% da Área 2 em outubro R$ 8.520,00")
-    && t.includes("Presidente · 30% R$ 2.300,40") && t.includes("Tesouro Geral · 60% R$ 5.112,00") && t.includes("Convenção · 10% R$ 1.107,60"), "área: o aviso e os 60% das congregações (o desenho: R$ 8.520,00)", t.slice(0, 700));
+  // a área vê o rateio de HOJE, como o desenho (a resposta dele de 11/12/2026)
+  ok(t.includes("Aqui a área vê o que os 60% das suas congregações levaram a cada centro de custo em novembro.") && t.includes("Os 60% da Área 2 hoje R$ 8.520,00")
+    && t.includes("Presidente · 30% R$ 2.300,40") && t.includes("Tesouro Geral · 60% R$ 5.112,00") && t.includes("Convenção · 10% R$ 1.107,60"),
+  "área: o aviso e os 60% do rateio de hoje das congregações (o desenho: R$ 8.520,00)", t.slice(0, 700));
   await s.page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button.troca"); if (b) b.click(); });
   await calmo(s.page);
   antes = pedidos(s.api, RATEIO).length;
@@ -287,11 +290,11 @@ module.exports = async function provarTesouro(f) {
   pe = await esperarPedido(s.api, RATEIO, "GET", antes);
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(pe && pe.busca.congregacao === "3" && t.includes("Os 60% de Cidade Jardim em outubro R$ 2.160,00"), "área: escolher Cidade Jardim pede só ela", { busca: pe && pe.busca, t: t.slice(0, 400) });
+  ok(pe && pe.busca.congregacao === "3" && t.includes("Os 60% de Cidade Jardim hoje R$ 2.160,00"), "área: escolher Cidade Jardim pede só ela", { busca: pe && pe.busca, t: t.slice(0, 400) });
   await fechar(s, "área, notebook");
   s = await abrir("area", "celular", comHora({ rateioFeito: true }));
   await irMenu(s, RATEIO);
   t = await textoTela(s.page);
-  ok(/^Vendo As 12 da Área 2 Trocar O tesouro mostra/.test(t) && t.includes("Os 60% da Área 2 em outubro R$ 8.520,00"), "área celular: o seletor em cima, o aviso e os 60%", t.slice(0, 300));
+  ok(/^Vendo As 12 da Área 2 Trocar O tesouro mostra/.test(t) && t.includes("Os 60% da Área 2 hoje R$ 8.520,00"), "área celular: o seletor em cima, o aviso e os 60%", t.slice(0, 300));
   await fechar(s, "área, celular");
 };

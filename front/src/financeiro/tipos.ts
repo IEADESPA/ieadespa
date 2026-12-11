@@ -783,11 +783,11 @@ export interface PercentuaisRateio { readonly presidente: number; readonly tesou
 export interface DivisaoRateio {
   readonly parteGeral: number; readonly presidente: number; readonly dizimoPastor: number; readonly tesouro: number; readonly fundo: number; readonly convencao: number;
 }
-/** um relatório fechado (o último repasse aceito do mês) que ainda não foi rateado: a página 1 */
+/** um repasse conferido que ainda não foi rateado, com os 60% DELE (ele, 10/12/2026: "O rateio é por repasse, não do mês"): a página 1 */
 export interface RepasseParaRatear {
   readonly id: number; readonly congregacao: string; readonly mes: string; readonly periodo: string;
   /** "AAAA-MM-DDTHH:MM", a hora de Brasília */
-  readonly conferidoEm: string; readonly recibo: string; readonly parteGeral: number; readonly provisorio: boolean;
+  readonly conferidoEm: string; readonly recibo: string; readonly parteGeral: number;
 }
 export interface PaginaUmRateio {
   readonly hoje: string; readonly de: string; readonly ate: string; readonly percentuais: PercentuaisRateio;
@@ -797,7 +797,7 @@ export interface PaginaUmRateio {
 }
 export interface LinhaDoRateio extends DivisaoRateio {
   readonly id: number; readonly repasse: number; readonly congregacao: string; readonly mes: string; readonly periodo: string; readonly recibo: string;
-  readonly provisorio: boolean; readonly estornado: boolean; readonly estornadoEm: string | null; readonly estornadoPor: string | null; readonly motivo: string | null;
+  readonly estornado: boolean; readonly estornadoEm: string | null; readonly estornadoPor: string | null; readonly motivo: string | null;
 }
 export interface RateioFeito {
   readonly hoje: string;
@@ -805,10 +805,9 @@ export interface RateioFeito {
   readonly total: DivisaoRateio; readonly ativas: number; readonly linhas: readonly LinhaDoRateio[];
   readonly ultimoEstorno: { readonly rateio: number; readonly texto: string } | null;
 }
-/** uma linha da congregação e da área: o relatório de um mês, o rateio que o dividiu e os 60% */
+/** uma linha da congregação e da área: um repasse do mês, o rateio que o dividiu e os 60% dele */
 export interface LinhaRateioDaCongregacao extends DivisaoRateio {
   readonly id: number; readonly congregacao: string; readonly periodo: string; readonly conferido: string | null; readonly rateio: string; readonly rateioDia: string;
-  readonly provisorio: boolean;
 }
 export interface RateioDaCongregacao {
   readonly hoje: string; readonly mes: string; readonly meses: readonly string[]; readonly total: DivisaoRateio; readonly linhas: readonly LinhaRateioDaCongregacao[];

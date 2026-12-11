@@ -1,8 +1,9 @@
 // dados-rateio.js — a API simulada do RATEIO (parte 8, issue #125; tela da rodada 21, "r21-rateio", opção 1) para a prova no Edge sem tela
-// (prova-rateio.js) e para as fotos do construído. Os dados são de mentira, os do desenho aprovado (sexta, 20/11/2026: os 8 relatórios
-// conferidos hoje, R$ 17.454,00), e a conta é a regra de verdade do servidor (api/shared/finRateio.js): a divisão, a validação do ratear e do
-// estorno, o período, o número do rateio, as mensagens e o "Não aparecem". As respostas têm a forma das de api/shared/finRateioDb.js.
-// Pelo modelo da r27, o que se rateia é o FECHAMENTO do mês (o último repasse aceito), por isso o período é o mês fechado ("01 a 31/10").
+// (prova-rateio.js) e para as fotos do construído. Os dados são de mentira, os do desenho aprovado (sexta, 20/11/2026: os 8 repasses
+// conferidos hoje, R$ 17.454,00, cada um com o período dele, "16 a 19/11", "01 a 19/11"...), e a conta é a regra de verdade do servidor
+// (api/shared/finRateio.js): a divisão, a validação do ratear e do estorno, o período, o número do rateio, as mensagens e o "Não aparecem". As
+// respostas têm a forma das de api/shared/finRateioDb.js. O rateio é POR REPASSE (ele, 10/12/2026: "O rateio é por repasse, não do mês"): cada
+// repasse conferido entra sozinho, com os 60% dele; a congregação e a área veem uma linha por repasse, a mais nova primeiro.
 "use strict";
 const path = require("path");
 const API = path.join(__dirname, "..", "..", "api", "shared");
@@ -24,13 +25,23 @@ const CONGREGACOES = [
 const AREA = "Área 2";
 const LOCAL = 2; // a Rute Santos é tesoureira de Vila Nova
 
-// os fechamentos de outubro conferidos (aceitos) pela Geral: os 8 do desenho, hoje, e um da semana (terça, 17/11), fora do "hoje"
-const FECHAMENTOS = [
-  [501, 3, 2160.00, "2026-11-20T09:10", 1185], [502, 4, 990.00, "2026-11-20T09:45", 1186], [503, 1, 5916.00, "2026-11-20T10:30", 1187],
-  [504, 5, 2370.00, "2026-11-20T11:20", 1188], [505, 6, 1440.00, "2026-11-20T14:05", 1189], [506, 7, 990.00, "2026-11-20T14:30", 1190],
-  [507, 2, 3000.00, "2026-11-20T15:40", 1191], [508, 8, 588.00, "2026-11-20T16:10", 1192], [509, 10, 1200.00, "2026-11-17T10:00", 1180]
-].map(([id, cg, valor, aceito, recibo]) => ({ id, congregacao: cg, mes: "2026-10-01", ate: "2026-10-31", aceitoEm: aceito, recibo: RP.numeroDoRecibo(2026, recibo),
-  parteGeral: centavos(valor), provisorio: true }));
+// os repasses conferidos (aceitos) pela Geral, cada um com o período dele: [id, congregação, de, até, os 60%, conferido em, recibo]
+// - os 8 do desenho, hoje, e o de Monte Sião, da terça (17/11), fora do "hoje";
+// - os 3 do rateio de 12/11 (o R-2026-0398: o 1º de Vila Nova, "01 a 10/11", R$ 2.994,00, como a tela da congregação no desenho; o de Peniel, estornado
+//   por R$ 90,00 digitados a mais, volta para a lista do que ratear);
+// - os 2 do rateio de 04/11 (o R-2026-0390), de outubro: a seta do mês na congregação e na área.
+const REPASSES = [
+  [501, 3, "2026-11-16", "2026-11-19", 2160.00, "2026-11-20T09:10", 1185], [502, 4, "2026-11-01", "2026-11-19", 990.00, "2026-11-20T09:45", 1186],
+  [503, 1, "2026-11-15", "2026-11-20", 5916.00, "2026-11-20T10:30", 1187], [504, 5, "2026-11-01", "2026-11-19", 2370.00, "2026-11-20T11:20", 1188],
+  [505, 6, "2026-11-01", "2026-11-20", 1440.00, "2026-11-20T14:05", 1189], [506, 7, "2026-11-09", "2026-11-20", 990.00, "2026-11-20T14:30", 1190],
+  [507, 2, "2026-11-11", "2026-11-20", 3000.00, "2026-11-20T15:40", 1191], [508, 8, "2026-11-16", "2026-11-20", 588.00, "2026-11-20T16:10", 1192],
+  [509, 10, "2026-11-01", "2026-11-14", 1200.00, "2026-11-17T10:00", 1180],
+  [401, 2, "2026-11-01", "2026-11-10", 2994.00, "2026-11-11T15:00", 1101], [402, 7, "2026-11-01", "2026-11-08", 1080.00, "2026-11-11T16:00", 1102],
+  [403, 11, "2026-11-01", "2026-11-10", 2050.00, "2026-11-11T16:20", 1103],
+  [301, 2, "2026-10-21", "2026-10-31", 2520.00, "2026-11-03T15:00", 1050], [302, 3, "2026-10-16", "2026-10-31", 1900.00, "2026-11-03T16:00", 1051]
+].map(([id, cg, de, ate, valor, aceito, recibo]) => ({ id, congregacao: cg, mes: `${de.slice(0, 7)}-01`, de, ate, aceitoEm: aceito,
+  recibo: RP.numeroDoRecibo(2026, recibo), parteGeral: centavos(valor) }));
+const doId = (lista, ids) => ids.map((id) => lista.find((x) => x.id === id));
 
 function apiRateio(nivel, opcoes = {}) {
   const estado = { pedidos: [] };
@@ -39,32 +50,29 @@ function apiRateio(nivel, opcoes = {}) {
     const c = CONGREGACOES.find((x) => x.id === id);
     return opcoes.rateioAtaque && id === 8 ? `Canaã ${ATAQUE}` : c.nome;
   };
-  const fechamentos = FECHAMENTOS.map((x) => ({ ...x }));
-  // muitos relatórios (o "aparecem os N mais antigos"): o servidor manda no máximo 500; aqui, 3 a mais que o limite simulado
+  const repasses = REPASSES.map((x) => ({ ...x }));
+  // muitos repasses (o "aparecem os N mais antigos"): o servidor manda no máximo 500; aqui, 3 a mais que o limite simulado
   const LIMITE = opcoes.rateioLimite || regra.MAX_REPASSES;
-  // os rateios: o 398 (12/11, com o estorno de Peniel do desenho) e, se pedido, o 412 já feito com os 8 de hoje
+  // os rateios: o 390 (04/11, outubro), o 398 (12/11, com o estorno de Peniel do desenho) e, se pedido, o 412 já feito com os 8 de hoje
   const rateios = new Map();
   let linhaId = 9000;
   function novaLinha(f) {
     const d = regra.dividir(f.parteGeral);
-    return { id: ++linhaId, repasse: f.id, congregacaoId: f.congregacao, mes: f.mes, ate: f.ate, aceitoEm: f.aceitoEm, recibo: f.recibo, parteGeral: f.parteGeral,
-      ...d, provisorio: f.provisorio, estornadoEm: null, estornadoPor: null, motivo: null };
+    return { id: ++linhaId, repasse: f.id, congregacaoId: f.congregacao, mes: f.mes, de: f.de, ate: f.ate, aceitoEm: f.aceitoEm, recibo: f.recibo,
+      parteGeral: f.parteGeral, ...d, estornadoEm: null, estornadoPor: null, motivo: null };
   }
   function novoRateio(id, numero, feitoEm, lista) {
     const r = { id, numero, dia: feitoEm.slice(0, 10), feitoEm, feitoPor: "João da Silva", percentuais: { ...regra.PERCENTUAIS }, linhas: lista.map(novaLinha) };
     rateios.set(id, r);
     return r;
   }
-  // setembro (rateado em 12/10) e o 398 de 12/11: os 60% de setembro de Vila Nova e o estorno de Peniel (R$ 90,00 digitados a mais)
-  const SETEMBRO = (id, cg, valor, aceito, recibo) => ({ id, congregacao: cg, mes: "2026-09-01", ate: "2026-09-30", aceitoEm: aceito, recibo: RP.numeroDoRecibo(2026, recibo),
-    parteGeral: centavos(valor), provisorio: true });
-  novoRateio(398, regra.numeroDoRateio(2026, 398), "2026-11-12T10:05", [SETEMBRO(401, 2, 2994.00, "2026-11-11T15:00", 1101), SETEMBRO(402, 7, 1080.00, "2026-11-11T16:00", 1102),
-    SETEMBRO(403, 3, 2050.00, "2026-11-11T16:20", 1103)]);
+  novoRateio(390, regra.numeroDoRateio(2026, 390), "2026-11-04T09:30", doId(repasses, [301, 302]));
+  novoRateio(398, regra.numeroDoRateio(2026, 398), "2026-11-12T10:05", doId(repasses, [401, 402, 403]));
   const r398 = rateios.get(398);
   Object.assign(r398.linhas[1], { estornadoEm: "2026-11-12T14:00", estornadoPor: "João da Silva", motivo: "R$ 90,00 digitados a mais" });
   let proximoNumero = 412;
   if (opcoes.rateioFeito) {
-    novoRateio(412, regra.numeroDoRateio(2026, proximoNumero++), "2026-11-20T16:32", fechamentos.filter((f) => f.aceitoEm.startsWith(HOJE)));
+    novoRateio(412, regra.numeroDoRateio(2026, proximoNumero++), "2026-11-20T16:32", repasses.filter((f) => f.aceitoEm.startsWith(HOJE)));
   }
   if (opcoes.rateioEstornado) {
     const r = rateios.get(412);
@@ -73,20 +81,20 @@ function apiRateio(nivel, opcoes = {}) {
 
   const linhasQueValem = () => [...rateios.values()].flatMap((r) => r.linhas.filter((l) => !l.estornadoEm).map((l) => ({ ...l, rateio: r })));
   const rateado = (f) => linhasQueValem().some((l) => l.repasse === f.id);
-  const candidatoDe = (f) => ({ id: f.id, congregacao: nomeDe(f.congregacao), mes: f.mes, periodo: RP.periodoTexto(f.mes, f.ate), conferidoEm: f.aceitoEm,
-    recibo: f.recibo, parteGeral: f.parteGeral, provisorio: f.provisorio });
-  const candidatos = (de, ate) => fechamentos.filter((f) => f.aceitoEm.slice(0, 10) >= de && f.aceitoEm.slice(0, 10) <= ate && !rateado(f))
+  const candidatoDe = (f) => ({ id: f.id, congregacao: nomeDe(f.congregacao), mes: f.mes, periodo: RP.periodoTexto(f.de, f.ate), conferidoEm: f.aceitoEm,
+    recibo: f.recibo, parteGeral: f.parteGeral });
+  const candidatos = (de, ate) => repasses.filter((f) => f.aceitoEm.slice(0, 10) >= de && f.aceitoEm.slice(0, 10) <= ate && !rateado(f))
     .sort((a, b) => (a.aceitoEm < b.aceitoEm ? -1 : a.aceitoEm > b.aceitoEm ? 1 : a.id - b.id));
 
   function paginaUm(de, ate) {
     const todos = candidatos(de, ate);
-    const repasses = todos.slice(0, LIMITE).map(candidatoDe);
+    const lista = todos.slice(0, LIMITE).map(candidatoDe);
     const ultimo = rateios.size ? Math.max(...rateios.keys()) : null;
-    return { sucesso: true, hoje: HOJE, de, ate, percentuais: regra.PERCENTUAIS, repasses, quantos: todos.length, alem: Math.max(0, todos.length - repasses.length),
-      naoAparecem: regra.naoAparecem({ aConferir: ["Monte Hermon"], semFechar: 22, mes: regra.mesQueFecha(ate) }), ultimo };
+    return { sucesso: true, hoje: HOJE, de, ate, percentuais: regra.PERCENTUAIS, repasses: lista, quantos: todos.length, alem: Math.max(0, todos.length - lista.length),
+      naoAparecem: regra.naoAparecem({ aConferir: ["Monte Hermon"], semRepasse: 22, mes: regra.mesDoPeriodo(ate) }), ultimo };
   }
-  const linhaDoRateio = (l) => ({ id: l.id, repasse: l.repasse, congregacao: nomeDe(l.congregacaoId), mes: l.mes, periodo: RP.periodoTexto(l.mes, l.ate), recibo: l.recibo,
-    parteGeral: l.parteGeral, presidente: l.presidente, dizimoPastor: l.dizimoPastor, tesouro: l.tesouro, fundo: l.fundo, convencao: l.convencao, provisorio: l.provisorio,
+  const linhaDoRateio = (l) => ({ id: l.id, repasse: l.repasse, congregacao: nomeDe(l.congregacaoId), mes: l.mes, periodo: RP.periodoTexto(l.de, l.ate), recibo: l.recibo,
+    parteGeral: l.parteGeral, presidente: l.presidente, dizimoPastor: l.dizimoPastor, tesouro: l.tesouro, fundo: l.fundo, convencao: l.convencao,
     estornado: !!l.estornadoEm, estornadoEm: l.estornadoEm, estornadoPor: l.estornadoPor, motivo: l.motivo });
   function ver(id) {
     const r = rateios.get(id);
@@ -101,17 +109,21 @@ function apiRateio(nivel, opcoes = {}) {
       ultimoEstorno: ue ? { rateio: ue.rateio, texto: regra.ultimoEstornoTexto({ dia: ue.l.estornadoEm.slice(0, 10), congregacao: nomeDe(ue.l.congregacaoId),
         motivo: ue.l.motivo, quem: ue.l.estornadoPor }) } : null } };
   }
-  // a congregação e a área: para onde foram os 60% num mês (sem mês: o último com rateio)
+  // a congregação: para onde foram os 60% num mês (sem mês: o último com rateio), uma linha por repasse, o mais novo primeiro (como
+  // finRateioDb.daCongregacoes: cg.Nome, r.Numero DESC). A área: o rateio de HOJE, como o desenho (ele, 11/12/2026), na ordem em que a Geral
+  // conferiu (r.AceitoEm), sem os meses para as setas
   function daCongregacoes(mesPedido, congregacaoId) {
     const minhas = nivel === "local" ? CONGREGACOES.filter((x) => x.id === LOCAL) : CONGREGACOES.filter((x) => x.area === AREA);
     const ids = new Set(congregacaoId ? [congregacaoId] : minhas.map((x) => x.id));
     const valem = linhasQueValem().filter((l) => ids.has(l.congregacaoId));
-    const meses = [...new Set(valem.map((l) => l.mes))].sort().reverse().slice(0, 24);
-    const mes = mesPedido || meses[0] || "2026-11-01";
-    const linhas = valem.filter((l) => l.mes === mes).sort((a, b) => nomeDe(a.congregacaoId).localeCompare(nomeDe(b.congregacaoId), "pt-BR") || a.id - b.id)
-      .map((l) => ({ id: l.id, congregacao: nomeDe(l.congregacaoId), periodo: RP.periodoTexto(l.mes, l.ate), conferido: l.aceitoEm.slice(0, 10), rateio: l.rateio.numero,
-        rateioDia: l.rateio.dia, parteGeral: l.parteGeral, presidente: l.presidente, dizimoPastor: l.dizimoPastor, tesouro: l.tesouro, fundo: l.fundo, convencao: l.convencao,
-        provisorio: l.provisorio }));
+    const soHoje = nivel !== "local";
+    const meses = soHoje ? [] : [...new Set(valem.map((l) => l.mes))].sort().reverse().slice(0, 24);
+    const mes = soHoje ? `${HOJE.slice(0, 7)}-01` : mesPedido || meses[0] || "2026-11-01";
+    const linhas = (soHoje ? valem.filter((l) => l.rateio.dia === HOJE).sort((a, b) => (a.aceitoEm < b.aceitoEm ? -1 : a.aceitoEm > b.aceitoEm ? 1 : a.id - b.id))
+      : valem.filter((l) => l.mes === mes)
+        .sort((a, b) => nomeDe(a.congregacaoId).localeCompare(nomeDe(b.congregacaoId), "pt-BR") || (a.de < b.de ? 1 : a.de > b.de ? -1 : 0)))
+      .map((l) => ({ id: l.id, congregacao: nomeDe(l.congregacaoId), periodo: RP.periodoTexto(l.de, l.ate), conferido: l.aceitoEm.slice(0, 10), rateio: l.rateio.numero,
+        rateioDia: l.rateio.dia, parteGeral: l.parteGeral, presidente: l.presidente, dizimoPastor: l.dizimoPastor, tesouro: l.tesouro, fundo: l.fundo, convencao: l.convencao }));
     const local = nivel === "local";
     return { sucesso: true, hoje: HOJE, mes, meses, total: regra.somar(linhas), linhas, nivel: local ? "local" : "area", congregacao: local ? minhas[0].nome : null,
       congregacaoId: local ? minhas[0].id : null, area: local ? null : AREA, congregacoes: local ? [] : minhas.map((x) => ({ id: x.id, nome: x.nome })) };
@@ -152,7 +164,7 @@ function apiRateio(nivel, opcoes = {}) {
     if (metodo === "POST" && acao === "ratear") {
       if (!geral) return SO_GERAL;
       if (opcoes.rateioConflito) return { status: 409, corpo: { sucesso: false, mensagem: "Um dos repasses marcados já foi rateado ou mudou. Confira a lista de novo." } };
-      const abertos = new Map(fechamentos.filter((f) => !rateado(f)).map((f) => [f.id, f]));
+      const abertos = new Map(repasses.filter((f) => !rateado(f)).map((f) => [f.id, f]));
       const v = regra.validarRatear(corpo || {}, { candidatos: abertos });
       if (!v.ok) return { status: v.conflito ? 409 : 422, corpo: { sucesso: false, mensagem: v.mensagem } };
       const id = proximoNumero;

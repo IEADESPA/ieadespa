@@ -1,8 +1,9 @@
 // FinRateio (FASE 10, Financeiro, parte 8, issue #125, 08/12/2026) — O RATEIO dos 60% da Geral (migração 213; regra em shared/finRateio.js,
 // consultas em shared/finRateioDb.js). Tela aprovada: rodada 21, "r21-rateio", opção 1 (versão única, as duas páginas, a congregação e a área).
-//  GET  financeiro/rateio?de=&ate=           a Tesouraria Geral: a página 1 (os relatórios fechados conferidos no período e ainda não rateados;
-//                                            sem período, hoje); a área e a congregação: para onde foram os 60% delas num mês (?mes=AAAA-MM-01;
-//                                            sem mês, o último que teve rateio) e a área escolhe uma (?congregacao=ID)
+//  GET  financeiro/rateio?de=&ate=           a Tesouraria Geral: a página 1 (os repasses conferidos no período e ainda não rateados, cada um
+//                                            com os 60% dele; sem período, hoje); a congregação: para onde foram os 60% dela num mês
+//                                            (?mes=AAAA-MM-01; sem mês, o último que teve rateio); a área: o rateio de HOJE, como o desenho (ele,
+//                                            11/12/2026; o mês pedido não muda nada), e escolhe uma (?congregacao=ID)
 //  GET  financeiro/rateio/ver?id=            a página 2: um rateio (só a Tesouraria Geral)
 //  POST financeiro/rateio/ratear {repasses: [id]}                 só a Tesouraria Geral
 //  POST financeiro/rateio/estornar {rateio, linhas: [id], motivo}  só a Tesouraria Geral, com a confirmação recente
@@ -57,7 +58,8 @@ module.exports = comConflito(async function (context, req) {
     }
     const minhas = await congregacoesDoEscopo(pool, usuario);
     const local = usuario.nivel === "CONGREGACAO" && minhas.length === 1;
-    const r = await db.daCongregacoes(pool, usuario, { mes, congregacaoId });
+    // a área vê o rateio de hoje, como o desenho (ele, 11/12/2026); a congregação, o mês
+    const r = await db.daCongregacoes(pool, usuario, { mes, congregacaoId, hoje: !local });
     context.res = { status: 200, headers: SEM_CACHE, body: { ...r, nivel: local ? "local" : "area",
       congregacao: local ? minhas[0].nome : null, congregacaoId: local ? minhas[0].id : null, area: local ? null : (minhas.find((x) => x.area) || {}).area || null,
       congregacoes: local ? [] : minhas.map((x) => ({ id: x.id, nome: x.nome })) } };

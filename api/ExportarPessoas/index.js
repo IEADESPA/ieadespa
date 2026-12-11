@@ -24,6 +24,7 @@ const LIMITE_ACAO_AUDITORIA = 100; // AuditLog.Acao é NVARCHAR(100): texto maio
 
 // ESCOPO: esta rota só valida e audita; os dados da planilha vêm de GET /api/pessoas, que já entrega só o escopo de quem exporta.
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (I-1 do portão de 10/12/2026)
   const usuario = auth.exigirPermissao(req, context, "pessoas");
   if (!usuario) return;
 

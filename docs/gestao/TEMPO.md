@@ -16,3 +16,31 @@
 | 02/12/2026 | #84 | Financeiro parte 6: o caixa único, o servidor e a tela (parcial) | — | 0,8 | — |
 | 02/12/2026 | #87 | Estrutura: F1 (a leitura) e F3 (a diretoria e os cargos) (parcial) | — | 2,0 | — |
 | 02/12/2026 | — | Sessão principal: coordenação e a queda da API do Azure (14h20 a 15h51, prova e acompanhamento) | — | 2,0 | — |
+| 03/12/2026 | #87 | Estrutura: a F7 (o painel com o cargo vago) e a F4 (o termo de posse) no ramo (parcial: falta o portão) | — | 2,0 | — |
+| 03/12/2026 | #120 | Login com senha própria: o plano, a construção, as correções dos dois portões e a 1ª mescla no homolog (parcial: falta a seção 13 do e2e, a 2ª mescla e a reconferência) | 12,0 | 5,8 | — |
+| 03/12/2026 | #120 | Revisor: a reconferência do portão do login | — | 0,5 | — |
+| 03/12/2026 | #83 a #85 | Financeiro partes 3 a 7: as correções do portão e a homologação | — | 1,6 | — |
+| 03/12/2026 | #86 | Centros de custo: o plano, a construção e a 1ª parte das correções do portão (parcial: faltam o I2, o M8, as baterias, o homolog e a reconferência) | 26,0 | 4,0 | — |
+| 03/12/2026 | #86 | Revisor: o portão dos centros de custo | — | 0,4 | — |
+| 03/12/2026 | #121 | Sessão principal: o plano da FASE 10 refeito, a coordenação dos agentes, as decisões dele, a matriz de acesso e a #122 | — | 8,5 | — |
+| 08/12/2026 | #125 | Financeiro parte 8 (construída; falta o portão do fim) | 8,0 | 2,5 | −5,5 |
+| 08/12/2026 | #126 | Financeiro parte 9: o tesouro e as saídas de cada centro (construída; falta o portão do fim) | 8,0 | 1,0 | −7,0 |
+| 08/12/2026 | #127 | Financeiro parte 10 (construída; falta o portão do fim) | — | 1,0 | — |
+| 08/12/2026 | #128 | Financeiro parte 12 (construída; falta o portão do fim) | — | 0,75 | — |
+| 08/12/2026 | #134 | Financeiro parte 11a: Minhas contribuições (construída; falta o portão do fim) | 8,0 | 0,6 | −7,4 |
+| 08/12/2026 | #135 | Financeiro parte 11b: o fechamento do Conselho e o relatório do mês (construída; falta o portão do fim) | 16,0 | 2,0 | −14,0 |
+| 08/12/2026 | #129 | Financeiro parte 13: a tela Para o contador (construída; falta o portão do fim) | — | 1,2 | — |
+| 08/12/2026 | #120 | Login: as telas da r37 (a senha provisória e o "Crie a sua senha") e a decisão final da senha (parcial: falta o portão do fim) | — | 2,5 | — |
+| 08/12/2026 | #87 | Estrutura F6b: os acessos dos cargos (parcial: a F6 parou até o Membros fechar) | — | 1,7 | — |
+| 08/12/2026 | #109 | Juntar fichas r37: o servidor das telas (parcial: falta a tela em 4 abas) | — | 4,0 | — |
+| 10/12/2026 | #145 | Membros à produção: a mescla, a cópia do banco e as conferências | — | 0,5 | — |
+| 10/12/2026 | #150 | Financeiro, 1ª leva, à produção: o corretor do portão (C1, F1, F2, F3, G2), a reconferência e a mescla | — | 1,6 | — |
+| 10/12/2026 | #151 | O manual do Financeiro, 1ª leva | 3,0 | 0,2 | −2,8 |
+| 10/12/2026 | #152 | Os e2e do Financeiro com o relógio fixo (7 roteiros) | 1,0 | 0,5 | −0,5 |
+| 10/12/2026 | #93 | O que se personaliza pela tela (a lista; virou a #147 e a #148) | — | 0,6 | — |
+| 10/12/2026 | #147, #148 | O "só ver" do Membros e o prazo com data, com as correções do portão | 6,5 | 1,8 | −4,7 |
+| 10/12/2026 | #143, #149, #110 | As correções do portão (I-1, #149, M-1 a M-3) | 1,5 | 1,1 | −0,4 |
+| 10/12/2026 | #153, #154, #158 | As travas que não vêm e as 5 rotas só de gravar | 2,5 | 0,7 | −1,8 |
+| 10/12/2026 | #155 | O lote da gráfica, a chegada e o Imprimir do recibo (construído; falta o portão) | 5,0 | 4,5 | −0,5 |
+| 10/12/2026 | #125 a #135 | A 2ª leva: a correção do portão de 09/12 e a mescla da main (falta o A8, o rateio por repasse e a reconferência) | — | 1,3 | — |
+| 10/12/2026 | — | O ramo de produção do Membros de 10/12 (as mesclas e o documento do PR #160) | — | 0,6 | — |

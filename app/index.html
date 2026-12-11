@@ -54,7 +54,8 @@
   <div id="telaPainel" class="tela-entrada" style="display:flex;">
     <div class="entrada-marca"><img src="icones/icone-192.png" alt="" /><div><strong>IEADESPA</strong><span>Graça e paz!</span></div></div>
     <!-- FASE 10 (conformidade): as boas-vindas sobre a foto, no notebook (rodada 2, "foto na tela inteira") -->
-    <div class="entrada-boasvindas"><strong>Que bom ter você de volta.</strong><span>Entre para cuidar da sua congregação, do seu departamento ou dos seus dados.</span></div>
+    <!-- enquanto "Crie a sua senha" está aberto, a frase muda (r37-senha, aprovada em 08/12/2026); script.js, frasesDaEntrada -->
+    <div class="entrada-boasvindas"><strong id="boasvindasTitulo">Que bom ter você de volta.</strong><span id="boasvindasTexto">Entre para cuidar da sua congregação, do seu departamento ou dos seus dados.</span></div>
 
     <!-- Portão de entrada (login novo, issue #120, 03/12/2026): a matrícula e a SENHA da pessoa (uma só, para o membro e para a liderança), num formulário
          que o navegador reconhece e oferece salvar. "Lembrar este aparelho" mantém a entrada por 30 dias sem uso (um cookie só do servidor). -->
@@ -103,7 +104,9 @@
       <a href="#" class="link-secretaria link-presenca" data-on-click="voltarParaCheckin">Registrar presença numa reunião</a>
     </div>
 
-    <!-- "Crie a sua senha" (login novo): uma vez, depois do PIN antigo, da senha provisória da secretaria, da senha antiga fraca ou do código do "esqueci" -->
+    <!-- "Crie a sua senha" (login novo; tela da r37-senha "provisoria", aprovada em 08/12/2026): uma vez, depois do PIN antigo, da senha provisória da
+         secretaria, da senha antiga fraca ou do código do "esqueci". A matrícula aparece fixa (é com ela que a pessoa entra); as duas conferências mudam
+         enquanto ela digita; "Lembrar este aparelho" começa como estava na entrada. -->
     <div class="caixa-login" id="cxCriarSenha" style="display:none;">
       <h2>Crie a sua senha</h2>
       <p class="subtitle" id="criarSenhaTexto"></p>
@@ -111,17 +114,30 @@
         <!-- a matrícula, para o navegador guardar a senha nova junto dela (fica fora da vista) -->
         <input type="text" id="criarSenhaMatricula" name="username" class="campo-so-gerenciador" autocomplete="username" readonly tabindex="-1" aria-hidden="true" />
         <div class="input-group">
+          <span class="criar-rotulo" id="criarSenhaQuemRotulo"><strong>A sua matrícula</strong> · é com ela que você entra</span>
+          <div class="criar-quem" role="group" aria-labelledby="criarSenhaQuemRotulo"><span class="icone" data-icone="pessoa" data-icone-tam="16" aria-hidden="true"></span><span id="criarSenhaQuem"></span></div>
+        </div>
+        <div class="input-group">
           <label for="novaSenhaInput">Nova senha</label>
-          <input type="password" id="novaSenhaInput" name="new-password" maxlength="200" autocomplete="new-password" />
+          <div class="campo-com-olho">
+            <input type="password" id="novaSenhaInput" name="new-password" maxlength="200" autocomplete="new-password" aria-describedby="criarSenhaRegras" data-on-input="conferirNovaSenhaAcao" />
+            <button type="button" class="btn-olho" id="btnVerNovaSenha" aria-label="Mostrar a senha" aria-pressed="false" data-on-click="alternarVerNovaSenhaAcao"><span class="icone" data-icone="olho" data-icone-tam="18" aria-hidden="true"></span></button>
+          </div>
         </div>
         <div class="input-group">
           <label for="novaSenhaRepetir">Repita a senha</label>
-          <input type="password" id="novaSenhaRepetir" maxlength="200" autocomplete="new-password" />
+          <input type="password" id="novaSenhaRepetir" maxlength="200" autocomplete="new-password" aria-describedby="criarSenhaRegras" data-on-input="conferirNovaSenhaAcao" />
         </div>
-        <p class="subtitle">Pelo menos 8 caracteres; pode ser uma frase fácil de lembrar. Não use 12345678, a sua matrícula nem a sua data de nascimento.</p>
+        <ul class="criar-regras" id="criarSenhaRegras">
+          <li id="regraOitoCaracteres"><span class="icone" data-icone="check" data-icone-tam="14" aria-hidden="true"></span>Pelo menos 8 caracteres</li>
+          <li id="regraDuasIguais"><span class="icone" data-icone="check" data-icone-tam="14" aria-hidden="true"></span>As duas iguais</li>
+        </ul>
+        <p class="criar-dica">Pode ser uma frase fácil de lembrar. Não use 12345678, a sua matrícula nem a sua data de nascimento.</p>
+        <label class="opcao-checkbox entrada-lembrar"><input type="checkbox" id="criarLembrar" checked /><span>Lembrar este aparelho<small>Desmarque num computador que outras pessoas usam.</small></span></label>
         <button class="btn-confirmar" type="submit">Salvar a senha e entrar</button>
       </form>
       <p id="resultadoCriarSenha" role="status" aria-live="polite"></p>
+      <p class="criar-rodape" id="criarSenhaRodape" hidden>A provisória vale 7 dias e uma vez só.</p>
       <p><a href="#" class="link-secretaria" data-on-click="cancelarCriarSenhaAcao" data-prevent="click">✖ Cancelar</a></p>
     </div>
 
@@ -193,8 +209,13 @@
             <span class="menu-modulo-escopo" id="menuModuloEscopo"></span>
           </div>
 
-          <!-- MÓDULO: FINANCEIRO (v4.1) -->
+          <!-- MÓDULO: FINANCEIRO (v4.1). FASE 10 (22/11/2026): o Financeiro novo ("Finanças", em Svelte, o desenho aprovado das rodadas 13 a 26). O menu
+               aprovado é montado em #financeiroMenuRaiz por app/svelte/financeiro.js (código em front/), baixado só quando a pessoa entra em Finanças
+               (modulos/casca.js, abrirFinanceiroSvelte); o menu antigo fica escondido enquanto as telas novas estão abertas (quem só tem a tesouraria
+               de departamento continua nele: os departamentos ficam fora da 1ª entrega). -->
           <div class="grupo-modulo" id="grupoModuloFinanceiro" style="display:none;">
+            <div id="financeiroMenuRaiz" class="menu-svelte"></div>
+            <div id="financeiroMenuAntigo">
             <hr class="divisor-sidebar" />
             <button class="btn-aba" id="btnAbaFinanceiro" data-on-click="mostrarAbaSecretaria" data-args-click='["financeiro"]'><span class="icone" data-icone="dinheiro" aria-hidden="true"></span><span class="rotulo">Financeiro</span></button>
             <div class="submenu-aba" id="submenuFinanceiro">
@@ -228,6 +249,7 @@
               <button class="btn-subaba" id="btnSubFinanceiroRelatorio" data-on-click="mostrarSubAbaFinanceiro" data-args-click='["relatorio"]'><span class="icone" data-icone="impressora" aria-hidden="true"></span><span class="rotulo">Relatório</span></button>
               <button class="btn-subaba" id="btnSubFinanceiroParametros" data-on-click="mostrarSubAbaFinanceiro" data-args-click='["parametros"]'><span class="icone" data-icone="engrenagem" aria-hidden="true"></span><span class="rotulo">Parâmetros</span></button>
               <button class="btn-subaba" id="btnSubFinanceiroConsolidado" data-on-click="mostrarSubAbaFinanceiro" data-args-click='["consolidado"]'><span class="icone" data-icone="grafico" aria-hidden="true"></span><span class="rotulo">Consolidado</span></button>
+            </div>
             </div>
           </div>
 
@@ -783,18 +805,11 @@
           <div class="rolagem-tabela"><div id="resultadoListaSolicitacoesEdicao"></div></div>
         </div>
 
-        <!-- SUB-ABA: VÍNCULOS FAMILIARES (v4.2.2 — fatiado de "Meu Perfil") -->
+        <!-- SUB-ABA: VÍNCULOS FAMILIARES (v4.2.2 — fatiado de "Meu Perfil"). Desde 09/12/2026 (M-1 da #90, "só a secretaria liga"): só lê, como a
+             tela nova (Minha vida, "Parentes ligados à minha ficha"); quem liga e desliga é a secretaria. -->
         <div id="subMeupainelVinculos" class="sub-aba-secretaria" style="display:none;">
           <h3>👪 Meus Vínculos Familiares</h3>
-          <p class="subtitle">Cadastre você mesmo quem é da sua família no sistema.</p>
-          <div class="barra-lista">
-            <select id="meuVinculoTipo"></select>
-            <input type="number" id="meuVinculoMatriculaParente" placeholder="Matrícula da outra pessoa" style="min-width:180px;" />
-            <label style="display:flex;align-items:center;gap:4px;">
-              <input type="checkbox" id="meuVinculoResponsavelLegal" /> A outra pessoa é meu Responsável Legal
-            </label>
-            <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="salvarMeuVinculoAcao">➕ Adicionar Vínculo</button>
-          </div>
+          <p class="subtitle">Os parentes ligados à sua ficha. Para ligar ou desligar alguém, fale com a secretaria da sua congregação.</p>
           <div class="rolagem-tabela"><div id="resultadoListaMeusVinculos"></div></div>
         </div>
 
@@ -884,10 +899,11 @@
         <!-- SUB-ABA: CARTAS DE TRÂNSITO -->
         <div id="subMeupainelCartas" class="sub-aba-secretaria" style="display:none;">
           <h3>📨 Cartas de Trânsito</h3>
-          <p class="subtitle">Solicite você mesmo (somente pela sua matrícula). <strong>Carta de Recomendação</strong> e <strong>Atestado de Trânsito Supletivo</strong> (Reg. Art. 131 §1º e §2º, III) saem emitidos na hora — validade de 30 dias, um por vez. A <strong>Carta de Mudança</strong> desliga você do rol e, após 30 dias, seus dados pessoais são minimizados (Reg. Art. 132 §2º).</p>
+          <p class="subtitle">Solicite você mesmo (somente pela sua matrícula). <strong>Carta de Recomendação</strong> e <strong>Atestado de Trânsito Supletivo</strong> (Reg. Art. 131 §1º e §2º, III) saem emitidos na hora — validade de 30 dias, um por vez.</p>
+          <!-- #118 (04/12/2026): a carta de mudança antiga ficava "confirmada" sem chegar a ninguém; a nova é a saída do rol da #78, que ainda não está no ar -->
+          <p class="subtitle">A <strong>carta de mudança</strong> ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.</p>
           <div class="barra-lista">
             <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["RECOMENDACAO"]'>✉️ Carta de Recomendação</button>
-            <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["MUDANCA"]'>📤 Carta de Mudança</button>
             <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["ATESTADO_SUPLETIVO"]'>📄 Atestado de Trânsito Supletivo</button>
           </div>
           <p id="resultadoSolicitacaoCarta" class="subtitle"></p>
@@ -2045,6 +2061,8 @@
       <!-- ABA: PESSOAS -->
       <!-- FASE 10 (19/11/2026) — MEMBROS refeito do zero em Svelte (front/ -> app/svelte/membros.js): as telas aprovadas montam aqui, direto no fundo -->
       <div id="abaMembros" class="aba-secretaria aba-svelte" style="display:none;"><div id="membrosRaiz"></div></div>
+      <!-- FASE 10 (22/11/2026) — o FINANCEIRO novo ("Finanças", front/ -> app/svelte/financeiro.js): as telas aprovadas montam aqui, direto no fundo -->
+      <div id="abaFinancas" class="aba-secretaria aba-svelte" style="display:none;"><div id="financeiroRaiz"></div></div>
 
       <div id="abaPessoas" class="aba-secretaria" style="display:none;">
 
@@ -2741,6 +2759,7 @@
             </select>
             <select id="permissaoEscopoId" style="display:none;"></select>
             <input type="number" id="permissaoDuracaoMeses" placeholder="Duração do mandato (meses, opcional)" min="1" style="min-width:220px;" />
+            <label style="display:inline-flex;align-items:center;gap:6px;">ou vale até <input type="date" id="permissaoAtivoAte" aria-label="Vale até (opcional): o último dia do acesso" /></label>
             <button class="btn-confirmar" style="width:auto;margin:0;" type="submit">💾 Salvar Acesso</button>
           </div>
         </form>
@@ -2770,6 +2789,7 @@
             </select>
             <select id="loteEscopoId" style="display:none;"></select>
             <input type="number" id="loteDuracaoMeses" placeholder="Duração do mandato (meses, opcional)" min="1" style="min-width:220px;" />
+            <label style="display:inline-flex;align-items:center;gap:6px;">ou vale até <input type="date" id="loteAtivoAte" aria-label="Vale até (opcional): o último dia do acesso" /></label>
             <button class="btn-confirmar" style="width:auto;margin:0;" type="submit">📥 Conceder em Lote</button>
           </div>
         </form>

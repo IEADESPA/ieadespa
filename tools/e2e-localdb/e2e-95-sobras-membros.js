@@ -219,7 +219,8 @@ async function principal() {
   ok(preDepois.Situacao === "ACEITO" && preDepois.MembroIdResultado, "completo e sem repetição: entrou sozinho na hora (a matrícula nasceu)", JSON.stringify([depois.Situacao, preDepois.MembroIdResultado]));
   ok((await Cc(ped.token, "POST", { cpf: cpfDe(950000098), dataNascimento: "1995-05-05" })).status === 404 && (await Cc(ped.token)).status === 404, "o link usado não vale de novo (404)");
   // o vencido
-  const pre2 = await novoPre("Gustavo Vencido");
+  // #146 (10/12/2026): cada pessoa com o seu e-mail (desde a #124 o e-mail de outra ficha, aqui o da Fernanda, manda para a CORREÇÃO)
+  const pre2 = await novoPre("Gustavo Vencido", { email: "gustavo@exemplo.org" });
   const ped2 = await pessoaPre.pedir(pool, { id: pre2, por: 9502 });
   await q("UPDATE PreCadastros SET PedidoPessoaExpiraEm = DATEADD(minute, -1, SYSUTCDATETIME()) WHERE PreCadastroId = @id", { id: pre2 });
   ok((await Cc(ped2.token)).status === 404 && (await Cc(ped2.token, "POST", { cpf: cpfDe(950000097), dataNascimento: "1990-01-01" })).status === 404, "o link vencido não abre nem grava");
@@ -227,7 +228,7 @@ async function principal() {
   ok((((lista2.body && lista2.body.itens) || []).find((x) => x.preCadastroId === pre2) || {}).pedidoPessoa?.vencido === true, "na esteira, o pedido vencido volta para a secretaria");
   // o CPF que já é de uma ficha: a resposta é a mesma (não revela), e o pré-cadastro vai para a correção
   await q("UPDATE MembroReferencia SET Cpf = @c WHERE MembroId = 950001", { c: cpfDe(950000096) });
-  const pre3 = await novoPre("Helena Repetida");
+  const pre3 = await novoPre("Helena Repetida", { email: "helena@exemplo.org" });
   const ped3 = await pessoaPre.pedir(pool, { id: pre3, por: 9502 });
   const p3 = await Cc(ped3.token, "POST", { cpf: cpfDe(950000096), dataNascimento: "1990-01-01" });
   ok(p3.status === 200 && p3.body.mensagem === pBom.body.mensagem && (await escalar("SELECT Situacao FROM PreCadastros WHERE PreCadastroId = @id", { id: pre3 })) === "CORRECAO",
@@ -257,8 +258,9 @@ async function principal() {
     && await escalar("SELECT COUNT(*) FROM sys.check_constraints WHERE name = 'CK_PreCadastros_Envio'") === 1, "a coluna EnvioId, o índice único filtrado e o CHECK do formato");
   const regrasPre = require("../../api/shared/preCadastro");
   const SITE = { "x-site-key": process.env.CHAVE_SITE_SISTEMA };
-  let nVisitante = 0;
-  const corpoSite = (extra = {}) => ({ nome: "Pessoa do Site E2E95", cpf: cpfDe(950000300), email: "site95@example.org", dataNascimento: "1991-04-20", sexo: "F",
+  let nVisitante = 0, nEmail = 0;
+  // #146 (10/12/2026): cada envio com o seu e-mail (desde a #124 o e-mail de outra ficha manda o envio para a CORREÇÃO; o e2e-90 confere isso de propósito)
+  const corpoSite = (extra = {}) => ({ nome: "Pessoa do Site E2E95", cpf: cpfDe(950000300), email: `site95-${++nEmail}@example.org`, dataNascimento: "1991-04-20", sexo: "F",
     estadoCivil: "SOLTEIRO", congregacaoId: cong.VN, consentimento: { aceito: true, versao: regrasPre.CONSENTIMENTO.versao },
     origemVisitante: `e2e95-${Date.now()}-${++nVisitante}`, envioId: crypto.randomBytes(16).toString("hex"), ...extra });
   const site = (corpo) => chamarRota("PreCadastroSite/index.js", { metodo: "POST", corpo, headers: SITE });
@@ -286,7 +288,8 @@ async function principal() {
   // 10 pessoas novas (5 em cada rodada), cada uma com um nascimento diferente: nenhuma parece com outra
   const semFicha = () => { const i = iSem++; return medir(corpoSite({ nome: `Sem Ficha ${NOMES[i]}`, cpf: cpfDe(950000400 + i), dataNascimento: DATAS[i] })); };
   const comFicha = () => medir(corpoSite({ nome: "Bia Tentativa E2E95", cpf: cpfDe(950000302) }));
-  const parecido = () => medir(corpoSite({ nome: "Paula Parecida E2E95", cpf: cpfDe(950000450 + iPar++), dataNascimento: "1990-03-14" }));
+  // parecido, não igual: o mesmo primeiro e último nome da ficha 950010 (o nome completo IGUAL, desde a #124, vai para a CORREÇÃO, e não para a fila)
+  const parecido = () => medir(corpoSite({ nome: "Paula Souza Parecida E2E95", cpf: cpfDe(950000450 + iPar++), dataNascimento: "1990-03-14" }));
   const rodada = async () => { const r = { semFicha: [], comFicha: [], parecido: [] }; for (let i = 0; i < 5; i++) { r.semFicha.push(await semFicha()); r.comFicha.push(await comFicha()); r.parecido.push(await parecido()); } return r; };
   const resumo = (xs) => { const v = xs.map((x) => x.ms).sort((a, b) => a - b); return { min: v[0], mediana: v[Math.floor(v.length / 2)], max: v[v.length - 1] }; };
   process.env.PRE_CADASTRO_SITE_MIN_MS = "0";   // SEM o tempo fixo: o que vazaria

@@ -90,3 +90,31 @@ describe("F5: os cargos da Estrutura contam na régua", () => {
     expect(await nivelDoCargo.conferirSaidaDeLideranca(banco, sqlFalso, { headers: {} }, {}, sessao([local]), 50)).toBe(true);
   });
 });
+
+// O celular de quem tem cargo: a troca é comparada pela régua do celular que se grava (dadosUnicos.chaveTelefone: o número nacional, sem o +55 e sem o
+// 0). Antes, só os algarismos: o mesmo celular com o "+55" ou o "0" na frente contava como troca e pedia a secretaria do nível de cima (09/12/2026).
+describe("mesmoTelefone: o mesmo celular escrito de outro jeito não é troca", () => {
+  test.each([
+    ["91988887777", "+55 (91) 98888-7777"],
+    ["91988887777", "55 91 98888-7777"],
+    ["91988887777", "091 98888-7777"],
+    ["91988887777", "0055 91 98888-7777"],
+    ["(91) 98888-7777", "+55 91 98888-7777"],
+    ["91988887777", "91 98888-7777"],
+    [null, ""],
+    [null, undefined]
+  ])("%s e %s são o mesmo", (a, b) => {
+    expect(nivelDoCargo.mesmoTelefone(a, b)).toBe(true);
+    expect(nivelDoCargo.mesmoTelefone(b, a)).toBe(true);
+  });
+  test.each([
+    ["91988887777", "91988887776"],
+    ["91988887777", "+55 (91) 98888-7776"],
+    ["91988887777", "11988887777"],
+    ["91988887777", null],
+    ["91988887777", ""],
+    [null, "91988887777"]
+  ])("%s e %s são diferentes (troca)", (a, b) => {
+    expect(nivelDoCargo.mesmoTelefone(a, b)).toBe(false);
+  });
+});

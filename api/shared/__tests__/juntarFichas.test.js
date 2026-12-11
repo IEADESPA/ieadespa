@@ -1,7 +1,8 @@
 // FASE 10, v10.1b passo 6 (18/11/2026) — as regras puras de JUNTAR FICHAS REPETIDAS (shared/juntarFichas.js) e o texto do alerta da assembleia. O comportamento
 // contra o SQL Server de verdade (a transação, as ~420 colunas, os conflitos, desfazer, as corridas) está em tools/e2e-localdb/e2e-93-juntar-fichas.js.
+const crypto = require("crypto");
 const R = require("../juntarFichas");
-const { textoDoAlerta } = require("../juntarFichasDb");
+const { textoDoAlerta, versaoDaDupla, paraGuardar } = require("../juntarFichasDb");
 
 describe("quem fica: a ficha mais antiga", () => {
   test("sem número reaproveitado: o número menor (\"juntando a 15 e a 500, fica a 15\")", () => {
@@ -127,6 +128,78 @@ describe("as outras tabelas", () => {
   });
 });
 
+// #107 (04/12/2026): a "versão" da comparação (o que impede juntar fichas que mudaram enquanto alguém conferia) leva a chave do servidor.
+describe("a versão da comparação", () => {
+  const ficha = (extra = {}) => {
+    const l = { MembroId: 15 };
+    for (const c of R.COLUNAS_FICHA) l[c] = null;
+    return Object.assign(l, { Nome: "Ana de Mentira", Cpf: "52998224725", Email: "ana@exemplo.org", Telefone: "91988887777" }, extra);
+  };
+  test("a mesma dupla dá a mesma versão; qualquer mudança numa das fichas (o CPF também) dá outra", () => {
+    const f = ficha(), s = ficha({ MembroId: 500, Nome: "ANA DE MENTIRA", Cpf: null });
+    const v = versaoDaDupla(f, s);
+    expect(v).toMatch(/^[0-9a-f]{20}$/);
+    expect(versaoDaDupla(ficha(), ficha({ MembroId: 500, Nome: "ANA DE MENTIRA", Cpf: null }))).toBe(v);
+    expect(versaoDaDupla(ficha({ Cpf: "11144477735" }), s)).not.toBe(v);
+    expect(versaoDaDupla(f, ficha({ MembroId: 500, Nome: "ANA DE MENTIRA", Cpf: null, Telefone: "91900000000" }))).not.toBe(v);
+    expect(versaoDaDupla(s, f)).not.toBe(v);
+  });
+  test("a versão depende da chave do servidor (a mesma conta sem ela dá outro valor)", () => {
+    const f = ficha(), s = ficha({ MembroId: 500, Cpf: null });
+    const dados = [f.MembroId, s.MembroId, ...[f, s].map((l) => R.COLUNAS_FICHA.map((c) => R.textoDaColuna(l[c])))];
+    const semSegredo = crypto.createHash("sha256").update(JSON.stringify(dados)).digest("hex").slice(0, 20);
+    expect(versaoDaDupla(f, s)).not.toBe(semSegredo);
+  });
+});
+
+// #108 (04/12/2026): o que a junção guarda para desfazer segue a regra de guarda do cadastro — o CPF não fica guardado em texto (só quando a junção o troca,
+// para poder desfazer, e sai com o resto em 30 dias, ao desfazer e na exclusão LGPD).
+describe("o que a junção guarda da ficha que fica", () => {
+  const linha = (cpf) => { const l = {}; for (const c of R.COLUNAS_FICHA) l[c] = null; return Object.assign(l, { Nome: "Ana de Mentira", Cpf: cpf, Email: "ana@exemplo.org" }); };
+  test("o retrato de depois nunca leva o CPF: só uma marca que confere se ele mudou", () => {
+    const g = paraGuardar(linha("52998224725"), { cpfMudou: true, retrato: "DEPOIS" });
+    expect(JSON.stringify(g)).not.toMatch(/52998224725/);
+    expect(g.Cpf).toBeUndefined();
+    expect(g.CpfMarca).toMatch(/^[0-9a-f]{64}$/);
+    expect(paraGuardar(linha("52998224725"), { retrato: "DEPOIS" }).CpfMarca).toBe(g.CpfMarca);
+    expect(paraGuardar(linha("11144477735"), { retrato: "DEPOIS" }).CpfMarca).not.toBe(g.CpfMarca);
+    expect(paraGuardar(linha(null), { retrato: "DEPOIS" }).CpfMarca).toBe(null);
+    expect(g.Email).toBe("ana@exemplo.org");
+  });
+  test("o retrato de antes leva o CPF só quando a junção o troca (para desfazer); senão, nada dele", () => {
+    const fica = paraGuardar(linha("52998224725"), { cpfMudou: false, retrato: "ANTES" });
+    expect(JSON.stringify(fica)).not.toMatch(/52998224725/);
+    expect(Object.prototype.hasOwnProperty.call(fica, "Cpf")).toBe(false);
+    expect(paraGuardar(linha("52998224725"), { cpfMudou: true, retrato: "ANTES" }).Cpf).toBe("52998224725");
+    expect(paraGuardar(linha(null), { cpfMudou: true, retrato: "ANTES" }).Cpf).toBe(null);
+  });
+});
+
+// #109 (04/12/2026): a ficha mostrava a palavra crua da pendência ("NUMERO", "REPETIDA", "ARROLAMENTO"); agora vem o texto para a tela.
+describe("o texto da pendência na ficha", () => {
+  test("o número a conferir leva o detalhe que a importação escreveu", () => {
+    expect(R.textoDaPendencia({ tipo: "NUMERO", detalhe: "Veio com a matrícula 0 do sistema pago: confira o número." }))
+      .toBe("Número a conferir. Veio com a matrícula 0 do sistema pago: confira o número.");
+    expect(R.textoDaPendencia({ tipo: "NUMERO", detalhe: null })).toBe("Número a conferir. Confira o número em Fichas repetidas → Números a conferir.");
+  });
+  test("a ficha repetida diz com quem (só a do escopo de quem vê) e o que fazer", () => {
+    const t = R.textoDaPendencia({ tipo: "REPETIDA", detalhe: null, outra: { matricula: 930100, nome: "Ana de Mentira" } });
+    expect(t).toMatch(/^Ficha repetida com a 930100 \(Ana de Mentira\)\./);
+    expect(t).toMatch(/junte as fichas ou diga que não são a mesma pessoa/);
+    const fora = R.textoDaPendencia({ tipo: "REPETIDA", detalhe: null, outra: { foraDoEscopo: true } });
+    expect(fora).toMatch(/^Ficha repetida com uma ficha de fora do seu escopo\./);
+    expect(fora).not.toMatch(/\d{4}/);
+  });
+  test("o arrolamento e a pendência desconhecida nunca mostram a palavra crua", () => {
+    expect(R.textoDaPendencia({ tipo: "ARROLAMENTO", detalhe: "Importada do sistema pago: complete a situação." })).toBe("Arrolamento a completar. Importada do sistema pago: complete a situação.");
+    for (const tipo of ["NUMERO", "REPETIDA", "ARROLAMENTO", "OUTRA", "", null]) {
+      const t = R.textoDaPendencia({ tipo, detalhe: null });
+      expect(t).not.toMatch(/NUMERO|REPETIDA|ARROLAMENTO|OUTRA|null|undefined/);
+      expect(t.length).toBeGreaterThan(10);
+    }
+  });
+});
+
 describe("o alerta da assembleia geral", () => {
   test("sem pendência: não pede confirmação", () => {
     expect(textoDoAlerta({ repetidas: 0, numero: 0, arrolamento: 0, possiveis: 0 })).toEqual({ precisaConfirmar: false, mensagem: null });
@@ -142,5 +215,44 @@ describe("o alerta da assembleia geral", () => {
     const a = textoDoAlerta({ repetidas: 0, numero: 0, arrolamento: 5, possiveis: 0 });
     expect(a.precisaConfirmar).toBe(false);
     expect(a.mensagem).toMatch(/5 pessoas ainda esperam o arrolamento/);
+  });
+});
+
+// #110 (portão de 10/12/2026, M-1): sem a permissão de ALTER, o banco recusa desligar a proteção do histórico (DISABLE TRIGGER) ou devolver a linha com o
+// número de antes (SET IDENTITY_INSERT) com o erro 1088. O juntar e o desfazer respondem com a mensagem clara e desfazem a transação (nada pela metade). O
+// banco simulado recusa o primeiro pedido da transação; contra o SQL Server de verdade, com o ALTER negado: tools/e2e-localdb/e2e-110-permissao-juntar.js.
+describe("sem a permissão de ALTER (o erro 1088): a mensagem clara e a transação desfeita", () => {
+  const erro1088 = () => Object.assign(new Error("Cannot find the object \"dbo.MembrosMinisterios\" because it does not exist or you do not have permissions."), { number: 1088 });
+  const GERAL = { membroId: 7, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas"] };
+  let db, transacoes;
+  beforeEach(() => {
+    jest.resetModules();
+    transacoes = [];
+    jest.doMock("../db", () => {
+      class Transaction { constructor() { this.commits = 0; this.rollbacks = 0; transacoes.push(this); } async begin() {} async commit() { this.commits++; } async rollback() { this.rollbacks++; } }
+      class Request { input() { return this; } async query() { throw erro1088(); } }
+      const sql = new Proxy({ Transaction, Request, MAX: -1 }, { get: (a, p) => (p in a ? a[p] : (typeof p === "string" && /^[A-Z]/.test(p) ? () => undefined : undefined)) });
+      return { sql, getPool: async () => ({ request: () => new Request() }) };
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});   // a purga dos vencidos, antes do juntar, também esbarra no banco simulado e só avisa
+    db = require("../juntarFichasDb");
+  });
+  afterEach(() => { jest.dontMock("../db"); jest.resetModules(); jest.restoreAllMocks(); });
+
+  test("o desfazer: 500 com a mensagem do SET IDENTITY_INSERT (devolver os registros), sem o nome da tabela, e a transação desfeita", async () => {
+    const r = await db.desfazer({}, GERAL, { juncaoId: 31, motivo: "ensaio do desfazer sem ALTER" });
+    expect(r).toEqual({ sucesso: false, status: 500, mensagem: expect.stringContaining("SET IDENTITY_INSERT") });
+    expect(r.mensagem).toMatch(/Nada foi alterado; avise o suporte\./);
+    expect(r.mensagem).not.toMatch(/MembrosMinisterios|dbo\.|permissions/);
+    expect(transacoes).toHaveLength(1);
+    expect(transacoes[0].commits).toBe(0);
+    expect(transacoes[0].rollbacks).toBe(1);
+  });
+  test("o juntar: 500 com a mensagem da proteção do histórico, sem o nome da tabela, e a transação desfeita", async () => {
+    const r = await db.juntar({}, GERAL, { a: 15, b: 500, escolhas: {}, versao: "x" });
+    expect(r).toEqual({ sucesso: false, status: 500, mensagem: "O banco não deixou desligar a proteção do histórico para mover os registros. Nada foi alterado; avise o suporte." });
+    const daJuncao = transacoes.filter((t) => t.rollbacks || t.commits);
+    expect(daJuncao.every((t) => t.commits === 0)).toBe(true);
+    expect(daJuncao.length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -198,6 +198,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   resposta medido com e sem ficha, com e sem o tempo fixo; rajadas em vários processos contra os limites; o mesmo envio repetido, em sequência e em
   quatro processos; a trava do CPF ocupada e o reenvio que avalia; o texto e a versão do consentimento), a parte 6 (22/11/2026: o banco lento, simulado
   por outro processo que segura a tabela inteira; a resposta nunca passa do tempo fixo, o que não cabe é desfeito) e `e2e-90` (o pré-cadastro e a fila).
+  Desde a #146 (10/12/2026) cada pessoa desses dois roteiros tem o seu celular e o seu e-mail (desde a #124 o repetido vai para a correção), e o `e2e-90`
+  confere de propósito o envio do site com o celular e o e-mail de outra ficha: a mesma resposta, a correção e nenhuma ficha nova.
   A ponte aceita o limite por pedido do driver (`requestTimeout`): o comando é cancelado no banco e o erro sai com o código `ETIMEOUT`, como no tedious.
 - **FASE 10, a importação dos membros do sistema pago** (migração 185), base `cenario-185` (`bash rodar.sh preparar-185`: a `cenario-184` com a 185 aplicada
   duas vezes): `e2e-96` (só a Secretaria Geral; a prévia e a que substitui a anterior; a lista e o CSV sem dado pessoal; a confirmação com o 428; a
@@ -238,7 +240,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   de Membros da Geral traz as cadeiras e as vagas de comissão antigas de quem não é membro (as contas e até 3 nomes; a local e a área não recebem), a Geral
   encerra com o motivo (na cadeira e na trilha) e ela sai do aviso; a conversão lançada e corrigida à mão vem antes do batismo e nunca no futuro; a
   Minha carteirinha e a página pública do QR de quem está em arrolamento dizem "ficha em atualização", só com o nome, e o botão da ficha não imprime).
-  `e2e-103` (volta 10, o portão v9): quem está em arrolamento entra pelo PIN, pede a Carta de Recomendação e o Atestado Supletivo e recebe a recusa
+  `e2e-103` (volta 10, o portão v9; desde 09/12/2026 na base `cenario-500-190`): quem está em arrolamento entra pela porta única do login novo (o
+  PIN antigo só abre "crie a sua senha", e a senha nova abre a sessão de membro), pede a Carta de Recomendação e o Atestado Supletivo e recebe a recusa
   neutra, sem carta gravada; o PDF de uma carta antiga dele é 422 para ele e para a secretaria, sem gastar protocolo (em comunhão e congregado
   continuam); "Encerrar" a cadeira e a vaga de comissão sem motivo, com só espaços, nulo, número ou com mais de 200 letras é 400 e nada muda, nem a
   trilha; a local recebe 403; com o motivo, a Geral encerra e o motivo vai sem os espaços das pontas para a cadeira, a vaga e a trilha; a Minha vida de
@@ -270,6 +273,52 @@ Cada versão parte da base da anterior (`BASE=...`):
   situação e o tratamento da carta tirados da ficha e dos processos de verdade (as respostas dele de 26/11) e o rodapé (o Dirigente vigente e a
   secretaria, nunca quem sai). O `e2e-105-volta-sem-cargo.js` (mesma base) prova a regra da rodada 36: a saída do rol encerra o cargo, o assento,
   a função e o histórico, e quem volta não recebe nada disso de volta.
+- **FASE 10, Financeiro** (migrações a partir da 200; roteiros `e2e-200` em diante). Roda numa **instância própria** do LocalDB, para não atropelar
+  quem trabalha no `psc7` ao mesmo tempo: `sqllocaldb create fin` + `start fin`, copie para `bak/` a última base de Membros e use
+  `E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS='Server=(localdb)\fin;Database=ieadespa_fin;Integrated Security=true'` em todos os comandos
+  (o `bases.ps1` restaura com os arquivos do banco novo). Base `cenario-200` (`bash rodar.sh preparar-200`: a `cenario-189` com a 300, a 301 e a
+  302, como na produção, e por cima a 200 a 212 aplicadas duas vezes cada; o `roteiro` sai com 1 quando algum roteiro falha): `e2e-200` (o esquema da 200 com os CHECK e os índices únicos; a 202, com o nome da restrição em cada recusa; os centros de custo da Geral e de cada congregação que nascem uma vez só;
+  a abertura negativa e o estorno único; o lote da gráfica numerado pela primeira folha, o lote que cruza, a chegada e a entrega com as recusas;
+  a lista em páginas de 40 com os filtros, a procura e o quadro da direita; o escopo da Geral, da área e da congregação; lixo em cada campo; e
+  corridas: o mesmo lote, a mesma entrega e lotes que se cruzam, em processos separados); `e2e-201` (as folhas do bloco e o livro: a exceção, o
+  desfazer, a devolução completa e a parcial, o rastreio e as corridas da mesma folha); `e2e-202` (o que a rodada 30 pede ao servidor: a folha
+  inexistente de ponta a ponta, a devolução parcial com ela no fim e no meio, o seletor de bloco e a volta parcial, o histórico da folha com
+  quem marcou e quem desfez, no escopo de cada nível, a saída da r30 (as congregações ativas com a área, a liderança da escolhida, o rastreio
+  do bloco que nunca saiu e a linha do livro com a primeira folha do bloco), a devolução da r30 (quem trouxe, a primeira em branco que já
+  tem destino, as usadas da entrega na linha do livro e as inexistentes da entrega no rastreio) e a 203 rodada de novo sobre dados). Os roteiros seguintes (`e2e-204` a `e2e-209`, o `e2e-207b`, os meses do lançamento e do repasse, e o `e2e-212`, os centros de custo dos departamentos e das secretarias) dizem no alto o que cobrem; rode cada um numa chamada própria do `roteiro`, que restaura a base uma vez só por chamada.
+- **Os papéis de acesso de 09/12/2026** (issue #142, ramo `acesso-papeis-0912`; migração 303), base `cenario-189`
+  (`BASE=cenario-189 bash rodar.sh roteiro e2e-303-papeis-0912.js`: o roteiro aplica a 300, a 301 e a 302 duas vezes, como a main, e depois a 303).
+  O `e2e-303-papeis-0912.js` entra pelo login de verdade (`buscarLiderancas` e `concluirLogin`, a permissão vem do papel no banco) e prova: a 303
+  duas vezes sem erro, nenhum papel abaixo da Geral com `disciplina` (com espaço, repetida e o nome parecido), cada permissão tirada guardada para
+  voltar pelo Regimento, a 3ª aplicação respeitando o que a Geral mudou na tela; o Secretário Geral sem `financeiro` nem
+  `tesouraria_departamental` (e a 096 não a devolvendo depois da 303), vendo o Financeiro (GET 200) e recebendo ao lançar, fechar e pagar o mesmo
+  403 de quem não tem permissão; o Presidente agindo no Financeiro como antes; nenhum papel novo; a JAI sem a lista disciplinar; o dirigente
+  cadastrando só na congregação dele.
+  O `e2e-303b-fin-so-ver.js` (ramo `fin-so-ver`, a 1ª leva do Financeiro; base `cenario-200`:
+  `BASE=cenario-200 bash rodar.sh roteiro e2e-303b-fin-so-ver.js`, a 303 aplicada duas vezes pelo roteiro) prova o mesmo nas rotas do Financeiro
+  novo, pelo login de verdade: o Secretário Geral vê cada tela (lançamentos, blocos e o livro deles, caixa único, saldos de abertura,
+  departamentos, Pix, repasses e o saldo de cada congregação) com a MESMA resposta da Tesouraria Geral (fora o relógio "agora"); recebe em cada
+  gravação (20, e a ação que não existe) o mesmo 403 de quem não tem permissão, sem nada gravado nas tabelas `Fin*`; o Presidente e a Tesouraria
+  Geral passam da permissão nas mesmas gravações; a marca de leitura nunca vai para o token.
+- **O "só ver" do cadastro e o prazo com data** (#147 e #148, 10/12/2026, ramo `acesso-147-148`; migração 506), base `cenario-prod-membros`
+  (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-506-pessoas-ver.js`, a 506 aplicada duas vezes pelo roteiro). Pelas rotas da tela e pelo
+  login de verdade: a caixinha `pessoas_ver` no catálogo; o papel de Área só com ela, dado até 31/12/2027; o pastor vê a lista da área (não a de
+  fora), a ficha com o CPF mascarado, o painel e as transferências, e recebe 403 ao editar, cadastrar, excluir, pedir transferência e ver o CPF
+  inteiro, com o banco igual; a ficha de fora e a que não existe com a mesma resposta; a Geral marca "Pessoas" no papel e ele edita; a Geral que só
+  vê não abre o CPF inteiro, o certificado, a importação nem o PDF e o QR da credencial de outra pessoa (B-1 do portão); as rotas só de POST
+  respondem 405 ao HEAD e ao GET, sem senha nova (I-1 do portão); o prazo: a data passada, os dois juntos e o lixo recusados sem gravar, os meses como
+  antes, o lote com a data em todos (e com a data passada, ninguém), o acesso que vence hoje ainda vale e o de ontem não. Resultado de referência
+  (10/12/2026, depois do portão): **53/53**. No código de antes do ramo, 29/50; no de antes das correções do portão, 50/53: a credencial de
+  outra pessoa abria e o HEAD da senha provisória dava 200.
+- **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
+  `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
+  vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam
+  fora; 401, 403 e lixo no parâmetro), o aviso das matrículas ao abrir o cadastro (`matriculasLiberadas` false antes da importação concluída e true
+  depois; quem não vê a lista também não vê a situação) e a carta de mudança antiga fechada (pedir e confirmar recusados com a frase de hoje, sem carta, trilha nem
+  aviso; a Recomendação e o Atestado continuam saindo na hora). O `e2e-152` (seção 8) prova o mesmo fechamento; desde 09/12/2026 roda na
+  `cenario-500-190`, com o login novo: a entrada pela porta única (`AuthEntrar`), o e-mail e o celular de quem tem cargo e a senha provisória dele
+  só pela secretaria do nível de cima (na Geral, outra pessoa da Geral), com a confirmação recente (428), e nunca a de si mesmo;
+  o mesmo celular escrito com o +55 ou o 0 não conta como troca.
 - **O login novo** (issue #120, 03/12/2026; migrações 500 a 504), base `cenario-500` (`bash rodar.sh preparar-500`: a `cenario-189` com a 300, a 301 e a
   302, e da 500 à 504 aplicadas duas vezes). O `e2e-500-login.js` monta o próprio cenário e prova: o PIN antigo e a senha antiga do cargo (a boa vira a
   própria; a fraca e o PIN só abrem "crie a sua senha"), a mesma resposta para quem não tem credencial, o aparelho lembrado (o cookie, os 30 dias, o
@@ -288,6 +337,58 @@ Cada versão parte da base da anterior (`BASE=...`):
   tirado e a junção que traz o cargo deixam a MESMA senha (as sessões caem quando o cargo muda, para o crachá novo).
   Resultado de referência (08/12/2026): **116/116**; cada correção da seção 13 desligada derruba a verificação dela.
   A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
+- **Juntar fichas antes da importação** (issues #107 e #108, 04/12/2026), mesma base `cenario-500`. O `e2e-107-juntar-guarda.js` monta o próprio
+  cenário e prova: o e-mail e o celular que passam da ficha que sai para a que fica (e voltam ao desfazer) com o índice único deles (o equivalente ao da
+  migração 190, criado pelo roteiro se a base ainda não o tiver); o CPF fora dos retratos da ficha que fica (só o de antes, quando a junção o troca, para
+  desfazer); desfazer limpando o que a junção guardou; a limpeza dos 30 dias rodando ao juntar e levando o retrato de depois; a exclusão LGPD alcançando as
+  junções em cadeia e não tocando a junção de outra pessoa. Resultado de referência (04/12/2026): **14/14**; no código de antes, 6/14.
+- **Todo perfil da Geral pede a chave** (issue #92, S9, 09/12/2026), na mesma base `cenario-500`: o `e2e-500b-geral-chave.js` passa por **cada papel de
+  nível GLOBAL do catálogo** (o Presidente, o Secretário Geral, o Tesoureiro...) e por 2 papéis novos da Geral, como a tela de Permissões os cria: a senha
+  certa abre só a etapa da chave, sem token, cookie nem sessão. Prova também a chave já cadastrada (o desafio dela; o código por e-mail é 410), o Conselho
+  Fiscal fora da Geral (no cargo da congregação, no da área e por delegação; o dirigente e o Tesoureiro Local, sem ele, entram só com a senha), a
+  provisória que leva à chave, o aparelho lembrado sem a chave, a `LoginSecretaria` aposentada (410) e a confirmação reforçada pela senha recusada.
+  Resultado de referência (09/12/2026): **29/29**. Desligar a regra da Geral (`ehDaGeral` sempre falso) dá 4/17; tirar o Conselho Fiscal da lista
+  (`PERMISSOES_COM_CHAVE` vazia, como antes do dab1e668) dá 24/29; o renovar sem conferir a chave dá 27/29.
+- **A trava que não vem é 409, nunca 500** (#153 e #154, 10/12/2026, ramo `travas-153-154`; sem migração), base `cenario-prod-membros`
+  (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-153-154-trava-nao-vem.js`). Outro processo, com uma conexão própria, segura a trava e o roteiro
+  chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na
+  fila, o lançar com a trava do CPF presa fica PENDENTE, e o aceitar com ela ainda presa responde 409 "tente de novo", sem gravar. Solta a trava, o
+  aceitar entra (ACEITO, com a ficha). Resultado de referência (10/12/2026): **7/7**. No código de antes, 5/7: a recusa do Rateio só veio aos 15 s e o
+  aceitar deu erro.
+- **As decisões de 09/12/2026 para o Membros ir à produção** (ramo `membros-ajustes-0912`; sem migração), base `cenario-500-190`; cada roteiro monta
+  o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"): a secretaria liga como sempre; a lista do membro só traz o
+  parente que a secretaria ligou (o que ele ligou sozinho antes e o que outro membro ligou a ele não mostram o nome); ligar e desligar pelo membro
+  dão 403 com a mesma resposta, sem nada mudar; a matrícula de outra pessoa continua com o 403 do titular e sem sessão é 401; a secretaria vê e
+  desliga todos. O `e2e-110-papel-secretaria.js` (a secretária da congregação até a Estrutura): dois papéis de nomes quaisquer, criados pela rota
+  da tela Catálogos › Papéis só com `pessoas` no nível da congregação e dados pela rota da Liderança presos a uma congregação, pelo login de
+  verdade: a secretária lista, edita e cadastra só na congregação dela, não mexe na outra (403, nada muda), não abre o Financeiro, e os dois
+  papéis dão o mesmo resultado (o nome não decide).
+- **Vários cadastros novos no mesmo instante** (issue #143, 10/12/2026; sem migração), base `cenario-500-190` ou `cenario-prod-membros`. O
+  `e2e-143-matricula-corrida.js` solta 8 pedidos de uma vez, cada um num processo (uma conexão própria), pela rota de verdade: o Cadastrar com a
+  matrícula gerada (4 rodadas), o lançar da secretaria com o aceite da fila (2 rodadas), os dois juntos e 3 matrículas livres (as do juntar fichas)
+  com 6 cadastros; tudo com o banco como o LocalDB vem e com o `READ_COMMITTED_SNAPSHOT` do Azure SQL. Espera nenhum erro, uma ficha por pedido
+  (o lançamento ACEITO com a dele), nenhuma matrícula repetida e as livres usadas primeiro, uma vez cada. Resultado de referência (10/12/2026):
+  **54/54**; no código de antes (o número calculado sem trava), 36/54: 9 cadastros com "Violation of PRIMARY KEY" e 28 lançamentos parados na
+  fila sem pendência (o aceite caía e a rota o deixava PENDENTE).
+- **A matrícula digitada nunca grava por cima** (issue #149 e o I-1 do portão da #143, 10/12/2026; sem migração), mesma base. O
+  `e2e-149-matricula-digitada.js`: (1) a trava da matrícula nova presa 20 s por outra conexão, com o limite de 15 s do driver de verdade nos
+  pedidos: o Cadastrar responde 409 "Tente de novo" antes dos 15 s, e também com o pedido da trava cortado (ETIMEOUT); a fila fica PENDENTE;
+  (2 e 3) 4 matrículas digitadas de pessoa nova (`novaPessoa`, a tela antiga) iguais às próximas contra 4 geradas e contra 4 lançamentos da fila,
+  2 rodadas cada, com e sem o `READ_COMMITTED_SNAPSHOT`: nenhum 500, a digitada grava com o número dela ou volta 409, ninguém grava por cima;
+  (4) a digitada de pessoa nova com a matrícula que já existe volta 409, e a tela de editar continua gravando. Limite do equipamento: a ponte
+  recicla a conexão depois de qualquer erro de SQL, então a fila que leva a chave repetida não volta ao `SAVE TRANSACTION` (como no driver de
+  verdade): fica na fila, sem ficha, e é contada à parte. Isso acontece com e sem o `READ_COMMITTED_SNAPSHOT`: sem ele, a janela é menor, mas
+  existe (o portão viu duas vezes na parte 3, rodada 2). O ponto salvo do driver de verdade foi provado à parte pelo portão (`XACT_STATE() = 1`
+  depois da chave repetida, com XACT_ABORT desligado). Resultado de referência (10/12/2026, depois da reconferência): **34/34**, com 1 lançamento contado
+  à parte (modo comum, parte 3, rodada 2); no código de antes, 19/34 (os dois
+  ETIMEOUT em erro, "Violation of PRIMARY KEY" em 500 e 4 digitadas "Pessoa atualizada" por cima da ficha que outro cadastro acabava de criar).
+- **A permissão do banco que o juntar fichas pede** (issue #110, 10/12/2026; sem migração), base `cenario-prod-membros` (ou a `cenario-190`). O
+  `e2e-110-permissao-juntar.js` cria três usuários sem login (sem o ALTER, com o ALTER no esquema e com o ALTER negado numa tabela) e, para cada um:
+  a leitura só de leitura (`api/shared/permissaoJuntar.js`, a mesma da tarefa manual do GitHub) dá o veredito certo, só com números; o par de
+  `tools/ensaio-importacao/par-juntar.js` (um consentimento na ficha que sai e as duas no mesmo ministério) junta e desfaz, mandando o `DISABLE
+  TRIGGER` e o `SET IDENTITY_INSERT`, ou falha com a mensagem clara sem estragar nada. Roda sem o pool de conexões (põe `Pooling=false` na
+  `E2E_CS`): a ponte recicla a conexão depois de um erro, e o pool mataria a sessão ainda personificada (erro 596). Resultado de referência
+  (10/12/2026): **29/29**; com o desfazer de antes (sem traduzir o erro 1088), a parte 5 cai.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 
@@ -307,4 +408,10 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - O aceite digital exige o hash do texto que a tela mostrou: o `POST` do `lib.js` o busca em Meu Painel (`termoHashDo`) sozinho; passe `termoHash` no
   corpo só para testar hash velho ou forjado. Nas corridas (`e2e-6`), calcule o hash no processo principal e leve-o no corpo de cada chamada.
 - "Líder" = liderança territorial **com a permissão `pessoas`**: o token dos roteiros só com as permissões dos setores não é líder.
+- Roteiro que escolhe o mês pelo relógio de verdade quebra quando o mês vira (issue #152: em janeiro de 2027 o "mês anterior" é dezembro de 2026, que
+  a virada do Financeiro recusa). Os roteiros do Financeiro carregam o `relogio.js` antes do `lib.js` e andam num dia fixo (`RELOGIO.fixar`; um
+  trecho noutro dia, `RELOGIO.em`); o `worker.js` herda o mesmo dia. O banco anda junto: o servidor compara o "hoje" do Node com o que o banco
+  carimba, e o `shim-mssql.js` leva ao mesmo dia o texto das consultas e os DEFAULTs com `sysutcdatetime()` (a `dbo.E2E_Agora()`, só no banco
+  restaurado do roteiro). Para provar que um roteiro não depende do dia de hoje:
+  `E2E_RELOGIO=2027-01-15T15:00:00Z NODE_OPTIONS="--require <caminho>/relogio.js" bash rodar.sh roteiro ...`.
 - Quem indicou ou aprovou a pessoa não registra a ficha dela em setor com poder: registre com outra pessoa da Diretoria (`GERAL(1002, TUDO)`).

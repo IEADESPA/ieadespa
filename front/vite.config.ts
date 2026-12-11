@@ -21,7 +21,7 @@ export default defineConfig({
     cssCodeSplit: false,
     reportCompressedSize: true,
     rollupOptions: {
-      input: { membros: aqui("src/membros.ts"), estrutura: aqui("src/estrutura.ts") },
+      input: { membros: aqui("src/membros.ts"), financeiro: aqui("src/financeiro.ts"), estrutura: aqui("src/estrutura.ts") },
       preserveEntrySignatures: "exports-only",
       output: {
         format: "es",

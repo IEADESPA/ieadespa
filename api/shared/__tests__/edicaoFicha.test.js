@@ -137,6 +137,12 @@ describe("regras puras (shared/edicaoFicha.js)", () => {
     expect(regras.validar("email", "a@b", hoje).ok).toBe(false);
     expect(regras.validar("email", "ana@exemplo.org", hoje).ok).toBe(true);
     expect(regras.validar("telefone", "abc", hoje).ok).toBe(false);
+    // reconferência de 09/12/2026 (N-1): a régua do celular de todos os caminhos (shared/dadosUnicos.js, lerCelular): só os números com o DDD
+    expect(regras.validar("telefone", "(91) 98888-7777", hoje)).toEqual({ ok: true, valor: "91988887777" });
+    expect(regras.validar("telefone", "+55 91 98888-7777 zap", hoje)).toEqual({ ok: true, valor: "91988887777" });
+    expect(regras.validar("telefone", "091 98888-7777", hoje)).toEqual({ ok: true, valor: "91988887777" });
+    expect(regras.validar("telefone", "9888-7777", hoje).ok).toBe(false);
+    expect(regras.validar("telefone", "", hoje)).toEqual({ ok: true, valor: null });
     expect(regras.validar("nome", "<script>", hoje).ok).toBe(false);
     expect(regras.validar("nome", " ", hoje).ok).toBe(false);
     expect(regras.validar("origem", { a: 1 }, hoje).ok).toBe(false);
@@ -419,5 +425,20 @@ describe("SolicitarEdicaoPessoa — a sugestão do membro", () => {
     const r = await chamar(hSugerir, { token: PIN(10), ligado: { matricula: "10" } });
     expect(r.body[0].campos[0]).toMatchObject({ status: "REJEITADO", motivo: "a data no livro é outra", rotulo: "Batismo nas águas" });
     expect(JSON.stringify(r.body)).not.toMatch(/decididoPor/);
+  });
+});
+
+// Achado ao construir a corrida da sugestão (reconferência de 09/12/2026, N-3): duas decisões de sugestão ao mesmo tempo davam IMPASSE (deadlock) no fim
+// (fecharSeDecidida): a tabela pequena de campos era varrida pela chave primária e o pedido esbarrava na linha do campo que o OUTRO pedido segura (UPDLOCK)
+// desde o começo. As duas consultas do fim vão pelo índice da solicitação (INDEX no alvo do UPDATE, FORCESEEK na leitura): cada decisão só toca as linhas do próprio pedido. A prova contra o
+// SQL Server de verdade é a corrida da sugestão do e2e-108 (seção 14); aqui, que o texto não perde a dica.
+describe("o fim da decisão só toca as linhas do próprio pedido", () => {
+  test("as duas consultas de fecharSeDecidida vão pelo índice da solicitação", () => {
+    const fonte = require("fs").readFileSync(require("path").join(__dirname, "..", "edicaoFichaDb.js"), "utf8");
+    const corpo = fonte.slice(fonte.indexOf("async function fecharSeDecidida"), fonte.indexOf("module.exports"));
+    expect(corpo).toMatch(/UPDATE c\s+SET [\s\S]*FROM SolicitacoesEdicaoCampos c WITH \(INDEX\(IX_SolicitacoesEdicaoCampos_Solicitacao\)\)\s+WHERE c\.SolicitacaoId = @s/);
+    // o SQL Server recusa FORCESEEK e FORCESCAN no alvo de um UPDATE e a dica de índice fora do FROM (os erros dos dois primeiros ensaios desta correção)
+    expect(corpo).not.toMatch(/UPDATE \w+ WITH \(/);
+    expect(corpo).toMatch(/FROM SolicitacoesEdicaoCampos WITH \(FORCESEEK\) WHERE SolicitacaoId = @s AND Status = N'PENDENTE'/);
   });
 });

@@ -12,6 +12,7 @@
 // reservando saldo. Tudo numa transação, debaixo da trava "PagamentoSaida" (a mesma do pagamento na mão e da geração de remessa). Só o nível GERAL (papel Global com
 // escopo de todas as congregações) — mesmo princípio de quem gera a remessa (GestaoRemessasBancarias).
 // POST /api/remessas-bancarias/{id}/retorno -> { arquivoRetornoBase64, mimeType }
+const auth = require("../shared/auth");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
@@ -27,6 +28,7 @@ const MOTIVO_AUSENTE = {
 };
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (#158, portão de 10/12/2026)
   const usuario = exigirGeral(req, context, "financeiro");
   if (!usuario) return;
   const rota = idOpcional(context.bindingData.id);

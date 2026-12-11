@@ -102,15 +102,7 @@ async function salvarMeusDadosAcao() {
   msg.textContent = data.mensagem;
 }
 
-// ---- MEUS VÍNCULOS FAMILIARES (v1.11 — autoatendimento) ----
-async function carregarOpcoesMeuVinculoTipo() {
-  const select = document.getElementById("meuVinculoTipo");
-  const res = await fetchProtegido(`${API_BASE}/catalogos/tiposVinculoFamiliar`);
-  const tipos = await jsonDaTela(res, select, "objeto");
-  if (tipos === null) return;
-  select.innerHTML = tipos.filter(t => t.ativo !== false).map(t => `<option value="${t.tipoVinculoId}">${escaparHtmlEbd(t.rotuloDireto)}</option>`).join("");
-}
-
+// ---- MEUS VÍNCULOS FAMILIARES (v1.11; desde 09/12/2026 só lê: M-1 da #90, "só a secretaria liga", como a Minha vida) ----
 async function carregarMeusVinculos() {
   if (!authMatricula) return;
   const container = document.getElementById("resultadoListaMeusVinculos");
@@ -118,50 +110,18 @@ async function carregarMeusVinculos() {
   const vinculos = await jsonDaTela(res, container, "lista");
   if (vinculos === null) return;
   if (!Array.isArray(vinculos) || vinculos.length === 0) {
-    container.innerHTML = "<p class='subtitle'>Nenhum vínculo familiar cadastrado ainda.</p>";
+    container.innerHTML = "<p class='subtitle'>Nenhum parente ligado à sua ficha pela secretaria.</p>";
     return;
   }
-  let html = `<table class="tabela-frequencia"><thead><tr><th>Parentesco</th><th>Pessoa</th><th></th></tr></thead><tbody>`;
+  let html = `<table class="tabela-frequencia"><thead><tr><th>Parentesco</th><th>Pessoa</th></tr></thead><tbody>`;
   vinculos.forEach(v => {
     html += `<tr>
       <td>${escaparHtmlEbd(v.rotulo)}</td>
       <td>${escaparHtmlEbd(v.outraPessoaNome)} (${v.outraPessoaId})${v.outraPessoaEhResponsavel ? ' <span class="badge-status badge-ativo">Responsável Legal</span>' : ""}</td>
-      <td class="acoes-inline"><button class="btn-link btn-link-perigo" data-on-click="removerMeuVinculoAcao" data-args-click="${argsAttr(v.vinculoId)}">Remover</button></td>
     </tr>`;
   });
   html += "</tbody></table>";
   container.innerHTML = html;
-}
-
-async function salvarMeuVinculoAcao() {
-  if (!authMatricula) return;
-  const tipoVinculoId = document.getElementById("meuVinculoTipo").value;
-  const membroParenteId = document.getElementById("meuVinculoMatriculaParente").value;
-  const responsavelLegal = document.getElementById("meuVinculoResponsavelLegal").checked;
-  if (!tipoVinculoId || !membroParenteId) {
-    mostrarToast("Informe o tipo de vínculo e a matrícula da outra pessoa.", "erro");
-    return;
-  }
-  const res = await fetchProtegido(`${API_BASE}/meus-vinculos/${authMatricula}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ membroParenteId, tipoVinculoId, responsavelLegal })
-  });
-  const data = await res.json();
-  avisarResultado(data);
-  if (data.sucesso) {
-    document.getElementById("meuVinculoMatriculaParente").value = "";
-    document.getElementById("meuVinculoResponsavelLegal").checked = false;
-    carregarMeusVinculos();
-  }
-}
-
-async function removerMeuVinculoAcao(vinculoId) {
-  if (!(await confirmarAcao("Remover este vínculo familiar?", "Remover"))) return;
-  const res = await fetchProtegido(`${API_BASE}/meus-vinculos/${authMatricula}/${vinculoId}`, { method: "DELETE" });
-  const data = await res.json();
-  avisarResultado(data);
-  if (data.sucesso) carregarMeusVinculos();
 }
 
 // ---- SOLICITAR EDIÇÃO SUJEITA A APROVAÇÃO (v1.11) ----
@@ -346,7 +306,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 const TITULOS_MODULOS = {
-  meupainel: "Início", financeiro: "Financeiro", reunioes: "Reuniões", membros: "Membros",
+  meupainel: "Início", financeiro: "Financeiro", financas: "Finanças", reunioes: "Reuniões", membros: "Membros",
   pessoas: "Pessoas", cartas: "Cartas de Trânsito", congregacoes: "Congregações",
   orgaos: "Órgãos", estrutura: "Estrutura", catalogos: "Catálogos",
   permissoes: "Permissões", consagracoes: "Consagrações", disciplina: "Processo Disciplinar",
@@ -361,6 +321,6 @@ const TITULOS_MODULOS = {
 };
 
 registrarAcoes({
-  alternarMenuCelular, enviarMinhaFotoAcao, enviarSolicitacaoEdicaoAcao, mostrarAbaSecretaria, removerMeuVinculoAcao,
-  salvarMeusDadosAcao, salvarMeuVinculoAcao
+  alternarMenuCelular, enviarMinhaFotoAcao, enviarSolicitacaoEdicaoAcao, mostrarAbaSecretaria,
+  salvarMeusDadosAcao
 });

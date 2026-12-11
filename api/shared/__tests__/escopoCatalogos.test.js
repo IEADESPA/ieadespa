@@ -1,8 +1,9 @@
 // Catálogos (GestaoCatalogos): antes, qualquer pessoa da internet lia TODOS sem login (inclusive a matriz de permissões de cada cargo) e quem tinha "pessoas" escrevia em todos.
 // Agora: ler exige login (+ a permissão da área nos catálogos internos); escrever exige o nível GERAL.
 let mockConsultas = [];
+let mockErroNoDelete = null;
 jest.mock("../db", () => ({
-  getPool: async () => ({ request: () => { const r = { input: () => r, query: async (texto) => { mockConsultas.push(texto); return { recordset: /COUNT\(\*\) AS Total/.test(texto) ? [{ Total: 0 }] : [], rowsAffected: [1] }; } }; return r; } }),
+  getPool: async () => ({ request: () => { const r = { input: () => r, query: async (texto) => { mockConsultas.push(texto); if (mockErroNoDelete && /^s*DELETE/.test(texto)) throw mockErroNoDelete; return { recordset: /COUNT\(\*\) AS Total/.test(texto) ? [{ Total: 0 }] : [], rowsAffected: [1] }; } }; return r; } }),
   sql: new Proxy({}, { get: () => () => undefined })
 }));
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), sha256: () => "" }));
@@ -80,5 +81,24 @@ describe("ESCRITA: só o nível GERAL", () => {
   test("o geral COM a permissão chega à gravação (a porta abre)", async () => {
     const r = await chamar("congregacoes", { metodo: "DELETE", tk: GERAL(["pessoas"]), id: "3" });
     expect([401, 403]).not.toContain(r.status);
+  });
+  // M1 do portão da issue #86 (03/12/2026): a secretaria com o centro de custo (ou qualquer registro que outra tabela usa) dava a exceção 547 do
+  // banco e virava 500; agora é a mesma recusa clara do "em uso", e nada é auditado como excluído
+  test("excluir o que outra tabela usa (o erro 547 do banco): a recusa clara, não 500", async () => {
+    mockErroNoDelete = Object.assign(new Error("The DELETE statement conflicted with the REFERENCE constraint \"FK_FinCentrosCusto_Departamento\"."), { number: 547 });
+    const audit = require("../auditoria").registrarAuditoria;
+    audit.mockClear();
+    try {
+      const r = await chamar("departamentos", { metodo: "DELETE", tk: GERAL(["pessoas"]), id: "6" });
+      expect(r.status).toBe(200);
+      expect(r.body).toEqual({ sucesso: false, mensagem: "Não é possível excluir: registro em uso. Desative em vez de excluir." });
+      expect(audit).not.toHaveBeenCalled();
+    } finally { mockErroNoDelete = null; }
+  });
+  test("outro erro do banco ao excluir não é escondido", async () => {
+    mockErroNoDelete = Object.assign(new Error("deadlock"), { number: 1205 });
+    try {
+      await expect(chamar("departamentos", { metodo: "DELETE", tk: GERAL(["pessoas"]), id: "6" })).rejects.toThrow("deadlock");
+    } finally { mockErroNoDelete = null; }
   });
 });

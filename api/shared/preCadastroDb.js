@@ -16,6 +16,10 @@ const { ehGeral, noEscopoDaPessoa, condicaoSqlEscopoCongregacao } = require("./e
 const { secretariaLocalDe, cobreCongregacaoInteira } = require("./transferencias");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { conferirDatasDaFicha } = require("./fichaEntrada");
+const dadosUnicos = require("./dadosUnicos");
+const dadosUnicosDb = require("./dadosUnicosDb");
+// #124: a pendência de cada campo que não repete
+const PEND_REPETIDO = { nome: "NOME_REPETIDO", email: "EMAIL_REPETIDO", telefone: "TELEFONE_REPETIDO" };
 
 const erroNumero = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const violouUnico = (e, indice) => [2601, 2627].includes(erroNumero(e)) && (!indice || new RegExp(indice).test(String(e && e.message)));
@@ -29,6 +33,13 @@ class PrazoEsgotado extends Error {
   constructor(causa) { super("o trabalho não coube no prazo"); this.name = "PrazoEsgotado"; this.prazoEsgotado = true; if (causa) this.causa = causa; }
 }
 const ehPrazoEsgotado = (e) => !!(e && e.prazoEsgotado === true);
+// Sem prazo (a secretaria), a trava que não veio dentro da espera sai TravaNaoVeio, e o pedido DA TRAVA cortado pelo driver (ETIMEOUT) também: a transação
+// inteira foi desfeita (nada gravado) e a resposta é o 409 "tente de novo", não um erro 500 (#154). O corte de outro pedido continua erro (I-1 do portão de
+// 10/12/2026: um banco lento não pode sumir do log nem virar "outro cadastro está sendo gravado").
+class TravaNaoVeio extends Error {
+  constructor(causa) { super("trava do pré-cadastro não obtida a tempo"); this.name = "TravaNaoVeio"; this.travaNaoVeio = true; if (causa) this.causa = causa; }
+}
+const ehTravaQueNaoVeio = (e) => !!(e && e.travaNaoVeio === true);
 // A espera da trava termina um pouco antes do prazo do pedido: a recusa vem da própria trava (limpa), não do corte do pedido.
 const MARGEM_TRAVA_MS = 50;
 const esperaDaTrava = (ate, semPrazoMs) => (ate == null ? semPrazoMs : Math.max(0, Math.min(semPrazoMs, ate - Date.now() - MARGEM_TRAVA_MS)));
@@ -64,12 +75,14 @@ async function emTransacao(pool, fazer, { ate = null } = {}) {
     throw e;
   }
 }
-// esperaMs: quanto esperar pela trava (o padrão, 20 s). comPrazo: a espera veio do prazo do trabalho (a trava que não vem é PrazoEsgotado).
-async function travar(rq, recurso, esperaMs = 20000, { comPrazo = false } = {}) {
-  const espera = Math.max(0, Math.min(Math.floor(Number(esperaMs) || 0), 20000));
+// esperaMs: quanto esperar pela trava (no máximo matriculaNova.ESPERA_TRAVA_MS, abaixo do corte de 15 s do driver). comPrazo: a espera veio do prazo do
+// trabalho (a trava que não vem é PrazoEsgotado).
+async function travar(rq, recurso, esperaMs = matriculaNova.ESPERA_TRAVA_MS, { comPrazo = false } = {}) {
+  const espera = Math.max(0, Math.min(Math.floor(Number(esperaMs) || 0), matriculaNova.ESPERA_TRAVA_MS));
   const r = await rq().input("r", sql.NVarChar(255), recurso).input("ms", sql.Int, espera)
-    .query("DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @ms; SELECT @rc AS rc");
-  if (Number(r.recordset[0].rc) < 0) throw comPrazo ? new PrazoEsgotado() : new Error("trava do pré-cadastro não obtida a tempo");
+    .query("DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @ms; SELECT @rc AS rc")
+    .catch((e) => { throw !comPrazo && e && e.code === "ETIMEOUT" ? new TravaNaoVeio(e) : e; });   // com prazo, o emTransacao já o faz PrazoEsgotado
+  if (Number(r.recordset[0].rc) < 0) throw comPrazo ? new PrazoEsgotado() : new TravaNaoVeio();
 }
 
 // O hash truncado de quem enviou pelo site (o site manda um identificador do visitante; aqui guardamos só 16 letras do hash, nunca o valor em claro).
@@ -154,15 +167,26 @@ async function registrarCaso(rq, { tipo, membroIdExistente, congregacaoQuePediuI
   }
 }
 
+// O caso de quem confere um dado (CPF, nome completo, e-mail, celular) que está numa ficha FORA do alcance dele (portão de 09/12/2026). A resposta diz "o caso
+// foi enviado à Secretaria Geral": por isso o caso TEM de nascer. A congregação que pediu vem do pedido; entra no caso só se existir e estiver no alcance de
+// quem confere (a Geral: qualquer uma que exista); senão o caso fica sem ela (quem conferiu continua em PedidoPor). Erro ao gravar sobe (nunca é engolido).
+async function registrarCasoForaDoEscopo(rq, visao, { tipo, membroIdExistente, congregacaoId = null, nome = null, nascimento = null }) {
+  const c = congregacaoId ? await lerCongregacao(rq, congregacaoId) : null;
+  const concessoes = visao && Array.isArray(visao._daVisao) && visao._daVisao.length > 1 ? visao._daVisao : [visao];
+  const noAlcance = !!c && (ehGeral(visao) || concessoes.some((k) => auth.estaNoEscopo(k, c.nome)));
+  await registrarCaso(rq, { tipo, membroIdExistente, congregacaoQuePediuId: noAlcance ? c.congregacaoId : null, pedidoPor: Number(visao && visao.membroId) || null,
+    nome: typeof nome === "string" ? nome.trim() || null : null, nascimento: nascimento || null });
+}
+
 // ---------------------------------------------------------------- a fila: processar um pré-cadastro (o aceite automático)
 // porQuem/como: quem resolveu (null/AUTOMATICO no aceite sozinho; o membroId e LOCAL/GERAL quando a secretaria completou ou aceitou).
 // naoERepeticao: a secretaria conferiu que nome e nascimento parecidos NÃO são a mesma pessoa. responsavelConfirmado: o menor tem o consentimento do responsável.
 // ate: o PRAZO do trabalho (o formulário do site passa o fim do tempo fixo da resposta menos a folga). O que não couber nele — a espera da trava do CPF, ou
 // qualquer passo depois dela — é desfeito (é uma transação só) e sai PrazoEsgotado: o pré-cadastro fica na fila sem avaliar (PENDENTE sem pendência), para
-// a secretaria aceitar ou para o reenvio do mesmo envio. Sem prazo, a trava espera até 20 s.
+// a secretaria aceitar ou para o reenvio do mesmo envio. Sem prazo, a trava espera até 12 s (matriculaNova.ESPERA_TRAVA_MS, abaixo do corte do driver).
 async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERepeticao = false, responsavelConfirmado = false, versaoLida = null, ate = null } = {}) {
   return emTransacao(pool, async (t, rq) => {
-    const travarCpf = (recurso) => travar(rq, recurso, esperaDaTrava(ate, 20000), { comPrazo: ate != null });
+    const travarCpf = (recurso) => travar(rq, recurso, esperaDaTrava(ate, matriculaNova.ESPERA_TRAVA_MS), { comPrazo: ate != null });
     const base = (await rq().input("id", sql.Int, id).query("SELECT Cpf FROM PreCadastros WHERE PreCadastroId = @id")).recordset[0];
     if (!base) return { sucesso: false, naoExiste: true, mensagem: regras.MSG.NAO_EXISTE };
     await travarCpf(base.Cpf ? `precad-cpf:${base.Cpf}` : `precad:${id}`);
@@ -188,6 +212,15 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
         if (o) { situacao = "CORRECAO"; preRep = Number(o.PreCadastroId); pend.push("CPF_EM_OUTRO_PRECADASTRO"); }
       }
     }
+    // #124 (04/12/2026, "tudo trava"): o nome completo, o e-mail e o celular de outra ficha (comparados como a migração 190) também mandam para CORREÇÃO, com a
+    // ficha mais antiga que os tem (a do CPF vem primeiro). "Não é a mesma pessoa" não libera o nome igual: o nome completo não repete. A faixa do nome fica
+    // travada até o fim desta transação (o nome não tem índice único): outro cadastro com o mesmo nome no mesmo instante espera e, depois, encontra a ficha.
+    const repetidos = await dadosUnicosDb.procurar(rq, { nome: dados.nome, email: dados.email, telefone: dados.telefone }, { travar: true });
+    for (const [campo, f] of repetidos) {
+      pend.push(PEND_REPETIDO[campo]);
+      if (membroRep == null && preRep == null) { membroRep = f.membroId; congregacaoDaFichaRep = f.congregacaoId; }
+    }
+    if (repetidos.size) situacao = "CORRECAO";
     if (situacao !== "CORRECAO" && dados.nome && dados.dataNascimento && !repeticaoConferida) {
       const candidatos = (await rq().input("n", sql.Date, dados.dataNascimento).query("SELECT MembroId, Nome FROM MembroReferencia WHERE DataNascimento = @n")).recordset;
       if (candidatos.some((c) => regras.nomesParecidos(c.Nome, dados.nome))) pend.push("POSSIVEL_REPETICAO");
@@ -216,6 +249,8 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
     // ---- sem pendência: entra sozinho (a ficha nova, como CONGREGADO, com a matrícula gerada) ----
     // A trava das matrículas (23/11/2026, shared/matriculaNova.js): antes da importação do sistema pago concluída, nada de ficha nova (nada foi gravado: desfaz)
     if (!(await matriculaNova.matriculasLiberadas(rq))) return { sucesso: false, travada: true, mensagem: matriculaNova.MSG_TRAVADA };
+    // #143: o número sai debaixo da trava da matrícula nova (a mesma do "Cadastrar"), depois da trava do nome acima; a que não vem desfaz tudo (fica na fila)
+    await travar(rq, matriculaNova.TRAVA_MATRICULA_NOVA, esperaDaTrava(ate, matriculaNova.ESPERA_TRAVA_MS), { comPrazo: ate != null });
     let matricula = null;
     for (let tentativa = 0; tentativa < 6; tentativa++) {
       const numero = await matriculaNova.proximaMatricula(rq);
@@ -239,6 +274,15 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
           await gravarEstado("CORRECAO", ["CPF_REPETIDO"], mr, null);
           await avisarGeralSeFora(mr, f.CongregacaoId == null ? null : Number(f.CongregacaoId));
           return { sucesso: true, situacao: "CORRECAO", pendencias: ["CPF_REPETIDO"] };
+        }
+        const campoRep = dadosUnicos.campoRepetidoDoErro(e);
+        if (campoRep === "email" || campoRep === "telefone") {
+          // #124: outro cadastro gravou o mesmo e-mail (ou celular) no meio: vai para CORREÇÃO com a ficha que acabou de nascer
+          const f = (await dadosUnicosDb.procurar(rq, { [campoRep]: dados[campoRep] })).get(campoRep);
+          if (!f) throw e;
+          await gravarEstado("CORRECAO", [PEND_REPETIDO[campoRep]], f.membroId, null);
+          await avisarGeralSeFora(f.membroId, f.congregacaoId);
+          return { sucesso: true, situacao: "CORRECAO", pendencias: [PEND_REPETIDO[campoRep]] };
         }
         if (!matriculaNova.ehMatriculaRepetida(e)) throw e;   // a matrícula foi tomada por outro cadastro no mesmo instante: pede o próximo número
       }
@@ -404,8 +448,9 @@ async function meus(pool, membroId) {
 // cpf (texto, pode vir mascarado/incompleto), nome, dataNascimento, congregacaoId (onde a pessoa vai ser cadastrada), excluirMembroId (a ficha em edição).
 // CPF que já existe NÃO deixa concluir: no escopo de quem cadastra, devolve a ficha (para ir até ela); FORA do escopo, devolve só que já tem cadastro e REGISTRA o caso
 // para a Secretaria Geral — sem nome, congregação ou matrícula da outra ficha. Nome + nascimento parecidos: só aviso, e só das fichas que quem cadastra alcança.
-async function conferir(pool, visao, { cpf, nome, dataNascimento, congregacaoId = null, excluirMembroId = null, soCpf = false }) {
-  const saida = { cpf: { situacao: "SEM_CPF" }, parecidos: [], bloqueia: false };
+// #124 (04/12/2026): também o nome completo, o e-mail e o celular de outra ficha (shared/dadosUnicosDb.js, a mesma régua): `repetidos` e bloqueia.
+async function conferir(pool, visao, { cpf, nome, dataNascimento, congregacaoId = null, excluirMembroId = null, soCpf = false, email = null, telefone = null }) {
+  const saida = { cpf: { situacao: "SEM_CPF" }, parecidos: [], repetidos: [], bloqueia: false };
   // só a data que a ficha aceitaria (um dia que existe, de 1900 em diante, não no futuro) vai ao banco; outra qualquer fica de fora (as rotas já recusam antes)
   const nascimento = dataNascimento && !conferirDatasDaFicha({ dataNascimento }, hojeBrasilia()) ? dataNascimento : null;
   const c = ficha.lerCpf(cpf);
@@ -422,12 +467,18 @@ async function conferir(pool, visao, { cpf, nome, dataNascimento, congregacaoId 
           mensagem: `Este CPF já está na ficha de ${f.Nome} (matrícula ${f.MembroId}). Abra essa ficha em vez de cadastrar de novo.` };
         saida.bloqueia = true;
       } else {
-        await registrarCaso(() => pool.request(), { tipo: "CPF_FORA_DO_ESCOPO", membroIdExistente: Number(f.MembroId), congregacaoQuePediuId: congregacaoId,
-          pedidoPor: Number(visao.membroId) || null, nome: typeof nome === "string" ? nome.trim() : null, nascimento });
+        await registrarCasoForaDoEscopo(() => pool.request(), visao, { tipo: "CPF_FORA_DO_ESCOPO", membroIdExistente: Number(f.MembroId), congregacaoId, nome, nascimento });
         saida.cpf = { situacao: "FORA_DO_ESCOPO", mensagem: regras.MSG.CPF_FORA_DO_ESCOPO, enviadoGeral: true };
         saida.bloqueia = true;
       }
     }
+  }
+  if (!soCpf) {
+    const nomeCompleto = typeof nome === "string" && nome.trim().length >= 2 ? nome : null;
+    const u = await dadosUnicosDb.conferir(pool, visao, { nome: nomeCompleto, email: typeof email === "string" ? email : null, telefone: typeof telefone === "string" ? telefone : null },
+      { excluirMembroId, congregacaoId, nomeInformado: nomeCompleto, nascimento });
+    saida.repetidos = u.repetidos;
+    if (u.bloqueia) saida.bloqueia = true;
   }
   if (!soCpf && typeof nome === "string" && nome.trim().length >= 2 && nascimento) {
     const r = await pool.request().input("n", sql.Date, nascimento).input("ex", sql.Int, excluirMembroId).query(`
@@ -459,5 +510,5 @@ async function resolverCaso(pool, { casoId, por, nota }) {
   return r.rowsAffected && r.rowsAffected[0] ? { sucesso: true } : { sucesso: false, mensagem: "Caso não encontrado ou já resolvido." };
 }
 
-module.exports = { ENVIO_ID, hashOrigem, lerCongregacao, origemDeQuemLanca, mapear, lerPreCadastro, visivelPara, papelParaResolver, registrarCaso, processar, inserir,
-  inserirDoSite, completar, descartar, listar, meus, conferir, listarCasos, resolverCaso, PrazoEsgotado, ehPrazoEsgotado, pedidoNoPrazo };
+module.exports = { ENVIO_ID, hashOrigem, lerCongregacao, origemDeQuemLanca, mapear, lerPreCadastro, visivelPara, papelParaResolver, registrarCaso, registrarCasoForaDoEscopo, processar, inserir,
+  inserirDoSite, completar, descartar, listar, meus, conferir, listarCasos, resolverCaso, PrazoEsgotado, ehPrazoEsgotado, pedidoNoPrazo, ehTravaQueNaoVeio };

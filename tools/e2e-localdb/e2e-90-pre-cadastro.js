@@ -73,7 +73,10 @@ async function principal() {
   const ultimoPreDoCpf = async (cpf) => (await q("SELECT TOP 1 * FROM PreCadastros WHERE Cpf = @c ORDER BY PreCadastroId DESC", { c: cpf }))[0];
   const fichaDoCpf = async (cpf) => (await q("SELECT * FROM MembroReferencia WHERE Cpf = @c", { c: cpf }));
   // desde 21/11/2026 (migração 184) cada envio do site leva o seu identificador (o mesmo envio repetido não grava de novo — e2e-95, parte 5)
-  const corpoSite = (extra = {}) => ({ nome: "Pessoa Site E2E90", cpf: cpfDe(900000001), email: "site@example.org", telefone: "00988887777", dataNascimento: "1991-04-20",
+  // #146 (10/12/2026): cada envio com o seu celular. Desde a #124 o celular (e o e-mail e o nome completo) de outra ficha manda o envio para a CORREÇÃO; o
+  // repetido de propósito tem a sua própria verificação, logo depois do CPF repetido.
+  let nCelular = 0;
+  const corpoSite = (extra = {}) => ({ nome: "Pessoa Site E2E90", cpf: cpfDe(900000001), email: "site@example.org", telefone: `0098888${String(++nCelular).padStart(4, "0")}`, dataNascimento: "1991-04-20",
     sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: VN, consentimento, origemVisitante: "visitante-" + Math.random(), envioId: require("crypto").randomBytes(16).toString("hex"), ...extra });
 
   console.log("== a migração 177 (aplicada duas vezes no preparo) ==");
@@ -107,7 +110,8 @@ async function principal() {
   console.log("== o site: sem a chave, 401; completo e sem pendência, entra sozinho (com a matrícula reaproveitada) ==");
   ok((await site(corpoSite(), {})).status === 401, "sem a chave combinada: 401");
   ok((await site(corpoSite(), { "x-site-key": "errada" })).status === 401, "com a chave errada: 401");
-  const r1 = await site(corpoSite());
+  const envio1 = corpoSite();
+  const r1 = await site(envio1);
   ok(r1.status === 200 && r1.body.sucesso === true && /Recebemos/.test(r1.body.mensagem), "envio válido: 200 'recebemos'", JSON.stringify(r1.body));
   const p1 = await ultimoPreDoCpf(cpfDe(900000001));
   ok(p1 && p1.Situacao === "ACEITO" && p1.MembroIdResultado === LIVRE && p1.DecididoComo === "AUTOMATICO", "entrou sozinho, com a matrícula 9050 (reaproveitada)", JSON.stringify(p1 && { s: p1.Situacao, m: p1.MembroIdResultado, como: p1.DecididoComo, pend: p1.Pendencias }));
@@ -128,6 +132,14 @@ async function principal() {
   ok((await fichaDoCpf(CPF_BP)).length === 1, "nenhuma ficha nova com o CPF repetido");
   ok(await escalar("SELECT COUNT(*) FROM CasosCadastroGeral WHERE Tipo = 'PRECADASTRO_REPETIDO' AND MembroIdExistente = 9013 AND PreCadastroId = @p AND Situacao = 'ABERTO'", { p: pRep.PreCadastroId }) === 1,
     "a ficha repetida é de outra congregação: o caso foi também à Secretaria Geral");
+
+  console.log("== o site: o celular e o e-mail de outra ficha também vão para a correção (#124), com a MESMA resposta ==");
+  const CPF_CONTATO = cpfDe(900000010);
+  const rCont = await site(corpoSite({ nome: "Dora Contato Repetido E2E90", cpf: CPF_CONTATO, email: envio1.email, telefone: envio1.telefone }));
+  ok(JSON.stringify(rCont) === JSON.stringify(r1), "a resposta do celular e do e-mail repetidos é idêntica à do cadastro novo", JSON.stringify(rCont.body));
+  const pCont = await ultimoPreDoCpf(CPF_CONTATO);
+  ok(pCont.Situacao === "CORRECAO" && pCont.MembroIdRepetido === LIVRE && /EMAIL_REPETIDO/.test(pCont.Pendencias) && /TELEFONE_REPETIDO/.test(pCont.Pendencias)
+    && (await fichaDoCpf(CPF_CONTATO)).length === 0, "na fila: CORREÇÃO junto com a ficha que já tem o celular e o e-mail (9050), sem ficha nova", JSON.stringify(pCont && { s: pCont.Situacao, pend: pCont.Pendencias, rep: pCont.MembroIdRepetido }));
 
   console.log("== o site: o que não está completo ou o consentimento errado é recusado só pela forma ==");
   ok((await site(corpoSite({ email: "" }))).status === 400, "faltando o e-mail: 400");
@@ -206,9 +218,11 @@ async function principal() {
   ok((await conferir("geral", { cpf: CPF_BP })).body.cpf.matricula === 9013, "a Geral alcança tudo");
   ok((await conferir("vn", { cpf: cpfDe(900000999) })).body.cpf.situacao === "LIVRE", "CPF novo: livre");
   ok((await conferir("vn", { cpf: "123.456.789-00" })).body.cpf.situacao === "INVALIDO", "CPF que não existe: inválido");
-  const par = await conferir("vn", { nome: "Joana Parecida", dataNascimento: "1988-08-08" });
-  ok(par.body.parecidos.some((p) => p.matricula === 9014) && par.body.bloqueia === false, "nome e nascimento parecidos: aviso (a ficha de VN), sem bloquear");
-  ok((await conferir("bp", { nome: "Joana Parecida", dataNascimento: "1988-08-08" })).body.parecidos.length === 0, "os parecidos de outra congregação não aparecem para Bairro da Paz");
+  // #146: parecido, não igual. A "Joana Parecida" do site já virou ficha (aceita acima), e o nome completo IGUAL ao de outra ficha bloqueia (#124)
+  const par = await conferir("vn", { nome: "Joana Souza Parecida", dataNascimento: "1988-08-08" });
+  ok(par.body.parecidos.some((p) => p.matricula === 9014) && par.body.bloqueia === false, "nome e nascimento parecidos: aviso (a ficha de VN), sem bloquear",
+    JSON.stringify({ bloqueia: par.body.bloqueia, repetidos: par.body.repetidos, parecidos: (par.body.parecidos || []).map((p) => p.matricula) }));
+  ok((await conferir("bp", { nome: "Joana Souza Parecida", dataNascimento: "1988-08-08" })).body.parecidos.length === 0, "os parecidos de outra congregação não aparecem para Bairro da Paz");
   const gp = await pessoas("vn", { nome: "Nova Com CPF de BP", congregacaoId: VN, cpf: CPF_BP, gerarMatricula: true, status: "ATIVO" });
   ok(gp.body.sucesso === false && gp.body.cpfRepetido === "FORA_DO_ESCOPO" && !/9013|Carla/.test(JSON.stringify(gp.body)), "o cadastro de hoje (GestaoPessoas) também recusa fora do escopo sem vazar", JSON.stringify(gp.body));
   const gpNo = await pessoas("vn", { nome: "Nova Com CPF de VN", congregacaoId: VN, cpf: CPF_VN, gerarMatricula: true, status: "ATIVO" });

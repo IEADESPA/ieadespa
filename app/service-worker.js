@@ -97,8 +97,13 @@
 // (pessoas.js, index.html). Número bem acima da v66 dos ramos em construção, para não colidir.
 // v73 (26/11/2026): a mescla do acesso parte 3 (v70) no ramo v10-membros-svelte (v72): os dois lados mudaram o pessoas.js, o meu-painel.js e o index.html,
 // e a casca nova baixa tudo junto. Acima da v72 deste ramo e da v71 da homologação.
+// v105 (09/12/2026): #142, os papéis de acesso de 09/12 — o script.js (a aba Financeiro abre também com "financeiro_ver", só para ver). Número bem acima
+// da v97 da homologação e dos ramos em construção, para não colidir.
+// v106 (09/12/2026): #142 no Financeiro novo — o script.js (a aba "financas" abre também com "financeiro_ver"; as telas escondem lançar, fechar e
+// pagar de quem só vê). Acima da v105 do ramo acesso-papeis-0912.
+// v80 (04/12/2026): #118 — a tela antiga das cartas sem a carta de mudança (index.html, pessoas.js). Acima da v76 da homologação e da v75 do login;
+// abaixo da v90 da Estrutura, para não colidir.
 // v74 e v75 (03/12/2026): o login novo (#120) — a entrada com a matrícula e a senha, o aparelho lembrado e o "Sair" que se repete quando volta a internet.
-// v76 (04/12/2026): o login, as correções do portão e o link de criar a senha (no ramo v10-login-senha); v77 (08/12/2026): o link sai, no mesmo ramo.
 // v90 (02/12/2026): FASE 10, a Estrutura nova (módulo 3) — o index.html (os pontos de montagem; o conteúdo antigo da aba Estrutura foi para Catálogos),
 // a casca (abrirEstruturaSvelte e o telas.css único), o script.js e o meus-dados.js (os ganchos). As telas (app/svelte/estrutura.js) ficam fora da
 // instalação, como as de Membros. Número bem acima da homologação (v75) e dos outros ramos em construção, para não colidir. Só no ramo v10-estrutura-svelte.
@@ -106,7 +111,21 @@
 // v92 (04/12/2026): a Estrutura F5 (o acesso pelo cargo). v93 (08/12/2026): a mescla do login sem o link de criar a senha (v77; a senha nunca cai por
 // causa de cargo, decisão final do Presidente): a casca nova troca o script.js; acima das duas. v94 (09/12/2026): a Estrutura F6d, "O meu acesso no
 // sistema" aberto da Minha vida (a casca ganhou abrirMeuAcesso).
-const CACHE_NOME = "ieadespa-app-shell-v94";
+// v76 (04/12/2026): o link de criar a senha quando o cargo chega. v77 (08/12/2026): o link sai (a senha nunca cai por causa de cargo, decisão final do
+// Presidente); a casca nova troca o script.js sem a página do link.
+// v78 (08/12/2026): "Crie a sua senha" no jeito da r37-senha (a matrícula fixa, o olho, as conferências ao vivo, o "Lembrar") e a tela da senha
+// provisória na ficha (Svelte); a casca nova baixa o index.html, o script.js, o style.css e o casca.js juntos.
+// v107 (09/12/2026): o ramo de produção do Membros (as pendências, v80, e o login novo com o juntar fichas, v78, juntos). Acima da v106 dos ramos do Financeiro, para não colidir.
+// v109 (09/12/2026): "Meus vínculos" só lê (M-1 da #90, só a secretaria liga): o index.html, o script.js e o meus-dados.js. Número bem acima da v106 do
+// Financeiro e dos outros ramos, para não colidir.
+// v110 (10/12/2026): a v107 e a v109 juntas no ramo de produção do Membros (os ajustes de 09/12 mesclados). Acima de todos os ramos, para não colidir.
+// v115 (10/12/2026): o ramo de produção do Financeiro (a v106) com a main do Membros (a v110) mesclada: os dois lados mudaram o script.js, o
+// index.html, o meus-dados.js e o casca.js. Acima da v110 da main e da v111 que um ramo em construção sobre a main pode pegar, para não colidir.
+// v116 (10/12/2026): o ramo de produção do Membros de 10/12 (o “só ver” do cadastro, #147, e o acesso até uma data, #148, mudam o index.html,
+// o script.js, o permissoes.js e o pessoas.js). A 2ª leva do Financeiro usa a v117 e o lote, a v118, para não colidir.
+// v120 (11/12/2026): a main de 11/12 (o Membros e o Financeiro da 1ª leva) mesclada no ramo da Estrutura (v94): os dois lados mudaram a casca, o
+// script.js, o index.html e o meus-dados.js. Acima da v117 da 2ª leva do Financeiro e da v118 do lote, para não colidir.
+const CACHE_NOME = "ieadespa-app-shell-v120";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

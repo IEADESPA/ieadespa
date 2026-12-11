@@ -1,0 +1,126 @@
+// shared/finCentros.js (FASE 10, Financeiro, issue #86, 03/12/2026) — a REGRA PURA do LIVRO dos centros de custo dos DEPARTAMENTOS e das
+// SECRETARIAS (migração 212; as consultas em shared/finCentrosDb.js, a rota FinCentrosCusto). Aprovado por ele em 03/12/2026:
+//
+// - Em janeiro, só os centros GERAIS: os departamentos e as secretarias do catálogo (Missões é secretaria, com caixa próprio). Os das congregações e
+//   das áreas esperam o módulo de Departamentos e Secretarias.
+// - O dinheiro está todo nas contas da Geral. A Tesouraria Geral lança, na conta geral, as entradas (a oferta dos cultos deles, as mensalidades de
+//   quem apoia, outra entrada) e as saídas (a Geral lança e aprova; sempre com a foto da nota ou do recibo). O livro separa quanto é de cada um.
+// - Fora do 60/40: nada disto passa pelo lançamento das folhas, pelo repasse nem pelo rateio.
+// - Nada se apaga: o erro se corrige com ESTORNO (o movimento contrário, com o motivo), uma vez só. O livro pode ficar negativo (em vermelho).
+// Telas: o painel é o r21-tesouro (op. 1), o livro é o extrato do r27 e o cartão de lançar é o do r21-caixa, passo 3. Valores em centavos.
+const L = require("./finLancamentos");
+
+/** as categorias da entrada, na ordem do formulário */
+const CATEGORIAS = [["OFERTA_CULTO", "Oferta de culto"], ["MENSALIDADES", "Mensalidades"], ["OUTRA", "Outra entrada"]];
+const NOME_CATEGORIA = new Map(CATEGORIAS);
+const TIPOS_DO_DEPARTAMENTO = ["DEPARTAMENTO", "SECRETARIA"];
+const MAX_DESCRICAO = 300;
+
+const inteiro = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
+const ehDoDepartamento = (tipo) => TIPOS_DO_DEPARTAMENTO.includes(tipo);
+
+/** o dia do movimento (sem dia = hoje): o mês de agora ou o anterior, nunca depois de hoje, e nunca antes de 01/01/2027: o que é de 2026 já está no
+ *  saldo de abertura (a regra da virada, L.jaNoSaldoDeAbertura: na produção, também em dezembro de 2026; na homologação, o de 2026 vale até a virada) */
+function diaDoMovimento(dia, hoje, { homologacao = false } = {}) {
+  const d = dia === undefined || dia === null || dia === "" ? hoje : dia;
+  if (!L.dataValida(d)) return { ok: false, mensagem: "Confira o dia." };
+  if (d > hoje) return { ok: false, mensagem: "Depois de hoje: confira a data." };
+  if (L.jaNoSaldoDeAbertura(d, hoje, { homologacao })) return { ok: false, mensagem: L.NO_SALDO_DE_ABERTURA };
+  const agora = L.mesDe(hoje), antes = L.mesAnterior(agora), mes = L.mesDe(d);
+  if (mes !== agora && mes !== antes) return { ok: false, mensagem: `Só se lança no mês de agora ou no anterior (${L.nomeDoMes(antes)}).` };
+  return { ok: true, dia: d };
+}
+
+/** o centro que recebe o movimento: um departamento ou uma secretaria, ativo */
+function centroDoMovimento(d, centros) {
+  const id = inteiro(d.centro);
+  const x = id ? centros.get(id) : null;
+  return x && x.ativo && ehDoDepartamento(x.tipo) ? id : null;
+}
+/** a descrição: o texto aparado (vazio = null) ou false quando passa do limite ou não é texto */
+function descricaoDe(v) {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "string") return false;
+  const t = v.trim();
+  if (t.length > MAX_DESCRICAO) return false;
+  return t || null;
+}
+
+const MSG_CENTRO = "Escolha o departamento ou a secretaria.";
+const MSG_DESCRICAO_LONGA = `A descrição passa de ${MAX_DESCRICAO} letras.`;
+
+/** a entrada: o centro, o tipo (oferta de culto, mensalidades ou outra), o valor, o dia e a descrição (obrigatória em "outra") */
+function validarEntrada(d, { centros, hoje, homologacao = false }) {
+  const centro = centroDoMovimento(d, centros);
+  if (!centro) return { ok: false, mensagem: MSG_CENTRO };
+  if (!NOME_CATEGORIA.has(d.categoria)) return { ok: false, mensagem: "Escolha o tipo da entrada: oferta de culto, mensalidades ou outra." };
+  const valor = L.lerValor(d.valor);
+  if (valor === null) return { ok: false, mensagem: "Digite o valor da entrada, como 300,00." };
+  const descricao = descricaoDe(d.descricao);
+  if (descricao === false) return { ok: false, mensagem: MSG_DESCRICAO_LONGA };
+  if (d.categoria === "OUTRA" && !descricao) return { ok: false, mensagem: "Diga de onde veio a entrada." };
+  const dia = diaDoMovimento(d.dia, hoje, { homologacao });
+  if (!dia.ok) return dia;
+  return { ok: true, centro, dia: dia.dia, categoria: d.categoria, valor, descricao };
+}
+
+/** a saída: o centro, o valor (sai com o sinal de menos), o dia e o que foi pago (obrigatório). O comprovante a rota confere. */
+function validarSaida(d, { centros, hoje, homologacao = false }) {
+  const centro = centroDoMovimento(d, centros);
+  if (!centro) return { ok: false, mensagem: MSG_CENTRO };
+  const valor = L.lerValor(d.valor);
+  if (valor === null) return { ok: false, mensagem: "Digite o valor da saída, como 120,00." };
+  const descricao = descricaoDe(d.descricao);
+  if (descricao === false) return { ok: false, mensagem: MSG_DESCRICAO_LONGA };
+  if (!descricao) return { ok: false, mensagem: "Diga o que foi pago (a nota ou o recibo)." };
+  const dia = diaDoMovimento(d.dia, hoje, { homologacao });
+  if (!dia.ok) return dia;
+  return { ok: true, centro, dia: dia.dia, valor: -valor, descricao };
+}
+
+/** o estorno de uma entrada ou de uma saída, uma vez só, com o motivo: o valor contrário */
+function validarEstorno(d, { movimento }) {
+  if (!movimento) return { naoExiste: true };
+  if (movimento.tipo !== "ENTRADA" && movimento.tipo !== "SAIDA") return { ok: false, mensagem: "Só se estorna aqui uma entrada ou uma saída." };
+  if (movimento.estornado) return { ok: false, conflito: true, mensagem: "Este movimento já foi estornado." };
+  const motivo = typeof d.motivo === "string" ? d.motivo.trim() : "";
+  if (!motivo) return { ok: false, mensagem: "Diga o motivo do estorno." };
+  if (motivo.length > MAX_DESCRICAO) return { ok: false, mensagem: `O motivo passa de ${MAX_DESCRICAO} letras.` };
+  return { ok: true, valor: -movimento.valor, motivo };
+}
+
+/** o título e a linha de baixo de cada linha do livro */
+function linhaDoLivro({ tipo, categoria, descricao }) {
+  if (tipo === "ABERTURA") return { titulo: "Saldo de abertura", sub: "conferido pelo Conselho Fiscal" };   // como o extrato do r27
+  if (tipo === "ENTRADA") return { titulo: NOME_CATEGORIA.get(categoria) || "Entrada", sub: descricao || "" };
+  if (tipo === "SAIDA") return { titulo: descricao || "Saída", sub: "saída · com o comprovante" };
+  if (tipo === "ESTORNO") return { titulo: "Estorno", sub: descricao || "" };
+  return { titulo: descricao || tipo, sub: "" };
+}
+
+/** o nome do centro (o do catálogo, sempre o de agora) e a linha de baixo: a sigla, se é departamento ou secretaria e, se fechou, "fechado" (o
+ *  livro e o saldo ficam; M2 e M3 do portão) */
+function nomeDoCentro({ nome, sigla, tipo, ativo = true }) {
+  return { nome, sub: [siglaLegivel(sigla), tipo === "SECRETARIA" ? "secretaria" : "departamento", ativo ? "" : "fechado"].filter(Boolean).join(" · ") };
+}
+/** a sigla como a tela mostra (M6 do portão, 03/12/2026): o código do catálogo não vai à tela. A Ação Social é a "Ação da Fé" (o culto dela no
+ *  calendário, migração 114); outro código com "_" some, e a linha começa pelo tipo */
+const SIGLAS_LEGIVEIS = new Map([["ACAO_DA_FE", "Ação da Fé"]]);
+function siglaLegivel(sigla) {
+  if (typeof sigla !== "string" || !sigla.trim()) return "";
+  return SIGLAS_LEGIVEIS.get(sigla) ?? (sigla.includes("_") ? "" : sigla);
+}
+
+const quantas = (n, um, varios, nenhum) => (n === 0 ? nenhum : `${n} ${n === 1 ? um : varios}`);
+/** os 3 números do alto do painel (o r21-tesouro, no mês): o que está nos centros, o que entrou e o que saiu */
+function numerosDoPainel({ saldo, entrou, saiu, nEntradas, nSaidas, mes }) {
+  const nomeMes = L.nomeDoMes(mes);
+  return [
+    { valor: saldo, rotulo: "Nos departamentos e secretarias", sub: "na conta geral, agora", tom: saldo < 0 ? "verm" : "verde" },
+    { valor: entrou, rotulo: `Entrou em ${nomeMes}`, sub: quantas(nEntradas, "entrada", "entradas", "nenhuma entrada"), tom: "azul" },
+    { valor: saiu, rotulo: `Saiu em ${nomeMes}`, sub: quantas(nSaidas, "saída", "saídas", "nenhuma saída"), tom: "ouro" }
+  ];
+}
+
+module.exports = { CATEGORIAS, TIPOS_DO_DEPARTAMENTO, MAX_DESCRICAO, ehDoDepartamento, diaDoMovimento, validarEntrada, validarSaida, validarEstorno,
+  linhaDoLivro, nomeDoCentro, numerosDoPainel };

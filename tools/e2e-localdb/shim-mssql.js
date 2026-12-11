@@ -51,12 +51,49 @@ function paraValor(valor, nomeTipo) {
   if (valor === undefined || valor === null) return null;
   if (nomeTipo === "Date" || nomeTipo === "DateTime" || nomeTipo === "DateTime2") return valor instanceof Date ? valor.toISOString() : String(valor);
   if (nomeTipo === "Bit") return valor === true || valor === 1 || valor === "1" || valor === "true";
+  // o Decimal como o driver da produção (tedious, data-types/decimal.js: parseFloat): o texto mal formado ("-2450.-50") grava o que se lê até o
+  // caractere estranho (−2.450), em vez de virar NaN e dar erro. Assim o e2e mostra o MESMO defeito que a produção mostraria (o C1 do portão de 10/12/2026)
+  if (nomeTipo === "Decimal") return parseFloat(valor);
   if (nomeTipo === "VarBinary") return Buffer.from(valor).toString("base64");   // a ponte devolve em bytes (FromBase64String)
-  if (nomeTipo === "Int" || nomeTipo === "SmallInt" || nomeTipo === "TinyInt" || nomeTipo === "BigInt" || nomeTipo === "Decimal" || nomeTipo === "Float") return Number(valor);
+  if (nomeTipo === "Int" || nomeTipo === "SmallInt" || nomeTipo === "TinyInt" || nomeTipo === "BigInt" || nomeTipo === "Float") return Number(valor);
   return String(valor);
 }
 
 class ErroSql extends Error { constructor(m, numero, codigo) { super(m); this.number = numero; this.code = codigo || "EREQUEST"; this.name = "RequestError"; } }
+
+// O relógio dos roteiros (relogio.js, a issue #152) vale também para o banco: o servidor compara o "hoje" do Node com o que o banco carimba (o
+// RegistradoEm, pelo DEFAULT). Com E2E_RELOGIO_DESVIO (ms), o texto de cada consulta leva a hora do banco ao mesmo dia, e os DEFAULTs com
+// sysutcdatetime() passam a perguntar a hora à dbo.E2E_Agora(), que soma o desvio guardado na dbo.E2E_Relogio. O banco do roteiro é restaurado a
+// cada chamada do rodar.sh: nada disso fica na base. Sem o desvio, nada muda.
+const RELOGIO_SQL = /\b(SYSUTCDATETIME|SYSDATETIME|GETUTCDATE|GETDATE)\s*\(\s*\)/gi;
+const desvioMs = () => Number(process.env.E2E_RELOGIO_DESVIO) || 0;
+function noRelogio(texto) {
+  const ms = desvioMs();
+  return ms ? texto.replace(RELOGIO_SQL, (m) => `DATEADD(MILLISECOND, ${ms % 1000}, DATEADD(SECOND, ${Math.trunc(ms / 1000)}, ${m}))`) : texto;
+}
+// vai à ponte sem passar pelo noRelogio (a função usa a hora de verdade e soma o desvio uma vez só)
+const RELOGIO_NO_BANCO = `
+IF OBJECT_ID(N'dbo.E2E_Relogio') IS NULL CREATE TABLE dbo.E2E_Relogio (DesvioMs BIGINT NOT NULL);
+IF EXISTS (SELECT 1 FROM dbo.E2E_Relogio) UPDATE dbo.E2E_Relogio SET DesvioMs = @ms ELSE INSERT INTO dbo.E2E_Relogio (DesvioMs) VALUES (@ms);
+IF OBJECT_ID(N'dbo.E2E_Agora') IS NULL EXEC(N'CREATE FUNCTION dbo.E2E_Agora() RETURNS DATETIME2 AS BEGIN
+  DECLARE @d BIGINT = (SELECT TOP 1 DesvioMs FROM dbo.E2E_Relogio);
+  RETURN DATEADD(MILLISECOND, @d % 1000, DATEADD(SECOND, @d / 1000, SYSUTCDATETIME())) END');
+DECLARE @s NVARCHAR(MAX) = N'';
+SELECT @s += N'ALTER TABLE ' + QUOTENAME(SCHEMA_NAME(t.schema_id)) + N'.' + QUOTENAME(t.name) + N' DROP CONSTRAINT ' + QUOTENAME(dc.name) + N'; ALTER TABLE '
+  + QUOTENAME(SCHEMA_NAME(t.schema_id)) + N'.' + QUOTENAME(t.name) + N' ADD CONSTRAINT ' + QUOTENAME(dc.name) + N' DEFAULT '
+  + REPLACE(dc.definition, N'sysutcdatetime()', N'dbo.E2E_Agora()') + N' FOR ' + QUOTENAME(c.name) + N'; '
+FROM sys.default_constraints dc JOIN sys.tables t ON t.object_id = dc.parent_object_id
+JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+WHERE dc.definition LIKE N'%sysutcdatetime()%';
+EXEC sp_executesql @s;`;
+// antes da consulta fora de transação e antes do BEGIN: o banco passa a andar com o desvio deste processo (os workers herdam o já acertado)
+async function acertarRelogioDoBanco(ponte) {
+  const ms = desvioMs();
+  if (String(ms) === (process.env.E2E_RELOGIO_BANCO || "0")) return;
+  const r = await ponte.enviar({ op: "query", sql: RELOGIO_NO_BANCO, params: [{ nome: "ms", tipo: "BigInt", valor: ms }], limiteMs: null });
+  if (!r.ok) throw new ErroSql(`o relógio no banco: ${r.erro.mensagem}`, r.erro.numero);
+  process.env.E2E_RELOGIO_BANCO = String(ms);
+}
 
 // overrides.requestTimeout: o limite do pedido em ms, como o do driver de verdade (mssql 12: pool.request({ requestTimeout }) e new sql.Request(t, {...})).
 // A ponte cancela o comando no banco quando passa e o erro sai com o código ETIMEOUT, como o do tedious (22/11/2026, o "Quero me cadastrar" com o banco lento).
@@ -76,8 +113,11 @@ class Request {
     return this;
   }
   on(evento, fn) { (this._ouvintes[evento] = this._ouvintes[evento] || []).push(fn); return this; }
+  // o lote solto do mssql (execSqlBatch, sem sp_executesql): a ponte manda o texto sem parâmetro, que o SQL Server também roda como lote
+  async batch(texto) { return this.query(texto); }
   async query(texto) {
-    const r = await this._ponte.enviar({ op: "query", sql: texto, params: this._params, limiteMs: this._limiteMs });
+    if (!this._transacao) await acertarRelogioDoBanco(this._ponte);
+    const r = await this._ponte.enviar({ op: "query", sql: noRelogio(texto), params: this._params, limiteMs: this._limiteMs });
     if (!r.ok && r.erro.tempo) throw new ErroSql(`Timeout: Request failed to complete in ${this._limiteMs}ms`, 0, "ETIMEOUT");
     if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero);
     for (const m of r.mensagens || []) for (const fn of this._ouvintes.info || []) fn({ message: m });
@@ -101,7 +141,7 @@ class Request {
 
 class Transaction {
   constructor(pool) { this.__transacao = true; this._pool = pool; this._ponte = obterPonte(); }
-  async begin() { const r = await this._ponte.enviar({ op: "begin" }); if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero); }
+  async begin() { await acertarRelogioDoBanco(this._ponte); const r = await this._ponte.enviar({ op: "begin" }); if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero); }
   async commit() { const r = await this._ponte.enviar({ op: "commit" }); if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero); }
   async rollback() { const r = await this._ponte.enviar({ op: "rollback" }); if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero); }
 }

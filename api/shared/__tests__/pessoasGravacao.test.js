@@ -1100,10 +1100,11 @@ describe("a conferência de entrada vem antes de tudo o que depende da pessoa", 
 
   test("no limite de cada campo, grava como antes", async () => {
     mockCargo = null;   // sem cargo de liderança: o e-mail novo não passa pela regra do nível do cargo
-    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ nome: "a".repeat(200), telefone: "9".repeat(20), email: `${"a".repeat(138)}@exemplo.org`,
+    // o celular no limite (20 letras) com um número de verdade: grava só os números com o DDD (reconferência de 09/12/2026, N-1: shared/dadosUnicos.js, lerCelular)
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ nome: "a".repeat(200), telefone: "+55 (091) 98888-7777", email: `${"a".repeat(138)}@exemplo.org`,
       origem: "o".repeat(150), igrejaAnterior: "i".repeat(150), nomeLidoRito: "n".repeat(200), ministranteRito: "m".repeat(150), endereco: "r".repeat(300) }) });
     expect(r.body.sucesso).toBe(true);
-    expect(gravacoes()[0].entradas).toMatchObject({ telefone: "9".repeat(20), nome: "a".repeat(200) });
+    expect(gravacoes()[0].entradas).toMatchObject({ telefone: "91988887777", nome: "a".repeat(200) });
   });
 
   test("os campos vazios (vazio, zero, falso) continuam valendo como \"sem o dado\"", async () => {
@@ -1116,5 +1117,34 @@ describe("a conferência de entrada vem antes de tudo o que depende da pessoa", 
     const r = await chamar("POST", { token: local(), corpo: corpoFicha({ endereco: "r".repeat(301), enderecoPartes: { logradouro: "Rua das Flores", numero: "12" } }) });
     expect(r.body.sucesso).toBe(true);
     expect(gravacoes()[0].entradas.endereco).toBe("Rua das Flores, 12");
+  });
+});
+
+// Reconferência de 09/12/2026 (N-1): o cadastro completo gravava o celular como veio, e "91 98888-7777 zap" (ou com um espaço especial) ganhava no banco a
+// chave "#matrícula", que nunca colide. Agora ele passa pela régua de todos os caminhos (shared/dadosUnicos.js, lerCelular): só os números com o DDD.
+describe("o celular do cadastro completo: a régua de todos os caminhos", () => {
+  const local = () => sessao(77, { nivel: "CONGREGACAO", escopoCongregacoes: ["Central"] });
+  beforeEach(() => { mockCargo = null; });
+  test("com uma palavra, com um espaço especial ou com o +55: grava só os números com o DDD", async () => {
+    for (const telefone of ["91 98888-7777 zap", "91\u00a098888-7777", "+55 (91) 98888-7777", "091 98888-7777"]) {
+      mockConsultas = [];
+      const r = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone }) });
+      expect([telefone, r.body.sucesso]).toEqual([telefone, true]);
+      expect([telefone, gravacoes()[0].entradas.telefone]).toEqual([telefone, "91988887777"]);
+    }
+  });
+  test("o que não dá um número com o DDD: recusa com a frase da régua, sem gravar", async () => {
+    for (const telefone of ["91 98888-7777 r22", "98888-7777", "sem celular"]) {
+      mockConsultas = [];
+      const r = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone }) });
+      expect([telefone, r.body]).toEqual([telefone, { sucesso: false, mensagem: "Celular inválido: informe o número com o DDD (10 ou 11 números)." }]);
+      expect(gravacoes()).toHaveLength(0);
+    }
+  });
+  test("o mesmo texto que já está na ficha (a tela antiga reenvia o celular de antes da régua): fica como está e não impede o resto", async () => {
+    regrasDaFicha(fichaNoBanco({ TelefoneAnterior: "ramal 22" }));
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ telefone: "ramal 22" }) });
+    expect(r.body.sucesso).toBe(true);
+    expect(gravacoes()[0].entradas.telefone).toBe("ramal 22");
   });
 });

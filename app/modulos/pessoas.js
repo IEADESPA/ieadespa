@@ -210,11 +210,14 @@ async function salvarPessoa() {
     msg.textContent = opcoesFormPessoaCarregando ? "Aguarde um instante: as listas do formulário ainda estão carregando." : (opcoesFormPessoaFalha || "As listas do formulário não carregaram. Saia da aba Pessoas e entre de novo.");
     return;
   }
+  // #149 — o formulário no Cadastrar (não no Editar do perfil) é pessoa NOVA: a matrícula digitada que já é de outra ficha volta recusada, nunca grava por cima
+  const novaPessoa = document.getElementById("blocoFormPessoa").parentElement.id === "slotFormPessoaCadastrar";
 
   const res = await fetchProtegido(`${API_BASE}/pessoas`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      ...(novaPessoa ? { novaPessoa: true } : {}),
       membroId, nome, congregacaoId, status, dataNascimento, dataAdmissao, situacaoMembro, dizimistaFiel,
       departamentoId, cargoMinisterial, telefone, email, extensaoId,
       // v9.5 — o endereço em linhas (enderecoPartes) ou, sem nenhuma linha, a linha única de antes (endereco): modulos/endereco.js
@@ -1036,7 +1039,6 @@ async function carregarMinhasCartas() {
       <td>${escaparHtmlEbd(c.dataPedido) || "-"}</td>
       <td>${escaparHtmlEbd(c.dataValidade) || "-"}</td>
       <td class="acoes-inline">
-        ${c.tipo === "MUDANCA" && c.status === "SOLICITADA" ? `<button class="btn-link" data-on-click="confirmarCartaPendente">Confirmar</button>` : ""}
         ${c.status !== "SOLICITADA" ? `<button class="btn-link" data-on-click="imprimirMinhaCarta" data-args-click="${argsAttr(c.cartaId)}">🖨️ Imprimir</button>` : ""}
         ${["EMITIDA", "CONFIRMADA"].includes(c.status) ? `<button class="btn-link" data-on-click="baixarPdfCarta" data-args-click="${argsAttr(c.cartaId, c.membroId)}">📄 Baixar PDF</button>` : ""}
       </td>
@@ -1048,48 +1050,13 @@ async function solicitarCarta(tipo) {
   const msg = document.getElementById("resultadoSolicitacaoCarta");
   const matricula = Number(authMatricula);
   const headers = { "Content-Type": "application/json" };
-
-  if (tipo === "MUDANCA") {
-    const ok = await confirmarAcao(
-      "⚠️ A Carta de Mudança desliga você do rol de membros da IEADESPA. Após 30 dias, seus dados pessoais serão minimizados (mantendo apenas matrícula, nome, data de admissão e batismo — Reg. Art. 132 §2º). Confirma a solicitação?",
-      "Confirmar desligamento"
-    );
-    if (!ok) return;
-    const manterAcessoSite = await confirmarAcao(
-      "Você quer manter acesso ao site institucional (Minha Conta, com seu e-mail atual) mesmo depois de desligado? Se sim, garantimos essa conta agora, antes da minimização apagar seu e-mail daqui. Se não, seus dados são só minimizados, como sempre.",
-      "Manter acesso ao site"
-    );
-    await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });
-    const res2 = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo, confirmar: true, manterAcessoSite }) });
-    const data2 = await res2.json();
-    msg.textContent = data2.mensagem;
-    carregarMinhasCartas();
-    return;
-  }
-
+  // #118 (04/12/2026): a carta de mudança saiu desta tela (o servidor a recusa com a frase de hoje; a nova é a saída do rol da #78)
   const res = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });
   const data = await res.json();
   msg.textContent = data.mensagem;
   carregarMinhasCartas();
 }
 
-async function confirmarCartaPendente() {
-  if (!authMatricula) return;
-  const ok = await confirmarAcao("Confirmar esta solicitação de Carta de Mudança (declaração de ciência do desligamento)?", "Confirmar");
-  if (!ok) return;
-  const manterAcessoSite = await confirmarAcao(
-    "Você quer manter acesso ao site institucional (Minha Conta, com seu e-mail atual) mesmo depois de desligado? Se sim, garantimos essa conta agora, antes da minimização apagar seu e-mail daqui. Se não, seus dados são só minimizados, como sempre.",
-    "Manter acesso ao site"
-  );
-  const res = await fetchProtegido(`${API_BASE}/cartas/minhas`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ matricula: Number(authMatricula), tipo: "MUDANCA", confirmar: true, manterAcessoSite })
-  });
-  const data = await res.json();
-  avisarResultado(data);
-  carregarMinhasCartas();
-}
 let cartasCache = [];
 async function carregarCartas() {
   const res = await fetchProtegido(`${API_BASE}/cartas`);
@@ -1910,11 +1877,13 @@ function credFiltrarAcao() {
   const itens = credCache;
   if (!itens.length) { caixa.innerHTML = `<p class='subtitle'>${credBuscaAtual ? "Nenhuma credencial encontrada com essa busca." : "Nenhuma credencial emitida ainda."}</p>`; return; }
   const mostrados = itens.slice(0, 300);
+  // o PDF de outra pessoa e os atos (impressa, nova via, cancelar) são de quem cuida do cadastro; quem só vê (pessoas_ver) lê a lista, sem botões (B-1 do portão)
+  const cuida = authPermissoes.includes("pessoas");
   caixa.innerHTML = `<table class="tabela-frequencia"><thead><tr><th>Nome</th><th>Categoria</th><th>Congregação</th><th>Via</th><th>Situação</th><th>Impressão</th><th></th></tr></thead><tbody>`
     + mostrados.map((c) => {
       const valida = c.situacao === "VALIDA";
       const impressao = c.impressaEm ? `impressa em ${escaparHtmlEbd(credDataBr(c.impressaEm))}` : c.impressaoSolicitadaEm ? `<strong>pedida em ${escaparHtmlEbd(credDataBr(c.impressaoSolicitadaEm))}</strong>` : "-";
-      const acoes = valida ? [
+      const acoes = valida && cuida ? [
         `<button class="btn-link" data-on-click="credPdfDeAcao" data-args-click="${argsAttr(Number(c.membroId))}">📄 PDF</button>`,
         c.impressaEm ? "" : `<button class="btn-link" data-on-click="credMarcarImpressaAcao" data-args-click="${argsAttr(Number(c.credencialId), String(c.nome ?? ""))}">Marcar impressa</button>`,
         `<button class="btn-link" data-on-click="credNovaViaAcao" data-args-click="${argsAttr(Number(c.membroId), String(c.nome ?? ""))}">Nova via</button>`,
@@ -2007,7 +1976,7 @@ function credPdfDeAcao(membroId) { return credBaixarPdf(Number(membroId), "credR
 
 registrarAcoes({
   abrirModalExportarPessoas, abrirPerfilPessoa, aplicarFiltroPessoas, aprovarTodaSolicitacaoAcao, baixarModeloPessoas, baixarPdfCarta, cancelarCarta,
-  concederConsentimentoFotoAcao, confirmarCartaPendente, corrigirMarcoMembroAcao, decidirCampoFilaAcao, definirDecisaoImportacao,
+  concederConsentimentoFotoAcao, corrigirMarcoMembroAcao, decidirCampoFilaAcao, definirDecisaoImportacao,
   desligarPessoaPerfilAcao, emitirCarta, enviarFotoMembroAcao, excluirApresentacaoCriancaAcao, excluirCasamentoAcao, imprimirCarta,
   imprimirMinhaCarta, mostrarAbaPerfil, mostrarSubAbaPessoas, mudarPaginaPessoas, mudouCargoPessoaAcao, prepararImportacaoPessoas, processarSaidasCartas,
   registrarMarcoMembroAcao, registrarRetornoLicencaAcao, removerVinculoFamiliar, salvarApresentacaoCrianca, salvarCasamento,

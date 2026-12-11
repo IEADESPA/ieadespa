@@ -34,6 +34,7 @@ const ICONES_CASCA = {
   mais: "M12 5v14M5 12h14",
   grafico: "M4 20V11M10 20V5M16 20v-7M21 20H3",
   doc: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6",
+  camera: "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   relogio: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   maleta: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
   igreja: "M12 2v4M10 4h4M12 6l6 5v10H6V11zM10 21v-5h4v5",
@@ -77,7 +78,10 @@ const ICONES_CASCA = {
   hospital: "M4 21V7h16v14M9 21v-4h6v4M12 10v4M10 12h4M8 7V3h8v4",
   prancheta: "M8 4h8v3H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4",
   bandeja: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5",
-  transferir: "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4"
+  transferir: "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4",
+  // o olho do campo de senha ("Crie a sua senha", r37-senha): aberto mostra a senha; riscado esconde de novo
+  olho: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  olhoRiscado: "M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"
 };
 // o desenho do ícone (texto fixo: o nome vem de lista fechada; nome desconhecido não desenha nada)
 function iconeSvg(nome, tam) {
@@ -817,7 +821,7 @@ function trilhaExternaValendo() {
   if (trilhaExternaCasca && trilhaExternaCasca.contexto === "territorio") return typeof moduloAtual !== "undefined" && moduloAtual === "territorio" ? trilhaExternaCasca : null;   // a Estrutura nova (abrirEstruturaSvelte, abaixo)
   const t = trilhaExternaCasca;
   if (!t) return null;
-  if (t.contexto === "membresia") return typeof moduloAtual !== "undefined" && moduloAtual === "membresia" ? t : null;
+  if (t.contexto === "membresia" || t.contexto === "financeiro") return typeof moduloAtual !== "undefined" && moduloAtual === t.contexto ? t : null;
   return (typeof moduloAtual === "undefined" || !moduloAtual) && typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === t.contexto ? t : null;
 }
 function desenharTrilhaExternaCasca(trilha, t) {
@@ -932,10 +936,54 @@ function fecharMembrosSvelte() {
   ponteSvelteCasca("membresia").menuRecolhido(null);
   atualizarVoltarCelularCasca();
 }
-// chamada pela troca de aba (mostrarAbaSecretaria): entrar em "membros" abre as telas novas; sair desmonta
+// o módulo Financeiro ("Finanças", FASE 10, módulo 2): o menu aprovado vai para a barra da esquerda (#financeiroMenuRaiz, no lugar do menu antigo,
+// que fica escondido enquanto as telas novas estão abertas) e as telas para #financeiroRaiz. Quem só tem "tesouraria_departamental" continua na aba
+// antiga (Saídas do departamento): os departamentos ficam fora da 1ª entrega do Financeiro novo.
+let financeiroSvelteMontado = false;
+function abrirFinanceiroSvelte(rota) {
+  const menu = document.getElementById("financeiroMenuRaiz");
+  const conteudo = document.getElementById("financeiroRaiz");
+  if (!menu || !conteudo) return;
+  const antigo = document.getElementById("financeiroMenuAntigo");
+  if (antigo) antigo.hidden = true;
+  if (!financeiroSvelteMontado) conteudo.innerHTML = "<p class=\"subtitle\" style=\"padding:8px 0\">Abrindo Finanças…</p>";
+  carregarModuloSvelte("financeiro").then((m) => {
+    if (typeof moduloAtual === "undefined" || moduloAtual !== "financeiro") return;   // a pessoa saiu antes de baixar
+    if (!financeiroSvelteMontado) conteudo.innerHTML = "";
+    try {
+      m.montar({ menu, conteudo }, ponteSvelteCasca("financeiro"), rota || undefined);
+      financeiroSvelteMontado = true;
+    } catch (e) {
+      console.error("Finanças (Svelte) não montou:", e);
+      conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Finanças não abriu por um problema do sistema. Recarregue a página; se continuar, avise a equipe técnica.</p>";
+    }
+  }, (e) => {
+    console.error("Finanças (Svelte) não baixou:", e);
+    conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir Finanças agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
+  });
+}
+function fecharFinanceiroSvelte() {
+  const antigo = document.getElementById("financeiroMenuAntigo");
+  if (antigo) antigo.hidden = false;
+  if (!financeiroSvelteMontado) return;
+  financeiroSvelteMontado = false;
+  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "financeiro") trilhaExternaCasca = null;
+  carregarModuloSvelte("financeiro").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
+  ponteSvelteCasca("financeiro").menuRecolhido(null);
+  atualizarVoltarCelularCasca();
+}
+// o AVISO (toast) das telas novas, Membros e Finanças (rodada 30, o "r30Toast"; decisão de 26/11, peça comum dos dois módulos): embaixo, no meio
+// do conteúdo, verde-água com o ✓ (o erro em vermelho, com o alerta). O resto do sistema continua com o aviso no alto, à direita. O mostrarToast
+// (script.js) pergunta aqui a cada aviso: vale também para o aviso que o fetchProtegido dá enquanto a tela nova está aberta.
+// 11/12/2026: a Estrutura nova também (a main com o Financeiro mesclada no ramo da Estrutura).
+function svAvisoEmbaixo() { return membrosSvelteMontado || financeiroSvelteMontado || estruturaSvelteMontado; }
+function svIconeDoAviso(tipo) { return iconeSvg(tipo === "erro" ? "alerta" : "check", 17).replace('stroke-width="1.8"', 'stroke-width="2.4"'); }
+// chamada pela troca de aba (mostrarAbaSecretaria): entrar em "membros" ou "financas" abre as telas novas; sair desmonta
 function svAbaMudou(aba) {
   if (aba === "membros") abrirMembrosSvelte(null);
   else fecharMembrosSvelte();
+  if (aba === "financas") abrirFinanceiroSvelte(null);
+  else fecharFinanceiroSvelte();
 }
 // abrir Membros já numa tela (a busca do alto acha uma pessoa; a Minha vida pede a ficha de alguém)
 function abrirMembrosCasca(rota) {
@@ -1026,7 +1074,13 @@ function svLimparTela() {
   if (estavam || svelteCarregados.membros) {
     carregarModuloSvelte("membros").then((m) => { m.desmontar(); m.desmontarMinhaVida(); m.limparRascunho(); }).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
   }
-  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+  if (financeiroSvelteMontado || svelteCarregados.financeiro) {
+    financeiroSvelteMontado = false;
+    carregarModuloSvelte("financeiro").then((m) => m.desmontar()).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
+  }
+  const antigo = document.getElementById("financeiroMenuAntigo");
+  if (antigo) antigo.hidden = false;
+  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo", "financeiroRaiz", "financeiroMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
   atualizarVoltarCelularCasca();
 }
 // FASE 10, passo 8: "Minha carteirinha" (os atalhos do Início e de "O que é meu") abre a carteirinha DIGITAL nova, dentro da Minha vida (o mesmo QR fixo
@@ -1050,7 +1104,7 @@ function svSubMudou(sub) {
 // ---- FASE 10 (02/12/2026): a ESTRUTURA nova (módulo 3, as rodadas 32 a 35, em Svelte: app/svelte/estrutura.js). O menu aprovado vai para a barra da
 // esquerda (#estruturaMenuRaiz, no lugar do botão antigo "Estrutura", que só volta a aparecer nas abas antigas Órgãos e Catálogos, para a pessoa voltar)
 // e as telas para #estruturaRaiz. Os ganchos: mostrarAbaSecretaria (meus-dados.js) chama svEstruturaAbaMudou; limparSessao (script.js), svEstruturaLimpar.
-// Ao juntar com o Financeiro novo: pôr estruturaSvelteMontado também no svAvisoEmbaixo (o aviso embaixo, das telas novas). ----
+// O aviso embaixo das telas novas (svAvisoEmbaixo) vale também aqui. ----
 let estruturaSvelteMontado = false;
 function botaoAntigoEstrutura(mostrar) { const b = document.getElementById("btnAbaEstrutura"); if (b) b.style.display = mostrar ? "" : "none"; }   // (o .btn-aba tem display próprio: o hidden não basta)
 function abrirEstruturaSvelte(rota) {

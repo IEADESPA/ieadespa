@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (08/12/2026)
+## Status atual (11/12/2026)
 
 - Fase: Execução
 - % concluído: cerca de 65% (estimativa)
 - Próximo marco: Membros na produção — 18/12/2026
-- Atrasos / alertas: desde 04/12, por ordem dele, os construtores constroem tudo primeiro e os revisores entram só no fim, num portão em lote; nada novo vai à homologação nem à produção antes disso. O Financeiro, 2ª metade, está construído (partes 8 a 13, #125 a #129, #134 e #135), esperando o portão. O Membros fecha antes da Estrutura (decisão de 08/12): falta só a tela do juntar fichas da rodada 37 (#109, #111), com o servidor já pronto; o login (#120, com a decisão final da senha e as telas da r37) está construído. A Estrutura parou na F6 até o Membros fechar. A saída do rol com a carta (#78) e a carteirinha (#117, #119) ficam para depois do lançamento. As despesas, a conta e os bens da congregação vão para janeiro (#137). O ensaio da importação (#79), com 300 pessoas inventadas, é a última tarefa do mês (marco em 28/12); a importação real é em 30/12. A restauração do banco foi testada em 09/12 (#89; a próxima até 09/03/2027); o teste de telas do CI está parado desde 25/11 (#115). As 9 atualizações do site estão no PR #136, esperando o OK dele.
+- Atrasos / alertas: o Membros está na produção (PRs #145 e #160) e o Financeiro, 1ª leva, também (#150); em 11/12 foram à produção a #156 e a #157 (PR #162). A 2ª leva do Financeiro (#125 a #129, #134, #135, com o rateio por repasse e o tesouro pela opção B de 11/12) está na reconferência e vai até 20/12; depois dela, os caminhos do celular das suas telas. O lote da gráfica (#155) foi corrigido (trava e "Desfazer a chegada") e está na reconferência. REGRA NOVA de 11/12: toda função do notebook vai ao celular (#163; o Membros em construção). A Estrutura (#87) está construída e em cima da main, esperando o PARA CONFERIR dele e o portão. As despesas da congregação (#137) e o reabrir do mês (#159) vêm depois da 2ª leva. O ensaio da importação (#79) é a última tarefa do mês (28/12); a importação real é em 30/12. O teste de telas do CI está parado desde 25/11 (#115). As 9 atualizações do site estão no PR #136, esperando o OK dele.
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está

@@ -44,3 +44,9 @@
 | 10/12/2026 | #155 | O lote da gráfica, a chegada e o Imprimir do recibo (construído; falta o portão) | 5,0 | 4,5 | −0,5 |
 | 10/12/2026 | #125 a #135 | A 2ª leva: a correção do portão de 09/12 e a mescla da main (falta o A8, o rateio por repasse e a reconferência) | — | 1,3 | — |
 | 10/12/2026 | — | O ramo de produção do Membros de 10/12 (as mesclas e o documento do PR #160) | — | 0,6 | — |
+| 11/12/2026 | — | O merge do PR #160 (cópia do banco, CHANGELOG, issues) e do PR #162 | — | 0,5 | — |
+| 11/12/2026 | #156, #157 | O completar da fila e o fim do acesso no dia de Belém, com as correções do portão | 3,0 | 2,1 | −0,9 |
+| 11/12/2026 | #155 | A correção do portão: a trava da chegada, o "Desfazer a chegada" e a corrida desfazer × entrega | — | 2,0 | — |
+| 11/12/2026 | #125 a #135 | A 2ª leva: o rateio por repasse, a congregação sem setas, a mescla da main e o tesouro (opção B) | — | ~3,0 (estimado) | — |
+| 11/12/2026 | #87 | Estrutura: a main de hoje no ramo e o item 6 (os pares da f8) | — | 0,4 | — |
+| 11/12/2026 | #163 | O celular do Membros: o inventário e os primeiros caminhos (em andamento) | 12,0 | — | — |

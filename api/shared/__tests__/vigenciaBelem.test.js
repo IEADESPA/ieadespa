@@ -38,6 +38,53 @@ function arquivosDaApi(dir = API, lista = []) {
 }
 const relativo = (c) => path.relative(API, c).split(path.sep).join("/");
 
+// A comparação de uma coluna de vigência com o relógio do banco, como o SQL a lê: o outro lado da comparação inteiro, mesmo quebrado em várias
+// linhas, nos dois sentidos ("l.AtivoAte >= CAST(...)", "CAST(...) <= l.AtivoAte", "CAST(...) BETWEEN g.DataInicio AND g.DataFim") e na conta
+// ("AtivoAte = DATEADD(month, @m, CAST(...))"). O relógio noutra condição da mesma linha não conta. Devolve as linhas das colunas achadas.
+// (O portão de 11/12/2026, M-3: a guarda antiga só via a coluna e o relógio na mesma linha.)
+const RELOGIO_NA_CONTA = new RegExp(`\\b${RELOGIO_DO_BANCO}\\s*\\(`, "i");
+const PALAVRA_DIREITA = /^\s+(AND|OR|THEN|ELSE|END|WHEN|WHERE|ORDER|GROUP|FROM|JOIN)\b/i;
+const PALAVRA_ESQUERDA = /\b(AND|OR|WHEN|WHERE|ON|SET|SELECT|THEN|ELSE|NOT)\s$/i;
+const PARA = new Set([",", "`", ";", "\"", "{", "}"]);
+function ladoDireito(texto, i) {
+  let prof = 0, j = i;
+  for (; j < texto.length; j++) {
+    const c = texto[j];
+    if (c === "(") prof++;
+    else if (c === ")") { if (prof === 0) break; prof--; }
+    else if (prof === 0 && (PARA.has(c) || PALAVRA_DIREITA.test(texto.slice(j, j + 40)))) break;
+  }
+  return { fim: j, texto: texto.slice(i, j) };
+}
+function ladoEsquerdo(texto, k) {
+  let prof = 0, j = k - 1;
+  for (; j >= 0; j--) {
+    const c = texto[j];
+    if (c === ")") prof++;
+    else if (c === "(") { if (prof === 0) break; prof--; }
+    else if (prof === 0 && (PARA.has(c) || PALAVRA_ESQUERDA.test(texto.slice(Math.max(0, j - 7), j + 1)))) break;
+  }
+  return texto.slice(j + 1, k);
+}
+function comparacoesComRelogio(texto, colunas) {
+  const achadas = new Set();
+  const coluna = new RegExp(`(?:\\b\\w+\\.)?\\b(?:${colunas.join("|")})\\b`, "g");
+  for (let m; (m = coluna.exec(texto));) {
+    const ini = m.index, fim = ini + m[0].length;
+    const linha = texto.slice(0, ini).split("\n").length;
+    const depois = /^\s*(>=|<=|<>|!=|=|<|>|NOT\s+BETWEEN\b|BETWEEN\b)/i.exec(texto.slice(fim, fim + 20));
+    if (depois) {
+      const d1 = ladoDireito(texto, fim + depois[0].length);
+      let lado = d1.texto;
+      if (/BETWEEN/i.test(depois[1])) { const e = /^\s+AND\b/i.exec(texto.slice(d1.fim, d1.fim + 40)); if (e) lado += ladoDireito(texto, d1.fim + e[0].length).texto; }
+      if (RELOGIO_NA_CONTA.test(lado)) achadas.add(linha);
+    }
+    const antes = /(>=|<=|<>|!=|=|<|>|\bBETWEEN)\s*$/i.exec(texto.slice(Math.max(0, ini - 20), ini));
+    if (antes && RELOGIO_NA_CONTA.test(ladoEsquerdo(texto, ini - antes[0].length))) achadas.add(linha);
+  }
+  return [...achadas];
+}
+
 // 31/12/2027 é o último dia dos acessos da gestão (a decisão da #148). 21h00 e 23h59 de Belém já são 01/01/2028 em UTC; 00h00 de 01/01 em Belém é 03h00 UTC.
 const AS_21H = "2028-01-01T00:00:00Z";
 const AS_23H59 = "2028-01-01T02:59:00Z";
@@ -58,20 +105,48 @@ describe("a função só: o dia de Belém no Node e na consulta", () => {
   });
 });
 
+describe("a guarda enxerga a comparação como o SQL a lê", () => {
+  const achar = (sqlTexto, colunas) => comparacoesComRelogio(sqlTexto, colunas);
+  test.each([
+    ["numa linha", "WHERE l.MembroId = @m AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))", [1], ["AtivoAte"]],
+    ["quebrada em duas linhas", "WHERE MembroId = @m AND (AtivoAte IS NULL OR AtivoAte >=\n        CAST(SYSUTCDATETIME() AS DATE))", [1], ["AtivoAte"]],
+    ["com o relógio do lado esquerdo", "AND CAST(GETDATE() AS DATE)\n  <= l.AtivoAte", [2], ["AtivoAte"]],
+    ["com o GETDATE() de antes", "WHERE l.MembroId = @id AND (l.AtivoAte IS NULL OR l.AtivoAte >= GETDATE())", [1], ["AtivoAte"]],
+    ["na conta do prazo", "UPDATE Lideranca SET AtivoAte = DATEADD(month, @duracaoMeses,\n  CAST(SYSUTCDATETIME() AS DATE)) WHERE MembroId = @id", [1], ["AtivoAte"]],
+    ["a janela da delegação", "AND g.Status = 'ATIVA' AND CAST(SYSUTCDATETIME() AS DATE) BETWEEN g.DataInicio AND g.DataFim", [1], ["DataInicio", "DataFim"]],
+    ["o prazo da recertificação", "WHERE Status = 'PENDENTE' AND Prazo <\n CAST(SYSUTCDATETIME() AS DATE)", [1], ["Prazo"]]
+  ])("acha a comparação com o relógio do banco %s", (_n, sqlTexto, linhas, colunas) => {
+    expect(achar(sqlTexto, colunas)).toEqual(linhas);
+  });
+  test.each([
+    ["a função única", "WHERE l.MembroId = @id AND ${acessoVigente(\"l\")}"],
+    ["o dia de Belém na consulta", "AND (l.AtivoAte IS NULL OR l.AtivoAte >=\n ${HOJE_BRASILIA_SQL})"],
+    ["o parâmetro do dia", "AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje) AND d.CriadoEm < SYSUTCDATETIME()"],
+    ["a coluna lida ao lado de um carimbo", "SELECT CONVERT(varchar(10), l.AtivoAte, 120) AS ativoAte, SYSUTCDATETIME() AS agora FROM Lideranca l"],
+    ["o encerramento por parâmetro", "UPDATE Lideranca SET AtivoAte = DATEADD(DAY, -1, @h), AlteradoEm = SYSUTCDATETIME() WHERE MembroId = @id"]
+  ])("não acusa %s", (_n, sqlTexto) => {
+    expect(achar(sqlTexto, ["AtivoAte"])).toEqual([]);
+  });
+});
+
 describe("nenhuma consulta compara nem calcula o AtivoAte com o dia do relógio do banco (UTC)", () => {
   const arquivos = arquivosDaApi();
   test("a varredura enxerga a API inteira (as rotas e o shared)", () => {
     expect(arquivos.length).toBeGreaterThan(150);
     expect(arquivos.map(relativo)).toEqual(expect.arrayContaining(["shared/escopo.js", "GestaoDelegacoes/index.js", "GestaoLideranca/index.js"]));
   });
-  test("nenhuma linha põe o AtivoAte ao lado do relógio do banco", () => {
+  test("nenhuma consulta compara o AtivoAte com o relógio do banco, nem quebrada em linhas", () => {
     const achados = [];
-    const relogioDoBanco = new RegExp(`${RELOGIO_DO_BANCO}\\s*\\(`, "i");
-    for (const c of arquivos) {
-      fs.readFileSync(c, "utf8").split(/\r?\n/).forEach((linha, i) => {
-        if (/AtivoAte/.test(linha) && relogioDoBanco.test(linha)) achados.push(`${relativo(c)}:${i + 1}`);
-      });
-    }
+    for (const c of arquivos) for (const l of comparacoesComRelogio(fs.readFileSync(c, "utf8"), ["AtivoAte"])) achados.push(`${relativo(c)}:${l}`);
+    expect(achados).toEqual([]);
+  });
+  // a vigência das delegações (DelegacoesAcesso: DataInicio e DataFim) e das recertificações de permissão (RecertificacoesAcesso: Prazo) também é a
+  // do login, no dia de Belém (o portão de 11/12/2026: I-1, a crise, e M-2, a GestaoCompliance), em todo arquivo que lê essas tabelas
+  test.each([["DelegacoesAcesso", ["DataInicio", "DataFim"]], ["RecertificacoesAcesso", ["Prazo"]]])("nos arquivos que leem %s, a vigência não usa o relógio do banco", (tabela, colunas) => {
+    const leem = arquivos.filter((c) => fs.readFileSync(c, "utf8").includes(tabela));
+    expect(leem.length).toBeGreaterThan(1);
+    const achados = [];
+    for (const c of leem) for (const l of comparacoesComRelogio(fs.readFileSync(c, "utf8"), colunas)) achados.push(`${relativo(c)}:${l}`);
     expect(achados).toEqual([]);
   });
   test("o prazo em meses do acesso (GestaoLideranca) conta do dia de Belém", () => {

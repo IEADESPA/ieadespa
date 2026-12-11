@@ -16,7 +16,7 @@ const { sql } = require("./db");
 const { registrarAuditoria } = require("./auditoria");
 const cs = require("./criseSeguranca");
 const com = require("./comunicacaoDb");
-const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 const { lerPrazoDias, notificarAgora } = require("./canaisDb");
 const { obterTrava } = require("./financeiroSeguro");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
@@ -70,7 +70,7 @@ const SUSPENSO_SQL = (a) => `(EXISTS (SELECT 1 FROM MedidasCautelares mc WHERE m
 const MENOR_SQL = (a) => `(${a}.DataNascimento IS NOT NULL AND ${a}.DataNascimento > DATEADD(YEAR, -18, CAST(SYSUTCDATETIME() AS DATE)))`;
 // A delegação vale para aviso só enquanto o cargo de quem delegou está vigente (l = a Liderança delegada, como a sessão faz em shared/delegacoes.js) e quem a recebeu não
 // está SUSPENSO por medida cautelar (o login já não o deixa entrar; o aviso também não o alcança).
-const DELEGACAO_VALE_SQL = `${LIDERANCA_ATIVA_SQL} AND g.Status = 'ATIVA' AND CAST(SYSUTCDATETIME() AS DATE) BETWEEN g.DataInicio AND g.DataFim
+const DELEGACAO_VALE_SQL = `${LIDERANCA_ATIVA_SQL} AND g.Status = 'ATIVA' AND ${HOJE_BRASILIA_SQL} BETWEEN g.DataInicio AND g.DataFim
   AND NOT EXISTS (SELECT 1 FROM MembroReferencia gd WHERE gd.MembroId = g.DelegadoMembroId AND ${SUSPENSO_SQL("gd")})`;
 async function diasDeRetencao(pool, chave) {
   const r = RETENCAO[chave];

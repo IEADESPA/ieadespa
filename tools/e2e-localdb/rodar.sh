@@ -388,8 +388,11 @@ case "$1" in
     # FASE 10, a Estrutura (módulo 3, 02/12/2026): a partir da base "cenario-500" (o login novo vai à produção antes da Estrutura: rode preparar-500 antes),
     # aplica a 400 duas vezes (os cargos, os mandatos e a ficha; prova a idempotência); salva "cenario-400" (e2e-400). Depois, a 401 duas vezes (o motivo
     # VENCIDO); salva "cenario-401". Desde a F4, pôr no cargo cria o termo de posse: o e2e-401 (pôr no cargo e o painel) roda na "cenario-402" (preparar-402).
+    # Desde 11/12/2026 (a main de 11/12 mesclada): antes da 400, as da produção que vieram depois do login (a 190, a 200 a 212 do Financeiro, a 303 dos
+    # papéis de 09/12 e a 506 do "só ver" do cadastro), uma vez cada, como no banco de produção em que a Estrutura vai entrar.
     cd "$AQUI"
     base restaurar cenario-500
+    for m in 190 200 201 202 203 204 205 206 207 208 209 210 211 212 303 506; do migrar $m; done
     migrar 400 2
     base salvar cenario-400
     migrar 401 2

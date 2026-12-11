@@ -4,7 +4,8 @@ Preparado em 10/12/2026 pelo corretor do portão de 09/12. Este texto é o corpo
 `producao-financeiro-2a` à `main`. A ordem dele de 10/12 (`docs/gestao/MUDANCAS.md`): a 2ª leva, já construída, vai à
 produção **antes de 01/01/2027** (era 30/01), e o QR do recibo do repasse volta junto.
 
-**A ordem dos PRs:** a 1ª leva (PR #150) e o Membros (PR #145) já estão na `main`; este ramo já os tem (a mescla abaixo).
+**A ordem dos PRs:** a 1ª leva (PR #150) e o Membros (PR #145 e o PR #160, de 11/12) já estão na `main`; este ramo já os tem (as
+mesclas abaixo).
 
 ## O que vai à produção
 
@@ -20,6 +21,7 @@ recebeu (o `homolog` não entra):
 | `origin/e2e-virada-152` | `53ed6ff2` (mescla de `cdf62ac8`) | #152: o relógio dos roteiros (`tools/e2e-localdb/relogio.js`; os 7 roteiros da 1ª leva andam num dia fixo e não quebram na virada) |
 | as correções do portão de 09/12 | `2f081bfe`, `7f0014bd`, `3a32678b`, `eae4ec89`, `12994199`, `4b3f0a80`, `30b61380` | abaixo, em "Depois do portão" |
 | a volta do QR do recibo | `659a2f1b` | o `git revert` do `235dd3ff` (abaixo) |
+| `origin/main` de 11/12 | `3e673f3d` (mescla de `3ef11dca`; o M1 da reconferência de 11/12) | o Membros de 11/12 (#160: o "só ver" do cadastro, o acesso até uma data, a migração 506, o SW v116). Conflitos: o service worker fica na v117, o `frontCsp.test.js` o deste ramo, o `app/svelte` refeito (carimbo `6baf73646cb2`) |
 | o rateio por repasse (o D1-2, decisões dele de 10/12 e 11/12) | `4a1ca56f` (mescla do ramo `wip-d1-2-rateio-por-repasse`: `ed79f38c`, `02d8ceb0`, `b33f0e84`, `69ff416b`, `eab10495`, `45072103`) | abaixo, em "O rateio por repasse" |
 
 **Não entram:** nada da Estrutura, nada da #78 (a saída do rol) e as telas do menu sem desenho (a tela inicial com os resumos,
@@ -51,7 +53,7 @@ o QR e a frase "Este papel é verdadeiro?", que abrem a página de conferência 
 
 Fora das tabelas `Fin*`, a 2ª leva muda: a rota nova `MinhasContribuicoes` e a `MeuDizimoDigital`, o menu do Financeiro, a página pública
 `app/conferir-financeiro.html` (com o script dela), as peças comuns de `front/src/comum/` e a saída `app/svelte/` (reconstruída; o
-carimbo confere). O service worker passa à **v117** (a `main` está na v115; a v116 ficou para outro ramo).
+carimbo confere). O service worker passa à **v117** (a `main` está na v116, do Membros de 11/12).
 
 ## Antes de mesclar (as condições)
 
@@ -82,8 +84,9 @@ az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod
 ## As migrações, na ordem
 
 O executor do deploy (`api/scripts/executar-migracoes.js`) roda **todas** as `sql/migrations/NNN_*.sql` em cada deploy, na ordem do
-número; cada uma é idempotente. A 2ª leva traz **5 migrações novas, a 213 a 217**, que rodam pela 1ª vez entre a 212 e a 300. A 096,
-a 190, a 200 a 212, a 300 a 303 e a 500 a 504 são **idênticas às da `main`** (nenhum arquivo de `sql/` da `main` mudou neste ramo).
+número; cada uma é idempotente. A 2ª leva traz **5 migrações novas, a 213 a 217**, que rodam pela 1ª vez entre a 212 e a 300: o executor
+passa de 210 a **215 migrações**. A 096, a 190, a 200 a 212, a 300 a 303, a 500 a 504 e a 506 são **idênticas às da `main`** (nenhum arquivo de
+`sql/` da `main` mudou neste ramo; a 506 veio com a mescla de 11/12).
 
 | Migração | O que cria | Toca fora das `Fin*`? |
 | --- | --- | --- |
@@ -111,8 +114,9 @@ leva). A 1ª leva continua no ar.
 O banco **fica como está**: a 213 a 217 só acrescentam, e o código de antes não lê as tabelas e a coluna novas. Enquanto o código de antes roda:
 
 1. **O rateio já feito fica no banco** (as linhas do tipo `RATEIO` em `FinMovimentosCentro`, que a 200 já aceitava): o código de
-   antes não tem a tela do tesouro e, como diz o cabeçalho da 213, o r26 conta a parte da Geral sem as saídas do tesouro. Nada se
-   perde; volta a aparecer na nova ida. Não se rateia até lá.
+   antes não tem a tela do tesouro e, como diz o cabeçalho da 213, o r26 volta a tirar a parte da Geral só quando o relatório do
+   mês fecha (a linha mensal da 1ª leva) e não conta as saídas do tesouro. Nada se perde; volta a aparecer na nova ida. Não se
+   rateia até lá.
 2. **O mês fechado pelo Conselho Fiscal deixa de travar** o lançamento da Geral (a trava é da 2ª leva). Combinar com a Tesouraria
    Geral não lançar em mês fechado até a nova ida.
 3. **Os papéis do mural já impressos** mostram o QR, que abre uma página que não existe mais (a página é da 2ª leva): o papel
@@ -205,19 +209,76 @@ mês de agora, como o desenho (11/12).
   soma dos repasses bate com a parte da Geral. Quando elas entrarem, a conta por repasse precisa decidir de qual repasse sai a
   despesa; até lá, nada muda.
 
+### A reconferência de 11/12/2026 (o portão; o relatório na bancada privada)
+
+O portão reconferiu o ramo em `003e40d0` e não passou. O que se fez, achado por achado:
+
+| Achado | O que se fez | Commit | Visto falhando antes |
+| --- | --- | --- | --- |
+| M1: o ramo sem o PR #160 (o Membros de 11/12) | a mescla da `main` de 11/12 (na tabela do alto) | `3e673f3d` | — |
+| R1: o r26 tirava a parte da Geral só no fim do mês, e o rateio já dividia a parte de cada repasse conferido | a decisão dele de 11/12, a opção B (abaixo) | `4ca70aff`, `1a0a7768`, `52267347`, `1220f880` | jest 26 falhas (`finSaldos` 16, `finSaldosTela` 2, `finRepasses` 4, `finRepassesTela` 2, `finRelatorioSistemaTela` 2); e2e-213-tesouro 77/81; as provas `SO=saldos` 100/106 e 112/114 (o título cortado), `SO=repasses` 70/76 |
+| m1: o cabeçalho da 213 falava do rateio do mês, e o índice da página 1 servia só ao último repasse | o cabeçalho diz "por repasse"; o índice `IX_FinRepasses_Conferidos` (todo repasse aceito, pelo dia da conferência) no lugar do `IX_FinRepasses_Fechados`, que sai onde existir (a homologação e as bases de teste). A 213 ainda não foi à produção | `d397d278` | o e2e-213-rateio confere o índice novo e a saída do antigo (98/98 numa base com o antigo) |
+| m2: o atalho "Pedido de correção" no celular, sem desenho | fica, pela regra nova dele de 11/12: o notebook é o padrão e toda função dele vai para o celular, adaptada, salvo o que não cabe no telefone (abaixo, "Os caminhos do celular") | — | — |
+| m3 e m4: o tempo nas issues e este texto | o tempo de cada parte nas issues #125 a #129, #134 e #135 (o campo "Tempo real"); este texto com a mescla de 11/12, as 215 migrações, a v117 e os números de agora | — | — |
+| m5: o comentário da `ConferirDocumentoFin` | corrigido | `d397d278` | — |
+
+**A decisão dele de 11/12 (a opção B do R1):** os 60% de cada repasse passam a ser da Geral **quando a Geral confere o repasse**
+(a mesma conta do rateio, `finRateio.parteDoRepasse`; a soma das partes do mês dá a parte da Geral do mês ao centavo). No r26,
+o "É da Geral" soma a parte de cada repasse conferido e desconta as saídas do tesouro; o "É das congregações" é o mesmo dinheiro do
+outro lado. O rateio e o estorno dele não mudam o r26 (o dinheiro só passa de um centro da Geral para outro). Sem migração nova.
+
+**As diferenças do desenho que a decisão de 11/12 traz** (só as palavras que ficavam falsas; o leiaute e os valores do desenho
+ficam, salvo o saldo da Vila Nova no r26, que agora tira a parte de cada repasse):
+
+1. **O extrato do r26 (os 3 níveis, notebook e celular):** no lugar da linha mensal "Relatório de novembro · 03/12 · saiu só a
+   parte da Geral", **uma linha por repasse**, no dia da conferência: "Parte da Geral · repasse 11 a 20/11", com o detalhe
+   "recibo nº 2026-1191", em destaque como a do desenho. O título é mais longo e quebra em duas linhas onde não cabe (a tabela da
+   congregação e o celular). O "último movimento" da área diz "parte da Geral: − R$ 4.860,00" e a linha de baixo da lista,
+   "parte da Geral em 30/11" (eram "relatório de novembro: − R$ ..." e "relatório em 30/11").
+2. **A ajuda do r26:** "Quando um relatório fecha, de qualquer mês, sai só a parte da Geral: o resto já é da congregação" virou
+   "Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação"; a curta do celular, "Relatório
+   fechado: sai só a parte da Geral" virou "Repasse conferido: sai só a parte da Geral"; a nota do saldo de abertura, "quando um
+   relatório fecha" virou "quando a Geral confere um repasse".
+3. **Mandar o repasse (a congregação):** o último, "do saldo de {C} na Geral sai só a parte da Geral (R$ ...)" virou "a parte da
+   Geral do mês é R$ ...; do saldo de {C} na Geral sai só a parte da Geral deste repasse"; os outros, "até lá, nada sai do saldo de
+   {C} na Geral" virou "do saldo de {C} na Geral sai só a parte da Geral deste repasse (60% do que ele traz)".
+4. **Receber o repasse (a Geral):** "Sai a parte da Geral (60%)" e "A parte da Geral (60% do líquido)" viraram "A parte da Geral
+   do mês (60%)" e "A parte da Geral do mês (60% do líquido)"; o 5º passo, "sai do saldo de {C} só a parte da Geral" ganhou
+   "deste repasse"; os avisos de quem não é o último, "Nada sai do saldo" e "Até lá, nada sai do saldo de {C} na Geral: a espécie
+   de hoje só soma" viraram "Do saldo sai só a parte da Geral deste repasse (R$ ...)" e "... (R$ ...); a espécie de hoje soma".
+   **A conta do saldo** ("Fica de {C} na Geral" e "Saldo de {C} na Geral: antes − parte = fica") tira só a parte deste repasse:
+   "antes − parte do mês" ficaria falsa. Nos dados de mentira da prova, o saldo de antes já vem sem as partes dos repasses
+   anteriores; o que fica no fim é o do desenho (R$ 8.268,00).
+5. **O recibo de papel:** "Sai do saldo de {C}: só a parte da Geral (60%)" virou "A parte da Geral do mês (60%)"; o dos outros
+   repasses, "Até lá, nada sai do saldo de {C}" virou "A parte da Geral deste repasse (60% do que ele trouxe) saiu do saldo de {C}
+   na conferência".
+6. **O Relatório do sistema:** "saiu do saldo de {C} na Geral em {dia}" virou "saiu do saldo de {C} na Geral a cada repasse
+   conferido"; a nota do rateio, "já saiu ... quando a Geral aceitou o último repasse do mês" virou "sai do saldo da congregação
+   quando a Geral o confere".
+7. **A mensagem do aceite:** diz também quanto saiu agora: "Recibo X: a espécie entrou no saldo de {C} na Geral, e saiu dele a
+   parte da Geral deste repasse, R$ ..."; no último, "a parte da Geral do mês é R$ ... Do saldo de {C} saiu agora a parte da
+   Geral deste repasse, R$ ...".
+
+**Os testes da reconferência:** o jest inteiro da `api`, 269 suítes, **8.889/8.889**; `npm run check` 236 arquivos, 0 erros, 0
+avisos; `npm run conferir` ok; no Edge sem janela (`--disable-gpu`): `SO=saldos` **114/114**, `SO=repasses` **76/76**,
+`SO=relatorio` **79/79**. Os e2e, numa base igual à produção de hoje: abaixo, "Na base da produção". Os pares do r26 (os 3
+níveis, notebook e celular) refeitos e olhados: iguais ao aprovado, salvo as diferenças acima (e as da 1ª leva, que já estão na
+produção: sem o "Já era de Vila Nova" e sem o cartão do comprovante, que é o saldo de abertura e a #137).
+
 ## O tempo real e os critérios de aceite
 
-Das notas dos construtores (`docs/gestao/TEMPO.md`, 08/12), do relatório do portão de 09/12 e do diário do corretor.
+Das notas dos construtores (`docs/gestao/TEMPO.md`, 08/12), do relatório do portão de 09/12 e dos diários do corretor e do
+construtor. O tempo real de cada issue (no campo dela) soma a construção e as correções do portão daquela parte.
 
 | Issue | Estimativa (na issue) | Tempo real | De onde |
 | --- | --- | --- | --- |
-| #125 parte 8: o rateio | 8 h | 2,5 h | `TEMPO.md` (08/12) |
-| #126 parte 9: o tesouro e as saídas dos centros | 6 h | 1,0 h | `TEMPO.md` (08/12) |
-| #127 parte 10: a folha do mural e a página do QR | 8 h | 1,0 h | `TEMPO.md` (08/12) |
+| #125 parte 8: o rateio | 8 h | 5,8 h | a construção 2,5 h (`TEMPO.md`, 08/12), o corretor 0,6 h (10/12), o rateio por repasse 2,5 h e o m1 0,2 h (11/12) |
+| #126 parte 9: o tesouro e as saídas dos centros | 6 h | 2,3 h | a construção 1,0 h (08/12), o T1 0,1 h (10/12), o r26 por repasse 1,2 h (11/12) |
+| #127 parte 10: a folha do mural e a página do QR | 8 h | 1,6 h | a construção 1,0 h (08/12), a volta do QR e o A8 0,6 h (10/12) |
 | #128 parte 12: os relatórios e o Monte o seu gráfico | 8 h | 0,75 h | `TEMPO.md` (08/12) |
-| #129 parte 13: Para o contador | 10 h | 1,2 h | `TEMPO.md` (08/12) |
+| #129 parte 13: Para o contador | 10 h | 1,5 h | a construção 1,2 h (08/12), o A5 a A7 0,3 h (10/12) |
 | #134 parte 11a: Minhas contribuições | 8 h | 0,6 h | `TEMPO.md` (08/12) |
-| #135 parte 11b: o fechamento do mês e o Relatório do mês | 16 h | 2,0 h | `TEMPO.md` (08/12) |
+| #135 parte 11b: o fechamento do mês e o Relatório do mês | 16 h | 2,4 h | a construção 2,0 h (08/12), o A1 e o A4 0,4 h (10/12) |
 | O portão da 2ª leva (09/12) | — | ~0,8 h (16h35 a 17h21; o relatório foi escrito em 10/12 com o que estava no diário) | o relatório do portão |
 | O corretor do portão e o ramo de produção (as 2 mesclas, A1, A4, A5 a A7, G1, T1, a volta do QR, as provas e este texto) | — | ~1,3 h (10/12, 14h05 a 15h25) | registrado (o diário do corretor) |
 | O rateio por repasse (D1-2), a área com o rateio de hoje e a congregação sem setas | — | ~2,5 h (10/12, ~0,8 h, o começo; 11/12, ~1,7 h, das 08h20 às 10h00: a tela, as provas, os pares, o manual, a mescla neste ramo e este texto) | o diário do construtor |
@@ -227,8 +288,8 @@ Os critérios de aceite, um a um:
 | Issue | Critério | | Prova |
 | --- | --- | --- | --- |
 | #125 a #129, #134, #135 | Igual ao aprovado | ✔ com ressalva | os pares de cada parte (o diário do construtor) e os do portão (r28 conselho, r28 reabrir, r21 rateio, r28 no celular: batem no leiaute); os do rateio por repasse refeitos em 11/12; as diferenças do D1 que sobram esperam a resposta dele (condição 1) |
-| #125 | O rateio lança sozinho no livro de cada centro da Geral, repasse por repasse; o estorno com o motivo | ✔ | e2e-213-rateio 95/95 |
-| #126 | A saída com a foto da nota, o estorno com o motivo; o r26 conta o rateio e as saídas | ✔ | e2e-213-tesouro |
+| #125 | O rateio lança sozinho no livro de cada centro da Geral, repasse por repasse; o estorno com o motivo | ✔ | e2e-213-rateio 97/97 |
+| #126 | A saída com a foto da nota, o estorno com o motivo; o r26 tira a parte de cada repasse conferido e conta as saídas (decisão de 11/12) | ✔ | e2e-213-tesouro 81/81 |
 | #127 | A página do QR pública, com limitador (30 leituras por minuto por origem), sem dado pessoal além do que a folha mostra | ✔ | e2e-214; a A8 do portão fica registrada no relatório privado |
 | #128, #135 | Cada nível vê só o que é dele | ✔ | e2e-215 e e2e-217/218 (a bateria de segurança de cada um) |
 | #129 | A planilha do ano no formato da ITG 2002 | ✔ | e2e-219 (o diário, o razão, os balancetes e o resultado do período) |

@@ -20,7 +20,8 @@
 --
 -- O PLANO DE VOLTA (vai no pull request da produção, com a cópia do banco tirada antes do deploy):
 --  A. Só o código (o normal): reverter a mescla na main por pull request. A 213 fica no banco (ela só acrescenta; o código de antes não a vê).
---     Enquanto o código de antes roda, o r26 conta a parte da Geral sem as saídas do tesouro (as saídas da parte 9).
+--     Enquanto o código de antes roda, o r26 volta a tirar a parte da Geral só quando o relatório do mês fecha (a 1ª leva; com a 2ª, ela sai
+--     a cada repasse conferido, decisão dele de 11/12/2026) e não conta as saídas do tesouro (as saídas da parte 9).
 --  B. O banco (só se a própria 213 der defeito): primeiro a volta A; depois o bloco abaixo, uma vez, num lote só. Ele para sem mexer em nada se
 --     já houver rateio feito (aí a escolha é ficar com a 213 ou restaurar a cópia do banco).
 /* VOLTA-213

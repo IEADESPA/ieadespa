@@ -15,6 +15,7 @@ const { sql } = require("./db");
 const { ancestraisTerritoriais } = require("./escopo");
 const { resolverDestinatariosPorPermissao, criarNotificacao } = require("./notificacoes");
 const { enviarCanaisNotificacao } = require("./notificacaoMotor");
+const { acessoVigente } = require("./dataBrasilia");
 
 const ORDEM_NIVEIS = ["CONGREGACAO", "AREA", "REGIAO", "QUADRANTE", "DISTRITO", "GLOBAL"];
 
@@ -64,7 +65,7 @@ async function resolverResponsaveisEtapa(pool, { permissao, nivel, congregacaoId
       JOIN MembroReferencia m ON m.MembroId = l.MembroId
       WHERE (',' + p.Permissoes + ',') LIKE @permissao
         AND l.EscopoTipo = @nivel AND l.EscopoId = @escopoId
-        AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+        AND ${acessoVigente("l")}
     `);
   return result.recordset;
 }

@@ -12,6 +12,7 @@
 // Extensão) é resolvida à parte por resolverNomeExtensao, usada só onde a
 // pessoa em si tem ExtensaoId (GestaoPessoas) — ver auth.js / GestaoPessoas.
 const { sql } = require("./db");
+const { acessoVigente } = require("./dataBrasilia");
 
 const QUERY_POR_TIPO = {
   CONGREGACAO: `SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id`,
@@ -131,7 +132,7 @@ async function membroAutorizadoNoOrgaoLocal(pool, sql, membroId, orgaoLocalId) {
     .input("distritoId", sql.Int, distritoId)
     .query(`
       SELECT TOP 1 LiderancaId FROM Lideranca
-      WHERE MembroId = @membroId AND (AtivoAte IS NULL OR AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+      WHERE MembroId = @membroId AND ${acessoVigente()}
         AND (
           EscopoTipo = 'GLOBAL'
           OR (EscopoTipo = 'CONGREGACAO' AND EscopoId = @congregacaoId)

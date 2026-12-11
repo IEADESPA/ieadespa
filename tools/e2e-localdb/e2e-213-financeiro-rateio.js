@@ -22,6 +22,7 @@ const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, chamar, GERAL, LIDER, API, path, LIXO, hojeBr, sessao } = L;
 
 const H = require(path.join(API, "FinRateio/index.js"));
+const HB = require(path.join(API, "FinBlocos/index.js"));
 const R = require(path.join(API, "shared/finLancamentos.js"));
 const RR = require(path.join(API, "shared/finRateio.js"));
 
@@ -135,6 +136,18 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   const D2 = await fechamento(DELTA, anterior, 1000.01, { numero: 2, de: dd(11), doMes: 2000.02 });
   const PER = `01 a ${ULT.slice(8, 10)}/${anterior.slice(5, 7)}`, PER_D1 = `01 a 10/${anterior.slice(5, 7)}`, PER_D2 = `11 a ${ULT.slice(8, 10)}/${anterior.slice(5, 7)}`;
   ok(F_CENTRAL > 0 && F_VILA > 0 && F_BETA > 0 && D1 > 0 && D2 > 0, "os repasses de mentira");
+  // Vila Nova já lançou um dízimo neste mês e ainda não mandou repasse dele: é "a 1 que ainda não mandou repasse" do "Não aparecem"
+  let rb = await POST(HB, "lote", geral, { serie: ano, primeiraFolha: 70001, totalFolhas: 10000 });
+  ok(rb.status === 201, "o lote 70.001 a 80.000", rb.body);
+  ok((await POST(HB, "chegada", geral, { loteId: rb.body.loteId, ateFolha: 75000, data: `${anterior.slice(0, 8)}01` })).status === 200, "chegaram os blocos");
+  await L.naLiderancaDe(TESOUREIRA_LOCAL, VILA);
+  rb = await POST(HB, "entregar", geral, { primeiraFolha: 70051, congregacaoId: VILA, pessoa: { membroId: TESOUREIRA_LOCAL }, data: `${anterior.slice(0, 8)}02` });
+  ok(rb.status === 200, "o bloco 1.401 entregue a Vila Nova", rb.body);
+  const blocoVila = Number(await escalar(`SELECT BlocoId FROM FinBlocos WHERE Numero = 1401`));
+  const saidaVila = Number(await escalar(`SELECT RegistroId FROM FinLivroBlocos WHERE Tipo = 'SAIDA' AND BlocoId = ${blocoVila}`));
+  await q(`INSERT INTO FinFolhas (BlocoId, Folha, Destino, RegistradoPor, SaidaId) VALUES (${blocoVila}, 70051, 'LANCADA', ${TESOUREIRA_LOCAL}, ${saidaVila});
+    INSERT INTO FinLancamentos (CongregacaoId, BlocoId, Folha, SaidaId, Dia, Referente, MesSoma, Tipo, Forma, Valor, NomeDigitado, RegistradoPor)
+    VALUES (${VILA}, ${blocoVila}, 70051, ${saidaVila}, '${hoje}', 'ESTE_MES', '${agora}', N'DIZIMO', N'ESPECIE', 150.00, N'Fulano Teste', ${TESOUREIRA_LOCAL})`);
 
   console.log("== o banco recusa ==");
   ok(await recusaNoBanco(`INSERT INTO FinRateios (Ano, Numero, Dia, FeitoPor, PctPresidente, PctTesouro, PctConvencao, PctDizimoPastor)
@@ -156,8 +169,8 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   const semRepasse = Number(await escalar(`SELECT COUNT(*) FROM Congregacoes cg WHERE cg.Ativa = 1
     AND EXISTS (SELECT 1 FROM FinLancamentos l WHERE l.CongregacaoId = cg.CongregacaoId AND l.MesSoma = '${agora}' AND l.Valor IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM FinRepasses x WHERE x.CongregacaoId = cg.CongregacaoId AND x.Mes = '${agora}')`));
-  ok(r.body.naoAparecem === RR.naoAparecem({ aConferir: ["Central E2E"], semRepasse, mes: agora })
-    && r.body.naoAparecem.startsWith("Central E2E (repasse a conferir), ") && r.body.naoAparecem.endsWith(" e os departamentos e secretarias (caixas próprios)."),
+  ok(semRepasse === 1 && r.body.naoAparecem === RR.naoAparecem({ aConferir: ["Central E2E"], semRepasse, mes: agora })
+    && r.body.naoAparecem === `Central E2E (repasse a conferir), a 1 que ainda não mandou repasse de ${R.nomeDoMes(agora)} e os departamentos e secretarias (caixas próprios).`,
   `o "Não aparecem": o repasse esperando a Geral e as ${semRepasse} que ainda não mandaram repasse do mês`, r.body.naoAparecem);
   r = await pagina1(geral, { de: ontem, ate: hoje });
   ok(r.status === 200 && r.body.repasses.map((x) => x.id).join() === `${F_BETA},${F_CENTRAL},${F_VILA},${D1},${D2}`, "de ontem até hoje: os 5, na ordem da conferência", r.body.repasses);

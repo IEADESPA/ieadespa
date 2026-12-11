@@ -10,7 +10,9 @@
 // - o livro do centro (a linha do rateio e a da saída; só a saída se estorna); o estorno da saída (uma vez, com o motivo, 428 sem a confirmação
 //   recente); a linha do rateio não se estorna aqui; o comprovante; os dois conjuntos não se misturam (o livro dos departamentos não abre o centro
 //   do tesouro, e o do tesouro não abre o dos departamentos);
-// - o r26: o "É da Geral" desconta a saída do tesouro e volta com o estorno dela (o rateio não muda nada nele);
+// - o r26: o "É da Geral" desconta a saída do tesouro e volta com o estorno dela; os 60% de cada repasse são da Geral desde a conferência (a
+//   decisão de 11/12/2026, com o rateio por repasse: o r26 bate com os centros a qualquer momento do mês, e o extrato da congregação tem a linha
+//   "Parte da Geral · repasse ..." de cada um); o rateio e o estorno dele só dividem o que já é da Geral (não mudam o r26);
 // - a bateria de segurança: sem sessão, 401; sem a permissão, 403; a congregação e a área (o Financeiro sem ser a Geral) recebem o MESMO 403,
 //   exista o centro ou não; o Conselho Fiscal vê (o painel, o livro, o comprovante) e não lança; o 404 igual; a corrida de dois estornos.
 // Dados de mentira.
@@ -288,6 +290,53 @@ async function fechamento(congregacaoId, mes, arrecadadoReais) {
     "o painel: entrou hoje só a linha que vale", r.body);
   const r26b = await GET(HS, "", geral, {});
   ok(r26b.body.numeros[2].valor === r26.body.numeros[2].valor, "o r26 não muda com o estorno do rateio (os 60% continuam da Geral)", [r26.body.numeros, r26b.body.numeros]);
+
+  // R1 da reconferência de 11/12/2026 (a sonda do revisor, sonda-rf2 S1 e S2) e a decisão dele de 11/12 (opção B): os 60% de cada repasse são da
+  // Geral desde que a Geral o confere, com uma linha no extrato da congregação; o rateio só divide o que já é da Geral (não muda o r26).
+  console.log("== o repasse do meio do mês: os 60% são da Geral desde a conferência, e o r26 bate com os centros ==");
+  const somaCentros = (b) => b.centros.reduce((t, x) => t + x.saldo, 0);
+  const dia = (n) => `${agora.slice(0, 8)}${String(n).padStart(2, "0")}`;
+  const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  async function repasseDoMeio(congregacaoId, numero, reais, de, ate, { fecha = null } = {}) {
+    const arr = centavos(reais), d = (cent) => (cent / 100).toFixed(2);
+    recibo += 1;
+    const extra = fecha ? `, ${d(fecha)}, 0, ${d(fecha)}, ${d(Math.floor((fecha * 60 + 50) / 100))}, 1` : "";
+    const id = Number(await escalar(`INSERT INTO FinRepasses (CongregacaoId, Mes, Numero, De, Ate, Dizimos, OfertaCulto, OfertaVoluntaria, Pix, NPix, Especie, NFolhas, VaiLevar,
+        Ultimo, MandadoPor, Situacao, Entregue, AceitoPor, AceitoEm, ReciboAno, ReciboNumero, Codigo${fecha ? ", Arrecadado, Despesas, Liquido, ParteGeral, FechamentoProvisorio" : ""})
+      OUTPUT INSERTED.RepasseId
+      VALUES (${congregacaoId}, '${agora}', ${numero}, '${de}', '${ate}', ${d(arr)}, 0, 0, 0, 0, ${d(arr)}, 0, ${d(arr)}, ${fecha ? 1 : 0}, ${TESOUREIRA_LOCAL}, N'ACEITO',
+        ${d(arr)}, ${TESOUREIRO_GERAL}, SYSUTCDATETIME(), ${ano}, ${recibo}, N'T2E${recibo}'${extra})`));
+    return { id, recibo: `${ano}-${String(recibo).padStart(4, "0")}` };
+  }
+  const n0 = (await GET(HS, "", geral, {})).body.numeros.map((x) => x.valor), t0 = somaCentros((await painel(geral)).body);
+  const M1 = await repasseDoMeio(VILA, 1, 1000.01, dia(1), dia(10));
+  let n1 = (await GET(HS, "", geral, {})).body.numeros.map((x) => x.valor);
+  ok(n1[0] - n0[0] === 100001 && n1[2] - n0[2] === 60001 && n1[1] - n0[1] === 40000,
+    "conferido o repasse de R$ 1.000,01 que não fecha o mês: R$ 600,01 já é da Geral e R$ 400,00 é de Vila Nova", [n0, n1]);
+  r = await GET(HS, "", geral, { congregacao: String(VILA) });
+  const p1 = ((r.body.congregacao || {}).linhas || []).filter((l) => l.tipo === "parte" && l.titulo === `Parte da Geral · repasse 01 a ${dm(dia(10))}`);
+  ok(r.status === 200 && p1.length === 1 && p1[0].valor === -60001 && p1[0].detalhe === `recibo nº ${M1.recibo}` && p1[0].detalheLocal === `recibo nº ${M1.recibo}`
+    && p1[0].dia === dm(hoje), "o extrato de Vila Nova: a linha \"Parte da Geral · repasse 01 a ...\", − R$ 600,01, com o recibo, no dia do aceite", p1);
+  ok(!(r.body.congregacao.linhas || []).some((l) => /^Relatório de/.test(l.titulo)), "nenhuma linha mensal \"Relatório de <mês>\" no extrato (a linha é por repasse)",
+    r.body.congregacao.linhas.map((l) => l.titulo));
+  r = await POST(HR, "ratear", geral, { repasses: [M1.id] });
+  ok(r.status === 201, "o repasse do meio do mês rateado", r.body);
+  let n2 = (await GET(HS, "", geral, {})).body.numeros.map((x) => x.valor), t2 = somaCentros((await painel(geral)).body);
+  ok(t2 - t0 === 60001 && JSON.stringify(n2) === JSON.stringify(n1), "rateado: os 3 centros ganham os R$ 600,01, e o r26 não muda (já eram da Geral)", { n1, n2, centros: t2 - t0 });
+  const M2 = await repasseDoMeio(VILA, 2, 999.99, dia(11), dia(15), { fecha: 200000 });
+  r = await POST(HR, "ratear", geral, { repasses: [M2.id] });
+  ok(r.status === 201, "o que fecha o mês (R$ 999,99; o mês trouxe R$ 2.000,00) rateado", r.body);
+  const n3 = (await GET(HS, "", geral, {})).body.numeros.map((x) => x.valor), t3 = somaCentros((await painel(geral)).body);
+  ok(n3[2] - n0[2] === 120000 && n3[1] - n0[1] === 80000 && t3 - t0 === 120000,
+    "com o mês fechado: R$ 1.200,00 da Geral (600,01 + 599,99, os 60% do mês ao centavo), igual ao que os centros receberam", { n0, n3, centros: t3 - t0 });
+  r = await GET(HS, "", geral, { congregacao: String(VILA) });
+  const p2 = (r.body.congregacao.linhas || []).filter((l) => l.tipo === "parte" && l.detalhe === `recibo nº ${M2.recibo}`);
+  ok(p2.length === 1 && p2[0].valor === -59999 && p2[0].titulo === `Parte da Geral · repasse ${dm(dia(11)).slice(0, 2)} a ${dm(dia(15))}`,
+    "o que fecha o mês também tem a linha dele (− R$ 599,99), e não uma do mês inteiro", p2);
+  r = await saida(geral, { centro: TES, valor: "300,00", descricao: "e2e: conta de luz paga com o rateio", comprovante: PNG });
+  ok(r.status === 201, "uma saída de R$ 300,00 do Tesouro Geral", r.body);
+  const n4 = (await GET(HS, "", geral, {})).body.numeros.map((x) => x.valor), t4 = somaCentros((await painel(geral)).body);
+  ok(n4[2] - n3[2] === -30000 && t4 - t3 === -30000 && n4[1] === n3[1], "a saída: o \"É da Geral\" e os centros descem os mesmos R$ 300,00 (a sonda S2)", { n3, n4, centros: t4 - t3 });
 
   fim("e2e-213 tesouro");
 })().catch((e) => { console.error(e); process.exit(2); });

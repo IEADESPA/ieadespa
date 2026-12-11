@@ -3,7 +3,8 @@
 // (versão única), com o saldo de abertura da rodada 27 ("r27-saldos-abertura") como a 1ª linha do extrato e o cartão dele na tela da congregação.
 //
 // - O extrato de cada congregação, sem mês: o saldo de abertura que vale (o Conselho Fiscal confirmou; migração 209), o Pix lançado (somado por dia),
-//   a espécie entregue (o repasse aceito, com o recibo) e, quando o relatório de um mês fecha, a parte da Geral que sai (FinRepasses.ParteGeral).
+//   a espécie entregue (o repasse aceito, com o recibo) e a parte da Geral de cada repasse conferido (a decisão dele de 11/12/2026, com o rateio por
+//   repasse: os 60% do que o repasse trouxe saem no dia do aceite, a mesma conta do rateio; regra.partesDosRepasses).
 // - "Com a congregação": a espécie lançada e ainda não entregue. "Relatório atrasado": um mês que já passou tem lançamento e o relatório não fechou.
 // - A Geral vê os números da Igreja toda (a soma dos livros) e a lista de uma área por vez ("Vendo · Trocar"); a área vê as dela, com o último
 //   movimento; a congregação vê o próprio extrato. Fora do escopo e o que não existe têm a mesma resposta (a rota confere).
@@ -12,7 +13,7 @@ const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
 const L = require("./finLancamentos");
 const regra = require("./finSaldos");
-const { numeroDoRecibo } = require("./finRepasses");
+const { numeroDoRecibo, PARTE_DA_GERAL } = require("./finRepasses");
 const abertura = require("./finAbertura");
 const centrosDb = require("./finCentrosDb");
 
@@ -20,9 +21,9 @@ const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const c = (v) => L.centavosDoBanco(v) || 0;
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
-/** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, relatorios, comEla, atrasado } */
+/** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, partes, comEla, atrasado } */
 async function livros(pool, ids) {
-  const mapa = new Map(ids.map((id) => [id, { abertura: null, pix: [], entregas: [], relatorios: [], comEla: 0, atrasado: false }]));
+  const mapa = new Map(ids.map((id) => [id, { abertura: null, pix: [], entregas: [], partes: [], comEla: 0, atrasado: false }]));
   if (!ids.length) return mapa;
   const r = await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).input("agora", sql.Date, L.mesDe(hojeBrasilia())).query(`
     DECLARE @c TABLE (Id INT PRIMARY KEY);
@@ -31,9 +32,10 @@ async function livros(pool, ids) {
       WHERE s.Situacao = N'VALE' AND cc.Tipo = 'CONGREGACAO' AND cc.CongregacaoId IN (SELECT Id FROM @c);
     SELECT l.CongregacaoId, l.Dia, SUM(l.Valor + ISNULL(l.Voluntaria, 0)) AS Valor, COUNT(*) AS N FROM FinLancamentos l
       WHERE l.Forma = N'PIX' AND l.Valor IS NOT NULL AND l.CongregacaoId IN (SELECT Id FROM @c) GROUP BY l.CongregacaoId, l.Dia;
-    SELECT r.RepasseId, r.CongregacaoId, ${DIA_BRASILIA("r.AceitoEm")} AS Dia, r.Entregue, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.ParteGeral, r.FechamentoProvisorio
+    SELECT r.RepasseId, r.CongregacaoId, ${DIA_BRASILIA("r.AceitoEm")} AS Dia, r.Entregue, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.Numero, r.De, r.Ate,
+           r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria AS Trouxe
       FROM FinRepasses r LEFT JOIN MembroReferencia m ON m.MembroId = r.MandadoPor
-      WHERE r.Situacao = N'ACEITO' AND r.CongregacaoId IN (SELECT Id FROM @c) AND (r.Entregue > 0 OR r.ParteGeral IS NOT NULL);
+      WHERE r.Situacao = N'ACEITO' AND r.CongregacaoId IN (SELECT Id FROM @c);
     SELECT c.Id AS CongregacaoId,
            (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = c.Id AND l.Forma = N'ESPECIE') AS Especie,
            (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.CongregacaoId = c.Id AND r.Situacao = N'ACEITO') AS Entregue,
@@ -45,13 +47,15 @@ async function livros(pool, ids) {
   const de = (x) => mapa.get(Number(x.CongregacaoId));
   for (const x of aberturas) de(x).abertura = { valor: c(x.Valor), dia: abertura.DIA_DA_ABERTURA };
   for (const x of pix) de(x).pix.push({ dia: iso(x.Dia), valor: c(x.Valor), n: Number(x.N) });
-  for (const x of repasses) {
-    const livro = de(x);
-    if (c(x.Entregue) > 0) {
-      livro.entregas.push({ id: Number(x.RepasseId), dia: x.Dia, valor: c(x.Entregue), recibo: numeroDoRecibo(x.ReciboAno, x.ReciboNumero), quem: x.Quem || "" });
-    }
-    if (x.ParteGeral !== null && x.ParteGeral !== undefined) {
-      livro.relatorios.push({ id: Number(x.RepasseId), dia: x.Dia, mes: iso(x.Mes), parteGeral: c(x.ParteGeral), provisorio: x.FechamentoProvisorio === true || x.FechamentoProvisorio === 1 });
+  const porCongregacao = new Map();
+  for (const x of repasses) porCongregacao.set(Number(x.CongregacaoId), [...(porCongregacao.get(Number(x.CongregacaoId)) || []), x]);
+  for (const [id, deste] of porCongregacao) {
+    const livro = mapa.get(id);
+    const partes = regra.partesDosRepasses(deste.map((x) => ({ id: Number(x.RepasseId), mes: iso(x.Mes), numero: Number(x.Numero), trouxe: c(x.Trouxe) })));
+    for (const x of deste) {
+      const recibo = numeroDoRecibo(x.ReciboAno, x.ReciboNumero);
+      if (c(x.Entregue) > 0) livro.entregas.push({ id: Number(x.RepasseId), dia: x.Dia, valor: c(x.Entregue), recibo, quem: x.Quem || "" });
+      livro.partes.push({ id: Number(x.RepasseId), dia: x.Dia, de: iso(x.De), ate: iso(x.Ate), recibo, parteGeral: partes.get(Number(x.RepasseId)) });
     }
   }
   for (const x of resumo) {
@@ -101,17 +105,23 @@ async function numerosDaGeral(pool) {
               WHERE s.Situacao = N'VALE' AND cc.Tipo = 'GERAL') AS AberturasGerais,
            (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.Forma = N'PIX') AS Pix,
            (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.Situacao = N'ACEITO') AS Entregue,
-           (SELECT SUM(r.ParteGeral) FROM FinRepasses r WHERE r.Situacao = N'ACEITO' AND r.ParteGeral IS NOT NULL) AS ParteGeral,
+           -- a parte da Geral de cada repasse conferido (regra.partesDosRepasses), somada no banco: a de um mês é os 60% do que os aceitos dele
+           -- trouxeram (as partes vão do 1º ao último aceito e se somam; só o último repasse da congregação espera a Geral), ao centavo mais perto
+           (SELECT SUM((t.Centavos * ${PARTE_DA_GERAL} + 50) / 100) FROM (SELECT SUM(CAST((r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria) * 100 AS BIGINT)) AS Centavos
+              FROM FinRepasses r WHERE r.Situacao = N'ACEITO' GROUP BY r.CongregacaoId, r.Mes) t) AS PartesCentavos,
            (SELECT COUNT(*) FROM Congregacoes WHERE Ativa = 1) AS Congregacoes,
            (SELECT SUM(m.Valor) FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
               WHERE ${centrosDb.DO_TESOURO} AND (m.Tipo = 'SAIDA' OR (m.Tipo = 'ESTORNO'
                 AND EXISTS (SELECT 1 FROM FinMovimentosCentro s WHERE s.MovimentoId = m.EstornoDeId AND s.Tipo = 'SAIDA')))) AS SaidasGerais`)).recordset[0];
+  const partes = Number(x.PartesCentavos) || 0;
   return regra.numerosDaGeral({
-    dasCongregacoes: c(x.AberturasCongregacoes) + c(x.Pix) + c(x.Entregue) - c(x.ParteGeral),
+    dasCongregacoes: c(x.AberturasCongregacoes) + c(x.Pix) + c(x.Entregue) - partes,
     nCongregacoes: Number(x.Congregacoes) || 0,
-    // a parte 9 (o tesouro): o que a Geral pagou dos 3 centros dela sai do que é da Geral (a saída é negativa; o estorno dela volta). O rateio não
-    // entra: ele só divide os 60% (que já estão em ParteGeral) entre o Presidente, o Tesouro Geral e a Convenção
-    daGeral: c(x.AberturasGerais) + c(x.ParteGeral) + c(x.SaidasGerais),
+    // os 60% de cada repasse são da Geral desde que ela o confere (a decisão de 11/12/2026, com o rateio por repasse): o r26 bate com os centros a
+    // qualquer momento do mês. O rateio não entra: ele só divide o que já é da Geral entre o Presidente, o Tesouro Geral e a Convenção (e o estorno
+    // dele só desfaz a divisão). A parte 9 (o tesouro): o que a Geral pagou dos 3 centros dela sai do que é da Geral (a saída é negativa; o estorno
+    // dela volta). Quando as despesas congregacionais entrarem no fechamento (a #137), a parte do repasse muda aqui, no extrato e no rateio juntos
+    daGeral: c(x.AberturasGerais) + partes + c(x.SaidasGerais),
     // issue #86: o que está na conta geral e é dos departamentos e das secretarias (a soma dos livros deles)
     dosDepartamentos: await centrosDb.dosDepartamentos(pool)
   });

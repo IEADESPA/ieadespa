@@ -21,7 +21,7 @@
   let { celular }: Props = $props();
 
   const nivel = nivelDaTesouraria();
-  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando um relatório fecha, de qualquer mês, sai só a parte da Geral: o resto já é da congregação. Se faltar, a congregação cobre com a espécie.";
+  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação. Se faltar, a congregação cobre com a espécie.";
   // "A despesa dela paga pela Geral sai daqui" (o r26) volta com a parte 8, quando essa despesa existir no sistema (o portão de 03/12, M2)
   let painel = $state.raw<PainelSaldos | null>(null);
   let extrato = $state.raw<ExtratoCongregacao | null>(null);
@@ -153,7 +153,7 @@
     <div class="ex-caixas">{@render duasCaixas(e, false, false)}</div>
     <div class="tab" role="table" aria-label="O que aconteceu">
       <div class="fila g cab" role="row"><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Entrou/saiu</span><span role="columnheader" class="dir">Saldo</span></div>
-      {#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}`)}
+      {#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`)}
         <div class="fila g {destaqueDaLinha(l)}" role="row">
           <span role="cell" class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "geral")}</span></span>
           <span role="cell" class="dir val {tomDaLinha(l)}">{valorDaLinha(l)}</span>
@@ -170,7 +170,7 @@
     {@render duasCaixas(e, nosso, true)}
     <section class="cartao extrato" aria-label={`O extrato de ${e.nome}`}>
       <div class="ex-cab"><h2>{e.nome} · o extrato</h2></div>
-      {#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}`)}
+      {#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`)}
         <div class="lc-ex {destaqueDaLinha(l)}">
           <span class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "local")}</span></span>
           <span class="val {tomDaLinha(l)}">{valorDaLinha(l)}</span>
@@ -183,7 +183,7 @@
       <div class="ex-caixas">{@render duasCaixas(e, nosso, false)}</div>
       <div class="tab" role="table" aria-label="O que aconteceu">
         <div class="fila l cab" role="row"><span role="columnheader">Dia</span><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Entrou / saiu</span><span role="columnheader" class="dir">Saldo</span></div>
-        {#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}`)}
+        {#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`)}
           <div class="fila l {destaqueDaLinha(l)}" role="row">
             <span role="cell" class="dia">{l.dia}</span>
             <span role="cell" class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "tabela")}</span></span>
@@ -203,7 +203,7 @@
     <div class="ab-cab"><h2>O saldo de abertura de {e.nome}</h2>{#if a}<span class="etiqueta {a.tom}">{a.etiqueta}</span>{/if}</div>
     {#if a}<strong class="grande" class:verm={a.valor < 0}>{saldoTexto(a.valor)}</strong>{/if}
     {#each linhasDoCartao(a) as [rot, v] (rot)}<div class="lin"><span>{rot}</span><span class="v">{v}</span></div>{/each}
-    <p class="nota">É a 1ª linha do extrato. Dali para a frente, entra o Pix e a espécie; quando um relatório fecha, sai só a parte da Geral.</p>
+    <p class="nota">É a 1ª linha do extrato. Dali para a frente, entra o Pix e a espécie; quando a Geral confere um repasse, sai só a parte da Geral.</p>
   </section>
 {/snippet}
 
@@ -292,7 +292,7 @@
       {#if celular}
         {@render seletor()}
         {#if !seletorAberto}
-          {@render ajuda("Como um extrato, sem mês.", "Relatório fechado: sai só a parte da Geral; o resto é da congregação.")}
+          {@render ajuda("Como um extrato, sem mês.", "Repasse conferido: sai só a parte da Geral; o resto é da congregação.")}
           {@render listaCelular(dividida.vistas)}
         {/if}
       {:else}

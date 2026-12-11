@@ -1,6 +1,7 @@
 // FASE 10, Financeiro, parte 7 (03/12/2026): a regra pura do SALDO DE CADA CONGREGAÇÃO NA GERAL (shared/finSaldos.js), tela r26
-// "r26-saldo-congregacoes" op. 1 (versão única): um extrato por congregação, sem mês. Entra o Pix e a espécie entregue; o relatório fechado tira
-// só a parte da Geral; o saldo de abertura (r27) é a 1ª linha. Dados de mentira: o exemplo do próprio desenho (Vila Nova, novembro de 2026).
+// "r26-saldo-congregacoes" op. 1 (versão única): um extrato por congregação, sem mês. Entra o Pix e a espécie entregue; cada repasse conferido
+// tira só a parte da Geral dele (decisão de 11/12/2026: uma linha por repasse, no lugar da linha mensal do relatório); o saldo de abertura (r27)
+// é a 1ª linha. Dados de mentira: o exemplo do próprio desenho (Vila Nova, novembro de 2026).
 const s = require("../finSaldos");
 
 const c = (reais) => Math.round(reais * 100);
@@ -11,7 +12,7 @@ const VILA_NOVA = {
   pix: [["2027-01-02", 800, 3], ["2027-01-05", 1000, 5], ["2027-01-08", 340, 1], ["2027-01-11", 400, 2], ["2027-01-12", 210, 1]]
     .map(([dia, v, n]) => ({ dia, valor: c(v), n })),
   entregas: [{ id: 7, dia: "2027-01-10", valor: c(2980), recibo: "2027-0007", quem: "Rute Santos" }],
-  relatorios: []
+  partes: []
 };
 
 describe("o dia de cada linha do extrato", () => {
@@ -34,56 +35,58 @@ describe("o extrato de uma congregação, sem mês (o r26 e o r27)", () => {
     expect(e.linhas[2].detalheLocal).toBe("Rute Santos · recibo 2027-0007");
     expect(e.linhas[0].tipo).toBe("abertura");
   });
-  test("o relatório fechado tira só a parte da Geral (o r26: novembro de Vila Nova)", () => {
-    const e = s.extrato({ abertura: null, pix: [{ dia: "2026-11-21", valor: c(2660), n: 9 }],
-      entregas: [{ id: 3, dia: "2026-11-30", valor: c(1110), recibo: "2026-0461", quem: "Rute Santos" }],
-      relatorios: [{ id: 3, dia: "2026-12-03", mes: "2026-11-01", parteGeral: c(9162) }] });
-    expect(e.linhas.map((l) => [l.dia, l.titulo, l.valor, l.saldo])).toEqual([
-      ["21/11", "Pix na conta geral", c(2660), c(2660)], ["30/11", "Espécie entregue", c(1110), c(3770)],
-      ["03/12", "Relatório de novembro", -c(9162), c(3770) - c(9162)]
+  test("cada repasse conferido tira só a parte da Geral dele, numa linha no dia do aceite (decisão de 11/12/2026)", () => {
+    const e = s.extrato({ abertura: null, pix: [{ dia: "2026-11-09", valor: c(2660), n: 9 }],
+      entregas: [{ id: 3, dia: "2026-11-21", valor: c(1110), recibo: "2026-1191", quem: "Rute Santos" }],
+      partes: [{ id: 3, dia: "2026-11-21", de: "2026-11-11", ate: "2026-11-20", recibo: "2026-1191", parteGeral: c(600) },
+        { id: 4, dia: "2026-11-23", de: "2026-11-21", ate: "2026-11-21", recibo: "2026-1192", parteGeral: c(90.5) }] });
+    expect(e.linhas.map((l) => [l.dia, l.titulo, l.detalhe, l.valor, l.saldo])).toEqual([
+      ["09/11", "Pix na conta geral", "9 Pix lançados", c(2660), c(2660)], ["21/11", "Espécie entregue", "recibo 2026-1191", c(1110), c(3770)],
+      ["21/11", "Parte da Geral · repasse 11 a 20/11", "recibo nº 2026-1191", -c(600), c(3170)],
+      ["23/11", "Parte da Geral · repasse 21/11", "recibo nº 2026-1192", -c(90.5), c(3079.5)]
     ]);
-    expect(e.linhas[2]).toMatchObject({ tipo: "relatorio", detalhe: "saiu só a parte da Geral", detalheLocal: "fechado: saiu só a parte da Geral" });
-    expect(e.saldo).toBe(c(3770) - c(9162));
+    expect(e.linhas[2]).toMatchObject({ tipo: "parte", detalheLocal: "recibo nº 2026-1191" });
+    expect(e.saldo).toBe(c(3079.5));
+    expect(e.ultimo).toEqual({ tipo: "parte", dia: "2026-11-23", valor: -c(90.5) });
   });
-  test("o relatório que fechou provisório (sem as despesas congregacionais, até a parte 8) diz isso no extrato (I5)", () => {
-    const e = s.extrato({ abertura: null, pix: [], entregas: [],
-      relatorios: [{ id: 3, dia: "2026-12-03", mes: "2026-11-01", parteGeral: c(9912), provisorio: true }] });
-    expect(e.linhas[0]).toMatchObject({ tipo: "relatorio", titulo: "Relatório de novembro", detalhe: "parte da Geral, provisória",
-      detalheLocal: "provisório: saiu a parte da Geral", valor: -c(9912) });
+  test("a parte da Geral de R$ 0,00 (o repasse só de espécie, sem lançamento no período) não faz linha", () => {
+    const e = s.extrato({ abertura: null, pix: [], entregas: [{ id: 9, dia: "2026-11-30", valor: c(500), recibo: "2026-0009", quem: null }],
+      partes: [{ id: 9, dia: "2026-11-30", de: "2026-11-21", ate: "2026-11-30", recibo: "2026-0009", parteGeral: 0 }] });
+    expect(e.linhas.map((l) => l.tipo)).toEqual(["especie"]);
   });
-  test("no mesmo dia: o Pix, depois a espécie, depois o relatório (o último repasse entrega e fecha)", () => {
+  test("no mesmo dia: o Pix, depois a espécie, depois a parte da Geral (o repasse entrega e a Geral confere)", () => {
     const e = s.extrato({ abertura: null, pix: [{ dia: "2026-11-30", valor: c(100), n: 1 }],
       entregas: [{ id: 9, dia: "2026-11-30", valor: c(500), recibo: "2026-0009", quem: null }],
-      relatorios: [{ id: 9, dia: "2026-11-30", mes: "2026-11-01", parteGeral: c(360) }] });
-    expect(e.linhas.map((l) => l.tipo)).toEqual(["pix", "especie", "relatorio"]);
+      partes: [{ id: 9, dia: "2026-11-30", de: "2026-11-21", ate: "2026-11-30", recibo: "2026-0009", parteGeral: c(360) }] });
+    expect(e.linhas.map((l) => l.tipo)).toEqual(["pix", "especie", "parte"]);
     expect(e.linhas[1].detalheLocal).toBe("recibo 2026-0009");
   });
   test("o Pix depois da espécie começa outra linha, mesmo que seja do mesmo mês", () => {
     const e = s.extrato({ abertura: null, pix: [{ dia: "2026-11-02", valor: c(10), n: 1 }, { dia: "2026-11-12", valor: c(20), n: 2 }],
-      entregas: [{ id: 1, dia: "2026-11-10", valor: c(50), recibo: "2026-0001", quem: "Ana" }], relatorios: [] });
+      entregas: [{ id: 1, dia: "2026-11-10", valor: c(50), recibo: "2026-0001", quem: "Ana" }], partes: [] });
     expect(e.linhas.map((l) => `${l.dia} ${l.titulo}`)).toEqual(["02/11 Pix na conta geral", "10/11 Espécie entregue", "12/11 Pix na conta geral"]);
     expect(e.linhas[2].detalhe).toBe("2 Pix lançados");
   });
   test("um Pix só: \"1 Pix lançado\"", () => {
-    expect(s.extrato({ abertura: null, pix: [{ dia: "2026-11-02", valor: c(10), n: 1 }], entregas: [], relatorios: [] }).linhas[0].detalhe).toBe("1 Pix lançado");
+    expect(s.extrato({ abertura: null, pix: [{ dia: "2026-11-02", valor: c(10), n: 1 }], entregas: [], partes: [] }).linhas[0].detalhe).toBe("1 Pix lançado");
   });
   test("o saldo de abertura negativo (devia) começa o extrato no vermelho", () => {
-    const e = s.extrato({ abertura: { valor: -c(380), dia: "2027-01-01" }, pix: [], entregas: [], relatorios: [] });
+    const e = s.extrato({ abertura: { valor: -c(380), dia: "2027-01-01" }, pix: [], entregas: [], partes: [] });
     expect(e.linhas).toHaveLength(1);
     expect(e.saldo).toBe(-c(380));
   });
   test("sem nada: o extrato vazio e o saldo zero", () => {
-    expect(s.extrato({ abertura: null, pix: [], entregas: [], relatorios: [] })).toEqual({ linhas: [], saldo: 0, ultimo: null });
+    expect(s.extrato({ abertura: null, pix: [], entregas: [], partes: [] })).toEqual({ linhas: [], saldo: 0, ultimo: null });
   });
 });
 
 describe("a congregação na lista (o r26: a Geral e a área)", () => {
-  const ext = (o) => s.extrato({ abertura: null, pix: [], entregas: [], relatorios: [], ...o });
-  test("o último movimento: o relatório", () => {
+  const ext = (o) => s.extrato({ abertura: null, pix: [], entregas: [], partes: [], ...o });
+  test("o último movimento: a parte da Geral de um repasse", () => {
     const i = s.itemDaLista({ id: 1, nome: "Vila Nova", extrato: ext({ pix: [{ dia: "2026-11-21", valor: c(20000), n: 9 }],
-      relatorios: [{ id: 3, dia: "2026-12-03", mes: "2026-11-01", parteGeral: c(9162) }] }), comEla: c(410), atrasado: false });
-    expect(i).toEqual({ id: 1, nome: "Vila Nova", naGeral: c(20000) - c(9162), comEla: c(410), sub: "relatório em 03/12", falta: false,
-      ultimo: "03/12 · relatório de novembro: − R$ 9.162,00", obs: "", ultimoDia: "2026-12-03" });
+      partes: [{ id: 3, dia: "2026-12-03", de: "2026-11-21", ate: "2026-11-30", recibo: "2026-0461", parteGeral: c(9162) }] }), comEla: c(410), atrasado: false });
+    expect(i).toEqual({ id: 1, nome: "Vila Nova", naGeral: c(20000) - c(9162), comEla: c(410), sub: "parte da Geral em 03/12", falta: false,
+      ultimo: "03/12 · parte da Geral: − R$ 9.162,00", obs: "", ultimoDia: "2026-12-03" });
   });
   test("o Pix, a espécie e a abertura", () => {
     expect(s.itemDaLista({ id: 2, nome: "Monte Sião", extrato: ext({ pix: [{ dia: "2026-11-27", valor: c(100), n: 1 }, { dia: "2026-11-28", valor: c(200), n: 1 }] }),
@@ -99,7 +102,7 @@ describe("a congregação na lista (o r26: a Geral e a área)", () => {
   });
   test("faltou (o saldo negativo): a linha de baixo e a observação dizem para cobrir com a espécie", () => {
     const i = s.itemDaLista({ id: 5, nome: "Bela Vista", extrato: ext({ pix: [{ dia: "2026-11-20", valor: c(100), n: 1 }],
-      relatorios: [{ id: 4, dia: "2026-12-02", mes: "2026-11-01", parteGeral: c(420) }] }), comEla: c(380), atrasado: true });
+      partes: [{ id: 4, dia: "2026-12-02", de: "2026-11-21", ate: "2026-11-30", recibo: "2026-0441", parteGeral: c(420) }] }), comEla: c(380), atrasado: true });
     expect(i).toMatchObject({ naGeral: -c(320), sub: "faltou: cobre com a espécie", falta: true, obs: "faltou: cobre com a espécie" });
   });
   test("o relatório atrasado em aberto (sem faltar)", () => {
@@ -156,4 +159,20 @@ describe("os números do alto", () => {
 describe("o valor com o sinal, como o extrato escreve", () => {
   test.each([[c(2300), "+ R$ 2.300,00"], [-c(9162), "− R$ 9.162,00"], [0, "R$ 0,00"]])("%p → %s", (v, t) => expect(s.comSinal(v)).toBe(t));
   test.each([[c(2450), "R$ 2.450,00"], [-c(320), "− R$ 320,00"]])("o saldo %p → %s", (v, t) => expect(s.saldoTexto(v)).toBe(t));
+});
+
+describe("a parte da Geral de cada repasse conferido (decisão de 11/12/2026): a mesma conta do rateio", () => {
+  const RR = require("../finRateio");
+  test("o 1º repasse do mês leva os 60% do que trouxe; o seguinte, os 60% do mês até ele menos os do anterior (o centavo não sobra nem falta)", () => {
+    const p = s.partesDosRepasses([{ id: 2, mes: "2026-11-01", numero: 2, trouxe: c(999.99) }, { id: 1, mes: "2026-11-01", numero: 1, trouxe: c(1000.01) }]);
+    expect([p.get(1), p.get(2)]).toEqual([c(600.01), c(599.99)]);
+    expect(p.get(1) + p.get(2)).toBe(Math.floor((c(2000) * 60 + 50) / 100));
+    expect(p.get(2)).toBe(RR.parteDoRepasse({ antes: c(1000.01), trouxe: c(999.99) }));
+  });
+  test("cada mês começa do zero; o repasse que não trouxe nada fica com R$ 0,00", () => {
+    const p = s.partesDosRepasses([{ id: 1, mes: "2026-10-01", numero: 1, trouxe: c(10.01) }, { id: 2, mes: "2026-11-01", numero: 1, trouxe: c(10.01) },
+      { id: 3, mes: "2026-11-01", numero: 2, trouxe: 0 }]);
+    expect([p.get(1), p.get(2), p.get(3)]).toEqual([c(6.01), c(6.01), 0]);
+  });
+  test("sem repasse: nada", () => expect(s.partesDosRepasses([]).size).toBe(0));
 });

@@ -528,7 +528,7 @@ export interface PainelCaixa {
 
 // ---- o saldo de cada congregação na Geral (parte 7; r26-saldo-congregacoes e o saldo de abertura do r27) ----
 
-export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "relatorio";
+export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "parte";
 /** uma linha do extrato sem mês: o dia ("02 a 08/01"), o que aconteceu e o saldo depois dela (centavos) */
 export interface LinhaExtrato {
   readonly tipo: TipoLinhaExtrato;

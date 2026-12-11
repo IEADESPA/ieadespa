@@ -4,8 +4,8 @@
        não do mês"; cada um com os 60% dele), marcados um a um, o que não aparece e o cartão "Vai dividir", com o botão de ratear.
      - PÁGINA 2 (o rateio feito): os 60% divididos (Presidente, Tesouro Geral e Convenção, com o dízimo do pastor), cada repasse com a parte de cada
        um e o último estorno. Não se desfaz: "Corrigir com estorno", com o motivo (as linhas marcadas saem e voltam para a página 1).
-     - A congregação e a área veem para onde foram os 60% delas, uma linha por repasse: a congregação, por mês (com as setas); a área, o rateio de
-       HOJE, como o desenho (ele, 11/12/2026), e escolhe uma congregação no "Vendo · Trocar".
+     - A congregação e a área veem para onde foram os 60% delas, uma linha por repasse, sem o mês a mês, como o desenho
+       (ele, 11/12/2026): a congregação, o que foi rateado no mês de agora; a área, o rateio de HOJE, e escolhe uma congregação no "Vendo · Trocar".
      No celular, as mesmas peças em coluna ("Rateio · 1 de 2", "Rateio · 2 de 2"). O servidor confere tudo de novo; os textos estão em ../rateio.ts. -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -19,10 +19,10 @@
   import DivisaoDos60 from "../partes/DivisaoDos60.svelte";
   import { barra, ir, irItem, nivelDaTesouraria, soVeOFinanceiro } from "../estado.svelte";
   import type { LinhaDoRateio, PaginaUmRateio, RateioDaCongregacao, RateioFeito } from "../tipos";
-  import { emReais, nomeDoMes, reais } from "../lancamentos";
+  import { emReais, reais } from "../lancamentos";
   import { dm, horaAgora } from "../saldos";
   import { avisoDoRateio, botaoEstornar, botaoRatear, celulasDaCongregacao, colunasDaCongregacao, estornarLinhas, lerPaginaUm, lerRateio,
-    lerRateioDaCongregacao, linhaCelularDaCongregacao, PERCENTUAIS_PADRAO, marcadosCelular, marcadosTexto, mesesVizinhos, periodosDoRateio, QUARENTA, quandoConferido,
+    lerRateioDaCongregacao, linhaCelularDaCongregacao, PERCENTUAIS_PADRAO, marcadosCelular, marcadosTexto, periodosDoRateio, QUARENTA, quandoConferido,
     quantosRepasses, ratearRepasses, subDaPaginaDois, subDaPaginaUm, subDoCandidatoCelular, subDoTituloDaCongregacao, textoDosParametros, tituloDaDivisao,
     vaiDividir, vazioDaCongregacao, voltaDoEstorno, type ChavePeriodo } from "../rateio";
 
@@ -52,7 +52,6 @@
   let erroEstorno = $state("");
   // a congregação e a área
   let doLocal = $state.raw<RateioDaCongregacao | null>(null);
-  let mes = $state<string | null>(null);
   let escolhida = $state<number | null>(null);
   let seletorAberto = $state(false);
 
@@ -62,7 +61,6 @@
   const totalMarcado = $derived(marcadosLista.reduce((t, x) => t + x.parteGeral, 0));
   const todosMarcados = $derived(!!um && um.repasses.length > 0 && marcadosLista.length === um.repasses.length);
   const linhasAtivas = $derived(dois ? dois.linhas.filter((x) => !x.estornado) : []);
-  const vizinhos = $derived(doLocal ? mesesVizinhos(doLocal.meses, doLocal.mes) : { antes: null, depois: null });
   const congregacoesDoSeletor = $derived<readonly CongregacaoDoSeletor[]>(!doLocal ? [] : doLocal.nivel === "local"
     ? (doLocal.congregacaoId ? [{ id: doLocal.congregacaoId, nome: doLocal.congregacao ?? "", area: null }] : [])
     : doLocal.congregacoes.map((x) => ({ id: x.id, nome: x.nome, area: doLocal?.area ?? null })));
@@ -88,7 +86,7 @@
     carregando = true;
     falha = "";
     if (nivel !== "geral") {
-      const r = await lerRateioDaCongregacao(mes, escolhida);
+      const r = await lerRateioDaCongregacao(escolhida);
       if (n !== pedido) return;
       carregando = false;
       if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
@@ -199,14 +197,8 @@
     if (n) ir({ tela: "rateio", id: n });
   }
 
-  function trocarMes(m: string | null): void {
-    if (!m) return;
-    mes = m;
-    void carregar();
-  }
   function escolherCongregacao(c: number | null): void {
     escolhida = c;
-    mes = null;
     seletorAberto = false;
     void carregar();
   }
@@ -393,14 +385,6 @@
         bind:aberto={seletorAberto} semEscolha={lado === "local" ? (doLocal?.congregacao ?? "A sua congregação") : celular ? `As ${doLocal?.congregacoes.length ?? 0} da ${doLocal?.area ?? "área"}` : `As ${doLocal?.congregacoes.length ?? 0} da área`}
         onescolher={escolherCongregacao} />
     {/snippet}
-    {#snippet setas()}
-      {#if vizinhos.antes || vizinhos.depois}
-        <span class="setas">
-          <button type="button" class="seta-mes" disabled={!vizinhos.antes} onclick={() => trocarMes(vizinhos.antes)} aria-label={vizinhos.antes ? `Ver ${nomeDoMes(vizinhos.antes)}` : "Nenhum mês antes"}><Icone nome="voltar" tam={14} traco={2.4} />{#if !celular && vizinhos.antes}{nomeDoMes(vizinhos.antes)}{/if}</button>
-          <button type="button" class="seta-mes" disabled={!vizinhos.depois} onclick={() => trocarMes(vizinhos.depois)} aria-label={vizinhos.depois ? `Ver ${nomeDoMes(vizinhos.depois)}` : "Nenhum mês depois"}>{#if !celular && vizinhos.depois}{nomeDoMes(vizinhos.depois)}{/if}<Icone nome="seta" tam={14} traco={2.4} /></button>
-        </span>
-      {/if}
-    {/snippet}
     {#if celular}
       {#if lado === "area"}{@render seletor()}{/if}
     {:else}
@@ -409,7 +393,7 @@
     {#if !(celular && seletorAberto)}
       {@const aviso = avisoDoRateio({ nivel: lado, nome: lado === "local" ? doLocal.congregacao : doLocal.area })}
       <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>{aviso.forte}</strong>{aviso.resto}</p></div>
-      <DivisaoDos60 titulo={tituloDaDivisao({ nivel: lado, nome, mes: doLocal.mes })} total={doLocal.total} percentuais={PERCENTUAIS_PADRAO} compacto={celular} extra={lado === "local" ? setas : undefined} />
+      <DivisaoDos60 titulo={tituloDaDivisao({ nivel: lado, nome, mes: doLocal.mes })} total={doLocal.total} percentuais={PERCENTUAIS_PADRAO} compacto={celular} />
       {#if celular}
         <section class="cartao lista-cel l2" aria-label="Para onde foram os 60%">
           <ul>
@@ -467,8 +451,8 @@
   .contorno[disabled] { opacity: .6; }
   .verm-b { border-color: #B91C1C; color: #B91C1C; font-weight: 700; }
   :global(html[data-tema="escuro"]) .verm-b { border-color: #FCA5A5; color: #FCA5A5; }
-  .pag:focus-visible, .contorno:focus-visible, .chk:focus-visible, .linha-cel:focus-visible, .pilulas button:focus-visible, button.ouro:focus-visible, .link:focus-visible,
-  .seta-mes:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
+  .pag:focus-visible, .contorno:focus-visible, .chk:focus-visible, .linha-cel:focus-visible, .pilulas button:focus-visible, button.ouro:focus-visible,
+  .link:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
   /* o período (o r18Escolha) */
   .periodo { padding: 10px 16px; display: flex; flex-direction: column; gap: 6px; }
   .periodo-cel { display: flex; flex-direction: column; gap: 6px; }
@@ -528,10 +512,6 @@
   .erro { font-size: 13px; color: #B91C1C; }
   :global(html[data-tema="escuro"]) .erro { color: #FCA5A5; }
   /* a divisão dos 60% (o r21Divide) */
-  .setas { display: flex; gap: 6px; flex: none; }
-  .seta-mes { height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--sv-borda); background: transparent; color: var(--sv-texto); font-size: 12.5px; font-weight: 600;
-    display: inline-flex; align-items: center; gap: 4px; }
-  .seta-mes[disabled] { opacity: .45; }
   /* o último estorno */
   .estorno-ult { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 12px; border: 1px solid var(--sv-borda); font-size: 12.5px; color: var(--sv-texto); }
   .estorno-ult :global(svg) { color: var(--sv-suave); flex: none; }

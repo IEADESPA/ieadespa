@@ -258,7 +258,7 @@ module.exports = async function provarRateio(f) {
   await abrirGrupo(s.page);
   ok(await temItem(s.page, "Rateio geral"), "local: o item \"Rateio geral\" no menu");
   pe = await irMenu(s);
-  ok(pe && !pe.busca.de && !pe.busca.mes && !pe.busca.congregacao, "local: pede sem período (o último mês com rateio)", pe && pe.busca);
+  ok(pe && !pe.busca.de && !("mes" in pe.busca) && !pe.busca.congregacao, "local: pede sem período nem mês (o mês de agora, como o desenho)", pe && pe.busca);
   t = await textoTela(s.page);
   ok(t.includes("Rateio Vila Nova · para onde foram os seus 60%") && t.includes("A sua congregação Vila Nova") && !t.includes("Fazer o rateio") && !t.includes("Ratear"),
     "local: o título e a congregação com o cadeado, sem o ratear", t.slice(0, 220));
@@ -269,12 +269,9 @@ module.exports = async function provarRateio(f) {
   ok(ls.length === 2 && ls[0] === "11 a 20/11 conferido 20/11 R-2026-0412 · 20/11 R$ 3.000,00" && ls[1] === "01 a 10/11 conferido 11/11 R-2026-0398 · 12/11 R$ 2.994,00",
     "local: uma linha por repasse, o mais novo primeiro (o desenho)", ls);
   ok(t.includes("Os 40% de Vila Nova aparecem em Repasses, não aqui."), "local: os 40%");
-  antes = pedidos(s.api, P).length;
-  await clicarRotulo(s.page, "Ver outubro");
-  pe = await esperarPedido(s.api, P, "GET", antes);
-  await calmo(s.page);
-  t = await textoTela(s.page);
-  ok(pe && pe.busca.mes === "2026-10-01" && t.includes("Os 60% de Vila Nova em outubro R$ 2.520,00"), "local: a seta volta a outubro", { busca: pe && pe.busca });
+  // sem o mês a mês, como o desenho (11/12/2026): nem as setas, nem o rateio de 31/10 (o de outubro, de outro mês)
+  ok((await s.page.evaluate(() => document.querySelectorAll("#financeiroRaiz .seta-mes, #financeiroRaiz .setas").length)) === 0
+    && !t.includes("outubro") && !t.includes("R-2026-0390"), "local: sem as setas do mês e sem o rateio de outubro");
   ok(pedidos(s.api, VER).length === 0 && pedidos(s.api, RATEAR, "POST").length === 0, "local: nunca chama a página 2 nem o ratear");
   await fechar(s, "local, notebook");
 
@@ -317,6 +314,15 @@ module.exports = async function provarRateio(f) {
   ls = await linhas(s.page, ".l2 .linha-cel");
   ok((await tituloCelular(s.page)) === "Rateio" && t.includes("R$ 5.994,00") && ls.length === 2 && ls[0] === "11 a 20/11 rateio R-2026-0412 · 20/11 R$ 3.000,00" && t.includes("Veja em Repasses."),
     "local celular: os 60% e uma linha por repasse", { ls, t: t.slice(0, 300) });
+  // o título numa linha só, como o desenho (com as setas ele quebrava em 2)
+  const titCel = await s.page.evaluate(() => {
+    const el = document.querySelector("#financeiroRaiz .d-tit");
+    if (!el || !el.firstChild) return null;
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return { texto: el.textContent, linhas: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, setas: document.querySelectorAll("#financeiroRaiz .seta-mes").length };
+  });
+  ok(titCel && titCel.texto === "Os 60% de Vila Nova em novembro" && titCel.linhas === 1 && titCel.setas === 0, "local celular: o título numa linha, sem as setas", titCel);
   await fechar(s, "local, celular");
   s = await abrir("area", "celular", comHora({ rateioFeito: true }));
   await irMenu(s);

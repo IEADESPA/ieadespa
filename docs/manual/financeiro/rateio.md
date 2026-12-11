@@ -36,8 +36,9 @@ página 1. O último estorno fica anotado no cartão.
 
 ## A congregação e a área
 
-- A **congregação** vê, mês a mês (com as setas), **Os 60% de Vila Nova em novembro**: a parte de cada centro e cada
-  repasse dela, com o período, o dia da conferência e o rateio em que entrou.
+- A **congregação** vê **o mês de agora**: **Os 60% de Vila Nova em novembro**, a parte de cada centro e cada repasse
+  dela rateado no mês, com o período, o dia da conferência e o rateio em que entrou. O último repasse de novembro,
+  rateado em 02/12, aparece em dezembro.
 - A **área** vê **o rateio de hoje**: **Os 60% da Área 2 hoje**, a parte de cada centro e os repasses das congregações
   dela rateados hoje. Em **Vendo · Trocar** escolhe uma congregação. Sem rateio hoje, aparece "Nenhum rateio dos 60%
   hoje".

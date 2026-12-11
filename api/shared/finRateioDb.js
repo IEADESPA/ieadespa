@@ -204,34 +204,29 @@ async function estornar(pool, { rateioId, dados, por }) {
   }
 }
 
-/** a congregação e a área: para onde foram os 60%. A congregação, num mês (sem mês: o último que teve rateio; sem nenhum, o de agora), uma linha
- *  por repasse, o mais novo primeiro. A área (`hoje`), o rateio feito HOJE, como o desenho (ele, 11/12/2026: "igual ao desenho", sem o mês a mês),
- *  na ordem em que a Geral conferiu; o mês é o de agora e não há meses para as setas. `congregacaoId`: a área que escolheu uma (a rota já conferiu
- *  que está no escopo). Só as linhas que valem. */
-async function daCongregacoes(pool, usuario, { mes = null, congregacaoId = null, hoje: soHoje = false } = {}) {
+/** a congregação e a área: para onde foram os 60%, sem o mês a mês, como o desenho (ele, 11/12/2026). A congregação vê o que foi rateado no mês
+ *  de agora (pelo dia do rateio: o último repasse de novembro, rateado em 02/12, aparece em dezembro e não some), uma linha por repasse, o mais
+ *  novo primeiro. A área (`hoje`), o rateio feito HOJE, na ordem em que a Geral conferiu. `congregacaoId`: a área que escolheu uma (a rota já
+ *  conferiu que está no escopo). Só as linhas que valem. */
+async function daCongregacoes(pool, usuario, { congregacaoId = null, hoje: soHoje = false } = {}) {
   const hoje = hojeBrasilia(), agora = L.mesDe(hoje);
-  const pedido = pool.request().input("pedido", sql.Date, mes).input("agora", sql.Date, agora).input("hoje", sql.Date, hoje);
+  const pedido = pool.request().input("agora", sql.Date, agora).input("hoje", sql.Date, hoje);
   const cond = await condicaoSqlEscopoCongregacao(pool, usuario, pedido, "x.CongregacaoId");
-  if (cond === "") return { sucesso: true, hoje, mes: soHoje ? agora : (mes || agora), meses: [], total: regra.somar([]), linhas: [] };
+  if (cond === "") return { sucesso: true, hoje, mes: agora, total: regra.somar([]), linhas: [] };
   if (congregacaoId) pedido.input("cong", sql.Int, congregacaoId);
   const onde = ["x.EstornadoEm IS NULL", cond, congregacaoId ? "x.CongregacaoId = @cong" : null].filter(Boolean).join(" AND ");
-  const LINHAS = `SELECT x.RateioRepasseId, cg.Nome AS Congregacao, x.Mes, x.ParteGeral, x.Presidente, x.DizimoPastor, x.Tesouro, x.Fundo, r.De, r.Ate,
-           r.AceitoEm, ra.Ano, ra.Numero, ra.Dia
+  const r = await pedido.query(`SELECT x.RateioRepasseId, cg.Nome AS Congregacao, x.ParteGeral, x.Presidente, x.DizimoPastor, x.Tesouro, x.Fundo,
+           r.De, r.Ate, r.AceitoEm, ra.Ano, ra.Numero, ra.Dia
       FROM FinRateioRepasses x JOIN Congregacoes cg ON cg.CongregacaoId = x.CongregacaoId JOIN FinRepasses r ON r.RepasseId = x.RepasseId
-      JOIN FinRateios ra ON ra.RateioId = x.RateioId`;
-  const r = await pedido.query(soHoje
-    ? `${LINHAS} WHERE ra.Dia = @hoje AND ${onde} ORDER BY r.AceitoEm, x.RateioRepasseId;`
-    : `DECLARE @m DATE = COALESCE(@pedido, (SELECT MAX(x.Mes) FROM FinRateioRepasses x WHERE ${onde}), @agora);
-    SELECT @m AS Mes;
-    SELECT DISTINCT TOP 24 x.Mes FROM FinRateioRepasses x WHERE ${onde} ORDER BY x.Mes DESC;
-    ${LINHAS} WHERE ${onde} AND x.Mes = @m ORDER BY cg.Nome, r.Numero DESC;`);
-  const linhas = (soHoje ? r.recordset : r.recordsets[2]).map((x) => {
+      JOIN FinRateios ra ON ra.RateioId = x.RateioId
+     WHERE ${soHoje ? "ra.Dia = @hoje" : "ra.Dia >= @agora AND ra.Dia < DATEADD(MONTH, 1, @agora)"} AND ${onde}
+     ORDER BY ${soHoje ? "r.AceitoEm, x.RateioRepasseId" : "cg.Nome, r.De DESC, x.RateioRepasseId DESC"};`);
+  const linhas = r.recordset.map((x) => {
     const d = { parteGeral: c(x.ParteGeral), presidente: c(x.Presidente), dizimoPastor: c(x.DizimoPastor), tesouro: c(x.Tesouro), fundo: c(x.Fundo) };
     return { id: Number(x.RateioRepasseId), congregacao: x.Congregacao, periodo: RP.periodoTexto(iso(x.De), iso(x.Ate)),
       conferido: (emBrasilia(x.AceitoEm) || "").slice(0, 10) || null, rateio: numeroDe(x), rateioDia: iso(x.Dia), ...d, convencao: d.fundo + d.dizimoPastor };
   });
-  return { sucesso: true, hoje, mes: soHoje ? agora : iso(r.recordsets[0][0].Mes), meses: soHoje ? [] : r.recordsets[1].map((x) => iso(x.Mes)),
-    total: regra.somar(linhas), linhas };
+  return { sucesso: true, hoje, mes: agora, total: regra.somar(linhas), linhas };
 }
 
 module.exports = { paginaUm, ratear, ver, estornar, daCongregacoes, emBrasilia };

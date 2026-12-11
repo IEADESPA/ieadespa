@@ -810,7 +810,7 @@ export interface LinhaRateioDaCongregacao extends DivisaoRateio {
   readonly id: number; readonly congregacao: string; readonly periodo: string; readonly conferido: string | null; readonly rateio: string; readonly rateioDia: string;
 }
 export interface RateioDaCongregacao {
-  readonly hoje: string; readonly mes: string; readonly meses: readonly string[]; readonly total: DivisaoRateio; readonly linhas: readonly LinhaRateioDaCongregacao[];
+  readonly hoje: string; readonly mes: string; readonly total: DivisaoRateio; readonly linhas: readonly LinhaRateioDaCongregacao[];
   readonly nivel: "local" | "area"; readonly congregacao: string | null; readonly congregacaoId: number | null; readonly area: string | null;
   readonly congregacoes: readonly { readonly id: number; readonly nome: string }[];
 }

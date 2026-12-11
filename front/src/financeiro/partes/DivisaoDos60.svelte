@@ -2,21 +2,20 @@
      dízimo do pastor; o Tesouro Geral, os 60%; a Convenção, os 10% mais o dízimo do pastor). Usado pelo rateio (parte 8: as duas páginas, a
      congregação e a área) e pelo tesouro (parte 9: "O rateio de hoje" e o que a congregação e a área veem). `compacto`: os blocos do celular (o
      nome curto e a linha de baixo cortada), que o cartão "O rateio de hoje" do r21-tesouro usa também no notebook. `solta`: sem o cartão (dentro de
-     outro cartão). `extra`: o que vai à direita do valor (as setas do mês). Os textos estão em ../rateio.ts. -->
+     outro cartão). Os textos estão em ../rateio.ts. -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import Icone from "../../comum/Icone.svelte";
   import type { DivisaoRateio, PercentuaisRateio } from "../tipos";
   import { emReais } from "../lancamentos";
   import { blocosDaDivisao } from "../rateio";
 
-  interface Props { titulo: string; total: DivisaoRateio; percentuais: PercentuaisRateio; compacto: boolean; solta?: boolean; extra?: Snippet }
-  let { titulo, total, percentuais, compacto, solta = false, extra }: Props = $props();
+  interface Props { titulo: string; total: DivisaoRateio; percentuais: PercentuaisRateio; compacto: boolean; solta?: boolean }
+  let { titulo, total, percentuais, compacto, solta = false }: Props = $props();
   const ICONES = ["pessoa", "banco", "igreja"];
 </script>
 
 <section class="divide" class:cartao={!solta} class:cel={compacto} aria-label={titulo}>
-  <div class="d-cab"><span class="d-tit">{titulo}</span><strong class="d-val">{emReais(total.parteGeral)}</strong>{#if extra}{@render extra()}{/if}</div>
+  <div class="d-cab"><span class="d-tit">{titulo}</span><strong class="d-val">{emReais(total.parteGeral)}</strong></div>
   <div class="barra" aria-hidden="true">
     <span class="b1" style:flex-grow={total.presidente || (total.parteGeral ? 0 : 3)}></span><span class="b2" style:flex-grow={total.tesouro || (total.parteGeral ? 0 : 6)}></span><span class="b3" style:flex-grow={total.convencao || (total.parteGeral ? 0 : 1)}></span>
   </div>

@@ -11,7 +11,8 @@
 // - ratear: a divisão do desenho (Presidente 30% menos o dízimo do pastor, Tesouro Geral 60%, Convenção 10% mais o dízimo do pastor), o número
 //   do ano, cada parte no livro de cada centro de custo da Geral (com o período do repasse), a auditoria; o mesmo repasse duas vezes (409); o
 //   repasse que não trouxe nada (409);
-// - a página 2, a congregação (o mês; uma linha por repasse, o mais novo primeiro) e a área (só o escopo; o rateio de HOJE, como o desenho; a que escolhe uma);
+// - a página 2, a congregação (o que foi rateado no mês de agora, sem as setas, como o desenho; uma linha por repasse, o mais novo primeiro) e a
+//   área (só o escopo; o rateio de HOJE, como o desenho; a que escolhe uma); o mês pedido não muda nada (11/12/2026);
 // - estornar com o motivo: a linha sai, os movimentos ganham o estorno, o relatório volta à lista e se rateia de novo; o "Último estorno";
 // - a bateria de segurança: só a Geral vê a página 2, rateia e estorna (a área e a congregação recebem o MESMO 403, exista o rateio ou não); sem a
 //   permissão, 403; sem sessão, 401; a confirmação recente (428); o 404 igual; lixo em cada campo (nada gravado); as corridas (dois rateios do mesmo
@@ -278,33 +279,42 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
 
   console.log("== a congregação e a área ==");
   r = await pagina1(local);
-  ok(r.status === 200 && r.body.nivel === "local" && r.body.congregacao === "Vila Nova E2E" && r.body.mes === anterior && r.body.linhas.length === 1
+  // a congregação vê o que foi rateado no mês de agora, sem as setas, como o desenho (11/12/2026): o repasse do mês anterior, rateado hoje, aparece
+  ok(r.status === 200 && r.body.nivel === "local" && r.body.congregacao === "Vila Nova E2E" && r.body.mes === agora && r.body.linhas.length === 1
     && r.body.linhas[0].parteGeral === 591600 && r.body.linhas[0].rateio === NUM1 && r.body.linhas[0].conferido === hoje && r.body.total.presidente === 159732
-    && r.body.linhas[0].periodo === PER
-    && r.body.meses.join() === anterior && !("repasses" in r.body), "a congregação: os 60% dela no mês do último rateio, para onde foram (e nada da página 1)", r.body);
+    && r.body.linhas[0].periodo === PER && !("meses" in r.body) && !("repasses" in r.body),
+  "a congregação: os 60% dela rateados no mês de agora, para onde foram (sem os meses das setas e nada da página 1)", r.body);
   // a área vê o rateio de HOJE, como o desenho (a resposta dele de 11/12/2026: sem o mês a mês), na ordem em que a Geral conferiu
   r = await pagina1(area);
   ok(r.status === 200 && r.body.nivel === "area" && r.body.linhas.map((x) => x.congregacao).join() === "Central E2E,Vila Nova E2E" && r.body.total.parteGeral === 216000 + 591600
-    && r.body.congregacoes.length === 2 && r.body.linhas.every((x) => x.rateioDia === hoje) && r.body.mes === agora && r.body.meses.length === 0,
+    && r.body.congregacoes.length === 2 && r.body.linhas.every((x) => x.rateioDia === hoje) && r.body.mes === agora && !("meses" in r.body),
   "a área: o rateio de hoje das 2 congregações dela (Beta, de outra área, fica fora), sem os meses para as setas", r.body);
   const areaComMes = await pagina1(area, { mes: agora });
   ok(areaComMes.status === 200 && igual(areaComMes, r), "a área que pede um mês: continua o de hoje", areaComMes.body);
   r = await pagina1(area, { congregacao: String(CENTRAL) });
   ok(r.status === 200 && r.body.linhas.map((x) => x.congregacao).join() === "Central E2E", "a área escolhe uma: só a Central", r.body);
-  // o rateio que não é de hoje sai da área e fica na congregação (o mês dele)
-  await q(`UPDATE FinRateios SET Dia = '${ontem}' WHERE RateioId = ${RAT1}`);
-  const areaOntem = await pagina1(area), localOntem = await pagina1(local);
+  // o rateio que não é de hoje sai da área; o deste mês fica na congregação; o de um mês que passou sai das duas
+  if (hoje !== agora) {   // no dia 1 não há dia de antes no mesmo mês
+    await q(`UPDATE FinRateios SET Dia = '${agora}' WHERE RateioId = ${RAT1}`);
+    const areaDia1 = await pagina1(area), localDia1 = await pagina1(local);
+    await q(`UPDATE FinRateios SET Dia = '${hoje}' WHERE RateioId = ${RAT1}`);
+    ok(areaDia1.status === 200 && areaDia1.body.linhas.length === 0 && areaDia1.body.total.parteGeral === 0
+      && localDia1.status === 200 && localDia1.body.linhas.length === 1 && localDia1.body.linhas[0].rateioDia === agora,
+    "o rateio do dia 1: a área não o vê hoje; a congregação, sim (é deste mês)", { area: areaDia1.body, local: localDia1.body.linhas });
+  }
+  await q(`UPDATE FinRateios SET Dia = '${R.ultimoDia(anterior)}' WHERE RateioId = ${RAT1}`);
+  const areaPassado = await pagina1(area), localPassado = await pagina1(local);
   await q(`UPDATE FinRateios SET Dia = '${hoje}' WHERE RateioId = ${RAT1}`);
-  ok(areaOntem.status === 200 && areaOntem.body.linhas.length === 0 && areaOntem.body.total.parteGeral === 0
-    && localOntem.status === 200 && localOntem.body.linhas.length === 1 && localOntem.body.linhas[0].rateioDia === ontem,
-  "o rateio de ontem: a área não o vê hoje; a congregação, sim, no mês dele", { area: areaOntem.body, local: localOntem.body.linhas });
+  ok(areaPassado.status === 200 && areaPassado.body.linhas.length === 0 && localPassado.status === 200 && localPassado.body.linhas.length === 0
+    && localPassado.body.mes === agora && localPassado.body.total.parteGeral === 0,
+  "o rateio do fim do mês que passou: nem a área (não é de hoje) nem a congregação (não é deste mês)", { area: areaPassado.body, local: localPassado.body });
   const fora = await pagina1(area, { congregacao: String(BETA) }), naoHa = await pagina1(area, { congregacao: "999999" }), lixo = await pagina1(area, { congregacao: "abc" });
   ok(fora.status === 404 && igual(fora, naoHa) && igual(fora, lixo), "a congregação de outra área, a que não existe e o lixo: o mesmo 404", [fora, naoHa, lixo]);
-  r = await pagina1(local, { mes: agora });
-  ok(r.status === 200 && r.body.mes === agora && r.body.linhas.length === 0 && r.body.total.parteGeral === 0, "o mês sem rateio: vazio", r.body);
-  for (const m of ["2027-01-15", "abc", "2027-13-01", "' OR 1=1 --"]) {
+  // sem as setas, o mês pedido não muda nada: nem o de antes, nem o de lixo (a congregação vê sempre o mês de agora)
+  const localAgora = await pagina1(local);
+  for (const m of [anterior, antes, "2027-01-15", "abc", "2027-13-01", "' OR 1=1 --"]) {
     r = await pagina1(local, { mes: m });
-    ok(r.status === 422 && r.body.mensagem === "Confira o mês.", `o mês de lixo (${m}): 422`, r.body);
+    ok(r.status === 200 && igual(r, localAgora), `a congregação que pede o mês ${m}: continua o de agora`, r.body);
   }
 
   console.log("== estornar ==");
@@ -345,7 +355,7 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   r = await pagina1(geral, { de: ontem, ate: hoje });
   ok(r.status === 200 && r.body.repasses.map((x) => x.id).join() === `${F_VILA},${D1},${D2}`, "Vila Nova volta para a lista do que ratear", r.body.repasses);
   r = await pagina1(local);
-  ok(r.status === 200 && r.body.linhas.length === 0 && r.body.meses.length === 0, "a congregação não vê mais o rateio estornado", r.body);
+  ok(r.status === 200 && r.body.linhas.length === 0 && r.body.total.parteGeral === 0, "a congregação não vê mais o rateio estornado", r.body);
   r = await ver(geral, RAT1);
   ok(r.status === 200 && r.body.ativas === 2 && r.body.total.parteGeral === 216000 + 58800 && r.body.linhas.find((x) => x.id === LV).estornado === true
     && r.body.linhas.find((x) => x.id === LV).motivo === BASE.motivo && r.body.ultimoEstorno.rateio === RAT1
@@ -381,7 +391,7 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
     && movs4.some((x) => x.Descricao === `Rateio ${NUM4} · Delta E2E, ${PER_D1}`) && movs4.some((x) => x.Descricao === `Rateio ${NUM4} · Delta E2E, ${PER_D2}`),
   "uma linha por repasse, e o livro diz o período de cada um", { linhas4, movs4 });
   r = await pagina1(deDelta);
-  ok(r.status === 200 && r.body.mes === anterior && r.body.linhas.map((x) => `${x.periodo}:${x.parteGeral}`).join() === `${PER_D2}:60000,${PER_D1}:60001`
+  ok(r.status === 200 && r.body.mes === agora && r.body.linhas.map((x) => `${x.periodo}:${x.parteGeral}`).join() === `${PER_D2}:60000,${PER_D1}:60001`
     && r.body.total.parteGeral === 120001, "a congregação: uma linha por repasse, o mais novo primeiro, e os 60% do mês", r.body);
 
   console.log("== o plano de volta B da 213 ==");

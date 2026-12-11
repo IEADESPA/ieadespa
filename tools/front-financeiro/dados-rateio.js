@@ -29,7 +29,7 @@ const LOCAL = 2; // a Rute Santos é tesoureira de Vila Nova
 // - os 8 do desenho, hoje, e o de Monte Sião, da terça (17/11), fora do "hoje";
 // - os 3 do rateio de 12/11 (o R-2026-0398: o 1º de Vila Nova, "01 a 10/11", R$ 2.994,00, como a tela da congregação no desenho; o de Peniel, estornado
 //   por R$ 90,00 digitados a mais, volta para a lista do que ratear);
-// - os 2 do rateio de 04/11 (o R-2026-0390), de outubro: a seta do mês na congregação e na área.
+// - os 2 do rateio de 31/10 (o R-2026-0390), de outubro: o rateio de outro mês, que a congregação não vê em novembro.
 const REPASSES = [
   [501, 3, "2026-11-16", "2026-11-19", 2160.00, "2026-11-20T09:10", 1185], [502, 4, "2026-11-01", "2026-11-19", 990.00, "2026-11-20T09:45", 1186],
   [503, 1, "2026-11-15", "2026-11-20", 5916.00, "2026-11-20T10:30", 1187], [504, 5, "2026-11-01", "2026-11-19", 2370.00, "2026-11-20T11:20", 1188],
@@ -38,7 +38,7 @@ const REPASSES = [
   [509, 10, "2026-11-01", "2026-11-14", 1200.00, "2026-11-17T10:00", 1180],
   [401, 2, "2026-11-01", "2026-11-10", 2994.00, "2026-11-11T15:00", 1101], [402, 7, "2026-11-01", "2026-11-08", 1080.00, "2026-11-11T16:00", 1102],
   [403, 11, "2026-11-01", "2026-11-10", 2050.00, "2026-11-11T16:20", 1103],
-  [301, 2, "2026-10-21", "2026-10-31", 2520.00, "2026-11-03T15:00", 1050], [302, 3, "2026-10-16", "2026-10-31", 1900.00, "2026-11-03T16:00", 1051]
+  [301, 2, "2026-10-21", "2026-10-31", 2520.00, "2026-10-31T15:00", 1050], [302, 3, "2026-10-16", "2026-10-31", 1900.00, "2026-10-31T16:00", 1051]
 ].map(([id, cg, de, ate, valor, aceito, recibo]) => ({ id, congregacao: cg, mes: `${de.slice(0, 7)}-01`, de, ate, aceitoEm: aceito,
   recibo: RP.numeroDoRecibo(2026, recibo), parteGeral: centavos(valor) }));
 const doId = (lista, ids) => ids.map((id) => lista.find((x) => x.id === id));
@@ -53,7 +53,7 @@ function apiRateio(nivel, opcoes = {}) {
   const repasses = REPASSES.map((x) => ({ ...x }));
   // muitos repasses (o "aparecem os N mais antigos"): o servidor manda no máximo 500; aqui, 3 a mais que o limite simulado
   const LIMITE = opcoes.rateioLimite || regra.MAX_REPASSES;
-  // os rateios: o 390 (04/11, outubro), o 398 (12/11, com o estorno de Peniel do desenho) e, se pedido, o 412 já feito com os 8 de hoje
+  // os rateios: o 390 (31/10, outubro), o 398 (12/11, com o estorno de Peniel do desenho) e, se pedido, o 412 já feito com os 8 de hoje
   const rateios = new Map();
   let linhaId = 9000;
   function novaLinha(f) {
@@ -66,7 +66,7 @@ function apiRateio(nivel, opcoes = {}) {
     rateios.set(id, r);
     return r;
   }
-  novoRateio(390, regra.numeroDoRateio(2026, 390), "2026-11-04T09:30", doId(repasses, [301, 302]));
+  novoRateio(390, regra.numeroDoRateio(2026, 390), "2026-10-31T17:30", doId(repasses, [301, 302]));
   novoRateio(398, regra.numeroDoRateio(2026, 398), "2026-11-12T10:05", doId(repasses, [401, 402, 403]));
   const r398 = rateios.get(398);
   Object.assign(r398.linhas[1], { estornadoEm: "2026-11-12T14:00", estornadoPor: "João da Silva", motivo: "R$ 90,00 digitados a mais" });
@@ -109,23 +109,21 @@ function apiRateio(nivel, opcoes = {}) {
       ultimoEstorno: ue ? { rateio: ue.rateio, texto: regra.ultimoEstornoTexto({ dia: ue.l.estornadoEm.slice(0, 10), congregacao: nomeDe(ue.l.congregacaoId),
         motivo: ue.l.motivo, quem: ue.l.estornadoPor }) } : null } };
   }
-  // a congregação: para onde foram os 60% num mês (sem mês: o último com rateio), uma linha por repasse, o mais novo primeiro (como
-  // finRateioDb.daCongregacoes: cg.Nome, r.Numero DESC). A área: o rateio de HOJE, como o desenho (ele, 11/12/2026), na ordem em que a Geral
-  // conferiu (r.AceitoEm), sem os meses para as setas
-  function daCongregacoes(mesPedido, congregacaoId) {
+  // sem o mês a mês, como o desenho (ele, 11/12/2026; como finRateioDb.daCongregacoes): a congregação, o que foi rateado no mês de agora, uma
+  // linha por repasse, o mais novo primeiro (cg.Nome, r.De DESC); a área, o rateio de HOJE, na ordem em que a Geral conferiu (r.AceitoEm)
+  function daCongregacoes(congregacaoId) {
     const minhas = nivel === "local" ? CONGREGACOES.filter((x) => x.id === LOCAL) : CONGREGACOES.filter((x) => x.area === AREA);
     const ids = new Set(congregacaoId ? [congregacaoId] : minhas.map((x) => x.id));
     const valem = linhasQueValem().filter((l) => ids.has(l.congregacaoId));
     const soHoje = nivel !== "local";
-    const meses = soHoje ? [] : [...new Set(valem.map((l) => l.mes))].sort().reverse().slice(0, 24);
-    const mes = soHoje ? `${HOJE.slice(0, 7)}-01` : mesPedido || meses[0] || "2026-11-01";
+    const mes = `${HOJE.slice(0, 7)}-01`;
     const linhas = (soHoje ? valem.filter((l) => l.rateio.dia === HOJE).sort((a, b) => (a.aceitoEm < b.aceitoEm ? -1 : a.aceitoEm > b.aceitoEm ? 1 : a.id - b.id))
-      : valem.filter((l) => l.mes === mes)
+      : valem.filter((l) => l.rateio.dia.slice(0, 7) === HOJE.slice(0, 7))
         .sort((a, b) => nomeDe(a.congregacaoId).localeCompare(nomeDe(b.congregacaoId), "pt-BR") || (a.de < b.de ? 1 : a.de > b.de ? -1 : 0)))
       .map((l) => ({ id: l.id, congregacao: nomeDe(l.congregacaoId), periodo: RP.periodoTexto(l.de, l.ate), conferido: l.aceitoEm.slice(0, 10), rateio: l.rateio.numero,
         rateioDia: l.rateio.dia, parteGeral: l.parteGeral, presidente: l.presidente, dizimoPastor: l.dizimoPastor, tesouro: l.tesouro, fundo: l.fundo, convencao: l.convencao }));
     const local = nivel === "local";
-    return { sucesso: true, hoje: HOJE, mes, meses, total: regra.somar(linhas), linhas, nivel: local ? "local" : "area", congregacao: local ? minhas[0].nome : null,
+    return { sucesso: true, hoje: HOJE, mes, total: regra.somar(linhas), linhas, nivel: local ? "local" : "area", congregacao: local ? minhas[0].nome : null,
       congregacaoId: local ? minhas[0].id : null, area: local ? null : AREA, congregacoes: local ? [] : minhas.map((x) => ({ id: x.id, nome: x.nome })) };
   }
 
@@ -146,15 +144,13 @@ function apiRateio(nivel, opcoes = {}) {
         if (!per.ok) return { status: 422, corpo: { sucesso: false, mensagem: per.mensagem } };
         return { corpo: paginaUm(per.de, per.ate) };
       }
-      const mes = q.get("mes") || null;
-      if (mes && !/^\d{4}-\d{2}-01$/.test(mes)) return { status: 422, corpo: { sucesso: false, mensagem: "Confira o mês." } };
       let cong = null;
       if (q.get("congregacao")) {
         cong = Number(q.get("congregacao"));
         const minhas = nivel === "local" ? [LOCAL] : CONGREGACOES.filter((x) => x.area === AREA).map((x) => x.id);
         if (!minhas.includes(cong)) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
       }
-      return { corpo: daCongregacoes(mes, cong) };
+      return { corpo: daCongregacoes(cong) };
     }
     if (metodo === "GET" && acao === "ver") {
       if (!geral) return SO_GERAL;

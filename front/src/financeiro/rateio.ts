@@ -10,8 +10,8 @@ import { dm } from "./saldos";
 const BASE = "/financeiro/rateio";
 export const lerPaginaUm = (de: string, ate: string) => pedir<PaginaUmRateio & { sucesso: true }>(`${BASE}${qs({ de, ate })}`);
 export const lerRateio = (id: number) => pedir<RateioFeito & { sucesso: true }>(`${BASE}/ver${qs({ id })}`);
-export const lerRateioDaCongregacao = (mes: string | null, congregacao: number | null) =>
-  pedir<RateioDaCongregacao & { sucesso: true }>(`${BASE}${qs({ mes: mes ?? undefined, congregacao: congregacao ?? undefined })}`);
+export const lerRateioDaCongregacao = (congregacao: number | null) =>
+  pedir<RateioDaCongregacao & { sucesso: true }>(`${BASE}${qs({ congregacao: congregacao ?? undefined })}`);
 export const ratearRepasses = (repasses: readonly number[]) =>
   pedir<{ sucesso: true; id: number; numero: string; mensagem: string }>(`${BASE}/ratear`, { metodo: "POST", corpo: { repasses } });
 export const estornarLinhas = (rateio: number, linhas: readonly number[], motivo: string) =>
@@ -120,9 +120,3 @@ export const celulasDaCongregacao = (x: LinhaDaCongregacao, nivel: "local" | "ar
   nivel === "local" ? [x.periodo, `conferido ${dm(x.conferido)}`, rateioTxt(x)] : [x.congregacao, x.periodo, rateioTxt(x)];
 export const linhaCelularDaCongregacao = (x: LinhaDaCongregacao, nivel: "local" | "area"): { readonly titulo: string; readonly sub: string } =>
   nivel === "local" ? { titulo: x.periodo, sub: `rateio ${rateioTxt(x)}` } : { titulo: x.congregacao, sub: `${x.periodo} · rateio ${rateioTxt(x)}` };
-/** as setas do mês: o mês com rateio antes e o depois do de agora (os meses vêm do mais novo para o mais velho) */
-export function mesesVizinhos(meses: readonly string[], mes: string): { readonly antes: string | null; readonly depois: string | null } {
-  const antes = meses.find((m) => m < mes) ?? null;
-  const depois = [...meses].reverse().find((m) => m > mes) ?? null;
-  return { antes, depois };
-}

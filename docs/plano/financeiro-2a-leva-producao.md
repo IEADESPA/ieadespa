@@ -30,8 +30,8 @@ As 7 partes da 2ª leva (o manual de cada uma em `docs/manual/financeiro/`):
 
 - **O rateio dos 60% (parte 8, #125):** a Tesouraria Geral escolhe os repasses conferidos (cada um leva os 60% do que trouxe) e vê a
   divisão entre o Presidente (30%), o Tesouro Geral (60%) e a Convenção (10%, com o dízimo do pastor), lançada sozinha no livro de
-  cada centro; o erro se corrige com estorno e o motivo. A congregação vê, mês a mês, para onde foram os 60% dela; a área vê o
-  rateio de hoje.
+  cada centro; o erro se corrige com estorno e o motivo. A congregação vê para onde foram os 60% dela no mês de agora; a área
+  vê o rateio de hoje.
 - **A situação do tesouro e as saídas dos centros da Geral (parte 9, #126):** o que está nos centros do Presidente, do Tesouro Geral e
   da Convenção, o que entrou pelo rateio e o que saiu; a saída se lança com a foto da nota e se corrige com estorno.
 - **A folha do mural e a página do QR (parte 10, #127):** a folha do mês fechado (50 nomes por folha, sem valor, com as contas, as
@@ -57,7 +57,7 @@ carimbo confere). O service worker passa à **v117** (a `main` está na v115; a 
 
 1. As respostas dele às perguntas do portão de 09/12 que são decisão dele (o A2 e o D1; o relatório do corretor). Se ele mandar
    segurar algum ponto, este PR espera. O D1-2 está respondido e construído (o rateio por repasse, 10/12; a área com o rateio de
-   hoje, 11/12); as 2 diferenças que sobraram nele estão em "O rateio por repasse".
+   hoje, 11/12; a congregação sem setas, 11/12); a diferença que sobrou nele, de propósito, está em "O rateio por repasse".
 2. O ramo `wip-d1-2-rateio-por-repasse` mesclado neste.
 3. O portão antes da produção aprova o ramo final (o relatório na bancada privada).
 4. O OK dele.
@@ -171,28 +171,36 @@ estão no relatório privado do corretor.
 ### O rateio por repasse (o D1-2, 11/12/2026)
 
 As decisões dele: **"o rateio é POR REPASSE"** (10/12) e, na tela da área, **igual ao desenho aprovado, o rateio de "hoje", sem
-o mês a mês com setas** (11/12).
+o mês a mês com setas** (11/12). Pela mesma regra (construir exatamente o aprovado), a congregação também ficou sem as setas, com o
+mês de agora, como o desenho (11/12).
 
 - **A regra:** cada repasse conferido (aceito, com dinheiro) entra no rateio com os 60% do que ele trouxe (dízimos e ofertas),
   sem esperar o último repasse do mês. A conta é a do fechamento, acumulada no mês: a parte do repasse é a parte da Geral com ele
   menos a parte da Geral sem ele (os repasses de número menor do mesmo mês). A soma do mês dá a parte da Geral ao centavo.
 - **A tela:** a página 1 lista os repasses (o período que cada um cobre, a conferência, o recibo); o "Não aparecem" conta as
-  congregações que ainda não mandaram repasse do mês; sai a caixa "Provisório". A congregação vê o mês com as setas; a área vê o
-  rateio de hoje (a rota ignora o mês pedido), e a Situação do tesouro da área também (a mesma rota). Sem migração nova (a 213
-  já guarda o rateio por repasse).
+  congregações que ainda não mandaram repasse do mês; sai a caixa "Provisório". Sem setas: a congregação vê o que foi rateado no
+  mês de agora (pelo dia do rateio, como o livro dos centros: o último repasse de novembro, rateado em 02/12, aparece em dezembro e
+  não some da tela); a área vê o rateio de hoje; a rota não lê mais o mês pedido. A Situação do tesouro da congregação e da área
+  segue igual (a mesma rota). Sem migração nova (a 213 já guarda o rateio por repasse).
 - **Os testes na ponta do ramo** (11/12; os e2e no LocalDB `psc8`, base `cenario-pf2b`, um roteiro por chamada): jest inteiro da
-  `api` 266 suítes, **8.754/8.754**; `npm run check` 236 arquivos, 0 erros, 0 avisos; `npm run conferir` ok; e2e-213-rateio
-  **95/95**, e2e-213-tesouro **71/71**, e2e-214 **57/57**, e2e-215 **62/62**, e2e-216 **33/33**, e2e-217 **107/107**, e2e-218
-  **27/27**, e2e-219 **42/42**; no Edge sem janela (`--disable-gpu`): `SO=rateio` **111/111**, `SO=tesouro` **102/102**,
-  `SO=sover` **172/172**, `SO=caixa` **77/77**, `SO=relatorio` **79/79**.
-- **Os testes vistos falhando antes:** o e2e-213-rateio com o `finRateio` e o `finRateioDb` de antes, 8 falhas e para no meio; com o
+  `api` 266 suítes, **8.753/8.753**; `npm run check` 236 arquivos, 0 erros, 0 avisos; `npm run conferir` ok; e2e-213-rateio
+  **97/97**, e2e-213-tesouro **71/71**, e2e-214 **57/57**, e2e-215 **62/62**, e2e-216 **33/33**, e2e-217 **107/107**, e2e-218
+  **27/27**, e2e-219 **42/42**; no Edge sem janela (`--disable-gpu`): `SO=rateio` **112/112**, `SO=tesouro` **102/102**,
+  `SO=sover` **172/172**, `SO=caixa` **77/77**, `SO=relatorio` **79/79**. A congregação sem setas mexeu só na rota do rateio
+  (`daCongregacoes`) e na tela; os roteiros que não a chamam (213-tesouro, 214 a 219) rodaram antes dessa mudança.
+- **Os testes vistos falhando antes:** a congregação sem setas: o e2e-213-rateio com o servidor de antes, 9 falhas; a prova
+  `SO=rateio` com a tela de antes, 104/112; o jest da tela, 1 falha. O rateio por repasse: o e2e-213-rateio com o `finRateio` e o `finRateioDb` de antes, 8 falhas e para no meio; com o
   servidor da 1ª volta (a área por mês), 93/95; a prova `SO=rateio` com a tela de antes, 83/105; o jest da tela, 2 falhas; o
   e2e-215 com a conta de antes, 60/61.
 - **Igual ao aprovado (os pares r21-rateio e r21-tesouro, no notebook e no celular, refeitos em 11/12):** ✔ a página 1, a página 2,
-  a área (R$ 8.520,00 hoje, na ordem do desenho) e os 3 níveis do tesouro. ✘ 2 diferenças, para ele decidir: (a) a congregação
-  ainda tem as setas do mês, e o desenho da congregação mostra "em novembro" sem setas; (b) o "Não aparecem" diz "repasse a
-  conferir" e "as 22 que ainda não mandaram repasse de novembro", e o desenho diz "pré-repasse a conferir" e "as 22 mensais
-  (entregam em 30/11)".
+  a área (R$ 8.520,00 hoje, na ordem do desenho), a congregação (R$ 5.994,00 em novembro, sem setas, o título numa linha no
+  celular) e os 3 níveis do tesouro. **A diferença que fica, de propósito:** o quadro "Não aparecem" diz "Monte Hermon (repasse a
+  conferir), as 22 que ainda não mandaram repasse de novembro e os departamentos e secretarias (caixas próprios)"; o desenho diz
+  "(pré-repasse a conferir), as 22 mensais (entregam em 30/11)". O motivo: com o rateio por repasse, as duas expressões do desenho
+  ficam falsas no sistema. A congregação manda **o repasse**, que a Geral confere (o "Pré-repasse" do sistema é outra coisa: o
+  total lançado no mês, na tela de Lançamentos). E o sistema não sabe se uma congregação é "mensal" nem quando ela entrega (ela
+  manda quantos repasses quiser no mês); o que ele sabe, e a tela diz, é quantas ainda não mandaram repasse do mês. O resto do
+  quadro é o texto do desenho.
 - **Para a #137 (janeiro):** hoje as despesas congregacionais não entram no sistema (o fechamento é provisório, despesas = 0), e a
   soma dos repasses bate com a parte da Geral. Quando elas entrarem, a conta por repasse precisa decidir de qual repasse sai a
   despesa; até lá, nada muda.
@@ -232,8 +240,8 @@ Os critérios de aceite, um a um:
 
 - **Financeiro, o rateio dos 60% (#125):** a Tesouraria Geral faz o rateio repasse por repasse, em duas páginas (escolhe os
   repasses conferidos, cada um com os 60% do que trouxe, e vê a divisão entre o Presidente, o Tesouro Geral e a Convenção, com o
-  dízimo do pastor) e corrige com estorno e o motivo; a congregação vê, mês a mês, para onde foram os 60% dela, e a área vê o
-  rateio de hoje.
+  dízimo do pastor) e corrige com estorno e o motivo; a congregação vê para onde foram os 60% dela no mês, e a área, no rateio
+  de hoje.
 - **Financeiro, a situação do tesouro (#126):** a Tesouraria Geral e o Conselho Fiscal veem o que está nos centros do Presidente, do
   Tesouro Geral e da Convenção, o que entrou pelo rateio e o que saiu; a saída de cada centro se lança com a foto da nota e se
   corrige com estorno; a congregação vê o que os 60% dela levaram a cada centro no mês, e a área, no rateio de hoje.

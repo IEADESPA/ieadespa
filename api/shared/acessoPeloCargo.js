@@ -22,9 +22,12 @@ const PERMISSAO_DO_MODULO = { membros: "pessoas", financeiro: "financeiro", estr
 const NIVEIS_COM_ACESSO = new Set(["CONGREGACAO", "AREA"]);
 const ORDEM_DO_NIVEL = { CONGREGACAO: 1, AREA: 2 };
 
-function permissoesDosModulos(modulos) {
+// O pastor de área só VÊ o cadastro (o portão da Estrutura, I-3, 15/12/2026; a decisão dele do #147, de 10/12): o "membros" do perfil dele vira
+// "pessoas_ver", pelo cargo e pelo acesso sem cargo com o perfil de pastor de área. Os outros cargos seguem com "pessoas".
+const soVeOCadastro = (cargo, nivel) => nivel === "AREA" && cargo === regras.CARGO_PASTOR_DE_AREA;
+function permissoesDosModulos(modulos, soVe = false) {
   const lista = new Set((Array.isArray(modulos) ? modulos : []).filter((m) => Object.prototype.hasOwnProperty.call(PERMISSAO_DO_MODULO, m)));
-  return MODULOS.filter((m) => lista.has(m)).map((m) => PERMISSAO_DO_MODULO[m]);
+  return MODULOS.filter((m) => lista.has(m)).map((m) => (soVe && m === "membros" ? "pessoas_ver" : PERMISSAO_DO_MODULO[m]));
 }
 
 const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
@@ -38,12 +41,12 @@ function juntarPorMandato(linhas) {
       m = { mandatoId: Number(l.MandatoId), escopoTipo: l.EscopoTipo, escopoId: l.EscopoId == null ? null : Number(l.EscopoId), inicio: dia(l.Inicio), fim: dia(l.Fim),
         encerradoEm: dia(l.EncerradoEm), aceito: !!l.AceitoEm, admissao: dia(l.DataAdmissao), ordem: Number(l.Ordem) || 0, lugar: l.Lugar || "",
         rotulo: l.Perfil ? `Sem cargo, perfil de ${String(l.Perfil).toLowerCase()}` : regras.rotuloDoCargo({ nome: l.Cargo, posicoes: Number(l.Posicoes) }, Number(l.Posicao)),
-        modulos: [] };
+        modulos: [], soVe: soVeOCadastro(l.Perfil || l.Cargo, l.Nivel) };
       porId.set(l.MandatoId, m);
     }
     if (l.Modulo) m.modulos.push(l.Modulo);
   }
-  return [...porId.values()].map((m) => ({ ...m, permissoes: permissoesDosModulos(m.modulos) }));
+  return [...porId.values()].map(({ soVe, ...m }) => ({ ...m, permissoes: permissoesDosModulos(m.modulos, soVe) }));
 }
 
 const daEstrutura = (m) => NIVEIS_COM_ACESSO.has(m.escopoTipo) && m.permissoes.length > 0;

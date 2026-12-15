@@ -149,3 +149,23 @@ describe("a leitura no banco", () => {
     expect(pool.consultas).toHaveLength(0);
   });
 });
+
+// o portão da Estrutura (I-3, decisão dele de 15/12/2026, a mesma do #147 de 10/12): o pastor de área só VÊ o cadastro. O módulo "membros" do perfil dele
+// vira "pessoas_ver" (ver sem editar), pelo cargo e pelo acesso sem cargo com o perfil de pastor de área; os outros cargos seguem com "pessoas".
+describe("o pastor de área, pelo cargo, só vê o cadastro (o R6 do portão)", () => {
+  const pastor = (x = {}) => linha({ EscopoTipo: "AREA", EscopoId: 2, Nivel: "AREA", Cargo: "Pastor de área", Posicoes: 1, Lugar: "Área 2", ...x });
+  test("membros e estrutura do perfil do pastor de área: pessoas_ver e estrutura (nunca pessoas)", () => {
+    const [m] = a.mandatosQueValem([pastor(), pastor({ Modulo: "estrutura" })], HOJE);
+    expect(m.permissoes).toEqual(["pessoas_ver", "estrutura"]);
+    expect(a.concessaoDoMandato(m, ["Vila Nova", "Monte Sião"]).permissoes).toEqual(["pessoas_ver", "estrutura"]);
+  });
+  test("o acesso sem cargo com o perfil de pastor de área: também só vê", () => {
+    const [m] = a.mandatosQueValem([pastor({ Cargo: "Outras funções com acesso", Perfil: "Pastor de área" })], HOJE);
+    expect(m.permissoes).toEqual(["pessoas_ver"]);
+  });
+  test("o secretário da área e o dirigente da congregação continuam com pessoas", () => {
+    const [s] = a.mandatosQueValem([pastor({ Cargo: "Secretário", Posicoes: 2 })], HOJE);
+    const [d] = a.mandatosQueValem([linha({ Cargo: "Dirigente", Posicoes: 1 })], HOJE);
+    expect([s.permissoes, d.permissoes]).toEqual([["pessoas"], ["pessoas"]]);
+  });
+});

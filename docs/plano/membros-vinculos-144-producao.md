@@ -20,6 +20,7 @@ Fecha #144.
 | Commit | O que traz |
 | --- | --- |
 | `f337e0c0` | a migração 191, a lista do "Meus vínculos" pela marca, os testes (jest e o roteiro `e2e-144`) e o `e2e-109` ajustado |
+| `911fbf5a` | as correções do portão de 15/12: o desfazer da junção de fichas feita antes da 191 (a marca preenchida pelo que a linha diz), o roteiro `e2e-144b` e o `e2e-109` e o `e2e-144` também numa base que já tem a 191 |
 
 **A causa.** Desde 09/12 (o M-1 da #90, decisão do Presidente: "só a secretaria liga"), o "Meus vínculos" mostra só o vínculo que a
 secretaria ligou. Isso se media por "quem ligou não é nenhuma das duas pontas" (`api/shared/vinculosFamiliares.js:15`), para
@@ -53,8 +54,14 @@ O que muda para quem usa:
   membro os vínculos do autoatendimento antigo.
 - **Sem índice:** a lista filtra pela pessoa (os índices de sempre) e a marca só se confere nas poucas linhas dela.
 - Não apaga nada e não grava em catálogo. O código de antes não lê a coluna, e o `INSERT` dele funciona com ela (o padrão 0).
+- **O juntar fichas** (o B-1 do portão de 15/12): a junção guarda no arquivo a linha inteira do vínculo, para o desfazer devolvê-la.
+  A linha guardada antes da 191 não tem a marca, e a coluna não aceita vazio: o desfazer dava erro. Agora a linha devolvida sem a
+  marca a recebe pela regra da 191, pelo que ela mesma diz: se quem ligou é uma das pontas, é do autoatendimento antigo (escondida);
+  se não, fica à vista. A linha guardada depois da 191 volta com a marca que tinha. Na produção, quantas junções estão nesse caso:
+  `SELECT COUNT(*) FROM JuncoesFichasArquivo WHERE Tabela = N'VinculosFamiliares'`.
 - **A janela do deploy** (as migrações rodam antes da publicação do código): o código de antes continua escondendo pela regra
-  antiga, como hoje, até o código novo subir.
+  antiga, como hoje, até o código novo subir. Nesses minutos, desfazer uma junção feita antes da 191 que guardou linha de vínculo
+  dá erro (a transação desfaz tudo, nada fica pela metade); basta esperar o código novo e desfazer de novo.
 
 ## Antes de mesclar (as condições)
 
@@ -90,13 +97,17 @@ az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod
 `git revert -m 1 <commit do merge>` na `main`, por pull request, e o deploy (~10 minutos). O "Meus vínculos" volta a esconder pela
 regra antiga (o vínculo da secretária na própria família some de novo do "Meus vínculos"; a secretaria continua vendo). **O banco
 fica como está:** a coluna da 191 não atrapalha o código de antes (ele não a lê, e o `INSERT` dele usa o padrão 0). Numa nova ida,
-a 191 não roda de novo (a coluna já existe) e os vínculos feitos no meio continuam sem a marca, como devem.
+a 191 não roda de novo (a coluna já existe) e os vínculos feitos no meio continuam sem a marca, como devem. **Uma exceção:** com o
+código de antes, desfazer uma junção de fichas feita antes da 191 que guardou linha de vínculo volta a dar erro (nada fica pela
+metade). Se for preciso desfazer uma dessas enquanto o código de antes estiver no ar, só com a volta B.
 
 ### B. A volta do banco (só se a 191 deixar o banco com defeito)
 
 1. **Primeiro a volta do código (A),** senão o deploy seguinte cria a coluna de novo e o código novo a procura.
 2. O script de volta está no cabeçalho da própria migração (`VOLTA-191`), para rodar uma vez: tira a restrição do padrão e a coluna.
-   Não perde vínculo nenhum (só a marca).
+   Não perde vínculo nenhum (só a marca). Numa nova ida depois dela, a 191 roda de novo e marca outra vez pela regra antiga: o vínculo
+   que a secretária ligou na própria família depois do deploy volta a ficar escondido do "Meus vínculos" (o roteiro do revisor
+   mediu); a secretária desliga e liga de novo, como os de antes.
 3. **O banco inteiro de volta** (o último recurso): a cópia `app-db-prod-antes-144` no lugar do banco da produção (`az sql db
    rename` do banco de agora para outro nome e da cópia para `app-db-prod`). Perde-se **tudo** o que entrou depois da cópia, em
    todos os módulos.
@@ -117,11 +128,20 @@ restaurada antes de cada um. Só dados de mentira.
 | Sem o filtro da marca (a mutação) | `e2e-144` **20/24**, `e2e-109` **15/17**, jest 2 falhas: os testes guardam também o M-1 |
 | O juntar fichas sobre a 191 (base `cenario-prod-membros` com a 191 duas vezes): as linhas de vínculo arquivadas e devolvidas | `e2e-93` **117/117**, `e2e-107-juntar` **63/63** |
 
+**Depois das correções do portão (15/12/2026, à tarde)**, no LocalDB `psc8`, banco próprio `ieadespa_v144`, com a trava da `psc8`:
+
+| O que | Resultado |
+| --- | --- |
+| jest inteiro da `api` | 255 suítes, **8.545/8.545** |
+| `e2e-144b-desfazer-juncao-antiga.js` (o B-1), base `cenario-prod-membros` **sem** a 191: a junção feita antes da 191, desfeita depois | **18/18**: o desfazer funciona, os vínculos voltam como eram, a linha que a própria pessoa ligou volta escondida e a da secretaria à vista; o controle (junção feita e desfeita depois da 191) devolve a marca que tinha. **Sem a correção: 12/18**, com o erro do NULL, como no portão |
+| `e2e-144` e `e2e-109` (o M-3), na base sem a 191 e na `cenario-pm-191` (que já a tem) | **24/24** e **17/17** nas duas |
+| `e2e-93` e `e2e-107-juntar` com a correção, na `cenario-pm-191` | **117/117** e **63/63** |
+
 ## O tempo real e os critérios de aceite
 
 | Issue | Estimativa | Tempo real |
 | --- | --- | --- |
-| #144 | 1 h | 0,5 h (15/12, das 11h40 às 12h15, sem a pausa para o doc do PR da 2ª leva do Financeiro) |
+| #144 | 1 h | 0,5 h (15/12, das 11h40 às 12h15, sem a pausa para o doc do PR da 2ª leva do Financeiro) e ~0,2 h nas correções do portão (das 16h20 às 16h30): ~0,7 h |
 
 | Critério | | Prova |
 | --- | --- | --- |
@@ -132,7 +152,8 @@ restaurada antes de cada um. Só dados de mentira.
 
 **Mudança de escopo:** a issue apontava só a linha 15 do `vinculosFamiliares.js`; a correção pede uma migração (a 191), porque o
 que está gravado hoje não diz se o vínculo veio do autoatendimento antigo ou da secretária. Os vínculos de antes ficam como estavam
-(acima). A linha do `docs/gestao/MUDANCAS.md` vai pela conversa principal (documentos vão direto na `main`).
+(acima). A linha do `docs/gestao/MUDANCAS.md` vai pela conversa principal (documentos vão direto na `main`). O B-1 do portão de 15/12 (o desfazer
+da junção de fichas feita antes da 191) também é efeito da migração e entra na mesma linha.
 
 ## A linha do CHANGELOG (para o dia da produção)
 

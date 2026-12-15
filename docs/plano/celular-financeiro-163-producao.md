@@ -21,7 +21,7 @@ Em linguagem de quem usa:
 - **Lote da gráfica (a Geral):** o botão dourado "Cadastrar lote da gráfica" aparece no fim da lista dos blocos, e é a porta do lote
   inteiro no celular: cadastrar (com a prévia dos blocos: o primeiro, "+ N blocos" e o último), a chegada (com "Quando chegaram", "Quem
   recebeu", a conta e "O próximo lote começa na"), os blocos que vieram (os 4 números e o lugar de cada bloco) e "A trilha do lote". O
-  link "Os blocos ›" leva do lote aos blocos dele.
+  link "Os blocos ›" leva do lote aos blocos dele (só no celular: no notebook ele ficou fora pelo m4 da #155, como diz o MUDANCAS).
 - **Blocos, a lista:** as 4 pílulas sempre (com o "Fechado"), e o quadro do lado embaixo da lista: na Geral, "Lote da gráfica" com os
   números; na congregação, "Seus blocos" com os números e o aviso "Toda folha precisa de destino". O aviso da lista vazia aponta para o
   botão do fim da página.
@@ -38,9 +38,11 @@ Em linguagem de quem usa:
 - **Departamentos (a Geral e o Conselho Fiscal):** embaixo dos centros, as entradas e as saídas do mês e o aviso "O dinheiro está na
   conta geral".
 - **Saldos de abertura (a área):** o "Vendo" para escolher a congregação e os 3 números (começaram, no Conselho Fiscal e não começaram).
-- **Nada cortado no telefone:** a 360, 390 e 412 px, as linhas de baixo das listas quebram em vez de cortar com reticências (por
-  exemplo, "começou em 11/01 · Conselho Fiscal: 1 de 3" nos saldos de abertura e "veio sozinha · nada a digitar" nos lançamentos), e os
-  botões de tocar têm 44 px.
+- **Nada cortado nas telas deste ramo:** a 360, 390 e 412 px, as linhas de baixo das listas quebram em vez de cortar com reticências
+  (por exemplo, "começou em 11/01 · Conselho Fiscal: 1 de 3" nos saldos de abertura da área e "veio sozinha · nada a digitar" nos
+  lançamentos), e os botões de tocar têm 44 px (também o "comprovante" do livro do caixa). Fora do ramo ainda há corte: os Saldos de
+  abertura da Geral e do Conselho Fiscal ("Anexar a planilha do fechamento", o nome do comprovante e "(você)" a 360 px), que este
+  ramo não mexeu.
 
 ## O que fica diferente do desenho aprovado do celular (por causa da regra de 11/12)
 
@@ -49,7 +51,7 @@ Os desenhos aprovados do celular não traziam estas partes. Elas entram no padr�
 | Tela | O que entra além do desenho do celular |
 | --- | --- |
 | Blocos, lista | O botão dourado "Cadastrar lote da gráfica" no fim da página; as 4 pílulas; o quadro do lado embaixo da lista |
-| Lote | O link "Os blocos ›" (a linha do #155 no MUDANCAS de 11/12 dizia que saía do celular; a regra geral do mesmo dia o põe de volta) |
+| Lote | O link "Os blocos ›", só no celular (a linha do #155 no MUDANCAS de 11/12 dizia que saía; a regra geral do mesmo dia o põe de volta no celular; no notebook segue fora) |
 | Lote, chegada | A data, quem recebeu, a conta e "O próximo lote começa na", um embaixo do outro |
 | Lote pronto | Os 4 números em 2 colunas; o lugar do bloco na linha de baixo; "A trilha do lote" |
 | Blocos, livro | "Os blocos delas agora" embaixo do livro |
@@ -68,7 +70,8 @@ São informações, não funções, que o desenho do celular já tirava para enx
 - a coluna do saldo no livro do centro (o saldo aparece no alto do cartão);
 - a planilha dos lançamentos (no celular é o cartão de lançar com a lista das folhas; o "Ver a planilha" dos Dízimos por Pix volta ao
   cartão);
-- o aviso amarelo da chegada do lote.
+- o aviso amarelo da chegada do lote;
+- o "Recebido por" e o "Entregue por" dos formulários de entrada e de saída de blocos (`FormEntrada.svelte` e `FormSaida.svelte`).
 
 ## As provas
 
@@ -77,21 +80,24 @@ São informações, não funções, que o desenho do celular já tirava para enx
 
   | Prova | Depois | No build de antes |
   | --- | --- | --- |
-  | `lotes` | 154/154 | os casos novos do celular falhavam |
-  | `livro` (e a lista dos blocos) | 174/174 | 150/174 |
+  | `lotes` | 154/154 | os casos novos do celular falhavam (e o "Os blocos ›" no notebook, a 1280 px: 152/154 antes da condição do portão) |
+  | `livro` (e a lista dos blocos) | 174/174 | 151/174 |
   | `vazios` | 56/56 | o texto novo falhava |
   | `lancamentos` | 134/134 | os casos novos falhavam |
-  | `caixa` | 93/93 | 83/93 |
-  | `saldos` | 126/126 | 120/126 |
+  | `caixa` | 96/96 | 86/93 (e os 3 casos novos do toque do "comprovante", vistos falhando com 15 px) |
+  | `saldos` | 131/131 | 120/126 (e o caso novo do 1º número negativo, visto falhando com "R$ -50,00") |
   | `repasses` | 84/84 | 78/84 |
   | `departamentos` | 107/107 | 106/107 |
   | `aberturas` | 143/143 | 139/143 |
 
-- As 25 provas do Financeiro juntas (a 1ª leva, a 2ª leva, o lote e o membro), no fim do ramo: **2.426/2.426**, nenhuma falha.
+- As 25 provas do Financeiro juntas (a 1ª leva, a 2ª leva, o lote e o membro), no fim do ramo: **2.426/2.426**, nenhuma falha. Depois da condição do portão (15/12), as 3 provas tocadas de novo
+  (lotes 154/154, saldos 131/131, caixa 96/96), mais o `npm run check` e o `npm run conferir`.
 - O R-3 do revisor (15/12): a API de mentira dos lançamentos passou a rodar como a homologação (`homologacao: true`, como a do tesouro);
   as 7 falhas antigas das provas `lancamentos` e `dizimos` (os dados de mentira de 2026 contra a regra da virada) passam.
 - O jest inteiro da API: **271 suítes, 8.993/8.993**. `npm run check`: 243 arquivos, 0 erros e 0 avisos. `npm run conferir`: a saída
   `app/svelte` corresponde ao código-fonte.
+- **Quem só vê o Financeiro no celular:** a prova dela em cada tela do celular fica para a #168; aqui só onde a prova da tela já tinha
+  caso (os botões que ela não vê).
 - As fotos de cada caminho foram olhadas (ficam no computador do construtor; só dados inventados).
 
 ## Banco, service worker e a ordem
@@ -112,4 +118,4 @@ São informações, não funções, que o desenho do celular já tirava para enx
 > **Financeiro no celular:** tudo o que se faz no Financeiro pelo computador agora também se faz pelo celular: o lote da gráfica
 > inteiro (cadastrar, a chegada, os blocos que vieram e a trilha), as pílulas e os números dos blocos, o dia do lançamento, corrigir e
 > desfazer uma folha, os totais do mês, o livro do caixa, os 3 números dos saldos e dos repasses, o recibo de cada repasse aceito, as
-> entradas e as saídas dos departamentos e o "Vendo" dos saldos de abertura. O que saía cortado na tela pequena foi acertado.
+> entradas e as saídas dos departamentos e o "Vendo" dos saldos de abertura. O que saía cortado nessas telas foi acertado.

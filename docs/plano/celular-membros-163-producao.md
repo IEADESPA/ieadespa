@@ -3,7 +3,7 @@
 Ramo `celular-membros-163` → `main`. Issue #163. Marco: Lançamento (01/01/2027).
 
 O ramo nasceu da `main` (42369f57) e mexe nas telas do Membros (`front/src/membros/`), em cinco peças comuns (`front/src/comum/`:
-`Botao`, `Dado`, `Escolha`, `Etapas` e `Pilulas`; hoje só o Membros as usa: o Financeiro e a Estrutura têm as peças deles), na saída
+`Botao`, `Dado`, `Escolha`, `Etapas` e `Pilulas`; o Financeiro usa a `Escolha` em `Contador.svelte` e `VisaoGeral.svelte`, telas já na produção, e o comportamento delas ficou igual, medido na reconferência de 15/12), na saída
 versionada (`app/svelte/`), numa regra do estilo da casca (`app/style.css`, a sombra da gaveta), na versão do service worker (v119) e na
 prova (`tools/front-membros/`). Não mexe na API, no banco nem nos módulos da casca (`app/modulos/`).
 
@@ -90,12 +90,12 @@ sem rodada de desenho nova (a regra diz que não se pergunta tela por tela):
 - A mesma prova no build de antes das correções do portão: **481/528**; as 47 falhas são os achados (cai de verdade). Na primeira
   entrega (11/12), no build de antes do ramo: 38/140 e 10/32.
 - `tools/front-membros/prova-fila.js`: **32/32**.
-- `npm run check`: 218 arquivos, 0 erros e 0 avisos. `npm run conferir`: a saída `app/svelte` corresponde ao código-fonte.
+- `npm run check`: 243 arquivos (depois da mescla da `main` de 15/12), 0 erros e 0 avisos. `npm run conferir`: a saída `app/svelte` corresponde ao código-fonte.
 - A mescla da `main` de 15/12 à tarde (8fa1a291, o PR #169 da 2ª leva), commit 8582b6b7: o jest inteiro da API (o `frontCsp.test.js`
   confere a versão da casca) **271 suítes, 8.992/8.992**; a prova do celular de novo **528/528** e a da fila **32/32**.
 - As 25 provas do Financeiro no Edge (o `telas.css` é um arquivo só para todos os módulos), depois da mescla: 22 inteiras; `dizimos`
   75/76, `lancamentos` 96/102 e `livro` 105/106 falham do mesmo jeito no build de antes das correções (d513f925): não são deste ramo
-  (o Financeiro não usa as peças comuns que mudaram).
+  (o Financeiro só usa a `Escolha`, com o comportamento igual).
 - As fotos de cada caminho, a 360, 390 e 412 px, foram olhadas (ficam no computador do construtor; só dados inventados).
 
 ## Banco, service worker e a ordem

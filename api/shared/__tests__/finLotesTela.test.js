@@ -179,7 +179,6 @@ describe("a chegada (r28): as faixas que vieram de verdade", () => {
   });
   test("a trava do pedido (decisão dele de 11/12/2026), com o texto do servidor: antes, acima da quantidade e longe do pedido", () => {
     const fresco = lote({ primeiraFolha: 60001, ultimaFolha: 70000 });
-    const esperando = [{ primeiraFolha: 60001, ultimaFolha: 70000, chegou: false }];
     const servidor = (fx, antes = { chegaram: 0, chegaramNoPedido: 0 }) => {
       const v = regraServidor.faixasDaChegada(fx);
       return regraServidor.travaDoPedido({ pedido: { primeiraFolha: 60001, ultimaFolha: 70000 }, faixas: v.faixas, blocos: v.blocos, ...antes });
@@ -191,21 +190,26 @@ describe("a chegada (r28): as faixas que vieram de verdade", () => {
       [{ primeiraFolha: 59001, ultimaFolha: 65000 }],
       [{ primeiraFolha: 600001, ultimaFolha: 610000 }],
       [{ primeiraFolha: 60001, ultimaFolha: 69950 }, { primeiraFolha: 900001, ultimaFolha: 900050 }]
-    ]) expect(T.travaDaChegada(fresco, fx, esperando)).toBe(servidor(fx));
-    expect(T.travaDaChegada(fresco, [{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }], esperando)).toBe("");
+    ]) expect(T.travaDaChegada(fresco, fx)).toBe(servidor(fx));
+    expect(T.travaDaChegada(fresco, [{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }])).toBe("");
     // depois da chegada do caso real: o que já chegou conta (dentro e fora do pedido)
     const chegou = lote({ primeiraFolha: 60001, ultimaFolha: 70000, criados: 100, esperando: 0, pulados: 100, chegadas: 1 });
-    const ilhas = [{ primeiraFolha: 60001, ultimaFolha: 65000, chegou: true }];
-    expect(T.travaDaChegada(chegou, [{ primeiraFolha: 70001, ultimaFolha: 75000 }], ilhas)).toBe("");
-    expect(T.travaDaChegada(chegou, [{ primeiraFolha: 75001, ultimaFolha: 75050 }], ilhas)).toBe(servidor([{ primeiraFolha: 75001, ultimaFolha: 75050 }], { chegaram: 100, chegaramNoPedido: 100 }));
+    expect(T.travaDaChegada(chegou, [{ primeiraFolha: 70001, ultimaFolha: 75000 }])).toBe("");
+    expect(T.travaDaChegada(chegou, [{ primeiraFolha: 75001, ultimaFolha: 75050 }])).toBe(servidor([{ primeiraFolha: 75001, ultimaFolha: 75050 }], { chegaram: 100, chegaramNoPedido: 100 }));
   });
-  test("os pulados de uma chegada anterior não entram depois (o I1 do portão): o texto do servidor", () => {
+  test("a 2ª remessa (o I3 da reconferência, a nota (2) da r28): os pulados da 1ª chegada entram depois, enquanto o lote não passa do pedido", () => {
+    // o lote 2027 (80.001 a 90.000): a 1ª remessa trouxe 80.001 a 85.000; os 100 de depois foram pulados e agora chegam
+    const metade = lote({ serie: 2027, primeiraFolha: 80001, ultimaFolha: 90000, criados: 100, esperando: 0, pulados: 100, entregues: 1, chegadas: 1 });
+    const segunda = [{ primeiraFolha: 85001, ultimaFolha: 90000 }];
+    const v = regraServidor.faixasDaChegada(segunda);
+    expect(T.travaDaChegada(metade, segunda)).toBe("");
+    expect(regraServidor.travaDoPedido({ pedido: { primeiraFolha: 80001, ultimaFolha: 90000 }, faixas: v.faixas, blocos: v.blocos, chegaram: 100, chegaramNoPedido: 100 })).toBe("");
+    // no caso real da r28, os 100 de fora já ocuparam o lugar dos pulados: se os pulados viessem também, o lote passaria do pedido (o texto do servidor)
     const chegou = lote({ primeiraFolha: 60001, ultimaFolha: 70000, criados: 200, esperando: 0, pulados: 100, chegadas: 1 });
-    const ilhas = [{ primeiraFolha: 60001, ultimaFolha: 65000, chegou: true }, { primeiraFolha: 70001, ultimaFolha: 75000, chegou: true }];
-    expect(T.travaDaChegada(chegou, [{ primeiraFolha: 65001, ultimaFolha: 70000 }], ilhas))
-      .toBe("O bloco 1.300 foi pulado pela gráfica na chegada deste lote: ele não existe. Se veio de verdade, desfaça a chegada e marque de novo, com todas as faixas.");
-    // antes de qualquer chegada, os blocos do pedido esperam a gráfica: nada é pulado
-    expect(T.travaDaChegada(lote({ primeiraFolha: 60001, ultimaFolha: 70000 }), [{ primeiraFolha: 65001, ultimaFolha: 70000 }], [{ primeiraFolha: 60001, ultimaFolha: 70000, chegou: false }])).toBe("");
+    expect(T.travaDaChegada(chegou, [{ primeiraFolha: 65001, ultimaFolha: 70000 }]))
+      .toBe("O pedido do lote foi de 200 blocos; com estas faixas, chegariam 300: confira as faixas.");
+    // antes de qualquer chegada, os blocos do pedido esperam a gráfica: entram
+    expect(T.travaDaChegada(lote({ primeiraFolha: 60001, ultimaFolha: 70000 }), [{ primeiraFolha: 65001, ultimaFolha: 70000 }])).toBe("");
   });
   test("a data da chegada: vazia, depois de hoje e antes do cadastro do lote (o dia do cadastro vale)", () => {
     expect(T.erroDaData("", "2026-01-10", "2026-02-05")).toBe("Informe quando chegaram.");
@@ -251,6 +255,18 @@ describe("depois de confirmar (r28, “os blocos que vieram”)", () => {
       { quando: "05/02 10h20", quem: "João da Silva", texto: " confirmou a chegada: 60.001 a 65.000 e 70.001 a 75.000" },
       { quando: "06/02 10h20", quem: "", texto: "Chegaram 5 blocos, em ordem" },
       { quando: "06/02 10h20", quem: "", texto: "Pulados: 65.001 a 70.000 (blocos 1.300 a 1.399), não criados" }
+    ]);
+  });
+  test("a trilha mostra a chegada desfeita (o m8 da reconferência): quem desfez, quando e as faixas que saíram; a chegada de antes da r28 sem faixas", () => {
+    const trilha = [{ tipo: "cadastro", quantidade: 100, quando: "2026-01-10T12:05:00Z", por: "João da Silva", faixas: null },
+      { tipo: "desfeita", quantidade: 75, quando: "2026-02-05T14:00:00Z", por: "João da Silva", faixas: "100.001 a 102.500 e 106.251 a 107.500" },
+      { tipo: "desfeita", quantidade: 5, quando: "2026-02-05T14:30:00Z", por: "Rute Santos", faixas: null },
+      { tipo: "chegada", quantidade: 100, quando: "2026-02-05T15:00:00Z", por: "João da Silva", faixas: "100.001 a 105.000" }];
+    igual(T.linhasDaTrilha(trilha, { primeiraFolha: 100001, ultimaFolha: 105000 }, [{ tipo: "veio", primeiraFolha: 100001, ultimaFolha: 105000 }]), [
+      { quando: "10/01 09h05", quem: "João da Silva", texto: " cadastrou o lote: 100 blocos, folhas 100.001 a 105.000" },
+      { quando: "05/02 11h00", quem: "João da Silva", texto: " desfez a chegada: 100.001 a 102.500 e 106.251 a 107.500" },
+      { quando: "05/02 11h30", quem: "Rute Santos", texto: " desfez a chegada de 5 blocos" },
+      { quando: "05/02 12h00", quem: "João da Silva", texto: " confirmou a chegada: 100.001 a 105.000" }
     ]);
   });
 });

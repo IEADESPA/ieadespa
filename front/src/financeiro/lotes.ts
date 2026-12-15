@@ -184,18 +184,13 @@ export function cruzamentoDasFaixas(faixas: readonly Faixa[], loteId: number, il
 }
 
 /**
- * A trava do pedido (decisão dele de 11/12/2026, "travar e ter o desfazer"), com o texto do servidor (finBlocos.travaDoPedido e o pulado de
- * finBlocosDb.chegadaPorFaixas): o bloco que a gráfica pulou numa chegada anterior não existe mais (desfazer e marcar de novo); nada antes do
+ * A trava do pedido (decisão dele de 11/12/2026, "travar e ter o desfazer"), com o texto do servidor (finBlocos.travaDoPedido): nada antes do
  * pedido; o lote não recebe mais blocos do que pediu; fora do pedido, só o que continua logo depois dele, até a última folha mais as puladas.
- * "" = passa. As ilhas são os blocos que existem (os que chegaram e os que esperam).
+ * Os números que a gráfica pulou numa chegada anterior entram depois como os outros (a nota (2) da r28), dentro da mesma conta. "" = passa.
  */
-export function travaDaChegada(l: LoteDaGrafica, faixas: readonly Faixa[], ilhas: readonly IlhaDoLote[]): string {
+export function travaDaChegada(l: LoteDaGrafica, faixas: readonly Faixa[]): string {
   const em = [...faixas].sort((a, b) => a.primeiraFolha - b.primeiraFolha);
   const blocos = em.flatMap((f) => Array.from({ length: (f.ultimaFolha - f.primeiraFolha + 1) / POR_BLOCO }, (_, i) => f.primeiraFolha + i * POR_BLOCO));
-  const pulado = blocos.find((p) => p >= l.primeiraFolha && p + POR_BLOCO - 1 <= l.ultimaFolha && !ilhas.some((i) => i.primeiraFolha <= p && i.ultimaFolha >= p));
-  if (pulado !== undefined) {
-    return `O bloco ${numero(blocoDe(pulado))} foi pulado pela gráfica na chegada deste lote: ele não existe. Se veio de verdade, desfaça a chegada e marque de novo, com todas as faixas.`;
-  }
   const doPedido = `do pedido do lote (${faixaTxt(l.primeiraFolha, l.ultimaFolha)})`;
   const antes = em.find((f) => f.primeiraFolha < l.primeiraFolha);
   if (antes) return `A folha ${numero(antes.primeiraFolha)} vem antes ${doPedido}: confira as faixas.`;
@@ -271,11 +266,13 @@ export function horaDaTrilha(iso: string | null): string {
   return `${dois(d.getUTCDate())}/${dois(d.getUTCMonth() + 1)} ${dois(d.getUTCHours())}h${dois(d.getUTCMinutes())}`;
 }
 
-/** a trilha do lote (r28): quem cadastrou, quem confirmou cada chegada e, por último, os pulados de agora */
+/** a trilha do lote (r28): quem cadastrou, quem confirmou cada chegada, quem desfez uma chegada (fora do desenho; o m8 da reconferência) e, por
+ *  último, os pulados de agora */
 export function linhasDaTrilha(trilha: readonly ItemTrilhaLote[], pedido: Faixa, trechos: readonly Trecho[]): { readonly quando: string; readonly quem: string; readonly texto: string }[] {
   const linhas = trilha.map((x) => {
     const quando = horaDaTrilha(x.quando);
     if (x.tipo === "cadastro") return { quando, quem: x.por, texto: ` cadastrou o lote: ${numero(x.quantidade ?? 0)} blocos, folhas ${faixaTxt(pedido.primeiraFolha, pedido.ultimaFolha)}` };
+    if (x.tipo === "desfeita") return { quando, quem: x.por, texto: x.faixas ? ` desfez a chegada: ${x.faixas}` : ` desfez a chegada de ${x.quantidade === 1 ? "1 bloco" : `${numero(x.quantidade ?? 0)} blocos`}` };
     // a chegada sem as faixas é a de antes da r28 ("até a folha", em ordem)
     if (x.faixas) return { quando, quem: x.por, texto: ` confirmou a chegada: ${x.faixas}` };
     return { quando, quem: "", texto: `Chegaram ${numero(x.quantidade ?? 0)} blocos, em ordem` };

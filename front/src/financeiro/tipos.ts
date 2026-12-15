@@ -65,7 +65,8 @@ export interface BlocoDaBorda {
 }
 /** a trilha do lote: o cadastro e cada chegada (as faixas, na chegada da r28) */
 export interface ItemTrilhaLote {
-  readonly tipo: "cadastro" | "chegada"; readonly quantidade: number | null; readonly quando: string | null; readonly por: string; readonly faixas: string | null;
+  /** desfeita: a chegada desfeita (a auditoria guarda as faixas que saíram; o livro não tem mais a linha dela) */
+  readonly tipo: "cadastro" | "chegada" | "desfeita"; readonly quantidade: number | null; readonly quando: string | null; readonly por: string; readonly faixas: string | null;
 }
 export interface DetalheLote {
   readonly lote: LoteDaGrafica;

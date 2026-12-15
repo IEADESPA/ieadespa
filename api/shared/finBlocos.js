@@ -340,7 +340,8 @@ function faixasDaChegada(lista) {
  * - acima da quantidade pedida: tudo o que chegou no lote não passa dos blocos pedidos;
  * - longe do pedido: o que vem fora dele (a faixa azul da r28) só continua logo depois do pedido, até a última folha dele mais as folhas que a
  *   gráfica pulou (o caso real: pedido 60.001 a 70.000, 5.000 folhas puladas, o que veio fora vai até a 75.000). Um zero a mais fica longe.
- * Os pulados de uma chegada anterior e a data antes do cadastro se conferem no banco (finBlocosDb.chegadaPorFaixas). "" = passa.
+ * Os números que a gráfica pulou numa chegada anterior entram depois como os outros (a nota (2) da r28), dentro desta mesma conta: o lote nunca
+ * passa do pedido. A data antes do cadastro se confere no banco (finBlocosDb.chegadaPorFaixas). "" = passa.
  */
 function travaDoPedido({ pedido, faixas, blocos, chegaram, chegaramNoPedido }) {
   const pedidos = (pedido.ultimaFolha - pedido.primeiraFolha + 1) / FOLHAS_POR_BLOCO;

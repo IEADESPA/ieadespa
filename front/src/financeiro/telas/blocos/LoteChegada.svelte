@@ -3,7 +3,8 @@
      vê: a régua (o que veio em verde, o fora do pedido em azul, os pulados em vermelho), a conta dos blocos criados e o botão. Só os blocos que
      vieram são criados; os pulados não existem. Nada vem preenchido (I1 do portão de 11/12/2026): o botão só liga depois de digitar. A trava do
      pedido (decisão dele de 11/12/2026) avisa antes de salvar, com o texto do servidor: nada antes do pedido nem acima do tanto pedido, fora dele só
-     o que continua logo depois, o bloco pulado numa chegada anterior (desfazer e marcar de novo) e a data antes do cadastro do lote. -->
+     o que continua logo depois, e a data antes do cadastro do lote. Os números que a gráfica pulou numa chegada anterior entram depois, na chegada
+     marcada de novo no mesmo lote (a nota (2) da r28). -->
 <script lang="ts">
   import { numero } from "../../../comum/formato";
   import { ponte } from "../../../comum/ponte";
@@ -50,7 +51,7 @@
   const pedido = $derived<Faixa | null>(lote ? { primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha } : null);
   const conf = $derived(conferirFaixas(linhas));
   const cruza = $derived(conf.faixas.length && detalhe ? cruzamentoDasFaixas(conf.faixas, id, detalhe.ilhas, lista?.lotes ?? []) : "");
-  const trava = $derived(conf.faixas.length && !cruza && lote && detalhe ? travaDaChegada(lote, conf.faixas, detalhe.ilhas) : "");
+  const trava = $derived(conf.faixas.length && !cruza && lote ? travaDaChegada(lote, conf.faixas) : "");
   const erroFaixas = $derived(conf.erro || cruza || trava);
   const erroData = $derived(erroDaData(data, lote?.cadastro ?? null, hojeBrasilia()));
   // a régua: o que já tinha chegado mais as faixas de agora

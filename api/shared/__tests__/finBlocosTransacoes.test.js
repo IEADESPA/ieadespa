@@ -248,14 +248,23 @@ describe("a chegada por faixas (#155, a r28): os pulados saem, o que veio fora d
     mockRegras = caminho(100);
     expect((await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: faixasDoCasoReal, data: "2026-01-10", por: 1002 })).sucesso).toBe(true);
   });
-  test("os blocos que a gráfica pulou numa chegada anterior não entram depois (o I1 do portão): desfazer e marcar de novo", async () => {
+  // o I3 da reconferência (a nota (2) da r28, aprovada): a gráfica manda depois os números que pulou na 1ª chegada; a chegada é marcada de novo
+  // no mesmo lote e os blocos são criados, enquanto o lote não passa do pedido. O banco diz que o bloco 1.300 não existe (a 1ª chegada o tirou)
+  test("a 2ª remessa: os blocos que a gráfica pulou na 1ª chegada chegam depois e são criados no mesmo lote", async () => {
+    mockRegras = [...caminho(200, { Chegaram: 100, ChegaramNoPedido: 100 }), [/AS BlocoPulado/, [{ BlocoPulado: 1300 }]]];
+    const r = await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: [{ primeiraFolha: 65001, ultimaFolha: 70000 }], data: "2026-02-06", por: 1002 });
+    expect(r).toEqual({ sucesso: true, blocos: 100, pulados: 0, mensagem: "Chegaram 100 blocos da gráfica." });
+    const { ops } = daTransacao();
+    expect(ops.map((o) => o.op).slice(-1)).toEqual(["commit"]);
+    const grava = ops.find((o) => /UPDATE b SET b\.ChegouEm/.test(o.sql || ""));
+    expect(JSON.parse(grava.entradas.blocos).map((b) => b.numero)).toEqual(Array.from({ length: 100 }, (_, i) => 1300 + i));
+    expect(ops.find((o) => /INSERT INTO FinLivroBlocos/.test(o.sql || "")).entradas).toMatchObject({ q: 100, obs: "65.001 a 70.000", d: "2026-02-06" });
+  });
+  test("o lote nunca passa do pedido: no caso real da r28 (os de fora já ocuparam o lugar), os pulados que viessem depois são recusados, sem gravar", async () => {
     mockRegras = [...caminho(100, { Chegaram: 200, ChegaramNoPedido: 100 }), [/AS BlocoPulado/, [{ BlocoPulado: 1300 }]]];
     const r = await finDb.registrarChegada(await getPool(), { loteId: 1, faixas: [{ primeiraFolha: 65001, ultimaFolha: 70000 }], data: "2026-02-06", por: 1002 });
-    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 1.300 foi pulado pela gráfica na chegada deste lote: ele não existe. Se veio de verdade, desfaça a chegada e marque de novo, com todas as faixas." });
+    expect(r).toEqual({ sucesso: false, mensagem: "O pedido do lote foi de 200 blocos; com estas faixas, chegariam 300: confira as faixas." });
     semGravar();
-    // a procura dos pulados é só dentro do pedido, pelos números que não existem
-    const q = daTransacao().ops.find((o) => /AS BlocoPulado/.test(o.sql || ""));
-    expect(q.sql).toMatch(/j\.primeiraFolha >= @p AND j\.ultimaFolha <= @u AND NOT EXISTS \(SELECT 1 FROM FinBlocos b WHERE b\.Numero = j\.numero\)/);
   });
   test("acima da quantidade pedida e longe do pedido, contando o que já chegou: recusa sem gravar", async () => {
     mockRegras = caminho(100, { Chegaram: 200, ChegaramNoPedido: 100 });

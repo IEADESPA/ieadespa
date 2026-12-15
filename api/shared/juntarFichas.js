@@ -335,9 +335,8 @@ function ondeEstaoOsNumeros(grupos, { geral = false } = {}) {
 }
 // O estado de uma junção feita, para a lista "Junções feitas": PODE desfazer (até o dia `prazoAte`, faltando `faltamDias`), MEXEU (alguém mudou a ficha que
 // ficou depois), OCUPADO (o número que saiu já foi dado a outra pessoa), PRAZO (passou dos dias, ou a limpeza já tirou o que a junção guardava) ou DESFEITA.
-// Os dias contam no calendário de Brasília (UTC−3, sem horário de verão desde 2019); o prazo vale até a hora exata (a mesma conta do desfazer).
-const BRASILIA_MS = 3 * 3600000;
-const diaDeBrasilia = (ms) => new Date(ms - BRASILIA_MS).toISOString().slice(0, 10);
+// Os dias contam no calendário de Brasília (shared/dataBrasilia.js); o prazo vale até a hora exata (a mesma conta do desfazer).
+const { diaBrasilia: diaDeBrasilia } = require("./dataBrasilia");
 function estadoDaJuncao({ situacao, juntadaEm, temArquivo, mexeu, numeroOcupado, hoje = new Date(), dias = 30 } = {}) {
   const fim = new Date(juntadaEm).getTime() + dias * 86400000;
   const agora = new Date(hoje).getTime();

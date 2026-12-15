@@ -26,7 +26,7 @@
 const { sql } = require("./db");
 const { registrarAuditoria } = require("./auditoria");
 const cp = require("./cuidadoPastoral");
-const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 const { notificarAgora, lerPrazoDias } = require("./canaisDb");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
 const { ancestraisTerritoriais } = require("./escopo");
@@ -955,7 +955,7 @@ async function listarPedidos(pool, { ver, situacao = "AGUARDANDO", congregacaoId
   const rq = pool.request().input("eu", sql.Int, ver.membroId);
   const cond = ["p.AnonimizadoEm IS NULL", "(p.SolicitanteMembroId IS NULL OR p.SolicitanteMembroId <> @eu)"];
   if (situacao === "RISCO") cond.push("p.Risco = 1");
-  else if (situacao === "APROVADOS") cond.push("p.Moderacao = 'APROVADO' AND p.BoletimAte >= CAST(DATEADD(HOUR, -3, SYSUTCDATETIME()) AS DATE)");
+  else if (situacao === "APROVADOS") cond.push(`p.Moderacao = 'APROVADO' AND p.BoletimAte >= ${HOJE_BRASILIA_SQL}`);
   else if (situacao === "TODOS") cond.push("p.CriadoEm >= DATEADD(DAY, -90, SYSUTCDATETIME())");
   else cond.push("p.Moderacao = 'AGUARDANDO' AND p.Risco = 0");
   if (congregacaoId) { rq.input("c", sql.Int, congregacaoId); cond.push("p.CongregacaoId = @c"); }

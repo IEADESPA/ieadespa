@@ -14,11 +14,11 @@ const certificados = require("./certificados");
 const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
+// a data de Brasília de um instante gravado em UTC
+const { diaBrasilia: dia } = require("./dataBrasilia");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true };
 const MUDOU = (mensagem) => ({ sucesso: false, mudou: true, mensagem });
-// a data de Brasília (UTC−3, sem horário de verão) de um instante gravado em UTC
-const dia = (v) => (v == null ? null : new Date(new Date(v).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10));
 
 // As marcas da disciplina (excluída, fora da comunhão, afastada das funções) e a matrícula da AFM vêm do lugar único da Trava 8-A (shared/habilitacao.js).
 const { MARCAS_DISCIPLINA, STATUS_MATRICULA } = require("./habilitacao");

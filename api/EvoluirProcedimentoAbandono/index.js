@@ -27,7 +27,7 @@ const estatuto = require("../shared/estatuto");
 const abandonoDigital = require("../shared/abandonoDigital");
 const vacancia = require("../shared/vacancia");
 const licencaCandidatura = require("../shared/licencaCandidatura");
-const { hojeBrasilia } = require("../shared/dataBrasilia");
+const { hojeBrasilia, diaBrasiliaSql } = require("../shared/dataBrasilia");
 const { obterTrava } = require("../shared/financeiroSeguro");
 const { exigirGeral, pessoaAlcancavel } = require("../shared/escopoRotas");
 
@@ -56,7 +56,7 @@ module.exports = async function (context, req) {
   const pool = await getPool();
   const atualResult = await pool.request().input("id", sql.Int, procedimentoId)
     .query(`SELECT MembroId, Tipo, Status, DataNotificacao, PrazoDias, DataHomologacao, DataEdital, AbertoPor,
-                   CONVERT(varchar(10), DATEADD(HOUR, -3, CriadoEm), 120) AS AbertoEmBrasilia
+                   ${diaBrasiliaSql("CriadoEm")} AS AbertoEmBrasilia
             FROM ProcedimentosAbandono WHERE ProcedimentoId = @id`);
   const atual = atualResult.recordset[0];
   // Procedimento de membro fora do escopo = "não existe".

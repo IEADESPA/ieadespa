@@ -4,8 +4,8 @@ Preparado em 10/12/2026 pelo corretor do portão de 09/12. Este texto é o corpo
 `producao-financeiro-2a` à `main`. A ordem dele de 10/12 (`docs/gestao/MUDANCAS.md`): a 2ª leva, já construída, vai à
 produção **antes de 01/01/2027** (era 30/01), e o QR do recibo do repasse volta junto.
 
-**A ordem dos PRs:** a 1ª leva (PR #150) e o Membros (PR #145 e o PR #160, de 11/12) já estão na `main`; este ramo já os tem (as
-mesclas abaixo).
+**A ordem dos PRs:** a 1ª leva (PR #150) e o Membros (PR #145, o PR #160, de 11/12, e o PR #162, de 15/12) já estão na `main`;
+este ramo já os tem (as mesclas abaixo).
 
 ## O que vai à produção
 
@@ -23,6 +23,8 @@ recebeu (o `homolog` não entra):
 | a volta do QR do recibo | `659a2f1b` | o `git revert` do `235dd3ff` (abaixo) |
 | `origin/main` de 11/12 | `3e673f3d` (mescla de `3ef11dca`; o M1 da reconferência de 11/12) | o Membros de 11/12 (#160: o "só ver" do cadastro, o acesso até uma data, a migração 506, o SW v116). Conflitos: o service worker fica na v117, o `frontCsp.test.js` o deste ramo, o `app/svelte` refeito (carimbo `6baf73646cb2`) |
 | o rateio por repasse (o D1-2, decisões dele de 10/12 e 11/12) | `4a1ca56f` (mescla do ramo `wip-d1-2-rateio-por-repasse`: `ed79f38c`, `02d8ceb0`, `b33f0e84`, `69ff416b`, `eab10495`, `45072103`) | abaixo, em "O rateio por repasse" |
+| `origin/main` de 15/12 | `c87a8a22` (mescla de `fa2a870c`; a mensagem do commit diz `4a06962c`, mas o pai da `main` é o `fa2a870c`, um commit de documento a mais) | o PR #162 (#157: o fim do acesso no dia de Belém; #156: o completar da fila sem 500) e os documentos de gestão até 15/12; sem migração. O conflito foi só no pacote gerado (`app/svelte/carimbo.json` e `membros.js`), refeito pelo `npm run build` (carimbo `2aa94cb58b82`) |
+| a correção do mural (achada pela mescla de 15/12) | `8de2b64a` | `api/shared/finMuralDb.js:40`, a tesouraria da folha do mural: comparava o `AtivoAte` com o dia UTC, e das 21h à meia-noite quem tinha o cargo até hoje sumia do mural. Passa a usar `acessoVigente("l")`, como as outras consultas da #157. Pega pela guarda da #157 (`vigenciaBelem.test.js`), que deu 8.913/8.914 na mescla |
 
 **Não entram:** nada da Estrutura, nada da #78 (a saída do rol) e as telas do menu sem desenho (a tela inicial com os resumos,
 Dizimistas, Conciliação, Planejamento, Patrimônio, Regras etc.), que ficam para depois do lançamento (`MUDANCAS.md`, 10/12). As
@@ -60,7 +62,8 @@ carimbo confere). O service worker passa à **v117** (a `main` está na v116, do
 1. As respostas dele às perguntas do portão de 09/12 que são decisão dele (o A2 e o D1; o relatório do corretor). Se ele mandar
    segurar algum ponto, este PR espera. O D1-2 está respondido e construído (o rateio por repasse, 10/12; a área com o rateio de
    hoje, 11/12; a congregação sem setas, 11/12); a diferença que sobrou nele, de propósito, está em "O rateio por repasse".
-2. O portão antes da produção aprova o ramo final (o relatório na bancada privada).
+2. O portão antes da produção aprova o ramo final (o relatório na bancada privada). ✔ Aprovado na reconferência de 15/12/2026, na
+   ponta `8de2b64a`; depois dela, só este texto mudou (abaixo, "A reconferência de 15/12/2026").
 3. O OK dele.
 4. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
 
@@ -131,7 +134,8 @@ O banco **fica como está**: a 213 a 217 só acrescentam, e o código de antes n
 2. **Cada migração tem o seu script de volta, no cabeçalho dela** (`VOLTA-213` a `VOLTA-217`), para rodar uma vez, na ordem inversa
    (217, 216, 215, 214, 213). Cada um **para sem mexer em nada** se a tabela já tiver uso de verdade: a 216 se houver escritório ou
    entrega anotada (erro 50216); a 215 se o Conselho Fiscal já conferiu ou votou (50215); a 213 se já houver rateio (50213). A 214
-   só apaga os gráficos guardados e a 217, os códigos das folhas do mural (nenhum dinheiro).
+   só apaga os gráficos guardados e a 217, os códigos das folhas do mural (nenhum dinheiro). Rodados de verdade na reconferência de
+   15/12, sobre uma base igual à produção com as 215 migrações: os 5 sem erro, e o esquema volta idêntico ao da produção.
 3. **Com uso de verdade, o caminho seguro é ficar com a migração** (a volta A): as tabelas novas não atrapalham o código de antes.
 4. **O banco inteiro de volta** (o último recurso, se as tabelas de antes tiverem sido estragadas): a cópia `app-db-prod-antes-fin2a`
    no lugar do banco da produção (`az sql db rename` do banco de agora para outro nome e da cópia para `app-db-prod`). Perde-se
@@ -299,8 +303,27 @@ LocalDB `psc8` pela trava. O código do servidor é o da ponta do ramo (os commi
 | 2ª leva (15/12) | e2e-213-rateio **98/98**, e2e-213-tesouro **81/81**, e2e-214 **57/57**, e2e-215 **62/62**, e2e-216 **33/33**, e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42** |
 | Quem só vê, o login e o Membros que já está na produção (15/12) | e2e-303b **93/93**, e2e-500 **116/116**, e2e-506 **53/53**, e2e-143 **54/54**, e2e-149 **34/34** |
 
-Na ponta do ramo (15/12): o jest inteiro da `api`, 269 suítes, **8.889/8.889**; `npm run check` 0 erros, 0 avisos; `npm run
-conferir` ok.
+Na ponta do ramo (15/12, `8de2b64a`, depois da mescla da `main` de 15/12 e da correção do mural): o jest inteiro da `api`, 270
+suítes, **8.914/8.914**; `npm run check` 0 erros, 0 avisos; `npm run conferir` ok.
+
+### A reconferência de 15/12/2026 (o portão; o relatório na bancada privada)
+
+O portão reconferiu a ponta `8de2b64a` (com a `origin/main` de 15/12, `fa2a870c`, inteira dentro) e **aprovou para a produção**:
+nada que segure, 4 menores e 2 observações. Os números lidos pelo revisor:
+
+| O que | Resultado |
+| --- | --- |
+| jest inteiro da `api` | na mescla `c87a8a22`, 270 suítes, 8.913/8.914 (a guarda da #157 no mural); na ponta `8de2b64a`, 270 suítes, **8.914/8.914** |
+| `front`: `npm run build`, `conferir` e `check` | o build refeito é igual ao versionado, arquivo por arquivo; conferir ok; 236 arquivos, 0 erros, 0 avisos |
+| O executor do deploy (215 migrações) duas vezes sobre uma base igual à produção (391 tabelas, 15 `Fin*`) | sem erro nas duas; o esquema da 1ª e da 2ª é idêntico (406 tabelas, 30 `Fin*`) |
+| **O plano de volta B, rodado de verdade:** VOLTA-217, 216, 215, 214 e 213, na ordem inversa, sobre essa base | os 5 sem erro; o esquema volta **idêntico ao da produção** (as 6 impressões digitais iguais: colunas, índices, chaves, CHECKs, padrões e gatilhos; 391 tabelas); o executor de novo por cima, sem erro, 406 tabelas |
+| **26 roteiros e2e**, na base da produção com este ramo | todos verdes: 200 **161/161**, 200j **17/17**, 201 **178/178**, 202 **126/126**, 204 **182/182**, 206 **129/129**, 207 **75/75**, 207b **29/29**, 208 **50/50**, 209 **122/122**, 212 **156/156**, 213-rateio **98/98**, 213-tesouro **81/81**, 214 **57/57** (com a correção do mural), 215 **62/62**, 216 **33/33**, 217 **107/107**, 218 **27/27**, 219 **42/42**, 303b **93/93**; e os que a mescla da `main` trouxe ou toca: 157 **35/35**, 153-154 **17/17**, 506 **53/53**, 500 **116/116**, 143 **54/54**, 149 **34/34** |
+| A sonda do revisor para a opção B (o relógio em 15/03/2027) | **55/55** |
+| As provas das telas no Edge sem janela (`--disable-gpu`) | `SO=saldos` **114/114**, `repasses` **76/76**, `relatorio` **79/79**, `rateio` **112/112**, `tesouro` **102/102**, `contador` **94/94**, `graficos` **105/105**, `fechamento` **127/127**, `sover` **172/172**, `mural` **106/106** |
+
+Os 4 menores: o n1 e o n2 eram este texto (a mescla e a correção de 15/12, os números de agora e as linhas do CHANGELOG, abaixo). O
+n3 e o n4 são dois testes que ficaram para depois, na **issue #168**: a prova de quem só vê no celular de Para o contador e um teste que
+anda o relógio no último dia do cargo da tesouraria do mural (hoje, a correção do `8de2b64a` tem só a guarda da #157).
 
 ## O tempo real e os critérios de aceite
 
@@ -332,7 +355,7 @@ Os critérios de aceite, um a um:
 | #129 | A planilha do ano no formato da ITG 2002 | ✔ | e2e-219 (o diário, o razão, os balancetes e o resultado do período) |
 | #134 | Cada membro vê só o próprio; nada antes de 01/01/2027; o "não confirmado" com o motivo e o aviso | ✔ | e2e-216 (o aviso no sininho é o da 1ª leva: as regras da 206 e da 211, e2e-206) |
 | #135 | O voto do Conselho (2 de 3), o mês travado depois de fechado, a reabertura pelo caminho da r28 | ✔ | e2e-217 (com a A1 e a A4) |
-| todas | Testes e o portão | ✔ / falta o portão antes da produção | "Os testes rodados", acima; o portão de 09/12 aprovou para a homologação |
+| todas | Testes e o portão | ✔ | "Os testes rodados", acima; o portão de 09/12 aprovou para a homologação, e a reconferência de 15/12, para a produção (os 2 testes que ficaram para depois: a #168) |
 
 ## As linhas do CHANGELOG (para o dia da produção)
 
@@ -360,6 +383,13 @@ Os critérios de aceite, um a um:
   conselheiros, o pedido de correção, o voto final por maioria e a reabertura só com a autorização do Ministério), e o Relatório do
   mês mostra o relatório fechado de cada congregação, para a congregação, a área, a Geral e o Conselho, com a impressão para a
   prestação de contas.
+- **Financeiro, o saldo da congregação na Geral (muda o que já está na produção):** os 60% de cada repasse saem do saldo da
+  congregação na Geral quando a Geral confere o repasse, e não mais só quando o relatório do mês fecha. No extrato do Saldo na
+  Geral, no lugar da linha "Relatório de novembro", vem uma linha "Parte da Geral · repasse 11 a 20/11" por repasse conferido, e o
+  saldo desce a cada conferência. O Mandar o repasse, o Receber o repasse e o recibo dizem quanto sai deste repasse e qual é a parte
+  da Geral do mês.
+- **Financeiro no celular:** no celular, Para o contador, os gráficos e o Fechamento do mês têm tudo o que o notebook tem, menos a
+  tabela do gráfico, que não cabe no telefone.
 
 ## Para quem revisa
 

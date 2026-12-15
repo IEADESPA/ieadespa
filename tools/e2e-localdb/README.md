@@ -366,7 +366,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   aceitar deu erro. Desde a #156 (11/12/2026), também o completar com a trava presa: 409 "os dados foram guardados", os campos gravados, nenhuma
   ficha; a versão velha recusada sem esperar a trava; solta a trava, a versão nova da fila entra no rol (**17/17**; sem a #156, 16/17: o erro sobe).
 - **As decisões de 09/12/2026 para o Membros ir à produção** (ramo `membros-ajustes-0912`; sem migração), base `cenario-500-190`; cada roteiro monta
-  o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"): a secretaria liga como sempre; a lista do membro só traz o
+  o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"; desde a #144, numa base sem a migração 191, que ele
+  aplica): a secretaria liga como sempre; a lista do membro só traz o
   parente que a secretaria ligou (o que ele ligou sozinho antes e o que outro membro ligou a ele não mostram o nome); ligar e desligar pelo membro
   dão 403 com a mesma resposta, sem nada mudar; a matrícula de outra pessoa continua com o 403 do titular e sem sessão é 401; a secretaria vê e
   desliga todos. O `e2e-110-papel-secretaria.js` (a secretária da congregação até a Estrutura): dois papéis de nomes quaisquer, criados pela rota
@@ -399,6 +400,14 @@ Cada versão parte da base da anterior (`BASE=...`):
   TRIGGER` e o `SET IDENTITY_INSERT`, ou falha com a mensagem clara sem estragar nada. Roda sem o pool de conexões (põe `Pooling=false` na
   `E2E_CS`): a ponte recicla a conexão depois de um erro, e o pool mataria a sessão ainda personificada (erro 596). Resultado de referência
   (10/12/2026): **29/29**; com o desfazer de antes (sem traduzir o erro 1088), a parte 5 cai.
+- **O vínculo que a secretária liga na própria família** (#144, o P-4 do portão de 10/12; 15/12/2026, ramo `membros-vinculos-144`; migração 191),
+  base `cenario-prod-membros` (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-144-vinculo-da-secretaria.js`). O roteiro grava os vínculos
+  de antes (o do autoatendimento antigo, o da secretaria e o sem registro de quem ligou), aplica a 191 duas vezes e confere a coluna e a marca
+  (só o do autoatendimento). A secretária liga a própria ficha à irmã pela rota da secretaria e as duas veem o vínculo no "Meus vínculos"; o
+  controle: o vínculo que outra secretária liga aparece nas duas pontas; o antigo do autoatendimento continua fora das duas; a 191 pela 3ª vez
+  não esconde de novo; a secretaria vê todos e, desligado e ligado de novo por ela, o antigo aparece. Resultado de referência (15/12/2026):
+  **24/24**; com a lista de antes ("quem ligou não é nenhuma das pontas"), 20/24; sem o filtro da marca, 20/24. Desde a #144, o `e2e-109`
+  aplica a 191 depois dos vínculos antigos e roda só numa base **sem** ela (**17/17**; sem o filtro da marca, 15/17).
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

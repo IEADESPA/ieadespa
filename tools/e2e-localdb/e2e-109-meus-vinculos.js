@@ -1,14 +1,22 @@
 // e2e-109-meus-vinculos.js — "SÓ A SECRETARIA LIGA" (M-1 da #90, decisão do responsável de 09/12/2026; ramo membros-ajustes-0912) contra o SQL Server de
-// verdade. Base: cenario-500-190 (`BASE=cenario-500-190 bash rodar.sh roteiro e2e-109-meus-vinculos.js`); monta o próprio cenário. Só dados de mentira. Cobre:
+// verdade. Base sem a migração 191: cenario-500-190 ou cenario-prod-membros (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-109-meus-vinculos.js`);
+// monta o próprio cenário e aplica a 191 depois dos vínculos antigos, como o deploy da #144. Só dados de mentira. Cobre:
 //   1. a secretaria da congregação liga a ficha do membro à de um parente (GestaoVinculosFamiliares), como sempre;
 //   2. a lista do membro (MeusVinculosFamiliares, a da tela antiga "Meus vínculos" e a da Minha vida) só traz o parente que a secretaria ligou: o que ele
-//      mesmo ligou antes (o autoatendimento antigo, CriadoPor = a própria ficha) e o que outro membro ligou a ele não mostram o nome;
+//      mesmo ligou antes (o autoatendimento antigo, CriadoPor = a própria ficha, marcado pela 191) e o que outro membro ligou a ele não mostram o nome;
 //   3. o membro não liga nem desliga: 403 com a mesma resposta, nada muda no banco; a matrícula de outra pessoa continua com o 403 do titular, igual para
 //      quem existe e quem não existe; sem sessão, 401;
 //   4. a secretaria continua vendo e desligando todos os vínculos da pessoa (inclusive os antigos do autoatendimento).
+const fs = require("fs");
+const path = require("path");
 const L = require("./lib");
-const { ok, fim, q, escalar, obterPool } = L;
+const { ok, fim, q, escalar, obterPool, API } = L;
 const { chamarRota } = require("./lib-afm");
+const PASTA_MIG = path.join(API, "..", "sql", "migrations");
+const aplicar = async (n) => {
+  const texto = fs.readFileSync(path.join(PASTA_MIG, fs.readdirSync(PASTA_MIG).find((x) => x.startsWith(`${n}_`))), "utf8");
+  for (const lote of texto.split(/^\s*GO\s*$/gim).map((t) => t.trim()).filter(Boolean)) await q(lote);
+};
 
 const BASE_ID = 3109000;
 const ID = { membro: BASE_ID + 1, parente: BASE_ID + 2, outraCong: BASE_ID + 3, outroMembro: BASE_ID + 4, secretaria: BASE_ID + 5 };
@@ -32,8 +40,11 @@ async function principal() {
   const tipo = await escalar("SELECT TOP 1 TipoVinculoId FROM TiposVinculoFamiliar ORDER BY TipoVinculoId");
   ok(!!tipo, "há um tipo de vínculo no catálogo", tipo);
   // os vínculos de antes da decisão: o membro se ligou sozinho a alguém de outra congregação (CriadoPor = ele) e outro membro se ligou a ele (CriadoPor = o outro)
+  ok((await escalar("SELECT COL_LENGTH(N'dbo.VinculosFamiliares', N'PeloAutoatendimento')")) === null, "a base ainda sem a migração 191 (como a produção de antes da #144)");
   await q("INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId, ResponsavelLegal, CriadoPor) VALUES (@a, @b, @t, 0, @a)", { a: ID.membro, b: ID.outraCong, t: tipo });
   await q("INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId, ResponsavelLegal, CriadoPor) VALUES (@a, @b, @t, 0, @a)", { a: ID.outroMembro, b: ID.membro, t: tipo });
+  // o deploy da #144: a 191 marca os dois como do autoatendimento antigo (desde ela, a lista do membro esconde pela marca, não por quem ligou)
+  await aplicar(191);
 
   const sec = L.LIDER(ID.secretaria, ["pessoas"], [NOME_A]);
   const membro = L.sessao(ID.membro, { via: "MEMBRO" });

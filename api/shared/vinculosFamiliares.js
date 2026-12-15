@@ -5,14 +5,16 @@
 // precisam existir, tipo de vínculo precisa estar ativo, sem duplicata.
 const { registrarAuditoria } = require("./auditoria");
 
-// `soDaSecretaria` (a lista do próprio membro, M-1 da #90, decisão de 09/12/2026: "só a secretaria liga"): só o vínculo que a secretaria ligou. Quem ligou
-// não é nenhuma das duas pontas (o autoatendimento antigo gravava CriadoPor = a própria ficha); sem o registro de quem ligou (os antigos), vale como da secretaria.
+// `soDaSecretaria` (a lista do próprio membro, M-1 da #90, decisão de 09/12/2026: "só a secretaria liga"): só o vínculo que a secretaria ligou. Fica de
+// fora o do autoatendimento antigo, pela marca PeloAutoatendimento (migração 191, gravada uma vez com a regra de antes). Não se mede mais por "quem ligou
+// não é nenhuma das pontas": isso escondia também o vínculo que a secretária liga na PRÓPRIA família (#144). Todo vínculo novo nasce sem a marca (o padrão 0
+// da coluna): só a secretaria liga.
 async function listarVinculosDeMembro(pool, sql, membroId, { soDaSecretaria = false } = {}) {
   // A lista da secretaria (GestaoVinculosFamiliares) fica com o SQL de sempre; só a do próprio membro (Meus vínculos)
-  // esconde o que ele mesmo ligou pelo autoatendimento antigo (M-1 da #90, 09/12/2026).
+  // esconde o que ele mesmo ligou pelo autoatendimento antigo (M-1 da #90, 09/12/2026; a marca da 191, #144).
   const ondeDoMembro = "v.MembroId = @membroId OR v.MembroParenteId = @membroId";
   const onde = soDaSecretaria
-    ? `(${ondeDoMembro})\n      AND (v.CriadoPor IS NULL OR v.CriadoPor NOT IN (v.MembroId, v.MembroParenteId))`
+    ? `(${ondeDoMembro})\n      AND v.PeloAutoatendimento = 0`
     : ondeDoMembro;
   const result = await pool.request().input("membroId", sql.Int, membroId).query(`
     SELECT v.VinculoId AS vinculoId,

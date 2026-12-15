@@ -4,6 +4,7 @@
 // a Área 2 com 12 congregações; e terça, 12/01/2027, 11h00, Vila Nova com o saldo de abertura que vale.
 // Prova o que a tela mostra em cada nível, no notebook e no celular, o que ela pede ao servidor, e que o nome com HTML fica texto.
 "use strict";
+const { semCortes } = require("./cortes.js");
 const { AGORA_SALDOS } = require("./dados-saldos.js");
 
 module.exports = async function provarSaldos(f) {
@@ -142,8 +143,9 @@ module.exports = async function provarSaldos(f) {
   s = await abrir("geral", "celular", R26);
   await irMenu(s, "Saldo das congregações");
   t = await textoTela(s.page);
-  ok(t.startsWith("Das congregações R$ 112.870,00 a Geral não gasta Da Geral R$ 73.670,00 pode usar Vendo Área 2 Trocar Vila Nova com ela 410,00 R$ 7.228,00"),
-    "celular: as 2 caixas, o seletor e a lista", t.slice(0, 260));
+  // #163 (a regra dele de 11/12/2026: toda função do notebook vai ao celular): os 3 números, com a conta geral e o caixa no alto
+  ok(t.startsWith("Conta geral e caixa R$ 186.540,00 a conta na Cora e o caixa da Geral Das congregações R$ 112.870,00 a Geral não gasta Da Geral R$ 73.670,00 pode usar Vendo Área 2 Trocar Vila Nova com ela 410,00 R$ 7.228,00"),
+    "celular: os 3 números (a conta geral e o caixa, e as 2 caixas), o seletor e a lista", t.slice(0, 300));
   ok(t.includes("Bela Vista faltou: cobre com a espécie − R$ 320,00") && t.includes("Cidade Jardim com ela 0,00 R$ 5.340,00") && !(await extratoDireita(s.page)),
     "celular: com ela e o que falta; sem o extrato ao lado", t.slice(0, 700));
   ok(JSON.stringify(buscas(s)) === JSON.stringify([{}]), "celular: lê só a lista (o extrato, ao tocar)", buscas(s));
@@ -154,12 +156,15 @@ module.exports = async function provarSaldos(f) {
   ok(t.startsWith("É dela, na Geral R$ 7.228,00 a Geral não gasta Com a congregação R$ 410,00 espécie não entregue Vila Nova · o extrato Pix na conta geral 01 a 09/11 · 11 Pix lançados + 2.300,00"),
     "celular: o extrato de Vila Nova (as caixas curtas e a lista)", t.slice(0, 300));
   ok(!(await cortados(s.page)).length, "celular: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
+  ok(t.includes("Como um extrato de banco, sem mês. Entra o Pix"), "celular: o extrato aberto pela Geral com a ajuda do lado direito embaixo (#163)", t.slice(-400));
+  await semCortes(ok, s.page, "celular: o extrato aberto pela Geral");
   const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
   ok(voltar, "celular: a seta de voltar aparece na barra");
   await s.page.evaluate(() => document.getElementById("btnVoltarCelular").click());
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(t.startsWith("Das congregações R$ 112.870,00"), "celular: voltar mostra a lista de novo", t.slice(0, 120));
+  ok(t.startsWith("Conta geral e caixa R$ 186.540,00"), "celular: voltar mostra a lista de novo", t.slice(0, 120));
+  for (const w of [360, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `celular ${w}: os 3 números e a lista`); }
   await fechar(s, "saldo geral (celular)");
 
   // ================= a Tesouraria Geral com o dinheiro dos departamentos e das secretarias (issue #86; o portão, M4) =================
@@ -212,8 +217,10 @@ module.exports = async function provarSaldos(f) {
   s = await abrir("area", "celular", R26);
   await irMenu(s, "Saldo das congregações");
   t = await textoTela(s.page);
-  ok(t.startsWith("Vendo As 12 da Área 2 Trocar Como um extrato, sem mês. Repasse conferido: sai só a parte da Geral; o resto é da congregação. Vila Nova com ela 410,00 R$ 7.228,00"),
-    "área celular: o seletor, a ajuda curta e a lista", t.slice(0, 300));
+  ok(t.startsWith("Vendo As 12 da Área 2 Trocar É das 12, na Geral R$ 39.590,00 o que cada uma tem lá Com as congregações R$ 2.700,00 espécie lançada e não entregue Falta cobrir − R$ 320,00 Bela Vista · cobre com a espécie Como um extrato, sem mês. Repasse conferido: sai só a parte da Geral; o resto é da congregação. Vila Nova com ela 410,00 03/12 · Pix: + R$ 500,00 R$ 7.228,00"),
+    "área celular: o seletor, os 3 números (#163), a ajuda curta e a lista com o último movimento", t.slice(0, 500));
+  ok(t.includes("Boa Esperança com ela 640,00 01/12 · Pix: + R$ 850,00 · relatório atrasado em aberto R$ 7.980,00"), "área celular: a observação na lista (#163)", t.slice(0, 900));
+  for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `área celular ${w}: os números e a lista`); if (w === 360 && process.env.FOTOS) await s.page.screenshot({ path: require("path").join(process.env.FOTOS, "construido-163-saldos-area-360.png") }); }
   r = await clicarLinha(s, "Boa Esperança", ".lista-cel .lc");
   t = await textoTela(s.page);
   ok(r && r.busca.congregacao === "17" && t.includes("Boa Esperança · o extrato"), "área celular: tocar abre o extrato", t.slice(0, 300));
@@ -266,6 +273,9 @@ module.exports = async function provarSaldos(f) {
     "local celular: as caixas curtas e o extrato, o saldo de abertura primeiro", t.slice(0, 300));
   ok(t.includes("Espécie entregue 10/01 · Rute Santos · recibo 2027-0007 + 2.980,00") && t.endsWith("O saldo de abertura é a 1ª linha. Conferido pelo Conselho Fiscal; dali para a frente, o extrato de sempre."),
     "local celular: quem trouxe a espécie e a ajuda no fim", t.slice(-300));
+  ok(t.includes("O saldo de abertura de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf Conferido pelo Conselho Fiscal 07/01 · 2 de 3 É a 1ª linha do extrato."),
+    "local celular: o cartão do saldo de abertura, antes da ajuda (#163)", t.slice(-900));
+  for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `local celular ${w}: o extrato e o cartão`); }
   ok((await s.page.evaluate(() => document.body.innerText)).includes("Saldo na Geral"), "local celular: \"Saldo na Geral\" na barra do alto");
   await fechar(s, "saldo local (celular)");
 

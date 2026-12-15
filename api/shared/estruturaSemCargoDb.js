@@ -81,6 +81,7 @@ async function dar(pool, visao, pedido, hoje) {
     ? `SELECT AreaId AS Id, Nome FROM Areas WHERE AreaId = @id AND Ativa = 1`
     : `SELECT CongregacaoId AS Id, Nome FROM Congregacoes WHERE CongregacaoId = @id AND Ativa = 1`)).recordset[0];
   if (!lugar) return recusa(404, "Lugar não encontrado.");
+  if (regras.poeASiMesmo(visao, membroId)) return recusa(403, regras.NINGUEM_SE_POE);
   const pessoa = (await pool.request().input("m", sql.Int, membroId).query(`
     SELECT m.MembroId, m.Nome, m.CargoMinisterial, m.Sexo, m.Status, m.SituacaoMembro, m.DataAdmissao FROM MembroReferencia m WHERE m.MembroId = @m`)).recordset[0];
   if (!pessoa || ["DESLIGADO", "FALECIDO"].includes(pessoa.Status)) return recusa(404, "Pessoa não encontrada.");

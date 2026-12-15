@@ -303,9 +303,11 @@ async function lerParaAssinar(pool, membroId, hoje) {
 // igual ao que não existe (404).
 const NIVEL_DO_LUGAR = { CONGREGACAO: "CONGREGACAO", AREA: "AREA", GLOBAL: "GERAL" };
 function recusaPorCargo(cargo) {
-  if (cargo.Nivel === "CONGREGACAO") return cargo.Nome === regras.CARGO_DIRIGENTE ? "Quem põe o dirigente é o pastor de área ou a Geral." : "A diretoria da congregação, quem põe é o dirigente; sem dirigente, o pastor de área.";
-  if (cargo.Nivel === "AREA") return cargo.Nome === regras.CARGO_PASTOR_DE_AREA ? "Quem põe o pastor de área é a Geral." : "A diretoria da área, quem põe é o pastor de área.";
-  return "Os cargos da Geral, quem põe é a Geral.";
+  // a regra da r36 (o portão da Estrutura, I-1, decisão dele de 15/12/2026): quem tem a Estrutura naquele nível
+  if (cargo.Nivel === "CONGREGACAO") return cargo.Nome === regras.CARGO_DIRIGENTE ? "Quem põe o dirigente é quem tem a Estrutura na área da congregação ou na Geral."
+    : "A diretoria da congregação, quem põe é quem tem a Estrutura nela; sem dirigente, também quem a tem na área.";
+  if (cargo.Nivel === "AREA") return cargo.Nome === regras.CARGO_PASTOR_DE_AREA ? "Quem põe o pastor de área é quem tem a Estrutura na Geral." : "A diretoria da área, quem põe é quem tem a Estrutura na área inteira.";
+  return "Os cargos da Geral, quem põe é quem tem a Estrutura na Geral.";
 }
 const recusa = (status, mensagem) => ({ erro: { status, body: { sucesso: false, mensagem } } });
 
@@ -451,6 +453,7 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   const achou = await pessoaParaPosse(pool, visao, pedido, pedido.membroId);
   if (achou.erro) return achou;
   const { prep, pessoa } = achou;
+  if (regras.poeASiMesmo(visao, pessoa.MembroId)) return recusa(403, regras.NINGUEM_SE_POE);
   if (pessoa.SituacaoMembro !== "EM_COMUNHAO") return recusa(409, "Só quem está em comunhão pode tomar posse de um cargo.");
   // o cargo leva o acesso: só membro com 90 dias ou mais (r35-perfis, a recusa)
   const tempo = regras.tempoDeMembro(iso(pessoa.DataAdmissao), hoje);

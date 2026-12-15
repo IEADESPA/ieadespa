@@ -215,7 +215,7 @@ async function principal() {
   r = await POR("pastor", pedido(K.sec, 2, "CONGREGACAO", ms, M.noemi));
   ok(r.status === 201 && r.body.rotulo === "2º secretário" && r.body.lugar === MS, "sem dirigente, o pastor põe o 2º secretário de Monte Sião", r.body);
   r = await POR("pastor", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui));
-  ok(r.status === 403 && r.body.mensagem === "A diretoria da congregação, quem põe é o dirigente; sem dirigente, o pastor de área.",
+  ok(r.status === 403 && r.body.mensagem === "A diretoria da congregação, quem põe é quem tem a Estrutura nela; sem dirigente, também quem a tem na área.",
     "com dirigente (Vila Nova), o pastor não põe a diretoria: 403, dizendo quem põe", r.body);
   r = await POR("geral", pedido(K.sec, 1, "CONGREGACAO", ms, M.lia));
   ok(r.status === 403, "a Geral continua sem pôr a diretoria da congregação, mesmo sem dirigente: 403", r.body);

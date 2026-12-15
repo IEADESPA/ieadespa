@@ -80,7 +80,7 @@ async function principal() {
   ok((await chamarRota("Estrutura/index.js", { metodo: "GET", binding: { acao: "candidatos", id: String(M.joao) }, query: {} })).status === 401, "sem sessão: 401");
   ok((await COMO("semEstrutura", M.joao, PASTOR)).status === 403, "sem a permissão da Estrutura: 403");
   const r403 = await COMO("area", M.joao, PASTOR), rPor = await POR("area", { cargoId: K.pastor, posicao: 1, lugar: { tipo: "AREA", id: area }, membroId: M.joao, inicio: hoje });
-  ok(r403.status === 403 && r403.body.mensagem === "Quem põe o pastor de área é a Geral." && JSON.stringify(rPor.body) === JSON.stringify(r403.body),
+  ok(r403.status === 403 && r403.body.mensagem === "Quem põe o pastor de área é quem tem a Estrutura na Geral." && JSON.stringify(rPor.body) === JSON.stringify(r403.body),
     "o nível da área não põe o pastor de área: 403 (o mesmo do \"Dar a posse\")", `${resumo(r403)} | ${resumo(rPor)}`);
   const r404 = await COMO("local", M.joao, PASTOR);
   ok(r404.status === 404 && r404.body.mensagem === "Área não encontrada.", "o dirigente nem alcança a área: 404", resumo(r404));

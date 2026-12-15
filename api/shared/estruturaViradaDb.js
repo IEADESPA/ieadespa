@@ -121,6 +121,9 @@ async function mandar(pool, visao, pedido, hoje) {
       const valem = atuais.length === pedido.mandatos.length && lugares.size === atuais.length
         && atuais.every((x) => !x.NaoContinua && x.SituacaoMembro === "EM_COMUNHAO" && !["DESLIGADO", "FALECIDO"].includes(x.Status));
       if (!valem || ocupados.length) return MUDOU(ano);
+      if (atuais.some((x) => regras.poeASiMesmo(visao, x.MembroId))) {
+        return recusa(403, "Ninguém põe a si mesmo num cargo, e o seu nome está na lista. Peça a outra pessoa da Geral que mande os termos.");
+      }
       const novos = (await rq().input("ini", sql.Date, `${ano}-01-01`).input("fim", sql.Date, `${ano}-12-31`).input("por", sql.Int, visao.membroId || null).query(`
         INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoPor)
         OUTPUT INSERTED.MandatoId, INSERTED.CargoId, INSERTED.EscopoTipo, INSERTED.EscopoId

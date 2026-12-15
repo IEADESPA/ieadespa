@@ -63,6 +63,7 @@ async function prepararSubir(pool, visao, mandatoId, hoje) {
   // o alcance e quem põe (o mesmo do "Dar a posse"); fora do alcance é o mesmo 404 de quem não existe
   const prep = await db.prepararPosse(pool, visao, { cargoId: m.CargoId, posicao: 1, lugarTipo: m.EscopoTipo, lugarId: m.EscopoId });
   if (prep.erro) return prep.erro.status === 404 ? NAO_ACHOU : prep;
+  if (regras.poeASiMesmo(visao, m.MembroId)) return recusa(403, regras.NINGUEM_SE_POE);
   if (Number(m.Posicoes) < 2 || Number(m.Posicao) !== 2) return recusa(409, "Só o 2º passa a 1º.");
   if (m.EncerradoEm || m.Inicio > hoje || m.Fim < hoje) return recusa(409, "Este cargo já acabou.");
   if (m.SituacaoMembro !== "EM_COMUNHAO" || ["DESLIGADO", "FALECIDO"].includes(m.Status)) return recusa(409, "Só quem está em comunhão pode passar a 1º.");

@@ -185,6 +185,11 @@ function concessoesQuePoem(concessoes, alvo) {
   return [];
 }
 const podePor = (concessoes, alvo) => concessoesQuePoem(concessoes, alvo).length > 0;
+// NINGUÉM SE PÕE NUM CARGO (o portão da Estrutura de 15/12/2026, B-3 e I-1; decisão dele): fica a regra da r36 (quem tem a Estrutura naquele nível põe a
+// diretoria e os cargos), mas ninguém põe a SI MESMO em cargo nenhum: no "Dar a posse", no "O 2º passa a 1º", no acesso sem cargo e na virada. Sem isso,
+// quem tem a Estrutura sem o Financeiro se punha de tesoureiro e ganhava o Financeiro sozinho (a mesma pessoa não dá e recebe o acesso).
+const NINGUEM_SE_POE = "Ninguém põe a si mesmo num cargo. Peça a outra pessoa que tenha a Estrutura.";
+const poeASiMesmo = (visao, membroId) => !!visao && visao.membroId != null && membroId != null && Number(visao.membroId) === Number(membroId);
 
 // O pedido de pôr no cargo: { cargoId, posicao, lugar: { tipo, id }, membroId, inicio, fim? }. Devolve os campos limpos ou { erro } (a mensagem da tela).
 // "Começa em": hoje ou depois, até o ano que vem (a diretoria do ano seguinte pode ser cadastrada antes); "Termina em": 31/12 do mesmo ano, ou antes
@@ -263,4 +268,4 @@ function marcarQuemPreenche(diretoria, cargos, concessoes, nivelDoCargo, congreg
 }
 
 module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
-  podePor, concessoesQuePoem, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };
+  podePor, concessoesQuePoem, NINGUEM_SE_POE, poeASiMesmo, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };

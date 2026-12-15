@@ -70,7 +70,11 @@
     { chave: "resumo", rotulo: "Resumo" }, { chave: "diretoria", rotulo: "Diretoria" }, { chave: "cultos", rotulo: "Cultos e pontos de culto" },
     { chave: "endereco", rotulo: "Endereço e site" }, { chave: "historico", rotulo: "Histórico" }
   ];
-  const abasCelular: { valor: AbaFicha; rotulo: string }[] = [{ valor: "resumo", rotulo: "Resumo" }, { valor: "diretoria", rotulo: "Diretoria" }, { valor: "cultos", rotulo: "Cultos" }, { valor: "endereco", rotulo: "Endereço" }];
+  // #163 (o notebook é o padrão, 11/12/2026): o celular tem as mesmas 5 partes; o Histórico, como no notebook
+  const abasCelular: { valor: AbaFicha; rotulo: string }[] = [{ valor: "resumo", rotulo: "Resumo" }, { valor: "diretoria", rotulo: "Diretoria" }, { valor: "cultos", rotulo: "Cultos" },
+    { valor: "endereco", rotulo: "Endereço" }, { valor: "historico", rotulo: "Histórico" }];
+  // "Ver no site": a congregação e a área sempre; a Geral, na aba do endereço (r37; nas outras, as ações dela, da r32). O mesmo no celular (#163).
+  const verSite = $derived(!!ficha?.congregacao.site && (!geral || aba === "endereco"));
   // "Cultos e pontos de culto" abre a tela dos cultos (r34-cultos), a mesma do menu
   const irAba = (a: AbaFicha) => (a === "cultos" ? ir({ tela: "cultos", congregacaoId: alvo }) : ir({ tela: "ficha", congregacaoId: alvo, aba: a }));
   // o "Preencher ›" leva ao formulário do cargo vago (r32-posse), com o cargo e o lugar já escritos
@@ -90,6 +94,19 @@
   });
 </script>
 
+<!-- r37FichaCab: "Vendo: Vila Nova ▾" (o ícone da igreja; a lista mostra o número de abertura); a área e a Geral, no notebook e no celular (#163) -->
+{#snippet vendo(nome: string)}
+  <label class="vendo">
+    <Icone nome="igreja" tam={16} traco={2} /><span class="suave">Vendo:</span><strong>{nome}</strong><Icone nome="setaBaixo" tam={14} traco={2} />
+    <select aria-label="Ver outra congregação" value={alvo} onchange={(e) => ir({ tela: "ficha", congregacaoId: Number(e.currentTarget.value), aba }, true)}>
+      {#each outras as o (o.id)}<option value={o.id}>{o.numero ? `${o.numero} · ` : ""}{o.nome}</option>{/each}
+    </select>
+  </label>
+{/snippet}
+{#snippet verNoSite(site: string)}
+  <a class="botao-linha" href={"https://" + site} target="_blank" rel="noopener noreferrer"><Icone nome="globo" tam={17} traco={2} />Ver no site</a>
+{/snippet}
+
 {#if !alvo}
   <Estado tipo="vazio" texto="Nenhuma congregação no seu alcance." />
 {:else if erro}
@@ -103,27 +120,22 @@
       <div class="topo-cel">
         <h1>{c.nome}{c.numero ? ` · nº ${c.numero}` : ""}</h1>
         <p>{subCelular}</p>
+        <!-- #163: o "Vendo:" e o "Ver no site" do alto do notebook, embaixo do nome -->
+        {#if outras.length > 1 || verSite}
+          <div class="acoes-cel">{#if outras.length > 1}{@render vendo(c.nome)}{/if}{#if verSite && c.site}{@render verNoSite(c.site)}{/if}</div>
+        {/if}
       </div>
-      <Opcoes rotulo="Partes da ficha" pequenas opcoes={abasCelular} valor={abasCelular.some((a) => a.valor === aba) ? aba : "resumo"} onescolher={irAba} />
+      <Opcoes rotulo="Partes da ficha" pequenas opcoes={abasCelular} valor={aba} onescolher={irAba} />
     {:else}
       <Cabecalho {titulo} sub={linhaSub}>
         {#snippet acoes()}
-          {#if outras.length > 1}
-            <!-- r37FichaCab: "Vendo: Vila Nova ▾" (o ícone da igreja; a lista mostra o número de abertura) -->
-            <label class="vendo">
-              <Icone nome="igreja" tam={16} traco={2} /><span class="suave">Vendo:</span><strong>{c.nome}</strong><Icone nome="setaBaixo" tam={14} traco={2} />
-              <select aria-label="Ver outra congregação" value={alvo} onchange={(e) => ir({ tela: "ficha", congregacaoId: Number(e.currentTarget.value), aba }, true)}>
-                {#each outras as o (o.id)}<option value={o.id}>{o.numero ? `${o.numero} · ` : ""}{o.nome}</option>{/each}
-              </select>
-            </label>
-          {/if}
+          {#if outras.length > 1}{@render vendo(c.nome)}{/if}
           <!-- r32-ficha: os dois botões que só a Geral tem (F10b); na aba do endereço, o "Ver no site" (r37) -->
           {#if geral && aba !== "endereco"}
             <Botao tipo="linha" icone="transferir" onclick={() => ir({ tela: "mudar", congregacaoId: c.id })}>Mudar de área</Botao>
             <Botao tipo="linha" icone="saida" onclick={() => ir({ tela: "juntar", congregacaoId: c.id })}>Fechar ou juntar</Botao>
           {/if}
-          <!-- "Ver no site": a congregação e a área sempre; a Geral, na aba do endereço (r37; nas outras, as ações dela, da r32) -->
-          {#if c.site && (!geral || aba === "endereco")}<a class="botao-linha" href={"https://" + c.site} target="_blank" rel="noopener noreferrer"><Icone nome="globo" tam={17} traco={2} />Ver no site</a>{/if}
+          {#if verSite && c.site}{@render verNoSite(c.site)}{/if}
         {/snippet}
       </Cabecalho>
       <nav class="abas" aria-label="Partes da ficha">
@@ -196,7 +208,8 @@
                 <dt>No site</dt><dd>{c.site ?? "—"}</dd>
               </dl>
             </Cartao>
-            <Cartao titulo="As pessoas" nota="o dirigente e a secretaria veem">
+            <!-- o título fica inteiro numa linha; a nota é que quebra, à direita (PARA CONFERIR da f6: "As pessoas" quebrava em 2 linhas a 1280 px) -->
+            <div class="pessoas"><Cartao titulo="As pessoas" nota="o dirigente e a secretaria veem">
               <dl class="dados">
                 {#if geral}
                   <dt>Pessoas</dt><dd>{n(ficha.pessoas.membros)} membros · {n(ficha.pessoas.congregados)} congregados · {n(ficha.pessoas.criancas)} crianças</dd>
@@ -206,7 +219,7 @@
                   <dt>Crianças</dt><dd>{n(ficha.pessoas.criancas)}</dd>
                 {/if}
               </dl>
-            </Cartao>
+            </Cartao></div>
             {#if !geral}
               <p class="info"><Icone nome="ajudaQ" tam={17} traco={2} /><span>O dinheiro e o patrimônio de {c.nome} ficam no Financeiro, para a tesouraria e a Geral.</span></p>
             {/if}
@@ -238,6 +251,13 @@
   /* o select de verdade por cima, transparente: o teclado, o leitor de tela e a lista do sistema continuam */
   .vendo select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
   .vendo:focus-within { outline: 3px solid #FFB800; outline-offset: 2px; }
+  .acoes-cel { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .acoes-cel .vendo, .acoes-cel .botao-linha { height: 36px; font-size: 13px; }
+  .acoes-cel .vendo { flex: 1 1 auto; min-width: 0; }
+  .acoes-cel .vendo strong { max-width: none; flex: 1; min-width: 0; white-space: nowrap; }
+  .acoes-cel .botao-linha { padding: 0 12px; }
+  .pessoas :global(.topo h2) { flex: none; }
+  .pessoas :global(.topo .nota) { flex: 1; min-width: 0; white-space: normal; text-align: right; line-height: 1.3; }
   .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--sv-borda); overflow-x: auto; scrollbar-width: none; }
   .abas button { font: inherit; font-size: 14px; font-weight: 500; color: var(--sv-suave); background: transparent; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px 9px;
     cursor: pointer; white-space: nowrap; }

@@ -59,9 +59,9 @@ module.exports = async function provarLotes(f) {
   "cadastro: o cartão dos três campos, com o aviso e o cadeado", t.slice(0, 900));
   ok(/Os lotes Lote 2026 · 200 blocos 100 pulados folhas 60\.001 a 70\.000 · blocos 1\.200 a 1\.399 200 chegaram · 0 entregues/.test(t)
     && /Lote 2025 · 200 blocos todos chegaram folhas 50\.001 a 60\.000 · blocos 1\.000 a 1\.199 200 chegaram · 186 entregues/.test(t), "cadastro: os lotes, como no desenho", t);
-  // #163 (15/12/2026): o link "Os blocos ›" volta (o m4 o tinha tirado), nos lotes que já tiveram chegada: é o caminho dos blocos e da trilha
-  // de um lote depois do dia da chegada, no notebook e no celular
-  ok(await quantos(s.page, "Os blocos ›") === 2, "cadastro: \"Os blocos ›\" nos dois lotes que já chegaram", await quantos(s.page, "Os blocos ›"));
+  // m4 do portão (decisão dele de 11/12/2026): no notebook o link "Os blocos ›" fica fora (o desenho não o tem); a #163 o põe SÓ no celular
+  // (o portão da #163, I-1, 15/12/2026)
+  ok(await quantos(s.page, "Os blocos ›") === 0, "cadastro: sem o link \"Os blocos ›\" no notebook (fora do desenho)", await quantos(s.page, "Os blocos ›"));
   // a trava do pedido: o lote 2026 já recebeu os 200 blocos do pedido (nada mais chega); o desfazer só no que não tem bloco entregue (o 2025 tem 186)
   ok(await quantos(s.page, "Marcar a chegada ›") === 0 && await quantos(s.page, "Desfazer a chegada") === 1, "cadastro: o lote 2026 sem \"Marcar a chegada\", com o desfazer; o 2025 sem nenhum");
   ok((await botao(s.page, "Cadastrar o lote"))?.desligado === true, "cadastro: sem os três campos, o botão fica parado");
@@ -222,7 +222,7 @@ module.exports = async function provarLotes(f) {
   await clicar(s.page, "Cadastrar lote da gráfica");
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(/Lote 2026 · 200 blocos 100 pulados folhas 60\.001 a 70\.000 · blocos 1\.200 a 1\.399 100 chegaram · 1 entregues Os blocos › Marcar a chegada ›/.test(t) && await quantos(s.page, "Desfazer a chegada") === 0,
+  ok(/Lote 2026 · 200 blocos 100 pulados folhas 60\.001 a 70\.000 · blocos 1\.200 a 1\.399 100 chegaram · 1 entregues Marcar a chegada ›/.test(t) && await quantos(s.page, "Desfazer a chegada") === 0,
     "2ª remessa: o lote com a 1ª remessa e um bloco entregue oferece marcar a chegada (sem o desfazer)", t.slice(0, 1600));
   l0 = pedidos(s.api, LOTES).length;
   await clicar(s.page, "Marcar a chegada ›");

@@ -272,7 +272,7 @@
     {:else if geral}
       {#if celular}
         <div class="caixas">
-          <section class="cx geral-cx toda"><span class="rot"><Icone nome="banco" tam={15} traco={2} />{geral.numeros[0]?.rotulo ?? ""}</span><strong>{emReais(geral.numeros[0]?.valor ?? 0)}</strong><span class="sub">{geral.numeros[0]?.sub ?? ""}</span></section>
+          <section class="cx geral-cx toda"><span class="rot"><Icone nome="banco" tam={15} traco={2} />{geral.numeros[0]?.rotulo ?? ""}</span><strong class:verm={(geral.numeros[0]?.valor ?? 0) < 0}>{saldoTexto(geral.numeros[0]?.valor ?? 0)}</strong><span class="sub">{geral.numeros[0]?.sub ?? ""}</span></section>
           <section class="cx geral-cx"><span class="rot"><Icone nome="banco" tam={15} traco={2} />Das congregações</span><strong>{emReais(geral.numeros[1]?.valor ?? 0)}</strong><span class="sub">a Geral não gasta</span></section>
           <section class="cx geral-cx"><span class="rot"><Icone nome="dinheiro" tam={15} traco={2} />Da Geral</span><strong class:verm={(geral.numeros[2]?.valor ?? 0) < 0}>{saldoTexto(geral.numeros[2]?.valor ?? 0)}</strong><span class="sub">pode usar</span></section>
         </div>

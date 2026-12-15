@@ -2,7 +2,7 @@
      lote da gráfica" da tela dos blocos. Só a Tesouraria Geral. Três campos (o ano, quantos blocos e a primeira folha); os blocos são sempre de 50
      folhas e o número de cada um sai sozinho da primeira folha (80.001 → 1.600). À esquerda os campos e os lotes já cadastrados; à direita a conta
      que o sistema faz e o botão. No celular, o formulário e a conta, um embaixo do outro, e os lotes por último (o desenho do celular não traz os
-     lotes; #163, a regra dele de 11/12/2026, toda função do notebook vai ao celular: a prévia dos blocos e o "Os blocos ›" também). Quem só vê o Financeiro (#142) não chega aqui: o botão não aparece para ele. Em cada lote, o "Desfazer a chegada" (fora do desenho,
+     lotes; #163, a regra dele de 11/12/2026, toda função do notebook vai ao celular: a prévia dos blocos e o "Os blocos ›", este só no celular: no notebook ficou fora pelo m4 da #155). Quem só vê o Financeiro (#142) não chega aqui: o botão não aparece para ele. Em cada lote, o "Desfazer a chegada" (fora do desenho,
      decisão dele de 11/12/2026): um link discreto e o cartão que pergunta antes, com o Cancelar e o botão vermelho, como em lancamentos/Digitais;
      só enquanto nenhum bloco do lote foi entregue (o servidor confere também as folhas registradas e diz o porquê da recusa). -->
 <script lang="ts">
@@ -141,7 +141,7 @@
           <div class="l1"><strong>{s.titulo}</strong><span class="etiqueta {s.tom}">{s.etiqueta}</span></div>
           <div class="l2">{s.folhas}</div>
           <div class="l3"><span>{s.linha}</span>
-            {#if s.blocos}<button type="button" class="link" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "blocos", id: l.id } })}>Os blocos ›</button>{/if}
+            {#if s.blocos && celular}<button type="button" class="link" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "blocos", id: l.id } })}>Os blocos ›</button>{/if}
             {#if s.chegada && !soVe}<button type="button" class="link" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "chegada", id: l.id } })}>Marcar a chegada ›</button>{/if}
             {#if s.desfazer && !soVe && desfazendo !== l.id}<button type="button" class="link-excluir" onclick={() => abrirDesfazer(l.id)}>Desfazer a chegada</button>{/if}
           </div>

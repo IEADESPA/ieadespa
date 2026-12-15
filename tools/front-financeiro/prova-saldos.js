@@ -166,6 +166,14 @@ module.exports = async function provarSaldos(f) {
   ok(t.startsWith("Conta geral e caixa R$ 186.540,00"), "celular: voltar mostra a lista de novo", t.slice(0, 120));
   for (const w of [360, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `celular ${w}: os 3 números e a lista`); }
   await fechar(s, "saldo geral (celular)");
+  // o portão da #163 (M-1, 15/12/2026): com a conta geral negativa, o 1º número escreve o sinal como o notebook ("− R$ 50,00"), em vermelho
+  s = await abrir("geral", "celular", { ...R26, departamentos: -186590 });
+  await irMenu(s, "Saldo das congregações");
+  t = await textoTela(s.page);
+  ok(t.startsWith("Conta geral e caixa − R$ 50,00 os departamentos e secretarias devem R$ 186.590,00 à conta geral")
+    && await s.page.evaluate(() => document.querySelector(".geral-cx.toda strong")?.classList.contains("verm")),
+  "celular: a conta geral negativa escreve \"− R$ 50,00\", em vermelho, como o notebook", t.slice(0, 160));
+  await fechar(s, "saldo geral negativo (celular)");
 
   // ================= a Tesouraria Geral com o dinheiro dos departamentos e das secretarias (issue #86; o portão, M4) =================
   // a conta geral guarda também o livro deles: entra no 1º número, à parte (o texto do plano); "É das congregações" e "É da Geral" não mudam

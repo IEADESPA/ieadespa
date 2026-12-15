@@ -188,6 +188,16 @@ module.exports = async function provarCaixa(f) {
       && /12h05 A espécie virou Pix virou Pix na conta geral · comprovante Espécie ?− 11\.860,00 Pix ?\+ 11\.860,00/.test(t)
       && /14h05 Betel · repassou por Pix recibo nº 2026-1189 Pix ?\+ 2\.400,00/.test(t), `celular ${w} p3: o livro do caixa embaixo do cartão`, t.slice(t.indexOf("O livro do caixa"), t.indexOf("O livro do caixa") + 700));
     await semCortes(ok, s.page, `celular ${w} p3: o caixa`);
+    // o portão da #163 (M-3, 15/12/2026): o "comprovante" do livro com área de toque de 44 px (era 15), e o toque 3 px para dentro da beirada
+    // de cima e da de baixo cai nele (nada o recorta)
+    const toque = await s.page.evaluate(() => {
+      const b = [...document.querySelectorAll("#financeiroRaiz button.link")].find((x) => x.textContent.trim() === "comprovante");
+      if (!b) return null;
+      b.scrollIntoView({ block: "center" });
+      const r = b.getBoundingClientRect(), x = r.left + r.width / 2;
+      return { alt: Math.round(r.height), larg: Math.round(r.width), cima: document.elementFromPoint(x, r.top + 3) === b, baixo: document.elementFromPoint(x, r.bottom - 3) === b };
+    });
+    ok(toque && toque.alt >= 44 && toque.cima && toque.baixo, `celular ${w} p3: o "comprovante" do livro com 44 px de toque`, toque);
     if (w === 360 && process.env.FOTOS) {
       await s.page.evaluate(() => document.querySelector("#financeiroRaiz .livro")?.scrollIntoView({ block: "start" }));
       await s.page.screenshot({ path: path.join(process.env.FOTOS, "construido-163-caixa-livro-360.png") });

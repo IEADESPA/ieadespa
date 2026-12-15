@@ -263,6 +263,9 @@
   .cel .hora { grid-area: hora; align-self: start; padding-top: 1px; }
   .cel .oq { grid-area: oq; }
   .cel .oq .t, .cel .oq .s { white-space: normal; flex-wrap: wrap; }
+  /* o "comprovante" do livro: 44 px de toque no telefone sem mudar a linha (o enchimento some na margem negativa; o portão da #163, M-3) */
+  .cel .oq .s { overflow: visible; }
+  .cel .oq .s .link { display: inline-block; position: relative; padding: 15px 0; margin: -15px 0; }
   .cel .val.esp { grid-area: esp; }
   .cel .val.pix { grid-area: pix; }
   .cel .val { white-space: nowrap; font-size: 12.5px; }

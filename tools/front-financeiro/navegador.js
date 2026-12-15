@@ -11,10 +11,12 @@
 // Issue #86 (03/12/2026): os departamentos e as secretarias (prova-departamentos.js; dados-departamentos.js) e o grupo deles nos saldos de abertura.
 // Issue #142 (09/12/2026): quem só VÊ o Financeiro (o Secretário Geral, "financeiro_ver"): cada tela em que a Geral grava, sem nenhum botão de lançar,
 //   fechar ou pagar (prova-so-ver.js; o perfil "soVer", com os dados da Geral). SO=sover.
+// Issue #155 (10/12/2026): o lote da gráfica, o cadastro (r27) e a chegada com os números pulados (r28), e o "Imprimir" do recibo do repasse
+//   (prova-lotes.js; a API simulada em dados-lotes.js, com a regra do servidor). SO=lotes; com FOTOS=<pasta>, as fotos do construído.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos ou SO=sover roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=sover ou SO=lotes roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -31,6 +33,7 @@ const { apiCaixa } = require("./dados-caixa.js");
 const { apiSaldos } = require("./dados-saldos.js");
 const { apiAberturas } = require("./dados-aberturas.js");
 const { apiDepartamentos } = require("./dados-departamentos.js");
+const { apiLotes } = require("./dados-lotes.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const provarRepasses = require("./prova-repasses.js");
@@ -39,6 +42,7 @@ const provarSaldos = require("./prova-saldos.js");
 const provarAberturas = require("./prova-aberturas.js");
 const provarDepartamentos = require("./prova-departamentos.js");
 const provarSoVer = require("./prova-so-ver.js");
+const provarLotes = require("./prova-lotes.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -186,8 +190,9 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
   const repasses = apiRepasses(nivel, opcoes);
   const caixa = apiCaixa(nivel, opcoes);
   const saldos = apiSaldos(nivel, opcoes);
+  const lotes = apiLotes(nivel, opcoes);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
-    saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado };
+    saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, lotes: lotes.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
@@ -204,6 +209,8 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
     if (rd) return rd;
     const ra = aberturas.responder(metodo, u, corpo);
     if (ra) return ra;
+    const rlo = lotes.responder(metodo, u, corpo);
+    if (rlo) return rlo;
     if (p === "/api/financeiro/blocos" && metodo === "GET") {
       if (opcoes.listaFalha) return { status: 500, corpo: { sucesso: false, mensagem: "Falha simulada." } };
       // os vazios da r30: antes do primeiro lote, ou a procura que nada acha (99.999)
@@ -1468,6 +1475,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "sover") {
       console.log("Quem só vê o Financeiro (#142: o Secretário Geral)");
       await provarSoVer({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "lotes") {
+      console.log("O lote da gráfica (#155: o cadastro e a chegada com os números pulados) e o Imprimir do recibo");
+      await provarLotes({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
   } finally {
     await nav.close();

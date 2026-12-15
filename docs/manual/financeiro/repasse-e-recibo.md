@@ -71,8 +71,11 @@ O recibo do repasse tem uma via só. Nele estão:
 - embaixo, **Código do recibo** e "Emitido pelo sistema em (data e hora), por (quem aceitou) · uma via só".
 
 O código fica impresso no recibo. Com a 2ª leva, ele e o QR vão servir para qualquer pessoa conferir se o papel é
-verdadeiro. Até lá, o recibo se vê de novo em **Os repasses do mês**, no botão **Ver**. O sistema ainda não tem um botão
-próprio de imprimir o recibo.
+verdadeiro. Até lá, o recibo se vê de novo em **Os repasses do mês**, no botão **Ver**.
+
+**Imprimir o recibo:** na janela do recibo aceito, toque em **Imprimir**. O recibo sai numa folha A4, do jeito que aparece
+na tela, com o código impresso embaixo (o QR volta com a 2ª leva). Na prévia, antes de aceitar, o botão não aparece: o
+recibo só existe depois do aceite.
 
 ## 4. A área
 

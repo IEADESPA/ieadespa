@@ -4,6 +4,17 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## Na próxima ida à produção (ramo `fin-lote-155`; a data entra no dia do merge)
+
+O lote da gráfica (#155).
+
+- **Financeiro, lote da gráfica (#155):** a Tesouraria Geral cadastra o lote de blocos que a gráfica imprime e marca a
+  chegada digitando as faixas que vieram de verdade; os números que a gráfica pulou não viram bloco e, se ela os mandar
+  depois, entram no mesmo lote, até o tanto pedido. O sistema recusa, antes de salvar, a faixa antes do pedido, acima do
+  tanto pedido ou longe dele, e a data antes do cadastro do lote. Digitou errado? "Desfazer a chegada" volta o lote a
+  esperar a gráfica, enquanto nenhum bloco foi entregue.
+- **Financeiro, recibo do repasse (#155):** o recibo aceito sai impresso numa folha A4, com o código.
+
 ## 11/12/2026
 
 O Membros foi à produção de novo (PR #160).
@@ -23,6 +34,14 @@ O Membros foi à produção de novo (PR #160).
   fichas; sem essa permissão, o desfazer explica o motivo e não estraga nada.
 - **Membros, importação (#79):** o ensaio com 300 pessoas inventadas rodou e foi medido: 276 entraram e 24 ficaram de fora, como
   o esperado.
+
+Correções do Membros e do acesso (PR #162).
+
+- **Membros, fila de cadastros (#156):** quando outra secretaria grava no mesmo instante, o "Completar e aceitar" guarda o que
+  foi digitado e pede para tentar de novo, em vez de dar erro; e, se outra pessoa já resolveu o cadastro, o aviso fica na tela
+  com o nome da pessoa.
+- **Acesso (#157):** o acesso que vence num dia vale até a meia-noite desse dia, no horário de Belém, em todo o sistema (antes,
+  em algumas telas e avisos, acabava às 21h).
 
 ## 10/12/2026
 

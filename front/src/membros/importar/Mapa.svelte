@@ -1,7 +1,8 @@
 <!-- O mapa das colunas (r27): cada coluna da planilha vai para um campo da ficha. As 11 colunas de sempre já vêm ligadas; a coluna "a mais"
-     (fora das de sempre) fica em amarelo para a Geral escolher o campo, ou "não usar". No celular, só as 3 primeiras e as a mais
-     ("+ N colunas já ligadas sozinhas"). -->
+     (fora das de sempre) fica em amarelo para a Geral escolher o campo, ou "não usar". No celular, as 3 primeiras e as a mais; o resto
+     ("+ N colunas já ligadas sozinhas") abre num toque, para a Geral mudar qualquer coluna, como no notebook (portão de 15/12, B-1). -->
 <script lang="ts">
+  import { tick } from "svelte";
   import Icone from "../../comum/Icone.svelte";
   import type { CampoColuna, ColunaArquivo } from "./importar";
 
@@ -26,7 +27,16 @@
     if (c === "cpf") return { texto: "aparece mascarado", extra: false };
     return { texto: "", extra: false };
   }
-  const visiveis = $derived(lista.filter((_, i) => !celular || i < 3 || extras[i]));
+  let todas = $state(false);
+  let caixa: HTMLDivElement | undefined = $state();
+  const visiveis = $derived(lista.filter((_, i) => !celular || todas || i < 3 || extras[i]));
+  // abre o resto e leva o foco à primeira coluna que estava escondida (o botão some)
+  async function abrirTodas() {
+    const primeira = lista.findIndex((_, i) => !(i < 3 || extras[i]));
+    todas = true;
+    await tick();
+    caixa?.querySelectorAll("select")[primeira]?.focus();
+  }
   const escondidas = $derived(lista.length - visiveis.length);
   const valor = (i: number): string => escolha[i] ?? "";
   function trocar(i: number, v: string) { escolha[i] = v || null; }
@@ -44,7 +54,7 @@
 {/snippet}
 
 {#if celular}
-  <div class="cel">
+  <div class="cel" bind:this={caixa}>
     {#each visiveis as col (col.indice)}
       <div class="lin-cel">
         <span class="mono">{col.coluna}</span>
@@ -53,7 +63,11 @@
       </div>
     {/each}
   </div>
-  {#if escondidas > 0}<p class="mais">+ {escondidas} {escondidas === 1 ? "coluna já ligada sozinha" : "colunas já ligadas sozinhas"}</p>{/if}
+  {#if escondidas > 0}
+    <button type="button" class="mais" onclick={abrirTodas}>
+      <span>+ {escondidas} {escondidas === 1 ? "coluna já ligada sozinha" : "colunas já ligadas sozinhas"}</span><span class="ver">Ver e mudar <Icone nome="setaBaixo" tam={14} traco={2.2} /></span>
+    </button>
+  {/if}
 {:else}
   <div class="tab" role="table" aria-label="O mapa das colunas">
     <div class="cab" role="row"><span role="columnheader">Coluna da planilha</span><span aria-hidden="true"></span><span role="columnheader">Campo da ficha</span><span role="columnheader">O que o sistema faz</span></div>
@@ -90,5 +104,8 @@
   .cel { display: flex; flex-direction: column; }
   .lin-cel { display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); gap: 6px; align-items: center; min-height: 36px; }
   .lin-cel + .lin-cel { border-top: 1px solid var(--sv-linha); }
-  .mais { font-size: 12px; color: var(--sv-suave); }
+  .mais { all: unset; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; width: 100%; min-height: 44px;
+    border-top: 1px solid var(--sv-linha); font-size: 12px; color: var(--sv-suave); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .mais:focus-visible { outline: 3px solid var(--sv-ouro); outline-offset: 2px; border-radius: 6px; }
+  .ver { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--sv-link); }
 </style>

@@ -1,6 +1,6 @@
 <!-- 8. AS CARTEIRINHAS — a tela inicial (rodada 11, opção 1: os modelos em cartões grandes). A Secretaria Geral vê os modelos (editar abre o editor) e,
      embaixo, as carteirinhas de cada congregação; a secretaria local vê os modelos só para ver e a lista "para imprimir" da congregação dela, com o material
-     (papel ou PVC) e frente e verso. No celular, as pílulas Modelos, Imprimir e Bloqueadas; os modelos se criam e se mudam no computador. -->
+     (papel ou PVC) e frente e verso. No celular, as pílulas Modelos, Imprimir e Bloqueadas; os modelos se criam e se editam no computador (usar um guardado, também no celular: #163). -->
 <script lang="ts">
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
@@ -178,9 +178,10 @@
     {#if m.desenho}<div class="previa"><CartaoFisico desenho={m.desenho} lado="frente" dados={exemplo(m)} arte={m.arteFrente} mm={celular ? 3.85 : grande ? 3.3 : 2.45} sombra /></div>{/if}
     <strong>{m.nome}</strong>
     <small>{m.ativo ? (m.publico === "OUTRO" ? "não sai sozinho" : `usado por ${numero(m.usadoPor)}`) : `guardado · ${ROTULO_PUBLICO[m.publico].toLowerCase()}`}</small>
-    {#if geral && !celular}
+    <!-- editar o modelo é a personalização da credencial: só no computador (a exceção dele de 11/12/2026); usar um modelo guardado, também no celular (#163) -->
+    {#if geral && (!celular || !m.ativo)}
       <div class="acoes-modelo">
-        <Botao tipo="linha" tam="pequeno" icone="lapis" onclick={() => ir({ tela: "editor", modeloId: m.modeloId })}>Editar o modelo</Botao>
+        {#if !celular}<Botao tipo="linha" tam="pequeno" icone="lapis" onclick={() => ir({ tela: "editor", modeloId: m.modeloId })}>Editar o modelo</Botao>{/if}
         {#if !m.ativo}<Botao tipo="texto" tam="pequeno" ocupado={ativando === m.modeloId} onclick={() => usar(m)}>Usar este modelo</Botao>{/if}
       </div>
     {/if}
@@ -201,7 +202,7 @@
 {/snippet}
 
 {#snippet listaGuardados()}
-  {#if geral && guardados.length && !celular}
+  {#if geral && guardados.length}
     <h4 class="secao">Modelos guardados (não saem sozinhos)</h4>
     <div class="modelos menores">{#each guardados as m (m.modeloId)}{@render cartaoModelo(m, false)}{/each}</div>
   {/if}
@@ -318,8 +319,9 @@
     <Pilulas rotulo="Carteirinhas" ativa={aba} onescolher={(k) => (aba = k)} cheias={false}
       itens={[{ chave: "modelos", rotulo: "Modelos" }, { chave: "imprimir", rotulo: "Imprimir" }, { chave: "bloqueadas", rotulo: "Bloqueadas", n: (congAtual !== null ? bloqueadas.length : totalBloq) || undefined }]} />
     {#if aba === "modelos"}
-      <Aviso tom="info"><strong>Os modelos se criam e se mudam no computador.</strong> Aqui você confere como estão.</Aviso>
+      <Aviso tom="info"><strong>Os modelos se criam e se editam no computador.</strong> Aqui você confere como estão.</Aviso>
       {@render listaModelos()}
+      {@render listaGuardados()}
     {:else if aba === "imprimir"}
       {#if congAtual === null && visaoTabela}{@render tabela()}
       {:else if congAtual !== null}

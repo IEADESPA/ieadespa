@@ -11,6 +11,7 @@ const R = require("./finRepasses");
 const regra = require("./finMural");
 const lancamentos = require("./finLancamentosDb");
 const { dirigenteDa } = require("./cuidadoPastoralDb");
+const { acessoVigente } = require("./dataBrasilia");
 
 // os cargos da tesouraria numa congregação (o "Tesoureiro Local" da migração 043; o "Tesoureiro" posto com o escopo da congregação)
 const PAPEIS_DA_TESOURARIA = ["Tesoureiro Local", "Tesoureiro"];
@@ -37,7 +38,7 @@ async function tesourariaDa(pool, congregacaoId) {
   const r = (await pool.request().input("c", sql.Int, congregacaoId).input("p1", sql.NVarChar(100), PAPEIS_DA_TESOURARIA[0]).input("p2", sql.NVarChar(100), PAPEIS_DA_TESOURARIA[1]).query(`
     SELECT TOP 1 m.Nome, m.Sexo FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome IN (@p1, @p2)
     JOIN MembroReferencia m ON m.MembroId = l.MembroId
-    WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND m.Status = 'ATIVO' AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+    WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND m.Status = 'ATIVO' AND ${acessoVigente("l")}
     ORDER BY l.LiderancaId DESC`)).recordset[0];
   return r ? { nome: r.Nome, sexo: r.Sexo || null } : null;
 }

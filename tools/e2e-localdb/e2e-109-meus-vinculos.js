@@ -1,6 +1,7 @@
 // e2e-109-meus-vinculos.js — "SÓ A SECRETARIA LIGA" (M-1 da #90, decisão do responsável de 09/12/2026; ramo membros-ajustes-0912) contra o SQL Server de
-// verdade. Base sem a migração 191: cenario-500-190 ou cenario-prod-membros (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-109-meus-vinculos.js`);
-// monta o próprio cenário e aplica a 191 depois dos vínculos antigos, como o deploy da #144. Só dados de mentira. Cobre:
+// verdade. Base cenario-prod-membros, sem a 191 ou já com ela (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-109-meus-vinculos.js`); monta o
+// próprio cenário e aplica a 191 depois dos vínculos antigos, como o deploy da #144 (na base que já a tem, os vínculos antigos entram com a marca que a
+// 191 lhes daria, e a 191 não age de novo). Só dados de mentira. Cobre:
 //   1. a secretaria da congregação liga a ficha do membro à de um parente (GestaoVinculosFamiliares), como sempre;
 //   2. a lista do membro (MeusVinculosFamiliares, a da tela antiga "Meus vínculos" e a da Minha vida) só traz o parente que a secretaria ligou: o que ele
 //      mesmo ligou antes (o autoatendimento antigo, CriadoPor = a própria ficha, marcado pela 191) e o que outro membro ligou a ele não mostram o nome;
@@ -40,11 +41,16 @@ async function principal() {
   const tipo = await escalar("SELECT TOP 1 TipoVinculoId FROM TiposVinculoFamiliar ORDER BY TipoVinculoId");
   ok(!!tipo, "há um tipo de vínculo no catálogo", tipo);
   // os vínculos de antes da decisão: o membro se ligou sozinho a alguém de outra congregação (CriadoPor = ele) e outro membro se ligou a ele (CriadoPor = o outro)
-  ok((await escalar("SELECT COL_LENGTH(N'dbo.VinculosFamiliares', N'PeloAutoatendimento')")) === null, "a base ainda sem a migração 191 (como a produção de antes da #144)");
-  await q("INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId, ResponsavelLegal, CriadoPor) VALUES (@a, @b, @t, 0, @a)", { a: ID.membro, b: ID.outraCong, t: tipo });
-  await q("INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId, ResponsavelLegal, CriadoPor) VALUES (@a, @b, @t, 0, @a)", { a: ID.outroMembro, b: ID.membro, t: tipo });
+  const jaTemA191 = (await escalar("SELECT COL_LENGTH(N'dbo.VinculosFamiliares', N'PeloAutoatendimento')")) !== null;
+  console.log(`  a base ${jaTemA191 ? "já tem a 191: os vínculos antigos entram com a marca que ela lhes daria" : "ainda sem a 191, como a produção de antes da #144"}`);
+  const vinculoAntigo = (a, b) => q(`INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId, ResponsavelLegal, CriadoPor${jaTemA191 ? ", PeloAutoatendimento" : ""})
+    VALUES (@a, @b, @t, 0, @a${jaTemA191 ? ", 1" : ""})`, { a, b, t: tipo });
+  await vinculoAntigo(ID.membro, ID.outraCong);
+  await vinculoAntigo(ID.outroMembro, ID.membro);
   // o deploy da #144: a 191 marca os dois como do autoatendimento antigo (desde ela, a lista do membro esconde pela marca, não por quem ligou)
   await aplicar(191);
+  ok(Number(await escalar("SELECT COUNT(*) FROM VinculosFamiliares WHERE MembroId IN (@a, @b) AND CriadoPor = MembroId AND PeloAutoatendimento = 1", { a: ID.membro, b: ID.outroMembro })) === 2,
+    "depois da 191, os dois vínculos do autoatendimento antigo estão marcados");
 
   const sec = L.LIDER(ID.secretaria, ["pessoas"], [NOME_A]);
   const membro = L.sessao(ID.membro, { via: "MEMBRO" });

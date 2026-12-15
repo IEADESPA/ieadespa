@@ -565,14 +565,20 @@ async function colunasParaVoltar(rq, t) {
     return { nome: c.name, tipo, ident: !!c.ident };
   });
 }
+// A coluna NOT NULL que chegou depois de a linha ser guardada (a junção feita antes da migração): a linha guardada não a tem, e o NULL do OPENJSON
+// derrubava o desfazer (o B-1 do portão da #144, 15/12/2026). Ela volta preenchida pelo que a própria linha diz. A marca do autoatendimento
+// (migração 191) segue a regra da 191: só é do autoatendimento o vínculo que uma das pontas ligou (CriadoPor); o resto, não.
+const SE_FALTAR = { VinculosFamiliares: { PeloAutoatendimento: "CASE WHEN CriadoPor IN (MembroId, MembroParenteId) THEN 1 ELSE 0 END" } };
 async function reinserirLinha(rq, mapa, t, json) {
   const cols = await colunasParaVoltar(rq, t);
   const temIdent = cols.some((c) => c.ident);
   const lista = cols.map((c) => q(c.nome)).join(", ");
+  const falta = SE_FALTAR[t] || {};
+  const valores = cols.map((c) => (falta[c.nome] ? `COALESCE(${q(c.nome)}, ${falta[c.nome]})` : q(c.nome))).join(", ");
   const com = cols.map((c) => `${q(c.nome)} ${c.tipo} '$.${c.nome.replace(/'/g, "''")}'`).join(", ");
   const inserir = () => rq().input("j", sql.NVarChar(sql.MAX), json).query(`
     ${temIdent ? `SET IDENTITY_INSERT dbo.${q(t)} ON;` : ""}
-    INSERT INTO dbo.${q(t)} (${lista}) SELECT ${lista} FROM OPENJSON(@j) WITH (${com});
+    INSERT INTO dbo.${q(t)} (${lista}) SELECT ${valores} FROM OPENJSON(@j) WITH (${com});
     ${temIdent ? `SET IDENTITY_INSERT dbo.${q(t)} OFF;` : ""}`);
   if (mapa && mapa.tabelas.has(t)) return comGatilhosDesligados(rq, mapa, t, inserir);
   return inserir();

@@ -1,6 +1,7 @@
 // e2e-144-vinculo-da-secretaria.js — a secretária que liga a PRÓPRIA ficha a um parente (#144, o P-4 do portão de 10/12/2026) contra o SQL Server de
-// verdade. Base: cenario-prod-membros (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-144-vinculo-da-secretaria.js`); o roteiro monta o próprio
-// cenário e aplica a migração 191 (duas vezes, como dois deploys, e uma terceira no fim). Só dados de mentira. Cobre:
+// verdade. Base: cenario-prod-membros, sem a 191 ou já com ela (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-144-vinculo-da-secretaria.js`); o
+// roteiro monta o próprio cenário e aplica a migração 191 (duas vezes, como dois deploys, e uma terceira no fim). Na base que já tem a 191, os vínculos
+// antigos entram com a marca que ela lhes daria (quem ligou é uma das pontas), e a 191 não age de novo. Só dados de mentira. Cobre:
 //   1. os vínculos de antes da 191: o do autoatendimento antigo (quem ligou = uma das pontas) ganha a marca; o da secretaria e o sem registro de quem ligou, não;
 //   2. a secretária liga a própria ficha à irmã pela tela da secretaria (GestaoVinculosFamiliares): as DUAS veem o vínculo no "Meus vínculos";
 //   3. o controle: o vínculo que OUTRA secretária liga continua aparecendo para as duas pontas;
@@ -40,8 +41,10 @@ async function principal() {
   await pessoa(ID.sara, "Sara Sem Registro E2E144", congA);
   const tipo = await escalar("SELECT TipoVinculoId FROM TiposVinculoFamiliar WHERE Codigo = 'IRMAO' AND Ativo = 1");
   ok(!!tipo, "o tipo \"Irmão/Irmã de\" está ativo no catálogo", tipo);
-  const antigo = (a, b, por) => q("INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId, ResponsavelLegal, CriadoPor) VALUES (@a, @b, @t, 0, @p)",
-    { a, b, t: tipo, p: por });
+  const jaTemA191 = (await escalar("SELECT COL_LENGTH(N'dbo.VinculosFamiliares', N'PeloAutoatendimento')")) !== null;
+  console.log(`  a base ${jaTemA191 ? "já tem a 191: os vínculos antigos entram com a marca que ela lhes daria" : "ainda sem a 191, como a produção de hoje"}`);
+  const antigo = (a, b, por) => q(`INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId, ResponsavelLegal, CriadoPor${jaTemA191 ? ", PeloAutoatendimento" : ""})
+    VALUES (@a, @b, @t, 0, @p${jaTemA191 ? ", @m" : ""})`, { a, b, t: tipo, p: por, m: por !== null && (por === a || por === b) ? 1 : 0 });
   await antigo(ID.lidia, ID.debora, ID.lidia);          // o autoatendimento antigo: a Lídia se ligou sozinha a alguém de outra congregação
   await antigo(ID.pedro, ID.lidia, ID.secretaria2);     // a secretaria ligou, antes da 191
   await antigo(ID.sara, ID.lidia, null);                // sem o registro de quem ligou (os muito antigos): vale como da secretaria

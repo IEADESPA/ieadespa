@@ -140,6 +140,16 @@ async function fichaLocal(largura) {
   await foto(s, "ficha-local-resumo");
   // a aba "Histórico" (o notebook tem; hoje mostra "em construção" nos dois)
   ok(await visivel(s.page, PILULA, "Histórico"), `${rot}: a pílula "Histórico" aparece`);
+  // as 5 pílulas quebram a linha bem: cada uma inteira dentro da fileira, nenhuma por cima da outra
+  const pilulas = await s.page.evaluate((sel) => {
+    const bs = [...document.querySelectorAll(sel)].filter((b) => b.offsetParent !== null);
+    const pai = bs[0] && bs[0].parentElement.getBoundingClientRect();
+    const r = bs.map((b) => b.getBoundingClientRect());
+    const dentro = r.every((x) => x.left >= pai.left - 0.5 && x.right <= pai.right + 0.5) && bs.every((b) => b.scrollWidth <= b.clientWidth + 1);
+    const sobrepoe = r.some((a, i) => r.some((b, j) => j > i && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5));
+    return { n: bs.length, dentro, sobrepoe };
+  }, PILULA);
+  ok(pilulas.n === 5 && pilulas.dentro && !pilulas.sobrepoe, `${rot}: as 5 pílulas inteiras, sem cortar nem sobrepor`, pilulas);
   ok(await clicar(s.page, PILULA, "Histórico"), `${rot}: toca em "Histórico"`);
   ok((await achar(s.page, PILULA, "Histórico"))?.marcado === "true", `${rot}: a pílula "Histórico" fica marcada`);
   ok((await textoTela(s.page)).includes("Esta parte da ficha já foi aprovada"), `${rot}: o Histórico mostra o mesmo do notebook (em construção)`);
@@ -188,6 +198,12 @@ async function endereco(largura) {
     if (nivel === "geral") await escolherVendo(s.page, "Vila Nova");
     ok(await clicar(s.page, PILULA, "Endereço"), `${rot}: toca em "Endereço"`);
     await s.page.waitForSelector(".sv.estrutura .end form", { timeout: 10000 }).catch(() => null);
+    // o CEP e o telefone inteiros à vista (a letra de 16 px do celular cortava o telefone ao lado do CEP: "(94) 90000-00…")
+    for (const [id, nome] of [["en-cep", "o CEP"], ["en-tel", "o telefone"]]) {
+      const c = await s.page.evaluate((i) => { const el = document.getElementById(i); return el ? { valor: el.value, cabe: el.scrollWidth <= el.clientWidth + 1, sw: el.scrollWidth, cw: el.clientWidth } : null; }, id);
+      ok(!!c && !!c.valor && c.cabe, `${rot}: ${nome} aparece inteiro no campo`, c);
+    }
+    if (FOTOS && nivel === "local") await s.page.screenshot({ path: path.join(FOTOS, `endereco-local-form-${largura}.png`) });   // nas 3 larguras
     const quem = await visivel(s.page, ".sv.estrutura .end h2", "Quem mudou o endereço");
     if (nivel === "geral") {
       ok(quem, `${rot}: o cartão "Quem mudou o endereço" aparece`);

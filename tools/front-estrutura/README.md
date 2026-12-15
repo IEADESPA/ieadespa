@@ -11,7 +11,9 @@ com dados de mentira nos formatos reais (`dados-celular.js`, a partir de `front/
 - **Ficha da congregação:** a parte "Histórico" (a mesma do notebook); o "Vendo:" da área e da Geral (escolher outra
   congregação pede a ficha dela ao servidor); o "Ver no site" (a congregação e a área sempre; a Geral, na aba do endereço,
   como no notebook).
-- **Endereço e site:** "Quem mudou o endereço" para a Geral (e a congregação continua sem ele).
+- **Endereço e site:** "Quem mudou o endereço" para a Geral (e a congregação continua sem ele); o CEP e o telefone
+  inteiros nos campos (a 360 px, cada um na sua linha; a 390 e a 412, lado a lado, como o desenho).
+- **As partes da ficha:** as 5 pílulas inteiras, sem cortar nem sobrepor (a 5ª desce para a 2ª linha).
 - **Painel:** todos os números do notebook (4 do local, 4 da área, 5 da Geral), inteiros nas caixas; o "o que fazer" do
   cargo vago chega ao "O 2º passa a 1º" do mesmo mandato do "Passar a 1ª ›" do notebook.
 - **Agenda padrão:** todas as mudanças do rascunho (o "e mais N" abre as outras) e quem só vê depois de "Mandar".
@@ -29,5 +31,6 @@ node tools/front-estrutura/prova-celular.js            # LISTA=1 mostra cada cas
                                                        # APP=<outra pasta app> prova outra versão (git archive <commit> app)
 ```
 
-Resultado de referência (15/12/2026): **254/254**. No build de antes (ramo `v10-estrutura-svelte` em 2ab8ee0b, pelo
-`APP=`), **172/254**: caem os 82 casos dos caminhos que faltavam no celular e o título "As pessoas" do notebook.
+Resultado de referência (15/12/2026): **269/269**. No build de antes (ramo `v10-estrutura-svelte` em 2ab8ee0b, pelo
+`APP=`), **178/269**: caem os 91 casos dos caminhos que faltavam no celular, o telefone cortado ao lado do CEP e o título
+"As pessoas" do notebook.

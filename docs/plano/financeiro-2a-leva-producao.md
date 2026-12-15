@@ -265,6 +265,26 @@ avisos; `npm run conferir` ok; no Edge sem janela (`--disable-gpu`): `SO=saldos`
 níveis, notebook e celular) refeitos e olhados: iguais ao aprovado, salvo as diferenças acima (e as da 1ª leva, que já estão na
 produção: sem o "Já era de Vila Nova" e sem o cartão do comprovante, que é o saldo de abertura e a #137).
 
+### Os caminhos do celular (a regra dele de 11/12, a #163; 15/12/2026)
+
+A regra dele de 11/12: **o notebook é o padrão, e toda função do notebook vai para o celular, adaptada, mesmo sem desenho**, salvo
+o que não cabe no telefone. Nas telas desta leva, o que faltava no celular e agora tem (um commit por tela, cada prova vista
+falhando antes, as fotos do celular olhadas):
+
+| Tela | O que o celular ganhou | Commit | A prova no Edge (antes → depois) |
+| --- | --- | --- | --- |
+| Fechamento do mês (#135) | o atalho "Pedido de correção" do conselheiro (o m2 do portão: fica) | já estava | — |
+| Para o contador (#129) | o ano, nos 3 níveis; na Geral, depois de mandar: "Baixar o que já está pronto", o escritório (cadastrar e trocar) e o ano passado (anotar o dia) | `036b1b5f` | `SO=contador` 87/94 → **94/94** |
+| Monte o seu gráfico (#128) | "Cada barra é" (Mês, Trimestre, Ano), embaixo do mês; na área, o "Vendo" (o seletor cobre a tela) e o "Ver as 12 da área" | `0689ad1e` | `SO=graficos` 98/105 → **105/105** |
+| Fechamento do mês (#135) | os filtros da fila do Conselho (Todas, Entradas, Despesas); o comprovante da nota no pedido de correção da Geral; a data da prestação de contas no voto final (ver e informar) | `1a1c00d0` | `SO=fechamento` 119/125 → 125/125 |
+| Fechamento do mês (#135) | a trilha da nota, embaixo dos cartões, no pedido de correção e na correção do Conselho (o desenho do celular não tinha) | `64025a90` | `SO=fechamento` 125/127 → **127/127** |
+
+**Fica fora do celular, de propósito:** o "Ver como tabela" de Monte o seu gráfico. A tabela dos 13 meses não cabe no telefone; o
+gráfico e a legenda com os totais ficam. Depois dos 4 commits: `SO=sover` **172/172**, `npm run check` 0 erros e 0 avisos,
+`npm run conferir` ok. Nas outras telas desta leva, o celular já tinha caminho para cada função: o que o desenho do celular tira são
+resumos com caminho próprio (no Tesouro, o rateio de hoje está na tela do Rateio, e as saídas, no livro de cada centro, que o
+celular abre). O inventário da 1ª leva, do Membros e da Estrutura é a própria #163.
+
 ## O tempo real e os critérios de aceite
 
 Das notas dos construtores (`docs/gestao/TEMPO.md`, 08/12), do relatório do portão de 09/12 e dos diários do corretor e do

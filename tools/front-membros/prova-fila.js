@@ -1,0 +1,177 @@
+// prova-fila.js — a fila de cadastros do Membros (Svelte) depois do 409, no Edge sem tela (sempre com --disable-gpu): a casca de app/ e o build de
+// verdade de app/svelte, com a CSP final; /api/pre-cadastros responde com dados de mentira nos formatos reais (api/shared/preCadastroDb.js) e grava
+// cada pedido; o resto da casca usa a API simulada do equipamento da CSP (tools/csp-e2e). No notebook (1280 px) e no celular (390 px). Prova:
+//  1. o 409 "já foi resolvido" (outra pessoa aceitou ou descartou no meio): o cartão sai da fila e o recado fica à vista no lugar dele, fora do
+//     cartão, até abrir outro (o portão de 11/12/2026, M-4: antes, o recado sumia junto com o cartão);
+//  2. o 409 "os dados foram guardados" (#156): o cartão continua aberto com o recado; o "Completar e aceitar" de novo manda a versão NOVA da lista
+//     e entra no rol.
+// Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
+//   node tools/front-membros/prova-fila.js        (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda a foto do recado)
+"use strict";
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const EQUIP = path.join(__dirname, "..", "csp-e2e");
+const puppeteer = require(process.env.PUPPETEER_CORE || path.join(EQUIP, "node_modules", "puppeteer-core"));
+const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
+const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
+const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
+const { MSG } = require(path.join(__dirname, "..", "..", "api", "shared", "preCadastro.js"));
+const RAIZ = path.join(__dirname, "..", "..", "app");
+const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+
+let total = 0, falhas = 0;
+const ok = (c, d, det) => {
+  total++;
+  if (!c) { falhas++; console.log(`  ✗ ${d}${det !== undefined ? ` — ${JSON.stringify(det).slice(0, 400)}` : ""}`); }
+  else if (process.env.LISTA) console.log(`  ✓ ${d}`);
+};
+
+// a Secretaria Geral de mentira (a mesma sessão simulada da casca)
+const PERFIL = { authToken: "tok-geral-simulado", authNome: "João da Silva", authPermissoes: JSON.stringify(modelo.permissoes), authMatricula: "700002", authNivel: "GLOBAL", authGeral: "1" };
+const cartao = (id, nome, versao) => ({
+  preCadastroId: id, origem: "SECRETARIA", congregacaoId: 7, congregacao: "Vila Nova", nome, cpfMascarado: "***.456.789-**", email: null, telefone: null,
+  dataNascimento: null, sexo: "F", situacao: "PENDENTE", pendencias: [{ codigo: "FALTA_NASCIMENTO", rotulo: "Falta a data de nascimento", quem: "a secretaria" }],
+  matricula: null, repetido: null, criadoEm: "2026-12-10T13:00:00Z", decididoEm: null, versao, podeResolver: true, pedidoPessoa: null
+});
+
+// a API da fila: `fila` é a lista de agora; `completar(corpo)` diz a resposta do servidor e pode mudar a fila (o que outra pessoa ou o servidor fez)
+function apiFila(estado) {
+  return (metodo, u, corpo) => {
+    estado.pedidos.push({ metodo, caminho: u.pathname, corpo });
+    if (metodo === "GET" && u.pathname === "/api/pre-cadastros") {
+      const itens = u.searchParams.get("caixa") === "fila" ? estado.fila : [];
+      return { corpo: { itens, total: itens.length } };
+    }
+    const m = /^\/api\/pre-cadastros\/(\d+)\/completar$/.exec(u.pathname);
+    if (metodo === "POST" && m) return estado.completar(Number(m[1]), corpo);
+    return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
+  };
+}
+
+let nav, srv;
+async function abrir(disp, estado) {
+  const [largura, altura] = disp === "notebook" ? [1280, 800] : [390, 796];
+  const ctx = await nav.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setViewport({ width: largura, height: altura, isMobile: largura < 700, hasTouch: largura < 700 });
+  const erros = [];
+  page.on("pageerror", (e) => erros.push(String(e.message)));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) erros.push(m.text()); });
+  const responder = apiFila(estado);
+  await page.setRequestInterception(true);
+  page.on("request", (req) => {
+    const u = new URL(req.url());
+    if (!u.pathname.startsWith("/api/pre-cadastros")) { req.continue(); return; }
+    let corpo = null;
+    try { corpo = req.postData() ? JSON.parse(req.postData()) : null; } catch (_) { corpo = req.postData(); }
+    const r = responder(req.method(), u, corpo);
+    req.respond({ status: r.status || 200, contentType: "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(r.corpo) });
+  });
+  await page.evaluateOnNewDocument(instrumento, { modelo });
+  await page.evaluateOnNewDocument((s) => {
+    try { localStorage.setItem("ieadespaTema", "claro"); localStorage.setItem("primeiroAcessoVisto", "1"); } catch (e) { }
+    if (!sessionStorage.getItem("__p")) { for (const k in s) sessionStorage.setItem(k, s[k]); sessionStorage.setItem("__p", "1"); }
+  }, PERFIL);
+  await page.goto(srv.url + "/index.html", { waitUntil: "load" });
+  await calmo(page);
+  await page.evaluate(() => entrarModulo("membresia"));
+  await calmo(page);
+  // a fila: no notebook, o item "Fila de cadastros" do menu do Membros na barra da esquerda; no celular, a pílula "Fila" do alto
+  const foi = await page.evaluate((cel) => {
+    const alvo = cel ? [...document.querySelectorAll("button")].find((b) => b.offsetParent !== null && (b.innerText || "").trim().startsWith("Fila") && !(b.innerText || "").includes("cadastros"))
+      : [...document.querySelectorAll("#membrosMenuRaiz button.item")].find((b) => (b.innerText || "").trim().startsWith("Fila de cadastros"));
+    if (alvo) alvo.click();
+    return !!alvo;
+  }, disp === "celular");
+
+  await calmo(page);
+  // os erros contam da fila em diante (o painel, a tela de entrada do Membros, lê o resumo da API simulada da CSP, que não tem esse formato)
+  erros.length = 0;
+  return { page, ctx, erros, foi };
+}
+const calmo = (page) => page.evaluate(() => window.__reg.esperarCalmo(6000, 80)).catch(() => null);
+const texto = (page) => page.evaluate(() => document.body.innerText);
+async function clicarTexto(page, comeco, dentro = "body") {
+  const achou = await page.evaluate((c, d) => {
+    const raiz = document.querySelector(d) || document.body;
+    const b = [...raiz.querySelectorAll("button")].find((x) => x.offsetParent !== null && (x.innerText || "").trim().startsWith(c));
+    if (b) b.click();
+    return !!b;
+  }, comeco, dentro);
+  await calmo(page);
+  return achou;
+}
+const painelAberto = (page) => page.evaluate(() => !!document.querySelector("section.resolver"));
+// o recado está à vista e fora do cartão (do painel de resolver)?
+const recadoForaDoCartao = (page, recado) => page.evaluate((r) => {
+  const el = [...document.querySelectorAll(".fila *")].find((x) => x.children.length === 0 && (x.innerText || "").includes(r));
+  if (!el) return { visivel: false, dentroDoCartao: false };
+  const caixa = el.getBoundingClientRect();
+  return { visivel: el.offsetParent !== null && caixa.width > 0 && caixa.height > 0, dentroDoCartao: !!el.closest("section.resolver") };
+}, recado);
+
+async function provarJaResolvido(disp) {
+  const nome = "Débora Teste Fila";
+  const estado = { pedidos: [], fila: [cartao(901, nome, "1001")], completar: () => { estado.fila = []; return { status: 409, corpo: { sucesso: false, mensagem: MSG.JA_RESOLVIDO } }; } };
+  const s = await abrir(disp, estado);
+  ok(s.foi, `${disp}: a fila de cadastros abre pelo menu`);
+  ok(await clicarTexto(s.page, nome), `${disp}: o cartão de ${nome} abre`);
+  ok(await painelAberto(s.page), `${disp}: o painel de resolver aparece`);
+  ok(await clicarTexto(s.page, "Completar e aceitar", "section.resolver"), `${disp}: "Completar e aceitar"`);
+  await new Promise((r) => setTimeout(r, 400)); await calmo(s.page);
+  const r = await recadoForaDoCartao(s.page, MSG.JA_RESOLVIDO);
+  ok(!(await painelAberto(s.page)), `${disp}: outra pessoa já resolveu (409): o cartão sai da fila e o painel fecha`);
+  ok(r.visivel && !r.dentroDoCartao, `${disp}: o recado "${MSG.JA_RESOLVIDO}" continua à vista, fora do cartão (M-4)`, r);
+  ok((await texto(s.page)).includes(nome), `${disp}: o recado diz de quem era o cadastro`);
+  if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, `fila-ja-resolvido-${disp}.png`) });
+  ok(!s.erros.length, `${disp}: nenhum erro de script`, s.erros);
+  await s.ctx.close();
+}
+
+async function provarGuardado(disp) {
+  const nome = "Raquel Teste Fila";
+  const estado = { pedidos: [], fila: [cartao(902, nome, "2001")], tentativa: 0 };
+  estado.completar = (_id, corpo) => {
+    estado.tentativa++;
+    if (estado.tentativa === 1) { estado.fila = [cartao(902, nome, "2002")]; return { status: 409, corpo: { sucesso: false, mensagem: MSG.GUARDADO_OCUPADA } }; }
+    estado.fila = [];
+    return corpo && corpo.versao === "2002" ? { corpo: { sucesso: true, situacao: "ACEITO", matricula: 4321 } } : { status: 409, corpo: { sucesso: false, mensagem: MSG.MUDOU } };
+  };
+  const s = await abrir(disp, estado);
+  ok(await clicarTexto(s.page, nome), `${disp}: o cartão de ${nome} abre`);
+  ok(await clicarTexto(s.page, "Completar e aceitar", "section.resolver"), `${disp}: "Completar e aceitar"`);
+  await new Promise((r) => setTimeout(r, 400)); await calmo(s.page);
+  const r = await recadoForaDoCartao(s.page, MSG.GUARDADO_OCUPADA);
+  ok(await painelAberto(s.page), `${disp}: os dados foram guardados (409): o cartão continua aberto (#156)`);
+  ok(r.visivel && r.dentroDoCartao, `${disp}: o recado "os dados foram guardados" aparece no cartão`, r);
+  ok(await clicarTexto(s.page, "Completar e aceitar", "section.resolver"), `${disp}: "Completar e aceitar" de novo`);
+  await new Promise((r2) => setTimeout(r2, 400)); await calmo(s.page);
+  const posts = estado.pedidos.filter((p) => p.metodo === "POST");
+  ok(posts.length === 2 && posts[0].corpo.versao === "2001" && posts[1].corpo.versao === "2002", `${disp}: a 2ª tentativa manda a versão nova da lista`, posts.map((p) => p.corpo && p.corpo.versao));
+  ok(!(await painelAberto(s.page)) && (await texto(s.page)).includes("matrícula 4321"), `${disp}: entrou no rol (o aviso da matrícula) e o painel fecha`);
+  ok(!s.erros.length, `${disp}: nenhum erro de script`, s.erros);
+  await s.ctx.close();
+}
+
+(async () => {
+  srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
+  nav = await puppeteer.launch({
+    executablePath: EDGE, headless: true, userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), "edge-front-membros-")),
+    args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
+  });
+  try {
+    for (const disp of ["notebook", "celular"]) {
+      console.log(`A fila de cadastros depois do 409 (${disp})`);
+      await provarJaResolvido(disp);
+      await provarGuardado(disp);
+    }
+  } catch (e) {
+    falhas++; console.log("ERRO no roteiro:", e && e.stack ? e.stack : e);
+  } finally {
+    await nav.close();
+    await srv.fechar();
+  }
+  console.log(`\nprova-fila (a fila de cadastros depois do 409): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
+  process.exitCode = falhas ? 1 : 0;
+})();

@@ -36,6 +36,7 @@ const { exigirGeral } = require("../shared/escopoRotas");
 const { comConflito, violouUnicidade } = require("../shared/violacaoUnica");
 const distritosDb = require("../shared/distritosDb");
 const { lerPrazo } = require("../shared/prazoAcesso");
+const { HOJE_BRASILIA_SQL } = require("../shared/dataBrasilia");
 
 // v7.3 — quem sai da liderança de uma congregação/Área/departamento obriga a troca de senha dos canais
 // oficiais dele (Regimento Art. 160, §4º, I). Falha aqui nunca derruba a operação de liderança: a próxima
@@ -173,7 +174,7 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
       query += `, AtivoAte = @ativoAte`;
     } else if (duracaoMeses) {
       request.input("duracaoMeses", sql.Int, duracaoMeses);
-      query += `, AtivoAte = DATEADD(month, @duracaoMeses, CAST(SYSUTCDATETIME() AS DATE))`;
+      query += `, AtivoAte = DATEADD(month, @duracaoMeses, ${HOJE_BRASILIA_SQL})`;
     }
     query += ` WHERE MembroId = @id`;
     const delegados = await delegadosAtivosDoMembro(pool, membroId);
@@ -197,7 +198,7 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
       await request.query(`
         INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, AtivoAte)
         VALUES (@membroId, @papelId, @escopoTipo, @escopoId,
-                CASE WHEN @ativoAte IS NOT NULL THEN @ativoAte WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, CAST(SYSUTCDATETIME() AS DATE)) END)
+                CASE WHEN @ativoAte IS NOT NULL THEN @ativoAte WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, ${HOJE_BRASILIA_SQL}) END)
       `);
     } catch (erro) {
       // UX_Lideranca_Membro (migração 124): outro pedido concedeu acesso à MESMA pessoa entre a conferência acima e a gravação. Num lote, só esta pessoa é recusada.

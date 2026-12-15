@@ -24,6 +24,14 @@ O Membros foi à produção de novo (PR #160).
 - **Membros, importação (#79):** o ensaio com 300 pessoas inventadas rodou e foi medido: 276 entraram e 24 ficaram de fora, como
   o esperado.
 
+Correções do Membros e do acesso (PR #162).
+
+- **Membros, fila de cadastros (#156):** quando outra secretaria grava no mesmo instante, o "Completar e aceitar" guarda o que
+  foi digitado e pede para tentar de novo, em vez de dar erro; e, se outra pessoa já resolveu o cadastro, o aviso fica na tela
+  com o nome da pessoa.
+- **Acesso (#157):** o acesso que vence num dia vale até a meia-noite desse dia, no horário de Belém, em todo o sistema (antes,
+  em algumas telas e avisos, acabava às 21h).
+
 ## 10/12/2026
 
 O Membros foi à produção (PR #145).

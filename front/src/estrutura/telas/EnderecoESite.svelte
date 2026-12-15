@@ -226,7 +226,11 @@
   .form { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
   .bairro-cep { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; align-items: start; }
   .tel-uf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 70px; gap: 10px; }
-  .par { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  /* o CEP e o telefone lado a lado (r37) só quando os dois cabem inteiros: o telefone pede ~186 px (os 15 caracteres de "(94) 99100-0707" na letra
+     de 16 px do celular, o ícone e a borda) e o CEP ~110 px; sem lugar (o celular de 360 px), cada um vai para a sua linha (#163, 15/12/2026) */
+  .par { display: flex; flex-wrap: wrap; gap: 10px; }
+  .par > :global(:first-child) { flex: 1 1 110px; }
+  .par > :global(:last-child) { flex: 1 1 186px; }
   .abre { font: inherit; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0; border: 0; background: transparent; cursor: pointer;
     font-size: 13.5px; color: var(--sv-texto); text-align: left; }
   .abre span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -143,7 +143,10 @@ module.exports = async function provarFechamento(f) {
   s = await abrirCena("conselho", "celular", "correcao");
   await clicarComeco(s.page, "Pedido de correção: Sede administrativa");
   t = await textoTela(s.page);
-  ok(/O que muda/.test(t) && /Conferir de novo/.test(t) && /Aceito a correção/.test(t) && !/A trilha desta nota/.test(t), "correção, celular: o que muda e os votos, sem a trilha (como o desenho)", t.slice(0, 300));
+  ok(/O que muda/.test(t) && /Conferir de novo/.test(t) && /Aceito a correção/.test(t), "correção, celular: o que muda e os votos", t.slice(0, 300));
+  // a trilha, como no notebook (a regra dele de 11/12: o celular tem o que o notebook tem)
+  ok(/A trilha desta nota/.test(t) && /16\/11 09h20 João da Silva lançou: R\$ 1\.248,60/.test(t) && /Com o 2º aceite, a nota fica com R\$ 1\.284,60\./.test(t),
+    "correção, celular: a trilha e o texto do 2º aceite (como no notebook)", t.slice(-600));
   await fechar(s, "conselho, correção, celular");
 
   // ===== a Tesouraria Geral pede a correção =====
@@ -180,6 +183,7 @@ module.exports = async function provarFechamento(f) {
   await calmo(s.page);
   t = await textoTela(s.page);
   ok(ped && ped.busca.id === "M9" && /A nota, como está/.test(t) && /conta-luz-novembro\.pdf/.test(t) && /O pedido de correção/.test(t), "geral, celular: a nota como está, com o comprovante", t.slice(0, 600));
+  ok(/A trilha desta nota/.test(t) && /19\/11 21h15 Sérgio Lopes conferiu\. Travada/.test(t), "geral, celular: a trilha da nota (como no notebook)", t.slice(-500));
   antes = pedidos(s.api, `${P}/comprovante`).length;
   await clicar(s.page, "Abrir ›");
   ok(!!(await esperarPedido(s.api, `${P}/comprovante`, "GET", antes)), "geral, celular: o \"Abrir\" pede o endereço do comprovante");

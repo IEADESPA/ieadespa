@@ -5,7 +5,7 @@
      - A Tesouraria Geral e a congregação ACOMPANHAM as notas delas numa tabela (a marca da conferência e o que fazer: corrigir o problema; a
        Geral pede a correção da nota travada). A área vê cada congregação dela em números.
      - No celular, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também os filtros da fila, o comprovante da nota no
-       pedido de correção e a data da prestação de contas no voto final.
+       pedido de correção, a trilha da nota (no pedido e na correção, embaixo) e a data da prestação de contas no voto final.
      O servidor diz o nível e confere tudo de novo; os textos estão em ../fechamento.ts. -->
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
@@ -282,6 +282,12 @@
   <ol class="trilha">{#each linhas as x, i (i)}<li><strong class="q">{x.quando}</strong><span>{#if x.quem}<strong>{x.quem}</strong>{/if}{x.resto}</span></li>{/each}</ol>
 {/snippet}
 
+<!-- a trilha da nota (no celular, embaixo dos cartões: a regra dele de 11/12, o celular tem o que o notebook tem) -->
+{#snippet cartaoTrilha(d: NotaComTrilha, fim = "")}
+  <section class="cartao bloco" aria-label="A trilha desta nota"><div class="c-cab"><h2>A trilha desta nota</h2></div>{@render trilha(linhasDaTrilha(d.trilha))}
+    {#if fim}<p class="nota">{fim}</p>{/if}</section>
+{/snippet}
+
 {#snippet erro()}{#if erroAcao}<p class="erro" role="alert">{erroAcao}</p>{/if}{/snippet}
 
 {#snippet motivoCampo(rotulo: string, dica: string)}
@@ -533,11 +539,10 @@
     </section>
   {/snippet}
   {#if celular}
-    {@render notaComo()}{@render formulario()}
+    {@render notaComo()}{@render formulario()}{@render cartaoTrilha(d)}
   {:else}
     <div class="dois ped">
-      <div class="pilha">{@render notaComo()}
-        <section class="cartao bloco" aria-label="A trilha desta nota"><div class="c-cab"><h2>A trilha desta nota</h2></div>{@render trilha(linhasDaTrilha(d.trilha))}</section></div>
+      <div class="pilha">{@render notaComo()}{@render cartaoTrilha(d)}</div>
       {@render formulario()}
     </div>
   {/if}
@@ -552,6 +557,7 @@
     <section class="cartao bloco"><p class="texto">Este pedido de correção já foi decidido.</p>{@render trilha(linhasDaTrilha(d.trilha))}</section>
   {:else}
     {@const et = etiquetaDaCorrecao(c)}
+    {@const fim = `Com o 2º aceite, a nota fica com ${emReais(c.depois)}. A trilha guarda para sempre o valor antigo, o novo, o motivo, quem pediu e quem aceitou. Nada de estorno.`}
     {#snippet muda()}
       <section class="cartao bloco" aria-label="O que muda na nota">
         <div class="c-cab"><h2>{celular ? "O que muda" : "O que muda na nota"}</h2>{@render etiqueta("correção pedida", "roxo")}</div>
@@ -587,12 +593,11 @@
       </section>
     {/snippet}
     {#if celular}
-      {@render muda()}{@render conferirDeNovo()}
+      {@render muda()}{@render conferirDeNovo()}{@render cartaoTrilha(d, fim)}
     {:else}
       <div class="dois cor">
         <div class="pilha">{@render muda()}{@render conferirDeNovo()}</div>
-        <section class="cartao bloco" aria-label="A trilha desta nota"><div class="c-cab"><h2>A trilha desta nota</h2></div>{@render trilha(linhasDaTrilha(d.trilha))}
-          <p class="nota">Com o 2º aceite, a nota fica com {emReais(c.depois)}. A trilha guarda para sempre o valor antigo, o novo, o motivo, quem pediu e quem aceitou. Nada de estorno.</p></section>
+        {@render cartaoTrilha(d, fim)}
       </div>
     {/if}
   {/if}

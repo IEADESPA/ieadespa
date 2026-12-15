@@ -1,8 +1,9 @@
 <!-- O PAINEL DA ESTRUTURA (rodada 32, r32-painel, aprovado sem mudança; o texto da virada mudou na r33): "o que está desatualizado" no nível de quem
      vê — os números, o "Precisa de você" (o cargo vago com o "Preencher ›" / "Pôr ›", a virada do ano, os cultos para conferir) e, à direita, a
      virada do ano (local), as congregações que precisam de atenção primeiro (área) ou as áreas (Geral). O filtro "Só o que eu preciso resolver" deixa
-     só os avisos que quem vê resolve; "Tudo do meu nível" mostra também os outros e, na área, as congregações em dia. No celular: três números, o
-     filtro, o "Precisa de você" e a lista curta ("Vem aí", "Quem precisa de atenção primeiro", "As áreas com mais coisa").
+     só os avisos que quem vê resolve; "Tudo do meu nível" mostra também os outros e, na área, as congregações em dia. No celular: os números (os três
+     do desenho em cima e, desde o #163, os outros do notebook embaixo), o filtro, o "Precisa de você" e a lista curta ("Vem aí", "Quem precisa de
+     atenção primeiro", "As áreas com mais coisa").
      F6e (r36-vago, o painel de Vila Nova): o cargo que acabou por causa aparece "o cargo do Marcos acabou · Resolver ›" (sem a causa); o "Resolver"
      marca o aviso e abre, à direita (no celular, embaixo, com o botão dourado), o "o que fazer": a 2ª passa a 1ª e depois se escolhe o novo 2º. O
      termo pendente tem o "Lembrar ›" (o aviso no sino). Fora de dezembro, os números do local são os da r36 (o termo pendente e o dado para conferir
@@ -82,7 +83,12 @@
     if (painel.nivel === "geral" && n.renovados) lista.push({ v: `${n.renovados.feitos} de ${n.renovados.total}`, rotulo: `renovados para ${Number(painel.hoje.slice(0, 4)) + 1}`, curto: "renovados", tom: null });
     return lista;
   });
-  const numerosVistos = $derived(celular ? numeros.slice(0, 3) : numeros);
+  // #163 (o notebook é o padrão): o celular mostra todos os números. Os 3 do desenho na 1ª fileira; os outros embaixo, dividindo a largura (com o rótulo
+  // inteiro). A grade do celular tem 6 colunas: cada um dos 3 ocupa 2; 1 a mais ocupa 6; 2 a mais, 3 cada.
+  const extras = $derived(Math.max(0, numeros.length - 3));
+  const colunas = $derived(celular ? "repeat(6, minmax(0, 1fr))" : `repeat(${numeros.length}, minmax(0, 1fr))`);
+  const vao = (i: number): string | undefined => (!celular ? undefined : i < 3 ? "span 2" : `span ${6 / Math.min(extras, 3)}`);
+  const rotuloDo = (n: Numero, i: number): string => (celular && i < 3 ? n.curto : n.rotulo);
 
   // F6e: o "o que fazer" marcado (o primeiro, até a pessoa tocar noutro "Resolver")
   let escolhido = $state<string | null>(null);
@@ -192,12 +198,12 @@
         {#snippet acoes()}{@render filtro()}{/snippet}
       </Cabecalho>
     {/if}
-    <div class="nums" style:grid-template-columns={`repeat(${numerosVistos.length}, minmax(0, 1fr))`}>
-      {#each numerosVistos as n (n.rotulo)}
+    <div class="nums" style:grid-template-columns={colunas}>
+      {#each numeros as n, i (n.rotulo)}
         {#if n.vagos}
-          <button type="button" class="num abre" onclick={() => ir({ tela: "vagos" })}><strong class="sv-num {n.tom ?? ''}">{n.v}</strong><span>{celular ? n.curto : n.rotulo}</span></button>
+          <button type="button" class="num abre" style:grid-column={vao(i)} onclick={() => ir({ tela: "vagos" })}><strong class="sv-num {n.tom ?? ''}">{n.v}</strong><span>{rotuloDo(n, i)}</span></button>
         {:else}
-          <div class="num"><strong class="sv-num {n.tom ?? ''}">{n.v}</strong><span>{celular ? n.curto : n.rotulo}</span></div>
+          <div class="num" style:grid-column={vao(i)}><strong class="sv-num {n.tom ?? ''}">{n.v}</strong><span>{rotuloDo(n, i)}</span></div>
         {/if}
       {/each}
     </div>

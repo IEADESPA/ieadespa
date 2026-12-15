@@ -36,7 +36,8 @@ Fecha #155.
 | `6912ad96` | portão, m3 e m6: o manual, este documento e o CHANGELOG |
 | `67d7e66e` | reconferência, I3 e m8: a 2ª remessa da gráfica entra no mesmo lote, até o tanto pedido; a trilha mostra a chegada desfeita |
 | `8eb1ac3b` | a mescla da `main` de 11/12 (o CHANGELOG e o carimbo) |
-| (os seguintes) | reconferência, m9: o `e2e-155` no relógio fixo da `main`; o manual e este documento |
+| `b3215c06` | reconferência, m9: o `e2e-155` no relógio fixo da `main`; a prova no Edge da 2ª remessa e da trilha do desfazer |
+| `e9d3a703` e o seguinte | reconferência: o manual e este documento (os limites conhecidos e os testes de 15/12) |
 
 O que muda para quem usa:
 
@@ -111,15 +112,18 @@ desfazer: não há migração. O que foi gravado enquanto o lote esteve no ar co
 
 Se só a tela do desfazer der defeito, a volta é a mesma (o revert do merge); não há interruptor separado.
 
-## Os testes (11/12/2026)
+## Os testes (15/12/2026, no ramo com a `main` de 11/12 mesclada)
 
-- `api`: o jest inteiro, 251 suítes e 8.462 testes, todos passando. Os testes novos do portão foram vistos falhando antes de cada
-  correção (a trava, o desfazer, a tela, o quadro, o cadastro e a trava do desfazer na linha de cada bloco).
+- `api`: o jest inteiro, 255 suítes e 8.618 testes, todos passando. Os testes novos da reconferência foram vistos falhando antes
+  da correção (a 2ª remessa que entra; o caso real da r28 que passaria do pedido; a chegada desfeita na trilha).
 - `front`: `npm run check` (218 arquivos, 0 erros, 0 avisos), `npm run build` e `npm run conferir` (a saída confere com o código).
-- A prova no Edge (`tools/front-financeiro/navegador.js`, `SO=lotes`, com `--disable-gpu`): 96/96; os 13 casos novos falharam na
-  versão anterior (83/96). As fotos do construído (notebook e celular, e o cartão do desfazer) ficam fora do repositório.
-- O LocalDB (`tools/e2e-localdb`, base `cenario-200m`, instância própria): o `e2e-155` passa 86/86 e o `e2e-200` 161/161. O
-  `e2e-155` contra a `api` de antes do portão (`31b15509`) cai com dezenas de falhas: os casos novos mordem.
+- A prova no Edge (`tools/front-financeiro/navegador.js`, `SO=lotes`, com `--disable-gpu`): 106/106; com a tela de antes da
+  reconferência (`6912ad96`), 101/106 (os casos da 2ª remessa caem). As fotos do construído ficam fora do repositório.
+- O LocalDB (`tools/e2e-localdb`, base `cenario-200m`, instância própria): o `e2e-155` passa 95/95, também com
+  `E2E_RELOGIO=2027-03-15T15:00:00Z` no ambiente (o roteiro já fixa esse relógio sozinho), e o `e2e-200` 161/161. O `e2e-155`
+  contra a `api` sem a correção da reconferência cai em 9 das 95 (a 2ª remessa e a trilha do desfazer): os casos novos mordem.
+- No portão de 11/12: o jest inteiro tinha 251 suítes e 8.462 testes; o Edge, 96/96 (83/96 na versão anterior); o `e2e-155`,
+  86/86 (dezenas de falhas contra `31b15509`).
 
 ## O defeito que o roteiro achou (e foi corrigido)
 

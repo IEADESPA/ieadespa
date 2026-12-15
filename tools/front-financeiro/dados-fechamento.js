@@ -105,7 +105,7 @@ function apiFechamento(perfil, opcoes = {}) {
         lancadaPor: { id: 601, nome: "Rute Santos", de: "tesouraria de Vila Nova" } }]
       : nivel === "area" ? [] : notasDaAuditoria(cena),
     correcao: cena === "correcao" ? pedidoLuz(true) : cena === "auditoria" ? pedidoLuz(false) : null,
-    final: cena === "final" ? { votos: [[701, "FECHAR", null, "2026-12-17T21:40:00.000Z"]], prestacaoEm: "2026-12-18" } : { votos: [], prestacaoEm: null },
+    final: cena === "final" ? { votos: [[701, "FECHAR", null, "2026-12-17T21:40:00.000Z"]], prestacaoEm: opcoes.semPrestacao ? null : "2026-12-18" } : { votos: [], prestacaoEm: null },
     reabertura: cena === "reabrir" ? JSON.parse(JSON.stringify(REABERTURA)) : null,
     respostas: [], estado: "aberto" };
   if (cena === "final") for (const n of estado.brutas) if ((n.votos || []).filter((v) => v[1] === "CONFERE").length < 2) n.votos = [[701, "CONFERE", "2026-12-01T22:00:00.000Z"], [703, "CONFERE", "2026-12-02T22:00:00.000Z"]];

@@ -111,6 +111,12 @@ module.exports = async function provarFechamento(f) {
   await calmo(s.page);
   t = await textoTela(s.page);
   ok(/Esperando você \(23\)/.test(t) && (await s.page.$$("#financeiroRaiz .lin-fila")).length === 23, "conselho, celular: o voltar mostra a lista inteira");
+  // os filtros da fila (o que o notebook tem; a regra dele de 11/12: toda função do notebook vai ao celular)
+  await clicar(s.page, "Entradas");
+  vistas = await s.page.$$eval("#financeiroRaiz .lin-fila", (L) => L.map((x) => x.querySelector(".t").textContent));
+  ok(vistas.length === 2 && vistas.every((x) => /repasse|Inscrições/.test(x)), "conselho, celular: o filtro Entradas mostra só as entradas (como no notebook)", vistas);
+  await clicar(s.page, "Todas");
+  ok((await s.page.$$("#financeiroRaiz .lin-fila")).length === 23, "conselho, celular: Todas volta às 23");
   await fechar(s, "conselho, auditoria, celular");
 
   // ===== o Conselho Fiscal confere o pedido de correção =====
@@ -166,6 +172,18 @@ module.exports = async function provarFechamento(f) {
     "geral: o pedido vai com a nota, o valor e a justificativa", ped && ped.corpo);
   ok(/esperando o Conselho Fiscal/.test(await textoTela(s.page)), "geral: depois de mandar, o pedido espera o Conselho Fiscal");
   await fechar(s, "geral, pedido, notebook");
+  // no celular: a nota como está mostra o comprovante, como no notebook (a regra dele de 11/12)
+  s = await abrirCena("geral", "celular", "pedido");
+  antes = pedidos(s.api, `${P}/nota`).length;
+  await s.page.evaluate(() => { const L = [...document.querySelectorAll("#financeiroRaiz .lin-cel")].find((x) => /Sede administrativa · conta de luz/.test(x.textContent)); const b = L && L.querySelector("button.link"); if (b) b.click(); });
+  ped = await esperarPedido(s.api, `${P}/nota`, "GET", antes);
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(ped && ped.busca.id === "M9" && /A nota, como está/.test(t) && /conta-luz-novembro\.pdf/.test(t) && /O pedido de correção/.test(t), "geral, celular: a nota como está, com o comprovante", t.slice(0, 600));
+  antes = pedidos(s.api, `${P}/comprovante`).length;
+  await clicar(s.page, "Abrir ›");
+  ok(!!(await esperarPedido(s.api, `${P}/comprovante`, "GET", antes)), "geral, celular: o \"Abrir\" pede o endereço do comprovante");
+  await fechar(s, "geral, pedido, celular");
 
   // ===== o fechamento final =====
   s = await abrirCena("conselho", "notebook", "final");
@@ -187,7 +205,21 @@ module.exports = async function provarFechamento(f) {
   s = await abrirCena("conselho", "celular", "final");
   t = await textoTela(s.page);
   ok(/Passo 4 de 5: Fechamento final · o voto da maioria/.test(t) && /O voto final/.test(t) && /Tudo conferido\?/.test(t), "final, celular: as bolinhas, o voto e a lista", t.slice(0, 300));
+  ok(/A prestação de contas de novembro: sexta, 18\/12/.test(t), "final, celular: a data da prestação de contas (como no notebook)", t.slice(0, 600));
   await fechar(s, "conselho, final, celular");
+  // sem a data ainda: o conselheiro informa no celular, como no notebook
+  s = await abrirCena("conselho", "celular", "final", { semPrestacao: true });
+  antes = posts(s.api, "prestacao").length;
+  await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz .prest button")].find((x) => x.textContent.trim() === "Guardar"); if (b) b.click(); });
+  await calmo(s.page);
+  ok(/Escolha o dia da prestação de contas\./.test(await textoTela(s.page)) && posts(s.api, "prestacao").length === antes, "final, celular: sem o dia, a prestação não vai");  await s.page.evaluate(() => { const e = document.querySelector("#financeiroRaiz #prest"); if (e) { e.value = "2026-12-18"; e.dispatchEvent(new Event("input", { bubbles: true })); } });
+  await calmo(s.page);
+  await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz .prest button")].find((x) => x.textContent.trim() === "Guardar"); if (b) b.click(); });
+  ped = await esperarPedido(s.api, `${P}/prestacao`, "POST", antes);
+  await calmo(s.page); await espera(150); await calmo(s.page);
+  ok(ped && ped.corpo.mes === "2026-11" && ped.corpo.prestacao === "2026-12-18" && /A prestação de contas de novembro: sexta, 18\/12/.test(await textoTela(s.page)),
+    "final, celular: a data da prestação vai com o mês e aparece", ped && ped.corpo);
+  await fechar(s, "conselho, final sem prestação, celular");
 
   // ===== reabrir outubro =====
   s = await abrirCena("conselho", "notebook", "reabrir");

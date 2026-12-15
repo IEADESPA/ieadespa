@@ -4,6 +4,8 @@
        mês, o fechamento final (os 5 passos, a lista e o voto); o último mês fechado reabre com a maioria e o Ministério.
      - A Tesouraria Geral e a congregação ACOMPANHAM as notas delas numa tabela (a marca da conferência e o que fazer: corrigir o problema; a
        Geral pede a correção da nota travada). A área vê cada congregação dela em números.
+     - No celular, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também os filtros da fila, o comprovante da nota no
+       pedido de correção e a data da prestação de contas no voto final.
      O servidor diz o nível e confere tudo de novo; os textos estão em ../fechamento.ts. -->
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
@@ -322,11 +324,9 @@
   <section class="cartao lista" aria-label="Esperando você">
     <div class="l-cab">
       <h2>Esperando você ({fila.total})</h2>
-      {#if !celular}
-        <div class="chips" role="group" aria-label="Mostrar">
-          {#each FILTROS as f (f)}<button type="button" class="chip" class:marcado={filtro === f} aria-pressed={filtro === f} onclick={() => { filtro = f; }}>{f}{#if filtro === f && f !== "Todas"}<Icone nome="fechar" tam={12} traco={2.6} />{/if}</button>{/each}
-        </div>
-      {/if}
+      <div class="chips" role="group" aria-label="Mostrar">
+        {#each FILTROS as f (f)}<button type="button" class="chip" class:marcado={filtro === f} aria-pressed={filtro === f} onclick={() => { filtro = f; }}>{f}{#if filtro === f && f !== "Todas"}<Icone nome="fechar" tam={12} traco={2.6} />{/if}</button>{/each}
+      </div>
     </div>
     {#each fila.vistas as x (x.id)}
       <button type="button" class="lin-fila" class:sel={aberta?.id === x.id} aria-current={aberta?.id === x.id ? "true" : undefined} onclick={() => escolher(x.id)}>
@@ -502,7 +502,7 @@
       <div class="c-cab"><h2 class="corta">{celular ? "A nota, como está" : `A nota, como está: ${desc}`}</h2><span class="etiqueta verde com-ic"><Icone nome="cadeado" tam={12} traco={2.4} />{etiquetaTravada(n)}</span></div>
       <div class="grande-l"><strong class="grande">{emReais(n.valor)}</strong><span class="peq">{n.natureza} · {n.centro}</span></div>
       {@render fatos(fatosDoPedido(n, celular))}
-      {#if !celular}{@render anexo(n)}{/if}
+      {@render anexo(n)}
       <p class="nota">Travada: ninguém muda. Só pelo pedido de correção, que o Conselho Fiscal confere de novo.</p>
     </section>
   {/snippet}
@@ -647,13 +647,11 @@
     {#snippet voto()}
       <section class="cartao bloco" aria-label="O voto final">
         <div class="c-cab"><h2>{celular ? "O voto final" : `O voto: fechar ${nomeDoMes(p.mes)} de vez`}</h2>{@render etiqueta(ev.texto, ev.tom)}</div>
-        {#if !celular}
-          {#if f.prestacaoEm}
-            <p class="linha-ic"><Icone nome="calendario" tam={15} traco={2} /><span>A prestação de contas de {nomeDoMes(p.mes)}: <strong>{prestacaoTexto(f.prestacaoEm)}</strong></span></p>
-          {:else if p.souConselheiro && p.estado !== "fechado"}
-            <div class="linha-ic prest"><Icone nome="calendario" tam={15} traco={2} /><label for="prest">A prestação de contas de {nomeDoMes(p.mes)}:</label>
-              <input id="prest" type="date" bind:value={prestacao} /><button type="button" class="link" disabled={enviando} onclick={guardarPrestacao}>Guardar</button></div>
-          {/if}
+        {#if f.prestacaoEm}
+          <p class="linha-ic"><Icone nome="calendario" tam={15} traco={2} /><span>A prestação de contas de {nomeDoMes(p.mes)}: <strong>{prestacaoTexto(f.prestacaoEm)}</strong></span></p>
+        {:else if p.souConselheiro && p.estado !== "fechado"}
+          <div class="linha-ic prest"><Icone nome="calendario" tam={15} traco={2} /><label for="prest">A prestação de contas de {nomeDoMes(p.mes)}:</label>
+            <input id="prest" type="date" bind:value={prestacao} /><button type="button" class="link" disabled={enviando} onclick={guardarPrestacao}>Guardar</button></div>
         {/if}
         {@render votos(votosDoFinal(f), "Os votos do fechamento")}
         {#if f.possoVotar}
@@ -837,6 +835,9 @@
   /* a fila do conselheiro */
   .l-cab { display: flex; align-items: center; gap: 8px; padding: 10px 14px; }
   .chips { display: flex; gap: 6px; }
+  /* no celular, o título numa linha e os filtros embaixo */
+  .cel .l-cab { flex-wrap: wrap; }
+  .cel .l-cab h2 { flex-basis: 100%; }
   .chip { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 13px; font-weight: 600;
     display: inline-flex; align-items: center; gap: 6px; }
   .chip.marcado { background: #0A2342; border-color: #0A2342; color: #FFFFFF; font-weight: 700; }
@@ -991,6 +992,11 @@
   .linha-ic { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--sv-texto); }
   .linha-ic strong { color: var(--sv-titulo); }
   .linha-ic.prest input { height: 32px; border: 1.5px solid var(--sv-campo-borda); border-radius: 8px; background: var(--sv-campo); color: var(--sv-titulo); font: inherit; font-size: 13px; padding: 0 8px; }
+  /* no celular: o rótulo numa linha; o dia (16 px, sem o zoom do telefone) e o Guardar embaixo */
+  .cel .linha-ic.prest { flex-wrap: wrap; }
+  .cel .linha-ic.prest label { flex: 1 1 calc(100% - 30px); }
+  .cel .linha-ic.prest input { height: 40px; font-size: 16px; flex: 1; min-width: 0; }
+  .cel .linha-ic.prest .link { min-height: 40px; padding: 0 6px; }
   .aviso-info { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--sv-texto);
     background: var(--sv-info-fundo); border: 1px solid var(--sv-info-borda); }
   .aviso-info :global(svg) { color: var(--sv-link); flex: none; margin-top: 1px; }

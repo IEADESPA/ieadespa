@@ -90,6 +90,10 @@
     ? [{ chave: "nome", rot: "Nome" }, { chave: "matricula", rot: "Matrícula" }, { chave: "congregacao", rot: "Congregação" }, { chave: "area", rot: "Área" }, { chave: "situacao", rot: "Situação" }, { chave: "cargo", rot: "Cargo" }]
     : [{ chave: "nome", rot: "Nome" }, { chave: "matricula", rot: "Matrícula" }, { chave: "departamento", rot: "Departamento" }, { chave: "situacao", rot: "Situação" }, { chave: "cargo", rot: "Cargo" }]);
   const abrir = (p: PessoaLista) => ir({ tela: "ficha", id: p.membroId, secao: "resumo" });
+  // no celular, o cartão mostra a coluna da ordem que ele não mostrava (a congregação, a área ou o cargo), para a pessoa ver por que a lista
+  // está nessa ordem (portão de 15/12, M-1); a matrícula, o departamento e a situação o cartão já mostra
+  const daOrdem = (p: PessoaLista): string => filtro.ordem === "congregacao" ? p.congregacao || "sem congregação"
+    : filtro.ordem === "area" ? p.areaNome || "sem área" : filtro.ordem === "cargo" ? p.funcao || "sem cargo" : "";
   const rodape = $derived(filtro.busca.trim()
     ? (total <= filtro.porPagina ? `${numero(total)} ${total === 1 ? "pessoa" : "pessoas"} com "${filtro.busca.trim()}" · todas nesta página` : `${numero(ini)} a ${numero(fim)} de ${numero(total)} com "${filtro.busca.trim()}"`)
     : total ? `${numero(ini)} a ${numero(fim)} de ${numero(total)}` : "");
@@ -152,7 +156,7 @@
           {@const s = situacaoDe(p)}
           <li><button type="button" onclick={() => abrir(p)}>
             <Avatar nome={p.nome} foto={p.fotoUrl} tam={40} />
-            <span class="cn"><strong>{@render nomeRealcado(p.nome)}</strong><small class="sv-num">{p.membroId}{nomeDep(p.departamentoId) ? " · " + nomeDep(p.departamentoId) : ""}</small></span>
+            <span class="cn"><strong>{@render nomeRealcado(p.nome)}</strong><small class="sv-num">{p.membroId}{nomeDep(p.departamentoId) ? " · " + nomeDep(p.departamentoId) : ""}{daOrdem(p) ? " · " + daOrdem(p) : ""}</small></span>
             <Chip tom={s.tom}>{s.rotulo}</Chip>
           </button></li>
         {/each}

@@ -4,9 +4,20 @@
   interface Item { readonly chave: K; readonly rotulo: string; readonly n?: number }
   interface Props { itens: readonly Item[]; ativa: K | null; onescolher: (k: K) => void; rotulo: string; cheias?: boolean }
   let { itens, ativa, onescolher, rotulo, cheias = true }: Props = $props();
+
+  // a pílula marcada fica sempre à vista: quando a parte muda por um atalho de dentro da tela, a fileira rola até ela (portão de 15/12, M-3)
+  let fileira: HTMLElement | undefined = $state();
+  $effect(() => {
+    void ativa;
+    const b = fileira?.querySelector<HTMLElement>("button[aria-current='page']");
+    if (!fileira || !b) return;
+    const rf = fileira.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    if (rb.left < rf.left) fileira.scrollLeft -= rf.left - rb.left + 12;
+    else if (rb.right > rf.right) fileira.scrollLeft += rb.right - rf.right + 12;
+  });
 </script>
 
-<nav class="pilulas" class:cheias aria-label={rotulo}>
+<nav class="pilulas" class:cheias aria-label={rotulo} bind:this={fileira}>
   {#each itens as it (it.chave)}
     <button type="button" class:ativa={it.chave === ativa} aria-current={it.chave === ativa ? "page" : undefined} onclick={() => onescolher(it.chave)}>
       {it.rotulo}{#if it.n}<span class="n">{it.n}</span>{/if}

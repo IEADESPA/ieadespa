@@ -11,6 +11,10 @@
 // fora do pedido × o cadastro de um lote nas mesmas folhas (nos dois sentidos) e o desfazer da chegada (a porta, a recusa depois da entrega e da
 // folha registrada, o desfazer certo com a auditoria e a trilha, a corrida com a entrega e o marcar de novo). A reconferência de 11/12/2026 (o I3):
 // o pedido entregue em duas remessas, com um bloco entregue no meio: a 2ª remessa entra no mesmo lote (a nota (2) da r28), até o tanto pedido.
+// O relógio é fixo (relogio.js, a issue #152), como nos outros roteiros do Financeiro: o roteiro anda em 15/03/2027, na produção, depois da virada
+// (o m9 da reconferência de 11/12/2026: com o relógio de verdade, em dezembro de 2026 o lançamento de 2026 é recusado na produção).
+const RELOGIO = require("./relogio");
+RELOGIO.fixar(RELOGIO.DEPOIS_DA_VIRADA);
 const { spawn } = require("child_process");
 const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path, LIXO, hojeBr, chamar } = L;
@@ -248,12 +252,6 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   console.log("== 4. o lançamento com a folha ==");
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status) VALUES (${DIZIMISTA}, N'Dizimista Teste Lote', ${VILA_NOVA}, 'ATIVO')`);
   const linha = (folha) => ({ folha, referente: "ESTE_MES", tipo: "DIZIMO", forma: "PIX", valor: "150,00", pessoa: { membroId: DIZIMISTA } });
-  // na produção, nada de 2026 se lança (a regra da virada); daqui em diante o roteiro roda como a HOMOLOGAÇÃO, onde o de 2026 vale até a virada
-  if (hoje < "2027-01-01") {
-    r = await POST(HL, "salvar", local, { congregacaoId: VILA_NOVA, dia: hoje, linhas: [linha(70001)] });
-    ok(r.status === 422 && /já está no saldo de abertura/.test(r.body.mensagem), "na produção, o lançamento de 2026 é recusado (a regra da virada)", r.body);
-    L.comoHomologacao();
-  }
   r = await POST(HL, "salvar", local, { congregacaoId: VILA_NOVA, dia: hoje, linhas: [linha(70001)] });
   ok(r.status === 200, "Vila Nova lança o dízimo na folha 70.001 do bloco 1.400", r.body);
   ok(Number(await escalar(`SELECT COUNT(*) FROM FinLancamentos WHERE Folha = 70001 AND CongregacaoId = ${VILA_NOVA} AND MembroId = ${DIZIMISTA}`)) === 1, "o lançamento está gravado com a folha 70.001");

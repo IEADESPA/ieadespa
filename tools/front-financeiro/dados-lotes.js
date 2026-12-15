@@ -2,7 +2,8 @@
 // Os dados são os do desenho aprovado, todos de mentira: o caso real da r28 (o lote 2026 pedido da 60.001 à 70.000; a gráfica fez da 60.001 à 65.000 e
 // da 70.001 à 75.000) e o cadastro da r27 (o lote 2027, 200 blocos a partir da 80.001). As recusas e os textos saem da REGRA DE VERDADE
 // (api/shared/finBlocos.js: blocosDoLote, faixasDaChegada, textoDasFaixas); o formato das respostas é o de api/shared/finBlocosDb.js.
-// Os casos (opcoes.lote): sem nada, o lote 2026 esperando a gráfica; "chegou", o lote 2026 depois da chegada com os pulados. Como no servidor
+// Os casos (opcoes.lote): sem nada, o lote 2026 esperando a gráfica; "chegou", o lote 2026 depois da chegada com os pulados; "metade", o lote 2026
+// com a 1ª remessa (60.001 a 65.000), um bloco entregue e uma chegada desfeita antes, na trilha (o I3 e o m8 da reconferência). Como no servidor
 // (LINHA_DO_LOTE): "criados" são os blocos que chegaram; "esperando", os que existem e ainda não chegaram. O desfazer da chegada (decisão dele de
 // 11/12/2026) volta o lote a esperar a gráfica; com opcoes.recusarDesfazer, o servidor recusa (um bloco do lote já tem folha registrada).
 "use strict";
@@ -25,18 +26,25 @@ function apiLotes(nivel, opcoes) {
     cadastros: [], chegadas: [], desfeitas: []
   };
 
-  // a chegada por faixas (a mesma conta de chegadaPorFaixas, sem banco): os blocos das faixas chegam; os que esperavam e não vieram somem
+  // a chegada por faixas (a mesma conta de chegadaPorFaixas, sem banco): os blocos das faixas chegam, somados aos que já tinham chegado (a 2ª
+  // remessa, a nota (2) da r28); os que esperavam e não vieram somem
   function chegar(lote, faixas, data) {
-    const ilhas = faixas.map((f) => ({ primeiraFolha: f.primeiraFolha, ultimaFolha: f.ultimaFolha, chegou: true }));
-    const criados = faixas.reduce((s, f) => s + (f.ultimaFolha - f.primeiraFolha + 1) / POR, 0);
-    const noPedido = faixas.reduce((s, f) => s + Math.max(0, (Math.min(f.ultimaFolha, lote.ultimaFolha) - Math.max(f.primeiraFolha, lote.primeiraFolha) + 1) / POR), 0);
-    Object.assign(lote, { criados, esperando: 0, pulados: lote.pedidos - noPedido, menorFolha: Math.min(...faixas.map((f) => f.primeiraFolha)),
-      maiorFolha: Math.max(...faixas.map((f) => f.ultimaFolha)), chegadas: lote.chegadas + 1 });
+    const ilhas = [...estado.ilhas[lote.id].filter((i) => i.chegou), ...faixas.map((f) => ({ primeiraFolha: f.primeiraFolha, ultimaFolha: f.ultimaFolha, chegou: true }))]
+      .sort((a, b) => a.primeiraFolha - b.primeiraFolha);
+    const novos = faixas.reduce((s, f) => s + (f.ultimaFolha - f.primeiraFolha + 1) / POR, 0);
+    const noPedido = ilhas.reduce((s, f) => s + Math.max(0, (Math.min(f.ultimaFolha, lote.ultimaFolha) - Math.max(f.primeiraFolha, lote.primeiraFolha) + 1) / POR), 0);
+    Object.assign(lote, { criados: lote.criados + novos, esperando: 0, pulados: lote.pedidos - noPedido, menorFolha: Math.min(...ilhas.map((f) => f.primeiraFolha)),
+      maiorFolha: Math.max(...ilhas.map((f) => f.ultimaFolha)), chegadas: lote.chegadas + 1 });
     estado.ilhas[lote.id] = ilhas;
-    estado.trilha[lote.id] = [...estado.trilha[lote.id], { tipo: "chegada", quantidade: criados, quando: `${data}T13:20:00.000Z`, por: "João da Silva", faixas: regra.textoDasFaixas(faixas) }];
-    return { criados, pulados: lote.pedidos - noPedido };
+    estado.trilha[lote.id] = [...estado.trilha[lote.id], { tipo: "chegada", quantidade: novos, quando: `${data}T13:20:00.000Z`, por: "João da Silva", faixas: regra.textoDasFaixas(faixas) }];
+    return { criados: novos, pulados: lote.pedidos - noPedido };
   }
   if (opcoes.lote === "chegou") chegar(estado.lotes[0], [{ primeiraFolha: 60001, ultimaFolha: 65000 }, { primeiraFolha: 70001, ultimaFolha: 75000 }], "2026-02-05");
+  if (opcoes.lote === "metade") {
+    estado.trilha[7].push({ tipo: "desfeita", quantidade: 200, quando: "2026-02-04T13:00:00.000Z", por: "João da Silva", faixas: "60.001 a 70.000" });
+    chegar(estado.lotes[0], [{ primeiraFolha: 60001, ultimaFolha: 65000 }], "2026-02-05");
+    estado.lotes[0].entregues = 1;
+  }
 
   const proximaFolha = () => Math.max(...estado.lotes.map((l) => Math.max(l.ultimaFolha, l.maiorFolha))) + 1;
   // as pontas de cada trecho que chegou (os dois primeiros e os dois últimos blocos), todos na Tesouraria Geral
@@ -94,9 +102,13 @@ function apiLotes(nivel, opcoes) {
       const usado = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tesouraria Geral nem tem folha registrada.";
       if (opcoes.recusarDesfazer) return { status: 422, corpo: { sucesso: false, mensagem: `O bloco ${milhar(blocoDe(lote.menorFolha))} já tem folha registrada: ${usado}` } };
       if (!lote.chegadas && !lote.criados) return { status: 422, corpo: { sucesso: false, mensagem: "A chegada deste lote ainda não foi marcada: não há o que desfazer." } };
+      const chegaram = lote.criados;
       Object.assign(lote, { criados: 0, esperando: lote.pedidos, pulados: 0, menorFolha: lote.primeiraFolha, maiorFolha: lote.ultimaFolha, chegadas: 0 });
       estado.ilhas[lote.id] = [{ primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha, chegou: false }];
-      estado.trilha[lote.id] = estado.trilha[lote.id].filter((x) => x.tipo === "cadastro");
+      // a trilha perde as chegadas e ganha a chegada desfeita, com as faixas que saíram (o m8 da reconferência)
+      const saiu = estado.trilha[lote.id].filter((x) => x.tipo === "chegada");
+      estado.trilha[lote.id] = [...estado.trilha[lote.id].filter((x) => x.tipo !== "chegada"), { tipo: "desfeita", quantidade: chegaram, quando: "2026-12-15T12:45:00.000Z",
+        por: "João da Silva", faixas: saiu.map((x) => x.faixas).filter(Boolean).join("; ") || null }];
       return { corpo: { sucesso: true, blocos: lote.pedidos, mensagem: `Chegada desfeita: os ${milhar(lote.pedidos)} blocos do lote ${lote.serie} voltaram a esperar a gráfica.` } };
     }
     return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };

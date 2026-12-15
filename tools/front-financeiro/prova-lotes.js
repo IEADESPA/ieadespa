@@ -214,6 +214,37 @@ module.exports = async function provarLotes(f) {
   await foto(s.page, "construido-r28-pronto-notebook");
   await fechar(s, "a chegada (notebook)");
 
+  // ---- a 2ª remessa (o I3 da reconferência de 11/12/2026, a nota (2) da r28): o lote 2026 com a 1ª remessa (60.001 a 65.000) e um bloco já
+  // entregue; a gráfica manda o resto (65.001 a 70.000) e a chegada é marcada de novo no mesmo lote. A trilha mostra a chegada desfeita antes (o m8) ----
+  s = await abrir("geral", "notebook", { lote: "metade", agora: AGORA.chegada });
+  await clicar(s.page, "Cadastrar lote da gráfica");
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(/Lote 2026 · 200 blocos 100 pulados folhas 60\.001 a 70\.000 · blocos 1\.200 a 1\.399 100 chegaram · 1 entregues Marcar a chegada ›/.test(t) && await quantos(s.page, "Desfazer a chegada") === 0,
+    "2ª remessa: o lote com a 1ª remessa e um bloco entregue oferece marcar a chegada (sem o desfazer)", t.slice(0, 1600));
+  l0 = pedidos(s.api, LOTES).length;
+  await clicar(s.page, "Marcar a chegada ›");
+  await esperarPedido(s.api, LOTES, "GET", l0);
+  await calmo(s.page);
+  await escrever(s.page, ".faixa input", 0, "65.001");
+  await escrever(s.page, ".faixa input", 1, "70.000");
+  t = await textoTela(s.page);
+  ok(!/foi pulado pela gráfica|desfaça a chegada|confira as faixas|Pulados: da/.test(t) && /Da 65\.001 à 70\.000 100 blocos = Blocos criados 100/.test(t),
+    "2ª remessa: a faixa que faltava passa sem aviso, e a régua fica sem pulados", t);
+  ok((await botao(s.page, "Confirmar a chegada e criar os 100 blocos"))?.desligado === false, "2ª remessa: o botão liga");
+  const h2 = pedidos(s.api, CHEGADA, "POST").length;
+  l0 = pedidos(s.api, LOTES).length;
+  await clicar(s.page, "Confirmar a chegada e criar os 100 blocos");
+  const ch2 = await esperarPedido(s.api, CHEGADA, "POST", h2);
+  ok(ch2 && JSON.stringify(ch2.corpo) === JSON.stringify({ loteId: 7, faixas: [{ primeiraFolha: 65001, ultimaFolha: 70000 }], data: "2026-02-05" }), "2ª remessa: manda só a faixa nova", ch2 && ch2.corpo);
+  await esperarPedido(s.api, LOTES, "GET", l0);
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(/Chegaram 100 blocos da gráfica\./.test(t) && /Blocos criados 200 os que vieram de verdade Números pulados 0 nenhum/.test(t), "2ª remessa: o lote fica com os 200 blocos e nenhum pulado", t.slice(0, 900));
+  ok(/04\/02 10h00 João da Silva desfez a chegada: 60\.001 a 70\.000 05\/02 10h20 João da Silva confirmou a chegada: 60\.001 a 65\.000 05\/02 10h20 João da Silva confirmou a chegada: 65\.001 a 70\.000/.test(t),
+    "pronto: a trilha com a chegada desfeita (o m8) e as duas remessas", t.slice(-800));
+  await fechar(s, "a 2ª remessa e a trilha do desfazer (notebook)");
+
   // ---- 3. No celular: a lista sem o botão do lote (m4: a r30 não o desenha no celular; decisão dele de 11/12/2026) ----
   s = await abrir("geral", "celular", { agora: AGORA.chegada });
   t = await textoTela(s.page);

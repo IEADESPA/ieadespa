@@ -291,9 +291,10 @@ Cada versão parte da base da anterior (`BASE=...`):
   a entrega a uma congregação, a recusa do bloco pulado e da folha pulada no lançamento. Desde o portão de 11/12/2026 (a decisão dele,
   "travar e ter o desfazer"), cobre também o método errado nas gravações, a trava presa por outro processo (o próprio roteiro, com
   `--segurar`, prende a trava dos lotes; 409 em ~10 s), a trava do pedido (a data antes do cadastro, antes do pedido, acima do tanto
-  pedido, longe dele, o bloco 0, o zero à esquerda, os pulados que chegam depois: recusados), a chegada × o cadastro nas mesmas folhas
-  (nos dois sentidos, com o vão entre o pedido e o que veio fora dele) e o desfazer da chegada (a porta, a recusa depois da entrega e da
-  folha registrada, o desfazer certo com a auditoria, o marcar de novo e a corrida com a entrega). A entrega no meio do desfazer não
+  pedido, longe dele, o bloco 0, o zero à esquerda), a chegada × o cadastro nas mesmas folhas (nos dois sentidos, com o vão entre o
+  pedido e o que veio fora dele), o desfazer da chegada (a porta, a recusa depois da entrega e da folha registrada, o desfazer certo com a
+  auditoria e a trilha, o marcar de novo e a corrida com a entrega) e, desde a reconferência de 11/12/2026, o pedido entregue em duas
+  remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
 - **Os papéis de acesso de 09/12/2026** (issue #142, ramo `acesso-papeis-0912`; migração 303), base `cenario-189`

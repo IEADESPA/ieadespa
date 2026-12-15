@@ -140,6 +140,8 @@ module.exports = async function (context, req) {
         responder(400, { sucesso: false, mensagem: "Marque a confirmação de quem sobe." });
         return;
       }
+      // muda o cargo (e o acesso): a confirmação reforçada, como o perfil e o acesso sem cargo (o portão da Estrutura, I-2)
+      if (!auth.exigirFatorRecente(req, context)) return;
       const r = await vagoDb.subir(await getPool(), visao, mandatoId, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }
       responder(r.status, r.body);
@@ -235,6 +237,7 @@ module.exports = async function (context, req) {
       }
       const pedido = viradaRegras.validarMandar(req.body, hoje);
       if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
+      if (!auth.exigirFatorRecente(req, context)) return;
       const r = await viradaDb.mandar(await getPool(), visao, pedido, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }
       responder(r.status, r.body);
@@ -243,6 +246,7 @@ module.exports = async function (context, req) {
     if (acao === "mandatos") {
       const pedido = regras.validarPosse(req.body, hoje);
       if (pedido.erro) { responder(400, { sucesso: false, mensagem: pedido.erro }); return; }
+      if (!auth.exigirFatorRecente(req, context)) return;
       const r = await db.porNoCargo(await getPool(), visao, pedido, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }
       responder(r.status, r.body);

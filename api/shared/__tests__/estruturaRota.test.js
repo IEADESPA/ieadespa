@@ -170,3 +170,15 @@ describe("o painel (GET painel)", () => {
     expect(JSON.stringify(c.res.body)).not.toMatch(/EstruturaMandatos|object/);
   });
 });
+
+// o portão da Estrutura (I-2, decisão dele de 15/12/2026): pôr no cargo leva o acesso, então pede a confirmação reforçada, como o perfil e o acesso sem cargo
+describe("pôr no cargo pede a confirmação reforçada (428)", () => {
+  test("a confirmação passou de 10 minutos: 428, sem ir ao banco", async () => {
+    const HOJE = require("../dataBrasilia").hojeBrasilia();
+    const velho = auth.reassinarSessao({ membroId: 9, via: "SENHA", fator: { via: "SENHA", em: Date.now() - 11 * 60 * 1000 }, nivel: "CONGREGACAO",
+      escopoCongregacoes: ["Vila Nova"], permissoes: ["estrutura"], termosPendentes: [] });
+    const c = await chamar({ metodo: "POST", acao: "mandatos", corpo: { cargoId: 4, posicao: 1, lugar: { tipo: "CONGREGACAO", id: 2 }, membroId: 5, inicio: HOJE }, token: velho });
+    expect(c.res.status).toBe(428);
+    expect(db.porNoCargo).not.toHaveBeenCalled();
+  });
+});

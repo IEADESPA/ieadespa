@@ -18,7 +18,8 @@ const { hojeBrasilia } = require("../dataBrasilia");
 const viradaDb = require("../estruturaViradaDb");
 const handler = require("../../Estrutura/index.js");
 
-const recente = () => ({ via: "SENHA", em: Date.now() });
+// a Geral confirma com a chave do aparelho (o Mandar pede a confirmação reforçada: o portão, I-2)
+const recente = () => ({ via: "CHAVE", em: Date.now() });
 const tok = {
   geral: () => auth.reassinarSessao({ membroId: 100, via: "SENHA", fator: recente(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura"], termosPendentes: [] }),
   area: () => auth.reassinarSessao({ membroId: 8, via: "SENHA", fator: recente(), nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Monte Sião"], permissoes: ["estrutura"], termosPendentes: [] }),
@@ -99,5 +100,16 @@ describe("Mandar os termos", () => {
     viradaDb.mandar.mockRejectedValueOnce(new Error("deadlock 1205 na tabela X"));
     const r = await chamar({ metodo: "POST", token: tok.geral(), corpo: { ano: anoQueVem(), mandatos: [5] } });
     expect([r.status, r.body.mensagem]).toEqual([500, "Não deu para mandar os termos agora. Tente de novo em instantes."]);
+  });
+});
+
+// o portão da Estrutura (I-2, decisão dele de 15/12/2026): "Mandar os termos" põe nos cargos do ano que vem, então pede a confirmação reforçada; marcar, não
+describe("mandar os termos da virada pede a confirmação reforçada (428)", () => {
+  test("a confirmação passou de 10 minutos: o Mandar 428, sem ir ao banco; o marcar continua", async () => {
+    const velho = auth.reassinarSessao({ membroId: 100, via: "SENHA", fator: { via: "CHAVE", em: Date.now() - 11 * 60 * 1000 }, nivel: "GLOBAL",
+      escopoCongregacoes: "TODAS", permissoes: ["estrutura"], termosPendentes: [] });
+    expect((await chamar({ metodo: "POST", token: velho, corpo: { ano: anoQueVem(), mandatos: [5, 9] } })).status).toBe(428);
+    expect(viradaDb.mandar).not.toHaveBeenCalled();
+    expect((await chamar({ metodo: "POST", id: "5", token: velho, corpo: { continua: false } })).status).not.toBe(428);
   });
 });

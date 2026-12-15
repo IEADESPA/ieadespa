@@ -84,3 +84,14 @@ describe("O 2º passa a 1º", () => {
     expect([r.status, r.body.mensagem]).toEqual([500, "Não deu para confirmar agora. Tente de novo em instantes."]);
   });
 });
+
+// o portão da Estrutura (I-2, decisão dele de 15/12/2026): "O 2º passa a 1º" muda o cargo, então o Confirmar pede a confirmação reforçada; a tela, não
+describe("o Confirmar do subir pede a confirmação reforçada (428)", () => {
+  test("a confirmação passou de 10 minutos: o POST 428, sem ir ao banco; o GET da tela continua", async () => {
+    const velho = auth.reassinarSessao({ membroId: 9, via: "SENHA", fator: { via: "SENHA", em: Date.now() - 11 * 60 * 1000 }, nivel: "CONGREGACAO",
+      escopoCongregacoes: ["Vila Nova"], permissoes: ["estrutura"], termosPendentes: [] });
+    expect((await chamar({ metodo: "POST", acao: "subir", id: "5", token: velho, corpo: { confirmo: true } })).status).toBe(428);
+    expect(vagoDb.subir).not.toHaveBeenCalled();
+    expect((await chamar({ acao: "subir", id: "5", token: velho })).status).toBe(200);
+  });
+});

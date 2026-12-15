@@ -9,7 +9,7 @@
 const { ordemDoCargo } = require("./nivelDoCargo");
 const { ROTULO_CARGO } = require("./escada");
 
-const DIA_BR = (col) => `CONVERT(varchar(10), DATEADD(HOUR, -3, ${col}), 120)`;
+const { diaBrasiliaSql: DIA_BR } = require("./dataBrasilia");
 const DIA = (col) => `CONVERT(varchar(10), ${col}, 120)`;
 const GRAU_LOCAL = ordemDoCargo("CONGREGACAO");
 const GRAU_GERAL = ordemDoCargo("GLOBAL");

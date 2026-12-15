@@ -16,7 +16,7 @@ const { sql } = require("./db");
 const { registrarAuditoria } = require("./auditoria");
 const cs = require("./criseSeguranca");
 const com = require("./comunicacaoDb");
-const { hojeBrasilia, acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
+const { hojeBrasilia, minutoBrasilia, acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 const { lerPrazoDias, notificarAgora } = require("./canaisDb");
 const { obterTrava } = require("./financeiroSeguro");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
@@ -41,7 +41,7 @@ const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice
 const contagem = (x) => Number((((x && x.recordset) || [])[0] || {}).n) || 0;
 const mesmo = (a, b) => a != null && b != null && Number(a) === Number(b);
 // "23/10/2026 às 14:30" no horário de Brasília (UTC-3, sem horário de verão desde 2019)
-function dataHoraBr(d) { const s = new Date(d.getTime() - 3 * 3600000).toISOString(); return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} às ${s.slice(11, 16)}`; }
+function dataHoraBr(d) { const s = minutoBrasilia(d); return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} às ${s.slice(11, 16)}`; }
 async function fecharTransacao(t, ok) { try { if (ok) await t.commit(); else await t.rollback(); } catch (e) { /* já encerrada */ } }
 // A auditoria guarda só o id e o código do ato (nunca o texto do motivo, da manifestação, do pedido da imprensa nem nomes).
 async function auditar(tabela, registroId, acao, usuarioId) {
@@ -67,7 +67,7 @@ const LIDERANCA_ATIVA_SQL = acessoVigente("l");
 // à liderança; e o menor conhecido (data de nascimento no cadastro, menos de 18 anos), que não recebe o aviso da crise (o comunicado ao menor ficou fora desta versão).
 const SUSPENSO_SQL = (a) => `(EXISTS (SELECT 1 FROM MedidasCautelares mc WHERE mc.MembroId = ${a}.MembroId AND mc.SuspenderAcessoSistema = 1)
   AND NOT EXISTS (SELECT 1 FROM Lideranca lv WHERE lv.MembroId = ${a}.MembroId AND ${acessoVigente("lv")}))`;
-const MENOR_SQL = (a) => `(${a}.DataNascimento IS NOT NULL AND ${a}.DataNascimento > DATEADD(YEAR, -18, CAST(SYSUTCDATETIME() AS DATE)))`;
+const MENOR_SQL = (a) => `(${a}.DataNascimento IS NOT NULL AND ${a}.DataNascimento > DATEADD(YEAR, -18, ${HOJE_BRASILIA_SQL}))`;
 // A delegação vale para aviso só enquanto o cargo de quem delegou está vigente (l = a Liderança delegada, como a sessão faz em shared/delegacoes.js) e quem a recebeu não
 // está SUSPENSO por medida cautelar (o login já não o deixa entrar; o aviso também não o alcança).
 const DELEGACAO_VALE_SQL = `${LIDERANCA_ATIVA_SQL} AND g.Status = 'ATIVA' AND ${HOJE_BRASILIA_SQL} BETWEEN g.DataInicio AND g.DataFim

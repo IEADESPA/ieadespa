@@ -65,6 +65,8 @@
     return quem.size === 1 && quem.has("SEDE") ? "A Sede só vê" : quem.size === 1 && quem.has("CONG") ? "As congregações só veem" : "As igrejas só veem";
   });
   const textoMudancas = $derived(dados ? dados.mudancas.map((m) => m.texto).join("; ") : "");
+  // #163 (o notebook é o padrão): no celular, o "e mais N" abre todas as mudanças do rascunho (o culto que sai e os domingos só aparecem aqui)
+  let verTodas = $state(false);
   const horaDomingo = $derived(horaBr(dados?.semana.find((c) => c.porDomingo)?.hora ?? "18:00"));
   const n = $derived(dados?.igrejas.congregacoes ?? 0);
   const paraQuem = $derived(dados?.igrejas.sede ? `a Sede e as ${n} congregações` : `as ${n} congregações`);
@@ -211,7 +213,11 @@
     {/if}
     {#if dados.rascunho && dados.mudancas.length}
       <div class="rasc" role="status"><Icone nome="alerta" tam={17} traco={2} />
-        {#if celular}<span><strong>Rascunho:</strong> {dados.mudancas[0]!.texto}{dados.mudancas.length > 1 ? ` e mais ${dados.mudancas.length - 1}` : ""}.</span>
+        {#if celular && verTodas}
+          <div><strong>Rascunho com {dados.mudancas.length} {plural(dados.mudancas.length, "mudança, ainda não mandada", "mudanças, ainda não mandadas")}:</strong>
+            <ul class="mud">{#each dados.mudancas as m, i (i)}<li>{m.texto}</li>{/each}</ul>{quemVe} depois de “Mandar”.</div>
+        {:else if celular}<span><strong>Rascunho:</strong> {dados.mudancas[0]!.texto}{#if dados.mudancas.length > 1}{" "}<button type="button" class="mais-mud"
+          onclick={() => (verTodas = true)}>e mais {dados.mudancas.length - 1} ›</button>{/if}.</span>
         {:else}<span><strong>Rascunho com {dados.mudancas.length} {plural(dados.mudancas.length, "mudança, ainda não mandada", "mudanças, ainda não mandadas")}:</strong> {textoMudancas}. {quemVe} depois de “Mandar”.</span>{/if}
       </div>
     {/if}
@@ -252,6 +258,9 @@
   .rasc { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: #FFF8E1; border: 1px solid #F2D27A; font-size: 13px; line-height: 1.4; color: var(--sv-texto); }
   .rasc :global(svg) { flex: none; color: #7A5800; }
   .rasc strong { color: var(--sv-titulo); }
+  .mais-mud { font: inherit; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; padding: 2px 0; cursor: pointer; }
+  .mais-mud:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; border-radius: 4px; }
+  .mud { margin: 4px 0 6px; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
   .tab-dom .cab, .tab-dom .lin { display: grid; grid-template-columns: 74px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; }
   .tab-dom .cab { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sv-suave); padding-bottom: 4px; }
   .tab-dom .lin { min-height: 36px; border-top: 1px solid var(--sv-linha); }

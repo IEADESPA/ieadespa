@@ -236,6 +236,7 @@ async function agenda(largura) {
   ok(await menu(s.page, "Agenda padrão"), `${rot}: o menu abre a agenda padrão`);
   await s.page.waitForSelector(".sv.estrutura .rasc", { timeout: 10000 }).catch(() => null);
   ok(await visivel(s.page, ".sv.estrutura .rasc", "~" + MUDANCAS[0].texto), `${rot}: o rascunho mostra a 1ª mudança`);
+  await foto(s, "agenda-rascunho-fechado");
   ok(await clicar(s.page, ".sv.estrutura .rasc button", "e mais 2"), `${rot}: o "e mais 2" abre as outras mudanças`);
   const t = limpo(await s.page.evaluate(() => (document.querySelector(".sv.estrutura .rasc") || {}).innerText || ""));
   for (const m of MUDANCAS) ok(t.includes(m.texto), `${rot}: a mudança "${m.texto.slice(0, 40)}…" aparece`, t);

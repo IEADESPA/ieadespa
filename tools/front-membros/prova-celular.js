@@ -1,8 +1,10 @@
 // prova-celular.js — issue #163 (regra dele de 11/12/2026: toda função do notebook chega ao celular). Abre a casca de app/ e o build de verdade
-// de app/svelte no Edge sem tela (sempre com --disable-gpu), com a CSP final, no celular de 360 e de 412 px, e prova cada CAMINHO NOVO do Membros:
+// de app/svelte no Edge sem tela (sempre com --disable-gpu), com a CSP final, no celular de 360, de 390 e de 412 px, e prova cada CAMINHO NOVO do Membros:
 // a Geral, a área, a congregação, quem só vê (pessoas_ver) e o membro comum. As rotas de Membros respondem com dados de mentira nos formatos reais
 // (dados-celular.js) e cada pedido fica gravado: o roteiro confere o que a tela mostra E o que ela manda ao servidor. O resto da casca usa a API
-// simulada do equipamento da CSP (tools/csp-e2e). Em cada página: nenhum erro de script e nenhuma rolagem para o lado.
+// simulada do equipamento da CSP (tools/csp-e2e). Em cada página: nenhum erro de script, nenhuma rolagem para o lado e nenhum corte
+// dentro da tela (o medidor `cortes`, do portão de 15/12/2026: o que sai da tela, o botão cujo texto não cabe, a palavra quebrada no meio e as
+// reticências no nome da etapa).
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
 //   node tools/front-membros/prova-celular.js     (PUPPETEER_CORE = a pasta do puppeteer-core; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos)
 "use strict";
@@ -103,7 +105,48 @@ const rolarPara = (page, texto) => page.evaluate((t) => {
   if (el) el.scrollIntoView({ block: "center" });
 }, texto);
 async function foto(s, nome, largura) { if (FOTOS) await s.page.screenshot({ path: path.join(FOTOS, `${nome}-${largura}.png`), fullPage: false }); }
+// o medidor de corte DENTRO da tela (o portão de 15/12/2026, M-4: a "rolagem para o lado" não pega o que vaza de uma caixa). Mede tudo o que está
+// à vista no Membros e na Minha vida, fora o que mora numa fileira que rola de lado (as pílulas) e o texto só para leitor de tela:
+//   FORA DA TELA       a caixa passa da borda da tela (a lista de um chip aberta perto da borda);
+//   ESTOURA O BOTÃO    o texto do botão não cabe nele (o botão não quebra a linha);
+//   PALAVRA QUEBRADA   a caixa do texto é mais estreita que a palavra mais larga (o nome quebrado letra a letra, o CPF partido no meio);
+//   RETICÊNCIAS        o nome da etapa de agora cortado com "…" (o "Mud…" do Minha vida).
+const cortes = (page) => page.evaluate(() => {
+  const W = window.innerWidth;
+  const out = [];
+  const ctx = document.createElement("canvas").getContext("2d");
+  const nome = (el) => el.tagName.toLowerCase() + (typeof el.className === "string" ? el.className.trim().split(/\s+/).filter((c) => c && !c.startsWith("svelte-")).slice(0, 2).map((c) => "." + c).join("") : "");
+  const txt = (el) => (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 48);
+  const rolaDeLado = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const c = getComputedStyle(p);
+      if ((c.overflowX === "auto" || c.overflowX === "scroll") && p.scrollWidth > p.clientWidth + 1) return true;
+    }
+    return false;
+  };
+  for (const el of document.querySelectorAll("#membrosRaiz *, #mvFicha *")) {
+    if (el.offsetParent === null || el.closest("svg") && el.tagName.toLowerCase() !== "svg") continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || rolaDeLado(el)) continue;
+    const cs = getComputedStyle(el);
+    if (cs.position === "absolute" && cs.clip !== "auto") continue;
+    if (r.right > W + 1 || r.left < -1) { out.push(`FORA DA TELA ${nome(el)} [${Math.round(r.left)}..${Math.round(r.right)} de ${W}] "${txt(el)}"`); continue; }
+    if ((el.tagName === "BUTTON" || el.tagName === "A") && el.scrollWidth > el.clientWidth + 1) { out.push(`ESTOURA O BOTÃO ${nome(el)} [cabe ${el.clientWidth}, precisa ${el.scrollWidth}] "${txt(el)}"`); continue; }
+    if (cs.textOverflow === "ellipsis" && el.matches(".etapas .nome") && el.scrollWidth > el.clientWidth + 1) { out.push(`RETICÊNCIAS ${nome(el)} "${txt(el)}"`); continue; }
+    if (cs.display === "inline" || cs.display === "contents" || /^(nowrap|pre)$/.test(cs.whiteSpace) || /^(INPUT|SELECT|TEXTAREA|OPTION)$/.test(el.tagName)) continue;
+    const palavras = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").split(/\s+/).filter(Boolean);
+    if (!palavras.length) continue;
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    ctx.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
+    const maior = palavras.reduce((m, w) => { const l = ctx.measureText(cs.textTransform === "uppercase" ? w.toUpperCase() : w).width; return l > m.l ? { w, l } : m; }, { w: "", l: 0 });
+    const caixa = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (maior.l > caixa + 2) out.push(`PALAVRA QUEBRADA ${nome(el)} ["${maior.w}" precisa ${Math.round(maior.l)}, cabe ${Math.round(caixa)}] "${txt(el)}"`);
+  }
+  return [...new Set(out)];
+});
+async function semCortes(s, rotulo) { const c = await cortes(s.page); ok(!c.length, `${rotulo}: nada cortado dentro da tela`, c); }
 async function fim(s, rotulo) {
+  await semCortes(s, rotulo);
   ok(await semRolagemLado(s.page), `${rotulo}: nenhuma rolagem para o lado`);
   ok(!s.erros.length, `${rotulo}: nenhum erro de script`, s.erros);
   await s.ctx.close();
@@ -155,11 +198,25 @@ async function pessoas(largura) {
   ok(await visivel(s.page, ".pessoas .esc button.botao", "Ordem: Nome"), `${rot}: o chip "Ordem: Nome" aparece`);
   await foto(s, "pessoas-ordem", largura);
   ok(await clicar(s.page, ".pessoas .esc button.botao", "Ordem: Nome"), `${rot}: abre a ordem`);
+  await semCortes(s, `${rot}, a lista da ordem aberta`);
+  await foto(s, "pessoas-ordem-aberta", largura);
   ok(await clicar(s.page, ".pessoas .esc li button", "Matrícula"), `${rot}: escolhe Matrícula`);
   ok(pediu(s.estado, "/pessoas", "ordem=matricula&direcao=asc"), `${rot}: a lista é pedida pela matrícula, crescente`);
   ok(await clicar(s.page, ".pessoas .esc button.botao", "Ordem: Matrícula"), `${rot}: abre a ordem de novo`);
   ok(await clicar(s.page, ".pessoas .esc li button", "Matrícula"), `${rot}: escolhe Matrícula de novo`);
   ok(pediu(s.estado, "/pessoas", "ordem=matricula&direcao=desc"), `${rot}: a mesma coluna de novo inverte (decrescente), como o cabeçalho do notebook`);
+  // a ordem por uma coluna que o cartão não mostrava (M-1 do portão): o cartão passa a mostrar a congregação, a área ou o cargo da ordem
+  const cartao = () => s.page.evaluate(() => [...document.querySelectorAll(".pessoas .cartoes li")].map((li) => li.innerText.replace(/\s+/g, " ").trim()));
+  for (const [coluna, espera] of [["Congregação", "Vila Nova"], ["Área", "Área 3"], ["Cargo", "sem cargo"]]) {
+    ok(await clicar(s.page, ".pessoas .esc button.botao", "Ordem:"), `${rot}: abre a ordem (${coluna})`);
+    ok(await clicar(s.page, ".pessoas .esc li button", coluna), `${rot}: escolhe ${coluna}`);
+    const c = await cartao();
+    ok(c.length > 0 && c.every((t) => t.includes(espera)), `${rot}: na ordem por ${coluna}, cada cartão mostra "${espera}"`, c);
+  }
+  // a lista do chip "Situação" (já na produção, F-2 do portão) também cabe
+  ok(await clicar(s.page, ".pessoas .esc button.botao", "Situação"), `${rot}: abre a Situação`);
+  await semCortes(s, `${rot}, a lista da Situação aberta`);
+  await s.page.keyboard.press("Escape");
   await fim(s, rot);
 }
 async function ficha(largura) {
@@ -170,6 +227,19 @@ async function ficha(largura) {
   ok(botoes.length === 3 && botoes.every((b) => b.dir <= largura), `${rot}: Editar, Transferência e Senha para entrar cabem na tela`, botoes);
   ok(await visivel(s.page, ".sv h3, .sv h2, .sv strong, .sv span", "Dados pessoais"), `${rot}: o cartão "Dados pessoais" aparece no resumo`);
   ok(await visivel(s.page, ".sv h3, .sv h2, .sv strong, .sv span", "Vida espiritual"), `${rot}: o cartão "Vida espiritual" aparece no resumo`);
+  // antes do "Mostrar" (M-2 do portão): o CPF mascarado não quebra no meio, e o "Mostrar" se toca numa faixa de 44 px de altura
+  await rolarPara(s.page, "Dados pessoais");
+  await semCortes(s, `${rot}, o CPF mascarado`);
+  await foto(s, "ficha-cpf-antes-do-mostrar", largura);
+  const alvo = await s.page.evaluate(() => {
+    const b = [...document.querySelectorAll(".sv button")].find((x) => x.offsetParent !== null && x.innerText.trim() === "Mostrar");
+    if (!b) return null;
+    const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const toca = (dy) => { const e = document.elementFromPoint(x, y + dy); return !!e && (e === b || b.contains(e)); };
+    const quem = (dy) => { const e = document.elementFromPoint(x, y + dy); return e ? e.tagName.toLowerCase() + "." + [...e.classList].join(".") : null; };
+    return { altura: Math.round(r.height), em21acima: toca(-21), em21abaixo: toca(21), acima: quem(-21), abaixo: quem(21) };
+  });
+  ok(!!alvo && alvo.em21acima && alvo.em21abaixo, `${rot}: o "Mostrar" pega o toque a 21 px acima e abaixo do meio (44 px de alvo)`, alvo);
   ok(await clicar(s.page, ".sv button", "Mostrar"), `${rot}: o "Mostrar" do CPF (só a Geral) aparece e é tocado`);
   ok(pediu(s.estado, "/pessoas/4101", "ver=cpf"), `${rot}: pede o CPF inteiro ao servidor`);
   ok((await textoTela(s.page)).includes("123.456.789-09"), `${rot}: o CPF inteiro aparece`);
@@ -251,6 +321,93 @@ async function importarFeita(largura) {
   await fim(s, rot);
 }
 
+// o passo 1 da importação (B-1 do portão de 15/12): o mapa de TODAS as colunas (as 3 primeiras à vista e o resto num toque) e, no passo 2, o
+// "Voltar ao passo 1" sem descartar a prévia, como no notebook. A planilha de mentira tem 8 colunas, todas das de sempre.
+const PLANILHA8 = path.join(os.tmpdir(), "prova-celular-163-planilha.csv");
+fs.writeFileSync(PLANILHA8, "MATRICULA;NOME;CPF;NASCIMENTO;SEXO;ESTADO_CIVIL;IGREJA;TELEFONE\n1;Fulano Teste;;;;;;\n", "utf8");
+const camposDoMapa = (page) => page.evaluate(() => [...document.querySelectorAll(".imp select")].filter((x) => x.offsetParent !== null)
+  .map((x) => ({ coluna: x.getAttribute("aria-label").replace("Campo da ficha para a coluna ", ""), campo: x.value })));
+async function importarMapa(largura) {
+  const rot = `importar, o mapa ${largura} (Geral)`;
+  const s = await abrir("geral", largura, { tela: "importar" }, (e) => { e.passo1 = true; });
+  const arq = await s.page.$(".imp input[type=file]");
+  ok(!!arq, `${rot}: o campo da planilha aparece`);
+  if (!arq) { await fim(s, rot); return; }
+  await arq.uploadFile(PLANILHA8);
+  await calmo(s.page); await pausa(300); await calmo(s.page);
+  let campos = await camposDoMapa(s.page);
+  ok(largura > 700 || campos.length === 3, `${rot}: as 3 primeiras colunas à vista (o desenho)`, campos);
+  if (largura < 700) {
+    await rolarPara(s.page, "O mapa das colunas");
+    await foto(s, "importar-mapa", largura);
+    ok(await clicar(s.page, ".imp button", "+ 5 colunas já ligadas sozinhas"), `${rot}: toca em "+ 5 colunas já ligadas sozinhas"`);
+    campos = await camposDoMapa(s.page);
+  }
+  ok(campos.length === 8, `${rot}: as 8 colunas com o campo para escolher`, campos);
+  await semCortes(s, `${rot}, o mapa inteiro`);
+  // a Geral muda a última coluna (TELEFONE) para "Não usar" e confere: a prévia vai ao servidor com o mapa novo
+  const mudou = await s.page.evaluate(() => {
+    const sel = [...document.querySelectorAll(".imp select")].find((x) => x.offsetParent !== null && /TELEFONE$/.test(x.getAttribute("aria-label")));
+    if (!sel) return false;
+    sel.value = ""; sel.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  });
+  ok(mudou, `${rot}: muda a coluna TELEFONE para "Não usar"`);
+  ok(await clicar(s.page, ".imp button", "Conferir os números"), `${rot}: toca em "Conferir os números"`);
+  const previas = s.estado.pedidos.filter((p) => p.metodo === "POST" && p.caminho === "/importacao-membros/previa");
+  const ultima = previas[previas.length - 1];
+  ok(previas.length === 2 && !!ultima && Array.isArray(ultima.corpo.colunas) && ultima.corpo.colunas[7] === null && ultima.corpo.colunas[6] === "igreja",
+    `${rot}: a prévia de novo vai com o mapa escolhido (TELEFONE de fora)`, ultima && ultima.corpo.colunas);
+  // o passo 2: o "Voltar ao passo 1" (no celular, embaixo de "Passo 2 de 4") volta ao mapa sem descartar a prévia
+  ok(await visivel(s.page, ".imp h2", "Matrícula a acertar"), `${rot}: abre o passo 2 (os números)`);
+  if (largura < 700) await foto(s, "importar-voltar", largura);
+  const voltou = await s.page.evaluate(() => {
+    const b = [...document.querySelectorAll(".imp button")].find((x) => x.offsetParent !== null && /^Voltar ao passo 1/.test(x.getAttribute("aria-label") || x.innerText.trim()));
+    if (b) b.click();
+    return !!b;
+  });
+  await calmo(s.page); await pausa(150);
+  ok(voltou, `${rot}: toca em "Voltar ao passo 1"`);
+  ok(!s.estado.pedidos.some((p) => p.caminho === "/importacao-membros/descartar"), `${rot}: voltar não descarta a prévia`);
+  if (largura < 700) await clicar(s.page, ".imp button", "+ 5 colunas");
+  campos = await camposDoMapa(s.page);
+  ok(campos.length === 8 && campos[7].campo === "", `${rot}: de volta ao passo 1, o mapa com a escolha feita (TELEFONE: Não usar)`, campos);
+  await fim(s, rot);
+}
+
+// o que cada perfil NÃO pode tocar no celular (M-4 do portão): o "Mostrar" do CPF só a Geral que cuida do cadastro; quem só vê, sem os botões que
+// gravam; "Usar este modelo" só a Geral
+async function acesso(largura) {
+  for (const perfil of ["area", "local", "sover"]) {
+    const rot = `acesso ${largura} (${perfil}), a ficha`;
+    const s = await abrir(perfil, largura, { tela: "ficha", id: 4101, secao: "resumo" });
+    ok(await visivel(s.page, ".sv h3, .sv h2, .sv strong, .sv span", "Dados pessoais"), `${rot}: a ficha abre`);
+    ok(!(await visivel(s.page, ".sv button", "Mostrar")), `${rot}: sem o "Mostrar" do CPF`);
+    ok(!s.estado.pedidos.some((p) => /ver=cpf/.test(p.busca)), `${rot}: não pede o CPF inteiro`);
+    if (perfil === "sover") {
+      const grava = await s.page.evaluate(() => [...document.querySelectorAll("#membrosRaiz button")].filter((b) => b.offsetParent !== null)
+        .map((b) => b.innerText.replace(/\s+/g, " ").trim()).filter((t) => /^(Editar|Transferência|Senha para entrar|Completar)/.test(t)));
+      ok(!grava.length, `${rot}: quem só vê não tem Editar, Transferência, Senha para entrar nem Completar`, grava);
+    }
+    await fim(s, rot);
+  }
+  const rot = `acesso ${largura} (area), as carteirinhas`;
+  // o servidor diz quem é a Geral (o resumo das carteirinhas); para a área, geral: false
+  const s = await abrir("area", largura, { tela: "carteirinhas", congregacaoId: null }, (e) => { e.carteirinhasGeral = false; });
+  ok(!(await visivel(s.page, "#membrosRaiz button", "Usar este modelo")), `${rot}: sem o "Usar este modelo" (só a Geral)`);
+  await fim(s, rot);
+}
+
+// a congregação presa numa só (o nível local de verdade): o cadeado no lugar do chip, sem lista para abrir
+async function painelLocal(largura) {
+  const rot = `painel ${largura} (local, uma congregação)`;
+  const s = await abrir("local", largura, { tela: "painel" }, (e) => { e.congs = [e.congs[0]]; });
+  const chip = await s.page.evaluate(() => { const b = document.querySelector(".painel .esc button.botao.trava"); return b ? { texto: b.innerText.trim(), desligado: b.disabled } : null; });
+  ok(!!chip && chip.texto === "Vila Nova" && chip.desligado, `${rot}: o cadeado com "Vila Nova", sem escolher`, chip);
+  ok(!(await s.page.evaluate(() => !!document.querySelector(".painel .esc ul.lista"))), `${rot}: nenhuma lista de congregações`);
+  await fim(s, rot);
+}
+
 // o notebook continua como era (os pedaços que passaram a servir aos dois: o lugar do painel, o filtro dos avisos, a 4ª coluna da fila, os cartões
 // da ficha, os modelos guardados, as listas e a trilha da importação)
 async function notebook() {
@@ -275,6 +432,7 @@ async function notebook() {
   s = await abrir("geral", 1280, { tela: "importar" });
   ok(await visivel(s.page, ".imp .cab span", "Pessoa"), `${rot}: a tabela da matrícula a acertar com o cabeçalho`);
   await fim(s, `${rot}, importar`);
+  await importarMapa(1280);
 }
 
 const PARTES_VIDA = ["Família", "Vida espiritual", "Na igreja", "Contato", "Transferências", "Escola Bíblica"];
@@ -289,6 +447,28 @@ async function minhaVida(largura) {
   ok(await visivel(s.page, "#mvFicha button", "Pedir a transferência"), `${rot}: o pedido de transferência aparece`);
   await s.page.evaluate(() => document.querySelector("#mvFicha nav.pilulas button[aria-current='page']")?.scrollIntoView({ inline: "center", block: "nearest" }));
   await foto(s, "minhavida-transferencias", largura);
+  // as etapas (F-3 do portão): o nome da etapa de agora inteiro, sem "…" ("O que posso mudar" nos Dados, "Mudo sozinho" no Contato)
+  for (const parte of ["Dados", "Contato"]) {
+    ok(await clicar(s.page, "#mvFicha nav.pilulas button", parte), `${rot}: toca em "${parte}"`);
+    await semCortes(s, `${rot}, ${parte}`);
+  }
+  await foto(s, "minhavida-contato", largura);
+  // "Na igreja" (I-2 do portão): o nome da congregação ao lado do "Pedir transferência" não quebra letra a letra
+  // como a pessoa faz: rola a fileira até a pílula e toca
+  await s.page.evaluate(() => [...document.querySelectorAll("#mvFicha nav.pilulas button")].find((b) => b.innerText.trim() === "Na igreja")?.scrollIntoView({ inline: "center", block: "nearest" }));
+  await pausa(150);
+  ok(await clicar(s.page, "#mvFicha nav.pilulas button", "Na igreja"), `${rot}: toca em "Na igreja"`);
+  await semCortes(s, `${rot}, Na igreja`);
+  await foto(s, "minhavida-naigreja", largura);
+  // o atalho de dentro leva a outra parte: a pílula marcada vem para a vista (M-3 do portão)
+  ok(await clicar(s.page, "#mvFicha button", "Pedir transferência"), `${rot}: toca em "Pedir transferência" (o atalho de dentro)`);
+  const marcada = await s.page.evaluate(() => {
+    const b = document.querySelector("#mvFicha nav.pilulas button[aria-current='page']");
+    if (!b) return null;
+    const r = b.getBoundingClientRect();
+    return { texto: b.innerText.trim(), esq: Math.round(r.left), dir: Math.round(r.right), tela: window.innerWidth };
+  });
+  ok(!!marcada && marcada.texto.startsWith("Transferências") && marcada.esq >= 0 && marcada.dir <= marcada.tela, `${rot}: a pílula "Transferências" marcada e à vista`, marcada);
   await fim(s, rot);
 }
 
@@ -299,10 +479,10 @@ async function minhaVida(largura) {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, pessoas, ficha, fila, completar, repetidas, carteirinhas, importarPrevia, importarFeita, minhaVida };
+  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, carteirinhas, importarPrevia, importarMapa, importarFeita, minhaVida, acesso };
   try {
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
-    for (const largura of [360, 412]) {
+    for (const largura of [360, 390, 412]) {
       for (const [nome, f] of Object.entries(provas)) {
         if (so && !so.includes(nome)) continue;
         console.log(`${nome} (${largura} px)`);

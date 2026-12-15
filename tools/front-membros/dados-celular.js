@@ -52,7 +52,13 @@ const resumoImp = (extra = {}) => Object.assign({
 }, extra);
 const itemImp = (linha, nome, extra) => Object.assign({ linha, matricula: "0", nome, acao: "NOVA", matriculaFinal: null, motivos: [],
   detalhe: { motivoNumero: "ZERO", dono: null, repetidaDe: null, recebe: 5000 + linha, prevista: true } }, extra);
-function estadoImp(feita) {
+// o passo 1 (o portão de 15/12, B-1): a planilha de 8 colunas, todas das de sempre; a prévia liga cada coluna ao campo que a Geral escolheu
+const COLUNAS8 = ["MATRICULA", "NOME", "CPF", "NASCIMENTO", "SEXO", "ESTADO_CIVIL", "IGREJA", "TELEFONE"];
+const CAMPOS8 = [["matricula", "Matrícula"], ["nome", "Nome"], ["cpf", "CPF"], ["dataNascimento", "Nascimento"], ["sexo", "Sexo"], ["estadoCivil", "Estado civil"],
+  ["igreja", "Congregação"], ["telefone", "Celular"]].map(([campo, rotulo]) => ({ campo, rotulo, padrao: true }));
+const lista8 = (escolha) => COLUNAS8.map((coluna, indice) => ({ indice, coluna, campo: escolha ? escolha[indice] ?? null : CAMPOS8[indice].campo }));
+function estadoImp(feita, passo1) {
+  if (passo1) return { feita: false, emAndamento: false, restantes: null, retrato: null, campos: CAMPOS8, guarda: { diasPrevia: 7, diasFora: 30 }, importacao: null };
   if (!feita) return { feita: false, emAndamento: false, restantes: null, retrato: null, campos: [], guarda: { diasPrevia: 7, diasFora: 30 },
     importacao: { importacaoId: 9, situacao: "PREVIA", nomeArquivo: "membros.csv", criadaEm: "2026-10-04T12:00:00Z", confirmadaEm: null, concluidaEm: null, resumo: resumoImp() } };
   return { feita: true, emAndamento: false, restantes: 0, campos: [], guarda: { diasPrevia: 7, diasFora: 30 }, resto: null,
@@ -124,7 +130,7 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/carteirinhas/modelos" && metodo === "GET") { registra(); return json({ modelos: estado.modelos }); }
   if (p === "/carteirinhas/resumo") {
     registra();
-    return json({ congregacoes: estado.congs.map((c) => ({ congregacaoId: c.congregacaoId, congregacao: c.nome, area: c.areaNome, prontas: 5, bloqueadas: 0 })), prontas: 15, bloqueadas: 0, repetidas: 0, numeros: 0, geral: true });
+    return json({ congregacoes: estado.congs.map((c) => ({ congregacaoId: c.congregacaoId, congregacao: c.nome, area: c.areaNome, prontas: 5, bloqueadas: 0 })), prontas: 15, bloqueadas: 0, repetidas: 0, numeros: 0, geral: estado.carteirinhasGeral !== false });
   }
   m = /^\/carteirinhas\/ativar\/(\d+)$/.exec(p);
   if (m && metodo === "POST") {
@@ -133,7 +139,11 @@ function responder(estado, metodo, u, corpo) {
     estado.modelos = estado.modelos.map((x) => (x.publico === alvo.publico ? Object.assign({}, x, { ativo: x.modeloId === alvo.modeloId }) : x));
     return json({ mensagem: `"${alvo.nome}" passa a sair para os membros.` });
   }
-  if (p === "/importacao-membros") { registra(); return json(estadoImp(!!estado.importacaoFeita)); }
+  if (p === "/importacao-membros") { registra(); return json(estadoImp(!!estado.importacaoFeita, !!estado.passo1)); }
+  if (p === "/importacao-membros/previa" && metodo === "POST") {
+    registra();
+    return json({ importacaoId: 9, resumo: resumoImp({ totalColunas: 8, colunas: { lista: lista8(corpo && corpo.colunas), escolhidas: true } }) });
+  }
   if (p === "/importacao-membros/lista") {
     registra();
     const itens = q("filtro") === "repetidas"

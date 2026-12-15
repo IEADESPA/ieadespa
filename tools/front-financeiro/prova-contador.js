@@ -179,19 +179,34 @@ module.exports = async function provarContador(f) {
   "geral: sem mês fechado, mandar e baixar ficam desligados", t.slice(0, 600));
   await fechar(s, "geral sem escritório e sem mês fechado");
 
-  // ===== a Geral (celular): o ano e o resumo =====
+  // ===== a Geral (celular): o ano e o resumo; o que o notebook tem (a regra dele de 11/12: o ano, baixar, o escritório e o ano passado) =====
   s = await abrir("geral", "celular");
   await irMenu(s);
   t = await textoTela(s.page);
-  ok(t.trim().startsWith("O ano de 2027 e a entrega jan fev mar abr mai jun jul ago set out nov dez janeiro de 2028 A Igreja manda o pacote até 30/06/2028 O contador envia a ECD até 31/07/2028 O contador envia a ECF O pacote de 2027 Livro diário 10 de 12"),
+  ok(t.trim().startsWith("Ano de 2027 O ano de 2027 e a entrega jan fev mar abr mai jun jul ago set out nov dez janeiro de 2028 A Igreja manda o pacote até 30/06/2028 O contador envia a ECD até 31/07/2028 O contador envia a ECF O pacote de 2027 Livro diário 10 de 12"),
     "geral celular: o ano e os marcos sem a linha de baixo, o pacote com \"10 de 12\"", t.slice(0, 300));
-  ok(t.trim().endsWith("Mandar o pacote (até outubro) abre o resumo para conferir antes de mandar") && !t.includes("Escritório") && !t.includes("O ano passado"),
-    "geral celular: o botão grande e a nota; sem o escritório nem o ano passado (o desenho)", t.slice(-200));
+  ok(t.includes("Mandar o pacote (até outubro) abre o resumo para conferir antes de mandar Baixar o que já está pronto Escritório Contábil Boa Fé · Ricardo Lemos")
+    && t.trim().endsWith("O ano passado (2026) Pacote mandado ao contador fora do sistema ECD enviada pelo contador 26/06/2027 ECF enviada pelo contador 29/07/2027 Demonstrações de 2026 Anotar ›"),
+  "geral celular: o botão grande e a nota, o baixar, o escritório e o ano passado (o que o notebook tem)", t.slice(-400));
   ok(await tituloCelular(s.page) === "Para o contador", "geral celular: o título da barra", await tituloCelular(s.page));
   await clicarComeco(s.page, "Mandar o pacote (até outubro)");
   t = await textoTela(s.page);
   ok(t.trim().startsWith("Balanço patrimonial Resultado do período Mutações do patrimônio social Fluxos de caixa Notas Resultado: jan a out de 2027 RECEITAS Dízimos R$ 7.964.200,00")
     && t.includes("Superávit do período R$ 1.498.400,00") && t.trim().endsWith("Voltar Mandar ao contador"), "geral celular: o resumo (as abas em pílulas, o resultado, o aviso e os botões)", t.slice(0, 300));
+  await clicarComeco(s.page, "Voltar");
+  await prepararPlanilha(s.page);
+  antes = pedidos(s.api, `${P}/pacote`).length;
+  await clicarComeco(s.page, "Baixar o que já está pronto");
+  ped = await esperarPedido(s.api, `${P}/pacote`, "GET", antes);
+  await quieto(s.page);
+  pl = await planilhas(s.page);
+  ok(ped && ped.busca.ano === "2027" && pl.length === 1 && pl[0].nome === "pacote-do-contador-2027-ate-outubro.xlsx" && pedidos(s.api, `${P}/mandar`, "POST").length === 0,
+    "geral celular: baixar o que já está pronto monta a planilha, sem anotar o envio", pl.map((x) => x.nome));
+  await clicarComeco(s.page, "Escritório Contábil Boa Fé", "button.escritorio");
+  ok(await s.page.$("#financeiroRaiz form.form-esc") !== null, "geral celular: o escritório abre para trocar");
+  await clicarComeco(s.page, "Cancelar", "form.form-esc button");
+  await clicarComeco(s.page, "Anotar ›", ".lin-passado button");
+  ok(await s.page.$("#financeiroRaiz form.anotar input[type=date]") !== null, "geral celular: anotar as demonstrações do ano passado abre o dia");
   await fechar(s, "geral celular");
 
   // ===== a área (notebook): o que falta de cada congregação =====
@@ -229,7 +244,7 @@ module.exports = async function provarContador(f) {
   s = await abrir("area", "celular");
   await irMenu(s);
   t = await textoTela(s.page);
-  ok(t.trim().startsWith("Vendo As 12 da Área 2") && t.includes("2027: o que falta na Área 2 Vila Nova o relatório de outubro sem fechar Ver ›"), "área celular: o seletor, o aviso e a lista", t.slice(0, 300));
+  ok(t.trim().startsWith("Ano de 2027 Vendo As 12 da Área 2") && t.includes("2027: o que falta na Área 2 Vila Nova o relatório de outubro sem fechar Ver ›"), "área celular: o ano, o seletor, o aviso e a lista", t.slice(0, 300));
   await fechar(s, "área celular");
 
   // ===== a congregação (notebook e celular) =====
@@ -246,8 +261,8 @@ module.exports = async function provarContador(f) {
   s = await abrir("local", "celular");
   await irMenu(s);
   t = await textoTela(s.page);
-  ok(t.trim().startsWith("O contador é anual e quem manda o pacote é a Tesouraria Geral. Aqui está só o que falta de Vila Nova no ano. Nada precisa ser redigitado. 2027: o que falta de Vila Nova"),
-    "local celular: o aviso e a lista (o desenho)", t.slice(0, 300));
+  ok(t.trim().startsWith("Ano de 2027 O contador é anual e quem manda o pacote é a Tesouraria Geral. Aqui está só o que falta de Vila Nova no ano. Nada precisa ser redigitado. 2027: o que falta de Vila Nova"),
+    "local celular: o ano, o aviso e a lista", t.slice(0, 300));
   await fechar(s, "local celular");
 
   // ===== o Conselho Fiscal: sem o item; a falha =====

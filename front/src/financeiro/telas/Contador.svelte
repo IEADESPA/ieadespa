@@ -7,7 +7,8 @@
        pronto" baixa a planilha sem anotar nada.
      - A área: o que falta de cada congregação no ano (o seletor e a linha abrem uma); a congregação: o que falta dela. Só o que o sistema guarda
        (os relatórios e os repasses); as notas das despesas, a conta e os bens dizem "ainda não no sistema" (a #137).
-     No celular, o resumo do desenho: sem o escritório e o ano passado; o resumo com as abas em pílulas. Os textos e a planilha estão em
+     No celular, o que o notebook tem, empilhado (a regra dele de 11/12, #163: toda função do notebook vai ao celular): o ano no alto; na Geral,
+     depois de mandar, o baixar, o escritório e o ano passado; o resumo com as abas em pílulas. Os textos e a planilha estão em
      ../contador.ts; o servidor monta os números. -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -168,7 +169,12 @@
 {/snippet}
 
 {#snippet escolhaAno(d: AnoDoContador)}
-  <Escolha rotulo="O ano" opcoes={anos} valor={d.ano} icone="calendario" estilo="campo" onescolher={escolherAno} />
+  <Escolha rotulo="O ano" opcoes={anos} valor={d.ano} icone="calendario" estilo="campo" larga={celular} onescolher={escolherAno} />
+{/snippet}
+
+{#snippet baixarPronto(d: ContadorDaGeral)}
+  <button type="button" class="contorno" class:larga={celular} disabled={!d.ateMes || !!ocupado} aria-busy={ocupado === "baixar"} title={d.ateMes ? undefined : "Nenhum mês fechado ainda"}
+    onclick={() => void baixar(false)}><Icone nome="doc" tam={17} traco={2} />Baixar o que já está pronto</button>
 {/snippet}
 
 {#snippet itensDoPacote(d: AnoDoContador & { pacote: SituacaoDoPacote }, vai: boolean)}
@@ -187,11 +193,10 @@
   {#if !celular}
     <header class="cab-pag">
       <div class="textos"><h1>O que o contador precisa</h1><p>{subDoAno(d)}</p></div>
-      <div class="acoes">{@render escolhaAno(d)}
-        <button type="button" class="contorno" disabled={!d.ateMes || !!ocupado} aria-busy={ocupado === "baixar"} title={d.ateMes ? undefined : "Nenhum mês fechado ainda"}
-          onclick={() => void baixar(false)}><Icone nome="doc" tam={17} traco={2} />Baixar o que já está pronto</button>
-      </div>
+      <div class="acoes">{@render escolhaAno(d)}{@render baixarPronto(d)}</div>
     </header>
+  {:else}
+    {@render escolhaAno(d)}
   {/if}
   <section class="cartao linha-ano" aria-label={tituloDoAno(d)}>
     <div class="c-cab"><h2>{tituloDoAno(d)}</h2>{#if !celular}<span class="c-sub">o verde é o mês fechado pelo Conselho Fiscal</span>{/if}</div>
@@ -220,49 +225,54 @@
       <span class="nota-mandar">{bm.nota}</span>
     </div>
   {/snippet}
+  {#snippet escritorioEPassado()}
+    {@const esc = textoDoEscritorio(d.escritorio)}
+    {#if soVe}
+      <div class="escritorio" class:vazio-esc={!esc.cadastrado}>{@render escritorioTexto(esc)}</div>
+    {:else if editandoEscritorio}
+      <form class="cartao form-esc" aria-label="O escritório de contabilidade" onsubmit={(ev) => void salvarEscritorio(ev)}>
+        <div class="c-cab"><h2>O escritório de contabilidade</h2></div>
+        <Campo rotulo="Escritório" obrigatorio valor={campoEscritorio} oninput={(v) => { campoEscritorio = v; erroEscritorio = ""; }} maxlength={120} erro={erroEscritorio || undefined} />
+        <Campo rotulo="Contador" opcional valor={campoContador} oninput={(v) => (campoContador = v)} maxlength={120} />
+        <div class="botoes">
+          <button type="button" class="contorno" onclick={() => (editandoEscritorio = false)}>Cancelar</button>
+          <button type="submit" class="ouro" disabled={ocupado === "escritorio"} aria-busy={ocupado === "escritorio"}><Icone nome="check" tam={18} traco={2.2} />Guardar</button>
+        </div>
+      </form>
+    {:else}
+      <button type="button" class="escritorio" class:vazio-esc={!esc.cadastrado} aria-label={esc.cadastrado ? `Trocar o escritório: ${esc.titulo}` : "Cadastrar o escritório de contabilidade"} onclick={editarEscritorio}>{@render escritorioTexto(esc)}</button>
+    {/if}
+    <section class="cartao passado" aria-label="O ano passado ({d.anoPassado.ano})">
+      <div class="c-cab"><h2>O ano passado ({d.anoPassado.ano})</h2></div>
+      {#each linhasDoAnoPassado(d.anoPassado) as l (l.item)}
+        <div class="lin-passado">
+          {#if l.feito}<span class="ic-ok"><Icone nome="check" tam={16} traco={2.6} /></span>{:else}<span class="ic-falta" aria-hidden="true"></span>{/if}
+          <span class="rot">{l.rotulo}</span>
+          {#if l.anotavel && !soVe}<button type="button" class="link" onclick={() => abrirAnotar(l.item)} aria-label="Anotar: {l.rotulo}">{l.texto} ›</button>
+          {:else}<span class="quando">{l.texto}</span>{/if}
+        </div>
+        {#if anotando === l.item}
+          <form class="anotar" onsubmit={(ev) => void salvarAnotacao(ev)}>
+            <Campo rotulo="O dia" tipo="date" obrigatorio valor={diaAnotado} oninput={(v) => { diaAnotado = v; erroAnotar = ""; }} erro={erroAnotar || undefined} />
+            <div class="botoes">
+              <button type="button" class="contorno" onclick={() => (anotando = null)}>Cancelar</button>
+              <button type="submit" class="ouro" disabled={ocupado === "anotar"} aria-busy={ocupado === "anotar"}><Icone nome="check" tam={18} traco={2.2} />Anotar</button>
+            </div>
+          </form>
+        {/if}
+      {/each}
+    </section>
+  {/snippet}
   {#if celular}
     {@render pacoteDoAno()}
     {#if !soVe}{@render mandar()}{/if}
+    {@render baixarPronto(d)}
+    {@render escritorioEPassado()}
   {:else}
-    {@const esc = textoDoEscritorio(d.escritorio)}
     <div class="dois">
       {@render pacoteDoAno()}
       <div class="pilha">
-        {#if soVe}
-          <div class="escritorio" class:vazio-esc={!esc.cadastrado}>{@render escritorioTexto(esc)}</div>
-        {:else if editandoEscritorio}
-          <form class="cartao form-esc" aria-label="O escritório de contabilidade" onsubmit={(ev) => void salvarEscritorio(ev)}>
-            <div class="c-cab"><h2>O escritório de contabilidade</h2></div>
-            <Campo rotulo="Escritório" obrigatorio valor={campoEscritorio} oninput={(v) => { campoEscritorio = v; erroEscritorio = ""; }} maxlength={120} erro={erroEscritorio || undefined} />
-            <Campo rotulo="Contador" opcional valor={campoContador} oninput={(v) => (campoContador = v)} maxlength={120} />
-            <div class="botoes">
-              <button type="button" class="contorno" onclick={() => (editandoEscritorio = false)}>Cancelar</button>
-              <button type="submit" class="ouro" disabled={ocupado === "escritorio"} aria-busy={ocupado === "escritorio"}><Icone nome="check" tam={18} traco={2.2} />Guardar</button>
-            </div>
-          </form>
-        {:else}
-          <button type="button" class="escritorio" class:vazio-esc={!esc.cadastrado} aria-label={esc.cadastrado ? `Trocar o escritório: ${esc.titulo}` : "Cadastrar o escritório de contabilidade"} onclick={editarEscritorio}>{@render escritorioTexto(esc)}</button>
-        {/if}
-        <section class="cartao passado" aria-label="O ano passado ({d.anoPassado.ano})">
-          <div class="c-cab"><h2>O ano passado ({d.anoPassado.ano})</h2></div>
-          {#each linhasDoAnoPassado(d.anoPassado) as l (l.item)}
-            <div class="lin-passado">
-              {#if l.feito}<span class="ic-ok"><Icone nome="check" tam={16} traco={2.6} /></span>{:else}<span class="ic-falta" aria-hidden="true"></span>{/if}
-              <span class="rot">{l.rotulo}</span>
-              {#if l.anotavel && !soVe}<button type="button" class="link" onclick={() => abrirAnotar(l.item)} aria-label="Anotar: {l.rotulo}">{l.texto} ›</button>
-              {:else}<span class="quando">{l.texto}</span>{/if}
-            </div>
-            {#if anotando === l.item}
-              <form class="anotar" onsubmit={(ev) => void salvarAnotacao(ev)}>
-                <Campo rotulo="O dia" tipo="date" obrigatorio valor={diaAnotado} oninput={(v) => { diaAnotado = v; erroAnotar = ""; }} erro={erroAnotar || undefined} />
-                <div class="botoes">
-                  <button type="button" class="contorno" onclick={() => (anotando = null)}>Cancelar</button>
-                  <button type="submit" class="ouro" disabled={ocupado === "anotar"} aria-busy={ocupado === "anotar"}><Icone nome="check" tam={18} traco={2.2} />Anotar</button>
-                </div>
-              </form>
-            {/if}
-          {/each}
-        </section>
+        {@render escritorioEPassado()}
         {#if !soVe}{@render mandar()}{/if}
       </div>
     </div>
@@ -357,8 +367,9 @@
       <div class="textos"><h1>O que o contador precisa</h1><p>{subDoAno(d, uma ? uma.nome : d.area)}</p></div>
       <div class="acoes">{@render escolhaAno(d)}{@render seletor(d)}</div>
     </header>
-  {:else if d.nivel === "area"}
-    {@render seletor(d)}
+  {:else}
+    {@render escolhaAno(d)}
+    {#if d.nivel === "area"}{@render seletor(d)}{/if}
   {/if}
   {#if !(celular && seletorAberto)}
     <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>{av.forte}</strong> {av.texto}</p></div>
@@ -476,6 +487,7 @@
   .escritorio { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--sv-sup); border: 1px solid var(--sv-borda); width: 100%; text-align: left; }
   .escritorio:hover { border-color: var(--sv-campo-borda); }
   .escritorio.vazio-esc { border-style: dashed; border-color: var(--sv-campo-borda); }
+  .cel .escritorio .oq .s { white-space: normal; }
   .oq { flex: 1; min-width: 0; line-height: 1.3; display: flex; flex-direction: column; }
   .oq .t { font-size: 13.5px; font-weight: 700; color: var(--sv-titulo); }
   .oq .s { font-size: 12px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -552,6 +564,7 @@
   .contorno { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 14px;
     font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
   .contorno[disabled] { opacity: .6; cursor: default; }
+  .contorno.larga { width: 100%; height: 44px; }
   button.ouro { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: inline-flex;
     align-items: center; justify-content: center; gap: 8px; white-space: nowrap; flex: none; }
   button.ouro.grande { height: 44px; width: 100%; font-size: 15px; }

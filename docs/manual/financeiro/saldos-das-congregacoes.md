@@ -7,8 +7,9 @@ cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar
 
 - **O dinheiro da congregação que está na Geral é dela:** a Geral não pode gastar.
 - **O que entra:** o Pix, na conta geral, quando é lançado, e a espécie, quando é entregue no repasse.
-- **O que sai:** quando o relatório de um mês fecha (no último repasse do mês), sai **só a parte da Geral**; o resto já é
-  da congregação. Se faltar, a congregação cobre com a espécie.
+- **O que sai:** quando a Geral confere um repasse, sai **só a parte da Geral dele** (60% do que ele trouxe); o resto já
+  é da congregação. É uma linha por repasse, no dia da conferência: "Parte da Geral · repasse 11 a 20/11", com o número
+  do recibo. Se faltar, a congregação cobre com a espécie.
 - **O extrato começa no saldo de abertura** de 31/12/2026, depois que o Conselho Fiscal confirma
   ([saldos-de-abertura.md](saldos-de-abertura.md)).
 
@@ -31,6 +32,7 @@ abertura: quanto tinha em 31/12/2026, quando a Tesouraria Geral lançou, o compr
 
 ## Exemplo
 
-A congregação Vila Exemplo começou com R$ 2.450,00 de saldo de abertura. Em janeiro de 2027, lançou R$ 1.300,00 em Pix
-(entram no extrato quando são lançados) e entregou R$ 1.180,00 em espécie no repasse (entram quando a Geral aceita).
-Quando janeiro fecha, sai do extrato só a parte da Geral; o resto continua sendo de Vila Exemplo.
+A congregação Vila Exemplo começou com R$ 2.450,00 de saldo de abertura. De 01 a 10/01/2027, lançou R$ 1.300,00 em Pix
+(entram no extrato quando são lançados) e entregou R$ 1.180,00 em espécie no repasse (entram quando a Geral aceita). No
+dia em que a Geral aceita, sai do extrato só a parte da Geral desse repasse: 60% de R$ 2.480,00, R$ 1.488,00 ("Parte da
+Geral · repasse 01 a 10/01"). O resto continua sendo de Vila Exemplo.

@@ -4,7 +4,7 @@
 // - A tesouraria da congregação MANDA o repasse: o sistema continua de onde parou (o período começa no dia depois do anterior) e soma o que foi
 //   lançado no bloco e ainda não foi em repasse; ela diz quanto leva em espécie e se é o último do mês (o relatório vai junto). O mês pode ter
 //   QUALQUER número de repasses (a regra dele na aprovação da 27).
-// - A Tesouraria Geral RECEBE: confere o lançado, o Pix e a espécie (contada na hora), aceita e dá o recibo, numa via só, com o código (o QR volta com a 2ª leva).
+// - A Tesouraria Geral RECEBE: confere o lançado, o Pix e a espécie (contada na hora), aceita e dá o recibo, numa via só, com o QR.
 // - O último repasse do mês (ou o único) fecha o relatório: do saldo da congregação na Geral sai só a parte da Geral, 60% do líquido (o
 //   arrecadado menos as despesas congregacionais); o resto já é dela. Nada de adiantado esperando (a regra da rodada 25).
 const crypto = require("crypto");
@@ -34,12 +34,15 @@ function fechamentoDoMes(arrecadado) {
   return { ...fechamento({ arrecadado, despesas: 0 }), provisorio: !DESPESAS_NO_FECHAMENTO };
 }
 
-/** a mensagem de quem aceitou o repasse (o recibo; no último, o relatório que fechou, e se é provisório) */
-function mensagemDoAceite({ recibo, mes, congregacao, fechamento: f }) {
-  if (!f) return `Recibo ${recibo}: a espécie entrou no saldo de ${congregacao} na Geral.`;
-  if (!f.provisorio) return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou: saiu do saldo de ${congregacao} só a parte da Geral, R$ ${L.reais(f.parteGeral)}.`;
-  return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou provisório: saiu do saldo de ${congregacao} a parte da Geral sobre o arrecadado `
-    + `inteiro, R$ ${L.reais(f.parteGeral)}, porque as despesas congregacionais ainda não entram no sistema. Quando entrarem, este fechamento é refeito.`;
+/** a mensagem de quem aceitou o repasse (o recibo; no último, o relatório que fechou, e se é provisório). parte: a parte da Geral DESTE repasse
+ *  (centavos), que sai do saldo da congregação no aceite (a decisão de 11/12/2026, com o rateio por repasse: finSaldos.partesDosRepasses) */
+function mensagemDoAceite({ recibo, mes, congregacao, fechamento: f, parte = 0 }) {
+  const desta = parte > 0 ? `a parte da Geral deste repasse, R$ ${L.reais(parte)}.` : "";
+  if (!f) return `Recibo ${recibo}: a espécie entrou no saldo de ${congregacao} na Geral${desta ? `, e saiu dele ${desta}` : "."}`;
+  const saiu = desta ? ` Do saldo de ${congregacao} saiu agora ${desta}` : "";
+  if (!f.provisorio) return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou: a parte da Geral do mês é R$ ${L.reais(f.parteGeral)}.${saiu}`;
+  return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou provisório: a parte da Geral do mês é R$ ${L.reais(f.parteGeral)}, sobre o arrecadado `
+    + `inteiro, porque as despesas congregacionais ainda não entram no sistema (quando entrarem, este fechamento é refeito).${saiu}`;
 }
 
 /** o mês do repasse: o mais antigo ainda sem o relatório (L.primeiroMesAberto: todo mês tem de vir, do 1º movimento da congregação até o
@@ -98,7 +101,7 @@ function validarAceitar(d, { comEla, congregacao }) {
 
 /** o número do recibo: o ano e a sequência do ano, com 4 algarismos ("2026-0438") */
 const numeroDoRecibo = (ano, n) => `${ano}-${String(n).padStart(4, "0")}`;
-/** o código do recibo ("R4VN-27KD"; o do QR e da conferência quando a 2ª leva os trouxer): 8 letras e números de um alfabeto sem os que se confundem */
+/** o código do QR e da conferência ("R4VN-27KD"): 8 letras e números de um alfabeto sem os que se confundem */
 function codigoDoRecibo(bytes = crypto.randomBytes(8)) {
   const s = [...bytes.subarray(0, 8)].map((b) => ALFABETO[b % ALFABETO.length]).join("");
   return `${s.slice(0, 4)}-${s.slice(4, 8)}`;
@@ -132,6 +135,6 @@ function situacaoDoRelatorio({ mes, hoje, fechadoEm, esperando, aceitos }) {
 }
 
 module.exports = {
-  NO_SALDO_DE_ABERTURA, PARTE_DA_GERAL, DESPESAS_NO_FECHAMENTO, fechamento, fechamentoDoMes, mensagemDoAceite, mesDoRepasse, periodo, periodoTexto, ordinal, lerEspecie, validarMandar, validarAceitar,
+  NO_SALDO_DE_ABERTURA, PARTE_DA_GERAL, ALFABETO, DESPESAS_NO_FECHAMENTO, fechamento, fechamentoDoMes, mensagemDoAceite, mesDoRepasse, periodo, periodoTexto, ordinal, lerEspecie, validarMandar, validarAceitar,
   numeroDoRecibo, codigoDoRecibo, comoRepassa, entregaTexto, contagemTexto, situacaoDoRelatorio, tem
 };

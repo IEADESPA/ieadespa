@@ -62,3 +62,11 @@ main { max-width: 520px; margin: 0 auto; padding: 18px 16px 40px; }
 .opcao input { width: auto; }
 .erro { color: var(--erro); font-weight: 600; min-height: 1em; margin: 0 0 4px; }
 @media (prefers-color-scheme: dark) { .titulo { color: #fff; } .nota-topo { color: #b8c4d6; } }
+
+/* a página pública dos papéis do Financeiro (conferir-financeiro.html: o recibo do repasse e as folhas do mural) usa este mesmo estilo; na última folha, as contas */
+.contas-titulo { margin: 18px 0 0; font-size: 1rem; color: var(--marinho); }
+.contas-titulo[hidden] { display: none; }
+#contas { margin-top: 8px; }
+#contas div { grid-template-columns: 1fr auto; }
+#contas dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (prefers-color-scheme: dark) { .contas-titulo { color: #fff; } }

@@ -9,6 +9,19 @@
 // Parte 7 (03/12/2026): o saldo de cada congregação na Geral (prova-saldos.js; a API simulada em dados-saldos.js, com a regra do servidor) e os
 //   saldos de abertura (prova-aberturas.js; dados-aberturas.js), com o Conselho Fiscal (os perfis conselho e localConselho).
 // Issue #86 (03/12/2026): os departamentos e as secretarias (prova-departamentos.js; dados-departamentos.js) e o grupo deles nos saldos de abertura.
+// Parte 8 (08/12/2026, issue #125): o rateio dos 60% da Geral (prova-rateio.js; dados-rateio.js, com a regra do servidor).
+// Parte 9 (08/12/2026, issue #126): a situação do tesouro e o livro dos 3 centros da Geral (prova-tesouro.js; dados-tesouro.js, com a regra do servidor).
+// Parte 10 (08/12/2026, issue #127): a folha do mural, no relatório do mês (prova-mural.js; dados-mural.js, com a regra e o QR do servidor) e a página
+//   pública que o QR do recibo e o das folhas abre (prova-conferir.js; dados-mural.js, apiConferencia).
+// Parte 12 (08/12/2026, issue #128): "Monte o seu gráfico", a Visão geral, aba Meus gráficos (prova-graficos.js; dados-graficos.js, com a regra do
+//   servidor para guardar). SO=graficos.
+// Parte 11b (08/12/2026, issue #135): o Fechamento do mês pelo Conselho Fiscal (prova-fechamento.js; dados-fechamento.js, com a regra do servidor).
+// Parte 11b (08/12/2026, issue #135): o relatório do mês fechado, a aba "Relatório do sistema" do Relatório do mês (prova-relatorio.js;
+//   dados-relatorio.js, nos formatos da rota). SO=relatorio. O Relatório do mês abre nela; a prova do mural troca para a aba dele.
+// Parte 11a (08/12/2026, issue #134): "Minhas contribuições", na Minha vida do membro (prova-contribuicoes.js; dados-contribuicoes.js, com a regra do
+//   servidor; o "Meus dízimos" da r22 cresceu e a prova do membro saiu de prova-dizimos.js). SO=contribuicoes.
+// Parte 13 (08/12/2026, issue #129): "Para o contador" (prova-contador.js; dados-contador.js, nos formatos da rota): a Geral (o ano numa linha, o
+//   resumo, a planilha e o envio anotado), a área e a congregação (o que falta no ano). SO=contador.
 // Issue #142 (09/12/2026): quem só VÊ o Financeiro (o Secretário Geral, "financeiro_ver"): cada tela em que a Geral grava, sem nenhum botão de lançar,
 //   fechar ou pagar (prova-so-ver.js; o perfil "soVer", com os dados da Geral). SO=sover.
 // Issue #155 (10/12/2026): o lote da gráfica, o cadastro (r27) e a chegada com os números pulados (r28), e o "Imprimir" do recibo do repasse
@@ -16,7 +29,7 @@
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=sover ou SO=lotes roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir ou SO=lotes roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -27,12 +40,18 @@ const puppeteer = require(process.env.PUPPETEER_CORE || path.join(EQUIP, "node_m
 const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
 const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
-const { apiLancamentos, apiMembro } = require("./dados-lancamentos.js");
+const { apiLancamentos } = require("./dados-lancamentos.js");
+const { apiContribuicoes } = require("./dados-contribuicoes.js");
 const { apiRepasses } = require("./dados-repasses.js");
 const { apiCaixa } = require("./dados-caixa.js");
 const { apiSaldos } = require("./dados-saldos.js");
 const { apiAberturas } = require("./dados-aberturas.js");
 const { apiDepartamentos } = require("./dados-departamentos.js");
+const { apiRateio } = require("./dados-rateio.js");
+const { apiTesouro } = require("./dados-tesouro.js");
+const { apiMural } = require("./dados-mural.js");
+const { apiGraficos } = require("./dados-graficos.js");
+const { apiFechamento } = require("./dados-fechamento.js");
 const { apiLotes } = require("./dados-lotes.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
@@ -41,7 +60,18 @@ const provarCaixa = require("./prova-caixa.js");
 const provarSaldos = require("./prova-saldos.js");
 const provarAberturas = require("./prova-aberturas.js");
 const provarDepartamentos = require("./prova-departamentos.js");
+const provarRateio = require("./prova-rateio.js");
+const provarTesouro = require("./prova-tesouro.js");
+const provarMural = require("./prova-mural.js");
+const provarConferir = require("./prova-conferir.js");
+const provarGraficos = require("./prova-graficos.js");
+const provarContribuicoes = require("./prova-contribuicoes.js");
+const provarFechamento = require("./prova-fechamento.js");
+const provarRelatorio = require("./prova-relatorio.js");
+const { apiRelatorioSistema } = require("./dados-relatorio.js");
+const provarContador = require("./prova-contador.js");
 const provarSoVer = require("./prova-so-ver.js");
+const { apiContador } = require("./dados-contador.js");
 const provarLotes = require("./prova-lotes.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
@@ -172,8 +202,8 @@ const PERFIS = {
   conselho: { authToken: "tok-conselho-simulado", authNome: "Paulo Mendes", authPermissoes: JSON.stringify(["conselho_fiscal"]), authMatricula: "700301", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // a tesoureira de uma congregação que também é do Conselho Fiscal
   localConselho: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
-  // o membro comum (a Helena Prado do desenho r22, de mentira): sem nenhuma permissão, só a página dele
-  membro: { authToken: "tok-membro-simulado", authNome: "Helena Prado", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  // o membro comum (a Márcia Alves do desenho r37, de mentira): sem nenhuma permissão, só a página dele
+  membro: { authToken: "tok-membro-simulado", authNome: "Márcia Alves", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // quem só VÊ o Financeiro (#142: o Secretário Geral, o Davi Moreira de mentira): a Geral com "financeiro_ver", sem "financeiro"; a API simulada é a da Geral
   soVer: { authToken: "tok-geral-simulado", authNome: "Davi Moreira", authPermissoes: JSON.stringify(["financeiro_ver", "pessoas"]), authMatricula: "700003", authNivel: "GLOBAL", authGeral: "1" }
 };
@@ -190,12 +220,34 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
   const repasses = apiRepasses(nivel, opcoes);
   const caixa = apiCaixa(nivel, opcoes);
   const saldos = apiSaldos(nivel, opcoes);
+  const rateio = apiRateio(nivel, opcoes);
+  const tesouro = apiTesouro(perfil, opcoes);
+  const mural = apiMural(perfil, opcoes);
+  const graficos = apiGraficos(perfil, opcoes);
+  const fechamento = apiFechamento(perfil, opcoes);
+  const relatorioSistema = apiRelatorioSistema(perfil, opcoes);
+  const contador = apiContador(perfil, opcoes);
   const lotes = apiLotes(nivel, opcoes);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
-    saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, lotes: lotes.estado };
+    saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado,
+    graficos: graficos.estado, fechamento: fechamento.estado, relatorioSistema: relatorioSistema.estado, contador: contador.estado, lotes: lotes.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
+    const rf = fechamento.responder(metodo, u, corpo);
+    if (rf) return rf;
+    const rrs = relatorioSistema.responder(metodo, u);
+    if (rrs) return rrs;
+    const rco = contador.responder(metodo, u, corpo);
+    if (rco) return rco;
+    const rt = rateio.responder(metodo, u, corpo);
+    if (rt) return rt;
+    const rtes = tesouro.responder(metodo, u, corpo);
+    if (rtes) return rtes;
+    const rmu = mural.responder(metodo, u);
+    if (rmu) return rmu;
+    const rgr = graficos.responder(metodo, u, corpo);
+    if (rgr) return rgr;
     const rl = lancamentos.responder(metodo, u, corpo);
     if (rl) return rl;
     const rr = repasses.responder(metodo, u, corpo);
@@ -327,8 +379,8 @@ async function abrir(nivel, disp, opcoes = {}) {
   page.on("pageerror", (e) => erros.push(String(e.message)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) erros.push(m.text()); });
   const api = apiFinanceiro(nivel, opcoes);
-  // o membro na Minha vida (os Meus dízimos): as leituras da página dele e a rota meu-dizimo-digital (dados-lancamentos.js, apiMembro)
-  const membro = nivel === "membro" ? apiMembro(opcoes) : null;
+  // o membro na Minha vida (Minhas contribuições): as leituras da página dele, a rota minhas-contribuicoes e o informe do Pix (dados-contribuicoes.js)
+  const membro = nivel === "membro" ? apiContribuicoes(opcoes) : null;
   if (membro) api.membro = membro;
   await page.setRequestInterception(true);
   page.on("request", (req) => {
@@ -359,6 +411,29 @@ async function abrir(nivel, disp, opcoes = {}) {
   await calmo(page);
   if (membro) await page.evaluate(() => irMinhaParteCasca("minhavida"));
   else await page.evaluate(() => entrarModulo("financeiro"));
+  await calmo(page);
+  return { page, ctx, api, erros };
+}
+// uma página PÚBLICA (sem login nem casca: conferir-financeiro.html), com a CSP final e a API de mentira `api` (o que ela não atende em /api/ é 404)
+async function abrirPublica(caminho, disp, api) {
+  const [largura, altura] = disp === "notebook" ? [1280, 800] : [390, 796];
+  const ctx = await nav.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setViewport({ width: largura, height: altura, isMobile: largura < 700, hasTouch: largura < 700 });
+  const erros = [];
+  page.on("pageerror", (e) => erros.push(String(e.message)));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) erros.push(m.text()); });
+  await page.setRequestInterception(true);
+  page.on("request", (req) => {
+    const u = new URL(req.url());
+    if (!u.pathname.startsWith("/api/")) { req.continue(); return; }
+    const r = api.responder(req.method(), u) || { status: 404, corpo: { sucesso: false, mensagem: "sem simulação" } };
+    if (r.html) req.respond({ status: r.status || 200, contentType: "text/html; charset=utf-8", body: r.html });
+    else req.respond({ status: r.status || 200, contentType: "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(r.corpo) });
+  });
+  await page.evaluateOnNewDocument(instrumento, { modelo });
+  await page.evaluateOnNewDocument(() => { window.__xssChamado = 0; window.__xss = () => { window.__xssChamado++; }; });
+  await page.goto(srv.url + caminho, { waitUntil: "load" });
   await calmo(page);
   return { page, ctx, api, erros };
 }
@@ -1472,9 +1547,45 @@ async function provarRastreioVelho() {
       console.log("Os departamentos e as secretarias");
       await provarDepartamentos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
+    if (!SO || SO === "rateio") {
+      console.log("O rateio dos 60% da Geral");
+      await provarRateio({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "tesouro") {
+      console.log("A situação do tesouro");
+      await provarTesouro({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "mural") {
+      console.log("A folha do mural (o relatório do mês)");
+      await provarMural({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "conferir") {
+      console.log("A conferência pública dos papéis do Financeiro (o recibo e a folha do mural)");
+      await provarConferir({ abrirPublica, fechar, ok, calmo, espera, textoTela });
+    }
+    if (!SO || SO === "graficos") {
+      console.log("Monte o seu gráfico (a Visão geral, Meus gráficos)");
+      await provarGraficos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "fechamento") {
+      console.log("O fechamento do mês pelo Conselho Fiscal");
+      await provarFechamento({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "relatorio") {
+      console.log("O relatório do mês fechado (a aba Relatório do sistema)");
+      await provarRelatorio({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "contador") {
+      console.log("Para o contador (o ano numa linha, o resumo e o que falta de cada congregação)");
+      await provarContador({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
     if (!SO || SO === "sover") {
       console.log("Quem só vê o Financeiro (#142: o Secretário Geral)");
       await provarSoVer({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "contribuicoes") {
+      console.log("Minhas contribuições (a Minha vida do membro)");
+      await provarContribuicoes({ abrir, fechar, ok, calmo, espera, textoTela });
     }
     if (!SO || SO === "lotes") {
       console.log("O lote da gráfica (#155: o cadastro e a chegada com os números pulados) e o Imprimir do recibo");

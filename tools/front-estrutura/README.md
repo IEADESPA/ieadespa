@@ -1,7 +1,7 @@
 # front-estrutura — a prova das telas da Estrutura nova (Svelte) no celular
 
 O `prova-celular.js` abre a casca de `app/` e o build de verdade de `app/svelte` no Edge sem tela (sempre com
-`--disable-gpu`), com a CSP final, no celular de 360 e de 390 px e no notebook (1280 px). As rotas da Estrutura respondem
+`--disable-gpu`), com a CSP final, no celular de 360, 390 e 412 px e no notebook (1280 px). As rotas da Estrutura respondem
 com dados de mentira nos formatos reais (`dados-celular.js`, a partir de `front/src/estrutura/tipos.ts`, `agenda.ts`,
 `igrejas.ts` e `mapa.ts`) e cada pedido fica gravado; o resto da casca usa a API simulada do equipamento da CSP
 (`tools/csp-e2e`). Não usa o LocalDB.
@@ -26,7 +26,8 @@ Pelo PowerShell (pelo Bash o Edge sem tela não abre neste notebook), depois do 
 $env:PUPPETEER_CORE = "<a pasta do puppeteer-core>"   # sem ela, tools/csp-e2e/node_modules
 node tools/front-estrutura/prova-celular.js            # LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos (390 e 1280 px)
                                                        # SO=ficha,endereco,painel,agenda,notebook roda só essas
+                                                       # APP=<outra pasta app> prova outra versão (git archive <commit> app)
 ```
 
-Resultado de referência (15/12/2026): no build de antes (ramo `v10-estrutura-svelte` em 2ab8ee0b), **121/176**: caem os
-55 casos dos caminhos que faltavam no celular e o título "As pessoas" do notebook.
+Resultado de referência (15/12/2026): **254/254**. No build de antes (ramo `v10-estrutura-svelte` em 2ab8ee0b, pelo
+`APP=`), **172/254**: caem os 82 casos dos caminhos que faltavam no celular e o título "As pessoas" do notebook.

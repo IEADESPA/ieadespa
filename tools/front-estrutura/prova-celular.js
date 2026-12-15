@@ -1,5 +1,5 @@
 // prova-celular.js — issue #163 (regra dele de 11/12/2026: o notebook é o padrão; toda função do notebook chega ao celular, adaptada). Abre a casca
-// de app/ e o build de verdade de app/svelte no Edge sem tela (sempre com --disable-gpu), com a CSP final, no celular de 360 e de 390 px, e prova cada
+// de app/ e o build de verdade de app/svelte no Edge sem tela (sempre com --disable-gpu), com a CSP final, no celular de 360, 390 e 412 px, e prova cada
 // CAMINHO NOVO da Estrutura: a ficha da congregação (a aba Histórico, o "Vendo:" da área e da Geral, o "Ver no site"), o endereço ("Quem mudou o
 // endereço"), o painel (todos os números; o "o que fazer" do cargo vago chega ao "O 2º passa a 1º") e a agenda padrão (todas as mudanças do rascunho).
 // No notebook (1280 px), o que já existia continua, e o título "As pessoas" da ficha fica numa linha. As rotas da Estrutura respondem com dados de
@@ -7,7 +7,7 @@
 // Em cada página: nenhum erro de script e nenhuma rolagem para o lado.
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
 //   node tools/front-estrutura/prova-celular.js   (PUPPETEER_CORE = a pasta do puppeteer-core; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as
-//   fotos; SO=ficha,endereco,painel,agenda,notebook roda só essas)
+//   fotos de 390 e 1280 px; SO=ficha,endereco,painel,agenda,notebook roda só essas; APP=<pasta app> prova outra versão, ex.: a de antes)
 "use strict";
 const fs = require("fs");
 const os = require("os");
@@ -18,7 +18,7 @@ const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
 const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
 const { novoEstado, responder, MUDANCAS } = require("./dados-celular.js");
-const RAIZ = path.join(__dirname, "..", "..", "app");
+const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const FOTOS = process.env.FOTOS || "";
 if (FOTOS) fs.mkdirSync(FOTOS, { recursive: true });
@@ -115,7 +115,7 @@ async function escolherVendo(page, nome) {
   return achou;
 }
 const h1Ficha = (page) => page.evaluate(() => { const h = [...document.querySelectorAll(".sv.estrutura .ficha h1")].find((x) => x.offsetParent !== null); return h ? (h.textContent || "").trim() : ""; });
-async function foto(s, nome) { if (FOTOS && s.largura !== 360) await s.page.screenshot({ path: path.join(FOTOS, `${nome}-${s.largura}.png`), fullPage: false }); }
+async function foto(s, nome) { if (FOTOS && s.largura === 390) await s.page.screenshot({ path: path.join(FOTOS, `${nome}-${s.largura}.png`), fullPage: false }); }
 const rolarPara = (page, seletor, comeco) => page.evaluate((sel, c) => {
   const el = [...document.querySelectorAll(sel)].find((x) => x.offsetParent !== null && (x.textContent || "").replace(/\s+/g, " ").trim().startsWith(c));
   if (el) el.scrollIntoView({ block: "center" });
@@ -291,7 +291,7 @@ async function notebook() {
   const provas = { ficha: [fichaLocal, fichaArea, fichaGeral], endereco: [endereco], painel: [painel], agenda: [agenda] };
   try {
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
-    for (const largura of [360, 390]) {
+    for (const largura of [360, 390, 412]) {
       for (const [nome, fs_] of Object.entries(provas)) {
         if (so && !so.includes(nome)) continue;
         for (const f of fs_) {

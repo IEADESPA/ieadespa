@@ -4,6 +4,26 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 15/12/2026 (à tarde)
+
+Foram à produção o Membros no celular (PR #170), as datas no dia de Belém (PR #173) e o "Meus vínculos" da secretária (PR #174).
+
+- **Depois da publicação, recarregue a tela** (F5; no aplicativo instalado, feche e abra de novo): o Membros no celular mudou.
+- **Membros no celular (#163):** tudo o que se faz no Membros pelo computador agora também se faz pelo celular: escolher a congregação
+  e ver todos os avisos no painel, mudar a ordem da lista de pessoas, ver os dados pessoais na ficha, pular uma ficha ao completar,
+  filtrar as fichas repetidas, usar um modelo de carteirinha guardado, mudar o mapa das colunas da importação, voltar ao passo 1, ver as
+  listas e baixar o relatório da importação, e, para o membro, todas as partes do "Minha vida". O que saía cortado na tela pequena foi
+  acertado. Só criar e editar o modelo da carteirinha continua no computador.
+- **Crise (#161):** quem faz 18 anos passa a receber o aviso da crise à meia-noite do aniversário, no horário de Belém (antes, às 21h da
+  véspera).
+- **Órgãos, as cadeiras (#161):** o mandato vale até a meia-noite do último dia, no horário de Belém, e a cadeira criada ou encerrada à
+  noite fica com a data do próprio dia (antes, às 21h o mandato já aparecia vencido e as datas da noite caíam no dia seguinte). As
+  comissões e a CLI contam a pessoa até o fim do último dia do mandato, como a tela das cadeiras.
+- **Recertificação de acesso (#161):** o prazo criado à noite conta do dia de Belém (antes, caía um dia depois).
+- **Membros, Meus vínculos (#144):** quando a secretária liga a própria ficha a um parente, o vínculo passa a aparecer no "Meus
+  vínculos" das duas pessoas (antes, só a secretaria o via). Os vínculos feitos antes disso continuam como estavam: para aparecerem,
+  a secretária desliga e liga de novo.
+
 ## 15/12/2026
 
 O Financeiro foi à produção duas vezes: o lote da gráfica (PR #166) e a 2ª leva (PR #169).

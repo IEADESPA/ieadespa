@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 15/12/2026 17:02 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 15/12/2026 17:32 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Membros na produção — 18/12/2026
@@ -111,17 +111,17 @@ Situação: 0 de 3 tarefas feitas. Estimado: 25 h; real: 0 h.
 
 ## Membros, 2ª leva — 30/01/2027
 
-Situação: 0 de 7 tarefas feitas. Estimado: 25 h; real: 0,5 h.
+Situação: 2 de 7 tarefas feitas. Estimado: 25 h; real: 0,5 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#78](https://github.com/IEADESPA/ieadespa/issues/78) | Membros: a saída do rol com a carta (rodadas 29 e 31) | Must | 16 h | — | aberta |
 | [#117](https://github.com/IEADESPA/ieadespa/issues/117) | Carteirinha: a faixa da página do QR de quem saiu do rol fica ilegível | Should | 0,5 h | — | aberta |
 | [#119](https://github.com/IEADESPA/ieadespa/issues/119) | Carteirinhas: avisar na conferência quando a carteirinha está sem foto | Should | 1,5 h | — | aberta |
-| [#144](https://github.com/IEADESPA/ieadespa/issues/144) | Meus vínculos: o vínculo que a secretária faz na própria ficha não aparece (P-4 do portão de 10/12) | Should | 1 h | 0,5 h | aberta |
-| [#161](https://github.com/IEADESPA/ieadespa/issues/161) | Datas: o resto das contas em UTC e as cópias do dia de Belém (depois da #157) | Could | 1,5 h | — | aberta |
 | [#167](https://github.com/IEADESPA/ieadespa/issues/167) | Datas: o resto do dia em UTC nos módulos quietos e as cópias do -3 h no Financeiro (depois da #161) | Could | 4 h | — | aberta |
 | [#172](https://github.com/IEADESPA/ieadespa/issues/172) | Testes: o roteiro e2e-153 quebra no telefone repetido antes do processar das cartas | Could | 0,5 h | — | aberta |
+| [#144](https://github.com/IEADESPA/ieadespa/issues/144) | Meus vínculos: o vínculo que a secretária faz na própria ficha não aparece (P-4 do portão de 10/12) | Should | 1 h | 0,5 h | feita |
+| [#161](https://github.com/IEADESPA/ieadespa/issues/161) | Datas: o resto das contas em UTC e as cópias do dia de Belém (depois da #157) | Could | 1,5 h | — | feita |
 
 ## Estrutura e Configurações — 31/01/2027
 

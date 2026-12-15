@@ -1,18 +1,18 @@
 # Financeiro, o lote da gráfica (#155): a ida à produção (o corpo do pull request)
 
-Preparado em 11/12/2026. Este texto é o corpo do pull request que leva o ramo `fin-lote-155` à `main`. Ele traz o lote da
+Preparado em 11/12/2026 e atualizado em 15/12/2026 (a reconferência). Este texto é o corpo do pull request que leva o ramo `fin-lote-155` à `main`. Ele traz o lote da
 gráfica (o cadastro da rodada 27 e a chegada com os números pulados da rodada 28, as duas aprovadas sem mudança), o
-"Imprimir" do recibo do repasse e as correções do portão de 11/12/2026. **Não tem migração**: as tabelas do lote
+"Imprimir" do recibo do repasse e as correções do portão de 11/12/2026 e da reconferência. **Não tem migração**: as tabelas do lote
 (`FinLotesGrafica`, `FinBlocos`, `FinLivroBlocos`) já estão na produção desde a 200.
 
 Fecha #155.
 
 ## A ordem dos PRs e a casca do aplicativo
 
-- O ramo saiu da `main` em `11a1cc89`. Com a `main` de 11/12 (`42369f57`, depois do PR #162), o `git merge-tree` dá **um**
-  conflito: o `app/svelte/carimbo.json` (o `api/shared/finBlocosDb.js` e o README do LocalDB se juntam sozinhos; rodar o jest
-  e o `e2e-155` de novo depois da mescla). Não se resolve à mão: mesclar a `main`, rodar `npm run build` e `npm run conferir` no `front/` e
-  pôr a saída nova no commit da mescla.
+- O ramo saiu da `main` em `11a1cc89` e já tem a `main` de 11/12 mesclada (`46c942e6`, depois do PR #162), no commit
+  `8eb1ac3b`. Os dois conflitos foram resolvidos no ramo: o `CHANGELOG.md` (ficam as duas seções, a do lote em cima) e o
+  `app/svelte/carimbo.json` (refeito pelo `npm run build` e conferido pelo `npm run conferir`). Se a `main` andar de novo
+  antes do merge, mesclar outra vez do mesmo jeito e rodar o jest e o `e2e-155` de novo.
 - Com a 2ª leva do Financeiro (`producao-financeiro-2a`), quem for depois resolve a saída `app/svelte/` do mesmo jeito (o build),
   e os textos de `docs/manual/financeiro/README.md`, `docs/manual/financeiro/repasse-e-recibo.md` e
   `tools/front-financeiro/navegador.js` ficam com as entradas dos dois lados.
@@ -33,20 +33,26 @@ Fecha #155.
 | `b366022a` | portão, I2: desfazer a chegada (servidor e rota) |
 | `d6acf2ac` | portão: a trava e o desfazer na tela, o quadro do lote (m1) e o cadastro pela faixa de verdade (m2) |
 | `8c3a8620` | portão, m7: o roteiro `e2e-155` completo e a correção da corrida do desfazer com a entrega (abaixo) |
-| (este) | portão, m3 e m6: o manual, este documento e o CHANGELOG |
+| `6912ad96` | portão, m3 e m6: o manual, este documento e o CHANGELOG |
+| `67d7e66e` | reconferência, I3 e m8: a 2ª remessa da gráfica entra no mesmo lote, até o tanto pedido; a trilha mostra a chegada desfeita |
+| `8eb1ac3b` | a mescla da `main` de 11/12 (o CHANGELOG e o carimbo) |
+| (os seguintes) | reconferência, m9: o `e2e-155` no relógio fixo da `main`; o manual e este documento |
 
 O que muda para quem usa:
 
 - **Cadastrar o lote (r27).** A Tesouraria Geral, no botão **Cadastrar lote da gráfica** da aba Blocos (só no computador),
   digita o ano, quantos blocos e a primeira folha; o sistema numera os blocos (a folha 80.001 é o bloco 1.600).
 - **Marcar a chegada (r28).** A Geral digita as faixas que vieram de verdade; nada vem preenchido e o botão só liga depois
-  de digitar. Os números que a gráfica pulou não viram bloco, e a folha deles é recusada no lançamento.
+  de digitar. Os números que a gráfica pulou não viram bloco, e a folha deles é recusada no lançamento. Se a gráfica mandar
+  o resto depois (o pedido em duas remessas, ou os números que ela pulou), a chegada é marcada de novo no mesmo lote e os
+  blocos são criados, até o tanto pedido (a nota (2) da r28), mesmo com blocos da 1ª remessa já entregues.
 - **A trava (decisão dele de 11/12/2026, "travar e ter o desfazer").** O servidor recusa, e a tela avisa antes de salvar com o
   mesmo texto: a faixa antes do pedido; mais blocos do que o pedido; a faixa fora do pedido longe dele; a data antes do
-  cadastro do lote; as folhas 1 a 50 (o bloco 0) e o número com zero na frente; os números pulados numa chegada já marcada.
+  cadastro do lote; as folhas 1 a 50 (o bloco 0) e o número com zero na frente.
 - **Desfazer a chegada.** Em "Os lotes", o lote volta a "esperando a gráfica", como no cadastro, enquanto nenhum bloco dele saiu
   da Tesouraria Geral nem tem folha registrada; senão, a recusa diz qual bloco impede. Mesma permissão de quem marca a chegada;
-  fica na auditoria (`FIN_LOTE_CHEGADA_DESFEITA`, com as faixas, os blocos e o dia de cada chegada desfeita).
+  fica na auditoria (`FIN_LOTE_CHEGADA_DESFEITA`, com as faixas, os blocos e o dia de cada chegada desfeita), e a trilha do
+  lote mostra a chegada desfeita (quem desfez, quando e as faixas que saíram), lida dessa auditoria.
 - **O quadro do lote na lista dos blocos (m1).** Conta o pedido, o que chegou, o que ainda espera e os pulados (antes dizia
   "chegaram as 10.000 folhas" com 5.000 puladas).
 - **O cadastro de um lote novo (m2).** Confere a faixa de verdade de cada lote (o pedido e o que veio fora dele), como a tela.
@@ -67,9 +73,19 @@ O que muda para quem usa:
 A ordem dizia "recusar a chegada fora da faixa do pedido". Recusar tudo fora do pedido quebraria o caso real que ele aprovou na
 r28 (o pedido 60.001 a 70.000; a gráfica fez 60.001 a 65.000 e, fora do pedido, 70.001 a 75.000, em azul). Por isso a trava ficou
 assim: nada antes do pedido; fora dele, só o que continua logo depois, até a última folha do pedido mais as folhas que a gráfica
-pulou (no caso real, até a 75.000); e o lote nunca recebe mais blocos do que pediu. A nota (2) da r28 ("os pulados que chegarem
-depois são marcados de novo no mesmo lote") deixa de valer: os pulados de uma chegada já marcada são recusados, e o caminho é
-desfazer a chegada e marcar de novo, com todas as faixas.
+pulou (no caso real, até a 75.000); e o lote nunca recebe mais blocos do que pediu. A nota (2) da r28 continua valendo: os
+números que a gráfica mandar depois (o pedido em duas remessas, ou os que ela tinha pulado) entram no mesmo lote, numa chegada
+marcada de novo, até o tanto pedido. (Até a reconferência de 11/12, eles eram recusados, e o caminho "desfazer e marcar de
+novo" fechava no primeiro bloco entregue; o I3 da reconferência devolveu a nota (2).)
+
+### Limites conhecidos
+
+- No caso real da r28, os 100 blocos de fora do pedido já ocuparam o lugar dos 100 pulados: se a gráfica mandasse também os
+  pulados, o lote passaria do pedido (300 blocos), e o sistema recusa ("O pedido do lote foi de 200 blocos; com estas faixas,
+  chegariam 300").
+- A chegada antiga, "até a folha" (a r27, que a tela não usa mais), continua aceitando a data antes do cadastro do lote: os
+  roteiros de teste do Financeiro e o semear da homologação marcam a chegada no passado por ela. Só a Tesouraria Geral a
+  alcança, por uma chamada direta ao servidor.
 
 ## Antes de mesclar (as condições)
 

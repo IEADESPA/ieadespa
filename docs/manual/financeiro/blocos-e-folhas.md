@@ -60,9 +60,12 @@ entregue.
 - a faixa que começa antes da primeira folha do pedido;
 - mais blocos do que o lote pediu (somando o que já tinha chegado);
 - a faixa fora do pedido que fica longe dele (por exemplo, um zero a mais: 600.001 no lugar de 60.001);
-- as folhas 1 a 50 (seriam o bloco 0, que não existe) e o número com zero na frente (060.001);
-- os números que a gráfica pulou numa chegada que já foi marcada: eles não existem mais. Se vieram de verdade, desfaça a
-  chegada e marque de novo, com todas as faixas.
+- as folhas 1 a 50 (seriam o bloco 0, que não existe) e o número com zero na frente (060.001).
+
+**A gráfica mandou o resto depois** (o pedido veio em duas remessas, ou ela mandou os números que tinha pulado): toque
+de novo em **Marcar a chegada ›** no mesmo lote e digite só a faixa que chegou agora. Os blocos dela são criados, e os
+blocos da primeira remessa continuam como estavam, mesmo os que já foram entregues. Vale até o tanto pedido: se a gráfica
+já tinha mandado, fora do pedido, blocos no lugar dos pulados, o lote já está completo e o sistema recusa o que passar dele.
 
 Logo depois de confirmar, a tela **Os blocos que vieram** mostra os blocos pedidos, os criados, os números pulados, a
 folha em que o próximo lote começa, a régua e a trilha do lote. Os blocos criados ficam na Tesouraria Geral, prontos
@@ -72,8 +75,8 @@ para a saída a uma congregação (a aba Livro de entrada e saída, abaixo).
 pergunta antes; toque em **Desfazer a chegada** de novo para confirmar, ou em **Cancelar**. O lote volta a "esperando a
 gráfica", como no cadastro: os blocos que chegaram voltam a esperar, os que vieram fora do pedido saem e os pulados
 voltam a existir. Depois, marque a chegada de novo, com todas as faixas. Só se desfaz enquanto nenhum bloco do lote saiu
-da Tesouraria Geral nem tem folha registrada; senão, o sistema diz qual bloco impede. Quem desfez e o que foi desfeito
-ficam guardados na auditoria.
+da Tesouraria Geral nem tem folha registrada; senão, o sistema diz qual bloco impede. Na trilha do lote (na tela **Os
+blocos que vieram**), a chegada desfeita aparece com quem desfez e as faixas que saíram; a auditoria guarda o resto.
 
 ## 2. A aba Folhas do bloco: a folha que não foi usada
 
@@ -125,5 +128,8 @@ a área veem o livro e os blocos que estão com elas agora.
 - **A gráfica mandou o lote 2027 com um buraco:** o pedido era da 80.001 à 90.000 (200 blocos), mas vieram da 80.001 à
   85.000 e da 90.001 à 95.000. A Tesouraria Geral marca a chegada com as duas faixas: são criados 200 blocos, os 100 do
   meio ficam como pulados e a última faixa aparece como fora do pedido.
+- **A gráfica mandou o lote 2028 em duas vezes:** o pedido era da 100.001 à 105.000 (100 blocos), e primeiro vieram
+  da 100.001 à 102.500. A Tesouraria Geral marca a chegada com essa faixa e já entrega blocos às congregações. Quando o
+  resto chega, ela marca a chegada de novo no mesmo lote, com a faixa 102.501 a 105.000, e os 50 blocos são criados.
 - **A congregação Monte Exemplo mudou de bloco no meio:** devolve o bloco com 20 folhas em branco. A Tesouraria Geral
   registra a entrada **Parcial**; as 20 folhas voltam livres para outra entrega.

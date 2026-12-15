@@ -15,7 +15,7 @@ const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
 // a data de Brasília de um instante gravado em UTC
-const { diaBrasilia: dia } = require("./dataBrasilia");
+const { diaBrasilia: dia, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true };
 const MUDOU = (mensagem) => ({ sucesso: false, mudou: true, mensagem });
@@ -112,7 +112,7 @@ const SQL_ELEGIVEIS_LOTE = `
     SELECT m.MembroId, ${MARCAS_DISCIPLINA}
     FROM MembroReferencia m
     WHERE m.Status IN (N'ATIVO', N'LICENÇA', N'LICENCA_CANDIDATURA') AND (m.SituacaoMembro = N'EM_COMUNHAO' OR m.SituacaoMembro IS NULL)
-      AND (m.DataNascimento IS NULL OR m.DataNascimento <= DATEADD(year, -18, CAST(DATEADD(hour, -3, SYSUTCDATETIME()) AS date)))
+      AND (m.DataNascimento IS NULL OR m.DataNascimento <= DATEADD(year, -18, ${HOJE_BRASILIA_SQL}))
       AND NOT EXISTS (SELECT 1 FROM CredenciaisEclesiasticas c WHERE c.MembroId = m.MembroId)
   ) x WHERE x.Excluido = 0 AND x.ForaDaComunhao = 0`;
 

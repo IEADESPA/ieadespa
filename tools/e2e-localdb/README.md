@@ -325,7 +325,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   criada às 21h sem data começa em 31/12 e, com 12 meses, termina em 31/12/2028; o mandato que termina em 31/12 ainda vale às 23h59 e vence à
   00h00; a cadeira encerrada às 23h59 fecha em 31/12; o `diaBrasiliaSql` dá o dia de Belém do carimbo como texto e como data. Resultado de
   referência (15/12/2026): **20/20**. No código de antes (sem a parte 3), 11/17: o menor recebia o aviso às 21h e às 23h59 e o mandato andava um
-  dia (início em 01/01, fim em 01/01/2029, vencido às 21h e às 23h59, encerrado em 01/01).
+  dia (início em 01/01, fim em 01/01/2029, vencido às 21h e às 23h59, encerrado em 01/01). Desde o portão de 15/12, a parte 4: quem lê a cadeira
+  (a Comissão de Ética em `comissoes.js` e os caminhos na CLI em `afmDb.js`) conta o mandato que termina em 31/12 até as 23h59 e o tira à 00h00:
+  **28/28**; sem essa correção, 24/28.
 - **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
   `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam

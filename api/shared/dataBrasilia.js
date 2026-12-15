@@ -7,7 +7,8 @@
 // de data da FASE 6 passa a perguntar o dia aqui.
 // Desde a #161 (15/12/2026), também o dia e a hora de Belém de um instante
 // gravado e o instante da hora que a tela manda: nenhum outro arquivo da api
-// refaz a conta (a guarda está em __tests__/dataBrasilia.test.js).
+// refaz a conta, fora o Financeiro (shared/fin*.js, na #167); a guarda, com
+// maiúscula ou minúscula, está em __tests__/dataBrasilia.test.js.
 const DESLOCAMENTO_BRASILIA_MS = 3 * 3600 * 1000;
 const HORAS = DESLOCAMENTO_BRASILIA_MS / 3600000;
 
@@ -44,11 +45,14 @@ function instanteDeBrasilia(texto) {
   return minutoBrasilia(instante) === texto ? instante : null;
 }
 
+// O relógio de Belém de uma coluna (ou expressão) gravada em UTC, dentro da consulta: para tirar o ano, o dia ou comparar.
+const relogioBrasiliaSql = (coluna) => `DATEADD(HOUR, -${HORAS}, ${coluna})`;
+
 // O mesmo "hoje" dentro da consulta (o relógio do banco também é UTC): a hora UTC menos 3 horas, cortada no dia.
-const HOJE_BRASILIA_SQL = `CAST(DATEADD(HOUR, -${HORAS}, SYSUTCDATETIME()) AS DATE)`;
+const HOJE_BRASILIA_SQL = `CAST(${relogioBrasiliaSql("SYSUTCDATETIME()")} AS DATE)`;
 
 // O dia de Belém de uma coluna gravada em UTC, dentro da consulta, como texto "AAAA-MM-DD".
-const diaBrasiliaSql = (coluna) => `CONVERT(varchar(10), DATEADD(HOUR, -${HORAS}, ${coluna}), 120)`;
+const diaBrasiliaSql = (coluna) => `CONVERT(varchar(10), ${relogioBrasiliaSql(coluna)}, 120)`;
 
 // O fim do acesso (Lideranca.AtivoAte) vale até o dia, inclusive, no dia de Belém, o mesmo do login (shared/sessaoLideranca.js).
 // Toda consulta que pergunta "o acesso ainda vale?" usa esta condição; nenhuma calcula o dia por conta própria (issue #157).
@@ -57,4 +61,4 @@ function acessoVigente(apelido) {
   return `(${coluna} IS NULL OR ${coluna} >= ${HOJE_BRASILIA_SQL})`;
 }
 
-module.exports = { hojeBrasilia, diaBrasilia, minutoBrasilia, instanteDeBrasilia, HOJE_BRASILIA_SQL, diaBrasiliaSql, acessoVigente };
+module.exports = { hojeBrasilia, diaBrasilia, minutoBrasilia, instanteDeBrasilia, HOJE_BRASILIA_SQL, diaBrasiliaSql, relogioBrasiliaSql, acessoVigente };

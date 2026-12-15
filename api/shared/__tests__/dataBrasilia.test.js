@@ -55,13 +55,18 @@ describe("no SQL", () => {
   test("o dia de Belém de uma coluna gravada em UTC, como texto AAAA-MM-DD", () => {
     expect(belem.diaBrasiliaSql("c.CriadoEm")).toBe("CONVERT(varchar(10), DATEADD(HOUR, -3, c.CriadoEm), 120)");
   });
+  test("o relógio de Belém de uma coluna gravada em UTC (para o ano, a idade), e o hoje de Belém", () => {
+    expect(belem.relogioBrasiliaSql("rt.DecididaEm")).toBe("DATEADD(HOUR, -3, rt.DecididaEm)");
+    expect(belem.HOJE_BRASILIA_SQL).toBe("CAST(DATEADD(HOUR, -3, SYSUTCDATETIME()) AS DATE)");
+  });
 });
 
 // A guarda da #161: a conta de Belém (o −3 h, o "-03:00") só no dataBrasilia.js. O Financeiro (shared/fin*.js) fica para depois da 2ª leva, que está
 // na conferência em outros ramos (producao-financeiro-2a e fin-lote-155).
 describe("nenhuma cópia da conta de Belém fora do dataBrasilia", () => {
   const API = path.join(__dirname, "..", "..");
-  const COPIA = /3 \* 3600|3 \* 60 \* 60|DATEADD\(HOUR, *-3\b|-03:00/;
+  // sem diferenciar maiúscula de minúscula: o SQL aceita DATEADD(hour, -3, …) e ele passava pela guarda (o I-1 do portão de 15/12)
+  const COPIA = /3 \* 3600|3 \* 60 \* 60|DATEADD\(HOUR, *-3\b|-03:00/i;
   const FICA = (rel) => /^shared\/fin[A-Z]/.test(rel) || rel === "shared/dataBrasilia.js";
   function arquivos(dir, rel = "") {
     return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -80,6 +85,14 @@ describe("nenhuma cópia da conta de Belém fora do dataBrasilia", () => {
     const UTC = /CAST\(SYSUTCDATETIME\(\) AS DATE\)|new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/;
     for (const rel of ["shared/criseSegurancaDb.js", "GestaoAssentos/index.js"]) {
       expect(fs.readFileSync(path.join(API, rel), "utf8")).not.toMatch(UTC);
+    }
+  });
+  test("quem lê a cadeira (as comissões e a AFM) conta o fim do mandato no dia de Belém, como a tela das cadeiras", () => {
+    const UTC = /CAST\(SYSUTCDATETIME\(\) AS DATE\)/i;
+    for (const rel of ["shared/comissoes.js", "shared/afmDb.js"]) {
+      const linhas = fs.readFileSync(path.join(API, rel), "utf8").split("\n").filter((l) => /DataTerminoPrevisao >=/.test(l));
+      expect(linhas.length).toBeGreaterThan(0);
+      for (const l of linhas) expect(l).not.toMatch(UTC);
     }
   });
 });

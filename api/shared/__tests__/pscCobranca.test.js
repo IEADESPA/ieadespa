@@ -41,7 +41,7 @@ describe("o aviso de avaliação não enviada", () => {
     for (const c of buscas) {
       expect(c.texto).toMatch(/c\.FundacaoAno IS NULL OR @ano > c\.FundacaoAno/);
       expect(c.texto).toMatch(/rt\.Status = 'REVERTIDA'/);
-      expect(c.texto).toMatch(/@ano BETWEEN YEAR\(DATEADD\(hour, -3, rt\.DecididaEm\)\) AND YEAR\(DATEADD\(hour, -3, rt\.RestabelecidaEm\)\)/);
+      expect(c.texto).toMatch(/@ano BETWEEN YEAR\(DATEADD\(hour, -3, rt\.DecididaEm\)\) AND YEAR\(DATEADD\(hour, -3, rt\.RestabelecidaEm\)\)/i);
     }
   });
 });

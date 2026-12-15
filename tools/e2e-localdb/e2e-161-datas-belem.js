@@ -6,6 +6,8 @@
 //   2. o mandato (GestaoAssentos, pelas rotas da tela): a cadeira criada às 21h de 31/12 sem data começa em 31/12 e, com 12 meses, termina em
 //      31/12/2028 (no dia UTC seria 01/01/2028 e 01/01/2029); o mandato que termina em 31/12 ainda vale às 23h59 e vence à 00h00; a cadeira
 //      encerrada às 23h59 de 31/12 fecha em 31/12.
+//   3. a conta de Belém dentro do SQL (diaBrasiliaSql);
+//   4. quem lê a cadeira (comissoes.js e afmDb.js): o mandato que termina em 31/12 conta até as 23h59 de Belém e sai à 00h00.
 process.env.AUTH_SECRET = "segredo-do-roteiro-datas-belem-161-" + "x".repeat(24);
 const RELOGIO = require("./relogio");   // antes do lib.js: o relógio do Node e o do banco andam juntos
 const L = require("./lib");
@@ -89,6 +91,26 @@ async function principal() {
     const [r] = await q(`SELECT ${diaBrasiliaSql("x.Em")} AS Texto, CASE WHEN CAST(${diaBrasiliaSql("x.Em")} AS DATE) = CAST(@d AS DATE) THEN 1 ELSE 0 END AS Igual
       FROM (SELECT CAST(@em AS DATETIME2) AS Em) x`, { em: iso.replace("Z", ""), d: dia });
     ok(r && r.Texto === dia && Number(r.Igual) === 1, `${hora}: o dia de Belém do carimbo é ${dia}, como texto (a linha do tempo) e como data (o seminário)`, JSON.stringify(r));
+  }
+
+  console.log("== 4. quem lê a cadeira (a Comissão de Ética e os caminhos na CLI): o mandato que termina em 31/12 conta até as 23h59 e sai à 00h00 ==");
+  // o M-1 do portão de 15/12: comissoes.js e afmDb.js contavam o fim do mandato no dia UTC (às 21h de 31/12 já "venceu"), e a tela das cadeiras, no
+  // dia de Belém
+  const comissoes = require(path.join(API, "shared/comissoes.js"));
+  const afm = require(path.join(API, "shared/afmDb.js"));
+  const cei = await escalar("SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = N'CEI'");
+  ok(!!cei, "a base tem o órgão CEI", cei);
+  RELOGIO.fixar(AS_21H);
+  const naCei = await chamarRota("GestaoAssentos/index.js", { metodo: "POST", token: geral(), corpo: { membroId: ID.conselheiro, orgaoId: cei, tipoAssento: "FUNCAO", cargoOuFuncao: "TITULAR_1", dataInicio: "2026-12-31", duracaoMeses: 12 } });
+  ok(naCei.status === 201, "o conselheiro ganha também uma cadeira no CEI, de 31/12/2026 a 31/12/2027", resumo(naCei));
+  const pool = await obterPool();
+  for (const [hora, iso, conta] of [["21h00 de 31/12", AS_21H, true], ["23h59 de 31/12", AS_23H59, true], ["00h00 de 01/01", A_MEIA_NOITE, false]]) {
+    RELOGIO.fixar(iso);
+    const cep = (await comissoes.composicaoCEP(pool)).map((x) => Number(x.membroId));
+    ok(cep.includes(ID.conselheiro) === conta, `${hora}: na Comissão de Ética (comissoes.js) o mandato do CEI ${conta ? "ainda conta" : "já não conta"}`, cep.length);
+    const caminhos = (await afm.caminhosNaCLI(pool, ID.conselheiro)).filter((c) => c.via === "ASSENTO").map((c) => c.orgaoSigla).sort();
+    const esperado = conta ? ["CEI", "CLI"] : [];
+    ok(JSON.stringify(caminhos) === JSON.stringify(esperado), `${hora}: nos caminhos da CLI (afmDb.js) as cadeiras ${conta ? "ainda contam" : "já não contam"}`, caminhos);
   }
 }
 

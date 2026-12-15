@@ -105,8 +105,8 @@ base `cenario-prod-membros` (a mesma da #157).
 
 ## O tempo real
 
-A estimativa era de 1,5 h. O tempo real foi de ~0,6 h (das 11h13 às 11h50 de 15/12, sem os ~15 minutos da mescla do Financeiro,
-que entraram no meio), pelos horários do diário e dos commits.
+A estimativa era de 1,5 h. O tempo real foi de ~0,4 h (das 11h13 às 11h46 de 15/12, sem os ~10 minutos da mescla e da correção do
+Financeiro, que entraram no meio), pelos horários do diário e dos commits.
 
 ## As linhas do CHANGELOG (para o dia da produção)
 

@@ -27,7 +27,7 @@ na igreja › Meus dízimos**.
 | Lançar dízimos e ofertas | a tesouraria da congregação; a Tesouraria Geral por ela; a área acompanha | [lancar-dizimos-e-ofertas.md](lancar-dizimos-e-ofertas.md) |
 | O dízimo por Pix | o membro informa; a tesouraria liga à folha do bloco | [dizimo-por-pix.md](dizimo-por-pix.md) |
 | O repasse e o recibo | a congregação manda; a Tesouraria Geral recebe e dá o recibo; a área acompanha | [repasse-e-recibo.md](repasse-e-recibo.md) |
-| Os blocos e as folhas | a Tesouraria Geral entrega e recebe; a congregação usa e marca a folha que não foi usada | [blocos-e-folhas.md](blocos-e-folhas.md) |
+| Os blocos e as folhas | a Tesouraria Geral cadastra o lote da gráfica, entrega e recebe; a congregação usa e marca a folha que não foi usada | [blocos-e-folhas.md](blocos-e-folhas.md) |
 | Os saldos de abertura | a Tesouraria Geral lança; o Conselho Fiscal confere e vota | [saldos-de-abertura.md](saldos-de-abertura.md) |
 | Quem só consulta | a Secretaria Geral | [quem-so-consulta.md](quem-so-consulta.md) |
 | O caixa único | a Tesouraria Geral | [caixa-unico.md](caixa-unico.md) |
@@ -40,8 +40,8 @@ na igreja › Meus dízimos**.
   foi usada e manda o repasse para a Geral.
 - **A área acompanha:** vê as congregações dela (os lançamentos, os Pix, os repasses e os saldos), mas não lança nem
   manda. O dinheiro vai direto de cada congregação para a Geral; o bloco nunca fica com a área.
-- **A Tesouraria Geral** entrega e recebe os blocos, recebe o repasse e dá o recibo, cuida do caixa único, lança os
-  saldos de abertura e o livro dos departamentos e das secretarias. Ela também lança, liga o Pix e manda o repasse **por
+- **A Tesouraria Geral** cadastra o lote da gráfica e marca a chegada, entrega e recebe os blocos, recebe o repasse e dá
+  (e imprime) o recibo, cuida do caixa único, lança os saldos de abertura e o livro dos departamentos e das secretarias. Ela também lança, liga o Pix e manda o repasse **por
   uma congregação**, quando a congregação não fez e trouxe o bloco ou o dinheiro: fica registrado que a Geral fez.
 - **O Conselho Fiscal** confere e confirma os saldos de abertura; vale quando a maioria confirma (2 dos 3 titulares).
 - **A Secretaria Geral** só consulta: vê as telas, sem os botões de lançar, pagar e fechar. O Presidente continua
@@ -65,5 +65,3 @@ confirmação é com a chave do aparelho; nos outros cargos, com a senha de novo
 - **O extrato da conta geral:** o Pix se confere no extrato do banco, fora do sistema; o 3º passo do Pix do membro,
   "Conferido no extrato", espera essa parte.
 - **O QR no recibo do repasse:** até a 2ª leva, o recibo sai com o código impresso (por exemplo, K7MQ-4PXT), sem o QR.
-- **O cadastro do lote da gráfica:** o botão existe na aba Blocos da Geral, mas só mostra "O cadastro do lote da gráfica
-  ainda vai ser construído" (veja [blocos-e-folhas.md](blocos-e-folhas.md)).

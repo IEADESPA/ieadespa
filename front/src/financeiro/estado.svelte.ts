@@ -9,6 +9,8 @@ import type { EscopoTela } from "./tipos";
 /** a Geral, a área, a congregação e o Conselho Fiscal (quem tem só a permissão do Conselho Fiscal: confere os saldos de abertura e lê os relatórios) */
 export type Nivel = "geral" | "area" | "local" | "conselho";
 export type AbaBlocos = "blocos" | "folhas" | "livro";
+/** as telas do lote da gráfica (#155): cadastrar (r27-lote-grafica), a chegada e os blocos que vieram (r28-lote-chegada); só a Tesouraria Geral */
+export type TelaLote = { readonly parte: "cadastrar" } | { readonly parte: "chegada" | "blocos"; readonly id: number; /** a mensagem da chegada recém-confirmada */ readonly feito?: string };
 
 /** os itens do menu (a chave é a tela; o rótulo e o ícone são os do desenho aprovado) */
 export type ChaveMenu =
@@ -84,7 +86,8 @@ export function menuDoNivel(n: Nivel, comConselho = false): readonly GrupoMenu[]
 
 /** as telas do módulo: as construídas e o aviso "em construção" de um item do menu */
 export type Rota =
-  | { readonly tela: "blocos"; readonly aba: AbaBlocos; /** no livro: abre o "Registrar saída" já com esta folha (o bloco que voltou em parte) */ readonly saida?: number }
+  | { readonly tela: "blocos"; readonly aba: AbaBlocos; /** no livro: abre o "Registrar saída" já com esta folha (o bloco que voltou em parte) */ readonly saida?: number;
+      /** o lote da gráfica, por cima das abas (#155) */ readonly lote?: TelaLote }
   | { readonly tela: "lancamentos" }
   | { readonly tela: "caixa" }
   | { readonly tela: "repasses" }

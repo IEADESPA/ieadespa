@@ -1,6 +1,7 @@
 <!-- A área acompanha os repasses do mês (rodada 27, "r27-repasse", opção 1, o perfil "area"): os 3 números (os relatórios fechados, os esperando,
      os atrasados), a tabela (a congregação, como repassa, os repasses, o relatório do mês, o recebido no mês e a espécie com ela) e o aviso. As
-     fechadas além de 6 linhas viram uma linha só. No celular: 2 números, a lista e o aviso. "Como repassa" vem do número de repasses do mês
+     fechadas além de 6 linhas viram uma linha só. No celular: os 3 números (o primeiro na largura inteira), a lista (com o recebido no mês e a
+     espécie com ela, desde a #163) e o aviso. "Como repassa" vem do número de repasses do mês
      anterior (não há cadastro do jeito de cada uma: para conferir). A Tesouraria Geral vê a mesma tabela com a Igreja toda. No celular, sem o
      seletor (como o desenho): tocar numa congregação abre a dela. -->
 <script lang="ts">
@@ -29,18 +30,24 @@
   const atrasoTexto = $derived(r.atrasadas.length === 1 ? `${r.atrasadas[0]}: vai junto com ${nomeDoMes(mesVizinho(area.mes, 1))}` : r.atrasadas.length ? r.atrasadas.join(", ") : "nenhuma");
 </script>
 
+{#snippet numeros()}
+  <div class="numeros" class:cel={celular}>
+    <div class="num"><span>Relatórios de {mes} fechados</span><strong>{r.fechadas} de {r.total}</strong><em>pela Tesouraria Geral</em></div>
+    <div class="num"><span>Esperando</span><strong>{r.esperando}</strong><em>{textoEsperando(r.aConferir, r.faltaUltimo) || "nenhum"}</em></div>
+    <div class="num"><span>{r.atrasadas.length === 1 ? "Atrasado" : "Atrasados"}</span><strong class:verm={r.atrasadas.length > 0}>{r.atrasadas.length}</strong><em>{atrasoTexto}</em></div>
+  </div>
+{/snippet}
+
 {#snippet etiqueta(s: { texto: string; tom: string })}<span class="etq {s.tom}">{s.texto}</span>{/snippet}
 
 {#if celular}
   <div class="pilha">
-    <div class="numeros dois-n">
-      <div class="num"><span>relatórios fechados</span><strong>{r.fechadas} de {r.total}</strong></div>
-      <div class="num"><span>{r.atrasadas.length === 1 ? "atrasado" : "atrasados"}</span><strong class:verm={r.atrasadas.length > 0}>{r.atrasadas.length}</strong></div>
-    </div>
+    {@render numeros()}
     <div class="cartao lista-cel">
       {#each tab.linhas as c (c.id)}
         <button type="button" class="lc" onclick={() => onver(c.id)}>
-          <span class="t"><strong>{c.nome}</strong><span>{c.comoRepassa ?? "sem repasse no mês anterior"} · {c.repasses} repasses</span></span>
+          <span class="t"><strong>{c.nome}</strong><span>{c.comoRepassa ?? "sem repasse no mês anterior"} · {c.repasses} repasses</span>
+            <span>recebido no mês {emReais(c.recebidoNoMes)} · com ela {emReais(c.comEla)}</span></span>
           {@render etiqueta(c.situacao)}
         </button>
       {:else}<p class="vazio">Nenhuma congregação.</p>{/each}
@@ -54,11 +61,7 @@
       <div class="textos"><h1>Os repasses {onde}</h1><p>{mes} de {area.mes.slice(0, 4)} · {areaNome ? "a área acompanha" : "a Tesouraria Geral"} · {hojeTexto}</p></div>
       <div class="acoes">{@render seletor()}</div>
     </header>
-    <div class="numeros">
-      <div class="num"><span>Relatórios de {mes} fechados</span><strong>{r.fechadas} de {r.total}</strong><em>pela Tesouraria Geral</em></div>
-      <div class="num"><span>Esperando</span><strong>{r.esperando}</strong><em>{textoEsperando(r.aConferir, r.faltaUltimo) || "nenhum"}</em></div>
-      <div class="num"><span>{r.atrasadas.length === 1 ? "Atrasado" : "Atrasados"}</span><strong class:verm={r.atrasadas.length > 0}>{r.atrasadas.length}</strong><em>{atrasoTexto}</em></div>
-    </div>
+    {@render numeros()}
     <div class="tab" role="table" aria-label="Os repasses das congregações">
       <div class="fila cab" role="row"><span role="columnheader">Congregação</span><span role="columnheader">Como repassa</span><span role="columnheader">Repasses</span>
         <span role="columnheader">Relatório de {mes}</span><span role="columnheader">Recebido no mês</span><span role="columnheader">Com ela</span></div>
@@ -84,7 +87,9 @@
   .textos p { font-size: 13.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .acoes { display: flex; gap: 10px; align-items: center; flex: none; }
   .numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .numeros.dois-n { grid-template-columns: repeat(2, 1fr); }
+  .numeros.cel { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .numeros.cel .num:first-child { grid-column: 1 / -1; }
+  .numeros.cel .num em { white-space: normal; }
   .num { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .num span { font-size: 12px; color: var(--sv-suave); }
   .num strong { font-size: 18px; font-weight: 800; color: var(--sv-titulo); font-variant-numeric: tabular-nums; }
@@ -123,6 +128,7 @@
   .lc { display: flex; align-items: center; gap: 10px; min-height: 52px; width: 100%; border: 0; border-top: 1px solid var(--sv-linha); background: transparent; text-align: left; padding: 0; }
   .lc:first-child { border-top: 0; }
   .lc .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .lc .t strong { font-size: 14px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lc .t span { font-size: 12px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lc .t strong { font-size: 14px; font-weight: 600; color: var(--sv-titulo); }
+  .lc .t span { font-size: 12px; color: var(--sv-suave); }
+  .lc { padding: 6px 0; }
 </style>

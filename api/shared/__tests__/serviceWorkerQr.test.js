@@ -37,7 +37,10 @@ describe("o service worker e as páginas públicas com código no endereço", ()
     "/conferir.js",
     "/credencial.html?c=ABCD1234EFGH5678",
     "/credencial.js",
-    "/verificar.html?c=X1Y2Z3"
+    "/verificar.html?c=X1Y2Z3",
+    "/conferir-financeiro.html?c=V3NB-H2NV-1",
+    "/conferir-financeiro.html",
+    "/conferir-financeiro.js"
   ])("%s passa direto: o service worker não intercepta nem guarda", async (caminho) => {
     const sw = carregar();
     expect(await sw.pedir(caminho)).toBe(false);

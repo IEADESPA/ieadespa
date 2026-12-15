@@ -6,6 +6,8 @@
 "use strict";
 const { AGORA_ABERTURAS } = require("./dados-aberturas.js");
 const { AGORA_DEPARTAMENTOS } = require("./dados-departamentos.js");
+const { AGORA_RATEIO } = require("./dados-rateio.js");
+const { AGORA_FECHAMENTO } = require("./dados-fechamento.js");
 const { AGORA_CAIXA } = require("./dados-caixa.js");
 
 module.exports = async function provarSoVer(f) {
@@ -78,6 +80,8 @@ module.exports = async function provarSoVer(f) {
       grava: [/^Registrar$/], geral: ["A folha que você clicou"], soVerNao: ["A folha que você clicou", "só escolha o que aconteceu"] },
     { nome: "Livro de entrada e saída", opcoes: {}, ir: async (s) => { await irItem(s, "Tesouraria do dia a dia", "Blocos de recibo"); await clicarNaTela(s.page, "Livro de entrada e saída"); },
       grava: [/^Registrar entrada$/, /^Registrar saída$/], soVer: ["Entrada e saída de blocos quem registra é a Tesouraria Geral."] },
+    { nome: "Fechamento do mês", opcoes: { fechamento: "pedido", agora: AGORA_FECHAMENTO.pedido }, ir: (s) => irItem(s, "Tesouraria do dia a dia", "Fechamento do mês"),
+      grava: [/^Pedir correção$/, /^Corrigir ›$/, /^Corrigido: volta para a conferência$/] },
     { nome: "Saldos de abertura", opcoes: { agora: AGORA_ABERTURAS.geral }, ir: (s) => irItem(s, "Contas e bancos", "Saldos de abertura"),
       grava: [/^Lançar e mandar ao Conselho Fiscal$/, /^Mandar os \d+ ao Conselho Fiscal$/, /^Lançar um saldo de abertura$/] },
     { nome: "Deptos. e secretarias (o painel)", opcoes: { agora: AGORA_DEPARTAMENTOS }, ir: (s) => irItem(s, "Contas e bancos", "Deptos. e secretarias"),
@@ -88,7 +92,10 @@ module.exports = async function provarSoVer(f) {
     { nome: "Caixa único", opcoes: { caixa: "p3", agora: AGORA_CAIXA.p3 }, ir: (s) => irItem(s, "Pessoas e repasses", "Caixa único"),
       grava: [/^Anotar: virou Pix$/], soVer: ["O fim do dia"] },
     { nome: "Repasses", opcoes: { repasse: "fim", agora: "2026-12-03T13:20:00Z" }, ir: async (s) => { await irItem(s, "Pessoas e repasses", "Repasses"); await escolherVilaNova(s, REP); },
-      grava: [/^Aceitar/, /^Mandar para a Geral conferir$/], geral: ["Recebendo de"], soVer: ["Vendo"], soVerNao: ["Recebendo de", "Receber o repasse"] }
+      grava: [/^Aceitar/, /^Mandar para a Geral conferir$/], geral: ["Recebendo de"], soVer: ["Vendo"], soVerNao: ["Recebendo de", "Receber o repasse"] },
+    { nome: "Rateio geral", opcoes: { agora: AGORA_RATEIO }, ir: (s) => irItem(s, "Pessoas e repasses", "Rateio geral"), grava: [/^Ratear o repasse$/, /^Ratear os \d+ repasses$/, /^Marque o que vai ratear$/] },
+    { nome: "Para o contador", opcoes: {}, ir: (s) => irItem(s, "Relatórios", "Para o contador"),
+      grava: [/^Mandar o pacote/, /^Trocar o escritório/, /^Cadastrar o escritório/, /^Anotar:/] }
   ];
 
   for (const tela of TELAS) {

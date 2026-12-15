@@ -34,8 +34,8 @@ export function tomDaLinha(l: LinhaExtrato): "" | "entra" | "sai" {
   if (l.valor < 0) return "sai";
   return l.valor > 0 && l.tipo !== "abertura" ? "entra" : "";
 }
-/** a linha em destaque: o relatório que fechou (o r26) e o saldo de abertura (o r27) */
-export const destaqueDaLinha = (l: LinhaExtrato): "" | "rel" | "abr" => (l.tipo === "relatorio" ? "rel" : l.tipo === "abertura" ? "abr" : "");
+/** a linha em destaque: a parte da Geral de cada repasse (no lugar do relatório que fechou do r26: a decisão de 11/12/2026) e o saldo de abertura (o r27) */
+export const destaqueDaLinha = (l: LinhaExtrato): "" | "rel" | "abr" => (l.tipo === "parte" ? "rel" : l.tipo === "abertura" ? "abr" : "");
 
 /** a linha de baixo de cada linha do extrato: a Geral ("02 a 08/01 · 9 Pix lançados"), a congregação no celular (o dia e quem trouxe) e a
  *  congregação na tabela do notebook (o dia tem a coluna dele) */

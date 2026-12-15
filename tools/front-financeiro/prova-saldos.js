@@ -34,6 +34,9 @@ module.exports = async function provarSaldos(f) {
     nome: b.querySelector(".t").textContent.trim(), sel: b.getAttribute("aria-current") === "true" })));
   const destaques = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .fila.rel, #financeiroRaiz .fila.abr, #financeiroRaiz .lc-ex.rel, #financeiroRaiz .lc-ex.abr")]
     .map((x) => `${x.classList.contains("rel") ? "rel" : "abr"}: ${x.innerText.replace(/\s+/g, " ").trim()}`));
+  // os títulos das linhas em destaque (a parte da Geral) que o leiaute cortou com reticências
+  const cortados = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .rel .t")]
+    .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim()));
   const extratoDireita = (page) => page.evaluate(() => { const e = document.querySelector("#financeiroRaiz .extrato"); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; });
   const trilha = (page) => page.evaluate(() => (document.getElementById("trilhaCasca") || {}).textContent || "");
   async function clicarLinha(s, nome, seletor) {
@@ -68,7 +71,7 @@ module.exports = async function provarSaldos(f) {
   let ls = await linhasLista(s.page);
   ok(ls.map((x) => x.nome).join("|") === "Vila Nova|Bela Vista|Boa Esperança|Jardim das Oliveiras|Cidade Jardim|Monte Sião" && ls[0].sel,
     "geral: 6 à vista, o movimento mais novo primeiro, Vila Nova escolhida", ls);
-  ok(t.includes("Bela Vista faltou: cobre com a espécie − R$ 320,00 R$ 380,00") && t.includes("Cidade Jardim relatório em 30/11 R$ 5.340,00 R$ 0,00"),
+  ok(t.includes("Bela Vista faltou: cobre com a espécie − R$ 320,00 R$ 380,00") && t.includes("Cidade Jardim parte da Geral em 30/11 R$ 5.340,00 R$ 0,00"),
     "geral: a linha de cada uma (o que falta em vermelho; com ela)", t.slice(300, 1100));
   ok(t.includes("+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie parada"), "geral: o resto numa linha (o desenho)");
   ok(t.includes("Como um extrato de banco, sem mês. Entra o Pix na conta geral e a espécie entregue."), "geral: a ajuda embaixo da lista");
@@ -81,7 +84,10 @@ module.exports = async function provarSaldos(f) {
   ok(ex.includes("Pix na conta geral 01 a 09/11 · 11 Pix lançados + 2.300,00 R$ 2.300,00") && ex.includes("Espécie entregue 10/11 · recibo 2026-0412 + 3.400,00 R$ 5.700,00"),
     "geral: as linhas do extrato (o dia e o que foi embaixo; entrou e o saldo)", ex.slice(250, 700));
   let d = await destaques(s.page);
-  ok(d.length === 1 && d[0] === "rel: Relatório de novembro 03/12 · saiu só a parte da Geral − 9.162,00 R$ 7.228,00", "geral: o relatório que fechou em destaque, saindo só a parte da Geral", d);
+  // a decisão de 11/12/2026: no lugar da linha mensal "Relatório de novembro" do desenho, uma linha por repasse conferido, em destaque
+  ok(JSON.stringify(d) === JSON.stringify(["rel: Parte da Geral · repasse 01 a 09/11 10/11 · recibo nº 2026-0412 − 3.420,00 R$ 2.280,00",
+    "rel: Parte da Geral · repasse 10 a 19/11 20/11 · recibo nº 2026-0438 − 3.552,00 R$ 4.648,00", "rel: Parte da Geral · repasse 20 a 30/11 30/11 · recibo nº 2026-0461 − 2.190,00 R$ 6.228,00"]),
+  "geral: a parte da Geral de cada repasse em destaque, saindo só ela (no lugar do relatório que fechou)", d);
   // tocar noutra linha troca o lado direito
   let r = await clicarLinha(s, "Bela Vista", ".lista .linha");
   ok(r && r.busca.congregacao === "14", "geral: clicar em Bela Vista pede o extrato dela", r && r.busca);
@@ -147,6 +153,7 @@ module.exports = async function provarSaldos(f) {
   t = await textoTela(s.page);
   ok(t.startsWith("É dela, na Geral R$ 7.228,00 a Geral não gasta Com a congregação R$ 410,00 espécie não entregue Vila Nova · o extrato Pix na conta geral 01 a 09/11 · 11 Pix lançados + 2.300,00"),
     "celular: o extrato de Vila Nova (as caixas curtas e a lista)", t.slice(0, 300));
+  ok(!(await cortados(s.page)).length, "celular: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
   const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
   ok(voltar, "celular: a seta de voltar aparece na barra");
   await s.page.evaluate(() => document.getElementById("btnVoltarCelular").click());
@@ -181,10 +188,10 @@ module.exports = async function provarSaldos(f) {
     "área: o título, a área na linha de baixo e \"As 12 da Área 2\"", t.slice(0, 260));
   ok(t.includes("É das 12, na Geral R$ 39.590,00 o que cada uma tem lá Com as congregações R$ 2.700,00 espécie lançada e não entregue Falta cobrir − R$ 320,00 Bela Vista · cobre com a espécie"),
     "área: os 3 números", t.slice(0, 600));
-  ok(t.includes("Congregação Na Geral Com ela Último movimento Observação Vila Nova R$ 7.228,00 R$ 410,00 03/12 · relatório de novembro: − R$ 9.162,00 —"),
+  ok(t.includes("Congregação Na Geral Com ela Último movimento Observação Vila Nova R$ 7.228,00 R$ 410,00 03/12 · Pix: + R$ 500,00 —"),
     "área: a tabela com o último movimento", t.slice(300, 900));
   ok(t.includes("Boa Esperança R$ 7.980,00 R$ 640,00 01/12 · Pix: + R$ 850,00 relatório atrasado em aberto")
-    && t.includes("Bela Vista − R$ 320,00 R$ 380,00 02/12 · relatório de novembro: − R$ 4.860,00 faltou: cobre com a espécie"), "área: a observação (atrasado; faltou)", t.slice(300, 1300));
+    && t.includes("Bela Vista − R$ 320,00 R$ 380,00 02/12 · parte da Geral: − R$ 4.860,00 faltou: cobre com a espécie"), "área: a observação (atrasado; faltou)", t.slice(300, 1300));
   ok(t.includes("+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie parada"), "área: o resto numa linha");
   const n1 = pedidos(s.api, P).length;
   await procurarNoSeletor(s, "Bela");
@@ -205,7 +212,7 @@ module.exports = async function provarSaldos(f) {
   s = await abrir("area", "celular", R26);
   await irMenu(s, "Saldo das congregações");
   t = await textoTela(s.page);
-  ok(t.startsWith("Vendo As 12 da Área 2 Trocar Como um extrato, sem mês. Relatório fechado: sai só a parte da Geral; o resto é da congregação. Vila Nova com ela 410,00 R$ 7.228,00"),
+  ok(t.startsWith("Vendo As 12 da Área 2 Trocar Como um extrato, sem mês. Repasse conferido: sai só a parte da Geral; o resto é da congregação. Vila Nova com ela 410,00 R$ 7.228,00"),
     "área celular: o seletor, a ajuda curta e a lista", t.slice(0, 300));
   r = await clicarLinha(s, "Boa Esperança", ".lista-cel .lc");
   t = await textoTela(s.page);
@@ -238,9 +245,19 @@ module.exports = async function provarSaldos(f) {
   t = await textoTela(s.page);
   ok(t.includes("Quanto Vila Nova tem na Geral como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40")
     && t.includes("O extrato de Vila Nova na Geral sem mês É nosso, na Geral R$ 7.228,00 a Geral não pode gastar Com a congregação R$ 410,00")
-    && t.includes("03/12 Relatório de novembro fechado: saiu só a parte da Geral − 9.162,00 R$ 7.228,00") && t.endsWith("Se faltar, a congregação cobre com a espécie.")
+    && t.includes("10/11 Parte da Geral · repasse 01 a 09/11 recibo nº 2026-0412 − 3.420,00 R$ 2.280,00")
+    && t.includes("30/11 Parte da Geral · repasse 20 a 30/11 recibo nº 2026-0461 − 2.190,00 R$ 6.228,00") && !t.includes("Relatório de novembro")
+    && t.includes("Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação.") && t.endsWith("Se faltar, a congregação cobre com a espécie.")
     && !t.includes("O saldo de abertura de"), "local r26: o extrato sem mês e a ajuda ao lado (sem o cartão)", t.slice(0, 400));
+  ok(!(await cortados(s.page)).length, "local r26: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
   await fechar(s, "saldo local r26 (notebook)");
+
+  s = await abrir("local", "celular", R26);
+  await irMenu(s, "Saldo na Geral");
+  t = await textoTela(s.page);
+  ok(t.includes("Parte da Geral · repasse 20 a 30/11 30/11 · recibo nº 2026-0461 − 2.190,00"), "local celular r26: a parte da Geral de cada repasse", t.slice(0, 900));
+  ok(!(await cortados(s.page)).length, "local celular r26: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
+  await fechar(s, "saldo local r26 (celular)");
 
   s = await abrir("local", "celular", R27);
   await irMenu(s, "Saldo na Geral");

@@ -30,13 +30,13 @@
     { chave: "linha", rotulo: "Minha linha do tempo", icone: "relogio" }, { chave: "dados", rotulo: "Meus dados", icone: "pessoa" },
     { chave: "familia", rotulo: "Família", icone: "pessoas" }, { chave: "vida", rotulo: "Vida espiritual", icone: "coracao" },
     { chave: "igreja", rotulo: "Na igreja", icone: "igreja" }, { chave: "contato", rotulo: "Contato e endereço", icone: "celular" },
-    { chave: "carteirinha", rotulo: "Minha carteirinha", icone: "cartao" }, { chave: "dizimos", rotulo: "Meus dízimos", icone: "recibo" },
+    { chave: "carteirinha", rotulo: "Minha carteirinha", icone: "cartao" }, { chave: "dizimos", rotulo: "Minhas contribuições", icone: "recibo" },
     { chave: "transferencias", rotulo: "Minhas transferências", icone: "seta" },
     { chave: "sugestoes", rotulo: "Minhas sugestões", icone: "lapis" }, { chave: "ebd", rotulo: "Escola Bíblica", icone: "livro" }
   ];
   const TITULOS: Record<Parte, string> = { linha: "Minha linha do tempo", dados: "Meus dados", familia: "Família", vida: "Vida espiritual", igreja: "Na igreja",
     contato: "Contato e endereço", transferencias: "Minhas transferências", sugestoes: "Minhas sugestões", sugerir: "Sugerir alteração", carteirinha: "Minha carteirinha",
-    dizimos: "Meus dízimos" };
+    dizimos: "Minhas contribuições" };
 
   const mat = ponte().sessao().matricula;
   const PARTES: readonly Parte[] = ["linha", "dados", "familia", "vida", "igreja", "contato", "transferencias", "sugestoes", "sugerir", "carteirinha", "dizimos"];
@@ -44,8 +44,10 @@
   let parte = $state<Parte>((PARTES as readonly string[]).includes(inicial.split(":")[0] ?? "") ? (inicial.split(":")[0] as Parte) : "linha");
   let tentativaCart = $state(0);
   let tentativaDiz = $state(0);
-  // os Meus dízimos (r22 do membro) ocupam a página: sem o cabeçalho da pessoa, sem o menu "Minha ficha" e, no celular, sem as pílulas
+  // Minhas contribuições (r37, parte 11a do Financeiro; o "Meus dízimos" da r22 cresceu) ocupam a página: sem o cabeçalho da pessoa, sem o menu "Minha
+  // ficha" e, no celular, sem as pílulas. Têm 2 páginas: a lista e a do Pix ("Minha vida › Minhas contribuições › Pix")
   const paginaCheia = $derived(parte === "dizimos");
+  let paginaDiz = $state<"lista" | "pix">("lista");
   let campoSugerir = $state<string | null>(inicial.startsWith("sugerir:") ? inicial.slice(8) : null);
 
   interface CampoMembro { chave: string; rotulo: string; grupo: string; tipo: string; opcoes: string[] | null; modo: "MUDA" | "SUGERE" | "NAO"; sugestaoPendente: boolean }
@@ -97,14 +99,20 @@
   $effect(() => {
     const p = ponte();
     const titulo = parte === "sugerir" && campoSugerir ? `Sugerir: ${rotuloDe(campoSugerir)}` : TITULOS[parte];
-    // os Meus dízimos têm o título próprio no alto do celular (o r22 do membro)
-    // os Meus dízimos no celular: o menu (≡) e as pílulas da casca no alto, sem a seta de voltar (o r22); a pílula "Minha vida" volta à ficha
+    // Minhas contribuições têm o título próprio no alto do celular (a r37)
+    // no celular: o menu (≡) e as pílulas da casca no alto, sem a seta de voltar (a r37); a pílula "Minha vida" volta à ficha. Na página do Pix, a 3ª
+    // migalha e o ← que volta à lista
+    if (paginaCheia && paginaDiz === "pix") {
+      p.trilha([{ rotulo: "Minha vida na igreja", ir: () => irParte("linha") }, { rotulo: titulo, ir: () => (paginaDiz = "lista") }, { rotulo: "Pix" }], titulo, () => (paginaDiz = "lista"));
+      return;
+    }
     p.trilha([{ rotulo: "Minha vida na igreja", ir: () => irParte("linha") }, { rotulo: titulo }], paginaCheia ? titulo : "Minha vida na igreja",
       paginaCheia ? null : parte === "linha" ? () => p.irMeuPainel("perfil") : () => irParte("linha"));
   });
   function irParte(k: string) {
     if (k === "ebd") { ponte().irMeuPainel("minhaformacao"); return; }
     parte = k as Parte;
+    paginaDiz = "lista";
     if (k !== "sugerir") campoSugerir = null;
     document.querySelector(".conteudo")?.scrollTo?.({ top: 0 });
   }
@@ -369,8 +377,8 @@
     </Cartao>
     {#if eventos.filter((e) => e.categoria === "FAMILIA").length}<Cartao titulo="Casamento e filhos"><LinhaTempo eventos={eventos.filter((e) => e.categoria === "FAMILIA")} /></Cartao>{/if}
   {:else if parte === "dizimos"}
-    <!-- os Meus dízimos (o dízimo digital, incremento 4 do Financeiro): baixados só quando a pessoa abre -->
-    {#key tentativaDiz}{#await import("./MeusDizimos.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={tela.celular} nome={linha?.nome ?? ponte().sessao().nome} />{:catch}<Estado tipo="erro" texto="Não deu para abrir os seus dízimos agora. Confira a internet e tente de novo." ontentar={() => (tentativaDiz += 1)} />{/await}{/key}
+    <!-- Minhas contribuições (a parte 11a do Financeiro, r37; o dízimo digital do incremento 4 dentro): baixadas só quando a pessoa abre -->
+    {#key tentativaDiz}{#await import("./MinhasContribuicoes.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={tela.celular} pagina={paginaDiz} onpagina={(pg) => (paginaDiz = pg)} />{:catch}<Estado tipo="erro" texto="Não deu para abrir as suas contribuições agora. Confira a internet e tente de novo." ontentar={() => (tentativaDiz += 1)} />{/await}{/key}
   {:else if parte === "carteirinha"}
     <!-- a carteirinha digital (passo 8): baixada só quando a pessoa abre -->
     {#key tentativaCart}{#await import("../carteirinhas/MinhaCarteirinha.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={tela.celular} onfechar={() => irParte("linha")} />{:catch}<Estado tipo="erro" texto="Não deu para abrir a carteirinha agora. Confira a internet e tente de novo." ontentar={() => (tentativaCart += 1)} />{/await}{/key}
@@ -399,7 +407,7 @@
 <div class="sv minha" class:celular={tela.celular} class:cheia={paginaCheia}>
   {#if tela.celular && !paginaCheia}
     <Pilulas rotulo="Minha ficha" ativa={parte === "linha" || parte === "dados" || parte === "sugestoes" || parte === "carteirinha" ? parte : null} onescolher={(k) => irParte(k)}
-      itens={[{ chave: "linha", rotulo: "Linha do tempo" }, { chave: "dados", rotulo: "Dados" }, { chave: "carteirinha", rotulo: "Carteirinha" }, { chave: "dizimos", rotulo: "Dízimos" }, { chave: "sugestoes", rotulo: "Sugestões", n: pendentes }]} />
+      itens={[{ chave: "linha", rotulo: "Linha do tempo" }, { chave: "dados", rotulo: "Dados" }, { chave: "carteirinha", rotulo: "Carteirinha" }, { chave: "dizimos", rotulo: "Contribuições" }, { chave: "sugestoes", rotulo: "Sugestões", n: pendentes }]} />
   {/if}
   <div class="corpo">
     {#if erro}<Estado tipo="erro" texto={erro} ontentar={carregar} />{:else}

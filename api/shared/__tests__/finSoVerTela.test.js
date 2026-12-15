@@ -74,15 +74,15 @@ function svelteDe(pasta) {
 }
 const importados = (src) => [...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*"[^"]+"/g)]
   .flatMap((m) => m[1].split(",").map((x) => x.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]).filter(Boolean));
-// "Monte o seu gráfico" (a 2ª leva): quem só vê guarda e apaga os PRÓPRIOS gráficos (a decisão de 09/12, finGraficosSoVer.test.js da 2ª leva)
+// "Monte o seu gráfico": quem só vê guarda e apaga os PRÓPRIOS gráficos (a decisão de 09/12, finGraficosSoVer.test.js)
 const PODE_GRAVAR = new Set(["guardarGrafico", "apagarGrafico"]);
 
 describe("toda tela que grava esconde a gravação de quem só vê", () => {
   const G = gravacoes();
   test("as gravações conhecidas estão na lista (a varredura acha os POST)", () => {
-    // as da 1ª leva (o rateio, o fechamento e o contador chegam com a 2ª)
-    for (const n of ["salvarLinhas", "corrigirLinha", "lancarAbertura", "votarAbertura", "lancarGrupoAbertura", "virarPix", "lancarNoCentro", "estornarNoCentro",
-      "ligarPix", "excluirPix", "desligarPix", "mandarRepasse", "aceitarRepasse"]) expect(G).toContain(n);
+    for (const n of ["salvarLinhas", "corrigirLinha", "lancarAbertura", "votarAbertura", "lancarGrupoAbertura", "virarPix", "anotarMandado", "lancarNoCentro", "estornarNoCentro",
+      "ligarPix", "excluirPix", "desligarPix", "responderNota", "informarPrestacao", "pedirReabertura", "registrarMinisterio", "ratearRepasses",
+      "estornarLinhas", "mandarRepasse", "aceitarRepasse"]) expect(G).toContain(n);
   });
   const todas = svelteDe(FIN).map((arq) => {
     const src = fs.readFileSync(arq, "utf8");
@@ -94,7 +94,7 @@ describe("toda tela que grava esconde a gravação de quem só vê", () => {
   const maes = (t) => todas.filter((m) => m.filhas.includes(t.caminho));
   const telas = todas.filter((t) => t.usa.length || t.post)
     .map((t) => ({ ...t, guarda: t.propria || (maes(t).length > 0 && maes(t).every((m) => m.propria)) }));
-  test("há telas que gravam (a varredura não ficou vazia)", () => expect(telas.length).toBeGreaterThanOrEqual(10));
+  test("há telas que gravam (a varredura não ficou vazia)", () => expect(telas.length).toBeGreaterThanOrEqual(12));
   test.each(telas.map((t) => [t.arq, t]))("%s passa por soVeOFinanceiro() (ela mesma ou a tela que a abre)", (_arq, t) => {
     expect({ tela: t.arq, maes: maes(t).map((m) => m.arq), guarda: t.guarda }).toEqual({ tela: t.arq, maes: maes(t).map((m) => m.arq), guarda: true });
   });

@@ -1,7 +1,8 @@
 // dados-saldos.js — a API simulada do saldo de cada congregação na Geral (financeiro/saldo-congregacoes) e, na parte 7 D, dos saldos de abertura,
 // para o navegador.js e as fotos do construído. Os dados são os do desenho aprovado, todos de mentira:
 // - "r26" (quinta, 03/12/2026, r26-saldo-congregacoes): as 12 congregações da Área 2 do desenho (6 à vista e 6 numa linha), com o Pix, a espécie
-//   entregue e o relatório de novembro de cada uma (sem o "Já era de Vila Nova": dali em diante é o saldo de abertura do r27; sem a conta de luz e a de água: a despesa
+//   entregue e a parte da Geral de cada repasse conferido (a decisão de 11/12/2026: uma linha por repasse, no lugar do relatório de novembro do
+//   desenho; os valores do desenho, repartidos pelos repasses) de cada uma (sem o "Já era de Vila Nova": dali em diante é o saldo de abertura do r27; sem a conta de luz e a de água: a despesa
 //   paga pela Geral é da parte 8);
 // - "r27" (terça, 12/01/2027, r27-saldos-abertura, a congregação): Vila Nova com o saldo de abertura que vale (R$ 2.450,00) e o mês de janeiro.
 // O extrato, a lista e os números saem da REGRA DE VERDADE (api/shared/finSaldos.js e finAbertura.js); o formato das respostas é o de
@@ -16,7 +17,7 @@ const ATAQUE = '<img src=x onerror="__xss(1)">';
 const c = (reais) => Math.round(reais * 100);
 const pix = (dia, valor, n) => ({ dia, valor: c(valor), n });
 const esp = (id, dia, valor, n, quem = "Rute Santos", ano = 2026) => ({ id, dia, valor: c(valor), recibo: `${ano}-${String(n).padStart(4, "0")}`, quem });
-const rel = (id, dia, mes, parte) => ({ id, dia, mes, parteGeral: c(parte) });
+const parte = (id, dia, de, ate, n, valor) => ({ id, dia, de, ate, recibo: `2026-${String(n).padStart(4, "0")}`, parteGeral: c(valor) });
 
 // a Área 2 do desenho (r26): o livro de cada uma, a espécie com ela e o relatório atrasado
 const AREA2 = [
@@ -25,27 +26,28 @@ const AREA2 = [
     pix: [pix("2026-11-01", 1200, 6), pix("2026-11-09", 1100, 5), pix("2026-11-11", 1500, 7), pix("2026-11-19", 1320, 6), pix("2026-11-21", 1400, 5),
       pix("2026-11-30", 1260, 4), pix("2026-12-01", 500, 2), pix("2026-12-03", 500, 2)],
     entregas: [esp(1, "2026-11-10", 3400, 412), esp(2, "2026-11-20", 3100, 438), esp(3, "2026-11-30", 1110, 461)],
-    relatorios: [rel(4, "2026-12-03", "2026-11-01", 9162)] } },
+    partes: [parte(1, "2026-11-10", "2026-11-01", "2026-11-09", 412, 3420), parte(2, "2026-11-20", "2026-11-10", "2026-11-19", 438, 3552),
+      parte(3, "2026-11-30", "2026-11-20", "2026-11-30", 461, 2190)] } },
   { id: 13, nome: "Cidade Jardim", comEla: 0, atrasado: false, livro: {
     abertura: null, pix: [pix("2026-11-01", 2000, 8), pix("2026-11-20", 5860, 20)], entregas: [esp(5, "2026-11-15", 3500, 430, "Marcos Lima")],
-    relatorios: [rel(6, "2026-11-30", "2026-11-01", 6020)] } },
+    partes: [parte(6, "2026-11-30", "2026-11-15", "2026-11-30", 452, 6020)] } },
   { id: 14, nome: "Bela Vista", comEla: c(380), atrasado: false, livro: {
-    abertura: null, pix: [pix("2026-11-05", 1500, 6)], entregas: [esp(7, "2026-11-12", 3040, 420, "Sandra Melo")], relatorios: [rel(8, "2026-12-02", "2026-11-01", 4860)] } },
+    abertura: null, pix: [pix("2026-11-05", 1500, 6)], entregas: [esp(7, "2026-11-12", 3040, 420, "Sandra Melo")], partes: [parte(8, "2026-12-02", "2026-11-12", "2026-11-30", 455, 4860)] } },
   { id: 15, nome: "Jardim das Oliveiras", comEla: c(120), atrasado: false, livro: {
-    abertura: null, pix: [pix("2026-11-03", 2000, 9)], entregas: [esp(9, "2026-11-18", 4000, 441, "Lídia Costa")], relatorios: [rel(10, "2026-12-01", "2026-11-01", 2140)] } },
+    abertura: null, pix: [pix("2026-11-03", 2000, 9)], entregas: [esp(9, "2026-11-18", 4000, 441, "Lídia Costa")], partes: [parte(10, "2026-12-01", "2026-11-18", "2026-11-30", 450, 2140)] } },
   { id: 16, nome: "Monte Sião", comEla: c(1150), atrasado: false, livro: {
-    abertura: null, pix: [pix("2026-11-05", 900, 3), pix("2026-11-28", 300, 1)], entregas: [], relatorios: [] } },
+    abertura: null, pix: [pix("2026-11-05", 900, 3), pix("2026-11-28", 300, 1)], entregas: [], partes: [] } },
   { id: 17, nome: "Boa Esperança", comEla: c(640), atrasado: true, livro: {
-    abertura: null, pix: [pix("2026-12-01", 850, 3)], entregas: [esp(11, "2026-10-25", 7130, 390, "Ester Moura")], relatorios: [] } },
+    abertura: null, pix: [pix("2026-12-01", 850, 3)], entregas: [esp(11, "2026-10-25", 7130, 390, "Ester Moura")], partes: [] } },
   // as outras 6 da área, em dia e sem espécie parada: "+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie parada"
   ...[["Getsêmani", "03", 3200, 11, "27", 800], ["Nova Canaã", "04", 4000, 14, "26", 850], ["Monte Moriá", "02", 2600, 9, "25", 620],
     ["Esmirna", "06", 3500, 12, "24", 778], ["Filadélfia", "05", 2700, 9, "23", 650], ["Siloé", "07", 2500, 8, "21", 500]]
-    .map(([nome, diaPix, valor, n, diaRel, parte], i) => ({ id: 20 + i, nome, comEla: 0, atrasado: false, livro: {
-      abertura: null, pix: [pix(`2026-11-${diaPix}`, valor, n)], entregas: [], relatorios: [rel(30 + i, `2026-11-${diaRel}`, "2026-11-01", parte)] } }))
+    .map(([nome, diaPix, valor, n, diaRel, valorParte], i) => ({ id: 20 + i, nome, comEla: 0, atrasado: false, livro: {
+      abertura: null, pix: [pix(`2026-11-${diaPix}`, valor, n)], entregas: [], partes: [parte(30 + i, `2026-11-${diaRel}`, "2026-11-01", `2026-11-${String(Number(diaRel) - 1).padStart(2, "0")}`, 470 + i, valorParte)] } }))
 ];
 // a Área 1 (só para trocar de área no seletor): sem movimento
 const AREA1 = [{ id: 1, nome: "Congregação Sede" }, { id: 2, nome: "Betel" }, { id: 3, nome: "Peniel" }]
-  .map((x) => ({ ...x, comEla: 0, atrasado: false, livro: { abertura: null, pix: [], entregas: [], relatorios: [] } }));
+  .map((x) => ({ ...x, comEla: 0, atrasado: false, livro: { abertura: null, pix: [], entregas: [], partes: [] } }));
 const AREAS = [{ id: 1, nome: "Área 1", lista: AREA1 }, { id: 2, nome: "Área 2", lista: AREA2 }];
 
 // o r27 (a congregação, janeiro de 2027): o saldo de abertura que vale é a 1ª linha
@@ -54,7 +56,7 @@ const ABERTURA_VILA = { situacao: "VALE", valor: c(2450), arquivo: "planilha-202
 const VILA_R27 = { id: 12, nome: "Vila Nova", comEla: c(260), atrasado: false, livro: {
   abertura: { valor: c(2450), dia: abertura.DIA_DA_ABERTURA },
   pix: [pix("2027-01-02", 1100, 5), pix("2027-01-08", 1040, 4), pix("2027-01-11", 400, 2), pix("2027-01-12", 210, 1)],
-  entregas: [esp(21, "2027-01-10", 2980, 7, "Rute Santos", 2027)], relatorios: [] } };
+  entregas: [esp(21, "2027-01-10", 2980, 7, "Rute Santos", 2027)], partes: [] } };
 
 /** o "agora" de cada caso (em UTC; Brasília é 3 horas antes): o r26 às 10h40 de 03/12/2026, o r27 às 11h00 de 12/01/2027 */
 const AGORA_SALDOS = { r26: "2026-12-03T13:40:00Z", r27: "2027-01-12T14:00:00Z" };

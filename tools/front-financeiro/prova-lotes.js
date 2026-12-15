@@ -320,10 +320,13 @@ module.exports = async function provarLotes(f) {
     const f = document.querySelector(".sv-impressao.recibo");
     const m = f && f.querySelector(".moldura");
     const visiveis = [...document.body.children].filter((x) => getComputedStyle(x).display !== "none").length;
-    return f ? { classe: document.body.classList.contains("sv-imprimindo"), mostra: getComputedStyle(f).display, texto: f.innerText.replace(/\s+/g, " "), largura: m ? Math.round(m.getBoundingClientRect().width) : 0, visiveis } : null;
+    return f ? { classe: document.body.classList.contains("sv-imprimindo"), mostra: getComputedStyle(f).display, texto: f.innerText.replace(/\s+/g, " "), largura: m ? Math.round(m.getBoundingClientRect().width) : 0, visiveis,
+      qr: !!f.querySelector('svg[aria-label="QR para conferir o recibo"]') } : null;
   });
   ok(folha && folha.classe && folha.mostra === "block" && folha.visiveis === 1, "recibo: na impressão, só a folha do recibo aparece", folha && { ...folha, texto: undefined });
-  ok(folha && /Recibo do repasse nº 2026-0412/.test(folha.texto) && /Código do recibo: R4VN-27HB/.test(folha.texto) && !/QR|Este papel é verdadeiro/.test(folha.texto), "recibo: a folha impressa tem o número e o código (sem o QR até a 2ª leva)", folha && folha.texto.slice(0, 300));
+  // com a 2ª leva (a página de conferência, #127), o recibo impresso volta a ter o QR e a frase "Este papel é verdadeiro?", com o código
+  ok(folha && /Recibo do repasse nº 2026-0412/.test(folha.texto) && /R4VN-27HB/.test(folha.texto) && /Este papel é verdadeiro\?/.test(folha.texto) && folha.qr,
+    "recibo: a folha impressa tem o número, o código e o QR (\"Este papel é verdadeiro?\")", folha && { qr: folha.qr, texto: folha.texto.slice(-400) });
   ok(folha && folha.largura > 690 && folha.largura < 720, "recibo: o papel aumentado para a largura do A4 (1,7 vez)", folha && folha.largura);
   if (FOTOS) {
     fs.mkdirSync(FOTOS, { recursive: true });

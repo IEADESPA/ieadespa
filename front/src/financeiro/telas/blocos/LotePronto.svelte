@@ -1,6 +1,7 @@
 <!-- Os blocos que vieram (#155; rodada 28, "r28-lote-chegada", depois de confirmar, aprovada sem mudança): os números do lote (pedidos, criados,
      pulados e onde começa o próximo lote), a lista dos blocos com cada faixa pulada em vermelho no meio, a régua das folhas e a trilha do lote.
-     No celular, dois números, a régua e a lista. Os pulados não existem: uma folha deles digitada num lançamento é recusada. -->
+     No celular (#163, a regra dele de 11/12/2026: toda função do notebook vai ao celular), os quatro números em duas colunas, a régua, a lista com
+     onde cada bloco está (na linha de baixo) e a trilha. Os pulados não existem: uma folha deles digitada num lançamento é recusada. -->
 <script lang="ts">
   import { numero } from "../../../comum/formato";
   import Icone from "../../../comum/Icone.svelte";
@@ -38,15 +39,22 @@
     const p = trechos.find((t) => t.tipo === "pulado");
     return p ? Math.min(p.primeiraFolha + 1199, p.ultimaFolha) : null;
   });
-  const numeros = $derived(lote && detalhe ? (celular
-    ? [{ valor: numero(lote.criados), rotulo: "blocos criados", sub: "", tom: "" }, { valor: numero(lote.pulados), rotulo: "pulados", sub: "", tom: lote.pulados ? "verm" : "" }]
-    : [
+  const numeros = $derived(lote && detalhe ? [
       { valor: numero(lote.pedidos), rotulo: "Blocos pedidos", sub: `${numero(lote.primeiraFolha)} a ${numero(lote.ultimaFolha)}`, tom: "" },
       { valor: numero(lote.criados), rotulo: "Blocos criados", sub: "os que vieram de verdade", tom: "verde" },
       { valor: numero(lote.pulados), rotulo: "Números pulados", sub: pulados ? `blocos ${pulados.blocos}` : "nenhum", tom: lote.pulados ? "verm" : "" },
       { valor: numero(detalhe.proximaFolha), rotulo: "O próximo lote", sub: "começa nesta folha", tom: "" }
-    ]) : []);
+    ] : []);
 </script>
+
+{#snippet trilhaDoLote()}
+  <Quadro titulo="A trilha do lote {lote?.serie}" {celular}>
+    <div class="trilha">
+      {#each trilha as t, i (i)}<div class="item"><strong>{t.quando}</strong><span>{#if t.quem}<strong>{t.quem}</strong>{/if}{t.texto}</span></div>{/each}
+    </div>
+    {#if folhaQueNaoExiste !== null}<p class="nota">Se um dia alguém digitar a folha {numero(folhaQueNaoExiste)} num lançamento, o sistema recusa: essa folha não existe.</p>{/if}
+  </Quadro>
+{/snippet}
 
 {#snippet blocos()}
   <section class="cartao" aria-label="Os blocos do lote">
@@ -57,7 +65,7 @@
       {:else if l.tipo === "pulo"}
         <div class="pulo"><Icone nome="alerta" tam={17} traco={2.2} /><div><strong>{l.titulo}</strong><span>{l.texto}</span></div></div>
       {:else}
-        <div class="bloco"><strong>Bloco {numero(l.numero)}</strong><span class="fl">{celular ? "" : "folhas "}{l.folhas}</span>{#if !celular}<span class="onde">{l.onde}</span>{/if}</div>
+        <div class="bloco"><strong>Bloco {numero(l.numero)}</strong><span class="fl">{celular ? "" : "folhas "}{l.folhas}</span><span class="onde">{l.onde}</span></div>
       {/if}
     {:else}
       <p class="mais primeira">Nenhum bloco deste lote chegou ainda.</p>
@@ -73,23 +81,19 @@
   {:else if !detalhe || !lote || !pedido}
     <Estado tipo="carregando" linhas={4} />
   {:else}
-    <div class="numeros" style:--colunas={numeros.length}>
+    <div class="numeros" style:--colunas={celular ? 2 : numeros.length}>
       {#each numeros as n (n.rotulo)}<section class="numero" aria-label={n.rotulo}><span class="rot">{n.rotulo}</span><strong class={n.tom}>{n.valor}</strong>{#if n.sub}<span class="sub">{n.sub}</span>{/if}</section>{/each}
     </div>
     {#if celular}
       <Regua {trechos} {pedido} celular />
       {@render blocos()}
+      {@render trilhaDoLote()}
     {:else}
       <div class="dois">
         {@render blocos()}
         <div class="col">
           <Quadro titulo="A régua das folhas"><Regua {trechos} {pedido} celular={false} /></Quadro>
-          <Quadro titulo="A trilha do lote {lote.serie}">
-            <div class="trilha">
-              {#each trilha as t, i (i)}<div class="item"><strong>{t.quando}</strong><span>{#if t.quem}<strong>{t.quem}</strong>{/if}{t.texto}</span></div>{/each}
-            </div>
-            {#if folhaQueNaoExiste !== null}<p class="nota">Se um dia alguém digitar a folha {numero(folhaQueNaoExiste)} num lançamento, o sistema recusa: essa folha não existe.</p>{/if}
-          </Quadro>
+          {@render trilhaDoLote()}
         </div>
       </div>
     {/if}
@@ -112,6 +116,7 @@
   .numero strong.verde { color: var(--verde); }
   .numero strong.verm { color: var(--verm); }
   .numero .sub { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cel .numero .sub { white-space: normal; }
 
   /* a lista dos blocos, com o pulo em vermelho no meio */
   .cartao { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 14px; overflow: hidden; min-width: 0; --pad: 14px; }
@@ -122,7 +127,8 @@
   .mais { padding: 6px var(--pad); border-top: 1px solid var(--sv-linha); font-size: 12px; color: var(--sv-suave); }
   .mais.primeira { border-top: 0; padding-top: 0; }
   .bloco { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 var(--pad); border-top: 1px solid var(--sv-linha); font-size: 13px; color: var(--sv-texto); }
-  .cel .bloco { min-height: 44px; }
+  .cel .bloco { min-height: 44px; flex-wrap: wrap; row-gap: 0; padding-block: 5px; }
+  .cel .bloco .onde { flex-basis: 100%; padding-left: 98px; font-size: 11.5px; white-space: normal; }
   .bloco strong { width: 88px; flex: none; color: var(--sv-titulo); font-variant-numeric: tabular-nums; }
   .bloco .fl { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bloco .onde { color: var(--sv-suave); white-space: nowrap; }

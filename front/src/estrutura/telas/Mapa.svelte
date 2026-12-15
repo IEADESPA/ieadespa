@@ -150,7 +150,7 @@
   <div class="legenda">
     <span><i class="bola verde"></i>congregação</span>
     <span><i class="quad"></i>ponto de culto</span>
-    {#if k === "local"}<span><i class="bola azul"></i>membro (o nome ao tocar)</span><span><i class="traco"></i>{local?.raioKm.toLocaleString("pt-BR")} km</span>
+    {#if k === "local"}{#if !local?.membrosOcultos}<span><i class="bola azul"></i>membro (o nome ao tocar)</span>{/if}<span><i class="traco"></i>{local?.raioKm.toLocaleString("pt-BR")} km</span>
     {:else}<span><i class="bola contagem"></i>membros por bairro</span>{/if}
     {#if k === "area"}<span><i class="bola cinza"></i>outras áreas</span>{/if}
   </div>
@@ -163,7 +163,7 @@
 {:else if local}
   {@const c = local.congregacao}
   {@const r = local.resumo}
-  {@const camadas = [...CAMADAS_LOCAL, { chave: "raio", rotulo: `${local.raioKm.toLocaleString("pt-BR")} km` }]}
+  {@const camadas = [...CAMADAS_LOCAL.filter((x) => !local!.membrosOcultos || x.chave !== "membros"), { chave: "raio", rotulo: `${local.raioKm.toLocaleString("pt-BR")} km` }]}
   {@const desenho = { largura: celular ? 362 : 620, altura: celular ? 262 : 560 }}
   {#snippet mapaLocal()}
     <Desenho largura={desenho.largura} altura={desenho.altura} moldura={molduraLocal} rotulo={`O mapa de ${c.nome}: ${r.total} membros`}
@@ -189,7 +189,8 @@
   {#snippet cartaoMembros()}
     <Cartao titulo={`Os membros de ${c.nome}`}>
       <Fatos {celular} linhas={fatosLocal} />
-      {#if !celular && (r.meioDoBairro || r.semBairro)}
+      {#if local!.membrosOcultos}<p class="nota">Cada membro no mapa, com o nome e a casa, só quem vê o cadastro (Membros) da congregação.</p>
+      {:else if !celular && (r.meioDoBairro || r.semBairro)}
         <ul class="atalhos">
           {#if r.meioDoBairro}
             <Linha icone="mapa" tom="ouro" alt={52} quebra titulo={`Conferir os ${r.meioDoBairro} do meio do bairro`} sub="arraste cada alfinete até a casa">

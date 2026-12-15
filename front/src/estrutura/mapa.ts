@@ -17,6 +17,8 @@ export interface MembroNoMapa {
 export interface MapaCongregacao {
   readonly congregacao: { readonly id: number; readonly nome: string; readonly lat: number | null; readonly lng: number | null };
   readonly membros: readonly MembroNoMapa[];
+  /** quem não vê o cadastro (Membros) da congregação recebe o mapa sem os membros, só a contagem (o portão da Estrutura, I-4) */
+  readonly membrosOcultos?: boolean;
   readonly resumo: { readonly total: number; readonly naCasa: number; readonly meioDoBairro: number; readonly semBairro: number; readonly bairroSemPonto: number };
   readonly pontos: readonly { readonly id: number; readonly nome: string; readonly bairro: string | null; readonly lat: number | null; readonly lng: number | null }[];
   readonly igrejas: readonly { readonly id: number; readonly nome: string; readonly lat: number; readonly lng: number }[];

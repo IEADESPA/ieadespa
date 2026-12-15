@@ -24,6 +24,12 @@ const quando = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : nul
 const recusa = (status, mensagem, extra = {}) => ({ erro: { status, body: { sucesso: false, mensagem, ...extra } } });
 const NAO_ACHOU = recusa(404, "Não encontrado.");
 const SO_DA_CONGREGACAO = "O mapa com cada membro é só da congregação. A área e a Geral veem a contagem por bairro.";
+// O ponto, o nome e a casa de cada membro: só para quem VÊ o cadastro (Membros: "pessoas" ou "pessoas_ver") daquela congregação (o portão da Estrutura, I-4,
+// decisão dele de 15/12/2026; LGPD: o dado pessoal só para o papel que precisa dele). Só a Estrutura: o mapa sem os membros (a contagem fica). Soltar o
+// alfinete muda a ficha: "pessoas" de verdade (num POST o "pessoas_ver" não vale: auth.visaoDaPermissao só o conta na leitura).
+const SO_QUEM_VE_O_CADASTRO = recusa(403, "O ponto de cada membro, só quem vê o cadastro (Membros) da congregação.");
+const cadastro = (visao) => auth.visaoDaPermissao(visao, "pessoas");
+const veOCadastro = (visao, congregacao) => { const v = cadastro(visao); return !!v && auth.estaNoEscopo(v, congregacao); };
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
 
 async function naTransacao(pool, fn) {
@@ -47,6 +53,7 @@ async function mapaDaCongregacao(pool, visao, congregacaoId) {
   if (!id) return NAO_ACHOU;
   const c = (await pool.request().input("id", sql.Int, id).query(`SELECT CongregacaoId, Nome, Ativa, Lat, Lng FROM Congregacoes WHERE CongregacaoId = @id`)).recordset[0];
   if (!c || !c.Ativa || !auth.estaNoEscopo(visao, c.Nome)) return NAO_ACHOU;
+  const comMembros = veOCadastro(visao, c.Nome);
   const [membros, pontos, igrejas, raio, bairros] = await Promise.all([
     pool.request().input("id", sql.Int, id).query(`
       SELECT m.MembroId, m.Nome, m.Endereco, m.EnderecoLogradouro, m.EnderecoNumero, m.EnderecoBairroId, b.Nome AS BairroNome, b.Lat AS BairroLat, b.Lng AS BairroLng,
@@ -69,7 +76,8 @@ async function mapaDaCongregacao(pool, visao, congregacaoId) {
   }).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
   return {
     congregacao: { id, nome: c.Nome, lat: num(c.Lat), lng: num(c.Lng) },
-    membros: lista,
+    membros: comMembros ? lista : [],
+    membrosOcultos: !comMembros,
     resumo: M.resumoDosPontos(lista),
     pontos: pontos.recordset.map((e) => ({ id: e.ExtensaoId, nome: e.Nome, bairro: e.Bairro || null, lat: num(e.Lat), lng: num(e.Lng) })),
     igrejas: igrejas.recordset.map((g) => ({ id: g.CongregacaoId, nome: g.Nome, lat: num(g.Lat), lng: num(g.Lng) })),
@@ -81,6 +89,7 @@ async function mapaDaCongregacao(pool, visao, congregacaoId) {
 // ---------- a secretaria arrasta o alfinete até a casa (r33: "Salvar o lugar") ----------
 async function porPonto(pool, visao, membroId, corpo) {
   if (regras.nivelDaVisao(visao) !== "local") return recusa(403, SO_DA_CONGREGACAO);
+  if (!cadastro(visao)) return SO_QUEM_VE_O_CADASTRO;
   const id = auth.idDeRota(membroId);
   if (!id) return NAO_ACHOU;
   const lugar = M.validarLugar(corpo);
@@ -89,7 +98,7 @@ async function porPonto(pool, visao, membroId, corpo) {
     const m = (await new sql.Request(t).input("id", sql.Int, id).query(`
       SELECT m.MembroId, m.Endereco, m.EnderecoLogradouro, m.EnderecoNumero, m.Status, c.Nome AS CongNome
       FROM MembroReferencia m WITH (UPDLOCK, ROWLOCK) LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId WHERE m.MembroId = @id`)).recordset[0];
-    if (!m || m.Status !== "ATIVO" || !m.CongNome || !auth.estaNoEscopo(visao, m.CongNome)) return NAO_ACHOU;
+    if (!m || m.Status !== "ATIVO" || !m.CongNome || !auth.estaNoEscopo(visao, m.CongNome) || !veOCadastro(visao, m.CongNome)) return NAO_ACHOU;
     const casa = M.chaveDaCasa({ endereco: m.Endereco, logradouro: m.EnderecoLogradouro, numero: m.EnderecoNumero });
     if (!casa) return recusa(422, "Primeiro escreva o endereço na ficha da pessoa; depois o alfinete.");
     await new sql.Request(t).input("id", sql.Int, id).input("lat", sql.Decimal(9, 6), lugar.lat).input("lng", sql.Decimal(9, 6), lugar.lng)
@@ -313,6 +322,7 @@ async function paraEscolher(pool) {
 // o alfinete de UM membro (r33Ficha, "O alfinete da casa": só a congregação vê): o ponto de agora, o meio do bairro e os bairros com o meio posto (o desenho)
 async function pontoDoMembro(pool, visao, membroId) {
   if (regras.nivelDaVisao(visao) !== "local") return recusa(403, SO_DA_CONGREGACAO);
+  if (!cadastro(visao)) return SO_QUEM_VE_O_CADASTRO;
   const id = auth.idDeRota(membroId);
   if (!id) return NAO_ACHOU;
   const [m, bairros] = await Promise.all([
@@ -323,7 +333,7 @@ async function pontoDoMembro(pool, visao, membroId) {
     pool.request().query(`SELECT BairroId, Nome, Lat, Lng FROM Bairros WHERE Ativo = 1 AND Lat IS NOT NULL AND ${daCidade()}`)
   ]);
   const l = m.recordset[0];
-  if (!l || l.Status !== "ATIVO" || !l.CongNome || !auth.estaNoEscopo(visao, l.CongNome)) return NAO_ACHOU;
+  if (!l || l.Status !== "ATIVO" || !l.CongNome || !auth.estaNoEscopo(visao, l.CongNome) || !veOCadastro(visao, l.CongNome)) return NAO_ACHOU;
   const p = M.pontoDoMembro({ endereco: l.Endereco, logradouro: l.EnderecoLogradouro, numero: l.EnderecoNumero, bairroId: l.EnderecoBairroId,
     bairroLat: l.BairroLat, bairroLng: l.BairroLng, pontoLat: l.PontoLat, pontoLng: l.PontoLng, pontoEndereco: l.PontoEndereco });
   return {

@@ -121,6 +121,10 @@ const AGENDA = {
     texto: "4 por ano, a cada 3 meses, desde fevereiro · no sábado antes do último domingo · às 19h, na Sede" }
 };
 
+// o mapa da congregação de quem tem só a Estrutura (o portão, I-4, 15/12/2026): sem os membros (nem nome, nem casa), com a contagem e a marca
+const mapaSemMembros = (id) => ({ congregacao: { id, nome: (CONGS[id] || CONGS[7]).nome, lat: -6.07, lng: -49.9 }, membros: [], membrosOcultos: true,
+  resumo: { total: 64, naCasa: 20, meioDoBairro: 40, semBairro: 4, bairroSemPonto: 0 }, pontos: [], igrejas: [], raioKm: 1.5, bairros: [] });
+
 const json = (corpo, status = 200) => ({ status, corpo });
 function novoEstado(nivel) { return { nivel, pedidos: [] }; }
 
@@ -140,6 +144,8 @@ function responder(estado, metodo, u, corpo) {
   m = /^\/estrutura-agenda\/endereco\/(\d+)$/.exec(p);
   if (m && metodo === "GET") { registra(); return json(endereco(Number(m[1]), n)); }
   if (p === "/estrutura-mapa/escolher") { registra(); return json({ bairros: BAIRROS }); }
+  m = /^\/estrutura-mapa\/congregacao\/(\d+)$/.exec(p);
+  if (m) { registra(); return json(mapaSemMembros(Number(m[1]))); }
   m = /^\/estrutura\/subir\/(\d+)$/.exec(p);
   if (m && metodo === "GET") { registra(); return json(SUBIR); }
   if (p === "/estrutura-agenda/padrao") { registra(); return json(AGENDA); }

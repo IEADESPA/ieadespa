@@ -91,7 +91,7 @@ async function clicar(page, seletor, comeco) {
   return achou;
 }
 // os itens do menu da Estrutura (na gaveta do celular): o clique de verdade do item, como quem usa; o grupo fechado abre antes
-const GRUPO = { "Ficha da congregação": "Igrejas", "Agenda padrão": "Só a Geral" };
+const GRUPO = { "Mapa": "Igrejas", "Ficha da congregação": "Igrejas", "Agenda padrão": "Só a Geral" };
 const menu = (page, item) => page.evaluate((i, g) => {
   const t = (x) => (x.textContent || "").replace(/\s+/g, " ").trim();
   const acha = () => [...document.querySelectorAll("#estruturaMenuRaiz button.item")].find((x) => t(x).startsWith(i));
@@ -246,6 +246,20 @@ async function painel(largura) {
 }
 
 // ---------------------------------------------------------------- a agenda padrão: todas as mudanças do rascunho
+// o mapa de quem tem só a Estrutura (o portão, I-4): sem os membros, com a contagem; o aviso no lugar dos atalhos; sem a camada "Membros"
+async function mapa(largura) {
+  const rot = `mapa ${largura} (congregação, só a Estrutura)`;
+  const s = await abrir("local", largura);
+  ok(await menu(s.page, "Mapa"), `${rot}: o menu abre o mapa`);
+  await s.page.waitForSelector(".sv.estrutura .mapa", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("Cada membro no mapa, com o nome e a casa, só quem vê o cadastro (Membros) da congregação.") && /Na casa 20 de 64/.test(t), `${rot}: o aviso e a contagem`, t.slice(0, 600));
+  ok(!t.includes("Conferir os") && !t.includes("Escolher o bairro") && !t.includes("o nome ao tocar"), `${rot}: sem os atalhos dos membros nem a legenda do membro`, t.slice(0, 600));
+  ok(!(await visivel(s.page, ".sv.estrutura button.pil", "Membros")), `${rot}: sem a camada "Membros"`);
+  await foto(s, "mapa-sem-membros");
+  await fim(s, rot);
+}
+
 async function agenda(largura) {
   const rot = `agenda ${largura} (Geral)`;
   const s = await abrir("geral", largura);
@@ -295,6 +309,7 @@ async function notebook() {
   const t = limpo(await s.page.evaluate(() => (document.querySelector(".sv.estrutura .rasc") || {}).innerText || ""));
   ok(MUDANCAS.every((m) => t.includes(m.texto)), "notebook (Geral): o rascunho continua com as 3 mudanças", t);
   await fim(s, "notebook (Geral, agenda)");
+  await mapa(L);
 }
 
 (async () => {
@@ -304,7 +319,7 @@ async function notebook() {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { ficha: [fichaLocal, fichaArea, fichaGeral], endereco: [endereco], painel: [painel], agenda: [agenda] };
+  const provas = { ficha: [fichaLocal, fichaArea, fichaGeral], endereco: [endereco], painel: [painel], agenda: [agenda], mapa: [mapa] };
   try {
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     for (const largura of [360, 390, 412]) {

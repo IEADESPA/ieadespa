@@ -20,8 +20,10 @@ const B = { vn: "Vila Nova E2E411", cj: "Cidade Jardim E2E411", nc: "Nova Caraj�
 const M = { debora: 997201, davi: 997202, joao: 997203, beto: 997204, marta: 997211, paulo: 997212, rute: 997213, ana: 997214, lia: 997215, ze: 997216, eli: 997217,
   inativo: 997218, congregado: 997219, sara: 997220 };
 const TOKENS = {
-  local: () => L.LIDER(M.debora, ["estrutura"], [VN]),
-  localMs: () => L.LIDER(M.sara, ["estrutura"], [MS]),
+  // a secretaria vê o cadastro (Membros); quem tem só a Estrutura vê o mapa sem os membros (o portão da Estrutura, I-4, 15/12/2026)
+  local: () => L.LIDER(M.debora, ["estrutura", "pessoas"], [VN]),
+  localMs: () => L.LIDER(M.sara, ["estrutura", "pessoas"], [MS]),
+  soEstrutura: () => L.LIDER(M.debora, ["estrutura"], [VN]),
   area: () => L.LIDER(M.davi, ["estrutura"], [VN, MS], "AREA"),
   geral: () => L.GERAL(M.joao, ["estrutura"]),
   semEstrutura: () => L.GERAL(M.beto, ["pessoas"])
@@ -113,6 +115,13 @@ async function principal() {
   ok(doMapa(r.body, M.marta).casa === `Rua Dez, 233 · ${B.vn}`, "a casa da Marta (a rua, o número e o bairro)", doMapa(r.body, M.marta).casa);
   ok(r.body.igrejas.some((g) => g.nome === MS) && !r.body.igrejas.some((g) => g.nome === VN), "as outras igrejas (a própria fica de fora da lista das vizinhas)");
   ok(r.body.raioKm > 0, "o raio do círculo", r.body.raioKm);
+  // só a Estrutura (sem o cadastro): o mapa sem os membros, a mesma contagem; o alfinete de um membro, 403 (o portão da Estrutura, I-4)
+  const so = await R("soEstrutura", "GET", "congregacao", c[VN]);
+  ok(so.status === 200 && so.body.membros.length === 0 && so.body.membrosOcultos === true && JSON.stringify(so.body.resumo) === JSON.stringify(r.body.resumo)
+    && !JSON.stringify(so.body).includes("Rua Dez"), "só a Estrutura: o mapa sem os membros (nem nome, nem casa), com a mesma contagem", JSON.stringify(so.body).slice(0, 300));
+  const soAlfinete = await R("soEstrutura", "GET", "membro", M.marta);
+  const soSolta = await R("soEstrutura", "POST", "ponto", M.marta, { lat: -6.0712, lng: -49.9012 });
+  ok(soAlfinete.status === 403 && soSolta.status === 403, "só a Estrutura: o alfinete de um membro e soltar o alfinete, 403", `${soAlfinete.status}/${soSolta.status}`);
   const fora = await R("local", "GET", "congregacao", c[MS]);
   const naoExiste = await R("local", "GET", "congregacao", 999999);
   ok(fora.status === 404 && naoExiste.status === 404 && JSON.stringify(fora.body) === JSON.stringify(naoExiste.body), "a congregação de fora e a que não existe: o MESMO 404", `${fora.status}/${naoExiste.status}`);

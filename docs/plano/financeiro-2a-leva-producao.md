@@ -4,8 +4,8 @@ Preparado em 10/12/2026 pelo corretor do portão de 09/12. Este texto é o corpo
 `producao-financeiro-2a` à `main`. A ordem dele de 10/12 (`docs/gestao/MUDANCAS.md`): a 2ª leva, já construída, vai à
 produção **antes de 01/01/2027** (era 30/01), e o QR do recibo do repasse volta junto.
 
-**A ordem dos PRs:** a 1ª leva (PR #150) e o Membros (PR #145, o PR #160, de 11/12, e o PR #162, de 15/12) já estão na `main`;
-este ramo já os tem (as mesclas abaixo).
+**A ordem dos PRs:** a 1ª leva (PR #150), o Membros (PR #145, o PR #160, de 11/12, e o PR #162, de 15/12) e o lote da gráfica
+(PR #166, de 15/12) já estão na `main`; este ramo já os tem (as mesclas abaixo).
 
 ## O que vai à produção
 
@@ -25,6 +25,7 @@ recebeu (o `homolog` não entra):
 | o rateio por repasse (o D1-2, decisões dele de 10/12 e 11/12) | `4a1ca56f` (mescla do ramo `wip-d1-2-rateio-por-repasse`: `ed79f38c`, `02d8ceb0`, `b33f0e84`, `69ff416b`, `eab10495`, `45072103`) | abaixo, em "O rateio por repasse" |
 | `origin/main` de 15/12 | `c87a8a22` (mescla de `fa2a870c`; a mensagem do commit diz `4a06962c`, mas o pai da `main` é o `fa2a870c`, um commit de documento a mais) | o PR #162 (#157: o fim do acesso no dia de Belém; #156: o completar da fila sem 500) e os documentos de gestão até 15/12; sem migração. O conflito foi só no pacote gerado (`app/svelte/carimbo.json` e `membros.js`), refeito pelo `npm run build` (carimbo `2aa94cb58b82`) |
 | a correção do mural (achada pela mescla de 15/12) | `8de2b64a` | `api/shared/finMuralDb.js:40`, a tesouraria da folha do mural: comparava o `AtivoAte` com o dia UTC, e das 21h à meia-noite quem tinha o cargo até hoje sumia do mural. Passa a usar `acessoVigente("l")`, como as outras consultas da #157. Pega pela guarda da #157 (`vigenciaBelem.test.js`), que deu 8.913/8.914 na mescla |
+| `origin/main` de 15/12, à tarde | `4f3b263f` (mescla de `83c6347b`) | o PR #166 (#155: o lote da gráfica, a chegada com os números pulados e o Imprimir do recibo); sem migração. Conflitos: o `app/svelte` refeito pelo `npm run build` (carimbo `832681c70e93`); o `tokens.css` com os dois blocos de impressão (o mural e o recibo; os 73 tokens iguais nos dois lados); as provas dos dois lados no `navegador.js`; nos manuais saem os dois itens velhos de "O que ainda não está no sistema" (o QR e o lote, cada lado tinha apagado o seu) e o recibo impresso sai com o QR. A `prova-lotes.js` passa a esperar o QR no recibo impresso. Na mescla: jest 271 suítes, **8.992/8.992**; `check` 243 arquivos, 0/0; `conferir` ok; no Edge, `SO=lotes` **106/106**, `repasses` **76/76**, `saldos` **114/114**, `contador` **94/94**, `fechamento` **127/127**, `sover` **172/172**; e2e na `psc8` (a `cenario-200m` com a 213 a 217 duas vezes): e2e-155 **95/95**, e2e-200 **161/161** |
 
 **Não entram:** nada da Estrutura, nada da #78 (a saída do rol) e as telas do menu sem desenho (a tela inicial com os resumos,
 Dizimistas, Conciliação, Planejamento, Patrimônio, Regras etc.), que ficam para depois do lançamento (`MUDANCAS.md`, 10/12). As
@@ -63,7 +64,8 @@ carimbo confere). O service worker passa à **v117** (a `main` está na v116, do
    segurar algum ponto, este PR espera. O D1-2 está respondido e construído (o rateio por repasse, 10/12; a área com o rateio de
    hoje, 11/12; a congregação sem setas, 11/12); a diferença que sobrou nele, de propósito, está em "O rateio por repasse".
 2. O portão antes da produção aprova o ramo final (o relatório na bancada privada). ✔ Aprovado na reconferência de 15/12/2026, na
-   ponta `8de2b64a`; depois dela, só este texto mudou (abaixo, "A reconferência de 15/12/2026").
+   ponta `8de2b64a`; depois dela, mudaram este texto e a mescla da `main` da tarde de 15/12 (o PR #166, `4f3b263f`, com as
+   provas na tabela do alto). Abaixo, "A reconferência de 15/12/2026".
 3. O OK dele.
 4. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
 

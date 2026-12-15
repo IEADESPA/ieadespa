@@ -234,6 +234,15 @@ module.exports = async function provarGraficos(f) {
   g = await grafico(s.page);
   ok(g.titulo === "Arrecadado × Entregue à Geral × Despesas congregacionais" && g.intervalo === "" && g.botoes.length === 0 && g.barras === 18, "local celular: o gráfico sem o intervalo e sem os botões (o desenho)", g);
   ok(JSON.stringify(await chips(s.page)) === JSON.stringify(["O meu mês", "Retido × entregue"]), "local celular: os guardados");
+  // o Mês/Trimestre/Ano do alto do notebook (a regra dele de 11/12: toda função do notebook vai ao celular)
+  ok(JSON.stringify(await pilulas(s.page, "Cada barra é")) === JSON.stringify(["*Mês", "Trimestre", "Ano"]), "local celular: cada barra é um mês (o Mês/Trimestre/Ano do notebook)",
+    await pilulas(s.page, "Cada barra é"));
+  await escolher(s.page, "Cada barra é", "Trimestre");
+  g = await grafico(s.page);
+  ok(g.meses.length === 3 && g.barras === 9 && JSON.stringify(await pilulas(s.page, "Cada barra é")) === JSON.stringify(["Mês", "*Trimestre", "Ano"]),
+    "local celular: por trimestre, os 3 trimestres dos 6 meses (maio a outubro)", g);
+  await escolher(s.page, "Cada barra é", "Mês");
+  ok((await grafico(s.page)).barras === 18, "local celular: de volta ao mês");
   ok(await clicar(s.page, "Mudar os números e o jeito"), "local celular: o botão \"Mudar os números e o jeito\"");
   ok((await tituloCelular(s.page)).trim() === "Mudar os números e o jeito" && (await marcas(s.page)).length === 6 && !(await grafico(s.page)), "local celular: o quadro de montar cobre a tela", await tituloCelular(s.page));
   await marcar(s.page, "Dízimos");
@@ -247,6 +256,28 @@ module.exports = async function provarGraficos(f) {
   await clicar(s.page, "Ver o gráfico");
   ok(!!(await grafico(s.page)), "local celular: \"Ver o gráfico\" fecha o quadro");
   await fechar(s, "local celular");
+
+  // ================= a área no celular: o "Vendo" e o Mês/Trimestre/Ano (o que o notebook tem; a regra dele de 11/12) =================
+  s = await abrir("area", "celular");
+  pe = await irMenu(s);
+  t = await textoTela(s.page);
+  ok(!!pe && t.includes("Vendo As 12 da área Trocar") && JSON.stringify(await pilulas(s.page, "Cada barra é")) === JSON.stringify(["*Mês", "Trimestre", "Ano"]),
+    "área celular: o \"Vendo\" e o Mês/Trimestre/Ano", t.slice(0, 300));
+  g = await grafico(s.page);
+  ok(g && g.legenda[0] === "Arrecadado R$ 168.900,00", "área celular: o gráfico da área toda", g && g.legenda);
+  await s.page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button.troca"); if (b) b.click(); });
+  await calmo(s.page);
+  ok(!(await grafico(s.page)) && !(await pilulas(s.page, "Cada barra é")), "área celular: o seletor cobre a tela (sem o gráfico nem as pílulas embaixo)");
+  await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button.cong")].find((x) => x.textContent.includes("Bela Vista")); if (b) b.click(); });
+  await calmo(s.page);
+  g = await grafico(s.page);
+  t = await textoTela(s.page);
+  ok(g && t.includes("Vendo Bela Vista") && g.legenda[0].startsWith("Arrecadado R$ ") && g.legenda[0] !== "Arrecadado R$ 168.900,00",
+    "área celular: escolher Bela Vista mostra o gráfico dela", g && g.legenda);
+  ok(await clicar(s.page, "Ver as 12 da área"), "área celular: o \"Ver as 12 da área\" volta à área toda");
+  g = await grafico(s.page);
+  ok(g && g.legenda[0] === "Arrecadado R$ 168.900,00" && (await textoTela(s.page)).includes("Vendo As 12 da área"), "área celular: de volta à área toda", g && g.legenda);
+  await fechar(s, "área celular");
 
   // ================= o vazio, a falha, o limite e o texto com HTML =================
   s = await abrir("local", "notebook", { graficosVazio: true });

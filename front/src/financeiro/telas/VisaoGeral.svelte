@@ -4,7 +4,9 @@
        que está na tela mostra o ✕ para apagar).
      - No alto, o mês até onde vai (os 13 meses até ele), o tamanho de cada barra (mês, trimestre, ano) e, na área, o "Vendo" (uma congregação dela
        ou todas); a congregação tem o cadeado; a Igreja toda (a Tesouraria Geral e o Conselho Fiscal) não troca.
-     - No celular, o gráfico, "Mudar os números e o jeito" (o quadro de montar cobre a tela, com o Guardar) e os guardados.
+     - No celular, o gráfico, "Mudar os números e o jeito" (o quadro de montar cobre a tela, com o Guardar) e os guardados; e, pela regra dele de
+       11/12 (#163: toda função do notebook vai ao celular), o Mês/Trimestre/Ano e, na área, o "Vendo". O "Ver como tabela" fica só no notebook:
+       a tabela dos 13 meses não cabe no telefone.
      As abas "Para onde vai o dinheiro" e "Tendências" (as opções 1 e 2 da rodada, não aprovadas) ficam em construção. O servidor manda os valores
      de cada congregação, mês a mês; as contas estão em ../graficos.ts. -->
 <script lang="ts">
@@ -134,6 +136,20 @@
   {/if}
 {/snippet}
 
+{#snippet cadaBarra()}
+  <div class="pilulas" class:alto={!celular} role="radiogroup" aria-label="Cada barra é">
+    {#each AGRUPAMENTOS as a (a.chave)}
+      <button type="button" role="radio" aria-checked={agrupamento === a.chave} class:marcada={agrupamento === a.chave} onclick={() => (agrupamento = a.chave)}>{a.rotulo}</button>
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet vendoNaArea(d: RespostaDosGraficos)}
+  <SeletorCongregacao nivel="area" rotulo="Vendo" congregacoes={d.congregacoes} atual={congregacao} {celular} bind:aberto={seletorAberto}
+    semEscolha={semEscolhaArea} onescolher={(id) => { seletorAberto = false; congregacao = id; }} />
+  {#if congregacao !== null && !(celular && seletorAberto)}<button type="button" class="link" onclick={() => (congregacao = null)}>Ver {semEscolhaArea.toLowerCase()}</button>{/if}
+{/snippet}
+
 {#snippet guardarLinha()}
   {#if pedindoNome}
     <form class="nome" onsubmit={guardar}>
@@ -187,15 +203,9 @@
       <div class="textos"><h1>Monte o seu gráfico</h1><p>{dados ? subtituloDaVisao(rotulo, dados.ate) : ""}</p></div>
       <div class="acoes">
         {@render mesBotao()}
-        <div class="pilulas alto" role="radiogroup" aria-label="Cada barra é">
-          {#each AGRUPAMENTOS as a (a.chave)}
-            <button type="button" role="radio" aria-checked={agrupamento === a.chave} class:marcada={agrupamento === a.chave} onclick={() => (agrupamento = a.chave)}>{a.rotulo}</button>
-          {/each}
-        </div>
+        {@render cadaBarra()}
         {#if dados && nivel === "area"}
-          <SeletorCongregacao nivel="area" rotulo="Vendo" congregacoes={dados.congregacoes} atual={congregacao} {celular} bind:aberto={seletorAberto}
-            semEscolha={semEscolhaArea} onescolher={(id) => { seletorAberto = false; congregacao = id; }} />
-          {#if congregacao !== null}<button type="button" class="link" onclick={() => (congregacao = null)}>Ver {semEscolhaArea.toLowerCase()}</button>{/if}
+          {@render vendoNaArea(dados)}
         {:else if dados && nivel === "local"}
           <SeletorCongregacao nivel="local" rotulo="A sua congregação" congregacoes={dados.congregacoes} atual={dados.congregacoes[0]?.id ?? null} {celular}
             bind:aberto={seletorAberto} semEscolha={dados.rotulo} onescolher={() => (seletorAberto = false)} />
@@ -208,15 +218,24 @@
       {/each}
     </nav>
   {:else if !montarAberto}
-    <nav class="abas-cel" aria-label="Partes da visão geral">
-      {#each ABAS_DA_VISAO as a (a.chave)}
-        <button type="button" class:ativa={a.chave === aba} aria-current={a.chave === aba ? "page" : undefined} onclick={() => (aba = a.chave)}>{a.rotulo}</button>
-      {/each}
-    </nav>
-    {#if aba === "meus"}<div class="mes-cel">{@render mesBotao()}<span>você escolhe os números</span></div>{/if}
+    {#if !seletorAberto}
+      <nav class="abas-cel" aria-label="Partes da visão geral">
+        {#each ABAS_DA_VISAO as a (a.chave)}
+          <button type="button" class:ativa={a.chave === aba} aria-current={a.chave === aba ? "page" : undefined} onclick={() => (aba = a.chave)}>{a.rotulo}</button>
+        {/each}
+      </nav>
+    {/if}
+    {#if aba === "meus"}
+      {#if !seletorAberto}
+        <div class="mes-cel">{@render mesBotao()}<span>você escolhe os números</span></div>
+        <div class="cada-cel"><span>Cada barra é</span>{@render cadaBarra()}</div>
+      {/if}
+      {#if dados && nivel === "area"}<div class="vendo-cel">{@render vendoNaArea(dados)}</div>{/if}
+    {/if}
   {/if}
 
-  {#if aba !== "meus"}
+  {#if celular && seletorAberto}<!-- o seletor cobre a tela -->
+  {:else if aba !== "meus"}
     <EmConstrucao titulo={ABAS_DA_VISAO.find((a) => a.chave === aba)?.rotulo ?? ""} texto="Esta parte da visão geral ainda vai ser construída. Por enquanto, monte o seu gráfico em “Meus gráficos”." />
   {:else if carregando && !dados}<Estado tipo="carregando" linhas={5} />
   {:else if falha && !dados}<Estado tipo="erro" texto={falha} ontentar={() => void carregar()} />
@@ -252,6 +271,10 @@
   .mes-botao.cel :global(.botao.campo) { height: 38px; }
   .mes-cel { display: flex; gap: 8px; align-items: center; }
   .mes-cel > span:last-child { font-size: 12.5px; color: var(--sv-suave); }
+  .cada-cel { display: flex; gap: 10px; align-items: center; }
+  .cada-cel > span { font-size: 12.5px; color: var(--sv-suave); white-space: nowrap; }
+  .vendo-cel { display: flex; flex-direction: column; gap: 6px; }
+  .vendo-cel .link { align-self: flex-start; min-height: 32px; }
   /* as abas (o traço dourado embaixo da escolhida) */
   .abas { display: flex; gap: 24px; border-bottom: 1px solid var(--sv-borda); }
   .abas button { border: 0; background: transparent; padding: 0 2px 10px; font-size: 14.5px; font-weight: 500; color: var(--sv-suave); white-space: nowrap; }

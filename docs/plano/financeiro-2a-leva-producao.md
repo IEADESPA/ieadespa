@@ -285,6 +285,23 @@ gráfico e a legenda com os totais ficam. Depois dos 4 commits: `SO=sover` **172
 resumos com caminho próprio (no Tesouro, o rateio de hoje está na tela do Rateio, e as saídas, no livro de cada centro, que o
 celular abre). O inventário da 1ª leva, do Membros e da Estrutura é a própria #163.
 
+### Na base da produção (a suíte e2e de 11/12 e 15/12/2026)
+
+A base `cenario-pf2c`: o banco como a produção de 11/12, montado pelo portão (a `cenario-189` com as migrações 300 a 302 e o
+executor da `main` de 11/12, 210 migrações: 391 tabelas, 15 `Fin*`; os dados são os de mentira dos testes) e, por cima, o executor
+do deploy deste ramo duas vezes (215 migrações, sem erro nas duas). Cada roteiro na sua chamada, a base restaurada antes de cada um, no
+LocalDB `psc8` pela trava. O código do servidor é o da ponta do ramo (os commits de 15/12 mexem só nas telas).
+
+| Os roteiros | Resultado |
+| --- | --- |
+| 1ª leva (11/12) | e2e-200 **161/161**, e2e-200j **17/17**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129** |
+| 1ª leva (15/12) | e2e-207 **75/75**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156** |
+| 2ª leva (15/12) | e2e-213-rateio **98/98**, e2e-213-tesouro **81/81**, e2e-214 **57/57**, e2e-215 **62/62**, e2e-216 **33/33**, e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42** |
+| Quem só vê, o login e o Membros que já está na produção (15/12) | e2e-303b **93/93**, e2e-500 **116/116**, e2e-506 **53/53**, e2e-143 **54/54**, e2e-149 **34/34** |
+
+Na ponta do ramo (15/12): o jest inteiro da `api`, 269 suítes, **8.889/8.889**; `npm run check` 0 erros, 0 avisos; `npm run
+conferir` ok.
+
 ## O tempo real e os critérios de aceite
 
 Das notas dos construtores (`docs/gestao/TEMPO.md`, 08/12), do relatório do portão de 09/12 e dos diários do corretor e do
@@ -295,10 +312,10 @@ construtor. O tempo real de cada issue (no campo dela) soma a construção e as 
 | #125 parte 8: o rateio | 8 h | 5,8 h | a construção 2,5 h (`TEMPO.md`, 08/12), o corretor 0,6 h (10/12), o rateio por repasse 2,5 h e o m1 0,2 h (11/12) |
 | #126 parte 9: o tesouro e as saídas dos centros | 6 h | 2,3 h | a construção 1,0 h (08/12), o T1 0,1 h (10/12), o r26 por repasse 1,2 h (11/12) |
 | #127 parte 10: a folha do mural e a página do QR | 8 h | 1,6 h | a construção 1,0 h (08/12), a volta do QR e o A8 0,6 h (10/12) |
-| #128 parte 12: os relatórios e o Monte o seu gráfico | 8 h | 0,75 h | `TEMPO.md` (08/12) |
-| #129 parte 13: Para o contador | 10 h | 1,5 h | a construção 1,2 h (08/12), o A5 a A7 0,3 h (10/12) |
+| #128 parte 12: os relatórios e o Monte o seu gráfico | 8 h | 0,85 h | `TEMPO.md` (08/12), os caminhos do celular 0,1 h (15/12) |
+| #129 parte 13: Para o contador | 10 h | 1,7 h | a construção 1,2 h (08/12), o A5 a A7 0,3 h (10/12), os caminhos do celular 0,2 h (15/12) |
 | #134 parte 11a: Minhas contribuições | 8 h | 0,6 h | `TEMPO.md` (08/12) |
-| #135 parte 11b: o fechamento do mês e o Relatório do mês | 16 h | 2,4 h | a construção 2,0 h (08/12), o A1 e o A4 0,4 h (10/12) |
+| #135 parte 11b: o fechamento do mês e o Relatório do mês | 16 h | 2,65 h | a construção 2,0 h (08/12), o A1 e o A4 0,4 h (10/12), os caminhos do celular 0,25 h (15/12) |
 | O portão da 2ª leva (09/12) | — | ~0,8 h (16h35 a 17h21; o relatório foi escrito em 10/12 com o que estava no diário) | o relatório do portão |
 | O corretor do portão e o ramo de produção (as 2 mesclas, A1, A4, A5 a A7, G1, T1, a volta do QR, as provas e este texto) | — | ~1,3 h (10/12, 14h05 a 15h25) | registrado (o diário do corretor) |
 | O rateio por repasse (D1-2), a área com o rateio de hoje e a congregação sem setas | — | ~2,5 h (10/12, ~0,8 h, o começo; 11/12, ~1,7 h, das 08h20 às 10h00: a tela, as provas, os pares, o manual, a mescla neste ramo e este texto) | o diário do construtor |

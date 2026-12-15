@@ -206,13 +206,14 @@
           {:else if nivel !== "geral"}
             <p class="nota">{quemMuda}</p>
           {/if}
-          {#if f.quemMudou}
-            <Cartao titulo="Quem mudou o endereço">
-              {#if f.quemMudou.length}
-                <Fatos linhas={f.quemMudou.map((x) => [dataBr(x.quando), `${x.quem}: ${x.oQue}`] as const)} />
-              {:else}<p class="nota">Ninguém mudou o endereço pelo sistema ainda.</p>{/if}
-            </Cartao>
-          {/if}
+        {/if}
+        <!-- a Geral: "Quem mudou o endereço", também no celular (#163, o notebook é o padrão) -->
+        {#if f.quemMudou}
+          <Cartao titulo="Quem mudou o endereço">
+            {#if f.quemMudou.length}
+              <Fatos linhas={f.quemMudou.map((x) => [dataBr(x.quando), `${x.quem}: ${x.oQue}`] as const)} />
+            {:else}<p class="nota">Ninguém mudou o endereço pelo sistema ainda.</p>{/if}
+          </Cartao>
         {/if}
       </div>
     {/if}

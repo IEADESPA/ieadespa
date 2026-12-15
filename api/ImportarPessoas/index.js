@@ -21,6 +21,7 @@ const dadosUnicos = require("../shared/dadosUnicos");
 const MAX_LINHAS = 2000;
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (I-1 do portão de 10/12/2026)
   const usuario = exigirGeral(req, context, "pessoas");
   if (!usuario) return;
 

@@ -9,10 +9,39 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 O lote da gráfica (#155).
 
 - **Financeiro, lote da gráfica (#155):** a Tesouraria Geral cadastra o lote de blocos que a gráfica imprime e marca a
-  chegada digitando as faixas que vieram de verdade; os números que a gráfica pulou não viram bloco. O sistema recusa, antes
-  de salvar, a faixa antes do pedido, acima do tanto pedido ou longe dele, e a data antes do cadastro do lote. Digitou
-  errado? "Desfazer a chegada" volta o lote a esperar a gráfica, enquanto nenhum bloco foi entregue.
+  chegada digitando as faixas que vieram de verdade; os números que a gráfica pulou não viram bloco e, se ela os mandar
+  depois, entram no mesmo lote, até o tanto pedido. O sistema recusa, antes de salvar, a faixa antes do pedido, acima do
+  tanto pedido ou longe dele, e a data antes do cadastro do lote. Digitou errado? "Desfazer a chegada" volta o lote a
+  esperar a gráfica, enquanto nenhum bloco foi entregue.
 - **Financeiro, recibo do repasse (#155):** o recibo aceito sai impresso numa folha A4, com o código.
+
+## 11/12/2026
+
+O Membros foi à produção de novo (PR #160).
+
+- **Depois da publicação, recarregue a tela** (F5; no aplicativo instalado, feche e abra de novo): o menu e as telas de
+  Permissões e do Membros mudaram.
+- **Membros, cadastro (#143 e #149):** várias secretarias podem cadastrar ao mesmo tempo sem erro e sem matrícula repetida; a
+  matrícula digitada que já é de outra ficha é recusada com um aviso, e nada é gravado por cima.
+- **Membros, quem só consulta (#147):** a Geral pode dar a um papel só o "ver" do cadastro de membros (por exemplo, ao pastor
+  de área), sem poder mudar nem ver o CPF inteiro.
+- **Permissões, prazo (#148):** o acesso pode vencer numa data exata, como 31/12/2027, além do prazo em meses.
+- **Financeiro e fila de cadastros (#153 e #154):** quando duas pessoas gravam a mesma coisa ao mesmo tempo, o sistema responde
+  "Tente de novo" em vez de dar erro, e nada fica gravado pela metade.
+- **Segurança (#158):** as rotas que só gravam, no Financeiro e no Membros, recusam qualquer pedido que não seja de gravar; quem
+  só vê não muda nada por esse caminho.
+- **Membros, juntar fichas (#110):** antes da importação, uma conferência no GitHub diz se o banco deixa juntar e desfazer as
+  fichas; sem essa permissão, o desfazer explica o motivo e não estraga nada.
+- **Membros, importação (#79):** o ensaio com 300 pessoas inventadas rodou e foi medido: 276 entraram e 24 ficaram de fora, como
+  o esperado.
+
+Correções do Membros e do acesso (PR #162).
+
+- **Membros, fila de cadastros (#156):** quando outra secretaria grava no mesmo instante, o "Completar e aceitar" guarda o que
+  foi digitado e pede para tentar de novo, em vez de dar erro; e, se outra pessoa já resolveu o cadastro, o aviso fica na tela
+  com o nome da pessoa.
+- **Acesso (#157):** o acesso que vence num dia vale até a meia-noite desse dia, no horário de Belém, em todo o sistema (antes,
+  em algumas telas e avisos, acabava às 21h).
 
 ## 10/12/2026
 

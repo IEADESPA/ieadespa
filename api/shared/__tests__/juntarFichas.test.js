@@ -217,3 +217,42 @@ describe("o alerta da assembleia geral", () => {
     expect(a.mensagem).toMatch(/5 pessoas ainda esperam o arrolamento/);
   });
 });
+
+// #110 (portão de 10/12/2026, M-1): sem a permissão de ALTER, o banco recusa desligar a proteção do histórico (DISABLE TRIGGER) ou devolver a linha com o
+// número de antes (SET IDENTITY_INSERT) com o erro 1088. O juntar e o desfazer respondem com a mensagem clara e desfazem a transação (nada pela metade). O
+// banco simulado recusa o primeiro pedido da transação; contra o SQL Server de verdade, com o ALTER negado: tools/e2e-localdb/e2e-110-permissao-juntar.js.
+describe("sem a permissão de ALTER (o erro 1088): a mensagem clara e a transação desfeita", () => {
+  const erro1088 = () => Object.assign(new Error("Cannot find the object \"dbo.MembrosMinisterios\" because it does not exist or you do not have permissions."), { number: 1088 });
+  const GERAL = { membroId: 7, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas"] };
+  let db, transacoes;
+  beforeEach(() => {
+    jest.resetModules();
+    transacoes = [];
+    jest.doMock("../db", () => {
+      class Transaction { constructor() { this.commits = 0; this.rollbacks = 0; transacoes.push(this); } async begin() {} async commit() { this.commits++; } async rollback() { this.rollbacks++; } }
+      class Request { input() { return this; } async query() { throw erro1088(); } }
+      const sql = new Proxy({ Transaction, Request, MAX: -1 }, { get: (a, p) => (p in a ? a[p] : (typeof p === "string" && /^[A-Z]/.test(p) ? () => undefined : undefined)) });
+      return { sql, getPool: async () => ({ request: () => new Request() }) };
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});   // a purga dos vencidos, antes do juntar, também esbarra no banco simulado e só avisa
+    db = require("../juntarFichasDb");
+  });
+  afterEach(() => { jest.dontMock("../db"); jest.resetModules(); jest.restoreAllMocks(); });
+
+  test("o desfazer: 500 com a mensagem do SET IDENTITY_INSERT (devolver os registros), sem o nome da tabela, e a transação desfeita", async () => {
+    const r = await db.desfazer({}, GERAL, { juncaoId: 31, motivo: "ensaio do desfazer sem ALTER" });
+    expect(r).toEqual({ sucesso: false, status: 500, mensagem: expect.stringContaining("SET IDENTITY_INSERT") });
+    expect(r.mensagem).toMatch(/Nada foi alterado; avise o suporte\./);
+    expect(r.mensagem).not.toMatch(/MembrosMinisterios|dbo\.|permissions/);
+    expect(transacoes).toHaveLength(1);
+    expect(transacoes[0].commits).toBe(0);
+    expect(transacoes[0].rollbacks).toBe(1);
+  });
+  test("o juntar: 500 com a mensagem da proteção do histórico, sem o nome da tabela, e a transação desfeita", async () => {
+    const r = await db.juntar({}, GERAL, { a: 15, b: 500, escolhas: {}, versao: "x" });
+    expect(r).toEqual({ sucesso: false, status: 500, mensagem: "O banco não deixou desligar a proteção do histórico para mover os registros. Nada foi alterado; avise o suporte." });
+    const daJuncao = transacoes.filter((t) => t.rollbacks || t.commits);
+    expect(daJuncao.every((t) => t.commits === 0)).toBe(true);
+    expect(daJuncao.length).toBeGreaterThanOrEqual(1);
+  });
+});

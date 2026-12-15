@@ -186,7 +186,8 @@ export function textoEscopo(r: ResumoPainel | null): string {
   return congs.length ? nCongregacoes(congs.length) : "";
 }
 
-/** quem vê pode cadastrar e mexer no cadastro (a permissão "pessoas"; o servidor confere de novo) */
+/** quem cuida do cadastro: cadastra e mexe (a permissão "pessoas"). Quem só vê ("pessoas_ver", #147: ex. o Pastor de Área) abre o módulo e lê, sem os
+ *  botões de mudar. O servidor confere de novo. */
 export function cuidaDoCadastro(): boolean {
   return ponte().sessao().permissoes.includes("pessoas");
 }

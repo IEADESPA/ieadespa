@@ -8,6 +8,7 @@
 // ação continua auditada com o `usuarioId` real de quem clicou — nunca
 // precisa emprestar identidade nenhuma.
 const { resolverEscopoCongregacoes, resolverNomeExtensao } = require("./escopo");
+const { hojeBrasilia } = require("./dataBrasilia");
 
 // Decisão do responsável (03/12/2026, o portão do login): NÃO EXISTE DELEGADO na Igreja — cada função tem duas ou mais pessoas com as mesmas prerrogativas
 // (1º e 2º tesoureiro, os secretários, os vice-presidentes); se falta uma, a outra assume. Por isso o cargo da Geral (papel de nível GLOBAL) não se delega: a
@@ -27,7 +28,7 @@ async function criarDelegacao(pool, sql, { liderancaId, deleganteMembroId, deleg
   if (Number(delegadoMembroId) === Number(deleganteMembroId)) {
     return { sucesso: false, mensagem: "Não dá pra delegar pra si mesmo." };
   }
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeBrasilia();   // o dia de Belém, o mesmo do login (issue #157)
   const erroPrazo = validarPrazo(dataInicio, dataFim, hoje);
   if (erroPrazo) return { sucesso: false, mensagem: erroPrazo };
 

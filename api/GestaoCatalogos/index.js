@@ -11,6 +11,7 @@ const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { violouUnicidade, comConflito } = require("../shared/violacaoUnica");
+const { acessoVigente } = require("../shared/dataBrasilia");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
 const LEITURA_SO_COM_LOGIN = new Set(["categoriasEntrada"]);
@@ -179,7 +180,7 @@ const CATALOGOS = {
         JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome = 'Dirigente de Congregação'
         JOIN MembroReferencia m ON m.MembroId = l.MembroId
         WHERE l.EscopoTipo = 'CONGREGACAO'
-          AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+          AND ${acessoVigente("l")}
       `);
       const porCongregacao = {};
       result.recordset.forEach(r => { porCongregacao[r.congregacaoId] = r.dirigenteAtual; });

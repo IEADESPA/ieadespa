@@ -34,7 +34,9 @@
   let arrolErro = $state("");
   let todas = $state(false);
   // os avisos se refazem sozinhos quando os contadores do menu chegam ou mudam
-  const avisos = $derived(resumo ? montarAvisos(resumo, chegando, alerta, contadores, sessao.geral, cuidaDoCadastro() ? abrirArrolamento : null, abrirOrgaos) : []);
+  // quem só vê ("pessoas_ver", #147) não recebe as tarefas da secretaria (os avisos "meu": a fila, as repetidas, as sugestões, as transferências a decidir)
+  const avisos = $derived(resumo ? montarAvisos(resumo, chegando, alerta, contadores, sessao.geral, cuidaDoCadastro() ? abrirArrolamento : null, abrirOrgaos)
+    .filter((a) => cuidaDoCadastro() || !a.meu) : []);
   let soMeu = $state(true);
 
   // ---- o gráfico grande: o que mostrar e como agrupar ficam guardados neste aparelho ----

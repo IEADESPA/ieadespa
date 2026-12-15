@@ -30,6 +30,8 @@
   const comp = $state({ cpf: "", email: "", dataNascimento: "", sexo: "", estadoCivil: "", nome: "", responsavel: false, naoRepete: false, motivo: "" });
   let resolvendo = $state(false);
   let erroResolver = $state("");
+  // o recado de um cartão que saiu da fila no meio (o 409 "já foi resolvido": outra pessoa aceitou ou descartou), à vista no lugar dele até abrir outro
+  let avisoFora = $state("");
 
   async function carregar() {
     carregando = true; erro = "";
@@ -40,6 +42,13 @@
     carregando = false;
     if (!f.ok) { erro = f.mensagem; return; }
     fila = [...f.dados.itens];
+    // o cartão aberto passa a ser o da lista nova (a versão e as pendências de agora): depois de um 409 "tente de novo" (#156: os campos já
+    // ficaram guardados), tentar de novo não esbarra na versão velha; se ele saiu da fila, fecha, e o recado dele fica à vista fora do cartão
+    if (aberto) {
+      const antes = aberto;
+      aberto = fila.find((p) => p.preCadastroId === antes.preCadastroId) ?? null;
+      if (!aberto && erroResolver) { avisoFora = `${antes.nome}: ${erroResolver}`; erroResolver = ""; }
+    }
     aceitos = a.ok ? [...a.dados.itens] : [];
     aceitosTotal = a.ok ? a.dados.total : 0;
   }
@@ -84,7 +93,7 @@
   const nomeComIdade = (p: PreCadastro) => { const a = idade(p.dataNascimento); return a !== null && a < 18 ? `${p.nome} (${a} anos)` : p.nome; };
 
   function abrir(p: PreCadastro) {
-    aberto = p; erroResolver = "";
+    aberto = p; erroResolver = ""; avisoFora = "";
     Object.assign(comp, { cpf: "", email: "", dataNascimento: p.dataNascimento ?? "", sexo: p.sexo ?? "", estadoCivil: "", nome: p.nome, responsavel: false, naoRepete: false, motivo: "" });
   }
   const tem = (c: string) => (aberto?.pendencias ?? []).some((x) => x.codigo === c);
@@ -161,6 +170,8 @@
         <p class="nota">Este cadastro é de outra congregação: quem completa é a secretaria de lá (ou a Geral).</p>
       {/if}
     </section>
+  {:else if avisoFora}
+    <Aviso tom="erro">{avisoFora}</Aviso>
   {/if}
 {/snippet}
 

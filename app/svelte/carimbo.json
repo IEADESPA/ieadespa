@@ -1,13 +1,13 @@
 {
-  "fonte": "d24f00e6716381c1dc73de72372d7b2d27b8158463e36c7e1e148b9218ec6800",
+  "fonte": "6b3f1b25c88e21c8936592eef6c0580ab26fefd2f7818e2d96e7fb6e601cbba0",
   "arquivos": {
     "Cadastrar-CsKIEB0T.js": "446f46afe6bcf9a1874daa30f6927140b77d82ff91bdcd269c303b390a7695f6",
     "CadastroRapido-CPcl9ZGX.js": "01e84801c2c197f0d5171a6a26a135db275e2dca858617bf1ff4863c9dbbab2a",
     "Carteirinhas-nff9Rzq1.js": "e64b76459234c41a1ae84de9bd488206af0b427b53c4896a3a27e33cbe4c625c",
     "Completar-CkQ0QHUU.js": "e540a51b3c619df63d1c55a0b3c7cfb74a6970039d1d15a7b4905c4224f10385",
     "Editor-DgxEstjh.js": "ec2d6b98f5ab2a69f02ee36033fafcd15f06f96dcc88b670c37f99f71297797d",
-    "Ficha-ByW0aNOL.js": "43fbcd517e69bf5189b9508d978f7ab1ab92f96156404be30137a4089e252407",
-    "Fila-9r4dOcG8.js": "2d93b5c91f51b0b7c46267cb210267167035b7d71828b527380a79b5fb8c8001",
+    "Ficha-axPGftY8.js": "c3f06f2bbc9c0324349ffda00bd47ecee9d80d6a972e2ca9c0d34e1ee38c9032",
+    "Fila-DFVzdnCT.js": "b2b915cf13ee2c4a82aaf9c04ef947579527fe69f22e072448d292fb75ced71a",
     "Importar-CI495yOO.js": "67227ee8544c1327c1fbe2224571922580c2dddb773260e3a0e8c28d9c687031",
     "Juntar-w5sQ9eps.js": "5d738db2ac3d4f6978831e36e3faa1864e5856e70a4c260a1f50ba55765c2110",
     "MeusDizimos-DLkijiom.js": "a040815327781af19757d8fd053e453c2db244c67ff97049123908ec6c67958b",
@@ -23,7 +23,7 @@
     "comum.js": "f21f8d7ce462b16af8ef5c1220e9c807f9163c2a965476652ea644eb5ad5991d",
     "financeiro.js": "7953c3cfbba9353891464fa509a78b08a11b62b2aa0b724b73cff6b586f3fba7",
     "imprimir-DmZPKfbZ.js": "c951eab025440c9d540bbd51e007878ff3f68c76a2fa1e2333bec5c9f225d1d9",
-    "membros.js": "787c4ddc9d273640b8037cde85375d6fc4b8e17e3a4535ad1dcf8b134aa63203",
+    "membros.js": "d97c1ec9dde6749e21d40234536e6bf4d34cd0f28b16334762ecbca059fe7f2b",
     "preload-helper-ARvDcSUK.js": "e0ef356954b6894e9b3940a8e868e0ca0fa2a8540243bcee48a3b05ae3c61ea1",
     "telas.css": "b03a6a13ba44953fec58f9eb5e781711a9da60ff9dfea36100bcfb94e647c692",
     "tipos-Bzmr7GoI.js": "8df21ecd75a6cebd243a18eda7b35cebec34e9e686fee0fddd260798a8b6e47a"

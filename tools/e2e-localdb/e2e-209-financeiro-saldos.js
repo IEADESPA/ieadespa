@@ -11,6 +11,10 @@
 //   o saldo que vale é a 1ª linha do extrato da congregação e o cartão dela;
 // - a bateria de segurança: cada nível, o "403 igual" em qualquer ação, a confirmação recente (428), o 404 igual fora do escopo, lixo em cada
 //   campo (nada gravado e nenhum comprovante guardado) e as corridas (dois lançamentos do mesmo centro; o 2º e o 3º voto juntos).
+// O relógio é fixo (relogio.js, a issue #152): o roteiro anda em 15/03/2027, na produção (o mês de agora é março; o anterior, fevereiro). Com o
+// relógio de verdade, em janeiro de 2027 o anterior seria dezembro de 2026, que a virada recusa.
+const RELOGIO = require("./relogio");
+RELOGIO.fixar(RELOGIO.DEPOIS_DA_VIRADA);
 const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path, LIXO, hojeBr, sessao } = L;
 
@@ -137,9 +141,8 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok((await GET(HC, "nao-existe", geral, {})).status === 404 && (await POST(HC, "", geral, {})).status === 404 && (await POST(HS, "", geral, {})).status === 404,
     "uma ação que não existe: 404");
 
-  // o F1 do portão de 10/12/2026: o roteiro lança com o dia de hoje (dezembro de 2026); roda como a HOMOLOGAÇÃO, onde o de 2026 vale até a virada (a
-  // recusa da produção está provada no e2e-204, 206, 207 e 212)
-  L.comoHomologacao();
+  // o F1 do portão de 10/12/2026: o roteiro roda na PRODUÇÃO, com o relógio em março de 2027 (a issue #152), onde o mês de agora e o anterior já
+  // são depois da virada (a recusa do que é de 2026 está provada no e2e-204, 206, 207 e 212)
   console.log("== o cenário: Vila Nova repassa (espécie e Pix) e fecha o mês anterior; a Central só por Pix; Beta lançou e não fechou ==");
   const BETA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Beta E2E'`));
   const AREA_ALFA = Number(await escalar(`SELECT AreaId FROM Congregacoes WHERE CongregacaoId = ${VILA_NOVA}`));
@@ -377,9 +380,10 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   console.log("== o saldo de abertura no extrato de Vila Nova ==");
   r = await saldo(local);
   cg = r.body.congregacao;
-  const ult = cg.linhas[cg.linhas.length - 1];
-  ok(cg.linhas.length === 4 && ult.tipo === "abertura" && ult.dia === "01/01" && ult.titulo === "Saldo de abertura" && ult.detalhe === "conferido pelo Conselho Fiscal"
-    && ult.valor === 245000 && cg.naGeral === 244000, "a linha do saldo de abertura (01/01/2027) e o saldo: R$ 2.440,00", cg.linhas);
+  // o extrato vai do mais antigo ao mais novo: na produção nada de 2026 entra, então o saldo de abertura (01/01/2027) é a 1ª linha
+  const pri = cg.linhas[0];
+  ok(cg.linhas.length === 4 && pri.tipo === "abertura" && pri.dia === "01/01" && pri.titulo === "Saldo de abertura" && pri.detalhe === "conferido pelo Conselho Fiscal"
+    && pri.valor === 245000 && cg.naGeral === 244000, "a 1ª linha é o saldo de abertura (01/01/2027); o saldo: R$ 2.440,00", cg.linhas);
   ok(cg.abertura && cg.abertura.situacao === "VALE" && cg.abertura.valor === 245000 && cg.abertura.arquivo === "planilha-2026-vila-nova.pdf" && cg.abertura.confirmacoes === 2
     && cg.abertura.lancadoEm === hoje && cg.abertura.valeEm === hoje && cg.abertura.etiqueta === "Vale" && cg.abertura.tom === "verde", "o cartão do saldo de abertura", cg.abertura);
   ok((await saldo(area, { congregacao: CENTRAL })).body.congregacao.linhas.every((x) => x.tipo !== "abertura"), "a Central (ainda no Conselho Fiscal): sem a linha");
@@ -422,8 +426,8 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok((await movimento(ID_CONV2)) === -215050, "o movimento ABERTURA da Convenção no livro: − R$ 2.150,50", await movimento(ID_CONV2));
   ok((await movimento(ID_CENTRAL2)) === -50, "o movimento ABERTURA da Central no livro: − R$ 0,50", await movimento(ID_CENTRAL2));
   cg = (await saldo(geral, { congregacao: CENTRAL })).body.congregacao;
-  ok(cg.abertura && cg.abertura.valor === -50 && cg.naGeral === 7000 - 50 && cg.linhas[cg.linhas.length - 1].valor === -50,
-    "o extrato da Central: a linha do saldo de abertura (− R$ 0,50) e R$ 69,50 na Geral (o Pix de R$ 70,00 menos R$ 0,50)", { abertura: cg.abertura, naGeral: cg.naGeral, linhas: cg.linhas });
+  ok(cg.abertura && cg.abertura.valor === -50 && cg.naGeral === 7000 - 50 && cg.linhas[0].tipo === "abertura" && cg.linhas[0].valor === -50,
+    "o extrato da Central: a 1ª linha é o saldo de abertura (− R$ 0,50) e R$ 69,50 na Geral (o Pix de R$ 70,00 menos R$ 0,50)", { abertura: cg.abertura, naGeral: cg.naGeral, linhas: cg.linhas });
 
   fim("e2e-209 (o saldo de cada congregação e os saldos de abertura)");
 })().catch((e) => { console.error(e); process.exit(1); });

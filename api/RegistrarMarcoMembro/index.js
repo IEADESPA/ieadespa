@@ -21,6 +21,7 @@ const { recusaDaConversao } = require("../shared/batismo");
 // regra de cargo, "no cargo desde", dízimo e sexo no cadastro). v8.5: vale para todo tipo marcado "só do nível geral" no catálogo.
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (I-1 do portão de 10/12/2026)
   let usuario = auth.exigirPermissao(req, context, "pessoas");
   if (!usuario) return;
 

@@ -122,11 +122,6 @@ async function naLiderancaDe(membroId, congregacaoId) {
 }
 
 // A virada do Financeiro (shared/finLancamentos.js, jaNoSaldoDeAbertura): o LocalDB dos roteiros não tem "homolog" no nome, então é a PRODUÇÃO, onde
-// nada de 2026 entra (nem em dezembro). Os roteiros que lançam com o dia de hoje (dezembro de 2026) rodam, depois de provar a recusa da produção,
-// como a HOMOLOGAÇÃO, onde o de 2026 vale até a virada. Vale também para as corridas: o worker.js, filho deste processo, faz o mesmo pela variável.
-function comoHomologacao() {
-  require(path.join(API, "shared/ambiente.js")).ehHomologacao = async () => true;
-  process.env.E2E_COMO_HOMOLOGACAO = "1";
-}
+// nada de 2026 entra. Os roteiros do Financeiro andam com o relógio fixo em março de 2027 (relogio.js, a issue #152).
 
-module.exports = { comoHomologacao, naLiderancaDe, termoHashDo, LIXO, retrato, fuzz, API, sql, auth, q, importacaoConcluida, um, escalar, ok, fim, chamar, GET, POST, sessao, GERAL, LIDER, PIN, IP_PUBLICO, hojeBr, obterPool, falhasLista, shimEncerrar, path };
+module.exports = { naLiderancaDe, termoHashDo, LIXO, retrato, fuzz, API, sql, auth, q, importacaoConcluida, um, escalar, ok, fim, chamar, GET, POST, sessao, GERAL, LIDER, PIN, IP_PUBLICO, hojeBr, obterPool, falhasLista, shimEncerrar, path };

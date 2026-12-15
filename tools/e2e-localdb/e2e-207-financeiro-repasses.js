@@ -11,6 +11,10 @@
 //   líquido), o saldo na Geral e a espécie com ela; o recibo, com o QR, para quem está no escopo;
 // - a área acompanha; a folha que já foi num repasse não se corrige por aqui;
 // - a bateria de segurança: cada nível, outra congregação, o "403/404 igual", lixo em cada campo e as corridas (dois mandar, dois aceitar).
+// O relógio é fixo (relogio.js, a issue #152): o roteiro anda em 15/03/2027, na produção (o mês de agora é março; o anterior, fevereiro), e a virada
+// se prova em 15/12/2026. Com o relógio de verdade, em janeiro de 2027 o anterior seria dezembro de 2026, que a virada recusa.
+const RELOGIO = require("./relogio");
+RELOGIO.fixar(RELOGIO.DEPOIS_DA_VIRADA);
 const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path, LIXO, hojeBr } = L;
 const HB = require(path.join(API, "FinBlocos/index.js"));
@@ -93,12 +97,13 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok((await POST(HB, "entregar", geral, { primeiraFolha: 70101, congregacaoId: CENTRAL, pessoa: { nome: "Rute Santos" }, data: diaAnt("02") })).status === 200, "o 1.402 entregue à Central");
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status) VALUES (${ANA}, N'Ana Teste Repasse', ${VILA_NOVA}, 'ATIVO'), (${BRUNO}, N'Bruno Teste Repasse', ${VILA_NOVA}, 'ATIVO')`);
   // o F1 do portão de 10/12/2026: o LocalDB do roteiro é a PRODUÇÃO, onde nada de 2026 entra, nem em dezembro: nem o lançamento nem o repasse (o
-  // repasse vazio fecharia o relatório de 2026). Daqui em diante o roteiro roda como a HOMOLOGAÇÃO (lib.comoHomologacao), onde o de 2026 vale até a virada
+  // repasse vazio fecharia o relatório de 2026). O relógio vai a dezembro de 2026 só para esta prova e volta a março de 2027, onde o roteiro segue na
+  // produção (a issue #152)
   const AMB = require(path.join(API, "shared/ambiente.js"));
   ok((await AMB.ehHomologacao(await require(path.join(API, "shared/db.js")).getPool())) === false, "o LocalDB do roteiro é a produção (o nome do banco não tem \"homolog\")");
-  if (hoje < "2027-01-01") {
+  await RELOGIO.em(RELOGIO.ANTES_DA_VIRADA, async () => {
     const antesVirada = await retratoFin();
-    r = await salvar(local, VILA_NOVA, diaAnt("05"), [linha(70051, "DIZIMO", "ESPECIE", "100,00", ANA)]);
+    r = await salvar(local, VILA_NOVA, `${R.mesAnterior(R.mesDe(hojeBr())).slice(0, 8)}05`, [linha(70051, "DIZIMO", "ESPECIE", "100,00", ANA)]);
     ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, o lançamento de 2026 não vale: 422", r.body);
     const MANDE = "O que é de 2026 já está no saldo de abertura: mande o repasse a partir de 01/01/2027.";
     r = await mandar(local, { vaiLevar: "0,00", ultimo: true });
@@ -106,8 +111,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     r = await mandar(geral, { congregacaoId: CENTRAL, vaiLevar: "0,00", ultimo: true });
     ok(r.status === 422 && r.body.mensagem === MANDE, "nem pela Geral: 422", r.body);
     ok((await retratoFin()) === antesVirada, "na produção, nada gravado");
-  }
-  L.comoHomologacao();
+  });
   r = await salvar(local, VILA_NOVA, diaAnt("05"), [
     linha(70051, "DIZIMO", "ESPECIE", "100,00", ANA, { voluntaria: "20,00" }), linha(70052, "DIZIMO", "PIX", "50,00", BRUNO), linha(70053, "OFERTA_CULTO", "ESPECIE", "30,00")]);
   ok(r.status === 200, `Vila Nova lançou 3 folhas em ${diaAnt("05")}`, r.body);

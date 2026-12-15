@@ -17,10 +17,10 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { obterTrava } = require("./financeiroSeguro");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const regra = require("./finBlocos");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const dataBr = (d) => iso(d).split("-").reverse().join("/");
-const hojeBrasilia = () => new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 // o dia em Belém de uma coluna gravada em UTC ("2026-01-10"), como em finLancamentosDb.js
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
@@ -490,7 +490,7 @@ async function lotesDaGrafica(pool, { loteId }) {
 
 // A liderança ativa da congregação @c (quem pode receber ou devolver o bloco): a mesma lista no rastreio da entrada e no "Entregue a" da saída,
 // e a mesma conferência quando a saída ou a entrada se grava (pessoaNaLista): o mesmo filtro, sobre "l" (Lideranca) junto de "m" (MembroReferencia).
-const LIDERANCA_ATIVA = "l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))";
+const LIDERANCA_ATIVA = `l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND ${acessoVigente("l")}`;
 async function liderancaDaCongregacao(pool, congregacaoId) {
   return (await pool.request().input("c", sql.Int, congregacaoId).query(`
     SELECT m.MembroId, m.Nome, MIN(p.Nome) AS Papel

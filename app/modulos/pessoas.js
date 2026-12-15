@@ -210,11 +210,14 @@ async function salvarPessoa() {
     msg.textContent = opcoesFormPessoaCarregando ? "Aguarde um instante: as listas do formulário ainda estão carregando." : (opcoesFormPessoaFalha || "As listas do formulário não carregaram. Saia da aba Pessoas e entre de novo.");
     return;
   }
+  // #149 — o formulário no Cadastrar (não no Editar do perfil) é pessoa NOVA: a matrícula digitada que já é de outra ficha volta recusada, nunca grava por cima
+  const novaPessoa = document.getElementById("blocoFormPessoa").parentElement.id === "slotFormPessoaCadastrar";
 
   const res = await fetchProtegido(`${API_BASE}/pessoas`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      ...(novaPessoa ? { novaPessoa: true } : {}),
       membroId, nome, congregacaoId, status, dataNascimento, dataAdmissao, situacaoMembro, dizimistaFiel,
       departamentoId, cargoMinisterial, telefone, email, extensaoId,
       // v9.5 — o endereço em linhas (enderecoPartes) ou, sem nenhuma linha, a linha única de antes (endereco): modulos/endereco.js
@@ -1874,11 +1877,13 @@ function credFiltrarAcao() {
   const itens = credCache;
   if (!itens.length) { caixa.innerHTML = `<p class='subtitle'>${credBuscaAtual ? "Nenhuma credencial encontrada com essa busca." : "Nenhuma credencial emitida ainda."}</p>`; return; }
   const mostrados = itens.slice(0, 300);
+  // o PDF de outra pessoa e os atos (impressa, nova via, cancelar) são de quem cuida do cadastro; quem só vê (pessoas_ver) lê a lista, sem botões (B-1 do portão)
+  const cuida = authPermissoes.includes("pessoas");
   caixa.innerHTML = `<table class="tabela-frequencia"><thead><tr><th>Nome</th><th>Categoria</th><th>Congregação</th><th>Via</th><th>Situação</th><th>Impressão</th><th></th></tr></thead><tbody>`
     + mostrados.map((c) => {
       const valida = c.situacao === "VALIDA";
       const impressao = c.impressaEm ? `impressa em ${escaparHtmlEbd(credDataBr(c.impressaEm))}` : c.impressaoSolicitadaEm ? `<strong>pedida em ${escaparHtmlEbd(credDataBr(c.impressaoSolicitadaEm))}</strong>` : "-";
-      const acoes = valida ? [
+      const acoes = valida && cuida ? [
         `<button class="btn-link" data-on-click="credPdfDeAcao" data-args-click="${argsAttr(Number(c.membroId))}">📄 PDF</button>`,
         c.impressaEm ? "" : `<button class="btn-link" data-on-click="credMarcarImpressaAcao" data-args-click="${argsAttr(Number(c.credencialId), String(c.nome ?? ""))}">Marcar impressa</button>`,
         `<button class="btn-link" data-on-click="credNovaViaAcao" data-args-click="${argsAttr(Number(c.membroId), String(c.nome ?? ""))}">Nova via</button>`,

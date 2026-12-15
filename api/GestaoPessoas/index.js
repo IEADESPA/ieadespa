@@ -30,11 +30,12 @@ const { escaparLike } = require("../shared/ebdLgpd");
 const ficha = require("../shared/fichaMembro");
 // A matrícula da pessoa nova (uma regra só, com a fila de cadastros do passo 4): o menor número liberado ao juntar fichas que ninguém usa, senão a maior + 1.
 const matriculaNova = require("../shared/matriculaNova");
-const proximaMatricula = (pool) => matriculaNova.proximaMatricula(() => pool.request());
 const { ehMatriculaRepetida, ehCpfRepetido } = matriculaNova;
 // v10.1b passo 4 — a conferência do CPF repetido (no escopo: a ficha; fora: o caso à Secretaria Geral)
 const preCadastroDb = require("../shared/preCadastroDb");
 const MSG_CPF_REPETIDO = "Esse CPF já está na ficha de outra pessoa. Se for a mesma pessoa, as duas fichas precisam ser juntadas.";
+// #149 — a matrícula DIGITADA de pessoa nova que já é de outra ficha (ou que outro cadastro tomou no mesmo instante)
+const MSG_MATRICULA_EM_USO = (n) => `A matrícula ${n} já é de outra ficha. Nada foi gravado: confira o número (ou deixe o sistema gerar a matrícula).`;
 // #124 (04/12/2026, "tudo trava") — o nome completo, o e-mail e o celular também não repetem entre as fichas (shared/dadosUnicos.js e dadosUnicosDb.js)
 const dadosUnicos = require("../shared/dadosUnicos");
 const dadosUnicosDb = require("../shared/dadosUnicosDb");
@@ -187,7 +188,9 @@ module.exports = async function (context, req) {
   // ---- GET /api/pessoas/{membroId}?ver=cpf: o CPF inteiro — só a Secretaria Geral, e cada leitura fica registrada (CpfLeituras e a trilha) ----
   if (method === "GET" && req.query && req.query.ver === "cpf") {
     const alvoId = auth.idDeRota(membroIdRota);
-    if (!ehGeral(usuario)) {
+    // #147: a Secretaria Geral que CUIDA do cadastro ("pessoas" de verdade); quem só vê ("pessoas_ver"), mesmo na Geral, fica com o mascarado
+    const quemCuida = auth.visaoParaAgir(usuario, "pessoas");
+    if (!ehGeral(quemCuida)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Só a Secretaria Geral vê o CPF inteiro." } };
       return;
     }
@@ -198,7 +201,7 @@ module.exports = async function (context, req) {
     const alvo = (await pool.request().input("id", sql.Int, alvoId).query(`
       SELECT m.Cpf, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
       LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId WHERE m.MembroId = @id`)).recordset[0];
-    if (!alvo || !noEscopoDaPessoa(usuario, alvo.CongregacaoNome, alvo.ExtensaoNome)) {
+    if (!alvo || !noEscopoDaPessoa(quemCuida, alvo.CongregacaoNome, alvo.ExtensaoNome)) {
       context.res = { status: 403, body: FORA_DO_ESCOPO };
       return;
     }
@@ -409,7 +412,6 @@ module.exports = async function (context, req) {
       context.res = { status: 409, body: { sucesso: false, mensagem: matriculaNova.MSG_TRAVADA } };
       return;
     }
-    if (matriculaGerada) membroId = await proximaMatricula(pool);
     let destinoCongregacaoNome = null, destinoExtensaoNome = null;
     if (congregacaoId) {
       const c = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT TOP 1 Nome FROM Congregacoes WHERE CongregacaoId = @id`);
@@ -521,21 +523,21 @@ module.exports = async function (context, req) {
                                AND pdx.Status IN (N'JULGADO', N'EM_RECURSO')) THEN 1 ELSE 0 END AS TemExclusao,
              c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome, m.CongregacaoId AS CongregacaoIdAnterior, m.SituacaoMembro AS SituacaoAnterior
       FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId WHERE m.MembroId = @id`);
-    let existente = await lerExistente();
-    // a matrícula gerada nunca atualiza a ficha de outra pessoa: se o número foi tomado no meio do caminho, pede outro
-    for (let tentativa = 0; matriculaGerada && existente.recordset.length > 0 && tentativa < 5; tentativa++) {
-      membroId = await proximaMatricula(pool);
-      existente = await lerExistente();
-    }
-    if (matriculaGerada && existente.recordset.length > 0) {
-      context.res = { status: 409, body: { sucesso: false, mensagem: "Não foi possível gerar a matrícula agora. Tente de novo." } };
-      return;
-    }
+    // A matrícula gerada é sempre pessoa NOVA (nunca atualiza a ficha de outra pessoa): até a transação, ela não tem número (membroId fica nulo: a Extensão
+    // e o CPF são conferidos sem ficha própria, e não há trava da escada de uma ficha que ainda não existe; portão de 10/12/2026, M-1). O número sai dentro
+    // da transação, debaixo da trava da matrícula nova (#143, abaixo).
+    const existente = matriculaGerada ? { recordset: [] } : await lerExistente();
     const existia = existente.recordset.length > 0;
     // O alvo (se já existe) e o destino (a congregação/extensão para onde vai) precisam estar no escopo de quem altera. O alvo vem PRIMEIRO, antes de qualquer
     // consulta que dependa dos dados dele (a Extensão abaixo olha a Extensão atual da pessoa): fora do escopo, a resposta é a mesma, qualquer que seja o pedido.
     if (existia && !noEscopoDaPessoa(usuario, existente.recordset[0].CongregacaoNome, existente.recordset[0].ExtensaoNome)) {
       context.res = { status: 403, body: FORA_DO_ESCOPO };
+      return;
+    }
+    // #149 — a tela antiga avisa quando é pessoa NOVA (novaPessoa): a matrícula digitada que já é de outra ficha é recusada, nunca vira a edição daquela
+    // ficha (antes, a que outro cadastro acabava de criar com o mesmo número recebia o nome e os dados desta pessoa)
+    if (existia && corpo.novaPessoa === true) {
+      context.res = { status: 409, body: { sucesso: false, mensagem: MSG_MATRICULA_EM_USO(membroId) } };
       return;
     }
     if (extensaoId) {
@@ -849,7 +851,8 @@ module.exports = async function (context, req) {
     let licencaEncerrada = 0;
     const gravarNaTransacao = () => emTransacao(pool, async ({ rq, executor, transacao, desistir }) => {
       licencaEncerrada = 0;
-      if ((mexeNoHistorico || entrandoEmStatusTerminal || saindoDaLicenca) && !(await obterTrava(rq, `escada_${membroId}`))) { await desistir(); return "OCUPADA"; }
+      // (a matrícula gerada não tem ficha nem número até a trava da matrícula nova, abaixo: não há escada de outra pessoa para travar; M-1 do portão de 10/12)
+      if (!matriculaGerada && (mexeNoHistorico || entrandoEmStatusTerminal || saindoDaLicenca) && !(await obterTrava(rq, `escada_${membroId}`))) { await desistir(); return "OCUPADA"; }
       if (conferirLicencaFechada && ((await rq().input("id", sql.Int, membroId).query(SQL_LICENCA_ABERTA(" WITH (UPDLOCK, HOLDLOCK)"))).recordset || []).length) {
         await desistir();
         return "LICENCA_ABERTA";
@@ -865,6 +868,15 @@ module.exports = async function (context, req) {
       if (unicosQueMudam.nome !== undefined && (await dadosUnicosDb.nomeEmOutraFicha(rq, nome, existia ? Number(membroId) : null)) != null) {
         await desistir();
         return "NOME_REPETIDO";
+      }
+      // #143 — a matrícula gerada sai aqui, debaixo da trava da matrícula nova (a mesma do aceite da fila), DEPOIS da trava do nome: vários cadastros no mesmo
+      // instante gravam um de cada vez, cada um com o seu número (shared/matriculaNova.js)
+      if (matriculaGerada) {
+        // a espera fica abaixo do corte de 15 s do driver; o pedido da trava cortado mesmo assim (ETIMEOUT) também é "a trava não veio" (portão de 10/12, I-1)
+        const veio = await obterTrava(rq, matriculaNova.TRAVA_MATRICULA_NOVA, matriculaNova.ESPERA_TRAVA_MS)
+          .catch((e) => { if (e && e.code === "ETIMEOUT") return false; throw e; });
+        if (!veio) { await desistir(); return "MATRICULA_OCUPADA"; }
+        membroId = await matriculaNova.proximaMatricula(rq);
       }
       const gravacao = await gravarPessoa(preencher(rq()), prepEnd);
       if (!gravacao.gravou) { await desistir(); return "FICHA_MUDOU"; }
@@ -909,16 +921,23 @@ module.exports = async function (context, req) {
           context.res = { status: 200, body: { sucesso: false, mensagem: `${dadosUnicos.CAMPOS[campoRep].este} acabou de ser gravado em outra ficha. Confira e tente de novo.`, campoRepetido: campoRep } };
           return;
         }
-        // a matrícula gerada foi tomada por outro cadastro no mesmo instante: pede o próximo número e refaz a transação inteira com ele
-        if (matriculaGerada && ehMatriculaRepetida(e) && tentativa < 5) {
-          membroId = await proximaMatricula(pool);
-          continue;
+        // a matrícula gerada foi tomada no mesmo instante por quem não passa pela trava (o número digitado na tela antiga): refaz a transação inteira, que
+        // calcula o número de novo debaixo da trava
+        if (matriculaGerada && ehMatriculaRepetida(e) && tentativa < 5) continue;
+        // #149 — a matrícula DIGITADA de pessoa nova tomada no mesmo instante por outro cadastro: recusa sem 500 (o número é o de quem digitou: não troca)
+        if (!existia && !matriculaGerada && ehMatriculaRepetida(e)) {
+          context.res = { status: 409, body: { sucesso: false, mensagem: MSG_MATRICULA_EM_USO(membroId) } };
+          return;
         }
         throw e;
       }
     }
     if (desfecho === "OCUPADA") {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Outra alteração desta pessoa está em andamento. Tente de novo em instantes." } };
+      return;
+    }
+    if (desfecho === "MATRICULA_OCUPADA") {
+      context.res = { status: 409, body: { sucesso: false, mensagem: "Não foi possível gerar a matrícula agora. Tente de novo." } };
       return;
     }
     if (desfecho === "ULTIMO") {

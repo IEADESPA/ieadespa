@@ -6,7 +6,7 @@
 // padrão que a Geral mandou, as mudanças aceitas, os acrescentados, a ceia geral e os pontos de culto). A igreja sem agenda mandada valendo continua com
 // o texto antigo dela (Congregacoes.Horarios); se a agenda não puder ser lida, o site também fica com o texto antigo, e o erro vai para o log.
 const { sql } = require("./db");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const agendaDb = require("./estruturaAgendaDb");
 
 // O catálogo interno numera pra ordenar a administração ("11 - Nova Jerusalém"); esse número não tem sentido para o visitante do site.
@@ -25,7 +25,7 @@ const SELECT_PUBLICO = `
     JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome = 'Dirigente de Congregação'
     JOIN MembroReferencia m ON m.MembroId = l.MembroId
     WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = c.CongregacaoId
-      AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+      AND ${acessoVigente("l")}
     ORDER BY l.LiderancaId DESC
   ) dirigente
   WHERE c.Ativa = 1

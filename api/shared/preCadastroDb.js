@@ -14,7 +14,7 @@ const ficha = require("./fichaMembro");
 const matriculaNova = require("./matriculaNova");
 const { ehGeral, noEscopoDaPessoa, condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { secretariaLocalDe, cobreCongregacaoInteira } = require("./transferencias");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const { conferirDatasDaFicha } = require("./fichaEntrada");
 const dadosUnicos = require("./dadosUnicos");
 const dadosUnicosDb = require("./dadosUnicosDb");
@@ -105,7 +105,7 @@ async function origemDeQuemLanca(pool, usuario, congregacao) {
     SELECT CASE WHEN EXISTS (SELECT 1 FROM EbdTurmaProfessores tp JOIN EbdTurmas t ON t.TurmaId = tp.TurmaId
                              WHERE tp.MembroId = @m AND tp.Ativo = 1 AND t.Ativa = 1 AND t.CongregacaoId = @c)
                   OR EXISTS (SELECT 1 FROM Lideranca l WHERE l.MembroId = @m AND l.EscopoTipo = N'CONGREGACAO' AND l.EscopoId = @c
-                             AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE)))
+                             AND ${acessoVigente("l")})
                 THEN 1 ELSE 0 END AS pode`);
   return Number(r.recordset[0].pode) === 1 ? "LIDER" : null;
 }

@@ -33,6 +33,47 @@ export interface LoteGrafica {
   readonly folhasChegaram: number;
   readonly blocosChegaram: number;
   readonly folhasFaltam: number;
+  /** os blocos do pedido que a gráfica pulou (a chegada por faixas, #155) */
+  readonly pulados: number;
+}
+
+/** um lote da gráfica na lista "Os lotes" (#155; r27-lote-grafica e r28-lote-chegada; só a Tesouraria Geral). O pedido é primeiraFolha a
+ *  ultimaFolha; pulados = os blocos do pedido que não existem; menorFolha e maiorFolha contam também o que veio fora do pedido. */
+export interface LoteDaGrafica {
+  readonly id: number;
+  readonly serie: number;
+  readonly primeiraFolha: number;
+  readonly ultimaFolha: number;
+  readonly pedidos: number;
+  readonly criados: number;
+  readonly esperando: number;
+  readonly pulados: number;
+  readonly entregues: number;
+  readonly menorFolha: number;
+  readonly maiorFolha: number;
+  readonly chegadas: number;
+  /** o dia do cadastro, em Belém ("2026-01-10"): a chegada não vem antes dele */
+  readonly cadastro: string | null;
+}
+export interface ListaLotes { readonly lotes: readonly LoteDaGrafica[]; readonly proximaFolha: number }
+/** um trecho de blocos seguidos do lote: os que chegaram ou os que esperam a gráfica */
+export interface IlhaDoLote { readonly primeiraFolha: number; readonly ultimaFolha: number; readonly chegou: boolean }
+/** um bloco da ponta de um trecho (os dois primeiros e os dois últimos), com onde está */
+export interface BlocoDaBorda {
+  readonly numero: number; readonly primeiraFolha: number; readonly ultimaFolha: number;
+  readonly situacao: "na-geral" | "entregue" | "devolvido"; readonly congregacao: string | null;
+}
+/** a trilha do lote: o cadastro e cada chegada (as faixas, na chegada da r28) */
+export interface ItemTrilhaLote {
+  /** desfeita: a chegada desfeita (a auditoria guarda as faixas que saíram; o livro não tem mais a linha dela) */
+  readonly tipo: "cadastro" | "chegada" | "desfeita"; readonly quantidade: number | null; readonly quando: string | null; readonly por: string; readonly faixas: string | null;
+}
+export interface DetalheLote {
+  readonly lote: LoteDaGrafica;
+  readonly proximaFolha: number;
+  readonly ilhas: readonly IlhaDoLote[];
+  readonly borda: readonly BlocoDaBorda[];
+  readonly trilha: readonly ItemTrilhaLote[];
 }
 
 /** o quadro da direita: o lote da gráfica (Geral e área) ou "Seus blocos" (a congregação) */
@@ -432,7 +473,8 @@ export interface PainelRepasses {
   readonly repasses?: readonly Repasse[];
   readonly fechado?: boolean;
   /** o repasse que espera a Geral: os 4 primeiros Pix, o relatório que fecha (o último) e o número que o recibo vai ter (só a Geral vê) */
-  readonly esperando?: (Repasse & { readonly pixes: readonly PixDoRepasse[]; readonly reciboPrevisto: string | null }) | null;
+  /** parteGeral: a parte da Geral deste repasse, que sai do saldo da congregação no aceite (a decisão de 11/12/2026) */
+  readonly esperando?: (Repasse & { readonly pixes: readonly PixDoRepasse[]; readonly parteGeral: number; readonly reciboPrevisto: string | null }) | null;
   readonly proximo?: ProximoRepasse | null;
 }
 export type TomDoRelatorio = "verde" | "ouro" | "azul" | "verm" | "neutro";
@@ -451,11 +493,13 @@ export interface AreaRepasses {
     readonly comEla: number;
   }[];
 }
-/** o recibo do repasse aceito (financeiro/repasses/recibo): com o código; o QR volta com a 2ª leva */
+/** o recibo do repasse aceito (financeiro/repasses/recibo): o QR vem como o lado e o caminho do SVG */
 export interface ReciboRepasse {
   readonly congregacao: { readonly nome: string; readonly area: string | null };
   readonly repasse: Repasse;
   readonly codigo: string;
+  readonly url: string;
+  readonly qr: { readonly lado: number; readonly caminho: string };
   readonly doMes: readonly { readonly numero: number; readonly periodo: string; readonly recebido: number | null; readonly recibo: string | null; readonly situacao: string; readonly ultimo: boolean }[];
 }
 
@@ -484,6 +528,8 @@ export interface DadosDoRecibo {
   readonly aceitoPor: string | null;
   readonly emitido: string;
   readonly codigo: string | null;
+  readonly endereco: string;
+  readonly qr: { readonly lado: number; readonly caminho: string } | null;
 }
 
 // ---- o caixa único (parte 6; rodada 21, "r21-caixa", opção 1: só da Tesouraria Geral, em 4 passos) ----
@@ -524,7 +570,7 @@ export interface PainelCaixa {
 
 // ---- o saldo de cada congregação na Geral (parte 7; r26-saldo-congregacoes e o saldo de abertura do r27) ----
 
-export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "relatorio";
+export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "parte";
 /** uma linha do extrato sem mês: o dia ("02 a 08/01"), o que aconteceu e o saldo depois dela (centavos) */
 export interface LinhaExtrato {
   readonly tipo: TipoLinhaExtrato;
@@ -691,7 +737,14 @@ export type PainelAberturas = AberturasGeral | AberturasConselho | AberturasArea
 // ---- os centros de custo dos departamentos e das secretarias (issue #86, aprovado por ele em 03/12/2026: o painel do r21-tesouro, o livro como o
 // extrato do r27, o cartão de lançar do r21-caixa, passo 3). Só a Tesouraria Geral e o Conselho Fiscal veem; só a Geral lança. ----
 export type CategoriaEntrada = "OFERTA_CULTO" | "MENSALIDADES" | "OUTRA";
-export type TipoDoCentro = "DEPARTAMENTO" | "SECRETARIA";
+/** "GERAL": um dos 3 centros do tesouro (parte 9), que só aparecem no livro (o painel deles é o PainelTesouro) */
+export type TipoDoCentro = "DEPARTAMENTO" | "SECRETARIA" | "GERAL";
+/** uma linha de "Cada centro de custo" (partes/CentrosDoPainel.svelte): os departamentos e o tesouro */
+export interface LinhaCentroDoPainel {
+  readonly id: number; readonly nome: string; readonly sub: string; readonly icone: string; readonly saldo: number;
+  /** "+ R$ 4.712,58 hoje", "+ R$ 300,00 em janeiro"; null: nada entrou */
+  readonly mais: string | null;
+}
 export interface NumeroDepartamentos { readonly valor: number; readonly rotulo: string; readonly sub: string; readonly tom: "verde" | "verm" | "azul" | "ouro" }
 /** um centro no painel: o saldo (a soma do livro) e o que entrou e saiu no mês (o estornado não conta) */
 export interface CentroDepartamento {
@@ -763,4 +816,275 @@ export interface DepartamentoAbertura {
   readonly nome: string;
   readonly sub: string;
   readonly saldo: SaldoDoCentro | null;
+}
+
+// ---- o rateio (parte 8, issue #125; rodada 21, "r21-rateio", opção 1) ----
+/** os Parâmetros do rateio: os 60% da Geral em 3 centros; o dízimo do pastor em % dos 30% do Presidente */
+export interface PercentuaisRateio { readonly presidente: number; readonly tesouro: number; readonly convencao: number; readonly dizimoPastor: number }
+/** a divisão (centavos): o Presidente já sem o dízimo do pastor; a Convenção, o fundo + o dízimo do pastor */
+export interface DivisaoRateio {
+  readonly parteGeral: number; readonly presidente: number; readonly dizimoPastor: number; readonly tesouro: number; readonly fundo: number; readonly convencao: number;
+}
+/** um repasse conferido que ainda não foi rateado, com os 60% DELE (ele, 10/12/2026: "O rateio é por repasse, não do mês"): a página 1 */
+export interface RepasseParaRatear {
+  readonly id: number; readonly congregacao: string; readonly mes: string; readonly periodo: string;
+  /** "AAAA-MM-DDTHH:MM", a hora de Brasília */
+  readonly conferidoEm: string; readonly recibo: string; readonly parteGeral: number;
+}
+export interface PaginaUmRateio {
+  readonly hoje: string; readonly de: string; readonly ate: string; readonly percentuais: PercentuaisRateio;
+  readonly repasses: readonly RepasseParaRatear[]; readonly quantos: number; readonly alem: number; readonly naoAparecem: string;
+  /** o último rateio feito (o passo "2 Rateio feito" o abre) */
+  readonly ultimo: number | null;
+}
+export interface LinhaDoRateio extends DivisaoRateio {
+  readonly id: number; readonly repasse: number; readonly congregacao: string; readonly mes: string; readonly periodo: string; readonly recibo: string;
+  readonly estornado: boolean; readonly estornadoEm: string | null; readonly estornadoPor: string | null; readonly motivo: string | null;
+}
+export interface RateioFeito {
+  readonly hoje: string;
+  readonly rateio: { readonly id: number; readonly numero: string; readonly dia: string; readonly feitoEm: string; readonly feitoPor: string | null; readonly percentuais: PercentuaisRateio };
+  readonly total: DivisaoRateio; readonly ativas: number; readonly linhas: readonly LinhaDoRateio[];
+  readonly ultimoEstorno: { readonly rateio: number; readonly texto: string } | null;
+}
+/** uma linha da congregação e da área: um repasse do mês, o rateio que o dividiu e os 60% dele */
+export interface LinhaRateioDaCongregacao extends DivisaoRateio {
+  readonly id: number; readonly congregacao: string; readonly periodo: string; readonly conferido: string | null; readonly rateio: string; readonly rateioDia: string;
+}
+export interface RateioDaCongregacao {
+  readonly hoje: string; readonly mes: string; readonly total: DivisaoRateio; readonly linhas: readonly LinhaRateioDaCongregacao[];
+  readonly nivel: "local" | "area"; readonly congregacao: string | null; readonly congregacaoId: number | null; readonly area: string | null;
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string }[];
+}
+
+// ===== a situação do tesouro (parte 9, issue #126; rodada 21, "r21-tesouro", opção 1) =====
+export type CodigoDoTesouro = "GERAL_PRESIDENTE" | "GERAL_TESOURO" | "GERAL_CONVENCAO";
+/** um dos 3 centros de custo da Geral: o saldo (a soma do livro) e o que entrou hoje pelo rateio */
+export interface CentroDoTesouro {
+  readonly id: number; readonly codigo: CodigoDoTesouro; readonly ativo: boolean; readonly nome: string; readonly sub: string; readonly saldo: number; readonly hoje: number;
+}
+/** uma saída de hoje de um dos 3 centros (o valor com o sinal de menos) */
+export interface SaidaDoTesouro {
+  readonly id: number; readonly codigo: CodigoDoTesouro; readonly centro: string; readonly valor: number; readonly descricao: string; readonly estornado: boolean;
+}
+/** o que entrou hoje e no mês (centavos) */
+export interface HojeEMes { readonly hoje: number; readonly mes: number }
+/** o painel de hoje (a Tesouraria Geral e o Conselho Fiscal) */
+export interface PainelTesouro {
+  readonly hoje: string; readonly mes: string; readonly numeros: readonly NumeroDepartamentos[]; readonly percentuais: PercentuaisRateio;
+  readonly centros: readonly CentroDoTesouro[];
+  /** a soma das linhas que valem dos rateios de hoje; o número é o do último */
+  readonly rateioHoje: { readonly id: number; readonly numero: string; readonly quantos: number; readonly repasses: number; readonly total: DivisaoRateio } | null;
+  /** as 50 mais novas de hoje (a estornada aparece riscada); `totalSaidas`, quantas houve */
+  readonly saidas: readonly SaidaDoTesouro[]; readonly totalSaidas: number;
+  readonly convencao: { readonly fundo: HojeEMes; readonly dizimoPastor: HojeEMes };
+}
+
+// ===== a folha do mural (parte 10, issue #127; rodada 26, "r26-folha-mural", opção 1) =====
+/** uma linha do mural: o bloco, a folha e o nome (nunca o valor); a marca diz como se desenha */
+export interface LinhaDoMural { readonly bloco: string; readonly folha: string; readonly texto: string; readonly marca: "nome" | "semNome" | "posterior" | "anterior" | "folha" }
+/** uma folha do papel: 50 linhas no máximo; o código (o do recibo que fechou o mês com o número da folha) e o QR da conferência pública */
+export interface FolhaDoMural {
+  readonly n: number; readonly codigo: string; readonly linhas: readonly LinhaDoMural[]; readonly quantas: number; readonly primeira: string | null; readonly ultima: string | null;
+  readonly url?: string; readonly qr?: { readonly lado: number; readonly caminho: string };
+}
+/** o mural de um mês fechado (finMural.montarMural): as contas e as assinaturas vão na última folha */
+export interface MuralDoMes {
+  readonly congregacao: string; readonly mes: string; readonly mesNome: string; readonly cabecalho: { readonly titulo: string; readonly sub: string };
+  readonly total: number; readonly folhas: readonly FolhaDoMural[];
+  readonly contas: { readonly titulo: string; readonly linhas: readonly { readonly rotulo: string; readonly valor: number; readonly forte: boolean }[] };
+  readonly assinaturas: readonly { readonly nome: string; readonly papel: string }[];
+  /** as folhas de outro mês: as que vieram marcadas "mês posterior" do anterior, as do mês seguinte e as que somaram no anterior */
+  readonly marcas: { readonly veio: readonly string[]; readonly posterior: readonly string[]; readonly anterior: readonly string[] };
+}
+/** o que a rota financeiro/mural devolve */
+export interface RespostaDoMural {
+  readonly congregacao: { readonly id: number; readonly nome: string; readonly area: string | null };
+  /** as congregações do seletor (vazio quando é uma só) */
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly area: string | null }[];
+  readonly vazio: boolean; readonly mes: string | null; readonly mural: MuralDoMes | null;
+  /** o endereço da página pública que o papel mostra ("app.ieadespa.org.br/conferir-financeiro.html") */
+  readonly endereco: string;
+}
+
+// ===== Monte o seu gráfico (parte 12, issue #128; rodada 20, "r20-relatorios", opção 3: a aba "Meus gráficos" da Visão geral) =====
+/** o nível do gráfico, como o servidor diz: a Igreja toda (a Tesouraria Geral e o Conselho Fiscal), a área ou a congregação */
+export type NivelDoGrafico = "geral" | "area" | "local";
+/** os números que se escolhem (os 3 centros da Geral só na Igreja toda) */
+export type ChaveDoNumero = "tesouro" | "presidente" | "convencao" | "retido" | "arrecadado" | "chegou" | "despesas" | "dizimos" | "ofertas";
+export type JeitoDoGrafico = "barras" | "linhas" | "faixas";
+/** o período: o mês, os 6 meses ou o ano (os 13 meses, com o mesmo mês do ano anterior) até o mês escolhido */
+export type PeriodoDoGrafico = "mes" | "6meses" | "ano";
+export type PorDoGrafico = "total" | "area" | "congregacao";
+/** a montagem: o que se guarda em "Meus gráficos" */
+export interface MontagemDoGrafico {
+  readonly numeros: readonly ChaveDoNumero[]; readonly jeito: JeitoDoGrafico; readonly periodo: PeriodoDoGrafico; readonly por: PorDoGrafico;
+}
+/** os valores de um mês de uma congregação (centavos), dos repasses aceitos; os 3 centros, do rateio, só na Igreja toda */
+export type LinhaDoGrafico = { readonly congregacaoId: number; readonly mes: string } & { readonly [K in ChaveDoNumero]?: number };
+export interface GraficoGuardado { readonly id: number; readonly nome: string; readonly montagem: MontagemDoGrafico }
+/** o que a rota financeiro/graficos devolve */
+export interface RespostaDosGraficos {
+  readonly nivel: NivelDoGrafico;
+  /** "Igreja toda", o nome da área ou o da congregação */
+  readonly rotulo: string;
+  /** o mês até onde vai ("2026-10-01") e os 13 meses da janela, do mais velho ao mais novo */
+  readonly ate: string; readonly meses: readonly string[];
+  readonly numeros: readonly { readonly chave: ChaveDoNumero; readonly rotulo: string }[];
+  readonly padrao: readonly ChaveDoNumero[]; readonly por: readonly PorDoGrafico[];
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly area: string | null }[];
+  readonly linhas: readonly LinhaDoGrafico[];
+  readonly guardados: readonly GraficoGuardado[]; readonly maxGuardados: number;
+}
+
+// ===== O fechamento do mês pelo Conselho Fiscal (parte 11b, issue #135; rodada 28, "r28-fechamento", com o "reabrir" da r27) =====
+/** o nível de quem vê, como o servidor diz */
+export type NivelDoFechamento = "conselho" | "geral" | "area" | "local";
+export type EstadoDaNota = "travada" | "problema" | "conferencia";
+export type EstadoDoMesFechamento = "aberto" | "fechado" | "reaberto";
+export interface ConselheiroFech { readonly id: number; readonly nome: string }
+/** a conferência de cada conselheiro na rodada de agora (null: ainda não conferiu) */
+export interface VotoDaNota { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "CONFERE" | "PROBLEMA" | null; readonly em: string | null }
+/** uma nota da auditoria: um repasse aceito (R12) ou uma entrada ou saída da Geral (M34); valores em centavos; dia "AAAA-MM-DD" */
+export interface NotaFech {
+  readonly id: string; readonly tipo: "REPASSE" | "MOVIMENTO"; readonly tipoMovimento: "ENTRADA" | "SAIDA" | "ESTORNO" | null;
+  readonly natureza: "entrada" | "despesa" | "estorno"; readonly dia: string | null; readonly titulo: string; readonly valor: number;
+  readonly lancadaPor: { readonly id: number; readonly nome: string; readonly de: string }; readonly centro: string; readonly categoria: string | null;
+  readonly congregacaoId: number | null; readonly comprovante: boolean; readonly arquivo: string | null; readonly estornada: boolean; readonly recibo: string | null;
+  /** conta no fechamento (o repasse da congregação que ainda não fechou o relatório não segura o mês) */
+  readonly conta: boolean;
+  readonly estado: EstadoDaNota; readonly confere: number; readonly travadaEm: string | null;
+  readonly problema: { readonly membro: number; readonly nome: string; readonly motivo: string; readonly em: string } | null;
+  readonly votos: readonly VotoDaNota[];
+  readonly correcao: { readonly id: number; readonly antes: number; readonly depois: number; readonly aceitas: number } | null;
+  readonly correcoes: number;
+  readonly possoConferir: boolean; readonly possoResponder: boolean; readonly possoPedirCorrecao: boolean;
+}
+export interface VotoDaCorrecao { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "ACEITA" | "RECUSA" | null; readonly motivo: string | null; readonly em: string | null }
+export interface CorrecaoPedida {
+  readonly id: number; readonly nota: string; readonly titulo: string; readonly antes: number; readonly depois: number; readonly justificativa: string;
+  readonly pedidaPor: { readonly id: number; readonly nome: string }; readonly pedidaEm: string; readonly situacao: "PEDIDA" | "ACEITA" | "RECUSADA";
+  readonly votos: readonly { readonly membro: number; readonly nome: string; readonly voto: "ACEITA" | "RECUSA"; readonly motivo: string | null; readonly em: string }[];
+  readonly possoVotar: boolean;
+}
+export interface ItemDaLista { readonly ok: boolean; readonly titulo: string; readonly detalhe: string }
+export interface VotoDoFinal { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "FECHAR" | "AINDA_NAO" | null; readonly motivo: string | null; readonly em: string | null }
+export interface ReaberturaFech {
+  readonly id: number; readonly motivo: string; readonly pedidaPor: { readonly id: number; readonly nome: string }; readonly pedidaEm: string;
+  readonly situacao: "PEDIDA" | "REABERTA" | "NEGADA"; readonly decididaEm: string | null;
+  /** a data da reunião do Ministério ("AAAA-MM-DD") e a ata, se houver */
+  readonly ministerio: string | null; readonly ata: { readonly arquivo: string } | null; readonly ministerioEm: string | null;
+  readonly votos: readonly { readonly membro: number; readonly nome: string; readonly voto: "REABRIR" | "NAO"; readonly em: string }[];
+}
+export interface CongregacaoDoFech {
+  readonly id: number; readonly nome: string; readonly area: string | null; readonly notas: number; readonly travadas: number; readonly conferencia: number;
+  readonly problema: number; readonly correcoes: number;
+}
+/** o que a rota financeiro/fechamento devolve: o mês da auditoria ("AAAA-MM"), as notas e, para o Conselho e a Geral, o voto final e o último mês fechado */
+export interface PainelFechamento {
+  readonly nivel: NivelDoFechamento; readonly hoje: string; readonly mes: string; readonly estado: EstadoDoMesFechamento; readonly fechadoEm: string | null;
+  readonly rodada: number; readonly maioria: number; readonly conselheiros: readonly ConselheiroFech[]; readonly souConselheiro: boolean;
+  readonly notas: readonly NotaFech[]; readonly correcoesPedidas: readonly CorrecaoPedida[];
+  readonly area?: string | null; readonly congregacao?: string | null; readonly congregacoes?: readonly CongregacaoDoFech[];
+  readonly final?: {
+    readonly acabou: boolean; readonly anteriorFechado: boolean; readonly prestacaoEm: string | null;
+    readonly lista: { readonly itens: readonly ItemDaLista[]; readonly pronto: boolean };
+    readonly votos: readonly VotoDoFinal[]; readonly possoVotar: boolean;
+  };
+  readonly ultimoFechado?: { readonly mes: string; readonly fechadoEm: string | null; readonly reabertura: ReaberturaFech | null } | null;
+}
+/** uma nota com a trilha (o pedido de correção e o Conselho que confere o pedido) */
+export interface NotaComTrilha {
+  readonly hoje: string; readonly mes: string; readonly mesFechado: boolean; readonly conselheiros: readonly ConselheiroFech[]; readonly nota: NotaFech;
+  readonly trilha: readonly { readonly em: string; readonly quem: string; readonly texto: string }[];
+  readonly correcao: (Omit<CorrecaoPedida, "votos" | "nota" | "titulo"> & { readonly votos: readonly VotoDaCorrecao[] }) | null;
+}
+
+// ---- o relatório do mês fechado, a aba "Relatório do sistema" (parte 11b, issue #135; rodada 37, "r37-relatorio") ----
+export type NivelDoRelatorio = "local" | "area" | "geral" | "conselho";
+export interface RepasseDoRelatorio { readonly numero: number; readonly de: string | null; readonly ate: string | null; readonly aceitoEm: string | null; readonly recibo: string | null; readonly valor: number }
+export interface DinheiroDoRelatorio {
+  readonly dizimos: number; readonly ofertaCulto: number; readonly ofertaVoluntaria: number; readonly nDizimos: number; readonly nCulto: number; readonly nVoluntaria: number;
+  readonly nRepasses: number; readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number; readonly provisorio: boolean;
+}
+export interface ConselhoDoRelatorio {
+  readonly estado: string; readonly fechadoEm: string | null; readonly prestacaoEm: string | null; readonly votos?: readonly string[]; readonly notas?: number; readonly travadas?: number;
+}
+/** o relatório de uma congregação num mês (os dias em "AAAA-MM-DD"; o dinheiro em centavos; dinheiro null = o relatório ainda não fechou) */
+export interface RelatorioDoSistema {
+  readonly hoje: string; readonly mes: string; readonly nivel: NivelDoRelatorio; readonly lista: boolean;
+  readonly congregacao: { readonly id: number; readonly nome: string; readonly area: string | null };
+  readonly repasses: readonly RepasseDoRelatorio[];
+  readonly fechou: { readonly dia: string | null; readonly numero: number; readonly recibo: string | null } | null;
+  readonly dinheiro: DinheiroDoRelatorio | null;
+  readonly folhas: { readonly primeira: number; readonly ultima: number; readonly posterior: number } | null;
+  readonly conselho: ConselhoDoRelatorio;
+  readonly vaiCom: string | null;
+  readonly reabrir: { readonly podePedir: boolean; readonly pedido: boolean } | null;
+}
+export interface ItemDoRelatorio {
+  readonly id: number; readonly nome: string; readonly area: string | null; readonly arrecadado: number | null; readonly liquido: number | null; readonly parteGeral: number | null;
+  readonly fechouEm: string | null; readonly vaiCom: string | null;
+}
+/** a lista das congregações num mês (a área, a Geral e o Conselho Fiscal) */
+export interface ListaDoRelatorio {
+  readonly hoje: string; readonly mes: string; readonly nivel: NivelDoRelatorio; readonly itens: readonly ItemDoRelatorio[];
+  readonly numeros: { readonly fechados: number; readonly total: number; readonly ultimoAceito: string | null; readonly vaiCom: readonly { readonly nome: string; readonly area?: string | null }[] };
+  readonly conselho: ConselhoDoRelatorio;
+}
+
+// ---- Para o contador (parte 13, issue #129; rodada 21, "r21-contador", com as respostas dele de 08/12/2026) ----
+/** cada mês do ano numa linha: fechado pelo Conselho Fiscal; o 1º que falta fechar; outro que já começou; ainda não começou */
+export type EstadoDoMesContador = "fechado" | "agora" | "aberto" | "depois";
+export type ChaveDoPacote = "diario" | "razao" | "balancetes" | "base" | "extratos" | "comprovantes" | "patrimonio";
+/** pronto até o mês; nenhum mês fechado ainda; sai depois de dezembro; ainda não está no sistema */
+export type EstadoDoPacote = "pronto" | "nenhum" | "depois" | "ainda-nao";
+export type ItemEntregue = "PACOTE" | "ECD" | "ECF" | "DEMONSTRACOES";
+export interface MesDoContador { readonly mes: string; readonly estado: EstadoDoMesContador }
+export interface SituacaoDoPacote { readonly itens: readonly { readonly chave: ChaveDoPacote; readonly estado: EstadoDoPacote }[]; readonly emDia: number }
+/** o que foi entregue (a mais nova de cada item): o dia, quem anotou e, no pacote, até que mês ia */
+export interface EntregaDoContador { readonly dia: string; readonly por: string; readonly ateMes?: number }
+export type EntregasDoAno = Partial<Record<ItemEntregue, EntregaDoContador>>;
+export interface EscritorioContabil { readonly escritorio: string; readonly contador: string | null }
+/** o ano de que a tela fala: os 12 meses, até que mês o pacote está pronto e os prazos (o pacote em janeiro; a ECD e a ECF do ano seguinte) */
+export interface AnoDoContador {
+  readonly hoje: string; readonly ano: number; readonly anos: readonly number[]; readonly meses: readonly MesDoContador[]; readonly ateMes: number; readonly fechados: number;
+  readonly prazos: { readonly pacote: string; readonly ecd: string; readonly ecf: string };
+}
+/** a Tesouraria Geral: o ano numa linha, o pacote, o escritório e as entregas do ano e do ano passado */
+export interface ContadorDaGeral extends AnoDoContador {
+  readonly nivel: "geral"; readonly pacote: SituacaoDoPacote; readonly escritorio: EscritorioContabil | null; readonly entregas: EntregasDoAno;
+  readonly anoPassado: { readonly ano: number; readonly entregas: EntregasDoAno };
+}
+/** o que falta de uma congregação: os meses que acabaram sem o relatório fechado (vaiCom: o Conselho já fechou o mês, ele vai com o seguinte) */
+export interface CongregacaoDoContador {
+  readonly id: number; readonly nome: string; readonly area: string | null; readonly repasses: number; readonly relatorios: number; readonly ate: string | null;
+  readonly pendentes: readonly { readonly mes: string; readonly vaiCom: string | null }[];
+}
+/** a área (a lista das congregações dela, ou uma só) e a congregação (o que falta dela) */
+export interface ContadorDasCongregacoes extends AnoDoContador {
+  readonly nivel: "local" | "area"; readonly area: string | null; readonly total: number; readonly umaSo: boolean;
+  readonly todas: readonly { readonly id: number; readonly nome: string; readonly area: string | null }[];
+  readonly congregacoes: readonly CongregacaoDoContador[];
+}
+export interface LinhaDoResultado { readonly rotulo: string; readonly valor: number }
+/** o resultado do período no regime de caixa (os centavos) */
+export interface ResultadoDoPeriodo {
+  readonly receitas: readonly LinhaDoResultado[]; readonly despesas: readonly LinhaDoResultado[]; readonly totalReceitas: number; readonly totalDespesas: number; readonly superavit: number;
+}
+/** o resumo que abre ao mandar (a Geral) */
+export interface ResumoDoContador extends AnoDoContador {
+  readonly mesesDoPacote: readonly string[]; readonly pacote: SituacaoDoPacote; readonly escritorio: EscritorioContabil | null; readonly resultado: ResultadoDoPeriodo;
+}
+export interface LinhaDoDiario {
+  readonly dia: string; readonly tipo: string; readonly historico: string; readonly onde: string; readonly entrada: number; readonly saida: number; readonly entreCentros: number;
+}
+export interface RazaoDoCentro {
+  readonly centro: string; readonly saldoInicial: number; readonly saldoFinal: number;
+  readonly linhas: readonly { readonly dia: string; readonly tipo: string; readonly historico: string; readonly valor: number; readonly saldo: number }[];
+}
+export interface BalanceteDoMes { readonly mes: string; readonly resultado: ResultadoDoPeriodo; readonly saldos: readonly { readonly centro: string; readonly saldo: number }[] }
+/** o pacote inteiro, para a planilha: o diário, o razão, os balancetes e o resultado */
+export interface PacoteDoContador extends ResumoDoContador {
+  readonly diario: readonly LinhaDoDiario[]; readonly razao: readonly RazaoDoCentro[]; readonly balancetes: readonly BalanceteDoMes[];
 }

@@ -9,6 +9,8 @@ import type { EscopoTela } from "./tipos";
 /** a Geral, a área, a congregação e o Conselho Fiscal (quem tem só a permissão do Conselho Fiscal: confere os saldos de abertura e lê os relatórios) */
 export type Nivel = "geral" | "area" | "local" | "conselho";
 export type AbaBlocos = "blocos" | "folhas" | "livro";
+/** as telas do lote da gráfica (#155): cadastrar (r27-lote-grafica), a chegada e os blocos que vieram (r28-lote-chegada); só a Tesouraria Geral */
+export type TelaLote = { readonly parte: "cadastrar" } | { readonly parte: "chegada" | "blocos"; readonly id: number; /** a mensagem da chegada recém-confirmada */ readonly feito?: string };
 
 /** os itens do menu (a chave é a tela; o rótulo e o ícone são os do desenho aprovado) */
 export type ChaveMenu =
@@ -17,7 +19,7 @@ export type ChaveMenu =
   | "resumo-planejamento" | "orcamento" | "campanhas" | "obras" | "pdq"
   | "resumo-patrimonio" | "patrimonio" | "imoveis" | "frota" | "cessoes" | "receitas-acessorias"
   | "resumo-repasses" | "prebenda" | "caixa" | "repasses" | "repasses-area" | "rateio"
-  | "resumo-relatorios" | "visao-geral" | "situacao-tesouro" | "demonstracoes" | "relatorio-mes" | "consolidado" | "consolidado-area"
+  | "resumo-relatorios" | "visao-geral" | "situacao-tesouro" | "demonstracoes" | "relatorio-mes" | "consolidado" | "consolidado-area" | "contador"
   | "resumo-regras" | "plano-contas" | "tipos" | "parametros" | "parametros-monetarios" | "imunidade";
 
 export interface ItemMenu { readonly chave: ChaveMenu; readonly rotulo: string; readonly icone: string; readonly niveis: readonly Nivel[] }
@@ -59,12 +61,14 @@ export const MENU: readonly GrupoMenu[] = [
   { nome: "Pessoas e repasses", icone: "seta", itens: [
     it("resumo-repasses", "Resumo dos repasses", "grafico"), it("prebenda", "Prebenda", "pessoa", G), it("caixa", "Caixa único", "bandeja", G),
     it("repasses", "Repasses", "seta"),
-    it("repasses-area", "Repasses da área", "pasta", GA), it("rateio", "Rateio geral", "balanca", G)
+    it("repasses-area", "Repasses da área", "pasta", GA), it("rateio", "Rateio geral", "balanca")
   ] },
   { nome: "Relatórios", icone: "grafico", itens: [
     it("resumo-relatorios", "Resumo dos relatórios", "grafico", TC), it("visao-geral", "Visão geral", "grafico", TC), it("situacao-tesouro", "Situação do tesouro", "grafico", TC),
     it("demonstracoes", "Demonstrações", "doc", TC), it("relatorio-mes", "Relatório do mês", "doc", TC), it("consolidado", "Consolidado", "grafico", GA),
-    it("consolidado-area", "Consolidado da área", "pasta", GA)
+    it("consolidado-area", "Consolidado da área", "pasta", GA),
+    // a parte 13 (r21-contador, issue #129): a Geral manda o pacote; a área e a congregação veem o que falta delas no ano
+    it("contador", "Para o contador", "maleta")
   ] },
   { nome: "Regras e cadastros", icone: "engrenagem", itens: [
     it("resumo-regras", "Resumo das regras", "grafico"), it("plano-contas", "Plano de contas", "pasta"), it("tipos", "Tipos de entrada e saída", "planilha"),
@@ -84,7 +88,8 @@ export function menuDoNivel(n: Nivel, comConselho = false): readonly GrupoMenu[]
 
 /** as telas do módulo: as construídas e o aviso "em construção" de um item do menu */
 export type Rota =
-  | { readonly tela: "blocos"; readonly aba: AbaBlocos; /** no livro: abre o "Registrar saída" já com esta folha (o bloco que voltou em parte) */ readonly saida?: number }
+  | { readonly tela: "blocos"; readonly aba: AbaBlocos; /** no livro: abre o "Registrar saída" já com esta folha (o bloco que voltou em parte) */ readonly saida?: number;
+      /** o lote da gráfica, por cima das abas (#155) */ readonly lote?: TelaLote }
   | { readonly tela: "lancamentos" }
   | { readonly tela: "caixa" }
   | { readonly tela: "repasses" }
@@ -93,12 +98,18 @@ export type Rota =
   | { readonly tela: "saldo-geral" }
   | { readonly tela: "saldos-abertura" }
   | { readonly tela: "departamentos"; /** o livro de um centro (sem: o painel do mês) */ readonly centro?: number }
+  | { readonly tela: "rateio"; /** a página 2 de um rateio (só a Geral); sem: a página 1 (ou a congregação e a área) */ readonly id?: number }
+  | { readonly tela: "situacao-tesouro"; /** o livro de um dos 3 centros da Geral (sem: o painel; a congregação e a área, os 60% delas) */ readonly centro?: number }
+  | { readonly tela: "relatorio-mes" }
+  | { readonly tela: "visao-geral" }
+  | { readonly tela: "contador" }
+  | { readonly tela: "fechamento"; /** "reabrir": abre direto em reabrir o último mês fechado (o Relatório do mês do Conselho Fiscal leva para lá) */ readonly vista?: "reabrir" }
   | { readonly tela: "obra"; readonly item: ChaveMenu };
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
 const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura",
-  "departamentos"]);
+  "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "visao-geral", "fechamento", "contador"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -113,6 +124,12 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "saldo-geral") return { tela: "saldo-geral" };
   if (o.tela === "saldos-abertura") return { tela: "saldos-abertura" };
   if (o.tela === "departamentos") return typeof o.centro === "number" && Number.isInteger(o.centro) && o.centro > 0 ? { tela: "departamentos", centro: o.centro } : { tela: "departamentos" };
+  if (o.tela === "rateio") return typeof o.id === "number" && Number.isInteger(o.id) && o.id > 0 ? { tela: "rateio", id: o.id } : { tela: "rateio" };
+  if (o.tela === "situacao-tesouro") return typeof o.centro === "number" && Number.isInteger(o.centro) && o.centro > 0 ? { tela: "situacao-tesouro", centro: o.centro } : { tela: "situacao-tesouro" };
+  if (o.tela === "relatorio-mes") return { tela: "relatorio-mes" };
+  if (o.tela === "visao-geral") return { tela: "visao-geral" };
+  if (o.tela === "contador") return { tela: "contador" };
+  if (o.tela === "fechamento") return o.vista === "reabrir" ? { tela: "fechamento", vista: "reabrir" } : { tela: "fechamento" };
   if (o.tela === "obra" && typeof o.item === "string" && ITENS.has(o.item) && !CONSTRUIDAS.has(o.item as ChaveMenu)) return { tela: "obra", item: o.item as ChaveMenu };
   return null;
 }
@@ -136,7 +153,10 @@ export function irItem(chave: ChaveMenu): void {
     : chave === "repasses" ? { tela: "repasses" }
     : chave === "repasses-area" ? { tela: "repasses-area" }
     : chave === "saldo-congregacoes" ? { tela: "saldo-congregacoes" } : chave === "saldo-geral" ? { tela: "saldo-geral" }
-    : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : chave === "departamentos" ? { tela: "departamentos" } : { tela: "obra", item: chave });
+    : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : chave === "departamentos" ? { tela: "departamentos" } : chave === "rateio" ? { tela: "rateio" }
+    : chave === "situacao-tesouro" ? { tela: "situacao-tesouro" } : chave === "relatorio-mes" ? { tela: "relatorio-mes" }
+    : chave === "visao-geral" ? { tela: "visao-geral" } : chave === "fechamento" ? { tela: "fechamento" } : chave === "contador" ? { tela: "contador" }
+    : { tela: "obra", item: chave });
 }
 
 /** o que a tela de agora pede à barra do alto: o título no celular ("Lançar") e o passo a mais do caminho, com o voltar (a área que abriu a

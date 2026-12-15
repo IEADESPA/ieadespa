@@ -123,9 +123,13 @@
 // index.html, o meus-dados.js e o casca.js. Acima da v110 da main e da v111 que um ramo em construção sobre a main pode pegar, para não colidir.
 // v116 (10/12/2026): o ramo de produção do Membros de 10/12 (o “só ver” do cadastro, #147, e o acesso até uma data, #148, mudam o index.html,
 // o script.js, o permissoes.js e o pessoas.js). A 2ª leva do Financeiro usa a v117 e o lote, a v118, para não colidir.
+// v117 (10/12/2026): o ramo de produção da 2ª leva do Financeiro (a v106) com a main (a v115: a 1ª leva e o Membros) mesclada; em 11/12,
+// com a main de novo (a v116 do Membros). Acima da v116 da main, para não colidir.
 // v120 (11/12/2026): a main de 11/12 (o Membros e o Financeiro da 1ª leva) mesclada no ramo da Estrutura (v94): os dois lados mudaram a casca, o
 // script.js, o index.html e o meus-dados.js. Acima da v117 da 2ª leva do Financeiro e da v118 do lote, para não colidir.
-const CACHE_NOME = "ieadespa-app-shell-v120";
+// v121 (15/12/2026): a main de 15/12 (a 2ª leva do Financeiro e o lote, a v117) mesclada no ramo da Estrutura (a v120): os dois lados mudaram a casca
+// (o registrarAcoes) e as páginas públicas de conferir. Acima da v120 do ramo e da v119 do Membros no celular, para não colidir.
+const CACHE_NOME = "ieadespa-app-shell-v121";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {
@@ -160,6 +164,8 @@ self.addEventListener("fetch", (evento) => {
   if (url.pathname === "/conferir.html" || url.pathname === "/conferir.js") return;
   // Estrutura F4 (04/12/2026) — a página pública do QR do termo de posse também passa direto: o endereço leva o código de conferência do termo
   if (url.pathname === "/conferir-termo.html" || url.pathname === "/conferir-termo.js") return;
+  // FASE 10, Financeiro, parte 10 (#127) — a página pública do QR do recibo do repasse e das folhas do mural também passa direto: o endereço leva o código do papel
+  if (url.pathname === "/conferir-financeiro.html" || url.pathname === "/conferir-financeiro.js") return;
   // v9.5 — a página do mapa do Google (moldura com sandbox) passa direto: nunca cai no index.html nem fica guardada
   if (url.pathname.startsWith("/mapa-territorial.")) return;
 

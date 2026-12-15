@@ -6,7 +6,7 @@
 // contagem de certidões e, no pedido, quem foi avisado — nunca o motivo, o resultado, o parecer nem o hash.
 const { sql } = require("./db");
 const { registrarAuditoria } = require("./auditoria");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const va = require("./vistoriaAntecedentes");
 const canaisDb = require("./canaisDb");
 
@@ -156,7 +156,7 @@ async function liderancasSemVistoria(pool) {
     SELECT m.MembroId, m.Nome, c.Nome AS CongregacaoNome, STRING_AGG(p.Nome, N', ') WITHIN GROUP (ORDER BY p.Nome) AS Cargos,
            (SELECT TOP 1 v.Resultado FROM VistoriasAntecedentes v WHERE v.MembroId = m.MembroId AND ${VALE_SQL} ORDER BY v.VistoriaId DESC) AS UltimoResultado
     FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
-    WHERE (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE)) AND m.Status = 'ATIVO'
+    WHERE ${acessoVigente("l")} AND m.Status = 'ATIVO'
       AND NOT EXISTS (SELECT 1 FROM VistoriasAntecedentes v WHERE v.MembroId = m.MembroId AND v.Resultado <> 'RECUSA' AND ${VALE_SQL})
     GROUP BY m.MembroId, m.Nome, c.Nome ORDER BY m.Nome`);
   return r.recordset.map(x => ({ membroId: x.MembroId, nome: x.Nome, congregacaoNome: x.CongregacaoNome || null, cargos: x.Cargos, ultimoResultado: x.UltimoResultado || null, recusou: x.UltimoResultado === "RECUSA" }));

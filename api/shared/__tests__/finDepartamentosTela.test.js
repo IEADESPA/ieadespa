@@ -13,7 +13,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
 const NOMES_LANC = ["reais", "emReais", "diaComSemana", "nomeDoMes", "centavos", "soValor"];
 const NOMES = ["subDoTituloDepartamentos", "iconeDoCentro", "barrasDosCentros", "linhaDaEntrada", "linhaDaSaida", "valorComSinal", "tomDoValor",
   "quantasLinhas", "notaDoCentro", "tituloDoCartao", "botaoDoCartao", "rotuloDaDescricao", "precisaDaFoto", "dicaDaFoto", "linhaParaEstornar", "CATEGORIAS_DA_ENTRADA", "subDaLinhaDoLivro", "rotuloDoSaldoDoCentro", "subDoSaldoDoCentro",
-  "avisoDaLista", "lerPainelDepartamentos"];
+  "avisoDaLista", "lerPainelDepartamentos", "lerLivroDoCentro", "lancarNoCentro", "estornarNoCentro", "lerComprovanteDoMovimento", "LIVROS"];
 const chamadas = [];
 
 function carregar() {
@@ -82,6 +82,25 @@ describe("o livro (o extrato do r27)", () => {
   test("a caixa do saldo do centro, como a \"É dela, na Geral\" do extrato do r27", () => {
     expect([T.rotuloDoSaldoDoCentro("DEPARTAMENTO"), T.rotuloDoSaldoDoCentro("SECRETARIA")]).toEqual(["É do departamento, na Geral", "É da secretaria, na Geral"]);
     expect([T.subDoSaldoDoCentro(false), T.subDoSaldoDoCentro(true)]).toEqual(["a Geral não pode gastar", "a Geral não gasta"]);
+    // o livro de um dos 3 centros do tesouro (parte 9, #126): o dinheiro é da Geral; a caixa diz só o saldo do centro
+    expect(T.rotuloDoSaldoDoCentro("GERAL")).toBe("O saldo do centro de custo");
+    expect([T.subDoSaldoDoCentro(false, "GERAL"), T.subDoSaldoDoCentro(true, "GERAL")]).toEqual(["na conta geral", "na conta geral"]);
+  });
+  test("o mesmo livro serve aos departamentos e ao tesouro (parte 9, #126): o endereço, a volta, o que se lança e quem lança", () => {
+    expect(json(T.LIVROS)).toEqual({
+      departamentos: { base: "/financeiro/centros-custo", tituloCelular: "Deptos. e secretarias", voltar: "Todos os departamentos", tipos: ["ENTRADA", "SAIDA"],
+        botaoCelular: "Lançar uma entrada ou uma saída", exemploDaSaida: "o aluguel do ônibus do congresso", exemploDoMotivo: "lançada em dobro; a nota era de outro departamento",
+        naoLanca: "Quem lança no livro dos departamentos e das secretarias é a Tesouraria Geral. O Conselho Fiscal confere." },
+      tesouro: { base: "/financeiro/tesouro", tituloCelular: "Situação do tesouro", voltar: "Situação do tesouro", tipos: ["SAIDA"],
+        botaoCelular: "Lançar uma saída", exemploDaSaida: "a energia da Sede administrativa", exemploDoMotivo: "lançada em dobro; a nota era de outro centro de custo",
+        naoLanca: "Quem lança no tesouro é a Tesouraria Geral. O Conselho Fiscal confere." }
+    });
+    chamadas.length = 0;
+    void T.lerLivroDoCentro(2, null); void T.lerLivroDoCentro(2, null, T.LIVROS.tesouro.base);
+    void T.lancarNoCentro("SAIDA", { centro: 2, dia: "2027-01-15", categoria: null, valor: "780,00", descricao: "energia", comprovante: null }, T.LIVROS.tesouro.base);
+    void T.estornarNoCentro(9, "em dobro", T.LIVROS.tesouro.base); void T.lerComprovanteDoMovimento(9, T.LIVROS.tesouro.base); void T.estornarNoCentro(9, "em dobro");
+    expect(chamadas).toEqual(["/financeiro/centros-custo/livro", "/financeiro/tesouro/livro", "/financeiro/tesouro/saida", "/financeiro/tesouro/estornar",
+      "/financeiro/tesouro/comprovante-movimento", "/financeiro/centros-custo/estornar"]);
   });
   test("quantas linhas: o rodapé das páginas", () => {
     expect(T.quantasLinhas({ pagina: 2, paginas: 2, total: 46, porPagina: 40 })).toBe("41 a 46 de 46 linhas");

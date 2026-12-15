@@ -5,7 +5,7 @@
 //   do repasse ser exatamente a das folhas que ele leva), guarda o período (o sistema continua de onde parou), quanto vai em espécie e se é o
 //   último do mês. O último manda o relatório junto (FinRelatoriosMes: dali em diante o mês não recebe lançamento). Um só esperando por
 //   congregação; sem ligar cada dízimo por Pix, não se manda (a trava do r22).
-// - ACEITAR (só a Tesouraria Geral): a espécie contada na hora, o recibo do ano (sequência única, com a trava de aplicação) e o código do recibo.
+// - ACEITAR (só a Tesouraria Geral): a espécie contada na hora, o recibo do ano (sequência única, com a trava de aplicação) e o código do QR.
 //   O último do mês fecha o relatório: sai do saldo da congregação na Geral só a parte da Geral (60% do líquido).
 // - O SALDO da congregação na Geral é o do extrato dela (shared/finSaldosDb.js, r26: o saldo de abertura que vale, o Pix lançado, a espécie
 //   entregue, menos a parte da Geral de cada relatório fechado): um número só nas duas telas (o I4 do portão de 03/12/2026).
@@ -21,6 +21,7 @@ const { obterTrava } = require("./financeiroSeguro");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
 const L = require("./finLancamentos");
 const regra = require("./finRepasses");
+const { parteDoRepasse } = require("./finRateio");
 const { saldoDaCongregacao } = require("./finSaldosDb");
 const { primeiroMesAberto, marcadasSemNome } = require("./finLancamentosDb");
 
@@ -143,7 +144,10 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
     // o número que o recibo vai ter (a Geral vê no 4º passo; se outro recibo sair antes, o aceito leva o seguinte)
     const previsto = podeReceber ? regra.numeroDoRecibo(Number(hoje.slice(0, 4)), await proximoRecibo(pedir, Number(hoje.slice(0, 4)))) : null;
     // os Pix com o nome e o valor só para quem recebe (a Geral confere no extrato); a congregação e a área não precisam (LGPD; o portão de 03/12, M4)
-    resposta.esperando = { ...esperando, pixes: podeReceber ? await pixDoRepasse(pool, esperando.id) : [], fechamento: f, reciboPrevisto: previsto };
+    // a parte da Geral deste repasse, que sai do saldo da congregação no aceite (a decisão de 11/12/2026; a mesma conta do rateio e do extrato)
+    const antes = repasses.filter((r) => r.numero < esperando.numero).reduce((t, r) => t + r.lancado, 0);
+    const parteGeral = parteDoRepasse({ antes, trouxe: esperando.lancado });
+    resposta.esperando = { ...esperando, pixes: podeReceber ? await pixDoRepasse(pool, esperando.id) : [], fechamento: f, parteGeral, reciboPrevisto: previsto };
     return resposta;
   }
   const mandado = !!(await pool.request().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes)
@@ -253,6 +257,8 @@ async function aceitar(pool, { dados, por }) {
     const ano = Number(hoje.slice(0, 4));
     const numero = await proximoRecibo(pedir, ano);
     const codigo = regra.codigoDoRecibo();
+    // a folha do mural do mês tem o código dela, sorteado no aceite do último repasse (a 217; A8 do portão de 09/12)
+    const codigoMural = ehVerdade(r.Ultimo) ? regra.codigoDoRecibo() : null;
     let f = null;
     if (ehVerdade(r.Ultimo)) {
       const x = (await pedir().input("c", sql.Int, congregacaoId).input("m", sql.Date, iso(r.Mes)).query(`
@@ -261,28 +267,33 @@ async function aceitar(pool, { dados, por }) {
       f = regra.fechamentoDoMes(c(x.Arrecadado));
     }
     const u = await pedir().input("id", sql.Int, id).input("ent", sql.Decimal(14, 2), dec(v.entregue)).input("por", sql.Int, por)
-      .input("ano", sql.Int, ano).input("num", sql.Int, numero).input("cod", sql.NVarChar(9), codigo)
+      .input("ano", sql.Int, ano).input("num", sql.Int, numero).input("cod", sql.NVarChar(9), codigo).input("codm", sql.NVarChar(9), codigoMural)
       .input("arr", sql.Decimal(14, 2), f ? dec(f.arrecadado) : null).input("desp", sql.Decimal(14, 2), f ? dec(f.despesas) : null)
       .input("liq", sql.Decimal(14, 2), f ? dec(f.liquido) : null).input("pg", sql.Decimal(14, 2), f ? dec(f.parteGeral) : null)
       .input("prov", sql.Bit, f ? f.provisorio : false).query(`
         UPDATE FinRepasses SET Situacao = 'ACEITO', Entregue = @ent, AceitoPor = @por, AceitoEm = SYSUTCDATETIME(), ReciboAno = @ano, ReciboNumero = @num,
-               Codigo = @cod, Arrecadado = @arr, Despesas = @desp, Liquido = @liq, ParteGeral = @pg, FechamentoProvisorio = @prov
+               Codigo = @cod, CodigoMural = @codm, Arrecadado = @arr, Despesas = @desp, Liquido = @liq, ParteGeral = @pg, FechamentoProvisorio = @prov
         WHERE RepasseId = @id AND Situacao = 'MANDADO'`);
     if (u.rowsAffected[0] !== 1) return MUDOU("Este repasse acabou de mudar. Confira a lista.");
     const recibo = regra.numeroDoRecibo(ano, numero);
+    // a parte da Geral deste repasse sai agora do saldo da congregação (a decisão de 11/12/2026; a mesma conta do rateio e do extrato)
+    const ant = (await pedir().input("c", sql.Int, congregacaoId).input("m", sql.Date, iso(r.Mes)).input("n", sql.Int, Number(r.Numero)).query(`
+      SELECT SUM(Dizimos + OfertaCulto + OfertaVoluntaria) AS Antes FROM FinRepasses WHERE CongregacaoId = @c AND Mes = @m AND Numero < @n`)).recordset[0];
+    const parte = parteDoRepasse({ antes: c(ant && ant.Antes), trouxe: c(r.Dizimos) + c(r.OfertaCulto) + c(r.OfertaVoluntaria) });
     await registrarAuditoriaNaTransacao(t, { tabela: "FinRepasses", registroId: id, acao: "FIN_REPASSE_ACEITO", usuarioId: por,
-      dadosDepois: { congregacaoId, mes: iso(r.Mes), numero: Number(r.Numero), entregue: v.entregue, recibo, fechamento: f } });
+      dadosDepois: { congregacaoId, mes: iso(r.Mes), numero: Number(r.Numero), entregue: v.entregue, recibo, parteGeral: parte, fechamento: f } });
     ok = true;
-    return { sucesso: true, id, recibo, mensagem: regra.mensagemDoAceite({ recibo, mes: iso(r.Mes), congregacao: r.Congregacao, fechamento: f }) };
+    return { sucesso: true, id, recibo, mensagem: regra.mensagemDoAceite({ recibo, mes: iso(r.Mes), congregacao: r.Congregacao, fechamento: f, parte }) };
   } finally {
     await fecharTransacao(t, ok);
   }
 }
 
-// ---- o recibo (uma via só, com o código; o QR volta com a 2ª leva, que traz a página de conferência) ----
+// ---- o recibo (uma via só, com o QR) ----
 
-// Fora do escopo, o que não existe e o que ainda não foi aceito: a mesma resposta.
-async function recibo(pool, usuario, { geral, id }) {
+// `urlDoCodigo` e `qrDoCodigo` vêm da rota (o endereço público e o caminho do QR). Fora do escopo, o que não existe e o que ainda não foi aceito: a
+// mesma resposta.
+async function recibo(pool, usuario, { geral, id, urlDoCodigo, qrDoCodigo }) {
   const r = (await pool.request().input("id", sql.Int, id).query(`
     SELECT ${COLUNAS}, cg.Nome AS Congregacao, a.Nome AS Area
     FROM FinRepasses r ${JUNTAS} JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId LEFT JOIN Areas a ON a.AreaId = cg.AreaId
@@ -290,8 +301,9 @@ async function recibo(pool, usuario, { geral, id }) {
   if (!r || (!geral && !auth.estaNoEscopo(usuario, r.Congregacao))) return { naoExiste: true };
   const rep = repasseDaLinha(r);
   const doMes = await repassesDoMes(() => pool.request(), Number(r.CongregacaoId), rep.mes);
+  const url = urlDoCodigo(r.Codigo);
   return {
-    sucesso: true, congregacao: { nome: r.Congregacao, area: r.Area || null }, repasse: rep, codigo: r.Codigo,
+    sucesso: true, congregacao: { nome: r.Congregacao, area: r.Area || null }, repasse: rep, codigo: r.Codigo, url, qr: qrDoCodigo(url),
     doMes: doMes.map((x) => ({ numero: x.numero, periodo: x.periodo, recebido: x.recebido, recibo: x.recibo, situacao: x.situacao, ultimo: x.ultimo }))
   };
 }

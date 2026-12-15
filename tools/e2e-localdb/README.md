@@ -286,6 +286,17 @@ Cada versão parte da base da anterior (`BASE=...`):
   quem marcou e quem desfez, no escopo de cada nível, a saída da r30 (as congregações ativas com a área, a liderança da escolhida, o rastreio
   do bloco que nunca saiu e a linha do livro com a primeira folha do bloco), a devolução da r30 (quem trouxe, a primeira em branco que já
   tem destino, as usadas da entrega na linha do livro e as inexistentes da entrega no rastreio) e a 203 rodada de novo sobre dados). Os roteiros seguintes (`e2e-204` a `e2e-209`, o `e2e-207b`, os meses do lançamento e do repasse, e o `e2e-212`, os centros de custo dos departamentos e das secretarias) dizem no alto o que cobrem; rode cada um numa chamada própria do `roteiro`, que restaura a base uma vez só por chamada.
+  O `e2e-155-financeiro-lote.js` (issue #155, base `cenario-200m`) faz o caminho inteiro do lote da gráfica: o cadastro, a chegada com
+  números pulados e uma faixa fora do pedido (com a bateria de quem pode, lixo, injeção e a corrida de duas chegadas), a lista dos lotes,
+  a entrega a uma congregação, a recusa do bloco pulado e da folha pulada no lançamento. Desde o portão de 11/12/2026 (a decisão dele,
+  "travar e ter o desfazer"), cobre também o método errado nas gravações, a trava presa por outro processo (o próprio roteiro, com
+  `--segurar`, prende a trava dos lotes; 409 em ~10 s), a trava do pedido (a data antes do cadastro, antes do pedido, acima do tanto
+  pedido, longe dele, o bloco 0, o zero à esquerda), a chegada × o cadastro nas mesmas folhas (nos dois sentidos, com o vão entre o
+  pedido e o que veio fora dele), o desfazer da chegada (a porta, a recusa depois da entrega e da folha registrada, o desfazer certo com a
+  auditoria e a trilha, o marcar de novo e a corrida com a entrega) e, desde a reconferência de 11/12/2026, o pedido entregue em duas
+  remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
+  depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
+  blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
 - **Os papéis de acesso de 09/12/2026** (issue #142, ramo `acesso-papeis-0912`; migração 303), base `cenario-189`
   (`BASE=cenario-189 bash rodar.sh roteiro e2e-303-papeis-0912.js`: o roteiro aplica a 300, a 301 e a 302 duas vezes, como a main, e depois a 303).
   O `e2e-303-papeis-0912.js` entra pelo login de verdade (`buscarLiderancas` e `concluirLogin`, a permissão vem do papel no banco) e prova: a 303
@@ -309,7 +320,16 @@ Cada versão parte da base da anterior (`BASE=...`):
   respondem 405 ao HEAD e ao GET, sem senha nova (I-1 do portão); o prazo: a data passada, os dois juntos e o lixo recusados sem gravar, os meses como
   antes, o lote com a data em todos (e com a data passada, ninguém), o acesso que vence hoje ainda vale e o de ontem não. Resultado de referência
   (10/12/2026, depois do portão): **53/53**. No código de antes do ramo, 29/50; no de antes das correções do portão, 50/53: a credencial de
-  outra pessoa abria e o HEAD da senha provisória dava 200.
+  outra pessoa abria e o HEAD da senha provisória dava 200. Desde a #157, os meses contam do dia de Belém.
+- **O fim do acesso no dia de Belém** (#157, 11/12/2026, ramo `acesso-156-157`; sem migração), base `cenario-prod-membros`
+  (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-157-vigencia-belem.js`). O roteiro anda pelo relógio (`relogio.js`) no último dia de um
+  acesso até 31/12/2027: às 21h00 e às 23h59 de Belém (já 01/01 em UTC) o dirigente ainda aparece no site e na Estrutura, entra e lê as
+  congregações, vê o próprio papel em "Delegações", e quem recebeu a delegação até 31/12 ainda a vê; às 23h59 a delegação até 31/12 ainda se cria;
+  à 00h00 de 01/01 tudo acaba junto (o site, a Estrutura, o login, "Delegações" e a delegação recusada sem gravar); o prazo em meses dado às 21h
+  conta do dia de Belém (1 mês até 31/01/2028; renovado, 2 meses até 29/02/2028); os avisos da segurança da congregação (`criseSegurancaDb.detectar`)
+  alcançam quem recebeu a delegação até 31/12 às 21h e às 23h59, e não à 00h00 (o portão de 11/12/2026). Resultado de referência (11/12/2026):
+  **35/35**. No código de antes, 14/25: o site, a Estrutura, "Delegações" e a delegação recebida tratavam o acesso como vencido às 21h e às 23h59,
+  a delegação das 23h59 era recusada e os meses iam a 01/02 e 01/03; sem a correção da crise, 33/35 (a delegação fora do aviso às 21h e às 23h59).
 - **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
   `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam
@@ -354,7 +374,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na
   fila, o lançar com a trava do CPF presa fica PENDENTE, e o aceitar com ela ainda presa responde 409 "tente de novo", sem gravar. Solta a trava, o
   aceitar entra (ACEITO, com a ficha). Resultado de referência (10/12/2026): **7/7**. No código de antes, 5/7: a recusa do Rateio só veio aos 15 s e o
-  aceitar deu erro.
+  aceitar deu erro. Desde a #156 (11/12/2026), também o completar com a trava presa: 409 "os dados foram guardados", os campos gravados, nenhuma
+  ficha; a versão velha recusada sem esperar a trava; solta a trava, a versão nova da fila entra no rol (**17/17**; sem a #156, 16/17: o erro sobe).
 - **As decisões de 09/12/2026 para o Membros ir à produção** (ramo `membros-ajustes-0912`; sem migração), base `cenario-500-190`; cada roteiro monta
   o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"): a secretaria liga como sempre; a lista do membro só traz o
   parente que a secretaria ligou (o que ele ligou sozinho antes e o que outro membro ligou a ele não mostram o nome); ligar e desligar pelo membro

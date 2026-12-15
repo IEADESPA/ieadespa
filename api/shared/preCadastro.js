@@ -54,7 +54,9 @@ const MSG = {
   MOTIVO_DESCARTE: "Diga o motivo do descarte.",
   CPF_FORA_DO_ESCOPO: "Este CPF já tem cadastro. O caso foi enviado à Secretaria Geral, que confere e corrige.",
   SEM_PENDENCIA_PARA_ACEITAR: "Ainda há pendências: complete antes de aceitar.",
-  OCUPADA: "Outro cadastro está sendo gravado agora: nada foi aceito. Tente de novo em instantes."
+  OCUPADA: "Outro cadastro está sendo gravado agora: nada foi aceito. Tente de novo em instantes.",
+  // #156: o completar grava os campos antes de aceitar (numa transação própria); sem a trava, os campos ficaram e só o aceite volta
+  GUARDADO_OCUPADA: "Os dados foram guardados, mas outro cadastro está sendo gravado agora: ainda não entrou no rol. Tente de novo em instantes."
 };
 
 const textoOuNulo = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);

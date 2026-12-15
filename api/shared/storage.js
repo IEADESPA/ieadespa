@@ -139,6 +139,11 @@ async function salvarComprovanteAbertura(bufferArquivo, mimeType) {
 async function salvarComprovanteCentro(bufferArquivo, mimeType) {
   return salvarComprovanteComPrefixo("ccm", bufferArquivo, mimeType);
 }
+// FASE 10, Financeiro, parte 11b (#135) — a ata da reunião do Ministério que autorizou reabrir um mês fechado (foto ou PDF): no mesmo container
+// privado, com o nome começando por "ata-" (o banco só aceita esses nomes). Devolve o NOME.
+async function salvarAtaMinisterio(bufferArquivo, mimeType) {
+  return salvarComprovanteComPrefixo("ata", bufferArquivo, mimeType);
+}
 async function salvarComprovanteComPrefixo(prefixo, bufferArquivo, mimeType) {
   const container = getContainerClient(CONTAINER_DOCUMENTOS);
   await container.createIfNotExists();
@@ -210,4 +215,4 @@ async function salvarJsonPrivadoSe(nomeBlob, objeto, etag) {
   }
 }
 
-module.exports = { salvarFoto, excluirFoto, lerFoto, urlComSas, salvarDocumento, salvarArteCarteirinha, salvarAnexoSugestao, salvarComprovanteCaixa, salvarComprovanteAbertura, salvarComprovanteCentro, urlDocumentoComSas, excluirDocumento, salvarJsonPrivado, lerJsonPrivado, lerJsonPrivadoComVersao, salvarJsonPrivadoSe };
+module.exports = { salvarFoto, excluirFoto, lerFoto, urlComSas, salvarDocumento, salvarArteCarteirinha, salvarAnexoSugestao, salvarComprovanteCaixa, salvarComprovanteAbertura, salvarComprovanteCentro, salvarAtaMinisterio, urlDocumentoComSas, excluirDocumento, salvarJsonPrivado, lerJsonPrivado, lerJsonPrivadoComVersao, salvarJsonPrivadoSe };

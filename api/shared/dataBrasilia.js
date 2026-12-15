@@ -11,4 +11,14 @@ function hojeBrasilia(agora = new Date()) {
   return new Date(agora.getTime() - DESLOCAMENTO_BRASILIA_MS).toISOString().slice(0, 10);
 }
 
-module.exports = { hojeBrasilia };
+// O mesmo "hoje" dentro da consulta (o relógio do banco também é UTC): a hora UTC menos 3 horas, cortada no dia.
+const HOJE_BRASILIA_SQL = `CAST(DATEADD(HOUR, -${DESLOCAMENTO_BRASILIA_MS / 3600000}, SYSUTCDATETIME()) AS DATE)`;
+
+// O fim do acesso (Lideranca.AtivoAte) vale até o dia, inclusive, no dia de Belém, o mesmo do login (shared/sessaoLideranca.js).
+// Toda consulta que pergunta "o acesso ainda vale?" usa esta condição; nenhuma calcula o dia por conta própria (issue #157).
+function acessoVigente(apelido) {
+  const coluna = apelido ? `${apelido}.AtivoAte` : "AtivoAte";
+  return `(${coluna} IS NULL OR ${coluna} >= ${HOJE_BRASILIA_SQL})`;
+}
+
+module.exports = { hojeBrasilia, HOJE_BRASILIA_SQL, acessoVigente };

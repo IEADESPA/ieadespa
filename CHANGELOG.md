@@ -4,6 +4,78 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 15/12/2026
+
+O Financeiro foi à produção duas vezes: o lote da gráfica (PR #166) e a 2ª leva (PR #169).
+
+- **Depois da publicação, recarregue a tela** (F5; no aplicativo instalado, feche e abra de novo): o Financeiro ganhou telas novas.
+- **Financeiro, o rateio dos 60% (#125):** a Tesouraria Geral faz o rateio repasse por repasse, em duas páginas (escolhe os
+  repasses conferidos, cada um com os 60% do que trouxe, e vê a divisão entre o Presidente, o Tesouro Geral e a Convenção, com o
+  dízimo do pastor) e corrige com estorno e o motivo; a congregação vê para onde foram os 60% dela no mês, e a área, no rateio
+  de hoje.
+- **Financeiro, a situação do tesouro (#126):** a Tesouraria Geral e o Conselho Fiscal veem o que está nos centros do Presidente, do
+  Tesouro Geral e da Convenção, o que entrou pelo rateio e o que saiu; a saída de cada centro se lança com a foto da nota e se
+  corrige com estorno; a congregação vê o que os 60% dela levaram a cada centro no mês, e a área, no rateio de hoje.
+- **Financeiro, a folha do mural (#127):** a folha do mural do mês fechado (50 nomes por folha, sem valor, com as contas, as
+  assinaturas e um QR em cada folha) sai pronta para imprimir no Relatório do mês; quem tem o papel na mão (a folha do mural ou o
+  recibo do repasse, que volta a ter o QR) confere pelo QR, sem entrar no sistema.
+- **Financeiro, os gráficos (#128):** na Visão geral, cada um monta o seu gráfico (os números; barras, linhas ou faixas; o mês, 6
+  meses ou o ano; a Igreja toda, por área ou por congregação), vê como tabela e guarda até 8 em Meus gráficos; cada nível vê só o
+  que é dele.
+- **Financeiro, Para o contador (#129):** a Tesouraria Geral vê o ano numa linha (os meses fechados pelo Conselho Fiscal, o pacote e
+  os prazos da ECD e da ECF), cadastra o escritório de contabilidade, baixa a planilha do pacote (o livro diário, o razão, os
+  balancetes e o resultado do período, no regime de caixa) e anota quando mandou; a área e a congregação veem os relatórios que
+  faltam no ano.
+- **Minha vida, Minhas contribuições (#134):** "Meus dízimos" agora é "Minhas contribuições": o membro vê, mês a mês desde
+  01/01/2027, o dízimo e a oferta voluntária que a tesouraria lançou no nome dele (com o número do recibo e do bloco), o Pix que
+  informou esperando o recibo e o Pix não confirmado, com o motivo; só ele vê.
+- **Financeiro, o fechamento do mês (#135):** o Conselho Fiscal confere e fecha o mês no sistema (cada nota conferida por 2 dos 3
+  conselheiros, o pedido de correção, o voto final por maioria e a reabertura só com a autorização do Ministério), e o Relatório do
+  mês mostra o relatório fechado de cada congregação, para a congregação, a área, a Geral e o Conselho, com a impressão para a
+  prestação de contas.
+- **Financeiro, o saldo da congregação na Geral (muda o que já está na produção):** os 60% de cada repasse saem do saldo da
+  congregação na Geral quando a Geral confere o repasse, e não mais só quando o relatório do mês fecha. No extrato do Saldo na
+  Geral, no lugar da linha "Relatório de novembro", vem uma linha "Parte da Geral · repasse 11 a 20/11" por repasse conferido, e o
+  saldo desce a cada conferência. O Mandar o repasse, o Receber o repasse e o recibo dizem quanto sai deste repasse e qual é a parte
+  da Geral do mês.
+- **Financeiro no celular:** no celular, Para o contador, os gráficos e o Fechamento do mês têm tudo o que o notebook tem, menos a
+  tabela do gráfico, que não cabe no telefone.
+
+- **Financeiro, lote da gráfica (#155):** a Tesouraria Geral cadastra o lote de blocos que a gráfica imprime e marca a
+  chegada digitando as faixas que vieram de verdade; os números que a gráfica pulou não viram bloco e, se ela os mandar
+  depois, entram no mesmo lote, até o tanto pedido. O sistema recusa, antes de salvar, a faixa antes do pedido, acima do
+  tanto pedido ou longe dele, e a data antes do cadastro do lote. Digitou errado? "Desfazer a chegada" volta o lote a
+  esperar a gráfica, enquanto nenhum bloco foi entregue.
+- **Financeiro, recibo do repasse (#155):** o recibo aceito sai impresso numa folha A4, com o código e o QR.
+
+## 11/12/2026
+
+O Membros foi à produção de novo (PR #160).
+
+- **Depois da publicação, recarregue a tela** (F5; no aplicativo instalado, feche e abra de novo): o menu e as telas de
+  Permissões e do Membros mudaram.
+- **Membros, cadastro (#143 e #149):** várias secretarias podem cadastrar ao mesmo tempo sem erro e sem matrícula repetida; a
+  matrícula digitada que já é de outra ficha é recusada com um aviso, e nada é gravado por cima.
+- **Membros, quem só consulta (#147):** a Geral pode dar a um papel só o "ver" do cadastro de membros (por exemplo, ao pastor
+  de área), sem poder mudar nem ver o CPF inteiro.
+- **Permissões, prazo (#148):** o acesso pode vencer numa data exata, como 31/12/2027, além do prazo em meses.
+- **Financeiro e fila de cadastros (#153 e #154):** quando duas pessoas gravam a mesma coisa ao mesmo tempo, o sistema responde
+  "Tente de novo" em vez de dar erro, e nada fica gravado pela metade.
+- **Segurança (#158):** as rotas que só gravam, no Financeiro e no Membros, recusam qualquer pedido que não seja de gravar; quem
+  só vê não muda nada por esse caminho.
+- **Membros, juntar fichas (#110):** antes da importação, uma conferência no GitHub diz se o banco deixa juntar e desfazer as
+  fichas; sem essa permissão, o desfazer explica o motivo e não estraga nada.
+- **Membros, importação (#79):** o ensaio com 300 pessoas inventadas rodou e foi medido: 276 entraram e 24 ficaram de fora, como
+  o esperado.
+
+Correções do Membros e do acesso (PR #162).
+
+- **Membros, fila de cadastros (#156):** quando outra secretaria grava no mesmo instante, o "Completar e aceitar" guarda o que
+  foi digitado e pede para tentar de novo, em vez de dar erro; e, se outra pessoa já resolveu o cadastro, o aviso fica na tela
+  com o nome da pessoa.
+- **Acesso (#157):** o acesso que vence num dia vale até a meia-noite desse dia, no horário de Belém, em todo o sistema (antes,
+  em algumas telas e avisos, acabava às 21h).
+
 ## 10/12/2026
 
 O Membros foi à produção (PR #145).

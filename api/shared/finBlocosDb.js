@@ -17,11 +17,13 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { obterTrava } = require("./financeiroSeguro");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const regra = require("./finBlocos");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const dataBr = (d) => iso(d).split("-").reverse().join("/");
-const hojeBrasilia = () => new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
+// o dia em Belém de uma coluna gravada em UTC ("2026-01-10"), como em finLancamentosDb.js
+const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 // o JavaScript aceita 30/02 e o vira em 02/03: a data só vale se voltar igual (senão o banco a recusaria e a rota daria 500)
 const dataValida = (v) => {
   if (typeof v !== "string" || !DATA.test(v) || v < "2000-01-01") return false;
@@ -162,22 +164,25 @@ async function listar(pool, usuario, { geral, congregacaoId, filtro, procura, pa
 
 // O quadro da direita: na Geral e na área (o desenho mostra o mesmo quadro às duas), o lote da gráfica mais novo (quantos blocos e folhas, quantas
 // chegaram e quantas faltam); na congregação (o alcance é uma congregação, ou a Geral escolheu uma), "Seus blocos" (em uso ou esperando, e as
-// folhas livres deles).
+// folhas livres deles). Com a chegada por faixas (#155, m1 do portão): os blocos e as folhas são os do pedido; chegaram são os blocos que chegaram
+// (dentro e fora do pedido); faltam são os que ainda esperam a gráfica; pulados são os do pedido que não existem.
 async function resumo(pool, usuario, { geral, congregacaoId, variasCongregacoes = false }) {
   if (!congregacaoId && (geral || variasCongregacoes)) {
     const l = (await pool.request().query(`
       SELECT TOP 1 l.LoteId, l.Serie, l.PrimeiraFolha, l.UltimaFolha, l.FolhasPorBloco,
-             (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = l.LoteId) AS Blocos,
-             (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = l.LoteId AND b.ChegouEm IS NOT NULL) AS BlocosChegaram
+             (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = l.LoteId AND b.ChegouEm IS NOT NULL) AS BlocosChegaram,
+             (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = l.LoteId AND b.ChegouEm IS NULL) AS Esperando,
+             (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = l.LoteId AND b.PrimeiraFolha >= l.PrimeiraFolha AND b.UltimaFolha <= l.UltimaFolha) AS NoPedido
       FROM FinLotesGrafica l ORDER BY l.LoteId DESC`)).recordset[0];
     if (!l) return { tipo: "lote", lote: null };
     const porBloco = Number(l.FolhasPorBloco);
     const folhas = Number(l.UltimaFolha) - Number(l.PrimeiraFolha) + 1;
-    const chegaram = Number(l.BlocosChegaram) * porBloco;
+    const pedidos = folhas / porBloco;
     return {
       tipo: "lote",
       lote: { id: Number(l.LoteId), serie: Number(l.Serie), primeiraFolha: Number(l.PrimeiraFolha), ultimaFolha: Number(l.UltimaFolha), folhasPorBloco: porBloco,
-        blocos: Number(l.Blocos), folhas, folhasChegaram: chegaram, blocosChegaram: Number(l.BlocosChegaram), folhasFaltam: folhas - chegaram }
+        blocos: pedidos, folhas, folhasChegaram: Number(l.BlocosChegaram || 0) * porBloco, blocosChegaram: Number(l.BlocosChegaram || 0),
+        folhasFaltam: Number(l.Esperando || 0) * porBloco, pulados: Math.max(0, pedidos - Number(l.NoPedido || 0)) }
     };
   }
   const pedido = pool.request();
@@ -196,7 +201,9 @@ async function resumo(pool, usuario, { geral, congregacaoId, variasCongregacoes 
 }
 
 // Cadastrar o lote da gráfica (só a Tesouraria Geral): cria os blocos numerados e a linha "Cadastro" do livro. A faixa de folhas não pode cruzar
-// a de nenhum lote já cadastrado (a numeração da série nunca se repete).
+// a de nenhum lote já cadastrado (a numeração da série nunca se repete): a faixa de verdade de cada lote, do pedido e do que veio fora dele, da
+// menor à maior folha (a mesma conta da tela, lotes.ts; m2 do portão de 11/12/2026). O MIN e o MAX ficam no OUTER APPLY e a comparação com o
+// pedido fica fora dele (a soma com a coluna de fora e a de dentro juntas é o erro 8124).
 async function cadastrarLote(pool, { dados, por }) {
   const v = regra.blocosDoLote(dados);
   if (v.erro) return { sucesso: false, mensagem: v.erro };
@@ -205,9 +212,15 @@ async function cadastrarLote(pool, { dados, por }) {
   let ok = false;
   try {
     if (!(await obterTrava(() => pedidoNaTransacao(t), "fin_lotes_grafica", 10000))) return MUDOU("Outro lote está sendo cadastrado agora. Tente de novo.");
-    const cruza = (await pedidoNaTransacao(t).input("p", sql.Int, lote.primeiraFolha).input("u", sql.Int, lote.ultimaFolha)
-      .query(`SELECT TOP 1 Serie, PrimeiraFolha, UltimaFolha FROM FinLotesGrafica WHERE PrimeiraFolha <= @u AND UltimaFolha >= @p`)).recordset[0];
-    if (cruza) return { sucesso: false, mensagem: `As folhas ${milhar(lote.primeiraFolha)} a ${milhar(lote.ultimaFolha)} cruzam o lote da série ${cruza.Serie} (${milhar(cruza.PrimeiraFolha)} a ${milhar(cruza.UltimaFolha)}).` };
+    const cruza = (await pedidoNaTransacao(t).input("p", sql.Int, lote.primeiraFolha).input("u", sql.Int, lote.ultimaFolha).query(`
+      SELECT TOP 1 v.Serie, v.Menor, v.Maior FROM (
+        SELECT l.LoteId, l.Serie,
+               CASE WHEN x.Menor IS NOT NULL AND x.Menor < l.PrimeiraFolha THEN x.Menor ELSE l.PrimeiraFolha END AS Menor,
+               CASE WHEN x.Maior IS NOT NULL AND x.Maior > l.UltimaFolha THEN x.Maior ELSE l.UltimaFolha END AS Maior
+        FROM FinLotesGrafica l
+        OUTER APPLY (SELECT MIN(b.PrimeiraFolha) AS Menor, MAX(b.UltimaFolha) AS Maior FROM FinBlocos b WHERE b.LoteId = l.LoteId) x
+      ) v WHERE v.Menor <= @u AND v.Maior >= @p ORDER BY v.LoteId`)).recordset[0];
+    if (cruza) return { sucesso: false, mensagem: `As folhas ${milhar(lote.primeiraFolha)} a ${milhar(lote.ultimaFolha)} cruzam o lote da série ${cruza.Serie} (${milhar(cruza.Menor)} a ${milhar(cruza.Maior)}).` };
     const numeros = (await pedidoNaTransacao(t).input("a", sql.Int, blocos[0].numero).input("b", sql.Int, blocos[blocos.length - 1].numero)
       .query(`SELECT TOP 1 Numero FROM FinBlocos WHERE Numero BETWEEN @a AND @b`)).recordset[0];
     if (numeros) return { sucesso: false, mensagem: `O bloco ${milhar(numeros.Numero)} já existe: confira a primeira folha do lote.` };
@@ -231,8 +244,10 @@ async function cadastrarLote(pool, { dados, por }) {
   }
 }
 
-// A chegada da gráfica (só a Tesouraria Geral): os blocos do lote até a folha informada passam a estar na Geral, prontos para entregar.
-async function registrarChegada(pool, { loteId, ateFolha, data, por }) {
+// A chegada da gráfica (só a Tesouraria Geral). Com `faixas` (#155, a r28): as folhas que vieram de verdade (chegadaPorFaixas). Sem elas, a chegada
+// em ordem da r27, "até a folha" (fica para os roteiros que já a usam): os blocos do lote até a folha informada passam a estar na Geral.
+async function registrarChegada(pool, { loteId, ateFolha, faixas, data, por }) {
+  if (faixas !== undefined) return chegadaPorFaixas(pool, { loteId, faixas, data, por });
   const id = inteiroPositivo(loteId), ate = inteiroPositivo(ateFolha);
   if (!id) return { sucesso: false, naoExiste: true };
   if (!ate) return { sucesso: false, mensagem: "Informe até que folha chegou." };
@@ -269,9 +284,213 @@ async function registrarChegada(pool, { loteId, ateFolha, data, por }) {
   }
 }
 
+// ---- #155 (10/12/2026): a chegada com os números pulados (rodada 28, "r28-lote-chegada", aprovada sem mudança) ----
+// O que a faixa traz: os blocos do pedido que esperavam a gráfica chegam; os de fora do pedido são criados já chegados. Os que esperavam e não
+// vieram são os números pulados: "não são criados" (a r28), então saem da tabela, só se nada os usa (um bloco que não chegou não sai para
+// congregação; a conferência é a defesa). Uma folha nunca repete de um lote para outro. Se a gráfica mandar depois os números que pulou, a chegada é
+// marcada de novo no mesmo lote e os blocos são criados (a nota (2) da r28; o I3 da reconferência de 11/12/2026).
+// A trava (decisão dele de 11/12/2026, "travar e ter o desfazer"; o I2 do portão), antes de gravar: a data não vem antes do cadastro do lote; nada
+// antes do pedido, nada acima da quantidade pedida (contando o que já chegou) e nada longe dele (regra.travaDoPedido). A chegada errada se desfaz
+// enquanto nenhum bloco do lote saiu (desfazerChegada).
+const FAIXAS_JSON = "OPENJSON(@faixas) WITH (de INT '$.primeiraFolha', ate INT '$.ultimaFolha') j";
+const BLOCOS_JSON = "OPENJSON(@blocos) WITH (numero INT '$.numero', primeiraFolha INT '$.primeiraFolha', ultimaFolha INT '$.ultimaFolha') j";
+async function chegadaPorFaixas(pool, { loteId, faixas, data, por }) {
+  const id = inteiroPositivo(loteId);
+  if (!id) return { sucesso: false, naoExiste: true };
+  const v = regra.faixasDaChegada(faixas);
+  if (v.erro) return { sucesso: false, mensagem: v.erro };
+  const dia = data == null || data === "" ? hojeBrasilia() : data;
+  if (!dataValida(dia) || dia > hojeBrasilia()) return { sucesso: false, mensagem: "A data da chegada não confere." };
+  const jsonFaixas = JSON.stringify(v.faixas), jsonBlocos = JSON.stringify(v.blocos);
+  const t = await abrirTransacao(pool);
+  let ok = false;
+  try {
+    if (!(await obterTrava(() => pedidoNaTransacao(t), "fin_lotes_grafica", 10000))) return MUDOU("Outro registro do lote está em andamento. Tente de novo.");
+    const lote = (await pedidoNaTransacao(t).input("id", sql.Int, id)
+      .query(`SELECT LoteId, Serie, PrimeiraFolha, UltimaFolha, ${DIA_BRASILIA("CriadoEm")} AS Cadastro FROM FinLotesGrafica WHERE LoteId = @id`)).recordset[0];
+    if (!lote) return { sucesso: false, naoExiste: true };
+    if (dia < String(lote.Cadastro)) return { sucesso: false, mensagem: `A chegada não pode ser antes do cadastro do lote (${dataBr(lote.Cadastro)}).` };
+    // a folha de outro lote: o pedido dele (mesmo o que a gráfica pulou) ou um bloco dele (mesmo o que veio fora do pedido). No empate, a faixa
+    // inteira vem antes do bloco (o mesmo texto da tela, que cita a faixa)
+    const outro = (await pedidoNaTransacao(t).input("id", sql.Int, id).input("faixas", sql.NVarChar(sql.MAX), jsonFaixas).input("blocos", sql.NVarChar(sql.MAX), jsonBlocos)
+      .query(`SELECT TOP 1 x.Serie, x.De, x.Ate FROM (
+                SELECT l.Serie, j.de AS De, j.ate AS Ate FROM ${FAIXAS_JSON} JOIN FinLotesGrafica l ON l.LoteId <> @id AND l.PrimeiraFolha <= j.ate AND l.UltimaFolha >= j.de
+                UNION ALL
+                SELECT l.Serie, j.primeiraFolha, j.ultimaFolha FROM ${BLOCOS_JSON} JOIN FinBlocos b ON b.Numero = j.numero JOIN FinLotesGrafica l ON l.LoteId = b.LoteId WHERE b.LoteId <> @id
+              ) x ORDER BY x.De, x.Ate DESC`)).recordset[0];
+    if (outro) return { sucesso: false, mensagem: `As folhas ${milhar(outro.De)} a ${milhar(outro.Ate)} cruzam o lote da série ${outro.Serie}: uma folha nunca repete de um lote para outro.` };
+    const jaChegou = (await pedidoNaTransacao(t).input("id", sql.Int, id).input("blocos", sql.NVarChar(sql.MAX), jsonBlocos)
+      .query(`SELECT TOP 1 b.Numero, b.ChegouEm FROM ${BLOCOS_JSON} JOIN FinBlocos b ON b.Numero = j.numero WHERE b.LoteId = @id AND b.ChegouEm IS NOT NULL ORDER BY b.Numero`)).recordset[0];
+    if (jaChegou) return { sucesso: false, mensagem: `O bloco ${milhar(jaChegou.Numero)} já tinha chegado em ${dataBr(jaChegou.ChegouEm)}: confira as faixas.` };
+    // os números do pedido que a gráfica pulou numa chegada anterior (não existem) entram de novo, como os outros (a nota (2) da r28): a trava do
+    // pedido abaixo é que impede o lote de passar do tanto pedido
+    const p = Number(lote.PrimeiraFolha), u = Number(lote.UltimaFolha);
+    const antes = (await pedidoNaTransacao(t).input("id", sql.Int, id).input("p", sql.Int, p).input("u", sql.Int, u).query(`
+      SELECT ISNULL(SUM(CASE WHEN b.ChegouEm IS NOT NULL THEN 1 ELSE 0 END), 0) AS Chegaram,
+             ISNULL(SUM(CASE WHEN b.ChegouEm IS NOT NULL AND b.PrimeiraFolha >= @p AND b.UltimaFolha <= @u THEN 1 ELSE 0 END), 0) AS ChegaramNoPedido
+      FROM FinBlocos b WHERE b.LoteId = @id`)).recordset[0] || {};
+    const trava = regra.travaDoPedido({ pedido: { primeiraFolha: p, ultimaFolha: u }, faixas: v.faixas, blocos: v.blocos,
+      chegaram: Number(antes.Chegaram || 0), chegaramNoPedido: Number(antes.ChegaramNoPedido || 0) });
+    if (trava) return { sucesso: false, mensagem: trava };
+    const r = await pedidoNaTransacao(t).input("id", sql.Int, id).input("blocos", sql.NVarChar(sql.MAX), jsonBlocos).input("d", sql.Date, dia)
+      .input("p", sql.Int, p).input("u", sql.Int, u)
+      .query(`UPDATE b SET b.ChegouEm = @d FROM FinBlocos b JOIN ${BLOCOS_JSON} ON j.numero = b.Numero WHERE b.LoteId = @id AND b.ChegouEm IS NULL;
+              INSERT INTO FinBlocos (LoteId, Numero, PrimeiraFolha, UltimaFolha, ChegouEm)
+              SELECT @id, j.numero, j.primeiraFolha, j.ultimaFolha, @d FROM ${BLOCOS_JSON} WHERE NOT EXISTS (SELECT 1 FROM FinBlocos b WHERE b.Numero = j.numero);
+              DELETE b FROM FinBlocos b
+              WHERE b.LoteId = @id AND b.ChegouEm IS NULL AND b.Situacao = 'NA_GERAL'
+                AND NOT EXISTS (SELECT 1 FROM FinFolhas f WHERE f.BlocoId = b.BlocoId) AND NOT EXISTS (SELECT 1 FROM FinFolhasDesfeitas d WHERE d.BlocoId = b.BlocoId)
+                AND NOT EXISTS (SELECT 1 FROM FinLivroBlocos x WHERE x.BlocoId = b.BlocoId) AND NOT EXISTS (SELECT 1 FROM FinLancamentos n WHERE n.BlocoId = b.BlocoId)
+                AND NOT EXISTS (SELECT 1 FROM FinDizimosDigitais z WHERE z.BlocoId = b.BlocoId);
+              SELECT (SELECT COUNT(*) FROM FinBlocos b WHERE b.LoteId = @id AND b.PrimeiraFolha >= @p AND b.UltimaFolha <= @u) AS NoPedido`);
+    const pulados = (u - p + 1) / regra.FOLHAS_POR_BLOCO - Number(r.recordset[0].NoPedido);
+    const n = v.blocos.length, texto = regra.textoDasFaixas(v.faixas);
+    await pedidoNaTransacao(t).input("lote", sql.Int, id).input("q", sql.Int, n).input("d", sql.Date, dia).input("obs", sql.NVarChar(300), texto).input("por", sql.Int, por)
+      .query(`INSERT INTO FinLivroBlocos (Tipo, LoteId, Quantidade, DataRegistro, Observacao, RegistradoPor) VALUES ('CHEGADA', @lote, @q, @d, @obs, @por)`);
+    await registrarAuditoriaNaTransacao(t, { tabela: "FinLotesGrafica", registroId: id, acao: "FIN_LOTE_CHEGADA", usuarioId: por, dadosDepois: { faixas: v.faixas, blocos: n, pulados } });
+    ok = true;
+    const veio = n === 1 ? "Chegou 1 bloco da gráfica." : `Chegaram ${milhar(n)} blocos da gráfica.`;
+    return { sucesso: true, blocos: n, pulados, mensagem: pulados ? `${veio} ${pulados === 1 ? "1 bloco do pedido foi pulado: não foi criado." : `${milhar(pulados)} blocos do pedido foram pulados: não foram criados.`}` : veio };
+  } finally {
+    await fecharTransacao(t, ok);
+  }
+}
+
+// Desfazer a chegada (#155, decisão dele de 11/12/2026, "travar e ter o desfazer"; fora do desenho): o lote volta a "esperando a gráfica", como
+// no cadastro. O que veio fora do pedido sai, o que chegou volta a esperar e os pulados voltam a existir; as linhas da chegada saem do livro (a
+// auditoria guarda o que foi desfeito: as faixas, quantos blocos e o dia de cada chegada). Só enquanto nenhum bloco do lote saiu da Tesouraria Geral
+// nem tem folha registrada; senão, recusa com o porquê. Os blocos do lote ficam presos (UPDLOCK, HOLDLOCK) até o fim: a entrega que chegar no
+// meio espera e depois acha o bloco esperando a gráfica (recusa); a que veio antes faz o desfazer recusar.
+const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tesouraria Geral nem tem folha registrada.";
+async function desfazerChegada(pool, { loteId, por }) {
+  const id = inteiroPositivo(loteId);
+  if (!id) return { sucesso: false, naoExiste: true };
+  const t = await abrirTransacao(pool);
+  let ok = false;
+  try {
+    if (!(await obterTrava(() => pedidoNaTransacao(t), "fin_lotes_grafica", 10000))) return MUDOU("Outro registro do lote está em andamento. Tente de novo.");
+    const lote = (await pedidoNaTransacao(t).input("id", sql.Int, id).query(`SELECT LoteId, Serie, PrimeiraFolha, UltimaFolha FROM FinLotesGrafica WHERE LoteId = @id`)).recordset[0];
+    if (!lote) return { sucesso: false, naoExiste: true };
+    // a trava tem de cair na linha de cada bloco, a chave que a entrega trava: só com as colunas do índice do lote (IX_FinBlocos_Lote) ela ficava
+    // nele, a entrega passava no meio e o UPDATE abaixo batia no CK_FinBlocos_Chegou (erro 500, visto no e2e-155). A Situacao só está na linha:
+    // lida aqui, obriga a ir a cada linha do lote, buscadas pelo índice (FORCESEEK: só as do lote, nunca a tabela inteira)
+    const presos = (await pedidoNaTransacao(t).input("id", sql.Int, id).query(`
+      SELECT COUNT(*) AS Blocos, ISNULL(SUM(CASE WHEN b.ChegouEm IS NOT NULL THEN 1 ELSE 0 END), 0) AS Chegaram,
+             ISNULL(SUM(CASE WHEN b.Situacao <> 'NA_GERAL' THEN 1 ELSE 0 END), 0) AS Sairam
+      FROM FinBlocos b WITH (UPDLOCK, HOLDLOCK, FORCESEEK) WHERE b.LoteId = @id`)).recordset[0] || {};
+    const chegadas = (await pedidoNaTransacao(t).input("id", sql.Int, id)
+      .query(`SELECT Observacao, Quantidade, DataRegistro FROM FinLivroBlocos WHERE LoteId = @id AND Tipo = 'CHEGADA' ORDER BY RegistroId`)).recordset;
+    if (!Number(presos.Chegaram || 0) && !chegadas.length) return { sucesso: false, mensagem: "A chegada deste lote ainda não foi marcada: não há o que desfazer." };
+    // o que já foi usado: o bloco que saiu (entregue ou devolvido) primeiro; depois, o que tem folha, lançamento, dízimo digital ou linha no livro
+    const usado = (await pedidoNaTransacao(t).input("id", sql.Int, id).query(`
+      SELECT TOP 1 b.Numero, CASE WHEN b.Situacao <> 'NA_GERAL' THEN 1 ELSE 0 END AS Saiu, c.Nome AS Congregacao
+      FROM FinBlocos b LEFT JOIN Congregacoes c ON c.CongregacaoId = b.CongregacaoId
+      WHERE b.LoteId = @id AND (b.Situacao <> 'NA_GERAL'
+        OR EXISTS (SELECT 1 FROM FinFolhas f WHERE f.BlocoId = b.BlocoId) OR EXISTS (SELECT 1 FROM FinFolhasDesfeitas d WHERE d.BlocoId = b.BlocoId)
+        OR EXISTS (SELECT 1 FROM FinLivroBlocos x WHERE x.BlocoId = b.BlocoId) OR EXISTS (SELECT 1 FROM FinLancamentos n WHERE n.BlocoId = b.BlocoId)
+        OR EXISTS (SELECT 1 FROM FinDizimosDigitais z WHERE z.BlocoId = b.BlocoId))
+      ORDER BY CASE WHEN b.Situacao <> 'NA_GERAL' THEN 0 ELSE 1 END, b.Numero`)).recordset[0];
+    if (usado) {
+      const porque = Number(usado.Saiu) === 1 ? `já foi entregue a ${usado.Congregacao || "uma congregação"}` : "já tem folha registrada";
+      return { sucesso: false, mensagem: `O bloco ${milhar(usado.Numero)} ${porque}: ${USADO}` };
+    }
+    // os blocos do pedido, como no cadastro (a folha 1 de um lote antigo também volta)
+    const p = Number(lote.PrimeiraFolha), u = Number(lote.UltimaFolha);
+    const pedido = [];
+    for (let f = p; f < u; f += regra.FOLHAS_POR_BLOCO) pedido.push({ numero: regra.numeroDoBloco(f), primeiraFolha: f, ultimaFolha: f + regra.FOLHAS_POR_BLOCO - 1 });
+    await pedidoNaTransacao(t).input("id", sql.Int, id).input("p", sql.Int, p).input("u", sql.Int, u).input("blocos", sql.NVarChar(sql.MAX), JSON.stringify(pedido))
+      .query(`DELETE FROM FinLivroBlocos WHERE LoteId = @id AND Tipo = 'CHEGADA';
+              DELETE FROM FinBlocos WHERE LoteId = @id AND (PrimeiraFolha < @p OR UltimaFolha > @u);
+              UPDATE FinBlocos SET ChegouEm = NULL WHERE LoteId = @id AND ChegouEm IS NOT NULL;
+              INSERT INTO FinBlocos (LoteId, Numero, PrimeiraFolha, UltimaFolha)
+              SELECT @id, j.numero, j.primeiraFolha, j.ultimaFolha FROM ${BLOCOS_JSON} WHERE NOT EXISTS (SELECT 1 FROM FinBlocos b WHERE b.Numero = j.numero);`);
+    await registrarAuditoriaNaTransacao(t, { tabela: "FinLotesGrafica", registroId: id, acao: "FIN_LOTE_CHEGADA_DESFEITA", usuarioId: por,
+      dadosAntes: { chegadas: chegadas.map((c) => ({ faixas: c.Observacao || null, blocos: Number(c.Quantidade || 0), data: iso(c.DataRegistro) })), blocosQueChegaram: Number(presos.Chegaram || 0) },
+      dadosDepois: { esperando: pedido.length } });
+    ok = true;
+    return { sucesso: true, blocos: pedido.length, mensagem: `Chegada desfeita: os ${milhar(pedido.length)} blocos do lote ${lote.Serie} voltaram a esperar a gráfica.` };
+  } finally {
+    await fecharTransacao(t, ok);
+  }
+}
+
+// Os lotes da gráfica (só a Tesouraria Geral, a r27 "Os lotes"): de cada um, o pedido, os blocos criados (chegaram), os que esperam a gráfica, os
+// pulados (o pedido menos os blocos que existem dentro dele), os entregues e a faixa de verdade (o que veio fora do pedido entra nela). O próximo lote
+// começa depois da maior folha de todas (o pedido ou o que veio). Com `id`, o lote (o desenho "depois de confirmar" da r28): os trechos seguidos de
+// blocos (as ilhas), os dois primeiros e os dois últimos blocos de cada trecho, com onde estão, e a trilha (o cadastro, as chegadas e as chegadas desfeitas).
+const LINHA_DO_LOTE = `
+  SELECT l.LoteId, l.Serie, l.PrimeiraFolha, l.UltimaFolha, l.FolhasPorBloco, x.Criados, x.Esperando, x.Entregues, x.Menor, x.Maior,
+         (SELECT COUNT(*) FROM FinBlocos p WHERE p.LoteId = l.LoteId AND p.PrimeiraFolha >= l.PrimeiraFolha AND p.UltimaFolha <= l.UltimaFolha) AS NoPedido,
+         (SELECT COUNT(*) FROM FinLivroBlocos c WHERE c.LoteId = l.LoteId AND c.Tipo = 'CHEGADA') AS Chegadas,
+         ${DIA_BRASILIA("l.CriadoEm")} AS Cadastro
+  FROM FinLotesGrafica l
+  -- Criados: os blocos que chegaram (os que vieram de verdade, r28); Esperando: os que existem e ainda não chegaram. O NoPedido fica fora do
+  -- OUTER APPLY: uma soma com a coluna de fora (l) e a de dentro (b) juntas é recusada pelo SQL Server (erro 8124, visto no e2e-155)
+  OUTER APPLY (SELECT SUM(CASE WHEN b.ChegouEm IS NOT NULL THEN 1 ELSE 0 END) AS Criados, SUM(CASE WHEN b.ChegouEm IS NULL THEN 1 ELSE 0 END) AS Esperando,
+                      SUM(CASE WHEN b.Situacao <> 'NA_GERAL' THEN 1 ELSE 0 END) AS Entregues, MIN(b.PrimeiraFolha) AS Menor, MAX(b.UltimaFolha) AS Maior
+               FROM FinBlocos b WHERE b.LoteId = l.LoteId) x`;
+const loteDaLinha = (l) => {
+  const pedidos = (Number(l.UltimaFolha) - Number(l.PrimeiraFolha) + 1) / Number(l.FolhasPorBloco);
+  return { id: Number(l.LoteId), serie: Number(l.Serie), primeiraFolha: Number(l.PrimeiraFolha), ultimaFolha: Number(l.UltimaFolha), pedidos,
+    criados: Number(l.Criados || 0), esperando: Number(l.Esperando || 0), pulados: pedidos - Number(l.NoPedido || 0), entregues: Number(l.Entregues || 0),
+    menorFolha: Math.min(Number(l.PrimeiraFolha), Number(l.Menor || l.PrimeiraFolha)), maiorFolha: Math.max(Number(l.UltimaFolha), Number(l.Maior || 0)), chegadas: Number(l.Chegadas || 0),
+    cadastro: l.Cadastro ? String(l.Cadastro) : null };
+};
+async function lotesDaGrafica(pool, { loteId }) {
+  const proxima = async () => Number((await pool.request().query(`
+    SELECT ISNULL((SELECT MAX(v) FROM (VALUES ((SELECT MAX(UltimaFolha) FROM FinLotesGrafica)), ((SELECT MAX(UltimaFolha) FROM FinBlocos))) m(v)), 0) + 1 AS ProximaFolha`)).recordset[0].ProximaFolha);
+  if (loteId === undefined) {
+    const lotes = (await pool.request().query(`${LINHA_DO_LOTE} ORDER BY l.LoteId DESC OFFSET 0 ROWS FETCH NEXT 50 ROWS ONLY`)).recordset.map(loteDaLinha);
+    return { sucesso: true, lotes, proximaFolha: await proxima() };
+  }
+  const id = inteiroPositivo(loteId);
+  if (!id) return { sucesso: false, naoExiste: true };
+  const l = (await pool.request().input("id", sql.Int, id).query(`${LINHA_DO_LOTE} WHERE l.LoteId = @id`)).recordset[0];
+  if (!l) return { sucesso: false, naoExiste: true };
+  // as ilhas: os blocos seguidos, separados pelo que chegou e pelo que espera (o número menos a posição é igual dentro de um trecho seguido)
+  const ILHA = `WITH b AS (
+      SELECT b.Numero, b.PrimeiraFolha, b.UltimaFolha, b.Situacao, b.CongregacaoId, CASE WHEN b.ChegouEm IS NULL THEN 0 ELSE 1 END AS Chegou,
+             b.Numero - ROW_NUMBER() OVER (PARTITION BY CASE WHEN b.ChegouEm IS NULL THEN 0 ELSE 1 END ORDER BY b.Numero) AS Ilha
+      FROM FinBlocos b WHERE b.LoteId = @id)`;
+  const r = await pool.request().input("id", sql.Int, id).query(`
+    ${ILHA}
+    SELECT MIN(b.PrimeiraFolha) AS De, MAX(b.UltimaFolha) AS Ate, MAX(b.Chegou) AS Chegou FROM b GROUP BY b.Chegou, b.Ilha ORDER BY MIN(b.Numero);
+    ${ILHA},
+    p AS (SELECT b.*, ROW_NUMBER() OVER (PARTITION BY b.Chegou, b.Ilha ORDER BY b.Numero) AS DoComeco,
+                 ROW_NUMBER() OVER (PARTITION BY b.Chegou, b.Ilha ORDER BY b.Numero DESC) AS DoFim FROM b)
+    SELECT p.Numero, p.PrimeiraFolha, p.UltimaFolha, p.Situacao, c.Nome AS Congregacao FROM p LEFT JOIN Congregacoes c ON c.CongregacaoId = p.CongregacaoId
+    WHERE p.DoComeco <= 2 OR p.DoFim <= 2 ORDER BY p.Numero;
+    SELECT lb.Tipo, lb.Quantidade, lb.RegistradoEm, lb.Observacao, rp.Nome AS Por FROM FinLivroBlocos lb LEFT JOIN MembroReferencia rp ON rp.MembroId = lb.RegistradoPor
+    WHERE lb.LoteId = @id AND lb.Tipo IN ('CADASTRO', 'CHEGADA') ORDER BY lb.RegistroId;
+    SELECT a.DataHora, a.DadosAntes, rp.Nome AS Por FROM AuditLog a LEFT JOIN MembroReferencia rp ON rp.MembroId = a.UsuarioId
+    WHERE a.Tabela = N'FinLotesGrafica' AND a.RegistroId = @id AND a.Acao = N'FIN_LOTE_CHEGADA_DESFEITA' ORDER BY a.AuditId`);
+  const [ilhas, borda, livro, desfeitas] = r.recordsets;
+  const SITUACAO = { NA_GERAL: "na-geral", ENTREGUE: "entregue", DEVOLVIDO: "devolvido" };
+  const quando = (d) => (d ? new Date(d).toISOString() : null);
+  // a trilha: o cadastro e as chegadas do livro e, na hora em que aconteceu, cada chegada desfeita (o m8 da reconferência: o desfazer tira a linha
+  // da chegada do livro; a auditoria guarda quem desfez e as faixas que saíram)
+  const trilha = [
+    ...livro.map((x) => ({ tipo: String(x.Tipo).toLowerCase(), quantidade: x.Quantidade == null ? null : Number(x.Quantidade), quando: quando(x.RegistradoEm),
+      por: x.Por || "", faixas: x.Observacao || null })),
+    ...desfeitas.map((a) => {
+      let antes = {};
+      try { antes = JSON.parse(a.DadosAntes || "{}") || {}; } catch { antes = {}; }
+      const faixas = (Array.isArray(antes.chegadas) ? antes.chegadas : []).map((c) => c && c.faixas).filter((f) => typeof f === "string" && f);
+      return { tipo: "desfeita", quantidade: Number(antes.blocosQueChegaram || 0), quando: quando(a.DataHora), por: a.Por || "", faixas: faixas.length ? faixas.join("; ") : null };
+    })
+  ].sort((a, b) => String(a.quando).localeCompare(String(b.quando)));
+  return {
+    sucesso: true, lote: loteDaLinha(l), proximaFolha: await proxima(),
+    ilhas: ilhas.map((i) => ({ primeiraFolha: Number(i.De), ultimaFolha: Number(i.Ate), chegou: Number(i.Chegou) === 1 })),
+    borda: borda.map((b) => ({ numero: Number(b.Numero), primeiraFolha: Number(b.PrimeiraFolha), ultimaFolha: Number(b.UltimaFolha),
+      situacao: SITUACAO[b.Situacao] || "na-geral", congregacao: b.Congregacao || null })),
+    trilha
+  };
+}
+
 // A liderança ativa da congregação @c (quem pode receber ou devolver o bloco): a mesma lista no rastreio da entrada e no "Entregue a" da saída,
 // e a mesma conferência quando a saída ou a entrada se grava (pessoaNaLista): o mesmo filtro, sobre "l" (Lideranca) junto de "m" (MembroReferencia).
-const LIDERANCA_ATIVA = "l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))";
+const LIDERANCA_ATIVA = `l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND ${acessoVigente("l")}`;
 async function liderancaDaCongregacao(pool, congregacaoId) {
   return (await pool.request().input("c", sql.Int, congregacaoId).query(`
     SELECT m.MembroId, m.Nome, MIN(p.Nome) AS Papel
@@ -910,7 +1129,7 @@ async function desfazerFolha(pool, { dados, por }) {
 
 module.exports = {
   listar, resumo, escopoDaTela, cadastrarLote, registrarChegada, paraSaida, entregar, folhasDoBloco, registrarFolha, livroDosBlocos, rastreio, devolver, desfazerFolha,
-  historicoDaFolha,
+  historicoDaFolha, lotesDaGrafica, desfazerChegada,
   // a transação com o XACT_ABORT em cada consulta: o lançamento (shared/finLancamentosDb.js) usa as mesmas
   abrirTransacao, pedidoNaTransacao, fecharTransacao,
   // a exceção da folha com a mesma regra na aba Folhas e na planilha (a decisão 4 corrigida de 26/11/2026)

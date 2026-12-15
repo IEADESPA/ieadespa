@@ -10,8 +10,8 @@ o recibo, numa via só. [Voltar ao índice](README.md).
 - **O Pix não precisa de comprovante pelo telefone:** a Geral confere cada um no extrato da conta geral.
 - **O mês pode ter quantos repasses a congregação quiser** (toda semana, a cada 10 ou 15 dias, ou um só). O **último**
   do mês leva o relatório junto e fecha o mês.
-- **O recibo sai do sistema**, com o número do ano e o **código do recibo** impresso nele (por exemplo, K7MQ-4PXT). O QR
-  no recibo volta com a 2ª leva.
+- **O recibo sai do sistema**, com o número do ano, o **código do recibo** impresso nele (por exemplo, K7MQ-4PXT) e o
+  **QR** para conferir o papel.
 
 ## 1. A congregação: mandar o repasse
 
@@ -46,8 +46,9 @@ mostra os repasses do mês no alto e os passos:
    a congregação" ou quanto fica com ela, em espécie.
 4. **Aceitar e dar o recibo:** a miniatura do recibo; **Ver o recibo inteiro ›** abre a prévia ("O número é o próximo do
    ano; o código sai ao aceitar").
-5. **No último repasse do mês, o relatório fecha:** Arrecadado no mês − Despesas congregacionais = Líquido. Do saldo da
-   congregação na Geral sai **só a parte da Geral (60% do líquido)**; o resto já é da congregação.
+5. **Ao aceitar, do saldo da congregação na Geral sai só a parte da Geral deste repasse** (60% do que ele trouxe); o
+   resto já é da congregação. **No último repasse do mês, o relatório fecha:** Arrecadado no mês − Despesas
+   congregacionais = Líquido, e a parte da Geral do mês é 60% do líquido.
 
 Toque em **Aceitar e dar o recibo** (no último do mês, **Aceitar, fechar janeiro e dar o recibo**).
 
@@ -70,9 +71,12 @@ O recibo do repasse tem uma via só. Nele estão:
 - os repasses do mês, as duas assinaturas (a Tesouraria Geral e quem entregou);
 - embaixo, **Código do recibo** e "Emitido pelo sistema em (data e hora), por (quem aceitou) · uma via só".
 
-O código fica impresso no recibo. Com a 2ª leva, ele e o QR vão servir para qualquer pessoa conferir se o papel é
-verdadeiro. Até lá, o recibo se vê de novo em **Os repasses do mês**, no botão **Ver**. O sistema ainda não tem um botão
-próprio de imprimir o recibo.
+O código e o QR servem para qualquer pessoa conferir se o papel é verdadeiro ("Este papel é verdadeiro?"): aponta a câmera
+para o QR ou digita o código na página **Conferir papel do Financeiro** (veja [relatorio-do-mes.md](relatorio-do-mes.md)). O
+recibo se vê de novo em **Os repasses do mês**, no botão **Ver**.
+
+**Imprimir o recibo:** na janela do recibo aceito, toque em **Imprimir**. O recibo sai numa folha A4, do jeito que aparece
+na tela, com o código e o QR embaixo. Na prévia, antes de aceitar, o botão não aparece: o recibo só existe depois do aceite.
 
 ## 4. A área
 
@@ -86,8 +90,10 @@ mesma tabela com a Igreja toda.
 - **Segunda, 11/01/2027:** a congregação Vila Exemplo lançou R$ 2.480,00 de 01 a 10/01 (R$ 1.300,00 em Pix e R$ 1.180,00
   em espécie). A tesoureira Ana Modelo digita 1.180,00 em "Quanto vai levar à Geral?", responde "Não" e manda.
 - **Na Geral, o caixa conta R$ 1.180,00:** a tela mostra "Bate". O caixa toca em Aceitar e dar o recibo; o recibo sai com
-  o número e o código, e Ana passa a vê-lo em Os repasses de janeiro.
+  o número e o código, e Ana passa a vê-lo em Os repasses de janeiro. Do saldo de Vila Exemplo na Geral sai a parte da
+  Geral desse repasse: 60% de R$ 2.480,00, R$ 1.488,00.
 - **No último domingo do mês, 31/01/2027,** Ana manda o 3º repasse com "Sim: mandar o relatório junto". Na Geral, ao
-  aceitar, janeiro fecha e sai do saldo da congregação só a parte da Geral, marcada como provisória.
+  aceitar, janeiro fecha, marcado como provisório, e sai do saldo da congregação só a parte da Geral desse repasse, como
+  nos outros.
 - **A congregação Monte Exemplo levou só R$ 800,00 dos R$ 900,00 em espécie:** ficam R$ 100,00 com ela, e o recibo mostra
   "Ficou com a congregação, em espécie".

@@ -26,11 +26,10 @@
   let { celular }: Props = $props();
 
   const nivel = nivelDaSessao();
-  // no celular o desenho mostra três pílulas (sem "Fechado"; "Todos" traz os fechados também)
+  // as quatro pílulas também no celular (#163: o desenho do celular trazia três, sem "Fechado"; a regra dele de 11/12/2026 põe todas)
   const FILTROS: readonly { readonly chave: FiltroBlocos; readonly rotulo: string }[] = [
     { chave: "todos", rotulo: "Todos" }, { chave: "em-uso", rotulo: "Em uso" }, { chave: "esperando", rotulo: "Esperando" }, { chave: "fechado", rotulo: "Fechado" }
   ];
-  const filtrosDaTela = $derived(celular ? FILTROS.slice(0, 3) : FILTROS);
 
   let filtro = $state<FiltroBlocos>("todos");
   let procura = $state("");
@@ -75,7 +74,7 @@
     if (!dados || dados.total) return null;
     if (lidoCom.filtro !== "todos") return vazioDaSituacao(lidoCom.procura);
     if (lidoCom.procura) return vazioDaProcura(lidoCom.procura);
-    return nivel === "geral" ? vazioDosBlocos(celular) : vazioSemBloco(nivel);
+    return nivel === "geral" ? vazioDosBlocos() : vazioSemBloco(nivel);
   });
 
   function escolherFiltro(f: FiltroBlocos) { filtro = f; pagina = 1; }
@@ -109,7 +108,7 @@
 
 {#snippet pilulas()}
   <div class="pilulas" role="group" aria-label="Situação dos blocos">
-    {#each filtrosDaTela as f (f.chave)}
+    {#each FILTROS as f (f.chave)}
       <button type="button" class:ativa={f.chave === filtro} aria-pressed={f.chave === filtro} onclick={() => escolherFiltro(f.chave)}>{f.rotulo}</button>
     {/each}
   </div>
@@ -178,7 +177,7 @@
         <Numeros itens={[[lote.blocos, `blocos de ${lote.folhasPorBloco}`], [lote.folhas, "folhas"]]} />
         <p class="lote">{textoLote}</p>
       {:else}
-        <p class="lote sem">Nenhum lote da gráfica cadastrado ainda.{cadastraLote ? " Use o botão “Cadastrar lote da gráfica”, no alto." : ""}</p>
+        <p class="lote sem">Nenhum lote da gráfica cadastrado ainda.{cadastraLote ? ` Use o botão “Cadastrar lote da gráfica”, ${celular ? "no fim da página" : "no alto"}.` : ""}</p>
       {/if}
     </Quadro>
     <Aviso><strong>Bloco só fica com a Tesouraria Geral ou com a congregação.</strong> A área é só intermediária.</Aviso>
@@ -205,6 +204,7 @@
     {@render busca()}
     {@render pilulas()}
     {@render lista()}
+    {@render lado()}
     {@render acaoGeral()}
   </div>
 {:else}

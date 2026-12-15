@@ -1,7 +1,8 @@
 <!-- Blocos de recibo: o livro de entrada e saída (rodada 17, "r17-blocos-livro", opção 1; a saída, a devolução e o celular da rodada 30,
      "r30-blocos-saida" e "r30-blocos-devolver"). A Tesouraria Geral tem os botões "Registrar entrada" e "Registrar saída" (o do formulário aberto
      é o dourado); a entrada (a devolução, completa ou parcial) está em FormEntrada.svelte e a saída em FormSaida.svelte. À direita, o livro em
-     páginas (5 no notebook, 3 no celular). A área e a congregação veem o aviso, os blocos delas agora e o livro das suas congregações. No celular a
+     páginas (5 no notebook, 3 no celular). A área e a congregação veem o aviso, os blocos delas agora e o livro das suas congregações (no celular
+     também, desde a #163). No celular a
      Geral vê os dois botões e o livro; o formulário abre ao tocar, no lugar deles, com o X; depois de registrar, fecha e o livro volta. -->
 <script lang="ts">
   import { pedir, qs } from "../../../comum/api";
@@ -150,7 +151,7 @@
   <Cabecalho aba="livro" {celular} />
   {#if celular}
     {#if !registra}
-      {@render aviso()}
+      {#if soVe}{@render aviso()}{:else}{@render agora()}{/if}
       {@render livro()}
     {:else if mostrar === "entrada"}
       {@render entrada()}

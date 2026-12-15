@@ -5,6 +5,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const { semCortes: semCortesDe } = require("./cortes.js");
 
 module.exports = async function provarLotes(f) {
   const { abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar } = f;
@@ -249,19 +250,7 @@ module.exports = async function provarLotes(f) {
   // ---- 3. No celular (#163; a regra dele de 11/12/2026: toda função do notebook vai ao celular, mesmo sem desenho), a 360, 390 e 412 px: o botão
   // dourado no fim da lista, o cadastro com a prévia dos blocos, a chegada inteira (a data, quem recebeu, a conta e o próximo lote), os blocos que
   // vieram com os quatro números e onde cada um está, a trilha do lote e o "Os blocos ›" dos lotes que já chegaram ----
-  // nada cortado no telefone: nenhum elemento passa da borda e nenhum texto some em reticências (fora das fileiras que rolam de lado)
-  const cortes = (page) => page.evaluate(() => {
-    const w = document.documentElement.clientWidth, achados = [];
-    const rola = (el) => { for (let p = el.parentElement; p; p = p.parentElement) { if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return true; } return false; };
-    for (const el of document.querySelectorAll("#financeiroRaiz *")) {
-      if (!el.getClientRects().length || el.closest(".sv-escondido")) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width && (r.right > w + 1 || r.left < -1) && !rola(el)) achados.push(`fora da tela: ${el.tagName} ${el.textContent.trim().slice(0, 30)}`);
-      if (getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) achados.push(`reticências: ${el.textContent.trim().slice(0, 40)}`);
-    }
-    return achados.slice(0, 6);
-  });
-  async function semCortes(page, rotulo) { const c = await cortes(page); ok(!c.length, `${rotulo}: nada cortado`, c); }
+  const semCortes = (page, rotulo) => semCortesDe(ok, page, rotulo);
   for (const w of [360, 390, 412]) {
     s = await abrir("geral", "celular", { agora: AGORA.chegada });
     await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true });

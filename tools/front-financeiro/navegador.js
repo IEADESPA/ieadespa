@@ -24,10 +24,12 @@
 //   resumo, a planilha e o envio anotado), a área e a congregação (o que falta no ano). SO=contador.
 // Issue #142 (09/12/2026): quem só VÊ o Financeiro (o Secretário Geral, "financeiro_ver"): cada tela em que a Geral grava, sem nenhum botão de lançar,
 //   fechar ou pagar (prova-so-ver.js; o perfil "soVer", com os dados da Geral). SO=sover.
+// Issue #155 (10/12/2026): o lote da gráfica, o cadastro (r27) e a chegada com os números pulados (r28), e o "Imprimir" do recibo do repasse
+//   (prova-lotes.js; a API simulada em dados-lotes.js, com a regra do servidor). SO=lotes; com FOTOS=<pasta>, as fotos do construído.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover ou SO=conferir roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir ou SO=lotes roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -50,6 +52,7 @@ const { apiTesouro } = require("./dados-tesouro.js");
 const { apiMural } = require("./dados-mural.js");
 const { apiGraficos } = require("./dados-graficos.js");
 const { apiFechamento } = require("./dados-fechamento.js");
+const { apiLotes } = require("./dados-lotes.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const provarRepasses = require("./prova-repasses.js");
@@ -69,6 +72,7 @@ const { apiRelatorioSistema } = require("./dados-relatorio.js");
 const provarContador = require("./prova-contador.js");
 const provarSoVer = require("./prova-so-ver.js");
 const { apiContador } = require("./dados-contador.js");
+const provarLotes = require("./prova-lotes.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -223,9 +227,10 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
   const fechamento = apiFechamento(perfil, opcoes);
   const relatorioSistema = apiRelatorioSistema(perfil, opcoes);
   const contador = apiContador(perfil, opcoes);
+  const lotes = apiLotes(nivel, opcoes);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
     saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado,
-    graficos: graficos.estado, fechamento: fechamento.estado, relatorioSistema: relatorioSistema.estado, contador: contador.estado };
+    graficos: graficos.estado, fechamento: fechamento.estado, relatorioSistema: relatorioSistema.estado, contador: contador.estado, lotes: lotes.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
@@ -256,6 +261,8 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
     if (rd) return rd;
     const ra = aberturas.responder(metodo, u, corpo);
     if (ra) return ra;
+    const rlo = lotes.responder(metodo, u, corpo);
+    if (rlo) return rlo;
     if (p === "/api/financeiro/blocos" && metodo === "GET") {
       if (opcoes.listaFalha) return { status: 500, corpo: { sucesso: false, mensagem: "Falha simulada." } };
       // os vazios da r30: antes do primeiro lote, ou a procura que nada acha (99.999)
@@ -1579,6 +1586,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "contribuicoes") {
       console.log("Minhas contribuições (a Minha vida do membro)");
       await provarContribuicoes({ abrir, fechar, ok, calmo, espera, textoTela });
+    }
+    if (!SO || SO === "lotes") {
+      console.log("O lote da gráfica (#155: o cadastro e a chegada com os números pulados) e o Imprimir do recibo");
+      await provarLotes({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
   } finally {
     await nav.close();

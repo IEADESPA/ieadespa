@@ -73,7 +73,10 @@ O recibo do repasse tem uma via só. Nele estão:
 
 O código e o QR servem para qualquer pessoa conferir se o papel é verdadeiro ("Este papel é verdadeiro?"): aponta a câmera
 para o QR ou digita o código na página **Conferir papel do Financeiro** (veja [relatorio-do-mes.md](relatorio-do-mes.md)). O
-recibo se vê de novo em **Os repasses do mês**, no botão **Ver**. O sistema ainda não tem um botão próprio de imprimir o recibo.
+recibo se vê de novo em **Os repasses do mês**, no botão **Ver**.
+
+**Imprimir o recibo:** na janela do recibo aceito, toque em **Imprimir**. O recibo sai numa folha A4, do jeito que aparece
+na tela, com o código e o QR embaixo. Na prévia, antes de aceitar, o botão não aparece: o recibo só existe depois do aceite.
 
 ## 4. A área
 

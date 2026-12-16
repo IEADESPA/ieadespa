@@ -7,6 +7,11 @@ do **lote da gráfica** (`front/src/financeiro/`), na saída versionada (`app/sv
 (`finAberturasTela` e `finLotesTela`) e nas provas (`tools/front-financeiro/`). Não mexe na API, no banco, na casca (`app/modulos/`,
 `app/style.css`) nem no service worker, e não toca nas peças comuns (`front/src/comum/`) que o PR do Membros no celular muda.
 
+Em 16/12/2026 o ramo recebeu a `main` de 6126bb97 (os PRs #166, #169, #170, #173 e #174) na mescla c09c9f0b. O conflito foi só nos
+dois arquivos gerados pelo build (`app/svelte/carimbo.json` e `app/svelte/telas.css`, que são de todos os módulos), resolvido refazendo
+o `npm run build` sobre o fonte mesclado: o `financeiro.js` é o deste ramo, e o `comum.js`, o `membros.js` e os pedaços do Membros são
+os da `main`.
+
 ## Por quê
 
 A regra dele de 11/12/2026 (`docs/gestao/MUDANCAS.md`): **o notebook é o padrão; toda função que existe no notebook vai para o
@@ -92,10 +97,16 @@ São informações, não funções, que o desenho do celular já tirava para enx
 
 - As 25 provas do Financeiro juntas (a 1ª leva, a 2ª leva, o lote e o membro), no fim do ramo: **2.426/2.426**, nenhuma falha. Depois da condição do portão (15/12), as 3 provas tocadas de novo
   (lotes 154/154, saldos 131/131, caixa 96/96), mais o `npm run check` e o `npm run conferir`.
+- **Depois da mescla da `main` (16/12, c09c9f0b):** as 25 provas juntas, **2.434/2.434**, nenhuma falha. São os 2.426 de antes mais os
+  8 casos da condição do portão, que entraram depois daquela corrida: 3 no `caixa` (o toque do "comprovante" a 360, 390 e 412 px) e 5
+  nos `saldos` (o 1º número negativo e as 4 conferências da página nova: erro de script, CSP, texto que vira código e rolagem para o
+  lado). As peças comuns que o #170 mudou (`Botao`, `Dado`, `Escolha`, `Etapas` e `Pilulas`) também aparecem nas telas do Financeiro, e
+  as provas passam com elas.
 - O R-3 do revisor (15/12): a API de mentira dos lançamentos passou a rodar como a homologação (`homologacao: true`, como a do tesouro);
   as 7 falhas antigas das provas `lancamentos` e `dizimos` (os dados de mentira de 2026 contra a regra da virada) passam.
-- O jest inteiro da API: **271 suítes, 8.993/8.993**. `npm run check`: 243 arquivos, 0 erros e 0 avisos. `npm run conferir`: a saída
-  `app/svelte` corresponde ao código-fonte.
+- O jest inteiro da API: **271 suítes, 8.993/8.993** em 15/12; depois da mescla da `main` (16/12), **273 suítes, 9.010/9.010** (as 2
+  suítes e os 17 testes a mais vieram da `main`). `npm run check`: 243 arquivos, 0 erros e 0 avisos (também depois da mescla).
+  `npm run conferir`: a saída `app/svelte` corresponde ao código-fonte.
 - **Quem só vê o Financeiro no celular:** a prova dela em cada tela do celular fica para a #168; aqui só onde a prova da tela já tinha
   caso (os botões que ela não vê).
 - As fotos de cada caminho foram olhadas (ficam no computador do construtor; só dados inventados).
@@ -104,8 +115,9 @@ São informações, não funções, que o desenho do celular já tirava para enx
 
 - **Sem migração e sem mudança de dado:** não precisa da cópia do banco antes.
 - **Sem service worker novo:** a casca não muda; as telas (`app/svelte/`) vêm pela rede primeiro.
-- Não depende de outro PR. Se o do Membros no celular for antes, este recebe a `main` e refaz o `npm run build` (o `carimbo.json` e o
-  `telas.css` são de todos os módulos).
+- Não depende de outro PR. O do Membros no celular (#170) entrou antes: este já recebeu a `main` (16/12, c09c9f0b) e refez o
+  `npm run build`. Se a `main` receber outra mudança nas telas antes deste PR, repete-se o mesmo: mesclar a `main`, `npm run build` e as
+  provas.
 
 ## O plano de volta
 

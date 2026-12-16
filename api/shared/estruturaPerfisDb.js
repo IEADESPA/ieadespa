@@ -88,9 +88,9 @@ async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
     const mudou = antes.join(",") !== modulos.join(",");
     if (mudou) {
       await rq().query(`DELETE FROM EstruturaPerfis WHERE CargoId = @id`);
-      for (const m of modulos) {
-        await rq().input("modulo", sql.NVarChar(12), m).input("por", sql.Int, visao.membroId || null)
-          .query(`INSERT INTO EstruturaPerfis (CargoId, Modulo, CriadoPor) VALUES (@id, @modulo, @por)`);
+      if (modulos.length) {
+        await rq().input("modulos", sql.NVarChar(sql.MAX), JSON.stringify(modulos)).input("por", sql.Int, visao.membroId || null)
+          .query(`INSERT INTO EstruturaPerfis (CargoId, Modulo, CriadoPor) SELECT @id, CAST(value AS NVARCHAR(12)), @por FROM OPENJSON(@modulos)`);
       }
       await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaPerfis", registroId: cargoId, acao: "UPDATE", usuarioId: visao.membroId || null,
         dadosAntes: { cargo: cargo.Nome, nivel: cargo.Nivel, modulos: antes }, dadosDepois: { cargo: cargo.Nome, nivel: cargo.Nivel, modulos } });
@@ -101,7 +101,7 @@ async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
     if (mudou && NIVEIS_COM_ACESSO_PELO_CARGO.has(cargo.Nivel)) {
       const quem = (await pool.request().input("id", sql.Int, cargoId).input("hoje", sql.Date, hoje)
         .query(`SELECT DISTINCT m.MembroId FROM EstruturaMandatos m WHERE (m.CargoId = @id OR m.PerfilCargoId = @id) AND ${VIGENTE}`)).recordset;
-      for (const l of quem) sessoesEncerradas += await auth.revogarSessoesDoMembro(pool, sql, Number(l.MembroId));
+      sessoesEncerradas = await auth.revogarSessoesDosMembros(pool, sql, quem.map((l) => Number(l.MembroId)));
     }
     const pessoas = (await pool.request().input("id", sql.Int, cargoId).input("hoje", sql.Date, hoje)
       .query(`SELECT COUNT(DISTINCT m.MembroId) AS n FROM EstruturaMandatos m WHERE m.CargoId = @id AND ${VIGENTE}`)).recordset[0];

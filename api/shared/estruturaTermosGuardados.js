@@ -3,7 +3,8 @@
 //
 // Os termos de posse de cada ano ficam guardados e se acham pelo nome, pelo ano, pela situação e pela congregação. O PDF (com CPF e endereço) continua só
 // para os quatro da r34 (a pessoa, quem a pôs no cargo, o Presidente e o Secretário Geral); os outros veem a situação e o QR. A guarda que o desenho
-// mostra: 5 anos depois do fim do mandato (a conferir com o advogado; a eliminação depois disso ainda não existe — o primeiro caso seria em 2032).
+// mostra: 5 anos depois do fim do mandato (a conferir com o advogado). Depois disso o termo se apaga (o portão de 15/12, I-5): limiteDaGuarda, e o passo
+// da rotina das 7h (api/EstruturaRotina; shared/estruturaTermosGuardadosDb.eliminarTermosVencidos). O primeiro caso será em 01/01/2033 (os de 2027).
 // A situação vem do mandato: valendo, esperando o aceite, encerrado (no fim do ano, no prazo, ou antes, pelo motivo do fim) e não aceito. O motivo
 // "disciplina" não aparece (dado sensível): "encerrado antes do fim".
 
@@ -45,6 +46,9 @@ function etiqueta(s) {
 
 /** até que ano o termo fica guardado: 5 anos depois do ano em que acabou */
 const guardadoAte = (data) => Number(String(data).slice(0, 4)) + GUARDA_ANOS;
+/** a eliminação (o portão de 15/12, I-5): o termo cujo mandato acabou antes deste dia já passou do "guardados até" e se apaga. Em 01/01/2033 o limite é
+ *  01/01/2028: o de 2027 (guardado até 2032) se apaga; o de 2028, não. */
+const limiteDaGuarda = (hoje) => `${Number(String(hoje).slice(0, 4)) - GUARDA_ANOS}-01-01`;
 
 /** o resumo de um ano: "6 no fim do ano · 1 trocado · 1 não aceito" */
 function resumoDoAno(situacoes) {
@@ -94,4 +98,4 @@ function validarPedido(query) {
   return { ok: true, dados };
 }
 
-module.exports = { GUARDA_ANOS, situacaoGuardada, etiqueta, guardadoAte, resumoDoAno, filtrar, validarPedido, semAcento };
+module.exports = { GUARDA_ANOS, situacaoGuardada, etiqueta, guardadoAte, limiteDaGuarda, resumoDoAno, filtrar, validarPedido, semAcento };

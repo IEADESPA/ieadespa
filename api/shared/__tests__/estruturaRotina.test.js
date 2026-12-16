@@ -7,6 +7,9 @@ jest.mock("../estruturaIgrejasDb", () => ({ aplicarPontosEncerrados: jest.fn(asy
 jest.mock("../estruturaMudancasDb", () => ({ aplicarMudancas: jest.fn(async () => ({ areas: 1, fechadas: 1, naoAplicadas: 0, desceram: 3, falhas: 0 })) }));
 // r36-agenda (08/12): a regra das ceias gerais estende as datas até o fim do ano que vem
 jest.mock("../estruturaCeiaRegraDb", () => ({ garantirCeias: jest.fn(async () => ({ geradas: 2 })) }));
+// o portão de 15/12 (I-5): a guarda de 5 anos dos termos de posse (r35-guardados: "Depois dos 5 anos, o termo se apaga")
+jest.mock("../estruturaTermosGuardadosDb", () => ({ eliminarTermosVencidos: jest.fn(async () => ({ apagados: 3, falhas: 0 })) }));
+const dbTermos = require("../estruturaTermosGuardadosDb");
 const dbCeias = require("../estruturaCeiaRegraDb");
 const db = require("../estruturaIgrejasDb");
 const dbMud = require("../estruturaMudancasDb");
@@ -31,15 +34,23 @@ describe("a rotina das 7h da Estrutura", () => {
     expect(db.aplicarPontosEncerrados).not.toHaveBeenCalled();
     expect(dbMud.aplicarMudancas).not.toHaveBeenCalled();
     expect(dbCeias.garantirCeias).not.toHaveBeenCalled();
+    expect(dbTermos.eliminarTermosVencidos).not.toHaveBeenCalled();
   });
   test("com o segredo: encerra os pontos e aplica as mudanças marcadas até hoje (o dia de Brasília) e diz quantos", async () => {
     const c = await chamar({ "x-cron-secret": SEGREDO });
     expect(c.res.status).toBe(200);
-    expect(c.res.body).toEqual({ sucesso: true, pontos: { encerrados: 2, falhas: 0 }, mudancas: MUD, ceias: { geradas: 2, falhas: 0 } });
+    expect(c.res.body).toEqual({ sucesso: true, pontos: { encerrados: 2, falhas: 0 }, mudancas: MUD, ceias: { geradas: 2, falhas: 0 }, termos: { apagados: 3, falhas: 0 } });
     const [pool, hoje] = db.aplicarPontosEncerrados.mock.calls[0];
     expect([pool, /^\d{4}-\d{2}-\d{2}$/.test(hoje)]).toEqual([{ fake: true }, true]);
     expect(dbMud.aplicarMudancas.mock.calls[0].slice(0, 2)).toEqual([{ fake: true }, hoje]);
     expect(dbCeias.garantirCeias.mock.calls[0]).toEqual([{ fake: true }, hoje]);
+    expect(dbTermos.eliminarTermosVencidos.mock.calls[0]).toEqual([{ fake: true }, hoje]);
+  });
+  test("a guarda dos termos que falha: 500, sem detalhe; os outros passos rodam do mesmo jeito", async () => {
+    dbTermos.eliminarTermosVencidos.mockRejectedValueOnce(new Error("Invalid object name 'Segredo'"));
+    const c = await chamar({ "x-cron-secret": SEGREDO });
+    expect([c.res.status, c.res.body.termos, c.res.body.mudancas, c.res.body.ceias]).toEqual([500, { apagados: 0, falhas: 1, interrompido: true }, MUD, { geradas: 2, falhas: 0 }]);
+    expect(JSON.stringify(c.res.body)).not.toMatch(/Segredo|object/);
   });
   test("as ceias gerais que falham: 500, sem detalhe; os outros passos rodam do mesmo jeito", async () => {
     dbCeias.garantirCeias.mockRejectedValueOnce(new Error("Invalid object name 'Segredo'"));

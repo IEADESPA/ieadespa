@@ -15,7 +15,8 @@ jest.mock("../db", () => {
   return { getPool: async () => ({ request: () => novaRequisicao() }),
     sql: new Proxy({ Transaction, Request }, { get: (alvo, prop) => (prop in alvo ? alvo[prop] : () => undefined) }) };
 });
-jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), registrarAuditoriaNaTransacao: jest.fn(async () => true), sha256: () => "" }));
+jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), registrarAuditoriaNaTransacao: jest.fn(async () => true),
+  registrarAuditoriaEmLoteNaTransacao: jest.fn(async () => true), sha256: () => "" }));
 jest.mock("../credencialPessoa", () => ({ confirmarCredencial: jest.fn(async () => ({ ok: true, via: "SENHA" })), respostaDaRecusa: () => ({ status: 422 }) }));
 jest.mock("../acessoPeloCargo", () => ({ lerAcessoDoAceite: jest.fn(async () => null) }));
 
@@ -144,5 +145,34 @@ describe("I-5(c): o texto do termo sem o CPF e o endereço", () => {
     expect(depois).toContain(`OUTORGADO (DIRIGENTE): Abel Nogueira, ${ELIMINADO}Dirigente Titular da Congregação Vila Nova.`);
     expect(depois).not.toMatch(/Rua Doze|982/);
     expect(regras.partesDoTexto(depois)).not.toBeNull();
+  });
+});
+
+// (d) a guarda de 5 anos (r35-guardados: "Depois dos 5 anos, o termo se apaga, e fica só o registro de que existiu"). Um passo da rotina das 7h
+// (api/EstruturaRotina): o termo do mandato que acabou antes do limite (shared/estruturaTermosGuardados.limiteDaGuarda) se apaga, com o texto, o CPF e o
+// endereço; o mandato fica (o histórico dos cargos), e a trilha encadeada guarda que o termo existiu (o protocolo, o mandato e o ano; nada da pessoa).
+describe("I-5(d): a eliminação aos 5 anos depois do fim do mandato", () => {
+  const guardadosDb = require("../estruturaTermosGuardadosDb");
+  const { registrarAuditoriaEmLoteNaTransacao } = require("../auditoria");
+  test("apaga só o termo do mandato que acabou antes do limite, em lotes, e a trilha guarda o protocolo de cada um", async () => {
+    quando(/DELETE TOP \(500\) t/, [{ TermoId: 7, Protocolo: "TP-2027-00007", MandatoId: 77, Ano: 2027 }, { TermoId: 9, Protocolo: "TP-2027-00009", MandatoId: 79, Ano: 2027 }]);
+    const r = await guardadosDb.eliminarTermosVencidos(await getPool(), "2033-01-01");
+    expect(r).toEqual({ apagados: 2, falhas: 0 });
+    const c = mockConsultas.find((x) => /DELETE TOP \(500\) t/.test(x.sql));
+    expect(c.inputs.limite).toBe("2028-01-01");
+    expect(c.sql).toMatch(/FROM EstruturaTermos t\s+JOIN EstruturaMandatos em ON em\.MandatoId = t\.MandatoId\s+WHERE em\.Fim < @limite OR em\.EncerradoEm < @limite/);
+    expect(c.sql).toMatch(/DELETE TOP \(500\) t OUTPUT/);
+    expect(c.sql.match(/\bDELETE\b/g)).toHaveLength(1);
+    const [, tabela, registros] = registrarAuditoriaEmLoteNaTransacao.mock.calls[0];
+    expect(tabela).toBe("EstruturaTermos");
+    expect(registros).toEqual([
+      { registroId: 7, acao: "TERMO_APAGADO_GUARDA", usuarioId: null, dadosDepois: { protocolo: "TP-2027-00007", mandatoId: 77, ano: 2027, guardaAnos: 5 } },
+      { registroId: 9, acao: "TERMO_APAGADO_GUARDA", usuarioId: null, dadosDepois: { protocolo: "TP-2027-00009", mandatoId: 79, ano: 2027, guardaAnos: 5 } }]);
+  });
+  test("nada vencido: nada na trilha", async () => {
+    registrarAuditoriaEmLoteNaTransacao.mockClear();
+    expect(await guardadosDb.eliminarTermosVencidos(await getPool(), "2032-12-31")).toEqual({ apagados: 0, falhas: 0 });
+    expect(mockConsultas.find((x) => /DELETE TOP/.test(x.sql)).inputs.limite).toBe("2027-01-01");
+    expect(registrarAuditoriaEmLoteNaTransacao).not.toHaveBeenCalled();
   });
 });

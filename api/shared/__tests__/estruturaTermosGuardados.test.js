@@ -35,6 +35,14 @@ describe("a situação de um termo guardado", () => {
     expect(G.GUARDA_ANOS).toBe(5);
     expect(G.guardadoAte("2027-12-31")).toBe(2032);
   });
+  // o portão de 15/12 (I-5): "Depois dos 5 anos, o termo se apaga" (r35-guardados). O que acabou antes do limite já passou do "guardados até": o de 2027
+  // fica até o último dia de 2032 e se apaga em 01/01/2033.
+  test("o limite da guarda: acabou antes de 1º de janeiro de 5 anos atrás, se apaga", () => {
+    expect(G.limiteDaGuarda("2033-01-01")).toBe("2028-01-01");
+    expect(G.limiteDaGuarda("2032-12-31")).toBe("2027-01-01");
+    expect("2027-12-31" < G.limiteDaGuarda("2032-12-31")).toBe(false);
+    expect("2027-12-31" < G.limiteDaGuarda("2033-01-01")).toBe(true);
+  });
 });
 
 describe("o resumo de um ano (a congregação, \"Por ano\")", () => {

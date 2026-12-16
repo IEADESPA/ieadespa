@@ -13,6 +13,7 @@ const est = require("./estrutura");
 const regras = require("./estruturaTermo");
 const G = require("./estruturaTermosGuardados");
 const { lugaresDoNivel, papeisDaGeral } = require("./estruturaDb");
+const { registrarAuditoriaEmLoteNaTransacao } = require("./auditoria");
 
 const POR_PAGINA = 50;
 const LIMITE = 20000;   // a guarda é de 5 anos: uns 330 termos por ano na igreja toda
@@ -153,4 +154,34 @@ async function termosGuardados(pool, visao, hoje, pedido) {
   return { ...base, ...(alcance.nivel === "area" ? daArea(alcance, linhas, hoje) : daGeral(linhas, hoje, pedido)) };
 }
 
-module.exports = { termosGuardados, POR_PAGINA };
+// ---------- a guarda de 5 anos (o portão de 15/12/2026, I-5; r35-guardados: "Depois dos 5 anos, o termo se apaga, e fica só o registro de que existiu") ----------
+// Um passo da rotina das 7h (api/EstruturaRotina). O termo do mandato que acabou antes do limite (G.limiteDaGuarda: o "guardados até" já passou) se apaga,
+// com o texto, o CPF e o endereço. O mandato fica (o histórico dos cargos, que a diretoria do ano e a escada leem); o registro de que o termo existiu fica na
+// trilha encadeada (AuditLog: o protocolo, o mandato e o ano, nada da pessoa), na MESMA transação do apagar. Até 500 por dia (transação curta; o resto
+// no dia seguinte). É a exceção, decidida no portão, ao "nunca expurgo automático" de shared/retencao.js. O mandato encerrado nunca acaba depois do Fim
+// (EncerradoEm <= Fim), então "acabou antes do limite" é Fim ou EncerradoEm antes dele.
+const LOTE_DA_GUARDA = 500;
+async function eliminarTermosVencidos(pool, hoje) {
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  try {
+    const r = await new sql.Request(tx).input("limite", sql.Date, G.limiteDaGuarda(hoje)).query(`
+      SET XACT_ABORT ON;
+      DECLARE @apagados TABLE (TermoId INT, Protocolo NVARCHAR(20), MandatoId INT, Ano SMALLINT);
+      DELETE TOP (${LOTE_DA_GUARDA}) t OUTPUT DELETED.TermoId, DELETED.Protocolo, DELETED.MandatoId, DELETED.Ano INTO @apagados
+      FROM EstruturaTermos t
+      JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
+      WHERE em.Fim < @limite OR em.EncerradoEm < @limite;
+      SELECT TermoId, Protocolo, MandatoId, Ano FROM @apagados ORDER BY TermoId;`);
+    const apagados = r.recordset || [];
+    if (apagados.length) await registrarAuditoriaEmLoteNaTransacao(tx, "EstruturaTermos", apagados.map((x) => ({ registroId: Number(x.TermoId), acao: "TERMO_APAGADO_GUARDA", usuarioId: null,
+      dadosDepois: { protocolo: x.Protocolo, mandatoId: Number(x.MandatoId), ano: Number(x.Ano), guardaAnos: G.GUARDA_ANOS } })));
+    await tx.commit();
+    return { apagados: apagados.length, falhas: 0 };
+  } catch (e) {
+    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    throw e;
+  }
+}
+
+module.exports = { termosGuardados, eliminarTermosVencidos, POR_PAGINA };

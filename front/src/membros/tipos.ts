@@ -240,3 +240,79 @@ export type Repetido =
 
 /** o endereço em linhas (a gravação do campo "endereco" pede as partes) */
 export interface Endereco { logradouro: string; numero: string; complemento: string; bairroTexto: string; cidade: string; uf: string; cep: string; bairroId?: number | null }
+
+// ---------------------------------------------------------------- Fichas repetidas (r37-repetidas, aprovada em 08/12/2026; GET /fichas-repetidas...)
+/** uma das duas fichas de uma dupla */
+export interface PessoaDaDupla {
+  readonly matricula: number;
+  readonly nome: string;
+  readonly congregacao: string | null;
+  readonly nascimento: string | null;
+}
+/** onde está a dupla: na mesma congregação, em duas congregações da mesma área, ou em áreas diferentes */
+export type OndeDupla = "MESMA" | "CONGREGACOES" | "AREAS";
+/** uma dupla que parece a mesma pessoa (o servidor manda o motivo já escrito e se quem vê pode juntar) */
+export interface DuplaRepetida {
+  readonly a: number;
+  readonly b: number;
+  readonly tipo: "NOME_NASCIMENTO" | "NOME_PARECIDO" | "MARCADA";
+  readonly onde: OndeDupla;
+  readonly quemJunta: "CONGREGACAO" | "AREA" | "GERAL";
+  readonly podeJuntar: boolean;
+  readonly marcada: boolean;
+  readonly motivo: string;
+  readonly pessoas: readonly PessoaDaDupla[];
+}
+/** quem está vendo a tela (o alto da tela e as regras embaixo das listas) */
+export interface EscopoRepetidas {
+  readonly nivel: "GERAL" | "AREA" | "LOCAL";
+  readonly area: string | null;
+  readonly congregacao: string | null;
+  readonly congregacoes: number | null;
+}
+/** uma linha "rótulo | valor" dos cartões */
+export interface FatoRotulado {
+  readonly rotulo: string;
+  readonly valor: string;
+}
+/** um número a conferir (a importação deu número novo a quem veio sem matrícula ou com matrícula repetida) */
+export interface NumeroAConferir {
+  readonly pendenciaId: number;
+  readonly matricula: number;
+  readonly nome: string;
+  readonly congregacao: string | null;
+  readonly area: string | null;
+  readonly abertaEm: string | null;
+  readonly detalhe: string | null;
+  readonly nota: string;
+  readonly podeConferir: boolean;
+  readonly fatos: readonly FatoRotulado[];
+}
+/** o estado de uma junção feita: dá para desfazer, mexeram depois, passou do prazo, o número que saiu já é de outra pessoa, ou desfeita */
+export type EstadoJuncao = "PODE" | "MEXEU" | "PRAZO" | "OCUPADO" | "DESFEITA";
+/** uma junção feita (as datas "Dia" já no calendário de Brasília) */
+export interface JuncaoFeita {
+  readonly juncaoId: number;
+  readonly fica: number;
+  readonly sai: number;
+  readonly nome: string;
+  readonly congregacao: string | null;
+  readonly juntadaDia: string | null;
+  readonly juntadaPor: string | null;
+  readonly situacao: "FEITA" | "DESFEITA";
+  readonly desfeitaDia: string | null;
+  readonly registrosMovidos: number;
+  readonly motivoDesfazer: string | null;
+  readonly estado: EstadoJuncao;
+  readonly prazoAte: string | null;
+  readonly faltamDias: number;
+  readonly mexeuEm: string | null;
+  readonly podeDesfazer: boolean;
+}
+/** o que cada aba lê do servidor e mostra (os números das abas vêm do total) */
+export interface CaixaRepetidas<T> {
+  itens: T[];
+  total: number;
+  lido: boolean;
+  erro: string;
+}

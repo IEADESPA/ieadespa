@@ -7,7 +7,7 @@ const { sql } = require("./db");
 const ex = require("./expansao");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const { composicaoCME } = require("./comissoes");
 const { membrosSobDisciplina } = require("./disciplina");
 const { membroEmComunhao } = require("./estatuto");
@@ -507,7 +507,7 @@ async function painel(pool, { alcance, hoje = hojeBrasilia() }) {
     WHERE p.Status = N'APROVADO' AND c.Ativa = 1
       AND NOT EXISTS (SELECT 1 FROM Lideranca l JOIN Papeis pa ON pa.PapelId = l.PapelId
                       WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = c.CongregacaoId AND pa.Nome = N'Dirigente de Congregação'
-                        AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE)))
+                        AND ${acessoVigente("l")})
     ORDER BY p.DecisaoEm DESC`)).recordset
     .filter(() => alcanceVeTudo(alcance))
     .map((l) => ({ pedidoId: l.PedidoId, tipoRotulo: ex.TIPOS[l.Tipo], congregacaoId: l.CongregacaoId, nome: l.Nome, desde: l.DecisaoEm }));

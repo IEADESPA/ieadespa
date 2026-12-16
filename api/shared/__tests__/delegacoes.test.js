@@ -29,12 +29,37 @@ describe("criarDelegacao", () => {
     expect(chamadas).toHaveLength(1); // nunca chega a inserir
   });
 
+  // Decisão do responsável (03/12/2026): não existe delegado na Igreja — cada função tem duas ou mais pessoas com as mesmas prerrogativas (1º e 2º tesoureiro,
+  // os secretários, os vice-presidentes); se falta uma, a outra assume. A delegação de cargo da Geral é recusada (os outros níveis ficam para depois).
+  test("recusa delegar um cargo da Geral, com a mensagem clara, sem inserir nada", async () => {
+    const { pool, chamadas } = criarPoolFalso([[{ MembroId: 5, PapelNivel: "GLOBAL" }]]);
+    const dataFim = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const r = await criarDelegacao(pool, sqlFalso, { liderancaId: 1, deleganteMembroId: 5, delegadoMembroId: 6, dataInicio: new Date().toISOString().slice(0, 10), dataFim });
+    expect(r.sucesso).toBe(false);
+    expect(r.mensagem).toMatch(/Na Geral não há delegação/);
+    expect(r.mensagem).toMatch(/a outra assume/);
+    expect(chamadas).toHaveLength(1);
+  });
+
   test("cria quando o papel é mesmo do delegante e o prazo é válido", async () => {
     const dataFim = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
     const { pool, chamadas } = criarPoolFalso([[{ MembroId: 5 }], [{ DelegacaoId: 42 }]]);
     const r = await criarDelegacao(pool, sqlFalso, { liderancaId: 1, deleganteMembroId: 5, delegadoMembroId: 6, dataInicio: new Date().toISOString().slice(0, 10), dataFim });
     expect(r).toEqual({ sucesso: true, delegacaoId: 42 });
     expect(chamadas).toHaveLength(2);
+  });
+});
+
+describe("a delegação de cargo da Geral que já existia deixa de valer no crachá (decisão de 03/12/2026)", () => {
+  test("não entra na sessão do delegado nem na lista das recebidas; a consulta já a deixa de fora", async () => {
+    const { concessoesDelegadas, delegacoesAtivasRecebidas } = require("../delegacoes");
+    const linha = { DelegacaoId: 1, LiderancaId: 1, DataFim: "2026-02-01", DataFimTexto: "2026-02-01", Motivo: null, deleganteNome: "Fulano", EscopoTipo: "GLOBAL", EscopoId: null,
+      papelNome: "Tesoureiro Geral", papelNivel: "GLOBAL", permissoesStr: "financeiro" };
+    const { pool, chamadas } = criarPoolFalso([[linha]]);
+    expect(await concessoesDelegadas(pool, sqlFalso, 6, "2026-01-01")).toEqual({ concessoes: [], delegacoesAtivas: [] });
+    expect(chamadas[0].sql).toEqual(expect.stringMatching(/p\.Nivel IS NULL OR p\.Nivel <> 'GLOBAL'/));
+    const { pool: p2 } = criarPoolFalso([[linha]]);
+    expect(await delegacoesAtivasRecebidas(p2, sqlFalso, 6, "2026-01-01")).toEqual([]);
   });
 });
 
@@ -46,9 +71,9 @@ describe("permissoesEscopoDelegados", () => {
     expect(chamadas).toHaveLength(1); // só a busca de delegações ativas
   });
 
-  test("uma delegação com escopo GLOBAL faz escopoExtra virar 'TODAS'", async () => {
+  test("uma delegação com escopo GLOBAL (de um papel que não é da Geral) faz escopoExtra virar 'TODAS'", async () => {
     const { pool } = criarPoolFalso([
-      [{ DelegacaoId: 1, LiderancaId: 1, DataFim: "2026-02-01", Motivo: null, deleganteNome: "Fulano", EscopoTipo: "GLOBAL", EscopoId: null, papelNome: "Secretário Geral", papelNivel: "GLOBAL", permissoesStr: "pessoas,financeiro" }]
+      [{ DelegacaoId: 1, LiderancaId: 1, DataFim: "2026-02-01", Motivo: null, deleganteNome: "Fulano", EscopoTipo: "GLOBAL", EscopoId: null, papelNome: "Coordenador de Departamento", papelNivel: "DEPARTAMENTO", permissoesStr: "pessoas,financeiro" }]
     ]);
     const r = await permissoesEscopoDelegados(pool, sqlFalso, 6, "2026-01-01");
     expect(r.escopoExtra).toBe("TODAS");
@@ -60,7 +85,7 @@ describe("permissoesEscopoDelegados", () => {
 // A permissão que a recertificação vencida tirou de quem é dono do cargo não chega a quem recebeu o cargo por delegação (o login do titular já a tira dele).
 describe("a delegação e a recertificação vencida do titular", () => {
   const linha = (extra = {}) => ({ DelegacaoId: 1, LiderancaId: 1, DataFim: "2099-12-31", DataFimTexto: "2099-12-31", LiderancaAtivoAteTexto: null, Motivo: null, deleganteNome: "Fulano",
-    EscopoTipo: "GLOBAL", EscopoId: null, DepartamentoId: null, papelNome: "Tesoureiro Geral", papelNivel: "GLOBAL", permissoesStr: "pessoas, financeiro", ExpiradasDoTitular: "financeiro", ...extra });
+    EscopoTipo: "GLOBAL", EscopoId: null, DepartamentoId: null, papelNome: "Líder Geral de Departamento", papelNivel: "DEPARTAMENTO", permissoesStr: "pessoas, financeiro", ExpiradasDoTitular: "financeiro", ...extra });
   const { concessoesDelegadas } = require("../delegacoes");
 
   test("a concessão do delegado sai sem a permissão vencida do titular", async () => {

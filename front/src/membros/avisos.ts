@@ -57,7 +57,7 @@ export function montarAvisos(resumo: ResumoPainel, chegando: readonly Transferen
   }
   if (c.repetidas > 0) {
     lista.push({ chave: "rep", icone: "pessoas", titulo: `${c.repetidas} ${plural(c.repetidas, "par", "pares")} de fichas repetidas`, sub: geral ? "entre áreas, só a Geral junta" : "a mesma pessoa em duas fichas",
-      tom: "afazer", meu: true, abrir: () => ir({ tela: "repetidas" }, true) });
+      tom: "afazer", meu: true, abrir: () => ir({ tela: "repetidas", aba: "parecidas" }, true) });
   }
   if (c.fila > 0) {
     lista.push({ chave: "fila", icone: "doc", titulo: `${c.fila} ${plural(c.fila, "cadastro", "cadastros")} na fila com pendência`, sub: "falta dado ou parece outra ficha",
@@ -72,7 +72,7 @@ export function montarAvisos(resumo: ResumoPainel, chegando: readonly Transferen
     const partes = [k.repetidas ? `${k.repetidas} ${plural(k.repetidas, "ficha marcada como repetida", "fichas marcadas como repetidas")}` : "",
       k.possiveis ? `${k.possiveis} ${plural(k.possiveis, "dupla", "duplas")} com o mesmo nome e nascimento` : "",
       k.numero ? `${k.numero} ${plural(k.numero, "número", "números")} a acertar` : ""].filter(Boolean);
-    lista.push({ chave: "assembleia", icone: "alerta", titulo: "Cadastros a acertar antes da assembleia geral", sub: partes.join(" · "), tom: "primeiro", meu: true, abrir: () => ir({ tela: "repetidas" }, true) });
+    lista.push({ chave: "assembleia", icone: "alerta", titulo: "Cadastros a acertar antes da assembleia geral", sub: partes.join(" · "), tom: "primeiro", meu: true, abrir: () => ir({ tela: "repetidas", aba: k.repetidas || k.possiveis || !k.numero ? "parecidas" : "numeros" }, true) });
   }
   if (resumo.semCpf > 0) {
     lista.push({ chave: "cpf", icone: "alerta", titulo: `${numero(resumo.semCpf)} sem CPF no rol`, sub: "quem não tem CPF não entra na lista de votantes",

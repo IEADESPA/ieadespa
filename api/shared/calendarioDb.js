@@ -12,7 +12,7 @@
 const crypto = require("crypto");
 const { sql } = require("./db");
 const { registrarAuditoria } = require("./auditoria");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const cal = require("./calendario");
 
 const LIMITE_LISTA = 500;
@@ -968,7 +968,7 @@ async function detectarPrazoPropostas(pool, { janelaDias, hoje = hojeBrasilia() 
     const portadores = (await pool.request().input("perm", sql.NVarChar(60), "%,calendario_proposta,%").query(`
       SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome, m.Email AS email
       FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
-      WHERE (',' + p.Permissoes + ',') LIKE @perm AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+      WHERE (',' + p.Permissoes + ',') LIKE @perm AND ${acessoVigente("l")}
     `)).recordset;
     const jaPropuseram = new Set((await pool.request().input("ano", sql.SmallInt, anoAlvo).query(`
       SELECT DISTINCT PropostoPorMembroId AS id FROM CalendarioEventos WHERE Ano = @ano AND Origem = 'PROPOSTA' AND PropostoPorMembroId IS NOT NULL

@@ -1,11 +1,9 @@
-// shared/segundoFator.js (vD.4, 07/10/2026) — segundo fator da liderança: CHAVE DE ACESSO (passkey, WebAuthn) com
-// código por e-mail de reserva.
+// shared/segundoFator.js (vD.4, 07/10/2026; login novo, issue #120, 03/12/2026) — o segundo fator da GERAL: a CHAVE DE ACESSO
+// (passkey, WebAuthn: a digital, o rosto ou o bloqueio de tela do aparelho). Nada de código por e-mail (decisão de 03/12/2026).
 //
-// Fluxo do login (LoginSecretaria → SegundoFator): matrícula + senha certas NÃO abrem a sessão; abrem um BILHETE
-// (5 minutos, assinado com uma chave derivada do segredo das sessões — não serve como token de sessão) que só a segunda
-// etapa aceita. A segunda etapa é a chave de acesso do aparelho (navigator.credentials.get) ou, na falta dela, o código
-// de 6 dígitos no e-mail do cadastro (CodigosAcessoMembro, as mesmas regras do membro: 10 min, 5 tentativas). Quem não
-// tem chave nem e-mail não fica trancado fora: entra com aviso (via "NENHUM") e é levado a cadastrar.
+// Fluxo (AuthEntrar → SegundoFator): na Geral, matrícula + senha certas NÃO abrem a sessão; abrem um BILHETE (5 minutos,
+// assinado com uma chave derivada do segredo das sessões — não serve como token de sessão) que só a segunda etapa aceita:
+// a chave do aparelho (navigator.credentials.get) ou, para quem ainda não tem nenhuma, o cadastro da primeira ali mesmo.
 //
 // Cada cadastro/entrada/confirmação parte de um desafio aleatório de uso único guardado em DesafiosWebAuthn (5 min).
 // A origem (rpID) vem do cabeçalho Origin da própria requisição, conferido contra a lista do que é nosso: produção
@@ -15,8 +13,6 @@ const crypto = require("crypto");
 const { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } = require("@simplewebauthn/server");
 const { sql } = require("./db");
 const { resolverSegredo } = require("./segredoSessao");
-const codigoAcesso = require("./codigoAcesso");
-const { enviarEmailNotificacao } = require("./notificacaoEmail");
 
 const RP_NOME = "Governança IEADESPA";
 const VALIDADE_BILHETE_MS = 5 * 60 * 1000;
@@ -27,12 +23,14 @@ const ORIGENS_NOSSAS = [/^https:\/\/app\.ieadespa\.org\.br$/, /^https:\/\/([a-z0
 // chave própria do bilhete: derivada do segredo das sessões, mas distinta dele — um bilhete nunca passa por token de sessão nem o contrário
 const CHAVE_BILHETE = crypto.hkdfSync("sha256", resolverSegredo(), "ieadespa-segundo-fator", "bilhete-v1", 32);
 
-function emitirBilhete(dados) {
-  const corpo = Buffer.from(JSON.stringify({ ...dados, fase: "fator", exp: Date.now() + VALIDADE_BILHETE_MS, n: crypto.randomBytes(8).toString("base64url") })).toString("base64url");
+// `fase`: para que serve o bilhete — "fator" (a 2ª etapa da Geral: a chave do aparelho, ou o cadastro da 1ª) ou "senha" (login novo, #120: criar a senha
+// própria depois do PIN antigo, da provisória ou do "esqueci"). Um bilhete de uma fase nunca vale na outra.
+function emitirBilhete(dados, fase = "fator") {
+  const corpo = Buffer.from(JSON.stringify({ ...dados, fase, exp: Date.now() + VALIDADE_BILHETE_MS, n: crypto.randomBytes(8).toString("base64url") })).toString("base64url");
   const assinatura = crypto.createHmac("sha256", Buffer.from(CHAVE_BILHETE)).update(corpo).digest("base64url");
   return `F.${corpo}.${assinatura}`;
 }
-function lerBilhete(bilhete) {
+function lerBilhete(bilhete, fase = "fator") {
   try {
     const [marca, corpo, assinatura] = String(bilhete || "").split(".");
     if (marca !== "F" || !corpo || !assinatura) return null;
@@ -40,7 +38,7 @@ function lerBilhete(bilhete) {
     const a = Buffer.from(assinatura), b = Buffer.from(esperada);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
     const p = JSON.parse(Buffer.from(corpo, "base64url").toString("utf8"));
-    if (p.fase !== "fator" || !p.exp || Date.now() > p.exp || !Number.isInteger(p.membroId)) return null;
+    if (p.fase !== fase || !p.exp || Date.now() > p.exp || !Number.isInteger(p.membroId)) return null;
     return p;
   } catch (_) { return null; }
 }
@@ -165,29 +163,11 @@ async function removerTodasAsChaves(pool, { membroId, por }) {
   return r.rowsAffected[0];
 }
 
-// ---------- código por e-mail (reserva) ----------
-async function enviarCodigo(pool, { membroId, email, nome, motivo }) {
-  const pode = await codigoAcesso.podeSolicitarCodigo(pool, membroId);
-  if (!pode.podeEnviar) return { erro: pode.mensagem };
-  const codigo = codigoAcesso.gerarCodigo();
-  await codigoAcesso.registrarCodigo(pool, membroId, codigo);
-  const enviado = await enviarEmailNotificacao({
-    email, titulo: "Código de confirmação — Governança IEADESPA",
-    mensagem: `Olá, ${nome || "irmão(ã)"}.\n\nSeu código de confirmação para ${motivo || "entrar no sistema"} é: ${codigo}\n\nEle vale por 10 minutos. Se não foi você, ignore esta mensagem e avise a Secretaria Geral.`,
-    aguardarEntrega: false
-  });
-  return enviado ? { sucesso: true } : { erro: "Não foi possível enviar o e-mail agora. Tente de novo em instantes." };
-}
-async function conferirCodigo(pool, membroId, codigo) {
-  const r = await codigoAcesso.confirmarCodigo(pool, membroId, String(codigo || "").trim());
-  return r.valido ? { sucesso: true } : { erro: r.mensagem };
-}
-
 const fatorRecente = (sessao) => !!(sessao && sessao.fator && sessao.fator.via && sessao.fator.via !== "NENHUM" && Number.isFinite(sessao.fator.em) && Date.now() - sessao.fator.em < FATOR_RECENTE_MS);
 
 module.exports = {
   emitirBilhete, lerBilhete, origemDaRequisicao, mascararEmail, situacaoDaPessoa, chavesAtivas, semSegredos,
   opcoesDeCadastro, concluirCadastro, opcoesDeUso, conferirUso, removerChave, removerTodasAsChaves,
-  enviarCodigo, conferirCodigo, fatorRecente, guardarDesafio, consumirDesafio,
+  fatorRecente, guardarDesafio, consumirDesafio,
   VALIDADE_BILHETE_MS, VALIDADE_DESAFIO_MS, FATOR_RECENTE_MS, ORIGENS_NOSSAS
 };

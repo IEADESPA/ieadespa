@@ -1,0 +1,164 @@
+// dados-celular.js — as respostas de mentira (nomes e números inventados) das rotas que as telas do Membros leem, nos formatos reais
+// (front/src/membros/tipos.ts, arrolamento.ts e carteirinhas/tipos.ts), para a prova-celular.js. Cada pedido fica gravado em `estado.pedidos`.
+"use strict";
+
+// "hoje" na página: o relógio do equipamento da CSP é fixo em 04/10/2026 15h UTC (tools/csp-e2e/instrumento.js); a fila conta "entraram sozinhos
+// hoje" pelo dia de decididoEm
+const HOJE = "2026-10-04";
+const CONGS = [
+  { congregacaoId: 7, nome: "Vila Nova", areaNome: "Área 3", total: 120 },
+  { congregacaoId: 8, nome: "Jardim das Flores", areaNome: "Área 3", total: 80 },
+  { congregacaoId: 12, nome: "Boa Esperança", areaNome: "Área 5", total: 40 }
+];
+const grupo = (nome, total) => ({ nome, total, es: Math.round(total * 0.6), aguas: Math.round(total * 0.8), cpf: Math.round(total * 0.9), comunhao: Math.round(total * 0.75), completo: Math.round(total * 0.5) });
+function resumo(congs) {
+  const total = congs.reduce((a, c) => a + c.total, 0);
+  return {
+    total, emComunhao: Math.round(total * 0.75), congregados: Math.round(total * 0.17), semComunhao: total - Math.round(total * 0.75) - Math.round(total * 0.17),
+    arrolamento: 0, semCpf: 12, semNascimento: 3, semContato: 5, semDepartamento: 4, completos: Math.round(total * 0.5), batizadosEspirito: Math.round(total * 0.6),
+    batizadosAguas: Math.round(total * 0.8), novosNoMes: 3, mesAtual: "2026-12", novosPorForma: [{ forma: "batismo", n: 2 }, { forma: "carta", n: 1 }],
+    grupos: {
+      departamento: [grupo("Círculo de Oração", Math.round(total * 0.4)), grupo("União de Mocidade", Math.round(total * 0.3)), grupo("Crianças", total - Math.round(total * 0.4) - Math.round(total * 0.3))],
+      congregacao: congs.map((c) => grupo(c.nome, c.total)),
+      sexo: [grupo("Mulheres", Math.round(total * 0.55)), grupo("Homens", total - Math.round(total * 0.55))],
+      faixa: [grupo("Até 17", Math.round(total * 0.25)), grupo("18 ou mais", total - Math.round(total * 0.25))]
+    },
+    congregacoes: congs.map((c) => ({ congregacaoId: c.congregacaoId, nome: c.nome, total: c.total })),
+    movimento: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((mes, i) => ({ mes, entradas: 2 + i, saidas: i % 3 }))
+  };
+}
+const pessoa = (membroId, nome, extra = {}) => Object.assign({
+  membroId, nome, funcao: null, congregacaoId: 7, congregacao: "Vila Nova", areaNome: "Área 3", status: "ATIVO", situacaoMembro: "EM_COMUNHAO", departamentoId: 1,
+  dataNascimento: "1988-04-12", dataAdmissao: "2010-03-07", telefone: null, email: null, estadoCivil: "CASADO", escolaridade: "MEDIO_COMPLETO", sexo: "F",
+  cpfMascarado: "***.456.789-**", extensao: null, fotoUrl: null, motivoSaida: null, dataSaida: null, nomeMae: "Maria Teste", nomePai: "José Teste", menorDeIdade: false
+}, extra);
+const PESSOAS = [pessoa(4101, "Ana Paula Teste"), pessoa(4102, "Bruno Teste Lima", { sexo: "M", departamentoId: 2 }), pessoa(4103, "Carla Teste Souza", { situacaoMembro: "CONGREGADO" })];
+const preCad = (id, nome, situacao, extra = {}) => Object.assign({
+  preCadastroId: id, origem: "SITE", congregacaoId: 7, congregacao: "Vila Nova", nome, cpfMascarado: "***.111.222-**", email: null, telefone: null, dataNascimento: "1999-01-01",
+  sexo: "F", situacao, pendencias: [], matricula: null, repetido: null, criadoEm: "2026-12-11T12:00:00Z", decididoEm: null, versao: "1", podeResolver: true, pedidoPessoa: null
+}, extra);
+const dupla = (a, b, onde, marcada, nomeA, nomeB) => ({
+  a, b, tipo: marcada ? "MARCADA" : "NOME_NASCIMENTO", onde, quemJunta: onde === "AREAS" ? "GERAL" : onde === "CONGREGACOES" ? "AREA" : "CONGREGACAO", podeJuntar: true, marcada,
+  motivo: marcada ? "marcada pela secretaria" : "o mesmo nome e o mesmo nascimento",
+  pessoas: [{ matricula: a, nome: nomeA, congregacao: "Vila Nova", nascimento: "1970-05-05" }, { matricula: b, nome: nomeB, congregacao: onde === "MESMA" ? "Vila Nova" : "Jardim das Flores", nascimento: "1970-05-05" }]
+});
+const modelo = (modeloId, nome, publico, ativo, usadoPor) => ({ modeloId, nome, publico, ativo, desenho: null, arteFrente: null, arteVerso: null, versao: "1", usadoPor });
+
+// a importação do sistema pago (só a Geral): a prévia (o passo 2) ou a feita (o resultado); as listas sem CPF nem contato
+const resumoImp = (extra = {}) => Object.assign({
+  total: 210, vazias: 0, totalColunas: 11, novas: 205, quadros: { comMatricula: 202, acertar: 2, repetidas: 1 }, congregacoesReconhecidas: 3, jaExistem: 0,
+  primeiraMatriculaNova: 5001, problemas: 5, numeroNovo: 2, possivelRepetida: 1, semCongregacao: 0, separador: ";",
+  colunas: { lista: [{ indice: 0, coluna: "MATRICULA", campo: "matricula" }, { indice: 1, coluna: "NOME", campo: "nome" }], escolhidas: true }, avisosGerais: []
+}, extra);
+const itemImp = (linha, nome, extra) => Object.assign({ linha, matricula: "0", nome, acao: "NOVA", matriculaFinal: null, motivos: [],
+  detalhe: { motivoNumero: "ZERO", dono: null, repetidaDe: null, recebe: 5000 + linha, prevista: true } }, extra);
+// o passo 1 (o portão de 15/12, B-1): a planilha de 8 colunas, todas das de sempre; a prévia liga cada coluna ao campo que a Geral escolheu
+const COLUNAS8 = ["MATRICULA", "NOME", "CPF", "NASCIMENTO", "SEXO", "ESTADO_CIVIL", "IGREJA", "TELEFONE"];
+const CAMPOS8 = [["matricula", "Matrícula"], ["nome", "Nome"], ["cpf", "CPF"], ["dataNascimento", "Nascimento"], ["sexo", "Sexo"], ["estadoCivil", "Estado civil"],
+  ["igreja", "Congregação"], ["telefone", "Celular"]].map(([campo, rotulo]) => ({ campo, rotulo, padrao: true }));
+const lista8 = (escolha) => COLUNAS8.map((coluna, indice) => ({ indice, coluna, campo: escolha ? escolha[indice] ?? null : CAMPOS8[indice].campo }));
+function estadoImp(feita, passo1) {
+  if (passo1) return { feita: false, emAndamento: false, restantes: null, retrato: null, campos: CAMPOS8, guarda: { diasPrevia: 7, diasFora: 30 }, importacao: null };
+  if (!feita) return { feita: false, emAndamento: false, restantes: null, retrato: null, campos: [], guarda: { diasPrevia: 7, diasFora: 30 },
+    importacao: { importacaoId: 9, situacao: "PREVIA", nomeArquivo: "membros.csv", criadaEm: "2026-10-04T12:00:00Z", confirmadaEm: null, concluidaEm: null, resumo: resumoImp() } };
+  return { feita: true, emAndamento: false, restantes: 0, campos: [], guarda: { diasPrevia: 7, diasFora: 30 }, resto: null,
+    importacao: { importacaoId: 9, situacao: "CONCLUIDA", nomeArquivo: "membros.csv", criadaEm: "2026-10-03T12:00:00Z", confirmadaEm: "2026-10-03T13:00:00Z", concluidaEm: "2026-10-03T13:20:00Z",
+      resumo: resumoImp({ resultado: { importadas: 205, fora: 5, numeroNovo: 2, possivelRepetida: 1, semCongregacao: 0 } }) },
+    retrato: { confirmadaPor: "João da Silva", matriculasNovas: { total: 2, de: 5001, ate: 5002 }, quadros: { comMatricula: 202, acertar: 2, repetidas: 1 },
+      porArea: [{ area: "Área 3", semCongregacao: false, congregacoes: 2, fichas: 160, completas: 10 }, { area: "Área 5", semCongregacao: false, congregacoes: 1, fichas: 45, completas: 0 }] } };
+}
+
+/** o estado de uma página: os pedidos gravados e o que cada rota responde (as provas mudam o que precisarem) */
+function novoEstado() {
+  return {
+    pedidos: [],
+    congs: CONGS,
+    fila: [preCad(301, "Débora Teste Fila", "PENDENTE", { pendencias: [{ codigo: "FALTA_NASCIMENTO", rotulo: "Falta a data de nascimento", quem: "a secretaria" }] })],
+    aceitos: [preCad(311, "Elias Teste Sozinho", "ACEITO", { matricula: 4201, decididoEm: HOJE + "T15:00:00" }), preCad(312, "Fabiana Teste Sozinha", "ACEITO", { matricula: 4202, decididoEm: HOJE + "T15:00:00" })],
+    duplas: [dupla(4301, 4302, "MESMA", false, "Gabriel Teste", "Gabriel Teste"), dupla(4303, 4304, "CONGREGACOES", true, "Helena Teste", "Helena Teste R."), dupla(4305, 4306, "CONGREGACOES", false, "Igor Teste", "Igor Teste")],
+    modelos: [modelo(51, "Credencial de Membro", "MEMBRO", true, 180), modelo(52, "Credencial de Congregado", "CONGREGADO", true, 40), modelo(53, "Credencial de Obreiro", "OBREIRO", true, 20),
+      modelo(54, "Membro 2025", "MEMBRO", false, 0)]
+  };
+}
+
+const json = (corpo, status = 200) => ({ status, corpo });
+/** a resposta de cada rota de Membros; null = não é desta prova (segue para a API simulada da CSP) */
+function responder(estado, metodo, u, corpo) {
+  const p = u.pathname.replace(/^\/api/, "");
+  const q = (k) => u.searchParams.get(k);
+  const registra = () => estado.pedidos.push({ metodo, caminho: p, busca: u.search, corpo });
+  if (p === "/pessoas" && metodo === "GET") {
+    registra();
+    if (q("resumo")) {
+      const id = q("congregacaoId");
+      return json({ resumo: resumo(id ? estado.congs.filter((c) => String(c.congregacaoId) === id) : estado.congs) });
+    }
+    const mat = q("matricula");
+    const itens = mat ? PESSOAS.filter((x) => String(x.membroId) === mat).concat(mat && !PESSOAS.some((x) => String(x.membroId) === mat) ? [pessoa(Number(mat), "Pessoa Teste " + mat)] : []) : PESSOAS;
+    return json({ itens, total: itens.length, pagina: 1, porPagina: Number(q("porPagina") || 20) });
+  }
+  let m = /^\/pessoas\/(\d+)$/.exec(p);
+  if (m && metodo === "GET") { registra(); return json({ cpf: q("ver") === "cpf" ? "123.456.789-09" : null }); }
+  m = /^\/pessoas\/(\d+)\/linha-do-tempo$/.exec(p);
+  if (m) {
+    registra();
+    return json({ membroId: Number(m[1]), nome: "Ana Paula Teste", eventos: [{ data: "2010-03-07", tipo: "ADMISSAO", categoria: "IGREJA", titulo: "Entrou no rol", detalhe: "por batismo" }], total: 1, pagina: 1, porPagina: 200,
+      vidaEspiritual: { conversao: { data: "2005-06-01" }, batismoAguas: { data: "2010-03-07", local: "Vila Nova" }, batismoEspiritoSanto: { data: "2011-08-15" }, procedencia: { formaAdmissao: "BATISMO", dataAdmissao: "2010-03-07" } } });
+  }
+  if (/^\/pessoas\/\d+\/ficha\/(campos|alteracoes)$/.test(p)) { registra(); return json(p.endsWith("campos") ? { membroId: 4101, papel: "GERAL", emProcessoDeCargo: false, campos: [] } : { itens: [], total: 0 }); }
+  if (p === "/pre-cadastros" && metodo === "GET") {
+    registra();
+    const itens = q("caixa") === "fila" ? estado.fila : q("caixa") === "aceitos" ? estado.aceitos : [];
+    return json({ itens, total: itens.length });
+  }
+  if (p === "/transferencias" && metodo === "GET") { registra(); return json({ itens: [], total: 0, congregacoes: estado.congs }); }
+  if (p === "/fichas-repetidas" && metodo === "GET") { registra(); return json({ itens: estado.duplas, total: estado.duplas.length, escopo: estado.escopoRep || { nivel: "AREA", area: "Área 3", congregacao: null, congregacoes: 2 } }); }
+  if (p === "/fichas-repetidas/numeros") { registra(); return json({ itens: [], total: 0, ondeEstao: [] }); }
+  if (p === "/fichas-repetidas/juncoes") { registra(); return json({ itens: [], total: 0, diasParaDesfazer: 30 }); }
+  if (p === "/fichas-repetidas/alerta") { registra(); return json({ precisaConfirmar: false }); }
+  if (p === "/fichas-repetidas/pendencias") { registra(); return json({ pendencias: [], impressaoFisicaBloqueada: false }); }
+  if (p === "/fila-aprovacoes") { registra(); return json([]); }
+  if (p === "/arrolamento" && metodo === "GET") { registra(); return json({ andamento: { vieram: 0, completadas: 0, faltam: 0 }, veioEm: null, porCongregacao: [], proximas: [], porArea: null, semCongregacao: 0 }); }
+  if (p === "/arrolamento/ficha") {
+    registra();
+    const mat = Number(q("matricula") || 4401);
+    const ficha = { matricula: mat, nome: mat === 4401 ? "Joana Teste Arrol" : "Lucas Teste Arrol", nascimento: "1980-02-02", idade: 46, sexo: mat === 4401 ? "F" : "M", congregacaoId: 7,
+      congregacao: "Vila Nova", departamento: "Círculo de Oração", formaAdmissao: null, dataAdmissao: null, funcao: null };
+    return json({ ficha, proxima: mat === 4401 ? { matricula: 4402, nome: "Lucas Teste Arrol" } : null, andamento: { vieram: 10, completadas: 3, faltam: 7 } });
+  }
+  if (p === "/catalogos/departamentos") { registra(); return json([{ departamentoId: 1, nome: "Círculo de Oração" }, { departamentoId: 2, nome: "União de Mocidade" }]); }
+  if (p === "/carteirinhas/modelos" && metodo === "GET") { registra(); return json({ modelos: estado.modelos }); }
+  if (p === "/carteirinhas/resumo") {
+    registra();
+    return json({ congregacoes: estado.congs.map((c) => ({ congregacaoId: c.congregacaoId, congregacao: c.nome, area: c.areaNome, prontas: 5, bloqueadas: 0 })), prontas: 15, bloqueadas: 0, repetidas: 0, numeros: 0, geral: estado.carteirinhasGeral !== false });
+  }
+  m = /^\/carteirinhas\/ativar\/(\d+)$/.exec(p);
+  if (m && metodo === "POST") {
+    registra();
+    const alvo = estado.modelos.find((x) => x.modeloId === Number(m[1]));
+    estado.modelos = estado.modelos.map((x) => (x.publico === alvo.publico ? Object.assign({}, x, { ativo: x.modeloId === alvo.modeloId }) : x));
+    return json({ mensagem: `"${alvo.nome}" passa a sair para os membros.` });
+  }
+  if (p === "/importacao-membros") { registra(); return json(estadoImp(!!estado.importacaoFeita, !!estado.passo1)); }
+  if (p === "/importacao-membros/previa" && metodo === "POST") {
+    registra();
+    return json({ importacaoId: 9, resumo: resumoImp({ totalColunas: 8, colunas: { lista: lista8(corpo && corpo.colunas), escolhidas: true } }) });
+  }
+  if (p === "/importacao-membros/lista") {
+    registra();
+    const itens = q("filtro") === "repetidas"
+      ? [itemImp(40, "Quitéria Teste Planilha", { detalhe: { motivoNumero: null, dono: null, repetidaDe: { linha: 12, matricula: null, nome: "Quitéria Teste" }, recebe: null, prevista: false } })]
+      : [itemImp(7, "Otávio Teste Planilha"), itemImp(9, "Priscila Teste Planilha")];
+    return json({ total: itens.length, pagina: 1, porPagina: 100, itens });
+  }
+  if (p === "/importacao-membros/lista.csv") { registra(); return { status: 200, texto: "linha;nome;o que aconteceu\n7;Otávio Teste Planilha;matrícula nova\n", tipo: "text/csv; charset=utf-8" }; }
+  // a minha vida (o membro comum)
+  if (/^\/meus-dados\//.test(p) && metodo === "GET") { registra(); return json({ dados: { nome: "Rute Teste Membro" }, campos: [] }); }
+  if (/^\/minha-linha-do-tempo\//.test(p)) { registra(); return json({ membroId: 4501, nome: "Rute Teste Membro", congregacao: "Vila Nova", situacao: "EM_COMUNHAO", dataAdmissao: "2015-05-05", eventos: [], total: 0, vidaEspiritual: null }); }
+  if (/^\/solicitacoes-edicao\//.test(p) && metodo === "GET") { registra(); return json([]); }
+  if (/^\/minha-transferencia\//.test(p) && metodo === "GET") { registra(); return json({ congregacaoAtual: "Vila Nova", pedidos: [], congregacoes: estado.congs.map((c) => ({ congregacaoId: c.congregacaoId, nome: c.nome })) }); }
+  if (/^\/meus-vinculos\//.test(p)) { registra(); return json([]); }
+  return null;
+}
+
+module.exports = { novoEstado, responder };

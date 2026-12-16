@@ -15,10 +15,13 @@ const { exigirGeral } = require("../shared/escopoRotas");
 // A trava das matrículas (23/11/2026): antes da importação do sistema pago concluída, a planilha que traz uma matrícula NOVA não grava nada (atualizar
 // quem já existe continua livre)
 const matriculaNova = require("../shared/matriculaNova");
+// #124 (04/12/2026, "tudo trava"): o nome completo não repete entre as fichas (a mesma chave da migração 190: sem acento, sem maiúscula, os espaços juntos)
+const dadosUnicos = require("../shared/dadosUnicos");
 
 const MAX_LINHAS = 2000;
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (I-1 do portão de 10/12/2026)
   const usuario = exigirGeral(req, context, "pessoas");
   if (!usuario) return;
 
@@ -50,12 +53,14 @@ module.exports = async function (context, req) {
   let criados = 0;
   let atualizados = 0;
   let ignorados = 0;
+  let nomeRepetido = 0;
   const transaction = new sql.Transaction(pool);
   const r = () => new sql.Request(transaction);
   await transaction.begin();
   let liberadas = null;   // lida uma vez, só se aparecer uma linha nova
   try {
     const vistos = new Set();
+    const nomesVistos = new Set();
     for (const linha of linhasValidas) {
       const { membroId, nome } = linha;
       const situacaoMembro = situacoesValidas.has(linha.situacaoMembro) ? linha.situacaoMembro : null;
@@ -73,6 +78,15 @@ module.exports = async function (context, req) {
         ignorados++;
         continue;
       }
+
+      // #124: o nome de outra ficha (ou de uma linha anterior da planilha) deixa a linha de fora. O nome que não muda numa ficha que já existe (a própria
+      // ficha já tem a mesma chave) não trava: a ficha antiga que já repetia continua editável no resto.
+      const chave = dadosUnicos.chaveNome(nome);
+      const outra = nomesVistos.has(chave) ? [{}] : (await r().input("id", sql.Int, membroId).input("nome", sql.NVarChar(200), dadosUnicos.nomeParaBanco(nome))
+        .query(`SELECT TOP 1 o.MembroId FROM MembroReferencia o WITH (UPDLOCK, HOLDLOCK) WHERE o.NomeChave = @nome AND o.MembroId <> @id
+          AND NOT EXISTS (SELECT 1 FROM MembroReferencia a WHERE a.MembroId = @id AND a.NomeChave = @nome)`)).recordset;
+      if (outra.length) { nomeRepetido++; ignorados++; continue; }
+      nomesVistos.add(chave);
 
       if (existia) {
         const request = r().input("id", sql.Int, membroId).input("nome", sql.NVarChar(200), nome);
@@ -106,7 +120,7 @@ module.exports = async function (context, req) {
     return;
   }
 
-  const resumo = { criados, atualizados, ignorados };
+  const resumo = { criados, atualizados, ignorados, nomeRepetido };
   await registrarAuditoria({
     tabela: "MembroReferencia",
     registroId: 0,
@@ -120,7 +134,8 @@ module.exports = async function (context, req) {
     headers: { "Content-Type": "application/json" },
     body: {
       sucesso: true,
-      mensagem: `✅ Importação concluída: ${criados} criados, ${atualizados} atualizados, ${ignorados} ignorados.`,
+      mensagem: `✅ Importação concluída: ${criados} criados, ${atualizados} atualizados, ${ignorados} ignorados.`
+        + (nomeRepetido ? ` ${nomeRepetido === 1 ? "1 linha ficou" : `${nomeRepetido} linhas ficaram`} de fora com o nome completo de outra ficha (o nome não pode repetir).` : ""),
       resumo
     }
   };

@@ -27,7 +27,7 @@ const estatuto = require("../shared/estatuto");
 const { prazoMinimizacaoExMembro, minimizarNaTransacao, excluirDocumentos } = require("../shared/minimizacaoLgpd");
 const { emTransacao } = require("../shared/transacaoCurta");
 const licencaCandidatura = require("../shared/licencaCandidatura");
-const { hojeBrasilia } = require("../shared/dataBrasilia");
+const { hojeBrasilia, diaBrasiliaSql } = require("../shared/dataBrasilia");
 const { obterTrava } = require("../shared/financeiroSeguro");
 const travaPermissoes = require("../shared/travaPermissoes");
 const { filtrarPorEscopo, pessoaAlcancavel } = require("../shared/escopoRotas");
@@ -155,7 +155,7 @@ module.exports = async function (context, req) {
     const candidatasResult = await pool.request().query(`
       SELECT c.CartaId, c.MembroId, c.MotivoSaida,
              CASE WHEN c.DataConfirmacao IS NOT NULL AND c.DeclaracaoCiencia IS NOT NULL THEN 1 ELSE 0 END AS ConfirmadaPeloMembro,
-             CONVERT(varchar(10), DATEADD(hour, -3, c.DataConfirmacao), 120) AS dataReferencia,
+             ${diaBrasiliaSql("c.DataConfirmacao")} AS dataReferencia,
              CONVERT(varchar(10), m.DataAdmissao, 120) AS dataAdmissao,
              cg.Nome AS congregacaoNome, ex.Nome AS extensaoNome
       FROM CartasTransito c

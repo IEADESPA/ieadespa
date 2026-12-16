@@ -166,8 +166,9 @@
       return;
     }
     if (r.status === 409) { erroCampo = r.mensagem; campos = null; void carregarCampos(); return; }
-    const corpo = r.corpo as { cpfRepetido?: string; matricula?: number } | null;
-    if (corpo?.cpfRepetido === "NO_ESCOPO" && corpo.matricula) outraFicha = corpo.matricula;
+    const corpo = r.corpo as { cpfRepetido?: string; campoRepetido?: string; matricula?: number } | null;
+    // o CPF (17/11) e, desde a #124, o nome, o e-mail e o celular de outra ficha: a matrícula só vem quando quem edita alcança a outra ficha
+    if ((corpo?.cpfRepetido === "NO_ESCOPO" || corpo?.campoRepetido) && corpo.matricula) outraFicha = corpo.matricula;
     erroCampo = r.mensagem;
   }
   async function mostrarCpf() {
@@ -213,6 +214,8 @@
   <!-- no celular, como no desenho: Editar primeiro; no notebook, Transferência, Carteirinha e Editar -->
   {#if celular && cuidaDoCadastro()}<Botao tipo="ouro" icone="lapis" onclick={() => ir2("dados")}>Editar</Botao>{/if}
   {#if !saiu && cuidaDoCadastro()}<Botao tipo="linha" icone="seta" onclick={() => ir({ tela: "transferir", membroId: id })}>Transferência</Botao>{/if}
+  <!-- r37-senha: a senha provisória (ninguém gera a própria: o servidor também recusa) -->
+  {#if !saiu && cuidaDoCadastro() && String(id) !== sessao.matricula}<Botao tipo="linha" icone="chave" onclick={() => ir({ tela: "senha", id })}>Senha para entrar</Botao>{/if}
   {#if !celular}<Botao tipo="linha" icone="cartao" onclick={() => ir2("documentos")}>Carteirinha</Botao>{/if}
   {#if !celular && cuidaDoCadastro()}<Botao tipo="ouro" icone="lapis" onclick={() => ir2("dados")}>Editar</Botao>{/if}
 {/snippet}
@@ -263,7 +266,7 @@
       <Dado rotulo="Nascimento" valor={pessoa?.dataNascimento ? `${dataBr(pessoa.dataNascimento)}${anos !== null ? ` · ${anos} anos` : ""}` : ""} vazio="não informado" />
       <Dado rotulo="CPF">
         <strong class="cpf sv-num">{cpfInteiro ?? pessoa?.cpfMascarado ?? "—"}{#if pessoa?.cpfMascarado && !cpfInteiro}<span class="masc"> (mascarado)</span>{/if}</strong>
-        {#snippet acao()}{#if sessao.geral && pessoa?.cpfMascarado && !cpfInteiro}<Botao tipo="texto" onclick={mostrarCpf}>Mostrar</Botao>{/if}{/snippet}
+        {#snippet acao()}{#if sessao.geral && cuidaDoCadastro() && pessoa?.cpfMascarado && !cpfInteiro}<Botao tipo="texto" onclick={mostrarCpf}>Mostrar</Botao>{/if}{/snippet}
       </Dado>
       <Dado rotulo="Estado civil" valor={estadoCivil(pessoa?.estadoCivil, pessoa?.sexo)} vazio="não informado" />
       <Dado rotulo="Escolaridade" valor={pessoa?.escolaridade ? ESCOLARIDADE[pessoa.escolaridade] ?? pessoa.escolaridade : ""} vazio="não informada" />
@@ -311,7 +314,8 @@
         {#if falhas.linha}<Estado tipo="erro" texto={falhas.linha} ontentar={carregarPessoa} />{:else if !linha}<Estado tipo="carregando" linhas={5} />{:else if eventos.length}<LinhaTempo eventos={eventos} max={celular ? 4 : 7} />{:else}<Estado tipo="vazio" texto="Nada registrado ainda na vida desta pessoa na Igreja." />{/if}
         {#if eventos.length > (celular ? 4 : 7)}<Botao tipo="texto" onclick={() => ir2("vida")}>Ver a linha do tempo inteira ({eventos.length})</Botao>{/if}
       </Cartao>
-      {#if !celular}<div class="col">{@render blocoEspiritual()}{@render blocoPessoais()}</div>{/if}
+      <!-- no celular também (#163): os dados pessoais têm o "Mostrar" do CPF inteiro, que a Geral só tinha no notebook -->
+      <div class="col">{@render blocoEspiritual()}{@render blocoPessoais()}</div>
     </div>
   {:else if secao === "dados"}
     <div class="duas">
@@ -564,7 +568,7 @@
   .cab-cel { display: flex; gap: 14px; align-items: center; }
   .cab-cel h1 { font-size: 19px; }
   .cab-cel p { font-size: 12.5px; color: var(--sv-suave); margin-top: 4px; }
-  .botoes-cel { display: flex; gap: 8px; }
+  .botoes-cel { display: flex; flex-wrap: wrap; gap: 8px; }
   .tit-sec { font-size: 19px; font-weight: 800; color: var(--sv-titulo); }
   .ficha-cel .resumo, .ficha-cel .duas { grid-template-columns: 1fr; }
   @media (max-width: 1180px) { .resumo, .duas { grid-template-columns: 1fr; } }

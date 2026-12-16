@@ -16,7 +16,7 @@ const CRS_TEMPO_LIMITE_MS = 25000;
 // abrir, trocar o porta-voz e encerrar avisam a liderança inteira (o celular sai em paralelo dentro da resposta): a tela espera até 40 s (o servidor fecha a resposta antes de ~38 s)
 const CRS_TEMPO_LIMITE_ATO_MS = 40000;
 const CRS_FAIXA_INTERVALO_MS = 120000;            // a faixa é relida no máximo a cada 2 minutos, ao trocar de tela
-const CRS_MSG_FATOR = "Este ato precisa de uma confirmação recente de quem você é (chave de acesso ou código por e-mail). Tente de novo e confirme quando a tela pedir.";
+const CRS_MSG_FATOR = "Este ato precisa de uma confirmação recente de quem você é (a senha de novo ou, na Geral, a chave do aparelho). Tente de novo e confirme quando a tela pedir.";
 const CRS_MSG_TEMPO = "Não foi possível falar com o servidor a tempo. Verifique a internet e, antes de repetir, confira se o registro já não aparece na lista.";
 const CRS_MSG_REDE = "Não foi possível falar com o servidor agora. Verifique a internet e tente de novo.";
 const CRS_CODIGO = /^[A-Z][A-Z_]{1,29}$/;
@@ -72,7 +72,7 @@ async function crsRequisitar(caminho, opcoes, prazoMs) {
   const url = `${API_BASE}/${CRS_ROTA}/${caminho}`;
   try {
     let r = await crsTentar(url, opcoes, prazoMs);
-    if (r.res.status === 428) { const ok = await confirmarFatorAgora(); if (ok) r = await crsTentar(url, opcoes, prazoMs); }
+    if (r.res.status === 428) { const ok = await confirmarFatorAgora(r.corpo && r.corpo.confirmarCom); if (ok) r = await crsTentar(url, opcoes, prazoMs); }
     const { res, corpo } = r;
     if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return { sucesso: false, mensagem: `Resposta inesperada do servidor (${res.status}).`, httpStatus: res.status };
     if (res.status >= 400) corpo.sucesso = false;

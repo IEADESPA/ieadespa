@@ -14,11 +14,11 @@ const certificados = require("./certificados");
 const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
+// a data de Brasília de um instante gravado em UTC
+const { diaBrasilia: dia, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true };
 const MUDOU = (mensagem) => ({ sucesso: false, mudou: true, mensagem });
-// a data de Brasília (UTC−3, sem horário de verão) de um instante gravado em UTC
-const dia = (v) => (v == null ? null : new Date(new Date(v).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10));
 
 // As marcas da disciplina (excluída, fora da comunhão, afastada das funções) e a matrícula da AFM vêm do lugar único da Trava 8-A (shared/habilitacao.js).
 const { MARCAS_DISCIPLINA, STATUS_MATRICULA } = require("./habilitacao");
@@ -112,7 +112,7 @@ const SQL_ELEGIVEIS_LOTE = `
     SELECT m.MembroId, ${MARCAS_DISCIPLINA}
     FROM MembroReferencia m
     WHERE m.Status IN (N'ATIVO', N'LICENÇA', N'LICENCA_CANDIDATURA') AND (m.SituacaoMembro = N'EM_COMUNHAO' OR m.SituacaoMembro IS NULL)
-      AND (m.DataNascimento IS NULL OR m.DataNascimento <= DATEADD(year, -18, CAST(DATEADD(hour, -3, SYSUTCDATETIME()) AS date)))
+      AND (m.DataNascimento IS NULL OR m.DataNascimento <= DATEADD(year, -18, ${HOJE_BRASILIA_SQL}))
       AND NOT EXISTS (SELECT 1 FROM CredenciaisEclesiasticas c WHERE c.MembroId = m.MembroId)
   ) x WHERE x.Excluido = 0 AND x.ForaDaComunhao = 0`;
 

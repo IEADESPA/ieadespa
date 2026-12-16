@@ -10,8 +10,8 @@
 //      boletim de oração da própria congregação. Os telefones de ajuda (188, 190, 180, 100) ficam SEMPRE à vista embaixo do pedido de oração.
 // Toda regra (quem vê o quê, prazos, escada, níveis de nota, sinal de risco, linha do boletim) mora no servidor (shared/cuidadoPastoral.js e shared/cuidadoPastoralDb.js): aqui só se
 // monta o que ele devolve e se manda o que a pessoa fez. Recusa de regra vem como 422 { mensagem } e é mostrada tal qual, sem limpar o formulário; 404 é a MESMA resposta para "não
-// existe" e "não é seu" (a tela só diz que não foi possível abrir); 409 = "mudou enquanto isso": o acompanhamento é relido; 428 = confirmação reforçada da vD.4 (chave de acesso ou
-// código por e-mail): a tela chama o MESMO confirmarFatorAgora do fetchProtegido e repete a chamada uma vez (cada tentativa com o seu prazo de 20 s).
+// existe" e "não é seu" (a tela só diz que não foi possível abrir); 409 = "mudou enquanto isso": o acompanhamento é relido; 428 = confirmação reforçada da vD.4 (a senha de novo ou,
+// na Geral, a chave do aparelho): a tela chama o MESMO confirmarFatorAgora do fetchProtegido e repete a chamada uma vez (cada tentativa com o seu prazo de 20 s).
 // PRIVACIDADE: o texto de uma nota pastoral só sai do servidor ao "Abrir" (cada abertura fica registrada), entra na tela só por textContent e sai do DOM ao fechar, ao trocar de
 // acompanhamento, ao sair da aba e ao trocar de login. Nome, nota e pedido de oração nunca vão para endereço (a busca de pessoas é por POST), localStorage, sessionStorage nem console.
 // Tudo o que vem do servidor e entra em innerHTML passa por escaparHtmlEbd; as ações do HTML recebem só id numérico ou constante nossa (data-args por argsAttr).
@@ -20,7 +20,7 @@ const CPA_SECOES = ["fila", "pedidos", "boletim", "painel"];
 const CPA_SITUACOES_FILA = ["ABERTOS", "VENCIDOS", "SEM_RESPONSAVEL", "URGENTES", "ENCERRADOS"];
 const CPA_SITUACOES_PEDIDOS = ["AGUARDANDO", "RISCO", "APROVADOS", "TODOS"];
 const CPA_TEMPO_LIMITE_MS = 20000;              // cada chamada desiste depois de 20 s (rede ruim, celular que dormiu): a pessoa vê que não deu e tenta de novo
-const CPA_MSG_FATOR = "Este ato precisa de uma confirmação recente de quem você é (chave de acesso ou código por e-mail). Tente de novo e confirme quando a tela pedir.";
+const CPA_MSG_FATOR = "Este ato precisa de uma confirmação recente de quem você é (a senha de novo ou, na Geral, a chave do aparelho). Tente de novo e confirme quando a tela pedir.";
 // (o fetchProtegido avisa a desistência com o toast de "não foi possível conectar": o texto da tela diz o mesmo, com o porquê)
 const CPA_MSG_TEMPO = "Não foi possível falar com o servidor a tempo (20 segundos sem resposta). Verifique a internet e tente de novo. Se você estava gravando alguma coisa, confira na lista antes de repetir.";
 const CPA_MSG_REDE = "Não foi possível falar com o servidor agora. Verifique a internet e tente de novo.";
@@ -200,7 +200,7 @@ async function cpaRequisitar(caminho, opcoes) {
     let r = await cpaTentar(url, opcoes);
     // 428: a confirmação reforçada da vD.4 — o MESMO fluxo do fetchProtegido (confirmarFatorAgora) e a chamada repetida UMA vez
     if (r.res.status === 428) {
-      const ok = await confirmarFatorAgora();
+      const ok = await confirmarFatorAgora(r.corpo && r.corpo.confirmarCom);
       if (ok) r = await cpaTentar(url, opcoes);
     }
     const { res, corpo } = r;
@@ -1138,7 +1138,7 @@ function cpaHtmlNota(n) {
   return `<li class="cpa-nota">
     <div class="cpa-selos">${cpaSelo(pastoral ? "cal-st-indeferido" : n.nivel === "LIDERANCA" ? "cal-st-proposto" : "cal-st-deferido", `${pastoral ? "🔒 " : ""}${n.nivelRotulo || n.nivel}`)}${n.minha ? cpaSelo("cal-st-cancelado", "minha") : ""}</div>
     <p class="cpa-linha">Nota ${escaparHtmlEbd(cpaDescricaoNota(n))} · ${Number(n.tamanho) || 0} caracteres${n.retificaNotaId ? ` · corrige ${corrige ? `a nota ${escaparHtmlEbd(cpaDescricaoNota(corrige))}` : "uma nota anterior"}` : ""}</p>
-    ${pastoral ? `<p class="psc-legenda">Somente pastor.${n.pedeConfirmacao ? " Abrir pede a confirmação reforçada (chave de acesso ou código por e-mail)." : ""}</p>` : ""}
+    ${pastoral ? `<p class="psc-legenda">Somente pastor.${n.pedeConfirmacao ? " Abrir pede a confirmação reforçada (a senha de novo ou, na Geral, a chave do aparelho)." : ""}</p>` : ""}
     <div class="psc-acoes">
       <button type="button" class="btn-confirmar btn-secundario cpa-btn" data-on-click="cpaAbrirNotaAcao" data-args-click="${argsAttr(id, ARG.elemento)}">📖 Abrir a nota</button>
       ${verLeituras ? `<button type="button" class="btn-confirmar btn-secundario cpa-btn" id="cpaLeitBtn${id}" data-on-click="cpaLeiturasAcao" data-args-click="${argsAttr(id, ARG.elemento)}">👁️ Quem abriu</button>` : ""}
@@ -1466,7 +1466,7 @@ function cpaAbrirDesmarcarAcao(pedidoId, gatilho) {
   cpaGatilhoForm = gatilho && typeof gatilho === "object" ? gatilho : null;
   cx.innerHTML = `<div class="cal-form cpa-form" role="group" aria-labelledby="cpaDesTitulo">
     <h5 id="cpaDesTitulo">Desmarcar o sinal de risco (alarme falso)</h5>
-    <p class="psc-legenda">Só depois de falar com a pessoa. O pedido volta para a moderação comum e o acompanhamento continua aberto. Nada é apagado. Pede a confirmação reforçada (chave de acesso ou código por e-mail).</p>
+    <p class="psc-legenda">Só depois de falar com a pessoa. O pedido volta para a moderação comum e o acompanhamento continua aberto. Nada é apagado. Pede a confirmação reforçada (a senha de novo ou, na Geral, a chave do aparelho).</p>
     <div class="input-group">
       <label for="cpaDesMotivo">Por que é alarme falso (de 5 a ${cpaLimite("observacao")} caracteres)</label>
       <textarea id="cpaDesMotivo" rows="2" maxlength="${cpaLimite("observacao")}" autocomplete="off" spellcheck="false"></textarea>
@@ -1794,7 +1794,7 @@ async function cpaCarregarMeuPainelAcao() {
   if (!aviso) return;
   if (!authToken) {
     cpaLimparTela();
-    aviso.textContent = "Entre com a sua matrícula e o seu PIN (ou senha) para pedir oração ou visita.";
+    aviso.textContent = "Entre com a sua matrícula e a sua senha para pedir oração ou visita.";
     return;
   }
   const seq = ++cpaSeqMeu;

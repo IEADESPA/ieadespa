@@ -14,7 +14,7 @@
 // estilo depois de conferida (#RRGGBB) e o endereço da imagem só por urlSegura.
 const IDV_ROTA = "identidade-visual";
 const IDV_TEMPO_LIMITE_MS = 20000;
-const IDV_MSG_FATOR = "Este ato precisa de uma confirmação recente de quem você é (chave de acesso ou código por e-mail). Tente de novo e confirme quando a tela pedir.";
+const IDV_MSG_FATOR = "Este ato precisa de uma confirmação recente de quem você é (a senha de novo ou, na Geral, a chave do aparelho). Tente de novo e confirme quando a tela pedir.";
 const IDV_MSG_TEMPO = "Não foi possível falar com o servidor a tempo (20 segundos sem resposta). Verifique a internet e tente de novo.";
 const IDV_MSG_REDE = "Não foi possível falar com o servidor agora. Verifique a internet e tente de novo.";
 const IDV_FASES = ["SUGESTAO", "TRIAGEM", "VOTACAO", "ARTE", "ENCERRADO"];
@@ -76,7 +76,7 @@ async function idvTentar(url, opcoes) {
 async function idvRequisitarUrl(url, opcoes) {
   try {
     let r = await idvTentar(url, opcoes);
-    if (r.res.status === 428) { const ok = await confirmarFatorAgora(); if (ok) r = await idvTentar(url, opcoes); }
+    if (r.res.status === 428) { const ok = await confirmarFatorAgora(r.corpo && r.corpo.confirmarCom); if (ok) r = await idvTentar(url, opcoes); }
     const { res, corpo } = r;
     if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return { sucesso: false, mensagem: `Resposta inesperada do servidor (${res.status}).`, httpStatus: res.status };
     if (res.status >= 400) corpo.sucesso = false;

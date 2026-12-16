@@ -8,6 +8,14 @@
 // ação continua auditada com o `usuarioId` real de quem clicou — nunca
 // precisa emprestar identidade nenhuma.
 const { resolverEscopoCongregacoes, resolverNomeExtensao } = require("./escopo");
+const { hojeBrasilia } = require("./dataBrasilia");
+
+// Decisão do responsável (03/12/2026, o portão do login): NÃO EXISTE DELEGADO na Igreja — cada função tem duas ou mais pessoas com as mesmas prerrogativas
+// (1º e 2º tesoureiro, os secretários, os vice-presidentes); se falta uma, a outra assume. Por isso o cargo da Geral (papel de nível GLOBAL) não se delega: a
+// criação recusa, e a delegação que já existia deixa de valer no crachá (delegacoesAtivasRecebidas a deixa de fora). Os outros níveis ficam como estão, por
+// ora (uma issue depois do lançamento).
+const MENSAGEM_SEM_DELEGACAO_NA_GERAL = "Na Geral não há delegação: cada função tem duas ou mais pessoas com as mesmas prerrogativas (o 1º e o 2º tesoureiro, os secretários, os vice-presidentes); se falta uma, a outra assume.";
+const ehCargoDaGeral = (d) => d && d.papelNivel === "GLOBAL";
 
 function validarPrazo(dataInicio, dataFim, hoje) {
   if (!dataInicio || !dataFim) return "Informe dataInicio e dataFim.";
@@ -20,18 +28,19 @@ async function criarDelegacao(pool, sql, { liderancaId, deleganteMembroId, deleg
   if (Number(delegadoMembroId) === Number(deleganteMembroId)) {
     return { sucesso: false, mensagem: "Não dá pra delegar pra si mesmo." };
   }
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeBrasilia();   // o dia de Belém, o mesmo do login (issue #157)
   const erroPrazo = validarPrazo(dataInicio, dataFim, hoje);
   if (erroPrazo) return { sucesso: false, mensagem: erroPrazo };
 
   // A Lideranca sendo delegada precisa ser mesmo do delegante — sem isso,
   // qualquer um poderia "delegar" um papel de outra pessoa.
   const dono = (await pool.request().input("id", sql.Int, liderancaId).query(
-    `SELECT MembroId FROM Lideranca WHERE LiderancaId = @id`
+    `SELECT l.MembroId, p.Nivel AS PapelNivel FROM Lideranca l LEFT JOIN Papeis p ON p.PapelId = l.PapelId WHERE l.LiderancaId = @id`
   )).recordset[0];
   if (!dono || dono.MembroId !== Number(deleganteMembroId)) {
     return { sucesso: false, mensagem: "Esse papel não é seu — só dá pra delegar o próprio." };
   }
+  if (dono.PapelNivel === "GLOBAL") return { sucesso: false, mensagem: MENSAGEM_SEM_DELEGACAO_NA_GERAL };
 
   const inserida = await pool.request()
     .input("liderancaId", sql.Int, liderancaId)
@@ -67,8 +76,9 @@ async function delegacoesAtivasRecebidas(pool, sql, membroId, hoje) {
     WHERE d.DelegadoMembroId = @membroId AND d.Status = 'ATIVA' AND d.DataInicio <= @hoje AND d.DataFim >= @hoje
       AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje)
       AND deleg.Status = 'ATIVO'
+      AND (p.Nivel IS NULL OR p.Nivel <> 'GLOBAL')
   `);
-  return result.recordset;
+  return result.recordset.filter((d) => !ehCargoDaGeral(d));        // (a Geral não se delega: a consulta já a deixa de fora)
 }
 
 // "pessoas, financeiro" -> ["pessoas", "financeiro"]: a lista do papel sem as permissões vencidas do titular do cargo nem as de `expiradas` (as de quem recebe).
@@ -164,4 +174,4 @@ async function concessoesDelegadas(pool, sql, membroId, hoje, expiradas = []) {
   };
 }
 
-module.exports = { criarDelegacao, delegacoesAtivasRecebidas, permissoesEscopoDelegados, concessoesDelegadas, cancelarDelegacoes, derrubarSessoesDosDelegados, encerrarDelegacoesDaPessoa };
+module.exports = { MENSAGEM_SEM_DELEGACAO_NA_GERAL, criarDelegacao, delegacoesAtivasRecebidas, permissoesDaDelegacao, permissoesEscopoDelegados, concessoesDelegadas, cancelarDelegacoes, derrubarSessoesDosDelegados, encerrarDelegacoesDaPessoa };

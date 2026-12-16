@@ -4,7 +4,7 @@
 // aquela sessão recebe "Sua sessão foi encerrada. Entre novamente." em poucos
 // segundos (shared/auth.js, "SESSÃO REVOGÁVEL", e shared/entrada.js). Antes só
 // marcava a trilha e o token seguia valendo até expirar sozinho (12 h).
-// GET /api/minhas-sessoes       -> lista (mais recentes primeiro)
+// GET /api/minhas-sessoes       -> lista (mais recentes primeiro), com `atual` e `lembrarAte`
 // PUT /api/minhas-sessoes/{id}  -> { acao: 'ENCERRAR' }   (id = o GUID da sessão; só a dona encerra)
 const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
@@ -21,7 +21,8 @@ module.exports = async function (context, req) {
     const pool = await getPool();
 
     if (req.method === "GET" && !id) {
-      const sessoes = await auth.listarSessoes(pool, sql, usuario.membroId);
+      // `atual`: a sessão deste aparelho (a tela mostra "este aparelho"); `lembrarAte`: até quando o aparelho fica lembrado sem uso (login novo, 03/12/2026)
+      const sessoes = (await auth.listarSessoes(pool, sql, usuario.membroId)).map((s) => ({ ...s, atual: !!usuario.sid && String(s.sessaoId).toLowerCase() === String(usuario.sid).toLowerCase() }));
       context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: sessoes };
       return;
     }

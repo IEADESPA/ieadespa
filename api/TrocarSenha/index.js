@@ -1,54 +1,51 @@
-// TrocarSenha
-// Self-service: quem entrou com a SENHA de acesso administrativo (tem Lideranca) troca a própria senha.
-// POST /api/auth/senha   body: { senhaAtual, novaSenha }
+// TrocarSenha (login novo, issue #120, 03/12/2026) — "Trocar a minha senha": a senha própria, a MESMA para tudo (o membro e a liderança), de quem está na
+// sessão. POST /api/auth/senha   body: { senhaAtual, novaSenha }
 //
-// fecho da v7.5 — antes, "a sessão (token) já é a prova de identidade" e a senha atual não era pedida. Com a entrada por PIN e por código de e-mail isso passou a ser
-// perigoso: a sessão de PIN/código, mesmo de quem tem cargo na liderança, trocaria a senha e viraria administrador no login seguinte. Agora (1) só vale a sessão aberta
-// com a senha administrativa (auth.exigirSessaoDeLideranca) e (2) a senha ATUAL é conferida, contando nas mesmas tentativas do login: um token roubado não vira posse
-// permanente da conta.
+// A senha ATUAL é conferida nas MESMAS tentativas do login (shared/senhaPessoa.js, canal SENHA): um token roubado não vira posse permanente da conta nem
+// serve para adivinhar a senha. A nova segue a regra de sempre (8 ou mais, sem o óbvio, sem a matrícula nem a data de nascimento). Trocada a senha, as
+// OUTRAS sessões da pessoa caem na hora, com os aparelhos lembrados delas (um aparelho esquecido, ou quem sabia a senha antiga, sai); a desta continua.
 const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
 const { registrarAuditoria } = require("../shared/auditoria");
-const pinMembro = require("../shared/pinMembro");
+const senhas = require("../shared/senhaPessoa");
+
+const responder = (context, status, body) => { context.res = { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body }; };
+const ehSenha = (s) => typeof s === "string" && s.length > 0 && s.length <= senhas.TAMANHO_MAXIMO;
 
 module.exports = async function (context, req) {
-  const usuario = auth.exigirSessaoDeLideranca(req, context);
+  const usuario = auth.exigirLoginIgnorandoTermos(req, context);
   if (!usuario) return;
-
+  const membroId = auth.idDeRota(usuario.membroId);
   const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
   const { senhaAtual, novaSenha } = corpo;
-  if (typeof senhaAtual !== "string" || !senhaAtual) {
-    context.res = { status: 400, body: { sucesso: false, mensagem: "Informe a senha atual." } };
+  if (!membroId || !ehSenha(senhaAtual) || typeof novaSenha !== "string" || !novaSenha) {
+    responder(context, 400, { sucesso: false, mensagem: "Informe a senha atual e a nova." });
     return;
   }
-  if (typeof novaSenha !== "string" || !novaSenha.trim() || novaSenha.length > 200) {
-    context.res = { status: 400, body: { sucesso: false, mensagem: "Informe a nova senha (até 200 caracteres)." } };
-    return;
-  }
+  if (novaSenha === senhaAtual) { responder(context, 400, { sucesso: false, mensagem: "A senha nova tem de ser diferente da atual." }); return; }
 
   const pool = await getPool();
-  const membroId = auth.idDeRota(usuario.membroId);
-  const linhas = membroId ? (await pool.request().input("id", sql.Int, membroId).query(`SELECT SenhaHash FROM Lideranca WHERE MembroId = @id`)).recordset : [];
-  if (linhas.length === 0) {
-    context.res = { status: 200, body: { sucesso: false, mensagem: "Não encontrei seu acesso à Secretaria." } };
+  // a regra da nova antes de conferir a atual: uma senha nova recusada não gasta a tentativa da pessoa
+  const problema = senhas.regraDaSenha(novaSenha, { matricula: membroId, nascimento: await senhas.lerNascimento(pool, membroId) });
+  if (problema) { responder(context, 400, { sucesso: false, mensagem: problema }); return; }
+
+  const r = await senhas.conferir(pool, membroId, senhaAtual);
+  if (!r.ok) {
+    const mensagem = r.motivo === "SEM_SENHA"
+      ? "Você ainda não criou a sua senha. Entre de novo com a matrícula e o que usava antes, e o sistema pede para criar a sua senha."
+      : "A senha atual não confere, ou há muitas tentativas seguidas. Aguarde alguns minutos.";
+    responder(context, 403, { sucesso: false, mensagem });
     return;
   }
-  const reserva = await pinMembro.reservarTentativa(pool, membroId, "SENHA", pinMembro.LIMITE_FALHAS_SENHA);
-  if (reserva.bloqueado || !linhas.some((l) => l.SenhaHash && auth.verificarSenha(senhaAtual, l.SenhaHash))) {
-    context.res = { status: 403, body: { sucesso: false, mensagem: "A senha atual não confere, ou há muitas tentativas seguidas." } };
-    return;
-  }
-  await pinMembro.limparTentativas(pool, membroId, "SENHA");
 
-  const senhaHash = auth.hashSenha(novaSenha);
-  await pool.request().input("id", sql.Int, membroId).input("senhaHash", sql.NVarChar(200), senhaHash)
-    .query(`UPDATE Lideranca SET SenhaHash = @senhaHash WHERE MembroId = @id`);
-
-  // v7.6 — senha nova derruba as OUTRAS sessões abertas (um aparelho esquecido, ou quem tinha a senha antiga, sai na hora); a sessão de quem trocou continua.
+  await senhas.gravarSenha(pool, membroId, novaSenha);
   const derrubadas = await auth.revogarSessoesDoMembro(pool, sql, membroId, { exceto: usuario.sid });
+  // Nunca grava a senha (nem o hash) na trilha: só o fato de que ela mudou.
+  await registrarAuditoria({ tabela: "SenhasPessoa", registroId: membroId, acao: "SENHA_TROCADA_PELA_PESSOA", usuarioId: membroId, dadosDepois: { outrasSessoesEncerradas: derrubadas } });
 
-  // Nunca grava a senha (nem hash) no AuditLog — só o fato de que ela mudou.
-  await registrarAuditoria({ tabela: "Lideranca", registroId: membroId, acao: "Trocou a própria senha", usuarioId: membroId, dadosDepois: { outrasSessoesEncerradas: derrubadas } });
-
-  context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: derrubadas > 0 ? `✅ Senha alterada. ${derrubadas} outra(s) sessão(ões) aberta(s) foram encerradas.` : "✅ Senha alterada.", outrasSessoesEncerradas: derrubadas } };
+  responder(context, 200, {
+    sucesso: true,
+    mensagem: derrubadas > 0 ? `Senha trocada. ${derrubadas === 1 ? "A outra sessão aberta foi encerrada" : `As ${derrubadas} outras sessões abertas foram encerradas`}.` : "Senha trocada.",
+    outrasSessoesEncerradas: derrubadas
+  });
 };

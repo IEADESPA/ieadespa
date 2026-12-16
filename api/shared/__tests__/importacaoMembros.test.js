@@ -129,6 +129,18 @@ describe("cada linha", () => {
     expect(p.linhas[0].avisos).toEqual(expect.arrayContaining(["SEXO_DESCONHECIDO", "NASCIMENTO_INVALIDO", "ESTADO_CIVIL_DESCONHECIDO", "EMAIL_INVALIDO", "CELULAR_INVALIDO", "CPF_INVALIDO"]));
     expect(p.linhas[0].dados).toMatchObject({ sexo: null, dataNascimento: null, estadoCivil: null, email: null, telefone: null, cpf: null });
   });
+  // Reconferência de 09/12/2026 (N-1): a mesma régua do celular dos outros caminhos (shared/dadosUnicos.js, lerCelular). A planilha de 30/12 pode trazer o
+  // celular com texto: dá um número com o DDD, entra só com os números; não dá, a pessoa entra sem o celular, com o aviso na conferência.
+  test("o celular da planilha: só os números com o DDD (sem o +55 e sem o 0); o que não dá número entra vazio, com o aviso", () => {
+    for (const v of ["91 98888-7777 zap", "(091) 98888-7777", "0055 91 98888-7777", "+55 91 98888 7777", "mãe 91 98888-7777"]) {
+      expect([v, r.lerCelular(v)]).toEqual([v, "91988887777"]);
+    }
+    for (const v of ["98888-7777", "(91) 98888-7777 / (91) 3222-1111", "91 98888-7777 ramal 22"]) expect([v, r.lerCelular(v)]).toEqual([v, false]);
+    for (const v of ["  ", "não tem", ".: NAO INFORMADO :."]) expect([v, r.lerCelular(v)]).toEqual([v, null]);   // sem número nenhum: vazio, sem aviso
+    const p = preparar(["9;Davi;IEADESPA - Vila Nova;MASCULINO;;;;091 98888-7777 zap;;;", "10;Eva;IEADESPA - Vila Nova;FEMININO;;;;98888-7777 zap;;;",
+      "11;Ivo;IEADESPA - Vila Nova;MASCULINO;;;;sem celular;;;"]);
+    expect(p.linhas.map((l) => [l.dados.telefone, l.avisos])).toEqual([["91988887777", []], [null, ["CELULAR_INVALIDO"]], [null, []]]);
+  });
   test("'.: NAO INFORMADO :.' é vazio; o CPF que a planilha comeu o zero da frente volta", () => {
     const p = preparar(["9;Davi;IEADESPA - Vila Nova;MASCULINO;;.: NAO INFORMADO :.;;;;;1234567890"]);
     expect(p.linhas[0].avisos).toEqual([]);
@@ -174,16 +186,39 @@ describe("classificar (uma vez só, 22/11/2026: toda linha que pode entrar ENTRA
     // 70045 é a menor: fica com o CPF; as outras duas entram sem ele, possíveis repetidas da linha dela (a 4)
     expect(ls.slice(1).map((l) => [l.dados.cpf, l.repetidaLinha])).toEqual([[null, 4], [CPF2, null], [null, 4]]);
   });
-  test("o mesmo NOME e NASCIMENTO (a tela r27): de uma ficha do sistema ou de outra linha do arquivo (sem acento, maiúscula nem espaço a mais); a primeira fica", () => {
-    const banco = { fichasPorNomeNascimento: new Map([[r.chaveNomeNascimento("Jose  Antonio", "1970-02-03"), 77]]) };
-    const ls = classificar(["70070;Lia Gomes;IEADESPA - Vila Nova;;10/01/1980", "70071;LÍA  gomes;IEADESPA - Vila Nova;;10/01/1980",
-      "70072;José Antônio;IEADESPA - Vila Nova;;03/02/1970", "70073;Lia Gomes;IEADESPA - Vila Nova;;11/01/1980", "70074;Lia Gomes;IEADESPA - Vila Nova"], banco);
-    expect(ls.map((l) => [l.repetidaLinha, l.repetidaMembro])).toEqual([[null, null], [2, null], [null, 77], [null, null], [null, null]]);
-    expect(ls[1].avisos).toEqual(["NOME_NASCIMENTO_NO_ARQUIVO"]);
-    expect(ls[2].avisos).toEqual(["NOME_NASCIMENTO_EM_OUTRA_FICHA"]);
-    // quem já é possível repetida pelo CPF não ganha a segunda marca
-    const cpf = classificar([`70080;Rita;IEADESPA - Vila Nova;;10/01/1980;;;;;;${CPF1}`, `70081;Rita;IEADESPA - Vila Nova;;10/01/1980;;;;;;${CPF1}`]);
-    expect(cpf[1].avisos).toEqual(["CPF_REPETIDO_NO_ARQUIVO"]);
+  // #124 (04/12/2026, "tudo trava"): o nome completo não repete — o nome repetido NÃO cria a 2ª ficha (fica de fora, com o motivo, para a secretaria
+  // corrigir); quem divide o celular ou o e-mail com a família entra SEM ele (o 1º, a menor matrícula do arquivo, fica com ele). Substitui o "mesmo nome e
+  // nascimento" da tela r27 (que marcava como possível repetida): o nome igual, com qualquer nascimento, já não entra.
+  test("#124: o NOME completo de uma ficha do sistema ou de outra linha (sem acento, maiúscula nem espaço a mais): fica de fora; no arquivo, a menor matrícula fica", () => {
+    const banco = { fichasPorNome: new Map([[r.chaveNome("Jose  Antonio"), 77]]) };
+    const ls = classificar(["70071;LÍA  gomes;IEADESPA - Vila Nova;;10/01/1980", "70070;Lia Gomes;IEADESPA - Vila Nova;;10/01/1980",
+      "70072;José Antônio;IEADESPA - Vila Nova;;03/02/1970", ";Lia Gomes;IEADESPA - Vila Nova;;11/01/1980", "70074;Lia Gomes Neta;IEADESPA - Vila Nova"], banco);
+    expect(ls.map((l) => [l.acao, l.problemas])).toEqual([["PROBLEMA", ["NOME_REPETIDO_NO_ARQUIVO"]], ["NOVA", []], ["PROBLEMA", ["NOME_EM_OUTRA_FICHA"]],
+      ["PROBLEMA", ["NOME_REPETIDO_NO_ARQUIVO"]], ["NOVA", []]]);
+    // a linha que ficou de fora pelo nome não ocupa a matrícula nem o CPF
+    const m = classificar([`70080;Rita Teste;IEADESPA - Vila Nova;;;;;;;;${CPF1}`, `70080;Rita  Teste;IEADESPA - Vila Nova;;;;;;;;${CPF1}`]);
+    expect(m.map((l) => [l.acao, l.matriculaNumero, l.dados.cpf, l.avisos])).toEqual([["NOVA", 70080, CPF1, []], ["PROBLEMA", null, CPF1, []]]);
+    expect(r.linhaParaLista(ls[0]).motivos).toEqual([r.PROBLEMAS.NOME_REPETIDO_NO_ARQUIVO]);
+    expect(r.linhaParaLista(ls[2]).motivos).toEqual([r.PROBLEMAS.NOME_EM_OUTRA_FICHA]);
+  });
+  test("#124: o CELULAR e o E-MAIL de outra ficha ou de outra linha: a linha entra SEM eles (a menor matrícula do arquivo fica com eles), sem virar possível repetida", () => {
+    const banco = { fichasPorTelefone: new Map([["91977776666", 500]]), fichasPorEmail: new Map([["casa@exemplo.com", 501]]) };
+    const ls = classificar(["70093;Pai Teste;IEADESPA - Vila Nova;;;;familia@exemplo.com;(91) 98888-7777", "70090;Mae Teste;IEADESPA - Vila Nova;;;;FAMILIA@exemplo.com;91988887777",
+      ";Filho Teste;IEADESPA - Vila Nova;;;;familia@exemplo.com;+55 91 98888-7777", "70095;Vizinho Teste;IEADESPA - Vila Nova;;;;casa@exemplo.com;91977776666"], banco);
+    expect(ls.map((l) => [l.acao, l.dados.email, l.dados.telefone])).toEqual([["NOVA", null, null], ["NOVA", "familia@exemplo.com", "91988887777"], ["NOVA", null, null],
+      ["NOVA", null, null]]);
+    expect(ls[0].avisos).toEqual(["EMAIL_REPETIDO_NO_ARQUIVO", "CELULAR_REPETIDO_NO_ARQUIVO"]);
+    expect(ls[3].avisos).toEqual(["EMAIL_EM_OUTRA_FICHA", "CELULAR_EM_OUTRA_FICHA"]);
+    expect(ls.every((l) => l.repetidaLinha == null && l.repetidaMembro == null)).toBe(true);
+    expect(r.linhaParaLista(ls[2]).motivos).toEqual(expect.arrayContaining([r.AVISOS.EMAIL_REPETIDO_NO_ARQUIVO, r.AVISOS.CELULAR_REPETIDO_NO_ARQUIVO]));
+  });
+  test("#124: o resumo conta os dois casos e avisa a secretaria (sem dado pessoal)", () => {
+    const prep = preparar(["70100;Ana Teste;IEADESPA - Vila Nova;;;;;91988887777", "70101;Ana Teste;IEADESPA - Vila Nova", "70102;Bia Teste;IEADESPA - Vila Nova;;;;;91988887777"]);
+    r.classificar(prep.linhas);
+    const s = r.resumir(prep);
+    expect(s).toMatchObject({ nomeRepetido: 1, contatoRepetido: 1, problemas: 1, novas: 2 });
+    expect(s.avisosGerais.map((a) => a.codigo)).toEqual(["NOME_REPETIDO", "CONTATO_REPETIDO"]);
+    expect(JSON.stringify(s)).not.toMatch(/Ana|Bia|98888/);
   });
   test("a linha com PROBLEMA não entra e não ocupa matrícula nem CPF", () => {
     const ls = classificar([`70060;;IEADESPA - Vila Nova;;;;;;;;${CPF1}`, `70060;Lia Certa;IEADESPA - Vila Nova;;;;;;;;${CPF1}`]);

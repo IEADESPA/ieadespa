@@ -59,7 +59,7 @@ module.exports = comConflito(async function (context, req) {
     }
     // a Geral (e quem alcança mais de uma) escolhe a congregação no seletor "Lançando por"
     if (!congregacaoId) { context.res = { status: 200, headers: SEM_CACHE, body: { sucesso: true, congregacao: null, mes, podeLancar } }; return; }
-    return responder(context, await db.planilha(pool, { congregacaoId, mes, podeLancar }));
+    return responder(context, await db.planilha(pool, { congregacaoId, mes, podeLancar, geral }));
   }
   if (metodo === "GET" && acao === "congregacoes") {
     const pool = await getPool();

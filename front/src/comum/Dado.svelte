@@ -24,5 +24,12 @@
   .nota { font-size: 12.5px; color: var(--sv-suave); }
   .sub { font-size: 12.5px; color: var(--sv-suave); }
   .acao { flex: none; }
-  @media (max-width: 640px) { .rot { width: 110px; font-size: 13.5px; } }
+  /* no celular, a ação desce para a linha de baixo quando o valor ficaria com menos de 140 px (o nome da congregação ao lado do "Pedir
+     transferência" quebrava letra a letra; o CPF mascarado partia ao meio: portão de 15/12, I-2 e M-2) */
+  @media (max-width: 640px) {
+    .dado { flex-wrap: wrap; gap: 4px 12px; }
+    .rot { width: 110px; font-size: 13.5px; }
+    .val { flex: 1 1 140px; }
+    .acao { margin-left: auto; }
+  }
 </style>

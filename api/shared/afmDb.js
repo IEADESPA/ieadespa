@@ -12,7 +12,7 @@ const { sql } = require("./db");
 const afm = require("./afm");
 const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria } = require("./auditoria");
-const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 const escada = require("./escada");
 const escadaDb = require("./escadaDb");
 const habilitacao = require("./habilitacao");
@@ -134,7 +134,7 @@ async function caminhosNaCLI(pool, membroId) {
     SELECT N'ASSENTO', o.Sigla, a.CargoOuFuncao
     FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
     WHERE a.MembroId = @id AND a.DataFim IS NULL
-      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= CAST(SYSUTCDATETIME() AS DATE))
+      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
       AND o.Sigla IN (N'CLI', N'DIRETORIA_EXECUTIVA', N'CONSELHO_FISCAL', N'CEI')
     UNION ALL
     SELECT N'LIDERANCA', p.Nivel, p.Nome

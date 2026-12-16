@@ -5,7 +5,7 @@
 // aceita ou confirmada, já realizada (EscalasAlocacoes). Quem conta: membro ativo (inclusive o congregado e o de licença).
 const { sql } = require("./db");
 const regra = require("./discipulado");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, diaBrasilia } = require("./dataBrasilia");
 const { registrarAuditoria } = require("./auditoria");
 const { MARCAS_DISCIPLINA } = require("./habilitacao");
 
@@ -168,7 +168,7 @@ async function fatos(rq, lista, populacao) {
   if (servico.length) {
     const r = await rq().query(`SELECT a.MembroId, MIN(s.DataHora) AS Data FROM EscalasAlocacoes a JOIN EscalasServicos s ON s.ServicoId = a.ServicoId
       WHERE a.Status IN ('ACEITO', 'CONFIRMADO') AND s.Status <> 'CANCELADA' AND s.DataHora <= SYSUTCDATETIME() AND a.MembroId IN (${populacao}) GROUP BY a.MembroId`);
-    for (const l of r.recordset) for (const e of servico) marcar(l.MembroId, e.etapaId, new Date(new Date(l.Data).getTime() - 3 * 60 * 60 * 1000));
+    for (const l of r.recordset) for (const e of servico) marcar(l.MembroId, e.etapaId, diaBrasilia(l.Data));
   }
   return porPessoa;
 }

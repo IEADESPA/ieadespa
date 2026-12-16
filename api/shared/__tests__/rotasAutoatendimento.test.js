@@ -234,10 +234,14 @@ describe("MeusVinculosFamiliares: só a secretaria liga", () => {
     expect((await chamar(H.vinculos, montar("20"))).status).toBe(401);
     expect(consultas).toHaveLength(0);
   });
-  test("a lista do membro só traz o vínculo que a secretaria ligou (quem ligou não é nenhuma das duas pontas)", async () => {
+  // #144 (o P-4 do portão de 10/12/2026): medir "da secretaria" por "quem ligou não é nenhuma das duas pontas" escondia também o vínculo que a secretária
+  // liga na PRÓPRIA família (quem ligou = ela, uma das pontas). Fica de fora só o do autoatendimento antigo, pela marca que a migração 191 grava uma vez.
+  test("a lista do membro só traz o vínculo que a secretaria ligou: fica de fora só o do autoatendimento antigo (a marca da 191), seja quem for que ligou", async () => {
     const r = await chamar(H.vinculos, { ligacao: { matricula: "20" }, token: tokenDe(20) });
     expect(r.status).toBe(200);
     expect(consultas).toHaveLength(1);
-    expect(consultas[0].sql).toMatch(/v\.CriadoPor IS NULL OR v\.CriadoPor NOT IN \(v\.MembroId, v\.MembroParenteId\)/);
+    expect(consultas[0].sql).toMatch(/WHERE \(v\.MembroId = @membroId OR v\.MembroParenteId = @membroId\)\s+AND v\.PeloAutoatendimento = 0\s/);
+    expect(consultas[0].sql).not.toMatch(/CriadoPor/);
+    expect(consultas[0].inputs).toEqual({ membroId: "20" });
   });
 });

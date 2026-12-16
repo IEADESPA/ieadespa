@@ -453,6 +453,61 @@ const reais = (v) => Number(v).toFixed(2);
   ok(r.status === 422 && r.body.mensagem === "A folha 70.055 está num repasse que ainda espera o aceite da Tesouraria Geral: confira no aceite; depois, ela só se corrige com o mês reaberto pelo Conselho Fiscal.",
     "a Geral, na folha do repasse só mandado: a frase certa (o M6 do portão)", r.body);
 
+  // o M5 do portão: a corrida DE VERDADE (o votarFechamento × o corrigir, cada um num processo, com a conexão própria), nas duas ordens, sem e com o
+  // READ_COMMITTED_SNAPSHOT (o padrão do Azure SQL). Em toda rodada o retrato que fecha é a soma das folhas, e os acertos e os movimentos somam a diferença
+  console.log("== a corrida de verdade: o voto que fecha × a correção da Geral, nas duas ordens, sem e com o READ_COMMITTED_SNAPSHOT ==");
+  {
+    const operario = (spec) => new Promise((resolve) => {
+      const p = spawn(process.execPath, ["-r", path.join(__dirname, "shim-mssql.js"), path.join(__dirname, "worker.js"), JSON.stringify(spec)], { env: process.env });
+      let saida = ""; p.stdout.on("data", (d) => { saida += d; }); p.stderr.on("data", (d) => { saida += d; });
+      p.on("exit", () => { const m = saida.split("\n").find((l) => l.startsWith("@@RESULTADO@@")); resolve(m ? JSON.parse(m.slice(13)).resultado : { sucesso: null, saida: saida.slice(-400) }); });
+    });
+    const usuario = { membroId: TESOUREIRO_GERAL, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["financeiro"] };
+    const somaVN = async () => cent(await escalar(`SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l JOIN FinRepasses r ON r.RepasseId = l.RepasseId
+      WHERE r.CongregacaoId = ${VILA_NOVA} AND r.Mes = '2027-01-01' AND r.Situacao = N'ACEITO'`));
+    const retratoVN = async () => um(`SELECT TOP 1 mr.Arrecadado, mr.ParteGeral FROM FinMesesRelatorios mr JOIN FinMesesFechamento f ON f.FechamentoId = mr.FechamentoId
+      WHERE f.Mes = '2027-01-01' AND f.FechadoEm IS NOT NULL AND f.ReabertoEm IS NULL AND mr.CongregacaoId = ${VILA_NOVA} ORDER BY f.FechamentoId DESC`);
+    // as rodadas: [o atraso da correção em ms (negativo: ela sai antes), o RCSI]; a correção antes (aplicada e vista pelo voto) e depois (recusada)
+    // (a correção faz mais idas ao banco antes da trava que o voto: com 60 ms de vantagem, o voto ainda chegava antes; 300 ms bastam)
+    const RODADAS = [[-300, false], [1500, false], [-300, true], [1500, true]];
+    const vistas = { aplicada: 0, recusada: 0 };
+    for (let k = 0; k < RODADAS.length; k++) {
+      const [desvio, rcsi] = RODADAS[k];
+      if (rcsi && k === 2) {
+        await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE");
+        ok(Number(await escalar("SELECT CAST(is_read_committed_snapshot_on AS INT) FROM sys.databases WHERE name = DB_NAME()")) === 1, "o READ_COMMITTED_SNAPSHOT ligado");
+      }
+      const dia = `2027-03-${String(25 + k).padStart(2, "0")}`;
+      RELOGIO.fixar(`${dia}T15:00:00Z`);
+      sessoes();
+      await reabrir(`A corrida ${k + 1}: a folha 70.051 de Vila Nova.`);
+      await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_ANA, hoje: dia });
+      const antesFolha = cent(await escalar(`SELECT Valor FROM FinLancamentos WHERE Folha = 70051`));
+      const novo = antesFolha - 137 * (k + 1);
+      const valor = `${Math.floor(novo / 100)},${String(novo % 100).padStart(2, "0")}`;
+      const t0 = Date.now() + 8000;
+      const [c1, v2] = await Promise.all([
+        operario({ funcao: { modulo: "finLancamentosDb", nome: "corrigir", args: [usuario, { geral: true, dados: correcao(70051, { valor }), por: TESOUREIRO_GERAL }] }, t0: t0 + desvio }),
+        operario({ funcao: { modulo: "finFechamentoMesDb", nome: "votarFechamento", args: [{ mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_SERGIO, hoje: dia }] }, t0 })]);
+      let fechou = !!(v2 && v2.sucesso && v2.fechou);
+      if (!fechou) { const de = await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_SERGIO, hoje: dia }); fechou = !!(de && de.sucesso && de.fechou); }
+      const folhaAgora = cent(await escalar(`SELECT Valor FROM FinLancamentos WHERE Folha = 70051`));
+      const ret = await retratoVN(), soma = await somaVN();
+      const somaAcertos = cent(await escalar(`SELECT ISNULL(SUM(Diferenca), 0) FROM FinMesesAcertos WHERE CongregacaoId = ${VILA_NOVA}`));
+      const somaMovs = cent(await escalar(`SELECT ISNULL(SUM(m.Valor), 0) FROM FinMovimentosCentro m JOIN FinMesesAcertos a ON a.AcertoId = m.AcertoId
+        WHERE a.CongregacaoId = ${VILA_NOVA}`));
+      const aplicada = !!(c1 && c1.sucesso === true) && folhaAgora === novo;
+      const recusada = !!(c1 && c1.sucesso === false) && folhaAgora === antesFolha && /só se corrige com o mês reaberto|está gravando um voto agora/.test(c1.mensagem || "");
+      if (aplicada) vistas.aplicada += 1; else if (recusada) vistas.recusada += 1;
+      ok(fechou && ret && cent(ret.Arrecadado) === soma && cent(ret.ParteGeral) === Math.floor((soma * 60 + 50) / 100) && 300000 + somaAcertos === cent(ret.ParteGeral)
+        && somaMovs === somaAcertos && (aplicada || recusada),
+      `rodada ${k + 1} (a correção ${desvio < 0 ? "antes" : "depois"} do voto${rcsi ? ", RCSI" : ""}): ${aplicada ? "aplicada e vista pelo voto" : `recusada ("${(c1 && c1.mensagem) || ""}")`}; o retrato é a soma das folhas`,
+      { c1, v2, antesFolha, folhaAgora, novo, ret, soma, somaAcertos, somaMovs });
+    }
+    await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT OFF WITH ROLLBACK IMMEDIATE");
+    ok(vistas.aplicada >= 1 && vistas.recusada >= 1, "as duas ordens aconteceram (a correção aplicada antes do voto e recusada depois dele)", vistas);
+  }
+
   console.log("== a volta da 218 com acerto: para sem mexer em nada ==");
   const antesVolta = await retrato();
   let parou = false;

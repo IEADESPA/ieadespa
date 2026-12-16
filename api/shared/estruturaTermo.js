@@ -69,7 +69,8 @@ function servicoDoModelo(x) {
 // A parte 1, montada para a pessoa: [título da cláusula, texto]. `x.cpf` já vem como deve sair (inteiro ou mascarado: cpfNoTermo).
 function parte1(x) {
   const cpf = x.cpf && /^\d{11}$/.test(x.cpf) ? cpfFormatado(x.cpf) : (x.cpf || "não informado");
-  const endereco = x.endereco || "endereço não informado";
+  // o endereço numa linha só (a célula de duas linhas da planilha): o texto guardado é lido de volta linha a linha (partesDoTexto)
+  const endereco = String(x.endereco || "").replace(/\s+/g, " ").trim() || "endereço não informado";
   if (ehDirigente(x)) {
     return [
       ["QUALIFICAÇÃO:", `OUTORGANTE: ${IGREJA}, CNPJ nº ${CNPJ}, neste ato representada por seu Presidente. OUTORGADO (DIRIGENTE): ${x.nome}, CPF nº ${cpf}, residente em ${endereco}. FUNÇÃO: Dirigente Titular da Congregação ${x.lugar.nome}.`],
@@ -109,8 +110,8 @@ function partesDoTexto(texto) {
   return { titulo: l[0], parte1, parte2: l[i2 + 1], parte3: l[i3 + 1], frase: l[i3 + 2] };
 }
 // A exclusão LGPD (o portão de 15/12, I-5): o texto guardado sem o CPF e o endereço da qualificação; o resto (as cláusulas aceitas) fica igual. O texto que
-// já não tem os dados volta igual.
-const QUALIFICACAO = /CPF nº .+?, residente em .+?\. FUNÇÃO: /;
+// já não tem os dados volta igual. O endereço pode ter quebra de linha no texto guardado antes de 16/12/2026 (a célula de duas linhas da planilha): [\s\S].
+const QUALIFICACAO = /CPF nº .+?, residente em [\s\S]+?\. FUNÇÃO: /;
 const SEM_DADOS = "CPF nº eliminado a pedido do titular (LGPD), residente em endereço eliminado a pedido do titular (LGPD). FUNÇÃO: ";
 const textoSemDadosPessoais = (texto) => String(texto).replace(QUALIFICACAO, SEM_DADOS);
 // O resumo criptográfico (SHA-256) do texto: se uma letra mudar, o resumo não confere (r35-assinar, a linha do PDF).

@@ -146,6 +146,20 @@ describe("I-5(c): o texto do termo sem o CPF e o endereço", () => {
     expect(depois).not.toMatch(/Rua Doze|982/);
     expect(regras.partesDoTexto(depois)).not.toBeNull();
   });
+  // a suspeita da reconferência de 16/12: o endereço do cadastro com quebra de linha (a célula de duas linhas da planilha da importação)
+  test.each([["\\n", "\n"], ["\\r\\n", "\r\n"]])("o endereço com quebra de linha (%s): o termo fica numa linha só, e a exclusão tira o endereço inteiro", (_n, quebra) => {
+    const x = { modelo: { chave: "DIRIGENTE", texto: "" }, nome: "Abel Nogueira", cpf: MASCARADO, endereco: `Rua Doze, 3${quebra}bairro Centro, Parauapebas-PA`,
+      cargo: { nome: "Dirigente", nivel: "CONGREGACAO", posicoes: 1 }, posicao: 1, lugar: { tipo: "CONGREGACAO", id: 2, nome: "Vila Nova" }, inicio: "2027-01-05", fim: "2027-12-31", data: HOJE };
+    const texto = regras.textoDoTermo(x);
+    expect(texto.split("\n")[2]).toContain("residente em Rua Doze, 3 bairro Centro, Parauapebas-PA. FUNÇÃO: ");
+    expect(regras.partesDoTexto(texto)).not.toBeNull();
+    // o texto já guardado com a quebra dentro do endereço (o de antes desta correção) também perde o endereço inteiro
+    const guardado = texto.replace("Rua Doze, 3 bairro", `Rua Doze, 3${quebra}bairro`);
+    const depois = regras.textoSemDadosPessoais(guardado);
+    expect(depois).toContain(`OUTORGADO (DIRIGENTE): Abel Nogueira, ${ELIMINADO}Dirigente Titular da Congregação Vila Nova.`);
+    expect(depois).not.toMatch(/Rua Doze|bairro Centro|982/);
+    expect(regras.partesDoTexto(depois)).not.toBeNull();
+  });
 });
 
 // (d) a guarda de 5 anos (r35-guardados: "Depois dos 5 anos, o termo se apaga, e fica só o registro de que existiu"). Um passo da rotina das 7h

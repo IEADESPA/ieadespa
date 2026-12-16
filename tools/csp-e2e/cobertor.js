@@ -92,6 +92,14 @@ async function abrirNavegador(perfilDir, opcoes = {}) {
 
 const ehContextoDestruido = (e) => /Execution context was destroyed|Cannot find context|detached|Target closed|navigat/i.test(String(e && e.message));
 
+// #183 (16/12/2026): a carga de SCRIPT e de ESTILO que a página pede sozinha (o import() dos módulos Svelte em carregarModuloSvelte,
+// app/modulos/casca.js, os pedaços que eles baixam e o telas.css) não passa pelo fetch que o instrumento conta. Entre o clique ("Abrindo
+// Finanças…") e a chegada do módulo, a página parecia calma e o retrato saía antes de a tela montar (execução 192, geral:16). Essa carga é vista
+// daqui, pela rede do navegador; depois que ela chega, o módulo ainda é lido e executado antes de montar: a espera seguinte pede mais quietude.
+const CARGAS = new Set(["script", "stylesheet"]);
+const QUIETO_DEPOIS_DA_CARGA = 250;
+const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
 class Sessao {
   constructor(nav, srv, modelo, arqs, acaoId) { this.nav = nav; this.srv = srv; this.modelo = modelo; this.arqs = arqs; this.acaoId = String(acaoId).replace(/[^\x20-\x7e]/g, "_"); this.navegacoes = 0; this.popups = []; this.problemas = []; }
   async abrir(perfil, paginaExtra) {
@@ -110,6 +118,11 @@ class Sessao {
     page.on("popup", (p) => { this.popups.push(String(p.url()).replace(this.srv.url, "ORIGEM")); p.close().catch(() => {}); });
     page.on("framenavigated", (f) => { if (f === page.mainFrame()) this.navegacoes++; });
     page.on("dialog", (d) => { this.problemas.push("dialogo nativo: " + d.message()); d.dismiss().catch(() => {}); });
+    this.cargas = new Set(); this.fimCarga = 0;
+    page.on("request", (q) => { if (CARGAS.has(q.resourceType())) this.cargas.add(q); });
+    const chegou = (q) => { if (this.cargas.delete(q)) this.fimCarga = Date.now(); };
+    page.on("requestfinished", chegou);
+    page.on("requestfailed", chegou);
     await page.goto(this.srv.url + "/" + (this.paginaExtra || PERFIS[perfil].pagina), { waitUntil: "load" });
     this.navegacoes = 0;
     await this.calmo();
@@ -144,9 +157,24 @@ class Sessao {
     throw new Error("página não estabilizou após navegação");
   }
   async calmo(maxMs = 8000) {
+    const desde = Date.now();
     const r = await this.avaliar((m) => window.__reg.esperarCalmo(m, 60), maxMs);
+    if (!(await this.esperarCargas(desde, maxMs))) r.estavel = false;
     if (!r.estavel) this.instavel = (this.instavel || 0) + 1;
     return r;
+  }
+  // #183: depois de a página dizer "calma", espera a carga de script/estilo em andamento; se alguma chegou desde `desde`, espera a página acalmar
+  // de novo, até nenhuma chegar durante a espera. Devolve false se passou de maxMs (a carga presa é esquecida para não segurar as esperas seguintes).
+  async esperarCargas(desde, maxMs = 8000) {
+    const limite = Date.now() + maxMs;
+    let estavel = true;
+    while (this.cargas.size || this.fimCarga >= desde) {
+      if (Date.now() > limite) { this.cargas.clear(); return false; }
+      if (this.cargas.size) { await dormir(10); continue; }
+      desde = Date.now();
+      if (!(await this.avaliar((m, q) => window.__reg.esperarCalmo(m, q), maxMs, QUIETO_DEPOIS_DA_CARGA)).estavel) estavel = false;
+    }
+    return estavel;
   }
   async login(perfil) {
     const l = PERFIS[perfil].login;
@@ -165,6 +193,7 @@ class Sessao {
     if (!ehArquivoAlvo) {
       // caminho rápido: tudo numa ida só ao navegador
       let r;
+      const desde = Date.now();
       try { r = await this.page.evaluate((a, e) => window.__reg.passoInteiro(a, e, false, 8000), p.alvo, p.evento); }
       catch (e) {
         if (!ehContextoDestruido(e)) throw e;
@@ -174,7 +203,11 @@ class Sessao {
         await this.calmo();
         return { achado: true, confirmacoes: [] };
       }
-      if (!r.arquivos) { this.instavel = (this.instavel || 0) + (r.instavel || 0); return r; }
+      if (!r.arquivos) {
+        if (!(await this.esperarCargas(desde))) r.instavel = (r.instavel || 0) + 1;
+        this.instavel = (this.instavel || 0) + (r.instavel || 0);
+        return r;
+      }
       arquivos = r.arquivos;
     } else arquivos = await this.avaliar(() => window.__reg.preencher());
     for (const a of arquivos) {
@@ -199,7 +232,9 @@ class Sessao {
     } else {
       // depois de anexar os arquivos: o resto do passo numa ida só, sem preencher de novo
       try {
+        const desde = Date.now();
         const r = await this.page.evaluate((a, e) => window.__reg.passoInteiro(a, e, true, 8000), p.alvo, p.evento);
+        if (!(await this.esperarCargas(desde))) r.instavel = (r.instavel || 0) + 1;
         this.instavel = (this.instavel || 0) + (r.instavel || 0);
         return r;
       } catch (e) {

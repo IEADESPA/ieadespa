@@ -34,7 +34,11 @@ Fecha a #87 (as rodadas 32 a 37 da Estrutura, com o celular da #163). O módulo 
 | I-4 | O mapa mostra cada membro só a quem vê o cadastro daquele lugar (`pessoas` ou `pessoas_ver`) | `cff814f1` |
 | I-5 | O termo guarda o CPF mascarado; Meus dados traz os cargos e os termos; a exclusão LGPD tira o CPF e o endereço do termo; o termo se apaga 5 anos depois do fim do mandato | `e91e9d6c`, `ba7d6563`, `80117263`, `512e859e` |
 | I-6 | O inventário de dados e a matriz de acesso com as tabelas da Estrutura | na bancada privada |
-| I-7 | Este texto, o manual e o tempo na issue | este commit |
+| I-7 | Este texto, o manual e o tempo na issue | `f1fc33df` |
+| M-1 | O perfil salvo derruba as sessões de quem está no cargo numa consulta só, e grava os módulos num INSERT só | `effa6b5d` |
+| M-2 | "Órgãos" e "Catálogos" no menu do módulo só para a Geral (a casca v122) | `a4cf4985` |
+| M-3 | O botão "Salvar o perfil" fica; anotado em "Para conferir" | `19db1fda` |
+| Provas | O e2e-440 (o B-2, a prova R5 do revisor) e os roteiros 401 e 434 com as regras de 15/12 | `c5379327`, `8ebb9323` |
 
 **A guarda de 5 anos (I-5).** O desenho aprovado (r35-guardados) promete: "Depois dos 5 anos, o termo se apaga, e fica só o registro de
 que existiu". O passo 4 da rotina das 7h apaga o termo do mandato que acabou antes de 1º de janeiro de 5 anos atrás (em 01/01/2033, os
@@ -139,14 +143,20 @@ a volta A junto**. Perde-se tudo o que se gravou depois do merge (os lançamento
 
 ## Os testes
 
-Rodados depois das correções do portão (16/12/2026, ponta `512e859e`; a bateria final completa vai na reconferência):
+Rodados depois das correções do portão (16/12/2026, ponta `8ebb9323`):
 
-- O jest das partes mexidas: `estruturaTermoLgpd` 16/16, `meusDadosLgpd` 10/10, `exclusaoLgpdCheckin` 5/5, `estruturaRotina` 5/5,
-  `estruturaTermosGuardados` (com o limite da guarda), `estruturaNinguemSePoe` 13/13 (o B-3), `estruturaMapaCadastro` 6/6 (o I-4);
-  cada caso novo visto falhando antes da correção.
-- O e2e na `psc8`: `e2e-439-estrutura-termo-lgpd` **29/29** (a `cenario-435`; na versão de antes, `cff814f1`, falha no 1º caso);
-  `e2e-411` 98/98 (o I-4); a prova do celular da Estrutura 293/293.
-- O portão de 15/12 (antes das correções): os 22 roteiros da Estrutura 1.799/1.799; as migrações duas vezes num banco vazio.
+- **O jest inteiro da `api`:** 312 suítes, **9.584 testes**, todos verdes (em 15/12, antes das correções de hoje: 307 e 9.532). Cada
+  caso novo foi visto falhando antes da correção: o I-5 (o `estruturaTermoLgpd` e os testes da exclusão, dos meus dados e da rotina),
+  o M-1 (o `estruturaPerfisDb` e o `sessaoRevogavel`) e o M-2 (o `estruturaMenuAntigo`).
+- **Os e2e no LocalDB `psc8`, na base `cenario-435`** (a mesma do portão; as bases antigas citadas no cabeçalho de alguns roteiros não
+  têm a migração 436): 13 roteiros, **614/614**. São eles: o `401` (pôr no cargo 83/83 e o painel 33/33), o `402` 115/115, o `411`
+  98/98, os `430` a `435` (38, 17, 25, 52, 32 e 42), o `157` 35/35, o `439` 29/29 e o `440` 15/15.
+- **As provas na versão de antes:** o `e2e-439` (o I-5) falha no 1º caso na `cff814f1`; o `e2e-440` (o B-2, a prova R5 do revisor)
+  dá 12/15 antes do `a37f126b` (ela entra de novo como 2º tesoureiro).
+- **Os roteiros `401` e `434`** esperavam as regras de antes das correções de 15/12 (a frase de quem põe o dirigente e o "pessoas" do
+  pastor de área); foram acertados para o I-1 e o I-3.
+- **O portão de 15/12** (antes das correções): os 22 roteiros da Estrutura 1.799/1.799; as migrações duas vezes num banco vazio; a prova
+  do celular 269/269. A bateria completa dos 22 roteiros e a prova do celular voltam na reconferência, depois da mescla da main.
 
 ## As linhas do CHANGELOG (para o dia do merge)
 

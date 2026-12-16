@@ -158,8 +158,9 @@ async function termosGuardados(pool, visao, hoje, pedido) {
 // Um passo da rotina das 7h (api/EstruturaRotina). O termo do mandato que acabou antes do limite (G.limiteDaGuarda: o "guardados até" já passou) se apaga,
 // com o texto, o CPF e o endereço. O mandato fica (o histórico dos cargos, que a diretoria do ano e a escada leem); o registro de que o termo existiu fica na
 // trilha encadeada (AuditLog: o protocolo, o mandato e o ano, nada da pessoa), na MESMA transação do apagar. Até 500 por dia (transação curta; o resto
-// no dia seguinte). É a exceção, decidida no portão, ao "nunca expurgo automático" de shared/retencao.js. O mandato encerrado nunca acaba depois do Fim
-// (EncerradoEm <= Fim), então "acabou antes do limite" é Fim ou EncerradoEm antes dele.
+// no dia seguinte). É a exceção, decidida no portão, ao "nunca expurgo automático" de shared/retencao.js. "Acabou antes do limite" é Fim ou EncerradoEm
+// antes dele: o tirado antes da hora acaba no EncerradoEm (antes do Fim), e o vencido fecha no dia seguinte ao Fim (estruturaDb, "VENCIDO": Fim + 1), que
+// o Fim já cobre.
 const LOTE_DA_GUARDA = 500;
 async function eliminarTermosVencidos(pool, hoje) {
   const tx = new sql.Transaction(pool);

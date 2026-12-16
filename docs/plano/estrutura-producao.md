@@ -39,6 +39,7 @@ Fecha a #87 (as rodadas 32 a 37 da Estrutura, com o celular da #163). O módulo 
 | M-2 | "Órgãos" e "Catálogos" no menu do módulo só para a Geral (a casca v122) | `a4cf4985` |
 | M-3 | O botão "Salvar o perfil" fica; anotado em "Para conferir" | `19db1fda` |
 | Provas | O e2e-440 (o B-2, a prova R5 do revisor) e os roteiros 401 e 434 com as regras de 15/12 | `c5379327`, `8ebb9323` |
+| Mescla | A `main` de 16/12 (a 191 e o celular) e a conta de Belém só no `dataBrasilia.js` | `341c29df`, `e771b24f` |
 
 **A guarda de 5 anos (I-5).** O desenho aprovado (r35-guardados) promete: "Depois dos 5 anos, o termo se apaga, e fica só o registro de
 que existiu". O passo 4 da rotina das 7h apaga o termo do mandato que acabou antes de 1º de janeiro de 5 anos atrás (em 01/01/2033, os
@@ -52,9 +53,10 @@ resumo do aceite continua na trilha (`ACEITO`). A página do QR segue dizendo qu
 
 ## Antes de mesclar (as condições)
 
-1. **Mesclar a `main` de agora** no ramo (a ponta `6126bb97`, de 15/12 à noite: os PRs #170, #173 e #174). Ela traz a migração **191**
-   (`191_vinculos_do_autoatendimento.sql`, da #144), que o ramo ainda não tem. Depois: `npm run build` (o `app/svelte` e o carimbo),
-   `npm run check`, `npm run conferir`, o jest inteiro e a prova do celular da Estrutura.
+1. **A `main` mesclada no ramo** (feito em 16/12, `341c29df`: a ponta `e3b8f500`, com os PRs #170, #171, #173 e #174 e a migração
+   **191**, `191_vinculos_do_autoatendimento.sql`, da #144). Os gerados (`app/svelte` e o carimbo) foram refeitos pelo build; a casca
+   subiu para a v123; a guarda da #161 (a conta de Belém só no `dataBrasilia.js`) pegou seis cópias da Estrutura, já trocadas
+   (`e771b24f`). Se a `main` andar de novo antes do merge, repetir: mesclar, build, check, conferir, jest e a prova do celular.
 2. O portão antes da produção aprova o ramo final (a reconferência das correções acima).
 3. O OK dele.
 4. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
@@ -143,20 +145,20 @@ a volta A junto**. Perde-se tudo o que se gravou depois do merge (os lançamento
 
 ## Os testes
 
-Rodados depois das correções do portão (16/12/2026, ponta `8ebb9323`):
+Rodados depois das correções do portão e da mescla da `main` de 16/12 (ponta `e771b24f`):
 
-- **O jest inteiro da `api`:** 312 suítes, **9.584 testes**, todos verdes (em 15/12, antes das correções de hoje: 307 e 9.532). Cada
-  caso novo foi visto falhando antes da correção: o I-5 (o `estruturaTermoLgpd` e os testes da exclusão, dos meus dados e da rotina),
-  o M-1 (o `estruturaPerfisDb` e o `sessaoRevogavel`) e o M-2 (o `estruturaMenuAntigo`).
-- **Os e2e no LocalDB `psc8`, na base `cenario-435`** (a mesma do portão; as bases antigas citadas no cabeçalho de alguns roteiros não
-  têm a migração 436): 13 roteiros, **614/614**. São eles: o `401` (pôr no cargo 83/83 e o painel 33/33), o `402` 115/115, o `411`
-  98/98, os `430` a `435` (38, 17, 25, 52, 32 e 42), o `157` 35/35, o `439` 29/29 e o `440` 15/15.
+- **O front:** `npm run check` 323 arquivos, 0 erros e 0 avisos; `npm run conferir` ok (carimbo `bf090ac8c55a`, 28 arquivos).
+- **O jest inteiro da `api`:** 314 suítes, **9.602 testes**, todos verdes (em 15/12: 307 e 9.532). Cada caso novo foi visto falhando
+  antes da correção: o I-5 (o `estruturaTermoLgpd` e os testes da exclusão, dos meus dados e da rotina), o M-1 (o `estruturaPerfisDb`
+  e o `sessaoRevogavel`), o M-2 (o `estruturaMenuAntigo`) e a guarda de Belém da #161 (6 achados antes da troca).
+- **Os e2e no LocalDB `psc8`:** os 22 roteiros da Estrutura (400 a 438) **1.802/1.802**; com o `439` (29/29), o `440` (15/15), o
+  `157` (35/35) e o `506` (53/53), são 26 roteiros e **1.934/1.934**. Todos na base `cenario-435`, a mesma do portão, menos o `400`,
+  que roda a migração 400 na base dele (`cenario-400`, 44/44). As bases antigas citadas no cabeçalho de alguns roteiros não têm a 436.
+- **A prova do celular da Estrutura** (360, 390, 412 e 1280 px, Edge com `--disable-gpu`): **293/293**.
 - **As provas na versão de antes:** o `e2e-439` (o I-5) falha no 1º caso na `cff814f1`; o `e2e-440` (o B-2, a prova R5 do revisor)
   dá 12/15 antes do `a37f126b` (ela entra de novo como 2º tesoureiro).
 - **Os roteiros `401` e `434`** esperavam as regras de antes das correções de 15/12 (a frase de quem põe o dirigente e o "pessoas" do
   pastor de área); foram acertados para o I-1 e o I-3.
-- **O portão de 15/12** (antes das correções): os 22 roteiros da Estrutura 1.799/1.799; as migrações duas vezes num banco vazio; a prova
-  do celular 269/269. A bateria completa dos 22 roteiros e a prova do celular voltam na reconferência, depois da mescla da main.
 
 ## As linhas do CHANGELOG (para o dia do merge)
 

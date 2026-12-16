@@ -1008,6 +1008,8 @@ export interface RepasseDoRelatorio { readonly numero: number; readonly de: stri
 export interface DinheiroDoRelatorio {
   readonly dizimos: number; readonly ofertaCulto: number; readonly ofertaVoluntaria: number; readonly nDizimos: number; readonly nCulto: number; readonly nVoluntaria: number;
   readonly nRepasses: number; readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number; readonly provisorio: boolean;
+  /** #159: o dia do novo fechamento que refez o relatório pelas folhas, depois de uma reabertura (null: o relatório é o do último repasse) */
+  readonly refeitoEm?: string | null;
 }
 export interface ConselhoDoRelatorio {
   readonly estado: string; readonly fechadoEm: string | null; readonly prestacaoEm: string | null; readonly votos?: readonly string[]; readonly notas?: number; readonly travadas?: number;
@@ -1027,6 +1029,8 @@ export interface RelatorioDoSistema {
 export interface ItemDoRelatorio {
   readonly id: number; readonly nome: string; readonly area: string | null; readonly arrecadado: number | null; readonly liquido: number | null; readonly parteGeral: number | null;
   readonly fechouEm: string | null; readonly vaiCom: string | null;
+  /** #159: o dia do novo fechamento que refez o relatório, depois de uma reabertura */
+  readonly refeitoEm?: string | null;
 }
 /** a lista das congregações num mês (a área, a Geral e o Conselho Fiscal) */
 export interface ListaDoRelatorio {
@@ -1077,6 +1081,8 @@ export interface ResultadoDoPeriodo {
 /** o resumo que abre ao mandar (a Geral) */
 export interface ResumoDoContador extends AnoDoContador {
   readonly mesesDoPacote: readonly string[]; readonly pacote: SituacaoDoPacote; readonly escritorio: EscritorioContabil | null; readonly resultado: ResultadoDoPeriodo;
+  /** #159: os meses refeitos no novo fechamento de um mês reaberto (o dia do último) */
+  readonly refeitos?: readonly { readonly mes: string; readonly dia: string }[];
 }
 export interface LinhaDoDiario {
   readonly dia: string; readonly tipo: string; readonly historico: string; readonly onde: string; readonly entrada: number; readonly saida: number; readonly entreCentros: number;

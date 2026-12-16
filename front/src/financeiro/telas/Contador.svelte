@@ -22,7 +22,7 @@
   import { barra, soVeOFinanceiro } from "../estado.svelte";
   import { ABA_DO_RESULTADO, ABAS_DO_RESUMO, AVISO_DO_RESUMO, abaAindaNao, anotarEntrega, anotarMandado, avisoDasCongregacoes, baixarPlanilha, barraDoMes, botaoMandar,
     ehDaGeral, etiquetaDoPacote, guardarEscritorio, ITENS_DO_PACOTE, lerContador, lerPacote, lerResumo, linhaDaArea, linhasDaCongregacao, linhasDoAnoPassado, mandadoTexto,
-    marcosDoAno, notaDaArea, ordemDaArea, subDaDemonstracao, subDoAno, subDoPacote, subDoResumo, textoDoEscritorio, tituloDaFalta, tituloDoAno, tituloDoResultadoCelular,
+    marcosDoAno, notaDaArea, notaDosRefeitos, ordemDaArea, subDaDemonstracao, subDoAno, subDoPacote, subDoResumo, textoDoEscritorio, tituloDaFalta, tituloDoAno, tituloDoResultadoCelular,
     totalDoResultado, type TomDoContador } from "../contador";
   import { emReais } from "../lancamentos";
   import type { AnoDoContador, ContadorDaGeral, ContadorDasCongregacoes, ItemEntregue, ResultadoDoPeriodo, ResumoDoContador, SituacaoDoPacote } from "../tipos";
@@ -298,6 +298,11 @@
   <div class="res total"><span class="r">{t.rotulo}</span><span class="v">{t.valor}</span></div>
 {/snippet}
 
+{#snippet refeitos(r: ResumoDoContador)}
+  {@const nota = notaDosRefeitos(r)}
+  {#if nota}<p class="peq refeito">{nota}</p>{/if}
+{/snippet}
+
 {#snippet resumoVista(r: ResumoDoContador)}
   {@const aindaNao = aba !== ABA_DO_RESULTADO}
   {#snippet abasResumo()}
@@ -320,7 +325,7 @@
     {@render abasResumo()}
     <section class="cartao bloco-res" aria-label={tituloDoResultadoCelular(r)}>
       {#if aindaNao}<p class="ainda">{abaAindaNao(ABAS_DO_RESUMO[aba] ?? "")}</p>
-      {:else}<div class="c-cab"><h2>{tituloDoResultadoCelular(r)}</h2></div>{@render demonstracao(r.resultado)}{/if}
+      {:else}<div class="c-cab"><h2>{tituloDoResultadoCelular(r)}</h2></div>{@render demonstracao(r.resultado)}{@render refeitos(r)}{/if}
     </section>
     {@render avisoResumo()}
     {@render botoes()}
@@ -334,7 +339,7 @@
         {#if aindaNao}<p class="ainda">{abaAindaNao(ABAS_DO_RESUMO[aba] ?? "")}</p>
         {:else}
           <div class="cab-tab"><h2>Demonstração do resultado do período</h2><span class="c-sub">{subDaDemonstracao(r)}</span></div>
-          {@render demonstracao(r.resultado)}
+          {@render demonstracao(r.resultado)}{@render refeitos(r)}
         {/if}
       </section>
       <div class="pilha">
@@ -528,6 +533,9 @@
   .res.total { min-height: 36px; border-top: 2px solid var(--sv-borda); font-size: 13.5px; font-weight: 800; }
   .res.total .r, .res.total .v { color: var(--sv-titulo); font-weight: 800; }
   .tabela-res .peq { padding: 4px 14px 6px; }
+  /* #159: o mês refeito no novo fechamento de um mês reaberto */
+  .refeito { color: #8A5A00; font-weight: 600; margin-top: 6px; }
+  :global(html[data-tema="escuro"]) .refeito { color: #FFC933; }
   .bloco-res { padding: 8px 13px; display: flex; flex-direction: column; }
   .bloco-res .cab-grupo { padding: 6px 0 2px; }
   .bloco-res .res { padding: 0; min-height: 30px; }

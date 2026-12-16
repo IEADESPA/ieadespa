@@ -120,6 +120,14 @@ export const ABA_DO_RESULTADO = 1;
 export const abaAindaNao = (aba: string): string =>
   `${aba}: ainda não no sistema. O contador monta as demonstrações com o pacote, no formato da norma das entidades sem fins lucrativos (ITG 2002).`;
 export const subDaDemonstracao = (r: Pick<ResumoDoContador, "mesesDoPacote">): string => `prévia · ${periodo(r.mesesDoPacote)} · superávit ou déficit`;
+/** #159: a nota debaixo do resultado com os meses refeitos no novo fechamento de um mês reaberto ("Janeiro refeito em 12/03/2027, depois da
+ *  reabertura."); sem nenhum, null */
+export function notaDosRefeitos(r: Pick<ResumoDoContador, "refeitos">): string | null {
+  const l = (r.refeitos ?? []).map((x) => `${nomeDoMes(x.mes)} refeito em ${dma(x.dia)}`);
+  if (!l.length) return null;
+  const t = l.length === 1 ? l[0]! : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`;
+  return `${t.charAt(0).toUpperCase()}${t.slice(1)}, depois da reabertura.`;
+}
 export const tituloDoResultadoCelular = (r: Pick<ResumoDoContador, "mesesDoPacote">): string => `Resultado: ${periodo(r.mesesDoPacote, true)}`;
 export const totalDoResultado = (r: Pick<ResultadoDoPeriodo, "superavit">): { rotulo: string; valor: string } =>
   ({ rotulo: r.superavit >= 0 ? "Superávit do período" : "Déficit do período", valor: emReais(Math.abs(r.superavit)) });
@@ -177,6 +185,11 @@ export function planilhaDoPacote(p: PacoteDoContador): AbaDaPlanilha[] {
     ["Livro razão", "o diário separado por centro de custo, com o saldo"], ["Balancetes", "um por mês fechado pelo Conselho Fiscal"], [],
     ["Ainda não no sistema (o contador recebe por fora)"], ["Extratos conciliados", "ainda não no sistema"], ["Comprovantes", "ainda não no sistema"],
     ["Patrimônio", "ainda não no sistema"], ["Os gastos das congregações com os 40% delas", "ainda não no sistema"]];
+  // #159: os meses refeitos no novo fechamento de um mês reaberto (a marca também no balancete de cada um)
+  const refeitos = new Map((p.refeitos ?? []).map((x) => [x.mes, `Refeito em ${dma(x.dia)}, depois da reabertura`]));
+  if (refeitos.size) {
+    capa.push([], ["Refeitos na reabertura", (p.refeitos ?? []).map((x) => `${nomeDoMes(x.mes)} (refeito em ${dma(x.dia)}, depois da reabertura)`).join("; ")]);
+  }
   const resultado: (string | number)[][] = [["Resultado do período", periodo(meses)], [], ...linhasDoResultado(p.resultado)];
   const diario: (string | number)[][] = [["Dia", "Tipo", "Histórico", "Onde", "Entrada (R$)", "Saída (R$)", "Entre centros (R$)"],
     ...p.diario.map((x) => [dma(x.dia), x.tipo, x.historico, x.onde, emNumero(x.entrada), emNumero(x.saida), emNumero(x.entreCentros)])];
@@ -189,7 +202,9 @@ export function planilhaDoPacote(p: PacoteDoContador): AbaDaPlanilha[] {
   const balancetes: (string | number)[][] = [];
   for (const b of p.balancetes) {
     if (balancetes.length) balancetes.push([]);
-    balancetes.push([`Balancete de ${nomeDoMes(b.mes)} de ${b.mes.slice(0, 4)}`], ...linhasDoResultado(b.resultado), [], ["O saldo de cada centro de custo no fim do mês"],
+    const marca = refeitos.get(b.mes);
+    balancetes.push([`Balancete de ${nomeDoMes(b.mes)} de ${b.mes.slice(0, 4)}${marca ? ` · ${marca}` : ""}`], ...linhasDoResultado(b.resultado), [],
+      ["O saldo de cada centro de custo no fim do mês"],
       ...b.saldos.map((x) => [x.centro, emNumero(x.saldo)]));
   }
   return [{ nome: "O pacote", linhas: capa, larguras: [44, 90] }, { nome: "Resultado do período", linhas: resultado, larguras: [44, 18] },

@@ -12,7 +12,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
 const NOMES_LANC = ["reais", "emReais", "nomeDoMes", "NomeDoMes"];
 const NOMES = ["tituloDoRelatorio", "subDoRelatorio", "passosDoRelatorio", "tituloDoDinheiro", "etiquetaDoDinheiro", "linhasDoDinheiro", "semDinheiroTexto",
   "linhaDoRepasse", "comoFechou", "rodapeDoRelatorio", "cabecaCelular", "reabrirDoRelatorio", "tituloDaLista", "subDaLista", "numerosDaLista",
-  "etiquetaDaLinha", "subDaLinhaCelular", "nomeNaLinha", "avisoDaLista", "restoDaLista", "ordemDaLista"];
+  "etiquetaDaLinha", "subDaLinhaCelular", "nomeNaLinha", "avisoDaLista", "restoDaLista", "ordemDaLista", "marcaDoRefeito"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -199,5 +199,27 @@ describe("a lista das congregações (r37: a área e a Geral)", () => {
       item(9, "Liberdade", "Área 4", null, null), item(11, "Esperança", "Área 11", null, null)];
     expect(T.ordemDaLista(L, "todas").map((x) => x.id)).toEqual([1, 2, 5, 9, 11]);
     expect(T.ordemDaLista(L, "area").map((x) => x.id)).toEqual([1, 2, 9, 5, 11]);
+  });
+});
+
+// #159 (16/12/2026): o mês reaberto e fechado de novo, com uma folha corrigida pela Tesouraria Geral: o relatório refeito pelas folhas, com a marca
+describe("#159: o relatório refeito depois da reabertura", () => {
+  const REFEITO = { ...REL, dinheiro: { ...REL.dinheiro, dizimos: 1528000, arrecadado: 1682000, liquido: 1557000, parteGeral: 934200, refeitoEm: "2027-03-12" } };
+  test("a marca: refeito no dia do novo fechamento, depois da reabertura; o relatório que não foi refeito não tem marca", () => {
+    expect(T.marcaDoRefeito(REFEITO)).toBe("Refeito em 12/03/2027, depois da reabertura");
+    expect(T.marcaDoRefeito(REL)).toBeNull();
+    expect(T.marcaDoRefeito(SEM_FECHAR)).toBeNull();
+  });
+  test("o arrecadado diz que veio das folhas e a parte da Geral diz o acerto (o recibo de cada repasse não muda)", () => {
+    const l = json(T.linhasDoDinheiro(REFEITO, false));
+    expect(l[3]).toEqual({ rotulo: "Arrecadado em janeiro", sub: "refeito pelas folhas na reabertura", valor: "R$ 16.820,00", tipo: "soma" });
+    expect(l[6]).toEqual({ rotulo: "A parte da Geral (60% do líquido)", sub: "saiu do saldo de Vila Nova na Geral nos repasses; a diferença, no acerto da reabertura",
+      valor: "R$ 9.342,00", tipo: "geral" });
+    expect(T.linhasDoDinheiro(REFEITO, true).every((x) => x.sub === "")).toBe(true);
+  });
+  test("na lista: a congregação refeita diz quando", () => {
+    const x = { id: 2, nome: "Vila Nova", area: "Área 2", arrecadado: 490000, liquido: 490000, parteGeral: 294000, fechouEm: "2027-02-01", vaiCom: null, refeitoEm: "2027-03-12" };
+    expect(json(T.etiquetaDaLinha(x, false))).toEqual({ texto: "fechou em 01/02 · refeito em 12/03", tom: "verde" });
+    expect(json(T.etiquetaDaLinha(x, true))).toEqual({ texto: "01/02 · refeito", tom: "verde" });
   });
 });

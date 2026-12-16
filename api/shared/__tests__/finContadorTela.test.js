@@ -12,7 +12,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
 const NOMES_LANC = ["reais", "emReais", "nomeDoMes", "NomeDoMes"];
 const NOMES = ["subDoAno", "tituloDoAno", "marcosDoAno", "barraDoMes", "ITENS_DO_PACOTE", "subDoPacote", "etiquetaDoPacote", "textoDoEscritorio", "linhasDoAnoPassado",
   "botaoMandar", "subDoResumo", "ABAS_DO_RESUMO", "abaAindaNao", "subDaDemonstracao", "tituloDoResultadoCelular", "totalDoResultado", "AVISO_DO_RESUMO",
-  "avisoDasCongregacoes", "tituloDaFalta", "linhasDaCongregacao", "linhaDaArea", "ordemDaArea", "notaDaArea", "planilhaDoPacote", "nomeDaPlanilha", "mandadoTexto"];
+  "avisoDasCongregacoes", "tituloDaFalta", "linhasDaCongregacao", "linhaDaArea", "ordemDaArea", "notaDaArea", "planilhaDoPacote", "nomeDaPlanilha", "mandadoTexto", "notaDosRefeitos"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -199,5 +199,31 @@ describe("a planilha do pacote (o regime de caixa, sem nome de membro)", () => {
     expect(bal).toContainEqual(["Balancete de janeiro de 2027"]);
     expect(bal).toContainEqual(["Tesouro Geral", 954.5]);
     expect(abas.every((a) => Array.isArray(a.larguras) && a.larguras.length > 0)).toBe(true);
+  });
+});
+
+// #159 (16/12/2026): o mês refeito no novo fechamento de um mês reaberto: a marca na capa e no balancete do mês
+describe("#159: a planilha do pacote com o mês refeito depois da reabertura", () => {
+  const P = { ...RESUMO, ateMes: 1, mesesDoPacote: ["2027-01"], hoje: "2027-03-20", diario: [], razao: [],
+    balancetes: [{ mes: "2027-01", resultado: RESULTADO, saldos: [] }], refeitos: [{ mes: "2027-01", dia: "2027-03-12" }] };
+  test("a capa diz o mês refeito e o balancete dele leva a marca", () => {
+    const abas = json(T.planilhaDoPacote(P));
+    expect(abas[0].linhas).toContainEqual(["Refeitos na reabertura", "janeiro (refeito em 12/03/2027, depois da reabertura)"]);
+    expect(abas[4].linhas).toContainEqual(["Balancete de janeiro de 2027 · Refeito em 12/03/2027, depois da reabertura"]);
+  });
+  test("sem mês refeito, nada muda", () => {
+    const abas = json(T.planilhaDoPacote({ ...P, refeitos: [] }));
+    expect(abas[0].linhas.some((l) => l[0] === "Refeitos na reabertura")).toBe(false);
+    expect(abas[4].linhas).toContainEqual(["Balancete de janeiro de 2027"]);
+  });
+});
+
+describe("#159: o resumo diz o mês refeito depois da reabertura", () => {
+  test("a nota debaixo do resultado: cada mês refeito, com o dia; sem nenhum, nada", () => {
+    expect(T.notaDosRefeitos({ refeitos: [{ mes: "2027-01", dia: "2027-03-12" }] })).toBe("Janeiro refeito em 12/03/2027, depois da reabertura.");
+    expect(T.notaDosRefeitos({ refeitos: [{ mes: "2027-01", dia: "2027-03-12" }, { mes: "2027-02", dia: "2027-04-02" }] }))
+      .toBe("Janeiro refeito em 12/03/2027 e fevereiro refeito em 02/04/2027, depois da reabertura.");
+    expect(T.notaDosRefeitos({ refeitos: [] })).toBeNull();
+    expect(T.notaDosRefeitos({})).toBeNull();
   });
 });

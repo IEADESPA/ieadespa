@@ -40,10 +40,11 @@ O fluxo "Sistema - testes de tela (vD.1)" (`.github/workflows/sistema-testes-tel
 escrito em `base/commit.txt` (a ORIGINAL) e compara com o `app/` do commit que está sendo testado (a NOVA). Por isso a
 base de cada ramo tem de ser a versão de tela **aprovada** daquele ramo:
 
-- **Na `main`, a base é a versão que está na produção:** o último commit da `main` que mexeu em `app/`. Desde 09/12/2026
-  é `0e6a8ec` (a mesclagem do PR #112, de 01/12/2026, já com a casca nova e o Membros novo). Assim o teste fica verde na
-  `main` e só falha quando uma tela muda de verdade. Até 09/12 a base era `0707967` (um estado antigo do ramo do
-  Membros), e o teste falhava em todo commit desde 25/11 (issue #115).
+- **Na `main`, a base é a versão que está na produção:** o último commit da `main` que mexeu em `app/`. Desde 16/12/2026
+  é `a555037b` (a mesclagem do PR #171, o Financeiro no celular, que já traz os PRs #166 a #174: a 2ª leva do Financeiro e o
+  Membros no celular). Assim o teste fica verde na `main` e só falha quando uma tela muda de verdade. Antes foram `0707967`
+  (um estado antigo do ramo do Membros: o teste falhava em todo commit desde 25/11, issue #115) e `0e6a8ec` (a mesclagem do
+  PR #112, de 01/12, preparada em 09/12 num ramo que não chegou à `main` antes de as telas mudarem de novo).
 - **No `homolog`, a base é a do próprio `homolog`** (commit direto nele, nunca levado à `main`).
 
 **Quando trocar:** toda vez que uma mudança de tela **intencional** for para a `main` (ou para o `homolog`). Uma

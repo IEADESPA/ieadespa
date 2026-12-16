@@ -5,6 +5,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const { semCortes: semCortesDe } = require("./cortes.js");
 
 module.exports = async function provarLotes(f) {
   const { abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar } = f;
@@ -12,11 +13,11 @@ module.exports = async function provarLotes(f) {
   const DESFAZER = "/api/financeiro/blocos/desfazer-chegada";
   const AGORA = { cadastro: "2026-12-15T12:40:00Z", chegada: "2026-02-05T13:15:00Z" };
   const FOTOS = process.env.FOTOS || "";
-  async function foto(page, nome) {
+  async function foto(page, nome, inteira = false) {
     if (!FOTOS) return;
     fs.mkdirSync(FOTOS, { recursive: true });
     await espera(150);
-    await page.screenshot({ path: path.join(FOTOS, `${nome}.png`) });
+    await page.screenshot({ path: path.join(FOTOS, `${nome}.png`), fullPage: inteira });
   }
   // o texto de cada caixa de um grupo de campos (".campos input" no cadastro, ".faixa input" na chegada)
   const valores = (page, sel) => page.evaluate((sel) => [...document.querySelectorAll(`#financeiroRaiz ${sel}`)].map((i) => i.value), sel);
@@ -58,8 +59,9 @@ module.exports = async function provarLotes(f) {
   "cadastro: o cartão dos três campos, com o aviso e o cadeado", t.slice(0, 900));
   ok(/Os lotes Lote 2026 · 200 blocos 100 pulados folhas 60\.001 a 70\.000 · blocos 1\.200 a 1\.399 200 chegaram · 0 entregues/.test(t)
     && /Lote 2025 · 200 blocos todos chegaram folhas 50\.001 a 60\.000 · blocos 1\.000 a 1\.199 200 chegaram · 186 entregues/.test(t), "cadastro: os lotes, como no desenho", t);
-  // m4 do portão (decisão dele de 11/12/2026): o link "Os blocos ›" saiu (o desenho não o tem)
-  ok(!/Os blocos ›/.test(t), "cadastro: sem o link \"Os blocos ›\" (fora do desenho)");
+  // m4 do portão (decisão dele de 11/12/2026): no notebook o link "Os blocos ›" fica fora (o desenho não o tem); a #163 o põe SÓ no celular
+  // (o portão da #163, I-1, 15/12/2026)
+  ok(await quantos(s.page, "Os blocos ›") === 0, "cadastro: sem o link \"Os blocos ›\" no notebook (fora do desenho)", await quantos(s.page, "Os blocos ›"));
   // a trava do pedido: o lote 2026 já recebeu os 200 blocos do pedido (nada mais chega); o desfazer só no que não tem bloco entregue (o 2025 tem 186)
   ok(await quantos(s.page, "Marcar a chegada ›") === 0 && await quantos(s.page, "Desfazer a chegada") === 1, "cadastro: o lote 2026 sem \"Marcar a chegada\", com o desfazer; o 2025 sem nenhum");
   ok((await botao(s.page, "Cadastrar o lote"))?.desligado === true, "cadastro: sem os três campos, o botão fica parado");
@@ -245,47 +247,81 @@ module.exports = async function provarLotes(f) {
     "pronto: a trilha com a chegada desfeita (o m8) e as duas remessas", t.slice(-800));
   await fechar(s, "a 2ª remessa e a trilha do desfazer (notebook)");
 
-  // ---- 3. No celular: a lista sem o botão do lote (m4: a r30 não o desenha no celular; decisão dele de 11/12/2026) ----
-  s = await abrir("geral", "celular", { agora: AGORA.chegada });
-  t = await textoTela(s.page);
-  ok(/Procurar pelo número do bloco ou de uma folha/.test(t) && /Bloco 1\.401/.test(t) && !/Cadastrar lote da gráfica/.test(t) && pedidos(s.api, LOTES).length === 0,
-    "celular: a lista dos blocos sem o botão dourado do lote", t.slice(-400));
-  await fechar(s, "a lista (celular)");
-  // as telas do lote no celular (os pares da r27 e da r28): abertas no notebook e vistas com a janela estreita (a tela muda sozinha até 640 px)
-  s = await abrir("geral", "notebook", { agora: AGORA.chegada });
-  await clicar(s.page, "Cadastrar lote da gráfica");
-  await calmo(s.page);
-  await s.page.setViewport({ width: 390, height: 796 });
-  await calmo(s.page);
-  t = await textoTela(s.page);
-  ok(/Cadastrar lote da gráfica Ano \(série\)\*/.test(t) && /O sistema calcula/.test(t) && /Os lotes/.test(t), "celular: o cartão do cadastro, a conta e os lotes", t.slice(0, 600));
-  ok(/Uma folha não repete de um lote para outro: o sistema avisa\./.test(t) && !/O lote que a gráfica mandou/.test(t), "celular: o aviso curto do desenho");
-  await escrever(s.page, ".campos input", 0, "2027");
-  await escrever(s.page, ".campos input", 1, "200");
-  await escrever(s.page, ".campos input", 2, "80.001");
-  await foto(s.page, "construido-r27-cadastrar-celular");
-  await clicar(s.page, "Marcar a chegada ›");
-  await calmo(s.page);
-  ok(JSON.stringify(await valores(s.page, ".faixa input")) === JSON.stringify(["", ""]) && (await botao(s.page, "Confirmar a chegada"))?.desligado === true,
-    "celular: a faixa vazia e o botão desligado até digitar");
-  await escrever(s.page, ".faixa input", 0, "60.001");
-  await escrever(s.page, ".faixa input", 1, "65.000");
-  await clicar(s.page, "+ outra faixa");
-  await escrever(s.page, ".faixa input", 2, "70.001");
-  await escrever(s.page, ".faixa input", 3, "75.000");
-  t = await textoTela(s.page);
-  ok(/As folhas que vieram pedido: 60\.001 a 70\.000 Confira na 1ª e na última folha de cada pacote\./.test(t) && /Pulados: da 65\.001 à 70\.000\. Os blocos 1\.300 a 1\.399 não são criados\./.test(t)
-    && /Confirmar e criar os 200 blocos/.test(t) && !/Quem recebeu/.test(t) && !/Blocos criados/.test(t), "celular: a chegada curta do desenho (sem a data, sem a conta)", t);
-  await foto(s.page, "construido-r28-chegada-celular");
-  const hc = pedidos(s.api, CHEGADA, "POST").length;
-  await clicar(s.page, "Confirmar e criar os 200 blocos");
-  const chc = await esperarPedido(s.api, CHEGADA, "POST", hc);
-  ok(chc && chc.corpo.data === "2026-02-05", "celular: a chegada vai com a data de hoje", chc && chc.corpo);
-  await calmo(s.page);
-  t = await textoTela(s.page);
-  ok(/blocos criados 200 pulados 100/.test(t) && /Pulados pela gráfica: blocos 1\.300 a 1\.399/.test(t) && /Bloco 1\.298 64\.901 a 64\.950/.test(t) && !/A trilha/.test(t), "celular: os blocos que vieram (dois números, a régua e a lista)", t);
-  await foto(s.page, "construido-r28-pronto-celular");
-  await fechar(s, "o lote (celular)");
+  // ---- 3. No celular (#163; a regra dele de 11/12/2026: toda função do notebook vai ao celular, mesmo sem desenho), a 360, 390 e 412 px: o botão
+  // dourado no fim da lista, o cadastro com a prévia dos blocos, a chegada inteira (a data, quem recebeu, a conta e o próximo lote), os blocos que
+  // vieram com os quatro números e onde cada um está, a trilha do lote e o "Os blocos ›" dos lotes que já chegaram ----
+  const semCortes = (page, rotulo) => semCortesDe(ok, page, rotulo);
+  for (const w of [360, 390, 412]) {
+    s = await abrir("geral", "celular", { agora: AGORA.chegada });
+    await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true });
+    await calmo(s.page);
+    t = await textoTela(s.page);
+    ok(/Procurar pelo número do bloco ou de uma folha/.test(t) && /Bloco 1\.401/.test(t) && /Cadastrar lote da gráfica$/.test(t.trim()) && pedidos(s.api, LOTES).length === 0,
+      `celular ${w}: a lista dos blocos com o botão dourado do lote no fim`, t.slice(-300));
+    const alto = await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button")].find((x) => x.textContent.trim() === "Cadastrar lote da gráfica"); return b ? Math.round(b.getBoundingClientRect().height) : 0; });
+    ok(alto >= 44, `celular ${w}: o botão do lote tem 44 px de altura`, alto);
+    l0 = pedidos(s.api, LOTES).length;
+    ok(await clicar(s.page, "Cadastrar lote da gráfica"), `celular ${w}: o botão dourado abre o cadastro`);
+    await esperarPedido(s.api, LOTES, "GET", l0);
+    await calmo(s.page);
+    t = await textoTela(s.page);
+    ok(/Cadastrar lote da gráfica Ano \(série\)\*/.test(t) && /O sistema calcula/.test(t) && /Os lotes/.test(t), `celular ${w}: o cartão do cadastro, a conta e os lotes`, t.slice(0, 600));
+    ok(/Uma folha não repete de um lote para outro: o sistema avisa\./.test(t) && !/O lote que a gráfica mandou/.test(t), `celular ${w}: o aviso curto do desenho`);
+    await escrever(s.page, ".campos input", 0, "2027");
+    await escrever(s.page, ".campos input", 1, "200");
+    await escrever(s.page, ".campos input", 2, "80.001");
+    t = await textoTela(s.page);
+    ok(/Bloco 1\.600 folhas 80\.001 a 80\.050 Bloco 1\.601 folhas 80\.051 a 80\.100 Bloco 1\.602 folhas 80\.101 a 80\.150 \+ 196 blocos, um depois do outro Bloco 1\.799 folhas 89\.951 a 90\.000/.test(t),
+      `celular ${w}: a prévia dos blocos (o primeiro, + 196, o último)`, t.slice(0, 1200));
+    await semCortes(s.page, `celular ${w}: o cadastro`);
+    await foto(s.page, `construido-163-cadastrar-${w}`, true);
+    await clicar(s.page, "Marcar a chegada ›");
+    await calmo(s.page);
+    t = await textoTela(s.page);
+    ok(JSON.stringify(await valores(s.page, ".faixa input")) === JSON.stringify(["", ""]) && (await botao(s.page, "Confirmar a chegada"))?.desligado === true,
+      `celular ${w}: a faixa vazia e o botão desligado até digitar`);
+    ok(/Quando chegaram\*/.test(t) && /Quem recebeu João da Silva/.test(t)
+      && await s.page.evaluate(() => document.querySelector('#financeiroRaiz input[type="date"]')?.value) === "2026-02-05", `celular ${w}: a data (hoje) e quem recebeu`, t.slice(0, 900));
+    await escrever(s.page, ".faixa input", 0, "60.001");
+    await escrever(s.page, ".faixa input", 1, "65.000");
+    await clicar(s.page, "+ outra faixa");
+    await escrever(s.page, ".faixa input", 2, "70.001");
+    await escrever(s.page, ".faixa input", 3, "75.000");
+    t = await textoTela(s.page);
+    ok(/As folhas que vieram pedido: 60\.001 a 70\.000 Confira na 1ª e na última folha de cada pacote\./.test(t) && /Pulados: da 65\.001 à 70\.000\. Os blocos 1\.300 a 1\.399 não são criados\./.test(t)
+      && /Da 60\.001 à 65\.000 100 blocos \+ Da 70\.001 à 75\.000 100 blocos = Blocos criados 200/.test(t)
+      && /A faixa fora do pedido não repete nenhuma folha de outro lote\. O próximo lote começa na 75\.001\./.test(t) && /Confirmar e criar os 200 blocos/.test(t),
+    `celular ${w}: a chegada com a conta e o próximo lote`, t);
+    await semCortes(s.page, `celular ${w}: a chegada`);
+    await foto(s.page, `construido-163-chegada-${w}`, true);
+    // a data mudada no celular vai no POST
+    await dataDaChegada(s.page, "2026-02-04");
+    const hc = pedidos(s.api, CHEGADA, "POST").length;
+    await clicar(s.page, "Confirmar e criar os 200 blocos");
+    const chc = await esperarPedido(s.api, CHEGADA, "POST", hc);
+    ok(chc && chc.corpo.data === "2026-02-04", `celular ${w}: a chegada vai com a data escolhida`, chc && chc.corpo);
+    await calmo(s.page);
+    t = await textoTela(s.page);
+    ok(/Blocos pedidos 200 60\.001 a 70\.000 Blocos criados 200 os que vieram de verdade Números pulados 100 blocos 1\.300 a 1\.399 O próximo lote 75\.001 começa nesta folha/.test(t)
+      && /Pulados pela gráfica: blocos 1\.300 a 1\.399/.test(t) && /Bloco 1\.298 64\.901 a 64\.950 na Tesouraria Geral/.test(t), `celular ${w}: os blocos que vieram (os quatro números, a lista e onde cada um está)`, t);
+    ok(/A trilha do lote 2026 10\/01 09h05 João da Silva cadastrou o lote: 200 blocos, folhas 60\.001 a 70\.000/.test(t) && /João da Silva confirmou a chegada: 60\.001 a 65\.000 e 70\.001 a 75\.000/.test(t)
+      && /Se um dia alguém digitar a folha 66\.200 num lançamento, o sistema recusa: essa folha não existe\./.test(t), `celular ${w}: a trilha do lote`, t.slice(-700));
+    await semCortes(s.page, `celular ${w}: os blocos que vieram`);
+    await foto(s.page, `construido-163-pronto-${w}`, true);
+    if (FOTOS && w === 360) { await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz h2, #financeiroRaiz h3")].find((h) => /A trilha do lote/.test(h.textContent))?.scrollIntoView({ block: "start" })); await foto(s.page, "construido-163-pronto-trilha-360"); }
+    // de volta ao cadastro: o lote que chegou tem "Os blocos ›", que abre de novo os blocos e a trilha
+    await s.page.evaluate(() => document.getElementById("btnVoltarCelular").click());
+    await calmo(s.page);
+    await clicar(s.page, "Cadastrar lote da gráfica");
+    await calmo(s.page);
+    t = await textoTela(s.page);
+    ok(await quantos(s.page, "Os blocos ›") === 2, `celular ${w}: "Os blocos ›" nos dois lotes que já chegaram`, t.slice(0, 900));
+    await clicar(s.page, "Os blocos ›");
+    await calmo(s.page);
+    t = await textoTela(s.page);
+    ok(/A trilha do lote 2026/.test(t) && /Blocos criados 200/.test(t), `celular ${w}: "Os blocos ›" abre os blocos e a trilha do lote`, t.slice(0, 400));
+    await fechar(s, `o lote (celular ${w})`);
+  }
 
   // ---- 4. Quem não cadastra: a área, a congregação e quem só vê (#142) ----
   for (const quem of ["area", "local", "soVer"]) {

@@ -3,6 +3,7 @@
 // a Tesouraria Geral recebe 8 repasses; a espécie da manhã virou Pix às 12h05 e a de Vila Nova vira às 16h20.
 // Prova o que a tela mostra E o que ela manda ao servidor (o corpo do POST, com a foto), as recusas na tela e quem não vê o caixa.
 "use strict";
+const { semCortes } = require("./cortes.js");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -173,18 +174,42 @@ module.exports = async function provarCaixa(f) {
   ok(/Bela Vista · Sandra <img src=x onerror="__xss\(1\)">/.test(t), "geral: o nome com HTML aparece como texto", t.slice(0, 900));
   await fechar(s, "caixa geral com HTML no nome (notebook)");
 
-  // ---- o celular: sem o livro, os passos só com as bolinhas ----
-  s = await abrir("geral", "celular", { caixa: "p3", agora: AGORA.p3 });
-  await irMenu(s, "Caixa único");
-  t = await textoTela(s.page);
-  ok(/^sexta, 20\/11\/2026, 16h19 /.test(t) && !/O livro do caixa/.test(t) && /A espécie vira Pix Como Levou ao banco Fez um Pix com ela/.test(t)
-    && !/R\$ 1\.100,00 de Vila Nova Como/.test(t), "celular p3: a data, as contas e o cartão, sem o livro (como o desenho)", t.slice(0, 900));
-  ok(/Caixa único/.test(await s.page.evaluate(() => document.body.innerText)), "celular: \"Caixa único\" na barra do alto");
-  await fechar(s, "caixa geral p3 (celular)");
+  // ---- o celular (#163; a regra dele de 11/12/2026: toda função do notebook vai ao celular), a 360, 390 e 412 px: os passos só com as bolinhas
+  // (o desenho), o cartão com "de onde" veio a espécie, e o livro do caixa embaixo, cada linha com a espécie e o Pix escritos; nada cortado ----
+  for (const w of [360, 390, 412]) {
+    s = await abrir("geral", "celular", { caixa: "p3", agora: AGORA.p3 });
+    await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true });
+    await irMenu(s, "Caixa único");
+    t = await textoTela(s.page);
+    ok(/^sexta, 20\/11\/2026, 16h19 /.test(t) && /A espécie vira Pix R\$ 1\.100,00 de Vila Nova Como Levou ao banco Fez um Pix com ela/.test(t),
+      `celular ${w} p3: a data, as contas e o cartão com de onde veio a espécie`, t.slice(0, 900));
+    // (o cabeçalho das colunas fica só para o leitor de tela; o rótulo e o valor ficam juntos no texto: o espaço é a margem do rótulo)
+    ok(/O livro do caixa hoje Hora O que aconteceu Espécie Pix 09h10 Cidade Jardim · Marcos Lima recibo nº 2026-1185 Espécie ?\+ 3\.440,00 Pix ?\+ 1\.260,00/.test(t)
+      && /12h05 A espécie virou Pix virou Pix na conta geral · comprovante Espécie ?− 11\.860,00 Pix ?\+ 11\.860,00/.test(t)
+      && /14h05 Betel · repassou por Pix recibo nº 2026-1189 Pix ?\+ 2\.400,00/.test(t), `celular ${w} p3: o livro do caixa embaixo do cartão`, t.slice(t.indexOf("O livro do caixa"), t.indexOf("O livro do caixa") + 700));
+    await semCortes(ok, s.page, `celular ${w} p3: o caixa`);
+    // o portão da #163 (M-3, 15/12/2026): o "comprovante" do livro com área de toque de 44 px (era 15), e o toque 3 px para dentro da beirada
+    // de cima e da de baixo cai nele (nada o recorta)
+    const toque = await s.page.evaluate(() => {
+      const b = [...document.querySelectorAll("#financeiroRaiz button.link")].find((x) => x.textContent.trim() === "comprovante");
+      if (!b) return null;
+      b.scrollIntoView({ block: "center" });
+      const r = b.getBoundingClientRect(), x = r.left + r.width / 2;
+      return { alt: Math.round(r.height), larg: Math.round(r.width), cima: document.elementFromPoint(x, r.top + 3) === b, baixo: document.elementFromPoint(x, r.bottom - 3) === b };
+    });
+    ok(toque && toque.alt >= 44 && toque.cima && toque.baixo, `celular ${w} p3: o "comprovante" do livro com 44 px de toque`, toque);
+    if (w === 360 && process.env.FOTOS) {
+      await s.page.evaluate(() => document.querySelector("#financeiroRaiz .livro")?.scrollIntoView({ block: "start" }));
+      await s.page.screenshot({ path: path.join(process.env.FOTOS, "construido-163-caixa-livro-360.png") });
+    }
+    await fechar(s, `caixa geral p3 (celular ${w})`);
+  }
   s = await abrir("geral", "celular", { caixa: "p4", agora: AGORA.p4 });
   await irMenu(s, "Caixa único");
   t = await textoTela(s.page);
-  ok(/O fim do dia Espécie no caixa: R\$ 0,00/.test(t) && !/O rateio sai do que está no banco/.test(t), "celular p4: o cartão do fim do dia, sem a nota", t.slice(-600));
+  ok(/Caixa único/.test(await s.page.evaluate(() => document.body.innerText)), "celular: \"Caixa único\" na barra do alto");
+  ok(/O fim do dia sexta, 20\/11 Espécie no caixa: R\$ 0,00/.test(t) && /O rateio sai do que está no banco\. A espécie não fica guardada: vira Pix no mesmo dia\./.test(t),
+    "celular p4: o cartão do fim do dia, com o dia e a nota", t.slice(-900));
   await fechar(s, "caixa geral p4 (celular)");
 
   // ---- a congregação e a área não veem o caixa ----

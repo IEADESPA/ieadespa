@@ -126,9 +126,9 @@ describe("a área acompanha", () => {
     expect(T.restoDaArea(6, "Área 2")).toBe("+ 6 congregações da Área 2 que ainda não começaram");
     expect(T.restoDaArea(1, null)).toBe("+ 1 congregação que ainda não começou");
   });
-  test("no celular: os 2 números curtos e a linha de baixo", () => {
+  test("no celular: os 3 números curtos e a linha de baixo", () => {
     const numeros = [{ valor: "3 de 12", rotulo: "Já começaram no sistema", sub: "" }, { valor: "1", rotulo: "No Conselho Fiscal", sub: "" }, { valor: "9", rotulo: "Ainda não começaram", sub: "" }];
-    expect(json(T.numerosCelular(numeros))).toEqual([{ rotulo: "começaram", valor: "3 de 12" }, { rotulo: "no Conselho Fiscal", valor: "1" }]);
+    expect(json(T.numerosCelular(numeros))).toEqual([{ rotulo: "começaram", valor: "3 de 12" }, { rotulo: "no Conselho Fiscal", valor: "1" }, { rotulo: "não começaram", valor: "9" }]);
     expect(T.subDaLinhaArea({ noSistema: "começou em 11/01", etiqueta: "Conselho Fiscal: 1 de 3" })).toBe("começou em 11/01 · Conselho Fiscal: 1 de 3");
   });
 });

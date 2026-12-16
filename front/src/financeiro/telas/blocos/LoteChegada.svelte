@@ -4,7 +4,9 @@
      vieram são criados; os pulados não existem. Nada vem preenchido (I1 do portão de 11/12/2026): o botão só liga depois de digitar. A trava do
      pedido (decisão dele de 11/12/2026) avisa antes de salvar, com o texto do servidor: nada antes do pedido nem acima do tanto pedido, fora dele só
      o que continua logo depois, e a data antes do cadastro do lote. Os números que a gráfica pulou numa chegada anterior entram depois, na chegada
-     marcada de novo no mesmo lote (a nota (2) da r28). -->
+     marcada de novo no mesmo lote (a nota (2) da r28). No celular (#163, a regra dele de 11/12/2026: toda função do notebook vai ao celular), a
+     mesma chegada, um cartão embaixo do outro: a data e quem recebeu empilhados, a conta e onde começa o próximo lote; só o aviso amarelo fica no
+     notebook (o sistema avisa do mesmo jeito antes de salvar). -->
 <script lang="ts">
   import { numero } from "../../../comum/formato";
   import { ponte } from "../../../comum/ponte";
@@ -112,14 +114,12 @@
     <p class="texto">{celular ? "Confira na 1ª e na última folha de cada pacote." : "Confira na 1ª folha do 1º bloco e na última folha do último bloco de cada pacote, e digite o que veio. Uma faixa para cada sequência."}</p>
     {#each linhas as x, i (i)}{@render faixa(x, i)}{/each}
     {#if linhas.length < MAX_LINHAS}<button type="button" class="link" onclick={() => (linhas = [...linhas, { de: "", ate: "" }])}>+ outra faixa</button>{/if}
-    {#if !celular}
-      <div class="dois-campos">
-        <label class="campo"><span class="rot">Quando chegaram<span class="obr" aria-hidden="true">*</span></span>
-          <span class="caixa data"><Icone nome="calendario" tam={15} traco={2} /><input type="date" required max={hojeBrasilia()} bind:value={data} oninput={mudou} /></span>
-          {#if erroData}<span class="erro">{erroData}</span>{/if}</label>
-        <div class="campo"><span class="rot">Quem recebeu</span><span class="caixa auto"><Icone nome="pessoa" tam={15} traco={2} />{quem}</span></div>
-      </div>
-    {/if}
+    <div class="dois-campos">
+      <label class="campo"><span class="rot">Quando chegaram<span class="obr" aria-hidden="true">*</span></span>
+        <span class="caixa data"><Icone nome="calendario" tam={15} traco={2} /><input type="date" required max={hojeBrasilia()} bind:value={data} oninput={mudou} /></span>
+        {#if erroData}<span class="erro">{erroData}</span>{/if}</label>
+      <div class="campo"><span class="rot">Quem recebeu</span><span class="caixa auto"><Icone nome="pessoa" tam={15} traco={2} />{quem}</span></div>
+    </div>
   </Quadro>
 {/snippet}
 
@@ -130,10 +130,8 @@
       {#if pulados}
         <div class="pulo"><Icone nome="alerta" tam={18} traco={2.2} /><p><strong>{pulados.titulo}</strong> {celular ? pulados.textoCelular : pulados.texto}</p></div>
       {/if}
-      {#if !celular}
-        <Conta fs={13} alt={26} linhas={conta} />
-        <p class="nota">{temFora ? "A faixa fora do pedido não repete nenhuma folha de outro lote. " : ""}O próximo lote começa na <strong>{numero(proximaFolhaCom(detalhe?.proximaFolha ?? 1, conf.faixas))}</strong>.</p>
-      {/if}
+      <Conta fs={celular ? 12.5 : 13} alt={celular ? 24 : 26} linhas={conta} />
+      <p class="nota">{temFora ? "A faixa fora do pedido não repete nenhuma folha de outro lote. " : ""}O próximo lote começa na <strong>{numero(proximaFolhaCom(detalhe?.proximaFolha ?? 1, conf.faixas))}</strong>.</p>
     {:else if erroFaixas}
       <p class="erro" role="alert">{erroFaixas}</p>
     {:else}
@@ -190,6 +188,7 @@
   .bola { width: 18px; height: 18px; border-radius: 9px; flex: none; background: var(--verde); color: #FFFFFF; display: flex; align-items: center; justify-content: center; }
   :global(html[data-tema="escuro"]) .bola { color: #0B1F3A; }
   .dois-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cel .dois-campos { grid-template-columns: minmax(0, 1fr); }
 
   /* os campos (o r17Campo) */
   .campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

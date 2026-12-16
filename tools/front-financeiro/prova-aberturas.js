@@ -8,6 +8,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { AGORA_ABERTURAS } = require("./dados-aberturas.js");
+const { semCortes } = require("./cortes.js");
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
@@ -62,8 +63,9 @@ module.exports = async function provarAberturas(f) {
   const lista = (page, rotulo) => page.evaluate((r) => { const s = document.querySelector(`#financeiroRaiz section[aria-label="${r}"]`); return s ? s.innerText.replace(/\s+/g, " ").trim() : ""; }, rotulo);
   const cartao = (page) => page.evaluate(() => { const s = document.querySelector("#financeiroRaiz section.conferir"); return s ? s.innerText.replace(/\s+/g, " ").trim() : ""; });
   const posts = (s, acao) => pedidos(s.api, `${P}/${acao}`, "POST");
-  // nada cortado nem inchado: cada etiqueta na altura dela (até 28px) e dentro do cartão; a linha de baixo do celular numa linha só (o estilo
-  // do botão dourado já pegou a etiqueta "ouro" e o texto dourado: 44px, a etiqueta cortada na borda do cartão)
+  // nada cortado nem inchado: cada etiqueta na altura dela (até 28px) e dentro do cartão; a linha de baixo do celular em até 2 linhas (ela quebra
+  // em vez de cortar com reticências, #163; o estilo do botão dourado já pegou a etiqueta "ouro" e o texto dourado: 44px, a etiqueta cortada na
+  // borda do cartão)
   const semCorte = (page) => page.evaluate(() => {
     const vis = (e) => e.offsetParent !== null && !e.closest(".so-leitor");
     const errado = [];
@@ -72,7 +74,7 @@ module.exports = async function provarAberturas(f) {
       const r = e.getBoundingClientRect(), c = e.closest(".cartao")?.getBoundingClientRect();
       if (r.height > 28.5 || (c && r.right > c.right + 0.5)) errado.push(`${e.textContent.trim()}: ${Math.round(r.height)}px de alto, ${c ? Math.round(r.right - c.right) : 0}px fora`);
     }
-    for (const e of document.querySelectorAll("#financeiroRaiz .lin-cel .s")) if (vis(e) && e.getBoundingClientRect().height > 20) errado.push(`${e.textContent.trim()}: ${Math.round(e.getBoundingClientRect().height)}px de alto`);
+    for (const e of document.querySelectorAll("#financeiroRaiz .lin-cel .s")) if (vis(e) && e.getBoundingClientRect().height > 31) errado.push(`${e.textContent.trim()}: ${Math.round(e.getBoundingClientRect().height)}px de alto`);
     return errado;
   });
   async function okSemCorte(page, onde) {
@@ -274,9 +276,25 @@ module.exports = async function provarAberturas(f) {
   s = await abrir("area", "celular", { agora: AGORA_ABERTURAS.area });
   await irMenu(s);
   t = await textoTela(s.page);
-  ok(t.startsWith("começaram 3 de 12 no Conselho Fiscal 1 Monte Sião começou em 05/01 · Vale − R$ 380,00 Vila Nova começou em 05/01 · Vale R$ 2.450,00 Jardim das Oliveiras começou em 11/01 · Conselho Fiscal: 1 de 3 R$ 1.720,00 Bela Vista ainda sem data · Ainda não começou"),
-    "área celular: os 2 números e a lista", t.slice(0, 400));
+  // a regra de 11/12/2026 (#163): o que o notebook tem, o celular também tem: o "Vendo" e os 3 números
+  ok(t.startsWith("Vendo As 12 da Área 2 Trocar começaram 3 de 12 no Conselho Fiscal 1 não começaram 9 Monte Sião começou em 05/01 · Vale − R$ 380,00 Vila Nova começou em 05/01 · Vale R$ 2.450,00 Jardim das Oliveiras começou em 11/01 · Conselho Fiscal: 1 de 3 R$ 1.720,00 Bela Vista ainda sem data · Ainda não começou"),
+    "área celular: o \"Vendo\", os 3 números e a lista", t.slice(0, 400));
   await okSemCorte(s.page, "área celular");
+  for (const w of [360, 390, 412]) {
+    await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page);
+    await semCortes(ok, s.page, `área celular ${w}: o "Vendo", os números e a lista`);
+    if (w === 360 && process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, "construido-163-aberturas-area-360.png") });
+  }
+  await s.page.setViewport({ width: 390, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page);
+  await s.page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button.troca"); if (b) b.click(); });
+  await calmo(s.page);
+  await s.page.keyboard.type("Jardim das");
+  await calmo(s.page);
+  await s.page.keyboard.press("Enter");
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(t.startsWith("Vendo Jardim das Oliveiras Trocar começaram 3 de 12 no Conselho Fiscal 1 não começaram 9 Jardim das Oliveiras começou em 11/01 · Conselho Fiscal: 1 de 3 R$ 1.720,00")
+    && !t.includes("Monte Sião"), "área celular: o \"Vendo\" mostra só a escolhida", t.slice(0, 400));
   await fechar(s, "aberturas área (celular)");
 
   // ================= issue #86: o grupo dos departamentos e das secretarias, a Geral (notebook) =================

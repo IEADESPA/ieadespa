@@ -32,9 +32,9 @@ export function vazioDoLivro(nivel: Nivel, e: EscopoTela | null): TextoVazio {
   return { titulo: `Nenhum bloco saiu para ${congregacao(e)} ainda.`, texto: "Quando a Tesouraria Geral entregar um bloco a vocês, a saída fica registrada aqui." };
 }
 
-/** a aba Blocos da Geral antes do primeiro lote (no celular, que não tem o cadastro do lote, a frase não aponta para o botão) */
-export function vazioDosBlocos(celular: boolean): TextoVazio {
-  return { titulo: "Nenhum bloco ainda.", texto: celular ? "Os blocos aparecem quando o lote da gráfica chega." : "Os blocos aparecem quando o lote da gráfica chega. Comece em “Cadastrar lote da gráfica”." };
+/** a aba Blocos da Geral antes do primeiro lote: aponta para o botão do lote (no celular também, desde a #163) */
+export function vazioDosBlocos(): TextoVazio {
+  return { titulo: "Nenhum bloco ainda.", texto: "Os blocos aparecem quando o lote da gráfica chega. Comece em “Cadastrar lote da gráfica”." };
 }
 
 /** a aba Blocos da área e da congregação sem bloco (texto dado em 26/11, sem desenho: "para conferir") */

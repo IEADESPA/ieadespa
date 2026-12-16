@@ -1,7 +1,7 @@
 <!-- A tesouraria da congregação manda o repasse para a Geral conferir (rodada 27, "r27-repasse", opção 1, o perfil "local"): o sistema continua de
      onde parou e soma o que foi lançado e ainda não foi; o Pix (a Geral confere no extrato) e a espécie (quanto vai levar; o resto fica e aparece
      no saldo, em "com a congregação"); se é o último do mês (o relatório vai junto). À direita, os repasses do mês (o recibo de cada aceito) e o
-     que acontece quando a Geral aceitar. No celular, só o cartão de mandar.
+     que acontece quando a Geral aceitar. No celular, um embaixo do outro (#163; o desenho do celular trazia só o cartão de mandar).
      A Tesouraria Geral também manda pela congregação que trouxe o dinheiro sem ter mandado (fica registrado; a mesma tela, como no dízimo digital:
      para conferir). Depois de mandado, o cartão mostra o que foi e espera a Geral. O servidor confere tudo de novo. -->
 <script lang="ts">
@@ -114,10 +114,41 @@
   {/if}
 {/snippet}
 
+<!-- os repasses do mês (o recibo de cada aceito, "Ver") e o que acontece quando a Geral aceitar: à direita no notebook e, no celular, embaixo
+     do cartão (#163, a regra dele de 11/12/2026: toda função do notebook vai ao celular) -->
+{#snippet listaDoMes()}
+  <section class="cartao lista" aria-label="Os repasses de {mes}">
+    <div class="topo"><h2>Os repasses de {mes}</h2></div>
+    {#each repasses as r (r.id)}
+      {@const x = linhaDoMesLocal(r)}
+      <div class="lin"><Icone nome={x.aceito ? "recibo" : "relogio"} tam={18} traco={2} /><div class="t"><strong>{x.titulo}</strong><span>{x.sub}</span></div>
+        <span class="v">{emReais(x.valor)}</span>{#if x.aceito}<button type="button" class="ver" onclick={() => onrecibo(r.id)}>Ver</button>{/if}</div>
+    {/each}
+    {#if E}
+      {@const x = linhaDoMesLocal(E)}
+      <div class="lin"><Icone nome="relogio" tam={18} traco={2} /><div class="t"><strong>{x.titulo}</strong><span>{x.sub}</span></div><span class="v">{emReais(x.valor)}</span></div>
+    {:else if P}
+      <div class="lin"><Icone nome="relogio" tam={18} traco={2} /><div class="t"><strong>{P.numero}º · {P.periodo}</strong><span>vai: Pix {reais(P.pix)} + espécie {reais(levar ?? 0)}</span></div>
+        <span class="v">{emReais(P.pix + (levar ?? 0))}</span></div>
+    {/if}
+    {#if !repasses.length && !E && !P}<p class="nota">Nenhum repasse em {mes}.</p>{/if}
+  </section>
+{/snippet}
+
+{#snippet quandoAceitar()}
+  <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>
+    {#if E}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR.
+    {:else if P && ultimo}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR. Como é o último de {mes}, o relatório fecha: a parte da Geral do mês é {emReais(P.seUltimo.parteGeral)}; do saldo de {C} na Geral sai só a parte da Geral deste repasse. O resto já é de {C}.
+    {:else}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR. O relatório de {mes} fecha no último repasse do mês; do saldo de {C} na Geral sai só a parte da Geral deste repasse (60% do que ele traz).{/if}
+  </p></div>
+{/snippet}
+
 {#if celular}
   <div class="pilha">
     {#if pelaGeral}{@render seletor()}{/if}
     {@render cartaoMandar()}
+    {@render listaDoMes()}
+    {@render quandoAceitar()}
   </div>
 {:else}
   <div class="pilha">
@@ -128,27 +159,8 @@
     <div class="dois">
       {@render cartaoMandar()}
       <div class="col">
-        <section class="cartao lista" aria-label="Os repasses de {mes}">
-          <div class="topo"><h2>Os repasses de {mes}</h2></div>
-          {#each repasses as r (r.id)}
-            {@const x = linhaDoMesLocal(r)}
-            <div class="lin"><Icone nome={x.aceito ? "recibo" : "relogio"} tam={18} traco={2} /><div class="t"><strong>{x.titulo}</strong><span>{x.sub}</span></div>
-              <span class="v">{emReais(x.valor)}</span>{#if x.aceito}<button type="button" class="ver" onclick={() => onrecibo(r.id)}>Ver</button>{/if}</div>
-          {/each}
-          {#if E}
-            {@const x = linhaDoMesLocal(E)}
-            <div class="lin"><Icone nome="relogio" tam={18} traco={2} /><div class="t"><strong>{x.titulo}</strong><span>{x.sub}</span></div><span class="v">{emReais(x.valor)}</span></div>
-          {:else if P}
-            <div class="lin"><Icone nome="relogio" tam={18} traco={2} /><div class="t"><strong>{P.numero}º · {P.periodo}</strong><span>vai: Pix {reais(P.pix)} + espécie {reais(levar ?? 0)}</span></div>
-              <span class="v">{emReais(P.pix + (levar ?? 0))}</span></div>
-          {/if}
-          {#if !repasses.length && !E && !P}<p class="nota">Nenhum repasse em {mes}.</p>{/if}
-        </section>
-        <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>
-          {#if E}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR.
-          {:else if P && ultimo}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR. Como é o último de {mes}, o relatório fecha: a parte da Geral do mês é {emReais(P.seUltimo.parteGeral)}; do saldo de {C} na Geral sai só a parte da Geral deste repasse. O resto já é de {C}.
-          {:else}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR. O relatório de {mes} fecha no último repasse do mês; do saldo de {C} na Geral sai só a parte da Geral deste repasse (60% do que ele traz).{/if}
-        </p></div>
+        {@render listaDoMes()}
+        {@render quandoAceitar()}
       </div>
     </div>
   </div>
@@ -217,6 +229,10 @@
   .lin .t span { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .v { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; font-size: 13.5px; color: var(--sv-titulo); }
   .ver { border: 0; background: transparent; padding: 0; font-size: 12.5px; font-weight: 700; color: var(--sv-link); }
+  /* no celular (#163): a lista do mês com o "Ver" de 44 px e a linha de baixo que quebra */
+  :global(.celular) .lista { padding: 10px 12px; }
+  :global(.celular) .ver { min-height: 44px; min-width: 44px; }
+  :global(.celular) .lin .t span { white-space: normal; }
   .aviso-alerta, .aviso-info { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--sv-texto); }
   .aviso-alerta { background: #FFF8E1; border: 1px solid #F2D27A; }
   .aviso-alerta :global(svg) { color: #7A5800; flex: none; margin-top: 1px; }

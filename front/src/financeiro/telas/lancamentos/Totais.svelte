@@ -1,11 +1,11 @@
 <!-- Os totais do mês embaixo da planilha (r24-lancamento): dízimos, oferta de culto, oferta voluntária, o mês até aqui e o pré-repasse (o quadro
-     verde). O pré-repasse, até o incremento 5, é só o que foi lançado no mês (a resposta 6 de 26/11/2026), sem número de repasse inventado. -->
+     verde; no celular, em duas colunas, desde a #163). O pré-repasse, até o incremento 5, é só o que foi lançado no mês (a resposta 6 de 26/11/2026), sem número de repasse inventado. -->
 <script lang="ts">
   import type { TotaisMes } from "../../tipos";
   import { NomeDoMes, asFolhas, emReais, nomeDoMes, reais } from "../../lancamentos";
 
-  interface Props { totais: TotaisMes; mes: string; marcadas: readonly number[] }
-  let { totais: t, mes, marcadas }: Props = $props();
+  interface Props { totais: TotaisMes; mes: string; marcadas: readonly number[]; celular?: boolean }
+  let { totais: t, mes, marcadas, celular = false }: Props = $props();
 
   const voluntarias = $derived.by(() => {
     const p = [];
@@ -22,7 +22,7 @@
   ]);
 </script>
 
-<div class="totais">
+<div class="totais" class:cel={celular}>
   {#each itens as x, i (x.rot)}
     <div class="tot" class:pre={i === itens.length - 1}><span class="rot">{x.rot}</span><strong>{emReais(x.v)}</strong><span class="sub">{x.sub}</span></div>
   {/each}
@@ -36,4 +36,8 @@
   .pre .rot { color: var(--fin-forte); font-weight: 700; }
   strong { font-size: 18px; font-weight: 800; color: var(--sv-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sub { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* no celular (#163): duas colunas, o pré-repasse na largura inteira, e nada some em reticências */
+  .cel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cel .tot.pre { grid-column: 1 / -1; }
+  .cel .rot, .cel .sub { white-space: normal; }
 </style>

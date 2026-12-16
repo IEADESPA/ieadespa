@@ -96,8 +96,20 @@ function casa(rota, endereco) {
   return partes.length === segs.length;
 }
 
+// Os valores de prova: "1", "x", os segmentos fixos de todas as rotas e as palavras de cada restrição regex (sem elas,
+// "x9/{a:regex(^(um|dois)$)}" × "x9/{b}" passava: nenhum valor de prova casava com o regex; portão de 16/12/2026).
+function valoresDeProva(rotas) {
+  const segmentos = rotas.flatMap((r) => r.segmentos);
+  const fixos = segmentos.filter((s) => s.tipo === "fixo").map((s) => s.valor);
+  const doRegex = segmentos
+    .flatMap((s) => (s.tipo === "param" ? s.restricoes : []))
+    .flatMap((r) => (/^regex\(/.test(r) ? r.slice(6, -1).match(/[a-z0-9_-]+/gi) || [] : []))
+    .map((v) => v.toLowerCase());
+  return [...new Set(["1", "x", ...fixos, ...doRegex])];
+}
+
 function colisoes(rotas) {
-  const valores = [...new Set(["1", "x", ...rotas.flatMap((r) => r.segmentos.filter((s) => s.tipo === "fixo").map((s) => s.valor))])];
+  const valores = valoresDeProva(rotas);
   const achadas = new Map();
   for (const a of rotas) {
     for (const endereco of enderecosDeProva(a, valores)) {
@@ -155,5 +167,19 @@ describe("roteamento da API: um endereço, uma Function (#99)", () => {
       { funcao: "A", rota: "a/{p?}", metodos: ["get"], segmentos: "a/{p?}".split("/").map(lerSegmento) },
       { funcao: "B", rota: "a/fixo", metodos: ["post"], segmentos: "a/fixo".split("/").map(lerSegmento) },
     ])).toHaveLength(0);
+  });
+
+  test("acusa a restrição regex que disputa com um parâmetro livre (portão de 16/12/2026)", () => {
+    // No host de verdade, x9/um e x9/dois vão para a A e x9/tres para a B: as duas disputam x9/um.
+    const rota = (funcao, texto) => ({ funcao, rota: texto, metodos: ["get"], segmentos: texto.split("/").map(lerSegmento) });
+    expect(colisoes([rota("A", "x9/{a:regex(^(um|dois)$)}"), rota("B", "x9/{b}")])).toEqual([
+      'A × B: /api/x9/um (get) casa com "x9/{a:regex(^(um|dois)$)}" e com "x9/{b}"',
+    ]);
+    // e uma rota nova "cartas/{qualquer}" no POST disputaria o cartas/emitir da GestaoCartas
+    const gestao = rota("GestaoCartas", "cartas/{acao:regex(^(emitir|cancelar|processar)$)?}");
+    gestao.metodos = ["get", "post"];
+    const nova = rota("Nova", "cartas/{qualquer}");
+    nova.metodos = ["post"];
+    expect(colisoes([gestao, nova])).toHaveLength(1);
   });
 });

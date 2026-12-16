@@ -7,6 +7,7 @@
 //   a cancelada e as 2 marcadas "mês posterior"), o 1º repasse e o último aceitos pela Geral (o fechamento);
 // - antes do fechamento, a folha não existe ({ vazio: true }); depois, as 2 folhas (50 + 5), sem valor, com o código próprio do mural (a 217, A8 do
 //   portão de 09/12) e o número da folha, o QR, as contas do fechamento (provisório) e as 3 assinaturas;
+// - a tesouraria que assina, no último dia do cargo (#168): às 12h, às 21h e às 23h59 em Belém ainda é a do cargo; à 00h00 do dia seguinte, a que ficou;
 // - a congregação, a área (que escolhe; sem escolher, a 1ª), a Geral e o Conselho Fiscal; o mês pedido;
 // - a conferência pública: o recibo (o último e o do meio), cada folha do mural (as contas só na última), nunca os nomes; o mesmo 404 para o que não
 //   existe e para o lixo; o código da folha sem o número não abre recibo nenhum, e o do recibo com um número não abre folha (A8); o limitador (429);
@@ -158,6 +159,26 @@ async function retrato() {
     "as 3 assinaturas: quem aceitou o último, a tesouraria de hoje (pelo sexo do cadastro) e o dirigente, com o \"Pr.\"", m.assinaturas);
   ok(JSON.stringify(m.marcas) === JSON.stringify({ veio: [], posterior: ["70.104", "70.105"], anterior: [] }), "as folhas de outro mês, para o quadro da tela", m.marcas);
   ok((await retrato()) === antes, "ver o mural não grava nada");
+
+  console.log("== a tesouraria do mural no último dia do cargo, no relógio de Belém (#168) ==");
+  // A Marta entra na tesouraria com o cargo até 31/03/2027 (a mais nova assina). Às 21h e às 23h59 desse dia em Belém o servidor já está em 01/04
+  // (UTC), e o cargo ainda vale, como no login (shared/finMuralDb.tesourariaDa, com o dataBrasilia.acessoVigente da #157); à 00h00 de 01/04 em Belém
+  // acabou, e a assinatura volta para a tesouraria que ficou. A sessão nasce dentro de cada hora (o relógio anda 16 dias).
+  const MARTA = 7921407, ULTIMO_DIA = "2027-03-31";
+  await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, Sexo) VALUES (${MARTA}, N'Marta Teste Mural', ${VILA}, 'ATIVO', 'F')`);
+  await q(`INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, AtivoAte)
+           SELECT TOP 1 ${MARTA}, PapelId, 'CONGREGACAO', ${VILA}, '${ULTIMO_DIA}' FROM Papeis WHERE Nome = 'Tesoureiro'`);
+  const tesourariaDoMural = (iso) => RELOGIO.em(iso, async () => {
+    const x = await mural(LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Vila Nova E2E"]));
+    return x.status === 200 && x.body.mural ? x.body.mural.assinaturas[1] : { status: x.status, body: x.body };
+  });
+  for (const [iso, hora] of [["2027-03-31T15:00:00Z", "12h00"], ["2027-04-01T00:00:00Z", "21h00"], ["2027-04-01T02:59:00Z", "23h59"]]) {
+    const a = await tesourariaDoMural(iso);
+    ok(a.nome === "Marta Teste Mural" && a.papel === "tesoureira · Vila Nova E2E", `às ${hora} de 31/03 em Belém (o último dia do cargo), a tesouraria do mural ainda é a Marta`, a);
+  }
+  const aMeiaNoite = await tesourariaDoMural("2027-04-01T03:00:00Z");
+  ok(aMeiaNoite.nome === nomeLocal && aMeiaNoite.papel === `${papelLocal} · Vila Nova E2E`, "à 00h00 de 01/04 em Belém o cargo acabou: assina a tesouraria que ficou", aMeiaNoite);
+  await q(`DELETE FROM Lideranca WHERE MembroId = ${MARTA}`);   // o resto do roteiro segue com a tesouraria de antes
 
   console.log("== o mês pedido, a área, a Geral e o Conselho Fiscal ==");
   r = await mural(local, { mes: anterior.slice(0, 7) });

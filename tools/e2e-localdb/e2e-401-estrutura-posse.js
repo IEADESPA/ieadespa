@@ -201,7 +201,8 @@ async function principal() {
   ok(saiu.status === 404 && deFora.status === 404 && JSON.stringify(saiu.body) === JSON.stringify(ninguem.body) && JSON.stringify(deFora.body) === JSON.stringify(ninguem.body),
     "quem saiu do rol e quem é de outra congregação: o MESMO 404 de quem não existe");
   r = await POR("local", pedido(K.dir, 1, "CONGREGACAO", vn, M.rui));
-  ok(r.status === 403 && /pastor de área ou a Geral/.test(r.body.mensagem), "a local não põe o dirigente: 403, dizendo quem põe", r.body);
+  // a frase diz a regra da r36 (o I-1 do portão de 15/12/2026, 88e0fef8): quem tem a Estrutura na área da congregação ou na Geral
+  ok(r.status === 403 && /quem tem a Estrutura na área da congregação ou na Geral/.test(r.body.mensagem), "a local não põe o dirigente: 403, dizendo quem põe", r.body);
   const fora = await POR("local", pedido(K.tes, 2, "CONGREGACAO", be, M.beto));
   const naoExiste = await POR("local", pedido(K.tes, 2, "CONGREGACAO", 999999, M.beto));
   ok(fora.status === 404 && JSON.stringify(fora.body) === JSON.stringify(naoExiste.body), "a congregação de fora e a que não existe: a MESMA resposta");

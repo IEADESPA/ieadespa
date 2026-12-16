@@ -149,10 +149,13 @@ async function principal() {
     && JSON.stringify(m2.body.abre) === JSON.stringify([`O Financeiro abre direto em ${LB}; o seletor de congregação não mostra as outras.`]),
   "o que não vê e onde o Financeiro abre", JSON.stringify([m2.body.naoVe, m2.body.abre]));
   const sessao2 = doCargo(L.auth.getSessao(token2));
-  const fin = L.auth.visaoDaPermissao(L.auth.getSessao(token2), "financeiro"), pes = L.auth.visaoDaPermissao(L.auth.getSessao(token2), "pessoas");
+  // o pastor de área, pelo cargo, só VÊ o cadastro (o I-3 do portão de 15/12/2026, 58e6a24a): "pessoas_ver" na área, nunca "pessoas"
+  const fin = L.auth.visaoDaPermissao(L.auth.getSessao(token2), "financeiro"), pes = L.auth.visaoDaPermissao(L.auth.getSessao(token2), "pessoas_ver");
+  const muda = L.auth.visaoDaPermissao(L.auth.getSessao(token2), "pessoas");
   ok(sessao2.length === 2 && fin && fin.nivel === "CONGREGACAO" && JSON.stringify(fin.escopoCongregacoes) === JSON.stringify([LB])
-    && pes && pes.nivel === "AREA" && [LB, VN, PV].every((n) => pes.escopoCongregacoes.includes(n)) && !pes.escopoCongregacoes.includes(JD),
-  "a sessão de verdade: o Financeiro só de Liberdade; os Membros da área inteira (um cargo não alarga o outro)", JSON.stringify([fin && fin.escopoCongregacoes, pes && pes.escopoCongregacoes]));
+    && pes && pes.nivel === "AREA" && [LB, VN, PV].every((n) => pes.escopoCongregacoes.includes(n)) && !pes.escopoCongregacoes.includes(JD) && !muda,
+  "a sessão de verdade: o Financeiro só de Liberdade; os Membros da área inteira, só para ver (um cargo não alarga o outro)",
+  JSON.stringify([fin && fin.escopoCongregacoes, pes && pes.escopoCongregacoes, !!muda]));
 
   console.log("== o novo cargo dentro da área: nada muda ==");
   const c2 = await COMO("local", M.joao, { cargoId: K.sec, lugarTipo: "CONGREGACAO", lugarId: lbId });

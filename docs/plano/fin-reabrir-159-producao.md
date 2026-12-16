@@ -14,16 +14,24 @@ dela, a `main` só recebeu documentos (`e3b8f500` e `f07b4e11`), sem conflito co
 com R$ 200,00, mas o dízimo era R$ 100,00. O Conselho Fiscal reabre janeiro (como hoje: a maioria e a autorização do Ministério).
 
 1. **Só a Tesouraria Geral corrige** a folha de um repasse aceito, e só com o mês reaberto: a planilha de Lançamentos mostra
-   **Corrigir** nas folhas desse mês só para ela. A congregação, a área e quem só vê continuam só vendo. O recibo do repasse não muda.
-2. **No novo fechamento** (2 votos do Conselho), sozinho, na mesma transação do voto:
+   **Corrigir** nas folhas desse mês só para ela. A congregação, a área e quem só vê (mesmo na Geral, com o `financeiro_ver`) continuam
+   só vendo. O recibo do repasse não muda. A folha de um repasse só mandado, ainda sem o aceite, não se corrige: a mensagem manda
+   conferir no aceite.
+2. **No novo fechamento** (2 votos do Conselho): o painel do voto mostra a quem vota as **folhas corrigidas** no mês reaberto (a
+   congregação, o valor antes e depois, quem corrigiu, o motivo e a data), e **quem corrigiu uma folha daquele mês não vota** esse novo
+   fechamento ("Você corrigiu folha de janeiro na reabertura: o novo fechamento é votado pelos outros conselheiros."). Com os 2 votos,
+   sozinho, na mesma transação do voto:
    - o **relatório** de Vila Nova é refeito pelas folhas (R$ 4.900,00 arrecadados; parte da Geral R$ 2.940,00), com a marca
      **"Refeito em 12/03/2027, depois da reabertura"** (na tela, no papel baixado e na lista: "fechou em 01/02 · refeito em 12/03");
+     a **folha do mural**, a **conferência pública pelo QR** e os **gráficos** leem o mês refeito, com a mesma marca no mural e no QR;
    - no **saldo de Vila Nova na Geral** entra a linha **"Acerto da reabertura de janeiro"**, + R$ 60,00, no dia do voto; os 3 números
-     da Igreja passam R$ 60,00 da Geral para as congregações, sem mudar o total da conta;
+     da Igreja passam R$ 60,00 da Geral para as congregações, sem mudar o total da conta. Se a espécie "com a congregação" ficar
+     negativa (o recibo foi dado pelo valor errado), a tela mostra **"falta acertar R$ …"** em vermelho e o próximo repasse não trava;
    - os **3 centros da Geral** devolvem os R$ 60,00 na proporção do rateio: Presidente − R$ 16,20, Tesouro Geral − R$ 36,00 e
      Convenção − R$ 7,80, com a linha "Acerto da reabertura de janeiro · Vila Nova", que não se estorna pelo livro;
    - o **pacote do contador** leva a marca (no resumo, na capa e no balancete de janeiro) e, no livro diário, a linha do acerto do
-     relatório refeito (− R$ 100,00 de dízimo), que entra no resultado do período.
+     relatório refeito (− R$ 100,00 de dízimo), que entra no resultado do período. O pacote já mandado que muda ganha o aviso
+     **"Janeiro mudou depois do envio (refeito em 12/03/2027): mande o pacote de novo."**
 3. Depois do novo fechamento, a folha **não se corrige mais** (só com outra reabertura). O mesmo mês reaberto de novo compara com o
    último fechamento: nunca acerta duas vezes a mesma diferença; a correção que não muda a parte da Geral (dízimo por oferta) refaz
    o relatório com a marca e não faz linha nem movimento.
@@ -31,16 +39,28 @@ com R$ 200,00, mas o dízimo era R$ 100,00. O Conselho Fiscal reabre janeiro (co
 **O código** (o detalhe por arquivo está no plano, "Onde mexe"): a regra pura em `finFechamentoMes.js` e `finRateio.js`; a correção
 no mês reaberto em `finLancamentosDb.js` (com a trava do fechamento, para não cruzar com o voto que fecha) e
 `FinLancamentos/index.js`; o novo fechamento em `finFechamentoMesDb.js`; quem lê o mês refeito em `finRelatorioMesDb.js`,
-`finSaldos.js`, `finSaldosDb.js`, `finCentros.js`, `finTesouro.js`, `finContador.js` e `finContadorDb.js`; as telas de Lançamentos,
-Relatório do mês, Saldo e Para o contador (`front/src/financeiro/`), com o `app/svelte` refeito (o carimbo confere). **Sem desenho
+`finSaldos.js`, `finSaldosDb.js`, `finCentros.js`, `finTesouro.js`, `finContador.js`, `finContadorDb.js` e (do portão) `finMural.js`,
+`finMuralDb.js` e `finGraficosDb.js`; o mandar que não trava na espécie negativa em `finRepasses.js`; as telas de Lançamentos,
+Fechamento do mês, Relatório do mês, Mural, Saldo e Para o contador (`front/src/financeiro/`), com o `app/svelte` refeito (o carimbo
+confere), e a conferência pública pelo QR (`app/conferir-financeiro.js`, uma linha). **Sem desenho
 novo** (o plano: "uma linha e uma marca no padrão que as telas já têm"); no celular também. **Sem service worker novo** (as telas vêm
 pela rede primeiro) e sem mexer nas peças comuns (`front/src/comum/`).
 
 ## Antes de mesclar (as condições)
 
-1. O portão do revisor aprova o ramo (o relatório na bancada privada).
+1. O portão do revisor aprova o ramo (o relatório na bancada privada). O 1º portão (16/12/2026) não bloqueou; os 3 achados importantes e
+   os 8 menores estão corrigidos neste ramo, um por commit (o I3, o I1, o I2, o M1, o M7, o M8, o M6, o M4 e o M5), e os menores que
+   ficam só anotados estão em "O que fica como está", abaixo.
 2. O OK dele.
-3. Ninguém no meio de um deploy (`gh run list`), e **a cópia do banco tirada** (abaixo).
+3. **Para ele conferir: as 2 decisões que a coordenação tomou no portão** (16/12/2026, pela regra dele de não perguntar caso de borda;
+   a linha está no `docs/gestao/MUDANCAS.md`, e ele pode mudá-las aqui):
+   - **o Conselho vê a correção antes de votar:** o painel do voto do novo fechamento lista as folhas corrigidas no mês reaberto (a
+     congregação, o valor antes e depois, quem corrigiu, o motivo e a data), e quem corrigiu uma folha daquele mês não vota o novo
+     fechamento dele (a recusa com a frase acima). A trilha completa da folha (`lancamentos/historico`) continua só para quem lança;
+     o conselheiro vê a correção pela lista do painel;
+   - **o mural lê o mês refeito:** a folha do mural, a conferência pública pelo QR e os gráficos usam os números do relatório refeito,
+     com a marca "Refeito em…" no mural e no QR, como o relatório. Estes três estavam fora do "onde mexe" do plano.
+4. Ninguém no meio de um deploy (`gh run list`), e **a cópia do banco tirada** (abaixo).
 
 ## A cópia do banco antes (passo a passo, na hora do merge)
 
@@ -62,7 +82,7 @@ az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod
 
 O executor do deploy (`api/scripts/executar-migracoes.js`) roda **todas** as `sql/migrations/NNN_*.sql` em cada deploy, na ordem do
 número; cada uma é idempotente. Este ramo traz **uma migração nova, a 218**, que roda pela 1ª vez entre a 217 e a 300: o executor passa
-de 215 a **216 migrações**. Nenhum outro arquivo de `sql/` muda.
+de 216 a **217 arquivos `.sql`** (é o número que o log do deploy mostra). Nenhum outro arquivo de `sql/` muda.
 
 | O que cria | Toca fora das `Fin*`? |
 | --- | --- |
@@ -85,7 +105,8 @@ acrescenta; o código de antes não lê a `FinMesesAcertos`).
 
 - **Sem acerto gravado** (até um mês reaberto fechar de novo): nada mais a fazer.
 - **Com acerto gravado:** o código de antes mostra a linha `ACERTO` no livro do centro só com a descrição e a soma dela no saldo do
-  centro, mas não mostra o acerto no saldo da congregação nem a marca no relatório. Combinar com o Conselho Fiscal **não reabrir mês**
+  centro, mas não mostra o acerto no saldo da congregação nem a marca no relatório, e o mural, o QR e os gráficos voltam aos números
+  do repasse. Combinar com o Conselho Fiscal **não reabrir mês**
   até a nova ida; nada se perde, e tudo volta a aparecer com ela.
 - **Se outro PR tiver mesclado depois** (as telas também refazem `app/svelte/`), o revert pede a resolução à mão desses arquivos:
   refazer o `npm run build` do `front/` e conferir com `npm run conferir`.
@@ -96,44 +117,64 @@ acrescenta; o código de antes não lê a `FinMesesAcertos`).
 2. **O script `VOLTA-218`, no cabeçalho da migração**, uma vez, num lote só: tira a coluna, os `CHECK`s, o índice e a tabela, e
    devolve o `CHECK` dos tipos de antes. Ele **para sem mexer em nada** (erro 50218) se já houver acerto gravado. Rodado de verdade no
    e2e: desfaz sem acerto (e a 218 roda de novo depois) e para com acerto, sem mudar nada.
-3. **Com acerto gravado, o caminho seguro é ficar com a 218** (a volta A).
-4. **O banco inteiro de volta** (o último recurso): a cópia `app-db-prod-antes-159` no lugar do banco da produção (`az sql db rename`
+3. **A ordem com a 215:** se for preciso voltar também o fechamento do mês (a 215, da 2ª leva), a `VOLTA-218` vem **antes** da
+   `VOLTA-215`. Com a 218 no banco, a `VOLTA-215` para sem mexer em nada, com o erro 3726 (a `FinMesesAcertos` aponta para a
+   `FinMesesFechamento`); o portão viu isso rodando o e2e-217 com a 218 antes. A ordem está também no cabeçalho da 218.
+4. **Com acerto gravado, o caminho seguro é ficar com a 218** (a volta A).
+5. **O banco inteiro de volta** (o último recurso): a cópia `app-db-prod-antes-159` no lugar do banco da produção (`az sql db rename`
    do banco de agora para outro nome e da cópia para `app-db-prod`). Perde-se **tudo** o que entrou depois da cópia, em todos os
    módulos: só nas primeiras horas, e lançando de novo o que veio depois.
 
+## O que fica como está (anotado no portão)
+
+- **O pacote do contador só de janeiro** (o M4 do portão, item b): se janeiro for refeito em 12/03, o livro diário do pacote "até
+  janeiro" traz a linha do acerto de 12/03, mas os 3 movimentos dos centros da Geral só aparecem no pacote que chega a março, como o
+  rateio de hoje (o manual `para-o-contador.md` explica).
+- **Dezembro reaberto no ano seguinte** (o M4, item c): dezembro de 2027 reaberto e fechado de novo em fevereiro de 2028 muda o resultado
+  de 2027 depois de entregue (o pacote de 2027 ganha o aviso para mandar de novo), e os 3 movimentos dos centros caem em 2028, no dia
+  do voto. Combinar com o contador quando acontecer.
+- **A mescla com a #168:** o `tools/e2e-localdb/e2e-214-financeiro-mural.js` muda também no ramo `fin-168-provas` (`fdf54da6`, o
+  relógio do mural no último dia do cargo). Este ramo só troca nele a migração até a 218 e o `refeito: null` esperado; se a #168
+  entrar na `main` antes, a mescla da `main` aqui pede juntar as duas mudanças nesse roteiro (e o contrário, se esta entrar antes).
+
 ## Os testes rodados
 
-Na ponta do ramo, em 16/12/2026. O e2e rodou no LocalDB próprio do Financeiro (`E2E_INSTANCIA=fin`, base `cenario-200`, com a 207
-a 217 por cima), com o relógio fixo em 2027 (`relogio.js`, a #152). Cada teste novo foi visto falhando antes do código.
+Na ponta do ramo, em 16/12/2026, depois das correções do portão. O e2e rodou no LocalDB próprio do Financeiro (`E2E_INSTANCIA=fin`,
+base `cenario-200`; cada roteiro aplica as migrações até a 218, como o deploy), com o relógio fixo em 2027 (`relogio.js`, a #152).
+Cada teste novo foi visto falhando antes do código (os números de antes e depois de cada achado do portão estão no commit dele).
 
 | O que | Resultado |
 | --- | --- |
-| jest inteiro da `api` | 275 suítes, **9.041/9.041** |
+| jest inteiro da `api` | 275 suítes, **9.048/9.048** |
 | `front`: `npm run check` e `npm run conferir` | 243 arquivos, 0 erros, 0 avisos; `app/svelte` corresponde ao fonte |
-| e2e-159 (`tools/e2e-localdb/e2e-159-financeiro-reabrir.js`): a 218 três vezes e a volta; antes da reabertura, ninguém corrige; com janeiro reaberto, só a Geral (a congregação, a área, sem sessão e sem a permissão recusados; a folha de outra congregação é o mesmo 404 da que não existe; o lixo na folha e no motivo nunca dá 200 nem 500); o recibo igual; o novo fechamento (o retrato, a linha do acerto, os 3 movimentos, a auditoria); a corrida da correção com o voto que fecha; a 2ª reabertura (diferença zero); quem lê o mês refeito pelas rotas (o relatório, o extrato, os 3 números, o livro do Tesouro Geral, o pacote do contador); a volta com acerto para | **74/74** |
-| O mesmo e2e com o servidor da `main` | o núcleo (a correção e o novo fechamento): **41/56, 15 falhas**; só os leitores da `main` (`finRelatorioMesDb`, `finSaldos`, `finSaldosDb`, `finCentros`, `finContador`, `finContadorDb`): **60/74, 14 falhas** |
-| Os 6 roteiros antigos que leem o que a #159 mudou (o I3 do portão: cada um aplicava só as migrações da parte dele e parava no erro SQL 208, `FinMesesAcertos`; agora aplicam até a 218, como o deploy), base `cenario-200` | e2e-204 **182/182**, e2e-207 **75/75**, e2e-209 **122/122**, e2e-213-financeiro-tesouro **81/81**, e2e-218 **27/27**, e2e-219 **42/42** (os mesmos números da `main`); antes da correção, o e2e-219 parava: `Invalid object name 'FinMesesAcertos'` |
-| As provas das telas no Edge sem janela (`--disable-gpu`), uma a uma, com os casos novos (notebook 1280 px e celular 390 px; o extrato a 360, 390 e 412 px) | `SO=relatorio` **103/103**, `SO=lancamentos` **153/153**, `SO=saldos` **150/150**, `SO=contador` **108/108** |
-| As mesmas com o `app/svelte` da `main` | `relatorio` 96/103, `lancamentos` 152/153, `saldos` 148/150, `contador` 104/108 |
-| As 25 provas juntas | **2.510/2.510** |
+| e2e-159 (`tools/e2e-localdb/e2e-159-financeiro-reabrir.js`): a 218 três vezes e a volta; antes da reabertura, ninguém corrige; com janeiro reaberto, só a Geral (a congregação, a área, quem só vê, sem sessão e sem a permissão recusados; a folha de outra congregação é o mesmo 404 da que não existe; o lixo na folha e no motivo nunca dá 200 nem 500; a folha de um repasse só mandado manda conferir no aceite); o recibo igual; o painel do voto com as folhas corrigidas, e quem corrigiu não vota; o novo fechamento (o retrato, a linha do acerto, os 3 movimentos, a auditoria); a espécie negativa que não trava o próximo repasse; a 2ª reabertura (diferença zero); quem lê o mês refeito pelas rotas (o relatório, o extrato, os 3 números, o livro do Tesouro Geral, o pacote do contador com o aviso de mandar de novo, o mural, a conferência pelo QR e os gráficos); a corrida de verdade do voto que fecha com a correção (4 rodadas, as duas ordens, sem e com o `READ_COMMITTED_SNAPSHOT`); a volta com acerto para | **108/108** |
+| O e2e-159 da 1ª entrega (74 verificações) com o servidor da `main` | o núcleo (a correção e o novo fechamento): **41/56, 15 falhas**; só os leitores da `main` (`finRelatorioMesDb`, `finSaldos`, `finSaldosDb`, `finCentros`, `finContador`, `finContadorDb`): **60/74, 14 falhas** |
+| Os outros roteiros do Financeiro, um a um, com a base restaurada (o e2e-155 também na `cenario-200`: a base dele, a `cenario-200m`, não está no LocalDB do Financeiro) | e2e-155 **95/95**, e2e-200 **161/161**, e2e-200j **17/17**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-213-financeiro-rateio **98/98**, e2e-213-financeiro-tesouro **81/81**, e2e-214 **57/57**, e2e-215 **62/62**, e2e-216 **6/6**, e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42**, e2e-303b **93/93** |
+| Os roteiros antigos que leem o que a #159 mudou (o I3 do portão): cada um aplicava só as migrações da parte dele e parava no erro SQL 208 (`FinMesesAcertos`, `FinMesesFechamento`); agora aplicam até a 218 | os 10: e2e-200j, 204, 207, 207b, 209, 212, 213-financeiro-tesouro, 218, 219 e 303b, com os mesmos números da `main` (acima) |
+| As provas das telas no Edge sem janela (`--disable-gpu`), uma a uma, com os casos novos (notebook 1280 px e celular 390 px; o extrato a 360, 390 e 412 px) | `SO=relatorio` **103/103**, `SO=lancamentos` **153/153**, `SO=saldos` **151/151**, `SO=contador` **110/110**, `SO=fechamento` **147/147**, `SO=mural` **111/111**, `SO=conferir` **56/56** |
+| As mesmas com o `app/svelte` da `main` (na 1ª entrega) ou antes do código de cada achado (no portão) | `relatorio` 96/103, `lancamentos` 152/153, `saldos` 148/150 e, no portão, 150/151, `contador` 104/108 e, no portão, 108/110, `fechamento` 143/147, `mural` 110/111, `conferir` 55/56 |
+| As 25 provas juntas | (rodando agora; o número entra no próximo commit) |
 
-Uma vez, `SO=contador` deu 107/108 ("área notebook: sem rolagem para o lado", num caso que este ramo não muda); a 2ª rodada deu
-108/108.
+Na 1ª entrega, uma vez, `SO=contador` deu 107/108 ("área notebook: sem rolagem para o lado", num caso que este ramo não muda); a 2ª
+rodada deu 108/108.
 
 **Os pares aprovado × construído:** não há desenho novo para esta tarefa (o plano aprovado: a linha e a marca no padrão das telas
 de hoje). As provas acima conferem o texto, a cor de atenção da marca, o destaque da linha de acerto e que nada fica cortado no
-celular.
+celular. Do portão, o cartão "Corrigido na reabertura" no painel do voto (notebook e celular) e a marca "Refeito em…" na folha do mural
+foram conferidos também em foto, no padrão dos cartões e das marcas de hoje.
 
 ## Para o registro (Definição de Pronto)
 
 - **O manual:** `docs/manual/financeiro/` (fechamento do mês, lançar dízimos e ofertas, relatório do mês, saldos das congregações,
-  situação do tesouro e para o contador).
+  situação do tesouro, para o contador e, do portão, os gráficos).
 - **A linha do `CHANGELOG.md`:**
 
   > **Reabrir um mês fechado (#159):** com o mês reaberto pelo Conselho Fiscal, a Tesouraria Geral corrige a folha errada, com o
-  > motivo. No novo fechamento, o relatório da congregação e o pacote do contador saem refeitos, com a marca da reabertura. A
-  > diferença da parte da Geral volta ao saldo da congregação numa linha de acerto e sai dos 3 centros, na proporção do rateio. O
-  > recibo já dado não muda.
+  > motivo, e o Conselho vê a correção no painel antes de votar (quem corrigiu não vota). No novo fechamento, o relatório da
+  > congregação, o mural, os gráficos e o pacote do contador saem refeitos, com a marca da reabertura. A diferença da parte da Geral
+  > volta ao saldo da congregação numa linha de acerto e sai dos 3 centros, na proporção do rateio. O recibo já dado não muda.
 
-- **O tempo:** estimado 6 h (o plano); real **~1,2 h** (das 10h25 às 11h35 de 16/12/2026, pelo diário e pelos commits; o plano, das 09h26, é à parte).
-- **O escopo:** o do plano, sem mudança.
+- **O tempo:** estimado 6 h (o plano); real **~1,2 h** na 1ª entrega (das 10h25 às 11h35 de 16/12/2026) e **~1,7 h** nas correções
+  do portão (das 12h10 às 13h50), **~2,9 h** ao todo, pelo diário e pelos commits; o plano, das 09h26, é à parte.
+- **O escopo:** o do plano e, do portão, a folha do mural, a conferência pelo QR e os gráficos lendo o mês refeito, a lista das folhas
+  corrigidas no painel do voto e quem corrigiu não vota (a linha de 16/12/2026 do `docs/gestao/MUDANCAS.md`, já registrada).

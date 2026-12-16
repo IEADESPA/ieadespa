@@ -16,6 +16,8 @@
 --  A. Só o código (o normal): reverter a mescla na main por pull request. A 218 fica no banco (ela só acrescenta; o código de antes não a vê).
 --  B. O banco (só se a própria 218 der defeito): primeiro a volta A; depois o bloco abaixo, uma vez, num lote só. Ele para sem mexer em nada se
 --     algum acerto já foi gravado (aí a escolha é ficar com a 218 ou restaurar a cópia do banco).
+--  A ORDEM com a 215: se for preciso voltar também a 215 (o fechamento do mês, a 2ª leva), esta VOLTA-218 vem ANTES da VOLTA-215. Com a 218
+--  no banco, a VOLTA-215 para sem mexer em nada, com o erro 3726: a FinMesesAcertos aponta para a FinMesesFechamento.
 /* VOLTA-218
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;

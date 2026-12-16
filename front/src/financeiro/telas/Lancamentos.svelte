@@ -2,7 +2,8 @@
      - A congregação lança (o cadeado "A sua congregação"); a Tesouraria Geral lança por uma congregação de cada vez ("Lançando por · Trocar",
        o seletor comum da r20); a área acompanha ("Vendo · As 12 da área") e abre a planilha de uma congregação só para consultar.
      - Duas vistas: a Planilha (muitas folhas; "Salvar (Ctrl + S)" grava tudo de uma vez, tudo ou nada) e a Linha de lançar (poucas entradas;
-       "Lançar (Enter)" grava a folha). No celular, a linha de lançar em cartão.
+       "Lançar (Enter)" grava a folha). No celular, a linha de lançar em cartão e, desde a #163 (a regra dele de 11/12/2026: toda função do
+       notebook vai ao celular), a tira com o "Dia do lançamento", a folha clicada na lista (abre embaixo dela), a nota e os totais.
      - O "Dia do lançamento" vem com hoje e pode ser outro dia do mês de agora ou do anterior (enquanto o relatório dele não foi mandado), nunca
        depois de hoje: escolher um dia do mês anterior abre a planilha dele. O servidor confere tudo de novo.
      - O que se digitou e não se salvou não se perde sem aviso: trocar de congregação ou de mês pede para salvar ou descartar antes.
@@ -361,10 +362,14 @@
       {:else if !congregacao}<Vazio titulo="Escolha a congregação" texto={soVe ? "Escolha em “Vendo” a congregação que quer consultar." : "A Tesouraria Geral lança por uma congregação de cada vez. Fica registrado que a Geral lançou."} {celular} />
       {:else if planilha}
         {#if travado}<AvisoDigital n={paraLigar} celular congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />{/if}
+        {#if !travado}<Tira tira={planilha.tira ?? null} dia={dia || hoje} {hoje} {minimo} desligado={!lancavel} ondia={trocarDia} celular />{/if}
         <Avisos tipo="comeco" mes={planilha.mes} {marcadas} celular />
         {@render recusaSnip()}
         <LinhaDeLancar bind:this={linhaDeLancar} {celular} {planilha} r={rascunhoDaLinha} {lancavel} {travado} {gravando} erro="" {mesSeguinte}
-          onmudar={(patch) => folhaDaLinha && mudar(folhaDaLinha.folha, folhaDaLinha.como, patch)} onlancar={() => void lancarUma()} />
+          onmudar={(patch) => folhaDaLinha && mudar(folhaDaLinha.folha, folhaDaLinha.como, patch)} onlancar={() => void lancarUma()}
+          clicada={clicada?.folha ?? null} onclicar={(l) => void clicar(l)} folha={folhaClicada} />
+        <Avisos tipo="nota" mes={planilha.mes} {marcadas} celular />
+        {#if planilha.totais}<Totais totais={totaisComRascunhos(planilha.totais, aGravar)} mes={planilha.mes} {marcadas} celular />{/if}
       {/if}
     {/if}
   {:else}

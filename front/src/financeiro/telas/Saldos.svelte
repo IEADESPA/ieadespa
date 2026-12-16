@@ -1,9 +1,10 @@
 <!-- O saldo de cada congregação na Geral (parte 7; rodada 26, "r26-saldo-congregacoes", opção 1, versão única; a tela da congregação é a da
      rodada 27, "r27-saldos-abertura", com o saldo de abertura como a 1ª linha do extrato e o cartão dele). Como um extrato de banco, sem mês.
      - A Geral: os 3 números da Igreja toda, "Vendo · Trocar" a área, a lista das congregações dela e, à direita, o extrato da escolhida. No celular,
-       os 2 números e a lista; tocar numa congregação abre o extrato dela.
+       os 3 números (a conta geral e o caixa no alto, desde a #163) e a lista; tocar numa congregação abre o extrato dela, com o lado direito embaixo.
      - A área: os 3 números, a tabela com o último movimento e a observação; trocar para uma congregação abre o extrato dela.
-     - A congregação: o extrato dela e o cartão do saldo de abertura (no celular, só o extrato).
+     - A congregação: o extrato dela e o cartão do saldo de abertura (no celular, um embaixo do outro, desde a #163; a regra dele de 11/12/2026:
+       toda função do notebook vai ao celular). A área, no celular, também vê os 3 números e, na lista, o último movimento e a observação.
      O servidor confere tudo de novo; os textos estão em ../saldos.ts. -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -231,7 +232,8 @@
   <section class="cartao lista-cel" aria-label="As congregações">
     {#each lista as x (x.id)}
       <button type="button" class="lc" onclick={() => void abrir(x.id)}>
-        <span class="oq"><span class="t">{x.nome}</span><span class="s" class:falta={x.falta}>{subDaLista(x)}</span></span>
+        <span class="oq"><span class="t">{x.nome}</span><span class="s" class:falta={x.falta}>{subDaLista(x)}</span>
+          {#if nivel === "area"}<span class="s">{x.ultimo}{#if x.obs && !x.falta}{" · "}{x.obs}{/if}</span>{/if}</span>
         <span class="val" class:verm={x.naGeral < 0}>{saldoTexto(x.naGeral)}</span>
       </button>
     {:else}<p class="vazio">Nenhuma congregação.</p>{/each}
@@ -247,6 +249,7 @@
       <!-- a congregação -->
       {#if celular}
         {@render extratoLocal(local, true)}
+        {#if local.abertura}{@render cartaoAbertura(local)}{/if}
         {@render ajuda("O saldo de abertura é a 1ª linha.", "Conferido pelo Conselho Fiscal; dali para a frente, o extrato de sempre.")}
       {:else}
         <header class="cab-pag">
@@ -264,11 +267,12 @@
         </header>
       {/if}
       {#if extrato}
-        {#if celular}{@render extratoLocal(extrato, false)}{:else}<div class="dois l">{@render extratoLocal(extrato, false)}{@render ladoDireito(extrato)}</div>{/if}
+        {#if celular}{@render extratoLocal(extrato, false)}{@render ladoDireito(extrato)}{:else}<div class="dois l">{@render extratoLocal(extrato, false)}{@render ladoDireito(extrato)}</div>{/if}
       {:else}<Estado tipo="carregando" linhas={3} />{/if}
     {:else if geral}
       {#if celular}
         <div class="caixas">
+          <section class="cx geral-cx toda"><span class="rot"><Icone nome="banco" tam={15} traco={2} />{geral.numeros[0]?.rotulo ?? ""}</span><strong class:verm={(geral.numeros[0]?.valor ?? 0) < 0}>{saldoTexto(geral.numeros[0]?.valor ?? 0)}</strong><span class="sub">{geral.numeros[0]?.sub ?? ""}</span></section>
           <section class="cx geral-cx"><span class="rot"><Icone nome="banco" tam={15} traco={2} />Das congregações</span><strong>{emReais(geral.numeros[1]?.valor ?? 0)}</strong><span class="sub">a Geral não gasta</span></section>
           <section class="cx geral-cx"><span class="rot"><Icone nome="dinheiro" tam={15} traco={2} />Da Geral</span><strong class:verm={(geral.numeros[2]?.valor ?? 0) < 0}>{saldoTexto(geral.numeros[2]?.valor ?? 0)}</strong><span class="sub">pode usar</span></section>
         </div>
@@ -292,6 +296,7 @@
       {#if celular}
         {@render seletor()}
         {#if !seletorAberto}
+          {@render numeros3(area.numeros)}
           {@render ajuda("Como um extrato, sem mês.", "Repasse conferido: sai só a parte da Geral; o resto é da congregação.")}
           {@render listaCelular(dividida.vistas)}
         {/if}
@@ -345,6 +350,11 @@
   /* as duas caixas do extrato (o r20Contas) */
   .caixas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .cel .caixas { gap: 8px; }
+  .cx.toda { grid-column: 1 / -1; }
+  /* os 3 números no celular (#163): o primeiro na largura inteira, os outros dois lado a lado */
+  .cel .numeros { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cel .numero:first-child { grid-column: 1 / -1; }
+  .cel .numero { padding: 9px 12px; min-width: 0; }
   .cx { border-radius: 12px; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .cx .rot { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--sv-titulo); white-space: nowrap; }
   .cx strong { font-size: 20px; font-weight: 800; color: var(--sv-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -406,6 +416,9 @@
   .lin { display: flex; align-items: center; gap: 10px; min-height: 33px; border-top: 1px solid var(--sv-linha); font-size: 13px; color: var(--sv-texto); }
   .lin span:first-child { flex: 1; min-width: 0; }
   .lin .v { font-weight: 700; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+  /* no celular (#163), o nome do comprovante quebra em vez de sumir */
+  .cel .lin { padding: 5px 0; }
+  .cel .lin .v { white-space: normal; overflow-wrap: anywhere; text-align: right; }
   .nota { font-size: 12.5px; color: var(--sv-texto); line-height: 1.45; padding-top: 4px; }
   /* a lista do celular */
   .lista-cel { padding: 0 12px; }
@@ -413,7 +426,7 @@
   .lc:first-child { border-top: 0; }
   .lc .oq { flex: 1; }
   .lc .t { font-size: 14px; }
-  .lc .s { font-size: 12px; }
+  .lc .s { font-size: 12px; white-space: normal; }
   .lc .val { font-size: 14px; }
   /* a linha do resto ("+ 6 congregações da Área 2, …"): toca e mostra todas */
   .resto { display: block; width: 100%; border: 0; border-top: 1px solid var(--sv-linha); background: transparent; text-align: left; padding: 8px 14px 9px;

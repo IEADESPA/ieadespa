@@ -3,6 +3,7 @@
 // repassa a cada 10 dias em novembro; a Geral recebe o 2º (20/11) e o 3º, o último (03/12); Vila Nova manda o 3º; a área acompanha.
 // Prova o que a tela mostra E o que ela manda ao servidor (o corpo de cada POST), as recusas do servidor na tela e o recibo com o QR.
 "use strict";
+const { semCortes } = require("./cortes.js");
 
 module.exports = async function provarRepasses(f) {
   const { abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar } = f;
@@ -201,14 +202,26 @@ module.exports = async function provarRepasses(f) {
   s = await abrir("local", "celular", { repasse: "local", agora: AGORA.local });
   await irMenu(s, "Repasses");
   t = await textoTela(s.page);
-  ok(/O 3º repasse de novembro: 21 a 30\/11/.test(t) && /Quanto vai levar à Geral\?/.test(t) && /Sim: o relatório vai junto/.test(t) && !/Os repasses de novembro/.test(t),
-    "local celular: só o cartão de mandar", t.slice(0, 700));
+  ok(/O 3º repasse de novembro: 21 a 30\/11/.test(t) && /Quanto vai levar à Geral\?/.test(t) && /Sim: o relatório vai junto/.test(t), "local celular: o cartão de mandar", t.slice(0, 700));
+  // #163 (a regra dele de 11/12/2026: toda função do notebook vai ao celular): os repasses do mês com o "Ver" e o aviso do aceite, embaixo do cartão
+  ok(/Os repasses de novembro 1º · 01 a 10\/11 recebido em 10\/11 · recibo 0412 R\$ 5\.700,00 Ver/.test(t) && /2º · 11 a 20\/11 recebido em 20\/11 · recibo 0438 R\$ 5\.920,00 Ver/.test(t)
+    && /o relatório fecha: a parte da Geral do mês é R\$ 9\.912,00; do saldo de Vila Nova na Geral sai só a parte da Geral deste repasse\./.test(t), "local celular: os repasses do mês e o aviso do aceite", t.slice(-900));
+  for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `local celular ${w}: o mandar e a lista do mês`); }
+  const rc0 = pedidos(s.api, `${P}/recibo`).length;
+  await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button")].find((x) => x.textContent.trim() === "Ver"); if (b) b.click(); });
+  const rc = await esperarPedido(s.api, `${P}/recibo`, "GET", rc0);
+  await calmo(s.page);
+  d = await dialogo(s.page);
+  ok(rc && rc.busca.id === "41" && d && /Recibo nº 2026-0412/.test(d.texto) && d.qr, "local celular: \"Ver\" abre o recibo do 1º, com o QR", d && d.texto.slice(0, 300));
+  await fecharDialogo(s.page);
   await fechar(s, "repasses local (celular)");
   s = await abrir("area", "celular", { repasse: "fim", agora: AGORA.area });
   await irMenu(s, "Repasses da área", `${P}/area`);
   t = await textoTela(s.page);
-  ok(/relatórios fechados 9 de 12/.test(t) && /atrasado 1/.test(t) && /Monte Sião a cada 15 dias · 1 de 2 repasses falta o último/.test(t) && /A área acompanha\./.test(t),
-    "área celular: os 2 números, a lista e o aviso", t.slice(0, 700));
+  ok(/Relatórios de novembro fechados 9 de 12 pela Tesouraria Geral/.test(t) && /Esperando 2 1 a conferir e 1 falta o último repasse/.test(t) && /Atrasado 1 Boa Esperança .*: vai junto com dezembro/.test(t)
+    && /Monte Sião a cada 15 dias · 1 de 2 repasses recebido no mês R\$ 2\.360,00 · com ela R\$ 1\.150,00 falta o último/.test(t) && /A área acompanha\./.test(t),
+    "área celular: os 3 números (#163), a lista com o recebido no mês e a espécie com ela, e o aviso", t.slice(0, 900));
+  for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `área celular ${w}: os repasses da área`); }
   await fechar(s, "repasses área (celular)");
   await espera(10);
 

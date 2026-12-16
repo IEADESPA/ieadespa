@@ -2,7 +2,8 @@
      contas (a espécie no caixa e o Pix na conta geral hoje); embaixo, o livro do caixa (a espécie e o Pix em colunas separadas) e o que se faz agora:
      com espécie no caixa, ela vira Pix (levada ao banco ou num Pix, com a foto do comprovante); sem espécie, o fim do dia. Os passos 1 e 2 (a
      congregação traz, o caixa anota e dá o recibo) são o "Receber o repasse" (parte 5): o repasse aceito já é a linha do livro. O livro mostra 7
-     linhas e rola (aberto no fim, o mais novo embaixo); a linha que acabou de acontecer fica destacada. No celular, sem o livro (como o desenho).
+     linhas e rola (aberto no fim, o mais novo embaixo); a linha que acabou de acontecer fica destacada. No celular (#163, a regra dele de
+     11/12/2026: toda função do notebook vai ao celular), o livro vem embaixo do cartão, inteiro, cada linha com a espécie e o Pix escritos.
      O servidor confere tudo de novo; os textos estão em ../caixa.ts. -->
 <script lang="ts">
   import { avisarFalha } from "../../comum/api";
@@ -119,19 +120,19 @@
 
 {#snippet livro(p: PainelCaixa)}
   <section class="livro" aria-label="O livro do caixa">
-    <div class="livro-cab"><h2>O livro do caixa</h2><span>hoje · a espécie e o Pix em colunas separadas</span></div>
+    <div class="livro-cab"><h2>O livro do caixa</h2><span>{celular ? "hoje" : "hoje · a espécie e o Pix em colunas separadas"}</span></div>
     <div class="tab" role="table" aria-label="Os movimentos de hoje">
       <div class="fila cab" role="row"><span role="columnheader">Hora</span><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Espécie</span><span role="columnheader" class="dir">Pix</span></div>
       <!-- a caixa que rola recebe o foco do teclado, para rolar sem o mouse (a regra das regiões roláveis), só quando passa de 7 linhas -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="corpo" bind:this={corpoLivro} tabindex={p.livro.length > 7 ? 0 : undefined}>
+      <div class="corpo" bind:this={corpoLivro} tabindex={!celular && p.livro.length > 7 ? 0 : undefined}>
       {#each p.livro as l (`${l.tipo}-${l.id}`)}
         <div class="fila" class:agora={novo === `${l.tipo}-${l.id}`} role="row">
           <span role="cell" class="hora">{l.hora}</span>
           <span role="cell" class="oq"><span class="t"><span class="tt">{l.titulo}</span>{#if l.tipo === "virada"}<span class="selo"><Icone nome="transferir" tam={12} traco={2.4} />virou Pix</span>{/if}</span>
             <span class="s">{l.sub}{#if l.tipo === "virada"}{" · "}<button type="button" class="link" onclick={() => void verComprovante(l.id)}>comprovante</button>{/if}</span></span>
-          <span role="cell" class="dir val" class:sai={(l.especie ?? 0) < 0}>{sinal(l.especie)}</span>
-          <span role="cell" class="dir val" class:entra={(l.pix ?? 0) > 0}>{sinal(l.pix)}</span>
+          <span role="cell" class="dir val esp" class:sai={(l.especie ?? 0) < 0} class:nada={!l.especie}><span class="rot-cel">Espécie </span>{sinal(l.especie)}</span>
+          <span role="cell" class="dir val pix" class:entra={(l.pix ?? 0) > 0} class:nada={!l.pix}><span class="rot-cel">Pix </span>{sinal(l.pix)}</span>
         </div>
       {:else}<p class="vazio">Nenhum movimento hoje. O repasse que a Tesouraria Geral recebe em Repasses entra aqui.</p>{/each}
       </div>
@@ -141,7 +142,7 @@
 
 {#snippet virar(p: PainelCaixa)}
   <section class="cartao acao" aria-label="A espécie vira Pix">
-    <div class="ac-cab"><h2>A espécie vira Pix</h2>{#if !celular}<span>{deOnde(p.livro, p.contas.especie)}</span>{/if}</div>
+    <div class="ac-cab"><h2>A espécie vira Pix</h2><span>{deOnde(p.livro, p.contas.especie)}</span></div>
     <div class="campo">
       <span class="rotulo" id="cx-como">Como</span>
       <div class="pilulas" role="radiogroup" aria-labelledby="cx-como">
@@ -166,13 +167,13 @@
 
 {#snippet fimDoDia(p: PainelCaixa)}
   <section class="cartao acao" aria-label="O fim do dia">
-    <div class="ac-cab"><h2>O fim do dia</h2>{#if !celular}<span>{diaCurto}</span>{/if}</div>
+    <div class="ac-cab"><h2>O fim do dia</h2><span>{diaCurto}</span></div>
     <div class="zero"><Icone nome="check" tam={20} traco={2.6} /><div><strong>Espécie no caixa: {emReais(p.contas.especie)}</strong><span>o ideal: toda a espécie virou Pix</span></div></div>
     <div class="lin forte"><span><Icone nome="banco" tam={14} traco={2} />No banco: Pix na conta geral</span><span class="v">{emReais(p.contas.pixHoje)}</span></div>
     <div class="lin"><span>Pix direto das congregações</span><span class="v">{emReais(p.contas.pixDireto)}</span></div>
     <div class="lin"><span>Espécie que virou Pix {horasTexto(p.contas.horasViradas)}</span><span class="v">{emReais(p.contas.especieVirou)}</span></div>
     <div class="lin"><span>Recibos dados hoje</span><span class="v">{p.contas.recibos}</span></div>
-    {#if !celular}<p class="nota">O rateio sai do que está no banco. A espécie não fica guardada: vira Pix no mesmo dia.</p>{/if}
+    <p class="nota">O rateio sai do que está no banco. A espécie não fica guardada: vira Pix no mesmo dia.</p>
   </section>
 {/snippet}
 
@@ -185,6 +186,7 @@
       {@render passos(painel)}
       {@render contas(painel)}
       {#if painel.passo === 3 && !soVe}{@render virar(painel)}{:else}{@render fimDoDia(painel)}{/if}
+      {@render livro(painel)}
     {:else}
       <header class="cab-pag">
         <div class="textos"><h1>Caixa único</h1><p>{quando} · {subDoTitulo(painel)}</p></div>
@@ -252,6 +254,26 @@
   .corpo { max-height: calc(7 * 36px); overflow-y: auto; overscroll-behavior: contain; }
   .corpo:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: -2px; }
   .fila.agora { background: var(--sv-mod-fundo); box-shadow: inset 3px 0 0 var(--sv-mod); }
+  .rot-cel { display: none; }
+  /* o livro no celular (#163): sem as colunas; a hora, o que aconteceu e, à direita, a espécie e o Pix escritos (o que não mexeu não aparece);
+     o cabeçalho fica só para o leitor de tela; o livro inteiro, sem a caixa que rola */
+  .cel .livro-cab { padding: 10px 10px 6px; }
+  .cel .fila { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "hora oq esp" "hora oq pix"; gap: 1px 8px; padding: 6px 10px; min-height: 44px; }
+  .cel .fila.cab { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cel .hora { grid-area: hora; align-self: start; padding-top: 1px; }
+  .cel .oq { grid-area: oq; }
+  .cel .oq .t, .cel .oq .s { white-space: normal; flex-wrap: wrap; }
+  /* o "comprovante" do livro: 44 px de toque no telefone sem mudar a linha (o enchimento some na margem negativa; o portão da #163, M-3) */
+  .cel .oq .s { overflow: visible; }
+  .cel .oq .s .link { display: inline-block; position: relative; padding: 15px 0; margin: -15px 0; }
+  .cel .val.esp { grid-area: esp; }
+  .cel .val.pix { grid-area: pix; }
+  .cel .val { white-space: nowrap; font-size: 12.5px; }
+  .cel .val.nada { display: none; }
+  .cel .rot-cel { display: inline; margin-right: 4px; font-weight: 500; color: var(--sv-suave); font-size: 11.5px; }
+  .cel .corpo { max-height: none; overflow: visible; }
+  .cel .ac-cab { flex-wrap: wrap; }
+  .cel .ac-cab span { white-space: normal; }
   .hora { color: var(--sv-suave); font-size: 12px; }
   .oq { min-width: 0; line-height: 1.28; display: flex; flex-direction: column; }
   .oq .t { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; }

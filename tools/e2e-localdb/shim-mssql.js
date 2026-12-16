@@ -66,10 +66,14 @@ class ErroSql extends Error { constructor(m, numero, codigo) { super(m); this.nu
 // sysutcdatetime() passam a perguntar a hora à dbo.E2E_Agora(), que soma o desvio guardado na dbo.E2E_Relogio. O banco do roteiro é restaurado a
 // cada chamada do rodar.sh: nada disso fica na base. Sem o desvio, nada muda.
 const RELOGIO_SQL = /\b(SYSUTCDATETIME|SYSDATETIME|GETUTCDATE|GETDATE)\s*\(\s*\)/gi;
+// O DEFAULT criado com o relógio já desviado (a migração que o roteiro aplica depois do relogio.fixar) também pergunta à dbo.E2E_Agora(): com o
+// desvio daquela hora escrito nele, a mudança seguinte do relógio o somaria de novo (a issue #181: +63 dias em FinContadorEntregas.RegistradoEm).
+const DEFAULT_SQL = /(\bDEFAULT\s*\(?\s*)SYSUTCDATETIME\s*\(\s*\)/gi;
 const desvioMs = () => Number(process.env.E2E_RELOGIO_DESVIO) || 0;
 function noRelogio(texto) {
   const ms = desvioMs();
-  return ms ? texto.replace(RELOGIO_SQL, (m) => `DATEADD(MILLISECOND, ${ms % 1000}, DATEADD(SECOND, ${Math.trunc(ms / 1000)}, ${m}))`) : texto;
+  return ms ? texto.replace(DEFAULT_SQL, "$1dbo.E2E_Agora()")
+    .replace(RELOGIO_SQL, (m) => `DATEADD(MILLISECOND, ${ms % 1000}, DATEADD(SECOND, ${Math.trunc(ms / 1000)}, ${m}))`) : texto;
 }
 // vai à ponte sem passar pelo noRelogio (a função usa a hora de verdade e soma o desvio uma vez só)
 const RELOGIO_NO_BANCO = `

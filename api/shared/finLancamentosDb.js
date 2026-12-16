@@ -20,6 +20,7 @@ const regra = require("./finLancamentos");
 const regraPix = require("./finDizimoDigital");
 const regraRepasse = require("./finRepasses");
 const regraFechamento = require("./finFechamentoMes");
+const fechamentoDb = require("./finFechamentoMesDb");
 const trava = require("./finTravaMes");
 
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
@@ -386,11 +387,13 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
     // a folha que já foi num repasse (parte 5): o recibo dado não muda. #159: só a Tesouraria Geral a corrige, e só com o mês em que o relatório
     // dela entrou reaberto pelo Conselho Fiscal; a trava do fechamento antes de olhar o mês (o voto que fecha de novo pega a mesma e refaz o
     // relatório pelas folhas: a correção e o voto não se cruzam)
+    let mesReaberto = null;
     if (l.RepasseId !== null && l.RepasseId !== undefined) {
       if (geral && !(await trava.pegarTravaDoFechamento(() => pedidoNaTransacao(t)))) return { sucesso: false, conflito: true, mensagem: trava.OCUPADO };
       const retrato = geral ? (await retratosDasFolhas(() => pedidoNaTransacao(t), [folha])).get(folha) || null : null;
       const pode = regraFechamento.corrigirFolhaDoRepasse({ geral, folha: n, retrato, aceito: l.SituacaoRepasse === "ACEITO" });
       if (!pode.ok) return { sucesso: false, mensagem: pode.mensagem };
+      mesReaberto = pode.mes;
     }
     // a folha ligada a um Pix (o dízimo digital): o nome e o valor vêm do Pix e o membro o vê ligado. Desligar antes de corrigir (a decisão dele de
     // 03/12, I7). Sem trava aqui: o `desligar` trava o Pix e depois esta linha; ler sem trava não cruza as duas ordens.
@@ -421,8 +424,10 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
         VALUES (@id, @antes, @depois, @motivo, @por)`)).recordset[0].CorrecaoId;
     await registrarAuditoriaNaTransacao(t, { tabela: "FinLancamentosCorrecoes", registroId: Number(id), acao: "FIN_LANCAMENTO_CORRIGIDO", usuarioId: por,
       dadosAntes: { folha, ...ladoDaCorrecao(antes, null) }, dadosDepois: { folha, ...ladoDaCorrecao(depois, null), motivo: v.motivo } });
+    // #159, o resto do I1 (a reconferência): no mês reaberto, os votos já dados no novo fechamento são zerados (todos votam de novo, vendo a correção)
+    const zerados = mesReaberto ? await fechamentoDb.zerarVotosDoNovoFechamento(t, { mes: mesReaberto, folha, eu: por }) : 0;
     ok = true;
-    return { sucesso: true, mensagem: `Folha ${n} corrigida.` };
+    return { sucesso: true, mensagem: `Folha ${n} corrigida.${regraFechamento.avisoDosVotosZerados(mesReaberto, zerados)}` };
   } finally {
     await fecharTransacao(t, ok);
   }

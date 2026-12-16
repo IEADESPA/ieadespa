@@ -49,7 +49,10 @@ Com a maioria, um conselheiro registra **A autorização do Ministério**: a **D
 a nota não volta à conferência: basta o voto do Conselho no novo fechamento. Na tela do voto, o cartão **Corrigido na
 reabertura** mostra cada folha corrigida: a congregação, o que mudou (o valor, o tipo, quem deu), quem corrigiu, quando e o
 motivo. Quem corrigiu uma folha do mês não vota o novo fechamento: a tela mostra **"Você corrigiu folha de (mês) na
-reabertura: o novo fechamento é votado pelos outros conselheiros."** Quando o mês fecha de novo, sozinho:
+reabertura: o novo fechamento é votado pelos outros conselheiros."** Se uma folha é corrigida depois de algum voto do novo
+fechamento, os votos já dados são **zerados**, e o Conselho vota de novo, vendo a correção (quem corrige vê o aviso: **"O voto já
+dado no novo fechamento de (mês) foi zerado: o Conselho Fiscal vota de novo, vendo a correção."**). Quando o mês fecha de novo,
+sozinho:
 
 - o **relatório da congregação** é refeito pelas folhas, com a marca **"Refeito em dd/mm/aaaa, depois da reabertura"**
   ([relatorio-do-mes.md](relatorio-do-mes.md));

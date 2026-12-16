@@ -229,6 +229,15 @@ function corrigirFolhaDoRepasse({ geral, folha, retrato, aceito = true }) {
   return { ok: true, mes: retrato.mes };
 }
 
+/** o resto do I1 (a reconferência de 16/12/2026): a correção de uma folha no mês reaberto zera os votos já dados no novo fechamento dele (todos
+ *  votam de novo, vendo a correção). A frase que vai depois de "Folha N corrigida." (n: quantos votos foram zerados; nenhum, nada) */
+function avisoDosVotosZerados(mes, n) {
+  if (!n) return "";
+  const nome = nomeDoMes(mes);
+  return n === 1 ? ` O voto já dado no novo fechamento de ${nome} foi zerado: o Conselho Fiscal vota de novo, vendo a correção.`
+    : ` Os ${n} votos já dados no novo fechamento de ${nome} foram zerados: o Conselho Fiscal vota de novo, vendo a correção.`;
+}
+
 /** o relatório refeito pelas folhas no novo fechamento: a mesma conta do último repasse (finRepasses.fechamento: o líquido e os 60% da Geral) */
 function relatorioRefeito({ dizimos, ofertaCulto, ofertaVoluntaria, despesas }) {
   return { dizimos, ofertaCulto, ofertaVoluntaria, ...RP.fechamento({ arrecadado: dizimos + ofertaCulto + ofertaVoluntaria, despesas }) };
@@ -282,6 +291,6 @@ module.exports = {
   mesDaAuditoria, situacaoDaNota, validarConferencia, validarResposta,
   validarPedidoCorrecao, validarVotoCorrecao, apurarCorrecao,
   estadoDoMes, listaDoFechamento, validarVotoFechamento, apurarFechamento, validarPrestacao, relatoriosDoFechamento, acertosDaReabertura,
-  corrigirFolhaDoRepasse, relatorioRefeito, marcaRefeito,
+  corrigirFolhaDoRepasse, avisoDosVotosZerados, relatorioRefeito, marcaRefeito,
   validarPedidoReabertura, validarVotoReabertura, validarMinisterio, apurarReabertura
 };

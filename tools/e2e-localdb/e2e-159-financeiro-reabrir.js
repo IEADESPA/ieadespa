@@ -8,6 +8,9 @@
 //   do acerto e a linha com a diferença que não confere; a volta (VOLTA-218) desfaz sem acerto e para sem mexer em nada depois de um;
 // - antes da reabertura: a folha do repasse aceito não se corrige (nem pela Geral, nem pela congregação), e a planilha não oferece "Corrigir";
 // - com janeiro reaberto: só a Geral corrige (a planilha marca as folhas dela; a congregação e a área, não); o recibo dado não muda;
+// - o voto do novo fechamento (o I1 do portão e o resto dele, da reconferência): o painel lista as folhas corrigidas; a correção zera os votos já
+//   dados na rodada aberta, com a trilha (nas duas ordens: um vota, a Geral corrige, outro vota; e quem votou e depois corrige), e quem corrigiu
+//   não vota;
 // - o novo fechamento (o voto do Conselho, sem nova conferência): o relatório refeito pelas folhas, a linha do acerto e a diferença nos 3 centros
 //   da Geral na proporção do rateio, no dia do voto; a outra congregação fica como estava; depois de fechado, a folha não se corrige mais;
 // - quem lê o mês refeito, pelas rotas: o relatório (a marca, os números das folhas, os recibos iguais; a lista), o extrato do saldo (a linha do
@@ -244,8 +247,19 @@ const reais = (v) => Number(v).toFixed(2);
   }
   ok(quebrou === null, "o lixo no motivo: nunca 500 nem 200", quebrou);
   ok((await retrato()) === antes, "as recusas não gravaram nada");
+  // o resto do I1 (a reconferência de 16/12): o voto dado ANTES da correção não vale. A correção zera os votos da rodada aberta, com a trilha, e
+  // todos votam de novo, vendo a correção. A ordem do revisor: um vota, a Geral corrige, outro vota
+  const votosDaRodada = async () => (await q(`SELECT v.MembroId, v.Voto FROM FinMesesFechamentoVotos v JOIN FinMesesFechamento f ON f.FechamentoId = v.FechamentoId
+    WHERE f.Mes = '2027-01-01' AND f.FechadoEm IS NULL ORDER BY v.MembroId`)).map((x) => `${x.MembroId}=${x.Voto}`).join(",");
+  v = await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_SERGIO, hoje: "2027-03-12" });
+  ok(v.sucesso && !v.fechou && (await votosDaRodada()) === `${CF_SERGIO}=FECHAR`, "o Sérgio vota FECHAR antes de qualquer correção (a lista vazia)", v);
   r = await corrigir(S.geral, correcao(70054));
   ok(r.status === 200 && r.body.sucesso, "a Geral corrigiu a folha 70.054 (R$ 200,00 → R$ 100,00)", r.body);
+  ok((await votosDaRodada()) === "" && r.body.mensagem === "Folha 70.054 corrigida. O voto já dado no novo fechamento de janeiro foi zerado: o Conselho Fiscal vota de novo, vendo a correção.",
+    "a correção zerou o voto do Sérgio, dado antes dela, e a frase diz (o resto do I1)", { mensagem: r.body.mensagem, votos: await votosDaRodada() });
+  const zerou = await um(`SELECT TOP 1 DadosAntes, DadosDepois FROM AuditLog WHERE Acao = 'FIN_MES_VOTOS_ZERADOS' ORDER BY AuditId DESC`);
+  ok(zerou && new RegExp(`"membro":${CF_SERGIO},"voto":"FECHAR"`).test(zerou.DadosAntes) && /"folha":70054/.test(zerou.DadosDepois),
+    "a trilha: a auditoria guarda o voto zerado e a folha corrigida", zerou);
   ok(reais(await escalar(`SELECT Valor FROM FinLancamentos WHERE Folha = 70054`)) === "100.00", "a folha ficou com R$ 100,00");
   const rep2 = await um(`SELECT Dizimos, Arrecadado, ParteGeral FROM FinRepasses WHERE RepasseId = ${r2}`);
   ok(reais(rep2.Dizimos) === "1000.00" && reais(rep2.Arrecadado) === "5000.00" && reais(rep2.ParteGeral) === "3000.00", "o recibo dado não muda (o repasse fica como foi aceito)", rep2);
@@ -257,8 +271,13 @@ const reais = (v) => Number(v).toFixed(2);
     && cs[0].motivo === "o valor digitado não confere com a folha" && typeof cs[0].por === "string" && /^2027-03-12T/.test(cs[0].em) && !("porId" in cs[0])
     && pn.body.final.corrigiNaReabertura === false && pn.body.final.possoVotar === true,
     "o painel da Ana: a folha 70.054 de Vila Nova, R$ 200,00 → R$ 100,00, o motivo, quem e quando (sem o número de quem corrigiu); ela vota", pn.body.final);
+  ok((pn.body.final.votos || []).every((x) => x.voto === null), "o painel da Ana: nenhum voto dado (o do Sérgio foi zerado)", pn.body.final.votos);
+  v = await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_PAULO, hoje: "2027-03-12" });
+  ok(v.sucesso && !v.fechou, "o Paulo vota FECHAR vendo a correção: o voto do Sérgio, dado antes dela, não conta e janeiro não fecha", v);
+  // a outra ordem do revisor: quem votou e depois corrige
   r = await corrigir(S.pauloGeral, correcao(70054, { pessoa: { nome: "Beltrano Teste" }, motivo: "o nome de quem deu estava errado" }));
   ok(r.status === 200 && r.body.sucesso, "o Paulo (conselheiro com o financeiro da Geral) corrigiu o nome na folha 70.054 (sem mudar dinheiro)", r.body);
+  ok((await votosDaRodada()) === "", "o Paulo votou e depois corrigiu: o voto dele foi zerado com a correção", await votosDaRodada());
   pn = await GET(HF, "", S.paulo, { mes: "2027-01" });
   cs = (pn.body.final && pn.body.final.corrigidas) || [];
   ok(cs.length === 2 && pn.body.final.corrigiNaReabertura === true && pn.body.final.possoVotar === false,
@@ -412,7 +431,8 @@ const reais = (v) => Number(v).toFixed(2);
   }
 
   r = await corrigir(S.geral, correcao(70052, { valor: "1000,00" }));
-  ok(r.status === 200 && r.body.sucesso, "a Geral corrigiu a folha 70.052 (oferta de culto → dízimo, o mesmo valor)", r.body);
+  ok(r.status === 200 && r.body.sucesso && r.body.mensagem === "Folha 70.052 corrigida.",
+    "a Geral corrigiu a folha 70.052 (oferta de culto → dízimo, o mesmo valor); sem voto dado, a frase é só a da correção", r.body);
   await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_ANA, hoje: "2027-03-20" });
   v = await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_PAULO, hoje: "2027-03-20" });
   ok(v.sucesso && v.fechou, "janeiro fechado de novo (3ª rodada)", v);
@@ -489,8 +509,12 @@ const reais = (v) => Number(v).toFixed(2);
       const [c1, v2] = await Promise.all([
         operario({ funcao: { modulo: "finLancamentosDb", nome: "corrigir", args: [usuario, { geral: true, dados: correcao(70051, { valor }), por: TESOUREIRO_GERAL }] }, t0: t0 + desvio }),
         operario({ funcao: { modulo: "finFechamentoMesDb", nome: "votarFechamento", args: [{ mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_SERGIO, hoje: dia }] }, t0 })]);
-      let fechou = !!(v2 && v2.sucesso && v2.fechou);
-      if (!fechou) { const de = await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_SERGIO, hoje: dia }); fechou = !!(de && de.sucesso && de.fechou); }
+      // a correção que vem antes do voto zera o voto da Ana (o resto do I1): o do Sérgio sozinho não fecha, e os dois votam de novo, vendo a correção
+      const fechouNaCorrida = !!(v2 && v2.sucesso && v2.fechou);
+      let fechou = fechouNaCorrida;
+      for (const eu of [CF_ANA, CF_SERGIO]) {
+        if (!fechou) { const de = await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu, hoje: dia }); fechou = !!(de && de.sucesso && de.fechou); }
+      }
       const folhaAgora = cent(await escalar(`SELECT Valor FROM FinLancamentos WHERE Folha = 70051`));
       const ret = await retratoVN(), soma = await somaVN();
       const somaAcertos = cent(await escalar(`SELECT ISNULL(SUM(Diferenca), 0) FROM FinMesesAcertos WHERE CongregacaoId = ${VILA_NOVA}`));
@@ -500,8 +524,8 @@ const reais = (v) => Number(v).toFixed(2);
       const recusada = !!(c1 && c1.sucesso === false) && folhaAgora === antesFolha && /só se corrige com o mês reaberto|está gravando um voto agora/.test(c1.mensagem || "");
       if (aplicada) vistas.aplicada += 1; else if (recusada) vistas.recusada += 1;
       ok(fechou && ret && cent(ret.Arrecadado) === soma && cent(ret.ParteGeral) === Math.floor((soma * 60 + 50) / 100) && 300000 + somaAcertos === cent(ret.ParteGeral)
-        && somaMovs === somaAcertos && (aplicada || recusada),
-      `rodada ${k + 1} (a correção ${desvio < 0 ? "antes" : "depois"} do voto${rcsi ? ", RCSI" : ""}): ${aplicada ? "aplicada e vista pelo voto" : `recusada ("${(c1 && c1.mensagem) || ""}")`}; o retrato é a soma das folhas`,
+        && somaMovs === somaAcertos && (aplicada || recusada) && !(aplicada && fechouNaCorrida),
+      `rodada ${k + 1} (a correção ${desvio < 0 ? "antes" : "depois"} do voto${rcsi ? ", RCSI" : ""}): ${aplicada ? "aplicada, zera o voto da Ana e é vista no voto de novo" : `recusada ("${(c1 && c1.mensagem) || ""}")`}; o retrato é a soma das folhas`,
       { c1, v2, antesFolha, folhaAgora, novo, ret, soma, somaAcertos, somaMovs });
     }
     await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT OFF WITH ROLLBACK IMMEDIATE");

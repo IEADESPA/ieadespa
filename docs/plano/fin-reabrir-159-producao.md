@@ -58,6 +58,10 @@ pela rede primeiro) e sem mexer nas peças comuns (`front/src/comum/`).
      congregação, o valor antes e depois, quem corrigiu, o motivo e a data), e quem corrigiu uma folha daquele mês não vota o novo
      fechamento dele (a recusa com a frase acima). A trilha completa da folha (`lancamentos/historico`) continua só para quem lança;
      o conselheiro vê a correção pela lista do painel;
+   - **o voto dado antes da correção não vale** (a reconferência, 16/12/2026): quando a Geral corrige uma folha no mês reaberto, os
+     votos já dados no novo fechamento daquele mês são **zerados**, na mesma transação da correção e com a trilha na auditoria
+     (`FIN_MES_VOTOS_ZERADOS`), e todos votam de novo, vendo a correção; quem corrigiu continua sem votar. Quem corrige vê o aviso
+     ("O voto já dado no novo fechamento de janeiro foi zerado: o Conselho Fiscal vota de novo, vendo a correção.");
    - **o mural lê o mês refeito:** a folha do mural, a conferência pública pelo QR e os gráficos usam os números do relatório refeito,
      com a marca "Refeito em…" no mural e no QR, como o relatório. Estes três estavam fora do "onde mexe" do plano.
 4. Ninguém no meio de um deploy (`gh run list`), e **a cópia do banco tirada** (abaixo).

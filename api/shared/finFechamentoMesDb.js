@@ -595,6 +595,21 @@ async function refazerDepoisDaReabertura(pedir, { f, anterior, hoje, eu }) {
   return linhas.map((x) => ({ congregacaoId: x.congregacaoId, mes: x.mes, antes: x.antes, depois: x.depois, diferenca: x.diferenca }));
 }
 
+/** o resto do I1 (a reconferência de 16/12/2026): a correção de uma folha no mês reaberto zera os votos já dados no novo fechamento dele (a rodada
+ *  aberta), na transação da correção (`t`, que já tem a trava do fechamento), com a trilha na auditoria: todos votam de novo, vendo a correção.
+ *  Devolve quantos votos foram zerados */
+async function zerarVotosDoNovoFechamento(t, { mes, folha, eu }) {
+  const r = (await pedidoNaTransacao(t).input("ini", sql.Date, mesSql(mes)).query(`
+    DELETE v OUTPUT DELETED.FechamentoId, DELETED.MembroId, DELETED.Voto, DELETED.Motivo, DELETED.Em
+    FROM FinMesesFechamentoVotos v JOIN FinMesesFechamento f ON f.FechamentoId = v.FechamentoId
+    WHERE f.Mes = @ini AND f.FechadoEm IS NULL`)).recordset;
+  if (!r.length) return 0;
+  const votos = r.map((x) => ({ membro: Number(x.MembroId), voto: x.Voto, motivo: x.Motivo, em: iso(x.Em) }));
+  await registrarAuditoriaNaTransacao(t, { tabela: "FinMesesFechamento", registroId: Number(r[0].FechamentoId), acao: "FIN_MES_VOTOS_ZERADOS", usuarioId: eu,
+    dadosAntes: { mes, votos }, dadosDepois: { mes, folha, votos: [] } });
+  return r.length;
+}
+
 async function novaRodada(pedir, mes, rodada) {
   const r = await pedir().input("ini", sql.Date, mesSql(mes)).input("r", sql.Int, rodada).query(`
     INSERT INTO FinMesesFechamento (Mes, Rodada) OUTPUT INSERTED.FechamentoId VALUES (@ini, @r)`);
@@ -728,5 +743,6 @@ async function ataDaReabertura(pool, id, { urlAssinada }) {
 
 module.exports = {
   lerNota, lerMes, rodadas, fechamentosDosMeses, lerNotas, relatoriosDoMes, refeitoDoMes, painel, nota,
-  conferir, responder, pedirCorrecao, votarCorrecao, votarFechamento, prestacao, pedirReabertura, votarReabertura, ministerio, ataDaReabertura
+  conferir, responder, pedirCorrecao, votarCorrecao, votarFechamento, zerarVotosDoNovoFechamento, prestacao, pedirReabertura, votarReabertura, ministerio,
+  ataDaReabertura
 };

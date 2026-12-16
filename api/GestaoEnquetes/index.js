@@ -37,6 +37,7 @@ const { getPool, sql } = require("../shared/db");
 const { membrosElegiveis, membroElegivel, passouDoFechamento, encerrarEnquete, recuperarResultado } = require("../shared/enquetes");
 const estatuto = require("../shared/estatuto");
 const juntarFichasDb = require("../shared/juntarFichasDb");
+const { instanteDeBrasilia } = require("../shared/dataBrasilia");
 // O INSERT do voto: a enquete lida COM TRAVA (UPDLOCK, REPEATABLEREAD — uma leitura com trava mesmo com o banco em READ_COMMITTED_SNAPSHOT), aberta e antes do instante
 // marcado pela hora do banco. Exportado para o roteiro ponta a ponta provar a corrida com o encerramento (tools/e2e-localdb/e2e-39).
 const SQL_INSERIR_RESPOSTA = `INSERT INTO RespostasEnquete (PerguntaId, MembroId, OpcaoId, TextoResposta)
@@ -563,13 +564,13 @@ module.exports = async function (context, req) {
     // v7.14 — fecha sozinha: data e hora de Brasília (o campo datetime-local da tela), no futuro e em até 1 ano; guardada em UTC
     let previstaUtc = null;
     if (corpo.dataFechamentoPrevista !== undefined && corpo.dataFechamentoPrevista !== null && corpo.dataFechamentoPrevista !== "") {
-      const v = corpo.dataFechamentoPrevista;
-      const instante = typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? Date.parse(`${v}:00-03:00`) : NaN;
-      const agora = Date.now();
-      if (!Number.isFinite(instante) || new Date(instante - 3 * 3600000).toISOString().slice(0, 16) !== v) {
+      const quando = instanteDeBrasilia(corpo.dataFechamentoPrevista);
+      if (!quando) {
         context.res = { status: 400, body: { sucesso: false, mensagem: "Data de fechamento inválida (use dia e hora)." } };
         return;
       }
+      const instante = quando.getTime();
+      const agora = Date.now();
       if (instante <= agora + 5 * 60000 || instante > agora + 366 * 86400000) {
         context.res = { status: 200, body: { sucesso: false, mensagem: "A enquete precisa fechar no futuro (pelo menos 5 minutos a partir de agora) e em até 1 ano." } };
         return;

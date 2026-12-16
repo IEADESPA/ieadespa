@@ -33,3 +33,27 @@
 | 08/12/2026 | #120 | Login: as telas da r37 (a senha provisória e o "Crie a sua senha") e a decisão final da senha (parcial: falta o portão do fim) | — | 2,5 | — |
 | 08/12/2026 | #87 | Estrutura F6b: os acessos dos cargos (parcial: a F6 parou até o Membros fechar) | — | 1,7 | — |
 | 08/12/2026 | #109 | Juntar fichas r37: o servidor das telas (parcial: falta a tela em 4 abas) | — | 4,0 | — |
+| 10/12/2026 | #145 | Membros à produção: a mescla, a cópia do banco e as conferências | — | 0,5 | — |
+| 10/12/2026 | #150 | Financeiro, 1ª leva, à produção: o corretor do portão (C1, F1, F2, F3, G2), a reconferência e a mescla | — | 1,6 | — |
+| 10/12/2026 | #151 | O manual do Financeiro, 1ª leva | 3,0 | 0,2 | −2,8 |
+| 10/12/2026 | #152 | Os e2e do Financeiro com o relógio fixo (7 roteiros) | 1,0 | 0,5 | −0,5 |
+| 10/12/2026 | #93 | O que se personaliza pela tela (a lista; virou a #147 e a #148) | — | 0,6 | — |
+| 10/12/2026 | #147, #148 | O "só ver" do Membros e o prazo com data, com as correções do portão | 6,5 | 1,8 | −4,7 |
+| 10/12/2026 | #143, #149, #110 | As correções do portão (I-1, #149, M-1 a M-3) | 1,5 | 1,1 | −0,4 |
+| 10/12/2026 | #153, #154, #158 | As travas que não vêm e as 5 rotas só de gravar | 2,5 | 0,7 | −1,8 |
+| 10/12/2026 | #155 | O lote da gráfica, a chegada e o Imprimir do recibo (construído; falta o portão) | 5,0 | 4,5 | −0,5 |
+| 10/12/2026 | #125 a #135 | A 2ª leva: a correção do portão de 09/12 e a mescla da main (falta o A8, o rateio por repasse e a reconferência) | — | 1,3 | — |
+| 10/12/2026 | — | O ramo de produção do Membros de 10/12 (as mesclas e o documento do PR #160) | — | 0,6 | — |
+| 11/12/2026 | — | O merge do PR #160 (cópia do banco, CHANGELOG, issues) e do PR #162 | — | 0,5 | — |
+| 11/12/2026 | #156, #157 | O completar da fila e o fim do acesso no dia de Belém, com as correções do portão | 3,0 | 2,1 | −0,9 |
+| 11/12/2026 | #155 | A correção do portão: a trava da chegada, o "Desfazer a chegada" e a corrida desfazer × entrega | — | 2,0 | — |
+| 11/12/2026 | #125 a #135 | A 2ª leva: o rateio por repasse, a congregação sem setas, a mescla da main e o tesouro (opção B) | — | ~3,0 (estimado) | — |
+| 11/12/2026 | #87 | Estrutura: a main de hoje no ramo e o item 6 (os pares da f8) | — | 0,4 | — |
+| 11/12/2026 | #163 | O celular do Membros: o inventário e os primeiros caminhos (em andamento) | 12,0 | — | — |
+| 15/12/2026 | #155 | A correção do I3 e dos menores da reconferência; a reconferência; o PR #166 na produção | — | 0,7 | — |
+| 15/12/2026 | #125 a #135 | A 2ª leva: o celular do Contador, dos gráficos e do Fechamento; a mescla da main; o mural no dia de Belém; a reconferência; o PR #169 na produção | — | 0,9 | — |
+| 15/12/2026 | #163 | O celular: a Estrutura (0,5 h), o Membros com as correções do portão (1,0 h) e o Financeiro com a condição do portão (1,3 h) | 12,0 | 2,8 (soma da #163 ~3,4) | — |
+| 15/12/2026 | #161 | As datas no dia de Belém, com as correções do portão; o PR #173 na produção | 1,5 | 0,7 | −0,8 |
+| 15/12/2026 | #144 | O Meus vínculos da secretária (a migração 191), com a correção do portão; o PR #174 na produção | 1,0 | 0,7 | −0,3 |
+| 15/12/2026 | #87 | Estrutura: o portão (não aprovado) e as correções B-1, B-2, B-3, I-1 a I-4 (faltam I-5 a I-7 e os menores) | — | ~2,5 | — |
+| 15/12/2026 | — | A coordenação: 5 PRs à produção (#166, #169, #170, #173, #174), duas cópias do banco, MUDANCAS, CHANGELOG e issues | — | ~1,5 | — |

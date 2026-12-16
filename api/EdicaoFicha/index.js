@@ -14,7 +14,9 @@ const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
 const regras = require("../shared/edicaoFicha");
 const db = require("../shared/edicaoFichaDb");
 const nivelDoCargo = require("../shared/nivelDoCargo");
+const { avisarAtoNaGeral, agora } = require("../shared/avisoCargoDaGeral");
 
+const REGRA_AVISO_GERAL = "ACESSO_DE_CARGO_DA_GERAL";      // migração 504 (sino só)
 const NAO_ENCONTRADA = { sucesso: false, mensagem: "Matrícula não encontrada." };
 const POR_PAGINA_MAX = 100;
 
@@ -60,15 +62,27 @@ module.exports = async function (context, req) {
       return;
     }
     const valorLido = Object.prototype.hasOwnProperty.call(corpo, "valorLido") ? corpo.valorLido : undefined;
-    // O e-mail é por onde chega o código de acesso: trocar ou apagar o de quem tem cargo vigente é da secretaria do nível do cargo (ou de cima), com a
-    // confirmação recente (428). A mesma régua do cadastro completo (GestaoPessoas; regra do responsável de 25 e 26/11/2026, na mescla do acesso parte 3).
-    if (chave === "email") {
+    // O e-mail e o celular de quem tem cargo (o e-mail recebe o código do "Esqueci a senha"): só a própria pessoa ou a secretaria do NÍVEL DE CIMA, com a
+    // confirmação recente (428); na Geral, outra pessoa da Secretaria Geral, com o aviso no sino. A mesma régua do cadastro completo (GestaoPessoas) e da
+    // senha provisória (decisão do responsável de 03/12/2026, na reconferência do login). O mesmo valor escrito de outro jeito não é troca.
+    let contatoDaGeral = false;
+    if (chave === "email" || chave === "telefone") {
       const ficha = await db.lerFicha(() => pool.request(), membroId);
-      const atual = ficha ? String(ficha.valores.email || "").trim().toLowerCase() : "";
-      const novo = typeof corpo.valor === "string" ? corpo.valor.trim().toLowerCase() : "";
-      if (atual !== novo && !(await nivelDoCargo.conferirTrocaDeEmailDeLideranca(pool, sql, req, context, usuario, membroId))) return;
+      const atual = ficha ? ficha.valores[chave] : null;
+      const igual = chave === "email" ? nivelDoCargo.mesmoEmail(atual, corpo.valor) : nivelDoCargo.mesmoTelefone(atual, corpo.valor);
+      if (!igual) {
+        const situacao = await nivelDoCargo.conferirTrocaDeContatoDeLideranca(pool, sql, req, context, usuario, membroId);
+        if (!situacao) return;
+        contatoDaGeral = situacao.cargoDaGeral;
+      }
     }
     const r = await db.gravarCampoSecretaria(pool, { visao: usuario, membroId, chave, valor: corpo.valor, valorLido, hoje: hojeBrasilia() });
+    if (r.sucesso && contatoDaGeral) {
+      const oQue = chave === "email" ? "o e-mail" : "o celular";
+      await avisarAtoNaGeral(pool, { regraChave: REGRA_AVISO_GERAL, alvoMembroId: membroId, trilha: { tabela: "MembroReferencia", registroId: Number(membroId) },
+        log: context.log, titulo: `Contato de um cargo da Geral trocado`,
+        mensagem: `${usuario.nome || "A Secretaria Geral"} (matrícula ${usuario.membroId}) trocou ${oQue} de ${alvo.nome} (matrícula ${membroId}), que tem cargo da Geral, em ${agora()}. Se não foi combinado, procure a Secretaria Geral.` });
+    }
     const { status, emailAnterior, ...corpoResposta } = r;
     // o e-mail é por onde chega o código de acesso: quem perdeu o endereço antigo precisa saber que ele mudou (a mesma regra do cadastro completo)
     if (r.sucesso && emailAnterior) {

@@ -6,10 +6,19 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 10
     groups:
+      # O astro tem grupo próprio; ele vem primeiro e por isso fica com os pacotes dele.
       astro:
         patterns:
           - "astro"
           - "@astrojs/*"
+      # Um pedido só por semana com as atualizações pequenas (#138, 09/12/2026); as de versão principal continuam
+      # em pedidos separados, porque podem quebrar.
+      site-semana:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     ignore:
       # TypeScript 7: o verificador de tipos do Astro (`astro check`) recusa o 7.0 ("use o 6"); revisar quando sair o 7.1 (docs/PLATAFORMAS.md).
       - dependency-name: "typescript"
@@ -21,3 +30,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      acoes-semana:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

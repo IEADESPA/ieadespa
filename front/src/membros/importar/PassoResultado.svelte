@@ -70,6 +70,24 @@
   }
 </script>
 
+<!-- a trilha do que aconteceu e o "Baixar a lista": ao lado da tabela no notebook; no celular, embaixo da lista (#163) -->
+{#snippet trilhaCartao()}
+  <section class="cartao">
+    <div class="topo"><h2>A trilha</h2></div>
+    <ul class="trilha">
+      <li><b>{quando}</b><span>{#if retrato.confirmadaPor}<strong>{retrato.confirmadaPor}</strong> (Secretaria Geral) importou{:else}A Secretaria Geral importou{/if} {numero(importadas)} {plural(importadas, "ficha", "fichas")} do sistema pago</span></li>
+      {#if novas.total > 0}<li><b>{quando}</b><span>{numero(novas.total)} {plural(novas.total, "matrícula nova", "matrículas novas")}: {faixa}</span></li>{/if}
+      {#if retrato.quadros.repetidas > 0}<li><b>{quando}</b><span>{numero(retrato.quadros.repetidas)} {plural(retrato.quadros.repetidas, "ficha foi", "fichas foram")} para “Fichas repetidas”</span></li>{/if}
+      {#if res && res.fora > 0}<li><b>{quando}</b><span>{numero(res.fora)} {plural(res.fora, "linha ficou", "linhas ficaram")} de fora</span></li>{/if}
+      {#if foraApagada}<li><b>{quandoCurto(importacao.resumo?.foraApagadaEm)}</b><span>{foraApagada}</span></li>{/if}
+    </ul>
+    <Botao tipo="linha" icone="doc" largo ocupado={baixando} onclick={baixar}>Baixar a lista do que aconteceu (sem CPF)</Botao>
+    {#if erroBaixar}<Aviso tom="erro">{erroBaixar}</Aviso>{/if}
+    {#if foraAte}<p class="nota">{foraAte}</p>{/if}
+    {#if !resto?.possivel}<p class="nota">Não se importa de novo: esta tela fica só com o resultado.</p>{/if}
+  </section>
+{/snippet}
+
 <Quadros {quadros} {celular} />
 <Arrolamento {celular} {forte} />
 
@@ -97,6 +115,7 @@
     {/each}
     {#if sem}<li><span><strong>Sem congregação</strong><small class="ouro">avise o suporte</small></span><b class="sv-num">{numero(sem)}</b></li>{/if}
   </ul>
+  {@render trilhaCartao()}
 {:else}
   <div class="dois">
     <div class="tab" role="table" aria-label="Onde as fichas ficaram">
@@ -116,20 +135,7 @@
         </div>
       {/if}
     </div>
-    <section class="cartao">
-      <div class="topo"><h2>A trilha</h2></div>
-      <ul class="trilha">
-        <li><b>{quando}</b><span>{#if retrato.confirmadaPor}<strong>{retrato.confirmadaPor}</strong> (Secretaria Geral) importou{:else}A Secretaria Geral importou{/if} {numero(importadas)} {plural(importadas, "ficha", "fichas")} do sistema pago</span></li>
-        {#if novas.total > 0}<li><b>{quando}</b><span>{numero(novas.total)} {plural(novas.total, "matrícula nova", "matrículas novas")}: {faixa}</span></li>{/if}
-        {#if retrato.quadros.repetidas > 0}<li><b>{quando}</b><span>{numero(retrato.quadros.repetidas)} {plural(retrato.quadros.repetidas, "ficha foi", "fichas foram")} para “Fichas repetidas”</span></li>{/if}
-        {#if res && res.fora > 0}<li><b>{quando}</b><span>{numero(res.fora)} {plural(res.fora, "linha ficou", "linhas ficaram")} de fora</span></li>{/if}
-        {#if foraApagada}<li><b>{quandoCurto(importacao.resumo?.foraApagadaEm)}</b><span>{foraApagada}</span></li>{/if}
-      </ul>
-      <Botao tipo="linha" icone="doc" largo ocupado={baixando} onclick={baixar}>Baixar a lista do que aconteceu (sem CPF)</Botao>
-      {#if erroBaixar}<Aviso tom="erro">{erroBaixar}</Aviso>{/if}
-      {#if foraAte}<p class="nota">{foraAte}</p>{/if}
-      {#if !resto?.possivel}<p class="nota">Não se importa de novo: esta tela fica só com o resultado.</p>{/if}
-    </section>
+    {@render trilhaCartao()}
   </div>
 {/if}
 

@@ -15,6 +15,7 @@
 // histórico) — o UPDATE só pega fechamento que NÃO está REPASSADO, então duas
 // chamadas simultâneas não sobrescrevem quem liberou nem a data da liberação.
 // POST /api/tesouraria-repasse/{fechamentoId} -> { formaRepasse?, comprovanteBase64?, mimeType? }
+const auth = require("../shared/auth");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
@@ -25,6 +26,7 @@ const MIME_PERMITIDOS = ["application/pdf", "image/jpeg", "image/png"];
 const FORMAS_REPASSE = ["PIX", "DEPOSITO", "DINHEIRO"];
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (#158, portão de 10/12/2026)
   const usuario = exigirGeral(req, context, "financeiro");
   if (!usuario) return;
 

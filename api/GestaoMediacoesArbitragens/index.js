@@ -35,7 +35,7 @@ const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("../shared
 const { getPool, sql } = require("../shared/db");
 const storage = require("../shared/storage");
 const mediacaoArbitragem = require("../shared/mediacaoArbitragem");
-const { hojeBrasilia } = require("../shared/dataBrasilia");
+const { hojeBrasilia, diaBrasilia } = require("../shared/dataBrasilia");
 const { notificarAgora } = require("../shared/canaisDb");
 
 const SELECT_ACEITES = `
@@ -354,7 +354,7 @@ module.exports = async function (context, req) {
       return;
     }
     const propostoEm = instrumento === "ACORDO" ? m.AcordoPropostoEm : m.CompromissoPropostoEm;
-    const dataProposta = propostoEm ? new Date(new Date(propostoEm).getTime() - 3 * 3600 * 1000).toISOString().slice(0, 10) : null;
+    const dataProposta = diaBrasilia(propostoEm);
     const dataOk = typeof dataAssinatura === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dataAssinatura) && !Number.isNaN(Date.parse(`${dataAssinatura}T00:00:00Z`))
       && new Date(`${dataAssinatura}T00:00:00Z`).toISOString().slice(0, 10) === dataAssinatura && dataAssinatura <= hojeBrasilia() && (!dataProposta || dataAssinatura >= dataProposta);
     if (!dataOk) {

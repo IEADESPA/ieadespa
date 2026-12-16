@@ -6,7 +6,7 @@
 // códigos e o tamanho do texto — e o IP do aceite fica só na tabela da adesão.
 const { sql } = require("./db");
 const { registrarAuditoria } = require("./auditoria");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const cal = require("./calendario");
 const vol = require("./voluntariado");
 const st = require("./setoresTecnicos");
@@ -236,7 +236,7 @@ async function lideresDaCongregacao(pool, congregacaoId) {
     .query(`
       SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome, m.Email AS email
       FROM Lideranca l JOIN MembroReferencia m ON m.MembroId = l.MembroId
-      WHERE (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+      WHERE ${acessoVigente("l")}
         AND (l.EscopoTipo = 'GLOBAL'
           OR (l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @congregacaoId)
           OR (l.EscopoTipo = 'AREA' AND l.EscopoId = @areaId)

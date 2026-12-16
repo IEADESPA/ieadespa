@@ -23,7 +23,7 @@ const hConf = require("../../ConferenciaCadastro/index.js");
 const CPF = "52998224725";          // CPF de teste (dígitos válidos)
 const HOJE = "2026-11-17";
 const ENVIO = "0123456789abcdef0123456789abcdef";
-const valido = (extra = {}) => ({ nome: "Maria Nova Teste", cpf: "529.982.247-25", email: "maria@example.org", telefone: "(00) 98888-7777", dataNascimento: "1990-05-10",
+const valido = (extra = {}) => ({ nome: "Maria Nova Teste", cpf: "529.982.247-25", email: "maria@example.org", telefone: "(91) 98888-7777", dataNascimento: "1990-05-10",
   sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: 2, consentimento: { aceito: true, versao: regras.CONSENTIMENTO.versao }, origemVisitante: "visitante-1", envioId: ENVIO, ...extra });
 const contexto = (binding = {}) => ({ bindingData: binding, log: Object.assign(() => {}, { error() {}, info() {}, warn() {}, verbose() {} }) });
 const cabecalhos = (extra = {}) => ({ "x-forwarded-for": "177.40.1.2:5000, 40.70.146.136:6000", ...extra });
@@ -43,7 +43,14 @@ describe("as regras puras", () => {
   test("lerEntrada: o essencial válido passa e sai normalizado", () => {
     const r = regras.lerEntrada(valido(), { exigirTudo: true, hojeISO: HOJE });
     expect(r.ok).toBe(true);
-    expect(r.dados).toEqual({ nome: "Maria Nova Teste", cpf: CPF, email: "maria@example.org", telefone: "00988887777", dataNascimento: "1990-05-10", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: 2 });
+    expect(r.dados).toEqual({ nome: "Maria Nova Teste", cpf: CPF, email: "maria@example.org", telefone: "91988887777", dataNascimento: "1990-05-10", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: 2 });
+  });
+  // Reconferência de 09/12/2026 (N-1): a mesma régua do celular de todos os caminhos (shared/dadosUnicos.js, lerCelular)
+  test("lerEntrada: o celular com +55, com o 0 do DDD ou com uma palavra grava só os números com o DDD", () => {
+    for (const v of ["+55 (91) 98888-7777", "0055 91 98888-7777", "091 98888-7777", "91 98888-7777 zap", "91\u00a098888-7777"]) {
+      expect([v, regras.lerEntrada(valido({ telefone: v }), { hojeISO: HOJE }).dados.telefone]).toEqual([v, "91988887777"]);
+    }
+    expect(regras.lerEntrada(valido({ telefone: "91 98888-7777 / 91 3222-1111" }), { hojeISO: HOJE }).ok).toBe(false);
   });
   test.each([
     [{ cpf: "123.456.789-00" }, /CPF não existe/], [{ cpf: "111.111.111-11" }, /CPF não existe/], [{ email: "maria@" }, /E-mail/], [{ telefone: "9888" }, /DDD/],

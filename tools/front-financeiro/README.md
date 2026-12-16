@@ -1,0 +1,57 @@
+# front-financeiro — a prova das telas do Financeiro novo (Svelte)
+
+O `navegador.js` abre a casca de `app/` e o build de verdade de `app/svelte` no Edge sem tela, com a CSP final, como a
+Tesouraria Geral, a área e a congregação, no notebook (1280 px) e no celular (390 px). As rotas
+`/api/financeiro/blocos/*` respondem com dados de mentira nos formatos reais (`api/shared/finBlocosDb.js`) e cada pedido
+fica gravado: o roteiro confere o que a tela mostra **e** o que ela manda ao servidor. O resto da casca usa a API simulada
+do equipamento da CSP (`tools/csp-e2e`: `servidor.js`, `instrumento.js`, `modelo-respostas.json`).
+
+Em cada página: nenhum erro de script, nenhuma violação de CSP, nenhuma rolagem para o lado e nenhum texto do servidor
+virando código (há texto de ataque nos nomes e nas observações).
+
+## O que prova (incremento 2, 23/11/2026)
+
+- **Folhas do bloco** (r17-blocos-folhas, opção 1): as 50 folhas com o destino de cada uma; clicar numa folha livre leva
+  o número ao formulário ("70.090 · 40ª"); sem "o que aconteceu" ou sem a observação nada é mandado; o registro manda
+  `{folha, oQueAconteceu, observacao}` e lê de novo o mesmo bloco; a recusa do servidor aparece e a escolha continua; o
+  seletor do bloco (Geral e área; a congregação não tem); o bloco devolvido não aceita exceção; a extraviada se distingue;
+  no celular as 30 primeiras com destino viram uma linha.
+- **Livro de entrada e saída** (r17-blocos-livro, opção 1): as linhas do livro como o desenho escreve, as páginas de 5
+  (3 no celular); "Registrar entrada" com o rastreio que vem sozinho pela folha digitada (só os algarismos), quem recebe é
+  quem está entrando, quem devolveu (do cadastro, quem levou sem cadastro ou outra pessoa escrita); a devolução vai pela
+  **primeira** folha do bloco, não pela digitada; o bloco ainda na Geral e o já devolvido não se registram; "Registrar
+  saída" ainda sem formulário aprovado; a área e a congregação veem o aviso e os blocos agora, sem formulário.
+
+## Os departamentos e as secretarias (issue #86, 03/12/2026)
+
+- **`SO=departamentos`** (`prova-departamentos.js`, dados em `dados-departamentos.js`): o painel do mês dos 8 centros
+  gerais (r21-tesouro, opção 1), o livro de cada centro (o extrato do r27), o cartão de lançar a entrada e a saída (o do
+  r21-caixa, passo 3, com a foto obrigatória na saída) e o cartão do motivo para estornar. A Tesouraria Geral lança; o
+  Conselho Fiscal só vê; a área e a congregação não têm o item no menu e, abrindo de fora, veem a recusa do servidor.
+- **`SO=aberturas`** (`prova-aberturas.js`, dados em `dados-aberturas.js`): também o grupo dos 8 no saldo de abertura (a
+  3ª lista, o formulário dos 8 com um comprovante, a soma) e a conferência única do Conselho Fiscal, no notebook e no
+  celular (`grupo: true` nos dados).
+- **`SO=saldos`** (`prova-saldos.js`, dados em `dados-saldos.js`): também o dinheiro deles na conta geral (o r26 da
+  Tesouraria Geral, `departamentos:` em reais nos dados): o 1º número soma o livro deles, à parte ("é dos departamentos e
+  secretarias: a Geral não pode gastar"); negativo, "os departamentos e secretarias devem R$ x à conta geral".
+
+## Quem só vê o Financeiro (issue #142, 09/12/2026)
+
+- **`SO=sover`** (`prova-so-ver.js`, o perfil `soVer`: a Geral com `financeiro_ver` e sem `financeiro`, o Secretário Geral):
+  cada tela em que a Tesouraria Geral grava, aberta pela Geral (o botão de gravar aparece) e por quem só vê (nenhum botão
+  de lançar, fechar ou pagar, nenhum pedido que grava, nenhum erro de script). A API simulada é a da Geral, como no
+  servidor de verdade, que só recusa a gravação.
+
+## Rodar
+
+Pelo PowerShell (pelo Bash o Edge sem tela não abre no notebook do responsável). O `puppeteer-core` vem de
+`tools/csp-e2e/node_modules` (`npm ci` lá) ou da pasta indicada em `PUPPETEER_CORE`:
+
+```powershell
+cd front; npm run build; cd ..
+$env:PUPPETEER_CORE = "<pasta>\tools\csp-e2e\node_modules\puppeteer-core"   # se o worktree não tiver o npm ci do csp-e2e
+node tools/front-financeiro/navegador.js            # tudo; SO=folhas, SO=departamentos etc. roda uma parte; LISTA=1 mostra cada caso
+```
+
+O navegador abre sempre com `--disable-gpu` e um perfil próprio em pasta temporária. Resultado de referência (23/11/2026):
+o build de antes do incremento 2 dá 49/134 (as duas abas eram "em construção"); o de agora, todos os casos.

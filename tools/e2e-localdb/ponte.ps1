@@ -52,6 +52,7 @@ function TipoDe($nome) {
     'Bit' { [System.Data.SqlDbType]::Bit } 'NVarChar' { [System.Data.SqlDbType]::NVarChar } 'VarChar' { [System.Data.SqlDbType]::VarChar } 'Char' { [System.Data.SqlDbType]::Char }
     'NChar' { [System.Data.SqlDbType]::NChar } 'Date' { [System.Data.SqlDbType]::Date } 'DateTime' { [System.Data.SqlDbType]::DateTime } 'DateTime2' { [System.Data.SqlDbType]::DateTime2 }
     'Decimal' { [System.Data.SqlDbType]::Decimal } 'Float' { [System.Data.SqlDbType]::Float } 'UniqueIdentifier' { [System.Data.SqlDbType]::UniqueIdentifier }
+    'VarBinary' { [System.Data.SqlDbType]::VarBinary }
     default { throw "tipo nao suportado pela ponte: $nome" }
   }
 }
@@ -69,6 +70,7 @@ function Executar($pedido) {
     if ($tipo -eq [System.Data.SqlDbType]::NVarChar -or $tipo -eq [System.Data.SqlDbType]::VarChar -or $tipo -eq [System.Data.SqlDbType]::Char -or $tipo -eq [System.Data.SqlDbType]::NChar) {
       if ($p.tam -ne $null -and [int]$p.tam -gt 0) { $par.Size = [int]$p.tam } else { $par.Size = -1 }
     }
+    if ($tipo -eq [System.Data.SqlDbType]::VarBinary) { if ($p.tam -ne $null -and [int]$p.tam -gt 0) { $par.Size = [int]$p.tam } else { $par.Size = -1 } }
     if ($tipo -eq [System.Data.SqlDbType]::Decimal) { $par.Precision = 18; $par.Scale = 4; if ($p.prec -ne $null) { $par.Precision = [byte]$p.prec }; if ($p.escala -ne $null) { $par.Scale = [byte]$p.escala } }
     if ($p.valor -eq $null) { $par.Value = [System.DBNull]::Value }
     elseif ($tipo -eq [System.Data.SqlDbType]::Date -or $tipo -eq [System.Data.SqlDbType]::DateTime -or $tipo -eq [System.Data.SqlDbType]::DateTime2) {
@@ -77,6 +79,7 @@ function Executar($pedido) {
     }
     elseif ($tipo -eq [System.Data.SqlDbType]::Bit) { $par.Value = [bool]$p.valor }
     elseif ($tipo -eq [System.Data.SqlDbType]::UniqueIdentifier) { $par.Value = [guid]([string]$p.valor) }
+    elseif ($tipo -eq [System.Data.SqlDbType]::VarBinary) { $par.Value = [Convert]::FromBase64String([string]$p.valor) }   # o login novo (e2e-500): o hash do segredo do aparelho
     elseif ($tipo -eq [System.Data.SqlDbType]::Int -or $tipo -eq [System.Data.SqlDbType]::SmallInt -or $tipo -eq [System.Data.SqlDbType]::TinyInt -or $tipo -eq [System.Data.SqlDbType]::BigInt) { $par.Value = [long]$p.valor }
     elseif ($tipo -eq [System.Data.SqlDbType]::Decimal -or $tipo -eq [System.Data.SqlDbType]::Float) { $par.Value = [double]$p.valor }
     else { $par.Value = [string]$p.valor }
@@ -102,15 +105,16 @@ function Executar($pedido) {
     if (-not $primeiro) { [void]$conjuntos.Append(',') }
     $primeiro = $false
     $n = $leitorSql.FieldCount
-    $nomes = @(); $datas = @()
+    $nomes = @(); $datas = @(); $binarios = @()
     for ($i = 0; $i -lt $n; $i++) {
       $nomes += $leitorSql.GetName($i)
       $tn = $leitorSql.GetDataTypeName($i)
       if ($tn -eq 'date' -or $tn -eq 'datetime' -or $tn -eq 'datetime2' -or $tn -eq 'smalldatetime') { $datas += $i }
+      if ($tn -eq 'varbinary' -or $tn -eq 'binary') { $binarios += $i }
     }
     [void]$conjuntos.Append('{"colunas":[')
     for ($i = 0; $i -lt $n; $i++) { if ($i -gt 0) { [void]$conjuntos.Append(',') }; [void]$conjuntos.Append('"' + (Esc $nomes[$i]) + '"') }
-    [void]$conjuntos.Append('],"datas":[' + ($datas -join ',') + '],"linhas":[')
+    [void]$conjuntos.Append('],"datas":[' + ($datas -join ',') + '],"binarios":[' + ($binarios -join ',') + '],"linhas":[')
     $primeiraLinha = $true
     while ($(if ($script:cts -ne $null) { $leitorSql.ReadAsync($tok).GetAwaiter().GetResult() } else { $leitorSql.Read() })) {
       if (-not $primeiraLinha) { [void]$conjuntos.Append(',') }

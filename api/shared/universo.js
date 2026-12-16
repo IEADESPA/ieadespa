@@ -24,6 +24,7 @@ const estatuto = require("./estatuto");
 const disciplina = require("./disciplina");
 const escopo = require("./escopo");
 const afmDb = require("./afmDb");
+const { acessoVigente } = require("./dataBrasilia");
 
 // FASE 10 (decisões dele de 24/11/2026 e 25/11/2026): quem está em ARROLAMENTO (veio do sistema pago e a secretaria ainda não completou) e o CONGREGADO
 // (ainda não é membro) "não votam em nada e não contam em nada" — saem de todo universo, também da presença e do quórum das reuniões de todo órgão ("não
@@ -129,7 +130,7 @@ async function composicaoCLI(pool, orgaoIdCLI) {
       OR (p.Nivel = 'DEPARTAMENTO' AND l.EscopoTipo = 'DEPARTAMENTO')
       OR (p.Nome IN (N'Pastor Distrital', N'Vice-Presidente de Quadrante', N'Superintendente Regional') AND l.EscopoTipo = p.Nivel)
     )
-    AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+    AND ${acessoVigente("l")}
   `);
   const comLiderancaPorEscopo = porLiderancaEscopo.recordset
     .filter(m => !idsPorOrdenacao.has(m.membroId) && !idsPorFuncao.has(m.membroId))
@@ -165,7 +166,7 @@ async function composicaoColegioDirigentes(pool) {
       (p.Nivel = 'CONGREGACAO' AND l.EscopoTipo = 'CONGREGACAO')
       OR (p.Nivel = 'AREA' AND l.EscopoTipo = 'AREA')
     )
-    AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+    AND ${acessoVigente("l")}
   `);
   return result.recordset;
 }

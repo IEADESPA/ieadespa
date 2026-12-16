@@ -12,6 +12,7 @@ const { exigirGeral } = require("../shared/escopoRotas");
 const { dataISOValida } = require("../shared/escopoFichas");
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (I-1 do portão de 10/12/2026)
   // Corrigir marco de QUALQUER pessoa é do nível GERAL (papel Global com escopo de todas as congregações): o nível do papel sozinho não prova o alcance.
   // v8.1 (revisão): com a permissão "pessoas" — o papel novo "Reitor da AFM" (Global, só "afm") passaria só pelo nível.
   const usuario = exigirGeral(req, context, "pessoas");

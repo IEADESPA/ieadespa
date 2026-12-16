@@ -28,7 +28,6 @@ const hDelegacoes = require("../../GestaoDelegacoes/index.js");
 const hLideranca = require("../../GestaoLideranca/index.js");
 const hSessoes = require("../../GestaoSessoes/index.js");
 const hPessoas = require("../../GestaoPessoas/index.js");
-const hPin = require("../../MembroPin/index.js");
 const hMedidas = require("../../GestaoMedidasCautelares/index.js");
 
 const SID = { atual: "aaaaaaaa-0000-0000-0000-000000000001", outra: "aaaaaaaa-0000-0000-0000-000000000002", delegado: "aaaaaaaa-0000-0000-0000-000000000003", alvo: "aaaaaaaa-0000-0000-0000-000000000004" };
@@ -71,7 +70,8 @@ describe("auth.js — o conjunto de sessões encerradas", () => {
   test("revogarTodasAsSessoes: todas as abertas e recentes, menos a de quem mudou", async () => {
     const { pool, chamadas } = criarPoolFalso([[{ SessaoId: SID.outra }, { SessaoId: SID.delegado }]]);
     expect(await auth.revogarTodasAsSessoes(pool, sqlFalso, { exceto: SID.atual })).toBe(2);
-    expect(chamadas[0].sql).toMatch(/WHERE Encerrada = 0\s+AND CriadoEm >= DATEADD\(hour, -13/);
+    // as recentes e (login novo, #120) as lembradas, por mais antigas que sejam
+    expect(chamadas[0].sql).toMatch(/WHERE Encerrada = 0\s+AND \(CriadoEm >= DATEADD\(hour, -13, SYSUTCDATETIME\(\)\) OR LembrarAte > SYSUTCDATETIME\(\)\)/);
     expect(chamadas[0].inputs.exceto).toBe(SID.atual);
     expect(auth.getSessao(sessaoDe(1, SID.outra))).toBeNull();
     expect(auth.getSessao(sessaoDe(2, SID.delegado))).toBeNull();
@@ -116,7 +116,7 @@ describe("auth.js — o conjunto de sessões encerradas", () => {
 // =====================================================================================================================================================
 describe("eventos que derrubam sessões", () => {
   test("TrocarSenha: derruba as OUTRAS sessões da pessoa e mantém a atual", async () => {
-    quando(/SELECT SenhaHash FROM Lideranca WHERE MembroId = @id/, [{ SenhaHash: auth.hashSenha("antiga#1") }]);
+    quando(/FROM SenhasPessoa/, [{ SenhaHash: require("../senhaPessoa").hashSenha("antiga#1", 5), Provisoria: false, ProvisoriaExpiraEm: null }]);
     quando(/UPDATE t SET\s+Falhas = CASE/, [{ EstavaBloqueado: false, Falhas: 1, BloqueadaAgora: false }]);
     quando(REVOGA_DO_MEMBRO, abertasPorMembro({ 5: [SID.atual, SID.outra] }));
     const atual = sessaoDe(5, SID.atual);
@@ -129,7 +129,7 @@ describe("eventos que derrubam sessões", () => {
     expect(auth.getSessao(atual)).not.toBeNull();
   });
   test("TrocarSenha com a senha atual errada não derruba nada", async () => {
-    quando(/SELECT SenhaHash FROM Lideranca WHERE MembroId = @id/, [{ SenhaHash: auth.hashSenha("antiga#1") }]);
+    quando(/FROM SenhasPessoa/, [{ SenhaHash: require("../senhaPessoa").hashSenha("antiga#1", 5), Provisoria: false, ProvisoriaExpiraEm: null }]);
     quando(/UPDATE t SET\s+Falhas = CASE/, [{ EstavaBloqueado: false, Falhas: 1, BloqueadaAgora: false }]);
     const r = await chamar(hTrocarSenha, { token: sessaoDe(5, SID.atual), corpo: { senhaAtual: "errada", novaSenha: "nova#2026" } });
     expect(r.status).toBe(403);
@@ -176,11 +176,13 @@ describe("eventos que derrubam sessões", () => {
     }
     const conceder = (extra) => ({ membroId: 20, papelId: 2, escopoTipo: "CONGREGACAO", escopoId: 7, senha: "Senha#2026", ...extra });
 
-    test("cargo NOVO: não derruba ninguém", async () => {
+    test("cargo NOVO (o 1º cargo de um membro): as sessões de membro dele caem (e o aparelho lembrado junto); no login seguinte, a sessão já nasce com o cargo", async () => {
       banco();
       const r = await chamar(hLideranca, { token: geral(), corpo: conceder() });
       expect(r.body.sucesso).toBe(true);
-      expect(rodou(/UPDATE SessoesAtivas/)).toHaveLength(0);
+      expect(rodou(REVOGA_DO_MEMBRO).map((c) => Number(c.inputs.membroId))).toEqual([20]);
+      expect(auth.sessaoRevogada(SID.alvo)).toBe(true);
+      expect(auth.sessaoRevogada(SID.delegado)).toBe(false);
     });
     test("cargo ALTERADO (papel/escopo): derruba a pessoa e os delegados, e cancela as delegações do cargo", async () => {
       banco({ lideranca: [{ LiderancaId: 9, PapelId: 1, EscopoTipo: "GLOBAL", EscopoId: null }], delegados: [77] });
@@ -236,17 +238,7 @@ describe("eventos que derrubam sessões", () => {
     });
   });
 
-  test("MembroPin: o PIN novo derruba as OUTRAS sessões da pessoa e mantém a atual (com a marca de provisório tirada)", async () => {
-    quando(/SELECT MembroId, DataNascimento FROM MembroReferencia/, [{ MembroId: 40, DataNascimento: null }]);
-    quando(/SELECT @@ROWCOUNT AS n/, [{ n: 1 }]);
-    quando(REVOGA_DO_MEMBRO, abertasPorMembro({ 40: [SID.atual, SID.outra] }));
-    const atual = sessaoDe(40, SID.atual, { via: "CODIGO", nivel: null, escopoCongregacoes: [] });
-    const r = await chamar(hPin, { token: atual, corpo: { pin: "7392" } });
-    expect(r.body.sucesso).toBe(true);
-    expect(rodou(REVOGA_DO_MEMBRO)[0].inputs).toMatchObject({ membroId: 40, exceto: SID.atual });
-    expect(auth.getSessao(sessaoDe(40, SID.outra))).toBeNull();
-    expect(auth.getSessao(r.body.token)).toMatchObject({ sid: SID.atual, pinProvisorio: false });
-  });
+  // (O PIN novo derrubando as outras sessões virou a senha nova: AuthCriarSenha em authEntrar.test.js; a troca da senha, TrocarSenha, aqui acima.)
 
   test("Medida cautelar com suspensão do acesso: as sessões da pessoa caem na hora; sem suspensão, não", async () => {
     quando(/SELECT MembroId FROM MembroReferencia WHERE MembroId = @id/, [{ MembroId: 20 }]);
@@ -319,6 +311,23 @@ describe("eventos que derrubam sessões", () => {
     expect(r.body.sucesso).toBe(true);
     expect(r.body.mensagem).not.toMatch(/12\s*h/);
     expect(auth.getSessao(outroAparelho)).toBeNull();
+  });
+
+  test("Minhas sessões (login novo): cada sessão diz até quando o aparelho fica lembrado e qual é a deste aparelho", async () => {
+    quando(/FROM SessoesAtivas WHERE MembroId = @membroId/, [
+      { sessaoId: SID.atual, dispositivoInfo: "Celular Android", criadoEm: "2026-12-03T10:00:00", encerrada: false, lembrarAte: "2027-01-02T10:00:00" },
+      { sessaoId: SID.outra, dispositivoInfo: "Computador Windows", criadoEm: "2026-12-02T09:00:00", encerrada: false, lembrarAte: null }
+    ]);
+    const r = await chamar(hSessoes, { metodo: "GET", token: sessaoDe(5, SID.atual) });
+    expect(r.status).toBe(200);
+    expect(rodou(/LembrarAte[\s\S]*FROM SessoesAtivas WHERE MembroId = @membroId/)).toHaveLength(1);
+    expect(r.body.map((s) => [s.atual, s.lembrarAte])).toEqual([[true, "2027-01-02T10:00:00"], [false, null]]);
+  });
+  test("Minhas sessões: os aparelhos lembrados que ainda valem vêm SEMPRE, antes das outras (a lista de 20 não esconde o celular lembrado há dias)", async () => {
+    quando(/FROM SessoesAtivas WHERE MembroId = @membroId/, []);
+    await chamar(hSessoes, { metodo: "GET", token: sessaoDe(5, SID.atual) });
+    const consulta = rodou(/FROM SessoesAtivas WHERE MembroId = @membroId/)[0].sql;
+    expect(consulta).toMatch(/ORDER BY CASE WHEN Encerrada = 0 AND LembrarAte > SYSUTCDATETIME\(\) THEN 0 ELSE 1 END, CriadoEm DESC/);
   });
 
   test("GestaoPessoas: quem sai do rol ativo (ATIVO -> INATIVO) perde as sessões; editar sem mudar o status não derruba", async () => {

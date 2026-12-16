@@ -1,12 +1,13 @@
 // e2e-103-volta10-carta-e-encerrar.js — a volta 10 do Membros (os 3 importantes e os menores baratos do portão v9), contra o SQL Server de verdade. Só dados
 // de mentira.
-//  1. Quem está em ARROLAMENTO entra de verdade no aplicativo (MembroEntrar com o PIN) e NÃO emite a Carta de Recomendação nem o Atestado Supletivo (a recusa
+//  1. Quem está em ARROLAMENTO entra de verdade no aplicativo (o login novo, #120: a porta única AuthEntrar, onde o PIN antigo só abre "crie a sua
+//     senha", e o AuthCriarSenha, que abre a sessão de membro) e NÃO emite a Carta de Recomendação nem o Atestado Supletivo (a recusa
 //     é neutra, nada se grava); a carta já emitida antes (gravada direto) não sai em PDF, nem para o titular nem para a secretaria, e não gasta protocolo. O
 //     controle: quem está em comunhão continua emitindo na hora e baixando o PDF.
 //  2. Encerrar a cadeira e a vaga de comissão pede o motivo NO SERVIDOR: vazio, só espaços ou sem o campo -> 400 e nada muda (a cadeira continua aberta, nada
 //     na trilha); com o motivo, ele vai sem os espaços das pontas para a cadeira/vaga e para a trilha.
 //  3. (menor 8) A Minha linha do tempo de quem está em arrolamento não traz o "membro desde" nem a entrada no rol com a data do sistema pago.
-// Roda sobre a base cenario-186 (`BASE=cenario-186 bash rodar.sh roteiro e2e-103-volta10-carta-e-encerrar.js`).
+// Roda sobre a base cenario-500-190 (o login novo e os dados que não repetem: `BASE=cenario-500-190 bash rodar.sh roteiro e2e-103-volta10-carta-e-encerrar.js`).
 process.env.AUTH_SECRET = "segredo-do-e2e-103-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, fim, q, um, escalar, obterPool } = L;
@@ -28,12 +29,17 @@ async function principal() {
     (991032, N'Carla Em Comunhão E2E103', N'ATIVO', N'EM_COMUNHAO', '2020-05-10', '2020-05-10', @c, NULL),
     (991033, N'Davi Congregado E2E103', N'ATIVO', N'CONGREGADO', NULL, NULL, @c, NULL)`, { c: c1.CongregacaoId });
   const pinMembro = require(L.path.join(L.API, "shared/pinMembro"));
-  const hEntrar = H("MembroEntrar"), hCarta = H("SolicitarCarta"), hPdf = H("CartaPdf");
+  const hEntrar = H("AuthEntrar"), hCriarSenha = H("AuthCriarSenha"), hCarta = H("SolicitarCarta"), hPdf = H("CartaPdf");
 
   console.log("== 1. quem está em arrolamento entra e não emite sozinho a carta que sai na hora ==");
   await pinMembro.gravarPin(pool, 991031, "4827");
-  const entrar = await rota(hEntrar, {}, "POST", null, { matricula: 991031, pin: "4827" }, {}, L.IP_PUBLICO);
-  ok(entrar.body && entrar.body.sucesso === true && !!entrar.body.token, "o arrolado entra com o PIN (a entrada não muda nesta volta)", entrar.body && entrar.body.mensagem);
+  // o login novo (#120): o PIN antigo, na porta única, só abre "crie a sua senha"; criada a senha (de mentira), a sessão de membro abre
+  const passagem = await rota(hEntrar, {}, "POST", null, { matricula: 991031, senha: "4827" }, {}, L.IP_PUBLICO);
+  ok(passagem.body && passagem.body.sucesso === true && passagem.body.criarSenha === "PIN" && typeof passagem.body.bilhete === "string" && !passagem.body.token,
+    "o arrolado entra pela porta única: o PIN antigo abre \"crie a sua senha\"", passagem.body && (passagem.body.mensagem || passagem.body.criarSenha));
+  const entrar = await rota(hCriarSenha, {}, "POST", null, { bilhete: passagem.body && passagem.body.bilhete, senha: "Ipe-Amarelo-da-Praca-42" }, {}, L.IP_PUBLICO);
+  ok(entrar.body && entrar.body.sucesso === true && !!entrar.body.token && L.auth.getSessao(entrar.body.token).via === "MEMBRO",
+    "e, com a senha criada, entra de verdade (a sessão de membro)", entrar.body && entrar.body.mensagem);
   const tk = entrar.body && entrar.body.token;
   const cartasAntes = await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = 991031");
   for (const tipo of ["RECOMENDACAO", "ATESTADO_SUPLETIVO"]) {

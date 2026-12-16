@@ -4,7 +4,7 @@
   --sv-fundo: #F4F6FA; --sv-sup: #FFFFFF; --sv-borda: #DDE2EA; --sv-texto: #1B2430; --sv-titulo: #0A2342; --sv-suave: #5F6673;
   --sv-campo: #F7F8FA; --sv-campo-borda: #C9CFD8; --sv-icone: #0A2342; --sv-link: #1D4ED8; --sv-linha: #EEF1F5;
   --sv-ouro: #FFB800; --sv-ouro-texto: #0A2342; --sv-ouro-tinta: #FFF4D6; --sv-ouro-borda: #F2D27A; --sv-marinho: #0A2342;
-  --sv-mod: #1D4ED8; --sv-mod-fundo: #E3ECFD;
+  --sv-mod: #1D4ED8; --sv-mod-fundo: #E3ECFD; --sv-roxo: #6D28D9; --sv-roxo-fundo: #EFE7FD;
   --sv-ok-fundo: #DCFCE7; --sv-ok: #166534; --sv-pend-fundo: #FEF3C7; --sv-pend: #7A4A00; --sv-atr-fundo: #FEE2E2; --sv-atr: #991B1B;
   --sv-info-fundo: #EEF4FF; --sv-info-borda: #C7D7FB; --sv-alerta-fundo: #FFF8E1; --sv-alerta-borda: #F2D27A; --sv-alerta-icone: #7A5800;
   --sv-ok-caixa: #DCFCE7; --sv-ok-borda: #86EFAC;
@@ -20,7 +20,7 @@ html[data-tema="escuro"] .sv {
   --sv-fundo: #0B1F3A; --sv-sup: #102A4C; --sv-borda: #23406A; --sv-texto: #E8EEF7; --sv-titulo: #FFFFFF; --sv-suave: #B8C4D6;
   --sv-campo: #0A1F3D; --sv-campo-borda: #3C5A82; --sv-icone: #FFC933; --sv-link: #93B4F8; --sv-linha: #1A3557;
   --sv-ouro-tinta: #2A2410; --sv-ouro-borda: #5C4A12;
-  --sv-mod: #93B4F8; --sv-mod-fundo: #1E3A6E;
+  --sv-mod: #93B4F8; --sv-mod-fundo: #1E3A6E; --sv-roxo: #C4B5FD; --sv-roxo-fundo: #2A1D4A;
   --sv-ok-fundo: #14532D; --sv-ok: #BBF7D0; --sv-pend-fundo: #3D2A05; --sv-pend: #FCD34D; --sv-atr-fundo: #4C1717; --sv-atr: #FCA5A5;
   --sv-info-fundo: #13294A; --sv-info-borda: #23406A; --sv-alerta-fundo: #2A2410; --sv-alerta-borda: #5C4A12; --sv-alerta-icone: #FFC933;
   --sv-ok-caixa: #14532D; --sv-ok-borda: #166534;
@@ -54,4 +54,23 @@ html[data-tema="escuro"] .sv {
   .sv-impressao.papel .vaga { width: 85.6mm; height: 54mm; outline: 0.1mm dashed #c0c4cc; }
   .sv-impressao.pvc .folha { page: svcartao; width: 85.6mm; height: 54mm; overflow: hidden; break-after: page; }
   .sv-impressao .folha:last-child { break-after: auto; }
+}
+
+/* A folha do mural na impressora (FASE 10, Financeiro, parte 10): A4 retrato com margem de 7 mm, uma folha por página; a folha da tela (420 × 594)
+   aumentada 1,76 vez (196 × 277 mm), sem a borda nem a sombra da miniatura (financeiro/impressaoMural.ts). */
+@page svmural { size: A4 portrait; margin: 7mm; }
+@media print {
+  .sv-impressao.mural .pagina { page: svmural; width: 196mm; height: 280mm; overflow: hidden; break-after: page; }
+  .sv-impressao.mural .pagina:last-child { break-after: auto; }
+  .sv-impressao.mural .moldura { transform: scale(1.76); transform-origin: top left; }
+  .sv-impressao.mural .papel { border: 0; }
+}
+
+/* O recibo do repasse na impressora (#155; financeiro/telas/repasses/imprimirRecibo.ts): o papel do recibo (420 × 594, a proporção do A4) numa folha
+   A4 com margem de 10 mm, aumentado 1,7 vez (714 × 1.010 px cabem nos 718 × 1.047 px da folha), com as cores do papel. */
+@page svrecibo { size: A4; margin: 10mm; }
+@media print {
+  .sv-impressao.recibo { page: svrecibo; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sv-impressao.recibo .moldura { zoom: 1.7; margin: 0 auto; }
+  .sv-impressao.recibo .papel { border-color: transparent; }
 }

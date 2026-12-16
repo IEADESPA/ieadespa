@@ -6,6 +6,7 @@ const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
 const abandonoDigital = require("../shared/abandonoDigital");
 const { filtrarPorEscopo } = require("../shared/escopoRotas");
+const { diaBrasiliaSql } = require("../shared/dataBrasilia");
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "disciplina");
@@ -34,7 +35,7 @@ module.exports = async function (context, req) {
            CONVERT(varchar(10), pa.DataHomologacao, 120) AS dataHomologacao,
            pa.RecursoInterposto AS recursoInterposto,
            CONVERT(varchar(10), pa.DataRecurso, 120) AS dataRecurso, pa.ResultadoRecurso AS resultadoRecurso,
-           pa.AbertoPor AS abertoPor, ab.Nome AS abertoPorNome, CONVERT(varchar(10), DATEADD(HOUR, -3, pa.CriadoEm), 120) AS abertoEmBrasilia,
+           pa.AbertoPor AS abertoPor, ab.Nome AS abertoPorNome, ${diaBrasiliaSql("pa.CriadoEm")} AS abertoEmBrasilia,
            c.Nome AS congregacaoDaPessoa, ex.Nome AS extensaoDaPessoa
     FROM ProcedimentosAbandono pa
     JOIN MembroReferencia m ON m.MembroId = pa.MembroId

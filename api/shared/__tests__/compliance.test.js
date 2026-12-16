@@ -31,6 +31,20 @@ describe("gerarRecertificacoesTodasPermissoes", () => {
     expect(criados).toBe(1);
     expect(chamadas).toHaveLength(5);
   });
+
+  // #161: as Functions rodam em UTC; das 21h à meia-noite de Belém o servidor já está no dia seguinte. O prazo conta do dia de Belém.
+  test("o prazo conta do dia de Belém: às 21h e às 23h59 de 04/10/2026, 3 meses (90 dias) dão 02/01/2027", async () => {
+    for (const agora of ["2026-10-05T00:00:00Z", "2026-10-05T02:59:00Z"]) {
+      jest.useFakeTimers({ now: new Date(agora), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+      try {
+        const { pool, chamadas } = criarPoolFalso([[{ PeriodicidadeRecertificacaoMeses: 3 }], [{ membroId: 1, papelId: 10, permissoesStr: "pessoas" }], [], []]);
+        await compliance.gerarRecertificacoesTodasPermissoes(pool, sqlFalso);
+        expect(chamadas[3].inputs.prazo).toBe("2027-01-02");
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+  });
 });
 
 describe("permissoesComRecertificacaoExpirada", () => {

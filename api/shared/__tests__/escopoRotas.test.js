@@ -65,8 +65,8 @@ describe("ehGeral / exigirGeral", () => {
     expect(chamar(sessao(base), null).u).toMatchObject({ membroId: 5 });
     expect(chamar(sessao({ permissoes: [], nivel: null, escopoCongregacoes: [] }), null).res.status).toBe(403);       // sessão de PIN: nunca geral
   });
-  test("a sessão de PIN provisório e os termos pendentes continuam barrando antes do nível", () => {
-    expect(chamar(sessao({ permissoes: ["financeiro"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", pinProvisorio: true }), "financeiro").res.body.criarPin).toBe(true);
+  test("a sessão de PIN provisório (de antes do login novo, 401) e os termos pendentes continuam barrando antes do nível", () => {
+    expect(chamar(sessao({ permissoes: ["financeiro"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", pinProvisorio: true }), "financeiro").res.status).toBe(401);
     expect(chamar(sessao({ permissoes: ["financeiro"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", termosPendentes: ["X"] }), "financeiro").res.body.termosPendentes).toEqual(["X"]);
   });
 });

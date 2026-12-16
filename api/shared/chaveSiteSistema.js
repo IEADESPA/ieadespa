@@ -3,9 +3,9 @@
 // A rota responde "este e-mail é de um membro ativo?" e é anônima por desenho (o site chama de uma Azure Function, não do navegador). Sem uma chave, qualquer pessoa da internet
 // poderia fazer a mesma pergunta, e-mail por e-mail, para descobrir quem é membro. O limite por origem só atrasa isso; a chave fecha.
 //
-// A variável CHAVE_SITE_SISTEMA precisa ter o MESMO valor nas configurações dos dois aplicativos do Azure (o do site e o do sistema). Enquanto ela não estiver definida no
-// sistema, a rota continua como antes (só com o limite por origem) — assim o deploy não derruba a criação de conta do site no intervalo entre configurar um lado e o outro.
-// Definida: quem não mandar o cabeçalho `x-site-key` igual recebe 401.
+// A variável CHAVE_SITE_SISTEMA precisa ter o MESMO valor nas configurações dos dois aplicativos do Azure (o do site e o do sistema); desde 09/12/2026 ela está
+// configurada nos dois (produção e homologação). Esta função só diz se a chave está configurada (`exigida`) e se o cabeçalho `x-site-key` bate (`ok`); as três rotas
+// que o site chama (VerificarContaMembro, PreCadastroSite e CuidadoPastoralSite) FALHAM FECHADAS: sem a configuração, ou sem o cabeçalho igual, 401.
 const crypto = require("crypto");
 
 const CABECALHO = "x-site-key";

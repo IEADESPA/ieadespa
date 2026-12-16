@@ -30,6 +30,8 @@
   const comp = $state({ cpf: "", email: "", dataNascimento: "", sexo: "", estadoCivil: "", nome: "", responsavel: false, naoRepete: false, motivo: "" });
   let resolvendo = $state(false);
   let erroResolver = $state("");
+  // o recado de um cartão que saiu da fila no meio (o 409 "já foi resolvido": outra pessoa aceitou ou descartou), à vista no lugar dele até abrir outro
+  let avisoFora = $state("");
 
   async function carregar() {
     carregando = true; erro = "";
@@ -40,12 +42,20 @@
     carregando = false;
     if (!f.ok) { erro = f.mensagem; return; }
     fila = [...f.dados.itens];
+    // o cartão aberto passa a ser o da lista nova (a versão e as pendências de agora): depois de um 409 "tente de novo" (#156: os campos já
+    // ficaram guardados), tentar de novo não esbarra na versão velha; se ele saiu da fila, fecha, e o recado dele fica à vista fora do cartão
+    if (aberto) {
+      const antes = aberto;
+      aberto = fila.find((p) => p.preCadastroId === antes.preCadastroId) ?? null;
+      if (!aberto && erroResolver) { avisoFora = `${antes.nome}: ${erroResolver}`; erroResolver = ""; }
+    }
     aceitos = a.ok ? [...a.dados.itens] : [];
     aceitosTotal = a.ok ? a.dados.total : 0;
   }
   void carregar();
 
-  const PARECIDA = ["POSSIVEL_REPETICAO", "CPF_REPETIDO", "CPF_EM_OUTRO_PRECADASTRO"];
+  // #124: o nome completo, o e-mail e o celular de outra ficha também pedem a pergunta "é a mesma pessoa?" (a pendência vem junto da ficha que já existe)
+  const PARECIDA = ["POSSIVEL_REPETICAO", "CPF_REPETIDO", "CPF_EM_OUTRO_PRECADASTRO", "NOME_REPETIDO", "EMAIL_REPETIDO", "TELEFONE_REPETIDO"];
   const ehParecida = (p: PreCadastro) => (p.pendencias ?? []).some((x) => PARECIDA.includes(x.codigo));
   // a coluna "a pessoa completa": chamada pelo e-mail e o link ainda vale (vencido volta para a secretaria)
   const comAPessoa = (p: PreCadastro) => !!p.pedidoPessoa && !p.pedidoPessoa.vencido && !ehParecida(p);
@@ -83,7 +93,7 @@
   const nomeComIdade = (p: PreCadastro) => { const a = idade(p.dataNascimento); return a !== null && a < 18 ? `${p.nome} (${a} anos)` : p.nome; };
 
   function abrir(p: PreCadastro) {
-    aberto = p; erroResolver = "";
+    aberto = p; erroResolver = ""; avisoFora = "";
     Object.assign(comp, { cpf: "", email: "", dataNascimento: p.dataNascimento ?? "", sexo: p.sexo ?? "", estadoCivil: "", nome: p.nome, responsavel: false, naoRepete: false, motivo: "" });
   }
   const tem = (c: string) => (aberto?.pendencias ?? []).some((x) => x.codigo === c);
@@ -160,7 +170,23 @@
         <p class="nota">Este cadastro é de outra congregação: quem completa é a secretaria de lá (ou a Geral).</p>
       {/if}
     </section>
+  {:else if avisoFora}
+    <Aviso tom="erro">{avisoFora}</Aviso>
   {/if}
+{/snippet}
+
+<!-- quem entrou sozinho hoje (tocar abre a ficha): a 4ª coluna do notebook; no celular, embaixo da lista (#163) -->
+{#snippet entraram()}
+  <section class="col"><h2><i class="d verde"></i>Entraram sozinhos hoje<span class="sv-num">{entraramHoje.length}</span></h2>
+    <div class="entraram">
+      {#each entraramHoje.slice(0, 3) as p (p.preCadastroId)}
+        {@const o = origemDe(p.origem)}
+        <button type="button" class="ent" onclick={() => p.matricula && ir({ tela: "ficha", id: p.matricula, secao: "resumo" })}>
+          <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
+        </button>
+      {:else}<p class="vazio">Ninguém ainda hoje.</p>{/each}
+      {#if entraramHoje.length > 3}<span class="mais">+ {entraramHoje.length - 3} mais hoje · {numero(aceitosTotal)} no total</span>{/if}
+    </div></section>
 {/snippet}
 
 <div class="fila" class:celular>
@@ -186,6 +212,7 @@
       {#each fila as p (p.preCadastroId)}{@render cartao(p)}{:else}<Estado tipo="vazio" texto="Nenhum cadastro com pendência." />{/each}
     </div>
     {@render resolverPainel()}
+    {@render entraram()}
   {:else}
     <div class="quadro">
       <section class="col"><h2><i class="d marrom"></i>Falta dado: você completa<span class="sv-num">{voceCompleta.length}</span></h2>
@@ -194,16 +221,7 @@
         {#each pessoaCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">Ninguém esperando. Abra um cadastro que tem e-mail e use "Pedir à pessoa".</p>{/each}</section>
       <section class="col"><h2><i class="d vermelho"></i>Parecida com outra ficha<span class="sv-num">{parecidas.length}</span></h2>
         {#each parecidas as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">Nada aqui.</p>{/each}</section>
-      <section class="col"><h2><i class="d verde"></i>Entraram sozinhos hoje<span class="sv-num">{entraramHoje.length}</span></h2>
-        <div class="entraram">
-          {#each entraramHoje.slice(0, 3) as p (p.preCadastroId)}
-            {@const o = origemDe(p.origem)}
-            <button type="button" class="ent" onclick={() => p.matricula && ir({ tela: "ficha", id: p.matricula, secao: "resumo" })}>
-              <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
-            </button>
-          {:else}<p class="vazio">Ninguém ainda hoje.</p>{/each}
-          {#if entraramHoje.length > 3}<span class="mais">+ {entraramHoje.length - 3} mais hoje · {numero(aceitosTotal)} no total</span>{/if}
-        </div></section>
+      {@render entraram()}
     </div>
     {@render resolverPainel()}
   {/if}

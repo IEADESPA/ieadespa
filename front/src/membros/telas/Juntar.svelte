@@ -48,7 +48,7 @@
     if (!r.ok) { avisarFalha(r); return; }
     ponte().avisar("Combinado: a dupla saiu da lista de repetidas.", "sucesso");
     void lerContadores();
-    ir({ tela: "repetidas" }, true);
+    ir({ tela: "repetidas", aba: "parecidas" }, true);
   }
 </script>
 
@@ -57,7 +57,7 @@
   {:else if !c}<Estado tipo="carregando" linhas={6} />
   {:else if feito}
     <Aviso tom="ok"><strong>{feito}</strong></Aviso>
-    <div class="fim"><Botao tipo="ouro" onclick={() => ir({ tela: "ficha", id: c!.fica.matricula, secao: "resumo" })}>Abrir a ficha</Botao><Botao tipo="linha" onclick={() => ir({ tela: "repetidas" }, true)}>Voltar às repetidas</Botao></div>
+    <div class="fim"><Botao tipo="ouro" onclick={() => ir({ tela: "ficha", id: c!.fica.matricula, secao: "resumo" })}>Abrir a ficha</Botao><Botao tipo="linha" onclick={() => ir({ tela: "repetidas", aba: "parecidas" }, true)}>Voltar às repetidas</Botao></div>
   {:else}
     {#if !celular}<Cabecalho titulo="Juntar fichas repetidas" sub="{c.fica.nome} · {c.fica.congregacao ?? 'sem congregação'} e {c.sai.congregacao ?? 'sem congregação'}" />{/if}
     <p class="conta"><strong>{c.campos.length} {c.campos.length === 1 ? "campo diferente" : "campos diferentes"}</strong> · {c.iguais} {c.iguais === 1 ? "campo igual nas duas fichas fica como está" : "campos iguais nas duas fichas ficam como estão"}</p>

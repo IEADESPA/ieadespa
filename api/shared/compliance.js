@@ -9,6 +9,7 @@
 const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const tesouraria = require("./tesouraria");
 const demonstracoes = require("./demonstracoes");
+const { diaBrasilia } = require("./dataBrasilia");
 
 async function parametrosCompliance(pool, sql) {
   const r = await pool.request().query(`SELECT * FROM ParametrosCompliance WHERE ParametroId = 1`);
@@ -112,7 +113,7 @@ async function gerarRecertificacoesTodasPermissoes(pool, sql) {
       const existe = await pool.request().input("membro", sql.Int, a.membroId).input("permissao", sql.NVarChar(50), permissao)
         .query(`SELECT 1 FROM RecertificacoesAcesso WHERE MembroId = @membro AND Permissao = @permissao AND Status = 'PENDENTE'`);
       if (existe.recordset.length > 0) continue;
-      const prazo = new Date(Date.now() + meses * 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+      const prazo = diaBrasilia(Date.now() + meses * 30 * 24 * 3600 * 1000);
       await pool.request().input("membro", sql.Int, a.membroId).input("papel", sql.Int, a.papelId)
         .input("permissao", sql.NVarChar(50), permissao).input("prazo", sql.Date, prazo)
         .query(`INSERT INTO RecertificacoesAcesso (MembroId, PapelId, Permissao, Prazo) VALUES (@membro, @papel, @permissao, @prazo)`);

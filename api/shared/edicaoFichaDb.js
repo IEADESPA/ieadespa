@@ -8,6 +8,22 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const regras = require("./edicaoFicha");
 const { condicaoSqlEscopoPessoa, noEscopoDaPessoa } = require("./escopoRotas");
 const territorioDb = require("./territorioDb");
+// #124 (04/12/2026, "tudo trava"): o nome completo, o e-mail, o celular e o CPF não repetem entre as fichas
+const dadosUnicos = require("./dadosUnicos");
+const dadosUnicosDb = require("./dadosUnicosDb");
+const UNICOS = ["nome", "email", "telefone", "cpf"];
+// A própria pessoa (Meus Dados e a sugestão, somados) confere o nome, o e-mail, o celular e o CPF de outro cadastro no máximo 10 vezes por hora (portão de
+// 09/12/2026: sem freio, dava para descobrir quem é da Igreja por esses dados). O limite conta antes de procurar: depois dele, a mesma resposta para o dado
+// livre e para o de outro cadastro. Contenção por instância das Functions, como os outros limites (shared/limiteTaxa.js).
+const { criarLimitador } = require("./limiteTaxa");
+const limiteDoMembro = criarLimitador({ janelaMs: 60 * 60 * 1000, maximo: 10 });
+const MSG_LIMITE_DO_MEMBRO = "Muitas tentativas seguidas com o nome, o e-mail, o celular ou o CPF. Espere uma hora para tentar de novo, ou procure a secretaria da sua congregação.";
+// Os dados únicos que mudam (o que não muda não conta no limite); null = passou do limite.
+async function unicosDoMembroQueMudam(pool, membroId, unicos) {
+  const muda = await dadosUnicosDb.soOQueMuda(() => pool.request(), membroId, unicos);
+  if (Object.keys(muda).length && !limiteDoMembro.registrar(`membro:${Number(membroId)}`).permitido) return null;
+  return muda;
+}
 
 const SAIDAS_DISCIPLINARES = new Set(["EXCLUSAO", "ABANDONO_MATERIAL", "ABANDONO_DIGITAL"]);
 const MSG_CPF_REPETIDO = "Esse CPF já está na ficha de outra pessoa. Se for a mesma pessoa, as duas fichas precisam ser juntadas.";
@@ -90,6 +106,11 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
     const conf = await require("./preCadastroDb").conferir(pool, visao, { cpf: novo, excluirMembroId: Number(membroId), soCpf: true });
     if (conf.bloqueia) return { sucesso: false, status: 200, mensagem: conf.cpf.mensagem, cpfRepetido: conf.cpf.situacao, ...(conf.cpf.matricula ? { matricula: conf.cpf.matricula } : {}) };
   }
+  // #124 — o nome completo, o e-mail e o celular de outra ficha: a mesma régua (no escopo, a ficha; fora dele, "já está em outra ficha" e o caso à Geral)
+  if (chave !== "cpf" && UNICOS.includes(chave) && novo && !dadosUnicos.mesmoValor(chave, novo, previa.valores[chave])) {
+    const rep = await dadosUnicosDb.conferir(pool, visao, { [chave]: novo }, { excluirMembroId: Number(membroId), nomeInformado: previa.valores.nome });
+    if (rep.bloqueia) return { status: 200, ...dadosUnicosDb.respostaRepetido(rep.repetidos[0]) };
+  }
   try {
     return await emTransacao(pool, prepEnd, async (rq, t) => {
       const ficha = await lerFicha(rq, membroId, { travar: true });
@@ -108,6 +129,12 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
         await gravar.query(`UPDATE MembroReferencia SET Endereco = @endereco, ${territorioDb.SET_ENDERECO} WHERE MembroId = @id`);
       } else {
         if (mesmo(atual, novo)) return { sucesso: true, status: 200, mensagem: "Nada mudou.", valor: valorParaTela(chave, atual) };
+        // o nome não tem índice único: conferido de novo aqui, com a faixa travada até o fim (outro pedido com o mesmo nome no mesmo instante espera e recusa).
+        // Só quando a chave do nome muda (reconferência de 09/12/2026, N-2): acertar o acento ou a caixa do próprio nome não é repetição, mesmo na ficha que
+        // já tinha homônimo de antes da 190 (a conferência de fora, acima, pula o mesmo caso).
+        if (chave === "nome" && !dadosUnicos.mesmoValor("nome", novo, atual) && (await dadosUnicosDb.nomeEmOutraFicha(rq, novo, Number(membroId))) != null) {
+          return { sucesso: false, status: 200, mensagem: `${dadosUnicos.CAMPOS.nome.este} acabou de ser gravado em outra ficha. Abra a ficha de novo.`, campoRepetido: "nome" };
+        }
         if (chave === "departamentoId" && novo != null) {
           const d = await rq().input("d", sql.Int, novo).query(`SELECT TOP 1 1 AS x FROM Departamentos WHERE DepartamentoId = @d`);
           if (!d.recordset.length) return { sucesso: false, status: 200, mensagem: "Departamento inválido." };
@@ -122,6 +149,8 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
     });
   } catch (e) {
     if (violouCpfUnico(e)) return { sucesso: false, status: 200, mensagem: MSG_CPF_REPETIDO };
+    const campoRep = dadosUnicos.campoRepetidoDoErro(e);   // #124: gravado em outra ficha no mesmo instante (o índice único da 190)
+    if (campoRep) return { sucesso: false, status: 200, mensagem: `${dadosUnicos.CAMPOS[campoRep].este} acabou de ser gravado em outra ficha. Abra a ficha de novo.`, campoRepetido: campoRep };
     throw e;
   }
 }
@@ -135,6 +164,18 @@ async function gravarDoMembro(pool, { membroId, valores, prepEnd, hoje }) {
     if (!regras.ehCampo(chave) || chave === "endereco") return { sucesso: false, mensagem: regras.OUTRO_CAMINHO[chave] || "Campo desconhecido." };
     const m = regras.CAMPOS[chave].membro;
     if (m !== "DIRETO" && m !== "VAZIO") return { sucesso: false, mensagem: `${regras.CAMPOS[chave].rotulo}: peça a mudança à secretaria ("Sugerir mudança").` };
+  }
+  // #124 — o e-mail e o celular de outro cadastro: a pessoa só fica sabendo que já estão em outro cadastro, e o caso vai à Geral com quem tentou (o CPF dela
+  // tem o caminho próprio, abaixo, e conta no mesmo limite)
+  const unicos = {};
+  for (const ch of ["email", "telefone", "cpf"]) if (valores && typeof valores[ch] === "string" && valores[ch].trim()) unicos[ch] = valores[ch];
+  if (Object.keys(unicos).length) {
+    const muda = await unicosDoMembroQueMudam(pool, membroId, unicos);
+    if (!muda) return { sucesso: false, status: 429, mensagem: MSG_LIMITE_DO_MEMBRO };
+    const semCpf = { ...muda };
+    delete semCpf.cpf;
+    const rep = await dadosUnicosDb.conferir(pool, null, semCpf, { excluirMembroId: Number(membroId), pedidoPor: Number(membroId) });
+    if (rep.bloqueia) return { sucesso: false, campo: rep.repetidos[0].campo, mensagem: rep.mensagem };
   }
   try {
     return await emTransacao(pool, prepEnd, async (rq, t) => {
@@ -177,18 +218,15 @@ async function gravarDoMembro(pool, { membroId, valores, prepEnd, hoje }) {
       return { sucesso: true, mensagem: "✅ Dados atualizados.", mudou, emailAnterior: mudou.includes("email") ? ficha.valores.email : undefined };
     });
   } catch (e) {
+    const campoRep = dadosUnicos.campoRepetidoDoErro(e);   // #124: o e-mail ou o celular gravado em outro cadastro no mesmo instante
+    if (campoRep === "email" || campoRep === "telefone") return { sucesso: false, campo: campoRep, mensagem: dadosUnicos.mensagemParaOMembro(campoRep) };
     if (!violouCpfUnico(e)) throw e;
-    // o CPF dele já está noutra ficha (muitas vezes, a mesma pessoa com duas fichas): ele não fica sabendo de quem é, e o caso vai à Secretaria Geral
-    try {
-      const cpf = regras.validar("cpf", valores.cpf).valor;
-      const outra = cpf ? (await pool.request().input("c", sql.Char(11), cpf).input("m", sql.Int, membroId)
-        .query(`SELECT TOP 1 MembroId FROM MembroReferencia WHERE Cpf = @c AND MembroId <> @m`)).recordset[0] : null;
-      const eu = (await pool.request().input("m", sql.Int, membroId).query(`SELECT Nome, CongregacaoId, CONVERT(varchar(10), DataNascimento, 120) AS Nasc FROM MembroReferencia WHERE MembroId = @m`)).recordset[0];
-      if (outra && eu) {
-        await require("./preCadastroDb").registrarCaso(() => pool.request(), { tipo: "CPF_FORA_DO_ESCOPO", membroIdExistente: Number(outra.MembroId),
-          congregacaoQuePediuId: eu.CongregacaoId || null, pedidoPor: Number(membroId), nome: eu.Nome, nascimento: eu.Nasc || null });
-      }
-    } catch (_) { /* o caso é ajuda à Geral: a resposta ao membro não depende dele */ }
+    // o CPF dele já está noutra ficha (muitas vezes, a mesma pessoa com duas fichas): ele não fica sabendo de quem é, e o caso vai à Secretaria Geral (a
+    // mensagem diz que a Geral vai conferir: o erro ao gravar o caso sobe, nunca a frase sem o caso)
+    const cpf = regras.validar("cpf", valores.cpf).valor;
+    const outra = cpf ? (await pool.request().input("c", sql.Char(11), cpf).input("m", sql.Int, membroId)
+      .query(`SELECT TOP 1 MembroId FROM MembroReferencia WHERE Cpf = @c AND MembroId <> @m`)).recordset[0] : null;
+    if (outra) await dadosUnicosDb.casoDaPropriaPessoa(() => pool.request(), membroId, "cpf", outra.MembroId);
     return { sucesso: false, campo: "cpf", mensagem: MSG_CPF_REPETIDO_MEMBRO };
   }
 }
@@ -224,6 +262,14 @@ async function sugerir(pool, { membroId, campos, hoje }) {
     if (!v.ok) return { sucesso: false, status: 200, mensagem: v.mensagem };
     if (v.valor === null || v.valor === undefined) return { sucesso: false, status: 200, mensagem: `${c.rotulo}: informe o valor certo.` };
     normal[chave] = String(v.valor);
+  }
+  // #124 — o nome completo, o e-mail, o celular ou o CPF de outro cadastro não viram sugestão (a pessoa só fica sabendo que já estão em outro cadastro)
+  const unicosSugeridos = Object.fromEntries(Object.entries(normal).filter(([ch]) => UNICOS.includes(ch)));
+  if (Object.keys(unicosSugeridos).length) {
+    const muda = await unicosDoMembroQueMudam(pool, membroId, unicosSugeridos);
+    if (!muda) return { sucesso: false, status: 429, mensagem: MSG_LIMITE_DO_MEMBRO };
+    const rep = await dadosUnicosDb.conferir(pool, null, muda, { excluirMembroId: Number(membroId), pedidoPor: Number(membroId) });
+    if (rep.bloqueia) return { sucesso: false, status: 200, mensagem: rep.mensagem };
   }
   return emTransacao(pool, null, async (rq, t) => {
     const ficha = await lerFicha(rq, membroId, { travar: true });
@@ -446,6 +492,18 @@ async function decidirCampo(pool, { visao, solicitacaoId, campoId, decisao, moti
         const d = await rq().input("d", sql.Int, v.valor).query(`SELECT TOP 1 1 AS x FROM Departamentos WHERE DepartamentoId = @d`);
         if (!d.recordset.length) return { sucesso: false, status: 200, mensagem: "Departamento inválido: recuse com o motivo." };
       }
+      // #124 — o nome completo, o e-mail, o celular ou o CPF que, nesse meio-tempo, já estão em outra ficha: não aplica. A conferência vai pelo pool (fora desta
+      // transação, que se desfaz na recusa): o caso aberto para a Geral, quando a outra ficha está fora do alcance, fica. Só quando a chave muda (reconferência
+      // de 09/12/2026, N-2): acertar o acento ou a caixa do próprio nome não é repetição, mesmo na ficha que já tinha homônimo de antes da 190.
+      const mudaAChave = UNICOS.includes(chave) && !!v.valor && !dadosUnicos.mesmoValor(chave, v.valor, ficha.valores[chave]);
+      if (mudaAChave) {
+        const rep = await dadosUnicosDb.conferir(pool, visao, { [chave]: v.valor }, { excluirMembroId: Number(campo.MembroId), nomeInformado: ficha.valores.nome });
+        if (rep.bloqueia) return { status: 200, ...dadosUnicosDb.respostaRepetido(rep.repetidos[0]), mensagem: `${rep.mensagem} Recuse a sugestão com o motivo.` };
+      }
+      // o nome (sem índice único) de novo, aqui dentro, com a faixa travada até o fim: outro pedido com o mesmo nome no mesmo instante espera e recusa
+      if (chave === "nome" && mudaAChave && (await dadosUnicosDb.nomeEmOutraFicha(rq, v.valor, Number(campo.MembroId))) != null) {
+        return { sucesso: false, status: 200, mensagem: `${dadosUnicos.CAMPOS.nome.este} já está em outra ficha. Recuse a sugestão com o motivo.`, campoRepetido: "nome" };
+      }
       await rq().input("id", sql.Int, campo.MembroId).input("v", tipoSql(c), v.valor).query(`UPDATE MembroReferencia SET ${c.coluna} = @v WHERE MembroId = @id`);
       await rq().input("c", sql.Int, campoId).input("por", sql.Int, visao.membroId)
         .query(`UPDATE SolicitacoesEdicaoCampos SET Status = N'APROVADO', DecididoPor = @por, DataDecisao = SYSUTCDATETIME() WHERE CampoId = @c AND Status = N'PENDENTE'`);
@@ -456,21 +514,28 @@ async function decidirCampo(pool, { visao, solicitacaoId, campoId, decisao, moti
     });
   } catch (e) {
     if (violouCpfUnico(e)) return { sucesso: false, status: 200, mensagem: `${MSG_CPF_REPETIDO} Recuse a sugestão com o motivo.` };
+    const campoRep = dadosUnicos.campoRepetidoDoErro(e);   // #124: gravado em outra ficha no mesmo instante
+    if (campoRep) return { sucesso: false, status: 200, mensagem: `${dadosUnicos.CAMPOS[campoRep].este} já está em outra ficha. Recuse a sugestão com o motivo.`, campoRepetido: campoRep };
     throw e;
   }
 }
 
 // Fecha o pedido quando nenhum campo dele está mais pendente (dentro da transação de quem decidiu o último). O CPF de um pedido decidido não fica inteiro guardado
 // no pedido (minimização: depois da decisão ele só serve de registro, e a ficha é o lugar do número).
+// As duas consultas vão pelo índice da solicitação (IX_SolicitacoesEdicaoCampos_Solicitacao, migração 178): cada decisão só toca as linhas do próprio
+// pedido. Sem a dica, a tabela pequena era varrida pela chave primária e o pedido esbarrava na linha do campo que OUTRA decisão segura (UPDLOCK) desde o
+// começo — duas decisões ao mesmo tempo davam impasse (achado na corrida da sugestão do e2e-108, reconferência de 09/12/2026). O SQL Server não aceita
+// FORCESEEK no alvo de um UPDATE nem a dica de índice fora do FROM: no UPDATE, INDEX no FROM com apelido; na leitura do NOT EXISTS, FORCESEEK.
 async function fecharSeDecidida(rq, solicitacaoId) {
   await rq().input("s", sql.Int, solicitacaoId).query(`
-    UPDATE SolicitacoesEdicaoCampos
-    SET ValorAnterior = CASE WHEN ValorAnterior IS NULL OR LEN(ValorAnterior) <> 11 THEN ValorAnterior ELSE N'***.' + SUBSTRING(ValorAnterior, 4, 3) + N'.' + SUBSTRING(ValorAnterior, 7, 3) + N'-**' END,
-        ValorProposto = CASE WHEN LEN(ValorProposto) <> 11 THEN ValorProposto ELSE N'***.' + SUBSTRING(ValorProposto, 4, 3) + N'.' + SUBSTRING(ValorProposto, 7, 3) + N'-**' END
-    WHERE SolicitacaoId = @s AND NomeCampo = N'cpf' AND Status <> N'PENDENTE'`);
+    UPDATE c
+    SET ValorAnterior = CASE WHEN c.ValorAnterior IS NULL OR LEN(c.ValorAnterior) <> 11 THEN c.ValorAnterior ELSE N'***.' + SUBSTRING(c.ValorAnterior, 4, 3) + N'.' + SUBSTRING(c.ValorAnterior, 7, 3) + N'-**' END,
+        ValorProposto = CASE WHEN LEN(c.ValorProposto) <> 11 THEN c.ValorProposto ELSE N'***.' + SUBSTRING(c.ValorProposto, 4, 3) + N'.' + SUBSTRING(c.ValorProposto, 7, 3) + N'-**' END
+    FROM SolicitacoesEdicaoCampos c WITH (INDEX(IX_SolicitacoesEdicaoCampos_Solicitacao))
+    WHERE c.SolicitacaoId = @s AND c.NomeCampo = N'cpf' AND c.Status <> N'PENDENTE'`);
   await rq().input("s", sql.Int, solicitacaoId).query(`
     UPDATE SolicitacoesEdicaoPessoa SET Status = N'CONCLUIDA'
-    WHERE SolicitacaoId = @s AND Status = N'PENDENTE' AND NOT EXISTS (SELECT 1 FROM SolicitacoesEdicaoCampos WHERE SolicitacaoId = @s AND Status = N'PENDENTE')`);
+    WHERE SolicitacaoId = @s AND Status = N'PENDENTE' AND NOT EXISTS (SELECT 1 FROM SolicitacoesEdicaoCampos WITH (FORCESEEK) WHERE SolicitacaoId = @s AND Status = N'PENDENTE')`);
 }
 
 module.exports = { lerFicha, camposParaSecretaria, gravarCampoSecretaria, gravarDoMembro, regrasDoMembro, sugerir, minhasSugestoes, lerAlteracoes, mudancasDaLinha,

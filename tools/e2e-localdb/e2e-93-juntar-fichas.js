@@ -121,8 +121,11 @@ async function principal() {
   ok(lvn.includes("930100-930500"), "a local vê a dupla da congregação dela (sem acento e sem maiúscula)", lvn);
   ok(!lvn.includes("930200-930600") && !lvn.includes("930300-930700"), "a local NÃO vê as duplas com uma ficha de fora", lvn);
   ok(!lvn.some((p) => p.includes("930400")), "nascimento diferente não é dupla");
-  const lar = pares(await lista("area1"));
-  ok(lar.includes("930100-930500") && lar.includes("930200-930600") && !lar.includes("930300-930700"), "a área vê as da área (não a que tem uma ficha de outra área)", lar);
+  const rar = await lista("area1"), lar = pares(rar);
+  // desde a rodada 37 (08/12/2026): a área também vê a dupla com uma ficha de outra área, para saber que existe, mas quem junta é a Geral
+  const deOutraArea = ((rar.body && rar.body.itens) || []).find((x) => x.a === 930300 && x.b === 930700);
+  ok(lar.includes("930100-930500") && lar.includes("930200-930600") && deOutraArea && deOutraArea.podeJuntar === false && deOutraArea.quemJunta === "GERAL",
+    "a área vê as da área e a que tem uma ficha de outra área (essa sem juntar: vai para a Geral)", lar);
   const lge = pares(await lista("geral"));
   ok(lge.includes("930100-930500") && lge.includes("930200-930600") && lge.includes("930300-930700"), "a Geral vê todas", lge);
   ok(pares(await lista("bp")).length === 0, "BP não vê nenhuma (a dupla dela tem a outra ficha fora)");

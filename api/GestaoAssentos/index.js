@@ -25,6 +25,7 @@ const { CATALOGOS_CARGOS_POR_ORGAO, ORGAOS_INCOMPATIVEIS, ARTIGOS_VEDACAO_PARENT
 const { existeParentescoAte2Grau } = require("../shared/parentesco");
 const { comConflito } = require("../shared/violacaoUnica");
 const { recusaDeCadeira } = require("../shared/estatuto");
+const { hojeBrasilia } = require("../shared/dataBrasilia");
 
 const TIPOS_VALIDOS = ["ORDENACAO", "FUNCAO"];
 
@@ -69,7 +70,7 @@ module.exports = comConflito(async function (context, req) {
     if (membroId) { request.input("membroId", sql.Int, auth.idDeRota(membroId)); condicoes.push("a.MembroId = @membroId"); }
     const where = condicoes.length ? `WHERE ${condicoes.join(" AND ")}` : "";
     const result = await request.query(`${SELECT_ASSENTO} ${where} ORDER BY o.Nome, m.Nome`);
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = hojeBrasilia();
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: result.recordset.map(a => comSituacaoEfetiva(a, hoje)) };
     return;
   }
@@ -95,8 +96,8 @@ module.exports = comConflito(async function (context, req) {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Essa cadeira já foi encerrada." } };
       return;
     }
-    await pool.request().input("id", sql.Int, assentoId).input("motivo", sql.NVarChar(200), motivoEncerramento)
-      .query(`UPDATE Assentos SET DataFim = CAST(SYSUTCDATETIME() AS DATE), MotivoEncerramento = @motivo WHERE AssentoId = @id AND DataFim IS NULL`);
+    await pool.request().input("id", sql.Int, assentoId).input("motivo", sql.NVarChar(200), motivoEncerramento).input("hoje", sql.Date, hojeBrasilia())
+      .query(`UPDATE Assentos SET DataFim = @hoje, MotivoEncerramento = @motivo WHERE AssentoId = @id AND DataFim IS NULL`);
     await registrarAuditoria({
       tabela: "Assentos", registroId: assentoId, acao: "Encerrou cadeira", usuarioId: usuario.membroId,
       dadosAntes: antes.recordset[0], dadosDepois: { motivoEncerramento }
@@ -205,13 +206,13 @@ module.exports = comConflito(async function (context, req) {
       .input("orgaoId", sql.Int, orgaoId)
       .input("tipoAssento", sql.NVarChar(30), tipoAssento)
       .input("cargoOuFuncao", sql.NVarChar(100), cargoOuFuncao || null)
-      .input("dataInicio", sql.Date, dataInicio || null)
+      .input("dataInicio", sql.Date, dataInicio || hojeBrasilia())
       .input("duracaoMeses", sql.Int, duracaoMeses != null && duracaoMeses !== "" ? Number(duracaoMeses) : null)
       .query(`INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio, DataTerminoPrevisao)
               OUTPUT INSERTED.AssentoId
               VALUES (@orgaoId, @membroId, @tipoAssento, @cargoOuFuncao,
-                      COALESCE(@dataInicio, CAST(SYSUTCDATETIME() AS DATE)),
-                      CASE WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, COALESCE(@dataInicio, CAST(SYSUTCDATETIME() AS DATE))) END)`);
+                      @dataInicio,
+                      CASE WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, @dataInicio) END)`);
     const assentoId = result.recordset[0].AssentoId;
 
     await registrarAuditoria({

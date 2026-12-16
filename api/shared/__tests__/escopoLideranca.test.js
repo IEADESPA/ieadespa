@@ -151,6 +151,34 @@ describe("o escopo precisa ser coerente com o papel", () => {
   });
 });
 
+// Login novo (issue #120, 03/12/2026): cada pessoa entra com a SUA senha; dar o cargo não cria nem troca senha (a "senha do cargo" acabou). Quem ainda não
+// tem a senha própria recebe a senha provisória da secretaria (GestaoPinMembro), que só serve para criar a dela.
+describe("dar o cargo não mexe em senha", () => {
+  test("cargo novo sem senha: concedido, sem gravar a senha do cargo", async () => {
+    banco();
+    const r = await chamar({ corpo: concede({ senha: undefined }) });
+    expect(r.body.sucesso).toBe(true);
+    const ins = gravacoes().find((c) => /INSERT INTO Lideranca/.test(c.sql));
+    expect(ins).toBeTruthy();
+    expect(ins.sql).not.toMatch(/SenhaHash/);
+    expect(ins.inputs.senhaHash).toBeUndefined();
+  });
+  test("a senha mandada por uma tela antiga é ignorada: não vira senha de ninguém nem desbloqueia", async () => {
+    banco({ lideranca: [{ LiderancaId: 1, PapelId: 2, EscopoTipo: "CONGREGACAO", EscopoId: 7 }] });
+    const r = await chamar({ corpo: concede({ senha: "Senha#2026" }) });
+    expect(r.body.sucesso).toBe(true);
+    for (const c of gravacoes()) expect(c.sql).not.toMatch(/SenhaHash/);
+    expect(JSON.stringify(mockConsultas.map((c) => c.inputs))).not.toMatch(/Senha#2026|s1:|\$2/);
+    expect(mockConsultas.filter((c) => /SET Falhas = 0, BloqueadoAte = NULL/.test(c.sql))).toHaveLength(0);
+  });
+  test("em lote, sem senha: concedido a cada um", async () => {
+    banco();
+    const r = await chamar({ ligado: { membroId: "lote" }, corpo: { membroIds: [20], papelId: 2, escopoTipo: "CONGREGACAO", escopoId: 7 } });
+    expect(r.body.sucesso).toBe(true);
+    expect(gravacoes().filter((c) => /INSERT INTO Lideranca/.test(c.sql))).toHaveLength(1);
+  });
+});
+
 describe("linha antiga incoerente", () => {
   const antiga = [{ LiderancaId: 1, PapelId: 2, EscopoTipo: "GLOBAL", EscopoId: null }];       // Dirigente com escopo Global (o padrão antigo)
   test("só redefinir a senha (papel e escopo iguais) continua possível", async () => {

@@ -214,8 +214,8 @@ function paginar(eventos, consulta = {}) {
   return { itens: eventos.slice(inicio, inicio + porPagina), total: eventos.length, pagina, porPagina };
 }
 
-// Data do UTC para o dia de Brasília (UTC-3, sem horário de verão desde 2019) — para os carimbos DATETIME2 (credencial).
-const DIA_BR = (col) => `CONVERT(varchar(10), DATEADD(HOUR, -3, ${col}), 120)`;
+// Data do UTC para o dia de Brasília — para os carimbos DATETIME2 (credencial).
+const { diaBrasiliaSql: DIA_BR } = require("./dataBrasilia");
 
 // UMA ida ao banco: todos os SELECTs no mesmo lote (recordsets na ordem abaixo). Disciplina e abandono só entram no lote quando quem vê pode vê-los.
 async function lerFontes(pool, sql, membroId, { disciplina = false } = {}) {

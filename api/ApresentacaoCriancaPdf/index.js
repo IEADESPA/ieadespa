@@ -22,7 +22,8 @@ function fmtData(iso) {
 }
 
 module.exports = async function (context, req) {
-  const usuario = auth.exigirPermissao(req, context, "pessoas");
+  // #147: emitir é ato (a 1ª emissão grava o protocolo): pede "pessoas" de verdade; quem só vê ("pessoas_ver") recebe o 403 de sempre
+  const usuario = auth.exigirPermissaoParaAgir(req, context, "pessoas");
   if (!usuario) return;
 
   const apresentacaoId = auth.idDeRota(context.bindingData.id);

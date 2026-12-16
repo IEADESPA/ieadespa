@@ -8,6 +8,57 @@ Escrito em 26/11/2026 (missão C da fase 10). As ferramentas estão em
 [`tools/ensaio-importacao/`](../../tools/ensaio-importacao/README.md). **Este roteiro não roda nada sozinho:** cada passo na
 nuvem é feito pela conversa principal, com o OK do responsável.
 
+> **Mudou em 08/12/2026 (decisão do Presidente, `docs/gestao/MUDANCAS.md`):** o ensaio roda **neste computador**, num banco
+> de teste, com **300 pessoas inventadas mas realistas** (item 0), e a importação de verdade passa para **30/12/2026**, feita
+> por ele **direto na produção**. Os itens 2 a 5 e 7 (o ensaio na homologação em 05/12 e a importação de 16 a 18/12) ficam
+> como registro do plano de antes; os itens 6, 8 e 9 continuam valendo para o dia 30/12.
+
+## 0. O ensaio com 300 pessoas inventadas (#79, 10/12/2026)
+
+**Como rodar** (no banco de teste do computador, com a trava do banco de teste; base `cenario-prod-membros`, a da produção):
+
+```bash
+(cd tools/e2e-localdb && ENSAIO_LINHAS=300 ENSAIO_REALISTA=1 BASE=cenario-prod-membros \
+  bash rodar.sh roteiro ../ensaio-importacao/ensaio-localdb.js)
+```
+
+**A massa** (`gerar-massa.js --realista`, no formato das 11 colunas do sistema pago, que não traz endereço): além dos casos
+difíceis de sempre (matrícula zerada, vazia ou repetida, congregação desconhecida, aspas, acentos e datas ruins), a variedade de
+uma igreja de verdade:
+
+| O caso | Quantos | O que tem de acontecer |
+| --- | --- | --- |
+| Famílias (mãe, pai e filhos) dividindo o celular, escrito de jeitos diferentes | 8 famílias, 28 pessoas | Entram todas; o celular fica só na de menor matrícula, as outras entram sem ele, com o aviso |
+| A mesma pessoa com duas matrículas (a transferência cadastrada de novo), o nome escrito de outro jeito | 4 duplas (1 com CPF) | Com o mesmo CPF, a segunda vira possível repetida; sem CPF, as duas entram (veja o achado) |
+| Pessoas diferentes com o mesmo primeiro e último nome | 3 pares | Entram as duas |
+| O mesmo nome escrito sem acento e em maiúsculas, de outra pessoa | 2 pares | Entra a de menor matrícula; a outra fica de fora pelo nome repetido (#124) |
+| Sem o nascimento ou sem o sexo | 5 | Entram assim mesmo |
+| Pessoas que já têm ficha no sistema (pelo CPF ou pelo nome completo) | 10 | As fichas delas ficam como estavam |
+
+**O resultado medido** (10/12/2026, base `cenario-prod-membros`, banco de teste do computador): **39/39 verificações**.
+
+| O quê | Medido |
+| --- | --- |
+| A prévia | 232 ms, 14 idas ao banco; o resumo bateu com o gabarito (300 linhas, 24 de fora, 12 com a próxima matrícula, 10 possíveis repetidas, 9 de fora pelo nome, 30 sem o celular ou o e-mail repetido) |
+| A confirmação | 64 ms (sem o fator recente, 428) |
+| Os lotes | 2 lotes, 5,8 s no total (o maior, 4,0 s); 440 idas ao banco por lote, em média |
+| No fim | 276 fichas em arrolamento; as pendências: 276 de arrolamento, 12 de número, 10 de possível repetida |
+| A consulta que mais leu | 3.390 páginas numa execução (o teto é 100 mil) |
+| O juntar e o desfazer (item 6) | Um par marcado pela importação juntou e desfez pela rota, mandando o `DISABLE TRIGGER` e o `SET IDENTITY_INSERT`; tudo voltou como era |
+
+**A conferência depois**, que o ensaio faz no banco caso a caso: as famílias inteiras e o celular numa ficha só; a mesma pessoa
+com o mesmo CPF marcada como possível repetida; os homônimos dentro; o nome sem acento de fora; as sem nascimento ou sexo dentro;
+as fichas que já existiam sem nenhuma mudança no CPF, no celular e no e-mail; nenhum nome, celular ou e-mail repetido depois.
+
+**Os critérios de parada (item 8) no ensaio:** nenhuma chamada com erro; as contas iguais ao gabarito; nenhuma consulta acima de
+100 mil páginas; o juntar e o desfazer funcionando. Ficam para a nuvem, porque só ela responde: a leitura da permissão nos dois
+bancos (item 6) e a CPU e a E/S do banco durante os lotes (no dia 30/12, na produção). O tempo das 6 mil pessoas está no item 1.
+
+**O achado (a regra de hoje):** a mesma pessoa cadastrada duas vezes no sistema pago, com o nome escrito diferente e **sem
+CPF**, entra **duas vezes, sem aviso** (3 duplas no ensaio). A importação só marca possível repetida pela matrícula repetida ou
+pelo CPF, e a lista de Fichas repetidas pede o mesmo nome completo e o mesmo nascimento. Exemplo: "Ana da Silva Costa Lima"
+(Congregação A) e "Ana da Silva C. Lima" (Congregação B), nascidas no mesmo dia. É a pergunta 6 do item 10.
+
 ## 1. O que já foi provado no computador (LocalDB, 26/11/2026)
 
 A massa fictícia tem 6 mil pessoas no formato da planilha do sistema pago, com os casos difíceis plantados: matrícula zerada,
@@ -152,19 +203,31 @@ Duas formas de levar o resultado à produção (decisão da conversa principal):
     --family Gen5 --capacity 1 --min-capacity <o mínimo anotado> --auto-pause-delay 60 --max-size <o teto anotado>
   ```
 
-## 6. A prova da permissão de ALTER (juntar fichas)
+## 6. A prova da permissão de ALTER (juntar fichas, #110)
 
-Juntar fichas desliga por um instante a proteção do histórico (`DISABLE TRIGGER`). Isso exige a permissão de ALTER nas
-tabelas, e ela nunca foi provada no Azure.
+Juntar desliga por um instante a proteção do histórico das tabelas com gatilho (`DISABLE TRIGGER`), e o desfazer devolve as
+linhas arquivadas com o número de antes (`SET IDENTITY_INSERT`). Os dois pedem a permissão de ALTER na tabela. **Um par como a
+importação deixa** (só a ficha e as pendências) **não manda nenhum dos dois:** junta e desfaz com ou sem a permissão, e por isso
+não prova nada (revisão de 01/12/2026). E o desfazer **não tem botão na tela**: é a rota `POST /api/fichas-repetidas/desfazer`,
+só da Secretaria Geral, com a confirmação recente.
 
-- **A prova:** em Membros → Cuidados → Fichas repetidas, escolha um par que a importação marcou como possível repetida.
-  Junte as duas, confira a ficha que ficou e use "desfazer a junção".
-- **Deu certo:** o ALTER existe para o usuário do banco da homologação.
-- **Falhou** com "O banco não deixou desligar a proteção do histórico": falta o ALTER. A importação pode ir; o juntar
-  espera a permissão, que se dá no banco com o OK do responsável.
-- **Para valer na produção:** confirmar se a produção e a homologação usam o **mesmo usuário do SQL** (o `SECRETS.md` fala
-  de uma senha só no servidor). Se for o mesmo, a prova da homologação vale para a produção. Se não, a primeira junção na
-  produção é a prova, logo depois da importação grande, com o "desfazer" à mão.
+A prova tem duas partes:
+
+1. **A leitura, que não muda nada no banco.** A tarefa manual do GitHub "Sistema - permissão do banco do juntar fichas (só
+   leitura)" (`.github/workflows/sistema-permissao-juntar.yml`), uma vez com `homologacao` e outra com `producao`. Ela pergunta
+   ao banco a permissão de quem está conectado, no esquema e em cada tabela, e imprime só números. **Vale a última linha:**
+   "PERMISSAO OK" ou "FALTA O ALTER (...)". Se o firewall do banco recusar o runner, é só disparar de novo. Ela usa o segredo da
+   conexão do deploy, que é o mesmo que o aplicativo usa (`SECRETS.md`: uma senha só no servidor SQL, gravada no aplicativo, no
+   GitHub e no cofre). Quem dispara: a conversa principal, avisando o responsável.
+2. **O par que exercita os dois comandos**, no ensaio do computador (`tools/ensaio-importacao/ensaio-localdb.js`, no fim): um par
+   de possíveis repetidas da importação ganha um consentimento de comunicação na ficha que sai e as duas entram no mesmo
+   ministério (`tools/ensaio-importacao/par-juntar.js`). O ensaio junta e desfaz pela rota de verdade e confere que o juntar mandou
+   o `DISABLE TRIGGER` e o desfazer, o `SET IDENTITY_INSERT`. O roteiro `tools/e2e-localdb/e2e-110-permissao-juntar.js` prova que a
+   leitura e o par dizem a mesma coisa: com o mesmo par, a junção falha sem o ALTER e passa com o ALTER no esquema.
+
+- **PERMISSAO OK nos dois bancos:** o juntar e o desfazer funcionam na nuvem.
+- **FALTA O ALTER:** a importação pode ir; o juntar espera a permissão, que se dá no banco com o OK do responsável
+  (`GRANT ALTER ON SCHEMA::dbo TO <o usuário da API>`). Nada estraga enquanto isso: a junção que falha volta inteira.
 
 ## 7. Como desfazer na homologação
 
@@ -192,14 +255,15 @@ item 5 mostra).
 - o resultado bate com o gabarito: as importadas, as de fora e as pendências;
 - o banco fica com a CPU e a E/S de log médias abaixo de 80% durante os lotes (no Basic, o DTU médio abaixo de 90%);
 - nenhuma consulta lê mais de 100 mil páginas numa execução (a consulta do Query Store do item 4, passo 8);
-- juntar e desfazer a junção funcionam.
+- a leitura da permissão diz "PERMISSAO OK" na homologação e na produção, e o par do ensaio junta e desfaz mandando os
+  dois comandos (item 6).
 
 **Não vai**, se acontecer qualquer um destes:
 
 - chamadas com erro ou tempo esgotado, mais de 3 seguidas, ou a importação presa;
 - as 6 mil pessoas levam mais de 90 min;
 - alguma conta diferente do gabarito (é defeito: corrigir antes de 16/12);
-- o juntar recusado por falta de ALTER (só o juntar não vai; a importação pode ir).
+- a leitura diz "FALTA O ALTER" (só o juntar não vai; a importação pode ir).
 
 **Se não for**, nesta ordem, até 16/12:
 
@@ -226,7 +290,8 @@ corrigem antes de 16/12. A importação de verdade é feita direto na produção
 
 1. **A planilha do ensaio.** O plano fala de "a planilha do sistema pago para o ensaio de 05/12". A proposta deste roteiro:
    no ensaio, só a fictícia; a real só na conferência local (item 9).
-2. **O mesmo usuário do SQL** na produção e na homologação? É o que diz se a prova do ALTER vale para a produção (item 6).
+2. **Respondida pela leitura (#110):** a tarefa do GitHub confere cada banco com o segredo dele, então não depende de a produção e a
+   homologação usarem o mesmo usuário (item 6).
 3. **Respondida (ele, 26/11/2026): "Novo vai direto no sistema novo".** Há só a importação grande, de 16 a 18/12; não existe
    a importação complementar de 29 e 30/12. Depois da importação grande, cadastro novo só no sistema novo (as matrículas
    novas se liberam sozinhas quando ela conclui). Continua como está: depois de uma importação concluída, a prévia recusa
@@ -235,3 +300,9 @@ corrigem antes de 16/12. A importação de verdade é feita direto na produção
 4. **O limite de 45 s por chamada** é uma anotação, não uma medida. Com o orçamento de 10 s ele deixa de decidir, mas a prévia
    (uma chamada só) ainda depende dele.
 5. **O Basic durante o ensaio** (item 5, forma B): sim ou não.
+6. **A mesma pessoa com duas matrículas, o nome diferente e sem CPF** (o achado do item 0). Enquanto ele não decide, fica como
+   está (a). As opções:
+   - (a) como está: entram as duas, e a secretaria junta quando perceber (em Fichas repetidas, o botão "Marcar como repetidas" e depois juntar);
+   - (b) a importação marca como **possível repetida** quem tem o mesmo primeiro e o mesmo último nome **e** o mesmo
+     nascimento, mesmo com matrículas diferentes. As duas entram do mesmo jeito; a segunda ganha a pendência para a secretaria
+     conferir. Os homônimos de nascimento diferente não são marcados. É uma mudança pequena na regra da prévia, com teste.

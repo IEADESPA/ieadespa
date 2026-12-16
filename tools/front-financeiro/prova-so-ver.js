@@ -120,4 +120,30 @@ module.exports = async function provarSoVer(f) {
     ok(gravacoes(s.api).length === 0, `${tela.nome}: quem só vê não manda nada que grava ao servidor`, gravacoes(s.api));
     await fechar(s, `${tela.nome}, quem só vê`);
   }
+
+  // ---- o Contador no celular (#168, o n3 da reconferência da 2ª leva): o 036b1b5f levou ao celular o que o notebook tem (mandar o pacote, o
+  // escritório e o ano passado), com o mesmo soVe. Em cada largura de celular, a Geral vê cada botão de gravar (o rótulo procurado é o de verdade)
+  // e quem só vê não vê nenhum, nem manda nada que grava. O layout é o do celular (sem as duas colunas do notebook).
+  const CONTADOR_GRAVA = [/^Mandar o pacote/, /^Trocar o escritório/, /^Cadastrar o escritório/, /^Anotar:/, /^Mandar ao contador$/];
+  const CONTADOR_DA_GERAL = [/^Mandar o pacote/, /^Trocar o escritório/, /^Anotar:/];
+  const doNotebook = (page) => page.evaluate(() => document.querySelector("#financeiroRaiz .dois") !== null);
+  for (const largura of [360, 390, 412]) {
+    const nome = `Para o contador, celular de ${largura} px`;
+    let s = await abrir("geral", `celular-${largura}`);
+    await irItem(s, "Relatórios", "Para o contador");
+    let r = await rotulos(s.page);
+    ok(!(await doNotebook(s.page)), `${nome}: a tela é a do celular`);
+    for (const p of CONTADOR_DA_GERAL) ok(achados(r, [p]).length > 0, `${nome}: a Geral vê "${p.source.slice(1)}" (o rótulo da prova é o da tela)`, r.slice(0, 30));
+    await fechar(s, `${nome}, a Geral`);
+
+    s = await abrir("soVer", `celular-${largura}`);
+    await irItem(s, "Relatórios", "Para o contador");
+    r = await rotulos(s.page);
+    const t = await textoTela(s.page);
+    ok(!(await doNotebook(s.page)), `${nome}: quem só vê também abre a tela do celular`);
+    ok(t.length > 40 && !/Você não tem acesso|Sem permissão/.test(t), `${nome}: quem só vê abre a tela`, t.slice(0, 200));
+    ok(achados(r, CONTADOR_GRAVA).length === 0, `${nome}: quem só vê não tem botão de mandar, de trocar o escritório nem de anotar`, achados(r, CONTADOR_GRAVA));
+    ok(gravacoes(s.api).length === 0, `${nome}: quem só vê não manda nada que grava ao servidor`, gravacoes(s.api));
+    await fechar(s, `${nome}, quem só vê`);
+  }
 };

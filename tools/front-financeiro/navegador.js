@@ -371,8 +371,9 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
 }
 
 let nav, srv;
+// disp: "notebook" (1280 px), "celular" (390 px) ou "celular-<largura>" (o celular estreito e o largo: 360 e 412, a prova de quem só vê, #168)
 async function abrir(nivel, disp, opcoes = {}) {
-  const [largura, altura] = disp === "notebook" ? [1280, 800] : [390, 796];
+  const [largura, altura] = disp === "notebook" ? [1280, 800] : [Number(String(disp).split("-")[1]) || 390, 796];
   const ctx = await nav.createBrowserContext();
   const page = await ctx.newPage();
   await page.setViewport({ width: largura, height: altura, isMobile: largura < 700, hasTouch: largura < 700 });

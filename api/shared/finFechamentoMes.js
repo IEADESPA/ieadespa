@@ -14,6 +14,7 @@
 //   pelo voto (outra rodada). A diferença da parte da Geral entra no próprio mês reaberto, com o acerto no novo fechamento (regra 1 de 08/12).
 // Valores em centavos; dias "AAAA-MM-DD"; meses "AAAA-MM".
 const L = require("./finLancamentos");
+const RP = require("./finRepasses");
 
 /** quantos conselheiros têm de concordar (a maioria dos 3 titulares) */
 const MAIORIA = 2;
@@ -205,13 +206,32 @@ function validarPrestacao(d, { mes }) {
 /** os relatórios fechados que entram no fechamento do mês: os dele e os atrasados de antes que ainda não entraram em outro fechamento */
 const relatoriosDoFechamento = ({ mes, relatorios, jaRetratados }) => relatorios.filter((r) => r.mes <= mes && !jaRetratados.has(r.repasseId));
 
-/** o acerto da reabertura: a diferença da parte da Geral de cada relatório entre o retrato antigo e o novo (sem diferença, nada) */
-function acertosDaReabertura(antigo, novo) {
+/** o acerto da reabertura: a diferença da parte da Geral de cada relatório entre o retrato antigo e o novo. Sem diferença, nada; o relatório com
+ *  folha corrigida na reabertura (`corrigidos`: "congregacaoId|mes") sai mesmo assim, com a diferença zero: ele foi refeito (#159) */
+function acertosDaReabertura(antigo, novo, corrigidos = new Set()) {
   const chave = (x) => `${x.congregacaoId}|${x.mes}`;
   const antes = new Map(antigo.map((x) => [chave(x), x.parteGeral]));
-  return novo.filter((x) => antes.has(chave(x)) && antes.get(chave(x)) !== x.parteGeral)
+  return novo.filter((x) => antes.has(chave(x)) && (antes.get(chave(x)) !== x.parteGeral || corrigidos.has(chave(x))))
     .map((x) => ({ congregacaoId: x.congregacaoId, mes: x.mes, antes: antes.get(chave(x)), depois: x.parteGeral, diferenca: x.parteGeral - antes.get(chave(x)) }));
 }
+
+// ---- o mês reaberto (#159, 16/12/2026) ----
+
+/** a folha que já foi num repasse aceito: o recibo dado não muda, e ela só se corrige pela Tesouraria Geral com o mês em que o relatório dela entrou
+ *  (`retrato`: { mes, estado } do fechamento que o retratou; null: ainda sem fechamento) reaberto pelo Conselho Fiscal */
+function corrigirFolhaDoRepasse({ geral, folha, retrato }) {
+  if (!geral) return { ok: false, mensagem: `A folha ${folha} já foi num repasse à Tesouraria Geral: ela não se corrige mais por aqui.` };
+  if (!retrato || retrato.estado !== "reaberto") return { ok: false, mensagem: `A folha ${folha} já foi num repasse aceito: ela só se corrige com o mês reaberto pelo Conselho Fiscal.` };
+  return { ok: true, mes: retrato.mes };
+}
+
+/** o relatório refeito pelas folhas no novo fechamento: a mesma conta do último repasse (finRepasses.fechamento: o líquido e os 60% da Geral) */
+function relatorioRefeito({ dizimos, ofertaCulto, ofertaVoluntaria, despesas }) {
+  return { dizimos, ofertaCulto, ofertaVoluntaria, ...RP.fechamento({ arrecadado: dizimos + ofertaCulto + ofertaVoluntaria, despesas }) };
+}
+
+/** "Refeito em 20/02/2027, depois da reabertura" (o dia do novo fechamento, "AAAA-MM-DD") */
+const marcaRefeito = (dia) => `Refeito em ${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}, depois da reabertura`;
 
 // ---- a reabertura ----
 
@@ -258,5 +278,6 @@ module.exports = {
   mesDaAuditoria, situacaoDaNota, validarConferencia, validarResposta,
   validarPedidoCorrecao, validarVotoCorrecao, apurarCorrecao,
   estadoDoMes, listaDoFechamento, validarVotoFechamento, apurarFechamento, validarPrestacao, relatoriosDoFechamento, acertosDaReabertura,
+  corrigirFolhaDoRepasse, relatorioRefeito, marcaRefeito,
   validarPedidoReabertura, validarVotoReabertura, validarMinisterio, apurarReabertura
 };

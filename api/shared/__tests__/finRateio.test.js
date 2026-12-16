@@ -194,3 +194,18 @@ describe("as mensagens e o último estorno", () => {
     expect(r.mesDoPeriodo("2027-01-01")).toBe("2027-01-01");
   });
 });
+
+// #159 (16/12/2026): o acerto da reabertura sai dos 3 centros da Geral (ou entra neles) na proporção do rateio, no dia do novo fechamento
+describe("#159: o acerto da reabertura nos 3 centros da Geral", () => {
+  test("a parte da Geral que caiu R$ 60,00 (o exemplo do plano): Presidente − 16,20, Tesouro Geral − 36,00, Convenção − 7,80", () => {
+    expect(r.movimentosDoAcerto(-c(60))).toEqual([
+      { centro: "GERAL_PRESIDENTE", valor: -c(16.2) }, { centro: "GERAL_TESOURO", valor: -c(36) }, { centro: "GERAL_CONVENCAO", valor: -c(7.8) }]);
+  });
+  test("a parte que subiu entra nos centros; o centavo do arredondamento fica no Tesouro Geral; sem diferença, nada", () => {
+    expect(r.movimentosDoAcerto(c(60))).toEqual([
+      { centro: "GERAL_PRESIDENTE", valor: c(16.2) }, { centro: "GERAL_TESOURO", valor: c(36) }, { centro: "GERAL_CONVENCAO", valor: c(7.8) }]);
+    expect(r.movimentosDoAcerto(-1)).toEqual([{ centro: "GERAL_TESOURO", valor: -1 }]);
+    expect(r.movimentosDoAcerto(0)).toEqual([]);
+    for (const d of [-123457, -3, 7, 99999]) expect(r.movimentosDoAcerto(d).reduce((t, m) => t + m.valor, 0)).toBe(d);
+  });
+});

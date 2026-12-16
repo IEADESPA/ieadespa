@@ -570,7 +570,8 @@ export interface PainelCaixa {
 
 // ---- o saldo de cada congregação na Geral (parte 7; r26-saldo-congregacoes e o saldo de abertura do r27) ----
 
-export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "parte";
+/** "acerto" (#159): a diferença da parte da Geral no novo fechamento de um mês reaberto, que volta à congregação (+) ou sai dela (−) */
+export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "parte" | "acerto";
 /** uma linha do extrato sem mês: o dia ("02 a 08/01"), o que aconteceu e o saldo depois dela (centavos) */
 export interface LinhaExtrato {
   readonly tipo: TipoLinhaExtrato;
@@ -784,7 +785,8 @@ export interface PainelDepartamentos {
   /** quantas entradas e saídas há no mês (o aviso "As 20 mais novas de 35.") */
   readonly totais: { readonly entradas: number; readonly saidas: number };
 }
-export type TipoMovimentoCentro = "ABERTURA" | "ENTRADA" | "SAIDA" | "ESTORNO" | "RATEIO" | "REPASSE";
+/** "ACERTO" (#159): a diferença da parte da Geral no novo fechamento de um mês reaberto, nos 3 centros da Geral */
+export type TipoMovimentoCentro = "ABERTURA" | "ENTRADA" | "SAIDA" | "ESTORNO" | "RATEIO" | "REPASSE" | "ACERTO";
 /** uma linha do livro de um centro: o saldo depois dela; o comprovante; se foi estornada e se ainda se estorna */
 export interface LinhaLivroCentro {
   readonly id: number;

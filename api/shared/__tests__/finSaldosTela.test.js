@@ -41,6 +41,12 @@ describe("as linhas do extrato", () => {
     expect([T.destaqueDaLinha(linha("parte", -1)), T.destaqueDaLinha(linha("abertura", 1)), T.destaqueDaLinha(linha("pix", 1)), T.destaqueDaLinha(linha("relatorio", -1))])
       .toEqual(["rel", "abr", "", ""]);
   });
+  test("#159: a linha do acerto da reabertura fica em destaque como a parte da Geral, com o sinal e a cor de quem entra ou sai", () => {
+    const acerto = linha("acerto", 6000, { dia: "20/02", titulo: "Acerto da reabertura de janeiro", detalhe: "o relatório refeito", detalheLocal: "o relatório refeito" });
+    expect([T.destaqueDaLinha(acerto), T.valorDaLinha(acerto), T.tomDaLinha(acerto)]).toEqual(["rel", "+ 60,00", "entra"]);
+    expect([T.valorDaLinha({ ...acerto, valor: -3000 }), T.tomDaLinha({ ...acerto, valor: -3000 })]).toEqual(["− 30,00", "sai"]);
+    expect(T.linhaDeBaixo(acerto, "geral")).toBe("20/02 · o relatório refeito");
+  });
   test("a tela: a ajuda diz que a parte da Geral sai quando a Geral confere o repasse (não mais quando o relatório fecha); a linha tem chave própria", () => {
     const tela = fs.readFileSync(path.join(PASTA, "telas", "Saldos.svelte"), "utf8");
     expect(tela).not.toMatch(/relatório fecha|Relatório fechado: sai/);

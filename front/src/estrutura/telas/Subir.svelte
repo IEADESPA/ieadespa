@@ -1,8 +1,9 @@
 <!-- "O 2º PASSA A 1º" (F6e, r36-vago "subir"): o cargo do 1º acabou por causa e quem põe o cargo (o dirigente, na diretoria da congregação)
      confirma que o 2º sobe. "Quem sobe" (a pessoa, "2º tesoureiro › 1º tesoureiro até 31/12" e a marca "Confirmo que..."), o termo de posse novo
      com as 4 assinaturas, "O que vai acontecer" e o "Confirmar". O desenho dizia "Confirmar com o meu PIN": o PIN não existe mais (a senha, decisão
-     final de 08/12/2026), e confirmar a subida não pede senha, como o "Dar a posse". Confirmado, o painel troca o aviso ("2º tesoureiro vago:
-     escolher quem"). O servidor confere de novo quem pode, o 1º vago e o 2º no cargo (GET e POST estrutura/subir/{mandatoId}). -->
+     final de 08/12/2026), e confirmar a subida pede a confirmação reforçada, como o "Dar a posse" (a chave do aparelho: o servidor responde 428 até
+     ela; o portão de 15/12/2026, I-2). Confirmado, o painel troca o aviso ("2º tesoureiro vago:
+     escolher quem"). O servidor confere de novo quem pode (a pessoa com a medida cautelar, só a Geral), o 1º vago e o 2º no cargo (GET e POST estrutura/subir/{mandatoId}). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";

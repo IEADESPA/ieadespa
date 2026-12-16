@@ -109,8 +109,8 @@ async function congregacoesDoEscopo(pool, usuario) {
 }
 
 // A planilha de um mês de uma congregação (já conferida no escopo pela rota): as linhas, a próxima folha, os totais e a tira do bloco.
-// `podeLancar`: a sessão lança (a congregação ou a Geral); a área só vê.
-async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false }) {
+// `podeLancar`: a sessão lança (a congregação ou a Geral); a área só vê. `corrige` (#159): a Geral com o financeiro de verdade (não o só ver)
+async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false, corrige = false }) {
   const c = (await pool.request().input("c", sql.Int, congregacaoId).query(`
     SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @c`)).recordset[0];
   if (!c) return { naoExiste: true };
@@ -177,8 +177,9 @@ async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false })
   const [contagem, comPix] = pix.recordsets;
   const ligadas = comPix.filter((x) => x.Lancado === null).map((x) => ({ folha: Number(x.Folha), membroId: Number(x.MembroId), membro: x.Membro, valor: regra.centavosDoBanco(x.Valor) }));
   const pixLancado = new Set(comPix.filter((x) => x.Lancado !== null).map((x) => Number(x.Folha)));
-  // #159: a Tesouraria Geral corrige a folha de um repasse aceito com o mês dele reaberto pelo Conselho Fiscal (a tela mostra "Corrigir" nela)
-  const reabertas = geral && podeLancar
+  // #159: a Tesouraria Geral corrige a folha de um repasse aceito com o mês dele reaberto pelo Conselho Fiscal (a tela mostra "Corrigir" nela);
+  // a Geral que só vê não corrige, e a planilha dela não marca (o M8 do portão)
+  const reabertas = geral && podeLancar && corrige
     ? new Set([...(await retratosDasFolhas(() => pool.request(), p.linhas.filter((l) => l.situacao === "lancada").map((l) => l.folha))).entries()]
       .filter(([, x]) => x.estado === "reaberto").map(([f]) => f))
     : new Set();

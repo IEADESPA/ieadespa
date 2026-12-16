@@ -50,6 +50,7 @@ function sessoes() {
   S = {
     geral: GERAL(TESOUREIRO_GERAL, ["financeiro"]),
     geralSemNada: GERAL(TESOUREIRO_GERAL, ["pessoas"]),
+    geralSoVe: GERAL(TESOUREIRO_GERAL, ["financeiro_ver"]),
     local: LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Vila Nova E2E"]),
     area: LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Central E2E", "Vila Nova E2E"], "AREA"),
     ana: LIDER(CF_ANA, ["conselho_fiscal"], ["Central E2E"]),
@@ -213,6 +214,10 @@ const reais = (v) => Number(v).toFixed(2);
     "a planilha da Geral marca as 4 folhas de Vila Nova (Corrigir)", corrigiveis(await planilha(S.geral, VILA_NOVA)));
   ok(corrigiveis(await planilha(S.local, VILA_NOVA)).length === 0, "a planilha da congregação não marca nenhuma");
   ok(corrigiveis(await planilha(S.area, VILA_NOVA)).length === 0, "a planilha da área não marca nenhuma");
+  const soVe = await planilha(S.geralSoVe, VILA_NOVA);
+  ok(soVe.status === 200 && (soVe.body.linhas || []).length > 0 && corrigiveis(soVe).length === 0, "a planilha da Geral que só vê (financeiro_ver) não marca nenhuma (o M8 do portão)",
+    corrigiveis(soVe));
+  ok((await corrigir(S.geralSoVe, correcao(70054))).status === 403, "a Geral que só vê não corrige: 403");
   antes = await retrato();
   r = await corrigir(S.local, correcao(70054));
   ok(r.status === 422 && /não se corrige mais por aqui/.test(r.body.mensagem), "a congregação ainda não corrige (422)", r.body);

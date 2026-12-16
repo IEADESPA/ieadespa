@@ -434,9 +434,16 @@ const reais = (v) => Number(v).toFixed(2);
   r = await POST(HP, "mandar", S.local, { congregacaoId: VILA_NOVA, vaiLevar: "0,01", ultimo: false });
   ok(r.status === 422 && r.body.mensagem === "Em espécie, Vila Nova E2E tem R$ 0,00 para levar: confira o valor.", "levar espécie que ela não tem: recusado, com R$ 0,00", r.body);
   r = await POST(HP, "mandar", S.local, { congregacaoId: VILA_NOVA, vaiLevar: "0,00", ultimo: false });
-  // o roteiro não tem folha nova: o mandar passa da espécie e para no "nada lançado" (antes, parava na espécie)
+  // sem folha nova, o mandar passa da espécie e para no "nada lançado" (antes, parava na espécie)
   ok(r.status === 422 && /^Nada lançado em janeiro desde o último repasse/.test(r.body.mensagem),
     "o repasse sem espécie passa da espécie (antes: 422 \"tem R$ -100,00 para levar\"); sem folha nova, para no \"nada lançado\"", r.body);
+  await lancar({ folha: 70055, ...vn, dia: "2027-01-20", tipo: "DIZIMO", valor: 50 });
+  r = await POST(HP, "mandar", S.local, { congregacaoId: VILA_NOVA, vaiLevar: "0,00", ultimo: false });
+  ok(r.status === 200 && r.body.sucesso, "com a folha 70.055 lançada, o repasse vai sem espécie (a espécie com ela ainda negativa)", r.body);
+  // o M6 do portão: a folha de um repasse só mandado (ainda sem o aceite) diz isso, não "repasse aceito"
+  r = await corrigir(S.geral, correcao(70055, { valor: "40,00" }));
+  ok(r.status === 422 && r.body.mensagem === "A folha 70.055 está num repasse que ainda espera o aceite da Tesouraria Geral: confira no aceite; depois, ela só se corrige com o mês reaberto pelo Conselho Fiscal.",
+    "a Geral, na folha do repasse só mandado: a frase certa (o M6 do portão)", r.body);
 
   console.log("== a volta da 218 com acerto: para sem mexer em nada ==");
   const antesVolta = await retrato();

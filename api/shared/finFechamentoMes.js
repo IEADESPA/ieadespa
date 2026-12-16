@@ -221,8 +221,10 @@ function acertosDaReabertura(antigo, novo, corrigidos = new Set()) {
 
 /** a folha que já foi num repasse aceito: o recibo dado não muda, e ela só se corrige pela Tesouraria Geral com o mês em que o relatório dela entrou
  *  (`retrato`: { mes, estado } do fechamento que o retratou; null: ainda sem fechamento) reaberto pelo Conselho Fiscal */
-function corrigirFolhaDoRepasse({ geral, folha, retrato }) {
+function corrigirFolhaDoRepasse({ geral, folha, retrato, aceito = true }) {
   if (!geral) return { ok: false, mensagem: `A folha ${folha} já foi num repasse à Tesouraria Geral: ela não se corrige mais por aqui.` };
+  // o M6 do portão: o repasse só mandado (`aceito` false) ainda espera a conferência da Geral
+  if (!aceito) return { ok: false, mensagem: `A folha ${folha} está num repasse que ainda espera o aceite da Tesouraria Geral: confira no aceite; depois, ela só se corrige com o mês reaberto pelo Conselho Fiscal.` };
   if (!retrato || retrato.estado !== "reaberto") return { ok: false, mensagem: `A folha ${folha} já foi num repasse aceito: ela só se corrige com o mês reaberto pelo Conselho Fiscal.` };
   return { ok: true, mes: retrato.mes };
 }

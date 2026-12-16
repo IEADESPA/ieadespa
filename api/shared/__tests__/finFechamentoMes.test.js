@@ -341,6 +341,10 @@ describe("#159: corrigir a folha de um repasse aceito, com o mês reaberto", () 
     expect(F.corrigirFolhaDoRepasse({ geral: true, folha: "70.045", retrato: { mes: "2027-01", estado: "fechado" } })).toEqual({ ok: false, mensagem: msg });
     expect(F.corrigirFolhaDoRepasse({ geral: true, folha: "70.045", retrato: null })).toEqual({ ok: false, mensagem: msg });
   });
+  test("o M6 do portão: a folha de um repasse só mandado (ainda sem o aceite) diz isso, não \"repasse aceito\"", () => {
+    expect(F.corrigirFolhaDoRepasse({ geral: true, folha: "70.045", retrato: null, aceito: false })).toEqual({ ok: false,
+      mensagem: "A folha 70.045 está num repasse que ainda espera o aceite da Tesouraria Geral: confira no aceite; depois, ela só se corrige com o mês reaberto pelo Conselho Fiscal." });
+  });
 });
 
 describe("#159: o relatório refeito pelas folhas, no novo fechamento", () => {

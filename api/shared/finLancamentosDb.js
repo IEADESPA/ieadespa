@@ -374,10 +374,11 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
   try {
     const l = (await pedidoNaTransacao(t).input("f", sql.Int, folha).query(`
       SELECT l.LancamentoId, l.Folha, l.Referente, l.MesSoma, l.Tipo, l.Forma, l.Valor, l.Voluntaria, l.MembroId, m.Nome AS Membro, l.NomeDigitado, l.RepasseId,
-             c.Nome AS Congregacao
+             c.Nome AS Congregacao, rp.Situacao AS SituacaoRepasse
       FROM FinLancamentos l WITH (UPDLOCK, ROWLOCK)
       JOIN Congregacoes c ON c.CongregacaoId = l.CongregacaoId
       LEFT JOIN MembroReferencia m ON m.MembroId = l.MembroId
+      LEFT JOIN FinRepasses rp ON rp.RepasseId = l.RepasseId
       WHERE l.Folha = @f`)).recordset[0];
     if (!l || (!geral && !auth.estaNoEscopo(usuario, l.Congregacao))) return { sucesso: false, naoExiste: true };
     const n = milhar(folha);
@@ -388,7 +389,7 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
     if (l.RepasseId !== null && l.RepasseId !== undefined) {
       if (geral && !(await trava.pegarTravaDoFechamento(() => pedidoNaTransacao(t)))) return { sucesso: false, conflito: true, mensagem: trava.OCUPADO };
       const retrato = geral ? (await retratosDasFolhas(() => pedidoNaTransacao(t), [folha])).get(folha) || null : null;
-      const pode = regraFechamento.corrigirFolhaDoRepasse({ geral, folha: n, retrato });
+      const pode = regraFechamento.corrigirFolhaDoRepasse({ geral, folha: n, retrato, aceito: l.SituacaoRepasse === "ACEITO" });
       if (!pode.ok) return { sucesso: false, mensagem: pode.mensagem };
     }
     // a folha ligada a um Pix (o dízimo digital): o nome e o valor vêm do Pix e o membro o vê ligado. Desligar antes de corrigir (a decisão dele de

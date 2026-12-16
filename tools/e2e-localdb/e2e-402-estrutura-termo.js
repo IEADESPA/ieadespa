@@ -166,7 +166,10 @@ async function principal() {
   ok(r.status === 200 && r.body.codigo === linha.Codigo && /^\d{2}\/\d{2}\/\d{4}, às \d{1,2}h\d{2}$/.test(r.body.aceitoEm), "a senha certa: aceito, com o código e a hora", JSON.stringify(r.body));
   const aceito = await L.um("SELECT AceitoComo, AceitoAparelho, Texto, Resumo FROM EstruturaTermos WHERE TermoId = @id", { id: tDebora });
   ok(aceito.AceitoComo === "PESSOA" && aceito.AceitoAparelho === "celular Android", "aceito pela pessoa, no celular Android");
-  ok(aceito.Texto.includes("529.982.247-25") && aceito.Texto.endsWith("e que essa assinatura eletrônica vale como a minha."), "o texto guardado tem a qualificação e termina com a frase");
+  ok(aceito.Texto.includes("CPF nº ***.982.247-**") && !aceito.Texto.includes("529.982.247-25") && aceito.Texto.endsWith("e que essa assinatura eletrônica vale como a minha."),
+    "o texto guardado tem a qualificação (o CPF mascarado: o portão de 15/12, I-5) e termina com a frase");
+  r = await T(TOKENS.pin(M.debora), "GET", "meu", tDebora);
+  ok(r.status === 200 && r.body.termo.parte1[0][1].includes("CPF nº 529.982.247-25"), "a Débora abre o termo aceito: o CPF dela inteiro (montado do cadastro)");
   ok(crypto.createHash("sha256").update(aceito.Texto, "utf8").digest("hex").toUpperCase() === aceito.Resumo, "o resumo guardado é o SHA-256 do texto guardado");
   ok((await escalar("SELECT Falhas FROM AcessoTentativas WHERE MembroId = @m AND Canal = N'SENHA'", { m: M.debora })) === 0, "o acerto limpa a conta das tentativas");
   r = await T(TOKENS.pin(M.debora), "POST", "meu", tDebora, { frase: true, senha: "Debora-Senha-402" });

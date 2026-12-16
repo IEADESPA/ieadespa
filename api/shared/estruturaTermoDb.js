@@ -17,6 +17,7 @@ const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const acessoPeloCargo = require("./acessoPeloCargo");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { gerarMatriz, matrizParaSvg } = require("./certificadoQr");
+const { mascararCpf } = require("./fichaMembro");
 
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const quandoIso = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
@@ -109,13 +110,16 @@ function montarX(t, modelo, pessoa, cpf, data) {
   return { modelo: { chave: modelo.Chave, texto: modelo.Texto }, nome: t.pessoaNomeSimples, cpf,
     endereco: pessoa.Endereco || null, cargo: t.cargo, posicao: t.posicao, lugar: t.lugar, inicio: t.inicio, fim: t.fim, data };
 }
-// As partes para a tela e para o PDF. O aceito: o texto guardado (com o CPF do jeito que `cpfSaida` manda). O pendente: o modelo de hoje.
+// As partes para a tela e para o PDF. O aceito: o texto guardado, com o CPF do jeito que cpfNoTermo manda para quem abre. O texto se guarda com o CPF
+// mascarado (o portão de 15/12, I-5): quem tem direito ao inteiro (a pessoa e a Geral que assina) recebe o inteiro, montado agora do cadastro; o texto
+// aceito antes disso (com o inteiro, só na homologação) continua saindo mascarado para os outros. O pendente: o modelo de hoje.
 async function partesDoTermo(pool, t, eu, hoje) {
   const pessoa = await dadosDaPessoa(pool, t.pessoaId);
   const cpf = regras.cpfNoTermo(pessoa.Cpf, t, eu);
   if (t.texto) {
     const cpfInteiro = regras.cpfNoTermo(pessoa.Cpf, t, { membroId: t.pessoaId });
-    const texto = cpfInteiro !== cpf ? t.texto.split(cpfInteiro).join(cpf) : t.texto;
+    const cpfMascarado = regras.cpfNoTermo(pessoa.Cpf, t, {});
+    const texto = t.texto.split(cpfInteiro).join(cpf).split(cpfMascarado).join(cpf);
     const p = regras.partesDoTexto(texto);
     if (p) return p;
   }
@@ -168,7 +172,8 @@ async function aceitar(pool, { t, senha, aparelho, balcao, atendente, hoje }) {
   }
   const pessoa = await dadosDaPessoa(pool, t.pessoaId);
   const modelo = await lerModelo(pool, t.modeloChave);
-  const texto = regras.textoDoTermo(montarX(t, modelo, pessoa, pessoa.Cpf ? String(pessoa.Cpf).trim() : null, hoje));
+  // o texto guardado leva o CPF MASCARADO (o portão de 15/12, I-5): o inteiro fica só no cadastro, que a exclusão e a minimização alcançam
+  const texto = regras.textoDoTermo(montarX(t, modelo, pessoa, mascararCpf(pessoa.Cpf), hoje));
   const resumo = regras.resumo(texto);
   const tx = new sql.Transaction(pool);
   await tx.begin();

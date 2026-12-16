@@ -73,11 +73,22 @@ resumo do aceite continua na trilha (`ACEITO`). A página do QR segue dizendo qu
 1. **A `main` mesclada no ramo** (feito em 16/12, `341c29df`: a ponta `e3b8f500`, com os PRs #170, #171, #173 e #174 e a migração
    **191**, `191_vinculos_do_autoatendimento.sql`, da #144). Os gerados (`app/svelte` e o carimbo) foram refeitos pelo build; a casca
    subiu para a v123; a guarda da #161 (a conta de Belém só no `dataBrasilia.js`) pegou seis cópias da Estrutura, já trocadas
-   (`e771b24f`). De novo em 16/12, depois da reconferência (`cc470761`: a ponta `f07b4e11`, só o `MUDANCAS.md`). Se a `main` andar
-   de novo antes do merge, repetir: mesclar, build, check, conferir, jest e a prova do celular.
-2. O portão antes da produção aprova o ramo final (a reconferência das correções acima).
-3. O OK dele.
-4. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
+   (`e771b24f`). De novo em 16/12, depois da reconferência (`cc470761`: a ponta `f07b4e11`, só o `MUDANCAS.md`), e depois da
+   reconferência 2 (`e9b9bb29`: a ponta `62a2a229`, com o PR #175, a regra da base do teste de tela; nenhum arquivo de `api/`, `app/`,
+   `front/` ou `sql/`; check 323 arquivos 0/0 e conferir ok). Se a `main` andar de novo antes do merge, repetir: mesclar, build,
+   check, conferir, jest e a prova do celular.
+2. **A base do teste de tela trocada neste PR** (o C-1 da reconferência 2; os passos 1 a 5 do `tools/csp-e2e/README.md`). O ramo muda o
+   `app/` (as telas da Estrutura e a casca), então a base (`tools/csp-e2e/base/commit.txt`, hoje `a555037b`, a da produção) tem de
+   apontar para a versão deste ramo antes do merge, senão o teste de tela volta a ficar vermelho na `main`.
+   - Passo 1 feito em 16/12: a execução **nº 190** (`gh run view 49834212183`), disparada no ramo depois da mescla `e9b9bb29`
+     (cerca de 1h30).
+   - Passos 2 a 5, quando ela acabar: ler o `relatorio.txt` do artefato `testes-de-tela-190`. Só trocar a base se todas as
+     divergências forem das telas da Estrutura e da casca (o menu do módulo, o painel, os cargos, o termo, a v123), com 0 violação de
+     CSP e nenhum erro de script só na versão nova. Depois, `git log -1 --format=%H -- app > tools/csp-e2e/base/commit.txt` (a
+     conferência do `app/` igual ao do ramo), o commit estreito e o teste de novo, que tem de dar 0 ações com divergência.
+3. O portão antes da produção aprova o ramo final: **aprovado** na reconferência 2 de 16/12 (`fd71a3c1`).
+4. O OK dele.
+5. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
 
 ## A cópia do banco antes (passo a passo, na hora do merge)
 
@@ -161,6 +172,26 @@ a volta A junto**. Perde-se tudo o que se gravou depois do merge (os lançamento
 - **O botão dos perfis (M-3):** o aprovado diz "Salvar com o meu PIN"; o construído diz **"Salvar o perfil"**. O PIN deixou de existir
   em 08/12 (o login com uma senha só); quando faz mais de 10 minutos da última confirmação, o servidor pede que a pessoa confirme de novo
   quem é (a confirmação reforçada).
+
+**As decisões da coordenação que diferem do aprovado** (o portão de 15/12 e a reconferência de 16/12; o `docs/gestao/MUDANCAS.md`).
+Foram tomadas pela regra de não perguntar caso de borda; **você pode rever cada uma** aqui no PR:
+
+- **O mapa:** o desenho mostra cada membro no mapa da congregação. O construído mostra o ponto, o nome e a casa de cada membro só a
+  quem vê o cadastro daquele lugar; quem tem só a Estrutura vê o mapa com os números por bairro, sem os membros, e a tela diz por quê
+  (LGPD).
+- **O pastor de área só vê** o cadastro das congregações da área, pelo cargo (a decisão do #147). Quem cadastra e corrige é a
+  secretaria. Esse "só ver" é fixo no cargo.
+- **A confirmação reforçada:** pôr no cargo, "O 2º passa a 1º" e mandar os termos da virada pedem que a pessoa confirme de novo quem
+  é, como o perfil e o acesso sem cargo já pediam.
+- **Ninguém põe a si mesmo num cargo** (pôr, subir, sem cargo e virada); fica a regra da r36 de quem põe.
+- **A medida cautelar:** enquanto a pessoa tiver medida cautelar com o acesso ao sistema suspenso, **só a Geral** a põe num cargo; o
+  dirigente e a área veem "Só a Geral pode pôr esta pessoa em cargo.", sem o motivo. A pessoa continua a entrar como membro, para ver
+  os próprios dados. **Atenção (m-3 da reconferência 2): essa trava não tem fim.** A medida não tem "levantar" no sistema, então ela
+  vale mesmo depois de o relatório concluído e mesmo depois de a Geral repor a pessoa: nos anos seguintes, o dirigente continua sem
+  poder pôr nem subir essa pessoa; só a Geral.
+- **O termo apagado aos 5 anos:** o desenho (r35-guardados) promete que o termo se apaga depois dos 5 anos; o sistema apaga sozinho, na
+  rotina das 7h, o termo do mandato que acabou antes de 1º de janeiro de 5 anos atrás, e guarda na trilha só que ele existiu. É a única
+  exceção ao "nunca apagar sozinho" do sistema; o prazo de 5 anos continua "a conferir com o advogado".
 
 ## Os testes
 

@@ -41,6 +41,23 @@ Fecha a #87 (as rodadas 32 a 37 da Estrutura, com o celular da #163). O módulo 
 | Provas | O e2e-440 (o B-2, a prova R5 do revisor) e os roteiros 401 e 434 com as regras de 15/12 | `c5379327`, `8ebb9323` |
 | Mescla | A `main` de 16/12 (a 191 e o celular) e a conta de Belém só no `dataBrasilia.js` | `341c29df`, `e771b24f` |
 
+### As correções da reconferência de 16/12
+
+O relatório: 0 bloqueia, 3 importantes e 6 menores; os 13 achados de 15/12, todos resolvidos.
+
+| Achado | O que mudou | Commit |
+| --- | --- | --- |
+| R-1 | Enquanto a pessoa tiver a medida cautelar que suspende o acesso, **só a Geral** a põe num cargo (pôr e subir; o sem cargo e a virada já eram só da Geral). O dirigente e a área veem "Só a Geral pode pôr esta pessoa em cargo.", sem o motivo | `4d8498df` |
+| R-2 | A Minha vida tolera a resposta sem lista e sem cargos (as provas do Membros e do Financeiro de volta ao verde) | `384012ea` |
+| R-3 | A `main` de 16/12 de novo (`f07b4e11`: as decisões no `MUDANCAS.md`) | `cc470761` |
+| M-1 | A migração 402 não recria o termo que a guarda de 5 anos apagou (o deploy roda todas as migrações a cada vez) | `5b961e24` |
+| M-2 | O manual: o "só ver" do pastor de área é fixo no cargo; a medida cautelar e o "só a Geral" | `b7b61778` |
+| M-3 | Os comentários da guarda de 5 anos e do Subir | `f6085834`, `a4f5c31d` |
+| M-4 | Este texto: as 230 migrações e as provas do Membros e do Financeiro | este commit |
+| M-5 | A suspensa continua a entrar como membro (os próprios dados, direito da LGPD), sem função de liderança: fica como está (o `MUDANCAS.md` de 16/12) | — |
+| M-6 | O corpo da #87 (o tempo real e o estado dos critérios); o `TEMPO.md` é do coordenador | na issue |
+| Suspeita | O endereço com quebra de linha (a célula de duas linhas da planilha): o termo o junta numa linha só, e a exclusão LGPD o tira inteiro, também no texto já guardado | `d841e16c` |
+
 **A guarda de 5 anos (I-5).** O desenho aprovado (r35-guardados) promete: "Depois dos 5 anos, o termo se apaga, e fica só o registro de
 que existiu". O passo 4 da rotina das 7h apaga o termo do mandato que acabou antes de 1º de janeiro de 5 anos atrás (em 01/01/2033, os
 de 2027, que a tela mostra "guardados até 2032"), até 500 por dia. O mandato fica (o histórico dos cargos) e a trilha encadeada
@@ -56,7 +73,8 @@ resumo do aceite continua na trilha (`ACEITO`). A página do QR segue dizendo qu
 1. **A `main` mesclada no ramo** (feito em 16/12, `341c29df`: a ponta `e3b8f500`, com os PRs #170, #171, #173 e #174 e a migração
    **191**, `191_vinculos_do_autoatendimento.sql`, da #144). Os gerados (`app/svelte` e o carimbo) foram refeitos pelo build; a casca
    subiu para a v123; a guarda da #161 (a conta de Belém só no `dataBrasilia.js`) pegou seis cópias da Estrutura, já trocadas
-   (`e771b24f`). Se a `main` andar de novo antes do merge, repetir: mesclar, build, check, conferir, jest e a prova do celular.
+   (`e771b24f`). De novo em 16/12, depois da reconferência (`cc470761`: a ponta `f07b4e11`, só o `MUDANCAS.md`). Se a `main` andar
+   de novo antes do merge, repetir: mesclar, build, check, conferir, jest e a prova do celular.
 2. O portão antes da produção aprova o ramo final (a reconferência das correções acima).
 3. O OK dele.
 4. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
@@ -107,8 +125,9 @@ não muda nenhum arquivo de `sql/` que já existe nela.
 
 Nenhuma grava em `Funcionalidades` nem em `Papeis`, e nenhuma apaga coluna ou dado que já existia. Se uma migração falhar no deploy, o
 código novo não sobe (as migrações vêm antes da publicação) e o que já rodou fica, inofensivo para o código de antes; o deploy
-seguinte completa. **Todas rodam duas vezes sem erro** (o portão de 15/12: as 224 de então, num banco vazio, pelo executor do deploy,
-duas vezes; refazer com as 229 depois da mescla da condição 1).
+seguinte completa. **Todas rodam duas vezes sem erro**: no portão de 15/12, as 224 de então, num banco vazio, pelo executor do deploy;
+na reconferência de 16/12, o revisor refez com as **230** depois da mescla da condição 1 (230 × 2, sem erro). Depois disso só a 402
+mudou (o M-1: uma condição a mais no preenchimento), e o `e2e-439` a roda de novo sobre a base com todas as outras.
 
 ## O plano de volta
 
@@ -145,18 +164,25 @@ a volta A junto**. Perde-se tudo o que se gravou depois do merge (os lançamento
 
 ## Os testes
 
-Rodados depois das correções do portão e da mescla da `main` de 16/12 (ponta `e771b24f`):
+Rodados em 16/12, depois das correções da reconferência e da mescla da `main` (ponta `cc470761`):
 
-- **O front:** `npm run check` 323 arquivos, 0 erros e 0 avisos; `npm run conferir` ok (carimbo `bf090ac8c55a`, 28 arquivos).
-- **O jest inteiro da `api`:** 314 suítes, **9.602 testes**, todos verdes (em 15/12: 307 e 9.532). Cada caso novo foi visto falhando
-  antes da correção: o I-5 (o `estruturaTermoLgpd` e os testes da exclusão, dos meus dados e da rotina), o M-1 (o `estruturaPerfisDb`
-  e o `sessaoRevogavel`), o M-2 (o `estruturaMenuAntigo`) e a guarda de Belém da #161 (6 achados antes da troca).
-- **Os e2e no LocalDB `psc8`:** os 22 roteiros da Estrutura (400 a 438) **1.802/1.802**; com o `439` (29/29), o `440` (15/15), o
-  `157` (35/35) e o `506` (53/53), são 26 roteiros e **1.934/1.934**. Todos na base `cenario-435`, a mesma do portão, menos o `400`,
-  que roda a migração 400 na base dele (`cenario-400`, 44/44). As bases antigas citadas no cabeçalho de alguns roteiros não têm a migração 434 (o `CriadoEm` dos modelos do termo).
-- **A prova do celular da Estrutura** (360, 390, 412 e 1280 px, Edge com `--disable-gpu`): **293/293**.
-- **As provas na versão de antes:** o `e2e-439` (o I-5) falha no 1º caso na `cff814f1`; o `e2e-440` (o B-2, a prova R5 do revisor)
-  dá 12/15 antes do `a37f126b` (ela entra de novo como 2º tesoureiro).
+- **O front:** `npm run check` 323 arquivos, 0 erros e 0 avisos; `npm run conferir` ok (carimbo `edcee9b8c7aa`, 28 arquivos).
+- **O jest inteiro da `api`:** 316 suítes, **9.612 testes**, todos verdes (em 15/12: 307 e 9.532). Cada caso novo foi visto falhando
+  antes da correção: o I-5 (o `estruturaTermoLgpd` e os testes da exclusão, dos meus dados e da rotina), o M-1 de 15/12 (o
+  `estruturaPerfisDb` e o `sessaoRevogavel`), o M-2 de 15/12 (o `estruturaMenuAntigo`), a guarda de Belém da #161 (6 achados
+  antes da troca) e, da reconferência, o R-1 (o `estruturaMedidaCautelar`, 3 de 5 caindo), o M-1 (o `estruturaMigracao402`, 2 de 3) e
+  o endereço com quebra de linha (2 casos novos do `estruturaTermoLgpd`).
+- **Os e2e no LocalDB `psc8`:** os 22 roteiros da Estrutura (400 a 438) **1.802/1.802**; com o `439` (32/32), o `440` (19/19), o
+  `157` (35/35) e o `506` (53/53), são 26 roteiros e **1.941/1.941**. Todos na base `cenario-435`, a mesma do portão, menos o
+  `400`, que roda a migração 400 na base dele (`cenario-400`, 44/44). As bases antigas citadas no cabeçalho de alguns roteiros não
+  têm a migração 434 (o `CriadoEm` dos modelos do termo).
+- **As provas de navegador** (Edge com `--disable-gpu`): a do celular da Estrutura (360, 390, 412 e 1280 px) **293/293**; a do
+  Membros no celular **528/528** e a da fila de cadastros **32/32**; as 25 do Financeiro (`tools/front-financeiro/navegador.js`)
+  **2.434/2.434**. Antes do R-2, a do Membros no celular dava 525/528.
+- **As provas na versão de antes:** o `e2e-439` (o I-5) falha no 1º caso na `cff814f1`, e a seção nova (e), a 402 de novo depois da
+  rotina, dá 30/32 antes do M-1; o `e2e-440` (o B-2, a prova R5 do revisor) dá 12/15 antes do `a37f126b` (ela entra de novo como 2º
+  tesoureiro), e a seção nova (repor a suspensa: só a Geral) dá 16/19 antes do R-1 (o N1 do revisor: o dirigente repunha a
+  tesoureira, 201).
 - **Os roteiros `401` e `434`** esperavam as regras de antes das correções de 15/12 (a frase de quem põe o dirigente e o "pessoas" do
   pastor de área); foram acertados para o I-1 e o I-3.
 
@@ -174,7 +200,7 @@ Rodados depois das correções do portão e da mescla da `main` de 16/12 (ponta 
 - **O site:** cada congregação mostra os cultos da agenda.
 - **LGPD:** o termo de posse guarda o CPF mascarado e se apaga 5 anos depois do fim do mandato; "Meus dados" traz os cargos e os
   termos da pessoa; o mapa mostra a casa de cada membro só a quem vê o cadastro; a medida cautelar que suspende o acesso tira também
-  o acesso pelo cargo.
+  o acesso pelo cargo, e enquanto ela existir só a Geral põe a pessoa num cargo.
 ```
 
 ## O manual
@@ -184,4 +210,4 @@ cargo e o que a LGPD guarda e apaga.
 
 ## O tempo
 
-Estimado: 80 h. Real (pelos diários dos agentes, até 16/12): ~48 h; o detalhe na issue #87.
+Estimado: 80 h. Real (pelos diários dos agentes, até 16/12): ~50 h, com as correções da reconferência; o detalhe na issue #87.

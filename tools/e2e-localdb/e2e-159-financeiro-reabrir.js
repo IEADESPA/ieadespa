@@ -51,6 +51,8 @@ function sessoes() {
     ana: LIDER(CF_ANA, ["conselho_fiscal"], ["Central E2E"]),
     paulo: LIDER(CF_PAULO, ["conselho_fiscal"], ["Central E2E"]),
     sergio: LIDER(CF_SERGIO, ["conselho_fiscal"], ["Central E2E"]),
+    // o conselheiro que também tem o financeiro da Geral (o I1 do portão: quem corrige não vota o novo fechamento)
+    pauloGeral: GERAL(CF_PAULO, ["financeiro", "conselho_fiscal"]),
   };
 }
 const igual = (a, b) => a.status === b.status && JSON.stringify(a.body) === JSON.stringify(b.body);
@@ -227,6 +229,26 @@ const reais = (v) => Number(v).toFixed(2);
   ok(reais(await escalar(`SELECT Valor FROM FinLancamentos WHERE Folha = 70054`)) === "100.00", "a folha ficou com R$ 100,00");
   const rep2 = await um(`SELECT Dizimos, Arrecadado, ParteGeral FROM FinRepasses WHERE RepasseId = ${r2}`);
   ok(reais(rep2.Dizimos) === "1000.00" && reais(rep2.Arrecadado) === "5000.00" && reais(rep2.ParteGeral) === "3000.00", "o recibo dado não muda (o repasse fica como foi aceito)", rep2);
+
+  console.log("== quem vota vê as folhas corrigidas; quem corrigiu uma folha do mês não vota o novo fechamento (o I1 do portão) ==");
+  let pn = await GET(HF, "", S.ana, { mes: "2027-01" });
+  let cs = (pn.body.final && pn.body.final.corrigidas) || [];
+  ok(pn.status === 200 && cs.length === 1 && cs[0].folha === 70054 && cs[0].congregacao === "Vila Nova E2E" && cs[0].antes.valor === 20000 && cs[0].depois.valor === 10000
+    && cs[0].motivo === "o valor digitado não confere com a folha" && typeof cs[0].por === "string" && /^2027-03-12T/.test(cs[0].em) && !("porId" in cs[0])
+    && pn.body.final.corrigiNaReabertura === false && pn.body.final.possoVotar === true,
+    "o painel da Ana: a folha 70.054 de Vila Nova, R$ 200,00 → R$ 100,00, o motivo, quem e quando (sem o número de quem corrigiu); ela vota", pn.body.final);
+  r = await corrigir(S.pauloGeral, correcao(70054, { pessoa: { nome: "Beltrano Teste" }, motivo: "o nome de quem deu estava errado" }));
+  ok(r.status === 200 && r.body.sucesso, "o Paulo (conselheiro com o financeiro da Geral) corrigiu o nome na folha 70.054 (sem mudar dinheiro)", r.body);
+  pn = await GET(HF, "", S.paulo, { mes: "2027-01" });
+  cs = (pn.body.final && pn.body.final.corrigidas) || [];
+  ok(cs.length === 2 && pn.body.final.corrigiNaReabertura === true && pn.body.final.possoVotar === false,
+    "o painel do Paulo: as 2 correções, e ele não vota (corrigiNaReabertura)", pn.body.final);
+  antes = await retrato();
+  r = await POST(HF, "votar", S.paulo, { mes: "2027-01", voto: "FECHAR" });
+  ok(r.status === 422 && r.body.mensagem === "Você corrigiu folha de janeiro na reabertura: o novo fechamento é votado pelos outros conselheiros.",
+    "o voto do Paulo é recusado com a frase clara", r.body);
+  v = await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "AINDA_NAO", motivo: "quero ver de novo" }, eu: CF_PAULO, hoje: "2027-03-12" });
+  ok(!v.sucesso && (await retrato()) === antes, "nem o \"ainda não\" do Paulo: nada gravado", v);
 
   // os 3 números da Igreja toda antes do novo fechamento (o acerto muda o dinheiro de lado, sem mudar o total)
   const numerosAntes = (await GET(HS, "", S.geral, {})).body.numeros.map((x) => x.valor);

@@ -220,6 +220,25 @@ async function reaberturaDe(pedir, fechamentoId) {
     decididaEm: iso(x.DecididaEm), ministerio: diaDe(x.MinisterioData), ata: x.AtaNome ? { arquivo: x.AtaArquivo } : null, ministerioEm: iso(x.MinisterioEm), votos };
 }
 
+/** #159 (o I1 do portão): as folhas corrigidas desde a última reabertura do mês (as dos relatórios daquele fechamento), para quem vota o novo
+ *  fechamento: a folha, a congregação, o antes, o depois, o motivo, quem e quando. Sem reabertura, nenhuma */
+async function corrigidasNaReabertura(pedir, rod, mes) {
+  const reaberta = (rod.get(mes) || []).filter((x) => x.reabertoEm).sort((a, b) => b.rodada - a.rodada)[0];
+  if (!reaberta) return [];
+  const r = (await pedir().input("a", sql.Int, reaberta.id).query(`
+    SELECT l.Folha, c.Nome AS Congregacao, k.Antes, k.Depois, k.Motivo, k.RegistradoPor, p.Nome AS Por, k.RegistradoEm
+    FROM FinMesesFechamento fa
+    JOIN FinMesesRelatorios mr ON mr.FechamentoId = fa.FechamentoId
+    JOIN FinRepasses r ON r.CongregacaoId = mr.CongregacaoId AND r.Mes = mr.Mes AND r.Situacao = N'ACEITO'
+    JOIN FinLancamentos l ON l.RepasseId = r.RepasseId
+    JOIN FinLancamentosCorrecoes k ON k.LancamentoId = l.LancamentoId AND k.RegistradoEm >= fa.ReabertoEm
+    JOIN Congregacoes c ON c.CongregacaoId = r.CongregacaoId
+    LEFT JOIN MembroReferencia p ON p.MembroId = k.RegistradoPor
+    WHERE fa.FechamentoId = @a ORDER BY k.RegistradoEm, k.CorrecaoId`)).recordset;
+  return r.map((x) => ({ folha: Number(x.Folha), congregacao: x.Congregacao, antes: JSON.parse(x.Antes), depois: JSON.parse(x.Depois), motivo: x.Motivo,
+    porId: Number(x.RegistradoPor), por: x.Por || null, em: iso(x.RegistradoEm) }));
+}
+
 /** o painel de cada nível. nivel: "conselho" | "geral" | "local" | "area"; congregacoes: os ids que a congregação ou a área vê (Set) */
 async function painel(pool, { nivel, eu, congregacoes = null, mes: mesPedido = null, hoje = hojeBrasilia() }) {
   const pedir = () => pool.request();
@@ -258,9 +277,12 @@ async function painel(pool, { nivel, eu, congregacoes = null, mes: mesPedido = n
     const rel = await relatoriosDoMes(pedir, mes);
     const lista = regra.listaDoFechamento({ mes, notas: brutas, correcoes: brutas.flatMap((n) => n.correcoes), relatorios: rel });
     const votos = await votosDoFechamento(pedir, est.fechamentoId);
+    const corrigidas = await corrigidasNaReabertura(pedir, rod, mes);
+    const corrigi = !mesFechado && corrigidas.some((x) => x.porId === eu);
     base.final = { acabou: regra.mesAcabou(mes, hoje), anteriorFechado: anterior, prestacaoEm: vigente ? vigente.prestacaoEm : null, lista,
       votos: cons.map((x) => { const v = votos.find((y) => y.membro === x.id); return { id: x.id, nome: x.nome, eu: x.id === eu, voto: v ? v.voto : null, motivo: v ? v.motivo : null, em: v ? v.em : null }; }),
-      possoVotar: !mesFechado && cons.some((x) => x.id === eu) && regra.mesAcabou(mes, hoje) && anterior };
+      possoVotar: !mesFechado && cons.some((x) => x.id === eu) && regra.mesAcabou(mes, hoje) && anterior && !corrigi,
+      corrigidas: corrigidas.map(({ porId, ...x }) => x), corrigiNaReabertura: corrigi };
     const ult = ultimoFechado(fechados);
     if (ult) {
       const e = estadoDe(rod, ult);
@@ -469,7 +491,9 @@ async function votarFechamento(pool, { mes: mesPedido, dados, eu, hoje = hojeBra
     const rel = await relatoriosDoMes(pedir, mes);
     const lista = regra.listaDoFechamento({ mes, notas, correcoes: notas.flatMap((n) => n.correcoes), relatorios: rel });
     const anterior = mes === regra.PRIMEIRO_MES || fechados.has(regra.mesAnterior(mes));
-    const v = regra.validarVotoFechamento(dados, { eu, conselheiros: cons, mes, hoje, estado: est.estado, anteriorFechado: anterior, pronto: lista.pronto });
+    const corrigiu = est.estado !== "fechado" && (await corrigidasNaReabertura(pedir, rod, mes)).some((x) => x.porId === eu);
+    const v = regra.validarVotoFechamento(dados, { eu, conselheiros: cons, mes, hoje, estado: est.estado, anteriorFechado: anterior, pronto: lista.pronto,
+      corrigiuNaReabertura: corrigiu });
     if (!v.ok) return falha(v);
     const f = est.fechamentoId || await novaRodada(pedir, mes, est.rodada);
     await pedir().input("f", sql.Int, f).input("m", sql.Int, eu).input("v", sql.NVarChar(9), v.voto).input("motivo", sql.NVarChar(300), v.motivo).query(`

@@ -235,6 +235,12 @@ describe("o voto final: fechar o mês de vez", () => {
   test("só o Conselho Fiscal (o mesmo 403)", () => {
     expect(F.validarVotoFechamento({ voto: "FECHAR" }, ctx({ eu: JOAO }))).toMatchObject({ ok: false, proibido: true });
   });
+  test("#159 (o I1 do portão): quem corrigiu folha do mês reaberto não vota o novo fechamento dele", () => {
+    const msg = "Você corrigiu folha de janeiro na reabertura: o novo fechamento é votado pelos outros conselheiros.";
+    expect(F.validarVotoFechamento({ voto: "FECHAR" }, ctx({ corrigiuNaReabertura: true }))).toEqual({ ok: false, mensagem: msg });
+    expect(F.validarVotoFechamento({ voto: "AINDA_NAO", motivo: "Falta conferir." }, ctx({ corrigiuNaReabertura: true }))).toEqual({ ok: false, mensagem: msg });
+    expect(F.validarVotoFechamento({ voto: "FECHAR" }, ctx({ corrigiuNaReabertura: false })).ok).toBe(true);
+  });
   test("o mês ainda não acabou", () => {
     expect(F.validarVotoFechamento({ voto: "FECHAR" }, ctx({ hoje: "2027-01-31" })).ok).toBe(false);
   });

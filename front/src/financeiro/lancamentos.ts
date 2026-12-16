@@ -2,7 +2,8 @@
 // escreve. O servidor confere tudo (a regra pura está em api/shared/finLancamentos.js); aqui só se escreve o que ele mandou e se monta o pedido.
 import { pedir, qs } from "../comum/api";
 import type { CongregacaoDoSeletor } from "../comum/tipos";
-import type { AreaLancamentos, DizimistaAchado, FolhaLigada, FormaLancamento, HistoricoLancamento, LinhaPlanilha, PlanilhaMes, ReferenteLancamento, TipoLancamento, TotaisMes } from "./tipos";
+import type { AreaLancamentos, DizimistaAchado, FolhaLigada, FormaLancamento, HistoricoLancamento, LadoCorrecao, LinhaPlanilha, PlanilhaMes, ReferenteLancamento, TipoLancamento,
+  TotaisMes } from "./tipos";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -31,6 +32,16 @@ export function diaComSemana(iso: string): string {
 
 export const NOME_TIPO: Record<TipoLancamento, string> = { DIZIMO: "Dízimo", OFERTA_CULTO: "Oferta de culto", OFERTA_VOLUNTARIA: "Oferta voluntária" };
 export const NOME_FORMA: Record<FormaLancamento, string> = { PIX: "Pix", ESPECIE: "Espécie" };
+/** o que a correção mudou na folha ("valor 320,00 → 350,00; tipo Oferta de culto → Dízimo"): o histórico da folha e o voto do novo fechamento (#159) */
+export function mudouNaCorrecao(a: LadoCorrecao, d: LadoCorrecao): string {
+  const p: string[] = [];
+  if (a.tipo !== d.tipo) p.push(`tipo ${a.tipo ? NOME_TIPO[a.tipo] : "—"} → ${d.tipo ? NOME_TIPO[d.tipo] : "—"}`);
+  if (a.forma !== d.forma) p.push(`forma ${a.forma ? NOME_FORMA[a.forma] : "—"} → ${d.forma ? NOME_FORMA[d.forma] : "—"}`);
+  if (a.valor !== d.valor) p.push(`valor ${reais(a.valor)} → ${reais(d.valor)}`);
+  if (a.voluntaria !== d.voluntaria) p.push(`voluntária ${a.voluntaria ? reais(a.voluntaria) : "—"} → ${d.voluntaria ? reais(d.voluntaria) : "—"}`);
+  if (a.membroId !== d.membroId || a.quem !== d.quem) p.push(`quem deu ${a.quem ?? "—"} → ${d.quem ?? "—"}`);
+  return p.join("; ");
+}
 /** o destino da marcada como a tela escreve ("Arrancada") */
 export const NOME_MARCA: Record<string, string> = { CANCELADA: "Cancelada", ARRANCADA: "Arrancada", EXTRAVIADA: "Extraviada", INEXISTENTE: "Inexistente" };
 /** as marcas que a planilha faz (a decisão 4 corrigida de 26/11/2026: a extraviada fica só na aba Folhas) */

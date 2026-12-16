@@ -973,6 +973,11 @@ export interface CorrecaoPedida {
 }
 export interface ItemDaLista { readonly ok: boolean; readonly titulo: string; readonly detalhe: string }
 export interface VotoDoFinal { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "FECHAR" | "AINDA_NAO" | null; readonly motivo: string | null; readonly em: string | null }
+/** #159: uma folha corrigida pela Geral no mês reaberto (o antes, o depois, o motivo, quem e quando), para quem vota o novo fechamento */
+export interface CorrigidaNaReabertura {
+  readonly folha: number; readonly congregacao: string; readonly antes: LadoCorrecao; readonly depois: LadoCorrecao; readonly motivo: string;
+  readonly por: string | null; readonly em: string;
+}
 export interface ReaberturaFech {
   readonly id: number; readonly motivo: string; readonly pedidaPor: { readonly id: number; readonly nome: string }; readonly pedidaEm: string;
   readonly situacao: "PEDIDA" | "REABERTA" | "NEGADA"; readonly decididaEm: string | null;
@@ -994,6 +999,8 @@ export interface PainelFechamento {
     readonly acabou: boolean; readonly anteriorFechado: boolean; readonly prestacaoEm: string | null;
     readonly lista: { readonly itens: readonly ItemDaLista[]; readonly pronto: boolean };
     readonly votos: readonly VotoDoFinal[]; readonly possoVotar: boolean;
+    /** #159 (o I1 do portão): as folhas que a Geral corrigiu no mês reaberto, e se eu corrigi uma (aí não voto o novo fechamento) */
+    readonly corrigidas?: readonly CorrigidaNaReabertura[]; readonly corrigiNaReabertura?: boolean;
   };
   readonly ultimoFechado?: { readonly mes: string; readonly fechadoEm: string | null; readonly reabertura: ReaberturaFech | null } | null;
 }

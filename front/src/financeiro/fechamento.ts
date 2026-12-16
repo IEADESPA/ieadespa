@@ -4,9 +4,9 @@
 // servidor e os textos como o desenho escreve; o servidor confere tudo de novo (a regra pura em api/shared/finFechamentoMes.js).
 import { pedir, qs } from "../comum/api";
 import type { Comprovante } from "./caixa";
-import type { CongregacaoDoFech, ConselheiroFech, CorrecaoPedida, EstadoDoMesFechamento, NivelDoFechamento, NotaComTrilha, NotaFech, PainelFechamento,
+import type { CongregacaoDoFech, ConselheiroFech, CorrecaoPedida, CorrigidaNaReabertura, EstadoDoMesFechamento, NivelDoFechamento, NotaComTrilha, NotaFech, PainelFechamento,
   ReaberturaFech, VotoDaCorrecao } from "./tipos";
-import { centavos, diaComSemana, emReais, nomeDoMes, NomeDoMes } from "./lancamentos";
+import { centavos, diaComSemana, emReais, folhaTxt, mudouNaCorrecao, nomeDoMes, NomeDoMes } from "./lancamentos";
 
 const BASE = "/financeiro/fechamento";
 type Ok = { sucesso: true; mensagem?: string };
@@ -295,9 +295,11 @@ export function avisoDoFinal(mes: string, celular: boolean): { forte: string; re
     : { forte: `Fechado, nada mais entra em ${nome}:`, resto: `o que chegar depois cai em ${nomeDoMes(proximoMes(mes))}. Reabrir só com a maioria do Conselho Fiscal e a autorização do Ministério, com a data.` };
 }
 /** o cartão do voto sem os botões: o porquê (ou o voto que já foi dado) */
-export function notaSemVotoFinal(f: Pick<Final, "acabou" | "anteriorFechado" | "possoVotar" | "votos">, x: { readonly mes: string; readonly estado: EstadoDoMesFechamento; readonly souConselheiro: boolean }): string {
+export function notaSemVotoFinal(f: Pick<Final, "acabou" | "anteriorFechado" | "possoVotar" | "votos" | "corrigiNaReabertura">,
+  x: { readonly mes: string; readonly estado: EstadoDoMesFechamento; readonly souConselheiro: boolean }): string {
   if (x.estado === "fechado") return `${NomeDoMes(x.mes)} está fechado: nada mais entra.`;
   if (!x.souConselheiro) return "Quem vota são os 3 titulares do Conselho Fiscal.";
+  if (f.corrigiNaReabertura) return `Você corrigiu folha de ${nomeDoMes(x.mes)} na reabertura: o novo fechamento é votado pelos outros conselheiros.`;
   if (!f.acabou) return `O voto final é depois do fim de ${nomeDoMes(x.mes)}.`;
   if (!f.anteriorFechado) return `Feche ${nomeDoMes(mesAnterior(x.mes))} antes de ${nomeDoMes(x.mes)}.`;
   const meu = f.votos.find((v) => v.eu);
@@ -305,6 +307,10 @@ export function notaSemVotoFinal(f: Pick<Final, "acabou" | "anteriorFechado" | "
   if (meu?.voto === "AINDA_NAO") return "Você votou: ainda não. Pode mudar o voto até o mês fechar.";
   return "";
 }
+/** #159 (o I1 do portão): as folhas que a Geral corrigiu no mês reaberto, como quem vota o novo fechamento as lê ("Folha 70.054 · Vila Nova",
+ *  "valor 200,00 → 100,00", "Rute Santos · 12/03 10h05: “o motivo”") */
+export const linhasDasCorrigidas = (l: readonly CorrigidaNaReabertura[]): { titulo: string; muda: string; quem: string }[] =>
+  l.map((x) => ({ titulo: `Folha ${folhaTxt(x.folha)} · ${x.congregacao}`, muda: mudouNaCorrecao(x.antes, x.depois), quem: `${x.por ?? "—"} · ${diaHora(x.em)}: “${x.motivo}”` }));
 
 // ---- reabrir o mês fechado ----
 export const tituloDaReabertura = (mes: string): string => `Reabrir ${mesDoAno(mes)}`;

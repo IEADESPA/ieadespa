@@ -178,9 +178,11 @@ function listaDoFechamento({ mes, notas, correcoes, relatorios }) {
 }
 
 /** o voto final do conselheiro: pelo fechamento (com tudo pronto), ou ainda não (com o motivo) */
-function validarVotoFechamento(d, { eu, conselheiros, mes, hoje, estado, anteriorFechado, pronto }) {
+function validarVotoFechamento(d, { eu, conselheiros, mes, hoje, estado, anteriorFechado, pronto, corrigiuNaReabertura = false }) {
   if (!ehConselheiro(eu, conselheiros)) return { ok: false, proibido: true, mensagem: "Só os titulares do Conselho Fiscal votam o fechamento do mês." };
   if (estado === "fechado") return { ok: false, conflito: true, mensagem: `${nomeDoMes(mes).replace(/^./, (c) => c.toUpperCase())} já foi fechado pelo Conselho Fiscal.` };
+  // #159 (o I1 do portão): o voto do novo fechamento é o controle da correção feita no mês reaberto; a mesma pessoa não corrige e aprova
+  if (corrigiuNaReabertura) return { ok: false, mensagem: `Você corrigiu folha de ${nomeDoMes(mes)} na reabertura: o novo fechamento é votado pelos outros conselheiros.` };
   if (!mesAcabou(mes, hoje)) return { ok: false, mensagem: `${nomeDoMes(mes).replace(/^./, (c) => c.toUpperCase())} ainda não acabou: o voto final é depois do fim do mês.` };
   if (mes > PRIMEIRO_MES && !anteriorFechado) return { ok: false, mensagem: `Feche ${nomeDoMes(mesAnterior(mes))} antes de ${nomeDoMes(mes)}.` };
   if (d.voto === "FECHAR") {

@@ -6,6 +6,10 @@ e começa a valer no lançamento de **01/01/2027**; a 2ª leva (o rateio, o teso
 relatórios, o contador e Minhas contribuições) vai ao ar antes de 01/01. O manual fala só do que já está construído; o que ainda não está no
 sistema aparece como "ainda não". Os nomes, os números e os valores dos exemplos são de mentira.
 
+**A tesouraria da congregação** tem o caminho do mês, do culto ao recibo, no [manual curto da tesouraria da
+congregação](../tesouraria-da-congregacao.md), e o passo a passo com os controles no POP de
+[lançar e repassar](../../processos/POP-lancar-e-repassar.md).
+
 ## Onde fica
 
 No menu, **Finanças** abre o módulo novo. À esquerda (no celular, no menu que abre pelo botão do alto) ficam os grupos

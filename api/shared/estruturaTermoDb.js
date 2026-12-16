@@ -9,6 +9,7 @@
 //  - qualquer um com o QR: a página pública, sem CPF nem endereço.
 // O termo fora do alcance responde igual ao que não existe (404). Nada de consulta dentro de laço (api/CLAUDE.md, regra 1): cada lista é uma consulta.
 const { sql } = require("./db");
+const { diaBrasiliaSql, relogioBrasiliaSql } = require("./dataBrasilia");
 const auth = require("./auth");
 const regras = require("./estruturaTermo");
 const est = require("./estrutura");
@@ -31,7 +32,7 @@ const SELECT_TERMO = `
   SELECT t.TermoId, t.Ano, t.Protocolo, t.Codigo, t.CriadoEm, t.AceitoEm, t.AceitoComo, t.AceitoAparelho, t.AtendidoOnde, t.Texto, t.Resumo,
          t.PresidenteEm, t.PresidenteAparelho, t.SecretarioEm, t.SecretarioAparelho,
          em.MandatoId, em.MembroId AS PessoaId, em.Posicao, em.EscopoTipo, em.EscopoId, em.Inicio, em.Fim, em.EncerradoEm, em.PostoPor, em.PostoEm,
-         ec.Nome AS CargoNome, ec.Nivel AS CargoNivel, ec.Posicoes, ec.TermoModelo, tm.Nome AS ModeloNome, CONVERT(varchar(10), DATEADD(HOUR, -3, tm.CriadoEm), 23) AS ModeloCriadoEm,
+         ec.Nome AS CargoNome, ec.Nivel AS CargoNivel, ec.Posicoes, ec.TermoModelo, tm.Nome AS ModeloNome, ${diaBrasiliaSql("tm.CriadoEm")} AS ModeloCriadoEm,
          p.Nome AS PessoaNome, p.CargoMinisterial AS PessoaTitulo,
          pp.Nome AS PostoPorNome, pp.CargoMinisterial AS PostoPorTitulo,
          pr.Nome AS PresidenteNome, pr.CargoMinisterial AS PresidenteTitulo,
@@ -350,7 +351,7 @@ async function modelos(pool, hoje) {
       JOIN EstruturaTermoModelos cm ON cm.Chave = ec.TermoModelo
       WHERE t.Ano = @ano AND em.EncerradoEm IS NULL)
     SELECT m.Chave, m.Nome, m.QuemUsa, m.Texto, m.Regimento, m.Ordem,
-           CASE WHEN m.CriadoEm IS NOT NULL AND CAST(DATEADD(HOUR, -3, m.CriadoEm) AS DATE) = @hoje THEN 1 ELSE 0 END AS NovoHoje,
+           CASE WHEN m.CriadoEm IS NOT NULL AND CAST(${relogioBrasiliaSql("m.CriadoEm")} AS DATE) = @hoje THEN 1 ELSE 0 END AS NovoHoje,
            (SELECT COUNT(*) FROM doAno WHERE doAno.Modelo = m.Chave) AS Termos
     FROM EstruturaTermoModelos m ORDER BY CASE WHEN m.Chave = N'OUTRAS' THEN 1 ELSE 0 END, m.Ordem;
     SELECT ec.CargoId, ec.Nome, ec.Nivel, ec.TermoModelo, mm.Nome AS ModeloNome,

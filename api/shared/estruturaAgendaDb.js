@@ -7,6 +7,7 @@
 // Nada de consulta dentro de laço (api/CLAUDE.md, regra 1): as versões, os cultos, os domingos, as mudanças aceitas e as ceias de uma vez cada.
 // Toda gravação numa transação curta, com a trilha (auditoria) junto.
 const auth = require("./auth");
+const { diaBrasilia } = require("./dataBrasilia");
 const { sql } = require("./db");
 const A = require("./estruturaAgenda");
 // a regra das ceias gerais (r36-agenda, 08/12): o domingo sem a ceia local e a regra que vale, para a tela da Geral
@@ -215,7 +216,7 @@ async function conferir(pool, visao, congregacaoId) {
 const SO_A_GERAL_POE_O_LINK = "Só a Secretaria Geral põe ou muda o link do Google Maps da igreja.";
 const BAIRRO_FORA_DA_LISTA = "Escolha o bairro da lista. Se ele não estiver lá, peça à Geral.";
 // a data do registro no dia de Brasília (o AuditLog grava em UTC; o Brasil não tem horário de verão desde 2019)
-const diaDeBrasilia = (v) => (v instanceof Date ? new Date(v.getTime() - 3 * 3600e3).toISOString().slice(0, 10) : null);
+const diaDeBrasilia = (v) => (v instanceof Date ? diaBrasilia(v) : null);
 
 async function formEndereco(pool, visao, congregacaoId) {
   const c = await lerCongregacao(pool, visao, congregacaoId);

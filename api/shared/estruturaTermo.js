@@ -6,6 +6,7 @@
 // A resposta dele de 03/12/2026 muda a r35 num ponto: NADA DE CÓDIGO POR E-MAIL. O aceite e a assinatura se confirmam só com a SENHA da pessoa
 // (shared/credencialPessoa.js); nenhum e-mail sai daqui. Por isso a frase e o texto do acesso falam da senha, não do PIN nem do código.
 const crypto = require("crypto");
+const { minutoBrasilia } = require("./dataBrasilia");
 const { mascararCpf, soDigitos } = require("./fichaMembro");
 
 // O nome e o CNPJ da igreja: o Estatuto, Art. 1º (app/documentos/estatuto.txt). O Art. 117 do Regimento é transcrição obrigatória: não se muda uma palavra.
@@ -146,11 +147,9 @@ function falta(x) {
 // "05/01/2027, às 18h20" na hora de Brasília (UTC-3, sem horário de verão desde 2019)
 function quando(v) {
   if (!v) return "";
-  const d = new Date(v instanceof Date ? v.getTime() : String(v));
-  if (Number.isNaN(d.getTime())) return "";
-  const b = new Date(d.getTime() - 3 * 3600 * 1000);
-  const dois = (n) => String(n).padStart(2, "0");
-  return `${dois(b.getUTCDate())}/${dois(b.getUTCMonth() + 1)}/${b.getUTCFullYear()}, às ${b.getUTCHours()}h${dois(b.getUTCMinutes())}`;
+  const m = minutoBrasilia(v instanceof Date ? v : String(v));   // "AAAA-MM-DDTHH:MM" no relógio de Belém (shared/dataBrasilia.js)
+  if (!m) return "";
+  return `${m.slice(8, 10)}/${m.slice(5, 7)}/${m.slice(0, 4)}, às ${Number(m.slice(11, 13))}h${m.slice(14, 16)}`;
 }
 // O aparelho, curto, pela assinatura do navegador (a trilha da r35: "celular Android", "notebook"). Notebook e computador de mesa não se distinguem.
 function aparelhoDe(ua) {

@@ -7,6 +7,7 @@
 // Nada de consulta dentro de laço (api/CLAUDE.md, regra 1). Toda gravação numa transação curta, com a trilha. O lugar da casa NÃO vai para a trilha (é dado
 // pessoal de localização: a LGPD apaga da ficha e não pode sobrar na auditoria).
 const auth = require("./auth");
+const { relogioBrasiliaSql } = require("./dataBrasilia");
 const { sql } = require("./db");
 const M = require("./estruturaMapa");
 const tdb = require("./territorioDb");
@@ -155,7 +156,7 @@ async function bairrosDaGeral(pool) {
       WHERE b.Ativo = 1 AND ${daCidade("b.")}
       GROUP BY b.BairroId, b.Nome, b.Lat, b.Lng, b.Versao, b.Rural`),
     pool.request().query(`
-      SELECT p.PedidoId, p.Nome, CONVERT(date, DATEADD(HOUR, -3, p.PedidoEm)) AS PedidoDia, c.CongregacaoId, c.Nome AS CongNome
+      SELECT p.PedidoId, p.Nome, CONVERT(date, ${relogioBrasiliaSql("p.PedidoEm")}) AS PedidoDia, c.CongregacaoId, c.Nome AS CongNome
       FROM EstruturaBairroPedidos p JOIN Congregacoes c ON c.CongregacaoId = p.CongregacaoId WHERE p.Estado = N'PENDENTE' ORDER BY p.PedidoEm`),
     pool.request().query(`
       SELECT MIN(LTRIM(RTRIM(m.EnderecoBairroTexto))) AS Texto, COUNT(*) AS N FROM MembroReferencia m

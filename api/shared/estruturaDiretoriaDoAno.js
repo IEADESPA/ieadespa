@@ -10,18 +10,17 @@
 //  - VAGO: "Vice-dirigente: vago" · "vago desde 01/01", com o "Preencher ›" (o servidor marca quem pode, como na ficha);
 //  - VALENDO / TERMO: "1º secretário · Débora Lima" · "posta hoje · esperando o aceite dela" ("renovado pela Geral", só do executivo; "aceitou às 10h02").
 const regras = require("./estrutura");
+const { minutoBrasilia } = require("./dataBrasilia");
 
 const anoDe = (hoje) => Number(String(hoje).slice(0, 4));
 const DO_EXECUTIVO = new Set([regras.CARGO_DIRIGENTE, regras.CARGO_PASTOR_DE_AREA]);
-const dois = (n) => String(n).padStart(2, "0");
 
 // o dia e a hora em Brasília de um instante do banco (UTC; o Brasil está sem horário de verão desde 2019)
 function emBrasilia(v) {
   if (!v) return null;
-  const d = new Date(v instanceof Date ? v.getTime() : String(v));
-  if (Number.isNaN(d.getTime())) return null;
-  const b = new Date(d.getTime() - 3 * 3600 * 1000);
-  return { dia: `${b.getUTCFullYear()}-${dois(b.getUTCMonth() + 1)}-${dois(b.getUTCDate())}`, hora: `${b.getUTCHours()}h${dois(b.getUTCMinutes())}` };
+  const m = minutoBrasilia(v instanceof Date ? v : String(v));   // "AAAA-MM-DDTHH:MM" no relógio de Belém (shared/dataBrasilia.js)
+  if (!m) return null;
+  return { dia: m.slice(0, 10), hora: `${Number(m.slice(11, 13))}h${m.slice(14, 16)}` };
 }
 const dataCurta = (dia) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 

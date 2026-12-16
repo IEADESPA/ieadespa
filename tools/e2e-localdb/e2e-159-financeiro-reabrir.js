@@ -10,6 +10,9 @@
 // - com janeiro reaberto: só a Geral corrige (a planilha marca as folhas dela; a congregação e a área, não); o recibo dado não muda;
 // - o novo fechamento (o voto do Conselho, sem nova conferência): o relatório refeito pelas folhas, a linha do acerto e a diferença nos 3 centros
 //   da Geral na proporção do rateio, no dia do voto; a outra congregação fica como estava; depois de fechado, a folha não se corrige mais;
+// - quem lê o mês refeito, pelas rotas: o relatório (a marca, os números das folhas, os recibos iguais; a lista), o extrato do saldo (a linha do
+//   acerto), os 3 números (o total não muda), o livro do Tesouro Geral (a linha do acerto, sem estorno) e o pacote do contador (a marca, o diário
+//   e o resultado);
 // - a 2ª reabertura: a folha corrigida sem mudar a parte da Geral (o tipo) tem a linha do acerto com diferença zero e nenhum movimento;
 // - a corrida da correção com o voto que fecha: a correção espera a trava do fechamento e não cai no mês que fechou;
 // - a bateria de segurança: sem sessão 401; sem a permissão 403; a área 403; a congregação não vê a folha de outra (o mesmo 404 da que não existe);
@@ -26,6 +29,10 @@ RELOGIO.fixar("2027-02-17T15:00:00Z");
 const HL = require(path.join(API, "FinLancamentos/index.js"));
 const HF = require(path.join(API, "FinFechamento/index.js"));
 const HB = require(path.join(API, "FinBlocos/index.js"));
+const HR = require(path.join(API, "FinRelatorioMes/index.js"));
+const HS = require(path.join(API, "FinSaldoCongregacoes/index.js"));
+const HT = require(path.join(API, "FinTesouro/index.js"));
+const HK = require(path.join(API, "FinContador/index.js"));
 const FDB = require(path.join(API, "shared/finFechamentoMesDb.js"));
 const R = require(path.join(API, "shared/finLancamentos.js"));
 const { getPool } = require(path.join(API, "shared/db.js"));
@@ -221,6 +228,9 @@ const reais = (v) => Number(v).toFixed(2);
   const rep2 = await um(`SELECT Dizimos, Arrecadado, ParteGeral FROM FinRepasses WHERE RepasseId = ${r2}`);
   ok(reais(rep2.Dizimos) === "1000.00" && reais(rep2.Arrecadado) === "5000.00" && reais(rep2.ParteGeral) === "3000.00", "o recibo dado não muda (o repasse fica como foi aceito)", rep2);
 
+  // os 3 números da Igreja toda antes do novo fechamento (o acerto muda o dinheiro de lado, sem mudar o total)
+  const numerosAntes = (await GET(HS, "", S.geral, {})).body.numeros.map((x) => x.valor);
+
   console.log("== o novo fechamento: o voto do Conselho, sem nova conferência ==");
   await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_ANA, hoje: "2027-03-12" });
   v = await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_SERGIO, hoje: "2027-03-12" });
@@ -254,6 +264,43 @@ const reais = (v) => Number(v).toFixed(2);
   ok(await recusaNoBanco(`INSERT INTO FinMesesAcertos (FechamentoId, CongregacaoId, Mes, Dizimos, OfertaCulto, OfertaVoluntaria, ParteAntes, ParteDepois, Diferenca, Dia)
     SELECT TOP 1 FechamentoId, ${CENTRAL}, '2027-01-01', 0, 0, 0, 10, 20, 5, '2027-03-12' FROM FinMesesFechamento ORDER BY FechamentoId DESC`),
     "o banco recusa a linha com a diferença que não confere");
+
+  console.log("== quem lê o mês refeito: o relatório, o saldo, os 3 números, o livro do Tesouro Geral e o pacote do contador ==");
+  r = await GET(HR, "", S.local, { mes: "2027-01" });
+  let d = r.body.dinheiro || {};
+  ok(r.status === 200 && d.refeitoEm === "2027-03-12" && d.dizimos === 390000 && d.ofertaCulto === 100000 && d.ofertaVoluntaria === 0 && d.arrecadado === 490000
+    && d.liquido === 490000 && d.parteGeral === 294000, "o relatório de Vila Nova: refeito em 12/03, com os números das folhas", d);
+  ok((r.body.repasses || []).map((x) => x.valor).join(",") === "400000,100000", "o relatório: o valor de cada repasse (o recibo) não muda", r.body.repasses);
+  r = await GET(HR, "", S.geral, { mes: "2027-01" });
+  const itemDe = (id) => (r.body.itens || []).find((x) => x.id === id) || {};
+  ok(itemDe(VILA_NOVA).refeitoEm === "2027-03-12" && itemDe(VILA_NOVA).arrecadado === 490000 && itemDe(VILA_NOVA).parteGeral === 294000
+    && itemDe(CENTRAL).refeitoEm === null && itemDe(CENTRAL).arrecadado === 200000, "a lista da Geral: Vila Nova refeita; Central, não", r.body.itens);
+  r = await GET(HR, "", S.geral, { mes: "2027-01", congregacao: String(CENTRAL) });
+  ok(r.status === 200 && r.body.dinheiro && r.body.dinheiro.refeitoEm === null && r.body.dinheiro.arrecadado === 200000, "o relatório de Central sem a marca", r.body.dinheiro);
+  r = await GET(HS, "", S.local, {});
+  const linhasVN = (r.body.congregacao && r.body.congregacao.linhas) || [];
+  const iAcerto = linhasVN.findIndex((x) => x.tipo === "acerto");
+  const acertoVN = linhasVN[iAcerto] || {};
+  ok(linhasVN.filter((x) => x.tipo === "acerto").length === 1 && acertoVN.titulo === "Acerto da reabertura de janeiro" && acertoVN.detalhe === "o relatório refeito"
+    && acertoVN.valor === 6000 && acertoVN.dia === "12/03" && acertoVN.saldo === (iAcerto > 0 ? linhasVN[iAcerto - 1].saldo : 0) + 6000,
+  "o extrato de Vila Nova: os R$ 60,00 voltam no acerto da reabertura, no dia do voto", acertoVN);
+  const numerosDepois = (await GET(HS, "", S.geral, {})).body.numeros.map((x) => x.valor);
+  ok(numerosDepois[0] === numerosAntes[0] && numerosDepois[1] === numerosAntes[1] + 6000 && numerosDepois[2] === numerosAntes[2] - 6000,
+    "os 3 números: o total da conta não muda; R$ 60,00 passam da Geral para as congregações", { numerosAntes, numerosDepois });
+  const tesouro = await escalar(`SELECT CentroCustoId FROM FinCentrosCusto WHERE Codigo = N'GERAL_TESOURO'`);
+  r = await GET(HT, "livro", S.geral, { centro: String(tesouro) });
+  const doLivro = ((r.body && r.body.linhas) || []).filter((x) => x.tipo === "ACERTO");
+  ok(r.status === 200 && doLivro.length === 1 && doLivro[0].titulo === "Acerto da reabertura de janeiro · Vila Nova E2E" && doLivro[0].valor === -3600
+    && doLivro[0].dia === "2027-03-12" && doLivro[0].sub === "o relatório refeito, na proporção do rateio", "o livro do Tesouro Geral: a linha do acerto (− R$ 36,00)", doLivro);
+  ok(!(doLivro[0] || {}).estornavel, "a linha do acerto não se estorna pelo livro", doLivro[0]);
+  r = await GET(HK, "pacote", S.geral, { ano: "2027" });
+  const doDiario = ((r.body && r.body.diario) || []).filter((x) => x.tipo === "Acerto da reabertura");
+  ok(r.status === 200 && JSON.stringify(r.body.refeitos) === JSON.stringify([{ mes: "2027-01", dia: "2027-03-12" }]), "o pacote do contador: janeiro refeito em 12/03", r.body.refeitos);
+  ok(doDiario.length === 1 && doDiario[0].dia === "2027-03-12" && doDiario[0].entrada === -10000 && doDiario[0].onde === "Vila Nova E2E"
+    && doDiario[0].historico === "Acerto da reabertura: o relatório de janeiro de 2027 de Vila Nova E2E refeito pelas folhas", "o livro diário: o acerto do relatório refeito (− R$ 100,00 de dízimo)", doDiario);
+  const diz = ((r.body.resultado && r.body.resultado.receitas) || []).find((x) => x.rotulo === "Dízimos");
+  ok(diz && diz.valor === 590000, "o resultado do pacote: os dízimos de janeiro com o acerto (R$ 6.000,00 − R$ 100,00 = R$ 5.900,00)", r.body.resultado);
+  ok((await GET(HK, "pacote", S.local, { ano: "2027" })).status === 403, "o pacote é só da Geral (a congregação: 403)");
 
   console.log("== 20/03/2027: a 2ª reabertura; a correção que não muda a parte da Geral ==");
   RELOGIO.fixar("2027-03-20T15:00:00Z");
@@ -306,6 +353,17 @@ const reais = (v) => Number(v).toFixed(2);
   ok(a2 && reais(a2.Dizimos) === "4900.00" && reais(a2.OfertaCulto) === "0.00" && reais(a2.ParteAntes) === "2940.00" && reais(a2.Diferenca) === "0.00" && a2.Dia === "2027-03-20",
     "a folha corrigida sem mudar a parte da Geral: a linha do acerto com diferença zero", a2);
   ok(Number(await escalar(`SELECT COUNT(*) FROM FinMovimentosCentro WHERE Tipo = 'ACERTO'`)) === 3, "a diferença zero não lança movimento");
+  r = await GET(HR, "", S.local, { mes: "2027-01" });
+  d = r.body.dinheiro || {};
+  ok(d.refeitoEm === "2027-03-20" && d.dizimos === 490000 && d.ofertaCulto === 0 && d.parteGeral === 294000, "o relatório: refeito de novo em 20/03 (o dízimo no lugar da oferta)", d);
+  r = await GET(HS, "", S.local, {});
+  ok(((r.body.congregacao && r.body.congregacao.linhas) || []).filter((x) => x.tipo === "acerto").length === 1, "o extrato: a diferença zero não faz linha");
+  r = await GET(HK, "pacote", S.geral, { ano: "2027" });
+  ok(JSON.stringify(r.body.refeitos) === JSON.stringify([{ mes: "2027-01", dia: "2027-03-20" }]), "o pacote: janeiro refeito de novo em 20/03", r.body.refeitos);
+  const acertosDoDiario = (r.body.diario || []).filter((x) => x.tipo === "Acerto da reabertura").map((x) => `${x.dia} ${x.entrada}`).join("|");
+  ok(acertosDoDiario === "2027-03-12 -10000|2027-03-20 0", "o diário: o 2º acerto só troca a oferta pelo dízimo (entrada zero)", acertosDoDiario);
+  const rec = ((r.body.resultado && r.body.resultado.receitas) || []).slice(0, 2).map((x) => `${x.rotulo} ${x.valor}`).join("|");
+  ok(rec === "Dízimos 690000|Oferta de culto e oferta voluntária 0", "o resultado: R$ 1.000,00 da oferta de culto passam ao dízimo", rec);
 
   console.log("== a volta da 218 com acerto: para sem mexer em nada ==");
   const antesVolta = await retrato();

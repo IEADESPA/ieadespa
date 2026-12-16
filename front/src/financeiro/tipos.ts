@@ -974,10 +974,13 @@ export interface CorrecaoPedida {
 }
 export interface ItemDaLista { readonly ok: boolean; readonly titulo: string; readonly detalhe: string }
 export interface VotoDoFinal { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "FECHAR" | "AINDA_NAO" | null; readonly motivo: string | null; readonly em: string | null }
-/** #159: uma folha corrigida pela Geral no mês reaberto (o antes, o depois, o motivo, quem e quando), para quem vota o novo fechamento */
+/** o dinheiro de um lado da correção, sem quem deu (o painel do voto: o N1 da reconferência da #159, LGPD) */
+export type DinheiroDaCorrecao = Pick<LadoCorrecao, "tipo" | "forma" | "valor" | "voluntaria">;
+/** #159: uma folha corrigida pela Geral no mês reaberto (o antes, o depois, o motivo, quem corrigiu e quando), para quem vota o novo fechamento;
+ *  de quem deu, só se o nome mudou (`mudouQuem`), sem a ficha nem o nome */
 export interface CorrigidaNaReabertura {
-  readonly folha: number; readonly congregacao: string; readonly antes: LadoCorrecao; readonly depois: LadoCorrecao; readonly motivo: string;
-  readonly por: string | null; readonly em: string;
+  readonly folha: number; readonly congregacao: string; readonly antes: DinheiroDaCorrecao; readonly depois: DinheiroDaCorrecao; readonly mudouQuem: boolean;
+  readonly motivo: string; readonly por: string | null; readonly em: string;
 }
 export interface ReaberturaFech {
   readonly id: number; readonly motivo: string; readonly pedidaPor: { readonly id: number; readonly nome: string }; readonly pedidaEm: string;

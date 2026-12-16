@@ -282,6 +282,10 @@ const reais = (v) => Number(v).toFixed(2);
   cs = (pn.body.final && pn.body.final.corrigidas) || [];
   ok(cs.length === 2 && pn.body.final.corrigiNaReabertura === true && pn.body.final.possoVotar === false,
     "o painel do Paulo: as 2 correções, e ele não vota (corrigiNaReabertura)", pn.body.final);
+  // o N1 da reconferência (LGPD): o painel não manda quem deu o dízimo, nem o número da ficha nem o nome; só que o nome mudou
+  const ladosLimpos = cs.every((x) => ["antes", "depois"].every((k) => x[k] && !("membroId" in x[k]) && !("quem" in x[k])));
+  ok(ladosLimpos && cs[0].mudouQuem === false && cs[1].mudouQuem === true && !/Fulano|Beltrano|membroId|"quem"/.test(JSON.stringify(cs)),
+    "o painel: sem a ficha e o nome de quem deu (só \"o nome mudou\" na 2ª correção; o N1)", cs);
   antes = await retrato();
   r = await POST(HF, "votar", S.paulo, { mes: "2027-01", voto: "FECHAR" });
   ok(r.status === 422 && r.body.mensagem === "Você corrigiu folha de janeiro na reabertura: o novo fechamento é votado pelos outros conselheiros.",

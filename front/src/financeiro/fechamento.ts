@@ -310,7 +310,9 @@ export function notaSemVotoFinal(f: Pick<Final, "acabou" | "anteriorFechado" | "
 /** #159 (o I1 do portão): as folhas que a Geral corrigiu no mês reaberto, como quem vota o novo fechamento as lê ("Folha 70.054 · Vila Nova",
  *  "valor 200,00 → 100,00", "Rute Santos · 12/03 10h05: “o motivo”") */
 export const linhasDasCorrigidas = (l: readonly CorrigidaNaReabertura[]): { titulo: string; muda: string; quem: string }[] =>
-  l.map((x) => ({ titulo: `Folha ${folhaTxt(x.folha)} · ${x.congregacao}`, muda: mudouNaCorrecao(x.antes, x.depois), quem: `${x.por ?? "—"} · ${diaHora(x.em)}: “${x.motivo}”` }));
+  l.map((x) => ({ titulo: `Folha ${folhaTxt(x.folha)} · ${x.congregacao}`,
+    muda: [mudouNaCorrecao(x.antes, x.depois), x.mudouQuem ? "o nome de quem deu" : ""].filter(Boolean).join("; "),
+    quem: `${x.por ?? "—"} · ${diaHora(x.em)}: “${x.motivo}”` }));
 
 // ---- reabrir o mês fechado ----
 export const tituloDaReabertura = (mes: string): string => `Reabrir ${mesDoAno(mes)}`;

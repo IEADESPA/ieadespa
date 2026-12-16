@@ -47,8 +47,8 @@ Com a maioria, um conselheiro registra **A autorização do Ministério**: a **D
 **Com o mês reaberto,** só a Tesouraria Geral corrige a folha errada de um repasse já aceito, com o motivo
 ([lancar-dizimos-e-ofertas.md](lancar-dizimos-e-ofertas.md), "Corrigir uma folha já lançada"). O recibo do repasse não muda, e
 a nota não volta à conferência: basta o voto do Conselho no novo fechamento. Na tela do voto, o cartão **Corrigido na
-reabertura** mostra cada folha corrigida: a congregação, o que mudou (o valor, o tipo, quem deu), quem corrigiu, quando e o
-motivo. Quem corrigiu uma folha do mês não vota o novo fechamento: a tela mostra **"Você corrigiu folha de (mês) na
+reabertura** mostra cada folha corrigida: a congregação, o que mudou (o valor, o tipo; de quem deu, só "o nome de quem deu",
+sem o nome), quem corrigiu, quando e o motivo. Quem corrigiu uma folha do mês não vota o novo fechamento: a tela mostra **"Você corrigiu folha de (mês) na
 reabertura: o novo fechamento é votado pelos outros conselheiros."** Se uma folha é corrigida depois de algum voto do novo
 fechamento, os votos já dados são **zerados**, e o Conselho vota de novo, vendo a correção (quem corrige vê o aviso: **"O voto já
 dado no novo fechamento de (mês) foi zerado: o Conselho Fiscal vota de novo, vendo a correção."**). Quando o mês fecha de novo,

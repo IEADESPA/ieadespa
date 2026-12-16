@@ -231,7 +231,8 @@ async function reaberturaDe(pedir, fechamentoId) {
 }
 
 /** #159 (o I1 do portão): as folhas corrigidas desde a última reabertura do mês (as dos relatórios daquele fechamento), para quem vota o novo
- *  fechamento: a folha, a congregação, o antes, o depois, o motivo, quem e quando. Sem reabertura, nenhuma */
+ *  fechamento: a folha, a congregação, o antes e o depois (o dinheiro; de quem deu, só se o nome mudou), o motivo, quem corrigiu e quando. Sem
+ *  reabertura, nenhuma */
 async function corrigidasNaReabertura(pedir, rod, mes) {
   const reaberta = (rod.get(mes) || []).filter((x) => x.reabertoEm).sort((a, b) => b.rodada - a.rodada)[0];
   if (!reaberta) return [];
@@ -245,8 +246,14 @@ async function corrigidasNaReabertura(pedir, rod, mes) {
     JOIN Congregacoes c ON c.CongregacaoId = r.CongregacaoId
     LEFT JOIN MembroReferencia p ON p.MembroId = k.RegistradoPor
     WHERE fa.FechamentoId = @a ORDER BY k.RegistradoEm, k.CorrecaoId`)).recordset;
-  return r.map((x) => ({ folha: Number(x.Folha), congregacao: x.Congregacao, antes: JSON.parse(x.Antes), depois: JSON.parse(x.Depois), motivo: x.Motivo,
-    porId: Number(x.RegistradoPor), por: x.Por || null, em: iso(x.RegistradoEm) }));
+  // o N1 da reconferência (LGPD): quem vota vê o dinheiro de cada lado, não quem deu (nem a ficha nem o nome); só que o nome mudou
+  const dinheiro = (l) => ({ tipo: l.tipo, forma: l.forma, valor: l.valor, voluntaria: l.voluntaria });
+  return r.map((x) => {
+    const antes = JSON.parse(x.Antes), depois = JSON.parse(x.Depois);
+    return { folha: Number(x.Folha), congregacao: x.Congregacao, antes: dinheiro(antes), depois: dinheiro(depois),
+      mudouQuem: antes.membroId !== depois.membroId || antes.quem !== depois.quem, motivo: x.Motivo, porId: Number(x.RegistradoPor), por: x.Por || null,
+      em: iso(x.RegistradoEm) };
+  });
 }
 
 /** o painel de cada nível. nivel: "conselho" | "geral" | "local" | "area"; congregacoes: os ids que a congregação ou a área vê (Set) */

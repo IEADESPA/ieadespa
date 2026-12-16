@@ -231,6 +231,9 @@ module.exports = async function provarFechamento(f) {
     ok(/Corrigido na reabertura/.test(t) && /2 folhas/.test(t) && /Folha 70\.054 · Vila Nova/.test(t) && /valor 200,00 → 100,00/.test(t)
       && /João da Silva · 12\/12 10h05: “o valor não confere com a folha”/.test(t) && /Folha 70\.052 · Bela Vista/.test(t) && /tipo Oferta de culto → Dízimo/.test(t)
       && /Voto pelo fechamento/.test(t), `final reaberto, ${tela}: as folhas corrigidas (a congregação, antes e depois, quem, quando e o motivo) a quem vota`, t.slice(0, 900));
+    // o N1 da reconferência (LGPD): de quem deu o dízimo, o painel diz só que o nome mudou, sem o nome
+    ok(/valor 200,00 → 100,00; o nome de quem deu/.test(t) && !/Maria Oliveira|Marta Souza/.test(t),
+      `final reaberto, ${tela}: de quem deu, só "o nome de quem deu" (sem o nome; o N1)`, t.slice(0, 900));
     if (process.env.FOTOS) await s.page.screenshot({ path: require("path").join(process.env.FOTOS, `construido-159-corrigidas-${tela}.png`), fullPage: true });
     await fechar(s, `conselho, final reaberto, ${tela}`);
     s = await abrirCena("conselho", tela, "final", { corrigidas: true, corrigi: true });

@@ -269,13 +269,19 @@ describe("o fechamento final", () => {
   test("#159 (o I1 do portão): as folhas corrigidas no mês reaberto, e quem corrigiu não vota", () => {
     expect(T.notaSemVotoFinal({ ...final, possoVotar: false, corrigiNaReabertura: true }, { mes: "2026-11", estado: "aberto", souConselheiro: true }))
       .toBe("Você corrigiu folha de novembro na reabertura: o novo fechamento é votado pelos outros conselheiros.");
-    const lado = (valor, tipo = "DIZIMO") => ({ tipo, forma: "ESPECIE", valor, voluntaria: null, membroId: 700128, quem: "Maria Oliveira" });
+    // o N1 da reconferência (LGPD): o painel não traz quem deu (nem a ficha nem o nome), só que o nome mudou
+    const lado = (valor, tipo = "DIZIMO") => ({ tipo, forma: "ESPECIE", valor, voluntaria: null });
     expect(json(T.linhasDasCorrigidas([
-      { folha: 70054, congregacao: "Vila Nova", antes: lado(20000), depois: lado(10000), motivo: "o valor não confere com a folha", por: "Rute Santos", em: "2027-03-12T13:05:00.000Z" },
-      { folha: 70052, congregacao: "Vila Nova", antes: lado(100000, "OFERTA_CULTO"), depois: lado(100000), motivo: "era dízimo", por: null, em: "2027-03-12T13:20:00.000Z" }
+      { folha: 70054, congregacao: "Vila Nova", antes: lado(20000), depois: lado(10000), mudouQuem: false, motivo: "o valor não confere com a folha", por: "Rute Santos",
+        em: "2027-03-12T13:05:00.000Z" },
+      { folha: 70052, congregacao: "Vila Nova", antes: lado(100000, "OFERTA_CULTO"), depois: lado(100000), mudouQuem: false, motivo: "era dízimo", por: null,
+        em: "2027-03-12T13:20:00.000Z" },
+      { folha: 70053, congregacao: "Vila Nova", antes: lado(80000), depois: lado(70000), mudouQuem: true, motivo: "o nome e o valor", por: "Rute Santos",
+        em: "2027-03-12T13:30:00.000Z" }
     ]))).toEqual([
       { titulo: "Folha 70.054 · Vila Nova", muda: "valor 200,00 → 100,00", quem: "Rute Santos · 12/03 10h05: “o valor não confere com a folha”" },
-      { titulo: "Folha 70.052 · Vila Nova", muda: "tipo Oferta de culto → Dízimo", quem: "— · 12/03 10h20: “era dízimo”" }
+      { titulo: "Folha 70.052 · Vila Nova", muda: "tipo Oferta de culto → Dízimo", quem: "— · 12/03 10h20: “era dízimo”" },
+      { titulo: "Folha 70.053 · Vila Nova", muda: "valor 800,00 → 700,00; o nome de quem deu", quem: "Rute Santos · 12/03 10h30: “o nome e o valor”" }
     ]);
     expect(json(T.linhasDasCorrigidas([]))).toEqual([]);
   });

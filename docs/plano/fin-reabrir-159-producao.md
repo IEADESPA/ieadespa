@@ -55,7 +55,8 @@ pela rede primeiro) e sem mexer nas peças comuns (`front/src/comum/`).
 3. **Para ele conferir: as 2 decisões que a coordenação tomou no portão** (16/12/2026, pela regra dele de não perguntar caso de borda;
    a linha está no `docs/gestao/MUDANCAS.md`, e ele pode mudá-las aqui):
    - **o Conselho vê a correção antes de votar:** o painel do voto do novo fechamento lista as folhas corrigidas no mês reaberto (a
-     congregação, o valor antes e depois, quem corrigiu, o motivo e a data), e quem corrigiu uma folha daquele mês não vota o novo
+     congregação, o valor antes e depois, quem corrigiu, o motivo e a data; de quem deu o dízimo, nem a ficha nem o nome, só "o nome
+     de quem deu" quando ele mudou: o N1 da reconferência, LGPD), e quem corrigiu uma folha daquele mês não vota o novo
      fechamento dele (a recusa com a frase acima). A trilha completa da folha (`lancamentos/historico`) continua só para quem lança;
      o conselheiro vê a correção pela lista do painel;
    - **o voto dado antes da correção não vale** (a reconferência, 16/12/2026): quando a Geral corrige uma folha no mês reaberto, os

@@ -153,7 +153,7 @@ Cada teste novo foi visto falhando antes do código (os números de antes e depo
 | Os roteiros antigos que leem o que a #159 mudou (o I3 do portão): cada um aplicava só as migrações da parte dele e parava no erro SQL 208 (`FinMesesAcertos`, `FinMesesFechamento`); agora aplicam até a 218 | os 10: e2e-200j, 204, 207, 207b, 209, 212, 213-financeiro-tesouro, 218, 219 e 303b, com os mesmos números da `main` (acima) |
 | As provas das telas no Edge sem janela (`--disable-gpu`), uma a uma, com os casos novos (notebook 1280 px e celular 390 px; o extrato a 360, 390 e 412 px) | `SO=relatorio` **103/103**, `SO=lancamentos` **153/153**, `SO=saldos` **151/151**, `SO=contador` **110/110**, `SO=fechamento` **147/147**, `SO=mural` **111/111**, `SO=conferir` **56/56** |
 | As mesmas com o `app/svelte` da `main` (na 1ª entrega) ou antes do código de cada achado (no portão) | `relatorio` 96/103, `lancamentos` 152/153, `saldos` 148/150 e, no portão, 150/151, `contador` 104/108 e, no portão, 108/110, `fechamento` 143/147, `mural` 110/111, `conferir` 55/56 |
-| As 25 provas juntas | (rodando agora; o número entra no próximo commit) |
+| As 25 provas juntas | **2.543/2.543** |
 
 Na 1ª entrega, uma vez, `SO=contador` deu 107/108 ("área notebook: sem rolagem para o lado", num caso que este ramo não muda); a 2ª
 rodada deu 108/108.

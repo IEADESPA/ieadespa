@@ -3,7 +3,9 @@
 //  - a 2ª tesoureira, com o acesso SÓ pelo cargo da Estrutura (sem linha na Lideranca), aceita o termo e entra com o Financeiro de Vila Nova;
 //  - a Geral aplica a medida com "suspender o acesso ao sistema": o mandato fecha hoje como TIRADO, por quem aplicou; a sessão dela cai na hora; a
 //    entrada seguinte é a de membro (sem a concessão do cargo e sem o Financeiro); a trilha da medida guarda o mandato e o fim de antes;
-//  - a medida SEM "suspender o acesso" (só as chaves) não mexe no mandato: o 1º tesoureiro continua entrando com o Financeiro.
+//  - a medida SEM "suspender o acesso" (só as chaves) não mexe no mandato: o 1º tesoureiro continua entrando com o Financeiro;
+//  - o R-1 da reconferência de 16/12 (o N1 do revisor): com a medida, o dirigente e o pastor de área NÃO repõem a 2ª tesoureira (403 "Só a Geral pode
+//    pôr esta pessoa em cargo.", sem o motivo, nada gravado); a Geral, sim (a Geral decide quando repor); ela continua a entrar como membro.
 // Roda sobre a base cenario-435: `BASE=cenario-435 bash rodar.sh roteiro e2e-440-estrutura-cautelar.js`.
 process.env.AUTH_SECRET = "segredo-das-corridas-da-estrutura-" + "x".repeat(24);
 
@@ -11,7 +13,7 @@ const L = require("./lib");
 const { path } = L;
 
 const VN = "Vila Nova E2E440";
-const M = { davi: 997201, tania: 997202, lucas: 997203, samuel: 997204 };
+const M = { davi: 997201, tania: 997202, lucas: 997203, samuel: 997204, abel: 997205 };
 const SENHA = { tania: "Tania-Senha-440", lucas: "Lucas-Senha-440" };
 
 async function principal() {
@@ -45,6 +47,7 @@ async function principal() {
   await pessoa(M.tania, "Tânia Prado E2E440", null, "F");
   await pessoa(M.lucas, "Lucas Moura E2E440");
   await pessoa(M.samuel, "Samuel Araújo E2E440", "PASTOR");
+  await pessoa(M.abel, "Abel Nogueira E2E440", "PASTOR");
   const tes = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Tesoureiro'");
   const hoje = L.hojeBr();
   const pastor = () => L.LIDER(M.davi, ["estrutura"], [VN], "AREA");
@@ -97,6 +100,21 @@ async function principal() {
     "a trilha da medida guarda o mandato fechado e o fim de antes", trilha && trilha.DadosAntes);
   mandato = await L.um("SELECT EncerradoEm FROM EstruturaMandatos WHERE MandatoId = @m", { m: posse.lucas.mandatoId });
   ok(mandato && mandato.EncerradoEm === null, "o 1º tesoureiro não foi atingido pela medida dela");
+
+  console.log("== repor a pessoa suspensa: só a Geral (o R-1 da reconferência, o N1 do revisor) ==");
+  const SO_A_GERAL = "Só a Geral pode pôr esta pessoa em cargo.";
+  const abertos = () => escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE MembroId = @m AND EncerradoEm IS NULL", { m: M.tania });
+  const pedidoDe = (cargoId, posicao) => ({ cargoId, posicao, lugar: { tipo: "CONGREGACAO", id: vn }, membroId: M.tania, inicio: hoje });
+  r = await chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "mandatos" }, token: L.LIDER(M.abel, ["estrutura"], [VN]), corpo: pedidoDe(tes, 2) });
+  ok(r.status === 403 && r.body.mensagem === SO_A_GERAL && (await abertos()) === 0,
+    "o dirigente tenta repor a 2ª tesoureira suspensa: 403 \"Só a Geral...\", sem o motivo, nada gravado", resumo(r));
+  r = await POR(2, M.tania);
+  ok(r.status === 403 && r.body.mensagem === SO_A_GERAL && (await abertos()) === 0, "o pastor de área também não repõe", resumo(r));
+  const eMembro = await entrar(M.tania, SENHA.tania);
+  ok(eMembro.body.sucesso === true && !temFinanceiro(eMembro.body.token), "ela continua a entrar como membro, sem o Financeiro", resumo(eMembro));
+  const dir = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Dirigente'");
+  r = await chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "mandatos" }, token: L.GERAL(M.samuel, ["estrutura"]), corpo: pedidoDe(dir, 1) });
+  ok(r.status === 201 && (await abertos()) === 1, "a Geral repõe a pessoa suspensa num cargo (a Geral decide quando)", resumo(r));
 }
 
 principal().then(() => L.fim("e2e-440 (a Estrutura: a medida cautelar fecha o acesso pelo cargo)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

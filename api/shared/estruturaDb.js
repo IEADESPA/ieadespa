@@ -311,6 +311,17 @@ function recusaPorCargo(cargo) {
 }
 const recusa = (status, mensagem) => ({ erro: { status, body: { sucesso: false, mensagem } } });
 
+// A MEDIDA CAUTELAR (o R-1 da reconferência de 16/12/2026; a regra em docs/gestao/MUDANCAS.md): quem tem medida cautelar com o acesso ao sistema
+// suspenso só volta a um cargo pela Geral (a medida não tem "levantar": a Geral decide quando repor). Os outros recebem a recusa sem o motivo (a medida
+// é só da Geral). O acesso sem cargo e a virada já são só da Geral (api/Estrutura/index.js); aqui ficam o "Dar a posse" e o "O 2º passa a 1º".
+const SO_A_GERAL_POE = "Só a Geral pode pôr esta pessoa em cargo.";
+async function recusaDaMedida(pool, visao, membroId) {
+  if (regras.nivelDaVisao(visao) === "geral") return null;
+  const r = await pool.request().input("m", sql.Int, membroId)
+    .query(`SELECT TOP 1 1 AS Tem FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1`);
+  return r.recordset.length ? recusa(403, SO_A_GERAL_POE) : null;
+}
+
 // a congregação tem dirigente hoje? (o mandato de dirigente aberto, que já começou e ainda não venceu; o acesso sem cargo não conta)
 async function temDirigenteHoje(pool, congregacaoId) {
   const r = await pool.request().input("id", sql.Int, congregacaoId).input("hoje", sql.Date, hojeBrasilia()).input("dir", sql.NVarChar(60), regras.CARGO_DIRIGENTE)
@@ -454,6 +465,8 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   if (achou.erro) return achou;
   const { prep, pessoa } = achou;
   if (regras.poeASiMesmo(visao, pessoa.MembroId)) return recusa(403, regras.NINGUEM_SE_POE);
+  const daMedida = await recusaDaMedida(pool, visao, pessoa.MembroId);
+  if (daMedida) return daMedida;
   if (pessoa.SituacaoMembro !== "EM_COMUNHAO") return recusa(409, "Só quem está em comunhão pode tomar posse de um cargo.");
   // o cargo leva o acesso: só membro com 90 dias ou mais (r35-perfis, a recusa)
   const tempo = regras.tempoDeMembro(iso(pessoa.DataAdmissao), hoje);
@@ -510,6 +523,6 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   }
 }
 
-module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, pessoaParaPosse, porNoCargo,
+module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, pessoaParaPosse, porNoCargo, recusaDaMedida,
   criarTermoNaTransacao, criarTermosNaTransacao, prepararPosse, lerTodosCargos, lerMandatosDoPainel, marcarTermosPendentes, recusa,
   lerCargos, lerMandatos, lerCongregacoesDaArea };

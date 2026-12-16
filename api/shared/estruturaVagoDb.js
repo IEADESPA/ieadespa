@@ -64,6 +64,8 @@ async function prepararSubir(pool, visao, mandatoId, hoje) {
   const prep = await db.prepararPosse(pool, visao, { cargoId: m.CargoId, posicao: 1, lugarTipo: m.EscopoTipo, lugarId: m.EscopoId });
   if (prep.erro) return prep.erro.status === 404 ? NAO_ACHOU : prep;
   if (regras.poeASiMesmo(visao, m.MembroId)) return recusa(403, regras.NINGUEM_SE_POE);
+  const daMedida = await db.recusaDaMedida(pool, visao, m.MembroId);   // a medida cautelar: só a Geral (o R-1 da reconferência)
+  if (daMedida) return daMedida;
   if (Number(m.Posicoes) < 2 || Number(m.Posicao) !== 2) return recusa(409, "Só o 2º passa a 1º.");
   if (m.EncerradoEm || m.Inicio > hoje || m.Fim < hoje) return recusa(409, "Este cargo já acabou.");
   if (m.SituacaoMembro !== "EM_COMUNHAO" || ["DESLIGADO", "FALECIDO"].includes(m.Status)) return recusa(409, "Só quem está em comunhão pode passar a 1º.");

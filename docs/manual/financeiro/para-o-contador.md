@@ -22,6 +22,11 @@ baixa a planilha sem anotar nada.
 cada mês fechado pelo Conselho Fiscal e o resultado do período. O repasse que chega depois do mês fechado (ou o da
 congregação que ainda não fechou o mês) entra no pacote quando o Conselho Fiscal fechar o mês em que ele é conferido.
 
+**O mês refeito na reabertura** ([fechamento-do-mes.md](fechamento-do-mes.md)): o resumo diz, debaixo do resultado,
+"(Mês) refeito em dd/mm/aaaa, depois da reabertura"; na planilha, a capa tem a linha **Refeitos na reabertura** e o balancete
+do mês leva a mesma marca. No livro diário, a linha **Acerto da reabertura** (no dia do novo fechamento) acerta a diferença
+entre o relatório refeito pelas folhas e os recibos, e o resultado do período já sai com ela.
+
 Fica fora do pacote o que ainda não está no sistema: os gastos das congregações com os 40% delas, os extratos, os
 comprovantes e o patrimônio. O balanço, as mutações, os fluxos e as notas dizem "ainda não no sistema".
 

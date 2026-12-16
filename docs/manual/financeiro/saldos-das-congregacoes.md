@@ -23,6 +23,10 @@ Em **Saldo na Geral**, duas caixas:
 Embaixo, o extrato, linha a linha, com o saldo de abertura como a 1ª linha. No computador, ao lado, o cartão do saldo de
 abertura: quanto tinha em 31/12/2026, quando a Tesouraria Geral lançou, o comprovante e a conferência do Conselho Fiscal.
 
+**O acerto da reabertura:** quando um mês reaberto pelo Conselho Fiscal fecha de novo com a parte da Geral diferente, entra
+a linha **"Acerto da reabertura de (mês)"** ("o relatório refeito"), em destaque, no dia do voto: com **+** se a Geral tirou a
+mais (o dinheiro volta), com **−** se tirou a menos ([fechamento-do-mes.md](fechamento-do-mes.md)).
+
 ## A área e a Geral
 
 - **A área** vê os números das congregações dela e a tabela, com o último movimento de cada uma. Ao trocar para uma

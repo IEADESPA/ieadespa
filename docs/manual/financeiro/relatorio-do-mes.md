@@ -12,6 +12,10 @@ repasse do mês (o fechamento). [Voltar ao índice](README.md).
   pelo número de abertura ou por área.
 - **O Conselho Fiscal:** o relatório de cada congregação (o seletor troca) e o cartão para pedir a reabertura do último mês
   fechado, que leva ao [fechamento-do-mes.md](fechamento-do-mes.md).
+- **O relatório refeito:** se o mês foi reaberto e uma folha corrigida, o novo fechamento refaz o relatório pelas folhas. O
+  dinheiro leva a marca **"Refeito em dd/mm/aaaa, depois da reabertura"** (também no papel baixado), o **Arrecadado** diz
+  "refeito pelas folhas na reabertura" e os repasses continuam com o valor do recibo. Na lista, a linha diz "fechou em dd/mm ·
+  refeito em dd/mm" (no celular, "dd/mm · refeito").
 
 ## A aba "Folha do mural"
 

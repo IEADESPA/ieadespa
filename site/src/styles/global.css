@@ -252,7 +252,7 @@
 
 /*
  * Theme classes live in the `components` layer so Tailwind utilities in markup
- * always win over them (`.icon-btn md:hidden` has to be able to hide).
+ * always win over them (`.icon-btn topo:hidden` has to be able to hide).
  */
 @layer components {
   /* -------------------------------------------------------------- layout --- */

@@ -153,7 +153,7 @@ Rodados depois das correções do portão e da mescla da `main` de 16/12 (ponta 
   e o `sessaoRevogavel`), o M-2 (o `estruturaMenuAntigo`) e a guarda de Belém da #161 (6 achados antes da troca).
 - **Os e2e no LocalDB `psc8`:** os 22 roteiros da Estrutura (400 a 438) **1.802/1.802**; com o `439` (29/29), o `440` (15/15), o
   `157` (35/35) e o `506` (53/53), são 26 roteiros e **1.934/1.934**. Todos na base `cenario-435`, a mesma do portão, menos o `400`,
-  que roda a migração 400 na base dele (`cenario-400`, 44/44). As bases antigas citadas no cabeçalho de alguns roteiros não têm a 436.
+  que roda a migração 400 na base dele (`cenario-400`, 44/44). As bases antigas citadas no cabeçalho de alguns roteiros não têm a migração 434 (o `CriadoEm` dos modelos do termo).
 - **A prova do celular da Estrutura** (360, 390, 412 e 1280 px, Edge com `--disable-gpu`): **293/293**.
 - **As provas na versão de antes:** o `e2e-439` (o I-5) falha no 1º caso na `cff814f1`; o `e2e-440` (o B-2, a prova R5 do revisor)
   dá 12/15 antes do `a37f126b` (ela entra de novo como 2º tesoureiro).

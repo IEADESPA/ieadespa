@@ -1,0 +1,102 @@
+# A Estrutura: as igrejas, a diretoria e o termo de posse
+
+A Estrutura guarda **como a igreja se organiza**: as congregações e as áreas, os cultos, o mapa, a diretoria de cada
+lugar e o termo de posse de quem entra num cargo. É também a Estrutura que dá o acesso ao sistema: quem é posto num
+cargo e aceita o termo passa a ver os módulos que aquele cargo traz.
+
+Os exemplos abaixo usam nomes inventados.
+
+## 1. Onde fica e quem vê
+
+O módulo abre pelo menu do sistema, em **Estrutura**. Cada pessoa vê só o seu lugar:
+
+- a **congregação** vê a sua ficha, os cultos, o mapa e a diretoria dela;
+- a **área** vê as congregações da área e a diretoria da área;
+- a **Geral** vê a igreja toda e tem um grupo próprio no menu, **Só a Geral**.
+
+O menu tem três grupos:
+
+- **Igrejas:** a Ficha da congregação (ou a Ficha da área), os Cultos e pontos e o Mapa.
+- **Diretoria:** a Diretoria e cargos, os Acessos dos cargos e os Termos de posse. O Presidente e o Secretário Geral
+  veem também os **Termos para assinar**.
+- **Só a Geral:** a Agenda padrão, os Modelos do termo, os Perfis de acesso, os Bairros da cidade e as Áreas e números.
+
+O **Painel da estrutura**, no alto, mostra o que está desatualizado no seu nível: o cargo vago (com o "Preencher"), a
+virada do ano e os cultos para conferir. O filtro "Só o que eu preciso resolver" deixa só o que é com você.
+
+## 2. A ficha e os cultos
+
+A ficha mostra o nome, o número, o endereço e quem dirige. Na aba **Endereço e site**, a congregação guarda o
+endereço, o bairro (da lista da cidade), o CEP e o telefone, e vê como o site mostra. O lugar no mapa (o link do Google
+Maps) só a Secretaria Geral põe ou muda.
+
+Em **Cultos e pontos** ficam os cultos e os pontos de culto. A congregação segue a agenda padrão da Geral; para mudar
+um culto do padrão, ela **pede** a mudança com o porquê, e a Secretaria Geral decide. Um ponto que parou de acontecer
+sai pelo botão **Encerrar este ponto**: ele sai do site e da agenda, e os membros continuam na congregação.
+
+## 3. O mapa
+
+O mapa mostra as congregações e, para quem pode ver o cadastro de membros daquele lugar, as casas dos membros com o
+nome e o ponto. Quem não vê o cadastro de membros vê só **quantas** casas há, sem os nomes.
+
+## 4. A diretoria e os cargos
+
+Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
+
+- **Pôr no cargo:** escolha o cargo, procure a pessoa e confirme. O sistema pode pedir que você confirme de novo quem
+  é (a confirmação reforçada, quando a última passou de 10 minutos).
+- **Ninguém põe a si mesmo** num cargo, nem a Geral. Outra pessoa com o mesmo acesso faz isso.
+- O cargo só dá acesso ao sistema depois de **90 dias de membro**. Antes disso, ele aparece com o cadeado e a data em
+  que passará a valer.
+- **O 2º passa a 1º:** quando o 1º secretário sai, por exemplo, o 2º assume o lugar com um botão só.
+- **A virada do ano:** em 31/12 os mandatos do ano acabam. A Geral prepara antes, na tela da virada, os dirigentes e
+  os pastores de área do ano novo (quem continua e quem entra) e manda os termos de uma vez.
+
+Exemplo: a irmã Maria Exemplo é posta como 1ª secretária da Congregação Vila Exemplo. Ela recebe o termo de posse para
+aceitar. Enquanto não aceita, o cargo ainda não dá o acesso.
+
+## 5. O termo de posse
+
+Quem é posto num cargo recebe o **termo de posse**, com três partes: o serviço do cargo, a proteção de dados (LGPD) e o
+acesso ao sistema. Um aceite só vale para as três.
+
+- **Aceitar no celular ou no computador:** o cartão "Termo de posse para aceitar" aparece em **Minha vida**. A pessoa lê
+  as três partes, marca a frase, digita a **sua senha** e toca em **Assinar as 3 partes**.
+- **Aceitar no balcão:** quem não tem celular aceita na secretaria, com a senha dela, e o termo registra quem atendeu.
+- **As quatro assinaturas:** quem tomou posse, quem deu a posse (ao pôr no cargo), o Presidente e o Secretário Geral.
+  Os dois da Geral assinam em lote, em **Termos para assinar**: marcam os termos e tocam em **Assinar os N marcados
+  com a minha senha** (a senha vale uma vez para o lote).
+- **O PDF** sai pelo botão **Baixar o PDF**. Baixam a própria pessoa, quem a pôs no cargo (com o CPF mascarado), o
+  Presidente e o Secretário Geral.
+- **O QR** do termo abre uma página que diz o nome, o cargo e se o termo está valendo. Ela não mostra o CPF nem o
+  endereço.
+- **O texto guardado** do termo leva o CPF mascarado. O CPF inteiro aparece só para a própria pessoa e para a Geral, na
+  hora de ler.
+- **Os termos guardados** ficam por **5 anos** depois do fim do mandato. Depois disso, o sistema apaga o termo sozinho,
+  toda manhã, e anota na trilha que ele existiu. O cargo continua no histórico da pessoa.
+
+## 6. O acesso pelo cargo
+
+- Em **Acessos dos cargos** cada lugar vê o que cada cargo dá: por exemplo, o tesoureiro vê e lança o Financeiro da
+  congregação.
+- Os **Perfis de acesso** (só a Geral) dizem o que cada cargo traz. Mudou um perfil? Quem tem o cargo passa a ver o
+  novo na próxima entrada.
+- O **pastor de área**, pelo cargo, **só vê** o cadastro de membros das congregações da área. A Geral pode ligar o
+  "mudar" em Catálogos › Papéis.
+- O **acesso sem cargo** (uma ajuda temporária, por exemplo) só a Geral dá.
+- A **medida cautelar** que suspende o acesso fecha também o acesso pelo cargo: o mandato acaba como "tirado" e a
+  pessoa não entra mais pelo cargo.
+- Cada pessoa vê os próprios cargos em **Minha vida › O meu acesso no sistema**: onde vê cada módulo e por qual cargo,
+  e o que ainda falta para um cargo valer.
+
+## 7. A Geral
+
+Só a Geral cuida da Agenda padrão (os cultos de toda a igreja), dos Modelos do termo, dos Perfis de acesso, dos
+Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar ou juntar).
+
+## 8. A LGPD
+
+- Em **Meus dados**, a pessoa vê os cargos que teve e os termos que aceitou, com o texto de cada um.
+- Na **exclusão a pedido do titular**, o CPF e o endereço saem do texto dos termos. O termo continua existindo (ele
+  prova a posse), mas sem esses dados.
+- Os termos se apagam sozinhos 5 anos depois do fim do mandato (a seção 5).

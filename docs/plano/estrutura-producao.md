@@ -1,0 +1,167 @@
+# Estrutura (#87): a ida à produção (o corpo do pull request)
+
+Preparado em 16/12/2026 pelo construtor, depois do portão de 15/12/2026, que **não aprovou** o ramo (3 BLOQUEIA, 7
+IMPORTANTE, 3 MENOR; o relatório na bancada privada). Este texto é o corpo do pull request que leva o ramo
+`v10-estrutura-svelte` à `main`. A Estrutura é o 3º módulo do lançamento (Membros, Financeiro e Estrutura).
+
+## O que vai à produção
+
+Fecha a #87 (as rodadas 32 a 37 da Estrutura, com o celular da #163). O módulo novo **Estrutura**, na barra da esquerda:
+
+- **Painel da estrutura:** os números do lugar, os cargos vagos, os termos que faltam e o que precisa da pessoa.
+- **Igrejas:** a ficha da congregação (o número, a data de abertura, o endereço com o bairro da lista, o telefone da secretaria, os
+  dados conferidos a cada 6 meses) e a ficha da área; os cultos e os pontos de culto (a antiga "Extensão da Tenda": o dia, a hora, o
+  responsável, mudar de casa e encerrar com data); o mapa (os membros por bairro e, para quem vê o cadastro, a casa de cada um).
+- **Diretoria:** a diretoria e os cargos de cada lugar (pôr no cargo, "O 2º passa a 1º", o cargo vago e a causa), os acessos dos
+  cargos (quem ainda não aceitou o termo, com "Lembrar"; o acesso sem cargo, só pela Geral), os termos de posse (o aceite com a senha
+  da pessoa, no celular ou no balcão; o PDF com o QR; os termos guardados por ano) e, para o Presidente e o Secretário Geral, os
+  termos para assinar em lote.
+- **Só a Geral:** a agenda padrão (com a regra das ceias gerais), os modelos do termo (e o "+ Modelo novo"), os perfis de acesso de
+  cada cargo, os bairros da cidade, as áreas e os números (a congregação nova, mudar de área e fechar com data), e a virada do ano.
+- **O acesso pelo cargo:** o mandato que vale hoje, com o termo aceito e 90 dias de membro, dá os módulos do perfil do cargo.
+- Fora do módulo: o site de cada congregação mostra os cultos da agenda; a página pública **Conferir termo** (`api/ConferirTermo`)
+  confere o QR do PDF; a rotina das 7h da Estrutura (`api/EstruturaRotina`, chamada por `.github/workflows/rotinas-diarias.yml`).
+
+### As correções do portão de 15/12
+
+| Achado | O que mudou | Commit |
+| --- | --- | --- |
+| B-1 | A `main` de 15/12 no ramo; o site lê o dirigente com `acessoVigente` (a #157 não volta) | `75abe56a` |
+| B-2 | A medida cautelar que suspende o acesso fecha também os mandatos da Estrutura (o motivo "tirado") | `a37f126b` |
+| B-3 e I-1 | Ninguém põe a si mesmo num cargo (a posse, a subida, o acesso sem cargo e a virada); fica a regra da r36 | `88e0fef8` |
+| I-2 | Pôr no cargo, "O 2º passa a 1º" e a virada pedem a confirmação reforçada (428) | `efa0dfaa` |
+| I-3 | O pastor de área, pelo cargo, só vê o cadastro (`pessoas_ver`, a decisão do #147) | `58e6a24a` |
+| I-4 | O mapa mostra cada membro só a quem vê o cadastro daquele lugar (`pessoas` ou `pessoas_ver`) | `cff814f1` |
+| I-5 | O termo guarda o CPF mascarado; Meus dados traz os cargos e os termos; a exclusão LGPD tira o CPF e o endereço do termo; o termo se apaga 5 anos depois do fim do mandato | `e91e9d6c`, `ba7d6563`, `80117263`, `512e859e` |
+| I-6 | O inventário de dados e a matriz de acesso com as tabelas da Estrutura | na bancada privada |
+| I-7 | Este texto, o manual e o tempo na issue | este commit |
+
+**A guarda de 5 anos (I-5).** O desenho aprovado (r35-guardados) promete: "Depois dos 5 anos, o termo se apaga, e fica só o registro de
+que existiu". O passo 4 da rotina das 7h apaga o termo do mandato que acabou antes de 1º de janeiro de 5 anos atrás (em 01/01/2033, os
+de 2027, que a tela mostra "guardados até 2032"), até 500 por dia. O mandato fica (o histórico dos cargos) e a trilha encadeada
+(`AuditLog`, `TERMO_APAGADO_GUARDA`) guarda o protocolo, o mandato e o ano, nada da pessoa. É a única exceção ao "nunca expurgo
+automático" de `api/shared/retencao.js` (anotada lá). O prazo continua "a conferir com o advogado"; o primeiro caso real é em 2033.
+
+**A exclusão LGPD (I-5).** A CHECK da 402 não deixa o termo aceito sem texto. Por isso a exclusão reescreve a qualificação ("CPF nº
+eliminado a pedido do titular (LGPD), residente em endereço eliminado a pedido do titular (LGPD)") e grava o resumo do texto novo; o
+resumo do aceite continua na trilha (`ACEITO`). A página do QR segue dizendo que o termo vale.
+
+## Antes de mesclar (as condições)
+
+1. **Mesclar a `main` de agora** no ramo (a ponta `6126bb97`, de 15/12 à noite: os PRs #170, #173 e #174). Ela traz a migração **191**
+   (`191_vinculos_do_autoatendimento.sql`, da #144), que o ramo ainda não tem. Depois: `npm run build` (o `app/svelte` e o carimbo),
+   `npm run check`, `npm run conferir`, o jest inteiro e a prova do celular da Estrutura.
+2. O portão antes da produção aprova o ramo final (a reconferência das correções acima).
+3. O OK dele.
+4. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).
+
+## A cópia do banco antes (passo a passo, na hora do merge)
+
+O merge do PR dispara o deploy, e as migrações rodam **antes** da publicação do código (`Executar Migrações SQL` e depois
+`Build And Deploy`, no fluxo "Governanca - CI/CD"). A cópia se tira antes de apertar o merge:
+
+```bash
+export AZURE_CONFIG_DIR="$HOME/.azure-ieadespa"
+date -u +%Y-%m-%dT%H:%M:%SZ          # anotar no PR: a hora de antes (serve também para a restauração a um ponto no tempo)
+az sql db copy --resource-group ieadespa --server srv-app-sql --name app-db-prod --dest-name app-db-prod-antes-estrutura
+az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod-antes-estrutura --query status   # esperar "Online"
+```
+
+- Só depois de "Online" se aperta o merge. A cópia fica 7 dias e depois se apaga
+  (`az sql db delete ... --name app-db-prod-antes-estrutura --yes`): é um banco Basic a mais na conta enquanto existir.
+- Reserva: a restauração a um ponto no tempo (os últimos 7 dias), pela hora anotada (`HOMOLOGACAO.md`).
+- **Antes do merge, conferir na cópia** (a suspeita do portão sobre a 412): os nomes das áreas e os números que a 412 vai tirar deles
+  não podem repetir (`SELECT Nome FROM Areas WHERE Nome LIKE N'Área [0-9]%'`). Se dois nomes derem o mesmo número, o índice único
+  `UX_Areas_Numero` recusa a migração e o deploy para antes do código (nada se perde; corrige-se o nome na tela e o deploy seguinte
+  completa).
+
+## As migrações, na ordem
+
+O executor do deploy (`api/scripts/executar-migracoes.js`) roda **todas** as `sql/migrations/NNN_*.sql` em cada deploy, na ordem do
+número; cada uma é idempotente. A Estrutura traz **14 migrações novas**: a 400 a 402, a 410 a 414 e a 430 a 435. Rodam pela 1ª vez
+depois da 303 e antes da 500. As da `main` (até a 506, com a 191 depois da mescla da condição 1) são **idênticas às da `main`**: o ramo
+não muda nenhum arquivo de `sql/` que já existe nela.
+
+| Migração | O que cria ou muda | Toca fora das `Estrutura*`? |
+| --- | --- | --- |
+| 400 | `EstruturaCargos` (a lista fixa da Geral), `EstruturaMandatos` | `Congregacoes`: `Numero`, `AbertaEm`, `Telefone`, `DadosConferidosEm`, `DadosConferidosPor`; `ExtensoesTenda`: `DiaSemana`, `Hora`, `ResponsavelMembroId` (colunas novas, vazias) |
+| 401 | o motivo `VENCIDO` na CHECK de `EstruturaMandatos` | não |
+| 402 | `EstruturaTermoModelos` (os 7 modelos), `EstruturaCargos.TermoModelo`, `EstruturaTermos` (o termo pendente dos mandatos que já existem) | não |
+| 410 | a agenda: `EstruturaAgendaVersoes`, `EstruturaAgendaCultos`, `EstruturaAgendaDomingos`, `EstruturaCeiasGerais`, `EstruturaAgendaPedidos`, `EstruturaCultosAcrescentados` | não |
+| 411 | `EstruturaBairroPedidos` | `MembroReferencia`: `PontoLat`, `PontoLng`, `PontoEndereco`, `PontoEm`, `PontoPor` (vazias); `Bairros.Rural` (0) |
+| 412 | `EstruturaNumeroPeriodos`, `EstruturaMudancas`, `EstruturaMembrosJuntados`; os motivos e o índice do mandato aberto | `Areas.Numero` (com o número tirado do nome "Área N" e o índice único); `Congregacoes`: `FechadaEm`, `JuntadaAId`; `ExtensoesTenda.BairroId`; **`VinculoCongregacaoArea`**: fecha o vínculo aberto que não bate com a área de hoje, abre o "desde sempre" de quem não tem, a CHECK das datas e o índice único do aberto |
+| 413 | — | `Congregacoes.BairroId` (já escolhido quando o bairro escrito bate com a lista); `ExtensoesTenda`: `EnderecoAntes`, `EnderecoMudouEm`, `EncerraEm`, `EncerradoPor` |
+| 414 | `EstruturaCeiaRegras`; em `EstruturaCeiasGerais`, `RegraId`, `Mes`, `MovidaEm`, `TrocadaPelaRegra` (a CHECK do sábado sai) | não |
+| 430 | `EstruturaPerfis` (as marcas de partida da r36) | não |
+| 431 | — | uma linha em `NotificacaoRegras` (o lembrete do termo, sem detector na rodada horária) |
+| 432 | dois cargos fora da lista ("Outras funções com acesso"); `EstruturaMandatos.PerfilCargoId` e `MotivoDoAcesso` | não |
+| 433 | `EstruturaMandatos.SubiuDeMandatoId`; o motivo `CARTA_MUDANCA` | não |
+| 434 | `EstruturaTermoModelos.CriadoEm` e `CriadoPor`; o nome do modelo não repete | não |
+| 435 | `EstruturaMandatos.NaoContinua` | não |
+
+Nenhuma grava em `Funcionalidades` nem em `Papeis`, e nenhuma apaga coluna ou dado que já existia. Se uma migração falhar no deploy, o
+código novo não sobe (as migrações vêm antes da publicação) e o que já rodou fica, inofensivo para o código de antes; o deploy
+seguinte completa. **Todas rodam duas vezes sem erro** (o portão de 15/12: as 224 de então, num banco vazio, pelo executor do deploy,
+duas vezes; refazer com as 229 depois da mescla da condição 1).
+
+## O plano de volta
+
+### A. A volta do código (o caminho normal, se a tela ou a regra der defeito)
+
+`git revert -m 1 <commit do merge>` na `main`, por pull request, e o deploy (~10 minutos). Sai a Estrutura **inteira**: o módulo, as
+rotas `api/Estrutura*` e `api/ConferirTermo`, o passo da rotina das 7h, o acesso pelo cargo, os cultos da agenda no site e as
+mudanças nas rotas comuns (`MeusDadosLGPD`, `ExecutarExclusaoLGPD`, `GestaoMedidasCautelares`, a entrada). O Membros e o Financeiro
+continuam no ar.
+
+O banco **fica como está**: as 14 migrações só acrescentam, e o código de antes não lê as tabelas e as colunas novas. Enquanto o
+código de antes roda:
+
+- **Quem entrava só pelo cargo** (sem papel em Permissões) deixa de ter aquele acesso na próxima entrada (ou quando a sessão vencer): a Geral dá o papel em
+  Permissões, como antes da Estrutura.
+- Os vínculos de área (`VinculoCongregacaoArea`) que a 412 acertou ficam acertados (o código de antes não depende deles).
+- Os mandatos e os termos de posse ficam guardados (dado pessoal). Se a volta virar definitiva, uma migração própria apaga os termos e
+  os pontos das casas, com o sim dele (a guarda de 5 anos sai junto com o código).
+
+### B. A volta do banco (só se uma migração estragar um dado de antes)
+
+Restaurar a cópia `app-db-prod-antes-estrutura` no lugar da produção (ou a restauração a um ponto no tempo pela hora anotada), **com
+a volta A junto**. Perde-se tudo o que se gravou depois do merge (os lançamentos, os cadastros e os termos daquele intervalo): é o
+último recurso. As únicas migrações que mudam dado que já existia são a 412 (`Areas.Numero` e `VinculoCongregacaoArea`) e a 413
+(`Congregacoes.BairroId`); as três se refazem pela tela.
+
+## Os testes
+
+Rodados depois das correções do portão (16/12/2026, ponta `512e859e`; a bateria final completa vai na reconferência):
+
+- O jest das partes mexidas: `estruturaTermoLgpd` 16/16, `meusDadosLgpd` 10/10, `exclusaoLgpdCheckin` 5/5, `estruturaRotina` 5/5,
+  `estruturaTermosGuardados` (com o limite da guarda), `estruturaNinguemSePoe` 13/13 (o B-3), `estruturaMapaCadastro` 6/6 (o I-4);
+  cada caso novo visto falhando antes da correção.
+- O e2e na `psc8`: `e2e-439-estrutura-termo-lgpd` **29/29** (a `cenario-435`; na versão de antes, `cff814f1`, falha no 1º caso);
+  `e2e-411` 98/98 (o I-4); a prova do celular da Estrutura 293/293.
+- O portão de 15/12 (antes das correções): os 22 roteiros da Estrutura 1.799/1.799; as migrações duas vezes num banco vazio.
+
+## As linhas do CHANGELOG (para o dia do merge)
+
+```markdown
+- **Estrutura (#87), o módulo novo:** cada congregação e cada área ganha a sua ficha (o número, o endereço com o bairro da lista, o
+  telefone da secretaria), os cultos e os pontos de culto, o mapa dos membros por bairro e a diretoria com os cargos. Quem põe no
+  cargo é quem tem a Estrutura naquele lugar, nunca a si mesmo, e confirma com a senha. A pessoa aceita o termo de posse com a senha
+  dela (no celular ou no balcão); o Presidente e o Secretário Geral assinam em lote, e o QR do PDF confere que o termo é verdadeiro.
+- **O acesso pelo cargo:** com o termo aceito e 90 dias de membro, o cargo dá o acesso do perfil dele (Membros, Financeiro e
+  Estrutura), que a Geral ajusta em Perfis de acesso; o pastor de área só vê o cadastro. O acesso acaba sozinho no fim do mandato.
+- **Só a Geral:** a agenda padrão e a regra das ceias gerais, os modelos do termo, os bairros da cidade, as áreas e os números, a
+  congregação nova, mudar de área e fechar com data, e a virada do ano dos dirigentes e dos pastores de área.
+- **O site:** cada congregação mostra os cultos da agenda.
+- **LGPD:** o termo de posse guarda o CPF mascarado e se apaga 5 anos depois do fim do mandato; "Meus dados" traz os cargos e os
+  termos da pessoa; o mapa mostra a casa de cada membro só a quem vê o cadastro; a medida cautelar que suspende o acesso tira também
+  o acesso pelo cargo.
+```
+
+## O manual
+
+[`docs/manual/estrutura/README.md`](../manual/estrutura/README.md): o que cada nível faz na Estrutura, o termo de posse, o acesso pelo
+cargo e o que a LGPD guarda e apaga.
+
+## O tempo
+
+Estimado: 80 h. Real (pelos diários dos agentes, até 16/12): ~48 h; o detalhe na issue #87.

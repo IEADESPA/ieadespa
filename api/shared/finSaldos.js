@@ -16,7 +16,6 @@ const L = require("./finLancamentos");
 const { parteDoRepasse } = require("./finRateio");
 
 const ORDEM = { abertura: 0, pix: 1, especie: 2, parte: 3, acerto: 4 };
-const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const somarDias = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
@@ -91,7 +90,7 @@ function extrato({ abertura, pix, entregas, partes, acertos = [] }) {
         valor: e.x.valor, saldo });
     } else if (e.tipo === "acerto") {
       saldo += e.x.valor;
-      linhas.push({ tipo: "acerto", de: e.dia, ate: e.dia, titulo: `Acerto da reabertura de ${MESES[Number(e.x.mes.slice(5, 7)) - 1]}`,
+      linhas.push({ tipo: "acerto", de: e.dia, ate: e.dia, titulo: `Acerto da reabertura de ${L.nomeDoMes(e.x.mes)}`,
         detalhe: "o relatório refeito", detalheLocal: "o relatório refeito", valor: e.x.valor, saldo });
     } else {
       saldo -= e.x.parteGeral;

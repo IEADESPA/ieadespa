@@ -134,6 +134,21 @@ async function principal() {
   ok(r.status === 404 || (r.body && r.body.sucesso === false), "o QR do termo apagado não acha nada", r.status);
   r = await ROTINA();
   ok(r.body.termos.falhas === 0 && r.body.termos.apagados === 0, "rodar de novo não apaga mais nada", JSON.stringify(r.body.termos));
+
+  console.log("== (e) o deploy seguinte: a 402 não recria o termo apagado ==");
+  // o deploy roda todas as migrações a cada vez, e a 402 dá o termo pendente ao mandato que não tem (a reconferência de 16/12, M-1). O 2º secretário do
+  // ano passado (ainda na guarda) sem termo ganha o dele; o mandato de 6 anos atrás, cujo termo a guarda apagou, não ganha outro.
+  const semTermo = (await q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim) OUTPUT INSERTED.MandatoId AS id
+                             VALUES (@s, 2, N'CONGREGACAO', @vn, @b, @ini, @fim)`, { s: K.sec, vn, b: M.beto, ini: `${ano - 1}-02-01`, fim: `${ano - 1}-12-31` }))[0].id;
+  const pasta = path.join(L.API, "..", "sql", "migrations");
+  const a402 = require("fs").readFileSync(path.join(pasta, require("fs").readdirSync(pasta).find((n) => n.startsWith("402_"))), "utf8");
+  for (const lote of a402.split(/^\s*GO\s*$/gim).map((t) => t.trim()).filter(Boolean)) await q(lote);
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaTermos WHERE MandatoId = @m", { m: semTermo })) === 1, "a 402 de novo dá o termo pendente ao mandato na guarda que não tinha");
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaTermos WHERE MandatoId = @m", { m: velho.mandatoId })) === 0, "e não recria o termo que a guarda apagou");
+  r = await ROTINA();
+  const linhas = await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaTermos' AND Acao = N'TERMO_APAGADO_GUARDA' AND DadosDepois LIKE @p`,
+    { p: `%"mandatoId":${velho.mandatoId},%` });
+  ok(r.body.termos.falhas === 0 && r.body.termos.apagados === 0 && linhas === 1, "a rotina seguinte não apaga nada e a trilha não ganha uma 2ª linha", `${JSON.stringify(r.body.termos)} · ${linhas}`);
 }
 
 principal().then(() => L.fim("e2e-439 (a Estrutura: o termo de posse e a LGPD)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

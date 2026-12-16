@@ -1,6 +1,26 @@
 @import "tailwindcss";
 @source "../**/*.{astro,ts,md,mdx}";
 
+/*
+ * `topo:` = onde o menu do topo do cabeçalho aparece (#101 e #140): de 1.280 px (80rem, o `xl`) para cima. Com a
+ * leitura fácil (o "A+", raiz de 20px, tudo 25% maior), de 1.600 px para cima, o mesmo limite vezes 1,25: abaixo
+ * disso fica o menu do celular, e o "A+" e a chave do tema não saem da tela (portão de 16/12/2026). O script do
+ * `SiteHeader.astro` usa os mesmos dois limites para fechar o painel quando o menu do topo volta.
+ */
+@custom-variant topo {
+  @media (min-width: 80rem) {
+    :root:not([data-readable="true"]) & {
+      @slot;
+    }
+  }
+
+  @media (min-width: 1600px) {
+    :root[data-readable="true"] & {
+      @slot;
+    }
+  }
+}
+
 @font-face {
   font-family: "Geist";
   src:

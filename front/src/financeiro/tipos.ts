@@ -288,6 +288,8 @@ export interface LinhaPlanilha {
   readonly veioDoMesAnterior?: boolean;
   /** a lançada que veio de um dízimo por Pix ligado (o chip "Pix ligado", r23/r24) */
   readonly pixLigado?: boolean;
+  /** #159: a folha de um repasse aceito que a Tesouraria Geral corrige, com o mês do relatório dela reaberto pelo Conselho Fiscal */
+  readonly corrigivel?: boolean;
 }
 /** a folha reservada para um dízimo por Pix (incremento 4): ainda não lançada; ao lançar, vem preenchida com o membro e o valor (centavos) */
 export interface FolhaLigada { readonly folha: number; readonly membroId: number; readonly membro: string; readonly valor: number }

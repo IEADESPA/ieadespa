@@ -73,6 +73,9 @@ export const salvarLinhas = (congregacaoId: number, dia: string, linhas: readonl
   pedir<{ sucesso: true; mensagem: string; folhas: readonly number[] }>(`${BASE}/salvar`, { metodo: "POST", corpo: { congregacaoId, dia, linhas } });
 export const corrigirLinha = (corpo: { readonly folha: number; readonly motivo: string } & Omit<LinhaParaSalvar, "folha" | "referente" | "excecao">) =>
   pedir<{ sucesso: true; mensagem: string }>(`${BASE}/corrigir`, { metodo: "POST", corpo });
+/** o "Corrigir" na folha lançada: no mês que ainda se lança, quem lança corrige; #159, no mês que já não se lança, só a folha que o servidor
+ *  marcou (`corrigivel`: a Tesouraria Geral, com o mês do relatório dela reaberto pelo Conselho Fiscal) */
+export const podeCorrigirFolha = (l: Pick<LinhaPlanilha, "corrigivel">, lancavel: boolean): boolean => lancavel || l.corrigivel === true;
 export const lerHistoricoLancamento = (folha: number) => pedir<HistoricoLancamento & { sucesso: true }>(`${BASE}/historico${qs({ folha })}`);
 export const lerArea = (mes?: string) => pedir<AreaLancamentos & { sucesso: true }>(`${BASE}/area${qs({ mes })}`);
 

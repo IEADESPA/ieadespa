@@ -81,11 +81,13 @@ acesso ao sistema. Um aceite só vale para as três.
   congregação.
 - Os **Perfis de acesso** (só a Geral) dizem o que cada cargo traz. Mudou um perfil? Quem tem o cargo passa a ver o
   novo na próxima entrada.
-- O **pastor de área**, pelo cargo, **só vê** o cadastro de membros das congregações da área. A Geral pode ligar o
-  "mudar" em Catálogos › Papéis.
+- O **pastor de área**, pelo cargo, **só vê** o cadastro de membros das congregações da área. Esse "só ver" é fixo no
+  cargo: quem cadastra e corrige é a secretaria.
 - O **acesso sem cargo** (uma ajuda temporária, por exemplo) só a Geral dá.
 - A **medida cautelar** que suspende o acesso fecha também o acesso pelo cargo: o mandato acaba como "tirado" e a
-  pessoa não entra mais pelo cargo.
+  pessoa não entra mais pelo cargo. Ela continua a entrar como membro, para ver os próprios dados. Enquanto a medida
+  existir, **só a Geral** pode pôr essa pessoa num cargo de novo; o dirigente e a área veem "Só a Geral pode pôr esta
+  pessoa em cargo.".
 - Cada pessoa vê os próprios cargos em **Minha vida › O meu acesso no sistema**: onde vê cada módulo e por qual cargo,
   e o que ainda falta para um cargo valer.
 

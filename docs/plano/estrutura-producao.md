@@ -82,10 +82,19 @@ resumo do aceite continua na trilha (`ACEITO`). A página do QR segue dizendo qu
    apontar para a versão deste ramo antes do merge, senão o teste de tela volta a ficar vermelho na `main`.
    - Passo 1 feito em 16/12: a execução **nº 190** (`gh run view 49834212183`), disparada no ramo depois da mescla `e9b9bb29`
      (cerca de 1h30).
-   - Passos 2 a 5, quando ela acabar: ler o `relatorio.txt` do artefato `testes-de-tela-190`. Só trocar a base se todas as
-     divergências forem das telas da Estrutura e da casca (o menu do módulo, o painel, os cargos, o termo, a v123), com 0 violação de
-     CSP e nenhum erro de script só na versão nova. Depois, `git log -1 --format=%H -- app > tools/csp-e2e/base/commit.txt` (a
-     conferência do `app/` igual ao do ramo), o commit estreito e o teste de novo, que tem de dar 0 ações com divergência.
+   - Passo 2 feito em 16/12: a 190 deu 1.095 ações com divergência no notebook e 164 no celular, **todas da mudança**:
+     - +4 nós em toda tela: os pontos de montagem novos do `index.html` (`#estruturaMenuRaiz`, `#mvTermo`, `#estruturaRaiz` e o
+       divisor da aba Catálogos). São 977 ações no notebook e 154 no celular só com isso.
+     - O cartão "Estrutura & Territórios" virou "Estrutura" (o desenho aprovado). A ação `geral:21` não acha mais o cartão, e as 67
+       ações que passavam por ele quebram no passo 1.
+     - O cartão "O meu acesso no sistema" na Minha vida: +1 botão, +11 nós e as chamadas a `/api/termos-posse/meu-acesso` e `/meus`.
+     - **0 violação de CSP**. **Nenhum erro de script** na versão nova: nenhuma linha "erros" nos dois relatórios.
+     - As 3 falhas do equipamento são o tempo esgotado do protocolo (`geral:590`, `membro:180` e, no celular, `membro:201`), como
+       nas execuções de antes.
+   - Passos 3 e 4 feitos: a base foi para `a4f5c31d` (`git log -1 --format=%H -- app`, "base certa" conferido), no commit
+     `6f14714a`.
+   - Passo 5: a execução **nº 191** (`gh run view 49852292809`), em andamento. Tem de dar 0 ações com divergência e código de
+     saída 0.
 3. O portão antes da produção aprova o ramo final: **aprovado** na reconferência 2 de 16/12 (`fd71a3c1`).
 4. O OK dele.
 5. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).

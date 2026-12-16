@@ -83,7 +83,11 @@
   // aceite, o mesmo cartão leva ao termo aceito (o PDF) enquanto o mandato vale. A casca antiga, sem abrirMeuTermo, não mostra o cartão.
   interface TermoMeu { termoId: number; ano: number; cargo: string; aceito: boolean }
   let termos = $state<TermoMeu[]>([]);
-  if (typeof ponte().abrirMeuTermo === "function") void pedir<{ lista: TermoMeu[] }>("/termos-posse/meus").then((r) => { if (r.ok) termos = r.dados.lista; });
+  // a resposta sem a lista (um servidor antigo, a API simulada das provas) vale como "nenhum termo": a Minha vida de todo membro não pode cair por isso
+  // (o R-2 da reconferência de 16/12/2026)
+  if (typeof ponte().abrirMeuTermo === "function") void pedir<{ lista?: TermoMeu[] }>("/termos-posse/meus").then((r) => {
+    if (r.ok) termos = Array.isArray(r.dados?.lista) ? r.dados.lista : [];
+  });
   const termoDoCartao = $derived(termos.find((t) => !t.aceito) ?? termos[0] ?? null);
   // F6d (r36-varios): quem tem cargo vê, embaixo do termo, o cartão "O meu acesso no sistema" (a tela da Estrutura, pela casca), com os cargos dele; quem
   // não tem cargo não vê o cartão. A casca antiga, sem abrirMeuAcesso, também não.
@@ -92,8 +96,8 @@
   // F6e (r36-vago "saiu"): o cargo que acabou há pouco pela disciplina ou pela candidatura: o aviso, "O que continua" e "O seu cargo" no alto
   interface CargoQueAcabou { aviso: { forte: string; texto: string }; fatos: [string, string][] }
   let acabou = $state<CargoQueAcabou | null>(null);
-  if (typeof ponte().abrirMeuAcesso === "function") void pedir<{ cargos: CargoCurto[]; acabou?: CargoQueAcabou | null }>("/termos-posse/meu-acesso").then((r) => {
-    if (r.ok) { meusCargos = r.dados.cargos; acabou = r.dados.acabou ?? null; }
+  if (typeof ponte().abrirMeuAcesso === "function") void pedir<{ cargos?: CargoCurto[]; acabou?: CargoQueAcabou | null }>("/termos-posse/meu-acesso").then((r) => {
+    if (r.ok) { meusCargos = Array.isArray(r.dados?.cargos) ? r.dados.cargos : []; acabou = r.dados?.acabou ?? null; }
   });
   const resumoDoAcesso = $derived(meusCargos.length === 1 ? meusCargos[0]!.titulo
     : meusCargos.every((c) => c.nivel !== "SEM_CARGO") ? `${meusCargos.length} cargos, cada um no nível dele` : `${meusCargos.length} acessos, cada um no nível dele`);

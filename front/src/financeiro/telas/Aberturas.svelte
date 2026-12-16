@@ -3,7 +3,7 @@
        agora") e, à direita, o formulário com o comprovante. No celular, as listas e o botão "Lançar um saldo de abertura", que abre o formulário.
      - O Conselho Fiscal CONFERE: o que espera e o que já vale; à direita, o cartão do saldo escolhido (o comprovante, os votos e confirmar ou
        devolver). No celular, o cartão do próximo que espera o seu voto; sem voto a dar, as listas.
-     - A área ACOMPANHA: os 3 números e a tabela das congregações dela (no celular, 2 números e a lista).
+     - A área ACOMPANHA: os 3 números e a tabela das congregações dela (no celular, o "Vendo", os 3 números e a lista).
      O servidor diz o nível e confere tudo de novo; os textos estão em ../aberturas.ts. -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -237,6 +237,12 @@
 
 {#snippet ajuda(forte: string, resto: string)}
   <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>{#if forte}<strong>{forte}</strong>{" "}{/if}{resto}</p></div>
+{/snippet}
+
+<!-- a área: o "Vendo" (escolher uma congregação), no alto do celular e no cabeçalho do notebook -->
+{#snippet vendo(a: AberturasArea)}
+  <SeletorCongregacao nivel="area" rotulo="Vendo" congregacoes={a.congregacoes} {atual} {celular} bind:aberto={seletorAberto}
+    semEscolha={`As ${a.congregacoes.length} da ${a.area ?? "área"}`} onescolher={(id) => { seletorAberto = false; atual = id; }} />
 {/snippet}
 
 {#snippet etiqueta(texto: string, tom: string)}<span class="etiqueta {tom}">{texto}</span>{/snippet}
@@ -497,21 +503,23 @@
   {:else if area && listaArea}
     <!-- ===== a área acompanha ===== -->
     {#if celular}
-      <div class="caixas">
-        {#each numerosCelular(area.numeros) as n (n.rotulo)}<section class="cx"><span class="rot">{n.rotulo}</span><strong>{n.valor}</strong></section>{/each}
-      </div>
-      <section class="cartao lista" aria-label="As congregações da área">
-        {#each listaArea.vistas as x (x.id)}
-          <div class="lin-cel"><span class="oq"><span class="t">{x.nome}</span><span class="s">{subDaLinhaArea(x)}</span></span>
-            {#if x.valor !== null}<span class="val" class:verm={x.valor < 0}>{saldoTexto(x.valor)}</span>{/if}</div>
-        {:else}<p class="vazio">Nenhuma congregação.</p>{/each}
-        {#if listaArea.resto}<p class="resto">{restoDaArea(listaArea.resto, area.area)}</p>{/if}
-      </section>
+      {@render vendo(area)}
+      {#if !seletorAberto}
+        <div class="caixas tres">
+          {#each numerosCelular(area.numeros) as n (n.rotulo)}<section class="cx"><span class="rot">{n.rotulo}</span><strong>{n.valor}</strong></section>{/each}
+        </div>
+        <section class="cartao lista" aria-label="As congregações da área">
+          {#each listaArea.vistas as x (x.id)}
+            <div class="lin-cel"><span class="oq"><span class="t">{x.nome}</span><span class="s">{subDaLinhaArea(x)}</span></span>
+              {#if x.valor !== null}<span class="val" class:verm={x.valor < 0}>{saldoTexto(x.valor)}</span>{/if}</div>
+          {:else}<p class="vazio">Nenhuma congregação.</p>{/each}
+          {#if listaArea.resto}<p class="resto">{restoDaArea(listaArea.resto, area.area)}</p>{/if}
+        </section>
+      {/if}
     {:else}
       <header class="cab-pag">
         <div class="textos"><h1>Saldos de abertura{area.area ? `: ${area.area}` : ""}</h1><p>{subDoTituloAbertura({ nivel: "area", hoje, hora: "", saldoEm })}</p></div>
-        <SeletorCongregacao nivel="area" rotulo="Vendo" congregacoes={area.congregacoes} {atual} {celular} bind:aberto={seletorAberto}
-          semEscolha={`As ${area.congregacoes.length} da ${area.area ?? "área"}`} onescolher={(id) => { seletorAberto = false; atual = id; }} />
+        {@render vendo(area)}
       </header>
       <div class="numeros">
         {#each area.numeros as n (n.rotulo)}<section class="numero" aria-label={n.rotulo}><span class="rot">{n.rotulo}</span><strong>{n.valor}</strong><span class="sub">{n.sub}</span></section>{/each}
@@ -589,6 +597,9 @@
   .lin-cel:first-of-type, .l-cab + .lin-cel { border-top: 0; }
   .lin-cel .val { font-size: 14.5px; }
   .lin-cel .oq { flex: 1; }
+  /* a linha de baixo quebra em vez de cortar ("começou em 11/01 · Conselho Fiscal: 1 de 3" a 360 px) */
+  .lin-cel .oq .s { white-space: normal; }
+  .lin-cel { padding-block: 6px; }
   .lin-cel .s.verde { color: #166534; }
   .lin-cel .s.ouro { color: #8A5A00; }
   .lin-cel .s.verm { color: #B91C1C; }
@@ -705,6 +716,8 @@
   .fila.cab { min-height: 38px; border-top: 0; background: var(--sv-fundo); font-size: 12.5px; font-weight: 700; color: var(--sv-suave); }
   .fila .t { font-weight: 700; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .caixas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  /* os 3 números da área no celular: o primeiro na largura inteira, os outros 2 lado a lado (como nos saldos) */
+  .caixas.tres .cx:first-child { grid-column: 1 / -1; }
   .cx { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 12px; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; }
   .cx .rot { font-size: 12.5px; color: var(--sv-suave); }
   .cx strong { font-size: 19px; font-weight: 800; color: var(--sv-titulo); }

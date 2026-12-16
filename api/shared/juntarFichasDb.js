@@ -23,6 +23,7 @@ const R = require("./juntarFichas");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { noEscopoDaPessoa, ehGeral, condicaoSqlEscopoPessoa } = require("./escopoRotas");
 const { mascararCpf } = require("./fichaMembro");
+const { diaBrasiliaSql } = require("./dataBrasilia");
 
 const DIAS_DESFAZER = 30;
 const NAO_ENCONTRADA = "Ficha não encontrada.";
@@ -565,14 +566,20 @@ async function colunasParaVoltar(rq, t) {
     return { nome: c.name, tipo, ident: !!c.ident };
   });
 }
+// A coluna NOT NULL que chegou depois de a linha ser guardada (a junção feita antes da migração): a linha guardada não a tem, e o NULL do OPENJSON
+// derrubava o desfazer (o B-1 do portão da #144, 15/12/2026). Ela volta preenchida pelo que a própria linha diz. A marca do autoatendimento
+// (migração 191) segue a regra da 191: só é do autoatendimento o vínculo que uma das pontas ligou (CriadoPor); o resto, não.
+const SE_FALTAR = { VinculosFamiliares: { PeloAutoatendimento: "CASE WHEN CriadoPor IN (MembroId, MembroParenteId) THEN 1 ELSE 0 END" } };
 async function reinserirLinha(rq, mapa, t, json) {
   const cols = await colunasParaVoltar(rq, t);
   const temIdent = cols.some((c) => c.ident);
   const lista = cols.map((c) => q(c.nome)).join(", ");
+  const falta = SE_FALTAR[t] || {};
+  const valores = cols.map((c) => (falta[c.nome] ? `COALESCE(${q(c.nome)}, ${falta[c.nome]})` : q(c.nome))).join(", ");
   const com = cols.map((c) => `${q(c.nome)} ${c.tipo} '$.${c.nome.replace(/'/g, "''")}'`).join(", ");
   const inserir = () => rq().input("j", sql.NVarChar(sql.MAX), json).query(`
     ${temIdent ? `SET IDENTITY_INSERT dbo.${q(t)} ON;` : ""}
-    INSERT INTO dbo.${q(t)} (${lista}) SELECT ${lista} FROM OPENJSON(@j) WITH (${com});
+    INSERT INTO dbo.${q(t)} (${lista}) SELECT ${valores} FROM OPENJSON(@j) WITH (${com});
     ${temIdent ? `SET IDENTITY_INSERT dbo.${q(t)} OFF;` : ""}`);
   if (mapa && mapa.tabelas.has(t)) return comGatilhosDesligados(rq, mapa, t, inserir);
   return inserir();
@@ -706,7 +713,7 @@ async function listarCandidatos(pool, usuario, { limite = 200 } = {}) {
            a.Nome AS NomeA, b.Nome AS NomeB, a.CongregacaoId AS CongIdA, b.CongregacaoId AS CongIdB, a.CongregacaoNome AS CongA, b.CongregacaoNome AS CongB,
            a.AreaId AS AreaIdA, b.AreaId AS AreaIdB, a.AreaNome AS AreaA, b.AreaNome AS AreaB, a.ExtensaoNome AS ExtA, b.ExtensaoNome AS ExtB, a.NoEscopo AS EscA, b.NoEscopo AS EscB,
            CONVERT(varchar(10), a.DataNascimento, 120) AS NascA, CONVERT(varchar(10), b.DataNascimento, 120) AS NascB,
-           mk.MarcadaPor, CONVERT(varchar(10), DATEADD(hour, -3, mk.AbertaEm), 120) AS MarcadaEm
+           mk.MarcadaPor, ${diaBrasiliaSql("mk.AbertaEm")} AS MarcadaEm
     FROM duplas d JOIN base a ON a.MembroId = d.A JOIN base b ON b.MembroId = d.B
     OUTER APPLY (SELECT TOP 1 u.Nome AS MarcadaPor, p.AbertaEm FROM FichasPendencias p
                  LEFT JOIN MembroReferencia u ON u.MembroId = p.AbertaPor AND u.CriadoEm <= p.AbertaEm
@@ -937,7 +944,7 @@ async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
   pedido.input("lim", sql.Int, Math.max(1, Math.min(200, Number.isInteger(limite) ? limite : 50)));
   const r = await pedido.query(`
     SELECT TOP (@lim) j.JuncaoId, j.MatriculaFica, j.MatriculaSai, CONVERT(varchar(33), j.JuntadaEm, 126) AS JuntadaEm, j.JuntadaPor, u.Nome AS JuntadaPorNome, j.Escopo,
-           CONVERT(varchar(10), DATEADD(hour, -3, j.JuntadaEm), 120) AS JuntadaDia, CONVERT(varchar(10), DATEADD(hour, -3, j.DesfeitaEm), 120) AS DesfeitaDia,
+           ${diaBrasiliaSql("j.JuntadaEm")} AS JuntadaDia, ${diaBrasiliaSql("j.DesfeitaEm")} AS DesfeitaDia,
            j.Situacao, CONVERT(varchar(33), j.DesfeitaEm, 126) AS DesfeitaEm, j.MotivoDesfazer, j.Resumo, CASE WHEN j.FichaSai IS NULL THEN 0 ELSE 1 END AS TemArquivo,
            j.FichaFicaDepois, CASE WHEN EXISTS (SELECT 1 FROM MembroReferencia o WHERE o.MembroId = j.MatriculaSai) THEN 1 ELSE 0 END AS SaiOcupado,
            m.Nome AS NomeFica, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome, ${COLS_FICHA_SQL}, COUNT(*) OVER () AS Total
@@ -959,7 +966,7 @@ async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
   const quando = new Map();
   if (mexidas.length) {
     const t = await pool.request().input("k", sql.NVarChar(sql.MAX), JSON.stringify(mexidas)).query(`
-      SELECT a.RegistroId, CONVERT(varchar(10), DATEADD(hour, -3, MAX(a.DataHora)), 120) AS Em
+      SELECT a.RegistroId, ${diaBrasiliaSql("MAX(a.DataHora)")} AS Em
       FROM AuditLog a JOIN OPENJSON(@k) WITH (id INT '$.id', desde DATETIME2 '$.desde') k ON a.RegistroId = k.id AND a.DataHora > DATEADD(second, 5, k.desde)
       WHERE a.Tabela = N'MembroReferencia' GROUP BY a.RegistroId`);
     for (const x of t.recordset) quando.set(Number(x.RegistroId), x.Em);

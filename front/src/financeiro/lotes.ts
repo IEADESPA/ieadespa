@@ -81,17 +81,19 @@ export function contaDoCadastro(l: CadastroLote): {
 
 /** um lote na lista "Os lotes" (r27), com a chegada da r28: a etiqueta (esperando a gráfica, os pulados ou todos chegaram) e o que dá para fazer.
  *  Marcar a chegada: enquanto não chegou o tanto pedido (a trava do pedido; decisão dele de 11/12/2026). Desfazer a chegada (fora do desenho,
- *  decisão dele de 11/12/2026): com a chegada marcada e nenhum bloco entregue (o servidor confere também as folhas registradas). */
+ *  decisão dele de 11/12/2026): com a chegada marcada e nenhum bloco entregue (o servidor confere também as folhas registradas). Os blocos ›
+ *  (#163, 15/12/2026; o m4 o tinha tirado): nos lotes que já tiveram chegada, o caminho dos blocos e da trilha depois do dia da chegada. */
 export function situacaoDoLote(l: LoteDaGrafica): {
   readonly titulo: string; readonly etiqueta: string; readonly tom: "ouro" | "verm" | "verde"; readonly folhas: string; readonly linha: string;
-  readonly chegada: boolean; readonly desfazer: boolean;
+  readonly chegada: boolean; readonly desfazer: boolean; readonly blocos: boolean;
 } {
   const base = {
     titulo: `Lote ${l.serie} · ${numero(l.pedidos)} blocos`,
     folhas: `folhas ${faixaTxt(l.primeiraFolha, l.ultimaFolha)} · blocos ${blocosTxt(l)}`,
     linha: `${numero(l.criados)} chegaram · ${numero(l.entregues)} entregues`,
     chegada: l.criados < l.pedidos,
-    desfazer: (l.chegadas > 0 || l.criados > 0) && l.entregues === 0
+    desfazer: (l.chegadas > 0 || l.criados > 0) && l.entregues === 0,
+    blocos: l.chegadas > 0
   };
   if (l.pulados > 0) return { ...base, etiqueta: l.pulados === 1 ? "1 pulado" : `${numero(l.pulados)} pulados`, tom: "verm" };
   if (l.esperando > 0) return { ...base, etiqueta: "esperando a gráfica", tom: "ouro" };

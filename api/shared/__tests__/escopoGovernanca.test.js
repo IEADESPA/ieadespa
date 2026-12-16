@@ -337,6 +337,43 @@ describe("GestaoAssentos", () => {
     expect(malformado.body).toMatchObject({ sucesso: false, mensagem: "Cadeira não encontrada." });
     expect(rodou(/UPDATE Assentos/)).toHaveLength(0);
   });
+  // #161: as Functions rodam em UTC; das 21h à meia-noite de Belém o servidor já está no dia seguinte. O início, o fim e o vencimento do mandato
+  // contam o dia de Belém (o relógio às 21h e às 23h59 de 04/10/2026, quando em UTC já é 05/10).
+  test("o dia do mandato é o de Belém: às 21h e às 23h59 o início e o fim gravam o dia de Belém, e o mandato que termina hoje ainda não venceu", async () => {
+    for (const agora of ["2026-10-05T00:00:00Z", "2026-10-05T02:59:00Z"]) {
+      jest.useFakeTimers({ now: new Date(agora), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+      try {
+        mockRegras = [];
+        quando(/FROM Assentos a\s+JOIN MembroReferencia[\s\S]*ORDER BY/, [
+          { assentoId: 8, dataTerminoPrevisao: "2026-10-04", dataFim: null },
+          { assentoId: 9, dataTerminoPrevisao: "2026-10-03", dataFim: null }
+        ]);
+        const lista = await chamar(hAssentos, { token: GERAL(["pessoas"]) });
+        expect(lista.body.map((a) => a.situacaoEfetiva)).toEqual(["ATIVA", "MANDATO_VENCIDO"]);
+
+        mockRegras = [];
+        mockConsultas = [];
+        quando(/SELECT MembroId, SituacaoMembro FROM MembroReferencia WHERE MembroId = @id/, [{ MembroId: 40 }]);
+        quando(/SELECT OrgaoId, Sigla FROM Orgaos WHERE OrgaoId = @id/, [{ OrgaoId: 3, Sigla: "CLI" }]);
+        quando(/INSERT INTO Assentos/, [{ AssentoId: 8 }]);
+        quando(/FROM Assentos a\s+JOIN MembroReferencia[\s\S]*WHERE a\.AssentoId = @id/, [{ assentoId: 8 }]);
+        quando(/SELECT \* FROM Assentos WHERE AssentoId = @id/, [{ AssentoId: 8, DataFim: null }]);
+        quando(/UPDATE Assentos SET DataFim/, [], 1);
+        const criou = await chamar(hAssentos, { metodo: "POST", token: GERAL(["pessoas"]), corpo: { membroId: 40, orgaoId: 3, tipoAssento: "FUNCAO", cargoOuFuncao: "Membro", duracaoMeses: 12 } });
+        expect(criou.status).toBe(201);
+        const ins = rodou(/INSERT INTO Assentos/)[0];
+        expect(ins.inputs.dataInicio).toBe("2026-10-04");
+        expect(ins.sql).not.toMatch(/SYSUTCDATETIME/);
+        const encerrou = await chamar(hAssentos, { metodo: "POST", token: GERAL(["pessoas"]), ligado: { id: "8", acao: "encerrar" }, corpo: { motivoEncerramento: "Fim do mandato" } });
+        expect(encerrou.body.sucesso).toBe(true);
+        const upd = rodou(/UPDATE Assentos SET DataFim/)[0];
+        expect(upd.inputs.hoje).toBe("2026-10-04");
+        expect(upd.sql).not.toMatch(/SYSUTCDATETIME/);
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+  });
   test("volta 10 (importante 2 do portão v9): encerrar a cadeira pede o motivo no servidor; vazio, só espaços ou que não é texto: 400, nada gravado", async () => {
     quando(/SELECT \* FROM Assentos WHERE AssentoId = @id/, [{ AssentoId: 8, DataFim: null }]);
     quando(/UPDATE Assentos SET DataFim/, [], 1);

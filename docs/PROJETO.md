@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (11/12/2026)
+## Status atual (15/12/2026)
 
 - Fase: Execução
-- % concluído: cerca de 65% (estimativa)
+- % concluído: cerca de 72% (estimativa)
 - Próximo marco: Membros na produção — 18/12/2026
-- Atrasos / alertas: o Membros está na produção (PRs #145 e #160) e o Financeiro, 1ª leva, também (#150); em 11/12 foram à produção a #156 e a #157 (PR #162). A 2ª leva do Financeiro (#125 a #129, #134, #135, com o rateio por repasse e o tesouro pela opção B de 11/12) está na reconferência e vai até 20/12; depois dela, os caminhos do celular das suas telas. O lote da gráfica (#155) foi corrigido (trava e "Desfazer a chegada") e está na reconferência. REGRA NOVA de 11/12: toda função do notebook vai ao celular (#163; o Membros em construção). A Estrutura (#87) está construída e em cima da main, esperando o PARA CONFERIR dele e o portão. As despesas da congregação (#137) e o reabrir do mês (#159) vêm depois da 2ª leva. O ensaio da importação (#79) é a última tarefa do mês (28/12); a importação real é em 30/12. O teste de telas do CI está parado desde 25/11 (#115). As 9 atualizações do site estão no PR #136, esperando o OK dele.
+- Atrasos / alertas: em 15/12 foram à produção o lote da gráfica (#155, PR #166), a 2ª leva do Financeiro (#125 a #129, #134, #135, PR #169), o Membros no celular (#163, PR #170), as datas no dia de Belém (#161, PR #173) e o "Meus vínculos" da secretária (#144, PR #174). Com isso, o Financeiro do lançamento está todo na produção; o Financeiro no celular (#163, PR #171) está aprovado e espera a main e o OK dele. A Estrutura (#87) NÃO passou no portão de 15/12 (3 bloqueios de acesso: pôr a si mesmo no cargo, a medida cautelar e a mescla): as correções estão em andamento. Depois: o reabrir do mês (#159, regras decididas em 15/12) e as despesas da congregação (#137, em janeiro). O ensaio da importação (#79) é a última tarefa do mês (28/12); a importação real é em 30/12. O teste de telas do CI continua falhando desde 10/12 (#115). As 9 atualizações do site estão no PR #136, esperando o OK dele. Desde 15/12, só 2 agentes ao mesmo tempo (a cota acabou no meio do dia).
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está
@@ -156,7 +156,7 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 | Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 6 de 7 tarefas feitas |
 | Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 13 de 16 tarefas feitas |
 | Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 0 de 3 tarefas feitas |
-| Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 0 de 6 tarefas feitas |
+| Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 2 de 7 tarefas feitas |
 | Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 0 de 5 tarefas feitas |
 <!-- marcos:fim -->
 

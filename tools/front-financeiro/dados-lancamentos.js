@@ -267,7 +267,9 @@ function apiLancamentos(nivel, opcoes = {}) {
     if (p === "/api/financeiro/lancamentos/salvar" && metodo === "POST") {
       if (!lanca) return { status: 403, corpo: { sucesso: false, mensagem: "Quem lança é a congregação ou a Tesouraria Geral por ela; a área acompanha." } };
       estado.salvos.push(corpo);
-      const d = regra.diaDoLancamento(corpo.dia, HOJE, false);
+      // a API de mentira roda como a homologação: antes da virada, o dia de 2026 vale (os dados são de 02/12/2026; na produção, o servidor recusa
+      // 2026 desde o F1 de 10/12/2026, provado no jest de finLancamentos), como em dados-tesouro.js
+      const d = regra.diaDoLancamento(corpo.dia, HOJE, false, null, { homologacao: true });
       if (!d.ok) return { status: 422, corpo: { sucesso: false, mensagem: d.mensagem } };
       const pl = digitaisDaPlanilha(estado, 2).paraLigar;
       if (pl) {

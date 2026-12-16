@@ -21,7 +21,7 @@
 //   (finas) depois.
 const { sql } = require("./db");
 const { registrarAuditoria } = require("./auditoria");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, relogioBrasiliaSql } = require("./dataBrasilia");
 const { cancelarDelegacoes } = require("./delegacoes");
 
 const NIVEIS = [1, 2, 3, 4, 5];
@@ -1137,7 +1137,7 @@ async function consultarTutela(pool, congregacaoId) {
 const condicaoAnoCobravel = (c) => `(${c}.FundacaoAno IS NULL OR @ano > ${c}.FundacaoAno)
       AND NOT EXISTS (SELECT 1 FROM PscReclassificacoes rt WHERE rt.CongregacaoId = ${c}.CongregacaoId AND rt.Status = 'REVERTIDA'
         AND rt.DecididaEm IS NOT NULL AND rt.RestabelecidaEm IS NOT NULL
-        AND @ano BETWEEN YEAR(DATEADD(hour, -3, rt.DecididaEm)) AND YEAR(DATEADD(hour, -3, rt.RestabelecidaEm)))`;
+        AND @ano BETWEEN YEAR(${relogioBrasiliaSql("rt.DecididaEm")}) AND YEAR(${relogioBrasiliaSql("rt.RestabelecidaEm")}))`;
 
 async function montarPainel(pool, { ano, nomesCongregacoesPermitidas, hoje = hojeBrasilia() }) {
   const parametros = await lerParametros(pool);

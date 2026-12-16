@@ -330,6 +330,15 @@ Cada versão parte da base da anterior (`BASE=...`):
   alcançam quem recebeu a delegação até 31/12 às 21h e às 23h59, e não à 00h00 (o portão de 11/12/2026). Resultado de referência (11/12/2026):
   **35/35**. No código de antes, 14/25: o site, a Estrutura, "Delegações" e a delegação recebida tratavam o acesso como vencido às 21h e às 23h59,
   a delegação das 23h59 era recusada e os meses iam a 01/02 e 01/03; sem a correção da crise, 33/35 (a delegação fora do aviso às 21h e às 23h59).
+- **O resto das datas no dia de Belém** (#161, 15/12/2026, ramo `datas-belem-161`; sem migração), base `cenario-prod-membros`
+  (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-161-datas-belem.js`). Pelo relógio, na noite de 31/12/2027: quem faz 18 anos à 00h00 de
+  01/01 ainda é menor às 21h00 e às 23h59 e fica fora do aviso da crise (`criseSegurancaDb.liderancaAtiva`), e à 00h00 já o recebe; a cadeira
+  criada às 21h sem data começa em 31/12 e, com 12 meses, termina em 31/12/2028; o mandato que termina em 31/12 ainda vale às 23h59 e vence à
+  00h00; a cadeira encerrada às 23h59 fecha em 31/12; o `diaBrasiliaSql` dá o dia de Belém do carimbo como texto e como data. Resultado de
+  referência (15/12/2026): **20/20**. No código de antes (sem a parte 3), 11/17: o menor recebia o aviso às 21h e às 23h59 e o mandato andava um
+  dia (início em 01/01, fim em 01/01/2029, vencido às 21h e às 23h59, encerrado em 01/01). Desde o portão de 15/12, a parte 4: quem lê a cadeira
+  (a Comissão de Ética em `comissoes.js` e os caminhos na CLI em `afmDb.js`) conta o mandato que termina em 31/12 até as 23h59 e o tira à 00h00:
+  **28/28**; sem essa correção, 24/28.
 - **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
   `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam
@@ -377,7 +386,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   aceitar deu erro. Desde a #156 (11/12/2026), também o completar com a trava presa: 409 "os dados foram guardados", os campos gravados, nenhuma
   ficha; a versão velha recusada sem esperar a trava; solta a trava, a versão nova da fila entra no rol (**17/17**; sem a #156, 16/17: o erro sobe).
 - **As decisões de 09/12/2026 para o Membros ir à produção** (ramo `membros-ajustes-0912`; sem migração), base `cenario-500-190`; cada roteiro monta
-  o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"): a secretaria liga como sempre; a lista do membro só traz o
+  o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"; desde a #144, ele aplica a migração
+  191, e roda numa base sem ela ou já com ela): a secretaria liga como sempre; a lista do membro só traz o
   parente que a secretaria ligou (o que ele ligou sozinho antes e o que outro membro ligou a ele não mostram o nome); ligar e desligar pelo membro
   dão 403 com a mesma resposta, sem nada mudar; a matrícula de outra pessoa continua com o 403 do titular e sem sessão é 401; a secretaria vê e
   desliga todos. O `e2e-110-papel-secretaria.js` (a secretária da congregação até a Estrutura): dois papéis de nomes quaisquer, criados pela rota
@@ -410,6 +420,20 @@ Cada versão parte da base da anterior (`BASE=...`):
   TRIGGER` e o `SET IDENTITY_INSERT`, ou falha com a mensagem clara sem estragar nada. Roda sem o pool de conexões (põe `Pooling=false` na
   `E2E_CS`): a ponte recicla a conexão depois de um erro, e o pool mataria a sessão ainda personificada (erro 596). Resultado de referência
   (10/12/2026): **29/29**; com o desfazer de antes (sem traduzir o erro 1088), a parte 5 cai.
+- **O vínculo que a secretária liga na própria família** (#144, o P-4 do portão de 10/12; 15/12/2026, ramo `membros-vinculos-144`; migração 191),
+  base `cenario-prod-membros` (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-144-vinculo-da-secretaria.js`). O roteiro grava os vínculos
+  de antes (o do autoatendimento antigo, o da secretaria e o sem registro de quem ligou), aplica a 191 duas vezes e confere a coluna e a marca
+  (só o do autoatendimento). A secretária liga a própria ficha à irmã pela rota da secretaria e as duas veem o vínculo no "Meus vínculos"; o
+  controle: o vínculo que outra secretária liga aparece nas duas pontas; o antigo do autoatendimento continua fora das duas; a 191 pela 3ª vez
+  não esconde de novo; a secretaria vê todos e, desligado e ligado de novo por ela, o antigo aparece. Resultado de referência (15/12/2026):
+  **24/24**; com a lista de antes ("quem ligou não é nenhuma das pontas"), 20/24; sem o filtro da marca, 20/24. Desde a #144, o `e2e-109`
+  aplica a 191 depois dos vínculos antigos (**17/17** no dia; sem o filtro da marca, 15/17). Desde o portão de 15/12, os dois rodam também numa
+  base que **já tem** a 191 (a da produção depois do deploy, como a `cenario-pm-191`): os vínculos antigos entram com a marca que a 191 lhes daria
+  (`e2e-144` **24/24** e `e2e-109` **17/17** nas duas bases). O `e2e-144b-desfazer-juncao-antiga.js` (o B-1 do portão), base `cenario-prod-membros`
+  **sem** a 191: duas fichas da mesma pessoa, cada uma ligada ao mesmo parente (uma pela secretaria, outra pela própria pessoa no autoatendimento
+  antigo) e uma à outra, juntadas antes da 191; a 191 duas vezes; o desfazer funciona, os vínculos voltam como eram, a linha que a própria pessoa
+  ligou volta escondida e a da secretaria à vista, e o "Meus vínculos" da ficha que voltou mostra só a da secretaria; o controle: a junção feita e
+  desfeita depois da 191 devolve a marca que tinha. Resultado de referência (15/12/2026): **18/18**; sem a correção, 12/18 (o erro do NULL).
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

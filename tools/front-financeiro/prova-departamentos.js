@@ -4,6 +4,7 @@
 // Prova o que cada nível vê (só a Geral e o Conselho Fiscal; só a Geral lança), no notebook e no celular, o que a tela manda ao servidor (a entrada,
 // a saída com a foto, o estorno com o motivo, o comprovante), as recusas na tela e do servidor, as páginas do livro e que o nome com HTML fica texto.
 "use strict";
+const { semCortes } = require("./cortes.js");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -262,7 +263,11 @@ module.exports = async function provarDepartamentos(f) {
   await irMenu(s);
   t = await textoTela(s.page);
   ok(t.startsWith("Nos departamentos e secretarias R$ 20.410,50 Entrou em janeiro R$ 4.680,00 Saiu em janeiro R$ 5.820,00 Cada centro de custo União de Crianças UCADESPA · departamento R$ 530,00 União de Mocidade")
-    && !t.includes("As entradas de") && !t.includes("em janeiro R$ 940") && !t.includes("na conta geral, agora"), "celular: os números (sem a linha de baixo) e os centros (sem o \"+ entrou\"), como o desenho", t.slice(0, 300));
+    && !t.includes("em janeiro R$ 940") && !t.includes("na conta geral, agora"), "celular: os números (sem a linha de baixo) e os centros (sem o \"+ entrou\"), como o desenho", t.slice(0, 300));
+  // #163 (a regra dele de 11/12/2026: toda função do notebook vai ao celular): as entradas e as saídas do mês embaixo dos centros, e o aviso
+  ok(t.includes("As entradas de janeiro Mensalidades União de Mocidade · 14/01 + 1.240,00") && t.includes("As saídas de janeiro sustento do missionário Missões · 13/01 − 1.500,00")
+    && t.includes("O dinheiro está na conta geral.") && t.indexOf("Cada centro de custo") < t.indexOf("As entradas de janeiro"), "celular: as entradas e as saídas do mês, embaixo dos centros", t.slice(-1200));
+  for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `celular ${w}: o painel dos departamentos`); }
   ok((await s.page.evaluate(() => getComputedStyle(document.querySelector("#financeiroRaiz .numeros")).gridTemplateColumns.split(" ").length)) === 2, "celular: os números em 2 colunas");
   ok((await s.page.evaluate(() => document.getElementById("tituloModulo")?.textContent)) === "Deptos. e secretarias", "celular: o título da barra do alto, abreviado como o menu");
   await abrirCentro(s, "União de Mocidade");

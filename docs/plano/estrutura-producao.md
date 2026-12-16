@@ -129,6 +129,14 @@ a volta A junto**. Perde-se tudo o que se gravou depois do merge (os lançamento
 último recurso. As únicas migrações que mudam dado que já existia são a 412 (`Areas.Numero` e `VinculoCongregacaoArea`) e a 413
 (`Congregacoes.BairroId`); as três se refazem pela tela.
 
+## Para conferir (o que difere do aprovado, de propósito)
+
+- **O menu do módulo (M-2):** o desenho r36 não tem "Órgãos" nem "Catálogos". A congregação e a área veem só o menu aprovado; a Geral
+  continua com os dois embaixo, porque é lá que ela cadastra os órgãos, encerra as cadeiras antigas e cuida dos catálogos dos níveis.
+- **O botão dos perfis (M-3):** o aprovado diz "Salvar com o meu PIN"; o construído diz **"Salvar o perfil"**. O PIN deixou de existir
+  em 08/12 (o login com uma senha só); quando faz mais de 10 minutos da última confirmação, o servidor pede que a pessoa confirme de novo
+  quem é (a confirmação reforçada).
+
 ## Os testes
 
 Rodados depois das correções do portão (16/12/2026, ponta `512e859e`; a bateria final completa vai na reconferência):

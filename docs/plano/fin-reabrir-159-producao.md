@@ -67,6 +67,9 @@ pela rede primeiro) e sem mexer nas peças comuns (`front/src/comum/`).
    - **o mural lê o mês refeito:** a folha do mural, a conferência pública pelo QR e os gráficos usam os números do relatório refeito,
      com a marca "Refeito em…" no mural e no QR, como o relatório. Estes três estavam fora do "onde mexe" do plano.
 4. Ninguém no meio de um deploy (`gh run list`), e **a cópia do banco tirada** (abaixo).
+5. **A base do teste de telas** (`tools/csp-e2e/base/commit.txt`) já aponta para o app deste ramo (`5d6cce57`), pela regra do PR #175.
+   Se outra mudança de tela chegar à `main` antes desta mesclagem, trazer a `main` para o ramo e refazer os passos 1 a 5 do
+   `tools/csp-e2e/README.md`.
 
 ## A cópia do banco antes (passo a passo, na hora do merge)
 
@@ -166,6 +169,7 @@ estão no commit dele).
 | As provas das telas no Edge sem janela (`--disable-gpu`) | na reconferência: `SO=fechamento` **149/149** (147/149 antes do build), `SO=contador` **110/110**, `SO=sover` **220/220** (o da #168, depois da mescla); no portão: `SO=relatorio` **103/103**, `SO=lancamentos` **153/153**, `SO=saldos` **151/151**, `SO=mural` **111/111**, `SO=conferir` **56/56** |
 | As mesmas com o `app/svelte` da `main` (na 1ª entrega) ou antes do código de cada achado (no portão) | `relatorio` 96/103, `lancamentos` 152/153, `saldos` 148/150 e, no portão, 150/151, `contador` 104/108 e, no portão, 108/110, `fechamento` 143/147, `mural` 110/111, `conferir` 55/56 |
 | As 25 provas juntas (no portão, antes da reconferência) | **2.543/2.543** |
+| O teste de telas do CI (`Sistema - testes de tela (vD.1)`, modo rápido: 1.097 das 5.394 ações), com a base trocada neste PR (a regra do PR #175) | contra a base antiga (`a555037b`), na ponta `a77f66db` (a execução 192): na 1ª tentativa, 1.094 iguais e 1 divergência, a `geral:16` (o cartão "Finanças" ainda em "Abrindo Finanças…" na versão nova, sem erro de script nem pedido falho: a espera do teste não conta o `import()` do módulo, uma corrida, não a #159); repetida, **1.095 iguais, 0 divergências**, 0 violação de CSP. A base passou a `5d6cce57`, o último commit do ramo em `app/` (o commit `3ba8c5cd`); com ela, a execução 193: **1.095 iguais, 0 divergências**, 0 violação de CSP, código 0. Nas três, as mesmas 2 falhas do equipamento (`geral:590` e `membro:180`, tempo esgotado no navegador), também na base |
 
 Na 1ª entrega, uma vez, `SO=contador` deu 107/108 ("área notebook: sem rolagem para o lado", num caso que este ramo não muda); a 2ª
 rodada deu 108/108.
@@ -188,7 +192,8 @@ foram conferidos também em foto, no padrão dos cartões e das marcas de hoje.
   > do rateio. O recibo já dado não muda.
 
 - **O tempo:** estimado 6 h (o plano); real **~1,2 h** na 1ª entrega (das 10h25 às 11h35 de 16/12/2026), **~1,7 h** nas correções
-  do portão (das 12h10 às 13h50) e **~0,7 h** nas da reconferência (das 14h15 às 14h55), **~3,6 h** ao todo, pelo diário e pelos
+  do portão (das 12h10 às 13h50), **~0,7 h** nas da reconferência (das 14h15 às 14h55) e **~0,2 h** na base do teste de telas
+  (a regra do PR #175; o resto foi a máquina do CI, cerca de 3 h em três execuções), **~3,8 h** ao todo, pelo diário e pelos
   commits; o plano, das 09h26, é à parte.
 - **O escopo:** o do plano e, do portão, a folha do mural, a conferência pelo QR e os gráficos lendo o mês refeito, a lista das folhas
   corrigidas no painel do voto e quem corrigiu não vota (a linha de 16/12/2026 do `docs/gestao/MUDANCAS.md`, já registrada); da

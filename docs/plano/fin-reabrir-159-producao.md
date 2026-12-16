@@ -50,7 +50,8 @@ pela rede primeiro) e sem mexer nas peças comuns (`front/src/comum/`).
 
 1. O portão do revisor aprova o ramo (o relatório na bancada privada). O 1º portão (16/12/2026) não bloqueou; os 3 achados importantes e
    os 8 menores estão corrigidos neste ramo, um por commit (o I3, o I1, o I2, o M1, o M7, o M8, o M6, o M4 e o M5), e os menores que
-   ficam só anotados estão em "O que fica como está", abaixo.
+   ficam só anotados estão em "O que fica como está", abaixo. A reconferência (16/12/2026) deu 10 de 11 resolvidos e achou o resto do
+   I1 e 4 menores: o resto do I1, o N1 e o N2 estão corrigidos, um por commit; o N3 é o tempo na issue; o N4 virou a issue #181.
 2. O OK dele.
 3. **Para ele conferir: as 2 decisões que a coordenação tomou no portão** (16/12/2026, pela regra dele de não perguntar caso de borda;
    a linha está no `docs/gestao/MUDANCAS.md`, e ele pode mudá-las aqui):
@@ -138,27 +139,33 @@ acrescenta; o código de antes não lê a `FinMesesAcertos`).
 - **Dezembro reaberto no ano seguinte** (o M4, item c): dezembro de 2027 reaberto e fechado de novo em fevereiro de 2028 muda o resultado
   de 2027 depois de entregue (o pacote de 2027 ganha o aviso para mandar de novo), e os 3 movimentos dos centros caem em 2028, no dia
   do voto. Combinar com o contador quando acontecer.
-- **A mescla com a #168:** o `tools/e2e-localdb/e2e-214-financeiro-mural.js` muda também no ramo `fin-168-provas` (`fdf54da6`, o
-  relógio do mural no último dia do cargo). Este ramo só troca nele a migração até a 218 e o `refeito: null` esperado; se a #168
-  entrar na `main` antes, a mescla da `main` aqui pede juntar as duas mudanças nesse roteiro (e o contrário, se esta entrar antes).
+- **A mescla com a #168 (feita):** o `tools/e2e-localdb/e2e-214-financeiro-mural.js` mudou também no PR #178 (a #168, o relógio do
+  mural no último dia do cargo), que entrou na `main` em 16/12 (`c5af0050`). A `main` foi mesclada neste ramo (`6ef49f2d`), e as duas
+  mudanças do roteiro juntaram sem conflito: o relógio da #168 e, desta, as migrações até a 218 com o `refeito: null` esperado. O
+  e2e-214 depois da mescla: **61/61** (as 57 de antes e as 4 da #168).
+- **O e2e-216 (Minhas contribuições) é um falso verde** (o N4 da reconferência, a issue #181): ele para no erro SQL 208
+  (`FinMesesFechamento`) e mesmo assim imprime "6/6 ok" e sai com 0. Acontece igual na `main`, desde a 2ª leva (#135); não é da #159
+  e fica para a #181. Por isso ele não está na lista dos roteiros que passam, abaixo.
 
 ## Os testes rodados
 
-Na ponta do ramo, em 16/12/2026, depois das correções do portão. O e2e rodou no LocalDB próprio do Financeiro (`E2E_INSTANCIA=fin`,
-base `cenario-200`; cada roteiro aplica as migrações até a 218, como o deploy), com o relógio fixo em 2027 (`relogio.js`, a #152).
-Cada teste novo foi visto falhando antes do código (os números de antes e depois de cada achado do portão estão no commit dele).
+Na ponta do ramo, em 16/12/2026, depois das correções da reconferência e da mescla da `main` (`6ef49f2d`). O e2e rodou no LocalDB
+próprio do Financeiro (`E2E_INSTANCIA=fin`, base `cenario-200`; cada roteiro aplica as migrações até a 218, como o deploy), com o relógio
+fixo em 2027 (`relogio.js`, a #152). Cada teste novo foi visto falhando antes do código (os números de antes e depois de cada achado
+estão no commit dele).
 
 | O que | Resultado |
 | --- | --- |
-| jest inteiro da `api` | 275 suítes, **9.048/9.048** |
+| jest inteiro da `api` | 275 suítes, **9.049/9.049** |
 | `front`: `npm run check` e `npm run conferir` | 243 arquivos, 0 erros, 0 avisos; `app/svelte` corresponde ao fonte |
-| e2e-159 (`tools/e2e-localdb/e2e-159-financeiro-reabrir.js`): a 218 três vezes e a volta; antes da reabertura, ninguém corrige; com janeiro reaberto, só a Geral (a congregação, a área, quem só vê, sem sessão e sem a permissão recusados; a folha de outra congregação é o mesmo 404 da que não existe; o lixo na folha e no motivo nunca dá 200 nem 500; a folha de um repasse só mandado manda conferir no aceite); o recibo igual; o painel do voto com as folhas corrigidas, e quem corrigiu não vota; o novo fechamento (o retrato, a linha do acerto, os 3 movimentos, a auditoria); a espécie negativa que não trava o próximo repasse; a 2ª reabertura (diferença zero); quem lê o mês refeito pelas rotas (o relatório, o extrato, os 3 números, o livro do Tesouro Geral, o pacote do contador com o aviso de mandar de novo, o mural, a conferência pelo QR e os gráficos); a corrida de verdade do voto que fecha com a correção (4 rodadas, as duas ordens, sem e com o `READ_COMMITTED_SNAPSHOT`); a volta com acerto para | **108/108** |
+| e2e-159 (`tools/e2e-localdb/e2e-159-financeiro-reabrir.js`): a 218 três vezes e a volta; antes da reabertura, ninguém corrige; com janeiro reaberto, só a Geral (a congregação, a área, quem só vê, sem sessão e sem a permissão recusados; a folha de outra congregação é o mesmo 404 da que não existe; o lixo na folha e no motivo nunca dá 200 nem 500; a folha de um repasse só mandado manda conferir no aceite); o recibo igual; o painel do voto com as folhas corrigidas, sem quem deu o dízimo; a correção zera os votos já dados, com a trilha (nas duas ordens: um vota, a Geral corrige, outro vota; e quem votou e depois corrige), e quem corrigiu não vota; o novo fechamento (o retrato, a linha do acerto, os 3 movimentos, a auditoria); a espécie negativa que não trava o próximo repasse; a 2ª reabertura (diferença zero); quem lê o mês refeito pelas rotas (o relatório, o extrato, os 3 números, o livro do Tesouro Geral, o pacote do contador com o aviso de mandar de novo, também no mesmo dia do envio, o mural, a conferência pelo QR e os gráficos); a corrida de verdade do voto que fecha com a correção (4 rodadas, as duas ordens, sem e com o `READ_COMMITTED_SNAPSHOT`; a correção que vem antes zera o voto dado); a volta com acerto para | **119/119** |
 | O e2e-159 da 1ª entrega (74 verificações) com o servidor da `main` | o núcleo (a correção e o novo fechamento): **41/56, 15 falhas**; só os leitores da `main` (`finRelatorioMesDb`, `finSaldos`, `finSaldosDb`, `finCentros`, `finContador`, `finContadorDb`): **60/74, 14 falhas** |
-| Os outros roteiros do Financeiro, um a um, com a base restaurada (o e2e-155 também na `cenario-200`: a base dele, a `cenario-200m`, não está no LocalDB do Financeiro) | e2e-155 **95/95**, e2e-200 **161/161**, e2e-200j **17/17**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-213-financeiro-rateio **98/98**, e2e-213-financeiro-tesouro **81/81**, e2e-214 **57/57**, e2e-215 **62/62**, e2e-216 **6/6**, e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42**, e2e-303b **93/93** |
+| Os checks novos da reconferência, antes do código | o e2e-159 com eles: **106/119** (o resto do I1 e a corrida caem; o N1 e o N2 também) |
+| Os outros roteiros do Financeiro, um a um, com a base restaurada (o e2e-155 também na `cenario-200`: a base dele, a `cenario-200m`, não está no LocalDB do Financeiro) | e2e-155 **95/95**, e2e-200 **161/161**, e2e-200j **17/17**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-213-financeiro-rateio **98/98**, e2e-213-financeiro-tesouro **81/81**, e2e-214 **61/61** (depois da mescla com a #168), e2e-215 **62/62**, e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42**, e2e-303b **93/93**. O e2e-216 fica fora: é um falso verde, da `main` também (a issue #181) |
 | Os roteiros antigos que leem o que a #159 mudou (o I3 do portão): cada um aplicava só as migrações da parte dele e parava no erro SQL 208 (`FinMesesAcertos`, `FinMesesFechamento`); agora aplicam até a 218 | os 10: e2e-200j, 204, 207, 207b, 209, 212, 213-financeiro-tesouro, 218, 219 e 303b, com os mesmos números da `main` (acima) |
-| As provas das telas no Edge sem janela (`--disable-gpu`), uma a uma, com os casos novos (notebook 1280 px e celular 390 px; o extrato a 360, 390 e 412 px) | `SO=relatorio` **103/103**, `SO=lancamentos` **153/153**, `SO=saldos` **151/151**, `SO=contador` **110/110**, `SO=fechamento` **147/147**, `SO=mural` **111/111**, `SO=conferir` **56/56** |
+| As provas das telas no Edge sem janela (`--disable-gpu`) | na reconferência: `SO=fechamento` **149/149** (147/149 antes do build), `SO=contador` **110/110**, `SO=sover` **220/220** (o da #168, depois da mescla); no portão: `SO=relatorio` **103/103**, `SO=lancamentos` **153/153**, `SO=saldos` **151/151**, `SO=mural` **111/111**, `SO=conferir` **56/56** |
 | As mesmas com o `app/svelte` da `main` (na 1ª entrega) ou antes do código de cada achado (no portão) | `relatorio` 96/103, `lancamentos` 152/153, `saldos` 148/150 e, no portão, 150/151, `contador` 104/108 e, no portão, 108/110, `fechamento` 143/147, `mural` 110/111, `conferir` 55/56 |
-| As 25 provas juntas | **2.543/2.543** |
+| As 25 provas juntas (no portão, antes da reconferência) | **2.543/2.543** |
 
 Na 1ª entrega, uma vez, `SO=contador` deu 107/108 ("área notebook: sem rolagem para o lado", num caso que este ramo não muda); a 2ª
 rodada deu 108/108.
@@ -175,11 +182,15 @@ foram conferidos também em foto, no padrão dos cartões e das marcas de hoje.
 - **A linha do `CHANGELOG.md`:**
 
   > **Reabrir um mês fechado (#159):** com o mês reaberto pelo Conselho Fiscal, a Tesouraria Geral corrige a folha errada, com o
-  > motivo, e o Conselho vê a correção no painel antes de votar (quem corrigiu não vota). No novo fechamento, o relatório da
-  > congregação, o mural, os gráficos e o pacote do contador saem refeitos, com a marca da reabertura. A diferença da parte da Geral
-  > volta ao saldo da congregação numa linha de acerto e sai dos 3 centros, na proporção do rateio. O recibo já dado não muda.
+  > motivo, e o Conselho vê a correção no painel antes de votar (quem corrigiu não vota, e a correção zera os votos já dados). No
+  > novo fechamento, o relatório da congregação, o mural, os gráficos e o pacote do contador saem refeitos, com a marca da
+  > reabertura. A diferença da parte da Geral volta ao saldo da congregação numa linha de acerto e sai dos 3 centros, na proporção
+  > do rateio. O recibo já dado não muda.
 
-- **O tempo:** estimado 6 h (o plano); real **~1,2 h** na 1ª entrega (das 10h25 às 11h35 de 16/12/2026) e **~1,7 h** nas correções
-  do portão (das 12h10 às 13h50), **~2,9 h** ao todo, pelo diário e pelos commits; o plano, das 09h26, é à parte.
+- **O tempo:** estimado 6 h (o plano); real **~1,2 h** na 1ª entrega (das 10h25 às 11h35 de 16/12/2026), **~1,7 h** nas correções
+  do portão (das 12h10 às 13h50) e **~0,7 h** nas da reconferência (das 14h15 às 14h55), **~3,6 h** ao todo, pelo diário e pelos
+  commits; o plano, das 09h26, é à parte.
 - **O escopo:** o do plano e, do portão, a folha do mural, a conferência pelo QR e os gráficos lendo o mês refeito, a lista das folhas
-  corrigidas no painel do voto e quem corrigiu não vota (a linha de 16/12/2026 do `docs/gestao/MUDANCAS.md`, já registrada).
+  corrigidas no painel do voto e quem corrigiu não vota (a linha de 16/12/2026 do `docs/gestao/MUDANCAS.md`, já registrada); da
+  reconferência, a correção que zera os votos já dados no novo fechamento (a decisão da coordenação de 16/12, para a linha do
+  `MUDANCAS.md`).

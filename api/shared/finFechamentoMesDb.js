@@ -186,6 +186,16 @@ function paraATela(n, { eu, cons, nivel, mesFechado }) {
 }
 const nomeDe = (id, cons, votos) => ((cons.find((x) => x.id === id) || votos.find((v) => v.membro === id) || {}).nome || "Um conselheiro");
 
+/** #159: o relatório de um mês refeito pelas folhas no novo fechamento de um mês reaberto (o último acerto da congregação no mês e o retrato
+ *  dele): { Dizimos, OfertaCulto, OfertaVoluntaria, Dia ("AAAA-MM-DD"), Arrecadado, Despesas, Liquido, ParteGeral }; sem refeito, null.
+ *  Quem lê: o relatório do mês, a folha do mural e a conferência pública dela (o recibo de cada repasse não muda) */
+async function refeitoDoMes(pedir, congregacaoId, mes) {
+  return (await pedir().input("c", sql.Int, congregacaoId).input("ini", sql.Date, mesSql(mes)).query(`
+    SELECT TOP 1 a.Dizimos, a.OfertaCulto, a.OfertaVoluntaria, CONVERT(char(10), a.Dia, 126) AS Dia, mr.Arrecadado, mr.Despesas, mr.Liquido, mr.ParteGeral
+    FROM FinMesesAcertos a JOIN FinMesesRelatorios mr ON mr.FechamentoId = a.FechamentoId AND mr.CongregacaoId = a.CongregacaoId AND mr.Mes = a.Mes
+    WHERE a.CongregacaoId = @c AND a.Mes = @ini ORDER BY a.AcertoId DESC`)).recordset[0] || null;
+}
+
 // ---- o painel ----
 
 /** os relatórios do mês (r28: "44 de 45 · Boa Esperança atrasado"): as congregações ativas e as que fecharam o relatório do mês */
@@ -717,6 +727,6 @@ async function ataDaReabertura(pool, id, { urlAssinada }) {
 }
 
 module.exports = {
-  lerNota, lerMes, rodadas, fechamentosDosMeses, lerNotas, relatoriosDoMes, painel, nota,
+  lerNota, lerMes, rodadas, fechamentosDosMeses, lerNotas, relatoriosDoMes, refeitoDoMes, painel, nota,
   conferir, responder, pedirCorrecao, votarCorrecao, votarFechamento, prestacao, pedirReabertura, votarReabertura, ministerio, ataDaReabertura
 };

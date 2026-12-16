@@ -250,6 +250,15 @@ module.exports = async function provarMural(f) {
     && p3.includes("Geral (60%) R$ 9.912,00"), "provisório: a linha das despesas diz que ainda não entram no sistema", p3.slice(-700));
   await fechar(s, "provisório");
 
+  // ================= o mês refeito na reabertura (o I2 do portão da #159): as contas refeitas, com a marca do relatório =================
+  s = await abrir("local", "notebook", { muralRefeito: true });
+  await irMenu(s);
+  p3 = await papel(s.page, 2);
+  ok(p3.includes("As contas de novembro Refeito em 12/12/2026, depois da reabertura Total arrecadado (dízimos e ofertas) R$ 16.420,00 ")
+    && p3.includes("Geral (60%) R$ 9.102,00") && !(await papel(s.page, 0)).includes("Refeito em"), "refeito: a marca nas contas da última folha, com os números refeitos", p3.slice(-700));
+  if (process.env.FOTOS) await s.page.screenshot({ path: require("path").join(process.env.FOTOS, "construido-159-mural-refeito.png"), fullPage: true });
+  await fechar(s, "refeito");
+
   // ================= o vazio, a falha e o texto com HTML =================
   s = await abrir("local", "notebook", { muralVazio: true });
   await irMenu(s);

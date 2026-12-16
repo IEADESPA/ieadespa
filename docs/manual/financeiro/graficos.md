@@ -15,6 +15,9 @@ Igreja toda; a **área**, as congregações dela; a **congregação**, só a del
 
 À direita, o gráfico pronto. **Ver como tabela** mostra os mesmos números numa tabela.
 
+O mês refeito na reabertura ([fechamento-do-mes.md](fechamento-do-mes.md)) entra com os números refeitos: o arrecadado, os
+dízimos e as ofertas do relatório refeito e, na Igreja toda, o acerto nos 3 centros da Geral. O que chegou à Geral não muda.
+
 ## Guardar
 
 **Guardar este gráfico** pede o **Nome do gráfico** e guarda em **Meus gráficos** (até 8 por pessoa). Um toque num

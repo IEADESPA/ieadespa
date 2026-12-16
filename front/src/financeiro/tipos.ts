@@ -896,7 +896,8 @@ export interface FolhaDoMural {
 export interface MuralDoMes {
   readonly congregacao: string; readonly mes: string; readonly mesNome: string; readonly cabecalho: { readonly titulo: string; readonly sub: string };
   readonly total: number; readonly folhas: readonly FolhaDoMural[];
-  readonly contas: { readonly titulo: string; readonly linhas: readonly { readonly rotulo: string; readonly valor: number; readonly forte: boolean }[] };
+  /** refeito (#159): "Refeito em 12/03/2027, depois da reabertura" no mês refeito no novo fechamento; sem ele, null */
+  readonly contas: { readonly titulo: string; readonly linhas: readonly { readonly rotulo: string; readonly valor: number; readonly forte: boolean }[]; readonly refeito?: string | null };
   readonly assinaturas: readonly { readonly nome: string; readonly papel: string }[];
   /** as folhas de outro mês: as que vieram marcadas "mês posterior" do anterior, as do mês seguinte e as que somaram no anterior */
   readonly marcas: { readonly veio: readonly string[]; readonly posterior: readonly string[]; readonly anterior: readonly string[] };

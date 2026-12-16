@@ -35,19 +35,39 @@ async function dados(pool, { visao, nivel, ate }) {
       FROM FinRepasses r
      WHERE r.Situacao = N'ACEITO' AND r.Mes BETWEEN @de AND @ate ${cond ? "AND " + cond : ""}
      GROUP BY r.CongregacaoId, r.Mes`)).recordset;
+  // #159 (o I2 do portão): o mês refeito no novo fechamento de um mês reaberto conta pelo relatório refeito (o último acerto do mês); o que chegou
+  // (o Pix e a espécie entregue) e as despesas ficam como foram
+  const refeitos = (await pool.request().input("de", sql.Date, meses[0]).input("ate", sql.Date, ate).query(`
+    SELECT x.CongregacaoId, x.Mes, x.Dizimos, x.OfertaCulto, x.OfertaVoluntaria
+      FROM (SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.CongregacaoId, a.Mes ORDER BY a.AcertoId DESC) AS N FROM FinMesesAcertos a
+             WHERE a.Mes BETWEEN @de AND @ate) x
+     WHERE x.N = 1`)).recordset;
+  const refeitoDe = new Map(refeitos.map((x) => [`${Number(x.CongregacaoId)}|${iso(x.Mes)}`, x]));
   for (const x of rep) {
     const cid = Number(x.CongregacaoId);
     if (!ids.has(cid)) continue;
-    Object.assign(linha(cid, iso(x.Mes)), regra.valoresDoMes({ dizimos: c(x.Dizimos), ofertaCulto: c(x.OfertaCulto), ofertaVoluntaria: c(x.OfertaVoluntaria), pix: c(x.Pix),
+    const f = refeitoDe.get(`${cid}|${iso(x.Mes)}`) || x;
+    Object.assign(linha(cid, iso(x.Mes)), regra.valoresDoMes({ dizimos: c(f.Dizimos), ofertaCulto: c(f.OfertaCulto), ofertaVoluntaria: c(f.OfertaVoluntaria), pix: c(x.Pix),
       entregue: c(x.Entregue), despesas: c(x.Despesas) }));
   }
 
   if (nivel === "geral") {
+    // #159: o acerto da reabertura (os movimentos ACERTO dos 3 centros, ligados à linha do acerto) conta no mês do relatório refeito
     const rat = (await pool.request().input("de", sql.Date, meses[0]).input("ate", sql.Date, ate).query(`
-      SELECT x.CongregacaoId, x.Mes, SUM(x.Presidente) AS Presidente, SUM(x.Tesouro) AS Tesouro, SUM(x.Fundo + x.DizimoPastor) AS Convencao
-        FROM FinRateioRepasses x
-       WHERE x.EstornadoEm IS NULL AND x.Mes BETWEEN @de AND @ate
-       GROUP BY x.CongregacaoId, x.Mes`)).recordset;
+      SELECT y.CongregacaoId, y.Mes, SUM(y.Presidente) AS Presidente, SUM(y.Tesouro) AS Tesouro, SUM(y.Convencao) AS Convencao
+        FROM (SELECT x.CongregacaoId, x.Mes, x.Presidente, x.Tesouro, x.Fundo + x.DizimoPastor AS Convencao
+                FROM FinRateioRepasses x
+               WHERE x.EstornadoEm IS NULL AND x.Mes BETWEEN @de AND @ate
+              UNION ALL
+              SELECT a.CongregacaoId, a.Mes,
+                     CASE WHEN cc.Codigo = N'GERAL_PRESIDENTE' THEN m.Valor ELSE 0 END,
+                     CASE WHEN cc.Codigo = N'GERAL_TESOURO' THEN m.Valor ELSE 0 END,
+                     CASE WHEN cc.Codigo = N'GERAL_CONVENCAO' THEN m.Valor ELSE 0 END
+                FROM FinMovimentosCentro m
+                JOIN FinMesesAcertos a ON a.AcertoId = m.AcertoId
+                JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+               WHERE m.Tipo = N'ACERTO' AND a.Mes BETWEEN @de AND @ate) y
+       GROUP BY y.CongregacaoId, y.Mes`)).recordset;
     for (const x of rat) {
       const cid = Number(x.CongregacaoId);
       if (!ids.has(cid)) continue;

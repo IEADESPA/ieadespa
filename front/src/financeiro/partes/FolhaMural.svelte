@@ -48,6 +48,7 @@
     {#if ultima}
       <div class="contas">
         <strong class="tit">{mural.contas.titulo}</strong>
+        {#if mural.contas.refeito}<span class="refeito">{mural.contas.refeito}</span>{/if}
         {#each mural.contas.linhas as c (c.rotulo)}<div class="l" class:forte={c.forte}><span>{c.rotulo}</span><span class="n">{emReais(c.valor)}</span></div>{/each}
       </div>
       <div class="assin">
@@ -91,6 +92,7 @@
   /* as contas do mês (o quadro do r25: até os 40% do centro de custo da congregação) */
   .contas { border: 1.5px solid #0A2342; border-radius: 6px; padding: 6px 9px; display: flex; flex-direction: column; font-size: 9.2px; }
   .contas .tit { font-size: 10.5px; padding-bottom: 3px; }
+  .contas .refeito { font-weight: 700; font-style: italic; color: #6D28D9; padding-bottom: 3px; }
   .l { display: flex; justify-content: space-between; gap: 8px; padding: 2.5px 0; border-top: 1px solid #E6EAF0; }
   .l.forte { font-weight: 800; font-size: 10px; }
   .n { font-variant-numeric: tabular-nums; white-space: nowrap; }

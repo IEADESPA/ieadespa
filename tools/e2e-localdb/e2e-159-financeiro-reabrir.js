@@ -33,6 +33,9 @@ const HR = require(path.join(API, "FinRelatorioMes/index.js"));
 const HS = require(path.join(API, "FinSaldoCongregacoes/index.js"));
 const HT = require(path.join(API, "FinTesouro/index.js"));
 const HK = require(path.join(API, "FinContador/index.js"));
+const HM = require(path.join(API, "FinMural/index.js"));
+const HC = require(path.join(API, "ConferirDocumentoFin/index.js"));
+const HG = require(path.join(API, "FinGraficos/index.js"));
 const FDB = require(path.join(API, "shared/finFechamentoMesDb.js"));
 const R = require(path.join(API, "shared/finLancamentos.js"));
 const { getPool } = require(path.join(API, "shared/db.js"));
@@ -56,6 +59,12 @@ function sessoes() {
   };
 }
 const igual = (a, b) => a.status === b.status && JSON.stringify(a.body) === JSON.stringify(b.body);
+// a rota pública da conferência (o código no caminho; a origem no cabeçalho, como em e2e-214)
+async function conferirPublico(codigo) {
+  const ctx = { bindingData: { codigo }, log: { error() { }, info() { }, warn() { } } };
+  await HC(ctx, { method: "GET", query: {}, headers: { "x-forwarded-for": "203.0.113.59, 10.0.0.1" } });
+  return ctx.res || { status: 0, body: null };
+}
 const planilha = (token, congregacaoId) => GET(HL, "", token, { mes: "2027-01", congregacaoId: String(congregacaoId) });
 const corrigir = (token, corpo) => POST(HL, "corrigir", token, corpo);
 const correcao = (folha, extra = {}) => ({ folha, motivo: "o valor digitado não confere com a folha", tipo: "DIZIMO", forma: "ESPECIE", valor: "100,00",
@@ -299,6 +308,31 @@ const reais = (v) => Number(v).toFixed(2);
     && itemDe(CENTRAL).refeitoEm === null && itemDe(CENTRAL).arrecadado === 200000, "a lista da Geral: Vila Nova refeita; Central, não", r.body.itens);
   r = await GET(HR, "", S.geral, { mes: "2027-01", congregacao: String(CENTRAL) });
   ok(r.status === 200 && r.body.dinheiro && r.body.dinheiro.refeitoEm === null && r.body.dinheiro.arrecadado === 200000, "o relatório de Central sem a marca", r.body.dinheiro);
+  // o I2 do portão: a folha do mural, a conferência pública pelo QR e os gráficos leem o mês refeito, com a marca, como o relatório
+  const REFEITO = "Refeito em 12/03/2027, depois da reabertura";
+  const valoresDas = (contas) => ((contas && contas.linhas) || []).map((x) => x.valor).join(",");
+  r = await GET(HM, "", S.local, { mes: "2027-01" });
+  let contas = r.body.mural && r.body.mural.contas;
+  ok(r.status === 200 && contas && valoresDas(contas) === "490000,0,490000,294000,196000" && contas.refeito === REFEITO,
+    "a folha do mural de Vila Nova: as contas refeitas (R$ 4.900,00; a Geral R$ 2.940,00), com a marca", contas);
+  r = await GET(HM, "", S.geral, { mes: "2027-01", congregacaoId: String(CENTRAL) });
+  contas = r.body.mural && r.body.mural.contas;
+  ok(r.status === 200 && contas && valoresDas(contas) === "200000,0,200000,120000,80000" && contas.refeito === null, "a folha do mural de Central, sem a marca", contas);
+  await q(`UPDATE FinRepasses SET CodigoMural = N'M4VN-27KD' WHERE RepasseId = ${r2}`);
+  const pub = await conferirPublico("M4VN-27KD-1");
+  ok(pub.status === 200 && pub.body.tipo === "mural" && valoresDas(pub.body.contas) === "490000,0,490000,294000,196000" && pub.body.contas.refeito === REFEITO,
+    "a conferência pública da folha do mural (o QR): as contas refeitas, com a marca", pub.body);
+  r = await GET(HG, "", S.local, {});
+  const gLocal = ((r.body && r.body.linhas) || []).find((x) => x.congregacaoId === VILA_NOVA && x.mes === "2027-01-01") || {};
+  ok(r.status === 200 && gLocal.dizimos === 390000 && gLocal.ofertas === 100000 && gLocal.arrecadado === 490000 && gLocal.chegou === 500000 && gLocal.retido === 0,
+    "os gráficos de Vila Nova: janeiro com os números refeitos (o que chegou não muda)", gLocal);
+  const rateio = await um(`SELECT ISNULL(SUM(Presidente), 0) AS P, ISNULL(SUM(Tesouro), 0) AS T, ISNULL(SUM(Fundo + DizimoPastor), 0) AS C FROM FinRateioRepasses
+    WHERE EstornadoEm IS NULL AND CongregacaoId = ${VILA_NOVA} AND Mes = '2027-01-01'`);
+  r = await GET(HG, "", S.geral, {});
+  const gGeral = ((r.body && r.body.linhas) || []).find((x) => x.congregacaoId === VILA_NOVA && x.mes === "2027-01-01") || {};
+  const cent = (v) => Math.round(Number(v) * 100);
+  ok(r.status === 200 && gGeral.arrecadado === 490000 && gGeral.presidente === cent(rateio.P) - 1620 && gGeral.tesouro === cent(rateio.T) - 3600
+    && gGeral.convencao === cent(rateio.C) - 780, "os gráficos da Geral: os 3 centros de janeiro de Vila Nova com o acerto (− 16,20, − 36,00, − 7,80)", { gGeral, rateio });
   r = await GET(HS, "", S.local, {});
   const linhasVN = (r.body.congregacao && r.body.congregacao.linhas) || [];
   const iAcerto = linhasVN.findIndex((x) => x.tipo === "acerto");

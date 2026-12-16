@@ -75,10 +75,7 @@ async function relatorio(pool, { congregacaoId, mes: mesPedido, hoje = hojeBrasi
     WHERE mr.CongregacaoId = @c AND mr.Mes = @ini`)).recordset[0];
   const vaiCom = retrato && retrato.Mes !== mes ? retrato.Mes : !ultimo && cons.estado === "fechado" ? regra.proximoMes(mes) : null;
   // #159: o relatório refeito pelas folhas no novo fechamento de um mês reaberto (o último acerto e o retrato dele); o recibo de cada repasse não muda
-  const refeito = (await pedir().input("c", sql.Int, congregacaoId).input("ini", sql.Date, mesSql(mes)).query(`
-    SELECT TOP 1 a.Dizimos, a.OfertaCulto, a.OfertaVoluntaria, CONVERT(char(10), a.Dia, 126) AS Dia, mr.Arrecadado, mr.Despesas, mr.Liquido, mr.ParteGeral
-    FROM FinMesesAcertos a JOIN FinMesesRelatorios mr ON mr.FechamentoId = a.FechamentoId AND mr.CongregacaoId = a.CongregacaoId AND mr.Mes = a.Mes
-    WHERE a.CongregacaoId = @c AND a.Mes = @ini ORDER BY a.AcertoId DESC`)).recordset[0] || null;
+  const refeito = await fechamento.refeitoDoMes(pedir, congregacaoId, mes);
   const fonte = refeito || ultimo;
   return {
     sucesso: true, hoje, mes, congregacao: { id: Number(cg.CongregacaoId), nome: cg.Nome, area: cg.Area || null },

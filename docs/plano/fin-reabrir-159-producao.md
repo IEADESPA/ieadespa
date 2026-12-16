@@ -114,7 +114,7 @@ a 217 por cima), com o relógio fixo em 2027 (`relogio.js`, a #152). Cada teste 
 | O mesmo e2e com o servidor da `main` | o núcleo (a correção e o novo fechamento): **41/56, 15 falhas**; só os leitores da `main` (`finRelatorioMesDb`, `finSaldos`, `finSaldosDb`, `finCentros`, `finContador`, `finContadorDb`): **60/74, 14 falhas** |
 | As provas das telas no Edge sem janela (`--disable-gpu`), uma a uma, com os casos novos (notebook 1280 px e celular 390 px; o extrato a 360, 390 e 412 px) | `SO=relatorio` **103/103**, `SO=lancamentos` **153/153**, `SO=saldos` **150/150**, `SO=contador` **108/108** |
 | As mesmas com o `app/svelte` da `main` | `relatorio` 96/103, `lancamentos` 152/153, `saldos` 148/150, `contador` 104/108 |
-| As 25 provas juntas | PROVAS_JUNTAS |
+| As 25 provas juntas | **2.510/2.510** |
 
 Uma vez, `SO=contador` deu 107/108 ("área notebook: sem rolagem para o lado", num caso que este ramo não muda); a 2ª rodada deu
 108/108.
@@ -134,5 +134,5 @@ celular.
   > diferença da parte da Geral volta ao saldo da congregação numa linha de acerto e sai dos 3 centros, na proporção do rateio. O
   > recibo já dado não muda.
 
-- **O tempo:** estimado 6 h (o plano); real TEMPO_REAL (o plano às 09h26 de 16/12 é à parte; a construção começou às 10h25).
+- **O tempo:** estimado 6 h (o plano); real **~1,2 h** (das 10h25 às 11h35 de 16/12/2026, pelo diário e pelos commits; o plano, das 09h26, é à parte).
 - **O escopo:** o do plano, sem mudança.

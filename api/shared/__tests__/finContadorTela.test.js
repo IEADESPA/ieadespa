@@ -100,6 +100,13 @@ describe("a Tesouraria Geral: o ano numa linha (r21-contador, perfil ano)", () =
     expect(json(T.botaoMandar(GERAL))).toEqual({ texto: "Mandar o pacote (até outubro)", nota: "abre o resumo para conferir antes de mandar", ativo: true });
     expect(json(T.botaoMandar({ ...GERAL, ateMes: 0 }))).toEqual({ texto: "Mandar o pacote", nota: "abre quando o Conselho Fiscal fechar janeiro", ativo: false });
   });
+  test("#159 (o M4 do portão): o pacote já mandado que mudou num mês refeito depois do envio pede para mandar de novo", () => {
+    expect(json(T.botaoMandar({ ...GERAL, mudouDepoisDoEnvio: [{ mes: "2026-01", dia: "2026-03-12" }] }))).toEqual({ texto: "Mandar o pacote (até outubro)",
+      nota: "Janeiro mudou depois do envio (refeito em 12/03/2026): mande o pacote de novo.", ativo: true });
+    expect(T.botaoMandar({ ...GERAL, mudouDepoisDoEnvio: [{ mes: "2026-01", dia: "2026-03-12" }, { mes: "2026-02", dia: "2026-03-20" }] }).nota)
+      .toBe("Janeiro e fevereiro mudaram depois do envio (refeitos na reabertura): mande o pacote de novo.");
+    expect(T.botaoMandar({ ...GERAL, mudouDepoisDoEnvio: [] }).nota).toBe("abre o resumo para conferir antes de mandar");
+  });
 });
 
 describe("a Tesouraria Geral: o resumo que abre ao mandar (perfil resumo)", () => {

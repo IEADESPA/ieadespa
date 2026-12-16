@@ -1071,6 +1071,8 @@ export interface AnoDoContador {
 export interface ContadorDaGeral extends AnoDoContador {
   readonly nivel: "geral"; readonly pacote: SituacaoDoPacote; readonly escritorio: EscritorioContabil | null; readonly entregas: EntregasDoAno;
   readonly anoPassado: { readonly ano: number; readonly entregas: EntregasDoAno };
+  /** #159 (o M4 do portão): os meses do pacote já mandado refeitos depois do envio ({ mes "AAAA-MM", dia do novo fechamento }) */
+  readonly mudouDepoisDoEnvio?: readonly { readonly mes: string; readonly dia: string }[];
 }
 /** o que falta de uma congregação: os meses que acabaram sem o relatório fechado (vaiCom: o Conselho já fechou o mês, ele vai com o seguinte) */
 export interface CongregacaoDoContador {

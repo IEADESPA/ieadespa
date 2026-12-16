@@ -194,6 +194,11 @@ const reais = (v) => Number(v).toFixed(2);
   ok(ret1.length === 2 && reais(ret1.find((x) => x.CongregacaoId === VILA_NOVA).ParteGeral) === "3000.00" && reais(ret1.find((x) => x.CongregacaoId === CENTRAL).ParteGeral) === "1200.00",
     "o retrato: Vila Nova com a parte da Geral de R$ 3.000,00 e Central com R$ 1.200,00", ret1);
   ok(Number(await escalar(`SELECT COUNT(*) FROM FinMesesAcertos`)) === 0, "o 1º fechamento não tem acerto");
+  // o pacote do contador mandado em 17/02, até janeiro (o M4 do portão: depois do refeito, a tela pede para mandar de novo)
+  r = await POST(HK, "mandar", S.geral, { ano: 2027 });
+  ok(r.status === 201 && r.body.sucesso && r.body.entrega && r.body.entrega.ateMes === 1, "o pacote de 2027 mandado em 17/02, até janeiro", r.body);
+  r = await GET(HK, "", S.geral, { ano: "2027" });
+  ok(r.status === 200 && JSON.stringify(r.body.mudouDepoisDoEnvio) === "[]", "logo depois do envio, nada mudou", r.body.mudouDepoisDoEnvio);
 
   console.log("== antes da reabertura: a folha do repasse aceito não se corrige ==");
   let antes = await retrato();
@@ -355,8 +360,11 @@ const reais = (v) => Number(v).toFixed(2);
   ok(r.status === 200 && doLivro.length === 1 && doLivro[0].titulo === "Acerto da reabertura de janeiro · Vila Nova E2E" && doLivro[0].valor === -3600
     && doLivro[0].dia === "2027-03-12" && doLivro[0].sub === "o relatório refeito, na proporção do rateio", "o livro do Tesouro Geral: a linha do acerto (− R$ 36,00)", doLivro);
   ok(!(doLivro[0] || {}).estornavel, "a linha do acerto não se estorna pelo livro", doLivro[0]);
+  r = await GET(HK, "", S.geral, { ano: "2027" });
+  ok(r.status === 200 && JSON.stringify(r.body.mudouDepoisDoEnvio) === JSON.stringify([{ mes: "2027-01", dia: "2027-03-12" }]),
+    "o pacote mandado em 17/02 mudou: janeiro refeito em 12/03 (a tela pede para mandar de novo; o M4 do portão)", r.body.mudouDepoisDoEnvio);
   r = await GET(HK, "pacote", S.geral, { ano: "2027" });
-  const doDiario = ((r.body && r.body.diario) || []).filter((x) => x.tipo === "Acerto da reabertura");
+  const doDiario =((r.body && r.body.diario) || []).filter((x) => x.tipo === "Acerto da reabertura");
   ok(r.status === 200 && JSON.stringify(r.body.refeitos) === JSON.stringify([{ mes: "2027-01", dia: "2027-03-12" }]), "o pacote do contador: janeiro refeito em 12/03", r.body.refeitos);
   ok(doDiario.length === 1 && doDiario[0].dia === "2027-03-12" && doDiario[0].entrada === -10000 && doDiario[0].onde === "Vila Nova E2E"
     && doDiario[0].historico === "Acerto da reabertura: o relatório de janeiro de 2027 de Vila Nova E2E refeito pelas folhas", "o livro diário: o acerto do relatório refeito (− R$ 100,00 de dízimo)", doDiario);

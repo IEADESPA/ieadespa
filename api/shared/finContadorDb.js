@@ -75,8 +75,21 @@ async function daGeral(pool, { ano: pedido, hoje = hojeBrasilia() }) {
   const fechados = await mesesFechados(pedir);
   const ano = pedido || regra.anoPadrao(fechados, hoje);
   const a = oAno(ano, fechados, hoje);
+  const ent = await entregas(pedir, ano);
   return { sucesso: true, nivel: "geral", hoje, ...a, prazos: regra.prazos(ano), pacote: regra.situacaoDoPacote(a.ateMes),
-    escritorio: await escritorio(pedir), entregas: await entregas(pedir, ano), anoPassado: { ano: ano - 1, entregas: await entregas(pedir, ano - 1) } };
+    escritorio: await escritorio(pedir), entregas: ent, anoPassado: { ano: ano - 1, entregas: await entregas(pedir, ano - 1) },
+    mudouDepoisDoEnvio: await mudouDepoisDoEnvio(pedir, ano, ent.PACOTE) };
+}
+
+/** #159 (o M4 do portão): os meses do pacote já mandado (até o mês dele) refeitos no novo fechamento de um mês reaberto DEPOIS do dia do envio:
+ *  [{ mes "AAAA-MM", dia }] (o dia do último refeito); sem pacote mandado, nenhum */
+async function mudouDepoisDoEnvio(pedir, ano, pacote) {
+  if (!pacote || !pacote.ateMes) return [];
+  const r = (await pedir().input("i", sql.Date, `${ano}-01-01`).input("f", sql.Date, `${ano}-${String(pacote.ateMes).padStart(2, "0")}-01`)
+    .input("d", sql.Date, pacote.dia).query(`
+    SELECT CONVERT(char(7), a.Mes, 126) AS Mes, CONVERT(char(10), MAX(a.Dia), 126) AS Dia FROM FinMesesAcertos a
+    WHERE a.Mes BETWEEN @i AND @f AND a.Dia > @d GROUP BY a.Mes ORDER BY a.Mes`)).recordset;
+  return r.map((x) => ({ mes: x.Mes, dia: x.Dia }));
 }
 
 /** a tela da área (a lista das congregações com o que falta de cada uma) e da congregação (o que falta dela) */

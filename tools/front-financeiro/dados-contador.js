@@ -52,7 +52,10 @@ function apiContador(perfil, opcoes = {}) {
   const ano = () => ({ hoje: HOJE, ano: ANO, anos: [ANO], meses: MESES(ate), ateMes: ate, fechados: ate, prazos: PRAZOS });
   let escritorio = opcoes.semEscritorio ? null : { escritorio: opcoes.ataque ? `Escritório ${ATAQUE}` : "Escritório Contábil Boa Fé", contador: "Ricardo Lemos" };
   const entregas = { [ANO]: {}, [ANO - 1]: { ECD: { dia: "2027-06-26", por: "João da Silva" }, ECF: { dia: "2027-07-29", por: "João da Silva" } } };
-  const daGeral = () => ({ sucesso: true, nivel: "geral", ...ano(), pacote: PACOTE(ate), escritorio, entregas: entregas[ANO], anoPassado: { ano: ANO - 1, entregas: entregas[ANO - 1] } });
+  // opcoes.refeito também: o pacote já tinha sido mandado em 10/03, e janeiro mudou depois do envio (o M4 do portão: mande de novo)
+  if (opcoes.refeito) entregas[ANO] = { PACOTE: { dia: "2027-03-10", por: "João da Silva", ateMes: 10 } };
+  const daGeral = () => ({ sucesso: true, nivel: "geral", ...ano(), pacote: PACOTE(ate), escritorio, entregas: entregas[ANO], anoPassado: { ano: ANO - 1, entregas: entregas[ANO - 1] },
+    mudouDepoisDoEnvio: opcoes.refeito ? [{ mes: "2027-01", dia: "2027-03-12" }] : [] });
   // opcoes.refeito (#159): janeiro reaberto e fechado de novo em 12/03/2027 (a folha de Vila Nova corrigida em R$ 60,00): a nota no resumo, a capa e
   // o balancete de janeiro com a marca, e o acerto no diário
   const refeitos = opcoes.refeito ? { refeitos: [{ mes: "2027-01", dia: "2027-03-12" }] } : {};

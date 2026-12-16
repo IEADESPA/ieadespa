@@ -214,6 +214,9 @@ module.exports = async function provarContador(f) {
   const NOTA_REFEITO = "Janeiro refeito em 12/03/2027, depois da reabertura.";
   s = await abrir("geral", "notebook", { refeito: true });
   await irMenu(s);
+  t = await textoTela(s.page);
+  ok(t.includes("Mandar o pacote (até outubro) Janeiro mudou depois do envio (refeito em 12/03/2027): mande o pacote de novo."),
+    "refeito geral: o pacote mandado em 10/03 mudou; a nota do botão pede para mandar de novo (o M4 do portão)", t.slice(0, 1500));
   await clicarComeco(s.page, "Mandar o pacote (até outubro)");
   await quieto(s.page);
   t = await textoTela(s.page);
@@ -234,6 +237,7 @@ module.exports = async function provarContador(f) {
   await fechar(s, "refeito geral notebook");
   s = await abrir("geral", "celular", { refeito: true });
   await irMenu(s);
+  ok((await textoTela(s.page)).includes("Janeiro mudou depois do envio (refeito em 12/03/2027): mande o pacote de novo."), "refeito geral celular: a nota de mandar de novo");
   await clicarComeco(s.page, "Mandar o pacote (até outubro)");
   t = await textoTela(s.page);
   ok(t.includes(`Superávit do período R$ 1.498.400,00 ${NOTA_REFEITO}`), "refeito geral celular: a nota debaixo do resultado", t.slice(0, 900));

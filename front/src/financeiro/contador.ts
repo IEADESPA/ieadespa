@@ -8,7 +8,7 @@
 import { pedir, qs } from "../comum/api";
 import type { AnoDoContador, ChaveDoPacote, ContadorDaGeral, ContadorDasCongregacoes, CongregacaoDoContador, EntregaDoContador, EntregasDoAno, EscritorioContabil,
   EstadoDoPacote, ItemEntregue, MesDoContador, PacoteDoContador, ResultadoDoPeriodo, ResumoDoContador } from "./tipos";
-import { emReais, nomeDoMes } from "./lancamentos";
+import { emReais, nomeDoMes, NomeDoMes } from "./lancamentos";
 
 export type TomDoContador = "" | "verde" | "azul";
 
@@ -106,9 +106,16 @@ export function linhasDoAnoPassado(ap: { readonly ano: number; readonly entregas
   ];
 }
 
-export function botaoMandar(d: Pick<AnoDoContador, "ano" | "ateMes">): { texto: string; nota: string; ativo: boolean } {
+export function botaoMandar(d: Pick<AnoDoContador, "ano" | "ateMes"> & { readonly mudouDepoisDoEnvio?: ContadorDaGeral["mudouDepoisDoEnvio"] }):
+  { texto: string; nota: string; ativo: boolean } {
   if (!d.ateMes) return { texto: "Mandar o pacote", nota: "abre quando o Conselho Fiscal fechar janeiro", ativo: false };
-  return { texto: `Mandar o pacote (até ${mesDoPacote(d)})`, nota: "abre o resumo para conferir antes de mandar", ativo: true };
+  // #159 (o M4 do portão): o mês do pacote já mandado refeito depois do envio (o novo fechamento de um mês reaberto)
+  const m = d.mudouDepoisDoEnvio ?? [];
+  const nomes = m.map((x) => nomeDoMes(x.mes));
+  const nota = !m.length ? "abre o resumo para conferir antes de mandar"
+    : m.length === 1 ? `${NomeDoMes(m[0]!.mes)} mudou depois do envio (refeito em ${dma(m[0]!.dia)}): mande o pacote de novo.`
+      : `${nomes.slice(0, -1).join(", ").replace(/^./, (c) => c.toUpperCase())} e ${nomes[nomes.length - 1]} mudaram depois do envio (refeitos na reabertura): mande o pacote de novo.`;
+  return { texto: `Mandar o pacote (até ${mesDoPacote(d)})`, nota, ativo: true };
 }
 
 // ---- a Tesouraria Geral: o resumo que abre ao mandar ----

@@ -53,7 +53,13 @@ function apiContador(perfil, opcoes = {}) {
   let escritorio = opcoes.semEscritorio ? null : { escritorio: opcoes.ataque ? `Escritório ${ATAQUE}` : "Escritório Contábil Boa Fé", contador: "Ricardo Lemos" };
   const entregas = { [ANO]: {}, [ANO - 1]: { ECD: { dia: "2027-06-26", por: "João da Silva" }, ECF: { dia: "2027-07-29", por: "João da Silva" } } };
   const daGeral = () => ({ sucesso: true, nivel: "geral", ...ano(), pacote: PACOTE(ate), escritorio, entregas: entregas[ANO], anoPassado: { ano: ANO - 1, entregas: entregas[ANO - 1] } });
-  const resumo = () => ({ sucesso: true, ...ano(), mesesDoPacote: MESES(ate).filter((x) => x.estado === "fechado").map((x) => x.mes), pacote: PACOTE(ate), escritorio, resultado: RESULTADO });
+  // opcoes.refeito (#159): janeiro reaberto e fechado de novo em 12/03/2027 (a folha de Vila Nova corrigida em R$ 60,00): a nota no resumo, a capa e
+  // o balancete de janeiro com a marca, e o acerto no diário
+  const refeitos = opcoes.refeito ? { refeitos: [{ mes: "2027-01", dia: "2027-03-12" }] } : {};
+  const resumo = () => ({ sucesso: true, ...ano(), mesesDoPacote: MESES(ate).filter((x) => x.estado === "fechado").map((x) => x.mes), pacote: PACOTE(ate), escritorio, resultado: RESULTADO,
+    ...refeitos });
+  const ACERTO = { dia: "2027-03-12", tipo: "Acerto da reabertura", historico: "Acerto da reabertura: o relatório de janeiro de 2027 de Vila Nova refeito pelas folhas", onde: "Vila Nova",
+    entrada: -c(60), saida: 0, entreCentros: 0 };
   const doEscopo = nivel === "area" ? DA_AREA : nivel === "local" ? [DA_AREA[0]] : [];
   function responder(metodo, u, corpo) {
     const p = u.pathname, q = u.searchParams;
@@ -79,7 +85,7 @@ function apiContador(perfil, opcoes = {}) {
     }
     if (nivel !== "geral") return SO_GERAL;
     if (acao === "resumo") return { corpo: resumo() };
-    if (acao === "pacote") return { corpo: { ...resumo(), diario: DIARIO, razao: RAZAO, balancetes: [{ mes: "2027-01", resultado: RESULTADO, saldos: [{ centro: "Tesouro Geral", saldo: c(11256.9) }] }] } };
+    if (acao === "pacote") return { corpo: { ...resumo(), diario: opcoes.refeito ? [...DIARIO, ACERTO] : DIARIO, razao: RAZAO, balancetes: [{ mes: "2027-01", resultado: RESULTADO, saldos: [{ centro: "Tesouro Geral", saldo: c(11256.9) }] }] } };
     if (acao === "mandar") {
       if (!ate) return { status: 422, corpo: { sucesso: false, mensagem: "Nenhum mês deste ano foi fechado pelo Conselho Fiscal: ainda não há pacote para mandar." } };
       if (opcoes.mandarFalha) return { status: 500, corpo: { sucesso: false, mensagem: "Falha simulada ao anotar." } };

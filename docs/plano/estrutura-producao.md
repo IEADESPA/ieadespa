@@ -93,8 +93,9 @@ resumo do aceite continua na trilha (`ACEITO`). A página do QR segue dizendo qu
        nas execuções de antes.
    - Passos 3 e 4 feitos: a base foi para `a4f5c31d` (`git log -1 --format=%H -- app`, "base certa" conferido), no commit
      `6f14714a`.
-   - Passo 5: a execução **nº 191** (`gh run view 49852292809`), em andamento. Tem de dar 0 ações com divergência e código de
-     saída 0.
+   - Passo 5: a execução **nº 191** (`gh run view 49852292809`) **passou**: computador 1.095 ações iguais e celular 164 iguais,
+     0 com divergência, 0 violação de CSP (as falhas do equipamento são o tempo esgotado do protocolo, como antes). **Condição
+     cumprida.**
 3. O portão antes da produção aprova o ramo final: **aprovado** na reconferência 2 de 16/12 (`fd71a3c1`).
 4. O OK dele.
 5. Ninguém no meio de um deploy (`gh run list`), e a cópia do banco tirada (abaixo).

@@ -40,3 +40,7 @@ saída 0 = tudo certo; 1 = alguma largura com defeito (a linha `RUIM` diz qual e
   1.440 px (a 1.366 px, 130 px de rolagem lateral sem o botão e 155 com ele; o "A+" e a chave do tema fora da tela).
   Com a leitura fácil, o `medir.js` acusava `RUIM` em 8 medidas (1.280, 1.366, 1.440 e 1.536 px, nos dois temas),
   com e sem o botão.
+- Depois da correção (com a leitura fácil, o menu do topo só aparece de 1.600 px; a variante `topo:` do
+  `site/src/styles/global.css`): `CABEÇALHO OK em todas as larguras` nos dois modos, com e sem o botão; o modo
+  normal mede igual ao de antes. De 360 a 412 px, com a leitura fácil, o logotipo ainda encolhe (0 a 47 px), sem
+  passar da tela: já era assim antes da #101 e pede um desenho próprio do celular.

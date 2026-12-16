@@ -101,3 +101,43 @@ describe("a exclusão LGPD alcança o check-in infantil", () => {
     expect(registrarAuditoria.mock.calls.some((c) => c[0].tabela === "CheckinInfantilSaude")).toBe(false);
   });
 });
+
+// A Estrutura (o portão de 15/12/2026, I-5): o texto guardado dos termos de posse da pessoa perde o CPF e o endereço, na MESMA transação; o resumo passa a ser o
+// do texto novo (o do aceite fica na trilha encadeada). Uma consulta para ler e uma para gravar (nada de consulta em laço).
+describe("a exclusão LGPD alcança o termo de posse da Estrutura", () => {
+  const crypto = require("crypto");
+  const TEXTO = (cpf, rua) => ["TERMO DE POSSE E SERVIÇO VOLUNTÁRIO · 1º TESOUREIRO", "PARTE 1 DE 3 · O SERVIÇO DO CARGO",
+    `QUALIFICAÇÃO: OUTORGANTE: IGREJA, neste ato representada. OUTORGADO: Ana Exemplo, CPF nº ${cpf}, residente em ${rua}. FUNÇÃO: 1º Tesoureiro da Congregação Vila Nova.`,
+    "PARTE 2 DE 3 · PROTEÇÃO DE DADOS PESSOAIS (LGPD)", "Eu, Ana Exemplo, sei...", "PARTE 3 DE 3 · ACESSO AO SISTEMA", "Recebo o acesso...", "Declaro que aceito."].join("\n");
+  test("os termos da pessoa ficam sem o CPF e o endereço, dentro da transação, numa gravação só; a trilha leva só quantos", async () => {
+    mundo();
+    quando(/FROM EstruturaTermos t WITH \(UPDLOCK\)\s+JOIN EstruturaMandatos em/, [{ TermoId: 7, Texto: TEXTO("***.982.247-**", "Rua Onze, 52") }, { TermoId: 8, Texto: TEXTO("529.982.247-25", "Rua Doze, 3") }]);
+    const r = await chamar();
+    expect(r.status).toBe(200);
+    expect(mockEventos).toEqual(["begin", "commit"]);
+    const ler = mockConsultas.find((c) => /FROM EstruturaTermos t WITH \(UPDLOCK\)\s+JOIN EstruturaMandatos em/.test(c.sql));
+    expect(ler.tx).toBe(true);
+    expect(ler.inputs).toEqual({ mat: 30 });
+    expect(ler.sql).toMatch(/OBJECT_ID\(N'dbo\.EstruturaTermos', N'U'\) IS NOT NULL/);
+    const gravar = escritas().filter((c) => /EstruturaTermos/.test(c.sql));
+    expect(gravar).toHaveLength(1);
+    expect(gravar[0].tx).toBe(true);
+    const novos = JSON.parse(gravar[0].inputs.termos);
+    expect(novos.map((n) => n.id)).toEqual([7, 8]);
+    for (const n of novos) {
+      expect(n.texto).not.toMatch(/982|Rua Onze|Rua Doze/);
+      expect(n.texto).toContain("CPF nº eliminado a pedido do titular (LGPD)");
+      expect(n.resumo).toBe(crypto.createHash("sha256").update(n.texto, "utf8").digest("hex").toUpperCase());
+    }
+    const aud = registrarAuditoria.mock.calls.map((c) => c[0]).find((a) => a.tabela === "EstruturaTermos");
+    expect(aud.dadosDepois).toEqual({ termos: 2, motivo: "EXCLUSAO_LGPD" });
+    expect(JSON.stringify(aud)).not.toMatch(/982|Rua/);
+  });
+  test("quem nunca teve termo: nada se grava e nada vai à trilha da Estrutura", async () => {
+    mundo();
+    const r = await chamar();
+    expect(r.status).toBe(200);
+    expect(escritas().some((c) => /EstruturaTermos/.test(c.sql))).toBe(false);
+    expect(registrarAuditoria.mock.calls.some((c) => c[0].tabela === "EstruturaTermos")).toBe(false);
+  });
+});

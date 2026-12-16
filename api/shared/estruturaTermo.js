@@ -107,6 +107,11 @@ function partesDoTexto(texto) {
   const parte1 = l.slice(i1 + 1, i2).map((x) => { const m = CLAUSULA.exec(x); return m ? [m[1], m[2] || ""] : ["", x]; });
   return { titulo: l[0], parte1, parte2: l[i2 + 1], parte3: l[i3 + 1], frase: l[i3 + 2] };
 }
+// A exclusão LGPD (o portão de 15/12, I-5): o texto guardado sem o CPF e o endereço da qualificação; o resto (as cláusulas aceitas) fica igual. O texto que
+// já não tem os dados volta igual.
+const QUALIFICACAO = /CPF nº .+?, residente em .+?\. FUNÇÃO: /;
+const SEM_DADOS = "CPF nº eliminado a pedido do titular (LGPD), residente em endereço eliminado a pedido do titular (LGPD). FUNÇÃO: ";
+const textoSemDadosPessoais = (texto) => String(texto).replace(QUALIFICACAO, SEM_DADOS);
 // O resumo criptográfico (SHA-256) do texto: se uma letra mudar, o resumo não confere (r35-assinar, a linha do PDF).
 const resumo = (texto) => crypto.createHash("sha256").update(String(texto), "utf8").digest("hex").toUpperCase();
 const resumoCurto = (hex) => {
@@ -240,7 +245,7 @@ function quemUsaDosCargos(nomes) {
 
 module.exports = {
   IGREJA, CNPJ, FRASE, FRASE_LOTE, PAPEIS, SECOES, LOTE_MAXIMO,
-  dataPorExtenso, funcaoNoTermo, lugarNoTermo, tituloDoTermo, parte1, parte2, parte3, textoDoTermo, partesDoTexto, resumo, resumoCurto,
+  dataPorExtenso, funcaoNoTermo, lugarNoTermo, tituloDoTermo, parte1, parte2, parte3, textoDoTermo, partesDoTexto, textoSemDadosPessoais, resumo, resumoCurto,
   gerarCodigo, normalizarCodigo, feitas, falta, quando, aparelhoDe, assinaturas, podeBaixarPdf, cpfNoTermo,
   validarAceite, validarLote, validarModelo, validarModeloNovo, chaveDoNome, quemUsaDosCargos
 };

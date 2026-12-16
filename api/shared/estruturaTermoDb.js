@@ -530,5 +530,56 @@ async function conferir(pool, codigoBruto, hoje) {
   };
 }
 
-module.exports = { lerTermo, papeisDaGeral, meusTermos, meuTermo, aceitarMeu, aceitarNoBalcao, listaDoNivel, abrir, loteDoAssinante, assinarLote,
+// ---------- o direito de acesso do titular (LGPD art. 18, I e V; api/MeusDadosLGPD; o portão de 15/12, I-5) ----------
+// Os cargos da pessoa (os mandatos de qualquer ano, também os encerrados) e o termo de cada um, com o texto guardado (o CPF já mascarado). De fora, o que
+// outra pessoa escreveu ou fez (o motivo do acesso sem cargo, quem deu a posse): o critério da v7.5, sai a pedido pelo Encarregado. Uma consulta só; a
+// guarda pela tabela deixa a rota funcionar no banco ainda sem a Estrutura (a 400 e a 402 entram antes da produção).
+async function dadosDoTitular(pool, membroId) {
+  const r = await pool.request().input("m", sql.Int, membroId).query(`
+    IF OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL
+      SELECT em.MandatoId, em.Posicao, em.EscopoTipo, em.Inicio, em.Fim, em.EncerradoEm, em.Motivo, em.PostoEm,
+             ec.Nome AS CargoNome, ec.Nivel AS CargoNivel, ec.Posicoes, COALESCE(c.Nome, a.Nome) AS LugarNome,
+             t.TermoId, t.Protocolo, t.Codigo, t.AceitoEm, t.AceitoComo, t.AceitoAparelho, t.AtendidoOnde, t.PresidenteEm, t.SecretarioEm, t.Texto, t.Resumo
+      FROM EstruturaMandatos em
+      JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+      LEFT JOIN EstruturaTermos t ON t.MandatoId = em.MandatoId
+      LEFT JOIN Congregacoes c ON em.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = em.EscopoId
+      LEFT JOIN Areas a ON em.EscopoTipo = N'AREA' AND a.AreaId = em.EscopoId
+      WHERE em.MembroId = @m
+      ORDER BY em.Inicio DESC, em.MandatoId DESC`);
+  const cargos = (r.recordset || []).map((x) => {
+    const rotulo = est.rotuloDoCargo({ nome: x.CargoNome, nivel: x.CargoNivel, posicoes: Number(x.Posicoes) }, Number(x.Posicao));
+    return {
+      cargo: rotulo.charAt(0).toLowerCase() + rotulo.slice(1), lugar: x.EscopoTipo === "GLOBAL" ? "a Geral" : x.LugarNome || null,
+      inicio: iso(x.Inicio), fim: iso(x.Fim), encerradoEm: iso(x.EncerradoEm), motivoDoFim: x.Motivo || null, postoEm: quandoIso(x.PostoEm),
+      termo: x.TermoId == null ? null : {
+        protocolo: x.Protocolo, codigo: x.Codigo, aceitoEm: quandoIso(x.AceitoEm), aceitoComo: x.AceitoComo || null, aparelho: x.AceitoAparelho || null,
+        atendidoOnde: x.AtendidoOnde || null, presidenteAssinouEm: quandoIso(x.PresidenteEm), secretarioAssinouEm: quandoIso(x.SecretarioEm),
+        texto: x.Texto || null, resumo: x.Resumo || null
+      }
+    };
+  });
+  return { cargos };
+}
+
+// ---------- a exclusão LGPD (api/ExecutarExclusaoLGPD, na transação dela; o portão de 15/12, I-5) ----------
+// O texto guardado dos termos da pessoa perde o CPF e o endereço (regras.textoSemDadosPessoais); o resto do que ela aceitou fica. A CHECK da 402 não deixa o termo
+// aceito sem texto, e o resumo passa a ser o do texto novo: o do aceite continua na trilha encadeada (o ACEITO de AuditLog), e a página do QR não acusa "não
+// confere" num termo que vale. `r` = () => new sql.Request(transação). Uma leitura e uma gravação (nada de consulta em laço). Devolve { termos: quantos }.
+async function exclusaoLgpd(r, membroId) {
+  const lidos = await r().input("mat", sql.Int, membroId).query(`
+    IF OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL
+      SELECT t.TermoId, t.Texto FROM EstruturaTermos t WITH (UPDLOCK)
+      JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
+      WHERE em.MembroId = @mat AND t.Texto IS NOT NULL`);
+  const novos = (lidos.recordset || []).map((x) => ({ id: Number(x.TermoId), texto: regras.textoSemDadosPessoais(x.Texto), antes: x.Texto }))
+    .filter((x) => x.texto !== x.antes).map(({ id, texto }) => ({ id, texto, resumo: regras.resumo(texto) }));
+  if (!novos.length) return { termos: 0 };
+  await r().input("termos", sql.NVarChar(sql.MAX), JSON.stringify(novos)).query(`
+    UPDATE t SET t.Texto = j.texto, t.Resumo = j.resumo
+    FROM EstruturaTermos t JOIN OPENJSON(@termos) WITH (id INT '$.id', texto NVARCHAR(MAX) '$.texto', resumo CHAR(64) '$.resumo') j ON j.id = t.TermoId`);
+  return { termos: novos.length };
+}
+
+module.exports = { dadosDoTitular, exclusaoLgpd, lerTermo, papeisDaGeral, meusTermos, meuTermo, aceitarMeu, aceitarNoBalcao, listaDoNivel, abrir, loteDoAssinante, assinarLote,
   modelos, exemploDoModelo, exemploDoRascunho, criarModelo, salvarModelo, dadosDoPdf, conferir, resumoDoTermo };

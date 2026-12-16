@@ -90,3 +90,59 @@ describe("I-5(a): o texto guardado no aceite leva o CPF mascarado", () => {
     expect(JSON.stringify(r.termo)).not.toContain(INTEIRO);
   });
 });
+
+// (b) o direito de acesso (LGPD art. 18, I e V; api/MeusDadosLGPD): os cargos da pessoa na Estrutura (os mandatos, de qualquer ano, também os encerrados) e
+// o termo de cada um (o protocolo, o código do QR, o aceite, as assinaturas da Geral e o texto guardado). Fica de fora o que outra pessoa escreveu ou fez
+// (o motivo do acesso sem cargo, quem deu a posse): o mesmo critério da v7.5 (sai a pedido, pelo Encarregado).
+describe("I-5(b): os meus dados trazem os mandatos e os termos", () => {
+  const linhaDoMandato = (extra) => ({ MandatoId: 77, Posicao: 1, EscopoTipo: "CONGREGACAO", Inicio: new Date("2027-01-05T00:00:00Z"), Fim: new Date("2027-12-31T00:00:00Z"),
+    EncerradoEm: null, Motivo: null, PostoEm: new Date("2027-01-04T12:00:00Z"), CargoNome: "Tesoureiro", CargoNivel: "CONGREGACAO", Posicoes: 2,
+    LugarNome: "Vila Nova", TermoId: 7, Protocolo: "TP-2027-00007", Codigo: "D4M8K27QX", AceitoEm: new Date("2027-01-05T21:20:00Z"), AceitoComo: "PESSOA",
+    AceitoAparelho: "celular Android", AtendidoOnde: null, PresidenteEm: null, SecretarioEm: null, Texto: textoGuardado(MASCARADO), Resumo: "A".repeat(64), ...extra });
+  test("um mandato com o termo aceito e um antigo encerrado sem termo; a consulta é pela pessoa e não quebra no banco sem a Estrutura", async () => {
+    quando(/FROM EstruturaMandatos em/, [linhaDoMandato(), linhaDoMandato({ MandatoId: 12, Posicao: 2, Inicio: new Date("2026-02-01T00:00:00Z"), Fim: new Date("2026-12-31T00:00:00Z"),
+      EncerradoEm: new Date("2026-06-30T00:00:00Z"), Motivo: "TROCA", CargoNome: "Secretário", TermoId: null, Protocolo: null, Codigo: null, AceitoEm: null, AceitoComo: null,
+      AceitoAparelho: null, Texto: null, Resumo: null })]);
+    const d = await termoDb.dadosDoTitular(await getPool(), 50);
+    const c = mockConsultas.find((x) => /FROM EstruturaMandatos em/.test(x.sql));
+    expect(c.inputs.m).toBe(50);
+    expect(c.sql).toMatch(/OBJECT_ID\(N'dbo\.EstruturaTermos', N'U'\) IS NOT NULL/);
+    expect(c.sql).not.toMatch(/MotivoDoAcesso|PostoPor/);
+    expect(d.cargos).toHaveLength(2);
+    expect(d.cargos[0]).toEqual({ cargo: "1º tesoureiro", lugar: "Vila Nova", inicio: "2027-01-05", fim: "2027-12-31", encerradoEm: null, motivoDoFim: null,
+      postoEm: "2027-01-04T12:00:00.000Z",
+      termo: { protocolo: "TP-2027-00007", codigo: "D4M8K27QX", aceitoEm: "2027-01-05T21:20:00.000Z", aceitoComo: "PESSOA", aparelho: "celular Android", atendidoOnde: null,
+        presidenteAssinouEm: null, secretarioAssinouEm: null, texto: textoGuardado(MASCARADO), resumo: "A".repeat(64) } });
+    expect(d.cargos[1]).toMatchObject({ cargo: "2º secretário", encerradoEm: "2026-06-30", motivoDoFim: "TROCA", termo: null });
+  });
+  test("quem nunca teve cargo: a lista vazia", async () => {
+    expect(await termoDb.dadosDoTitular(await getPool(), 51)).toEqual({ cargos: [] });
+  });
+});
+
+// (c) a exclusão LGPD (api/ExecutarExclusaoLGPD): o texto guardado dos termos da pessoa perde o CPF e o endereço, na mesma transação. A CHECK da 402 não deixa
+// o termo aceito sem texto; o texto fica com as cláusulas que ela aceitou e a qualificação sem os dados, e o resumo passa a ser o do texto novo (o resumo do
+// aceite continua na trilha encadeada: o ACEITO de AuditLog), para a página do QR não acusar "não confere" num termo que vale.
+describe("I-5(c): o texto do termo sem o CPF e o endereço", () => {
+  const ELIMINADO = "CPF nº eliminado a pedido do titular (LGPD), residente em endereço eliminado a pedido do titular (LGPD). FUNÇÃO: ";
+  test.each([["mascarado", MASCARADO], ["inteiro (o de antes, na homologação)", CPF], ["sem CPF", null]])("o termo de serviço com o CPF %s", (_n, cpf) => {
+    const antes = textoGuardado(cpf);
+    const depois = regras.textoSemDadosPessoais(antes);
+    expect(depois).toContain(`OUTORGADO: Débora Lima, ${ELIMINADO}1º Tesoureiro da Congregação Vila Nova.`);
+    expect(depois).not.toMatch(/982|Rua Onze|não informado/);
+    // o resto do texto não muda, e a tela continua lendo o texto em partes
+    const [a, d] = [antes.split("\n"), depois.split("\n")];
+    expect(d[2]).toMatch(/^QUALIFICAÇÃO: /);
+    expect(d.filter((_, i) => i !== 2)).toEqual(a.filter((_, i) => i !== 2));
+    expect(regras.partesDoTexto(depois)).not.toBeNull();
+    expect(regras.textoSemDadosPessoais(depois)).toBe(depois);
+  });
+  test("o termo do dirigente (o Art. 117), com o endereço que tem ponto no fim", () => {
+    const x = { modelo: { chave: "DIRIGENTE", texto: "" }, nome: "Abel Nogueira", cpf: MASCARADO, endereco: "Rua Doze, 3, Parauapebas-PA.",
+      cargo: { nome: "Dirigente", nivel: "CONGREGACAO", posicoes: 1 }, posicao: 1, lugar: { tipo: "CONGREGACAO", id: 2, nome: "Vila Nova" }, inicio: "2027-01-05", fim: "2027-12-31", data: HOJE };
+    const depois = regras.textoSemDadosPessoais(regras.textoDoTermo(x));
+    expect(depois).toContain(`OUTORGADO (DIRIGENTE): Abel Nogueira, ${ELIMINADO}Dirigente Titular da Congregação Vila Nova.`);
+    expect(depois).not.toMatch(/Rua Doze|982/);
+    expect(regras.partesDoTexto(depois)).not.toBeNull();
+  });
+});

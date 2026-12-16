@@ -36,6 +36,7 @@ const HK = require(path.join(API, "FinContador/index.js"));
 const HM = require(path.join(API, "FinMural/index.js"));
 const HC = require(path.join(API, "ConferirDocumentoFin/index.js"));
 const HG = require(path.join(API, "FinGraficos/index.js"));
+const HP = require(path.join(API, "FinRepasses/index.js"));
 const FDB = require(path.join(API, "shared/finFechamentoMesDb.js"));
 const R = require(path.join(API, "shared/finLancamentos.js"));
 const { getPool } = require(path.join(API, "shared/db.js"));
@@ -420,6 +421,17 @@ const reais = (v) => Number(v).toFixed(2);
   ok(acertosDoDiario === "2027-03-12 -10000|2027-03-20 0", "o diário: o 2º acerto só troca a oferta pelo dízimo (entrada zero)", acertosDoDiario);
   const rec = ((r.body.resultado && r.body.resultado.receitas) || []).slice(0, 2).map((x) => `${x.rotulo} ${x.valor}`).join("|");
   ok(rec === "Dízimos 690000|Oferta de culto e oferta voluntária 0", "o resultado: R$ 1.000,00 da oferta de culto passam ao dízimo", rec);
+
+  console.log("== a espécie com Vila Nova negativa (a folha corrigida para menos já tinha ido à Geral) não trava o próximo repasse (o M1 do portão) ==");
+  r = await GET(HS, "", S.local, {});
+  const comElaVN = r.body.congregacao && r.body.congregacao.comEla;
+  ok(r.status === 200 && comElaVN === -10000, "o saldo de Vila Nova: R$ 100,00 a acertar em espécie (− 10000)", r.body.congregacao);
+  r = await POST(HP, "mandar", S.local, { congregacaoId: VILA_NOVA, vaiLevar: "0,01", ultimo: false });
+  ok(r.status === 422 && r.body.mensagem === "Em espécie, Vila Nova E2E tem R$ 0,00 para levar: confira o valor.", "levar espécie que ela não tem: recusado, com R$ 0,00", r.body);
+  r = await POST(HP, "mandar", S.local, { congregacaoId: VILA_NOVA, vaiLevar: "0,00", ultimo: false });
+  // o roteiro não tem folha nova: o mandar passa da espécie e para no "nada lançado" (antes, parava na espécie)
+  ok(r.status === 422 && /^Nada lançado em janeiro desde o último repasse/.test(r.body.mensagem),
+    "o repasse sem espécie passa da espécie (antes: 422 \"tem R$ -100,00 para levar\"); sem folha nova, para no \"nada lançado\"", r.body);
 
   console.log("== a volta da 218 com acerto: para sem mexer em nada ==");
   const antesVolta = await retrato();

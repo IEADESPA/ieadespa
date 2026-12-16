@@ -301,6 +301,8 @@ module.exports = async function provarSaldos(f) {
   await irMenu(s, "Saldo na Geral");
   t = await textoTela(s.page);
   ok(t.includes("É nosso, na Geral R$ 7.288,00") && t.includes("02/12 Acerto da reabertura de novembro o relatório refeito + 60,00 R$ 6.788,00"), "acerto local: a congregação vê o acerto no extrato dela", t.slice(0, 900));
+  ok(t.includes("Com a congregação falta acertar R$ 100,00") && !t.includes("R$ -100,00") && !t.includes("−R$ 100,00"),
+    "acerto local: a espécie negativa é o que falta acertar (o M1 do portão)", t.slice(0, 900));
   await fechar(s, "saldo com o acerto da reabertura (a congregação)");
   s = await abrir("local", "celular", { ...R26, acerto: true });
   await irMenu(s, "Saldo na Geral");

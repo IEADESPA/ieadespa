@@ -86,7 +86,9 @@ function validarMandar(d, { comEla, congregacao = "a congregação" }) {
   const vaiLevar = lerEspecie(corpo.vaiLevar);
   if (vaiLevar === null) return { ok: false, mensagem: "Diga quanto vai levar em espécie (pode ser 0,00)." };
   if (typeof corpo.ultimo !== "boolean") return { ok: false, mensagem: "Diga se é o último repasse do mês." };
-  if (vaiLevar > comEla) return { ok: false, mensagem: `Em espécie, ${congregacao} tem R$ ${L.reais(comEla)} para levar: confira o valor.` };
+  // #159 (o M1 do portão): a espécie com ela negativa (a folha corrigida para menos já tinha ido à Geral) é o que falta acertar; não trava
+  const tem = Math.max(comEla, 0);
+  if (vaiLevar > tem) return { ok: false, mensagem: `Em espécie, ${congregacao} tem R$ ${L.reais(tem)} para levar: confira o valor.` };
   return { ok: true, vaiLevar, ultimo: corpo.ultimo };
 }
 
@@ -95,7 +97,8 @@ function validarAceitar(d, { comEla, congregacao }) {
   const corpo = d && typeof d === "object" && !Array.isArray(d) ? d : {};
   const entregue = lerEspecie(corpo.entregue);
   if (entregue === null) return { ok: false, mensagem: "Digite quanto foi entregue em espécie, contado agora (pode ser 0,00)." };
-  if (entregue > comEla) return { ok: false, mensagem: `${congregacao} tem R$ ${L.reais(comEla)} em espécie para entregar: confira o valor contado.` };
+  const tem = Math.max(comEla, 0);   // a negativa (o M1 do portão da #159) não trava
+  if (entregue > tem) return { ok: false, mensagem: `${congregacao} tem R$ ${L.reais(tem)} em espécie para entregar: confira o valor contado.` };
   return { ok: true, entregue };
 }
 

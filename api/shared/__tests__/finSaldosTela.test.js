@@ -10,7 +10,7 @@ const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "diaComSemana"];
-const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto"];
+const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto", "comElaTexto"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -74,6 +74,13 @@ describe("os textos da lista e do alto", () => {
   test("a linha de baixo da lista no celular: com ela; quando falta, o faltou", () => {
     expect(T.subDaLista({ falta: false, comEla: 41000, sub: "relatório em 03/12" })).toBe("com ela 410,00");
     expect(T.subDaLista({ falta: true, comEla: 38000, sub: "faltou: cobre com a espécie" })).toBe("faltou: cobre com a espécie");
+    // #159 (o M1 do portão): a folha corrigida para menos que já tinha ido à Geral deixa a espécie com ela negativa: é o que falta acertar
+    expect(T.subDaLista({ falta: false, comEla: -10001, sub: "relatório em 03/12" })).toBe("com ela: falta acertar 100,01");
+  });
+  test("#159 (o M1 do portão): a espécie com a congregação; a negativa é o que falta acertar", () => {
+    expect(T.comElaTexto(41000)).toBe("R$ 410,00");
+    expect(T.comElaTexto(0)).toBe("R$ 0,00");
+    expect(T.comElaTexto(-10001)).toBe("falta acertar R$ 100,01");
   });
   test("a linha de baixo do título, por nível", () => {
     expect(T.subDoTitulo({ nivel: "geral", hoje: "2026-12-03", hora: "10h40" })).toBe("como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40");

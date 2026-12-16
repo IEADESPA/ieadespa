@@ -48,8 +48,12 @@ export function linhaDeBaixo(l: LinhaExtrato, onde: "geral" | "local" | "tabela"
 /** "R$ 9.298,00" e "− R$ 320,00" */
 export const saldoTexto = (v: number): string => (v < 0 ? `− ${emReais(-v)}` : emReais(v));
 
+/** a espécie com a congregação ("R$ 410,00"). #159 (o M1 do portão): a negativa é a folha corrigida para menos que já tinha ido à Geral, o que
+ *  falta acertar ("falta acertar R$ 100,01") */
+export const comElaTexto = (v: number): string => (v < 0 ? `falta acertar ${emReais(-v)}` : emReais(v));
 /** a linha de baixo da lista no celular: a espécie com ela; quando falta, o faltou */
-export const subDaLista = (x: { readonly falta: boolean; readonly comEla: number; readonly sub: string }): string => (x.falta ? x.sub : `com ela ${reais(x.comEla)}`);
+export const subDaLista = (x: { readonly falta: boolean; readonly comEla: number; readonly sub: string }): string =>
+  (x.falta ? x.sub : x.comEla < 0 ? `com ela: falta acertar ${reais(-x.comEla)}` : `com ela ${reais(x.comEla)}`);
 
 /** quantas a lista mostra antes de somar o resto numa linha (o r26: 6 à vista e "+ 6 congregações da Área 2, …") */
 export const VISTAS = 6;
@@ -58,7 +62,7 @@ type ParaDividir = { readonly naGeral: number; readonly comEla: number; readonly
  *  que falta cobrir, o relatório atrasado, a espécie parada com ela) nunca fica escondida: entra no lugar da mais antiga que não precisa. */
 export function dividirLista<T extends ParaDividir>(lista: readonly T[]): { vistas: readonly T[]; resto: { n: number; naGeral: number; comEla: number } | null } {
   if (lista.length <= VISTAS) return { vistas: lista, resto: null };
-  const precisa = (x: T): boolean => x.falta || x.obs !== "" || x.comEla > 0;
+  const precisa = (x: T): boolean => x.falta || x.obs !== "" || x.comEla !== 0;
   const nPrecisam = lista.filter(precisa).length;
   let livres = Math.max(0, VISTAS - nPrecisam);
   const vistas = lista.filter((x) => precisa(x) || livres-- > 0);

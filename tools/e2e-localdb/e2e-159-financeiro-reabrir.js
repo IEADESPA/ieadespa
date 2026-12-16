@@ -398,6 +398,11 @@ const reais = (v) => Number(v).toFixed(2);
   console.log("== 20/03/2027: a 2ª reabertura; a correção que não muda a parte da Geral ==");
   RELOGIO.fixar("2027-03-20T15:00:00Z");
   sessoes();
+  // o N2 da reconferência: o pacote mandado no MESMO dia do novo fechamento, antes dele, também pede para mandar de novo
+  r = await POST(HK, "mandar", S.geral, { ano: 2027 });
+  ok(r.status === 201 && r.body.entrega && r.body.entrega.dia === "2027-03-20" && r.body.entrega.ateMes === 1, "o pacote de 2027 mandado de novo em 20/03, até janeiro", r.body);
+  r = await GET(HK, "", S.geral, { ano: "2027" });
+  ok(r.status === 200 && JSON.stringify(r.body.mudouDepoisDoEnvio) === "[]", "mandado de novo depois do refeito de 12/03: nada a avisar", r.body.mudouDepoisDoEnvio);
   await reabrir("A folha 70.052 de Vila Nova era dízimo, não oferta de culto.");
 
   console.log("== a corrida: a correção espera o voto que fecha e não cai no mês fechado ==");
@@ -440,6 +445,12 @@ const reais = (v) => Number(v).toFixed(2);
   await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_ANA, hoje: "2027-03-20" });
   v = await FDB.votarFechamento(pool, { mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_PAULO, hoje: "2027-03-20" });
   ok(v.sucesso && v.fechou, "janeiro fechado de novo (3ª rodada)", v);
+  r = await GET(HK, "", S.geral, { ano: "2027" });
+  ok(r.status === 200 && JSON.stringify(r.body.mudouDepoisDoEnvio) === JSON.stringify([{ mes: "2027-01", dia: "2027-03-20" }]),
+    "o pacote mandado em 20/03 e janeiro refeito no mesmo dia, depois: o aviso sai (o N2)", r.body.mudouDepoisDoEnvio);
+  r = await POST(HK, "mandar", S.geral, { ano: 2027 });
+  ok(r.status === 201 && JSON.stringify((await GET(HK, "", S.geral, { ano: "2027" })).body.mudouDepoisDoEnvio) === "[]",
+    "mandado de novo no mesmo dia, depois do refeito: o aviso some", r.body);
   const ret3 = await retratoDe(3);
   const vn3 = ret3.find((x) => x.CongregacaoId === VILA_NOVA);
   ok(vn3 && reais(vn3.Arrecadado) === "4900.00" && reais(vn3.ParteGeral) === "2940.00", "o relatório refeito parte do refeito antes (R$ 4.900,00; R$ 2.940,00)", vn3);

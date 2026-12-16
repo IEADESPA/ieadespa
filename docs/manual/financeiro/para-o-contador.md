@@ -26,7 +26,7 @@ congregação que ainda não fechou o mês) entra no pacote quando o Conselho Fi
 "(Mês) refeito em dd/mm/aaaa, depois da reabertura"; na planilha, a capa tem a linha **Refeitos na reabertura** e o balancete
 do mês leva a mesma marca. No livro diário, a linha **Acerto da reabertura** (no dia do novo fechamento) acerta a diferença
 entre o relatório refeito pelas folhas e os recibos, e o resultado do período já sai com ela. Se o pacote já tinha sido
-mandado e um mês dele foi refeito depois, a nota do botão diz **"(Mês) mudou depois do envio (refeito em dd/mm/aaaa): mande
+mandado e um mês dele foi refeito depois (vale a hora: no mesmo dia do envio também), a nota do botão diz **"(Mês) mudou depois do envio (refeito em dd/mm/aaaa): mande
 o pacote de novo."** Os 3 movimentos do acerto nos centros da Geral entram no mês do novo fechamento (como o rateio): no
 pacote só até o mês refeito, a linha do diário vem, e os 3 movimentos só quando o mês do voto fechar.
 

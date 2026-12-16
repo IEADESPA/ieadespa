@@ -81,14 +81,18 @@ async function daGeral(pool, { ano: pedido, hoje = hojeBrasilia() }) {
     mudouDepoisDoEnvio: await mudouDepoisDoEnvio(pedir, ano, ent.PACOTE) };
 }
 
-/** #159 (o M4 do portão): os meses do pacote já mandado (até o mês dele) refeitos no novo fechamento de um mês reaberto DEPOIS do dia do envio:
- *  [{ mes "AAAA-MM", dia }] (o dia do último refeito); sem pacote mandado, nenhum */
+/** #159 (o M4 do portão): os meses do pacote já mandado (até o mês dele) refeitos no novo fechamento de um mês reaberto DEPOIS do envio:
+ *  [{ mes "AAAA-MM", dia }] (o dia do último refeito); sem pacote mandado, nenhum. A hora conta, não só o dia (o N2 da reconferência: o envio e
+ *  o novo fechamento no mesmo dia): a hora em que o voto fechou o mês contra a hora em que o último envio foi anotado */
 async function mudouDepoisDoEnvio(pedir, ano, pacote) {
   if (!pacote || !pacote.ateMes) return [];
-  const r = (await pedir().input("i", sql.Date, `${ano}-01-01`).input("f", sql.Date, `${ano}-${String(pacote.ateMes).padStart(2, "0")}-01`)
-    .input("d", sql.Date, pacote.dia).query(`
-    SELECT CONVERT(char(7), a.Mes, 126) AS Mes, CONVERT(char(10), MAX(a.Dia), 126) AS Dia FROM FinMesesAcertos a
-    WHERE a.Mes BETWEEN @i AND @f AND a.Dia > @d GROUP BY a.Mes ORDER BY a.Mes`)).recordset;
+  const r = (await pedir().input("a", sql.SmallInt, ano).input("i", sql.Date, `${ano}-01-01`).input("f", sql.Date, `${ano}-${String(pacote.ateMes).padStart(2, "0")}-01`)
+    .query(`
+    SELECT CONVERT(char(7), a.Mes, 126) AS Mes, CONVERT(char(10), MAX(a.Dia), 126) AS Dia
+    FROM FinMesesAcertos a JOIN FinMesesFechamento f ON f.FechamentoId = a.FechamentoId
+    WHERE a.Mes BETWEEN @i AND @f
+      AND f.FechadoEm > (SELECT TOP 1 e.RegistradoEm FROM FinContadorEntregas e WHERE e.Ano = @a AND e.Item = N'PACOTE' ORDER BY e.EntregaId DESC)
+    GROUP BY a.Mes ORDER BY a.Mes`)).recordset;
   return r.map((x) => ({ mes: x.Mes, dia: x.Dia }));
 }
 
@@ -197,8 +201,11 @@ async function mandar(pool, { ano, por, hoje = hojeBrasilia() }) {
   const v = regra.validarMandar(ano, hoje);
   if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
   await emTransacao(pool, async ({ rq, transacao }) => {
+    // a hora do envio carimbada pela consulta, como a do voto que fecha o mês (FechadoEm): o aviso de mandar de novo compara as duas (o N2 da
+    // reconferência da #159)
     const id = Number((await rq().input("a", sql.SmallInt, ano).input("d", sql.Date, hoje).input("m", sql.TinyInt, a.ateMes).input("p", sql.Int, por).query(`
-      INSERT INTO FinContadorEntregas (Ano, Item, Dia, AteMes, RegistradoPor) OUTPUT INSERTED.EntregaId VALUES (@a, N'PACOTE', @d, @m, @p)`)).recordset[0].EntregaId);
+      INSERT INTO FinContadorEntregas (Ano, Item, Dia, AteMes, RegistradoPor, RegistradoEm) OUTPUT INSERTED.EntregaId
+      VALUES (@a, N'PACOTE', @d, @m, @p, SYSUTCDATETIME())`)).recordset[0].EntregaId);
     await registrarAuditoriaNaTransacao(transacao, { tabela: "FinContadorEntregas", registroId: id, acao: "FIN_CONTADOR_PACOTE", usuarioId: por,
       dadosDepois: { ano, dia: hoje, ateMes: a.ateMes } });
   });

@@ -53,6 +53,7 @@ const { apiMural } = require("./dados-mural.js");
 const { apiGraficos } = require("./dados-graficos.js");
 const { apiFechamento } = require("./dados-fechamento.js");
 const { apiLotes } = require("./dados-lotes.js");
+const { semCortes } = require("./cortes.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const provarRepasses = require("./prova-repasses.js");
@@ -951,7 +952,7 @@ async function provarLivro() {
   await clicar(page, "Cadastrar lote da gráfica");
   t = await textoTela(page);
   ok(/lote da gráfica/.test(t) && !/junto com as folhas do bloco e o livro/.test(t), "geral: o aviso do lote não fala mais das folhas e do livro");
-  ok(/O cadastro do lote da gráfica ainda vai ser construído/.test(t) && !/incremento/i.test(t), "geral: o aviso do lote sem a palavra da construção (\"incremento\")", t.slice(t.indexOf("O cadastro"), t.indexOf("O cadastro") + 120));
+  ok(!/ainda vai ser construído/.test(t) && !/incremento/i.test(t), "geral: o cadastro do lote de verdade, sem o recado da construção (\"incremento\")", t.slice(t.indexOf("O cadastro"), t.indexOf("O cadastro") + 120));
   await fechar(s, "livro geral notebook");
 
   // a área: o aviso e os blocos agora, sem formulário
@@ -1025,6 +1026,8 @@ async function provarLivro() {
   ok(t.includes("Entrada e saída de blocos quem registra é a Tesouraria Geral. Para pedir um bloco novo, fale com a Tesouraria Geral; a entrega fica registrada aqui."),
     "celular local: o aviso aprovado, o mesmo do notebook (r30)", t.slice(0, 400));
   ok(!t.includes("Aqui você vê o livro da sua congregação"), "celular local: sai o aviso antigo");
+  // #163 (a regra dele de 11/12/2026: toda função do notebook vai ao celular): os blocos dela agora, entre o aviso e o livro
+  ok(/Seus blocos agora em uso 1 esperando 1/.test(t) && !/a devolver/.test(t), "celular local: seus blocos agora (em uso, esperando)", t.slice(0, 400));
   await fechar(s, "livro local celular");
 
   s = await abrir("area", "celular");
@@ -1032,7 +1035,33 @@ async function provarLivro() {
   await espera(300);
   t = await textoTela(s.page);
   ok(t.includes("Entrada e saída de blocos quem registra é a Tesouraria Geral. A área é só intermediária: o bloco nunca fica com a área."), "celular área: o aviso aprovado (r30)", t.slice(0, 400));
+  ok(/Blocos da área agora em uso 9 esperando 2 a devolver 1/.test(t), "celular área: os blocos da área agora (#163)", t.slice(0, 400));
   await fechar(s, "livro área celular");
+
+  // #163: a lista dos blocos no celular, a 360, 390 e 412 px: as quatro pílulas (com "Fechado") e o quadro do lado embaixo da lista (o lote da
+  // gráfica na Geral e na área; "Seus blocos" com o aviso das folhas na congregação)
+  for (const w of [360, 390, 412]) {
+    for (const quem of ["geral", "area", "local"]) {
+      s = await abrir(quem, "celular");
+      await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true });
+      await calmo(s.page);
+      t = await textoTela(s.page);
+      const pil = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .pilulas button")].map((b) => b.textContent.trim()));
+      ok(JSON.stringify(pil) === JSON.stringify(["Todos", "Em uso", "Esperando", "Fechado"]), `celular ${w} ${quem}: as quatro pílulas, com "Fechado"`, pil);
+      if (quem === "local") ok(/Toda folha precisa de destino: lançada, cancelada ou arrancada, lançada junto na planilha\. Bloco novo: peça à Tesouraria Geral\. Seus blocos em uso \/ esperando 2 folhas livres 12/.test(t),
+        `celular ${w} local: o aviso das folhas e "Seus blocos"`, t.slice(-400));
+      else ok(t.includes(`Lote da gráfica Nenhum lote da gráfica cadastrado ainda.${quem === "geral" ? " Use o botão “Cadastrar lote da gráfica”, no fim da página." : ""} Bloco só fica`) && /Bloco só fica com a Tesouraria Geral ou com a congregação\. A área é só intermediária\./.test(t),
+        `celular ${w} ${quem}: o quadro do lote da gráfica e o aviso`, t.slice(-500));
+      await semCortes(ok, s.page, `celular ${w} ${quem}: a lista dos blocos`);
+      if (process.env.FOTOS && w === 360) {
+        fs.mkdirSync(process.env.FOTOS, { recursive: true });
+        await s.page.evaluate(() => document.querySelector("#financeiroRaiz .pilulas")?.scrollIntoView({ block: "start" }));
+        await s.page.screenshot({ path: path.join(process.env.FOTOS, `construido-163-blocos-lista-${quem}-360.png`) });
+      }
+      if (w === 360) { const c0 = pedidos(s.api, "/api/financeiro/blocos").length; await clicar(s.page, "Fechado"); ok(await esperarPedido(s.api, "/api/financeiro/blocos", "GET", c0, 3000) && pedidos(s.api, "/api/financeiro/blocos").slice(-1)[0].busca.situacao === "fechado", `celular ${quem}: a pílula "Fechado" pede os fechados`, pedidos(s.api, "/api/financeiro/blocos").slice(-1)[0]?.busca); }
+      await fechar(s, `a lista dos blocos (celular ${w} ${quem})`);
+    }
+  }
 }
 
 // ---- a saída (r30-blocos-saida): a Tesouraria Geral entrega um bloco a uma congregação ----
@@ -1105,7 +1134,8 @@ async function provarVazios() {
   // a Geral no celular: a frase não aponta para o botão (o celular não tem o cadastro do lote)
   s = await abrir("geral", "celular", { vazio: true });
   t = await textoTela(s.page);
-  ok(tem(t, "Nenhum bloco ainda. Os blocos aparecem quando o lote da gráfica chega.") && !tem(t, "Comece em") && !tem(t, "nenhum bloco"), "geral celular: a aba Blocos vazia", t.slice(0, 400));
+  ok(tem(t, "Nenhum bloco ainda. Os blocos aparecem quando o lote da gráfica chega. Comece em “Cadastrar lote da gráfica”.") && !tem(t, "nenhum bloco") && tem(t, "Use o botão “Cadastrar lote da gráfica”, no fim da página."),
+    "geral celular: a aba Blocos vazia aponta para o botão do lote (#163: ele está no celular, no fim da página)", t.slice(0, 600));
   // a procura no celular, entre as abas e as pílulas (r30; decisão de 26/11)
   const ordem = await s.page.evaluate(() => {
     const i = [...document.querySelectorAll("#financeiroRaiz input[type=search]")].find((x) => x.offsetParent !== null);

@@ -80,7 +80,7 @@ describe("os lotes (r27, “Os lotes”), com a chegada da r28", () => {
   test("esperando a gráfica: ouro, a chegada para marcar; nada para desfazer", () => {
     igual(T.situacaoDoLote(lote({ serie: 2027, primeiraFolha: 80001, ultimaFolha: 90000 })), {
       titulo: "Lote 2027 · 200 blocos", etiqueta: "esperando a gráfica", tom: "ouro", folhas: "folhas 80.001 a 90.000 · blocos 1.600 a 1.799",
-      linha: "0 chegaram · 0 entregues", chegada: true, desfazer: false });
+      linha: "0 chegaram · 0 entregues", chegada: true, desfazer: false, blocos: false });
   });
   test("com pulados: vermelho (a cor dos pulados da r28); o caso real já recebeu os 200 do pedido: nada mais chega (o I1 do portão)", () => {
     const s = T.situacaoDoLote(lote({ primeiraFolha: 60001, ultimaFolha: 70000, criados: 200, esperando: 0, pulados: 100, entregues: 6, chegadas: 1 }));
@@ -93,6 +93,10 @@ describe("os lotes (r27, “Os lotes”), com a chegada da r28", () => {
     expect(T.situacaoDoLote(lote({ primeiraFolha: 60001, ultimaFolha: 70000, criados: 200, esperando: 0, pulados: 100, entregues: 0, chegadas: 1 })).desfazer).toBe(true);
     expect(T.situacaoDoLote(lote({ criados: 200, esperando: 0, entregues: 1, chegadas: 1 })).desfazer).toBe(false);
     expect(T.situacaoDoLote(lote({})).desfazer).toBe(false);
+  });
+  test("\"Os blocos ›\" (#163, 15/12/2026; o m4 o tinha tirado): nos lotes que já tiveram chegada, o caminho dos blocos e da trilha", () => {
+    expect(T.situacaoDoLote(lote({ criados: 200, esperando: 0, pulados: 100, chegadas: 1 })).blocos).toBe(true);
+    expect(T.situacaoDoLote(lote({})).blocos).toBe(false);
   });
   test("todos chegaram: verde, sem marcar a chegada", () => {
     const s = T.situacaoDoLote(lote({ serie: 2025, primeiraFolha: 60001, ultimaFolha: 70000, criados: 200, esperando: 0, entregues: 200, chegadas: 1 }));

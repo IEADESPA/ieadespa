@@ -2,6 +2,16 @@
 // r20LancArea; o seletor comum da r20) no Edge sem tela, com a CSP final. Chamada pelo navegador.js (SO=lancamentos), que passa as ferramentas.
 // A API simulada é a de dados-lancamentos.js (a planilha e as recusas saem da regra de verdade do servidor).
 "use strict";
+const fs = require("fs");
+const path = require("path");
+const { semCortes } = require("./cortes.js");
+
+/** a foto do construído (com FOTOS=<pasta>), para os pares do celular (#163) */
+async function foto(page, nome) {
+  if (!process.env.FOTOS) return;
+  fs.mkdirSync(process.env.FOTOS, { recursive: true });
+  await page.screenshot({ path: path.join(process.env.FOTOS, `${nome}.png`) });
+}
 
 module.exports = async function provarLancamentos(f) {
   const { abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar } = f;
@@ -324,7 +334,8 @@ module.exports = async function provarLancamentos(f) {
   ok(titulo === "Lançar", "celular: \"Lançar\" na barra do alto (o desenho)", titulo);
   // o desenho: com a folha que veio marcada no cartão, a lista mostra só as que vieram de novembro (a 70.162, a 70.163 e a 70.164) e depois o
   // recado "Depois, as de dezembro"; o "Quem deu" escolhido em duas linhas, com o número, o tipo e a forma
-  const itensCel = await page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .lista-cel .item-cel")].map((e) => e.innerText.replace(/\s+/g, " ").trim()));
+  // (a 1ª lista: as de dezembro vêm numa 2ª, depois do recado, desde a #163)
+  const itensCel = await page.evaluate(() => { const l = document.querySelector("#financeiroRaiz .lista-cel"); return l ? [...l.querySelectorAll(".item-cel")].map((e) => e.innerText.replace(/\s+/g, " ").trim()) : []; });
   ok(itensCel.length === 3 && itensCel[0].startsWith("70.162") && itensCel[2].startsWith("70.164"), "celular: a lista só com as que vieram de novembro (o desenho)", itensCel);
   await clicar(page, "Dízimo");
   await clicar(page, "Espécie");
@@ -337,6 +348,52 @@ module.exports = async function provarLancamentos(f) {
   const quemCel = await page.evaluate(() => { const c = document.querySelector("#financeiroRaiz .cartao .quem"); return c ? c.innerText.replace(/\s+/g, " ").trim() : null; });
   ok(quemCel === "Carlos Eduardo Souza nº 700.087 · Dízimo · Espécie" || (quemCel || "").endsWith("nº 700.087 · Dízimo · Espécie"), "celular: quem deu em duas linhas, com o número, o tipo e a forma (o desenho)", quemCel);
   await fechar(s, "lançamentos, o celular");
+
+  // ================= #163 (a regra dele de 11/12/2026: toda função do notebook vai ao celular), a 360, 390 e 412 px =================
+  // a tira do bloco com o "Dia do lançamento", as de dezembro depois do recado (a folha clicada: o histórico e o Corrigir; a marcada com o
+  // cadeado), a nota inteira e os totais; nada cortado
+  for (const w of [360, 390, 412]) {
+    s = await abrir("local", "celular");
+    ({ page, api } = s);
+    await page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true });
+    await irLancamentos(s);
+    t = await textoTela(page);
+    ok(t.includes("Bloco 1.403") && t.includes("70.151 a 70.200") && t.includes("a próxima: 70.171") && t.includes("Dia do lançamento quarta, 02/12/2026 hoje"),
+      `celular ${w}: a tira do bloco com o dia do lançamento`, t.slice(0, 500));
+    ok(t.includes("A 70.161 e a 70.162 entraram em novembro e somam aqui, em dezembro, para todos os fins: no total, no pré-repasse, no 60/40 e no relatório de dezembro."),
+      `celular ${w}: a nota inteira`, t.slice(-900));
+    tot = await totais(page);
+    ok(tot[0] === "Dízimos R$ 1.204,00 com a 70.161 e a 70.162" && tot[4] === "Pré-repasse de dezembro R$ 1.770,50 com R$ 280,00 adiantados", `celular ${w}: os totais do mês`, tot);
+    const depois = await page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .lista-cel")].map((l) => l.querySelectorAll(".item-cel").length));
+    ok(depois.length === 2 && depois[0] === 3 && depois[1] > 3, `celular ${w}: as de novembro no alto e as de dezembro depois do recado`, depois);
+    await semCortes(ok, page, `celular ${w}: os lançamentos`);
+    if (w === 360) await foto(page, "construido-163-lancamentos-360");
+    if (w === 390) {
+      await clicarLida(page, 70165);
+      t = await textoTela(page);
+      ok(t.includes("Folha 70.165") && t.includes("O histórico da linha") && t.includes("Rute Santos lançou no dia 01/12/2026"), "celular: a lançada clicada mostra o histórico", t.slice(-900));
+      await semCortes(ok, page, "celular: a folha clicada");
+      await page.evaluate(() => document.querySelector("#financeiroRaiz .aberta")?.scrollIntoView({ block: "start" }));
+      await foto(page, "construido-163-lancamentos-folha-390");
+      await clicar(page, "Corrigir");
+      await page.evaluate(() => { const i = [...document.querySelectorAll("#financeiroRaiz label")].find((l) => l.textContent.trim().startsWith("Valor")).querySelector("input"); i.value = "350,00"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+      await page.evaluate(() => { const i = [...document.querySelectorAll("#financeiroRaiz label")].find((l) => l.textContent.trim().startsWith("Motivo da correção")).querySelector("input"); i.value = "digitei errado"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+      const c1 = pedidos(api, `${P}/corrigir`, "POST").length;
+      await clicar(page, "Salvar a correção");
+      const cr1 = await esperarPedido(api, `${P}/corrigir`, "POST", c1);
+      ok(cr1 && cr1.corpo.folha === 70165 && cr1.corpo.valor === "350,00" && cr1.corpo.motivo === "digitei errado", "celular: o Corrigir manda os campos e o motivo", cr1 && cr1.corpo);
+      await calmo(page);
+      await clicarLida(page, 70168);
+      t = await textoTela(page);
+      ok(t.includes("Marcou errado? Só a Tesouraria Geral desfaz, com o motivo. Fale com ela."), "celular: a marcada clicada mostra o cadeado", t.slice(-600));
+      // o dia do lançamento no mês anterior abre a planilha dele
+      const g1 = pedidos(api, P).length;
+      await page.evaluate(() => { const i = document.querySelector("#financeiroRaiz .tira input[type=date]"); i.value = "2026-11-30"; i.dispatchEvent(new Event("change", { bubbles: true })); });
+      const nov = await esperarPedido(api, P, "GET", g1);
+      ok(nov && nov.busca.mes === "2026-11", "celular: o dia em novembro pede a planilha de novembro", nov && nov.busca);
+    }
+    await fechar(s, `lançamentos, o celular completo (${w})`);
+  }
 
   // ================= a área no celular =================
   s = await abrir("area", "celular");

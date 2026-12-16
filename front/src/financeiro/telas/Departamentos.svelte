@@ -1,7 +1,8 @@
 <!-- Os centros de custo dos departamentos e das secretarias (issue #86, aprovado por ele em 03/12/2026). O dinheiro está todo na conta geral; o
      livro de cada centro separa quanto é de cada departamento e secretaria. Só a Tesouraria Geral e o Conselho Fiscal veem; só a Geral lança.
      - O PAINEL do mês, como o tesouro do r21 (opção 1): os 3 números, as entradas e as saídas do mês (à esquerda) e cada centro com o saldo e a
-       barra (à direita). Tocar num centro abre o livro dele. No celular, os números e os centros.
+       barra (à direita). Tocar num centro abre o livro dele. No celular, os números, os centros e, embaixo, as entradas e as saídas do mês e o
+       aviso (#163, a regra dele de 11/12/2026: toda função do notebook vai ao celular).
      - O LIVRO de um centro, como o extrato do r27 (o saldo de abertura é a 1ª linha; depois, cada entrada e saída, com o saldo depois dela), e à
        direita o cartão de lançar a entrada ou a saída, como o do r21-caixa, passo 3 (a saída sempre com a foto da nota ou do recibo); estornar
        abre o cartão do motivo. No celular, o livro e o botão "Lançar", que abre o cartão.
@@ -216,6 +217,10 @@
 {/snippet}
 
 <!-- as entradas e as saídas do mês (a lista das saídas de hoje do tesouro) -->
+{#snippet avisoDoPainel()}
+  <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>O dinheiro está na conta geral.</strong> O livro de cada departamento e secretaria separa quanto é dele: a Geral não gasta o que é deles.{#if lancaEEstorna}{" Toque num centro para lançar."}{/if}</p></div>
+{/snippet}
+
 {#snippet movimentos(p: PainelDepartamentos, quais: "entradas" | "saidas")}
   {@const lista = quais === "entradas" ? p.entradas : p.saidas}
   {@const aviso = avisoDaLista(lista.length, quais === "entradas" ? p.totais.entradas : p.totais.saidas)}
@@ -341,12 +346,15 @@
     <NumerosDoPainel itens={painel.numeros} {celular} />
     {#if celular}
       {@render centros()}
+      {@render movimentos(painel, "entradas")}
+      {@render movimentos(painel, "saidas")}
+      {@render avisoDoPainel()}
     {:else}
       <div class="dois pn">
         <div class="pilha">{@render movimentos(painel, "entradas")}{@render movimentos(painel, "saidas")}</div>
         <div class="pilha">
           {@render centros()}
-          <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>O dinheiro está na conta geral.</strong> O livro de cada departamento e secretaria separa quanto é dele: a Geral não gasta o que é deles.{#if lancaEEstorna}{" Toque num centro para lançar."}{/if}</p></div>
+          {@render avisoDoPainel()}
         </div>
       </div>
     {/if}
@@ -409,6 +417,9 @@
   .mov { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--sv-linha); }
   .mov:first-child { border-top: 0; }
   .mov .val { font-size: 13.5px; }
+  /* no celular (#163), o que aconteceu quebra em vez de sumir em reticências */
+  .cel .mov { padding: 5px 0; }
+  .cel .mov .oq .t, .cel .mov .oq .s { white-space: normal; }
   .mov.estornado .t, .mov.estornado .val { text-decoration: line-through; color: var(--sv-suave); }
   .mais-lista { display: flex; align-items: center; gap: 6px; min-height: 44px; border-top: 1px solid var(--sv-linha); font-size: 13px; color: var(--sv-suave); }
   .mais-lista .link { min-height: 44px; }

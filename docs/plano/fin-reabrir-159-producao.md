@@ -11,7 +11,7 @@ Fecha #159. O ramo saiu da `main` de 16/12 (`a555037b`, com o PR #171 do Finance
 dela, a `main` foi trazida para o ramo mais três vezes: em 16/12, com o PR #178 (a #168, `6ef49f2d`, abaixo) e com a linha do
 `MUDANCAS.md` (`a77f66db`); em **17/12/2026**, com o PR #177 (a Estrutura), o #179 (as rotas) e o #180 (o site), na mescla
 **`737f4be1`** (a `main` em `2ad692d3`), e depois com o PR #184 (só os roteiros do e2e, `5bbdf4ac`) e com documentos de gestão
-(`ca14a8b6` e `e35b7de8`, a `main` em `f59af389`). Na `737f4be1`, os conflitos foram só nos arquivos gerados do `app/svelte` (`carimbo.json`,
+(`ca14a8b6`, `e35b7de8` e `b9f357cc`, a `main` em `d9167201`). Na `737f4be1`, os conflitos foram só nos arquivos gerados do `app/svelte` (`carimbo.json`,
 `financeiro.js` e `telas.css`, refeitos com o `npm run build` do `front/` mesclado: saem iguais aos da `main`, fora as mudanças desta
 tarefa, e o `npm run conferir` confere) e na base do teste de telas (refeita, no item 5 de "Antes de mesclar"). Nenhum arquivo do
 Financeiro mudou na `main`.

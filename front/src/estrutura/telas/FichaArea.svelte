@@ -1,6 +1,7 @@
 <!-- A FICHA DA ÁREA (rodada 32, r32-ficha, o pastor de área; aprovada sem mudança): a diretoria da área com o vago, "A área" (o número, os pontos
      de culto e as pessoas) e as congregações pela ordem do número de abertura, com o dirigente, os cargos vagos e a situação de cada uma.
-     No celular: a diretoria e a lista curta das congregações, com o "Ver todas". A linha abre a ficha da congregação.
+     No celular: a diretoria e a lista curta das congregações, com o "Ver todas"; e, pela regra dele de 11/12 (#163: o que o notebook mostra vai ao
+     celular), também "A área" embaixo da lista. A linha abre a ficha da congregação.
      F10b (r35MuArea): a congregação que chega numa mudança de área marcada aparece no fim da lista, marcada, com "chega em 01/03, vinda da Área 2" (ainda
      não abre: até o dia, ela é da outra área), e o subtítulo diz "e Recanto chega em 01/03".
      r35IgArea: a congregação nova (nos 30 dias depois da abertura) fica marcada na lista, com "nova, aberta hoje · sem dirigente" e o "Pôr o dirigente"
@@ -78,6 +79,16 @@
   });
 </script>
 
+{#snippet aArea(f: FichaArea)}
+  <Cartao titulo="A área">
+    <dl class="dados">
+      <dt>Número</dt><dd>{f.area.nome} · {qtd(f.congregacoes.length, "congregação", "congregações")}</dd>
+      <dt>Pontos de culto</dt><dd>{n(f.pontos.total)}{f.pontos.total ? `, em ${qtd(f.pontos.congregacoes, "congregação", "congregações")}` : ""}</dd>
+      <dt>Pessoas</dt><dd>{qtd(f.pessoas.membros, "membro", "membros")} e {qtd(f.pessoas.congregados, "congregado", "congregados")}</dd>
+    </dl>
+  </Cartao>
+{/snippet}
+
 {#if !alvo}
   <Estado tipo="vazio" texto="Nenhuma área no seu alcance." />
 {:else if erro}
@@ -110,6 +121,7 @@
           {/each}
         </ul>
       </Cartao>
+      {@render aArea(f)}
     {:else}
       <Cabecalho titulo={`${f.area.nome} · ficha da área`} sub={`${qtd(f.congregacoes.length, "congregação", "congregações")}, pela ordem do número de abertura${chegaTexto} · ${hoje}`}>
         {#snippet acoes()}
@@ -121,13 +133,7 @@
         <div class="col">
           <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} onpreencher={preencher}
             nota="A diretoria da área, o pastor de área põe; o dirigente que falta, você ou a Geral." />
-          <Cartao titulo="A área">
-            <dl class="dados">
-              <dt>Número</dt><dd>{f.area.nome} · {qtd(f.congregacoes.length, "congregação", "congregações")}</dd>
-              <dt>Pontos de culto</dt><dd>{n(f.pontos.total)}{f.pontos.total ? `, em ${qtd(f.pontos.congregacoes, "congregação", "congregações")}` : ""}</dd>
-              <dt>Pessoas</dt><dd>{qtd(f.pessoas.membros, "membro", "membros")} e {qtd(f.pessoas.congregados, "congregado", "congregados")}</dd>
-            </dl>
-          </Cartao>
+          {@render aArea(f)}
         </div>
         <Cartao pad="nenhum">
           <table class="tab">

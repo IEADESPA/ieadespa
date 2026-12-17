@@ -359,6 +359,16 @@ async function areaNova(largura) {
   await fecha(s, rot);
 }
 
+// o painel, que é a 1ª tela de cada nível: nada cortado (o medidor achou "o cargo do Marcos Teste ac…" a 360 px)
+async function painelInteiro(largura) {
+  for (const nivel of ["local", "area", "geral"]) {
+    const rot = `painel ${largura} (${nivel === "local" ? "congregação" : nivel === "area" ? "área" : "Geral"})`;
+    const s = await abre(nivel, largura);
+    await s.page.waitForSelector(".sv.estrutura .painel", { timeout: 10000 }).catch(() => null);
+    await fecha(s, rot);
+  }
+}
+
 // ---------------------------------------------------------------- o notebook: o que já existia continua
 async function notebook() {
   const L = 1280;
@@ -430,5 +440,5 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   termos: [termosLocal, assinar, guardadosGeral, guardadosArea, modeloNovo],
   acessos: [acessosLocal, acessosArea, perfis, semCargo],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
-  resto: [meuAcesso, fichaAreaCel, areaNova]
+  resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro]
 }, notebook);

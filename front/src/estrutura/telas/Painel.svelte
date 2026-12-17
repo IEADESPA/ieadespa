@@ -359,6 +359,8 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .txt strong { font-size: 13.5px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* no celular, o título e a linha de baixo quebram em vez de cortar com "…" (#163: a 360 px, "o cargo do Marcos Teste ac…") */
+  .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .acao { font-size: 12.5px; font-weight: 700; color: var(--sv-link); white-space: nowrap; }
   .celular .acao { font-size: 16px; }
   .mais { font: inherit; font-size: 13px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; padding: 4px 0; align-self: flex-start; }

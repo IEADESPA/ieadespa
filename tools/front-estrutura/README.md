@@ -40,6 +40,15 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   bairros do mapa; os cultos acrescentados nos pedidos da agenda.
 - `resto`: os meus termos de posse (a tela da Minha vida, montada pelo mesmo `montarMeuAcesso` da casca); "A área" da ficha da
   área; "O que vai acontecer" da área nova; o painel dos três níveis sem corte; a prévia dos próximos meses dos domingos.
+- `inventario` (o que o portão do PR #190 achou a mais): a virada do ano (o 4º número e "O que vai acontecer"); o painel de
+  dezembro (quem vence em 31/12; todas as áreas da Geral); quem pôs no cargo nos termos; as pessoas e o "até" da ficha; as fichas
+  escritas à mão do mapa; "O que vai acontecer" e a data da agenda mandada; "Ver no mapa" da ficha da área; o "Hoje" e o "Pelo cargo
+  de" de quem já tem cargo; os pontos da congregação no ponto novo; "O que muda para" de quem chegou; "O que acontece agora" do
+  modelo salvo.
+- `longos`: as mesmas telas com nomes do tamanho real (`responderLongos` em `dados-telas.js`), só a 360 px: nada cortado.
+- `negativos`: quem não pode não vê (sem `podePreencher`, sem "Escolher"; sem ver o cadastro, sem os atalhos e a legenda do
+  membro; o menu de cada nível; o termo que espera a pessoa; a área sem as pílulas da causa), só a 360 px. Cada caso tem o positivo
+  noutra cena.
 - `notebook`: os cultos de antes e as peças que viraram trechos comuns ao celular e ao notebook (as pílulas, os números, os
   acessos sem cargo de hoje, os dois níveis e o "Sem área") continuam no lugar e funcionando.
 
@@ -57,5 +66,5 @@ node tools/front-estrutura/prova-telas.js              # SO=termos,notebook roda
                                                        # APP=<outra pasta app> prova outra versão (git archive <commit> app)
 ```
 
-Resultado de referência (17/12/2026, ramo `celular-estrutura-163`): `prova-celular` **293/293**; `prova-telas` **633/633**.
-No build da `main` de antes (pelo `APP=`), `prova-telas` **389/633** (244 falhas); a `prova-celular` passa igual (a 1ª passada já estava lá).
+Resultado de referência (17/12/2026, ramo `celular-estrutura-163`): `prova-celular` **293/293**; `prova-telas` **1004/1004** (com os grupos `inventario`, `longos` e `negativos`).
+No build da `main` de antes (pelo `APP=`), `prova-telas` **650/986** (336 falhas); a `prova-celular` passa igual (a 1ª passada já estava lá).

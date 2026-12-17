@@ -89,6 +89,8 @@ Se outra mudança de tela entrar na `main` antes da sua, o `app/` da mesclagem d
 - `cobertor.js` — cada ação abre aba limpa, entra, refaz o caminho até o controle e grava o passo final. A espera também conta, pela rede do
   navegador, a carga de script e de estilo que a página pede sozinha (o `import()` dos módulos Svelte, que o instrumento não vê): espera a que
   está em andamento e, se alguma chegou, espera a tela acalmar de novo (issue #183: antes, o retrato podia sair em "Abrindo Finanças…").
+  Por isso a `VERSAO_PLANO` (`rodar.js`) e a chave do cache (`.github/workflows/sistema-testes-tela.yml`) passaram a `v4`: a 1ª rodada
+  guardada da base, feita com a espera antiga, podia ter parado nesse "Abrindo …". As duas andam juntas.
 - `atraso-modulo.js` — a prova da #183, só no teste: atrasa a entrega de `svelte/*.js` no servidor local (uma versão ou as duas). Com a espera
   de antes, `--so geral:16,geral:17,geral:18,geral:19` diverge nas 4 ações; com a de agora, as 4 ficam iguais:
 

@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (15/12/2026)
+## Status atual (17/12/2026)
 
 - Fase: Execução
-- % concluído: cerca de 72% (estimativa)
+- % concluído: cerca de 78% (estimativa)
 - Próximo marco: Membros na produção — 18/12/2026
-- Atrasos / alertas: em 15/12 foram à produção o lote da gráfica (#155, PR #166), a 2ª leva do Financeiro (#125 a #129, #134, #135, PR #169), o Membros no celular (#163, PR #170), as datas no dia de Belém (#161, PR #173) e o "Meus vínculos" da secretária (#144, PR #174). Com isso, o Financeiro do lançamento está todo na produção; o Financeiro no celular (#163, PR #171) está aprovado e espera a main e o OK dele. A Estrutura (#87) NÃO passou no portão de 15/12 (3 bloqueios de acesso: pôr a si mesmo no cargo, a medida cautelar e a mescla): as correções estão em andamento. Depois: o reabrir do mês (#159, regras decididas em 15/12) e as despesas da congregação (#137, em janeiro). O ensaio da importação (#79) é a última tarefa do mês (28/12); a importação real é em 30/12. O teste de telas do CI continua falhando desde 10/12 (#115). As 9 atualizações do site estão no PR #136, esperando o OK dele. Desde 15/12, só 2 agentes ao mesmo tempo (a cota acabou no meio do dia).
+- Atrasos / alertas: em 16/12 foram à produção o Financeiro no celular (#163, PR #171), o conserto do teste de telas (#115, PR #175, que voltou a ficar verde) e as provas do Financeiro (#168, PR #178). Em 17/12, a Estrutura (#87, PR #177), as rotas da API (#99, PR #179), o cabeçalho do site (#101 e #140, PR #180) e o conserto do e2e-216 (#181, PR #184). Com isso, os 3 módulos do lançamento (Membros, Financeiro e Estrutura) estão na produção. Falta o reabrir do mês (#159, PR #176, aprovado e com o OK dele): o teste de telas está sendo refeito depois da Estrutura e ele vai à produção em seguida. Em 17/12 ele não conseguiu lançar um dízimo: na produção não há bloco de recibo cadastrado e nada de 2026 entra (a virada); a tela vai passar a explicar isso (#187, must). Depois: a Estrutura no celular (#163), o falso vermelho do teste de telas (#183) e as despesas da congregação (#137, em janeiro). O ensaio da importação (#79) é a última tarefa do mês (28/12); a importação real é em 30/12. Desde 17/12, 3 agentes ao mesmo tempo (ordem dele).
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está
@@ -150,14 +150,14 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 <!-- marcos:inicio -->
 | Marco | Entregas | Data prevista | Data real | Status |
 | --- | --- | --- | --- | --- |
-| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 21 de 28 tarefas feitas |
+| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 24 de 32 tarefas feitas |
 | Congelamento | Desde 20/12, só correção | 20/12/2026 | — | 7 de 8 tarefas feitas |
 | Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 28/12/2026 | — | 1 de 2 tarefas feitas |
 | Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 6 de 7 tarefas feitas |
 | Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 13 de 16 tarefas feitas |
-| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 0 de 3 tarefas feitas |
+| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 2 de 4 tarefas feitas |
 | Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 2 de 7 tarefas feitas |
-| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 0 de 5 tarefas feitas |
+| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 1 de 5 tarefas feitas |
 <!-- marcos:fim -->
 
 As datas de "vai ou não vai" e o plano B de cada uma estão no plano, seção 4: se o ensaio de 05/12 falhar, há 10 dias

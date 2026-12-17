@@ -15,7 +15,7 @@
 const L = require("./finLancamentos");
 const { parteDoRepasse } = require("./finRateio");
 
-const ORDEM = { abertura: 0, pix: 1, especie: 2, parte: 3 };
+const ORDEM = { abertura: 0, pix: 1, especie: 2, parte: 3, acerto: 4 };
 const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const somarDias = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
@@ -50,15 +50,17 @@ function partesDosRepasses(repasses) {
 
 /** o extrato de uma congregação: as linhas em ordem de dia (no mesmo dia: a abertura, o Pix, a espécie, a parte da Geral) com o saldo depois de
  *  cada uma. abertura: { valor, dia } (só a que vale) ou null; pix: [{ dia, valor, n }] (um por dia); entregas: [{ id, dia, valor, recibo, quem }];
- *  partes: [{ id, dia, de, ate, recibo, parteGeral }] (uma por repasse conferido; a de R$ 0,00 não faz linha) */
-function extrato({ abertura, pix, entregas, partes }) {
+ *  partes: [{ id, dia, de, ate, recibo, parteGeral }] (uma por repasse conferido; a de R$ 0,00 não faz linha); acertos (#159): [{ id, dia, mes,
+ *  valor }] (o acerto da reabertura: a diferença da parte da Geral que volta à congregação, +, ou sai dela, −, no dia do novo fechamento) */
+function extrato({ abertura, pix, entregas, partes, acertos = [] }) {
   /** o último acontecimento, sem juntar os dias de Pix (o último movimento da lista) */
   let ultimo = null;
   const eventos = [
     ...(abertura ? [{ tipo: "abertura", dia: abertura.dia, id: 0, x: abertura }] : []),
     ...pix.map((p, i) => ({ tipo: "pix", dia: p.dia, id: i, x: p })),
     ...entregas.map((e) => ({ tipo: "especie", dia: e.dia, id: e.id, x: e })),
-    ...partes.filter((p) => p.parteGeral > 0).map((p) => ({ tipo: "parte", dia: p.dia, id: p.id, x: p }))
+    ...partes.filter((p) => p.parteGeral > 0).map((p) => ({ tipo: "parte", dia: p.dia, id: p.id, x: p })),
+    ...acertos.filter((a) => a.valor !== 0).map((a) => ({ tipo: "acerto", dia: a.dia, id: a.id, x: a }))
   ].sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : ORDEM[a.tipo] - ORDEM[b.tipo] || a.id - b.id));
 
   const linhas = [];
@@ -86,6 +88,10 @@ function extrato({ abertura, pix, entregas, partes }) {
       const recibo = `recibo ${e.x.recibo}`;
       linhas.push({ tipo: "especie", de: e.dia, ate: e.dia, titulo: "Espécie entregue", detalhe: recibo, detalheLocal: e.x.quem ? `${e.x.quem} · ${recibo}` : recibo,
         valor: e.x.valor, saldo });
+    } else if (e.tipo === "acerto") {
+      saldo += e.x.valor;
+      linhas.push({ tipo: "acerto", de: e.dia, ate: e.dia, titulo: `Acerto da reabertura de ${L.nomeDoMes(e.x.mes)}`,
+        detalhe: "o relatório refeito", detalheLocal: "o relatório refeito", valor: e.x.valor, saldo });
     } else {
       saldo -= e.x.parteGeral;
       const recibo = `recibo nº ${e.x.recibo}`;
@@ -113,6 +119,7 @@ function ultimoMovimento(l, u) {
   if (l.tipo === "abertura") return { curto: `abertura em ${d}`, longo: `${d} · saldo de abertura: ${saldoTexto(l.valor)}` };
   if (l.tipo === "pix") return { curto: `Pix em ${d}`, longo: `${d} · Pix: ${comSinal(l.valor)}` };
   if (l.tipo === "especie") return { curto: `espécie em ${d}`, longo: `${d} · espécie entregue: ${comSinal(l.valor)}` };
+  if (l.tipo === "acerto") return { curto: `acerto em ${d}`, longo: `${d} · acerto da reabertura: ${comSinal(l.valor)}` };
   return { curto: `parte da Geral em ${d}`, longo: `${d} · parte da Geral: ${comSinal(l.valor)}` };
 }
 

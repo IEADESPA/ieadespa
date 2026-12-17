@@ -224,6 +224,24 @@ module.exports = async function provarFechamento(f) {
   ok(ped && ped.corpo.mes === "2026-11" && ped.corpo.prestacao === "2026-12-18" && /A prestação de contas de novembro: sexta, 18\/12/.test(await textoTela(s.page)),
     "final, celular: a data da prestação vai com o mês e aparece", ped && ped.corpo);
   await fechar(s, "conselho, final sem prestação, celular");
+  // o mês reaberto (o I1 do portão da #159): quem vota vê as folhas corrigidas; quem corrigiu não vota
+  for (const tela of ["notebook", "celular"]) {
+    s = await abrirCena("conselho", tela, "final", { corrigidas: true });
+    t = await textoTela(s.page);
+    ok(/Corrigido na reabertura/.test(t) && /2 folhas/.test(t) && /Folha 70\.054 · Vila Nova/.test(t) && /valor 200,00 → 100,00/.test(t)
+      && /João da Silva · 12\/12 10h05: “o valor não confere com a folha”/.test(t) && /Folha 70\.052 · Bela Vista/.test(t) && /tipo Oferta de culto → Dízimo/.test(t)
+      && /Voto pelo fechamento/.test(t), `final reaberto, ${tela}: as folhas corrigidas (a congregação, antes e depois, quem, quando e o motivo) a quem vota`, t.slice(0, 900));
+    // o N1 da reconferência (LGPD): de quem deu o dízimo, o painel diz só que o nome mudou, sem o nome
+    ok(/valor 200,00 → 100,00; o nome de quem deu/.test(t) && !/Maria Oliveira|Marta Souza/.test(t),
+      `final reaberto, ${tela}: de quem deu, só "o nome de quem deu" (sem o nome; o N1)`, t.slice(0, 900));
+    if (process.env.FOTOS) await s.page.screenshot({ path: require("path").join(process.env.FOTOS, `construido-159-corrigidas-${tela}.png`), fullPage: true });
+    await fechar(s, `conselho, final reaberto, ${tela}`);
+    s = await abrirCena("conselho", tela, "final", { corrigidas: true, corrigi: true });
+    t = await textoTela(s.page);
+    ok(/Corrigido na reabertura/.test(t) && /Você corrigiu folha de novembro na reabertura: o novo fechamento é votado pelos outros conselheiros\./.test(t) && !/Voto pelo fechamento/.test(t),
+      `final reaberto, ${tela}: quem corrigiu vê a frase e não tem o botão do voto`, t.slice(0, 900));
+    await fechar(s, `conselho, final reaberto por quem corrigiu, ${tela}`);
+  }
 
   // ===== reabrir outubro =====
   s = await abrirCena("conselho", "notebook", "reabrir");

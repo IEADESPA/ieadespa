@@ -59,8 +59,9 @@ function lancamentosIniciais() {
 const EXCECOES = [{ folha: 70168, destino: "ARRANCADA", observacao: "rasgou ao preencher", dia: "2026-12-01" }];
 const FAIXA = { saidaId: 31, blocoId: 1403, bloco: 1403, de: 70151, ate: 70200, aberta: true, blocoDe: 70151, blocoAte: 70200 };
 
-/** a planilha como o servidor responde (finLancamentosDb.planilha), com a regra de verdade */
-function planilha(estado, congregacao, podeLancar) {
+/** a planilha como o servidor responde (finLancamentosDb.planilha), com a regra de verdade; com `reaberto` (#159), dezembro já não se lança (o
+ *  relatório foi mandado e o repasse aceito) e o Conselho Fiscal o reabriu: a Geral (só ela) corrige as folhas lançadas nele (`corrigivel`) */
+function planilha(estado, congregacao, podeLancar, reaberto = false, geral = false) {
   const p = regra.montarPlanilha({ faixas: [FAIXA], lancamentos: estado.lancamentos, excecoes: estado.excecoes, lancadasSemDados: [], mes: MES });
   const tira = regra.tiraDoBloco({
     bloco: { blocoId: 1403, numero: 1403, primeiraFolha: 70151, ultimaFolha: 70200 },
@@ -69,10 +70,11 @@ function planilha(estado, congregacao, podeLancar) {
   delete tira.blocoId;
   // o dízimo digital (incremento 4): a lançada que veio do Pix leva a marca; as reservadas ainda sem valor vão em `ligadas`
   const pix = digitaisDaPlanilha(estado, congregacao.id);
-  const limpa = ({ blocoId, saidaId, ...l }) => (pix.pixLigado.has(l.folha) ? { ...l, pixLigado: true } : l);
+  const doReaberto = (l) => reaberto && geral && podeLancar && l.situacao === "lancada";
+  const limpa = ({ blocoId, saidaId, ...l }) => ({ ...l, ...(pix.pixLigado.has(l.folha) ? { pixLigado: true } : {}), ...(doReaberto(l) ? { corrigivel: true } : {}) });
   return {
     sucesso: true, congregacao: { id: congregacao.id, nome: congregacao.nome, area: congregacao.area }, mes: MES, hoje: HOJE, podeLancar,
-    lancavel: podeLancar, mandouAnterior: false, diaPadrao: HOJE, comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
+    lancavel: podeLancar && !reaberto, mandouAnterior: false, diaPadrao: HOJE, comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
     marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(estado.lancamentos, MES), tira,
     paraLigar: pix.paraLigar, ligadas: pix.ligadas
   };
@@ -255,7 +257,7 @@ function apiLancamentos(nivel, opcoes = {}) {
       if (id === null) return { corpo: { sucesso: true, congregacao: null, mes: MES, podeLancar: lanca } };
       const c = CONGREGACOES.find((x) => x.id === id);
       if (!c || (nivel === "local" && id !== 2) || (nivel === "area" && c.area !== "Área 2")) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
-      return { corpo: planilha(estado, c, lanca) };
+      return { corpo: planilha(estado, c, lanca, !!opcoes.reaberto, nivel === "geral") };
     }
     if (p === "/api/financeiro/lancamentos/historico" && metodo === "GET") {
       const f = Number(q.get("folha"));

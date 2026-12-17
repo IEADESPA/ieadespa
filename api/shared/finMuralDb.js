@@ -10,6 +10,7 @@ const L = require("./finLancamentos");
 const R = require("./finRepasses");
 const regra = require("./finMural");
 const lancamentos = require("./finLancamentosDb");
+const fechamentoMes = require("./finFechamentoMesDb");
 const { dirigenteDa } = require("./cuidadoPastoralDb");
 const { acessoVigente } = require("./dataBrasilia");
 
@@ -26,10 +27,14 @@ async function fechamentoDoMes(pool, congregacaoId, mes) {
     WHERE r.CongregacaoId = @c AND r.Ultimo = 1 AND r.Situacao = 'ACEITO' AND (@m IS NULL OR r.Mes = @m)
     ORDER BY r.Mes DESC`)).recordset[0];
   if (!r) return null;
+  // #159 (o I2 do portão): o mês refeito no novo fechamento de um mês reaberto, com as contas do relatório refeito e a marca, como o relatório
+  const refeito = await fechamentoMes.refeitoDoMes(() => pool.request(), congregacaoId, iso(r.Mes).slice(0, 7));
+  const f = refeito || r;
   return {
     mes: iso(r.Mes), codigo: r.Codigo, codigoMural: r.CodigoMural, mandadoPor: r.MandadoPorNome ? { nome: r.MandadoPorNome, sexo: r.MandadoPorSexo || null } : null,
     aceitoPor: r.AceitoPorNome ? { nome: r.AceitoPorNome } : null,
-    fechamento: { arrecadado: c(r.Arrecadado), despesas: c(r.Despesas), liquido: c(r.Liquido), parteGeral: c(r.ParteGeral), provisorio: Number(r.FechamentoProvisorio) === 1 || r.FechamentoProvisorio === true }
+    fechamento: { arrecadado: c(f.Arrecadado), despesas: c(f.Despesas), liquido: c(f.Liquido), parteGeral: c(f.ParteGeral),
+      provisorio: Number(r.FechamentoProvisorio) === 1 || r.FechamentoProvisorio === true, refeitoEm: refeito ? refeito.Dia : null }
   };
 }
 

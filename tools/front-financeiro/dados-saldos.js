@@ -67,7 +67,11 @@ function apiSaldos(nivel, opcoes = {}) {
   const estado = { pedidos: [] };
   const nomeDe = (x) => (opcoes.ataque && x.id === 14 ? `Bela ${ATAQUE}` : x.nome);
   const todas = AREAS.flatMap((a) => a.lista.map((x) => ({ ...x, areaId: a.id, area: a.nome })));
-  const daCongregacao = (x) => (caso === "r27" && x.id === 12 ? VILA_R27 : x);
+  // opcoes.acerto (#159): novembro reaberto e fechado de novo em 02/12, com a folha de Vila Nova corrigida para menos: a parte da Geral caiu
+  // R$ 60,00, que voltam ao saldo dela no acerto da reabertura. A folha era em espécie e já tinha ido à Geral: a espécie com ela fica em
+  // − R$ 100,00, o que falta acertar (o M1 do portão)
+  const ACERTO_VILA = { ...AREA2[0], comEla: -c(100), livro: { ...AREA2[0].livro, acertos: [{ id: 1, dia: "2026-12-02", mes: "2026-11", valor: c(60) }] } };
+  const daCongregacao = (x) => (caso === "r27" && x.id === 12 ? VILA_R27 : opcoes.acerto && x.id === 12 ? ACERTO_VILA : x);
   const item = (x) => regra.itemDaLista({ id: x.id, nome: nomeDe(x), extrato: regra.extrato(daCongregacao(x).livro), comEla: daCongregacao(x).comEla, atrasado: x.atrasado });
   const seletor = (lista) => lista.map((x) => ({ id: x.id, nome: nomeDe(x), area: x.area }));
   function extrato(x) {

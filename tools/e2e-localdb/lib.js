@@ -121,7 +121,16 @@ async function naLiderancaDe(membroId, congregacaoId) {
   }
 }
 
+// Aplica uma migração (sql/migrations/NNN_*.sql), lote a lote, como o executor do deploy. O deploy roda todas antes do código: o roteiro que chama o
+// código de hoje aplica as que ele lê (o I3 do portão da #159, 16/12/2026).
+async function aplicarMigracao(numero) {
+  const fs = require("fs");
+  const pasta = path.join(API, "..", "sql", "migrations");
+  const nome = fs.readdirSync(pasta).find((n) => n.startsWith(`${numero}_`) && n.endsWith(".sql"));
+  for (const lote of fs.readFileSync(path.join(pasta, nome), "utf8").split(/^\s*GO\s*$/gim).map((t) => t.trim()).filter(Boolean)) await q(lote);
+}
+
 // A virada do Financeiro (shared/finLancamentos.js, jaNoSaldoDeAbertura): o LocalDB dos roteiros não tem "homolog" no nome, então é a PRODUÇÃO, onde
 // nada de 2026 entra. Os roteiros do Financeiro andam com o relógio fixo em março de 2027 (relogio.js, a issue #152).
 
-module.exports = { naLiderancaDe, termoHashDo, LIXO, retrato, fuzz, API, sql, auth, q, importacaoConcluida, um, escalar, ok, fim, chamar, GET, POST, sessao, GERAL, LIDER, PIN, IP_PUBLICO, hojeBr, obterPool, falhasLista, shimEncerrar, path };
+module.exports = { aplicarMigracao, naLiderancaDe, termoHashDo, LIXO, retrato, fuzz, API, sql, auth, q, importacaoConcluida, um, escalar, ok, fim, chamar, GET, POST, sessao, GERAL, LIDER, PIN, IP_PUBLICO, hojeBr, obterPool, falhasLista, shimEncerrar, path };

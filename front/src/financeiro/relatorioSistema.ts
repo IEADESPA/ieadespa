@@ -68,18 +68,26 @@ export function linhasDoDinheiro(r: Pick<RelatorioDoSistema, "mes" | "congregaca
   if (!d) return [];
   const nome = r.congregacao.nome;
   const sub = (s: string): string => (celular ? "" : s);
+  // #159: o relatório refeito no novo fechamento de um mês reaberto (pelas folhas; o recibo de cada repasse não muda)
+  const refeito = !!d.refeitoEm;
   return [
     { rotulo: "Dízimos", sub: sub(`${plural(d.nDizimos, "folha lançada", "folhas lançadas")} no mês`), valor: emReais(d.dizimos), tipo: "" },
     { rotulo: "Oferta de culto", sub: sub(plural(d.nCulto, "lançamento", "lançamentos")), valor: emReais(d.ofertaCulto), tipo: "" },
     { rotulo: "Oferta voluntária", sub: sub(`junto do dízimo, ${plural(d.nVoluntaria, "folha", "folhas")}`), valor: emReais(d.ofertaVoluntaria), tipo: "" },
-    { rotulo: `Arrecadado em ${nomeDoMes(r.mes)}`, sub: sub(d.nRepasses === 1 ? "no repasse" : `nos ${d.nRepasses} repasses`), valor: emReais(d.arrecadado), tipo: "soma" },
+    { rotulo: `Arrecadado em ${nomeDoMes(r.mes)}`, sub: sub(refeito ? "refeito pelas folhas na reabertura" : d.nRepasses === 1 ? "no repasse" : `nos ${d.nRepasses} repasses`),
+      valor: emReais(d.arrecadado), tipo: "soma" },
     { rotulo: "Despesas congregacionais", sub: sub(d.provisorio ? "ainda fora do sistema: o fechamento é provisório" : "descontadas antes da parte da Geral"),
       valor: d.despesas ? `– ${emReais(d.despesas)}` : emReais(0), tipo: "" },
     { rotulo: "Líquido", sub: "", valor: emReais(d.liquido), tipo: "soma" },
-    { rotulo: "A parte da Geral (60% do líquido)", sub: sub(`saiu do saldo de ${nome} na Geral a cada repasse conferido`), valor: emReais(d.parteGeral), tipo: "geral" },
+    { rotulo: "A parte da Geral (60% do líquido)",
+      sub: sub(refeito ? `saiu do saldo de ${nome} na Geral nos repasses; a diferença, no acerto da reabertura` : `saiu do saldo de ${nome} na Geral a cada repasse conferido`),
+      valor: emReais(d.parteGeral), tipo: "geral" },
     { rotulo: `O resto, de ${nome}`, sub: sub("40% do líquido e o dinheiro das despesas congregacionais"), valor: emReais(d.liquido - d.parteGeral + d.despesas), tipo: "resto" }
   ];
 }
+/** #159: a marca do relatório refeito no novo fechamento de um mês reaberto ("Refeito em 12/03/2027, depois da reabertura"); sem ela, null */
+export const marcaDoRefeito = (r: Pick<RelatorioDoSistema, "dinheiro">): string | null =>
+  (r.dinheiro && r.dinheiro.refeitoEm ? `Refeito em ${dma(r.dinheiro.refeitoEm)}, depois da reabertura` : null);
 /** o relatório que ainda não fechou (sem o dinheiro), ou o que vai junto com o do mês seguinte */
 export function semDinheiroTexto(r: Pick<RelatorioDoSistema, "mes" | "congregacao" | "vaiCom">): string {
   const mes = nomeDoMes(r.mes), nome = r.congregacao.nome;
@@ -154,8 +162,10 @@ export function numerosDaLista(l: Pick<ListaDoRelatorio, "mes" | "nivel" | "nume
     { rotulo: "O mês fechado", valor: fechouEm, sub: f ? "pelo Conselho Fiscal" : "no voto final do Conselho Fiscal", tom: "" },
     { rotulo: "A prestação de contas", valor: l.conselho.prestacaoEm ? dm(l.conselho.prestacaoEm) : "sem data", sub: `de ${mes}`, tom: "" }, vai];
 }
-export function etiquetaDaLinha(x: Pick<ItemDoRelatorio, "fechouEm" | "vaiCom">, celular: boolean): { texto: string; tom: TomDoSistema } {
-  if (x.fechouEm) return { texto: celular ? dm(x.fechouEm) : `fechou em ${dm(x.fechouEm)}`, tom: "verde" };
+export function etiquetaDaLinha(x: Pick<ItemDoRelatorio, "fechouEm" | "vaiCom" | "refeitoEm">, celular: boolean): { texto: string; tom: TomDoSistema } {
+  // #159: o relatório refeito no novo fechamento de um mês reaberto
+  const refeito = x.refeitoEm ? (celular ? " · refeito" : ` · refeito em ${dm(x.refeitoEm)}`) : "";
+  if (x.fechouEm) return { texto: `${celular ? dm(x.fechouEm) : `fechou em ${dm(x.fechouEm)}`}${refeito}`, tom: "verde" };
   const m = x.vaiCom ? nomeDoMes(x.vaiCom) : "o mês seguinte";
   return { texto: celular ? m : `vai com ${m}`, tom: "verm" };
 }

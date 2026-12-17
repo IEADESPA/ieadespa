@@ -78,14 +78,32 @@ function situacaoDoPacote(ate) {
 // movimentos: [{ id, dia, tipo, categoria?, valor (com sinal), descricao, centro, centroId, grupo: "tesouro"|"departamentos"|"outro", estornoDe? }]
 
 // a coluna de cada tipo de movimento da Geral: a entrada, a saída (o valor da saída é negativo) e o que só muda de centro
-const COLUNA = { ENTRADA: "entrada", SAIDA: "saida", RATEIO: "entreCentros", REPASSE: "entreCentros" };
-const NOME_DO_TIPO = { ENTRADA: "Entrada", SAIDA: "Saída", RATEIO: "Rateio", REPASSE: "Repasse ao centro", ABERTURA: "Saldo de abertura" };
+// (#159: o ACERTO da reabertura nos 3 centros da Geral também só muda de centro: a parte da Geral volta à congregação ou sai dela)
+const COLUNA = { ENTRADA: "entrada", SAIDA: "saida", RATEIO: "entreCentros", REPASSE: "entreCentros", ACERTO: "entreCentros" };
+const NOME_DO_TIPO = { ENTRADA: "Entrada", SAIDA: "Saída", RATEIO: "Rateio", REPASSE: "Repasse ao centro", ABERTURA: "Saldo de abertura", ACERTO: "Acerto da reabertura" };
 const tipoDoMovimento = (x) => (x.tipo === "ESTORNO" ? `Estorno de ${(NOME_DO_TIPO[x.estornoDe] || "movimento").toLowerCase()}` : NOME_DO_TIPO[x.tipo] || x.tipo);
 const tipoReal = (x) => (x.tipo === "ESTORNO" ? x.estornoDe : x.tipo);
 
-/** o livro diário do período, por dia: os repasses (entram), as despesas congregacionais (saem) e os movimentos da Geral; o saldo de abertura não
- *  é movimento do período (fica no razão) */
-function diario({ repasses, despesas, movimentos }) {
+/** #159: o relatório refeito no novo fechamento de um mês reaberto. linhas: [{ id, congregacaoId, congregacao, mes, dia, dizimos, ofertas,
+ *  dizimosRecibo, ofertasRecibo }] (cada linha do acerto, com os dízimos e as ofertas refeitos e os dos recibos do mês). Devolve os acertos do
+ *  pacote (o que mudou desde o fechamento anterior: o 1º, desde os recibos; o que não mudou nada não faz linha) e os meses refeitos (o dia do
+ *  último novo fechamento de cada mês) */
+function acertosDoPacote(linhas) {
+  const antes = new Map(), acertos = [], refeitos = new Map();
+  for (const x of [...linhas].sort((a, b) => a.id - b.id)) {
+    const chave = `${x.congregacaoId}|${x.mes}`;
+    const a = antes.get(chave) || { dizimos: x.dizimosRecibo, ofertas: x.ofertasRecibo };
+    const d = { dizimos: x.dizimos - a.dizimos, ofertas: x.ofertas - a.ofertas };
+    if (d.dizimos || d.ofertas) acertos.push({ id: x.id, dia: x.dia, mes: x.mes, congregacao: x.congregacao, ...d });
+    antes.set(chave, { dizimos: x.dizimos, ofertas: x.ofertas });
+    if (!refeitos.has(x.mes) || refeitos.get(x.mes) < x.dia) refeitos.set(x.mes, x.dia);
+  }
+  return { acertos, refeitos: [...refeitos.entries()].sort().map(([mes, dia]) => ({ mes, dia })) };
+}
+
+/** o livro diário do período, por dia: os repasses (entram), as despesas congregacionais (saem), os acertos da reabertura (#159: o relatório
+ *  refeito, na entrada) e os movimentos da Geral; o saldo de abertura não é movimento do período (fica no razão) */
+function diario({ repasses, despesas, movimentos, acertos = [] }) {
   const linhas = [];
   for (const x of repasses) {
     linhas.push({ ordem: [x.dia, 0, x.id], dia: x.dia, tipo: "Repasse", historico: `Repasse nº ${x.numero} de ${x.congregacao} (${diaMes(x.de)} a ${diaMes(x.ate)})${x.recibo ? `, recibo ${x.recibo}` : ""}`,
@@ -96,10 +114,15 @@ function diario({ repasses, despesas, movimentos }) {
     linhas.push({ ordem: [x.dia, 1, i], dia: x.dia, tipo: "Despesas congregacionais", historico: `Despesas congregacionais de ${x.congregacao} (${nomeDoMes(x.mes)} de ${x.mes.slice(0, 4)})`,
       onde: x.congregacao, entrada: 0, saida: x.valor, entreCentros: 0 });
   });
+  for (const x of acertos) {
+    linhas.push({ ordem: [x.dia, 2, x.id], dia: x.dia, tipo: NOME_DO_TIPO.ACERTO,
+      historico: `Acerto da reabertura: o relatório de ${nomeDoMes(x.mes)} de ${x.mes.slice(0, 4)} de ${x.congregacao} refeito pelas folhas`,
+      onde: x.congregacao, entrada: x.dizimos + x.ofertas, saida: 0, entreCentros: 0 });
+  }
   for (const x of movimentos) {
     const col = COLUNA[tipoReal(x)];
     if (!col) continue;
-    const l = { ordem: [x.dia, 2, x.id], dia: x.dia, tipo: tipoDoMovimento(x), historico: x.descricao || tipoDoMovimento(x), onde: x.centro, entrada: 0, saida: 0, entreCentros: 0 };
+    const l = { ordem: [x.dia, 3, x.id], dia: x.dia, tipo: tipoDoMovimento(x), historico: x.descricao || tipoDoMovimento(x), onde: x.centro, entrada: 0, saida: 0, entreCentros: 0 };
     l[col] = col === "saida" ? -x.valor : x.valor;
     linhas.push(l);
   }
@@ -111,10 +134,12 @@ function diario({ repasses, despesas, movimentos }) {
 const GRUPO_ORDEM = { tesouro: 1, departamentos: 2, outro: 3 };
 const rotuloDoGrupo = (x) => (x.grupo === "departamentos" ? "Departamentos e secretarias" : x.centro);
 
-/** o resultado do período (a demonstração do superávit ou do déficit, no regime de caixa) */
-function resultado({ repasses, despesas, movimentos }) {
+/** o resultado do período (a demonstração do superávit ou do déficit, no regime de caixa); os acertos da reabertura (#159) refazem os dízimos e
+ *  as ofertas */
+function resultado({ repasses, despesas, movimentos, acertos = [] }) {
   const soma = (l, f) => l.reduce((a, x) => a + f(x), 0);
-  const receitas = [{ rotulo: "Dízimos", valor: soma(repasses, (x) => x.dizimos) }, { rotulo: "Oferta de culto e oferta voluntária", valor: soma(repasses, (x) => x.ofertas) }];
+  const receitas = [{ rotulo: "Dízimos", valor: soma(repasses, (x) => x.dizimos) + soma(acertos, (x) => x.dizimos) },
+    { rotulo: "Oferta de culto e oferta voluntária", valor: soma(repasses, (x) => x.ofertas) + soma(acertos, (x) => x.ofertas) }];
   const despesasL = [{ rotulo: "Despesas das congregações", valor: soma(despesas, (x) => x.valor) }];
   const grupos = new Map();
   for (const x of movimentos) {
@@ -153,10 +178,11 @@ function razao({ centros, movimentos, saldosAntes }) {
 
 /** um balancete por mês fechado: o resultado do mês (os repasses e as despesas pelo mês do relatório; os movimentos pelo dia) e o saldo de cada
  *  centro no fim do mês */
-function balancetes({ meses, repasses, despesas, movimentos, centros, saldosAntes }) {
+function balancetes({ meses, repasses, despesas, movimentos, centros, saldosAntes, acertos = [] }) {
   return meses.map((mes) => {
+    // o acerto da reabertura (#159) vai com o mês do relatório refeito, como o repasse
     const doMes = { repasses: repasses.filter((x) => x.mes === mes), despesas: despesas.filter((x) => x.mes === mes),
-      movimentos: movimentos.filter((x) => x.tipo !== "ABERTURA" && mesDe(x.dia) === mes) };
+      movimentos: movimentos.filter((x) => x.tipo !== "ABERTURA" && mesDe(x.dia) === mes), acertos: acertos.filter((x) => x.mes === mes) };
     const ate = movimentos.filter((x) => mesDe(x.dia) <= mes || x.tipo === "ABERTURA");
     const saldos = razao({ centros, movimentos: ate, saldosAntes }).map((z) => ({ centro: z.centro, saldo: z.saldoFinal }));
     return { mes, resultado: resultado(doMes), saldos };
@@ -215,5 +241,5 @@ const repasseNoPacote = (rep, fechados) => fechados.has(mesDaAuditoria({ tipo: "
 
 module.exports = {
   PRIMEIRO_ANO, ITENS_ANOTADOS, ultimoDiaUtil, prazos, anoPedido, anoPadrao, mesesDoAno, ateMes, situacaoDoPacote,
-  diario, resultado, razao, balancetes, faltasDaCongregacao, validarEscritorio, validarAnotacao, validarMandar, repasseNoPacote
+  diario, resultado, razao, balancetes, faltasDaCongregacao, validarEscritorio, validarAnotacao, validarMandar, repasseNoPacote, acertosDoPacote
 };

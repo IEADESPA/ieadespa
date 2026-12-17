@@ -121,10 +121,12 @@ celular já tirava para enxugar a tela pequena:
 
 - **Sem migração e sem mudança de dado:** não precisa da cópia do banco antes.
 - **Sem service worker novo:** a casca não muda; as telas (`app/svelte/`) vêm pela rede primeiro.
-- **O teste de telas (`tools/csp-e2e/`) e a base dele:** este PR muda `app/svelte/`, então a base do teste de telas tem de ser
-  refeita no ramo, no mesmo PR (os passos 1 a 5 do `tools/csp-e2e/README.md`). O PR #176 troca a mesma base e entra antes na `main`;
-  combinado com o coordenador em 17/12/2026: quando o #176 estiver na `main`, este ramo traz a `main` e faz os passos 1 a 5. Até lá,
-  este PR não vai à produção.
+- **O teste de telas (`tools/csp-e2e/`) e a base dele:** este PR muda `app/svelte/`, então a base do teste de telas foi refeita no
+  ramo, no mesmo PR (os passos 1 a 5 do `tools/csp-e2e/README.md`), depois de a `main` trazer o #176 e o #188 (a v4 do teste). A
+  execução nº202 (a base antiga, 737f4be1, contra este ramo) deu 0 divergência nos dois trabalhos (telas: 1095 ações iguais;
+  celular: 164 iguais, com o "O meu acesso" do membro, a suspeita do portão) e 0 violação de CSP. A base passou para `eea1b98d`, o
+  último commit do ramo que mexeu em `app/` ("base certa" conferido). A execução nº204 roda de novo com a base nova e tem de dar
+  0 divergência; depois da mesclagem, a da `main` também.
 - Se a `main` receber outra mudança nas telas antes deste PR, mescla-se a `main`, refaz-se o `npm run build` (os arquivos gerados
   `app/svelte/carimbo.json`, `estrutura.js` e `telas.css` são os que dão conflito) e rodam-se as duas provas.
 

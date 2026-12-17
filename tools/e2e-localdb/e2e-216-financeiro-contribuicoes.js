@@ -1,6 +1,6 @@
 // e2e-216-financeiro-contribuicoes.js — FASE 10, Financeiro (módulo 2), parte 11a (issue #134): "MINHAS CONTRIBUIÇÕES" (a rota MinhasContribuicoes,
 // minhas-contribuicoes/{matricula}) contra o SQL Server de verdade. Tela aprovada: rodada 37, "r37-contribuicoes", opção 1.
-// Base: cenario-200 (a 200 a 206), no LocalDB próprio do Financeiro:
+// Base: cenario-200 (a 200 a 212 e a 217; o roteiro aplica a 213 a 215, as que o código de hoje lê), no LocalDB próprio do Financeiro:
 //   E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS='Server=(localdb)\fin;Database=ieadespa_fin;Integrated Security=true' BASE=cenario-200 bash rodar.sh roteiro e2e-216-financeiro-contribuicoes.js
 // Cobre:
 // - o que a tesouraria lançou no nome do membro (FinLancamentos.MembroId): o dízimo (com a oferta voluntária junto) e a oferta voluntária; a oferta de
@@ -12,6 +12,7 @@
 //   401, a matrícula malformada e o lixo (400/403, nunca 200 nem 500), o método errado 405; a leitura não grava nada.
 // Os dias de 2027 são conferidos pela consulta de verdade (finContribuicoesDb.contribuicoes, com o dia de hoje dado); a rota usa o dia de agora.
 // Dados de mentira.
+const fs = require("fs");
 const L = require("./lib");
 const { q, escalar, ok, fim, POST, GERAL, LIDER, PIN, API, path, LIXO, hojeBr } = L;
 const HB = require(path.join(API, "FinBlocos/index.js"));
@@ -37,6 +38,12 @@ async function ver(token, matricula, metodo = "GET") {
   const ctx = { bindingData: { matricula: matricula == null ? matricula : String(matricula) }, log: { error() { }, info() { }, warn() { }, verbose() { } } };
   await H(ctx, { method: metodo, query: {}, body: metodo === "GET" ? undefined : { membroId: CLARA }, headers: token ? { "x-auth-token": token } : {} });
   return ctx.res || { status: 0, body: null };
+}
+// uma migração (sql/migrations/NNN_*.sql), lote a lote, como o executor do deploy (o mesmo ajudante dos roteiros 212 a 219)
+async function aplicarMigracao(numero) {
+  const pasta = path.join(API, "..", "sql", "migrations");
+  const nome = fs.readdirSync(pasta).find((n) => n.startsWith(`${numero}_`) && n.endsWith(".sql"));
+  for (const lote of fs.readFileSync(path.join(pasta, nome), "utf8").split(/^\s*GO\s*$/gim).map((t) => t.trim()).filter(Boolean)) await q(lote);
 }
 // a consulta de verdade num dia dado
 const naData = async (membroId, dia) => DB.contribuicoes(await getPool(), { membroId, hoje: dia });
@@ -69,6 +76,10 @@ async function pix({ membro, congregacao = VILA_NOVA, valor, pixEm, situacao = "
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje} ==`);
+  // o deploy roda todas as migrações antes do código: a página lê os meses fechados pelo Conselho (FinMesesFechamento, da 215). Sem elas o roteiro
+  // parava na 7ª verificação com o erro 208 (a issue #181)
+  console.log("== as migrações 213 a 215 ==");
+  for (const n of [213, 214, 215]) await aplicarMigracao(n);
 
   console.log("== o cenário: o lote, os blocos de Vila Nova e da Central, os membros ==");
   let r = await POST(HB, "lote", geral, { serie: 2026, primeiraFolha: 70001, totalFolhas: 10000 });
@@ -168,4 +179,5 @@ async function pix({ membro, congregacao = VILA_NOVA, valor, pixEm, situacao = "
   ok((await retratoFin()) === antes, "a leitura não gravou nada (lançamentos, folhas, Pix, avisos, auditoria)");
 
   await fim("e2e-216 financeiro: Minhas contribuições");
-})().catch(async (e) => { console.error(e); process.exitCode = 1; await fim("e2e-216 financeiro: Minhas contribuições"); });
+// o roteiro que para no meio conta como falha (antes, o fim() devolvia o código 0 e dizia "6/6 ok": a issue #181)
+})().catch(async (e) => { console.error(e); ok(false, "o roteiro parou no meio", String(e && e.message)); await fim("e2e-216 financeiro: Minhas contribuições"); });

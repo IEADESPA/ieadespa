@@ -130,6 +130,15 @@ describe("o estado de cada junção feita", () => {
     expect(R.estadoDaJuncao({ ...base, numeroOcupado: true }).estado).toBe("OCUPADO");
     expect(R.estadoDaJuncao({ ...base, situacao: "DESFEITA" }).estado).toBe("DESFEITA");
   });
+  test("o que mudou na ficha que ficou depois da junção, pelo nome que a tela usa (a decisão do responsável de 17/12/2026: a Geral desfaz assim mesmo e confere)", () => {
+    // as partes do endereço contam uma vez só; na ordem dos campos da ficha; coluna desconhecida não aparece
+    expect(R.rotulosDasColunas(["IgrejaAnterior", "EnderecoCep", "Telefone", "EnderecoCidade", "ColunaQueNaoExiste"])).toEqual(["Celular", "Endereço", "Igreja anterior"]);
+    expect(R.rotulosDasColunas([])).toEqual([]);
+    // o que mudou depois fica inteiro: o endereço anda com as 9 partes, a congregação com a Extensão (desfazer não deixa um endereço meio de cada)
+    expect(R.camposDasColunas(["EnderecoNumero"]).flatMap((c) => c.colunas)).toEqual(["Endereco", "EnderecoLogradouro", "EnderecoNumero", "EnderecoComplemento",
+      "EnderecoBairroId", "EnderecoBairroTexto", "EnderecoCidade", "EnderecoUF", "EnderecoCep"]);
+    expect(R.camposDasColunas(["ExtensaoId"]).flatMap((c) => c.colunas)).toEqual(["CongregacaoId", "ExtensaoId"]);
+  });
 });
 
 describe("#141: a dupla com registro reservado fora da Geral (a decisão A do responsável, 17/12/2026)", () => {
@@ -151,8 +160,7 @@ describe("#141: a dupla com registro reservado fora da Geral (a decisão A do re
     const a = R.avisoDaJuncaoParaConferir({ quem: "Paulo Teste Local", matricula: 4501, fica: 1201, sai: 1202 });
     expect(a.titulo).toBe("Junção de fichas para conferir");
     expect(a.mensagem).toBe("Paulo Teste Local (matrícula 4501) juntou as fichas 1201 e 1202 (a 1202 deixou de existir). Uma delas tinha registro que só a "
-      + "Secretaria Geral vê; depois da junção, ele está na 1201. Confira logo em \"Fichas repetidas\": dá para desfazer em até 30 dias, se a ficha 1201 não for "
-      + "alterada antes.");
+      + "Secretaria Geral vê; depois da junção, ele está na 1201. Confira logo em \"Fichas repetidas\": dá para desfazer em até 30 dias.");
     // o registro que já estava na ficha que fica: o texto não diz que algo "foi junto" (o portão de 17/12, M2)
     expect(a.mensagem).not.toMatch(/foi junto/);
     expect(`${a.titulo} ${a.mensagem}`).not.toMatch(/disciplin|cautelar|incidente|abandono|processo/i);

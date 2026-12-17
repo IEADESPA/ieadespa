@@ -293,13 +293,14 @@ async function principal() {
   ok((await retratoDupla()) === antesDupla, "TUDO voltou como era (presenças com o mesmo id, vínculos, credenciais e vias, pendências e as duas fichas)");
   ok(Number(await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId = 930600")) === 0, "o número saiu da lista de livres");
   ok((await F("geral", "desfazer", { metodo: "POST", corpo: { juncaoId: r3.body.juncaoId, motivo: "de novo" } })).status === 409, "desfazer de novo: 409");
-  // a ficha que ficou foi mexida depois da junção: não desfaz
+  // a ficha que ficou foi mexida depois da junção: a Geral desfaz assim mesmo e o que mudou depois fica (a decisão do responsável de 17/12/2026)
   const c4 = (await comparar("geral", 930200, 930600)).body;
   const r4 = await juntar("geral", 930200, 930600, {}, c4.versao);
   ok(r4.body && r4.body.sucesso, "juntou de novo (Geral)");
   await q("UPDATE MembroReferencia SET Telefone = N'(91) 90000-0000' WHERE MembroId = 930200");
   const d4 = await F("geral", "desfazer", { metodo: "POST", corpo: { juncaoId: r4.body.juncaoId, motivo: "depois de mexer" } });
-  ok(d4.status === 409 && /alterada depois/.test(d4.body.mensagem), "a ficha mexida depois: não desfaz (diz por quê)", d4.body && d4.body.mensagem);
+  ok(d4.status === 200 && /alterada depois/.test(d4.body.mensagem) && (await existe(930600))
+    && (await escalar("SELECT Telefone FROM MembroReferencia WHERE MembroId = 930200")) === "(91) 90000-0000", "a ficha mexida depois: desfaz, o que mudou fica e a resposta diz", d4.body && d4.body.mensagem);
 
   console.log("== a falha no meio não deixa nada pela metade ==");
   await ficha(931100, "Rui Barbosa Falha", cong.VN, { nasc: "1950-01-01", sexo: "M" });

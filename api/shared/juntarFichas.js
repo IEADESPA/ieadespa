@@ -31,6 +31,14 @@ const CAMPOS = (() => {
 })();
 // Todas as colunas que a junção lê da ficha (a ficha que sai é guardada inteira à parte, para desfazer)
 const COLUNAS_FICHA = [...new Set(Object.values(CAMPOS).flatMap((c) => c.colunas))];
+// Os campos (cada um com todas as suas colunas) que têm alguma destas colunas, na ordem dos campos: o endereço anda com as 9 partes, a congregação com a
+// Extensão. E o nome que a tela dá a eles. Para desfazer uma junção com a ficha que ficou alterada depois (a decisão do responsável de 17/12/2026: a Geral
+// desfaz assim mesmo, o que mudou depois fica inteiro como está e a tela diz o quê, para ela conferir).
+function camposDasColunas(colunas) {
+  const tem = new Set(colunas || []);
+  return Object.values(CAMPOS).filter((c) => c.colunas.some((col) => tem.has(col)));
+}
+const rotulosDasColunas = (colunas) => [...new Set(camposDasColunas(colunas).map((c) => c.rotulo))];
 const ehCampo = (chave) => typeof chave === "string" && Object.prototype.hasOwnProperty.call(CAMPOS, chave);
 
 const SAIDAS_DISCIPLINARES = new Set(["EXCLUSAO", "ABANDONO_MATERIAL", "ABANDONO_DIGITAL"]);
@@ -337,7 +345,7 @@ function ondeEstaoOsNumeros(grupos, { geral = false } = {}) {
   return fatos;
 }
 // O estado de uma junção feita, para a lista "Junções feitas": PODE desfazer (até o dia `prazoAte`, faltando `faltamDias`), MEXEU (alguém mudou a ficha que
-// ficou depois), OCUPADO (o número que saiu já foi dado a outra pessoa), PRAZO (passou dos dias, ou a limpeza já tirou o que a junção guardava) ou DESFEITA.
+// ficou depois: a Geral desfaz assim mesmo, desde 17/12/2026, e vê o que mudou), OCUPADO (o número que saiu já foi dado a outra pessoa), PRAZO (passou dos dias, ou a limpeza já tirou o que a junção guardava) ou DESFEITA.
 // Os dias contam no calendário de Brasília (shared/dataBrasilia.js); o prazo vale até a hora exata (a mesma conta do desfazer).
 const { diaBrasilia: diaDeBrasilia } = require("./dataBrasilia");
 function estadoDaJuncao({ situacao, juntadaEm, temArquivo, mexeu, numeroOcupado, hoje = new Date(), dias = 30 } = {}) {
@@ -366,11 +374,10 @@ const soComNome = (contagens) => contagens.filter((x) => rotuloDaTabela(x.t) !==
 function avisoDaJuncaoParaConferir({ quem, matricula, fica, sai }) {
   return { titulo: "Junção de fichas para conferir",
     mensagem: `${quem || "A secretaria"} (matrícula ${matricula}) juntou as fichas ${fica} e ${sai} (a ${sai} deixou de existir). Uma delas tinha registro que só a `
-      + `Secretaria Geral vê; depois da junção, ele está na ${fica}. Confira logo em "Fichas repetidas": dá para desfazer em até 30 dias, se a ficha ${fica} não for `
-      + "alterada antes." };
+      + `Secretaria Geral vê; depois da junção, ele está na ${fica}. Confira logo em "Fichas repetidas": dá para desfazer em até 30 dias.` };
 }
 
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
   DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
   dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, RESERVADAS, soComNome,
-  avisoDaJuncaoParaConferir };
+  avisoDaJuncaoParaConferir, camposDasColunas, rotulosDasColunas };

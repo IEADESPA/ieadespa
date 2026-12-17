@@ -288,7 +288,8 @@ export interface NumeroAConferir {
   readonly podeConferir: boolean;
   readonly fatos: readonly FatoRotulado[];
 }
-/** o estado de uma junção feita: dá para desfazer, mexeram depois, passou do prazo, o número que saiu já é de outra pessoa, ou desfeita */
+/** o estado de uma junção feita: dá para desfazer, mexeram depois (a Geral desfaz assim mesmo, desde 17/12/2026), passou do prazo, o número que saiu já é de
+ *  outra pessoa, ou desfeita */
 export type EstadoJuncao = "PODE" | "MEXEU" | "PRAZO" | "OCUPADO" | "DESFEITA";
 /** uma junção feita (as datas "Dia" já no calendário de Brasília) */
 export interface JuncaoFeita {
@@ -307,6 +308,8 @@ export interface JuncaoFeita {
   readonly prazoAte: string | null;
   readonly faltamDias: number;
   readonly mexeuEm: string | null;
+  /** só para a Geral: os campos da ficha que ficou que mudaram depois da junção (ao desfazer, ficam como estão, para ela conferir) */
+  readonly editadosDepois: readonly string[];
   readonly podeDesfazer: boolean;
 }
 /** o que cada aba lê do servidor e mostra (os números das abas vêm do total) */

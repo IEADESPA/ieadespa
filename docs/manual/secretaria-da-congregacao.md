@@ -104,8 +104,8 @@ pessoa, toque em **Não são a mesma pessoa**: a dupla sai da lista.
 **Quem junta:** as duas fichas na sua congregação, você; em duas congregações da mesma área, a secretaria da área; em
 áreas diferentes, a Secretaria Geral. A ficha de quem tem cargo, a secretaria do nível de cima.
 
-**Confira bem antes de juntar:** desfazer é só com a Secretaria Geral, em até 30 dias e se ninguém mexeu na ficha
-depois.
+**Confira bem antes de juntar:** desfazer é só com a Secretaria Geral, em até 30 dias. Se a ficha que ficou foi
+alterada depois, ela desfaz assim mesmo: o que mudou depois fica como está, e ela confere as duas fichas.
 
 ## 6. A senha provisória (para quem não consegue entrar)
 

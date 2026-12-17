@@ -300,7 +300,9 @@ async function principal() {
   await q("UPDATE MembroReferencia SET IgrejaAnterior = N'mudou depois da junção' WHERE MembroId = @f", { f: fica });
   await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', @f, N'UPDATE', 971001, DATEADD(minute, 10, SYSUTCDATETIME()))", { f: fica });
   const mex = daLista(await F("geral", "juncoes"), novaId) || {};
-  ok(mex.estado === "MEXEU" && mex.podeDesfazer === false && /^\d{4}-\d{2}-\d{2}$/.test(mex.mexeuEm || ""), "mexeram na ficha que ficou: não dá para desfazer, e o dia em que mexeram", JSON.stringify(mex));
+  // a decisão do responsável de 17/12/2026 (o portão do #141, I4): mexeram na ficha que ficou e a Geral desfaz assim mesmo, vendo o que mudou depois
+  ok(mex.estado === "MEXEU" && mex.podeDesfazer === true && /^\d{4}-\d{2}-\d{2}$/.test(mex.mexeuEm || "") && JSON.stringify(mex.editadosDepois) === JSON.stringify(["Igreja anterior"]),
+    "mexeram na ficha que ficou: a Geral ainda desfaz, e vê o dia e o que mudou depois", JSON.stringify(mex));
   await q("UPDATE JuncoesFichas SET JuntadaEm = DATEADD(day, -31, JuntadaEm) WHERE JuncaoId = @j", { j: novaId });
   const venc = daLista(await F("geral", "juncoes"), novaId) || {};
   ok(venc.estado === "PRAZO" && venc.podeDesfazer === false, "passou dos 30 dias", JSON.stringify(venc));
@@ -424,7 +426,7 @@ async function principal() {
     "recebe só a Secretaria Geral de verdade (o papel da Geral com escopo de todas); o mesmo papel com escopo de uma congregação e quem juntou, não",
     `todas=${await recebeu(971220, jSai.body.juncaoId)} estreito=${await recebeu(971221, jSai.body.juncaoId)} quemJuntou=${await recebeu(971003, jSai.body.juncaoId)}`);
   const avisoRes = await L.um(`SELECT TOP 1 Mensagem FROM Notificacoes WHERE RegraChave = N'JUNCAO_PARA_CONFERIR' AND ReferenciaId = @id`, { id: jRes.body.juncaoId });
-  ok(avisoRes && tem(avisoRes.Mensagem, "depois da junção, ele está na 971201") && !tem(avisoRes.Mensagem, "foi junto"),
+  ok(avisoRes && tem(avisoRes.Mensagem, "depois da junção, ele está na 971201") && !tem(avisoRes.Mensagem, "foi junto") && !tem(avisoRes.Mensagem, "alterada antes"),
     "com o registro já na ficha que fica, o aviso não diz que algo foi junto", JSON.stringify(avisoRes));
   // a lista de junções da secretaria não conta o registro reservado no que foi junto; a da Geral conta
   const itemDe = async (quem, id) => (((await F(quem, "juncoes")).body || {}).itens || []).find((i) => i.juncaoId === id) || null;
@@ -515,6 +517,29 @@ async function principal() {
   ok(jF.status === 200 && msg(jF) === msg(jCtl3) && trilhaF.n === 1, "o aviso que não sai: a junção dá a mesma resposta e a falha fica na trilha da junção", `${resumo(jF)} trilha=${trilhaF.n}`);
   await L.aplicarMigracao(192);
   await q("DELETE FROM ProcessosDisciplinares WHERE MembroId IN (971201, 971206, 971207, 971240, 971241, 971246, 971247)");
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== I4 (a decisão do responsável, 17/12): a Geral desfaz mesmo com a ficha que ficou alterada depois; o que mudou depois fica, e a tela mostra o quê ==");
+  await ficha(971250, "Editada Depois Cinquenta", { criado: "2012-02-02", nasc: "1972-02-02", tel: "(91) 91072-1250", email: "editada.antiga.e2e107@exemplo.org" });
+  await ficha(971251, "EDITADA DEPOIS CINQUENTA", { criado: "2024-02-02", nasc: "1972-02-02", tel: "(91) 91072-1251", email: "editada.nova.e2e107@exemplo.org" });
+  const jE = await juntar("local3", 971250, 971251, { email: "SAI", telefone: "SAI" });
+  // depois da junção, a secretaria muda o celular (que tinha vindo da outra ficha) e a igreja anterior (que a junção não mexeu)
+  await q("UPDATE MembroReferencia SET Telefone = N'(91) 91072-9999', IgrejaAnterior = N'Mudou depois da junção' WHERE MembroId = 971250");
+  await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', 971250, N'UPDATE', 971004, DATEADD(minute, 10, SYSUTCDATETIME()))");
+  const idE = (jE.body && jE.body.juncaoId) || 0;
+  const gE = await itemDe("geral2", idE), lE = await itemDe("local3", idE);
+  ok(jE.status === 200 && gE && gE.estado === "MEXEU" && gE.podeDesfazer === true && /^\d{4}-\d{2}-\d{2}$/.test(gE.mexeuEm || "")
+    && JSON.stringify(gE.editadosDepois) === JSON.stringify(["Celular", "Igreja anterior"]), "a Geral vê que mexeram depois, o quê, e pode desfazer", `${resumo(jE)} ${JSON.stringify(gE)}`);
+  ok(lE && lE.podeDesfazer === false && JSON.stringify(lE.editadosDepois) === "[]", "a secretaria não desfaz (nem recebe a lista)", JSON.stringify(lE));
+  const dE = await F("geral2", "desfazer", { metodo: "POST", corpo: { juncaoId: idE, motivo: "conferido no teste" } });
+  const vE = await q("SELECT MembroId, Email, Telefone, IgrejaAnterior FROM MembroReferencia WHERE MembroId IN (971250, 971251) ORDER BY MembroId");
+  ok(dE.status === 200 && tem(dE.body.mensagem, "alterada depois da junção") && tem(dE.body.mensagem, "Celular e Igreja anterior"),
+    "desfaz, e a resposta diz o que mudou depois (para a Geral conferir)", resumo(dE));
+  ok(vE.length === 2 && vE[0].Telefone === "(91) 91072-9999" && vE[0].IgrejaAnterior === "Mudou depois da junção" && vE[0].Email === "editada.antiga.e2e107@exemplo.org"
+    && vE[1].Telefone === "(91) 91072-1251" && vE[1].Email === "editada.nova.e2e107@exemplo.org",
+  "o que mudou depois fica como está; o resto da ficha volta como era, e a outra ficha volta com o que era dela", JSON.stringify(vE));
+  const trilhaE = await L.um("SELECT TOP 1 DadosDepois FROM AuditLog WHERE Tabela = N'JuncoesFichas' AND RegistroId = @id AND Acao = N'Desfez a junção de fichas'", { id: idE });
+  ok(trilhaE && tem(trilhaE.DadosDepois, "Igreja anterior") && tem(trilhaE.DadosDepois, "Celular"), "a trilha da junção guarda o que ficou como estava", JSON.stringify(trilhaE));
 }
 
 principal().then(() => fim("e2e-107 (juntar fichas: o contato único e o que a junção guarda)"))

@@ -75,8 +75,9 @@ function quemFica(a, b) {
 // Quem pode escolher o valor de um campo ao juntar. ctx: { papel (GERAL | SECRETARIA), ehProprio, valorFica (texto), emProcessoDeCargo, temExclusao }.
 // Devolve { pode, motivo } — sem poder, fica o valor da ficha que fica (a mais antiga).
 const semValor = (v) => v === null || v === undefined || String(v).trim() === "";
-// O campo da data de admissão com as duas datas diferentes, fora da Geral: a dupla é da Geral (o bloqueio, antes do clique).
-const admissaoSoDaGeral = (campo) => !!(campo && regras.CAMPOS[campo.campo] && regras.CAMPOS[campo.campo].readmissao && !campo.pode && !campo.automatico);
+// O campo da data de admissão com as duas datas diferentes, fora da Geral: a dupla é da Geral (o bloqueio, antes do clique). Só por essa razão (`soDaGeral`,
+// de podeEscolher): a própria ficha, que trava o campo por outra razão, não manda a dupla à Geral (a reconferência 2 do #141, R2-2).
+const admissaoSoDaGeral = (campo) => !!(campo && campo.soDaGeral);
 function podeEscolher(chave, ctx) {
   if (!ehCampo(chave)) return { pode: false, motivo: "Campo desconhecido." };
   const c = CAMPOS[chave];
@@ -87,7 +88,7 @@ function podeEscolher(chave, ctx) {
   // Geral escolhe, e junta (o bloqueio em juntarFichasDb.js, avaliar, por admissaoSoDaGeral). Depois de juntar, a ficha se edita pelas regras de sempre.
   if (!geral && regras.CAMPOS[chave] && regras.CAMPOS[chave].readmissao) {
     if (semValor(ctx.valorFica) || semValor(ctx.valorSai)) return { pode: false, automatico: true, motivo: `${c.rotulo}: só uma das fichas tem a data, e ela vai para a ficha que fica.` };
-    return { pode: false, motivo: `${c.rotulo}: as duas fichas têm datas diferentes; só a Secretaria Geral escolhe.` };
+    return { pode: false, soDaGeral: true, motivo: `${c.rotulo}: as duas fichas têm datas diferentes; só a Secretaria Geral escolhe.` };
   }
   if (c.quem === "EDICAO") return regras.podeSecretariaMudar(chave, { papel: ctx.papel, ehProprio: false, valorAtual: ctx.valorFica, emProcessoDeCargo: ctx.emProcessoDeCargo, temExclusao: ctx.temExclusao });
   if (c.quem === "GERAL" && !geral) return { pode: false, motivo: `${c.rotulo}: muda por um ato da Igreja — ao juntar, só a Secretaria Geral escolhe.` };

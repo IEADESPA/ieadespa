@@ -62,11 +62,20 @@ describe("quem escolhe o quê (as travas da edição campo a campo)", () => {
     expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: "2016-05-13", valorSai: null }))).toEqual(sozinha);
     expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: null, valorSai: "2016-05-13", temExclusao: true }))).toEqual(sozinha);
     // as duas com datas diferentes: só a Secretaria Geral escolhe (e junta)
-    const daGeral = { pode: false, motivo: "Membro desde (admissão): as duas fichas têm datas diferentes; só a Secretaria Geral escolhe." };
+    const daGeral = { pode: false, soDaGeral: true, motivo: "Membro desde (admissão): as duas fichas têm datas diferentes; só a Secretaria Geral escolhe." };
     expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: "2015-04-12", valorSai: "2016-05-13" }))).toEqual(daGeral);
     expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: "2015-04-12", valorSai: "2016-05-13", temExclusao: true }))).toEqual(daGeral);
-    expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", pode: false })).toBe(true);
-    expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", pode: false, automatico: true })).toBe(false);
+    expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", ...daGeral })).toBe(true);
+    expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", ...sozinha })).toBe(false);
+    // a própria ficha (a reconferência 2, R2-2): o campo travado por isso não manda a dupla à Geral, com uma data só ou com as duas, na Geral ou fora dela
+    for (const papel of ["SECRETARIA", "GERAL"]) {
+      for (const [valorFica, valorSai] of [[null, "2016-05-13"], ["2015-04-12", "2016-05-13"]]) {
+        const proprio = R.podeEscolher("dataAdmissao", ctx({ papel, ehProprio: true, valorFica, valorSai }));
+        expect(proprio.pode).toBe(false);
+        expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", ...proprio })).toBe(false);
+      }
+    }
+    expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", pode: false })).toBe(false);
     expect(R.admissaoSoDaGeral({ campo: "telefone", pode: false })).toBe(false);
     // a Geral escolhe sempre
     expect(R.podeEscolher("dataAdmissao", ctx({ papel: "GERAL", valorFica: "2015-04-12", valorSai: "2016-05-13", temExclusao: true })).pode).toBe(true);

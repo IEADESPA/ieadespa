@@ -379,8 +379,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   68/79 (as 11 da decisão). As correções do portão (17/12/2026): o aviso só para a Secretaria Geral de verdade (escopo de todas), a mesma
   resposta fora da Geral também nas outras tabelas reservadas e na data de admissão, o aviso que falha na trilha da junção, e a decisão do responsável
   de desfazer com a ficha alterada depois (o que mudou fica, e a Geral vê o quê); e a reconferência: a data de admissão que só uma das fichas tem
-  vai sozinha (datas diferentes, só a Geral) e o CPF, o e-mail ou o celular recebido depois volta para a ficha que sai ao desfazer: **121/121**; no
-  código de antes, 93/105, 103/110 e 112/120. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
+  vai sozinha (datas diferentes, só a Geral; a própria ficha não manda a dupla à Geral) e o CPF, o e-mail ou o celular recebido depois volta
+  para a ficha que sai ao desfazer (a que ficou sem o CPF de antes, que não se guarda, fica sem e o sistema diz): **129/129**; no código de antes,
+  93/105, 103/110, 112/120 e 122/129. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
 - **Todo perfil da Geral pede a chave** (issue #92, S9, 09/12/2026), na mesma base `cenario-500`: o `e2e-500b-geral-chave.js` passa por **cada papel de
   nível GLOBAL do catálogo** (o Presidente, o Secretário Geral, o Tesoureiro...) e por 2 papéis novos da Geral, como a tela de Permissões os cria: a senha
   certa abre só a etapa da chave, sem token, cookie nem sessão. Prova também a chave já cadastrada (o desafio dela; o código por e-mail é 410), o Conselho

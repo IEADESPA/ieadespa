@@ -169,6 +169,12 @@ function separarMexidas(atual, depois, saiLinha) {
   const voltam = mexidas.filter((col) => UNICAS_DA_FICHA.includes(col) && chaveUnica(col, atual[col]) !== null && chaveUnica(col, atual[col]) === chaveUnica(col, (saiLinha || {})[col]));
   return { ficam: mexidas.filter((col) => !voltam.includes(col)), voltam };
 }
+// O que a ficha que ficou perde de vez ao desfazer: o que volta para a que sai e cujo valor de antes da junção não ficou guardado — o CPF que a junção não
+// trocou (a regra de guarda de 04/12/2026: não se guarda o CPF em texto), se ela tinha um. Ela fica sem, e a resposta, a tela e a trilha dizem (a
+// reconferência 2 do #141, R2-1). `temAntes(col)` = o retrato de antes tem a coluna.
+function ficaSemAoDesfazer(voltam, temAntes, depois) {
+  return voltam.filter((col) => !temAntes(col) && !(col === "Cpf" && temChave(depois, "CpfMarca") && depois.CpfMarca == null));
+}
 function colunasMexidas(atual, depois) {
   const comMarca = temChave(depois, "CpfMarca");
   return R.COLUNAS_FICHA.filter((col) => (col === "Cpf" && comMarca
@@ -285,7 +291,7 @@ async function avaliar(rq, usuario, idA, idB) {
     campos.push({ campo: chave, rotulo: R.CAMPOS[chave].rotulo, grupo: R.CAMPOS[chave].grupo,
       fica: R.valorParaTela(chave, fica, { podeDisciplina, nomes }), sai: R.valorParaTela(chave, sai, { podeDisciplina, nomes }),
       sugerido: R.valorDoCampo(chave, fica) === null && R.valorDoCampo(chave, sai) !== null ? "SAI" : "FICA",
-      pode: p.pode, motivo: p.motivo, ...(p.automatico ? { automatico: true } : {}) });
+      pode: p.pode, motivo: p.motivo, ...(p.automatico ? { automatico: true } : {}), ...(p.soDaGeral ? { soDaGeral: true } : {}) });
   }
   // as duas datas de admissão diferentes, fora da Geral: a dupla é da Geral, e a tela diz antes do clique (a decisão do responsável de 17/12/2026)
   if (campos.some(R.admissaoSoDaGeral)) bloqueios.push("As duas fichas têm datas de admissão diferentes: só a Secretaria Geral junta (é ela que escolhe a data).");
@@ -665,6 +671,8 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
     const editados = R.rotulosDasColunas(separadas.ficam), voltaram = R.rotulosDasColunas(separadas.voltam);
     const mapa = await lerMapa(rq);
     const antes = JSON.parse(j.FichaFicaAntes || "{}");
+    const perdidas = ficaSemAoDesfazer(separadas.voltam, (col) => temChave(antes, col), depois);
+    const ficouSem = R.rotulosDasColunas(perdidas), aoDeAntes = R.rotulosDasColunas(separadas.voltam.filter((col) => !perdidas.includes(col)));
     // a ficha que ficou volta a ser como era (o CPF, o e-mail e o celular primeiro: não repetem entre as fichas e podem voltar para a outra)
     const colsVoltar = [...new Set([...colunasDeVolta(antes, depois).filter((col) => !ficam.has(col)), ...separadas.voltam.filter((col) => temChave(antes, col))])];
     const unicasDeVolta = [...new Set([...colsVoltar.filter((col) => UNICAS_DA_FICHA.includes(col)), ...separadas.voltam])];
@@ -707,10 +715,12 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
     await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: sai, acao: `Voltou a ser uma ficha própria: desfeita a junção com a ficha ${fica}`.slice(0, 100),
       usuarioId: usuario.membroId, dadosDepois: { juncaoId: id, motivo: mot } });
     await registrarAuditoriaNaTransacao(t, { tabela: "JuncoesFichas", registroId: id, acao: "Desfez a junção de fichas", usuarioId: usuario.membroId,
-      dadosDepois: { fica, sai, motivo: mot, ...(editados.length ? { ficaramComoEstavam: editados } : {}), ...(voltaram.length ? { voltaramParaASai: voltaram } : {}) } });
+      dadosDepois: { fica, sai, motivo: mot, ...(editados.length ? { ficaramComoEstavam: editados } : {}), ...(voltaram.length ? { voltaramParaASai: voltaram } : {}), ...(ficouSem.length ? { ficouSemNaFica: ficouSem } : {}) } });
     await t.commit();
     const conferir = editados.length ? ` A ficha ${fica} foi alterada depois da junção (${emLista(editados)}): isso ficou como está; confira as duas fichas e ajuste à mão, se precisar.` : "";
-    const devolveu = voltaram.length ? ` O que a ${fica} tinha recebido depois da junção e era da ${sai} (${emLista(voltaram)}) voltou para a ${sai}; na ${fica}, ficou o de antes da junção.` : "";
+    const devolveu = (voltaram.length ? ` O que a ${fica} tinha recebido depois da junção e era da ${sai} (${emLista(voltaram)}) voltou para a ${sai}.` : "")
+      + (aoDeAntes.length ? ` Na ${fica}, ${emLista(aoDeAntes)} ${aoDeAntes.length === 1 ? "voltou" : "voltaram"} ao de antes da junção.` : "")
+      + (ficouSem.length ? ` A ficha ${fica} ficou sem ${emLista(ficouSem)} (o de antes da junção não fica guardado): cadastre de novo.` : "");
     return { sucesso: true, status: 200, mensagem: `Junção desfeita: a ficha ${sai} voltou com o que era dela.${devolveu}${conferir} A credencial cancelada na junção continua cancelada (peça uma nova via, se precisar).` };
   } catch (e) {
     try { await t.rollback(); } catch (_) { /* já desfeita */ }
@@ -1012,7 +1022,7 @@ async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
     SELECT TOP (@lim) j.JuncaoId, j.MatriculaFica, j.MatriculaSai, CONVERT(varchar(33), j.JuntadaEm, 126) AS JuntadaEm, j.JuntadaPor, u.Nome AS JuntadaPorNome, j.Escopo,
            ${diaBrasiliaSql("j.JuntadaEm")} AS JuntadaDia, ${diaBrasiliaSql("j.DesfeitaEm")} AS DesfeitaDia,
            j.Situacao, CONVERT(varchar(33), j.DesfeitaEm, 126) AS DesfeitaEm, j.MotivoDesfazer, j.Resumo, CASE WHEN j.FichaSai IS NULL THEN 0 ELSE 1 END AS TemArquivo,
-           j.FichaFicaDepois, JSON_VALUE(j.FichaSai, '$.Cpf') AS SaiCpf, JSON_VALUE(j.FichaSai, '$.Email') AS SaiEmail, JSON_VALUE(j.FichaSai, '$.Telefone') AS SaiTelefone,
+           j.FichaFicaDepois, CASE WHEN EXISTS (SELECT 1 FROM OPENJSON(j.FichaFicaAntes) a WHERE a.[key] = N'Cpf') THEN 1 ELSE 0 END AS AntesTemCpf, JSON_VALUE(j.FichaSai, '$.Cpf') AS SaiCpf, JSON_VALUE(j.FichaSai, '$.Email') AS SaiEmail, JSON_VALUE(j.FichaSai, '$.Telefone') AS SaiTelefone,
            CASE WHEN EXISTS (SELECT 1 FROM MembroReferencia o WHERE o.MembroId = j.MatriculaSai) THEN 1 ELSE 0 END AS SaiOcupado,
            m.Nome AS NomeFica, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome, ${COLS_FICHA_SQL}, COUNT(*) OVER () AS Total
     FROM JuncoesFichas j JOIN MembroReferencia m ON m.MembroId = j.MatriculaFica AND m.CriadoEm <= j.JuntadaEm
@@ -1025,7 +1035,7 @@ async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
   const linhas = r.recordset.filter((l) => noEscopoDaPessoa(usuario, l.CongregacaoNome, l.ExtensaoNome)).map((l) => {
     let depois = null;
     try { depois = l.FichaFicaDepois ? JSON.parse(l.FichaFicaDepois) : null; } catch (_) { depois = null; }
-    const sep = l.Situacao === "FEITA" && depois ? separarMexidas(l, depois, { Cpf: l.SaiCpf, Email: l.SaiEmail, Telefone: l.SaiTelefone }) : { ficam: [], voltam: [] };
+    const sep = { depois, ...(l.Situacao === "FEITA" && depois ? separarMexidas(l, depois, { Cpf: l.SaiCpf, Email: l.SaiEmail, Telefone: l.SaiTelefone }) : { ficam: [], voltam: [] }) };
     const mexeu = sep.ficam.length + sep.voltam.length > 0;
     return { l, sep, ...R.estadoDaJuncao({ situacao: l.Situacao, juntadaEm: l.JuntadaEm, temArquivo: !!l.TemArquivo, mexeu, numeroOcupado: l.Situacao === "FEITA" && !!l.SaiOcupado, hoje, dias: DIAS_DESFAZER }) };
   });
@@ -1056,6 +1066,7 @@ async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
       // decisão do responsável de 17/12/2026)
       editadosDepois: geral && estado === "MEXEU" ? R.rotulosDasColunas(sep.ficam) : [],
       voltamParaASai: geral && estado === "MEXEU" ? R.rotulosDasColunas(sep.voltam) : [],
+      ficaSemAoDesfazer: geral && estado === "MEXEU" ? R.rotulosDasColunas(ficaSemAoDesfazer(sep.voltam, (col) => col !== "Cpf" || !!l.AntesTemCpf, sep.depois)) : [],
       podeDesfazer: geral && (estado === "PODE" || estado === "MEXEU") };
   });
   return { itens, total: Math.max(r.recordset.length ? Number(r.recordset[0].Total) : 0, itens.length) };

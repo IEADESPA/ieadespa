@@ -67,14 +67,20 @@
     escolhida = null; motivo = ""; erroMotivo = "";
     ondesfeita();
   }
+  /** o que volta para a ficha que sai e, na que ficou, o de antes da junção — menos o que não fica guardado (o CPF): ela fica sem, e a Geral cadastra de novo */
+  function textoDaVolta(j: JuncaoFeita): string {
+    const aoDeAntes = j.voltamParaASai.filter((x) => !j.ficaSemAoDesfazer.includes(x));
+    return `O que a ${j.fica} recebeu depois da junção e era da ${j.sai} (${emLista(j.voltamParaASai)}) volta para a ${j.sai}.`
+      + (aoDeAntes.length ? ` Na ${j.fica}, ${emLista(aoDeAntes)} ${plural(aoDeAntes.length, "volta", "voltam")} ao de antes da junção.` : "")
+      + (j.ficaSemAoDesfazer.length ? ` A ${j.fica} fica sem ${emLista(j.ficaSemAoDesfazer)} (o de antes não fica guardado): cadastre de novo.` : "");
+  }
   const resto = $derived(Math.max(0, caixa.total - caixa.itens.length));
   const vai = (j: JuncaoFeita) => [
     j.editadosDepois.length
       ? { icone: "pessoas", texto: `As duas fichas voltam como eram (a ${j.fica} e a ${j.sai}), menos o que mudou depois na ${j.fica}: ${emLista(j.editadosDepois)} ${
         plural(j.editadosDepois.length, "fica como está", "ficam como estão")}. Confira as duas fichas depois.` }
       : { icone: "pessoas", texto: `As duas fichas voltam como eram: a ${j.fica} e a ${j.sai}.` },
-    ...(j.voltamParaASai.length ? [{ icone: "transferir", texto: `O que a ${j.fica} recebeu depois da junção e era da ${j.sai} (${emLista(j.voltamParaASai)}) volta para a ${
-      j.sai}; na ${j.fica}, fica o de antes da junção.` }] : []),
+    ...(j.voltamParaASai.length ? [{ icone: "transferir", texto: textoDaVolta(j) }] : []),
     { icone: "transferir", texto: j.registrosMovidos === 0 ? `Nenhum registro passou para a ${j.fica}.`
       : j.registrosMovidos === 1 ? `O registro que passou volta para a ${j.sai}.` : `Os ${j.registrosMovidos} registros que passaram voltam para a ${j.sai}.` },
     { icone: "cartao", texto: "A credencial cancelada na junção continua cancelada." }

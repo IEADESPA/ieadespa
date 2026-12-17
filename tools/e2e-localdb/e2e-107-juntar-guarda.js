@@ -589,7 +589,8 @@ async function principal() {
   await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', 971270, N'UPDATE', 971006, DATEADD(minute, 10, SYSUTCDATETIME()))");
   const gR = await itemDe("geral3", idR);
   ok(jR.status === 200 && gR && gR.podeDesfazer === true && JSON.stringify(gR.editadosDepois) === JSON.stringify(["Igreja anterior"])
-    && JSON.stringify(gR.voltamParaASai) === JSON.stringify(["CPF", "Celular", "E-mail"]), "a lista da Geral oferece o desfazer e diz a verdade: o que fica e o que volta para a outra",
+    && JSON.stringify(gR.voltamParaASai) === JSON.stringify(["CPF", "Celular", "E-mail"]) && JSON.stringify(gR.ficaSemAoDesfazer) === "[]",
+  "a lista da Geral oferece o desfazer e diz a verdade: o que fica e o que volta para a outra (a que ficou não tinha CPF: não perde nada)",
   `${resumo(jR)} ${JSON.stringify(gR)}`);
   const lR = await itemDe("local4", idR);
   ok(lR && lR.podeDesfazer === false && JSON.stringify(lR.voltamParaASai) === "[]" && JSON.stringify(lR.editadosDepois) === "[]", "a secretaria não recebe as listas", JSON.stringify(lR));
@@ -598,8 +599,47 @@ async function principal() {
   ok(dR.status === 200 && vR.length === 2 && vR[1].Email === "contato.novo.e2e107@exemplo.org" && vR[1].Telefone === "(91) 91072-1271" && vR[1].Cpf === CPF_R2S
     && vR[0].Email === "contato.antigo.e2e107@exemplo.org" && vR[0].Telefone === "(91) 91072-1270" && vR[0].Cpf === null && vR[0].IgrejaAnterior === "Mudou também",
   "desfaz: o que era da outra volta para ela, a que ficou volta ao de antes da junção, e o resto que mudou depois fica", `${resumo(dR)} ${JSON.stringify(vR)}`);
-  ok(tem(dR.body && dR.body.mensagem, "tinha recebido depois da junção e era da 971271 (CPF, Celular e E-mail) voltou para a 971271") && tem(dR.body.mensagem, "(Igreja anterior)"),
+  ok(tem(dR.body && dR.body.mensagem, "tinha recebido depois da junção e era da 971271 (CPF, Celular e E-mail) voltou para a 971271") && tem(dR.body.mensagem, "(Igreja anterior)")
+    && !tem(dR.body.mensagem, "ficou sem"),
     "a resposta diz o que voltou para a outra ficha e o que ficou como está", resumo(dR));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== R2-1: as duas com CPF; a que ficou recebe depois o da outra; ao desfazer, ela fica SEM CPF (o de antes não se guarda) e o sistema diz ==");
+  const CPF_C1F = cpfDe(971000290), CPF_C1S = cpfDe(971000291);
+  await ficha(971290, "Cpf Depois Noventa", { criado: "2012-02-02", nasc: "1975-08-08", cpf: CPF_C1F });
+  await ficha(971291, "CPF DEPOIS NOVENTA", { criado: "2024-02-02", nasc: "1975-08-08", cpf: CPF_C1S });
+  const jCpf = await juntar("local4", 971290, 971291);
+  const idCpf = (jCpf.body && jCpf.body.juncaoId) || 0;
+  await q("UPDATE MembroReferencia SET Cpf = @c WHERE MembroId = 971290", { c: CPF_C1S });
+  await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', 971290, N'UPDATE', 971007, DATEADD(minute, 10, SYSUTCDATETIME()))");
+  const gCpf = await itemDe("geral3", idCpf);
+  ok(jCpf.status === 200 && gCpf && gCpf.podeDesfazer === true && JSON.stringify(gCpf.voltamParaASai) === JSON.stringify(["CPF"]) && JSON.stringify(gCpf.ficaSemAoDesfazer) === JSON.stringify(["CPF"]),
+    "antes do clique, a lista da Geral diz que a ficha que ficou vai ficar sem CPF", `${resumo(jCpf)} ${JSON.stringify(gCpf)}`);
+  const lCpf = await itemDe("local4", idCpf);
+  ok(lCpf && JSON.stringify(lCpf.ficaSemAoDesfazer) === "[]", "a secretaria não recebe essa lista", JSON.stringify(lCpf));
+  const dCpf = await F("geral3", "desfazer", { metodo: "POST", corpo: { juncaoId: idCpf, motivo: "conferido no teste" } });
+  const vCpf = await q("SELECT MembroId, Cpf FROM MembroReferencia WHERE MembroId IN (971290, 971291) ORDER BY MembroId");
+  ok(dCpf.status === 200 && vCpf.length === 2 && vCpf[0].Cpf === null && vCpf[1].Cpf === CPF_C1S, "desfaz: o CPF volta para a dona, e a ficha que ficou fica sem CPF", `${resumo(dCpf)} ${JSON.stringify(vCpf)}`);
+  ok(tem(dCpf.body && dCpf.body.mensagem, "A ficha 971290 ficou sem CPF") && tem(dCpf.body.mensagem, "cadastre de novo") && !tem(dCpf.body.mensagem, "ficou o de antes"),
+    "a resposta diz a verdade: a ficha que ficou ficou sem CPF, e pede para cadastrar de novo", resumo(dCpf));
+  const trilhaC = await L.um("SELECT TOP 1 DadosDepois FROM AuditLog WHERE Tabela = N'JuncoesFichas' AND RegistroId = @id AND Acao = N'Desfez a junção de fichas'", { id: idCpf });
+  ok(trilhaC && tem(trilhaC.DadosDepois, "\"ficouSemNaFica\":[\"CPF\"]") && !tem(trilhaC.DadosDepois, CPF_C1F) && !tem(trilhaC.DadosDepois, CPF_C1S)
+    && !tem(trilhaC.DadosDepois, CPF_C1F.slice(-4)), "a trilha da junção registra que ela ficou sem CPF, sem o número", JSON.stringify(trilhaC));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== R2-2: a própria ficha não manda a dupla à Geral pela data de admissão (a regra é uma só: uma data, junta; datas diferentes, só a Geral) ==");
+  tok.dona = () => L.sessao(971280, { via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: [CONG], permissoes: PERM });
+  tok.geralDona = () => L.sessao(971282, { via: "SENHA", fator: fator(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: PERM });
+  await par(971280, "Dona Da Ficha Oitenta", "1976-09-09");
+  await comAdm(971280, null);
+  await par(971282, "Geral Dona Oitenta Dois", "1976-10-10");
+  await comAdm(971283, "2016-05-16");
+  const bloq = async (quem, a) => ((await F(quem, "comparar", { query: { a, b: a + 1 } })).body || {}).bloqueios || [];
+  const bDona = await bloq("dona", 971280), bGeralDona = await bloq("geralDona", 971282);
+  ok(bDona.length === 1 && /própria ficha/.test(bDona[0]), "a secretaria dona de uma das fichas (uma data só): só o bloqueio da própria ficha", JSON.stringify(bDona));
+  ok(bGeralDona.length === 1 && /própria ficha/.test(bGeralDona[0]), "a Geral dona de uma das fichas (datas diferentes): só o bloqueio da própria ficha", JSON.stringify(bGeralDona));
+  const bColega = await bloq("local4", 971280);
+  ok(bColega.length === 0, "a colega da mesma congregação junta essa dupla sem bloqueio", JSON.stringify(bColega));
 }
 
 principal().then(() => fim("e2e-107 (juntar fichas: o contato único e o que a junção guarda)"))

@@ -5,6 +5,7 @@
 // Travas (sp_getapplock, na ordem turma -> pessoa, nunca o contrário): "seminario_turma_<id>" para o que muda a turma (inscrever, lançar, encerrar, reabrir, cancelar a
 // inscrição) e "seminario_pessoa_<id>" para o que muda o percurso da pessoa (matrícula no curso, conclusão, aproveitamento — e o lançamento que tira um "aprovado").
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const regra = require("./seminario");
 const afm = require("./afm");
 const { obterTrava } = require("./financeiroSeguro");
@@ -28,9 +29,6 @@ const sha256 = (texto) => require("crypto").createHash("sha256").update(String(t
 const seloDoConteudo = (hash) => String(hash).slice(0, 12).toUpperCase();
 const ROTULO_NATUREZA = { DIPLOMA_AFM: "Diploma", HISTORICO: "Histórico escolar", DECLARACAO: "Declaração de matrícula" };
 
-async function fecharTransacao(t, ok) {
-  try { if (ok) await t.commit(); else await t.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 // `fazer(t)` numa transação com as travas pedidas (na ordem dada). Sem a trava (espera esgotada) devolve "mudou".
 async function comTravas(pool, recursos, fazer) {
   const t = new sql.Transaction(pool);

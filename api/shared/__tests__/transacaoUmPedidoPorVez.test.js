@@ -45,7 +45,7 @@ const pool = { request: () => new Request(null), release: jest.fn() };
 jest.mock("../db", () => ({ ...jest.requireActual("../db"), sql: mockSql }));
 jest.mock("../credencialPessoa", () => ({ confirmarCredencial: jest.fn(async () => ({ ok: true, via: "SENHA" })), respostaDaRecusa: jest.fn() }));
 
-const { desfazerTransacao: desfazer } = require("../db");
+const { desfazerTransacao: desfazer } = require("../transacao");
 const mudancas = require("../estruturaMudancasDb");
 const { naTransacao: naTransacaoDoMapa } = require("../estruturaMapaDb");
 const { naTransacao: naTransacaoDaAgenda } = require("../estruturaAgendaDb");

@@ -21,6 +21,7 @@
 const auth = require("../shared/auth");
 const { registrarAuditoriaNaTransacao } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const estatuto = require("../shared/estatuto");
 const abandonoDigital = require("../shared/abandonoDigital");
 const canais = require("../shared/canais");
@@ -136,7 +137,7 @@ module.exports = async function (context, req) {
     const aberto = await rq().input("id", sql.Int, membroId).input("tipo", sql.NVarChar(20), tipo)
       .query(`SELECT TOP 1 ProcedimentoId FROM ProcedimentosAbandono WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @id AND Tipo = @tipo AND Status = 'NOTIFICADO'`);
     if (aberto.recordset.length > 0) {
-      await transacao.rollback();
+      await desfazerTransacao(transacao);
       context.res = { status: 200, body: { sucesso: false, mensagem: "Já existe um procedimento em aberto (notificado) para este membro." } };
       return;
     }
@@ -169,7 +170,7 @@ module.exports = async function (context, req) {
     });
     await transacao.commit();
   } catch (erro) {
-    try { await transacao.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transacao);
     throw erro;
   }
 

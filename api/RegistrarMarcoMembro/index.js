@@ -9,6 +9,7 @@
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const { pessoaAlcancavel, exigirGeral } = require("../shared/escopoRotas");
 const { dataISOValida } = require("../shared/escopoFichas");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
@@ -81,7 +82,7 @@ module.exports = async function (context, req) {
       const ja = await new sql.Request(t).input("m", sql.Int, membroId).input("tipo", sql.NVarChar(30), tipoCat.codigo)
         .query(`SELECT TOP 1 MarcoId FROM MarcosMembro WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @m AND Tipo = @tipo`);
       if (ja.recordset.length) {
-        await t.rollback();
+        await desfazerTransacao(t);
         context.res = { status: 409, body: { sucesso: false, mensagem: `Esta pessoa já tem o marco "${tipoCat.nome}" (é único): corrija o que existe em vez de lançar outro.` } };
         return;
       }
@@ -101,7 +102,7 @@ module.exports = async function (context, req) {
     marcoId = result.recordset[0].MarcoId;
     await t.commit();
   } catch (e) {
-    try { await t.rollback(); } catch (x) { /* já encerrada */ }
+    await desfazerTransacao(t);
     throw e;
   }
 

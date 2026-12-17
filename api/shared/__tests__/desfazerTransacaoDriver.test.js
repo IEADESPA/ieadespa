@@ -1,4 +1,4 @@
-// A issue #200 (item 3; o M2 do portão do PR #199, 17/12/2026): o `desfazerTransacao` (shared/db.js) usa dois campos internos do driver, a
+// A issue #200 (item 3; o M2 do portão do PR #199, 17/12/2026): o `desfazerTransacao` (shared/transacao.js) usa dois campos internos do driver, a
 // conexão da transação (`_acquiredConnection`) e o pool (`parent.release`). Os outros testes imitam o driver e repetem esses nomes: numa
 // atualização do `mssql` que mude o campo, o `desfazerTransacao` acharia `undefined`, voltaria calado e a transação recusada ficaria aberta de
 // novo (a #197), com os testes verdes. Aqui as classes são as DE VERDADE (mssql: Transaction, Request, ConnectionPool; o pool do tarn); só o fio é
@@ -51,7 +51,7 @@ jest.mock("tedious", () => {
 });
 
 const sql = require("mssql");
-const { desfazerTransacao } = require("../db");
+const { desfazerTransacao, fecharTransacao } = require("../transacao");
 
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const pools = [];
@@ -151,4 +151,56 @@ test("o banco já desfez sozinho (XACT_ABORT): o driver soltou a conexão; o des
   const ids = new Set();
   await Promise.all([1, 2, 3].map(() => naTransacao(pool, async (t) => { ids.add(t._acquiredConnection.id); await new sql.Request(t).query("SELECT y"); }, desfazerTransacao)));
   expect(ids.size).toBe(3);
+});
+
+// O fecharTransacao(t, ok) (os módulos que fecham a transação num lugar só): com ok, o commit; sem, o desfazerTransacao. Antes, 14 módulos engoliam
+// também a falha do COMMIT: o commit recusado (um pedido ainda em curso) deixava a transação aberta, e a tela dizia "gravado" sem ter gravado.
+const fecharAntigo = async (t, ok) => { try { if (ok) await t.commit(); else await t.rollback(); } catch (_) { /* o padrão de antes da #200 */ } };
+async function comPedidoSolto(pool) {
+  const t = new sql.Transaction(pool);
+  await t.begin();
+  new sql.Request(t).query("SELECT solto").catch(() => {});
+  await espera(5);
+  return t;
+}
+
+test("controle: o fechar de antes engolia o commit recusado — a transação ficava ABERTA e ninguém sabia", async () => {
+  const pool = await novoPool();
+  await expect(fecharAntigo(await comPedidoSolto(pool), true)).resolves.toBeUndefined();
+  await espera(ATRASO_MS * 3);
+  expect(abertas()).toHaveLength(1);
+  expect(pool.pool.numUsed()).toBe(1);
+});
+
+test("o fecharTransacao com ok: o commit recusado desfaz a transação e o erro sobe (nunca 'gravado' sem gravar)", async () => {
+  const pool = await novoPool();
+  await expect(fecharTransacao(await comPedidoSolto(pool), true)).rejects.toMatchObject({ code: "EREQINPROG" });
+  await espera(ATRASO_MS * 3);
+  expect(abertas()).toEqual([]);
+  expect(pool.pool.numUsed()).toBe(0);
+});
+
+test("o fecharTransacao sem ok desfaz com o rollback de verdade; com ok grava; nenhuma conexão fechada à toa", async () => {
+  const pool = await novoPool();
+  const t1 = new sql.Transaction(pool);
+  await t1.begin();
+  await new sql.Request(t1).query("SELECT a");
+  await fecharTransacao(t1, false);
+  const t2 = new sql.Transaction(pool);
+  await t2.begin();
+  await new sql.Request(t2).query("SELECT b");
+  await fecharTransacao(t2, true);
+  expect(abertas()).toEqual([]);
+  expect(fechadas()).toEqual([]);
+  expect(pool.pool.numUsed()).toBe(0);
+});
+
+test("o emTransacao (shared/transacaoCurta.js): o commit recusado desfaz a transação e o erro sobe", async () => {
+  const { emTransacao } = require("../transacaoCurta");
+  const pool = await novoPool();
+  await expect(emTransacao(pool, async ({ rq }) => { rq().query("SELECT solto").catch(() => {}); await espera(5); return { feito: true }; }))
+    .rejects.toMatchObject({ code: "EREQINPROG" });
+  await espera(ATRASO_MS * 3);
+  expect(abertas()).toEqual([]);
+  expect(pool.pool.numUsed()).toBe(0);
 });

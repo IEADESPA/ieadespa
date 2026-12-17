@@ -6,7 +6,8 @@
 // seguinte já nasce com o perfil novo (shared/acessoPeloCargo.js), como a tela de Permissões faz quando o cargo muda. Os cargos da Geral guardam o perfil,
 // mas o acesso deles segue pela Lideranca (a tela de Permissões), como na F5: ali nenhuma sessão cai.
 const auth = require("./auth");
-const { sql, desfazerTransacao } = require("./db");
+const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
@@ -79,9 +80,9 @@ async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
   try {
     const rq = () => new sql.Request(t).input("id", sql.Int, cargoId);
     const cargo = (await rq().query(`SELECT CargoId, Nome, Nivel, Posicoes FROM EstruturaCargos WITH (UPDLOCK, HOLDLOCK) WHERE CargoId = @id AND Ativo = 1`)).recordset[0];
-    if (!cargo) { fechou = true; await t.rollback(); return { erro: { status: 404, body: { sucesso: false, mensagem: "Cargo não encontrado." } } }; }
+    if (!cargo) { fechou = true; await desfazerTransacao(t); return { erro: { status: 404, body: { sucesso: false, mensagem: "Cargo não encontrado." } } }; }
     if (modulos.some((m) => soVe(cargo).includes(m))) {
-      fechou = true; await t.rollback();
+      fechou = true; await desfazerTransacao(t);
       return { erro: { status: 409, body: { sucesso: false, mensagem: `O ${cargo.Nome} só vê o Financeiro: o módulo inteiro não entra no cargo.` } } };
     }
     const antes = naOrdem((await rq().query(`SELECT Modulo FROM EstruturaPerfis WHERE CargoId = @id`)).recordset.map((l) => l.Modulo));

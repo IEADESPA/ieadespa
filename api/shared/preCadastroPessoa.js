@@ -4,6 +4,7 @@
 // O código do link nunca fica guardado (só o resumo SHA-256); a página pública só vê o primeiro nome e o que falta — nunca o CPF, o e-mail ou a congregação.
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regras = require("./preCadastro");
 const pdb = require("./preCadastroDb");
 const { registrarAuditoria } = require("./auditoria");
@@ -29,11 +30,11 @@ async function pedir(pool, { id, por }) {
   try {
     const l = (await new sql.Request(t).input("id", sql.Int, id)
       .query(`SELECT Situacao, Email, Nome, Pendencias, PedidoPessoaEm, PedidoPessoaRespondidoEm, PedidoPessoaExpiraEm FROM PreCadastros WITH (UPDLOCK, HOLDLOCK) WHERE PreCadastroId = @id`)).recordset[0];
-    if (!l) { await t.rollback(); return { sucesso: false, mensagem: regras.MSG.NAO_EXISTE }; }
-    if (l.Situacao !== "PENDENTE") { await t.rollback(); return { sucesso: false, conflito: true, mensagem: "Só o pré-cadastro com dado faltando vai para a própria pessoa." }; }
-    if (!l.Email) { await t.rollback(); return { sucesso: false, mensagem: "Este pré-cadastro não tem e-mail: complete você mesma, ou peça o e-mail à pessoa." }; }
+    if (!l) { await desfazerTransacao(t); return { sucesso: false, mensagem: regras.MSG.NAO_EXISTE }; }
+    if (l.Situacao !== "PENDENTE") { await desfazerTransacao(t); return { sucesso: false, conflito: true, mensagem: "Só o pré-cadastro com dado faltando vai para a própria pessoa." }; }
+    if (!l.Email) { await desfazerTransacao(t); return { sucesso: false, mensagem: "Este pré-cadastro não tem e-mail: complete você mesma, ou peça o e-mail à pessoa." }; }
     const falta = faltaDaPessoa(l.Pendencias);
-    if (!falta.length) { await t.rollback(); return { sucesso: false, mensagem: "O que falta aqui não é a pessoa que completa (é a secretaria)." }; }
+    if (!falta.length) { await desfazerTransacao(t); return { sucesso: false, mensagem: "O que falta aqui não é a pessoa que completa (é a secretaria)." }; }
     await new sql.Request(t).input("id", sql.Int, id).input("por", sql.Int, por).input("h", sql.Char(64), resumo(token)).input("dias", sql.Int, DIAS)
       .query(`UPDATE PreCadastros SET PedidoPessoaEm = SYSUTCDATETIME(), PedidoPessoaPor = @por, PedidoPessoaTokenHash = @h,
                 PedidoPessoaExpiraEm = DATEADD(day, @dias, SYSUTCDATETIME()), PedidoPessoaRespondidoEm = NULL, AtualizadoEm = SYSUTCDATETIME()
@@ -42,7 +43,7 @@ async function pedir(pool, { id, por }) {
     await registrarAuditoria({ tabela: "PreCadastros", registroId: id, acao: "Pediu à pessoa que complete o cadastro (e-mail)", usuarioId: por, dadosDepois: { falta } });
     return { sucesso: true, token, email: l.Email, nome: l.Nome, falta };
   } catch (e) {
-    try { await t.rollback(); } catch (x) { /* já encerrada */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }
@@ -82,18 +83,18 @@ async function completar(pool, { token, campos }) {
       .query(`SELECT PreCadastroId, Nome, Cpf, Email, Telefone, CONVERT(varchar(10), DataNascimento, 120) AS DataNascimento, Sexo, EstadoCivil, CongregacaoId, Pendencias
               FROM PreCadastros WITH (UPDLOCK, HOLDLOCK) WHERE PedidoPessoaTokenHash = @h AND PedidoPessoaExpiraEm > SYSUTCDATETIME()
                 AND PedidoPessoaRespondidoEm IS NULL AND Situacao = N'PENDENTE'`)).recordset[0];
-    if (!l) { await t.rollback(); return { sucesso: false, naoExiste: true }; }
+    if (!l) { await desfazerTransacao(t); return { sucesso: false, naoExiste: true }; }
     id = l.PreCadastroId;
     const falta = faltaDaPessoa(l.Pendencias);
     const novo = { nome: l.Nome, cpf: l.Cpf ? String(l.Cpf).trim() : null, email: l.Email, telefone: l.Telefone, dataNascimento: l.DataNascimento || null,
       sexo: l.Sexo ? String(l.Sexo).trim() : null, estadoCivil: l.EstadoCivil, congregacaoId: l.CongregacaoId == null ? null : Number(l.CongregacaoId) };
     for (const k of falta) {
       const v = c[k];
-      if (v === undefined || v === null || String(v).trim() === "") { await t.rollback(); return { sucesso: false, mensagem: `Preencha ${ROTULO[k]}.` }; }
+      if (v === undefined || v === null || String(v).trim() === "") { await desfazerTransacao(t); return { sucesso: false, mensagem: `Preencha ${ROTULO[k]}.` }; }
       novo[k] = v;
     }
     const lido = regras.lerEntrada(novo, { hojeISO: hojeBrasilia() });
-    if (!lido.ok) { await t.rollback(); return { sucesso: false, mensagem: lido.mensagem }; }
+    if (!lido.ok) { await desfazerTransacao(t); return { sucesso: false, mensagem: lido.mensagem }; }
     const d = lido.dados;
     await new sql.Request(t).input("id", sql.Int, id).input("cpf", sql.Char(11), d.cpf).input("nasc", sql.Date, d.dataNascimento).input("sexo", sql.NChar(1), d.sexo)
       .input("ec", sql.NVarChar(20), d.estadoCivil)
@@ -101,7 +102,7 @@ async function completar(pool, { token, campos }) {
                 PedidoPessoaRespondidoEm = SYSUTCDATETIME(), AtualizadoEm = SYSUTCDATETIME() WHERE PreCadastroId = @id`);
     await t.commit();
   } catch (e) {
-    try { await t.rollback(); } catch (x) { /* já encerrada */ }
+    await desfazerTransacao(t);
     throw e;
   }
   await registrarAuditoria({ tabela: "PreCadastros", registroId: id, acao: "A pessoa completou o próprio cadastro (link do e-mail)", usuarioId: null, dadosDepois: { pelaPessoa: true } });

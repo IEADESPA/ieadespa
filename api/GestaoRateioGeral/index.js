@@ -20,6 +20,7 @@
 const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const { round2 } = require("../shared/tesouraria");
 const { mesReferenciaValido, idOpcional, obterTrava } = require("../shared/financeiroSeguro");
 const { REPASSE_DO_DISTRITO } = require("../shared/distritos");
@@ -124,14 +125,14 @@ module.exports = async function (context, req) {
     try {
       // O resultado do sp_getapplock é conferido: espera esgotada (negativo) não segue como se tivesse travado.
       if (!(await obterTrava(r, "RateioGeral"))) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 409, body: { sucesso: false, mensagem: "Já existe um fechamento de Rateio Geral em andamento — aguarde e confira o resultado antes de tentar de novo." } };
         return;
       }
 
       const itens = await buscarPendentes(r);
       if (itens.length === 0) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: "Nada pendente no malote — todos os repasses liberados já foram rateados." } };
         return;
       }
@@ -182,7 +183,7 @@ module.exports = async function (context, req) {
         }
       };
     } catch (erro) {
-      try { await transaction.rollback(); } catch (e2) { /* já pode ter sido revertida */ }
+      await desfazerTransacao(transaction);
       context.log.error("Falha ao fechar Rateio Geral:", erro.message);
       context.res = { status: 500, body: { sucesso: false, mensagem: "Falha ao fechar o Rateio Geral — nada foi alterado. Avise a equipe técnica." } };
     }

@@ -16,6 +16,7 @@ const auth = require("../shared/auth");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const storage = require("../shared/storage");
 const cnab240 = require("../shared/cnab240");
 const { idOpcional, lerBase64, obterTrava } = require("../shared/financeiroSeguro");
@@ -80,14 +81,14 @@ module.exports = async function (context, req) {
   const divergentes = [];
   try {
     if (!(await obterTrava(r, "PagamentoSaida"))) {
-      await transaction.rollback();
+      await desfazerTransacao(transaction);
       context.res = { status: 409, body: { sucesso: false, mensagem: "Há um pagamento ou uma geração de remessa em andamento — aguarde alguns segundos e processe o retorno de novo." } };
       return;
     }
     // Quem esperou a trava pode ter chegado depois de outro processamento do MESMO retorno (duplo clique): a situação da remessa é lida de novo, já com a trava.
     const atual = await r().input("id", sql.Int, id).query(`SELECT * FROM RemessasBancarias WHERE RemessaId = @id`);
     if (atual.recordset.length === 0 || atual.recordset[0].Status === "PROCESSADA") {
-      await transaction.rollback();
+      await desfazerTransacao(transaction);
       context.res = { status: 200, body: { sucesso: false, mensagem: "Esta remessa já teve o retorno processado." } };
       return;
     }
@@ -148,7 +149,7 @@ module.exports = async function (context, req) {
       .query(`UPDATE RemessasBancarias SET Status = 'PROCESSADA', ProcessadoPor = @processadoPor, ProcessadoEm = SYSUTCDATETIME(), ArquivoRetornoUrl = @arquivoRetornoUrl WHERE RemessaId = @id`);
     await transaction.commit();
   } catch (erro) {
-    try { await transaction.rollback(); } catch (e2) { /* já pode ter sido revertida */ }
+    await desfazerTransacao(transaction);
     context.log.error("Falha ao processar o retorno da remessa:", erro.message);
     context.res = { status: 500, body: { sucesso: false, mensagem: "Falha ao processar o retorno — nada foi alterado. Avise a equipe técnica." } };
     return;

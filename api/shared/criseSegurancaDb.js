@@ -13,6 +13,7 @@
 // `limite` = 429.
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const cs = require("./criseSeguranca");
 const com = require("./comunicacaoDb");
@@ -42,7 +43,6 @@ const contagem = (x) => Number((((x && x.recordset) || [])[0] || {}).n) || 0;
 const mesmo = (a, b) => a != null && b != null && Number(a) === Number(b);
 // "23/10/2026 às 14:30" no horário de Brasília (UTC-3, sem horário de verão desde 2019)
 function dataHoraBr(d) { const s = minutoBrasilia(d); return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} às ${s.slice(11, 16)}`; }
-async function fecharTransacao(t, ok) { try { if (ok) await t.commit(); else await t.rollback(); } catch (e) { /* já encerrada */ } }
 // A auditoria guarda só o id e o código do ato (nunca o texto do motivo, da manifestação, do pedido da imprensa nem nomes).
 async function auditar(tabela, registroId, acao, usuarioId) {
   await registrarAuditoria({ tabela, registroId: registroId || 0, acao, usuarioId: usuarioId || null, dadosDepois: {} });

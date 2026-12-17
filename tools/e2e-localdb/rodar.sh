@@ -196,7 +196,7 @@ case "$1" in
     ;;
   preparar-173)
     # FASE 10 (12/11/2026): a partir da base "cenario-172", aplica a 173 duas vezes (a votação vinculante com o tipo: proposta ou escolha); salva "cenario-173"
-    # (e2e-83 monta o próprio cenário e roda a 173 de novo sobre votações antigas).
+    # (o e2e-83 rodava nela; desde a 179 a votação vinculante lê as pendências de cadastro e ele roda na cenario-prod-membros: a issue #185).
     cd "$AQUI"
     base restaurar cenario-172
     migrar 173 2

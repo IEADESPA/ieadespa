@@ -1,7 +1,8 @@
 // e2e-83-votacao.js — migração 173 (FASE 10, 12/11/2026, decisão do responsável e do Presidente): a votação vinculante sabe o que aprova. Antes, a apuração
 // olhava só a opção MAIS VOTADA, qualquer que fosse: um "Não" vencendo com folga saía "Aprovado". Agora: PROPOSTA (cada opção aprova, rejeita ou é voto em branco,
 // que não conta; aprovada quando quem aprova atinge o quórum sobre os válidos) e ESCOLHA (ganha a mais votada, sem quórum; empate = a mesa decide). Handlers e
-// banco REAIS sobre a base "cenario-173" (`bash rodar.sh preparar-173`); monta o próprio cenário (pessoas 9901+ num público próprio).
+// banco REAIS sobre a base "cenario-prod-membros" (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-83-votacao.js`); monta o próprio cenário (pessoas 9901+
+// num público próprio). Na "cenario-173" ele para no meio: desde 18/11/2026 a votação vinculante confere as pendências de cadastro (FichasPendencias, da 179).
 const { spawnSync } = require("child_process");
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool, path } = L;
@@ -104,4 +105,5 @@ const papeisNoBanco = async (id) => (await q(`SELECT o.Papel FROM OpcoesEnquete 
   ok(l.ResultadoAprovado === true && !l.ApuradaEm, "o resultado já gravado da antiga NÃO muda (fica para conferir) e ela segue marcada como apurada pela regra antiga");
   ok((await linha(nomes)).TipoApuracao === "ESCOLHA" && (await papeisNoBanco(nomes)).every((x) => x === null), "a antiga com nomes vira escolha, sem papéis");
   fim("e2e-83 votação vinculante (migração 173)");
-})().catch((e) => { console.log("ERRO", e.message); fim("e2e-83 (abortado)"); });
+// o roteiro que para no meio conta como falha (antes, o fim() devolvia o código 0: a issue #185)
+})().catch((e) => { console.log("ERRO", e.message); ok(false, "o roteiro parou no meio", String(e && e.message)); fim("e2e-83 (abortado)"); });

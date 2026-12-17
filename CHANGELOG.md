@@ -4,6 +4,41 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 17/12/2026
+
+Foram à produção a Estrutura (PR #177), as rotas da API (PR #179), o cabeçalho do site (PR #180) e um conserto de testes (PR #184).
+
+- **Depois da publicação, recarregue a tela** (F5; no aplicativo instalado, feche e abra de novo): a Estrutura é um módulo novo.
+- **Estrutura (#87), o módulo novo:** cada congregação e cada área ganha a sua ficha (o número, o endereço com o bairro da lista, o
+  telefone da secretaria), os cultos e os pontos de culto, o mapa dos membros por bairro e a diretoria com os cargos. Quem põe no
+  cargo é quem tem a Estrutura naquele lugar, nunca a si mesmo, e confirma com a senha. A pessoa aceita o termo de posse com a senha
+  dela (no celular ou no balcão); o Presidente e o Secretário Geral assinam em lote, e o QR do PDF confere que o termo é verdadeiro.
+- **O acesso pelo cargo:** com o termo aceito e 90 dias de membro, o cargo dá o acesso do perfil dele (Membros, Financeiro e
+  Estrutura), que a Geral ajusta em Perfis de acesso; o pastor de área só vê o cadastro. O acesso acaba sozinho no fim do mandato.
+- **Só a Geral:** a agenda padrão e a regra das ceias gerais, os modelos do termo, os bairros da cidade, as áreas e os números, a
+  congregação nova, mudar de área e fechar com data, e a virada do ano dos dirigentes e dos pastores de área.
+- **O site:** cada congregação mostra os cultos da agenda.
+- **LGPD:** o termo de posse guarda o CPF mascarado e se apaga 5 anos depois do fim do mandato; "Meus dados" traz os cargos e os
+  termos da pessoa; o mapa mostra a casa de cada membro só a quem vê o cadastro; a medida cautelar que suspende o acesso tira também
+  o acesso pelo cargo, e enquanto ela existir só a Geral põe a pessoa num cargo.
+- **Pedido de carta (#99):** dois endereços da API voltaram a ser atendidos pela parte certa do sistema. Nada muda na tela.
+- **Site, o cabeçalho (#101, #140):** o cabeçalho do site cabe na tela em toda largura, do celular ao computador: no notebook e
+  no tablet o menu não passa mais da tela (fica no botão de menu), o logotipo não some e "Nossa História" não quebra com o
+  "Quero me cadastrar" ligado, e com a leitura fácil ("A+") o próprio botão "A+" e a chave do tema ficam sempre à vista.
+
+## 16/12/2026
+
+Foram à produção o Financeiro no celular (PR #171), o conserto do teste de telas (PR #175) e duas provas novas do Financeiro (PR #178).
+
+- **Financeiro no celular (#163):** tudo o que se faz no Financeiro pelo computador agora também se faz pelo celular: o lote da
+  gráfica inteiro (cadastrar, a chegada, os blocos que vieram e a trilha), as pílulas e os números dos blocos, o dia do lançamento,
+  corrigir e desfazer uma folha, os totais do mês, o livro do caixa, os 3 números dos saldos e dos repasses, o recibo de cada
+  repasse aceito, as entradas e as saídas dos departamentos e o "Vendo" dos saldos de abertura. O que saía cortado nessas telas foi
+  acertado.
+- **Teste de telas do CI (#115):** voltou a comparar com a versão que está no ar. Agora ele só fica vermelho quando uma tela muda de
+  verdade.
+- **Manual (#151):** o manual curto da tesouraria da congregação e o passo a passo (POP) de lançar e repassar.
+
 ## 15/12/2026 (à tarde)
 
 Foram à produção o Membros no celular (PR #170), as datas no dia de Belém (PR #173) e o "Meus vínculos" da secretária (PR #174).

@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (15/12/2026)
+## Status atual (17/12/2026)
 
 - Fase: Execução
-- % concluído: cerca de 72% (estimativa)
+- % concluído: cerca de 78% (estimativa)
 - Próximo marco: Membros na produção — 18/12/2026
-- Atrasos / alertas: em 15/12 foram à produção o lote da gráfica (#155, PR #166), a 2ª leva do Financeiro (#125 a #129, #134, #135, PR #169), o Membros no celular (#163, PR #170), as datas no dia de Belém (#161, PR #173) e o "Meus vínculos" da secretária (#144, PR #174). Com isso, o Financeiro do lançamento está todo na produção; o Financeiro no celular (#163, PR #171) está aprovado e espera a main e o OK dele. A Estrutura (#87) NÃO passou no portão de 15/12 (3 bloqueios de acesso: pôr a si mesmo no cargo, a medida cautelar e a mescla): as correções estão em andamento. Depois: o reabrir do mês (#159, regras decididas em 15/12) e as despesas da congregação (#137, em janeiro). O ensaio da importação (#79) é a última tarefa do mês (28/12); a importação real é em 30/12. O teste de telas do CI continua falhando desde 10/12 (#115). As 9 atualizações do site estão no PR #136, esperando o OK dele. Desde 15/12, só 2 agentes ao mesmo tempo (a cota acabou no meio do dia).
+- Atrasos / alertas: em 16/12 foram à produção o Financeiro no celular (#163, PR #171), o conserto do teste de telas (#115, PR #175, que voltou a ficar verde) e as provas do Financeiro (#168, PR #178). Em 17/12, a Estrutura (#87, PR #177), as rotas da API (#99, PR #179), o cabeçalho do site (#101 e #140, PR #180) e o conserto do e2e-216 (#181, PR #184). Com isso, os 3 módulos do lançamento (Membros, Financeiro e Estrutura) estão na produção. Falta o reabrir do mês (#159, PR #176, aprovado e com o OK dele): o teste de telas está sendo refeito depois da Estrutura e ele vai à produção em seguida. Em 17/12 ele não conseguiu lançar um dízimo: na produção não há bloco de recibo cadastrado e nada de 2026 entra (a virada); a tela vai passar a explicar isso (#187, must). Depois: a Estrutura no celular (#163), o falso vermelho do teste de telas (#183) e as despesas da congregação (#137, em janeiro). O ensaio da importação (#79) é a última tarefa do mês (28/12); a importação real é em 30/12. Desde 17/12, 3 agentes ao mesmo tempo (ordem dele).
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está

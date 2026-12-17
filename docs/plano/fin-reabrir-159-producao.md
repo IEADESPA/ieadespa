@@ -10,7 +10,8 @@ dia em que foi lançado, como já é hoje.
 Fecha #159. O ramo saiu da `main` de 16/12 (`a555037b`, com o PR #171 do Financeiro no celular; a mescla é o `47db2b6f`). Depois
 dela, a `main` foi trazida para o ramo mais três vezes: em 16/12, com o PR #178 (a #168, `6ef49f2d`, abaixo) e com a linha do
 `MUDANCAS.md` (`a77f66db`); em **17/12/2026**, com o PR #177 (a Estrutura), o #179 (as rotas) e o #180 (o site), na mescla
-**`737f4be1`** (a `main` em `2ad692d3`). Nessa última, os conflitos foram só nos arquivos gerados do `app/svelte` (`carimbo.json`,
+**`737f4be1`** (a `main` em `2ad692d3`), e depois com o PR #184 (só os roteiros do e2e, `5bbdf4ac`) e com documentos de gestão
+(`ca14a8b6` e `e35b7de8`, a `main` em `f59af389`). Na `737f4be1`, os conflitos foram só nos arquivos gerados do `app/svelte` (`carimbo.json`,
 `financeiro.js` e `telas.css`, refeitos com o `npm run build` do `front/` mesclado: saem iguais aos da `main`, fora as mudanças desta
 tarefa, e o `npm run conferir` confere) e na base do teste de telas (refeita, no item 5 de "Antes de mesclar"). Nenhum arquivo do
 Financeiro mudou na `main`.
@@ -172,7 +173,7 @@ que mudou no ramo foram os arquivos gerados do `app/svelte` (refeitos com o buil
 | Todas as provas das telas do Financeiro juntas (`tools/front-financeiro/navegador.js`, sem `SO`), no Edge sem janela (`--disable-gpu`) | **2.593/2.593** |
 | Os 22 roteiros do Financeiro, um a um, com a base restaurada (LocalDB do Financeiro, base `cenario-200`), de novo depois do PR #184, que mudou o relógio do e2e (`shim-mssql.js`: o `DEFAULT` criado com o relógio desviado) | e2e-159 **119/119**, e2e-155 **95/95**, e2e-200 **161/161**, e2e-200j **17/17**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-213-financeiro-rateio **98/98**, e2e-213-financeiro-tesouro **81/81**, e2e-214 **61/61**, e2e-215 **62/62**, e2e-216 **33/33** (a correção da #181), e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42**, e2e-303b **93/93**; todos com a saída 0 |
 | e2e-181 (o relógio no banco), trazido pelo PR #184 | **4/4** |
-| O teste de telas do CI (`Sistema - testes de tela (vD.1)`, modo rápido), refeita a base pelos passos 1 a 5 do `tools/csp-e2e/README.md` | contra a base da `main` (`a4f5c31d`), na ponta `737f4be1` (a execução 196, `50082755807`): no notebook, **1.095 iguais, 0 divergências**; no celular, **164 iguais, 0 divergências**; 0 violação de CSP e nada "só na versão nova", como na 193 (a #159 não muda o que o teste percorre). A base passou a `737f4be1` (o commit `5c712da8`); com ela, a conferência (a execução `50099757323`): rodando. Nas duas, as falhas do equipamento de sempre (`geral:559` e `membro:180`; no celular, `membro:201`: tempo esgotado no navegador), também na base |
+| O teste de telas do CI (`Sistema - testes de tela (vD.1)`, modo rápido), refeita a base pelos passos 1 a 5 do `tools/csp-e2e/README.md` | contra a base da `main` (`a4f5c31d`), na ponta `737f4be1` (a execução 196, `50082755807`): no notebook, **1.095 iguais, 0 divergências**; no celular, **164 iguais, 0 divergências**; 0 violação de CSP e nada "só na versão nova", como na 193 (a #159 não muda o que o teste percorre). A base passou a `737f4be1` (o commit `5c712da8`); com ela, a conferência (a execução 198, `50099757323`, na ponta `5c712da8`): no notebook, **1.095 iguais, 0 divergências**; no celular, **164 iguais, 0 divergências**; 0 violação de CSP, código 0. Nas duas, as falhas do equipamento de sempre (`geral:559` e `membro:180`; no celular, `membro:201`: tempo esgotado no navegador), também na base |
 
 ### Na entrega e no portão (16/12/2026)
 
@@ -217,8 +218,9 @@ foram conferidos também em foto, no padrão dos cartões e das marcas de hoje.
 
 - **O tempo:** estimado 6 h (o plano); real **~1,2 h** na 1ª entrega (das 10h25 às 11h35 de 16/12/2026), **~1,7 h** nas correções
   do portão (das 12h10 às 13h50), **~0,7 h** nas da reconferência (das 14h15 às 14h55) e **~0,2 h** na base do teste de telas
-  (a regra do PR #175; o resto foi a máquina do CI, cerca de 3 h em três execuções), **~3,8 h** ao todo, pelo diário e pelos
-  commits; o plano, das 09h26, é à parte.
+  (a regra do PR #175; o resto foi a máquina do CI, cerca de 3 h em três execuções), **~3,8 h** até 16/12; em 17/12, **~0,8 h** na
+  mescla da `main` (as 4 mesclas, as provas de novo, a base do teste de telas e este texto; das 11h59 às 14h40, e o resto foi a espera
+  do CI, cerca de 2,5 h em duas execuções), **~4,6 h** ao todo, pelo diário e pelos commits; o plano, das 09h26 de 16/12, é à parte.
 - **O escopo:** o do plano e, do portão, a folha do mural, a conferência pelo QR e os gráficos lendo o mês refeito, a lista das folhas
   corrigidas no painel do voto e quem corrigiu não vota (a linha de 16/12/2026 do `docs/gestao/MUDANCAS.md`, já registrada); da
   reconferência, a correção que zera os votos já dados no novo fechamento (a decisão da coordenação de 16/12, para a linha do

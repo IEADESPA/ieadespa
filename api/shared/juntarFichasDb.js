@@ -649,6 +649,9 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
       UPDATE JuncoesFichas SET Situacao = N'DESFEITA', DesfeitaEm = SYSUTCDATETIME(), DesfeitaPor = @por, MotivoDesfazer = @m,
         FichaSai = NULL, FichaFicaAntes = NULL, FichaFicaDepois = NULL, Movimentos = NULL WHERE JuncaoId = @j`);
     await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: fica, acao: `Desfez a junção com a ficha ${sai}`.slice(0, 100), usuarioId: usuario.membroId, dadosDepois: { juncaoId: id, motivo: mot } });
+    // #141 (17/12/2026): a ficha que voltou também conta no histórico dela
+    await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: sai, acao: `Voltou a ser uma ficha própria: desfeita a junção com a ficha ${fica}`.slice(0, 100),
+      usuarioId: usuario.membroId, dadosDepois: { juncaoId: id, motivo: mot } });
     await registrarAuditoriaNaTransacao(t, { tabela: "JuncoesFichas", registroId: id, acao: "Desfez a junção de fichas", usuarioId: usuario.membroId, dadosDepois: { fica, sai, motivo: mot } });
     await t.commit();
     return { sucesso: true, status: 200, mensagem: `Junção desfeita: a ficha ${sai} voltou com o que era dela. A credencial cancelada na junção continua cancelada (peça uma nova via, se precisar).` };
@@ -789,6 +792,12 @@ async function decidirDupla(pool, usuario, { a, b, nota }, acao) {
     }
     await registrarAuditoriaNaTransacao(t, { tabela: "FichasPendencias", registroId: sai.membroId, acao: acao === "NAO_E_A_MESMA" ? "Disse que não são a mesma pessoa" : "Marcou fichas como repetidas",
       usuarioId: usuario.membroId, dadosDepois: { fica: fica.membroId, sai: sai.membroId } });
+    // #141 (17/12/2026): também no histórico de CADA ficha (a trilha da própria ficha, que a ficha mostra): antes, quem olhava uma das duas não via nada
+    for (const [id, outra] of [[fica.membroId, sai.membroId], [sai.membroId, fica.membroId]]) {
+      await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: id, usuarioId: usuario.membroId,
+        acao: acao === "NAO_E_A_MESMA" ? `Anotado: não é a mesma pessoa que a ficha ${outra}` : `Marcada como possível repetida com a ficha ${outra}`,
+        dadosDepois: { outraFicha: outra, ...(txt ? { nota: txt } : {}) } });
+    }
     await t.commit();
     return { sucesso: true, status: 200, mensagem };
   } catch (e) {

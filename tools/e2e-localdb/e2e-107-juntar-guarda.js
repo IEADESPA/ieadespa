@@ -358,6 +358,23 @@ async function principal() {
   // 7) fora do escopo e inexistente continuam iguais (404), antes da regra da lista
   const inex = await F("local", "comparar", { query: { a: 971201, b: 979999 } });
   ok(inex.status === 404, "inexistente continua 404 (a regra do escopo vem antes)", resumo(inex));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== #141: o rastro de \"Fichas repetidas\" no histórico de CADA ficha envolvida ==");
+  // o histórico da ficha (EdicaoFicha → alteracoes) lê a trilha da própria ficha; antes, marcar e "não são a mesma" só gravavam uma linha fora dele, no
+  // número da ficha mais nova, e quem olhava a outra ficha não via nada
+  const historico = async (id) => (((await chamarRota("EdicaoFicha/index.js", { metodo: "GET", token: tok.geral(), binding: { membroId: String(id), acao: "alteracoes" } })).body || {}).itens || []);
+  const linhaDe = async (id, acao) => (await historico(id)).find((i) => i.acao === acao) || null;
+  for (const [id, outra] of [[971202, 971203], [971203, 971202]]) {
+    const m = await linhaDe(id, `Marcada como possível repetida com a ficha ${outra}`);
+    ok(m && m.quem && m.quem.matricula === 971002, `marcar fica no histórico da ${id}, com quem marcou`, JSON.stringify(m));
+    const n = await linhaDe(id, `Anotado: não é a mesma pessoa que a ficha ${outra}`);
+    ok(n && n.quem && n.quem.matricula === 971002, `"não são a mesma" fica no histórico da ${id}, com quem disse`, JSON.stringify(n));
+  }
+  // desfazer (a Geral desfez 971195 ← 971196, acima): a ficha que voltou também conta, não só a que ficou
+  ok(await linhaDe(971195, "Desfez a junção com a ficha 971196"), "desfazer fica no histórico da ficha que ficou");
+  const volta = await linhaDe(971196, "Voltou a ser uma ficha própria: desfeita a junção com a ficha 971195");
+  ok(volta && volta.quem && volta.quem.matricula === 971001, "desfazer fica também no histórico da ficha que voltou, com quem desfez", JSON.stringify(volta));
   await q("DELETE FROM ProcessosDisciplinares WHERE MembroId = 971201");
 }
 

@@ -371,6 +371,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   migração 190, criado pelo roteiro se a base ainda não o tiver); o CPF fora dos retratos da ficha que fica (só o de antes, quando a junção o troca, para
   desfazer); desfazer limpando o que a junção guardou; a limpeza dos 30 dias rodando ao juntar e levando o retrato de depois; a exclusão LGPD alcançando as
   junções em cadeia e não tocando a junção de outra pessoa. Resultado de referência (04/12/2026): **14/14**; no código de antes, 6/14.
+  Desde a #141 (17/12/2026) prova também o rastro de "Fichas repetidas" no histórico de CADA ficha envolvida (marcar, "não são a mesma" e desfazer,
+  com quem fez), na base `cenario-prod-membros` (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-107-juntar-guarda.js`): **69/69**; no código
+  de antes, 64/69 (as 5 do rastro).
 - **Todo perfil da Geral pede a chave** (issue #92, S9, 09/12/2026), na mesma base `cenario-500`: o `e2e-500b-geral-chave.js` passa por **cada papel de
   nível GLOBAL do catálogo** (o Presidente, o Secretário Geral, o Tesoureiro...) e por 2 papéis novos da Geral, como a tela de Permissões os cria: a senha
   certa abre só a etapa da chave, sem token, cookie nem sessão. Prova também a chave já cadastrada (o desafio dela; o código por e-mail é 410), o Conselho

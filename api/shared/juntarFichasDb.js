@@ -20,7 +20,7 @@ const crypto = require("crypto");
 const { sql } = require("./db");
 const auth = require("./auth");
 const R = require("./juntarFichas");
-const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { noEscopoDaPessoa, ehGeral, condicaoSqlEscopoPessoa } = require("./escopoRotas");
 const { mascararCpf } = require("./fichaMembro");
 const { diaBrasiliaSql } = require("./dataBrasilia");
@@ -305,8 +305,8 @@ async function avaliar(rq, usuario, idA, idB) {
   const descartadas = conflitos.filter((c) => c.politica === "DESCARTAR").reduce((s, c) => s + c.linhas.length, 0);
   return {
     fica, sai, papel, geral, podeDisciplina, emProcessoDeCargo, temExclusao, campos, iguais, bloqueios, mapa, contagens, conflitos,
-    // fora da Geral, o registro reservado vai junto sem entrar na conta (#141)
-    previa: R.previaParaTela((geral ? (x) => x : R.semReservadas)([...porTabela.entries()].map(([t, n]) => ({ t, n })))), arquivadas, descartadas,
+    // fora da Geral, só a conta do que tem nome: o reservado e o sensível vão junto sem entrar nela (#141; shared/juntarFichas.js, soComNome)
+    previa: R.previaParaTela((geral ? (x) => x : R.soComNome)([...porTabela.entries()].map(([t, n]) => ({ t, n })))), arquivadas, descartadas,
     versao: versaoDaDupla(fica, sai)
   };
 }
@@ -535,9 +535,9 @@ async function juntarUmaVez(pool, usuario, corpo) {
     const mudou = Object.entries(escolhas).filter(([, lado]) => lado === "SAI").map(([campo]) => campo);
     await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: fica, acao: `Juntou a ficha ${sai} nesta (fichas repetidas)`.slice(0, 100), usuarioId: usuario.membroId,
       dadosAntes: Object.fromEntries(mudou.map((campo) => [campo, mascaraTrilha(campo, av.fica)])),
-      // a conta do histórico da ficha (que a secretaria também abre) sem o registro reservado (#141); a conta inteira fica no registro da junção, abaixo
+      // a conta do histórico da ficha (que a secretaria também abre): só o que tem nome (#141); a conta inteira fica no registro da junção, abaixo
       dadosDepois: { juncaoId, matriculaQueSaiu: sai, ...Object.fromEntries(mudou.map((campo) => [campo, mascaraTrilha(campo, av.sai)])),
-        registrosMovidos: R.semReservadas(resumo.movidas).reduce((s, m) => s + m.n, 0),
+        registrosMovidos: R.soComNome(resumo.movidas).reduce((s, m) => s + m.n, 0),
         ...(cargoVeioDaQueSai ? { cargoVeioDaQueSai: true } : {}) } });
     await registrarAuditoriaNaTransacao(t, { tabela: "JuncoesFichas", registroId: juncaoId, acao: "Juntou fichas repetidas", usuarioId: usuario.membroId,
       dadosDepois: { fica, sai, escopo, resumo, ...(cargoVeioDaQueSai ? { cargoVeioDaQueSai: true } : {}) } });
@@ -552,22 +552,30 @@ async function juntarUmaVez(pool, usuario, corpo) {
   }
 }
 
-// #141 (a decisão A do responsável, 17/12/2026): a junção feita fora da Geral que levou registro reservado avisa a Secretaria Geral no sino (quem tem
-// "pessoas" no nível Geral; migração 192), para conferir e, se for o caso, desfazer. Depois da junção gravada, e nunca a derruba nem muda a resposta de quem
-// juntou: a falha fica no log (a trilha da junção registra o ato de qualquer jeito).
+// #141 (a decisão A do responsável, 17/12/2026): a junção feita fora da Geral que levou registro reservado avisa a Secretaria Geral no sino, para conferir e,
+// se for o caso, desfazer (migração 192). Quem recebe: a Secretaria Geral de verdade, o cargo com "pessoas" no nível GLOBAL e com escopo de todas (o mesmo
+// papel concedido com escopo de uma congregação não é a Geral: o portão de 17/12/2026). Depois da junção gravada, e nunca a derruba nem muda a resposta de
+// quem juntou. O aviso que não sai (ou sem ninguém para receber) fica na trilha da junção, que a Geral lê na auditoria.
 const REGRA_PARA_CONFERIR = "JUNCAO_PARA_CONFERIR";
 async function avisarGeralParaConferir(pool, usuario, { juncaoId, fica, sai }) {
+  let falha = null;
   try {
     const notificacoes = require("./notificacoes");
     const aviso = R.avisoDaJuncaoParaConferir({ quem: usuario.nome, matricula: usuario.membroId, fica, sai });
-    const quem = (await notificacoes.resolverDestinatariosPorPermissao(pool, { permissao: "pessoas", nivel: "GLOBAL" }))
+    const quem = (await notificacoes.resolverDestinatariosPorPermissao(pool, { permissao: "pessoas", nivel: "GLOBAL", soEscopoGeral: true }))
       .filter((d) => Number(d.membroId) !== Number(usuario.membroId));
+    if (!quem.length) falha = "ninguém na Secretaria Geral para receber";
     for (const d of quem) {
       await notificacoes.criarNotificacao(pool, { regraChave: REGRA_PARA_CONFERIR, destinatarioMembroId: d.membroId, categoria: "ADMINISTRACAO", ...aviso,
         referenciaTabela: "JuncoesFichas", referenciaId: juncaoId });
     }
   } catch (e) {
-    console.error(`[FICHAS REPETIDAS] o aviso da junção ${juncaoId} à Secretaria Geral não saiu:`, e && e.message);
+    falha = String((e && e.message) || e).slice(0, 300);
+    console.error(`[FICHAS REPETIDAS] o aviso da junção ${juncaoId} à Secretaria Geral não saiu:`, falha);
+  }
+  if (falha) {
+    await registrarAuditoria({ tabela: "JuncoesFichas", registroId: juncaoId, acao: "Aviso à Secretaria Geral não enviado", usuarioId: usuario.membroId,
+      dadosDepois: { regra: REGRA_PARA_CONFERIR, fica, sai, motivo: falha } });
   }
 }
 
@@ -1004,8 +1012,8 @@ async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
   const itens = linhas.map(({ l, estado, prazoAte, faltamDias }) => {
     let resumo = {};
     try { resumo = JSON.parse(l.Resumo || "{}") || {}; } catch (_) { resumo = {}; }
-    // fora da Geral, o registro reservado que foi junto não entra na conta (#141)
-    const foram = (geral ? (x) => x : R.semReservadas)((resumo.movidas || []).map((x) => ({ t: x.t, n: Number(x.n || 0) })));
+    // fora da Geral, só a conta do que tem nome (#141; shared/juntarFichas.js, soComNome)
+    const foram = (geral ? (x) => x : R.soComNome)((resumo.movidas || []).map((x) => ({ t: x.t, n: Number(x.n || 0) })));
     const movidas = foram.reduce((s, x) => s + x.n, 0);
     // juntadaDia e desfeitaDia: o dia no calendário de Brasília (as colunas são UTC), para a tela escrever "juntadas em 12/01", "desfeita em 27/01"
     return { juncaoId: l.JuncaoId, fica: l.MatriculaFica, sai: l.MatriculaSai, nome: l.NomeFica, congregacao: l.CongregacaoNome || null, juntadaEm: l.JuntadaEm,

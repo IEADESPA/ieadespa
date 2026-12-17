@@ -133,13 +133,16 @@ describe("o estado de cada junção feita", () => {
 });
 
 describe("#141: a dupla com registro reservado fora da Geral (a decisão A do responsável, 17/12/2026)", () => {
-  test("o registro reservado são as quatro tabelas de sempre; fora da Geral elas não entram na conta do que vai junto", () => {
+  test("o registro reservado são as quatro tabelas de sempre; fora da Geral só entra na conta o que tem nome (o portão de 17/12: nada sensível, nem \"outros registros\")", () => {
     expect([...R.RESERVADAS].sort()).toEqual(["IncidenteEnvolvidos", "MedidasCautelares", "ProcedimentosAbandono", "ProcessosDisciplinares"]);
     const contagens = [{ t: "Presencas", n: 3 }, { t: "ProcessosDisciplinares", n: 1 }, { t: "NotasPastorais", n: 2 }, { t: "IncidenteEnvolvidos", n: 1 },
-      { t: "MedidasCautelares", n: 1 }, { t: "ProcedimentosAbandono", n: 2 }];
-    expect(R.semReservadas(contagens)).toEqual([{ t: "Presencas", n: 3 }, { t: "NotasPastorais", n: 2 }]);
-    // a mesma prévia de uma ficha sem registro reservado
-    expect(R.previaParaTela(R.semReservadas(contagens))).toEqual(R.previaParaTela([{ t: "Presencas", n: 3 }, { t: "NotasPastorais", n: 2 }]));
+      { t: "MedidasCautelares", n: 1 }, { t: "ProcedimentosAbandono", n: 2 }, { t: "TentativasContatoAbandono", n: 3 }, { t: "DenunciasOuvidoria", n: 1 }, { t: "Dizimistas", n: 1 }];
+    expect(R.soComNome(contagens)).toEqual([{ t: "Presencas", n: 3 }, { t: "Dizimistas", n: 1 }]);
+    // a mesma prévia de uma ficha sem nada sensível; a da Geral continua com "outros registros"
+    expect(R.previaParaTela(R.soComNome(contagens))).toEqual(R.previaParaTela([{ t: "Presencas", n: 3 }, { t: "Dizimistas", n: 1 }]));
+    expect(R.previaParaTela(R.soComNome(contagens)).some((p) => p.rotulo === "outros registros")).toBe(false);
+    expect(R.previaParaTela(contagens).find((p) => p.rotulo === "outros registros").n).toBe(11);
+    for (const t of R.RESERVADAS) expect(R.rotuloDaTabela(t)).toBeNull();
   });
   test("não há mais o aviso que só nascia do registro reservado", () => {
     expect(R.avisoDoReservado).toBeUndefined();
@@ -148,7 +151,10 @@ describe("#141: a dupla com registro reservado fora da Geral (a decisão A do re
     const a = R.avisoDaJuncaoParaConferir({ quem: "Paulo Teste Local", matricula: 4501, fica: 1201, sai: 1202 });
     expect(a.titulo).toBe("Junção de fichas para conferir");
     expect(a.mensagem).toBe("Paulo Teste Local (matrícula 4501) juntou as fichas 1201 e 1202 (a 1202 deixou de existir). Uma delas tinha registro que só a "
-      + "Secretaria Geral vê, e ele foi junto para a 1201. Confira em \"Fichas repetidas\": dá para desfazer em até 30 dias.");
+      + "Secretaria Geral vê; depois da junção, ele está na 1201. Confira logo em \"Fichas repetidas\": dá para desfazer em até 30 dias, se a ficha 1201 não for "
+      + "alterada antes.");
+    // o registro que já estava na ficha que fica: o texto não diz que algo "foi junto" (o portão de 17/12, M2)
+    expect(a.mensagem).not.toMatch(/foi junto/);
     expect(`${a.titulo} ${a.mensagem}`).not.toMatch(/disciplin|cautelar|incidente|abandono|processo/i);
     expect(R.avisoDaJuncaoParaConferir({ quem: "", matricula: 4501, fica: 1, sai: 2 }).mensagem).toMatch(/^A secretaria \(matrícula 4501\) juntou/);
   });

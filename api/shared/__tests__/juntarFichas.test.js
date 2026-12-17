@@ -55,6 +55,13 @@ describe("quem escolhe o quê (as travas da edição campo a campo)", () => {
   test("contato, endereço, foto e congregação: a secretaria escolhe", () => {
     for (const c of ["telefone", "email", "endereco", "fotoUrl", "congregacao", "nomeMae"]) expect(R.podeEscolher(c, ctx()).pode).toBe(true);
   });
+  test("a data de admissão, ao juntar: fora da Geral, só a Geral escolhe, com ou sem exclusão julgada (#141, o portão de 17/12: a mesma resposta)", () => {
+    const motivo = "Membro desde (admissão): ao juntar, só a Secretaria Geral escolhe.";
+    expect(R.podeEscolher("dataAdmissao", ctx())).toEqual({ pode: false, motivo });
+    expect(R.podeEscolher("dataAdmissao", ctx({ temExclusao: true }))).toEqual({ pode: false, motivo });
+    expect(R.podeEscolher("dataAdmissao", ctx({ papel: "GERAL" })).pode).toBe(true);
+    expect(R.podeEscolher("dataAdmissao", ctx({ papel: "GERAL", temExclusao: true })).pode).toBe(true);
+  });
   test("processo de cargo: o que conta para a escada, só a Geral", () => {
     expect(R.podeEscolher("dataNascimento", ctx({ emProcessoDeCargo: true })).pode).toBe(false);
     expect(R.podeEscolher("dataNascimento", ctx({ papel: "GERAL", emProcessoDeCargo: true })).pode).toBe(true);

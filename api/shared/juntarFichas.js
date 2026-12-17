@@ -71,6 +71,9 @@ function podeEscolher(chave, ctx) {
   const c = CAMPOS[chave];
   const geral = ctx.papel === "GERAL";
   if (ctx.ehProprio) return { pode: false, motivo: "Ninguém escolhe os dados da própria ficha." };
+  // a data de admissão (a readmissão, depois de uma exclusão julgada, é da Geral): ao juntar, fora da Geral, é da Geral sempre, com ou sem exclusão — a
+  // resposta não pode mudar por causa de um processo disciplinar (#141, o portão de 17/12/2026). Depois de juntar, a ficha se edita pelas regras de sempre.
+  if (!geral && regras.CAMPOS[chave] && regras.CAMPOS[chave].readmissao) return { pode: false, motivo: `${c.rotulo}: ao juntar, só a Secretaria Geral escolhe.` };
   if (c.quem === "EDICAO") return regras.podeSecretariaMudar(chave, { papel: ctx.papel, ehProprio: false, valorAtual: ctx.valorFica, emProcessoDeCargo: ctx.emProcessoDeCargo, temExclusao: ctx.temExclusao });
   if (c.quem === "GERAL" && !geral) return { pode: false, motivo: `${c.rotulo}: muda por um ato da Igreja — ao juntar, só a Secretaria Geral escolhe.` };
   return { pode: true, motivo: null };
@@ -352,18 +355,22 @@ function estadoDaJuncao({ situacao, juntadaEm, temArquivo, mexeu, numeroOcupado,
 
 // O registro reservado (processo disciplinar, abandono, medida cautelar, incidente de proteção). Fora da Secretaria Geral, a dupla que tem um deles se junta
 // como qualquer outra e a resposta é a MESMA com e sem ele (#141, a decisão A do responsável, 17/12/2026; antes, desde a #111, essa dupla era só da
-// Secretaria Geral): ele vai junto para a ficha que fica, sem entrar na conta do que a secretaria vê ir junto, e a Secretaria Geral recebe um aviso no sino
-// para conferir (e desfazer em até 30 dias, se for o caso).
+// Secretaria Geral): ele vai junto para a ficha que fica, sem a secretaria ver, e a Secretaria Geral recebe um aviso no sino para conferir (e desfazer em até
+// 30 dias, se for o caso).
 const RESERVADAS = new Set(["ProcessosDisciplinares", "ProcedimentosAbandono", "MedidasCautelares", "IncidenteEnvolvidos"]);
-const semReservadas = (contagens) => contagens.filter((x) => !RESERVADAS.has(x.t));
+// A conta do que vai junto que a secretaria vê fora da Geral (a prévia da comparação, "Junções feitas" e a linha da junção no histórico da ficha): só as
+// tabelas com nome (ROTULOS). As sem nome (o registro reservado, as tabelas filhas dele e o que é do cuidado pastoral, da ouvidoria, da proteção de menores)
+// não entram nem como "outros registros": a resposta é a mesma com e sem elas (o portão de 17/12/2026). A Geral vê a conta inteira.
+const soComNome = (contagens) => contagens.filter((x) => rotuloDaTabela(x.t) !== null);
 // O aviso no sino da Secretaria Geral: quem juntou e as fichas, nunca que registro é.
 function avisoDaJuncaoParaConferir({ quem, matricula, fica, sai }) {
   return { titulo: "Junção de fichas para conferir",
     mensagem: `${quem || "A secretaria"} (matrícula ${matricula}) juntou as fichas ${fica} e ${sai} (a ${sai} deixou de existir). Uma delas tinha registro que só a `
-      + `Secretaria Geral vê, e ele foi junto para a ${fica}. Confira em "Fichas repetidas": dá para desfazer em até 30 dias.` };
+      + `Secretaria Geral vê; depois da junção, ele está na ${fica}. Confira logo em "Fichas repetidas": dá para desfazer em até 30 dias, se a ficha ${fica} não for `
+      + "alterada antes." };
 }
 
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
   DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
-  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, RESERVADAS, semReservadas,
+  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, RESERVADAS, soComNome,
   avisoDaJuncaoParaConferir };

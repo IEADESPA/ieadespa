@@ -38,6 +38,8 @@ Foram à produção o reabrir do mês (PR #176) e dois consertos de testes (PRs 
   reabertura. A diferença da parte da Geral volta ao saldo da congregação numa linha de acerto e sai dos 3 centros, na proporção
   do rateio. O recibo já dado não muda.
 - **Teste automático de telas (#183):** não acusa mais diferença falsa quando a tela de Finanças ou de Membros demora a abrir.
+- **Estrutura: mudar uma congregação de área ou fechá-la com a data de hoje (#197) volta a funcionar,** e um erro no meio
+  nunca mais deixa o sistema travado. Quem tentou mudar de área hoje à tarde deve refazer a mudança.
 
 ## 16/12/2026
 

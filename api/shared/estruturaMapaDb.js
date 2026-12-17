@@ -8,7 +8,7 @@
 // pessoal de localização: a LGPD apaga da ficha e não pode sobrar na auditoria).
 const auth = require("./auth");
 const { relogioBrasiliaSql } = require("./dataBrasilia");
-const { sql } = require("./db");
+const { sql, desfazerTransacao } = require("./db");
 const M = require("./estruturaMapa");
 const tdb = require("./territorioDb");
 const regras = require("./estrutura");
@@ -42,7 +42,7 @@ async function naTransacao(pool, fn) {
     await t.commit();
     return r;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }

@@ -8,7 +8,7 @@
 // Toda gravação numa transação curta, com a trilha (auditoria) junto.
 const auth = require("./auth");
 const { diaBrasilia } = require("./dataBrasilia");
-const { sql } = require("./db");
+const { sql, desfazerTransacao } = require("./db");
 const A = require("./estruturaAgenda");
 // a regra das ceias gerais (r36-agenda, 08/12): o domingo sem a ceia local e a regra que vale, para a tela da Geral
 const R = require("./estruturaCeiaRegra");
@@ -36,12 +36,12 @@ async function naTransacao(pool, fn) {
   try {
     await new sql.Request(t).query("SET XACT_ABORT ON");
     const r = await fn(t);
-    if (r && r.erro) { fechou = true; try { await t.rollback(); } catch (_) { /* já encerrada */ } return r; }
+    if (r && r.erro) { fechou = true; await desfazerTransacao(t); return r; }
     await t.commit();
     fechou = true;
     return r;
   } catch (e) {
-    if (!fechou) { try { await t.rollback(); } catch (_) { /* já encerrada pelo servidor */ } }
+    if (!fechou) { await desfazerTransacao(t); }
     throw e;
   }
 }

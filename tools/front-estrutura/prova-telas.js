@@ -369,6 +369,20 @@ async function painelInteiro(largura) {
   }
 }
 
+// os domingos do mês (a Geral): a prévia "Como fica nos próximos meses"
+async function domingosMes(largura) {
+  const rot = `domingos do mês ${largura} (Geral)`;
+  const s = await abre("geral", largura, { comoFica: true });
+  ok(await menu(s.page, "Agenda padrão"), `${rot}: o menu abre a agenda padrão`);
+  ok(await clicar(s.page, ".sv.estrutura .padrao button", "Mudar"), `${rot}: abre os domingos do mês`);
+  await s.page.waitForSelector(".sv.estrutura .doms", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("Como fica nos próximos meses") && t.includes("Novembro") && t.includes("Culto de missões"), `${rot}: a prévia dos próximos meses aparece`, t.slice(-500));
+  await rolarPara(s.page, ".sv.estrutura .meses", "");
+  await foto(s, "domingos-geral-meses");
+  await fecha(s, rot);
+}
+
 // ---------------------------------------------------------------- o notebook: o que já existia continua
 async function notebook() {
   const L = 1280;
@@ -440,5 +454,5 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   termos: [termosLocal, assinar, guardadosGeral, guardadosArea, modeloNovo],
   acessos: [acessosLocal, acessosArea, perfis, semCargo],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
-  resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro]
+  resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes]
 }, notebook);

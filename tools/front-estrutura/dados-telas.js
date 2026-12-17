@@ -222,6 +222,15 @@ function responder(estado, metodo, u, corpo) {
   m = /^\/estrutura\/areas\/(\d+)$/.exec(p);
   if (m) { registra(); return json(fichaArea(Number(m[1]))); }
   if (p === "/estrutura-igrejas/area-nova" && metodo === "GET") { registra(); return json(AREA_NOVA); }
+  // a agenda padrão com a prévia dos próximos meses (os domingos do mês, "Como fica nos próximos meses")
+  if (p === "/estrutura-agenda/padrao" && estado.comoFica) {
+    const r = base.responder(estado, metodo, u, corpo);
+    const dom = (data, qual, nome) => ({ data, qual, hora: "18:00", nome, mudado: false, alternativo: false, ceiaGeral: null, tarde: null });
+    r.corpo = { ...r.corpo, comoFica: [{ mes: "Novembro", curto: "nov", domingos: [dom("2026-11-01", "1", "Culto de doutrina"), dom("2026-11-08", "2", "Culto de missões"),
+      dom("2026-11-15", "3", "Culto da família"), dom("2026-11-29", "ULTIMO", "Santa Ceia (a ceia local)")] },
+      { mes: "Dezembro", curto: "dez", domingos: [dom("2026-12-06", "1", "Culto de doutrina"), dom("2026-12-27", "ULTIMO", "Santa Ceia (a ceia local)")] }] };
+    return r;
+  }
   return base.responder(estado, metodo, u, corpo);
 }
 

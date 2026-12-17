@@ -161,6 +161,25 @@ const PEDIDOS_AGENDA = { hoje: HOJE,
   acrescentadosDaSemana: [{ id: 81, congregacao: "Monte Sião", area: "Área 2", dia: 6, hora: "19:00", nome: "Culto de jovens", criadoEm: "2026-10-02" },
     { id: 82, congregacao: "Cidade Jardim", area: null, dia: 2, hora: "20:00", nome: "Oração", criadoEm: "2026-10-03" }] };
 
+// ---------------------------------------------------------------- o meu acesso, a ficha da área e a área nova (#163, missão 5)
+/** o GET termos-posse/meu-acesso e o GET termos-posse/meus (MeuAcesso, na Minha vida): um cargo e dois termos (um aceito, um para aceitar) */
+const MEU_ACESSO = { hoje: HOJE, acabou: null, naoVe: [], abre: ["A Estrutura abre direto em Vila Nova."],
+  cargos: [{ mandatoId: 8801, titulo: "Dirigente de Vila Nova", onde: "só Vila Nova (nº 7)", modulos: "Membros e Estrutura", nivel: "CONGREGACAO", vale: true,
+    falta: null, aPartirDe: null, ate: null }],
+  modulos: [{ modulo: "membros", nome: "Membros", onde: "Vila Nova", pelo: "pelo cargo de dirigente" },
+    { modulo: "estrutura", nome: "Estrutura", onde: "Vila Nova", pelo: "pelo cargo de dirigente" }] };
+const MEUS_TERMOS = { lista: [{ termoId: 931, ano: 2026, cargo: "Dirigente de Vila Nova", aceito: true }, { termoId: 932, ano: 2026, cargo: "Recepção do sistema", aceito: false }] };
+/** o GET estrutura/areas/{id} (FichaArea) */
+const dir = (cargoId, posicao, rotulo, nome) => Object.assign({ cargoId, posicao, rotulo, cobrado: true, vago: !nome },
+  nome ? { membroId: 9500 + cargoId, nome, ate: "2026-12-31" } : { vagoDesde: "2026-09-30" });
+const fichaArea = (id) => ({ area: { id, nome: "Área 2", ativa: true }, ano: 2026,
+  diretoria: { linhas: [dir(20, 1, "Pastor da área", "Pr. Elias Teste"), dir(21, 1, "Tesoureiro da área", null)], vagos: 1 },
+  congregacoes: [cg(7, "Vila Nova", 7, "Ev. Jonas Teste"), cg(9, "Monte Sião", 9, null)].map((c) => Object.assign(c, { vagos: 0, situacao: { texto: "em dia", tom: "verde" } })),
+  pontos: { total: 3, congregacoes: 2 }, pessoas: { membros: 540, congregados: 61 } });
+/** o GET estrutura-igrejas/area-nova (AreaNova) */
+const AREA_NOVA = { hoje: HOJE, proximoNumero: 3, nomeSugerido: "Área 3",
+  congregacoes: [{ id: 12, nome: "Cidade Jardim", numero: 12, area: null, mudancaMarcada: null }, { id: 9, nome: "Monte Sião", numero: 9, area: { id: 2, nome: "Área 2" }, mudancaMarcada: null }] };
+
 function responder(estado, metodo, u, corpo) {
   const p = u.pathname.replace(/^\/api/, "");
   const registra = () => estado.pedidos.push({ metodo, caminho: p, busca: u.search, corpo });
@@ -198,6 +217,11 @@ function responder(estado, metodo, u, corpo) {
   if (m && estado.mapaComMembros) { registra(); return json(mapaComMembros(Number(m[1]))); }
   if (p === "/estrutura-mapa/contagem") { registra(); return json(contagem(estado.nivel)); }
   if (p === "/estrutura-agenda/pedidos") { registra(); return json(PEDIDOS_AGENDA); }
+  if (p === "/termos-posse/meu-acesso") { registra(); return json(MEU_ACESSO); }
+  if (p === "/termos-posse/meus") { registra(); return json(MEUS_TERMOS); }
+  m = /^\/estrutura\/areas\/(\d+)$/.exec(p);
+  if (m) { registra(); return json(fichaArea(Number(m[1]))); }
+  if (p === "/estrutura-igrejas/area-nova" && metodo === "GET") { registra(); return json(AREA_NOVA); }
   return base.responder(estado, metodo, u, corpo);
 }
 

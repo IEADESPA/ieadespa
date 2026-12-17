@@ -236,6 +236,129 @@ async function semCargo(largura) {
   await fecha(s, rot);
 }
 
+// ---------------------------------------------------------------- áreas e números, cargos vagos, mapa e pedidos da agenda
+async function areasNumeros(largura) {
+  const rot = `áreas ${largura} (Geral)`;
+  const s = await abre("geral", largura);
+  ok(await menu(s.page, "Áreas e números"), `${rot}: o menu abre as áreas e os números`);
+  await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("Sem área · 1 congregação"), `${rot}: o cartão das congregações sem área aparece`, t.slice(0, 600));
+  ok(await clicar(s.page, ".sv.estrutura .areas button", "~Cidade Jardim"), `${rot}: toca na congregação sem área`);
+  await calmo(s.page);
+  ok(pediu(s.estado, "/estrutura/congregacoes/12"), `${rot}: abre a ficha dela`);
+  await fecha(s, rot);
+}
+async function vagosGeral(largura) {
+  const rot = `vagos ${largura} (Geral)`;
+  const s = await abre("geral", largura);
+  ok(await clicar(s.page, ".sv.estrutura .painel button.abre", ""), `${rot}: o número dos vagos do painel abre os cargos vagos`);
+  await s.page.waitForSelector(".sv.estrutura .vagos", { timeout: 10000 }).catch(() => null);
+  const ns = await nums(s.page, ".sv.estrutura .vagos");
+  ok(ns.length === 4 && ns.some((x) => x.startsWith("2 esperando")), `${rot}: os 4 números do notebook aparecem`, ns);
+  const linhas = () => s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .vagos .lista-cel li")].filter((x) => x.offsetParent !== null).length);
+  ok(await linhas() === 3, `${rot}: de início, os 3 vagos`);
+  ok(await clicar(s.page, ".sv.estrutura .vagos .filtro button", "Candidatura"), `${rot}: a pílula "Candidatura" aparece e filtra`);
+  ok(await linhas() === 1 && limpo(await textoTela(s.page)).includes("Dirigente · Monte Sião"), `${rot}: fica só o vago por candidatura`);
+  await foto(s, "vagos-geral-causa");
+  await fecha(s, rot);
+}
+async function mapaLocal(largura) {
+  const rot = `mapa ${largura} (congregação, com os membros)`;
+  const s = await abre("local", largura, { mapaComMembros: true });
+  ok(await menu(s.page, "Mapa"), `${rot}: o menu abre o mapa`);
+  await s.page.waitForSelector(".sv.estrutura .mapa .atalhos, .sv.estrutura .mapa .legenda", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("membro (o nome ao tocar)"), `${rot}: a legenda aparece`, t.slice(0, 600));
+  ok(t.includes("Conferir os 2 do meio do bairro") && t.includes("Escolher o bairro de 1 ficha"), `${rot}: os dois atalhos aparecem`, t.slice(0, 800));
+  await foto(s, "mapa-local-atalhos");
+  await s.page.evaluate(() => { window.__membros = []; window.abrirMembrosCasca = (r) => window.__membros.push(r); });
+  ok(await clicar(s.page, ".sv.estrutura .mapa .atalhos button", "~Abrir"), `${rot}: "Abrir" do meio do bairro`);
+  ok(limpo(await textoTela(s.page)).includes("Movendo: Bruno Teste"), `${rot}: pega o 1º alfinete do meio do bairro`);
+  const abrirSemBairro = await s.page.evaluate(() => {
+    const bs = [...document.querySelectorAll(".sv.estrutura .mapa .atalhos button")].filter((b) => b.offsetParent !== null && /Abrir/.test(b.textContent || ""));
+    const b = bs[bs.length - 1]; if (!b) return false; b.click(); return true;
+  });
+  await calmo(s.page);
+  const foi = await s.page.evaluate(() => window.__membros);
+  ok(abrirSemBairro && foi.length === 1 && foi[0].tela === "endereco" && foi[0].id === 604, `${rot}: "Abrir" do sem bairro leva ao endereço da ficha (Membros)`, foi);
+  await fecha(s, rot);
+}
+async function mapaConta(largura) {
+  for (const nivel of ["area", "geral"]) {
+    const rot = `mapa ${largura} (${nivel === "area" ? "área" : "Geral"})`;
+    const s = await abre(nivel, largura);
+    ok(await menu(s.page, "Mapa"), `${rot}: o menu abre o mapa`);
+    await s.page.waitForSelector(".sv.estrutura .mapa .legenda", { timeout: 10000 }).catch(() => null);
+    const t = limpo(await textoTela(s.page));
+    ok(t.includes("membros por bairro") && t.includes("ponto de culto"), `${rot}: a legenda aparece`, t.slice(0, 500));
+    ok(await visivel(s.page, ".sv.estrutura button.pil", "Pontos de culto"), `${rot}: a camada "Pontos de culto" aparece`);
+    if (nivel === "area") {
+      // a lista do cartão "Membros por bairro" (não os nomes do desenho): os 5 mais perto e o mais longe, como no notebook
+      const n = await s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .mapa .lista li")].filter((x) => x.offsetParent !== null).length);
+      ok(n === 6, `${rot}: os 5 bairros mais perto e o mais longe`, n);
+    }
+    await fecha(s, rot);
+  }
+}
+async function pedidosAgenda(largura) {
+  const rot = `pedidos ${largura} (Geral)`;
+  const s = await abre("geral", largura);
+  ok(await menu(s.page, "Agenda padrão"), `${rot}: o menu abre a agenda padrão`);
+  ok(await clicar(s.page, ".sv.estrutura button", "Pedidos de mudança"), `${rot}: abre os pedidos de mudança`);
+  await s.page.waitForSelector(".sv.estrutura .pedidos", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("Cultos acrescentados nesta semana") && t.includes("Culto de jovens") && t.includes("Cidade Jardim"), `${rot}: os cultos acrescentados na semana aparecem`, t.slice(-600));
+  await fecha(s, rot);
+}
+
+// ---------------------------------------------------------------- o meu acesso (Minha vida), a ficha da área e a área nova
+async function meuAcesso(largura) {
+  const rot = `meu acesso ${largura} (Minha vida)`;
+  const s = await abre("local", largura);
+  // a tela mora na Minha vida (a casca a monta em #mvTermo): aqui ela se monta no alto da página, pelo mesmo montarMeuAcesso da casca;
+  // o "abrir o termo" da casca vira um espião
+  const montou = await s.page.evaluate(async () => {
+    window.__termos = [];
+    window.abrirMeuTermoCasca = (id) => window.__termos.push(id);
+    const alvo = document.createElement("div");
+    alvo.id = "provaMeuAcesso";
+    alvo.style.cssText = "position:relative;z-index:99999;background:#fff;padding:12px";
+    document.body.prepend(alvo);
+    const m = await carregarModuloSvelte("estrutura");
+    m.montarMeuAcesso(alvo, ponteSvelteCasca("minhavida"), () => {});
+    return true;
+  }).catch((e) => String(e && e.message));
+  ok(montou === true, `${rot}: a tela do meu acesso se monta`, montou);
+  await s.page.waitForSelector("#provaMeuAcesso .meu-acesso .lista", { timeout: 10000 }).catch(() => null);
+  await calmo(s.page);
+  ok(await clicar(s.page, "#provaMeuAcesso button", "Ver os meus termos de posse"), `${rot}: "Ver os meus termos de posse" aparece e abre`);
+  const t = limpo(await s.page.evaluate(() => (document.querySelector("#provaMeuAcesso") || {}).innerText || ""));
+  ok(t.includes("Os meus termos de posse") && t.includes("Recepção do sistema"), `${rot}: a lista dos meus termos`, t.slice(-400));
+  ok(await clicar(s.page, "#provaMeuAcesso button", "Ler e aceitar"), `${rot}: "Ler e aceitar" aparece`);
+  ok((await s.page.evaluate(() => window.__termos)).includes(932), `${rot}: abre o termo para aceitar`);
+  await fecha(s, rot);
+}
+async function fichaAreaCel(largura) {
+  const rot = `ficha da área ${largura}`;
+  const s = await abre("area", largura);
+  ok(await menu(s.page, "Ficha da área"), `${rot}: o menu abre a ficha da área`);
+  await s.page.waitForSelector(".sv.estrutura .ficha .lista-cel", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("A área") && t.includes("Pontos de culto 3, em 2 congregações") && t.includes("540 membros e 61 congregados"), `${rot}: o cartão "A área" aparece`, t.slice(-500));
+  await fecha(s, rot);
+}
+async function areaNova(largura) {
+  const rot = `área nova ${largura} (Geral)`;
+  const s = await abre("geral", largura);
+  ok(await menu(s.page, "Áreas e números"), `${rot}: o menu abre as áreas e os números`);
+  ok(await clicar(s.page, ".sv.estrutura .areas button", "Área nova"), `${rot}: abre a área nova`);
+  await s.page.waitForSelector(".sv.estrutura .nova", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("O que vai acontecer") && t.includes("O mapa e o site mostram a área nova."), `${rot}: "O que vai acontecer" aparece antes de criar`, t.slice(-500));
+  await fecha(s, rot);
+}
+
 // ---------------------------------------------------------------- o notebook: o que já existia continua
 async function notebook() {
   const L = 1280;
@@ -253,10 +376,59 @@ async function notebook() {
   const linhas = await s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .area .tab button.linha")].length);
   ok(linhas === 3, "notebook (área, cultos): a tabela continua com as 3 congregações", linhas);
   await fim(s, "notebook (área, cultos)");
+  // as peças que viraram trechos comuns ao celular e ao notebook continuam no notebook, no mesmo lugar
+  s = await abre("local", L);
+  ok(await menu(s.page, "Termos de posse"), "notebook (congregação): o menu abre os termos");
+  await s.page.waitForSelector(".sv.estrutura .termos .tab", { timeout: 10000 }).catch(() => null);
+  ok((await nums(s.page, ".sv.estrutura .termos")).length === 4, "notebook (termos): os 4 números continuam");
+  ok(await clicar(s.page, ".sv.estrutura .termos .filtro button", "Outras funções"), "notebook (termos): as pílulas por grupo continuam");
+  ok(await s.page.evaluate(() => document.querySelectorAll(".sv.estrutura .termos .tab tbody tr").length) === 1, "notebook (termos): a pílula filtra a tabela");
+  await fim(s, "notebook (termos)");
+  s = await abre("geral", L, { presidente: true });
+  ok(await menu(s.page, "Termos para assinar"), "notebook (Presidente): o menu abre os termos para assinar");
+  await s.page.waitForSelector(".sv.estrutura .lote .tab", { timeout: 10000 }).catch(() => null);
+  ok((await nums(s.page, ".sv.estrutura .lote")).length === 4, "notebook (assinar): os 4 números continuam");
+  ok(await clicar(s.page, ".sv.estrutura .lote .filtro button", "Já assinei"), "notebook (assinar): as pílulas da situação continuam");
+  ok(await s.page.evaluate(() => document.querySelectorAll(".sv.estrutura .lote .tab tbody tr").length) === 1, "notebook (assinar): a pílula filtra a tabela");
+  await fim(s, "notebook (assinar)");
+  s = await abre("geral", L);
+  ok(await menu(s.page, "Termos de posse"), "notebook (Geral): o menu abre os termos");
+  ok(await clicar(s.page, ".sv.estrutura .termos button", "Termos guardados"), "notebook (Geral): abre os termos guardados");
+  await s.page.waitForSelector(".sv.estrutura .guardados .tab", { timeout: 10000 }).catch(() => null);
+  ok(await clicar(s.page, ".sv.estrutura .guardados .pils button", "Não aceitos"), "notebook (guardados): as pílulas da situação continuam");
+  await calmo(s.page);
+  ok(s.estado.pedidos.some((p) => p.caminho === "/termos-posse/guardados" && /situacao=NAO_ACEITOS/.test(p.busca)), "notebook (guardados): a pílula pede ao servidor");
+  await fim(s, "notebook (guardados)");
+  s = await abre("geral", L);
+  ok(await menu(s.page, "Perfis de acesso"), "notebook (Geral): o menu abre os perfis");
+  ok(await clicar(s.page, ".sv.estrutura .perfis button", "Acesso sem cargo"), "notebook (Geral): abre o acesso sem cargo");
+  await s.page.waitForSelector(".sv.estrutura .sem-cargo .hoje", { timeout: 10000 }).catch(() => null);
+  ok(await visivel(s.page, ".sv.estrutura .sem-cargo .hoje li", "~Lia Teste"), "notebook (sem cargo): a lista de hoje continua à direita");
+  await fim(s, "notebook (sem cargo)");
+  s = await abre("area", L);
+  ok(await menu(s.page, "Acessos dos cargos"), "notebook (área): o menu abre os acessos");
+  await s.page.waitForSelector(".sv.estrutura .acessos .tab", { timeout: 10000 }).catch(() => null);
+  ok(limpo(await textoTela(s.page)).includes("Com cargo aqui e noutro nível"), "notebook (acessos da área): o cartão dos dois níveis continua");
+  ok((await nums(s.page, ".sv.estrutura .acessos")).length === 4, "notebook (acessos da área): os 4 números continuam");
+  await fim(s, "notebook (acessos da área)");
+  s = await abre("geral", L);
+  ok(await clicar(s.page, ".sv.estrutura .painel button.abre", ""), "notebook (Geral): o painel abre os cargos vagos");
+  await s.page.waitForSelector(".sv.estrutura .vagos .tab", { timeout: 10000 }).catch(() => null);
+  ok((await nums(s.page, ".sv.estrutura .vagos")).length === 4, "notebook (vagos): os 4 números continuam numa linha");
+  ok(await clicar(s.page, ".sv.estrutura .vagos .filtro button", "Disciplina"), "notebook (vagos): as pílulas da causa continuam");
+  ok(await s.page.evaluate(() => document.querySelectorAll(".sv.estrutura .vagos .tab tbody tr").length) === 1, "notebook (vagos): a pílula filtra a tabela");
+  await fim(s, "notebook (vagos)");
+  s = await abre("geral", L);
+  ok(await menu(s.page, "Áreas e números"), "notebook (Geral): o menu abre as áreas");
+  await s.page.waitForSelector(".sv.estrutura .areas .dois", { timeout: 10000 }).catch(() => null);
+  ok(limpo(await textoTela(s.page)).includes("Sem área · 1 congregação"), "notebook (áreas): o cartão das sem área continua");
+  await fim(s, "notebook (áreas)");
 }
 
 rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   cultos: [cultosLocal, cultosGeral, cultosArea],
   termos: [termosLocal, assinar, guardadosGeral, guardadosArea, modeloNovo],
-  acessos: [acessosLocal, acessosArea, perfis, semCargo]
+  acessos: [acessosLocal, acessosArea, perfis, semCargo],
+  outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
+  resto: [meuAcesso, fichaAreaCel, areaNova]
 }, notebook);

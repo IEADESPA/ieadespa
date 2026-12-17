@@ -1,7 +1,8 @@
 <!-- AS ÁREAS E OS NÚMEROS (rodada 35, r35AreasGeral, aprovada; só a Geral): as áreas pelo número, com o pastor e quantas congregações; a área
      marcada abre ao lado, com as congregações pelo número de abertura e o dirigente ("Mudar o pastor"); os níveis acima da área (desligados). No alto,
      "+ Área nova" e "Congregação nova". No celular: os três números, "Congregação nova" e "Área nova" logo embaixo, no alto, longe da barra do telefone
-     (rodada 37, r37Areas, aprovada em 08/12), a lista das áreas (tocar abre a ficha da área) e os níveis (da 35). -->
+     (rodada 37, r37Areas, aprovada em 08/12), a lista das áreas (tocar abre a ficha da área) e os níveis (da 35); e, pela regra dele de 11/12 (#163:
+     toda função do notebook vai ao celular), também as congregações sem área. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -54,6 +55,19 @@
   </Cartao>
 {/snippet}
 
+{#snippet semArea(lista: AreasDaGeral["semArea"])}
+  {#if lista.length}
+    <Cartao titulo={`Sem área · ${congregacoes(lista.length)}`}>
+      <ul class="grade">
+        {#each lista as c (c.id)}
+          <Linha num={num(c.numero)} titulo={c.nome} sub={c.dirigente ?? "sem dirigente"} alt={40} rotulo={`Abrir a ficha de ${c.nome}`}
+            onabrir={() => abrirCongregacao(c.id)} />
+        {/each}
+      </ul>
+    </Cartao>
+  {/if}
+{/snippet}
+
 {#if erro}
   <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
 {:else if !dados}
@@ -78,6 +92,7 @@
         </ul>
         {#if d.areas.length === 0}<p class="texto">Nenhuma área cadastrada.</p>{/if}
       </Cartao>
+      {@render semArea(d.semArea)}
       {@render niveis(true)}
     {:else}
       <Cabecalho titulo="As áreas e os números"
@@ -113,16 +128,7 @@
               <p class="nota">A ordem é pelo número de abertura, não pelo nome. Cada congregação tem “Mudar de área” e “Fechar ou juntar” na ficha.</p>
             </Cartao>
           {/if}
-          {#if d.semArea.length}
-            <Cartao titulo={`Sem área · ${congregacoes(d.semArea.length)}`}>
-              <ul class="grade">
-                {#each d.semArea as c (c.id)}
-                  <Linha num={num(c.numero)} titulo={c.nome} sub={c.dirigente ?? "sem dirigente"} alt={40} rotulo={`Abrir a ficha de ${c.nome}`}
-                    onabrir={() => abrirCongregacao(c.id)} />
-                {/each}
-              </ul>
-            </Cartao>
-          {/if}
+          {@render semArea(d.semArea)}
           {@render niveis(false)}
         </div>
       </div>

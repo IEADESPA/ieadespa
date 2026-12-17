@@ -286,7 +286,7 @@
           </ul>
           {#if !todas && linhas.length > LIMITE_CEL}<button type="button" class="link mais" onclick={() => (todas = true)}>Ver todos ({linhas.length}) ›</button>{/if}
         </Cartao>
-        <p class="nota">{visiveis.length} de {linhas.length} na tela{#if prontosNaTela.length} · {todosMarcados ? "todos marcados" : `${marcadosNaTela.length} marcados`}{/if} · toque num termo para abrir.</p>
+        <p class="nota">{visiveis.length} de {linhas.length} na tela{prontosNaTela.length ? ` · ${todosMarcados ? "todos marcados" : `${marcadosNaTela.length} marcados`}` : ""} · toque num termo para abrir.</p>
         {#if prontosNaTela.length}<button type="button" class="link mais" onclick={alternarTodos}>{todosMarcados ? "Desmarcar todos" : "Marcar todos"}</button>{/if}
         {#if marcadosNaTela.length}<Botao tipo="ouro" icone="chave" tam="grande" largo onclick={() => irAssinar(marcadosNaTela)}>Assinar {marcadosNaTela.length === 1 ? "o marcado" : `os ${marcadosNaTela.length}`} com a minha senha</Botao>{/if}
       {/if}

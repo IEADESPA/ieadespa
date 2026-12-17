@@ -110,6 +110,8 @@ async function assinar(largura) {
   ok(!(await visivel(s.page, ".sv.estrutura .lote button", "~com a minha senha")), `${rot}: sem marcado, sem o botão de assinar`);
   ok(await clicar(s.page, ".sv.estrutura .lote button", "Marcar todos"), `${rot}: "Marcar todos" marca de novo`);
   ok(await visivel(s.page, ".sv.estrutura .lote button", "Assinar os 8 com a minha senha"), `${rot}: os 8 marcados de novo`);
+  const nota = limpo(await textoTela(s.page));
+  ok(nota.includes("8 de 8 na tela · todos marcados"), `${rot}: a nota tem o espaço antes do ponto (M-1)`, nota.match(/\d+ de \d+ na tela.{0,30}/)?.[0]);
   await foto(s, "assinar-prontos");
   // a situação: os que esperam a pessoa e os que já assinei (o notebook tem as 3 pílulas)
   ok(await clicar(s.page, ".sv.estrutura .lote .filtro button", "Esperando a pessoa"), `${rot}: escolhe "Esperando a pessoa"`);
@@ -244,6 +246,9 @@ async function areasNumeros(largura) {
   await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
   const t = limpo(await textoTela(s.page));
   ok(t.includes("Sem área · 1 congregação"), `${rot}: o cartão das congregações sem área aparece`, t.slice(0, 600));
+  await calmo(s.page);
+  const c = await cortes(s.page);
+  ok(!c.length, `${rot}: nada cortado nas áreas, antes de abrir a ficha`, c);
   ok(await clicar(s.page, ".sv.estrutura .areas button", "~Cidade Jardim"), `${rot}: toca na congregação sem área`);
   await calmo(s.page);
   ok(pediu(s.estado, "/estrutura/congregacoes/12"), `${rot}: abre a ficha dela`);

@@ -148,6 +148,9 @@
   .grade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; }
   /* na grade de duas colunas, a linha de cima de cada coluna não leva o traço (como o desenho) */
   .grade > :global(.linha:nth-child(-n + 2)) { border-top: 0; }
+  /* no celular, uma coluna só: em duas, o nome da congregação sem área cortava a 360 px (#163, I-1 do portão) */
+  .celular .grade { grid-template-columns: minmax(0, 1fr); }
+  .celular .grade > :global(.linha:nth-child(2)) { border-top: 1px solid var(--sv-linha); }
   .texto { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--sv-texto); }
   .nota { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: var(--sv-suave); }
   .seta { font-size: 18px; font-weight: 700; color: var(--sv-link); }

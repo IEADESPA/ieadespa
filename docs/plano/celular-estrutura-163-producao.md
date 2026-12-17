@@ -13,7 +13,7 @@ A regra dele de 11/12/2026 (`docs/gestao/MUDANCAS.md`): **o notebook é o padrã
 celular**, adaptada, mesmo sem desenho. O Membros e o Financeiro já estão na produção; a #163 fecha com a Estrutura.
 
 A 1ª passada (no ramo da Estrutura, PR #177) trouxe a ficha da congregação, o endereço e o site, o painel e a agenda padrão. Esta 2ª
-passada leu as 45 telas da Estrutura, ramo por ramo (o que o `{#if celular}` mostra e o que só o notebook mostra), nos níveis local,
+passada leu as 40 telas da Estrutura (`front/src/estrutura/telas/`), ramo por ramo (o que o `{#if celular}` mostra e o que só o notebook mostra), nos níveis local,
 área e Geral, e provou cada caminho a 360, 390 e 412 px. O menu do celular é o mesmo do notebook (a gaveta ☰), então toda tela tem
 porta; o que faltava estava dentro das telas.
 

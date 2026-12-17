@@ -57,3 +57,6 @@
 | 15/12/2026 | #144 | O Meus vínculos da secretária (a migração 191), com a correção do portão; o PR #174 na produção | 1,0 | 0,7 | −0,3 |
 | 15/12/2026 | #87 | Estrutura: o portão (não aprovado) e as correções B-1, B-2, B-3, I-1 a I-4 (faltam I-5 a I-7 e os menores) | — | ~2,5 | — |
 | 15/12/2026 | — | A coordenação: 5 PRs à produção (#166, #169, #170, #173, #174), duas cópias do banco, MUDANCAS, CHANGELOG e issues | — | ~1,5 | — |
+| 16/12/2026 | #87 | Estrutura: as correções do portão (I-5 a I-7 e os menores), as duas reconferências e o PR #177 aprovado | 80,0 | ~50 (soma da #87) | −30 |
+| 16/12/2026 | #159 | Reabrir um mês fechado: a construção (~1,2 h), as correções do portão (~1,7 h) e da reconferência (~0,7 h) e a base do teste de telas (~0,2 h), com a mescla da #168; o PR #176 aprovado | 6,0 | ~3,8 | −2,2 |
+| 17/12/2026 | — | A coordenação: 4 PRs à produção (#177, #179, #180, #184), a cópia do banco antes da Estrutura, o diagnóstico do dízimo que não lançava (#187) e os 3 agentes | — | ~1,0 | — |

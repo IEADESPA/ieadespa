@@ -171,12 +171,24 @@
   <Estado tipo="vazio" texto="Este ponto de culto não está mais na lista." />
 {:else}
   {@const f = form}
+  {#snippet osPontos(f: FormPonto)}
+    <!-- os pontos que a congregação já tem; no celular também, embaixo do botão (#163, portão do PR #190) -->
+    <Cartao titulo={`Os pontos de ${f.congregacao.nome}`}>
+      {#snippet direita()}<Etiq tom="azul">{etiqueta}</Etiq>{/snippet}
+      {#if outros.length}
+        <ul class="lista">
+          {#each outros as p (p.id)}<Linha icone="casa" titulo={`${p.bairro ?? p.nome} · ${quando(p)}`} sub={subPonto(p)} alt={42} />{/each}
+        </ul>
+      {:else}<p class="dica">{editando ? "Só este ponto de culto." : "Este é o primeiro ponto de culto da congregação."}</p>{/if}
+    </Cartao>
+  {/snippet}
   <div class="ponto" class:celular>
     {#if celular}
       {@render campos()}
       {#if editando}{@render antes()}{/if}
       <SiteVista texto={siteTexto} corte=" · " />
       {@render botao()}
+      {#if !editando}{@render osPontos(f)}{/if}
       {#if editando}
         {#if abrirEnc || atualDoForm?.encerraEm}{@render encerramento(f)}
         {:else}<div class="link-enc"><Mais onclick={() => (abrirEnc = true)}>Encerrar este ponto ›</Mais></div>{/if}
@@ -204,14 +216,7 @@
       <div class="dois">
         <Cartao titulo="O ponto de culto"><div class="pilha">{@render campos()}</div></Cartao>
         <div class="col">
-          <Cartao titulo={`Os pontos de ${f.congregacao.nome}`}>
-            {#snippet direita()}<Etiq tom="azul">{etiqueta}</Etiq>{/snippet}
-            {#if outros.length}
-              <ul class="lista">
-                {#each outros as p (p.id)}<Linha icone="casa" titulo={`${p.bairro ?? p.nome} · ${quando(p)}`} sub={subPonto(p)} alt={42} />{/each}
-              </ul>
-            {:else}<p class="dica">{editando ? "Só este ponto de culto." : "Este é o primeiro ponto de culto da congregação."}</p>{/if}
-          </Cartao>
+          {@render osPontos(f)}
           <SiteVista texto={siteTexto} corte=" · " />
           {@render botao()}
         </div>

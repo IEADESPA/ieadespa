@@ -466,6 +466,66 @@ async function telasDoNotebook(largura) {
   await fecha(s, rot);
 }
 
+async function preencherJaTem(largura) {
+  const rot = `pôr no cargo ${largura} (quem já tem cargo)`;
+  const s = await abre("local", largura);
+  ok(await menu(s.page, "Acessos dos cargos"), `${rot}: o menu abre os acessos`);
+  ok(await clicar(s.page, ".sv.estrutura .acessos button", "Escolher"), `${rot}: "Escolher" abre o pôr no cargo`);
+  await s.page.waitForSelector("#posse-quem", { timeout: 10000 }).catch(() => null);
+  await s.page.click("#posse-quem");
+  await s.page.keyboard.type("Ana");
+  await s.page.waitForSelector(".sv.estrutura .posse .achados button", { timeout: 10000 }).catch(() => null);
+  ok(await clicar(s.page, ".sv.estrutura .posse .achados button", "~Ana Teste"), `${rot}: escolhe a Ana Teste`);
+  await calmo(s.page); await pausa(200);
+  ok(pediu(s.estado, "/estrutura/candidatos/620"), `${rot}: pede o que ela já tem`);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("Monte Sião e Vila Nova · hoje: só Monte Sião · pelo cargo de secretária e tesoureira") && t.includes("só Vila Nova · hoje: não entra"),
+    `${rot}: "Hoje" e "Pelo cargo de" de cada módulo`, t.slice(-700));
+  ok(t.includes("O que vai acontecer"), `${rot}: "O que vai acontecer" antes do botão`, t.slice(-700));
+  await foto(s, "preencher-ja-tem");
+  await fecha(s, rot);
+}
+async function pontoNovo(largura) {
+  const rot = `ponto novo ${largura} (congregação)`;
+  const s = await abre("local", largura);
+  ok(await menu(s.page, "Cultos e pontos"), `${rot}: o menu abre os cultos e pontos`);
+  ok(await clicar(s.page, ".sv.estrutura button", "Ver os 3"), `${rot}: "Ver os 3 ›" mostra os pontos`);
+  ok(await clicar(s.page, ".sv.estrutura button", "+ Novo ponto"), `${rot}: "+ Novo ponto" abre o ponto novo`);
+  await s.page.waitForSelector(".sv.estrutura .ponto", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("Os pontos de Vila Nova") && t.includes("Altamira · Quinta, 19h30") && t.includes("Liberdade"), `${rot}: os pontos que a congregação já tem`, t.slice(-600));
+  await fecha(s, rot);
+}
+async function chegaramCel(largura) {
+  const rot = `chegaram ${largura} (congregação)`;
+  const s = await abre("local", largura, { chegaram: true });
+  ok(await menu(s.page, "Ficha da congregação"), `${rot}: o menu abre a ficha`);
+  await s.page.waitForSelector(".sv.estrutura .ficha", { timeout: 10000 }).catch(() => null);
+  ok(await clicar(s.page, ".sv.estrutura button", "Ver quem chegou"), `${rot}: o aviso abre quem chegou`);
+  await s.page.waitForSelector(".sv.estrutura .chegaram", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("O que muda para Vila Nova") && t.includes("O ponto de culto de Recanto agora é de Vila Nova."), `${rot}: "O que muda para Vila Nova"`, t.slice(-600));
+  await fecha(s, rot);
+}
+async function modeloSalvo(largura) {
+  const rot = `modelo salvo ${largura} (Geral)`;
+  const s = await abre("geral", largura);
+  ok(await menu(s.page, "Modelos do termo"), `${rot}: o menu abre os modelos`);
+  ok(await clicar(s.page, ".sv.estrutura .modelos button", "+ Modelo novo"), `${rot}: abre o modelo novo`);
+  await s.page.waitForSelector("#modelo-novo-nome", { timeout: 10000 }).catch(() => null);
+  await s.page.click("#modelo-novo-nome");
+  await s.page.keyboard.type("Recepção");
+  ok(await clicar(s.page, ".sv.estrutura .novo button.chip", "Recepção do sistema"), `${rot}: escolhe o cargo`);
+  await s.page.click(".sv.estrutura .novo .muda");
+  await s.page.keyboard.type("recebe as pessoas e ajuda no cadastro do sistema");
+  ok(await clicar(s.page, ".sv.estrutura .novo button", "Salvar o modelo"), `${rot}: salva o modelo`);
+  await calmo(s.page); await pausa(200);
+  ok(pediu(s.estado, "/termos-posse/modelos", "POST"), `${rot}: manda o modelo ao servidor`);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("O que acontece agora") && t.includes("Os 2 termos desses cargos já aceitos em 2026"), `${rot}: "O que acontece agora", com os termos já aceitos`, t.slice(-700));
+  await fecha(s, rot);
+}
+
 // ---------------------------------------------------------------- nomes do tamanho real (#163, I-4 do portão): nada cortado a 360 px
 // As mesmas telas, com as respostas de nomes compridos (responderLongos, em dados-telas.js). Só a 360 px: a reticência não depende da
 // largura, e o que quebra sem cortar na tela mais estreita também não corta nas outras.
@@ -676,5 +736,5 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],
   negativos: [negAcessos, negMapa, negMenu, negAssinar, negVagos],
-  inventario: [viradaCel, painelDezembro, telasDoNotebook]
+  inventario: [viradaCel, painelDezembro, telasDoNotebook, preencherJaTem, pontoNovo, chegaramCel, modeloSalvo]
 }, notebook);

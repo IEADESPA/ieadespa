@@ -200,6 +200,22 @@ const VIRADA = { hoje: "2026-12-17", ano: 2027, deAno: 2026,
     linhaVirada("c9", "CONGREGACAO", 9, 9, "9 · Monte Sião", "Pb. Caio Teste não continua · sai em 31/12", "NAO_CONTINUA", 9102)] }],
   pastores: { continuam: 1, total: 1, linhas: [linhaVirada("a2", "AREA", 2, null, "Área 2", "Pr. Elias Teste · continua em 2027", "A_MANDAR", 9103)] } };
 
+// a 2ª parte do I-3 do portão (#163): quem já tem cargo no "Pôr no cargo", os pontos da congregação no ponto novo, quem chegou numa
+// junção e o modelo do termo salvo
+const CANDIDATA = { membroId: 620, nome: "Ana Teste", matricula: 1620, funcao: "Membro", congregacao: "Vila Nova", membroDesde: "2015-02-01",
+  diasDeMembro: 4000, podeAPartirDe: null, aindaNaoPode: null };
+const JA_TEM = { cargos: [{ mandatoId: 8890, texto: "1ª secretária de Monte Sião (nº 9)", acessoDe: "secretária de Monte Sião", nivel: "CONGREGACAO", semCargo: false }],
+  onde: "Vila Nova (nº 7)", regra: null, modulos: [
+    { modulo: "membros", nome: "Membros", hoje: "só Monte Sião", depois: "Monte Sião e Vila Nova", pelo: "secretária e tesoureira", muda: true },
+    { modulo: "financeiro", nome: "Financeiro", hoje: null, depois: "só Vila Nova", pelo: "tesoureira", muda: true },
+    { modulo: "estrutura", nome: "Estrutura", hoje: "só Monte Sião", depois: "só Monte Sião", pelo: "secretária", muda: false }] };
+const FORM_PONTO = { hoje: HOJE, congregacao: { id: 7, nome: "Vila Nova" }, pontos: [
+  { id: 51, nome: "Ponto Altamira", bairro: "Altamira", bairroId: 3, dia: 4, hora: "19:30", endereco: "na casa da irmã Lúcia Teste", responsavel: { membroId: 610, nome: "Dc. Otávio Teste" }, desdeAno: 2019 },
+  { id: 52, nome: "Ponto Liberdade", bairro: "Liberdade", bairroId: 4, dia: 2, hora: "19:30", endereco: null, responsavel: null, desdeAno: 2024 }] };
+const CHEGADA = { hoje: HOJE, chegada: { mudancaId: 1, em: "2026-12-10", de: { id: 15, nome: "Recanto", numero: 15 }, recebe: "Vila Nova", membros: 1, pontos: 1,
+  pessoas: [{ membroId: 701, nome: "Rita Teste", desde: "2019-03-01", congregado: false }, { membroId: 702, nome: "Davi Moura Teste", desde: null, congregado: true }] } };
+const MODELO_SALVO = { chave: "recepcao", nome: "Recepção", quemUsa: "a recepção do sistema", cargos: ["recepção do sistema"], aceitos: 2, ano: 2026 };
+
 function responder(estado, metodo, u, corpo) {
   const p = u.pathname.replace(/^\/api/, "");
   const registra = () => estado.pedidos.push({ metodo, caminho: p, busca: u.search, corpo });
@@ -217,6 +233,11 @@ function responder(estado, metodo, u, corpo) {
   if (m) { registra(); return json({ termo: termoAberto(Number(m[1])) }); }
   if (p === "/termos-posse/guardados") { registra(); return json(guardados(estado.nivel)); }
   if (p === "/termos-posse/modelos" && metodo === "GET") { registra(); return json(MODELOS); }
+  if (p === "/termos-posse/modelos" && metodo === "POST") { registra(); return json(MODELO_SALVO); }
+  if (p === "/estrutura/candidatos") { registra(); return json({ lista: /an/i.test(u.searchParams.get("busca") || "") ? [CANDIDATA] : [] }); }
+  if (p === "/estrutura/candidatos/620") { registra(); return json({ jaTem: JA_TEM }); }
+  if (p === "/estrutura-igrejas/ponto/7" && metodo === "GET") { registra(); return json(FORM_PONTO); }
+  if (p === "/estrutura-igrejas/chegaram/7" && estado.chegaram) { registra(); return json(CHEGADA); }
   // o PDF de exemplo: aqui sai 403, para o navegador da prova não baixar arquivo; a prova confere só o pedido (com o texto)
   if (p === "/termos-posse/modelos/exemplo") { registra(); return json({ sucesso: false, mensagem: "Sem PDF na prova." }, 403); }
   if (p === "/estrutura/acessos") {

@@ -350,8 +350,11 @@
     <div class="pilha">
       {@render campos()}
       {#if jaTem}
-        <Cartao titulo={`Como fica o acesso ${doEle}`}><Fatos celular linhas={jaTem.modulos.map((m) => [m.nome, m.depois ?? "não entra"] as const)} /></Cartao>
+        <!-- as colunas "Hoje" e "Pelo cargo de" da tabela do notebook vão no valor de cada módulo, e "O que vai acontecer" vem também (#163, portão do PR #190) -->
+        <Cartao titulo={`Como fica o acesso ${doEle}`}><Fatos celular linhas={jaTem.modulos.map((m) => [m.nome,
+          `${m.depois ?? "não entra"}${m.depois && !m.muda ? " · não muda" : ""} · hoje: ${m.hoje ?? "não entra"} · pelo cargo de ${m.pelo}`] as const)} /></Cartao>
         {#if jaTem.regra}<p class="nota fora">{`${maiuscula(jaTem.regra.fica)}: ${jaTem.regra.naoTraz}.`}</p>{/if}
+        <Cartao titulo="O que vai acontecer">{@render vaiJa()}</Cartao>
       {:else}
         <Cartao titulo="O que vai acontecer">{@render vai()}</Cartao>
       {/if}

@@ -184,7 +184,9 @@
           {/each}
         </ul>
       </Cartao>
-      {#if !salvo}<p class="nota">Mudar um modelo vale para os termos novos; os já aceitos ficam como foram aceitos.</p>{/if}
+      <!-- "O que acontece agora" também no celular, com os termos já aceitos (#163, portão do PR #190) -->
+      {#if agora && salvo}{@render acontece(salvo)}
+      {:else if !salvo}<p class="nota">Mudar um modelo vale para os termos novos; os já aceitos ficam como foram aceitos.</p>{/if}
       <button type="button" class="link" onclick={novo}>+ Modelo novo</button>
     {:else}
       <Cabecalho titulo="Os modelos do termo, por cargo" sub="a parte 1 muda conforme o cargo · a LGPD e o acesso são iguais para todos · {dataBr(d.hoje)}" />
@@ -244,6 +246,8 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); }
   .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* no celular, a linha de baixo quebra em vez de cortar com "…" (#163, portão do PR #190) */
+  .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .seta { color: var(--sv-link); display: flex; flex: none; }
   .pre { border: 1px solid var(--sv-borda); border-radius: 10px; background: var(--sv-fundo); padding: 10px 12px; font-size: 12.5px; line-height: 1.55; color: var(--sv-texto);
     text-align: justify; hyphens: auto; }

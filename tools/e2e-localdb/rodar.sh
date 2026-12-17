@@ -385,6 +385,130 @@ case "$1" in
     migrar 504 2
     base salvar cenario-500
     ;;
+  preparar-400)
+    # FASE 10, a Estrutura (módulo 3, 02/12/2026): a partir da base "cenario-500" (o login novo vai à produção antes da Estrutura: rode preparar-500 antes),
+    # aplica a 400 duas vezes (os cargos, os mandatos e a ficha; prova a idempotência); salva "cenario-400" (e2e-400). Depois, a 401 duas vezes (o motivo
+    # VENCIDO); salva "cenario-401". Desde a F4, pôr no cargo cria o termo de posse: o e2e-401 (pôr no cargo e o painel) roda na "cenario-402" (preparar-402).
+    # Desde 11/12/2026 (a main de 11/12 mesclada): antes da 400, as da produção que vieram depois do login (a 190, a 200 a 212 do Financeiro, a 303 dos
+    # papéis de 09/12 e a 506 do "só ver" do cadastro), uma vez cada, como no banco de produção em que a Estrutura vai entrar.
+    cd "$AQUI"
+    base restaurar cenario-500
+    for m in 190 200 201 202 203 204 205 206 207 208 209 210 211 212 303 506; do migrar $m; done
+    migrar 400 2
+    base salvar cenario-400
+    migrar 401 2
+    base salvar cenario-401
+    ;;
+  preparar-402)
+    # FASE 10, a Estrutura, F4 (03/12/2026): a partir da "cenario-401", a 402 duas vezes (o termo de posse: os modelos, o modelo de cada cargo, o termo de
+    # cada mandato; prova a idempotência); salva "cenario-402" (e2e-402, o termo de posse; o aceite com a senha própria do login novo).
+    cd "$AQUI"
+    base restaurar cenario-401
+    migrar 402 2
+    base salvar cenario-402
+    ;;
+  preparar-410)
+    # FASE 10, a Estrutura, F8 (04/12/2026, ramo v10-estrutura-f8): a partir da "cenario-402", a 410 duas vezes (a agenda: as versões com o rascunho, os
+    # cultos, os domingos, as ceias gerais, os pedidos e os acrescentados; prova a idempotência); salva "cenario-410" (e2e-410, a agenda).
+    cd "$AQUI"
+    base restaurar cenario-402
+    migrar 410 2
+    base salvar cenario-410
+    ;;
+  preparar-411)
+    # FASE 10, a Estrutura, F9 (04/12/2026, ramo v10-estrutura-f8): a partir da "cenario-410", a 411 duas vezes (o mapa: o ponto de cada membro e os
+    # pedidos de bairro novo; prova a idempotência); salva "cenario-411" (e2e-411, o mapa e os bairros).
+    cd "$AQUI"
+    base restaurar cenario-410
+    migrar 411 2
+    base salvar cenario-411
+    ;;
+  preparar-412)
+    # FASE 10, a Estrutura, F10 (08/12/2026, ramo v10-estrutura-f8): a partir da "cenario-411", a 412 duas vezes (as áreas e os números: o número da área,
+    # a área de cada época em VinculoCongregacaoArea, o número de cada época, as mudanças marcadas, o motivo FECHAMENTO; prova a idempotência) e a 430 da F5
+    # depois (a ordem da produção: os números das migrações); e as do login novo (300 a 302 e 500 a 505, idempotentes: a congregação nova se cadastra com
+    # a senha de quem cadastra, e a cenario-411 não as tinha); salva "cenario-412" (e2e-412-estrutura-igrejas: as áreas, os números e a congregação nova;
+    # e2e-412-estrutura-areas: a área nova e trocar o pastor, com o índice do mandato aberto que passa a contar o início).
+    cd "$AQUI"
+    # DEPOIS DA JUNÇÃO DOS DOIS RAMOS (09/12/2026): a cenario-402 já tem o login novo (300 a 302 e 500 a 504; a 505 saiu com a decisão final da senha) e a
+    # 430 vem depois da 414, na ordem dos números (preparar-430): aqui, só a 412.
+    base restaurar cenario-411
+    migrar 412 2
+    base salvar cenario-412
+    ;;
+  preparar-413)
+    # FASE 10, a Estrutura, r37-endereco (08/12/2026, ramo v10-estrutura-f8): a partir da "cenario-412", a 413 duas vezes (o bairro da lista na congregação,
+    # a casa de antes e o fim marcado do ponto de culto, o índice da trilha da congregação; prova a idempotência); salva "cenario-413"
+    # (e2e-413-estrutura-endereco: o endereço, o link do mapa só pela Geral, mudar e encerrar o ponto de culto; e2e-412-estrutura-mudancas: mudar de
+    # área, fechar e juntar; e2e-412-estrutura-guardados: os termos guardados; e2e-412-estrutura-igrejas, porque o ponto de culto lê as colunas da 413).
+    # A 430 da F5 já está na cenario-412.
+    cd "$AQUI"
+    base restaurar cenario-412
+    migrar 413 2
+    base salvar cenario-413
+    ;;
+  preparar-414)
+    # FASE 10, a Estrutura, r36-agenda com a regra das ceias gerais (08/12/2026, ramo v10-estrutura-f8): a partir da "cenario-413", a 414 duas vezes (a
+    # regra, de que regra e de que mês é cada data, a movida e a trocada; o CHECK do sábado sai; prova a idempotência); salva "cenario-414"
+    # (e2e-414-estrutura-ceias: a regra; e2e-410-estrutura-agenda, porque a lista das ceias lê as colunas da 414; e2e-412-estrutura-mudancas e
+    # e2e-413-estrutura-endereco, porque a rotina das 7h também estende as ceias gerais).
+    cd "$AQUI"
+    base restaurar cenario-413
+    migrar 414 2
+    base salvar cenario-414
+    ;;
+  preparar-430)
+    # FASE 10, a Estrutura, F5 (04/12/2026): a 430 duas vezes (os perfis dos cargos, com as marcas da r36; prova a idempotência); salva "cenario-430"
+    # (e2e-430, o acesso pelo cargo; e2e-431, os perfis de acesso da F6). DESDE A JUNÇÃO DOS DOIS RAMOS (09/12/2026), a partir da "cenario-414" (a ordem
+    # dos números, como na produção: 402, 410 a 414, 430 a 434): a cadeia inteira é preparar-500, -400, -402, -410, -411, -412, -413, -414, -430, -431,
+    # -432, -433 e -434, e a "cenario-434" tem tudo (os roteiros dos dois ramos rodam nela).
+    cd "$AQUI"
+    base restaurar cenario-414
+    migrar 430 2
+    base salvar cenario-430
+    ;;
+  preparar-431)
+    # FASE 10, a Estrutura, F6b (08/12/2026): a partir da "cenario-430", a 431 duas vezes (a regra do aviso "Lembrar" do termo de posse; prova a
+    # idempotência); salva "cenario-431". Desde a F6c, os roteiros da F5 e da F6 rodam na "cenario-432" (preparar-432).
+    cd "$AQUI"
+    base restaurar cenario-430
+    migrar 431 2
+    base salvar cenario-431
+    ;;
+  preparar-432)
+    # FASE 10, a Estrutura, F6c (08/12/2026): a partir da "cenario-431", a 432 duas vezes (o acesso sem cargo: o perfil e o motivo no mandato, os cargos
+    # fora da lista, os índices refeitos e os motivos TIRADO e SUBIU; prova a idempotência); salva "cenario-432". O acesso pelo cargo lê a coluna nova:
+    # e2e-430 (o acesso pelo cargo), e2e-431 (os perfis), e2e-432 (os acessos dos cargos), e2e-433 (o acesso sem cargo) e e2e-434 (vários cargos) rodam nela.
+    cd "$AQUI"
+    base restaurar cenario-431
+    migrar 432 2
+    base salvar cenario-432
+    ;;
+  preparar-433)
+    # FASE 10, a Estrutura, F6e (09/12/2026): a partir da "cenario-432", a 433 duas vezes (o cargo vago: o mandato de onde o 2º subiu e o motivo
+    # CARTA_MUDANCA; prova a idempotência); salva "cenario-433". O acesso pelo cargo lê a coluna nova: desde a F6e, os roteiros da F5 e da F6 (e2e-430 a
+    # e2e-435) rodam nela.
+    cd "$AQUI"
+    base restaurar cenario-432
+    migrar 433 2
+    base salvar cenario-433
+    ;;
+  preparar-434)
+    # FASE 10, a Estrutura, F4 com a r37 (09/12/2026): a partir da "cenario-433", a 434 duas vezes (o "+ Modelo novo" do termo: quando e quem criou o
+    # modelo e o nome que não se repete; prova a idempotência); salva "cenario-434". O e2e-436 (o modelo novo) roda nela.
+    cd "$AQUI"
+    base restaurar cenario-433
+    migrar 434 2
+    base salvar cenario-434
+    ;;
+  preparar-435)
+    # FASE 10, a Estrutura, a virada da Geral (r33-posse "virada", 09/12/2026): a partir da "cenario-434", a 435 duas vezes (a marca de quem não continua
+    # no ano que vem, EstruturaMandatos.NaoContinua; prova a idempotência); salva "cenario-435". O e2e-437 (a virada) roda nela.
+    cd "$AQUI"
+    base restaurar cenario-434
+    migrar 435 2
+    base salvar cenario-435
+    ;;
   roteiro)
     shift
     cd "$AQUI"

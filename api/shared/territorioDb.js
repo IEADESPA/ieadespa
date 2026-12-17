@@ -667,5 +667,7 @@ module.exports = {
   SELECT_PARTES_MEUS: SELECT_PARTES, bairrosParaEscolher, gravarComBairroTravado, travarBairroDaFicha, SO_MEMBROS, MINIMO_DIZIMISTAS_PARA_MOSTRAR,
   SO_GERAL, catalogos, mapa, listarBairros, criarBairro, editarBairro, ativarBairro, juntarBairros, marcarPontoExtensao, extensoesDoMapa, mudarRaio,
   listarCriterios, criarCriterio, editarCriterio, apagarCriterio, simulacao, medidasDasExtensoes, dadosDoTitular, atosDoTitular,
-  prepararEnderecoMembro, entradasEndereco, linhasDiantedaLinhaLegada, SET_ENDERECO, COLUNAS_ENDERECO, VALORES_ENDERECO, partesDaLinha, iso
+  prepararEnderecoMembro, entradasEndereco, linhasDiantedaLinhaLegada, SET_ENDERECO, COLUNAS_ENDERECO, VALORES_ENDERECO, partesDaLinha, iso,
+  // o mapa da Estrutura (F9, shared/estruturaMapaDb.js) liga os escritos à mão e refaz a linha única com a mesma regra
+  recomporMembrosDoBairro
 };

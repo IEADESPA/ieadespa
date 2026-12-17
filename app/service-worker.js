@@ -104,6 +104,13 @@
 // v80 (04/12/2026): #118 — a tela antiga das cartas sem a carta de mudança (index.html, pessoas.js). Acima da v76 da homologação e da v75 do login;
 // abaixo da v90 da Estrutura, para não colidir.
 // v74 e v75 (03/12/2026): o login novo (#120) — a entrada com a matrícula e a senha, o aparelho lembrado e o "Sair" que se repete quando volta a internet.
+// v90 (02/12/2026): FASE 10, a Estrutura nova (módulo 3) — o index.html (os pontos de montagem; o conteúdo antigo da aba Estrutura foi para Catálogos),
+// a casca (abrirEstruturaSvelte e o telas.css único), o script.js e o meus-dados.js (os ganchos). As telas (app/svelte/estrutura.js) ficam fora da
+// instalação, como as de Membros. Número bem acima da homologação (v75) e dos outros ramos em construção, para não colidir. Só no ramo v10-estrutura-svelte.
+// v91 (04/12/2026): a mescla do login novo (v76) no ramo da Estrutura (v90): os dois mudaram a casca, o script.js e o index.html; acima dos dois.
+// v92 (04/12/2026): a Estrutura F5 (o acesso pelo cargo). v93 (08/12/2026): a mescla do login sem o link de criar a senha (v77; a senha nunca cai por
+// causa de cargo, decisão final do Presidente): a casca nova troca o script.js; acima das duas. v94 (09/12/2026): a Estrutura F6d, "O meu acesso no
+// sistema" aberto da Minha vida (a casca ganhou abrirMeuAcesso).
 // v76 (04/12/2026): o link de criar a senha quando o cargo chega. v77 (08/12/2026): o link sai (a senha nunca cai por causa de cargo, decisão final do
 // Presidente); a casca nova troca o script.js sem a página do link.
 // v78 (08/12/2026): "Crie a sua senha" no jeito da r37-senha (a matrícula fixa, o olho, as conferências ao vivo, o "Lembrar") e a tela da senha
@@ -120,7 +127,14 @@
 // com a main de novo (a v116 do Membros). Acima da v116 da main, para não colidir.
 // v119 (15/12/2026): o celular do Membros (#163, o portão de 15/12): o style.css (a sombra da gaveta só com ela aberta). Acima da v117 da 2ª leva
 // do Financeiro (já na main, PR #169) e da v118 do lote, para não colidir.
-const CACHE_NOME = "ieadespa-app-shell-v119";
+// v120 (11/12/2026): a main de 11/12 (o Membros e o Financeiro da 1ª leva) mesclada no ramo da Estrutura (v94): os dois lados mudaram a casca, o
+// script.js, o index.html e o meus-dados.js. Acima da v117 da 2ª leva do Financeiro e da v118 do lote, para não colidir.
+// v121 (15/12/2026): a main de 15/12 (a 2ª leva do Financeiro e o lote, a v117) mesclada no ramo da Estrutura (a v120): os dois lados mudaram a casca
+// (o registrarAcoes) e as páginas públicas de conferir. Acima da v120 do ramo e da v119 do Membros no celular, para não colidir.
+// v122 (16/12/2026): o M-2 do portão da Estrutura: no index.html, Órgãos e Catálogos do menu do módulo só para a Geral (so-geral).
+// v123 (16/12/2026): a main de 16/12 (o Membros e o Financeiro no celular, a v119; a migração 191) mesclada no ramo da Estrutura (a v122): os dois
+// lados mudaram a casca (o style.css da main; o index.html do ramo). Acima da v122 do ramo, para não colidir.
+const CACHE_NOME = "ieadespa-app-shell-v123";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {
@@ -153,6 +167,8 @@ self.addEventListener("fetch", (evento) => {
   if (url.pathname === "/credencial.html" || url.pathname === "/credencial.js") return;
   // v72 — a página pública do QR da carteirinha (o QR fixo) também passa direto: o endereço leva o código, que nunca vence (portão v9, importante 3)
   if (url.pathname === "/conferir.html" || url.pathname === "/conferir.js") return;
+  // Estrutura F4 (04/12/2026) — a página pública do QR do termo de posse também passa direto: o endereço leva o código de conferência do termo
+  if (url.pathname === "/conferir-termo.html" || url.pathname === "/conferir-termo.js") return;
   // FASE 10, Financeiro, parte 10 (#127) — a página pública do QR do recibo do repasse e das folhas do mural também passa direto: o endereço leva o código do papel
   if (url.pathname === "/conferir-financeiro.html" || url.pathname === "/conferir-financeiro.js") return;
   // v9.5 — a página do mapa do Google (moldura com sandbox) passa direto: nunca cai no index.html nem fica guardada

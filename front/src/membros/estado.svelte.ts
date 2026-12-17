@@ -32,6 +32,8 @@ export type Rota =
   // mais (G3, decisão dele de 24/11/2026: sem congregação não há importação)
   | { readonly tela: "completar"; readonly matricula: number | null; readonly congregacaoId: number | null }
   | { readonly tela: "ficha"; readonly id: number; readonly secao: SecaoFicha }
+  // o endereço do membro com o bairro da lista e o alfinete da casa (rodada 33, r33Ficha; a Estrutura, F9): o lápis do endereço na ficha e o mapa da Estrutura
+  | { readonly tela: "endereco"; readonly id: number }
   // r37-senha (#120): "Sueli Rocha · a senha para entrar", a senha provisória que a secretaria gera na ficha
   | { readonly tela: "senha"; readonly id: number };
 
@@ -45,6 +47,7 @@ export function lerRota(x: unknown): Rota | null {
   const tela = o.tela;
   if ((TELAS_SIMPLES as readonly unknown[]).includes(tela)) return { tela: tela as (typeof TELAS_SIMPLES)[number] };
   if (tela === "ficha") { const id = inteiro(o.id); return id ? { tela, id, secao: SECOES.includes(o.secao as SecaoFicha) ? (o.secao as SecaoFicha) : "resumo" } : null; }
+  if (tela === "endereco") { const id = inteiro(o.id); return id ? { tela, id } : null; }
   if (tela === "transferencias") return { tela, aba: o.aba === "saindo" || o.aba === "concluidos" || o.aba === "paradas" || o.aba === "andamento" ? o.aba : "chegando" };
   if (tela === "repetidas") return { tela, aba: ABAS_REPETIDAS.includes(o.aba as AbaRepetidas) ? (o.aba as AbaRepetidas) : "parecidas" };
   if (tela === "transferir") return { tela, membroId: inteiro(o.membroId) };
@@ -64,7 +67,7 @@ export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transfere
 /** a qual item do menu cada tela pertence (o item marcado e o caminho do topo) */
 export function itemDoMenu(r: Rota): ChaveMenu {
   switch (r.tela) {
-    case "ficha": case "completar": case "senha": return "pessoas";
+    case "ficha": case "completar": case "endereco": case "senha": return "pessoas";
     case "rapido": return "fila";
     case "transferir": case "transferencia": return "transferencias";
     case "juntar": return "repetidas";

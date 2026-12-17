@@ -339,6 +339,22 @@ if (typeof describe === "function") {
       expect(ler("conferir.js")).toMatch(/fetch\("\/api\/conferencia\/"/);
     });
 
+    // FASE 10, Estrutura F4 (r34-qr) — a página pública que o QR do termo de posse abre: as mesmas regras (só o próprio script e o próprio estilo, nada em
+    // linha, nada perigoso, sem guardar nada no aparelho de quem confere)
+    test("conferir-termo.html e .js (o QR do termo de posse): só o próprio script e o próprio estilo, nada em linha, a resposta só por textContent", () => {
+      const html = ler("conferir-termo.html");
+      const tags = tagsDoHtml(html);
+      expect(tags.filter(t => t.nome === "script").map(t => t.attrs.find(a => a.nome === "src").valor)).toEqual(["conferir-termo.js"]);
+      expect(tags.filter(t => t.nome === "style")).toEqual([]);
+      expect(tags.filter(t => t.attrs.some(a => a.nome === "style" || /^on/.test(a.nome) || /^data-on-/.test(a.nome)))).toEqual([]);
+      expect(tags.some(t => t.nome === "link" && t.attrs.some(a => a.nome === "href" && a.valor === "conferir-termo.css"))).toBe(true);
+      expect(tags.some(t => t.nome === "meta" && t.attrs.some(a => a.nome === "name" && a.valor === "robots"))).toBe(true);
+      const analise = analisarScript("conferir-termo.js", ler("conferir-termo.js"));
+      expect(analise.problemas || []).toEqual([]);
+      expect(ler("conferir-termo.js")).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML|document\.write|eval\(|new Function|localStorage|sessionStorage|document\.cookie/);
+      expect(ler("conferir-termo.js")).toMatch(/fetch\("\/api\/conferir-termo\/"/);
+    });
+
     // FASE 10, Financeiro, parte 10 (#127) — a página pública que o QR do recibo do repasse e o de cada folha do mural abrem: as mesmas regras
     test("conferir-financeiro.html e .js (o QR do recibo e da folha do mural): só o próprio script e conferir.css, nada em linha, a resposta só por textContent", () => {
       const html = ler("conferir-financeiro.html");
@@ -366,9 +382,9 @@ if (typeof describe === "function") {
       expect(ler("completar-cadastro.js")).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage|sessionStorage|document\.cookie/);
     });
 
-    test("service-worker: cache novo (v119, o celular do Membros de 15/12: a sombra da gaveta só com ela aberta), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
+    test("service-worker: cache novo (v123, a main de 16/12 mesclada no ramo da Estrutura; acima da v122 do M-2 e da v119 do celular), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
       const sw = ler("service-worker.js");
-      expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v119";/);
+      expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v123";/);
       expect(sw).not.toMatch(/"\/svelte\//);
       const casca = JSON.parse(/const ARQUIVOS_SHELL = (\[[^\]]*\]);/.exec(sw)[1]);
       expect(casca).toEqual(expect.arrayContaining(["/index.html", "/eventos.js", "/script.js", "/style.css", ...MODULOS.map(m => "/" + m)]));

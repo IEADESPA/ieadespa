@@ -540,6 +540,66 @@ async function principal() {
   "o que mudou depois fica como está; o resto da ficha volta como era, e a outra ficha volta com o que era dela", JSON.stringify(vE));
   const trilhaE = await L.um("SELECT TOP 1 DadosDepois FROM AuditLog WHERE Tabela = N'JuncoesFichas' AND RegistroId = @id AND Acao = N'Desfez a junção de fichas'", { id: idE });
   ok(trilhaE && tem(trilhaE.DadosDepois, "Igreja anterior") && tem(trilhaE.DadosDepois, "Celular"), "a trilha da junção guarda o que ficou como estava", JSON.stringify(trilhaE));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== R-1 (a decisão do responsável, 17/12): a data de admissão que só uma das fichas tem vai sozinha; com datas diferentes, só a Geral ==");
+  tok.local4 = () => L.sessao(971006, { via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: [CONG], permissoes: PERM });
+  tok.geral3 = () => L.sessao(971007, { via: "SENHA", fator: fator(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: PERM });
+  const admDe = async (id) => (await L.um("SELECT CONVERT(varchar(10), DataAdmissao, 23) AS d FROM MembroReferencia WHERE MembroId = @id", { id }) || {}).d || null;
+  const comAdm = (id, d) => q("UPDATE MembroReferencia SET DataAdmissao = @d WHERE MembroId = @id", { id, d });
+  // a ficha que fica sem a data e a que sai com ela (a ficha antiga da importação, sem a data, é a que fica)
+  await par(971260, "Admissao Sessenta", "1973-03-03");
+  await comAdm(971260, null); await comAdm(971261, "2016-05-13");
+  const cAd = await F("local4", "comparar", { query: { a: 971260, b: 971261 } });
+  const admA = ((cAd.body && cAd.body.campos) || []).find((c) => c.campo === "dataAdmissao") || {};
+  ok(cAd.status === 200 && cAd.body.podeJuntar === true && admA.sugerido === "SAI", "só a ficha que sai tem a data: a secretaria junta, e a data vai sozinha", JSON.stringify(admA));
+  // o que a tela manda: o sugerido de cada campo (front/src/membros/telas/Juntar.svelte)
+  const escTela = Object.fromEntries(((cAd.body && cAd.body.campos) || []).map((c) => [c.campo, c.sugerido]));
+  const jA1 = await F("local4", "juntar", { metodo: "POST", corpo: { a: 971260, b: 971261, escolhas: escTela, versao: cAd.body && cAd.body.versao } });
+  ok(jA1.status === 200 && await admDe(971260) === "2016-05-13", "juntar com o que a tela manda: 200, e a ficha que fica ganha a data", `${resumo(jA1)} ${await admDe(971260)}`);
+  await par(971262, "Admissao Sessenta Dois", "1973-04-04");
+  await comAdm(971262, null); await comAdm(971263, "2016-05-14");
+  const jA2 = await juntar("local4", 971262, 971263, {});
+  ok(jA2.status === 200 && await admDe(971262) === "2016-05-14", "sem escolha nenhuma, a data também não se perde", `${resumo(jA2)} ${await admDe(971262)}`);
+  // a que fica tem a data e a que sai não: a data fica, mesmo escolhendo o vazio
+  await par(971264, "Admissao Sessenta Quatro", "1973-05-05");
+  await comAdm(971265, null);
+  const jA3 = await juntar("local4", 971264, 971265, { dataAdmissao: "SAI" });
+  ok(jA3.status === 200 && await admDe(971264) === "2015-04-12", "só a ficha que fica tem a data: ela fica (escolher o vazio não apaga)", `${resumo(jA3)} ${await admDe(971264)}`);
+  // as duas com datas diferentes: fora da Geral, a tela já diz antes do clique e o botão desliga; a Geral escolhe e junta
+  await par(971266, "Admissao Diferente", "1973-06-06");
+  await comAdm(971267, "2016-05-15");
+  const cDif = await F("local4", "comparar", { query: { a: 971266, b: 971267 } });
+  ok(cDif.status === 200 && cDif.body.podeJuntar === false && ((cDif.body.bloqueios || []).some((b) => /datas de admissão diferentes/.test(b))),
+    "datas diferentes: fora da Geral, a tela diz antes do clique e o botão desliga", forma(cDif));
+  const jDif = await juntar("local4", 971266, 971267);
+  ok(jDif.status === 422 && (await L.um("SELECT COUNT(*) AS n FROM MembroReferencia WHERE MembroId = 971267")).n === 1, "e o juntar da secretaria é recusado, sem mudar nada", resumo(jDif));
+  const jDifG = await juntar("geral3", 971266, 971267, { dataAdmissao: "SAI" });
+  ok(jDifG.status === 200 && await admDe(971266) === "2016-05-15", "a Geral escolhe a data e junta", `${resumo(jDifG)} ${await admDe(971266)}`);
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== R-2: o e-mail, o celular e o CPF que a ficha que ficou recebeu depois e que eram da outra voltam para ela ao desfazer ==");
+  const CPF_R2S = cpfDe(971000271);
+  await ficha(971270, "Contato Depois Setenta", { criado: "2012-02-02", nasc: "1974-07-07", email: "contato.antigo.e2e107@exemplo.org", tel: "(91) 91072-1270" });
+  await ficha(971271, "CONTATO DEPOIS SETENTA", { criado: "2024-02-02", nasc: "1974-07-07", email: "contato.novo.e2e107@exemplo.org", tel: "(91) 91072-1271", cpf: CPF_R2S });
+  const jR = await juntar("local4", 971270, 971271);
+  const idR = (jR.body && jR.body.juncaoId) || 0;
+  // depois da junção (sem ter escolhido nada da outra ficha), põem na que ficou o e-mail, o celular e o CPF que eram da outra, e mudam outro campo
+  await q("UPDATE MembroReferencia SET Email = N'Contato.Novo.e2e107@exemplo.org', Telefone = N'91 910721271', Cpf = @c, IgrejaAnterior = N'Mudou também' WHERE MembroId = 971270", { c: CPF_R2S });
+  await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', 971270, N'UPDATE', 971006, DATEADD(minute, 10, SYSUTCDATETIME()))");
+  const gR = await itemDe("geral3", idR);
+  ok(jR.status === 200 && gR && gR.podeDesfazer === true && JSON.stringify(gR.editadosDepois) === JSON.stringify(["Igreja anterior"])
+    && JSON.stringify(gR.voltamParaASai) === JSON.stringify(["CPF", "Celular", "E-mail"]), "a lista da Geral oferece o desfazer e diz a verdade: o que fica e o que volta para a outra",
+  `${resumo(jR)} ${JSON.stringify(gR)}`);
+  const lR = await itemDe("local4", idR);
+  ok(lR && lR.podeDesfazer === false && JSON.stringify(lR.voltamParaASai) === "[]" && JSON.stringify(lR.editadosDepois) === "[]", "a secretaria não recebe as listas", JSON.stringify(lR));
+  const dR = await F("geral3", "desfazer", { metodo: "POST", corpo: { juncaoId: idR, motivo: "conferido no teste" } });
+  const vR = await q("SELECT MembroId, Email, Telefone, Cpf, IgrejaAnterior FROM MembroReferencia WHERE MembroId IN (971270, 971271) ORDER BY MembroId");
+  ok(dR.status === 200 && vR.length === 2 && vR[1].Email === "contato.novo.e2e107@exemplo.org" && vR[1].Telefone === "(91) 91072-1271" && vR[1].Cpf === CPF_R2S
+    && vR[0].Email === "contato.antigo.e2e107@exemplo.org" && vR[0].Telefone === "(91) 91072-1270" && vR[0].Cpf === null && vR[0].IgrejaAnterior === "Mudou também",
+  "desfaz: o que era da outra volta para ela, a que ficou volta ao de antes da junção, e o resto que mudou depois fica", `${resumo(dR)} ${JSON.stringify(vR)}`);
+  ok(tem(dR.body && dR.body.mensagem, "tinha recebido depois da junção e era da 971271 (CPF, Celular e E-mail) voltou para a 971271") && tem(dR.body.mensagem, "(Igreja anterior)"),
+    "a resposta diz o que voltou para a outra ficha e o que ficou como está", resumo(dR));
 }
 
 principal().then(() => fim("e2e-107 (juntar fichas: o contato único e o que a junção guarda)"))

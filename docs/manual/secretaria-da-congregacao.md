@@ -98,7 +98,8 @@ Em **Membros › Cuidados com o cadastro › Fichas repetidas** há quatro abas:
 
 **Juntar:** a tela mostra só o que é diferente, campo a campo. Toque no valor certo de cada linha e em **Juntar as
 fichas**. **Fica a matrícula mais antiga**; a outra ficha deixa de existir e o histórico das duas fica na que sobra. Fica
-registrado quem juntou. Alguns dados (como a situação e o cargo) só a Secretaria Geral escolhe. Se não for a mesma
+registrado quem juntou. Alguns dados (como a situação e o cargo) só a Secretaria Geral escolhe. A data de admissão:
+se só uma das fichas tem, ela vai sozinha para a que fica; se as duas têm datas diferentes, quem junta é a Geral. Se não for a mesma
 pessoa, toque em **Não são a mesma pessoa**: a dupla sai da lista.
 
 **Quem junta:** as duas fichas na sua congregação, você; em duas congregações da mesma área, a secretaria da área; em

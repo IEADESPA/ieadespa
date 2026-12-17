@@ -69,10 +69,12 @@
   }
   const resto = $derived(Math.max(0, caixa.total - caixa.itens.length));
   const vai = (j: JuncaoFeita) => [
-    j.estado === "MEXEU"
-      ? { icone: "pessoas", texto: `As duas fichas voltam como eram (a ${j.fica} e a ${j.sai}), menos o que mudou depois na ${j.fica}${j.editadosDepois.length
-        ? `: ${emLista(j.editadosDepois)} ${plural(j.editadosDepois.length, "fica como está", "ficam como estão")}` : ""}. Confira as duas fichas depois.` }
+    j.editadosDepois.length
+      ? { icone: "pessoas", texto: `As duas fichas voltam como eram (a ${j.fica} e a ${j.sai}), menos o que mudou depois na ${j.fica}: ${emLista(j.editadosDepois)} ${
+        plural(j.editadosDepois.length, "fica como está", "ficam como estão")}. Confira as duas fichas depois.` }
       : { icone: "pessoas", texto: `As duas fichas voltam como eram: a ${j.fica} e a ${j.sai}.` },
+    ...(j.voltamParaASai.length ? [{ icone: "transferir", texto: `O que a ${j.fica} recebeu depois da junção e era da ${j.sai} (${emLista(j.voltamParaASai)}) volta para a ${
+      j.sai}; na ${j.fica}, fica o de antes da junção.` }] : []),
     { icone: "transferir", texto: j.registrosMovidos === 0 ? `Nenhum registro passou para a ${j.fica}.`
       : j.registrosMovidos === 1 ? `O registro que passou volta para a ${j.sai}.` : `Os ${j.registrosMovidos} registros que passaram voltam para a ${j.sai}.` },
     { icone: "cartao", texto: "A credencial cancelada na junção continua cancelada." }

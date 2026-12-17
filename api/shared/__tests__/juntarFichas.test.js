@@ -55,12 +55,22 @@ describe("quem escolhe o quê (as travas da edição campo a campo)", () => {
   test("contato, endereço, foto e congregação: a secretaria escolhe", () => {
     for (const c of ["telefone", "email", "endereco", "fotoUrl", "congregacao", "nomeMae"]) expect(R.podeEscolher(c, ctx()).pode).toBe(true);
   });
-  test("a data de admissão, ao juntar: fora da Geral, só a Geral escolhe, com ou sem exclusão julgada (#141, o portão de 17/12: a mesma resposta)", () => {
-    const motivo = "Membro desde (admissão): ao juntar, só a Secretaria Geral escolhe.";
-    expect(R.podeEscolher("dataAdmissao", ctx())).toEqual({ pode: false, motivo });
-    expect(R.podeEscolher("dataAdmissao", ctx({ temExclusao: true }))).toEqual({ pode: false, motivo });
-    expect(R.podeEscolher("dataAdmissao", ctx({ papel: "GERAL" })).pode).toBe(true);
-    expect(R.podeEscolher("dataAdmissao", ctx({ papel: "GERAL", temExclusao: true })).pode).toBe(true);
+  test("a data de admissão, ao juntar (a decisão do responsável de 17/12/2026; a mesma resposta com ou sem exclusão julgada, o portão do #141)", () => {
+    // só uma das fichas tem a data: ela vai sozinha para a ficha que fica, e a secretaria junta normalmente
+    const sozinha = { pode: false, automatico: true, motivo: "Membro desde (admissão): só uma das fichas tem a data, e ela vai para a ficha que fica." };
+    expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: null, valorSai: "2016-05-13" }))).toEqual(sozinha);
+    expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: "2016-05-13", valorSai: null }))).toEqual(sozinha);
+    expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: null, valorSai: "2016-05-13", temExclusao: true }))).toEqual(sozinha);
+    // as duas com datas diferentes: só a Secretaria Geral escolhe (e junta)
+    const daGeral = { pode: false, motivo: "Membro desde (admissão): as duas fichas têm datas diferentes; só a Secretaria Geral escolhe." };
+    expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: "2015-04-12", valorSai: "2016-05-13" }))).toEqual(daGeral);
+    expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: "2015-04-12", valorSai: "2016-05-13", temExclusao: true }))).toEqual(daGeral);
+    expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", pode: false })).toBe(true);
+    expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", pode: false, automatico: true })).toBe(false);
+    expect(R.admissaoSoDaGeral({ campo: "telefone", pode: false })).toBe(false);
+    // a Geral escolhe sempre
+    expect(R.podeEscolher("dataAdmissao", ctx({ papel: "GERAL", valorFica: "2015-04-12", valorSai: "2016-05-13", temExclusao: true })).pode).toBe(true);
+    expect(R.podeEscolher("dataAdmissao", ctx({ papel: "GERAL", valorFica: null, valorSai: "2016-05-13" }))).toEqual({ pode: true, motivo: null });
   });
   test("processo de cargo: o que conta para a escada, só a Geral", () => {
     expect(R.podeEscolher("dataNascimento", ctx({ emProcessoDeCargo: true })).pode).toBe(false);

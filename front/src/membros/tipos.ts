@@ -310,6 +310,8 @@ export interface JuncaoFeita {
   readonly mexeuEm: string | null;
   /** só para a Geral: os campos da ficha que ficou que mudaram depois da junção (ao desfazer, ficam como estão, para ela conferir) */
   readonly editadosDepois: readonly string[];
+  /** só para a Geral: o CPF, o e-mail ou o celular que a ficha que ficou recebeu depois e que era da que sai (ao desfazer, volta para ela) */
+  readonly voltamParaASai: readonly string[];
   readonly podeDesfazer: boolean;
 }
 /** o que cada aba lê do servidor e mostra (os números das abas vêm do total) */

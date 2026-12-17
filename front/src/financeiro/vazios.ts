@@ -24,11 +24,14 @@ export function vazioDasFolhas(nivel: Nivel, e: Pick<EscopoTela, "congregacao" |
 }
 
 /** Lançamentos com a congregação sem folha para lançar (#187: nenhum bloco entregue, ou o que tinha acabou), antes da digitação: o mesmo recado
- *  da aba "Folhas do bloco", com o caminho de quem está vendo (a Geral entrega pelo livro; a congregação pede à Geral; a área acompanha) */
-export function vazioDoLancar(nivel: Nivel, nome: string): TextoVazio {
+ *  da aba "Folhas do bloco", com o caminho de quem está vendo: a Geral entrega pelo livro (e, sem nenhum bloco no sistema, começa pelo lote da
+ *  gráfica, como o livro vazio); a congregação pede à Geral; quem acompanha (a área e quem só vê o Financeiro, #142) só espera o bloco chegar */
+export function vazioDoLancar(nivel: Nivel, nome: string, soVe = false): TextoVazio {
   const titulo = `${maiuscula(congregacao({ congregacao: nome }))} está sem bloco de recibo agora.`;
-  if (nivel === "geral") return { titulo, texto: "Para entregar um bloco, use “Registrar saída”, no livro de entrada e saída (Blocos de recibo). Depois da entrega, as folhas aparecem aqui." };
-  if (nivel === "area") return { titulo, texto: "Os blocos saem da Tesouraria Geral. Quando um chegar a esta congregação, as folhas dele aparecem aqui." };
+  if (nivel === "geral" && !soVe) {
+    return { titulo, texto: "Para entregar um bloco, use “Registrar saída”, no livro de entrada e saída (Blocos de recibo). Se ainda não há bloco no sistema, comece em “Cadastrar lote da gráfica”, na aba Blocos, e marque a chegada. Depois da entrega, as folhas aparecem aqui." };
+  }
+  if (nivel === "area" || soVe) return { titulo, texto: "Os blocos saem da Tesouraria Geral. Quando um chegar a esta congregação, as folhas dele aparecem aqui." };
   return vazioDasFolhas("local", { congregacao: nome, area: null });
 }
 

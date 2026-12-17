@@ -45,14 +45,20 @@ describe("#187: por que não se lança", () => {
       titulo: "Vila Nova está sem bloco de recibo agora.",
       texto: "Para receber um bloco, fale com a Tesouraria Geral. Quando ele chegar, as folhas aparecem aqui."
     });
+    // o portão do #193 (M3): sem nenhum bloco no sistema, o primeiro passo da Geral é o lote da gráfica (o do livro vazio e o do manual)
     expect(V.vazioDoLancar("geral", "Vila Nova")).toEqual({
       titulo: "Vila Nova está sem bloco de recibo agora.",
-      texto: "Para entregar um bloco, use “Registrar saída”, no livro de entrada e saída (Blocos de recibo). Depois da entrega, as folhas aparecem aqui."
+      texto: "Para entregar um bloco, use “Registrar saída”, no livro de entrada e saída (Blocos de recibo). Se ainda não há bloco no sistema, comece em “Cadastrar lote da gráfica”, na aba Blocos, e marque a chegada. Depois da entrega, as folhas aparecem aqui."
     });
     expect(V.vazioDoLancar("area", "Vila Nova")).toEqual({
       titulo: "Vila Nova está sem bloco de recibo agora.",
       texto: "Os blocos saem da Tesouraria Geral. Quando um chegar a esta congregação, as folhas dele aparecem aqui."
     });
+  });
+  test("quem só vê o Financeiro (#142) recebe o recado de quem acompanha, sem o caminho de quem entrega (o portão do #193, M1)", () => {
+    const acompanha = V.vazioDoLancar("area", "Vila Nova");
+    expect(V.vazioDoLancar("geral", "Vila Nova", true)).toEqual(acompanha);
+    expect(V.vazioDoLancar("geral", "Vila Nova", true).texto).not.toMatch(/Registrar saída|lote da gráfica/);
   });
   test("o texto da congregação é o mesmo da aba Folhas do bloco, e a congregação Sede não se confunde com a Sede administrativa", () => {
     const folhas = V.vazioDasFolhas("local", { geral: false, congregacoes: 1, area: "Área 2", congregacao: "Vila Nova" });

@@ -121,10 +121,11 @@
   const aGravar = $derived(paraGravar(rascunhos, ordem, ligadas));
   const digitadas = $derived(Object.values(rascunhos).filter((r) => !rascunhoVazio(r)).length);
   /** #187: por que não se lança, antes da digitação. Na produção antes da virada, o servidor manda o dia em que se começa (a planilha não é
-   *  lançável); sem a próxima folha, a congregação está sem bloco (nenhum entregue, ou o que tinha acabou): o recado de cada nível, com o caminho */
+   *  lançável); sem a próxima folha, a congregação está sem bloco (nenhum entregue, ou o que tinha acabou): o recado de cada nível, com o caminho
+   *  (quem só vê o Financeiro, #142, recebe o de quem acompanha) */
   const comecaEm = $derived(planilha?.lancaAPartirDe ?? null);
   const virada = $derived(comecaEm ? comecoDosLancamentos(comecaEm) : null);
-  const semBloco = $derived(planilha?.congregacao && !planilha.proxima ? vazioDoLancar(nivel, planilha.congregacao.nome) : null);
+  const semBloco = $derived(planilha?.congregacao && !planilha.proxima ? vazioDoLancar(nivel, planilha.congregacao.nome, soVe) : null);
   /** sem bloco e sem nenhuma linha no mês: o recado fica no lugar da planilha */
   const soORecado = $derived(!!semBloco && !planilha?.linhas?.length);
 
@@ -136,7 +137,7 @@
     }
     if (!congregacao) return `${diaComSemana(hoje)} · escolha a congregação`;
     if (!lancavel) {
-      const quem = nivel === "area" ? "a área acompanha" : comecaEm ? `lança a partir de ${dataBr(comecaEm)}` : "só consulta";
+      const quem = nivel === "area" ? "a área acompanha" : comecaEm && !soVe ? `lança a partir de ${dataBr(comecaEm)}` : "só consulta";
       return `${nomeDoMes(planilha?.mes ?? mesAgora)} de ${(planilha?.mes ?? mesAgora).slice(0, 4)} · ${congregacao.nome} · ${quem}`;
     }
     return `${diaComSemana(dia || hoje)} · ${congregacao.nome} · ${nivel === "geral" ? "fica registrado que a Geral lançou" : "a hora entra sozinha ao salvar"}`;
@@ -401,7 +402,7 @@
       <div class="acoes">
         {#if nivel === "area" && !congregacao && area}{@render entradaPixArea()}{/if}
         {@render seletor()}
-        {#if congregacao && lancavel && ordem.length > 0}
+        {#if congregacao && lancavel && !soORecado}
           {@render modos()}
           {#if modo === "planilha"}
             {#if travado}<button type="button" class="desligado" disabled><Icone nome="cadeado" tam={14} traco={2.2} />Salvar: ligue antes</button>
@@ -419,7 +420,8 @@
     {:else if planilha}
       {@render avisoVirada()}
       {#if soORecado && semBloco}
-        <Tira tira={null} dia={dia || hoje} {hoje} {minimo} desligado={!lancavel} ondia={trocarDia} />
+        {#if travado}<AvisoDigital n={paraLigar} celular={false} congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />
+        {:else}<Tira tira={null} dia={dia || hoje} {hoje} {minimo} desligado={!lancavel} ondia={trocarDia} />{/if}
         <Vazio titulo={semBloco.titulo} texto={semBloco.texto} />
       {:else if modo === "linha" && lancavel}
         {#if travado}<AvisoDigital n={paraLigar} celular={false} congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />{/if}

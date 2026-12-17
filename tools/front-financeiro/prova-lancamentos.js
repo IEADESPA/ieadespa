@@ -395,6 +395,56 @@ module.exports = async function provarLancamentos(f) {
     await fechar(s, `lançamentos, o celular completo (${w})`);
   }
 
+  // ================= #159: dezembro reaberto pelo Conselho Fiscal (o relatório já mandado): só a Geral corrige a folha dele =================
+  const temCorrigir = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz button")].some((b) => b.textContent.trim() === "Corrigir" && b.offsetParent !== null));
+  async function geralEmVilaNova(s) {
+    await irLancamentos(s);
+    await s.page.evaluate(() => document.querySelector("#financeiroRaiz button.troca").click());
+    await calmo(s.page);
+    const g = pedidos(s.api, P).length;
+    await s.page.keyboard.type("Vila");
+    await calmo(s.page);
+    await tecla(s.page, "Enter");
+    const gp = await esperarPedido(s.api, P, "GET", g);
+    await calmo(s.page);
+    return gp;
+  }
+  s = await abrir("geral", "notebook", { reaberto: true });
+  ({ page, api } = s);
+  let gpr = await geralEmVilaNova(s);
+  t = await textoTela(page);
+  ok(gpr && gpr.busca.congregacaoId === "2" && t.includes("dezembro de 2026 · Vila Nova · só consulta"), "reaberto geral: dezembro de Vila Nova não se lança mais (só consulta)", t.slice(0, 200));
+  await clicarLida(page, 70165);
+  t = await textoTela(page);
+  ok(t.includes("O histórico da linha") && await temCorrigir(page), "reaberto geral: a folha do mês reaberto tem o Corrigir (só a Geral)", t.slice(-400));
+  await clicar(page, "Corrigir");
+  await page.evaluate(() => { const i = [...document.querySelectorAll("#financeiroRaiz label")].find((l) => l.textContent.trim().startsWith("Valor")).querySelector("input"); i.value = "260,00"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+  await page.evaluate(() => { const i = [...document.querySelectorAll("#financeiroRaiz label")].find((l) => l.textContent.trim().startsWith("Motivo da correção")).querySelector("input"); i.value = "o recibo diz 260,00"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+  const c2 = pedidos(api, `${P}/corrigir`, "POST").length;
+  await clicar(page, "Salvar a correção");
+  const cr2 = await esperarPedido(api, `${P}/corrigir`, "POST", c2);
+  ok(cr2 && cr2.corpo.folha === 70165 && cr2.corpo.valor === "260,00" && cr2.corpo.motivo === "o recibo diz 260,00", "reaberto geral: o Corrigir manda os campos e o motivo", cr2 && cr2.corpo);
+  await calmo(page); await espera(200);
+  ok((await textoTela(page)).includes("corrigiu valor 320,00 → 260,00: “o recibo diz 260,00”"), "reaberto geral: o histórico guarda a correção", (await textoTela(page)).slice(-400));
+  await fechar(s, "lançamentos, o mês reaberto (a Geral)");
+
+  s = await abrir("local", "notebook", { reaberto: true });
+  ({ page, api } = s);
+  await irLancamentos(s);
+  await clicarLida(page, 70165);
+  t = await textoTela(page);
+  ok(t.includes("O histórico da linha") && !(await temCorrigir(page)), "reaberto local: a congregação vê a folha, sem o Corrigir (só a Geral corrige o mês reaberto)", t.slice(-400));
+  await fechar(s, "lançamentos, o mês reaberto (a congregação)");
+
+  s = await abrir("geral", "celular", { reaberto: true });
+  ({ page, api } = s);
+  gpr = await geralEmVilaNova(s);
+  await clicarLida(page, 70165);
+  t = await textoTela(page);
+  ok(gpr && gpr.busca.congregacaoId === "2" && t.includes("Folha 70.165") && await temCorrigir(page), "reaberto geral celular: a folha do mês reaberto tem o Corrigir", t.slice(-500));
+  await semCortes(ok, page, "reaberto geral celular: a folha clicada");
+  await fechar(s, "lançamentos, o mês reaberto (a Geral no celular)");
+
   // ================= a área no celular =================
   s = await abrir("area", "celular");
   ({ page, api } = s);

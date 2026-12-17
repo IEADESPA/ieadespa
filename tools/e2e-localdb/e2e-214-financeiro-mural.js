@@ -64,7 +64,7 @@ async function retrato() {
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje}; o mês do mural: ${R.nomeDoMes(anterior)} de ${ano} ==`);
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 217, 217]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 217]) await aplicarMigracao(n);   // até a 218 (a #159 lê o mês refeito)
   const CENTRAL = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Central E2E'`));
   const VILA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`));
   ok(CENTRAL > 0 && VILA > 0, "as congregações do cenário");
@@ -152,7 +152,8 @@ async function retrato() {
     { rotulo: "(−) Despesas congregacionais: ainda não entram no sistema", valor: 0, forte: false },
     { rotulo: "(=) Líquido, para dividir", valor: arrecadado, forte: true },
     { rotulo: "Geral (60%)", valor: parteGeral, forte: false },
-    { rotulo: "Congregação (40%): vai para o centro de custo de Vila Nova E2E", valor: arrecadado - parteGeral, forte: false }] }), "as contas do fechamento (provisório)", m.contas);
+    { rotulo: "Congregação (40%): vai para o centro de custo de Vila Nova E2E", valor: arrecadado - parteGeral, forte: false }], refeito: null }),
+  "as contas do fechamento (provisório; sem a marca do mês refeito da #159)", m.contas);
   ok(m.assinaturas[0].nome === nomeGeral && m.assinaturas[0].papel === "Tesoureiro Geral" && m.assinaturas[1].nome === nomeLocal && m.assinaturas[1].papel === `${papelLocal} · Vila Nova E2E`
     && m.assinaturas[2].nome === (papelDirigente ? "Pr. Daniel Teste Dirigente" : "") && m.assinaturas[2].papel === "dirigente · Vila Nova E2E",
     "as 3 assinaturas: quem aceitou o último, a tesouraria de hoje (pelo sexo do cadastro) e o dirigente, com o \"Pr.\"", m.assinaturas);

@@ -16,7 +16,7 @@
   import { barra, nivelDaTesouraria } from "../estado.svelte";
   import type { ExtratoCongregacao, ItemSaldo, NumeroSaldo, PainelSaldos, SaldosArea, SaldosGeral } from "../tipos";
   import { emReais } from "../lancamentos";
-  import { destaqueDaLinha, dividirLista, horaAgora, lerExtrato, lerSaldos, linhaDeBaixo, linhasDoCartao, saldoTexto, subDaLista, subDoTitulo, textoDoResto, tomDaLinha, valorDaLinha } from "../saldos";
+  import { comElaTexto, destaqueDaLinha, dividirLista, horaAgora, lerExtrato, lerSaldos, linhaDeBaixo, linhasDoCartao, saldoTexto, subDaLista, subDoTitulo, textoDoResto, tomDaLinha, valorDaLinha } from "../saldos";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -142,7 +142,7 @@
     </section>
     <section class="cx ela-cx" aria-label="Com a congregação">
       <span class="rot"><Icone nome="dinheiro" tam={15} traco={2} />Com a congregação</span>
-      <strong>{emReais(e.comEla)}</strong><span class="sub">{curto ? "espécie não entregue" : "espécie lançada e não entregue"}</span>
+      <strong class:verm={e.comEla < 0}>{comElaTexto(e.comEla)}</strong><span class="sub">{curto ? "espécie não entregue" : "espécie lançada e não entregue"}</span>
     </section>
   </div>
 {/snippet}
@@ -221,7 +221,7 @@
       <button type="button" class="fila lg linha" class:sel={x.id === escolhida} aria-current={x.id === escolhida ? "true" : undefined} onclick={() => verNaLista(x.id)}>
         <span class="oq"><span class="t">{x.nome}</span><span class="s" class:falta={x.falta}>{x.sub}</span></span>
         <span class="dir val" class:verm={x.naGeral < 0}>{saldoTexto(x.naGeral)}</span>
-        <span class="dir val" class:zero={!x.comEla}>{emReais(x.comEla)}</span>
+        <span class="dir val" class:zero={!x.comEla} class:verm={x.comEla < 0}>{comElaTexto(x.comEla)}</span>
         <Icone nome="seta" tam={15} traco={2} />
       </button>
     {:else}<p class="vazio">Nenhuma congregação nesta área.</p>{/each}
@@ -312,7 +312,7 @@
             <div class="fila a" role="row">
               <span class="t">{x.nome}</span>
               <span class="dir val" class:verm={x.naGeral < 0}>{saldoTexto(x.naGeral)}</span>
-              <span class="dir val" class:zero={!x.comEla}>{emReais(x.comEla)}</span>
+              <span class="dir val" class:zero={!x.comEla} class:verm={x.comEla < 0}>{comElaTexto(x.comEla)}</span>
               <span class="mov">{x.ultimo}</span>
               <span class="obs" class:falta={x.falta}>{x.obs || "—"}</span>
             </div>

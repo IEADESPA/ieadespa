@@ -50,7 +50,8 @@
     selo("ok", "Folha do mural verdadeira", "Folha " + r.folha + " de " + r.de + " · " + r.congregacao + ", " + r.mesNome);
     lista("dados", [["Congregação", r.congregacao], ["Mês", r.mesNome], ["Folha", r.folha + " de " + r.de], ["Linhas", linhas(r)], ["Código", r.codigo]]);
     if (r.contas && Array.isArray(r.contas.linhas)) {
-      $("contasTitulo").textContent = r.contas.titulo || "As contas do mês";
+      // #159: o mês refeito na reabertura leva a marca ("Refeito em 12/03/2027, depois da reabertura"), como o relatório
+      $("contasTitulo").textContent = (r.contas.titulo || "As contas do mês") + (r.contas.refeito ? " · " + r.contas.refeito : "");
       $("contasTitulo").hidden = false;
       lista("contas", r.contas.linhas.map(function (l) { return [l.rotulo, reais(l.valor)]; }));
     }

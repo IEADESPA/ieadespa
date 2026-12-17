@@ -91,7 +91,9 @@ function contasDoMural({ fechamento: f, congregacao, mes }) {
       { rotulo: "(=) Líquido, para dividir", valor: f.liquido, forte: true },
       { rotulo: `Geral (${PARTE_DA_GERAL}%)`, valor: f.parteGeral, forte: false },
       { rotulo: `Congregação (${100 - PARTE_DA_GERAL}%): vai para o centro de custo de ${congregacao}`, valor: f.liquido - f.parteGeral, forte: false }
-    ]
+    ],
+    // #159 (o I2 do portão): o mês refeito no novo fechamento de um mês reaberto leva a marca do relatório
+    refeito: f.refeitoEm ? `Refeito em ${dataBr(f.refeitoEm)}, depois da reabertura` : null
   };
 }
 

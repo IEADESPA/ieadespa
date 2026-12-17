@@ -202,6 +202,44 @@ module.exports = async function provarRelatorio(f) {
     && t.endsWith("Pedir a reabertura de janeiro Reabrir: a maioria do Conselho e a autorização do Ministério."), "conselho celular: o relatório e o caminho para reabrir", t.slice(-300));
   await fechar(s, "conselho celular");
 
+  // ===== #159: janeiro reaberto e fechado de novo em 12/03 (a folha 70.054 corrigida em R$ 60,00): o relatório refeito, com a marca =====
+  const REFEITO = "Refeito em 12/03/2027, depois da reabertura";
+  s = await abrir("local", "notebook", { refeito: true });
+  await irMenu(s);
+  t = await textoTela(s.page);
+  ok(t.includes(`O dinheiro de janeiro de 2027 fechado ${REFEITO} Dízimos`), "refeito local: a marca \"Refeito em 12/03/2027\" no cartão do dinheiro", t.slice(0, 700));
+  ok(JSON.stringify(await contas(s.page)) === JSON.stringify(["Dízimos 158 folhas lançadas no mês R$ 15.320,00", DINHEIRO[1], DINHEIRO[2],
+    "Arrecadado em janeiro refeito pelas folhas na reabertura R$ 16.860,00", DINHEIRO[4], "Líquido R$ 15.610,00",
+    "A parte da Geral (60% do líquido) saiu do saldo de Vila Nova na Geral nos repasses; a diferença, no acerto da reabertura R$ 9.366,00",
+    "O resto, de Vila Nova 40% do líquido e o dinheiro das despesas congregacionais R$ 7.494,00"]), "refeito local: o dinheiro refeito pelas folhas e a parte com o acerto", await contas(s.page));
+  ok(JSON.stringify(await linhas(s.page, ".rep")) === JSON.stringify(["1º repasse · 01 a 10/01 aceito em 11/01 · recibo 0512 R$ 5.840,00", "2º repasse · 11 a 20/01 aceito em 21/01 · recibo 0538 R$ 6.110,00",
+    "3º repasse · 21 a 31/01 aceito em 01/02 · recibo 0571 R$ 4.970,00"]), "refeito local: os recibos dos repasses não mudam", await linhas(s.page, ".rep"));
+  const corRefeito = await s.page.$eval("#financeiroRaiz .dinheiro .refeito", (e) => getComputedStyle(e).color).catch(() => "");
+  ok(corRefeito === "rgb(138, 90, 0)", "refeito local: a marca na cor de atenção", corRefeito);
+  await prepararImpressora(s.page);
+  await clicarComeco(s.page, "Baixar para a prestação de contas");
+  await s.page.waitForFunction(() => (window.__impressoes || []).length > 0 && !document.querySelector(".sv-impressao"), { timeout: 5000 }).catch(() => {});
+  imp = await depoisDaImpressao(s.page);
+  ok(imp.impressoes.length === 1 && imp.impressoes[0].texto.includes(`Relatório de janeiro de 2027 · Vila Nova`) && imp.impressoes[0].texto.includes(REFEITO)
+    && imp.impressoes[0].texto.includes("R$ 16.860,00"), "refeito local: a folha impressa leva a marca e o dinheiro refeito", imp.impressoes.map((x) => x.texto.slice(0, 300)));
+  await fechar(s, "refeito local notebook");
+  s = await abrir("local", "celular", { refeito: true });
+  await irMenu(s);
+  t = await textoTela(s.page);
+  ok(t.includes(`O dinheiro de janeiro fechado ${REFEITO} Dízimos R$ 15.320,00`) && t.includes("Arrecadado em janeiro R$ 16.860,00"), "refeito local celular: a marca e o dinheiro refeito", t.slice(0, 400));
+  await fechar(s, "refeito local celular");
+  s = await abrir("area", "notebook", { refeito: true });
+  await irMenu(s);
+  L = await linhas(s.page, "button.fila");
+  ok(L[0] === "Vila Nova R$ 16.860,00 R$ 15.610,00 R$ 9.366,00 fechou em 01/02 · refeito em 12/03" && L[2] === "Bela Vista R$ 10.950,00 R$ 10.950,00 R$ 6.570,00 fechou em 01/02",
+    "refeito área: a linha de Vila Nova diz \"refeito em 12/03\" (as outras, não)", L.slice(0, 3));
+  await fechar(s, "refeito área notebook");
+  s = await abrir("area", "celular", { refeito: true });
+  await irMenu(s);
+  t = await textoTela(s.page);
+  ok(t.includes("Vila Nova parte da Geral R$ 9.366,00 01/02 · refeito") && t.includes("Cidade Jardim parte da Geral R$ 7.128,00 31/01 Bela Vista"), "refeito área celular: \"01/02 · refeito\" só em Vila Nova", t.slice(0, 300));
+  await fechar(s, "refeito área celular");
+
   // ===== a falha: a tela diz e deixa tentar de novo =====
   s = await abrir("geral", "notebook", { relatorioFalha: true });
   await irMenu(s);

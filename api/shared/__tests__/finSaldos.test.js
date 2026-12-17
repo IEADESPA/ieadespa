@@ -176,3 +176,21 @@ describe("a parte da Geral de cada repasse conferido (decisão de 11/12/2026): a
   });
   test("sem repasse: nada", () => expect(s.partesDosRepasses([]).size).toBe(0));
 });
+
+// #159 (16/12/2026): a diferença da parte da Geral volta ao saldo da congregação numa linha de acerto, no dia do novo fechamento
+describe("#159: a linha de acerto da reabertura no extrato", () => {
+  test("a parte da Geral que caiu volta à congregação (+), no dia do novo fechamento, depois das outras linhas do dia", () => {
+    const e = s.extrato({ abertura: null, pix: [{ dia: "2027-02-20", valor: c(100), n: 1 }], entregas: [], partes: [],
+      acertos: [{ id: 3, dia: "2027-02-20", mes: "2027-01", valor: c(60) }] });
+    expect(e.linhas.map((l) => l.tipo)).toEqual(["pix", "acerto"]);
+    expect(e.linhas[1]).toMatchObject({ titulo: "Acerto da reabertura de janeiro", detalhe: "o relatório refeito", valor: c(60), saldo: c(160), dia: "20/02" });
+    expect(e.ultimo).toEqual({ tipo: "acerto", dia: "2027-02-20", valor: c(60) });
+    expect(s.itemDaLista({ id: 1, nome: "Vila Nova", extrato: e, comEla: 0, atrasado: false }).ultimo).toBe("20/02 · acerto da reabertura: + R$ 60,00");
+  });
+  test("a parte que subiu sai da congregação (−); o acerto de R$ 0,00 não faz linha", () => {
+    const e = s.extrato({ abertura: null, pix: [], entregas: [], partes: [],
+      acertos: [{ id: 4, dia: "2027-02-20", mes: "2027-01", valor: -c(30) }, { id: 5, dia: "2027-02-20", mes: "2027-01", valor: 0 }] });
+    expect(e.linhas.map((l) => [l.tipo, l.valor])).toEqual([["acerto", -c(30)]]);
+    expect(e.saldo).toBe(-c(30));
+  });
+});

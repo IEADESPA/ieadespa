@@ -78,6 +78,19 @@ describe("a linha do rateio no livro de cada centro", () => {
   });
 });
 
+// #159 (16/12/2026): o acerto da reabertura nos 3 centros da Geral (o novo fechamento de um mês reaberto)
+describe("#159: a linha do acerto da reabertura no livro de cada centro", () => {
+  test("o título é a descrição (o mês e a congregação); a linha de baixo diz de onde veio", () => {
+    expect(C.linhaDoLivro({ tipo: "ACERTO", descricao: "Acerto da reabertura de janeiro · Vila Nova" }))
+      .toEqual({ titulo: "Acerto da reabertura de janeiro · Vila Nova", sub: "o relatório refeito, na proporção do rateio" });
+    expect(C.linhaDoLivro({ tipo: "ACERTO", descricao: null })).toEqual({ titulo: "Acerto da reabertura", sub: "o relatório refeito, na proporção do rateio" });
+  });
+  test("ela não se estorna pelo livro: vem do fechamento do mês reaberto", () => {
+    expect(t.validarEstorno({ motivo: "x" }, { movimento: { id: 8, tipo: "ACERTO", valor: -c(36), estornado: false } }))
+      .toEqual({ ok: false, mensagem: "A linha do acerto vem do novo fechamento do mês reaberto: ela não se corrige pelo livro." });
+  });
+});
+
 describe("os 3 números do alto (o r21-tesouro)", () => {
   test("o que está nos centros agora, o que entrou hoje pelo rateio e o que saiu hoje", () => {
     expect(t.numerosDoTesouro({ saldo: c(295616.74), entrouHoje: c(17454), repassesHoje: 8, saiuHoje: c(1280), saidasHoje: ["GERAL_TESOURO", "GERAL_TESOURO"] })).toEqual([

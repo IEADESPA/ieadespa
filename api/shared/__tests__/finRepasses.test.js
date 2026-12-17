@@ -134,6 +134,14 @@ describe("mandar o repasse (a tesouraria da congregação)", () => {
   test("tudo o que ela tem em espécie pode ir (o que ficou de antes também)", () => {
     expect(r.validarMandar({ vaiLevar: "1.930,00", ultimo: false }, { comEla: 193000 }).ok).toBe(true);
   });
+  test("#159 (o M1 do portão): a espécie com ela negativa (a folha corrigida para menos já tinha ido à Geral) não trava o repasse sem espécie", () => {
+    expect(r.validarMandar({ vaiLevar: "0,00", ultimo: false }, { comEla: -10001, congregacao: "Vila Nova" })).toEqual({ ok: true, vaiLevar: 0, ultimo: false });
+    expect(r.validarMandar({ vaiLevar: "0,01", ultimo: false }, { comEla: -10001, congregacao: "Vila Nova" }))
+      .toEqual({ ok: false, mensagem: "Em espécie, Vila Nova tem R$ 0,00 para levar: confira o valor." });
+    expect(r.validarAceitar({ entregue: "0,00" }, { comEla: -10001, congregacao: "Vila Nova" })).toEqual({ ok: true, entregue: 0 });
+    expect(r.validarAceitar({ entregue: "5,00" }, { comEla: -10001, congregacao: "Vila Nova" }))
+      .toEqual({ ok: false, mensagem: "Vila Nova tem R$ 0,00 em espécie para entregar: confira o valor contado." });
+  });
   test.each([
     [{ vaiLevar: "1.930,01", ultimo: false }, "Em espécie, Vila Nova tem R$ 1.930,00 para levar: confira o valor."],
     [{ vaiLevar: "abc", ultimo: false }, "Diga quanto vai levar em espécie (pode ser 0,00)."],

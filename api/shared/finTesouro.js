@@ -39,6 +39,7 @@ const validarSaida = (d, { centros, hoje, homologacao = false }) => C.validarSai
 /** o estorno no livro do tesouro: a saída (uma vez, com o motivo); a linha do rateio se corrige no rateio */
 function validarEstorno(d, { movimento }) {
   if (movimento && movimento.tipo === "RATEIO") return { ok: false, mensagem: "A linha do rateio se corrige no próprio rateio (Corrigir com estorno)." };
+  if (movimento && movimento.tipo === "ACERTO") return { ok: false, mensagem: "A linha do acerto vem do novo fechamento do mês reaberto: ela não se corrige pelo livro." };
   return C.validarEstorno(d, { movimento });
 }
 

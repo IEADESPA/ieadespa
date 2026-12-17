@@ -9,6 +9,7 @@
 // - "local" (Vila Nova, sexta 20/11) e "area" (a Área 2, sexta 20/11).
 // O formato das respostas é o de api/shared/finFechamentoMesDb.js; a lista do voto final sai da REGRA DE VERDADE (api/shared/finFechamentoMes.js).
 // Conferir, responder, pedir a correção e os votos mudam o estado da página (o que o servidor faria). opcoes.ataque: um título com HTML.
+// opcoes.corrigidas: o mês reaberto, com as 2 folhas corrigidas na lista do voto; opcoes.corrigi: o conselheiro da sessão corrigiu uma delas e não vota.
 "use strict";
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finFechamentoMes.js"));
@@ -17,6 +18,15 @@ const ATAQUE = '<img src=x onerror="__xss(1)">';
 const c = (reais) => Math.round(reais * 100);
 const CONSELHEIROS = [{ id: 701, nome: "Ana Lúcia Ramos" }, { id: 702, nome: "Paulo Mendes" }, { id: 703, nome: "Sérgio Lopes" }];
 const GERAL = { id: 900, nome: "João da Silva", de: "Tesouraria Geral" };
+// o mês reaberto (opcoes.corrigidas): as folhas que a Geral corrigiu depois da reabertura, a quem vota o novo fechamento (o I1 do portão da #159)
+// o N1 da reconferência (LGPD): o servidor manda o dinheiro de cada lado, sem quem deu; só `mudouQuem` (a 70.054 trocou também o nome de quem deu)
+const lado = (valor, tipo = "DIZIMO") => ({ tipo, forma: "ESPECIE", valor, voluntaria: null });
+const CORRIGIDAS = [
+  { folha: 70054, congregacao: "Vila Nova", antes: lado(20000), depois: lado(10000), mudouQuem: true, motivo: "o valor não confere com a folha", por: "João da Silva",
+    em: "2026-12-12T13:05:00.000Z" },
+  { folha: 70052, congregacao: "Bela Vista", antes: lado(100000, "OFERTA_CULTO"), depois: lado(100000), mudouQuem: false, motivo: "era dízimo, não oferta de culto",
+    por: "João da Silva", em: "2026-12-12T13:20:00.000Z" }];
+const NAO_VOTA = "Você corrigiu folha de novembro na reabertura: o novo fechamento é votado pelos outros conselheiros.";
 /** o relógio de cada cena, em UTC (Brasília é UTC−3) */
 const AGORA_FECHAMENTO = { auditoria: "2026-11-19T23:10:00Z", pedido: "2026-11-20T13:30:00Z", correcao: "2026-11-20T22:00:00Z", final: "2026-12-17T22:30:00Z",
   reabrir: "2026-12-15T23:10:00Z", local: "2026-11-20T12:00:00Z", area: "2026-11-20T12:00:00Z" };
@@ -130,7 +140,8 @@ function apiFechamento(perfil, opcoes = {}) {
       const lista = regra.listaDoFechamento({ mes: "2026-11", notas, correcoes, relatorios: { total: 45, fechados: 44, faltam: ["Boa Esperança"] } });
       base.final = { acabou, anteriorFechado: true, prestacaoEm: estado.final.prestacaoEm, lista,
         votos: CONSELHEIROS.map((x) => { const v = estado.final.votos.find((y) => y[0] === x.id); return { id: x.id, nome: x.nome, eu: x.id === eu, voto: v ? v[1] : null, motivo: v ? v[2] : null, em: v ? v[3] : null }; }),
-        possoVotar: estado.estado !== "fechado" && base.souConselheiro && acabou };
+        possoVotar: estado.estado !== "fechado" && base.souConselheiro && acabou && !opcoes.corrigi };
+      if (opcoes.corrigidas) { base.final.corrigidas = CORRIGIDAS; base.final.corrigiNaReabertura = !!opcoes.corrigi && estado.estado !== "fechado"; }
       base.ultimoFechado = { ...OUTUBRO, reabertura: estado.reabertura };
     }
     return base;
@@ -199,6 +210,7 @@ function apiFechamento(perfil, opcoes = {}) {
     }
     if (acao === "votar") {
       if (nivel !== "conselho") return recusa(403, "Só os titulares do Conselho Fiscal votam no fechamento do mês.");
+      if (opcoes.corrigi) return recusa(400, NAO_VOTA);
       estado.final.votos = estado.final.votos.filter((v) => v[0] !== eu).concat([[eu, b.voto, b.motivo || null, instante()]]);
       const fechou = estado.final.votos.filter((v) => v[1] === "FECHAR").length >= 2;
       if (fechou) estado.estado = "fechado";

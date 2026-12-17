@@ -2,7 +2,8 @@
      montado direto no body só enquanto imprime (../impressaoMural.ts), uma folha A4 em retrato, com o que a tela mostra: o dinheiro do mês, os
      repasses e como fechou. Na tela nunca aparece (tokens.css, ".sv-impressao"); o navegador oferece imprimir ou salvar em PDF. -->
 <script lang="ts">
-  import { comoFechou, linhaDoRepasse, linhasDoDinheiro, passosDoRelatorio, rodapeDoRelatorio, subDoRelatorio, tituloDoDinheiro, tituloDoRelatorio } from "../relatorioSistema";
+  import { comoFechou, linhaDoRepasse, linhasDoDinheiro, marcaDoRefeito, passosDoRelatorio, rodapeDoRelatorio, subDoRelatorio, tituloDoDinheiro,
+    tituloDoRelatorio } from "../relatorioSistema";
   import { nomeDoMes } from "../lancamentos";
   import type { RelatorioDoSistema } from "../tipos";
 
@@ -17,6 +18,7 @@
     <p class="sub">{subDoRelatorio(r, false)}</p>
     <ol class="passos">{#each passosDoRelatorio(r) as p, i (p.titulo)}<li class={p.estado}><strong>{i + 1}. {p.titulo}</strong> {p.sub}</li>{/each}</ol>
     <h2>{tituloDoDinheiro(r, false)}</h2>
+    {#if marcaDoRefeito(r)}<p class="sub refeito">{marcaDoRefeito(r)}</p>{/if}
     <table>
       <tbody>
         {#each linhasDoDinheiro(r, false) as l (l.rotulo)}
@@ -43,6 +45,7 @@
   .igreja { font-size: 9pt; color: #475569; text-transform: uppercase; letter-spacing: .06em; }
   h1 { font-size: 16pt; margin: 2mm 0 0; }
   .sub { font-size: 9.5pt; color: #475569; margin: 1mm 0 4mm; }
+  .sub.refeito { color: #8A5A00; font-weight: 700; margin: -1mm 0 2mm; }
   h2 { font-size: 11.5pt; margin: 5mm 0 1.5mm; }
   .passos { list-style: none; display: flex; flex-wrap: wrap; gap: 1.5mm 5mm; margin: 0; padding: 0; font-size: 9pt; }
   .passos li.depois { color: #94a3b8; }

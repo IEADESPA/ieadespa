@@ -32,7 +32,7 @@ for (let i = 0; DA_GERAL.length < 45; i++) {
 
 function item(x, ataque) {
   return { id: x.id, nome: ataque && x.id === 3 ? `Cidade Jardim ${ATAQUE}` : x.nome, area: x.area, arrecadado: x.v ? c(x.v[0]) : null, liquido: x.v ? c(x.v[1]) : null,
-    parteGeral: x.v ? c(x.v[2]) : null, fechouEm: x.fechouEm, vaiCom: x.v ? null : "2027-02" };
+    parteGeral: x.v ? c(x.v[2]) : null, fechouEm: x.fechouEm, vaiCom: x.v ? null : "2027-02", refeitoEm: x.refeitoEm || null };
 }
 function lista(nivel, todas, ataque) {
   const itens = todas.map((x) => item(x, ataque));
@@ -59,8 +59,8 @@ function relatorio(x, nivel, opcoes) {
   }
   if (x.id === 2) {
     return { ...base, repasses: REPASSES_VN, fechou: { dia: "2027-02-01", numero: 3, recibo: "0571" },
-      dinheiro: { dizimos: c(15380), ofertaCulto: c(1260), ofertaVoluntaria: c(280), nDizimos: 158, nCulto: 9, nVoluntaria: 14, nRepasses: 3, arrecadado: c(16920),
-        despesas: c(1250), liquido: c(15670), parteGeral: c(9402), provisorio: false },
+      dinheiro: { dizimos: c(15380 - (16920 - x.v[0])), ofertaCulto: c(1260), ofertaVoluntaria: c(280), nDizimos: 158, nCulto: 9, nVoluntaria: 14, nRepasses: 3,
+        arrecadado: c(x.v[0]), despesas: c(1250), liquido: c(x.v[1]), parteGeral: c(x.v[2]), provisorio: false, refeitoEm: x.refeitoEm || null },
       folhas: { primeira: 70051, ultima: 70212, posterior: 3 } };
   }
   const [a, l, g] = x.v.map(c);
@@ -73,11 +73,16 @@ function relatorio(x, nivel, opcoes) {
     folhas: { primeira: 72001, ultima: 72090, posterior: 0 }, conselho: { ...base.conselho, notas: 20, travadas: 20 } };
 }
 
-/** perfil: geral, area, local, conselho, localConselho (a congregação), membro (sem permissão) */
+// #159: janeiro reaberto e fechado de novo em 12/03; a folha 70.054 de Vila Nova corrigida de R$ 260,00 para R$ 200,00 (o recibo de cada repasse não muda)
+const REFEITA = { ...DA_AREA[0], v: [16860, 15610, 9366], refeitoEm: "2027-03-12" };
+const refazer = (L) => L.map((x) => (x.id === 2 ? REFEITA : x));
+
+/** perfil: geral, area, local, conselho, localConselho (a congregação), membro (sem permissão); opcoes.refeito: Vila Nova refeita na reabertura (#159) */
 function apiRelatorioSistema(perfil, opcoes = {}) {
   const estado = { pedidos: [] };
   const nivel = perfil === "localConselho" ? "local" : perfil;
-  const escopo = nivel === "geral" || nivel === "conselho" ? DA_GERAL : nivel === "area" ? DA_AREA : nivel === "local" ? [DA_AREA[0]] : null;
+  const todas = nivel === "geral" || nivel === "conselho" ? DA_GERAL : nivel === "area" ? DA_AREA : nivel === "local" ? [DA_AREA[0]] : null;
+  const escopo = todas && opcoes.refeito ? refazer(todas) : todas;
   function responder(metodo, u) {
     const p = u.pathname, q = u.searchParams;
     if (p !== RAIZ) return null;

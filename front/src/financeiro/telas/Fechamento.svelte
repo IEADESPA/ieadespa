@@ -21,7 +21,7 @@
   import { horaAgora } from "../saldos";
   import { acaoDaLinha, botoesDaReabertura, notasDaTabela, anexoDaNota, avisoDoFinal, avisoDoLocal, conferirNota, conferirPedido, dataBr, diferencaTexto, estadoDoPassoFinal, etiquetaDaCorrecao,
     etiquetaDaReabertura, etiquetaDasTravadas, etiquetaDoMes, etiquetaDoVotoFinal, etiquetaTravada, fatosDaNota, fatosDoPedido, filaDoConselho, FILTROS,
-    informarPrestacao, atalhoDaCorrecao, lerAtaReabertura, lerComprovanteNota, lerFechamento, lerNotaFechamento, linhasDaTrilha, marcaDaNota, notaDaConferencia, notaSemConferir,
+    informarPrestacao, atalhoDaCorrecao, lerAtaReabertura, linhasDasCorrigidas, lerComprovanteNota, lerFechamento, lerNotaFechamento, linhasDaTrilha, marcaDaNota, notaDaConferencia, notaSemConferir,
     notaSemVotoFinal, numerosDaArea, numerosDaAreaCelular, numerosDoConselho, numerosDoLocalCelular, PASSOS_FINAL, passosDaReabertura, pedidoDaReabertura, pedirCorrecaoNota,
     pedirReabertura, prestacaoTexto, problemaTexto, registrarMinisterio, responderNota, subDaAuditoria, subDaCorrecao, subDaLinhaArea, subDaReabertura,
     subDoFinal, subDoPedido, tituloDaAuditoria, tituloDaCorrecao, tituloDaReabertura, tituloDoFinal, tituloNaTabela, travadaTexto, tresTexto, trilhaDaReabertura,
@@ -681,7 +681,19 @@
         {#if !celular}{@render ajuda(av.forte, av.resto, true)}{/if}
       </section>
     {/snippet}
-    {#if celular}{@render voto()}{@render lista()}{:else}<div class="dois meio">{@render lista()}{@render voto()}</div>{/if}
+    {#snippet corrigidas()}
+      {#if f.corrigidas?.length}
+        <section class="cartao bloco corr" aria-label="Corrigido na reabertura">
+          <div class="c-cab"><h2>Corrigido na reabertura</h2>{@render etiqueta(f.corrigidas.length === 1 ? "1 folha" : `${f.corrigidas.length} folhas`, "roxo")}</div>
+          <ul class="checks">
+            {#each linhasDasCorrigidas(f.corrigidas) as x, i (i)}
+              <li><span class="oq"><span class="t">{x.titulo}</span><span class="s">{x.muda}</span><span class="s">{x.quem}</span></span></li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+    {/snippet}
+    {#if celular}{@render voto()}{@render corrigidas()}{@render lista()}{:else}<div class="dois meio">{@render lista()}{@render voto()}</div>{@render corrigidas()}{/if}
   {/if}
 {/snippet}
 
@@ -988,6 +1000,8 @@
   .checks { list-style: none; margin: 0; padding: 0; }
   .checks li { display: flex; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid var(--sv-linha); }
   .cel .checks li { min-height: 38px; }
+  .corr .checks li { padding: 6px 0; }
+  .corr .oq .t, .corr .oq .s { white-space: normal; }
   .checks li:first-child { border-top: 0; }
   .checks .oq { flex: 1; }
   .ok-ic { width: 20px; height: 20px; border-radius: 10px; background: #166534; color: #FFFFFF; display: flex; align-items: center; justify-content: center; flex: none; }

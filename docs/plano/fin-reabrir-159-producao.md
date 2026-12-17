@@ -72,9 +72,10 @@ pela rede primeiro) e sem mexer nas peças comuns (`front/src/comum/`).
    - **o mural lê o mês refeito:** a folha do mural, a conferência pública pelo QR e os gráficos usam os números do relatório refeito,
      com a marca "Refeito em…" no mural e no QR, como o relatório. Estes três estavam fora do "onde mexe" do plano.
 4. Ninguém no meio de um deploy (`gh run list`), e **a cópia do banco tirada** (abaixo).
-5. **A base do teste de telas** (`tools/csp-e2e/base/commit.txt`) já aponta para o app deste ramo (`5d6cce57`), pela regra do PR #175.
-   Se outra mudança de tela chegar à `main` antes desta mesclagem, trazer a `main` para o ramo e refazer os passos 1 a 5 do
-   `tools/csp-e2e/README.md`.
+5. **A base do teste de telas** (`tools/csp-e2e/base/commit.txt`) já aponta para o app deste ramo, pela regra do PR #175: desde
+   17/12/2026, a mescla **`737f4be1`** (o app da `main` com a Estrutura mais o desta tarefa), no commit `5c712da8`; antes foi a
+   `5d6cce57` (16/12). Se outra mudança de tela chegar à `main` antes desta mesclagem, trazer a `main` para o ramo e refazer os
+   passos 1 a 5 do `tools/csp-e2e/README.md`.
 
 ## A cópia do banco antes (passo a passo, na hora do merge)
 
@@ -171,7 +172,7 @@ que mudou no ramo foram os arquivos gerados do `app/svelte` (refeitos com o buil
 | Todas as provas das telas do Financeiro juntas (`tools/front-financeiro/navegador.js`, sem `SO`), no Edge sem janela (`--disable-gpu`) | **2.593/2.593** |
 | Os 22 roteiros do Financeiro, um a um, com a base restaurada (LocalDB do Financeiro, base `cenario-200`), de novo depois do PR #184, que mudou o relógio do e2e (`shim-mssql.js`: o `DEFAULT` criado com o relógio desviado) | e2e-159 **119/119**, e2e-155 **95/95**, e2e-200 **161/161**, e2e-200j **17/17**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-213-financeiro-rateio **98/98**, e2e-213-financeiro-tesouro **81/81**, e2e-214 **61/61**, e2e-215 **62/62**, e2e-216 **33/33** (a correção da #181), e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42**, e2e-303b **93/93**; todos com a saída 0 |
 | e2e-181 (o relógio no banco), trazido pelo PR #184 | **4/4** |
-| O teste de telas do CI, contra a base da `main` (`a4f5c31d`), na ponta `737f4be1` | rodando (a execução 50082755807) |
+| O teste de telas do CI (`Sistema - testes de tela (vD.1)`, modo rápido), refeita a base pelos passos 1 a 5 do `tools/csp-e2e/README.md` | contra a base da `main` (`a4f5c31d`), na ponta `737f4be1` (a execução 196, `50082755807`): no notebook, **1.095 iguais, 0 divergências**; no celular, **164 iguais, 0 divergências**; 0 violação de CSP e nada "só na versão nova", como na 193 (a #159 não muda o que o teste percorre). A base passou a `737f4be1` (o commit `5c712da8`); com ela, a conferência (a execução `50099757323`): rodando. Nas duas, as falhas do equipamento de sempre (`geral:559` e `membro:180`; no celular, `membro:201`: tempo esgotado no navegador), também na base |
 
 ### Na entrega e no portão (16/12/2026)
 

@@ -1,5 +1,8 @@
 // shared/sessaoLideranca.js (vD.4, 07/10/2026) — a sessão da LIDERANÇA: as linhas de cargo da pessoa e o crachá (concessões, escopo, termos).
 // Login novo (#120, 03/12/2026): quem chama é shared/entradaPessoa.js (auth/entrar, auth/criar-senha, auth/segundo-fator, auth/renovar).
+// FASE 10, a Estrutura, F5 (04/12/2026): o cargo da Estrutura que vale hoje (o termo de posse aceito e os 90 dias de membro: shared/acessoPeloCargo.js)
+// entra na sessão como uma concessão por mandato (origem "CARGO"), junto com a do papel; quem não tem linha de Lideranca e tem cargo que vale entra pela
+// concluirLoginPeloCargo, só com elas.
 const auth = require("./auth");
 const { sql } = require("./db");
 const { resolverEscopoCongregacoes, resolverNomeExtensao } = require("./escopo");
@@ -8,6 +11,7 @@ const { termosPendentes } = require("./termos");
 const { concessoesDelegadas } = require("./delegacoes");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { permissoesComRecertificacaoExpirada } = require("./compliance");
+const acessoPeloCargo = require("./acessoPeloCargo");
 
 // Todas as linhas de Lideranca da matrícula (uma pessoa pode ter mais de um cargo), só de quem está ATIVO no rol de membros: a mesma regra da entrada
 // por PIN e do código por e-mail (MembroEntrar, ConfirmarCodigoAcessoMembro). Quem sai do rol ativo (inativo, licença...) perde as sessões na hora
@@ -48,18 +52,21 @@ async function concluirLogin(pool, req, lideranca, { fator, sid = null }) {
   const hoje = hojeBrasilia();
   const permissoesProprias = lideranca.permissoesStr ? lideranca.permissoesStr.split(",").map((p) => p.trim()).filter(Boolean) : [];
 
-  // v10.2 — 5 consultas em paralelo (nenhuma depende da anterior): corta ~4 idas e vindas ao Azure SQL do caminho mais sensível a latência.
-  const [escopo, escopoExtensaoNome, pendentes, delegados, expiradas] = await Promise.all([
+  // v10.2 — as consultas em paralelo (nenhuma depende da anterior): corta ~4 idas e vindas ao Azure SQL do caminho mais sensível a latência.
+  const [escopo, escopoExtensaoNome, pendentes, delegados, expiradas, doCargo] = await Promise.all([
     resolverEscopoCongregacoes(pool, lideranca.escopoTipo, lideranca.escopoId),
     resolverNomeExtensao(pool, lideranca.escopoTipo, lideranca.escopoId),
     termosPendentes(pool, sql, lideranca.membroId, lideranca.papelNivel),
     // vB.9/v7.6 — delegação temporária vira CONCESSÃO à parte (com o escopo e o prazo dela).
     concessoesDelegadas(pool, sql, lideranca.membroId, hoje),
     // vB.9 — permissão com recertificação EXPIRADA não entra na sessão nova (GestaoCompliance).
-    permissoesComRecertificacaoExpirada(pool, sql, lideranca.membroId)
+    permissoesComRecertificacaoExpirada(pool, sql, lideranca.membroId),
+    // F5 — o cargo da Estrutura que vale hoje: uma concessão por mandato
+    acessoPeloCargo.lerAcessoDoCargo(pool, lideranca.membroId, hoje)
   ]);
   const { delegacoesAtivas } = delegados;
-  const delegadas = delegados.concessoes.map((c) => ({ ...c, permissoes: c.permissoes.filter((p) => !expiradas.includes(p)) }));
+  const semExpiradas = (c) => ({ ...c, permissoes: c.permissoes.filter((p) => !expiradas.includes(p)) });
+  const delegadas = delegados.concessoes.map(semExpiradas);
 
   const concessaoPropria = {
     origem: "PROPRIA",
@@ -71,14 +78,39 @@ async function concluirLogin(pool, req, lideranca, { fator, sid = null }) {
     // v5.2/v5.3 — departamento do cargo (coluna DepartamentoId, ou EscopoTipo='DEPARTAMENTO' do Líder Geral)
     departamentoId: lideranca.escopoTipo === "DEPARTAMENTO" ? lideranca.escopoId : (lideranca.departamentoId || null)
   };
-  const concessoes = [concessaoPropria, ...delegadas];
+  const concessoes = [concessaoPropria, ...doCargo.concessoes.map(semExpiradas), ...delegadas];
+  return abrirSessaoDaLideranca(pool, req, { membroId: lideranca.membroId, nome: lideranca.nome, tipo: lideranca.papelNome, nivel: lideranca.papelNivel,
+    concessoes, pendentes, delegacoesAtivas, fator, sid });
+}
 
+// F5 — quem entra SÓ pelo cargo da Estrutura (sem linha de Lideranca): a sessão da liderança com as concessões dos mandatos que valem hoje (`acesso`, de
+// acessoPeloCargo.lerAcessoDoCargo) e as delegações recebidas. Duas decisões (diário da Estrutura, 04/12/2026; para ele confirmar):
+//  - sem o termo de confidencialidade antigo (v2.7) na entrada: a parte 2 do termo de posse (LGPD), aceita com a senha, é o mesmo compromisso, e sem ela
+//    o cargo não dá acesso (nada assinado duas vezes);
+//  - a delegação não passa o que pede a chave do aparelho (o Conselho Fiscal, auth.PERMISSOES_COM_CHAVE): esta entrada é só com a senha (falha fechada).
+// `pessoa` = { membroId, nome }.
+async function concluirLoginPeloCargo(pool, req, pessoa, acesso, { fator, sid = null }) {
+  const hoje = hojeBrasilia();
+  const [delegados, expiradas] = await Promise.all([
+    concessoesDelegadas(pool, sql, pessoa.membroId, hoje),
+    permissoesComRecertificacaoExpirada(pool, sql, pessoa.membroId)
+  ]);
+  const semExpiradas = (c) => ({ ...c, permissoes: c.permissoes.filter((p) => !expiradas.includes(p)) });
+  const semChave = (c) => ({ ...c, permissoes: c.permissoes.filter((p) => !auth.PERMISSOES_COM_CHAVE.includes(p)) });
+  const delegadas = delegados.concessoes.map(semExpiradas).map(semChave).filter((c) => c.permissoes.length > 0);
+  const concessoes = [...acesso.concessoes.map(semExpiradas), ...delegadas];
+  return abrirSessaoDaLideranca(pool, req, { membroId: pessoa.membroId, nome: pessoa.nome, tipo: acesso.tipo, nivel: acesso.nivel, concessoes, pendentes: [],
+    delegacoesAtivas: delegados.delegacoesAtivas, fator, sid });
+}
+
+// A sessão da liderança (nova, ou a MESMA linha `sid` reassinada, no aparelho lembrado) e a resposta do login.
+async function abrirSessaoDaLideranca(pool, req, { membroId, nome, tipo, nivel, concessoes, pendentes, delegacoesAtivas, fator, sid }) {
   // vB.9 — trilha de sessão: o dispositivo (User-Agent) que logou.
   const dispositivoInfo = (req.headers && (req.headers["user-agent"] || req.headers["User-Agent"])) || null;
   const claims = {
-    membroId: lideranca.membroId,
-    nome: lideranca.nome,
-    tipo: lideranca.papelNome,
+    membroId,
+    nome,
+    tipo,
     concessoes,
     termosPendentes: pendentes,
     // fecho da v7.5 — a sessão nasceu da SENHA de acesso administrativo (via "SENHA"); as rotas que dependem de "ser a liderança" exigem isso.
@@ -91,9 +123,9 @@ async function concluirLogin(pool, req, lideranca, { fator, sid = null }) {
   return {
     sucesso: true,
     token,
-    nome: lideranca.nome,
-    tipo: lideranca.papelNome,
-    nivel: lideranca.papelNivel,
+    nome,
+    tipo,
+    nivel,
     escopo: sessao.escopoCongregacoes,
     // v7.6 — "geral" com a MESMA regra das rotas (escopoRotas.ehGeral). Só decide o que aparece.
     geral: ehGeral(sessao),
@@ -106,4 +138,4 @@ async function concluirLogin(pool, req, lideranca, { fator, sid = null }) {
   };
 }
 
-module.exports = { buscarLiderancas, reler, suspensa, concluirLogin };
+module.exports = { buscarLiderancas, reler, suspensa, concluirLogin, concluirLoginPeloCargo };

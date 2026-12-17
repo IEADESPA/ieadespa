@@ -9,9 +9,10 @@ const { texto, idDe, booleano, UFS } = require("./entidadesVinculadas");
 // ---------------------------------------------------------------- o endereço em linhas ----------------------------------------------------------------
 const LIMITES_ENDERECO = { logradouro: 200, numero: 20, complemento: 100, bairroTexto: 150, cidade: 150 };
 const CAMPOS_ENDERECO = ["logradouro", "numero", "complemento", "bairroId", "bairroTexto", "cidade", "uf", "cep"];
-// A anonimização e a exclusão da LGPD limpam as linhas junto com a linha única (minimizacaoLgpd.js e ExecutarExclusaoLGPD).
+// A anonimização e a exclusão da LGPD limpam as linhas junto com a linha única (minimizacaoLgpd.js e ExecutarExclusaoLGPD). Desde a F9 da Estrutura
+// (migração 411), também o ponto da casa no mapa da congregação.
 const LIMPAR_ENDERECO_LINHAS = `EnderecoLogradouro = NULL, EnderecoNumero = NULL, EnderecoComplemento = NULL, EnderecoBairroId = NULL, EnderecoBairroTexto = NULL,
-            EnderecoCidade = NULL, EnderecoUF = NULL, EnderecoCep = NULL`;
+            EnderecoCidade = NULL, EnderecoUF = NULL, EnderecoCep = NULL, PontoLat = NULL, PontoLng = NULL, PontoEndereco = NULL, PontoEm = NULL, PontoPor = NULL`;
 
 // CEP: 8 dígitos, gravado como 00000-000. Vazio = sem CEP.
 function normalizarCep(valor) {

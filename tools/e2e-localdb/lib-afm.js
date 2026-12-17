@@ -50,7 +50,9 @@ async function montarCenario() {
 // Chama um handler com bindingData livre (rotas com {sessaoId}, {matricula}, {sigla}...). A query chega em texto, como no HTTP.
 async function chamarRota(handlerRel, { binding = {}, metodo = "GET", token, corpo, query = {}, headers = {} } = {}) {
   const h = require(path.join(API, handlerRel));
-  const ctx = { bindingData: binding, log: Object.assign(() => { }, { error() { }, info() { }, warn() { }, verbose() { } }) };
+  // E2E_LOG=1: o erro que a rota registra aparece no roteiro (a causa de um 500, sem abrir a rota)
+  const erro = process.env.E2E_LOG ? (...a) => console.log("  [log.error]", ...a.map((x) => (x && x.stack) || x)) : () => { };
+  const ctx = { bindingData: binding, log: Object.assign(() => { }, { error: erro, info() { }, warn() { }, verbose() { } }) };
   const qs = {}; for (const [k, v] of Object.entries(query)) qs[k] = v == null ? v : String(v);
   const hd = { ...headers }; if (token) hd["x-auth-token"] = token;
   await h(ctx, { method: metodo, query: qs, body: corpo, headers: hd });

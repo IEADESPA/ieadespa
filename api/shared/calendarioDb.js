@@ -898,8 +898,10 @@ async function liturgiaPublica(pool) {
 // A "versão" muda quando muda qualquer coisa que o site mostra. O sincronizador do
 // GitHub compara esta com a que o site publicou e, se diferem, manda reconstruir.
 // `canais` (v7.3) entra no hash só quando informado: sem ele o valor é o mesmo de antes da v7.3.
-function calcularVersao(eventos, liturgia, canais) {
-  return crypto.createHash("sha256").update(JSON.stringify({ eventos, liturgia, canais })).digest("hex").slice(0, 16);
+// `congregacoes` (F2, 04/12/2026: a lista do site, com os horários pela agenda da Estrutura) também, e só quando há alguma.
+function calcularVersao(eventos, liturgia, canais, congregacoes) {
+  const cong = Array.isArray(congregacoes) && congregacoes.length ? congregacoes : undefined;
+  return crypto.createHash("sha256").update(JSON.stringify({ eventos, liturgia, canais, congregacoes: cong })).digest("hex").slice(0, 16);
 }
 
 async function pacotePublico(pool, ctx, opcoes) {
@@ -929,7 +931,14 @@ async function pacotePublicoCompleto(pool, ctx, opcoes) {
       eventos = eventos.map(e => ({ ...e, convidados: [] }));
     }
   }
-  return { versao: calcularVersao(eventos, base.liturgia, canais), eventos, liturgia: base.liturgia, canais };
+  // F2: o que o site mostra das congregações (os horários saem da agenda da Estrutura e mudam com ela): entra na versão, para o site reconstruir.
+  let congregacoes = [];
+  try {
+    congregacoes = await require("./congregacoesPublicas").listar(pool);
+  } catch (e) {
+    console.error("[AgendaPublica] congregações indisponíveis:", e.message);
+  }
+  return { versao: calcularVersao(eventos, base.liturgia, canais, congregacoes), eventos, liturgia: base.liturgia, canais };
 }
 
 // Situação da sincronização com o site: a versão daqui contra a que o site publicou.

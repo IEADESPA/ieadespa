@@ -12,14 +12,25 @@ const currentPath = Astro.url.pathname;
 const searchFallback = (await buildSearchIndex()).slice(0, 12);
 const isCurrentPath = (href: string) =>
   currentPath === href || (href !== "/" && currentPath.startsWith(href));
+/* #101 (09/12/2026): com o "Quero me cadastrar" ligado, o menu, o botão e os ícones passam da largura do cabeçalho
+   (1.200 px, fixa de 1.280 a 1.920): o logotipo encolhia até sumir e "Nossa História" quebrava. Com o botão, o menu
+   fica mais justo nas telas largas (onde o botão aparece) e, de 1.280 px para cima, o logotipo nunca encolhe.
+   #140 (09/12/2026): o menu do topo só aparece de 1.280 px para cima; abaixo disso (tablet e celular) fica o menu do
+   celular. De 768 a 1.279 px o menu do topo não cabia: passava da tela (329 px a mais a 768 px).
+   Portão de 16/12/2026: com a leitura fácil (tudo 25% maior), o menu do topo só aparece de 1.600 px para cima; antes,
+   de 1.280 a 1.536 px, o "A+" e a chave do tema saíam da tela. Os dois limites são a variante `topo:` do global.css. */
+const comCadastro = siteConfig.cadastroPeloSite;
 ---
 
 <header class="site-header outer">
-  <div class="inner flex items-center justify-between gap-6 py-2.5">
-    <a href="/" class="wordmark"><img src="/logo-icon.png" alt={siteConfig.name} width="40" height="40" /></a>
+  <div class:list={["inner flex items-center justify-between gap-6 py-2.5", { "topo:gap-4": comCadastro }]}>
+    <a href="/" class="wordmark topo:shrink-0"><img src="/logo-icon.png" alt={siteConfig.name} width="40" height="40" /></a>
 
-    <div class="flex items-center gap-5">
-      <nav class="hidden items-center gap-6 md:flex" aria-label="Navegação principal">
+    <div class:list={["flex items-center gap-5", { "topo:gap-4": comCadastro }]}>
+      <nav
+        class:list={["hidden items-center gap-6 topo:flex", { "nav-compacta topo:gap-3": comCadastro }]}
+        aria-label="Navegação principal"
+      >
         {
           navigation.map((item) => (
             <a
@@ -36,7 +47,7 @@ const isCurrentPath = (href: string) =>
         siteConfig.cadastroPeloSite && (
           <a
             href="/quero-me-cadastrar/"
-            class="hidden h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#ffb800] px-4 text-sm font-extrabold text-[#0a2342] xl:inline-flex"
+            class="hidden h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#ffb800] px-3 text-sm font-extrabold text-[#0a2342] topo:inline-flex"
             aria-current={isCurrentPath("/quero-me-cadastrar/") ? "page" : undefined}>Quero me cadastrar</a
           >
         )
@@ -109,7 +120,7 @@ const isCurrentPath = (href: string) =>
 
         <button
           type="button"
-          class="icon-btn md:hidden"
+          class="icon-btn topo:hidden"
           aria-controls="mobile-menu-panel"
           aria-expanded="false"
           data-mobile-menu-toggle
@@ -188,7 +199,7 @@ const isCurrentPath = (href: string) =>
 
 <div
   id="mobile-menu-panel"
-  class="mobile-menu-panel md:hidden"
+  class="mobile-menu-panel topo:hidden"
   role="dialog"
   aria-modal="true"
   aria-label="Menu de navegação"
@@ -507,7 +518,6 @@ const isCurrentPath = (href: string) =>
 
     if (menuButton && menuPanel) {
       const menuClose = menuPanel.querySelector("[data-mobile-menu-close]");
-      const desktopMedia = window.matchMedia("(min-width: 768px)");
       const focusableSelector =
         'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
       let inerted = [];
@@ -571,8 +581,12 @@ const isCurrentPath = (href: string) =>
         }
       });
 
-      desktopMedia.addEventListener("change", (event) => {
-        if (event.matches && !menuPanel.hidden) setMenuOpen(false);
+      // o menu do topo volta (de 80rem para cima; com a leitura fácil, de 1.600 px: a variante `topo:` do global.css)
+      // e o botão do menu some: o painel fecha, para a página não ficar presa
+      ["(min-width: 80rem)", "(min-width: 1600px)"].forEach((consulta) => {
+        window.matchMedia(consulta).addEventListener("change", () => {
+          if (!menuPanel.hidden && getComputedStyle(menuButton).display === "none") setMenuOpen(false);
+        });
       });
     }
 

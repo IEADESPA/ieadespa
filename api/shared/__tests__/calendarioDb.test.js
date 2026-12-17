@@ -2,6 +2,8 @@
 // acontecem ANTES de qualquer gravação, a versão pública e a sincronização com o site.
 // A auditoria grava no banco de verdade: nestes testes só importa que a regra recusou/aceitou.
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), sha256: () => "" }));
+// F2: a lista de congregações do site entra na versão (simulada aqui; a regra dela em congregacoesPublicas.test.js)
+jest.mock("../congregacoesPublicas", () => ({ listar: jest.fn(async () => []) }));
 const db = require("../calendarioDb");
 const { criarPoolFalso } = require("./testUtils");
 
@@ -168,6 +170,14 @@ describe("pacote público para o site", () => {
     expect(db.calcularVersao(e, [{ day: "terca", title: "Doutrina Geral" }])).not.toBe(db.calcularVersao(e, l));
   });
 
+  test("F2: o que o site mostra das congregações (os horários pela agenda) também muda a versão; sem elas, o valor é o de antes", () => {
+    const e = [{ id: 1, titulo: "A" }], l = [{ day: "terca", title: "Doutrina" }], c = [{ id: 1, nome: "Instagram" }];
+    const cong = [{ slug: "vila-nova", horarios: "Domingo, 06/12, às 18h: Culto da família" }];
+    expect(db.calcularVersao(e, l, c, cong)).not.toBe(db.calcularVersao(e, l, c));
+    expect(db.calcularVersao(e, l, c, [{ slug: "vila-nova", horarios: "Domingo, 13/12, às 18h: Culto de missões" }])).not.toBe(db.calcularVersao(e, l, c, cong));
+    expect(db.calcularVersao(e, l, c, [])).toBe(db.calcularVersao(e, l, c));
+  });
+
   test("o evento público não vaza quem propôs nem o estado interno", async () => {
     const { pool } = criarPoolFalso([[linhaPublica()], [], [{ De: "X", Para: "Y" }]]);
     const publicos = await db.eventosPublicos(pool, ctxVazio(), { hoje: "2027-02-01" });
@@ -195,6 +205,19 @@ describe("sincronização com o site", () => {
     const fetchImpl = async () => ({ ok: true, json: async () => ({ versao }) });
     const r = await db.statusSincronizacaoSite(pool, ctxVazio(), { fetchImpl, siteUrl: "https://site.teste" });
     expect(r).toMatchObject({ versaoSistema: versao, versaoSite: versao, sincronizado: true, erro: null });
+  });
+
+  test("F2: a versão do pacote cobre as congregações do site (os horários pela agenda); sem nenhuma, a mesma de antes", async () => {
+    const publicas = require("../congregacoesPublicas");
+    const cong = [{ slug: "vila-nova", horarios: "Domingo, 06/12, às 18h: Culto da família" }];
+    publicas.listar.mockResolvedValueOnce(cong);
+    const com = await db.pacotePublicoCompleto(pacoteVazio().pool, ctxVazio());
+    expect(com.versao).toBe(db.calcularVersao([], [], [], cong));
+    expect(com.versao).not.toBe(db.calcularVersao([], [], []));
+    publicas.listar.mockRejectedValueOnce(new Error("fora do ar"));
+    const erro = jest.spyOn(console, "error").mockImplementation(() => {});
+    expect((await db.pacotePublicoCompleto(pacoteVazio().pool, ctxVazio())).versao).toBe(db.calcularVersao([], [], []));
+    erro.mockRestore();
   });
 
   test("defasado quando a versão do site é outra, e avisa se o site não responde", async () => {

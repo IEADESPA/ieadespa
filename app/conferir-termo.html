@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0a2342" />
+  <title>Conferir termo de posse — IEADESPA</title>
+  <!-- FASE 10, Estrutura F4 — a página PÚBLICA (sem login) que o QR do termo de posse abre (rodada 34, "A página que o QR abre"). Mostra só o que o desenho
+       manda: se o termo é verdadeiro, os dados do termo (documento, protocolo, nome, cargo, mandato) e as quatro assinaturas. NUNCA o CPF, o endereço nem o
+       texto das três partes (api/ConferirTermo). Autônoma de propósito: não carrega o app, não usa cookie nem armazenamento local, e o service worker não a
+       guarda. A resposta da API entra sempre por textContent, nunca como HTML. -->
+  <link rel="icon" href="icones/icone-192.png" />
+  <link rel="stylesheet" href="conferir-termo.css" />
+</head>
+<body>
+  <header class="barra">
+    <img src="icones/icone-192.png" alt="" width="38" height="38" />
+    <div class="marca"><strong>IEADESPA</strong><span>Conferir um documento</span></div>
+  </header>
+  <main class="pagina">
+    <div class="coluna larga">
+      <section id="selo" class="selo espera" role="status" aria-live="polite">
+        <span id="seloIcone" class="ic" aria-hidden="true"></span>
+        <div><h1 id="seloTitulo">Conferindo…</h1><p id="seloTexto"></p></div>
+      </section>
+      <section id="cartaoDados" class="cartao" aria-labelledby="titDados" hidden>
+        <h2 id="titDados">Os dados do termo</h2>
+        <dl id="dados" class="fatos"></dl>
+      </section>
+      <form id="form" class="cartao form" autocomplete="off" hidden>
+        <label for="codigo">Código de conferência</label>
+        <p class="nota">Está na folha 2 do termo, na linha da assinatura eletrônica: 9 letras e números.</p>
+        <div class="linha-form">
+          <input id="codigo" name="codigo" inputmode="text" maxlength="13" placeholder="XXX-XXX-XXX" spellcheck="false" autocapitalize="characters" />
+          <button id="botao" type="submit">Conferir</button>
+        </div>
+      </form>
+    </div>
+    <div class="coluna">
+      <section id="cartaoAss" class="cartao" aria-labelledby="titAss" hidden>
+        <h2 id="titAss">As quatro assinaturas</h2>
+        <ul id="assinaturas" class="ass"></ul>
+      </section>
+      <section id="cartaoNao" class="cartao nao-mostra" aria-labelledby="titNao" hidden>
+        <h2 id="titNao">O que esta página não mostra</h2>
+        <ul class="vai">
+          <li><span class="mini" data-icone="cadeado" aria-hidden="true"></span><span>O CPF e o endereço: ficam só no PDF.</span></li>
+          <li><span class="mini" data-icone="doc" aria-hidden="true"></span><span>O texto das três partes: é o modelo do cargo, igual para todos.</span></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <script src="conferir-termo.js"></script>
+</body>
+</html>

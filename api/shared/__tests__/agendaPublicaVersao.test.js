@@ -25,7 +25,12 @@ describe("mudouAAgenda: só mudança de verdade conta", () => {
     ["GestaoCalendario", "POST", 400, false],
     ["GestaoCalendario", "POST", 500, false],
     ["GestaoPsc", "POST", 200, false],
-    ["AgendaPublica", "POST", 200, false]
+    ["AgendaPublica", "POST", 200, false],
+    ["EstruturaAgenda", "POST", 200, true],
+    ["EstruturaAgenda", "POST", 409, false],
+    ["EstruturaAgenda", "GET", 200, false],
+    ["EstruturaIgrejas", "POST", 201, true],
+    ["EstruturaIgrejas", "GET", 200, false]
   ])("%s %s -> %s = %s", (pasta, metodo, status, esperado) => {
     expect(versao.mudouAAgenda(pasta, { method: metodo }, status === undefined ? {} : { status })).toBe(esperado);
   });
@@ -107,13 +112,13 @@ describe("com Storage configurado", () => {
 });
 
 describe("ligação com o resto do código", () => {
-  test("a entrada única chama o gancho DEPOIS do handler, e só para as três funções da agenda", () => {
+  test("a entrada única chama o gancho DEPOIS do handler, e só para as funções da agenda (e, desde a F2, a agenda da Estrutura)", () => {
     const entrada = fs.readFileSync(path.join(__dirname, "..", "entrada.js"), "utf8");
     const posHandler = entrada.indexOf("await handler(context, ...args)");
     const posGancho = entrada.indexOf("agendaPublicaVersao.depoisDeMudanca(");
     expect(posHandler).toBeGreaterThan(-1);
     expect(posGancho).toBeGreaterThan(posHandler);
-    expect([...versao.FUNCOES_QUE_MUDAM_A_AGENDA].sort()).toEqual(["GestaoCalendario", "GestaoCanais", "GestaoEventos"]);
+    expect([...versao.FUNCOES_QUE_MUDAM_A_AGENDA].sort()).toEqual(["EstruturaAgenda", "EstruturaIgrejas", "GestaoCalendario", "GestaoCanais", "GestaoEventos"]);
     for (const f of versao.FUNCOES_QUE_MUDAM_A_AGENDA) expect(fs.existsSync(path.join(__dirname, "..", "..", f, "index.js"))).toBe(true);
   });
   test("a rota pública da versão responde pelo blob e a rotina diária regrava com o segredo (texto da AgendaPublica)", () => {

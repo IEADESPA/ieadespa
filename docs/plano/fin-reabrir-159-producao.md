@@ -8,7 +8,12 @@ dia em que foi lançado, como já é hoje.
 ## O que vai à produção
 
 Fecha #159. O ramo saiu da `main` de 16/12 (`a555037b`, com o PR #171 do Financeiro no celular; a mescla é o `47db2b6f`). Depois
-dela, a `main` só recebeu documentos (`e3b8f500` e `f07b4e11`), sem conflito com este ramo.
+dela, a `main` foi trazida para o ramo mais três vezes: em 16/12, com o PR #178 (a #168, `6ef49f2d`, abaixo) e com a linha do
+`MUDANCAS.md` (`a77f66db`); em **17/12/2026**, com o PR #177 (a Estrutura), o #179 (as rotas) e o #180 (o site), na mescla
+**`737f4be1`** (a `main` em `2ad692d3`). Nessa última, os conflitos foram só nos arquivos gerados do `app/svelte` (`carimbo.json`,
+`financeiro.js` e `telas.css`, refeitos com o `npm run build` do `front/` mesclado: saem iguais aos da `main`, fora as mudanças desta
+tarefa, e o `npm run conferir` confere) e na base do teste de telas (refeita, no item 5 de "Antes de mesclar"). Nenhum arquivo do
+Financeiro mudou na `main`.
 
 **Para quem usa** (o exemplo do manual, `docs/manual/financeiro/fechamento-do-mes.md`): Vila Nova (Fictícia) lançou a folha 70.054
 com R$ 200,00, mas o dízimo era R$ 100,00. O Conselho Fiscal reabre janeiro (como hoje: a maioria e a autorização do Ministério).
@@ -91,7 +96,8 @@ az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod
 
 O executor do deploy (`api/scripts/executar-migracoes.js`) roda **todas** as `sql/migrations/NNN_*.sql` em cada deploy, na ordem do
 número; cada uma é idempotente. Este ramo traz **uma migração nova, a 218**, que roda pela 1ª vez entre a 217 e a 300: o executor passa
-de 216 a **217 arquivos `.sql`** (é o número que o log do deploy mostra). Nenhum outro arquivo de `sql/` muda.
+de 230 (a `main` de 17/12, já com as 14 da Estrutura, da 400 à 435) a **231 arquivos `.sql`** (é o número que o log do deploy mostra).
+Nenhum outro arquivo de `sql/` muda.
 
 | O que cria | Toca fora das `Fin*`? |
 | --- | --- |
@@ -146,11 +152,28 @@ acrescenta; o código de antes não lê a `FinMesesAcertos`).
   mural no último dia do cargo), que entrou na `main` em 16/12 (`c5af0050`). A `main` foi mesclada neste ramo (`6ef49f2d`), e as duas
   mudanças do roteiro juntaram sem conflito: o relógio da #168 e, desta, as migrações até a 218 com o `refeito: null` esperado. O
   e2e-214 depois da mescla: **61/61** (as 57 de antes e as 4 da #168).
-- **O e2e-216 (Minhas contribuições) é um falso verde** (o N4 da reconferência, a issue #181): ele para no erro SQL 208
-  (`FinMesesFechamento`) e mesmo assim imprime "6/6 ok" e sai com 0. Acontece igual na `main`, desde a 2ª leva (#135); não é da #159
-  e fica para a #181. Por isso ele não está na lista dos roteiros que passam, abaixo.
+- **O e2e-216 (Minhas contribuições) era um falso verde** (o N4 da reconferência, a issue #181): ele parava no erro SQL 208
+  (`FinMesesFechamento`) e mesmo assim imprimia "6/6 ok" e saía com 0, igual na `main`, desde a 2ª leva (#135). A #181 o corrigiu na
+  `main` (o PR #184, `6a74804b`, de 17/12/2026: ele aplica a 213 a 215 e sai com erro quando para no meio), e a `main` foi trazida para
+  este ramo (`5bbdf4ac`): aqui ele roda inteiro, **33/33** (abaixo).
 
 ## Os testes rodados
+
+### Depois da mescla da `main` de 17/12/2026
+
+Na ponta `5bbdf4ac` (as mesclas `737f4be1` e `5bbdf4ac`, acima), em 17/12/2026. Nenhum arquivo do Financeiro mudou na `main`; o
+que mudou no ramo foram os arquivos gerados do `app/svelte` (refeitos com o build) e os roteiros do e2e trazidos da `main`.
+
+| O que | Resultado |
+| --- | --- |
+| jest inteiro da `api` | 319 suítes, **9.656/9.656** |
+| `front`: `npm run check` e `npm run conferir` | 323 arquivos, 0 erros, 0 avisos; `app/svelte` corresponde ao fonte (o carimbo `0905d939`) |
+| Todas as provas das telas do Financeiro juntas (`tools/front-financeiro/navegador.js`, sem `SO`), no Edge sem janela (`--disable-gpu`) | **2.593/2.593** |
+| Os 22 roteiros do Financeiro, um a um, com a base restaurada (LocalDB do Financeiro, base `cenario-200`), de novo depois do PR #184, que mudou o relógio do e2e (`shim-mssql.js`: o `DEFAULT` criado com o relógio desviado) | e2e-159 **119/119**, e2e-155 **95/95**, e2e-200 **161/161**, e2e-200j **17/17**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-213-financeiro-rateio **98/98**, e2e-213-financeiro-tesouro **81/81**, e2e-214 **61/61**, e2e-215 **62/62**, e2e-216 **33/33** (a correção da #181), e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42**, e2e-303b **93/93**; todos com a saída 0 |
+| e2e-181 (o relógio no banco), trazido pelo PR #184 | **4/4** |
+| O teste de telas do CI, contra a base da `main` (`a4f5c31d`), na ponta `737f4be1` | rodando (a execução 50082755807) |
+
+### Na entrega e no portão (16/12/2026)
 
 Na ponta do ramo, em 16/12/2026, depois das correções da reconferência e da mescla da `main` (`6ef49f2d`). O e2e rodou no LocalDB
 próprio do Financeiro (`E2E_INSTANCIA=fin`, base `cenario-200`; cada roteiro aplica as migrações até a 218, como o deploy), com o relógio
@@ -164,7 +187,7 @@ estão no commit dele).
 | e2e-159 (`tools/e2e-localdb/e2e-159-financeiro-reabrir.js`): a 218 três vezes e a volta; antes da reabertura, ninguém corrige; com janeiro reaberto, só a Geral (a congregação, a área, quem só vê, sem sessão e sem a permissão recusados; a folha de outra congregação é o mesmo 404 da que não existe; o lixo na folha e no motivo nunca dá 200 nem 500; a folha de um repasse só mandado manda conferir no aceite); o recibo igual; o painel do voto com as folhas corrigidas, sem quem deu o dízimo; a correção zera os votos já dados, com a trilha (nas duas ordens: um vota, a Geral corrige, outro vota; e quem votou e depois corrige), e quem corrigiu não vota; o novo fechamento (o retrato, a linha do acerto, os 3 movimentos, a auditoria); a espécie negativa que não trava o próximo repasse; a 2ª reabertura (diferença zero); quem lê o mês refeito pelas rotas (o relatório, o extrato, os 3 números, o livro do Tesouro Geral, o pacote do contador com o aviso de mandar de novo, também no mesmo dia do envio, o mural, a conferência pelo QR e os gráficos); a corrida de verdade do voto que fecha com a correção (4 rodadas, as duas ordens, sem e com o `READ_COMMITTED_SNAPSHOT`; a correção que vem antes zera o voto dado); a volta com acerto para | **119/119** |
 | O e2e-159 da 1ª entrega (74 verificações) com o servidor da `main` | o núcleo (a correção e o novo fechamento): **41/56, 15 falhas**; só os leitores da `main` (`finRelatorioMesDb`, `finSaldos`, `finSaldosDb`, `finCentros`, `finContador`, `finContadorDb`): **60/74, 14 falhas** |
 | Os checks novos da reconferência, antes do código | o e2e-159 com eles: **106/119** (o resto do I1 e a corrida caem; o N1 e o N2 também) |
-| Os outros roteiros do Financeiro, um a um, com a base restaurada (o e2e-155 também na `cenario-200`: a base dele, a `cenario-200m`, não está no LocalDB do Financeiro) | e2e-155 **95/95**, e2e-200 **161/161**, e2e-200j **17/17**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-213-financeiro-rateio **98/98**, e2e-213-financeiro-tesouro **81/81**, e2e-214 **61/61** (depois da mescla com a #168), e2e-215 **62/62**, e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42**, e2e-303b **93/93**. O e2e-216 fica fora: é um falso verde, da `main` também (a issue #181) |
+| Os outros roteiros do Financeiro, um a um, com a base restaurada (o e2e-155 também na `cenario-200`: a base dele, a `cenario-200m`, não está no LocalDB do Financeiro) | e2e-155 **95/95**, e2e-200 **161/161**, e2e-200j **17/17**, e2e-201 **178/178**, e2e-202 **126/126**, e2e-204 **182/182**, e2e-206 **129/129**, e2e-207 **75/75**, e2e-207b **29/29**, e2e-208 **50/50**, e2e-209 **122/122**, e2e-212 **156/156**, e2e-213-financeiro-rateio **98/98**, e2e-213-financeiro-tesouro **81/81**, e2e-214 **61/61** (depois da mescla com a #168), e2e-215 **62/62**, e2e-217 **107/107**, e2e-218 **27/27**, e2e-219 **42/42**, e2e-303b **93/93**. O e2e-216 ficou fora: era um falso verde, da `main` também (a issue #181; ele passou em 17/12, acima) |
 | Os roteiros antigos que leem o que a #159 mudou (o I3 do portão): cada um aplicava só as migrações da parte dele e parava no erro SQL 208 (`FinMesesAcertos`, `FinMesesFechamento`); agora aplicam até a 218 | os 10: e2e-200j, 204, 207, 207b, 209, 212, 213-financeiro-tesouro, 218, 219 e 303b, com os mesmos números da `main` (acima) |
 | As provas das telas no Edge sem janela (`--disable-gpu`) | na reconferência: `SO=fechamento` **149/149** (147/149 antes do build), `SO=contador` **110/110**, `SO=sover` **220/220** (o da #168, depois da mescla); no portão: `SO=relatorio` **103/103**, `SO=lancamentos` **153/153**, `SO=saldos` **151/151**, `SO=mural` **111/111**, `SO=conferir` **56/56** |
 | As mesmas com o `app/svelte` da `main` (na 1ª entrega) ou antes do código de cada achado (no portão) | `relatorio` 96/103, `lancamentos` 152/153, `saldos` 148/150 e, no portão, 150/151, `contador` 104/108 e, no portão, 108/110, `fechamento` 143/147, `mural` 110/111, `conferir` 55/56 |

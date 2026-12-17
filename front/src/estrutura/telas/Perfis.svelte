@@ -2,7 +2,8 @@
      módulos; à direita, o cargo escolhido: o alcance (vem do nível), o 1º e o 2º (o mesmo perfil) ou de quando vale, o que exige, os 3 módulos com a chave
      de ligar e, só para ler, as funções que cada módulo ligado traz no nível do cargo. "Salvar o perfil" vale na hora (o servidor derruba as sessões de
      quem está no cargo, que entra de novo com o perfil novo e a mesma senha); "Quem tem este cargo" abre a lista ali mesmo. No celular: a lista e, ao
-     tocar, o cargo. -->
+     tocar, o cargo; e, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também "Quem tem este cargo", o que o cargo não vê
+     e, no "e mais N", as outras funções do módulo. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -74,7 +75,9 @@
   let abrindoQuem = $state(false);
   let erroQuem = $state("");
   let quemAberto = $state(false);
-  $effect(() => { void escolhido?.cargoId; quemAberto = false; quem = null; erroQuem = ""; });
+  $effect(() => { void escolhido?.cargoId; quemAberto = false; quem = null; erroQuem = ""; todasFuncoes = false; });
+  // no celular, as funções de cada módulo vêm cortadas ("e mais 3"); tocar mostra todas
+  let todasFuncoes = $state(false);
   async function verQuem() {
     if (!escolhido) return;
     if (quemAberto) { quemAberto = false; return; }
@@ -115,7 +118,7 @@
 
 {#snippet funcoes(c: PerfilDoCargo, m: ModuloDoPerfil, max: number)}
   {@const L = FUNCOES[m][c.nivel]}
-  {@const V = max ? L.slice(0, max) : L}
+  {@const V = max && !todasFuncoes ? L.slice(0, max) : L}
   <div class="caixa">
     <div class="caixa-topo">
       <Icone nome="cadeado" tam={14} traco={2} />
@@ -125,7 +128,7 @@
     <ul class="funcoes" class:duas={!celular && L.length >= 6}>
       {#each V as f (f)}<li><span class="ok" aria-hidden="true"><Icone nome="check" tam={14} traco={2.4} /></span><span>{f}</span></li>{/each}
     </ul>
-    {#if L.length > V.length}<span class="mais">e mais {L.length - V.length}</span>{/if}
+    {#if L.length > V.length}<button type="button" class="mais" onclick={() => (todasFuncoes = true)}>e mais {L.length - V.length} ›</button>{/if}
   </div>
 {/snippet}
 
@@ -204,7 +207,10 @@
       </Cartao>
       {@render caixas(c)}
       {#if ligados.length <= 1}<p class="nota">As funções vêm do nível do cargo. Não se marca uma por uma.</p>{/if}
+      <p class="nota">{oQueNaoVe(c.nivel, ligados.includes("financeiro"), c.soVe.includes("financeiro"))}</p>
       <Botao tipo="ouro" icone="chave" tam="grande" largo ocupado={salvando} onclick={salvar}>Salvar o perfil</Botao>
+      <Botao tipo="linha" icone="pessoas" largo onclick={verQuem}>Quem tem este cargo</Botao>
+      {@render quemTem()}
     {:else if celular}
       <Cartao titulo="Um perfil por cargo" pad="justo">
         {#snippet direita()}<button type="button" class="novo" disabled title={SEM_PERFIL_NOVO}>+ Perfil novo</button>{/snippet}
@@ -291,7 +297,8 @@
   .funcoes li { display: flex; align-items: center; gap: 8px; min-height: 27px; font-size: 12.5px; line-height: 1.25; color: var(--sv-texto); }
   .celular .funcoes li { min-height: 26px; }
   .ok { color: #15803D; display: flex; flex: none; }
-  .mais { font-size: 12px; color: var(--sv-suave); }
+  .mais { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; padding: 0 2px; cursor: pointer;
+    min-height: 44px; display: inline-flex; align-items: center; }
   .botoes { display: flex; gap: 10px; padding-top: 2px; }
   .botoes > :global(*) { flex: 1; }
   .botoes > .principal { flex: 1.3; display: flex; }

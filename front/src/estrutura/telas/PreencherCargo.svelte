@@ -477,4 +477,6 @@
   /* no celular, a letra de 16 px nos campos: o navegador não dá zoom ao tocar */
   .celular .caixa input { font-size: 16px; }
   .celular .caixa { min-height: 44px; }
+  /* no celular, o cargo fixo quebra a linha em vez de cortar com "…" (#163: a 360 px, "1º tesoureiro de Vila Nova · vago desde 01/08") */
+  .celular .fixa span { white-space: normal; overflow-wrap: anywhere; padding: 6px 0; line-height: 1.35; }
 </style>

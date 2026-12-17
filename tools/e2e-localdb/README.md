@@ -459,4 +459,9 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   carimba, e o `shim-mssql.js` leva ao mesmo dia o texto das consultas e os DEFAULTs com `sysutcdatetime()` (a `dbo.E2E_Agora()`, só no banco
   restaurado do roteiro). Para provar que um roteiro não depende do dia de hoje:
   `E2E_RELOGIO=2027-01-15T15:00:00Z NODE_OPTIONS="--require <caminho>/relogio.js" bash rodar.sh roteiro ...`.
+  O DEFAULT de uma tabela criada depois do `RELOGIO.fixar` (a migração que o roteiro aplica) também vai à `dbo.E2E_Agora()`: com o desvio
+  escrito nele, a mudança seguinte do relógio o somava de novo (issue #181: +63 dias; a prova é o `e2e-181-relogio-no-banco.js`).
+- Roteiro que para no meio tem de sair com erro: o `fim()` dá o código pela contagem das falhas, então o `catch` conta a parada
+  (`ok(false, "o roteiro parou no meio", e.message)`) antes do `fim()`. Sem isso o `e2e-216` parava na 7ª verificação e dizia "6/6 ok" com o
+  código 0 (issue #181). E o roteiro aplica as migrações que o código de hoje lê e a base não tem, como o deploy (o `e2e-216` aplica a 213 a 215).
 - Quem indicou ou aprovou a pessoa não registra a ficha dela em setor com poder: registre com outra pessoa da Diretoria (`GERAL(1002, TUDO)`).

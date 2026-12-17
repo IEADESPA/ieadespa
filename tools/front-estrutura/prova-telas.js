@@ -74,6 +74,94 @@ async function cultosArea(largura) {
   await fecha(s, rot);
 }
 
+// ---------------------------------------------------------------- os termos de posse
+const nums = (page, raiz) => page.evaluate((r) => [...document.querySelectorAll(`${r} .nums > div`)].filter((x) => x.offsetParent !== null)
+  .map((x) => (x.innerText || "").replace(/\s+/g, " ").trim()), raiz);
+const linhasVisiveis = (page, sel) => page.evaluate((x) => [...document.querySelectorAll(x)].filter((e) => e.offsetParent !== null).length, sel);
+async function termosLocal(largura) {
+  const rot = `termos ${largura} (congregação)`;
+  const s = await abre("local", largura);
+  ok(await menu(s.page, "Termos de posse"), `${rot}: o menu abre os termos de posse`);
+  await s.page.waitForSelector(".sv.estrutura .termos", { timeout: 10000 }).catch(() => null);
+  // os 4 números do notebook (os 3 do desenho e "faltam o Presidente ou o Sec. Geral")
+  const ns = await nums(s.page, ".sv.estrutura .termos");
+  ok(ns.length === 4 && ns.some((x) => x.startsWith("2 faltam o Presidente ou o Sec. Geral")), `${rot}: os 4 números do notebook aparecem`, ns);
+  // o filtro por grupo (Todos, Diretorias locais, Outras funções)
+  ok(await visivel(s.page, ".sv.estrutura .termos .filtro button", "Todos"), `${rot}: o filtro "Todos" aparece`);
+  ok(await clicar(s.page, ".sv.estrutura .termos .filtro button", "Outras funções"), `${rot}: escolhe "Outras funções"`);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("Lia Teste") && !t.includes("Débora Teste"), `${rot}: a lista fica só com as outras funções`, t.slice(0, 500));
+  await foto(s, "termos-local-filtro");
+  await fecha(s, rot);
+}
+async function assinar(largura) {
+  const rot = `assinar ${largura} (Presidente)`;
+  const s = await abre("geral", largura, { presidente: true });
+  ok(await menu(s.page, "Termos para assinar"), `${rot}: o menu abre os termos para assinar`);
+  await s.page.waitForSelector(".sv.estrutura .lote", { timeout: 10000 }).catch(() => null);
+  const ns = await nums(s.page, ".sv.estrutura .lote");
+  ok(ns.length === 5 && ns.some((x) => x.startsWith("11 termos de 2026")) && ns.some((x) => x.startsWith("9 já aceitos")), `${rot}: os números do notebook aparecem`, ns);
+  const LI = ".sv.estrutura .lote .lista-cel li";
+  ok(await linhasVisiveis(s.page, LI) === 6, `${rot}: de início, 6 na tela`);
+  ok(await clicar(s.page, ".sv.estrutura .lote button", "Ver todos (8)"), `${rot}: "Ver todos (8)" aparece e abre`);
+  ok(await linhasVisiveis(s.page, LI) === 8, `${rot}: os 8 prontos na tela`, await linhasVisiveis(s.page, LI));
+  ok(await visivel(s.page, ".sv.estrutura .lote button", "Assinar os 8 com a minha senha"), `${rot}: os 8 vêm marcados`);
+  ok(await clicar(s.page, ".sv.estrutura .lote button", "Desmarcar todos"), `${rot}: "Desmarcar todos" aparece e desmarca`);
+  ok(!(await visivel(s.page, ".sv.estrutura .lote button", "~com a minha senha")), `${rot}: sem marcado, sem o botão de assinar`);
+  ok(await clicar(s.page, ".sv.estrutura .lote button", "Marcar todos"), `${rot}: "Marcar todos" marca de novo`);
+  ok(await visivel(s.page, ".sv.estrutura .lote button", "Assinar os 8 com a minha senha"), `${rot}: os 8 marcados de novo`);
+  await foto(s, "assinar-prontos");
+  // a situação: os que esperam a pessoa e os que já assinei (o notebook tem as 3 pílulas)
+  ok(await clicar(s.page, ".sv.estrutura .lote .filtro button", "Esperando a pessoa"), `${rot}: escolhe "Esperando a pessoa"`);
+  let t = limpo(await textoTela(s.page));
+  ok(t.includes("Esperando1 Teste") && t.includes("Esperando2 Teste") && !t.includes("Pronto1 Teste"), `${rot}: a lista fica com os que esperam a pessoa`, t.slice(0, 500));
+  ok(await clicar(s.page, ".sv.estrutura .lote .filtro button", "Já assinei"), `${rot}: escolhe "Já assinei"`);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("Assinado Teste") && !t.includes("Esperando1 Teste"), `${rot}: a lista fica com os que já assinei`, t.slice(0, 500));
+  ok(await clicar(s.page, ".sv.estrutura .lote .lista-cel button", "~Assinado Teste"), `${rot}: toca no termo já assinado`);
+  ok(s.estado.pedidos.some((p) => p.caminho === "/termos-posse/termo/913"), `${rot}: abre o termo (como o "Abrir" do notebook)`);
+  await fecha(s, rot);
+}
+async function guardadosGeral(largura) {
+  const rot = `guardados ${largura} (Geral)`;
+  const s = await abre("geral", largura);
+  ok(await menu(s.page, "Termos de posse"), `${rot}: o menu abre os termos de posse`);
+  ok(await clicar(s.page, ".sv.estrutura .termos button", "Os termos guardados"), `${rot}: abre os termos guardados`);
+  await s.page.waitForSelector(".sv.estrutura .guardados", { timeout: 10000 }).catch(() => null);
+  const ns = await nums(s.page, ".sv.estrutura .guardados");
+  ok(ns.length === 3 && ns.some((x) => x.startsWith("312")) && ns.some((x) => x.startsWith("287")) && ns.some((x) => x.startsWith("6 ")), `${rot}: os números do notebook aparecem`, ns);
+  ok(await clicar(s.page, ".sv.estrutura .guardados .pils button", "Encerrados"), `${rot}: o filtro "Encerrados" aparece e filtra`);
+  ok(s.estado.pedidos.some((p) => p.caminho === "/termos-posse/guardados" && /situacao=ENCERRADOS/.test(p.busca)), `${rot}: pede só os encerrados ao servidor`);
+  await foto(s, "guardados-geral-filtro");
+  await fecha(s, rot);
+}
+async function guardadosArea(largura) {
+  const rot = `guardados ${largura} (área)`;
+  const s = await abre("area", largura);
+  ok(await menu(s.page, "Termos de posse"), `${rot}: o menu abre os termos de posse`);
+  ok(await clicar(s.page, ".sv.estrutura .termos button", "Os termos guardados"), `${rot}: abre os termos guardados`);
+  await s.page.waitForSelector(".sv.estrutura .guardados", { timeout: 10000 }).catch(() => null);
+  const ns = await nums(s.page, ".sv.estrutura .guardados");
+  ok(ns.length === 3 && ns.some((x) => x.startsWith("9 que você pôs no cargo")), `${rot}: os 3 números do notebook aparecem`, ns);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("Diretoria da área") && t.includes("2025: 5 · 2026: 6"), `${rot}: a linha da diretoria da área aparece`, t.slice(0, 500));
+  await fecha(s, rot);
+}
+async function modeloNovo(largura) {
+  const rot = `modelo novo ${largura} (Geral)`;
+  const s = await abre("geral", largura);
+  ok(await menu(s.page, "Modelos do termo"), `${rot}: o menu abre os modelos do termo`);
+  ok(await clicar(s.page, ".sv.estrutura .modelos button", "+ Modelo novo"), `${rot}: abre o modelo novo`);
+  await s.page.waitForSelector(".sv.estrutura .novo .muda", { timeout: 10000 }).catch(() => null);
+  await s.page.click(".sv.estrutura .novo .muda");
+  await s.page.keyboard.type("recebe as pessoas e ajuda no cadastro do sistema");
+  await calmo(s.page);
+  ok(await clicar(s.page, ".sv.estrutura .novo button", "Ver como fica no PDF"), `${rot}: "Ver como fica no PDF" aparece e baixa`);
+  ok(s.estado.pedidos.some((p) => p.caminho === "/termos-posse/modelos/exemplo" && p.metodo === "POST" && /recebe as pessoas/.test((p.corpo || {}).texto || "")),
+    `${rot}: pede o exemplo com o texto escrito (como no notebook)`);
+  await fecha(s, rot);
+}
+
 // ---------------------------------------------------------------- o notebook: o que já existia continua
 async function notebook() {
   const L = 1280;
@@ -93,4 +181,7 @@ async function notebook() {
   await fim(s, "notebook (área, cultos)");
 }
 
-rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", { cultos: [cultosLocal, cultosGeral, cultosArea] }, notebook);
+rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
+  cultos: [cultosLocal, cultosGeral, cultosArea],
+  termos: [termosLocal, assinar, guardadosGeral, guardadosArea, modeloNovo]
+}, notebook);

@@ -83,7 +83,24 @@ digital para ligar". A planilha abre para ver, mas o botão fica **Salvar: ligue
 [dizimo-por-pix.md](dizimo-por-pix.md). Depois de ligar, a folha reservada vem preenchida na planilha com o chip **Pix
 ligado** e vai junto ao salvar.
 
-## 7. Exemplos do dia a dia
+## 7. Quando não há o que lançar, a tela diz o porquê
+
+Antes de digitar qualquer coisa, a tela avisa:
+
+- **"Os lançamentos começam em 01/01/2027."** O que é de 2026 já está no saldo de abertura
+  ([saldos-de-abertura.md](saldos-de-abertura.md)): até a virada, a planilha só se consulta. Na homologação (a de teste),
+  dezembro continua lançando.
+- **"Vila Exemplo está sem bloco de recibo agora."** A planilha nasce das folhas do bloco entregue à congregação: sem
+  bloco (ou com o bloco acabado), não há folha para digitar. O caminho de cada um:
+  - **a congregação:** fale com a Tesouraria Geral;
+  - **a Tesouraria Geral:** entregue o bloco em **Blocos de recibo › Livro de entrada e saída › Registrar saída**
+    ([blocos-e-folhas.md](blocos-e-folhas.md)); depois da entrega, as folhas aparecem na planilha;
+  - **a área:** acompanha; o bloco sai da Tesouraria Geral.
+
+Os dois avisos podem aparecer juntos: em dezembro de 2026, a Tesouraria Geral já pode entregar os blocos para
+começar em 01/01/2027.
+
+## 8. Exemplos do dia a dia
 
 - **Domingo, 03/01/2027, na congregação Vila Exemplo:** a tesoureira Ana Modelo abre Lançamentos, digita as 12 folhas do
   culto (da 70.051 à 70.062) e toca em Salvar. Os totais de janeiro mostram os dízimos e as ofertas do dia.

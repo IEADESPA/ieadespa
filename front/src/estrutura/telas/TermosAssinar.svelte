@@ -2,7 +2,9 @@
      Geral: os termos do ano de todo mundo, com os números, as pílulas (prontos para eu assinar, esperando a pessoa, já assinei), a área, o cargo e o ano,
      e a tabela com a caixa de marcar; "Assinar os N marcados com a minha senha" assina o lote de uma vez (não precisa abrir um por um). O Secretário Geral
      abre um termo ao lado (a coluna do Presidente diz se ele já assinou). No celular: três números, a lista e o botão; tocar num termo abre o termo, que
-     pode ser assinado sozinho. Assinar: a frase e "Sua senha"; o servidor assina só o que ainda está pronto. -->
+     pode ser assinado sozinho. Assinar: a frase e "Sua senha"; o servidor assina só o que ainda está pronto. Pela regra dele de 11/12 (#163: toda função
+     do notebook vai ao celular), o celular também tem os outros números do notebook (numa 2ª linha), as pílulas da situação, "Ver todos" e
+     "Marcar todos" / "Desmarcar todos". -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -67,11 +69,17 @@
   // ---------- marcar (r34: todos os prontos da tela vêm marcados) ----------
   let marcados = $state<Set<number>>(new Set());
   function marcarTodos() { marcados = new Set(linhas.filter((t) => t.pronto).map((t) => t.termoId)); }
-  function filtrar(f: () => void) { f(); aberto = null; marcarTodos(); }
+  function filtrar(f: () => void) { f(); aberto = null; todas = false; marcarTodos(); }
   const prontosNaTela = $derived(linhas.filter((t) => t.pronto));
   const marcadosNaTela = $derived(prontosNaTela.filter((t) => marcados.has(t.termoId)));
   const todosMarcados = $derived(prontosNaTela.length > 0 && marcadosNaTela.length === prontosNaTela.length);
   function alternar(id: number) { const s = new Set(marcados); if (s.has(id)) s.delete(id); else s.add(id); marcados = s; }
+  // no celular, 6 na tela e "Ver todos"
+  const LIMITE_CEL = 6;
+  let todas = $state(false);
+  const visiveis = $derived(todas ? linhas : linhas.slice(0, LIMITE_CEL));
+  const vazioTexto = $derived(situacao === "PRONTOS" ? "Nenhum termo pronto para você assinar agora." : situacao === "ESPERANDO" ? "Ninguém esperando o aceite."
+    : "Você ainda não assinou nenhum termo deste ano.");
   function alternarTodos() { marcados = todosMarcados ? new Set() : new Set(prontosNaTela.map((t) => t.termoId)); }
 
   // ---------- o termo aberto (ao lado, o Secretário Geral; no celular, a tela do termo) ----------
@@ -157,11 +165,15 @@
   {#if assinou}<Chip tom="ok">assinou</Chip>{:else}<Chip tom="pendente">ainda não</Chip>{/if}
 {/snippet}
 
+{#snippet pilulas()}
+  <div class="filtro" role="group" aria-label="Que termos mostrar">
+    {#each SITUACOES as s (s.valor)}<button type="button" class:on={situacao === s.valor} aria-pressed={situacao === s.valor} onclick={() => filtrar(() => (situacao = s.valor))}>{s.rotulo}</button>{/each}
+  </div>
+{/snippet}
+
 {#snippet filtros()}
   <div class="filtros">
-    <div class="filtro" role="group" aria-label="Que termos mostrar">
-      {#each SITUACOES as s (s.valor)}<button type="button" class:on={situacao === s.valor} aria-pressed={situacao === s.valor} onclick={() => filtrar(() => (situacao = s.valor))}>{s.rotulo}</button>{/each}
-    </div>
+    {@render pilulas()}
     <span class="sep" aria-hidden="true"></span>
     {#if areas.length > 1}<Escolha rotulo="Todas as áreas" opcoes={areas} valor={area} limpavel onescolher={(v) => filtrar(() => (area = v))} />{/if}
     {#if grupos.length > 1}<Escolha rotulo="Todos os cargos" opcoes={grupos} valor={grupo} limpavel onescolher={(v) => filtrar(() => (grupo = v))} />{/if}
@@ -250,24 +262,32 @@
           <div class="num"><strong class="sv-num">{numero(d.numeros.esperandoPessoa)}</strong><span>esperando</span></div>
         {/if}
       </div>
+      <div class="nums dois-n">
+        <div class="num"><strong class="sv-num">{numero(d.numeros.termos)}</strong><span>termos de {d.ano}</span></div>
+        {#if pres}<div class="num"><strong class="sv-num">{numero(d.numeros.aceitos)}</strong><span>já aceitos pela pessoa</span></div>
+        {:else}<div class="num"><strong class="sv-num">{numero(d.numeros.presidenteAssinou)}</strong><span>o Presidente já assinou</span></div>{/if}
+      </div>
+      {@render pilulas()}
       <div class="filtros">
         {#if areas.length > 1}<Escolha rotulo="Todas as áreas" opcoes={areas.map((a) => ({ ...a, rotulo: `${a.rotulo} · ${d.lista.filter((t) => t.pronto && (t.areaId ?? SEM_AREA) === a.valor).length}` }))} valor={area} limpavel onescolher={(v) => filtrar(() => (area = v))} />{/if}
         {#if grupos.length > 1}<Escolha rotulo="Todos os cargos" opcoes={grupos} valor={grupo} limpavel onescolher={(v) => filtrar(() => (grupo = v))} />{/if}
       </div>
-      {#if !prontosNaTela.length}
-        <Estado tipo="vazio" texto="Nenhum termo pronto para você assinar agora." />
+      {#if !linhas.length}
+        <Estado tipo="vazio" texto={vazioTexto} />
       {:else}
         <Cartao pad="justo">
           <ul class="lista-cel">
-            {#each prontosNaTela.slice(0, 6) as t (t.termoId)}
+            {#each visiveis as t (t.termoId)}
               <li>
                 <button type="button" class="abre" onclick={() => abrir(t)}><span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{t.onde} · deu a posse: {t.deuPosse.replace(/^(Pr|Ev|Pb)\. /, "") || "—"}</small></span></button>
-                {@render caixa(marcados.has(t.termoId), `Marcar o termo de ${t.pessoa}`, () => alternar(t.termoId))}
+                {#if t.pronto}{@render caixa(marcados.has(t.termoId), `Marcar o termo de ${t.pessoa}`, () => alternar(t.termoId))}{/if}
               </li>
             {/each}
           </ul>
+          {#if !todas && linhas.length > LIMITE_CEL}<button type="button" class="link mais" onclick={() => (todas = true)}>Ver todos ({linhas.length}) ›</button>{/if}
         </Cartao>
-        <p class="nota">{Math.min(6, prontosNaTela.length)} de {prontosNaTela.length} na tela · {todosMarcados ? "todos marcados" : `${marcadosNaTela.length} marcados`} · toque num termo para abrir.</p>
+        <p class="nota">{visiveis.length} de {linhas.length} na tela{#if prontosNaTela.length} · {todosMarcados ? "todos marcados" : `${marcadosNaTela.length} marcados`}{/if} · toque num termo para abrir.</p>
+        {#if prontosNaTela.length}<button type="button" class="link mais" onclick={alternarTodos}>{todosMarcados ? "Desmarcar todos" : "Marcar todos"}</button>{/if}
         {#if marcadosNaTela.length}<Botao tipo="ouro" icone="chave" tam="grande" largo onclick={() => irAssinar(marcadosNaTela)}>Assinar {marcadosNaTela.length === 1 ? "o marcado" : `os ${marcadosNaTela.length}`} com a minha senha</Botao>{/if}
       {/if}
     {:else}
@@ -341,10 +361,12 @@
   .num span { font-size: 12.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .celular .num { border-radius: 12px; padding: 7px 10px; line-height: 1.2; }
   .celular .num strong { font-size: 19px; }
-  .celular .num span { font-size: 11.5px; }
+  .celular .num span { font-size: 11.5px; white-space: normal; }
+  .nums.dois-n { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .filtros { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .filtro { display: flex; gap: 6px; flex-wrap: wrap; }
   .filtro button { font: inherit; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--sv-borda); background: var(--sv-sup); color: var(--sv-texto); font-size: 12.5px; cursor: pointer; }
+  .celular .filtro button { height: 34px; padding: 0 12px; font-size: 13px; }
   .filtro button.on { background: var(--sv-escolha); color: var(--sv-escolha-texto); border-color: var(--sv-escolha); }
   .sep { width: 1px; height: 22px; background: var(--sv-linha); }
   .ano { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--sv-borda); background: var(--sv-sup); font-size: 12.5px; color: var(--sv-texto); }
@@ -369,6 +391,7 @@
   .nota { margin: 0; font-size: 12px; line-height: 1.45; color: var(--sv-suave); }
   .vazio { font-size: 13px; color: var(--sv-suave); padding: 14px 16px; margin: 0; }
   .link { font: inherit; font-size: 13px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; padding: 4px 0; text-align: left; }
+  .link.mais { align-self: flex-start; min-height: 44px; }
   .erro { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--sv-atr); }
   .lado { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

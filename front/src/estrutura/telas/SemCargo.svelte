@@ -286,6 +286,8 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* no celular, o nome e a linha de baixo quebram em vez de cortar com "…" (#163, I-4 do portão: nomes do tamanho real a 360 px) */
+  .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .achados { list-style: none; margin: 0; padding: 0; border: 1px solid var(--sv-borda); border-radius: 10px; overflow: hidden; }
   .achados li + li { border-top: 1px solid var(--sv-linha); }
   .achados button { width: 100%; display: flex; align-items: center; gap: 10px; background: var(--sv-sup); border: 0; padding: 7px 10px; font: inherit; cursor: pointer; text-align: left; }

@@ -254,6 +254,8 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .txt strong { font-size: 13.5px; font-weight: 700; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* no celular, o nome e a linha de baixo quebram em vez de cortar com "…" (#163, I-4 do portão: nomes do tamanho real a 360 px) */
+  .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .acao { font-size: 12.5px; font-weight: 700; color: var(--sv-link); white-space: nowrap; }
   @media (max-width: 1100px) { .dois { grid-template-columns: minmax(0, 1fr); } .causas { grid-template-columns: minmax(0, 1fr); } }
 </style>

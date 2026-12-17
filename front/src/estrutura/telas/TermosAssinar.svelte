@@ -406,6 +406,8 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .txt small { font-size: 12px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* no celular, o nome e a linha de baixo quebram em vez de cortar com "…" (#163, I-4 do portão: nomes do tamanho real a 360 px) */
+  .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .lista-cel { list-style: none; margin: 0; padding: 0; }
   .lista-cel li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 0; }
   .lista-cel li + li { border-top: 1px solid var(--sv-linha); }

@@ -266,6 +266,8 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); }
   .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* no celular, o nome e a linha de baixo quebram em vez de cortar com "…" (#163, I-4 do portão: nomes do tamanho real a 360 px) */
+  .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .seta { color: var(--sv-link); display: flex; flex: none; }
   .novo { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; padding: 2px 0; cursor: pointer; white-space: nowrap; }
   .novo:disabled { cursor: not-allowed; opacity: .55; }

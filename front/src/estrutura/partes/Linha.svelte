@@ -1,6 +1,7 @@
 <!-- Uma linha das listas do desenho (r28Pes): o ícone na caixinha (r32Ic) ou o número do domingo (r35Num), o título, a linha de baixo e, à direita,
      o que a tela puser (a etiqueta, o lápis, o "Pedir mudança"). `sel`: a linha marcada (o fundo dourado com a faixa à esquerda). Com `onabrir`, a
-     linha inteira é um botão (no celular, tocar na linha abre). No celular, a linha de baixo quebra em vez de cortar com "…" (#163, como no Financeiro). -->
+     linha inteira é um botão (no celular, tocar na linha abre). No celular, o título e a linha de baixo quebram em vez de cortar com "…" (#163, como
+     no Financeiro; o título desde o I-4 do portão, com os nomes do tamanho real). -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icone from "../../comum/Icone.svelte";
@@ -29,7 +30,7 @@
 {#snippet corpo()}
   {#if num !== undefined}<span class="num" class:ouro={tom === "ouro"}>{num}</span>
   {:else if icone}<span class="ic {tom}" aria-hidden="true"><Icone nome={icone} tam={17} traco={2} /></span>{/if}
-  <span class="txt"><strong class:ouro class:quebra>{titulo}</strong>{#if sub}<small class:quebra={tela.celular}>{sub}</small>{/if}</span>
+  <span class="txt"><strong class:ouro class:quebra={quebra || tela.celular}>{titulo}</strong>{#if sub}<small class:quebra={tela.celular}>{sub}</small>{/if}</span>
 {/snippet}
 
 <li class="linha" class:sel style:min-height="{alt}px">
@@ -55,7 +56,7 @@
   .num.ouro { background: #FFF4D1; color: #8A5A00; }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .txt strong { font-size: 13.5px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .txt strong.quebra { white-space: normal; line-height: 1.3; }
+  .txt strong.quebra { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
   .txt strong.ouro { color: #8A5A00; font-weight: 700; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .txt small.quebra { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }

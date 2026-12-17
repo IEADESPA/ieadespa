@@ -132,10 +132,24 @@ describe("o estado de cada junção feita", () => {
   });
 });
 
-describe("#111: o aviso do registro reservado na comparação", () => {
-  test("a quem não tem \"disciplina\" nas duas fichas, só diz que é a Geral que junta; a quem tem, diz que é registro reservado", () => {
-    expect(R.avisoDoReservado(false)).toBe("Esta dupla só a Secretaria Geral junta: peça à Secretaria Geral.");
-    expect(R.avisoDoReservado(false)).not.toMatch(/registro|reservad|disciplin/i);
-    expect(R.avisoDoReservado(true)).toBe("Uma das fichas tem registros que só a Secretaria Geral pode juntar: peça à Secretaria Geral.");
+describe("#141: a dupla com registro reservado fora da Geral (a decisão A do responsável, 17/12/2026)", () => {
+  test("o registro reservado são as quatro tabelas de sempre; fora da Geral elas não entram na conta do que vai junto", () => {
+    expect([...R.RESERVADAS].sort()).toEqual(["IncidenteEnvolvidos", "MedidasCautelares", "ProcedimentosAbandono", "ProcessosDisciplinares"]);
+    const contagens = [{ t: "Presencas", n: 3 }, { t: "ProcessosDisciplinares", n: 1 }, { t: "NotasPastorais", n: 2 }, { t: "IncidenteEnvolvidos", n: 1 },
+      { t: "MedidasCautelares", n: 1 }, { t: "ProcedimentosAbandono", n: 2 }];
+    expect(R.semReservadas(contagens)).toEqual([{ t: "Presencas", n: 3 }, { t: "NotasPastorais", n: 2 }]);
+    // a mesma prévia de uma ficha sem registro reservado
+    expect(R.previaParaTela(R.semReservadas(contagens))).toEqual(R.previaParaTela([{ t: "Presencas", n: 3 }, { t: "NotasPastorais", n: 2 }]));
+  });
+  test("não há mais o aviso que só nascia do registro reservado", () => {
+    expect(R.avisoDoReservado).toBeUndefined();
+  });
+  test("o aviso no sino da Geral: as matrículas e quem juntou, sem dizer que registro é", () => {
+    const a = R.avisoDaJuncaoParaConferir({ quem: "Paulo Teste Local", matricula: 4501, fica: 1201, sai: 1202 });
+    expect(a.titulo).toBe("Junção de fichas para conferir");
+    expect(a.mensagem).toBe("Paulo Teste Local (matrícula 4501) juntou as fichas 1201 e 1202 (a 1202 deixou de existir). Uma delas tinha registro que só a "
+      + "Secretaria Geral vê, e ele foi junto para a 1201. Confira em \"Fichas repetidas\": dá para desfazer em até 30 dias.");
+    expect(`${a.titulo} ${a.mensagem}`).not.toMatch(/disciplin|cautelar|incidente|abandono|processo/i);
+    expect(R.avisoDaJuncaoParaConferir({ quem: "", matricula: 4501, fica: 1, sai: 2 }).mensagem).toMatch(/^A secretaria \(matrícula 4501\) juntou/);
   });
 });

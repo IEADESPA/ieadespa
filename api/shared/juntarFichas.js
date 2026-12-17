@@ -350,13 +350,20 @@ function estadoDaJuncao({ situacao, juntadaEm, temArquivo, mexeu, numeroOcupado,
   return { estado: "PODE", prazoAte, faltamDias };
 }
 
-// O aviso da comparação quando uma das fichas tem registro reservado (processo disciplinar, abandono, medida cautelar, incidente de proteção): só a Geral
-// junta. A quem não tem "disciplina" nas duas fichas, o aviso não diz que é registro (#111, 09/12/2026): só que a dupla é da Secretaria Geral.
-function avisoDoReservado(podeDisciplina) {
-  return podeDisciplina ? "Uma das fichas tem registros que só a Secretaria Geral pode juntar: peça à Secretaria Geral."
-    : "Esta dupla só a Secretaria Geral junta: peça à Secretaria Geral.";
+// O registro reservado (processo disciplinar, abandono, medida cautelar, incidente de proteção). Fora da Secretaria Geral, a dupla que tem um deles se junta
+// como qualquer outra e a resposta é a MESMA com e sem ele (#141, a decisão A do responsável, 17/12/2026; antes, desde a #111, essa dupla era só da
+// Secretaria Geral): ele vai junto para a ficha que fica, sem entrar na conta do que a secretaria vê ir junto, e a Secretaria Geral recebe um aviso no sino
+// para conferir (e desfazer em até 30 dias, se for o caso).
+const RESERVADAS = new Set(["ProcessosDisciplinares", "ProcedimentosAbandono", "MedidasCautelares", "IncidenteEnvolvidos"]);
+const semReservadas = (contagens) => contagens.filter((x) => !RESERVADAS.has(x.t));
+// O aviso no sino da Secretaria Geral: quem juntou e as fichas, nunca que registro é.
+function avisoDaJuncaoParaConferir({ quem, matricula, fica, sai }) {
+  return { titulo: "Junção de fichas para conferir",
+    mensagem: `${quem || "A secretaria"} (matrícula ${matricula}) juntou as fichas ${fica} e ${sai} (a ${sai} deixou de existir). Uma delas tinha registro que só a `
+      + `Secretaria Geral vê, e ele foi junto para a ${fica}. Confira em "Fichas repetidas": dá para desfazer em até 30 dias.` };
 }
 
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
   DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
-  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, avisoDoReservado };
+  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, RESERVADAS, semReservadas,
+  avisoDaJuncaoParaConferir };

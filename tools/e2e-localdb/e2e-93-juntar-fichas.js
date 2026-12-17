@@ -173,7 +173,8 @@ async function principal() {
   await q("DELETE FROM SolicitacoesEdicaoPessoa WHERE MembroId = 930600");
   await q("INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status) VALUES (930600, '2026-01-10', N'EM_ANDAMENTO')");
   cb = (await comparar("area1", 930200, 930600)).body;
-  ok(!cb.podeJuntar && /Secretaria Geral/.test(cb.bloqueios.join(" ")), "registro reservado (disciplina): a área não junta", cb.bloqueios);
+  // #141 (a decisão A do responsável, 17/12/2026): o registro reservado não impede mais; a resposta é a mesma de uma dupla sem ele (o e2e-107 prova o resto)
+  ok(cb.podeJuntar === true && cb.bloqueios.length === 0, "registro reservado (disciplina): a área junta como qualquer outra dupla", cb.bloqueios);
   ok(!JSON.stringify(cb).match(/disciplin|processo disciplinar|EM_ANDAMENTO/i), "e a mensagem não diz que é processo disciplinar");
   const cbg = (await comparar("geral", 930200, 930600)).body;
   ok(cbg.podeJuntar === true, "a Geral pode juntar mesmo assim", cbg.bloqueios);

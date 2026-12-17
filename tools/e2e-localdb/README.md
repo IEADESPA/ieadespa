@@ -373,7 +373,10 @@ Cada versão parte da base da anterior (`BASE=...`):
   junções em cadeia e não tocando a junção de outra pessoa. Resultado de referência (04/12/2026): **14/14**; no código de antes, 6/14.
   Desde a #141 (17/12/2026) prova também o rastro de "Fichas repetidas" no histórico de CADA ficha envolvida (marcar, "não são a mesma" e desfazer,
   com quem fez), na base `cenario-prod-membros` (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-107-juntar-guarda.js`): **69/69**; no código
-  de antes, 64/69 (as 5 do rastro).
+  de antes, 64/69 (as 5 do rastro). E a decisão A do responsável (#141, 17/12/2026): fora da Geral, a dupla com registro reservado se compara e se junta
+  com a mesma resposta de uma dupla sem ele (também com o registro na ficha que sai), o registro vai junto para a ficha que fica, a lista de junções da
+  secretaria não o conta, a Secretaria Geral recebe o aviso no sino (a migração 192, aplicada pelo roteiro) e desfaz: **79/79**; no código de antes,
+  68/79 (as 11 da decisão). O `e2e-93-juntar-fichas.js` (mesma base): **117/117**.
 - **Todo perfil da Geral pede a chave** (issue #92, S9, 09/12/2026), na mesma base `cenario-500`: o `e2e-500b-geral-chave.js` passa por **cada papel de
   nível GLOBAL do catálogo** (o Presidente, o Secretário Geral, o Tesoureiro...) e por 2 papéis novos da Geral, como a tela de Permissões os cria: a senha
   certa abre só a etapa da chave, sem token, cookie nem sessão. Prova também a chave já cadastrada (o desafio dela; o código por e-mail é 410), o Conselho

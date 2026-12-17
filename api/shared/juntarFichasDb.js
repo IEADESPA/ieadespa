@@ -103,9 +103,7 @@ async function lerFicha(rq, id) {
                         AND cs.Status IN (N'PROTOCOLADO', N'EM_ANALISE_CONSELHO', N'AGUARDANDO_PLENARIO', N'HOMOLOGADO')) THEN 1 ELSE 0 END AS EmProcessoDeCargo,
       CASE WHEN EXISTS (SELECT 1 FROM ProcessosDisciplinares pdx WHERE pdx.MembroId = m.MembroId AND pdx.Resultado = N'EXCLUSAO' AND pdx.CEIRecusouEm IS NULL
                         AND pdx.Status IN (N'JULGADO', N'EM_RECURSO')) THEN 1 ELSE 0 END AS TemExclusao,
-      CASE WHEN EXISTS (SELECT 1 FROM ProcessosDisciplinares x WHERE x.MembroId = m.MembroId) OR EXISTS (SELECT 1 FROM ProcedimentosAbandono x WHERE x.MembroId = m.MembroId)
-             OR EXISTS (SELECT 1 FROM MedidasCautelares x WHERE x.MembroId = m.MembroId) OR EXISTS (SELECT 1 FROM IncidenteEnvolvidos x WHERE x.MembroId = m.MembroId)
-           THEN 1 ELSE 0 END AS TemReservado,
+      CASE WHEN ${[...R.RESERVADAS].map((t) => `EXISTS (SELECT 1 FROM ${t} x WHERE x.MembroId = m.MembroId)`).join(" OR ")} THEN 1 ELSE 0 END AS TemReservado,
       CASE WHEN EXISTS (SELECT 1 FROM TransferenciasCongregacao x WHERE x.MembroId = m.MembroId AND x.Situacao = N'PENDENTE') THEN 1 ELSE 0 END AS TransferenciaPendente,
       CASE WHEN EXISTS (SELECT 1 FROM SolicitacoesEdicaoPessoa x WHERE x.MembroId = m.MembroId AND x.Status = N'PENDENTE') THEN 1 ELSE 0 END AS SugestaoPendente
     FROM MembroReferencia m
@@ -257,7 +255,7 @@ async function avaliar(rq, usuario, idA, idB) {
   if (ehProprio) bloqueios.push("Ninguém junta a própria ficha: peça a outra pessoa da Secretaria.");
   if (fica.TransferenciaPendente || sai.TransferenciaPendente) bloqueios.push("Há um pedido de transferência em andamento numa das fichas: conclua ou cancele antes de juntar.");
   if (fica.SugestaoPendente || sai.SugestaoPendente) bloqueios.push("Há sugestões de alteração esperando na caixa de sugestões: decida-as antes de juntar.");
-  if (!geral && (fica.TemReservado || sai.TemReservado)) bloqueios.push(R.avisoDoReservado(podeDisciplina));
+  // o registro reservado não impede (#141, a decisão A): fora da Geral, a resposta é a mesma com e sem ele (shared/juntarFichas.js, RESERVADAS)
   if (!geral && emProcessoDeCargo) bloqueios.push("Uma das fichas tem um processo de cargo em andamento: só a Secretaria Geral junta.");
 
   // os campos: só os diferentes vão para a tela (os iguais só contados)
@@ -307,7 +305,8 @@ async function avaliar(rq, usuario, idA, idB) {
   const descartadas = conflitos.filter((c) => c.politica === "DESCARTAR").reduce((s, c) => s + c.linhas.length, 0);
   return {
     fica, sai, papel, geral, podeDisciplina, emProcessoDeCargo, temExclusao, campos, iguais, bloqueios, mapa, contagens, conflitos,
-    previa: R.previaParaTela([...porTabela.entries()].map(([t, n]) => ({ t, n }))), arquivadas, descartadas,
+    // fora da Geral, o registro reservado vai junto sem entrar na conta (#141)
+    previa: R.previaParaTela((geral ? (x) => x : R.semReservadas)([...porTabela.entries()].map(([t, n]) => ({ t, n })))), arquivadas, descartadas,
     versao: versaoDaDupla(fica, sai)
   };
 }
@@ -536,17 +535,39 @@ async function juntarUmaVez(pool, usuario, corpo) {
     const mudou = Object.entries(escolhas).filter(([, lado]) => lado === "SAI").map(([campo]) => campo);
     await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: fica, acao: `Juntou a ficha ${sai} nesta (fichas repetidas)`.slice(0, 100), usuarioId: usuario.membroId,
       dadosAntes: Object.fromEntries(mudou.map((campo) => [campo, mascaraTrilha(campo, av.fica)])),
-      dadosDepois: { juncaoId, matriculaQueSaiu: sai, ...Object.fromEntries(mudou.map((campo) => [campo, mascaraTrilha(campo, av.sai)])), registrosMovidos: movimentos.reduce((s, m) => s + m.k.length, 0),
+      // a conta do histórico da ficha (que a secretaria também abre) sem o registro reservado (#141); a conta inteira fica no registro da junção, abaixo
+      dadosDepois: { juncaoId, matriculaQueSaiu: sai, ...Object.fromEntries(mudou.map((campo) => [campo, mascaraTrilha(campo, av.sai)])),
+        registrosMovidos: R.semReservadas(resumo.movidas).reduce((s, m) => s + m.n, 0),
         ...(cargoVeioDaQueSai ? { cargoVeioDaQueSai: true } : {}) } });
     await registrarAuditoriaNaTransacao(t, { tabela: "JuncoesFichas", registroId: juncaoId, acao: "Juntou fichas repetidas", usuarioId: usuario.membroId,
       dadosDepois: { fica, sai, escopo, resumo, ...(cargoVeioDaQueSai ? { cargoVeioDaQueSai: true } : {}) } });
     await t.commit();
     auth.marcarRevogadas(sids);
+    if (!av.geral && (av.fica.TemReservado || av.sai.TemReservado)) await avisarGeralParaConferir(pool, usuario, { juncaoId, fica, sai });
     const aviso = cargoVeioDaQueSai ? ` O cargo veio da ${sai} e passou para a ${fica}.` : "";
     return { sucesso: true, status: 200, mensagem: `Fichas juntadas: a ${sai} deixou de existir e o histórico das duas está na ${fica}.${aviso}`, juncaoId, fica, sai };
   } catch (e) {
     try { await t.rollback(); } catch (_) { /* já desfeita */ }
     throw e;
+  }
+}
+
+// #141 (a decisão A do responsável, 17/12/2026): a junção feita fora da Geral que levou registro reservado avisa a Secretaria Geral no sino (quem tem
+// "pessoas" no nível Geral; migração 192), para conferir e, se for o caso, desfazer. Depois da junção gravada, e nunca a derruba nem muda a resposta de quem
+// juntou: a falha fica no log (a trilha da junção registra o ato de qualquer jeito).
+const REGRA_PARA_CONFERIR = "JUNCAO_PARA_CONFERIR";
+async function avisarGeralParaConferir(pool, usuario, { juncaoId, fica, sai }) {
+  try {
+    const notificacoes = require("./notificacoes");
+    const aviso = R.avisoDaJuncaoParaConferir({ quem: usuario.nome, matricula: usuario.membroId, fica, sai });
+    const quem = (await notificacoes.resolverDestinatariosPorPermissao(pool, { permissao: "pessoas", nivel: "GLOBAL" }))
+      .filter((d) => Number(d.membroId) !== Number(usuario.membroId));
+    for (const d of quem) {
+      await notificacoes.criarNotificacao(pool, { regraChave: REGRA_PARA_CONFERIR, destinatarioMembroId: d.membroId, categoria: "ADMINISTRACAO", ...aviso,
+        referenciaTabela: "JuncoesFichas", referenciaId: juncaoId });
+    }
+  } catch (e) {
+    console.error(`[FICHAS REPETIDAS] o aviso da junção ${juncaoId} à Secretaria Geral não saiu:`, e && e.message);
   }
 }
 
@@ -983,14 +1004,16 @@ async function listarJuncoes(pool, usuario, { limite = 50 } = {}) {
   const itens = linhas.map(({ l, estado, prazoAte, faltamDias }) => {
     let resumo = {};
     try { resumo = JSON.parse(l.Resumo || "{}") || {}; } catch (_) { resumo = {}; }
-    const movidas = (resumo.movidas || []).reduce((s, x) => s + Number(x.n || 0), 0);
+    // fora da Geral, o registro reservado que foi junto não entra na conta (#141)
+    const foram = (geral ? (x) => x : R.semReservadas)((resumo.movidas || []).map((x) => ({ t: x.t, n: Number(x.n || 0) })));
+    const movidas = foram.reduce((s, x) => s + x.n, 0);
     // juntadaDia e desfeitaDia: o dia no calendário de Brasília (as colunas são UTC), para a tela escrever "juntadas em 12/01", "desfeita em 27/01"
     return { juncaoId: l.JuncaoId, fica: l.MatriculaFica, sai: l.MatriculaSai, nome: l.NomeFica, congregacao: l.CongregacaoNome || null, juntadaEm: l.JuntadaEm,
       juntadaDia: l.JuntadaDia || null, desfeitaDia: l.DesfeitaDia || null,
       juntadaPor: l.JuntadaPorNome || null, escopo: l.Escopo, situacao: l.Situacao, desfeitaEm: l.DesfeitaEm || null, registrosMovidos: movidas,
       motivoDesfazer: l.Situacao === "DESFEITA" ? l.MotivoDesfazer || null : null, estado, prazoAte, faltamDias,
       mexeuEm: estado === "MEXEU" ? quando.get(Number(l.MatriculaFica)) || null : null,
-      previa: R.previaParaTela((resumo.movidas || []).map((x) => ({ t: x.t, n: Number(x.n || 0) }))),
+      previa: R.previaParaTela(foram),
       podeDesfazer: geral && estado === "PODE" };
   });
   return { itens, total: Math.max(r.recordset.length ? Number(r.recordset[0].Total) : 0, itens.length) };

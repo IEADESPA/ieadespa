@@ -338,13 +338,27 @@ async function principal() {
   const jSonda = await F("local", "juntar", { metodo: "POST", corpo: { a: 971202, b: 971203, escolhas: {}, versao: vLimpa } });
   ok(vLimpa && jSonda.status === 409 && jSonda.body.mensagem === limpa.body.mensagem && (await L.um("SELECT COUNT(*) AS n FROM MembroReferencia WHERE MembroId IN (971202, 971203)")).n === 2,
     "e juntar um par fora da lista também é recusado (nada muda)", resumo(jSonda));
-  // 2) a dupla de verdade (na lista): o aviso não diz que é registro; só que é a Geral que junta
-  const daDupla = await F("local", "comparar", { query: { a: 971201, b: 971202 } });
-  ok(daDupla.status === 200 && daDupla.body.podeJuntar === false && tem(textos(daDupla), "Esta dupla só a Secretaria Geral junta: peça à Secretaria Geral.")
-    && !/registro|reservad|disciplin/i.test(textos(daDupla)), "a dupla da lista com registro reservado: \"só a Secretaria Geral junta\", sem dizer por quê", textos(daDupla));
-  // 3) quem tem "disciplina" nas duas fichas continua vendo o motivo
-  const dDisc = await F("localDisc", "comparar", { query: { a: 971201, b: 971202 } });
-  ok(dDisc.status === 200 && tem(textos(dDisc), "registros que só a Secretaria Geral pode juntar"), "quem tem \"disciplina\" vê que é registro reservado", textos(dDisc));
+  // 2) a dupla de verdade (na lista), com registro reservado (#141, a decisão A do responsável, 17/12/2026): fora da Geral, a MESMA resposta de uma dupla
+  //    sem registro reservado — nada impede de juntar e a prévia não conta o que é reservado (nem quando ele está na ficha que sai)
+  await ficha(971204, "Controle Cento Quatro", { criado: "2011-03-03", nasc: "1967-05-05" });
+  await ficha(971205, "CONTROLE CENTO QUATRO", { criado: "2024-03-03", nasc: "1967-05-05" });
+  await ficha(971206, "Saindo Cento Seis", { criado: "2011-03-03", nasc: "1968-06-06" });
+  await ficha(971207, "SAINDO CENTO SEIS", { criado: "2024-03-03", nasc: "1968-06-06" });
+  await q("INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status) VALUES (971207, '2026-01-10', N'EM_ANDAMENTO')");
+  const forma = (r) => JSON.stringify({ status: r.status, podeJuntar: r.body && r.body.podeJuntar, bloqueios: r.body && r.body.bloqueios, iguais: r.body && r.body.iguais,
+    campos: ((r.body && r.body.campos) || []).map((c) => [c.campo, c.pode, c.motivo, c.sugerido]), previa: r.body && r.body.previa,
+    arquivadas: r.body && r.body.arquivadas, descartadas: r.body && r.body.descartadas, papel: r.body && r.body.papel });
+  for (const quem of ["local", "localDisc"]) {
+    const controle = await F(quem, "comparar", { query: { a: 971204, b: 971205 } });
+    const daDupla = await F(quem, "comparar", { query: { a: 971201, b: 971202 } });
+    const naQueSai = await F(quem, "comparar", { query: { a: 971206, b: 971207 } });
+    ok(controle.status === 200 && controle.body.podeJuntar === true && forma(daDupla) === forma(controle),
+      `${quem}: a dupla com registro reservado na ficha que fica responde igual à dupla sem`, `${forma(daDupla)} | ${forma(controle)}`);
+    ok(forma(naQueSai) === forma(controle), `${quem}: com o registro reservado na ficha que sai, também igual (a prévia não o conta)`, `${forma(naQueSai)} | ${forma(controle)}`);
+  }
+  // 3) a Geral continua vendo, na prévia, que a ficha que sai leva outros registros
+  const gSai = await F("geral", "comparar", { query: { a: 971206, b: 971207 } });
+  ok(gSai.status === 200 && ((gSai.body.previa || []).find((p) => p.rotulo === "outros registros") || {}).n >= 1, "a Geral vê na prévia o que vai junto", JSON.stringify(gSai.body.previa));
   // 4) marcada por alguém (fica o rastro: quem marcou e quando), a dupla entra na lista e se compara
   const marca111 = await F("local", "marcar", { metodo: "POST", corpo: { a: 971203, b: 971202, nota: "teste da #111" } });
   const marcada = await F("local", "comparar", { query: { a: 971202, b: 971203 } });
@@ -375,7 +389,45 @@ async function principal() {
   ok(await linhaDe(971195, "Desfez a junção com a ficha 971196"), "desfazer fica no histórico da ficha que ficou");
   const volta = await linhaDe(971196, "Voltou a ser uma ficha própria: desfeita a junção com a ficha 971195");
   ok(volta && volta.quem && volta.quem.matricula === 971001, "desfazer fica também no histórico da ficha que voltou, com quem desfez", JSON.stringify(volta));
-  await q("DELETE FROM ProcessosDisciplinares WHERE MembroId = 971201");
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== #141 (a decisão A): fora da Geral, a dupla com registro reservado se junta como qualquer outra; a Geral é avisada no sino ==");
+  await L.aplicarMigracao(192);
+  // outra pessoa da mesma secretaria (o limite de 10 junções por minuto por pessoa já foi usado acima pela 971002)
+  tok.local2 = () => L.sessao(971003, { via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: [CONG], permissoes: PERM });
+  const pd = async (id) => (await L.um("SELECT COUNT(*) AS n FROM ProcessosDisciplinares WHERE MembroId = @id", { id })).n;
+  const avisos = async (id) => (await L.um(`SELECT COUNT(*) AS n FROM Notificacoes WHERE RegraChave = N'JUNCAO_PARA_CONFERIR' AND ReferenciaTabela = N'JuncoesFichas'
+    AND ReferenciaId = @id`, { id })).n;
+  const daGeral = (await require(L.path.join(L.API, "shared", "notificacoes")).resolverDestinatariosPorPermissao(pool, { permissao: "pessoas", nivel: "GLOBAL" })).length;
+  const jRes = await juntar("local2", 971201, 971202);
+  const jCtl = await juntar("local2", 971204, 971205);
+  const jSai = await juntar("local2", 971206, 971207);
+  const msg = (r) => String((r.body && r.body.mensagem) || "").replace(/\d{6}/g, "N");
+  const chaves = (r) => Object.keys(r.body || {}).sort().join();
+  ok(jRes.status === 200 && jCtl.status === 200 && jSai.status === 200 && msg(jRes) === msg(jCtl) && msg(jSai) === msg(jCtl) && chaves(jRes) === chaves(jCtl)
+    && chaves(jSai) === chaves(jCtl), "fora da Geral, juntar a dupla com registro reservado: a mesma resposta da dupla sem", `${resumo(jRes)} | ${resumo(jSai)} | ${resumo(jCtl)}`);
+  ok(await pd(971201) === 1 && await pd(971206) === 1 && await pd(971207) === 0, "o registro reservado continua na ficha que fica, ou vai junto para ela");
+  ok(daGeral > 0 && await avisos(jRes.body.juncaoId) === daGeral && await avisos(jSai.body.juncaoId) === daGeral && await avisos(jCtl.body.juncaoId) === 0,
+    "a Secretaria Geral recebe o aviso no sino só das junções que levaram registro reservado (uma pessoa, um aviso)",
+    `geral=${daGeral} res=${await avisos(jRes.body.juncaoId)} sai=${await avisos(jSai.body.juncaoId)} ctl=${await avisos(jCtl.body.juncaoId)}`);
+  const aviso = await L.um(`SELECT TOP 1 Titulo, Mensagem FROM Notificacoes WHERE RegraChave = N'JUNCAO_PARA_CONFERIR' AND ReferenciaId = @id`, { id: jSai.body.juncaoId });
+  ok(aviso && tem(aviso.Mensagem, "971206") && tem(aviso.Mensagem, "971207") && tem(aviso.Mensagem, "(matrícula 971003)")
+    && !/disciplin|cautelar|incidente|abandono|processo/i.test(`${aviso.Titulo} ${aviso.Mensagem}`), "o aviso diz quem juntou e as fichas, sem dizer que registro é", JSON.stringify(aviso));
+  // a lista de junções da secretaria não conta o registro reservado no que foi junto; a da Geral conta
+  const itemDe = async (quem, id) => (((await F(quem, "juncoes")).body || {}).itens || []).find((i) => i.juncaoId === id) || null;
+  const lSai = await itemDe("local2", jSai.body.juncaoId), lCtl = await itemDe("local2", jCtl.body.juncaoId), gSaiJ = await itemDe("geral", jSai.body.juncaoId);
+  ok(lSai && lCtl && lSai.registrosMovidos === lCtl.registrosMovidos && JSON.stringify(lSai.previa) === JSON.stringify(lCtl.previa),
+    "na lista de junções da secretaria, a junção com registro reservado aparece igual à sem", `${JSON.stringify(lSai)} | ${JSON.stringify(lCtl)}`);
+  ok(gSaiJ && lSai && gSaiJ.registrosMovidos === lSai.registrosMovidos + 1, "na lista da Geral, o registro que foi junto conta", JSON.stringify(gSaiJ));
+  // o histórico da ficha que ficou (que a secretaria também abre): a linha da junção conta o que foi junto do mesmo jeito que a da dupla sem registro reservado
+  const contaDaLinha = async (id, outra) => JSON.stringify((((await linhaDe(id, `Juntou a ficha ${outra} nesta (fichas repetidas)`)) || {}).mudancas || [])
+    .find((m) => m.campo === "registrosMovidos") || null);
+  ok(await contaDaLinha(971206, 971207) === await contaDaLinha(971204, 971205) && await contaDaLinha(971204, 971205) !== "null",
+    "no histórico da ficha que ficou, a linha da junção igual à da dupla sem registro reservado", `${await contaDaLinha(971206, 971207)} | ${await contaDaLinha(971204, 971205)}`);
+  // a Geral confere e pode desfazer em até 30 dias: o registro volta para a ficha que saiu
+  const dz = await desfazer(jSai.body.juncaoId);
+  ok(dz.status === 200 && await pd(971207) === 1 && await pd(971206) === 0, "a Geral desfaz e o registro reservado volta para a ficha de onde veio", resumo(dz));
+  await q("DELETE FROM ProcessosDisciplinares WHERE MembroId IN (971201, 971206, 971207)");
 }
 
 principal().then(() => fim("e2e-107 (juntar fichas: o contato único e o que a junção guarda)"))

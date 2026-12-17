@@ -3,7 +3,7 @@
      o que falta, o PDF). O PDF (CPF e endereço) só de quem a pessoa pôs no cargo, ou de todos para o Presidente e o Secretário Geral, e só depois do
      aceite; dos outros, "só o QR". "Aceite no balcão" leva ao aceite de quem não usa celular; "Termos guardados", aos de todos os anos (F10c,
      r35-guardados). No celular: três números, a lista e o botão; e, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), o 4º número
-     ("faltam o Presidente ou o Sec. Geral", numa faixa embaixo dos três) e as pílulas por grupo. -->
+     ("faltam o Presidente ou o Sec. Geral", numa faixa embaixo dos três), as pílulas por grupo e quem pôs no cargo (a coluna do notebook). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -103,7 +103,7 @@
           <ul class="lista-cel">
             {#each visiveis as t (t.termoId)}
               <li>
-                <span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{t.onde} · {t.falta}</small></span>
+                <span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{t.onde} · {t.falta}{t.postoPor ? ` · pôs no cargo: ${t.postoPor}` : ""}</small></span>
                 {#if podePdf(t)}<button type="button" class="link" onclick={() => abrirPdf(t)}>PDF</button>
                 {:else}<span class="cad" title="O PDF tem CPF e endereço"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}
               </li>

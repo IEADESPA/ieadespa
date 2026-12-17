@@ -1,7 +1,8 @@
 <!-- A AGENDA PADRÃO (rodada 34, r34Padrao, aprovada; o cartão dos domingos com o último domingo da r35): a Geral monta a semana de todas as igrejas
      (cada culto diz para quem é: todas, só a Sede ou só as congregações) e o tipo de cada domingo, num rascunho, e manda; cada igreja recebe só os cultos
      dela, a partir do domingo que vem. O aviso dourado diz o que o rascunho muda, em frases. Só a Geral.
-     PARA CONFERIR (fora do desenho): o lápis e o "+ Culto no padrão" abrem o formulário do culto dentro do próprio cartão. -->
+     PARA CONFERIR (fora do desenho): o lápis e o "+ Culto no padrão" abrem o formulário do culto dentro do próprio cartão.
+     No celular, pela regra dele de 11/12 (#163, portão do PR #190): também "O que vai acontecer" e, sem nada a mandar, quando a agenda foi mandada. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -200,6 +201,10 @@
   {/if}
 {/snippet}
 
+{#snippet naoMandar()}
+  <p class="nota centro">{dados!.ultimaMandada ? `A agenda que vale foi mandada em ${dataBr(dados!.ultimaMandada.mandadaEm)}. Mude alguma coisa para mandar de novo.` : "Monte a semana e os domingos; depois, “Mandar”."}</p>
+{/snippet}
+
 {#if erro && !dados}
   <Estado tipo="erro" texto={erro} ontentar={recarregar} />
 {:else if !dados}
@@ -224,7 +229,9 @@
     {#if celular}
       <Cartao titulo="A semana">{#snippet direita()}<Mais onclick={() => abrirForm(null)}>+ Culto</Mais>{/snippet}{@render semana()}</Cartao>
       <Cartao titulo={`Os domingos do mês · ${horaDomingo}`}>{#snippet direita()}<Mais onclick={() => ir({ tela: "agendaDomingos" })}>Mudar ›</Mais>{/snippet}{@render domingos()}</Cartao>
+      <Cartao titulo="O que vai acontecer"><Vai itens={vai} /></Cartao>
       <Botao tipo="ouro" icone="envelope" tam="grande" largo ocupado={mandando} desligado={!podeMandar} onclick={() => void mandar()}>Mandar a agenda</Botao>
+      {#if !podeMandar}{@render naoMandar()}{/if}
       <Mais onclick={() => ir({ tela: "pedidosAgenda", pedidoId: null })}>{`Pedidos de mudança · ${dados.pedidos} ›`}</Mais>
     {:else}
       <div class="dois">
@@ -238,7 +245,7 @@
           <Cartao titulo={`Os domingos do mês · culto das ${horaDomingo}`}>{#snippet direita()}<Mais onclick={() => ir({ tela: "agendaDomingos" })}>Mudar ›</Mais>{/snippet}{@render domingos()}</Cartao>
           <Cartao titulo="O que vai acontecer"><Vai itens={vai} /></Cartao>
           <Botao tipo="ouro" icone="envelope" largo ocupado={mandando} desligado={!podeMandar} onclick={() => void mandar()}>{`Mandar para ${paraQuem}`}</Botao>
-          {#if !podeMandar}<p class="nota centro">{dados.ultimaMandada ? `A agenda que vale foi mandada em ${dataBr(dados.ultimaMandada.mandadaEm)}. Mude alguma coisa para mandar de novo.` : "Monte a semana e os domingos; depois, “Mandar”."}</p>{/if}
+          {#if !podeMandar}{@render naoMandar()}{/if}
         </div>
       </div>
     {/if}

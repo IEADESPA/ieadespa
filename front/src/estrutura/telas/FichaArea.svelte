@@ -1,7 +1,7 @@
 <!-- A FICHA DA ÁREA (rodada 32, r32-ficha, o pastor de área; aprovada sem mudança): a diretoria da área com o vago, "A área" (o número, os pontos
      de culto e as pessoas) e as congregações pela ordem do número de abertura, com o dirigente, os cargos vagos e a situação de cada uma.
      No celular: a diretoria e a lista curta das congregações, com o "Ver todas"; e, pela regra dele de 11/12 (#163: o que o notebook mostra vai ao
-     celular), também "A área" embaixo da lista. A linha abre a ficha da congregação.
+     celular), também "A área" embaixo da lista e o "Ver no mapa" (portão do PR #190). A linha abre a ficha da congregação.
      F10b (r35MuArea): a congregação que chega numa mudança de área marcada aparece no fim da lista, marcada, com "chega em 01/03, vinda da Área 2" (ainda
      não abre: até o dia, ela é da outra área), e o subtítulo diz "e Recanto chega em 01/03".
      r35IgArea: a congregação nova (nos 30 dias depois da abertura) fica marcada na lista, com "nova, aberta hoje · sem dirigente" e o "Pôr o dirigente"
@@ -122,6 +122,7 @@
         </ul>
       </Cartao>
       {@render aArea(f)}
+      <button type="button" class="botao-linha cel" onclick={() => ir({ tela: "mapa" })}><Icone nome="mapa" tam={17} traco={2} />Ver no mapa</button>
     {:else}
       <Cabecalho titulo={`${f.area.nome} · ficha da área`} sub={`${qtd(f.congregacoes.length, "congregação", "congregações")}, pela ordem do número de abertura${chegaTexto} · ${hoje}`}>
         {#snippet acoes()}
@@ -173,6 +174,7 @@
   .celular.ficha { gap: 10px; }
   .botao-linha { font: inherit; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--sv-campo-borda);
     background: var(--sv-sup); color: var(--sv-titulo); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .botao-linha.cel { height: 44px; justify-content: center; }
   .botao-linha:focus-visible, .link:focus-visible, .mais:focus-visible, .lista-cel button:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
   .dois { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.6fr); gap: 14px; align-items: start; }
   .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }

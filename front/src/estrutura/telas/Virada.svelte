@@ -4,7 +4,8 @@
      quem não continua ("não continua · sai em 31/12"), o "Pôr o novo ›" (o cargo do ano que vem, a partir de 01/01); "O que vai acontecer" e "Mandar os
      N termos de 2027 (D dirigentes e P pastores)". A marca fica guardada no servidor (a Geral pode montar a virada em mais de um dia) até o termo do
      ano que vem sair; depois, a linha diz "termo mandado" ou "termo aceito". No celular: as pílulas, três números, a lista da área e o botão (as
-     pílulas das áreas também, para trocar de área: o desenho mostra só a Área 2). -->
+     pílulas das áreas também, para trocar de área: o desenho mostra só a Área 2). Pela regra dele de 11/12 (#163, portão do PR #190), também no
+     celular o 4º número (os dias até a virada, numa faixa embaixo dos três) e "O que vai acontecer", antes do botão. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -107,12 +108,12 @@
   const numeros = $derived.by(() => {
     if (!dados) return [];
     const n = dados.numeros;
-    const lista = [
+    const lista: { v: string; rotulo: string; ouro: boolean; faixa?: boolean }[] = [
       { v: `${numero(n.dirigentes.continuam)} de ${numero(n.dirigentes.total)}`, rotulo: celular ? "dirigentes" : "dirigentes continuam", ouro: false },
       { v: `${numero(n.pastores.continuam)} de ${numero(n.pastores.total)}`, rotulo: celular ? "pastores" : "pastores de área continuam", ouro: false },
       { v: numero(n.paraPor), rotulo: celular ? "para pôr" : "para pôr o novo", ouro: !celular && n.paraPor > 0 }
     ];
-    return celular ? lista : [...lista, { v: numero(n.dias), rotulo: plural(n.dias, "dia até a virada", "dias até a virada"), ouro: false }];
+    return [...lista, { v: numero(n.dias), rotulo: plural(n.dias, "dia até a virada", "dias até a virada"), ouro: false, faixa: celular }];
   });
 </script>
 
@@ -165,6 +166,17 @@
   {/if}
 {/snippet}
 
+{#snippet vai(d: Virada)}
+  <Cartao titulo="O que vai acontecer">
+    <Vai itens={[
+      { icone: "celular", texto: `Cada um que continua recebe o termo de ${d.ano}, com as 3 partes, e aceita no celular ou no balcão.` },
+      { icone: "chave", texto: `O Presidente confirma os termos de ${d.ano} numa lista, de uma vez.` },
+      { icone: "relogio", texto: "Quem não continua perde o cargo e o acesso em 31/12, às 23h59. O novo, a Geral ou o pastor de área põe." },
+      { icone: "maleta", forte: "A diretoria de cada congregação não entra aqui:", texto: "em janeiro, o dirigente cadastra a dele." }
+    ]} />
+  </Cartao>
+{/snippet}
+
 {#if erro}
   <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
 {:else if !dados}
@@ -180,14 +192,15 @@
     {:else}
       {@render pilulas()}
     {/if}
-    <div class="nums" style:grid-template-columns={`repeat(${numeros.length}, minmax(0, 1fr))`}>
+    <div class="nums" style:grid-template-columns={`repeat(${celular ? 3 : numeros.length}, minmax(0, 1fr))`}>
       {#each numeros as n (n.rotulo)}
-        <div class="num"><strong class="sv-num" class:ouro={n.ouro}>{n.v}</strong><span>{n.rotulo}</span></div>
+        <div class="num" class:faixa={n.faixa}><strong class="sv-num" class:ouro={n.ouro}>{n.v}</strong><span>{n.rotulo}</span></div>
       {/each}
     </div>
     {#if celular}
       {@render areas()}
       {#if grupo}{@render lista(grupo)}{/if}
+      {@render vai(d)}
       {@render botao()}
     {:else}
       <div class="dois">
@@ -196,14 +209,7 @@
           {#if grupo}{@render lista(grupo)}{/if}
         </div>
         <div class="col">
-          <Cartao titulo="O que vai acontecer">
-            <Vai itens={[
-              { icone: "celular", texto: `Cada um que continua recebe o termo de ${d.ano}, com as 3 partes, e aceita no celular ou no balcão.` },
-              { icone: "chave", texto: `O Presidente confirma os termos de ${d.ano} numa lista, de uma vez.` },
-              { icone: "relogio", texto: "Quem não continua perde o cargo e o acesso em 31/12, às 23h59. O novo, a Geral ou o pastor de área põe." },
-              { icone: "maleta", forte: "A diretoria de cada congregação não entra aqui:", texto: "em janeiro, o dirigente cadastra a dele." }
-            ]} />
-          </Cartao>
+          {@render vai(d)}
           {@render botao()}
         </div>
       </div>
@@ -223,6 +229,8 @@
   .celular .num { border-radius: 12px; padding: 7px 10px; line-height: 1.2; }
   .celular .num strong { font-size: 19px; }
   .celular .num span { font-size: 11.5px; }
+  /* o 4º número no celular: a faixa da largura inteira, embaixo dos três (como nos termos e nos vagos) */
+  .num.faixa { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
   .filtro { display: flex; gap: 6px; flex-wrap: wrap; }
   .filtro button { font: inherit; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--sv-borda); background: var(--sv-sup); color: var(--sv-texto);
     font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }

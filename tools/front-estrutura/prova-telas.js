@@ -388,6 +388,84 @@ async function domingosMes(largura) {
   await fecha(s, rot);
 }
 
+// ---------------------------------------------------------------- o que só o notebook mostrava (#163, I-3 do portão)
+async function viradaCel(largura) {
+  const rot = `virada ${largura} (Geral, dezembro)`;
+  const s = await abre("geral", largura, { dezembro: true });
+  ok(await clicar(s.page, ".sv.estrutura .painel button.aviso", "~A diretoria geral de 2027"), `${rot}: o aviso do painel abre a virada`);
+  await s.page.waitForSelector(".sv.estrutura .virada .nums", { timeout: 10000 }).catch(() => null);
+  const ns = await nums(s.page, ".sv.estrutura .virada");
+  ok(ns.length === 4 && ns.some((x) => x.startsWith("14 dias até a virada")), `${rot}: os 4 números do notebook (com os dias até a virada)`, ns);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("O que vai acontecer") && t.includes("Quem não continua perde o cargo e o acesso em 31/12"), `${rot}: "O que vai acontecer" antes do botão`, t.slice(-600));
+  await foto(s, "virada-numeros");
+  await fecha(s, rot);
+}
+async function painelDezembro(largura) {
+  let rot = `painel ${largura} (congregação, dezembro)`;
+  let s = await abre("local", largura, { dezembro: true });
+  await s.page.waitForSelector(".sv.estrutura .painel", { timeout: 10000 }).catch(() => null);
+  let t = limpo(await textoTela(s.page));
+  ok(t.includes("Vencem em 31/12") && t.includes("Pr. Abel Teste") && t.includes("1ª secretária · desde 2025") && t.includes("Em janeiro, o dirigente põe a diretoria de 2027."),
+    `${rot}: quem vence em 31/12, com o cargo, e a nota`, t.slice(-600));
+  await rolarPara(s.page, ".sv.estrutura .painel .vencem", "");
+  await foto(s, "painel-dezembro-local");
+  await fecha(s, rot);
+  rot = `painel ${largura} (Geral, dezembro)`;
+  s = await abre("geral", largura, { dezembro: true });
+  await s.page.waitForSelector(".sv.estrutura .painel .lista-cel", { timeout: 10000 }).catch(() => null);
+  const LI = ".sv.estrutura .painel .lista-cel li";
+  ok(await linhasVisiveis(s.page, LI) === 2, `${rot}: de início, as 2 áreas com coisa`, await linhasVisiveis(s.page, LI));
+  ok(await clicar(s.page, ".sv.estrutura .painel button", "Ver todas as 3"), `${rot}: "Ver todas as 3 ›" aparece e abre`);
+  ok(await linhasVisiveis(s.page, LI) === 3, `${rot}: as 3 áreas, também a que está em dia`, await linhasVisiveis(s.page, LI));
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("1 sem dirigente") && t.includes("2027 pronta: 8 de 36") && t.includes("2027 pronta: 5 de 5"), `${rot}: o sem dirigente e o ano que vem de cada área`, t.slice(-600));
+  await fecha(s, rot);
+}
+async function telasDoNotebook(largura) {
+  let rot = `termos ${largura} (congregação): pôs no cargo`;
+  let s = await abre("local", largura);
+  ok(await menu(s.page, "Termos de posse"), `${rot}: o menu abre os termos`);
+  await s.page.waitForSelector(".sv.estrutura .termos .lista-cel", { timeout: 10000 }).catch(() => null);
+  ok(limpo(await textoTela(s.page)).includes("pôs no cargo: Pr. Abel Teste"), `${rot}: quem pôs no cargo, em cada termo`);
+  await fecha(s, rot);
+  rot = `ficha ${largura} (congregação): as pessoas e o fim do mandato`;
+  s = await abre("local", largura);
+  ok(await menu(s.page, "Ficha da congregação"), `${rot}: o menu abre a ficha`);
+  await s.page.waitForSelector(".sv.estrutura .ficha", { timeout: 10000 }).catch(() => null);
+  let t = limpo(await textoTela(s.page));
+  ok(t.includes("312 membros (296 em comunhão)") && t.includes("58 crianças"), `${rot}: as crianças e os em comunhão`, t.slice(0, 700));
+  ok(t.includes("até 31/12/2026"), `${rot}: o "até" do mandato de cada cargo`, t.slice(0, 700));
+  await fecha(s, rot);
+  rot = `mapa ${largura} (Geral): as escritas à mão`;
+  s = await abre("geral", largura);
+  ok(await menu(s.page, "Mapa"), `${rot}: o menu abre o mapa`);
+  await s.page.waitForSelector(".sv.estrutura .mapa .aviso", { timeout: 10000 }).catch(() => null);
+  ok(limpo(await textoTela(s.page)).includes("(4 fichas escritas à mão antes da lista)"), `${rot}: quantas fichas foram escritas à mão`);
+  await fecha(s, rot);
+  rot = `agenda padrão ${largura} (Geral): o que vai acontecer`;
+  s = await abre("geral", largura);
+  ok(await menu(s.page, "Agenda padrão"), `${rot}: o menu abre a agenda padrão`);
+  await s.page.waitForSelector(".sv.estrutura .padrao", { timeout: 10000 }).catch(() => null);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("O que vai acontecer") && t.includes("O site de cada igreja mostra o tipo de cada domingo sozinho."), `${rot}: "O que vai acontecer"`, t.slice(-700));
+  await fecha(s, rot);
+  s = await abre("geral", largura, { semRascunho: true });
+  ok(await menu(s.page, "Agenda padrão"), `${rot}: o menu abre a agenda sem nada a mandar`);
+  await s.page.waitForSelector(".sv.estrutura .padrao", { timeout: 10000 }).catch(() => null);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("A agenda que vale foi mandada em 01/09/2026."), `${rot}: quando a agenda que vale foi mandada`, t.slice(-700));
+  await fecha(s, rot);
+  rot = `ficha da área ${largura}: ver no mapa`;
+  s = await abre("area", largura);
+  ok(await menu(s.page, "Ficha da área"), `${rot}: o menu abre a ficha da área`);
+  await s.page.waitForSelector(".sv.estrutura .ficha", { timeout: 10000 }).catch(() => null);
+  ok(await clicar(s.page, ".sv.estrutura .ficha button", "~Ver no mapa"), `${rot}: "Ver no mapa" aparece`);
+  await calmo(s.page);
+  ok(pediu(s.estado, "/estrutura-mapa/contagem"), `${rot}: abre o mapa da área`);
+  await fecha(s, rot);
+}
+
 // ---------------------------------------------------------------- nomes do tamanho real (#163, I-4 do portão): nada cortado a 360 px
 // As mesmas telas, com as respostas de nomes compridos (responderLongos, em dados-telas.js). Só a 360 px: a reticência não depende da
 // largura, e o que quebra sem cortar na tela mais estreita também não corta nas outras.
@@ -597,5 +675,6 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],
-  negativos: [negAcessos, negMapa, negMenu, negAssinar, negVagos]
+  negativos: [negAcessos, negMapa, negMenu, negAssinar, negVagos],
+  inventario: [viradaCel, painelDezembro, telasDoNotebook]
 }, notebook);

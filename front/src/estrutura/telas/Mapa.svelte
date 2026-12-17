@@ -6,7 +6,7 @@
        com "Membros por bairro"; a Geral, todas em verde, com "Onde falta igreja".
      PARA CONFERIR (diário F9, itens 12 e 13): sem a busca pelo CEP e número, o ponto começa no meio do bairro ("Na casa" no lugar de "Pelo CEP e número");
      o desenho sem as ruas e o rio do desenho aprovado. No celular, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também a
-     legenda, os atalhos da congregação, a camada "Pontos de culto" da Geral e os 5 bairros mais perto da área. -->
+     legenda, os atalhos da congregação, a camada "Pontos de culto" da Geral, os 5 bairros mais perto da área e as fichas escritas à mão. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -239,7 +239,7 @@
     <div class="aviso" role="note"><Icone nome="ajudaQ" tam={17} traco={2} />
       <span>
         {#if k === "area"}<strong>{fichas(conta!.semBairro)} da área sem bairro na lista</strong> não entram na contagem. Cada congregação escolhe o bairro na ficha.
-        {:else}<strong>{fichas(conta!.semBairro)} sem bairro na lista</strong> não entram na contagem{#if !celular && conta!.escritos}{conta!.escritos === conta!.semBairro ? " (escritas à mão antes da lista)" : ` (${fichas(conta!.escritos)} escritas à mão antes da lista)`}{/if}. Passar para a lista em “Bairros da cidade”.{/if}
+        {:else}<strong>{fichas(conta!.semBairro)} sem bairro na lista</strong> não entram na contagem{#if conta!.escritos}{conta!.escritos === conta!.semBairro ? " (escritas à mão antes da lista)" : ` (${fichas(conta!.escritos)} escritas à mão antes da lista)`}{/if}. Passar para a lista em “Bairros da cidade”.{/if}
       </span>
     </div>
   {/snippet}

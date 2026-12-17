@@ -151,7 +151,8 @@
           <ul class="lista-cel">
             <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Cultos</strong><small>{resumoCultos}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
             <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Pontos de culto</strong><small>{ficha.pontos.length ? resumoPontos : "nenhum"}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
-            <li class="so-ler"><span><strong>As pessoas</strong><small>{n(ficha.pessoas.membros)} membros · {n(ficha.pessoas.congregados)} congregados</small></span></li>
+            <!-- as pessoas como no notebook (#163, portão do PR #190): também os em comunhão (fora da Geral) e as crianças -->
+            <li class="so-ler"><span><strong>As pessoas</strong><small>{n(ficha.pessoas.membros)} membros{geral ? "" : ` (${n(ficha.pessoas.emComunhao)} em comunhão)`} · {n(ficha.pessoas.congregados)} congregados · {n(ficha.pessoas.criancas)} crianças</small></span></li>
           </ul>
         </Cartao>
         {#if geral}

@@ -180,6 +180,26 @@ const fichaArea = (id) => ({ area: { id, nome: "Área 2", ativa: true }, ano: 20
 const AREA_NOVA = { hoje: HOJE, proximoNumero: 3, nomeSugerido: "Área 3",
   congregacoes: [{ id: 12, nome: "Cidade Jardim", numero: 12, area: null, mudancaMarcada: null }, { id: 9, nome: "Monte Sião", numero: 9, area: { id: 2, nome: "Área 2" }, mudancaMarcada: null }] };
 
+// dezembro (#163, I-3 do portão): o painel do local com a virada (quem vence em 31/12), o da Geral com uma área em dia e o aviso da
+// virada do executivo, e a própria virada (GET estrutura/virada)
+function dezembro(nivel, p) {
+  if (nivel === "local") return { ...p, resolver: [], precisa: p.precisa.filter((a) => a.acao?.tela !== "resolver"),
+    virada: { ano: 2027, faltam: "faltam 14 dias", nota: "Em janeiro, o dirigente põe a diretoria de 2027.",
+      vencem: [{ nome: "Pr. Abel Teste", sub: "Dirigente · desde 2023" }, { nome: "Débora Teste", sub: "1ª secretária · desde 2025" }] } };
+  if (nivel === "geral") return { ...p,
+    precisa: [{ chave: "virada:2027", icone: "maleta", tom: "ouro", titulo: "A diretoria geral de 2027", sub: "faltam 14 dias", meu: true, acao: { rotulo: "Montar", tela: "virada" }, etiqueta: null }],
+    areas: [...p.areas, { id: 3, nome: "Área 3", vagos: 0, semDirigente: 0, termos: 0, paraConferir: 0, renovados: { feitos: 5, total: 5 } }] };
+  return p;
+}
+const linhaVirada = (chave, lugarTipo, lugarId, numero, titulo, sub, estado, mandatoId) => ({ chave, lugarTipo, lugarId, numero, titulo, sub, estado,
+  marcada: estado === "A_MANDAR", podeMarcar: estado === "A_MANDAR", mandatoId, porONovo: null });
+const VIRADA = { hoje: "2026-12-17", ano: 2027, deAno: 2026,
+  numeros: { dirigentes: { continuam: 1, total: 2 }, pastores: { continuam: 1, total: 1 }, paraPor: 1, aMandar: { total: 2, dirigentes: 1, pastores: 1 }, dias: 14 },
+  areas: [{ id: 2, nome: "Área 2", continuam: 1, total: 2, linhas: [
+    linhaVirada("c7", "CONGREGACAO", 7, 7, "7 · Vila Nova", "Pr. Abel Teste · continua em 2027", "A_MANDAR", 9101),
+    linhaVirada("c9", "CONGREGACAO", 9, 9, "9 · Monte Sião", "Pb. Caio Teste não continua · sai em 31/12", "NAO_CONTINUA", 9102)] }],
+  pastores: { continuam: 1, total: 1, linhas: [linhaVirada("a2", "AREA", 2, null, "Área 2", "Pr. Elias Teste · continua em 2027", "A_MANDAR", 9103)] } };
+
 function responder(estado, metodo, u, corpo) {
   const p = u.pathname.replace(/^\/api/, "");
   const registra = () => estado.pedidos.push({ metodo, caminho: p, busca: u.search, corpo });
@@ -188,6 +208,8 @@ function responder(estado, metodo, u, corpo) {
   m = /^\/estrutura-agenda\/area\/(\d+)$/.exec(p);
   if (m) { registra(); return json(CULTOS_AREA); }
   // o Presidente (o "Termos para assinar" do menu aparece para quem assina)
+  if (p === "/estrutura/painel" && estado.dezembro) { const r = base.responder(estado, metodo, u, corpo); r.corpo = dezembro(estado.nivel, r.corpo); return r; }
+  if (p === "/estrutura/virada" && metodo === "GET") { registra(); return json(VIRADA); }
   if (p === "/estrutura/inicio" && estado.presidente) { const r = base.responder(estado, metodo, u, corpo); r.corpo = { ...r.corpo, assinante: "PRESIDENTE" }; return r; }
   if (p === "/termos-posse/lista") { registra(); return json(estado.nivel === "local" ? TERMOS_LOCAL : { ...TERMOS_LOCAL, nivel: estado.nivel, lugar: "Área 2" }); }
   if (p === "/termos-posse/assinar" && metodo === "GET") { registra(); return json(LOTE); }
@@ -225,6 +247,8 @@ function responder(estado, metodo, u, corpo) {
   if (m) { registra(); return json(fichaArea(Number(m[1]))); }
   if (p === "/estrutura-igrejas/area-nova" && metodo === "GET") { registra(); return json(AREA_NOVA); }
   // a agenda padrão com a prévia dos próximos meses (os domingos do mês, "Como fica nos próximos meses")
+  // a agenda já mandada e sem mudança no rascunho: nada a mandar (a nota "A agenda que vale foi mandada em")
+  if (p === "/estrutura-agenda/padrao" && estado.semRascunho) { const r = base.responder(estado, metodo, u, corpo); r.corpo = { ...r.corpo, rascunho: false, mudancas: [] }; return r; }
   if (p === "/estrutura-agenda/padrao" && estado.comoFica) {
     const r = base.responder(estado, metodo, u, corpo);
     const dom = (data, qual, nome) => ({ data, qual, hora: "18:00", nome, mudado: false, alternativo: false, ceiaGeral: null, tarde: null });

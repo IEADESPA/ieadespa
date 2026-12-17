@@ -8,7 +8,9 @@
      marca o aviso e abre, à direita (no celular, embaixo, com o botão dourado), o "o que fazer": a 2ª passa a 1ª e depois se escolhe o novo 2º. O
      termo pendente tem o "Lembrar ›" (o aviso no sino). Fora de dezembro, os números do local são os da r36 (o termo pendente e o dado para conferir
      em ouro, "6 de 7 cargos com gente"); em dezembro, os da r32 (o "vencem em 31/12"), com a virada à direita quando não há o que resolver. Na área
-     e na Geral, o número "cargos vagos" abre a lista dos cargos vagos (r36-area, r36-geral). -->
+     e na Geral, o número "cargos vagos" abre a lista dos cargos vagos (r36-area, r36-geral).
+     Pela regra dele de 11/12 (#163, portão do PR #190), também no celular: em dezembro, quem vence em 31/12 (o cartão embaixo do "Vem aí"); na
+     Geral, "Ver todas as N ›" (também as áreas em dia) e, em cada área, o sem dirigente e a diretoria do ano que vem. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -46,6 +48,7 @@
   // "Só o que eu preciso resolver" (o começo) × "Tudo do meu nível"
   let soMeu = $state(true);
   let todos = $state(false);
+  let todasAreas = $state(false);
   const LIMITE = 6;
   const avisos = $derived(painel ? (soMeu ? painel.precisa.filter((a) => a.meu) : painel.precisa) : []);
   const avisosVisiveis = $derived(todos ? avisos : avisos.slice(0, LIMITE));
@@ -54,6 +57,8 @@
   // a Geral no celular: as áreas com alguma coisa, as de mais coisa primeiro
   const areasComCoisa = $derived(painel?.areas ? painel.areas.filter((a) => a.vagos + a.semDirigente + a.termos + a.paraConferir > 0)
     .sort((x, y) => y.semDirigente - x.semDirigente || y.vagos - x.vagos || y.paraConferir - x.paraConferir) : []);
+  // "Ver todas as N ›": as em dia depois das com coisa, como a tabela do notebook
+  const areasCel = $derived(painel?.areas && todasAreas ? [...areasComCoisa, ...painel.areas.filter((a) => !areasComCoisa.includes(a))] : areasComCoisa);
 
   // os tons do desenho nas cores do Chip comum; os números com cor (vermelho e ouro) só quando passam de zero
   const TOM: Record<Tom, TomChip> = { verm: "atrasado", ouro: "pendente", verde: "ok" };
@@ -186,6 +191,17 @@
   {#if v}<Chip tom={TOM[tom]}>{String(v)}</Chip>{:else}<span class="zero">0</span>{/if}
 {/snippet}
 
+{#snippet vencem(v: NonNullable<Painel["virada"]>)}
+  {#if v.vencem.length}
+    <ul class="vencem">
+      {#each v.vencem as pessoa, i (i)}
+        <li><Avatar nome={pessoa.nome.replace(/^(Pr|Pb|Ev|Dc)\.\s+/, "")} tam={celular ? 30 : 32} cor="#15803D" /><span class="txt"><strong>{pessoa.nome}</strong><small>{pessoa.sub}</small></span></li>
+      {/each}
+    </ul>
+  {:else}<p class="vazio">Nenhum cargo com mandato agora.</p>{/if}
+  <p class="nota">{v.nota}</p>
+{/snippet}
+
 {#if erro}
   <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
 {:else if !painel}
@@ -221,6 +237,7 @@
           <li><span class="txt"><strong>A virada do ano</strong><small>{p.virada.vencem.length} {plural(p.virada.vencem.length, "vence", "vencem")} em 31/12 · a de {p.virada.ano} em janeiro</small></span>
             <Chip tom="pendente">{diasCurto(p.virada.faltam)}</Chip></li>
         </ul>
+        <Cartao titulo="Vencem em 31/12">{@render vencem(p.virada)}</Cartao>
       {:else if p.nivel === "area"}
         <strong class="faixa">Quem precisa de atenção primeiro</strong>
         {#if congs.length}
@@ -233,15 +250,16 @@
         {:else}<p class="vazio">Todas as congregações em dia.</p>{/if}
       {:else if p.nivel === "geral"}
         <strong class="faixa">As áreas com mais coisa</strong>
-        {#if areasComCoisa.length}
+        {#if areasCel.length}
           <ul class="lista-cel">
-            {#each areasComCoisa as a (a.id ?? 0)}
+            {#each areasCel as a (a.id ?? 0)}
               <li><button type="button" disabled={!a.id} onclick={() => abrirArea(a.id)}><span class="txt"><strong>{a.nome}</strong>
-                <small>{a.vagos} {plural(a.vagos, "vago", "vagos")} · {a.termos} {plural(a.termos, "termo", "termos")} · {a.paraConferir} para conferir</small></span>
+                <small>{a.vagos} {plural(a.vagos, "vago", "vagos")} · {a.semDirigente} sem dirigente · {a.termos} {plural(a.termos, "termo", "termos")} · {a.paraConferir} para conferir{a.renovados ? ` · ${Number(p.hoje.slice(0, 4)) + 1} pronta: ${a.renovados.feitos} de ${a.renovados.total}` : ""}</small></span>
                 {#if a.semDirigente}<Chip tom="atrasado">sem dirigente</Chip>{/if}</button></li>
             {/each}
           </ul>
         {:else}<p class="vazio">Todas as áreas em dia.</p>{/if}
+        {#if p.areas && !todasAreas && p.areas.length > areasComCoisa.length}<button type="button" class="mais alvo" onclick={() => (todasAreas = true)}>{`Ver todas as ${p.areas.length} ›`}</button>{/if}
       {/if}
     {:else}
       <div class="dois {p.nivel}" class:r36={!!cartao}>
@@ -252,14 +270,7 @@
           {@const v = p.virada}
           <Cartao titulo="A virada do ano: vencem em 31/12">
             {#snippet direita()}<Chip tom="pendente">{v.faltam}</Chip>{/snippet}
-            {#if v.vencem.length}
-              <ul class="vencem">
-                {#each v.vencem as pessoa, i (i)}
-                  <li><Avatar nome={pessoa.nome.replace(/^(Pr|Pb|Ev|Dc)\.\s+/, "")} tam={32} cor="#15803D" /><span class="txt"><strong>{pessoa.nome}</strong><small>{pessoa.sub}</small></span></li>
-                {/each}
-              </ul>
-            {:else}<p class="vazio">Nenhum cargo com mandato agora.</p>{/if}
-            <p class="nota">{v.nota}</p>
+            {@render vencem(v)}
           </Cartao>
         {:else if p.nivel === "area"}
           <div class="col">
@@ -364,6 +375,7 @@
   .acao { font-size: 12.5px; font-weight: 700; color: var(--sv-link); white-space: nowrap; }
   .celular .acao { font-size: 16px; }
   .mais { font: inherit; font-size: 13px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; padding: 4px 0; align-self: flex-start; }
+  .mais.alvo { min-height: 44px; }
   .vazio { font-size: 13px; color: var(--sv-suave); margin: 0; }
   .vazio.dentro { padding: 12px 16px; }
   .nota { font-size: 12px; color: var(--sv-suave); line-height: 1.4; margin: 0; }

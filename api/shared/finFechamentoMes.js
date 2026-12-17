@@ -14,6 +14,7 @@
 //   pelo voto (outra rodada). A diferença da parte da Geral entra no próprio mês reaberto, com o acerto no novo fechamento (regra 1 de 08/12).
 // Valores em centavos; dias "AAAA-MM-DD"; meses "AAAA-MM".
 const L = require("./finLancamentos");
+const RP = require("./finRepasses");
 
 /** quantos conselheiros têm de concordar (a maioria dos 3 titulares) */
 const MAIORIA = 2;
@@ -177,9 +178,11 @@ function listaDoFechamento({ mes, notas, correcoes, relatorios }) {
 }
 
 /** o voto final do conselheiro: pelo fechamento (com tudo pronto), ou ainda não (com o motivo) */
-function validarVotoFechamento(d, { eu, conselheiros, mes, hoje, estado, anteriorFechado, pronto }) {
+function validarVotoFechamento(d, { eu, conselheiros, mes, hoje, estado, anteriorFechado, pronto, corrigiuNaReabertura = false }) {
   if (!ehConselheiro(eu, conselheiros)) return { ok: false, proibido: true, mensagem: "Só os titulares do Conselho Fiscal votam o fechamento do mês." };
   if (estado === "fechado") return { ok: false, conflito: true, mensagem: `${nomeDoMes(mes).replace(/^./, (c) => c.toUpperCase())} já foi fechado pelo Conselho Fiscal.` };
+  // #159 (o I1 do portão): o voto do novo fechamento é o controle da correção feita no mês reaberto; a mesma pessoa não corrige e aprova
+  if (corrigiuNaReabertura) return { ok: false, mensagem: `Você corrigiu folha de ${nomeDoMes(mes)} na reabertura: o novo fechamento é votado pelos outros conselheiros.` };
   if (!mesAcabou(mes, hoje)) return { ok: false, mensagem: `${nomeDoMes(mes).replace(/^./, (c) => c.toUpperCase())} ainda não acabou: o voto final é depois do fim do mês.` };
   if (mes > PRIMEIRO_MES && !anteriorFechado) return { ok: false, mensagem: `Feche ${nomeDoMes(mesAnterior(mes))} antes de ${nomeDoMes(mes)}.` };
   if (d.voto === "FECHAR") {
@@ -205,13 +208,43 @@ function validarPrestacao(d, { mes }) {
 /** os relatórios fechados que entram no fechamento do mês: os dele e os atrasados de antes que ainda não entraram em outro fechamento */
 const relatoriosDoFechamento = ({ mes, relatorios, jaRetratados }) => relatorios.filter((r) => r.mes <= mes && !jaRetratados.has(r.repasseId));
 
-/** o acerto da reabertura: a diferença da parte da Geral de cada relatório entre o retrato antigo e o novo (sem diferença, nada) */
-function acertosDaReabertura(antigo, novo) {
+/** o acerto da reabertura: a diferença da parte da Geral de cada relatório entre o retrato antigo e o novo. Sem diferença, nada; o relatório com
+ *  folha corrigida na reabertura (`corrigidos`: "congregacaoId|mes") sai mesmo assim, com a diferença zero: ele foi refeito (#159) */
+function acertosDaReabertura(antigo, novo, corrigidos = new Set()) {
   const chave = (x) => `${x.congregacaoId}|${x.mes}`;
   const antes = new Map(antigo.map((x) => [chave(x), x.parteGeral]));
-  return novo.filter((x) => antes.has(chave(x)) && antes.get(chave(x)) !== x.parteGeral)
+  return novo.filter((x) => antes.has(chave(x)) && (antes.get(chave(x)) !== x.parteGeral || corrigidos.has(chave(x))))
     .map((x) => ({ congregacaoId: x.congregacaoId, mes: x.mes, antes: antes.get(chave(x)), depois: x.parteGeral, diferenca: x.parteGeral - antes.get(chave(x)) }));
 }
+
+// ---- o mês reaberto (#159, 16/12/2026) ----
+
+/** a folha que já foi num repasse aceito: o recibo dado não muda, e ela só se corrige pela Tesouraria Geral com o mês em que o relatório dela entrou
+ *  (`retrato`: { mes, estado } do fechamento que o retratou; null: ainda sem fechamento) reaberto pelo Conselho Fiscal */
+function corrigirFolhaDoRepasse({ geral, folha, retrato, aceito = true }) {
+  if (!geral) return { ok: false, mensagem: `A folha ${folha} já foi num repasse à Tesouraria Geral: ela não se corrige mais por aqui.` };
+  // o M6 do portão: o repasse só mandado (`aceito` false) ainda espera a conferência da Geral
+  if (!aceito) return { ok: false, mensagem: `A folha ${folha} está num repasse que ainda espera o aceite da Tesouraria Geral: confira no aceite; depois, ela só se corrige com o mês reaberto pelo Conselho Fiscal.` };
+  if (!retrato || retrato.estado !== "reaberto") return { ok: false, mensagem: `A folha ${folha} já foi num repasse aceito: ela só se corrige com o mês reaberto pelo Conselho Fiscal.` };
+  return { ok: true, mes: retrato.mes };
+}
+
+/** o resto do I1 (a reconferência de 16/12/2026): a correção de uma folha no mês reaberto zera os votos já dados no novo fechamento dele (todos
+ *  votam de novo, vendo a correção). A frase que vai depois de "Folha N corrigida." (n: quantos votos foram zerados; nenhum, nada) */
+function avisoDosVotosZerados(mes, n) {
+  if (!n) return "";
+  const nome = nomeDoMes(mes);
+  return n === 1 ? ` O voto já dado no novo fechamento de ${nome} foi zerado: o Conselho Fiscal vota de novo, vendo a correção.`
+    : ` Os ${n} votos já dados no novo fechamento de ${nome} foram zerados: o Conselho Fiscal vota de novo, vendo a correção.`;
+}
+
+/** o relatório refeito pelas folhas no novo fechamento: a mesma conta do último repasse (finRepasses.fechamento: o líquido e os 60% da Geral) */
+function relatorioRefeito({ dizimos, ofertaCulto, ofertaVoluntaria, despesas }) {
+  return { dizimos, ofertaCulto, ofertaVoluntaria, ...RP.fechamento({ arrecadado: dizimos + ofertaCulto + ofertaVoluntaria, despesas }) };
+}
+
+/** "Refeito em 20/02/2027, depois da reabertura" (o dia do novo fechamento, "AAAA-MM-DD") */
+const marcaRefeito = (dia) => `Refeito em ${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}, depois da reabertura`;
 
 // ---- a reabertura ----
 
@@ -258,5 +291,6 @@ module.exports = {
   mesDaAuditoria, situacaoDaNota, validarConferencia, validarResposta,
   validarPedidoCorrecao, validarVotoCorrecao, apurarCorrecao,
   estadoDoMes, listaDoFechamento, validarVotoFechamento, apurarFechamento, validarPrestacao, relatoriosDoFechamento, acertosDaReabertura,
+  corrigirFolhaDoRepasse, avisoDosVotosZerados, relatorioRefeito, marcaRefeito,
   validarPedidoReabertura, validarVotoReabertura, validarMinisterio, apurarReabertura
 };

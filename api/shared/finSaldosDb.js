@@ -21,9 +21,9 @@ const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const c = (v) => L.centavosDoBanco(v) || 0;
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
-/** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, partes, comEla, atrasado } */
+/** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, partes, acertos, comEla, atrasado } */
 async function livros(pool, ids) {
-  const mapa = new Map(ids.map((id) => [id, { abertura: null, pix: [], entregas: [], partes: [], comEla: 0, atrasado: false }]));
+  const mapa = new Map(ids.map((id) => [id, { abertura: null, pix: [], entregas: [], partes: [], acertos: [], comEla: 0, atrasado: false }]));
   if (!ids.length) return mapa;
   const r = await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).input("agora", sql.Date, L.mesDe(hojeBrasilia())).query(`
     DECLARE @c TABLE (Id INT PRIMARY KEY);
@@ -42,8 +42,10 @@ async function livros(pool, ids) {
            CASE WHEN EXISTS (SELECT 1 FROM FinLancamentos l WHERE l.CongregacaoId = c.Id AND l.MesSoma < @agora AND l.Valor IS NOT NULL
              AND NOT EXISTS (SELECT 1 FROM FinRepasses r WHERE r.CongregacaoId = c.Id AND r.Mes = l.MesSoma AND r.Ultimo = 1 AND r.Situacao = N'ACEITO'))
              THEN 1 ELSE 0 END AS Atrasado
-    FROM @c c;`);
-  const [aberturas, pix, repasses, resumo] = r.recordsets;
+    FROM @c c;
+    -- #159: o acerto da reabertura (a parte da Geral que mudou no novo fechamento: a diferença volta à congregação ou sai dela)
+    SELECT a.AcertoId, a.CongregacaoId, a.Dia, a.Mes, a.Diferenca FROM FinMesesAcertos a WHERE a.Diferenca <> 0 AND a.CongregacaoId IN (SELECT Id FROM @c);`);
+  const [aberturas, pix, repasses, resumo, acertos] = r.recordsets;
   const de = (x) => mapa.get(Number(x.CongregacaoId));
   for (const x of aberturas) de(x).abertura = { valor: c(x.Valor), dia: abertura.DIA_DA_ABERTURA };
   for (const x of pix) de(x).pix.push({ dia: iso(x.Dia), valor: c(x.Valor), n: Number(x.N) });
@@ -63,6 +65,7 @@ async function livros(pool, ids) {
     livro.comEla = c(x.Especie) - c(x.Entregue);
     livro.atrasado = Number(x.Atrasado) === 1;
   }
+  for (const x of acertos) de(x).acertos.push({ id: Number(x.AcertoId), dia: iso(x.Dia), mes: iso(x.Mes).slice(0, 7), valor: -c(x.Diferenca) });
   return mapa;
 }
 
@@ -109,11 +112,13 @@ async function numerosDaGeral(pool) {
            -- trouxeram (as partes vão do 1º ao último aceito e se somam; só o último repasse da congregação espera a Geral), ao centavo mais perto
            (SELECT SUM((t.Centavos * ${PARTE_DA_GERAL} + 50) / 100) FROM (SELECT SUM(CAST((r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria) * 100 AS BIGINT)) AS Centavos
               FROM FinRepasses r WHERE r.Situacao = N'ACEITO' GROUP BY r.CongregacaoId, r.Mes) t) AS PartesCentavos,
+           -- #159: os acertos da reabertura (a parte da Geral refeita no novo fechamento: a diferença muda de lado)
+           (SELECT SUM(a.Diferenca) FROM FinMesesAcertos a) AS Acertos,
            (SELECT COUNT(*) FROM Congregacoes WHERE Ativa = 1) AS Congregacoes,
            (SELECT SUM(m.Valor) FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
               WHERE ${centrosDb.DO_TESOURO} AND (m.Tipo = 'SAIDA' OR (m.Tipo = 'ESTORNO'
                 AND EXISTS (SELECT 1 FROM FinMovimentosCentro s WHERE s.MovimentoId = m.EstornoDeId AND s.Tipo = 'SAIDA')))) AS SaidasGerais`)).recordset[0];
-  const partes = Number(x.PartesCentavos) || 0;
+  const partes = (Number(x.PartesCentavos) || 0) + c(x.Acertos);
   return regra.numerosDaGeral({
     dasCongregacoes: c(x.AberturasCongregacoes) + c(x.Pix) + c(x.Entregue) - partes,
     nCongregacoes: Number(x.Congregacoes) || 0,

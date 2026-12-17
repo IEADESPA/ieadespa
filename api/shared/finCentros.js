@@ -98,6 +98,8 @@ function linhaDoLivro({ tipo, categoria, descricao }) {
   if (tipo === "ESTORNO") return { titulo: "Estorno", sub: descricao || "" };
   // a parte 9: a parte de cada centro da Geral no rateio dos 60% (a descrição diz o rateio, a congregação e o mês)
   if (tipo === "RATEIO") return { titulo: descricao || "Rateio", sub: "pelo rateio dos 60%" };
+  // #159: a diferença da parte da Geral no novo fechamento de um mês reaberto (a descrição diz o mês e a congregação)
+  if (tipo === "ACERTO") return { titulo: descricao || "Acerto da reabertura", sub: "o relatório refeito, na proporção do rateio" };
   return { titulo: descricao || tipo, sub: "" };
 }
 

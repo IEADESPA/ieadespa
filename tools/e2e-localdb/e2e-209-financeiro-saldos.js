@@ -100,6 +100,8 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   await aplicarMigracao(208);
   await aplicarMigracao(209);
   await aplicarMigracao(209);
+  // o I3 do portão da #159: o extrato de hoje lê os acertos da reabertura (a 218, sobre a 215); o deploy roda todas as migrações antes do código
+  for (const n of [210, 211, 212, 213, 214, 215, 216, 217, 218]) await aplicarMigracao(n);
   ok(!!(await escalar(`SELECT OBJECT_ID(N'dbo.FinSaldosAbertura', N'U')`)) && !!(await escalar(`SELECT OBJECT_ID(N'dbo.FinSaldosAberturaVotos', N'U')`)),
     "as tabelas FinSaldosAbertura e FinSaldosAberturaVotos existem (a 209 rodou duas vezes)");
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name IN ('UX_FinSaldosAbertura_Centro', 'IX_FinSaldosAbertura_CentroTodos', 'UX_FinSaldosAbertura_Movimento',

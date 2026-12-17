@@ -75,8 +75,25 @@ async function daGeral(pool, { ano: pedido, hoje = hojeBrasilia() }) {
   const fechados = await mesesFechados(pedir);
   const ano = pedido || regra.anoPadrao(fechados, hoje);
   const a = oAno(ano, fechados, hoje);
+  const ent = await entregas(pedir, ano);
   return { sucesso: true, nivel: "geral", hoje, ...a, prazos: regra.prazos(ano), pacote: regra.situacaoDoPacote(a.ateMes),
-    escritorio: await escritorio(pedir), entregas: await entregas(pedir, ano), anoPassado: { ano: ano - 1, entregas: await entregas(pedir, ano - 1) } };
+    escritorio: await escritorio(pedir), entregas: ent, anoPassado: { ano: ano - 1, entregas: await entregas(pedir, ano - 1) },
+    mudouDepoisDoEnvio: await mudouDepoisDoEnvio(pedir, ano, ent.PACOTE) };
+}
+
+/** #159 (o M4 do portão): os meses do pacote já mandado (até o mês dele) refeitos no novo fechamento de um mês reaberto DEPOIS do envio:
+ *  [{ mes "AAAA-MM", dia }] (o dia do último refeito); sem pacote mandado, nenhum. A hora conta, não só o dia (o N2 da reconferência: o envio e
+ *  o novo fechamento no mesmo dia): a hora em que o voto fechou o mês contra a hora em que o último envio foi anotado */
+async function mudouDepoisDoEnvio(pedir, ano, pacote) {
+  if (!pacote || !pacote.ateMes) return [];
+  const r = (await pedir().input("a", sql.SmallInt, ano).input("i", sql.Date, `${ano}-01-01`).input("f", sql.Date, `${ano}-${String(pacote.ateMes).padStart(2, "0")}-01`)
+    .query(`
+    SELECT CONVERT(char(7), a.Mes, 126) AS Mes, CONVERT(char(10), MAX(a.Dia), 126) AS Dia
+    FROM FinMesesAcertos a JOIN FinMesesFechamento f ON f.FechamentoId = a.FechamentoId
+    WHERE a.Mes BETWEEN @i AND @f
+      AND f.FechadoEm > (SELECT TOP 1 e.RegistradoEm FROM FinContadorEntregas e WHERE e.Ano = @a AND e.Item = N'PACOTE' ORDER BY e.EntregaId DESC)
+    GROUP BY a.Mes ORDER BY a.Mes`)).recordset;
+  return r.map((x) => ({ mes: x.Mes, dia: x.Dia }));
 }
 
 /** a tela da área (a lista das congregações com o que falta de cada uma) e da congregação (o que falta dela) */
@@ -94,7 +111,7 @@ async function dasCongregacoes(pool, { congregacoes, ano: pedido, hoje = hojeBra
 /** os dados do pacote do ano: só os meses fechados pelo Conselho Fiscal */
 async function dadosDoPacote(pedir, ano, fechados) {
   const meses = [...fechados].filter((m) => m.startsWith(`${ano}-`)).sort();
-  const vazio = { meses, repasses: [], despesas: [], movimentos: [], centros: [], saldosAntes: new Map() };
+  const vazio = { meses, repasses: [], despesas: [], movimentos: [], centros: [], saldosAntes: new Map(), acertos: [], refeitos: [] };
   if (!meses.length) return vazio;
   const listaMeses = JSON.stringify(meses.map((m) => `${m}-01`));
   const reps = (await pedir().input("m", sql.NVarChar(sql.MAX), listaMeses).query(`
@@ -110,6 +127,16 @@ async function dadosDoPacote(pedir, ano, fechados) {
     recibo: x.ReciboNumero ? String(x.ReciboNumero).padStart(4, "0") : null, dizimos: c(x.Dizimos), ofertas: c(x.OfertaCulto) + c(x.OfertaVoluntaria) }));
   const despesas = reps.filter((x) => (x.Ultimo === true || Number(x.Ultimo) === 1) && c(x.Despesas) > 0)
     .map((x) => ({ dia: diaBr(x.AceitoEm), congregacao: x.Nome, mes: x.Mes, valor: c(x.Despesas) }));
+  // #159: o relatório refeito no novo fechamento de um mês reaberto (cada linha do acerto, com os recibos do mês), dos fechamentos que valem
+  const acs = (await pedir().input("m", sql.NVarChar(sql.MAX), listaMeses).input("f", sql.NVarChar(sql.MAX), JSON.stringify([...fechados])).query(`
+    SELECT a.AcertoId, a.CongregacaoId, c.Nome, CONVERT(char(7), a.Mes, 126) AS Mes, CONVERT(char(10), a.Dia, 126) AS Dia, a.Dizimos,
+           a.OfertaCulto + a.OfertaVoluntaria AS Ofertas,
+           (SELECT SUM(r.Dizimos) FROM FinRepasses r WHERE r.CongregacaoId = a.CongregacaoId AND r.Mes = a.Mes AND r.Situacao = N'ACEITO') AS DizimosRecibo,
+           (SELECT SUM(r.OfertaCulto + r.OfertaVoluntaria) FROM FinRepasses r WHERE r.CongregacaoId = a.CongregacaoId AND r.Mes = a.Mes AND r.Situacao = N'ACEITO') AS OfertasRecibo
+    FROM FinMesesAcertos a JOIN Congregacoes c ON c.CongregacaoId = a.CongregacaoId JOIN FinMesesFechamento f ON f.FechamentoId = a.FechamentoId
+    WHERE a.Mes IN (SELECT CAST(value AS DATE) FROM OPENJSON(@m)) AND CONVERT(char(7), f.Mes, 126) IN (SELECT value FROM OPENJSON(@f))`)).recordset;
+  const doAcerto = regra.acertosDoPacote(acs.map((x) => ({ id: Number(x.AcertoId), congregacaoId: Number(x.CongregacaoId), congregacao: x.Nome, mes: x.Mes, dia: x.Dia,
+    dizimos: c(x.Dizimos), ofertas: c(x.Ofertas), dizimosRecibo: c(x.DizimosRecibo), ofertasRecibo: c(x.OfertasRecibo) })));
   // os movimentos da Geral: os do ano nos meses fechados e o saldo de abertura do ano (sempre no razão)
   const movs = (await pedir().input("m", sql.NVarChar(sql.MAX), JSON.stringify(meses)).input("i", sql.Date, `${ano}-01-01`).input("f", sql.Date, `${ano}-12-31`).query(`
     SELECT m.MovimentoId, m.CentroCustoId, m.Tipo, m.Categoria, m.Valor, m.DataMovimento, m.Descricao, o.Tipo AS EstornoDe,
@@ -134,7 +161,7 @@ async function dadosDoPacote(pedir, ano, fechados) {
     ORDER BY CASE WHEN cc.Codigo IN (${DO_TESOURO}) THEN 0 WHEN cc.DepartamentoId IS NOT NULL THEN 2 ELSE 1 END,
              CASE cc.Codigo ${tesouro.CODIGOS.map((x, i) => `WHEN N'${x}' THEN ${i}`).join(" ")} ELSE 9 END, COALESCE(d.Nome, cc.Nome), cc.CentroCustoId`)).recordset
     .map((x) => ({ id: Number(x.CentroCustoId), nome: x.Nome })) : [];
-  return { meses, repasses, despesas, movimentos, centros, saldosAntes };
+  return { meses, repasses, despesas, movimentos, centros, saldosAntes, acertos: doAcerto.acertos, refeitos: doAcerto.refeitos };
 }
 
 /** o resumo que abre ao mandar (a Geral): o resultado do período e o pacote */
@@ -145,7 +172,8 @@ async function resumo(pool, { ano: pedido, hoje = hojeBrasilia() }) {
   const a = oAno(ano, fechados, hoje);
   const d = await dadosDoPacote(pedir, ano, fechados);
   return { sucesso: true, hoje, ...a, mesesDoPacote: d.meses, pacote: regra.situacaoDoPacote(a.ateMes), escritorio: await escritorio(pedir),
-    resultado: regra.resultado({ repasses: d.repasses, despesas: d.despesas, movimentos: d.movimentos.filter((x) => x.tipo !== "ABERTURA") }) };
+    resultado: regra.resultado({ repasses: d.repasses, despesas: d.despesas, movimentos: d.movimentos.filter((x) => x.tipo !== "ABERTURA"), acertos: d.acertos }),
+    refeitos: d.refeitos };
 }
 
 /** o pacote inteiro para a planilha (a Geral): o livro diário, o razão, os balancetes e o resultado do período */
@@ -157,10 +185,11 @@ async function pacote(pool, { ano: pedido, hoje = hojeBrasilia() }) {
   const d = await dadosDoPacote(pedir, ano, fechados);
   const doPeriodo = d.movimentos.filter((x) => x.tipo !== "ABERTURA");
   return { sucesso: true, hoje, ...a, mesesDoPacote: d.meses, pacote: regra.situacaoDoPacote(a.ateMes), escritorio: await escritorio(pedir),
-    diario: regra.diario({ repasses: d.repasses, despesas: d.despesas, movimentos: d.movimentos }),
+    diario: regra.diario({ repasses: d.repasses, despesas: d.despesas, movimentos: d.movimentos, acertos: d.acertos }),
     razao: regra.razao({ centros: d.centros, movimentos: d.movimentos, saldosAntes: d.saldosAntes }),
-    balancetes: regra.balancetes({ meses: d.meses, repasses: d.repasses, despesas: d.despesas, movimentos: d.movimentos, centros: d.centros, saldosAntes: d.saldosAntes }),
-    resultado: regra.resultado({ repasses: d.repasses, despesas: d.despesas, movimentos: doPeriodo }) };
+    balancetes: regra.balancetes({ meses: d.meses, repasses: d.repasses, despesas: d.despesas, movimentos: d.movimentos, centros: d.centros, saldosAntes: d.saldosAntes,
+      acertos: d.acertos }),
+    resultado: regra.resultado({ repasses: d.repasses, despesas: d.despesas, movimentos: doPeriodo, acertos: d.acertos }), refeitos: d.refeitos };
 }
 
 /** mandar o pacote: a Geral baixa a planilha e manda ela mesma; aqui só se anota o dia, quem e até que mês ia */
@@ -172,8 +201,11 @@ async function mandar(pool, { ano, por, hoje = hojeBrasilia() }) {
   const v = regra.validarMandar(ano, hoje);
   if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
   await emTransacao(pool, async ({ rq, transacao }) => {
+    // a hora do envio carimbada pela consulta, como a do voto que fecha o mês (FechadoEm): o aviso de mandar de novo compara as duas (o N2 da
+    // reconferência da #159)
     const id = Number((await rq().input("a", sql.SmallInt, ano).input("d", sql.Date, hoje).input("m", sql.TinyInt, a.ateMes).input("p", sql.Int, por).query(`
-      INSERT INTO FinContadorEntregas (Ano, Item, Dia, AteMes, RegistradoPor) OUTPUT INSERTED.EntregaId VALUES (@a, N'PACOTE', @d, @m, @p)`)).recordset[0].EntregaId);
+      INSERT INTO FinContadorEntregas (Ano, Item, Dia, AteMes, RegistradoPor, RegistradoEm) OUTPUT INSERTED.EntregaId
+      VALUES (@a, N'PACOTE', @d, @m, @p, SYSUTCDATETIME())`)).recordset[0].EntregaId);
     await registrarAuditoriaNaTransacao(transacao, { tabela: "FinContadorEntregas", registroId: id, acao: "FIN_CONTADOR_PACOTE", usuarioId: por,
       dadosDepois: { ano, dia: hoje, ateMes: a.ateMes } });
   });

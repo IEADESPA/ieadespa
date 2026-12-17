@@ -4,7 +4,8 @@
 // (70.161 a 70.224, 2 folhas) e Boa Esperança (Área 2, 69.913 a 69.924, 1 folha). O mural sai da REGRA DE VERDADE (api/shared/finMural.js, com o QR
 // de verdade de certificadoQr.js); o formato da resposta é o da rota FinMural. Só GET; a tesouraria no escopo e o Conselho Fiscal (os outros: 403).
 // opcoes.muralMes: "dez" (Vila Nova em dezembro); opcoes.muralVazio: nenhum mês fechado; opcoes.muralFalha: a falha do servidor; opcoes.muralProvisorio:
-// o fechamento provisório (as despesas ainda fora do sistema); opcoes.ataque: um nome com HTML (a tela escapa).
+// o fechamento provisório (as despesas ainda fora do sistema); opcoes.muralRefeito: o mês refeito na reabertura (a #159, com a marca);
+// opcoes.ataque: um nome com HTML (a tela escapa).
 "use strict";
 const path = require("path");
 const API = path.join(__dirname, "..", "..", "api", "shared");
@@ -63,6 +64,9 @@ const MURAIS = {
     assinaturas: { tesoureiroGeral: { nome: "João da Silva" }, tesourariaLocal: { nome: "Marta Silva", sexo: "F" }, dirigente: { nome: "Natanael Costa", cargoMinisterial: "PRESBITERO" } } })
 };
 
+// o mês refeito na reabertura (opcoes.muralRefeito; a #159): a folha corrigida de R$ 100,00 a menos, o novo fechamento em 12/12/2026
+const REFEITO_NOV = { arrecadado: c(16420), despesas: c(1250), liquido: c(15170), parteGeral: c(9102), provisorio: false, refeitoEm: "2026-12-12" };
+
 function apiMural(perfil, opcoes = {}) {
   const estado = { pedidos: [] };
   const lista = DO_ESCOPO[perfil === "localConselho" ? "local" : perfil] || null;
@@ -72,6 +76,7 @@ function apiMural(perfil, opcoes = {}) {
     if (!qual || opcoes.muralVazio) return null;
     const m = MURAIS[qual]();
     if (opcoes.muralProvisorio) m.fechamento = { arrecadado: m.fechamento.arrecadado, despesas: 0, liquido: m.fechamento.arrecadado, parteGeral: Math.floor((m.fechamento.arrecadado * 60 + 50) / 100), provisorio: true };
+    if (opcoes.muralRefeito) m.fechamento = REFEITO_NOV;
     if (opcoes.ataque) m.linhas[3] = { ...m.linhas[3], nome: ATAQUE, marca: "" };
     const pronto = regra.montarMural({ congregacao: m.congregacao, mes: m.mes, linhas: m.linhas.map(daPlanilha), fechamento: m.fechamento, codigo: m.codigo, assinaturas: m.assinaturas });
     return { mes: m.mes, mural: { ...pronto, folhas: pronto.folhas.map((f) => { const url = `${BASE_URL}/conferir-financeiro.html?c=${encodeURIComponent(f.codigo)}`; return { ...f, url, qr: caminhoDoQr(gerarMatriz(url)) }; }) } };
@@ -122,6 +127,7 @@ function apiConferencia(opcoes = {}) {
     else {
       if (!rec.ultimo) return { status: 404, corpo: NAO_ENCONTRADO };
       const m = MURAIS.nov();
+      if (opcoes.refeito) m.fechamento = REFEITO_NOV;
       r = regra.conferenciaDaFolha(regra.montarMural({ congregacao, mes: m.mes, linhas: m.linhas.map(daPlanilha), fechamento: m.fechamento, codigo: m.codigo, assinaturas: m.assinaturas }), lido.folha);
       if (!r) return { status: 404, corpo: NAO_ENCONTRADO };
     }

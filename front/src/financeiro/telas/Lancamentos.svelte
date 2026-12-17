@@ -24,8 +24,8 @@
   import { hojeBrasilia } from "../blocos";
   import type { AreaLancamentos, DestinoFolha, HistoricoFolha, HistoricoLancamento, LinhaPlanilha, PlanilhaMes } from "../tipos";
   import {
-    diaComSemana, folhaDaRecusa, lerArea, mesVizinho, lerCongregacoes, lerHistoricoLancamento, lerPlanilha, nomeDoMes, paraGravar, paraSalvar, rascunhoNovo,
-    rascunhoVazio, salvarLinhas, totaisComRascunhos, type Rascunho
+    diaComSemana, folhaDaRecusa, lerArea, mesVizinho, lerCongregacoes, lerHistoricoLancamento, lerPlanilha, nomeDoMes, paraGravar, paraSalvar, podeCorrigirFolha,
+    rascunhoNovo, rascunhoVazio, salvarLinhas, totaisComRascunhos, type Rascunho
   } from "../lancamentos";
   import Tira from "./lancamentos/Tira.svelte";
   import Planilha from "./lancamentos/Planilha.svelte";
@@ -339,7 +339,7 @@
 {#snippet folhaClicada()}
   {#if clicada && clicada.situacao === "lancada"}
     {#key clicada.folha}
-      <FolhaLancada {celular} linha={clicada} historico={historicoLanc} pode={lancavel} oncorrigido={() => void corrigido()} />
+      <FolhaLancada {celular} linha={clicada} historico={historicoLanc} pode={!soVe && podeCorrigirFolha(clicada, lancavel)} oncorrigido={() => void corrigido()} />
     {/key}
   {:else if clicada && clicada.situacao === "excecao"}
     <FolhaMarcada {celular} blocoNumero={clicada.bloco} folha={clicada.folha} posicao={clicada.folha - clicada.bloco * 50}

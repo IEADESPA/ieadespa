@@ -4,6 +4,7 @@
 // a planilha, o resumo com as abas e "Mandar ao contador", que baixa a planilha e anota o envio); a área (o que falta de cada congregação, a linha que
 // abre uma e o voltar); a congregação (o que falta dela); o Conselho Fiscal (sem o item); a falha; e que o nome com HTML fica texto.
 "use strict";
+const { semCortes } = require("./cortes.js");
 
 module.exports = async function provarContador(f) {
   const { abrir, fechar, ok, calmo, pedidos, esperarPedido, textoTela } = f;
@@ -208,6 +209,40 @@ module.exports = async function provarContador(f) {
   await clicarComeco(s.page, "Anotar ›", ".lin-passado button");
   ok(await s.page.$("#financeiroRaiz form.anotar input[type=date]") !== null, "geral celular: anotar as demonstrações do ano passado abre o dia");
   await fechar(s, "geral celular");
+
+  // ===== #159: janeiro reaberto e fechado de novo em 12/03/2027: a nota do resumo, a capa, o balancete de janeiro e o acerto no diário =====
+  const NOTA_REFEITO = "Janeiro refeito em 12/03/2027, depois da reabertura.";
+  s = await abrir("geral", "notebook", { refeito: true });
+  await irMenu(s);
+  t = await textoTela(s.page);
+  ok(t.includes("Mandar o pacote (até outubro) Janeiro mudou depois do envio (refeito em 12/03/2027): mande o pacote de novo."),
+    "refeito geral: o pacote mandado em 10/03 mudou; a nota do botão pede para mandar de novo (o M4 do portão)", t.slice(0, 1500));
+  await clicarComeco(s.page, "Mandar o pacote (até outubro)");
+  await quieto(s.page);
+  t = await textoTela(s.page);
+  ok(t.includes(`Superávit do período R$ 1.498.400,00 ${NOTA_REFEITO}`), "refeito geral: a nota do mês refeito debaixo do resultado", t.slice(0, 1000));
+  await prepararPlanilha(s.page);
+  antes = pedidos(s.api, `${P}/pacote`).length;
+  await clicarComeco(s.page, "Mandar ao contador");
+  await esperarPedido(s.api, `${P}/pacote`, "GET", antes);
+  await quieto(s.page);
+  pl = await planilhas(s.page);
+  const abaDe = (nome) => ((pl[0] && pl[0].abas.find((a) => a.nome === nome)) || { linhas: [] }).linhas;
+  const capaRefeito = abaDe("O pacote").find((l) => l[0] === "Refeitos na reabertura");
+  ok(capaRefeito && capaRefeito[1] === "janeiro (refeito em 12/03/2027, depois da reabertura)", "refeito geral: a capa do pacote diz o mês refeito", capaRefeito);
+  ok((abaDe("Balancetes")[0] || [])[0] === "Balancete de janeiro de 2027 · Refeito em 12/03/2027, depois da reabertura", "refeito geral: o balancete de janeiro com a marca", abaDe("Balancetes")[0]);
+  const linhaAcerto = abaDe("Livro diário").find((l) => l[1] === "Acerto da reabertura");
+  ok(linhaAcerto && linhaAcerto[0] === "12/03/2027" && linhaAcerto[2] === "Acerto da reabertura: o relatório de janeiro de 2027 de Vila Nova refeito pelas folhas" && linhaAcerto[4] === -60,
+    "refeito geral: o acerto no livro diário, no dia do novo fechamento", linhaAcerto);
+  await fechar(s, "refeito geral notebook");
+  s = await abrir("geral", "celular", { refeito: true });
+  await irMenu(s);
+  ok((await textoTela(s.page)).includes("Janeiro mudou depois do envio (refeito em 12/03/2027): mande o pacote de novo."), "refeito geral celular: a nota de mandar de novo");
+  await clicarComeco(s.page, "Mandar o pacote (até outubro)");
+  t = await textoTela(s.page);
+  ok(t.includes(`Superávit do período R$ 1.498.400,00 ${NOTA_REFEITO}`), "refeito geral celular: a nota debaixo do resultado", t.slice(0, 900));
+  await semCortes(ok, s.page, "refeito geral celular: o resumo");
+  await fechar(s, "refeito geral celular");
 
   // ===== a área (notebook): o que falta de cada congregação =====
   s = await abrir("area", "notebook");

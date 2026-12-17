@@ -205,3 +205,39 @@ describe("o que vai no pacote: só o repasse que o Conselho Fiscal já fechou (A
     expect(r.repasseNoPacote({ mes: "2027-02", retratoMes: null }, jan)).toBe(false);
   });
 });
+
+// #159 (16/12/2026): o mês reaberto e fechado de novo, com folhas corrigidas pela Tesouraria Geral: o relatório refeito e o acerto da parte da Geral
+describe("#159: o acerto da reabertura no pacote do contador", () => {
+  // a folha de R$ 200,00 que era R$ 100,00 (12/03) e, na 2ª reabertura, a oferta de culto que era dízimo (20/03); a correção que não mudou nada
+  // nos dízimos nem nas ofertas (a forma) não faz linha, mas o mês continua refeito
+  const LINHAS = [
+    { id: 1, congregacaoId: 2, congregacao: "Vila Nova", mes: "2027-01", dia: "2027-03-12", dizimos: 1040000, ofertas: 145000, dizimosRecibo: 1050000, ofertasRecibo: 145000 },
+    { id: 3, congregacaoId: 2, congregacao: "Vila Nova", mes: "2027-01", dia: "2027-03-20", dizimos: 1050000, ofertas: 135000, dizimosRecibo: 1050000, ofertasRecibo: 145000 },
+    { id: 2, congregacaoId: 5, congregacao: "Bela Vista", mes: "2027-01", dia: "2027-03-12", dizimos: 1000000, ofertas: 95000, dizimosRecibo: 1000000, ofertasRecibo: 95000 }];
+  const A = r.acertosDoPacote(LINHAS);
+  test("cada acerto diz o que mudou desde o fechamento anterior (o 1º, desde o recibo); o que não mudou nada não faz linha", () => {
+    expect(A.acertos).toEqual([
+      { id: 1, dia: "2027-03-12", mes: "2027-01", congregacao: "Vila Nova", dizimos: -10000, ofertas: 0 },
+      { id: 3, dia: "2027-03-20", mes: "2027-01", congregacao: "Vila Nova", dizimos: 10000, ofertas: -10000 }]);
+  });
+  test("os meses refeitos: o dia do último novo fechamento de cada mês (também o da correção que não mudou nada)", () => {
+    expect(A.refeitos).toEqual([{ mes: "2027-01", dia: "2027-03-20" }]);
+  });
+  test("o diário: a linha do acerto na entrada (para menos, negativa) e o ACERTO dos centros entre centros", () => {
+    const mov = [{ id: 20, dia: "2027-03-12", tipo: "ACERTO", valor: -1620, descricao: "Acerto da reabertura de janeiro · Vila Nova", centro: "Presidente", grupo: "tesouro", centroId: 1 }];
+    const d = r.diario({ repasses: [], despesas: [], movimentos: mov, acertos: A.acertos });
+    expect(d).toEqual([
+      { dia: "2027-03-12", tipo: "Acerto da reabertura", historico: "Acerto da reabertura: o relatório de janeiro de 2027 de Vila Nova refeito pelas folhas",
+        onde: "Vila Nova", entrada: -10000, saida: 0, entreCentros: 0 },
+      { dia: "2027-03-12", tipo: "Acerto da reabertura", historico: "Acerto da reabertura de janeiro · Vila Nova", onde: "Presidente", entrada: 0, saida: 0, entreCentros: -1620 },
+      { dia: "2027-03-20", tipo: "Acerto da reabertura", historico: "Acerto da reabertura: o relatório de janeiro de 2027 de Vila Nova refeito pelas folhas",
+        onde: "Vila Nova", entrada: 0, saida: 0, entreCentros: 0 }]);
+  });
+  test("o resultado e o balancete do mês do relatório: os dízimos e as ofertas refeitos", () => {
+    const res = r.resultado({ repasses: REPASSES, despesas: [], movimentos: [], acertos: A.acertos });
+    expect(res.receitas.slice(0, 2)).toEqual([{ rotulo: "Dízimos", valor: 2050000 }, { rotulo: "Oferta de culto e oferta voluntária", valor: 230000 }]);
+    const b = r.balancetes({ meses: ["2027-01", "2027-02"], repasses: REPASSES, despesas: [], movimentos: [], centros: [], saldosAntes: new Map(), acertos: A.acertos });
+    expect(b[0].resultado.receitas[1]).toEqual({ rotulo: "Oferta de culto e oferta voluntária", valor: 230000 });
+    expect(b[1].resultado.receitas[1]).toEqual({ rotulo: "Oferta de culto e oferta voluntária", valor: 0 });
+  });
+});

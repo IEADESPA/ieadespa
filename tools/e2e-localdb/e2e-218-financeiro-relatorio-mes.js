@@ -67,8 +67,9 @@ async function repasse(congregacaoId, numero, { dizimos, culto = 0, voluntaria =
 }
 
 (async () => {
-  console.log("== as migrações 207 a 215 ==");
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215]) await aplicarMigracao(n);
+  // até a 218 (o I3 do portão da #159): o relatório de hoje lê o mês refeito na reabertura
+  console.log("== as migrações 207 a 218 ==");
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218]) await aplicarMigracao(n);
 
   console.log("== o Conselho Fiscal e os blocos (dados de mentira) ==");
   const orgao = Number(await escalar(`SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'CONSELHO_FISCAL'`));

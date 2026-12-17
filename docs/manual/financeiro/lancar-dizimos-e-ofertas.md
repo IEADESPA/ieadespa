@@ -72,6 +72,10 @@ Toque na folha lançada. Embaixo da planilha abre **A folha que você clicou**, 
 Nada se apaga: o histórico guarda o antes, o depois, o motivo, quem corrigiu e quando. A folha ligada a um Pix só se
 corrige depois de desligar o Pix ([dizimo-por-pix.md](dizimo-por-pix.md)).
 
+**A folha de um repasse já aceito** não se corrige por aqui. Só com o mês reaberto pelo Conselho Fiscal, e só pela
+Tesouraria Geral: as folhas desse mês mostram **Corrigir** para ela (a congregação e a área só veem). O recibo do repasse não
+muda; o relatório se refaz quando o mês fecha de novo ([fechamento-do-mes.md](fechamento-do-mes.md)).
+
 ## 6. Com Pix esperando, a planilha não salva
 
 Se algum membro informou um dízimo por Pix e ele ainda não foi ligado a uma folha, aparece o aviso amarelo "Há 1 dízimo

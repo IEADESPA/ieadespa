@@ -52,6 +52,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje}; agora: ${nome(agora)}; o anterior: ${nome(anterior)}; dois meses atrás: ${nome(doisAntes)} ==`);
+  // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 218 (o saldo das congregações lê a FinMesesAcertos); o deploy roda todas as
+  // migrações antes do código, então o roteiro também
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218]) await L.aplicarMigracao(n);
 
   // o F1 do portão de 10/12/2026: o roteiro roda na PRODUÇÃO, com o relógio em março de 2027 (a issue #152), onde o mês de agora e o anterior já
   // são depois da virada (a recusa do que é de 2026 está provada no e2e-204, 206, 207 e 212)

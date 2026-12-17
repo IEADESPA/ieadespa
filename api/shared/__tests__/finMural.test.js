@@ -105,8 +105,15 @@ describe("as contas do mês (o fechamento do último repasse)", () => {
         { rotulo: "(=) Líquido, para dividir", valor: c(15270), forte: true },
         { rotulo: "Geral (60%)", valor: c(9162), forte: false },
         { rotulo: "Congregação (40%): vai para o centro de custo de Vila Nova", valor: c(6108), forte: false }
-      ]
+      ],
+      refeito: null
     });
+  });
+  test("#159 (o I2 do portão): o mês refeito na reabertura leva a marca, como o relatório", () => {
+    const r = m.contasDoMural({ fechamento: { arrecadado: c(4900), despesas: 0, liquido: c(4900), parteGeral: c(2940), provisorio: false, refeitoEm: "2027-03-12" },
+      congregacao: "Vila Nova", mes: "2027-01-01" });
+    expect(r.refeito).toBe("Refeito em 12/03/2027, depois da reabertura");
+    expect(r.linhas.map((x) => x.valor)).toEqual([c(4900), 0, c(4900), c(2940), c(1960)]);
   });
   test("sem despesas: \"nenhuma neste mês\"; o fechamento provisório: as despesas ainda não entram no sistema", () => {
     const sem = m.contasDoMural({ fechamento: { arrecadado: c(2460), despesas: 0, liquido: c(2460), parteGeral: c(1476), provisorio: false }, congregacao: "Boa Esperança", mes: "2026-11-01" });

@@ -15,7 +15,7 @@
   import Bola from "./repasses/Bola.svelte";
   import { barra, ir, nivelDaSessao } from "../estado.svelte";
   import { imprimirRelatorio } from "../impressaoMural";
-  import { cabecaCelular, comoFechou, ehLista, etiquetaDaLinha, etiquetaDoDinheiro, lerRelatorioDoSistema, linhaDoRepasse, linhasDoDinheiro, nomeNaLinha,
+  import { cabecaCelular, comoFechou, ehLista, etiquetaDaLinha, etiquetaDoDinheiro, lerRelatorioDoSistema, linhaDoRepasse, linhasDoDinheiro, marcaDoRefeito, nomeNaLinha,
     numerosDaLista, ordemDaLista, passosDoRelatorio, reabrirDoRelatorio, restoDaLista, rodapeDoRelatorio, semDinheiroTexto, subDaLinhaCelular, subDaLista,
     subDoRelatorio, tituloDaLista, tituloDoDinheiro, tituloDoRelatorio, avisoDaLista, type Ordem, type TomDoSistema } from "../relatorioSistema";
   import { emReais, nomeDoMes } from "../lancamentos";
@@ -98,8 +98,10 @@
 
 {#snippet dinheiro(r: RelatorioDoSistema)}
   {@const et = etiquetaDoDinheiro(r)}
+  {@const refeito = marcaDoRefeito(r)}
   <section class="cartao bloco dinheiro" aria-label={tituloDoDinheiro(r, celular)}>
     <div class="c-cab"><h2>{tituloDoDinheiro(r, celular)}</h2>{@render etiqueta(et.texto, et.tom, et.cadeado)}</div>
+    {#if refeito}<p class="peq refeito">{refeito}</p>{/if}
     {#if r.dinheiro}
       <dl class="contas">
         {#each linhasDoDinheiro(r, celular) as l (l.rotulo)}
@@ -265,6 +267,9 @@
   .peq { font-size: 12.5px; color: var(--sv-suave); }
   .texto { font-size: 12.5px; color: var(--sv-texto); line-height: 1.45; margin-bottom: 4px; }
   .nota { font-size: 12.5px; color: var(--sv-suave); line-height: 1.45; }
+  /* #159: o relatório refeito no novo fechamento de um mês reaberto */
+  .refeito { color: #8A5A00; font-weight: 600; }
+  :global(html[data-tema="escuro"]) .refeito { color: #FFC933; }
   /* as etiquetas */
   .etiqueta { height: 24px; padding: 0 9px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; flex: none; }
   .etiqueta.verde { background: #DDF3EF; color: #0F766E; }

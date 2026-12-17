@@ -10,6 +10,7 @@
   import type { AreaRepasses } from "../../tipos";
   import { emReais, mesVizinho, nomeDoMes } from "../../lancamentos";
   import { linhasDaArea, resumoDaArea, textoEsperando } from "../../repasses";
+  import { comElaTexto } from "../../saldos";
 
   interface Props {
     celular: boolean;
@@ -47,7 +48,7 @@
       {#each tab.linhas as c (c.id)}
         <button type="button" class="lc" onclick={() => onver(c.id)}>
           <span class="t"><strong>{c.nome}</strong><span>{c.comoRepassa ?? "sem repasse no mês anterior"} · {c.repasses} repasses</span>
-            <span>recebido no mês {emReais(c.recebidoNoMes)} · com ela {emReais(c.comEla)}</span></span>
+            <span>recebido no mês {emReais(c.recebidoNoMes)} · com ela {comElaTexto(c.comEla)}</span></span>
           {@render etiqueta(c.situacao)}
         </button>
       {:else}<p class="vazio">Nenhuma congregação.</p>{/each}
@@ -69,7 +70,7 @@
         <button type="button" class="fila" onclick={() => onver(c.id)}>
           <span class="nome">{c.nome}</span><span class:suave={!c.comoRepassa}>{c.comoRepassa ?? "—"}</span><span>{c.repasses}</span>
           <span>{@render etiqueta(c.situacao)}</span><span class="val" class:zero={!c.recebidoNoMes}>{emReais(c.recebidoNoMes)}</span>
-          <span class="val" class:zero={!c.comEla}>{emReais(c.comEla)}</span>
+          <span class="val" class:zero={!c.comEla} class:verm={c.comEla < 0}>{comElaTexto(c.comEla)}</span>
         </button>
       {:else}<p class="vazio">Nenhuma congregação.</p>{/each}
     </div>
@@ -107,6 +108,8 @@
   .suave { color: var(--sv-suave); }
   .val { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--sv-titulo); }
   .val.zero { color: var(--sv-suave); }
+  .val.verm { color: #B91C1C; }
+  :global(html[data-tema="escuro"]) .val.verm { color: #FCA5A5; }
   .etq { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 12px; font-size: 12px; font-weight: 700; white-space: nowrap; flex: none; }
   .etq.verde { background: #DDF3EF; color: #0F766E; }
   .etq.azul { background: #E3ECFD; color: #1D4ED8; }

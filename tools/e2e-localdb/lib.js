@@ -50,8 +50,8 @@ function shimEncerrar() { try { sql.__encerrar(); return true; } catch { return 
 
 const contexto = (ligado) => ({ bindingData: ligado || {}, log: { error() { }, info() { }, warn() { }, verbose() { } } });
 // Chama o handler REAL como o HTTP faria: a query string chega SEMPRE em texto.
-async function chamar(handler, { acao, metodo = "GET", query = {}, corpo, token, headers = {} } = {}) {
-  const ctx = contexto({ acao });
+async function chamar(handler, { acao, id, metodo = "GET", query = {}, corpo, token, headers = {} } = {}) {
+  const ctx = contexto({ acao, ...(id !== undefined ? { id: String(id) } : {}) });
   const qs = {};
   for (const [k, v] of Object.entries(query)) qs[k] = v == null ? v : String(v);
   const h = { ...headers }; if (token) h["x-auth-token"] = token;

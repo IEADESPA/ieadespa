@@ -31,6 +31,9 @@
 //
 // v7.14 — identidade visual, na MESMA transação: as sugestões de tema e as artes perdem o nome; a sugestão que não foi finalista perde também o texto; a imagem da arte que não
 // foi a escolhida sai (o arquivo é apagado do armazenamento depois da transação). As contagens, os finalistas e a identidade escolhida ficam.
+//
+// FASE 10, Estrutura (o portão de 15/12/2026, I-5), na MESMA transação: o texto guardado dos termos de posse da pessoa perde o CPF e o endereço da qualificação
+// (as cláusulas que ela aceitou, o mandato e as assinaturas ficam; estruturaTermoDb.exclusaoLgpd).
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
@@ -42,6 +45,7 @@ const cuidadoDb = require("../shared/cuidadoPastoralDb");
 const comunicacaoDb = require("../shared/comunicacaoDb");
 const identidadeDb = require("../shared/identidadeVisualDb");
 const criseSegurancaDb = require("../shared/criseSegurancaDb");
+const estruturaTermoDb = require("../shared/estruturaTermoDb");
 
 const STATUS_EXECUTAVEIS = ["PENDENTE", "EM_ANALISE"];
 
@@ -91,6 +95,7 @@ module.exports = async function (context, req) {
   let comunicacao = { consentimentos: 0, entregas: 0, preferencias: 0, aparelhos: 0 };
   let identidade = { sugestoes: 0, artes: 0, arquivos: [] };
   let seguranca = { equipeSeguranca: 0 };
+  let estrutura = { termos: 0 };
   await transaction.begin();
   try {
     // Trava 7-C: a trava da saúde do titular ANTES de qualquer tabela (a mesma da revogação, da gravação da saúde e do check-in): uma gravação de saúde simultânea não
@@ -150,6 +155,8 @@ module.exports = async function (context, req) {
     identidade = await identidadeDb.exclusaoLgpd(r, solicitacao.MembroId);
     // v7.15 — a pessoa sai da equipe de segurança e o nome sai do registro (o histórico da crise é registro institucional e fica: ver criseSegurancaDb.exclusaoLgpd)
     seguranca = await criseSegurancaDb.exclusaoLgpd(r, solicitacao.MembroId);
+    // FASE 10, Estrutura (o portão de 15/12/2026, I-5) — o texto guardado dos termos de posse da pessoa perde o CPF e o endereço (ver estruturaTermoDb.exclusaoLgpd)
+    estrutura = await estruturaTermoDb.exclusaoLgpd(r, solicitacao.MembroId);
 
     await transaction.commit();
   } catch (e) {
@@ -213,6 +220,13 @@ module.exports = async function (context, req) {
     await registrarAuditoria({
       tabela: "SegurancaEquipe", registroId: solicitacao.MembroId, acao: "Exclusão LGPD: saída da equipe de segurança e nome retirado do registro",
       usuarioId: usuario.membroId, dadosDepois: { ...seguranca, motivo: "EXCLUSAO_LGPD" }
+    });
+  }
+  // só quantos termos: nunca o texto
+  if (estrutura.termos) {
+    await registrarAuditoria({
+      tabela: "EstruturaTermos", registroId: solicitacao.MembroId, acao: "Exclusão LGPD: o CPF e o endereço saíram do texto dos termos de posse",
+      usuarioId: usuario.membroId, dadosDepois: { termos: estrutura.termos, motivo: "EXCLUSAO_LGPD" }
     });
   }
   await registrarAuditoria({

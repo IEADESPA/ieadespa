@@ -1,0 +1,87 @@
+/* conferir-termo.css — a página PÚBLICA que o QR do termo de posse abre (conferir-termo.html; FASE 10, Estrutura F4). Desenho aprovado na rodada 34 ("A página
+   que o QR abre"): a barra azul-marinho "IEADESPA · Conferir um documento"; no notebook, duas colunas (a caixa verde e os dados | as quatro assinaturas e o
+   que a página não mostra); no celular, uma coluna, sem o Documento e sem o quadro do que não mostra. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url("fontes/inter/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("fontes/inter/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 700; font-display: swap; src: url("fontes/inter/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 800; font-display: swap; src: url("fontes/inter/inter-latin-800-normal.woff2") format("woff2"); }
+:root { --marinho: #0a2342; --texto: #1b2430; --suave: #5f6673; --fundo: #f4f6fa; --borda: #dde2ea; --linha: #eef1f5; --verde: #166534; --erro: #b91c1c; --pend: #b45309; --ouro: #e0a800; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fundo); color: var(--texto); font-size: 14px; }
+[hidden] { display: none !important; }
+
+.barra { background: var(--marinho); color: #fff; display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 16px; }
+.barra img { border-radius: 50%; background: #fff; flex: none; }
+.marca { display: flex; flex-direction: column; line-height: 1.2; }
+.marca strong { font-size: 15px; font-weight: 800; letter-spacing: .04em; }
+.marca span { font-size: 12px; color: #c9d4e3; }
+
+.pagina { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.coluna { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.selo { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--borda); background: #fff; line-height: 1.3; }
+.selo .ic { width: 32px; height: 32px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; background: #94a3b8; }
+.selo .ic svg { width: 19px; height: 19px; }
+.selo h1 { margin: 0; font-size: 16px; font-weight: 800; color: var(--marinho); }
+.selo p { margin: 2px 0 0; font-size: 12.5px; color: var(--texto); }
+.selo p:empty { display: none; }
+.selo.ok { background: #e8f6ee; border-color: #a9ddbf; }
+.selo.ok .ic { background: var(--verde); }
+.selo.erro { background: #fde4e4; border-color: #f3b4b4; }
+.selo.erro .ic { background: var(--erro); }
+.selo.pend { background: #fff4d6; border-color: #f2d27a; }
+.selo.pend .ic { background: var(--pend); }
+.selo.encerrado .ic { background: #64748b; }
+.selo.espera .ic { background: #94a3b8; }
+
+.cartao { background: #fff; border: 1px solid var(--borda); border-radius: 14px; padding: 8px 12px; }
+.cartao h2 { margin: 4px 0 6px; font-size: 14.5px; font-weight: 700; color: var(--marinho); }
+.fatos { margin: 0; }
+.fatos > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--linha); }
+.fatos > div:first-child { border-top: 0; }
+.fatos dt { font-size: 12.5px; color: var(--suave); }
+.fatos dd { margin: 0; font-size: 13px; font-weight: 700; color: var(--marinho); overflow-wrap: anywhere; }
+.so-grande { display: none !important; }
+
+.ass, .vai { list-style: none; margin: 0; padding: 0; }
+.ass li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--linha); }
+.ass li:first-child { border-top: 0; }
+.visto, .falta { width: 20px; height: 20px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center; }
+.visto { background: var(--verde); color: #fff; }
+.visto svg { width: 12px; height: 12px; }
+.falta { border: 2px dashed var(--ouro); }
+.txt { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+.txt > span { font-size: 13px; color: var(--texto); }
+.txt strong { color: var(--marinho); }
+.txt small { font-size: 12px; color: var(--suave); }
+.vai li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; font-size: 13px; line-height: 1.4; border-top: 1px solid var(--linha); }
+.vai li:first-child { border-top: 0; }
+.mini { width: 22px; height: 22px; border-radius: 6px; flex: none; display: flex; align-items: center; justify-content: center; background: #e3ecfd; color: #1d4ed8; }
+.mini svg { width: 14px; height: 14px; }
+.nao-mostra { display: none; }
+
+.form { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; }
+.form label { font-size: 13px; font-weight: 700; color: var(--marinho); }
+.nota { margin: 0; font-size: 12px; color: var(--suave); }
+.linha-form { display: flex; gap: 8px; }
+.form input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; font: inherit; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; border: 1.5px solid #c9cfd8;
+  border-radius: 10px; background: #f7f8fa; color: var(--marinho); }
+.form input:focus-visible { outline: 3px solid var(--marinho); outline-offset: 1px; }
+.form button { height: 44px; padding: 0 18px; font: inherit; font-weight: 700; border: 0; border-radius: 10px; background: #ffb800; color: var(--marinho); cursor: pointer; }
+.form button:focus-visible { outline: 3px solid var(--marinho); outline-offset: 2px; }
+
+/* o notebook (r34-qr): a barra mais alta, o nome e o "· Conferir um documento" na mesma linha, as duas colunas */
+@media (min-width: 900px) {
+  .barra { height: 64px; padding: 0 32px; gap: 12px; }
+  .marca { flex-direction: row; align-items: baseline; gap: 8px; }
+  .marca strong { font-size: 16px; }
+  .marca span { font-size: 14px; }
+  .marca span::before { content: "· "; }
+  .pagina { flex-direction: row; justify-content: center; align-items: flex-start; gap: 20px; padding: 28px 32px; }
+  .coluna { width: 420px; gap: 14px; }
+  .coluna.larga { width: 600px; }
+  .cartao { padding: 12px 16px; }
+  .so-grande { display: grid !important; }
+  .fatos > div { grid-template-columns: 104px minmax(0, 1fr); }
+  .nao-mostra { display: block; }
+}

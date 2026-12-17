@@ -7,7 +7,7 @@
       "direction": "in",
       "name": "req",
       "methods": ["get", "post", "delete"],
-      "route": "pessoas/{membroId?}"
+      "route": "pessoas/{membroId:int?}"
     },
     { "type": "http", "direction": "out", "name": "res" }
   ]

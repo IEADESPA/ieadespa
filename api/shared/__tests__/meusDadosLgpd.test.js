@@ -97,6 +97,14 @@ describe("a própria pessoa recebe o pacote, com o voluntariado", () => {
     expect(r.status).toBe(200);
     expect(r.body.voluntariado).toMatchObject({ adesao: null, equipes: [], servicos: [], indisponibilidades: [], remocoesDaEscala: [], gruposDeRodizio: [] });
   });
+  test("a Estrutura (o portão de 15/12, I-5): os cargos e os termos da pessoa vêm no pacote, pela matrícula da sessão", async () => {
+    mockFila = [[{ membroId: 20, nome: "Ana Souza", fotoUrl: null }]];
+    const r = await chamar("20", { "x-auth-token": tokenDe(20) });
+    expect(r.body.estrutura).toEqual({ cargos: [] });
+    const c = mockConsultas.filter((x) => /FROM EstruturaMandatos em/.test(x.sql));
+    expect(c).toHaveLength(1);
+    expect(c[0].inputs.m).toBe(20);
+  });
   test("todas as mockConsultas do voluntariado são pela matrícula da sessão", async () => {
     mockFila = [[{ membroId: 20, nome: "Ana Souza", fotoUrl: null }]];
     await chamar("20", { "x-auth-token": tokenDe(20) });

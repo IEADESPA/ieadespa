@@ -11,6 +11,8 @@
     opcional?: boolean;
     tipo?: "text" | "date" | "email" | "tel";
     dica?: string;
+    /** a nota curta ao lado do rótulo ("CEP · o geral da cidade") */
+    nota?: string;
     erro?: string;
     placeholder?: string;
     inputmode?: "numeric" | "tel" | "email" | "text";
@@ -20,13 +22,13 @@
     id?: string;
     extra?: Snippet;
   }
-  let { rotulo, valor, oninput, obrigatorio = false, opcional = false, tipo = "text", dica, erro, placeholder, inputmode, autocomplete = "off", maxlength, onblur, id, extra }: Props = $props();
+  let { rotulo, valor, oninput, obrigatorio = false, opcional = false, tipo = "text", dica, nota, erro, placeholder, inputmode, autocomplete = "off", maxlength, onblur, id, extra }: Props = $props();
   const reserva = `c-${Math.random().toString(36).slice(2, 9)}`;
   const uid = $derived(id ?? reserva);
 </script>
 
 <div class="campo">
-  <label for={uid}>{rotulo}{#if obrigatorio}<span class="obr" aria-hidden="true"> *</span>{/if}{#if opcional}<span class="opc"> (opcional)</span>{/if}</label>
+  <label for={uid}>{rotulo}{#if obrigatorio}<span class="obr" aria-hidden="true"> *</span>{/if}{#if opcional}<span class="opc"> (opcional)</span>{/if}{#if nota}<span class="opc"> · {nota}</span>{/if}</label>
   <input id={uid} type={tipo} value={valor} {placeholder} {inputmode} {autocomplete} {maxlength} required={obrigatorio} aria-invalid={erro ? true : undefined}
     aria-describedby={erro || dica ? uid + "-d" : undefined} oninput={(e) => oninput((e.currentTarget as HTMLInputElement).value)} {onblur} />
   {#if erro}<small id="{uid}-d" class="erro">{erro}</small>{:else if dica}<small id="{uid}-d">{dica}</small>{/if}

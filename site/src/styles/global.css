@@ -1,6 +1,26 @@
 @import "tailwindcss";
 @source "../**/*.{astro,ts,md,mdx}";
 
+/*
+ * `topo:` = onde o menu do topo do cabeçalho aparece (#101 e #140): de 1.280 px (80rem, o `xl`) para cima. Com a
+ * leitura fácil (o "A+", raiz de 20px, tudo 25% maior), de 1.600 px para cima, o mesmo limite vezes 1,25: abaixo
+ * disso fica o menu do celular, e o "A+" e a chave do tema não saem da tela (portão de 16/12/2026). O script do
+ * `SiteHeader.astro` usa os mesmos dois limites para fechar o painel quando o menu do topo volta.
+ */
+@custom-variant topo {
+  @media (min-width: 80rem) {
+    :root:not([data-readable="true"]) & {
+      @slot;
+    }
+  }
+
+  @media (min-width: 1600px) {
+    :root[data-readable="true"] & {
+      @slot;
+    }
+  }
+}
+
 @font-face {
   font-family: "Geist";
   src:
@@ -232,7 +252,7 @@
 
 /*
  * Theme classes live in the `components` layer so Tailwind utilities in markup
- * always win over them (`.icon-btn md:hidden` has to be able to hide).
+ * always win over them (`.icon-btn topo:hidden` has to be able to hide).
  */
 @layer components {
   /* -------------------------------------------------------------- layout --- */
@@ -659,6 +679,20 @@
     text-decoration: none;
     color: var(--muted-foreground);
     transition: color var(--duration-fast) var(--ease-out);
+  }
+
+  /* #101 (09/12/2026): de 1.280 px para cima, cada item do menu fica numa linha só (antes "Nossa História" quebrava).
+     Com o "Quero me cadastrar" no cabeçalho (o botão só aparece nessas larguras), as letras do menu ficam um pouco
+     mais juntas, para o logotipo, o menu, o botão e os ícones caberem nos 1.200 px do cabeçalho. Abaixo de 1.280 px
+     nada muda. */
+  @media (min-width: 1280px) {
+    .nav-link {
+      white-space: nowrap;
+    }
+
+    .nav-compacta .nav-link {
+      letter-spacing: 0.02em;
+    }
   }
 
   .nav-link:hover,

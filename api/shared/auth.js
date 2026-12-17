@@ -171,6 +171,22 @@ async function revogarSessoesDoMembro(pool, sql, membroId, { exceto } = {}) {
   return sids.length;
 }
 
+// O mesmo, para VÁRIAS pessoas numa consulta só (o perfil de um cargo mudou: caem as sessões de quem está nele). Lista vazia não consulta.
+async function revogarSessoesDosMembros(pool, sql, membroIds) {
+  const ids = [...new Set((membroIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (!ids.length) return 0;
+  const r = await pool.request()
+    .input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
+    .query(`
+      UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
+      OUTPUT INSERTED.SessaoId
+      WHERE MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND Encerrada = 0
+        AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())`);
+  const sids = (r.recordset || []).map((l) => l.SessaoId);
+  marcarRevogadas(sids);
+  return sids.length;
+}
+
 // Derruba as sessões abertas de TODO MUNDO (o token carrega nomes de congregação e permissões de papel: renomear congregação, mudar a hierarquia ou as
 // permissões de um papel deixaria tokens velhos alcançando o que não devem). `exceto`: a sessão de quem fez a mudança (é do nível geral e segue trabalhando).
 async function revogarTodasAsSessoes(pool, sql, { exceto } = {}) {
@@ -611,5 +627,5 @@ function exigirFatorRecente(req, context) {
   return false;
 }
 
-module.exports = { exigirFatorRecente, confirmarCom, PERMISSOES_COM_CHAVE, sincronizarRevogacoes, revogarSessoesDoMembro, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
+module.exports = { exigirFatorRecente, confirmarCom, PERMISSOES_COM_CHAVE, sincronizarRevogacoes, revogarSessoesDoMembro, revogarSessoesDosMembros, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
   visaoDaPermissao, visaoParaAgir, exigirPermissaoParaAgir, exigirPost, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };

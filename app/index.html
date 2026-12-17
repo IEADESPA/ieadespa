@@ -304,11 +304,16 @@
 
           <!-- MÓDULO: ESTRUTURA & TERRITÓRIOS (candidato natural a fatiar
                ainda mais no futuro — ver nota acima sobre Catálogos). -->
+          <!-- FASE 10 (02/12/2026): a ESTRUTURA nova (rodadas 32 a 35, em Svelte): o menu aprovado é montado em #estruturaMenuRaiz por
+               app/svelte/estrutura.js (código em front/), baixado só quando a pessoa entra na aba "estrutura" (modulos/casca.js, abrirEstruturaSvelte).
+               Órgãos e Catálogos continuam embaixo SÓ PARA A GERAL (so-geral; o M-2 do portão de 15/12: o desenho r36 não os tem, e a congregação e a
+               área não precisam deles); o botão antigo "Estrutura" só aparece nessas duas abas, para a pessoa voltar. -->
           <div class="grupo-modulo" id="grupoModuloTerritorio" style="display:none;">
-            <hr class="divisor-sidebar" />
-            <button class="btn-aba" id="btnAbaOrgaos" data-on-click="mostrarAbaSecretaria" data-args-click='["orgaos"]'><span class="icone" data-icone="banco" aria-hidden="true"></span><span class="rotulo">Órgãos</span></button>
+            <div id="estruturaMenuRaiz" class="menu-svelte"></div>
+            <hr class="divisor-sidebar so-geral" />
+            <button class="btn-aba so-geral" id="btnAbaOrgaos" data-on-click="mostrarAbaSecretaria" data-args-click='["orgaos"]'><span class="icone" data-icone="banco" aria-hidden="true"></span><span class="rotulo">Órgãos</span></button>
             <button class="btn-aba" id="btnAbaEstrutura" data-on-click="mostrarAbaSecretaria" data-args-click='["estrutura"]'><span class="icone" data-icone="mapa" aria-hidden="true"></span><span class="rotulo">Estrutura</span></button>
-            <button class="btn-aba" id="btnAbaCatalogos" data-on-click="mostrarAbaSecretaria" data-args-click='["catalogos"]'><span class="icone" data-icone="livro" aria-hidden="true"></span><span class="rotulo">Catálogos</span></button>
+            <button class="btn-aba so-geral" id="btnAbaCatalogos" data-on-click="mostrarAbaSecretaria" data-args-click='["catalogos"]'><span class="icone" data-icone="livro" aria-hidden="true"></span><span class="rotulo">Catálogos</span></button>
           </div>
 
           <!-- v4.2.3 — Reuniões deixou de ter botão/submenu próprio aqui: a
@@ -681,6 +686,8 @@
           <!-- FASE 10 (19/11/2026) — a minha ficha (rodada 10, versão final): a linha do tempo primeiro e "Minha ficha" à direita; as telas Svelte montam aqui
                (app/svelte, por modulos/casca.js abrirMinhaVidaSvelte) -->
           <div id="mvFicha" class="mv-ficha"></div>
+          <!-- FASE 10, módulo 3 (F4): o meu termo de posse, no lugar da ficha enquanto está aberto (modulos/casca.js abrirMeuTermoCasca) -->
+          <div id="mvTermo" class="mv-ficha" style="display:none;"></div>
           <div class="vida-grade">
             <section class="vida-cartao"><h3 class="vida-titulo">Meus próximos compromissos</h3><div id="minhaVidaCompromissos" class="vida-lista"></div></section>
             <section class="vida-atalhos" id="minhaVidaAtalhos"></section>
@@ -2645,7 +2652,12 @@
       </div>
 
       <!-- ABA: ESTRUTURA (Hierarquia de 6 níveis) -->
-      <div id="abaEstrutura" class="aba-secretaria" style="display:none;">
+      <!-- FASE 10 (02/12/2026) — a ESTRUTURA nova (front/ -> app/svelte/estrutura.js): as telas aprovadas montam aqui, direto no fundo. O conteúdo antigo
+           desta aba (o formulário das congregações e os catálogos dos níveis) foi para a aba Catálogos, só da Geral, até as telas novas o substituírem -->
+      <div id="abaEstrutura" class="aba-secretaria aba-svelte" style="display:none;"><div id="estruturaRaiz"></div></div>
+
+      <!-- ABA: CATÁLOGOS -->
+      <div id="abaCatalogos" class="aba-secretaria" style="display:none;">
         <h3>Governança Escalonada (Regimento Art. 104)</h3>
         <p class="subtitle">Níveis 0 a 5: Extensão da Tenda → Congregação → Área → Região → Quadrante → Distrito (Sede Geral, nível 6, é sempre única — não tem catálogo). Tudo editável.</p>
 
@@ -2686,10 +2698,7 @@
         </div>
 
         <div id="estruturaConteudo"></div>
-      </div>
-
-      <!-- ABA: CATÁLOGOS -->
-      <div id="abaCatalogos" class="aba-secretaria" style="display:none;">
+        <hr />
         <h3>Catálogos Configuráveis</h3>
         <div id="catalogosConteudo"></div>
 

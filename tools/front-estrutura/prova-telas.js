@@ -7,7 +7,7 @@
 //   de 360, 412 e 1280 px; SO=cultos,notebook roda só essas; APP=<pasta app> prova outra versão, ex.: a de antes)
 "use strict";
 const { ok, abrir, limpo, visivel, clicar, menu, textoTela, pediu, foto, rolarPara, cortes, fim, rodar, calmo, pausa } = require("./equipamento.js");
-const { responder } = require("./dados-telas.js");
+const { responder, responderLongos } = require("./dados-telas.js");
 
 const abre = (nivel, largura, extra) => abrir(nivel, largura, { responder, extra });
 const fecha = (s, rot) => fim(s, rot, { medirCortes: true });
@@ -388,6 +388,142 @@ async function domingosMes(largura) {
   await fecha(s, rot);
 }
 
+// ---------------------------------------------------------------- nomes do tamanho real (#163, I-4 do portão): nada cortado a 360 px
+// As mesmas telas, com as respostas de nomes compridos (responderLongos, em dados-telas.js). Só a 360 px: a reticência não depende da
+// largura, e o que quebra sem cortar na tela mais estreita também não corta nas outras.
+const abreLongo = (nivel, extra) => abrir(nivel, 360, { responder: responderLongos, extra });
+async function semCorte(s, rot, chegar) {
+  if (chegar) ok(await chegar(), `nomes compridos, ${rot}: chega à tela`);
+  await calmo(s.page); await pausa(150);
+  const c = await cortes(s.page);
+  ok(!c.length, `nomes compridos, ${rot}: nada cortado`, c);
+}
+const toca = (s, sel, texto) => () => clicar(s.page, `.sv.estrutura ${sel}`, texto);
+async function longosTermos(largura) {
+  if (largura !== 360) return;
+  let s = await abreLongo("local");
+  await semCorte(s, "termos (congregação)", () => menu(s.page, "Termos de posse"));
+  await semCorte(s, "termos guardados (congregação)", toca(s, ".termos button", "Os termos guardados"));
+  await fim(s, "nomes compridos, termos (congregação)");
+  s = await abreLongo("geral", { presidente: true });
+  await semCorte(s, "termos para assinar", () => menu(s.page, "Termos para assinar"));
+  await foto(s, "longos-assinar");
+  await semCorte(s, "termos para assinar, todos", toca(s, ".lote button", "Ver todos (8)"));
+  await semCorte(s, "termos para assinar, esperando a pessoa", toca(s, ".lote .filtro button", "Esperando a pessoa"));
+  await semCorte(s, "termos para assinar, já assinei", toca(s, ".lote .filtro button", "Já assinei"));
+  await fim(s, "nomes compridos, termos para assinar");
+  for (const nivel of ["geral", "area"]) {
+    s = await abreLongo(nivel);
+    ok(await menu(s.page, "Termos de posse"), `nomes compridos, guardados (${nivel}): o menu abre os termos`);
+    await semCorte(s, `termos guardados (${nivel})`, toca(s, ".termos button", "Os termos guardados"));
+    await fim(s, `nomes compridos, guardados (${nivel})`);
+  }
+}
+async function longosAcessos(largura) {
+  if (largura !== 360) return;
+  let s = await abreLongo("local");
+  await semCorte(s, "acessos (congregação)", () => menu(s.page, "Acessos dos cargos"));
+  await semCorte(s, "preencher o cargo", toca(s, ".acessos button", "Escolher"));
+  await fim(s, "nomes compridos, acessos (congregação)");
+  s = await abreLongo("area");
+  await semCorte(s, "acessos (área)", () => menu(s.page, "Acessos dos cargos"));
+  await fim(s, "nomes compridos, acessos (área)");
+  s = await abreLongo("geral");
+  ok(await menu(s.page, "Perfis de acesso"), "nomes compridos, perfis: o menu abre os perfis");
+  await semCorte(s, "perfis, o cargo", toca(s, ".perfis button.linha", "Secretário (1º e 2º)"));
+  await semCorte(s, "perfis, quem tem este cargo", toca(s, ".perfis button", "Quem tem este cargo"));
+  await fim(s, "nomes compridos, perfis");
+  s = await abreLongo("geral");
+  ok(await menu(s.page, "Perfis de acesso"), "nomes compridos, sem cargo: o menu abre os perfis");
+  await semCorte(s, "acesso sem cargo", toca(s, ".perfis button", "Acesso sem cargo"));
+  await semCorte(s, "acesso sem cargo, tirando", toca(s, ".sem-cargo .hoje button", "Tirar"));
+  await fim(s, "nomes compridos, acesso sem cargo");
+}
+async function longosOutras(largura) {
+  if (largura !== 360) return;
+  const telas = [["geral", "cargos vagos (Geral)", (s) => toca(s, ".painel button.abre", "")()],
+    ["geral", "áreas e números", (s) => menu(s.page, "Áreas e números")], ["area", "ficha da área", (s) => menu(s.page, "Ficha da área")],
+    ["geral", "cultos (Geral)", (s) => menu(s.page, "Cultos e pontos")], ["area", "cultos (área)", (s) => menu(s.page, "Cultos e pontos")],
+    ["local", "ficha da congregação", (s) => menu(s.page, "Ficha da congregação")]];
+  for (const [nivel, rot, chegar] of telas) {
+    const s = await abreLongo(nivel);
+    await semCorte(s, rot, () => chegar(s));
+    if (rot === "cargos vagos (Geral)") await foto(s, "longos-vagos");
+    await fim(s, `nomes compridos, ${rot}`);
+  }
+  for (const nivel of ["local", "area", "geral"]) {
+    const s = await abreLongo(nivel);
+    await s.page.waitForSelector(".sv.estrutura .painel", { timeout: 10000 }).catch(() => null);
+    await semCorte(s, `painel (${nivel})`);
+    await fim(s, `nomes compridos, painel (${nivel})`);
+  }
+  const s = await abreLongo("local", { mapaComMembros: true });
+  await semCorte(s, "mapa (congregação)", () => menu(s.page, "Mapa"));
+  await fim(s, "nomes compridos, mapa (congregação)");
+}
+
+// ---------------------------------------------------------------- quem não pode não vê (#163, M-3 do portão)
+// Os botões novos do celular seguem a mesma regra do notebook. Cada caso tem o seu positivo noutra cena (o "Escolher" em acessosLocal, os
+// atalhos em mapaLocal, as pílulas da causa em vagosGeral, a caixa de marcar em assinar). Só a 360 px: a regra não depende da largura.
+const trocando = (caminho, muda) => (estado, metodo, u, corpo) => {
+  const r = responder(estado, metodo, u, corpo);
+  if (r && r.corpo && caminho.test(u.pathname.replace(/^\/api/, ""))) r.corpo = muda(r.corpo);
+  return r;
+};
+async function negAcessos(largura) {
+  if (largura !== 360) return;
+  const rot = "quem não põe o cargo (acessos, congregação)";
+  const s = await abrir("local", largura, { responder: trocando(/^\/estrutura\/acessos$/, (c) => ({ ...c, linhas: (c.linhas || []).map((l) => ({ ...l, podePreencher: false })) })) });
+  ok(await menu(s.page, "Acessos dos cargos"), `${rot}: o menu abre os acessos`);
+  await s.page.waitForSelector(".sv.estrutura .acessos", { timeout: 10000 }).catch(() => null);
+  ok(await visivel(s.page, ".sv.estrutura .acessos button", "Lembrar"), `${rot}: a lista está na tela (o "Lembrar" de quem espera o termo)`);
+  ok(!(await visivel(s.page, ".sv.estrutura .acessos button", "Escolher")), `${rot}: sem "Escolher" no cargo vago`);
+  await fim(s, rot);
+}
+async function negMapa(largura) {
+  if (largura !== 360) return;
+  const rot = "quem não vê o cadastro (mapa, congregação)";
+  const s = await abrir("local", largura, { extra: { mapaComMembros: true }, responder: trocando(/^\/estrutura-mapa\/congregacao\//, (c) => ({ ...c, membros: [], membrosOcultos: true })) });
+  ok(await menu(s.page, "Mapa"), `${rot}: o menu abre o mapa`);
+  await s.page.waitForSelector(".sv.estrutura .mapa .legenda", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(!(await visivel(s.page, ".sv.estrutura .mapa .atalhos button", "")), `${rot}: sem os atalhos dos membros`);
+  ok(!t.includes("nome ao tocar"), `${rot}: a legenda não fala do membro`, t.slice(0, 300));
+  ok(t.includes("só quem vê o cadastro"), `${rot}: a nota de quem vê o cadastro aparece`, t.slice(0, 600));
+  await fim(s, rot);
+}
+async function negMenu(largura) {
+  if (largura !== 360) return;
+  for (const [nivel, itens] of [["local", ["Perfis de acesso", "Áreas e números", "Agenda padrão", "Modelos do termo", "Termos para assinar"]],
+    ["area", ["Perfis de acesso", "Áreas e números", "Termos para assinar"]], ["geral", ["Termos para assinar"]]]) {
+    const s = await abre(nivel, largura);
+    for (const item of itens) ok(!(await menu(s.page, item)), `o menu do celular (${nivel}, sem ser Presidente nem Sec. Geral) não tem "${item}"`);
+    await fim(s, `o menu do celular (${nivel})`);
+  }
+}
+async function negAssinar(largura) {
+  if (largura !== 360) return;
+  const rot = "termo que ainda espera a pessoa (assinar)";
+  const s = await abre("geral", largura, { presidente: true });
+  ok(await menu(s.page, "Termos para assinar"), `${rot}: o menu abre os termos para assinar`);
+  ok(await clicar(s.page, ".sv.estrutura .lote .filtro button", "Esperando a pessoa"), `${rot}: escolhe "Esperando a pessoa"`);
+  ok(await linhasVisiveis(s.page, ".sv.estrutura .lote .lista-cel li") === 2, `${rot}: os 2 que esperam a pessoa na tela`);
+  ok(await linhasVisiveis(s.page, ".sv.estrutura .lote .lista-cel .cx") === 0, `${rot}: sem caixa de marcar (não está pronto)`);
+  ok(!(await visivel(s.page, ".sv.estrutura .lote button", "Marcar todos")) && !(await visivel(s.page, ".sv.estrutura .lote button", "~com a minha senha")),
+    `${rot}: sem "Marcar todos" e sem o botão de assinar`);
+  await fim(s, rot);
+}
+async function negVagos(largura) {
+  if (largura !== 360) return;
+  const rot = "a área (cargos vagos)";
+  const s = await abre("area", largura);
+  ok(await clicar(s.page, ".sv.estrutura .painel button.abre", ""), `${rot}: o número dos vagos do painel abre os cargos vagos`);
+  await s.page.waitForSelector(".sv.estrutura .vagos .lista-cel", { timeout: 10000 }).catch(() => null);
+  ok(await linhasVisiveis(s.page, ".sv.estrutura .vagos .lista-cel li") === 3, `${rot}: os 3 vagos na tela`);
+  ok(!(await visivel(s.page, ".sv.estrutura .vagos .filtro button", "")), `${rot}: sem as pílulas da causa (só a Geral)`);
+  await fim(s, rot);
+}
+
 // ---------------------------------------------------------------- o notebook: o que já existia continua
 async function notebook() {
   const L = 1280;
@@ -459,5 +595,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   termos: [termosLocal, assinar, guardadosGeral, guardadosArea, modeloNovo],
   acessos: [acessosLocal, acessosArea, perfis, semCargo],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
-  resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes]
+  resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
+  longos: [longosTermos, longosAcessos, longosOutras],
+  negativos: [negAcessos, negMapa, negMenu, negAssinar, negVagos]
 }, notebook);

@@ -213,6 +213,8 @@ function responder(estado, metodo, u, corpo) {
   if (m && metodo === "POST") { registra(); return json({ nome: "Lia Teste", sessoesEncerradas: 0 }); }
   if (p === "/estrutura-igrejas/areas") { registra(); return json(AREAS); }
   if (p === "/estrutura/vagos" && estado.nivel === "geral") { registra(); return json(VAGOS_GERAL); }
+  // a área vê os mesmos vagos, sem as pílulas da causa (só a Geral as tem): o caso negativo da prova
+  if (p === "/estrutura/vagos" && estado.nivel === "area") { registra(); return json({ ...VAGOS_GERAL, nivel: "area", onde: "a Área 2" }); }
   m = /^\/estrutura-mapa\/congregacao\/(\d+)$/.exec(p);
   if (m && estado.mapaComMembros) { registra(); return json(mapaComMembros(Number(m[1]))); }
   if (p === "/estrutura-mapa/contagem") { registra(); return json(contagem(estado.nivel)); }
@@ -234,4 +236,15 @@ function responder(estado, metodo, u, corpo) {
   return base.responder(estado, metodo, u, corpo);
 }
 
-module.exports = { responder };
+// os nomes do tamanho real (#163, I-4 do portão): as mesmas respostas, com "Teste" e "Vila Nova" trocados por nomes compridos, também
+// inventados. É com eles que o medidor de corte do grupo "longos" confere que nada sai com "…" a 360 px.
+const LONGOS = [[/ Teste\b/g, " das Chagas Albuquerque Cavalcante"], [/Vila Nova/g, "Residencial Jardim das Palmeiras"]];
+function responderLongos(estado, metodo, u, corpo) {
+  const r = responder(estado, metodo, u, corpo);
+  if (!r || !r.corpo || typeof r.corpo !== "object") return r;
+  let j = JSON.stringify(r.corpo);
+  for (const [de, para] of LONGOS) j = j.replace(de, para);
+  return { ...r, corpo: JSON.parse(j) };
+}
+
+module.exports = { responder, responderLongos };

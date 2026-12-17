@@ -452,4 +452,68 @@ module.exports = async function provarLancamentos(f) {
   t = await textoTela(page);
   ok(t.includes("Vendo As 7 da Área 2") && t.includes("Em dia: 5 de 7"), "área, celular: \"As 7 da Área 2\" no botão (o desenho do celular) e as em dia", t.slice(0, 300));
   await fechar(s, "lançamentos, a área no celular");
+
+  // ================= #187 (17/12/2026): por que não se lança, antes da digitação =================
+  // 1) a congregação sem bloco entregue: a planilha vem vazia (sem a próxima folha); a tela diz o porquê e o caminho de cada nível (os textos de
+  //    vazios.ts), no notebook e no celular, e não oferece nada para digitar nem salvar;
+  // 2) a produção antes da virada: o servidor manda o dia em que se começa (lancaAPartirDe) e a tela avisa antes da digitação; a homologação (o
+  //    padrão destes dados, 02/12/2026) continua lançando.
+  const SEM_BLOCO = "Vila Nova está sem bloco de recibo agora.";
+  const CAMINHO = {
+    local: "Para receber um bloco, fale com a Tesouraria Geral. Quando ele chegar, as folhas aparecem aqui.",
+    geral: "Para entregar um bloco, use “Registrar saída”, no livro de entrada e saída (Blocos de recibo). Depois da entrega, as folhas aparecem aqui.",
+    area: "Os blocos saem da Tesouraria Geral. Quando um chegar a esta congregação, as folhas dele aparecem aqui."
+  };
+  const VIRADA = "Os lançamentos começam em 01/01/2027.";
+  const campos = (page) => page.evaluate(() => document.querySelectorAll("#financeiroRaiz .planilha input, #financeiroRaiz .planilha select, #financeiroRaiz .cartao input, #financeiroRaiz .comp input").length);
+  async function areaEmVilaNova(s2) {
+    await irLancamentos(s2, `${P}/area`);
+    const achar = () => s2.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button.fila, #financeiroRaiz button.celula, #financeiroRaiz button.etq")]
+      .find((x) => x.textContent.includes("Vila Nova")); if (b) b.click(); return !!b; });
+    const g = pedidos(s2.api, P).length;
+    if (!(await achar())) { await clicar(s2.page, "Tudo da área (7)"); await achar(); }
+    const gp = await esperarPedido(s2.api, P, "GET", g);
+    await calmo(s2.page);
+    return gp;
+  }
+  /** abre Lançamentos de Vila Nova em cada nível (a Geral escolhe em "Lançando por"; a área abre pela lista) */
+  async function vilaNova(nivel, disp, opcoes) {
+    const s2 = await abrir(nivel, disp, opcoes);
+    const gp = nivel === "geral" ? await geralEmVilaNova(s2) : nivel === "area" ? await areaEmVilaNova(s2) : (await irLancamentos(s2), true);
+    return { s2, aberta: !!gp };
+  }
+  for (const disp of ["notebook", "celular"]) {
+    for (const nivel of ["local", "geral", "area"]) {
+      const { s2, aberta } = await vilaNova(nivel, disp, { semBloco: true });
+      t = await textoTela(s2.page);
+      ok(aberta && t.includes(SEM_BLOCO) && t.includes(CAMINHO[nivel]), `#187 sem bloco, ${nivel} no ${disp}: o porquê e o caminho`, t.slice(0, 600));
+      ok(!t.includes("Salvar (Ctrl + S)") && !/Lançar a \d/.test(t) && !t.includes("Nada lançado em") && (await campos(s2.page)) === 0,
+        `#187 sem bloco, ${nivel} no ${disp}: nada para digitar nem salvar`, t.slice(0, 400));
+      ok(!t.includes(VIRADA), `#187 sem bloco, ${nivel} no ${disp}: na homologação, sem o aviso da virada`);
+      if (disp === "celular") await semCortes(ok, s2.page, `#187 sem bloco, ${nivel} no celular`);
+      await foto(s2.page, `187-sem-bloco-${nivel}-${disp}`);
+      await fechar(s2, `#187, sem bloco (${nivel}, ${disp})`);
+    }
+    for (const nivel of ["local", "geral"]) {
+      const { s2, aberta } = await vilaNova(nivel, disp, { producao: true });
+      t = await textoTela(s2.page);
+      ok(aberta && t.includes(VIRADA) && t.includes("O que é de 2026 já está no saldo de abertura."), `#187 produção antes da virada, ${nivel} no ${disp}: o aviso antes da digitação`, t.slice(0, 500));
+      ok(!t.includes("Salvar (Ctrl + S)") && !/Lançar a \d/.test(t) && (await campos(s2.page)) === 0, `#187 produção antes da virada, ${nivel} no ${disp}: nada para digitar nem salvar`, t.slice(0, 400));
+      ok(!pedidos(s2.api, `${P}/salvar`, "POST").length, `#187 produção antes da virada, ${nivel} no ${disp}: nada vai ao servidor`);
+      if (disp === "celular") await semCortes(ok, s2.page, `#187 produção antes da virada, ${nivel} no celular`);
+      await foto(s2.page, `187-virada-${nivel}-${disp}`);
+      await fechar(s2, `#187, a virada (${nivel}, ${disp})`);
+    }
+    // na produção, sem bloco: os dois recados (começa em 01/01/2027 e a congregação sem bloco), para a Geral entregar antes da virada
+    const { s2 } = await vilaNova("local", disp, { producao: true, semBloco: true });
+    t = await textoTela(s2.page);
+    ok(t.includes(VIRADA) && t.includes(SEM_BLOCO) && t.includes(CAMINHO.local), `#187 produção sem bloco, local no ${disp}: os dois recados`, t.slice(0, 600));
+    await foto(s2.page, `187-virada-sem-bloco-local-${disp}`);
+    await fechar(s2, `#187, a virada sem bloco (local, ${disp})`);
+    // a homologação continua lançando em dezembro (o padrão destes dados)
+    const h = await vilaNova("local", disp, {});
+    t = await textoTela(h.s2.page);
+    ok(!t.includes(VIRADA) && !t.includes(SEM_BLOCO) && (disp === "notebook" ? t.includes("Salvar (Ctrl + S)") : /Lançar a \d/.test(t)), `#187 homologação, local no ${disp}: lança em dezembro, sem os recados`, t.slice(0, 400));
+    await fechar(h.s2, `#187, a homologação (local, ${disp})`);
+  }
 };

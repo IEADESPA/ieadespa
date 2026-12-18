@@ -4,6 +4,7 @@
 // recusa; justificativa no meio refaz a exclusão com as reuniões certas; o Seminário de novembro não conta para a CLI; o quórum da Magna é só da Câmara; o documento só para
 // quem a Academia esperava; a frequência sem o motivo fora do nível geral; a trilha sem o detalhe; a CEI com a matrícula ativa e o CHM que sobrevive à rematrícula; o papel
 // Global sem "pessoas" não corrige marco; identificador estranho não vira 500.
+const RELOGIO = require("./relogio");
 const L = require("./lib");
 const { ok, fim, q, um, escalar, obterPool, API, path, GERAL, PIN, LIDER } = L;
 const { P, montarCenario, chamarRota } = require("./lib-afm");
@@ -24,7 +25,13 @@ const presenca = (s, m) => chamarRota("RegistrarPresenca/index.js", { metodo: "P
 async function envelhecer(sessaoId) { await q("UPDATE Sessoes SET DataSessao = DATEADD(DAY, @d, CAST(SYSUTCDATETIME() AS DATE)) WHERE SessaoId = @s AND ContaFaltasCLI = 1", { d: -(300 - 7 * ++idade), s: sessaoId }); }
 const encerrarSemData = (sessaoId, token = SEC) => chamarRota("EncerrarReuniao/index.js", { metodo: "POST", binding: { sessaoId }, token, corpo: {} });
 async function encerrar(sessaoId) { await envelhecer(sessaoId); return encerrarSemData(sessaoId); }
-async function reuniao(tipo, presentes) { const s = await abrir(tipo); for (const m of presentes) await presenca(s, m); await encerrar(s.sessaoId); return s.sessaoId; }
+// diaDeAbrir: abre a reunião com o relógio dos roteiros (relogio.js) nesse dia; a presença, o encerramento e a data da sessão seguem no dia de hoje
+async function reuniao(tipo, presentes, diaDeAbrir) {
+  const s = diaDeAbrir ? await RELOGIO.em(diaDeAbrir, () => abrir(tipo)) : await abrir(tipo);
+  for (const m of presentes) await presenca(s, m);
+  await encerrar(s.sessaoId);
+  return s.sessaoId;
+}
 const justificar = (sessaoId, corpo, token = SEC) => chamarRota("JustificarFalta/index.js", { metodo: "POST", binding: { sessaoId }, token, corpo });
 const vigente = (id) => um("SELECT * FROM CLIExclusoesFaltas WHERE MembroId = @id AND ReadmitidaEm IS NULL AND AnuladaEm IS NULL", { id });
 const afmPost = (acao, corpo, token = SEC) => chamarRota("GestaoAFM/index.js", { metodo: "POST", binding: { acao }, token, corpo });
@@ -122,7 +129,12 @@ const afmPost = (acao, corpo, token = SEC) => chamarRota("GestaoAFM/index.js", {
 
   console.log("== o Seminário de novembro conta só para a Academia ==");
   const exAntes = await escalar("SELECT COUNT(*) FROM CLIExclusoesFaltas WHERE MembroId = @m", { m: P.presente });
-  for (let i = 0; i < 3; i++) await reuniao("SEMINARIO_AFM", [P.tesoureiro, P.auxiliar, P.foraCLI, P.reprovado, P.dupla, P.reitor, P.mestre]);   // o Pastor e o Diácono faltam aos três
+  // Desde a Trava 8-B (02/11/2026) o Seminário só se abre em novembro (AbrirReuniao; Regimento Art. 70 §1º): os três abrem num dia de novembro do ano de
+  // hoje, pelo relógio dos roteiros; o resto segue no dia de hoje (a #205: fora de novembro os três eram recusados, e a prova não acontecia)
+  const NOVEMBRO = `${L.hojeBr().slice(0, 4)}-11-28T15:00:00Z`;
+  const seminarios = [];
+  for (let i = 0; i < 3; i++) seminarios.push(await reuniao("SEMINARIO_AFM", [P.tesoureiro, P.auxiliar, P.foraCLI, P.reprovado, P.dupla, P.reitor, P.mestre], NOVEMBRO));   // o Pastor e o Diácono faltam aos três
+  ok(seminarios.every(Boolean), "os três Seminários de novembro abertos", seminarios);
   ok((await escalar("SELECT COUNT(*) FROM CLIExclusoesFaltas WHERE MembroId = @m", { m: P.presente })) === exAntes, "3 Seminários sem o Pastor: nenhuma exclusão da CLI");
   ok((await escalar("SELECT TOP 1 StatusMatricula FROM Matriculas_AFM WHERE MembroId = @m ORDER BY MatriculaId DESC", { m: P.diacono })) === "INATIVA", "…mas o Diácono ausente fica com a matrícula inativa (AFM)");
 

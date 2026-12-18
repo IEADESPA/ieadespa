@@ -6,8 +6,6 @@ const fs = require("fs");
 const path = require("path");
 
 const API = path.join(__dirname, "..", "..");
-// O juntar fichas está no PR #189, aberto em 17/12/2026: a troca dele vem depois da mescla, para não dar conflito (está anotado no PR da #200).
-const ESPERANDO_OUTRO_PR = new Set(["shared/juntarFichasDb.js"]);
 
 function arquivosJs(pasta, saida = []) {
   for (const nome of fs.readdirSync(pasta, { withFileTypes: true })) {
@@ -23,7 +21,7 @@ test("nenhum rollback() direto na API: só o desfazerTransacao do shared/transac
   const achados = [];
   for (const arquivo of arquivosJs(API)) {
     const relativo = path.relative(API, arquivo).split(path.sep).join("/");
-    if (relativo === "shared/transacao.js" || ESPERANDO_OUTRO_PR.has(relativo)) continue;
+    if (relativo === "shared/transacao.js") continue;
     fs.readFileSync(arquivo, "utf8").split(/\r?\n/).forEach((linha, i) => {
       if (/\.rollback\s*\(/.test(linha)) achados.push(`${relativo}:${i + 1}`);
     });

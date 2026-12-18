@@ -60,16 +60,16 @@ const r39Sit = (p, s, t) => r18Etiq(p, t || R39_SIT[s][0], R39_SIT[s][1]);
 // a sigla do departamento num quadradinho
 const r39Sigla = (p, s, t = 34) => `<span style="width:${t}px;height:${t}px;border-radius:9px;flex:none;background:${mc(p, 'departamentos').fundo};color:${r39Cor(p)};display:flex;align-items:center;justify-content:center;font-size:${t > 30 ? 10.5 : 9.5}px;font-weight:800;letter-spacing:-.02em">${s}</span>`;
 // de onde vem o número: 'cad' do cadastro (não se digita), 'ant' do mês anterior (confira), 'soma' (o sistema soma)
-const R39_ORIG = { cad: ['do cadastro', 'cadeado', 'azul'], ant: ['do mês anterior', 'relogio', 'ouro'], soma: ['soma', 'mais', 'verde'], dom: ['dos domingos', 'calendario', 'verde'] };
+const R39_ORIG = { cad: ['do cadastro', 'cadeado', 'azul'], ant: ['do mês anterior', 'relogio', 'ouro'], soma: ['soma', 'mais', 'verde'], dom: ['dos domingos', 'calendario', 'verde'], calc: ['pela regra', 'cadeado', 'roxo'] };
 const r39Orig = (p, o, curto) => { const x = R39_ORIG[o]; const T = R17_TONS[x[2]]; return `<span style="display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 6px;border-radius:9px;font-size:10.5px;font-weight:700;white-space:nowrap;flex:none;background:${p.e ? T[2] : T[0]};color:${p.e ? T[3] : T[1]}">${ic(x[1], p.e ? T[3] : T[1], 11, 2.4)}${curto ? '' : x[0]}</span>`; };
 // um campo de número: [rótulo, valor, origem, tipo ('n' número, 'r' dinheiro)]; o = { erro, foco, mudou: valor antigo, cel }
 function r39Num(p, x, o = {}) {
   const [rot, v, orig, tipo] = x, din = tipo === 'r';
   const val = v === '' ? '' : din ? r18R(v) : String(v);
-  const fixo = orig === 'cad' || orig === 'soma' || orig === 'dom';
+  const fixo = orig === 'cad' || orig === 'soma' || orig === 'dom' || orig === 'calc';
   const borda = o.erro ? `1.5px solid ${m8Verm(p)}` : o.foco ? '2px solid #FFB800' : fixo ? `1px dashed ${p.campoBorda}` : `1px solid ${p.campoBorda}`;
   const mudou = o.mudou !== undefined ? `<span style="font-size:11.5px;color:${p.suave};text-decoration:line-through;margin-right:6px">${din ? r18R(o.mudou) : o.mudou}</span>` : '';
-  return `<div style="display:flex;flex-direction:column;gap:3px;min-width:0"><div style="display:flex;align-items:center;gap:5px;min-width:0;height:18px"><span style="font-size:12px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0">${rot}</span>${orig ? r39Orig(p, orig, 1) : ''}</div><span style="height:${o.cel ? 38 : 34}px;border:${borda};border-radius:8px;box-sizing:border-box;background:${fixo ? 'transparent' : p.campo};display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 10px;font-size:14px;font-weight:${fixo ? 700 : 600};color:${p.titulo};font-variant-numeric:tabular-nums">${fixo && orig === 'cad' ? `<span style="margin-right:auto;display:flex">${ic('cadeado', p.suave, 13, 2)}</span>` : ''}${mudou}${val}</span></div>`;
+  return `<div style="display:flex;flex-direction:column;gap:3px;min-width:0"><div style="display:flex;align-items:center;gap:5px;min-width:0;height:18px"><span style="font-size:12px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0">${rot}</span>${orig ? r39Orig(p, orig, 1) : ''}</div><span style="height:${o.cel ? 38 : 34}px;border:${borda};border-radius:8px;box-sizing:border-box;background:${fixo ? 'transparent' : p.campo};display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 10px;font-size:14px;font-weight:${fixo ? 700 : 600};color:${p.titulo};font-variant-numeric:tabular-nums">${fixo && (orig === 'cad' || orig === 'calc') ? `<span style="margin-right:auto;display:flex">${ic('cadeado', p.suave, 13, 2)}</span>` : ''}${mudou}${val}</span></div>`;
 }
 // uma linha de campos (grade)
 const r39Grade = (p, L, cols, o = {}) => `<div style="display:grid;grid-template-columns:repeat(${cols || L.length},minmax(0,1fr));gap:${o.cel ? 8 : 10}px">${L.map((x, i) => r39Num(p, x, Object.assign({ cel: o.cel }, (o.campo || {})[i] || {}))).join('')}</div>`;
@@ -104,8 +104,8 @@ const R39_VN = {
   acoes: [['Casas visitadas', 12], ['Jovens evangelizados', 9], ['Orações normais', 4, 'ant'], ['Extras', 1]],
   eventos: [['Local', 1], ['Área', 0], ['Geral', 1]],
   integ: [['Conversão', 2], ['Reconciliação', 1], ['De outra igreja', 0]],
-  din: [['Contribuintes', 14, 'ant'], ['Mensalidades', 140, '', 'r'], ['Ofertas', 60, '', 'r'], ['Campanhas', 0, '', 'r'], ['Outros', 0, '', 'r']],
-  total: 200, geral: 50, local: 150
+  din: [['Contribuintes', 14, 'ant'], ['Mensalidades', 140, 'calc', 'r'], ['Ofertas de culto', 60, '', 'r'], ['Campanhas', 0, '', 'r'], ['Outros', 0, '', 'r']],
+  total: 200, geral: 50, local: 150, regra: '25% do total'
 };
 const R39_ARQ_G = ['pix-geral.jpg', 'Pix · R$ 50,00 · 05/03'], R39_ARQ_L = ['pix-local.jpg', 'Pix · R$ 150,00 · 05/03'];
 // os 8 de Vila Nova no painel do dirigente: [sigla, nome, quem preenche, situação, o que falta ou quando]

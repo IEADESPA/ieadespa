@@ -11,7 +11,7 @@ const pasta = __dirname;
 let html = fs.readFileSync(path.join(pasta, 'propostas-r38', 'index.html'), 'utf8');
 const t = (a, b, todos) => { if (!html.includes(a)) throw new Error('não achei: ' + a.slice(0, 90)); html = todos ? html.split(a).join(b) : html.replace(a, () => b); };
 const antes = Buffer.byteLength(html);
-const FONTES = ['r39-base.js', 'r39-mes.js', 'r39-resto.js', 'r39-lista.js'];
+const FONTES = ['r39-base.js', 'r39-mes.js', 'r39-resto.js', 'r39-ajuste.js', 'r39-lista.js'];
 const ler = f => fs.readFileSync(path.join(pasta, f), 'utf8');
 const fontes39 = FONTES.map(ler).join('\n');
 const fontesMod3 = fs.readdirSync(pasta).filter(f => /^r3[234569]-.*[.]js$/.test(f) || ['r37-endereco.js', 'r37-modelo.js', 'r37-lista-mod3.js'].includes(f)).map(ler).join('\n');

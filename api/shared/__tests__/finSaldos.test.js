@@ -194,3 +194,27 @@ describe("#159: a linha de acerto da reabertura no extrato", () => {
     expect(e.saldo).toBe(-c(30));
   });
 });
+
+describe("#137: a despesa comum paga (ou reposta) sai do caixa da congregação", () => {
+  // a luz de Vila Nova (r38): R$ 180,00 com R$ 150,00 no caixa; a Geral paga a conta inteira e o caixa fica em −R$ 30,00, a recompor
+  const LUZ = { id: 21, dia: "2027-02-12", valor: c(180), tipo: "Luz", detalhe: "conta de janeiro", quemPaga: "GERAL" };
+  test("a luz paga pela Geral: uma linha no dia do pagamento, depois das outras do dia; o caixa fica negativo", () => {
+    const e = s.extrato({ abertura: null, pix: [{ dia: "2027-02-12", valor: c(150), n: 2 }], entregas: [], partes: [], despesas: [LUZ] });
+    expect(e.linhas.map((l) => l.tipo)).toEqual(["pix", "despesa"]);
+    expect(e.linhas[1]).toMatchObject({ titulo: "Luz · conta de janeiro", detalhe: "a Geral pagou", detalheLocal: "a Geral pagou", valor: -c(180),
+      saldo: -c(30), dia: "12/02" });
+    expect(e.saldo).toBe(-c(30));
+    expect(e.ultimo).toEqual({ tipo: "despesa", dia: "2027-02-12", valor: -c(180) });
+    expect(s.itemDaLista({ id: 1, nome: "Vila Nova", extrato: e, comEla: 0, atrasado: false })).toMatchObject({ naGeral: -c(30), falta: true,
+      ultimo: "12/02 · despesa: − R$ 180,00" });
+  });
+  test("a que a congregação já pagou: reposta a ela", () => {
+    const e = s.extrato({ abertura: { valor: c(200), dia: "2027-01-01" }, pix: [], entregas: [], partes: [],
+      despesas: [{ id: 22, dia: "2027-02-10", valor: c(50), tipo: "Limpeza", detalhe: "produtos de limpeza", quemPaga: "CONGREGACAO" }] });
+    expect(e.linhas[1]).toMatchObject({ tipo: "despesa", titulo: "Limpeza · produtos de limpeza", detalhe: "reposta à congregação", valor: -c(50), saldo: c(150) });
+  });
+  test("sem despesa (a chamada de antes, sem a lista): o extrato não muda", () => {
+    const e = s.extrato({ abertura: null, pix: [{ dia: "2027-02-12", valor: c(150), n: 2 }], entregas: [], partes: [] });
+    expect(e.saldo).toBe(c(150));
+  });
+});

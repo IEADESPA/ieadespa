@@ -21,9 +21,10 @@ const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const c = (v) => L.centavosDoBanco(v) || 0;
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
-/** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, partes, acertos, comEla, atrasado } */
+/** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, partes, acertos, despesas, comEla,
+ *  atrasado }. pool: o pool, ou { request } de uma transação (a despesa paga lê o caixa dentro da dela, #137) */
 async function livros(pool, ids) {
-  const mapa = new Map(ids.map((id) => [id, { abertura: null, pix: [], entregas: [], partes: [], acertos: [], comEla: 0, atrasado: false }]));
+  const mapa = new Map(ids.map((id) => [id, { abertura: null, pix: [], entregas: [], partes: [], acertos: [], despesas: [], comEla: 0, atrasado: false }]));
   if (!ids.length) return mapa;
   const r = await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).input("agora", sql.Date, L.mesDe(hojeBrasilia())).query(`
     DECLARE @c TABLE (Id INT PRIMARY KEY);
@@ -44,8 +45,12 @@ async function livros(pool, ids) {
              THEN 1 ELSE 0 END AS Atrasado
     FROM @c c;
     -- #159: o acerto da reabertura (a parte da Geral que mudou no novo fechamento: a diferença volta à congregação ou sai dela)
-    SELECT a.AcertoId, a.CongregacaoId, a.Dia, a.Mes, a.Diferenca FROM FinMesesAcertos a WHERE a.Diferenca <> 0 AND a.CongregacaoId IN (SELECT Id FROM @c);`);
-  const [aberturas, pix, repasses, resumo, acertos] = r.recordsets;
+    SELECT a.AcertoId, a.CongregacaoId, a.Dia, a.Mes, a.Diferenca FROM FinMesesAcertos a WHERE a.Diferenca <> 0 AND a.CongregacaoId IN (SELECT Id FROM @c);
+    -- #137: a despesa comum paga pela Geral (ou reposta à congregação que já tinha pagado) sai do caixa no dia do pagamento; a fixa, não
+    SELECT d.DespesaId, d.CongregacaoId, d.PagoDia, d.Valor, t.Nome AS Tipo, d.Detalhe, d.QuemPaga FROM FinDespesas d
+      JOIN FinDespesaTipos t ON t.TipoId = d.TipoId
+      WHERE d.Situacao = N'PAGA' AND d.Jeito = N'COMUM' AND d.CongregacaoId IN (SELECT Id FROM @c);`);
+  const [aberturas, pix, repasses, resumo, acertos, despesas] = r.recordsets;
   const de = (x) => mapa.get(Number(x.CongregacaoId));
   for (const x of aberturas) de(x).abertura = { valor: c(x.Valor), dia: abertura.DIA_DA_ABERTURA };
   for (const x of pix) de(x).pix.push({ dia: iso(x.Dia), valor: c(x.Valor), n: Number(x.N) });
@@ -66,6 +71,7 @@ async function livros(pool, ids) {
     livro.atrasado = Number(x.Atrasado) === 1;
   }
   for (const x of acertos) de(x).acertos.push({ id: Number(x.AcertoId), dia: iso(x.Dia), mes: iso(x.Mes).slice(0, 7), valor: -c(x.Diferenca) });
+  for (const x of despesas) de(x).despesas.push({ id: Number(x.DespesaId), dia: iso(x.PagoDia), valor: c(x.Valor), tipo: x.Tipo, detalhe: x.Detalhe, quemPaga: x.QuemPaga });
   return mapa;
 }
 
@@ -114,13 +120,15 @@ async function numerosDaGeral(pool) {
               FROM FinRepasses r WHERE r.Situacao = N'ACEITO' GROUP BY r.CongregacaoId, r.Mes) t) AS PartesCentavos,
            -- #159: os acertos da reabertura (a parte da Geral refeita no novo fechamento: a diferença muda de lado)
            (SELECT SUM(a.Diferenca) FROM FinMesesAcertos a) AS Acertos,
+           -- #137: a despesa comum paga (ou reposta) saiu da conta geral e do que é das congregações
+           (SELECT SUM(d.Valor) FROM FinDespesas d WHERE d.Situacao = N'PAGA' AND d.Jeito = N'COMUM') AS DespesasComuns,
            (SELECT COUNT(*) FROM Congregacoes WHERE Ativa = 1) AS Congregacoes,
            (SELECT SUM(m.Valor) FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
               WHERE ${centrosDb.DO_TESOURO} AND (m.Tipo = 'SAIDA' OR (m.Tipo = 'ESTORNO'
                 AND EXISTS (SELECT 1 FROM FinMovimentosCentro s WHERE s.MovimentoId = m.EstornoDeId AND s.Tipo = 'SAIDA')))) AS SaidasGerais`)).recordset[0];
   const partes = (Number(x.PartesCentavos) || 0) + c(x.Acertos);
   return regra.numerosDaGeral({
-    dasCongregacoes: c(x.AberturasCongregacoes) + c(x.Pix) + c(x.Entregue) - partes,
+    dasCongregacoes: c(x.AberturasCongregacoes) + c(x.Pix) + c(x.Entregue) - partes - c(x.DespesasComuns),
     nCongregacoes: Number(x.Congregacoes) || 0,
     // os 60% de cada repasse são da Geral desde que ela o confere (a decisão de 11/12/2026, com o rateio por repasse): o r26 bate com os centros a
     // qualquer momento do mês. O rateio não entra: ele só divide o que já é da Geral entre o Presidente, o Tesouro Geral e a Convenção (e o estorno

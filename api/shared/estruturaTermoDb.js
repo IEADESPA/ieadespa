@@ -8,7 +8,7 @@
 //  - o Presidente e o Secretário Geral (pelo mandato vigente do cargo da Geral): todos os termos, para assinar em lote, e o PDF de todos;
 //  - qualquer um com o QR: a página pública, sem CPF nem endereço.
 // O termo fora do alcance responde igual ao que não existe (404). Nada de consulta dentro de laço (api/CLAUDE.md, regra 1): cada lista é uma consulta.
-const { sql } = require("./db");
+const { sql, desfazerTransacao } = require("./db");
 const { diaBrasiliaSql, relogioBrasiliaSql } = require("./dataBrasilia");
 const auth = require("./auth");
 const regras = require("./estruturaTermo");
@@ -194,7 +194,7 @@ async function aceitar(pool, { t, senha, aparelho, balcao, atendente, hoje }) {
     const acesso = await acessoPeloCargo.lerAcessoDoAceite(pool, t.mandatoId, hoje);
     return { aceitoEm: regras.quando(r.recordset[0].AceitoEm), codigo: t.codigo, aparelho, resumoCurto: regras.resumoCurto(resumo), acesso };
   } catch (e) {
-    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    await desfazerTransacao(tx);
     throw e;
   }
 }
@@ -329,7 +329,7 @@ async function assinarLote(pool, membroId, pedido, aparelho, hoje) {
     await tx.commit();
     return { assinados: assinados.length, deFora: pedido.termoIds.length - assinados.length };
   } catch (e) {
-    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    await desfazerTransacao(tx);
     throw e;
   }
 }
@@ -460,7 +460,7 @@ async function criarModelo(pool, visao, pedido, hoje) {
     await tx.commit();
     return { chave, nome: pedido.nome, quemUsa, cargos: nomes, aceitos: escolhidos.reduce((n, c) => n + (Number(c.Aceitos) || 0), 0), ano };
   } catch (e) {
-    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    await desfazerTransacao(tx);
     // o mesmo nome criado por outro no mesmo instante (o índice único da 434)
     if (e && (e.number === 2627 || e.number === 2601)) return recusa(409, "Já existe um modelo com esse nome.");
     throw e;
@@ -484,7 +484,7 @@ async function salvarModelo(pool, visao, chave, texto) {
     await tx.commit();
     return { salvo: true };
   } catch (e) {
-    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    await desfazerTransacao(tx);
     throw e;
   }
 }

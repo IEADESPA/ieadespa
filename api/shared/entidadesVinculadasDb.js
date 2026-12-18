@@ -1,6 +1,7 @@
 // shared/entidadesVinculadasDb.js — v9.1: Entidades vinculadas. O banco (migração 165); a regra pura está em entidadesVinculadas.js.
 // Toda escrita que muda de etapa é condicional (WHERE Status = o esperado): dois pedidos ao mesmo tempo, um só passa; o outro recebe "mudou enquanto isso".
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const ev = require("./entidadesVinculadas");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
@@ -21,11 +22,11 @@ async function emTransacao(pool, fazer) {
   await t.begin();
   try {
     const r = await fazer(t, () => new sql.Request(t));
-    if (r && r.sucesso === false) { await t.rollback(); return r; }
+    if (r && r.sucesso === false) { await desfazerTransacao(t); return r; }
     await t.commit();
     return r;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }

@@ -12,6 +12,7 @@
 // fica na Geral, para sair de novo só com elas (a saída guarda a faixa entregue); a folha sem destino antes dela continua com a congregação.
 // Cada folha guarda a entrega que a usou (FinFolhas.SaidaId); a entrada guarda a saída que fecha e, na parcial, a faixa que voltou livre (201).
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const auth = require("./auth");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { obterTrava } = require("./financeiroSeguro");
@@ -54,11 +55,6 @@ function pedidoNaTransacao(t) {
   const consultar = pedido.query.bind(pedido);
   pedido.query = (texto, ...resto) => consultar(`SET XACT_ABORT ON;\n${texto}`, ...resto);
   return pedido;
-}
-
-async function fecharTransacao(t, ok) {
-  // quando o próprio banco já desfez a transação (o XACT_ABORT), o mssql já devolveu a conexão: o rollback falha calado
-  try { if (ok) await t.commit(); else await t.rollback(); } catch (e) { if (ok) throw e; }
 }
 
 // A última saída do bloco no livro (regra de 24/11/2026: o bloco pode sair mais de uma vez): a entrega em curso, quando ele está entregue. Lida

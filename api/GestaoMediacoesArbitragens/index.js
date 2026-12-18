@@ -33,6 +33,7 @@ const { membroAutorizadoNoOrgaoLocal } = require("../shared/escopo");
 const { validarOrgaoProcesso } = require("../shared/disciplinar");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const storage = require("../shared/storage");
 const mediacaoArbitragem = require("../shared/mediacaoArbitragem");
 const { hojeBrasilia, diaBrasilia } = require("../shared/dataBrasilia");
@@ -86,7 +87,7 @@ async function registrarDecisao(pool, { mediacaoId, instrumento, partes, decisao
   const transacao = new sql.Transaction(pool);
   await transacao.begin();
   const rq = () => new sql.Request(transacao);
-  const desfazer = async () => { try { await transacao.rollback(); } catch { /* já encerrada */ } };
+  const desfazer = async () => { await desfazerTransacao(transacao); };
   try {
     const m = (await rq().input("id", sql.Int, mediacaoId).query(`SELECT * FROM MediacoesArbitragens WITH (UPDLOCK, HOLDLOCK) WHERE MediacaoId = @id`)).recordset[0];
     if (!m || !aguardaDecisao(m, instrumento)) {

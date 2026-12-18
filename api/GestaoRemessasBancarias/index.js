@@ -23,6 +23,7 @@
 const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const storage = require("../shared/storage");
 const cnab240 = require("../shared/cnab240");
 const { idOpcional, obterTrava } = require("../shared/financeiroSeguro");
@@ -109,13 +110,13 @@ module.exports = async function (context, req) {
     const barrados = [];
     try {
       if (!(await obterTrava(r, "RemessaBancaria"))) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 409, body: { sucesso: false, mensagem: "Já existe uma geração de remessa em andamento — aguarde e confira a lista de remessas antes de tentar de novo." } };
         return;
       }
       // Segunda trava: quem paga na mão, confirma retorno ou gera outra remessa lê o mesmo saldo — um de cada vez.
       if (!(await obterTrava(r, "PagamentoSaida"))) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 409, body: { sucesso: false, mensagem: "Há um pagamento ou um retorno de banco em andamento — aguarde alguns segundos e tente de novo." } };
         return;
       }
@@ -139,7 +140,7 @@ module.exports = async function (context, req) {
         ORDER BY s.SaidaId
       `);
       if (candidatas.recordset.length === 0) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: "Nenhuma Saída aprovada elegível — confira se há solicitações aprovadas ainda fora de remessa.", barrados: [] } };
         return;
       }
@@ -163,7 +164,7 @@ module.exports = async function (context, req) {
         });
       }
       if (pagamentos.length === 0) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = {
           status: 200,
           body: { sucesso: false, mensagem: `Nenhuma das ${barrados.length} Saída(s) aprovada(s) pôde entrar na remessa — veja o motivo de cada uma e resolva antes de gerar de novo.`, barrados }
@@ -202,7 +203,7 @@ module.exports = async function (context, req) {
         dadosDepois: { numeroSequencial, totalRegistros: pagamentos.length, valorTotal, barrados: barrados.map(b => ({ saidaId: b.saidaId, codigos: b.motivos.map(m => m.codigo) })) }
       });
     } catch (erro) {
-      try { await transaction.rollback(); } catch (e2) { /* já pode ter sido revertida */ }
+      await desfazerTransacao(transaction);
       // Rede do banco (UX_RemessaItens_SaidaViva e UX_RemessasBancarias_Numero, migração 129): se, apesar da trava, um pagamento já estiver numa remessa viva ou o número do arquivo
       // já existir, o banco recusa — e a transação inteira volta. Não é falha técnica: é "alguém gerou antes".
       if (violouUnicidade(erro)) {
@@ -251,7 +252,7 @@ module.exports = async function (context, req) {
     await transaction.begin();
     try {
       if (!(await obterTrava(r, "PagamentoSaida"))) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 409, body: { sucesso: false, mensagem: "Há um pagamento ou um retorno de banco em andamento — aguarde alguns segundos e tente de novo." } };
         return;
       }
@@ -261,19 +262,19 @@ module.exports = async function (context, req) {
         WHERE ri.RemessaItemId = @itemId AND ri.RemessaId = @remessaId`);
       const item = lido.recordset[0];
       if (!item) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: "Item não encontrado nesta remessa." } };
         return;
       }
       if (item.Status !== "DIVERGENTE") {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: "Este item não está com divergência a tratar (já foi tratado ou nunca divergiu)." } };
         return;
       }
       if (resolucao === "RECONHECER_PAGAMENTO") {
         const saida = await conferencia.carregarSaida(execucao, sql, item.SaidaId, { travar: true });
         if (!saida || saida.status !== "APROVADA") {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 200, body: { sucesso: false, mensagem: `Esta Saída está ${saida ? saida.status : "inexistente"} — não dá para reconhecê-la como paga. Use ENCERRAR e trate a devolução do valor pela Tesouraria.` } };
           return;
         }
@@ -281,7 +282,7 @@ module.exports = async function (context, req) {
           .query(`UPDATE SaidasTesouraria SET Status = 'PAGA', PagoPor = @pagoPor, PagoEm = SYSUTCDATETIME(), ComprovantePagamentoUrl = @comprovanteUrl
                   WHERE SaidaId = @saidaId AND Status = 'APROVADA'`);
         if (afetadas(pagou) === 0) {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 200, body: { sucesso: false, mensagem: "A Saída mudou de situação enquanto o item era tratado — atualize a tela." } };
           return;
         }
@@ -295,7 +296,7 @@ module.exports = async function (context, req) {
                 WHERE RemessaItemId = @itemId AND Status = 'DIVERGENTE'`);
       if (afetadas(tratou) === 0) {
         // Rede: o item foi lido com a linha travada, então não deveria falhar; se falhar, nada é gravado (nem a baixa da Saída, quando reconhecida).
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: "Este item mudou de situação enquanto era tratado — atualize a tela." } };
         return;
       }
@@ -309,7 +310,7 @@ module.exports = async function (context, req) {
         body: { sucesso: true, mensagem: resolucao === "RECONHECER_PAGAMENTO" ? "✅ Pagamento reconhecido — a Saída foi marcada como PAGA." : "✅ Item encerrado — a Saída continua aprovada e pode entrar em nova remessa (se passar nas conferências)." }
       };
     } catch (erro) {
-      try { await transaction.rollback(); } catch (e2) { /* já pode ter sido revertida */ }
+      await desfazerTransacao(transaction);
       context.log.error("Falha ao tratar a divergência da remessa:", erro.message);
       context.res = { status: 500, body: { sucesso: false, mensagem: "Falha ao tratar a divergência — nada foi alterado. Avise a equipe técnica." } };
     }

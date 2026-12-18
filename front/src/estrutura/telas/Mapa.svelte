@@ -5,7 +5,8 @@
      - a área e a Geral (r33MapaConta): só a contagem pelo bairro da ficha, sem nome de ninguém; a área vê as congregações dela em verde e as outras em cinza,
        com "Membros por bairro"; a Geral, todas em verde, com "Onde falta igreja".
      PARA CONFERIR (diário F9, itens 12 e 13): sem a busca pelo CEP e número, o ponto começa no meio do bairro ("Na casa" no lugar de "Pelo CEP e número");
-     o desenho sem as ruas e o rio do desenho aprovado. -->
+     o desenho sem as ruas e o rio do desenho aprovado. No celular, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também a
+     legenda, os atalhos da congregação, a camada "Pontos de culto" da Geral, os 5 bairros mais perto da área e as fichas escritas à mão. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -121,7 +122,7 @@
     ? `${b.membros.toLocaleString("pt-BR")} · a igreja mais perto a ${km(b.distanciaKm)}`
     : `${b.membros.toLocaleString("pt-BR")} · a ${km(b.distanciaKm)}${i === 0 ? " da igreja" : ""}`;
   const porBairro = $derived(conta ? (() => {
-    const perto = conta.bairros.filter((b) => !b.longe).slice(0, celular ? 4 : 5);
+    const perto = conta.bairros.filter((b) => !b.longe).slice(0, 5);
     const longe = conta.bairros.find((b) => b.longe);
     return longe ? [...perto, longe] : perto;
   })() : []);
@@ -190,7 +191,7 @@
     <Cartao titulo={`Os membros de ${c.nome}`}>
       <Fatos {celular} linhas={fatosLocal} />
       {#if local!.membrosOcultos}<p class="nota">Cada membro no mapa, com o nome e a casa, só quem vê o cadastro (Membros) da congregação.</p>
-      {:else if !celular && (r.meioDoBairro || r.semBairro)}
+      {:else if r.meioDoBairro || r.semBairro}
         <ul class="atalhos">
           {#if r.meioDoBairro}
             <Linha icone="mapa" tom="ouro" alt={52} quebra titulo={`Conferir os ${r.meioDoBairro} do meio do bairro`} sub="arraste cada alfinete até a casa">
@@ -210,6 +211,7 @@
     {#if celular}
       <Camadas {camadas} {ligadas} ontrocar={trocar} />
       {@render mapaLocal()}
+      {@render legenda("local")}
       {@render cartaoMovendo()}
       {@render cartaoMembros()}
     {:else}
@@ -225,7 +227,7 @@
 {:else if conta}
   {@const k = conta.nivel === "geral" ? "geral" : "area"}
   {@const camadas = k === "geral"
-    ? [{ chave: "cidade", rotulo: "Parauapebas ▾", fixa: true }, { chave: "congregacoes", rotulo: celular ? "Igrejas" : "Congregações" }, ...(celular ? [] : [{ chave: "pontos", rotulo: "Pontos de culto" }]), { chave: "bairros", rotulo: "Por bairro" }]
+    ? [{ chave: "cidade", rotulo: "Parauapebas ▾", fixa: true }, { chave: "congregacoes", rotulo: celular ? "Igrejas" : "Congregações" }, { chave: "pontos", rotulo: "Pontos de culto" }, { chave: "bairros", rotulo: "Por bairro" }]
     : [{ chave: "congregacoes", rotulo: "Congregações" }, { chave: "pontos", rotulo: "Pontos de culto" }, { chave: "bairros", rotulo: "Por bairro" }]}
   {@const desenho = { largura: celular ? 362 : 620, altura: celular ? (k === "area" ? 236 : 246) : 580 }}
   {#snippet mapaConta()}
@@ -237,7 +239,7 @@
     <div class="aviso" role="note"><Icone nome="ajudaQ" tam={17} traco={2} />
       <span>
         {#if k === "area"}<strong>{fichas(conta!.semBairro)} da área sem bairro na lista</strong> não entram na contagem. Cada congregação escolhe o bairro na ficha.
-        {:else}<strong>{fichas(conta!.semBairro)} sem bairro na lista</strong> não entram na contagem{#if !celular && conta!.escritos}{conta!.escritos === conta!.semBairro ? " (escritas à mão antes da lista)" : ` (${fichas(conta!.escritos)} escritas à mão antes da lista)`}{/if}. Passar para a lista em “Bairros da cidade”.{/if}
+        {:else}<strong>{fichas(conta!.semBairro)} sem bairro na lista</strong> não entram na contagem{#if conta!.escritos}{conta!.escritos === conta!.semBairro ? " (escritas à mão antes da lista)" : ` (${fichas(conta!.escritos)} escritas à mão antes da lista)`}{/if}. Passar para a lista em “Bairros da cidade”.{/if}
       </span>
     </div>
   {/snippet}
@@ -263,6 +265,7 @@
     {#if celular}
       <Camadas {camadas} {ligadas} ontrocar={trocar} />
       {@render mapaConta()}
+      {@render legenda(k)}
       {@render nota()}
       {@render lado()}
     {:else}

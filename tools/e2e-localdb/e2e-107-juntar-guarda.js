@@ -300,7 +300,9 @@ async function principal() {
   await q("UPDATE MembroReferencia SET IgrejaAnterior = N'mudou depois da junção' WHERE MembroId = @f", { f: fica });
   await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', @f, N'UPDATE', 971001, DATEADD(minute, 10, SYSUTCDATETIME()))", { f: fica });
   const mex = daLista(await F("geral", "juncoes"), novaId) || {};
-  ok(mex.estado === "MEXEU" && mex.podeDesfazer === false && /^\d{4}-\d{2}-\d{2}$/.test(mex.mexeuEm || ""), "mexeram na ficha que ficou: não dá para desfazer, e o dia em que mexeram", JSON.stringify(mex));
+  // a decisão do responsável de 17/12/2026 (o portão do #141, I4): mexeram na ficha que ficou e a Geral desfaz assim mesmo, vendo o que mudou depois
+  ok(mex.estado === "MEXEU" && mex.podeDesfazer === true && /^\d{4}-\d{2}-\d{2}$/.test(mex.mexeuEm || "") && JSON.stringify(mex.editadosDepois) === JSON.stringify(["Igreja anterior"]),
+    "mexeram na ficha que ficou: a Geral ainda desfaz, e vê o dia e o que mudou depois", JSON.stringify(mex));
   await q("UPDATE JuncoesFichas SET JuntadaEm = DATEADD(day, -31, JuntadaEm) WHERE JuncaoId = @j", { j: novaId });
   const venc = daLista(await F("geral", "juncoes"), novaId) || {};
   ok(venc.estado === "PRAZO" && venc.podeDesfazer === false, "passou dos 30 dias", JSON.stringify(venc));
@@ -338,13 +340,27 @@ async function principal() {
   const jSonda = await F("local", "juntar", { metodo: "POST", corpo: { a: 971202, b: 971203, escolhas: {}, versao: vLimpa } });
   ok(vLimpa && jSonda.status === 409 && jSonda.body.mensagem === limpa.body.mensagem && (await L.um("SELECT COUNT(*) AS n FROM MembroReferencia WHERE MembroId IN (971202, 971203)")).n === 2,
     "e juntar um par fora da lista também é recusado (nada muda)", resumo(jSonda));
-  // 2) a dupla de verdade (na lista): o aviso não diz que é registro; só que é a Geral que junta
-  const daDupla = await F("local", "comparar", { query: { a: 971201, b: 971202 } });
-  ok(daDupla.status === 200 && daDupla.body.podeJuntar === false && tem(textos(daDupla), "Esta dupla só a Secretaria Geral junta: peça à Secretaria Geral.")
-    && !/registro|reservad|disciplin/i.test(textos(daDupla)), "a dupla da lista com registro reservado: \"só a Secretaria Geral junta\", sem dizer por quê", textos(daDupla));
-  // 3) quem tem "disciplina" nas duas fichas continua vendo o motivo
-  const dDisc = await F("localDisc", "comparar", { query: { a: 971201, b: 971202 } });
-  ok(dDisc.status === 200 && tem(textos(dDisc), "registros que só a Secretaria Geral pode juntar"), "quem tem \"disciplina\" vê que é registro reservado", textos(dDisc));
+  // 2) a dupla de verdade (na lista), com registro reservado (#141, a decisão A do responsável, 17/12/2026): fora da Geral, a MESMA resposta de uma dupla
+  //    sem registro reservado — nada impede de juntar e a prévia não conta o que é reservado (nem quando ele está na ficha que sai)
+  await ficha(971204, "Controle Cento Quatro", { criado: "2011-03-03", nasc: "1967-05-05" });
+  await ficha(971205, "CONTROLE CENTO QUATRO", { criado: "2024-03-03", nasc: "1967-05-05" });
+  await ficha(971206, "Saindo Cento Seis", { criado: "2011-03-03", nasc: "1968-06-06" });
+  await ficha(971207, "SAINDO CENTO SEIS", { criado: "2024-03-03", nasc: "1968-06-06" });
+  await q("INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status) VALUES (971207, '2026-01-10', N'EM_ANDAMENTO')");
+  const forma = (r) => JSON.stringify({ status: r.status, podeJuntar: r.body && r.body.podeJuntar, bloqueios: r.body && r.body.bloqueios, iguais: r.body && r.body.iguais,
+    campos: ((r.body && r.body.campos) || []).map((c) => [c.campo, c.pode, c.motivo, c.sugerido]), previa: r.body && r.body.previa,
+    arquivadas: r.body && r.body.arquivadas, descartadas: r.body && r.body.descartadas, papel: r.body && r.body.papel });
+  for (const quem of ["local", "localDisc"]) {
+    const controle = await F(quem, "comparar", { query: { a: 971204, b: 971205 } });
+    const daDupla = await F(quem, "comparar", { query: { a: 971201, b: 971202 } });
+    const naQueSai = await F(quem, "comparar", { query: { a: 971206, b: 971207 } });
+    ok(controle.status === 200 && controle.body.podeJuntar === true && forma(daDupla) === forma(controle),
+      `${quem}: a dupla com registro reservado na ficha que fica responde igual à dupla sem`, `${forma(daDupla)} | ${forma(controle)}`);
+    ok(forma(naQueSai) === forma(controle), `${quem}: com o registro reservado na ficha que sai, também igual (a prévia não o conta)`, `${forma(naQueSai)} | ${forma(controle)}`);
+  }
+  // 3) a Geral continua vendo, na prévia, que a ficha que sai leva outros registros
+  const gSai = await F("geral", "comparar", { query: { a: 971206, b: 971207 } });
+  ok(gSai.status === 200 && ((gSai.body.previa || []).find((p) => p.rotulo === "outros registros") || {}).n >= 1, "a Geral vê na prévia o que vai junto", JSON.stringify(gSai.body.previa));
   // 4) marcada por alguém (fica o rastro: quem marcou e quando), a dupla entra na lista e se compara
   const marca111 = await F("local", "marcar", { metodo: "POST", corpo: { a: 971203, b: 971202, nota: "teste da #111" } });
   const marcada = await F("local", "comparar", { query: { a: 971202, b: 971203 } });
@@ -358,7 +374,272 @@ async function principal() {
   // 7) fora do escopo e inexistente continuam iguais (404), antes da regra da lista
   const inex = await F("local", "comparar", { query: { a: 971201, b: 979999 } });
   ok(inex.status === 404, "inexistente continua 404 (a regra do escopo vem antes)", resumo(inex));
-  await q("DELETE FROM ProcessosDisciplinares WHERE MembroId = 971201");
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== #141: o rastro de \"Fichas repetidas\" no histórico de CADA ficha envolvida ==");
+  // o histórico da ficha (EdicaoFicha → alteracoes) lê a trilha da própria ficha; antes, marcar e "não são a mesma" só gravavam uma linha fora dele, no
+  // número da ficha mais nova, e quem olhava a outra ficha não via nada
+  const historico = async (id) => (((await chamarRota("EdicaoFicha/index.js", { metodo: "GET", token: tok.geral(), binding: { membroId: String(id), acao: "alteracoes" } })).body || {}).itens || []);
+  const linhaDe = async (id, acao) => (await historico(id)).find((i) => i.acao === acao) || null;
+  for (const [id, outra] of [[971202, 971203], [971203, 971202]]) {
+    const m = await linhaDe(id, `Marcada como possível repetida com a ficha ${outra}`);
+    ok(m && m.quem && m.quem.matricula === 971002, `marcar fica no histórico da ${id}, com quem marcou`, JSON.stringify(m));
+    const n = await linhaDe(id, `Anotado: não é a mesma pessoa que a ficha ${outra}`);
+    ok(n && n.quem && n.quem.matricula === 971002, `"não são a mesma" fica no histórico da ${id}, com quem disse`, JSON.stringify(n));
+  }
+  // desfazer (a Geral desfez 971195 ← 971196, acima): a ficha que voltou também conta, não só a que ficou
+  ok(await linhaDe(971195, "Desfez a junção com a ficha 971196"), "desfazer fica no histórico da ficha que ficou");
+  const volta = await linhaDe(971196, "Voltou a ser uma ficha própria: desfeita a junção com a ficha 971195");
+  ok(volta && volta.quem && volta.quem.matricula === 971001, "desfazer fica também no histórico da ficha que voltou, com quem desfez", JSON.stringify(volta));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== #141 (a decisão A): fora da Geral, a dupla com registro reservado se junta como qualquer outra; a Geral é avisada no sino ==");
+  await L.aplicarMigracao(192);
+  // outra pessoa da mesma secretaria (o limite de 10 junções por minuto por pessoa já foi usado acima pela 971002)
+  tok.local2 = () => L.sessao(971003, { via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: [CONG], permissoes: PERM });
+  // quem é a Secretaria Geral (o portão de 17/12, I1): o papel da Geral com escopo de todas recebe o aviso; o mesmo papel com escopo de UMA congregação, não
+  const papelGeral = await L.um("SELECT TOP 1 PapelId FROM Papeis WHERE Nivel = N'GLOBAL' AND (',' + Permissoes + ',') LIKE N'%,pessoas,%' ORDER BY PapelId");
+  await ficha(971220, "Geral Escopo Todas Ficticia", { criado: "2010-01-01", nasc: "1970-01-20" });
+  await ficha(971221, "Geral Escopo Estreito Ficticio", { criado: "2010-01-01", nasc: "1970-01-21" });
+  await q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) VALUES (971220, @p, N'GLOBAL', NULL), (971221, @p, N'CONGREGACAO', @c)", { p: papelGeral.PapelId, c: cong });
+  const recebeu = async (membroId, juncaoId) => (await L.um(`SELECT COUNT(*) AS n FROM Notificacoes WHERE RegraChave = N'JUNCAO_PARA_CONFERIR' AND ReferenciaId = @j
+    AND DestinatarioMembroId = @m`, { j: juncaoId, m: membroId })).n;
+  const pd = async (id) => (await L.um("SELECT COUNT(*) AS n FROM ProcessosDisciplinares WHERE MembroId = @id", { id })).n;
+  const avisos = async (id) => (await L.um(`SELECT COUNT(*) AS n FROM Notificacoes WHERE RegraChave = N'JUNCAO_PARA_CONFERIR' AND ReferenciaTabela = N'JuncoesFichas'
+    AND ReferenciaId = @id`, { id })).n;
+  const daGeral = (await require(L.path.join(L.API, "shared", "notificacoes")).resolverDestinatariosPorPermissao(pool, { permissao: "pessoas", nivel: "GLOBAL", soEscopoGeral: true })).length;
+  const jRes = await juntar("local2", 971201, 971202);
+  const jCtl = await juntar("local2", 971204, 971205);
+  const jSai = await juntar("local2", 971206, 971207);
+  const msg = (r) => String((r.body && r.body.mensagem) || "").replace(/\d{6}/g, "N");
+  const chaves = (r) => Object.keys(r.body || {}).sort().join();
+  ok(jRes.status === 200 && jCtl.status === 200 && jSai.status === 200 && msg(jRes) === msg(jCtl) && msg(jSai) === msg(jCtl) && chaves(jRes) === chaves(jCtl)
+    && chaves(jSai) === chaves(jCtl), "fora da Geral, juntar a dupla com registro reservado: a mesma resposta da dupla sem", `${resumo(jRes)} | ${resumo(jSai)} | ${resumo(jCtl)}`);
+  ok(await pd(971201) === 1 && await pd(971206) === 1 && await pd(971207) === 0, "o registro reservado continua na ficha que fica, ou vai junto para ela");
+  ok(daGeral > 0 && await avisos(jRes.body.juncaoId) === daGeral && await avisos(jSai.body.juncaoId) === daGeral && await avisos(jCtl.body.juncaoId) === 0,
+    "a Secretaria Geral recebe o aviso no sino só das junções que levaram registro reservado (uma pessoa, um aviso)",
+    `geral=${daGeral} res=${await avisos(jRes.body.juncaoId)} sai=${await avisos(jSai.body.juncaoId)} ctl=${await avisos(jCtl.body.juncaoId)}`);
+  const aviso = await L.um(`SELECT TOP 1 Titulo, Mensagem FROM Notificacoes WHERE RegraChave = N'JUNCAO_PARA_CONFERIR' AND ReferenciaId = @id`, { id: jSai.body.juncaoId });
+  ok(aviso && tem(aviso.Mensagem, "971206") && tem(aviso.Mensagem, "971207") && tem(aviso.Mensagem, "(matrícula 971003)")
+    && !/disciplin|cautelar|incidente|abandono|processo/i.test(`${aviso.Titulo} ${aviso.Mensagem}`), "o aviso diz quem juntou e as fichas, sem dizer que registro é", JSON.stringify(aviso));
+  ok(await recebeu(971220, jSai.body.juncaoId) === 1 && await recebeu(971221, jSai.body.juncaoId) === 0 && await recebeu(971003, jSai.body.juncaoId) === 0,
+    "recebe só a Secretaria Geral de verdade (o papel da Geral com escopo de todas); o mesmo papel com escopo de uma congregação e quem juntou, não",
+    `todas=${await recebeu(971220, jSai.body.juncaoId)} estreito=${await recebeu(971221, jSai.body.juncaoId)} quemJuntou=${await recebeu(971003, jSai.body.juncaoId)}`);
+  const avisoRes = await L.um(`SELECT TOP 1 Mensagem FROM Notificacoes WHERE RegraChave = N'JUNCAO_PARA_CONFERIR' AND ReferenciaId = @id`, { id: jRes.body.juncaoId });
+  ok(avisoRes && tem(avisoRes.Mensagem, "depois da junção, ele está na 971201") && !tem(avisoRes.Mensagem, "foi junto") && !tem(avisoRes.Mensagem, "alterada antes"),
+    "com o registro já na ficha que fica, o aviso não diz que algo foi junto", JSON.stringify(avisoRes));
+  // a lista de junções da secretaria não conta o registro reservado no que foi junto; a da Geral conta
+  const itemDe = async (quem, id) => (((await F(quem, "juncoes")).body || {}).itens || []).find((i) => i.juncaoId === id) || null;
+  const lSai = await itemDe("local2", jSai.body.juncaoId), lCtl = await itemDe("local2", jCtl.body.juncaoId), gSaiJ = await itemDe("geral", jSai.body.juncaoId);
+  ok(lSai && lCtl && lSai.registrosMovidos === lCtl.registrosMovidos && JSON.stringify(lSai.previa) === JSON.stringify(lCtl.previa),
+    "na lista de junções da secretaria, a junção com registro reservado aparece igual à sem", `${JSON.stringify(lSai)} | ${JSON.stringify(lCtl)}`);
+  ok(gSaiJ && lSai && gSaiJ.registrosMovidos === lSai.registrosMovidos + 1, "na lista da Geral, o registro que foi junto conta", JSON.stringify(gSaiJ));
+  // o histórico da ficha que ficou (que a secretaria também abre): a linha da junção conta o que foi junto do mesmo jeito que a da dupla sem registro reservado
+  const contaDaLinha = async (id, outra) => JSON.stringify((((await linhaDe(id, `Juntou a ficha ${outra} nesta (fichas repetidas)`)) || {}).mudancas || [])
+    .find((m) => m.campo === "registrosMovidos") || null);
+  ok(await contaDaLinha(971206, 971207) === await contaDaLinha(971204, 971205) && await contaDaLinha(971204, 971205) !== "null",
+    "no histórico da ficha que ficou, a linha da junção igual à da dupla sem registro reservado", `${await contaDaLinha(971206, 971207)} | ${await contaDaLinha(971204, 971205)}`);
+  // a Geral confere e pode desfazer em até 30 dias: o registro volta para a ficha que saiu
+  const dz = await desfazer(jSai.body.juncaoId);
+  ok(dz.status === 200 && await pd(971207) === 1 && await pd(971206) === 0, "a Geral desfaz e o registro reservado volta para a ficha de onde veio", resumo(dz));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== #141 (o portão de 17/12): as outras tabelas reservadas, o que é sensível sem nome e a exclusão julgada respondem igual fora da Geral ==");
+  // outras pessoas (o limite de 10 junções e desfazer por minuto por pessoa)
+  tok.local3 = () => L.sessao(971004, { via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: [CONG], permissoes: PERM });
+  tok.geral2 = () => L.sessao(971005, { via: "SENHA", fator: fator(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: PERM });
+  const par = async (base, nome, nasc) => { await ficha(base, nome, { criado: "2011-03-03", nasc }); await ficha(base + 1, nome.toUpperCase(), { criado: "2024-03-03", nasc }); };
+  await par(971244, "Controle Quarenta Quatro", "1971-01-01");
+  await par(971230, "Cautelar Trinta", "1971-02-02");
+  await q("INSERT INTO MedidasCautelares (MembroId, Motivo) VALUES (971231, N'motivo de mentira do teste')");
+  // o abandono digital nasce com as tentativas de contato de antes (uma tabela filha, sem nome na prévia)
+  await par(971232, "Abandono Trinta Dois", "1971-03-03");
+  const canal = await L.um("SELECT TOP 1 CanalId FROM CanaisOficiaisComunicacao ORDER BY CanalId");
+  for (const d of ["2026-07-01", "2026-08-01", "2026-11-01"]) {
+    await q("INSERT INTO TentativasContatoAbandono (MembroId, CanalId, DataTentativa, RegistradoPor) VALUES (971233, @c, @d, 971220)", { c: canal.CanalId, d });
+  }
+  await q("INSERT INTO ProcedimentosAbandono (MembroId, DataNotificacao, Tipo) VALUES (971233, '2026-11-01', N'DIGITAL')");
+  await par(971234, "Incidente Trinta Quatro", "1971-04-04");
+  const inc = (await q(`INSERT INTO IncidentesProtecao (Protocolo, Nivel, Origem, DataOcorrencia, Descricao, ConhecidoEm, ExigeComunicacao, RegistradoPorMembroId)
+    VALUES (N'E2E107-141', N'QUASE_ACIDENTE', N'MEMBRO', '2026-10-01', N'descrição de mentira do teste', SYSUTCDATETIME(), 0, 971220); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id`))[0].id;
+  await q("INSERT INTO IncidenteEnvolvidos (IncidenteId, MembroId) VALUES (@i, 971235)", { i: inc });
+  // registros sensíveis de outros módulos, sem nome na prévia (a nota pastoral e a ouvidoria)
+  await par(971236, "Nota Trinta Seis", "1971-05-05");
+  await q("INSERT INTO NotasPastorais (Nivel, Texto, AutorMembroId, MembroId) VALUES (N'PASTORAL', N'nota de mentira do teste', 971220, 971237)");
+  await par(971238, "Ouvidoria Trinta Oito", "1971-06-06");
+  await q("INSERT INTO DenunciasOuvidoria (Protocolo, Tipo, Relato, DenunciadoMembroId) VALUES (N'E2E107-OUV', N'INFRACAO_ETICA', N'relato de mentira do teste', 971239)");
+  // a exclusão julgada na ficha que sai, com a data de admissão diferente nas duas; o controle tem a mesma diferença, sem exclusão
+  await par(971240, "Excluida Quarenta", "1971-07-07");
+  await par(971242, "Controle Quarenta Dois", "1971-08-08");
+  await q("UPDATE MembroReferencia SET DataAdmissao = '2016-05-05' WHERE MembroId IN (971241, 971243)");
+  await q("INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status, Resultado) VALUES (971241, '2026-01-10', N'JULGADO', N'EXCLUSAO')");
+  const casos = { mc: 971230, pad: 971232, ie: 971234, np: 971236, ou: 971238 };
+  const ctl3 = await F("local3", "comparar", { query: { a: 971244, b: 971245 } });
+  for (const [k, base] of Object.entries(casos)) {
+    const r = await F("local3", "comparar", { query: { a: base, b: base + 1 } });
+    ok(ctl3.status === 200 && forma(r) === forma(ctl3), `${k}: a comparação fora da Geral igual à da dupla sem nada (nem "outros registros")`, `${forma(r)} | ${forma(ctl3)}`);
+  }
+  const ctlAdm = await F("local3", "comparar", { query: { a: 971242, b: 971243 } });
+  const exc = await F("local3", "comparar", { query: { a: 971240, b: 971241 } });
+  ok((ctlAdm.body.campos || []).some((c) => c.campo === "dataAdmissao") && forma(exc) === forma(ctlAdm),
+    "a exclusão julgada na ficha que sai: a comparação fora da Geral igual à do controle (a data de admissão, ao juntar, é da Geral)", `${forma(exc)} | ${forma(ctlAdm)}`);
+  const gExc = await F("geral2", "comparar", { query: { a: 971240, b: 971241 } });
+  ok(((gExc.body.campos || []).find((c) => c.campo === "dataAdmissao") || {}).pode === true, "a Geral escolhe a data de admissão", JSON.stringify(gExc.body.campos));
+  // juntar e desfazer nas outras 3 tabelas reservadas (até aqui, só o processo disciplinar)
+  const jCtl3 = await juntar("local3", 971244, 971245);
+  const ONDE = {
+    mc: "SELECT COUNT(*) AS n FROM MedidasCautelares WHERE MembroId = @id",
+    pad: "SELECT (SELECT COUNT(*) FROM ProcedimentosAbandono WHERE MembroId = @id) + (SELECT COUNT(*) FROM TentativasContatoAbandono WHERE MembroId = @id) AS n",
+    ie: "SELECT COUNT(*) AS n FROM IncidenteEnvolvidos WHERE MembroId = @id"
+  };
+  const conta = async (k, id) => (await L.um(ONDE[k], { id })).n;
+  for (const k of ["mc", "pad", "ie"]) {
+    const base = casos[k], noComeco = await conta(k, base + 1);
+    const j = await juntar("local3", base, base + 1);
+    ok(jCtl3.status === 200 && j.status === 200 && msg(j) === msg(jCtl3) && chaves(j) === chaves(jCtl3) && noComeco > 0 && await conta(k, base) === noComeco
+      && await conta(k, base + 1) === 0, `${k}: juntar fora da Geral dá a mesma resposta, e o registro vai junto`, `${resumo(j)} | ${resumo(jCtl3)}`);
+    ok(await recebeu(971220, j.body.juncaoId) === 1 && await recebeu(971221, j.body.juncaoId) === 0, `${k}: o aviso só para a Secretaria Geral de verdade`);
+    const item = await itemDe("local3", j.body.juncaoId), itemCtl = await itemDe("local3", jCtl3.body.juncaoId);
+    ok(item && itemCtl && item.registrosMovidos === itemCtl.registrosMovidos && JSON.stringify(item.previa) === JSON.stringify(itemCtl.previa),
+      `${k}: em "Junções feitas" da secretaria, igual à junção sem nada`, `${JSON.stringify(item)} | ${JSON.stringify(itemCtl)}`);
+    ok(await contaDaLinha(base, base + 1) === await contaDaLinha(971244, 971245), `${k}: no histórico da ficha que ficou, a linha igual à da junção sem nada`,
+      `${await contaDaLinha(base, base + 1)} | ${await contaDaLinha(971244, 971245)}`);
+    const d = await F("geral2", "desfazer", { metodo: "POST", corpo: { juncaoId: j.body.juncaoId, motivo: "conferido no teste" } });
+    ok(d.status === 200 && await conta(k, base + 1) === noComeco && await conta(k, base) === 0, `${k}: a Geral desfaz e o registro volta`, resumo(d));
+  }
+  // o aviso que não sai fica na trilha da junção (o portão de 17/12, M1): sem a regra do aviso, a junção sai igual e a falha fica registrada
+  await par(971246, "Falha Quarenta Seis", "1971-09-09");
+  await q("INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status) VALUES (971247, '2026-01-10', N'EM_ANDAMENTO')");
+  await q("DELETE FROM Notificacoes WHERE RegraChave = N'JUNCAO_PARA_CONFERIR'; DELETE FROM NotificacaoRegras WHERE Chave = N'JUNCAO_PARA_CONFERIR'");
+  const jF = await juntar("local3", 971246, 971247);
+  const trilhaF = await L.um(`SELECT COUNT(*) AS n FROM AuditLog WHERE Tabela = N'JuncoesFichas' AND RegistroId = @id AND Acao = N'Aviso à Secretaria Geral não enviado'`,
+    { id: (jF.body && jF.body.juncaoId) || 0 });
+  ok(jF.status === 200 && msg(jF) === msg(jCtl3) && trilhaF.n === 1, "o aviso que não sai: a junção dá a mesma resposta e a falha fica na trilha da junção", `${resumo(jF)} trilha=${trilhaF.n}`);
+  await L.aplicarMigracao(192);
+  await q("DELETE FROM ProcessosDisciplinares WHERE MembroId IN (971201, 971206, 971207, 971240, 971241, 971246, 971247)");
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== I4 (a decisão do responsável, 17/12): a Geral desfaz mesmo com a ficha que ficou alterada depois; o que mudou depois fica, e a tela mostra o quê ==");
+  await ficha(971250, "Editada Depois Cinquenta", { criado: "2012-02-02", nasc: "1972-02-02", tel: "(91) 91072-1250", email: "editada.antiga.e2e107@exemplo.org" });
+  await ficha(971251, "EDITADA DEPOIS CINQUENTA", { criado: "2024-02-02", nasc: "1972-02-02", tel: "(91) 91072-1251", email: "editada.nova.e2e107@exemplo.org" });
+  const jE = await juntar("local3", 971250, 971251, { email: "SAI", telefone: "SAI" });
+  // depois da junção, a secretaria muda o celular (que tinha vindo da outra ficha) e a igreja anterior (que a junção não mexeu)
+  await q("UPDATE MembroReferencia SET Telefone = N'(91) 91072-9999', IgrejaAnterior = N'Mudou depois da junção' WHERE MembroId = 971250");
+  await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', 971250, N'UPDATE', 971004, DATEADD(minute, 10, SYSUTCDATETIME()))");
+  const idE = (jE.body && jE.body.juncaoId) || 0;
+  const gE = await itemDe("geral2", idE), lE = await itemDe("local3", idE);
+  ok(jE.status === 200 && gE && gE.estado === "MEXEU" && gE.podeDesfazer === true && /^\d{4}-\d{2}-\d{2}$/.test(gE.mexeuEm || "")
+    && JSON.stringify(gE.editadosDepois) === JSON.stringify(["Celular", "Igreja anterior"]), "a Geral vê que mexeram depois, o quê, e pode desfazer", `${resumo(jE)} ${JSON.stringify(gE)}`);
+  ok(lE && lE.podeDesfazer === false && JSON.stringify(lE.editadosDepois) === "[]", "a secretaria não desfaz (nem recebe a lista)", JSON.stringify(lE));
+  const dE = await F("geral2", "desfazer", { metodo: "POST", corpo: { juncaoId: idE, motivo: "conferido no teste" } });
+  const vE = await q("SELECT MembroId, Email, Telefone, IgrejaAnterior FROM MembroReferencia WHERE MembroId IN (971250, 971251) ORDER BY MembroId");
+  ok(dE.status === 200 && tem(dE.body.mensagem, "alterada depois da junção") && tem(dE.body.mensagem, "Celular e Igreja anterior"),
+    "desfaz, e a resposta diz o que mudou depois (para a Geral conferir)", resumo(dE));
+  ok(vE.length === 2 && vE[0].Telefone === "(91) 91072-9999" && vE[0].IgrejaAnterior === "Mudou depois da junção" && vE[0].Email === "editada.antiga.e2e107@exemplo.org"
+    && vE[1].Telefone === "(91) 91072-1251" && vE[1].Email === "editada.nova.e2e107@exemplo.org",
+  "o que mudou depois fica como está; o resto da ficha volta como era, e a outra ficha volta com o que era dela", JSON.stringify(vE));
+  const trilhaE = await L.um("SELECT TOP 1 DadosDepois FROM AuditLog WHERE Tabela = N'JuncoesFichas' AND RegistroId = @id AND Acao = N'Desfez a junção de fichas'", { id: idE });
+  ok(trilhaE && tem(trilhaE.DadosDepois, "Igreja anterior") && tem(trilhaE.DadosDepois, "Celular"), "a trilha da junção guarda o que ficou como estava", JSON.stringify(trilhaE));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== R-1 (a decisão do responsável, 17/12): a data de admissão que só uma das fichas tem vai sozinha; com datas diferentes, só a Geral ==");
+  tok.local4 = () => L.sessao(971006, { via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: [CONG], permissoes: PERM });
+  tok.geral3 = () => L.sessao(971007, { via: "SENHA", fator: fator(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: PERM });
+  const admDe = async (id) => (await L.um("SELECT CONVERT(varchar(10), DataAdmissao, 23) AS d FROM MembroReferencia WHERE MembroId = @id", { id }) || {}).d || null;
+  const comAdm = (id, d) => q("UPDATE MembroReferencia SET DataAdmissao = @d WHERE MembroId = @id", { id, d });
+  // a ficha que fica sem a data e a que sai com ela (a ficha antiga da importação, sem a data, é a que fica)
+  await par(971260, "Admissao Sessenta", "1973-03-03");
+  await comAdm(971260, null); await comAdm(971261, "2016-05-13");
+  const cAd = await F("local4", "comparar", { query: { a: 971260, b: 971261 } });
+  const admA = ((cAd.body && cAd.body.campos) || []).find((c) => c.campo === "dataAdmissao") || {};
+  ok(cAd.status === 200 && cAd.body.podeJuntar === true && admA.sugerido === "SAI", "só a ficha que sai tem a data: a secretaria junta, e a data vai sozinha", JSON.stringify(admA));
+  // o que a tela manda: o sugerido de cada campo (front/src/membros/telas/Juntar.svelte)
+  const escTela = Object.fromEntries(((cAd.body && cAd.body.campos) || []).map((c) => [c.campo, c.sugerido]));
+  const jA1 = await F("local4", "juntar", { metodo: "POST", corpo: { a: 971260, b: 971261, escolhas: escTela, versao: cAd.body && cAd.body.versao } });
+  ok(jA1.status === 200 && await admDe(971260) === "2016-05-13", "juntar com o que a tela manda: 200, e a ficha que fica ganha a data", `${resumo(jA1)} ${await admDe(971260)}`);
+  await par(971262, "Admissao Sessenta Dois", "1973-04-04");
+  await comAdm(971262, null); await comAdm(971263, "2016-05-14");
+  const jA2 = await juntar("local4", 971262, 971263, {});
+  ok(jA2.status === 200 && await admDe(971262) === "2016-05-14", "sem escolha nenhuma, a data também não se perde", `${resumo(jA2)} ${await admDe(971262)}`);
+  // a que fica tem a data e a que sai não: a data fica, mesmo escolhendo o vazio
+  await par(971264, "Admissao Sessenta Quatro", "1973-05-05");
+  await comAdm(971265, null);
+  const jA3 = await juntar("local4", 971264, 971265, { dataAdmissao: "SAI" });
+  ok(jA3.status === 200 && await admDe(971264) === "2015-04-12", "só a ficha que fica tem a data: ela fica (escolher o vazio não apaga)", `${resumo(jA3)} ${await admDe(971264)}`);
+  // as duas com datas diferentes: fora da Geral, a tela já diz antes do clique e o botão desliga; a Geral escolhe e junta
+  await par(971266, "Admissao Diferente", "1973-06-06");
+  await comAdm(971267, "2016-05-15");
+  const cDif = await F("local4", "comparar", { query: { a: 971266, b: 971267 } });
+  ok(cDif.status === 200 && cDif.body.podeJuntar === false && ((cDif.body.bloqueios || []).some((b) => /datas de admissão diferentes/.test(b))),
+    "datas diferentes: fora da Geral, a tela diz antes do clique e o botão desliga", forma(cDif));
+  const jDif = await juntar("local4", 971266, 971267);
+  ok(jDif.status === 422 && (await L.um("SELECT COUNT(*) AS n FROM MembroReferencia WHERE MembroId = 971267")).n === 1, "e o juntar da secretaria é recusado, sem mudar nada", resumo(jDif));
+  const jDifG = await juntar("geral3", 971266, 971267, { dataAdmissao: "SAI" });
+  ok(jDifG.status === 200 && await admDe(971266) === "2016-05-15", "a Geral escolhe a data e junta", `${resumo(jDifG)} ${await admDe(971266)}`);
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== R-2: o e-mail, o celular e o CPF que a ficha que ficou recebeu depois e que eram da outra voltam para ela ao desfazer ==");
+  const CPF_R2S = cpfDe(971000271);
+  await ficha(971270, "Contato Depois Setenta", { criado: "2012-02-02", nasc: "1974-07-07", email: "contato.antigo.e2e107@exemplo.org", tel: "(91) 91072-1270" });
+  await ficha(971271, "CONTATO DEPOIS SETENTA", { criado: "2024-02-02", nasc: "1974-07-07", email: "contato.novo.e2e107@exemplo.org", tel: "(91) 91072-1271", cpf: CPF_R2S });
+  const jR = await juntar("local4", 971270, 971271);
+  const idR = (jR.body && jR.body.juncaoId) || 0;
+  // depois da junção (sem ter escolhido nada da outra ficha), põem na que ficou o e-mail, o celular e o CPF que eram da outra, e mudam outro campo
+  await q("UPDATE MembroReferencia SET Email = N'Contato.Novo.e2e107@exemplo.org', Telefone = N'91 910721271', Cpf = @c, IgrejaAnterior = N'Mudou também' WHERE MembroId = 971270", { c: CPF_R2S });
+  await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', 971270, N'UPDATE', 971006, DATEADD(minute, 10, SYSUTCDATETIME()))");
+  const gR = await itemDe("geral3", idR);
+  ok(jR.status === 200 && gR && gR.podeDesfazer === true && JSON.stringify(gR.editadosDepois) === JSON.stringify(["Igreja anterior"])
+    && JSON.stringify(gR.voltamParaASai) === JSON.stringify(["CPF", "Celular", "E-mail"]) && JSON.stringify(gR.ficaSemAoDesfazer) === "[]",
+  "a lista da Geral oferece o desfazer e diz a verdade: o que fica e o que volta para a outra (a que ficou não tinha CPF: não perde nada)",
+  `${resumo(jR)} ${JSON.stringify(gR)}`);
+  const lR = await itemDe("local4", idR);
+  ok(lR && lR.podeDesfazer === false && JSON.stringify(lR.voltamParaASai) === "[]" && JSON.stringify(lR.editadosDepois) === "[]", "a secretaria não recebe as listas", JSON.stringify(lR));
+  const dR = await F("geral3", "desfazer", { metodo: "POST", corpo: { juncaoId: idR, motivo: "conferido no teste" } });
+  const vR = await q("SELECT MembroId, Email, Telefone, Cpf, IgrejaAnterior FROM MembroReferencia WHERE MembroId IN (971270, 971271) ORDER BY MembroId");
+  ok(dR.status === 200 && vR.length === 2 && vR[1].Email === "contato.novo.e2e107@exemplo.org" && vR[1].Telefone === "(91) 91072-1271" && vR[1].Cpf === CPF_R2S
+    && vR[0].Email === "contato.antigo.e2e107@exemplo.org" && vR[0].Telefone === "(91) 91072-1270" && vR[0].Cpf === null && vR[0].IgrejaAnterior === "Mudou também",
+  "desfaz: o que era da outra volta para ela, a que ficou volta ao de antes da junção, e o resto que mudou depois fica", `${resumo(dR)} ${JSON.stringify(vR)}`);
+  ok(tem(dR.body && dR.body.mensagem, "tinha recebido depois da junção e era da 971271 (CPF, Celular e E-mail) voltou para a 971271") && tem(dR.body.mensagem, "(Igreja anterior)")
+    && !tem(dR.body.mensagem, "ficou sem"),
+    "a resposta diz o que voltou para a outra ficha e o que ficou como está", resumo(dR));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== R2-1: as duas com CPF; a que ficou recebe depois o da outra; ao desfazer, ela fica SEM CPF (o de antes não se guarda) e o sistema diz ==");
+  const CPF_C1F = cpfDe(971000290), CPF_C1S = cpfDe(971000291);
+  await ficha(971290, "Cpf Depois Noventa", { criado: "2012-02-02", nasc: "1975-08-08", cpf: CPF_C1F });
+  await ficha(971291, "CPF DEPOIS NOVENTA", { criado: "2024-02-02", nasc: "1975-08-08", cpf: CPF_C1S });
+  const jCpf = await juntar("local4", 971290, 971291);
+  const idCpf = (jCpf.body && jCpf.body.juncaoId) || 0;
+  await q("UPDATE MembroReferencia SET Cpf = @c WHERE MembroId = 971290", { c: CPF_C1S });
+  await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', 971290, N'UPDATE', 971007, DATEADD(minute, 10, SYSUTCDATETIME()))");
+  const gCpf = await itemDe("geral3", idCpf);
+  ok(jCpf.status === 200 && gCpf && gCpf.podeDesfazer === true && JSON.stringify(gCpf.voltamParaASai) === JSON.stringify(["CPF"]) && JSON.stringify(gCpf.ficaSemAoDesfazer) === JSON.stringify(["CPF"]),
+    "antes do clique, a lista da Geral diz que a ficha que ficou vai ficar sem CPF", `${resumo(jCpf)} ${JSON.stringify(gCpf)}`);
+  const lCpf = await itemDe("local4", idCpf);
+  ok(lCpf && JSON.stringify(lCpf.ficaSemAoDesfazer) === "[]", "a secretaria não recebe essa lista", JSON.stringify(lCpf));
+  const dCpf = await F("geral3", "desfazer", { metodo: "POST", corpo: { juncaoId: idCpf, motivo: "conferido no teste" } });
+  const vCpf = await q("SELECT MembroId, Cpf FROM MembroReferencia WHERE MembroId IN (971290, 971291) ORDER BY MembroId");
+  ok(dCpf.status === 200 && vCpf.length === 2 && vCpf[0].Cpf === null && vCpf[1].Cpf === CPF_C1S, "desfaz: o CPF volta para a dona, e a ficha que ficou fica sem CPF", `${resumo(dCpf)} ${JSON.stringify(vCpf)}`);
+  ok(tem(dCpf.body && dCpf.body.mensagem, "A ficha 971290 ficou sem CPF") && tem(dCpf.body.mensagem, "cadastre de novo") && !tem(dCpf.body.mensagem, "ficou o de antes"),
+    "a resposta diz a verdade: a ficha que ficou ficou sem CPF, e pede para cadastrar de novo", resumo(dCpf));
+  const trilhaC = await L.um("SELECT TOP 1 DadosDepois FROM AuditLog WHERE Tabela = N'JuncoesFichas' AND RegistroId = @id AND Acao = N'Desfez a junção de fichas'", { id: idCpf });
+  ok(trilhaC && tem(trilhaC.DadosDepois, "\"ficouSemNaFica\":[\"CPF\"]") && !tem(trilhaC.DadosDepois, CPF_C1F) && !tem(trilhaC.DadosDepois, CPF_C1S)
+    && !tem(trilhaC.DadosDepois, CPF_C1F.slice(-4)), "a trilha da junção registra que ela ficou sem CPF, sem o número", JSON.stringify(trilhaC));
+
+  // ------------------------------------------------------------------------------------------------------------------
+  console.log("== R2-2: a própria ficha não manda a dupla à Geral pela data de admissão (a regra é uma só: uma data, junta; datas diferentes, só a Geral) ==");
+  tok.dona = () => L.sessao(971280, { via: "SENHA", fator: fator(), nivel: "CONGREGACAO", escopoCongregacoes: [CONG], permissoes: PERM });
+  tok.geralDona = () => L.sessao(971282, { via: "SENHA", fator: fator(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: PERM });
+  await par(971280, "Dona Da Ficha Oitenta", "1976-09-09");
+  await comAdm(971280, null);
+  await par(971282, "Geral Dona Oitenta Dois", "1976-10-10");
+  await comAdm(971283, "2016-05-16");
+  const bloq = async (quem, a) => ((await F(quem, "comparar", { query: { a, b: a + 1 } })).body || {}).bloqueios || [];
+  const bDona = await bloq("dona", 971280), bGeralDona = await bloq("geralDona", 971282);
+  ok(bDona.length === 1 && /própria ficha/.test(bDona[0]), "a secretaria dona de uma das fichas (uma data só): só o bloqueio da própria ficha", JSON.stringify(bDona));
+  ok(bGeralDona.length === 1 && /própria ficha/.test(bGeralDona[0]), "a Geral dona de uma das fichas (datas diferentes): só o bloqueio da própria ficha", JSON.stringify(bGeralDona));
+  const bColega = await bloq("local4", 971280);
+  ok(bColega.length === 0, "a colega da mesma congregação junta essa dupla sem bloqueio", JSON.stringify(bColega));
 }
 
 principal().then(() => fim("e2e-107 (juntar fichas: o contato único e o que a junção guarda)"))

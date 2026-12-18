@@ -5,7 +5,8 @@
 // `alcance` (montado por montarAlcance): { geral, presidente, nif, distritos:Set<DistritoId> } — o nível geral e o NIF (membro do Conselho Fiscal) veem todos os
 // Distritos; quem tem acesso de escopo de Distrito (o Pastor Distrital, o Interventor, o Tesoureiro de Distrito), só o dele. O Distrito de cada pessoa vem do banco
 // (Liderança vigente), nunca do bilhete: o acesso que terminou deixa de valer na hora.
-const { sql, desfazerTransacao } = require("./db");
+const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const di = require("./distritos");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
@@ -30,7 +31,7 @@ async function emTransacao(pool, fazer) {
   await t.begin();
   try {
     const r = await fazer(t, () => new sql.Request(t));
-    if (r && r.sucesso === false) { await t.rollback(); return r; }
+    if (r && r.sucesso === false) { await desfazerTransacao(t); return r; }
     await t.commit();
     return r;
   } catch (e) {

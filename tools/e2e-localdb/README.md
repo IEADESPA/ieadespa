@@ -15,11 +15,14 @@ viam (na v7.6: o nome de uma permissão acima do limite da coluna, que derrubari
 - `shim-mssql.js` troca o módulo `mssql` (com `node -r`) por uma ponte para `ponte.ps1`, um PowerShell que mantém
   **uma** conexão `System.Data.SqlClient` aberta e conversa por linhas JSON. O driver do Node não conecta no LocalDB.
   A transação do shim segue a do driver (desde a #197, 17/12/2026): um pedido por vez; o 2º em paralelo e o rollback com um pedido em curso
-  são recusados (EREQINPROG), e o rollback recusado deixa a transação aberta, como na produção.
+  são recusados (EREQINPROG), e o rollback recusado deixa a transação aberta, como na produção. Desde a #200 (18/12/2026), como no driver,
+  o pedido guarda em `parent` a transação (ou o pool) e a transação avisa "commit" só no commit que gravou (o `auth.js` marca aí a sessão derrubada).
 - `lib.js` tem os ajudantes dos roteiros (sessões assinadas, `chamar`, o fuzz com lixo em todo campo, o "retrato" do banco).
 - `worker.js` + `e2e-6-corridas.js` fazem **corridas de verdade**: cada processo tem a sua conexão.
 - `bases.ps1` salva e restaura cópias do banco (LocalDB Express não aceita `COMPRESSION`).
-- Instância padrão: `(localdb)\psc7`, banco `ieadespa_local` (mude com a variável `E2E_CS`).
+- Instância padrão: `(localdb)\psc7`, banco `ieadespa_local` (mude com a variável `E2E_CS`). Banco próprio (dois trabalhos ao mesmo
+  tempo): `E2E_CS` com o banco, e `E2E_INSTANCIA` e `E2E_BANCO` para o `bases.ps1` e o `recriar-banco.ps1` (o `preparar`; antes da #200 ele
+  apagava o `ieadespa_local` de quem estivesse nele).
 
 ## Uso
 
@@ -373,6 +376,17 @@ Cada versão parte da base da anterior (`BASE=...`):
   migração 190, criado pelo roteiro se a base ainda não o tiver); o CPF fora dos retratos da ficha que fica (só o de antes, quando a junção o troca, para
   desfazer); desfazer limpando o que a junção guardou; a limpeza dos 30 dias rodando ao juntar e levando o retrato de depois; a exclusão LGPD alcançando as
   junções em cadeia e não tocando a junção de outra pessoa. Resultado de referência (04/12/2026): **14/14**; no código de antes, 6/14.
+  Desde a #141 (17/12/2026) prova também o rastro de "Fichas repetidas" no histórico de CADA ficha envolvida (marcar, "não são a mesma" e desfazer,
+  com quem fez), na base `cenario-prod-membros` (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-107-juntar-guarda.js`): **69/69**; no código
+  de antes, 64/69 (as 5 do rastro). E a decisão A do responsável (#141, 17/12/2026): fora da Geral, a dupla com registro reservado se compara e se junta
+  com a mesma resposta de uma dupla sem ele (também com o registro na ficha que sai), o registro vai junto para a ficha que fica, a lista de junções da
+  secretaria não o conta, a Secretaria Geral recebe o aviso no sino (a migração 192, aplicada pelo roteiro) e desfaz: **79/79**; no código de antes,
+  68/79 (as 11 da decisão). As correções do portão (17/12/2026): o aviso só para a Secretaria Geral de verdade (escopo de todas), a mesma
+  resposta fora da Geral também nas outras tabelas reservadas e na data de admissão, o aviso que falha na trilha da junção, e a decisão do responsável
+  de desfazer com a ficha alterada depois (o que mudou fica, e a Geral vê o quê); e a reconferência: a data de admissão que só uma das fichas tem
+  vai sozinha (datas diferentes, só a Geral; a própria ficha não manda a dupla à Geral) e o CPF, o e-mail ou o celular recebido depois volta
+  para a ficha que sai ao desfazer (a que ficou sem o CPF de antes, que não se guarda, fica sem e o sistema diz): **129/129**; no código de antes,
+  93/105, 103/110, 112/120 e 122/129. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
 - **Todo perfil da Geral pede a chave** (issue #92, S9, 09/12/2026), na mesma base `cenario-500`: o `e2e-500b-geral-chave.js` passa por **cada papel de
   nível GLOBAL do catálogo** (o Presidente, o Secretário Geral, o Tesoureiro...) e por 2 papéis novos da Geral, como a tela de Permissões os cria: a senha
   certa abre só a etapa da chave, sem token, cookie nem sessão. Prova também a chave já cadastrada (o desafio dela; o código por e-mail é 410), o Conselho

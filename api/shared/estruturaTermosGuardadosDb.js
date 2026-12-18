@@ -8,7 +8,8 @@
 // O passado fica com a área antiga: o termo conta para a área em que a congregação estava quando o mandato começou (dbo.VinculoCongregacaoArea; sem
 // vínculo daquela época, a área de hoje), com o número daquela época (dbo.EstruturaNumeroPeriodos). O PDF só para os quatro da r34 (shared/estruturaTermo.podeBaixarPdf), e só depois do aceite; dos outros, o QR.
 // A congregação de fora do alcance e a que não existe recebem a MESMA resposta (404). Uma consulta por lista, nada dentro de laço.
-const { sql, desfazerTransacao } = require("./db");
+const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const est = require("./estrutura");
 const regras = require("./estruturaTermo");
 const G = require("./estruturaTermosGuardados");

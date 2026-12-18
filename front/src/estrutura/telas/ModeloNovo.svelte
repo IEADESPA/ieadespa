@@ -2,7 +2,8 @@
      que hoje usam "Outras funções com acesso" se escolhem; cada cargo tem um modelo só, e os que já têm vêm travados) e o texto do serviço, escrito depois do
      "para", com a barra "Pôr no texto" (cargo, congregação, data da posse: o que o sistema preenche com cada pessoa, em amarelo). "Ver como fica no PDF"
      baixa o termo de exemplo com o rascunho, sem guardar nada. Salvo, volta à lista com o aviso e "O que acontece agora". O servidor confere de novo quem
-     pode, os cargos e o nome (POST /api/termos-posse/modelos). No celular: o nome, os cargos que se escolhem, o texto e "Salvar o modelo". -->
+     pode, os cargos e o nome (POST /api/termos-posse/modelos). No celular: o nome, os cargos que se escolhem, o texto e "Salvar o modelo"; e, pela regra dele de 11/12
+     (#163: toda função do notebook vai ao celular), também o "Ver como fica no PDF". -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -229,7 +230,7 @@
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
   <div class="botoes" class:pilha={celular}>
     <span class="salvar"><Botao tipo="ouro" icone="check" tam={celular ? "grande" : "normal"} largo ocupado={salvando} desligado={!livres.length} onclick={() => void salvar()}>Salvar o modelo</Botao></span>
-    {#if !celular}<span class="pdf"><Botao tipo="linha" icone="doc" largo ocupado={baixando} onclick={() => void verPdf()}>Ver como fica no PDF</Botao></span>{/if}
+    <span class="pdf"><Botao tipo="linha" icone="doc" largo ocupado={baixando} onclick={() => void verPdf()}>Ver como fica no PDF</Botao></span>
   </div>
 {/snippet}
 

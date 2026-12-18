@@ -9,7 +9,7 @@ const { sql } = require("./db");
 // e no LoginSecretaria, só filtrando por Papeis.Permissoes em vez de listar
 // todo mundo. Só quem entra no sistema com a permissão recebe (a régua do login): rol ATIVO, mandato vigente pelo dia de Brasília e a recertificação da
 // permissão em dia.
-async function resolverDestinatariosPorPermissao(pool, { permissao, nivel }) {
+async function resolverDestinatariosPorPermissao(pool, { permissao, nivel, soEscopoGeral = false }) {
   const request = pool.request().input("permissao", sql.NVarChar(60), `%,${permissao},%`).input("permissaoNome", sql.NVarChar(60), permissao)
     .input("hoje", sql.Date, require("./dataBrasilia").hojeBrasilia());
   let filtroNivel = "";
@@ -17,6 +17,9 @@ async function resolverDestinatariosPorPermissao(pool, { permissao, nivel }) {
     request.input("nivel", sql.NVarChar(20), nivel);
     filtroNivel = "AND p.Nivel = @nivel";
   }
+  // soEscopoGeral: só o cargo de escopo de todas as congregações (como shared/escopo.js, resolverEscopoCongregacoes: sem escopo, GLOBAL ou DEPARTAMENTO).
+  // Com o nível GLOBAL, é a Secretaria Geral de verdade (shared/escopoRotas.js, ehGeral): o papel da Geral concedido com escopo de uma congregação não entra.
+  if (soEscopoGeral) filtroNivel += " AND (l.EscopoTipo IS NULL OR l.EscopoTipo IN (N'GLOBAL', N'DEPARTAMENTO'))";
   const result = await request.query(`
     SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome, m.Email AS email
     FROM Lideranca l

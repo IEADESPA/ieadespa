@@ -7,6 +7,7 @@
 // trilha. Sem trilha configurada, continua a atestação manual — dita como
 // tal no próprio retorno, não escondida atrás de um "ok" genérico.
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const estatuto = require("./estatuto");
 const auditoria = require("./auditoria");
 const { sha256 } = auditoria;
@@ -228,7 +229,7 @@ async function efetivarTurma(pool, turmaId, por = null) {
       await rq().input("id", sql.Int, candidato.CandidatoId).query(`SET XACT_ABORT ON; UPDATE CandidatosBatismo SET Status = 'BATIZADO' WHERE CandidatoId = @id`);
       await t.commit();
     } catch (erro) {
-      try { await t.rollback(); } catch (_) { /* já desfeita */ }
+      await desfazerTransacao(t);
       throw erro;
     }
   }

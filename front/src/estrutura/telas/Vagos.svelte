@@ -3,7 +3,8 @@
      ("Como o cargo vago se resolve"). A Geral vê a igreja toda COM A CAUSA (só ela): quem saiu, o cargo, onde, por quê (a disciplina, a candidatura,
      a carta de mudança), desde quando e o que falta, com as pílulas da causa e "Como cada cargo acaba". Depois que o 2º sobe, a linha da Geral
      continua no 1º que saiu ("falta o novo 2º"). Tocar numa linha abre o cargo: o "Pôr"/"Confirmar" para quem resolve, a ficha para os outros.
-     No celular: três números, a lista curta e a nota. -->
+     No celular: três números, a lista curta e a nota; e, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também o 4º número
+     ("esperando o 2º subir", numa faixa embaixo dos três) e, na Geral, as pílulas da causa. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -47,7 +48,7 @@
   const filtradas = $derived(dados ? (geral && filtro !== "todos" ? dados.linhas.filter((l) => l.causa?.chave === filtro) : dados.linhas) : []);
   const vistas = $derived(todas ? filtradas : filtradas.slice(0, LIMITE));
 
-  interface Numero { readonly v: number; readonly rotulo: string; readonly curto: string; readonly tom: Tom | null }
+  interface Numero { readonly v: number; readonly rotulo: string; readonly curto: string; readonly tom: Tom | null; readonly faixa?: boolean }
   const numeros = $derived.by((): Numero[] => {
     if (!dados) return [];
     const n = dados.numeros;
@@ -59,7 +60,7 @@
     const ultimo: Numero = geral
       ? { v: n.daGeral, rotulo: n.daGeral === 1 ? "é da Geral para resolver" : "são da Geral para resolver", curto: n.daGeral === 1 ? "é da Geral" : "são da Geral", tom: null }
       : { v: n.seus, rotulo: n.seus === 1 ? "é seu para resolver" : "são seus para resolver", curto: n.seus === 1 ? "é seu" : "são seus", tom: null };
-    return celular ? [vagos, semDir, ultimo] : [vagos, semDir, subir, ultimo];
+    return celular ? [vagos, semDir, ultimo, { ...subir, faixa: true }] : [vagos, semDir, subir, ultimo];
   });
 
   const TOM_DA_CAUSA: Record<CausaDoFim["tom"], TomChip> = { verm: "atrasado", roxo: "roxo", azul: "info", cinza: "neutro" };
@@ -76,6 +77,14 @@
   const sub = $derived(!dados ? "" : geral ? `com a causa de cada um · só a Geral vê a causa · ${dataBr(dados.hoje)}` : `o 2º que sobe, o novo 2º e o cargo sem 2º · ${dataBr(dados.hoje)}`);
 </script>
 
+{#snippet pilulas()}
+  <div class="filtro" role="group" aria-label="A causa">
+    {#each PILULAS as p (p.chave)}
+      <button type="button" class:on={filtro === p.chave} aria-pressed={filtro === p.chave} onclick={() => { filtro = p.chave; todas = false; }}>{p.rotulo}</button>
+    {/each}
+  </div>
+{/snippet}
+
 {#snippet mais()}
   {#if filtradas.length > LIMITE && !todas}<button type="button" class="mais" onclick={() => (todas = true)}>Ver todos ({filtradas.length}) ›</button>{/if}
 {/snippet}
@@ -88,13 +97,14 @@
   {@const d = dados}
   <div class="vagos" class:celular>
     {#if !celular}<Cabecalho {titulo} {sub} />{/if}
-    <div class="nums" style:grid-template-columns={`repeat(${numeros.length}, minmax(0, 1fr))`}>
+    <div class="nums" style:grid-template-columns={`repeat(${celular ? 3 : numeros.length}, minmax(0, 1fr))`}>
       {#each numeros as n (n.rotulo)}
-        <div class="num"><strong class="sv-num {n.tom ?? ''}">{numero(n.v)}</strong><span>{celular ? n.curto : n.rotulo}</span></div>
+        <div class="num" class:faixa={n.faixa}><strong class="sv-num {n.tom ?? ''}">{numero(n.v)}</strong><span>{celular ? n.curto : n.rotulo}</span></div>
       {/each}
     </div>
 
     {#if celular}
+      {#if geral}{@render pilulas()}{/if}
       {#if vistas.length}
         <ul class="lista-cel">
           {#each vistas as l (l.chave)}
@@ -112,14 +122,10 @@
           {/each}
         </ul>
         {@render mais()}
-      {:else}<p class="vazio">Nenhum cargo vago agora.</p>{/if}
+      {:else}<p class="vazio">{filtro === "todos" ? "Nenhum cargo vago agora." : "Nenhum cargo vago por essa causa."}</p>{/if}
       <p class="nota">{geral ? "O cargo só acaba por causa: a disciplina, a candidatura ou a carta de mudança." : "O cargo da congregação, quem resolve é o dirigente dela. A área acompanha."}</p>
     {:else if geral}
-      <div class="filtro" role="group" aria-label="A causa">
-        {#each PILULAS as p (p.chave)}
-          <button type="button" class:on={filtro === p.chave} aria-pressed={filtro === p.chave} onclick={() => { filtro = p.chave; todas = false; }}>{p.rotulo}</button>
-        {/each}
-      </div>
+      {@render pilulas()}
       <Cartao pad="nenhum">
         <table class="tab geral">
           <thead><tr><th class="w-quem">Quem saiu</th><th class="w-cargo">Cargo</th><th class="w-onde">Onde</th><th class="w-porque">Por quê</th><th class="w-desde">Desde</th><th>O que falta</th></tr></thead>
@@ -199,9 +205,12 @@
   .celular .num { border-radius: 12px; padding: 7px 10px; line-height: 1.2; }
   .celular .num strong { font-size: 19px; color: var(--sv-titulo); }
   .celular .num span { font-size: 11.5px; }
+  /* o 4º número no celular: uma faixa embaixo dos três */
+  .num.faixa { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
   .filtro { display: flex; gap: 6px; flex-wrap: wrap; }
   .filtro button { font: inherit; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--sv-borda); background: var(--sv-sup); color: var(--sv-texto);
     font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .celular .filtro button { height: 34px; padding: 0 12px; font-size: 13px; }
   .filtro button.on { background: var(--sv-escolha); color: var(--sv-escolha-texto); border-color: var(--sv-escolha); }
   .filtro button:focus-visible, .link:focus-visible, .mais:focus-visible, .lista-cel button:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
   .dois { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
@@ -245,6 +254,8 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .txt strong { font-size: 13.5px; font-weight: 700; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* no celular, o nome e a linha de baixo quebram em vez de cortar com "…" (#163, I-4 do portão: nomes do tamanho real a 360 px) */
+  .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .acao { font-size: 12.5px; font-weight: 700; color: var(--sv-link); white-space: nowrap; }
   @media (max-width: 1100px) { .dois { grid-template-columns: minmax(0, 1fr); } .causas { grid-template-columns: minmax(0, 1fr); } }
 </style>

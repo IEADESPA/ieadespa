@@ -3,7 +3,8 @@
      termos-posse/meu-acesso, sempre o da sessão): os meus cargos, cada um no nível dele; onde vejo cada módulo e por que cargo (só o que já vale: o
      termo aceito e os 90 dias de membro); o que não vejo ("O Financeiro das outras 6 congregações da Área 4: o cargo de pastor não traz o Financeiro.")
      e onde o módulo abre. O cargo que ainda não vale diz o que falta. No notebook, à direita, "Como funciona" e "Ver os meus termos de posse" (um termo
-     abre direto; mais de um mostra a lista); no celular, só os cargos, os módulos e a nota, como no desenho. -->
+     abre direto; mais de um mostra a lista); no celular, os cargos, os módulos e a nota, como no desenho, e, pela regra dele de 11/12 (#163: toda função
+     do notebook vai ao celular), também "Ver os meus termos de posse". -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -116,6 +117,24 @@
   </Cartao>
 {/snippet}
 
+{#snippet meusTermos()}
+  {#if termos.length}
+    <Botao tipo="linha" icone="doc" largo onclick={verTermos}>Ver os meus termos de posse</Botao>
+    {#if listaAberta && termos.length > 1}
+      <Cartao titulo="Os meus termos de posse" pad="justo">
+        <ul class="lista">
+          {#each termos as t (t.termoId)}
+            <li class="termo">
+              <span class="txt"><strong>{t.cargo}</strong><small>{`${t.ano} · ${t.aceito ? "aceito" : "para aceitar"}`}</small></span>
+              <Botao tipo={t.aceito ? "texto" : "ouro"} tam={celular ? "normal" : "pequeno"} onclick={() => ponte().abrirMeuTermo?.(t.termoId)}>{t.aceito ? "Abrir" : "Ler e aceitar"}</Botao>
+            </li>
+          {/each}
+        </ul>
+      </Cartao>
+    {/if}
+  {/if}
+{/snippet}
+
 {#snippet comoFunciona()}
   <Cartao titulo="Como funciona">
     <ul class="vai">
@@ -139,6 +158,7 @@
       {@render cargos(dados)}
       {@render modulos(dados)}
       {#if nota}<p class="nota">{nota}</p>{/if}
+      {@render meusTermos()}
     </div>
   {:else}
     <Cabecalho titulo="O meu acesso no sistema" {sub} />
@@ -150,21 +170,7 @@
       <div class="col">
         {@render comoFunciona()}
         {#if nota}<p class="nota">{nota}</p>{/if}
-        {#if termos.length}
-          <Botao tipo="linha" icone="doc" largo onclick={verTermos}>Ver os meus termos de posse</Botao>
-          {#if listaAberta && termos.length > 1}
-            <Cartao titulo="Os meus termos de posse" pad="justo">
-              <ul class="lista">
-                {#each termos as t (t.termoId)}
-                  <li class="termo">
-                    <span class="txt"><strong>{t.cargo}</strong><small>{`${t.ano} · ${t.aceito ? "aceito" : "para aceitar"}`}</small></span>
-                    <Botao tipo={t.aceito ? "texto" : "ouro"} tam="pequeno" onclick={() => ponte().abrirMeuTermo?.(t.termoId)}>{t.aceito ? "Abrir" : "Ler e aceitar"}</Botao>
-                  </li>
-                {/each}
-              </ul>
-            </Cartao>
-          {/if}
-        {/if}
+        {@render meusTermos()}
       </div>
     </div>
   {/if}

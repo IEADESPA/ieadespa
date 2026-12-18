@@ -14,6 +14,7 @@
 // Tudo que muda o estado anda debaixo de uma trava só (sp_getapplock "importacao-membros"): duas abas da Secretaria Geral não importam ao mesmo tempo.
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regras = require("./importacaoMembros");
 const dadosUnicos = require("./dadosUnicos");
 const ficha = require("./fichaMembro");
@@ -99,13 +100,13 @@ async function emTransacao(pool, fazer) {
     };
     const r = await rq().input("r", sql.NVarChar(255), TRAVA)
       .query("DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000; SELECT @rc AS rc");
-    if (Number(r.recordset[0].rc) < 0) { await t.rollback(); return { sucesso: false, status: 409, mensagem: MSG.OCUPADO }; }
+    if (Number(r.recordset[0].rc) < 0) { await desfazerTransacao(t); return { sucesso: false, status: 409, mensagem: MSG.OCUPADO }; }
     const res = await fazer(t, rq);
-    if (res && res.sucesso === false) { await t.rollback(); return res; }
+    if (res && res.sucesso === false) { await desfazerTransacao(t); return res; }
     await t.commit();
     return res;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }

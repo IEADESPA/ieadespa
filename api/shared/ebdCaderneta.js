@@ -25,6 +25,7 @@
 // Lógica de decisão pura (testável sem banco) primeiro, funções de banco
 // (finas) depois — mesmo padrão do resto da FASE 6.
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const ebdChamada = require("./ebdChamada");
 const ebdRevistas = require("./ebdRevistas");
@@ -1195,7 +1196,7 @@ async function executarImportacao(pool, itens, { importadoPorMembroId }) {
     }
     await transaction.commit();
   } catch (e) {
-    await transaction.rollback();
+    await desfazerTransacao(transaction);
     throw e;
   }
 

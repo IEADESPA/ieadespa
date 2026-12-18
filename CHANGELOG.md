@@ -4,6 +4,33 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 18/12/2026
+
+Foram à produção o juntar fichas (PR #189), um conserto de testes (PR #191), a Estrutura no celular (PR #190) e uma proteção
+da gravação (PR #203).
+
+- **Gravação (#200):** quando o sistema não consegue gravar no fim de uma operação, a tela agora mostra o erro (antes, em 5 módulos
+  antigos, dizia "gravado" sem ter gravado); um erro no meio nunca mais deixa o sistema travado, e quem
+  teve o acesso derrubado por uma operação que não gravou continua entrando.
+
+- **Estrutura no celular (#163):** tudo o que se faz na Estrutura pelo computador agora também se faz pelo celular: escolher a
+  congregação nos cultos, ver todas as congregações da área, os filtros e todos os números dos termos de posse, assinar marcando ou
+  desmarcando todos, os termos guardados por situação, ver o modelo novo em PDF, quem tem cada cargo, tirar o acesso sem cargo,
+  lembrar quem não aceitou o termo e escolher quem vai para o cargo vago, como fica o acesso de quem já tem cargo, as congregações sem
+  área, os vagos por causa, a virada do ano com os dias que faltam, quem vence em 31/12, todas as áreas no painel da Geral, os atalhos
+  e a legenda do mapa, os pontos de culto da congregação, os cultos acrescentados na semana e os meus termos de posse.
+
+- **Juntar fichas (#141):** o histórico de cada ficha mostra quando ela foi marcada como possível repetida, quando alguém disse que
+  não é a mesma pessoa e quando uma junção foi desfeita, com quem fez.
+- A secretaria da congregação e a da área juntam qualquer dupla de fichas repetidas da lista; quando uma das fichas tem registro que
+  só a Secretaria Geral vê, a Geral recebe um aviso no sino para conferir a junção.
+- A Secretaria Geral desfaz uma junção de fichas mesmo quando a ficha que ficou foi alterada depois: o que mudou depois fica como
+  está, e a tela mostra o quê, para conferir. Se a ficha que ficou recebeu depois o CPF da que saiu, o CPF volta para a que saiu e a
+  que ficou fica sem CPF (a tela avisa antes; a Geral cadastra de novo).
+- Ao juntar fichas, a data de admissão que só uma das fichas tem vai sozinha para a que fica; com datas diferentes, quem junta é a
+  Secretaria Geral.
+- **Testes (#172):** o roteiro de teste das cartas de mudança voltou a rodar inteiro. Nada muda na tela.
+
 ## 17/12/2026
 
 Foram à produção a Estrutura (PR #177), as rotas da API (PR #179), o cabeçalho do site (PR #180) e um conserto de testes (PR #184).

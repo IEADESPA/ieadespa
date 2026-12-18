@@ -4,7 +4,8 @@
       - a área (r35GuArea): os números e a tabela por congregação e por ano, com a que fechou ("fechada em"); a linha abre os termos da congregação;
       - a congregação (r35GuLocal): "Por ano" e os termos do ano escolhido, com "guardados até"; a área abre uma congregação do mesmo jeito.
      O PDF (CPF e endereço) só para os quatro da r34 (a pessoa, quem a pôs no cargo, o Presidente e o Secretário Geral), depois do aceite; dos outros,
-     "Só o QR" (a tela do termo). -->
+     "Só o QR" (a tela do termo). Pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), o celular também tem os números e as
+     pílulas da situação da Geral (e o ano em cada linha), e na área o 3º número, a linha da diretoria da área e a observação de cada congregação. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -93,22 +94,33 @@
   {:else if curto}<span class="cad" title="O PDF tem CPF e endereço"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}
 {/snippet}
 
+{#snippet pilsSituacao(rola: boolean)}
+  <div class="pils" class:rola role="group" aria-label="A situação">
+    {#each SITUACOES as s (s.rotulo)}
+      <button type="button" class:on={situacao === s.valor} aria-pressed={situacao === s.valor} onclick={() => escolherSituacao(s.valor)}>{s.rotulo}</button>
+    {/each}
+  </div>
+{/snippet}
+
 <!-- ---------- a Geral (r35GuGeral) ---------- -->
 {#snippet geral(d: GuardadosGeral)}
   {@const anos = d.anos}
   {#if celular}
+    <Numeros itens={[{ n: d.numeros.doAno, rotulo: `termos de ${d.anoAtual}` }, { n: d.numeros.encerradosAnoPassado, rotulo: `de ${d.anoAtual - 1}, encerrados` },
+      { n: d.numeros.naoAceitosAnoPassado, rotulo: `não aceitos em ${d.anoAtual - 1}` }]} />
     <label class="procurar"><Icone nome="busca" tam={15} traco={2} /><input type="search" placeholder="Buscar pelo nome" aria-label="Buscar pelo nome"
       autocomplete="off" maxlength={80} value={busca} oninput={(e) => buscar(e.currentTarget.value)} /></label>
     <div class="pils rola" role="group" aria-label="O ano">
       {#each anos as a (a)}<button type="button" class:on={ano === a} aria-pressed={ano === a} onclick={() => escolherAno(a)}>{a}</button>{/each}
       <button type="button" class:on={ano === null} aria-pressed={ano === null} onclick={() => escolherAno(null)}>Todos os anos</button>
     </div>
+    {@render pilsSituacao(true)}
     {#if erroPdf}<p class="erro" role="alert">{erroPdf}</p>{/if}
     <Cartao pad="justo">
       {#if lidas.length}
         <ul class="lista">
           {#each lidas as t (t.termoId)}
-            <Linha titulo={`${t.pessoa} · ${t.rotulo}`} sub={`${t.onde} · ${t.situacao.texto}`} alt={48}>
+            <Linha titulo={`${t.pessoa} · ${t.rotulo}`} sub={`${t.onde} · ${t.ano} · ${t.situacao.texto}`} alt={48}>
               {#snippet direita()}{@render acao(t, true)}{/snippet}
             </Linha>
           {/each}
@@ -132,11 +144,7 @@
         <button type="button" class:on={ano === null} aria-pressed={ano === null} onclick={() => escolherAno(null)}>Todos os anos</button>
         {#each anos as a (a)}<button type="button" class:on={ano === a} aria-pressed={ano === a} onclick={() => escolherAno(a)}>{a}</button>{/each}
       </div>
-      <div class="pils" role="group" aria-label="A situação">
-        {#each SITUACOES as s (s.rotulo)}
-          <button type="button" class:on={situacao === s.valor} aria-pressed={situacao === s.valor} onclick={() => escolherSituacao(s.valor)}>{s.rotulo}</button>
-        {/each}
-      </div>
+      {@render pilsSituacao(false)}
     </div>
     {#if erroPdf}<p class="erro" role="alert">{erroPdf}</p>{/if}
     <div class="tab geral">
@@ -173,11 +181,15 @@
       {@const fechadas = d.congregacoes.filter((c) => c.fechadaEm)}
       {@const deHoje = d.congregacoes.filter((c) => !c.fechadaEm && !c.obs.startsWith("hoje "))}
       {#if celular}
-        <Numeros itens={[{ n: d.numeros.doAno, rotulo: `de ${anoAtual}` }, { n: d.numeros.doAnoPassado, rotulo: `de ${anoPassado}` }]} />
+        <Numeros itens={[{ n: d.numeros.doAno, rotulo: `de ${anoAtual}` }, { n: d.numeros.doAnoPassado, rotulo: `de ${anoPassado}` },
+          { n: d.numeros.meus, rotulo: "que você pôs no cargo" }]} />
         <Cartao pad="justo">
           <ul class="lista">
+            {#each d.diretorias as a (a.areaId)}
+              <Linha titulo="Diretoria da área" sub={`${anoPassado}: ${a.porAno[anoPassado] ?? 0} · ${anoAtual}: ${a.porAno[anoAtual] ?? 0}${a.obs ? ` · ${a.obs}` : ""}`} alt={48} />
+            {/each}
             {#each d.congregacoes as c (c.id)}
-              <Linha titulo={nomeComNumero(c.nome, c.numero)} sub={`${anoPassado}: ${c.porAno[anoPassado] ?? 0} · ${anoAtual}: ${c.porAno[anoAtual] ?? 0}`} alt={48}
+              <Linha titulo={nomeComNumero(c.nome, c.numero)} sub={`${anoPassado}: ${c.porAno[anoPassado] ?? 0} · ${anoAtual}: ${c.porAno[anoAtual] ?? 0}${c.obs ? ` · ${c.obs}` : ""}`} alt={48}
                 rotulo={`Abrir os termos de ${c.nome}`} onabrir={() => abrirCongregacao(c.id)}>
                 {#snippet direita()}<span class="seta" aria-hidden="true">›</span>{/snippet}
               </Linha>

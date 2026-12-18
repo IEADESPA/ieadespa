@@ -7,6 +7,7 @@
 
 const crypto = require("crypto");
 const { getPool, sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 
 function sha256(texto) {
   return crypto.createHash("sha256").update(texto, "utf8").digest("hex");
@@ -27,7 +28,7 @@ async function registrarAuditoria(registro) {
       await transacao.commit();
       return true;
     } catch (e) {
-      if (transacao) { try { await transacao.rollback(); } catch { } }
+      if (transacao) { await desfazerTransacao(transacao); }
       if (tentativa === 1 && e && (e.number === 1205 || (e.originalError && e.originalError.info && e.originalError.info.number === 1205))) continue;
       console.error("[AUDITORIA] falha ao gravar:", e.message);
       return true;

@@ -3,7 +3,9 @@
      quem não aceitou, "Escolher" quem põe no vago) e, à direita, como o acesso funciona. A área: os números, a tabela das congregações (tocar abre a
      congregação, como o dirigente vê), a diretoria da área e quem tem cargo aqui e noutro nível. Cada cargo vale no nível dele: o outro cargo da pessoa
      aparece marcado ("+1 na área"), sem alargar o que ela vê aqui. Depois dos cargos, "Sem cargo": o acesso que a Geral deu, a exceção (F6c), "dado pela
-     Geral" até a data dele. No celular: três números e a lista. -->
+     Geral" até a data dele. No celular: três números e a lista; e, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também
+     os outros números do notebook, "Lembrar" e "Escolher" em cada linha, o outro cargo marcado ("+1 na área"), "Diretoria e cargos" e, na área, quem
+     tem cargo em dois níveis. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -121,6 +123,32 @@
   </li>
 {/snippet}
 
+<!-- no celular, só o que se faz (o "você" e o "+1" vão na linha de baixo) -->
+{#snippet acaoCel(l: LinhaDoAcesso)}
+  {#if !l.voce && l.situacao === "termo" && l.mandatoId}
+    {#if lembrados[l.mandatoId]}<span class="voce">lembrado</span>
+    {:else}<button type="button" class="link alvo" disabled={lembrando === l.mandatoId} onclick={() => void lembrar(l)}>Lembrar</button>{/if}
+  {:else if !l.voce && l.situacao === "vago" && l.podePreencher}<button type="button" class="link alvo" onclick={() => escolher(l)}>Escolher</button>{/if}
+{/snippet}
+
+{#snippet doisNiveis(d: AcessosDaArea)}
+  <Cartao titulo="Com cargo aqui e noutro nível" pad="justo">
+    {#snippet direita()}<Chip tom="info">{d.doisNiveis.length}</Chip>{/snippet}
+    {#if !d.doisNiveis.length}
+      <p class="nota pad">Ninguém da área tem cargo também noutro nível.</p>
+    {:else}
+      <ul class="lista">
+        {#each d.doisNiveis as p (p.membroId)}
+          <li class="pes">
+            <Avatar nome={p.nome.replace(/^(Pr|Pb|Ev|Dc)\.\s+/, "")} tam={30} cor="#15803D" />
+            <span class="txt"><strong>{p.nome}</strong><small title={p.cargos.join(" · ")}>{p.cargos.join(" · ")}</small></span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </Cartao>
+{/snippet}
+
 {#snippet acaoDaLinha(l: LinhaDoAcesso)}
   {#if l.voce}<span class="voce">você</span>
   {:else if l.situacao === "termo" && l.mandatoId && lembrados[l.mandatoId]}<span class="voce">lembrado</span>
@@ -143,17 +171,23 @@
         <div class="num"><strong class="sv-num">{numero(n.esperando)}</strong><span>esperando</span></div>
         <div class="num"><strong class="sv-num">{numero(n.vagos)}</strong><span>{plural(n.vagos, "vago", "vagos")}</span></div>
       </div>
+      <div class="nums dois-n">
+        <div class="num"><strong class="sv-num">{numero(n.peloCargo)}</strong><span>pelo cargo, valendo</span></div>
+        <div class="num"><strong class="sv-num">{numero(n.semCargo)}</strong><span>sem cargo, pela Geral</span></div>
+      </div>
       <Cartao pad="justo">
         <ul class="lista-cel">
           {#each d.linhas as l (chave(l))}
             <li title={doPerfil(l)}>
-              <span class="txt"><strong>{l.rotulo} · {l.situacao === "vago" ? "ninguém" : l.nome}</strong><small>{desde(l)}</small></span>
+              <span class="txt"><strong>{l.rotulo} · {l.situacao === "vago" ? "ninguém" : l.nome}</strong><small>{desde(l)}{l.voce ? " · você" : ""}{maisUm(l) ? ` · ${maisUm(l)}` : ""}</small></span>
               <Chip tom={SITUACAO[l.situacao].tom}>{SITUACAO[l.situacao].curto}</Chip>
+              {@render acaoCel(l)}
             </li>
           {/each}
         </ul>
       </Cartao>
       <p class="nota">O acesso vem com o cargo e vale desde o aceite do termo.</p>
+      <Botao tipo="linha" icone="maleta" largo onclick={() => diretoria(d)}>Diretoria e cargos</Botao>
     {:else}
       <Cabecalho titulo="Os acessos dos cargos de {d.congregacao.nome}" sub="quem entra no sistema pelo cargo, e desde quando · {dataBr(d.hoje)}">
         {#snippet acoes()}<Botao tipo="linha" icone="maleta" onclick={() => diretoria(d)}>Diretoria e cargos</Botao>{/snippet}
@@ -205,6 +239,7 @@
         <div class="num"><strong class="sv-num">{numero(n.comAcesso)}</strong><span>com acesso</span></div>
         <div class="num"><strong class="sv-num">{numero(n.esperando)}</strong><span>esperando</span></div>
         <div class="num"><strong class="sv-num">{numero(n.vagos)}</strong><span>{plural(n.vagos, "vago", "vagos")}</span></div>
+        <div class="num faixa"><strong class="sv-num azul">{numero(n.doisNiveis)}</strong><span>com cargo em dois níveis</span></div>
       </div>
       <Cartao pad="justo">
         <ul class="lista-cel">
@@ -221,6 +256,7 @@
       <Cartao titulo="A diretoria da área" pad="justo">
         <ul class="lista">{#each d.diretoria as l (chave(l))}{@render linhaDaDiretoria(l)}{/each}</ul>
       </Cartao>
+      {@render doisNiveis(d)}
     {:else}
       <Cabecalho titulo="Os acessos dos cargos da {d.area.nome}" sub="{d.area.congregacoes === 1 ? 'a congregação' : `as ${d.area.congregacoes} congregações`} e a diretoria da área · {dataBr(d.hoje)}">
         {#snippet acoes()}{@render escolhaDeArea(d)}{/snippet}
@@ -260,21 +296,7 @@
           <Cartao titulo="A diretoria da área" pad="justo">
             <ul class="lista">{#each d.diretoria as l (chave(l))}{@render linhaDaDiretoria(l)}{/each}</ul>
           </Cartao>
-          <Cartao titulo="Com cargo aqui e noutro nível" pad="justo">
-            {#snippet direita()}<Chip tom="info">{d.doisNiveis.length}</Chip>{/snippet}
-            {#if !d.doisNiveis.length}
-              <p class="nota pad">Ninguém da área tem cargo também noutro nível.</p>
-            {:else}
-              <ul class="lista">
-                {#each d.doisNiveis as p (p.membroId)}
-                  <li class="pes">
-                    <Avatar nome={p.nome.replace(/^(Pr|Pb|Ev|Dc)\.\s+/, "")} tam={30} cor="#15803D" />
-                    <span class="txt"><strong>{p.nome}</strong><small title={p.cargos.join(" · ")}>{p.cargos.join(" · ")}</small></span>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </Cartao>
+          {@render doisNiveis(d)}
           <p class="nota">Cada cargo vale no nível dele: do que é da área, cada um vê só o que o cargo da área traz.</p>
         </div>
       </div>
@@ -296,7 +318,10 @@
   .num span { font-size: 12.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .celular .num { border-radius: 12px; padding: 7px 10px; line-height: 1.2; }
   .celular .num strong { font-size: 19px; }
-  .celular .num span { font-size: 11.5px; }
+  .celular .num span { font-size: 11.5px; white-space: normal; }
+  .nums.dois-n { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  /* o 4º número da área, no celular: uma faixa embaixo dos três */
+  .num.faixa { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
   .dois { display: grid; gap: 14px; align-items: start; }
   .dois.local { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); }
   .dois.area { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
@@ -317,6 +342,7 @@
   .mais1 { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; }
   .link { font: inherit; font-size: 13px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; padding: 4px 0; text-align: left; }
   .link:disabled { opacity: .55; cursor: progress; }
+  .link.alvo { min-height: 44px; padding: 0 2px; flex: none; }
   .link.nome { color: var(--sv-titulo); }
   .link.nome:hover { color: var(--sv-link); text-decoration: underline; }
   .como { list-style: none; margin: 0; padding: 0; }
@@ -331,6 +357,8 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13px; color: var(--sv-titulo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* no celular, o nome e a linha de baixo quebram em vez de cortar com "…" (#163) */
+  .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .lista-cel { list-style: none; margin: 0; padding: 0; }
   .lista-cel li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; }
   .lista-cel li + li { border-top: 1px solid var(--sv-linha); }

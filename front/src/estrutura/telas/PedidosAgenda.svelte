@@ -1,6 +1,7 @@
 <!-- OS PEDIDOS DE MUDANÇA DA AGENDA PADRÃO (rodada 34, r34Pedidos, aprovada): as congregações pedem, e a Geral aceita ou recusa. À esquerda, os
      pedidos que esperam e os cultos acrescentados nesta semana (só para saber); à direita, o pedido aberto, com o "Aceitar" e o "Recusar" (que pede o
-     motivo: a secretaria da congregação vê). Só a Geral. PARA CONFERIR (fora do desenho): a caixa do motivo aparece ali mesmo, ao tocar em "Recusar". -->
+     motivo: a secretaria da congregação vê). Só a Geral. PARA CONFERIR (fora do desenho): a caixa do motivo aparece ali mesmo, ao tocar em "Recusar". No celular, pela regra dele de 11/12 (#163: toda
+     função do notebook vai ao celular), também os cultos acrescentados nesta semana, embaixo dos pedidos. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -123,6 +124,7 @@
       {:else}
         <Estado tipo="vazio" texto="Nenhum pedido de mudança esperando a Geral." />
       {/if}
+      {@render acrescentados()}
     {:else}
       <Cabecalho titulo="Pedidos de mudança da agenda padrão" sub={`as congregações pedem, e a Geral aceita ou recusa · ${dataBr(dados.hoje)}`} />
       <div class="dois">

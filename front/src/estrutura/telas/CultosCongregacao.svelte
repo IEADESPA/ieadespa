@@ -1,7 +1,7 @@
 <!-- OS CULTOS E PONTOS DE UMA IGREJA (rodada 34, r34-cultos, aprovada: Vila Nova e a Sede). À esquerda, a agenda padrão que a Geral mandou, só com
      os cultos desta igreja (a congregação não mexe: pede mudança), e os domingos do mês; à direita, os cultos que ela acrescentou (entram na hora), os
      pontos de culto, como o site mostra e o "Está tudo certo" (a cada 6 meses). No celular, a mesma ordem numa coluna só.
-     A congregação vem da rota; sem ela, a da pessoa (a Geral escolhe no seletor, como na ficha). -->
+     A congregação vem da rota; sem ela, a da pessoa (a Geral escolhe no seletor, como na ficha; no celular, no "Vendo:" da ficha, #163). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -13,6 +13,7 @@
   import Mais from "../partes/Mais.svelte";
   import Lapis from "../partes/Lapis.svelte";
   import SiteVista from "../partes/SiteVista.svelte";
+  import Vendo from "../partes/Vendo.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { ir, inicio } from "../estado.svelte";
@@ -60,7 +61,7 @@
   const subDoCulto = (c: CultoDaIgreja): string => {
     if (c.naoFaz) return "não se faz aqui · aceito pela Geral";
     if (c.mudou) return `mudança aceita pela Geral · era ${c.eraDia !== c.dia ? `${DIAS_MIN[c.eraDia]}, ` : ""}${horaBr(c.eraHora)}`;
-    if (c.recusa && !celular) return `pedido recusado: ${c.recusa.motivo}`;
+    if (c.recusa) return `pedido recusado: ${c.recusa.motivo}`;
     if (c.porDomingo) return celular ? "o tipo, abaixo" : "o tipo de cada domingo está abaixo";
     if (!celular && c.paraQuem === "CONG") return "só das congregações";
     if (!celular && c.paraQuem === "SEDE") return "só da Sede";
@@ -72,6 +73,7 @@
 
   const pedirMudanca = (c: CultoDaIgreja) => { if (dados) ir({ tela: "pedirMudanca", congregacaoId: dados.congregacao.id, chave: c.chave }); };
   const acrescentar = (id: number | null) => { if (dados) ir({ tela: "acrescentar", congregacaoId: dados.congregacao.id, acrescentadoId: id }); };
+  const trocar = (id: number) => ir({ tela: "cultos", congregacaoId: id }, true);
   const ponto = (id: number | null) => { if (dados) ir({ tela: "ponto", congregacaoId: dados.congregacao.id, pontoId: id }); };
 
   async function conferir() {
@@ -173,10 +175,13 @@
 
   <div class="cultos" class:celular>
     {#if celular}
+      <!-- #163: a troca de congregação do notebook, no "Vendo:" da ficha -->
+      {#if outras.length > 1}<div class="vendo-cel"><Vendo nome={c.nome} valor={alvo} opcoes={outras} compacto onescolher={trocar} /></div>{/if}
       {@render padrao()}
       {@render domingos()}
       {@render acrescentados()}
       {@render pontos()}
+      {#if d.site && c.site}<SiteVista endereco={c.site} texto={d.site} />{/if}
       <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={conferindo} onclick={() => void conferir()}>Está tudo certo</Botao>
       <p class="conf">{c.conferidoEm ? `Conferido pela última vez em ${dataBr(c.conferidoEm)}` : "Ainda não conferido"}</p>
     {:else}
@@ -186,7 +191,7 @@
           {#if outras.length > 1}
             <!-- PARA CONFERIR (fora do desenho): a Geral troca de congregação por aqui, como na ficha -->
             <label class="trocar"><span>Congregação</span>
-              <select value={alvo} onchange={(e) => ir({ tela: "cultos", congregacaoId: Number(e.currentTarget.value) }, true)}>
+              <select value={alvo} onchange={(e) => trocar(Number(e.currentTarget.value))}>
                 {#each outras as o (o.id)}<option value={o.id}>{o.numero ? `${o.numero} · ` : ""}{o.nome}</option>{/each}
               </select>
             </label>
@@ -229,6 +234,7 @@
   .conferir { display: flex; align-items: center; gap: 10px; }
   .conferir span { flex: 1; font-size: 12.5px; color: var(--sv-suave); }
   .conf { margin: -4px 0 0; text-align: center; font-size: 12px; color: var(--sv-suave); }
+  .vendo-cel { display: flex; }
   .trocar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sv-suave); }
   .trocar select { font: inherit; font-size: 14px; height: 40px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); padding: 0 10px; max-width: 260px; }
   .trocar select:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }

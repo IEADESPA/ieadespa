@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<title>Propostas de tela · rodada 38</title>
+<meta name="claude:search" content="Página de propostas de tela de um sistema de igreja: cada tela aparece desenhada no notebook e no celular, em cada nível de quem está vendo. Quem aprova escolhe a versão, toca em Aprovo e escreve uma observação por tela. Fundo claro, azul-marinho e dourado; rodadas anteriores em links no alto.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: cabeçalho curto, fila de telas, controles (opção e modo), prévia em escala e a caixa de aprovação embaixo. */
+:root {
+  --bg: #F2F4F8;
+  --sup: #FFFFFF;
+  --texto: #1A2230;
+  --suave: #556070;
+  --borda: #D6DCE5;
+  --titulo: #0A2342;
+  --ouro: #FFB800;
+  --sobre-ouro: #0A2342;
+  --ativo: #0A2342;
+  --sobre-ativo: #FFFFFF;
+  --ok: #166534;
+  --ok-fundo: #DCFCE7;
+  --falta: #7A4A00;
+  --falta-fundo: #FEF3C7;
+  --palco: #E3E7EE;
+  --foco: #1D4ED8;
+  --sombra: 0 18px 40px rgba(10, 35, 66, .16);
+  --letra: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #07152A; --sup: #0E2240; --texto: #E6ECF5; --suave: #A9B6CA; --borda: #24406A; --titulo: #FFFFFF;
+    --ativo: #FFB800; --sobre-ativo: #0A2342; --ok: #BBF7D0; --ok-fundo: #14532D; --falta: #FCD34D; --falta-fundo: #3D2A05;
+    --palco: #0B1C35; --foco: #93B4F8; --sombra: 0 18px 40px rgba(0, 0, 0, .45); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #07152A; --sup: #0E2240; --texto: #E6ECF5; --suave: #A9B6CA; --borda: #24406A; --titulo: #FFFFFF;
+  --ativo: #FFB800; --sobre-ativo: #0A2342; --ok: #BBF7D0; --ok-fundo: #14532D; --falta: #FCD34D; --falta-fundo: #3D2A05;
+  --palco: #0B1C35; --foco: #93B4F8; --sombra: 0 18px 40px rgba(0, 0, 0, .45); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--texto); font-family: var(--letra); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.pagina { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.topo { display: flex; flex-direction: column; gap: 6px; }
+.selo { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); }
+h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.15; color: var(--titulo); text-wrap: balance; }
+.como { margin: 0; max-width: 70ch; color: var(--suave); }
+.telas { display: flex; flex-direction: column; gap: 14px; }
+.rodada { display: flex; flex-direction: column; gap: 8px; }
+.rodada h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--suave); }
+.telas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.cheia {
+  position: fixed; inset: 0; z-index: 50; background: rgba(4, 12, 24, .95); display: flex; flex-direction: column; gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 10px) max(12px, env(safe-area-inset-left, 0px));
+}
+.cheia-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cheia-barra span { flex: 1; min-width: 0; color: #FFFFFF; font-weight: 600; font-size: 14px; }
+.cheia-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.cheia-area .palco { position: absolute; }
+.tela-btn {
+  font: inherit; text-align: left; cursor: pointer; border: 1px solid var(--borda); background: var(--sup); color: var(--texto);
+  border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.tela-btn small { font-size: 12px; color: var(--suave); }
+.tela-btn strong { font-size: 14.5px; line-height: 1.25; color: var(--titulo); }
+.tela-btn[aria-pressed="true"] { border-color: var(--ativo); box-shadow: inset 0 0 0 1.5px var(--ativo); }
+.marca { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 10px; background: var(--falta-fundo); color: var(--falta); }
+.marca.ok { background: var(--ok-fundo); color: var(--ok); }
+.painel { background: var(--sup); border: 1px solid var(--borda); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.decidido { margin: 0; font-size: 14px; color: var(--suave); }
+.decidido strong { color: var(--titulo); }
+.controles { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.grupo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grupo-rot { font-size: 13px; font-weight: 600; color: var(--suave); margin-right: 2px; }
+.op-btn, .modo-btn, .acao, .acao-sec, .link-btn {
+  font: inherit; cursor: pointer; border-radius: 10px; min-height: 40px; padding: 0 14px; border: 1px solid var(--borda);
+  background: var(--sup); color: var(--texto); font-weight: 600; font-size: 14px;
+}
+.op-btn[aria-pressed="true"], .modo-btn[aria-pressed="true"] { background: var(--ativo); color: var(--sobre-ativo); border-color: var(--ativo); }
+.op-btn .ok { margin-left: 6px; font-size: 12px; }
+.desc { margin: 0; font-size: 14.5px; color: var(--texto); max-width: 90ch; }
+.desc strong { color: var(--titulo); }
+.quadro { position: relative; width: 100%; background: var(--palco); border-radius: 14px; overflow: hidden; }
+.quadro.real { overflow: auto; }
+.palco { position: absolute; top: 0; transform-origin: top left; box-shadow: var(--sombra); overflow: hidden; font-family: var(--letra); line-height: 1.35; }
+.quadro.real .palco { position: relative; transform: none !important; left: 0 !important; margin: 16px auto; }
+.palco h1, .palco h2, .palco h3, .palco p { margin: 0; }
+.aprovacao { border-top: 1px solid var(--borda); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.situacao { font-size: 15px; color: var(--texto); }
+.situacao strong { color: var(--titulo); }
+label { font-size: 14px; font-weight: 600; color: var(--titulo); }
+textarea {
+  font: inherit; width: 100%; min-height: 76px; resize: vertical; border-radius: 10px; border: 1px solid var(--borda);
+  background: var(--bg); color: var(--texto); padding: 10px 12px;
+}
+.acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.acao { background: var(--ouro); color: var(--sobre-ouro); border-color: var(--ouro); font-weight: 700; }
+.link-btn { border-color: transparent; background: transparent; color: var(--suave); text-decoration: underline; }
+.aviso { margin: 0; font-size: 14px; color: var(--suave); min-height: 1.5em; }
+.geral { background: var(--sup); border: 1px solid var(--borda); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.geral h2 { margin: 0; font-size: 17px; color: var(--titulo); }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+button:disabled { opacity: .55; cursor: default; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* "Já aprovados": os links para as páginas de arquivo (rodadas 19 a 30 e rodadas 2 a 18), que abrem em outra aba */
+.aprovados { display: flex; flex-direction: column; gap: 6px; }
+.aprovados-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--borda); background: var(--sup); color: var(--titulo); font: inherit; font-size: 15px; font-weight: 700; text-align: left; text-decoration: none;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.aprovados-tit { flex: 1; min-width: 0; }
+.aprovados-n { font-size: 13px; font-weight: 600; color: var(--suave); white-space: nowrap; }
+.aprovados-ext { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.aprovados-btn:hover { border-color: var(--suave); }
+.aprovados-btn:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.aprovados-nota { margin: 0; font-size: 13.5px; color: var(--suave); max-width: 90ch; }
+@media (max-width: 560px) { .aprovados-n { display: none; } }
+/* (sem uso desde a 31: a página nova não tem rodadas recolhidas) */
+.antiga { background: var(--sup); border: 1px solid var(--borda); border-radius: 12px; padding: 2px 16px; }
+.antiga summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--suave); list-style: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.antiga summary::-webkit-details-marker { display: none; }
+.antiga summary::before { content: ""; width: 8px; height: 8px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; margin: 0 4px 0 2px; }
+.antiga[open] summary::before { transform: rotate(45deg); }
+.antiga summary:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: 6px; }
+.antiga .telas-grid { padding: 2px 0 14px; }
+@media (prefers-reduced-motion: reduce) { .antiga summary::before { transition: none; } }
+[hidden] { display: none !important; }
+
+/* Rodada 19: a explicação da rodada (fora do desenho das telas), a explicação de cada passo, o contador e o rascunho das observações */
+.explica { background: var(--sup); border: 1px solid var(--borda); border-left: 4px solid var(--ouro); border-radius: 12px; padding: 4px 16px; }
+.explica summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--titulo); list-style: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.explica summary::-webkit-details-marker { display: none; }
+.explica summary::before { content: ""; width: 8px; height: 8px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; margin: 0 4px 0 2px; }
+.explica[open] summary::before { transform: rotate(45deg); }
+.explica summary:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: 6px; }
+.explica p, .explica ol { margin: 0 0 10px; max-width: 92ch; font-size: 14.5px; line-height: 1.55; color: var(--texto); }
+.explica ol { padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.explica strong { color: var(--titulo); }
+.desc .passo-expl { display: block; margin-top: 8px; padding: 9px 12px; border-left: 3px solid var(--ouro); background: var(--sup); border-radius: 0 10px 10px 0; font-size: 14.5px; line-height: 1.5; }
+#obs, #obs-geral { min-height: 150px; max-height: 70vh; }
+.obs-pe { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: -4px; font-size: 13px; color: var(--suave); }
+.obs-pe .rascunho { flex: 1; min-width: 0; }
+.obs-pe .conta { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.obs-pe .conta.perto { color: var(--falta); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .explica summary::before { transition: none; } }
+</style>
+
+<div class="pagina">
+  <header class="topo">
+    <span class="selo">IEADESPA · FASE 10 · rodada 38</span>
+    <h1>Propostas de tela: escolha tela por tela</h1>
+    <p class="como">1) Escolha a tela. 2) Clique nas opções para comparar. 3) Troque entre o notebook e o celular e, quando aparecer, em "Quem está vendo". 4) Quando gostar de uma, toque em <strong>Aprovo esta opção</strong> e, se quiser, escreva o que mudar. <strong>Tela cheia</strong> mostra a tela inteira, sem cortar. Nada vai para o sistema sem a sua aprovação. Todos os nomes e números aqui são de mentira.</p>
+  </header>
+
+  <nav class="telas" id="telas" aria-label="Telas"></nav>
+
+  <div class="aprovados">
+    <a class="aprovados-btn" href="https://claude.ai/artifact/JHrrReUGP2d3wSp52AUwNs" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 37)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/XvrTGUH4v34BgVnMHFRaQY" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 36)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/G6iCv25ZBDB6bcK9pjYHYC" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 35)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/6sztidgaZ5r3a46jdZYzfi" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 34)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/NF7zseCp4zVWsUEwUzmQDG" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 33)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/HYtYxyM4ysGnxhxnWiCk5o" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 32)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/58VZXcgVGNdrUxoVZRp2c6" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodada 31)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/KMebnrdoWfAhcz9yeRgjFz" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodadas 19 a 30)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/G1gj9hzSbdcqAZYcFjmJ1j" target="_blank" rel="noopener"><span class="aprovados-tit">Já aprovados (rodadas 2 a 18)</span><span class="aprovados-n">abre em outra aba</span><svg class="aprovados-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+    <p class="aprovados-nota">Esta página tem só a rodada 38: cada rodada ganha a sua página. A rodada 37, a rodada 36, a rodada 35, a rodada 34, a rodada 33, a rodada 32, a rodada 31, as rodadas 19 a 30 e as rodadas 2 a 18 ficam nas nove páginas acima, com as escolhas e as observações guardadas como estavam.</p>
+  </div>
+
+  <section class="painel" aria-live="polite">
+    <p class="decidido" id="decidido"></p>
+    <div class="controles">
+      <div class="grupo" id="opcoes" role="group" aria-label="Opções"></div>
+      <div class="grupo" role="group" aria-label="Ver">
+        <button type="button" class="modo-btn" id="tela-cheia">Tela cheia</button>
+      </div>
+    </div>
+    <div class="grupo" id="dispositivos" role="group" aria-label="Onde ver" hidden></div>
+    <div class="grupo" id="perfis" role="group" aria-label="Quem está vendo" hidden></div>
+    <p class="desc" id="desc"></p>
+    <div class="quadro" id="quadro"><div class="palco" id="palco"></div></div>
+    <div class="aprovacao">
+      <div class="situacao" id="situacao">Carregando as suas escolhas…</div>
+      <label for="obs">O que mudar nesta tela (opcional)</label>
+      <textarea id="obs" maxlength="20000" aria-describedby="obs-conta" placeholder="Ex.: gostei da opção 2, mas quero a foto maior e o botão mais embaixo."></textarea>
+      <div class="obs-pe"><span class="rascunho" id="rascunho" aria-live="polite"></span><span class="conta" id="obs-conta">0 de 20.000 caracteres</span></div>
+      <div class="acoes">
+        <button type="button" class="acao" id="aprovar">Aprovo esta opção</button>
+        <button type="button" class="acao-sec" id="guardar-obs">Guardar só a observação</button>
+        <button type="button" class="link-btn" id="tirar">Tirar a minha aprovação desta tela</button>
+      </div>
+      <p class="aviso" id="aviso" role="status"></p>
+    </div>
+  </section>
+
+  <section class="geral">
+    <h2>Observação geral sobre a rodada 38</h2>
+    <label for="obs-geral">Cores, letras, o que gostou ou não gostou em todas as telas (as das rodadas 2 a 30 continuam guardadas nas páginas de "Já aprovados")</label>
+    <textarea id="obs-geral" maxlength="20000" aria-describedby="geral-conta"></textarea>
+    <div class="obs-pe"><span class="rascunho" id="rascunho-geral" aria-live="polite"></span><span class="conta" id="geral-conta">0 de 20.000 caracteres</span></div>
+    <div class="acoes"><button type="button" class="acao-sec" id="guardar-geral">Guardar observação geral</button></div>
+    <p class="aviso" id="aviso-geral" role="status"></p>
+  </section>
+</div>
+
+<div class="cheia" id="cheia" hidden role="dialog" aria-modal="true" aria-label="Tela cheia">
+  <div class="cheia-barra">
+    <span id="cheia-titulo"></span>
+    <button type="button" class="modo-btn" id="cheia-anterior">‹ Opção anterior</button>
+    <button type="button" class="modo-btn" id="cheia-proxima">Próxima opção ›</button>
+    <button type="button" class="acao" id="cheia-fechar">Fechar</button>
+  </div>
+  <div class="cheia-area" id="cheia-area"><div class="palco" id="cheia-palco"></div></div>
+</div>
+
+<script>
+const I = {
+  casa: 'M3 11l9-7 9 7M5 10v10h14V10',
+  pasta: 'M3 7h6l2 2h10v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  pessoa: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6',
+  pessoas: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c1-3.5 3.8-5.5 7-5.5s6 2 7 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.4 2.4 4 5.2',
+  dinheiro: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.5 9h.01M17.5 15h.01',
+  livro: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7',
+  calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  escudo: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  megafone: 'M3 10v4h4l6 4V6l-6 4zM17 9a4 4 0 0 1 0 6',
+  coracao: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
+  globo: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
+  mapa: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
+  sino: 'M6 16v-5a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+  busca: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  seta: 'M9 6l6 6-6 6',
+  setaBaixo: 'M6 9l6 6 6-6',
+  voltar: 'M15 6l-6 6 6 6',
+  digital: 'M12 11v4M8.5 8.5a5 5 0 0 1 7 0M6 13c0-3.3 2.7-6 6-6s6 2.7 6 6v1M9 14c0-1.7 1.3-3 3-3s3 1.3 3 3c0 2-.5 4-1.5 6M9 17c.3 1.3.3 2.5 0 3.5',
+  check: 'M5 12l5 5 9-10',
+  cartao: 'M3 6h18v12H3zM7 10h4M7 14h6M15 10h3',
+  balanca: 'M12 3v18M6 21h12M6 7h12M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z',
+  lua: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  sol: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  planilha: 'M4 4h16v16H4zM4 10h16M4 15h16M10 4v16',
+  mais: 'M12 5v14M5 12h14',
+  grafico: 'M4 20V11M10 20V5M16 20v-7M21 20H3',
+  doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
+  relogio: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  maleta: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16',
+  igreja: 'M12 2v4M10 4h4M12 6l6 5v10H6V11zM10 21v-5h4v5',
+  filtro: 'M3 5h18l-7 8v6l-4-2v-4z'
+};
+const ic = (n, cor, t = 20, w = 1.8) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="${cor}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="${I[n]}"/></svg>`;
+function P(modo) {
+  const e = modo === 'escuro';
+  return e ? {
+    e, fundo: '#0B1F3A', sup: '#102A4C', lateral: '#061629', lateralCartao: '#0E2748', ativo: '#13294A', topo: '#0E2748', borda: '#23406A',
+    texto: '#E8EEF7', titulo: '#FFFFFF', suave: '#B8C4D6', campo: '#0A1F3D', campoBorda: '#3C5A82', icone: '#FFC933', link: '#93B4F8',
+    ouroTinta: '#2A2410', ouroBorda: '#5C4A12', linha: '#1A3557'
+  } : {
+    e, fundo: '#F4F6FA', sup: '#FFFFFF', lateral: '#0A2342', lateralCartao: '#13294A', ativo: '#16365E', topo: '#FFFFFF', borda: '#DDE2EA',
+    texto: '#1B2430', titulo: '#0A2342', suave: '#5F6673', campo: '#F7F8FA', campoBorda: '#C9CFD8', icone: '#0A2342', link: '#1D4ED8',
+    ouroTinta: '#FFF4D6', ouroBorda: '#F2D27A', linha: '#EEF1F5'
+  };
+}
+const MODS = {
+  pessoas: ['#1D4ED8', '#93B4F8', '#E3ECFD', '#1E3A6E'],
+  financas: ['#0F766E', '#5EEAD4', '#DDF3EF', '#0F3D3A'],
+  ministerio: ['#6D28D9', '#C4B5FD', '#EDE7FB', '#34205E'],
+  departamentos: ['#BE185D', '#F9A8D4', '#FCE7F3', '#4A1530'],
+  ebd: ['#0369A1', '#7DD3FC', '#DFF1FA', '#0C3A52'],
+  expansao: ['#C2410C', '#FDBA74', '#FDEBDD', '#4A2410'],
+  territorio: ['#15803D', '#86EFAC', '#DCFCE7', '#14532D'],
+  agenda: ['#A21CAF', '#F0ABFC', '#FBE7FB', '#4A1650'],
+  governanca: ['#7A5800', '#FFC933', '#FFF4D6', '#3D2E05'],
+  protecao: ['#B91C1C', '#FCA5A5', '#FEE2E2', '#4C1717'],
+  comunicacao: ['#4338CA', '#A5B4FC', '#E8EAFD', '#26265E'],
+  cuidado: ['#B45309', '#FCD34D', '#FEF3C7', '#3D2A05']
+};
+const mc = (p, k) => ({ cor: p.e ? MODS[k][1] : MODS[k][0], fundo: p.e ? MODS[k][3] : MODS[k][2] });
+const logo = (t, borda = '#FFB800') => `<div style="width:${t}px;height:${t}px;border-radius:50%;background:#FFFFFF;border:${Math.max(2, Math.round(t / 32))}px solid ${borda};display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none"><img src="logo.png" alt="" style="width:${Math.round(t * 0.8)}px;height:${Math.round(t * 0.8)}px;object-fit:contain"></div>`;
+const campo = (p, rot, val, senha) => `<span style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:${p.titulo}">${rot}<span style="height:46px;border:1px solid ${p.campoBorda};border-radius:10px;background:${p.campo};display:flex;align-items:center;padding:0 14px;font-weight:400;font-size:15px;color:${senha ? p.texto : p.suave};letter-spacing:${senha ? '.2em' : '0'}">${val}</span></span>`;
+const statusBar = cor => `<div style="height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:15px;font-weight:600;color:${cor}"><span>9:41</span><span style="width:24px;height:11px;border-radius:3px;border:1.5px solid ${cor}"></span></div>`;
+function lateralSimples(p, o) {
+  const clara = o.lateral === 'clara';
+  const L = clara
+    ? { bg: p.e ? '#0E2748' : '#FFFFFF', txt: p.texto, sub: p.suave, borda: `border-right:1px solid ${p.borda};`, ativoBg: p.ouroTinta, ativoTxt: p.titulo, ativoIc: p.titulo, cartao: p.fundo, ic: p.suave, nome: p.titulo }
+    : { bg: p.lateral, txt: '#D5DEEA', sub: '#B9C6D8', borda: '', ativoBg: p.ativo, ativoTxt: '#FFFFFF', ativoIc: '#FFB800', cartao: p.lateralCartao, ic: '#D5DEEA', nome: '#FFFFFF' };
+  const item = it => it.ativo
+    ? `<span style="display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:10px;background:${L.ativoBg};border-left:4px solid #FFB800;color:${L.ativoTxt};font-size:15px;font-weight:600">${ic(it.ic, L.ativoIc, 20, 1.9)}${it.nome}</span>`
+    : `<span style="display:flex;align-items:center;gap:12px;height:44px;padding:0 16px;border-radius:10px;color:${L.txt};font-size:15px">${ic(it.ic, L.ic, 20)}${it.nome}</span>`;
+  return `<nav style="width:248px;flex:none;padding:20px 14px;background:${L.bg};${L.borda}display:flex;flex-direction:column;gap:6px">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 6px 18px">${logo(42)}<span style="font-size:16px;font-weight:800;letter-spacing:.04em;color:${L.nome}">IEADESPA</span></div>
+    ${o.itens.map(item).join('')}
+    <div style="flex:1"></div>
+    ${cartaoUsuario(L, o.usuario)}
+  </nav>`;
+}
+const cartaoUsuario = (L, u) => `<div style="display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:${L.cartao}"><div style="width:34px;height:34px;border-radius:17px;background:#FFB800;color:#0A2342;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none">${u.ini}</div><div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:14px;font-weight:600;color:${L.nome}">${u.nome}</span><span style="font-size:12px;color:${L.sub}">${u.papel}</span></div></div>`;
+function barraTopo(p, trilha, marinho) {
+  const bg = marinho ? (p.e ? '#061629' : '#0A2342') : p.topo;
+  const cor = marinho ? '#FFFFFF' : p.titulo, sub = marinho ? '#C9D4E3' : p.suave;
+  const campoBg = marinho ? 'rgba(255,255,255,.08)' : p.campo, campoBorda = marinho ? 'rgba(255,255,255,.22)' : p.campoBorda;
+  const partes = trilha.map((t, i) => i === trilha.length - 1 ? `<span style="font-size:15px;font-weight:600;color:${cor}">${t}</span>` : `<span style="font-size:15px;color:${sub}">${t}</span>${ic('seta', sub, 14, 2)}`).join('');
+  return `<header style="height:64px;flex:none;padding:0 28px;background:${bg};border-bottom:1px solid ${marinho ? bg : p.borda};display:flex;align-items:center;gap:10px">
+    ${partes}<div style="flex:1"></div>
+    <span style="width:300px;height:40px;border:1px solid ${campoBorda};border-radius:10px;background:${campoBg};display:flex;align-items:center;gap:8px;padding:0 12px;font-size:14px;color:${sub}">${ic('busca', sub, 18)}Buscar pessoa ou módulo<span style="margin-left:auto;font-size:12px;border:1px solid ${campoBorda};border-radius:6px;padding:1px 6px">Ctrl K</span></span>
+    <span style="width:40px;height:40px;border:1px solid ${campoBorda};border-radius:10px;background:${campoBg};display:flex;align-items:center;justify-content:center">${ic(p.e ? 'sol' : 'lua', marinho ? '#FFC933' : p.icone, 20)}</span>
+    <span style="position:relative;width:40px;height:40px;border:1px solid ${campoBorda};border-radius:10px;background:${campoBg};display:flex;align-items:center;justify-content:center">${ic('sino', marinho ? '#FFFFFF' : p.icone, 20)}<span style="position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:4px;background:#FFB800"></span></span>
+  </header>`;
+}
+function casca(p, o) {
+  return `<div style="width:1280px;height:800px;display:flex;position:relative;background:${p.fundo};color:${p.texto}">
+    ${o.lateralHtml || lateralSimples(p, o)}
+    <main style="flex:1;min-width:0;display:flex;flex-direction:column">
+      ${barraTopo(p, o.trilha, o.topoMarinho)}
+      ${o.faixa ? `<div style="height:6px;flex:none;background:${o.faixa}"></div>` : ''}
+      <div style="flex:1;min-height:0;padding:24px 32px;display:flex;flex-direction:column;gap:20px;overflow:hidden;position:relative">${o.conteudo}</div>
+    </main>
+    ${o.sobre || ''}
+  </div>`;
+}
+const LIDER = { ini: 'JS', nome: 'João da Silva', papel: 'Secretaria Geral' };
+function nivel(p, grande) {
+  const seg = (t, a) => a
+    ? `<span style="flex:${grande ? 1 : 'none'};height:${grande ? 46 : 38}px;padding:0 18px;border-radius:9px;background:${p.e ? '#FFB800' : '#0A2342'};color:${p.e ? '#0A2342' : '#FFFFFF'};display:flex;align-items:center;justify-content:center;font-size:${grande ? 15.5 : 14.5}px;font-weight:700">${t}</span>`
+    : `<span style="flex:${grande ? 1 : 'none'};height:${grande ? 46 : 38}px;padding:0 18px;border-radius:9px;color:${p.texto};display:flex;align-items:center;justify-content:center;font-size:${grande ? 15.5 : 14.5}px;font-weight:600">${t}</span>`;
+  return `<div style="display:flex;${grande ? 'width:100%;' : ''}padding:4px;gap:4px;border-radius:12px;background:${p.e ? '#0A1F3D' : '#E8ECF2'};border:1px solid ${p.borda}">${seg('Local', false)}${seg('Área', true)}${seg('Geral', false)}</div>`;
+}
+const aba = (p, t, a) => a
+  ? `<span style="height:32px;padding:0 12px;border-radius:8px;background:${p.e ? '#FFB800' : '#0A2342'};color:${p.e ? '#0A2342' : '#FFFFFF'};display:flex;align-items:center;font-size:13.5px;font-weight:700;white-space:nowrap">${t}</span>`
+  : `<span style="height:32px;padding:0 12px;border-radius:8px;border:1px solid ${p.borda};color:${p.texto};display:flex;align-items:center;font-size:13.5px;font-weight:600;white-space:nowrap">${t}</span>`;
+const TELAS = [];
+const ehCel = d => d === 'celular';
+function cascaCel(p, o) {
+  const barraBg = o.corBarra || p.sup, barraTx = o.corBarra ? '#FFFFFF' : p.titulo, barraIc = o.corBarra ? '#FFFFFF' : p.icone;
+  return `<div style="width:390px;height:844px;display:flex;flex-direction:column;position:relative;background:${o.fundo || p.fundo};color:${p.texto};overflow:hidden">
+    <div style="background:${barraBg}">${statusBar(barraTx)}</div>
+    <div style="height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px;background:${barraBg};${o.corBarra ? '' : `border-bottom:1px solid ${p.borda};`}">
+      ${ic(o.voltar ? 'voltar' : 'menu', barraIc, 24, 2)}<span style="flex:1;min-width:0;font-size:17px;font-weight:700;color:${barraTx};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.titulo}</span>
+      ${ic('busca', barraIc, 22, 2)}<span style="position:relative;display:flex">${ic('sino', barraIc, 22, 2)}${o.avisos ? `<span style="position:absolute;top:-6px;right:-8px;min-width:18px;height:18px;border-radius:9px;background:#FFB800;color:#0A2342;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">${o.avisos}</span>` : ''}</span>
+    </div>
+    ${o.faixa ? `<div style="height:5px;flex:none;background:${o.faixa}"></div>` : ''}
+    <div style="flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:14px">${o.conteudo}</div>
+    ${o.baixo || ''}
+    ${o.sobre || ''}
+  </div>`;
+}
+I.menu = 'M4 6h16M4 12h16M4 18h16';
+I.fechar = 'M6 6l12 12M18 6L6 18';
+const chipFiltro = (p, t, ativo) => `<span style="height:32px;padding:0 12px;border-radius:16px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;${ativo ? `background:${p.e ? '#FFB800' : '#0A2342'};color:${p.e ? '#0A2342' : '#FFFFFF'};` : `border:1px solid ${p.borda};color:${p.texto};`}">${t}${ativo ? ic('fechar', p.e ? '#0A2342' : '#FFFFFF', 13, 2.6) : ''}</span>`;
+const CORES_MOD = {
+  financas: p => p.e ? { menu: '#082B28', ativo: '#0F3D3A', cor: '#5EEAD4', cab: 'rgba(255,255,255,.10)', sub: '#A7E5DA' } : { menu: '#0B4A44', ativo: '#126058', cor: '#0F766E', cab: 'rgba(255,255,255,.12)', sub: '#B6E6DE' },
+  catalogo: p => p.e ? { menu: '#2E2405', ativo: '#45370A', cor: '#FFC933', cab: 'rgba(255,255,255,.10)', sub: '#EADBA6' } : { menu: '#5A4100', ativo: '#73550A', cor: '#7A5800', cab: 'rgba(255,255,255,.12)', sub: '#F0DFA8' }
+};
+function menuCor(p, k, { titulo, escopo, grupos, usuario }) {
+  const C = CORES_MOD[k](p);
+  const corpo = grupos.map(g => `<div style="display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#FFFFFF">${ic(g[2] ? 'setaBaixo' : 'seta', C.sub, 15, 2.4)}<span style="flex:1">${g[0]}</span>${g[2] ? '' : `<span style="font-size:11.5px;color:${C.sub}">${g[1].length}</span>`}</div>${g[2] ? g[1].map(f => f[2]
+    ? `<span style="display:flex;align-items:center;gap:12px;height:40px;margin-left:14px;padding:0 10px;border-radius:9px;background:${C.ativo};border-left:4px solid #FFB800;color:#FFFFFF;font-size:14.5px;font-weight:600">${ic(f[0], '#FFB800', 19, 2)}${f[1]}</span>`
+    : `<span style="display:flex;align-items:center;gap:12px;height:40px;margin-left:14px;padding:0 14px;color:#E6F2EF;font-size:14.5px">${ic(f[0], C.sub, 19)}${f[1]}</span>`).join('') : ''}`).join('');
+  return `<nav style="width:256px;flex:none;padding:18px 12px;background:${C.menu};display:flex;flex-direction:column;gap:2px;height:100%">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 8px 8px">${logo(36)}<span style="font-size:15px;font-weight:800;letter-spacing:.04em;color:#FFFFFF">IEADESPA</span></div>
+    <span style="display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;font-size:13px;color:${C.sub}">${ic('voltar', C.sub, 16, 2)}Menu principal</span>
+    <div style="margin:6px 0 8px;border-radius:14px;padding:12px 14px;background:${C.cab};display:flex;flex-direction:column;gap:3px"><span style="font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.sub}">Módulo</span><span style="font-size:18px;font-weight:800;color:#FFFFFF">${titulo}</span><span style="font-size:12.5px;color:${C.sub}">${escopo}</span></div>
+    ${corpo}<div style="flex:1"></div>${cartaoUsuario({ cartao: 'rgba(255,255,255,.08)', nome: '#FFFFFF', sub: C.sub }, usuario)}
+  </nav>`;
+}
+const TES = { ini: 'RS', nome: 'Rute Santos', papel: 'Tesoureira · Vila Nova' };
+I.cadeado = 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3';
+I.lapis = 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4';
+I.chave = 'M15.5 12a4.5 4.5 0 1 0-4.2-2.9L3 17.4V21h3.6v-2.4H9v-2.4h2.4l1.9-1.9a4.5 4.5 0 0 0 2.2.7z';
+I.celular = 'M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2';
+I.notebook = 'M4 5h16v10H4zM2 19h20';
+I.engrenagem = 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z';
+I.qr = 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z';
+I.ajudaQ = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01';
+I.alerta = 'M12 3l10 18H2zM12 10v5M12 18v.01';
+CORES_MOD.pessoas = p => p.e ? { menu: '#0B1B3F', ativo: '#14306B', cor: '#93B4F8', cab: 'rgba(255,255,255,.10)', sub: '#B9CCF5' } : { menu: '#163A8C', ativo: '#1F4BAE', cor: '#1D4ED8', cab: 'rgba(255,255,255,.12)', sub: '#C7D7FB' };
+const m8Verm = p => (p.e ? '#FCA5A5' : '#B91C1C');
+const m8Ouro = (p, t, icone, alt = 40) => `<span style="height:${alt}px;padding:0 16px;border-radius:10px;background:#FFB800;color:#0A2342;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;white-space:nowrap;flex:none">${icone ? ic(icone, '#0A2342', 18, 2.2) : ''}${t}</span>`;
+const m8Linha = (p, t, icone) => `<span style="height:40px;padding:0 14px;border-radius:10px;border:1px solid ${p.campoBorda};color:${p.titulo};display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap;flex:none">${icone ? ic(icone, p.icone, 17, 2) : ''}${t}</span>`;
+const m8Info = (p, html) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:${p.e ? '#13294A' : '#EEF4FF'};border:1px solid ${p.e ? '#2B4A7A' : '#C7D7FB'};font-size:13.5px;line-height:1.45;color:${p.texto}">${ic('ajudaQ', p.link, 18, 2)}<div style="flex:1">${html}</div></div>`;
+const BARRA_SISTEMA = `<div style="height:48px;flex:none;background:#000000;display:flex;align-items:center;justify-content:space-around;padding:0 70px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2" stroke-linejoin="round"><path d="M16 5L7 12l9 7z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></div>`;
+const comBarraDoCelular = html => (/^\s*<div style="width:390px;height:844px/.test(html) ? `<div style="width:390px;height:844px;display:flex;flex-direction:column;background:#000000">${html.replace('height:844px', 'height:796px')}${BARRA_SISTEMA}</div>` : html);
+const R12_ITENS = { membro: [['casa', 'Início'], ['igreja', 'Minha vida'], ['sino', 'Avisos', 2]], lider: [['casa', 'Início'], ['maleta', 'Trabalho'], ['igreja', 'Minha vida'], ['sino', 'Avisos', 3]] };
+function r12Abas(p, itens, ativo, estilo) {
+  const marinho = p.e ? '#0E2748' : '#0A2342';
+  const bolinha = n => (n ? `<span style="min-width:17px;height:17px;border-radius:9px;background:#FFB800;color:#0A2342;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px">${n}</span>` : '');
+  if (estilo === 'pilulas') return `<div style="display:flex;flex:none;gap:6px;padding:10px 12px;background:${p.sup};border-bottom:1px solid ${p.borda}">${itens.map(it => `<span style="flex:1;min-width:0;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;white-space:nowrap;font-weight:${it[1] === ativo ? 700 : 600};${it[1] === ativo ? 'background:#FFB800;color:#0A2342;' : `background:${p.linha};color:${p.texto};`}">${it[1]}${bolinha(it[2])}</span>`).join('')}</div>`;
+  if (estilo === 'icones') return `<div style="display:flex;flex:none;background:${p.sup};border-bottom:1px solid ${p.borda}">${itens.map(it => `<span style="flex:1;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;font-size:11.5px;font-weight:${it[1] === ativo ? 700 : 500};color:${it[1] === ativo ? p.titulo : p.suave};${it[1] === ativo ? 'box-shadow:inset 0 -3px 0 #FFB800;' : ''}">${ic(it[0], it[1] === ativo ? p.titulo : p.suave, 21, it[1] === ativo ? 2 : 1.8)}${it[1]}${it[2] ? `<span style="position:absolute;top:6px;left:calc(50% + 6px)">${bolinha(it[2])}</span>` : ''}</span>`).join('')}</div>`;
+  return `<div style="display:flex;flex:none;background:${marinho};padding:0 6px">${itens.map(it => `<span style="flex:1;height:44px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;white-space:nowrap;font-weight:${it[1] === ativo ? 700 : 500};color:${it[1] === ativo ? '#FFFFFF' : '#C7D7FB'};${it[1] === ativo ? 'box-shadow:inset 0 -3px 0 #FFB800;' : ''}">${it[1]}${bolinha(it[2])}</span>`).join('')}</div>`;
+}
+const TES_A2 = { ini: 'MP', nome: 'Marcos Paiva', papel: 'Tesouraria · Área 2' };
+const NIV13 = {
+  local: { usuario: TES, escopo: 'Congregação Vila Nova', titulo: 'Congregação Vila Nova', ent: 'R$ 18.420', sai: 'R$ 9.870', saldo: 'R$ 8.550', rep: 'R$ 2.763', repRot: 'Repasse a pagar (15%)',
+    fat: 1, tarefas: [['calendario', 'Fechar outubro', 'prazo 10/11 · falta conciliar o extrato', 'Fechar'], ['planilha', 'Lançar os dízimos de terça, 17/11', 'as folhas que chegaram', 'Lançar'], ['alerta', 'Conciliar o extrato de outubro', '3 diferenças com o banco', 'Conciliar']], meu: 3, tudo: 3, tudoRot: 'Tudo da congregação' },
+  area: { usuario: TES_A2, escopo: 'Área 2 · 12 congregações', titulo: 'Área 2 · 12 congregações', ent: 'R$ 198.300', sai: 'R$ 121.640', saldo: 'R$ 76.660', rep: '10 de 12', repRot: 'Repasses de outubro pagos',
+    fat: 11, tarefas: [['calendario', '3 fechamentos de outubro atrasados', 'Monte Sião, Bela Vista e Jardim das Oliveiras', 'Lembrar'], ['dinheiro', '2 repasses de outubro em aberto', 'Bela Vista e Cidade Jardim', 'Ver'], ['doc', 'Conferir 9 fechamentos entregues', 'antes de mandar para a Geral', 'Conferir']], meu: 3, tudo: 14, tudoRot: 'Tudo da área' },
+  geral: { usuario: LIDER, escopo: 'Tesouraria Geral · Igreja toda', titulo: 'Igreja toda · 45 congregações', ent: 'R$ 1.024.900', sai: 'R$ 640.210', saldo: 'R$ 384.690', rep: '38 de 45', repRot: 'Repasses de outubro pagos',
+    fat: 55, tarefas: [['doc', '9 fechamentos conferidos pelas áreas', 'esperando a Tesouraria Geral', 'Conferir'], ['dinheiro', '7 repasses de outubro em aberto', '3 há mais de 30 dias', 'Ver'], ['grafico', 'Demonstração de outubro', 'pronta para o Conselho', 'Abrir']], meu: 3, tudo: 61, tudoRot: 'Tudo da Igreja' }
+};
+const FIN13 = {
+  tarefa: [['Tesouraria do dia a dia', ['Lançamentos', 'Dizimistas', 'Saídas', 'Fechamento do mês', 'Conciliação bancária', 'Fechamentos da área']], ['Contas e bancos', ['Contas a receber', 'Investimentos', 'Seguros', 'Obrigações']],
+    ['Planejamento', ['Orçamento', 'Campanhas', 'Obras', 'Plano (PDQ)']], ['Patrimônio', ['Patrimônio', 'Imóveis', 'Frota', 'Cessões', 'Receitas acessórias']], ['Pessoas e repasses', ['Prebenda', 'Repasses', 'Repasses da área', 'Rateio geral']],
+    ['Relatórios', ['Visão geral', 'Situação do tesouro', 'Demonstrações', 'Relatório do mês', 'Consolidado', 'Consolidado da área']], ['Regras e cadastros', ['Plano de contas', 'Parâmetros', 'Parâmetros monetários', 'Imunidade']]],
+  quando: [['Toda semana', ['Lançamentos', 'Dizimistas']], ['Todo mês', ['Saídas', 'Fechamento do mês', 'Conciliação bancária', 'Repasses', 'Prebenda', 'Contas a receber', 'Relatório do mês', 'Fechamentos da área', 'Repasses da área', 'Consolidado da área']],
+    ['De vez em quando', ['Orçamento', 'Campanhas', 'Obras', 'Patrimônio', 'Imóveis', 'Frota', 'Seguros', 'Investimentos', 'Cessões', 'Receitas acessórias', 'Obrigações', 'Imunidade', 'Plano (PDQ)', 'Demonstrações', 'Consolidado', 'Situação do tesouro', 'Rateio geral', 'Visão geral']],
+    ['Configuração', ['Plano de contas', 'Parâmetros', 'Parâmetros monetários']]],
+  nivel: [['Da congregação', ['Lançamentos', 'Dizimistas', 'Saídas', 'Fechamento do mês', 'Conciliação bancária', 'Contas a receber', 'Campanhas', 'Obras', 'Patrimônio', 'Relatório do mês']],
+    ['Da área', ['Fechamentos da área', 'Repasses da área', 'Consolidado da área']],
+    ['Da Tesouraria Geral', ['Repasses', 'Prebenda', 'Rateio geral', 'Orçamento', 'Investimentos', 'Seguros', 'Obrigações', 'Imunidade', 'Imóveis', 'Frota', 'Cessões', 'Receitas acessórias', 'Plano (PDQ)', 'Situação do tesouro', 'Demonstrações', 'Consolidado', 'Visão geral', 'Plano de contas', 'Parâmetros', 'Parâmetros monetários']]]
+};
+const VE13 = { local: ['Lançamentos', 'Dizimistas', 'Saídas', 'Fechamento do mês', 'Conciliação bancária', 'Contas a receber', 'Campanhas', 'Obras', 'Patrimônio', 'Relatório do mês', 'Repasses', 'Visão geral'],
+  area: ['Lançamentos', 'Dizimistas', 'Saídas', 'Fechamento do mês', 'Conciliação bancária', 'Contas a receber', 'Campanhas', 'Obras', 'Patrimônio', 'Relatório do mês', 'Repasses', 'Visão geral', 'Fechamentos da área', 'Repasses da área', 'Consolidado da área', 'Consolidado'] };
+const ICO13 = { 'Lançamentos': 'planilha', 'Dizimistas': 'pessoas', 'Saídas': 'dinheiro', 'Fechamento do mês': 'calendario', 'Conciliação bancária': 'check', 'Relatório do mês': 'doc', 'Visão geral': 'grafico' };
+if (!FIN13.tarefa[0][1].includes('Blocos de recibo')) FIN13.tarefa[0][1].splice(2, 0, 'Blocos de recibo');
+if (!FIN13.quando[0][1].includes('Blocos de recibo')) FIN13.quando[0][1].push('Blocos de recibo');
+if (!FIN13.nivel[0][1].includes('Blocos de recibo')) FIN13.nivel[0][1].splice(2, 0, 'Blocos de recibo');
+['local', 'area'].forEach(k => ['Blocos de recibo', 'Cessões', 'Situação do tesouro'].forEach(x => { if (!VE13[k].includes(x)) VE13[k].push(x); }));
+Object.assign(ICO13, { 'Blocos de recibo': 'livro', 'Situação do tesouro': 'grafico', 'Saídas': 'dinheiro', 'Contas a receber': 'calendario', 'Demonstrações': 'doc', 'Consolidado': 'grafico', 'Repasses': 'seta', 'Prebenda': 'pessoa', 'Rateio geral': 'balanca', 'Investimentos': 'grafico', 'Cessões': 'igreja' });
+const r16aTab = (p, cols, cab, linhas) => `<div style="background:${p.sup};border:1px solid ${p.borda};border-radius:14px;overflow:hidden"><div style="display:grid;grid-template-columns:${cols};gap:10px;padding:0 16px;height:38px;align-items:center;font-size:12.5px;font-weight:700;color:${p.suave};background:${p.fundo}">${cab.map(c => `<span>${c}</span>`).join('')}</div>${linhas.map(l => `<div style="display:grid;grid-template-columns:${cols};gap:10px;padding:0 16px;min-height:44px;align-items:center;border-top:1px solid ${p.linha};font-size:13.5px;color:${p.texto}">${l.map((c, i) => `<span style="${i === 0 ? `font-weight:600;color:${p.titulo};` : ''}min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c}</span>`).join('')}</div>`).join('')}</div>`;
+const r16aListaCel = (p, itens) => `<div style="background:${p.sup};border:1px solid ${p.borda};border-radius:14px;padding:0 12px">${itens.map((it, i) => `<div style="display:flex;align-items:center;gap:10px;min-height:52px;${i ? `border-top:1px solid ${p.linha};` : ''}"><div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it[0]}</div><div style="font-size:12px;color:${p.suave};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it[1]}</div></div>${it[2] || ''}</div>`).join('')}</div>`;
+const r16aAviso = (p, html, tipo) => tipo === 'alerta' ? `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:${p.e ? '#2A2410' : '#FFF8E1'};border:1px solid ${p.e ? '#5C4A12' : '#F2D27A'};font-size:13px;line-height:1.4;color:${p.texto}">${ic('alerta', p.e ? '#FFC933' : '#7A5800', 17, 2)}<div>${html}</div></div>` : m8Info(p, html).replace('padding:12px 14px', 'padding:10px 12px').replace('font-size:13.5px', 'font-size:13px');
+const r16bAperta = h => h.replace('padding:24px 32px;display:flex;flex-direction:column;gap:20px', 'padding:18px 28px;display:flex;flex-direction:column;gap:12px');
+const R17_GRUPOS = [['Tesouraria do dia a dia', 'Resumo da tesouraria'], ['Contas e bancos', 'Resumo de contas'], ['Planejamento', 'Resumo do planejamento'], ['Patrimônio', 'Resumo do patrimônio'], ['Pessoas e repasses', 'Resumo dos repasses'], ['Relatórios', 'Resumo dos relatórios'], ['Regras e cadastros', 'Resumo das regras']];
+R17_GRUPOS.forEach(([g, r]) => { const G = FIN13.tarefa.find(x => x[0] === g); if (G && !G[1].includes(r)) G[1].unshift(r); ICO13[r] = 'grafico'; });
+(() => { const G = FIN13.tarefa.find(x => x[0] === 'Regras e cadastros'); if (G && !G[1].includes('Tipos de entrada e saída')) G[1].splice(2, 0, 'Tipos de entrada e saída'); ICO13['Tipos de entrada e saída'] = 'planilha'; })();
+['local', 'area'].forEach(k => R17_GRUPOS.map(g => g[1]).concat(['Obrigações', 'Orçamento', 'Demonstrações', 'Receitas acessórias', 'Plano de contas', 'Tipos de entrada e saída', 'Parâmetros', 'Imunidade']).forEach(r => { if (!VE13[k].includes(r)) VE13[k].push(r); }));
+I.imprimir = I.imprimir || 'M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z';
+const r17Dois = (a, b, prop = '1.3fr 1fr') => `<div style="display:grid;grid-template-columns:${prop.split(' ').map(x => `minmax(0,${x})`).join(' ')};gap:14px;align-items:start">${a}${b}</div>`;
+const R17_TONS = { verde: ['#DDF3EF', '#0F766E', '#0F3D3A', '#5EEAD4'], azul: ['#E3ECFD', '#1D4ED8', '#13294A', '#93C5FD'], ouro: ['#FFF4D1', '#8A5A00', '#3A2E0B', '#FCD34D'], roxo: ['#EFE7FD', '#6D28D9', '#2A1D4A', '#C4B5FD'], verm: ['#FDE4E4', '#B91C1C', '#4C1717', '#FCA5A5'] };
+I.banco = I.banco || 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18';
+I.recibo = I.recibo || 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h4';
+I.impressora = I.impressora || 'M7 8V3h10v5M5 8h14a2 2 0 0 1 2 2v6h-4v4H7v-4H3v-6a2 2 0 0 1 2-2zM9 15h6';
+I.transferir = I.transferir || 'M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4';
+I.tendencia = I.tendencia || 'M3 17l6-6 4 4 8-8M15 7h6v6';
+I.obra = I.obra || 'M3 21h18M6 21V10h12v11M9 10V6h6v4M10 14h4';
+I.casas = I.casas || 'M3 21V11l6-5 6 5v10M9 21v-5M15 9l3-3 3 3v12h-6';
+I.prancheta = I.prancheta || 'M8 4h8v3H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4';
+I.tarefa = I.tarefa || 'M4 4h16v16H4zM8 12l3 3 5-6';
+ICO13['Despesas congregacionais'] = 'recibo';
+const r18Tit = (p, t, s, dir = '') => `<div style="display:flex;align-items:center;gap:14px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><h1 style="font-size:22px;font-weight:700;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</h1><p style="font-size:13.5px;color:${p.suave};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s}</p></div><div style="display:flex;gap:10px;align-items:center;flex:none">${dir}</div></div>`;
+const r18Col = (...partes) => `<div style="display:flex;flex-direction:column;gap:12px;min-width:0">${partes.join('')}</div>`;
+const r18Etiq = (p, t, tom = 'verde') => { const T = R17_TONS[tom]; return `<span style="display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap;flex:none;background:${p.e ? T[2] : T[0]};color:${p.e ? T[3] : T[1]}">${t}</span>`; };
+I.envelope = I.envelope || 'M3 6h18v12H3zM3 7l9 7 9-7';
+I.alvo = I.alvo || 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z';
+I.saida = I.saida || 'M3 7h13v10H3zM9.5 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 12h4M20 10l2 2-2 2';
+I.queda = I.queda || 'M3 7l6 6 4-4 8 8M15 17h6v-6';
+I.bandeja = I.bandeja || 'M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5';
+ICO13['Caixa único'] = 'bandeja';
+ICO13['Para o contador'] = 'maleta';
+const r20Nota = (p, html) => `<span style="font-size:12px;color:${p.suave};line-height:1.4">${html}</span>`;
+
+/* ================================================================ RODADA 21 (Financeiro: os acertos que ele pediu na rodada 20, 20/11/2026) ================================================================ */
+// Os tipos de oferta são só “Oferta de culto” (genérica) e “Oferta voluntária” (pode vir junto do dízimo). O mural tem 50 nomes por folha, sem
+// importar o bloco, e cada folha tem a própria validação. O conferir ganha os comprovantes de Pix pelo sistema e a virada do mês. O rateio vira
+// duas páginas e só divide os 60% da Geral. O tesouro mostra só os centros de custo da Geral. O caixa único, só da Geral, em 4 passos.
+// Ícones que faltavam, no mesmo traço do iconeSvg() da casca (app/modulos/casca.js).
+I.camera = I.camera || 'M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z';
+I.clipe = I.clipe || 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6';
+const r21Ouro = (p, t, ico, alt = 42) => m8Ouro(p, t, ico, alt).replace('flex:none', 'justify-content:center');
+const r21Linha = (p, t, ico) => m8Linha(p, t, ico).replace('flex:none', 'justify-content:center');
+// o extrato da conta geral em volta do Pix que está sendo conferido
+const R21_EXT = {
+  '70.082': [['08h33', 'PIX · CÍCERO GOMES', 95], ['08h47', 'PIX · ANA BEATRIZ MOREIRA', 410, 1], ['09h02', 'PIX · CARLOS EDUARDO SOUZA', 300], ['09h15', 'PIX · BRUNA FARIAS', 60]],
+  '70.114': [['06h12', 'PIX · DALVA RIBEIRO', 120], ['06h50', 'PIX · GABRIEL NUNES', 420, 1], ['07h31', 'PIX · EDSON MOTA', 75], ['08h02', 'PIX · HILDA PAIVA', 210]]
+};
+// o Pix de agora (o 4º de dezembro) contra o extrato: o mesmo extrato da rodada 21
+R21_EXT['70.166'] = R21_EXT['70.114'];
+
+const R22_REGRA = 'Troque o nível nos botões logo acima da tela. Nada de rolagem; no celular, pílulas no alto e nada preso embaixo. Nomes e números de mentira.';
+// um cartão com o título e, à direita, uma etiqueta
+const r27Cartao = (p, tit, dir, corpo, extra = '') => `<div style="background:${p.sup};border:1px solid ${p.borda};border-radius:14px;padding:11px 14px;display:flex;flex-direction:column;gap:8px;min-width:0;flex:none;${extra}"><div style="display:flex;align-items:center;gap:8px;min-height:24px"><strong style="font-size:15px;color:${p.titulo};flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tit}</strong>${dir || ''}</div>${corpo}</div>`;
+// o Conselho Fiscal entra no Financeiro com o próprio acesso: vê o fechamento, os saldos de abertura e os relatórios
+NIV13.conselho = { usuario: { ini: 'PM', nome: 'Paulo Mendes', papel: 'Conselho Fiscal' }, escopo: 'Conselho Fiscal · a Igreja toda' };
+VE13.conselho = ['Fechamento do mês', 'Conciliação bancária', 'Relatório do mês', 'Visão geral', 'Situação do tesouro', 'Demonstrações', 'Consolidado', 'Saldos de abertura'];
+ICO13['Saldos de abertura'] = 'livro';
+
+/* ---------------- 4. IMPORTAR OS MEMBROS DO SISTEMA PAGO (Membros) ---------------- */
+// O cabeçalho que o sistema pago exporta (18/11): MATRÍCULA;NOME;IGREJA;SEXO;NASCIMENTO;ESTADO CIVIL;E-MAIL;CELULAR;MÃE;PAI;CPF.
+// Aqui com 2 colunas a mais, para mostrar o mapa flexível: ESCOLARIDADE (aceita) e PROFISSÃO (não usar: só nos Setores Técnicos).
+// Os números: 5.049 linhas, 2 vazias; 5.047 pessoas = 4.862 novas + 12 matrículas a acertar + 173 possíveis repetidas; 1 sem
+// congregação (o "IEADESPA - GERAL", que também é uma das 12, porque veio com a matrícula 0).
+const R27_SEC = { geral: LIDER, local: { ini: 'DL', nome: 'Débora Lima', papel: 'Secretaria · Vila Nova' }, area: { ini: 'EP', nome: 'Elias Prado', papel: 'Secretaria · Área 2' } };
+const r27Azul = p => mc(p, 'pessoas').cor;
+// uma pessoa numa lista: a bolinha, o nome, a linha de baixo e o que fica à direita
+const r28Pes = (p, av, tit, sub, dir, o = {}) => `<div style="display:flex;align-items:center;gap:10px;min-height:${o.alt || 44}px;${o.i ? `border-top:1px solid ${p.linha};` : ''}${o.sel ? `background:${p.e ? '#3A2E0B' : '#FFF8E1'};box-shadow:inset 3px 0 0 #FFB800;margin:0 -14px;padding:0 14px;` : ''}">${av}<div style="flex:1;min-width:0;line-height:1.25"><div style="font-size:13.5px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tit}</div><div style="font-size:11.5px;color:${p.suave};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div></div>${dir || ''}</div>`;
+// uma linha do "o que vai acontecer": o ícone e o texto
+const r28Vai = (p, L, cel) => `<div style="display:flex;flex-direction:column">${L.map((x, i) => `<div style="display:flex;align-items:flex-start;gap:10px;padding:${cel ? 6 : 7}px 0;${i ? `border-top:1px solid ${p.linha};` : ''}"><span style="width:26px;height:26px;border-radius:8px;flex:none;background:${p.e ? '#1E3A6E' : '#E3ECFD'};display:flex;align-items:center;justify-content:center">${ic(x[0], r27Azul(p), 15, 2)}</span><span style="flex:1;min-width:0;font-size:${cel ? 12.5 : 13}px;line-height:1.35;color:${p.texto};padding-top:3px">${x[1]}</span></div>`).join('')}</div>`;
+
+/* ================= RODADA 31 (24/11/2026): Membros › a saída e a volta, com as respostas dele à 29 ================= */
+// Respostas de 24/11: o destino é só a cidade e o estado, nunca o nome da igreja (em branco, Parauapebas - PA); a carta é
+// individual e traz o histórico (a chegada e a saída, os batismos, as consagrações e os cargos, com as datas), sem assinatura
+// (o QR, o protocolo e os nomes impressos bastam); os filhos menores ganham carta própria; o congregado sai "em Paz";
+// "Observação" é só para quem está sem comunhão ou em disciplina, com o tempo e sem o motivo; o QR confere pela impressão
+// digital guardada e pelo protocolo e, depois do apagamento, não mostra mais os dados. Nomes e números de mentira.
+
+/* ---------------- 1. A CARTA COM O HISTÓRICO (PDF, A4) ---------------- */
+// os fatos em duas colunas, com o valor quebrando a linha (nada cortado com reticências: o histórico aparece inteiro)
+const r31Fatos = (p, L, cel) => `<div style="display:flex;flex-direction:column">${L.map((x, i) => `<div style="display:grid;grid-template-columns:${cel ? 96 : 124}px minmax(0,1fr);gap:10px;padding:${cel ? 5 : 6}px 0;${i ? `border-top:1px solid ${p.linha};` : ''}"><span style="font-size:12.5px;color:${p.suave};line-height:1.4">${x[0]}</span><span style="font-size:13px;font-weight:600;color:${p.titulo};line-height:1.4;min-width:0">${Array.isArray(x[1]) ? x[1].map(v => `<div>${v}</div>`).join('') : x[1]}</span></div>`).join('')}</div>`;
+CORES_MOD.estrutura = p => ({ menu: '#0E4D2C', ativo: '#16663F', cor: '#15803D', cab: 'rgba(255,255,255,.12)', sub: '#BBF0CD' });
+const R32_VERDE = '#15803D';
+// peças pequenas: o ícone verde de cada linha, o cartão compacto, a etiqueta do mandato e o filtro "só o que eu preciso resolver"
+const r32Ic = (p, nome, tom) => `<span style="width:32px;height:32px;border-radius:9px;flex:none;background:${tom === 'verm' ? '#FDE4E4' : tom === 'ouro' ? '#FFF4D1' : '#DCFCE7'};display:flex;align-items:center;justify-content:center">${ic(nome, tom === 'verm' ? '#B91C1C' : tom === 'ouro' ? '#8A5A00' : R32_VERDE, 17, 2)}</span>`;
+const r32Car = (p, tit, dir, corpo, cel) => r27Cartao(p, tit, dir, corpo, cel ? 'padding:8px 12px;gap:2px' : 'gap:2px');
+/* ===== peças das rodadas 20 a 35 que a 37 usa (trazidas pelo importador do montar-r37) ===== */
+const R27_MB_ESC = { geral: 'Secretaria Geral · Igreja toda', local: 'Congregação Vila Nova', area: 'Área 2 · 12 congregações' };
+function r29MbGrupos(k, ativo) {
+  const G = [['Painéis', [['grafico', 'Painel executivo']]], ['Membros', [['pessoas', 'Pessoas'], ['filtro', 'Listas'], ['doc', 'Fila de cadastros'], ['mais', 'Cadastrar']]], ['Movimentações', [['seta', 'Transferências'], ['saida', 'Saídas'], ['relogio', 'Abandono'], ['maleta', 'Cargos vagos']]], ['Cuidados com o cadastro', [['pessoas', 'Fichas repetidas'], ['lapis', 'Sugestões de alteração'], ['cartao', 'Carteirinhas']]]];
+  return G.map(g => { const tem = g[1].some(f => f[1] === ativo); return [g[0], g[1].map(f => (f[1] === ativo ? f.concat([1]) : f)), tem]; });
+}
+const r29Mb = (p, k, ativo, conteudo, trilha, usu) => r16bAperta(casca(p, { lateralHtml: menuCor(p, 'pessoas', { titulo: 'Membros', escopo: R27_MB_ESC[k], grupos: r29MbGrupos(k, ativo), usuario: usu || R27_SEC[k] }), trilha: ['Membros'].concat(trilha || [ativo]), faixa: mc(p, 'pessoas').cor, conteudo }));
+function r27MbCel(p, titulo, conteudo) {
+  const marca = '<div style="flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:14px">';
+  const h = cascaCel(p, { titulo, corBarra: p.e ? '#14306B' : '#1D4ED8', conteudo }), i = h.indexOf(marca);
+  return i < 0 ? h : h.slice(0, i) + r12Abas(p, R12_ITENS.lider, 'Trabalho', 'pilulas') + '<div style="flex:1;min-height:0;overflow:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:10px">' + h.slice(i + marca.length);
+}
+function r18ComMenu(fn) {
+  const G = FIN13.tarefa.find(x => x[0] === 'Pessoas e repasses');
+  const guarda = [G[1].slice(), VE13.local.slice(), VE13.area.slice()];
+  if (!G[1].includes('Despesas congregacionais')) G[1].splice(G[1].indexOf('Repasses') + 1, 0, 'Despesas congregacionais');
+  [VE13.local, VE13.area].forEach(v => { if (!v.includes('Despesas congregacionais')) v.push('Despesas congregacionais'); });
+  try { return fn(); } finally {
+    G[1].splice(0, G[1].length, ...guarda[0]);
+    VE13.local.splice(0, VE13.local.length, ...guarda[1]);
+    VE13.area.splice(0, VE13.area.length, ...guarda[2]);
+  }
+}
+function r20ComMenu(fn) {
+  const G = FIN13.tarefa.find(x => x[0] === 'Pessoas e repasses'), R = FIN13.tarefa.find(x => x[0] === 'Relatórios');
+  const guarda = [G[1].slice(), R[1].slice(), VE13.local.slice(), VE13.area.slice()];
+  if (!G[1].includes('Caixa único')) G[1].splice(G[1].indexOf('Repasses'), 0, 'Caixa único');
+  if (!R[1].includes('Para o contador')) R[1].push('Para o contador');
+  [VE13.local, VE13.area].forEach(v => { if (!v.includes('Para o contador')) v.push('Para o contador'); });
+  try { return r18ComMenu(fn); } finally {
+    G[1].splice(0, G[1].length, ...guarda[0]);
+    R[1].splice(0, R[1].length, ...guarda[1]);
+    VE13.local.splice(0, VE13.local.length, ...guarda[2]);
+    VE13.area.splice(0, VE13.area.length, ...guarda[3]);
+  }
+}
+const m8Nivel = (p, t = 'Igreja toda') => `<span style="height:40px;padding:0 12px;border-radius:10px;border:1px solid ${p.campoBorda};background:${p.campo};display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:${p.titulo};white-space:nowrap;flex:none">${ic('mapa', p.icone, 17, 2)}${t}${ic('setaBaixo', p.suave, 15, 2.2)}</span>`;
+const r17Sede = (h, k, p) => { h = h.split('>Sede</span>').join('>Congregação Sede</span>'); if (k !== 'geral') return h; h = h.split('Tesouraria Geral · Igreja toda').join('Sede administrativa · Tesouraria Geral').split('Igreja toda · 45 congregações').join('Sede administrativa · as 45 congregações').split('Sede (Tesouraria Geral)').join('Congregação Sede'); return p ? h.split(m8Nivel(p, 'Igreja toda')).join(m8Nivel(p, 'Sede administrativa')) : h; };
+function r13Grupos(estilo, k, ativo) {
+  const ve = VE13[k];
+  return FIN13[estilo].map(g => [g[0], g[1].filter(x => !ve || ve.includes(x)), g[1].includes(ativo)]).filter(g => g[1].length)
+    .map(g => [g[0], g[1].map(x => [ICO13[x] || 'pasta', x].concat(x === ativo ? [1] : [])), g[2] || g === undefined]);
+}
+const r13Casca = (p, k, ativo, conteudo, grupos) => { const N = NIV13[k] || NIV13.geral; return casca(p, { lateralHtml: menuCor(p, 'financas', { titulo: 'Finanças', escopo: N.escopo, grupos: grupos || r13Grupos('tarefa', k, ativo), usuario: N.usuario }), trilha: ['Finanças', ativo], faixa: mc(p, 'financas').cor, conteudo }); };
+function r15Grupos(k, ativo) {
+  const g = r13Grupos('tarefa', k, ativo);
+  if (g.some(x => x[1].some(f => f[1] === ativo))) return g;
+  const dono = FIN13.tarefa.find(x => x[1].includes(ativo));
+  if (!dono) return g;
+  const item = [ICO13[ativo] || 'pasta', ativo, 1];
+  const ex = g.find(x => x[0] === dono[0]);
+  if (ex) { ex[1] = ex[1].concat([item]); ex[2] = true; return g; }
+  const ordem = FIN13.tarefa.map(x => x[0]);
+  return g.concat([[dono[0], [item], true]]).sort((a, b) => ordem.indexOf(a[0]) - ordem.indexOf(b[0]));
+}
+const r15Casca = (p, k, ativo, conteudo) => r13Casca(p, k, ativo, conteudo, r15Grupos(k, ativo));
+const r17Casca = (p, k, ativo, conteudo) => r17Sede(r16bAperta(r15Casca(p, k, ativo, conteudo)), k, p);
+const r20Casca = (p, k, ativo, conteudo) => { const h = r20ComMenu(() => r17Casca(p, k, ativo, conteudo)); return k === 'geral' ? h.split('>Secretaria Geral</span>').join('>Tesoureiro Geral</span>') : h; };
+const r13Cel = (p, k, titulo, conteudo) => { const h = cascaCel(p, { titulo, corBarra: p.e ? '#0F3D3A' : '#0F766E', conteudo }); const marca = '<div style="flex:1;min-height:0;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:14px">'; const i = h.indexOf(marca); return i < 0 ? h : h.slice(0, i) + r12Abas(p, R12_ITENS.lider, 'Trabalho', 'pilulas') + h.slice(i); };
+const r16aCel = (p, k, titulo, conteudo) => r13Cel(p, k, titulo, conteudo.replace(/(<strong style="font-size:15px;color:[^"]*;flex:1">[^<]*<\/strong>)<span style="font-size:12px;color:[^"]*">[^<]*<\/span>/g, '$1')).replace('padding:16px;display:flex;flex-direction:column;gap:14px', 'padding:12px 14px;display:flex;flex-direction:column;gap:10px');
+const r17Cel = (p, k, titulo, conteudo) => r17Sede(r16aCel(p, k, titulo, conteudo), k, p);
+const r20Cel = (p, k, titulo, conteudo) => r17Cel(p, k, titulo, conteudo);
+const r18R = n => `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const r16aNum = (p, itens, cols) => `<div style="display:grid;grid-template-columns:repeat(${cols || itens.length},1fr);gap:10px">${itens.map(x => `<div style="background:${p.sup};border:1px solid ${p.borda};border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:1px"><span style="font-size:12px;color:${p.suave}">${x[1]}</span><strong style="font-size:18px;font-weight:800;color:${x[3] || p.titulo};font-variant-numeric:tabular-nums">${x[0]}</strong>${x[2] ? `<span style="font-size:11.5px;color:${p.suave}">${x[2]}</span>` : ''}</div>`).join('')}</div>`;
+const m8Verde = p => (p.e ? '#86EFAC' : '#166534');
+const r27Bola = (p, n, est, t = 26) => `<span style="width:${t}px;height:${t}px;border-radius:${t / 2}px;flex:none;display:flex;align-items:center;justify-content:center;font-size:${t > 24 ? 13 : 12}px;font-weight:800;${est === 'ok' ? `background:${m8Verde(p)};color:${p.e ? '#0B1F3A' : '#FFFFFF'};` : est === 'agora' ? 'background:#FFB800;color:#0A2342;' : `border:1.5px solid ${p.campoBorda};color:${p.suave};`}">${n}</span>`;
+function r27Caminho(p, passos, o = {}) {
+  if (o.cel) {
+    const at = Math.max(0, passos.findIndex(x => x[2] === 'agora')), a = passos[at];
+    return `<div style="display:flex;flex-direction:column;gap:6px;flex:none"><div style="display:flex;align-items:center;gap:4px">${passos.map((x, i) => `${i ? `<span style="flex:1;height:2px;background:${x[2] === 'depois' ? p.borda : m8Verde(p)}"></span>` : ''}${r27Bola(p, i + 1, x[2], 22)}`).join('')}</div><div style="font-size:12.5px;color:${p.texto};line-height:1.35"><strong style="color:${p.titulo}">Passo ${at + 1} de ${passos.length}:</strong> ${a[0]} · ${a[1]}</div></div>`;
+  }
+  return `<div style="display:flex;align-items:stretch;gap:6px;flex:none">${passos.map((x, i) => `<div style="flex:1;min-width:0;display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:12px;background:${x[2] === 'agora' ? (p.e ? '#3A2E0B' : '#FFF4D1') : p.sup};border:1px solid ${x[2] === 'agora' ? '#FFB800' : p.borda}">${r27Bola(p, i + 1, x[2], 22)}<div style="min-width:0;line-height:1.2"><div style="font-size:12.5px;font-weight:700;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x[0]}</div><div style="font-size:11.5px;color:${p.suave}">${x[1]}</div></div></div>`).join('')}</div>`;
+}
+const r18F = p => mc(p, 'financas').cor;
+const tile = (p, k, n, t = 42, r = 12) => { const m = mc(p, k); return `<div style="width:${t}px;height:${t}px;border-radius:${r}px;background:${m.fundo};display:flex;align-items:center;justify-content:center;flex:none">${ic(n, m.cor, Math.round(t * 0.52), 1.9)}</div>`; };
+const r18Claro = p => (p.e ? '#0F3D3A' : '#DDF3EF');
+const r18Troca = (p, k, o = {}) => {
+  const nome = o.nome || 'Vila Nova', F = r18F(p), cel = o.cel;
+  if (k === 'local') return `<span style="height:44px;padding:0 14px 0 11px;border-radius:11px;border:1px solid ${p.borda};display:flex;align-items:center;gap:9px;${cel ? '' : 'flex:none;'}">${ic('cadeado', p.suave, 16, 2)}<span style="display:flex;flex-direction:column;line-height:1.2"><span style="font-size:11.5px;color:${p.suave}">A sua congregação</span><strong style="font-size:14px;color:${p.titulo}">${nome}</strong></span></span>`;
+  return `<span style="height:44px;padding:0 6px 0 7px;border-radius:11px;border:1px solid ${p.campoBorda};background:${p.campo};display:flex;align-items:center;gap:9px;${cel ? '' : 'flex:none;'}">${tile(p, 'financas', 'igreja', 30, 8)}<span style="display:flex;flex-direction:column;line-height:1.2;min-width:0"><span style="font-size:11.5px;color:${p.suave};white-space:nowrap">${o.rot || (k === 'area' ? 'Congregação da Área 2' : 'Congregação')}</span><strong style="font-size:14px;color:${p.titulo};white-space:nowrap">${nome}</strong></span><span style="margin-left:${cel ? 'auto' : '4px'};height:32px;padding:0 10px;border-radius:8px;background:${r18Claro(p)};color:${F};display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;flex:none">Trocar${ic('setaBaixo', F, 14, 2.4)}</span></span>`;
+};
+/* ================= RODADA 37: AS TELAS QUE NUNCA TIVERAM DESENHO, ANTES DE CONSTRUIR (08/12/2026) ================= */
+// Decisão do Presidente de 08/12/2026 (docs/gestao/MUDANCAS.md): as telas sem desenho aprovado passam por uma rodada antes
+// de construir. A 36 foi a última de telas novas; a 37 é só destas: juntar fichas (#109), o endereço e o contato da
+// congregação com o ponto da congregação (#87, F2), a página do link de criar a senha (#120), o "+ Modelo novo" do termo (#87, F4)
+// e, no Financeiro, o relatório do mês fechado e "Minhas contribuições" (incremento 11). As já construídas são ajustadas ao
+// que ele aprovar. Desde 03/12/2026 ninguém entra nem assina com PIN: é a senha própria (#120), e os botões dizem "com a
+// minha senha". As cascas do Membros (r29Mb, r27MbCel) e do Financeiro (r20Casca, r20Cel) vêm das páginas antigas pelo
+// importador do montar-r37; aqui só o que é novo, com r37/R37.
+// a tela de uma rodada 37: [id, nome, parte, decidido, desc, fn, perfis, explica]; mod3 = tela da Estrutura (vale a lista de palavras do Módulo 3)
+const r37T = (id, nome, parte, decidido, desc, fn, perfis, explica, o = {}) => ({ id, nome, parte, w: 1280, h: 800, disp: true, perfis, perfisRot: o.rot || 'Quem está vendo e em que passo', decidido: `${o.pergunta || ''}${decidido} ${R22_REGRA}`, opcoes: [['Versão única', desc, fn]], explica, mod3: !!o.mod3 });
+// a pergunta de regra que ainda não está decidida, no alto da tela (fora do desenho), com a recomendação
+const r37Pergunta = (itens) => `<div style="margin:8px 0 10px;padding:10px 14px;border-radius:12px;background:#FFF4D1;border:1.5px solid #FFB800;color:#1B2430;font-weight:400"><strong style="color:#0A2342">${itens.length > 1 ? `${itens.length} perguntas para você` : 'Uma pergunta para você'}, antes de construir (regra de dinheiro que ainda não está decidida; não desenhei por suposição):</strong><ol style="margin:6px 0 0 18px;padding:0">${itens.map(x => `<li style="margin:3px 0"><strong>${x[0]}</strong> <em>Minha recomendação: ${x[1]}</em></li>`).join('')}</ol></div>`;
+// as abas no alto de uma tela (notebook): [rótulo, número]; a cor da faixa é a do módulo
+const r37Abas = (p, itens, ativo, cor) => `<div style="display:flex;gap:2px;border-bottom:1px solid ${p.borda};flex:none">${itens.map(x => { const on = x[0] === ativo; return `<span style="height:38px;padding:0 14px;display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:14px;font-weight:${on ? 700 : 500};color:${on ? p.titulo : p.suave};${on ? `box-shadow:inset 0 -3px 0 ${cor};` : ''}">${x[0]}${x[1] !== undefined && x[1] !== '' ? `<span style="min-width:20px;height:20px;padding:0 6px;border-radius:10px;box-sizing:border-box;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;${on ? 'background:#FFB800;color:#0A2342;' : `background:${p.fundo};color:${p.suave};border:1px solid ${p.borda};`}">${x[1]}</span>` : ''}</span>`; }).join('')}</div>`;
+// as abas no celular: pílulas que cabem na largura
+const r37Pils = (p, itens, ativo) => `<div style="display:flex;gap:6px;flex:none">${itens.map(x => { const on = x[0] === ativo; return `<span style="flex:${x[2] || 1};min-width:0;height:32px;border-radius:16px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;font-weight:700;white-space:nowrap;${on ? 'background:#0A2342;color:#FFFFFF;' : `border:1px solid ${p.borda};color:${p.texto};background:${p.sup};`}">${x[0]}${x[1] !== undefined && x[1] !== '' ? `<span style="font-size:11px;font-weight:800;${on ? 'color:#FFB800' : `color:${p.suave}`}">${x[1]}</span>` : ''}</span>`; }).join('')}</div>`;
+// um campo com estado: o valor, o foco (borda ouro), o erro (borda vermelha e a mensagem embaixo), o vazio
+function r37Campo(p, rot, val, o = {}) {
+  const borda = o.erro ? `1.5px solid ${m8Verm(p)}` : o.foco ? '2px solid #FFB800' : o.auto ? `1px dashed ${p.campoBorda}` : `1px solid ${p.campoBorda}`;
+  const cx = `<span style="min-height:${o.alto || 38}px;border:${borda};border-radius:9px;box-sizing:border-box;background:${o.auto ? 'transparent' : p.campo};display:flex;align-items:${o.alto ? 'flex-start' : 'center'};gap:8px;padding:${o.alto ? '8px 11px' : '0 11px'};font-size:13.5px;line-height:1.4;color:${o.vazio ? p.suave : p.texto};min-width:0">${o.icone ? ic(o.icone, p.suave, 16, 2) : ''}<span style="flex:1;min-width:0;${o.alto ? '' : 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'}">${val}</span>${o.dir || ''}</span>`;
+  const rotulo = rot ? `<span style="font-size:12.5px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${rot}${o.obrig ? `<span style="color:${m8Verm(p)}">*</span>` : ''}${o.nota ? `<span style="font-weight:400;color:${p.suave}"> · ${o.nota}</span>` : ''}</span>` : '';
+  const baixo = o.erro ? `<span style="display:flex;align-items:center;gap:5px;font-size:12px;color:${m8Verm(p)}">${ic('alerta', m8Verm(p), 13, 2.2)}${o.erro}</span>` : o.dica ? `<span style="font-size:11.5px;color:${p.suave};line-height:1.35">${o.dica}</span>` : '';
+  return `<div style="display:flex;flex-direction:column;gap:4px;min-width:0">${rotulo}${cx}${baixo}</div>`;
+}
+// o botão vermelho de linha (desfazer, encerrar)
+const r37Verm = (p, t, ico, alt = 40) => `<span style="height:${alt}px;padding:0 14px;border-radius:10px;border:1.5px solid ${m8Verm(p)};color:${m8Verm(p)};display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;white-space:nowrap">${ico ? ic(ico, m8Verm(p), 17, 2.2) : ''}${t}</span>`;
+/* ================= RODADA 38: AS DESPESAS DA CONGREGAÇÃO (Financeiro, 2ª leva, issue #137; 18/12/2026) ================= */
+// O cadastro da despesa e o aceitar e pagar da Geral nunca tiveram desenho (o levantamento do construtor, 10/12/2026). As regras, só as
+// decididas por ele:
+//  - 10/12: quem diz se a despesa é FIXA (sai antes do 60/40, como o aluguel) ou COMUM (sai do saldo da congregação na Geral) é a
+//    Tesouraria Geral, ao aceitar; a congregação só cadastra. A conta com o extrato e os bens ficam para depois do lançamento.
+//  - 18/12: (1) os dois jeitos valem: a congregação paga e a Geral repõe, ou a Geral paga; nos dois, o dinheiro é o da congregação.
+//    Exemplo dele: conta de luz de R$ 180,00 com R$ 150,00 de saldo: se a congregação pagou, a Geral repõe R$ 150,00 e ela cobre os
+//    R$ 30,00; se a Geral pagou, a congregação traz os R$ 30,00 à Geral (contribuição extra) para fechar a conta. (2) a nota pode vir
+//    depois, até o fechamento; sem ela, "falta a nota" na lista do contador. (3) os tipos: uma lista da Tesouraria Geral, pela tela; a
+//    congregação escolhe um e escreve o detalhe. (4) cadastram: o dirigente, o tesoureiro local e a secretaria local; a área também, em
+//    nome de uma congregação dela.
+//  - antes (registro da fase 10, 19/11; memória, 21/11): a Geral aceita e paga, e o Presidente decide só acima de um valor-parâmetro,
+//    que é dele, pela tela.
+//  - aprovado antes: o prazo das despesas é o dia 5 do mês seguinte; depois cai no outro mês, com advertência (r27); o Conselho
+//    Fiscal confere cada nota (r28); a congregação vê o que falta no ano em "Para o contador" (r21); o saldo na Geral é um extrato (r26).
+// O que NÃO está decidido vai em pergunta no alto da tela, com a recomendação; o desenho segue a recomendação.
+// O exemplo: fevereiro de 2027. Hoje é terça, 09/02/2027 (o cadastro e a fila da Geral) e terça, 16/02/2027 (o acompanhar).
+const R38_HOJE = 'terça, 09/02/2027', R38_DEPOIS = 'terça, 16/02/2027', R38_LIMITE = 2000;
+// quem está vendo, além dos de sempre (Rute Santos, a tesoureira de Vila Nova; Marcos Paiva, a Área 2; João da Silva, a Geral)
+NIV13.dirig = { usuario: { ini: 'AN', nome: 'Pr. Abel Nogueira', papel: 'Dirigente · Vila Nova' }, escopo: 'Congregação Vila Nova' };
+NIV13.secl = { usuario: { ini: 'DL', nome: 'Débora Lima', papel: 'Secretaria · Vila Nova' }, escopo: 'Congregação Vila Nova' };
+NIV13.pres = { usuario: { ini: 'SA', nome: 'Pr. Samuel Araújo', papel: 'Presidente' }, escopo: 'Presidente · a Igreja toda' };
+VE13.dirig = VE13.local; VE13.secl = VE13.local;
+VE13.pres = ['Saídas', 'Parâmetros', 'Relatório do mês', 'Visão geral', 'Situação do tesouro'];
+// o menu como o construído: "Saldo na Geral" (Contas e bancos) e "Tipos de entrada e saída" (Regras e cadastros)
+if (!FIN13.tarefa[1][1].includes('Saldo na Geral')) FIN13.tarefa[1][1].push('Saldo na Geral');
+if (!FIN13.tarefa[6][1].includes('Tipos de entrada e saída')) FIN13.tarefa[6][1].splice(1, 0, 'Tipos de entrada e saída');
+['local', 'area'].forEach(k => ['Saldo na Geral', 'Tipos de entrada e saída'].forEach(x => { if (!VE13[k].includes(x)) VE13[k].push(x); }));
+Object.assign(ICO13, { 'Saldo na Geral': 'banco', 'Tipos de entrada e saída': 'planilha', 'Parâmetros': 'engrenagem' });
+
+/* ---------------- as peças da 38 ---------------- */
+const r38Cor = (p, tom) => R17_TONS[tom][p.e ? 3 : 1];
+// a situação da despesa
+const R38_SIT = { espera: ['esperando a Geral', 'ouro'], pres: ['no Presidente', 'roxo'], pagar: ['aceita · a Geral paga', 'azul'], repor: ['aceita · a Geral repõe', 'azul'], paga: ['paga pela Geral', 'verde'], reposta: ['reposta', 'verde'], nao: ['não aceita', 'verm'] };
+const r38Sit = (p, s) => r18Etiq(p, R38_SIT[s][0], R38_SIT[s][1]);
+const r38Falta = (p, t = 'falta a nota') => r18Etiq(p, `${ic('camera', r38Cor(p, 'verm'), 12, 2.4)}${t}`, 'verm');
+// fixa ou comum: a marca que a Geral põe ao aceitar
+const r38Jeito = (p, j) => `<span style="display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;border:1px solid ${p.campoBorda};font-size:11.5px;font-weight:700;color:${p.titulo};white-space:nowrap;flex:none">${j}</span>`;
+const r38Val = (p, v, cor, fs = 13.5) => `<span style="font-size:${fs}px;font-weight:700;color:${cor || p.titulo};font-variant-numeric:tabular-nums;white-space:nowrap">${r18R(v)}</span>`;
+// o rótulo de um campo que não é caixa de texto (a escolha, a foto)
+const r38Rot = (p, t, obrig, nota) => `<span style="font-size:12.5px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}${obrig ? `<span style="color:${m8Verm(p)}">*</span>` : ''}${nota ? `<span style="font-weight:400;color:${p.suave}"> · ${nota}</span>` : ''}</span>`;
+// a escolha entre cartões (a bolinha): [título, explicação, escolhido]
+const r38Escolha = (p, L, cel) => `<div style="display:${cel ? 'flex;flex-direction:column' : 'grid;grid-template-columns:1fr 1fr'};gap:8px">${L.map(x => `<div style="display:flex;align-items:flex-start;gap:9px;padding:${cel ? '7px 10px' : '8px 11px'};border-radius:10px;box-sizing:border-box;border:${x[2] ? '2px solid #FFB800' : `1px solid ${p.campoBorda}`};background:${x[2] ? (p.e ? '#3A2E0B' : '#FFF8E1') : p.campo};min-width:0"><span style="width:18px;height:18px;border-radius:9px;flex:none;margin-top:1px;box-sizing:border-box;${x[2] ? 'border:5px solid #0A2342;background:#FFFFFF' : `border:1.5px solid ${p.campoBorda};background:${p.sup}`}"></span><div style="flex:1;min-width:0;line-height:1.3"><div style="font-size:13.5px;font-weight:700;color:${p.titulo}">${x[0]}</div><div style="font-size:11.5px;color:${p.suave}">${x[1]}</div></div></div>`).join('')}</div>`;
+const r38Campo2 = (rotulo, corpo, gap = 5) => `<div style="display:flex;flex-direction:column;gap:${gap}px;min-width:0">${rotulo}${corpo}</div>`;
+// um botão de linha pequeno (a foto, o arquivo)
+const r38Bt = (p, t, ico, o = {}) => `<span style="height:${o.alt || 38}px;padding:0 12px;border-radius:10px;border:1px solid ${p.campoBorda};background:${p.sup};color:${p.titulo};display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:600;white-space:nowrap;${o.flex ? 'flex:1;min-width:0;' : 'flex:none;'}">${ico ? ic(ico, p.icone, 16, 2) : ''}${t}</span>`;
+// o arquivo anexado: [nome, o que é]
+const r38Arq = (p, a, o = {}) => `<div style="display:flex;align-items:center;gap:10px;padding:5px 10px 5px 5px;border-radius:10px;border:1px solid ${p.campoBorda};background:${p.campo};min-width:0"><span style="width:${o.cel ? 34 : 38}px;height:${o.cel ? 34 : 38}px;border-radius:7px;flex:none;background:${p.e ? '#1E3A6E' : '#E3ECFD'};display:flex;align-items:center;justify-content:center">${ic(o.ico || 'doc', r38Cor(p, 'azul'), 18, 2)}</span><div style="flex:1;min-width:0;line-height:1.3"><div style="font-size:13px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a[0]}</div><div style="font-size:11.5px;color:${p.suave};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a[1]}</div></div>${o.dir === undefined ? `<span style="font-size:12.5px;font-weight:700;color:${p.link};flex:none">Trocar</span>` : o.dir}</div>`;
+// a nota ou o boleto: com a foto, ou os botões para tirar a foto e o aviso de que pode vir depois
+function r38Foto(p, arq, o = {}) {
+  const rot = r38Rot(p, o.rot || 'A nota ou o boleto', 0, o.nota === undefined ? 'a foto; pode mandar depois' : o.nota);
+  if (arq) return r38Campo2(rot, r38Arq(p, arq, { cel: o.cel }), 4);
+  return r38Campo2(rot, `<div style="display:flex;gap:8px">${r38Bt(p, 'Tirar a foto', 'camera', { flex: 1 })}${r38Bt(p, 'Escolher o arquivo', 'clipe', { flex: 1 })}</div>${o.aviso || ''}`, 4);
+}
+// uma linha de conta (rótulo à esquerda, valor à direita); tipo: 'menos', 'soma', 'falta'
+const r38Lin = (p, rot, v, tipo, o = {}) => `<div style="display:flex;align-items:center;gap:10px;min-height:${o.alt || 30}px;${o.i ? `border-top:${tipo === 'soma' ? 1.5 : 1}px solid ${tipo === 'soma' ? p.borda : p.linha};` : ''}"><span style="flex:1;min-width:0;font-size:${o.fs || 13}px;line-height:1.3;font-weight:${tipo === 'soma' || tipo === 'falta' ? 700 : 500};color:${tipo === 'falta' ? m8Verm(p) : p.titulo}">${rot}</span>${typeof v === 'number' ? `<span style="font-size:${o.fs || 13}px;font-weight:${tipo === 'soma' || tipo === 'falta' ? 800 : 600};color:${tipo === 'falta' ? m8Verm(p) : p.titulo};font-variant-numeric:tabular-nums;white-space:nowrap">${tipo === 'menos' ? '− ' : ''}${r18R(v)}</span>` : v}</div>`;
+// a caixa de destaque (vermelha: falta dinheiro; verde: cobre)
+const r38Caixa = (p, tom, html, ico) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:12px;background:${p.e ? R17_TONS[tom][2] : R17_TONS[tom][0]};font-size:12.5px;line-height:1.45;color:${p.texto}">${ic(ico || (tom === 'verm' ? 'alerta' : 'check'), r38Cor(p, tom), 17, 2.2)}<div style="flex:1;min-width:0">${html}</div></div>`;
+// a lista de despesas: cada uma [ícone, título, subtítulo, à direita]
+const r38Lista = (p, L, o = {}) => L.map((x, i) => r28Pes(p, r32Ic(p, x[0], x[4]), x[1], x[2], x[3], { i, alt: o.alt || 50, sel: o.sel === i })).join('');
+const R38_ICO = { Luz: 'alvo', Água: 'alvo', Aluguel: 'casa', Limpeza: 'bandeja', Manutenção: 'obra', Gás: 'alvo', 'Internet e telefone': 'celular', 'Material de escritório': 'doc', 'Som e instrumentos': 'megafone', Outras: 'pasta' };
+const r38Ic = t => R38_ICO[t] || 'recibo';
+
+/* ---------------- 1. CADASTRAR A DESPESA (a congregação: o dirigente, a tesouraria e a secretaria; a área, em nome de uma congregação) ---------------- */
+// cada perfil: quem cadastra, o que, quem paga, a nota e o que o quadro "Como fica" mostra
+const R38_CAD = {
+  local: { k: 'local', quem: 'Rute Santos, tesoureira', cong: 'Vila Nova', tipo: 'Luz', det: 'conta de janeiro', valor: 180, paga: 'geral', data: '15/02/2027', arq: ['boleto-luz-janeiro.jpg', 'a foto do boleto · 1,2 MB'], saldo: 150 },
+  pagou: { k: 'dirig', quem: 'Pr. Abel Nogueira, dirigente', cong: 'Vila Nova', tipo: 'Limpeza', det: 'produtos de limpeza do mercado', valor: 50, paga: 'pagou', data: '08/02/2027', arq: null, saldo: 150 },
+  area: { k: 'area', quem: 'Marcos Paiva, tesouraria da Área 2', cong: 'Monte Sião', tipo: 'Aluguel', det: 'salão de fevereiro', valor: 900, paga: 'geral', data: '10/02/2027', arq: ['recibo-aluguel-fevereiro.pdf', 'o recibo do dono do salão · 240 KB'], saldo: 2310 },
+  prazo: { k: 'secl', quem: 'Débora Lima, secretaria', cong: 'Vila Nova', tipo: 'Manutenção', det: 'conserto da fechadura do portão', valor: 85, paga: 'pagou', data: '28/01/2027', arq: ['nota-chaveiro-2801.jpg', 'a foto da nota · 900 KB'], saldo: 150 }
+};
+function r38CadForm(p, c, cel, kp) {
+  const pagou = c.paga === 'pagou';
+  const cong = kp === 'area' ? r37Campo(p, 'Congregação', `${c.cong} · nº 14`, { obrig: 1, icone: 'igreja', dir: ic('setaBaixo', p.suave, 15, 2.2), dica: cel ? '' : 'só as 12 congregações da Área 2' }) : '';
+  const tipo = r37Campo(p, 'Tipo', c.tipo, { obrig: 1, dir: ic('setaBaixo', p.suave, 15, 2.2), nota: cel ? '' : 'a lista da Tesouraria Geral' });
+  const det = r37Campo(p, 'O detalhe', c.det, { obrig: 1, foco: kp === 'local' });
+  const valor = r37Campo(p, 'Valor', r18R(c.valor), { obrig: 1 });
+  const data = r37Campo(p, pagou ? 'Pago em' : 'Vence em', c.data, { obrig: 1, icone: 'calendario', erro: kp === 'prazo' ? (cel ? 'de janeiro: cai em fevereiro' : 'despesa de janeiro depois do dia 5: cai em fevereiro, com advertência') : '' });
+  const quem = r38Campo2(r38Rot(p, 'Quem paga', 1), r38Escolha(p, [['A Geral vai pagar', cel ? 'mande o boleto; sai do que a congregação tem na Geral' : 'mande o boleto: a Geral paga com o que a congregação tem na Geral', !pagou], [`${c.cong} já pagou`, cel ? 'a Geral repõe do que a congregação tem na Geral' : 'a Geral repõe, do que a congregação tem na Geral', pagou]], cel));
+  const avisoNota = c.arq ? '' : `<span style="display:flex;align-items:center;gap:6px;font-size:12px;color:${r38Cor(p, 'ouro')}">${ic('relogio', r38Cor(p, 'ouro'), 13, 2.2)}Sem a nota, fica “falta a nota” até ela chegar. O prazo é o fechamento do mês.</span>`;
+  const foto = r38Foto(p, c.arq, { cel, rot: pagou ? 'A nota ou o recibo' : 'O boleto ou a nota', aviso: avisoNota });
+  const bts = `<div style="display:flex;gap:10px">${r21Ouro(p, cel ? 'Mandar à Tesouraria Geral' : 'Mandar à Tesouraria Geral', 'check', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.6')}${cel ? '' : r21Linha(p, 'Cancelar', 'fechar').replace('justify-content:center', 'justify-content:center;flex:1')}</div>`;
+  if (cel) return `${cong}<div style="display:grid;grid-template-columns:1fr 1.25fr;gap:8px">${tipo}${det}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${valor}${data}</div>${quem}${foto}${bts}`;
+  return r32Car(p, kp === 'area' ? 'Despesa nova, em nome de uma congregação' : `Despesa nova de ${c.cong}`, r18Etiq(p, `cadastra: ${c.quem.split(',')[0]}`, 'azul'), `<div style="display:flex;flex-direction:column;gap:10px">${cong}<div style="display:grid;grid-template-columns:1fr 1.5fr;gap:10px">${tipo}${det}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${valor}${data}</div>${quem}${foto}${bts}</div>`);
+}
+// "Como fica": o que acontece com o dinheiro, pelo que a congregação tem na Geral hoje
+function r38ComoFica(p, c, cel, kp) {
+  const pagou = c.paga === 'pagou', falta = Math.max(0, c.valor - c.saldo), cobre = Math.min(c.valor, c.saldo);
+  const contas = `${r38Lin(p, `${c.cong} tem na Geral hoje`, c.saldo)}${r38Lin(p, 'Esta despesa', c.valor, '', { i: 1 })}`;
+  const comum = falta
+    ? r38Caixa(p, 'verm', `<strong>Se a Geral aceitar como comum, o saldo não cobre tudo.</strong> ${pagou ? `A Geral repõe ${r18R(cobre)} e ${c.cong} cobre os ${r18R(falta)} que faltam.` : `A Geral paga ${r18R(c.valor)}: ${r18R(cobre)} saem do saldo e faltam <strong>${r18R(falta)}</strong>, que ${c.cong} traz à Geral como contribuição extra.`}`)
+    : r38Caixa(p, 'verde', `<strong>Se a Geral aceitar como comum, o saldo cobre.</strong> ${pagou ? `A Geral repõe ${r18R(c.valor)} a ${c.cong}.` : `A Geral paga e ${r18R(c.valor)} saem do saldo de ${c.cong}.`}`);
+  const fixa = `<div style="font-size:12.5px;line-height:1.45;color:${p.texto}"><strong style="color:${p.titulo}">Se a Geral aceitar como fixa</strong> (como o aluguel): sai do relatório do mês, antes da parte da Geral, e não do saldo.</div>`;
+  const quem = `<div style="font-size:12px;line-height:1.45;color:${p.suave}">Quem marca fixa ou comum é a Tesouraria Geral, ao aceitar. Acima de ${r18R(R38_LIMITE)}, quem decide é o Presidente.</div>`;
+  if (cel) return r32Car(p, 'Como fica', '', `${contas}${comum}`, 1);
+  const prazo = kp === 'prazo'
+    ? r16aAviso(p, '<strong>Despesa de janeiro cadastrada em 09/02, depois do dia 5.</strong> Ela entra em fevereiro, com advertência, como aprovado na rodada 27. O Conselho Fiscal vê a advertência.', 'alerta')
+    : `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:${p.texto}">${ic('calendario', p.icone, 15, 2)}<span>O prazo: até o <strong style="color:${p.titulo}">dia 5</strong> do mês seguinte (rodada 27).</span></div>`;
+  return r18Col(r32Car(p, 'Como fica', '', `${contas}${comum}${fixa}${quem}`), r32Car(p, 'O caminho', '', r27Caminho(p, [['Cadastrada', 'hoje', 'agora'], ['A Geral aceita', 'fixa ou comum', 'depois'], [pagou ? 'Reposta' : 'Paga', 'pela Geral', 'depois'], ['A nota', 'até o fechamento', c.arq ? 'ok' : 'depois']])), prazo);
+}
+function r38Cadastro(p, kp, d) {
+  const cel = ehCel(d), c = R38_CAD[kp];
+  if (cel) return r20Cel(p, c.k, 'Despesa nova', `${kp === 'prazo' ? r16aAviso(p, 'De janeiro, depois do dia 5: entra em fevereiro, com advertência.', 'alerta') : ''}${r38CadForm(p, c, 1, kp)}${kp === 'prazo' ? '' : r38ComoFica(p, c, 1, kp)}`);
+  const tit = r18Tit(p, 'Despesa nova', `${kp === 'area' ? 'a área cadastra em nome de uma congregação dela' : `Congregação ${c.cong}`} · ${R38_HOJE}`, `${kp === 'area' ? r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo' }) : r18Troca(p, 'local')}${m8Linha(p, 'As despesas', 'voltar')}`);
+  return r20Casca(p, c.k, 'Saídas', `${tit}${r17Dois(r38CadForm(p, c, 0, kp), r38ComoFica(p, c, 0, kp), '1.35fr 1fr')}`);
+}
+const PERFIS38_CAD = [['local', 'Tesoureira de Vila Nova · a Geral vai pagar (a luz)'], ['pagou', 'Dirigente de Vila Nova · já pagou, sem a nota'], ['prazo', 'Secretaria de Vila Nova · de janeiro, depois do dia 5'], ['area', 'Tesouraria da Área 2 · em nome de Monte Sião']];
+
+/* ---------------- 2. AS DESPESAS DA CONGREGAÇÃO: acompanhar, anexar a nota, os R$ 30,00 que faltam (e a área) ---------------- */
+// Vila Nova em fevereiro (hoje, 16/02): [dia, tipo, detalhe, valor, quem paga, situação, nota?, fixa/comum, o que aconteceu]
+const R38_VN = [
+  ['15/02', 'Água', 'conta de janeiro', 64.2, 'geral', 'espera', 1, '', 'cadastrada por Rute Santos'],
+  ['09/02', 'Luz', 'conta de janeiro', 180, 'geral', 'paga', 1, 'comum', 'paga em 12/02 · faltam R$ 30,00'],
+  ['08/02', 'Limpeza', 'produtos de limpeza do mercado', 50, 'pagou', 'reposta', 0, 'comum', 'reposta em 10/02'],
+  ['05/02', 'Aluguel', 'salão de fevereiro', 900, 'geral', 'paga', 1, 'fixa', 'paga em 05/02 · entra no relatório'],
+  ['01/02', 'Manutenção', 'reforma do banheiro', 6940, 'geral', 'paga', 1, 'comum', 'o Presidente autorizou em 02/02']
+];
+const r38VnLinha = (p, x, cel) => [r38Ic(x[1]), `${x[1]} · ${x[2]}`, cel ? `${x[0]} · ${x[8]}` : `${x[0]} · ${x[4] === 'geral' ? 'a Geral paga' : 'Vila Nova pagou'} · ${x[8]}`, `<span style="display:flex;align-items:center;gap:8px;flex:none">${x[6] ? '' : r38Falta(p)}${cel ? '' : x[7] ? r38Jeito(p, x[7]) : ''}${r38Val(p, x[3])}${cel ? '' : `<span style="width:132px;display:flex;justify-content:flex-end">${r38Sit(p, x[5])}</span>`}</span>`, x[6] ? '' : 'verm'];
+// os R$ 30,00 da luz que Vila Nova traz como contribuição extra
+const r38Trinta = (p, cel) => r32Car(p, cel ? 'Faltam R$ 30,00 da luz' : 'Faltam R$ 30,00 da conta de luz', r18Etiq(p, 'contribuição extra', 'verm'), `${cel ? '' : `${r38Lin(p, 'A Geral pagou a conta em 12/02', 180)}${r38Lin(p, 'Saiu do que Vila Nova tinha na Geral', 150, 'menos', { i: 1 })}`}${r38Lin(p, 'Vila Nova traz à Geral', 30, 'falta', { i: !cel })}${r21Ouro(p, 'Mandar o comprovante do Pix', 'envelope', cel ? 44 : 40)}${r20Nota(p, cel ? 'O comprovante fecha a conta de luz.' : 'O Pix vai para a conta geral, como os outros. Com o comprovante, a conta de luz fecha.')}`, cel);
+const r38NotaFalta = (p, cel) => r32Car(p, cel ? 'Falta 1 nota' : 'Falta a nota de 1 despesa', r38Falta(p, 'até o fechamento'), `${r28Pes(p, r32Ic(p, 'bandeja', 'verm'), 'Limpeza · R$ 50,00', '08/02 · produtos de limpeza do mercado', r21Linha(p, 'Anexar', 'camera').replace('height:40px', 'height:34px'), { alt: 44 })}${r20Nota(p, cel ? 'Sem a nota, aparece em “o que falta” do contador.' : 'Até o Conselho Fiscal fechar fevereiro. Sem ela, a despesa aparece em “o que falta” de Vila Nova, para o contador.')}`, cel);
+function r38VilaNova(p, cel) {
+  const nums = r16aNum(p, [[r18R(0), 'Vila Nova tem na Geral', 'hoje, 16/02'], [r18R(30), 'Falta trazer', 'da conta de luz', m8Verm(p)], ['1', 'Falta a nota', 'até o fechamento', m8Verm(p)], ['1', 'Esperando a Geral', 'a água, de 15/02']].slice(0, cel ? 2 : 4), cel ? 2 : 4);
+  const lista = r32Car(p, cel ? 'Fevereiro' : 'As despesas de fevereiro', r18Etiq(p, '5', 'azul'), r38Lista(p, R38_VN.map(x => r38VnLinha(p, x, cel)), { alt: cel ? 50 : 48 }), cel);
+  if (cel) return r20Cel(p, 'local', 'Despesas', `${nums}${r21Ouro(p, 'Despesa nova', 'mais', 42)}${lista}${r38Trinta(p, 1)}`);
+  const tit = r18Tit(p, 'As despesas de Vila Nova', `o que a congregação cadastrou e o que a Geral fez · ${R38_DEPOIS}`, `${r18Troca(p, 'local')}${m8Ouro(p, 'Despesa nova', 'mais', 42)}`);
+  return r20Casca(p, 'local', 'Saídas', `${tit}${nums}${r17Dois(lista, r18Col(r38Trinta(p), r38NotaFalta(p)), '1.6fr 1fr')}`);
+}
+// anexar a nota depois: a despesa de limpeza aberta, com a foto tirada agora
+function r38AnexarNota(p, cel) {
+  const x = R38_VN[2];
+  const fatos = r31Fatos(p, [['O detalhe', x[2]], ['Pago em', '08/02, por Vila Nova'], ['A Geral', cel ? 'aceitou (comum) e repôs em 10/02' : 'aceitou como comum em 09/02 e repôs R$ 50,00 em 10/02'], ['Cadastrada', cel ? '08/02, Pr. Abel Nogueira' : '08/02, 19h20, por Pr. Abel Nogueira (dirigente)']], cel);
+  const foto = r38Foto(p, ['nota-mercado-0802.jpg', 'a foto tirada agora · 1,4 MB'], { cel, rot: 'A nota', nota: 'chegou hoje' });
+  const corpo = `${r38Val(p, 50, '', cel ? 22 : 24)}${fatos}${foto}${r21Ouro(p, 'Guardar a nota', 'check', cel ? 44 : 42)}${r20Nota(p, cel ? 'Com a nota, sai de “falta a nota”.' : 'Com a nota, a despesa sai de “falta a nota” e vai ao Conselho Fiscal para conferir.')}`;
+  const card = r32Car(p, cel ? 'Limpeza · produtos' : 'Limpeza · produtos de limpeza', r38Sit(p, 'reposta'), corpo, cel);
+  if (cel) return r20Cel(p, 'local', 'Anexar a nota', `${card}`);
+  const tit = r18Tit(p, 'Anexar a nota', `a nota de uma despesa que já foi reposta · ${R38_DEPOIS}`, `${r18Troca(p, 'local')}${m8Linha(p, 'As despesas', 'voltar')}`);
+  const lista = r32Car(p, 'As despesas de fevereiro', r18Etiq(p, '5', 'azul'), r38Lista(p, R38_VN.map(r => r38VnLinha(p, r, 1)), { alt: 48, sel: 2 }));
+  return r20Casca(p, 'local', 'Saídas', `${tit}${r17Dois(lista, card, '1fr 1.1fr')}`);
+}
+// a área: as 12 congregações em fevereiro; cadastra em nome de uma
+const R38_AREA = [['Vila Nova', 5, 1, 1, 30], ['Cidade Jardim', 3, 0, 0, 0], ['Bela Vista', 2, 1, 0, 0, 'no Presidente'], ['Jardim Ipê', 4, 0, 2, 0], ['Monte Sião', 2, 1, 0, 0], ['Nova Esperança', 1, 0, 1, 0]];
+function r38Area(p, cel) {
+  const nums = r16aNum(p, [['17', 'Despesas em fevereiro', 'nas 12 congregações'], ['3', 'Esperando a Geral', '1 delas no Presidente'], ['4', 'Falta a nota', 'em 3 congregações', m8Verm(p)], [r18R(30), 'Falta trazer', 'Vila Nova, a luz', m8Verm(p)]].slice(0, cel ? 2 : 4), cel ? 2 : 4);
+  const traco = `<span style="color:${p.suave}">—</span>`;
+  if (cel) return r20Cel(p, 'area', 'Despesas', `${r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo', cel: true })}${nums}${r21Ouro(p, 'Despesa nova, por uma congregação', 'mais', 42)}${r16aListaCel(p, R38_AREA.map(x => [x[0], `${x[1]} em fevereiro${x[2] ? ` · ${x[2]} esperando` : ''}${x[4] ? ` · falta trazer ${r18R(x[4])}` : ''}`, x[3] ? r38Falta(p, `${x[3]} sem nota`) : r18Etiq(p, 'em dia', 'verde')]))}`);
+  const tab = r16aTab(p, 'minmax(0,1.3fr) 120px 150px 130px 130px', ['Congregação', 'Em fevereiro', 'Esperando a Geral', 'Falta a nota', 'Falta trazer'], R38_AREA.map(x => [x[0], `${x[1]} despesas`, x[2] ? r18Etiq(p, x[5] || `${x[2]} esperando`, x[5] ? 'roxo' : 'ouro') : traco, x[3] ? r38Falta(p, `${x[3]}`) : traco, x[4] ? r38Val(p, x[4], m8Verm(p), 13) : traco]));
+  const tit = r18Tit(p, 'As despesas da Área 2', `a área acompanha e cadastra em nome de uma congregação · ${R38_DEPOIS}`, `${r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo' })}${m8Ouro(p, 'Despesa nova, por uma congregação', 'mais', 42)}`);
+  return r20Casca(p, 'area', 'Saídas', `${tit}${nums}${tab}<div style="font-size:12.5px;color:${p.suave};padding:0 4px">+ 6 congregações sem despesa em fevereiro · toque numa linha para abrir as despesas dela</div>${r16aAviso(p, 'A área cadastra em nome de uma congregação dela e lembra quem está com a nota faltando. Quem aceita, marca fixa ou comum e paga é a Tesouraria Geral.')}`);
+}
+const r38Acompanhar = (p, k, d) => { const cel = ehCel(d); return k === 'nota' ? r38AnexarNota(p, cel) : k === 'area' ? r38Area(p, cel) : r38VilaNova(p, cel); };
+const PERFIS38_ACOMP = [['local', 'Tesoureira de Vila Nova · fevereiro, em 16/02'], ['nota', 'Tesoureira de Vila Nova · anexar a nota que faltava'], ['area', 'Tesouraria da Área 2 · as 12 congregações']];
+
+/* ---------------- 3. A FILA DA TESOURARIA GERAL: aceitar (fixa ou comum), pagar ou repor; acima do valor, o Presidente ---------------- */
+// [congregação, área, tipo, detalhe, valor, quem paga, a nota (nome do arquivo ou ''), dia, saldo da congregação na Geral]
+const R38_FILA = [
+  ['Vila Nova', 'Área 2', 'Luz', 'conta de janeiro', 180, 'geral', 'boleto-luz-janeiro.jpg', '09/02', 150],
+  ['Cidade Jardim', 'Área 2', 'Água', 'conta de janeiro', 96.4, 'pagou', 'conta-agua-janeiro.jpg', '09/02', 60],
+  ['Bela Vista', 'Área 2', 'Manutenção', 'troca do telhado do salão', 6400, 'geral', 'orcamento-telhado.pdf', '08/02', 8210],
+  ['Monte Sião', 'Área 2', 'Aluguel', 'salão de fevereiro', 900, 'geral', 'recibo-aluguel-fevereiro.pdf', '08/02', 2310],
+  ['Liberdade', 'Área 4', 'Limpeza', 'produtos de limpeza', 62.9, 'pagou', '', '08/02', 1180],
+  ['Primavera', 'Área 5', 'Internet e telefone', 'plano de fevereiro', 99.9, 'geral', 'boleto-internet.jpg', '07/02', 940],
+  ['Cristo Rei', 'Área 1', 'Gás', 'botijão da cozinha', 120, 'pagou', 'nota-gas.jpg', '07/02', 1630]
+];
+const r38FilaLinha = (p, x, cel) => [r38Ic(x[2]), `${x[0]} · ${x[2]}`, cel ? `${x[3]} · ${x[5] === 'geral' ? 'a Geral paga' : 'já pagou'}` : `${x[3]} · ${x[1]} · ${x[5] === 'geral' ? 'a Geral paga' : 'já pagou, pede a reposição'} · ${x[7]}`, `<span style="display:flex;align-items:center;gap:8px;flex:none">${x[6] ? '' : r38Falta(p)}${x[4] > R38_LIMITE ? r18Etiq(p, 'Presidente', 'roxo') : ''}${r38Val(p, x[4])}</span>`, x[6] ? '' : 'verm'];
+const R38_ABAS = (n) => [['Para aceitar', 7], ['Para pagar ou repor', 4], ['No Presidente', 1], ['Feitas', '']].map(x => (n === undefined ? x : x));
+const r38Abas = (p, ativo, cel) => cel ? r37Pils(p, [['Aceitar', 7], ['Pagar', 4], ['Presidente', 1, 1.3]], ativo) : r37Abas(p, R38_ABAS(), ativo, '#0F766E');
+// a despesa aberta para aceitar: os fatos, fixa ou comum, o saldo e os botões
+function r38Aceitar(p, cel) {
+  const x = R38_FILA[0];
+  const fatos = r31Fatos(p, [['O detalhe', x[3]], ['Vence em', '15/02/2027'], ['Cadastrada', cel ? '09/02, Rute Santos' : '09/02, 08h40, por Rute Santos (tesoureira)'], ['O boleto', `<span style="color:${p.link}">${x[6]}</span>`]], cel);
+  const jeito = r38Campo2(r38Rot(p, 'Como entra', 1, cel ? '' : 'a Geral decide'), r38Escolha(p, [['Comum', cel ? 'sai do que Vila Nova tem na Geral' : 'sai do que Vila Nova tem na Geral', 1], ['Fixa', cel ? 'sai do relatório do mês, antes do 60/40' : 'sai do relatório do mês, antes do 60/40, como o aluguel', 0]], cel));
+  const saldo = r38Caixa(p, 'verm', cel ? `<strong>Vila Nova tem R$ 150,00 na Geral.</strong> A Geral paga R$ 180,00; faltam <strong>R$ 30,00</strong>, que Vila Nova traz como contribuição extra.` : `<strong>Vila Nova tem R$ 150,00 na Geral: não cobre.</strong> A Geral paga R$ 180,00, saem R$ 150,00 do saldo e faltam <strong>R$ 30,00</strong>, que Vila Nova traz à Geral como contribuição extra. Vila Nova é avisada ao aceitar.`);
+  const bts = `<div style="display:flex;gap:10px">${r21Ouro(p, 'Aceitar', 'check', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.5')}${r37Verm(p, 'Não aceitar', 'fechar', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1')}</div>`;
+  return r32Car(p, 'Vila Nova · Luz', r18Etiq(p, 'a Geral paga', 'azul'), `${r38Val(p, 180, '', cel ? 22 : 24)}${fatos}${jeito}${saldo}${bts}${cel ? '' : r20Nota(p, 'Não aceitar pede o motivo, e a congregação vê. Aceita como comum, a despesa vai para “Para pagar ou repor”.')}`, cel);
+}
+// pagar: a Geral paga a luz de Vila Nova (R$ 150,00 do saldo e os R$ 30,00 que Vila Nova traz)
+function r38Pagar(p, cel) {
+  const conta = `${r38Lin(p, 'A conta de luz', 180, 'soma')}${r38Lin(p, 'Sai do que Vila Nova tem na Geral', 150, 'menos', { i: 1 })}${r38Lin(p, 'Vila Nova traz (contribuição extra)', 30, 'falta', { i: 1 })}`;
+  const campos = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:${cel ? 8 : 10}px">${r37Campo(p, 'Pago em', '12/02/2027', { obrig: 1, icone: 'calendario' })}${r37Campo(p, 'De onde', 'Conta geral (Cora)', { obrig: 1, icone: 'banco', dir: ic('setaBaixo', p.suave, 15, 2.2) })}</div>`;
+  const comp = r38Foto(p, ['comprovante-pagamento-luz.jpg', 'o comprovante do banco · 300 KB'], { cel, rot: 'O comprovante do pagamento', nota: '' });
+  return r32Car(p, cel ? 'Pagar · Vila Nova · Luz' : 'Pagar: Vila Nova · Luz · conta de janeiro', `${r38Jeito(p, 'comum')}${r18Etiq(p, 'vence 15/02', 'ouro')}`, `${conta}${campos}${comp}${r21Ouro(p, 'Anotar o pagamento', 'check', cel ? 44 : 42)}${r20Nota(p, cel ? 'Vila Nova vê os R$ 30,00 que faltam.' : 'Ao anotar, o saldo de Vila Nova fica em R$ 0,00 e Vila Nova vê os R$ 30,00 que faltam, para mandar o comprovante da contribuição extra.')}`, cel);
+}
+// repor: Cidade Jardim já pagou a água (R$ 96,40) e tem R$ 60,00 na Geral
+function r38Repor(p, cel) {
+  const x = R38_FILA[1];
+  const conta = `${r38Lin(p, 'Cidade Jardim pagou em 05/02', x[4], 'soma')}${r38Lin(p, 'A Geral repõe (tudo o que ela tem na Geral)', 60, '', { i: 1 })}${r38Lin(p, 'Cidade Jardim cobre', 36.4, 'falta', { i: 1 })}`;
+  const como = r38Campo2(r38Rot(p, 'Como repõe', 1), r38Escolha(p, [['Pix', 'para a conta que a congregação informou', 1], ['Em espécie', 'entregue à tesouraria dela', 0]], cel));
+  const comp = r38Foto(p, null, { cel, rot: 'O comprovante da reposição', nota: '' });
+  return r32Car(p, cel ? 'Repor · Cidade Jardim · Água' : 'Repor: Cidade Jardim · Água · conta de janeiro', r38Jeito(p, 'comum'), `${conta}${cel ? '' : r38Caixa(p, 'verm', '<strong>Cidade Jardim tem R$ 60,00 na Geral: não cobre.</strong> A Geral repõe R$ 60,00, e Cidade Jardim cobre os R$ 36,40 que faltam. Não volta nada à Geral.')}${como}${comp}${r21Ouro(p, 'Anotar a reposição de R$ 60,00', 'check', cel ? 44 : 42)}`, cel);
+}
+// a lista das aceitas, para pagar ou repor
+const R38_ACEITAS = [['Vila Nova', 'Luz', 'conta de janeiro · pagar · vence 15/02', 180, 'comum'], ['Cidade Jardim', 'Água', 'conta de janeiro · repor', 96.4, 'comum'], ['Monte Sião', 'Aluguel', 'salão de fevereiro · pagar · vence 10/02', 900, 'fixa'], ['Cristo Rei', 'Gás', 'botijão da cozinha · repor', 120, 'comum']];
+const r38AceitasLista = (p, sel, cel) => r38Lista(p, R38_ACEITAS.map(x => [r38Ic(x[1]), `${x[0]} · ${x[1]}`, x[2], `<span style="display:flex;align-items:center;gap:8px;flex:none">${cel ? '' : r38Jeito(p, x[4])}${r38Val(p, x[3])}</span>`]), { sel, alt: cel ? 48 : 50 });
+// o Presidente: a despesa acima de R$ 2.000,00
+function r38PresDesp(p, cel) {
+  const x = R38_FILA[2];
+  const fatos = r31Fatos(p, [['O detalhe', x[3]], ['A Geral', cel ? 'aceitou como comum, 09/02' : 'aceitou como comum em 09/02 (João da Silva)'], ['Bela Vista tem', cel ? 'R$ 8.210,00 na Geral: cobre' : 'R$ 8.210,00 na Geral: cobre a despesa'], ['O orçamento', `<span style="color:${p.link}">${x[6]}</span>`]], cel);
+  const bts = `<div style="display:flex;gap:10px">${r21Ouro(p, cel ? 'Autorizar' : 'Autorizar com a minha senha', 'chave', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.5')}${r37Verm(p, 'Não autorizar', 'fechar', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1')}</div>`;
+  return r32Car(p, 'Bela Vista · Manutenção', r18Etiq(p, `acima de ${r18R(R38_LIMITE)}`, 'roxo'), `${r38Val(p, x[4], '', cel ? 22 : 24)}${fatos}${bts}${r20Nota(p, cel ? 'Não autorizar pede o motivo.' : 'Não autorizar pede o motivo, e a Geral e Bela Vista veem. Autorizada, a Geral paga.')}`, cel);
+}
+function r38Fila(p, kp, d) {
+  const cel = ehCel(d);
+  if (kp === 'pres') {
+    const feitas = r32Car(p, cel ? 'Autorizadas em 2027' : 'Você autorizou em 2027', r18Etiq(p, '2', 'verde'), r38Lista(p, [['obra', 'Vila Nova · Manutenção', 'reforma do banheiro · 02/02', r38Val(p, 6940)], ['casa', 'Primavera · Aluguel', 'salão novo, 1º mês · 15/01', r38Val(p, 2400)]], { alt: 48 }), cel);
+    const valor = r16aAviso(p, cel ? `O valor de ${r18R(R38_LIMITE)} é seu: muda em Parâmetros.` : `<strong>Vem para você toda despesa acima de ${r18R(R38_LIMITE)}.</strong> O valor é seu: muda em Regras e cadastros, Parâmetros.`);
+    if (cel) return r20Cel(p, 'pres', 'Despesas', `${r38PresDesp(p, 1)}${feitas}`);
+    const tit = r18Tit(p, 'Despesas para você autorizar', `acima de ${r18R(R38_LIMITE)} · a Tesouraria Geral já aceitou · ${R38_HOJE}`, m8Nivel(p, 'Igreja toda'));
+    return r20Casca(p, 'pres', 'Saídas', `${tit}${r17Dois(r18Col(r32Car(p, 'Esperando você', r18Etiq(p, '1', 'roxo'), r38Lista(p, [['obra', 'Bela Vista · Manutenção', 'troca do telhado do salão · Área 2 · 08/02', r38Val(p, 6400)]], { sel: 0 })), feitas, valor), r38PresDesp(p, 0), '1fr 1.1fr')}`);
+  }
+  const aba = kp === 'geral' ? 'Para aceitar' : 'Para pagar ou repor';
+  const acao = kp === 'geral' ? r38Aceitar(p, cel) : kp === 'pagar' ? r38Pagar(p, cel) : r38Repor(p, cel);
+  if (cel) return r20Cel(p, 'geral', 'Despesas', `${r38Abas(p, kp === 'geral' ? 'Aceitar' : 'Pagar', 1)}<span style="font-size:12.5px;font-weight:700;color:${p.link}">‹ ${kp === 'geral' ? '7 para aceitar' : '4 para pagar ou repor'}</span>${acao}`);
+  const nums = r16aNum(p, [['7', 'Para aceitar', '2 há mais de 1 dia'], ['4', 'Para pagar ou repor', '1 vence amanhã'], ['1', 'No Presidente', `acima de ${r18R(R38_LIMITE)}`, r38Cor(p, 'roxo')], ['2', 'Sem a nota', 'podem seguir; até o fechamento', m8Verm(p)]], 4);
+  const lista = kp === 'geral'
+    ? r32Car(p, 'Esperando a Tesouraria Geral', `${chipFiltro(p, 'Todas', true)}${chipFiltro(p, 'Por área')}`, r38Lista(p, R38_FILA.map(x => r38FilaLinha(p, x)), { sel: 0, alt: 47 }))
+    : r32Car(p, 'Aceitas, para pagar ou repor', r18Etiq(p, '4', 'azul'), r38AceitasLista(p, kp === 'pagar' ? 0 : 1));
+  const tit = r18Tit(p, 'Despesas das congregações', `a Tesouraria Geral aceita, marca fixa ou comum e paga ou repõe · ${R38_HOJE}`, m8Nivel(p, 'Igreja toda'));
+  return r20Casca(p, 'geral', 'Saídas', `${tit}${r38Abas(p, aba)}${kp === 'geral' ? nums : ''}${r17Dois(lista, acao, '1.25fr 1fr')}`);
+}
+const PERFIS38_FILA = [['geral', 'Tesouraria Geral · aceitar a luz de Vila Nova'], ['pagar', 'Tesouraria Geral · pagar: o saldo não cobre'], ['repor', 'Tesouraria Geral · repor: o saldo não cobre'], ['pres', 'Presidente · acima de R$ 2.000,00']];
+
+/* ---------------- 4. A LISTA DE TIPOS DE DESPESA (a Tesouraria Geral) E O VALOR DO PRESIDENTE ---------------- */
+// [tipo, o que escrever no detalhe, despesas em 2027, para escolher]
+const R38_TIPOS = [['Luz', 'conta de janeiro', 41, 1], ['Água', 'conta de janeiro', 33, 1], ['Aluguel', 'salão de fevereiro', 11, 1], ['Internet e telefone', 'plano de fevereiro', 12, 1], ['Gás', 'botijão da cozinha', 8, 1], ['Limpeza', 'produtos de limpeza', 27, 1], ['Manutenção', 'conserto, pintura, reforma', 15, 1], ['Material de escritório', 'papel, tinta da impressora', 9, 1], ['Som e instrumentos', 'conserto da caixa de som', 3, 1], ['Combustível', 'desativado em 20/01', 2, 0], ['Outras', 'escreva o que foi', 6, 1]];
+const r38Chave = (p, on) => `<span style="width:38px;height:22px;border-radius:11px;flex:none;box-sizing:border-box;padding:2px;display:flex;${on ? 'justify-content:flex-end;background:#0F766E' : `justify-content:flex-start;background:${p.campoBorda}`}"><span style="width:18px;height:18px;border-radius:9px;background:#FFFFFF"></span></span>`;
+function r38TiposTab(p, desligar) {
+  const L = R38_TIPOS.filter(x => !desligar || x[0] !== 'Combustível');
+  return r16aTab(p, 'minmax(0,1fr) minmax(0,1.2fr) 110px 110px', ['Tipo', 'Exemplo do detalhe', 'Em 2027', 'Para escolher'], L.map(x => [`<span style="display:flex;align-items:center;gap:8px">${ic(r38Ic(x[0]), x[3] ? '#0F766E' : p.suave, 16, 2)}<span style="${x[3] ? '' : `color:${p.suave};text-decoration:line-through`}">${x[0]}</span></span>`, `<span style="color:${p.suave}">${x[1]}</span>`, `${x[2]} despesas`, x[0] === desligar ? `<span style="display:flex;align-items:center;gap:8px">${r38Chave(p, 1)}${r18Etiq(p, 'desligando', 'ouro')}</span>` : r38Chave(p, x[3])])).replace(/min-height:44px/g, 'min-height:39px');
+}
+const r38TipoNovo = (p, cel) => r32Car(p, 'Tipo novo', '', `${r37Campo(p, 'Nome do tipo', 'Dedetização', { obrig: 1, foco: 1 })}${r37Campo(p, 'Exemplo do detalhe', 'a visita do mês', { dica: cel ? '' : 'aparece apagado no campo “O detalhe”, para ajudar quem cadastra' })}${r21Ouro(p, 'Guardar o tipo', 'check', cel ? 44 : 40)}`, cel);
+const r38TiposRegra = (p, cel) => r16aAviso(p, cel ? 'Tipo já usado não se apaga: desliga, e as despesas antigas ficam com ele.' : '<strong>A congregação escolhe um destes e escreve o detalhe.</strong> Tipo já usado não se apaga: desliga, e deixa de aparecer para escolher; as despesas antigas ficam com ele. Faltou um tipo? A congregação usa “Outras”.');
+function r38TipoDesligar(p, cel) {
+  return r32Car(p, 'Desligar “Gás”?', r18Etiq(p, '8 despesas em 2027', 'ouro'), `<div style="font-size:12.5px;line-height:1.45;color:${p.texto}">“Gás” deixa de aparecer na lista para as congregações. As 8 despesas de 2027 continuam com ele, no relatório e no contador. Dá para ligar de novo quando quiser.</div>${r37Campo(p, 'Por quê', 'agora entra em “Manutenção da cozinha”', { obrig: 1, foco: 1 })}<div style="display:flex;gap:10px">${r21Ouro(p, 'Desligar', 'check', cel ? 44 : 40).replace('justify-content:center', 'justify-content:center;flex:1.4')}${r21Linha(p, 'Voltar', 'voltar').replace('justify-content:center', 'justify-content:center;flex:1')}</div>`, cel);
+}
+// a congregação: a lista aberta no campo "Tipo" do cadastro
+function r38TipoEscolher(p, cel) {
+  const L = R38_TIPOS.filter(x => x[3]);
+  const lista = `<div style="background:${p.sup};border:1px solid ${p.campoBorda};border-radius:10px;box-shadow:0 8px 24px rgba(10,35,66,.16);padding:4px 0">${L.slice(0, cel ? 7 : 10).map((x, i) => `<div style="display:flex;align-items:center;gap:9px;height:${cel ? 36 : 34}px;padding:0 12px;${i === 4 ? `background:${p.e ? '#3A2E0B' : '#FFF8E1'};` : ''}font-size:13.5px;color:${p.titulo}">${ic(r38Ic(x[0]), '#0F766E', 16, 2)}<span style="flex:1;font-weight:${i === 4 ? 700 : 500}">${x[0]}</span><span style="font-size:11.5px;color:${p.suave}">${x[1]}</span></div>`).join('')}${cel ? `<div style="font-size:12px;color:${p.suave};padding:4px 12px">+ ${L.length - 7} tipos · role a lista</div>` : ''}</div>`;
+  const campo = r37Campo(p, 'Tipo', 'Gás', { obrig: 1, foco: 1, dir: ic('setaBaixo', p.suave, 15, 2.2), nota: 'a lista da Tesouraria Geral' });
+  return r32Car(p, 'Despesa nova de Vila Nova', '', `${campo}${lista}${r37Campo(p, 'O detalhe', 'botijão da cozinha', { obrig: 1, vazio: 1 })}${r20Nota(p, cel ? 'Não achou? Use “Outras” e escreva o que foi.' : 'Não achou o tipo? Use “Outras” e escreva o que foi no detalhe; a Tesouraria Geral pode criar o tipo.')}`, cel);
+}
+// o valor do Presidente (Parâmetros): só ele muda; a Tesouraria Geral vê
+function r38Parametro(p, cel, soVer) {
+  const campo = soVer ? r31Fatos(p, [['Vai ao Presidente', `toda despesa acima de ${r18R(R38_LIMITE)}`]], cel) : r37Campo(p, 'Toda despesa acima de', 'R$ 2.000,00', { obrig: 1, foco: 1, dica: 'vai ao Presidente depois que a Tesouraria Geral aceita' });
+  const hist = r31Fatos(p, [['05/01/2027', 'de R$ 1.500,00 para R$ 2.000,00, por Pr. Samuel Araújo'], ['02/01/2027', 'R$ 1.500,00, o primeiro valor']], cel);
+  const corpo = `${campo}${soVer ? r20Nota(p, 'Só o Presidente muda este valor.') : r21Ouro(p, 'Guardar com a minha senha', 'chave', cel ? 44 : 42)}${r38Rot(p, 'As mudanças')}${hist}`;
+  return r32Car(p, 'A despesa que vai ao Presidente', r18Etiq(p, soVer ? 'só ver' : 'só o Presidente muda', soVer ? 'azul' : 'roxo'), corpo, cel);
+}
+function r38Tipos(p, kp, d) {
+  const cel = ehCel(d);
+  if (kp === 'pres') {
+    if (cel) return r20Cel(p, 'pres', 'Parâmetros', r38Parametro(p, 1));
+    const tit = r18Tit(p, 'Parâmetros · as despesas', `o valor que leva a despesa ao Presidente · ${R38_HOJE}`, m8Nivel(p, 'Igreja toda'));
+    return r20Casca(p, 'pres', 'Parâmetros', `${tit}${r17Dois(r38Parametro(p, 0), r18Col(r32Car(p, 'Como funciona', '', r28Vai(p, [['igreja', 'A congregação cadastra a despesa.'], ['check', 'A Tesouraria Geral aceita e marca fixa ou comum.'], ['chave', `Acima de ${r18R(R38_LIMITE)}, vai a você: autorizar ou não, com o motivo.`], ['dinheiro', 'Autorizada, a Tesouraria Geral paga ou repõe.']])), r16aAviso(p, 'A Tesouraria Geral vê este valor, mas não muda.')), '1fr 1fr')}`);
+  }
+  if (kp === 'local') {
+    if (cel) return r20Cel(p, 'local', 'Despesa nova', r38TipoEscolher(p, 1));
+    const tit = r18Tit(p, 'Despesa nova', `Congregação Vila Nova · escolher o tipo · ${R38_HOJE}`, `${r18Troca(p, 'local')}${m8Linha(p, 'As despesas', 'voltar')}`);
+    return r20Casca(p, 'local', 'Saídas', `${tit}${r17Dois(r38TipoEscolher(p, 0), r16aAviso(p, '<strong>A lista é a mesma em todas as congregações.</strong> Quem cria, muda e desliga os tipos é a Tesouraria Geral. A congregação só escolhe e escreve o detalhe.'), '1.2fr 1fr')}`);
+  }
+  const lado = kp === 'desligar' ? r38TipoDesligar(p, cel) : r38TipoNovo(p, cel);
+  if (cel) return r20Cel(p, 'geral', 'Tipos de despesa', `${r37Pils(p, [['Entradas', ''], ['Despesas', 11]], 'Despesas')}${lado}${r16aListaCel(p, R38_TIPOS.slice(0, 4).map(x => [x[0], `${x[1]} · ${x[2]} em 2027`, r38Chave(p, x[3])]))}${r38TiposRegra(p, 1)}`);
+  const tit = r18Tit(p, 'Tipos de entrada e saída', `a lista que as congregações usam · só a Tesouraria Geral muda · ${R38_HOJE}`, m8Nivel(p, 'Igreja toda'));
+  const tab = kp === 'desligar' ? r38TiposTab(p, 'Gás') : r38TiposTab(p);
+  return r20Casca(p, 'geral', 'Tipos de entrada e saída', `${tit}${r37Abas(p, [['Entradas', 6], ['Despesas', 11]], 'Despesas', '#0F766E')}${r17Dois(tab, r18Col(lado, r38TiposRegra(p)), '1.55fr 1fr')}`);
+}
+const PERFIS38_TIPOS = [['geral', 'Tesouraria Geral · a lista e um tipo novo'], ['desligar', 'Tesouraria Geral · desligar um tipo'], ['local', 'Tesoureira de Vila Nova · escolher o tipo'], ['pres', 'Presidente · o valor que vem a ele']];
+
+/* ---------------- 5. ONDE A DESPESA APARECE DEPOIS: o saldo na Geral (r26), o Conselho Fiscal (r28) e "Para o contador" (r21) ---------------- */
+// o extrato de Vila Nova na Geral em fevereiro: [dia, o que, quanto sai ('' = não mexe no saldo), saldo depois, nota]
+const R38_EXT = [
+  ['03/02', 'Manutenção · reforma do banheiro · comum · a Geral pagou', 6940, 200],
+  ['05/02', 'Aluguel · salão de fevereiro · fixa · a Geral pagou', '', 200, 'sai do relatório de fevereiro, antes da parte da Geral'],
+  ['10/02', 'Limpeza · produtos · comum · reposta a Vila Nova', 50, 150],
+  ['12/02', 'Luz · conta de janeiro · comum · a Geral pagou R$ 180,00', 150, 0, 'faltam R$ 30,00: contribuição extra']
+];
+function r38Extrato(p, cel) {
+  const linhas = R38_EXT.map((x, i) => `<div style="display:flex;align-items:center;gap:10px;min-height:${cel ? 50 : 48}px;${i ? `border-top:1px solid ${p.linha};` : ''}"><span style="width:${cel ? 40 : 46}px;flex:none;font-size:12.5px;color:${p.suave};font-variant-numeric:tabular-nums">${x[0]}</span><div style="flex:1;min-width:0;line-height:1.3"><div style="font-size:13px;font-weight:600;color:${p.titulo};${cel ? 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis' : ''}">${cel ? x[1].split(' · ').slice(0, 2).join(' · ') : x[1]}</div>${x[4] ? `<div style="font-size:11.5px;color:${x[4].startsWith('faltam') ? m8Verm(p) : p.suave}">${x[4]}</div>` : ''}</div><span style="width:${cel ? 84 : 100}px;text-align:right;font-size:13px;font-weight:700;color:${x[2] === '' ? p.suave : p.titulo};font-variant-numeric:tabular-nums;white-space:nowrap">${x[2] === '' ? 'não mexe' : `− ${r18R(x[2])}`}</span>${cel ? '' : `<span style="width:96px;text-align:right;font-size:13px;color:${p.suave};font-variant-numeric:tabular-nums">${r18R(x[3])}</span>`}</div>`).join('');
+  return r32Car(p, cel ? 'As despesas no extrato' : 'O extrato de fevereiro: as despesas', cel ? '' : `<span style="font-size:12px;color:${p.suave}">sai · fica</span>`, `${r38Lin(p, 'Vila Nova tinha na Geral em 01/02', 7140, 'soma')}${linhas}`, cel);
+}
+// o Conselho Fiscal: a fila (r28) com as despesas da congregação, e a nota da luz aberta
+const R38_CF = [['12/02', 'despesa', 'Vila Nova · conta de luz', 180, 1], ['12/02', 'despesa', 'Monte Sião · aluguel do salão', 900, 1], ['11/02', 'entrada', 'Cidade Jardim · 1º repasse: dízimos e ofertas', 4310, 1], ['10/02', 'despesa', 'Vila Nova · produtos de limpeza', 50, 0], ['10/02', 'despesa', 'Cidade Jardim · conta de água', 96.4, 1]];
+const r38Bolas = (p, n) => `<span style="display:flex;gap:3px;flex:none">${[0, 1, 2].map(i => `<span style="width:10px;height:10px;border-radius:5px;${i < n ? `background:${m8Verde(p)}` : `border:1.5px solid ${p.campoBorda};box-sizing:border-box`}"></span>`).join('')}</span>`;
+function r38Conselho(p, cel) {
+  const fila = r32Car(p, 'Esperando você', `${chipFiltro(p, 'Todas')}${chipFiltro(p, 'Despesas', true)}`, R38_CF.filter(x => x[1] === 'despesa').map((x, i) => r28Pes(p, r32Ic(p, x[4] ? 'recibo' : 'camera', x[4] ? '' : 'verm'), x[2], `${x[0]} · ${x[4] ? 'com a nota' : 'falta a nota: espera para conferir'}`, `<span style="display:flex;align-items:center;gap:8px;flex:none">${r38Val(p, x[3])}${r38Bolas(p, i === 0 ? 1 : 0)}</span>`, { i, alt: 46, sel: i === 0 })).join(''));
+  const fatos = r31Fatos(p, [['A despesa', 'Luz · conta de janeiro · comum'], ['Quem pagou', cel ? 'a Geral, 12/02' : 'a Tesouraria Geral, em 12/02 (Conta geral, Cora)'], ['O dinheiro', cel ? ['R$ 150,00 do saldo de Vila Nova', 'R$ 30,00: Vila Nova traz'] : ['R$ 150,00 do que Vila Nova tinha na Geral', 'R$ 30,00 que Vila Nova traz (contribuição extra, ainda falta)']], ['Aceita', cel ? '09/02, João da Silva' : '09/02, por João da Silva (Tesouraria Geral)']], cel);
+  const anexos = `<div style="display:flex;flex-direction:column;gap:6px">${r38Arq(p, ['boleto-luz-janeiro.jpg', 'o boleto, mandado por Vila Nova'], { dir: '', cel })}${r38Arq(p, ['comprovante-pagamento-luz.jpg', 'o comprovante, anexado pela Geral'], { dir: '', cel })}</div>`;
+  const bts = `<div style="display:flex;gap:10px">${r21Ouro(p, 'Conferi: está certa', 'check', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.4')}${r21Linha(p, 'Achei um problema', 'alerta').replace('justify-content:center', 'justify-content:center;flex:1')}</div>`;
+  const nota = r32Car(p, 'Vila Nova · conta de luz', `${r38Bolas(p, 1)}<span style="font-size:12px;color:${p.suave}">1 de 3</span>`, `${r38Val(p, 180, '', cel ? 22 : 24)}${fatos}${cel ? '' : anexos}${bts}`, cel);
+  if (cel) return r20Cel(p, 'conselho', 'Fechamento do mês', `${r37Pils(p, [['Todas', 23], ['Despesas', 4]], 'Despesas')}${nota}${r16aAviso(p, 'A despesa sem a nota espera a nota chegar para ser conferida.')}`);
+  const tit = r18Tit(p, 'Fechamento do mês: fevereiro de 2027', `o Conselho Fiscal confere cada nota logo que ela entra · ${R38_DEPOIS}`, '');
+  return r20Casca(p, 'conselho', 'Fechamento do mês', `${tit}${r17Dois(r18Col(fila, r16aAviso(p, '<strong>A despesa sem a nota espera.</strong> A de produtos de limpeza de Vila Nova fica na fila com “falta a nota” e só pode ser conferida quando a nota chegar.')), nota, '1.1fr 1fr')}`);
+}
+// "Para o contador": o que falta de Vila Nova no ano (r21), com a despesa sem a nota
+function r38Contador(p, cel, area) {
+  if (area) {
+    const L = [['Vila Nova', '1 despesa sem a nota', 1], ['Jardim Ipê', '2 despesas sem a nota', 2], ['Nova Esperança', '1 despesa sem a nota · o relatório de janeiro vai com fevereiro', 1], ['Cidade Jardim', 'nada falta', 0], ['Bela Vista', 'nada falta', 0], ['Monte Sião', 'nada falta', 0]];
+    if (cel) return r20Cel(p, 'area', 'Para o contador', `${r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo', cel: true })}${r16aListaCel(p, L.map(x => [x[0], x[1], x[2] ? r38Falta(p, `${x[2]}`) : r18Etiq(p, 'em dia', 'verde')]))}`);
+    const tit = r18Tit(p, '2027: o que falta na Área 2', `a área vê o que falta de cada congregação para o ano ficar completo · ${R38_DEPOIS}`, r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo' }));
+    return r20Casca(p, 'area', 'Para o contador', `${tit}${r16aNum(p, [['4', 'Despesas sem a nota', 'em 3 congregações', m8Verm(p)], ['9 de 12', 'Congregações em dia', 'nada falta']], 2)}${r16aTab(p, 'minmax(0,1fr) minmax(0,2fr) 150px', ['Congregação', 'O que falta', ''], L.map(x => [x[0], x[1], x[2] ? `<span style="font-weight:700;color:${p.link}">Lembrar ›</span>` : r18Etiq(p, 'em dia', 'verde')]))}`);
+  }
+  const falta = r32Car(p, '2027: o que falta de Vila Nova', r18Etiq(p, '1', 'verm'), `${r28Pes(p, r32Ic(p, 'camera', 'verm'), 'Limpeza · produtos de limpeza · R$ 50,00', cel ? '08/02 · falta a nota' : '08/02 · reposta em 10/02 · falta a nota', r21Linha(p, 'Anexar', 'camera').replace('height:40px', 'height:34px'), { alt: 48 })}${r20Nota(p, cel ? 'Aqui está só o que falta de Vila Nova no ano.' : 'Aqui está só o que falta de Vila Nova no ano. Nada precisa ser redigitado: anexada a nota, a linha some.')}`, cel);
+  const dia = r32Car(p, 'Em dia', r18Etiq(p, 'ok', 'verde'), r31Fatos(p, [['As despesas', cel ? '4 de 5 com a nota' : '4 das 5 despesas de fevereiro com a nota'], ['O relatório', 'janeiro fechado em 17/02'], ['Quem manda', cel ? 'a Tesouraria Geral' : 'o pacote ao contador: a Tesouraria Geral']], cel), cel);
+  if (cel) return r20Cel(p, 'local', 'Para o contador', `${falta}${dia}`);
+  const tit = r18Tit(p, 'Para o contador', `o que falta de Vila Nova no ano · ${R38_DEPOIS}`, r18Troca(p, 'local'));
+  return r20Casca(p, 'local', 'Para o contador', `${tit}${r17Dois(falta, dia, '1.3fr 1fr')}`);
+}
+function r38Depois(p, k, d) {
+  const cel = ehCel(d);
+  if (k === 'conselho') return r38Conselho(p, cel);
+  if (k === 'contador') return r38Contador(p, cel);
+  if (k === 'area') return r38Contador(p, cel, 1);
+  const lado = r18Col(r16aAviso(p, cel ? 'Fixa não mexe no saldo: sai do relatório do mês.' : '<strong>A comum sai deste saldo; a fixa não.</strong> A fixa (o aluguel) sai do relatório do mês, como despesa congregacional, antes da parte da Geral, como no relatório do mês fechado (rodada 37).'), r38Trinta(p, cel));
+  if (cel) return r20Cel(p, 'local', 'Saldo na Geral', `${r16aNum(p, [[r18R(0), 'Vila Nova tem na Geral', 'hoje'], [r18R(30), 'Falta trazer', 'da luz', m8Verm(p)]], 2)}${r38Extrato(p, 1)}${r16aAviso(p, 'Fixa não mexe no saldo: sai do relatório do mês.')}`);
+  const tit = r18Tit(p, 'Quanto Vila Nova tem na Geral', `como um extrato de banco, sem mês (rodada 26) · ${R38_DEPOIS}`, r18Troca(p, 'local'));
+  return r20Casca(p, 'local', 'Saldo na Geral', `${tit}${r17Dois(r38Extrato(p, 0), lado, '1.5fr 1fr')}`);
+}
+const PERFIS38_DEPOIS = [['saldo', 'Tesoureira de Vila Nova · o saldo na Geral'], ['conselho', 'Conselho Fiscal · conferir a despesa'], ['contador', 'Tesoureira de Vila Nova · o que falta para o contador'], ['area', 'Tesouraria da Área 2 · o que falta das 12']];
+
+// A explicação da rodada 38 (fica na página, FORA do desenho das telas): a da rodada, a de cada tela e a lista que junta as telas.
+// As perguntas de regra que mudam a tela e que ele ainda não respondeu: no alto da tela, com a recomendação; o desenho segue a recomendação.
+const R38_P1 = ['Quando a Geral vai pagar e o saldo não cobre (a luz de R$ 180,00 com R$ 150,00 na Geral), a Geral paga a conta inteira logo, ou espera Vila Nova trazer os R$ 30,00?', 'paga a conta inteira até o vencimento, para a luz não ser cortada, e Vila Nova fica com “faltam R$ 30,00” até mandar a contribuição extra. É o que está desenhado. Se for esperar, a despesa fica parada em “Para pagar” até o comprovante dos R$ 30,00 chegar.'];
+const R38_P2 = ['Os R$ 30,00 que faltam só se fecham com a contribuição extra, ou o próximo dinheiro de Vila Nova que entrar na Geral (um Pix de dízimo, por exemplo) já cobre sozinho?', 'só a contribuição extra fecha, com o comprovante do Pix que Vila Nova manda. O dízimo que entra tem a parte da Geral dentro e não deve pagar a conta de luz sem ninguém ver. É o que está desenhado.'];
+const R38_P3 = ['Se a nota não chegar até o fechamento do mês, o que acontece?', 'o Conselho Fiscal fecha o mês assim mesmo, a despesa fica com “falta a nota” e com advertência, e aparece em “o que falta” do contador até a nota chegar, como na rodada 21. A outra saída seria o mês não fechar sem todas as notas. Está desenhado o primeiro jeito.'];
+const R38_P4 = ['A despesa que se repete todo mês (o aluguel do salão, a internet): a congregação cadastra de novo a cada mês, ou ela marca “repete todo mês” e só manda o recibo?', 'cadastra a cada mês, com o recibo do mês: é rápido no celular, e a Geral confere o valor de cada mês. É o que está desenhado. Com “repete todo mês”, o formulário ganha essa marca e a despesa aparece sozinha todo mês esperando o recibo.'];
+const R38_PERG_FILA = r37Pergunta([R38_P1, R38_P2]);
+const R38_PERG_CAD = r37Pergunta([R38_P4]);
+const R38_PERG_DEPOIS = r37Pergunta([R38_P3]);
+
+const EXPLICA_R38 = `<div style="padding:12px 14px;border-radius:12px;background:#FFF4D1;border:1.5px solid #FFB800;margin-bottom:10px"><p style="margin:0"><strong>A rodada 38 traz as despesas da congregação</strong> (Financeiro, a 2ª leva, que você trouxe para dezembro). O cadastro da despesa e o aceitar e pagar da Tesouraria Geral nunca tinham sido desenhados. Tudo aqui segue as suas 4 respostas de 18/12 e a decisão de 10/12 (a Geral marca fixa ou comum ao aceitar). A conta com o extrato e os bens ficam para depois do lançamento.</p></div>
+<p><strong>São 5 telas, cada uma numa versão só, com o exemplo que você deu: a conta de luz de Vila Nova, R$ 180,00, com R$ 150,00 de saldo na Geral. Em cada tela, troque quem está vendo nos botões logo acima.</strong></p>
+<ol>
+<li><strong>Despesa nova</strong> (a congregação): o tipo da lista da Geral e o detalhe, o valor, a data, quem paga (a Geral vai pagar, ou a congregação já pagou e pede a reposição) e a foto da nota ou do boleto, que pode vir depois. Cadastram o dirigente, a tesouraria e a secretaria; a área, em nome de uma congregação dela. À direita, “Como fica”: o que acontece com o dinheiro.</li>
+<li><strong>As despesas da congregação</strong>: o que ela cadastrou e o que a Geral fez, os R$ 30,00 que faltam da luz, a nota que faltava e a visão da área.</li>
+<li><strong>A fila da Tesouraria Geral</strong>: aceitar marcando fixa ou comum, pagar ou repor (o saldo que não cobre, nos dois jeitos) e a despesa acima de R$ 2.000,00, que vai ao Presidente.</li>
+<li><strong>Os tipos de despesa</strong>: a lista que a Tesouraria Geral mantém, como a congregação escolhe, e o valor que leva a despesa ao Presidente (só ele muda).</li>
+<li><strong>Onde a despesa aparece depois</strong>: no saldo na Geral (rodada 26), na fila do Conselho Fiscal (rodada 28) e em “o que falta” do contador (rodada 21).</li>
+</ol>
+<p><strong>4 perguntas</strong> ficaram no alto das telas 1, 3 e 5 (regra de dinheiro que você ainda não decidiu). Desenhei a minha recomendação; se você escolher a outra, a tela muda só naquele ponto. Responda na observação da tela.</p>`;
+
+const R38_EX_CAD = {
+  local: '<strong>A Rute, tesoureira de Vila Nova, cadastra a conta de luz.</strong> Tipo “Luz” (da lista da Geral), o detalhe “conta de janeiro”, R$ 180,00, vence em 15/02, “A Geral vai pagar” e a foto do boleto. À direita, “Como fica”: Vila Nova tem R$ 150,00 na Geral; se a Geral aceitar como comum, faltam R$ 30,00, que Vila Nova traz como contribuição extra; se aceitar como fixa, sai do relatório do mês. Embaixo, o caminho: cadastrada, a Geral aceita, paga e a nota. <em>Para conferir: (1) a data muda de nome: “Vence em” quando a Geral paga, “Pago em” quando a congregação já pagou; (2) o prazo do dia 5 é o da rodada 27.</em>',
+  pagou: '<strong>O Pr. Abel, dirigente, cadastra os produtos de limpeza que Vila Nova já pagou</strong> (R$ 50,00, em 08/02), sem a nota: ela vem depois. O aviso diz que fica “falta a nota” até ela chegar, com o prazo do fechamento do mês. O saldo cobre: a Geral repõe os R$ 50,00. <em>Para conferir: mandar sem a nota é permitido, como você respondeu em 18/12.</em>',
+  prazo: '<strong>A Débora, secretaria, cadastra em 09/02 o conserto da fechadura de 28/01.</strong> Passou do dia 5: o campo da data avisa que a despesa entra em fevereiro, com advertência, como aprovado na rodada 27. Ela pode mandar assim mesmo.',
+  area: '<strong>O Marcos, da Área 2, cadastra o aluguel de fevereiro em nome de Monte Sião.</strong> O formulário ganha o campo “Congregação”, só com as 12 da área. O resto é igual. <em>Para conferir: a área cadastra, mas quem aceita e paga é a Tesouraria Geral.</em>'
+};
+const R38_EX_ACOMP = {
+  local: '<strong>Vila Nova em 16/02.</strong> No alto: o que ela tem na Geral (R$ 0,00), o que falta trazer (R$ 30,00 da luz), a nota que falta e a despesa esperando a Geral. Na lista, as 5 despesas de fevereiro com a situação de cada uma: a água esperando a Geral; a luz paga pela Geral (comum); os produtos de limpeza repostos, com “falta a nota”; o aluguel pago (fixa, entra no relatório); a reforma do banheiro, que o Presidente autorizou. À direita, os R$ 30,00 da luz com “Mandar o comprovante do Pix” e a nota que falta, com “Anexar”.',
+  nota: '<strong>A Rute anexa a nota dos produtos de limpeza</strong>, que chegou depois. Ela abre a despesa (já reposta), tira a foto e guarda. A despesa sai de “falta a nota” e vai ao Conselho Fiscal para conferir.',
+  area: '<strong>A Área 2 acompanha as 12 congregações em fevereiro</strong>: quantas despesas, quantas esperam a Geral (Bela Vista no Presidente), quantas estão sem a nota e quanto falta trazer. O botão “Despesa nova, por uma congregação” abre o formulário com o campo “Congregação”.'
+};
+const R38_EX_FILA = {
+  geral: '<strong>O João, da Tesouraria Geral, abre a fila: 7 despesas para aceitar.</strong> Na lista, cada uma com a congregação, o tipo, quem paga, “falta a nota” quando falta e a marca “Presidente” acima de R$ 2.000,00. A luz de Vila Nova aberta à direita: ele marca <strong>Comum</strong> (sai do que Vila Nova tem na Geral) ou <strong>Fixa</strong> (sai do relatório do mês, antes do 60/40) e aceita. A caixa vermelha mostra que os R$ 150,00 não cobrem: faltam R$ 30,00. <em>Para conferir: “Não aceitar” pede o motivo, e a congregação vê.</em>',
+  pagar: '<strong>Pagar a luz de Vila Nova:</strong> a conta de R$ 180,00, R$ 150,00 saem do que Vila Nova tem na Geral e R$ 30,00 Vila Nova traz como contribuição extra. Ele anota o dia, de onde pagou e o comprovante. Ao anotar, o saldo de Vila Nova vai a R$ 0,00 e Vila Nova vê os R$ 30,00 que faltam. <em>Segue a recomendação das 2 perguntas no alto.</em>',
+  repor: '<strong>Repor a água de Cidade Jardim</strong>, que ela já pagou (R$ 96,40), com R$ 60,00 na Geral: a Geral repõe os R$ 60,00 e Cidade Jardim cobre os R$ 36,40, como você respondeu (“a gente repõe pra lá e eles têm que ir atrás dos outros”). Nada volta à Geral. Ele escolhe Pix ou espécie e anexa o comprovante.',
+  pres: '<strong>O Presidente vê as despesas acima de R$ 2.000,00</strong> que a Tesouraria Geral já aceitou: a troca do telhado de Bela Vista, R$ 6.400,00, com o orçamento, e se o saldo de Bela Vista cobre. Ele autoriza com a senha ou não autoriza com o motivo. Embaixo, as que ele já autorizou. <em>Para conferir: a ordem é a Geral aceitar (e marcar fixa ou comum) e depois o Presidente autorizar; autorizada, a Geral paga.</em>'
+};
+const R38_EX_TIPOS = {
+  geral: '<strong>A lista de tipos de despesa</strong>, em “Regras e cadastros”, “Tipos de entrada e saída”, aba Despesas: cada tipo com um exemplo do detalhe, quantas despesas usaram em 2027 e a chave “Para escolher”. À direita, o tipo novo (o nome e o exemplo). <em>Para conferir: tipo já usado não se apaga, só desliga; as despesas antigas ficam com ele.</em>',
+  desligar: '<strong>Desligar o tipo “Gás”</strong>: ele deixa de aparecer para as congregações, as 8 despesas de 2027 continuam com ele e dá para ligar de novo. Pede o motivo.',
+  local: '<strong>Na congregação, a lista aparece no campo “Tipo” do cadastro</strong>, com o exemplo do detalhe ao lado. Não achou? “Outras”, e escreve o que foi.',
+  pres: '<strong>O valor que leva a despesa ao Presidente</strong>, em “Parâmetros”: R$ 2.000,00 (de mentira; o valor é seu). Só o Presidente muda, com a senha; a Tesouraria Geral vê. Embaixo, as mudanças, com o dia e quem mudou.'
+};
+const R38_EX_DEPOIS = {
+  saldo: '<strong>O extrato de Vila Nova na Geral (rodada 26)</strong> com as despesas de fevereiro: a reforma e os produtos de limpeza (comuns) saem do saldo; o aluguel (fixa) não mexe no saldo, porque sai do relatório do mês, antes da parte da Geral; a luz tira os R$ 150,00 que havia e deixa “faltam R$ 30,00”. À direita, o mesmo cartão dos R$ 30,00 da tela 2.',
+  conselho: '<strong>O Conselho Fiscal (rodada 28)</strong> filtra as despesas e abre a luz de Vila Nova: o tipo, comum, quem pagou, de onde veio o dinheiro (R$ 150,00 do saldo e R$ 30,00 que Vila Nova traz), quem aceitou, o boleto e o comprovante. A despesa sem a nota fica na fila com “falta a nota” e espera a nota para ser conferida. <em>Para conferir: o conselheiro não confere despesa sem a nota.</em>',
+  contador: '<strong>Em “Para o contador” (rodada 21), Vila Nova vê o que falta no ano</strong>: os produtos de limpeza sem a nota, com “Anexar”. Anexada, a linha some. <em>Segue a recomendação da pergunta no alto.</em>',
+  area: '<strong>A Área 2 vê o que falta de cada congregação no ano</strong>: as despesas sem a nota, com “Lembrar”.'
+};
+
+const TELAS_R38 = [
+  r37T('r38-cadastro', 'Despesa nova (a congregação cadastra)', 'Financeiro · Saídas', 'Versão única: o tipo da lista da Geral e o detalhe, o valor, a data, quem paga e a foto da nota ou do boleto, que pode vir depois. À direita, como fica o dinheiro. Troque em “Quem está vendo”.', 'Versão única, com o exemplo da luz de Vila Nova.', r38Cadastro, PERFIS38_CAD, R38_EX_CAD, { pergunta: R38_PERG_CAD }),
+  r37T('r38-acompanhar', 'As despesas da congregação', 'Financeiro · Saídas', 'Versão única: o que a congregação cadastrou e o que a Geral fez, os R$ 30,00 que faltam, a nota que chega depois e a visão da área. Troque em “Quem está vendo”.', 'Versão única, Vila Nova em 16/02.', r38Acompanhar, PERFIS38_ACOMP, R38_EX_ACOMP),
+  r37T('r38-fila', 'A fila da Tesouraria Geral: aceitar, pagar ou repor', 'Financeiro · Saídas', 'Versão única: aceitar marcando fixa ou comum, pagar ou repor quando o saldo não cobre, e acima de R$ 2.000,00 o Presidente. Troque em “Quem está vendo”.', 'Versão única, com o saldo que não cobre nos dois jeitos.', r38Fila, PERFIS38_FILA, R38_EX_FILA, { pergunta: R38_PERG_FILA }),
+  r37T('r38-tipos', 'Os tipos de despesa e o valor do Presidente', 'Financeiro · Regras e cadastros', 'Versão única: a lista que a Tesouraria Geral mantém, como a congregação escolhe e o valor que leva a despesa ao Presidente. Troque em “Quem está vendo”.', 'Versão única, em “Tipos de entrada e saída” e “Parâmetros”.', r38Tipos, PERFIS38_TIPOS, R38_EX_TIPOS),
+  r37T('r38-depois', 'Onde a despesa aparece depois', 'Financeiro · ligação com o aprovado', 'Versão única: o saldo na Geral (rodada 26), a fila do Conselho Fiscal (rodada 28) e “o que falta” do contador (rodada 21). Troque em “Quem está vendo”.', 'Versão única, nas telas já aprovadas.', r38Depois, PERFIS38_DEPOIS, R38_EX_DEPOIS, { pergunta: R38_PERG_DEPOIS })
+];
+TELAS.unshift(...TELAS_R38.map(t => Object.assign({}, t, { rodada: 38 })));
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const $ = id => document.getElementById(id);
+const porId = id => TELAS.findIndex(t => t.id === id);
+const estado = { tela: 0, opcao: 0, modo: 'claro', perfil: 0, disp: 'notebook' };
+try {
+  const s = JSON.parse(localStorage.getItem('propostas-r15') || '{}');
+  if (s.disp === 'celular') estado.disp = 'celular';
+  const i = porId(s.id);
+  if (i >= 0 && TELAS[i].rodada === 38) { estado.tela = i; estado.opcao = TELAS[i].opcoes[s.opcao] ? s.opcao : 0; }
+} catch (e) { }
+const lembrar = () => { try { localStorage.setItem('propostas-r15', JSON.stringify({ id: TELAS[estado.tela].id, opcao: estado.opcao, modo: estado.modo, disp: estado.disp })); } catch (e) { } };
+let db = null, escolhas = {}, obsSuja = false, geralSuja = false;
+const tela = () => TELAS[estado.tela];
+const perfilAtual = () => tela().perfis ? tela().perfis[estado.perfil][0] : undefined;
+const dispAtual = () => tela().disp ? estado.disp : (tela().w < 500 ? 'celular' : 'notebook');
+const dims = () => { const t = tela(); return t.disp && estado.disp === 'celular' ? { w: 390, h: 844 } : { w: t.w, h: t.h }; };
+const desenhar = () => comBarraDoCelular(tela().opcoes[estado.opcao][2](P(estado.modo), perfilAtual(), dispAtual()));
+
+// Página nova a partir da rodada 31 (24/11/2026). As rodadas 19 a 30 (KMeb…) e 2 a 18 (G1gj…) ficam nas páginas antigas, intactas como arquivo do que já foi aprovado;
+// o "Já aprovados" é um link para ela (abre em outra aba). A chave 'propostas-r15' (a tela em que ele estava) continua a mesma.
+const RODADA_ATUAL = 38;
+const GRUPOS_TELAS = [[38, "Rodada 38: as despesas da congregação (o cadastro, a fila da Tesouraria Geral, os tipos de despesa e onde a despesa aparece depois) (para escolher agora)"]];
+let explicaAberta = true;
+try { explicaAberta = localStorage.getItem('propostas-explica-r38') !== 'fechada'; } catch (e) { }
+document.addEventListener('toggle', ev => { const d = ev.target; if (!d || !d.classList || !d.classList.contains('explica')) return; explicaAberta = d.open; try { localStorage.setItem('propostas-explica-r38', d.open ? 'aberta' : 'fechada'); } catch (e) { } }, true);
+function botoesDaRodada(r) {
+  return TELAS.map((t, i) => {
+    if (t.rodada !== r) return '';
+    const e = escolhas[t.id];
+    const marca = e && e.opcao ? `<span class="marca ok">Aprovada: opção ${e.opcao}</span>` : '<span class="marca">Falta escolher</span>';
+    return `<button type="button" class="tela-btn" data-tela="${i}" aria-pressed="${i === estado.tela}"><small>${t.parte}</small><strong>${t.nome}</strong>${marca}</button>`;
+  }).join('');
+}
+// rodadas recolhidas embaixo da atual: uma página por rodada, não há nenhuma (GRUPOS_TELAS só com a 38) (aberta se ele abriu, ou se a tela escolhida é dela)
+let antigaAberta = false;
+try { antigaAberta = localStorage.getItem('propostas-r38-antigas') === 'aberta'; } catch (e) { }
+document.addEventListener('toggle', ev => { const d = ev.target; if (!d || !d.classList || !d.classList.contains('antiga')) return; antigaAberta = d.open; try { localStorage.setItem('propostas-r38-antigas', d.open ? 'aberta' : 'fechada'); } catch (e) { } }, true);
+function renderTelas() {
+  const atual = GRUPOS_TELAS.find(g => g[0] === RODADA_ATUAL), antigas = GRUPOS_TELAS.filter(g => g[0] !== RODADA_ATUAL);
+  const aberta = antigaAberta || (TELAS[estado.tela] && TELAS[estado.tela].rodada !== RODADA_ATUAL);
+  $('telas').innerHTML = `<div class="rodada"><h2>${atual[1]}</h2><details class="explica"${explicaAberta ? ' open' : ''}><summary>O que muda nesta rodada (leia primeiro)</summary>${EXPLICA_R38}</details><div class="telas-grid">${botoesDaRodada(atual[0])}</div></div>` + antigas.map(g => `<details class="antiga"${aberta ? ' open' : ''}><summary>${g[1]}</summary><div class="telas-grid">${botoesDaRodada(g[0])}</div></details>`).join('');
+}
+function renderOpcoes() {
+  const t = tela(), e = escolhas[t.id];
+  $('opcoes').innerHTML = '<span class="grupo-rot">Opção</span>' + t.opcoes.map((o, i) => `<button type="button" class="op-btn" data-op="${i}" aria-pressed="${i === estado.opcao}" title="${o[0]}">${i + 1}. ${o[0]}${e && e.opcao === i + 1 ? '<span class="ok">✓</span>' : ''}</button>`).join('');
+  $('decidido').innerHTML = `<strong>Rodada ${t.rodada} · ${t.nome}.</strong> ${t.decidido}`;
+  const o = t.opcoes[estado.opcao];
+  $('desc').innerHTML = `<strong>Opção ${estado.opcao + 1}: ${o[0]}.</strong> ${o[1]}`;
+  if (t.explica && t.perfis && t.explica[t.perfis[estado.perfil][0]]) $('desc').innerHTML += `<span class="passo-expl">${t.explica[t.perfis[estado.perfil][0]]}</span>`;
+  $('aprovar').textContent = `Aprovo a opção ${estado.opcao + 1} (${o[0]})`;
+  const pf = $('perfis');
+  if (t.perfis) {
+    pf.hidden = false;
+    pf.innerHTML = '<span class="grupo-rot">' + (t.perfisRot || 'Quem está vendo') + '</span>' + t.perfis.map((x, i) => `<button type="button" class="modo-btn" data-perfil="${i}" aria-pressed="${i === estado.perfil}">${x[1]}</button>`).join('');
+  } else { pf.hidden = true; pf.innerHTML = ''; }
+  const dv = $('dispositivos');
+  if (t.disp) {
+    dv.hidden = false;
+    dv.innerHTML = '<span class="grupo-rot">Onde ver</span>' + [['notebook', 'Notebook'], ['celular', 'Celular']].map(x => `<button type="button" class="modo-btn" data-disp="${x[0]}" aria-pressed="${estado.disp === x[0]}">${x[1]}</button>`).join('');
+  } else { dv.hidden = true; dv.innerHTML = ''; }
+}
+function renderPrevia() {
+  const t = dims(), palco = $('palco');
+  palco.style.width = t.w + 'px';
+  palco.style.height = t.h + 'px';
+  palco.style.borderRadius = t.w < 500 ? '38px' : '10px';
+  palco.innerHTML = desenhar();
+  ajustar();
+  renderCheia();
+}
+function ajustar() {
+  const t = dims(), q = $('quadro'), palco = $('palco');
+  const larg = q.clientWidth, pad = t.w < 500 ? 24 : 0;
+  const s = Math.min(1, (larg - pad * 2) / t.w);
+  palco.style.transform = `scale(${s})`;
+  palco.style.left = Math.max(0, (larg - t.w * s) / 2) + 'px';
+  palco.style.top = pad + 'px';
+  q.style.height = (t.h * s + pad * 2) + 'px';
+}
+function renderCheia() {
+  if ($('cheia').hidden) return;
+  const t = tela(), dd = dims(), pc = $('cheia-palco');
+  pc.style.width = dd.w + 'px';
+  pc.style.height = dd.h + 'px';
+  pc.style.borderRadius = dd.w < 500 ? '38px' : '10px';
+  pc.innerHTML = desenhar();
+  encaixarCheia();
+  $('cheia-titulo').textContent = `${t.nome} · opção ${estado.opcao + 1} de ${t.opcoes.length}: ${t.opcoes[estado.opcao][0]}` + (t.disp ? ` · ${estado.disp}` : '') + (t.perfis ? ` · ${t.perfis[estado.perfil][1]}` : '');
+}
+function encaixarCheia() {
+  if ($('cheia').hidden) return;
+  const t = dims(), area = $('cheia-area'), pc = $('cheia-palco');
+  const w = area.clientWidth, h = area.clientHeight;
+  if (!w || !h) return;
+  const s = Math.min(w / t.w, h / t.h, 1.6);
+  pc.style.transform = `scale(${s})`;
+  pc.style.left = (w - t.w * s) / 2 + 'px';
+  pc.style.top = Math.max(0, (h - t.h * s) / 2) + 'px';
+}
+function abrirCheia() { $('cheia').hidden = false; document.body.style.overflow = 'hidden'; renderCheia(); $('cheia-fechar').focus(); }
+function fecharCheia() { $('cheia').hidden = true; document.body.style.overflow = ''; $('tela-cheia').focus(); }
+const LIMITE_OBS = 20000;
+const RASCUNHO = id => 'propostas-rascunho:' + id;
+const lerRascunho = id => { try { return localStorage.getItem(RASCUNHO(id)); } catch (e) { return null; } };
+const gravarRascunho = (id, v) => { try { if (v) localStorage.setItem(RASCUNHO(id), v); else localStorage.removeItem(RASCUNHO(id)); } catch (e) { } };
+const fmtN = n => n.toLocaleString('pt-BR');
+function contar(campo, alvo) { const n = $(campo).value.length, el = $(alvo); if (!el) return; el.textContent = `${fmtN(n)} de ${fmtN(LIMITE_OBS)} caracteres`; el.classList.toggle('perto', n >= LIMITE_OBS * 0.95); }
+function renderAprovacao(trocouTela) {
+  const t = tela(), e = escolhas[t.id];
+  if (trocouTela || !obsSuja) {
+    const salvo = (e && e.observacao) || '', r = lerRascunho(t.id);
+    if (r && r !== salvo) { $('obs').value = r; obsSuja = true; $('rascunho').textContent = 'Rascunho recuperado deste aparelho: ainda não foi guardado.'; }
+    else { $('obs').value = salvo; obsSuja = false; $('rascunho').textContent = ''; if (r && r === salvo) gravarRascunho(t.id, ''); }
+  }
+  if (obsSuja && e && $('obs').value === (e.observacao || '')) { obsSuja = false; gravarRascunho(t.id, ''); $('rascunho').textContent = ''; }
+  contar('obs', 'obs-conta');
+  if (!db) return;
+  $('situacao').innerHTML = e && e.opcao
+    ? `Nesta tela você aprovou a <strong>opção ${e.opcao} (${e.nome || ''})</strong>${e.em ? ' em ' + new Date(e.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}.`
+    : (e && e.observacao ? 'Você deixou uma observação nesta tela, mas ainda não aprovou nenhuma opção.' : 'Você ainda não aprovou nenhuma opção desta tela.');
+  $('tirar').hidden = !(e && e.opcao);
+}
+function tudo(trocouTela) { renderTelas(); renderOpcoes(); renderPrevia(); renderAprovacao(trocouTela); lembrar(); }
+
+document.addEventListener('click', ev => {
+  const bt = ev.target.closest('button');
+  if (!bt) return;
+  if (bt.dataset.tela !== undefined) { estado.tela = +bt.dataset.tela; estado.opcao = 0; estado.perfil = 0; tudo(true); return; }
+  if (bt.dataset.op !== undefined) { estado.opcao = +bt.dataset.op; renderOpcoes(); renderPrevia(); lembrar(); return; }
+  if (bt.dataset.perfil !== undefined) { estado.perfil = +bt.dataset.perfil; renderOpcoes(); renderPrevia(); return; }
+  if (bt.dataset.disp !== undefined) { estado.disp = bt.dataset.disp; renderOpcoes(); renderPrevia(); lembrar(); return; }
+  if (bt.id === 'tela-cheia') { abrirCheia(); return; }
+  if (bt.id === 'cheia-fechar') { fecharCheia(); return; }
+  if (bt.id === 'cheia-anterior' || bt.id === 'cheia-proxima') {
+    const n = tela().opcoes.length;
+    estado.opcao = (estado.opcao + (bt.id === 'cheia-proxima' ? 1 : n - 1)) % n;
+    renderOpcoes(); renderPrevia(); lembrar(); return;
+  }
+  if (bt.id === 'aprovar') salvar('aprovar');
+  if (bt.id === 'guardar-obs') salvar('obs');
+  if (bt.id === 'tirar') salvar('tirar');
+  if (bt.id === 'guardar-geral') salvarGeral();
+});
+document.addEventListener('keydown', ev => {
+  if ($('cheia').hidden) return;
+  if (ev.key === 'Escape') fecharCheia();
+  else if (ev.key === 'ArrowRight') $('cheia-proxima').click();
+  else if (ev.key === 'ArrowLeft') $('cheia-anterior').click();
+});
+$('obs').addEventListener('input', () => { obsSuja = true; gravarRascunho(tela().id, $('obs').value); contar('obs', 'obs-conta'); $('rascunho').textContent = 'Rascunho guardado neste aparelho enquanto você escreve.'; });
+$('obs-geral').addEventListener('input', () => { geralSuja = true; gravarRascunho('geral-r38', $('obs-geral').value); contar('obs-geral', 'geral-conta'); $('rascunho-geral').textContent = 'Rascunho guardado neste aparelho enquanto você escreve.'; });
+new ResizeObserver(() => ajustar()).observe($('quadro'));
+new ResizeObserver(() => encaixarCheia()).observe($('cheia-area'));
+
+async function salvar(tipo) {
+  if (!db) { $('aviso').textContent = 'Esta página não consegue guardar aqui. Diga na conversa qual opção você aprova.'; return; }
+  const t = tela(), e = escolhas[t.id] || {}, o = t.opcoes[estado.opcao];
+  const obs = $('obs').value.trim().slice(0, LIMITE_OBS);
+  const doc = tipo === 'aprovar' ? { opcao: estado.opcao + 1, nome: o[0], observacao: obs, em: new Date().toISOString() }
+    : tipo === 'tirar' ? { opcao: null, nome: '', observacao: obs, em: new Date().toISOString() }
+      : { opcao: e.opcao || null, nome: e.nome || '', observacao: obs, em: e.em || new Date().toISOString() };
+  const botoes = ['aprovar', 'guardar-obs', 'tirar'].map($);
+  botoes.forEach(b => { b.disabled = true; });
+  try {
+    await db.doc('escolhas/' + t.id).set(doc);
+    obsSuja = false; gravarRascunho(t.id, ''); $('rascunho').textContent = '';
+    $('aviso').textContent = tipo === 'aprovar' ? `Guardado: você aprovou a opção ${estado.opcao + 1} da tela "${t.nome}".` : tipo === 'tirar' ? 'Guardado: esta tela voltou para "falta escolher".' : 'Observação guardada.';
+  } catch (err) {
+    $('aviso').textContent = 'Não consegui guardar agora. Tente de novo em instantes ou me diga na conversa.';
+  } finally { botoes.forEach(b => { b.disabled = false; }); }
+}
+async function salvarGeral() {
+  if (!db) { $('aviso-geral').textContent = 'Esta página não consegue guardar aqui. Escreva a observação na conversa.'; return; }
+  try {
+    await db.doc('escolhas/geral-r38').set({ observacao: $('obs-geral').value.trim().slice(0, LIMITE_OBS), em: new Date().toISOString() });
+    geralSuja = false; gravarRascunho('geral-r38', ''); $('rascunho-geral').textContent = '';
+    $('aviso-geral').textContent = 'Observação geral guardada.';
+  } catch (err) { $('aviso-geral').textContent = 'Não consegui guardar agora. Tente de novo em instantes.'; }
+}
+
+tudo(true);
+{ const r = lerRascunho('geral-r38'); if (r) { $('obs-geral').value = r; geralSuja = true; $('rascunho-geral').textContent = 'Rascunho recuperado deste aparelho: ainda não foi guardado.'; } contar('obs-geral', 'geral-conta'); }
+$('situacao').textContent = 'Carregando as suas escolhas…';
+(async () => {
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) {
+    $('situacao').textContent = 'Aqui a página não consegue guardar a escolha. Olhe as opções e me diga na conversa qual você aprova.';
+    ['aprovar', 'guardar-obs', 'guardar-geral'].forEach(id => { $(id).disabled = true; });
+    $('tirar').hidden = true;
+    return;
+  }
+  db.collection('escolhas').onSnapshot(snap => {
+    escolhas = {};
+    snap.docs.forEach(d => { if (d.exists) escolhas[d.id] = d.data(); });
+    { const g = (escolhas['geral-r38'] && escolhas['geral-r38'].observacao) || ''; if (!geralSuja) $('obs-geral').value = g; else if ($('obs-geral').value === g) { geralSuja = false; gravarRascunho('geral-r38', ''); $('rascunho-geral').textContent = ''; } contar('obs-geral', 'geral-conta'); }
+    renderTelas(); renderOpcoes(); renderAprovacao(false);
+  }, () => { $('situacao').textContent = 'Não consegui ler as escolhas guardadas agora. Recarregue a página.'; });
+})();
+
+</script>

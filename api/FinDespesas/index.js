@@ -13,7 +13,7 @@
 //  POST financeiro/despesas/autorizar {id} (com a confirmação reforçada) · nao-autorizar {id, motivo}          (só o Presidente)
 //  GET  financeiro/despesas/tipos                     (despesas, ou a Geral) a lista para escolher (a Geral: todos, com o uso no ano)
 //  POST financeiro/despesas/tipo-novo {nome, exemplo?} · tipo-desligar {id, motivo} · tipo-ligar {id}          (só a Tesouraria Geral)
-//  GET  financeiro/despesas/limite                    (só a Geral) o valor que leva a despesa ao Presidente, com as mudanças
+//  GET  financeiro/despesas/limite                    (só a Geral) o valor que leva a despesa ao Presidente, com as mudanças e se quem vê é o Presidente
 //  POST financeiro/despesas/limite {valor}            (só o Presidente, com a confirmação reforçada)
 // Fora do escopo e o que não existe têm a mesma resposta (404). O que é do contador não está aqui: só a Geral vê (a observação dele de 18/12).
 // A congregação e a área entram com a permissão própria "despesas" (ou "despesas_ver", só ler; migração 507), que não abre o Financeiro; a Geral, com o Financeiro.
@@ -123,7 +123,10 @@ module.exports = comConflito(async function (context, req) {
     if (acao === "tipos") return responder(context, await db.tipos(await getPool(), { todos: geral }));
     if (acao === "limite") {
       if (!geral) return erro(context, 403, MSG.SO_GERAL);
-      return responder(context, await db.limite(await getPool()));
+      // a tela de Parâmetros: o Presidente muda o valor; a Tesouraria Geral só vê
+      const pool = await getPool();
+      const r = await db.limite(pool);
+      return responder(context, r.sucesso ? { ...r, ehPresidente: !!(await ehPresidente(pool)) } : r);
     }
     return erro(context, 404, "Ação não encontrada.");
   }

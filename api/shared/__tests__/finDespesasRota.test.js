@@ -322,6 +322,10 @@ describe("os tipos de despesa e o valor do Presidente", () => {
     expect((await chamar("GET", "limite", AREA())).status).toBe(403);
     expect((await chamar("GET", "limite", GERAL())).status).toBe(200);
   });
+  test("o valor do Presidente diz se quem vê é o Presidente (a tela de Parâmetros: só ele muda; a Geral só vê)", async () => {
+    expect((await chamar("GET", "limite", GERAL())).body.ehPresidente).toBe(false);
+    expect((await chamar("GET", "limite", PRESIDENTE(false))).body.ehPresidente).toBe(true);
+  });
   test("mudar o valor: só o Presidente, com a confirmação reforçada", async () => {
     expect((await chamar("POST", "limite", GERAL(FATOR()), { body: { valor: "2.000,00" } })).status).toBe(403);
     expect((await chamar("POST", "limite", PRESIDENTE(false), { body: { valor: "2.000,00" } })).status).toBe(428);

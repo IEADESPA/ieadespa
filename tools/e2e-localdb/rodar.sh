@@ -369,6 +369,17 @@ case "$1" in
     migrar 175 2
     base salvar cenario-175
     ;;
+  preparar-prod)
+    # #172 (17/12/2026): o esquema da main de hoje sobre os dados da "cenario-prod-membros" (o Membros da produção): o executor do deploy INTEIRO (todas as
+    # migrações, em ordem e idempotentes, como no deploy; ~9 min) traz o que a main ganhou depois dela (o Financeiro, a Estrutura de 400 a 435...); salva
+    # "cenario-prod" (o e2e-153 roda nela). Sem a linha de sucesso do executor, para aqui e não salva.
+    cd "$AQUI"
+    base restaurar cenario-prod-membros
+    saida="$(cd "$API" && SQL_CONNECTION_STRING=x node -r "$AQUI/shim-mssql.js" scripts/executar-migracoes.js 2>&1)"
+    echo "$saida" | grep -E "^✅|^❌|AVISO" | tail -5
+    if ! echo "$saida" | grep -qE "^✅ .*executada\(s\) com sucesso"; then echo "O EXECUTOR DE MIGRAÇÕES FALHOU — o preparo parou aqui."; exit 1; fi
+    base salvar cenario-prod
+    ;;
   preparar-500)
     # O LOGIN NOVO (issue #120, 03/12/2026): a partir da base "cenario-189", aplica a 300, a 301 e a 302 (as da produção de 01/12) e a 500 a 504
     # duas vezes (a senha própria, o aparelho lembrado, a marca da chave, o aviso da provisória na Geral e o aviso do acesso da Geral com as delegações da

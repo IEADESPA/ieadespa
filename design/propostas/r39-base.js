@@ -13,8 +13,8 @@
 //    que ficou no local só entra na conta se marcado como na conta da igreja. SEM nome de contribuinte: só comprovantes.
 //  - O acesso vem do cargo de departamento na Estrutura (o líder local da UMADESPA etc.).
 // O exemplo: o relatório de FEVEREIRO de 2027 (o de janeiro, o primeiro no sistema, é o "mês anterior"). Hoje, conforme a tela, entre
-// terça, 09/03/2027 e quinta, 25/03/2027. As respostas de 18/12 às perguntas P1 a P4 já estão no desenho; a P5 (em r39-lista.js):
-// o desenho segue a recomendação.
+// terça, 09/03/2027 e quinta, 25/03/2027. As respostas de 18/12 às perguntas P1 a P5 já estão no desenho;
+// (as perguntas saíram do alto das telas).
 
 /* ---------------- quem está vendo ---------------- */
 const R39_U = {

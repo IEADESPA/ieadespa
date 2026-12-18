@@ -1,4 +1,4 @@
-/* ---------------- 4. O DINHEIRO: a Tesouraria Geral confere os comprovantes assim que chegam (P5) e, conferido, lança sozinho no centro de custo ---------------- */
+/* ---------------- 4. O DINHEIRO: a Tesouraria Geral confere os comprovantes assim que chegam (decisão de 18/12) e, conferido, lança sozinho no centro de custo ---------------- */
 // fica no Financeiro (a casca da Tesouraria Geral), em "Pessoas e repasses", logo depois de "Repasses"
 { const G = FIN13.tarefa.find(x => x[0] === 'Pessoas e repasses'); if (!G[1].includes('Comprovantes dos departamentos')) G[1].splice(G[1].indexOf('Repasses') + 1, 0, 'Comprovantes dos departamentos'); }
 ICO13['Comprovantes dos departamentos'] = 'recibo';

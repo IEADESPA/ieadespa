@@ -26,6 +26,21 @@ Foram à produção a Estrutura (PR #177), as rotas da API (PR #179), o cabeçal
   no tablet o menu não passa mais da tela (fica no botão de menu), o logotipo não some e "Nossa História" não quebra com o
   "Quero me cadastrar" ligado, e com a leitura fácil ("A+") o próprio botão "A+" e a chave do tema ficam sempre à vista.
 
+### 17/12/2026 (à tarde)
+
+Foram à produção o reabrir do mês (PR #176) e dois consertos de testes (PRs #188 e #186). O deploy do #186 só passou na 4ª tentativa: uma mudança de área presa no banco travava a atualização; ela foi desfeita e o defeito está na #197.
+
+- **Depois da publicação, recarregue a tela** (F5; no aplicativo instalado, feche e abra de novo): o Financeiro mudou nas telas de
+  Lançamentos, Fechamento do mês, Relatório do mês, Mural, Saldo e Para o contador.
+- **Reabrir um mês fechado (#159):** com o mês reaberto pelo Conselho Fiscal, a Tesouraria Geral corrige a folha errada, com o
+  motivo, e o Conselho vê a correção no painel antes de votar (quem corrigiu não vota, e a correção zera os votos já dados). No
+  novo fechamento, o relatório da congregação, o mural, os gráficos e o pacote do contador saem refeitos, com a marca da
+  reabertura. A diferença da parte da Geral volta ao saldo da congregação numa linha de acerto e sai dos 3 centros, na proporção
+  do rateio. O recibo já dado não muda.
+- **Teste automático de telas (#183):** não acusa mais diferença falsa quando a tela de Finanças ou de Membros demora a abrir.
+- **Estrutura: mudar uma congregação de área ou fechá-la com a data de hoje (#197) volta a funcionar,** e um erro no meio
+  nunca mais deixa o sistema travado. Quem tentou mudar de área hoje à tarde deve refazer a mudança.
+
 ## 16/12/2026
 
 Foram à produção o Financeiro no celular (PR #171), o conserto do teste de telas (PR #175) e duas provas novas do Financeiro (PR #178).

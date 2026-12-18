@@ -14,6 +14,8 @@ viam (na v7.6: o nome de uma permissão acima do limite da coluna, que derrubari
 
 - `shim-mssql.js` troca o módulo `mssql` (com `node -r`) por uma ponte para `ponte.ps1`, um PowerShell que mantém
   **uma** conexão `System.Data.SqlClient` aberta e conversa por linhas JSON. O driver do Node não conecta no LocalDB.
+  A transação do shim segue a do driver (desde a #197, 17/12/2026): um pedido por vez; o 2º em paralelo e o rollback com um pedido em curso
+  são recusados (EREQINPROG), e o rollback recusado deixa a transação aberta, como na produção.
 - `lib.js` tem os ajudantes dos roteiros (sessões assinadas, `chamar`, o fuzz com lixo em todo campo, o "retrato" do banco).
 - `worker.js` + `e2e-6-corridas.js` fazem **corridas de verdade**: cada processo tem a sua conexão.
 - `bases.ps1` salva e restaura cópias do banco (LocalDB Express não aceita `COMPRESSION`).
@@ -385,6 +387,13 @@ Cada versão parte da base da anterior (`BASE=...`):
   aceitar entra (ACEITO, com a ficha). Resultado de referência (10/12/2026): **7/7**. No código de antes, 5/7: a recusa do Rateio só veio aos 15 s e o
   aceitar deu erro. Desde a #156 (11/12/2026), também o completar com a trava presa: 409 "os dados foram guardados", os campos gravados, nenhuma
   ficha; a versão velha recusada sem esperar a trava; solta a trava, a versão nova da fila entra no rol (**17/17**; sem a #156, 16/17: o erro sobe).
+- **A base com o esquema da main de hoje** (#172, 17/12/2026): `bash rodar.sh preparar-prod` restaura a `cenario-prod-membros`, roda o executor do
+  deploy inteiro (todas as migrações, idempotentes, em ~15 s sobre ela) e salva `cenario-prod`. Serve ao roteiro cujo código lê uma coluna que a base
+  de 16/12 ainda não tem (o processar das cartas minimiza também o ponto do mapa da Estrutura, migração 411). O `e2e-153-acesso-revisao.js` roda nela
+  (`BASE=cenario-prod bash rodar.sh roteiro e2e-153-acesso-revisao.js`): cada ficha com o seu celular (o índice único da 190), o celular "no limite" é
+  um válido escrito com 20 letras, e a seção 4 é a senha provisória do login novo (antes, o PIN). Resultado de referência (17/12/2026): **48/48**,
+  também com `TZ=America/Sao_Paulo` e sobre a `cenario-500-190` passada pelo mesmo executor; na main de antes, 16/18 (quebrava no celular repetido,
+  antes do processar).
 - **As decisões de 09/12/2026 para o Membros ir à produção** (ramo `membros-ajustes-0912`; sem migração), base `cenario-500-190`; cada roteiro monta
   o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"; desde a #144, ele aplica a migração
   191, e roda numa base sem ela ou já com ela): a secretaria liga como sempre; a lista do membro só traz o

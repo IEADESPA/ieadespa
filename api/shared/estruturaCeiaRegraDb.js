@@ -6,7 +6,7 @@
 // TrocadaPelaRegra), entram as da nova; as passadas, as mudadas e as marcadas à mão ficam. Quem grava a regra, a rotina que estende e quem marca ou muda
 // uma data à mão passam pela MESMA trava (sp_getapplock da transação, `travarCeias`): um espera o outro, a rotina nunca gera datas de uma regra que
 // acabou de sair e nenhum mês ganha duas ceias gerais. Toda gravação com a trilha.
-const { sql } = require("./db");
+const { sql, desfazerTransacao } = require("./db");
 const R = require("./estruturaCeiaRegra");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
@@ -32,12 +32,12 @@ async function naTransacao(pool, fn) {
   try {
     await new sql.Request(t).query("SET XACT_ABORT ON");
     const r = await fn(t);
-    if (r && r.erro) { fechou = true; try { await t.rollback(); } catch (_) { /* já encerrada */ } return r; }
+    if (r && r.erro) { fechou = true; await desfazerTransacao(t); return r; }
     await t.commit();
     fechou = true;
     return r;
   } catch (e) {
-    if (!fechou) { try { await t.rollback(); } catch (_) { /* já encerrada pelo servidor */ } }
+    if (!fechou) { await desfazerTransacao(t); }
     throw e;
   }
 }

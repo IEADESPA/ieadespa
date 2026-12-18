@@ -234,12 +234,11 @@ async function salvarPonto(pool, visao, congregacaoId, corpo, hoje) {
     const rq = () => new sql.Request(t);
     const c = await congregacaoNoAlcance(rq, visao, id);
     if (!c) return NAO_ACHOU;
-    const [bairro, resp, atual] = await Promise.all([
-      rq().input("b", sql.Int, d.bairroId).query(`SELECT BairroId, Nome, Cidade, UF, Lat, Lng FROM Bairros WHERE BairroId = @b AND Ativo = 1`),
-      rq().input("m", sql.Int, d.responsavelMembroId).query(`SELECT MembroId, CongregacaoId, Status, SituacaoMembro FROM MembroReferencia WHERE MembroId = @m`),
-      pontoId ? rq().input("p", sql.Int, pontoId).input("c", sql.Int, id).query(`SELECT ExtensaoId, BairroId, Endereco FROM ExtensoesTenda WITH (UPDLOCK, ROWLOCK)
-        WHERE ExtensaoId = @p AND CongregacaoMaeId = @c AND Ativa = 1 AND EmancipadaEm IS NULL`) : Promise.resolve({ recordset: [] })
-    ]);
+    // um pedido por vez na transação (a issue #197: o mssql 12 recusa o 2º pedido em paralelo e o rollback com um pedido em curso)
+    const bairro = await rq().input("b", sql.Int, d.bairroId).query(`SELECT BairroId, Nome, Cidade, UF, Lat, Lng FROM Bairros WHERE BairroId = @b AND Ativo = 1`);
+    const resp = await rq().input("m", sql.Int, d.responsavelMembroId).query(`SELECT MembroId, CongregacaoId, Status, SituacaoMembro FROM MembroReferencia WHERE MembroId = @m`);
+    const atual = pontoId ? await rq().input("p", sql.Int, pontoId).input("c", sql.Int, id).query(`SELECT ExtensaoId, BairroId, Endereco FROM ExtensoesTenda WITH (UPDLOCK, ROWLOCK)
+        WHERE ExtensaoId = @p AND CongregacaoMaeId = @c AND Ativa = 1 AND EmancipadaEm IS NULL`) : { recordset: [] };
     const b = bairro.recordset[0];
     if (!b) return recusa(400, "Escolha o bairro do ponto de culto, da lista.");
     const m = resp.recordset[0];

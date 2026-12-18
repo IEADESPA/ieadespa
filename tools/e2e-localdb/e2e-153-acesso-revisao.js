@@ -1,5 +1,6 @@
 // e2e-153-acesso-revisao.js — as correções da revisão de fora do ramo v10-acesso-ajustes-3 (26/11/2026), contra o SQL Server de verdade. Monta o próprio
-// cenário sobre a base cenario-175 (`BASE=cenario-175 bash rodar.sh roteiro e2e-153-acesso-revisao.js`). Cobre:
+// cenário sobre a base cenario-175 (`BASE=cenario-175 bash rodar.sh roteiro e2e-153-acesso-revisao.js`); desde a #172 (17/12/2026), também sobre as bases
+// com o índice único do celular da migração 190 (`BASE=cenario-prod-membros` e `BASE=cenario-500-190`): cada ficha com o seu celular. Cobre:
 //   1. a recusa da ficha não entrega a quem não vê a disciplina daquela pessoa que ela tem exclusão julgada: a mesma resposta para a exclusão e para o
 //      processo de cargo, e a recusa vem depois de todas as outras que quem salva provoca à vontade (a sonda sem gravar nada responde igual para todos);
 //      a entrada que o cadastro não guarda (texto acima do tamanho, texto que não é texto) é recusada no começo, com 400 igual para todos;
@@ -113,11 +114,14 @@ async function principal() {
     "a data antiga demais, com a admissão ou o nascimento mudados: 400 igual para a exclusão, o processo de cargo e a pessoa comum", datasAntigas.map(resumo).join(" | "));
   const depoisDaEntrada = { excluido: await fichaCrua(ID.excluido), emCargo: await fichaCrua(ID.emCargo), comum: await fichaCrua(ID.comum), trilha: await trilhaDe() };
   ok(JSON.stringify(depoisDaEntrada) === JSON.stringify(antesDaEntrada), "nada gravado e nenhuma linha nova na trilha", depoisDaEntrada);
-  // o que a secretaria local grava continua gravando: a pessoa sem cargo marcada como "Membro" (passa pelo histórico de cargos) e o telefone no limite
-  const rMembro = await pessoas("POST", { token: soPessoas(), corpo: ficha(ID.fichaMembro, { cargoMinisterial: "MEMBRO", telefone: "9".repeat(20) }) });
-  ok(rMembro.status === 200 && rMembro.body && rMembro.body.sucesso !== false
-    && (await escalar("SELECT CONCAT(CargoMinisterial, '|', Telefone) FROM MembroReferencia WHERE MembroId = @id", { id: ID.fichaMembro })) === `MEMBRO|${"9".repeat(20)}`,
-  "a secretaria local grava \"Membro\" para quem não tem cargo e o telefone no limite", resumo(rMembro));
+  // o que a secretaria local grava continua gravando: a pessoa sem cargo marcada como "Membro" (passa pelo histórico de cargos) e o telefone no limite.
+  // #172 (17/12/2026): desde a migração 190 o celular tem a regra própria (10 ou 11 números com o DDD; grava-se só os números, sem o +55 e a pontuação),
+  // e 20 noves é recusado. O "limite" é o do tamanho da entrada: um celular válido escrito com 20 letras, que vai ao banco só com os números.
+  const celularNoLimite = "0055 (91) 91530-0042";
+  const rMembro = await pessoas("POST", { token: soPessoas(), corpo: ficha(ID.fichaMembro, { cargoMinisterial: "MEMBRO", telefone: celularNoLimite }) });
+  ok(celularNoLimite.length === 20 && rMembro.status === 200 && rMembro.body && rMembro.body.sucesso !== false
+    && (await escalar("SELECT CONCAT(CargoMinisterial, '|', Telefone) FROM MembroReferencia WHERE MembroId = @id", { id: ID.fichaMembro })) === "MEMBRO|91915300042",
+  "a secretaria local grava \"Membro\" para quem não tem cargo e o celular escrito no limite do tamanho (só os números no banco)", resumo(rMembro));
   // a disciplina de outra congregação não vê a desta pessoa: a resposta neutra
   const rDeOutra = await pessoas("POST", { token: disciplinaDeOutra(), corpo: ficha(ID.excluido, novaAdmissao) });
   ok(iguais(rDeOutra, rExcluido), "com a disciplina só de outra congregação: a mesma resposta neutra", resumo(rDeOutra));
@@ -148,8 +152,10 @@ async function principal() {
     OUTPUT INSERTED.CartaId VALUES (@m, 'MUDANCA', 'CONFIRMADA', N'Igreja de Teste', @m, DATEADD(day, -(@d + 5), SYSUTCDATETIME()), DATEADD(day, -(@d + 3), SYSUTCDATETIME()),
     N'Declaro ciência (roteiro)')`, { m, d: prazo.dias });
   const carta = {};
+  // #172 (17/12/2026): um celular para cada ficha (o índice único da migração 190 não deixa o mesmo número em duas): "919" + a matrícula em 8 números
+  const celularDe = (k) => `919${String(ID[k]).padStart(8, "0")}`;
   for (const k of ["cartaFalecida", "cartaExcluida", "cartaReadmitido", "cartaJaDesligada", "cartaNormal"]) {
-    await q("UPDATE MembroReferencia SET Telefone = N'91900000000' WHERE MembroId = @id", { id: ID[k] });
+    await q("UPDATE MembroReferencia SET Telefone = @t WHERE MembroId = @id", { id: ID[k], t: celularDe(k) });
     carta[k] = await cartaVencida(ID[k]);
   }
   // depois de confirmar a carta: uma faleceu e outra foi desligada pela ficha por exclusão; a terceira já tinha a saída por carta gravada à mão
@@ -179,11 +185,11 @@ async function principal() {
   try { processou = await cartas("processar", {}); } finally { pool.request = pedidoOriginal; }
   ok(!readmitir, "a readmissão foi gravada depois da leitura das cartas (o gatilho do roteiro disparou)");
   ok(processou.status === 200 && processou.body && processou.body.sucesso === true, "o processamento termina", resumo(processou));
-  ok((await cartaDe(carta.cartaFalecida)) === "CANCELADA" && (await fichaDe(ID.cartaFalecida)) === "FALECIDO|FALECIMENTO|2026-11-20|91900000000",
+  ok((await cartaDe(carta.cartaFalecida)) === "CANCELADA" && (await fichaDe(ID.cartaFalecida)) === `FALECIDO|FALECIMENTO|2026-11-20|${celularDe("cartaFalecida")}`,
     "quem faleceu depois de confirmar a carta continua falecido, com a data e a causa (a carta é cancelada, nada minimizado)", await fichaDe(ID.cartaFalecida));
-  ok((await cartaDe(carta.cartaExcluida)) === "CANCELADA" && (await fichaDe(ID.cartaExcluida)) === "DESLIGADO|EXCLUSAO|2026-11-21|91900000000",
+  ok((await cartaDe(carta.cartaExcluida)) === "CANCELADA" && (await fichaDe(ID.cartaExcluida)) === `DESLIGADO|EXCLUSAO|2026-11-21|${celularDe("cartaExcluida")}`,
     "quem saiu do rol por exclusão continua com a causa e a data dela", await fichaDe(ID.cartaExcluida));
-  ok((await cartaDe(carta.cartaReadmitido)) === "CANCELADA" && /^ATIVO\|-\|-\|91900000000$/.test(await fichaDe(ID.cartaReadmitido)),
+  ok((await cartaDe(carta.cartaReadmitido)) === "CANCELADA" && (await fichaDe(ID.cartaReadmitido)) === `ATIVO|-|-|${celularDe("cartaReadmitido")}`,
     "quem foi readmitido no meio do processamento não é minimizado (a carta é cancelada pelo retorno)", await fichaDe(ID.cartaReadmitido));
   ok((await cartaDe(carta.cartaJaDesligada)) === "CONCLUIDA" && (await fichaDe(ID.cartaJaDesligada)) === "DESLIGADO|CARTA_MUDANCA|2026-11-02|-",
     "quem já tinha a saída por carta gravada à mão: minimizado, com a data de saída que estava", await fichaDe(ID.cartaJaDesligada));
@@ -216,38 +222,40 @@ async function principal() {
     && fala(dentro).includes(`a partir de hoje (${dataBr(diasDeHoje(0))})`), "dentro dos 90 dias: a licença começa hoje, e é hoje o início gravado e dito", `${resumo(dentro)} ${gravada}`);
 
   // ------------------------------------------------------------------------------------------------------------------
-  console.log("== 4. o PIN provisório: o PIN, as sessões e a trilha juntos; o aviso por e-mail só quando saiu ==");
+  console.log("== 4. a senha provisória (antes, o PIN provisório): a senha, as sessões e a trilha juntos; o aviso por e-mail só quando saiu ==");
+  // #172 (17/12/2026): o login novo (#120, 03/12/2026) trocou o PIN provisório pela senha provisória, na mesma rota (GestaoPinMembro): a tabela é a
+  // SenhasPessoa e a trilha, "SENHA_PROVISORIA_GERADA". O que a seção prova continua o mesmo.
   await q("UPDATE MembroReferencia SET Email = N'pin.teste@exemplo.org' WHERE MembroId = @id", { id: ID.pinComEmail });
   const gerarPin = (membroId) => chamarRota("GestaoPinMembro/index.js", { metodo: "POST", token: soPessoas(), corpo: { membroId } });
-  const linhaPin = (id) => q("SELECT PinHash, CAST(Provisorio AS INT) AS Provisorio, DefinidoPorMembroId, CASE WHEN ProvisorioExpiraEm > SYSUTCDATETIME() THEN 1 ELSE 0 END AS Vale FROM MembroPins WHERE MembroId = @id", { id });
-  const trilhaPin = (id) => q("SELECT Acao, ISNULL(DadosDepois, N'') AS DadosDepois, UsuarioId FROM AuditLog WHERE Tabela = N'MembroPins' AND RegistroId = @id ORDER BY AuditId", { id });
+  const linhaPin = (id) => q("SELECT SenhaHash, CAST(Provisoria AS INT) AS Provisoria, DefinidaPorMembroId, CASE WHEN ProvisoriaExpiraEm > SYSUTCDATETIME() THEN 1 ELSE 0 END AS Vale FROM SenhasPessoa WHERE MembroId = @id", { id });
+  const trilhaPin = (id) => q("SELECT Acao, ISNULL(DadosDepois, N'') AS DadosDepois, UsuarioId FROM AuditLog WHERE Tabela = N'SenhasPessoa' AND RegistroId = @id ORDER BY AuditId", { id });
   const sessoesAbertas = (id) => escalar("SELECT COUNT(*) FROM SessoesAtivas WHERE MembroId = @id AND Encerrada = 0", { id });
-  ok((await linhaPin(ID.pinComEmail)).length === 0, "antes: a pessoa não tem PIN (a gravação vai pelo INSERT)");
+  ok((await linhaPin(ID.pinComEmail)).length === 0, "antes: a pessoa não tem senha (a gravação vai pelo INSERT)");
   await q("INSERT INTO SessoesAtivas (MembroId, DispositivoInfo) VALUES (@m, N'e2e-153'), (@m, N'e2e-153')", { m: ID.pinComEmail });
   const pin1 = await gerarPin(ID.pinComEmail);
   const depois1 = await linhaPin(ID.pinComEmail);
   const trilha1 = await trilhaPin(ID.pinComEmail);
-  ok(pin1.status === 200 && pin1.body.sucesso === true && /^\d{4,8}$/.test(String(pin1.body.pin || "")), "o PIN é gerado e entregue na resposta", resumo(pin1));
-  ok(depois1.length === 1 && depois1[0].Provisorio === 1 && depois1[0].DefinidoPorMembroId === ID.secLocal && depois1[0].Vale === 1,
-    "o PIN provisório fica gravado (INSERT), com quem gerou e a validade", JSON.stringify(depois1));
+  ok(pin1.status === 200 && pin1.body.sucesso === true && /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(String(pin1.body.senhaProvisoria || "")), "a senha provisória é gerada e entregue na resposta", resumo(pin1));
+  ok(depois1.length === 1 && depois1[0].Provisoria === 1 && depois1[0].DefinidaPorMembroId === ID.secLocal && depois1[0].Vale === 1,
+    "a senha provisória fica gravada (INSERT), com quem gerou e a validade", JSON.stringify(depois1));
   ok((await sessoesAbertas(ID.pinComEmail)) === 0, "as sessões abertas da pessoa caíram");
   ok(pin1.body.avisadoPorEmail === false && pin1.body.avisoEmailNaoSaiu === true && /aviso por e-mail não saiu/.test(fala(pin1)),
     "sem serviço de e-mail: a resposta NÃO diz que avisou, e diz que o aviso não saiu", resumo(pin1));
-  const geradoUm = trilha1.filter((t) => t.Acao === "PIN_PROVISORIO_GERADO");
-  const naoSaiuUm = trilha1.filter((t) => t.Acao === "Aviso do PIN provisório não enviado");
+  const geradoUm = trilha1.filter((t) => t.Acao === "SENHA_PROVISORIA_GERADA");
+  const naoSaiuUm = trilha1.filter((t) => t.Acao === "Aviso da senha provisória não enviado");
   ok(geradoUm.length === 1 && geradoUm[0].UsuarioId === ID.secLocal && /"sessoesEncerradas":2/.test(geradoUm[0].DadosDepois),
     "a trilha guarda quem gerou e as 2 sessões encerradas", JSON.stringify(trilha1));
   ok(naoSaiuUm.length === 1 && naoSaiuUm[0].UsuarioId === ID.secLocal, "a trilha registra que o aviso por e-mail não saiu", JSON.stringify(trilha1));
-  ok(!JSON.stringify(trilha1).includes(String(pin1.body.pin)) && !JSON.stringify(trilha1).includes("pin.teste@exemplo.org"), "a trilha não leva o PIN nem o e-mail");
+  ok(!JSON.stringify(trilha1).includes(String(pin1.body.senhaProvisoria)) && !JSON.stringify(trilha1).includes("pin.teste@exemplo.org"), "a trilha não leva a senha nem o e-mail");
   const pin2 = await gerarPin(ID.pinComEmail);
   const depois2 = await linhaPin(ID.pinComEmail);
-  ok(pin2.status === 200 && depois2.length === 1 && depois2[0].PinHash !== depois1[0].PinHash && depois2[0].Provisorio === 1,
-    "gerar de novo troca o PIN (UPDATE), sem linha repetida", JSON.stringify(depois2.map((l) => l.Provisorio)));
-  ok((await trilhaPin(ID.pinComEmail)).filter((t) => t.Acao === "PIN_PROVISORIO_GERADO").length === 2, "cada geração deixa a sua linha na trilha");
+  ok(pin2.status === 200 && depois2.length === 1 && depois2[0].SenhaHash !== depois1[0].SenhaHash && depois2[0].Provisoria === 1,
+    "gerar de novo troca a senha (UPDATE), sem linha repetida", JSON.stringify(depois2.map((l) => l.Provisoria)));
+  ok((await trilhaPin(ID.pinComEmail)).filter((t) => t.Acao === "SENHA_PROVISORIA_GERADA").length === 2, "cada geração deixa a sua linha na trilha");
   const semEmail = await gerarPin(ID.pinSemEmail);
   const trilhaSem = await trilhaPin(ID.pinSemEmail);
   ok(semEmail.status === 200 && semEmail.body.avisadoPorEmail === false && semEmail.body.avisoEmailNaoSaiu === false && !/não saiu/.test(fala(semEmail))
-    && trilhaSem.length === 1 && trilhaSem[0].Acao === "PIN_PROVISORIO_GERADO", "quem não tem e-mail: nada de aviso nem de 'não saiu'; só a linha da geração", `${resumo(semEmail)} ${JSON.stringify(trilhaSem)}`);
+    && trilhaSem.length === 1 && trilhaSem[0].Acao === "SENHA_PROVISORIA_GERADA", "quem não tem e-mail: nada de aviso nem de 'não saiu'; só a linha da geração", `${resumo(semEmail)} ${JSON.stringify(trilhaSem)}`);
 
   // ------------------------------------------------------------------------------------------------------------------
   console.log("== 5. a trava do último administrador dentro da transação: duas suspensões ao mesmo tempo ==");

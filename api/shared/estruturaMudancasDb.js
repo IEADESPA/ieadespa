@@ -71,12 +71,11 @@ async function marcar(rq, { tipo, congregacaoId, areaDeId, areaId = null, recebe
 
 // ---------- valer: mudar de área ----------
 // mu = { mudancaId, congregacaoId, areaDeId, areaId, em, porMembroId }; `exceto` = a sessão de quem fez na hora (a rotina não tem)
+// Na transação, um pedido por vez (a issue #197: o mssql 12 recusa o 2º pedido em paralelo, e o Promise.all daqui deixou a transação aberta na produção).
 async function aplicarArea(t, mu, { exceto, via }) {
   const rq = () => new sql.Request(t);
-  const [cong, area] = await Promise.all([
-    congregacaoAberta(rq, mu.congregacaoId, { travar: true }),
-    rq().input("a", sql.Int, mu.areaId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @a AND Ativa = 1`).then((r) => r.recordset[0] || null)
-  ]);
+  const cong = await congregacaoAberta(rq, mu.congregacaoId, { travar: true });
+  const area = (await rq().input("a", sql.Int, mu.areaId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @a AND Ativa = 1`)).recordset[0] || null;
   if (!cong || !area) return naoAplicada(t, mu, !cong ? "A congregação não está mais aberta." : "A área não está mais ativa.");
   await moverDeArea(rq, [mu.congregacaoId], mu.areaId, mu.em);
   const resultado = { aplicada: true, areaDe: cong.AreaNome || null, area: area.Nome };
@@ -344,12 +343,11 @@ async function marcarFechamento(pool, visao, idRota, corpo, hoje) {
       const cong = lados.find((x) => x.CongregacaoId === id && x.Ativa);
       if (!cong) return NAO_ACHOU;
       const y = lados.find((x) => x.CongregacaoId === d.recebeId && x.Ativa);
-      const [fechaTambem, vaiReceber] = await Promise.all([
-        rq().input("y", sql.Int, d.recebeId).query(`SELECT CONVERT(char(10), Em, 23) AS Em FROM EstruturaMudancas
-          WHERE CongregacaoId = @y AND Tipo = N'FECHAR' AND AplicadaEm IS NULL`).then((r) => (r.recordset[0] || {}).Em || null),
-        rq().input("x", sql.Int, id).query(`SELECT TOP 1 c.Nome, CONVERT(char(10), mu.Em, 23) AS Em FROM EstruturaMudancas mu
-          JOIN Congregacoes c ON c.CongregacaoId = mu.CongregacaoId WHERE mu.RecebeId = @x AND mu.AplicadaEm IS NULL`).then((r) => r.recordset[0] || null)
-      ]);
+      // um pedido por vez na transação (a issue #197)
+      const fechaTambem = ((await rq().input("y", sql.Int, d.recebeId).query(`SELECT CONVERT(char(10), Em, 23) AS Em FROM EstruturaMudancas
+          WHERE CongregacaoId = @y AND Tipo = N'FECHAR' AND AplicadaEm IS NULL`)).recordset[0] || {}).Em || null;
+      const vaiReceber = (await rq().input("x", sql.Int, id).query(`SELECT TOP 1 c.Nome, CONVERT(char(10), mu.Em, 23) AS Em FROM EstruturaMudancas mu
+          JOIN Congregacoes c ON c.CongregacaoId = mu.CongregacaoId WHERE mu.RecebeId = @x AND mu.AplicadaEm IS NULL`)).recordset[0] || null;
       const erro = R.conferirFechamento({ id, recebe: y ? { id: y.CongregacaoId, nome: y.Nome } : null, fechaTambem,
         vaiReceber: vaiReceber ? { nome: vaiReceber.Nome, em: vaiReceber.Em } : null });
       if (erro) return recusa(erro.status, erro.mensagem);

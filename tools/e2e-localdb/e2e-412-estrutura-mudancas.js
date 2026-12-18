@@ -12,7 +12,9 @@
 //  - as travas: a que recebe também marcada para fechar e a que fecha marcada para receber, 409; "os que chegaram" para quem alcança a que recebeu (a de
 //    fora e a que não existe, o MESMO 404);
 //  - a rotina das 7h fecha a marcada (a sessão de quem tinha cargo cai também);
-//  - dois fechamentos cruzados ao mesmo tempo (A junta em B e B junta em A): um só passa.
+//  - dois fechamentos cruzados ao mesmo tempo (A junta em B e B junta em A): um só passa;
+//  - (a issue #197) depois de cada ato que vale (mudar e fechar hoje, a rotina, a rota da rotina) nenhuma transação fica aberta: o shim recusa, como o
+//    driver, o 2º pedido em paralelo na mesma transação.
 // `BASE=cenario-414 bash rodar.sh roteiro e2e-412-estrutura-mudancas.js` (desde a 414, a rotina também estende as ceias gerais).
 process.env.AUTH_SECRET = "segredo-das-mudancas-da-estrutura-" + "x".repeat(24);
 process.env.CRON_SECRET = "segredo-da-rotina-do-e2e-412m";
@@ -65,6 +67,9 @@ async function disparar(specs) {
 async function principal() {
   const { ok, q, escalar, um } = L;
   const { chamarRota } = require("./lib-afm");
+  // a issue #197: o "Mudar de área" de hoje deixou a transação aberta na produção (dois pedidos em paralelo na mesma transação; o rollback recusado e
+  // engolido). O shim recusa o pedido em paralelo como o driver; aqui, depois de cada ato que vale, nenhuma transação pode ter ficado aberta
+  const semTransacaoAberta = async (rotulo) => ok(await escalar("SELECT @@TRANCOUNT") === 0, `${rotulo}: nenhuma transação ficou aberta`);
   const pool = await L.obterPool();
   if (process.env.E2E_RCSI !== "0") await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE");
   const I = (quem, metodo, acao, id, corpo) => chamarRota("EstruturaIgrejas/index.js",
@@ -238,6 +243,7 @@ async function principal() {
   console.log("== mudar de área na hora ==");
   r = await I("geral", "POST", "mudar", c[MU], { ...mudar, desde: hoje });
   ok(r.status === 201 && r.body.aplicada === true, "a mudança de hoje vale na hora", JSON.stringify(r.body));
+  await semTransacaoAberta("mudar de área hoje");
   ok(await escalar("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c", { c: c[MU] }) === M2, "a congregação está na M2");
   const vinc = await q("SELECT AreaId, CONVERT(char(10), DataInicio, 23) AS Ini, CONVERT(char(10), DataFim, 23) AS Fim FROM VinculoCongregacaoArea WHERE CongregacaoId = @c ORDER BY DataInicio", { c: c[MU] });
   ok(vinc.length === 2 && vinc[0].AreaId === M1 && vinc[0].Fim === ontem && vinc[1].AreaId === M2 && vinc[1].Ini === hoje && vinc[1].Fim === null,
@@ -294,6 +300,7 @@ async function principal() {
   const cargosEsperados = futuro ? 2 : 1;
   ok(r.status === 201 && r.body.aplicada === true && r.body.pessoas === 4 && r.body.membros === 3 && r.body.pontos === 1 && r.body.cargos === cargosEsperados,
     "fechada na hora: 4 pessoas (3 membros), 1 ponto, os cargos", JSON.stringify(r.body));
+  await semTransacaoAberta("fechar e juntar hoje");
   const fh = await um("SELECT CAST(Ativa AS INT) AS Ativa, CONVERT(char(10), FechadaEm, 23) AS Fechada, JuntadaAId, Numero, Nome FROM Congregacoes WHERE CongregacaoId = @c", { c: c[FH] });
   ok(fh.Ativa === 0 && fh.Fechada === hoje && fh.JuntadaAId === c[RC] && fh.Numero === n[FH] && fh.Nome === FH, "fechada hoje, juntada à Recebe; o nome e o número ficam", JSON.stringify(fh));
   const onde = async (m) => escalar("SELECT CongregacaoId FROM MembroReferencia WHERE MembroId = @m", { m });
@@ -355,6 +362,7 @@ async function principal() {
   resumo = await aplicarMudancas(pool, amanha);
   ok(resumo.areas === 0 && resumo.fechadas === 1 && resumo.naoAplicadas === 0 && resumo.desceram === 8 && resumo.falhas === 0,
     "a rotina de amanhã: o fechamento marcado e as 8 que descem um número (a mudança de área é depois de amanhã)", JSON.stringify(resumo));
+  await semTransacaoAberta("a rotina fecha a marcada");
   ok(await numero(RC) === n[FH] && await numero(DP) === n[DP] - 1 && await numero(FO) === n[FO] - 1, "a numeração desceu no dia seguinte ao fechamento");
   const per = await q("SELECT Numero, CONVERT(char(10), Desde, 23) AS Desde, CONVERT(char(10), Ate, 23) AS Ate FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @c ORDER BY Desde", { c: c[RC] });
   ok(per.length === 2 && per[0].Numero === n[RC] && per[0].Ate === hoje && per[1].Numero === n[FH] && per[1].Desde === amanha && per[1].Ate === null,
@@ -371,6 +379,7 @@ async function principal() {
   resumo = await aplicarMudancas(pool, dia(2));
   ok(resumo.areas === 1 && resumo.desceram === 6 && resumo.fechadas === 0 && resumo.falhas === 0, "depois de amanhã: a mudança de área e as 6 depois da Fecha Amanhã descem",
     JSON.stringify(resumo));
+  await semTransacaoAberta("a rotina muda a marcada de área");
   ok(await escalar("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c", { c: c[MD] }) === M2, "a Muda Depois está na M2");
   ok(await numero(MU) === n[MU] - 2 && await numero(FO) === n[FO] - 2 && await numero(RC) === n[FH], "duas descidas para quem vinha depois das duas; uma para a Recebe");
   resumo = await aplicarMudancas(pool, dia(2));
@@ -379,6 +388,7 @@ async function principal() {
     "nenhum número repetido entre as abertas");
   r = await chamarRota("EstruturaRotina/index.js", { metodo: "POST", headers: { "x-cron-secret": process.env.CRON_SECRET } });
   ok(r.status === 200 && r.body.mudancas && r.body.mudancas.falhas === 0, "a rota da rotina com o segredo também aplica as mudanças (aqui, nada mais)", JSON.stringify(r.body));
+  await semTransacaoAberta("a rota da rotina");
 
   // ---------- a corrida ----------
   console.log("== dois fechamentos cruzados ao mesmo tempo ==");

@@ -196,7 +196,7 @@ case "$1" in
     ;;
   preparar-173)
     # FASE 10 (12/11/2026): a partir da base "cenario-172", aplica a 173 duas vezes (a votação vinculante com o tipo: proposta ou escolha); salva "cenario-173"
-    # (e2e-83 monta o próprio cenário e roda a 173 de novo sobre votações antigas).
+    # (o e2e-83 rodava nela; desde a 179 a votação vinculante lê as pendências de cadastro e ele roda na cenario-prod-membros: a issue #185).
     cd "$AQUI"
     base restaurar cenario-172
     migrar 173 2
@@ -368,6 +368,17 @@ case "$1" in
     base restaurar cenario-173
     migrar 175 2
     base salvar cenario-175
+    ;;
+  preparar-prod)
+    # #172 (17/12/2026): o esquema da main de hoje sobre os dados da "cenario-prod-membros" (o Membros da produção): o executor do deploy INTEIRO (todas as
+    # migrações, em ordem e idempotentes, como no deploy; ~9 min) traz o que a main ganhou depois dela (o Financeiro, a Estrutura de 400 a 435...); salva
+    # "cenario-prod" (o e2e-153 roda nela). Sem a linha de sucesso do executor, para aqui e não salva.
+    cd "$AQUI"
+    base restaurar cenario-prod-membros
+    saida="$(cd "$API" && SQL_CONNECTION_STRING=x node -r "$AQUI/shim-mssql.js" scripts/executar-migracoes.js 2>&1)"
+    echo "$saida" | grep -E "^✅|^❌|AVISO" | tail -5
+    if ! echo "$saida" | grep -qE "^✅ .*executada\(s\) com sucesso"; then echo "O EXECUTOR DE MIGRAÇÕES FALHOU — o preparo parou aqui."; exit 1; fi
+    base salvar cenario-prod
     ;;
   preparar-500)
     # O LOGIN NOVO (issue #120, 03/12/2026): a partir da base "cenario-189", aplica a 300, a 301 e a 302 (as da produção de 01/12) e a 500 a 504

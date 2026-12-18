@@ -50,7 +50,7 @@ t('if (i >= 0 && TELAS[i].rodada === 38)', 'if (i >= 0 && TELAS[i].rodada === 39
 t("'geral-r38'", "'geral-r39'", true);
 t("escolhas/geral-r38'", "escolhas/geral-r39'", true);
 // 4. o HTML em volta
-t('<title>Propostas de tela · rodada 38</title>', '<title>Propostas de tela · rodada 39</title>');
+t('<title>Propostas de tela · rodada 38</title>', '<title>Propostas de tela · rodada 39</title>\n<meta name="claude:search" content="Página de propostas de tela da rodada 39: os relatórios mensais dos departamentos e das secretarias de uma igreja (painel do mês, formulário, conferências, comprovantes, consolidado e regras). Quem abre escolhe cada tela, troca quem está vendo e escreve observações. Desenhos de notebook e celular com dados de mentira.">');
 t('IEADESPA · FASE 10 · rodada 38', 'IEADESPA · FASE 10 · rodada 39');
 t('Observação geral sobre a rodada 38', 'Observação geral sobre a rodada 39');
 { const r36 = '<a class="aprovados-btn" href="https://claude.ai/artifact/JHrrReUGP2d3wSp52AUwNs"';

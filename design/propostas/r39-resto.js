@@ -1,6 +1,6 @@
 /* ---------------- 4. O DINHEIRO: a Tesouraria Geral confere os comprovantes depois do prazo e, conferido, lança sozinho no centro de custo ---------------- */
-// fica no Financeiro (a casca da Tesouraria Geral), em "Tesouraria do dia a dia"
-if (!FIN13.tarefa[0][1].includes('Comprovantes dos departamentos')) FIN13.tarefa[0][1].splice(3, 0, 'Comprovantes dos departamentos');
+// fica no Financeiro (a casca da Tesouraria Geral), em "Pessoas e repasses", logo depois de "Repasses"
+{ const G = FIN13.tarefa.find(x => x[0] === 'Pessoas e repasses'); if (!G[1].includes('Comprovantes dos departamentos')) G[1].splice(G[1].indexOf('Repasses') + 1, 0, 'Comprovantes dos departamentos'); }
 ICO13['Comprovantes dos departamentos'] = 'recibo';
 // a fila: [sigla, congregação, o quê, valor, tom]
 const R39_COMP = [['UMA', 'UMADESPA · Vila Nova', 'para a Geral · Pix de 05/03', 50], ['UMA', 'UMADESPA · Vila Nova', 'no local, na conta da igreja · Pix de 05/03', 150], ['UMA', 'UMADESPA · Monte Sião', 'para a Geral · Pix de 08/03', 80], ['USA', 'USADESPA · Vila Nova', 'para a Geral · Pix de 08/03', 120], ['SEMI', 'SEMIADESPA · Cidade Jardim', 'para a Geral · Pix de 02/03', 95], ['EBD', 'EBD · Jardim Ipê', 'no local, na conta da igreja · Pix de 01/03', 260], ['UCA', 'UCADESPA · Bela Vista', 'para a Geral · Pix de 09/03', 30]];
@@ -15,10 +15,10 @@ function r39CompAberto(p, kp, cel) {
   }[kp];
   const nb = kp === 'naobate';
   const corpo = `${r39FotoPix(p, D.pix, cel ? 150 : 176)}${r31Fatos(p, D.fatos, cel)}${nb ? `${r39Grade(p, [['O que entrou de verdade', 70, '', 'r']], 1, { cel, campo: { 0: { foco: 1 } } })}${r37Campo(p, 'O que aconteceu', 'o comprovante é de R$ 70,00; faltam R$ 10,00', { obrig: 1 })}${r39Lanca(p, [['UMADESPA (Geral)', 70, 'repasse de Monte Sião, fevereiro']])}${r21Ouro(p, 'Lançar R$ 70,00 e avisar a Secretaria Geral', 'check', cel ? 44 : 42)}` : `${r39Lanca(p, D.lanca)}<div style="display:flex;gap:10px">${r21Ouro(p, cel ? 'Conferido: lançar' : 'Conferido no extrato: lançar', 'check', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.6')}${r37Verm(p, 'Não bate', 'alerta', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1')}</div>`}`;
-  return r32Car(p, D.tit, nb ? r18Etiq(p, 'não bate', 'verm') : r18Etiq(p, 'para conferir', 'ouro'), corpo, cel);
+  return r32Car(p, cel ? D.tit.replace('UMADESPA · ', '') : D.tit, nb ? r18Etiq(p, 'não bate', 'verm') : r18Etiq(p, 'para conferir', 'ouro'), corpo, cel);
 }
 function r39Lancados(p, cel) {
-  const L = [['11/03', 'UMADESPA (Geral)', 'repasse de Vila Nova', 50], ['11/03', 'UMADESPA · Vila Nova', 'ficou no local', 150], ['11/03', 'UMADESPA (Geral)', 'repasse de Monte Sião (o comprovante: R$ 70,00)', 70], ['11/03', 'USADESPA (Geral)', 'repasse de Vila Nova', 120], ['11/03', 'SEMIADESPA (Geral)', 'repasse de Cidade Jardim', 95], ['12/03', 'EBD · Jardim Ipê', 'ficou no local', 260], ['12/03', 'UCADESPA (Geral)', 'repasse de Bela Vista', 30]];
+  const L = [['11/03', 'UMADESPA (Geral)', 'repasse de Vila Nova', 50], ['11/03', 'UMADESPA · Vila Nova', 'ficou no local', 150], ['11/03', 'UMADESPA (Geral)', cel ? 'repasse de Monte Sião' : 'repasse de Monte Sião (o comprovante: R$ 70,00)', 70], ['11/03', 'USADESPA (Geral)', 'repasse de Vila Nova', 120], ['11/03', 'SEMIADESPA (Geral)', 'repasse de Cidade Jardim', 95], ['12/03', 'EBD · Jardim Ipê', 'ficou no local', 260], ['12/03', 'UCADESPA (Geral)', 'repasse de Bela Vista', 30]];
   if (cel) return r39Nums(p, [['R$ 7.480,00', 'Lançados', '38 comprovantes'], ['1', 'Não bateu', 'Monte Sião', m8Verm(p)]], 1) + r16aListaCel(p, L.slice(0, 6).map(x => [x[1], `${x[0]} · ${x[2]}`, `<strong style="font-size:13px;color:${m8Verde(p)};white-space:nowrap">+ ${r18R(x[3])}</strong>`]));
   const nums = r39Nums(p, [['38 de 41', 'Conferidos', 'de fevereiro'], ['R$ 7.480,00', 'Lançados', 'nos centros de custo dos 8'], ['1', 'Não bateu', 'Monte Sião, R$ 10,00 a menos', m8Verm(p)], ['3', 'Para conferir', 'mandados em 10/03']]);
   const tab = r39Tab(p, '70px minmax(0,1.1fr) minmax(0,1.6fr) 120px 150px', ['Quando', 'Centro de custo', 'De onde', 'Valor', 'Quem conferiu'], L.map(x => [x[0], x[1], x[2], `<strong style="color:${m8Verde(p)}">+ ${r18R(x[3])}</strong>`, 'João da Silva']), { alt: 38 });
@@ -42,7 +42,7 @@ const R39_CVN = [['UCA', 'UCADESPA', '28 crianças', 6, 1, 1, 30, 45], ['UMA', '
 const r39Rs = v => v === '' ? R39_TRACO : r18R(v);
 const r39N = v => v === '' ? R39_TRACO : v.toLocaleString('pt-BR');
 function r39ConsVN(p, cel) {
-  if (cel) return r39Cel(p, 'Vila Nova · fevereiro', `${r39Nums(p, [['9', 'Integrações', 'nos 8'], ['R$ 375,00', 'Para a Geral', 'R$ 905,00 no local']], 1)}${r16aListaCel(p, R39_CVN.map(x => [x[1], `${x[2]} · ${x[5]} integrações · ${r18R(x[6])} para a Geral`, r39Sit(p, 'aceito')]))}`);
+  if (cel) return r39Cel(p, 'Vila Nova · fevereiro', `${r39Nums(p, [['9', 'Integrações', 'nos 8'], ['R$ 375,00', 'Para a Geral', 'R$ 905,00 no local']], 1)}${r16aListaCel(p, R39_CVN.map(x => [x[1], `${x[2]} · ${r18R(x[6])} à Geral`, r39Sit(p, 'aceito')]))}`);
   const tit = r18Tit(p, 'Consolidado · Vila Nova · fevereiro', 'os 8 departamentos e secretarias, aceitos pela Secretaria Geral · hoje, sexta, 26/03/2027', `${m8Nivel(p, 'Fevereiro de 2027')}${m8Linha(p, 'Imprimir', 'imprimir')}`);
   const linhas = R39_CVN.map(x => [`<span style="display:flex;align-items:center;gap:9px">${r39Sigla(p, x[0], 28)}${x[1]}</span>`, x[2], r39N(x[3]), x[4], x[5], r39Rs(x[6]), r39Rs(x[7])]).concat([['Os 8', '', 60, 8, 9, r18R(375), r18R(905)]]);
   const tab = r39Tab(p, 'minmax(0,1.3fr) minmax(0,1.2fr) 120px 80px 100px 120px 120px', ['Departamento', 'Quantos são', 'Casas visitadas', 'Eventos', 'Integração', 'Para a Geral', 'No local'], linhas, { alt: 44, total: 1, dir: 1 });
@@ -71,11 +71,11 @@ const R39_MM = [['Relatórios aceitos', [45, 45, 45, 44, 45, 45]], ['Jovens', [1
 function r39ConsMeses(p, cel) {
   const integ = R39_MM[4][1], max = Math.max(...integ);
   const barras = (alt) => `<div style="display:flex;align-items:flex-end;gap:${cel ? 10 : 14}px;height:${alt}px;padding-top:6px">${integ.map((v, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0"><span style="font-size:11.5px;font-weight:700;color:${p.titulo}">${v}</span><span style="width:100%;max-width:46px;height:${Math.round((alt - 44) * v / max)}px;border-radius:6px 6px 2px 2px;background:${i === 5 ? r39Cor(p) : (p.e ? '#4A1530' : '#F3C4DB')}"></span><span style="font-size:11.5px;color:${p.suave}">${R39_MESES[i]}</span></div>`).join('')}</div>`;
-  const graf = r32Car(p, 'Integração, mês a mês', r20Nota(p, 'conversão, reconciliação e de outra igreja'), barras(cel ? 150 : 170), cel);
+  const graf = r32Car(p, 'Integração, mês a mês', cel ? '' : r20Nota(p, 'conversão, reconciliação e de outra igreja'), barras(cel ? 150 : 170), cel);
   if (cel) return r39Cel(p, 'UMADESPA · mês a mês', `${r39Nums(p, [['71', 'Integração em junho', 'o maior do ano'], ['R$ 2.130,00', 'Para a Geral', 'em junho']], 1)}${graf}${r16aListaCel(p, R39_MM.slice(1, 5).map(x => [x[0], R39_MESES.map((m, i) => `${m} ${x[1][i].toLocaleString('pt-BR')}`).slice(3).join(' · '), '']))}`);
   const tit = r18Tit(p, 'Mês a mês · UMADESPA · a Igreja toda', 'janeiro a junho de 2027 · hoje, quinta, 15/07/2027', `${m8Nivel(p, 'UMADESPA · a Igreja toda')}${m8Linha(p, 'Baixar a planilha', 'planilha')}`);
   const tab = r39Tab(p, `minmax(0,1.4fr) repeat(6,minmax(0,1fr))`, ['', ...R39_MESES.map(m => `${m}/2027`)], R39_MM.map(x => [x[0], ...x[1].map(v => x[2] ? r18R(v) : v.toLocaleString('pt-BR'))]), { alt: 38, dir: 1 });
-  return r39Casca(p, 'daniel', 'Mês a mês', `${tit}${tab}${r17Dois(graf, r18Col(r16aAviso(p, 'Só entram os relatórios aceitos pela Secretaria Geral. Abril teve 44 de 45: um foi devolvido à Geral do departamento e entrou em maio, no mês dele.'), r20Nota(p, 'Troque o departamento e o nível no alto: a área vê as congregações dela; a congregação vê os 8 dela.')), '1.4fr 1fr')}`);
+  return r39Casca(p, 'daniel', 'Mês a mês', `${tit}${tab}${r17Dois(graf, r18Col(r16aAviso(p, 'Só entram os relatórios aceitos pela Secretaria Geral. Abril mostra 44 de 45: um foi devolvido à Geral do departamento e, quando for aceito, conta em abril, o mês dele.'), r20Nota(p, 'Troque o departamento e o nível no alto: a área vê as congregações dela; a congregação vê os 8 dela.')), '1.4fr 1fr')}`);
 }
 const r39Consolidado = (p, k, d) => { const cel = ehCel(d); return k === 'area' ? r39ConsA2(p, cel) : k === 'geral' ? r39ConsGeral(p, cel) : k === 'meses' ? r39ConsMeses(p, cel) : r39ConsVN(p, cel); };
 const PERFIS39_CONS = [['local', 'Dirigente de Vila Nova · os 8 em fevereiro'], ['area', 'UMADESPA da Área 2 · as 12 congregações'], ['geral', 'Secretaria Geral · o campo em fevereiro'], ['meses', 'Líder geral da UMADESPA · mês a mês']];
@@ -86,7 +86,7 @@ const R39_DEPS = [['UCA', 'UCADESPA', 10], ['UMA', 'UMADESPA', 12], ['USA', 'USA
 const r39Anota = p => `<span style="height:18px;padding:0 6px;border-radius:9px;border:1px solid ${p.campoBorda};font-size:10.5px;font-weight:700;color:${p.suave};display:inline-flex;align-items:center">anota todo mês</span>`;
 function r39CamposLista(p, cel) {
   if (cel) return r32Car(p, 'Os campos da UMADESPA', r18Etiq(p, '12', 'azul'), R39_CAMPOS.slice(0, 9).map((x, i) => r28Pes(p, '', x[0], `${x[1]} · ${x[3]}`, x[2] ? r39Orig(p, x[2]) : r39Anota(p), { i, alt: 42 })).join('') + r20Nota(p, '+ 3 campos · e os iguais nos 8'), 1);
-  const tab = r39Tab(p, 'minmax(0,1.5fr) minmax(0,1fr) 150px 90px 70px', ['Campo', 'Grupo', 'De onde vem', 'Tipo', ''], R39_CAMPOS.map(x => [x[0], x[1], x[2] ? r39Orig(p, x[2]) : r39Anota(p), x[3], r39Link(p, 'Mudar')]), { alt: 34 });
+  const tab = r39Tab(p, 'minmax(0,1.8fr) minmax(0,0.9fr) 140px 76px 56px', ['Campo', 'Grupo', 'De onde vem', 'Tipo', ''], R39_CAMPOS.map(x => [x[0], x[1], x[2] ? r39Orig(p, x[2]) : r39Anota(p), x[3], r39Link(p, 'Mudar')]), { alt: 34 });
   return tab;
 }
 function r39CamposSG(p, cel) {
@@ -111,9 +111,9 @@ function r39Prazos(p, cel) {
   const tit = r18Tit(p, 'Prazos', 'as janelas de cada passo, todo mês, para os 8', m8Ouro(p, 'Guardar', 'check', 42));
   return r39Casca(p, 'miriam', 'Prazos', `${tit}${r17Dois(card, r18Col(r32Car(p, 'Como fica o relatório de março', '', r39Janelas(p, -1, { sub: { 0: 'até 10/04', 1: '11 a 15/04', 2: '16 a 20/04', 3: '21 a 25/04' } })), r16aAviso(p, 'Os dias valem para os 8. Quem não mandou até o fim da janela do local: a área preenche na janela dela.')), '1.3fr 1fr')}`);
 }
-const R39_PASSOS = [['1', 'Preenche e envia', 'Dirigente da congregação · Líder local do departamento (na EBD, Superintendente local)', 'local'], ['2', 'Confere e pode corrigir', 'Líder de área do departamento', 'área'], ['3', 'Confirma ou corrige', 'Líder geral do departamento', 'Geral'], ['4', 'Conferência simples e trava', 'Secretaria Geral', 'Geral'], ['$', 'Confere os comprovantes e lança', 'Tesouraria Geral', 'Geral']];
+const R39_PASSOS = [['1', 'Preenche e envia', 'Dirigente da congregação · Líder local do departamento (na EBD, Superintendente local)', 'local', 'Dirigente · líder local'], ['2', 'Confere e pode corrigir', 'Líder de área do departamento', 'área', 'Líder de área'], ['3', 'Confirma ou corrige', 'Líder geral do departamento', 'Geral', 'Líder geral'], ['4', 'Conferência simples e trava', 'Secretaria Geral', 'Geral', 'Secretaria Geral'], ['$', 'Confere os comprovantes e lança', 'Tesouraria Geral', 'Geral', 'Tesouraria Geral']];
 function r39Cargos(p, cel) {
-  if (cel) return r39Cel(p, 'Quem faz cada passo', `${r16aListaCel(p, R39_PASSOS.map(x => [x[1], x[2], r18Etiq(p, x[3], 'azul')]))}${r16aAviso(p, 'O acesso vem do cargo, na Estrutura. A Geral muda o ver e o editar pela tela.')}`);
+  if (cel) return r39Cel(p, 'Quem faz cada passo', `${r16aListaCel(p, R39_PASSOS.map(x => [x[1], x[4], r18Etiq(p, x[3], 'azul')]))}${r16aAviso(p, 'O acesso vem do cargo, na Estrutura. A Geral muda o ver e o editar pela tela.')}`);
   const tit = r18Tit(p, 'Quem faz cada passo', 'o acesso vem do cargo, na Estrutura; ninguém ganha acesso pelo nome', `${m8Linha(p, 'Abrir os perfis de acesso', 'seta')}`);
   const tab = r39Tab(p, '44px minmax(0,1fr) minmax(0,2fr) 90px', ['', 'O passo', 'Quem faz (o cargo)', 'Nível'], R39_PASSOS.map(x => [r27Bola(p, x[0], 'ok', 24), x[1], x[2], r18Etiq(p, x[3], 'azul')]), { alt: 44 });
   const novos = r32Car(p, 'Os cargos novos na Estrutura', r18Etiq(p, '24', 'azul'), `${r20Nota(p, 'Para cada um dos 8: o líder local, o líder de área e o líder geral (o nome do cargo se muda na Estrutura; na EBD, “Superintendente”).')}<div style="display:flex;flex-wrap:wrap;gap:6px">${R39_DEPS.map(x => r18Etiq(p, x[1], 'roxo')).join('')}</div>`);

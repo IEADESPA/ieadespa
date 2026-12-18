@@ -52,7 +52,7 @@ const R39_EX_CONS = {
   local: '<strong>Vila Nova em fevereiro: os 8 lado a lado</strong>, depois de aceitos. “Quantos são” com a palavra de cada um (crianças, jovens, irmãs, cestas, alunos, famílias); “Eventos” e “Integração” são iguais nos 8 e se somam; o dinheiro: para a Geral e no local. Embaixo, quanto do local está na conta da igreja.',
   area: '<strong>A UMADESPA da Área 2 em fevereiro: as 12 congregações</strong>, com a linha da área somada. As 3 que a área preencheu ficam marcadas.',
   geral: '<strong>O campo em fevereiro: os 8 na Igreja toda.</strong> 359 de 360 aceitos (1 devolvido à Geral do departamento), 289 integrações, 267 eventos, R$ 12.225,00 para a Geral, conferidos e lançados.',
-  meses: '<strong>Mês a mês: a UMADESPA da Igreja toda, de janeiro a junho de 2027</strong>, com o gráfico da integração. Só entram os aceitos; o devolvido entra no mês dele quando for aceito. <em>Para conferir: “Baixar a planilha”.</em>'
+  meses: '<strong>Mês a mês: a UMADESPA da Igreja toda, de janeiro a junho de 2027</strong>, com o gráfico da integração. Só entram os aceitos; o devolvido conta no mês dele quando for aceito. <em>Para conferir: “Baixar a planilha”.</em>'
 };
 const R39_EX_CAMPOS = {
   sg: '<strong>A Miriam, da Secretaria Geral, vê os campos de cada um dos 8</strong>, iguais às planilhas de janeiro de 2026. Em cada campo, de onde ele vem: do cadastro, do mês anterior ou anota todo mês. Eventos, Integração e o dinheiro (para a Geral e no local) são iguais nos 8 e não se mudam aqui. <em>Para conferir: a lista de nomes de quem paga a mensalidade saiu; ficou só o número de contribuintes, que vem do mês anterior.</em>',

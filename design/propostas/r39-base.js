@@ -69,7 +69,7 @@ function r39Num(p, x, o = {}) {
   const fixo = orig === 'cad' || orig === 'soma' || orig === 'dom';
   const borda = o.erro ? `1.5px solid ${m8Verm(p)}` : o.foco ? '2px solid #FFB800' : fixo ? `1px dashed ${p.campoBorda}` : `1px solid ${p.campoBorda}`;
   const mudou = o.mudou !== undefined ? `<span style="font-size:11.5px;color:${p.suave};text-decoration:line-through;margin-right:6px">${din ? r18R(o.mudou) : o.mudou}</span>` : '';
-  return `<div style="display:flex;flex-direction:column;gap:3px;min-width:0"><div style="display:flex;align-items:center;gap:5px;min-width:0;height:18px"><span style="font-size:12px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0">${rot}</span>${orig ? r39Orig(p, orig, o.cel) : ''}</div><span style="height:${o.cel ? 38 : 34}px;border:${borda};border-radius:8px;box-sizing:border-box;background:${fixo ? 'transparent' : p.campo};display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 10px;font-size:14px;font-weight:${fixo ? 700 : 600};color:${p.titulo};font-variant-numeric:tabular-nums">${fixo && orig === 'cad' ? `<span style="margin-right:auto;display:flex">${ic('cadeado', p.suave, 13, 2)}</span>` : ''}${mudou}${val}</span></div>`;
+  return `<div style="display:flex;flex-direction:column;gap:3px;min-width:0"><div style="display:flex;align-items:center;gap:5px;min-width:0;height:18px"><span style="font-size:12px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0">${rot}</span>${orig ? r39Orig(p, orig, 1) : ''}</div><span style="height:${o.cel ? 38 : 34}px;border:${borda};border-radius:8px;box-sizing:border-box;background:${fixo ? 'transparent' : p.campo};display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 10px;font-size:14px;font-weight:${fixo ? 700 : 600};color:${p.titulo};font-variant-numeric:tabular-nums">${fixo && orig === 'cad' ? `<span style="margin-right:auto;display:flex">${ic('cadeado', p.suave, 13, 2)}</span>` : ''}${mudou}${val}</span></div>`;
 }
 // uma linha de campos (grade)
 const r39Grade = (p, L, cols, o = {}) => `<div style="display:grid;grid-template-columns:repeat(${cols || L.length},minmax(0,1fr));gap:${o.cel ? 8 : 10}px">${L.map((x, i) => r39Num(p, x, Object.assign({ cel: o.cel }, (o.campo || {})[i] || {}))).join('')}</div>`;
@@ -99,14 +99,14 @@ const r39Nums = (p, L, cel) => r16aNum(p, L, cel ? 2 : L.length);
 /* ---------------- os dados de mentira: a UMADESPA de Vila Nova, fevereiro de 2027 ---------------- */
 // [rótulo, valor, origem, tipo]
 const R39_VN = {
-  quantos: [['Membros em comunhão', 31, 'cad'], ['Membros sem comunhão', 2, 'cad'], ['Congregados', 7, 'cad'], ['Total do local', 40, 'soma']],
+  quantos: [['Em comunhão', 31, 'cad'], ['Sem comunhão', 2, 'cad'], ['Congregados', 7, 'cad'], ['Total do local', 40, 'soma']],
   acoes: [['Casas visitadas', 12], ['Jovens evangelizados', 9], ['Orações normais', 4, 'ant'], ['Extras', 1]],
   eventos: [['Local', 1], ['Área', 0], ['Geral', 1]],
   integ: [['Conversão', 2], ['Reconciliação', 1], ['De outra igreja', 0]],
-  din: [['Contribuintes da mensalidade', 14, 'ant'], ['Mensalidades', 140, '', 'r'], ['Ofertas', 60, '', 'r'], ['Campanhas', 0, '', 'r'], ['Outros', 0, '', 'r']],
+  din: [['Contribuintes', 14, 'ant'], ['Mensalidades', 140, '', 'r'], ['Ofertas', 60, '', 'r'], ['Campanhas', 0, '', 'r'], ['Outros', 0, '', 'r']],
   total: 200, geral: 50, local: 150
 };
-const R39_ARQ_G = ['pix-umadespa-geral-0503.jpg', 'o Pix à Geral · R$ 50,00 · 05/03'], R39_ARQ_L = ['pix-umadespa-local-0503.jpg', 'o Pix na conta da igreja · R$ 150,00 · 05/03'];
+const R39_ARQ_G = ['pix-geral.jpg', 'Pix · R$ 50,00 · 05/03'], R39_ARQ_L = ['pix-local.jpg', 'Pix · R$ 150,00 · 05/03'];
 // os 8 de Vila Nova no painel do dirigente: [sigla, nome, quem preenche, situação, o que falta ou quando]
 const R39_OITO = [
   ['UCA', 'UCADESPA', 'Ir. Joana Prado', 'env', 'enviado em 05/03'],

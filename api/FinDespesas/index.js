@@ -53,8 +53,9 @@ function lerAnexo(valor, obrigatorio) {
   const arquivo = nomeDoArquivo(valor.nome);
   return arquivo ? { anexo: v, arquivo } : { recusa: MSG.SEM_NOME };
 }
-const GUARDAR_NOTA = { guardar: storage.salvarNotaDespesa, apagar: storage.excluirDocumento };
-const GUARDAR_COMPROVANTE = { guardar: storage.salvarComprovanteDespesa, apagar: storage.excluirDocumento };
+// o lugar do arquivo, lido na hora (o armazém de mentira dos roteiros e2e troca as funções depois de carregar a rota)
+const guardarNota = () => ({ guardar: storage.salvarNotaDespesa, apagar: storage.excluirDocumento });
+const guardarComprovante = () => ({ guardar: storage.salvarComprovanteDespesa, apagar: storage.excluirDocumento });
 
 module.exports = comConflito(async function (context, req) {
   const acao = String((context.bindingData && context.bindingData.acao) || "");
@@ -127,7 +128,7 @@ module.exports = comConflito(async function (context, req) {
       const congregacaoId = await congregacaoPedida(pool, corpo.congregacaoId);
       if (congregacaoId === false) return erro(context, 404, "Congregação não encontrada.");
       if (!congregacaoId) return erro(context, 422, MSG.ESCOLHA_A_CONGREGACAO);
-      return responder(context, await db.cadastrar(pool, { congregacaoId, dados: corpo, por, pelaArea, nota: a.anexo, arquivo: a.arquivo, ...GUARDAR_NOTA }), 201);
+      return responder(context, await db.cadastrar(pool, { congregacaoId, dados: corpo, por, pelaArea, nota: a.anexo, arquivo: a.arquivo, ...guardarNota() }), 201);
     }
     if (acao === "conferir" || acao === "nao-houve") {
       const serieId = auth.idDeRota(corpo.serieId);
@@ -136,14 +137,14 @@ module.exports = comConflito(async function (context, req) {
       const a = lerAnexo(corpo.nota, false);
       if (a.recusa) return erro(context, 422, a.recusa);
       return responder(context, await db.conferir(await getPool(), usuario, { serieId, dados: corpo, por, pelaArea, nota: a.anexo, arquivo: a.arquivo,
-        ...GUARDAR_NOTA }), 201);
+        ...guardarNota() }), 201);
     }
     const id = auth.idDeRota(corpo.id);
     if (!id) return erro(context, 404, "Registro não encontrado.");
     if (acao === "tirar-repeticao") return responder(context, await db.tirarRepeticao(await getPool(), usuario, { id, por }));
     const a = lerAnexo(corpo.nota, true);
     if (a.recusa) return erro(context, 422, a.recusa);
-    return responder(context, await db.anexarNota(await getPool(), usuario, { id, nota: a.anexo, arquivo: a.arquivo, por, ...GUARDAR_NOTA }));
+    return responder(context, await db.anexarNota(await getPool(), usuario, { id, nota: a.anexo, arquivo: a.arquivo, por, ...guardarNota() }));
   }
 
   // ---------------------------------------------------------------- a Tesouraria Geral ----------------------------------------------------------------
@@ -155,7 +156,7 @@ module.exports = comConflito(async function (context, req) {
     if (acao === "nao-aceitar") return responder(context, await db.naoAceitar(await getPool(), { id, dados: corpo, por }));
     const a = lerAnexo(corpo.comprovante, false);
     if (a.recusa) return erro(context, 422, a.recusa);
-    return responder(context, await db.pagar(await getPool(), { id, dados: corpo, por, comprovante: a.anexo, arquivo: a.arquivo, ...GUARDAR_COMPROVANTE }));
+    return responder(context, await db.pagar(await getPool(), { id, dados: corpo, por, comprovante: a.anexo, arquivo: a.arquivo, ...guardarComprovante() }));
   }
   if (["tipo-novo", "tipo-desligar", "tipo-ligar"].includes(acao)) {
     if (!geral) return erro(context, 403, MSG.SO_GERAL);

@@ -5,6 +5,7 @@
 // 422); `proibido:true` vira 403. Nenhum texto livre (justificativa, observação, formação) vai para a trilha de auditoria, que é imutável: ali ficam só os
 // códigos e o tamanho do texto — e o IP do aceite fica só na tabela da adesão.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const cal = require("./calendario");
@@ -21,9 +22,6 @@ const MAX_IN = 1000;
 
 function listaIn(request, prefixo, valores, tipo = sql.Int) {
   return valores.map((v, i) => { request.input(`${prefixo}${i}`, tipo, v); return `@${prefixo}${i}`; }).join(", ");
-}
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch { /* já encerrada */ }
 }
 // Dias desde 01/01/2026: dá a chave de um aviso diário (a deduplicação do motor é por regra, destinatário e referência).
 const diaDoAviso = (hoje) => cal.diasEntre("2026-01-01", hoje);

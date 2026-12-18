@@ -1,7 +1,9 @@
 <!-- OS DOMINGOS DO MÊS (rodada 35, r35AgGeral, aprovada; a ceia geral no sábado da r36): a Geral monta o tipo do culto de cada domingo, na Sede e nas
      congregações, com a regra do último domingo (o 5º quando o mês tem 5, o 4º quando tem 4; à noite a ceia local e à tarde a reunião do Ministério);
      as ceias gerais marcadas e como fica nos próximos meses, nas congregações. Guarda no rascunho da agenda (vai junto com "Mandar"). Só a Geral.
-     PARA CONFERIR (fora do desenho): o lápis abre os nomes daquele domingo ali mesmo, na linha. -->
+     PARA CONFERIR (fora do desenho): o lápis abre os nomes daquele domingo ali mesmo, na linha.
+     No celular, pela regra dele de 11/12 (#163): "Como fica nos próximos meses" vem também, um mês embaixo do outro, e o nome do domingo quebra em
+     vez de cortar com "…". -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -112,7 +114,7 @@
 {#snippet tabela()}
   <ul class="lista">
     {#each QUAIS as q (q)}
-      <Linha num={rotuloQual(q)} tom={q === "ULTIMO" ? "ouro" : "verde"} alt={celular ? 42 : 46} sel={!celular && q === "ULTIMO" && aberto !== q} titulo={tituloDe(q)} sub={subDe(q)}
+      <Linha num={rotuloQual(q)} tom={q === "ULTIMO" ? "ouro" : "verde"} alt={celular ? 42 : 46} sel={!celular && q === "ULTIMO" && aberto !== q} quebra={celular} titulo={tituloDe(q)} sub={subDe(q)}
         onabrir={celular ? () => (aberto = aberto === q ? null : q) : undefined} rotulo={`Mudar o ${rotuloQual(q).toLowerCase()} domingo`}>
         {#snippet direita()}{#if !celular}<Lapis rotulo={`Mudar o ${rotuloQual(q).toLowerCase()} domingo`} onclick={() => (aberto = aberto === q ? null : q)} />{/if}{/snippet}
       </Linha>
@@ -148,6 +150,13 @@
   </div>
 {/snippet}
 
+{#snippet comoFica()}
+  <Cartao titulo="Como fica nos próximos meses">
+    {#snippet direita()}<Etiq tom="verde">nas congregações</Etiq>{/snippet}
+    <div class="meses">{#each dados!.comoFica as m (m.mes)}{@render mes(m)}{/each}</div>
+  </Cartao>
+{/snippet}
+
 {#if erro && !dados}
   <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
 {:else if !dados}
@@ -158,6 +167,7 @@
       <Cartao titulo={`O culto das ${horaDomingo}, domingo a domingo`}>{@render tabela()}</Cartao>
       <p class="nota">O último é o 5º quando o mês tem 5, e o 4º quando tem 4.</p>
       {@render ceias()}
+      {@render comoFica()}
       {#if falha}<p class="falha" role="alert">{falha}</p>{/if}
       <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={gravando} desligado={!mudou} onclick={() => void guardar()}>Guardar no rascunho</Botao>
     {:else}
@@ -174,10 +184,7 @@
           {@render ceias()}
         </div>
         <div class="col">
-          <Cartao titulo="Como fica nos próximos meses">
-            {#snippet direita()}<Etiq tom="verde">nas congregações</Etiq>{/snippet}
-            <div class="meses">{#each dados.comoFica as m (m.mes)}{@render mes(m)}{/each}</div>
-          </Cartao>
+          {@render comoFica()}
           {#if falha}<p class="falha" role="alert">{falha}</p>{/if}
           <Botao tipo="ouro" icone="check" largo ocupado={gravando} desligado={!mudou} onclick={() => void guardar()}>Guardar no rascunho da agenda</Botao>
         </div>
@@ -197,6 +204,7 @@
   .nota { margin: 0; font-size: 12px; line-height: 1.4; color: var(--sv-suave); }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
   .meses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-top: 4px; }
+  .celular .meses { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .mes { display: flex; flex-direction: column; min-width: 0; }
   .mes-tit { font-size: 13px; color: var(--sv-titulo); padding-bottom: 4px; }
   .dia { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; }

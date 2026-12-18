@@ -7,6 +7,7 @@
 // (migração 174) é a última trava: se outro cadastro gravou o mesmo CPF no meio, o pré-cadastro vai para CORREÇÃO (ponto de salvamento, sem desfazer o resto).
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const auth = require("./auth");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const regras = require("./preCadastro");
@@ -65,12 +66,12 @@ async function emTransacao(pool, fazer, { ate = null } = {}) {
   try {
     if (comPrazo && resta() <= 0) throw new PrazoEsgotado();   // a abertura da transação (pegar a conexão) já comeu o prazo
     const r = await fazer(t, rq);
-    if (r && r.sucesso === false) { await t.rollback(); return r; }
+    if (r && r.sucesso === false) { await desfazerTransacao(t); return r; }
     if (comPrazo && resta() <= 0) throw new PrazoEsgotado();   // terminou, mas fora do prazo: não confirma (a resposta já está saindo sem ele)
     await t.commit();
     return r;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita (o banco desfaz a transação do pedido cortado quando a conexão cai) */ }
+    await desfazerTransacao(t);
     if (comPrazo && !ehPrazoEsgotado(e) && e && e.code === "ETIMEOUT") throw new PrazoEsgotado(e);   // o driver cortou o pedido no fim do prazo
     throw e;
   }

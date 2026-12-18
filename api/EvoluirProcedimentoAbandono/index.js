@@ -23,6 +23,7 @@
 const auth = require("../shared/auth");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const estatuto = require("../shared/estatuto");
 const abandonoDigital = require("../shared/abandonoDigital");
 const vacancia = require("../shared/vacancia");
@@ -98,7 +99,7 @@ module.exports = async function (context, req) {
     const transacao = new sql.Transaction(pool);
     await transacao.begin();
     const rq = () => new sql.Request(transacao);
-    const desfazer = async () => { try { await transacao.rollback(); } catch { /* já encerrada */ } };
+    const desfazer = async () => { await desfazerTransacao(transacao); };
     try {
       const travado = (await rq().input("id", sql.Int, procedimentoId)
         .query(`SELECT Status, MembroId FROM ProcedimentosAbandono WITH (UPDLOCK, HOLDLOCK) WHERE ProcedimentoId = @id`)).recordset[0];

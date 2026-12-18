@@ -11,6 +11,7 @@
 //   - cada leitura do relato fica registrada (quem e quando), nunca o conteúdo.
 // O módulo de aptidão (ministerioMenoresDb) é carregado sob demanda para não criar ciclo.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const pm = require("./protecaoMenores");
 const mm = require("./ministerioMenores");
@@ -33,9 +34,6 @@ const CAUTELAR_LEMBRETE_DIAS = 3;           // afastamento sem decisão do Comit
 
 const numeroDoErro = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const duplicado = (e) => numeroDoErro(e) === 2627 || numeroDoErro(e) === 2601;
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 const iso = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
 const destinatarioDe = (m) => ({ membroId: m.membroId != null ? m.membroId : m.MembroId, nome: m.nome != null ? m.nome : m.Nome, email: m.email !== undefined ? m.email : m.Email });
 

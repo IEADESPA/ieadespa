@@ -3,7 +3,7 @@
      com o perfil de que cargo (da congregação ou da área), onde, até quando (no máximo 31/12) e o motivo, que fica guardado. Dar pede a confirmação
      reforçada (a casca pede a chave do aparelho na Geral). À direita, o que vai acontecer e os acessos sem cargo de hoje, cada um com "Tirar" (o acesso de
      quem tem cargo não se tira aqui: acaba com o cargo). No celular, como no desenho: o aviso de que é a exceção, os campos, o que vai acontecer e o
-     botão. O servidor confere tudo de novo (shared/estruturaSemCargoDb.js). -->
+     botão; e, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também os acessos sem cargo de hoje, com o "Tirar". O servidor confere tudo de novo (shared/estruturaSemCargoDb.js). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -204,6 +204,33 @@
   <Botao tipo="ouro" icone="chave" tam="grande" largo ocupado={enviando} onclick={() => void dar()}>Dar o acesso</Botao>
 {/snippet}
 
+{#snippet hoje(d: TelaSemCargo)}
+  <Cartao titulo="Os acessos sem cargo hoje" pad="justo">
+    {#snippet direita()}<Chip tom="roxo">{d.semCargo.length}</Chip>{/snippet}
+    {#if !d.semCargo.length}
+      <p class="nota pad">Ninguém tem acesso sem cargo hoje.</p>
+    {:else}
+      <ul class="hoje">
+        {#each d.semCargo as a (a.mandatoId)}
+          <li title="Com o perfil de {a.perfil.toLowerCase()}. Motivo: {a.motivo}">
+            <Avatar nome={semTitulo(a.nome)} tam={30} cor="#15803D" />
+            <span class="txt"><strong>{a.nome}</strong><small>{a.lugarNome} · até {curta(a.ate)}{a.aceitoEm ? "" : " · esperando o termo"}</small></span>
+            {#if confirmando === a.mandatoId}
+              <span class="confirma">
+                <button type="button" class="link perigo" disabled={tirando === a.mandatoId} onclick={() => void tirar(a)}>Tirar agora</button>
+                <button type="button" class="link" onclick={() => (confirmando = null)}>Não</button>
+              </span>
+            {:else}
+              <button type="button" class="link" onclick={() => (confirmando = a.mandatoId)}>Tirar</button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    <p class="nota">O acesso de quem tem cargo não se tira aqui: acaba com o cargo.</p>
+  </Cartao>
+{/snippet}
+
 {#if erroTela && !dados}
   <Estado tipo="erro" texto={erroTela} ontentar={() => (tentativa += 1)} />
 {:else if !dados}
@@ -216,6 +243,7 @@
       {@render campos(d)}
       <Cartao titulo="O que vai acontecer">{@render vai()}</Cartao>
       {@render botao()}
+      {@render hoje(d)}
     {:else}
       <Cabecalho titulo="Dar acesso sem cargo: a exceção" sub="só a Secretaria Geral · para um serviço com prazo e motivo · {dataBr(d.hoje)}">
         {#snippet acoes()}<Botao tipo="linha" icone="voltar" onclick={() => voltar({ tela: "perfis" })}>Cancelar</Botao>{/snippet}
@@ -225,30 +253,7 @@
         <div class="col">
           <Cartao titulo="O que vai acontecer">{@render vai()}</Cartao>
           {@render botao()}
-          <Cartao titulo="Os acessos sem cargo hoje" pad="justo">
-            {#snippet direita()}<Chip tom="roxo">{d.semCargo.length}</Chip>{/snippet}
-            {#if !d.semCargo.length}
-              <p class="nota pad">Ninguém tem acesso sem cargo hoje.</p>
-            {:else}
-              <ul class="hoje">
-                {#each d.semCargo as a (a.mandatoId)}
-                  <li title="Com o perfil de {a.perfil.toLowerCase()}. Motivo: {a.motivo}">
-                    <Avatar nome={semTitulo(a.nome)} tam={30} cor="#15803D" />
-                    <span class="txt"><strong>{a.nome}</strong><small>{a.lugarNome} · até {curta(a.ate)}{a.aceitoEm ? "" : " · esperando o termo"}</small></span>
-                    {#if confirmando === a.mandatoId}
-                      <span class="confirma">
-                        <button type="button" class="link perigo" disabled={tirando === a.mandatoId} onclick={() => void tirar(a)}>Tirar agora</button>
-                        <button type="button" class="link" onclick={() => (confirmando = null)}>Não</button>
-                      </span>
-                    {:else}
-                      <button type="button" class="link" onclick={() => (confirmando = a.mandatoId)}>Tirar</button>
-                    {/if}
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-            <p class="nota">O acesso de quem tem cargo não se tira aqui: acaba com o cargo.</p>
-          </Cartao>
+          {@render hoje(d)}
         </div>
       </div>
     {/if}
@@ -281,6 +286,8 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* no celular, o nome e a linha de baixo quebram em vez de cortar com "…" (#163, I-4 do portão: nomes do tamanho real a 360 px) */
+  .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .achados { list-style: none; margin: 0; padding: 0; border: 1px solid var(--sv-borda); border-radius: 10px; overflow: hidden; }
   .achados li + li { border-top: 1px solid var(--sv-linha); }
   .achados button { width: 100%; display: flex; align-items: center; gap: 10px; background: var(--sv-sup); border: 0; padding: 7px 10px; font: inherit; cursor: pointer; text-align: left; }
@@ -307,4 +314,5 @@
   /* no celular, a letra de 16 px nos campos: o navegador não dá zoom ao tocar */
   .celular .caixa input, .celular .caixa select, .celular .motivo { font-size: 16px; }
   .celular .caixa { min-height: 44px; }
+  .celular .hoje .link { min-height: 44px; }
 </style>

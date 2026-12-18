@@ -20,6 +20,7 @@
 // - Lógica de decisão pura (testável sem banco) primeiro, funções de banco
 //   (finas) depois.
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia, relogioBrasiliaSql } = require("./dataBrasilia");
 const { cancelarDelegacoes } = require("./delegacoes");
@@ -594,12 +595,12 @@ async function abrirAvaliacao(pool, { congregacaoId, ano, membroId, hoje = hojeB
     `);
     const total = await new sql.Request(transaction).input("id", sql.Int, avaliacaoId).query(`SELECT COUNT(*) AS n FROM PscRespostas WHERE AvaliacaoId = @id`);
     if (total.recordset[0].n === 0) {
-      await transaction.rollback();
+      await desfazerTransacao(transaction);
       return { sucesso: false, mensagem: "O catálogo do PSC está vazio — não há critério ativo para avaliar." };
     }
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* transação já encerrada */ }
+    await desfazerTransacao(transaction);
     if (e && (e.number === 2627 || e.number === 2601)) return { sucesso: false, mensagem: `Já existe a avaliação de ${checagem.ano} desta congregação.` };
     throw e;
   }
@@ -698,12 +699,12 @@ async function salvarRespostas(pool, { avaliacao, itens, membroId }) {
     const atualizada = await new sql.Request(transaction).input("id", sql.Int, avaliacao.avaliacaoId)
       .query(`UPDATE PscAvaliacoes SET AtualizadaEm = SYSUTCDATETIME(), Versao = Versao + 1 WHERE AvaliacaoId = @id AND Status = 'RASCUNHO'`);
     if (atualizada.rowsAffected[0] !== 1) {
-      await transaction.rollback();
+      await desfazerTransacao(transaction);
       return { sucesso: false, mensagem: "A avaliação mudou de estado enquanto você respondia — recarregue a tela." };
     }
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   await registrarAuditoria({
@@ -1005,7 +1006,7 @@ async function decretarReclassificacao(pool, { reclassificacao, dados, membroId 
         UPDATE Congregacoes SET Categoria = 'EXTENSAO_TENDA', TutelaCongregacaoMaeId = @mae, PercentualRetencaoLocal = 0
         WHERE CongregacaoId = @c AND Categoria = 'CONGREGACAO'
       `);
-    if (rebaixada.rowsAffected[0] !== 1) { await transaction.rollback(); return { sucesso: false, mensagem: "A unidade mudou de categoria enquanto você decidia — recarregue a tela." }; }
+    if (rebaixada.rowsAffected[0] !== 1) { await desfazerTransacao(transaction); return { sucesso: false, mensagem: "A unidade mudou de categoria enquanto você decidia — recarregue a tela." }; }
 
     // Diretoria dissolvida: encerra o mandato de todo cargo local (escopo desta congregação).
     // "Ontem": o login confere AtivoAte < hoje (mesmo padrão das medidas cautelares), com o dia de Brasília.
@@ -1027,10 +1028,10 @@ async function decretarReclassificacao(pool, { reclassificacao, dados, membroId 
                CongregacaoMaeId = @mae, EncarregadoMembroId = @enc, PercentualRetencaoAnterior = @ret, SaldoLocalNoDecreto = @saldo, LiderancasEncerradas = @n
         WHERE ReclassificacaoId = @id AND Status = 'PROPOSTA'
       `);
-    if (decretada.rowsAffected[0] !== 1) { await transaction.rollback(); return { sucesso: false, mensagem: "A proposta mudou de estado enquanto você decidia — recarregue a tela." }; }
+    if (decretada.rowsAffected[0] !== 1) { await desfazerTransacao(transaction); return { sucesso: false, mensagem: "A proposta mudou de estado enquanto você decidia — recarregue a tela." }; }
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   // v7.6 — a diretoria dissolvida perde também as sessões abertas, na hora (antes o token valia até expirar sozinho); e quem recebeu delegação desses cargos, também.
@@ -1092,7 +1093,7 @@ async function restabelecerReclassificacao(pool, { reclassificacao, resolucao, m
         UPDATE Congregacoes SET Categoria = 'CONGREGACAO', TutelaCongregacaoMaeId = NULL, PercentualRetencaoLocal = @ret
         WHERE CongregacaoId = @c AND Categoria = 'EXTENSAO_TENDA'
       `);
-    if (volta.rowsAffected[0] !== 1) { await transaction.rollback(); return { sucesso: false, mensagem: "A unidade já não está sob tutela — recarregue a tela." }; }
+    if (volta.rowsAffected[0] !== 1) { await desfazerTransacao(transaction); return { sucesso: false, mensagem: "A unidade já não está sob tutela — recarregue a tela." }; }
     const revertida = await new sql.Request(transaction).input("id", sql.Int, reclassificacao.reclassificacaoId).input("por", sql.Int, membroId || null)
       .input("res", sql.NVarChar(150), res).input("motivo", sql.NVarChar(500), m.texto)
       .query(`
@@ -1100,10 +1101,10 @@ async function restabelecerReclassificacao(pool, { reclassificacao, resolucao, m
                ResolucaoRestabelecimento = @res, MotivoRestabelecimento = @motivo
         WHERE ReclassificacaoId = @id AND Status = 'DECRETADA'
       `);
-    if (revertida.rowsAffected[0] !== 1) { await transaction.rollback(); return { sucesso: false, mensagem: "A reclassificação mudou de estado — recarregue a tela." }; }
+    if (revertida.rowsAffected[0] !== 1) { await desfazerTransacao(transaction); return { sucesso: false, mensagem: "A reclassificação mudou de estado — recarregue a tela." }; }
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   await registrarAuditoria({

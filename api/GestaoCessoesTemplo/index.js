@@ -18,6 +18,7 @@ const auth = require("../shared/auth");
 const { ehGeral, congregacaoNoEscopo } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const storage = require("../shared/storage");
 const { validarIsencaoSocial } = require("../shared/assistenciaSocial");
 const { idOpcional, decodificarArquivo } = require("../shared/financeiro1Util");
@@ -180,7 +181,7 @@ module.exports = async function (context, req) {
         const reservou = await r().input("id", sql.Int, id).input("aprovadoPor", sql.Int, usuario.membroId)
           .query(`UPDATE CessoesTemplo SET Status = 'AUTORIZADA', AprovadoPor = @aprovadoPor WHERE CessaoId = @id AND Status = 'SOLICITADA'`);
         if (reservou.rowsAffected && reservou.rowsAffected[0] === 0) {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 200, body: { sucesso: false, mensagem: "Esta solicitação não está mais pendente." } };
           return;
         }
@@ -205,7 +206,7 @@ module.exports = async function (context, req) {
         }
         await transaction.commit();
       } catch (erro) {
-        try { await transaction.rollback(); } catch (e) { /* a transação já pode ter sido desfeita */ }
+        await desfazerTransacao(transaction);
         context.log.error("Falha ao autorizar a cessão de templo:", erro.message);
         context.res = { status: 500, body: { sucesso: false, mensagem: "Não foi possível autorizar a cessão — nada foi gravado. Tente de novo ou avise a equipe técnica." } };
         return;
@@ -276,7 +277,7 @@ module.exports = async function (context, req) {
     try {
       const mudou = await r().input("id", sql.Int, id).input("status", sql.NVarChar(20), novoStatus).query(sqlTransicao);
       if (mudou.rowsAffected && mudou.rowsAffected[0] === 0) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: "Só é possível cancelar uma cessão solicitada ou autorizada." } };
         return;
       }
@@ -284,14 +285,14 @@ module.exports = async function (context, req) {
       contaReceberId = mudou.recordset && mudou.recordset[0] ? mudou.recordset[0].ContaReceberId : null;
       if (contaReceberId != null) {
         if (!ehGeral(usuario)) {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 403, body: { sucesso: false, mensagem: "Cancelar uma cessão que já gerou cobrança é da administração geral." } };
           return;
         }
         const motivoInformado = typeof motivo === "string" ? motivo : null;
         cobranca = await estornarCobranca({ request: r }, sql, { contaReceberId, membroId: usuario.membroId, motivo: motivoInformado });
         if (cobranca.bloqueado) {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 200, body: { sucesso: false, mensagem: cobranca.mensagem } };
           return;
         }
@@ -299,7 +300,7 @@ module.exports = async function (context, req) {
       }
       await transaction.commit();
     } catch (erro) {
-      try { await transaction.rollback(); } catch (e) { /* a transação já pode ter sido desfeita */ }
+      await desfazerTransacao(transaction);
       context.log.error("Falha ao cancelar a cessão de templo:", erro.message);
       context.res = { status: 500, body: { sucesso: false, mensagem: "Não foi possível cancelar a cessão — nada foi alterado. Tente de novo ou avise a equipe técnica." } };
       return;

@@ -90,6 +90,21 @@ function marcarRevogadas(sids) {
     estadoRevogacao.locais.set(normalizarSid(sid), agora);
   }
 }
+// O UPDATE feito DENTRO de uma transação só vale no commit (a issue #200, item 5): marcar antes derrubava, por até 60 s, quem a transação desfeita
+// não tirou. O pedido do mssql guarda em `parent` a transação (ou o pool, fora dela) e a transação avisa "commit" só no commit que gravou (o
+// desfazerTransacaoDriver.test.js prende os dois ao driver de verdade). Um aviso só por transação, que junta as sessões de todas as chamadas.
+const marcasNaTransacao = new WeakMap();
+function marcarQuandoGravar(pedido, sids) {
+  const transacao = pedido && pedido.parent;
+  if (!transacao || typeof transacao.commit !== "function" || typeof transacao.once !== "function") return marcarRevogadas(sids);
+  let pendentes = marcasNaTransacao.get(transacao);
+  if (!pendentes) {
+    pendentes = [];
+    marcasNaTransacao.set(transacao, pendentes);
+    transacao.once("commit", () => { marcasNaTransacao.delete(transacao); marcarRevogadas(pendentes); });
+  }
+  pendentes.push(...sids);
+}
 async function lerRevogadas(pool) {
   const r = await pool.request().query(`
     SELECT SessaoId FROM SessoesAtivas
@@ -157,7 +172,8 @@ async function criarSessao(pool, sql, info, dispositivoInfo) {
 // Derruba TODAS as sessões abertas de uma pessoa (cargo removido/alterado/suspenso, delegação cancelada, saiu do rol, PIN redefinido pela Secretaria...).
 // `exceto`: o sid que fica (troca da própria senha: as OUTRAS caem, a atual continua). Devolve quantas caíram.
 async function revogarSessoesDoMembro(pool, sql, membroId, { exceto } = {}) {
-  const r = await pool.request()
+  const pedido = pool.request();
+  const r = await pedido
     .input("membroId", sql.Int, membroId)
     .input("exceto", sql.UniqueIdentifier, guidOuNulo(exceto))
     .query(`
@@ -167,7 +183,7 @@ async function revogarSessoesDoMembro(pool, sql, membroId, { exceto } = {}) {
         AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())
         AND (@exceto IS NULL OR SessaoId <> @exceto)`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
-  marcarRevogadas(sids);
+  marcarQuandoGravar(pedido, sids);
   return sids.length;
 }
 
@@ -175,7 +191,8 @@ async function revogarSessoesDoMembro(pool, sql, membroId, { exceto } = {}) {
 async function revogarSessoesDosMembros(pool, sql, membroIds) {
   const ids = [...new Set((membroIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   if (!ids.length) return 0;
-  const r = await pool.request()
+  const pedido = pool.request();
+  const r = await pedido
     .input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
     .query(`
       UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
@@ -183,14 +200,15 @@ async function revogarSessoesDosMembros(pool, sql, membroIds) {
       WHERE MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND Encerrada = 0
         AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
-  marcarRevogadas(sids);
+  marcarQuandoGravar(pedido, sids);
   return sids.length;
 }
 
 // Derruba as sessões abertas de TODO MUNDO (o token carrega nomes de congregação e permissões de papel: renomear congregação, mudar a hierarquia ou as
 // permissões de um papel deixaria tokens velhos alcançando o que não devem). `exceto`: a sessão de quem fez a mudança (é do nível geral e segue trabalhando).
 async function revogarTodasAsSessoes(pool, sql, { exceto } = {}) {
-  const r = await pool.request()
+  const pedido = pool.request();
+  const r = await pedido
     .input("exceto", sql.UniqueIdentifier, guidOuNulo(exceto))
     .query(`
       UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
@@ -199,7 +217,7 @@ async function revogarTodasAsSessoes(pool, sql, { exceto } = {}) {
         AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())
         AND (@exceto IS NULL OR SessaoId <> @exceto)`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
-  marcarRevogadas(sids);
+  marcarQuandoGravar(pedido, sids);
   return sids.length;
 }
 

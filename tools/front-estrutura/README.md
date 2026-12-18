@@ -1,12 +1,19 @@
 # front-estrutura — a prova das telas da Estrutura nova (Svelte) no celular
 
-O `prova-celular.js` abre a casca de `app/` e o build de verdade de `app/svelte` no Edge sem tela (sempre com
-`--disable-gpu`), com a CSP final, no celular de 360, 390 e 412 px e no notebook (1280 px). As rotas da Estrutura respondem
-com dados de mentira nos formatos reais (`dados-celular.js`, a partir de `front/src/estrutura/tipos.ts`, `agenda.ts`,
-`igrejas.ts` e `mapa.ts`) e cada pedido fica gravado; o resto da casca usa a API simulada do equipamento da CSP
-(`tools/csp-e2e`). Não usa o LocalDB.
+As provas abrem a casca de `app/` e o build de verdade de `app/svelte` no Edge sem tela (sempre com `--disable-gpu`), com a CSP
+final, no celular de 360, 390 e 412 px e no notebook (1280 px). As rotas da Estrutura respondem com dados de mentira nos formatos
+reais (a partir de `front/src/estrutura/tipos.ts`, `agenda.ts`, `igrejas.ts`, `guardados.ts` e `mapa.ts`) e cada pedido fica gravado;
+o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Não usa o LocalDB.
+
+- `equipamento.js`: o que as duas provas usam (abrir a página num nível e numa largura, o menu da gaveta, achar e clicar pelo texto,
+  as fotos, o medidor de corte e o laço das larguras).
+- `prova-celular.js` e `dados-celular.js`: a 1ª passada (PR #177).
+- `prova-telas.js` e `dados-telas.js`: a 2ª passada (os dados de mentira das telas que a 1ª não abria; o resto vem de
+  `dados-celular.js`).
 
 ## O que prova (issue #163, a regra dele de 11/12/2026: toda função do notebook chega ao celular)
+
+**A 1ª passada (`prova-celular.js`):**
 
 - **Ficha da congregação:** a parte "Histórico" (a mesma do notebook); o "Vendo:" da área e da Geral (escolher outra
   congregação pede a ficha dela ao servidor); o "Ver no site" (a congregação e a área sempre; a Geral, na aba do endereço,
@@ -17,8 +24,36 @@ com dados de mentira nos formatos reais (`dados-celular.js`, a partir de `front/
 - **Painel:** todos os números do notebook (4 do local, 4 da área, 5 da Geral), inteiros nas caixas; o "o que fazer" do
   cargo vago chega ao "O 2º passa a 1º" do mesmo mandato do "Passar a 1ª ›" do notebook.
 - **Agenda padrão:** todas as mudanças do rascunho (o "e mais N" abre as outras) e quem só vê depois de "Mandar".
+- **Mapa** de quem só tem a Estrutura: sem os membros, com a contagem.
 - **Notebook:** o que já existia continua; o título "As pessoas" da ficha fica numa linha, inteiro.
-- Em cada página: nenhum erro de script e nenhuma rolagem para o lado.
+
+**A 2ª passada (`prova-telas.js`, grupos do `SO=`):**
+
+- `cultos`: o "Vendo:" dos cultos da área e da Geral; "Ver todas as N" da área; "Como aparece no site" e o motivo do pedido
+  recusado; o site nos domingos da congregação.
+- `termos`: os 4 números e as pílulas dos termos; os números, as pílulas da situação, "Ver todos" e "Marcar todos" do assinar
+  (o Presidente); os números e a situação dos guardados da Geral; o 3º número e a "Diretoria da área" dos guardados da área; o
+  "Ver como fica no PDF" do modelo novo.
+- `acessos`: os números, "Lembrar", "Escolher", o "+1 na área" e "Diretoria e cargos" dos acessos; os dois níveis da área; "Quem
+  tem este cargo" e as funções inteiras dos perfis; a lista de hoje e o "Tirar" do acesso sem cargo.
+- `outras`: o "Sem área"; o 4º número e a causa dos cargos vagos; a legenda, os atalhos, a camada "Pontos de culto" e os 5
+  bairros do mapa; os cultos acrescentados nos pedidos da agenda.
+- `resto`: os meus termos de posse (a tela da Minha vida, montada pelo mesmo `montarMeuAcesso` da casca); "A área" da ficha da
+  área; "O que vai acontecer" da área nova; o painel dos três níveis sem corte; a prévia dos próximos meses dos domingos.
+- `inventario` (o que o portão do PR #190 achou a mais): a virada do ano (o 4º número e "O que vai acontecer"); o painel de
+  dezembro (quem vence em 31/12; todas as áreas da Geral); quem pôs no cargo nos termos; as pessoas e o "até" da ficha; as fichas
+  escritas à mão do mapa; "O que vai acontecer" e a data da agenda mandada; "Ver no mapa" da ficha da área; o "Hoje" e o "Pelo cargo
+  de" de quem já tem cargo; os pontos da congregação no ponto novo; "O que muda para" de quem chegou; "O que acontece agora" do
+  modelo salvo.
+- `longos`: as mesmas telas com nomes do tamanho real (`responderLongos` em `dados-telas.js`), só a 360 px: nada cortado.
+- `negativos`: quem não pode não vê (sem `podePreencher`, sem "Escolher"; sem ver o cadastro, sem os atalhos e a legenda do
+  membro; o menu de cada nível; o termo que espera a pessoa; a área sem as pílulas da causa), só a 360 px. Cada caso tem o positivo
+  noutra cena.
+- `notebook`: os cultos de antes e as peças que viraram trechos comuns ao celular e ao notebook (as pílulas, os números, os
+  acessos sem cargo de hoje, os dois níveis e o "Sem área") continuam no lugar e funcionando.
+
+Em cada página: nenhum erro de script, nenhuma rolagem para o lado e, no celular da 2ª passada, nada cortado (o medidor de
+corte: o que sai da borda e as reticências), também no meio das cenas que trocam de tela.
 
 ## Como rodar
 
@@ -26,11 +61,10 @@ Pelo PowerShell (pelo Bash o Edge sem tela não abre neste notebook), depois do 
 
 ```powershell
 $env:PUPPETEER_CORE = "<a pasta do puppeteer-core>"   # sem ela, tools/csp-e2e/node_modules
-node tools/front-estrutura/prova-celular.js            # LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos (390 e 1280 px)
-                                                       # SO=ficha,endereco,painel,agenda,notebook roda só essas
+node tools/front-estrutura/prova-celular.js            # LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos (360, 412 e 1280 px)
+node tools/front-estrutura/prova-telas.js              # SO=termos,notebook roda só esses grupos
                                                        # APP=<outra pasta app> prova outra versão (git archive <commit> app)
 ```
 
-Resultado de referência (15/12/2026): **269/269**. No build de antes (ramo `v10-estrutura-svelte` em 2ab8ee0b, pelo
-`APP=`), **178/269**: caem os 91 casos dos caminhos que faltavam no celular, o telefone cortado ao lado do CEP e o título
-"As pessoas" do notebook.
+Resultado de referência (17/12/2026, ramo `celular-estrutura-163`): `prova-celular` **293/293**; `prova-telas` **1004/1004** (com os grupos `inventario`, `longos` e `negativos`).
+No build da `main` de antes (pelo `APP=`), `prova-telas` **650/986** (336 falhas); a `prova-celular` passa igual (a 1ª passada já estava lá).

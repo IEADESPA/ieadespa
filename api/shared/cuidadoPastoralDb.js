@@ -24,6 +24,7 @@
 // deles e sai dos que já tinha (a rotina e cada ato da Diretoria); o pedido com sinal de risco sobre criança, ou feito por um menor, fica só com o nível geral, longe de quem tem
 // pendência ou é envolvido de incidente aberto, e a Proteção de crianças é avisada do prazo do Conselho Tutelar; o mural do site responde sem abrir o banco quando não precisa.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const cp = require("./cuidadoPastoral");
 const { hojeBrasilia, acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
@@ -47,9 +48,6 @@ const ENCERRADOS_DIAS = 90;                 // a aba "encerrados" mostra os últ
 
 const numeroDoErro = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const duplicado = (e) => numeroDoErro(e) === 2627 || numeroDoErro(e) === 2601;
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 const iso = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
 const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const mesmo = (a, b) => a != null && b != null && Number(a) === Number(b);

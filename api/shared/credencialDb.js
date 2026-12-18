@@ -9,6 +9,7 @@
 //   efeito suspensivo (Art. 92 §2º): o processo original "em recurso" continua valendo até o recurso ser julgado. A exclusão ainda pendente de homologação do CEI
 //   não tira a membresia, mas já afasta das funções (o QR diz "Obreiro inativo") — Trava 8-A, o mesmo critério da licença para oficiar e da Comissão de Unção.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const regra = require("./credencial");
 const certificados = require("./certificados");
 const { obterTrava } = require("./financeiroSeguro");
@@ -64,7 +65,7 @@ const urlCredencial = (codigo) => certificados.urlVerificacao(codigo).replace("/
 async function comTrava(pool, membroId, fazer) {
   const t = new sql.Transaction(pool);
   await t.begin();
-  const fechar = async (ok) => { try { if (ok) await t.commit(); else await t.rollback(); } catch (e) { /* já encerrada */ } };
+  const fechar = (ok) => fecharTransacao(t, ok);
   try {
     if (!(await obterTrava(() => new sql.Request(t), `credencial_${Number(membroId)}`))) { await fechar(false); return MUDOU("Outra alteração desta credencial está em andamento. Tente de novo."); }
     const r = await fazer(t);

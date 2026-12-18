@@ -6,7 +6,8 @@
 // TrocadaPelaRegra), entram as da nova; as passadas, as mudadas e as marcadas à mão ficam. Quem grava a regra, a rotina que estende e quem marca ou muda
 // uma data à mão passam pela MESMA trava (sp_getapplock da transação, `travarCeias`): um espera o outro, a rotina nunca gera datas de uma regra que
 // acabou de sair e nenhum mês ganha duas ceias gerais. Toda gravação com a trilha.
-const { sql, desfazerTransacao } = require("./db");
+const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const R = require("./estruturaCeiaRegra");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 

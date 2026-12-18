@@ -11,6 +11,7 @@
 // a consolidação: são avaliados na hora contra a pauta. Só HOMOLOGADO vai para o site.
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const cal = require("./calendario");
@@ -416,7 +417,7 @@ async function propor(pool, { dados, tipo, ctx, membroId, remarcacaoDe, hoje = h
     }
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   await registrarAuditoria({
@@ -471,7 +472,7 @@ async function consolidarAno(pool, { ano, membroId, ctx }) {
     `);
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   await registrarAuditoria({ tabela: "CalendarioAnos", registroId: ano, acao: "ANO_CONSOLIDADO", usuarioId: membroId, dadosAntes: { status: anoRow.status }, dadosDepois: { status: "CONSOLIDADO", ...resumo } });
@@ -508,10 +509,10 @@ async function homologarAno(pool, { ano, ata, membroId, hoje = hojeBrasilia() })
       UPDATE CalendarioAnos SET Status = 'HOMOLOGADO', HomologadoPorMembroId = @por, HomologadoEm = SYSUTCDATETIME(), AtaReferencia = @ata
       WHERE Ano = @ano AND Status = 'CONSOLIDADO'
     `);
-    if (virou.rowsAffected[0] !== 1) { await transaction.rollback(); return { sucesso: false, mensagem: "O calendário mudou de estado enquanto você homologava — recarregue a tela." }; }
+    if (virou.rowsAffected[0] !== 1) { await desfazerTransacao(transaction); return { sucesso: false, mensagem: "O calendário mudou de estado enquanto você homologava — recarregue a tela." }; }
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   await registrarAuditoria({ tabela: "CalendarioAnos", registroId: ano, acao: "ANO_HOMOLOGADO", usuarioId: membroId, dadosAntes: { status: "CONSOLIDADO" }, dadosDepois: { status: "HOMOLOGADO", ata: texto, eventosHomologados: homologados } });
@@ -574,7 +575,7 @@ async function gerarCicloDoAno(pool, { ano, membroId, ctx, hoje = hojeBrasilia()
       await transaction.commit();
       criados.push(r.regraChave);
     } catch (e) {
-      try { await transaction.rollback(); } catch { /* já encerrada */ }
+      await desfazerTransacao(transaction);
       if (e && (e.number === 2627 || e.number === 2601)) continue; // gerado ao mesmo tempo por outro pedido
       throw e;
     }

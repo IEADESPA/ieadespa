@@ -1,6 +1,6 @@
 // shared/finDespesas.js (FASE 10, Financeiro, a 2ª leva, 18/12/2026, issue #137) — a REGRA PURA das DESPESAS DA CONGREGAÇÃO (migração 219; as
-// consultas em shared/finDespesasDb.js; a rota FinDespesas, financeiro/despesas). O desenho é a rodada 38 (ainda esperando o OK dele: aqui só
-// a parte de dentro). As regras são as da issue #137 (as decisões dele de 10/12 e de 18/12/2026) e do registro da fase 10 (19/11/2026):
+// consultas em shared/finDespesasDb.js; a rota FinDespesas, financeiro/despesas). O desenho é a rodada 38 (aprovada por ele em 18/12/2026). Aqui
+// a regra, sem banco. As regras são as da issue #137 (as decisões dele de 10/12 e de 18/12/2026) e do registro da fase 10 (19/11/2026):
 //
 // - Quem cadastra: a congregação (quem tem o Financeiro nela) ou a área, em nome de uma congregação dela. A Tesouraria Geral aceita (e marca se é
 //   COMUM ou FIXA) ou não aceita, com o motivo; acima do valor do Presidente, ele autoriza (ou não, com o motivo); aceita, a Geral paga.

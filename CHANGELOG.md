@@ -6,7 +6,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 18/12/2026
 
-Foram à produção o juntar fichas (PR #189), um conserto de testes (PR #191) e a Estrutura no celular (PR #190).
+Foram à produção o juntar fichas (PR #189), um conserto de testes (PR #191), a Estrutura no celular (PR #190) e uma proteção
+da gravação (PR #203).
+
+- **Gravação (#200):** quando o sistema não consegue gravar no fim de uma operação, a tela agora mostra o erro (antes, em 5 módulos
+  antigos, dizia "gravado" sem ter gravado); um erro no meio nunca mais deixa o sistema travado, e quem
+  teve o acesso derrubado por uma operação que não gravou continua entrando.
 
 - **Estrutura no celular (#163):** tudo o que se faz na Estrutura pelo computador agora também se faz pelo celular: escolher a
   congregação nos cultos, ver todas as congregações da área, os filtros e todos os números dos termos de posse, assinar marcando ou

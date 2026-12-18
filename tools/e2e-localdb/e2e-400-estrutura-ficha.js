@@ -18,7 +18,8 @@ const ESTR = (token, binding) => chamarRota("Estrutura/index.js", { token, bindi
 
 async function principal() {
   console.log("== o esquema da 400 ==");
-  ok(await escalar("SELECT COUNT(*) FROM EstruturaCargos") === 10, "a lista fixa: 10 cargos (4 da congregação, 3 da área, 3 da Geral), semeada uma vez só (a 400 rodou duas vezes)");
+  // a #205: desde a 432 há também os dois "Outras funções com acesso" (o acesso sem cargo), fora da lista (Ativo = 0); a lista da 400 são os outros
+  ok(await escalar("SELECT COUNT(*) FROM EstruturaCargos WHERE Nome <> N'Outras funções com acesso'") === 10, "a lista fixa: 10 cargos (4 da congregação, 3 da área, 3 da Geral), semeada uma vez só (a 400 rodou duas vezes)");
   ok(await escalar("SELECT Posicoes FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Tesoureiro'") === 2, "o tesoureiro tem o 1º e o 2º");
   for (const col of ["Numero", "AbertaEm", "Telefone", "DadosConferidosEm", "DadosConferidosPor"]) {
     ok(await escalar(`SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Congregacoes') AND name = N'${col}'`) === 1, `Congregacoes.${col} existe`);
@@ -73,8 +74,10 @@ async function principal() {
 
   console.log("== o banco segura o mandato ==");
   let recusou = false;
-  try { await mand(dir, 1, "CONGREGACAO", vn, M.davi, `${ano}-03-01`, dez); } catch { recusou = true; }
-  ok(recusou, "dois mandatos abertos no mesmo cargo, posição, lugar e ano: o índice único recusa");
+  // a #205: desde a 412 (a troca do pastor de área com data, 08/12/2026) o índice conta também o início: dois abertos no mesmo ano com inícios diferentes o
+  // banco aceita, e a sobreposição a posse barra (estruturaDb.porNoCargo, o e2e-412); com o mesmo início, o índice recusa
+  try { await mand(dir, 1, "CONGREGACAO", vn, M.davi, jan, dez); } catch { recusou = true; }
+  ok(recusou, "dois mandatos abertos no mesmo cargo, posição, lugar, ano e início: o índice único recusa");
   let recusouAno = false;
   try { await mand(dir, 1, "CONGREGACAO", cj, M.davi, `${ano}-03-01`, `${ano + 1}-01-10`); } catch { recusouAno = true; }
   ok(recusouAno, "o mandato que passa da virada do ano: o CHECK recusa");

@@ -13,7 +13,7 @@
 //    que ficou no local só entra na conta se marcado como na conta da igreja. SEM nome de contribuinte: só comprovantes.
 //  - O acesso vem do cargo de departamento na Estrutura (o líder local da UMADESPA etc.).
 // O exemplo: o relatório de FEVEREIRO de 2027 (o de janeiro, o primeiro no sistema, é o "mês anterior"). Hoje, conforme a tela, entre
-// terça, 09/03/2027 e quinta, 25/03/2027. O que ainda não está decidido vai em perguntas no alto (R39_P1 a R39_P4, em r39-lista.js);
+// terça, 09/03/2027 e quinta, 25/03/2027. As respostas de 18/12 às perguntas P1 a P4 já estão no desenho; a P5 (em r39-lista.js):
 // o desenho segue a recomendação.
 
 /* ---------------- quem está vendo ---------------- */
@@ -80,8 +80,9 @@ const r39LeGrade = (p, L, cols) => `<div style="display:grid;grid-template-colum
 const r39Rot = (p, t, dir = '') => `<div style="display:flex;align-items:center;gap:8px;min-height:20px"><span style="font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:${p.suave};flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span>${dir}</div>`;
 // o caminho das chancelas: [título, quando, estado ('ok', 'agora', 'depois')]
 const r39Caminho = (p, L) => r38Passos(p, L);
-// as janelas do mês (a recomendação da P1; os dias são da Secretaria Geral, pela tela)
-const R39_JAN = [['O local preenche e envia', 'até 10/03'], ['A área confere e pode corrigir', '11 a 15/03'], ['A Geral do departamento confirma ou corrige', '16 a 20/03'], ['A Secretaria Geral confere', '21 a 25/03'], ['Aceito: ninguém muda mais', '']];
+// os limites do mês (decisão de 18/12: em sequência, mas sem esperar; cada passo age assim que o de antes acontece, e os dias
+// são LIMITES, não esperas; se tudo for feito no dia 5, o mês fecha no dia 5). Os dias são da Secretaria Geral, pela tela.
+const R39_JAN = [['O local preenche e envia', 'até 10/03'], ['A área confere e pode corrigir', 'até 15/03'], ['A Geral do departamento confirma ou corrige', 'até 20/03'], ['A Secretaria Geral confere', 'até 25/03'], ['Aceito: ninguém muda mais', '']];
 const r39Janelas = (p, agora, o = {}) => r39Caminho(p, R39_JAN.map((x, i) => [o.cel && i === 2 ? 'A Geral do departamento confirma' : x[0], (o.sub || {})[i] || x[1], i < agora ? 'ok' : i === agora ? 'agora' : 'depois']));
 // a faixa das janelas, numa linha só (painel)
 const r39Faixa = (p, agora) => `<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">${R39_JAN.map((x, i) => `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;min-width:0;${i === agora ? 'background:#FFF4D1;border:1.5px solid #FFB800;' : `background:${p.sup};border:1px solid ${p.borda};`}">${r27Bola(p, i + 1, i < agora ? 'ok' : i === agora ? 'agora' : 'depois', 22)}<div style="min-width:0;line-height:1.25"><div style="font-size:12px;font-weight:700;color:${i === agora ? '#0A2342' : p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${['Local', 'Área', 'Geral do departamento', 'Secretaria Geral', 'Aceito'][i]}</div><div style="font-size:11px;color:${i === agora ? '#5C4A12' : p.suave};white-space:nowrap">${x[1] || 'ninguém muda mais'}</div></div></div>`).join('')}</div>`;
@@ -121,7 +122,7 @@ const R39_OITO = [
 // as 12 congregações da Área 2 na UMADESPA: [congregação, quem preenche, situação, quando, para a Geral]
 const R39_A2 = [
   ['Vila Nova', 'Lucas Moreira', 'rasc', 'falta o comprovante', 0], ['Cidade Jardim', 'Ana Beatriz', 'env', '04/03', 40], ['Bela Vista', 'cargo vago', 'falta', '—', 0],
-  ['Jardim Ipê', 'Mateus Pinto', 'env', '07/03', 35], ['Monte Sião', 'Davi Araújo', 'env', '08/03', 80], ['Nova Esperança', 'Júlia Ramos', 'env', '03/03', 25],
+  ['Jardim Ipê', 'Mateus Pinto', 'env', '07/03', 35], ['Monte Sião', 'Davi Araújo', 'env', '08/03', 80], ['Nova Esperança', 'Júlia Ramos', 'aceito', '03/03', 25],
   ['Boas Novas', 'Pedro Lins', 'rasc', 'faltam as ações', 0], ['Monte Carmelo', 'Raquel Dias', 'env', '09/03', 30], ['Vale da Bênção', 'Elias Souto', 'falta', '—', 0],
   ['Santa Rita', 'Noemi Faria', 'env', '06/03', 20], ['Parque Verde', 'Caleb Nunes', 'env', '09/03', 45], ['Recanto', 'Ester Gomes', 'falta', '—', 0]
 ];

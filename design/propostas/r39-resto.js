@@ -1,4 +1,4 @@
-/* ---------------- 4. O DINHEIRO: a Tesouraria Geral confere os comprovantes depois do prazo e, conferido, lança sozinho no centro de custo ---------------- */
+/* ---------------- 4. O DINHEIRO: a Tesouraria Geral confere os comprovantes assim que chegam (P5) e, conferido, lança sozinho no centro de custo ---------------- */
 // fica no Financeiro (a casca da Tesouraria Geral), em "Pessoas e repasses", logo depois de "Repasses"
 { const G = FIN13.tarefa.find(x => x[0] === 'Pessoas e repasses'); if (!G[1].includes('Comprovantes dos departamentos')) G[1].splice(G[1].indexOf('Repasses') + 1, 0, 'Comprovantes dos departamentos'); }
 ICO13['Comprovantes dos departamentos'] = 'recibo';
@@ -29,7 +29,7 @@ function r39Dinheiro(p, k, d) {
   const abas = r37Abas(p, [['Para conferir', 3], ['Não bate', 1], ['Lançados', 38]], k === 'naobate' ? 'Não bate' : k === 'centro' ? 'Lançados' : 'Para conferir', r18F(p));
   const pils = r37Pils(p, [['Conferir', 3], ['Não bate', 1], ['Lançados', 38]], k === 'naobate' ? 'Não bate' : k === 'centro' ? 'Lançados' : 'Conferir');
   if (cel) return r20Cel(p, 'geral', 'Comprovantes', `${pils}${k === 'centro' ? r39Lancados(p, 1) : r39CompAberto(p, k, 1)}`);
-  const tit = r18Tit(p, 'Comprovantes dos departamentos · fevereiro', 'o local mandou até 10/03; confira com o extrato e lance · hoje, quinta, 11/03/2027', m8Nivel(p, 'Os 8 · a Igreja toda'));
+  const tit = r18Tit(p, 'Comprovantes dos departamentos · fevereiro', 'confira com o extrato assim que o comprovante chega e lance · hoje, quinta, 11/03/2027', m8Nivel(p, 'Os 8 · a Igreja toda'));
   if (k === 'centro') return r20Casca(p, 'geral', 'Comprovantes dos departamentos', `${tit}${abas}${r39Lancados(p, 0)}`);
   const sel = k === 'local' ? 1 : k === 'naobate' ? 2 : 0;
   return r20Casca(p, 'geral', 'Comprovantes dos departamentos', `${tit}${abas}${r17Dois(r39CompLista(p, sel), r39CompAberto(p, k, 0), '1fr 1.15fr')}`);
@@ -105,11 +105,11 @@ function r39CamposNovo(p, cel) {
 }
 function r39Prazos(p, cel) {
   const dia = (rot, v, d) => `<div style="display:flex;align-items:center;gap:12px;min-height:${cel ? 46 : 44}px;border-top:1px solid ${p.linha}"><span style="flex:1;min-width:0;font-size:13.5px;font-weight:600;color:${p.titulo};line-height:1.3">${rot}${d && !cel ? `<span style="display:block;font-size:11.5px;font-weight:400;color:${p.suave}">${d}</span>` : ''}</span><span style="width:${cel ? 92 : 110}px;height:36px;border:1px solid ${p.campoBorda};border-radius:8px;box-sizing:border-box;background:${p.campo};display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:13.5px;color:${p.suave};flex:none">dia <strong style="font-size:14px;color:${p.titulo}">${v}</strong></span></div>`;
-  const corpo = `${dia('O local preenche e envia até', 10, 'o dirigente ou o líder local; depois não edita mais')}${dia('A área confere e corrige até', 15, 'do dia seguinte ao do local')}${dia('A Geral do departamento até', 20, 'confirma ou corrige')}${dia('A Secretaria Geral confere até', 25, 'aceito, ninguém muda mais')}${dia('A Tesouraria Geral confere a partir do', 11, 'os comprovantes; conferido, lança sozinho')}`;
-  const card = r32Car(p, 'As janelas do mês', r18Etiq(p, 'os 8', 'azul'), `<div style="display:flex;flex-direction:column">${corpo}</div>${r20Nota(p, 'Mudou um dia? Vale a partir do mês seguinte. Ao fechar uma janela, o relatório segue como está.')}`, cel);
+  const corpo = `${dia('O local preenche e envia até', 10, 'o dirigente ou o líder local; depois não edita mais')}${dia('A área confere e corrige até', 15, 'assim que o local envia')}${dia('A Geral do departamento até', 20, 'assim que a área confere')}${dia('A Secretaria Geral confere até', 25, 'assim que a Geral confirma; aceito, ninguém muda mais')}<div style="display:flex;align-items:center;gap:12px;min-height:${cel ? 46 : 44}px;border-top:1px solid ${p.linha}"><span style="flex:1;min-width:0;font-size:13.5px;font-weight:600;color:${p.titulo};line-height:1.3">A Tesouraria Geral confere${cel ? '' : `<span style="display:block;font-size:11.5px;font-weight:400;color:${p.suave}">os comprovantes; conferido, lança sozinho</span>`}</span>${r18Etiq(p, 'assim que chega', 'verde')}</div>`;
+  const card = r32Car(p, 'Os limites do mês', r18Etiq(p, 'os 8', 'azul'), `<div style="display:flex;flex-direction:column">${corpo}</div>${r20Nota(p, 'São limites, não esperas: cada passo age assim que o de antes acontece. Passou o limite, o relatório segue como está. Mudou um dia? Vale no mês seguinte.')}`, cel);
   if (cel) return r39Cel(p, 'Prazos', `${card}${r21Ouro(p, 'Guardar', 'check', 44)}`, { voltar: 1, semAbas: 1 });
-  const tit = r18Tit(p, 'Prazos', 'as janelas de cada passo, todo mês, para os 8', m8Ouro(p, 'Guardar', 'check', 42));
-  return r39Casca(p, 'miriam', 'Prazos', `${tit}${r17Dois(card, r18Col(r32Car(p, 'Como fica o relatório de março', '', r39Janelas(p, -1, { sub: { 0: 'até 10/04', 1: '11 a 15/04', 2: '16 a 20/04', 3: '21 a 25/04' } })), r16aAviso(p, 'Os dias valem para os 8. Quem não mandou até o fim da janela do local: a área preenche na janela dela.')), '1.3fr 1fr')}`);
+  const tit = r18Tit(p, 'Prazos', 'o limite de cada passo, todo mês, para os 8; ninguém espera o limite', m8Ouro(p, 'Guardar', 'check', 42));
+  return r39Casca(p, 'miriam', 'Prazos', `${tit}${r17Dois(card, r18Col(r32Car(p, 'Como fica o relatório de março', '', r39Janelas(p, -1, { sub: { 0: 'até 10/04', 1: 'até 15/04', 2: 'até 20/04', 3: 'até 25/04' } })), r16aAviso(p, 'Os dias valem para os 8. Se todos fizerem a sua parte até o dia 5, o mês fecha no dia 5. Quem não mandou até o dia 10: a área preenche, até o 15.')), '1.3fr 1fr')}`);
 }
 const R39_PASSOS = [['1', 'Preenche e envia', 'Dirigente da congregação · Líder local do departamento (na EBD, Superintendente local)', 'local', 'Dirigente · líder local'], ['2', 'Confere e pode corrigir', 'Líder de área do departamento', 'área', 'Líder de área'], ['3', 'Confirma ou corrige', 'Líder geral do departamento', 'Geral', 'Líder geral'], ['4', 'Conferência simples e trava', 'Secretaria Geral', 'Geral', 'Secretaria Geral'], ['$', 'Confere os comprovantes e lança', 'Tesouraria Geral', 'Geral', 'Tesouraria Geral']];
 function r39Cargos(p, cel) {
@@ -117,8 +117,8 @@ function r39Cargos(p, cel) {
   const tit = r18Tit(p, 'Quem faz cada passo', 'o acesso vem do cargo, na Estrutura; ninguém ganha acesso pelo nome', `${m8Linha(p, 'Abrir os perfis de acesso', 'seta')}`);
   const tab = r39Tab(p, '44px minmax(0,1fr) minmax(0,2fr) 90px', ['', 'O passo', 'Quem faz (o cargo)', 'Nível'], R39_PASSOS.map(x => [r27Bola(p, x[0], 'ok', 24), x[1], x[2], r18Etiq(p, x[3], 'azul')]), { alt: 44 });
   const novos = r32Car(p, 'Os cargos novos na Estrutura', r18Etiq(p, '24', 'azul'), `${r20Nota(p, 'Para cada um dos 8: o líder local, o líder de área e o líder geral (o nome do cargo se muda na Estrutura; na EBD, “Superintendente”).')}<div style="display:flex;flex-wrap:wrap;gap:6px">${R39_DEPS.map(x => r18Etiq(p, x[1], 'roxo')).join('')}</div>`);
-  const vago = r16aAviso(p, '<strong>Cargo vago:</strong> quem está acima preenche. Bela Vista está sem líder local da UMADESPA: o dirigente preenche até o dia 10; se não, a área, na janela dela.');
+  const vago = r16aAviso(p, '<strong>Cargo vago:</strong> quem está acima preenche. Bela Vista está sem líder local da UMADESPA: o dirigente preenche até o dia 10; se não, a área, até o dia 15.');
   return r39Casca(p, 'miriam', 'Quem faz cada passo', `${tit}${tab}${r17Dois(novos, vago, '1.3fr 1fr')}${r16aAviso(p, 'Ver e editar de cada cargo se mudam em Estrutura › Perfis de acesso (rodada 36), pela Geral, sem programador.')}`);
 }
 const r39Campos = (p, k, d) => { const cel = ehCel(d); return k === 'novo' ? r39CamposNovo(p, cel) : k === 'prazos' ? r39Prazos(p, cel) : k === 'cargos' ? r39Cargos(p, cel) : r39CamposSG(p, cel); };
-const PERFIS39_CAMPOS = [['sg', 'Secretaria Geral · os campos da UMADESPA'], ['novo', 'Secretaria Geral · um campo novo'], ['prazos', 'Secretaria Geral · as janelas do mês'], ['cargos', 'Secretaria Geral · quem faz cada passo']];
+const PERFIS39_CAMPOS = [['sg', 'Secretaria Geral · os campos da UMADESPA'], ['novo', 'Secretaria Geral · um campo novo'], ['prazos', 'Secretaria Geral · os limites do mês'], ['cargos', 'Secretaria Geral · quem faz cada passo']];

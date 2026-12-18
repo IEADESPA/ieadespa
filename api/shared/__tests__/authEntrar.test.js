@@ -131,11 +131,68 @@ describe("auth/entrar", () => {
     expect(enviarEmailNotificacao).not.toHaveBeenCalled();
   });
 
-  test("cargo suspenso (medida cautelar): não entra", async () => {
+  test("cargo suspenso (medida cautelar com o acesso suspenso): não entra", async () => {
     basicoDaEntrada({ cargos: cargo({ ativoAte: "2020-01-01" }) });
+    quando(/FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1/, [{ Tem: 1 }]);
     const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
     expect(r.body).toEqual({ sucesso: false, mensagem: "Acesso suspenso — procure a Secretaria Geral." });
     expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
+    expect(rodou(/FROM MedidasCautelares/)[0].inputs).toEqual({ m: 20 });
+  });
+
+  // #207 (18/12/2026): a senha é uma, para sempre; ganhar, perder ou trocar de cargo nunca derruba a entrada (a regra dele de 08/12). Só a medida cautelar
+  // com o acesso suspenso (Art. 45 §1º, I) barra. O irmão João foi dirigente até 30/06/2025 e hoje é só membro: entra na área do membro.
+  describe("#207: o cargo que acabou não derruba a entrada", () => {
+    const corpoSemToken = (r) => { const { token, ...resto } = r.body; return resto; };
+
+    test("o mandato acabou, sem medida: a sessão de MEMBRO, sem permissão — a MESMA resposta de quem nunca teve cargo", async () => {
+      basicoDaEntrada({ cargos: cargo({ ativoAte: "2025-06-30" }) });
+      const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ sucesso: true, nome: "Ana Souza", matricula: 20, nivel: null, permissoes: [] });
+      const s = auth.getSessao(r.body.token);
+      expect(s).toMatchObject({ membroId: 20, via: "MEMBRO", permissoes: [], nivel: null });
+      expect(auth.ehSessaoDeLideranca(s)).toBe(false);
+      // a resposta não conta que a pessoa já teve cargo: igual, campo a campo (fora o token), à de quem nunca teve
+      mockRegras = []; auth._reiniciarRevogacoes();
+      basicoDaEntrada();
+      const nunca = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+      expect(corpoSemToken(r)).toEqual(corpoSemToken(nunca));
+      expect(r.status).toBe(nunca.status);
+    });
+
+    test("o cargo da Geral que acabou: entra como membro, sem a etapa da chave do aparelho", async () => {
+      basicoDaEntrada({ cargos: daGeral({ ativoAte: "2025-06-30" }) });
+      quando(/FROM dbo\.ChavesAcesso WHERE MembroId = @m AND Ativa = 1/, chave);
+      const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+      expect(r.body).toMatchObject({ sucesso: true, nivel: null, permissoes: [] });
+      expect(r.body.segundoFator).toBeUndefined();
+      expect(r.body.bilhete).toBeUndefined();
+      expect(auth.getSessao(r.body.token)).toMatchObject({ via: "MEMBRO", permissoes: [] });
+    });
+
+    test("um cargo que vale e outro que acabou: entra com o que vale", async () => {
+      basicoDaEntrada({ cargos: [...cargo({ ativoAte: "2025-06-30" }), ...cargo({ papelId: 4, escopoTipo: "AREA", escopoId: 2, papelNome: "Secretário da área",
+        papelNivel: "AREA", permissoesStr: "reunioes" })] });
+      const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+      expect(r.body).toMatchObject({ sucesso: true, tipo: "Secretário da área", nivel: "AREA" });
+      expect(auth.getSessao(r.body.token).via).toBe("SENHA");
+    });
+
+    test("com a medida, mas a Geral já repôs um cargo que vale: entra com ele (a medida não tem 'levantar')", async () => {
+      basicoDaEntrada({ cargos: cargo() });
+      quando(/FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1/, [{ Tem: 1 }]);
+      const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+      expect(r.body).toMatchObject({ sucesso: true, tipo: "Dirigente" });
+    });
+
+    test("a medida só barra depois da senha certa: a senha errada recebe a resposta de sempre, sem contar da medida", async () => {
+      basicoDaEntrada({ cargos: cargo({ ativoAte: "2020-01-01" }) });
+      quando(/FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1/, [{ Tem: 1 }]);
+      const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: "outra senha qualquer" } });
+      expect(r.body.mensagem).toMatch(/Matrícula ou senha incorreta/);
+      expect(rodou(/FROM MedidasCautelares/)).toHaveLength(0);
+    });
   });
 
   test("a Geral com chave: a senha certa pede a chave do aparelho (bilhete), sem sessão e sem e-mail", async () => {
@@ -375,6 +432,33 @@ describe("auth/renovar e o sair", () => {
     quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
     quando(/FROM Lideranca l\s/, cargo());
     expect((await chamar(hRenovar, { cookie })).status).toBe(200);
+  });
+
+  // #207: o aparelho lembrado segue a mesma regra da senha
+  test("o cargo acabou depois que o aparelho foi lembrado (sem medida): renova como MEMBRO, a MESMA sessão", async () => {
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ LembradoComChave: true }));
+    quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
+    quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
+    quando(/FROM Lideranca l\s/, daGeral({ ativoAte: "2025-06-30" }));
+    const r = await chamar(hRenovar, { cookie });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ sucesso: true, nivel: null, permissoes: [] });
+    expect(auth.getSessao(r.body.token)).toMatchObject({ membroId: 20, sid: SID, via: "MEMBRO", permissoes: [] });
+    expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(0);
+  });
+
+  test("a medida cautelar com o acesso suspenso: 401 'Acesso suspenso', a sessão encerrada e o cookie apagado", async () => {
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ LembradoComChave: true }));
+    quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
+    quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
+    quando(/FROM Lideranca l\s/, cargo({ ativoAte: "2020-01-01" }));
+    quando(/FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1/, [{ Tem: 1 }]);
+    quando(/SELECT MembroId FROM SessoesAtivas WHERE SessaoId = @id/, [{ MembroId: 20 }]);
+    const r = await chamar(hRenovar, { cookie });
+    expect(r.status).toBe(401);
+    expect(r.body).toEqual({ sucesso: false, mensagem: "Acesso suspenso — procure a Secretaria Geral." });
+    expect(setCookie(r)).toMatch(/Max-Age=0/);
+    expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(1);
   });
 
   test("a pessoa saiu do rol: 401, a sessão encerrada e o cookie apagado", async () => {

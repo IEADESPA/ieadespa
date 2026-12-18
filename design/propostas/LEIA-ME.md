@@ -83,7 +83,7 @@ nunca dentro do desenho: o que está no desenho é o que o construtor faz.
 
 ## Publicar
 
-- **A página da rodada 39** (os relatórios dos departamentos, #194): ENDERECO_R39 ("Propostas de tela · rodada 39"), criada em 18/12/2026 com o `logo.png` e o banco `db` declarado (coleção `escolhas`; ids `r39-*` e `geral-r39`).
+- **A página da rodada 39** (os relatórios dos departamentos, #194): https://claude.ai/artifact/QATskpEMduY8so4Gm1vyQv (slug bb94720a-9ec5-4a86-9a91-a04b29747a53) ("Propostas de tela · rodada 39"), criada em 18/12/2026 com o `logo.png` e o banco `db` declarado (coleção `escolhas`; ids `r39-*` e `geral-r39`).
 - **A página da rodada 38** (as despesas da congregação, #137): `https://claude.ai/artifact/RgQiUpFB6AEubHQNe1z1qu` ("Propostas de tela · rodada 38", slug c7dbf329-…), criada em 18/12/2026 com o `logo.png` e o banco `db` declarado (gravar e apagar testados na coleção `escolhas`; ids `r38-*` e `geral-r38`).
 - **A página da rodada 37** (as telas sem desenho, antes de construir): `https://claude.ai/artifact/JHrrReUGP2d3wSp52AUwNs` ("Propostas de tela · rodada 37"), publicada em 08/12/2026 com o `logo.png` e o banco (`db`) das escolhas (ids `r37-*` e `geral-r37`; testado: gravar e apagar). Fontes: `r37-*.js`, `montar-r37.js` e `conferir-r37.js` (56 desenhos, 0 problema).
 - **A página da rodada 36, a ÚLTIMA de telas novas**: `https://claude.ai/artifact/XvrTGUH4v34BgVnMHFRaQY` ("Propostas de tela · rodada 36"), publicada em 27/11/2026 com o `logo.png` junto e o banco (`db`) das escolhas (ids `r36-*` e `geral-r36`; testado: gravar e apagar). Fontes: `r36-*.js`, `montar-r36.js` e `conferir-r36.js` (44 desenhos, 0 problema); uma r37 só existe para revisar uma tela da 36 que ele reprovar.

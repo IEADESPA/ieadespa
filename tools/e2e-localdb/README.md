@@ -15,11 +15,14 @@ viam (na v7.6: o nome de uma permissão acima do limite da coluna, que derrubari
 - `shim-mssql.js` troca o módulo `mssql` (com `node -r`) por uma ponte para `ponte.ps1`, um PowerShell que mantém
   **uma** conexão `System.Data.SqlClient` aberta e conversa por linhas JSON. O driver do Node não conecta no LocalDB.
   A transação do shim segue a do driver (desde a #197, 17/12/2026): um pedido por vez; o 2º em paralelo e o rollback com um pedido em curso
-  são recusados (EREQINPROG), e o rollback recusado deixa a transação aberta, como na produção.
+  são recusados (EREQINPROG), e o rollback recusado deixa a transação aberta, como na produção. Desde a #200 (18/12/2026), como no driver,
+  o pedido guarda em `parent` a transação (ou o pool) e a transação avisa "commit" só no commit que gravou (o `auth.js` marca aí a sessão derrubada).
 - `lib.js` tem os ajudantes dos roteiros (sessões assinadas, `chamar`, o fuzz com lixo em todo campo, o "retrato" do banco).
 - `worker.js` + `e2e-6-corridas.js` fazem **corridas de verdade**: cada processo tem a sua conexão.
 - `bases.ps1` salva e restaura cópias do banco (LocalDB Express não aceita `COMPRESSION`).
-- Instância padrão: `(localdb)\psc7`, banco `ieadespa_local` (mude com a variável `E2E_CS`).
+- Instância padrão: `(localdb)\psc7`, banco `ieadespa_local` (mude com a variável `E2E_CS`). Banco próprio (dois trabalhos ao mesmo
+  tempo): `E2E_CS` com o banco, e `E2E_INSTANCIA` e `E2E_BANCO` para o `bases.ps1` e o `recriar-banco.ps1` (o `preparar`; antes da #200 ele
+  apagava o `ieadespa_local` de quem estivesse nele).
 
 ## Uso
 

@@ -102,7 +102,7 @@ async function extratos(fonte, ids) {
 }
 
 const COLUNAS = `d.DespesaId, d.CongregacaoId, cg.Nome AS Congregacao, ar.Nome AS Area, d.TipoId, t.Nome AS Tipo, d.Detalhe, d.Valor, d.Dia, d.Mes,
-  d.ForaDoPrazo, d.QuemPaga, d.Repete, d.SerieId, d.Situacao, d.Jeito, d.PelaArea, d.CriadoEm, d.PeloPresidente, d.PagoDia, d.PagoDe, d.Motivo,
+  d.ForaDoPrazo, d.QuemPaga, d.Repete, d.SerieId, d.Situacao, d.Jeito, d.PelaArea, d.CriadoEm, d.PeloPresidente, d.PresidenteEm, d.PagoDia, d.PagoDe, d.Motivo,
   d.MotivoPresidente, CASE WHEN d.NotaNome IS NULL THEN 0 ELSE 1 END AS TemNota, CASE WHEN d.ComprovanteNome IS NULL THEN 0 ELSE 1 END AS TemComprovante`;
 const DE = `FROM FinDespesas d JOIN FinDespesaTipos t ON t.TipoId = d.TipoId JOIN Congregacoes cg ON cg.CongregacaoId = d.CongregacaoId
   LEFT JOIN Areas ar ON ar.AreaId = cg.AreaId`;
@@ -113,7 +113,7 @@ function daLinha(x, caixa) {
     id: Number(x.DespesaId), congregacaoId: Number(x.CongregacaoId), congregacao: x.Congregacao, area: x.Area || null, tipoId: Number(x.TipoId),
     tipo: x.Tipo, detalhe: x.Detalhe, valor: c(x.Valor), dia: iso(x.Dia), mes: iso(x.Mes), foraDoPrazo: !!x.ForaDoPrazo, quemPaga: x.QuemPaga,
     repete: !!x.Repete, serieId: x.SerieId == null ? null : Number(x.SerieId), situacao: x.Situacao, jeito: x.Jeito || null, pelaArea: !!x.PelaArea,
-    criadoEm: quando(x.CriadoEm), peloPresidente: !!x.PeloPresidente, pagoDia: iso(x.PagoDia), pagoDe: x.PagoDe || null,
+    criadoEm: quando(x.CriadoEm), peloPresidente: !!x.PeloPresidente, presidenteEm: quando(x.PresidenteEm), pagoDia: iso(x.PagoDia), pagoDe: x.PagoDe || null,
     motivo: x.Motivo || x.MotivoPresidente || null, temNota: !!x.TemNota, temComprovante: !!x.TemComprovante
   };
   d.faltaNota = regra.faltaNota(d);
@@ -156,7 +156,7 @@ async function painel(pool, { congregacaoId, mes }) {
     WHERE d.CongregacaoId = @c AND d.Situacao <> N'NAO_HOUVE' AND (d.Mes = @m OR d.Situacao IN (N'ESPERA', N'PRESIDENTE', N'ACEITA')
       OR (d.NotaNome IS NULL AND d.Situacao = N'PAGA'))
     ORDER BY d.Dia DESC, d.DespesaId DESC;
-    SELECT x.DespesaId, x.SerieId, x.SerieMes, x.Repete, x.Valor, x.Dia, x.TipoId, x.Detalhe, x.QuemPaga, t.Nome AS Tipo FROM (
+    SELECT x.DespesaId, x.SerieId, x.SerieMes, x.Repete, x.Valor, x.Dia, x.TipoId, x.Detalhe, x.QuemPaga, x.Jeito, t.Nome AS Tipo FROM (
       SELECT d.*, ROW_NUMBER() OVER (PARTITION BY d.SerieId ORDER BY d.SerieMes DESC) AS N FROM FinDespesas d WHERE d.CongregacaoId = @c AND d.SerieId IS NOT NULL
     ) x JOIN FinDespesaTipos t ON t.TipoId = x.TipoId WHERE x.N = 1 AND x.Repete = 1 ORDER BY t.Nome, x.SerieId;`);
   const [cong, linhas, series] = r.recordsets;
@@ -166,16 +166,19 @@ async function painel(pool, { congregacaoId, mes }) {
   const ultima = [...ext.linhas].reverse().find((l) => l.tipo === "despesa");
   // o valor do Presidente (o "Como fica" do cadastro diz que acima dele decide o Presidente): não é segredo, a congregação também vê
   const limite = await limiteAtual(() => pool.request());
-  const despesas = linhas.map((x) => daLinha(x, caixa));
-  const repetem = series.map((x) => ({ id: Number(x.DespesaId), serieId: Number(x.SerieId), tipo: x.Tipo, detalhe: x.Detalhe, valor: c(x.Valor) }));
+  // "paga inteira": a que deixou o caixa negativo (o desenho: "paga inteira em 12/02")
+  const inteiras = regra.pagasInteiras(ext.linhas);
+  const despesas = linhas.map((x) => ({ ...daLinha(x, caixa), inteira: inteiras.has(Number(x.DespesaId)) }));
+  const repetem = series.map((x) => ({ id: Number(x.DespesaId), serieId: Number(x.SerieId), tipo: x.Tipo, detalhe: x.Detalhe, valor: c(x.Valor),
+    jeito: x.Jeito || null }));
   const nasceram = series.map((x) => {
     const p = regra.proximaDaSerie(paraARegra(x), mesAgora);
-    return p && { ...p, tipo: x.Tipo };
+    return p && { ...p, tipo: x.Tipo, ultimaId: Number(x.DespesaId) };
   }).filter(Boolean);
   return {
     sucesso: true, congregacao: { id: congregacaoId, nome: cong[0].Nome }, mes: doMes, limite,
     caixa: { saldo: caixa, aRecompor: caixa < 0 ? -caixa : 0,
-      ultimaDespesa: ultima ? { dia: ultima.de, titulo: ultima.titulo, valor: -ultima.valor, antes: ultima.saldo - ultima.valor, depois: ultima.saldo } : null },
+      ultimaDespesa: ultima ? { dia: ultima.de, titulo: regra.tituloNoCaixa(ultima), valor: -ultima.valor, antes: ultima.saldo - ultima.valor, depois: ultima.saldo } : null },
     numeros: { faltaNota: despesas.filter((d) => d.faltaNota).length, conferir: nasceram.length,
       esperando: despesas.filter((d) => d.situacao === "ESPERA" || d.situacao === "PRESIDENTE").length },
     despesas, repetem, nasceram
@@ -229,15 +232,20 @@ async function fila(pool) {
     pagar: todas.filter((d) => d.situacao === "ACEITA"), feitas: feitas.map((x) => daLinha(x, 0)) };
 }
 
-/** uma despesa por inteiro (o cartão da Geral, do Presidente e da congregação): a trilha com os nomes, o caixa e como ele fica */
+/** uma despesa por inteiro (o cartão da Geral, do Presidente e da congregação): a trilha com os nomes, o caixa e como ele fica; na que repete,
+ *  desde quando e por quem (a primeira da série: "Repete: desde 03/11/2026, marcado por Rute Santos", o "Conferir e mandar" do desenho) */
 async function ver(pool, usuario, id) {
-  const x = (await pool.request().input("id", sql.Int, id).query(`
+  const r = await pool.request().input("id", sql.Int, id).query(`
     SELECT ${COLUNAS}, mc.Nome AS CriadoPorNome, d.DecididoEm, md.Nome AS DecididoPorNome, d.PresidenteEm, mp.Nome AS PresidentePorNome, d.PagoEm,
            mg.Nome AS PagoPorNome, d.NotaEm, d.NotaArquivo, d.ComprovanteArquivo, d.SerieMes
     ${DE} LEFT JOIN MembroReferencia mc ON mc.MembroId = d.CriadoPor LEFT JOIN MembroReferencia md ON md.MembroId = d.DecididoPor
     LEFT JOIN MembroReferencia mp ON mp.MembroId = d.PresidentePor LEFT JOIN MembroReferencia mg ON mg.MembroId = d.PagoPor
-    WHERE d.DespesaId = @id`)).recordset[0];
+    WHERE d.DespesaId = @id;
+    SELECT TOP 1 f.CriadoEm, m.Nome AS CriadoPorNome FROM FinDespesas f LEFT JOIN MembroReferencia m ON m.MembroId = f.CriadoPor
+    WHERE f.SerieId = (SELECT SerieId FROM FinDespesas WHERE DespesaId = @id) ORDER BY f.SerieMes, f.DespesaId;`);
+  const x = r.recordsets[0][0];
   if (!x || !auth.estaNoEscopo(usuario, x.Congregacao)) return NAO_EXISTE;
+  const primeira = r.recordsets[1][0];
   const caixa = (await extratos(pool, [Number(x.CongregacaoId)])).get(Number(x.CongregacaoId)).saldo;
   const d = daLinha(x, caixa);
   return { sucesso: true, despesa: { ...d, caixa, comoFica: regra.contaDoCaixa({ caixa, valor: d.valor }), serieMes: iso(x.SerieMes),
@@ -246,7 +254,8 @@ async function ver(pool, usuario, id) {
     presidente: x.PresidenteEm ? { em: quando(x.PresidenteEm), por: x.PresidentePorNome || null } : null,
     paga: x.PagoEm ? { em: quando(x.PagoEm), por: x.PagoPorNome || null, dia: iso(x.PagoDia), de: x.PagoDe } : null,
     nota: x.NotaArquivo ? { arquivo: x.NotaArquivo, em: quando(x.NotaEm) } : null,
-    comprovante: x.ComprovanteArquivo ? { arquivo: x.ComprovanteArquivo } : null } };
+    comprovante: x.ComprovanteArquivo ? { arquivo: x.ComprovanteArquivo } : null,
+    serie: primeira ? { desde: quando(primeira.CriadoEm), por: primeira.CriadoPorNome || null } : null } };
 }
 
 /** o endereço assinado e curto da nota ou do comprovante (para quem vê a despesa) */

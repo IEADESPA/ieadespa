@@ -73,6 +73,8 @@ const { apiRelatorioSistema } = require("./dados-relatorio.js");
 const provarContador = require("./prova-contador.js");
 const provarSoVer = require("./prova-so-ver.js");
 const { apiContador } = require("./dados-contador.js");
+const { apiDespesas } = require("./dados-despesas.js");
+const provarDespesas = require("./prova-despesas.js");
 const provarLotes = require("./prova-lotes.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
@@ -206,13 +208,21 @@ const PERFIS = {
   // o membro comum (a Márcia Alves do desenho r37, de mentira): sem nenhuma permissão, só a página dele
   membro: { authToken: "tok-membro-simulado", authNome: "Márcia Alves", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // quem só VÊ o Financeiro (#142: o Secretário Geral, o Davi Moreira de mentira): a Geral com "financeiro_ver", sem "financeiro"; a API simulada é a da Geral
-  soVer: { authToken: "tok-geral-simulado", authNome: "Davi Moreira", authPermissoes: JSON.stringify(["financeiro_ver", "pessoas"]), authMatricula: "700003", authNivel: "GLOBAL", authGeral: "1" }
+  soVer: { authToken: "tok-geral-simulado", authNome: "Davi Moreira", authPermissoes: JSON.stringify(["financeiro_ver", "pessoas"]), authMatricula: "700003", authNivel: "GLOBAL", authGeral: "1" },
+  // as despesas da congregação (#137, a permissão própria "despesas", migração 507): a tesoureira com o Financeiro e as despesas; o dirigente (o
+  // Pr. Abel Nogueira do desenho r38, de mentira) só com as despesas, sem o Financeiro; a área com as duas; o Presidente (o Pr. Samuel Araújo), a Geral
+  localDesp: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "despesas"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  dirigente: { authToken: "tok-local-simulado", authNome: "Pr. Abel Nogueira", authPermissoes: JSON.stringify(["pessoas", "estrutura", "despesas"]), authMatricula: "700111", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  areaDesp: { authToken: "tok-local-simulado", authNome: "Marcos Paiva", authPermissoes: JSON.stringify(["financeiro", "despesas"]), authMatricula: "700102", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
+  pres: { authToken: "tok-geral-simulado", authNome: "Pr. Samuel Araújo", authPermissoes: JSON.stringify(modelo.permissoes), authMatricula: "700001", authNivel: "GLOBAL", authGeral: "1" }
 };
 
 // a API simulada do Financeiro: cada página tem o seu estado (as folhas registradas) e a lista dos pedidos
 function apiFinanceiro(perfilDaSessao, opcoes) {
   // quem só vê (#142) pede o mesmo que a Geral: o servidor de verdade responde a leitura a ele como à Geral (as telas é que escondem o gravar)
-  const perfil = perfilDaSessao === "soVer" ? "geral" : perfilDaSessao;
+  const perfil = perfilDaSessao === "soVer" || perfilDaSessao === "pres" ? "geral" : perfilDaSessao === "localDesp" || perfilDaSessao === "dirigente" ? "local"
+    : perfilDaSessao === "areaDesp" ? "area" : perfilDaSessao;
+  const despesas = apiDespesas(perfil === "conselho" || perfil === "localConselho" ? "local" : perfil, { ...opcoes, presidente: perfilDaSessao === "pres" });
   // as telas da tesouraria conhecem a Geral, a área e a congregação: o Conselho Fiscal entra nelas como a congregação
   const nivel = perfil === "conselho" || perfil === "localConselho" ? "local" : perfil;
   const aberturas = apiAberturas(perfil, opcoes);
@@ -231,10 +241,12 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
   const lotes = apiLotes(nivel, opcoes);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
     saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado,
-    graficos: graficos.estado, fechamento: fechamento.estado, relatorioSistema: relatorioSistema.estado, contador: contador.estado, lotes: lotes.estado };
+    graficos: graficos.estado, fechamento: fechamento.estado, relatorioSistema: relatorioSistema.estado, contador: contador.estado, lotes: lotes.estado, despesas: despesas.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
+    const rdp = despesas.responder(metodo, u, corpo);
+    if (rdp) return rdp;
     const rf = fechamento.responder(metodo, u, corpo);
     if (rf) return rf;
     const rrs = relatorioSistema.responder(metodo, u);
@@ -1561,6 +1573,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "repasses") {
       console.log("O repasse e o recibo do repasse");
       await provarRepasses({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "despesas") {
+      console.log("As despesas da congregação (#137)");
+      await provarDespesas({ abrir, fechar, ok, calmo, pedidos, esperarPedido, textoTela });
     }
     if (!SO || SO === "caixa") {
       console.log("O caixa único");

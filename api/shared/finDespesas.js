@@ -215,6 +215,12 @@ function situacaoTexto({ situacao, quemPaga, jeito }, { caixa = 0 } = {}) {
   }
 }
 
+/** as despesas pagas inteiras: as que deixaram o caixa negativo (a Geral pagou a conta toda, além do caixa). linhas: as do extrato do caixa */
+const pagasInteiras = (linhas) => new Set(linhas.filter((l) => l.tipo === "despesa" && l.despesa && l.saldo < 0).map((l) => l.despesa.id));
+
+/** a linha da última despesa no cartão do caixa (o desenho: "A luz, paga inteira pela Geral"; sem o artigo, que depende do tipo) */
+const tituloNoCaixa = (l) => `${l.despesa.tipo}, ${l.despesa.quemPaga === "CONGREGACAO" ? "reposta" : "paga"}${l.saldo < 0 ? " inteira" : ""} pela Geral`;
+
 /** o tipo novo da lista: o nome (único, sem diferença de maiúsculas) e o exemplo do detalhe (opcional) */
 function validarTipoNovo(dados, { nomes = [] }) {
   const x = dados && typeof dados === "object" && !Array.isArray(dados) ? dados : {};
@@ -239,5 +245,5 @@ function validarLimite(dados) {
 module.exports = {
   SITUACOES, QUEM_PAGA, JEITOS, PAGO_DE, MAX_DETALHE, MAX_MOTIVO, MAX_TIPO, MAX_EXEMPLO, DIA_DO_PRAZO, MSG,
   prazoDoMes, mesDaDespesa, validarCadastro, proximaDaSerie, validarConferir, validarAceite, vaiAoPresidente, situacaoDoAceite, lerMotivo,
-  caixaPermite, especiePermite, contaDoCaixa, validarPagamento, podeNaSituacao, faltaNota, situacaoTexto, validarTipoNovo, validarLimite
+  caixaPermite, especiePermite, contaDoCaixa, validarPagamento, podeNaSituacao, faltaNota, situacaoTexto, pagasInteiras, tituloNoCaixa, validarTipoNovo, validarLimite
 };

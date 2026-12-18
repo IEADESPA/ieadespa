@@ -203,6 +203,8 @@ describe("#137: a despesa comum paga (ou reposta) sai do caixa da congregação"
     expect(e.linhas.map((l) => l.tipo)).toEqual(["pix", "despesa"]);
     expect(e.linhas[1]).toMatchObject({ titulo: "Luz · conta de janeiro", detalhe: "a Geral pagou", detalheLocal: "a Geral pagou", valor: -c(180),
       saldo: -c(30), dia: "12/02" });
+    // a despesa da linha (a tela das despesas diz "paga inteira" e "A luz, paga inteira pela Geral" a partir dela)
+    expect(e.linhas[1].despesa).toEqual({ id: 21, tipo: "Luz", quemPaga: "GERAL" });
     expect(e.saldo).toBe(-c(30));
     expect(e.ultimo).toEqual({ tipo: "despesa", dia: "2027-02-12", valor: -c(180) });
     expect(s.itemDaLista({ id: 1, nome: "Vila Nova", extrato: e, comEla: 0, atrasado: false })).toMatchObject({ naGeral: -c(30), falta: true,

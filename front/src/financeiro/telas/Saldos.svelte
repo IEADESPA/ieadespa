@@ -22,8 +22,8 @@
   let { celular }: Props = $props();
 
   const nivel = nivelDaTesouraria();
-  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação. Se faltar, a congregação cobre com a espécie.";
-  // "A despesa dela paga pela Geral sai daqui" (o r26) volta com a parte 8, quando essa despesa existir no sistema (o portão de 03/12, M2)
+  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação. Se faltar, a congregação cobre com a espécie. A despesa comum (paga pela Geral ou reposta) também sai daqui; a fixa, não: sai do relatório do mês, antes da parte da Geral.";
+  // a despesa comum paga pela Geral (ou reposta) sai daqui desde a #137 (a rodada 38: no menu, "Caixa da congregação"; a linha "despesa" do extrato)
   let painel = $state.raw<PainelSaldos | null>(null);
   let extrato = $state.raw<ExtratoCongregacao | null>(null);
   let carregando = $state(true);
@@ -52,7 +52,7 @@
 
   // a barra do alto (o celular) e o passo a mais do caminho: quem abriu uma congregação volta para a lista
   $effect(() => {
-    barra.tituloCelular = nivel === "local" ? "Saldo na Geral" : "Saldo das congregações";
+    barra.tituloCelular = nivel === "local" ? "Caixa da congregação" : "Saldo das congregações";
     barra.passo = aberta !== null && extrato ? { rotulo: extrato.nome, voltar: () => fechar() } : null;
   });
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });
@@ -253,7 +253,7 @@
         {@render ajuda("O saldo de abertura é a 1ª linha.", "Conferido pelo Conselho Fiscal; dali para a frente, o extrato de sempre.")}
       {:else}
         <header class="cab-pag">
-          <div class="textos"><h1>Quanto {local.nome} tem na Geral</h1><p>{subDoTitulo({ nivel: "local", hoje, hora: horaAgora(), comAbertura: !!local.abertura })}</p></div>
+          <div class="textos"><h1>O caixa de {local.nome}</h1><p>{subDoTitulo({ nivel: "local", hoje, hora: horaAgora(), comAbertura: !!local.abertura })}</p></div>
           {@render seletor()}
         </header>
         <div class="dois l">{@render extratoLocal(local, true)}{@render ladoDireito(local)}</div>

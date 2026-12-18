@@ -5,7 +5,7 @@
   import { ponte } from "../comum/ponte";
   import { tela, sobreposta } from "../comum/tela.svelte";
   import EmConstrucao from "../comum/EmConstrucao.svelte";
-  import { nav, ir, itemDe, itemDoMenu, escopo, textoEscopoModulo, barra, inicioDoNivel, nivelDaSessao } from "./estado.svelte";
+  import { nav, ir, itemDe, itemDoMenu, escopo, textoEscopoModulo, barra, inicioDoNivel, nivelDaSessao, acessoDespesas } from "./estado.svelte";
   import Blocos from "./telas/Blocos.svelte";
   import Lancamentos from "./telas/Lancamentos.svelte";
   import Repasses from "./telas/Repasses.svelte";
@@ -19,6 +19,7 @@
   import VisaoGeral from "./telas/VisaoGeral.svelte";
   import Fechamento from "./telas/Fechamento.svelte";
   import Contador from "./telas/Contador.svelte";
+  import Despesas from "./telas/Despesas.svelte";
 
   const rotuloAgora = $derived(itemDe(itemDoMenu(nav.rota))?.rotulo ?? "Finanças");
 
@@ -26,7 +27,7 @@
     const p = ponte();
     const rotulo = rotuloAgora;
     const passo = barra.passo;
-    const partes = [{ rotulo: "Finanças", ir: () => ir(inicioDoNivel(nivelDaSessao())) }, passo ? { rotulo, ir: passo.voltar } : { rotulo }, ...(passo ? [{ rotulo: passo.rotulo }] : [])];
+    const partes = [{ rotulo: "Finanças", ir: () => ir(inicioDoNivel(nivelDaSessao(), acessoDespesas())) }, passo ? { rotulo, ir: passo.voltar } : { rotulo }, ...(passo ? [{ rotulo: passo.rotulo }] : [])];
     p.trilha(partes, sobreposta.titulo ?? barra.tituloCelular ?? rotulo, sobreposta.fechar ?? passo?.voltar ?? null);
     p.menuRecolhido(null);
   });
@@ -61,6 +62,8 @@
       <Fechamento celular={tela.celular} vistaPedida={nav.rota.vista ?? null} />
     {:else if nav.rota.tela === "contador"}
       <Contador celular={tela.celular} />
+    {:else if nav.rota.tela === "saidas"}
+      <Despesas celular={tela.celular} />
     {:else}
       <div class="pilha">
         {#if !tela.celular}<h1 class="tit">{rotuloAgora}</h1>{/if}

@@ -285,6 +285,10 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   d = await despesa(REFORMA);
   ok(r.status === 200 && d.Situacao === "ACEITA" && d.PeloPresidente && d.PresidentePor === PRESIDENTE, "o Presidente autorizou: aceita, com quem", d);
   ok((await POST(H, "autorizar", s.pres, { id: REFORMA })).status === 409, "autorizar de novo: 409");
+  r = await GET(H, "", s.local);
+  const reformaNaLista = r.body.despesas.find((x) => x.id === REFORMA);
+  ok(reformaNaLista && reformaNaLista.peloPresidente && typeof reformaNaLista.presidenteEm === "string" && !Number.isNaN(Date.parse(reformaNaLista.presidenteEm)),
+    "na lista de Vila Nova, quando o Presidente autorizou (\"o Presidente autorizou em 02/02\")", reformaNaLista);
   r = await POST(H, "cadastrar", s.local, { tipoId: T["Som e instrumentos"], detalhe: "mesa de som nova", valor: "3.200,00", dia: "2027-02-14", quemPaga: "GERAL" });
   const SOM = r.body.id;
   await POST(H, "aceitar", s.geral, { id: SOM, jeito: "COMUM" });
@@ -307,9 +311,12 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   r = await GET(H, "", s.local);
   ok(r.body.caixa.saldo === -3000 && r.body.caixa.aRecompor === 3000 && r.body.caixa.ultimaDespesa && r.body.caixa.ultimaDespesa.valor === 18000
     && r.body.caixa.ultimaDespesa.antes === 15000 && r.body.caixa.ultimaDespesa.depois === -3000, "o painel de Vila Nova: tinha R$ 150,00, a luz tirou R$ 180,00, está em −R$ 30,00", r.body.caixa);
+  ok(r.body.caixa.ultimaDespesa.titulo === "Luz, paga inteira pela Geral" && r.body.despesas.find((x) => x.id === LUZ).inteira === true
+    && r.body.despesas.filter((x) => x.inteira).length === 1, "a luz \"paga inteira\" (deixou o caixa negativo): na lista e no cartão do caixa; as outras não", r.body.caixa);
   r = await GET(HS, "", s.local, { congregacao: String(VILA_NOVA) });
   const linhaLuz = r.body && r.body.congregacao && (r.body.congregacao.linhas || []).find((l) => l.tipo === "despesa");
-  ok(r.status === 200 && linhaLuz && linhaLuz.valor === -18000 && linhaLuz.saldo === -3000 && /Luz · conta de janeiro/.test(linhaLuz.titulo),
+  ok(r.status === 200 && linhaLuz && linhaLuz.valor === -18000 && linhaLuz.saldo === -3000 && /Luz · conta de janeiro/.test(linhaLuz.titulo)
+    && linhaLuz.despesa && linhaLuz.despesa.id === LUZ && linhaLuz.despesa.quemPaga === "GERAL",
     "o extrato do Caixa da congregação tem a linha da luz (−R$ 180,00, o saldo −R$ 30,00)", r.body && r.body.congregacao);
   ok((await POST(H, "pagar", s.geral, { id: LUZ, de: "CONTA_GERAL" })).status === 409, "pagar de novo: 409");
   r = await POST(H, "pagar", s.geral, { id: LIMPEZA, de: "CONTA_GERAL" });
@@ -370,6 +377,10 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   r = await GET(H, "ver", s.local, { id: String(LUZ) });
   ok(r.status === 200 && typeof r.body.despesa.cadastrada.por === "string" && r.body.despesa.decidida.por && r.body.despesa.paga.por, "Vila Nova vê a luz, com a trilha (quem cadastrou, decidiu e pagou)", r.body.despesa);
   ok(r.body.despesa.paga && r.body.despesa.paga.de === "CONTA_GERAL" && r.body.despesa.comprovante && r.body.despesa.nota.arquivo === "boleto-luz-janeiro.png", "o pagamento, a nota e o comprovante", r.body.despesa);
+  ok(r.body.despesa.serie && r.body.despesa.serie.por === r.body.despesa.cadastrada.por && r.body.despesa.serie.desde === r.body.despesa.cadastrada.em,
+    "a luz repete: desde quando e por quem (a primeira da série, que é ela)", r.body.despesa.serie);
+  r = await GET(H, "ver", s.local, { id: String(REFORMA) });
+  ok(r.status === 200 && r.body.despesa.serie === null, "a reforma não repete: sem a série", r.body.despesa.serie);
   for (const acao of ["ver", "nota", "comprovante"]) {
     const a = await GET(H, acao, s.central, { id: String(LUZ) }), b = await GET(H, acao, s.central, { id: "999999" });
     ok(a.status === 404 && igual(a, b), `${acao}: Central e a que não existe têm o mesmo 404`, [a.body, b.body]);
@@ -383,7 +394,7 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   sessoes();
   r = await GET(H, "", s.local);
   const nasceu = r.body.nasceram.find((x) => x.serieId === LUZ);
-  ok(nasceu && nasceu.serieMes === "2027-03-01" && nasceu.valor === 18000 && nasceu.dia === "2027-03-15" && r.body.numeros.conferir === 1,
+  ok(nasceu && nasceu.serieMes === "2027-03-01" && nasceu.valor === 18000 && nasceu.dia === "2027-03-15" && r.body.numeros.conferir === 1 && nasceu.ultimaId === LUZ,
     "em 02/03, a luz de março nasceu com o último valor (R$ 180,00) e vence em 15/03", r.body.nasceram);
   ok(r.body.repetem.length === 1 && r.body.repetem[0].serieId === LUZ, "Vila Nova vê a luz entre as que repetem", r.body.repetem);
   antes = await retrato();

@@ -574,7 +574,8 @@ export interface PainelCaixa {
 // ---- o saldo de cada congregação na Geral (parte 7; r26-saldo-congregacoes e o saldo de abertura do r27) ----
 
 /** "acerto" (#159): a diferença da parte da Geral no novo fechamento de um mês reaberto, que volta à congregação (+) ou sai dela (−) */
-export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "parte" | "acerto";
+/** "despesa" (#137): a despesa comum paga pela Geral ou reposta à congregação, no dia do pagamento, sai do caixa dela */
+export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "parte" | "acerto" | "despesa";
 /** uma linha do extrato sem mês: o dia ("02 a 08/01"), o que aconteceu e o saldo depois dela (centavos) */
 export interface LinhaExtrato {
   readonly tipo: TipoLinhaExtrato;

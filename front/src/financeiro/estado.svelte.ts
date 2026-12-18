@@ -36,6 +36,7 @@ const it = (chave: ChaveMenu, rotulo: string, icone: string, niveis: readonly Ni
 export const MENU: readonly GrupoMenu[] = [
   { nome: "Tesouraria do dia a dia", icone: "planilha", itens: [
     it("resumo-tesouraria", "Resumo da tesouraria", "grafico", TC), it("lancamentos", "Lançamentos", "planilha"), it("dizimistas", "Dizimistas", "pessoas"),
+    // a rodada 38 (#137): as despesas da congregação moram em "Saídas" (a congregação cadastra; a Geral aceita e paga; o Presidente autoriza)
     it("blocos", "Blocos de recibo", "livro"), it("saidas", "Saídas", "dinheiro"), it("fechamento", "Fechamento do mês", "calendario", TC),
     it("conciliacao", "Conciliação bancária", "check"), it("fechamentos-area", "Fechamentos da área", "pasta", GA)
   ] },
@@ -43,7 +44,8 @@ export const MENU: readonly GrupoMenu[] = [
     it("resumo-contas", "Resumo de contas", "grafico"), it("contas-receber", "Contas a receber", "calendario"), it("investimentos", "Investimentos", "grafico", G),
     it("seguros", "Seguros", "pasta", G), it("obrigacoes", "Obrigações", "pasta"),
     // a parte 7 (r26-saldo-congregacoes): a Geral e a área veem cada congregação; a congregação, o que ela tem na Geral
-    it("saldo-congregacoes", "Saldo das congregações", "pasta", GA), it("saldo-geral", "Saldo na Geral", "pasta", L),
+    // a rodada 38 (#137): o "Saldo na Geral" passa a se chamar "Caixa da congregação" (o saldo dos comprovantes na Geral, de onde saem as despesas comuns)
+    it("saldo-congregacoes", "Saldo das congregações", "pasta", GA), it("saldo-geral", "Caixa da congregação", "banco", L),
     // a parte 7 (r27-saldos-abertura): a Tesouraria Geral lança, o Conselho Fiscal confere, a área acompanha
     it("saldos-abertura", "Saldos de abertura", "livro", ["geral", "area", "conselho"]),
     // a issue #86 (aprovado por ele em 03/12/2026): os centros de custo dos departamentos e das secretarias; a Geral lança, o Conselho Fiscal vê
@@ -80,10 +82,15 @@ const ITENS = new Map<string, ItemMenu>(MENU.flatMap((g) => g.itens.map((i) => [
 export const itemDe = (chave: ChaveMenu): ItemMenu | undefined => ITENS.get(chave);
 
 /** o menu de um nível (só os grupos com algum item). comConselho: quem também é do Conselho Fiscal (o tesoureiro de uma congregação que é
- *  conselheiro) vê os saldos de abertura, para conferir */
-export function menuDoNivel(n: Nivel, comConselho = false): readonly GrupoMenu[] {
-  return MENU.map((g) => ({ ...g, itens: g.itens.filter((i) => i.niveis.includes(n) || (comConselho && i.niveis.includes("conselho"))) }))
-    .filter((g) => g.itens.length > 0);
+ *  conselheiro) vê os saldos de abertura, para conferir. despesas (#137): fora da Geral, "Saídas" (as despesas) só aparece a quem tem a permissão
+ *  própria das despesas; quem só tem ela (o dirigente) vê só "Saídas": ela não abre o lançar de dízimos (a resposta de 18/12/2026) */
+export function menuDoNivel(n: Nivel, comConselho = false, despesas: AcessoDespesas = "nenhum"): readonly GrupoMenu[] {
+  const vale = (i: ItemMenu): boolean => {
+    if (despesas === "so") return i.chave === "saidas";
+    if (i.chave === "saidas" && n !== "geral") return despesas === "tambem";
+    return i.niveis.includes(n) || (comConselho && i.niveis.includes("conselho"));
+  };
+  return MENU.map((g) => ({ ...g, itens: g.itens.filter(vale) })).filter((g) => g.itens.length > 0);
 }
 
 /** as telas do módulo: as construídas e o aviso "em construção" de um item do menu */
@@ -103,13 +110,14 @@ export type Rota =
   | { readonly tela: "relatorio-mes" }
   | { readonly tela: "visao-geral" }
   | { readonly tela: "contador" }
+  | { readonly tela: "saidas" }
   | { readonly tela: "fechamento"; /** "reabrir": abre direto em reabrir o último mês fechado (o Relatório do mês do Conselho Fiscal leva para lá) */ readonly vista?: "reabrir" }
   | { readonly tela: "obra"; readonly item: ChaveMenu };
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
 const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura",
-  "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "visao-geral", "fechamento", "contador"]);
+  "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "visao-geral", "fechamento", "contador", "saidas"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -129,6 +137,7 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "relatorio-mes") return { tela: "relatorio-mes" };
   if (o.tela === "visao-geral") return { tela: "visao-geral" };
   if (o.tela === "contador") return { tela: "contador" };
+  if (o.tela === "saidas") return { tela: "saidas" };
   if (o.tela === "fechamento") return o.vista === "reabrir" ? { tela: "fechamento", vista: "reabrir" } : { tela: "fechamento" };
   if (o.tela === "obra" && typeof o.item === "string" && ITENS.has(o.item) && !CONSTRUIDAS.has(o.item as ChaveMenu)) return { tela: "obra", item: o.item as ChaveMenu };
   return null;
@@ -137,9 +146,11 @@ export function lerRota(x: unknown): Rota | null {
 /** o item do menu de cada tela (o item marcado e o caminho do topo) */
 export const itemDoMenu = (r: Rota): ChaveMenu => (r.tela === "obra" ? r.item : r.tela);
 
-/** a 1ª tela do módulo: os blocos de recibo (a primeira construída); o Conselho Fiscal começa nos saldos de abertura (é o que ele confere) */
+/** a 1ª tela do módulo: os blocos de recibo (a primeira construída); o Conselho Fiscal começa nos saldos de abertura (é o que ele confere); quem
+ *  só tem as despesas, nelas */
 const INICIO: Rota = { tela: "blocos", aba: "blocos" };
-export const inicioDoNivel = (n: Nivel): Rota => (n === "conselho" ? { tela: "saldos-abertura" } : INICIO);
+export const inicioDoNivel = (n: Nivel, despesas: AcessoDespesas = "nenhum"): Rota =>
+  (despesas === "so" ? { tela: "saidas" } : n === "conselho" ? { tela: "saldos-abertura" } : INICIO);
 export const nav = $state<{ rota: Rota }>({ rota: INICIO });
 
 /** abre uma tela (um item do menu começa o caminho de novo) */
@@ -156,6 +167,7 @@ export function irItem(chave: ChaveMenu): void {
     : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : chave === "departamentos" ? { tela: "departamentos" } : chave === "rateio" ? { tela: "rateio" }
     : chave === "situacao-tesouro" ? { tela: "situacao-tesouro" } : chave === "relatorio-mes" ? { tela: "relatorio-mes" }
     : chave === "visao-geral" ? { tela: "visao-geral" } : chave === "fechamento" ? { tela: "fechamento" } : chave === "contador" ? { tela: "contador" }
+    : chave === "saidas" ? { tela: "saidas" }
     : { tela: "obra", item: chave });
 }
 
@@ -181,6 +193,16 @@ export function nivelDaTesouraria(): NivelTesouraria {
   return n === "conselho" ? "local" : n;
 }
 
+/** a permissão própria das despesas (#137, migração 507), fora da Geral: "so" (só ela: o dirigente, a secretaria; não abre o resto do Financeiro),
+ *  "tambem" (com o Financeiro: a tesoureira) ou "nenhum". A Geral entra nas despesas pelo Financeiro. */
+export type AcessoDespesas = "so" | "tambem" | "nenhum";
+const DO_FINANCEIRO = ["financeiro", "financeiro_ver", "conselho_fiscal"];
+export function acessoDespesas(): AcessoDespesas {
+  const s = ponte().sessao();
+  if (s.geral || !s.permissoes.some((p) => p === "despesas" || p === "despesas_ver")) return "nenhum";
+  return s.permissoes.some((p) => DO_FINANCEIRO.includes(p)) ? "tambem" : "so";
+}
+
 /** quem é do Conselho Fiscal (confere os saldos de abertura), seja qual for o nível */
 export const temConselhoFiscal = (): boolean => ponte().sessao().permissoes.includes("conselho_fiscal");
 
@@ -203,8 +225,9 @@ export function textoEscopoModulo(e: EscopoTela | null): string {
 
 export function zerarModulo(): void {
   let n: Nivel = "local";
-  try { n = nivelDaSessao(); } catch { /* sem a ponte (a saída da sessão): a 1ª tela de sempre */ }
-  nav.rota = inicioDoNivel(n);
+  let d: AcessoDespesas = "nenhum";
+  try { n = nivelDaSessao(); d = acessoDespesas(); } catch { /* sem a ponte (a saída da sessão): a 1ª tela de sempre */ }
+  nav.rota = inicioDoNivel(n, d);
   escopo.tela = null;
   barra.tituloCelular = null;
   barra.passo = null;

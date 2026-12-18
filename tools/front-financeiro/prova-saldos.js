@@ -60,7 +60,7 @@ module.exports = async function provarSaldos(f) {
   // ================= a Tesouraria Geral, notebook =================
   let s = await abrir("geral", "notebook", R26);
   await abrirGrupo(s.page);
-  ok((await temItem(s.page, "Saldo das congregações")) && !(await temItem(s.page, "Saldo na Geral")), "geral: \"Saldo das congregações\" em Contas e bancos (o \"Saldo na Geral\" é da congregação)");
+  ok((await temItem(s.page, "Saldo das congregações")) && !(await temItem(s.page, "Caixa da congregação")), "geral: \"Saldo das congregações\" em Contas e bancos (o \"Caixa da congregação\" é da congregação)");
   await irMenu(s, "Saldo das congregações");
   await esperarBuscas(s, 2);
   ok(JSON.stringify(buscas(s)) === JSON.stringify([{}, { congregacao: "12" }]), "geral: lê a área de partida e o extrato da 1ª da lista (Vila Nova)", buscas(s));
@@ -77,7 +77,7 @@ module.exports = async function provarSaldos(f) {
   ok(t.includes("+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie parada"), "geral: o resto numa linha (o desenho)");
   ok(t.includes("Como um extrato de banco, sem mês. Entra o Pix na conta geral e a espécie entregue."), "geral: a ajuda embaixo da lista");
   // M2 (o portão de 03/12): a despesa paga pela Geral é da parte 8; a tela não promete o que ainda não faz
-  ok(!t.includes("A despesa dela paga pela Geral sai daqui") && t.includes("o resto já é da congregação. Se faltar, a congregação cobre com a espécie."),
+  ok(!t.includes("A despesa dela paga pela Geral sai daqui") && t.includes("o resto já é da congregação. Se faltar, a congregação cobre com a espécie. A despesa comum (paga pela Geral ou reposta) também sai daqui"),
     "geral: a ajuda sem a promessa da despesa paga pela Geral (parte 8)", t.slice(-500));
   let ex = await extratoDireita(s.page);
   ok(ex.startsWith("Vila Nova o extrato, sem mês É dela, na Geral R$ 7.228,00 a Geral não pode gastar Com a congregação R$ 410,00 espécie lançada e não entregue O que aconteceu Entrou/saiu Saldo"),
@@ -193,7 +193,7 @@ module.exports = async function provarSaldos(f) {
   // ================= a área, notebook =================
   s = await abrir("area", "notebook", R26);
   await abrirGrupo(s.page);
-  ok((await temItem(s.page, "Saldo das congregações")) && !(await temItem(s.page, "Saldo na Geral")), "área: \"Saldo das congregações\" no menu");
+  ok((await temItem(s.page, "Saldo das congregações")) && !(await temItem(s.page, "Caixa da congregação")), "área: \"Saldo das congregações\" no menu");
   await irMenu(s, "Saldo das congregações");
   ok(JSON.stringify(buscas(s)) === JSON.stringify([{}]), "área: lê sem dizer a área (o servidor sabe)", buscas(s));
   t = await textoTela(s.page);
@@ -237,11 +237,11 @@ module.exports = async function provarSaldos(f) {
   // ================= a congregação (o r27: janeiro de 2027, com o saldo de abertura) =================
   s = await abrir("local", "notebook", R27);
   await abrirGrupo(s.page);
-  ok((await temItem(s.page, "Saldo na Geral")) && !(await temItem(s.page, "Saldo das congregações")), "local: \"Saldo na Geral\" no menu (o r27)");
-  await irMenu(s, "Saldo na Geral");
+  ok((await temItem(s.page, "Caixa da congregação")) && !(await temItem(s.page, "Saldo das congregações")), "local: \"Caixa da congregação\" no menu (o r27)");
+  await irMenu(s, "Caixa da congregação");
   ok(JSON.stringify(buscas(s)) === JSON.stringify([{}]), "local: lê sem dizer qual congregação (o servidor sabe)", buscas(s));
   t = await textoTela(s.page);
-  ok(t.includes("Quanto Vila Nova tem na Geral o extrato começa no saldo de abertura · terça, 12/01/2027, 11h00") && /A sua congregação Vila Nova/.test(t),
+  ok(t.includes("O caixa de Vila Nova o extrato começa no saldo de abertura · terça, 12/01/2027, 11h00") && /A sua congregação Vila Nova/.test(t),
     "local: o título, a linha de baixo e o cadeado \"A sua congregação\"", t.slice(0, 260));
   ok(t.includes("O extrato de Vila Nova na Geral começa no saldo de abertura É nosso, na Geral R$ 8.180,00 a Geral não pode gastar Com a congregação R$ 260,00"),
     "local: as duas caixas (\"É nosso\")", t.slice(0, 500));
@@ -256,26 +256,26 @@ module.exports = async function provarSaldos(f) {
 
   // a congregação antes do saldo de abertura (o r26: dezembro de 2026)
   s = await abrir("local", "notebook", R26);
-  await irMenu(s, "Saldo na Geral");
+  await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
-  ok(t.includes("Quanto Vila Nova tem na Geral como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40")
+  ok(t.includes("O caixa de Vila Nova como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40")
     && t.includes("O extrato de Vila Nova na Geral sem mês É nosso, na Geral R$ 7.228,00 a Geral não pode gastar Com a congregação R$ 410,00")
     && t.includes("10/11 Parte da Geral · repasse 01 a 09/11 recibo nº 2026-0412 − 3.420,00 R$ 2.280,00")
     && t.includes("30/11 Parte da Geral · repasse 20 a 30/11 recibo nº 2026-0461 − 2.190,00 R$ 6.228,00") && !t.includes("Relatório de novembro")
-    && t.includes("Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação.") && t.endsWith("Se faltar, a congregação cobre com a espécie.")
+    && t.includes("Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação.") && t.endsWith("Se faltar, a congregação cobre com a espécie. A despesa comum (paga pela Geral ou reposta) também sai daqui; a fixa, não: sai do relatório do mês, antes da parte da Geral.")
     && !t.includes("O saldo de abertura de"), "local r26: o extrato sem mês e a ajuda ao lado (sem o cartão)", t.slice(0, 400));
   ok(!(await cortados(s.page)).length, "local r26: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
   await fechar(s, "saldo local r26 (notebook)");
 
   s = await abrir("local", "celular", R26);
-  await irMenu(s, "Saldo na Geral");
+  await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
   ok(t.includes("Parte da Geral · repasse 20 a 30/11 30/11 · recibo nº 2026-0461 − 2.190,00"), "local celular r26: a parte da Geral de cada repasse", t.slice(0, 900));
   ok(!(await cortados(s.page)).length, "local celular r26: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
   await fechar(s, "saldo local r26 (celular)");
 
   s = await abrir("local", "celular", R27);
-  await irMenu(s, "Saldo na Geral");
+  await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
   ok(t.startsWith("É nosso, na Geral R$ 8.180,00 a Geral não gasta Com a congregação R$ 260,00 espécie não entregue Vila Nova · o extrato Saldo de abertura 01/01 · conferido pelo Conselho Fiscal 2.450,00"),
     "local celular: as caixas curtas e o extrato, o saldo de abertura primeiro", t.slice(0, 300));
@@ -284,7 +284,7 @@ module.exports = async function provarSaldos(f) {
   ok(t.includes("O saldo de abertura de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf Conferido pelo Conselho Fiscal 07/01 · 2 de 3 É a 1ª linha do extrato."),
     "local celular: o cartão do saldo de abertura, antes da ajuda (#163)", t.slice(-900));
   for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `local celular ${w}: o extrato e o cartão`); }
-  ok((await s.page.evaluate(() => document.body.innerText)).includes("Saldo na Geral"), "local celular: \"Saldo na Geral\" na barra do alto");
+  ok((await s.page.evaluate(() => document.body.innerText)).includes("Caixa da congregação"), "local celular: \"Caixa da congregação\" na barra do alto");
   await fechar(s, "saldo local (celular)");
 
   // ================= #159: novembro reaberto e fechado de novo em 02/12 (a folha corrigida para menos): o acerto da reabertura no extrato =================
@@ -298,14 +298,14 @@ module.exports = async function provarSaldos(f) {
   ok(!(await cortados(s.page)).length, "acerto geral: o título do acerto inteiro, sem reticências", await cortados(s.page));
   await fechar(s, "saldo com o acerto da reabertura (a Geral)");
   s = await abrir("local", "notebook", { ...R26, acerto: true });
-  await irMenu(s, "Saldo na Geral");
+  await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
   ok(t.includes("É nosso, na Geral R$ 7.288,00") && t.includes("02/12 Acerto da reabertura de novembro o relatório refeito + 60,00 R$ 6.788,00"), "acerto local: a congregação vê o acerto no extrato dela", t.slice(0, 900));
   ok(t.includes("Com a congregação falta acertar R$ 100,00") && !t.includes("R$ -100,00") && !t.includes("−R$ 100,00"),
     "acerto local: a espécie negativa é o que falta acertar (o M1 do portão)", t.slice(0, 900));
   await fechar(s, "saldo com o acerto da reabertura (a congregação)");
   s = await abrir("local", "celular", { ...R26, acerto: true });
-  await irMenu(s, "Saldo na Geral");
+  await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
   ok(t.includes("Acerto da reabertura de novembro 02/12 · o relatório refeito + 60,00") && !(await cortados(s.page)).length, "acerto local celular: a linha do acerto inteira", t.slice(0, 900));
   for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `acerto local celular ${w}: o extrato`); }
@@ -313,6 +313,6 @@ module.exports = async function provarSaldos(f) {
 
   // ---- o membro comum não vê o Financeiro ----
   s = await abrir("membro", "notebook");
-  ok(!(await temItem(s.page, "Saldo das congregações")) && !(await temItem(s.page, "Saldo na Geral")) && !pedidos(s.api, P).length, "membro: nem o menu nem o pedido do saldo");
+  ok(!(await temItem(s.page, "Saldo das congregações")) && !(await temItem(s.page, "Caixa da congregação")) && !pedidos(s.api, P).length, "membro: nem o menu nem o pedido do saldo");
   await fechar(s, "saldo membro (notebook)");
 };

@@ -94,7 +94,8 @@ function extrato({ abertura, pix, entregas, partes, acertos = [], despesas = [] 
     } else if (e.tipo === "despesa") {
       saldo -= e.x.valor;
       const quem = e.x.quemPaga === "CONGREGACAO" ? "reposta à congregação" : "a Geral pagou";
-      linhas.push({ tipo: "despesa", de: e.dia, ate: e.dia, titulo: `${e.x.tipo} · ${e.x.detalhe}`, detalhe: quem, detalheLocal: quem, valor: -e.x.valor, saldo });
+      linhas.push({ tipo: "despesa", de: e.dia, ate: e.dia, titulo: `${e.x.tipo} · ${e.x.detalhe}`, detalhe: quem, detalheLocal: quem, valor: -e.x.valor, saldo,
+        despesa: { id: e.x.id, tipo: e.x.tipo, quemPaga: e.x.quemPaga } });
     } else if (e.tipo === "acerto") {
       saldo += e.x.valor;
       linhas.push({ tipo: "acerto", de: e.dia, ate: e.dia, titulo: `Acerto da reabertura de ${L.nomeDoMes(e.x.mes)}`,

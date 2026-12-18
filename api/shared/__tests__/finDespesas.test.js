@@ -235,6 +235,24 @@ describe("o texto da situação (as etiquetas do desenho)", () => {
   });
 });
 
+describe("o caixa na tela das despesas (o desenho r38): a paga inteira e a linha da última despesa", () => {
+  // Vila Nova: tinha R$ 150,00; a luz de R$ 180,00, paga inteira pela Geral, deixou o caixa em −R$ 30,00; a limpeza reposta antes cabia no caixa
+  const LINHAS = [
+    { tipo: "pix", valor: 20000, saldo: 20000 },
+    { tipo: "despesa", valor: -5000, saldo: 15000, despesa: { id: 104, tipo: "Limpeza", quemPaga: "CONGREGACAO" } },
+    { tipo: "despesa", valor: -18000, saldo: -3000, despesa: { id: 105, tipo: "Luz", quemPaga: "GERAL" } }
+  ];
+  test("paga inteira: a despesa que deixou o caixa negativo (a Geral pagou a conta toda, além do caixa)", () => {
+    expect([...d.pagasInteiras(LINHAS)]).toEqual([105]);
+    expect([...d.pagasInteiras([])]).toEqual([]);
+  });
+  test("a linha do cartão do caixa: o tipo, quem pagou e se foi inteira", () => {
+    expect(d.tituloNoCaixa(LINHAS[2])).toBe("Luz, paga inteira pela Geral");
+    expect(d.tituloNoCaixa(LINHAS[1])).toBe("Limpeza, reposta pela Geral");
+    expect(d.tituloNoCaixa({ tipo: "despesa", valor: -9000, saldo: -1000, despesa: { id: 9, tipo: "Gás", quemPaga: "CONGREGACAO" } })).toBe("Gás, reposta inteira pela Geral");
+  });
+});
+
 describe("os tipos (a lista da Tesouraria Geral) e o valor do Presidente", () => {
   test("o tipo novo: o nome (até 40) e o exemplo (até 80, opcional); o nome que já existe não entra", () => {
     expect(d.validarTipoNovo({ nome: " Dedetização ", exemplo: " a visita do mês " }, { nomes: ["Luz", "Água"] }))

@@ -7,7 +7,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 ## 18/12/2026
 
 Foram à produção o juntar fichas (PR #189), um conserto de testes (PR #191), a Estrutura no celular (PR #190), uma proteção
-da gravação (PR #203) e o aviso de Lançamentos (PR #193).
+da gravação (PR #203), o aviso de Lançamentos (PR #193) e a entrada
+de quem teve um cargo que acabou (PR #210).
+
+- **Entrada (#207):** quem teve um cargo que já acabou volta a entrar como membro, com a mesma senha de sempre; só a medida
+  cautelar com o acesso suspenso continua barrando.
 
 - **Lançamentos diz por que não se lança (#187):** a congregação sem bloco de recibo vê o recado com o caminho (pedir à Tesouraria
   Geral; a Geral entrega pelo livro de entrada e saída ou, sem nenhum bloco no sistema, começa pelo lote da gráfica), e, até

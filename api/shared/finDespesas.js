@@ -161,6 +161,12 @@ function caixaPermite({ jeito, caixa }) {
   if (jeito === "FIXA" || caixa > 0) return { ok: true };
   return { ok: false, mensagem: caixa === 0 ? MSG.CAIXA_ZERADO : MSG.CAIXA_NEGATIVO };
 }
+/** em espécie, do caixa único da Geral (a resposta de 18/12/2026): só com a espécie que está lá agora (centavos) */
+function especiePermite({ especie, valor }) {
+  if (especie >= valor) return { ok: true };
+  const ha = especie > 0 ? `há R$ ${L.reais(especie)} em espécie` : "não há espécie";
+  return { ok: false, mensagem: `No caixa da Geral ${ha}: não dá para pagar R$ ${L.reais(valor)} em espécie. Pague pela conta geral (Pix).` };
+}
 /** como fica o caixa depois da comum paga inteira: o saldo e o que fica a recompor */
 const contaDoCaixa = ({ caixa, valor }) => ({ depois: caixa - valor, aRecompor: Math.max(0, valor - caixa) });
 
@@ -233,5 +239,5 @@ function validarLimite(dados) {
 module.exports = {
   SITUACOES, QUEM_PAGA, JEITOS, PAGO_DE, MAX_DETALHE, MAX_MOTIVO, MAX_TIPO, MAX_EXEMPLO, DIA_DO_PRAZO, MSG,
   prazoDoMes, mesDaDespesa, validarCadastro, proximaDaSerie, validarConferir, validarAceite, vaiAoPresidente, situacaoDoAceite, lerMotivo,
-  caixaPermite, contaDoCaixa, validarPagamento, podeNaSituacao, faltaNota, situacaoTexto, validarTipoNovo, validarLimite
+  caixaPermite, especiePermite, contaDoCaixa, validarPagamento, podeNaSituacao, faltaNota, situacaoTexto, validarTipoNovo, validarLimite
 };

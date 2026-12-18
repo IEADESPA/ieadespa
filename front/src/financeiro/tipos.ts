@@ -536,9 +536,10 @@ export interface DadosDoRecibo {
 
 // ---- o caixa único (parte 6; rodada 21, "r21-caixa", opção 1: só da Tesouraria Geral, em 4 passos) ----
 
-/** uma linha do livro do caixa: o repasse aceito (a espécie entregue e o Pix) ou a espécie que virou Pix (a espécie desce, o Pix sobe) */
+/** uma linha do livro do caixa: o repasse aceito (a espécie entregue e o Pix), a espécie que virou Pix (a espécie desce, o Pix sobe) ou a despesa
+ *  da congregação paga (ou reposta) em espécie pela Tesouraria Geral (#137: a espécie desce; sem `congregacao`, que não é "de onde veio") */
 export interface LinhaCaixa {
-  readonly tipo: "repasse" | "virada";
+  readonly tipo: "repasse" | "virada" | "despesa";
   readonly id: number;
   readonly em: string;
   /** "15h42" (Brasília) */

@@ -6,6 +6,8 @@
 // - VIRAR PIX: a espécie toda do caixa vira Pix, com a foto do comprovante (guardada antes, no container privado; se a anotação não vingar, o
 //   arquivo sai de novo). Uma por vez (a trava de aplicação "fin-caixa"); o valor da tela tem de ser a espécie de agora (senão, conflito).
 // - O COMPROVANTE: o endereço assinado e curto da foto, só para a Tesouraria Geral.
+// - A DESPESA paga (ou reposta) em ESPÉCIE (#137, a resposta de 18/12/2026; migração 219): sai do caixa único, e a linha entra no livro do dia. O
+//   pagar dela (shared/finDespesasDb.js) pega a mesma trava "fin-caixa" e confere a espécie de agora.
 const { sql } = require("./db");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { hojeBrasilia } = require("./dataBrasilia");
@@ -18,11 +20,12 @@ const repasses = require("./finRepasses");
 const c = (v) => L.centavosDoBanco(v) || 0;
 const RX_COMPROVANTE = /^cxa-\d{10,16}-[a-z0-9]{1,16}$/;
 
-/** a espécie no caixa: a entregue nos repasses aceitos menos a que virou Pix */
+/** a espécie no caixa: a entregue nos repasses aceitos menos a que virou Pix e a das despesas pagas em espécie */
 async function especieNoCaixa(pedirSql) {
   const x = (await pedirSql().query(`
-    SELECT (SELECT SUM(Entregue) FROM FinRepasses WHERE Situacao = 'ACEITO') AS Entregue, (SELECT SUM(Valor) FROM FinCaixaViradas) AS Virou`)).recordset[0];
-  return c(x.Entregue) - c(x.Virou);
+    SELECT (SELECT SUM(Entregue) FROM FinRepasses WHERE Situacao = 'ACEITO') AS Entregue, (SELECT SUM(Valor) FROM FinCaixaViradas) AS Virou,
+           (SELECT SUM(Valor) FROM FinDespesas WHERE Situacao = N'PAGA' AND PagoDe = N'ESPECIE') AS Despesas`)).recordset[0];
+  return c(x.Entregue) - c(x.Virou) - c(x.Despesas);
 }
 
 /** o livro de um dia de Brasília */
@@ -32,12 +35,17 @@ async function livroDoDia(pedirSql, dia) {
     SELECT r.RepasseId, r.AceitoEm, r.Entregue, r.Pix, r.Especie, r.ReciboAno, r.ReciboNumero, cg.Nome AS Congregacao, m.Nome AS Quem
     FROM FinRepasses r JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId LEFT JOIN MembroReferencia m ON m.MembroId = r.MandadoPor
     WHERE r.Situacao = 'ACEITO' AND r.AceitoEm >= @de AND r.AceitoEm < @ate;
-    SELECT ViradaId, AnotadoEm, Valor, Como FROM FinCaixaViradas WHERE AnotadoEm >= @de AND AnotadoEm < @ate;`);
-  const [reps, virs] = r.recordsets;
+    SELECT ViradaId, AnotadoEm, Valor, Como FROM FinCaixaViradas WHERE AnotadoEm >= @de AND AnotadoEm < @ate;
+    SELECT d.DespesaId, d.PagoEm, d.Valor, d.QuemPaga, cg.Nome AS Congregacao, t.Nome AS Tipo
+    FROM FinDespesas d JOIN Congregacoes cg ON cg.CongregacaoId = d.CongregacaoId JOIN FinDespesaTipos t ON t.TipoId = d.TipoId
+    WHERE d.Situacao = N'PAGA' AND d.PagoDe = N'ESPECIE' AND d.PagoEm >= @de AND d.PagoEm < @ate;`);
+  const [reps, virs, desps] = r.recordsets;
   return regra.livro(
     reps.map((x) => ({ id: Number(x.RepasseId), em: new Date(x.AceitoEm).toISOString(), congregacao: x.Congregacao, quem: x.Quem || null,
       recibo: repasses.numeroDoRecibo(Number(x.ReciboAno), Number(x.ReciboNumero)), entregue: c(x.Entregue), pix: c(x.Pix), especie: c(x.Especie) })),
-    virs.map((x) => ({ id: Number(x.ViradaId), em: new Date(x.AnotadoEm).toISOString(), como: x.Como, valor: c(x.Valor) })));
+    virs.map((x) => ({ id: Number(x.ViradaId), em: new Date(x.AnotadoEm).toISOString(), como: x.Como, valor: c(x.Valor) })),
+    (desps || []).map((x) => ({ id: Number(x.DespesaId), em: new Date(x.PagoEm).toISOString(), congregacao: x.Congregacao, tipo: x.Tipo, valor: c(x.Valor),
+      repor: x.QuemPaga === "CONGREGACAO" })));
 }
 
 async function painel(pool) {

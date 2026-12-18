@@ -135,6 +135,19 @@ describe("a Tesouraria Geral aceita: comum ou fixa; acima do valor do Presidente
   });
 });
 
+describe("em espécie, do caixa único da Geral (a resposta de 18/12/2026): só com a espécie que está lá", () => {
+  test("a luz de R$ 180,00 com R$ 1.100,00 em espécie no caixa: paga; com R$ 180,00 exatos, também", () => {
+    expect(d.especiePermite({ especie: 110000, valor: 18000 })).toEqual({ ok: true });
+    expect(d.especiePermite({ especie: 18000, valor: 18000 })).toEqual({ ok: true });
+  });
+  test("com menos espécie que a conta (ou nenhuma): recusa, com o que há, e pede a conta geral", () => {
+    expect(d.especiePermite({ especie: 15000, valor: 18000 })).toEqual({ ok: false,
+      mensagem: "No caixa da Geral há R$ 150,00 em espécie: não dá para pagar R$ 180,00 em espécie. Pague pela conta geral (Pix)." });
+    expect(d.especiePermite({ especie: 0, valor: 18000 })).toEqual({ ok: false,
+      mensagem: "No caixa da Geral não há espécie: não dá para pagar R$ 180,00 em espécie. Pague pela conta geral (Pix)." });
+  });
+});
+
 describe("o caixa da congregação: com saldo, paga a conta inteira; zerado ou negativo, a comum espera", () => {
   test("a luz de R$ 180,00 com R$ 150,00 no caixa: paga, e o caixa fica em −R$ 30,00, a recompor", () => {
     expect(d.caixaPermite({ jeito: "COMUM", caixa: 15000 })).toEqual({ ok: true });

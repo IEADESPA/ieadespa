@@ -4,13 +4,16 @@
 // - O escopo: a rota confere a congregação pedida; aqui, todo ato e toda leitura de UMA despesa (pelo id ou pela série) da congregação ou da área
 //   conferem a congregação dela com auth.estaNoEscopo. Fora do escopo e o que não existe têm a mesma resposta ({ naoExiste }: a rota responde 404).
 //   Os atos da Tesouraria Geral e do Presidente vêm de quem a rota já conferiu que é da Geral (vê todas).
-// - Cada ato numa transação curta, com SET XACT_ABORT ON (finBlocosDb.pedidoNaTransacao), um pedido por vez, e desfazerTransacao no erro (a regra 7
+// - Cada ato numa transação curta, com SET XACT_ABORT ON (finBlocosDb.pedidoNaTransacao), um pedido por vez, e o shared/transacao.js no fim (a regra 7
 //   do api/CLAUDE.md). A linha da despesa é lida com UPDLOCK e a gravação repete a situação esperada no WHERE.
 // - O pagar (a comum) lê o caixa da congregação DENTRO da transação (finSaldosDb.livros com o pedido dela), com uma trava de aplicação por
 //   congregação: dois pagamentos da mesma congregação não leem o mesmo caixa ao mesmo tempo.
+// - O pagar em ESPÉCIE (a resposta de 18/12/2026) sai do caixa único da Geral: pega a trava "fin-caixa" (a mesma do "virar Pix") e só paga com a espécie
+//   que está lá agora (finCaixaDb.especieNoCaixa, com o pedido da transação).
 // - A nota e o comprovante sobem para o container privado depois de o pedido ser conferido e somem se a transação não grava.
 // - Toda ação grava a trilha (AuditLog, na mesma transação). O que é do contador não sai daqui (só a Geral vê, no Contador).
-const { sql, desfazerTransacao } = require("./db");
+const { sql } = require("./db");
+const { desfazerTransacao, fecharTransacao } = require("./transacao");
 const auth = require("./auth");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
@@ -22,6 +25,7 @@ const L = require("./finLancamentos");
 const regra = require("./finDespesas");
 const saldos = require("./finSaldos");
 const saldosDb = require("./finSaldosDb");
+const caixaDb = require("./finCaixaDb");
 const storage = require("./storage");
 
 const RX_NOTA = /^dsn-\d{10,16}-[a-z0-9]{1,16}$/;
@@ -31,6 +35,7 @@ const TETO_LISTA = 300;
 const NAO_EXISTE = Object.freeze({ sucesso: false, naoExiste: true });
 const MSG = Object.freeze({
   CAIXA_OCUPADO: "Outro pagamento desta congregação está sendo gravado agora. Tente de novo.",
+  ESPECIE_OCUPADA: "Outra anotação do caixa da Geral está sendo feita agora. Tente de novo.",
   MES_FECHADO: "Este mês já foi fechado pelo Conselho Fiscal: anote o pagamento com um dia do mês aberto.",
   SEM_PROXIMA: "Não há despesa desta série para conferir agora.",
   NAO_REPETE: "Esta despesa não repete todo mês.",
@@ -45,19 +50,19 @@ const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const quando = (v) => (v ? new Date(v).toISOString() : null);
 const reais = (v) => (v < 0 ? `−R$ ${L.reais(-v)}` : `R$ ${L.reais(v)}`);
 
-/** a transação do ato: o resultado com sucesso false desfaz (nada fica pela metade); o erro desfaz e sobe */
+/** a transação do ato: o resultado com sucesso false desfaz (nada fica pela metade); o erro desfaz e sobe; o commit recusado também desfaz e sobe */
 async function emTransacao(pool, fazer) {
   const t = new sql.Transaction(pool);
   await t.begin();
+  let r;
   try {
-    const r = await fazer(() => pedidoNaTransacao(t), t);
-    if (r && r.sucesso === false) await desfazerTransacao(t);
-    else await t.commit();
-    return r;
+    r = await fazer(() => pedidoNaTransacao(t), t);
   } catch (e) {
     await desfazerTransacao(t);
     throw e;
   }
+  await fecharTransacao(t, !(r && r.sucesso === false));
+  return r;
 }
 /** sobe o arquivo (quando há) e faz o ato; se o ato não gravar, o arquivo some */
 async function comArquivo(anexo, guardar, apagar, fazer) {
@@ -476,6 +481,12 @@ async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeAr
       if (!pode.ok) return { sucesso: false, conflito: true, mensagem: pode.mensagem };
       conta = { caixa, ...regra.contaDoCaixa({ caixa, valor }) };
     }
+    // em espécie, sai do caixa único da Geral (a resposta de 18/12/2026): a mesma trava do "virar Pix" (shared/finCaixaDb.js), e só com a espécie de agora
+    if (v.de === "ESPECIE") {
+      if (!(await obterTrava(pedir, "fin-caixa"))) return { sucesso: false, conflito: true, mensagem: MSG.ESPECIE_OCUPADA };
+      const pode = regra.especiePermite({ especie: await caixaDb.especieNoCaixa(pedir), valor });
+      if (!pode.ok) return { sucesso: false, mensagem: pode.mensagem };
+    }
     await pedir().input("id", sql.Int, id).input("por", sql.Int, por).input("dia", sql.Date, v.dia).input("de", sql.NVarChar(12), v.de)
       .input("cn", sql.NVarChar(60), blob).input("ct", sql.NVarChar(40), blob ? comprovante.tipo : null).input("ca", sql.NVarChar(120), blob ? nomeArquivo : null)
       .query(`
@@ -485,7 +496,8 @@ async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeAr
     const repor = x.QuemPaga === "CONGREGACAO";
     await auditar(t, por, id, repor ? "FIN_DESPESA_REPOR" : "FIN_DESPESA_PAGAR", { situacao: "ACEITA", caixa: conta ? conta.caixa : null },
       { situacao: "PAGA", valor, dia: v.dia, de: v.de, jeito: x.Jeito, caixaDepois: conta ? conta.depois : null, comprovante: blob ? nomeArquivo : null });
-    const feito = repor ? `Reposição anotada: ${reais(valor)} a ${x.Congregacao}.` : `Pagamento anotado: ${reais(valor)}.`;
+    const especie = v.de === "ESPECIE" ? ", em espécie, do caixa da Geral" : "";
+    const feito = repor ? `Reposição anotada: ${reais(valor)} a ${x.Congregacao}${especie}.` : `Pagamento anotado: ${reais(valor)}${especie}.`;
     const caixaMsg = !conta ? " A fixa sai do relatório do mês, antes da parte da Geral."
       : ` O caixa de ${x.Congregacao} ficou em ${reais(conta.depois)}${conta.aRecompor ? ", a recompor com o que entrar" : ""}.`;
     return { sucesso: true, situacao: "PAGA", caixa: conta ? conta.depois : null, aRecompor: conta ? conta.aRecompor : 0, mensagem: `${feito}${caixaMsg}` };

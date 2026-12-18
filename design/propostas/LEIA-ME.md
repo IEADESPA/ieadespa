@@ -10,6 +10,9 @@ Tudo aqui é **público**: só nomes e números de mentira, nenhum dado de membr
 
 | Arquivo | O que é |
 | --- | --- |
+| `propostas-r38/index.html` | A página da **rodada 38** (18/12/2026: as despesas da congregação, Financeiro 2ª leva, issue #137: o cadastro, o acompanhar, a fila da Tesouraria Geral, os tipos de despesa e o valor do Presidente, e onde a despesa aparece depois), 148 KB, só com a 38. Gerada; não editar à mão |
+| `r38-despesas.js`, `r38-geral.js`, `r38-lista.js` | As 5 telas da 38 (19 perfis, 38 desenhos), as 4 perguntas e as explicações. Reaproveitam as peças da 37 (`r37T`, `r37Pergunta`, `r37Campo`) |
+| `montar-r38.js`, `conferir-r38.js` | Montam a 38 a partir da página da 37 e conferem cada desenho (0 problema) |
 | `propostas-r37/index.html` | A página da **rodada 37** (08/12/2026: só as telas que nunca tiveram desenho aprovado, antes de construir: fichas repetidas (#109), o endereço e o site da congregação (#87 F2), criar a senha pelo link do e-mail (#120), "+ Modelo novo" do termo (#87 F4), o relatório do mês fechado e Minhas contribuições (Financeiro, incremento 11)), 190 KB, só com a 37. Gerada; não editar à mão |
 | `r37-base.js` | As peças novas da 37 (`r37T`, a pergunta de regra de dinheiro no alto da tela `r37Pergunta`, abas, pílulas, campo, caixa) |
 | `r37-repetidas.js`, `r37-endereco.js`, `r37-senha.js`, `r37-modelo.js`, `r37-financeiro.js` | As 6 telas da 37 (28 perfis, 56 desenhos); o Financeiro traz as 2 telas (relatório e contribuições) e as 4 perguntas de dinheiro |
@@ -77,6 +80,7 @@ nunca dentro do desenho: o que está no desenho é o que o construtor faz.
 
 ## Publicar
 
+- **A página da rodada 38** (as despesas da congregação, #137): `https://claude.ai/artifact/RgQiUpFB6AEubHQNe1z1qu` ("Propostas de tela · rodada 38", slug c7dbf329-…), criada em 18/12/2026 com o `logo.png` e o banco `db` declarado (gravar e apagar testados na coleção `escolhas`; ids `r38-*` e `geral-r38`).
 - **A página da rodada 37** (as telas sem desenho, antes de construir): `https://claude.ai/artifact/JHrrReUGP2d3wSp52AUwNs` ("Propostas de tela · rodada 37"), publicada em 08/12/2026 com o `logo.png` e o banco (`db`) das escolhas (ids `r37-*` e `geral-r37`; testado: gravar e apagar). Fontes: `r37-*.js`, `montar-r37.js` e `conferir-r37.js` (56 desenhos, 0 problema).
 - **A página da rodada 36, a ÚLTIMA de telas novas**: `https://claude.ai/artifact/XvrTGUH4v34BgVnMHFRaQY` ("Propostas de tela · rodada 36"), publicada em 27/11/2026 com o `logo.png` junto e o banco (`db`) das escolhas (ids `r36-*` e `geral-r36`; testado: gravar e apagar). Fontes: `r36-*.js`, `montar-r36.js` e `conferir-r36.js` (44 desenhos, 0 problema); uma r37 só existe para revisar uma tela da 36 que ele reprovar.
 - **A página da rodada 35**: `https://claude.ai/artifact/G6iCv25ZBDB6bcK9pjYHYC` ("Propostas de tela · rodada 35"), publicada em 26/11/2026, com o banco (`db`) das escolhas (ids `r35-*` e `geral-r35`).

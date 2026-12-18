@@ -1,21 +1,22 @@
 // FinDespesas (FASE 10, Financeiro, a 2ª leva, issue #137, 18/12/2026) — AS DESPESAS DA CONGREGAÇÃO (migração 219; regra em shared/finDespesas.js,
 // consultas e atos em shared/finDespesasDb.js). Desenho aprovado: rodada 38 (18/12/2026), as 5 telas, versão única.
-//  GET  financeiro/despesas?congregacaoId=&mes=       (financeiro, no escopo) a congregação: o caixa, as despesas do mês e as que andam, as que repetem e
+//  GET  financeiro/despesas?congregacaoId=&mes=       (despesas, no escopo) a congregação: o caixa, as despesas do mês e as que andam, as que repetem e
 //                                                     as que nasceram para conferir; a de quem tem uma só vem sozinha
-//  GET  financeiro/despesas/area?mes=                 (financeiro, no escopo) a área acompanha as congregações dela
+//  GET  financeiro/despesas/area?mes=                 (despesas, no escopo) a área acompanha as congregações dela
 //  GET  financeiro/despesas/fila                      (só a Geral) para aceitar, no Presidente, para pagar ou repor, e as feitas no ano
-//  GET  financeiro/despesas/ver?id=                   (financeiro, no escopo) uma despesa por inteiro, com a trilha
-//  GET  financeiro/despesas/nota?id= | comprovante?id= (financeiro, no escopo) o endereço curto da nota ou do comprovante
+//  GET  financeiro/despesas/ver?id=                   (despesas, no escopo) uma despesa por inteiro, com a trilha
+//  GET  financeiro/despesas/nota?id= | comprovante?id= (despesas, no escopo) o endereço curto da nota ou do comprovante
 //  POST financeiro/despesas/cadastrar {congregacaoId?, tipoId, detalhe, valor, dia, quemPaga, repete, nota?}    (a congregação, ou a área por ela)
 //  POST financeiro/despesas/conferir  {serieId, valor, dia?, repete?, nota?}   (a congregação, ou a área) a que nasceu, conferida e mandada
 //  POST financeiro/despesas/nao-houve {serieId}  ·  anexar-nota {id, nota}  ·  tirar-repeticao {id}            (a congregação, ou a área)
 //  POST financeiro/despesas/aceitar {id, jeito} · nao-aceitar {id, motivo} · pagar {id, dia?, de, comprovante?} (só a Tesouraria Geral)
 //  POST financeiro/despesas/autorizar {id} (com a confirmação reforçada) · nao-autorizar {id, motivo}          (só o Presidente)
-//  GET  financeiro/despesas/tipos                     (financeiro) a lista para escolher (a Geral: todos, com o uso no ano)
+//  GET  financeiro/despesas/tipos                     (despesas, ou a Geral) a lista para escolher (a Geral: todos, com o uso no ano)
 //  POST financeiro/despesas/tipo-novo {nome, exemplo?} · tipo-desligar {id, motivo} · tipo-ligar {id}          (só a Tesouraria Geral)
 //  GET  financeiro/despesas/limite                    (só a Geral) o valor que leva a despesa ao Presidente, com as mudanças
 //  POST financeiro/despesas/limite {valor}            (só o Presidente, com a confirmação reforçada)
 // Fora do escopo e o que não existe têm a mesma resposta (404). O que é do contador não está aqui: só a Geral vê (a observação dele de 18/12).
+// A congregação e a área entram com a permissão própria "despesas" (ou "despesas_ver", só ler; migração 507), que não abre o Financeiro; a Geral, com o Financeiro.
 const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
 const { ehGeral, congregacaoNoEscopo } = require("../shared/escopoRotas");
@@ -60,14 +61,22 @@ const guardarComprovante = () => ({ guardar: storage.salvarComprovanteDespesa, a
 module.exports = comConflito(async function (context, req) {
   const acao = String((context.bindingData && context.bindingData.acao) || "");
   const metodo = String(req.method || "GET").toUpperCase();
-  // a porta vem antes de tudo: sem sessão é 401 e sem a permissão é 403, mesmo numa ação que não existe (a rota não serve de sonda)
-  const usuario = auth.exigirPermissao(req, context, "financeiro");
-  if (!usuario) return;
-  const geral = ehGeral(usuario);
-  // quem cadastra: a congregação, ou a área em nome de uma congregação dela (a região, o quadrante e o distrito acompanham; a Geral aceita e paga)
-  const cadastra = !geral && (usuario.nivel === "CONGREGACAO" || usuario.nivel === "AREA");
-  const pelaArea = usuario.nivel === "AREA";
-  const por = Number(usuario.membroId);
+  // a porta vem antes de tudo: sem sessão é 401 e sem a permissão é 403, mesmo numa ação que não existe (a rota não serve de sonda). Duas chaves: o
+  // Financeiro da Geral (aceitar, pagar, os tipos, o valor do Presidente) e a permissão própria das despesas (a resposta de 18/12/2026: a Geral liga
+  // "despesas" ou "despesas_ver" em cada cargo pela tela "Perfis de acesso"), que não abre o Financeiro. Num GET, o "só ver" de cada uma vale.
+  const sessao = auth.exigirAlgumaPermissao(req, context, ["financeiro", "despesas"]);
+  if (!sessao) return;
+  const daGeral = auth.visaoDaPermissao(sessao, "financeiro");
+  const geral = !!daGeral && ehGeral(daGeral);
+  // fora da Geral, o escopo é o da permissão das despesas (nunca o somado de outro cargo): o tesoureiro só com o Financeiro não entra aqui
+  const usuario = geral ? daGeral : auth.visaoDaPermissao(sessao, "despesas");
+  if (!usuario) return erro(context, 403, "Você não tem permissão para isso. Fale com quem administra as Permissões.");
+  // quem cadastra: a congregação, ou a área em nome de uma congregação dela, com a permissão de verdade (o "despesas_ver" só lê); a região, o quadrante
+  // e o distrito acompanham; a Geral aceita e paga
+  const paraAgir = geral ? null : auth.visaoParaAgir(sessao, "despesas");
+  const cadastra = !!paraAgir && (paraAgir.nivel === "CONGREGACAO" || paraAgir.nivel === "AREA");
+  const pelaArea = cadastra && paraAgir.nivel === "AREA";
+  const por = Number(sessao.membroId);
   const q = req.query || {};
 
   // a congregação pedida, no escopo (a de quem tem uma só vem sozinha); null quando há várias e nenhuma foi escolhida; false fora do escopo

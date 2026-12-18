@@ -1,7 +1,9 @@
 // A rota das DESPESAS DA CONGREGAÇÃO (issue #137, a 2ª leva do Financeiro; desenho r38, aprovado em 18/12/2026): a porta, quem pode cada ato e o
 // que vai ao banco. O banco é simulado (as consultas e os atos estão em finDespesasDb, provados no e2e do LocalDB): aqui se prova que
-// - sem sessão é 401 e sem o Financeiro é 403, mesmo numa ação que não existe (a rota não serve de sonda);
-// - quem só VÊ o Financeiro lê, mas não grava;
+// - sem sessão é 401 e sem o Financeiro nem as Despesas é 403, mesmo numa ação que não existe (a rota não serve de sonda);
+// - quem cadastra tem a permissão própria "despesas" (a resposta de 18/12: a Geral liga em cada cargo pela tela "Perfis de acesso"), sem o
+//   Financeiro; o tesoureiro só com o Financeiro não entra; quem só VÊ as despesas ("despesas_ver") lê, mas não grava; os atos da Geral pedem o
+//   Financeiro da Geral (o "só ver" dele lê a fila, não aceita);
 // - a congregação e a área cadastram (a área em nome de uma congregação dela); a Geral aceita e paga, mas não cadastra; o Presidente autoriza
 //   (com a confirmação reforçada) e só ele muda o valor que leva a despesa a ele;
 // - fora do escopo e o que não existe têm o mesmo 404, sem nada ir ao banco; o lixo no id também;
@@ -43,9 +45,11 @@ const rota = require("../../FinDespesas/index.js");
 let n = 0;
 const sessao = (permissoes, extra = {}) => auth.reassinarSessao({ membroId: 81234, sid: `desp-${++n}`, nome: "Pessoa de Teste", via: "SENHA",
   nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"], permissoes, ...extra });
-const LOCAL = () => sessao(["financeiro"]);
-const AREA = () => sessao(["financeiro"], { nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Monte Sião"] });
-const REGIAO = () => sessao(["financeiro"], { nivel: "REGIAO", escopoCongregacoes: ["Vila Nova", "Monte Sião", "Liberdade"] });
+const LOCAL = () => sessao(["financeiro", "despesas"]);
+// o dirigente: o cadastro, a Estrutura e as despesas, sem o Financeiro (não lança dízimo)
+const DIRIGENTE = () => sessao(["pessoas", "estrutura", "despesas"]);
+const AREA = () => sessao(["financeiro", "despesas"], { nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Monte Sião"] });
+const REGIAO = () => sessao(["financeiro", "despesas"], { nivel: "REGIAO", escopoCongregacoes: ["Vila Nova", "Monte Sião", "Liberdade"] });
 const GERAL = (extra = {}) => sessao(["financeiro"], { membroId: 60001, nivel: "GLOBAL", escopoCongregacoes: "TODAS", ...extra });
 const FATOR = () => ({ fator: { via: "CHAVE", em: Date.now() } });
 const PRESIDENTE = (comFator = true) => GERAL({ membroId: 70001, ...(comFator ? FATOR() : {}) });
@@ -71,7 +75,7 @@ describe("a porta da rota das despesas (#137)", () => {
     expect((await chamar("GET", "", null)).status).toBe(401);
     expect((await chamar("POST", "nao-existe", null, { body: {} })).status).toBe(401);
   });
-  test("sem o Financeiro: 403 em tudo, mesmo numa ação que não existe, e nada vai ao banco", async () => {
+  test("sem o Financeiro nem as Despesas: 403 em tudo, mesmo numa ação que não existe, e nada vai ao banco", async () => {
     const t = sessao(["pessoas"]);
     for (const [m, a] of [["GET", ""], ["GET", "fila"], ["POST", "cadastrar"], ["POST", "pagar"], ["POST", "nao-existe"], ["GET", "nao-existe"]]) {
       expect((await chamar(m, a, t, { body: LUZ })).status).toBe(403);
@@ -83,9 +87,26 @@ describe("a porta da rota das despesas (#137)", () => {
     expect((await chamar("POST", "nao-existe", LOCAL(), { body: {} })).status).toBe(404);
     expect((await chamar("DELETE", "", LOCAL())).status).toBe(404);
   });
-  test("quem só VÊ o Financeiro lê o painel, mas não cadastra (403, nada vai ao banco)", async () => {
-    const t = sessao(["financeiro_ver"]);
-    expect((await chamar("GET", "", t)).status).toBe(200);
+  test("o tesoureiro da congregação só com o Financeiro (o perfil sem as Despesas): 403 em tudo, mesmo numa ação que não existe", async () => {
+    const t = sessao(["financeiro"]);
+    for (const [m, a] of [["GET", ""], ["GET", "area"], ["GET", "tipos"], ["GET", "ver"], ["POST", "cadastrar"], ["POST", "nao-existe"], ["GET", "nao-existe"]]) {
+      expect([m, a, (await chamar(m, a, t, { body: LUZ, query: { id: "7" } })).status]).toEqual([m, a, 403]);
+    }
+    expect(db.painel).not.toHaveBeenCalled();
+    expect(db.ver).not.toHaveBeenCalled();
+    nenhumAtoNoBanco();
+  });
+  test("o dirigente só com as Despesas (sem o Financeiro) lê o painel e cadastra a luz", async () => {
+    const g = await chamar("GET", "", DIRIGENTE());
+    expect([g.status, g.body.cadastra]).toEqual([200, true]);
+    const r = await chamar("POST", "cadastrar", DIRIGENTE(), { body: LUZ });
+    expect(r.status).toBe(201);
+    expect(db.cadastrar.mock.calls[0][1]).toMatchObject({ congregacaoId: 11, por: 81234, pelaArea: false });
+  });
+  test("quem só VÊ as despesas lê o painel (sem cadastrar), mas não grava (403, nada vai ao banco)", async () => {
+    const t = sessao(["despesas_ver"]);
+    const g = await chamar("GET", "", t);
+    expect([g.status, g.body.cadastra]).toEqual([200, false]);
     expect(db.painel).toHaveBeenCalledTimes(1);
     for (const a of ["cadastrar", "conferir", "nao-houve", "anexar-nota", "tirar-repeticao"]) expect((await chamar("POST", a, t, { body: LUZ })).status).toBe(403);
     nenhumAtoNoBanco();
@@ -235,6 +256,22 @@ describe("a Tesouraria Geral aceita e paga; o Presidente autoriza", () => {
     expect((await chamar("POST", "pagar", GERAL(), { body: { id: 7, de: "CONTA_GERAL", comprovante: { tipo: "image/gif", base64: "R0lG" } } })).status).toBe(422);
     expect(db.pagar).toHaveBeenCalledTimes(2);
   });
+  test("quem só VÊ o Financeiro na Geral (o Secretário Geral) lê a fila, e não aceita, não recusa nem paga (403)", async () => {
+    const t = GERAL({ permissoes: ["financeiro_ver"] });
+    expect((await chamar("GET", "fila", t)).status).toBe(200);
+    for (const [a, corpo] of [["aceitar", { id: 7, jeito: "COMUM" }], ["nao-aceitar", { id: 7, motivo: "sem nota" }], ["pagar", { id: 7, de: "CAIXA" }]]) {
+      expect((await chamar("POST", a, t, { body: corpo })).status).toBe(403);
+    }
+    nenhumAtoNoBanco();
+  });
+  test("a caixinha das despesas num papel da Geral (sem o Financeiro) não faz os atos da Geral nem cadastra (403)", async () => {
+    const t = GERAL({ permissoes: ["despesas"] });
+    expect((await chamar("GET", "fila", t)).status).toBe(403);
+    for (const [a, corpo] of [["aceitar", { id: 7, jeito: "COMUM" }], ["pagar", { id: 7, de: "CAIXA" }], ["cadastrar", { ...LUZ, congregacaoId: 11 }]]) {
+      expect((await chamar("POST", a, t, { body: corpo })).status).toBe(403);
+    }
+    nenhumAtoNoBanco();
+  });
   test("o id de lixo nos atos da Geral é 404, sem ir ao banco", async () => {
     for (const a of ["aceitar", "nao-aceitar", "pagar", "autorizar", "nao-autorizar"]) {
       expect((await chamar("POST", a, PRESIDENTE(), { body: { id: "7;DELETE", jeito: "COMUM", motivo: "x", de: "ESPECIE" } })).status).toBe(404);
@@ -257,9 +294,11 @@ describe("a Tesouraria Geral aceita e paga; o Presidente autoriza", () => {
 });
 
 describe("os tipos de despesa e o valor do Presidente", () => {
-  test("a lista de tipos: quem tem o Financeiro lê (a congregação escolhe dela)", async () => {
+  test("a lista de tipos: quem tem as Despesas lê (a congregação escolhe dela), e a Geral", async () => {
     expect((await chamar("GET", "tipos", LOCAL())).status).toBe(200);
-    expect((await chamar("GET", "tipos", sessao(["financeiro_ver"]))).status).toBe(200);
+    expect((await chamar("GET", "tipos", DIRIGENTE())).status).toBe(200);
+    expect((await chamar("GET", "tipos", sessao(["despesas_ver"]))).status).toBe(200);
+    expect((await chamar("GET", "tipos", GERAL())).status).toBe(200);
   });
   test("tipo novo, desligar e ligar: só a Geral", async () => {
     for (const [a, corpo] of [["tipo-novo", { nome: "Dedetização" }], ["tipo-desligar", { id: 5, motivo: "não usamos mais" }], ["tipo-ligar", { id: 5 }]]) {

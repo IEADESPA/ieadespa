@@ -329,7 +329,9 @@ function restringirVisao(usuario, filtro) {
 // lançar e pagar não.
 // O cadastro de membros só para VER (#147, decisão do responsável de 10/12/2026): "pessoas_ver" vale como "pessoas" do mesmo jeito (o Pastor de Área vê o
 // cadastro do lugar dele; a Geral liga o editar na tela, em Catálogos › Papéis, marcando "pessoas"). O GET que é ato pede a permissão de verdade (visaoParaAgir).
-const PERMISSAO_DE_VER = { financeiro: "financeiro_ver", tesouraria_departamental: "financeiro_ver", pessoas: "pessoas_ver" };
+// As despesas da congregação só para VER (#137, a resposta de 18/12/2026): "despesas_ver" vale como "despesas" do mesmo jeito; a Geral liga uma ou outra no
+// perfil do cargo (a tela "Perfis de acesso") ou nas caixinhas de Catálogos › Papéis (migração 507).
+const PERMISSAO_DE_VER = { financeiro: "financeiro_ver", tesouraria_departamental: "financeiro_ver", pessoas: "pessoas_ver", despesas: "despesas_ver" };
 const METODOS_DE_LEITURA = new Set(["GET", "HEAD"]);
 function comAPermissaoDeVer(usuario, lista) {
   if (!usuario._leitura) return lista;

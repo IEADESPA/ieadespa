@@ -83,11 +83,8 @@
 {/if}
 
 <style>
-  .tab { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 14px; overflow: hidden; }
-  .fila { display: grid; grid-template-columns: minmax(0, 1.3fr) 120px 150px 120px 150px; gap: 10px; padding: 0 16px; min-height: 44px; align-items: center; width: 100%;
-    border: 0; border-top: 1px solid var(--sv-linha); background: transparent; text-align: left; font-size: 13.5px; color: var(--sv-texto); }
-  .fila > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fila.cab { min-height: 38px; border-top: 0; background: var(--sv-fundo); font-size: 12.5px; font-weight: 700; color: var(--sv-suave); }
+  /* a tabela (.tab, .fila: os estilos comuns em Despesas.svelte): as colunas desta */
+  .fila { grid-template-columns: minmax(0, 1.3fr) 120px 150px 120px 150px; }
   button.fila:hover { background: var(--sv-fundo); }
   button.fila:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: -2px; }
   .nome { font-weight: 600; color: var(--sv-titulo); }

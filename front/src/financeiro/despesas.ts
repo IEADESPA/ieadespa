@@ -54,7 +54,8 @@ export interface DespesaInteira extends Despesa {
 }
 export interface TipoDespesa { readonly id: number; readonly nome: string; readonly exemplo: string | null; readonly ativo?: boolean; readonly noAno?: number;
   readonly desligado?: { readonly em: string | null; readonly motivo: string } | null }
-export interface Limite { readonly valor: number | null; readonly mudancas: readonly { readonly valor: number; readonly em: string | null; readonly por: string | null; readonly inicial: boolean }[] }
+export interface Limite { readonly valor: number | null; readonly mudancas: readonly { readonly valor: number; readonly em: string | null; readonly por: string | null; readonly inicial: boolean }[];
+  /** quem vê é o Presidente (só ele muda o valor) */ readonly ehPresidente?: boolean }
 
 type Ok<T> = T & { sucesso: true };
 type Feito = { sucesso: true; mensagem: string; id?: number };

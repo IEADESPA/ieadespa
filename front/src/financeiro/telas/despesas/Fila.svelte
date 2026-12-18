@@ -16,6 +16,7 @@
   import { dm } from "../../saldos";
   import { aceitar, autorizar, diaBrasilia, iconeDoTipo, lerArquivoDaDespesa, lerFila, naoAceitar, naoAutorizar, negTexto, pagar, quandoTexto, verDespesa,
     type Despesa, type DespesaInteira, type Fila, type Jeito, type PagoDe } from "../../despesas";
+  import Fatos from "./Fatos.svelte";
   import Foto from "./Foto.svelte";
   import Valor from "./Valor.svelte";
 
@@ -132,10 +133,6 @@
   }
 </script>
 
-{#snippet fatos(linhas: readonly (readonly [string, string])[])}
-  <dl class="fatos" class:cel={celular}>{#each linhas as f (f[0])}<div class="f"><dt>{f[0]}</dt><dd>{f[1]}</dd></div>{/each}</dl>
-{/snippet}
-
 {#snippet arquivo(qual: "nota" | "comprovante", nome: string)}
   <button type="button" class="link arquivo-link" onclick={() => void verArquivo(qual)}>{nome}</button>
 {/snippet}
@@ -183,8 +180,8 @@
     <div class="car-topo"><h2>{d.congregacao} · {d.tipo}</h2><span class="etq azul">{d.quemPaga === "GERAL" ? "a Geral paga" : "já pagou"}</span></div>
     <div class="corpo">
       <Valor c={d.valor} tam={celular ? 22 : 24} />
-      {@render fatos([["O detalhe", d.detalhe], [d.quemPaga === "GERAL" ? "Vence em" : "Pago em", d.dia.split("-").reverse().join("/")],
-        ["Cadastrada", inteira ? `${quandoTexto(inteira.cadastrada.em, !celular)}${inteira.cadastrada.por ? `, ${inteira.cadastrada.por}` : ""}${d.pelaArea ? " (pela área)" : ""}` : quandoTexto(d.criadoEm)]])}
+      <Fatos {celular} linhas={[["O detalhe", d.detalhe], [d.quemPaga === "GERAL" ? "Vence em" : "Pago em", d.dia.split("-").reverse().join("/")],
+        ["Cadastrada", inteira ? `${quandoTexto(inteira.cadastrada.em, !celular)}${inteira.cadastrada.por ? `, ${inteira.cadastrada.por}` : ""}${d.pelaArea ? " (pela área)" : ""}` : quandoTexto(d.criadoEm)]]} />
       {#if inteira?.nota}<div class="fato-arq"><span>{d.quemPaga === "GERAL" ? "O boleto" : "A nota"}</span>{@render arquivo("nota", inteira.nota.arquivo)}</div>
       {:else if d.faltaNota}<span class="nota">Sem a nota ainda: pode seguir; a nota vem até o fechamento.</span>{/if}
       {#if !soVe}
@@ -259,9 +256,9 @@
     <div class="car-topo"><h2>{d.congregacao} · {d.tipo}</h2><span class="etq roxo">acima de {limite !== null ? emReais(limite) : "o valor"}</span></div>
     <div class="corpo">
       <Valor c={d.valor} tam={celular ? 22 : 24} />
-      {@render fatos([["O detalhe", d.detalhe],
+      <Fatos {celular} linhas={[["O detalhe", d.detalhe],
         ["A Geral", inteira?.decidida ? (celular ? `aceitou como ${d.jeito === "FIXA" ? "fixa" : "comum"}, ${quandoTexto(inteira.decidida.em)}` : `aceitou como ${d.jeito === "FIXA" ? "fixa" : "comum"} em ${quandoTexto(inteira.decidida.em)}${inteira.decidida.por ? ` (${inteira.decidida.por})` : ""}`) : `aceitou como ${d.jeito === "FIXA" ? "fixa" : "comum"}`],
-        ["O caixa", d.caixa === undefined ? "—" : celular ? `${negTexto(d.caixa)}${d.caixa >= d.valor ? ": cobre" : ""}` : `${d.congregacao} tem ${negTexto(d.caixa)}${d.caixa >= d.valor ? ": cobre a despesa" : ": não cobre tudo"}`]])}
+        ["O caixa", d.caixa === undefined ? "—" : celular ? `${negTexto(d.caixa)}${d.caixa >= d.valor ? ": cobre" : ""}` : `${d.congregacao} tem ${negTexto(d.caixa)}${d.caixa >= d.valor ? ": cobre a despesa" : ": não cobre tudo"}`]]} />
       {#if inteira?.nota}<div class="fato-arq"><span>O orçamento</span>{@render arquivo("nota", inteira.nota.arquivo)}</div>{/if}
       {#if ehPresidente}
         {#if recusando}
@@ -288,7 +285,7 @@
     <div class="car-topo"><h2>{d.congregacao} · {d.tipo}</h2><span class="etq {d.situacao === 'PAGA' ? 'verde' : 'verm'}">{d.situacaoTexto}</span></div>
     <div class="corpo">
       <Valor c={d.valor} tam={celular ? 22 : 24} />
-      {@render fatos([["O detalhe", d.detalhe], ...(d.motivo ? [["O motivo", d.motivo] as const] : []), ...(d.pagoDia ? [[d.quemPaga === "GERAL" ? "Paga em" : "Reposta em", dm(d.pagoDia)] as const] : [])])}
+      <Fatos {celular} linhas={[["O detalhe", d.detalhe], ...(d.motivo ? [["O motivo", d.motivo] as const] : []), ...(d.pagoDia ? [[d.quemPaga === "GERAL" ? "Paga em" : "Reposta em", dm(d.pagoDia)] as const] : [])]} />
       {#if inteira?.nota}<div class="fato-arq"><span>A nota</span>{@render arquivo("nota", inteira.nota.arquivo)}</div>{/if}
       {#if inteira?.comprovante}<div class="fato-arq"><span>O comprovante</span>{@render arquivo("comprovante", inteira.comprovante.arquivo)}</div>{/if}
     </div>
@@ -362,33 +359,12 @@
   .vazio { padding: 12px 0; font-size: 13.5px; color: var(--sv-suave); }
   .jeito { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--sv-campo-borda); font-size: 11.5px; font-weight: 700;
     color: var(--sv-titulo); white-space: nowrap; flex: none; }
-  .nivel { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-campo); display: flex; align-items: center; gap: 8px; font-size: 14px;
-    font-weight: 600; color: var(--sv-titulo); white-space: nowrap; }
-  .nivel :global(svg) { color: var(--sv-icone); }
   .chips { display: flex; gap: 6px; flex: none; }
   .chip { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 13px; font-weight: 600;
     display: flex; align-items: center; gap: 6px; }
   .chip.marcado { background: #0A2342; border-color: #0A2342; color: #FFFFFF; font-weight: 700; }
-  .abas { display: flex; gap: 2px; border-bottom: 1px solid var(--sv-borda); flex: none; }
-  .abas button { height: 38px; padding: 0 14px; display: flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 14px; font-weight: 500; color: var(--sv-suave); border: 0; background: transparent; }
-  .abas button.on { font-weight: 700; color: var(--sv-titulo); box-shadow: inset 0 -3px 0 #0F766E; }
-  .abas .cont { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; box-sizing: border-box; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: center;
-    background: var(--sv-fundo); color: var(--sv-suave); border: 1px solid var(--sv-borda); }
-  .abas button.on .cont { background: #FFB800; color: #0A2342; border-color: #FFB800; }
-  .pilulas { display: flex; gap: 6px; flex: none; }
   .volta { align-self: flex-start; border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 700; color: var(--sv-link); }
-  .pilulas button { flex: 1; min-width: 0; height: 32px; border-radius: 16px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 700;
-    white-space: nowrap; border: 1px solid var(--sv-borda); color: var(--sv-texto); background: var(--sv-sup); }
   .pilulas button:last-child { flex: 1.3; }
-  .pilulas button.on { background: #0A2342; color: #FFFFFF; border-color: #0A2342; }
-  .pilulas .cont { font-size: 11px; font-weight: 800; color: var(--sv-suave); }
-  .pilulas button.on .cont { color: #FFB800; }
-  .fatos { display: flex; flex-direction: column; margin: 0; }
-  .fatos .f { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 10px; padding: 6px 0; }
-  .fatos.cel .f { grid-template-columns: 96px minmax(0, 1fr); padding: 5px 0; }
-  .fatos .f + .f { border-top: 1px solid var(--sv-linha); }
-  .fatos dt { font-size: 12.5px; color: var(--sv-suave); line-height: 1.4; }
-  .fatos dd { margin: 0; font-size: 13px; font-weight: 600; color: var(--sv-titulo); line-height: 1.4; min-width: 0; }
   .fato-arq { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 10px; font-size: 12.5px; color: var(--sv-suave); align-items: center; }
   .arquivo-link { text-align: left; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

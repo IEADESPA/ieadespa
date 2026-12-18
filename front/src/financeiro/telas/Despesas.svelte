@@ -23,10 +23,14 @@
   import Fila from "./despesas/Fila.svelte";
   import Lista from "./despesas/Lista.svelte";
   import Nova from "./despesas/Nova.svelte";
+  import Parametros from "./despesas/Parametros.svelte";
   import Repetem from "./despesas/Repetem.svelte";
+  import Tipos from "./despesas/Tipos.svelte";
 
-  interface Props { celular: boolean }
-  let { celular }: Props = $props();
+  /** parte: "saidas" (as despesas), "tipos" (a lista dos tipos) ou "parametros" (o valor do Presidente); as duas últimas só na Geral e usam os
+   *  estilos daqui (.desp) */
+  interface Props { celular: boolean; parte?: "saidas" | "tipos" | "parametros" }
+  let { celular, parte = "saidas" }: Props = $props();
 
   const nivel = nivelDaTesouraria();
   const sessao = ponte().sessao();
@@ -54,6 +58,7 @@
   const mes = $derived(painel?.mes ?? area?.mes ?? `${hoje.slice(0, 7)}-01`);
 
   $effect(() => {
+    if (parte !== "saidas") return;
     const v = vista;
     barra.tituloCelular = v.k === "nova" ? "Despesa nova" : v.k === "nasceu" ? "Conferir e mandar" : v.k === "despesa" ? (v.d.faltaNota && cadastra ? "Anexar a nota" : "A despesa") : "Despesas";
     barra.passo = v.k !== "lista" ? { rotulo: barra.tituloCelular, voltar: () => voltar() }
@@ -62,7 +67,7 @@
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });
 
   async function carregar(): Promise<void> {
-    if (nivel === "geral") { carregando = false; return; }
+    if (nivel === "geral" || parte !== "saidas") { carregando = false; return; }
     const n = ++pedido;
     carregando = true;
     falha = "";
@@ -190,7 +195,9 @@
 {/snippet}
 
 <div class="desp" class:cel={celular}>
-  {#if nivel === "geral"}<Fila {celular} />
+  {#if parte === "tipos"}<Tipos {celular} />
+  {:else if parte === "parametros"}<Parametros {celular} />
+  {:else if nivel === "geral"}<Fila {celular} />
   {:else if carregando && !painel && !area}<Estado tipo="carregando" linhas={5} />
   {:else if falha}<Estado tipo="erro" texto={falha} ontentar={() => void carregar()} />
   {:else if nivel === "area" && aberta === null && area}
@@ -234,6 +241,30 @@
   .desp :global(.num strong.ouro) { color: #8A5A00; }
   .desp :global(.num strong.roxo) { color: #6D28D9; }
   .desp :global(.num em) { font-style: normal; font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* o nível no alto (m8Nivel: "Sede administrativa", "Igreja toda") */
+  .desp :global(.nivel) { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-campo); display: flex; align-items: center; gap: 8px;
+    font-size: 14px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; }
+  .desp :global(.nivel svg) { color: var(--sv-icone); }
+  /* as abas (r37Abas) e, no celular, as pílulas (r37Pils) */
+  .desp :global(.abas) { display: flex; gap: 2px; border-bottom: 1px solid var(--sv-borda); flex: none; }
+  .desp :global(.abas button) { height: 38px; padding: 0 14px; display: flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 14px; font-weight: 500; color: var(--sv-suave); border: 0;
+    background: transparent; }
+  .desp :global(.abas button.on) { font-weight: 700; color: var(--sv-titulo); box-shadow: inset 0 -3px 0 #0F766E; }
+  .desp :global(.abas .cont) { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; box-sizing: border-box; font-size: 11.5px; font-weight: 800; display: flex; align-items: center;
+    justify-content: center; background: var(--sv-fundo); color: var(--sv-suave); border: 1px solid var(--sv-borda); }
+  .desp :global(.abas button.on .cont) { background: #FFB800; color: #0A2342; border-color: #FFB800; }
+  .desp :global(.pilulas) { display: flex; gap: 6px; flex: none; }
+  .desp :global(.pilulas button) { flex: 1; min-width: 0; height: 32px; border-radius: 16px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px;
+    font-size: 12.5px; font-weight: 700; white-space: nowrap; border: 1px solid var(--sv-borda); color: var(--sv-texto); background: var(--sv-sup); }
+  .desp :global(.pilulas button.on) { background: #0A2342; color: #FFFFFF; border-color: #0A2342; }
+  .desp :global(.pilulas .cont) { font-size: 11px; font-weight: 800; color: var(--sv-suave); }
+  .desp :global(.pilulas button.on .cont) { color: #FFB800; }
+  /* a tabela (r16aTab): o cartão, o cabeçalho e as linhas; as colunas, cada tela põe as suas */
+  .desp :global(.tab) { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 14px; overflow: hidden; }
+  .desp :global(.fila) { display: grid; gap: 10px; padding: 0 16px; min-height: 44px; align-items: center; width: 100%; border: 0; border-top: 1px solid var(--sv-linha);
+    background: transparent; text-align: left; font-size: 13.5px; color: var(--sv-texto); }
+  .desp :global(.fila > *) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desp :global(.fila.cab) { min-height: 38px; border-top: 0; background: var(--sv-fundo); font-size: 12.5px; font-weight: 700; color: var(--sv-suave); }
   /* duas colunas (r17Dois) e a coluna (r18Col) */
   .desp :global(.dois) { display: grid; gap: 14px; align-items: start; }
   .desp :global(.col) { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

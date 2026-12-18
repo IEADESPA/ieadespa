@@ -64,6 +64,9 @@
       <Contador celular={tela.celular} />
     {:else if nav.rota.tela === "saidas"}
       <Despesas celular={tela.celular} />
+    {:else if (nav.rota.tela === "tipos" || nav.rota.tela === "parametros") && nivelDaSessao() === "geral"}
+      <!-- a r38 só desenhou a Geral e o Presidente: na área e na congregação, os dois seguem "em construção" (a congregação escolhe o tipo no cadastro) -->
+      <Despesas celular={tela.celular} parte={nav.rota.tela} />
     {:else}
       <div class="pilha">
         {#if !tela.celular}<h1 class="tit">{rotuloAgora}</h1>{/if}

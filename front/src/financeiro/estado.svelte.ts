@@ -111,13 +111,16 @@ export type Rota =
   | { readonly tela: "visao-geral" }
   | { readonly tela: "contador" }
   | { readonly tela: "saidas" }
+  /** a rodada 38 (#137): a lista dos tipos de despesa (a Tesouraria Geral mantém) e o valor que leva a despesa ao Presidente (só ele muda); só a Geral */
+  | { readonly tela: "tipos" }
+  | { readonly tela: "parametros" }
   | { readonly tela: "fechamento"; /** "reabrir": abre direto em reabrir o último mês fechado (o Relatório do mês do Conselho Fiscal leva para lá) */ readonly vista?: "reabrir" }
   | { readonly tela: "obra"; readonly item: ChaveMenu };
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
 const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura",
-  "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "visao-geral", "fechamento", "contador", "saidas"]);
+  "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "visao-geral", "fechamento", "contador", "saidas", "tipos", "parametros"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -138,6 +141,8 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "visao-geral") return { tela: "visao-geral" };
   if (o.tela === "contador") return { tela: "contador" };
   if (o.tela === "saidas") return { tela: "saidas" };
+  if (o.tela === "tipos") return { tela: "tipos" };
+  if (o.tela === "parametros") return { tela: "parametros" };
   if (o.tela === "fechamento") return o.vista === "reabrir" ? { tela: "fechamento", vista: "reabrir" } : { tela: "fechamento" };
   if (o.tela === "obra" && typeof o.item === "string" && ITENS.has(o.item) && !CONSTRUIDAS.has(o.item as ChaveMenu)) return { tela: "obra", item: o.item as ChaveMenu };
   return null;
@@ -167,7 +172,7 @@ export function irItem(chave: ChaveMenu): void {
     : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : chave === "departamentos" ? { tela: "departamentos" } : chave === "rateio" ? { tela: "rateio" }
     : chave === "situacao-tesouro" ? { tela: "situacao-tesouro" } : chave === "relatorio-mes" ? { tela: "relatorio-mes" }
     : chave === "visao-geral" ? { tela: "visao-geral" } : chave === "fechamento" ? { tela: "fechamento" } : chave === "contador" ? { tela: "contador" }
-    : chave === "saidas" ? { tela: "saidas" }
+    : chave === "saidas" ? { tela: "saidas" } : chave === "tipos" ? { tela: "tipos" } : chave === "parametros" ? { tela: "parametros" }
     : { tela: "obra", item: chave });
 }
 

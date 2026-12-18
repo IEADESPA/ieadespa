@@ -12,6 +12,7 @@
   import { dm } from "../../saldos";
   import { anexarNota, conferirNasceu, dataTexto, ETIQUETA_NASCEU, etiquetaDaSituacao, lerArquivoDaDespesa, naoHouve, oQueAGeralFez, quandoTexto, tituloDa, verDespesa,
     type Despesa, type DespesaInteira, type Nasceu } from "../../despesas";
+  import Fatos from "./Fatos.svelte";
   import Foto from "./Foto.svelte";
   import Valor from "./Valor.svelte";
 
@@ -91,10 +92,6 @@
   }
 </script>
 
-{#snippet fatos(linhas: readonly (readonly [string, string])[])}
-  <dl class="fatos" class:cel={celular}>{#each linhas as f (f[0])}<div class="f"><dt>{f[0]}</dt><dd>{f[1]}</dd></div>{/each}</dl>
-{/snippet}
-
 {#if alvo.k === "nasceu"}
   {@const n = alvo.n}
   {@const pagou = n.quemPaga === "CONGREGACAO"}
@@ -103,9 +100,9 @@
     <div class="car-topo"><h2>{celular ? tituloDa(n.tipo, nomeDoMes(n.serieMes), true) : `${n.tipo} · ${n.detalhe}`}</h2>
       <span class="etq {ETIQUETA_NASCEU.tom}">{ETIQUETA_NASCEU.texto}</span></div>
     <div class="corpo">
-      {@render fatos([["Nasceu em", celular ? `01/${n.serieMes.slice(5, 7)}, sozinha` : `01/${n.serieMes.slice(5, 7)}, sozinha, da de ${antes}`],
+      <Fatos {celular} linhas={[["Nasceu em", celular ? `01/${n.serieMes.slice(5, 7)}, sozinha` : `01/${n.serieMes.slice(5, 7)}, sozinha, da de ${antes}`],
         ["O último valor", celular ? `${emReais(n.valor)}, em ${antes}` : `${emReais(n.valor)}, o de ${antes}`],
-        ...(serie?.desde ? [["Repete", celular || !serie.por ? `desde ${dataTexto(serie.desde)}` : `desde ${dataTexto(serie.desde)}, marcado por ${serie.por}`] as const] : [])])}
+        ...(serie?.desde ? [["Repete", celular || !serie.por ? `desde ${dataTexto(serie.desde)}` : `desde ${dataTexto(serie.desde)}, marcado por ${serie.por}`] as const] : [])]} />
       {#if cadastra}
         <div class="grade">
           <label class="campo"><span class="rot">Valor deste mês<span class="obrig">*</span></span>
@@ -140,9 +137,9 @@
       {:else}
         {@const pagou = inteira.quemPaga === "CONGREGACAO"}
         {@const cad = inteira.cadastrada}
-        {@render fatos([["O detalhe", inteira.detalhe], [pagou ? "Pago em" : "Vence em", pagou ? `${dm(inteira.dia)}, por ${congregacao}` : dm(inteira.dia)],
+        <Fatos {celular} linhas={[["O detalhe", inteira.detalhe], [pagou ? "Pago em" : "Vence em", pagou ? `${dm(inteira.dia)}, por ${congregacao}` : dm(inteira.dia)],
           ["A Geral", oQueAGeralFez(inteira, celular)],
-          ["Cadastrada", celular ? `${quandoTexto(cad.em)}${cad.por ? `, ${cad.por}` : ""}` : `${quandoTexto(cad.em, true)}${cad.por ? `, por ${cad.por}` : ""}${inteira.pelaArea ? " (pela área)" : ""}`]])}
+          ["Cadastrada", celular ? `${quandoTexto(cad.em)}${cad.por ? `, ${cad.por}` : ""}` : `${quandoTexto(cad.em, true)}${cad.por ? `, por ${cad.por}` : ""}${inteira.pelaArea ? " (pela área)" : ""}`]]} />
         {#if inteira.foraDoPrazo}<div class="aviso-alerta"><Icone nome="alerta" tam={17} traco={2} /><div>Cadastrada depois do dia 5: entrou no mês seguinte, com advertência.</div></div>{/if}
         {#if (inteira.nota || inteira.comprovante) && !(d.faltaNota && cadastra)}
           <div class="anexos">
@@ -169,10 +166,4 @@
   .bts { display: flex; gap: 10px; }
   .erro { font-size: 13px; color: #B91C1C; }
   .anexos { display: flex; flex-direction: column; gap: 6px; }
-  .fatos { display: flex; flex-direction: column; margin: 0; }
-  .fatos .f { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 10px; padding: 6px 0; }
-  .fatos.cel .f { grid-template-columns: 96px minmax(0, 1fr); padding: 5px 0; }
-  .fatos .f + .f { border-top: 1px solid var(--sv-linha); }
-  .fatos dt { font-size: 12.5px; color: var(--sv-suave); line-height: 1.4; }
-  .fatos dd { margin: 0; font-size: 13px; font-weight: 600; color: var(--sv-titulo); line-height: 1.4; min-width: 0; }
 </style>

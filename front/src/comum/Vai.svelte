@@ -1,6 +1,6 @@
 <!-- "O que vai acontecer" (r28Vai): cada linha com o ícone azul e o texto; o começo em negrito quando o desenho pede. -->
 <script lang="ts">
-  import Icone from "../../comum/Icone.svelte";
+  import Icone from "./Icone.svelte";
 
   interface Item { readonly icone: string; readonly forte?: string; readonly texto: string }
   interface Props { itens: readonly Item[]; celular?: boolean }

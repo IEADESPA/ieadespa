@@ -590,8 +590,6 @@ const r18Troca = (p, k, o = {}) => {
 // importador do montar-r37; aqui só o que é novo, com r37/R37.
 // a tela de uma rodada 37: [id, nome, parte, decidido, desc, fn, perfis, explica]; mod3 = tela da Estrutura (vale a lista de palavras do Módulo 3)
 const r37T = (id, nome, parte, decidido, desc, fn, perfis, explica, o = {}) => ({ id, nome, parte, w: 1280, h: 800, disp: true, perfis, perfisRot: o.rot || 'Quem está vendo e em que passo', decidido: `${o.pergunta || ''}${decidido} ${R22_REGRA}`, opcoes: [['Versão única', desc, fn]], explica, mod3: !!o.mod3 });
-// a pergunta de regra que ainda não está decidida, no alto da tela (fora do desenho), com a recomendação
-const r37Pergunta = (itens) => `<div style="margin:8px 0 10px;padding:10px 14px;border-radius:12px;background:#FFF4D1;border:1.5px solid #FFB800;color:#1B2430;font-weight:400"><strong style="color:#0A2342">${itens.length > 1 ? `${itens.length} perguntas para você` : 'Uma pergunta para você'}, antes de construir (regra de dinheiro que ainda não está decidida; não desenhei por suposição):</strong><ol style="margin:6px 0 0 18px;padding:0">${itens.map(x => `<li style="margin:3px 0"><strong>${x[0]}</strong> <em>Minha recomendação: ${x[1]}</em></li>`).join('')}</ol></div>`;
 // as abas no alto de uma tela (notebook): [rótulo, número]; a cor da faixa é a do módulo
 const r37Abas = (p, itens, ativo, cor) => `<div style="display:flex;gap:2px;border-bottom:1px solid ${p.borda};flex:none">${itens.map(x => { const on = x[0] === ativo; return `<span style="height:38px;padding:0 14px;display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:14px;font-weight:${on ? 700 : 500};color:${on ? p.titulo : p.suave};${on ? `box-shadow:inset 0 -3px 0 ${cor};` : ''}">${x[0]}${x[1] !== undefined && x[1] !== '' ? `<span style="min-width:20px;height:20px;padding:0 6px;border-radius:10px;box-sizing:border-box;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;${on ? 'background:#FFB800;color:#0A2342;' : `background:${p.fundo};color:${p.suave};border:1px solid ${p.borda};`}">${x[1]}</span>` : ''}</span>`; }).join('')}</div>`;
 // as abas no celular: pílulas que cabem na largura
@@ -612,16 +610,18 @@ const r37Verm = (p, t, ico, alt = 40) => `<span style="height:${alt}px;padding:0
 //  - 10/12: quem diz se a despesa é FIXA (sai antes do 60/40, como o aluguel) ou COMUM (sai do saldo da congregação na Geral) é a
 //    Tesouraria Geral, ao aceitar; a congregação só cadastra. A conta com o extrato e os bens ficam para depois do lançamento.
 //  - 18/12: (1) os dois jeitos valem: a congregação paga e a Geral repõe, ou a Geral paga; nos dois, o dinheiro é o da congregação.
-//    Exemplo dele: conta de luz de R$ 180,00 com R$ 150,00 de saldo: se a congregação pagou, a Geral repõe R$ 150,00 e ela cobre os
-//    R$ 30,00; se a Geral pagou, a congregação traz os R$ 30,00 à Geral (contribuição extra) para fechar a conta. (2) a nota pode vir
+//    Exemplo dele: conta de luz de R$ 180,00 com R$ 150,00 no caixa da congregação: a despesa sai do CAIXA da congregação na
+//    Geral (o saldo dos comprovantes, antes do repasse); com algum saldo, paga-se a conta inteira e o caixa fica em -R$ 30,00, a
+//    recompor com qualquer entrada (contribuição extra ou o que entrar no mês seguinte). Caixa zerado: não se paga. (2) a nota pode vir
 //    depois, até o fechamento; sem ela, "falta a nota" na lista do contador. (3) os tipos: uma lista da Tesouraria Geral, pela tela; a
 //    congregação escolhe um e escreve o detalhe. (4) cadastram: o dirigente, o tesoureiro local e a secretaria local; a área também, em
 //    nome de uma congregação dela.
 //  - antes (registro da fase 10, 19/11; memória, 21/11): a Geral aceita e paga, e o Presidente decide só acima de um valor-parâmetro,
 //    que é dele, pela tela.
 //  - aprovado antes: o prazo das despesas é o dia 5 do mês seguinte; depois cai no outro mês, com advertência (r27); o Conselho
-//    Fiscal confere cada nota (r28); a congregação vê o que falta no ano em "Para o contador" (r21); o saldo na Geral é um extrato (r26).
-// O que NÃO está decidido vai em pergunta no alto da tela, com a recomendação; o desenho segue a recomendação.
+//    Fiscal confere cada nota (r28); a congregação vê o que falta no ano em "Para o contador" (r21); o caixa na Geral é um extrato (r26).
+// 18/12, as 4 respostas do ajuste: o caixa (acima); fecha o mês com advertência sem a nota; a despesa de todo mês repete até tirarem
+// a repetição, nascendo no mês seguinte com o último valor, para conferir o valor e anexar a nota.
 // O exemplo: fevereiro de 2027. Hoje é terça, 09/02/2027 (o cadastro e a fila da Geral) e terça, 16/02/2027 (o acompanhar).
 const R38_HOJE = 'terça, 09/02/2027', R38_DEPOIS = 'terça, 16/02/2027', R38_LIMITE = 2000;
 // quem está vendo, além dos de sempre (Rute Santos, a tesoureira de Vila Nova; Marcos Paiva, a Área 2; João da Silva, a Geral)
@@ -630,21 +630,23 @@ NIV13.secl = { usuario: { ini: 'DL', nome: 'Débora Lima', papel: 'Secretaria ·
 NIV13.pres = { usuario: { ini: 'SA', nome: 'Pr. Samuel Araújo', papel: 'Presidente' }, escopo: 'Presidente · a Igreja toda' };
 VE13.dirig = VE13.local; VE13.secl = VE13.local;
 VE13.pres = ['Saídas', 'Parâmetros', 'Relatório do mês', 'Visão geral', 'Situação do tesouro'];
-// o menu como o construído: "Saldo na Geral" (Contas e bancos) e "Tipos de entrada e saída" (Regras e cadastros)
-if (!FIN13.tarefa[1][1].includes('Saldo na Geral')) FIN13.tarefa[1][1].push('Saldo na Geral');
+// o menu: o "Saldo na Geral" construído passa a se chamar "Caixa da congregação" (Contas e bancos) e "Tipos de entrada e saída" (Regras e cadastros)
+if (!FIN13.tarefa[1][1].includes('Caixa da congregação')) FIN13.tarefa[1][1].push('Caixa da congregação');
 if (!FIN13.tarefa[6][1].includes('Tipos de entrada e saída')) FIN13.tarefa[6][1].splice(1, 0, 'Tipos de entrada e saída');
-['local', 'area'].forEach(k => ['Saldo na Geral'].forEach(x => { if (!VE13[k].includes(x)) VE13[k].push(x); }));
-Object.assign(ICO13, { 'Saldo na Geral': 'banco', 'Tipos de entrada e saída': 'planilha', 'Parâmetros': 'engrenagem' });
+['local', 'area'].forEach(k => ['Caixa da congregação'].forEach(x => { if (!VE13[k].includes(x)) VE13[k].push(x); }));
+Object.assign(ICO13, { 'Caixa da congregação': 'banco', 'Tipos de entrada e saída': 'planilha', 'Parâmetros': 'engrenagem' });
 
 /* ---------------- as peças da 38 ---------------- */
 const r38Cor = (p, tom) => R17_TONS[tom][p.e ? 3 : 1];
 // a situação da despesa
-const R38_SIT = { espera: ['esperando a Geral', 'ouro'], pres: ['no Presidente', 'roxo'], pagar: ['aceita · a Geral paga', 'azul'], repor: ['aceita · a Geral repõe', 'azul'], paga: ['paga pela Geral', 'verde'], reposta: ['reposta', 'verde'], nao: ['não aceita', 'verm'] };
+const R38_SIT = { espera: ['esperando a Geral', 'ouro'], pres: ['no Presidente', 'roxo'], pagar: ['aceita · a Geral paga', 'azul'], repor: ['aceita · a Geral repõe', 'azul'], paga: ['paga pela Geral', 'verde'], reposta: ['reposta', 'verde'], nao: ['não aceita', 'verm'], nasceu: ['confira e mande', 'ouro'] };
 const r38Sit = (p, s) => r18Etiq(p, R38_SIT[s][0], R38_SIT[s][1]);
 const r38Falta = (p, t = 'falta a nota') => r18Etiq(p, `${ic('camera', r38Cor(p, 'verm'), 12, 2.4)}${t}`, 'verm');
 // fixa ou comum: a marca que a Geral põe ao aceitar
 const r38Jeito = (p, j) => `<span style="display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;border:1px solid ${p.campoBorda};font-size:11.5px;font-weight:700;color:${p.titulo};white-space:nowrap;flex:none">${j}</span>`;
-const r38Val = (p, v, cor, fs = 13.5) => `<span style="font-size:${fs}px;font-weight:700;color:${cor || p.titulo};font-variant-numeric:tabular-nums;white-space:nowrap">${r18R(v)}</span>`;
+// o dinheiro com o sinal de menos à frente (o caixa negativo: −R$ 30,00)
+const r38Neg = v => v < 0 ? `−${r18R(-v)}` : r18R(v);
+const r38Val = (p, v, cor, fs = 13.5) => `<span style="font-size:${fs}px;font-weight:700;color:${cor || (v < 0 ? m8Verm(p) : p.titulo)};font-variant-numeric:tabular-nums;white-space:nowrap">${r38Neg(v)}</span>`;
 // o rótulo de um campo que não é caixa de texto (a escolha, a foto)
 const r38Rot = (p, t, obrig, nota) => `<span style="font-size:12.5px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}${obrig ? `<span style="color:${m8Verm(p)}">*</span>` : ''}${nota ? `<span style="font-weight:400;color:${p.suave}"> · ${nota}</span>` : ''}</span>`;
 // a escolha entre cartões (a bolinha): [título, explicação, escolhido]
@@ -661,7 +663,7 @@ function r38Foto(p, arq, o = {}) {
   return r38Campo2(rot, `<div style="display:flex;gap:8px">${r38Bt(p, 'Tirar a foto', 'camera', { flex: 1 })}${r38Bt(p, 'Escolher o arquivo', 'clipe', { flex: 1 })}</div>${o.aviso || ''}`, 4);
 }
 // uma linha de conta (rótulo à esquerda, valor à direita); tipo: 'menos', 'soma', 'falta'
-const r38Lin = (p, rot, v, tipo, o = {}) => `<div style="display:flex;align-items:center;gap:10px;min-height:${o.alt || 30}px;${o.i ? `border-top:${tipo === 'soma' ? 1.5 : 1}px solid ${tipo === 'soma' ? p.borda : p.linha};` : ''}"><span style="flex:1;min-width:0;font-size:${o.fs || 13}px;line-height:1.3;font-weight:${tipo === 'soma' || tipo === 'falta' ? 700 : 500};color:${tipo === 'falta' ? m8Verm(p) : p.titulo}">${rot}</span>${typeof v === 'number' ? `<span style="font-size:${o.fs || 13}px;font-weight:${tipo === 'soma' || tipo === 'falta' ? 800 : 600};color:${tipo === 'falta' ? m8Verm(p) : p.titulo};font-variant-numeric:tabular-nums;white-space:nowrap">${tipo === 'menos' ? '− ' : ''}${r18R(v)}</span>` : v}</div>`;
+const r38Lin = (p, rot, v, tipo, o = {}) => `<div style="display:flex;align-items:center;gap:10px;min-height:${o.alt || 30}px;${o.i ? `border-top:${tipo === 'soma' ? 1.5 : 1}px solid ${tipo === 'soma' ? p.borda : p.linha};` : ''}"><span style="flex:1;min-width:0;font-size:${o.fs || 13}px;line-height:1.3;font-weight:${tipo === 'soma' || tipo === 'falta' ? 700 : 500};color:${tipo === 'falta' ? m8Verm(p) : p.titulo}">${rot}</span>${typeof v === 'number' ? `<span style="font-size:${o.fs || 13}px;font-weight:${tipo === 'soma' || tipo === 'falta' ? 800 : 600};color:${tipo === 'falta' ? m8Verm(p) : p.titulo};font-variant-numeric:tabular-nums;white-space:nowrap">${tipo === 'menos' ? '− ' : ''}${r38Neg(v)}</span>` : v}</div>`;
 // a caixa de destaque (vermelha: falta dinheiro; verde: cobre)
 const r38Caixa = (p, tom, html, ico) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:12px;background:${p.e ? R17_TONS[tom][2] : R17_TONS[tom][0]};font-size:12.5px;line-height:1.45;color:${p.texto}">${ic(ico || (tom === 'verm' ? 'alerta' : 'check'), r38Cor(p, tom), 17, 2.2)}<div style="flex:1;min-width:0">${html}</div></div>`;
 // a lista de despesas: cada uma [ícone, título, subtítulo, à direita]
@@ -674,11 +676,13 @@ const r38Passos = (p, L) => `<div style="display:flex;flex-direction:column">${L
 /* ---------------- 1. CADASTRAR A DESPESA (a congregação: o dirigente, a tesouraria e a secretaria; a área, em nome de uma congregação) ---------------- */
 // cada perfil: quem cadastra, o que, quem paga, a nota e o que o quadro "Como fica" mostra
 const R38_CAD = {
-  local: { k: 'local', quem: 'Rute Santos, tesoureira', cong: 'Vila Nova', tipo: 'Luz', det: 'conta de janeiro', valor: 180, paga: 'geral', data: '15/02/2027', arq: ['boleto-luz-janeiro.jpg', 'a foto do boleto · 1,2 MB'], saldo: 150 },
-  pagou: { k: 'dirig', quem: 'Pr. Abel Nogueira, dirigente', cong: 'Vila Nova', tipo: 'Limpeza', det: 'produtos de limpeza', valor: 50, paga: 'pagou', data: '08/02/2027', arq: null, saldo: 150 },
-  area: { k: 'area', quem: 'Marcos Paiva, tesouraria da Área 2', cong: 'Monte Sião', tipo: 'Aluguel', det: 'salão de fevereiro', valor: 900, paga: 'geral', data: '10/02/2027', arq: ['recibo-aluguel-fevereiro.pdf', 'o recibo do dono do salão · 240 KB'], saldo: 2310 },
-  prazo: { k: 'secl', quem: 'Débora Lima, secretaria', cong: 'Vila Nova', tipo: 'Manutenção', det: 'conserto da fechadura', valor: 85, paga: 'pagou', data: '28/01/2027', arq: ['nota-chaveiro-2801.jpg', 'a foto da nota · 900 KB'], saldo: 150 }
+  local: { k: 'local', quem: 'Rute Santos, tesoureira', cong: 'Vila Nova', tipo: 'Luz', det: 'conta de janeiro', valor: 180, paga: 'geral', data: '15/02/2027', arq: ['boleto-luz-janeiro.jpg', 'a foto do boleto · 1,2 MB'], saldo: 150, rep: 1 },
+  pagou: { k: 'dirig', quem: 'Pr. Abel Nogueira, dirigente', cong: 'Vila Nova', tipo: 'Limpeza', det: 'produtos de limpeza', valor: 50, paga: 'pagou', data: '08/02/2027', arq: null, saldo: 150, rep: 0 },
+  area: { k: 'area', quem: 'Marcos Paiva, tesouraria da Área 2', cong: 'Monte Sião', tipo: 'Aluguel', det: 'salão de fevereiro', valor: 900, paga: 'geral', data: '10/02/2027', arq: ['recibo-aluguel-fevereiro.pdf', 'o recibo do dono do salão · 240 KB'], saldo: 2310, rep: 1 },
+  prazo: { k: 'secl', quem: 'Débora Lima, secretaria', cong: 'Vila Nova', tipo: 'Manutenção', det: 'conserto da fechadura', valor: 85, paga: 'pagou', data: '28/01/2027', arq: ['nota-chaveiro-2801.jpg', 'a foto da nota · 900 KB'], saldo: 150, rep: 0 }
 };
+// a marca "repete todo mês": a do mês seguinte nasce sozinha com o último valor, para conferir o valor e anexar a nota
+const r38Repete = (p, on, cel) => `<div style="display:flex;align-items:center;gap:10px;padding:${cel ? '6px 10px' : '7px 11px'};border-radius:10px;border:1px solid ${on ? '#0F766E' : p.campoBorda};background:${p.campo}">${r38Chave(p, on)}<div style="flex:1;min-width:0;line-height:1.3"><div style="font-size:13.5px;font-weight:700;color:${p.titulo}">Repete todo mês${cel && on ? `<span style="font-weight:400;font-size:12px;color:${p.suave}"> · nasce em 01/03</span>` : ''}</div>${cel ? '' : `<div style="font-size:11.5px;color:${p.suave}">${on ? 'em 01/03 nasce de novo com este valor, para você conferir o valor e mandar a nota' : 'para o aluguel, a luz, a internet'}</div>`}</div></div>`;
 function r38CadForm(p, c, cel, kp) {
   const pagou = c.paga === 'pagou';
   const cong = kp === 'area' ? r37Campo(p, 'Congregação', `${c.cong} · nº 14`, { obrig: 1, icone: 'igreja', dir: ic('setaBaixo', p.suave, 15, 2.2), dica: cel ? '' : 'só as 12 congregações da Área 2' }) : '';
@@ -686,27 +690,30 @@ function r38CadForm(p, c, cel, kp) {
   const det = r37Campo(p, 'O detalhe', c.det, { obrig: 1, foco: kp === 'local' });
   const valor = r37Campo(p, 'Valor', r18R(c.valor), { obrig: 1 });
   const data = r37Campo(p, pagou ? 'Pago em' : 'Vence em', c.data, { obrig: 1, icone: 'calendario', erro: kp === 'prazo' ? (cel ? 'de janeiro: cai em fevereiro' : 'despesa de janeiro depois do dia 5: cai em fevereiro, com advertência') : '' });
-  const quem = r38Campo2(r38Rot(p, 'Quem paga', 1), r38Escolha(p, [['A Geral vai pagar', cel ? 'mande o boleto; sai do que a congregação tem na Geral' : 'mande o boleto: a Geral paga com o que a congregação tem na Geral', !pagou], [`${c.cong} já pagou`, cel ? 'a Geral repõe do que a congregação tem na Geral' : 'a Geral repõe, do que a congregação tem na Geral', pagou]], cel));
+  const quem = r38Campo2(r38Rot(p, 'Quem paga', 1), r38Escolha(p, [['A Geral vai pagar', 'mande o boleto: a Geral paga, do caixa da congregação', !pagou], [`${c.cong} já pagou`, 'a Geral repõe, do caixa da congregação', pagou]], cel));
   const avisoNota = c.arq ? '' : `<span style="display:flex;align-items:center;gap:6px;font-size:12px;color:${r38Cor(p, 'ouro')}">${ic('relogio', r38Cor(p, 'ouro'), 13, 2.2)}Sem a nota, fica “falta a nota” até ela chegar. O prazo é o fechamento do mês.</span>`;
   const foto = r38Foto(p, c.arq, { cel, rot: pagou ? 'A nota ou o recibo' : 'O boleto ou a nota', aviso: avisoNota });
-  const bts = `<div style="display:flex;gap:10px">${r21Ouro(p, cel ? 'Mandar à Tesouraria Geral' : 'Mandar à Tesouraria Geral', 'check', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.6')}${cel ? '' : r21Linha(p, 'Cancelar', 'fechar').replace('justify-content:center', 'justify-content:center;flex:1')}</div>`;
-  if (cel) return `${cong}<div style="display:grid;grid-template-columns:1fr 1.25fr;gap:8px">${tipo}${det}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${valor}${data}</div>${quem}${foto}${bts}`;
-  return r32Car(p, kp === 'area' ? 'Despesa nova, em nome de uma congregação' : `Despesa nova de ${c.cong}`, r18Etiq(p, `cadastra: ${c.quem.split(',')[0]}`, 'azul'), `<div style="display:flex;flex-direction:column;gap:10px">${cong}<div style="display:grid;grid-template-columns:1fr 1.5fr;gap:10px">${tipo}${det}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${valor}${data}</div>${quem}${foto}${bts}</div>`);
+  const rep = r38Repete(p, c.rep, cel);
+  const bts = `<div style="display:flex;gap:10px">${r21Ouro(p, 'Mandar à Tesouraria Geral', 'check', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.6')}${cel ? '' : r21Linha(p, 'Cancelar', 'fechar').replace('justify-content:center', 'justify-content:center;flex:1')}</div>`;
+  if (cel) return `${cong}<div style="display:grid;grid-template-columns:1fr 1.25fr;gap:8px">${tipo}${det}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${valor}${data}</div>${quem}${rep}${foto}${bts}`;
+  return r32Car(p, kp === 'area' ? 'Despesa nova, em nome de uma congregação' : `Despesa nova de ${c.cong}`, r18Etiq(p, `cadastra: ${c.quem.split(',')[0]}`, 'azul'), `<div style="display:flex;flex-direction:column;gap:10px">${cong}<div style="display:grid;grid-template-columns:1fr 1.5fr;gap:10px">${tipo}${det}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${valor}${data}</div>${quem}${rep}${foto}${bts}</div>`);
 }
-// "Como fica": o que acontece com o dinheiro, pelo que a congregação tem na Geral hoje
+// "Como fica": o que acontece com o caixa da congregação (o saldo dos comprovantes na Geral, antes do repasse)
 function r38ComoFica(p, c, cel, kp) {
-  const pagou = c.paga === 'pagou', falta = Math.max(0, c.valor - c.saldo), cobre = Math.min(c.valor, c.saldo);
-  const contas = `${r38Lin(p, `${c.cong} tem na Geral hoje`, c.saldo)}${r38Lin(p, 'Esta despesa', c.valor, '', { i: 1 })}`;
+  const pagou = c.paga === 'pagou', falta = Math.max(0, c.valor - c.saldo);
+  const contas = `${r38Lin(p, `O caixa de ${c.cong} hoje`, c.saldo)}${r38Lin(p, 'Esta despesa', c.valor, 'menos', { i: 1 })}${r38Lin(p, falta ? 'O caixa fica em (a recompor)' : 'O caixa fica em', c.saldo - c.valor, falta ? 'falta' : 'soma', { i: 1 })}`;
   const comum = falta
-    ? r38Caixa(p, 'verm', `<strong>Se a Geral aceitar como comum, o saldo não cobre tudo.</strong> ${pagou ? `A Geral repõe ${r18R(cobre)} e ${c.cong} cobre os ${r18R(falta)} que faltam.` : `A Geral paga ${r18R(c.valor)}: ${r18R(cobre)} saem do saldo e faltam <strong>${r18R(falta)}</strong>, que ${c.cong} traz à Geral como contribuição extra.`}`)
-    : r38Caixa(p, 'verde', `<strong>Se a Geral aceitar como comum, o saldo cobre.</strong> ${pagou ? `A Geral repõe ${r18R(c.valor)} a ${c.cong}.` : `A Geral paga e ${r18R(c.valor)} saem do saldo de ${c.cong}.`}`);
-  const fixa = `<div style="font-size:12.5px;line-height:1.45;color:${p.texto}"><strong style="color:${p.titulo}">Se a Geral aceitar como fixa</strong> (como o aluguel): sai do relatório do mês, antes da parte da Geral, e não do saldo.</div>`;
-  const quem = `<div style="font-size:12px;line-height:1.45;color:${p.suave}">Quem marca fixa ou comum é a Tesouraria Geral, ao aceitar. Acima de ${r18R(R38_LIMITE)}, quem decide é o Presidente.</div>`;
-  if (cel) return r32Car(p, 'Como fica', '', `${contas}${comum}`, 1);
+    ? r38Caixa(p, 'ouro', cel ? `<strong>O caixa não cobre tudo, mas tem saldo:</strong> a Geral ${pagou ? 'repõe' : 'paga'} os ${r18R(c.valor)} inteiros. Os ${r18R(falta)} se recompõem com o que entrar.` : `<strong>Se a Geral aceitar como comum, o caixa não cobre tudo, mas tem saldo.</strong> A Geral ${pagou ? 'repõe' : 'paga'} os ${r18R(c.valor)} inteiros e o caixa fica em ${r38Neg(-falta)}, a recompor com o que entrar no caixa: uma contribuição extra ou as entradas do mês seguinte.`, 'alerta')
+    : r38Caixa(p, 'verde', `<strong>Se a Geral aceitar como comum, o caixa cobre.</strong> ${pagou ? `A Geral repõe ${r18R(c.valor)} a ${c.cong}.` : `A Geral paga e ${r18R(c.valor)} saem do caixa de ${c.cong}.`}`);
+  const fixa = `<div style="font-size:12.5px;line-height:1.45;color:${p.texto}"><strong style="color:${p.titulo}">Se a Geral aceitar como fixa</strong> (como o aluguel): sai do relatório do mês, antes da parte da Geral, e não do caixa.</div>`;
+  const quem = `<div style="font-size:12px;line-height:1.45;color:${p.suave}">Com o caixa zerado, a Geral não paga nem repõe: a despesa espera entrar dinheiro. Quem marca fixa ou comum é a Tesouraria Geral, ao aceitar; acima de ${r18R(R38_LIMITE)}, decide o Presidente.</div>`;
+  if (cel) return r32Car(p, 'Como fica', '', `${r38Lin(p, `O caixa: ${r18R(c.saldo)} → `, c.saldo - c.valor, falta ? 'falta' : 'soma')}${comum}`, 1);
   const prazo = kp === 'prazo'
     ? r16aAviso(p, '<strong>Despesa de janeiro cadastrada em 09/02, depois do dia 5.</strong> Ela entra em fevereiro, com advertência, como aprovado na rodada 27. O Conselho Fiscal vê a advertência.', 'alerta')
     : `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:${p.texto}">${ic('calendario', p.icone, 15, 2)}<span>O prazo: até o <strong style="color:${p.titulo}">dia 5</strong> do mês seguinte (rodada 27).</span></div>`;
-  return r18Col(r32Car(p, 'Como fica', '', `${contas}${comum}${fixa}${quem}`), r32Car(p, 'O caminho', '', r38Passos(p, [['Cadastrada', 'hoje', 'agora'], ['A Tesouraria Geral aceita', 'e marca fixa ou comum', 'depois'], [pagou ? 'A Geral repõe' : 'A Geral paga', `do que ${c.cong} tem na Geral`, 'depois'], ['A nota', c.arq ? 'já mandada' : 'até o fechamento do mês', c.arq ? 'ok' : 'depois']])), prazo);
+  const passos = [['Cadastrada', 'hoje', 'agora'], ['A Tesouraria Geral aceita', 'e marca fixa ou comum', 'depois'], [pagou ? 'A Geral repõe' : 'A Geral paga', `do caixa de ${c.cong}`, 'depois'], ['A nota', c.arq ? 'já mandada' : 'até o fechamento do mês', c.arq ? 'ok' : 'depois']];
+  if (c.rep) passos.push(['Em 01/03, de novo', `com ${r18R(c.valor)}: conferir`, 'depois']);
+  return r18Col(r32Car(p, 'Como fica', '', `${contas}${comum}${fixa}${quem}`), r32Car(p, 'O caminho', '', r38Passos(p, passos)), prazo);
 }
 function r38Cadastro(p, kp, d) {
   const cel = ehCel(d), c = R38_CAD[kp];
@@ -716,25 +723,28 @@ function r38Cadastro(p, kp, d) {
 }
 const PERFIS38_CAD = [['local', 'Tesoureira de Vila Nova · a Geral vai pagar (a luz)'], ['pagou', 'Dirigente de Vila Nova · já pagou, sem a nota'], ['prazo', 'Secretaria de Vila Nova · de janeiro, depois do dia 5'], ['area', 'Tesouraria da Área 2 · em nome de Monte Sião']];
 
-/* ---------------- 2. AS DESPESAS DA CONGREGAÇÃO: acompanhar, anexar a nota, os R$ 30,00 que faltam (e a área) ---------------- */
-// Vila Nova em fevereiro (hoje, 16/02): [dia, tipo, detalhe, valor, quem paga, situação, nota?, fixa/comum, o que aconteceu]
+/* ---------------- 2. AS DESPESAS DA CONGREGAÇÃO: acompanhar, o caixa a recompor, as que repetem, anexar a nota (e a área) ---------------- */
+// Vila Nova em fevereiro (hoje, 16/02): [dia, tipo, detalhe, valor, quem paga, situação, nota? (2 = ainda não mandada), fixa/comum, o que aconteceu]
 const R38_VN = [
-  ['15/02', 'Água', 'conta de janeiro', 64.2, 'geral', 'espera', 1, '', 'cadastrada por Rute Santos'],
-  ['09/02', 'Luz', 'conta de janeiro', 180, 'geral', 'paga', 1, 'comum', 'paga em 12/02 · faltam R$ 30,00'],
+  ['15/02', 'Água', 'conta de janeiro', 64.2, 'geral', 'espera', 1, '', 'caixa negativo: espera dinheiro'],
+  ['09/02', 'Luz', 'conta de janeiro', 180, 'geral', 'paga', 1, 'comum · repete', 'paga inteira em 12/02'],
   ['08/02', 'Limpeza', 'produtos de limpeza', 50, 'pagou', 'reposta', 0, 'comum', 'reposta em 10/02'],
-  ['05/02', 'Aluguel', 'salão de fevereiro', 900, 'geral', 'paga', 1, 'fixa', 'paga em 05/02 · entra no relatório'],
-  ['01/02', 'Manutenção', 'reforma do banheiro', 6940, 'geral', 'paga', 1, 'comum', 'o Presidente autorizou em 02/02']
+  ['05/02', 'Aluguel', 'salão de fevereiro', 900, 'geral', 'paga', 1, 'fixa · repete', 'paga em 05/02'],
+  ['01/02', 'Manutenção', 'reforma do banheiro', 6940, 'geral', 'paga', 1, 'comum', 'o Presidente autorizou em 02/02'],
+  ['01/02', 'Internet e telefone', 'plano de fevereiro', 99.9, 'geral', 'nasceu', 2, 'repete', 'nasceu com o último valor']
 ];
-const r38VnLinha = (p, x, cel) => [r38Ic(x[1]), `${x[1]} · ${x[2]}`, cel ? x[8] : `${x[0]} · ${x[7] ? `${x[7]} · ` : ''}${x[8]}`, `<span style="display:flex;align-items:center;gap:8px;flex:none">${x[6] ? '' : r38Falta(p, cel ? 'sem nota' : 'falta a nota')}${r38Val(p, x[3])}${cel ? '' : `<span style="width:128px;display:flex;justify-content:flex-end">${r38Sit(p, x[5])}</span>`}</span>`, x[6] ? '' : 'verm'];
-// os R$ 30,00 da luz que Vila Nova traz como contribuição extra
-const r38Trinta = (p, cel) => r32Car(p, 'Faltam R$ 30,00 da luz', r18Etiq(p, 'contribuição extra', 'verm'), `${cel ? '' : `${r38Lin(p, 'A Geral pagou a conta em 12/02', 180)}${r38Lin(p, 'Saiu do que Vila Nova tinha na Geral', 150, 'menos', { i: 1 })}`}${r38Lin(p, 'Vila Nova traz à Geral', 30, 'falta', { i: !cel })}${r21Ouro(p, 'Mandar o comprovante do Pix', 'envelope', cel ? 44 : 40)}${r20Nota(p, cel ? 'O comprovante fecha a conta de luz.' : 'O Pix vai para a conta geral, como os outros. Com o comprovante, a conta de luz fecha.')}`, cel);
-const r38NotaFalta = (p, cel) => r32Car(p, 'Falta 1 nota', r38Falta(p, 'até o fechamento'), `${r28Pes(p, r32Ic(p, 'bandeja', 'verm'), 'Limpeza · R$ 50,00', '08/02 · produtos de limpeza', r21Linha(p, 'Anexar', 'camera').replace('height:40px', 'height:34px'), { alt: 44 })}${r20Nota(p, cel ? 'Sem a nota, aparece em “o que falta” do contador.' : 'Até o Conselho Fiscal fechar fevereiro. Sem ela, a despesa aparece em “o que falta” de Vila Nova, para o contador.')}`, cel);
+const r38VnLinha = (p, x, cel) => [r38Ic(x[1]), `${cel && x[1].startsWith('Internet') ? 'Internet' : x[1]} · ${x[2]}`, cel ? x[8] : `${x[0]} · ${x[7] ? `${x[7]} · ` : ''}${x[8]}`, `<span style="display:flex;align-items:center;gap:8px;flex:none">${x[6] ? '' : r38Falta(p, cel ? 'sem nota' : 'falta a nota')}${r38Val(p, x[3])}${cel ? '' : `<span style="width:128px;display:flex;justify-content:flex-end">${r38Sit(p, x[5])}</span>`}</span>`, x[6] ? '' : 'verm'];
+// o caixa de Vila Nova: a luz paga inteira deixou o caixa em −R$ 30,00, a recompor com o que entrar (sem botão especial)
+const r38CaixaVN = (p, cel) => r32Car(p, 'O caixa de Vila Nova', r18Etiq(p, 'a recompor', 'verm'), `${cel ? '' : `${r38Lin(p, 'Tinha em 12/02', 150)}${r38Lin(p, 'A luz, paga inteira pela Geral', 180, 'menos', { i: 1 })}`}${r38Lin(p, 'O caixa hoje', -30, 'falta', { i: !cel })}${r20Nota(p, cel ? 'Recompõe com o que entrar: uma contribuição extra ou as entradas de março.' : 'Recompõe sozinho com o que entrar no caixa: uma contribuição extra ou as entradas de março. Enquanto estiver negativo, a Geral não paga outra despesa comum de Vila Nova.')}`, cel);
+// as que repetem todo mês: nascem no dia 1º com o último valor; "Tirar a repetição" para parar
+const R38_REP = [['Aluguel', 'salão · fixa · último valor', 900], ['Luz', 'último valor · muda todo mês', 180], ['Internet e telefone', 'último valor · nasceu em 01/02', 99.9]];
+const r38Repetem = (p, cel) => r32Car(p, 'Repetem todo mês', r18Etiq(p, '3', 'azul'), `${R38_REP.map((x, i) => r28Pes(p, r32Ic(p, r38Ic(x[0])), x[0], x[1], `<span style="display:flex;align-items:center;gap:10px;flex:none">${r38Val(p, x[2])}${cel ? '' : `<span style="font-size:12px;font-weight:700;color:${p.link}">Tirar</span>`}</span>`, { i, alt: 44 })).join('')}${r20Nota(p, cel ? 'No dia 1º, nascem com o último valor: confira e mande a nota.' : 'No dia 1º, cada uma nasce com o último valor e espera você conferir o valor (a luz e a internet mudam) e mandar a nota. “Tirar” para a repetição.')}`, cel);
 function r38VilaNova(p, cel) {
-  const nums = r16aNum(p, [[r18R(0), 'Vila Nova tem na Geral', 'hoje, 16/02'], [r18R(30), 'Falta trazer', 'da conta de luz', m8Verm(p)], ['1', 'Falta a nota', 'até o fechamento', m8Verm(p)], ['1', 'Esperando a Geral', 'a água, de 15/02']].slice(0, cel ? 2 : 4), cel ? 2 : 4);
-  const lista = r32Car(p, cel ? 'Fevereiro' : 'As despesas de fevereiro', r18Etiq(p, '5', 'azul'), r38Lista(p, R38_VN.map(x => r38VnLinha(p, x, cel)), { alt: cel ? 50 : 48 }), cel);
-  if (cel) return r20Cel(p, 'local', 'Despesas', `${nums}${r21Ouro(p, 'Despesa nova', 'mais', 42)}${lista}${r38Trinta(p, 1)}`);
+  const nums = r16aNum(p, [[r38Neg(-30), 'Caixa de Vila Nova', 'a recompor', m8Verm(p)], ['1', 'Falta a nota', 'até o fechamento', m8Verm(p)], ['1', 'Confira o valor', 'a internet, que repete', r38Cor(p, 'ouro')], ['1', 'Esperando a Geral', 'a água, de 15/02']].slice(0, cel ? 2 : 4), cel ? 2 : 4);
+  const lista = r32Car(p, cel ? 'Fevereiro' : 'As despesas de fevereiro', r18Etiq(p, '6', 'azul'), r38Lista(p, R38_VN.map(x => r38VnLinha(p, x, cel)), { alt: cel ? 48 : 47 }), cel);
+  if (cel) return r20Cel(p, 'local', 'Despesas', `${nums}${r21Ouro(p, 'Despesa nova', 'mais', 42)}${lista}${r38CaixaVN(p, 1)}`);
   const tit = r18Tit(p, 'As despesas de Vila Nova', `o que a congregação cadastrou e o que a Geral fez · ${R38_DEPOIS}`, `${r18Troca(p, 'local')}${m8Ouro(p, 'Despesa nova', 'mais', 42)}`);
-  return r20Casca(p, 'local', 'Saídas', `${tit}${nums}${r17Dois(lista, r18Col(r38Trinta(p), r38NotaFalta(p)), '1.8fr 1fr')}`);
+  return r20Casca(p, 'local', 'Saídas', `${tit}${nums}${r17Dois(lista, r18Col(r38CaixaVN(p), r38Repetem(p)), '1.7fr 1fr')}`);
 }
 // anexar a nota depois: a despesa de limpeza aberta, com a foto tirada agora
 function r38AnexarNota(p, cel) {
@@ -745,24 +755,37 @@ function r38AnexarNota(p, cel) {
   const card = r32Car(p, cel ? 'Limpeza · produtos' : 'Limpeza · produtos de limpeza', r38Sit(p, 'reposta'), corpo, cel);
   if (cel) return r20Cel(p, 'local', 'Anexar a nota', `${card}`);
   const tit = r18Tit(p, 'Anexar a nota', `a nota de uma despesa que já foi reposta · ${R38_DEPOIS}`, `${r18Troca(p, 'local')}${m8Linha(p, 'As despesas', 'voltar')}`);
-  const lista = r32Car(p, 'As despesas de fevereiro', r18Etiq(p, '5', 'azul'), r38Lista(p, R38_VN.map(r => r38VnLinha(p, r, 1)), { alt: 48, sel: 2 }));
+  const lista = r32Car(p, 'As despesas de fevereiro', r18Etiq(p, '6', 'azul'), r38Lista(p, R38_VN.map(r => r38VnLinha(p, r, 1)), { alt: 47, sel: 2 }));
   return r20Casca(p, 'local', 'Saídas', `${tit}${r17Dois(lista, card, '1fr 1.1fr')}`);
 }
+// a que nasceu sozinha: a internet de fevereiro, com o último valor; a tesoureira confere o valor, anexa o boleto e manda
+function r38Nasceu(p, cel) {
+  const fatos = r31Fatos(p, [['Nasceu em', cel ? '01/02, sozinha' : '01/02, sozinha, da de janeiro'], ['O último valor', cel ? 'R$ 99,90, em janeiro' : 'R$ 99,90, o de janeiro'], ['Repete', cel ? 'desde 03/11/2026' : 'desde 03/11/2026, marcado por Rute Santos']], cel);
+  const valor = r37Campo(p, 'Valor deste mês', 'R$ 104,90', { obrig: 1, foco: 1, dica: cel ? '' : 'veio diferente: corrija' });
+  const venc = r37Campo(p, 'Vence em', '20/02/2027', { obrig: 1, icone: 'calendario' });
+  const foto = r38Foto(p, ['boleto-internet-fevereiro.jpg', 'a foto do boleto · 800 KB'], { cel, rot: 'O boleto', nota: '' });
+  const corpo = `${fatos}<div style="display:grid;grid-template-columns:1fr 1fr;gap:${cel ? 8 : 10}px">${valor}${venc}</div>${foto}${r38Repete(p, 1, cel)}<div style="display:flex;gap:10px">${r21Ouro(p, 'Mandar à Tesouraria Geral', 'check', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.6')}${cel ? '' : r21Linha(p, 'Não houve este mês', 'fechar').replace('justify-content:center', 'justify-content:center;flex:1')}</div>`;
+  const card = r32Car(p, cel ? 'Internet · fevereiro' : 'Internet e telefone · plano de fevereiro', r38Sit(p, 'nasceu'), corpo, cel);
+  if (cel) return r20Cel(p, 'local', 'Conferir e mandar', card);
+  const tit = r18Tit(p, 'Conferir e mandar', `a despesa que repete nasceu com o último valor · ${R38_DEPOIS}`, `${r18Troca(p, 'local')}${m8Linha(p, 'As despesas', 'voltar')}`);
+  const lista = r32Car(p, 'As despesas de fevereiro', r18Etiq(p, '6', 'azul'), r38Lista(p, R38_VN.map(r => r38VnLinha(p, r, 1)), { alt: 47, sel: 5 }));
+  return r20Casca(p, 'local', 'Saídas', `${tit}${r17Dois(lista, r18Col(card, r16aAviso(p, 'Para parar de repetir (mudou de plano, saiu do salão), desligue “Repete todo mês”: o mês que vem não nasce mais.')), '1fr 1.1fr')}`);
+}
 // a área: as 12 congregações em fevereiro; cadastra em nome de uma
-const R38_AREA = [['Vila Nova', 5, 1, 1, 30], ['Cidade Jardim', 3, 0, 0, 0], ['Bela Vista', 2, 1, 0, 0, 'no Presidente'], ['Jardim Ipê', 4, 0, 2, 0], ['Monte Sião', 2, 1, 0, 0], ['Nova Esperança', 1, 0, 1, 0]];
+const R38_AREA = [['Vila Nova', 6, 1, 1, -30], ['Cidade Jardim', 3, 0, 0, 0], ['Bela Vista', 2, 1, 0, 0, 'no Presidente'], ['Jardim Ipê', 4, 0, 2, 0], ['Monte Sião', 2, 1, 0, 0], ['Nova Esperança', 1, 0, 1, 0]];
 function r38Area(p, cel) {
-  const nums = r16aNum(p, [['17', 'Despesas em fevereiro', 'nas 12 congregações'], ['3', 'Esperando a Geral', '1 delas no Presidente'], ['4', 'Falta a nota', 'em 3 congregações', m8Verm(p)], [r18R(30), 'Falta trazer', 'Vila Nova, a luz', m8Verm(p)]].slice(0, cel ? 2 : 4), cel ? 2 : 4);
+  const nums = r16aNum(p, [['18', 'Despesas em fevereiro', 'nas 12 congregações'], ['3', 'Esperando a Geral', '1 delas no Presidente'], ['4', 'Falta a nota', 'em 3 congregações', m8Verm(p)], [r38Neg(-30), 'A recompor', 'o caixa de Vila Nova', m8Verm(p)]].slice(0, cel ? 2 : 4), cel ? 2 : 4);
   const traco = `<span style="color:${p.suave}">—</span>`;
-  if (cel) return r20Cel(p, 'area', 'Despesas', `${r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo', cel: true })}${nums}${r21Ouro(p, 'Despesa nova, por uma congregação', 'mais', 42)}${r16aListaCel(p, R38_AREA.map(x => [x[0], `${x[1]} despesas${x[2] ? ` · ${x[2]} esperando` : ''}${x[4] ? ` · faltam ${r18R(x[4])}` : ''}`, x[3] ? r38Falta(p, `${x[3]} sem nota`) : r18Etiq(p, 'em dia', 'verde')]))}`);
-  const tab = r16aTab(p, 'minmax(0,1.3fr) 120px 150px 130px 130px', ['Congregação', 'Em fevereiro', 'Esperando a Geral', 'Falta a nota', 'Falta trazer'], R38_AREA.map(x => [x[0], `${x[1]} despesas`, x[2] ? r18Etiq(p, x[5] || `${x[2]} esperando`, x[5] ? 'roxo' : 'ouro') : traco, x[3] ? r38Falta(p, `${x[3]}`) : traco, x[4] ? r38Val(p, x[4], m8Verm(p), 13) : traco]));
+  if (cel) return r20Cel(p, 'area', 'Despesas', `${r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo', cel: true })}${nums}${r21Ouro(p, 'Despesa nova, por uma congregação', 'mais', 42)}${r16aListaCel(p, R38_AREA.map(x => [x[0], `${x[1]} despesas${x[2] ? ` · ${x[2]} esperando` : ''}${x[4] ? ` · caixa ${r38Neg(x[4])}` : ''}`, x[3] ? r38Falta(p, `${x[3]} sem nota`) : r18Etiq(p, 'em dia', 'verde')]))}`);
+  const tab = r16aTab(p, 'minmax(0,1.3fr) 120px 150px 120px 150px', ['Congregação', 'Em fevereiro', 'Esperando a Geral', 'Falta a nota', 'Caixa a recompor'], R38_AREA.map(x => [x[0], `${x[1]} despesas`, x[2] ? r18Etiq(p, x[5] || `${x[2]} esperando`, x[5] ? 'roxo' : 'ouro') : traco, x[3] ? r38Falta(p, `${x[3]}`) : traco, x[4] ? r38Val(p, x[4], '', 13) : traco]));
   const tit = r18Tit(p, 'As despesas da Área 2', `a área acompanha e cadastra em nome de uma congregação · ${R38_DEPOIS}`, `${r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo' })}${m8Ouro(p, 'Despesa nova, por uma congregação', 'mais', 42)}`);
   return r20Casca(p, 'area', 'Saídas', `${tit}${nums}${tab}<div style="font-size:12.5px;color:${p.suave};padding:0 4px">+ 6 congregações sem despesa em fevereiro · toque numa linha para abrir as despesas dela</div>${r16aAviso(p, 'A área cadastra em nome de uma congregação dela e lembra quem está com a nota faltando. Quem aceita, marca fixa ou comum e paga é a Tesouraria Geral.')}`);
 }
-const r38Acompanhar = (p, k, d) => { const cel = ehCel(d); return k === 'nota' ? r38AnexarNota(p, cel) : k === 'area' ? r38Area(p, cel) : r38VilaNova(p, cel); };
-const PERFIS38_ACOMP = [['local', 'Tesoureira de Vila Nova · fevereiro, em 16/02'], ['nota', 'Tesoureira de Vila Nova · anexar a nota que faltava'], ['area', 'Tesouraria da Área 2 · as 12 congregações']];
+const r38Acompanhar = (p, k, d) => { const cel = ehCel(d); return k === 'nota' ? r38AnexarNota(p, cel) : k === 'nasceu' ? r38Nasceu(p, cel) : k === 'area' ? r38Area(p, cel) : r38VilaNova(p, cel); };
+const PERFIS38_ACOMP = [['local', 'Tesoureira de Vila Nova · fevereiro, em 16/02'], ['nota', 'Tesoureira de Vila Nova · anexar a nota que faltava'], ['nasceu', 'Tesoureira de Vila Nova · a que repete nasceu: conferir'], ['area', 'Tesouraria da Área 2 · as 12 congregações']];
 
 /* ---------------- 3. A FILA DA TESOURARIA GERAL: aceitar (fixa ou comum), pagar ou repor; acima do valor, o Presidente ---------------- */
-// [congregação, área, tipo, detalhe, valor, quem paga, a nota (nome do arquivo ou ''), dia, saldo da congregação na Geral]
+// [congregação, área, tipo, detalhe, valor, quem paga, a nota (nome do arquivo ou ''), dia, o caixa da congregação na Geral]
 const R38_FILA = [
   ['Vila Nova', 'Área 2', 'Luz', 'conta de janeiro', 180, 'geral', 'boleto-luz-janeiro.jpg', '09/02', 150],
   ['Cidade Jardim', 'Área 2', 'Água', 'conta de janeiro', 96.4, 'pagou', 'conta-agua-janeiro.jpg', '09/02', 60],
@@ -773,39 +796,39 @@ const R38_FILA = [
   ['Cristo Rei', 'Área 1', 'Gás', 'botijão da cozinha', 120, 'pagou', 'nota-gas.jpg', '07/02', 1630]
 ];
 const r38FilaLinha = (p, x, cel) => [r38Ic(x[2]), `${x[0]} · ${x[2]}`, cel ? `${x[3]} · ${x[5] === 'geral' ? 'a Geral paga' : 'já pagou'}` : `${x[3]} · ${x[1]} · ${x[5] === 'geral' ? 'a Geral paga' : 'já pagou, pede a reposição'} · ${x[7]}`, `<span style="display:flex;align-items:center;gap:8px;flex:none">${x[6] ? '' : r38Falta(p)}${x[4] > R38_LIMITE ? r18Etiq(p, 'Presidente', 'roxo') : ''}${r38Val(p, x[4])}</span>`, x[6] ? '' : 'verm'];
-const R38_ABAS = (n) => [['Para aceitar', 7], ['Para pagar ou repor', 4], ['No Presidente', 1], ['Feitas', '']].map(x => (n === undefined ? x : x));
-const r38Abas = (p, ativo, cel) => cel ? r37Pils(p, [['Aceitar', 7], ['Pagar', 4], ['Presidente', 1, 1.3]], ativo) : r37Abas(p, R38_ABAS(), ativo, '#0F766E');
-// a despesa aberta para aceitar: os fatos, fixa ou comum, o saldo e os botões
+const R38_ABAS = (n) => [['Para aceitar', 7], ['Para pagar ou repor', 5], ['No Presidente', 1], ['Feitas', '']].map(x => (n === undefined ? x : x));
+const r38Abas = (p, ativo, cel) => cel ? r37Pils(p, [['Aceitar', 7], ['Pagar', 5], ['Presidente', 1, 1.3]], ativo) : r37Abas(p, R38_ABAS(), ativo, '#0F766E');
+// a despesa aberta para aceitar: os fatos, fixa ou comum, o caixa e os botões
 function r38Aceitar(p, cel) {
   const x = R38_FILA[0];
   const fatos = r31Fatos(p, [['O detalhe', x[3]], ['Vence em', '15/02/2027'], ['Cadastrada', cel ? '09/02, Rute Santos' : '09/02, 08h40, Rute Santos'], ['O boleto', `<span style="color:${p.link}">${x[6]}</span>`]], cel);
-  const jeito = r38Campo2(r38Rot(p, 'Como entra', 1, cel ? '' : 'a Geral decide'), r38Escolha(p, [['Comum', cel ? 'sai do que Vila Nova tem na Geral' : 'sai do que Vila Nova tem na Geral', 1], ['Fixa', cel ? 'sai do relatório do mês, antes do 60/40' : 'sai do relatório do mês, antes do 60/40, como o aluguel', 0]], cel));
-  const saldo = r38Caixa(p, 'verm', cel ? `<strong>Vila Nova tem R$ 150,00 na Geral.</strong> A Geral paga R$ 180,00; faltam <strong>R$ 30,00</strong>, que Vila Nova traz como contribuição extra.` : `<strong>Vila Nova tem R$ 150,00 na Geral: não cobre.</strong> A Geral paga R$ 180,00, saem R$ 150,00 do saldo e faltam <strong>R$ 30,00</strong>, que Vila Nova traz como contribuição extra.`);
+  const jeito = r38Campo2(r38Rot(p, 'Como entra', 1, cel ? '' : 'a Geral decide'), r38Escolha(p, [['Comum', 'sai do caixa de Vila Nova', 1], ['Fixa', cel ? 'sai do relatório do mês, antes do 60/40' : 'sai do relatório do mês, antes do 60/40, como o aluguel', 0]], cel));
+  const saldo = r38Caixa(p, 'ouro', cel ? '<strong>O caixa de Vila Nova tem R$ 150,00.</strong> Tem saldo: a Geral paga os R$ 180,00 inteiros e o caixa fica em −R$ 30,00, a recompor.' : '<strong>O caixa de Vila Nova tem R$ 150,00: não cobre tudo, mas tem saldo.</strong> A Geral paga os R$ 180,00 inteiros e o caixa fica em <strong>−R$ 30,00</strong>, a recompor com o que entrar. Com o caixa zerado, a despesa esperaria entrar dinheiro.', 'alerta');
   const bts = `<div style="display:flex;gap:10px">${r21Ouro(p, 'Aceitar', 'check', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.5')}${r37Verm(p, 'Não aceitar', 'fechar', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1')}</div>`;
   return r32Car(p, 'Vila Nova · Luz', r18Etiq(p, 'a Geral paga', 'azul'), `${r38Val(p, 180, '', cel ? 22 : 24)}${fatos}${jeito}${saldo}${bts}${cel ? '' : r20Nota(p, 'Não aceitar pede o motivo, e a congregação vê.')}`, cel);
 }
-// pagar: a Geral paga a luz de Vila Nova (R$ 150,00 do saldo e os R$ 30,00 que Vila Nova traz)
+// pagar: a Geral paga a luz de Vila Nova inteira, do caixa dela (R$ 150,00 → −R$ 30,00, a recompor)
 function r38Pagar(p, cel) {
-  const conta = `${r38Lin(p, 'A conta de luz', 180, 'soma')}${r38Lin(p, 'Sai do que Vila Nova tem na Geral', 150, 'menos', { i: 1 })}${r38Lin(p, 'Vila Nova traz (contribuição extra)', 30, 'falta', { i: 1 })}`;
+  const conta = `${r38Lin(p, 'A conta de luz', 180, 'soma')}${r38Lin(p, cel ? 'Sai do caixa (tinha R$ 150,00)' : 'Sai do caixa de Vila Nova (tinha R$ 150,00)', 180, 'menos', { i: 1 })}${r38Lin(p, 'O caixa fica em (a recompor)', -30, 'falta', { i: 1 })}`;
   const campos = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:${cel ? 8 : 10}px">${r37Campo(p, 'Pago em', '12/02/2027', { obrig: 1, icone: 'calendario' })}${r37Campo(p, 'De onde', cel ? 'Conta geral' : 'Conta geral (Cora)', { obrig: 1, icone: 'banco', dir: ic('setaBaixo', p.suave, 15, 2.2) })}</div>`;
   const comp = r38Foto(p, ['comprovante-pagamento-luz.jpg', 'o comprovante do banco · 300 KB'], { cel, rot: 'O comprovante do pagamento', nota: '' });
-  return r32Car(p, cel ? 'Pagar · Vila Nova · Luz' : 'Pagar: Vila Nova · Luz', `${r38Jeito(p, 'comum')}${r18Etiq(p, 'vence 15/02', 'ouro')}`, `${conta}${campos}${comp}${r21Ouro(p, 'Anotar o pagamento', 'check', cel ? 44 : 42)}${r20Nota(p, cel ? 'Vila Nova vê os R$ 30,00 que faltam.' : 'Ao anotar, o saldo de Vila Nova fica em R$ 0,00 e Vila Nova vê os R$ 30,00 que faltam, para mandar o comprovante da contribuição extra.')}`, cel);
+  return r32Car(p, cel ? 'Pagar · Vila Nova · Luz' : 'Pagar: Vila Nova · Luz', `${r38Jeito(p, 'comum')}${r18Etiq(p, 'vence 15/02', 'ouro')}`, `${conta}${campos}${comp}${r21Ouro(p, 'Anotar o pagamento', 'check', cel ? 44 : 42)}${r20Nota(p, cel ? 'Vila Nova vê o caixa em −R$ 30,00.' : 'Ao anotar, o caixa de Vila Nova fica em −R$ 30,00 e se recompõe com o que entrar: uma contribuição extra ou as entradas do mês seguinte.')}`, cel);
 }
-// repor: Cidade Jardim já pagou a água (R$ 96,40) e tem R$ 60,00 na Geral
+// repor: Cidade Jardim já pagou a água (R$ 96,40) e o caixa dela tem R$ 60,00: a Geral repõe tudo e o caixa fica em −R$ 36,40
 function r38Repor(p, cel) {
   const x = R38_FILA[1];
-  const conta = `${r38Lin(p, 'Cidade Jardim pagou em 05/02', x[4], 'soma')}${r38Lin(p, 'A Geral repõe (tudo o que ela tem na Geral)', 60, '', { i: 1 })}${r38Lin(p, 'Cidade Jardim cobre', 36.4, 'falta', { i: 1 })}`;
+  const conta = `${r38Lin(p, 'Cidade Jardim pagou em 05/02', x[4], 'soma')}${r38Lin(p, cel ? 'Sai do caixa (tinha R$ 60,00)' : 'A Geral repõe, do caixa (tinha R$ 60,00)', x[4], 'menos', { i: 1 })}${r38Lin(p, 'O caixa fica em (a recompor)', -36.4, 'falta', { i: 1 })}`;
   const como = r38Campo2(r38Rot(p, 'Como repõe', 1), r38Escolha(p, [['Pix', 'a Geral manda o Pix', 1], ['Em espécie', 'entregue na Tesouraria Geral', 0]], cel));
   const comp = r38Foto(p, null, { cel, rot: 'O comprovante da reposição', nota: '' });
-  return r32Car(p, cel ? 'Repor · Cidade Jardim' : 'Repor: Cidade Jardim · Água', r38Jeito(p, 'comum'), `${conta}${cel ? '' : r38Caixa(p, 'verm', '<strong>Cidade Jardim tem R$ 60,00 na Geral: não cobre.</strong> A Geral repõe R$ 60,00, e Cidade Jardim cobre os R$ 36,40 que faltam. Não volta nada à Geral.')}${como}${comp}${r21Ouro(p, 'Anotar a reposição de R$ 60,00', 'check', cel ? 44 : 42)}`, cel);
+  return r32Car(p, cel ? 'Repor · Cidade Jardim' : 'Repor: Cidade Jardim · Água', r38Jeito(p, 'comum'), `${conta}${cel ? '' : r38Caixa(p, 'ouro', '<strong>O caixa de Cidade Jardim tem R$ 60,00: não cobre tudo, mas tem saldo.</strong> A Geral repõe os R$ 96,40 inteiros, e o caixa fica em −R$ 36,40, a recompor com o que entrar.', 'alerta')}${como}${comp}${r21Ouro(p, 'Anotar a reposição de R$ 96,40', 'check', cel ? 44 : 42)}`, cel);
 }
 // a lista das aceitas, para pagar ou repor
-const R38_ACEITAS = [['Vila Nova', 'Luz', 'conta de janeiro · pagar · vence 15/02', 180, 'comum'], ['Cidade Jardim', 'Água', 'conta de janeiro · repor', 96.4, 'comum'], ['Monte Sião', 'Aluguel', 'salão de fevereiro · pagar · vence 10/02', 900, 'fixa'], ['Cristo Rei', 'Gás', 'botijão da cozinha · repor', 120, 'comum']];
-const r38AceitasLista = (p, sel, cel) => r38Lista(p, R38_ACEITAS.map(x => [r38Ic(x[1]), `${x[0]} · ${x[1]}`, x[2], `<span style="display:flex;align-items:center;gap:8px;flex:none">${cel ? '' : r38Jeito(p, x[4])}${r38Val(p, x[3])}</span>`]), { sel, alt: cel ? 48 : 50 });
+const R38_ACEITAS = [['Vila Nova', 'Luz', 'conta de janeiro · pagar · vence 15/02', 180, 'comum'], ['Cidade Jardim', 'Água', 'conta de janeiro · repor', 96.4, 'comum'], ['Monte Sião', 'Aluguel', 'salão de fevereiro · pagar · vence 10/02', 900, 'fixa'], ['Cristo Rei', 'Gás', 'botijão da cozinha · repor', 120, 'comum'], ['Jardim Ipê', 'Luz', 'conta de janeiro · caixa zerado: espera entrar', 132.5, 'comum', 1]];
+const r38AceitasLista = (p, sel, cel) => r38Lista(p, R38_ACEITAS.map(x => [r38Ic(x[1]), `${x[0]} · ${x[1]}`, x[2], `<span style="display:flex;align-items:center;gap:8px;flex:none">${x[5] ? r18Etiq(p, 'caixa zerado', 'verm') : cel ? '' : r38Jeito(p, x[4])}${r38Val(p, x[3])}</span>`, x[5] ? 'verm' : '']), { sel, alt: cel ? 48 : 46 });
 // o Presidente: a despesa acima de R$ 2.000,00
 function r38PresDesp(p, cel) {
   const x = R38_FILA[2];
-  const fatos = r31Fatos(p, [['O detalhe', x[3]], ['A Geral', cel ? 'aceitou como comum, 09/02' : 'aceitou como comum em 09/02 (João da Silva)'], ['Bela Vista tem', cel ? 'R$ 8.210,00 na Geral: cobre' : 'R$ 8.210,00 na Geral: cobre a despesa'], ['O orçamento', `<span style="color:${p.link}">${x[6]}</span>`]], cel);
+  const fatos = r31Fatos(p, [['O detalhe', x[3]], ['A Geral', cel ? 'aceitou como comum, 09/02' : 'aceitou como comum em 09/02 (João da Silva)'], ['O caixa', cel ? 'R$ 8.210,00: cobre' : 'Bela Vista tem R$ 8.210,00: cobre a despesa'], ['O orçamento', `<span style="color:${p.link}">${x[6]}</span>`]], cel);
   const bts = `<div style="display:flex;gap:10px">${r21Ouro(p, cel ? 'Autorizar' : 'Autorizar com a minha senha', 'chave', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.5')}${r37Verm(p, 'Não autorizar', 'fechar', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1')}</div>`;
   return r32Car(p, 'Bela Vista · Manutenção', r18Etiq(p, `acima de ${r18R(R38_LIMITE)}`, 'roxo'), `${r38Val(p, x[4], '', cel ? 22 : 24)}${fatos}${bts}${r20Nota(p, cel ? 'Não autorizar pede o motivo.' : 'Não autorizar pede o motivo, e a Geral e Bela Vista veem. Autorizada, a Geral paga.')}`, cel);
 }
@@ -820,15 +843,15 @@ function r38Fila(p, kp, d) {
   }
   const aba = kp === 'geral' ? 'Para aceitar' : 'Para pagar ou repor';
   const acao = kp === 'geral' ? r38Aceitar(p, cel) : kp === 'pagar' ? r38Pagar(p, cel) : r38Repor(p, cel);
-  if (cel) return r20Cel(p, 'geral', 'Despesas', `${r38Abas(p, kp === 'geral' ? 'Aceitar' : 'Pagar', 1)}<span style="font-size:12.5px;font-weight:700;color:${p.link}">‹ ${kp === 'geral' ? '7 para aceitar' : '4 para pagar ou repor'}</span>${acao}`);
-  const nums = r16aNum(p, [['7', 'Para aceitar', '2 há mais de 1 dia'], ['4', 'Para pagar ou repor', '1 vence amanhã'], ['1', 'No Presidente', `acima de ${r18R(R38_LIMITE)}`, r38Cor(p, 'roxo')], ['2', 'Sem a nota', 'podem seguir; até o fechamento', m8Verm(p)]], 4);
+  if (cel) return r20Cel(p, 'geral', 'Despesas', `${r38Abas(p, kp === 'geral' ? 'Aceitar' : 'Pagar', 1)}<span style="font-size:12.5px;font-weight:700;color:${p.link}">‹ ${kp === 'geral' ? '7 para aceitar' : '5 para pagar ou repor'}</span>${acao}`);
+  const nums = r16aNum(p, [['7', 'Para aceitar', '2 há mais de 1 dia'], ['5', 'Para pagar ou repor', '1 espera o caixa'], ['1', 'No Presidente', `acima de ${r18R(R38_LIMITE)}`, r38Cor(p, 'roxo')], ['2', 'Sem a nota', 'podem seguir; até o fechamento', m8Verm(p)]], 4);
   const lista = kp === 'geral'
     ? r32Car(p, 'Esperando a Tesouraria Geral', `${chipFiltro(p, 'Todas', true)}${chipFiltro(p, 'Por área')}`, r38Lista(p, R38_FILA.map(x => r38FilaLinha(p, x)), { sel: 0, alt: 47 }))
-    : r32Car(p, 'Aceitas, para pagar ou repor', r18Etiq(p, '4', 'azul'), r38AceitasLista(p, kp === 'pagar' ? 0 : 1));
+    : r32Car(p, 'Aceitas, para pagar ou repor', r18Etiq(p, '5', 'azul'), r38AceitasLista(p, kp === 'pagar' ? 0 : 1));
   const tit = r18Tit(p, 'Despesas das congregações', `a Tesouraria Geral aceita, marca fixa ou comum e paga ou repõe · ${R38_HOJE}`, m8Nivel(p, 'Igreja toda'));
   return r20Casca(p, 'geral', 'Saídas', `${tit}${r38Abas(p, aba)}${kp === 'geral' ? nums : ''}${r17Dois(lista, acao, '1.25fr 1fr')}`);
 }
-const PERFIS38_FILA = [['geral', 'Tesouraria Geral · aceitar a luz de Vila Nova'], ['pagar', 'Tesouraria Geral · pagar: o saldo não cobre'], ['repor', 'Tesouraria Geral · repor: o saldo não cobre'], ['pres', 'Presidente · acima de R$ 2.000,00']];
+const PERFIS38_FILA = [['geral', 'Tesouraria Geral · aceitar a luz de Vila Nova'], ['pagar', 'Tesouraria Geral · pagar: o caixa fica negativo'], ['repor', 'Tesouraria Geral · repor: o caixa fica negativo'], ['pres', 'Presidente · acima de R$ 2.000,00']];
 
 /* ---------------- 4. A LISTA DE TIPOS DE DESPESA (a Tesouraria Geral) E O VALOR DO PRESIDENTE ---------------- */
 // [tipo, o que escrever no detalhe, despesas em 2027, para escolher]
@@ -877,30 +900,30 @@ function r38Tipos(p, kp, d) {
 }
 const PERFIS38_TIPOS = [['geral', 'Tesouraria Geral · a lista e um tipo novo'], ['desligar', 'Tesouraria Geral · desligar um tipo'], ['local', 'Tesoureira de Vila Nova · escolher o tipo'], ['pres', 'Presidente · o valor que vem a ele']];
 
-/* ---------------- 5. ONDE A DESPESA APARECE DEPOIS: o saldo na Geral (r26), o Conselho Fiscal (r28) e "Para o contador" (r21) ---------------- */
-// o extrato de Vila Nova na Geral em fevereiro: [dia, o que, quanto sai ('' = não mexe no saldo), saldo depois, nota]
+/* ---------------- 5. ONDE A DESPESA APARECE DEPOIS: o caixa da congregação (r26), o Conselho Fiscal (r28) e "Para o contador" (r21) ---------------- */
+// o extrato do caixa de Vila Nova em fevereiro: [dia, o que, quanto sai ('' = não mexe no caixa), o caixa depois, nota]
 const R38_EXT = [
   ['03/02', 'Manutenção · reforma do banheiro · comum · a Geral pagou', 6940, 200],
   ['05/02', 'Aluguel · salão de fevereiro · fixa · a Geral pagou', '', 200, 'sai do relatório de fevereiro, antes da parte da Geral'],
   ['10/02', 'Limpeza · produtos · comum · reposta a Vila Nova', 50, 150],
-  ['12/02', 'Luz · conta de janeiro · comum · a Geral pagou R$ 180,00', 150, 0, 'faltam R$ 30,00: contribuição extra']
+  ['12/02', 'Luz · conta de janeiro · comum · a Geral pagou inteira', 180, -30, 'o caixa ficou negativo: recompõe com o que entrar']
 ];
 function r38Extrato(p, cel) {
-  const linhas = R38_EXT.map((x, i) => `<div style="display:flex;align-items:center;gap:10px;min-height:${cel ? 50 : 48}px;${i ? `border-top:1px solid ${p.linha};` : ''}"><span style="width:${cel ? 40 : 46}px;flex:none;font-size:12.5px;color:${p.suave};font-variant-numeric:tabular-nums">${x[0]}</span><div style="flex:1;min-width:0;line-height:1.3"><div style="font-size:13px;font-weight:600;color:${p.titulo};${cel ? 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis' : ''}">${cel ? x[1].split(' · ').slice(1, 3).join(' · ') : x[1]}</div>${x[4] ? `<div style="font-size:11.5px;color:${x[4].startsWith('faltam') ? m8Verm(p) : p.suave}">${x[4]}</div>` : ''}</div><span style="width:${cel ? 84 : 100}px;text-align:right;font-size:13px;font-weight:700;color:${x[2] === '' ? p.suave : p.titulo};font-variant-numeric:tabular-nums;white-space:nowrap">${x[2] === '' ? 'não mexe' : `− ${r18R(x[2])}`}</span>${cel ? '' : `<span style="width:96px;text-align:right;font-size:13px;color:${p.suave};font-variant-numeric:tabular-nums">${r18R(x[3])}</span>`}</div>`).join('');
-  return r32Car(p, cel ? 'As despesas no extrato' : 'O extrato de fevereiro: as despesas', cel ? '' : `<span style="font-size:12px;color:${p.suave}">sai · fica</span>`, `${r38Lin(p, 'Vila Nova tinha na Geral em 01/02', 7140, 'soma')}${linhas}`, cel);
+  const linhas = R38_EXT.map((x, i) => `<div style="display:flex;align-items:center;gap:10px;min-height:${cel ? 50 : 48}px;${i ? `border-top:1px solid ${p.linha};` : ''}"><span style="width:${cel ? 40 : 46}px;flex:none;font-size:12.5px;color:${p.suave};font-variant-numeric:tabular-nums">${x[0]}</span><div style="flex:1;min-width:0;line-height:1.3"><div style="font-size:13px;font-weight:600;color:${p.titulo};${cel ? 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis' : ''}">${cel ? x[1].split(' · ').slice(1, 3).join(' · ') : x[1]}</div>${x[4] ? `<div style="font-size:11.5px;color:${x[3] < 0 ? m8Verm(p) : p.suave}">${x[4]}</div>` : ''}</div><span style="width:${cel ? 84 : 100}px;text-align:right;font-size:13px;font-weight:700;color:${x[2] === '' ? p.suave : p.titulo};font-variant-numeric:tabular-nums;white-space:nowrap">${x[2] === '' ? 'não mexe' : `− ${r18R(x[2])}`}</span>${cel ? '' : `<span style="width:96px;text-align:right;font-size:13px;color:${x[3] < 0 ? m8Verm(p) : p.suave};font-weight:${x[3] < 0 ? 700 : 400};font-variant-numeric:tabular-nums">${r38Neg(x[3])}</span>`}</div>`).join('');
+  return r32Car(p, cel ? 'As despesas no caixa' : 'O caixa em fevereiro: as despesas', cel ? '' : `<span style="font-size:12px;color:${p.suave}">sai · fica</span>`, `${r38Lin(p, 'O caixa de Vila Nova em 01/02', 7140, 'soma')}${linhas}`, cel);
 }
 // o Conselho Fiscal: a fila (r28) com as despesas da congregação, e a nota da luz aberta
 const R38_CF = [['12/02', 'despesa', 'Vila Nova · conta de luz', 180, 1], ['12/02', 'despesa', 'Monte Sião · aluguel do salão', 900, 1], ['11/02', 'entrada', 'Cidade Jardim · 1º repasse: dízimos e ofertas', 4310, 1], ['10/02', 'despesa', 'Vila Nova · produtos de limpeza', 50, 0], ['10/02', 'despesa', 'Cidade Jardim · conta de água', 96.4, 1]];
 const r38Bolas = (p, n) => `<span style="display:flex;gap:3px;flex:none">${[0, 1, 2].map(i => `<span style="width:10px;height:10px;border-radius:5px;${i < n ? `background:${m8Verde(p)}` : `border:1.5px solid ${p.campoBorda};box-sizing:border-box`}"></span>`).join('')}</span>`;
 function r38Conselho(p, cel) {
   const fila = r32Car(p, 'Esperando você', `${chipFiltro(p, 'Todas')}${chipFiltro(p, 'Despesas', true)}`, R38_CF.filter(x => x[1] === 'despesa').map((x, i) => r28Pes(p, r32Ic(p, x[4] ? 'recibo' : 'camera', x[4] ? '' : 'verm'), x[2], `${x[0]} · ${x[4] ? 'com a nota' : 'falta a nota: espera para conferir'}`, `<span style="display:flex;align-items:center;gap:8px;flex:none">${r38Val(p, x[3])}${r38Bolas(p, i === 0 ? 1 : 0)}</span>`, { i, alt: 46, sel: i === 0 })).join(''));
-  const fatos = r31Fatos(p, [['A despesa', 'Luz · conta de janeiro · comum'], ['Quem pagou', cel ? 'a Geral, 12/02' : 'a Tesouraria Geral, em 12/02 (Conta geral, Cora)'], ['O dinheiro', cel ? ['R$ 150,00 do saldo de Vila Nova', 'R$ 30,00: Vila Nova traz'] : ['R$ 150,00 do que Vila Nova tinha na Geral', 'R$ 30,00 que Vila Nova traz (contribuição extra, ainda falta)']], ['Aceita', cel ? '09/02, João da Silva' : '09/02, por João da Silva (Tesouraria Geral)']], cel);
+  const fatos = r31Fatos(p, [['A despesa', 'Luz · conta de janeiro · comum'], ['Quem pagou', cel ? 'a Geral, 12/02' : 'a Tesouraria Geral, em 12/02 (Conta geral, Cora)'], ['O dinheiro', cel ? ['R$ 180,00 do caixa de Vila Nova', 'o caixa ficou em −R$ 30,00'] : ['R$ 180,00 do caixa de Vila Nova (tinha R$ 150,00)', 'o caixa ficou em −R$ 30,00, a recompor']], ['Aceita', cel ? '09/02, João da Silva' : '09/02, por João da Silva (Tesouraria Geral)']], cel);
   const anexos = `<div style="display:flex;flex-direction:column;gap:6px">${r38Arq(p, ['boleto-luz-janeiro.jpg', 'o boleto, mandado por Vila Nova'], { dir: '', cel })}${r38Arq(p, ['comprovante-pagamento-luz.jpg', 'o comprovante, anexado pela Geral'], { dir: '', cel })}</div>`;
   const bts = `<div style="display:flex;gap:10px">${r21Ouro(p, 'Conferi: está certa', 'check', cel ? 44 : 42).replace('justify-content:center', 'justify-content:center;flex:1.4')}${r21Linha(p, cel ? 'Problema' : 'Achei um problema', 'alerta').replace('justify-content:center', 'justify-content:center;flex:1')}</div>`;
   const nota = r32Car(p, 'Vila Nova · conta de luz', `${r38Bolas(p, 1)}<span style="font-size:12px;color:${p.suave}">1 de 3</span>`, `${r38Val(p, 180, '', cel ? 22 : 24)}${fatos}${cel ? '' : anexos}${bts}`, cel);
-  if (cel) return r20Cel(p, 'conselho', 'Fechamento do mês', `${r37Pils(p, [['Todas', 23], ['Despesas', 4]], 'Despesas')}${nota}${r16aAviso(p, 'A despesa sem a nota espera a nota chegar para ser conferida.')}`);
+  if (cel) return r20Cel(p, 'conselho', 'Fechamento do mês', `${r37Pils(p, [['Todas', 23], ['Despesas', 4]], 'Despesas')}${nota}${r16aAviso(p, 'Sem a nota, espera. No fechamento, o mês fecha com advertência.')}`);
   const tit = r18Tit(p, 'Fechamento do mês: fevereiro de 2027', `o Conselho Fiscal confere cada nota logo que ela entra · ${R38_DEPOIS}`, '');
-  return r20Casca(p, 'conselho', 'Fechamento do mês', `${tit}${r17Dois(r18Col(fila, r16aAviso(p, '<strong>A despesa sem a nota espera.</strong> A de produtos de limpeza de Vila Nova fica na fila com “falta a nota” e só pode ser conferida quando a nota chegar.')), nota, '1.1fr 1fr')}`);
+  return r20Casca(p, 'conselho', 'Fechamento do mês', `${tit}${r17Dois(r18Col(fila, r16aAviso(p, '<strong>A despesa sem a nota espera.</strong> A de produtos de limpeza de Vila Nova fica na fila com “falta a nota” e só é conferida quando a nota chegar. Se não chegar até o fechamento, o mês fecha assim mesmo, com advertência.')), nota, '1.1fr 1fr')}`);
 }
 // "Para o contador": o que falta de Vila Nova no ano (r21), com a despesa sem a nota
 function r38Contador(p, cel, area) {
@@ -911,7 +934,7 @@ function r38Contador(p, cel, area) {
     return r20Casca(p, 'area', 'Para o contador', `${tit}${r16aNum(p, [['4', 'Despesas sem a nota', 'em 3 congregações', m8Verm(p)], ['9 de 12', 'Congregações em dia', 'nada falta']], 2)}${r16aTab(p, 'minmax(0,1fr) minmax(0,2fr) 150px', ['Congregação', 'O que falta', ''], L.map(x => [x[0], x[1], x[2] ? `<span style="font-weight:700;color:${p.link}">Lembrar ›</span>` : r18Etiq(p, 'em dia', 'verde')]))}`);
   }
   const falta = r32Car(p, '2027: o que falta de Vila Nova', r18Etiq(p, '1', 'verm'), `${r28Pes(p, r32Ic(p, 'camera', 'verm'), cel ? 'Limpeza · R$ 50,00' : 'Limpeza · produtos de limpeza · R$ 50,00', cel ? '08/02 · falta a nota' : '08/02 · reposta em 10/02 · falta a nota', r21Linha(p, 'Anexar', 'camera').replace('height:40px', 'height:34px'), { alt: 48 })}${r20Nota(p, cel ? 'Aqui está só o que falta de Vila Nova no ano.' : 'Aqui está só o que falta de Vila Nova no ano. Nada precisa ser redigitado: anexada a nota, a linha some.')}`, cel);
-  const dia = r32Car(p, 'Em dia', r18Etiq(p, 'ok', 'verde'), r31Fatos(p, [['As despesas', cel ? '4 de 5 com a nota' : '4 das 5 despesas de fevereiro com a nota'], ['O relatório', 'janeiro fechado em 17/02'], ['Quem manda', cel ? 'a Tesouraria Geral' : 'o pacote ao contador: a Tesouraria Geral']], cel), cel);
+  const dia = r32Car(p, 'Em dia', r18Etiq(p, 'ok', 'verde'), r31Fatos(p, [['As despesas', cel ? '4 de 5 com a nota' : '4 das 5 despesas mandadas em fevereiro com a nota'], ['O relatório', 'janeiro fechado em 17/02'], ['Quem manda', cel ? 'a Tesouraria Geral' : 'o pacote ao contador: a Tesouraria Geral']], cel), cel);
   if (cel) return r20Cel(p, 'local', 'Para o contador', `${falta}${dia}`);
   const tit = r18Tit(p, 'Para o contador', `o que falta de Vila Nova no ano · ${R38_DEPOIS}`, r18Troca(p, 'local'));
   return r20Casca(p, 'local', 'Para o contador', `${tit}${r17Dois(falta, dia, '1.3fr 1fr')}`);
@@ -921,50 +944,50 @@ function r38Depois(p, k, d) {
   if (k === 'conselho') return r38Conselho(p, cel);
   if (k === 'contador') return r38Contador(p, cel);
   if (k === 'area') return r38Contador(p, cel, 1);
-  const lado = r18Col(r16aAviso(p, cel ? 'Fixa não mexe no saldo: sai do relatório do mês.' : '<strong>A comum sai deste saldo; a fixa não.</strong> A fixa (o aluguel) sai do relatório do mês, como despesa congregacional, antes da parte da Geral, como no relatório do mês fechado (rodada 37).'), r38Trinta(p, cel));
-  if (cel) return r20Cel(p, 'local', 'Saldo na Geral', `${r16aNum(p, [[r18R(0), 'Vila Nova tem na Geral', 'hoje'], [r18R(30), 'Falta trazer', 'da luz', m8Verm(p)]], 2)}${r38Extrato(p, 1)}${r16aAviso(p, 'Fixa não mexe no saldo: sai do relatório do mês.')}`);
-  const tit = r18Tit(p, 'Quanto Vila Nova tem na Geral', `como um extrato de banco, sem mês (rodada 26) · ${R38_DEPOIS}`, r18Troca(p, 'local'));
-  return r20Casca(p, 'local', 'Saldo na Geral', `${tit}${r17Dois(r38Extrato(p, 0), lado, '1.5fr 1fr')}`);
+  const lado = r18Col(r16aAviso(p, cel ? 'Fixa não mexe no caixa: sai do relatório do mês.' : '<strong>A comum sai deste caixa; a fixa não.</strong> A fixa (o aluguel) sai do relatório do mês, como despesa congregacional, antes da parte da Geral, como no relatório do mês fechado (rodada 37).'), r38CaixaVN(p, cel));
+  if (cel) return r20Cel(p, 'local', 'Caixa da congregação', `${r16aNum(p, [[r38Neg(-30), 'O caixa hoje', 'a recompor', m8Verm(p)], ['1', 'Esperando', 'a água, R$ 64,20']], 2)}${r38Extrato(p, 1)}${r16aAviso(p, 'Fixa não mexe no caixa: sai do relatório do mês.')}`);
+  const tit = r18Tit(p, 'O caixa de Vila Nova', `o saldo dos comprovantes na Geral, antes do repasse, como um extrato de banco (rodada 26) · ${R38_DEPOIS}`, r18Troca(p, 'local'));
+  return r20Casca(p, 'local', 'Caixa da congregação', `${tit}${r17Dois(r38Extrato(p, 0), lado, '1.5fr 1fr')}`);
 }
-const PERFIS38_DEPOIS = [['saldo', 'Tesoureira de Vila Nova · o saldo na Geral'], ['conselho', 'Conselho Fiscal · conferir a despesa'], ['contador', 'Tesoureira de Vila Nova · o que falta para o contador'], ['area', 'Tesouraria da Área 2 · o que falta das 12']];
+const PERFIS38_DEPOIS = [['saldo', 'Tesoureira de Vila Nova · o caixa da congregação'], ['conselho', 'Conselho Fiscal · conferir a despesa'], ['contador', 'Tesoureira de Vila Nova · o que falta para o contador'], ['area', 'Tesouraria da Área 2 · o que falta das 12']];
 
 // A explicação da rodada 38 (fica na página, FORA do desenho das telas): a da rodada, a de cada tela e a lista que junta as telas.
-// As perguntas de regra que mudam a tela e que ele ainda não respondeu: no alto da tela, com a recomendação; o desenho segue a recomendação.
-const R38_P1 = ['Quando a Geral vai pagar e o saldo não cobre (a luz de R$ 180,00 com R$ 150,00 na Geral), a Geral paga a conta inteira logo, ou espera Vila Nova trazer os R$ 30,00?', 'paga a conta inteira até o vencimento, para a luz não ser cortada, e Vila Nova fica com “faltam R$ 30,00” até mandar a contribuição extra. É o que está desenhado. Se for esperar, a despesa fica parada em “Para pagar” até o comprovante dos R$ 30,00 chegar.'];
-const R38_P2 = ['Os R$ 30,00 que faltam só se fecham com a contribuição extra, ou o próximo dinheiro de Vila Nova que entrar na Geral (um Pix de dízimo, por exemplo) já cobre sozinho?', 'só a contribuição extra fecha, com o comprovante do Pix que Vila Nova manda. O dízimo que entra tem a parte da Geral dentro e não deve pagar a conta de luz sem ninguém ver. É o que está desenhado.'];
-const R38_P3 = ['Se a nota não chegar até o fechamento do mês, o que acontece?', 'o Conselho Fiscal fecha o mês assim mesmo, a despesa fica com “falta a nota” e com advertência, e aparece em “o que falta” do contador até a nota chegar, como na rodada 21. A outra saída seria o mês não fechar sem todas as notas. Está desenhado o primeiro jeito.'];
-const R38_P4 = ['A despesa que se repete todo mês (o aluguel do salão, a internet): a congregação cadastra de novo a cada mês, ou ela marca “repete todo mês” e só manda o recibo?', 'cadastra a cada mês, com o recibo do mês: é rápido no celular, e a Geral confere o valor de cada mês. É o que está desenhado. Com “repete todo mês”, o formulário ganha essa marca e a despesa aparece sozinha todo mês esperando o recibo.'];
-const R38_PERG_FILA = r37Pergunta([R38_P1, R38_P2]);
-const R38_PERG_CAD = r37Pergunta([R38_P4]);
-const R38_PERG_DEPOIS = r37Pergunta([R38_P3]);
+// As 4 perguntas da primeira versão viraram decisões dele em 18/12 (o caixa da congregação, fechar com advertência, a que repete):
+// saíram do alto das telas e estão explicadas aqui.
 
-const EXPLICA_R38 = `<div style="padding:12px 14px;border-radius:12px;background:#FFF4D1;border:1.5px solid #FFB800;margin-bottom:10px"><p style="margin:0"><strong>A rodada 38 traz as despesas da congregação</strong> (Financeiro, a 2ª leva, que você trouxe para dezembro). O cadastro da despesa e o aceitar e pagar da Tesouraria Geral nunca tinham sido desenhados. Tudo aqui segue as suas 4 respostas de 18/12 e a decisão de 10/12 (a Geral marca fixa ou comum ao aceitar). A conta com o extrato e os bens ficam para depois do lançamento.</p></div>
-<p><strong>São 5 telas, cada uma numa versão só, com o exemplo que você deu: a conta de luz de Vila Nova, R$ 180,00, com R$ 150,00 de saldo na Geral. Em cada tela, troque quem está vendo nos botões logo acima.</strong></p>
+const EXPLICA_R38 = `<div style="padding:12px 14px;border-radius:12px;background:#FFF4D1;border:1.5px solid #FFB800;margin-bottom:10px"><p style="margin:0"><strong>A rodada 38 traz as despesas da congregação</strong> (Financeiro, a 2ª leva). <strong>Esta é a versão ajustada com as suas respostas de 18/12</strong>: as 4 perguntas que ficavam no alto das telas viraram decisões e saíram de lá. A conta com o extrato e os bens ficam para depois do lançamento.</p></div>
+<p><strong>O que mudou com as suas respostas:</strong></p>
+<ul>
+<li><strong>O caixa da congregação.</strong> A despesa sai do caixa da congregação na Geral (o saldo que ela forma com os comprovantes que manda), antes do repasse. Com algum saldo, a Geral paga a conta inteira: a luz de R$ 180,00 com R$ 150,00 no caixa deixa o caixa em −R$ 30,00, a recompor com o que entrar (uma contribuição extra ou as entradas do mês seguinte), sem botão especial. Com o caixa zerado, não se paga: a despesa espera entrar dinheiro, e a tela diz por quê. O “Saldo na Geral” do menu passa a se chamar <strong>“Caixa da congregação”</strong>.</li>
+<li><strong>A nota que não chega até o fechamento:</strong> o mês fecha assim mesmo, com advertência, e a despesa fica em “o que falta” do contador.</li>
+<li><strong>A despesa de todo mês</strong> (aluguel, luz, internet): no cadastro, a marca “Repete todo mês”. No dia 1º, a do mês nasce sozinha com o último valor e espera a congregação conferir o valor (a luz e a internet mudam) e mandar a nota. Repete até alguém desligar a marca.</li>
+</ul>
+<p><strong>São 5 telas, cada uma numa versão só, com o seu exemplo: a luz de Vila Nova, R$ 180,00, com R$ 150,00 no caixa. Em cada tela, troque quem está vendo nos botões logo acima.</strong></p>
 <ol>
-<li><strong>Despesa nova</strong> (a congregação): o tipo da lista da Geral e o detalhe, o valor, a data, quem paga (a Geral vai pagar, ou a congregação já pagou e pede a reposição) e a foto da nota ou do boleto, que pode vir depois. Cadastram o dirigente, a tesouraria e a secretaria; a área, em nome de uma congregação dela. À direita, “Como fica”: o que acontece com o dinheiro.</li>
-<li><strong>As despesas da congregação</strong>: o que ela cadastrou e o que a Geral fez, os R$ 30,00 que faltam da luz, a nota que faltava e a visão da área.</li>
-<li><strong>A fila da Tesouraria Geral</strong>: aceitar marcando fixa ou comum, pagar ou repor (o saldo que não cobre, nos dois jeitos) e a despesa acima de R$ 2.000,00, que vai ao Presidente.</li>
+<li><strong>Despesa nova</strong> (a congregação): o tipo da lista da Geral e o detalhe, o valor, a data, quem paga, “Repete todo mês” e a foto da nota ou do boleto, que pode vir depois. À direita, “Como fica” o caixa.</li>
+<li><strong>As despesas da congregação</strong>: o que ela cadastrou e o que a Geral fez, o caixa a recompor, as que repetem, a que nasceu sozinha para conferir, a nota que faltava e a visão da área.</li>
+<li><strong>A fila da Tesouraria Geral</strong>: aceitar marcando fixa ou comum, pagar ou repor a conta inteira (o caixa fica negativo), o caixa zerado que espera e a despesa acima de R$ 2.000,00, que vai ao Presidente.</li>
 <li><strong>Os tipos de despesa</strong>: a lista que a Tesouraria Geral mantém, como a congregação escolhe, e o valor que leva a despesa ao Presidente (só ele muda).</li>
-<li><strong>Onde a despesa aparece depois</strong>: no saldo na Geral (rodada 26), na fila do Conselho Fiscal (rodada 28) e em “o que falta” do contador (rodada 21).</li>
-</ol>
-<p><strong>4 perguntas</strong> ficaram no alto das telas 1, 3 e 5 (regra de dinheiro que você ainda não decidiu). Desenhei a minha recomendação; se você escolher a outra, a tela muda só naquele ponto. Responda na observação da tela.</p>`;
+<li><strong>Onde a despesa aparece depois</strong>: no caixa da congregação (rodada 26), na fila do Conselho Fiscal (rodada 28) e em “o que falta” do contador (rodada 21).</li>
+</ol>`;
 
 const R38_EX_CAD = {
-  local: '<strong>A Rute, tesoureira de Vila Nova, cadastra a conta de luz.</strong> Tipo “Luz” (da lista da Geral), o detalhe “conta de janeiro”, R$ 180,00, vence em 15/02, “A Geral vai pagar” e a foto do boleto. À direita, “Como fica”: Vila Nova tem R$ 150,00 na Geral; se a Geral aceitar como comum, faltam R$ 30,00, que Vila Nova traz como contribuição extra; se aceitar como fixa, sai do relatório do mês. Embaixo, o caminho: cadastrada, a Geral aceita, paga e a nota. <em>Para conferir: (1) a data muda de nome: “Vence em” quando a Geral paga, “Pago em” quando a congregação já pagou; (2) o prazo do dia 5 é o da rodada 27.</em>',
-  pagou: '<strong>O Pr. Abel, dirigente, cadastra os produtos de limpeza que Vila Nova já pagou</strong> (R$ 50,00, em 08/02), sem a nota: ela vem depois. O aviso diz que fica “falta a nota” até ela chegar, com o prazo do fechamento do mês. O saldo cobre: a Geral repõe os R$ 50,00. <em>Para conferir: mandar sem a nota é permitido, como você respondeu em 18/12.</em>',
+  local: '<strong>A Rute, tesoureira de Vila Nova, cadastra a conta de luz.</strong> Tipo “Luz” (da lista da Geral), o detalhe “conta de janeiro”, R$ 180,00, vence em 15/02, “A Geral vai pagar”, a marca <strong>“Repete todo mês”</strong> ligada e a foto do boleto. À direita, “Como fica” o caixa: Vila Nova tem R$ 150,00; como tem saldo, a Geral paga os R$ 180,00 inteiros e o caixa fica em −R$ 30,00, a recompor com o que entrar (uma contribuição extra ou as entradas do mês seguinte). Com o caixa zerado, a Geral não pagaria. Embaixo, o caminho, que termina em “Em 01/03, de novo”: a luz de março nasce sozinha com R$ 180,00 para ela conferir. <em>Para conferir: (1) a data muda de nome: “Vence em” quando a Geral paga, “Pago em” quando a congregação já pagou; (2) o prazo do dia 5 é o da rodada 27.</em>',
+  pagou: '<strong>O Pr. Abel, dirigente, cadastra os produtos de limpeza que Vila Nova já pagou</strong> (R$ 50,00, em 08/02), sem a nota: ela vem depois, até o fechamento. “Repete todo mês” fica desligado. O caixa cobre: a Geral repõe os R$ 50,00 e o caixa fica em R$ 100,00.',
   prazo: '<strong>A Débora, secretaria, cadastra em 09/02 o conserto da fechadura de 28/01.</strong> Passou do dia 5: o campo da data avisa que a despesa entra em fevereiro, com advertência, como aprovado na rodada 27. Ela pode mandar assim mesmo.',
-  area: '<strong>O Marcos, da Área 2, cadastra o aluguel de fevereiro em nome de Monte Sião.</strong> O formulário ganha o campo “Congregação”, só com as 12 da área. O resto é igual. <em>Para conferir: a área cadastra, mas quem aceita e paga é a Tesouraria Geral.</em>'
+  area: '<strong>O Marcos, da Área 2, cadastra o aluguel de fevereiro em nome de Monte Sião</strong>, com “Repete todo mês” ligado. O formulário ganha o campo “Congregação”, só com as 12 da área. O resto é igual. <em>Para conferir: a área cadastra, mas quem aceita e paga é a Tesouraria Geral.</em>'
 };
 const R38_EX_ACOMP = {
-  local: '<strong>Vila Nova em 16/02.</strong> No alto: o que ela tem na Geral (R$ 0,00), o que falta trazer (R$ 30,00 da luz), a nota que falta e a despesa esperando a Geral. Na lista, as 5 despesas de fevereiro com a situação de cada uma: a água esperando a Geral; a luz paga pela Geral (comum); os produtos de limpeza repostos, com “falta a nota”; o aluguel pago (fixa, entra no relatório); a reforma do banheiro, que o Presidente autorizou. À direita, os R$ 30,00 da luz com “Mandar o comprovante do Pix” e a nota que falta, com “Anexar”.',
+  local: '<strong>Vila Nova em 16/02.</strong> No alto: o caixa (−R$ 30,00, a recompor), a nota que falta, a internet para conferir e a água esperando a Geral. Na lista, as 6 despesas de fevereiro: a água espera porque o caixa está negativo (com o caixa negativo ou zerado, a Geral não paga); a luz paga inteira pela Geral (comum, repete); os produtos de limpeza repostos, com “falta a nota”; o aluguel pago (fixa, repete); a reforma que o Presidente autorizou; e a internet, que <strong>nasceu sozinha</strong> em 01/02 com o último valor. À direita, o caixa (tinha R$ 150,00, a luz tirou R$ 180,00, está em −R$ 30,00 e se recompõe com o que entrar, sem botão) e as 3 despesas que repetem, com “Tirar” para parar a repetição.',
   nota: '<strong>A Rute anexa a nota dos produtos de limpeza</strong>, que chegou depois. Ela abre a despesa (já reposta), tira a foto e guarda. A despesa sai de “falta a nota” e vai ao Conselho Fiscal para conferir.',
-  area: '<strong>A Área 2 acompanha as 12 congregações em fevereiro</strong>: quantas despesas, quantas esperam a Geral (Bela Vista no Presidente), quantas estão sem a nota e quanto falta trazer. O botão “Despesa nova, por uma congregação” abre o formulário com o campo “Congregação”.'
+  nasceu: '<strong>A internet de fevereiro nasceu sozinha em 01/02</strong>, com o último valor (R$ 99,90). A Rute abre, corrige o valor deste mês (o boleto veio R$ 104,90), confere o vencimento, anexa a foto do boleto e manda à Tesouraria Geral. “Não houve este mês” tira só este mês; desligar “Repete todo mês” para a repetição. <em>Para conferir: a que nasceu só vai à Geral depois que a congregação confere e manda.</em>',
+  area: '<strong>A Área 2 acompanha as 12 congregações em fevereiro</strong>: quantas despesas, quantas esperam a Geral (Bela Vista no Presidente), quantas estão sem a nota e o caixa que está a recompor (Vila Nova, −R$ 30,00). O botão “Despesa nova, por uma congregação” abre o formulário com o campo “Congregação”.'
 };
 const R38_EX_FILA = {
-  geral: '<strong>O João, da Tesouraria Geral, abre a fila: 7 despesas para aceitar.</strong> Na lista, cada uma com a congregação, o tipo, quem paga, “falta a nota” quando falta e a marca “Presidente” acima de R$ 2.000,00. A luz de Vila Nova aberta à direita: ele marca <strong>Comum</strong> (sai do que Vila Nova tem na Geral) ou <strong>Fixa</strong> (sai do relatório do mês, antes do 60/40) e aceita. A caixa vermelha mostra que os R$ 150,00 não cobrem: faltam R$ 30,00. <em>Para conferir: “Não aceitar” pede o motivo, e a congregação vê.</em>',
-  pagar: '<strong>Pagar a luz de Vila Nova:</strong> a conta de R$ 180,00, R$ 150,00 saem do que Vila Nova tem na Geral e R$ 30,00 Vila Nova traz como contribuição extra. Ele anota o dia, de onde pagou e o comprovante. Ao anotar, o saldo de Vila Nova vai a R$ 0,00 e Vila Nova vê os R$ 30,00 que faltam. <em>Segue a recomendação das 2 perguntas no alto.</em>',
-  repor: '<strong>Repor a água de Cidade Jardim</strong>, que ela já pagou (R$ 96,40), com R$ 60,00 na Geral: a Geral repõe os R$ 60,00 e Cidade Jardim cobre os R$ 36,40, como você respondeu (“a gente repõe pra lá e eles têm que ir atrás dos outros”). Nada volta à Geral. Ele escolhe Pix ou espécie e anexa o comprovante. <em>Para conferir: o Pix da reposição vai para a tesouraria da congregação que pagou.</em>',
-  pres: '<strong>O Presidente vê as despesas acima de R$ 2.000,00</strong> que a Tesouraria Geral já aceitou: a troca do telhado de Bela Vista, R$ 6.400,00, com o orçamento, e se o saldo de Bela Vista cobre. Ele autoriza com a senha ou não autoriza com o motivo. Embaixo, as que ele já autorizou. <em>Para conferir: a ordem é a Geral aceitar (e marcar fixa ou comum) e depois o Presidente autorizar; autorizada, a Geral paga.</em>'
+  geral: '<strong>O João, da Tesouraria Geral, abre a fila: 7 despesas para aceitar.</strong> Na lista, cada uma com a congregação, o tipo, quem paga, “falta a nota” quando falta e a marca “Presidente” acima de R$ 2.000,00. A luz de Vila Nova aberta à direita: ele marca <strong>Comum</strong> (sai do caixa de Vila Nova) ou <strong>Fixa</strong> (sai do relatório do mês, antes do 60/40) e aceita. A caixa amarela mostra que o caixa tem R$ 150,00: não cobre tudo, mas tem saldo, então a Geral paga a conta inteira e o caixa fica em −R$ 30,00. <em>Para conferir: “Não aceitar” pede o motivo, e a congregação vê.</em>',
+  pagar: '<strong>Pagar a luz de Vila Nova inteira:</strong> a conta de R$ 180,00 sai toda do caixa de Vila Nova, que tinha R$ 150,00 e fica em −R$ 30,00, a recompor com o que entrar. Ele anota o dia, de onde pagou e o comprovante. Na lista, a luz de Jardim Ipê está aceita mas com “caixa zerado”: espera entrar dinheiro para ser paga.',
+  repor: '<strong>Repor a água de Cidade Jardim</strong>, que ela já pagou (R$ 96,40), com R$ 60,00 no caixa: tem saldo, então a Geral repõe os R$ 96,40 inteiros e o caixa fica em −R$ 36,40, a recompor com o que entrar. Ele escolhe Pix ou espécie e anexa o comprovante. <em>Para conferir: o Pix da reposição vai para a tesouraria da congregação que pagou.</em>',
+  pres: '<strong>O Presidente vê as despesas acima de R$ 2.000,00</strong> que a Tesouraria Geral já aceitou: a troca do telhado de Bela Vista, R$ 6.400,00, com o orçamento, e se o caixa de Bela Vista cobre. Ele autoriza com a senha ou não autoriza com o motivo. Embaixo, as que ele já autorizou. <em>Para conferir: a ordem é a Geral aceitar (e marcar fixa ou comum) e depois o Presidente autorizar; autorizada, a Geral paga.</em>'
 };
 const R38_EX_TIPOS = {
   geral: '<strong>A lista de tipos de despesa</strong>, em “Regras e cadastros”, “Tipos de entrada e saída”, aba Despesas: cada tipo com um exemplo do detalhe, quantas despesas usaram em 2027 e a chave “Para escolher”. À direita, o tipo novo (o nome e o exemplo). <em>Para conferir: tipo já usado não se apaga, só desliga; as despesas antigas ficam com ele.</em>',
@@ -973,18 +996,18 @@ const R38_EX_TIPOS = {
   pres: '<strong>O valor que leva a despesa ao Presidente</strong>, em “Parâmetros”: R$ 2.000,00 (de mentira; o valor é seu). Só o Presidente muda, com a senha; a Tesouraria Geral vê. Embaixo, as mudanças, com o dia e quem mudou.'
 };
 const R38_EX_DEPOIS = {
-  saldo: '<strong>O extrato de Vila Nova na Geral (rodada 26)</strong> com as despesas de fevereiro: a reforma e os produtos de limpeza (comuns) saem do saldo; o aluguel (fixa) não mexe no saldo, porque sai do relatório do mês, antes da parte da Geral; a luz tira os R$ 150,00 que havia e deixa “faltam R$ 30,00”. À direita, o mesmo cartão dos R$ 30,00 da tela 2.',
-  conselho: '<strong>O Conselho Fiscal (rodada 28)</strong> filtra as despesas e abre a luz de Vila Nova: o tipo, comum, quem pagou, de onde veio o dinheiro (R$ 150,00 do saldo e R$ 30,00 que Vila Nova traz), quem aceitou, o boleto e o comprovante. A despesa sem a nota fica na fila com “falta a nota” e espera a nota para ser conferida. <em>Para conferir: o conselheiro não confere despesa sem a nota.</em>',
-  contador: '<strong>Em “Para o contador” (rodada 21), Vila Nova vê o que falta no ano</strong>: os produtos de limpeza sem a nota, com “Anexar”. Anexada, a linha some. <em>Segue a recomendação da pergunta no alto.</em>',
+  saldo: '<strong>O caixa de Vila Nova (o extrato da rodada 26), no menu com o nome novo “Caixa da congregação”</strong>, com as despesas de fevereiro: a reforma e os produtos de limpeza (comuns) saem do caixa; o aluguel (fixa) não mexe no caixa, porque sai do relatório do mês, antes da parte da Geral; a luz, paga inteira, leva o caixa de R$ 150,00 a −R$ 30,00. À direita, o mesmo cartão do caixa da tela 2. <em>Para conferir: o nome “Caixa da congregação” no lugar de “Saldo na Geral”.</em>',
+  conselho: '<strong>O Conselho Fiscal (rodada 28)</strong> filtra as despesas e abre a luz de Vila Nova: o tipo, comum, quem pagou, de onde veio o dinheiro (R$ 180,00 do caixa de Vila Nova, que ficou em −R$ 30,00), quem aceitou, o boleto e o comprovante. A despesa sem a nota fica na fila com “falta a nota” e espera a nota para ser conferida. <em>Para conferir: o conselheiro não confere despesa sem a nota.</em>',
+  contador: '<strong>Em “Para o contador” (rodada 21), Vila Nova vê o que falta no ano</strong>: os produtos de limpeza sem a nota, com “Anexar”. Anexada, a linha some. Como você decidiu em 18/12: se a nota não chegar até o fechamento, o mês fecha assim mesmo, com advertência, e a despesa fica aqui até a nota chegar.',
   area: '<strong>A Área 2 vê o que falta de cada congregação no ano</strong>: as despesas sem a nota, com “Lembrar”.'
 };
 
 const TELAS_R38 = [
-  r37T('r38-cadastro', 'Despesa nova (a congregação cadastra)', 'Financeiro · Saídas', 'Versão única: o tipo da lista da Geral e o detalhe, o valor, a data, quem paga e a foto da nota ou do boleto, que pode vir depois. À direita, como fica o dinheiro. Troque em “Quem está vendo”.', 'Versão única, com o exemplo da luz de Vila Nova.', r38Cadastro, PERFIS38_CAD, R38_EX_CAD, { pergunta: R38_PERG_CAD }),
-  r37T('r38-acompanhar', 'As despesas da congregação', 'Financeiro · Saídas', 'Versão única: o que a congregação cadastrou e o que a Geral fez, os R$ 30,00 que faltam, a nota que chega depois e a visão da área. Troque em “Quem está vendo”.', 'Versão única, Vila Nova em 16/02.', r38Acompanhar, PERFIS38_ACOMP, R38_EX_ACOMP),
-  r37T('r38-fila', 'A fila da Tesouraria Geral: aceitar, pagar ou repor', 'Financeiro · Saídas', 'Versão única: aceitar marcando fixa ou comum, pagar ou repor quando o saldo não cobre, e acima de R$ 2.000,00 o Presidente. Troque em “Quem está vendo”.', 'Versão única, com o saldo que não cobre nos dois jeitos.', r38Fila, PERFIS38_FILA, R38_EX_FILA, { pergunta: R38_PERG_FILA }),
+  r37T('r38-cadastro', 'Despesa nova (a congregação cadastra)', 'Financeiro · Saídas', 'Versão única: o tipo da lista da Geral e o detalhe, o valor, a data, quem paga, “Repete todo mês” e a foto da nota ou do boleto, que pode vir depois. À direita, como fica o dinheiro. Troque em “Quem está vendo”.', 'Versão única, com o exemplo da luz de Vila Nova.', r38Cadastro, PERFIS38_CAD, R38_EX_CAD),
+  r37T('r38-acompanhar', 'As despesas da congregação', 'Financeiro · Saídas', 'Versão única: o que a congregação cadastrou e o que a Geral fez, o caixa a recompor, as que repetem todo mês, a nota que chega depois e a visão da área. Troque em “Quem está vendo”.', 'Versão única, Vila Nova em 16/02.', r38Acompanhar, PERFIS38_ACOMP, R38_EX_ACOMP),
+  r37T('r38-fila', 'A fila da Tesouraria Geral: aceitar, pagar ou repor', 'Financeiro · Saídas', 'Versão única: aceitar marcando fixa ou comum, pagar ou repor a conta inteira do caixa da congregação, e acima de R$ 2.000,00 o Presidente. Troque em “Quem está vendo”.', 'Versão única, com o caixa que fica negativo nos dois jeitos.', r38Fila, PERFIS38_FILA, R38_EX_FILA),
   r37T('r38-tipos', 'Os tipos de despesa e o valor do Presidente', 'Financeiro · Regras e cadastros', 'Versão única: a lista que a Tesouraria Geral mantém, como a congregação escolhe e o valor que leva a despesa ao Presidente. Troque em “Quem está vendo”.', 'Versão única, em “Tipos de entrada e saída” e “Parâmetros”.', r38Tipos, PERFIS38_TIPOS, R38_EX_TIPOS),
-  r37T('r38-depois', 'Onde a despesa aparece depois', 'Financeiro · ligação com o aprovado', 'Versão única: o saldo na Geral (rodada 26), a fila do Conselho Fiscal (rodada 28) e “o que falta” do contador (rodada 21). Troque em “Quem está vendo”.', 'Versão única, nas telas já aprovadas.', r38Depois, PERFIS38_DEPOIS, R38_EX_DEPOIS, { pergunta: R38_PERG_DEPOIS })
+  r37T('r38-depois', 'Onde a despesa aparece depois', 'Financeiro · ligação com o aprovado', 'Versão única: o caixa da congregação (rodada 26), a fila do Conselho Fiscal (rodada 28) e “o que falta” do contador (rodada 21). Troque em “Quem está vendo”.', 'Versão única, nas telas já aprovadas.', r38Depois, PERFIS38_DEPOIS, R38_EX_DEPOIS)
 ];
 TELAS.unshift(...TELAS_R38.map(t => Object.assign({}, t, { rodada: 38 })));
 

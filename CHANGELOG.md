@@ -6,7 +6,14 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 18/12/2026
 
-Foram à produção o juntar fichas (PR #189) e um conserto de testes (PR #191).
+Foram à produção o juntar fichas (PR #189), um conserto de testes (PR #191) e a Estrutura no celular (PR #190).
+
+- **Estrutura no celular (#163):** tudo o que se faz na Estrutura pelo computador agora também se faz pelo celular: escolher a
+  congregação nos cultos, ver todas as congregações da área, os filtros e todos os números dos termos de posse, assinar marcando ou
+  desmarcando todos, os termos guardados por situação, ver o modelo novo em PDF, quem tem cada cargo, tirar o acesso sem cargo,
+  lembrar quem não aceitou o termo e escolher quem vai para o cargo vago, como fica o acesso de quem já tem cargo, as congregações sem
+  área, os vagos por causa, a virada do ano com os dias que faltam, quem vence em 31/12, todas as áreas no painel da Geral, os atalhos
+  e a legenda do mapa, os pontos de culto da congregação, os cultos acrescentados na semana e os meus termos de posse.
 
 - **Juntar fichas (#141):** o histórico de cada ficha mostra quando ela foi marcada como possível repetida, quando alguém disse que
   não é a mesma pessoa e quando uma junção foi desfeita, com quem fez.

@@ -22,6 +22,7 @@ const auth = require("../shared/auth");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const prebenda = require("../shared/prebenda");
 const { mesReferenciaValido, soDigitos, idOpcional, obterTrava } = require("../shared/financeiroSeguro");
 const { violouUnicidade, conflito } = require("../shared/violacaoUnica");
@@ -159,7 +160,7 @@ module.exports = async function (context, req) {
     await transaction.begin();
     try {
       if (!(await obterTrava(r, "PrebendaFolha"))) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 409, body: { sucesso: false, mensagem: "Já existe uma geração da folha de prebenda em andamento — aguarde e confira o resultado antes de tentar de novo." } };
         return;
       }
@@ -255,7 +256,7 @@ module.exports = async function (context, req) {
           recolhimentos: { irrfRetido: prebenda.round2(geradas.reduce((s, g) => s + g.irrfRetido, 0)), inssPatronal: 0, contribuinteIndividual: true } }
       };
     } catch (erro) {
-      try { await transaction.rollback(); } catch (e2) { /* já pode ter sido revertida */ }
+      await desfazerTransacao(transaction);
       // Rede do banco (restrição UNIQUE de mês + prebendado, migração 129): se, apesar da trava, um ministro já tiver a geração do mês, o banco recusa e a transação inteira volta
       // (a Saída aprovada daquele ministro também): nada fica "solto" para ser paga duas vezes.
       if (violouUnicidade(erro)) {

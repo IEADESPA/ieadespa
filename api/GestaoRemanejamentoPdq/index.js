@@ -14,6 +14,7 @@ const auth = require("../shared/auth");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const { round2 } = require("../shared/tesouraria");
 const { idOpcional } = require("../shared/financeiroSeguro");
 
@@ -81,13 +82,13 @@ module.exports = async function (context, req) {
                 OUTPUT INSERTED.RemanejamentoId VALUES (@projetoOrigemId, @projetoDestinoId, @valor, @percentualOrigem, @status, @solicitadoPor)`);
       remanejamentoId = criado.recordset[0].RemanejamentoId;
       if (statusInicial === "APROVADO_AUTOMATICO" && !(await ajustarOrcamentos(r, origemNum, destinoNum, valor))) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: SEM_SALDO } };
         return;
       }
       await transaction.commit();
     } catch (erro) {
-      try { await transaction.rollback(); } catch (e2) { /* já pode ter sido revertida */ }
+      await desfazerTransacao(transaction);
       context.log.error("Falha ao registrar remanejamento PDQ:", erro.message);
       context.res = { status: 500, body: { sucesso: false, mensagem: "Falha ao registrar o remanejamento — nada foi alterado. Avise a equipe técnica." } };
       return;
@@ -155,18 +156,18 @@ module.exports = async function (context, req) {
       const pegou = await r().input("id", sql.Int, id).input("homologadoPor", sql.Int, usuario.membroId)
         .query(`UPDATE PdqRemanejamentos SET Status = 'HOMOLOGADO', HomologadoPor = @homologadoPor, HomologadoEm = SYSUTCDATETIME() WHERE RemanejamentoId = @id AND Status = 'PENDENTE_CLI'`);
       if (!pegou.rowsAffected || pegou.rowsAffected[0] !== 1) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: "Este remanejamento não está mais pendente de homologação." } };
         return;
       }
       if (!(await ajustarOrcamentos(r, registro.recordset[0].ProjetoOrigemId, registro.recordset[0].ProjetoDestinoId, registro.recordset[0].Valor))) {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: SEM_SALDO } };
         return;
       }
       await transaction.commit();
     } catch (erro) {
-      try { await transaction.rollback(); } catch (e2) { /* já pode ter sido revertida */ }
+      await desfazerTransacao(transaction);
       context.log.error("Falha ao homologar remanejamento PDQ:", erro.message);
       context.res = { status: 500, body: { sucesso: false, mensagem: "Falha ao homologar o remanejamento — nada foi alterado. Avise a equipe técnica." } };
       return;

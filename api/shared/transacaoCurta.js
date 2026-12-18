@@ -3,6 +3,7 @@
 // meio desfaz a transação inteira no servidor, mesmo que a resposta não chegue. Qualquer erro aqui desfaz tudo e sobe para quem chamou (a nova tentativa
 // encontra o estado de antes, não um ato pela metade). Nada de e-mail, fetch ou espera lá dentro: o que for aviso fica para depois do commit.
 const { sql } = require("./db");
+const { desfazerTransacao, fecharTransacao } = require("./transacao");
 
 // `fazer({ rq, executor, transacao, desistir })`:
 //   rq()      — um pedido dentro da transação;
@@ -17,7 +18,7 @@ async function emTransacao(pool, fazer) {
   const desistir = async () => {
     if (encerrada) return;
     encerrada = true;
-    try { await transacao.rollback(); } catch (_) { /* o servidor já a desfez (XACT_ABORT) */ }
+    await desfazerTransacao(transacao);
   };
   const rq = () => {
     const pedido = new sql.Request(transacao);
@@ -29,7 +30,7 @@ async function emTransacao(pool, fazer) {
     const resultado = await fazer({ rq, executor: { request: rq }, transacao, desistir });
     if (!encerrada) {
       encerrada = true;
-      await transacao.commit();
+      await fecharTransacao(transacao, true);   // o commit recusado também desfaz (a #200)
     }
     return resultado;
   } catch (e) {

@@ -9,7 +9,8 @@
 // "Tirar" encerra hoje (o motivo TIRADO) e derruba as sessões da pessoa. O acesso de quem tem cargo não se tira aqui: acaba com o cargo.
 // Quem chama (api/Estrutura) já conferiu que é a Geral, limpou o pedido (shared/estrutura.validarSemCargo) e, no dar, a confirmação reforçada (428).
 const auth = require("./auth");
-const { sql, desfazerTransacao } = require("./db");
+const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const estruturaDb = require("./estruturaDb");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
@@ -142,8 +143,8 @@ async function tirar(pool, visao, mandatoId, hoje) {
     const m = (await rq().query(`SELECT em.MandatoId, em.MembroId, em.Inicio, em.Fim, em.EncerradoEm, em.EscopoTipo, em.EscopoId, em.PerfilCargoId, p.Nome, p.CargoMinisterial
       FROM EstruturaMandatos em WITH (UPDLOCK, HOLDLOCK) JOIN MembroReferencia p ON p.MembroId = em.MembroId
       WHERE em.MandatoId = @id AND em.PerfilCargoId IS NOT NULL`)).recordset[0];
-    if (!m) { fechou = true; await t.rollback(); return recusa(404, "Acesso não encontrado."); }
-    if (m.EncerradoEm || iso(m.Fim) < hoje) { fechou = true; await t.rollback(); return recusa(409, "Este acesso já acabou."); }
+    if (!m) { fechou = true; await desfazerTransacao(t); return recusa(404, "Acesso não encontrado."); }
+    if (m.EncerradoEm || iso(m.Fim) < hoje) { fechou = true; await desfazerTransacao(t); return recusa(409, "Este acesso já acabou."); }
     await rq().query(`UPDATE EstruturaMandatos SET EncerradoEm = CASE WHEN Inicio > @hoje THEN Inicio ELSE @hoje END, Motivo = N'TIRADO', EncerradoPor = @por
       WHERE MandatoId = @id AND EncerradoEm IS NULL`);
     await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: Number(m.MandatoId), acao: "UPDATE", usuarioId: visao.membroId || null,

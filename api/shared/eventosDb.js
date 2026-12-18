@@ -5,6 +5,7 @@
 // e se grava, com auditoria. O evento em si (data, nível, abrangência) é do calendário: shared/calendarioDb.js.
 // Funções devolvem { sucesso, mensagem, ... }; recusa de regra é sucesso:false (o handler a mostra como 422).
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia } = require("./dataBrasilia");
 const ev = require("./eventos");
@@ -421,10 +422,10 @@ async function encerrarCaixa(pool, { evento, destinos, justificativaDeficit, por
       .input("ent", sql.Decimal(12, 2), t.entradas).input("sai", sql.Decimal(12, 2), t.saidas).input("saldo", sql.Decimal(12, 2), t.saldo).input("j", sql.NVarChar(500), v.justificativaDeficit)
       .query(`UPDATE EventoCaixas SET Status = 'ENCERRADO', EncerradoEm = SYSUTCDATETIME(), EncerradoPorMembroId = @por, TotalEntradas = @ent, TotalSaidas = @sai, Saldo = @saldo, JustificativaDeficit = @j
               WHERE EventoId = @e AND Status = 'ABERTO'`);
-    if (r.rowsAffected && r.rowsAffected[0] === 0) { await transaction.rollback(); return { sucesso: false, mensagem: "O caixa já foi encerrado." }; }
+    if (r.rowsAffected && r.rowsAffected[0] === 0) { await desfazerTransacao(transaction); return { sucesso: false, mensagem: "O caixa já foi encerrado." }; }
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   await registrarAuditoria({ tabela: "EventoCaixas", registroId: evento.id, acao: "CAIXA_ENCERRADO", usuarioId: por, dadosDepois: { entradas: t.entradas, saidas: t.saidas, saldo: t.saldo, destinos: v.destinos.map(d => ({ tipo: d.tipo, valor: d.valor, comprovante: d.comprovante })), deficit: t.saldoCentavos < 0 } });
@@ -470,7 +471,7 @@ async function devolverCaixa(pool, { evento, motivo, por, deps }) {
               DevolvidoEm = SYSUTCDATETIME(), DevolvidoPorMembroId = @por, DevolvidoMotivo = @m WHERE EventoId = @e AND Status = 'ENCERRADO'`);
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   await registrarAuditoria({ tabela: "EventoCaixas", registroId: evento.id, acao: "CAIXA_DEVOLVIDO", usuarioId: por, dadosAntes: { destinos: antes ? antes.destinos : [], totais: antes ? antes.totais : null }, dadosDepois: { motivo: m } });

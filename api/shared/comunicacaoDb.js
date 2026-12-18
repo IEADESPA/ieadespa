@@ -6,6 +6,7 @@
 // é "tomada" (ENVIANDO) antes de mandar; a que travar no meio vira FALHOU, não é repetida sozinha; a que não chegou a ser tentada volta para a fila.
 // A convocação oficial passa na frente na fila (o prazo do Estatuto não espera um devocional grande).
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const cm = require("./comunicacao");
 const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
@@ -46,7 +47,6 @@ const LIDERANCA_DA_PESSOA_SQL = (a) => `CASE WHEN EXISTS (SELECT 1 FROM Lideranc
         AND NOT EXISTS (SELECT 1 FROM Lideranca lv WHERE lv.MembroId = ${a}.MembroId AND ${acessoVigente("lv")}) THEN 1 ELSE 0 END AS Suspenso`;
 const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const contagem = (x) => Number((((x && x.recordset) || [])[0] || {}).n) || 0;
-async function fecharTransacao(t, ok) { try { if (ok) await t.commit(); else await t.rollback(); } catch (e) { /* já encerrada */ } }
 async function auditar(tabela, registroId, acao, usuarioId) {
   await registrarAuditoria({ tabela, registroId: registroId || 0, acao, usuarioId: usuarioId || null, dadosDepois: {} });
 }

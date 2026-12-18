@@ -5,7 +5,8 @@
 // shared/estruturaDb.lugaresDoNivel (o mesmo recorte do painel). O 2º que sobe: quem confere é shared/estruturaDb.prepararPosse (quem põe aquele cargo
 // naquele lugar); o lugar fora do alcance e o mandato que não existe recebem a MESMA resposta (404), e a rota não serve de sonda.
 const auth = require("./auth");
-const { sql, desfazerTransacao } = require("./db");
+const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const vago = require("./estruturaVago");
 const db = require("./estruturaDb");

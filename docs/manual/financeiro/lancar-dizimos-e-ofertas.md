@@ -88,14 +88,17 @@ ligado** e vai junto ao salvar.
 Antes de digitar qualquer coisa, a tela avisa:
 
 - **"Os lançamentos começam em 01/01/2027."** O que é de 2026 já está no saldo de abertura
-  ([saldos-de-abertura.md](saldos-de-abertura.md)): até a virada, a planilha só se consulta. Na homologação (a de teste),
-  dezembro continua lançando.
+  ([saldos-de-abertura.md](saldos-de-abertura.md)): até a virada, a planilha só se consulta. Embaixo do título, quem
+  lança lê "lança a partir de 01/01/2027"; quem só consulta o Financeiro ([quem-so-consulta.md](quem-so-consulta.md))
+  lê "só consulta". Na homologação (a de teste), dezembro continua lançando.
 - **"Vila Exemplo está sem bloco de recibo agora."** A planilha nasce das folhas do bloco entregue à congregação: sem
   bloco (ou com o bloco acabado), não há folha para digitar. O caminho de cada um:
   - **a congregação:** fale com a Tesouraria Geral;
   - **a Tesouraria Geral:** entregue o bloco em **Blocos de recibo › Livro de entrada e saída › Registrar saída**
-    ([blocos-e-folhas.md](blocos-e-folhas.md)); depois da entrega, as folhas aparecem na planilha;
-  - **a área:** acompanha; o bloco sai da Tesouraria Geral.
+    ([blocos-e-folhas.md](blocos-e-folhas.md)); depois da entrega, as folhas aparecem na planilha. Se ainda não há
+    nenhum bloco no sistema, comece pelo botão **Cadastrar lote da gráfica**, na aba Blocos, e marque a chegada do lote;
+  - **a área e quem só consulta o Financeiro:** acompanham; o bloco sai da Tesouraria Geral e, quando chega à
+    congregação, as folhas dele aparecem na planilha.
 
 Os dois avisos podem aparecer juntos: em dezembro de 2026, a Tesouraria Geral já pode entregar os blocos para
 começar em 01/01/2027.

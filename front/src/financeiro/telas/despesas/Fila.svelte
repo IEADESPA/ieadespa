@@ -59,7 +59,8 @@
 
   $effect(() => {
     barra.tituloCelular = "Despesas";
-    barra.passo = celular && aberta ? { rotulo: `${aberta.congregacao} · ${aberta.tipo}`, voltar: () => fechar() } : null;
+    // no celular, a aberta fica abaixo das pílulas, com "‹ 7 para aceitar" para voltar (o desenho); o Presidente, sem pílulas, volta pela barra
+    barra.passo = celular && aberta && ehPresidente ? { rotulo: `${aberta.congregacao} · ${aberta.tipo}`, voltar: () => fechar() } : null;
   });
 
   async function carregar(manter = false): Promise<void> {
@@ -125,6 +126,8 @@
       return `${d.detalhe} · ${d.quemPaga === "GERAL" ? `pagar · vence ${dm(d.dia)}` : "repor"}`;
     }
     if (aba === "feitas") return `${d.detalhe} · ${d.situacaoTexto}${d.pagoDia ? ` · ${dm(d.pagoDia)}` : ""}`;
+    // as que esperam o Presidente: o detalhe, a área e o dia (o desenho, sem quem paga)
+    if (aba === "presidente" || ehPresidente) return celular ? `${d.detalhe} · ${d.area ?? "sem área"}` : `${d.detalhe} · ${d.area ?? "sem área"} · ${quandoTexto(d.criadoEm)}`;
     return celular ? `${d.detalhe} · ${quemPagaTexto(d)}` : `${d.detalhe} · ${d.area ?? "sem área"} · ${quemPagaTexto(d)} · ${quandoTexto(d.criadoEm)}`;
   }
 </script>
@@ -232,7 +235,7 @@
           <div class="campo"><span class="rot">Como repõe<span class="obrig">*</span></span>
             <div class="escolha" role="radiogroup" aria-label="Como repõe">
               <button type="button" role="radio" aria-checked={de === "CONTA_GERAL"} onclick={() => (de = "CONTA_GERAL")}><span class="bola"></span><span class="t"><strong>Pix</strong>{#if !celular}<span>a Geral manda o Pix</span>{/if}</span></button>
-              <button type="button" role="radio" aria-checked={de === "ESPECIE"} onclick={() => (de = "ESPECIE")}><span class="bola"></span><span class="t"><strong>Em espécie</strong>{#if !celular}<span>do caixa único da Geral</span>{/if}</span></button>
+              <button type="button" role="radio" aria-checked={de === "ESPECIE"} onclick={() => (de = "ESPECIE")}><span class="bola"></span><span class="t"><strong>Em espécie</strong>{#if !celular}<span>entregue na Tesouraria Geral</span>{/if}</span></button>
             </div>
           </div>
         {:else}
@@ -245,7 +248,7 @@
         <Foto rotulo={repor ? "O comprovante da reposição" : "O comprovante do pagamento"} arquivo={comprovante} onarquivo={(a) => (comprovante = a)} onerro={(m) => (erro = m)} />
         {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
         <button type="button" class="bt-ouro" disabled={gravando} aria-busy={gravando} onclick={() => void ato(() => pagar(d.id, repor ? hoje : dia, de, comprovante))}><Icone nome="check" tam={18} traco={2.2} />{repor ? `Anotar a reposição de ${emReais(d.valor)}` : "Anotar o pagamento"}</button>
-        {#if !fixa && caixa - d.valor < 0}<span class="nota">{celular ? `${d.congregacao} vê o caixa em ${negTexto(caixa - d.valor)}.` : `Ao anotar, o caixa de ${d.congregacao} fica em ${negTexto(caixa - d.valor)} e se recompõe com o que entrar: uma contribuição extra ou as entradas do mês seguinte.`}</span>{/if}
+        {#if !repor && !fixa && caixa - d.valor < 0}<span class="nota">{celular ? `${d.congregacao} vê o caixa em ${negTexto(caixa - d.valor)}.` : `Ao anotar, o caixa de ${d.congregacao} fica em ${negTexto(caixa - d.valor)} e se recompõe com o que entrar: uma contribuição extra ou as entradas do mês seguinte.`}</span>{/if}
       {/if}
     </div>
   </section>
@@ -321,7 +324,11 @@
     {#if aberta}{#key aberta.id}{@render cartaoPresidente(aberta)}{/key}{:else}<div></div>{/if}
   </div>
 {:else if celular}
-  {#if aberta}
+  {#if aberta && ehPresidente}
+    {#key aberta.id}{@render cartao(aberta)}{/key}
+  {:else if aberta}
+    {@render abas()}
+    <button type="button" class="volta" onclick={fechar}>‹ {aba === "aceitar" ? `${fila.aceitar.length} para aceitar` : aba === "pagar" ? `${fila.pagar.length} para pagar ou repor` : aba === "presidente" ? "No Presidente" : "Feitas"}</button>
     {#key aberta.id}{@render cartao(aberta)}{/key}
   {:else}
     {#if !ehPresidente}{@render abas()}{/if}
@@ -369,6 +376,7 @@
     background: var(--sv-fundo); color: var(--sv-suave); border: 1px solid var(--sv-borda); }
   .abas button.on .cont { background: #FFB800; color: #0A2342; border-color: #FFB800; }
   .pilulas { display: flex; gap: 6px; flex: none; }
+  .volta { align-self: flex-start; border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 700; color: var(--sv-link); }
   .pilulas button { flex: 1; min-width: 0; height: 32px; border-radius: 16px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 700;
     white-space: nowrap; border: 1px solid var(--sv-borda); color: var(--sv-texto); background: var(--sv-sup); }
   .pilulas button:last-child { flex: 1.3; }

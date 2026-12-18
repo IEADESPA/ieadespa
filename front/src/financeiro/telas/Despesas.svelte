@@ -216,7 +216,8 @@
 <style>
   .desp { display: flex; flex-direction: column; gap: 12px; }
   .desp.cel { gap: 10px; }
-  .desp :global(button) { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  /* sem peso (:where): não passa por cima do tamanho e do peso que cada componente dá aos botões dele */
+  :where(.desp) :global(button) { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .desp :global(button:disabled) { cursor: default; opacity: .7; }
   /* o título da página (r18Tit) */
   .desp :global(.cab-pag) { display: flex; align-items: center; gap: 14px; }

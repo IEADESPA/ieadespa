@@ -207,7 +207,8 @@ module.exports = async function provarDespesas(f) {
   ok(pg && pg.corpo.id === 301 && pg.corpo.dia === "2027-02-09" && pg.corpo.de === "CONTA_GERAL", "geral: o pagamento manda o dia e de onde", pg && pg.corpo);
   await clicar(s.page, "Cidade Jardim · Água", "#financeiroRaiz button.pes");
   t = await textoTela(s.page);
-  ok(/Repor: Cidade Jardim · Água/.test(t) && /Como repõe/.test(t) && /Anotar a reposição de R\$ 96,40/.test(t), "geral: repor, com Pix ou em espécie");
+  ok(/Repor: Cidade Jardim · Água/.test(t) && /Como repõe\*? Pix a Geral manda o Pix Em espécie entregue na Tesouraria Geral/.test(t) && /Anotar a reposição de R\$ 96,40/.test(t) && !/Ao anotar/.test(t),
+    "geral: repor, com Pix ou em espécie (entregue na Tesouraria Geral), sem a nota do pagar");
   await foto(s, "repor-geral-1280");
   await fechar(s, "geral notebook");
 
@@ -215,7 +216,8 @@ module.exports = async function provarDespesas(f) {
   s = await abrir("pres", "notebook", { agora: DIA09 });
   await irSaidas(s);
   t = await textoTela(s.page);
-  ok(/Despesas para você autorizar acima de R\$ 5\.000,00 · a Tesouraria Geral já aceitou/.test(t) && /Autorizar com a minha senha/.test(t) && /Você autorizou em 2027 2/.test(t),
+  ok(/Despesas para você autorizar acima de R\$ 5\.000,00 · a Tesouraria Geral já aceitou/.test(t) && /Autorizar com a minha senha/.test(t) && /Você autorizou em 2027 2/.test(t)
+    && /Esperando você 1 Bela Vista · Manutenção troca do telhado do salão · Área 2 · 08\/02 R\$ 6\.400,00/.test(t),
     "Presidente: a tela dele, com o valor de R$ 5.000,00", t.slice(0, 700));
   await foto(s, "presidente-1280");
   await fechar(s, "Presidente notebook");
@@ -225,8 +227,20 @@ module.exports = async function provarDespesas(f) {
   await irSaidas(s);
   t = await textoTela(s.page);
   ok(/Caixa de Vila Nova −R\$ 30,00 a recompor Falta a nota 1/.test(t) && /Despesa nova Fevereiro 6/.test(t) && !/Confira o valor/.test(t), "celular: 2 números, o botão e a lista", t.slice(0, 400));
+  ok(/Repetem todo mês 3 Aluguel fixa · último valor R\$ 900,00 Tirar/.test(t), "celular: as que repetem, com o \"Tirar\" (toda função do notebook vai ao celular)");
   await foto(s, "acompanhar-local-390");
   await clicar(s.page, "Despesa nova");
+  // como o desenho: a luz de janeiro, R$ 180,00, vence em 15/02, repete
+  await s.page.evaluate(() => document.querySelector("#financeiroRaiz button.escolher")?.click());
+  await calmo(s.page);
+  await clicar(s.page, "Luz", "#financeiroRaiz [role='option']");
+  await digitar(s.page, "O detalhe", "conta de janeiro");
+  await digitar(s.page, "Valor", "180,00");
+  await digitar(s.page, "Vence em", "2027-02-15");
+  await clicar(s.page, "Repete todo mês", "#financeiroRaiz [role='switch']");
+  t = await textoTela(s.page);
+  ok(/Repete todo mês · nasce em 01\/03/.test(t) && /O caixa: −R\$ 30,00 → −R\$ 210,00/.test(t), "celular: repete (nasce em 01/03) e o caixa com o sinal certo (−R$ 30,00 → −R$ 210,00)",
+    t.slice(t.indexOf("Como fica"), t.indexOf("Como fica") + 200));
   await foto(s, "cadastro-local-390");
   await fechar(s, "tesoureira celular");
   s = await abrir("geral", "celular", { agora: DIA09 });
@@ -234,6 +248,11 @@ module.exports = async function provarDespesas(f) {
   t = await textoTela(s.page);
   ok(/Aceitar 7 Pagar 5 Presidente 1/.test(t), "geral celular: as pílulas", t.slice(0, 300));
   await clicar(s.page, "Vila Nova · Luz", "#financeiroRaiz button.pes");
+  t = await textoTela(s.page);
+  ok(/Aceitar 7 Pagar 5 Presidente 1 ‹ 7 para aceitar Vila Nova · Luz a Geral paga R\$ 180,00/.test(t), "geral celular: a aberta abaixo das pílulas, com \"‹ 7 para aceitar\" (o desenho)", t.slice(0, 300));
   await foto(s, "fila-geral-390");
+  await clicar(s.page, "‹ 7 para aceitar");
+  t = await textoTela(s.page);
+  ok(/7 para aceitar/.test(t) && /Cidade Jardim · Água/.test(t) && !/Como entra/.test(t), "geral celular: \"‹ 7 para aceitar\" volta à lista", t.slice(0, 300));
   await fechar(s, "geral celular");
 };

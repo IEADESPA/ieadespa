@@ -154,7 +154,7 @@
   </div>
   <button type="button" class="repete" class:on={repete} role="switch" aria-checked={repete} onclick={() => (repete = !repete)}>
     <span class="chave" class:on={repete}><span></span></span>
-    <span class="t"><strong>Repete todo mês{#if celular && repete && proximoDia1}<span class="sub-cel"> · nasce em {proximoDia1}</span>{/if}</strong>
+    <span class="t"><strong>Repete todo mês{#if celular && repete && proximoDia1}<span class="sub-cel">&nbsp;· nasce em {proximoDia1}</span>{/if}</strong>
       {#if !celular}<span>{repete && proximoDia1 ? `em ${proximoDia1} nasce de novo com este valor, para você conferir o valor e mandar a nota` : "para o aluguel, a luz, a internet"}</span>{/if}</span>
   </button>
   <Foto rotulo={pagou ? "A nota ou o recibo" : "O boleto ou a nota"} nota="a foto; pode mandar depois" arquivo={nota} onarquivo={(a) => (nota = a)} onerro={(m) => (erro = m)}>
@@ -172,7 +172,7 @@
     <section class="car" aria-label="Como fica">
       <div class="car-topo"><h2>Como fica</h2></div>
       {#if celular}
-        <div class="lin" class:falta={conta.falta > 0} class:soma={!conta.falta}><span class="r">O caixa: {emReais(caixa)} → </span><span class="v">{negTexto(conta.depois)}</span></div>
+        <div class="lin" class:falta={conta.falta > 0} class:soma={!conta.falta}><span class="r">O caixa: {negTexto(caixa)} → </span><span class="v">{negTexto(conta.depois)}</span></div>
         <div class="dest" class:ouro={!conta.cobre} class:verde={conta.cobre}><Icone nome={conta.cobre ? "check" : "alerta"} tam={17} traco={2.2} />
           <div>{#if conta.cobre}<strong>O caixa cobre.</strong> {conta.resto}{:else if caixa <= 0}<strong>{conta.forte}</strong> A despesa espera entrar dinheiro.{:else}<strong>O caixa não cobre tudo, mas tem saldo:</strong> a Geral {pagou ? "repõe" : "paga"} os {emReais(v)} inteiros. Os {emReais(conta.falta)} se recompõem com o que entrar.{/if}</div></div>
       {:else}

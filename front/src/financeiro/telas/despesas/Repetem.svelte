@@ -1,5 +1,5 @@
 <!-- As que repetem todo mês (rodada 38, "r38-acompanhar"): cada série com o último valor; no dia 1º, a do mês nasce sozinha com esse valor, para
-     conferir e mandar a nota. "Tirar" para a repetição (quem só vê não tem o "Tirar"; no celular o desenho também não o mostra). -->
+     conferir e mandar a nota. "Tirar" para a repetição (quem só vê não tem o "Tirar"; no celular também, pela regra: toda função do notebook vai ao celular). -->
 <script lang="ts">
   import Icone from "../../../comum/Icone.svelte";
   import { iconeDoTipo, subRepete, type Nasceu, type Repete } from "../../despesas";
@@ -17,7 +17,7 @@
       <span class="ic"><Icone nome={iconeDoTipo(r.tipo)} tam={17} traco={2} /></span>
       <span class="t"><strong>{r.tipo}</strong><span title={sub}>{sub}</span></span>
       <span class="dir"><Valor c={r.valor} />
-        {#if !celular && podeTirar}<button type="button" class="link" disabled={tirando !== null} aria-label="Tirar a repetição de {r.tipo}" onclick={() => ontirar(r)}>{tirando === r.id ? "tirando…" : "Tirar"}</button>{/if}
+        {#if podeTirar}<button type="button" class="link" disabled={tirando !== null} aria-label="Tirar a repetição de {r.tipo}" onclick={() => ontirar(r)}>{tirando === r.id ? "tirando…" : "Tirar"}</button>{/if}
       </span>
     </div>
   {/each}

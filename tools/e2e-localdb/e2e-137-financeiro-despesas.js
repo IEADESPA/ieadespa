@@ -186,6 +186,8 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   console.log("== a congregação cadastra (a luz, a limpeza já paga, o conserto fora do prazo) ==");
   let r = await GET(H, "tipos", s.local);
   ok(r.status === 200 && r.body.tipos.length === 10 && r.body.tipos[9].nome === "Outras" && r.body.tipos[0].exemplo, "a lista de tipos para escolher (\"Outras\" no fim, com o exemplo)", r.body);
+  ok(r.body.tipos.slice(0, 5).map((t) => t.nome).join(",") === "Luz,Água,Aluguel,Internet e telefone,Gás",
+    "na ordem do desenho r38 (a da semente: Luz, Água, Aluguel...), não a do alfabeto", r.body.tipos.map((t) => t.nome));
   const T = Object.fromEntries(r.body.tipos.map((t) => [t.nome, t.id]));
   let antes = await retrato();
   r = await POST(H, "cadastrar", s.local, { tipoId: T["Luz"], detalhe: "conta de janeiro", valor: "180,00", dia: "2027-02-15", quemPaga: "GERAL", repete: true, nota: PNG });
@@ -252,6 +254,8 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   ok(r.status === 200 && r.body.limite === 200000, "mas o painel dela traz o valor, para o \"Como fica\" do cadastro (o desenho: acima dele, decide o Presidente)", r.body.limite);
   ok((await GET(H, "fila", s.geral)).body.ehPresidente === false && (await GET(H, "fila", s.pres)).body.ehPresidente === true,
     "a fila diz se quem vê é o Presidente (a tela dele) ou a Tesouraria Geral");
+  ok(r.status === 200 && (await GET(H, "limite", s.geral)).body.ehPresidente === false && (await GET(H, "limite", s.pres)).body.ehPresidente === true,
+    "a tela de Parâmetros sabe se quem vê é o Presidente (ele muda) ou a Tesouraria Geral (só vê)");
 
   console.log("== a Tesouraria Geral aceita (comum ou fixa) ou não aceita ==");
   ok((await POST(H, "aceitar", s.local, { id: LUZ, jeito: "COMUM" })).status === 403, "a congregação não aceita (403)");
@@ -431,6 +435,7 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   ok((await POST(H, "tipo-desligar", s.geral, { id: T["Gás"], motivo: "a cozinha é elétrica agora" })).status === 200, "a Geral desliga o Gás");
   r = await GET(H, "tipos", s.local);
   ok(!r.body.tipos.some((t) => t.nome === "Gás") && r.body.tipos.some((t) => t.nome === "Dedetização"), "a congregação não vê o Gás; vê a Dedetização", r.body.tipos.map((t) => t.nome));
+  ok(r.body.tipos.slice(-2).map((t) => t.nome).join(",") === "Dedetização,Outras", "o tipo novo entra no fim da lista, antes de \"Outras\"", r.body.tipos.map((t) => t.nome));
   r = await GET(H, "tipos", s.geral);
   const gas = r.body.tipos.find((t) => t.nome === "Gás");
   ok(gas && gas.ativo === false && gas.desligado.motivo === "a cozinha é elétrica agora" && r.body.tipos.find((t) => t.nome === "Luz").noAno >= 2,

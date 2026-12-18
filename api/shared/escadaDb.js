@@ -7,6 +7,7 @@
 // - CHM e candidato (Matriculas_AFM): a AFM concede/revoga o Certificado de Habilitação Ministerial da matrícula atual e matricula quem ainda não é oficial (origem CANDIDATO).
 // - VETO TÉCNICO (Consagracoes.VetoAFM*): só sobre processo por INDICAÇÃO em andamento; encerra o processo (REPROVADO, com o motivo). O CHECK do banco garante o resto.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const escada = require("./escada");
 const estatuto = require("./estatuto");
 const afm = require("./afm");
@@ -21,9 +22,6 @@ const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice
 const ORIGEM_DA_MODALIDADE = { INDICACAO: "CONSAGRACAO", NOMEACAO_PRESIDENCIAL: "NOMEACAO_PRESIDENCIAL", OUTRA_CONVENCAO: "OUTRA_CONVENCAO" };
 const OFICIAIS = new Set(afm.CARGOS_OFICIAIS);
 
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 // v8.3 — para quem espera um "pool" (pool.request()) trabalhar dentro da transação `t` (shared/certificados.emitirCertificado, shared/protocolo).
 const naTransacao = (t) => ({ request: () => new sql.Request(t) });
 // `fazer(transaction)` dentro de uma transação com a trava da pessoa. Sem a trava (espera esgotada) devolve "mudou".

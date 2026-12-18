@@ -37,6 +37,7 @@
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const storage = require("../shared/storage");
 const { LIMPAR_ENDERECO_LINHAS } = require("../shared/territorio");   // v9.5: as linhas do endereço saem junto com a linha única
 const { exigirGeral } = require("../shared/escopoRotas");
@@ -101,7 +102,7 @@ module.exports = async function (context, req) {
     // Trava 7-C: a trava da saúde do titular ANTES de qualquer tabela (a mesma da revogação, da gravação da saúde e do check-in): uma gravação de saúde simultânea não
     // grava depois do apagar daqui, e a ordem de aquisição é a mesma de todos (não fecha ciclo).
     if (!(await require("../shared/checkinInfantilDb").travarSaude(r, [solicitacao.MembroId]))) {
-      await transaction.rollback();
+      await desfazerTransacao(transaction);
       context.res = { status: 409, body: { sucesso: false, mensagem: "O cadastro desta pessoa está ocupado com outra operação. Tente de novo em instantes." } };
       return;
     }
@@ -113,7 +114,7 @@ module.exports = async function (context, req) {
       .query(`UPDATE SolicitacoesTitularLGPD SET Status = 'ATENDIDA', RespostaTexto = @respostaTexto,
               DataResposta = SYSUTCDATETIME(), AtendidoPor = @atendidoPor WHERE SolicitacaoId = @id AND Status IN ('PENDENTE','EM_ANALISE')`);
     if (tomada.rowsAffected[0] === 0) {
-      await transaction.rollback();
+      await desfazerTransacao(transaction);
       context.res = { status: 200, body: { sucesso: false, mensagem: "Essa solicitação já foi atendida." } };
       return;
     }
@@ -160,7 +161,7 @@ module.exports = async function (context, req) {
 
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch (_) { /* a transação pode já ter sido desfeita */ }
+    await desfazerTransacao(transaction);
     context.log.error("Falha ao executar a exclusão LGPD:", e.message);
     context.res = { status: 500, body: { sucesso: false, mensagem: "Não foi possível executar a exclusão agora; nada foi alterado. Tente de novo." } };
     return;

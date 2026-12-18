@@ -8,7 +8,8 @@
 // Toda gravação numa transação curta, com a trilha (auditoria) junto.
 const auth = require("./auth");
 const { diaBrasilia } = require("./dataBrasilia");
-const { sql, desfazerTransacao } = require("./db");
+const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const A = require("./estruturaAgenda");
 // a regra das ceias gerais (r36-agenda, 08/12): o domingo sem a ceia local e a regra que vale, para a tela da Geral
 const R = require("./estruturaCeiaRegra");

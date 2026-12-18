@@ -15,6 +15,7 @@ const auth = require("../shared/auth");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const { composicaoCFO, composicaoCEP, composicaoCCJ, composicaoPorSiglaEleita, composicaoCDER, composicaoCME } = require("../shared/comissoes");
 const { comConflito } = require("../shared/violacaoUnica");
 const { composicaoCLI } = require("../shared/universo");
@@ -152,7 +153,7 @@ module.exports = comConflito(async function (context, req) {
     let comissaoMembroId;
     try {
       if (!(await obterTrava(() => new sql.Request(transacao), `comissao_${sigla}`))) {
-        await transacao.rollback();
+        await desfazerTransacao(transacao);
         context.res = { status: 409, body: { sucesso: false, mensagem: "Outra inclusão nesta comissão está em andamento. Tente de novo." } };
         return;
       }
@@ -160,7 +161,7 @@ module.exports = comConflito(async function (context, req) {
         .query(`SELECT COUNT(*) AS n FROM ComissaoMembros WHERE Sigla = @sigla AND DataFim IS NULL`);
       const agora = Number(((contagem.recordset || [])[0] || {}).n) || 0;
       if (agora >= limite) {
-        await transacao.rollback();
+        await desfazerTransacao(transacao);
         context.res = { status: 200, body: { sucesso: false, mensagem: `A ${sigla} já tem ${limite} membros ativos — encerre um antes de adicionar outro.` } };
         return;
       }
@@ -169,7 +170,7 @@ module.exports = comConflito(async function (context, req) {
       comissaoMembroId = result.recordset[0].ComissaoMembroId;
       await transacao.commit();
     } catch (e) {
-      try { await transacao.rollback(); } catch (_) { /* já encerrada */ }
+      await desfazerTransacao(transacao);
       throw e;
     }
 

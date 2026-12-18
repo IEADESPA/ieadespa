@@ -4,6 +4,7 @@ const Module = require("module");
 const path = require("path");
 const { spawn } = require("child_process");
 const readline = require("readline");
+const { EventEmitter } = require("events");
 
 const PS1 = path.join(__dirname, "ponte.ps1");
 let ponte = null;
@@ -103,7 +104,7 @@ async function acertarRelogioDoBanco(ponte) {
 // A ponte cancela o comando no banco quando passa e o erro sai com o código ETIMEOUT, como o do tedious (22/11/2026, o "Quero me cadastrar" com o banco lento).
 class Request {
   constructor(origem, overrides) {
-    this._params = []; this._ouvintes = {}; this._ponte = obterPonte(); this._transacao = origem && origem.__transacao ? origem : null;
+    this._params = []; this._ouvintes = {}; this._ponte = obterPonte(); this._transacao = origem && origem.__transacao ? origem : null; this.parent = this._transacao || pool;
     this._limiteMs = overrides && Number.isFinite(overrides.requestTimeout) && overrides.requestTimeout > 0 ? Math.floor(overrides.requestTimeout) : null;
   }
   input(nome, a, b) {
@@ -152,16 +153,17 @@ class Request {
 // A transação como a do driver (mssql 12, lib/base/transaction.js; a issue #197): UM pedido por vez. O 2º pedido em paralelo falha na hora com
 // EREQINPROG, e o commit e o rollback também, enquanto um pedido está em curso; o rollback recusado deixa a transação ABERTA na conexão (na produção,
 // a conexão presa segurou as travas por mais de 1 hora). `_acquiredConnection` e `parent.release` são os do driver: fechar a conexão faz o banco
-// desfazer a transação (aqui, um rollback na fila da ponte, depois do pedido em curso), e o pool descarta a conexão fechada.
-class Transaction {
-  constructor(pool) { this.__transacao = true; this._pool = pool; this.parent = pool; this._ponte = obterPonte(); this._emCurso = false; this._acquiredConnection = null; }
+// desfazer a transação (aqui, um rollback na fila da ponte, depois do pedido em curso), e o pool descarta a conexão fechada. Como no driver, o pedido
+// guarda em `parent` a transação (ou o pool) e a transação avisa "commit" só no commit que gravou: o auth.js marca a sessão derrubada só aí (a #200).
+class Transaction extends EventEmitter {
+  constructor(pool) { super(); this.__transacao = true; this._pool = pool; this.parent = pool; this._ponte = obterPonte(); this._emCurso = false; this._acquiredConnection = null; }
   async begin() {
     await acertarRelogioDoBanco(this._ponte);
     const r = await this._ponte.enviar({ op: "begin" }); if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero);
     this._acquiredConnection = { close: () => { this._acquiredConnection = null; this._ponte.enviar({ op: "rollback" }); } };
   }
   _livre(acao) { if (this._emCurso) throw new ErroSql(`Can't ${acao} transaction. There is a request in progress.`, undefined, "EREQINPROG"); }
-  async commit() { this._livre("commit"); const r = await this._ponte.enviar({ op: "commit" }); this._acquiredConnection = null; if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero); }
+  async commit() { this._livre("commit"); const r = await this._ponte.enviar({ op: "commit" }); this._acquiredConnection = null; if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero); this.emit("commit"); }
   async rollback() { this._livre("rollback"); const r = await this._ponte.enviar({ op: "rollback" }); this._acquiredConnection = null; if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero); }
 }
 

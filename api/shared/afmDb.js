@@ -9,6 +9,7 @@
 // - O que conta: reunião da CLI ENCERRADA com ContaFaltasCLI = 1 em que a pessoa era esperada pela CLI (EsperadoCLI = 1); para a AFM, a Sessão Magna (TipoSessao 'MAGNA_AFM')
 //   em que ela era esperada pela Academia (EsperadoAFM = 1). Depois de uma readmissão (CLI) ou rematrícula (AFM), só contam as reuniões a partir dali.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const afm = require("./afm");
 const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria } = require("./auditoria");
@@ -27,10 +28,6 @@ const TRAVA_REITORIA = "afm_reitoria";
 const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const NAO_EXISTE = { sucesso: false, naoExiste: true };
 const MUDOU = (mensagem) => ({ sucesso: false, mudou: true, mensagem });
-
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 
 // Executa `fazer(transaction)` dentro de uma transação com a trava de aplicação `recurso`. Sem a trava (espera esgotada), devolve "mudou" — quem chamou tenta de novo.
 async function comTrava(pool, recurso, fazer) {

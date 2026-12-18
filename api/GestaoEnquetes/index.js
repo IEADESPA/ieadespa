@@ -34,6 +34,7 @@ const { ehGeral, noEscopoDaPessoa } = require("../shared/escopoRotas");
 const { membroAutorizadoNoOrgaoLocal } = require("../shared/escopo");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const { membrosElegiveis, membroElegivel, passouDoFechamento, encerrarEnquete, recuperarResultado } = require("../shared/enquetes");
 const estatuto = require("../shared/estatuto");
 const juntarFichasDb = require("../shared/juntarFichasDb");
@@ -357,7 +358,7 @@ module.exports = async function (context, req) {
         if (e && (e.number === 2627 || e.number === 2601)) { context.res = JA_RESPONDEU; return; }
         throw e;
       } finally {
-        if (!ok) { try { await t.rollback(); } catch (_) { /* já desfeita */ } }
+        if (!ok) { await desfazerTransacao(t); }
       }
     }
 

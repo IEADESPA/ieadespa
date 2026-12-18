@@ -6,6 +6,7 @@
 // Presidente), nunca do bilhete. Quem vê: o nível geral, a SEMIADESPA, a CME e o Presidente. Quem gere (campos, pedidos, relatórios, encerramento): o nível geral
 // e a SEMIADESPA. A CME dá o parecer; o nível geral registra a decisão da CLI; o Presidente concorda e reajusta; a Tesouraria Geral gera o sustento.
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const mi = require("./missoes");
 const storage = require("./storage");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
@@ -34,11 +35,11 @@ async function emTransacao(pool, fazer) {
   await t.begin();
   try {
     const r = await fazer(t, () => new sql.Request(t));
-    if (r && r.sucesso === false) { await t.rollback(); return r; }
+    if (r && r.sucesso === false) { await desfazerTransacao(t); return r; }
     await t.commit();
     return r;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }

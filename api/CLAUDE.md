@@ -50,7 +50,8 @@ que ele deu: entram se o ganho não for pequeno.
    [Limites do Basic](https://learn.microsoft.com/azure/azure-sql/database/resource-limits-dtu-single-databases)
 7. Transação curta, com `SET XACT_ABORT ON`; nada de e-mail, `fetch` ou espera dentro dela. Dentro dela, **um pedido por vez**: nada de
    `Promise.all` com pedidos da transação (o mssql 12 recusa o 2º com EREQINPROG e recusa o rollback com um pedido em curso; a #197 deixou uma
-   transação aberta na produção por mais de 1 hora). No erro, `desfazerTransacao(t)` do `shared/db.js`, nunca o rollback engolido.
+   transação aberta na produção por mais de 1 hora). No erro, `desfazerTransacao(t)` do `shared/transacao.js` (e o `fecharTransacao(t, ok)`, que
+   também desfaz o commit recusado), nunca o `rollback()` direto nem engolido: o teste `rollbackSoPeloDesfazer` varre a API (a #200).
    [Bloqueios](https://learn.microsoft.com/azure/azure-sql/database/understand-resolve-blocking)
 8. `OFFSET … FETCH` só com desempate único no `ORDER BY` e com teto por página.
    [OFFSET e FETCH](https://learn.microsoft.com/sql/t-sql/queries/select-order-by-clause-transact-sql#use-offset-and-fetch-to-limit-the-rows-returned)

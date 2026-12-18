@@ -18,6 +18,7 @@
 //    diária (aplicarRetencao, chamada pelo NotificacoesAgendador); desfazer limpa o que a junção guardou; a exclusão LGPD alcança as junções em cadeia.
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const auth = require("./auth");
 const R = require("./juntarFichas");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
@@ -415,25 +416,25 @@ async function juntarUmaVez(pool, usuario, corpo) {
   let sids = [];
   try {
     const a = auth.idDeRota(c.a), b = auth.idDeRota(c.b);
-    if (!a || !b || a === b) { await t.rollback(); return { sucesso: false, status: 400, mensagem: "Informe as duas matrículas (diferentes)." }; }
+    if (!a || !b || a === b) { await desfazerTransacao(t); return { sucesso: false, status: 400, mensagem: "Informe as duas matrículas (diferentes)." }; }
     // existem? (sem existir não trava nada; a avaliação abaixo diz "não encontrada")
     await travarDupla(rq, a, b);
     const av = await avaliar(rq, usuario, a, b);
-    if (av.erro) { await t.rollback(); return { sucesso: false, status: av.erro.status, mensagem: av.erro.mensagem }; }
+    if (av.erro) { await desfazerTransacao(t); return { sucesso: false, status: av.erro.status, mensagem: av.erro.mensagem }; }
     if (typeof c.versao !== "string" || c.versao !== av.versao) {
-      await t.rollback();
+      await desfazerTransacao(t);
       return { sucesso: false, status: 409, mensagem: "As fichas mudaram enquanto você conferia. Abra a comparação de novo." };
     }
-    if (av.bloqueios.length) { await t.rollback(); return { sucesso: false, status: 422, mensagem: av.bloqueios[0], bloqueios: av.bloqueios }; }
+    if (av.bloqueios.length) { await desfazerTransacao(t); return { sucesso: false, status: 422, mensagem: av.bloqueios[0], bloqueios: av.bloqueios }; }
     const fica = av.fica.MembroId, sai = av.sai.MembroId;
     const lidas = R.lerEscolhas(c.escolhas, { fica, sai });
-    if (!lidas.ok) { await t.rollback(); return { sucesso: false, status: 400, mensagem: lidas.mensagem }; }
+    if (!lidas.ok) { await desfazerTransacao(t); return { sucesso: false, status: 400, mensagem: lidas.mensagem }; }
     // só valem as escolhas dos campos DIFERENTES que quem junta PODE escolher; escolher o travado é recusado (não passa calado). O campo automático (a data
     // de admissão que só uma das fichas tem) vai pelo sugerido, sem escolha.
     const escolhas = {};
     for (const campo of av.campos) {
       const lado = campo.automatico ? campo.sugerido : lidas.escolhas[campo.campo] || "FICA";
-      if (lado === "SAI" && !campo.pode && !campo.automatico) { await t.rollback(); return { sucesso: false, status: 403, mensagem: campo.motivo || "Você não pode escolher este campo." }; }
+      if (lado === "SAI" && !campo.pode && !campo.automatico) { await desfazerTransacao(t); return { sucesso: false, status: 403, mensagem: campo.motivo || "Você não pode escolher este campo." }; }
       escolhas[campo.campo] = lado;
     }
     const mapa = av.mapa;
@@ -572,7 +573,7 @@ async function juntarUmaVez(pool, usuario, corpo) {
     const aviso = cargoVeioDaQueSai ? ` O cargo veio da ${sai} e passou para a ${fica}.` : "";
     return { sucesso: true, status: 200, mensagem: `Fichas juntadas: a ${sai} deixou de existir e o histórico das duas está na ${fica}.${aviso}`, juncaoId, fica, sai };
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }
@@ -647,7 +648,7 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
   const t = new sql.Transaction(pool);
   await t.begin();
   const rq = () => new sql.Request(t);
-  const recusar = async (status, mensagem) => { await t.rollback(); return { sucesso: false, status, mensagem }; };
+  const recusar = async (status, mensagem) => { await desfazerTransacao(t); return { sucesso: false, status, mensagem }; };
   try {
     const j = (await rq().input("j", sql.Int, id).query(`SELECT * FROM JuncoesFichas WITH (UPDLOCK, HOLDLOCK) WHERE JuncaoId = @j`)).recordset[0];
     if (!j) return await recusar(404, "Junção não encontrada.");
@@ -723,7 +724,7 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
       + (ficouSem.length ? ` A ficha ${fica} ficou sem ${emLista(ficouSem)} (o de antes da junção não fica guardado): cadastre de novo.` : "");
     return { sucesso: true, status: 200, mensagem: `Junção desfeita: a ficha ${sai} voltou com o que era dela.${devolveu}${conferir} A credencial cancelada na junção continua cancelada (peça uma nova via, se precisar).` };
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     if ([547, 2601, 2627, 1205].includes(erroNumero(e))) return { sucesso: false, status: 409, mensagem: "Não deu para desfazer: algum registro mudou depois da junção. Nada foi alterado." };
     // sem o ALTER (#110): o banco recusa devolver a linha com o número de antes (SET IDENTITY_INSERT) ou desligar a proteção do histórico; a mensagem serve
     // aos dois (portão de 10/12/2026, M-3: antes falava só da proteção, e no ensaio quem recusou foi o SET IDENTITY_INSERT)
@@ -868,7 +869,7 @@ async function decidirDupla(pool, usuario, { a, b, nota }, acao) {
     await t.commit();
     return { sucesso: true, status: 200, mensagem };
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     if ([2601, 2627].includes(erroNumero(e))) return { sucesso: true, status: 200, mensagem: "Já estava anotado." };
     throw e;
   }

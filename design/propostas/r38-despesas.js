@@ -25,7 +25,7 @@ VE13.pres = ['Saídas', 'Parâmetros', 'Relatório do mês', 'Visão geral', 'Si
 // o menu como o construído: "Saldo na Geral" (Contas e bancos) e "Tipos de entrada e saída" (Regras e cadastros)
 if (!FIN13.tarefa[1][1].includes('Saldo na Geral')) FIN13.tarefa[1][1].push('Saldo na Geral');
 if (!FIN13.tarefa[6][1].includes('Tipos de entrada e saída')) FIN13.tarefa[6][1].splice(1, 0, 'Tipos de entrada e saída');
-['local', 'area'].forEach(k => ['Saldo na Geral', 'Tipos de entrada e saída'].forEach(x => { if (!VE13[k].includes(x)) VE13[k].push(x); }));
+['local', 'area'].forEach(k => ['Saldo na Geral'].forEach(x => { if (!VE13[k].includes(x)) VE13[k].push(x); }));
 Object.assign(ICO13, { 'Saldo na Geral': 'banco', 'Tipos de entrada e saída': 'planilha', 'Parâmetros': 'engrenagem' });
 
 /* ---------------- as peças da 38 ---------------- */
@@ -40,7 +40,7 @@ const r38Val = (p, v, cor, fs = 13.5) => `<span style="font-size:${fs}px;font-we
 // o rótulo de um campo que não é caixa de texto (a escolha, a foto)
 const r38Rot = (p, t, obrig, nota) => `<span style="font-size:12.5px;font-weight:600;color:${p.titulo};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}${obrig ? `<span style="color:${m8Verm(p)}">*</span>` : ''}${nota ? `<span style="font-weight:400;color:${p.suave}"> · ${nota}</span>` : ''}</span>`;
 // a escolha entre cartões (a bolinha): [título, explicação, escolhido]
-const r38Escolha = (p, L, cel) => `<div style="display:${cel ? 'flex;flex-direction:column' : 'grid;grid-template-columns:1fr 1fr'};gap:8px">${L.map(x => `<div style="display:flex;align-items:flex-start;gap:9px;padding:${cel ? '7px 10px' : '8px 11px'};border-radius:10px;box-sizing:border-box;border:${x[2] ? '2px solid #FFB800' : `1px solid ${p.campoBorda}`};background:${x[2] ? (p.e ? '#3A2E0B' : '#FFF8E1') : p.campo};min-width:0"><span style="width:18px;height:18px;border-radius:9px;flex:none;margin-top:1px;box-sizing:border-box;${x[2] ? 'border:5px solid #0A2342;background:#FFFFFF' : `border:1.5px solid ${p.campoBorda};background:${p.sup}`}"></span><div style="flex:1;min-width:0;line-height:1.3"><div style="font-size:13.5px;font-weight:700;color:${p.titulo}">${x[0]}</div><div style="font-size:11.5px;color:${p.suave}">${x[1]}</div></div></div>`).join('')}</div>`;
+const r38Escolha = (p, L, cel) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${L.map(x => `<div style="display:flex;align-items:flex-start;gap:9px;padding:${cel ? '7px 10px' : '8px 11px'};border-radius:10px;box-sizing:border-box;border:${x[2] ? '2px solid #FFB800' : `1px solid ${p.campoBorda}`};background:${x[2] ? (p.e ? '#3A2E0B' : '#FFF8E1') : p.campo};min-width:0"><span style="width:18px;height:18px;border-radius:9px;flex:none;margin-top:1px;box-sizing:border-box;${x[2] ? 'border:5px solid #0A2342;background:#FFFFFF' : `border:1.5px solid ${p.campoBorda};background:${p.sup}`}"></span><div style="flex:1;min-width:0;line-height:1.3"><div style="font-size:13.5px;font-weight:700;color:${p.titulo}">${x[0]}</div>${cel ? '' : `<div style="font-size:11.5px;color:${p.suave}">${x[1]}</div>`}</div></div>`).join('')}</div>`;
 const r38Campo2 = (rotulo, corpo, gap = 5) => `<div style="display:flex;flex-direction:column;gap:${gap}px;min-width:0">${rotulo}${corpo}</div>`;
 // um botão de linha pequeno (a foto, o arquivo)
 const r38Bt = (p, t, ico, o = {}) => `<span style="height:${o.alt || 38}px;padding:0 12px;border-radius:10px;border:1px solid ${p.campoBorda};background:${p.sup};color:${p.titulo};display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:600;white-space:nowrap;${o.flex ? 'flex:1;min-width:0;' : 'flex:none;'}">${ico ? ic(ico, p.icone, 16, 2) : ''}${t}</span>`;
@@ -58,16 +58,18 @@ const r38Lin = (p, rot, v, tipo, o = {}) => `<div style="display:flex;align-item
 const r38Caixa = (p, tom, html, ico) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:12px;background:${p.e ? R17_TONS[tom][2] : R17_TONS[tom][0]};font-size:12.5px;line-height:1.45;color:${p.texto}">${ic(ico || (tom === 'verm' ? 'alerta' : 'check'), r38Cor(p, tom), 17, 2.2)}<div style="flex:1;min-width:0">${html}</div></div>`;
 // a lista de despesas: cada uma [ícone, título, subtítulo, à direita]
 const r38Lista = (p, L, o = {}) => L.map((x, i) => r28Pes(p, r32Ic(p, x[0], x[4]), x[1], x[2], x[3], { i, alt: o.alt || 50, sel: o.sel === i })).join('');
-const R38_ICO = { Luz: 'alvo', Água: 'alvo', Aluguel: 'casa', Limpeza: 'bandeja', Manutenção: 'obra', Gás: 'alvo', 'Internet e telefone': 'celular', 'Material de escritório': 'doc', 'Som e instrumentos': 'megafone', Outras: 'pasta' };
+const R38_ICO = { Luz: 'sol', Água: 'recibo', Aluguel: 'casa', Limpeza: 'bandeja', Manutenção: 'obra', Gás: 'recibo', 'Internet e telefone': 'celular', 'Material de escritório': 'doc', 'Som e instrumentos': 'megafone', Outras: 'pasta' };
 const r38Ic = t => R38_ICO[t] || 'recibo';
+// o caminho em pé: [o passo, o detalhe, 'ok' | 'agora' | 'depois']
+const r38Passos = (p, L) => `<div style="display:flex;flex-direction:column">${L.map((x, i) => `<div style="display:flex;align-items:center;gap:10px;min-height:34px;${i ? `border-top:1px solid ${p.linha};` : ''}">${r27Bola(p, i + 1, x[2], 22)}<span style="flex:1;min-width:0;font-size:13px;font-weight:${x[2] === 'agora' ? 700 : 600};color:${p.titulo}">${x[0]}</span><span style="font-size:12px;color:${p.suave};white-space:nowrap">${x[1]}</span></div>`).join('')}</div>`;
 
 /* ---------------- 1. CADASTRAR A DESPESA (a congregação: o dirigente, a tesouraria e a secretaria; a área, em nome de uma congregação) ---------------- */
 // cada perfil: quem cadastra, o que, quem paga, a nota e o que o quadro "Como fica" mostra
 const R38_CAD = {
   local: { k: 'local', quem: 'Rute Santos, tesoureira', cong: 'Vila Nova', tipo: 'Luz', det: 'conta de janeiro', valor: 180, paga: 'geral', data: '15/02/2027', arq: ['boleto-luz-janeiro.jpg', 'a foto do boleto · 1,2 MB'], saldo: 150 },
-  pagou: { k: 'dirig', quem: 'Pr. Abel Nogueira, dirigente', cong: 'Vila Nova', tipo: 'Limpeza', det: 'produtos de limpeza do mercado', valor: 50, paga: 'pagou', data: '08/02/2027', arq: null, saldo: 150 },
+  pagou: { k: 'dirig', quem: 'Pr. Abel Nogueira, dirigente', cong: 'Vila Nova', tipo: 'Limpeza', det: 'produtos de limpeza', valor: 50, paga: 'pagou', data: '08/02/2027', arq: null, saldo: 150 },
   area: { k: 'area', quem: 'Marcos Paiva, tesouraria da Área 2', cong: 'Monte Sião', tipo: 'Aluguel', det: 'salão de fevereiro', valor: 900, paga: 'geral', data: '10/02/2027', arq: ['recibo-aluguel-fevereiro.pdf', 'o recibo do dono do salão · 240 KB'], saldo: 2310 },
-  prazo: { k: 'secl', quem: 'Débora Lima, secretaria', cong: 'Vila Nova', tipo: 'Manutenção', det: 'conserto da fechadura do portão', valor: 85, paga: 'pagou', data: '28/01/2027', arq: ['nota-chaveiro-2801.jpg', 'a foto da nota · 900 KB'], saldo: 150 }
+  prazo: { k: 'secl', quem: 'Débora Lima, secretaria', cong: 'Vila Nova', tipo: 'Manutenção', det: 'conserto da fechadura', valor: 85, paga: 'pagou', data: '28/01/2027', arq: ['nota-chaveiro-2801.jpg', 'a foto da nota · 900 KB'], saldo: 150 }
 };
 function r38CadForm(p, c, cel, kp) {
   const pagou = c.paga === 'pagou';
@@ -96,7 +98,7 @@ function r38ComoFica(p, c, cel, kp) {
   const prazo = kp === 'prazo'
     ? r16aAviso(p, '<strong>Despesa de janeiro cadastrada em 09/02, depois do dia 5.</strong> Ela entra em fevereiro, com advertência, como aprovado na rodada 27. O Conselho Fiscal vê a advertência.', 'alerta')
     : `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:${p.texto}">${ic('calendario', p.icone, 15, 2)}<span>O prazo: até o <strong style="color:${p.titulo}">dia 5</strong> do mês seguinte (rodada 27).</span></div>`;
-  return r18Col(r32Car(p, 'Como fica', '', `${contas}${comum}${fixa}${quem}`), r32Car(p, 'O caminho', '', r27Caminho(p, [['Cadastrada', 'hoje', 'agora'], ['A Geral aceita', 'fixa ou comum', 'depois'], [pagou ? 'Reposta' : 'Paga', 'pela Geral', 'depois'], ['A nota', 'até o fechamento', c.arq ? 'ok' : 'depois']])), prazo);
+  return r18Col(r32Car(p, 'Como fica', '', `${contas}${comum}${fixa}${quem}`), r32Car(p, 'O caminho', '', r38Passos(p, [['Cadastrada', 'hoje', 'agora'], ['A Tesouraria Geral aceita', 'e marca fixa ou comum', 'depois'], [pagou ? 'A Geral repõe' : 'A Geral paga', `do que ${c.cong} tem na Geral`, 'depois'], ['A nota', c.arq ? 'já mandada' : 'até o fechamento do mês', c.arq ? 'ok' : 'depois']])), prazo);
 }
 function r38Cadastro(p, kp, d) {
   const cel = ehCel(d), c = R38_CAD[kp];
@@ -111,20 +113,20 @@ const PERFIS38_CAD = [['local', 'Tesoureira de Vila Nova · a Geral vai pagar (a
 const R38_VN = [
   ['15/02', 'Água', 'conta de janeiro', 64.2, 'geral', 'espera', 1, '', 'cadastrada por Rute Santos'],
   ['09/02', 'Luz', 'conta de janeiro', 180, 'geral', 'paga', 1, 'comum', 'paga em 12/02 · faltam R$ 30,00'],
-  ['08/02', 'Limpeza', 'produtos de limpeza do mercado', 50, 'pagou', 'reposta', 0, 'comum', 'reposta em 10/02'],
+  ['08/02', 'Limpeza', 'produtos de limpeza', 50, 'pagou', 'reposta', 0, 'comum', 'reposta em 10/02'],
   ['05/02', 'Aluguel', 'salão de fevereiro', 900, 'geral', 'paga', 1, 'fixa', 'paga em 05/02 · entra no relatório'],
   ['01/02', 'Manutenção', 'reforma do banheiro', 6940, 'geral', 'paga', 1, 'comum', 'o Presidente autorizou em 02/02']
 ];
-const r38VnLinha = (p, x, cel) => [r38Ic(x[1]), `${x[1]} · ${x[2]}`, cel ? `${x[0]} · ${x[8]}` : `${x[0]} · ${x[4] === 'geral' ? 'a Geral paga' : 'Vila Nova pagou'} · ${x[8]}`, `<span style="display:flex;align-items:center;gap:8px;flex:none">${x[6] ? '' : r38Falta(p)}${cel ? '' : x[7] ? r38Jeito(p, x[7]) : ''}${r38Val(p, x[3])}${cel ? '' : `<span style="width:132px;display:flex;justify-content:flex-end">${r38Sit(p, x[5])}</span>`}</span>`, x[6] ? '' : 'verm'];
+const r38VnLinha = (p, x, cel) => [r38Ic(x[1]), `${x[1]} · ${x[2]}`, cel ? x[8] : `${x[0]} · ${x[7] ? `${x[7]} · ` : ''}${x[8]}`, `<span style="display:flex;align-items:center;gap:8px;flex:none">${x[6] ? '' : r38Falta(p, cel ? 'sem nota' : 'falta a nota')}${r38Val(p, x[3])}${cel ? '' : `<span style="width:128px;display:flex;justify-content:flex-end">${r38Sit(p, x[5])}</span>`}</span>`, x[6] ? '' : 'verm'];
 // os R$ 30,00 da luz que Vila Nova traz como contribuição extra
-const r38Trinta = (p, cel) => r32Car(p, cel ? 'Faltam R$ 30,00 da luz' : 'Faltam R$ 30,00 da conta de luz', r18Etiq(p, 'contribuição extra', 'verm'), `${cel ? '' : `${r38Lin(p, 'A Geral pagou a conta em 12/02', 180)}${r38Lin(p, 'Saiu do que Vila Nova tinha na Geral', 150, 'menos', { i: 1 })}`}${r38Lin(p, 'Vila Nova traz à Geral', 30, 'falta', { i: !cel })}${r21Ouro(p, 'Mandar o comprovante do Pix', 'envelope', cel ? 44 : 40)}${r20Nota(p, cel ? 'O comprovante fecha a conta de luz.' : 'O Pix vai para a conta geral, como os outros. Com o comprovante, a conta de luz fecha.')}`, cel);
-const r38NotaFalta = (p, cel) => r32Car(p, cel ? 'Falta 1 nota' : 'Falta a nota de 1 despesa', r38Falta(p, 'até o fechamento'), `${r28Pes(p, r32Ic(p, 'bandeja', 'verm'), 'Limpeza · R$ 50,00', '08/02 · produtos de limpeza do mercado', r21Linha(p, 'Anexar', 'camera').replace('height:40px', 'height:34px'), { alt: 44 })}${r20Nota(p, cel ? 'Sem a nota, aparece em “o que falta” do contador.' : 'Até o Conselho Fiscal fechar fevereiro. Sem ela, a despesa aparece em “o que falta” de Vila Nova, para o contador.')}`, cel);
+const r38Trinta = (p, cel) => r32Car(p, 'Faltam R$ 30,00 da luz', r18Etiq(p, 'contribuição extra', 'verm'), `${cel ? '' : `${r38Lin(p, 'A Geral pagou a conta em 12/02', 180)}${r38Lin(p, 'Saiu do que Vila Nova tinha na Geral', 150, 'menos', { i: 1 })}`}${r38Lin(p, 'Vila Nova traz à Geral', 30, 'falta', { i: !cel })}${r21Ouro(p, 'Mandar o comprovante do Pix', 'envelope', cel ? 44 : 40)}${r20Nota(p, cel ? 'O comprovante fecha a conta de luz.' : 'O Pix vai para a conta geral, como os outros. Com o comprovante, a conta de luz fecha.')}`, cel);
+const r38NotaFalta = (p, cel) => r32Car(p, 'Falta 1 nota', r38Falta(p, 'até o fechamento'), `${r28Pes(p, r32Ic(p, 'bandeja', 'verm'), 'Limpeza · R$ 50,00', '08/02 · produtos de limpeza', r21Linha(p, 'Anexar', 'camera').replace('height:40px', 'height:34px'), { alt: 44 })}${r20Nota(p, cel ? 'Sem a nota, aparece em “o que falta” do contador.' : 'Até o Conselho Fiscal fechar fevereiro. Sem ela, a despesa aparece em “o que falta” de Vila Nova, para o contador.')}`, cel);
 function r38VilaNova(p, cel) {
   const nums = r16aNum(p, [[r18R(0), 'Vila Nova tem na Geral', 'hoje, 16/02'], [r18R(30), 'Falta trazer', 'da conta de luz', m8Verm(p)], ['1', 'Falta a nota', 'até o fechamento', m8Verm(p)], ['1', 'Esperando a Geral', 'a água, de 15/02']].slice(0, cel ? 2 : 4), cel ? 2 : 4);
   const lista = r32Car(p, cel ? 'Fevereiro' : 'As despesas de fevereiro', r18Etiq(p, '5', 'azul'), r38Lista(p, R38_VN.map(x => r38VnLinha(p, x, cel)), { alt: cel ? 50 : 48 }), cel);
   if (cel) return r20Cel(p, 'local', 'Despesas', `${nums}${r21Ouro(p, 'Despesa nova', 'mais', 42)}${lista}${r38Trinta(p, 1)}`);
   const tit = r18Tit(p, 'As despesas de Vila Nova', `o que a congregação cadastrou e o que a Geral fez · ${R38_DEPOIS}`, `${r18Troca(p, 'local')}${m8Ouro(p, 'Despesa nova', 'mais', 42)}`);
-  return r20Casca(p, 'local', 'Saídas', `${tit}${nums}${r17Dois(lista, r18Col(r38Trinta(p), r38NotaFalta(p)), '1.6fr 1fr')}`);
+  return r20Casca(p, 'local', 'Saídas', `${tit}${nums}${r17Dois(lista, r18Col(r38Trinta(p), r38NotaFalta(p)), '1.8fr 1fr')}`);
 }
 // anexar a nota depois: a despesa de limpeza aberta, com a foto tirada agora
 function r38AnexarNota(p, cel) {
@@ -143,7 +145,7 @@ const R38_AREA = [['Vila Nova', 5, 1, 1, 30], ['Cidade Jardim', 3, 0, 0, 0], ['B
 function r38Area(p, cel) {
   const nums = r16aNum(p, [['17', 'Despesas em fevereiro', 'nas 12 congregações'], ['3', 'Esperando a Geral', '1 delas no Presidente'], ['4', 'Falta a nota', 'em 3 congregações', m8Verm(p)], [r18R(30), 'Falta trazer', 'Vila Nova, a luz', m8Verm(p)]].slice(0, cel ? 2 : 4), cel ? 2 : 4);
   const traco = `<span style="color:${p.suave}">—</span>`;
-  if (cel) return r20Cel(p, 'area', 'Despesas', `${r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo', cel: true })}${nums}${r21Ouro(p, 'Despesa nova, por uma congregação', 'mais', 42)}${r16aListaCel(p, R38_AREA.map(x => [x[0], `${x[1]} em fevereiro${x[2] ? ` · ${x[2]} esperando` : ''}${x[4] ? ` · falta trazer ${r18R(x[4])}` : ''}`, x[3] ? r38Falta(p, `${x[3]} sem nota`) : r18Etiq(p, 'em dia', 'verde')]))}`);
+  if (cel) return r20Cel(p, 'area', 'Despesas', `${r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo', cel: true })}${nums}${r21Ouro(p, 'Despesa nova, por uma congregação', 'mais', 42)}${r16aListaCel(p, R38_AREA.map(x => [x[0], `${x[1]} despesas${x[2] ? ` · ${x[2]} esperando` : ''}${x[4] ? ` · faltam ${r18R(x[4])}` : ''}`, x[3] ? r38Falta(p, `${x[3]} sem nota`) : r18Etiq(p, 'em dia', 'verde')]))}`);
   const tab = r16aTab(p, 'minmax(0,1.3fr) 120px 150px 130px 130px', ['Congregação', 'Em fevereiro', 'Esperando a Geral', 'Falta a nota', 'Falta trazer'], R38_AREA.map(x => [x[0], `${x[1]} despesas`, x[2] ? r18Etiq(p, x[5] || `${x[2]} esperando`, x[5] ? 'roxo' : 'ouro') : traco, x[3] ? r38Falta(p, `${x[3]}`) : traco, x[4] ? r38Val(p, x[4], m8Verm(p), 13) : traco]));
   const tit = r18Tit(p, 'As despesas da Área 2', `a área acompanha e cadastra em nome de uma congregação · ${R38_DEPOIS}`, `${r18Troca(p, 'area', { nome: 'As 12 da Área 2', rot: 'Vendo' })}${m8Ouro(p, 'Despesa nova, por uma congregação', 'mais', 42)}`);
   return r20Casca(p, 'area', 'Saídas', `${tit}${nums}${tab}<div style="font-size:12.5px;color:${p.suave};padding:0 4px">+ 6 congregações sem despesa em fevereiro · toque numa linha para abrir as despesas dela</div>${r16aAviso(p, 'A área cadastra em nome de uma congregação dela e lembra quem está com a nota faltando. Quem aceita, marca fixa ou comum e paga é a Tesouraria Geral.')}`);

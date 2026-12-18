@@ -6,8 +6,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 18/12/2026
 
-Foram à produção o juntar fichas (PR #189), um conserto de testes (PR #191), a Estrutura no celular (PR #190) e uma proteção
-da gravação (PR #203).
+Foram à produção o juntar fichas (PR #189), um conserto de testes (PR #191), a Estrutura no celular (PR #190), uma proteção
+da gravação (PR #203) e o aviso de Lançamentos (PR #193).
+
+- **Lançamentos diz por que não se lança (#187):** a congregação sem bloco de recibo vê o recado com o caminho (pedir à Tesouraria
+  Geral; a Geral entrega pelo livro de entrada e saída ou, sem nenhum bloco no sistema, começa pelo lote da gráfica), e, até
+  01/01/2027, a tela avisa que os lançamentos começam na virada, antes de qualquer digitação.
 
 - **Gravação (#200):** quando o sistema não consegue gravar no fim de uma operação, a tela agora mostra o erro (antes, em 5 módulos
   antigos, dizia "gravado" sem ter gravado); um erro no meio nunca mais deixa o sistema travado, e quem

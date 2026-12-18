@@ -17,6 +17,8 @@ viam (na v7.6: o nome de uma permissão acima do limite da coluna, que derrubari
   A transação do shim segue a do driver (desde a #197, 17/12/2026): um pedido por vez; o 2º em paralelo e o rollback com um pedido em curso
   são recusados (EREQINPROG), e o rollback recusado deixa a transação aberta, como na produção. Desde a #200 (18/12/2026), como no driver,
   o pedido guarda em `parent` a transação (ou o pool) e a transação avisa "commit" só no commit que gravou (o `auth.js` marca aí a sessão derrubada).
+  Desde a #205 (18/12/2026), a transação que não começou ou já fechou recusa o commit e o rollback com ENOTBEGUN, sem aviso, como o driver
+  (`e2e-205-simulador-transacao.js`, em qualquer base: antes, o fecho dobrado passava calado e o commit de uma transação velha gravava a nova).
 - `lib.js` tem os ajudantes dos roteiros (sessões assinadas, `chamar`, o fuzz com lixo em todo campo, o "retrato" do banco).
 - `worker.js` + `e2e-6-corridas.js` fazem **corridas de verdade**: cada processo tem a sua conexão.
 - `bases.ps1` salva e restaura cópias do banco (LocalDB Express não aceita `COMPRESSION`).

@@ -204,3 +204,74 @@ test("o emTransacao (shared/transacaoCurta.js): o commit recusado desfaz a trans
   expect(abertas()).toEqual([]);
   expect(pool.pool.numUsed()).toBe(0);
 });
+
+// A issue #200, item 5: a sessão derrubada DENTRO de uma transação (cargo, vacância, PIN, mudança de área, fechar congregação...) era marcada na memória
+// desta instância antes do commit. Desfeita a transação, a pessoa caía mesmo assim por até 60 s (a marca local) e a tela a mandava entrar de novo.
+// Agora o auth.js marca só quando a transação grava: o pedido do mssql guarda a transação em `parent`, e ela avisa "commit" só no commit que gravou.
+// Aqui só a consulta é de mentira (devolve a sessão que o UPDATE derrubaria); o pedido, a transação e o pool são os do mssql de verdade.
+describe("auth.js: a sessão derrubada na transação só cai depois do commit (a #200, item 5)", () => {
+  const auth = require("../auth");
+  const SID = "bbbbbbbb-0000-0000-0000-0000000000";
+  let n = 0;
+  const novoSid = () => SID + String(++n).padStart(2, "0");
+  // o executor das transações da API ({ request }), com o pedido de verdade e só a resposta do banco imitada
+  const executor = (dono, sid) => ({ request: () => { const p = new sql.Request(dono); p.query = async () => ({ recordset: [{ SessaoId: sid }] }); return p; } });
+  beforeEach(() => auth._reiniciarRevogacoes());
+
+  test("o pedido feito na transação guarda a transação em `parent`; o feito no pool guarda o pool", async () => {
+    const pool = await novoPool();
+    const t = new sql.Transaction(pool);
+    await t.begin();
+    expect(new sql.Request(t).parent).toBe(t);
+    expect(new sql.Request(pool).parent).toBe(pool);
+    await t.commit();
+  });
+
+  test("fora da transação (o pool), a sessão cai na hora, como antes", async () => {
+    const pool = await novoPool();
+    const sid = novoSid();
+    expect(await auth.revogarSessoesDoMembro(executor(pool, sid), sql, 9)).toBe(1);
+    expect(auth.sessaoRevogada(sid)).toBe(true);
+  });
+
+  test("na transação desfeita, ninguém cai; na que gravou, cai no commit", async () => {
+    const pool = await novoPool();
+    const desfeita = novoSid();
+    const t1 = new sql.Transaction(pool);
+    await t1.begin();
+    expect(await auth.revogarSessoesDoMembro(executor(t1, desfeita), sql, 9)).toBe(1);
+    expect(auth.sessaoRevogada(desfeita)).toBe(false);
+    await desfazerTransacao(t1);
+    expect(auth.sessaoRevogada(desfeita)).toBe(false);
+
+    const [a, b, c] = [novoSid(), novoSid(), novoSid()];
+    const t2 = new sql.Transaction(pool);
+    await t2.begin();
+    await auth.revogarSessoesDoMembro(executor(t2, a), sql, 9);
+    await auth.revogarSessoesDosMembros(executor(t2, b), sql, [9, 10]);
+    await auth.revogarTodasAsSessoes(executor(t2, c), sql, {});
+    expect([a, b, c].map(auth.sessaoRevogada)).toEqual([false, false, false]);
+    await fecharTransacao(t2, true);
+    expect([a, b, c].map(auth.sessaoRevogada)).toEqual([true, true, true]);
+  });
+
+  test("o commit recusado (um pedido em curso) desfaz: ninguém cai", async () => {
+    const pool = await novoPool();
+    const sid = novoSid();
+    const t = await comPedidoSolto(pool);
+    await auth.revogarSessoesDoMembro(executor(t, sid), sql, 9);
+    await expect(fecharTransacao(t, true)).rejects.toMatchObject({ code: "EREQINPROG" });
+    expect(auth.sessaoRevogada(sid)).toBe(false);
+  });
+
+  test("muitas pessoas na mesma transação: um aviso só na transação (sem o alerta de vazamento do EventEmitter)", async () => {
+    const pool = await novoPool();
+    const t = new sql.Transaction(pool);
+    await t.begin();
+    const sids = Array.from({ length: 15 }, novoSid);
+    for (const sid of sids) await auth.revogarSessoesDoMembro(executor(t, sid), sql, 9);
+    expect(t.listenerCount("commit")).toBeLessThanOrEqual(1);
+    await fecharTransacao(t, true);
+    expect(sids.every(auth.sessaoRevogada)).toBe(true);
+  });
+});

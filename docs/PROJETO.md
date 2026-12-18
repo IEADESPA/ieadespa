@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (17/12/2026)
+## Status atual (18/12/2026)
 
 - Fase: Execução
-- % concluído: cerca de 78% (estimativa)
-- Próximo marco: Membros na produção — 18/12/2026
-- Atrasos / alertas: em 16/12 foram à produção o Financeiro no celular (#163, PR #171), o conserto do teste de telas (#115, PR #175, que voltou a ficar verde) e as provas do Financeiro (#168, PR #178). Em 17/12, a Estrutura (#87, PR #177), as rotas da API (#99, PR #179), o cabeçalho do site (#101 e #140, PR #180) e o conserto do e2e-216 (#181, PR #184). Com isso, os 3 módulos do lançamento (Membros, Financeiro e Estrutura) estão na produção. À tarde foram também o reabrir do mês (#159, PR #176), o falso vermelho do teste de telas (#183, PR #188), a base do e2e-83 (#185, PR #186) e o conserto do Mudar de área que travou a produção (#197, PR #199). Em 17/12 ele não conseguiu lançar um dízimo: na produção não há bloco de recibo cadastrado e nada de 2026 entra (a virada); a tela vai passar a explicar isso (#187, PR #193, em correção depois do portão). Em andamento: o juntar fichas (#141, PR #189, em correção depois da 2ª reconferência), a Estrutura no celular (#163, PR #190, teste de telas rodando), os rollbacks da API (#200) e as despesas da congregação (#137, em janeiro). Em 18/12 começa o estudo dos departamentos e da EBD (#194, #195). O ensaio da importação (#79) é a última tarefa do mês (28/12); a importação real é em 30/12. Desde 17/12, 3 agentes ao mesmo tempo (ordem dele).
+- % concluído: cerca de 80% (estimativa)
+- Próximo marco: Congelamento — 20/12/2026 (o marco Membros na produção, de 18/12, foi cumprido: os 3 módulos do lançamento estão na produção)
+- Atrasos / alertas: em 18/12 foram à produção o juntar fichas (#141, PR #189), um conserto de testes (#172, PR #191), a Estrutura no celular (#163, PR #190), a proteção da gravação (#200, PR #203), o aviso de Lançamentos (#187, PR #193) e a entrada de quem teve um cargo que acabou (#207, PR #210; sem ela, a liderança inteira ficaria sem entrar na virada). Aprovado no portão e esperando só o teste de telas: o lançar de janeiro depois da virada (#202, PR #209, must). Esperando o portão: os roteiros e2e (#205, PR #208). Em construção: as despesas da congregação (#137, 2ª leva do Financeiro, agora em dezembro). Em desenho: os relatórios dos departamentos (r39, falta refazer o consolidado), que vêm antes das revistas da EBD e vão para janeiro. O ensaio da importação (#79) é a última tarefa do mês (28/12); a importação real é em 30/12. Desde a tarde de 18/12, só 2 agentes ao mesmo tempo (ordem dele).
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está
@@ -150,15 +150,15 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 <!-- marcos:inicio -->
 | Marco | Entregas | Data prevista | Data real | Status |
 | --- | --- | --- | --- | --- |
-| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | 26 de 32 tarefas feitas |
+| Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | ATRASADO, 27 de 32 tarefas feitas |
 | Congelamento | Desde 20/12, só correção | 20/12/2026 | — | 7 de 8 tarefas feitas |
 | Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 28/12/2026 | — | 1 de 2 tarefas feitas |
 | Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 6 de 7 tarefas feitas |
-| Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 13 de 16 tarefas feitas |
+| Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 15 de 18 tarefas feitas |
 | Departamentos e EBD: estudo e desenho | Os relatórios dos departamentos e das secretarias e os pedidos de revistas da EBD: o estudo de viabilidade, as perguntas dele e o desenho das telas (ordem dele de 17/12/2026: começar em 18/12). A construção vem depois, em marco próprio. | 14/01/2027 | — | 0 de 2 tarefas feitas |
-| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 3 de 4 tarefas feitas |
-| Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 2 de 8 tarefas feitas |
-| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 2 de 8 tarefas feitas |
+| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 3 de 5 tarefas feitas |
+| Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 3 de 12 tarefas feitas |
+| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 4 de 10 tarefas feitas |
 <!-- marcos:fim -->
 
 As datas de "vai ou não vai" e o plano B de cada uma estão no plano, seção 4: se o ensaio de 05/12 falhar, há 10 dias

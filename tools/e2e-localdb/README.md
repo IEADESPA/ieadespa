@@ -293,7 +293,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   tem destino, as usadas da entrega na linha do livro e as inexistentes da entrega no rastreio) e a 203 rodada de novo sobre dados). Os roteiros seguintes (`e2e-204` a `e2e-209`, o `e2e-207b`, os meses do lançamento e do repasse, e o `e2e-212`, os centros de custo dos departamentos e das secretarias) dizem no alto o que cobrem; rode cada um numa chamada própria do `roteiro`, que restaura a base uma vez só por chamada.
   O `e2e-137-financeiro-despesas.js` (issue #137, as despesas da congregação; base `cenario-200`, com a 207 a 218 e a 219 três vezes
   aplicadas pelo roteiro) faz o caminho inteiro da despesa, do cadastro ao pagamento do caixa, com as corridas (o RCSI ligado) e a bateria de
-  segurança; diz no alto o que cobre.
+  segurança; diz no alto o que cobre. Desde 18/12/2026, também a 507 (a permissão própria das despesas, três vezes e a volta) e a espécie que sai do
+  caixa único da Geral. Os roteiros do Financeiro de antes (159, 200j, 207, 207b, 208, 209, 212, 213, 214, 217 e 303b) aplicam a 219, porque o caixa
+  único e o das congregações leem as despesas pagas.
   O `e2e-155-financeiro-lote.js` (issue #155, base `cenario-200m`) faz o caminho inteiro do lote da gráfica: o cadastro, a chegada com
   números pulados e uma faixa fora do pedido (com a bateria de quem pode, lixo, injeção e a corrida de duas chegadas), a lista dos lotes,
   a entrega a uma congregação, a recusa do bloco pulado e da folha pulada no lançamento. Desde o portão de 11/12/2026 (a decisão dele,

@@ -164,6 +164,8 @@ async function painel(pool, { congregacaoId, mes }) {
   const ext = (await extratos(pool, [congregacaoId])).get(congregacaoId);
   const caixa = ext.saldo;
   const ultima = [...ext.linhas].reverse().find((l) => l.tipo === "despesa");
+  // o valor do Presidente (o "Como fica" do cadastro diz que acima dele decide o Presidente): não é segredo, a congregação também vê
+  const limite = await limiteAtual(() => pool.request());
   const despesas = linhas.map((x) => daLinha(x, caixa));
   const repetem = series.map((x) => ({ id: Number(x.DespesaId), serieId: Number(x.SerieId), tipo: x.Tipo, detalhe: x.Detalhe, valor: c(x.Valor) }));
   const nasceram = series.map((x) => {
@@ -171,7 +173,7 @@ async function painel(pool, { congregacaoId, mes }) {
     return p && { ...p, tipo: x.Tipo };
   }).filter(Boolean);
   return {
-    sucesso: true, congregacao: { id: congregacaoId, nome: cong[0].Nome }, mes: doMes,
+    sucesso: true, congregacao: { id: congregacaoId, nome: cong[0].Nome }, mes: doMes, limite,
     caixa: { saldo: caixa, aRecompor: caixa < 0 ? -caixa : 0,
       ultimaDespesa: ultima ? { dia: ultima.de, titulo: ultima.titulo, valor: -ultima.valor, antes: ultima.saldo - ultima.valor, depois: ultima.saldo } : null },
     numeros: { faltaNota: despesas.filter((d) => d.faltaNota).length, conferir: nasceram.length,

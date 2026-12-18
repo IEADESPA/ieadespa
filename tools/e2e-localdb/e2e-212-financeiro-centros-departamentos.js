@@ -93,7 +93,7 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   console.log(`== hoje (Belém): ${hoje} ==`);
 
   console.log("== a migração 212 (sobre a 207 a 211), três vezes ==");
-  for (const n of [207, 208, 209, 210, 211]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 219]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137)
   await aplicarMigracao(212);
   await aplicarMigracao(212);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.columns WHERE (object_id = OBJECT_ID(N'dbo.FinCentrosCusto') AND name = N'DepartamentoId')

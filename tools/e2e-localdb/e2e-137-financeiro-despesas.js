@@ -12,6 +12,11 @@
 //   do valor (autorizar com a confirmação reforçada, não autorizar com o motivo), pagar e repor do caixa (que fica negativo, a recompor; zerado ou
 //   negativo, a comum espera), a fixa que não mexe no caixa, o mês fechado, a nota depois, a que repete (nasce, conferir, "não houve", tirar);
 // - o caixa da congregação (o extrato do "Caixa da congregação") com a despesa paga;
+// - a permissão própria das despesas (a migração 507, três vezes; a resposta de 18/12): as caixinhas, a CHECK do perfil que cresce uma vez só com as
+//   marcas de partida, o que a Geral muda que a reexecução não desfaz, a volta; o dirigente só com as despesas cadastra; o tesoureiro só com o
+//   Financeiro não entra; quem só vê as despesas lê e não grava;
+// - em espécie, do caixa único da Geral (a resposta de 18/12): a espécie desce, a linha no livro do dia, a recusa sem espécie bastante e a corrida
+//   de dois pagamentos em espécie de congregações diferentes com espécie para um só;
 // - as corridas de verdade (cada uma em dois processos, com a conexão própria, com o READ_COMMITTED_SNAPSHOT do Azure SQL): dois pagamentos do mesmo caixa, o mesmo pagamento duas vezes, dois
 //   "mandar" da mesma série, aceitar × não aceitar;
 // - a bateria de segurança: 401, 403 até em ação que não existe, o só ver, quem pode cada ato (congregação, área, Geral, Presidente), o mesmo
@@ -33,19 +38,24 @@ st.excluirDocumento = async (nome) => { apagadas.push(nome); return true; };
 st.urlDocumentoComSas = (nome) => `https://blob.e2e/documentos/${nome}?sas=teste`;
 const H = require(path.join(API, "FinDespesas/index.js"));
 const HS = require(path.join(API, "FinSaldoCongregacoes/index.js"));
+const HC = require(path.join(API, "FinCaixa/index.js"));
+const FL = require(path.join(API, "shared/finLancamentos.js"));
 
 const TESOUREIRO_GERAL = 1002, TESOUREIRA_LOCAL = 1003;
-const PRESIDENTE = 7913701, DA_AREA = 7913702, DE_CENTRAL = 7913703;
+const PRESIDENTE = 7913701, DA_AREA = 7913702, DE_CENTRAL = 7913703, DIRIGENTE = 7913704;
 const CENTRAL = 1, VILA_NOVA = 2;
 // as sessões nascem com o relógio de agora (valem 12 horas): refeitas a cada salto do relógio
 let s = {};
 const sessoes = () => (s = {
-  local: LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Vila Nova E2E"]),
-  localVer: LIDER(TESOUREIRA_LOCAL, ["financeiro_ver"], ["Vila Nova E2E"]),
+  local: LIDER(TESOUREIRA_LOCAL, ["financeiro", "despesas"], ["Vila Nova E2E"]),
+  localVer: LIDER(TESOUREIRA_LOCAL, ["despesas_ver"], ["Vila Nova E2E"]),
+  // o tesoureiro com o perfil sem as despesas, e o dirigente só com elas (sem o Financeiro: não lança dízimo)
+  soFinanceiro: LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Vila Nova E2E"]),
+  dirigente: LIDER(DIRIGENTE, ["pessoas", "estrutura", "despesas"], ["Vila Nova E2E"]),
   semNada: LIDER(TESOUREIRA_LOCAL, ["pessoas"], ["Vila Nova E2E"]),
-  central: LIDER(DE_CENTRAL, ["financeiro"], ["Central E2E"]),
-  area: LIDER(DA_AREA, ["financeiro"], ["Central E2E", "Vila Nova E2E"], "AREA"),
-  regiao: LIDER(DA_AREA, ["financeiro"], ["Central E2E", "Vila Nova E2E"], "REGIAO"),
+  central: LIDER(DE_CENTRAL, ["financeiro", "despesas"], ["Central E2E"]),
+  area: LIDER(DA_AREA, ["financeiro", "despesas"], ["Central E2E", "Vila Nova E2E"], "AREA"),
+  regiao: LIDER(DA_AREA, ["financeiro", "despesas"], ["Central E2E", "Vila Nova E2E"], "REGIAO"),
   geral: GERAL(TESOUREIRO_GERAL, ["financeiro"]),
   pres: GERAL(PRESIDENTE, ["financeiro"]),
   presSemFator: sessao(PRESIDENTE, { via: "SENHA", nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["financeiro"] })
@@ -60,10 +70,11 @@ async function aplicarMigracao(numero) {
   const nome = fs.readdirSync(pasta).find((n) => n.startsWith(`${numero}_`) && n.endsWith(".sql"));
   for (const lote of fs.readFileSync(path.join(pasta, nome), "utf8").split(/^\s*GO\s*$/gim).map((t) => t.trim()).filter(Boolean)) await q(lote);
 }
-function blocoDaVolta() {
-  const texto = fs.readFileSync(path.join(API, "..", "sql", "migrations", "219_financeiro_despesas.sql"), "utf8");
-  return texto.slice(texto.indexOf("/* VOLTA-219") + "/* VOLTA-219".length, texto.indexOf("VOLTA-219 */")).trim();
+function blocoDaVolta(arquivo = "219_financeiro_despesas.sql", marca = "VOLTA-219") {
+  const texto = fs.readFileSync(path.join(API, "..", "sql", "migrations", arquivo), "utf8");
+  return texto.slice(texto.indexOf(`/* ${marca}`) + `/* ${marca}`.length, texto.indexOf(`${marca} */`)).trim();
 }
+const blocoDaVolta507 = () => blocoDaVolta("507_permissao_despesas.sql", "VOLTA-507");
 async function recusaNoBanco(texto) {
   try { await q(texto); return false; } catch (e) { return /CHECK|FOREIGN KEY|conflicted|duplicate key|UNIQUE/i.test(String(e.message)); }
 }
@@ -120,9 +131,33 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   await aplicarMigracao(219);
   ok(Number(await escalar(`SELECT COUNT(*) FROM FinDespesaTipos`)) === 10, "a 219 voltou, com os 10 tipos");
 
+  console.log("== a migração 507 (a permissão própria das despesas), três vezes ==");
+  // o perfil do cargo (a 430, sobre a 400) entra se a base for de antes da Estrutura
+  if (!Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'EstruturaPerfis'`))) for (const n of [400, 430]) await aplicarMigracao(n);
+  for (let i = 0; i < 3; i++) await aplicarMigracao(507);
+  ok(Number(await escalar(`SELECT COUNT(*) FROM Funcionalidades WHERE Chave IN (N'despesas', N'despesas_ver')`)) === 2, "as duas caixinhas (despesas e despesas_ver), uma vez cada");
+  const marcas = async () => (await q(`SELECT c.Nivel + ':' + c.Nome AS x FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId
+    WHERE p.Modulo IN (N'despesas', N'despesas_ver') ORDER BY c.Nivel, c.Nome`)).map((l) => l.x);
+  const MARCAS = ["AREA:Tesoureiro da área", "CONGREGACAO:Dirigente", "CONGREGACAO:Secretário", "CONGREGACAO:Tesoureiro"];
+  ok(JSON.stringify(await marcas()) === JSON.stringify(MARCAS), "as marcas de partida: o dirigente, a secretaria e a tesouraria da congregação, e a tesouraria da área", await marcas());
+  ok(await recusaNoBanco(`INSERT INTO EstruturaPerfis (CargoId, Modulo) SELECT TOP 1 CargoId, N'despesas_x' FROM EstruturaCargos`), "a CHECK do perfil recusa um módulo inventado");
+  // a Geral muda pela tela (o secretário passa a só ver; o tesoureiro da área sai): a reexecução não desfaz
+  await q(`UPDATE p SET Modulo = N'despesas_ver' FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId WHERE c.Nivel = N'CONGREGACAO' AND c.Nome = N'Secretário' AND p.Modulo = N'despesas';
+    DELETE p FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId WHERE c.Nivel = N'AREA' AND c.Nome = N'Tesoureiro da área' AND p.Modulo = N'despesas'`);
+  await aplicarMigracao(507);
+  ok(JSON.stringify(await marcas()) === JSON.stringify(["CONGREGACAO:Dirigente", "CONGREGACAO:Secretário", "CONGREGACAO:Tesoureiro"])
+    && Number(await escalar(`SELECT COUNT(*) FROM EstruturaPerfis WHERE Modulo = N'despesas_ver'`)) === 1, "o que a Geral mudou fica (a 507 de novo não devolve)", await marcas());
+  // a volta (VOLTA-507): tira as linhas, devolve a CHECK dos três e as caixinhas; a 507 de novo põe tudo como na primeira vez
+  await q(blocoDaVolta507());
+  ok(Number(await escalar(`SELECT COUNT(*) FROM Funcionalidades WHERE Chave IN (N'despesas', N'despesas_ver')`)) === 0 && (await marcas()).length === 0
+    && await recusaNoBanco(`INSERT INTO EstruturaPerfis (CargoId, Modulo) SELECT TOP 1 CargoId, N'despesas' FROM EstruturaCargos`), "a volta da 507 desfaz (a CHECK dos três)");
+  await aplicarMigracao(507);
+  ok(JSON.stringify(await marcas()) === JSON.stringify(MARCAS), "a 507 depois da volta: como na primeira vez");
+
   console.log("== as pessoas e o caixa (dados de mentira) ==");
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status) VALUES (${PRESIDENTE}, N'Pr. Samuel Araújo E2E', ${CENTRAL}, 'ATIVO'),
-    (${DA_AREA}, N'Marcos da Área E2E', ${CENTRAL}, 'ATIVO'), (${DE_CENTRAL}, N'Lia de Central E2E', ${CENTRAL}, 'ATIVO')`);
+    (${DA_AREA}, N'Marcos da Área E2E', ${CENTRAL}, 'ATIVO'), (${DE_CENTRAL}, N'Lia de Central E2E', ${CENTRAL}, 'ATIVO'),
+    (${DIRIGENTE}, N'Pb. Davi Dirigente E2E', ${VILA_NOVA}, 'ATIVO')`);
   await q(`UPDATE Assentos SET DataFim = '2026-01-01' WHERE CargoOuFuncao = 'PRESIDENTE' AND DataFim IS NULL
       AND OrgaoId = (SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'DIRETORIA_EXECUTIVA');
     INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio) SELECT TOP 1 OrgaoId, ${PRESIDENTE}, 'FUNCAO', 'PRESIDENTE', '2025-01-01'
@@ -213,6 +248,10 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   ok(r.status === 200 && r.body.valor === 200000 && r.body.mudancas[0].por === "Pr. Samuel Araújo E2E" && r.body.mudancas[1].valor === 500000
     && r.body.mudancas[1].inicial, "a Geral vê o valor, quem mudou e o de partida", r.body);
   ok((await GET(H, "limite", s.local)).status === 403, "a congregação não vê o valor do Presidente (403)");
+  r = await GET(H, "", s.local);
+  ok(r.status === 200 && r.body.limite === 200000, "mas o painel dela traz o valor, para o \"Como fica\" do cadastro (o desenho: acima dele, decide o Presidente)", r.body.limite);
+  ok((await GET(H, "fila", s.geral)).body.ehPresidente === false && (await GET(H, "fila", s.pres)).body.ehPresidente === true,
+    "a fila diz se quem vê é o Presidente (a tela dele) ou a Tesouraria Geral");
 
   console.log("== a Tesouraria Geral aceita (comum ou fixa) ou não aceita ==");
   ok((await POST(H, "aceitar", s.local, { id: LUZ, jeito: "COMUM" })).status === 403, "a congregação não aceita (403)");
@@ -288,9 +327,27 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   ok(await caixaDe(VILA_NOVA) === 797000, "entrou dinheiro (um repasse de R$ 20.000,00): o caixa se recompõe sozinho, R$ 7.970,00");
   r = await POST(H, "pagar", s.geral, { id: LIMPEZA, de: "ESPECIE", dia: "2027-01-30" });
   ok(r.status === 409 && /já foi fechado pelo Conselho Fiscal/.test(r.body.mensagem), "repor com um dia de janeiro (fechado): 409", r.body);
+  const especieAntes = (await GET(HC, "", s.geral)).body.contas.especie;
   r = await POST(H, "pagar", s.geral, { id: LIMPEZA, de: "ESPECIE", dia: "2027-02-16" });
   ok(r.status === 200 && r.body.caixa === 792000 && /Reposição anotada: R\$ 50,00 a Vila Nova E2E/.test(r.body.mensagem), "a limpeza reposta em espécie: o caixa fica em R$ 7.920,00", r.body);
   ok(await auditou("FIN_DESPESA_REPOR", LIMPEZA) === 1, "a trilha da reposição");
+  ok(/em espécie, do caixa da Geral/.test(r.body.mensagem), "a mensagem diz que saiu do caixa da Geral", r.body.mensagem);
+  console.log("== em espécie, do caixa único da Geral (a resposta de 18/12) ==");
+  r = await GET(HC, "", s.geral);
+  const linhaLimp = r.body && (r.body.livro || []).find((l) => l.tipo === "despesa" && l.id === LIMPEZA);
+  ok(r.status === 200 && r.body.contas.especie === especieAntes - 5000 && linhaLimp && linhaLimp.especie === -5000 && linhaLimp.pix === null
+    && linhaLimp.titulo === "Despesa de Vila Nova E2E · Limpeza" && linhaLimp.sub === "reposta em espécie à congregação" && !("congregacao" in linhaLimp),
+    "a espécie do caixa único desceu R$ 50,00, e a linha da limpeza está no livro de hoje", { especieAntes, contas: r.body.contas, linhaLimp });
+  // sobra na espécie R$ 0,01 a menos que a reforma (a espécie virou Pix): a reforma em espécie é recusada, e nada muda
+  const valorReforma = Math.round(Number((await despesa(REFORMA)).Valor) * 100);
+  const sobra = valorReforma - 1;
+  await q(`INSERT INTO FinCaixaViradas (Valor, Como, ComprovanteNome, ComprovanteTipo, AnotadoPor)
+    VALUES (${((r.body.contas.especie - sobra) / 100).toFixed(2)}, N'BANCO', N'cxa-1797600000000-e2e', N'image/png', ${TESOUREIRO_GERAL})`);
+  ok((await GET(HC, "", s.geral)).body.contas.especie === sobra, "a espécie do caixa ficou R$ 0,01 abaixo da reforma");
+  const antesDaRecusa = await retrato();
+  r = await POST(H, "pagar", s.geral, { id: REFORMA, de: "ESPECIE", dia: "2027-02-16" });
+  ok(r.status === 422 && r.body.mensagem === `No caixa da Geral há R$ ${FL.reais(sobra)} em espécie: não dá para pagar R$ ${FL.reais(valorReforma)} em espécie. Pague pela conta geral (Pix).`
+    && await retrato() === antesDaRecusa, "a reforma em espécie sem espécie bastante: recusada (422), nada gravado", r.body);
   r = await POST(H, "pagar", s.geral, { id: REFORMA, de: "CONTA_GERAL", dia: "2027-02-16" });
   ok(r.status === 200 && r.body.caixa === 98000, "a reforma autorizada paga: o caixa fica em R$ 980,00", r.body);
 
@@ -399,6 +456,23 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   const dobro = await corrida([["pagar", [{ id: AGUA, dados: { de: "CONTA_GERAL" }, por: TESOUREIRO_GERAL }]], ["pagar", [{ id: AGUA, dados: { de: "ESPECIE" }, por: TESOUREIRO_GERAL }]]]);
   ok(dobro.filter((x) => x && x.sucesso).length === 1 && dobro.filter((x) => x && x.sucesso === false).length === 1, "o mesmo pagamento duas vezes ao mesmo tempo: um só", dobro);
   ok(await caixaDe(CENTRAL) === 100000 - 9640, "o caixa de Central perdeu R$ 96,40 uma vez só");
+  // dois pagamentos em espécie de congregações diferentes (as travas do caixa delas são outras), com espécie no caixa da Geral para um só: a trava
+  // "fin-caixa" segura, e a espécie nunca fica negativa
+  const fixas = [];
+  for (const sess of [s.central, s.local]) {
+    r = await POST(H, "cadastrar", sess, { tipoId: T["Aluguel"], detalhe: "sala de abril", valor: "300,00", dia: "2027-04-01", quemPaga: "GERAL" });
+    fixas.push(r.body.id);
+    await POST(H, "aceitar", s.geral, { id: r.body.id, jeito: "FIXA" });
+  }
+  const espAgora = (await GET(HC, "", s.geral)).body.contas.especie;
+  await q(`INSERT INTO FinCaixaViradas (Valor, Como, ComprovanteNome, ComprovanteTipo, AnotadoPor)
+    VALUES (${((espAgora - 40000) / 100).toFixed(2)}, N'BANCO', N'cxa-1797600000001-e2e', N'image/png', ${TESOUREIRO_GERAL})`);
+  ok((await GET(HC, "", s.geral)).body.contas.especie === 40000, "a espécie do caixa da Geral em R$ 400,00");
+  const emEspecie = await corrida(fixas.map((id) => ["pagar", [{ id, dados: { de: "ESPECIE" }, por: TESOUREIRO_GERAL }]]));
+  ok(emEspecie.filter((x) => x && x.sucesso).length === 1
+    && emEspecie.filter((x) => x && x.sucesso === false && x.mensagem === "No caixa da Geral há R$ 100,00 em espécie: não dá para pagar R$ 300,00 em espécie. Pague pela conta geral (Pix).").length === 1,
+    "dois aluguéis de R$ 300,00 em espécie ao mesmo tempo com R$ 400,00 no caixa da Geral: um paga, o outro vê os R$ 100,00 que sobraram", emEspecie);
+  ok((await GET(HC, "", s.geral)).body.contas.especie === 10000, "a espécie ficou em R$ 100,00 (só um saiu)");
   // aceitar × não aceitar
   r = await POST(H, "cadastrar", s.central, { tipoId: T["Internet e telefone"], detalhe: "plano de abril", valor: "99,90", dia: "2027-04-01", quemPaga: "GERAL", repete: true });
   const NET = r.body.id;
@@ -417,10 +491,18 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   ok((await GET(H, "", null)).status === 401 && (await POST(H, "nao-existe", null, {})).status === 401, "sem sessão: 401, até na ação que não existe");
   for (const [m, a] of [["GET", ""], ["GET", "fila"], ["POST", "cadastrar"], ["POST", "pagar"], ["POST", "nao-existe"]]) {
     const x = m === "GET" ? await GET(H, a, s.semNada) : await POST(H, a, s.semNada, {});
-    ok(x.status === 403, `sem o Financeiro: ${m} ${a || "(painel)"} 403`);
+    ok(x.status === 403, `sem o Financeiro nem as despesas: ${m} ${a || "(painel)"} 403`);
+    // o tesoureiro com o perfil sem as despesas: o mesmo 403
+    const y = m === "GET" ? await GET(H, a, s.soFinanceiro) : await POST(H, a, s.soFinanceiro, {});
+    ok(y.status === 403, `o tesoureiro só com o Financeiro: ${m} ${a || "(painel)"} 403`);
   }
+  r = await GET(H, "", s.dirigente);
+  ok(r.status === 200 && r.body.cadastra === true, "o dirigente só com as despesas (sem o Financeiro) lê o painel, com o cadastrar", r.body && r.body.cadastra);
+  r = await POST(H, "cadastrar", s.dirigente, { tipoId: T["Água"], detalhe: "conta de abril", valor: "88,10", dia: "2027-04-01", quemPaga: "CONGREGACAO" });
+  ok(r.status === 201 && (await despesa(r.body.id)).CriadoPor === DIRIGENTE, "o dirigente cadastra a água que pagou (201), com o nome dele", r.body);
   ok((await GET(H, "nao-existe", s.local)).status === 404 && (await GET(H, "contador", s.local)).status === 404, "a ação que não existe (e o contador): 404");
-  ok((await GET(H, "", s.localVer)).status === 200, "quem só vê o Financeiro lê o painel");
+  r = await GET(H, "", s.localVer);
+  ok(r.status === 200 && r.body.cadastra === false, "quem só vê as despesas lê o painel, sem o cadastrar", r.body && r.body.cadastra);
   ok((await POST(H, "cadastrar", s.localVer, { tipoId: T["Luz"], detalhe: "x", valor: "1,00", dia: "2027-04-01", quemPaga: "GERAL" })).status === 403, "e não cadastra (403)");
   ok((await POST(H, "cadastrar", s.geral, { congregacaoId: VILA_NOVA, tipoId: T["Luz"], detalhe: "x", valor: "1,00", dia: "2027-04-01", quemPaga: "GERAL" })).status === 403,
     "a Geral não cadastra (403)");

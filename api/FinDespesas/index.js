@@ -3,7 +3,7 @@
 //  GET  financeiro/despesas?congregacaoId=&mes=       (despesas, no escopo) a congregação: o caixa, as despesas do mês e as que andam, as que repetem e
 //                                                     as que nasceram para conferir; a de quem tem uma só vem sozinha
 //  GET  financeiro/despesas/area?mes=                 (despesas, no escopo) a área acompanha as congregações dela
-//  GET  financeiro/despesas/fila                      (só a Geral) para aceitar, no Presidente, para pagar ou repor, e as feitas no ano
+//  GET  financeiro/despesas/fila                      (só a Geral) para aceitar, no Presidente, para pagar ou repor, e as feitas no ano; e se é o Presidente
 //  GET  financeiro/despesas/ver?id=                   (despesas, no escopo) uma despesa por inteiro, com a trilha
 //  GET  financeiro/despesas/nota?id= | comprovante?id= (despesas, no escopo) o endereço curto da nota ou do comprovante
 //  POST financeiro/despesas/cadastrar {congregacaoId?, tipoId, detalhe, valor, dia, quemPaga, repete, nota?}    (a congregação, ou a área por ela)
@@ -109,7 +109,10 @@ module.exports = comConflito(async function (context, req) {
     }
     if (acao === "fila") {
       if (!geral) return erro(context, 403, MSG.SO_GERAL);
-      return responder(context, await db.fila(await getPool()));
+      // a tela do Presidente (as despesas para ele autorizar) e a da Tesouraria Geral leem a mesma fila; ela diz quem está vendo
+      const pool = await getPool();
+      const r = await db.fila(pool);
+      return responder(context, r.sucesso ? { ...r, ehPresidente: !!(await ehPresidente(pool)) } : r);
     }
     if (acao === "ver" || acao === "nota" || acao === "comprovante") {
       const id = auth.idDeRota(q.id);

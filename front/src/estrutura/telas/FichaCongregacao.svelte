@@ -17,6 +17,7 @@
   import AvisoChegaram from "../partes/AvisoChegaram.svelte";
   import Botao from "../../comum/Botao.svelte";
   import Mais from "../partes/Mais.svelte";
+  import Vendo from "../partes/Vendo.svelte";
   import EnderecoESite from "./EnderecoESite.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ir, inicio, type AbaFicha } from "../estado.svelte";
@@ -94,14 +95,9 @@
   });
 </script>
 
-<!-- r37FichaCab: "Vendo: Vila Nova ▾" (o ícone da igreja; a lista mostra o número de abertura); a área e a Geral, no notebook e no celular (#163) -->
-{#snippet vendo(nome: string)}
-  <label class="vendo">
-    <Icone nome="igreja" tam={16} traco={2} /><span class="suave">Vendo:</span><strong>{nome}</strong><Icone nome="setaBaixo" tam={14} traco={2} />
-    <select aria-label="Ver outra congregação" value={alvo} onchange={(e) => ir({ tela: "ficha", congregacaoId: Number(e.currentTarget.value), aba }, true)}>
-      {#each outras as o (o.id)}<option value={o.id}>{o.numero ? `${o.numero} · ` : ""}{o.nome}</option>{/each}
-    </select>
-  </label>
+<!-- r37FichaCab: "Vendo: Vila Nova ▾" (partes/Vendo.svelte); a área e a Geral, no notebook e no celular (#163) -->
+{#snippet vendo(nome: string, compacto: boolean)}
+  <Vendo {nome} valor={alvo} opcoes={outras} {compacto} onescolher={(id) => ir({ tela: "ficha", congregacaoId: id, aba }, true)} />
 {/snippet}
 {#snippet verNoSite(site: string)}
   <a class="botao-linha" href={"https://" + site} target="_blank" rel="noopener noreferrer"><Icone nome="globo" tam={17} traco={2} />Ver no site</a>
@@ -122,14 +118,14 @@
         <p>{subCelular}</p>
         <!-- #163: o "Vendo:" e o "Ver no site" do alto do notebook, embaixo do nome -->
         {#if outras.length > 1 || verSite}
-          <div class="acoes-cel">{#if outras.length > 1}{@render vendo(c.nome)}{/if}{#if verSite && c.site}{@render verNoSite(c.site)}{/if}</div>
+          <div class="acoes-cel">{#if outras.length > 1}{@render vendo(c.nome, true)}{/if}{#if verSite && c.site}{@render verNoSite(c.site)}{/if}</div>
         {/if}
       </div>
       <Opcoes rotulo="Partes da ficha" pequenas opcoes={abasCelular} valor={aba} onescolher={irAba} />
     {:else}
       <Cabecalho {titulo} sub={linhaSub}>
         {#snippet acoes()}
-          {#if outras.length > 1}{@render vendo(c.nome)}{/if}
+          {#if outras.length > 1}{@render vendo(c.nome, false)}{/if}
           <!-- r32-ficha: os dois botões que só a Geral tem (F10b); na aba do endereço, o "Ver no site" (r37) -->
           {#if geral && aba !== "endereco"}
             <Botao tipo="linha" icone="transferir" onclick={() => ir({ tela: "mudar", congregacaoId: c.id })}>Mudar de área</Botao>
@@ -155,7 +151,8 @@
           <ul class="lista-cel">
             <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Cultos</strong><small>{resumoCultos}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
             <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Pontos de culto</strong><small>{ficha.pontos.length ? resumoPontos : "nenhum"}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
-            <li class="so-ler"><span><strong>As pessoas</strong><small>{n(ficha.pessoas.membros)} membros · {n(ficha.pessoas.congregados)} congregados</small></span></li>
+            <!-- as pessoas como no notebook (#163, portão do PR #190): também os em comunhão (fora da Geral) e as crianças -->
+            <li class="so-ler"><span><strong>As pessoas</strong><small>{n(ficha.pessoas.membros)} membros{geral ? "" : ` (${n(ficha.pessoas.emComunhao)} em comunhão)`} · {n(ficha.pessoas.congregados)} congregados · {n(ficha.pessoas.criancas)} crianças</small></span></li>
           </ul>
         </Cartao>
         {#if geral}
@@ -243,18 +240,8 @@
   .botao-linha { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup);
     color: var(--sv-titulo); font-size: 14px; font-weight: 600; text-decoration: none; }
   .botao-linha:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; }
-  .vendo { position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda);
-    font-size: 13.5px; color: var(--sv-titulo); white-space: nowrap; background: var(--sv-sup); cursor: pointer; }
-  .vendo :global(svg) { color: var(--sv-icone, var(--sv-suave)); }
-  .vendo .suave { color: var(--sv-suave); }
-  .vendo strong { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-  /* o select de verdade por cima, transparente: o teclado, o leitor de tela e a lista do sistema continuam */
-  .vendo select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
-  .vendo:focus-within { outline: 3px solid #FFB800; outline-offset: 2px; }
   .acoes-cel { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .acoes-cel .vendo, .acoes-cel .botao-linha { height: 36px; font-size: 13px; }
-  .acoes-cel .vendo { flex: 1 1 auto; min-width: 0; }
-  .acoes-cel .vendo strong { max-width: none; flex: 1; min-width: 0; white-space: nowrap; }
+  .acoes-cel .botao-linha { height: 36px; font-size: 13px; }
   .acoes-cel .botao-linha { padding: 0 12px; }
   .pessoas :global(.topo h2) { flex: none; }
   .pessoas :global(.topo .nota) { flex: 1; min-width: 0; white-space: normal; text-align: right; line-height: 1.3; }

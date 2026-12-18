@@ -2,7 +2,8 @@
      sistema, com os números, as pílulas por grupo e a tabela (quem tomou posse, o cargo e onde, quem pôs no cargo, as quatro assinaturas em bolinhas e
      o que falta, o PDF). O PDF (CPF e endereço) só de quem a pessoa pôs no cargo, ou de todos para o Presidente e o Secretário Geral, e só depois do
      aceite; dos outros, "só o QR". "Aceite no balcão" leva ao aceite de quem não usa celular; "Termos guardados", aos de todos os anos (F10c,
-     r35-guardados). No celular: três números, a lista e o botão. -->
+     r35-guardados). No celular: três números, a lista e o botão; e, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), o 4º número
+     ("faltam o Presidente ou o Sec. Geral", numa faixa embaixo dos três), as pílulas por grupo e quem pôs no cargo (a coluna do notebook). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -64,6 +65,15 @@
   const guardados = () => ir({ tela: "guardados", congregacaoId: null });
 </script>
 
+{#snippet filtroGrupos()}
+  {#if grupos.length > 1}
+    <div class="filtro" role="group" aria-label="Que termos mostrar">
+      <button type="button" class:on={grupo === null} aria-pressed={grupo === null} onclick={() => (grupo = null)}>Todos</button>
+      {#each grupos as g (g)}<button type="button" class:on={grupo === g} aria-pressed={grupo === g} onclick={() => (grupo = g)}>{ROTULO_GRUPO[g]}</button>{/each}
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet bolinhas(t: TermoDaLista)}
   <span class="bol" aria-label="{t.feitas} de 4 assinaturas">
     {#each [0, 1, 2, 3] as i (i)}<span class="b" class:feita={i < t.feitas}></span>{/each}
@@ -83,7 +93,9 @@
         <div class="num"><strong class="sv-num">{numero(d.numeros.termos)}</strong><span>{plural(d.numeros.termos, "termo", "termos")}</span></div>
         <div class="num"><strong class="sv-num">{numero(d.numeros.completos)}</strong><span>{plural(d.numeros.completos, "completo", "completos")}</span></div>
         <div class="num"><strong class="sv-num" class:ouro={d.numeros.esperandoPessoa > 0}>{numero(d.numeros.esperandoPessoa)}</strong><span>sem aceite</span></div>
+        <div class="num faixa"><strong class="sv-num">{numero(d.numeros.faltaGeral)}</strong><span>faltam o Presidente ou o Sec. Geral</span></div>
       </div>
+      {@render filtroGrupos()}
       {#if !d.lista.length}
         <Estado tipo="vazio" texto="Nenhum termo de posse de {d.ano} neste nível ainda." />
       {:else}
@@ -91,7 +103,7 @@
           <ul class="lista-cel">
             {#each visiveis as t (t.termoId)}
               <li>
-                <span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{t.onde} · {t.falta}</small></span>
+                <span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{t.onde} · {t.falta}{t.postoPor ? ` · pôs no cargo: ${t.postoPor}` : ""}</small></span>
                 {#if podePdf(t)}<button type="button" class="link" onclick={() => abrirPdf(t)}>PDF</button>
                 {:else}<span class="cad" title="O PDF tem CPF e endereço"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}
               </li>
@@ -116,12 +128,7 @@
         <div class="num"><strong class="sv-num">{numero(d.numeros.faltaGeral)}</strong><span>faltam o Presidente ou o Sec. Geral</span></div>
         <div class="num"><strong class="sv-num" class:ouro={d.numeros.esperandoPessoa > 0}>{numero(d.numeros.esperandoPessoa)}</strong><span>esperando a pessoa</span></div>
       </div>
-      {#if grupos.length > 1}
-        <div class="filtro" role="group" aria-label="Que termos mostrar">
-          <button type="button" class:on={grupo === null} aria-pressed={grupo === null} onclick={() => (grupo = null)}>Todos</button>
-          {#each grupos as g (g)}<button type="button" class:on={grupo === g} aria-pressed={grupo === g} onclick={() => (grupo = g)}>{ROTULO_GRUPO[g]}</button>{/each}
-        </div>
-      {/if}
+      {@render filtroGrupos()}
       {#if erroPdf}<p class="erro" role="alert">{erroPdf}</p>{/if}
       <Cartao pad="nenhum">
         {#if !linhas.length}
@@ -164,8 +171,12 @@
   .celular .num { border-radius: 12px; padding: 7px 10px; line-height: 1.2; }
   .celular .num strong { font-size: 19px; }
   .celular .num span { font-size: 11.5px; }
+  /* o 4º número do notebook, no celular: uma faixa embaixo dos três */
+  .num.faixa { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
+  .num.faixa span { white-space: normal; }
   .filtro { display: flex; gap: 6px; flex-wrap: wrap; }
   .filtro button { font: inherit; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--sv-borda); background: var(--sv-sup); color: var(--sv-texto); font-size: 12.5px; cursor: pointer; }
+  .celular .filtro button { height: 34px; padding: 0 12px; font-size: 13px; }
   .filtro button.on { background: var(--sv-escolha); color: var(--sv-escolha-texto); border-color: var(--sv-escolha); }
   .tab { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
   .tab th { text-align: left; font-size: 12.5px; font-weight: 700; color: var(--sv-suave); padding: 0 14px; height: 38px; background: var(--sv-fundo); }
@@ -193,6 +204,8 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .txt small { font-size: 12px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* no celular, o nome e a linha de baixo quebram em vez de cortar com "…" (#163, I-4 do portão: nomes do tamanho real a 360 px) */
+  .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .cad { color: var(--sv-suave); display: flex; }
   .mais { padding: 8px 0 2px; }
   .guardados { align-self: center; padding: 6px 0; }

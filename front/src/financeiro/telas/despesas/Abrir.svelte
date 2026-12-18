@@ -109,7 +109,7 @@
       {#if cadastra}
         <div class="grade">
           <label class="campo"><span class="rot">Valor deste mês<span class="obrig">*</span></span>
-            <input type="text" inputmode="decimal" value={valor} oninput={(e) => (valor = soValor((e.currentTarget as HTMLInputElement).value))} />
+            <span class="dinheiro"><span aria-hidden="true">R$</span><input type="text" inputmode="decimal" value={valor} oninput={(e) => (valor = soValor((e.currentTarget as HTMLInputElement).value))} /></span>
             {#if !celular}<span class="dica">veio diferente: corrija</span>{/if}</label>
           <label class="campo"><span class="rot">{pagou ? "Pago em" : "Vence em"}<span class="obrig">*</span></span>
             <input type="date" value={dia} oninput={(e) => (dia = (e.currentTarget as HTMLInputElement).value)} /></label>

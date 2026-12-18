@@ -231,6 +231,7 @@
   .desp :global(.num strong) { font-size: 18px; font-weight: 800; color: var(--sv-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .desp :global(.num strong.verm) { color: #B91C1C; }
   .desp :global(.num strong.ouro) { color: #8A5A00; }
+  .desp :global(.num strong.roxo) { color: #6D28D9; }
   .desp :global(.num em) { font-style: normal; font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* duas colunas (r17Dois) e a coluna (r18Col) */
   .desp :global(.dois) { display: grid; gap: 14px; align-items: start; }
@@ -305,6 +306,11 @@
     box-sizing: border-box; background: var(--sv-campo); padding: 0 11px; font: inherit; font-size: 13.5px; color: var(--sv-texto); width: 100%; min-width: 0; }
   .desp :global(.campo input:focus), .desp :global(.campo select:focus), .desp :global(.campo .caixa.foco) { border: 2px solid #FFB800; outline: none; padding: 0 10px; }
   .desp :global(.campo input.erro) { border: 1.5px solid #B91C1C; }
+  /* o dinheiro com o "R$" na frente, dentro do campo (o desenho: "R$ 180,00") */
+  .desp :global(.campo .dinheiro) { position: relative; display: block; min-width: 0; }
+  .desp :global(.campo .dinheiro > span) { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 13.5px; color: var(--sv-texto); pointer-events: none; }
+  .desp :global(.campo .dinheiro > input) { padding-left: 33px; }
+  .desp :global(.campo .dinheiro > input:focus) { padding-left: 32px; }
   .desp :global(.campo .dica) { font-size: 11.5px; color: var(--sv-suave); line-height: 1.35; }
   .desp :global(.campo .erro-campo) { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #B91C1C; }
   /* a escolha entre cartões (r38Escolha) */

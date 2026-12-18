@@ -21,7 +21,8 @@ module.exports = async function provarDespesas(f) {
   async function foto(s, nome) {
     if (!process.env.FOTOS) return;
     fs.mkdirSync(process.env.FOTOS, { recursive: true });
-    await s.page.evaluate(() => { const c = document.querySelector(".conteudo"); if (c) c.scrollTop = 0; window.scrollTo(0, 0); });
+    // sem o aviso do ato anterior (some sozinho em segundos), para a foto ficar como o desenho
+    await s.page.evaluate(() => { const c = document.querySelector(".conteudo"); if (c) c.scrollTop = 0; window.scrollTo(0, 0); document.querySelectorAll("#toastContainer .toast").forEach((x) => x.remove()); });
     // a tela inteira: a janela cresce até a altura do conteúdo (o fullPage do puppeteer pega o menu no meio da transição, estreito)
     const vp = s.page.viewport();
     const alto = await s.page.evaluate(() => Math.max(...[...document.querySelectorAll(".conteudo, #financeiroRaiz")].map((e) => e.scrollHeight + e.getBoundingClientRect().top)));
@@ -129,12 +130,20 @@ module.exports = async function provarDespesas(f) {
   ok(/Como fica O caixa de Vila Nova hoje −R\$ 30,00 Esta despesa − R\$ 180,00 O caixa fica em \(a recompor\) −R\$ 210,00 O caixa de Vila Nova está negativo\./.test(t),
     "tesoureira: \"Como fica\" com o caixa negativo (a despesa espera entrar dinheiro)", t.slice(t.indexOf("Como fica"), t.indexOf("Como fica") + 300));
   ok(/acima de R\$ 5\.000,00, decide o Presidente/.test(t), "tesoureira: o valor do Presidente de R$ 5.000,00 (a decisão de 18/12)");
+  // como o desenho: "Repete todo mês" ligado (o 5º passo do caminho) e o boleto escolhido
+  await clicar(s.page, "Repete todo mês", "#financeiroRaiz [role='switch']");
+  await (await s.page.$('#financeiroRaiz input[type="file"]:not([capture])')).uploadFile(BOLETO);
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(/em 01\/03 nasce de novo com este valor/.test(t) && /5 Em 01\/03, de novo com R\$ 180,00: conferir/.test(t) && /4 A nota já mandada/.test(t),
+    "tesoureira: repete ligado (nasce em 01/03) e o boleto escolhido: o caminho com a nota mandada e o 5º passo", t.slice(t.indexOf("O caminho"), t.indexOf("O caminho") + 300));
   await foto(s, "cadastro-local-1280");
   await clicar(s.page, "Mandar à Tesouraria Geral");
   atos = s.api.estado.despesas.atos;
   const cad = atos.find((x) => x.acao === "cadastrar");
   ok(cad && cad.corpo.tipoId === 1 && cad.corpo.detalhe === "conta de janeiro" && cad.corpo.valor === "180,00" && cad.corpo.dia === "2027-02-15" && cad.corpo.quemPaga === "GERAL"
-    && cad.corpo.repete === false && cad.corpo.congregacaoId === undefined, "tesoureira: o cadastro manda o tipo, o detalhe, o valor, a data, quem paga e a repetição", cad && cad.corpo);
+    && cad.corpo.repete === true && cad.corpo.nota && cad.corpo.nota.nome === "boleto-internet-fevereiro.png" && cad.corpo.nota.tipo === "image/png" && cad.corpo.congregacaoId === undefined,
+    "tesoureira: o cadastro manda o tipo, o detalhe, o valor, a data, quem paga, a repetição e o boleto", cad && { ...cad.corpo, nota: cad.corpo.nota && cad.corpo.nota.nome });
   await fechar(s, "tesoureira notebook");
 
   // ---- o dirigente (só as despesas): o menu só com "Saídas", e a tela abre nelas ----
@@ -170,10 +179,19 @@ module.exports = async function provarDespesas(f) {
   t = await textoTela(s.page);
   ok(/Despesas das congregações a Tesouraria Geral aceita, marca fixa ou comum e paga ou repõe · terça, 09\/02\/2027/.test(t) && /Para aceitar 7 Para pagar ou repor 5 No Presidente 1 Feitas/.test(t),
     "geral: o título e as abas", t.slice(0, 300));
+  ok(/Sede administrativa/.test(t) && /Para aceitar 7 2 há mais de 1 dia Para pagar ou repor 5/.test(t), "geral: a Sede administrativa no alto e as 2 que esperam há mais de 1 dia", t.slice(0, 500));
   ok(/Vila Nova · Luz conta de janeiro · Área 2 · a Geral paga · 09\/02 R\$ 180,00/.test(t) && /Bela Vista · Manutenção troca do telhado do salão · Área 2 · a Geral paga · 08\/02 Presidente R\$ 6\.400,00/.test(t)
     && /Liberdade · Limpeza produtos de limpeza · Área 4 · já pagou, pede a reposição · 08\/02 falta a nota R\$ 62,90/.test(t), "geral: a fila para aceitar");
   ok(/O caixa de Vila Nova tem R\$ 150,00: não cobre tudo, mas tem saldo\. A Geral paga os R\$ 180,00 inteiros e o caixa fica em −R\$ 30,00/.test(t) && /Não aceitar pede o motivo/.test(t),
     "geral: a luz aberta, com o caixa que fica negativo");
+  ok(/a recompor com o que entrar\. Com o caixa zerado, a despesa esperaria entrar dinheiro\./.test(t), "geral: no aceitar, o que seria com o caixa zerado (o desenho)");
+  // "Por área": as da mesma área juntas (Área 1 primeiro: Cristo Rei); "Todas" volta à ordem de chegada
+  await clicar(s.page, "Por área", "#financeiroRaiz [role='radio']");
+  t = await textoTela(s.page);
+  ok(/Esperando a Tesouraria Geral Todas Por área Cristo Rei · Gás/.test(t) && t.indexOf("Liberdade · Limpeza") > t.indexOf("Primavera ·") === false, "geral: \"Por área\" junta as da mesma área (Área 1 primeiro)", t.slice(t.indexOf("Esperando a Tesouraria"), t.indexOf("Esperando a Tesouraria") + 300));
+  await clicar(s.page, "Todas", "#financeiroRaiz [role='radio']");
+  t = await textoTela(s.page);
+  ok(/Esperando a Tesouraria Geral Todas Por área Vila Nova · Luz/.test(t), "geral: \"Todas\" volta à ordem de chegada");
   await foto(s, "fila-geral-1280");
   await clicar(s.page, "Fixa", "#financeiroRaiz [role='radio']");
   await clicar(s.page, "Aceitar", "#financeiroRaiz button.bt-ouro");
@@ -181,7 +199,7 @@ module.exports = async function provarDespesas(f) {
   ok(ac && ac.corpo.id === 201 && ac.corpo.jeito === "FIXA", "geral: aceitar manda a despesa e a marca (fixa)", ac && ac.corpo);
   await clicar(s.page, "Para pagar ou repor", "#financeiroRaiz [role='tab']");
   t = await textoTela(s.page);
-  ok(/Pagar: Vila Nova · Luz comum vence 15\/02/.test(t) && /Sai do caixa de Vila Nova \(tinha R\$ 150,00\) − R\$ 180,00 O caixa fica em \(a recompor\) −R\$ 30,00/.test(t) && /Anotar o pagamento/.test(t)
+  ok(/Pagar: Vila Nova · Luz comum vence 15\/02 A conta de luz R\$ 180,00/.test(t) && /Sai do caixa de Vila Nova \(tinha R\$ 150,00\) − R\$ 180,00 O caixa fica em \(a recompor\) −R\$ 30,00/.test(t) && /Anotar o pagamento/.test(t)
     && /Jardim Ipê · Luz conta de janeiro · caixa zerado: espera entrar caixa zerado R\$ 132,50/.test(t), "geral: pagar a luz inteira e o caixa zerado de Jardim Ipê", t.slice(0, 1200));
   await foto(s, "pagar-geral-1280");
   await clicar(s.page, "Anotar o pagamento", "#financeiroRaiz button.bt-ouro");

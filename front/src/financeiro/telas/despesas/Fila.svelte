@@ -14,7 +14,7 @@
   import { barra, soVeOFinanceiro } from "../../estado.svelte";
   import { diaComSemana, emReais } from "../../lancamentos";
   import { dm } from "../../saldos";
-  import { aceitar, autorizar, iconeDoTipo, lerArquivoDaDespesa, lerFila, naoAceitar, naoAutorizar, negTexto, pagar, quandoTexto, verDespesa,
+  import { aceitar, autorizar, diaBrasilia, iconeDoTipo, lerArquivoDaDespesa, lerFila, naoAceitar, naoAutorizar, negTexto, pagar, quandoTexto, verDespesa,
     type Despesa, type DespesaInteira, type Fila, type Jeito, type PagoDe } from "../../despesas";
   import Foto from "./Foto.svelte";
   import Valor from "./Valor.svelte";
@@ -42,7 +42,17 @@
 
   const ehPresidente = $derived(!!fila?.ehPresidente);
   const limite = $derived(fila?.limite ?? null);
-  const listaDaAba = $derived<readonly Despesa[]>(!fila ? [] : aba === "aceitar" ? fila.aceitar : aba === "pagar" ? fila.pagar : aba === "presidente" ? fila.presidente : fila.feitas);
+  // "Todas" (a ordem do servidor) ou "Por área" (as da mesma área juntas), como no relatório do sistema
+  let ordem = $state<"todas" | "area">("todas");
+  const porArea = (l: readonly Despesa[]): readonly Despesa[] =>
+    l.map((d, i) => ({ d, i })).sort((a, b) => (a.d.area ?? "~").localeCompare(b.d.area ?? "~", "pt-BR", { numeric: true }) || a.i - b.i).map((x) => x.d);
+  const listaDaAba = $derived<readonly Despesa[]>(!fila ? [] : aba === "aceitar" ? (ordem === "area" ? porArea(fila.aceitar) : fila.aceitar) : aba === "pagar" ? fila.pagar
+    : aba === "presidente" ? fila.presidente : fila.feitas);
+  /** as que esperam a Tesouraria Geral há mais de 1 dia (o "2 há mais de 1 dia" do desenho), pelo dia de Brasília */
+  const atrasadas = $derived(fila ? fila.aceitar.filter((d) => {
+    const dia = diaBrasilia(d.criadoEm);
+    return dia !== "" && (Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${dia}T12:00:00Z`)) / 864e5 > 1;
+  }).length : 0);
   const semNota = $derived(fila ? [...fila.aceitar, ...fila.presidente, ...fila.pagar].filter((d) => d.faltaNota).length : 0);
   const esperaCaixa = $derived(fila ? fila.pagar.filter((d) => d.podePagar === false).length : 0);
   const autorizadas = $derived(fila ? fila.feitas.filter((d) => d.peloPresidente) : []);
@@ -143,17 +153,23 @@
 
 {#snippet listaCartao(titulo: string, contagem: string)}
   <section class="car" aria-label={titulo}>
-    <div class="car-topo"><h2>{titulo}</h2>{#if contagem}<span class="etq {aba === 'presidente' ? 'roxo' : 'azul'}">{contagem}</span>{/if}</div>
+    <div class="car-topo"><h2>{titulo}</h2>
+      {#if aba === "aceitar" && !celular}
+        <div class="chips" role="radiogroup" aria-label="A ordem da lista">
+          <button type="button" role="radio" class="chip" class:marcado={ordem === "todas"} aria-checked={ordem === "todas"} onclick={() => (ordem = "todas")}>Todas{#if ordem === "todas"}<Icone nome="fechar" tam={13} traco={2.6} />{/if}</button>
+          <button type="button" role="radio" class="chip" class:marcado={ordem === "area"} aria-checked={ordem === "area"} onclick={() => (ordem = "area")}>Por área{#if ordem === "area"}<Icone nome="fechar" tam={13} traco={2.6} />{/if}</button>
+        </div>
+      {:else if contagem}<span class="etq {aba === 'presidente' ? 'roxo' : 'azul'}">{contagem}</span>{/if}</div>
     {#each listaDaAba as d (d.id)}{@render linha(d)}{:else}<p class="vazio">{aba === "aceitar" ? "Nenhuma despesa esperando a Tesouraria Geral." : aba === "pagar" ? "Nenhuma aceita esperando o pagamento." : aba === "presidente" ? "Nenhuma no Presidente." : "Nenhuma feita neste ano."}</p>{/each}
   </section>
 {/snippet}
 
-{#snippet comoFicaCaixa(d: Despesa, caixa: number)}
+{#snippet comoFicaCaixa(d: Despesa, caixa: number, aceitando = false)}
   {@const depois = caixa - d.valor}
   {#if caixa <= 0}
     <div class="dest verm"><Icone nome="alerta" tam={17} traco={2.2} /><div><strong>O caixa de {d.congregacao} está {caixa < 0 ? `em ${negTexto(caixa)}` : "zerado"}.</strong> Como comum, a despesa espera entrar dinheiro no caixa: a Geral não {d.quemPaga === "GERAL" ? "paga" : "repõe"} agora.</div></div>
   {:else if depois < 0}
-    <div class="dest ouro"><Icone nome="alerta" tam={17} traco={2.2} /><div><strong>O caixa de {d.congregacao} tem {emReais(caixa)}{celular ? "." : ": não cobre tudo, mas tem saldo."}</strong> {celular ? "Tem saldo: a" : "A"} Geral {d.quemPaga === "GERAL" ? "paga" : "repõe"} os {emReais(d.valor)} inteiros e o caixa fica em <strong>{negTexto(depois)}</strong>, a recompor{celular ? "." : " com o que entrar."}</div></div>
+    <div class="dest ouro"><Icone nome="alerta" tam={17} traco={2.2} /><div><strong>O caixa de {d.congregacao} tem {emReais(caixa)}{celular ? "." : ": não cobre tudo, mas tem saldo."}</strong> {celular ? "Tem saldo: a" : "A"} Geral {d.quemPaga === "GERAL" ? "paga" : "repõe"} os {emReais(d.valor)} inteiros e o caixa fica em <strong>{negTexto(depois)}</strong>, a recompor{celular ? "." : " com o que entrar."}{#if aceitando && !celular}{" Com o caixa zerado, a despesa esperaria entrar dinheiro."}{/if}</div></div>
   {:else}
     <div class="dest verde"><Icone nome="check" tam={17} traco={2.2} /><div><strong>O caixa de {d.congregacao} tem {emReais(caixa)}: cobre.</strong> Fica em {negTexto(depois)}.</div></div>
   {/if}
@@ -182,7 +198,7 @@
               <button type="button" role="radio" aria-checked={jeito === "FIXA"} onclick={() => (jeito = "FIXA")}><span class="bola"></span><span class="t"><strong>Fixa</strong>{#if !celular}<span>sai do relatório do mês, antes do 60/40, como o aluguel</span>{/if}</span></button>
             </div>
           </div>
-          {#if jeito === "COMUM" && d.caixa !== undefined}{@render comoFicaCaixa(d, d.caixa)}{/if}
+          {#if jeito === "COMUM" && d.caixa !== undefined}{@render comoFicaCaixa(d, d.caixa, true)}{/if}
           {#if d.vaiAoPresidente}<div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>Acima de {limite !== null ? emReais(limite) : "o valor do Presidente"}: aceita, vai ao Presidente autorizar.</p></div>{/if}
           {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
           <div class="bts"><button type="button" class="bt-ouro" style:flex="1.5" disabled={gravando} onclick={() => void ato(() => aceitar(d.id, jeito))}><Icone nome="check" tam={18} traco={2.2} />Aceitar</button>
@@ -203,10 +219,10 @@
       <span class="jeito">{fixa ? "fixa" : "comum"}</span>{#if !repor}<span class="etq ouro">vence {dm(d.dia)}</span>{/if}</div>
     <div class="corpo">
       {#if fixa}
-        <div class="lin soma"><span class="r">{repor ? `${d.congregacao} pagou em ${dm(d.dia)}` : `${d.tipo} · ${d.detalhe}`}</span><span class="v">{emReais(d.valor)}</span></div>
+        <div class="lin soma"><span class="r">{repor ? `${d.congregacao} pagou em ${dm(d.dia)}` : `A conta de ${d.tipo.toLowerCase()}`}</span><span class="v">{emReais(d.valor)}</span></div>
         <span class="nota">Fixa: não sai do caixa de {d.congregacao}; sai do relatório do mês, antes da parte da Geral.</span>
       {:else}
-        <div class="lin soma"><span class="r">{repor ? `${d.congregacao} pagou em ${dm(d.dia)}` : `${d.tipo} · ${d.detalhe}`}</span><span class="v">{emReais(d.valor)}</span></div>
+        <div class="lin soma"><span class="r">{repor ? `${d.congregacao} pagou em ${dm(d.dia)}` : `A conta de ${d.tipo.toLowerCase()}`}</span><span class="v">{emReais(d.valor)}</span></div>
         <div class="lin"><span class="r">{celular ? `Sai do caixa (tinha ${negTexto(caixa)})` : repor ? `A Geral repõe, do caixa (tinha ${negTexto(caixa)})` : `Sai do caixa de ${d.congregacao} (tinha ${negTexto(caixa)})`}</span><span class="v">− {emReais(d.valor)}</span></div>
         <div class="lin" class:falta={caixa - d.valor < 0} class:soma={caixa - d.valor >= 0}><span class="r">{caixa - d.valor < 0 ? "O caixa fica em (a recompor)" : "O caixa fica em"}</span><span class="v">{negTexto(caixa - d.valor)}</span></div>
         {#if d.podePagar === false || (!celular && repor)}{@render comoFicaCaixa(d, caixa)}{/if}
@@ -223,7 +239,7 @@
           <div class="grade">
             <label class="campo"><span class="rot">Pago em<span class="obrig">*</span></span><input type="date" value={dia} max={hoje} oninput={(e) => (dia = (e.currentTarget as HTMLInputElement).value)} /></label>
             <label class="campo"><span class="rot">De onde<span class="obrig">*</span></span>
-              <select value={de} onchange={(e) => (de = (e.currentTarget as HTMLSelectElement).value as PagoDe)}><option value="CONTA_GERAL">{celular ? "Conta geral" : "Conta geral (Pix)"}</option><option value="ESPECIE">Em espécie (caixa único)</option></select></label>
+              <select value={de} onchange={(e) => (de = (e.currentTarget as HTMLSelectElement).value as PagoDe)}><option value="CONTA_GERAL">{celular ? "Conta geral" : "Conta geral (Cora)"}</option><option value="ESPECIE">Em espécie (caixa único)</option></select></label>
           </div>
         {/if}
         <Foto rotulo={repor ? "O comprovante da reposição" : "O comprovante do pagamento"} arquivo={comprovante} onarquivo={(a) => (comprovante = a)} onerro={(m) => (erro = m)} />
@@ -314,11 +330,11 @@
   {/if}
 {:else}
   <header class="cab-pag"><div class="textos"><h1>Despesas das congregações</h1><p>a Tesouraria Geral aceita, marca fixa ou comum e paga ou repõe · {diaComSemana(hoje)}</p></div>
-    <div class="acoes"><span class="nivel"><Icone nome="mapa" tam={17} traco={2} />Igreja toda</span></div></header>
+    <div class="acoes"><span class="nivel"><Icone nome="mapa" tam={17} traco={2} />Sede administrativa</span></div></header>
   {@render abas()}
   {#if aba === "aceitar"}
     <div class="numeros" style:grid-template-columns="repeat(4, minmax(0, 1fr))">
-      <section class="num"><span>Para aceitar</span><strong>{fila.aceitar.length}</strong><em>a Tesouraria Geral aceita</em></section>
+      <section class="num"><span>Para aceitar</span><strong>{fila.aceitar.length}</strong><em>{atrasadas ? `${atrasadas} há mais de 1 dia` : "nenhuma há mais de 1 dia"}</em></section>
       <section class="num"><span>Para pagar ou repor</span><strong>{fila.pagar.length}</strong><em>{esperaCaixa ? `${esperaCaixa} ${esperaCaixa === 1 ? "espera" : "esperam"} o caixa` : "o caixa deixa"}</em></section>
       <section class="num"><span>No Presidente</span><strong class="roxo">{fila.presidente.length}</strong><em>acima de {limite !== null ? emReais(limite) : "o valor"}</em></section>
       <section class="num"><span>Sem a nota</span><strong class:verm={semNota > 0}>{semNota}</strong><em>podem seguir; até o fechamento</em></section>
@@ -342,7 +358,10 @@
   .nivel { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-campo); display: flex; align-items: center; gap: 8px; font-size: 14px;
     font-weight: 600; color: var(--sv-titulo); white-space: nowrap; }
   .nivel :global(svg) { color: var(--sv-icone); }
-  .num strong.roxo { color: #6D28D9; }
+  .chips { display: flex; gap: 6px; flex: none; }
+  .chip { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; gap: 6px; }
+  .chip.marcado { background: #0A2342; border-color: #0A2342; color: #FFFFFF; font-weight: 700; }
   .abas { display: flex; gap: 2px; border-bottom: 1px solid var(--sv-borda); flex: none; }
   .abas button { height: 38px; padding: 0 14px; display: flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 14px; font-weight: 500; color: var(--sv-suave); border: 0; background: transparent; }
   .abas button.on { font-weight: 700; color: var(--sv-titulo); box-shadow: inset 0 -3px 0 #0F766E; }

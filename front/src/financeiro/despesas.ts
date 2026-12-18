@@ -188,6 +188,12 @@ export function quandoTexto(iso: string | null, comHora = false): string {
     .formatToParts(new Date(t)).reduce<Record<string, string>>((o, x) => ({ ...o, [x.type]: x.value }), {});
   return comHora ? `${p.day}/${p.month}, ${p.hour}h${p.minute}` : `${p.day}/${p.month}`;
 }
+/** "2027-02-09": o dia de Brasília de um instante (ou "") */
+export function diaBrasilia(iso: string | null): string {
+  if (!iso) return "";
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t)) : "";
+}
 /** "03/11/2026" (o dia, com o ano, no fuso de Brasília) */
 export function dataTexto(iso: string | null): string {
   if (!iso) return "";

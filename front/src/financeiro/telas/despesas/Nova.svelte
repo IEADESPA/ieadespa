@@ -113,7 +113,12 @@
 {#snippet campoTexto(rotulo: string, valorAtual: string, mudar: (x: string) => void, o: { tipo?: string; dica?: string; erroAbaixo?: string; espaco?: string; modo?: "decimal" | "text" })}
   <label class="campo">
     <span class="rot">{rotulo}<span class="obrig">*</span></span>
-    <input class:erro={!!o.erroAbaixo} type={o.tipo ?? "text"} inputmode={o.modo} placeholder={o.espaco ?? ""} value={valorAtual} oninput={(e) => mudar((e.currentTarget as HTMLInputElement).value)} />
+    {#if o.modo === "decimal"}
+      <span class="dinheiro"><span aria-hidden="true">R$</span><input class:erro={!!o.erroAbaixo} type="text" inputmode="decimal" placeholder={o.espaco ?? ""} value={valorAtual}
+        oninput={(e) => mudar((e.currentTarget as HTMLInputElement).value)} /></span>
+    {:else}
+      <input class:erro={!!o.erroAbaixo} type={o.tipo ?? "text"} inputmode={o.modo} placeholder={o.espaco ?? ""} value={valorAtual} oninput={(e) => mudar((e.currentTarget as HTMLInputElement).value)} />
+    {/if}
     {#if o.erroAbaixo}<span class="erro-campo"><Icone nome="alerta" tam={13} traco={2.2} />{o.erroAbaixo}</span>{:else if o.dica}<span class="dica">{o.dica}</span>{/if}
   </label>
 {/snippet}
@@ -134,7 +139,7 @@
     {@render campoTexto("O detalhe", detalhe, (x) => (detalhe = x.slice(0, 120)), { espaco: tipo?.exemplo ?? "" })}
   </div>
   <div class="grade" style:grid-template-columns="1fr 1fr">
-    {@render campoTexto("Valor", valor, (x) => (valor = soValor(x)), { espaco: "R$ 0,00", modo: "decimal" })}
+    {@render campoTexto("Valor", valor, (x) => (valor = soValor(x)), { espaco: "0,00", modo: "decimal" })}
     {@render campoTexto(pagou ? "Pago em" : "Vence em", dia, (x) => (dia = x), { tipo: "date",
       erroAbaixo: fora && prazo ? (celular ? `de ${nomeDoMes(prazo.doDia)}: cai em ${nomeDoMes(prazo.entra)}` : `despesa de ${nomeDoMes(prazo.doDia)} depois do dia 5: cai em ${nomeDoMes(prazo.entra)}, com advertência`) : "" })}
   </div>

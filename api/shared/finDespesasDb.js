@@ -517,13 +517,14 @@ async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeAr
 
 // ---------------------------------------------------------------- os tipos (a Geral mantém) e o valor do Presidente (só ele muda) ----------------------------------------------------------------
 
-/** a lista de tipos: para a congregação, só os ligados (para escolher); para a Geral, todos, com quantas despesas usaram cada um no ano */
+/** a lista de tipos: para a congregação, só os ligados (para escolher); para a Geral, todos, com quantas despesas usaram cada um no ano. A ordem é a
+ *  do desenho r38 (a da semente da 219: Luz, Água, Aluguel...; o tipo novo entra no fim), com "Outras" sempre por último */
 async function tipos(pool, { todos = false } = {}) {
   const ano = `${hojeBrasilia().slice(0, 4)}-01-01`;
   const r = await pool.request().input("ano", sql.Date, ano).query(`
     SELECT t.TipoId, t.Nome, t.Exemplo, t.Ativo, t.DesligadoEm, t.DesligadoMotivo,
            (SELECT COUNT(*) FROM FinDespesas d WHERE d.TipoId = t.TipoId AND d.Mes >= @ano AND d.Situacao <> N'NAO_HOUVE') AS NoAno
-    FROM FinDespesaTipos t ORDER BY CASE WHEN t.Nome = N'Outras' THEN 1 ELSE 0 END, t.Nome`);
+    FROM FinDespesaTipos t ORDER BY CASE WHEN t.Nome = N'Outras' THEN 1 ELSE 0 END, t.TipoId`);
   const lista = r.recordset.filter((x) => todos || x.Ativo).map((x) => (todos
     ? { id: Number(x.TipoId), nome: x.Nome, exemplo: x.Exemplo || null, ativo: !!x.Ativo, noAno: Number(x.NoAno) || 0,
       desligado: x.Ativo ? null : { em: quando(x.DesligadoEm), motivo: x.DesligadoMotivo } }

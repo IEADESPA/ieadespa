@@ -3,104 +3,16 @@
 // CAMINHO NOVO da Estrutura: a ficha da congregação (a aba Histórico, o "Vendo:" da área e da Geral, o "Ver no site"), o endereço ("Quem mudou o
 // endereço"), o painel (todos os números; o "o que fazer" do cargo vago chega ao "O 2º passa a 1º") e a agenda padrão (todas as mudanças do rascunho).
 // No notebook (1280 px), o que já existia continua, e o título "As pessoas" da ficha fica numa linha. As rotas da Estrutura respondem com dados de
-// mentira nos formatos reais (dados-celular.js) e cada pedido fica gravado; o resto da casca usa a API simulada do equipamento da CSP (tools/csp-e2e).
+// mentira nos formatos reais (dados-celular.js) e cada pedido fica gravado (o equipamento comum: equipamento.js).
 // Em cada página: nenhum erro de script e nenhuma rolagem para o lado.
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
 //   node tools/front-estrutura/prova-celular.js   (PUPPETEER_CORE = a pasta do puppeteer-core; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as
-//   fotos de 390 e 1280 px; SO=ficha,endereco,painel,agenda,notebook roda só essas; APP=<pasta app> prova outra versão, ex.: a de antes)
+//   fotos de 360, 412 e 1280 px; SO=ficha,endereco,painel,agenda,notebook roda só essas; APP=<pasta app> prova outra versão, ex.: a de antes)
 "use strict";
-const fs = require("fs");
-const os = require("os");
 const path = require("path");
-const EQUIP = path.join(__dirname, "..", "csp-e2e");
-const puppeteer = require(process.env.PUPPETEER_CORE || path.join(EQUIP, "node_modules", "puppeteer-core"));
-const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
-const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
-const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
-const { novoEstado, responder, MUDANCAS } = require("./dados-celular.js");
-const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
-const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-const FOTOS = process.env.FOTOS || "";
-if (FOTOS) fs.mkdirSync(FOTOS, { recursive: true });
+const { ok, abrir, limpo, achar, visivel, clicar, menu, textoTela, pediu, foto, rolarPara, fim, rodar, calmo, pausa, FOTOS } = require("./equipamento.js");
+const { MUDANCAS } = require("./dados-celular.js");
 
-let total = 0, falhas = 0;
-const ok = (c, d, det) => {
-  total++;
-  if (!c) { falhas++; console.log(`  ✗ ${d}${det !== undefined ? ` — ${JSON.stringify(det).slice(0, 400)}` : ""}`); }
-  else if (process.env.LISTA) console.log(`  ✓ ${d}`);
-};
-
-// as sessões de mentira de cada nível (o nível de verdade vem do GET estrutura/inicio)
-const sessao = (nome, nivel, geral) => ({ authToken: `tok-${nivel}-simulado`, authNome: nome, authPermissoes: JSON.stringify(geral ? modelo.permissoes : ["pessoas", "estrutura"]),
-  authMatricula: "700101", authNivel: nivel, authGeral: geral ? "1" : "0", authPermissoesGerais: "[]" });
-const PERFIS = { local: sessao("Abel Teste Local", "CONGREGACAO", false), area: sessao("Davi Teste Área", "AREA", false), geral: sessao("João Teste Geral", "GLOBAL", true) };
-
-let nav, srv;
-const calmo = (page) => page.evaluate(() => window.__reg.esperarCalmo(6000, 80)).catch(() => null);
-const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/** abre a casca como `nivel` (local, area, geral), na `largura` px, e entra na Estrutura (o painel) */
-async function abrir(nivel, largura) {
-  const estado = novoEstado(nivel);
-  const ctx = await nav.createBrowserContext();
-  const page = await ctx.newPage();
-  await page.setViewport({ width: largura, height: largura < 700 ? 800 : 860, isMobile: largura < 700, hasTouch: largura < 700 });
-  const erros = [];
-  page.on("pageerror", (e) => erros.push(String(e.message)));
-  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) erros.push(m.text()); });
-  page.on("dialog", (d) => d.dismiss().catch(() => {}));
-  await page.setRequestInterception(true);
-  page.on("request", (req) => {
-    const u = new URL(req.url());
-    let corpo = null;
-    try { corpo = req.postData() ? JSON.parse(req.postData()) : null; } catch (_) { corpo = req.postData(); }
-    const r = u.pathname.startsWith("/api/") ? responder(estado, req.method(), u, corpo) : null;
-    if (!r) { req.continue(); return; }
-    req.respond({ status: r.status || 200, contentType: "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(r.corpo) });
-  });
-  await page.evaluateOnNewDocument(instrumento, { modelo });
-  await page.evaluateOnNewDocument((x) => {
-    try { localStorage.setItem("ieadespaTema", "claro"); localStorage.setItem("primeiroAcessoVisto", "1"); } catch (e) { }
-    if (!sessionStorage.getItem("__p")) { for (const k in x) if (x[k]) sessionStorage.setItem(k, x[k]); sessionStorage.setItem("__p", "1"); }
-  }, PERFIS[nivel]);
-  await page.goto(srv.url + "/index.html", { waitUntil: "load" });
-  await calmo(page);
-  await page.evaluate(() => entrarModulo("territorio"));
-  await page.waitForSelector(".sv.estrutura .painel", { timeout: 15000 }).catch(() => null);
-  await calmo(page);
-  return { page, ctx, erros, estado, nivel, largura };
-}
-const limpo = (t) => (t || "").replace(/\s+/g, " ").trim();
-// o elemento visível (seletor) cujo texto começa com `comeco` ("~" no começo = contém)
-const achar = (page, seletor, comeco) => page.evaluate((sel, c) => {
-  const t = (x) => (x.textContent || "").replace(/\s+/g, " ").trim();
-  const el = [...document.querySelectorAll(sel)].find((x) => x.offsetParent !== null && (c.startsWith("~") ? t(x).includes(c.slice(1)) : t(x).startsWith(c)));
-  return el ? { texto: t(el), href: el.getAttribute("href"), marcado: el.getAttribute("aria-checked") } : null;
-}, seletor, comeco);
-const visivel = async (page, seletor, comeco) => !!(await achar(page, seletor, comeco));
-async function clicar(page, seletor, comeco) {
-  const achou = await page.evaluate((sel, c) => {
-    const t = (x) => (x.textContent || "").replace(/\s+/g, " ").trim();
-    const b = [...document.querySelectorAll(sel)].find((x) => x.offsetParent !== null && (c.startsWith("~") ? t(x).includes(c.slice(1)) : t(x).startsWith(c)));
-    if (b) b.click();
-    return !!b;
-  }, seletor, comeco);
-  await calmo(page);
-  await pausa(150);
-  await calmo(page);
-  return achou;
-}
-// os itens do menu da Estrutura (na gaveta do celular): o clique de verdade do item, como quem usa; o grupo fechado abre antes
-const GRUPO = { "Mapa": "Igrejas", "Ficha da congregação": "Igrejas", "Agenda padrão": "Só a Geral" };
-const menu = (page, item) => page.evaluate((i, g) => {
-  const t = (x) => (x.textContent || "").replace(/\s+/g, " ").trim();
-  const acha = () => [...document.querySelectorAll("#estruturaMenuRaiz button.item")].find((x) => t(x).startsWith(i));
-  if (!acha()) { const cab = [...document.querySelectorAll("#estruturaMenuRaiz button.cab")].find((x) => t(x).startsWith(g)); if (cab) cab.click(); }
-  return new Promise((r) => setTimeout(() => { const b = acha(); if (b) b.click(); r(!!b); }, 50));
-}, item, GRUPO[item] || "").then(async (r) => { await calmo(page); await pausa(150); await calmo(page); return r; });
-const textoTela = (page) => page.evaluate(() => (document.querySelector(".sv.estrutura") || document.body).innerText);
-const semRolagemLado = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-const pediu = (estado, caminho) => estado.pedidos.some((p) => p.caminho === caminho);
 // escolhe no "Vendo:" (o select de verdade por cima, transparente) a congregação `nome`
 async function escolherVendo(page, nome) {
   const achou = await page.evaluate((n) => {
@@ -115,16 +27,6 @@ async function escolherVendo(page, nome) {
   return achou;
 }
 const h1Ficha = (page) => page.evaluate(() => { const h = [...document.querySelectorAll(".sv.estrutura .ficha h1")].find((x) => x.offsetParent !== null); return h ? (h.textContent || "").trim() : ""; });
-async function foto(s, nome) { if (FOTOS && s.largura === 390) await s.page.screenshot({ path: path.join(FOTOS, `${nome}-${s.largura}.png`), fullPage: false }); }
-const rolarPara = (page, seletor, comeco) => page.evaluate((sel, c) => {
-  const el = [...document.querySelectorAll(sel)].find((x) => x.offsetParent !== null && (x.textContent || "").replace(/\s+/g, " ").trim().startsWith(c));
-  if (el) el.scrollIntoView({ block: "center" });
-}, seletor, comeco);
-async function fim(s, rotulo) {
-  ok(await semRolagemLado(s.page), `${rotulo}: nenhuma rolagem para o lado`);
-  ok(!s.erros.length, `${rotulo}: nenhum erro de script`, s.erros);
-  await s.ctx.close();
-}
 const PILULA = ".sv.estrutura .ficha [role='radiogroup'] button";
 
 // ---------------------------------------------------------------- a ficha da congregação
@@ -311,30 +213,4 @@ async function notebook() {
   await fim(s, "notebook (Geral, agenda)");
   await mapa(L);
 }
-
-(async () => {
-  srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
-  nav = await puppeteer.launch({
-    executablePath: EDGE, headless: true, userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), "edge-front-estrutura-cel-")),
-    args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
-  });
-  const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { ficha: [fichaLocal, fichaArea, fichaGeral], endereco: [endereco], painel: [painel], agenda: [agenda], mapa: [mapa] };
-  try {
-    if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
-    for (const largura of [360, 390, 412]) {
-      for (const [nome, fs_] of Object.entries(provas)) {
-        if (so && !so.includes(nome)) continue;
-        for (const f of fs_) {
-          console.log(`${f.name} (${largura} px)`);
-          try { await f(largura); } catch (e) { falhas++; total++; console.log(`  ✗ ${f.name} ${largura}: ERRO no roteiro: ${e && e.message}`); }
-        }
-      }
-    }
-  } finally {
-    await nav.close();
-    await srv.fechar();
-  }
-  console.log(`\nprova-celular (os caminhos novos da Estrutura no celular, #163): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
-  process.exitCode = falhas ? 1 : 0;
-})();
+rodar("prova-celular (os caminhos novos da Estrutura no celular, #163)", { ficha: [fichaLocal, fichaArea, fichaGeral], endereco: [endereco], painel: [painel], agenda: [agenda], mapa: [mapa] }, notebook);

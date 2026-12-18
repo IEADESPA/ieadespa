@@ -102,6 +102,8 @@
     {#if celular}
       {@render fds()}
       {@render proximos()}
+      <!-- #163: "como aparece no site", como no notebook -->
+      {#if dados.site && dados.congregacao.site}<SiteVista endereco={dados.congregacao.site} texto={dados.site} />{/if}
     {:else}
       <Cabecalho titulo={`Os domingos ${nome}`} sub={`o tipo de cada domingo vem da agenda padrão da Geral · ${dataBr(dados.hoje)}`} />
       <div class="dois">

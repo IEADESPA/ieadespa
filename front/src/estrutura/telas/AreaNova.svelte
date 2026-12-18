@@ -1,6 +1,7 @@
 <!-- A ÁREA NOVA (rodada 36, r36AreaNova, aprovada em 08/12; só a Geral): o nome, o número (o próximo, sozinho), o pastor de área e as congregações que
      passam para ela; "O que vai acontecer" e "Criar a área". A área nasce hoje; o passado das congregações fica com a área antiga; o pastor recebe o
-     termo de posse. "Com o meu PIN" virou "com a minha senha" (a senha própria substituiu o PIN em 03/12): o campo da senha vem antes do botão. -->
+     termo de posse. "Com o meu PIN" virou "com a minha senha" (a senha própria substituiu o PIN em 03/12): o campo da senha vem antes do botão. No celular, pela regra dele de 11/12 (#163: o que o notebook mostra vai ao celular), também
+     "O que vai acontecer", antes da senha. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -127,6 +128,7 @@
         {#snippet direita()}<Etiq tom="azul">{n}</Etiq>{/snippet}
         {@render lista(40)}
       </Cartao>
+      <Cartao titulo="O que vai acontecer"><Vai itens={vai} celular /></Cartao>
       {@render confirmar()}
     {:else}
       <Cabecalho titulo="A área nova" sub={`só a Geral cria · nasce com o pastor e as congregações · ${dataBr(form.hoje)}`}>

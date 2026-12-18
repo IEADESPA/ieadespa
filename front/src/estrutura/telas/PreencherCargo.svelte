@@ -350,8 +350,11 @@
     <div class="pilha">
       {@render campos()}
       {#if jaTem}
-        <Cartao titulo={`Como fica o acesso ${doEle}`}><Fatos celular linhas={jaTem.modulos.map((m) => [m.nome, m.depois ?? "não entra"] as const)} /></Cartao>
+        <!-- as colunas "Hoje" e "Pelo cargo de" da tabela do notebook vão no valor de cada módulo, e "O que vai acontecer" vem também (#163, portão do PR #190) -->
+        <Cartao titulo={`Como fica o acesso ${doEle}`}><Fatos celular linhas={jaTem.modulos.map((m) => [m.nome,
+          `${m.depois ?? "não entra"}${m.depois && !m.muda ? " · não muda" : ""} · hoje: ${m.hoje ?? "não entra"} · pelo cargo de ${m.pelo}`] as const)} /></Cartao>
         {#if jaTem.regra}<p class="nota fora">{`${maiuscula(jaTem.regra.fica)}: ${jaTem.regra.naoTraz}.`}</p>{/if}
+        <Cartao titulo="O que vai acontecer">{@render vaiJa()}</Cartao>
       {:else}
         <Cartao titulo="O que vai acontecer">{@render vai()}</Cartao>
       {/if}
@@ -477,4 +480,6 @@
   /* no celular, a letra de 16 px nos campos: o navegador não dá zoom ao tocar */
   .celular .caixa input { font-size: 16px; }
   .celular .caixa { min-height: 44px; }
+  /* no celular, o cargo fixo quebra a linha em vez de cortar com "…" (#163: a 360 px, "1º tesoureiro de Vila Nova · vago desde 01/08") */
+  .celular .fixa span { white-space: normal; overflow-wrap: anywhere; padding: 6px 0; line-height: 1.35; }
 </style>

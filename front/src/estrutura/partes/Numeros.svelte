@@ -12,5 +12,6 @@
   .nums { display: flex; gap: 8px; }
   .nums div { flex: 1; min-width: 0; background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 12px; padding: 7px 10px; line-height: 1.2; display: flex; flex-direction: column; }
   .nums strong { font-size: 19px; color: var(--sv-titulo); }
-  .nums small { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* o rótulo quebra em vez de cortar com "…" (#163: a 360 px, "termos de 2026" e "não aceitos em 2025" não cabem numa linha) */
+  .nums small { font-size: 11.5px; color: var(--sv-suave); line-height: 1.25; overflow-wrap: anywhere; }
 </style>

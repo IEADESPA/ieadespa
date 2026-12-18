@@ -31,6 +31,14 @@ const CAMPOS = (() => {
 })();
 // Todas as colunas que a junção lê da ficha (a ficha que sai é guardada inteira à parte, para desfazer)
 const COLUNAS_FICHA = [...new Set(Object.values(CAMPOS).flatMap((c) => c.colunas))];
+// Os campos (cada um com todas as suas colunas) que têm alguma destas colunas, na ordem dos campos: o endereço anda com as 9 partes, a congregação com a
+// Extensão. E o nome que a tela dá a eles. Para desfazer uma junção com a ficha que ficou alterada depois (a decisão do responsável de 17/12/2026: a Geral
+// desfaz assim mesmo, o que mudou depois fica inteiro como está e a tela diz o quê, para ela conferir).
+function camposDasColunas(colunas) {
+  const tem = new Set(colunas || []);
+  return Object.values(CAMPOS).filter((c) => c.colunas.some((col) => tem.has(col)));
+}
+const rotulosDasColunas = (colunas) => [...new Set(camposDasColunas(colunas).map((c) => c.rotulo))];
 const ehCampo = (chave) => typeof chave === "string" && Object.prototype.hasOwnProperty.call(CAMPOS, chave);
 
 const SAIDAS_DISCIPLINARES = new Set(["EXCLUSAO", "ABANDONO_MATERIAL", "ABANDONO_DIGITAL"]);
@@ -66,11 +74,22 @@ function quemFica(a, b) {
 
 // Quem pode escolher o valor de um campo ao juntar. ctx: { papel (GERAL | SECRETARIA), ehProprio, valorFica (texto), emProcessoDeCargo, temExclusao }.
 // Devolve { pode, motivo } — sem poder, fica o valor da ficha que fica (a mais antiga).
+const semValor = (v) => v === null || v === undefined || String(v).trim() === "";
+// O campo da data de admissão com as duas datas diferentes, fora da Geral: a dupla é da Geral (o bloqueio, antes do clique). Só por essa razão (`soDaGeral`,
+// de podeEscolher): a própria ficha, que trava o campo por outra razão, não manda a dupla à Geral (a reconferência 2 do #141, R2-2).
+const admissaoSoDaGeral = (campo) => !!(campo && campo.soDaGeral);
 function podeEscolher(chave, ctx) {
   if (!ehCampo(chave)) return { pode: false, motivo: "Campo desconhecido." };
   const c = CAMPOS[chave];
   const geral = ctx.papel === "GERAL";
   if (ctx.ehProprio) return { pode: false, motivo: "Ninguém escolhe os dados da própria ficha." };
+  // a data de admissão ao juntar, fora da Geral (a decisão do responsável de 17/12/2026), a mesma resposta com e sem exclusão julgada (o portão do #141):
+  // só uma das fichas tem a data -> ela vai sozinha para a ficha que fica (`automatico`: o juntar usa o sugerido); as duas com datas diferentes -> só a
+  // Geral escolhe, e junta (o bloqueio em juntarFichasDb.js, avaliar, por admissaoSoDaGeral). Depois de juntar, a ficha se edita pelas regras de sempre.
+  if (!geral && regras.CAMPOS[chave] && regras.CAMPOS[chave].readmissao) {
+    if (semValor(ctx.valorFica) || semValor(ctx.valorSai)) return { pode: false, automatico: true, motivo: `${c.rotulo}: só uma das fichas tem a data, e ela vai para a ficha que fica.` };
+    return { pode: false, soDaGeral: true, motivo: `${c.rotulo}: as duas fichas têm datas diferentes; só a Secretaria Geral escolhe.` };
+  }
   if (c.quem === "EDICAO") return regras.podeSecretariaMudar(chave, { papel: ctx.papel, ehProprio: false, valorAtual: ctx.valorFica, emProcessoDeCargo: ctx.emProcessoDeCargo, temExclusao: ctx.temExclusao });
   if (c.quem === "GERAL" && !geral) return { pode: false, motivo: `${c.rotulo}: muda por um ato da Igreja — ao juntar, só a Secretaria Geral escolhe.` };
   return { pode: true, motivo: null };
@@ -334,7 +353,7 @@ function ondeEstaoOsNumeros(grupos, { geral = false } = {}) {
   return fatos;
 }
 // O estado de uma junção feita, para a lista "Junções feitas": PODE desfazer (até o dia `prazoAte`, faltando `faltamDias`), MEXEU (alguém mudou a ficha que
-// ficou depois), OCUPADO (o número que saiu já foi dado a outra pessoa), PRAZO (passou dos dias, ou a limpeza já tirou o que a junção guardava) ou DESFEITA.
+// ficou depois: a Geral desfaz assim mesmo, desde 17/12/2026, e vê o que mudou), OCUPADO (o número que saiu já foi dado a outra pessoa), PRAZO (passou dos dias, ou a limpeza já tirou o que a junção guardava) ou DESFEITA.
 // Os dias contam no calendário de Brasília (shared/dataBrasilia.js); o prazo vale até a hora exata (a mesma conta do desfazer).
 const { diaBrasilia: diaDeBrasilia } = require("./dataBrasilia");
 function estadoDaJuncao({ situacao, juntadaEm, temArquivo, mexeu, numeroOcupado, hoje = new Date(), dias = 30 } = {}) {
@@ -350,13 +369,23 @@ function estadoDaJuncao({ situacao, juntadaEm, temArquivo, mexeu, numeroOcupado,
   return { estado: "PODE", prazoAte, faltamDias };
 }
 
-// O aviso da comparação quando uma das fichas tem registro reservado (processo disciplinar, abandono, medida cautelar, incidente de proteção): só a Geral
-// junta. A quem não tem "disciplina" nas duas fichas, o aviso não diz que é registro (#111, 09/12/2026): só que a dupla é da Secretaria Geral.
-function avisoDoReservado(podeDisciplina) {
-  return podeDisciplina ? "Uma das fichas tem registros que só a Secretaria Geral pode juntar: peça à Secretaria Geral."
-    : "Esta dupla só a Secretaria Geral junta: peça à Secretaria Geral.";
+// O registro reservado (processo disciplinar, abandono, medida cautelar, incidente de proteção). Fora da Secretaria Geral, a dupla que tem um deles se junta
+// como qualquer outra e a resposta é a MESMA com e sem ele (#141, a decisão A do responsável, 17/12/2026; antes, desde a #111, essa dupla era só da
+// Secretaria Geral): ele vai junto para a ficha que fica, sem a secretaria ver, e a Secretaria Geral recebe um aviso no sino para conferir (e desfazer em até
+// 30 dias, se for o caso).
+const RESERVADAS = new Set(["ProcessosDisciplinares", "ProcedimentosAbandono", "MedidasCautelares", "IncidenteEnvolvidos"]);
+// A conta do que vai junto que a secretaria vê fora da Geral (a prévia da comparação, "Junções feitas" e a linha da junção no histórico da ficha): só as
+// tabelas com nome (ROTULOS). As sem nome (o registro reservado, as tabelas filhas dele e o que é do cuidado pastoral, da ouvidoria, da proteção de menores)
+// não entram nem como "outros registros": a resposta é a mesma com e sem elas (o portão de 17/12/2026). A Geral vê a conta inteira.
+const soComNome = (contagens) => contagens.filter((x) => rotuloDaTabela(x.t) !== null);
+// O aviso no sino da Secretaria Geral: quem juntou e as fichas, nunca que registro é.
+function avisoDaJuncaoParaConferir({ quem, matricula, fica, sai }) {
+  return { titulo: "Junção de fichas para conferir",
+    mensagem: `${quem || "A secretaria"} (matrícula ${matricula}) juntou as fichas ${fica} e ${sai} (a ${sai} deixou de existir). Uma delas tinha registro que só a `
+      + `Secretaria Geral vê; depois da junção, ele está na ${fica}. Confira logo em "Fichas repetidas": dá para desfazer em até 30 dias.` };
 }
 
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
   DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
-  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, avisoDoReservado };
+  dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, RESERVADAS, soComNome,
+  avisoDaJuncaoParaConferir, camposDasColunas, rotulosDasColunas, admissaoSoDaGeral };

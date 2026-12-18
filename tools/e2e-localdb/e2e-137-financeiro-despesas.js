@@ -111,7 +111,8 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   ok(indices.length === 4, "os 4 índices da 219 existem", indices.map((x) => x.name));
   const tipos0 = await q(`SELECT Nome FROM FinDespesaTipos ORDER BY TipoId`);
   ok(tipos0.length === 10 && tipos0[0].Nome === "Luz" && tipos0[9].Nome === "Outras", "os 10 tipos da r38, semeados uma vez só (a 219 rodou 3 vezes)", tipos0.map((x) => x.Nome));
-  ok(Number(await escalar(`SELECT COUNT(*) FROM FinDespesasLimites`)) === 0, "nenhum valor do Presidente de partida (o valor é dele)");
+  const partida = await q(`SELECT Valor, MudadoPor FROM FinDespesasLimites`);
+  ok(partida.length === 1 && Number(partida[0].Valor) === 5000 && partida[0].MudadoPor === null, "o valor do Presidente começa em R$ 5.000,00 (a decisão dele de 18/12), uma linha só", partida);
 
   console.log("== a volta da 219 sem despesa: desfaz, e a 219 volta ==");
   await q(blocoDaVolta());
@@ -198,8 +199,8 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
 
   console.log("== o Presidente define o valor (só ele, com a confirmação reforçada) ==");
   r = await GET(H, "fila", s.geral);
-  ok(r.status === 200 && r.body.limite === null && r.body.aceitar.length === 4 && r.body.aceitar.every((x) => x.vaiAoPresidente),
-    "a fila: 4 para aceitar; sem o valor definido, toda vai ao Presidente", r.body);
+  ok(r.status === 200 && r.body.limite === 500000 && r.body.aceitar.length === 4 && r.body.aceitar.every((x) => !x.vaiAoPresidente),
+    "a fila: 4 para aceitar, todas abaixo de R$ 5.000,00 (o valor de partida)", r.body);
   const luzNaFila = r.body.aceitar.find((x) => x.id === LUZ);
   ok(luzNaFila && luzNaFila.caixa === 15000 && luzNaFila.area !== undefined && luzNaFila.temNota && luzNaFila.situacaoTexto === "esperando a Geral",
     "a luz na fila: o caixa de Vila Nova (R$ 150,00), a nota, a etiqueta", luzNaFila);
@@ -209,7 +210,8 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   r = await POST(H, "limite", s.pres, { valor: "2.000,00" });
   ok(r.status === 200 && r.body.valor === 200000, "o Presidente guarda R$ 2.000,00", r.body);
   r = await GET(H, "limite", s.geral);
-  ok(r.status === 200 && r.body.valor === 200000 && r.body.mudancas[0].por === "Pr. Samuel Araújo E2E", "a Geral vê o valor e quem mudou", r.body);
+  ok(r.status === 200 && r.body.valor === 200000 && r.body.mudancas[0].por === "Pr. Samuel Araújo E2E" && r.body.mudancas[1].valor === 500000
+    && r.body.mudancas[1].inicial, "a Geral vê o valor, quem mudou e o de partida", r.body);
   ok((await GET(H, "limite", s.local)).status === 403, "a congregação não vê o valor do Presidente (403)");
 
   console.log("== a Tesouraria Geral aceita (comum ou fixa) ou não aceita ==");

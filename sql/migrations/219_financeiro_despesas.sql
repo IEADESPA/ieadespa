@@ -5,7 +5,7 @@
 -- 1. FinDespesaTipos: a lista de tipos que a Tesouraria Geral mantém pela tela (o nome e o exemplo do detalhe). Tipo usado não se apaga: desliga,
 --    com quem, quando e o motivo, e liga de novo. Os tipos da r38 entram só com a tabela vazia (o que a Geral mudar depois não volta).
 -- 2. FinDespesasLimites: o valor que leva a despesa ao Presidente (só ele muda; a última linha vale; as outras são a lista das mudanças, com quem
---    e quando). Nenhum valor de partida: o valor é dele (até ele definir, toda despesa aceita vai a ele: shared/finDespesas.vaiAoPresidente).
+--    e quando). Começa em R$ 5.000,00, a decisão dele de 18/12/2026 (a linha de partida, sem quem mudou), só com a tabela vazia.
 -- 3. FinDespesas: cada despesa de uma congregação.
 --    - O cadastro (a congregação, ou a área em nome dela: PelaArea): o tipo, o detalhe, o valor, o dia (vence em, quando a Geral paga; pago em,
 --      quando a congregação já pagou: QuemPaga), o mês do relatório (Mes, dia 1; ForaDoPrazo quando passou do dia 5 do mês seguinte, a r27) e a
@@ -79,11 +79,15 @@ BEGIN
     CREATE TABLE dbo.FinDespesasLimites (
         LimiteId          INT IDENTITY PRIMARY KEY,
         Valor             DECIMAL(14,2) NOT NULL,
-        MudadoPor         INT NOT NULL REFERENCES dbo.MembroReferencia(MembroId),
+        MudadoPor         INT NULL REFERENCES dbo.MembroReferencia(MembroId),
         MudadoEm          DATETIME2 NOT NULL CONSTRAINT DF_FinDespesasLimites_MudadoEm DEFAULT SYSUTCDATETIME(),
         CONSTRAINT CK_FinDespesasLimites_Valor CHECK (Valor > 0)
     );
 END
+GO
+-- o valor de partida (a decisão dele de 18/12/2026), só com a tabela vazia: o que ele mudar pela tela não volta
+IF NOT EXISTS (SELECT 1 FROM dbo.FinDespesasLimites)
+    INSERT INTO dbo.FinDespesasLimites (Valor, MudadoPor) VALUES (5000.00, NULL);
 GO
 
 -- ---- 3. as despesas ----

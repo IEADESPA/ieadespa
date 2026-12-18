@@ -36,10 +36,11 @@ describe("migração 219: as despesas da congregação (#137)", () => {
     expect(CODIGO).not.toContain("Combustível");
   });
 
-  test("o valor do Presidente: maior que zero, com quem mudou e quando (a lista das mudanças); nenhum valor de partida (é dele)", () => {
+  test("o valor do Presidente: maior que zero, com quem mudou e quando (a lista das mudanças); começa em R$ 5.000,00 (a decisão dele de 18/12)", () => {
     expect(CODIGO).toContain("CONSTRAINT CK_FinDespesasLimites_Valor CHECK (Valor > 0)");
-    expect(CODIGO).toMatch(/MudadoPor\s+INT NOT NULL REFERENCES dbo\.MembroReferencia\(MembroId\)/);
-    expect(CODIGO).not.toMatch(/INSERT INTO dbo\.FinDespesasLimites/);
+    // a linha de partida não tem quem mudou (é a decisão dele, gravada pela migração); as mudanças pela tela têm
+    expect(CODIGO).toMatch(/MudadoPor\s+INT NULL REFERENCES dbo\.MembroReferencia\(MembroId\)/);
+    expect(norm(CODIGO)).toContain("IF NOT EXISTS (SELECT 1 FROM dbo.FinDespesasLimites) INSERT INTO dbo.FinDespesasLimites (Valor, MudadoPor) VALUES (5000.00, NULL);");
   });
 
   test("a despesa: as situações, quem paga, o jeito só depois do aceite, o mês no dia 1 e o valor maior que zero", () => {

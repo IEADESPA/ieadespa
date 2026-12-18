@@ -545,11 +545,12 @@ function ligarOuDesligar(pool, { id, por, ligar, motivo = null }) {
   });
 }
 
-/** o valor que leva a despesa ao Presidente e as mudanças (com quem e quando) */
+/** o valor que leva a despesa ao Presidente e as mudanças (com quem e quando; a de partida, sem quem: a decisão dele de 18/12/2026) */
 async function limite(pool) {
   const r = await pool.request().query(`
-    SELECT TOP 20 l.Valor, l.MudadoEm, m.Nome AS Quem FROM FinDespesasLimites l LEFT JOIN MembroReferencia m ON m.MembroId = l.MudadoPor ORDER BY l.LimiteId DESC`);
-  const mudancas = r.recordset.map((x) => ({ valor: c(x.Valor), em: quando(x.MudadoEm), por: x.Quem || null }));
+    SELECT TOP 20 l.Valor, l.MudadoEm, l.MudadoPor, m.Nome AS Quem FROM FinDespesasLimites l LEFT JOIN MembroReferencia m ON m.MembroId = l.MudadoPor
+    ORDER BY l.LimiteId DESC`);
+  const mudancas = r.recordset.map((x) => ({ valor: c(x.Valor), em: quando(x.MudadoEm), por: x.Quem || null, inicial: x.MudadoPor == null }));
   return { sucesso: true, valor: mudancas.length ? mudancas[0].valor : null, mudancas };
 }
 

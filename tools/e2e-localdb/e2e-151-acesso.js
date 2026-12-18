@@ -1,9 +1,11 @@
 // e2e-151-acesso.js — as regras de acesso contra o SQL Server de verdade (ramo v10-acesso-ajustes-2, 24/11/2026). Monta o próprio cenário sobre a base
-// cenario-175 (`BASE=cenario-175 bash rodar.sh roteiro e2e-151-acesso.js`). Cobre:
+// cenario-500 (`BASE=cenario-500 bash rodar.sh roteiro e2e-151-acesso.js`). Desde a #205 (18/12/2026), o login real é a porta única auth/entrar com a
+// senha própria (o login novo da #120, 03/12/2026; o LoginSecretaria responde 410), e a homologação recebida por delegação vem de um cargo de área: o
+// cargo da Geral não se delega (portão de 03/12/2026, migração 504). Cobre:
 //   1. quem perde o cargo leva junto as delegações: medida cautelar com suspensão, desligamento, mudança de situação (INATIVO e LICENÇA) e diretoria
 //      dissolvida pelo decreto do PSC — a delegação fica CANCELADA e a sessão aberta de quem a recebeu (aberta pelo login real) cai na hora;
 //   2. o login do delegado só recebe a delegação de quem continua ATIVO no rol;
-//   3. a gestão do PSC grava só no escopo da própria psc_gestao (a homologação recebida por delegação serve à leitura);
+//   3. a gestão do PSC grava só no escopo da própria psc_gestao (a homologação recebida por delegação serve à leitura, no alcance dela);
 //   4. a confirmação recente (428) para suspender o acesso e para decretar a reclassificação;
 //   5. as datas da medida cautelar (aplicação, conclusão do relatório e prazo) pelo dia de Brasília;
 //   6. lixo nos campos das rotas mexidas: nunca 500, nunca texto interno.
@@ -12,10 +14,11 @@ const L = require("./lib");
 const { ok, fim, q, escalar, obterPool, path, API } = L;
 const { chamarRota } = require("./lib-afm");
 const { hojeBrasilia } = require(path.join(API, "shared/dataBrasilia.js"));
+const senhaPessoa = require(path.join(API, "shared/senhaPessoa.js"));
 
 const BASE_ID = 1510000;
 const ID = {
-  geral: BASE_ID + 1, cli: BASE_ID + 2, gestorPsc: BASE_ID + 3, preparador: BASE_ID + 4, encarregado: BASE_ID + 5,
+  geral: BASE_ID + 1, cli: BASE_ID + 2, gestorPsc: BASE_ID + 3, preparador: BASE_ID + 4, encarregado: BASE_ID + 5, coordArea: BASE_ID + 6,
   tesSuspenso: BASE_ID + 10, delSuspenso: BASE_ID + 11,
   tesDesligado: BASE_ID + 12, delDesligado: BASE_ID + 13,
   tesInativado: BASE_ID + 14, delInativado: BASE_ID + 15,
@@ -28,7 +31,7 @@ const SENHA = "Senha-Do-Roteiro-2#2026";
 let ipSeq = 1;
 const novoIp = () => `177.151.${Math.floor(ipSeq / 250)}.${(ipSeq++ % 250) + 1}`;
 const cab = () => ({ "x-forwarded-for": `${novoIp()}:5000, 40.70.146.136:6000`, "user-agent": "roteiro-e2e" });
-const login = (matricula) => chamarRota("LoginSecretaria/index.js", { metodo: "POST", corpo: { matricula, senha: SENHA }, headers: cab() });
+const login = (matricula) => chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula, senha: SENHA }, headers: cab() });
 const diaAntes = (iso, n = 1) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) - n)).toISOString().slice(0, 10);
 const textoInterno = (b) => /SELECT |INSERT |UPDATE |ConnectionError|mssql|tedious|at Object|node_modules/i.test(JSON.stringify(b || {}));
 // sessão do nível geral SEM confirmação recente (entrou só com a senha)
@@ -46,7 +49,7 @@ function porRelogio(iso) {
 const soltarRelogio = () => { global.Date = DataReal; };
 
 async function principal() {
-  await obterPool();
+  const pool = await obterPool();
 
   console.log("== o cenário: três congregações, papéis, lideranças e delegações do roteiro ==");
   const area = (await q("INSERT INTO Areas (Nome) VALUES (N'Área Acesso E2E151'); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id"))[0].id;
@@ -64,11 +67,14 @@ async function principal() {
   const pPsc = await papel("Gestor PSC E2E151", "CONGREGACAO", "psc_gestao");
   const pTes = await papel("Tesoureiro E2E151", "CONGREGACAO", "financeiro");
   const pAux = await papel("Auxiliar E2E151", "CONGREGACAO", "pessoas");
-  const hash = L.auth.hashSenha(SENHA);
-  const lideranca = async (m, p, t, e) => (await q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, SenhaHash) OUTPUT INSERTED.LiderancaId AS id VALUES (@m, @p, @t, @e, @h)", { m, p, t, e, h: hash }))[0].id;
+  const pCoord = await papel("Coordenação de Área E2E151", "AREA", "psc_homologacao");
+  // a senha é da pessoa (SenhasPessoa, a migração 500), não do cargo
+  for (const id of Object.values(ID)) await senhaPessoa.gravarSenha(pool, id, SENHA);
+  const lideranca = async (m, p, t, e) => (await q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) OUTPUT INSERTED.LiderancaId AS id VALUES (@m, @p, @t, @e)", { m, p, t, e }))[0].id;
   const LID = {};
   LID.geral = await lideranca(ID.geral, pGeral, "GLOBAL", null);
   LID.cli = await lideranca(ID.cli, pCli, "GLOBAL", null);
+  LID.coordArea = await lideranca(ID.coordArea, pCoord, "AREA", area);
   LID.gestorPsc = await lideranca(ID.gestorPsc, pPsc, "CONGREGACAO", sede);
   for (const k of ["tesSuspenso", "tesDesligado", "tesInativado", "tesLicenca", "tesJaInativo"]) LID[k] = await lideranca(ID[k], pTes, "CONGREGACAO", sede);
   LID.dirigenteVila = await lideranca(ID.dirigenteVila, pTes, "CONGREGACAO", vila);
@@ -83,7 +89,7 @@ async function principal() {
     suspenso: await delegar("tesSuspenso", ID.delSuspenso), desligado: await delegar("tesDesligado", ID.delDesligado),
     inativado: await delegar("tesInativado", ID.delInativado), licenca: await delegar("tesLicenca", ID.delLicenca),
     jaInativo: await delegar("tesJaInativo", ID.delJaInativo), vila: await delegar("dirigenteVila", ID.delVila),
-    cli: await delegar("cli", ID.gestorPsc)
+    area: await delegar("coordArea", ID.gestorPsc)     // a homologação do PSC, de um cargo de área (a Geral não se delega desde 03/12)
   };
   ok((await escalar("SELECT COUNT(*) FROM DelegacoesAcesso WHERE DelegacaoId IN (" + Object.values(DEL).join(",") + ") AND Status = 'ATIVA'")) === 7, "7 delegações ativas do roteiro");
 
@@ -174,8 +180,9 @@ async function principal() {
   const lGestor = await login(ID.gestorPsc);
   const tkGestor = lGestor.body && lGestor.body.token;
   const conc = (L.auth.getSessao(tkGestor) || {}).concessoes || [];
-  ok(conc.length === 2 && conc.some((c) => c.origem === "PROPRIA" && c.permissoes.includes("psc_gestao")) && conc.some((c) => c.origem === "DELEGACAO" && c.permissoes.includes("psc_homologacao") && c.escopoCongregacoes === "TODAS"),
-    "o gestor local entra com a gestão dele e a homologação recebida por delegação", JSON.stringify(conc).slice(0, 240));
+  ok(conc.length === 2 && conc.some((c) => c.origem === "PROPRIA" && c.permissoes.includes("psc_gestao")) && conc.some((c) => c.origem === "DELEGACAO" && c.permissoes.includes("psc_homologacao")
+    && Array.isArray(c.escopoCongregacoes) && ["Sede Acesso E2E151", "Betel Acesso E2E151", "Vila Acesso E2E151"].every((n) => c.escopoCongregacoes.includes(n))),
+  "o gestor local entra com a gestão dele e a homologação recebida por delegação (a área inteira)", JSON.stringify(conc).slice(0, 240));
   const psc = (acao, corpo, token = tkGestor) => chamarRota("GestaoPsc/index.js", { metodo: "POST", binding: { acao }, token, corpo });
   const statusAv = (id) => escalar("SELECT Status FROM PscAvaliacoes WHERE AvaliacaoId = @id", { id });
   const versaoAv = (id) => escalar("SELECT CONCAT(Status, '/', Versao, '/', ISNULL(ValidadaPorMembroId, 0), '/', ISNULL(DevolvidaPorMembroId, 0)) FROM PscAvaliacoes WHERE AvaliacaoId = @id", { id });
@@ -186,7 +193,7 @@ async function principal() {
   }
   ok((await versaoAv(avBetel)) === antesBetel, "a avaliação de outra congregação não mudou", `${antesBetel} -> ${await versaoAv(avBetel)}`);
   const leitura = await chamarRota("GestaoPsc/index.js", { metodo: "GET", binding: { acao: "avaliacao" }, token: tkGestor, query: { avaliacaoId: avBetel } });
-  ok(leitura.status === 200, "a leitura dela continua (a homologação recebida lê a igreja inteira)", `${leitura.status}`);
+  ok(leitura.status === 200, "a leitura dela continua (a homologação recebida lê a área inteira)", `${leitura.status}`);
   const naSede = await psc("avaliacoes/validar", { avaliacaoId: avSede, parecer: "Conferido (roteiro)" });
   ok(naSede.status === 200 && naSede.body && naSede.body.sucesso === true && (await statusAv(avSede)) === "VALIDADA", "na congregação dele, a validação vale", `${naSede.status} ${JSON.stringify(naSede.body).slice(0, 140)}`);
   const alheio = await psc("avaliacoes/validar", { avaliacaoId: avBetel, parecer: "x" }, L.LIDER(ID.avulso, ["psc_gestao"], ["Sede Acesso E2E151"]));

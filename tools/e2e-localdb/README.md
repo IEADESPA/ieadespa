@@ -373,6 +373,17 @@ Cada versão parte da base da anterior (`BASE=...`):
   migração 190, criado pelo roteiro se a base ainda não o tiver); o CPF fora dos retratos da ficha que fica (só o de antes, quando a junção o troca, para
   desfazer); desfazer limpando o que a junção guardou; a limpeza dos 30 dias rodando ao juntar e levando o retrato de depois; a exclusão LGPD alcançando as
   junções em cadeia e não tocando a junção de outra pessoa. Resultado de referência (04/12/2026): **14/14**; no código de antes, 6/14.
+  Desde a #141 (17/12/2026) prova também o rastro de "Fichas repetidas" no histórico de CADA ficha envolvida (marcar, "não são a mesma" e desfazer,
+  com quem fez), na base `cenario-prod-membros` (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-107-juntar-guarda.js`): **69/69**; no código
+  de antes, 64/69 (as 5 do rastro). E a decisão A do responsável (#141, 17/12/2026): fora da Geral, a dupla com registro reservado se compara e se junta
+  com a mesma resposta de uma dupla sem ele (também com o registro na ficha que sai), o registro vai junto para a ficha que fica, a lista de junções da
+  secretaria não o conta, a Secretaria Geral recebe o aviso no sino (a migração 192, aplicada pelo roteiro) e desfaz: **79/79**; no código de antes,
+  68/79 (as 11 da decisão). As correções do portão (17/12/2026): o aviso só para a Secretaria Geral de verdade (escopo de todas), a mesma
+  resposta fora da Geral também nas outras tabelas reservadas e na data de admissão, o aviso que falha na trilha da junção, e a decisão do responsável
+  de desfazer com a ficha alterada depois (o que mudou fica, e a Geral vê o quê); e a reconferência: a data de admissão que só uma das fichas tem
+  vai sozinha (datas diferentes, só a Geral; a própria ficha não manda a dupla à Geral) e o CPF, o e-mail ou o celular recebido depois volta
+  para a ficha que sai ao desfazer (a que ficou sem o CPF de antes, que não se guarda, fica sem e o sistema diz): **129/129**; no código de antes,
+  93/105, 103/110, 112/120 e 122/129. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
 - **Todo perfil da Geral pede a chave** (issue #92, S9, 09/12/2026), na mesma base `cenario-500`: o `e2e-500b-geral-chave.js` passa por **cada papel de
   nível GLOBAL do catálogo** (o Presidente, o Secretário Geral, o Tesoureiro...) e por 2 papéis novos da Geral, como a tela de Permissões os cria: a senha
   certa abre só a etapa da chave, sem token, cookie nem sessão. Prova também a chave já cadastrada (o desafio dela; o código por e-mail é 410), o Conselho
@@ -387,6 +398,13 @@ Cada versão parte da base da anterior (`BASE=...`):
   aceitar entra (ACEITO, com a ficha). Resultado de referência (10/12/2026): **7/7**. No código de antes, 5/7: a recusa do Rateio só veio aos 15 s e o
   aceitar deu erro. Desde a #156 (11/12/2026), também o completar com a trava presa: 409 "os dados foram guardados", os campos gravados, nenhuma
   ficha; a versão velha recusada sem esperar a trava; solta a trava, a versão nova da fila entra no rol (**17/17**; sem a #156, 16/17: o erro sobe).
+- **A base com o esquema da main de hoje** (#172, 17/12/2026): `bash rodar.sh preparar-prod` restaura a `cenario-prod-membros`, roda o executor do
+  deploy inteiro (todas as migrações, idempotentes, em ~15 s sobre ela) e salva `cenario-prod`. Serve ao roteiro cujo código lê uma coluna que a base
+  de 16/12 ainda não tem (o processar das cartas minimiza também o ponto do mapa da Estrutura, migração 411). O `e2e-153-acesso-revisao.js` roda nela
+  (`BASE=cenario-prod bash rodar.sh roteiro e2e-153-acesso-revisao.js`): cada ficha com o seu celular (o índice único da 190), o celular "no limite" é
+  um válido escrito com 20 letras, e a seção 4 é a senha provisória do login novo (antes, o PIN). Resultado de referência (17/12/2026): **48/48**,
+  também com `TZ=America/Sao_Paulo` e sobre a `cenario-500-190` passada pelo mesmo executor; na main de antes, 16/18 (quebrava no celular repetido,
+  antes do processar).
 - **As decisões de 09/12/2026 para o Membros ir à produção** (ramo `membros-ajustes-0912`; sem migração), base `cenario-500-190`; cada roteiro monta
   o próprio cenário. O `e2e-109-meus-vinculos.js` (M-1 da #90, "só a secretaria liga"; desde a #144, ele aplica a migração
   191, e roda numa base sem ela ou já com ela): a secretaria liga como sempre; a lista do membro só traz o

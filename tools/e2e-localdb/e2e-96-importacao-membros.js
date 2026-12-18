@@ -1,7 +1,8 @@
 // e2e-96-importacao-membros.js — A IMPORTAÇÃO DOS MEMBROS DO SISTEMA PAGO (FASE 10, v10.1e, passo 9 de Membros; migração 185; 22/11/2026), contra o SQL Server
 // de verdade. Só dados de mentira. As regras do responsável (18/11 e 22/11/2026): só a Secretaria Geral; UMA VEZ SÓ; colunas extras aceitas (e o mapa escolhido
 // na tela, 23/11); a matrícula que JÁ É de uma ficha do sistema fica de fora (as regras da rodada 28); a repetida no arquivo ou zerada entra com a próxima do
-// sistema e a pendência NUMERO; a possível repetida, a pendência REPETIDA; a linha sem congregação ("IEADESPA - GERAL" ou vazia) fica de fora (G3, 24/11); todo importado em "Arrolamento a completar" (sem
+// sistema e a pendência NUMERO; a possível repetida, a pendência REPETIDA; o nome completo que repete (de outra linha ou de uma ficha) fica de fora (#124,
+// 04/12/2026: o nome não repete; até então era só possível repetida); a linha sem congregação ("IEADESPA - GERAL" ou vazia) fica de fora (G3, 24/11); todo importado em "Arrolamento a completar" (sem
 // voto) com a pendência ARROLAMENTO. E o que a tela r27 lê: os quadros, a matrícula a acertar (quem ficou com o número e o número previsto) e o retrato do fim.
 // O caminho inteiro pela rota: a prévia (e a que substitui a anterior), a lista e o CSV sem dado pessoal, a confirmação (428 sem fator recente), o que mudou no
 // banco DEPOIS da prévia (a matrícula usada por outro cadastro, o CPF gravado em outra ficha), os lotes (um de 4 e o resto disputado por DOIS processos ao mesmo
@@ -45,8 +46,8 @@ const ARQUIVO = [CAB,
   "960111;Vera Extra;IEADESPA - Lugar Nenhum E2E96",                              // 11 congregação que não existe: não entra
   `;Wagner Vazio;IEADESPA - ${C.VN}`,                                             // 12 sem matrícula
   `960113;Xavier Dados Ruins;IEADESPA - ${C.VN};X;31/02/1990;NOIVO;x@;123;;;12345678900`,  // 13 valores estragados; a matrícula vai ser usada depois da prévia
-  `960114;tito  antigo;IEADESPA - ${C.VN};MASCULINO;20/05/1980`,                 // 14 o mesmo nome e nascimento da ficha 960003 (sem maiúscula, espaço a mais)
-  `960115;Ana Importada;IEADESPA - ${C.MS};FEMININO;14/03/1990`,                  // 15 o mesmo nome e nascimento da linha 2
+  `960114;tito  antigo;IEADESPA - ${C.VN};MASCULINO;20/05/1980`,                 // 14 o mesmo nome da ficha 960003 (sem maiúscula, espaço a mais): fica de fora (#124)
+  `960115;Ana Importada;IEADESPA - ${C.MS};FEMININO;14/03/1990`,                  // 15 o mesmo nome da linha 2: fica de fora (#124)
   "960190;Gil Geral;IEADESPA - GERAL;MASCULINO",                                  // 16 sem congregação (G3, 24/11): não entra
   "960191;Lia Sem Igreja;;FEMININO"                                               // 17 a igreja vazia: não entra
 ].join("\r\n");
@@ -116,12 +117,15 @@ async function principal() {
   const p1 = await R(tok.geral(), { metodo: "POST", acao: "previa", corpo: { nomeArquivo: "membros<script>.csv", texto: ARQUIVO } });
   const s1 = p1.body.resumo || {};
   ok(p1.status === 200 && p1.body.sucesso === true && Number.isInteger(p1.body.importacaoId), "a prévia é aceita", p1.body);
-  ok(s1.total === 16 && s1.novas === 9 && s1.problemas === 7 && s1.jaExistem === 2, "16 linhas: 9 entram; 7 não entram, 2 delas porque a matrícula já existe", s1);
-  ok(s1.numeroNovo === 3 && s1.possivelRepetida === 4 && s1.semCongregacao === 2, "3 com número novo, 4 possíveis repetidas, 2 de fora sem congregação (G3)", s1);
+  ok(s1.total === 16 && s1.novas === 7 && s1.problemas === 9 && s1.jaExistem === 2 && s1.nomeRepetido === 2,
+    "16 linhas: 7 entram; 9 não entram, 2 delas porque a matrícula já existe e 2 porque o nome repete (#124)", s1);
+  ok(s1.numeroNovo === 3 && s1.possivelRepetida === 2 && s1.semCongregacao === 2, "3 com número novo, 2 possíveis repetidas (a 5 e a 8), 2 de fora sem congregação (G3)", s1);
+  ok((s1.avisosGerais || []).some((a) => a.codigo === "NOME_REPETIDO" && /^2 linhas têm o nome completo de outra linha ou de uma ficha do sistema e ficam de fora/.test(a.texto)),
+    "o aviso geral das 2 do nome repetido: ficam de fora (#124)", s1.avisosGerais);
   ok((s1.avisosGerais || []).some((a) => a.codigo === "SEM_CONGREGACAO" && /2 linhas estão sem congregação/.test(a.texto) && /ficam de fora/.test(a.texto)),
     "o aviso geral das 2 sem congregação: ficam de fora (corrija a planilha ou continue sem elas)", s1.avisosGerais);
-  ok(JSON.stringify(s1.quadros) === JSON.stringify({ comMatricula: 3, acertar: 3, repetidas: 3 }), "os quadros da tela: cada uma numa caixa só (3 + 3 + 3 = 9)", s1.quadros);
-  ok(s1.vazias === 0 && s1.totalColunas === 12 && s1.primeiraMatriculaNova === 960116 && s1.congregacoesReconhecidas === 2, "as vazias, as colunas, a primeira matrícula nova", s1);
+  ok(JSON.stringify(s1.quadros) === JSON.stringify({ comMatricula: 3, acertar: 3, repetidas: 1 }), "os quadros da tela: cada uma numa caixa só (3 + 3 + 1 = 7)", s1.quadros);
+  ok(s1.vazias === 0 && s1.totalColunas === 12 && s1.primeiraMatriculaNova === 960114 && s1.congregacoesReconhecidas === 2, "as vazias, as colunas, a primeira matrícula nova", s1);
   ok(JSON.stringify(s1.colunas || s1).includes("COR FAVORITA"), "a coluna extra desconhecida é aceita e mostrada", s1.colunas);
   ok(s1.colunas.lista.length === 12 && s1.colunas.lista[11].campo === null && s1.colunas.lista[10].campo === "cpf" && s1.colunas.escolhidas === false,
     "o mapa das colunas na ordem do cabeçalho (a COR FAVORITA sem campo)", s1.colunas.lista);
@@ -142,26 +146,31 @@ async function principal() {
   ok(l3.MotivoNumero === "ZERO" && l3.CongregacaoId === idVN, "a linha 3: matrícula 0, com a congregação", l3);
   const l16 = await linhaDe(id1, 16), l17 = await linhaDe(id1, 17);
   ok([l16, l17].every((l) => l.Acao === "PROBLEMA" && l.Problemas === "SEM_CONGREGACAO" && l.CongregacaoId === null), "as linhas 16 (GERAL) e 17 (vazia): de fora, sem congregação (G3)", [l16, l17]);
+  const l14 = await linhaDe(id1, 14), l15 = await linhaDe(id1, 15);
+  ok(l14.Acao === "PROBLEMA" && l14.Problemas === "NOME_EM_OUTRA_FICHA" && l14.NumeroNovo === false && l14.RepetidaMembro === null,
+    "a linha 14: o nome da ficha 960003 (sem maiúscula, espaço a mais) — fica de fora (#124)", l14);
+  ok(l15.Acao === "PROBLEMA" && l15.Problemas === "NOME_REPETIDO_NO_ARQUIVO" && l15.NumeroNovo === false && l15.RepetidaLinha === null,
+    "a linha 15: o nome da linha 2 (a de matrícula menor fica) — fica de fora (#124)", l15);
 
   console.log("== a lista para conferir e o CSV ==");
   const lp = await R(tok.geral(), { acao: "lista", query: { importacaoId: id1, filtro: "problemas" } });
-  ok(lp.status === 200 && lp.body.total === 7 && lp.body.itens.map((i) => i.linha).join(",") === "6,7,9,10,11,16,17", "os 7 que não entram", lp.body);
+  ok(lp.status === 200 && lp.body.total === 9 && lp.body.itens.map((i) => i.linha).join(",") === "6,7,9,10,11,14,15,16,17", "os 9 que não entram", lp.body);
   ok(lp.body.itens.filter((i) => i.linha >= 16).every((i) => i.motivos.length === 1 && /^Sem congregação \(no arquivo: GERAL ou vazio\): fica de fora/.test(i.motivos[0])),
     "o motivo das linhas sem congregação na lista", lp.body.itens.slice(-2));
   ok(/já é de uma ficha do sistema: fica de fora/.test(lp.body.itens[0].motivos.join(" ")), "o motivo da linha 6 na lista", lp.body.itens[0]);
   const lac = await R(tok.geral(), { acao: "lista", query: { importacaoId: String(id1), filtro: "acertar" } });
   const porLinha = (lista, n) => lista.body.itens.find((i) => i.linha === n) || {};
   ok(lac.status === 200 && lac.body.total === 3 && lac.body.itens.map((i) => i.linha).join(",") === "3,5,12", "a matrícula a acertar: as linhas 3, 5 e 12", lac.body);
-  ok(JSON.stringify(porLinha(lac, 3).detalhe) === JSON.stringify({ motivoNumero: "ZERO", dono: null, repetidaDe: null, recebe: 960116, prevista: true }),
-    "a linha 3: matrícula 0, recebe a 960.116 (prevista)", porLinha(lac, 3));
-  ok(porLinha(lac, 5).detalhe.dono && porLinha(lac, 5).detalhe.dono.linha === 4 && porLinha(lac, 5).detalhe.dono.nome === "Caio Souza" && porLinha(lac, 5).detalhe.dono.sexo === "M" && porLinha(lac, 5).detalhe.recebe === 960117
-    && porLinha(lac, 5).detalhe.repetidaDe.linha === 4, "a linha 5: a 960103 ficou com o Caio Souza (linha 4, masculino: a tela diz do Caio), que veio antes; recebe a 960.117", porLinha(lac, 5));
-  ok(porLinha(lac, 12).detalhe.motivoNumero === "VAZIA" && porLinha(lac, 12).detalhe.recebe === 960118, "a linha 12: sem matrícula, recebe a 960.118", porLinha(lac, 12));
+  ok(JSON.stringify(porLinha(lac, 3).detalhe) === JSON.stringify({ motivoNumero: "ZERO", dono: null, repetidaDe: null, recebe: 960114, prevista: true }),
+    "a linha 3: matrícula 0, recebe a 960.114 (prevista; a linha 14, que tinha esse número no arquivo, ficou de fora)", porLinha(lac, 3));
+  ok(porLinha(lac, 5).detalhe.dono && porLinha(lac, 5).detalhe.dono.linha === 4 && porLinha(lac, 5).detalhe.dono.nome === "Caio Souza" && porLinha(lac, 5).detalhe.dono.sexo === "M" && porLinha(lac, 5).detalhe.recebe === 960115
+    && porLinha(lac, 5).detalhe.repetidaDe.linha === 4, "a linha 5: a 960103 ficou com o Caio Souza (linha 4, masculino: a tela diz do Caio), que veio antes; recebe a 960.115", porLinha(lac, 5));
+  ok(porLinha(lac, 12).detalhe.motivoNumero === "VAZIA" && porLinha(lac, 12).detalhe.recebe === 960116, "a linha 12: sem matrícula, recebe a 960.116", porLinha(lac, 12));
   const lrp = await R(tok.geral(), { acao: "lista", query: { importacaoId: String(id1), filtro: "repetidas" } });
-  ok(lrp.status === 200 && lrp.body.total === 3 && lrp.body.itens.map((i) => i.linha).join(",") === "8,14,15" && porLinha(lrp, 8).detalhe.repetidaDe.matricula === 960003 && porLinha(lrp, 8).detalhe.repetidaDe.nome === "Tito Antigo",
-    "as possíveis repetidas do quadro: a 8 (o CPF da ficha 960003), a 14 e a 15 (o mesmo nome e nascimento)", lrp.body);
+  ok(lrp.status === 200 && lrp.body.total === 1 && lrp.body.itens.map((i) => i.linha).join(",") === "8" && porLinha(lrp, 8).detalhe.repetidaDe.matricula === 960003 && porLinha(lrp, 8).detalhe.repetidaDe.nome === "Tito Antigo",
+    "a possível repetida do quadro: a 8 (o CPF da ficha 960003); a 14 e a 15, do nome repetido, não entram (#124)", lrp.body);
   const la = await R(tok.geral(), { acao: "lista", query: { importacaoId: id1, filtro: "avisos" } });
-  ok(la.status === 200 && la.body.total === 7 && la.body.itens.map((i) => i.linha).join(",") === "3,5,8,12,13,14,15", "os 7 que entram com aviso", la.body.total);
+  ok(la.status === 200 && la.body.total === 5 && la.body.itens.map((i) => i.linha).join(",") === "3,5,8,12,13", "os 5 que entram com aviso", la.body.total);
   const lt = await R(tok.geral(), { acao: "lista", query: { importacaoId: id1 } });
   const txtLista = JSON.stringify(lt.body);
   ok(lt.body.total === 16 && !txtLista.includes(CPF_B) && !txtLista.includes(CPF_A) && !/example\.org|98888/.test(txtLista), "a lista inteira: nunca o CPF nem o contato");
@@ -169,14 +178,14 @@ async function principal() {
   ok(cv.status === 200 && /text\/csv/.test(cv.headers["Content-Type"]) && String(cv.body).startsWith("﻿Linha;") && !String(cv.body).includes(CPF_B), "o CSV para o Excel, sem CPF", cv.status);
   ok((await R(tok.local(), { acao: "lista", query: { importacaoId: id1 } })).status === 403, "a liderança local não vê a lista");
 
-  ok(porLinha(lrp, 14).detalhe.repetidaDe.matricula === 960003 && porLinha(lrp, 14).motivos.some((m) => /mesmo nome e nascimento de uma ficha/.test(m))
-    && porLinha(lrp, 15).detalhe.repetidaDe.linha === 2 && porLinha(lrp, 15).detalhe.repetidaDe.nome === "Ana Importada",
-    "o mesmo nome e nascimento: a 14 da ficha 960003 (sem maiúscula, espaço a mais) e a 15 da linha 2", [porLinha(lrp, 14), porLinha(lrp, 15)]);
+  ok(porLinha(lp, 14).motivos.length === 1 && /^O nome completo já é de uma ficha do sistema: o nome não pode repetir, então esta fica de fora/.test(porLinha(lp, 14).motivos[0])
+    && porLinha(lp, 15).motivos.length === 1 && /^O mesmo nome completo de outra linha do arquivo \(a de matrícula menor fica\)/.test(porLinha(lp, 15).motivos[0]),
+    "o nome repetido na lista (#124): a 14 da ficha 960003 (sem maiúscula, espaço a mais) e a 15 da linha 2", [porLinha(lp, 14), porLinha(lp, 15)]);
 
   console.log("== o mapa das colunas escolhido na tela ==");
   const escolha = ["matricula", "nome", "igreja", "sexo", "nascimento", "estadoCivil", "email", "celular", "mae", "pai", null, null];   // o CPF: "não usar"
   const pe = await R(tok.geral(), { metodo: "POST", acao: "previa", corpo: { nomeArquivo: "membros.csv", texto: ARQUIVO, colunas: escolha } });
-  ok(pe.status === 200 && pe.body.resumo.colunas.escolhidas === true && pe.body.resumo.possivelRepetida === 3, "sem o CPF, a linha 8 não é mais possível repetida", pe.body.resumo);
+  ok(pe.status === 200 && pe.body.resumo.colunas.escolhidas === true && pe.body.resumo.possivelRepetida === 1, "sem o CPF, a linha 8 não é mais possível repetida (fica a 5)", pe.body.resumo);
   ok(await escalar("SELECT COUNT(*) FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @i AND Cpf IS NOT NULL", { i: pe.body.importacaoId }) === 0, "a coluna 'não usar' não entra");
   const pRuim = await R(tok.geral(), { metodo: "POST", acao: "previa", corpo: { texto: ARQUIVO, colunas: ["matricula", "nome", "nome"] } });
   ok(pRuim.status === 400 && /não bate com este arquivo/.test(pRuim.body.mensagem), "o mapa que não bate com o arquivo: 400", pRuim.body);
@@ -199,15 +208,16 @@ async function principal() {
   ok(cSem.status === 428 && cSem.body.precisaFator === true, "sem a confirmação recente de quem é: 428", cSem.body);
   ok(await escalar("SELECT COUNT(*) FROM ImportacoesMembros WHERE ImportacaoId = @i AND Situacao = N'PREVIA'", { i: id2 }) === 1, "o 428 não mexe em nada");
   const c1 = await R(tok.geral(), { metodo: "POST", acao: "confirmar", corpo: { importacaoId: id2 } });
-  ok(c1.status === 200 && c1.body.restantes === 9, "confirmada: 9 a importar", c1.body);
+  ok(c1.status === 200 && c1.body.restantes === 7, "confirmada: 7 a importar", c1.body);
   const c2 = await R(tok.geral(), { metodo: "POST", acao: "confirmar", corpo: { importacaoId: id2 } });
-  ok(c2.status === 200 && c2.body.jaConfirmada === true && c2.body.restantes === 9, "confirmar de novo (o duplo clique): a mesma, sem erro", c2.body);
-  ok(await escalar("SELECT COUNT(*) FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @i AND Estado = N'FORA'", { i: id2 }) === 7, "as 7 ficam de fora (5 com problema e as 2 que já existem)");
+  ok(c2.status === 200 && c2.body.jaConfirmada === true && c2.body.restantes === 7, "confirmar de novo (o duplo clique): a mesma, sem erro", c2.body);
+  ok(await escalar("SELECT COUNT(*) FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @i AND Estado = N'FORA'", { i: id2 }) === 9,
+    "as 9 ficam de fora (5 com problema, as 2 que já existem e as 2 do nome repetido)");
   const pAnd = await R(tok.geral(), { metodo: "POST", acao: "previa", corpo: { texto: ARQUIVO } });
   ok(pAnd.status === 409 && /em andamento/.test(pAnd.body.mensagem), "outra prévia com a importação em andamento: 409", pAnd.body);
   ok((await R(tok.geral(), { metodo: "POST", acao: "descartar", corpo: { importacaoId: id2 } })).status === 409, "descartar depois de confirmada: 409 (daqui não volta)");
   const e1 = await R(tok.geral());
-  ok(e1.body.emAndamento === true && e1.body.restantes === 9 && e1.body.retrato === null, "o estado: em andamento, 9 faltando", e1.body);
+  ok(e1.body.emAndamento === true && e1.body.restantes === 7 && e1.body.retrato === null, "o estado: em andamento, 7 faltando", e1.body);
 
   console.log("== o que mudou no banco DEPOIS da prévia ==");
   await ficha(960113, "Zelia Cadastrada Depois");                 // alguém cadastrou com a matrícula da linha 13
@@ -218,37 +228,40 @@ async function principal() {
   const db = require(path.join(L.API, "shared/importacaoMembrosDb"));
   const { getPool } = require(path.join(L.API, "shared/db"));
   const b1 = await db.importarLote(await getPool(), { membroId: 9601 }, id2, { tamanho: 4 });
-  ok(b1.sucesso === true && b1.importadas === 3 && b1.restantes === 6 && b1.concluida === false, "das 4 do lote, 3 importadas (a 13 foi para o fim da fila), 6 faltando", b1);
+  ok(b1.sucesso === true && b1.importadas === 3 && b1.restantes === 4 && b1.concluida === false, "das 4 do lote, 3 importadas (a 13 foi para o fim da fila), 4 faltando", b1);
   const ana = (await q("SELECT MembroId, Cpf, SituacaoMembro, CongregacaoId, Email FROM MembroReferencia WHERE MembroId = 960101"))[0];
   ok(ana && ana.Cpf === null && ana.SituacaoMembro === "ARROLAMENTO" && ana.CongregacaoId === cong.VN && ana.Email === "ana.e2e96@example.org",
     "a linha 2 entrou com a matrícula do arquivo, SEM o CPF (gravado em outra ficha depois da prévia), em ARROLAMENTO", ana);
   const xav0 = (await q("SELECT Estado, MatriculaFinal, NumeroNovo, MotivoNumero FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @i AND Linha = 13", { i: id2 }))[0];
   ok(xav0.Estado === "PENDENTE" && xav0.MatriculaFinal === null && xav0.NumeroNovo === true && xav0.MotivoNumero === "DE_OUTRA_FICHA",
-    "a linha 13: a matrícula foi usada depois da prévia — virou de número novo e foi para o fim da fila (não toma a 960.114, que é da linha 14)", xav0);
+    "a linha 13: a matrícula foi usada depois da prévia — virou de número novo e foi para o fim da fila (não toma a 960.114, que a prévia previu para a linha 3)", xav0);
   ok(await escalar("SELECT Nome FROM MembroReferencia WHERE MembroId = 960113") === "Zelia Cadastrada Depois", "a ficha de quem usou a matrícula ficou como estava");
 
   console.log("== o resto, disputado por DOIS processos ao mesmo tempo ==");
   const corrida = await disparar([{ lotes: id2 }, { lotes: id2 }]);
   ok(corrida.every((r) => r.ok && r.concluida === true), "os dois terminam com a importação concluída", corrida);
-  ok(corrida.reduce((s, r) => s + (r.importadas || 0), 0) === 6, "os dois juntos importaram 6 (ninguém entrou duas vezes)", corrida.map((r) => r.importadas));
+  ok(corrida.reduce((s, r) => s + (r.importadas || 0), 0) === 4, "os dois juntos importaram 4 (ninguém entrou duas vezes)", corrida.map((r) => r.importadas));
 
   console.log("== o resultado ==");
   const linhas = await q("SELECT Linha, Estado, MatriculaFinal, NumeroNovo, RepetidaLinha, RepetidaMembro FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @i ORDER BY Linha", { i: id2 });
   const finais = linhas.filter((l) => l.Estado === "IMPORTADA").map((l) => l.MatriculaFinal);
-  ok(finais.length === 9 && new Set(finais).size === 9, "9 fichas, cada uma com a sua matrícula", finais);
+  ok(finais.length === 7 && new Set(finais).size === 7, "7 fichas, cada uma com a sua matrícula", finais);
   const fin = (n) => linhas.find((l) => l.Linha === n).MatriculaFinal;
-  ok(fin(2) === 960101 && fin(4) === 960103 && fin(8) === 960108 && fin(14) === 960114 && fin(15) === 960115,
-    "as matrículas do arquivo que serviam ficaram (960101, 960103, 960108, 960114, 960115)");
-  ok([3, 5, 12, 13].map(fin).join(",") === "960116,960117,960118,960119",
+  ok(fin(2) === 960101 && fin(4) === 960103 && fin(8) === 960108, "as matrículas do arquivo que serviam ficaram (960101, 960103, 960108)");
+  ok([3, 5, 12, 13].map(fin).join(",") === "960114,960115,960116,960117",
     "as de número novo, na ordem das linhas, a partir da maior + 1 — as 3 como a prévia previu e a 13 (a matrícula usada depois) por último");
   ok(fin(6) === null && fin(7) === null && linhas.filter((l) => [6, 7].includes(l.Linha)).every((l) => l.Estado === "FORA"), "as linhas 6 e 7 (a matrícula já existia) ficaram de fora");
+  ok(fin(14) === null && fin(15) === null && linhas.filter((l) => [14, 15].includes(l.Linha)).every((l) => l.Estado === "FORA"), "as linhas 14 e 15 (o nome repetido, #124) ficaram de fora");
+  ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE Nome = N'Ana Importada'") === 1
+    && await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE LOWER(REPLACE(Nome, N'  ', N' ')) = N'tito antigo'") === 1,
+  "nenhuma 2ª ficha com o nome repetido: uma Ana Importada (a da linha 2) e um Tito Antigo (a ficha 960003)");
   ok(JSON.stringify(await q("SELECT MembroId, Nome, CongregacaoId, SituacaoMembro, Cpf FROM MembroReferencia WHERE MembroId IN (960001, 960002) ORDER BY MembroId")) === fichasAntes,
     "as fichas 960001 e 960002 continuam como estavam");
   ok(await escalar("SELECT COUNT(*) FROM FichasPendencias WHERE MembroId IN (960001, 960002) OR OutroMembroId IN (960001, 960002)") === 0,
     "nenhuma pendência aberta contra elas (nem REPETIDA)");
   const novos = [3, 5, 12, 13].map(fin);
-  ok(novos.every((m) => m > 0 && ![0, 960001, 960002, 960003, 960050, 960101, 960103, 960108, 960113, 960114, 960115].includes(m)), "as de número novo receberam a próxima do sistema", novos);
-  ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId IN (" + finais.join(",") + ") AND SituacaoMembro = N'ARROLAMENTO'") === 9,
+  ok(novos.every((m) => m > 0 && ![0, 960001, 960002, 960003, 960050, 960101, 960103, 960108, 960113].includes(m)), "as de número novo receberam a próxima do sistema", novos);
+  ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId IN (" + finais.join(",") + ") AND SituacaoMembro = N'ARROLAMENTO'") === 7,
     "todo importado em 'Arrolamento a completar'");
   ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId IN (" + finais.join(",") + ") AND SituacaoMembro = N'EM_COMUNHAO'") === 0,
     "nenhum importado EM_COMUNHAO (sem voto até completar)");
@@ -262,24 +275,24 @@ async function principal() {
 
   const pend = await q("SELECT MembroId, Tipo, OutroMembroId, Origem, Situacao FROM FichasPendencias WHERE MembroId IN (" + finais.join(",") + ")");
   const deTipo = (t) => pend.filter((p) => p.Tipo === t);
-  ok(deTipo("ARROLAMENTO").length === 9 && deTipo("ARROLAMENTO").every((p) => p.Origem === "IMPORTACAO" && p.Situacao === "ABERTA"), "9 pendências ARROLAMENTO, abertas", deTipo("ARROLAMENTO").length);
+  ok(deTipo("ARROLAMENTO").length === 7 && deTipo("ARROLAMENTO").every((p) => p.Origem === "IMPORTACAO" && p.Situacao === "ABERTA"), "7 pendências ARROLAMENTO, abertas", deTipo("ARROLAMENTO").length);
   ok(deTipo("NUMERO").length === 4 && new Set(deTipo("NUMERO").map((p) => p.MembroId)).size === 4 && deTipo("NUMERO").every((p) => novos.includes(p.MembroId)),
     "4 pendências NUMERO (as 3 da prévia e a da matrícula usada depois)", deTipo("NUMERO").map((p) => p.MembroId));
   const rep = deTipo("REPETIDA").map((p) => `${p.MembroId}>${p.OutroMembroId}`).sort();
-  const repEsperado = [`960101>960050`, `960108>960003`, `${fin(5)}>960103`, `960114>960003`, `960115>960101`].sort();
-  ok(JSON.stringify(rep) === JSON.stringify(repEsperado), "5 pendências REPETIDA: o CPF de depois, o CPF de antes, a repetida no arquivo e as 2 do mesmo nome e nascimento (a ficha e a linha)", { rep, repEsperado });
+  const repEsperado = [`960101>960050`, `960108>960003`, `${fin(5)}>960103`].sort();
+  ok(JSON.stringify(rep) === JSON.stringify(repEsperado), "3 pendências REPETIDA: o CPF de depois, o CPF de antes e a repetida no arquivo (o nome repetido fica de fora: #124)", { rep, repEsperado });
 
   const imp = (await q("SELECT Situacao, ConcluidaEm, Resumo FROM ImportacoesMembros WHERE ImportacaoId = @i", { i: id2 }))[0];
   const res = JSON.parse(imp.Resumo).resultado || {};
   ok(imp.Situacao === "CONCLUIDA" && imp.ConcluidaEm, "a importação concluída");
-  ok(res.importadas === 9 && res.fora === 7 && res.numeroNovo === 4 && res.possivelRepetida === 5 && res.semCongregacao === 0, "o resultado final", res);
+  ok(res.importadas === 7 && res.fora === 9 && res.numeroNovo === 4 && res.possivelRepetida === 3 && res.semCongregacao === 0, "o resultado final", res);
   const eF = await R(tok.geral());
   const ret = eF.body.retrato || {};
   ok(ret.confirmadaPor === nomeDe9601 && ret.matriculasNovas.total === 4 && ret.matriculasNovas.de === Math.min(...novos) && ret.matriculasNovas.ate === Math.max(...novos),
     "o retrato: quem importou e a faixa das matrículas novas", ret);
-  ok(JSON.stringify(ret.porArea) === JSON.stringify([{ area: "Área E2E96", semCongregacao: false, congregacoes: 2, fichas: 9, completas: 0 }]),
-    "o retrato: as 9 fichas na Área E2E96, em 2 congregações, nenhuma sem congregação (G3)", ret.porArea);
-  ok(JSON.stringify(ret.quadros) === JSON.stringify({ comMatricula: 1, acertar: 4, repetidas: 4 }), "o retrato: os quadros do resultado (1 + 4 + 4 = 9)", ret.quadros);
+  ok(JSON.stringify(ret.porArea) === JSON.stringify([{ area: "Área E2E96", semCongregacao: false, congregacoes: 2, fichas: 7, completas: 0 }]),
+    "o retrato: as 7 fichas na Área E2E96, em 2 congregações, nenhuma sem congregação (G3)", ret.porArea);
+  ok(JSON.stringify(ret.quadros) === JSON.stringify({ comMatricula: 1, acertar: 4, repetidas: 2 }), "o retrato: os quadros do resultado (1 + 4 + 2 = 7)", ret.quadros);
   const laF = await R(tok.geral(), { acao: "lista", query: { importacaoId: String(id2), filtro: "acertar" } });
   ok(laF.body.itens.every((i) => i.detalhe.prevista === false && i.detalhe.recebe === i.matriculaFinal) && laF.body.total === 4,
     "depois de importada, a lista mostra o número de verdade (as 4, com a da matrícula usada depois)", laF.body.itens.map((i) => i.detalhe));
@@ -291,7 +304,7 @@ async function principal() {
   console.log("== a trilha ==");
   const trilha = await q("SELECT AuditId, Tabela, RegistroId, Acao, UsuarioId, DadosAntes, DadosDepois, HashRegistro FROM AuditLog WHERE AuditId > @a AND Tabela = N'MembroReferencia' ORDER BY AuditId", { a: auditAntes });
   const imps = trilha.filter((t) => t.Acao === "Importou pessoa do sistema pago");
-  ok(imps.length === 9 && new Set(imps.map((t) => t.RegistroId)).size === 9, "9 registros 'Importou pessoa do sistema pago'", imps.length);
+  ok(imps.length === 7 && new Set(imps.map((t) => t.RegistroId)).size === 7, "7 registros 'Importou pessoa do sistema pago'", imps.length);
   ok(!trilha.some((t) => String(t.DadosDepois || "").includes(CPF_B) || String(t.DadosDepois || "").includes(CPF_A)), "a trilha sem o CPF inteiro");
   // a cadeia de hashes: cada registro da tabela confere com o anterior da MESMA tabela
   let cadeiaOk = true;

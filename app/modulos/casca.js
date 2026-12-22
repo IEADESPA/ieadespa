@@ -824,6 +824,10 @@ function trilhaExternaValendo() {
   const t = trilhaExternaCasca;
   if (!t) return null;
   if (t.contexto === "membresia" || t.contexto === "financeiro") return typeof moduloAtual !== "undefined" && moduloAtual === t.contexto ? t : null;
+  // a casca só das cartas (saída do rol): a tela delas é a única, e o caminho é sempre o dela
+  if (t.contexto === "cartas") return document.body.classList.contains("sessao-cartas") ? t : null;
+  // o pedido da carta mora na página da Minha vida (abrirMinhaVidaSvelte), com o contexto próprio
+  if (t.contexto === "pedircarta") return (typeof moduloAtual === "undefined" || !moduloAtual) && typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === "minhavida" ? t : null;
   return (typeof moduloAtual === "undefined" || !moduloAtual) && typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === t.contexto ? t : null;
 }
 function desenharTrilhaExternaCasca(trilha, t) {
@@ -902,7 +906,8 @@ function ponteSvelteCasca(contexto) {
     abrirMeuTermo: (termoId) => abrirMeuTermoCasca(termoId),
     abrirMeuAcesso: () => abrirMeuAcessoCasca(),
     // F5 (04/12/2026): o aceite do termo de posse devolve a mesma sessão com o crachá do cargo (script.js, aplicarEntradaRenovada)
-    sessaoNova: (entrada) => { if (typeof aplicarEntradaRenovada === "function") aplicarEntradaRenovada(entrada); }
+    sessaoNova: (entrada) => { if (typeof aplicarEntradaRenovada === "function") aplicarEntradaRenovada(entrada); },
+    entrarSoNasCartas: (token) => entrarSoNasCartasCasca(token)
   };
 }
 function irMinhaParteCasca(sub) {
@@ -1004,10 +1009,15 @@ let minhaVidaSvelteMontada = false;
 function abrirMinhaVidaSvelte(parte) {
   const alvo = document.getElementById("mvFicha");
   if (!alvo || !authMatricula) return;
+  // "Pedir a minha carta" (saída do rol, r31/r29): a tela inteira, sem os compromissos e os atalhos embaixo, e com o topo e as pílulas da casca (r31),
+  // por isso com o contexto próprio "pedircarta" (o "minhavida" pinta o topo de azul no celular)
+  const pedido = parte === "carta";
+  const pagina = document.getElementById("subMeupainelMinhavida");
+  if (pagina) pagina.classList.toggle("so-pedido-carta", pedido);
   carregarModuloSvelte("membros").then((m) => {
     if (typeof subAbaMeupainelAtual === "undefined" || subAbaMeupainelAtual !== "minhavida") return undefined;
     minhaVidaSvelteMontada = true;   // já conta como montada: sair da página antes de o pedaço chegar cancela a montagem (desmontarMinhaVida)
-    return m.montarMinhaVida(alvo, ponteSvelteCasca("minhavida"), parte || undefined);
+    return m.montarMinhaVida(alvo, ponteSvelteCasca(pedido ? "pedircarta" : "minhavida"), parte || undefined);
   }).catch((e) => {
     console.error("Minha vida (Svelte) não abriu:", e);
     minhaVidaSvelteMontada = false;
@@ -1070,15 +1080,48 @@ function fecharMeuTermoCasca() {
   desmontarMeuTermoCasca();
   if (typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === "minhavida") abrirMinhaVidaSvelte(null);
 }
+// a CASCA SÓ DAS CARTAS (FASE 10, saída do rol, 02/12/2026; r29/r31 "Minhas cartas"): quem saiu do rol com a carta de mudança entra por 30 dias só para
+// baixar as cartas. O menu tem só "Minhas cartas", a tela é a Svelte (front/src/membros/minha-vida/MinhasCartas.svelte) e o resto some (body.sessao-cartas,
+// style.css). Chamada por abrirPainelConteudo (script.js) quando a sessão é a restrita.
+let minhasCartasMontada = false;
+function abrirCascaDasCartas() {
+  document.body.classList.add("sessao-cartas");
+  const menu = document.getElementById("menuCartasCasca");
+  if (menu) menu.hidden = false;
+  const telaCartas = document.getElementById("telaMinhasCartas");
+  if (telaCartas) telaCartas.hidden = false;
+  const alvo = document.getElementById("minhasCartasRaiz");
+  if (!alvo) return;
+  const titulo = document.getElementById("tituloModulo");
+  if (titulo) titulo.textContent = "Minhas cartas";
+  carregarModuloSvelte("membros").then((m) => {
+    minhasCartasMontada = true;
+    return m.montarMinhasCartas(alvo, ponteSvelteCasca("cartas"));
+  }).catch((e) => {
+    console.error("Minhas cartas (Svelte) não abriu:", e);
+    minhasCartasMontada = false;
+    alvo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir as suas cartas agora. Confira a internet (ou recarregue a página) e tente de novo.</p>";
+  });
+}
+function fecharCascaDasCartas() {
+  document.body.classList.remove("sessao-cartas");
+  const menu = document.getElementById("menuCartasCasca");
+  if (menu) menu.hidden = true;
+  const telaCartas = document.getElementById("telaMinhasCartas");
+  if (telaCartas) telaCartas.hidden = true;
+}
 // a SAÍDA DA SESSÃO (limparSessao, em script.js): nada das telas Svelte fica na página (nem o rascunho do cadastro, que tem CPF)
 function svLimparTela() {
   desmontarMeuTermoCasca();
   trilhaExternaCasca = null;
-  const estavam = membrosSvelteMontado || minhaVidaSvelteMontada;
+  const estavam = membrosSvelteMontado || minhaVidaSvelteMontada || minhasCartasMontada;
   membrosSvelteMontado = false;
   minhaVidaSvelteMontada = false;
+  minhasCartasMontada = false;
+  fecharCascaDasCartas();
   if (estavam || svelteCarregados.membros) {
-    carregarModuloSvelte("membros").then((m) => { m.desmontar(); m.desmontarMinhaVida(); m.limparRascunho(); }).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
+    carregarModuloSvelte("membros").then((m) => { m.desmontar(); m.desmontarMinhaVida(); m.desmontarMinhasCartas(); m.limparRascunho(); })
+      .catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
   }
   if (financeiroSvelteMontado || svelteCarregados.financeiro) {
     financeiroSvelteMontado = false;
@@ -1086,7 +1129,7 @@ function svLimparTela() {
   }
   const antigo = document.getElementById("financeiroMenuAntigo");
   if (antigo) antigo.hidden = false;
-  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo", "financeiroRaiz", "financeiroMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo", "financeiroRaiz", "financeiroMenuRaiz", "minhasCartasRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
   atualizarVoltarCelularCasca();
 }
 // FASE 10, passo 8: "Minha carteirinha" (os atalhos do Início e de "O que é meu") abre a carteirinha DIGITAL nova, dentro da Minha vida (o mesmo QR fixo
@@ -1101,12 +1144,25 @@ function abrirMinhaCarteirinhaCasca() { abrirParteMinhaVidaCasca("carteirinha");
 // Financeiro, parte 11a (rodada 37): "Minhas contribuições" (os atalhos do Início e de "O que é meu") abre a página nova da Minha vida, no lugar da
 // subaba antiga "contribuicoes" (a da v7, que fica só para quem chegar a ela por outro caminho)
 function abrirMinhasContribuicoesCasca() { abrirParteMinhaVidaCasca("dizimos"); }
+// FASE 10, saída do rol (r31/r29): "Pedir a minha carta" abre na Minha vida; a porta é o "Carta de Mudança" das Cartas de trânsito (modulos/pessoas.js)
+function abrirPedidoDaCartaCasca() { abrirParteMinhaVidaCasca("carta"); }
+// depois da saída do rol: a sessão de antes caiu no servidor; a nova só abre as cartas (D3). Guarda a nova, tira a Minha vida e abre a casca das cartas
+function entrarSoNasCartasCasca(token) {
+  if (!token) return;
+  salvarSessao(String(token), authNome, [], authMatricula, null, undefined, false, null, "CARTAS");
+  minhaVidaSvelteMontada = false;
+  trilhaExternaCasca = null;
+  const pagina = document.getElementById("subMeupainelMinhavida");
+  if (pagina) pagina.classList.remove("so-pedido-carta");
+  carregarModuloSvelte("membros").then((m) => m.desmontarMinhaVida()).catch(() => { /* nada montado */ });
+  abrirCascaDasCartas();
+}
 function svSubMudou(sub) {
   desmontarMeuTermoCasca();   // o meu termo de posse (F4) não fica aberto ao trocar de parte nem ao voltar à Minha vida
   if (sub === "minhavida") { const parte = parteMinhaVidaPedida; parteMinhaVidaPedida = null; abrirMinhaVidaSvelte(parte); return; }
   if (!minhaVidaSvelteMontada) return;
   minhaVidaSvelteMontada = false;
-  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "minhavida") trilhaExternaCasca = null;
+  if (trilhaExternaCasca && (trilhaExternaCasca.contexto === "minhavida" || trilhaExternaCasca.contexto === "pedircarta")) trilhaExternaCasca = null;
   carregarModuloSvelte("membros").then((m) => m.desmontarMinhaVida()).catch(() => { /* nada montado */ });
   atualizarVoltarCelularCasca();
 }

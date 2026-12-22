@@ -24,13 +24,23 @@ const aparelho = require("./aparelhoLembrado");
 const delegacoes = require("./delegacoes");
 const acessoPeloCargo = require("./acessoPeloCargo");
 const { temMedidaQueVale } = require("./medidaCautelar");
+const { lerQuemSaiuComCartaViva } = require("./saidaRolDb");
 
 const TIPO_MEMBRO = "Membro (autoatendimento)";
+const TIPO_CARTAS = "Membro (cartas)";
 const MENSAGEM_SUSPENSO = "Acesso suspenso — procure a Secretaria Geral.";
 
 async function lerMembroAtivo(pool, membroId) {
   return (await pool.request().input("id", sql.Int, membroId)
     .query(`SELECT MembroId, Nome, DataNascimento FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`)).recordset[0] || null;
+}
+// Quem pode entrar: a ficha ativa; ou a de quem saiu do rol com a carta ainda viva (a saída do rol, D3: 30 dias SÓ para baixar as cartas), com `soCartas`.
+// A ativa vem primeiro (quem volta ao rol entra como sempre). Sem nenhuma das duas, null (a mesma recusa de quem não existe).
+async function lerPessoaQueEntra(pool, membroId) {
+  const ativo = await lerMembroAtivo(pool, membroId);
+  if (ativo) return ativo;
+  const saiu = await lerQuemSaiuComCartaViva(pool, sql, membroId, hojeBrasilia());
+  return saiu ? { MembroId: saiu.MembroId, Nome: saiu.Nome, DataNascimento: saiu.DataNascimento || null, soCartas: true } : null;
 }
 
 // O cargo da sessão: o de maior alcance entre os que valem hoje. { cargo: null } = nenhum vale (o membro, ou o cargo da Estrutura: `concluir`);
@@ -92,7 +102,15 @@ async function concluir(pool, req, pessoa, cargo, { fator, sid = null, lembrar =
 }
 
 // Depois da senha certa: a sessão, ou (a Geral e o Conselho Fiscal: pedeChave) a etapa da chave. Devolve { body, cookie, status? }.
+// `pessoa.soCartas` (quem saiu do rol com a carta viva): a sessão restrita às cartas (shared/sessaoRestrita.js), sem cargo e sem lembrar o aparelho.
 async function aposSenha(pool, req, pessoa, { lembrar = false } = {}) {
+  if (pessoa.soCartas) {
+    const info = { membroId: pessoa.membroId, nome: pessoa.nome, tipo: TIPO_CARTAS, nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [],
+      via: "MEMBRO", restrita: "CARTAS" };
+    const token = await auth.criarSessao(pool, sql, info, dispositivo(req));
+    return { body: { sucesso: true, token, nome: pessoa.nome, tipo: TIPO_CARTAS, nivel: null, permissoes: [], matricula: pessoa.membroId, restrita: "CARTAS" },
+      cookie: null };
+  }
   const { cargo, suspenso } = await cargoDaPessoa(pool, pessoa.membroId);
   if (suspenso) return { body: { sucesso: false, mensagem: MENSAGEM_SUSPENSO }, cookie: null };
   if (!(await pedeChave(pool, pessoa.membroId, cargo))) return concluir(pool, req, pessoa, cargo, { fator: { via: "SENHA", em: Date.now() }, lembrar });
@@ -120,5 +138,5 @@ function responder(context, { status = 200, body, cookie = null }) {
   context.res = { status, headers, body };
 }
 
-module.exports = { TIPO_MEMBRO, MENSAGEM_SUSPENSO, lerMembroAtivo, escolherCargo, ehDaGeral, pedeChave, cargoDaPessoa, concluir, aposSenha, responder,
+module.exports = { TIPO_MEMBRO, TIPO_CARTAS, MENSAGEM_SUSPENSO, lerMembroAtivo, lerPessoaQueEntra, escolherCargo, ehDaGeral, pedeChave, cargoDaPessoa, concluir, aposSenha, responder,
   estadoDaSenha, bilheteDeCriarSenha, lerBilheteDeCriarSenha };

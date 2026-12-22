@@ -1052,7 +1052,13 @@ async function solicitarCarta(tipo) {
   const msg = document.getElementById("resultadoSolicitacaoCarta");
   const matricula = Number(authMatricula);
   const headers = { "Content-Type": "application/json" };
-  // #118 (04/12/2026): a carta de mudança saiu desta tela (o servidor a recusa com a frase de hoje; a nova é a saída do rol da #78)
+  // FASE 10, saída do rol (02/12/2026): a carta de mudança sai na hora, na tela nova "Pedir a minha carta" (Minha vida; o servidor recusa a MUDANCA aqui)
+  if (tipo === "MUDANCA") {
+    if (typeof abrirPedidoDaCartaCasca === "function") abrirPedidoDaCartaCasca();
+    else msg.textContent = "A carta de mudança agora sai na hora, em “Pedir a minha carta”, na Minha vida.";
+    return;
+  }
+
   pedindoCarta = true;
   try {
     const res = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });

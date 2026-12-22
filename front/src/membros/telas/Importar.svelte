@@ -10,7 +10,7 @@
   import Botao from "../../comum/Botao.svelte";
   import { numero, plural } from "../../comum/formato";
   import { ponte } from "../../comum/ponte";
-  import Caminho from "../importar/Caminho.svelte";
+  import Caminho from "../../comum/Caminho.svelte";
   import PassoArquivo from "../importar/PassoArquivo.svelte";
   import PassoNumeros from "../importar/PassoNumeros.svelte";
   import PassoResultado from "../importar/PassoResultado.svelte";
@@ -23,6 +23,8 @@
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
+
+  const PASSOS_IMPORTACAO = [["Arquivo e colunas", "a planilha do sistema pago"], ["Os números", "antes de gravar nada"], ["Confirmar", "uma vez só"], ["O resultado", "e a trilha"]] as const;
 
   const geral = ponte().sessao().geral;
   let est = $state<EstadoImportacao | null>(null);
@@ -198,7 +200,7 @@
     <div class="caixa"><Estado tipo="carregando" linhas={4} /></div>
   {:else}
     {#if !celular}<Cabecalho titulo="Importar os membros do sistema pago" {sub} />{/if}
-    <Caminho agora={passo} {celular} onvoltar={passo === 2 && !importando ? () => (passo = 1) : null} />
+    <Caminho passos={PASSOS_IMPORTACAO} rotulo="Os passos da importação" agora={passo} {celular} onvoltar={passo === 2 && !importando ? () => (passo = 1) : null} />
     {#if passo === 1}
       {#if descartadaTexto}<Aviso tom="info">{descartadaTexto}</Aviso>{/if}
       {#if modoResto}
@@ -240,11 +242,11 @@
 <style>
   .imp {
     display: flex; flex-direction: column; gap: 12px;
-    --imp-verde: #166534; --imp-verde-texto: #FFFFFF; --imp-ouro-texto: #8A5A00; --imp-agora-fundo: #FFF4D1;
+    --imp-ouro-texto: #8A5A00;
     --imp-etq-verde-fundo: #DDF3EF; --imp-etq-verde: #0F766E;
   }
   :global(html[data-tema="escuro"]) .imp {
-    --imp-verde: #86EFAC; --imp-verde-texto: #0B1F3A; --imp-ouro-texto: #FCD34D; --imp-agora-fundo: #3A2E0B;
+    --imp-ouro-texto: #FCD34D;
     --imp-etq-verde-fundo: #0F3D3A; --imp-etq-verde: #5EEAD4;
   }
   .imp.celular { gap: 10px; }

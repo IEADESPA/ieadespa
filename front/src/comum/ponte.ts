@@ -54,6 +54,9 @@ export interface Ponte {
   /** F5: a MESMA sessão reassinada com o crachá novo (o aceite do termo liga o acesso do cargo): a casca troca o crachá, o cartão e o menu sem sair da
    * tela. Opcional: a casca antiga não tem, e o acesso chega na próxima entrada */
   sessaoNova?(entrada: unknown): void;
+  /** depois da saída do rol: guarda a sessão nova, que só abre as cartas, e abre "Minhas cartas" (a casca só das cartas). Opcional: a casca antiga não
+   *  tem, e a tela pede para entrar de novo */
+  entrarSoNasCartas?(token: string): void;
 }
 
 /** as partes do Meu Painel que as telas Svelte abrem */

@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 18/12/2026 16:23 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 22/12/2026 11:47 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Membros na produção — 18/12/2026
@@ -44,11 +44,11 @@ Situação: ATRASADO, 27 de 32 tarefas feitas. Estimado: 97,8 h; real: 8,9 h.
 
 ## Congelamento — 20/12/2026
 
-Situação: 7 de 8 tarefas feitas. Estimado: 1,5 h; real: 0 h.
+Situação: ATRASADO, 7 de 8 tarefas feitas. Estimado: 1,5 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
-| [#93](https://github.com/IEADESPA/ieadespa/issues/93) | Acesso: a matriz de acesso e a lista de quem entra no dia 1º | Must | 1 h | — | aberta |
+| [#93](https://github.com/IEADESPA/ieadespa/issues/93) | Acesso: a matriz de acesso do dia 1º | Must | 1 h | — | aberta |
 | [#147](https://github.com/IEADESPA/ieadespa/issues/147) | Acesso: "só ver" do cadastro de membros, escolhível por papel na tela | Must | — | — | feita |
 | [#149](https://github.com/IEADESPA/ieadespa/issues/149) | Membros: matrícula digitada igual à próxima, no mesmo instante de outro cadastro, dá 500 ou grava por cima | Must | — | — | feita |
 | [#155](https://github.com/IEADESPA/ieadespa/issues/155) | Financeiro: a tela de cadastrar o lote da gráfica e a chegada (falta para o dia 1º) e o imprimir do recibo | Must | — | — | feita |
@@ -82,19 +82,24 @@ Situação: 6 de 7 tarefas feitas. Estimado: 54 h; real: 0 h.
 
 ## Lançamento — 01/01/2027
 
-Situação: 15 de 18 tarefas feitas. Estimado: 119,5 h; real: 18,5 h.
+Situação: 16 de 23 tarefas feitas. Estimado: 129,5 h; real: 18,5 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#88](https://github.com/IEADESPA/ieadespa/issues/88) | Gestão: o PROJETO.md, o diagnóstico e o plano de correção | Must | 4 h | — | aberta |
-| [#151](https://github.com/IEADESPA/ieadespa/issues/151) | Manual: o Financeiro, 1ª leva | Must | — | — | aberta |
 | [#202](https://github.com/IEADESPA/ieadespa/issues/202) | Lançamentos: o aviso "sem bloco" com folhas em branco, e dezembro aberto em janeiro (menores do portão do #193) | Must | 1,5 h | — | aberta |
+| [#216](https://github.com/IEADESPA/ieadespa/issues/216) | Estrutura: a Geral põe qualquer cargo, em qualquer congregação e área | Must | 2 h | — | aberta |
+| [#222](https://github.com/IEADESPA/ieadespa/issues/222) | Estrutura: a congregação só sugere a mudança de endereço; a Geral aprova | Must | 3 h | — | aberta |
+| [#224](https://github.com/IEADESPA/ieadespa/issues/224) | Entrada: quem a Geral repõe num cargo pela Estrutura volta a entrar | Must | 2 h | — | aberta |
+| [#226](https://github.com/IEADESPA/ieadespa/issues/226) | Cartas: a situação da pessoa sai trocada no modelo antigo; o Atestado Supletivo sai do aplicativo do membro | Must | 1,5 h | — | aberta |
+| [#230](https://github.com/IEADESPA/ieadespa/issues/230) | Testes: os roteiros e2e-68 e e2e-400 falham na virada do ano | Should | 1,5 h | — | aberta |
 | [#86](https://github.com/IEADESPA/ieadespa/issues/86) | Financeiro: os centros de custo dos departamentos e das secretarias | Must | 32 h | — | feita |
 | [#125](https://github.com/IEADESPA/ieadespa/issues/125) | Financeiro parte 8: o rateio em duas páginas, com estorno | Must | 8 h | 5,8 h | feita |
 | [#126](https://github.com/IEADESPA/ieadespa/issues/126) | Financeiro parte 9: o tesouro e as saídas de cada centro de custo da Geral | Must | 6 h | 2,3 h | feita |
 | [#127](https://github.com/IEADESPA/ieadespa/issues/127) | Financeiro parte 10: a folha do mural e a página do QR | Must | 8 h | 1,6 h | feita |
 | [#134](https://github.com/IEADESPA/ieadespa/issues/134) | Financeiro parte 11a: Minhas contribuições na Minha vida | Must | 8 h | 0,6 h | feita |
 | [#135](https://github.com/IEADESPA/ieadespa/issues/135) | Financeiro parte 11b: o fechamento do mês pelo Conselho Fiscal e o relatório do mês fechado | Must | 16 h | 2,7 h | feita |
+| [#151](https://github.com/IEADESPA/ieadespa/issues/151) | Manual: o Financeiro, 1ª leva | Must | — | — | feita |
 | [#158](https://github.com/IEADESPA/ieadespa/issues/158) | Financeiro: cinco rotas só de gravar conferem o método só no function.json | Must | — | — | feita |
 | [#163](https://github.com/IEADESPA/ieadespa/issues/163) | Celular: toda função do notebook chega ao celular (Membros, Financeiro, Estrutura) | Must | 12 h | — | feita |
 | [#207](https://github.com/IEADESPA/ieadespa/issues/207) | Login: quem teve um cargo que acabou não entra nem como membro ("Acesso suspenso") | Must | 2 h | 0,4 h | feita |
@@ -116,11 +121,13 @@ Situação: 0 de 2 tarefas feitas. Estimado: 6 h; real: 0 h.
 
 ## Financeiro, 2ª leva — 30/01/2027
 
-Situação: 3 de 5 tarefas feitas. Estimado: 26 h; real: 0 h.
+Situação: 3 de 7 tarefas feitas. Estimado: 35 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#137](https://github.com/IEADESPA/ieadespa/issues/137) | Financeiro: as despesas, a conta e os bens de cada congregação na tela do contador (r21) | Should | 24 h | — | aberta |
+| [#217](https://github.com/IEADESPA/ieadespa/issues/217) | Financeiro: a despesa fixa desconta no fechamento do mês | Should | 6 h | — | aberta |
+| [#218](https://github.com/IEADESPA/ieadespa/issues/218) | Financeiro: a despesa na fila do Conselho Fiscal | Should | 3 h | — | aberta |
 | [#211](https://github.com/IEADESPA/ieadespa/issues/211) | Lançamentos: o recado do bloco devolvido e uma prova de tela (menores do portão #209) | Could | — | — | aberta |
 | [#159](https://github.com/IEADESPA/ieadespa/issues/159) | Financeiro: reabrir um mês fechado refaz o relatório da congregação (antes do 1º fechamento) | Must | — | — | feita |
 | [#168](https://github.com/IEADESPA/ieadespa/issues/168) | Financeiro: a prova de quem só vê no celular do Contador e o relógio do mural (n3 e n4 da reconferência) | Should | 1 h | — | feita |
@@ -147,16 +154,23 @@ Situação: 3 de 12 tarefas feitas. Estimado: 27 h; real: 0,5 h.
 
 ## Estrutura e Configurações — 31/01/2027
 
-Situação: 4 de 10 tarefas feitas. Estimado: 105 h; real: 0 h.
+Situação: 4 de 17 tarefas feitas. Estimado: 130 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
+| [#221](https://github.com/IEADESPA/ieadespa/issues/221) | Adequar o sistema ao Estatuto e ao Regimento novos (versão 3): estudo e plano | Must | 3 h | — | aberta |
 | [#122](https://github.com/IEADESPA/ieadespa/issues/122) | Cofre de segredos com chave resistente ao quântico (SOPS + Age), em todos os repositórios | Should | 4 h | — | aberta |
 | [#123](https://github.com/IEADESPA/ieadespa/issues/123) | Plano de resposta a incidente de dados (LGPD) | Should | 3 h | — | aberta |
 | [#196](https://github.com/IEADESPA/ieadespa/issues/196) | Estrutura: tirar os restos do sistema antigo (as abas Órgãos e Catálogos) | Should | 6 h | — | aberta |
 | [#204](https://github.com/IEADESPA/ieadespa/issues/204) | Estrutura no celular: dois nomes cortados a 360 px (a virada e Chegaram) e textos só do notebook | Should | 1 h | — | aberta |
 | [#205](https://github.com/IEADESPA/ieadespa/issues/205) | Testes: 12 roteiros e2e desatualizados (falham igual na main) | Should | 3 h | — | aberta |
+| [#225](https://github.com/IEADESPA/ieadespa/issues/225) | Reuniões: três faltas avisam a Secretaria Geral, em vez de excluir sozinho | Should | 3 h | — | aberta |
+| [#227](https://github.com/IEADESPA/ieadespa/issues/227) | Um cadastro só de cargos: a Câmara e as listas de quem participa leem a Estrutura nova | Should | 8 h | — | aberta |
+| [#228](https://github.com/IEADESPA/ieadespa/issues/228) | Votações: a maioria conta sobre o total do órgão, e não só sobre os votos dados | Should | 3 h | — | aberta |
+| [#233](https://github.com/IEADESPA/ieadespa/issues/233) | Estrutura: reabrir congregação fechada, a trava do distrito sob intervenção e o ponto no mapa | Should | 4 h | — | aberta |
+| [#235](https://github.com/IEADESPA/ieadespa/issues/235) | Estrutura: a Geral recebe aviso no sino quando chega um pedido de mudança | Should | 1 h | — | aberta |
 | [#116](https://github.com/IEADESPA/ieadespa/issues/116) | Membros: guardar a data de conversão na ficha da pessoa | Could | 3 h | — | aberta |
+| [#234](https://github.com/IEADESPA/ieadespa/issues/234) | Estrutura: o que resta do catálogo antigo (rotas sem tela, perfil do Google e ano de fundação) | Could | 3 h | — | aberta |
 | [#87](https://github.com/IEADESPA/ieadespa/issues/87) | Estrutura: construir as rodadas 34 a 36 (perfis por cargo, cargo vago, agenda, áreas) | Must | 80 h | — | feita |
 | [#141](https://github.com/IEADESPA/ieadespa/issues/141) | Juntar fichas: reforço da #111 antes de a Disciplina e a Proteção voltarem | Must | 3 h | — | feita |
 | [#197](https://github.com/IEADESPA/ieadespa/issues/197) | Estrutura: o Mudar de área com a data de hoje deixa a transação aberta (a mudança fica pela metade e trava o deploy) | Must | 2 h | — | feita |
@@ -167,4 +181,3 @@ Situação: 4 de 10 tarefas feitas. Estimado: 105 h; real: 0 h.
 - [#213](https://github.com/IEADESPA/ieadespa/issues/213) Entrada: a matrícula que não existe responde mais rápido
 - [#212](https://github.com/IEADESPA/ieadespa/issues/212) Entrada: a medida antiga volta a barrar quando o cargo reposto vence (menores do portão #210)
 - [#211](https://github.com/IEADESPA/ieadespa/issues/211) Lançamentos: o recado do bloco devolvido e uma prova de tela (menores do portão #209)
-- [#151](https://github.com/IEADESPA/ieadespa/issues/151) Manual: o Financeiro, 1ª leva

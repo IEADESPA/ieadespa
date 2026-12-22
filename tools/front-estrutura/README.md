@@ -38,6 +38,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   tem este cargo" e as funções inteiras dos perfis; a lista de hoje e o "Tirar" do acesso sem cargo.
 - `outras`: o "Sem área"; o 4º número e a causa dos cargos vagos; a legenda, os atalhos, a camada "Pontos de culto" e os 5
   bairros do mapa; os cultos acrescentados nos pedidos da agenda.
+- `geralPoe` (#216, também a 1280 px): a Geral põe qualquer cargo: dos cargos vagos ao "Preencher o cargo" e ao "O 2º passa a 1º", e o
+  "Preencher" da ficha da área; a área, no caso negativo, sem o "Pôr ›" do que não é dela.
 - `resto`: os meus termos de posse (a tela da Minha vida, montada pelo mesmo `montarMeuAcesso` da casca); "A área" da ficha da
   área; "O que vai acontecer" da área nova; o painel dos três níveis sem corte; a prévia dos próximos meses dos domingos.
 - `inventario` (o que o portão do PR #190 achou a mais): a virada do ano (o 4º número e "O que vai acontecer"); o painel de
@@ -45,6 +47,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   escritas à mão do mapa; "O que vai acontecer" e a data da agenda mandada; "Ver no mapa" da ficha da área; o "Hoje" e o "Pelo cargo
   de" de quem já tem cargo; os pontos da congregação no ponto novo; "O que muda para" de quem chegou; "O que acontece agora" do
   modelo salvo.
+- `antigas` (#196, também a 1280 px): Órgãos e Catálogos da Geral, só com o que não tem tela nova (os órgãos, as cadeiras, os 7 catálogos e o nome da
+  congregação e da área, com o que o pedido leva); o menu novo continua montado, sem item marcado, e leva de volta; sair do módulo desmonta tudo.
 - `longos`: as mesmas telas com nomes do tamanho real (`responderLongos` em `dados-telas.js`), só a 360 px: nada cortado.
 - `negativos`: quem não pode não vê (sem `podePreencher`, sem "Escolher"; sem ver o cadastro, sem os atalhos e a legenda do
   membro; o menu de cada nível; o termo que espera a pessoa; a área sem as pílulas da causa), só a 360 px. Cada caso tem o positivo
@@ -68,3 +72,5 @@ node tools/front-estrutura/prova-telas.js              # SO=termos,notebook roda
 
 Resultado de referência (17/12/2026, ramo `celular-estrutura-163`): `prova-celular` **293/293**; `prova-telas` **1004/1004** (com os grupos `inventario`, `longos` e `negativos`).
 No build da `main` de antes (pelo `APP=`), `prova-telas` **650/986** (336 falhas); a `prova-celular` passa igual (a 1ª passada já estava lá).
+
+Em 22/12/2026 (#204 e #196, ramo `estrutura-restos-196`): `prova-celular` **320/320** e `prova-telas` **1134/1134**; o grupo `antigas` no build da `main` de antes, 26/63.

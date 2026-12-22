@@ -101,7 +101,7 @@ module.exports = async function (context, req) {
       }
       const r = await db.candidatos(await getPool(), visao, { ...alvo, busca: typeof q.busca === "string" ? q.busca : "" }, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }
-      responder(200, { sucesso: true, lista: r.lista });
+      responder(200, { sucesso: true, lista: r.lista, ...(r.deFora ? { deFora: r.deFora } : {}) });
       return;
     }
     if (acao === "acessos") {

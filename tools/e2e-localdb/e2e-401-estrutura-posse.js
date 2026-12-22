@@ -2,7 +2,7 @@
 // Server de verdade, com a migração 401. Só dados de mentira. Prova:
 //  - o esquema da 401: o motivo VENCIDO aceito pelo CHECK (e os da 400 continuam);
 //  - quem põe: a diretoria da congregação, o dirigente; o dirigente, o pastor de área ou a Geral; a diretoria da área, o pastor de área; o pastor de área
-//    e os cargos da Geral, a Geral (a Geral não põe a diretoria da congregação); a recusa diz quem põe;
+//    e os cargos da Geral, a Geral; e a Geral põe qualquer cargo, em qualquer congregação e área (22/12/2026, a #216); a recusa diz quem põe;
 //  - a busca de "Quem": só do alcance (a diretoria da congregação, da própria congregação), só em comunhão e no rol, pelo nome ou pela matrícula, o "%"
 //    e o "_" digitados valem como letra, no máximo 15;
 //  - o "Dar a posse": 201 com o mandato e a auditoria; o cargo já preenchido (409); a mesma pessoa em dois cargos do mesmo lugar (409; em níveis
@@ -133,7 +133,9 @@ async function principal() {
   f = await ficha("pastor", "areas", areaA);
   ok(linha(f, "Secretário da área").podePreencher === true && linha(f, "Pastor de área").podePreencher === false, "o pastor, na área: a diretoria da área sim, o pastor de área não", f.body.diretoria.linhas);
   f = await ficha("geral", "areas", areaA);
-  ok(linha(f, "Pastor de área").podePreencher === true && linha(f, "Secretário da área").podePreencher === false, "a Geral, na área: o pastor de área sim, a diretoria da área não");
+  ok(linha(f, "Pastor de área").podePreencher === true && linha(f, "Secretário da área").podePreencher === true, "a Geral, na área: o pastor de área e a diretoria da área (#216)");
+  f = await ficha("geral", "congregacoes", vn);
+  ok(linha(f, "Vice-dirigente").podePreencher === true, "a Geral, em Vila Nova com dirigente: a diretoria da congregação (#216)");
 
   console.log("== a busca de quem toma posse ==");
   const alvoTes = { cargoId: K.tes, lugarTipo: "CONGREGACAO", lugarId: vn };
@@ -206,8 +208,24 @@ async function principal() {
   const fora = await POR("local", pedido(K.tes, 2, "CONGREGACAO", be, M.beto));
   const naoExiste = await POR("local", pedido(K.tes, 2, "CONGREGACAO", 999999, M.beto));
   ok(fora.status === 404 && JSON.stringify(fora.body) === JSON.stringify(naoExiste.body), "a congregação de fora e a que não existe: a MESMA resposta");
+  // a Geral põe qualquer cargo, em qualquer lugar (#216): devolve o vago depois, para as contas de baixo
+  const devolver = async (id) => { await q(`IF OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL DELETE FROM EstruturaTermos WHERE MandatoId = @id; DELETE FROM EstruturaMandatos WHERE MandatoId = @id`, { id }); };
+  r = await GET("geral", "candidatos", { cargoId: K.vice, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "E2E401" });
+  ok(r.status === 200 && nomes(r).includes("Rui Sales E2E401") && !nomes(r).some((n) => /Lia|Beto/.test(n)), "a busca da Geral para o vice de Vila Nova: gente de Vila Nova", nomes(r));
   r = await POR("geral", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui));
-  ok(r.status === 403 && /dirigente/.test(r.body.mensagem), "a Geral não põe a diretoria da congregação: 403", r.body);
+  ok(r.status === 201 && r.body.lugar === VN && (await escalar("SELECT PostoPor FROM EstruturaMandatos WHERE MandatoId = @id", { id: r.body.mandatoId })) !== 995090,
+    "a Geral põe o vice de Vila Nova, com o dirigente no cargo: 201, posto por ela", r.body);
+  await devolver(r.body.mandatoId);
+  r = await POR("geral", pedido(K.vice, 1, "CONGREGACAO", be, M.beto));
+  ok(r.status === 201 && r.body.lugar === BE, "e o de Betel, de outra área: 201", r.body);
+  await devolver(r.body.mandatoId);
+  r = await POR("geral", pedido(K.secArea, 1, "AREA", areaB, M.rui));
+  ok(r.status === 201 && r.body.rotulo === "Secretário da área", "a Geral põe a diretoria da Área B, sem pastor de área: 201", r.body);
+  await devolver(r.body.mandatoId);
+  r = await POR("geral", pedido(K.vice, 1, "CONGREGACAO", vn, 995020));
+  ok(r.status === 409 && /90 dias/.test(r.body.mensagem), "os 90 dias valem também para a Geral: 409", r.body);
+  r = await POR("geral", pedido(K.vice, 1, "CONGREGACAO", vn, M.ze));
+  ok(r.status === 409 && /comunhão/.test(r.body.mensagem), "a comunhão também: 409", r.body);
 
   console.log("== a congregação sem dirigente: o pastor de área põe a diretoria (a pergunta 14, decisão dele de 09/12/2026) ==");
   r = await GET("pastor", "candidatos", { cargoId: K.sec, lugarTipo: "CONGREGACAO", lugarId: ms, busca: "E2E401" });
@@ -216,10 +234,11 @@ async function principal() {
   r = await POR("pastor", pedido(K.sec, 2, "CONGREGACAO", ms, M.noemi));
   ok(r.status === 201 && r.body.rotulo === "2º secretário" && r.body.lugar === MS, "sem dirigente, o pastor põe o 2º secretário de Monte Sião", r.body);
   r = await POR("pastor", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui));
-  ok(r.status === 403 && r.body.mensagem === "A diretoria da congregação, quem põe é quem tem a Estrutura nela; sem dirigente, também quem a tem na área.",
+  ok(r.status === 403 && r.body.mensagem === "A diretoria da congregação, quem põe é quem tem a Estrutura nela ou na Geral; sem dirigente, também quem a tem na área.",
     "com dirigente (Vila Nova), o pastor não põe a diretoria: 403, dizendo quem põe", r.body);
   r = await POR("geral", pedido(K.sec, 1, "CONGREGACAO", ms, M.lia));
-  ok(r.status === 403, "a Geral continua sem pôr a diretoria da congregação, mesmo sem dirigente: 403", r.body);
+  ok(r.status === 201 && r.body.lugar === MS, "sem dirigente, a Geral também põe a diretoria de Monte Sião: 201 (#216)", r.body);
+  await devolver(r.body.mandatoId);
   f = await ficha("pastor", "congregacoes", vn);
   ok(linha(f, "Vice-dirigente").podePreencher === false, "o pastor, em Vila Nova (com dirigente): o vice não", f.body.diretoria.linhas);
 
@@ -263,6 +282,61 @@ async function principal() {
   ok((await chamarRota("Estrutura/index.js", { binding: { acao: "mandatos" }, token: TOKENS.local() })).status === 405, "GET em mandatos: 405");
   ok((await chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "candidatos" }, token: TOKENS.local(), corpo: {} })).status === 405, "POST em candidatos: 405");
   ok((await chamarRota("Estrutura/index.js", { metodo: "DELETE", binding: { acao: "mandatos" }, token: TOKENS.local(), corpo: {} })).status === 405, "DELETE: 405");
+
+  console.log("== quem é de outra congregação: a recusa diz o que fazer, só a quem já vê a pessoa (22/12/2026) ==");
+  const transfira = "Lia Moura E2E401 é membro de Monte Sião E2E401. Para este cargo, transfira primeiro para Vila Nova E2E401.";
+  const buscaLia = (quem, cargoId = K.vice, lugarId = vn) => GET(quem, "candidatos", { cargoId, lugarTipo: "CONGREGACAO", lugarId, busca: "Lia Moura" });
+  r = await buscaLia("geral");
+  ok(r.status === 200 && r.body.lista.length === 0 && r.body.deFora.length === 1 && r.body.deFora[0] === transfira, "a busca da Geral: ninguém da congregação, e onde ela é membro", r.body);
+  r = await buscaLia("local");
+  ok(r.status === 200 && r.body.lista.length === 0 && !("deFora" in r.body), "a do local (não vê Monte Sião): a mensagem de sempre, sem dizer onde", r.body);
+  r = await GET("geral", "candidatos", { cargoId: K.vice, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "Zé Congregado" });
+  ok(r.body.lista.length === 0 && !("deFora" in r.body), "o congregado da própria congregação não vira \"transfira\"", r.body);
+  r = await GET("geral", "candidatos", { cargoId: K.vice, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "Rui" });
+  ok(r.body.lista.length === 1 && !("deFora" in r.body), "com gente da congregação na lista, nada de fora", r.body);
+  r = await POR("geral", pedido(K.vice, 1, "CONGREGACAO", vn, M.lia));
+  ok(r.status === 409 && r.body.mensagem === transfira, "o \"Dar a posse\" da Geral: 409 com a mesma frase", r.body);
+  await q("UPDATE MembroReferencia SET SituacaoMembro = N'CONGREGADO' WHERE MembroId = @m", { m: M.lia });
+  r = await POR("geral", pedido(K.vice, 1, "CONGREGACAO", vn, M.lia));
+  ok(r.status === 404, "congregado de outra congregação: 404, como antes (transferir não bastaria)", r.body);
+  await q("UPDATE MembroReferencia SET SituacaoMembro = N'EM_COMUNHAO' WHERE MembroId = @m", { m: M.lia });
+
+  // o que o portão do PR #219 provou por fora (o M-3): o papel global de UMA congregação e a área sem congregação, pelas rotas de verdade
+  console.log("== o papel global de uma congregação só não é a Geral ==");
+  const mandatos = () => escalar("SELECT COUNT(*) FROM EstruturaMandatos");
+  const nAntes = await mandatos();
+  const concede = (nivel, escopo, permissoes = ["estrutura"]) => ({ origem: "PROPRIA", nivel, escopoCongregacoes: escopo, permissoes });
+  const com = (id, extra) => L.sessao(id, { via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, ...extra });
+  const DE_UMA = {
+    "o global de Vila Nova": com(995080, { nivel: "GLOBAL", escopoCongregacoes: [VN], permissoes: ["estrutura"] }),
+    "o global de Vila Nova, também líder geral de departamento": com(995081, { concessoes: [concede("GLOBAL", [VN]), concede("DEPARTAMENTO", "TODAS")] }),
+    "a Geral sem a Estrutura, que a tem só em Monte Sião": com(995082, { concessoes: [concede("GLOBAL", "TODAS", ["pessoas"]), concede("CONGREGACAO", [MS])] })
+  };
+  const porCom = (token, corpo) => chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "mandatos" }, token, corpo });
+  await q("INSERT INTO Areas (Nome, Ativa) VALUES (N'Área Vazia E2E401', 1)");
+  const areaVazia = await escalar("SELECT AreaId FROM Areas WHERE Nome = N'Área Vazia E2E401'");
+  for (const [nome, token] of Object.entries(DE_UMA)) {
+    const casos = [["a diretoria de Vila Nova", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui)], ["a diretoria de Betel", pedido(K.vice, 1, "CONGREGACAO", be, M.beto)],
+      ["o dirigente de Betel", pedido(K.dir, 1, "CONGREGACAO", be, M.beto)], ["a diretoria da Área B", pedido(K.secArea, 1, "AREA", areaB, M.rui)],
+      ["a diretoria da área vazia", pedido(K.secArea, 1, "AREA", areaVazia, M.rui)], ["um cargo da Geral", pedido(K.pres, 1, "GLOBAL", null, M.rui)]];
+    const deram = [];
+    for (const [o, corpo] of casos) deram.push([o, (await porCom(token, corpo)).status]);
+    ok(deram.every((x) => [403, 404].includes(x[1])), `${nome}: recusado em tudo (a congregação, o dirigente, a área, a área vazia e a Geral)`, deram);
+  }
+  r = await chamarRota("Estrutura/index.js", { binding: { acao: "candidatos" }, token: DE_UMA["o global de Vila Nova"], query: { cargoId: K.vice, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "E2E401" } });
+  ok(r.status === 403 && !r.body.lista && !r.body.deFora, "a busca de \"Quem\" também recusa, sem nomes", r.body);
+  ok((await mandatos()) === nAntes, "nenhuma dessas tentativas gravou");
+
+  console.log("== a área sem congregação ==");
+  f = await ficha("geral", "areas", areaVazia);
+  ok(f.status === 200 && linha(f, "Secretário da área").podePreencher === true && linha(f, "Pastor de área").podePreencher === true, "a Geral vê a área vazia, com o Preencher");
+  ok((await ficha("pastor", "areas", areaVazia)).status === 404 && (await POR("pastor", pedido(K.secArea, 1, "AREA", areaVazia, M.rui))).status === 404,
+    "o pastor de outra área não a vê nem põe nela: 404");
+  r = await GET("geral", "candidatos", { cargoId: K.secArea, lugarTipo: "AREA", lugarId: areaVazia, busca: "Rui Sales" });
+  ok(r.status === 200 && nomes(r).includes("Rui Sales E2E401"), "a busca da Geral acha entre os membros da igreja", nomes(r));
+  r = await POR("geral", pedido(K.secArea, 1, "AREA", areaVazia, M.rui));
+  ok(r.status === 201 && r.body.lugar === "Área Vazia E2E401" && (await mandatos()) === nAntes + 1, "e põe o secretário da área: 201", r.body);
+  await devolver(r.body.mandatoId);
 
   console.log("== as corridas ==");
   let rs = await disparar([M.rui, M.lucas, M.sara, M.nair].map((m) => ({ quem: "local", corpo: pedido(K.tes, 2, "CONGREGACAO", vn, m) })));

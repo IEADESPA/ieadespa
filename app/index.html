@@ -306,13 +306,12 @@
                ainda mais no futuro — ver nota acima sobre Catálogos). -->
           <!-- FASE 10 (02/12/2026): a ESTRUTURA nova (rodadas 32 a 35, em Svelte): o menu aprovado é montado em #estruturaMenuRaiz por
                app/svelte/estrutura.js (código em front/), baixado só quando a pessoa entra na aba "estrutura" (modulos/casca.js, abrirEstruturaSvelte).
-               Órgãos e Catálogos continuam embaixo SÓ PARA A GERAL (so-geral; o M-2 do portão de 15/12: o desenho r36 não os tem, e a congregação e a
-               área não precisam deles); o botão antigo "Estrutura" só aparece nessas duas abas, para a pessoa voltar. -->
+               Órgãos e Catálogos continuam embaixo SÓ PARA A GERAL (so-geral; o M-2 do portão de 15/12: o desenho r36 não os tem), só com o que ainda não tem
+               tela nova (#196); neles o menu novo continua montado, e é ele que leva de volta. -->
           <div class="grupo-modulo" id="grupoModuloTerritorio" style="display:none;">
             <div id="estruturaMenuRaiz" class="menu-svelte"></div>
             <hr class="divisor-sidebar so-geral" />
             <button class="btn-aba so-geral" id="btnAbaOrgaos" data-on-click="mostrarAbaSecretaria" data-args-click='["orgaos"]'><span class="icone" data-icone="banco" aria-hidden="true"></span><span class="rotulo">Órgãos</span></button>
-            <button class="btn-aba" id="btnAbaEstrutura" data-on-click="mostrarAbaSecretaria" data-args-click='["estrutura"]'><span class="icone" data-icone="mapa" aria-hidden="true"></span><span class="rotulo">Estrutura</span></button>
             <button class="btn-aba so-geral" id="btnAbaCatalogos" data-on-click="mostrarAbaSecretaria" data-args-click='["catalogos"]'><span class="icone" data-icone="livro" aria-hidden="true"></span><span class="rotulo">Catálogos</span></button>
           </div>
 
@@ -2626,7 +2625,7 @@
 
         <hr />
         <h3>Cadeiras (Assentos)</h3>
-        <p class="subtitle">Quem ocupa cadeira institucional em cada órgão — é essa lista que a CLI usa pra saber quem participa dela por Função (Diretoria, Conselho Fiscal, CEI, Dirigente de Congregação...), além de quem já entra por Ordenação. Deixe a duração em branco pra cadeira sem prazo (ex: Dirigente); informe os meses do mandato pra cargo eletivo (ex: Tesoureiro) — o sistema para de contar a cadeira sozinho quando o prazo vence.</p>
+        <p class="subtitle">Quem ocupa cadeira institucional em cada órgão — é essa lista que a CLI usa pra saber quem participa dela por Função (Diretoria, Conselho Fiscal, CEI, Dirigente de Congregação...), além de quem já entra por Ordenação. Deixe a duração em branco pra cadeira sem prazo (ex: Dirigente); informe os meses do mandato pra cargo eletivo (ex: Tesoureiro) — o sistema para de contar a cadeira sozinho quando o prazo vence. O Conselho Fiscal se cadastra no módulo Órgãos Centrais, na página dele.</p>
         <form class="so-geral" data-on-submit="salvarAssento" data-prevent="submit">
           <div class="barra-lista">
             <input type="number" id="assentoMatricula" placeholder="Matrícula" style="min-width:120px;" />
@@ -2644,60 +2643,34 @@
         <div class="rolagem-tabela">
           <div id="resultadoListaAssentos"></div>
         </div>
-
-        <hr />
-        <h3>Órgãos Locais (escalonados por nível — JAI/JEA/CRA/TER/CEQ/Distrito)</h3>
-        <p class="subtitle">São órgãos também — só que replicados por nível territorial (1 JAI por Congregação, 1 JEA por Área...) em vez de únicos como os de cima. Cada um se liga à Congregação/Área/Região/Quadrante/Distrito correspondente pelo id.</p>
-        <div id="orgaosLocaisConteudo"></div>
       </div>
 
       <!-- ABA: ESTRUTURA (Hierarquia de 6 níveis) -->
-      <!-- FASE 10 (02/12/2026) — a ESTRUTURA nova (front/ -> app/svelte/estrutura.js): as telas aprovadas montam aqui, direto no fundo. O conteúdo antigo
-           desta aba (o formulário das congregações e os catálogos dos níveis) foi para a aba Catálogos, só da Geral, até as telas novas o substituírem -->
+      <!-- FASE 10 (02/12/2026) — a ESTRUTURA nova (front/ -> app/svelte/estrutura.js): as telas aprovadas montam aqui, direto no fundo -->
       <div id="abaEstrutura" class="aba-secretaria aba-svelte" style="display:none;"><div id="estruturaRaiz"></div></div>
 
       <!-- ABA: CATÁLOGOS -->
       <div id="abaCatalogos" class="aba-secretaria" style="display:none;">
-        <h3>Governança Escalonada (Regimento Art. 104)</h3>
-        <p class="subtitle">Níveis 0 a 5: Extensão da Tenda → Congregação → Área → Região → Quadrante → Distrito (Sede Geral, nível 6, é sempre única — não tem catálogo). Tudo editável.</p>
-
-        <!-- Congregações (Nível 1) — tela própria, ver vC.2 no README -->
-        <div class="cartao-perfil" style="margin-bottom:16px;">
-          <h4 style="margin:0 0 10px; color: var(--cor-primaria);">Congregações (Nível 1)</h4>
-          <p class="subtitle">Endereço, bairro, cidade, mapa e horários — usados também pelo site institucional. O dirigente atual não é digitado aqui: é calculado a partir de quem já tem o papel "Dirigente de Congregação" concedido em Permissões.</p>
-          <form data-on-submit="salvarCongregacaoDetalhe" data-prevent="submit">
-            <div class="barra-lista">
-              <input type="text" id="congDetNome" placeholder="Nome da congregação" style="min-width:220px;" />
-              <select id="congDetAreaId"><option value="">Sem Área</option></select>
-              <input type="text" id="congDetFundacaoAno" placeholder="Ano de fundação" style="min-width:130px;" />
-              <button class="btn-confirmar" style="width:auto;margin:0;" type="submit">💾 Salvar Congregação</button>
-              <button class="btn-link" type="button" data-on-click="limparFormCongregacaoDetalhe">Cancelar edição</button>
-            </div>
-            <div class="barra-lista">
-              <input type="text" id="congDetEndereco" placeholder="Endereço (rua, número)" style="min-width:260px;" />
-              <input type="text" id="congDetBairro" placeholder="Bairro" style="min-width:150px;" />
-              <input type="text" id="congDetCidade" placeholder="Cidade" style="min-width:150px;" />
-              <input type="text" id="congDetEstado" placeholder="UF" maxlength="2" style="min-width:60px;" />
-              <input type="text" id="congDetCep" placeholder="CEP" style="min-width:110px;" />
-            </div>
-            <div class="barra-lista">
-              <input type="text" id="congDetNotaEndereco" placeholder="Nota sobre como chegar/entrar (opcional, ex: entrada pela lateral)" style="min-width:320px;" />
-            </div>
-            <div class="barra-lista">
-              <input type="text" id="congDetHorarios" placeholder="Horários dos cultos (ex: Dom 18h, Qui 19h30)" style="min-width:320px;" />
-            </div>
-            <div class="barra-lista">
-              <input type="text" id="congDetMapsUrl" placeholder="Link do Google Maps" style="min-width:320px;" />
-              <input type="text" id="congDetLat" placeholder="Latitude" style="min-width:110px;" />
-              <input type="text" id="congDetLng" placeholder="Longitude" style="min-width:110px;" />
-              <input type="text" id="congDetGoogleMapsPlaceQuery" placeholder="Perfil confirmado no Google Maps (opcional — ativa 'qual está mais perto de você' no site)" style="min-width:320px;" />
-            </div>
-          </form>
-          <p id="resultadoCongDetalhe"></p>
-          <div class="rolagem-tabela"><div id="listaCongDetalhe"></div></div>
-        </div>
-
-        <div id="estruturaConteudo"></div>
+        <!-- #196 (22/12/2026): só o que a Estrutura nova ainda não muda. Congregação nova, área, endereço e fechamento são nela. -->
+        <h3>Nome da congregação e como chegar</h3>
+        <p class="subtitle">A congregação nova, a área dela e o fechamento ficam em Áreas e números; o endereço e os horários, na Ficha da congregação.</p>
+        <form class="so-geral" data-on-submit="salvarNomeCongregacao" data-prevent="submit">
+          <div class="input-group"><label for="renCongregacao">Congregação:</label><select id="renCongregacao" data-on-change="escolherCongregacaoRenomear"></select></div>
+          <div class="input-group"><label for="renCongNome">Nome:</label><input type="text" id="renCongNome" maxlength="150" /></div>
+          <div class="input-group"><label for="renCongComoChegar">Como chegar (opcional, ex.: entrada pela lateral):</label><input type="text" id="renCongComoChegar" maxlength="300" /></div>
+          <div class="input-group"><label for="renCongGoogle">Perfil confirmado no Google Maps (opcional; liga o "qual está mais perto de você" no site):</label><input type="text" id="renCongGoogle" maxlength="300" /></div>
+          <div class="input-group"><label for="renCongAno">Ano de fundação (opcional):</label><input type="number" id="renCongAno" min="1900" max="2100" /></div>
+          <button class="btn-confirmar" type="submit">Salvar a congregação</button>
+        </form>
+        <p id="resultadoRenCongregacao" class="subtitle" role="status"></p>
+        <hr />
+        <h3>Nome da área</h3>
+        <form class="so-geral" data-on-submit="salvarNomeArea" data-prevent="submit">
+          <div class="input-group"><label for="renArea">Área:</label><select id="renArea" data-on-change="escolherAreaRenomear"></select></div>
+          <div class="input-group"><label for="renAreaNome">Nome:</label><input type="text" id="renAreaNome" maxlength="150" /></div>
+          <button class="btn-confirmar" type="submit">Salvar a área</button>
+        </form>
+        <p id="resultadoRenArea" class="subtitle" role="status"></p>
         <hr />
         <h3>Catálogos Configuráveis</h3>
         <div id="catalogosConteudo"></div>

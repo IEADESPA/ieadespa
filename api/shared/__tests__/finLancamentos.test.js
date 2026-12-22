@@ -106,6 +106,19 @@ describe("a virada: o que é de 2026 já está no saldo de abertura", () => {
     // o mesmo que o salvar recusa: o dia de hoje antes da virada, na produção
     expect(r.diaDoLancamento(undefined, "2026-12-17", false)).toEqual(NAO_2026);
   });
+  // #202 (o M5 do portão do #193): em janeiro de 2027, o mês anterior é dezembro de 2026, que o salvar recusa; a planilha não volta a 2026 (o "Dia
+  // do lançamento" não deixa escolher dia dele, e a planilha de dezembro abre só para consulta)
+  test("o 1º mês que ainda se lança não volta ao que já está no saldo de abertura", () => {
+    expect(r.lancaDesdeNaVirada("2026-12-01", "2027-01-10")).toBe("2027-01-01");
+    expect(r.lancaDesdeNaVirada("2026-12-01", "2027-01-10", H)).toBe("2027-01-01");
+    expect(r.lancaDesdeNaVirada("2026-10-01", "2027-01-10", H)).toBe("2027-01-01");   // o mês mais antigo sem o relatório, se é de 2026, também
+    expect(r.lancaDesdeNaVirada("2026-11-01", "2026-12-17")).toBe("2027-01-01");      // a produção antes da virada: o mesmo dia de lancaAPartirDe
+    expect(r.lancaDesdeNaVirada("2026-11-01", "2026-12-17", H)).toBe("2026-11-01");   // a homologação lança 2026 até a virada
+    expect(r.lancaDesdeNaVirada("2027-02-01", "2027-03-15")).toBe("2027-02-01");
+    // o mesmo que o salvar: o 1º dia que a planilha deixa escolher vale; o dia antes dele, não
+    expect(r.diaDoLancamento(r.lancaDesdeNaVirada("2026-12-01", "2027-01-10"), "2027-01-10", false)).toEqual({ ok: true, dia: "2027-01-01", mes: "2027-01-01" });
+    expect(r.diaDoLancamento("2026-12-31", "2027-01-10", false)).toEqual(NAO_2026);
+  });
 });
 
 describe("o mês mais antigo ainda sem o relatório (\"todo mês tem de vir\", desde o 1º movimento da congregação)", () => {

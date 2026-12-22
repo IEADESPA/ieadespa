@@ -13,6 +13,24 @@ const cong = (cargo, nome = "Vila Nova") => ({ nivelDoCargo: "CONGREGACAO", carg
 const area = (cargo, nomes = ["Vila Nova", "Monte Sião"]) => ({ nivelDoCargo: "AREA", cargo, congregacoesDoLugar: nomes });
 const geral = (cargo) => ({ nivelDoCargo: "GERAL", cargo, congregacoesDoLugar: [] });
 
+describe("a pessoa que é de outra congregação (a recusa que diz o que fazer, 22/12/2026)", () => {
+  test("quem já vê a pessoa: a Geral, a igreja toda; a área e o local, só as congregações deles", () => {
+    expect(e.congregacoesQueVe([GERAL])).toEqual({ todas: true });
+    expect(e.congregacoesQueVe([LOCAL_VN, GERAL])).toEqual({ todas: true });
+    expect(e.congregacoesQueVe([LOCAL_VN])).toEqual({ nomes: ["Vila Nova"] });
+    expect(e.congregacoesQueVe([LOCAL_VN, AREA2])).toEqual({ nomes: ["Vila Nova", "Monte Sião"] });
+  });
+  test("o papel global de uma congregação só e o líder geral de departamento não veem por aqui; sem concessão, ninguém", () => {
+    expect(e.congregacoesQueVe([GLOBAL_DE_UMA])).toEqual({ nomes: [] });
+    expect(e.congregacoesQueVe([{ nivel: "DEPARTAMENTO", escopoCongregacoes: "TODAS" }])).toEqual({ nomes: [] });
+    expect(e.congregacoesQueVe([{ nivel: "CONGREGACAO", escopoCongregacoes: "TODAS" }])).toEqual({ nomes: [] });
+    expect(e.congregacoesQueVe(null)).toEqual({ nomes: [] });
+  });
+  test("a frase", () => {
+    expect(e.recusaDeOutraCongregacao("Lia Moura", "Monte Sião", "Vila Nova"))
+      .toBe("Lia Moura é membro de Monte Sião. Para este cargo, transfira primeiro para Vila Nova.");
+  });
+});
 describe("quem põe cada cargo", () => {
   test("a diretoria da congregação (vice, secretários, tesoureiros): o nível local daquela congregação e a Geral, e mais ninguém", () => {
     for (const c of ["Vice-dirigente", "Secretário", "Tesoureiro"]) {

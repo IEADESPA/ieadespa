@@ -517,7 +517,10 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   servidor recusa posse, turma e matrícula futuras. Conte a partir de hoje (`E.diasAtras`) ou use 01/01. E o prazo escrito vence: no `e2e-25`,
   "2026-12-01" passou a ser recusado pela data, e a prova da marcação e do lixo passava sem provar. Ainda têm posse fixa em 02/01 ou 05/01, e só
   falham com o relógio nos primeiros dias de janeiro: `e2e-401-estrutura-painel`, `e2e-401-estrutura-posse`, `e2e-402-estrutura-termo` e
-  `e2e-412-estrutura-igrejas`.
+  `e2e-412-estrutura-igrejas`. O `e2e-410-estrutura-agenda` põe a agenda valendo desde 14 dias atrás: depois do dia 20 de um mês de 4
+  domingos, conta só 3 e dá 101/102.
+- Base velha dá falha que parece defeito: o código de hoje lê a 414 e a 433, então o `e2e-402`, os `e2e-410`, os `e2e-412`, o `e2e-413`, o
+  `e2e-432` e o `e2e-434` rodam na `cenario-prod`, e não nas `cenario-402` a `cenario-433` (issue #230).
 - Roteiro que para no meio tem de sair com erro: o `fim()` dá o código pela contagem das falhas, então o `catch` conta a parada
   (`ok(false, "o roteiro parou no meio", e.message)`) antes do `fim()`. Sem isso o `e2e-216` parava na 7ª verificação e dizia "6/6 ok" com o
   código 0 (issue #181). E o roteiro aplica as migrações que o código de hoje lê e a base não tem, como o deploy (o `e2e-216` aplica a 213 a 215).

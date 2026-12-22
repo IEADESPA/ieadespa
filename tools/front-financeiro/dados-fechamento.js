@@ -95,7 +95,7 @@ function notasDaAuditoria(cena) {
 }
 // #218 (r38, "depois"): as despesas de congregação que a Geral pagou ou repôs em fevereiro de 2027
 const JOAO_ACEITA = (em) => ({ em, por: "João da Silva" });
-const desp = (id, dia, cong, tipo, detalhe, valor, o) => ({ id, tipo: "DESPESA", dia, titulo: `${cong} · ${tipo}, ${detalhe}`, valor, arquivo: o.arquivo, votos: o.votos,
+const desp = (id, dia, cong, tipo, detalhe, valor, o) => ({ id, tipo: "DESPESA", dia, titulo: regra.tituloDaDespesa({ congregacao: cong, tipo, detalhe }), valor, arquivo: o.arquivo, votos: o.votos,
   lancadaPor: { id: 601, nome: "Rute Santos", de: `tesouraria de ${cong}` },
   despesa: { congregacao: cong, tipo, detalhe, jeito: o.jeito || "COMUM", quemPaga: o.quemPaga || "GERAL", de: o.de || "CONTA_GERAL", nota: o.nota || null, aceita: JOAO_ACEITA(o.aceita),
     caixa: o.caixa ? { antes: c(o.caixa[0]), depois: c(o.caixa[1]) } : null } });

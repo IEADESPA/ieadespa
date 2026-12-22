@@ -264,6 +264,17 @@ describe("a despesa da congregação na auditoria (#218, r38: a nota chega, o Co
   });
 });
 
+describe("o título da despesa na fila (r38: \"Monte Sião · aluguel do salão\")", () => {
+  test.each([
+    ["Vila Nova", "Luz", "conta de janeiro", "Vila Nova · Luz, conta de janeiro"],
+    ["Monte Sião", "Aluguel", "aluguel do salão", "Monte Sião · aluguel do salão"],
+    ["Vila Nova", "Limpeza", "Produtos de limpeza", "Vila Nova · Produtos de limpeza"],
+    ["Vila Nova", "Gás", "gasolina do gerador", "Vila Nova · Gás, gasolina do gerador"],
+    ["Vila Nova", "Água", "água de janeiro", "Vila Nova · água de janeiro"],
+    ["Vila Nova", "Som (caixa)", "cabo", "Vila Nova · Som (caixa), cabo"]
+  ])("%s, %s, %s", (congregacao, tipo, detalhe, titulo) => expect(F.tituloDaDespesa({ congregacao, tipo, detalhe })).toBe(titulo));
+});
+
 describe("o voto final: fechar o mês de vez", () => {
   const ctx = (extra = {}) => ({ eu: PAULO, conselheiros: CONS, mes: "2027-01", hoje: "2027-02-17", estado: "aberto", anteriorFechado: true, pronto: true, ...extra });
   test("voto pelo fechamento, ou ainda não com o motivo", () => {

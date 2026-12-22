@@ -270,8 +270,8 @@
   </ul>
 {/snippet}
 
-{#snippet fatos(linhas: readonly [string, string][])}
-  <dl class="fatos">{#each linhas as [r, v] (r)}<div><dt>{r}</dt><dd>{#each v.split("\n") as x, i (i)}<span>{x}</span>{/each}</dd></div>{/each}</dl>
+{#snippet fatos(linhas: readonly [string, string][], largos = false)}
+  <dl class="fatos" class:largos>{#each linhas as [r, v] (r)}<div><dt>{r}</dt><dd>{#each v.split("\n") as x, i (i)}<span>{x}</span>{/each}</dd></div>{/each}</dl>
 {/snippet}
 
 {#snippet anexo(n: NotaFech)}
@@ -313,7 +313,7 @@
     <div class="c-cab"><h2>{n.titulo}</h2>{@render marca(n)}</div>
     {#if n.despesa}
       <strong class="grande">{emReais(n.valor)}</strong>
-      {@render fatos(fatosDaDespesa(n, n.despesa, celular))}
+      {@render fatos(fatosDaDespesa(n, n.despesa, celular), !celular)}
       {@render anexosDespesa(n, n.despesa)}
     {:else}
       <div class="grande-l"><strong class="grande">{emReais(n.valor)}</strong><span class="peq">{n.natureza}</span></div>
@@ -934,6 +934,8 @@
   .fatos div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 28px; border-top: 1px solid var(--sv-linha); font-size: 12.5px; }
   .fatos div:first-child { border-top: 0; }
   .fatos dd span { display: block; line-height: 1.5; }
+  /* a despesa no notebook: o valor é longo, e o desenho o mostra numa linha só */
+  .fatos.largos div { grid-template-columns: 84px minmax(0, 1fr); align-items: start; padding: 5px 0; font-size: 12px; }
   .fatos dt { color: var(--sv-suave); }
   .fatos dd { margin: 0; min-width: 0; color: var(--sv-titulo); font-weight: 600; overflow-wrap: anywhere; }
   .anexo { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--sv-borda); background: var(--sv-campo); color: var(--sv-icone, var(--sv-suave)); }

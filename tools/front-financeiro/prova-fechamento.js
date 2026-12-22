@@ -310,8 +310,8 @@ module.exports = async function provarFechamento(f) {
   ok(/Esperando você \(23\)/.test(t) && /Notas de fevereiro 23/.test(t), "despesas: a fila conta a que espera a nota", t.slice(0, 400));
   await clicar(s.page, "Despesas");
   const desp = await s.page.$$eval("#financeiroRaiz .lin-fila", (L) => L.map((x) => x.innerText.replace(/\s+/g, " ").trim()));
-  ok(desp.length === 4 && /^Vila Nova · Luz, conta de janeiro 12\/02 · com a nota R\$ 180,00 1 de 3$/.test(desp[0]) && /^Monte Sião · Aluguel, aluguel do salão 12\/02 · com a nota R\$ 900,00/.test(desp[1])
-    && /^Vila Nova · Limpeza, produtos de limpeza 10\/02 · falta a nota: espera para conferir R\$ 50,00/.test(desp[2]) && /^Cidade Jardim · Água/.test(desp[3]), "despesas: as 4 linhas do desenho", desp);
+  ok(desp.length === 4 && /^Vila Nova · Luz, conta de janeiro 12\/02 · com a nota R\$ 180,00 1 de 3$/.test(desp[0]) && /^Monte Sião · aluguel do salão 12\/02 · com a nota R\$ 900,00/.test(desp[1])
+    && /^Vila Nova · produtos de limpeza 10\/02 · falta a nota: espera para conferir R\$ 50,00/.test(desp[2]) && /^Cidade Jardim · Água/.test(desp[3]), "despesas: as 4 linhas do desenho", desp);
   ok((await s.page.$$("#financeiroRaiz .lin-fila .quadro")).length === 4 && (await s.page.$$("#financeiroRaiz .lin-fila .quadro.falta")).length === 1,
     "despesas: o recibo no verde e a câmera na que falta a nota");
   t = await textoTela(s.page);
@@ -363,7 +363,7 @@ module.exports = async function provarFechamento(f) {
   for (const tela of ["notebook", "celular"]) {
     s = await abrirCena("geral", tela, "despesas");
     t = await textoTela(s.page);
-    ok(/Vila Nova · Limpeza, produtos de limpeza/.test(t) && /falta a nota/.test(t), `despesas, geral, ${tela}: a tabela mostra a que falta a nota`, t.slice(0, 900));
+    ok(/Vila Nova · produtos de limpeza/.test(t) && /falta a nota/.test(t), `despesas, geral, ${tela}: a tabela mostra a que falta a nota`, t.slice(0, 900));
     await fechar(s, `despesas, geral, ${tela}`);
   }
 

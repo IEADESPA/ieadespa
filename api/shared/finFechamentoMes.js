@@ -28,6 +28,11 @@ const MAX_TEXTO = 300;
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const nomeDoMes = (mes) => MESES[Number(String(mes).slice(5, 7)) - 1] || "";
 const mesDe = (dia) => String(dia).slice(0, 7);
+/** a linha da despesa na fila: o detalhe que já diz o tipo não o repete ("aluguel do salão"); o que não diz, leva o tipo ("Luz, conta de janeiro") */
+function tituloDaDespesa({ congregacao, tipo, detalhe }) {
+  const palavras = (t) => ` ${String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  return `${congregacao} · ${palavras(detalhe).includes(palavras(tipo)) ? detalhe : `${tipo}, ${detalhe}`}`;
+}
 function proximoMes(mes) {
   const a = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7));
   return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
@@ -297,7 +302,7 @@ function apurarReabertura({ votos, ministerio }) {
 
 module.exports = {
   MAIORIA, CONSELHEIROS, PRIMEIRO_MES, nomeDoMes, mesDe, proximoMes, mesAnterior, mesAcabou, lerDia,
-  mesDaAuditoria, situacaoDaNota, validarConferencia, validarResposta,
+  tituloDaDespesa, mesDaAuditoria, situacaoDaNota, validarConferencia, validarResposta,
   validarPedidoCorrecao, validarVotoCorrecao, apurarCorrecao,
   estadoDoMes, listaDoFechamento, validarVotoFechamento, apurarFechamento, validarPrestacao, relatoriosDoFechamento, acertosDaReabertura,
   corrigirFolhaDoRepasse, avisoDosVotosZerados, relatorioRefeito, marcaRefeito,

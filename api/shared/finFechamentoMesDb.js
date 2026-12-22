@@ -138,7 +138,7 @@ async function lerNotas(pedir, { mes, fechados, congregacoes = null, movimentos 
         comprovante: !!x.ComprovanteNome, arquivo: x.ComprovanteArquivo || null, estornada: Number(x.Estornada) === 1, recibo: null, conta: true, ...e };
     }),
     ...desp.map((x) => ({ id: `D${x.DespesaId}`, tipo: "DESPESA", tipoMovimento: null, natureza: "despesa", dia: diaDe(x.PagoDia), mes,
-      titulo: `${x.Congregacao} · ${x.Tipo}, ${x.Detalhe}`, valor: c(x.Valor),
+      titulo: regra.tituloDaDespesa({ congregacao: x.Congregacao, tipo: x.Tipo, detalhe: x.Detalhe }), valor: c(x.Valor),
       lancadaPor: { id: Number(x.CriadoPor), nome: x.CriadoNome, de: x.PelaArea && x.Area ? `tesouraria da ${x.Area}` : `tesouraria de ${x.Congregacao}` },
       // quem pôs a mão na despesa (cadastrou, aceitou, autorizou ou pagou) não confere
       lancadoPor: [x.CriadoPor, x.DecididoPor, x.PresidentePor, x.PagoPor].filter(Boolean).map(Number), centro: x.Congregacao, categoria: null,

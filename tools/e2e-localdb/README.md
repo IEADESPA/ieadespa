@@ -386,7 +386,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   de desfazer com a ficha alterada depois (o que mudou fica, e a Geral vê o quê); e a reconferência: a data de admissão que só uma das fichas tem
   vai sozinha (datas diferentes, só a Geral; a própria ficha não manda a dupla à Geral) e o CPF, o e-mail ou o celular recebido depois volta
   para a ficha que sai ao desfazer (a que ficou sem o CPF de antes, que não se guarda, fica sem e o sistema diz): **129/129**; no código de antes,
-  93/105, 103/110, 112/120 e 122/129. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
+  93/105, 103/110, 112/120 e 122/129. Desde a #201 (22/12/2026), o CPF que a ficha que ficou não tinha antes "fica sem, como era", e não "volta ao de
+  antes": **130/130**; no código de antes, 127/130. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
 - **Todo perfil da Geral pede a chave** (issue #92, S9, 09/12/2026), na mesma base `cenario-500`: o `e2e-500b-geral-chave.js` passa por **cada papel de
   nível GLOBAL do catálogo** (o Presidente, o Secretário Geral, o Tesoureiro...) e por 2 papéis novos da Geral, como a tela de Permissões os cria: a senha
   certa abre só a etapa da chave, sem token, cookie nem sessão. Prova também a chave já cadastrada (o desafio dela; o código por e-mail é 410), o Conselho
@@ -399,6 +400,12 @@ Cada versão parte da base da anterior (`BASE=...`):
   com a resposta igual à de quem nunca teve cargo; que a Lideranca que acabou não derruba o cargo da Estrutura que vale; que a medida cautelar com o
   acesso suspenso (pela rota de verdade) continua barrando com "Acesso suspenso", até a Geral repor o cargo; a 2ª etapa da Geral com o cargo que acaba
   no meio; e a senha errada igual para todos, com lixo e injeção. Resultado de referência: **32/32**; no código de antes, 25/32 (as 7 do defeito).
+  Desde a #212 (22/12/2026), também o cargo reposto pela Geral depois da medida e já vencido (entra como membro), a medida nova que volta a barrar e a
+  medida que não suspende o acesso: **36/36**; sem a #212, 34/36.
+- **O tempo da recusa não conta quem existe** (issue #213, 22/12/2026; sem migração), na mesma base `cenario-500`: o `e2e-500d-tempo-da-entrada.js`
+  mede 100 recusas de cada caso (a matrícula que não existe, a senha errada, a pessoa sem senha e a bloqueada), sem e com o tempo mínimo da resposta
+  (cerca de 2,5 minutos). Resultado de referência: **5/5**; sem o mínimo, medianas de 63,2 ms (não existe) e 72,4 a 77,2 ms (existe); com o mínimo de
+  300 ms, 307,5 a 308,0 ms. Nos outros roteiros o `lib.js` desliga a espera (`ENTRAR_FALHA_MIN_MS=0`).
 - **A trava que não vem é 409, nunca 500** (#153 e #154, 10/12/2026, ramo `travas-153-154`; sem migração), base `cenario-prod-membros`
   (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-153-154-trava-nao-vem.js`). Outro processo, com uma conexão própria, segura a trava e o roteiro
   chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na

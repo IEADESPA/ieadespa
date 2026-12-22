@@ -3,6 +3,7 @@
 // (ConfirmarCodigoAcessoMembro). O banco é simulado por TEXTO da consulta (cada teste diz o que responder a cada uma); o comportamento do bloqueio contra o
 // SQL Server de verdade está no roteiro ponta a ponta. O que importa aqui: a resposta de falha é UMA só, a tentativa é reservada antes de conferir, a sessão do
 // membro sem cargo não tem permissão, e o e-mail só serve ao "esqueci".
+process.env.ENTRAR_FALHA_MIN_MS = "0";   // a espera da recusa (#213) tem o teste dela: entradaTempo.test.js
 let mockRegras = [];
 let mockConsultas = [];
 let mockTransacoes = [];

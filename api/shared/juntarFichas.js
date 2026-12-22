@@ -385,7 +385,15 @@ function avisoDaJuncaoParaConferir({ quem, matricula, fica, sai }) {
       + `Secretaria Geral vê; depois da junção, ele está na ${fica}. Confira logo em "Fichas repetidas": dá para desfazer em até 30 dias.` };
 }
 
+// Ao desfazer, como fica na ficha que ficou cada coluna que volta para a que sai (#201): a que tinha valor antes da junção volta a ele; a que estava vazia fica
+// vazia, como era. As `perdidas` (o CPF de antes que não ficou guardado) não entram: têm o aviso delas.
+function comoFicaAoDesfazer(voltam, antes, perdidas) {
+  const resto = voltam.filter((col) => !perdidas.includes(col));
+  const tinha = (col) => textoDaColuna((antes || {})[col]) !== null;
+  return { aoDeAntes: resto.filter(tinha), semComoAntes: resto.filter((col) => !tinha(col)) };
+}
+
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
   DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
   dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, RESERVADAS, soComNome,
-  avisoDaJuncaoParaConferir, camposDasColunas, rotulosDasColunas, admissaoSoDaGeral };
+  avisoDaJuncaoParaConferir, camposDasColunas, rotulosDasColunas, comoFicaAoDesfazer, admissaoSoDaGeral };

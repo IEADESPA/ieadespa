@@ -276,6 +276,7 @@ function itemDaFila({ p, ultima, pedido }, podeObreiro) {
   return {
     membroId: p.membroId, nome: p.nome, tipo: p.tipo, motivo, detalhe: detalheDaFila(p, motivo, ultima, pedido),
     bloqueada: p.pendencias.length > 0, repetida: p.pendencias.some((x) => x.tipo === "REPETIDA"), soGeral: p.tipo === "OBREIRO" && !podeObreiro,
+    semFoto: !p.fotoUrl,   // #119: sai com as iniciais no lugar; a tela avisa antes de imprimir, sem impedir
     congregacaoId: p.congregacaoId, congregacao: p.congregacao, area: p.area
   };
 }
@@ -446,7 +447,8 @@ async function situacaoDaFicha(pool, membroId, { podeObreiro }) {
       : p.tipo === "OBREIRO" && !podeObreiro ? "A carteirinha de obreiro é impressa pela Secretaria Geral (Regimento, Art. 76 §2º)." : null,
     precisaDeNova: !!motivo, congregacaoId: p.congregacaoId,
     // a segunda via se pede de quem está no rol e fora da disciplina (a pendência e o obreiro só travam a impressão, não o pedido)
-    podePedirSegundaVia: pode.pode && !pedido
+    podePedirSegundaVia: pode.pode && !pedido,
+    semFoto: !p.fotoUrl
   };
 }
 

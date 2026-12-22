@@ -7,6 +7,7 @@
 //    delegação o que pede a chave do aparelho (o Conselho Fiscal): falha fechada.
 // O banco é simulado pelo TEXTO da consulta, como em authEntrar.test.js.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-para-o-acesso-pelo-cargo-0123456789";
+process.env.ENTRAR_FALHA_MIN_MS = "0";   // a espera da recusa (#213) tem o teste dela: entradaTempo.test.js
 
 let mockRegras = [];
 let mockConsultas = [];

@@ -180,7 +180,7 @@
         <div class="lin"><span class="r">Esta despesa</span><span class="v">− {emReais(v)}</span></div>
         <div class="lin" class:falta={conta.falta > 0} class:soma={!conta.falta}><span class="r">{conta.falta ? "O caixa fica em (a recompor)" : "O caixa fica em"}</span><span class="v">{negTexto(conta.depois)}</span></div>
         <div class="dest" class:ouro={!conta.cobre} class:verde={conta.cobre}><Icone nome={conta.cobre ? "check" : "alerta"} tam={17} traco={2.2} /><div><strong>{conta.forte}</strong> {conta.resto}</div></div>
-        <p class="txt"><strong>Se a Geral aceitar como fixa</strong> (como o aluguel): sai do relatório do mês, antes da parte da Geral, e não do caixa.</p>
+        <p class="txt"><strong>Se a Geral aceitar como fixa</strong> (como o aluguel): sai do repasse, antes de dividir os 60% da Geral e os 40% da congregação.</p>
         <p class="txt suave">Com o caixa zerado, a Geral não paga nem repõe: a despesa espera entrar dinheiro. Quem marca fixa ou comum é a Tesouraria Geral, ao aceitar{limite !== null ? `; acima de ${emReais(limite)}, decide o Presidente` : ""}.</p>
       {/if}
     </section>

@@ -161,7 +161,7 @@ describe("o caixa da congregação: com saldo, paga a conta inteira; zerado ou n
     expect(d.caixaPermite({ jeito: "COMUM", caixa: 0 })).toEqual({ ok: false, mensagem: d.MSG.CAIXA_ZERADO });
     expect(d.caixaPermite({ jeito: "COMUM", caixa: -3000 })).toEqual({ ok: false, mensagem: d.MSG.CAIXA_NEGATIVO });
   });
-  test("a fixa não sai do caixa (sai do relatório do mês, antes do 60/40): o caixa não a segura", () => {
+  test("a fixa sai do repasse, antes de dividir: o caixa não a segura", () => {
     expect(d.caixaPermite({ jeito: "FIXA", caixa: 0 })).toEqual({ ok: true });
     expect(d.caixaPermite({ jeito: "FIXA", caixa: -3000 })).toEqual({ ok: true });
   });

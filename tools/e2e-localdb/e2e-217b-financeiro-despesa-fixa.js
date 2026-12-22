@@ -12,8 +12,12 @@
 // - o mês reaberto: o que saiu antes de dividir continua (a diferença volta pelo acerto); o mês que fica menor que as fixas devolve a sobra, que sai do
 //   próximo repasse; a 2ª reabertura devolve de novo, sem passar do que está coberto;
 // - as corridas de verdade (processos com a conexão própria): o aceite × o pagamento da fixa, e o mesmo aceite duas vezes: a fixa nunca sai duas vezes;
+// - as quatro condições do dinheiro, cada uma com um valor próprio (o portão de 22/12: desfeitas, nada acusava): só a PAGA sai do repasse (a aceita
+//   de 70,00, não), só a FIXA (a comum de 60,00 sai do caixa), só no mês dela (a de abril, de 80,00, paga em março, espera abril), e o rateio que conta
+//   os repasses de antes já sem a fixa (R$ 0,02, e não R$ 0,01);
+// - a fixa cadastrada até o dia 5 com o mês dela já fechado pela congregação: ao ser paga, passa para o mês do repasse de onde sai;
 // - a migração 235: três vezes, os CHECKs e os índices, a volta livre sem fixa coberta e parada (THROW 50235) depois da primeira.
-// O relógio (relogio.js) anda em 2027: 02/02, 05/02, 10/02, 01/03, 10/03, 20/03 e 25/03.
+// O relógio (relogio.js) anda em 2027: 02/02, 05/02, 10/02, 01/03, 10/03, 20/03, 25/03, 29/03 e 02/04.
 const RELOGIO = require("./relogio");
 const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path } = L;
@@ -87,11 +91,11 @@ const painel = async (cong) => (await GET(HP, "", S.geral, { congregacaoId: Stri
 // a folha em espécie corrigida para menos já tinha ido à Geral: a congregação só leva o que passa disso
 const levar = async (cong) => Math.max((await painel(cong)).comEla, 0) / 100;
 const aceitar = (id, valor) => POST(HP, "aceitar", S.geral, { id, entregue: txt(valor) });
-async function fixaAceita(cong, tipo, detalhe, valor, dia) {
+async function fixaAceita(cong, tipo, detalhe, valor, dia, jeito = "FIXA") {
   let r = await POST(HD, "cadastrar", S.area, { congregacaoId: cong, tipoId: tipo, detalhe, valor: txt(valor), dia, quemPaga: "GERAL" });
   if (r.status !== 201) throw new Error(`cadastrar: ${JSON.stringify(r.body)}`);
   const id = r.body.id;
-  r = await POST(HD, "aceitar", S.geral, { id, jeito: "FIXA" });
+  r = await POST(HD, "aceitar", S.geral, { id, jeito });
   if (r.status !== 200) throw new Error(`aceitar a despesa: ${JSON.stringify(r.body)}`);
   return id;
 }
@@ -326,6 +330,66 @@ const corrida = (chamadas) => { const t0 = Date.now() + 6000; return Promise.all
   // 1.500,00 lançados a mais em Vila Nova (1.400,00 entregues: 100,00 já estavam lá), 500,00 de fixas, todas cobertas: 1.000,00 para dividir
   await confere("depois das corridas", { total: 5800 + 1400 - 500, congregacoes: 2880 + 300, geral: 2920 + 600 });
   void fv1;
+
+  console.log("== 29/03: só a fixa, só a paga e só a do mês saem do repasse ==");
+  irPara("2027-03-29T15:00:00Z");
+  const mesDa = async (id) => (await um(`SELECT CONVERT(char(7), Mes, 126) AS Mes FROM FinDespesas WHERE DespesaId = ${id}`)).Mes;
+  const COMUM = await fixaAceita(VILA, tipos["Limpeza"], "produtos de março", 60, "2027-03-29", "COMUM");
+  const SO_ACEITA = await fixaAceita(VILA, tipos["Aluguel"], "garagem de março", 70, "2027-03-29");
+  const ABRIL = await fixaAceita(VILA, tipos["Aluguel"], "salão de abril", 80, "2027-04-10");
+  ok((await pagar(COMUM, "2027-03-29")).status === 200 && (await pagar(ABRIL, "2027-03-29")).status === 200 && (await mesDa(ABRIL)) === "2027-04", "pagas em março: a comum e a fixa de abril, adiantada");
+  await confere("a comum sai do caixa; a de abril, a Geral adiantou", { total: 6560, congregacoes: 3120, geral: 3440 });
+  await lancar(VILA, "2027-03-28", 1000);
+  const leva = await levar(VILA), limpo = await mandar(VILA, leva, false);
+  const el = (await painel(VILA)).esperando;
+  ok(el.fixas === 0 && el.parteGeral === c(600), "ao receber: nada sai antes de dividir (nem a comum paga, nem a fixa só aceita, nem a de abril)", el);
+  r = await aceitar(limpo, leva);
+  ok(r.status === 200 && !/Antes de dividir/.test(r.body.mensagem) && cent(await escalar(`SELECT Fixas FROM FinRepasses WHERE RepasseId = ${limpo}`)) === 0
+    && Number(await escalar(`SELECT COUNT(*) FROM FinDespesasCobertas WHERE DespesaId IN (${COMUM}, ${SO_ACEITA}, ${ABRIL})`)) === 0, "aceito: nenhuma das três foi tirada do repasse", r.body);
+  ok(linhas(await caixa(VILA)).endsWith("29/03 especie 1000 | 29/03 parte -600 | 29/03 despesa -60"), "o caixa de Vila Nova: a parte da Geral, 600,00, e a comum, 60,00", linhas(await caixa(VILA)));
+  await confere("o repasse de 1.000,00 inteiro para dividir", { total: 7560, congregacoes: 3520, geral: 4040 });
+
+  console.log("== o centavo: o rateio conta os repasses de antes já sem a fixa ==");
+  const CENTAVO = await fixaAceita(BETA, tipos["Manutenção"], "um parafuso", 0.01, "2027-03-29");
+  await pagar(CENTAVO, "2027-03-29");
+  await lancar(BETA, "2027-03-20", 1000.01);
+  await aceitar(await mandar(BETA, 1000.01, false), 1000.01);
+  await lancar(BETA, "2027-03-21", 0.03);
+  const tres = await mandar(BETA, 0.03, false);
+  await aceitar(tres, 0.03);
+  // sobrou dos de antes: 1.500,00 + 1.000,00 = 2.500,00; 60% de 2.500,03 − 60% de 2.500,00 = 0,02 (com os 1.000,01 cheios e os 2.500,00, daria 0,01)
+  ok(linhas(await caixa(BETA)).endsWith("29/03 fixa -0.01 | 29/03 parte -600 | 29/03 parte -0.02"),
+    "no caixa de Beta, a parte da Geral do repasse de R$ 0,03 é R$ 0,02", linhas(await caixa(BETA)));
+  rt = await rateio();
+  ok(rt.find((x) => x.id === tres) && rt.find((x) => x.id === tres).parteGeral === 2, "e no rateio, a mesma: R$ 0,02", rt.find((x) => x.id === tres));
+  await confere("os centavos", { total: 8560.03, congregacoes: 3920.01, geral: 4640.02 });
+
+  console.log("== 02/04: março fecha em Vila Nova; a fixa de março cadastrada até o dia 5 ==");
+  irPara("2027-04-02T15:00:00Z");
+  await lancar(VILA, "2027-03-30", 500);
+  const leva2 = await levar(VILA), ultimo = await mandar(VILA, leva2, true);
+  ok((await pagar(SO_ACEITA, "2027-04-02")).status === 200 && (await mesDa(SO_ACEITA)) === "2027-03", "paga com o último repasse de março ainda esperando a Geral: continua em março");
+  const eu = (await painel(VILA)).esperando;
+  ok(eu.fixas === c(70) && eu.fechamento.despesas === c(570) && eu.parteGeral === c(258), "agora paga, os 70,00 saem do último de março; os 80,00 de abril, não", eu);
+  ok((await aceitar(ultimo, leva2)).status === 200, "o último de março aceito");
+  d = await relatorio(VILA, "2027-03");
+  ok(d.arrecadado === c(3000) && d.despesas === c(570) && d.liquido === c(2430) && d.parteGeral === c(1458), "março de Vila Nova: 3.000,00 − 570,00 = 2.430,00; a Geral 1.458,00", d);
+  const CEDO = await fixaAceita(VILA, tipos["Aluguel"], "garagem, cadastrada no dia 2", 90, "2027-03-30");
+  ok((await mesDa(CEDO)) === "2027-03", "cadastrada em 02/04 (até o dia 5): entra em março");
+  r = await pagar(CEDO, "2027-04-02");
+  ok(r.status === 200 && (await mesDa(CEDO)) === "2027-04" && / O relatório de março já fechou: ela entra no de abril\. A fixa sai do próximo repasse da congregação, antes de dividir\.$/.test(r.body.mensagem),
+    "paga com março já fechado pela congregação: passa para abril, de onde ela sai, e a mensagem diz", r.body);
+  const naTela = (await GET(HD, "", S.vila, { congregacaoId: String(VILA), mes: "2027-04-01" })).body.despesas;
+  const mesNaTela = (id) => (naTela.find((x) => x.id === id) || {}).mes;
+  ok(mesNaTela(CEDO) === "2027-04-01" && mesNaTela(SO_ACEITA) === "2027-03-01", "a tela das despesas a põe em abril, e a outra em março, como o relatório", naTela.map((x) => [x.id, x.mes]));
+  await lancar(VILA, "2027-04-01", 1000);
+  const leva3 = await levar(VILA), abr = await mandar(VILA, leva3, false);
+  ok((await aceitar(abr, leva3)).status === 200 && cent(await escalar(`SELECT Fixas FROM FinRepasses WHERE RepasseId = ${abr}`)) === c(170) && (await falta(ABRIL)) === 0 && (await falta(CEDO)) === 0,
+    "o 1º repasse de abril cobre as duas: 80,00 + 90,00");
+  await confere("abril começou", { total: 9900.03, congregacoes: 4424.01, geral: 5476.02 });
+  r = await POST(HRT, "ratear", S.geral, { repasses: (await rateio()).map((x) => x.id) });
+  // o que é da Geral desce os 200,00 do aluguel de Central, que ainda esperam o próximo repasse dele (a 2ª reabertura)
+  ok((await centros()) === c(5476.02 + 200), "tudo rateado: os 3 centros são o que é da Geral, no centavo", { rateio: r.body, centros: await centros() });
 
   console.log("== a volta da 235 com fixa coberta: para sem mexer em nada ==");
   const retrato = () => um(`SELECT (SELECT CHECKSUM_AGG(CHECKSUM(*)) FROM FinRepasses) AS r, (SELECT CHECKSUM_AGG(CHECKSUM(*)) FROM FinDespesasCobertas) AS k, (SELECT CHECKSUM_AGG(CHECKSUM(*)) FROM FinMesesAcertos) AS a`);

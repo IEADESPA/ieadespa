@@ -201,7 +201,7 @@
           <div class="campo"><span class="rot">Como entra<span class="obrig">*</span>{#if !celular}<span class="nt">&nbsp;· a Geral decide</span>{/if}</span>
             <div class="escolha" role="radiogroup" aria-label="Como entra">
               <button type="button" role="radio" aria-checked={jeito === "COMUM"} onclick={() => (jeito = "COMUM")}><span class="bola"></span><span class="t"><strong>Comum</strong>{#if !celular}<span>sai do caixa de {d.congregacao}</span>{/if}</span></button>
-              <button type="button" role="radio" aria-checked={jeito === "FIXA"} onclick={() => (jeito = "FIXA")}><span class="bola"></span><span class="t"><strong>Fixa</strong>{#if !celular}<span>sai do relatório do mês, antes do 60/40, como o aluguel</span>{/if}</span></button>
+              <button type="button" role="radio" aria-checked={jeito === "FIXA"} onclick={() => (jeito = "FIXA")}><span class="bola"></span><span class="t"><strong>Fixa</strong>{#if !celular}<span>sai antes de dividir os 60% e os 40%, como o aluguel</span>{/if}</span></button>
             </div>
           </div>
           {#if jeito === "COMUM" && d.caixa !== undefined}{@render comoFicaCaixa(d, d.caixa, true)}{/if}
@@ -226,7 +226,7 @@
     <div class="corpo">
       {#if fixa}
         <div class="lin soma"><span class="r">{repor ? `${d.congregacao} pagou em ${dm(d.dia)}` : `A conta de ${d.tipo.toLowerCase()}`}</span><span class="v">{emReais(d.valor)}</span></div>
-        <span class="nota">Fixa: não sai do caixa de {d.congregacao}; sai do relatório do mês, antes da parte da Geral.</span>
+        <span class="nota">Fixa: sai do próximo repasse de {d.congregacao}, antes de dividir os 60% da Geral e os 40% da congregação.</span>
       {:else}
         <div class="lin soma"><span class="r">{repor ? `${d.congregacao} pagou em ${dm(d.dia)}` : `A conta de ${d.tipo.toLowerCase()}`}</span><span class="v">{emReais(d.valor)}</span></div>
         <div class="lin"><span class="r">{celular ? `Sai do caixa (tinha ${negTexto(caixa)})` : repor ? `A Geral repõe, do caixa (tinha ${negTexto(caixa)})` : `Sai do caixa de ${d.congregacao} (tinha ${negTexto(caixa)})`}</span><span class="v">− {emReais(d.valor)}</span></div>

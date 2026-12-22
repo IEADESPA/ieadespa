@@ -294,7 +294,7 @@ module.exports = async function provarSaldos(f) {
   s = await abrir("local", "celular", R27);
   await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
-  ok(t.startsWith("O caixa hoje R$ 8.180,00 a despesa comum sai daqui Esperando 0 nenhuma despesa As despesas no caixa O caixa de Vila Nova em 01/01 R$ 2.450,00 Nenhuma despesa paga em janeiro. Fixa não mexe no caixa: sai do relatório do mês. É nosso, na Geral R$ 8.180,00 a Geral não gasta Com a congregação R$ 260,00 espécie não entregue Vila Nova · o extrato Saldo de abertura 01/01 · conferido pelo Conselho Fiscal 2.450,00"),
+  ok(t.startsWith("O caixa hoje R$ 8.180,00 a despesa comum sai daqui Esperando 0 nenhuma despesa As despesas no caixa O caixa de Vila Nova em 01/01 R$ 2.450,00 Nenhuma despesa paga em janeiro. A fixa sai do repasse, antes de dividir os 60% e os 40%. É nosso, na Geral R$ 8.180,00 a Geral não gasta Com a congregação R$ 260,00 espécie não entregue Vila Nova · o extrato Saldo de abertura 01/01 · conferido pelo Conselho Fiscal 2.450,00"),
     "local celular: as caixas curtas e o extrato, o saldo de abertura primeiro", t.slice(0, 300));
   ok(t.includes("Espécie entregue 10/01 · Rute Santos · recibo 2027-0007 + 2.980,00") && t.endsWith("O saldo de abertura é a 1ª linha. Conferido pelo Conselho Fiscal; dali para a frente, o extrato de sempre."),
     "local celular: quem trouxe a espécie e a ajuda no fim", t.slice(-300));
@@ -316,10 +316,10 @@ module.exports = async function provarSaldos(f) {
   t = await textoTela(s.page);
   ok(t.includes("O caixa em fevereiro: as despesas sai · fica O caixa de Vila Nova em 01/02 R$ 7.140,00 03/02 Manutenção · reforma do banheiro · comum · a Geral pagou − R$ 6.940,00 R$ 200,00"),
     "r38 local: quanto tinha no dia 1º e a despesa que saiu do caixa, com o que ficou", t.slice(0, 700));
-  ok(t.includes("05/02 Aluguel · salão de fevereiro · fixa · a Geral pagou sai do relatório de fevereiro, antes da parte da Geral não mexe R$ 200,00"), "r38 local: a fixa não mexe no caixa", t.slice(200, 900));
+  ok(t.includes("05/02 Aluguel · salão de fevereiro · fixa · a Geral pagou sai do repasse, antes de dividir os 60% e os 40% no repasse R$ 200,00"), "r38 local: a fixa sai do repasse, antes de dividir", t.slice(200, 900));
   ok(t.includes("10/02 Limpeza · produtos · comum · reposta a Vila Nova − R$ 50,00 R$ 150,00")
     && t.includes("12/02 Luz · conta de janeiro · comum · a Geral pagou inteira o caixa ficou negativo: recompõe com o que entrar − R$ 180,00 −R$ 30,00"), "r38 local: a reposta e a paga inteira, com o caixa negativo", t.slice(300, 1100));
-  ok(t.includes("A comum sai deste caixa; a fixa não. A fixa (o aluguel) sai do relatório do mês") && t.includes("O caixa de Vila Nova a recompor Tinha em 12/02 R$ 150,00 A luz, paga inteira pela Geral − R$ 180,00 O caixa hoje −R$ 30,00 Recompõe sozinho"),
+  ok(t.includes("A comum sai deste caixa no dia em que é paga; a fixa sai do repasse, antes de dividir. A fixa (o aluguel) é tirada do que a congregação arrecadou, e só o resto se divide: 60% da Geral e 40% da congregação.") && t.includes("O caixa de Vila Nova a recompor Tinha em 12/02 R$ 150,00 A luz, paga inteira pela Geral − R$ 180,00 O caixa hoje −R$ 30,00 Recompõe sozinho"),
     "r38 local: o aviso e o cartão do caixa ao lado", t.slice(-1500));
   ok(t.includes("O extrato de Vila Nova na Geral") && t.includes("O saldo de abertura de Vila Nova"), "r38 local: o extrato inteiro e o saldo de abertura continuam embaixo");
   await foto(s, "saldo-local-1280");
@@ -327,7 +327,7 @@ module.exports = async function provarSaldos(f) {
   s = await abrir("local", "celular", R38);
   await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
-  ok(t.startsWith("O caixa hoje −R$ 30,00 a recompor Esperando 1 Água, R$ 64,20 As despesas no caixa O caixa de Vila Nova em 01/02 R$ 7.140,00 03/02 reforma do banheiro · comum − R$ 6.940,00 05/02 salão de fevereiro · fixa sai do relatório de fevereiro, antes da parte da Geral não mexe"),
+  ok(t.startsWith("O caixa hoje −R$ 30,00 a recompor Esperando 1 Água, R$ 64,20 As despesas no caixa O caixa de Vila Nova em 01/02 R$ 7.140,00 03/02 reforma do banheiro · comum − R$ 6.940,00 05/02 salão de fevereiro · fixa sai do repasse, antes de dividir os 60% e os 40% no repasse"),
     "r38 local celular: os dois números e a lista curta", t.slice(0, 600));
   await foto(s, "saldo-local-390");
   for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `r38 local celular ${w}: o caixa com as despesas`); }

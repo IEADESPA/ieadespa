@@ -7,7 +7,7 @@
 // - Os dois jeitos de pagar: a Geral paga o boleto, ou a congregação já pagou e a Geral repõe. Nos dois, o dinheiro é o da congregação.
 // - A COMUM sai do CAIXA DA CONGREGAÇÃO (o saldo dela na Geral, o extrato de shared/finSaldos.js), antes do repasse. Com algum saldo, paga-se a
 //   conta inteira e o caixa fica negativo, "a recompor" com o que entrar; com o caixa zerado ou negativo, a comum espera entrar dinheiro.
-// - A FIXA (o aluguel, o lote) sai do relatório do mês, antes do 60/40: não passa pelo caixa. O efeito dela no fechamento é a missão seguinte.
+// - A FIXA (o aluguel, o lote) sai do repasse, antes de dividir os 60% e os 40% (#217, shared/finRepasses.js): o caixa não a segura.
 // - A nota (ou o boleto) pode vir depois, até o fechamento do mês; sem ela, "falta a nota" (o mês fecha assim mesmo, com advertência).
 // - O mês: o da data, salvo o prazo do dia 5 do mês seguinte (r27): passou, cai no primeiro mês com o prazo aberto, com advertência.
 // - "Repete todo mês": a do mês seguinte nasce no dia 1º com o último valor, para a congregação conferir e mandar (ou dizer "não houve").

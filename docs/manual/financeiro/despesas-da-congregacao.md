@@ -8,8 +8,9 @@ produto de limpeza); a **Tesouraria Geral** aceita e paga, ou repõe o que a con
 
 - **O dinheiro é da congregação.** A despesa **comum** sai do **caixa da congregação**: o que ela já tem guardado na
   Geral ([saldos-das-congregacoes.md](saldos-das-congregacoes.md)).
-- **A Tesouraria Geral marca, ao aceitar, se é comum ou fixa.** A **fixa** (como o aluguel) não mexe no caixa: sai do
-  relatório do mês, antes da parte da Geral ([a conta](#a-despesa-fixa-sai-antes-de-dividir)).
+- **A Tesouraria Geral marca, ao aceitar, se é comum ou fixa.** A **fixa** (como o aluguel) sai do que
+  a congregação arrecadou, **antes de dividir** os 60% da Geral e os 40% da congregação
+  ([a conta](#a-despesa-fixa-sai-antes-de-dividir)).
 - **Com saldo no caixa, a conta é paga inteira,** mesmo que o caixa não cubra tudo: ele fica negativo, **a recompor**, e
   se recompõe sozinho com o que entrar. Com o caixa **zerado ou negativo**, a comum espera entrar dinheiro.
 - **A nota pode vir depois,** até o fechamento do mês. Sem ela, aparece **falta a nota**.
@@ -77,7 +78,8 @@ quando a Geral aceita o repasse:
 
 - **Sai do primeiro repasse depois do pagamento.** Se um repasse não cobre a despesa inteira, o resto sai do próximo, até
   acabar. O repasse que ela consome inteiro não dá parte a ninguém, e a conta nunca fica negativa.
-- **O repasse já aceito não se refaz.** A fixa que chega depois do mês fechado entra no mês seguinte.
+- **O repasse já aceito não se refaz.** A fixa que chega depois do mês fechado entra no mês seguinte. Vale
+  também para a cadastrada até o dia 5, se a congregação já fechou o mês dela: ao ser paga, passa para o seguinte.
 - **No extrato do caixa**, ela aparece numa linha própria, no dia do repasse: "Despesas congregacionais · repasse 01 a
   10/02".
 - **Se o mês for reaberto,** o que já saiu continua. Se o mês ficar menor que as fixas dele, a sobra passa para o próximo

@@ -18,8 +18,8 @@ cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar
 ## A congregação
 
 Em **Caixa da congregação**, primeiro **as despesas do mês**: quanto o caixa tinha no dia 1º, cada despesa paga e com quanto o
-caixa ficou depois dela. A **comum** sai do caixa; a **fixa** aparece com "não mexe", porque sai do relatório do mês. Se o
-caixa ficou negativo, está **a recompor**: volta ao normal com o que entrar
+caixa ficou depois dela. A **comum** sai do caixa no dia em que é paga; a **fixa** aparece com "no repasse", porque sai
+dele antes de dividir os 60% e os 40%. Se o caixa ficou negativo, está **a recompor**: volta ao normal com o que entrar
 ([despesas-da-congregacao.md](despesas-da-congregacao.md)).
 
 Depois, o extrato, com duas caixas:

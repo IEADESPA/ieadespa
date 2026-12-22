@@ -4,7 +4,8 @@
 <script lang="ts">
   import { mesVizinho, nomeDoMes } from "../../lancamentos";
   import { dm } from "../../saldos";
-  import { negTexto, type CaixaDaCongregacao } from "../../despesas";
+  import { negTexto } from "../../despesas";
+  import type { CaixaDaCongregacao } from "../../tipos";
 
   interface Props { celular: boolean; congregacao: string; caixa: CaixaDaCongregacao; mes: string }
   let { celular, congregacao, caixa, mes }: Props = $props();

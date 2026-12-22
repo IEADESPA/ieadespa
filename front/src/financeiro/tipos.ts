@@ -630,7 +630,33 @@ export interface ExtratoCongregacao {
   readonly comEla: number;
   readonly linhas: readonly LinhaExtrato[];
   readonly abertura: SaldoAbertura | null;
+  /** só na tela da própria congregação (a rodada 38) */
+  readonly despesas?: DespesasNoCaixa;
 }
+/** uma despesa paga no mês: a comum sai do caixa; a fixa, não (mes: o do relatório de onde ela sai) */
+export interface DespesaNoMes {
+  readonly id: number;
+  readonly dia: string;
+  readonly valor: number;
+  readonly tipo: string;
+  readonly detalhe: string;
+  readonly quemPaga: "GERAL" | "CONGREGACAO";
+  readonly jeito: "COMUM" | "FIXA";
+  /** o caixa depois dela */
+  readonly fica: number;
+  readonly mes?: string;
+}
+/** as despesas do mês no caixa da congregação (#137): o caixa no dia 1º, cada uma, as que esperam e o cartão do caixa */
+export interface DespesasNoCaixa {
+  readonly mes: string;
+  readonly inicio: number;
+  readonly linhas: readonly DespesaNoMes[];
+  readonly esperando: { readonly n: number; readonly valor: number; readonly tipo: string | null };
+  readonly caixa: CaixaDaCongregacao;
+}
+/** o caixa de uma congregação e a última despesa que saiu dele */
+export interface CaixaDaCongregacao { readonly saldo: number; readonly aRecompor: number;
+  readonly ultimaDespesa: { readonly dia: string; readonly titulo: string; readonly valor: number; readonly antes: number; readonly depois: number } | null }
 /** a Geral: os números da Igreja toda, as áreas e a lista da área escolhida */
 export interface SaldosGeral {
   readonly nivel: "geral";
@@ -1080,17 +1106,6 @@ export interface ContadorDaGeral extends AnoDoContador {
   readonly anoPassado: { readonly ano: number; readonly entregas: EntregasDoAno };
   /** #159 (o M4 do portão): os meses do pacote já mandado refeitos depois do envio ({ mes "AAAA-MM", dia do novo fechamento }) */
   readonly mudouDepoisDoEnvio?: readonly { readonly mes: string; readonly dia: string }[];
-}
-/** o que falta de uma congregação: os meses que acabaram sem o relatório fechado (vaiCom: o Conselho já fechou o mês, ele vai com o seguinte) */
-export interface CongregacaoDoContador {
-  readonly id: number; readonly nome: string; readonly area: string | null; readonly repasses: number; readonly relatorios: number; readonly ate: string | null;
-  readonly pendentes: readonly { readonly mes: string; readonly vaiCom: string | null }[];
-}
-/** a área (a lista das congregações dela, ou uma só) e a congregação (o que falta dela) */
-export interface ContadorDasCongregacoes extends AnoDoContador {
-  readonly nivel: "local" | "area"; readonly area: string | null; readonly total: number; readonly umaSo: boolean;
-  readonly todas: readonly { readonly id: number; readonly nome: string; readonly area: string | null }[];
-  readonly congregacoes: readonly CongregacaoDoContador[];
 }
 export interface LinhaDoResultado { readonly rotulo: string; readonly valor: number }
 /** o resultado do período no regime de caixa (os centavos) */

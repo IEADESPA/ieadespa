@@ -2,6 +2,7 @@
 // issue (os comentários de 10/12 e de 18/12) e o desenho r38 (o exemplo dele): a luz de Vila Nova, R$ 180,00, com R$ 150,00 no caixa. Dados de mentira.
 const L = require("../finLancamentos");
 const d = require("../finDespesas");
+const saldos = require("../finSaldos");
 
 const TIPOS = new Map([[1, { nome: "Luz", ativo: true }], [2, { nome: "Água", ativo: true }], [9, { nome: "Combustível", ativo: false }]]);
 const HOJE = "2027-02-09";
@@ -250,6 +251,39 @@ describe("o caixa na tela das despesas (o desenho r38): a paga inteira e a linha
     expect(d.tituloNoCaixa(LINHAS[2])).toBe("Luz, paga inteira pela Geral");
     expect(d.tituloNoCaixa(LINHAS[1])).toBe("Limpeza, reposta pela Geral");
     expect(d.tituloNoCaixa({ tipo: "despesa", valor: -9000, saldo: -1000, despesa: { id: 9, tipo: "Gás", quemPaga: "CONGREGACAO" } })).toBe("Gás, reposta inteira pela Geral");
+  });
+});
+
+describe("o caixa da congregação com as despesas do mês (o desenho r38, \"O caixa em fevereiro: as despesas\")", () => {
+  // o do desenho: o caixa em 01/02 era R$ 7.140,00; a reforma, os produtos e a luz saem dele; o aluguel é fixa e não mexe
+  const LIVRO = { abertura: { valor: 700000, dia: "2026-12-31" }, pix: [{ dia: "2027-01-31", valor: 14000, n: 1 }, { dia: "2027-02-11", valor: 1000, n: 1 }],
+    entregas: [], partes: [], acertos: [],
+    despesas: [{ id: 7, dia: "2027-02-03", valor: 694000, tipo: "Manutenção", detalhe: "reforma do banheiro", quemPaga: "GERAL" },
+      { id: 8, dia: "2027-02-10", valor: 5000, tipo: "Limpeza", detalhe: "produtos", quemPaga: "CONGREGACAO" },
+      { id: 9, dia: "2027-02-12", valor: 18000, tipo: "Luz", detalhe: "conta de janeiro", quemPaga: "GERAL" }] };
+  const ALUGUEL = { id: 6, dia: "2027-02-05", valor: 90000, tipo: "Aluguel", detalhe: "salão de fevereiro", quemPaga: "GERAL", mes: "2027-02-01" };
+  test("quanto tinha no dia 1º, cada despesa com o caixa de verdade depois dela, e a fixa sem mexer no caixa", () => {
+    const r = saldos.despesasNoMes(LIVRO, [ALUGUEL], "2027-02-01");
+    expect(r.inicio).toBe(714000);
+    expect(r.linhas.map((l) => [l.id, l.dia, l.jeito, l.fica])).toEqual([[7, "2027-02-03", "COMUM", 20000], [6, "2027-02-05", "FIXA", 20000],
+      [8, "2027-02-10", "COMUM", 15000], [9, "2027-02-12", "COMUM", -2000]]);
+    expect(r.linhas[1]).toEqual({ ...ALUGUEL, jeito: "FIXA", fica: 20000 });
+  });
+  test("o Pix de dois meses seguidos não se mistura no dia 1º; a despesa de outro mês não entra; no mesmo dia, a fixa vem depois", () => {
+    const r = saldos.despesasNoMes({ ...LIVRO, despesas: [...LIVRO.despesas, { id: 3, dia: "2027-01-20", valor: 100, tipo: "Gás", detalhe: "botijão", quemPaga: "GERAL" }] },
+      [{ ...ALUGUEL, dia: "2027-02-03" }], "2027-02-01");
+    expect(r.inicio).toBe(713900);
+    expect(r.linhas.map((l) => l.id)).toEqual([7, 6, 8, 9]);
+    expect(saldos.despesasNoMes({ ...LIVRO, despesas: [] }, [], "2027-02-01")).toEqual({ inicio: 714000, linhas: [] });
+  });
+  test("em janeiro, o saldo de abertura (lançado no dia 1º) já é o que o caixa tinha no dia 1º", () => {
+    const janeiro = { ...LIVRO, abertura: { valor: 245000, dia: "2027-01-01" }, pix: [{ dia: "2027-01-01", valor: 100, n: 1 }], despesas: [] };
+    expect(saldos.despesasNoMes(janeiro, [], "2027-01-01")).toEqual({ inicio: 245000, linhas: [] });
+  });
+  test("o cartão do caixa: o saldo, quanto recompor e a última despesa que saiu dele", () => {
+    expect(d.caixaDoExtrato(saldos.extrato(LIVRO))).toEqual({ saldo: -2000, aRecompor: 2000,
+      ultimaDespesa: { dia: "2027-02-12", titulo: "Luz, paga inteira pela Geral", valor: 18000, antes: 16000, depois: -2000 } });
+    expect(d.caixaDoExtrato(saldos.extrato({ ...LIVRO, despesas: [] }))).toEqual({ saldo: 715000, aRecompor: 0, ultimaDespesa: null });
   });
 });
 

@@ -163,7 +163,6 @@ async function painel(pool, { congregacaoId, mes }) {
   if (!cong[0]) return NAO_EXISTE;
   const ext = (await extratos(pool, [congregacaoId])).get(congregacaoId);
   const caixa = ext.saldo;
-  const ultima = [...ext.linhas].reverse().find((l) => l.tipo === "despesa");
   // o valor do Presidente (o "Como fica" do cadastro diz que acima dele decide o Presidente): não é segredo, a congregação também vê
   const limite = await limiteAtual(() => pool.request());
   // "paga inteira": a que deixou o caixa negativo (o desenho: "paga inteira em 12/02")
@@ -177,8 +176,7 @@ async function painel(pool, { congregacaoId, mes }) {
   }).filter(Boolean);
   return {
     sucesso: true, congregacao: { id: congregacaoId, nome: cong[0].Nome }, mes: doMes, limite,
-    caixa: { saldo: caixa, aRecompor: caixa < 0 ? -caixa : 0,
-      ultimaDespesa: ultima ? { dia: ultima.de, titulo: regra.tituloNoCaixa(ultima), valor: -ultima.valor, antes: ultima.saldo - ultima.valor, depois: ultima.saldo } : null },
+    caixa: regra.caixaDoExtrato(ext),
     numeros: { faltaNota: despesas.filter((d) => d.faltaNota).length, conferir: nasceram.length,
       esperando: despesas.filter((d) => d.situacao === "ESPERA" || d.situacao === "PRESIDENTE").length },
     despesas, repetem, nasceram

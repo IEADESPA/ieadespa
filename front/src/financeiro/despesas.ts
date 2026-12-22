@@ -5,6 +5,7 @@
 import { pedir, qs } from "../comum/api";
 import type { Comprovante } from "./caixa";
 import { emReais, mesVizinho } from "./lancamentos";
+import type { CaixaDaCongregacao, DespesaNoMes } from "./tipos";
 import { dm } from "./saldos";
 
 const BASE = "/financeiro/despesas";
@@ -32,8 +33,6 @@ export interface Nasceu { readonly serieId: number; readonly serieMes: string; r
   readonly detalhe: string; readonly quemPaga: QuemPaga; /** a última da série (o "ver" dela diz desde quando repete e quem marcou) */ readonly ultimaId?: number }
 export interface Repete { readonly id: number; readonly serieId: number; readonly tipo: string; readonly detalhe: string; readonly valor: number;
   readonly jeito?: Jeito | null }
-export interface CaixaDaCongregacao { readonly saldo: number; readonly aRecompor: number;
-  readonly ultimaDespesa: { readonly dia: string; readonly titulo: string; readonly valor: number; readonly antes: number; readonly depois: number } | null }
 export interface PainelDespesas {
   readonly congregacao: { readonly id: number; readonly nome: string } | null; readonly cadastra: boolean; readonly mes?: string; readonly limite?: number | null;
   readonly caixa?: CaixaDaCongregacao; readonly numeros?: { readonly faltaNota: number; readonly conferir: number; readonly esperando: number };
@@ -92,6 +91,14 @@ export const mudarLimite = (valor: string) => pedir<Feito & { valor: number }>(`
 
 /** o dinheiro com o sinal de menos à frente (o caixa negativo: "−R$ 30,00") */
 export const negTexto = (c: number): string => (c < 0 ? `−${emReais(-c)}` : emReais(c));
+
+/** a despesa na lista do caixa (o R38_EXT do desenho): "Luz · conta de janeiro · comum · a Geral pagou inteira"; no celular, "conta de janeiro · comum" */
+export function tituloNoMes(l: Pick<DespesaNoMes, "tipo" | "detalhe" | "jeito" | "quemPaga" | "fica">, congregacao: string, celular: boolean): string {
+  const curto = `${l.detalhe} · ${l.jeito === "FIXA" ? "fixa" : "comum"}`;
+  if (celular) return curto;
+  const inteira = l.jeito === "COMUM" && l.fica < 0 ? " inteira" : "";
+  return `${l.tipo} · ${curto} · ${l.quemPaga === "CONGREGACAO" ? `reposta${inteira} a ${congregacao}` : `a Geral pagou${inteira}`}`;
+}
 
 export type Tom = "ouro" | "roxo" | "azul" | "verde" | "verm";
 /** a etiqueta da situação (o R38_SIT do desenho): o texto e a cor */

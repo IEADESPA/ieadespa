@@ -13,9 +13,10 @@
   import Icone from "../../comum/Icone.svelte";
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
+  import NoCaixa from "./despesas/NoCaixa.svelte";
   import { barra, nivelDaTesouraria } from "../estado.svelte";
   import type { ExtratoCongregacao, ItemSaldo, NumeroSaldo, PainelSaldos, SaldosArea, SaldosGeral } from "../tipos";
-  import { emReais } from "../lancamentos";
+  import { diaComSemana, emReais } from "../lancamentos";
   import { comElaTexto, destaqueDaLinha, dividirLista, horaAgora, lerExtrato, lerSaldos, linhaDeBaixo, linhasDoCartao, saldoTexto, subDaLista, subDoTitulo, textoDoResto, tomDaLinha, valorDaLinha } from "../saldos";
 
   interface Props { celular: boolean }
@@ -247,17 +248,18 @@
   {:else if painel}
     {#if local}
       <!-- a congregação -->
-      {#if celular}
-        {@render extratoLocal(local, true)}
+      {#snippet oExtrato()}{@render extratoLocal(local, true)}{/snippet}
+      {#snippet aoLado()}{#if celular}
         {#if local.abertura}{@render cartaoAbertura(local)}{/if}
         {@render ajuda("O saldo de abertura é a 1ª linha.", "Conferido pelo Conselho Fiscal; dali para a frente, o extrato de sempre.")}
-      {:else}
+      {:else}{@render ladoDireito(local)}{/if}{/snippet}
+      {#if !celular}
         <header class="cab-pag">
-          <div class="textos"><h1>O caixa de {local.nome}</h1><p>{subDoTitulo({ nivel: "local", hoje, hora: horaAgora(), comAbertura: !!local.abertura })}</p></div>
+          <div class="textos"><h1>O caixa de {local.nome}</h1><p>o saldo dos comprovantes na Geral, antes do repasse, como um extrato de banco · {diaComSemana(hoje)}</p></div>
           {@render seletor()}
         </header>
-        <div class="dois l">{@render extratoLocal(local, true)}{@render ladoDireito(local)}</div>
       {/if}
+      {#if local.despesas}<NoCaixa {celular} congregacao={local.nome} despesas={local.despesas} esquerda={oExtrato} direita={aoLado} />{/if}
     {:else if aberta !== null}
       <!-- uma congregação aberta sozinha (o celular; a área que trocou para uma) -->
       {#if !celular}
@@ -404,6 +406,7 @@
   .ex-caixas { padding: 0 14px 10px; }
   .lc-ex { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 12px; border-top: 1px solid var(--sv-linha); }
   .lc-ex .oq { flex: 1; }
+  .lc-ex .oq .t { white-space: normal; }
   /* o cartão do saldo de abertura */
   .abertura { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
   .ab-cab { display: flex; align-items: center; gap: 8px; }

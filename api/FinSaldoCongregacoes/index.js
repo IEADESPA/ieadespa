@@ -37,7 +37,7 @@ module.exports = async function (context, req) {
   }
   const minhas = await db.congregacoes(pool, usuario);
   if (usuario.nivel === "CONGREGACAO" && minhas.length === 1) {
-    const r = await db.extrato(pool, minhas[0].id);
+    const r = await db.extrato(pool, minhas[0].id, { comDespesas: true });
     context.res = { status: 200, headers: SEM_CACHE, body: { ...r, nivel: "local" } };
     return;
   }

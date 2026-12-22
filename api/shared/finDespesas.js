@@ -221,6 +221,13 @@ const pagasInteiras = (linhas) => new Set(linhas.filter((l) => l.tipo === "despe
 /** a linha da última despesa no cartão do caixa (o desenho: "A luz, paga inteira pela Geral"; sem o artigo, que depende do tipo) */
 const tituloNoCaixa = (l) => `${l.despesa.tipo}, ${l.despesa.quemPaga === "CONGREGACAO" ? "reposta" : "paga"}${l.saldo < 0 ? " inteira" : ""} pela Geral`;
 
+/** o cartão "O caixa de Vila Nova": o saldo, quanto falta recompor e a última despesa que saiu dele. ext: o extrato do caixa (shared/finSaldos.js) */
+function caixaDoExtrato(ext) {
+  const ultima = [...ext.linhas].reverse().find((l) => l.tipo === "despesa");
+  return { saldo: ext.saldo, aRecompor: ext.saldo < 0 ? -ext.saldo : 0,
+    ultimaDespesa: ultima ? { dia: ultima.de, titulo: tituloNoCaixa(ultima), valor: -ultima.valor, antes: ultima.saldo - ultima.valor, depois: ultima.saldo } : null };
+}
+
 /** o tipo novo da lista: o nome (único, sem diferença de maiúsculas) e o exemplo do detalhe (opcional) */
 function validarTipoNovo(dados, { nomes = [] }) {
   const x = dados && typeof dados === "object" && !Array.isArray(dados) ? dados : {};
@@ -245,5 +252,5 @@ function validarLimite(dados) {
 module.exports = {
   SITUACOES, QUEM_PAGA, JEITOS, PAGO_DE, MAX_DETALHE, MAX_MOTIVO, MAX_TIPO, MAX_EXEMPLO, DIA_DO_PRAZO, MSG,
   prazoDoMes, mesDaDespesa, validarCadastro, proximaDaSerie, validarConferir, validarAceite, vaiAoPresidente, situacaoDoAceite, lerMotivo,
-  caixaPermite, especiePermite, contaDoCaixa, validarPagamento, podeNaSituacao, faltaNota, situacaoTexto, pagasInteiras, tituloNoCaixa, validarTipoNovo, validarLimite
+  caixaPermite, especiePermite, contaDoCaixa, validarPagamento, podeNaSituacao, faltaNota, situacaoTexto, pagasInteiras, tituloNoCaixa, caixaDoExtrato, validarTipoNovo, validarLimite
 };

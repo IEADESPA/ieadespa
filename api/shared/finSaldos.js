@@ -119,6 +119,19 @@ function extrato({ abertura, pix, entregas, partes, acertos = [], despesas = [] 
   return { linhas, saldo, ultimo: ultimo ? { tipo: ultimo.tipo, dia: ultimo.dia, valor: valorDo(ultimo) } : null };
 }
 
+/** as despesas do mês no caixa da congregação (#137, a tela r38 "O caixa em fevereiro: as despesas"): quanto o caixa tinha no dia 1º e, na ordem do
+ *  dia, cada despesa paga no mês com o caixa de verdade depois dela. A comum sai do caixa (as do livro); a fixa não mexe nele. fixas: [{ id, dia,
+ *  valor, tipo, detalhe, quemPaga, mes }] (só as pagas no mês). mes: o dia 1º dele */
+function despesasNoMes(livro, fixas, mes) {
+  // o saldo de abertura é o que havia na virada: conta já no dia 1º de janeiro
+  const saldoAte = (serve) => extrato({ ...livro, abertura: livro.abertura && livro.abertura.dia <= mes ? livro.abertura : null,
+    ...Object.fromEntries(["pix", "entregas", "partes", "acertos", "despesas"].map((k) => [k, (livro[k] || []).filter((x) => serve(x.dia))])) }).saldo;
+  const comuns = extrato(livro).linhas.filter((l) => l.tipo === "despesa" && l.de.slice(0, 7) === mes.slice(0, 7))
+    .map((l) => ({ ...livro.despesas.find((d) => d.id === l.despesa.id), jeito: "COMUM", fica: l.saldo }));
+  const semMexer = fixas.map((f) => ({ ...f, jeito: "FIXA", fica: saldoAte((dia) => dia <= f.dia) }));
+  return { inicio: saldoAte((dia) => dia < mes), linhas: [...comuns, ...semMexer].sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0)) };
+}
+
 const FALTOU = "faltou: cobre com a espécie";
 /** o último movimento, curto (a lista da Geral) e longo (a lista da área): a última linha do extrato; a de Pix, só o Pix do último dia */
 function ultimoMovimento(l, u) {
@@ -174,4 +187,4 @@ function numerosDaArea(itens, quantas) {
   ];
 }
 
-module.exports = { diaTexto, partesDosRepasses, extrato, itemDaLista, ordenarLista, numerosDaGeral, numerosDaArea, comSinal, saldoTexto, FALTOU };
+module.exports = { diaTexto, partesDosRepasses, extrato, despesasNoMes, itemDaLista, ordenarLista, numerosDaGeral, numerosDaArea, comSinal, saldoTexto, FALTOU };

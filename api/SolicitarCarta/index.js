@@ -16,11 +16,16 @@
 // #226 (22/12/2026): o Atestado de Trânsito Supletivo também não é pedido por aqui: quem emite é o CEI (Reg. Art. 131, § 2º, III). Os já emitidos continuam
 // na lista do GET, no histórico e no PDF (CartaPdf).
 //
-// A Carta de Recomendação sai direto como EMITIDA, com validade de 30 dias.
+// #241 (22/12/2026, decisão do responsável): a Carta de Recomendação não tem empecilho. A própria pessoa tira a sua na hora, em qualquer situação (em comunhão,
+// sem comunhão, em disciplina, congregado, ficha a completar), quantas vezes precisar, sem ninguém liberar. A carta diz a situação de hoje
+// (shared/cartaSituacao.js) e fica registrada (EMITIDA, válida por 30 dias, com a trilha). Não ponha aqui conferência de situação nem "uma por vez".
 const { getPool, sql } = require("../shared/db");
 const { registrarAuditoria } = require("../shared/auditoria");
 const auth = require("../shared/auth");
-const { recusaDaEmissaoNaHora } = require("../shared/cartaSituacao");   // volta 10 do Membros: quem está em arrolamento não emite na hora
+const { comSituacaoDaCarta } = require("../shared/cartaSituacao");
+const { SOB_DISCIPLINA_SQL } = require("../shared/disciplina");
+const { hojeBrasilia, diaBrasiliaSql } = require("../shared/dataBrasilia");
+const { somarDias } = require("../shared/calendario");
 
 // os tipos que não saem pelo aplicativo: a frase da recusa
 const FORA_DO_APLICATIVO = {
@@ -29,23 +34,17 @@ const FORA_DO_APLICATIVO = {
 };
 const TIPOS = ["RECOMENDACAO", ...Object.keys(FORA_DO_APLICATIVO)];
 
-function dataISO(data) {
-  const d = new Date(data);
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
-
 const SELECT_CARTA = `
   SELECT c.CartaId AS cartaId, c.MembroId AS membroId, m.Nome AS nome, cg.Nome AS congregacao,
          c.Tipo AS tipo, c.Status AS status, c.Destino AS destino,
          c.MotivoSaida AS motivoSaida, c.DeclaracaoCiencia AS declaracaoCiencia,
          CONVERT(varchar(10), c.DataEmissao, 120) AS dataEmissao,
          CONVERT(varchar(10), c.DataValidade, 120) AS dataValidade,
-         CONVERT(varchar(10), ISNULL(c.DataConfirmacao, c.DataSolicitacao), 120) AS dataPedido,
+         ${diaBrasiliaSql("ISNULL(c.DataConfirmacao, c.DataSolicitacao)")} AS dataPedido,
          CONVERT(varchar(10), m.DataAdmissao, 120) AS dataAdmissao,
          COALESCE(cm.Nome, m.Funcao) AS funcao, m.CargoMinisterial AS cargoMinisterial,
          m.SituacaoMembro AS situacaoMembro, m.EstadoCivil AS estadoCivil,
+         ${SOB_DISCIPLINA_SQL("m")} AS sobDisciplina,
          c.ManterAcessoSite AS manterAcessoSite
   FROM CartasTransito c
   JOIN MembroReferencia m ON m.MembroId = c.MembroId
@@ -64,7 +63,7 @@ module.exports = async function (context, req) {
     const mat = Number(usuario.membroId);
     const pool = await getPool();
     const result = await pool.request().input("id", sql.Int, mat).query(`${SELECT_CARTA} ORDER BY c.CartaId DESC`);
-    context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: result.recordset };
+    context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: result.recordset.map(comSituacaoDaCarta) };
     return;
   }
 
@@ -100,40 +99,16 @@ module.exports = async function (context, req) {
 
   const pool = await getPool();
   const membro = await pool.request().input("id", sql.Int, matricula)
-    .query(`SELECT MembroId, Nome, Email, SituacaoMembro FROM MembroReferencia WHERE MembroId = @id`);
+    .query(`SELECT Nome FROM MembroReferencia WHERE MembroId = @id`);
   if (membro.recordset.length === 0) {
     context.res = { status: 200, body: { sucesso: false, mensagem: "Matrícula não encontrada." } };
     return;
   }
   const nome = membro.recordset[0].Nome;
 
-  // uma carta EMITIDA só bloqueia pedido novo enquanto ainda estiver dentro da
-  // validade (30 dias) — vencida, não conta como "em aberto"
-  const ativa = await pool.request().input("id", sql.Int, matricula).input("tipo", sql.NVarChar(30), tipo)
-    .query(`SELECT TOP 1 CartaId, Status FROM CartasTransito
-            WHERE MembroId = @id AND Tipo = @tipo
-              AND (
-                Status IN ('SOLICITADA','CONFIRMADA')
-                OR (Status = 'EMITIDA' AND (DataValidade IS NULL OR DataValidade >= CAST(SYSUTCDATETIME() AS DATE)))
-              )
-            ORDER BY CartaId DESC`);
-  const cartaAtiva = ativa.recordset[0];
-
-  if (cartaAtiva) {
-    context.res = { status: 200, body: { sucesso: false, mensagem: "Você já tem uma carta deste tipo em aberto (aguardando ou ainda dentro da validade)." } };
-    return;
-  }
-
-  // volta 10 do Membros (25/11/2026): a ficha em arrolamento (a completar) não emite sozinha a carta que sai na hora; a frase é neutra (shared/cartaSituacao.js)
-  const recusaSituacao = recusaDaEmissaoNaHora(tipo, membro.recordset[0].SituacaoMembro);
-  if (recusaSituacao) {
-    context.res = { status: 200, body: { sucesso: false, mensagem: recusaSituacao } };
-    return;
-  }
-
   // sai direto como EMITIDA, com validade de 30 dias
-  const hoje = new Date();
-  const validade = dataISO(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 30));
+  const hoje = hojeBrasilia();   // o dia de Brasília: das 21h à meia-noite o servidor (UTC) já está no dia seguinte
+  const validade = somarDias(hoje, 30);
   const declaracao = `Eu, ${nome}, solicito esta Carta de Recomendação diretamente pelo sistema (Reg. Art. 131 §1º).`;
   const result = await pool.request()
     .input("membroId", sql.Int, matricula)
@@ -142,7 +117,7 @@ module.exports = async function (context, req) {
     .input("motivoSaida", sql.NVarChar(200), motivoSaida || null)
     .input("solicitadoPor", sql.Int, matricula)
     .input("declaracao", sql.NVarChar(500), declaracao)
-    .input("hoje", sql.Date, dataISO(hoje))
+    .input("hoje", sql.Date, hoje)
     .input("validade", sql.Date, validade)
     .query(`INSERT INTO CartasTransito (MembroId, Tipo, Destino, MotivoSaida, SolicitadoPor, EmitidoPor, DeclaracaoCiencia, Status, DataConfirmacao, DataEmissao, DataValidade)
             OUTPUT INSERTED.CartaId

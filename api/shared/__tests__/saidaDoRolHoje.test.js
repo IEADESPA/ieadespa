@@ -99,7 +99,7 @@ describe("a porta antiga das cartas: a carta de mudança e o atestado fechados, 
   beforeEach(() => {
     mockRegras = []; mockConsultas = [];
     registrarAuditoria.mockClear(); garantirContaSite.mockClear(); notificacoes.criarNotificacao.mockClear();
-    quando(/SELECT MembroId, Nome, Email, SituacaoMembro FROM MembroReferencia/, [{ MembroId: 10, Nome: "Pessoa de Teste", Email: "pessoa@exemplo.org", SituacaoMembro: "EM_COMUNHAO" }]);
+    quando(/SELECT Nome FROM MembroReferencia/, [{ Nome: "Pessoa de Teste" }]);
     quando(/INSERT INTO CartasTransito/, [{ CartaId: 77 }]);
   });
   test("pedir a carta de mudança: recusado com a frase de hoje, sem gravar nada nem avisar ninguém", async () => {

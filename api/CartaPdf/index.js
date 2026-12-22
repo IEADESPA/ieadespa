@@ -11,7 +11,8 @@ const auth = require("../shared/auth");
 const { exigirTitularOuPermissao } = require("../shared/titular");
 const { gerarProtocolo } = require("../shared/protocolo");
 const { novoDocumento, cabecalhoInstitucional, rodapeInstitucional, gerarBuffer } = require("../shared/pdfInstitucional");
-const { recusaDoDocumento, rotuloSituacaoCartaAntiga } = require("../shared/cartaSituacao");
+const { comSituacaoDaCarta, recusaDoDocumento, rotuloSituacaoCartaAntiga } = require("../shared/cartaSituacao");
+const { SOB_DISCIPLINA_SQL } = require("../shared/disciplina");
 
 const ROTULO_CARTA = { RECOMENDACAO: "CARTA DE RECOMENDAÇÃO", MUDANCA: "CARTA DE MUDANÇA", ATESTADO_SUPLETIVO: "ATESTADO SUPLETIVO" };
 const LABEL_ESTADO_CIVIL = { SOLTEIRO: "Solteiro(a)", CASADO: "Casado(a)", VIUVO: "Viúvo(a)", DIVORCIADO: "Divorciado(a)", UNIAO_ESTAVEL: "União Estável" };
@@ -33,7 +34,7 @@ module.exports = async function (context, req) {
     context.res = { status: 400, body: { sucesso: false, mensagem: "Informe a carta e a matrícula: /api/cartas/{id}/pdf?matricula=123" } };
     return;
   }
-  const carta = (await pool.request().input("id", sql.Int, cartaId).query(`
+  const linha = (await pool.request().input("id", sql.Int, cartaId).query(`
     SELECT c.CartaId AS cartaId, c.MembroId AS membroId, m.Nome AS nome, cg.Nome AS congregacao,
            c.Tipo AS tipo, c.Status AS status, c.Destino AS destino, c.Protocolo AS protocolo,
            c.MotivoSaida AS motivoSaida, c.DeclaracaoCiencia AS declaracaoCiencia,
@@ -41,7 +42,8 @@ module.exports = async function (context, req) {
            CONVERT(varchar(10), c.DataValidade, 120) AS dataValidade,
            CONVERT(varchar(10), m.DataAdmissao, 120) AS dataAdmissao,
            COALESCE(cm.Nome, m.Funcao) AS funcao, m.CargoMinisterial AS cargoMinisterial,
-           m.SituacaoMembro AS situacaoMembro, m.EstadoCivil AS estadoCivil
+           m.SituacaoMembro AS situacaoMembro, m.EstadoCivil AS estadoCivil,
+           ${SOB_DISCIPLINA_SQL("m")} AS sobDisciplina
     FROM CartasTransito c
     JOIN MembroReferencia m ON m.MembroId = c.MembroId
     LEFT JOIN Congregacoes cg ON cg.CongregacaoId = m.CongregacaoId
@@ -49,16 +51,17 @@ module.exports = async function (context, req) {
     WHERE c.CartaId = @id
   `)).recordset[0];
 
-  if (!carta || carta.membroId !== matricula) {
+  if (!linha || linha.membroId !== matricula) {
     context.res = { status: 404, body: { sucesso: false, mensagem: "Carta não encontrada." } };
     return;
   }
+  const carta = comSituacaoDaCarta(linha);
   if (!["EMITIDA", "CONFIRMADA"].includes(carta.status)) {
     context.res = { status: 400, body: { sucesso: false, mensagem: "Esta carta ainda não foi emitida/confirmada." } };
     return;
   }
-  // volta 10 do Membros (25/11/2026): a ficha em arrolamento (a completar) não tem documento de carta, nem a já emitida: o modelo diria "Membro" e
-  // "Comunhão" de quem a secretaria ainda não conferiu. Vale para o titular e para a secretaria; não gasta protocolo (shared/cartaSituacao.js).
+  // volta 10 do Membros (25/11/2026): a Mudança e o Atestado de quem está em arrolamento (a ficha a completar) não têm documento. Vale para o titular e para a
+  // secretaria; não gasta protocolo. A Recomendação nunca é recusada (#241): a dessa pessoa diz "cadastro em atualização" (shared/cartaSituacao.js).
   const recusaSituacao = recusaDoDocumento(carta.tipo, carta.situacaoMembro);
   if (recusaSituacao) {
     context.res = { status: 422, body: { sucesso: false, mensagem: recusaSituacao } };
@@ -82,19 +85,23 @@ module.exports = async function (context, req) {
   doc.fontSize(12).font("Helvetica-Bold").text(opcoes, { align: "right" }).moveDown(1);
 
   doc.fontSize(11).font("Helvetica");
+  const recomendacao = carta.tipo === "RECOMENDACAO";
+  const ehCongregado = carta.situacaoMembro === "CONGREGADO";
+  // a situação: a da Recomendação vem pronta (null = a ficha a completar); a do modelo antigo, fora da lista, deixa a linha em branco, como no papel
+  const situacao = recomendacao ? carta.situacaoCarta : { membro: !ehCongregado, rotulo: rotuloSituacaoCartaAntiga(carta.situacaoMembro) || "______________" };
   const dataEmissaoFmt = fmtData(carta.dataEmissao) || "____/____/______";
   doc.text(`Parauapebas, PA, ${dataEmissaoFmt}.`).moveDown(0.5);
   doc.text("Saudações no SENHOR JESUS.").moveDown(0.5);
   doc.text(
-    `Apresentamos à Igreja em ${carta.destino || "______________________"} o(a) portador(a) desta carta o(a) Sr(a). ${carta.nome} (Cartão de Membro nº ${carta.membroId}).`
+    `Apresentamos à Igreja em ${carta.destino || "______________________"} o(a) portador(a) desta carta o(a) Sr(a). ${carta.nome} (${situacao ? "Cartão de Membro" : "matrícula"} nº ${carta.membroId}).`
   ).moveDown(0.5);
 
-  const ehCongregado = carta.situacaoMembro === "CONGREGADO";
-  doc.text(`${!ehCongregado ? "(X)" : "( )"} Membro     ${ehCongregado ? "(X)" : "( )"} Congregado`).moveDown(0.5);
-
-  // fora da lista do modelo não há rótulo: a linha fica em branco, como no papel (antes caía em "Comunhão")
-  const situacaoRotulo = rotuloSituacaoCartaAntiga(carta.situacaoMembro) || "______________";
-  doc.text(`Nesta Igreja desde ${fmtData(carta.dataAdmissao) || "____/____/______"}, por se achar em: ${situacaoRotulo}.`).moveDown(0.5);
+  if (situacao) {
+    doc.text(`${situacao.membro ? "(X)" : "( )"} Membro     ${situacao.membro ? "( )" : "(X)"} Congregado`).moveDown(0.5);
+    doc.text(`Nesta Igreja desde ${fmtData(carta.dataAdmissao) || "____/____/______"}, por se achar em: ${situacao.rotulo}.`).moveDown(0.5);
+  } else {
+    doc.text("Situação nesta Igreja: cadastro em atualização.").moveDown(0.5);
+  }
   doc.text("Nós o(a) recomendamos que recebais no Senhor, como usam os Santos.").moveDown(0.5);
 
   doc.text(
@@ -109,12 +116,16 @@ module.exports = async function (context, req) {
   }
 
   doc.moveDown(3);
-  const larguraAssinatura = 200;
-  const y = doc.y;
-  doc.text("_______________________________", doc.page.margins.left, y, { width: larguraAssinatura, align: "center" });
-  doc.text("Pastor Congregacional", doc.page.margins.left, doc.y, { width: larguraAssinatura, align: "center" });
-  doc.text("_______________________________", doc.page.width - doc.page.margins.right - larguraAssinatura, y, { width: larguraAssinatura, align: "center" });
-  doc.text("Secretário Local(a)", doc.page.width - doc.page.margins.right - larguraAssinatura, doc.y, { width: larguraAssinatura, align: "center" });
+  if (recomendacao) {   // #241: a Recomendação não espera a assinatura de ninguém
+    doc.text("Emitida pelo sistema da IEADESPA. Vale sem assinatura.", { align: "center" });
+  } else {
+    const larguraAssinatura = 200;
+    const y = doc.y;
+    doc.text("_______________________________", doc.page.margins.left, y, { width: larguraAssinatura, align: "center" });
+    doc.text("Pastor Congregacional", doc.page.margins.left, doc.y, { width: larguraAssinatura, align: "center" });
+    doc.text("_______________________________", doc.page.width - doc.page.margins.right - larguraAssinatura, y, { width: larguraAssinatura, align: "center" });
+    doc.text("Secretário Local(a)", doc.page.width - doc.page.margins.right - larguraAssinatura, doc.y, { width: larguraAssinatura, align: "center" });
+  }
 
   doc.moveDown(2).fontSize(9).fillColor("#555555");
   const validadeTexto = carta.dataValidade ? `VALIDADE: até ${fmtData(carta.dataValidade)}` : (carta.tipo === "MUDANCA" ? "" : "VALIDADE: 30 dias a partir da data de emissão");

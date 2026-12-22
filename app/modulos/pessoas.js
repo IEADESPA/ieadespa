@@ -1045,15 +1045,20 @@ async function carregarMinhasCartas() {
     </tr>`).join("") + "</tbody></table>";
 }
 
+let pedindoCarta = false;
 async function solicitarCarta(tipo) {
+  if (pedindoCarta) return;   // o toque duplo não tira duas cartas
   if (!authMatricula) { avisarResultado({ mensagem: "Faça login com sua matrícula." }); return; }
   const msg = document.getElementById("resultadoSolicitacaoCarta");
   const matricula = Number(authMatricula);
   const headers = { "Content-Type": "application/json" };
   // #118 (04/12/2026): a carta de mudança saiu desta tela (o servidor a recusa com a frase de hoje; a nova é a saída do rol da #78)
-  const res = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });
-  const data = await res.json();
-  msg.textContent = data.mensagem;
+  pedindoCarta = true;
+  try {
+    const res = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });
+    const data = await res.json();
+    msg.textContent = data.mensagem;
+  } finally { pedindoCarta = false; }
   carregarMinhasCartas();
 }
 
@@ -1116,7 +1121,7 @@ async function processarSaidasCartas() {
   carregarCartas();
 }
 
-// a mesma lista do PDF (api/shared/cartaSituacao.js)
+// a mesma lista do PDF (api/shared/cartaSituacao.js), para a Mudança e o Atestado; a situação da Recomendação já vem pronta da API (situacaoCarta)
 const LABEL_SITUACAO_CARTA = {
   EM_COMUNHAO: "Comunhão",
   SEM_COMUNHAO: "Observação",
@@ -1161,7 +1166,9 @@ async function baixarPdfCarta(cartaId, membroId) {
 
 function imprimirCarta(cartaId) {
   const c = (cartasCache || []).find(x => x.cartaId === cartaId);
-  if (c) renderizarImpressaoCarta(c);
+  if (!c) return;
+  if (c.tipo === "RECOMENDACAO") baixarPdfCarta(c.cartaId, c.membroId);   // #241: a lista da secretaria não traz a situação da carta; o PDF traz
+  else renderizarImpressaoCarta(c);
 }
 
 function imprimirMinhaCarta(cartaId) {
@@ -1170,12 +1177,14 @@ function imprimirMinhaCarta(cartaId) {
 }
 
 function renderizarImpressaoCarta(c) {
-  // volta 10 do Membros: a ficha em arrolamento (a completar) não tem documento de carta, como no PDF (api/shared/cartaSituacao.js): o modelo diria
-  // "Membro" e "Comunhão" de quem a secretaria ainda não conferiu
-  if (c.situacaoMembro === "ARROLAMENTO") { mostrarToast("A ficha ainda está para completar: a carta sai depois que a secretaria completar a ficha.", "erro"); return; }
+  // a Mudança e o Atestado de quem está em arrolamento (a ficha a completar) não têm documento, como no PDF (api/shared/cartaSituacao.js). A Recomendação sai
+  // sempre (#241): a dessa pessoa diz "cadastro em atualização"
+  const recomendacao = c.tipo === "RECOMENDACAO";
+  if (c.situacaoMembro === "ARROLAMENTO" && !recomendacao) { mostrarToast("A ficha ainda está para completar: a carta sai depois que a secretaria completar a ficha.", "erro"); return; }
   const rotulo = ROTULO_CARTA[c.tipo] || c.tipo;
   const ehCongregado = c.situacaoMembro === "CONGREGADO";
-  const situacaoRotulo = LABEL_SITUACAO_CARTA[c.situacaoMembro] || "______________";   // fora da lista do modelo, a linha em branco (antes: "Comunhão")
+  // fora da lista do modelo antigo, a linha em branco; na Recomendação, sem situação é a ficha a completar
+  const situacao = recomendacao ? c.situacaoCarta : { membro: !ehCongregado, rotulo: LABEL_SITUACAO_CARTA[c.situacaoMembro] || "______________" };
   const hoje = new Date();
   const dataEmissaoFmt = c.dataEmissao ? c.dataEmissao.split("-").reverse().join("/") : `____ / ____ / ${hoje.getFullYear()}`;
   const w = window.open("", "_blank", "width=760,height=900");
@@ -1198,9 +1207,10 @@ function renderizarImpressaoCarta(c) {
     <h2>${marcarOpcao("CARTA DE RECOMENDAÇÃO", c.tipo === "RECOMENDACAO")}${"&nbsp;&nbsp;"}${marcarOpcao("CARTA DE MUDANÇA", c.tipo === "MUDANCA")}${"&nbsp;&nbsp;"}${marcarOpcao("ATESTADO SUPLETIVO", c.tipo === "ATESTADO_SUPLETIVO")}</h2>
     <p>Parauapebas, PA, ${escaparHtmlEbd(dataEmissaoFmt)}.</p>
     <p>Saudações no SENHOR JESUS.</p>
-    <p>Apresentamos à Igreja em <strong>${escaparHtmlEbd(c.destino) || "______________________"}</strong> o(a) portador(a) desta carta o(a) Sr(a). <strong>${escaparHtmlEbd(c.nome)}</strong> (Cartão de Membro nº ${c.membroId}).</p>
-    <div class="linha"><span>${marcarOpcao("Membro", !ehCongregado)}</span><span>${marcarOpcao("Congregado", ehCongregado)}</span></div>
-    <p>Nesta Igreja desde ${c.dataAdmissao ? escaparHtmlEbd(c.dataAdmissao.split("-").reverse().join("/")) : "____/____/______"}, por se achar em: <strong>${situacaoRotulo}</strong>.</p>
+    <p>Apresentamos à Igreja em <strong>${escaparHtmlEbd(c.destino) || "______________________"}</strong> o(a) portador(a) desta carta o(a) Sr(a). <strong>${escaparHtmlEbd(c.nome)}</strong> (${situacao ? "Cartão de Membro" : "matrícula"} nº ${c.membroId}).</p>
+    ${situacao ? `<div class="linha"><span>${marcarOpcao("Membro", situacao.membro)}</span><span>${marcarOpcao("Congregado", !situacao.membro)}</span></div>
+    <p>Nesta Igreja desde ${c.dataAdmissao ? escaparHtmlEbd(c.dataAdmissao.split("-").reverse().join("/")) : "____/____/______"}, por se achar em: <strong>${escaparHtmlEbd(situacao.rotulo)}</strong>.</p>`
+    : `<p>Situação nesta Igreja: <strong>cadastro em atualização</strong>.</p>`}
     <p>Nós o(a) recomendamos que recebais no Senhor, como usam os Santos.</p>
     <div class="linha">
       <span><strong>Função:</strong> ${escaparHtmlEbd(c.funcao) || "—"}</span>
@@ -1209,7 +1219,7 @@ function renderizarImpressaoCarta(c) {
     </div>
     ${c.declaracaoCiencia ? `<p class="decl">${escaparHtmlEbd(c.declaracaoCiencia)}</p>` : ""}
     ${(c.motivoSaida || c.destino) ? `<p class="obs"><strong>OBS:</strong> ${escaparHtmlEbd(c.motivoSaida) || ""}</p>` : ""}
-    <div class="rodape"><div>Pastor Congregacional</div><div>Secretário Local(a)</div></div>
+    ${recomendacao ? `<p class="validade">Emitida pelo sistema da IEADESPA. Vale sem assinatura.</p>` : `<div class="rodape"><div>Pastor Congregacional</div><div>Secretário Local(a)</div></div>`}
     <p class="validade">${c.dataValidade ? `VALIDADE: até ${escaparHtmlEbd(c.dataValidade.split("-").reverse().join("/"))}` : (c.tipo === "MUDANCA" ? "" : "VALIDADE: 30 dias a partir da data de emissão")}</p>
   </div></body></html>`);
   w.document.close();

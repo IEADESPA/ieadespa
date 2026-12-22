@@ -41,6 +41,10 @@ const CARENCIA_SQL = `(CEIRecusouEm IS NULL AND Status = 'JULGADO' AND Resultado
 // MembroReferencia na consulta de quem chama; as colunas do processo ficam sem alias, como no CONDICAO_SQL_ATIVO.
 const foraDaReadmissao = (m) => `NOT (ISNULL(Resultado, '') = 'EXCLUSAO' AND ISNULL(DataConclusao, '99991231') < ISNULL(${m}.DataAdmissao, '19000101'))`;
 
+// A pessoa de alias `m` (MembroReferencia) está sob disciplina agora? A mesma pergunta do membrosSobDisciplina, para uma pessoa só, dentro da consulta de quem chama.
+const SOB_DISCIPLINA_SQL = (m) => `CASE WHEN EXISTS (SELECT 1 FROM ProcessosDisciplinares LEFT JOIN TiposPenalidade tp ON tp.PenalidadeId = ProcessosDisciplinares.PenalidadeId
+  WHERE ProcessosDisciplinares.MembroId = ${m}.MembroId AND ${CONDICAO_SQL_ATIVO} AND ${foraDaReadmissao(m)}) THEN 1 ELSE 0 END`;
+
 async function membrosSobDisciplina(pool) {
   const result = await pool.request().query(
     `SELECT DISTINCT ProcessosDisciplinares.MembroId AS MembroId
@@ -69,4 +73,4 @@ async function membrosSobDisciplinaDesde(pool) {
   return new Map(result.recordset.map(r => [r.MembroId, r.Desde]));
 }
 
-module.exports = { CONDICAO_SQL_ATIVO, CARENCIA_SQL, foraDaReadmissao, membrosSobDisciplina, membrosSobDisciplinaDesde };
+module.exports = { CONDICAO_SQL_ATIVO, CARENCIA_SQL, SOB_DISCIPLINA_SQL, foraDaReadmissao, membrosSobDisciplina, membrosSobDisciplinaDesde };

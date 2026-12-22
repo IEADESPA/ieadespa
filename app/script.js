@@ -46,7 +46,7 @@ const AJUDA_POR_ABA = {
   "meupainel:perfil": "Sua página inicial: o painel do dia (pendências que precisam de você) e os módulos que você tem permissão de acessar.",
   "meupainel:dados": "Seus dados cadastrais. Pedidos de correção passam pela Secretaria — não é edição direta.",
   "meupainel:credencial": "Sua Identidade Eclesiástica digital com o QR: quem lê vê a sua situação de agora. Baixe o PDF ou peça a impressão à Secretaria Geral (gratuita).",
-  "meupainel:cartas": "Solicite a sua Carta de Recomendação: ela sai na hora e vale por 30 dias. A carta de mudança e o Atestado de Trânsito Supletivo não saem pelo aplicativo.",
+  "meupainel:cartas": "Tire a sua Carta de Recomendação quando precisar: ela sai na hora, sem ninguém liberar, com a sua situação de hoje, e vale por 30 dias. A carta de mudança e o Atestado de Trânsito Supletivo não saem pelo aplicativo.",
   "meupainel:tarefas": "Fluxos de aprovação que estão parados esperando por você, de qualquer módulo do sistema.",
   "meupainel:minhaformacao": "Suas trilhas de formação, o progresso e a validade de cada certificado — com o QR/código pra quem quiser conferir a autenticidade, sem login.",
   "meupainel:seguranca": "Veja onde sua conta está logada e, se tiver algum papel de Liderança, delegue temporariamente pra outra pessoa sem precisar emprestar sua senha.",

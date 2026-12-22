@@ -33,7 +33,8 @@ async function chamar(h, { metodo = "GET", ligado = {}, query = {}, corpo, token
 const C = "Central E2E", V = "Vila Nova E2E";
 const TES_C = () => LIDER(3001, ["financeiro"], [C]);          // tesoureiro local da Central
 const TES_V = () => LIDER(3002, ["financeiro"], [V]);          // tesoureiro local da Vila Nova
-const TES_G = () => GERAL(1002, ["financeiro"]);               // Tesouraria geral
+const TESOUREIRO_GERAL = 4302;
+const TES_G = () => GERAL(TESOUREIRO_GERAL, ["financeiro"]);   // Tesouraria geral (o papel "Tesoureiro", GLOBAL)
 const PDF = Buffer.from("%PDF-1.4 nota fiscal e2e").toString("base64");
 const contar = async () => ({ saidas: await escalar("SELECT COUNT(*) FROM SaidasTesouraria"), avisos: await escalar("SELECT COUNT(*) FROM SaidaAvisosVoluntario") });
 const falhaSql = async (texto, p) => { try { await q(texto, p); return null; } catch (e) { return String(e.message || e); } };
@@ -42,6 +43,10 @@ const falhaSql = async (texto, p) => { try { await q(texto, p); return null; } c
   const pool = await obterPool();
   const c1 = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = @n", { n: C });
   const hoje = hojeBr();
+  // A Tesouraria geral do roteiro (TES_G) é uma pessoa com o papel "Tesoureiro" (GLOBAL, "financeiro") no banco. Até a migração 303 (#142, 09/12/2026)
+  // era o Secretário Geral do cenário (a 1002); desde ela ele só VÊ o Financeiro ("financeiro_ver"), e quem lança, fecha e paga é o Tesoureiro (a #205).
+  await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro) VALUES (${TESOUREIRO_GERAL}, N'Tesoureiro Geral E2E43', @c, 'ATIVO', 'EM_COMUNHAO');
+    INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) SELECT ${TESOUREIRO_GERAL}, PapelId, 'GLOBAL', NULL FROM Papeis WHERE Nome = N'Tesoureiro' AND Nivel = 'GLOBAL'`, { c: c1 });
 
   console.log("== a migração 155 (a parte do dinheiro do voluntário) ==");
   ok((await escalar("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Fornecedores') AND name = 'MembroId' AND is_nullable = 1")) === 1, "Fornecedores.MembroId existe e é opcional");
@@ -162,7 +167,7 @@ const falhaSql = async (texto, p) => { try { await q(texto, p); return null; } c
   const r1 = await motor.avaliarRegras(pool, { chaves: ["TESOURARIA_VOLUNTARIO_PAGO"] });
   const nots = await q("SELECT DestinatarioMembroId d FROM Notificacoes WHERE RegraChave = 'TESOURARIA_VOLUNTARIO_PAGO'");
   const destinos = nots.map((x) => Number(x.d));
-  ok(r1.criadas >= 1 && destinos.includes(1002) && !destinos.includes(3001), "vai à Tesouraria geral (financeiro, nível Global), não ao tesoureiro local", destinos);
+  ok(r1.criadas >= 1 && destinos.includes(TESOUREIRO_GERAL) && !destinos.includes(3001), "vai à Tesouraria geral (financeiro, nível Global), não ao tesoureiro local", destinos);
   const r2 = await motor.avaliarRegras(pool, { chaves: ["TESOURARIA_VOLUNTARIO_PAGO"] });
   ok(r2.criadas === 0, "rodar de novo no mesmo mês não repete o aviso", r2);
 

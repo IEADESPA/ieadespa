@@ -155,6 +155,9 @@ class Request {
 // a conexão presa segurou as travas por mais de 1 hora). `_acquiredConnection` e `parent.release` são os do driver: fechar a conexão faz o banco
 // desfazer a transação (aqui, um rollback na fila da ponte, depois do pedido em curso), e o pool descarta a conexão fechada. Como no driver, o pedido
 // guarda em `parent` a transação (ou o pool) e a transação avisa "commit" só no commit que gravou: o auth.js marca a sessão derrubada só aí (a #200).
+// A transação que não começou ou já fechou (commit ou rollback) recusa o commit e o rollback com ENOTBEGUN, antes do EREQINPROG, sem ir à ponte e sem
+// avisar "commit", como o `_commit` e o `_rollback` do driver (a #205, o M1 do portão do #203; prova: e2e-205-simulador-transacao.js). Antes, a ponte
+// respondia "ok" sem transação: o fecho dobrado passava calado, e o commit perdido de uma transação velha gravava a nova (a ponte tem uma conexão só).
 class Transaction extends EventEmitter {
   constructor(pool) { super(); this.__transacao = true; this._pool = pool; this.parent = pool; this._ponte = obterPonte(); this._emCurso = false; this._acquiredConnection = null; }
   async begin() {
@@ -162,7 +165,10 @@ class Transaction extends EventEmitter {
     const r = await this._ponte.enviar({ op: "begin" }); if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero);
     this._acquiredConnection = { close: () => { this._acquiredConnection = null; this._ponte.enviar({ op: "rollback" }); } };
   }
-  _livre(acao) { if (this._emCurso) throw new ErroSql(`Can't ${acao} transaction. There is a request in progress.`, undefined, "EREQINPROG"); }
+  _livre(acao) {
+    if (!this._acquiredConnection) throw new ErroSql("Transaction has not begun. Call begin() first.", undefined, "ENOTBEGUN");
+    if (this._emCurso) throw new ErroSql(`Can't ${acao} transaction. There is a request in progress.`, undefined, "EREQINPROG");
+  }
   async commit() { this._livre("commit"); const r = await this._ponte.enviar({ op: "commit" }); this._acquiredConnection = null; if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero); this.emit("commit"); }
   async rollback() { this._livre("rollback"); const r = await this._ponte.enviar({ op: "rollback" }); this._acquiredConnection = null; if (!r.ok) throw new ErroSql(r.erro.mensagem, r.erro.numero); }
 }

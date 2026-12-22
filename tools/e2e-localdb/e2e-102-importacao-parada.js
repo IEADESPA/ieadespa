@@ -138,13 +138,16 @@ async function principal() {
   ok((await R(tok.geral())).body.descartadaPeloPrazo === null && await travadas(), "a tela não explica a descartada à mão; as matrículas continuam travadas");
 
   console.log("== 2. parada com gente importada ==");
-  // a linha 6 repete a matrícula (e a pessoa) da linha 2: entra com número novo, no fim da fila, e falta junto com as outras; a linha 7 falta e não vem no
-  // arquivo do resto (caso 3)
+  // a linha 6 repete a matrícula (e a pessoa: o mesmo CPF) da linha 2: entra com número novo, no fim da fila, e falta junto com as outras; a linha 7 falta e
+  // não vem no arquivo do resto (caso 3). O nome da 6 é outro jeito de escrever o do Caio: desde a #124 (04/12/2026) o nome completo igual fica de fora
   const LINHAS_B = [pessoa(992101, "Caio Entrou E2E102"), pessoa(992102, "Dora Entrou E2E102"), pessoa(992103, "Eva Faltou E2E102"), pessoa(992104, "Fábio Faltou E2E102"),
-    pessoa(992101, "Caio Entrou E2E102"), pessoa(992105, "Gil Faltou E2E102")];
+    pessoa(992101, "Caio Mendes Entrou E2E102"), pessoa(992105, "Gil Faltou E2E102")];
   const ARQ_B = arquivo(LINHAS_B);
   const pB = await R(tok.geral(), { metodo: "POST", acao: "previa", corpo: { nomeArquivo: "parada-b.csv", texto: ARQ_B } });
   const idB = pB.body.importacaoId;
+  const l6B = await um("SELECT Acao, NumeroNovo, MotivoNumero, RepetidaLinha FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @i AND Linha = 6", { i: idB });
+  ok(l6B && l6B.Acao === "NOVA" && l6B.NumeroNovo === true && l6B.MotivoNumero === "REPETIDA_NO_ARQUIVO" && l6B.RepetidaLinha === 2,
+    "a linha 6 entra com número novo, como possível repetida da linha 2 (a mesma matrícula e o mesmo CPF)", l6B);
   await R(tok.geral(), { metodo: "POST", acao: "confirmar", corpo: { importacaoId: idB } });
   const lote = await db.importarLote(pool, { membroId: 9920 }, idB, { tamanho: 2 });
   ok(lote.sucesso === true && lote.importadas === 2 && lote.restantes === 4 && lote.concluida === false, "um lote de 2 entrou e a importação parou (faltam 4)", lote);
@@ -192,7 +195,7 @@ async function principal() {
   const e3 = (await R(tok.geral())).body;
   ok(e3.feita === true && e3.importacao && e3.importacao.importacaoId === idB && e3.resto && e3.resto.de === idB && e3.resto.faltaram === 4 && e3.resto.possivel === true
     && e3.resto.aberto === false && e3.resto.feito === null && e3.resto.linhas.map((l) => `${l.linha}:${l.nome}`).join(",")
-      === "4:Eva Faltou E2E102,5:Fábio Faltou E2E102,6:Caio Entrou E2E102,7:Gil Faltou E2E102", "o estado diz QUAIS linhas faltaram (só a linha e o nome) e que o resto pode ser feito", e3.resto);
+      === "4:Eva Faltou E2E102,5:Fábio Faltou E2E102,6:Caio Mendes Entrou E2E102,7:Gil Faltou E2E102", "o estado diz QUAIS linhas faltaram (só a linha e o nome) e que o resto pode ser feito", e3.resto);
   const comum = await R(tok.geral2(), { metodo: "POST", acao: "previa", corpo: { nomeArquivo: "parada-b.csv", texto: ARQ_B } });
   ok(comum.status === 409 && comum.body.mensagem === MSG.JA_IMPORTADO, "a prévia comum continua recusada (uma vez só)", comum.body);
   let lixoResto = true;

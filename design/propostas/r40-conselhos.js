@@ -38,7 +38,7 @@ function r40ConsCli(p, cel) {
   const regras = r31Fatos(p, [['Para abrir', ['Na 1ª chamada: metade mais um', '32 de 62 cadeiras']], ['Meia hora depois', 'Na 2ª chamada: com quantos vierem'], ['Para decidir', 'A maioria dos votos de quem está presente'], ['Faltas', '3 seguidas sem justificativa tiram a cadeira']], cel);
   const form = r32Car(p, 'O nome', '', r40Form(nome, r20Nota(p, 'A sigla CLI está em muitos lugares do sistema: por isso não muda.'), r21Ouro(p, 'Guardar', 'check', cel ? 44 : 42)), cel);
   const est = r32Car(p, 'As regras da CLI', `<span style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:${p.suave}">${ic('cadeado', p.suave, 14, 2)}pelo Estatuto</span>`, regras, cel);
-  const porque = r16aAviso(p, '<strong>O quórum e as faltas da CLI estão no Estatuto.</strong> Aqui eles só se leem. Mudam quando a Assembleia mudar o Estatuto. Na Assembleia Geral é igual.');
+  const porque = r16aAviso(p, cel ? '<strong>Estas regras estão no Estatuto.</strong> Aqui só se leem. Na Assembleia Geral é igual.' : '<strong>O quórum e as faltas da CLI estão no Estatuto.</strong> Aqui eles só se leem. Mudam quando a Assembleia mudar o Estatuto. Na Assembleia Geral é igual.');
   if (cel) return r40Cel(p, 'CLI', `${form}${est}${porque}`, 1);
   const tit = r18Tit(p, 'Câmara de Liderança Institucional', '62 cadeiras · as cadeiras se põem na tela da CLI, como hoje', m8Linha(p, 'Voltar', 'voltar'));
   return r40Tela(p, 'orgaos', 'Conselhos e regras', `${tit}${r17Dois(form, r18Col(est, porque), '1fr 1.15fr')}`, ['Conselhos e regras', 'CLI']);

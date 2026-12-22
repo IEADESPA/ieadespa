@@ -38,6 +38,10 @@ async function cultosLocal(largura) {
   ok(t.includes("Vila Nova: domingo, 8h30"), `${rot}: o texto do site aparece`, t.slice(0, 300));
   // o pedido recusado e o motivo (o notebook mostra na linha do culto)
   ok(t.includes("pedido recusado: a hora vale para todas as congregações"), `${rot}: o pedido recusado mostra o motivo`, t.slice(0, 600));
+  // os textos que só o notebook tinha (#204): os cultos que não aparecem aqui, de onde vêm os domingos e de quem é o culto com pedido esperando
+  ok(t.includes("O culto de oração de quarta é só da Sede e não aparece aqui."), `${rot}: o culto que não aparece aqui, e por quê`, t.slice(0, 900));
+  ok(await visivel(s.page, `${CULTOS} .etiq, ${CULTOS} span`, "veio da Geral"), `${rot}: os domingos dizem "veio da Geral"`);
+  ok(t.includes("Culto de doutrina · só das congregações"), `${rot}: o culto com pedido esperando diz que é só das congregações`, t.slice(0, 900));
   ok(!(await visivel(s.page, `${CULTOS} .vendo`, "~Vendo")), `${rot}: sem o "Vendo:" (a congregação só tem a dela)`);
   await rolarPara(s.page, `${CULTOS} .site .faixa`, "ieadespa");
   await foto(s, "cultos-local-site");
@@ -53,6 +57,7 @@ async function cultosGeral(largura) {
   ok(await menu(s.page, "Cultos e pontos"), `${rot}: o menu abre os cultos`);
   await s.page.waitForSelector(CULTOS, { timeout: 10000 }).catch(() => null);
   ok(await visivel(s.page, `${CULTOS} .vendo strong`, "Sede"), `${rot}: o "Vendo:" aparece, com a Sede`);
+  ok(limpo(await textoTela(s.page)).includes("Culto de doutrina · só da Sede"), `${rot}: o culto com pedido esperando diz que é só da Sede`);
   await foto(s, "cultos-geral-vendo");
   ok(await escolherVendo(s.page, CULTOS, "Vila Nova"), `${rot}: escolhe Vila Nova no "Vendo:"`);
   ok(pediu(s.estado, "/estrutura-agenda/congregacao/7"), `${rot}: os cultos pedem Vila Nova ao servidor`);
@@ -231,6 +236,7 @@ async function semCargo(largura) {
   await s.page.waitForSelector(".sv.estrutura .sem-cargo", { timeout: 10000 }).catch(() => null);
   const t = limpo(await textoTela(s.page));
   ok(t.includes("Os acessos sem cargo hoje") && t.includes("Lia Teste") && t.includes("Vila Nova · até 31/12"), `${rot}: a lista dos acessos sem cargo de hoje`, t.slice(-500));
+  ok(/Até · no máximo \d{2}\/\d{2}/.test(t), `${rot}: o "Até" diz a data máxima, como no notebook (#204)`, t.match(/Até.{0,30}/)?.[0]);
   ok(await clicar(s.page, ".sv.estrutura .sem-cargo .hoje button", "Tirar"), `${rot}: "Tirar" aparece`);
   ok(await clicar(s.page, ".sv.estrutura .sem-cargo .hoje button", "Tirar agora"), `${rot}: pede a confirmação na linha ("Tirar agora")`);
   await calmo(s.page);
@@ -579,6 +585,25 @@ async function longosAcessos(largura) {
 }
 async function longosOutras(largura) {
   if (largura !== 360) return;
+  // a virada do ano, com o "Pôr o novo ›" ao lado do nome, e quem chegou numa junção (#204, M-1 da reconferência do #190). Na virada, primeiro
+  // com os nomes comuns: o "Pb. Caio Pereira dos Santos não continua · sai em 31/12" já cortava
+  for (const [rot, abreVirada] of [["virada (nomes comuns)", () => abre("geral", 360, { dezembro: true })], ["virada", () => abreLongo("geral", { dezembro: true })]]) {
+    const s = await abreVirada();
+    await semCorte(s, rot, toca(s, ".painel button.aviso", "~A diretoria geral de 2027"));
+    ok(limpo(await textoTela(s.page)).includes("não continua · sai em 31/12"), `nomes compridos, ${rot}: o "sai em 31/12" de quem não continua`);
+    await rolarPara(s.page, ".sv.estrutura .virada h2", "Área 2");
+    await foto(s, rot === "virada" ? "longos-virada" : "virada-lista");
+    await semCorte(s, `${rot}, os pastores de área`, toca(s, ".virada .filtro button", "Pastores de área"));
+    await fim(s, `nomes compridos, ${rot}`);
+  }
+  {
+    const s = await abreLongo("local", { chegaram: true });
+    ok(await menu(s.page, "Ficha da congregação"), "nomes compridos, quem chegou: o menu abre a ficha");
+    await semCorte(s, "quem chegou", toca(s, "button", "Ver quem chegou"));
+    await rolarPara(s.page, ".sv.estrutura .chegaram h2", "Os 2");
+    await foto(s, "longos-chegaram");
+    await fim(s, "nomes compridos, quem chegou");
+  }
   const telas = [["geral", "cargos vagos (Geral)", (s) => toca(s, ".painel button.abre", "")()],
     ["geral", "áreas e números", (s) => menu(s.page, "Áreas e números")], ["area", "ficha da área", (s) => menu(s.page, "Ficha da área")],
     ["geral", "cultos (Geral)", (s) => menu(s.page, "Cultos e pontos")], ["area", "cultos (área)", (s) => menu(s.page, "Cultos e pontos")],

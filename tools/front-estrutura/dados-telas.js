@@ -24,7 +24,9 @@ function cultos(id) {
     temAgenda: true, valeDesde: "2026-09-06",
     padrao: [padrao("dom-ebd", 0, "08:30", "Escola Bíblica Dominical", "TODAS"),
       padrao("ter-oracao", 2, "19:30", "Culto de oração", "CONG", { recusa: { resumo: "passar para as 19h", motivo: "a hora vale para todas as congregações", em: "2026-09-10" } }),
-      padrao("qui-ensino", 4, "19:30", "Culto de ensino", "TODAS", { pedido: { pedidoId: 41, oQue: "HORA", etiqueta: "pediu 20h", resumo: "passar para as 20h", pedidoEm: "2026-09-28" } })],
+      padrao("qui-ensino", 4, "19:30", "Culto de ensino", "TODAS", { pedido: { pedidoId: 41, oQue: "HORA", etiqueta: "pediu 20h", resumo: "passar para as 20h", pedidoEm: "2026-09-28" } }),
+      // só da Sede ou só das congregações, com o pedido esperando: a etiqueta do celular mostra o pedido, e a linha de baixo diz de quem é o culto (#204)
+      padrao("sex-doutrina", 5, "19:30", "Culto de doutrina", id === 1 ? "SEDE" : "CONG", { pedido: { pedidoId: 42, oQue: "HORA", etiqueta: "pediu 19h", resumo: "passar para as 19h", pedidoEm: "2026-09-29" } })],
     fora: [{ dia: 3, nome: "Culto de oração" }],
     mes: MES, proximos: [MES], fds: null, ceiaAvulsa: null,
     acrescentados: [{ id: 61, dia: 6, hora: "19:00", nome: "Culto de jovens", repete: "1", repeteTexto: "no 1º sábado", criadoEm: "2026-08-20" }],
@@ -194,10 +196,12 @@ function dezembro(nivel, p) {
 const linhaVirada = (chave, lugarTipo, lugarId, numero, titulo, sub, estado, mandatoId) => ({ chave, lugarTipo, lugarId, numero, titulo, sub, estado,
   marcada: estado === "A_MANDAR", podeMarcar: estado === "A_MANDAR", mandatoId, porONovo: null });
 const VIRADA = { hoje: "2026-12-17", ano: 2027, deAno: 2026,
-  numeros: { dirigentes: { continuam: 1, total: 2 }, pastores: { continuam: 1, total: 1 }, paraPor: 1, aMandar: { total: 2, dirigentes: 1, pastores: 1 }, dias: 14 },
-  areas: [{ id: 2, nome: "Área 2", continuam: 1, total: 2, linhas: [
+  numeros: { dirigentes: { continuam: 1, total: 3 }, pastores: { continuam: 1, total: 1 }, paraPor: 2, aMandar: { total: 2, dirigentes: 1, pastores: 1 }, dias: 14 },
+  areas: [{ id: 2, nome: "Área 2", continuam: 1, total: 3, linhas: [
     linhaVirada("c7", "CONGREGACAO", 7, 7, "7 · Vila Nova", "Pr. Abel Teste · continua em 2027", "A_MANDAR", 9101),
-    linhaVirada("c9", "CONGREGACAO", 9, 9, "9 · Monte Sião", "Pb. Caio Teste não continua · sai em 31/12", "NAO_CONTINUA", 9102)] }],
+    linhaVirada("c9", "CONGREGACAO", 9, 9, "9 · Monte Sião", "Pb. Caio Teste não continua · sai em 31/12", "NAO_CONTINUA", 9102),
+    { ...linhaVirada("c12", "CONGREGACAO", 12, 12, "12 · Cidade Jardim", "Pb. Caio Pereira dos Santos não continua · sai em 31/12", "NAO_CONTINUA", 9104),
+      porONovo: { cargoId: 1, posicao: 1, lugarTipo: "CONGREGACAO", lugarId: 12, rotulo: "Dirigente", lugarNome: "Cidade Jardim", vagoDesde: null, inicio: "2027-01-01" } }] }],
   pastores: { continuam: 1, total: 1, linhas: [linhaVirada("a2", "AREA", 2, null, "Área 2", "Pr. Elias Teste · continua em 2027", "A_MANDAR", 9103)] } };
 
 // a 2ª parte do I-3 do portão (#163): quem já tem cargo no "Pôr no cargo", os pontos da congregação no ponto novo, quem chegou numa

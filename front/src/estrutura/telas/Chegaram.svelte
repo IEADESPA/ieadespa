@@ -104,5 +104,7 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .txt small { font-size: 12px; color: var(--sv-suave); }
+  /* no celular, o nome comprido quebra em vez de cortar com "…" (#204) */
+  .celular .txt strong { white-space: normal; overflow-wrap: anywhere; }
   @media (max-width: 1000px) { .dois { grid-template-columns: minmax(0, 1fr); } }
 </style>

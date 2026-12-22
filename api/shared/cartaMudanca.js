@@ -22,10 +22,10 @@ const juntarComE = (lista) => (lista.length <= 1 ? lista.join("") : `${lista.sli
 const oPaiOuAMae = (sexo) => porSexo(sexo, "o pai", "a mãe", "o responsável");
 const doPaiOuDaMae = (sexo) => porSexo(sexo, "do pai", "da mãe", "do responsável");
 
-/** o endereço da página do QR (fatia 2: a página pública da carta): a URL que o QR leva (com o selo longo) e o endereço curto do rodapé */
+/** o endereço da página do QR (app/carta.html, servida em /carta pelo app/staticwebapp.config.json): a URL que o QR leva (com o selo longo) e o endereço curto do rodapé */
 function enderecoPadrao() {
   const base = urlPublicaBase();
-  return { url: (protocolo, selo) => `${base}/carta.html?p=${encodeURIComponent(protocolo)}&s=${encodeURIComponent(selo)}`,
+  return { url: (protocolo, selo) => `${base}/carta?p=${encodeURIComponent(protocolo)}&s=${encodeURIComponent(selo)}`,
     curto: `${base.replace(/^https?:\/\//, "")}/carta` };
 }
 

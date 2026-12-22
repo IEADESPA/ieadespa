@@ -355,6 +355,19 @@ if (typeof describe === "function") {
       expect(ler("conferir-termo.js")).toMatch(/fetch\("\/api\/conferir-termo\/"/);
     });
 
+    // FASE 10, Membros, fatia 2 da #78 (r31-qr) — a página pública que o QR da carta de mudança abre, no endereço curto /carta: as mesmas regras
+    test("carta.html e carta.js (o QR da carta de mudança): só o próprio script, nada em linha, a resposta só por textContent, e /carta serve a página", () => {
+      const tags = tagsDoHtml(ler("carta.html"));
+      expect(tags.filter(t => t.nome === "script").map(t => t.attrs.find(a => a.nome === "src").valor)).toEqual(["carta.js"]);
+      expect(tags.filter(t => t.nome === "style")).toEqual([]);
+      expect(tags.filter(t => t.attrs.some(a => a.nome === "style" || /^on/.test(a.nome) || /^data-on-/.test(a.nome)))).toEqual([]);
+      expect(tags.some(t => t.nome === "meta" && t.attrs.some(a => a.nome === "name" && a.valor === "robots"))).toBe(true);
+      expect(analisarScript("carta.js", ler("carta.js")).problemas || []).toEqual([]);
+      expect(ler("carta.js")).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML|document\.write|eval\(|new Function|localStorage|sessionStorage|document\.cookie/);
+      expect(JSON.parse(ler("staticwebapp.config.json")).routes.find(r => r.route === "/carta")).toMatchObject({ rewrite: "/carta.html" });
+      expect(ler("service-worker.js")).toContain('url.pathname === "/carta" ||');
+    });
+
     // FASE 10, Financeiro, parte 10 (#127) — a página pública que o QR do recibo do repasse e o de cada folha do mural abrem: as mesmas regras
     test("conferir-financeiro.html e .js (o QR do recibo e da folha do mural): só o próprio script e conferir.css, nada em linha, a resposta só por textContent", () => {
       const html = ler("conferir-financeiro.html");

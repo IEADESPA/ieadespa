@@ -214,8 +214,7 @@ describe("papéis e funcionalidades definem o que TODOS os cargos podem: exigem 
     expect([401, 403]).not.toContain(r.status);
   });
   test("os demais catálogos continuam com a permissão do cadastro ('pessoas')", async () => {
-    quando(/COUNT\(\*\) AS Total FROM MembroReferencia WHERE CongregacaoId/, [{ Total: 0 }]);
-    const r = await chamar(hCatalogos, { metodo: "DELETE", token: lideranca({ permissoes: ["pessoas"] }), ligado: { catalogo: "congregacoes", id: "3" } });
+    const r = await chamar(hCatalogos, { metodo: "DELETE", token: lideranca({ permissoes: ["pessoas"] }), ligado: { catalogo: "situacoes", id: "3" } });
     expect([401, 403]).not.toContain(r.status);
   });
 });

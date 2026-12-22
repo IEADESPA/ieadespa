@@ -95,6 +95,7 @@
       <div class="form">
         <Opcoes rotulo="Material" valor={material} onescolher={(v) => (material = v)} opcoes={[{ valor: "PAPEL", rotulo: "Papel" }, { valor: "PVC", rotulo: "PVC" }]} />
         <Opcoes rotulo="Impressão" valor={frenteVerso ? "fv" : "f"} onescolher={(v) => (frenteVerso = v === "fv")} opcoes={[{ valor: "f", rotulo: "Só frente" }, { valor: "fv", rotulo: "Frente e verso" }]} />
+        {#if c.semFoto}<Aviso tom="alerta"><strong>Esta pessoa está sem foto.</strong> A carteirinha sai com as iniciais no lugar da foto. Dá para imprimir assim mesmo.</Aviso>{/if}
         <div class="botoes"><Botao tipo="texto" onclick={() => (modo = "")}>Cancelar</Botao><Botao tipo="ouro" icone="check" ocupado={enviando} onclick={imprimir}>Imprimir a desta pessoa</Botao></div>
       </div>
     {:else if modo === "segunda"}

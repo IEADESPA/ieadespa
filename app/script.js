@@ -54,8 +54,8 @@ const AJUDA_POR_ABA = {
   pessoas: "Cadastro de membros — a lista respeita seu escopo (só aparece quem está sob sua responsabilidade territorial).",
   reunioes: "Abrir/encerrar sessão de qualquer órgão (Assembleia, CLI, Diretoria...), registrar presença e ver o histórico de reuniões.",
   cartas: "Gestão administrativa das Cartas de Trânsito solicitadas pelos membros — emitir, cancelar, baixar PDF.",
-  orgaos: "Composição e assentos dos órgãos centrais e regionais.",
-  estrutura: "Hierarquia territorial (Área, Região, Quadrante, Distrito) e o cadastro de Congregações.",
+  orgaos: "Cadastro dos órgãos gerais (quórum e faltas) e as cadeiras de quem participa deles.",
+  estrutura: "As congregações e as áreas: a ficha, os cultos, a diretoria, os termos de posse e os acessos dos cargos.",
   catalogos: "Catálogos usados em vários módulos (cargos, prazos, status) — mudar aqui afeta o sistema inteiro.",
   permissoes: "Quem tem acesso à Secretaria, com qual papel e qual escopo territorial.",
   consagracoes: "Esteira de consagração ministerial — do protocolo até a aprovação final.",
@@ -1760,7 +1760,7 @@ const MODULOS = {
   // o Cuidado Pastoral (v7.11) não faz parte do desenho de Membros: ganhou o cartão dele (a mesma tela e a mesma permissão)
   cuidadopastoral: { titulo: "Cuidado Pastoral", icone: "coracao", resumo: "Acompanhamentos, visitas e pedidos de oração", abaEntrada: "cuidadopastoral", abas: ["cuidadopastoral"] },
   // FASE 10 (02/12/2026): a Estrutura nova (rodadas 32 a 35) entra pela aba "estrutura" em Svelte (casca.js, abrirEstruturaSvelte); Órgãos e Catálogos seguem como hoje
-  territorio: { titulo: "Estrutura", icone: "mapa", resumo: "Congregações, áreas, regiões e órgãos", abaEntrada: "estrutura", abas: ["estrutura", "orgaos", "catalogos"] },
+  territorio: { titulo: "Estrutura", icone: "mapa", resumo: "Congregações, áreas e cargos", abaEntrada: "estrutura", abas: ["estrutura", "orgaos", "catalogos"] },
   orgaosCentrais: { titulo: "Órgãos Centrais", icone: "banco", resumo: "Reuniões e atas dos órgãos gerais", abaEntrada: "reunioes", abas: ["reunioes"] },
   orgaosRegionais: { titulo: "Órgãos Regionais", icone: "bussola", resumo: "Reuniões dos órgãos das áreas", abaEntrada: "reunioes", abas: ["reunioes"] },
   eclesiastica: { titulo: "Vida Eclesiástica", icone: "igreja", resumo: "Consagrações, AFM, votações e arquivos", abaEntrada: "consagracoes", abas: ["consagracoes", "afm", "enquetes", "arquivos", "identidade"] },

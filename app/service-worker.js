@@ -134,7 +134,11 @@
 // v122 (16/12/2026): o M-2 do portão da Estrutura: no index.html, Órgãos e Catálogos do menu do módulo só para a Geral (so-geral).
 // v123 (16/12/2026): a main de 16/12 (o Membros e o Financeiro no celular, a v119; a migração 191) mesclada no ramo da Estrutura (a v122): os dois
 // lados mudaram a casca (o style.css da main; o index.html do ramo). Acima da v122 do ramo, para não colidir.
-const CACHE_NOME = "ieadespa-app-shell-v123";
+// v124 (22/12/2026): #196, os restos do sistema antigo saíram da Estrutura (o botão antigo, os órgãos locais, os níveis e o formulário grande das
+// congregações): index.html, script.js, casca.js, catalogos-estrutura.js, meus-dados.js, reunioes.js, distritos.js e territorio.js mudaram junto.
+// v128 (22/12/2026): as despesas da congregação (#137): o ícone do clipe (modulos/casca.js) e o script.js. A v125 (entrada), a v126 (carta) e a v127
+// (batismo) têm dono em outros ramos.
+const CACHE_NOME = "ieadespa-app-shell-v128";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

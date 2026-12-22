@@ -134,9 +134,13 @@ describe("pôr no cargo (POST mandatos) e a busca de quem toma posse (GET candid
     expect(c.res.status).toBe(200);
     expect(c.res.body).toEqual({ sucesso: true, lista: [{ membroId: 5, nome: "Marcos Vieira" }] });
     expect(db.candidatos.mock.calls[0][2]).toEqual({ cargoId: 4, lugarTipo: "CONGREGACAO", lugarId: 2, busca: "Ma" });
+    // ninguém da congregação com esse nome: a frase de quem é de outra vai junto (só quando o banco a manda)
+    db.candidatos.mockResolvedValueOnce({ lista: [], deFora: ["Lia é membro de Monte Sião. Para este cargo, transfira primeiro para Vila Nova."] });
+    const fora = await chamar({ acao: "candidatos", query: { cargoId: "4", lugarTipo: "CONGREGACAO", lugarId: "2", busca: "Lia" }, token: tok.local() });
+    expect(fora.res.body).toEqual({ sucesso: true, lista: [], deFora: ["Lia é membro de Monte Sião. Para este cargo, transfira primeiro para Vila Nova."] });
     const lixo = await chamar({ acao: "candidatos", query: { cargoId: "x", lugarTipo: "CONGREGACAO", lugarId: "2" }, token: tok.local() });
     expect(lixo.res.status).toBe(400);
-    expect(db.candidatos).toHaveBeenCalledTimes(1);
+    expect(db.candidatos).toHaveBeenCalledTimes(2);
   });
   test("método trocado: 405", async () => {
     expect((await chamar({ metodo: "GET", acao: "mandatos", token: tok.local() })).res.status).toBe(405);

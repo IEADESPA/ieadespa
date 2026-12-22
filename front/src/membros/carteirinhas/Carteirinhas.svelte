@@ -13,6 +13,7 @@
   import Opcoes from "../../comum/Opcoes.svelte";
   import Pilulas from "../../comum/Pilulas.svelte";
   import Avatar from "../../comum/Avatar.svelte";
+  import Chip from "../../comum/Chip.svelte";
   import Campo from "../../comum/Campo.svelte";
   import CartaoFisico from "./CartaoFisico.svelte";
   import { imprimirCartoes } from "./imprimir";
@@ -37,7 +38,7 @@
   let aba = $state<"modelos" | "imprimir" | "bloqueadas">("modelos");
   const LOTE = 20;
   // depois da impressora: quais saíram certas (só essas são registradas)
-  let conferindo = $state<{ cartoes: { membroId: number; nome: string }[]; saiu: Set<number>; material: Material; frenteVerso: boolean } | null>(null);
+  let conferindo = $state<{ cartoes: { membroId: number; nome: string; semFoto: boolean }[]; saiu: Set<number>; material: Material; frenteVerso: boolean } | null>(null);
 
   // qual congregação imprimir: a escolhida na tabela (Geral e área) ou a única do escopo (a local)
   // presa numa congregação (o cadeado) só a local: a área e a Geral começam pela tabela, mesmo com uma congregação só
@@ -83,7 +84,9 @@
   const guardados = $derived((modelos ?? []).filter((m) => !m.ativo));
   const prontas = $derived((fila ?? []).filter((x) => !x.bloqueada));
   const bloqueadas = $derived((fila ?? []).filter((x) => x.bloqueada));
-  const quantos = $derived([...marcados].filter((id) => prontas.some((x) => x.membroId === id && !x.soGeral)).length);
+  // as marcadas que vão nesta impressão
+  const lote = $derived([...marcados].flatMap((id) => prontas.find((x) => x.membroId === id && !x.soGeral) ?? []).slice(0, LOTE));
+  const semFoto = $derived(lote.filter((x) => x.semFoto).length);
 
   function alternar(id: number) {
     const s = new Set(marcados);
@@ -92,11 +95,11 @@
   }
   // 1) o servidor confere e devolve os cartões (nada registrado); 2) a impressora; 3) a pessoa diz quais saíram certas e só essas são registradas
   async function imprimir() {
-    if (enviando || !quantos || conferindo) return;
+    if (enviando || !lote.length || conferindo) return;
     enviando = true;
     recusas = [];
     try {
-      const ids = [...marcados].filter((id) => prontas.some((x) => x.membroId === id && !x.soGeral)).slice(0, LOTE);
+      const ids = lote.map((x) => x.membroId);
       const fv = frenteVerso, mat = material;
       const r = await pedir<RespostaImpressao>("/carteirinhas/preparar", { metodo: "POST", corpo: { membroIds: ids, material: mat } });
       if (!r.ok) {
@@ -108,7 +111,7 @@
       recusas = r.dados.recusadas;
       const res = await imprimirCartoes({ cartoes: r.dados.cartoes, modelos: r.dados.modelos, material: mat, frenteVerso: fv });
       if (!res.ok) { ponte().avisar(res.motivo, "erro"); return; }
-      conferindo = { cartoes: r.dados.cartoes.map((c) => ({ membroId: c.membroId, nome: c.nome })), saiu: new Set(r.dados.cartoes.map((c) => c.membroId)), material: mat, frenteVerso: fv };
+      conferindo = { cartoes: r.dados.cartoes.map((c) => ({ membroId: c.membroId, nome: c.nome, semFoto: !c.foto })), saiu: new Set(r.dados.cartoes.map((c) => c.membroId)), material: mat, frenteVerso: fv };
     } finally {
       enviando = false;
     }
@@ -275,7 +278,7 @@
     <button type="button" class="nome" onclick={() => ir({ tela: "ficha", id: x.membroId, secao: "documentos" })}>{x.nome}</button>
     {#if x.bloqueada}<span class="chip-tipo bloq">bloqueada</span>
     {:else}<span class="chip-tipo {tomTipo(x.tipo)}">modelo {modeloDoTipo(x.tipo).replace(/^Credencial de /, "").replace(/^./, (c) => c.toUpperCase())}</span>{/if}
-    <span class="detalhe">{x.detalhe}{x.soGeral ? " · a Secretaria Geral imprime" : ""}</span>
+    <span class="detalhe">{#if x.semFoto && !x.bloqueada}<Chip tom="pendente">sem foto</Chip>{" "}{/if}{x.detalhe}{x.soGeral ? " · a Secretaria Geral imprime" : ""}</span>
   </li>
 {/snippet}
 
@@ -289,12 +292,16 @@
       <div class="conf" role="group" aria-label="Quais saíram certas">
         <strong>Saíram todas certas?</strong>
         <small>Desmarque as que não saíram (papel enroscado, cartão estragado): elas continuam na lista.</small>
-        <ul>{#each conferindo.cartoes as c (c.membroId)}<li><label><input type="checkbox" checked={conferindo.saiu.has(c.membroId)} onchange={() => alternarSaiu(c.membroId)} />{c.nome}</label></li>{/each}</ul>
+        <ul>{#each conferindo.cartoes as c (c.membroId)}<li><label><input type="checkbox" checked={conferindo.saiu.has(c.membroId)} onchange={() => alternarSaiu(c.membroId)} />{c.nome}{#if c.semFoto}<Chip tom="pendente">sem foto</Chip>{/if}</label></li>{/each}</ul>
         <Botao tipo="ouro" icone="check" largo ocupado={confirmando} desligado={!conferindo.saiu.size} onclick={() => confirmar(false)}>Registrar as {conferindo.saiu.size} que saíram</Botao>
         <Botao tipo="texto" largo onclick={() => confirmar(true)}>Nenhuma saiu: não registrar</Botao>
       </div>
     {:else}
-      <Botao tipo="ouro" icone="check" largo desligado={!quantos} ocupado={enviando} onclick={imprimir}>Imprimir {Math.min(quantos, LOTE) || ""}</Botao>
+      {#if semFoto}
+        <Aviso tom="alerta"><strong>{lote.length === 1 ? "A carteirinha marcada está" : `${semFoto} das ${lote.length} marcadas ${plural(semFoto, "está", "estão")}`} sem foto.</strong>
+          {plural(semFoto, "Sai", "Saem")} com as iniciais no lugar da foto. Dá para imprimir assim mesmo.</Aviso>
+      {/if}
+      <Botao tipo="ouro" icone="check" largo desligado={!lote.length} ocupado={enviando} onclick={imprimir}>Imprimir {lote.length || ""}</Botao>
       {#if prontas.filter((x) => !x.soGeral).length > LOTE}<Botao tipo="texto" largo onclick={marcarProximas}>Marcar as próximas {LOTE}</Botao>{/if}
       <small>Vai direto para a impressora; nenhum arquivo fica guardado. O modelo sai sozinho pelo tipo da pessoa. De {LOTE} em {LOTE}; depois você diz quais saíram certas.</small>
     {/if}

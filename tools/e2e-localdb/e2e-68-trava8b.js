@@ -142,7 +142,7 @@ const sem = (acao, corpo, token) => chamarRota("GestaoSeminario/index.js", { met
 
   console.log("== o marco 'só do nível geral' não se corrige em si mesmo ==");
   const marco = await escalar("INSERT INTO MarcosMembro (MembroId, Tipo, Descricao, DataMarco) OUTPUT INSERTED.MarcoId VALUES (1002, 'BATISMO_ESPIRITO_SANTO', N'Batismo no Espírito', '2010-01-01')");
-  r = await chamarRota("EditarMarcoMembro/index.js", { metodo: "PUT", binding: { marcoId: String(marco) }, token: GERAL(1002, ["pessoas"]), corpo: { justificativa: "ajuste", dataMarco: "2009-01-01" } });
+  r = await chamarRota("EditarMarcoMembro/index.js", { metodo: "POST", binding: { marcoId: String(marco) }, token: GERAL(1002, ["pessoas"]), corpo: { justificativa: "ajuste", dataMarco: "2009-01-01" } });
   ok(r.status === 422, "recusado (a mesma trava do registro)", r.body);
 
   console.log("== Art. 67 §1º: o Dirigente sem o CHM ==");

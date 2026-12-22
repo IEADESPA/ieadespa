@@ -3,7 +3,7 @@
 //
 // As regras dele (26/11/2026, na r36): não existe afastamento manual; o cargo só acaba por causa, cada uma pelo seu caminho — a disciplina (sozinho, pelo
 // processo), a licença por candidatura e a saída da igreja (a carta de mudança). Quem volta não recebe o cargo de volta. Quando o 1º sai, o 2º passa a 1º
-// (com a confirmação de quem põe o cargo: o dirigente, na congregação) e depois se escolhe o novo 2º; o cargo sem 2º (o dirigente, o vice) fica vago até
+// (com a confirmação de quem põe o cargo: o dirigente ou a Geral, na congregação) e depois se escolhe o novo 2º; o cargo sem 2º (o dirigente, o vice) fica vago até
 // quem põe escolher outro. Nos painéis da congregação e da área aparece só "o cargo acabou", sem a causa; a causa, só a Geral vê.
 const regras = require("./estrutura");
 
@@ -126,7 +126,7 @@ function telaDoSubir({ sobe, cargo, lugar, acabouEm, quemDa, comTermo, hoje }) {
   const rotulo1g = noGenero(rotulo1, ela), rotulo2g = noGenero(rotulo2, ela);
   const funcao = minuscula(cargo.nome);
   const lugarDe = lugar.tipo === "AREA" ? `da ${lugar.nome}` : `de ${lugar.nome}`;
-  const quemConfirma = lugar.tipo === "CONGREGACAO" ? "o dirigente" : lugar.tipo === "AREA" ? "o pastor de área" : "a Geral";
+  const quemConfirma = lugar.tipo === "CONGREGACAO" ? "o dirigente ou a Geral" : lugar.tipo === "AREA" ? "o pastor de área ou a Geral" : "a Geral";
   const t = trabalhoDoCargo(cargo.nome);
   return {
     titulo: `O 2º passa a 1º: ${funcao.replace(/ (da|de) área$/, "")} ${lugarDe}`,
@@ -155,13 +155,13 @@ const AREA_FALTA = { subir: "o 2º subir a 1º", novo2: "escolher o novo 2º", p
   geral: "a Geral põe outro", outro: "pôr outro (não tem 2º)" };
 const GERAL_FALTA = { subir: "o 2º subir a 1º", novo2: "escolher o novo 2º", primeiro: "pôr o 1º", dirigente: "pôr o dirigente", pastor: "a Geral põe outro",
   geral: "a Geral põe outro", outro: "pôr outro" };
-// quem resolve, pela regra (shared/estrutura.concessoesQuePoem): a diretoria da congregação, o dirigente; o dirigente, o pastor de área (ou a Geral); a
-// diretoria da área, o pastor de área; o pastor de área e os cargos da Geral, a Geral. A congregação sem dirigente: a diretoria, o pastor de área (a pergunta
+// quem resolve, pela regra (shared/estrutura.concessoesQuePoem): a diretoria da congregação, o dirigente; o dirigente, o pastor de área; a
+// diretoria da área, o pastor de área; e a Geral, todos (#216; o pastor de área e os cargos da Geral, só ela). A congregação sem dirigente: a diretoria, o pastor de área (a pergunta
 // 14, decisão dele de 09/12/2026)
 function quemResolve(caso, lugarTipo, semDirigente) {
   if (lugarTipo === "GLOBAL" || caso.tipo === "pastor") return "a Geral";
-  if (lugarTipo === "AREA") return "o pastor de área";
-  return caso.tipo === "dirigente" || semDirigente ? "o pastor de área" : "o dirigente";
+  if (lugarTipo === "AREA") return "o pastor de área ou a Geral";
+  return caso.tipo === "dirigente" || semDirigente ? "o pastor de área ou a Geral" : "o dirigente ou a Geral";
 }
 const ehDaGeral = (caso, lugarTipo, temArea) => lugarTipo === "GLOBAL" || caso.tipo === "pastor" || (caso.tipo === "dirigente" && !temArea);
 

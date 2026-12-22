@@ -26,7 +26,7 @@ const TER_PRAZO_MOLDURA_MS = 20000;   // sem resposta do mapa do Google nesse te
 // por que "não dá para medir" (revisão de 06/11/2026): o que falta para o indicador ser medido
 const TER_FALTA = {
   MESES_ABERTA: "a Extensão não tem a data de abertura",
-  DISTANCIA_MAE_KM: "falta o ponto da Extensão (em Pontos das Extensões) ou o da Mãe (em Catálogos)",
+  DISTANCIA_MAE_KM: "falta o ponto da Extensão (em Pontos das Extensões) ou o da Mãe (na ficha dela, na Estrutura)",
   NIVEL_PSC_MAE: "a Mãe não tem avaliação do PSC homologada"
 };
 const terEl = (idEl) => document.getElementById(idEl);
@@ -223,7 +223,7 @@ function terDesenharMapa() {
     <p><strong>${terH(t.descobertos)}</strong> bairro(s) descoberto(s) (com membros e nenhuma unidade a até ${terH(terKm(d.raioKm))}) ·
       ${terH(t.bairrosSemPonto)} bairro(s) com membros e sem ponto · ${terH(t.unidadesSemPonto)} unidade(s) sem ponto no mapa</p>
     ${t.aConferir ? `<p><strong>${terH(t.aConferir)}</strong> bairro(s) a conferir: os moradores são de uma congregação ou Extensão ainda sem ponto no mapa — marque o ponto
-      dela (Extensão em "Pontos das Extensões"; congregação em Catálogos) para saber se o bairro está coberto.</p>` : ""}</div>`;
+      dela (Extensão em "Pontos das Extensões"; congregação na ficha dela, na Estrutura) para saber se o bairro está coberto.</p>` : ""}</div>`;
   const google = terModo() === "google";
   const moldura = terEl("terMolduraGoogle");
   if (google && moldura) {

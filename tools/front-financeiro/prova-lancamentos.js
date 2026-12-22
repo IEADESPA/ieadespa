@@ -615,4 +615,30 @@ module.exports = async function provarLancamentos(f) {
       `#193 M1 quem só vê, sem bloco, no ${disp}: o recado de quem acompanha`, t.slice(0, 500));
     await fechar(s2, `#193 M1, quem só vê sem bloco (${disp})`);
   }
+
+  // ================= #202 (o M4 do portão do #193): o recado "sem bloco" só quando não há folha em branco a digitar =================
+  // A aba Folhas marca qualquer folha livre da entrega, sem ordem: com a última do bloco marcada (a 70.200, o bloco veio sem ela), a planilha vem sem
+  // a próxima folha, com a 70.171 a 70.199 em branco; e com a exceção desfeita pela Geral no bloco cheio, a 70.166 fica para trás. Nos dois, a
+  // congregação tem bloco: nenhum recado, e as folhas em branco se digitam
+  const ULTIMA_MARCADA = { excecoesExtra: [{ folha: 70200, destino: "INEXISTENTE", observacao: "O bloco veio sem a última folha", dia: "2026-12-02" }] };
+  const temCampo = (page, folha) => page.evaluate((f) => { const e = document.querySelector(`#financeiroRaiz [data-quem="${f}"]`); return !!e && !e.disabled; }, folha);
+  for (const [nivel, disp] of [["local", "notebook"], ["local", "celular"], ["geral", "notebook"], ["geral", "celular"], ["area", "notebook"], ["area", "celular"]]) {
+    const { s2, aberta } = await vilaNova(nivel, disp, ULTIMA_MARCADA);
+    t = await textoTela(s2.page);
+    ok(aberta && !t.includes(SEM_BLOCO) && !t.includes("sem bloco de recibo"), `#202 a última folha marcada, ${nivel} no ${disp}: sem o recado "sem bloco"`, t.slice(0, 500));
+    if (nivel !== "area") {
+      // no celular, a linha de lançar começa na 70.161 (a marcada "mês posterior" em novembro, que espera o nome e o valor)
+      const digita = disp === "notebook" ? (await temCampo(s2.page, 70171)) && t.includes("Salvar (Ctrl + S)") : /Lançar a \d/.test(t);
+      ok(digita, `#202 a última folha marcada, ${nivel} no ${disp}: as folhas em branco se digitam`, t.slice(0, 500));
+    }
+    if (disp === "celular") await semCortes(ok, s2.page, `#202 a última folha marcada, ${nivel} no celular`);
+    if (nivel === "local") await foto(s2.page, `202-ultima-marcada-local-${disp}`);
+    await fechar(s2, `#202, a última folha marcada (${nivel}, ${disp})`);
+  }
+  {
+    const { s2 } = await vilaNova("local", "notebook", { acabaNa: 70170, tirar: [70166] });
+    t = await textoTela(s2.page);
+    ok(!t.includes(SEM_BLOCO) && (await temCampo(s2.page, 70166)), "#202 uma folha para trás (o bloco cheio, a exceção desfeita): sem o recado, e a 70.166 se digita", t.slice(0, 500));
+    await fechar(s2, "#202, uma folha para trás");
+  }
 };

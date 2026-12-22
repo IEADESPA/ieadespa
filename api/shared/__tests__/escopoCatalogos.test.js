@@ -79,8 +79,31 @@ describe("ESCRITA: só o nível GERAL", () => {
     expect((await chamar("planoContas", { metodo: "POST", tk: GERAL(["pessoas"]), corpo })).status).toBe(403);
   });
   test("o geral COM a permissão chega à gravação (a porta abre)", async () => {
-    const r = await chamar("congregacoes", { metodo: "DELETE", tk: GERAL(["pessoas"]), id: "3" });
+    const r = await chamar("situacoes", { metodo: "DELETE", tk: GERAL(["pessoas"]), id: "3" });
     expect([401, 403]).not.toContain(r.status);
+  });
+  // #196 (22/12/2026): a congregação e a área se criam, mudam de lugar e fecham pela Estrutura nova. O catálogo só muda o que ela ainda não tem.
+  test.each([["congregacoes", /Áreas e números/], ["areas", /Áreas e números/]])("%s: não se cria nem se exclui pelo catálogo, nem pela Geral (409, nada gravado)", async (c, caminho) => {
+    for (const extra of [{ metodo: "POST", corpo: { nome: "Nova" } }, { metodo: "DELETE", id: "3" }]) {
+      const r = await chamar(c, { tk: GERAL(["pessoas"]), ...extra });
+      expect(r.status).toBe(409);
+      expect(r.body.sucesso).toBe(false);
+      expect(r.body.mensagem).toMatch(caminho);
+    }
+    expect(mockConsultas.filter(q => /INSERT|UPDATE|DELETE/.test(q))).toHaveLength(0);
+  });
+  test.each([["congregacoes", "ativa", false], ["congregacoes", "areaId", 4], ["congregacoes", "endereco", "Rua A"], ["congregacoes", "mapsUrl", "https://x"], ["congregacoes", "slug", "x"],
+    ["areas", "regiaoId", 2], ["areas", "ativa", false]])("%s: \"%s\" não se muda pelo catálogo (409, nada gravado), nem junto com o nome", async (c, campo, valor) => {
+    const r = await chamar(c, { metodo: "POST", tk: GERAL(["pessoas"]), corpo: { id: 3, nome: "Betel", [campo]: valor } });
+    expect(r.status).toBe(409);
+    expect(r.body.mensagem).toMatch(/Estrutura/);
+    expect(mockConsultas.filter(q => /INSERT|UPDATE|DELETE/.test(q))).toHaveLength(0);
+  });
+  test("o que a Estrutura nova ainda não tem continua: o nome, como chegar, o perfil do Google e o ano de fundação", async () => {
+    await chamar("congregacoes", { metodo: "POST", tk: GERAL(["pessoas"]), corpo: { id: 3, nome: "Betel", notaEndereco: "entrada pela lateral", googleMapsPlaceQuery: null, fundacaoAno: 1998 } });
+    expect(mockConsultas.filter(q => /UPDATE Congregacoes SET Nome = @nome, NotaEndereco = @notaEndereco, GoogleMapsPlaceQuery = @googleMapsPlaceQuery, FundacaoAno = @fundacaoAno /.test(q))).toHaveLength(1);
+    await chamar("areas", { metodo: "POST", tk: GERAL(["pessoas"]), corpo: { id: 3, nome: "Área 3" } });
+    expect(mockConsultas.filter(q => /UPDATE Areas SET Nome = @nome /.test(q))).toHaveLength(1);
   });
   // M1 do portão da issue #86 (03/12/2026): a secretaria com o centro de custo (ou qualquer registro que outra tabela usa) dava a exceção 547 do
   // banco e virava 500; agora é a mesma recusa clara do "em uso", e nada é auditado como excluído

@@ -172,7 +172,7 @@
       { icone: "celular", texto: `Cada um que continua recebe o termo de ${d.ano}, com as 3 partes, e aceita no celular ou no balcão.` },
       { icone: "chave", texto: `O Presidente confirma os termos de ${d.ano} numa lista, de uma vez.` },
       { icone: "relogio", texto: "Quem não continua perde o cargo e o acesso em 31/12, às 23h59. O novo, a Geral ou o pastor de área põe." },
-      { icone: "maleta", forte: "A diretoria de cada congregação não entra aqui:", texto: "em janeiro, o dirigente cadastra a dele." }
+      { icone: "maleta", forte: "A diretoria de cada congregação não entra aqui:", texto: "em janeiro, o dirigente ou a Geral cadastra a de cada uma." }
     ]} />
   </Cartao>
 {/snippet}

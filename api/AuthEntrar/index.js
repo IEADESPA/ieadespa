@@ -18,12 +18,10 @@ const entrada = require("../shared/entradaPessoa");
 const pinMembro = require("../shared/pinMembro");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { criarLimitador, chaveDeRede, criarFreioDeFalhas } = require("../shared/limiteTaxa");
+const { minimoDaRecusa, esperarAte } = require("../shared/respostaUniforme");
 
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
 const freioDeFalhas = criarFreioDeFalhas({ limite: pinMembro.LIMITE_FALHAS_ORIGEM_PIN });
-// Bem acima do trabalho todo (na homologação, ~0,3 s) e pouco para quem errou a senha. ENTRAR_FALHA_MIN_MS troca (os testes usam 0 = sem espera).
-const FALHA_MIN_MS = 1000;
-const minimoDaFalha = () => { const v = Number.parseInt(process.env.ENTRAR_FALHA_MIN_MS, 10); return v >= 0 ? Math.min(v, 5000) : FALHA_MIN_MS; };
 const MENSAGEM_FALHA = "Matrícula ou senha incorreta, ou acesso bloqueado por muitas tentativas. Se esqueceu a senha, use \"Esqueci a senha\".";
 
 module.exports = async function (context, req) {
@@ -51,9 +49,7 @@ module.exports = async function (context, req) {
     if (reservaOrigem.bloqueadaAgora) {
       await registrarAuditoria({ tabela: "AcessoTentativas", registroId: 0, acao: "ORIGEM_BLOQUEADA_POR_TENTATIVAS", usuarioId: null, dadosDepois: { canal: "SENHA", falhas: reservaOrigem.falhas, minutos: reservaOrigem.minutos } });
     }
-    // em laço: depois da conferência da senha (que segura o Node) o temporizador pode vencer antes da hora
-    const fim = chegada + minimoDaFalha();
-    for (let falta; (falta = fim - performance.now()) > 0;) await new Promise((r) => setTimeout(r, Math.ceil(falta)));
+    await esperarAte(chegada + minimoDaRecusa());
     context.res = { status: 200, body: { sucesso: false, mensagem: MENSAGEM_FALHA } };
   };
   // Erro do banco ANTES de conferir (o banco acordando, um tempo esgotado) não é tentativa sem acerto: a reserva da conexão volta e o erro segue.

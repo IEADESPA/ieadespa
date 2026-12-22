@@ -176,6 +176,8 @@ function avisosDaArea(L, hoje) {
   return avisos;
 }
 
+// A Geral põe qualquer cargo (#216), mas a lista dela segue só com o que é dela: o dirigente e o pastor de área que faltam, os cargos da Geral e a virada.
+// As diretorias vagas da igreja toda (centenas, na importação) ficam no número de vagos, que abre os cargos vagos, e não em "Precisa de você".
 function avisosDaGeral(L, hoje) {
   const ano = anoDe(hoje);
   const avisos = [];

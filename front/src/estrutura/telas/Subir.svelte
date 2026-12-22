@@ -1,4 +1,4 @@
-<!-- "O 2º PASSA A 1º" (F6e, r36-vago "subir"): o cargo do 1º acabou por causa e quem põe o cargo (o dirigente, na diretoria da congregação)
+<!-- "O 2º PASSA A 1º" (F6e, r36-vago "subir"): o cargo do 1º acabou por causa e quem põe o cargo (o dirigente ou a Geral, na diretoria da congregação)
      confirma que o 2º sobe. "Quem sobe" (a pessoa, "2º tesoureiro › 1º tesoureiro até 31/12" e a marca "Confirmo que..."), o termo de posse novo
      com as 4 assinaturas, "O que vai acontecer" e o "Confirmar". O desenho dizia "Confirmar com o meu PIN": o PIN não existe mais (a senha, decisão
      final de 08/12/2026), e confirmar a subida pede a confirmação reforçada, como o "Dar a posse" (a chave do aparelho: o servidor responde 428 até

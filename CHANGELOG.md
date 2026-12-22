@@ -27,6 +27,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Estrutura (#196, #204, PR #229):** saíram da tela os restos do sistema antigo que a Estrutura nova já cobre, e os nomes compridos
   aparecem inteiros no celular.
 
+- **Batismo (#247):** a Secretaria Geral escolhe na tela os meses em que pode haver batismo (antes, só maio e outubro); o batismo que já
+  estava marcado continua valendo. E a lista das turmas mostra o dia certo (aparecia o dia anterior).
+
 - **Por dentro (#205, PR #208):** 12 roteiros de teste que tinham ficado velhos voltaram a valer.
 
 ## 18/12/2026

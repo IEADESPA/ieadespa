@@ -244,6 +244,7 @@ const guardar = (nome, r) => { contrato[nome] = r && r.body; return r; };
   ok(/Desmatr|só muda para ser anulada/.test(await falha("UPDATE AFMDesmatriculas SET Detalhe = N'x' WHERE MembroId = @id", { id: P.diacono }) || ""), "o gatilho não deixa reescrever a desmatrícula");
 
   console.log("== licença para oficiar: turma de batismo ==");
+  await L.aplicarMigracao(227);   // os meses do batismo (#247), que a rota da turma lê; a base é de antes dela
   const anoBat = Number(hoje.slice(0, 4)) + 1;
   const turmaRuim = await chamarRota("GestaoTurmasBatismo/index.js", { metodo: "POST", token: SEC, corpo: { dataBatismo: `${anoBat}-05-10`, local: "Batistério E2E", tipoLocal: "BATISTERIO", oficiantesMembroIds: [P.presente, P.diacono] } });
   ok(turmaRuim.status === 422 && /Diacono Magna E2E/.test(turmaRuim.body.mensagem) && /inativo na AFM/.test(turmaRuim.body.mensagem), "oficiante inativo na AFM: a turma é recusada com o nome e o motivo", turmaRuim.body);

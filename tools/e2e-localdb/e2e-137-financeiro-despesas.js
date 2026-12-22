@@ -46,6 +46,9 @@ const PRESIDENTE = 7913701, DA_AREA = 7913702, DE_CENTRAL = 7913703, DIRIGENTE =
 const CENTRAL = 1, VILA_NOVA = 2;
 // as sessões nascem com o relógio de agora (valem 12 horas): refeitas a cada salto do relógio
 let s = {};
+const naGeralE = (chave) => sessao(DIRIGENTE, { via: "SENHA", nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: [chave, "pessoas", "despesas"], concessoes: [
+  { origem: "PROPRIA", permissoes: [chave, "pessoas"], nivel: "GLOBAL", escopoCongregacoes: "TODAS" },
+  { origem: "CARGO", permissoes: ["despesas"], nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova E2E"] }] });
 const sessoes = () => (s = {
   local: LIDER(TESOUREIRA_LOCAL, ["financeiro", "despesas"], ["Vila Nova E2E"]),
   localVer: LIDER(TESOUREIRA_LOCAL, ["despesas_ver"], ["Vila Nova E2E"]),
@@ -57,6 +60,8 @@ const sessoes = () => (s = {
   area: LIDER(DA_AREA, ["financeiro", "despesas"], ["Central E2E", "Vila Nova E2E"], "AREA"),
   regiao: LIDER(DA_AREA, ["financeiro", "despesas"], ["Central E2E", "Vila Nova E2E"], "REGIAO"),
   geral: GERAL(TESOUREIRO_GERAL, ["financeiro"]),
+  // o I-1 do portão (22/12): o Secretário Geral, que só vê o Financeiro na Geral, e é também o dirigente de Vila Nova; e a mesma pessoa com o Financeiro
+  geralVer: naGeralE("financeiro_ver"), geralAge: naGeralE("financeiro"),
   pres: GERAL(PRESIDENTE, ["financeiro"]),
   presSemFator: sessao(PRESIDENTE, { via: "SENHA", nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["financeiro"] })
 });
@@ -316,7 +321,7 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   r = await GET(H, "", s.local);
   ok(r.body.caixa.saldo === -3000 && r.body.caixa.aRecompor === 3000 && r.body.caixa.ultimaDespesa && r.body.caixa.ultimaDespesa.valor === 18000
     && r.body.caixa.ultimaDespesa.antes === 15000 && r.body.caixa.ultimaDespesa.depois === -3000, "o painel de Vila Nova: tinha R$ 150,00, a luz tirou R$ 180,00, está em −R$ 30,00", r.body.caixa);
-  ok(r.body.caixa.ultimaDespesa.titulo === "Luz, paga inteira pela Geral" && r.body.despesas.find((x) => x.id === LUZ).inteira === true
+  ok(r.body.caixa.ultimaDespesa.titulo === "A luz, paga inteira pela Geral" && r.body.despesas.find((x) => x.id === LUZ).inteira === true
     && r.body.despesas.filter((x) => x.inteira).length === 1, "a luz \"paga inteira\" (deixou o caixa negativo): na lista e no cartão do caixa; as outras não", r.body.caixa);
   r = await GET(HS, "", s.local, { congregacao: String(VILA_NOVA) });
   const linhaLuz = r.body && r.body.congregacao && (r.body.congregacao.linhas || []).find((l) => l.tipo === "despesa");
@@ -339,7 +344,7 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   const limpezaNaFila = r.body.pagar.find((x) => x.id === LIMPEZA);
   ok(limpezaNaFila && limpezaNaFila.podePagar === false && limpezaNaFila.situacaoTexto === "caixa negativo: espera dinheiro", "na fila: a limpeza espera o caixa", limpezaNaFila);
   r = await POST(H, "pagar", s.geral, { id: ALUGUEL, de: "CONTA_GERAL", dia: "2027-02-10" });
-  ok(r.status === 200 && r.body.caixa === null && /A fixa sai do relatório do mês/.test(r.body.mensagem), "o aluguel (fixa) de Central pago: não passa pelo caixa", r.body);
+  ok(r.status === 200 && r.body.caixa === null && /A fixa sai do próximo repasse da congregação, antes de dividir\./.test(r.body.mensagem), "o aluguel (fixa) de Central pago: não passa pelo caixa", r.body);
   ok(await caixaDe(CENTRAL) === 100000, "o caixa de Central continua em R$ 1.000,00");
   noMes = (await GET(HS, "", s.central)).body.congregacao.despesas;
   ok(noMes.linhas.length === 1 && noMes.linhas[0].id === ALUGUEL && noMes.linhas[0].jeito === "FIXA" && noMes.linhas[0].dia === "2027-02-10" && noMes.linhas[0].fica === 100000
@@ -456,6 +461,38 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
     "o tipo desligado não se escolhe (422)");
   ok((await POST(H, "tipo-desligar", s.geral, { id: T["Gás"], motivo: "de novo" })).status === 409, "desligar de novo: 409");
   ok((await POST(H, "tipo-ligar", s.geral, { id: T["Gás"] })).status === 200, "ligar de novo");
+
+  console.log("== quem só vê a Geral e cadastra numa congregação: a leitura e o ato dizem o mesmo (o I-1 do portão) ==");
+  r = await GET(H, "fila", s.geralVer);
+  ok(r.status === 200 && JSON.stringify(r.body.minhas) === JSON.stringify({ pelaArea: false, congregacoes: [{ id: VILA_NOVA, nome: "Vila Nova E2E" }] }), "a fila da Geral, com o caminho para Vila Nova", r.body.minhas);
+  r = await GET(H, "", s.geralVer, { minhas: "1" });
+  ok(r.status === 200 && r.body.congregacao.id === VILA_NOVA && r.body.cadastra === true, "a leitura de Vila Nova diz que ele cadastra", [r.status, r.body.congregacao, r.body.cadastra]);
+  ok((await GET(H, "", s.geralVer, { congregacaoId: String(CENTRAL) })).body.cadastra === false, "a de Central, pela visão da Geral, ele só lê");
+  const deFora = await GET(H, "", s.geralVer, { minhas: "1", congregacaoId: String(CENTRAL) }), naoHa = await GET(H, "", s.geralVer, { minhas: "1", congregacaoId: "999999" });
+  ok(deFora.status === 404 && igual(deFora, naoHa), "na visão da congregação, Central e a que não existe têm o mesmo 404", [deFora, naoHa]);
+  const LIMPAR = { tipoId: T["Limpeza"], detalhe: "sabão do dirigente", valor: "20,00", dia: "2027-04-01", quemPaga: "GERAL" };
+  r = await POST(H, "cadastrar", s.geralVer, LIMPAR);
+  d = r.body.id && await despesa(r.body.id);
+  ok(r.status === 201 && d.CongregacaoId === VILA_NOVA && d.CriadoPor === DIRIGENTE && !d.PelaArea, "o ato: cadastra em Vila Nova (201)", r.body);
+  const SABAO = r.body.id;
+  antes = await retrato();
+  ok((await POST(H, "cadastrar", s.geralVer, { ...LIMPAR, congregacaoId: CENTRAL })).status === 404, "em Central: 404");
+  for (const acao of ["aceitar", "nao-aceitar", "pagar", "autorizar", "nao-autorizar", "tipo-novo", "tipo-desligar", "limite"]) {
+    r = await POST(H, acao, s.geralVer, { id: SABAO, jeito: "COMUM", motivo: "x", nome: "x", valor: "1,00", dia: "2027-04-01", de: "CONTA_GERAL" });
+    ok(r.status === 403, `${acao}: 403 (nenhum poder a mais na Geral)`, r.body);
+  }
+  ok((await GET(H, "fila", s.geralAge)).body.minhas === null && (await GET(H, "", s.geralAge, { congregacaoId: String(VILA_NOVA) })).body.cadastra === false
+    && (await POST(H, "cadastrar", s.geralAge, LIMPAR)).status === 403, "com o Financeiro de verdade na Geral (aceita e paga): não cadastra, na leitura e no ato");
+  ok((await retrato()) === antes, "nada gravado");
+  // o cargo ao lado do nome de quem cadastrou (o desenho: "Pr. Abel Nogueira (dirigente)"), o que valia no dia
+  ok((await GET(H, "ver", s.local, { id: String(SABAO) })).body.despesa.cadastrada.cargo === null, "sem cargo em Vila Nova: só o nome");
+  await q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim)
+    SELECT c.CargoId, 1, N'CONGREGACAO', x.Cong, ${DIRIGENTE}, DATEFROMPARTS(a.Ano, 1, 1), DATEFROMPARTS(a.Ano, 12, 31) FROM EstruturaCargos c
+    CROSS JOIN (SELECT DISTINCT YEAR(DATEADD(HOUR, -3, CriadoEm)) AS Ano FROM FinDespesas WHERE DespesaId = ${SABAO}) a
+    JOIN (VALUES (N'Dirigente', ${VILA_NOVA}), (N'Tesoureiro', ${CENTRAL})) x(Cargo, Cong) ON x.Cargo = c.Nome WHERE c.Nivel = N'CONGREGACAO'`);
+  r = await GET(H, "ver", s.local, { id: String(SABAO) });
+  ok(r.body.despesa.cadastrada.cargo === "dirigente", "com o mandato do dia: dirigente (o cargo na congregação da despesa, não o de outra)", r.body.despesa.cadastrada);
+  ok((await POST(H, "nao-aceitar", s.geral, { id: SABAO, motivo: "fica para maio" })).status === 200, "a Geral não aceita (fora das contas de baixo)");
 
   console.log("== as corridas de verdade (dois processos, a conexão própria de cada um), com o READ_COMMITTED_SNAPSHOT do Azure SQL ==");
   await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE");

@@ -19,6 +19,10 @@ produto de limpeza); a **Tesouraria Geral** aceita e paga, ou repõe o que a con
 Quem tem a permissão **Despesas** no cargo. A Geral liga em cada cargo, nos Perfis de acesso: "Cadastra e acompanha" ou
 "Só vê". A área cadastra em nome de uma congregação dela. Essa permissão não abre o lançar de dízimos.
 
+**Quem só consulta a Geral e também cuida de uma congregação** (o Secretário Geral que é dirigente, por exemplo) abre
+**Saídas** na fila da Geral, só para ler, e toca em **As despesas de Vila Exemplo** para cadastrar as da congregação dele.
+**A fila da Geral** (no celular, a seta de voltar) traz de volta. Quem aceita e paga na Geral não cadastra.
+
 ## A congregação cadastra
 
 1. Em **Saídas**, toque em **Despesa nova**.

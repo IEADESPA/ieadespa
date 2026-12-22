@@ -4,7 +4,8 @@
        (anexar a nota, conferir a que nasceu, ou só ver); "Despesa nova" abre o cadastro. No celular, um embaixo do outro (o celular abre a despesa
        sozinha, com o voltar da barra do alto).
      - A área: a tabela das congregações dela; tocar numa abre as despesas dela (com o seletor "Vendo"); "Despesa nova, por uma congregação".
-     - A Tesouraria Geral e o Presidente: a fila (telas/despesas/Fila.svelte).
+     - A Tesouraria Geral e o Presidente: a fila (telas/despesas/Fila.svelte). Quem só VÊ o Financeiro na Geral e cadastra as despesas de uma
+       congregação (o Secretário Geral que também é dirigente) lê a fila e abre, por ela, a tela da congregação (ou da área) dele, com a volta.
      Quem só vê ("despesas_ver") lê tudo, sem os botões; o servidor confere tudo de novo. Os estilos comuns das peças estão aqui (.desp). -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -16,7 +17,7 @@
   import { hojeBrasilia } from "../blocos";
   import { barra, nivelDaTesouraria } from "../estado.svelte";
   import { diaComSemana, NomeDoMes, nomeDoMes } from "../lancamentos";
-  import { lerArea, lerPainel, negTexto, subConferir, subEsperando, tirarRepeticao, type CongregacaoDaArea, type Despesa, type Nasceu, type PainelDespesas, type Repete } from "../despesas";
+  import { lerArea, lerPainel, negTexto, subConferir, subEsperando, tirarRepeticao, type AreaDespesas, type Despesa, type Minhas, type Nasceu, type PainelDespesas, type Repete } from "../despesas";
   import Abrir from "./despesas/Abrir.svelte";
   import Area from "./despesas/Area.svelte";
   import CaixaCartao from "./despesas/CaixaCartao.svelte";
@@ -32,13 +33,16 @@
   interface Props { celular: boolean; parte?: "saidas" | "tipos" | "parametros" }
   let { celular, parte = "saidas" }: Props = $props();
 
-  const nivel = nivelDaTesouraria();
+  /** quem só vê a Geral, na congregação (ou nas congregações) em que cadastra; null: a tela do nível dele */
+  let minhas = $state.raw<Minhas | null>(null);
+  const daTesouraria = nivelDaTesouraria();
+  const nivel = $derived(!minhas ? daTesouraria : minhas.pelaArea || minhas.congregacoes.length > 1 ? "area" : "local");
   const sessao = ponte().sessao();
   const hoje = hojeBrasilia();
   type Vista = { readonly k: "lista" } | { readonly k: "nova" } | { readonly k: "despesa"; readonly d: Despesa } | { readonly k: "nasceu"; readonly n: Nasceu };
 
   let painel = $state.raw<PainelDespesas | null>(null);
-  let area = $state.raw<{ mes: string; congregacoes: readonly CongregacaoDaArea[] } | null>(null);
+  let area = $state.raw<AreaDespesas | null>(null);
   let carregando = $state(true);
   let falha = $state("");
   /** a área: a congregação aberta (null: a tabela de todas) */
@@ -52,6 +56,8 @@
   let pedido = 0;
 
   const congregacoes = $derived(area?.congregacoes ?? []);
+  /** as congregações em que a pessoa cadastra (o servidor diz): as do campo "Congregação" da despesa nova */
+  const ondeCadastra = $derived(congregacoes.filter((c) => area?.cadastraEm.includes(c.id)));
   const areaNome = $derived(congregacoes[0]?.area ?? "área");
   const cadastra = $derived(painel?.cadastra ?? false);
   const nomeCong = $derived(painel?.congregacao?.nome ?? "");
@@ -62,7 +68,8 @@
     const v = vista;
     barra.tituloCelular = v.k === "nova" ? "Despesa nova" : v.k === "nasceu" ? "Conferir e mandar" : v.k === "despesa" ? (v.d.faltaNota && cadastra ? "Anexar a nota" : "A despesa") : "Despesas";
     barra.passo = v.k !== "lista" ? { rotulo: barra.tituloCelular, voltar: () => voltar() }
-      : nivel === "area" && aberta !== null && nomeCong ? { rotulo: nomeCong, voltar: () => fecharCongregacao() } : null;
+      : nivel === "area" && aberta !== null && nomeCong ? { rotulo: nomeCong, voltar: () => fecharCongregacao() }
+      : minhas ? { rotulo: nivel === "local" && nomeCong ? nomeCong : "Despesas", voltar: () => trocarMinhas(null) } : null;
   });
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });
 
@@ -72,7 +79,7 @@
     carregando = true;
     falha = "";
     if (nivel === "area" && aberta === null) {
-      const r = await lerArea();
+      const r = await lerArea(!!minhas);
       if (n !== pedido) return;
       carregando = false;
       if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
@@ -80,7 +87,7 @@
       painel = null;
       return;
     }
-    const r = await lerPainel(aberta);
+    const r = await lerPainel(aberta, !!minhas);
     if (n !== pedido) return;
     carregando = false;
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
@@ -88,6 +95,13 @@
   }
   $effect(() => { untrack(() => void carregar()); });
 
+  /** da fila da Geral para as despesas da congregação dele, e a volta */
+  function trocarMinhas(m: Minhas | null): void {
+    minhas = m;
+    painel = null;
+    area = null;
+    abrirCongregacao(null);
+  }
   function voltar(): void {
     vista = { k: "lista" };
     caixaEscolhida = null;
@@ -105,7 +119,7 @@
   function fecharCongregacao(): void { abrirCongregacao(null); }
   /** a área, no cadastro: escolheu a congregação no campo; o "Como fica" usa o caixa dela */
   async function escolherNoCadastro(id: number): Promise<void> {
-    const r = await lerPainel(id);
+    const r = await lerPainel(id, !!minhas);
     caixaEscolhida = r.ok && r.dados.caixa ? r.dados.caixa.saldo : null;
     limiteEscolhida = r.ok ? (r.dados.limite ?? null) : null;
   }
@@ -128,6 +142,7 @@
   <SeletorCongregacao nivel={nivel === "area" ? "area" : "local"} rotulo={nivel === "area" ? "Vendo" : "A sua congregação"} congregacoes={doSeletor}
     atual={nivel === "area" ? aberta : (painel?.congregacao?.id ?? null)} {celular} bind:aberto={seletorAberto}
     semEscolha={nivel === "area" ? `As ${congregacoes.length} da ${areaNome}` : nomeCong || "A sua congregação"} onescolher={(id) => abrirCongregacao(id)} />
+  {#if minhas && !celular && vista.k === "lista"}<button type="button" class="linha-bt" onclick={() => trocarMinhas(null)}><Icone nome="voltar" tam={17} traco={2} />A fila da Geral</button>{/if}
 {/snippet}
 
 {#snippet numeros(p: PainelDespesas)}
@@ -197,7 +212,7 @@
 <div class="desp" class:cel={celular}>
   {#if parte === "tipos"}<Tipos {celular} />
   {:else if parte === "parametros"}<Parametros {celular} />
-  {:else if nivel === "geral"}<Fila {celular} />
+  {:else if nivel === "geral"}<Fila {celular} onminhas={trocarMinhas} />
   {:else if carregando && !painel && !area}<Estado tipo="carregando" linhas={5} />
   {:else if falha}<Estado tipo="erro" texto={falha} ontentar={() => void carregar()} />
   {:else if nivel === "area" && aberta === null && area}
@@ -206,10 +221,10 @@
         <header class="cab-pag"><div class="textos"><h1>Despesa nova</h1><p>a área cadastra em nome de uma congregação dela · {diaComSemana(hoje)}</p></div>
           <div class="acoes">{@render seletor()}<button type="button" class="linha-bt" onclick={voltar}><Icone nome="voltar" tam={17} traco={2} />As despesas</button></div></header>
       {/if}
-      <Nova {celular} congregacao={null} congregacoes={congregacoes} caixa={caixaEscolhida} limite={limiteEscolhida} quem={sessao.nome} {hoje}
+      <Nova {celular} congregacao={null} congregacoes={ondeCadastra} caixa={caixaEscolhida} limite={limiteEscolhida} quem={sessao.nome} {hoje}
         onescolher={(id) => void escolherNoCadastro(id)} onfeito={feito} oncancelar={voltar} />
     {:else if !(celular && seletorAberto)}
-      <Area {celular} {mes} {congregacoes} {areaNome} hojeTexto={diaComSemana(hoje)} cadastra={sessao.permissoes.includes("despesas")}
+      <Area {celular} {mes} {congregacoes} {areaNome} hojeTexto={diaComSemana(hoje)} cadastra={ondeCadastra.length > 0}
         {seletor} onver={(id) => abrirCongregacao(id)} onnova={() => (vista = { k: "nova" })} />
     {:else}{@render seletor()}{/if}
   {:else if painel && !painel.congregacao}

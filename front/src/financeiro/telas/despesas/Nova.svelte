@@ -56,7 +56,7 @@
 
   $effect(() => {
     untrack(() => void (async () => {
-      const r = await lerTipos();
+      const r = await lerTipos(true);
       if (!r.ok) { avisarFalha(r); return; }
       tipos = r.dados.tipos;
     })());

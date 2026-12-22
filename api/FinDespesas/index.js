@@ -3,6 +3,7 @@
 //  GET  financeiro/despesas?congregacaoId=&mes=       (despesas, no escopo) a congregação: o caixa, as despesas do mês e as que andam, as que repetem e
 //                                                     as que nasceram para conferir; a de quem tem uma só vem sozinha
 //  GET  financeiro/despesas/area?mes=                 (despesas, no escopo) a área acompanha as congregações dela
+//  ... ?minhas=1 (a congregação, a área, os tipos)    quem só VÊ a Geral e cadastra numa congregação lê a dele como a congregação lê
 //  GET  financeiro/despesas/fila                      (só a Geral) para aceitar, no Presidente, para pagar ou repor, e as feitas no ano; e se é o Presidente
 //  GET  financeiro/despesas/ver?id=                   (despesas, no escopo) uma despesa por inteiro, com a trilha
 //  GET  financeiro/despesas/nota?id= | comprovante?id= (despesas, no escopo) o endereço curto da nota ou do comprovante
@@ -58,6 +59,22 @@ function lerAnexo(valor, obrigatorio) {
 const guardarNota = () => ({ guardar: storage.salvarNotaDespesa, apagar: storage.excluirDocumento });
 const guardarComprovante = () => ({ guardar: storage.salvarComprovanteDespesa, apagar: storage.excluirDocumento });
 
+/** quem é a pessoa nas despesas: a leitura e o ato saem DAQUI (o I-1 do portão de 22/12/2026).
+ *  - geral: vê o Financeiro da Geral (num GET, o "só ver" vale; num ato, só o Financeiro de verdade).
+ *  - cadastro: a visão com que ela cadastra (a congregação, ou a área em nome de uma congregação dela), com a permissão de verdade (o "despesas_ver" só
+ *    lê); a região, o quadrante e o distrito acompanham. Quem tem o Financeiro de verdade na Geral aceita e paga, e por isso não cadastra; quem só VÊ
+ *    o Financeiro na Geral (o Secretário Geral) e é dirigente, tesoureiro ou secretário de uma congregação cadastra na dele.
+ *  - leitura: a visão com que ela lê. Fora da Geral, o escopo é o da permissão das despesas (nunca o somado de outro cargo): o tesoureiro só com o
+ *    Financeiro não entra aqui. */
+function quemE(sessao) {
+  const daGeral = auth.visaoDaPermissao(sessao, "financeiro");
+  const geral = !!daGeral && ehGeral(daGeral);
+  const financeiro = auth.visaoParaAgir(sessao, "financeiro");
+  const despesas = financeiro && ehGeral(financeiro) ? null : auth.visaoParaAgir(sessao, "despesas");
+  const cadastro = despesas && (despesas.nivel === "CONGREGACAO" || despesas.nivel === "AREA") ? despesas : null;
+  return { geral, cadastro, leitura: geral ? daGeral : auth.visaoDaPermissao(sessao, "despesas") };
+}
+
 module.exports = comConflito(async function (context, req) {
   const acao = String((context.bindingData && context.bindingData.acao) || "");
   const metodo = String(req.method || "GET").toUpperCase();
@@ -66,18 +83,18 @@ module.exports = comConflito(async function (context, req) {
   // "despesas" ou "despesas_ver" em cada cargo pela tela "Perfis de acesso"), que não abre o Financeiro. Num GET, o "só ver" de cada uma vale.
   const sessao = auth.exigirAlgumaPermissao(req, context, ["financeiro", "despesas"]);
   if (!sessao) return;
-  const daGeral = auth.visaoDaPermissao(sessao, "financeiro");
-  const geral = !!daGeral && ehGeral(daGeral);
-  // fora da Geral, o escopo é o da permissão das despesas (nunca o somado de outro cargo): o tesoureiro só com o Financeiro não entra aqui
-  const usuario = geral ? daGeral : auth.visaoDaPermissao(sessao, "despesas");
-  if (!usuario) return erro(context, 403, "Você não tem permissão para isso. Fale com quem administra as Permissões.");
-  // quem cadastra: a congregação, ou a área em nome de uma congregação dela, com a permissão de verdade (o "despesas_ver" só lê); a região, o quadrante
-  // e o distrito acompanham; a Geral aceita e paga
-  const paraAgir = geral ? null : auth.visaoParaAgir(sessao, "despesas");
-  const cadastra = !!paraAgir && (paraAgir.nivel === "CONGREGACAO" || paraAgir.nivel === "AREA");
-  const pelaArea = cadastra && paraAgir.nivel === "AREA";
+  const { geral, cadastro, leitura } = quemE(sessao);
+  if (!leitura) return erro(context, 403, "Você não tem permissão para isso. Fale com quem administra as Permissões.");
+  const pelaArea = !!cadastro && cadastro.nivel === "AREA";
   const por = Number(sessao.membroId);
   const q = req.query || {};
+  // o ato da congregação sai da visão do cadastro; a leitura, com ?minhas=1, também (quem vê a Geral abre as despesas da congregação dele)
+  const usuario = cadastro && (metodo === "POST" || q.minhas === "1") ? cadastro : leitura;
+  const comoGeral = usuario === leitura && geral;
+  /** ela cadastra nesta congregação? */
+  const cadastraEm = async (pool, id) => !!cadastro && congregacaoNoEscopo(pool, cadastro, id);
+  /** as congregações em que ela cadastra */
+  const ondeCadastra = async (pool) => (cadastro ? lancamentos.congregacoesDoEscopo(pool, cadastro) : []);
 
   // a congregação pedida, no escopo (a de quem tem uma só vem sozinha); null quando há várias e nenhuma foi escolhida; false fora do escopo
   async function congregacaoPedida(pool, valor) {
@@ -85,7 +102,7 @@ module.exports = comConflito(async function (context, req) {
       const id = auth.idDeRota(valor);
       return id && (await congregacaoNoEscopo(pool, usuario, id)) ? id : false;
     }
-    if (geral) return null;
+    if (comoGeral) return null;
     const minhas = await lancamentos.congregacoesDoEscopo(pool, usuario);
     return minhas.length === 1 ? minhas[0].id : null;
   }
@@ -100,19 +117,24 @@ module.exports = comConflito(async function (context, req) {
       const mes = mesPedido(q.mes);
       if (mes === false) return erro(context, 422, MSG.MES);
       const pool = await getPool();
-      if (acao === "area") return responder(context, await db.area(pool, await lancamentos.congregacoesDoEscopo(pool, usuario), mes));
+      if (acao === "area") {
+        const r = await db.area(pool, await lancamentos.congregacoesDoEscopo(pool, usuario), mes);
+        return responder(context, r.sucesso ? { ...r, cadastraEm: (await ondeCadastra(pool)).map((x) => x.id) } : r);
+      }
       const congregacaoId = await congregacaoPedida(pool, q.congregacaoId);
       if (congregacaoId === false) return erro(context, 404, "Congregação não encontrada.");
-      if (!congregacaoId) { context.res = { status: 200, headers: SEM_CACHE, body: { sucesso: true, congregacao: null, cadastra } }; return; }
+      if (!congregacaoId) { context.res = { status: 200, headers: SEM_CACHE, body: { sucesso: true, congregacao: null, cadastra: false } }; return; }
       const r = await db.painel(pool, { congregacaoId, mes });
-      return responder(context, r.sucesso ? { ...r, cadastra } : r);
+      return responder(context, r.sucesso ? { ...r, cadastra: await cadastraEm(pool, congregacaoId) } : r);
     }
     if (acao === "fila") {
       if (!geral) return erro(context, 403, MSG.SO_GERAL);
       // a tela do Presidente (as despesas para ele autorizar) e a da Tesouraria Geral leem a mesma fila; ela diz quem está vendo
       const pool = await getPool();
       const r = await db.fila(pool);
-      return responder(context, r.sucesso ? { ...r, ehPresidente: !!(await ehPresidente(pool)) } : r);
+      // quem só vê a Geral e cadastra numa congregação: o caminho para as despesas dela (?minhas=1)
+      const minhas = cadastro ? { pelaArea, congregacoes: (await ondeCadastra(pool)).map(({ id, nome }) => ({ id, nome })) } : null;
+      return responder(context, r.sucesso ? { ...r, ehPresidente: !!(await ehPresidente(pool)), minhas } : r);
     }
     if (acao === "ver" || acao === "nota" || acao === "comprovante") {
       const id = auth.idDeRota(q.id);
@@ -120,7 +142,7 @@ module.exports = comConflito(async function (context, req) {
       const pool = await getPool();
       return responder(context, acao === "ver" ? await db.ver(pool, usuario, id) : await db.arquivo(pool, usuario, id, acao));
     }
-    if (acao === "tipos") return responder(context, await db.tipos(await getPool(), { todos: geral }));
+    if (acao === "tipos") return responder(context, await db.tipos(await getPool(), { todos: comoGeral }));
     if (acao === "limite") {
       if (!geral) return erro(context, 403, MSG.SO_GERAL);
       // a tela de Parâmetros: o Presidente muda o valor; a Tesouraria Geral só vê
@@ -135,7 +157,7 @@ module.exports = comConflito(async function (context, req) {
 
   // ---------------------------------------------------------------- a congregação (e a área por ela) ----------------------------------------------------------------
   if (["cadastrar", "conferir", "nao-houve", "anexar-nota", "tirar-repeticao"].includes(acao)) {
-    if (!cadastra) return erro(context, 403, MSG.SO_QUEM_CADASTRA);
+    if (!cadastro) return erro(context, 403, MSG.SO_QUEM_CADASTRA);
     if (acao === "cadastrar") {
       const a = lerAnexo(corpo.nota, false);
       if (a.recusa) return erro(context, 422, a.recusa);

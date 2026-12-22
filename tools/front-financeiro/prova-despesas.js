@@ -20,6 +20,9 @@ module.exports = async function provarDespesas(f) {
   const BOLETO = path.join(path.dirname(NOTA), "boleto-internet-fevereiro.png");
   fs.writeFileSync(BOLETO, Buffer.from(PNG, "base64"));
 
+  // o boleto do desenho: a foto da luz, com 1,2 MB
+  const LUZ_JPG = path.join(path.dirname(NOTA), "boleto-luz-janeiro.jpg");
+  fs.writeFileSync(LUZ_JPG, Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(Math.round(1.2 * 1024 * 1024))]));
   async function foto(s, nome) {
     if (!process.env.FOTOS) return;
     fs.mkdirSync(process.env.FOTOS, { recursive: true });
@@ -82,6 +85,17 @@ module.exports = async function provarDespesas(f) {
     await calmo(page);
   }
 
+  /** a luz do desenho no cadastro: conta de janeiro, R$ 180,00, vence em 15/02, repete */
+  async function preencherLuz(page) {
+    await page.evaluate(() => document.querySelector("#financeiroRaiz button.escolher")?.click());
+    await calmo(page);
+    await clicar(page, "Luz", "#financeiroRaiz [role='option']");
+    await digitar(page, "O detalhe", "conta de janeiro");
+    await digitar(page, "Valor", "180,00");
+    await digitar(page, "Vence em", "2027-02-15");
+    await clicar(page, "Repete todo mês", "#financeiroRaiz [role='switch']");
+  }
+
   // ---- a tesoureira de Vila Nova (o Financeiro e as despesas), no notebook, em 16/02/2027 ----
   let s = await abrir("localDesp", "notebook", { agora: DIA16 });
   let menu = await itensDoMenu(s.page);
@@ -98,14 +112,14 @@ module.exports = async function provarDespesas(f) {
     "tesoureira: a que nasceu entra no dia 1º, depois das outras do dia, com \"confira e mande\"", t.slice(0, 900));
   ok(/Limpeza · produtos de limpeza 08\/02 · comum · reposta em 10\/02 falta a nota R\$ 50,00 reposta/.test(t) && /Aluguel · salão de fevereiro 05\/02 · fixa · repete · paga em 05\/02 R\$ 900,00 paga pela Geral/.test(t)
     , "tesoureira: as linhas (a marca da Geral, o que aconteceu, falta a nota)");
-  ok(/O caixa de Vila Nova a recompor Tinha em 12\/02 R\$ 150,00 Luz, paga inteira pela Geral − R\$ 180,00 O caixa hoje −R\$ 30,00 Recompõe sozinho/.test(t)
+  ok(/O caixa de Vila Nova a recompor Tinha em 12\/02 R\$ 150,00 A luz, paga inteira pela Geral − R\$ 180,00 O caixa hoje −R\$ 30,00 Recompõe sozinho/.test(t)
     && /Repetem todo mês 3 Aluguel fixa · último valor R\$ 900,00 Tirar Luz último valor R\$ 180,00 Tirar Internet e telefone último valor · nasceu em 01\/02 R\$ 99,90 Tirar/.test(t), "tesoureira: o caixa a recompor e as que repetem", t.slice(t.indexOf("O caixa de"), t.indexOf("O caixa de") + 400));
   await foto(s, "acompanhar-local-1280");
   // a nota que faltava
   await clicar(s.page, "Limpeza · produtos de limpeza");
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(/Anexar a nota a nota de uma despesa que já foi reposta/.test(t) && /Cadastrada 08\/02, 19h20, por Pr\. Abel Nogueira/.test(t) && /A Geral aceitou como comum em 09\/02 e repôs R\$ 50,00 em 10\/02/.test(t)
+  ok(/Anexar a nota a nota de uma despesa que já foi reposta/.test(t) && /Cadastrada 08\/02, 19h20, por Pr\. Abel Nogueira \(dirigente\)/.test(t) && /A Geral aceitou como comum em 09\/02 e repôs R\$ 50,00 em 10\/02/.test(t)
     && /Guardar a nota/.test(t) && !/o comprovante, anexado pela Geral/.test(t), "tesoureira: \"Anexar a nota\" com os fatos e a foto (sem o comprovante da Geral, como o desenho)", t.slice(0, 900));
   // a foto escolhida: "A nota · chegou hoje", o arquivo e "Trocar" (o desenho)
   await (await s.page.$('#financeiroRaiz input[type="file"]:not([capture])')).uploadFile(NOTA);
@@ -151,7 +165,6 @@ module.exports = async function provarDespesas(f) {
   t = await textoTela(s.page);
   ok(/em 01\/03 nasce de novo com este valor/.test(t) && /5 Em 01\/03, de novo com R\$ 180,00: conferir/.test(t) && /4 A nota já mandada/.test(t),
     "tesoureira: repete ligado (nasce em 01/03) e o boleto escolhido: o caminho com a nota mandada e o 5º passo", t.slice(t.indexOf("O caminho"), t.indexOf("O caminho") + 300));
-  await foto(s, "cadastro-local-1280");
   await clicar(s.page, "Mandar à Tesouraria Geral");
   atos = s.api.estado.despesas.atos;
   const cad = atos.find((x) => x.acao === "cadastrar");
@@ -244,19 +257,27 @@ module.exports = async function provarDespesas(f) {
   ok(/Repetem todo mês 3 Aluguel fixa · último valor R\$ 900,00 Tirar/.test(t), "celular: as que repetem, com o \"Tirar\" (toda função do notebook vai ao celular)");
   await foto(s, "acompanhar-local-390");
   await clicar(s.page, "Despesa nova");
-  // como o desenho: a luz de janeiro, R$ 180,00, vence em 15/02, repete
-  await s.page.evaluate(() => document.querySelector("#financeiroRaiz button.escolher")?.click());
-  await calmo(s.page);
-  await clicar(s.page, "Luz", "#financeiroRaiz [role='option']");
-  await digitar(s.page, "O detalhe", "conta de janeiro");
-  await digitar(s.page, "Valor", "180,00");
-  await digitar(s.page, "Vence em", "2027-02-15");
-  await clicar(s.page, "Repete todo mês", "#financeiroRaiz [role='switch']");
+  await preencherLuz(s.page);
   t = await textoTela(s.page);
   ok(/Repete todo mês · nasce em 01\/03/.test(t) && /O caixa: −R\$ 30,00 → −R\$ 210,00/.test(t), "celular: repete (nasce em 01/03) e o caixa com o sinal certo (−R$ 30,00 → −R$ 210,00)",
     t.slice(t.indexOf("Como fica"), t.indexOf("Como fica") + 200));
-  await foto(s, "cadastro-local-390");
   await fechar(s, "tesoureira celular");
+  // o par do cadastro, no mesmo estado do desenho: o caixa em R$ 150,00 e o boleto já escolhido (o clipe, antes de escolher)
+  for (const [disp, w] of [["notebook", 1280], ["celular", 390]]) {
+    s = await abrir("localDesp", disp, { agora: DIA16, caixa: 150 });
+    await irSaidas(s);
+    await clicar(s.page, "Despesa nova");
+    const clipe = await s.page.evaluate(() => { const bs = [...document.querySelectorAll("#financeiroRaiz .bt-foto")]; return bs.map((b) => [b.textContent.trim(), b.querySelector("svg path")?.getAttribute("d").slice(0, 6)]); });
+    ok(clipe.length === 2 && clipe[1][0] === "Escolher o arquivo" && clipe[1][1] === "M20 11", `cadastro ${w}: o clipe no "Escolher o arquivo"`, clipe);
+    await preencherLuz(s.page);
+    await (await s.page.$('#financeiroRaiz input[type="file"]:not([capture])')).uploadFile(LUZ_JPG);
+    await calmo(s.page);
+    t = await textoTela(s.page);
+    ok(/boleto-luz-janeiro\.jpg a foto · 1,2 MB Trocar/.test(t) && (w === 390 ? /O caixa: R\$ 150,00 → −R\$ 30,00 O caixa não cobre tudo, mas tem saldo/ : /O caixa de Vila Nova hoje R\$ 150,00 Esta despesa − R\$ 180,00 O caixa fica em \(a recompor\) −R\$ 30,00/).test(t),
+      `cadastro ${w}: no estado do desenho (R$ 150,00 no caixa e o boleto escolhido)`, t.slice(0, 900));
+    await foto(s, `cadastro-local-${w}`);
+    await fechar(s, `cadastro do desenho ${w}`);
+  }
   // as outras telas da r38 no celular: a nota que faltava, a que nasceu, a área, pagar, repor e o Presidente, sem nada cortado a 360, 390 e 412 px
   async function semCorteNas3(s, rotulo) {
     for (const w of [360, 412, 390]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `${rotulo} ${w}`); }
@@ -412,6 +433,47 @@ module.exports = async function provarDespesas(f) {
   t = await textoTela(s.page);
   ok(/Luz conta de janeiro 41/.test(t) && !/Tipo novo/.test(t) && !(await s.page.$("#financeiroRaiz button.chave")), "tipos, quem só vê: a lista, sem chave nem cartão", t.slice(0, 300));
   await fechar(s, "tipos só ver");
+
+  // ---- quem só vê a Geral e cadastra numa congregação (o I-1 do portão): da fila, sem poder nenhum nela, para as despesas de Vila Nova, e a volta ----
+  s = await abrir("soVer", "notebook", { agora: DIA09 });
+  await irSaidas(s);
+  t = await textoTela(s.page);
+  ok(/Despesas das congregações/.test(t) && !/As despesas de Vila Nova/.test(t), "só ver, sem as despesas: a fila, sem o botão da congregação", t.slice(0, 200));
+  await fechar(s, "só ver, a fila");
+  const botoes = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .desp button")].map((b) => b.textContent.replace(/\s+/g, " ").trim()));
+  for (const [disp, w] of [["notebook", 1280], ["celular", 390]]) {
+    s = await abrir("soVerDesp", disp, { agora: DIA16, minhas: "local" });
+    await irSaidas(s);
+    t = await textoTela(s.page);
+    let bs = await botoes(s.page);
+    ok(bs.includes("As despesas de Vila Nova") && !bs.some((b) => /^(Aceitar|Não aceitar|Despesa nova)$|^Anotar/.test(b)), `só ver e dirigente ${w}: a fila só para ler e o caminho para Vila Nova`, bs.slice(0, 12));
+    await foto(s, `sover-fila-${w}`);
+    if (w === 390) await semCorteNas3(s, "só ver e dirigente, celular: a fila");
+    await clicar(s.page, "As despesas de Vila Nova");
+    const lida = pedidos(s.api, P).at(-1);
+    t = await textoTela(s.page);
+    bs = await botoes(s.page);
+    ok(/Caixa de Vila Nova −R\$ 30,00 a recompor/.test(t) && bs.includes("Despesa nova") && lida.busca.minhas === "1", `só ver e dirigente ${w}: as despesas de Vila Nova, com "Despesa nova"`, [lida, t.slice(0, 300)]);
+    await foto(s, `sover-congregacao-${w}`);
+    if (w === 390) await semCorteNas3(s, "só ver e dirigente, celular: a congregação");
+    await clicar(s.page, "Despesa nova");
+    await preencherLuz(s.page);
+    await clicar(s.page, "Mandar à Tesouraria Geral");
+    const feitos = s.api.estado.despesas.atos;
+    ok(feitos.length === 1 && feitos[0].acao === "cadastrar" && feitos[0].corpo.congregacaoId === undefined, `só ver e dirigente ${w}: cadastra na congregação dele`, feitos);
+    if (w === 390) await s.page.evaluate(() => document.getElementById("btnVoltarCelular")?.click());
+    else await clicar(s.page, "A fila da Geral");
+    await calmo(s.page);
+    bs = await botoes(s.page);
+    ok(bs.includes("As despesas de Vila Nova") && !bs.includes("Despesa nova"), `só ver e dirigente ${w}: a volta à fila da Geral`, bs.slice(0, 8));
+    await fechar(s, `só ver e dirigente ${w}`);
+  }
+  s = await abrir("soVerDesp", "notebook", { agora: DIA16, minhas: "area" });
+  await irSaidas(s);
+  await clicar(s.page, "As despesas das suas congregações");
+  t = await textoTela(s.page);
+  ok(/As despesas da Área 2/.test(t) && /Despesa nova, por uma congregação/.test(t) && /A fila da Geral/.test(t), "só ver e tesouraria da área: a tabela da área dele, com o cadastrar e a volta", t.slice(0, 300));
+  await fechar(s, "só ver e área");
 
   // ---- a tela 4 no celular (390 px) ----
   s = await abrir("geral", "celular", { agora: DIA09 });

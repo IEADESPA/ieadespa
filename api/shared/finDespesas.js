@@ -218,8 +218,16 @@ function situacaoTexto({ situacao, quemPaga, jeito }, { caixa = 0 } = {}) {
 /** as despesas pagas inteiras: as que deixaram o caixa negativo (a Geral pagou a conta toda, além do caixa). linhas: as do extrato do caixa */
 const pagasInteiras = (linhas) => new Set(linhas.filter((l) => l.tipo === "despesa" && l.despesa && l.saldo < 0).map((l) => l.despesa.id));
 
-/** a linha da última despesa no cartão do caixa (o desenho: "A luz, paga inteira pela Geral"; sem o artigo, que depende do tipo) */
-const tituloNoCaixa = (l) => `${l.despesa.tipo}, ${l.despesa.quemPaga === "CONGREGACAO" ? "reposta" : "paga"}${l.saldo < 0 ? " inteira" : ""} pela Geral`;
+/** o artigo dos tipos de partida; o tipo novo da Tesouraria Geral e "Outras" ficam sem ele (o sistema não adivinha o gênero) */
+const ARTIGO = Object.freeze({ Luz: "A", Água: "A", Aluguel: "O", "Internet e telefone": "A", Gás: "O", Limpeza: "A", Manutenção: "A", "Material de escritório": "O",
+  "Som e instrumentos": "O" });
+/** a linha da última despesa no cartão do caixa (o desenho: "A luz, paga inteira pela Geral"; "O gás, reposto pela Geral"; "Combustível, paga pela Geral") */
+function tituloNoCaixa(l) {
+  const { tipo, quemPaga } = l.despesa;
+  const artigo = Object.prototype.hasOwnProperty.call(ARTIGO, tipo) ? ARTIGO[tipo] : "";
+  const fim = artigo === "O" ? "o" : "a";
+  return `${artigo ? `${artigo} ${tipo.toLowerCase()}` : tipo}, ${quemPaga === "CONGREGACAO" ? "repost" : "pag"}${fim}${l.saldo < 0 ? ` inteir${fim}` : ""} pela Geral`;
+}
 
 /** o cartão "O caixa de Vila Nova": o saldo, quanto falta recompor e a última despesa que saiu dele. ext: o extrato do caixa (shared/finSaldos.js) */
 function caixaDoExtrato(ext) {

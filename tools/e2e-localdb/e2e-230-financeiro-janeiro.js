@@ -177,4 +177,4 @@ const financeiroVazio = async () => Number(await escalar("SELECT (SELECT COUNT(*
   const txt = JSON.stringify(r.body);
   ok(r.status === 200 && /2027-01/.test(txt) && !/2026-12/.test(txt), "Minhas contribuições da Ana: janeiro aparece, dezembro não", r.body);
   fim("e2e-230 (o Financeiro no primeiro mês do sistema)");
-})().catch((e) => { console.error("ERRO", e); fim("e2e-230 (parou no meio)"); process.exitCode = 1; });
+})().catch((e) => { console.error("ERRO", e); ok(false, "o roteiro parou no meio", e.message); fim("e2e-230 (o Financeiro no primeiro mês do sistema)"); });

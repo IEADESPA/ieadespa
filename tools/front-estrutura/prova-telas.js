@@ -317,6 +317,78 @@ async function pedidosAgenda(largura) {
   await fecha(s, rot);
 }
 
+// ---------------------------------------------------------------- o endereço: fora da Geral, só o pedido (#222)
+const END = ".sv.estrutura .end";
+async function abreEndereco(nivel, largura, extra) {
+  const s = await abre(nivel, largura, extra);
+  await menu(s.page, nivel === "area" ? "Congregações" : "Ficha da congregação");
+  if (nivel === "area") await clicar(s.page, ".sv.estrutura button", "~Vila Nova");
+  if (nivel === "geral") await escolherVendo(s.page, ".sv.estrutura", "Vila Nova");
+  await s.page.waitForSelector(".sv.estrutura .ficha", { timeout: 10000 }).catch(() => null);
+  await clicar(s.page, ".sv.estrutura .ficha button", largura >= 1000 ? "Endereço e site" : "Endereço");
+  await s.page.waitForSelector(END, { timeout: 10000 }).catch(() => null);
+  await calmo(s.page);
+  return s;
+}
+const trocar = async (page, id, texto) => { await page.click(`#${id}`, { clickCount: 3 }); await page.keyboard.type(texto); };
+const mandou = (estado, rota) => estado.pedidos.filter((p) => p.metodo === "POST" && p.caminho === rota);
+async function enderecoPedido(largura) {
+  for (const nivel of ["local", "area"]) {
+    const rot = `endereço ${largura} (${nivel === "local" ? "congregação" : "área"} pede)`;
+    const s = await abreEndereco(nivel, largura, { recusaEndereco: true });
+    let t = limpo(await textoTela(s.page));
+    ok(t.includes("A Geral recusou o último pedido") && t.includes("O número está errado"), `${rot}: a última recusa mostra o motivo`, t.slice(0, 600));
+    ok(!(await visivel(s.page, `${END} button`, "Guardar")), `${rot}: sem o "Guardar"`);
+    ok(!(await visivel(s.page, `${END} label`, "~Por quê")), `${rot}: o porquê só aparece quando algo muda`);
+    await trocar(s.page, "en-rua", "Avenida das Mangueiras, 1.250");
+    ok(await s.page.evaluate((q) => [...document.querySelectorAll(q)].find((b) => /Mandar o pedido/.test(b.textContent))?.disabled, `${END} button`) === true, `${rot}: sem o porquê, o botão não manda`);
+    ok(limpo(await s.page.evaluate(() => document.querySelector(".sv.estrutura .end .site").textContent)).includes("Rua Sete, 410"), `${rot}: a prévia do site continua com o de hoje`);
+    await s.page.type("#en-motivo", "A congregação mudou de casa no sábado");
+    if (nivel === "local") await foto(s, "endereco-pedir");
+    ok(await clicar(s.page, `${END} button`, "~Mandar o pedido à Geral"), `${rot}: manda o pedido`);
+    await s.page.waitForSelector(`${END} .hp`, { timeout: 10000 }).catch(() => null);
+    const foi = mandou(s.estado, "/estrutura-agenda/pedir-endereco/7");
+    ok(foi.length === 1 && foi[0].corpo && foi[0].corpo.endereco === "Avenida das Mangueiras, 1.250" && foi[0].corpo.motivo === "A congregação mudou de casa no sábado" && !("mapsUrl" in foi[0].corpo),
+      `${rot}: vai o pedido, com o porquê e sem o link`, foi);
+    ok(mandou(s.estado, "/estrutura-agenda/endereco/7").length === 0, `${rot}: nunca a gravação direta`);
+    t = limpo(await textoTela(s.page));
+    ok(t.includes("esperando a Geral") && t.includes("Avenida das Mangueiras, 1.250, ao lado") && t.includes("Rua Sete, 410") && t.includes("vale o de hoje"), `${rot}: o de hoje e o pedido, esperando a Geral`, t.slice(0, 700));
+    if (nivel === "local") await foto(s, "endereco-esperando");
+    await fecha(s, rot);
+  }
+}
+async function enderecoGeral(largura) {
+  const rot = `endereço ${largura} (a Geral responde)`;
+  let s = await abreEndereco("geral", largura, { pedidoEndereco: true });
+  ok(await visivel(s.page, `${END} button`, "Guardar"), `${rot}: a Geral guarda direto`);
+  await foto(s, "endereco-geral-aviso");
+  ok(await clicar(s.page, `${END} button`, "Ver o pedido ›"), `${rot}: a ficha avisa do pedido e leva a ele`);
+  await s.page.waitForSelector(".sv.estrutura .pedidos .hp", { timeout: 10000 }).catch(() => null);
+  let t = limpo(await textoTela(s.page));
+  ok(t.includes("Hoje") && t.includes("Rua Sete, 410") && t.includes("Avenida das Mangueiras, 1.250") && t.includes("A congregação mudou de casa") && t.includes("Débora Teste, 1º secretário"),
+    `${rot}: abre o de endereço (e não o dos cultos com o mesmo número), com o de hoje e o sugerido`, t.slice(0, 900));
+  ok(t.includes("O lugar no mapa não muda junto"), `${rot}: avisa que o mapa não muda sozinho`);
+  ok(t.includes("às 19h"), `${rot}: o pedido dos cultos continua na lista`);
+  await foto(s, "pedidos-endereco");
+  ok(await clicar(s.page, ".sv.estrutura .pedidos button", "Aceitar"), `${rot}: aceita`);
+  await calmo(s.page);
+  const foi = mandou(s.estado, "/estrutura-agenda/responder-endereco/71");
+  ok(foi.length === 1 && foi[0].corpo.aceitar === true && mandou(s.estado, "/estrutura-agenda/responder/71").length === 0, `${rot}: a resposta vai ao pedido de endereço`, foi);
+  await s.page.waitForFunction(() => !document.querySelector(".sv.estrutura .pedidos .hp"), { timeout: 10000 }).catch(() => null);
+  t = limpo(await textoTela(s.page));
+  ok(!t.includes("Avenida das Mangueiras") && t.includes("às 19h"), `${rot}: respondido, sai da lista; o dos cultos fica`, t.slice(0, 500));
+  await fecha(s, `${rot} (aceitar)`);
+  s = await abreEndereco("geral", largura, { pedidoEndereco: true });
+  await clicar(s.page, `${END} button`, "Ver o pedido ›");
+  await s.page.waitForSelector(".sv.estrutura .pedidos .hp", { timeout: 10000 }).catch(() => null);
+  ok(await clicar(s.page, ".sv.estrutura .pedidos button", "Recusar"), `${rot}: "Recusar" pede o motivo`);
+  await s.page.type("#pd-motivo", "Confira o número da casa");
+  await clicar(s.page, ".sv.estrutura .pedidos button", "Recusar o pedido");
+  const nao = mandou(s.estado, "/estrutura-agenda/responder-endereco/71");
+  ok(nao.length === 1 && nao[0].corpo.aceitar === false && nao[0].corpo.motivo === "Confira o número da casa", `${rot}: recusa com o motivo`, nao);
+  await fecha(s, `${rot} (recusar)`);
+}
+
 // ---------------------------------------------------------------- o meu acesso (Minha vida), a ficha da área e a área nova
 async function meuAcesso(largura) {
   const rot = `meu acesso ${largura} (Minha vida)`;
@@ -726,6 +798,8 @@ async function notebook() {
   await s.page.waitForSelector(".sv.estrutura .areas .dois", { timeout: 10000 }).catch(() => null);
   ok(limpo(await textoTela(s.page)).includes("Sem área · 1 congregação"), "notebook (áreas): o cartão das sem área continua");
   await fim(s, "notebook (áreas)");
+  await enderecoPedido(L);
+  await enderecoGeral(L);
 }
 
 rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
@@ -733,6 +807,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   termos: [termosLocal, assinar, guardadosGeral, guardadosArea, modeloNovo],
   acessos: [acessosLocal, acessosArea, perfis, semCargo],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
+  endereco: [enderecoPedido, enderecoGeral],
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],
   negativos: [negAcessos, negMapa, negMenu, negAssinar, negVagos],

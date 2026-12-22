@@ -1,6 +1,6 @@
 <!-- OS PEDIDOS DE MUDANÇA DA AGENDA PADRÃO (rodada 34, r34Pedidos, aprovada): as congregações pedem, e a Geral aceita ou recusa. À esquerda, os
      pedidos que esperam e os cultos acrescentados nesta semana (só para saber); à direita, o pedido aberto, com o "Aceitar" e o "Recusar" (que pede o
-     motivo: a secretaria da congregação vê). Só a Geral. PARA CONFERIR (fora do desenho): a caixa do motivo aparece ali mesmo, ao tocar em "Recusar". No celular, pela regra dele de 11/12 (#163: toda
+     motivo: a secretaria da congregação vê). Só a Geral. Os pedidos de ENDEREÇO (#222, 22/12/2026) entram na mesma lista, com o de hoje e o sugerido. PARA CONFERIR (fora do desenho): a caixa do motivo aparece ali mesmo, ao tocar em "Recusar". No celular, pela regra dele de 11/12 (#163: toda
      função do notebook vai ao celular), também os cultos acrescentados nesta semana, embaixo dos pedidos. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -11,19 +11,22 @@
   import Etiq from "../partes/Etiq.svelte";
   import Linha from "../partes/Linha.svelte";
   import Fatos from "../partes/Fatos.svelte";
+  import HojeEPedido from "../partes/HojeEPedido.svelte";
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
-  import { DIAS, horaBr, dataBr, qualDomingo, type PedidoDaGeral, type PedidosDaGeral } from "../agenda";
+  import { DIAS, horaBr, dataBr, qualDomingo, type PedidoDaGeral, type PedidoDeEndereco, type PedidosDaGeral } from "../agenda";
 
-  interface Props { pedidoId: number | null; celular: boolean }
-  let { pedidoId, celular }: Props = $props();
+  interface Props { pedidoId: number | null; enderecoId: number | null; celular: boolean }
+  let { pedidoId, enderecoId, celular }: Props = $props();
 
   let dados = $state<PedidosDaGeral | null>(null);
   let erro = $state("");
   let tentativa = $state(0);
-  let escolhido = $state<number | null>(null);
-  $effect(() => { escolhido = pedidoId; });
+  // os dois tipos numa lista só, pela ordem de chegada; a chave separa os números de cada tabela
+  type Item = (PedidoDaGeral & { readonly chave: string; readonly end: null }) | (PedidoDeEndereco & { readonly chave: string; readonly end: PedidoDeEndereco });
+  let escolhido = $state<string | null>(null);
+  $effect(() => { escolhido = enderecoId !== null ? `e${enderecoId}` : pedidoId !== null ? `c${pedidoId}` : null; });
   $effect(() => {
     void tentativa;
     const ctl = new AbortController();
@@ -36,39 +39,48 @@
     })();
     return () => ctl.abort();
   });
-  const aberto = $derived(dados ? dados.pedidos.find((p) => p.id === escolhido) ?? dados.pedidos[0] ?? null : null);
-  const outros = $derived(dados && aberto ? dados.pedidos.filter((p) => p.id !== aberto.id) : []);
-  const lugar = (p: PedidoDaGeral) => [p.congregacao.nome, p.area].filter(Boolean).join(" · ");
+  const itens = $derived<Item[]>(dados ? [...dados.pedidos.map((p) => ({ ...p, chave: `c${p.id}`, end: null })), ...dados.enderecos.map((p) => ({ ...p, chave: `e${p.id}`, end: p }))]
+    .sort((a, b) => (a.pedidoEm ?? "").localeCompare(b.pedidoEm ?? "")) : []);
+  const aberto = $derived(itens.find((p) => p.chave === escolhido) ?? itens[0] ?? null);
+  const outros = $derived(aberto ? itens.filter((p) => p.chave !== aberto.chave) : []);
+  const lugar = (p: Item) => [p.congregacao.nome, p.area].filter(Boolean).join(" · ");
   const quando = (p: PedidoDaGeral) => p.doPadrao.split(" · ")[0] ?? p.doPadrao;
-  const fatos = (p: PedidoDaGeral): [string, string][] => [
-    ["Do padrão", p.doPadrao],
-    ["O pedido", `${p.resumo}, só em ${p.congregacao.nome}`],
+  const resumo = (p: Item) => (p.end ? `o endereço: ${p.sugerido.endereco ?? ""}` : p.resumo);
+  const fatos = (p: Item): [string, string][] => [
+    ...(p.end ? [] : [["Do padrão", p.doPadrao], ["O pedido", `${p.resumo}, só em ${p.congregacao.nome}`]] as [string, string][]),
     ["Por quê", p.motivo],
     ["Pedido por", [p.pedidoPor ?? "—", p.papel, p.pedidoEm ? `em ${dataBr(p.pedidoEm.slice(0, 10), true)}` : ""].filter(Boolean).join(", ")]
   ];
-  const notaDe = (p: PedidoDaGeral) => `Aceito, só ${p.congregacao.nome} muda${p.oQue === "TIPO_DOMINGO" && p.domingo ? ` no ${qualDomingo(p.domingo)}` : ""}; as outras igrejas continuam no padrão, e o site muda sozinho. “Recusar” pede o motivo, que a secretaria de ${p.congregacao.nome} vê.`;
+  const notaDe = (p: Item) => p.end
+    ? `Aceito, o endereço muda na ficha e no site. O lugar no mapa não muda junto: se a igreja mudou de casa, mude também o link do Google Maps na ficha. “Recusar” pede o motivo, que a secretaria de ${p.congregacao.nome} vê.`
+    : `Aceito, só ${p.congregacao.nome} muda${p.oQue === "TIPO_DOMINGO" && p.domingo ? ` no ${qualDomingo(p.domingo)}` : ""}; as outras igrejas continuam no padrão, e o site muda sozinho. “Recusar” pede o motivo, que a secretaria de ${p.congregacao.nome} vê.`;
 
   let recusando = $state(false);
   let motivo = $state("");
   let gravando = $state(false);
   let falha = $state("");
-  $effect(() => { void aberto?.id; recusando = false; motivo = ""; falha = ""; });
+  $effect(() => { void aberto?.chave; recusando = false; motivo = ""; falha = ""; });
   async function responder(aceitar: boolean) {
     const p = aberto;
     if (!p || gravando) return;
     if (!aceitar && !motivo.trim()) { falha = "Escreva o motivo: a secretaria lê."; return; }
     falha = "";
     gravando = true;
-    const r = await pedir(`/estrutura-agenda/responder/${p.id}`, { metodo: "POST", corpo: aceitar ? { aceitar: true } : { aceitar: false, motivo } });
+    const r = await pedir(`/estrutura-agenda/${p.end ? "responder-endereco" : "responder"}/${p.id}`, { metodo: "POST", corpo: aceitar ? { aceitar: true } : { aceitar: false, motivo } });
     gravando = false;
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); if (r.status === 409) tentativa += 1; return; }
-    ponte().avisar(aceitar ? `Aceito: só ${p.congregacao.nome} muda, e o site acompanha.` : `Recusado. A secretaria de ${p.congregacao.nome} vê o motivo.`, "sucesso");
+    ponte().avisar(aceitar && p.end ? `Aceito: o endereço de ${p.congregacao.nome} mudou na ficha e no site.` : aceitar ? `Aceito: só ${p.congregacao.nome} muda, e o site acompanha.` : `Recusado. A secretaria de ${p.congregacao.nome} vê o motivo.`, "sucesso");
     escolhido = null;
     tentativa += 1;
   }
 </script>
 
-{#snippet respostas(p: PedidoDaGeral)}
+{#snippet corpo(p: Item)}
+  {#if p.end}<HojeEPedido hoje={p.end.hoje} sugerido={p.end.sugerido} />{/if}
+  <Fatos linhas={fatos(p)} {celular} />
+{/snippet}
+
+{#snippet respostas(p: Item)}
   {#if recusando}
     <CampoCaixa rotulo={`O motivo (a secretaria de ${p.congregacao.nome} vê)`} para="pd-motivo" texto>
       <textarea id="pd-motivo" maxlength="500" rows="3" value={motivo} oninput={(e) => (motivo = e.currentTarget.value)}></textarea>
@@ -111,13 +123,14 @@
       {#if aberto}
         <Cartao titulo={lugar(aberto)}>
           {#snippet direita()}<Etiq tom="ouro">para responder</Etiq>{/snippet}
-          <Fatos linhas={fatos(aberto)} celular />
+          {@render corpo(aberto)}
         </Cartao>
+        {#if aberto.end}<p class="nota">{notaDe(aberto)}</p>{/if}
         {@render respostas(aberto)}
         {#if outros.length}
           <ul class="lista-cel">
-            {#each outros as p (p.id)}
-              <li><button type="button" onclick={() => (escolhido = p.id)}><span class="t"><strong>{lugar(p)}</strong><small>{p.resumo}</small></span><span class="seta">›</span></button></li>
+            {#each outros as p (p.chave)}
+              <li><button type="button" onclick={() => (escolhido = p.chave)}><span class="t"><strong>{lugar(p)}</strong><small>{resumo(p)}</small></span><span class="seta">›</span></button></li>
             {/each}
           </ul>
         {/if}
@@ -126,17 +139,17 @@
       {/if}
       {@render acrescentados()}
     {:else}
-      <Cabecalho titulo="Pedidos de mudança da agenda padrão" sub={`as congregações pedem, e a Geral aceita ou recusa · ${dataBr(dados.hoje)}`} />
+      <Cabecalho titulo="Os pedidos das congregações" sub={`as congregações pedem, e a Geral aceita ou recusa · ${dataBr(dados.hoje)}`} />
       <div class="dois">
         <div class="col">
           <Cartao titulo="Pedidos de mudança">
-            {#snippet direita()}<Etiq tom="ouro">{String(dados!.pedidos.length)}</Etiq>{/snippet}
-            {#if !dados.pedidos.length}<p class="vazio">Nenhum pedido esperando a Geral.</p>
+            {#snippet direita()}<Etiq tom="ouro">{String(itens.length)}</Etiq>{/snippet}
+            {#if !itens.length}<p class="vazio">Nenhum pedido esperando a Geral.</p>
             {:else}
               <ul class="lista">
-                {#each dados.pedidos as p (p.id)}
-                  <Linha icone={p.oQue === "TIPO_DOMINGO" ? "calendario" : "relogio"} tom="ouro" alt={50} sel={aberto?.id === p.id} titulo={lugar(p)} sub={`${quando(p)} → ${p.resumo}`}
-                    onabrir={() => (escolhido = p.id)} rotulo={`Abrir o pedido de ${p.congregacao.nome}`} />
+                {#each itens as p (p.chave)}
+                  <Linha icone={p.end ? "casa" : p.oQue === "TIPO_DOMINGO" ? "calendario" : "relogio"} tom="ouro" alt={50} sel={aberto?.chave === p.chave} titulo={lugar(p)}
+                    sub={p.end ? resumo(p) : `${quando(p)} → ${p.resumo}`} onabrir={() => (escolhido = p.chave)} rotulo={`Abrir o pedido de ${p.congregacao.nome}`} />
                 {/each}
               </ul>
             {/if}
@@ -146,7 +159,7 @@
         {#if aberto}
           <Cartao titulo={lugar(aberto)}>
             {#snippet direita()}<Etiq tom="ouro">para responder</Etiq>{/snippet}
-            <Fatos linhas={fatos(aberto)} />
+            {@render corpo(aberto)}
             <div class="resp">{@render respostas(aberto)}</div>
             <p class="nota">{notaDe(aberto)}</p>
           </Cartao>

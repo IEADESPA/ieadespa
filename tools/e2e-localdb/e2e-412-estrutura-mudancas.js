@@ -143,6 +143,8 @@ async function principal() {
     VALUES (@m, @fh, @fo, N'ENTRE_AREAS', N'GERAL', @por)`, { m: M.sueli, fh: c[FH], fo: c[FO], por: M.joao });
   await q(`INSERT INTO EstruturaAgendaPedidos (CongregacaoId, CultoChave, CultoTexto, OQue, Motivo, PedidoPor)
     VALUES (@fh, NEWID(), N'Culto de quinta E2E412M', N'NAO_FAZER', N'Reforma do templo E2E412M', @m)`, { fh: c[FH], m: M.dario });
+  await q(`INSERT INTO EstruturaEnderecoPedidos (CongregacaoId, Endereco, BairroId, Bairro, Motivo, PedidoPor)
+    SELECT TOP 1 @fh, N'Rua Nova, 1 E2E412M', BairroId, Nome, N'Mudamos E2E412M', @m FROM Bairros ORDER BY BairroId`, { fh: c[FH], m: M.dario });
   await q(`INSERT INTO EstruturaCultosAcrescentados (CongregacaoId, DiaSemana, Hora, Nome, Repete, CriadoPor) VALUES (@fh, 3, '19:30', N'Oração E2E412M', N'SEMANA', @m)`,
     { fh: c[FH], m: M.dario });
   await q("INSERT INTO EstruturaBairroPedidos (Nome, CongregacaoId, PedidoPor) VALUES (N'Bairro Novo E2E412M', @fh, @m)", { fh: c[FH], m: M.dario });
@@ -327,6 +329,8 @@ async function principal() {
   ok(tr.Situacao === "CANCELADA" && tr.CanceladoPor === M.joao, "a transferência pendente foi desfeita", JSON.stringify(tr));
   const ag = await um("SELECT Estado, MotivoRecusa FROM EstruturaAgendaPedidos WHERE CongregacaoId = @c", { c: c[FH] });
   ok(ag.Estado === "RECUSADO" && /fechou/.test(ag.MotivoRecusa), "o pedido da agenda foi recusado, com o porquê", JSON.stringify(ag));
+  const en = await um("SELECT Estado, MotivoRecusa FROM EstruturaEnderecoPedidos WHERE CongregacaoId = @c", { c: c[FH] });
+  ok(en.Estado === "RECUSADO" && /fechou/.test(en.MotivoRecusa), "o pedido do endereço também (#222)", JSON.stringify(en));
   ok(await escalar("SELECT CAST(Ativo AS INT) FROM EstruturaCultosAcrescentados WHERE CongregacaoId = @c", { c: c[FH] }) === 0, "o culto acrescentado saiu");
   ok(await escalar("SELECT CongregacaoId FROM EstruturaBairroPedidos WHERE Nome = N'Bairro Novo E2E412M'") === c[RC], "o pedido de bairro passou para a que recebe");
   ok(await escalar("SELECT CONVERT(char(10), DataFim, 23) FROM VinculoCongregacaoArea WHERE CongregacaoId = @c", { c: c[FH] }) === hoje, "a área dela acaba no dia");

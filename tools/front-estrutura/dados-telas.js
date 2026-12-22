@@ -154,7 +154,12 @@ const contagem = (nivel) => ({ nivel, raioKm: 1.5, membros: 300, semBairro: 12, 
   congregacoes: { total: 4, naCidade: 4 },
   ondeFalta: [{ nome: "Bela Vista", membros: 20, distanciaKm: 3.2, temPonto: true }] });
 /** o GET estrutura-agenda/pedidos (PedidosAgenda; só a Geral): um pedido e dois cultos acrescentados na semana */
-const PEDIDOS_AGENDA = { hoje: HOJE,
+/** o pedido de mudança do endereço de Vila Nova (#222): a rua, o CEP e o telefone; o bairro é o mesmo */
+const END_HOJE = { endereco: "Rua Sete, 410", bairro: "Vila Nova", cep: "68515-000", telefone: "(94) 90000-0007" };
+const END_PEDIDO = { endereco: "Avenida das Mangueiras, 1.250, ao lado da escola municipal", bairro: "Vila Nova", cep: "68515-111", telefone: "(94) 90000-0070" };
+const PEDIDO_END = { id: 71, congregacao: { id: 7, nome: "Vila Nova", numero: 7 }, area: "Área 2", hoje: END_HOJE, sugerido: END_PEDIDO,
+  motivo: "A congregação mudou de casa no sábado", pedidoPor: "Débora Teste", papel: "1º secretário", pedidoEm: "2026-10-02T14:00:00" };
+const PEDIDOS_AGENDA = { hoje: HOJE, enderecos: [],
   pedidos: [{ id: 71, congregacao: { id: 7, nome: "Vila Nova", numero: 7 }, area: "Área 2", doPadrao: "Quinta · 19h30 · Culto de ensino", oQue: "HORA", novaHora: "19:00",
     novoDia: null, domingo: null, novoNome: null, eraNome: null, resumo: "às 19h", motivo: "O ônibus do bairro passa mais cedo", pedidoPor: "Ev. Jonas Teste",
     papel: "dirigente", pedidoEm: "2026-10-01T10:00:00" }],
@@ -261,7 +266,15 @@ function responder(estado, metodo, u, corpo) {
   m = /^\/estrutura-mapa\/congregacao\/(\d+)$/.exec(p);
   if (m && estado.mapaComMembros) { registra(); return json(mapaComMembros(Number(m[1]))); }
   if (p === "/estrutura-mapa/contagem") { registra(); return json(contagem(estado.nivel)); }
-  if (p === "/estrutura-agenda/pedidos") { registra(); return json(PEDIDOS_AGENDA); }
+  if (p === "/estrutura-agenda/pedidos") { registra(); return json({ ...PEDIDOS_AGENDA, enderecos: estado.pedidoEndereco ? [PEDIDO_END] : [] }); }
+  // o endereço (#222): o que espera, a recusa, o pedido que a congregação manda e a resposta da Geral
+  if (p === "/estrutura-agenda/endereco/7" && metodo === "GET") {
+    registra();
+    return json({ ...base.endereco(7, estado.nivel), pedido: estado.pedidoEndereco ? { id: 71, ...END_PEDIDO, motivo: PEDIDO_END.motivo, pedidoPor: PEDIDO_END.pedidoPor, pedidoEm: PEDIDO_END.pedidoEm } : null,
+      recusa: estado.recusaEndereco ? { motivo: "O número está errado: confira a conta de luz", em: "2026-10-01T12:00:00" } : null });
+  }
+  if (p === "/estrutura-agenda/pedir-endereco/7" && metodo === "POST") { registra(); estado.pedidoEndereco = true; estado.recusaEndereco = false; return json({ sucesso: true, pedidoId: 71 }, 201); }
+  if (p === "/estrutura-agenda/responder-endereco/71" && metodo === "POST") { registra(); estado.pedidoEndereco = false; return json({ sucesso: true, estado: corpo && corpo.aceitar ? "ACEITO" : "RECUSADO" }); }
   if (p === "/termos-posse/meu-acesso") { registra(); return json(MEU_ACESSO); }
   if (p === "/termos-posse/meus") { registra(); return json(MEUS_TERMOS); }
   m = /^\/estrutura\/areas\/(\d+)$/.exec(p);

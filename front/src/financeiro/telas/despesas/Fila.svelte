@@ -233,7 +233,9 @@
         <div class="lin" class:falta={caixa - d.valor < 0} class:soma={caixa - d.valor >= 0}><span class="r">{caixa - d.valor < 0 ? "O caixa fica em (a recompor)" : "O caixa fica em"}</span><span class="v">{negTexto(caixa - d.valor)}</span></div>
         {#if d.podePagar === false || (!celular && repor)}{@render comoFicaCaixa(d, caixa)}{/if}
       {/if}
-      {#if !soVe && d.podePagar !== false}
+      {#if !soVe && d.autorizeiEu}
+        <span class="nota">Você autorizou esta despesa: outra pessoa da Tesouraria Geral anota {repor ? "a reposição" : "o pagamento"}.</span>
+      {:else if !soVe && d.podePagar !== false}
         {#if repor}
           <div class="campo"><span class="rot">Como repõe<span class="obrig">*</span></span>
             <div class="escolha" role="radiogroup" aria-label="Como repõe">

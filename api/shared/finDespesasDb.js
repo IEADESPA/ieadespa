@@ -125,7 +125,7 @@ function daLinha(x, caixa) {
 /** a despesa lida (na transação, com UPDLOCK), ou null; fora do escopo de quem pede também null (a mesma resposta). usuario null: a Geral */
 async function despesaTravada(pedir, usuario, id) {
   const x = (await pedir().input("id", sql.Int, id).query(`
-    SELECT d.DespesaId, d.CongregacaoId, cg.Nome AS Congregacao, d.Situacao, d.Jeito, d.Valor, d.QuemPaga, d.SerieId, d.NotaNome, t.Nome AS Tipo
+    SELECT d.DespesaId, d.CongregacaoId, cg.Nome AS Congregacao, d.Situacao, d.Jeito, d.Valor, d.QuemPaga, d.SerieId, d.NotaNome, d.PresidentePor, t.Nome AS Tipo
     FROM FinDespesas d WITH (UPDLOCK, HOLDLOCK) JOIN Congregacoes cg ON cg.CongregacaoId = d.CongregacaoId JOIN FinDespesaTipos t ON t.TipoId = d.TipoId
     WHERE d.DespesaId = @id`)).recordset[0];
   if (!x || (usuario && !auth.estaNoEscopo(usuario, x.Congregacao))) return null;
@@ -208,11 +208,11 @@ async function area(pool, congregacoes, mes) {
 }
 
 /** a fila da Tesouraria Geral (e do Presidente): para aceitar, no Presidente, para pagar ou repor (com o caixa de cada congregação e se ele deixa
- *  pagar) e as feitas no ano */
-async function fila(pool) {
+ *  pagar) e as feitas no ano. por: quem está vendo (a que ele mesmo autorizou, outra pessoa paga: a tela não oferece o botão) */
+async function fila(pool, { por }) {
   const ano = `${hojeBrasilia().slice(0, 4)}-01-01`;
   const r = await pool.request().input("teto", sql.Int, TETO_LISTA).input("ano", sql.Date, ano).query(`
-    SELECT TOP (@teto) ${COLUNAS} ${DE} WHERE d.Situacao IN (N'ESPERA', N'PRESIDENTE', N'ACEITA') ORDER BY d.CriadoEm, d.DespesaId;
+    SELECT TOP (@teto) ${COLUNAS}, d.PresidentePor ${DE} WHERE d.Situacao IN (N'ESPERA', N'PRESIDENTE', N'ACEITA') ORDER BY d.CriadoEm, d.DespesaId;
     SELECT TOP (@teto) ${COLUNAS} ${DE} WHERE d.Situacao IN (N'PAGA', N'NAO_ACEITA', N'NAO_AUTORIZADA') AND d.Mes >= @ano
     ORDER BY COALESCE(d.PagoEm, d.PresidenteEm, d.DecididoEm) DESC, d.DespesaId DESC;`);
   const [abertas, feitas] = r.recordsets;
@@ -224,7 +224,10 @@ async function fila(pool) {
     const d = daLinha(x, caixa);
     d.caixa = caixa;
     d.vaiAoPresidente = d.situacao === "ESPERA" && regra.vaiAoPresidente(d.valor, limite);
-    if (d.situacao === "ACEITA") d.podePagar = regra.caixaPermite({ jeito: d.jeito, caixa }).ok;
+    if (d.situacao === "ACEITA") {
+      d.podePagar = regra.caixaPermite({ jeito: d.jeito, caixa }).ok;
+      d.autorizeiEu = d.peloPresidente && Number(x.PresidentePor) === por;
+    }
     return d;
   });
   return { sucesso: true, limite, aceitar: todas.filter((d) => d.situacao === "ESPERA"), presidente: todas.filter((d) => d.situacao === "PRESIDENTE"),
@@ -468,14 +471,14 @@ async function naoAutorizar(pool, { id, dados, por }) {
 }
 
 /** pagar (o boleto) ou repor (a congregação já pagou): a comum só com o caixa com saldo, e paga a conta inteira (o caixa pode ficar negativo, a
- *  recompor); a fixa não passa pelo caixa. O dia não cai num mês fechado pelo Conselho Fiscal. comprovante: opcional, já conferido pela rota */
+ *  recompor); a fixa não passa pelo caixa. Quem autorizou a despesa não anota o pagamento dela (22/12/2026): conferido antes e na transação. O dia não cai num mês fechado pelo Conselho Fiscal. comprovante: opcional, já conferido pela rota */
 async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeArquivo = null, guardar, apagar }) {
   const hoje = hojeBrasilia();
   const v = regra.validarPagamento(dados, { hoje, homologacao: await ambiente.ehHomologacao(pool) });
   if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
   const recusa = (x) => {
     if (!x) return NAO_EXISTE;
-    const p = regra.podeNaSituacao("pagar", x.Situacao);
+    const p = regra.podePagar({ situacao: x.Situacao, autorizadaPor: x.PresidentePor == null ? null : Number(x.PresidentePor), por });
     return p.ok ? null : { sucesso: false, conflito: true, mensagem: p.mensagem };
   };
   const antes = recusa(await despesaTravada(() => pool.request(), null, id));

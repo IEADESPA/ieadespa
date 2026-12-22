@@ -13,7 +13,7 @@
 --    - A nota (ou o boleto): pode vir depois, até o fechamento; todo ou nada, com quem e quando, no container privado ("dsn-...").
 --    - ESPERA → a Tesouraria Geral aceita (marca o Jeito: COMUM, sai do caixa da congregação; FIXA, sai do relatório do mês, antes do 60/40) ou não
 --      aceita (NAO_ACEITA, com o motivo). Acima do valor do Presidente, a aceita vai a ele (PRESIDENTE, PeloPresidente = 1): autoriza (ACEITA) ou
---      não (NAO_AUTORIZADA, com o motivo). A aceita a Geral paga (o boleto) ou repõe (a congregação já pagou): PAGA, com o dia, de onde e o
+--      não (NAO_AUTORIZADA, com o motivo), e outra pessoa paga (22/12/2026). A aceita a Geral paga (o boleto) ou repõe (a congregação já pagou): PAGA, com o dia, de onde e o
 --      comprovante opcional ("dsc-...").
 --    - NAO_HOUVE: a da série que repete e não houve naquele mês (a série anda; nada a pagar).
 --    - Nada se apaga. O dinheiro em DECIMAL(14,2), como o resto do Financeiro (o código trabalha em centavos).
@@ -153,6 +153,8 @@ BEGIN
         CONSTRAINT CK_FinDespesas_Pago CHECK (
             (Situacao = N'PAGA' AND PagoPor IS NOT NULL AND PagoEm IS NOT NULL AND PagoDia IS NOT NULL AND PagoDe IS NOT NULL AND PagoDe IN (N'CONTA_GERAL', N'ESPECIE'))
             OR (Situacao <> N'PAGA' AND PagoPor IS NULL AND PagoEm IS NULL AND PagoDia IS NULL AND PagoDe IS NULL AND ComprovanteNome IS NULL)),
+        -- acima do valor do Presidente, ele autoriza e OUTRA pessoa paga (a regra dele de 22/12/2026). Sem um dos dois (nulo), passa
+        CONSTRAINT CK_FinDespesas_QuemAutorizouNaoPaga CHECK (PagoPor <> PresidentePor),
         -- o comprovante: todo ou nada, foto ou PDF, com o nome "dsc-" no container privado e o nome do arquivo de quem mandou
         CONSTRAINT CK_FinDespesas_Comprovante CHECK ((ComprovanteNome IS NULL AND ComprovanteTipo IS NULL AND ComprovanteArquivo IS NULL)
             OR (ComprovanteNome IS NOT NULL AND ComprovanteNome LIKE N'dsc-%' AND ComprovanteTipo IS NOT NULL

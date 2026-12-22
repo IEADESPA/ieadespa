@@ -199,6 +199,15 @@ describe("cada ato na situação certa", () => {
     expect(d.podeNaSituacao("pagar", "ESPERA")).toEqual({ ok: false, mensagem: d.MSG.NAO_ACEITA_AINDA });
     expect(d.podeNaSituacao("pagar", "PAGA")).toEqual({ ok: false, mensagem: d.MSG.JA_PAGA });
   });
+  test("quem autorizou não anota o pagamento da mesma despesa; outra pessoa, sim (a regra dele de 22/12/2026)", () => {
+    expect(d.podePagar({ situacao: "ACEITA", autorizadaPor: 70001, por: 70001 })).toEqual({ ok: false,
+      mensagem: "Quem autorizou esta despesa não anota o pagamento dela: outra pessoa da Tesouraria Geral anota." });
+    expect(d.podePagar({ situacao: "ACEITA", autorizadaPor: 70001, por: 60001 })).toEqual({ ok: true });
+    // a que não foi ao Presidente não tem quem autorizou: qualquer um da Tesouraria Geral paga
+    expect(d.podePagar({ situacao: "ACEITA", autorizadaPor: null, por: 70001 })).toEqual({ ok: true });
+    // a situação vem antes: a já paga diz que já foi paga
+    expect(d.podePagar({ situacao: "PAGA", autorizadaPor: 70001, por: 70001 })).toEqual({ ok: false, mensagem: d.MSG.JA_PAGA });
+  });
   test("anexar a nota: a que está andando ou já paga; nunca a recusada nem a que não houve", () => {
     for (const s of ["ESPERA", "PRESIDENTE", "ACEITA", "PAGA"]) expect(d.podeNaSituacao("anexarNota", s)).toEqual({ ok: true });
     for (const s of ["NAO_ACEITA", "NAO_AUTORIZADA", "NAO_HOUVE"]) expect(d.podeNaSituacao("anexarNota", s)).toEqual({ ok: false, mensagem: d.MSG.ENCERRADA });

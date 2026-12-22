@@ -10,7 +10,7 @@
 //  POST financeiro/despesas/cadastrar {congregacaoId?, tipoId, detalhe, valor, dia, quemPaga, repete, nota?}    (a congregação, ou a área por ela)
 //  POST financeiro/despesas/conferir  {serieId, valor, dia?, repete?, nota?}   (a congregação, ou a área) a que nasceu, conferida e mandada
 //  POST financeiro/despesas/nao-houve {serieId}  ·  anexar-nota {id, nota}  ·  tirar-repeticao {id}            (a congregação, ou a área)
-//  POST financeiro/despesas/aceitar {id, jeito} · nao-aceitar {id, motivo} · pagar {id, dia?, de, comprovante?} (só a Tesouraria Geral)
+//  POST financeiro/despesas/aceitar {id, jeito} · nao-aceitar {id, motivo} · pagar {id, dia?, de, comprovante?} (só a Tesouraria Geral; quem autorizou não paga)
 //  POST financeiro/despesas/autorizar {id} (com a confirmação reforçada) · nao-autorizar {id, motivo}          (só o Presidente)
 //  GET  financeiro/despesas/tipos                     (despesas, ou a Geral) a lista para escolher (a Geral: todos, com o uso no ano)
 //  POST financeiro/despesas/tipo-novo {nome, exemplo?} · tipo-desligar {id, motivo} · tipo-ligar {id}          (só a Tesouraria Geral)
@@ -131,7 +131,7 @@ module.exports = comConflito(async function (context, req) {
       if (!geral) return erro(context, 403, MSG.SO_GERAL);
       // a tela do Presidente (as despesas para ele autorizar) e a da Tesouraria Geral leem a mesma fila; ela diz quem está vendo
       const pool = await getPool();
-      const r = await db.fila(pool);
+      const r = await db.fila(pool, { por });
       // quem só vê a Geral e cadastra numa congregação: o caminho para as despesas dela (?minhas=1)
       const minhas = cadastro ? { pelaArea, congregacoes: (await ondeCadastra(pool)).map(({ id, nome }) => ({ id, nome })) } : null;
       return responder(context, r.sucesso ? { ...r, ehPresidente: !!(await ehPresidente(pool)), minhas } : r);

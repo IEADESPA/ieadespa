@@ -70,3 +70,4 @@
 | 22/12/2026 | #212, #213, #119, #206, #201 | O lote da entrada e de Membros (PR #220), na produção | 5,0 | 0,9 | −4,1 |
 | 22/12/2026 | #205 | Os 12 roteiros de teste (PR #208), na produção | 3,0 | ~1,2 | −1,8 |
 | 22/12/2026 | #182 | O logotipo do site com a leitura fácil (PR #236), na produção | 1,5 | ~1,0 | −0,5 |
+| 22/12/2026 | #196, #204 | Os restos do sistema antigo na Estrutura e os nomes no celular (PR #229), na produção | — | ~1,0 | — |

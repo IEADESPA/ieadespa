@@ -134,6 +134,22 @@ describe("validações", () => {
   });
 });
 
+// #206 (22/12/2026): estes nomes existem em todo objeto do JavaScript; a tabela "achava" o texto e a rota caía (500) lá na frente
+describe("um texto que é nome interno do JavaScript não passa por nenhuma lista", () => {
+  test.each(["constructor", "__proto__", "toString", "hasOwnProperty"])("%s: recusado como qualquer texto desconhecido", (lixo) => {
+    const pedido = { paraQuem: "PROPRIO", categoria: "SAUDE", texto: "orem pela minha cirurgia", podeBoletim: true };
+    expect(cp.validarPedidoOracao(pedido).valido).toBe(true);
+    expect(cp.validarContato({ forma: lixo, conseguiu: true }, { agora: AGORA })).toEqual(cp.validarContato({ forma: "TELEPATIA", conseguiu: true }, { agora: AGORA }));
+    expect(cp.validarConclusao({ desfecho: lixo, observacao: "texto qualquer" })).toEqual(cp.validarConclusao({ desfecho: "NADA", observacao: "texto qualquer" }));
+    expect(cp.validarCancelamento({ desfecho: lixo, motivo: "aberto duas vezes" })).toEqual(cp.validarCancelamento({ desfecho: "NADA", motivo: "aberto duas vezes" }));
+    expect(cp.validarNota({ nivel: lixo, membroId: 5, texto: "aconselhamento" })).toEqual(cp.validarNota({ nivel: "PUBLICA", membroId: 5, texto: "aconselhamento" }));
+    expect(cp.validarPedidoOracao({ ...pedido, categoria: lixo })).toEqual(cp.validarPedidoOracao({ ...pedido, categoria: "NADA" }));
+    expect(cp.validarPedidoOracao({ ...pedido, paraQuem: lixo })).toEqual(cp.validarPedidoOracao({ ...pedido, paraQuem: "NADA" }));
+    expect(cp.validarNota({ nivel: "PUBLICA", membroId: 5, texto: "aconselhamento" }).valido).toBe(false);
+    expect(cp.TIPOS[lixo]).toBeUndefined();
+  });
+});
+
 describe("o sinal de risco", () => {
   const SIM = ["Não AGUENTO mais viver!!", "pensando em suicídio", "quero morrer", "vou me matar", "tenho vontade de morrer", "comecei a me cortar", "tirar a minha vida", "vou acabar com a minha vida",
     "tomei todos os remedios", "meu marido me bate", "ele me agrediu ontem", "sofro violência em casa", "fui abusada", "ameaça de morte", "ele vai me matar", "pedi medida protetiva", "Lei Maria da Penha",

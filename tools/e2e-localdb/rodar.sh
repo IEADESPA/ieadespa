@@ -524,6 +524,8 @@ case "$1" in
     shift
     cd "$AQUI"
     base restaurar "${BASE:-cenario}"
+    # as bases guardadas são de antes da 230 (#224): a entrada, a crise e a comunicação leem MedidasCautelares.RepostaEm em qualquer base
+    migrar 230
     # o código de saída é o do roteiro (o `tail` não engole a falha: o portão de 03/12/2026, M7); qualquer roteiro com falha → sai com 1
     falhou=0
     for s in "$@"; do echo "################ $s"; node -r ./shim-mssql.js "$s" 2>&1 | tail -${LINHAS:-60}; [ "${PIPESTATUS[0]}" -eq 0 ] || falhou=1; done

@@ -6,6 +6,7 @@
 //  - o PIN antigo, a provisória e a senha velha fraca só abrem "crie a sua senha" (um bilhete de 5 minutos, que morre quando a senha é criada);
 //  - "Lembrar este aparelho" põe o cookie; renovar devolve a MESMA sessão (o mesmo sid) relendo a pessoa; o sair esquece o aparelho.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-para-a-entrada-nova-0123456789";
+process.env.ENTRAR_FALHA_MIN_MS = "0";   // a espera da recusa (#213) tem o teste dela: entradaTempo.test.js
 
 let mockRegras = [];
 let mockConsultas = [];

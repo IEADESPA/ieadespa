@@ -537,6 +537,9 @@ async function porNoCargo(pool, visao, pedido, hoje) {
     const novo = (await rq().input("por", sql.Int, visao.membroId || null).query(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoPor)
       OUTPUT INSERTED.MandatoId VALUES (@cargo, @pos, @tipo, @lugar, @m, @ini, @fim, @por)`)).recordset[0];
     const termoId = await criarTermoNaTransacao(t, novo.MandatoId);
+    // o cargo da Geral dá o acesso na hora (sem termo de posse para aceitar): as sessões abertas caem, e a pessoa entra de novo com a chave do aparelho. O que
+    // começa depois não derruba ninguém: no dia, a entrada já pede a chave (shared/entradaPessoa.js pedeChave)
+    if (prep.cargo.nivel === "GERAL" && pedido.inicio <= hoje) await auth.revogarSessoesDoMembro({ request: () => new sql.Request(t) }, sql, pessoa.MembroId);
     await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: novo.MandatoId, acao: "INSERT", usuarioId: visao.membroId || null,
       dadosDepois: { cargoId: prep.cargo.cargoId, posicao: pedido.posicao, escopoTipo, escopoId, membroId: pessoa.MembroId, inicio: pedido.inicio, fim: pedido.fim,
         vencidosFechados: vencidos.map((v) => v.MandatoId), termoId } });

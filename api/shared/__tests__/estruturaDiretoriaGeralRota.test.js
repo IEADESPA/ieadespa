@@ -25,6 +25,7 @@ const HOJE = hojeBrasilia();
 const FIM = `${HOJE.slice(0, 4)}-12-31`;
 const quando = (padrao, valor) => mockRegras.push([padrao, valor]);
 const gravou = () => mockConsultas.filter((c) => /INSERT INTO EstruturaMandatos/.test(c.sql));
+const derrubadas = () => mockConsultas.filter((c) => /UPDATE SessoesAtivas SET Encerrada = 1/.test(c.sql)).map((c) => c.inputs.membroId);
 const token = (permissoes, extra) => auth.reassinarSessao({ membroId: 5, nome: "Secretária Exemplo", via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, nivel: "GLOBAL",
   escopoCongregacoes: "TODAS", permissoes, termosPendentes: [], ...extra });
 async function chamar({ metodo = "GET", acao, token: t, corpo, query = {} }) {
@@ -59,6 +60,14 @@ describe("pôr um cargo da Geral: a Estrutura sozinha não basta", () => {
     const r = await chamar({ metodo: "POST", acao: "mandatos", token: token(["estrutura", "permissoes"]), corpo: posse() });
     expect(r.status).toBe(201);
     expect(gravou()).toHaveLength(1);
+    // o acesso muda na hora: as sessões abertas da pessoa caem
+    expect(derrubadas()).toEqual([31]);
+  });
+  test("o cargo que começa depois não derruba ninguém agora", async () => {
+    const ano = Number(HOJE.slice(0, 4)) + 1;
+    const r = await chamar({ metodo: "POST", acao: "mandatos", token: token(["estrutura", "permissoes"]), corpo: posse({ inicio: `${ano}-01-01`, fim: `${ano}-12-31` }) });
+    expect(r.status).toBe(201);
+    expect(derrubadas()).toEqual([]);
   });
   test("as duas em concessões separadas não somam: \"estrutura\" da Geral com \"permissoes\" de uma congregação é 403", async () => {
     const separadas = token(["estrutura", "permissoes"], { concessoes: [

@@ -40,4 +40,22 @@ async function ocupantes(pedirSql, { orgao, de = hojeBrasilia(), ate = de } = {}
     .map((x) => ({ membroId: Number(x.MembroId), nome: x.Nome, ativo: x.Situacao === "ATIVO", orgao: c.orgao, cadeira: c.cadeira })));
 }
 
-module.exports = { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS, DIRETORIA, CONSELHO, SEM_FIM, doCargo, ocupantes };
+// O papel do cargo, no SQL (os nomes são os da lista acima): o mandato aberto da Geral, que vale hoje (@hoje), com o papel dele em `p`.
+const PAPEL_DO_CARGO = `CASE ec.Nome ${CARGOS_DA_GERAL.map((c) => `WHEN N'${c.cargo}' THEN N'${c.papel}'`).join(" ")} END`;
+const MANDATOS_COM_PAPEL = `FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Nivel = N'GERAL'
+    JOIN MembroReferencia m ON m.MembroId = em.MembroId AND m.Status = 'ATIVO'
+    JOIN Papeis p ON p.PapelId = (SELECT MIN(x.PapelId) FROM Papeis x WHERE x.Nivel = N'GLOBAL' AND x.Nome = ${PAPEL_DO_CARGO})
+    WHERE em.EscopoTipo = N'GLOBAL' AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje`;
+
+// O acesso que os cargos da Geral dão à pessoa hoje: [{ mandatoId, cargo, fim, admissao, permissoes }], na ordem da lista. O papel sem permissão fica de fora
+// (só a cadeira). Quem monta a concessão: shared/acessoPeloCargo.js.
+const diaIso = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+async function acessosDaPessoa(executor, membroId, hoje) {
+  const r = await executor.request().input("m", sql.Int, membroId).input("hoje", sql.Date, hoje).query(`IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
+    SELECT em.MandatoId, ec.Nome AS CargoDaGeral, em.Fim, m.DataAdmissao, p.Permissoes ${MANDATOS_COM_PAPEL} AND em.MembroId = @m
+    ORDER BY ec.Ordem, em.MandatoId`);
+  return ((r && r.recordset) || []).filter((x) => x.CargoDaGeral).map((x) => ({ mandatoId: Number(x.MandatoId), cargo: x.CargoDaGeral, fim: diaIso(x.Fim), admissao: diaIso(x.DataAdmissao),
+    permissoes: String(x.Permissoes || "").split(",").map((p) => p.trim()).filter(Boolean) })).filter((x) => x.permissoes.length > 0);
+}
+
+module.exports = { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS, DIRETORIA, CONSELHO, SEM_FIM, MANDATOS_COM_PAPEL, doCargo, ocupantes, acessosDaPessoa };

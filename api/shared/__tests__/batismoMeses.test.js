@@ -24,6 +24,7 @@ const auth = require("../auth");
 const { registrarAuditoriaNaTransacao } = require("../auditoria");
 const { MSG_GERAL } = require("../escopoRotas");
 const batismo = require("../batismo");
+const { hojeBrasilia } = require("../dataBrasilia");
 const hMeses = require("../../GestaoMesesBatismo/index.js");
 const hTurmas = require("../../GestaoTurmasBatismo/index.js");
 
@@ -45,6 +46,15 @@ describe("a regra", () => {
     expect(batismo.mesValidoParaTurma("2027-06-01", [5, 10])).toBe(false);
     expect(batismo.mesValidoParaTurma("2027-04-30", [5, 10])).toBe(false);
     expect(batismo.mesValidoParaTurma("lixo", [5, 10])).toBe(false);
+  });
+  // noutro processo, com o fuso escolhido: no de Brasília o dia 1º cairia no mês anterior, e no das ilhas Kiritimati o último dia cairia no seguinte. Assim o
+  // teste acusa em qualquer máquina, também na do GitHub (que anda em UTC)
+  test.each(["America/Sao_Paulo", "Pacific/Kiritimati", "UTC"])("no fuso %s, o mesmo mês", (TZ) => {
+    const codigo = `const { mesValidoParaTurma: m } = require(${JSON.stringify(require.resolve("../batismo"))});
+      process.stdout.write(JSON.stringify([new Date("2027-05-01").getTimezoneOffset(), ["2027-05-01", "2027-05-31", "2027-05-31T23:00:00Z", "2027-06-01", "2027-04-30"].map((d) => m(d, [5]))]));`;
+    const [fuso, meses] = JSON.parse(require("child_process").execFileSync(process.execPath, ["-e", codigo], { env: { ...process.env, TZ }, encoding: "utf8" }));
+    expect(fuso).toBe({ "America/Sao_Paulo": 180, "Pacific/Kiritimati": -840, UTC: 0 }[TZ]);   // o fuso pegou mesmo
+    expect(meses).toEqual([true, true, true, false, false]);
   });
   test("o texto dos meses, em português", () => {
     expect(batismo.textoDosMeses([5, 10])).toBe("maio e outubro");
@@ -108,7 +118,9 @@ describe("a Geral muda os meses", () => {
     expect((await chamar(hMeses, "PUT", GERAL, { meses: [3, 7, 11] })).body.foraDosMeses).toEqual(fora);
     expect(mockConsultas.some((c) => /(UPDATE|DELETE).*TurmasBatismo/s.test(c.sql))).toBe(false);
     expect((await chamar(hMeses, "GET", GERAL)).body.foraDosMeses).toEqual(fora);
-    expect(mockConsultas.find((c) => /FROM TurmasBatismo/.test(c.sql)).sql).toMatch(/Status = 'ABERTA'/);
+    const lida = mockConsultas.find((c) => /FROM TurmasBatismo/.test(c.sql));
+    expect(lida.sql).toMatch(/Status = 'ABERTA' AND DataBatismo >= @hoje/);   // a turma aberta de data que já passou não é "já marcada"
+    expect(lida.inputs.hoje).toBe(hojeBrasilia());
   });
 });
 

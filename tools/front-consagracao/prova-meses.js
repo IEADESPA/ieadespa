@@ -30,7 +30,9 @@ const tela = (page) => page.evaluate(() => {
   const ve = (id) => { const e = document.getElementById(id); return !!(e && e.getClientRects().length); };
   const form = document.getElementById("batismoMesesForm"), w = document.documentElement.clientWidth;
   const alvos = [...form.querySelectorAll("label, button")].filter((e) => e.getClientRects().length);
-  return { titulo: ve("batismoMesesTexto"), form: ve("batismoMesesForm"), texto: document.getElementById("batismoMesesTexto").textContent,
+  const rotulo = document.querySelector('label[for="turmaBatismoData"]'), data = document.getElementById("turmaBatismoData");
+  const perto = data.getBoundingClientRect().top - rotulo.getBoundingClientRect().bottom;
+  return { rotulo: ve("turmaBatismoMeses") && perto >= 0 && perto < 30 ? rotulo.textContent : "", titulo: ve("batismoMesesTexto"), form: ve("batismoMesesForm"), texto: document.getElementById("batismoMesesTexto").textContent,
     marcados: [...form.querySelectorAll("input:checked")].map((i) => Number(i.value)), resultado: document.getElementById("resultadoMesesBatismo").innerText,
     baixos: alvos.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.textContent), fora: alvos.filter((e) => e.getBoundingClientRect().right > w + 1).map((e) => e.textContent),
     lista: document.getElementById("resultadoListaTurmasBatismo").innerText, imagens: document.querySelectorAll("#resultadoMesesBatismo img, #resultadoListaTurmasBatismo img").length };
@@ -40,17 +42,17 @@ const rolar = (page) => page.evaluate(() => document.getElementById("batismoMese
 async function aGeralEscolhe(largura) {
   const s = await abrirBatismo("geral", largura);
   let t = await tela(s.page);
-  ok(t.titulo && t.form && t.texto === "maio e outubro" && t.marcados.join() === "5,10", `${largura}: a Geral vê os 12 meses, com maio e outubro marcados`, t);
+  ok(t.titulo && t.form && t.texto === "maio e outubro" && t.marcados.join() === "5,10" && t.rotulo === "Data do batismo: só em maio e outubro.", `${largura}: a Geral vê os 12 meses, com maio e outubro marcados, e os meses logo acima da data`, t);
   ok(!t.baixos.length && !t.fora.length, `${largura}: alvos de 44 px e nada fora da tela`, [t.baixos, t.fora]);
   await rolar(s.page); await foto(s, "meses-antes");
-  // o clique de verdade em cada mês
-  for (const n of [5, 10, 3, 7, 11]) { const alvo = await s.page.$(`label:has(#batismoMes_${n})`); await alvo.click(); }
+  // o clique de verdade em cada mês, com ele no meio da tela (no alto, a barra fixa do celular o cobriria)
+  for (const n of [5, 10, 3, 7, 11]) { const alvo = await s.page.$(`label:has(#batismoMes_${n})`); await alvo.evaluate((e) => e.scrollIntoView({ block: "center" })); await calmo(s.page); await alvo.click(); }
   await (await s.page.$("#batismoMesesForm button")).click();
   await s.page.waitForFunction(() => /gravados/.test(document.getElementById("resultadoMesesBatismo").textContent), { timeout: 10000 }).catch(() => null);
   await pausa(150); await calmo(s.page);
   t = await tela(s.page);
   ok(s.estado.enviado && JSON.stringify(s.estado.enviado) === '{"meses":[3,7,11]}', `${largura}: envia março, julho e novembro`, s.estado.enviado);
-  ok(t.texto === "março, julho e novembro" && /09\/05\/2027 \(Templo Sede/.test(t.resultado) && /continua valendo/.test(limpo(t.resultado)), `${largura}: mostra os meses novos e avisa do batismo marcado em maio`, t.resultado);
+  ok(t.texto === "março, julho e novembro" && /março, julho e novembro/.test(t.rotulo) && /09\/05\/2027 \(Templo Sede/.test(t.resultado) && /continua valendo/.test(limpo(t.resultado)), `${largura}: mostra os meses novos e avisa do batismo marcado em maio`, t.resultado);
   ok(/09\/05\/2027/.test(t.lista) && !t.imagens, `${largura}: a lista mostra o mesmo dia, e o texto do servidor não vira código`, t.lista);
   await rolar(s.page); await foto(s, "meses-depois");
   await fim(s, `Geral ${largura}`);
@@ -58,7 +60,7 @@ async function aGeralEscolhe(largura) {
 async function aCongregacaoSoLe(largura) {
   const s = await abrirBatismo("local", largura);
   const t = await tela(s.page);
-  ok(t.titulo && !t.form && t.texto === "maio e outubro" && !t.resultado, `${largura}: a congregação lê os meses, sem o formulário nem o aviso`, t);
+  ok(t.titulo && !t.form && t.texto === "maio e outubro" && t.rotulo === "Data do batismo: só em maio e outubro." && !t.resultado, `${largura}: a congregação lê os meses, também junto da data, sem o formulário nem o aviso`, t);
   await rolar(s.page); await foto(s, "meses-congregacao");
   await fim(s, `congregação ${largura}`);
 }

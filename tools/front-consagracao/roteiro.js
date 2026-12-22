@@ -478,7 +478,7 @@ async function prova() {
     const loc = montar({ permissoes: ["consagracoes"], gerais: [] });
     loc.g("consAbrirAba")();
     await loc.ocioso();
-    ok(loc.e("batismoMesesForm").hidden && loc.e("batismoMesesTexto").textContent === "maio e outubro", "a congregação lê os meses e não tem o formulário", loc.e("batismoMesesTexto").textContent);
+    ok(loc.e("batismoMesesForm").hidden && loc.e("batismoMesesTexto").textContent === "maio e outubro" && loc.e("turmaBatismoMeses").textContent === "maio e outubro", "a congregação lê os meses, no alto e junto da data, e não tem o formulário", loc.e("batismoMesesTexto").textContent);
     const g = montar();
     g.g("consAbrirAba")();
     await g.ocioso();
@@ -495,7 +495,7 @@ async function prova() {
     const put = g.api.chamadas.filter((c) => c.metodo === "PUT" && c.caminho === "meses-batismo");
     ok(put.length === 1 && put[0].corpo.meses.join() === "3,7,11", "envia só os meses marcados", put[0] && put[0].corpo);
     const aviso = g.e("resultadoMesesBatismo").textContent;
-    ok(g.e("batismoMesesTexto").textContent === "março, julho e novembro" && /09\/05\/2027 \(Templo Sede/.test(aviso) && /continua/.test(aviso), "a tela mostra os meses novos e avisa do batismo que já estava marcado em maio", aviso);
+    ok(g.e("batismoMesesTexto").textContent === "março, julho e novembro" && g.e("turmaBatismoMeses").textContent === "março, julho e novembro" && /^[^⚠]*$/.test(aviso) && /09\/05\/2027 \(Templo Sede/.test(aviso) && /continua/.test(aviso), "a tela mostra os meses novos e avisa do batismo que já estava marcado em maio", aviso);
     semAtaque(g, "meses do batismo");
     g.api.rotas["PUT meses-batismo"] = { status: 403, corpo: { sucesso: false, mensagem: "Esta função é da administração geral da igreja." } };
     await g.g("salvarMesesBatismoAcao")();
@@ -518,6 +518,7 @@ const MUTACOES = [
   ["mandar só os presentes (sem a lista de ausentes)", ['{ presentes, ausentes: ausenteIds }', "{ presentes }"]],
   ["mostrar as cerimônias a quem não é do nível geral", ['consEl("consSecaoCerimonias").hidden = !geralPara("consagracoes");', 'consEl("consSecaoCerimonias").hidden = false;']],
   ["mostrar os meses do batismo a quem não é da Geral", ['document.getElementById("batismoMesesForm").hidden = !geralPara("consagracoes");', 'document.getElementById("batismoMesesForm").hidden = false;']],
+  ["não dizer os meses junto da data", ['["batismoMesesTexto", "turmaBatismoMeses"]', '["batismoMesesTexto"]']],
   ["tirar o escape do local no aviso dos meses", ['(${escaparHtmlEbd(t.local)})', '(${t.local})']],
   // Trava 8-A
   ["mostrar a lista da tesouraria a quem não é do nível geral", ['const soTesouraria = !temConsagracoes && geralPara("financeiro");', 'const soTesouraria = !temConsagracoes;']],

@@ -56,10 +56,10 @@ function mesesPedidos(valor) {
 function mesValidoParaTurma(dataBatismo, meses) {
   return meses.includes(new Date(dataBatismo).getUTCMonth() + 1);   // "AAAA-MM-DD" é lida em UTC: o dia 1º não vira o mês anterior
 }
-// As turmas abertas em mês que a Geral não escolheu: mudar os meses não as move nem apaga; a tela só avisa.
+// As turmas abertas, de hoje em diante, em mês que a Geral não escolheu: mudar os meses não as move nem apaga; a tela só avisa.
 async function turmasForaDosMeses(pool, meses) {
-  const r = await pool.request().query(`SELECT CONVERT(varchar(10), DataBatismo, 120) AS dataBatismo, Local AS local FROM TurmasBatismo
-    WHERE Status = 'ABERTA' ORDER BY DataBatismo, TurmaId`);
+  const r = await pool.request().input("hoje", sql.Date, hojeBrasilia()).query(`SELECT CONVERT(varchar(10), DataBatismo, 120) AS dataBatismo, Local AS local FROM TurmasBatismo
+    WHERE Status = 'ABERTA' AND DataBatismo >= @hoje ORDER BY DataBatismo, TurmaId`);
   return r.recordset.filter((t) => !mesValidoParaTurma(t.dataBatismo, meses));
 }
 async function mudarMeses(pool, meses, por) {

@@ -918,12 +918,12 @@ const ROTULO_TIPO_LOCAL_BATISMO = { TEMPLO: "Templo", OUTRO_APROVADO: "Outro loc
 // #247 — os meses do batismo: todos leem; a Geral escolhe. Mudar não mexe em batismo marcado; a tela avisa dos que ficaram em outro mês.
 const MESES_DO_ANO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 function mostrarMesesBatismo({ meses, texto, foraDosMeses, mensagem }) {
-  document.getElementById("batismoMesesTexto").textContent = texto;
+  for (const id of ["batismoMesesTexto", "turmaBatismoMeses"]) document.getElementById(id).textContent = texto;   // no alto e junto da data
   document.getElementById("batismoMesesForm").hidden = !geralPara("consagracoes");
   document.getElementById("batismoMesesOpcoes").innerHTML = MESES_DO_ANO.map((nome, i) =>
     `<label class="com-canal"><input type="checkbox" id="batismoMes_${i + 1}" value="${i + 1}" ${meses.includes(i + 1) ? "checked" : ""}> ${nome}</label>`).join("");
   const fora = foraDosMeses || [];
-  const aviso = fora.length ? `<p>⚠️ Já marcado em outro mês, e continua valendo: ${fora.map((t) => `${formatarDataEbd(t.dataBatismo)} (${escaparHtmlEbd(t.local)})`).join("; ")}.</p>` : "";
+  const aviso = fora.length ? `<p>Já marcado em outro mês, e continua valendo: ${fora.map((t) => `${formatarDataEbd(t.dataBatismo)} (${escaparHtmlEbd(t.local)})`).join("; ")}.</p>` : "";
   document.getElementById("resultadoMesesBatismo").innerHTML = (mensagem ? `<p>${escaparHtmlEbd(mensagem)}</p>` : "") + aviso;
 }
 

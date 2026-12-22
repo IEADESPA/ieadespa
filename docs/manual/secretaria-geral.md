@@ -23,8 +23,9 @@ Para a Secretaria Geral, no módulo **Membros** (os meses do batismo ficam em **
 - **Escolher os meses:** marque os meses e toque em **Gravar os meses**. Pode ser um ou vários; ao menos um. Valem para
   todas as congregações, na hora, e para todos os anos, até a Geral mudar de novo.
 - **Quem muda:** só quem é da Geral e tem a permissão das consagrações. A congregação vê os meses e não muda.
-- **Ao marcar uma turma:** a data tem de cair num dos meses escolhidos; em outro mês, o sistema recusa e diz quais são.
-- **Batismo já marcado continua valendo.** Mudar os meses não muda nem apaga nenhuma turma. Se houver uma turma aberta
-  em outro mês, a tela da Geral avisa, com a data e o local. Exemplo: há um batismo marcado para 09/05/2027 e a Geral
+- **Ao marcar uma turma:** os meses que valem aparecem logo acima da data. Em outro mês, o sistema recusa e diz
+  quais são.
+- **Batismo já marcado continua valendo.** Mudar os meses não muda nem apaga nenhuma turma. Se houver uma turma aberta,
+  de hoje em diante, em outro mês, a tela da Geral avisa, com a data e o local. Exemplo: há um batismo marcado para 09/05/2027 e a Geral
   escolhe março e novembro; o de maio continua marcado, e o aviso lembra dele.
 - **Fica registrado** na Auditoria quem mudou, quando, e os meses de antes e de depois.

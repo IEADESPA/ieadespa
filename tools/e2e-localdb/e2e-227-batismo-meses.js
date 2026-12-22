@@ -24,7 +24,10 @@ const falha = async (texto) => { try { await q(texto); return null; } catch (e) 
   await aplicarMigracao(227); await aplicarMigracao(227);
   ok((await q("SELECT Meses FROM BatismoParametros")).length === 1 && (await gravados()) === "5,10", "duas vezes sem erro: uma linha só, maio e outubro", await gravados());
   for (const [texto, o_que] of [["INSERT INTO BatismoParametros (ParametroId, Meses) VALUES (2, '5')", "uma segunda linha"], ["UPDATE BatismoParametros SET Meses = ''", "vazio"],
-    ["UPDATE BatismoParametros SET Meses = 'maio'", "texto"]]) ok(/CHECK/.test(await falha(texto) || ""), `o banco recusa ${o_que}`);
+    ...["maio", ",", "0", "13", "13,99", "5,", ",5", "5,,10", "5 ,10", " ", "1,2,0"].map((m) => [`UPDATE BatismoParametros SET Meses = '${m}'`, `"${m}"`])]) ok(/CHECK/.test(await falha(texto) || ""), `o banco recusa ${o_que}`);
+
+  ok((await falha("UPDATE BatismoParametros SET Meses = '1,2,3,4,5,6,7,8,9,10,11,12'")) === null && (await falha("UPDATE BatismoParametros SET Meses = '12'")) === null
+    && (await falha("UPDATE BatismoParametros SET Meses = '5,10'")) === null, "e aceita os doze, um só e dois");
 
   console.log("== até a Geral mudar: maio e outubro ==");
   let r = await meses("GET", SEC);
@@ -58,6 +61,8 @@ const falha = async (texto) => { try { await q(texto); return null; } catch (e) 
   r = await meses("PUT", SEC, { meses: [11, 3, 7, 7] });
   ok(r.status === 200 && r.body.texto === "março, julho e novembro" && (await gravados()) === "3,7,11", "março, julho e novembro", r.body);
   ok(r.body.foraDosMeses.some((t) => t.dataBatismo === "2027-05-09" && t.local === "Templo Sede E2E 227"), "avisa do batismo já marcado em maio", r.body.foraDosMeses);
+  await q("INSERT INTO TurmasBatismo (DataBatismo, Local, TipoLocal, AutorizacaoMesa, Status) VALUES ('2020-05-10', N'Turma velha E2E 227', 'TEMPLO', 0, 'ABERTA')");
+  ok(!(await meses("GET", SEC)).body.foraDosMeses.some((t) => t.local === "Turma velha E2E 227"), "a turma aberta de data que já passou não entra no aviso");
   ok(JSON.stringify(await um("SELECT * FROM TurmasBatismo WHERE TurmaId = @t", { t: deMaio })) === JSON.stringify(antes), "e a turma de maio fica igual, na data e na situação");
   ok((await turma(SEC, "2027-07-11")).status === 201 && (await turma(SEC, "2027-10-10")).status === 400, "julho passa a valer; outubro não vale mais");
   const t1 = await trilha();

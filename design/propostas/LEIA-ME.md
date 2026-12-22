@@ -10,6 +10,7 @@ Tudo aqui é **público**: só nomes e números de mentira, nenhum dado de membr
 
 | Arquivo | O que é |
 | --- | --- |
+| `propostas-r41/index.html` | A página da **rodada 41** (22/12/2026: refaz a 40 com as respostas dele, issue #196: os órgãos com tela própria, as comissões, as 3 faltas, os departamentos e secretarias, as equipes, o endereço sugerido e a família até o 2º grau), 202 KB, só com a 41. Gerada por `montar-r41.js` (fontes `r41-*.js`); não editar à mão. Página nova: <https://claude.ai/artifact/Hpi9GNz2WtMtmUjc7hUr8m> (slug 883b87dd-221a-4744-b62a-e9f7f3d036de, banco `db`, coleção `escolhas`, ids `r41-*` e `geral-r41`). |
 | `propostas-r40/index.html` | A página da **rodada 40** (22/12/2026: as telas novas da issue #196: o cadastro dos conselhos em Órgãos Centrais, as listas do sistema nas Configurações da Geral, o nome e o "Como chegar" da congregação e o nome da área), 149 KB, só com a 40. Gerada; não editar à mão. Página nova: <https://claude.ai/artifact/S5i39iWEhAUiZN43ihHrDj> |
 | `r40-base.js`, `r40-conselhos.js`, `r40-listas.js`, `r40-nomes.js`, `r40-lista.js` | As 4 telas da 40 (19 perfis, 38 desenhos), a casca dos dois módulos (o ouro escuro de `CORES_MOD.catalogo`), as etiquetas "do sistema", "em uso" e "ninguém usa", as 3 perguntas e as explicações |
 | `montar-r40.js`, `conferir-r40.js` | Montam a 40 a partir da página da 39 (as peças da Estrutura e do Membros vêm da página da 37, pelo importador) e conferem cada desenho (0 problema) |

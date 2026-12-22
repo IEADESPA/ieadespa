@@ -45,6 +45,8 @@ t('if (i >= 0 && TELAS[i].rodada === 40)', 'if (i >= 0 && TELAS[i].rodada === 41
 t('geral-r40', 'geral-r41', true);
 // 4. o HTML em volta
 t('<title>Propostas de tela · rodada 40</title>', '<title>Propostas de tela · rodada 41</title>');
+// a largura do telefone: sem isto, aberta fora da moldura do claude.ai, a página encolhe para 980 px
+t('<title>Propostas de tela · rodada 41</title>', '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Propostas de tela · rodada 41</title>');
 t('IEADESPA · FASE 10 · rodada 40', 'IEADESPA · FASE 10 · rodada 41');
 t('Observação geral sobre a rodada 40', 'Observação geral sobre a rodada 41');
 { const r39 = '<a class="aprovados-btn" href="https://claude.ai/artifact/QATskpEMduY8so4Gm1vyQv"', i = html.indexOf(r39), um = html.slice(i, html.indexOf('</a>', i) + 4);

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Propostas de tela · rodada 41</title>
 <meta name="claude:search" content="Página de propostas de tela de um sistema de igreja: cada tela aparece desenhada no notebook e no celular, em cada nível de quem está vendo. Quem aprova escolhe a versão, toca em Aprovo e escreve uma observação por tela. Fundo claro, azul-marinho e dourado; rodadas anteriores em links no alto.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -1185,7 +1186,7 @@ const PERFIS41_EQ = [['local', 'Dirigente de Vila Nova · as equipes'], ['nova',
 const R41_VINC = [['Cônjuge de', '', '—', 1204], ['Pai ou mãe de', 'Filho(a) de', '1º', 2310], ['Sogro(a) de', 'Genro ou nora de', '1º', 88], ['Padrasto ou madrasta de', 'Enteado(a) de', '1º', 61], ['Irmão ou irmã de', '', '2º', 640], ['Avô ou avó de', 'Neto(a) de', '2º', 312], ['Cunhado(a) de', '', '2º', 74], ['Avô ou avó do cônjuge de', 'Cônjuge do neto(a) de', '2º', 9]];
 function r41Familia(p, k, d) {
   const cel = ehCel(d), grau = g => (g === '—' ? r18Etiq(p, 'casal', 'verde') : r18Etiq(p, `${g} grau`, g === '1º' ? 'azul' : 'ouro'));
-  const ficha = r32Car(p, 'Como fica na ficha', '', `${r41Linhas(p, [['PA', 'Pedro Alencar', 'neto dela', grau('2º')], ['SA', 'Sônia Alencar', 'filha dela', grau('1º')], ['GB', 'Gerson Brito', 'cunhado dela', grau('2º')]].slice(0, cel ? 2 : 3), cel, 43)}${r20Nota(p, 'Liga-se de um lado só. Na ficha do Pedro, aparece sozinho: “avó: Rute Alencar”.')}`, cel);
+  const ficha = r32Car(p, 'Como fica na ficha', '', `${r41Linhas(p, [['PA', 'Pedro Alencar', 'neto dela', grau('2º')], ['SA', 'Sônia Alencar', 'filha dela', grau('1º')], ['GB', 'Gerson Brito', 'cunhado dela', grau('2º')]].slice(0, cel ? 1 : 3), cel, 43)}${r20Nota(p, 'Liga-se de um lado só. Na ficha do Pedro, aparece sozinho: “avó: Rute Alencar”.')}`, cel);
   const uso = r16aAviso(p, `<strong>Para que serve o grau:</strong> quando a Geral põe alguém no Conselho Fiscal ou na Ética, o sistema avisa se é parente até o 2º grau de alguém da Diretoria.`);
   if (cel) return r40Cel(p, 'Vínculos de família', `${r40Lista(p, R41_VINC.map(x => [x[0], x[1] || 'igual dos dois lados', grau(x[2]), '', 42]))}${ficha}${uso}`, 1);
   const tab = r40Tab(p, 'minmax(0,1.2fr) minmax(0,1.1fr) 92px 84px', ['De um lado', 'Do outro lado', 'Grau', 'Ligações'], R41_VINC.map(x => [x[0], x[1] || `<span style="color:${p.suave}">igual</span>`, grau(x[2]), r41N(x[3])]), -1, 44);

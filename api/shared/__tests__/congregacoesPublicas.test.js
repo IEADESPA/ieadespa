@@ -1,12 +1,13 @@
 // F2 (FASE 10, Estrutura) — a lista de congregações do site (api/CongregacoesPublico e o hash da agenda pública) lê os horários da AGENDA (a mesma fonte
 // da tela dos cultos e da ficha); sem agenda mandada para a igreja, o texto antigo dela continua; se a agenda falhar, o site não cai (o texto antigo).
 jest.mock("../estruturaAgendaDb", () => ({ agendaDasIgrejas: jest.fn() }));
+jest.mock("../quemTemOCargo", () => ({ dirigentesDeHoje: jest.fn(async () => new Map()) }));   // o dirigente (#238): cargosNasListas.test.js
 const { criarPoolFalso } = require("./testUtils");
 const agendaDb = require("../estruturaAgendaDb");
 const publicas = require("../congregacoesPublicas");
 
 const linha = (extra) => ({ congregacaoId: 1, nome: "Sede", slug: "sede", numero: 1, endereco: "Rua Um, 1", bairro: "Centro", cidade: "Parauapebas", estado: "PA", cep: null,
-  notaEndereco: null, horarios: "texto antigo da Sede", mapsUrl: null, lat: null, lng: null, googleMapsPlaceQuery: null, fundacaoAno: null, dirigenteAtual: "Pr. Abel", ...extra });
+  notaEndereco: null, horarios: "texto antigo da Sede", mapsUrl: null, lat: null, lng: null, googleMapsPlaceQuery: null, fundacaoAno: null, ...extra });
 
 beforeEach(() => jest.clearAllMocks());
 

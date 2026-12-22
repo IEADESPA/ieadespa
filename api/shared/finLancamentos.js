@@ -89,6 +89,10 @@ const jaNoSaldoDeAbertura = (dia, hoje, { homologacao = false } = {}) => dia < D
 /** o dia em que se começa a lançar, quando ainda não chegou (#187): se hoje mesmo não vale (na PRODUÇÃO antes da virada), a virada; senão null.
  *  A planilha manda à tela, que avisa antes da digitação sem adivinhar o ambiente */
 const lancaAPartirDe = (hoje, { homologacao = false } = {}) => (jaNoSaldoDeAbertura(hoje, hoje, { homologacao }) ? DIA_DA_ABERTURA : null);
+/** o 1º mês que ainda se lança (`desde`: o mais antigo sem o relatório, o anterior ou o de agora) sem voltar ao que já está no saldo de abertura
+ *  (#202): em janeiro de 2027 o anterior é dezembro de 2026, que o salvar recusa; a planilha começa na virada (o "Dia do lançamento" não deixa
+ *  escolher dia de 2026, e a planilha de dezembro abre só para consulta) */
+const lancaDesdeNaVirada = (desde, hoje, { homologacao = false } = {}) => (jaNoSaldoDeAbertura(desde, hoje, { homologacao }) ? DIA_DA_ABERTURA : desde);
 
 /** o dia do lançamento (sem dia = hoje): o mês de agora ou o anterior, nunca depois de hoje, nunca de 2026 (a virada); o anterior só se aquele
  *  relatório não foi mandado */
@@ -377,7 +381,7 @@ function tiraDoBloco({ bloco, lancamentos, excecoes, lancadasSemDados, proxima, 
 module.exports = {
   TIPOS, FORMAS, REFERENTES, MAX_CENTAVOS, MAX_NOME, MAX_MOTIVO,
   lerValor, decimalDoBanco, centavosDoBanco, reais,
-  DIA_DA_ABERTURA, NO_SALDO_DE_ABERTURA, jaNoSaldoDeAbertura, lancaAPartirDe,
+  DIA_DA_ABERTURA, NO_SALDO_DE_ABERTURA, jaNoSaldoDeAbertura, lancaAPartirDe, lancaDesdeNaVirada,
   mesDe, mesSeguinte, mesAnterior, mesSoma, nomeDoMes, dataValida, diaDoLancamento, primeiroMesAberto, recusaDasMarcadas, recusaDoUltimoComMarcadas, mesDaTela, ultimoDia,
   lerPessoa, validarLinha, excecaoNaPlanilha, validarCorrecao, mudancas,
   montarPlanilha, totaisDoMes, posicoesEmTexto, tiraDoBloco

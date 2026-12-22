@@ -60,7 +60,8 @@ main { max-width: 520px; margin: 0 auto; padding: 18px 16px 40px; }
 .form .campo input[type="date"] { letter-spacing: normal; text-transform: none; font-family: inherit; }
 .opcao { display: inline-flex; align-items: center; gap: 6px; margin-right: 18px; font-weight: 500; }
 .opcao input { width: auto; }
-.erro { color: var(--erro); font-weight: 600; min-height: 1em; margin: 0 0 4px; }
+/* só o aviso dentro do formulário: a faixa de quem saiu do rol (conferir.html, .selo.erro) também tem a classe "erro" e ficava vermelho sobre vermelho (#117) */
+.form .erro { color: var(--erro); font-weight: 600; min-height: 1em; margin: 0 0 4px; }
 @media (prefers-color-scheme: dark) { .titulo { color: #fff; } .nota-topo { color: #b8c4d6; } }
 
 /* a página pública dos papéis do Financeiro (conferir-financeiro.html: o recibo do repasse e as folhas do mural) usa este mesmo estilo; na última folha, as contas */

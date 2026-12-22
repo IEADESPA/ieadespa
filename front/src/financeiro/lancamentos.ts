@@ -88,6 +88,9 @@ export const corrigirLinha = (corpo: { readonly folha: number; readonly motivo: 
 /** o "Corrigir" na folha lançada: no mês que ainda se lança, quem lança corrige; #159, no mês que já não se lança, só a folha que o servidor
  *  marcou (`corrigivel`: a Tesouraria Geral, com o mês do relatório dela reaberto pelo Conselho Fiscal) */
 export const podeCorrigirFolha = (l: Pick<LinhaPlanilha, "corrigivel">, lancavel: boolean): boolean => lancavel || l.corrigivel === true;
+/** #202: a congregação está sem bloco só quando não há folha em branco a digitar: nem a próxima, nem a sem destino que ficou para trás (a aba
+ *  Folhas marca qualquer folha da entrega, sem ordem: com a última marcada, a próxima some e as de antes continuam em branco) */
+export const semFolhaEmBranco = (p: Pick<PlanilhaMes, "proxima" | "linhas">): boolean => !p.proxima && !(p.linhas ?? []).some((l) => l.situacao === "pendente");
 export const lerHistoricoLancamento = (folha: number) => pedir<HistoricoLancamento & { sucesso: true }>(`${BASE}/historico${qs({ folha })}`);
 export const lerArea = (mes?: string) => pedir<AreaLancamentos & { sucesso: true }>(`${BASE}/area${qs({ mes })}`);
 

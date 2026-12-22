@@ -90,9 +90,12 @@ Antes de digitar qualquer coisa, a tela avisa:
 - **"Os lançamentos começam em 01/01/2027."** O que é de 2026 já está no saldo de abertura
   ([saldos-de-abertura.md](saldos-de-abertura.md)): até a virada, a planilha só se consulta. Embaixo do título, quem
   lança lê "lança a partir de 01/01/2027"; quem só consulta o Financeiro ([quem-so-consulta.md](quem-so-consulta.md))
-  lê "só consulta". Na homologação (a de teste), dezembro continua lançando.
+  lê "só consulta". Na homologação (a de teste), dezembro continua lançando. Depois da virada, em janeiro de 2027, a
+  planilha de dezembro de 2026 também só se consulta.
 - **"Vila Exemplo está sem bloco de recibo agora."** A planilha nasce das folhas do bloco entregue à congregação: sem
-  bloco (ou com o bloco acabado), não há folha para digitar. O caminho de cada um:
+  bloco (ou com o bloco acabado), não há folha para digitar. Enquanto o bloco tiver folha em branco, mesmo uma que ficou
+  para trás (por exemplo, quando a última folha foi marcada antes das outras), o aviso não aparece e a folha se lança.
+  O caminho de cada um:
   - **a congregação:** fale com a Tesouraria Geral;
   - **a Tesouraria Geral:** entregue o bloco em **Blocos de recibo › Livro de entrada e saída › Registrar saída**
     ([blocos-e-folhas.md](blocos-e-folhas.md)); depois da entrega, as folhas aparecem na planilha. Se ainda não há

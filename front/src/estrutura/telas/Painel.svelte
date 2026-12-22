@@ -290,7 +290,7 @@
               </table>
               {#if congs.length === 0}<p class="vazio dentro">Todas as congregações em dia.</p>{/if}
             </Cartao>
-            <p class="nota">{soMeu && emDia ? `E mais ${emDia} ${plural(emDia, "congregação", "congregações")} em dia. ` : ""}A diretoria de cada congregação, o dirigente põe; a área acompanha e cobra.</p>
+            <p class="nota">{soMeu && emDia ? `E mais ${emDia} ${plural(emDia, "congregação", "congregações")} em dia. ` : ""}A diretoria de cada congregação, o dirigente ou a Geral põe; a área acompanha e cobra.</p>
           </div>
         {:else if p.nivel === "geral" && p.areas}
           {@const comAno = p.areas.some((a) => a.renovados)}

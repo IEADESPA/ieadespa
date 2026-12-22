@@ -986,7 +986,7 @@ export interface ConselheiroFech { readonly id: number; readonly nome: string }
 export interface VotoDaNota { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "CONFERE" | "PROBLEMA" | null; readonly em: string | null }
 /** uma nota da auditoria: um repasse aceito (R12) ou uma entrada ou saída da Geral (M34); valores em centavos; dia "AAAA-MM-DD" */
 export interface NotaFech {
-  readonly id: string; readonly tipo: "REPASSE" | "MOVIMENTO"; readonly tipoMovimento: "ENTRADA" | "SAIDA" | "ESTORNO" | null;
+  readonly id: string; readonly tipo: "REPASSE" | "MOVIMENTO" | "DESPESA"; readonly tipoMovimento: "ENTRADA" | "SAIDA" | "ESTORNO" | null;
   readonly natureza: "entrada" | "despesa" | "estorno"; readonly dia: string | null; readonly titulo: string; readonly valor: number;
   readonly lancadaPor: { readonly id: number; readonly nome: string; readonly de: string }; readonly centro: string; readonly categoria: string | null;
   readonly congregacaoId: number | null; readonly comprovante: boolean; readonly arquivo: string | null; readonly estornada: boolean; readonly recibo: string | null;
@@ -998,6 +998,16 @@ export interface NotaFech {
   readonly correcao: { readonly id: number; readonly antes: number; readonly depois: number; readonly aceitas: number } | null;
   readonly correcoes: number;
   readonly possoConferir: boolean; readonly possoResponder: boolean; readonly possoPedirCorrecao: boolean;
+  /** a despesa da congregação paga pela Geral (#218); null nas outras notas */
+  readonly despesa: DespesaNaFila | null;
+  /** a despesa sem a nota: fica na fila do conselheiro, e só é conferida quando a nota chegar */
+  readonly esperaNota: boolean;
+}
+/** o que o Conselho Fiscal vê da despesa (r38, "depois"). nota: o nome do arquivo (null: falta a nota); caixa: só na comum, antes e depois dela */
+export interface DespesaNaFila {
+  readonly congregacao: string; readonly tipo: string; readonly detalhe: string; readonly jeito: "COMUM" | "FIXA"; readonly quemPaga: "GERAL" | "CONGREGACAO";
+  readonly de: "CONTA_GERAL" | "ESPECIE"; readonly nota: string | null; readonly aceita: { readonly em: string | null; readonly por: string | null };
+  readonly caixa: { readonly antes: number; readonly depois: number } | null;
 }
 export interface VotoDaCorrecao { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "ACEITA" | "RECUSA" | null; readonly motivo: string | null; readonly em: string | null }
 export interface CorrecaoPedida {
@@ -1006,7 +1016,7 @@ export interface CorrecaoPedida {
   readonly votos: readonly { readonly membro: number; readonly nome: string; readonly voto: "ACEITA" | "RECUSA"; readonly motivo: string | null; readonly em: string }[];
   readonly possoVotar: boolean;
 }
-export interface ItemDaLista { readonly ok: boolean; readonly titulo: string; readonly detalhe: string }
+export interface ItemDaLista { readonly ok: boolean; /** não segura o fechamento, mas avisa (a despesa sem a nota) */ readonly alerta?: boolean; readonly titulo: string; readonly detalhe: string }
 export interface VotoDoFinal { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "FECHAR" | "AINDA_NAO" | null; readonly motivo: string | null; readonly em: string | null }
 /** o dinheiro de um lado da correção, sem quem deu (o painel do voto: o N1 da reconferência da #159, LGPD) */
 export type DinheiroDaCorrecao = Pick<LadoCorrecao, "tipo" | "forma" | "valor" | "voluntaria">;

@@ -2,6 +2,8 @@
      - O Conselho Fiscal CONFERE: os 4 números, a fila do que espera o voto dele (Todas, Entradas, Despesas) e, à direita, a nota aberta com o
        comprovante e as 3 conferências (no celular, a nota da vez). O pedido de correção abre o "antes e depois" com a trilha. Depois do fim do
        mês, o fechamento final (os 5 passos, a lista e o voto); o último mês fechado reabre com a maioria e o Ministério.
+     - A despesa da congregação (#218; rodada 38, "depois", o Conselho Fiscal): entra na fila quando a Geral paga ou repõe, com o ícone, a nota e o
+       comprovante no cartão. Sem a nota, espera na fila e só é conferida quando a nota chegar.
      - A Tesouraria Geral e a congregação ACOMPANHAM as notas delas numa tabela (a marca da conferência e o que fazer: corrigir o problema; a
        Geral pede a correção da nota travada). A área vê cada congregação dela em números.
      - No celular, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também os filtros da fila, o comprovante da nota no
@@ -15,13 +17,13 @@
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import Bola from "./repasses/Bola.svelte";
   import { barra, soVeOFinanceiro, temConselhoFiscal } from "../estado.svelte";
-  import type { NotaComTrilha, NotaFech, PainelFechamento } from "../tipos";
+  import type { DespesaNaFila, NotaComTrilha, NotaFech, PainelFechamento } from "../tipos";
   import { lerArquivo, type Comprovante } from "../caixa";
   import { centavos, emReais, nomeDoMes, NomeDoMes, soValor } from "../lancamentos";
   import { horaAgora } from "../saldos";
   import { acaoDaLinha, botoesDaReabertura, notasDaTabela, anexoDaNota, avisoDoFinal, avisoDoLocal, conferirNota, conferirPedido, dataBr, diferencaTexto, estadoDoPassoFinal, etiquetaDaCorrecao,
     etiquetaDaReabertura, etiquetaDasTravadas, etiquetaDoMes, etiquetaDoVotoFinal, etiquetaTravada, fatosDaNota, fatosDoPedido, filaDoConselho, FILTROS,
-    informarPrestacao, atalhoDaCorrecao, lerAtaReabertura, linhasDasCorrigidas, lerComprovanteNota, lerFechamento, lerNotaFechamento, linhasDaTrilha, marcaDaNota, notaDaConferencia, notaSemConferir,
+    anexosDaDespesa, avisoSemNota, fatosDaDespesa, informarPrestacao, atalhoDaCorrecao, lerAtaReabertura, linhasDasCorrigidas, lerComprovanteNota, lerFechamento, lerNotaFechamento, linhasDaTrilha, marcaDaNota, notaDaConferencia, notaSemConferir,
     notaSemVotoFinal, numerosDaArea, numerosDaAreaCelular, numerosDoConselho, numerosDoLocalCelular, PASSOS_FINAL, passosDaReabertura, pedidoDaReabertura, pedirCorrecaoNota,
     pedirReabertura, prestacaoTexto, problemaTexto, registrarMinisterio, responderNota, subDaAuditoria, subDaCorrecao, subDaLinhaArea, subDaReabertura,
     subDoFinal, subDoPedido, tituloDaAuditoria, tituloDaCorrecao, tituloDaReabertura, tituloDoFinal, tituloNaTabela, travadaTexto, tresTexto, trilhaDaReabertura,
@@ -71,14 +73,15 @@
   const hoje = $derived(painel?.hoje ?? "");
   const mes = $derived(painel?.mes ?? "");
   const fila = $derived(painel ? filaDoConselho(painel, filtro, celular ? 99 : 6) : { vistas: [], resto: "", total: 0 });
-  const filaToda = $derived(painel ? filaDoConselho(painel, "Todas", 999).vistas : []);
-  /** a nota do cartão: a escolhida, ou a 1ª da fila que espera o meu voto */
+  const filaToda = $derived(painel ? filaDoConselho(painel, filtro, 999).vistas : []);
+  /** a nota do cartão: a escolhida, ou a 1ª da fila que já posso conferir (a despesa sem a nota espera) */
   const aberta = $derived.by((): NotaFech | null => {
     if (!painel) return null;
-    const id = escolhida ?? filaToda[0]?.id ?? null;
+    const id = escolhida ?? (filaToda.find((x) => x.posso) ?? filaToda[0])?.id ?? null;
     return painel.notas.find((n) => n.id === id) ?? null;
   });
   const posicao = $derived(aberta ? filaToda.findIndex((x) => x.id === aberta.id) + 1 : 0);
+  const semNota = $derived(painel ? avisoSemNota(painel, celular) : null);
   const problemas = $derived(painel ? painel.notas.filter((n) => n.estado === "problema") : []);
   const final = $derived(painel?.final ?? null);
   const ultimo = $derived(painel?.ultimoFechado ?? null);
@@ -237,6 +240,7 @@
   {@const m = marcaDaNota(n)}
   {#if m.tipo === "travada"}<span class="etiqueta verde com-ic"><Icone nome="cadeado" tam={12} traco={2.4} />travada</span>
   {:else if m.tipo === "problema"}{@render etiqueta("com problema", "verm")}
+  {:else if m.tipo === "semNota"}<span class="etiqueta verm com-ic"><Icone nome="camera" tam={12} traco={2.4} />falta a nota</span>
   {:else if m.tipo === "correcao"}{@render etiqueta("correção pedida", "roxo")}
   {:else}{@render tres(m.confere)}{/if}
 {/snippet}
@@ -267,7 +271,7 @@
 {/snippet}
 
 {#snippet fatos(linhas: readonly [string, string][])}
-  <dl class="fatos">{#each linhas as [r, v] (r)}<div><dt>{r}</dt><dd>{v}</dd></div>{/each}</dl>
+  <dl class="fatos">{#each linhas as [r, v] (r)}<div><dt>{r}</dt><dd>{#each v.split("\n") as x, i (i)}<span>{x}</span>{/each}</dd></div>{/each}</dl>
 {/snippet}
 
 {#snippet anexo(n: NotaFech)}
@@ -276,6 +280,14 @@
     <div class="anexo"><Icone nome="doc" tam={17} traco={2} /><span class="oq"><span class="t">{a.nome}</span><span class="s">{a.sub}</span></span>
       <button type="button" class="link" onclick={() => void abrirEndereco(() => lerComprovanteNota(n.id))}>Abrir ›</button></div>
   {/if}
+{/snippet}
+
+<!-- a nota e o comprovante da despesa da congregação -->
+{#snippet anexosDespesa(n: NotaFech, d: DespesaNaFila)}
+  {#each anexosDaDespesa(n, d) as a (a.qual)}
+    <div class="anexo"><span class="quadro azul"><Icone nome="doc" tam={17} traco={2} /></span><span class="oq"><span class="t">{a.nome}</span><span class="s">{a.sub}</span></span>
+      <button type="button" class="link" onclick={() => void abrirEndereco(() => lerComprovanteNota(n.id, a.qual))}>Abrir ›</button></div>
+  {/each}
 {/snippet}
 
 {#snippet trilha(linhas: readonly { quando: string; quem: string; resto: string }[])}
@@ -299,10 +311,16 @@
 {#snippet cartaoNota(n: NotaFech)}
   <section class="cartao conferir" aria-label={`Conferir: ${n.titulo}`}>
     <div class="c-cab"><h2>{n.titulo}</h2>{@render marca(n)}</div>
-    <div class="grande-l"><strong class="grande">{emReais(n.valor)}</strong><span class="peq">{n.natureza}</span></div>
-    {@render fatos(fatosDaNota(n, celular))}
-    {@render anexo(n)}
-    {@render votos(votosDaConferencia(n), "As conferências do Conselho Fiscal")}
+    {#if n.despesa}
+      <strong class="grande">{emReais(n.valor)}</strong>
+      {@render fatos(fatosDaDespesa(n, n.despesa, celular))}
+      {@render anexosDespesa(n, n.despesa)}
+    {:else}
+      <div class="grande-l"><strong class="grande">{emReais(n.valor)}</strong><span class="peq">{n.natureza}</span></div>
+      {@render fatos(fatosDaNota(n, celular))}
+      {@render anexo(n)}
+      {@render votos(votosDaConferencia(n), "As conferências do Conselho Fiscal")}
+    {/if}
     {#if n.possoConferir}
       {#if escrevendo}
         {@render motivoCampo("Qual é o problema?", "A tesouraria vê o que você escreveu e corrige antes de travar.")}
@@ -313,12 +331,12 @@
         </div>
       {:else}
         {@render erro()}
-        <div class="botoes">
+        <div class="botoes" class:desp={!!n.despesa}>
           <button type="button" class="ouro" disabled={enviando} aria-busy={enviando} onclick={() => conferir(n, "CONFERE")}><Icone nome="check" tam={17} traco={2.4} />Conferi: está certa</button>
-          <button type="button" class="contorno" disabled={enviando} onclick={() => { escrevendo = true; erroAcao = ""; }}><Icone nome="alerta" tam={16} traco={2.2} />Tem um problema</button>
+          <button type="button" class="contorno" disabled={enviando} onclick={() => { escrevendo = true; erroAcao = ""; }}><Icone nome="alerta" tam={16} traco={2.2} />{n.despesa ? (celular ? "Problema" : "Achei um problema") : "Tem um problema"}</button>
         </div>
       {/if}
-      <p class="nota">{notaDaConferencia(n, celular)}</p>
+      {#if !n.despesa}<p class="nota">{notaDaConferencia(n, celular)}</p>{/if}
     {:else}
       <p class="nota">{notaSemConferir(n)}</p>
     {/if}
@@ -336,8 +354,9 @@
     </div>
     {#each fila.vistas as x (x.id)}
       <button type="button" class="lin-fila" class:sel={aberta?.id === x.id} aria-current={aberta?.id === x.id ? "true" : undefined} onclick={() => escolher(x.id)}>
-        {#if !celular}<span class="dia">{x.dia}</span>{/if}
-        <span class="oq"><span class="t">{x.titulo}</span><span class="s">{celular ? `${x.dia} · ` : ""}{x.sub}</span></span>
+        {#if x.icone}<span class="dia"><span class="quadro" class:falta={x.icone === "camera"}><Icone nome={x.icone} tam={16} traco={2} /></span></span>
+        {:else if !celular}<span class="dia">{x.dia}</span>{/if}
+        <span class="oq"><span class="t">{x.titulo}</span><span class="s">{celular || x.icone ? `${x.dia} · ` : ""}{x.sub}</span></span>
         <span class="val">{x.valor}</span>
         <span class="mk">{@render tres(x.confere, celular)}</span>
       </button>
@@ -418,12 +437,18 @@
       {@render filaConselho(p)}
       {@render atalhos(p)}
     {:else}
+      {#if painel?.notas.some((n) => n.despesa)}
+        <div class="pils" role="group" aria-label="Mostrar">
+          {#each ["Todas", "Despesas"] as const as f (f)}<button type="button" class="pil" class:marcado={filtro === f} aria-pressed={filtro === f} onclick={() => { filtro = f; escolhida = null; }}>{f}<span>{filaDoConselho(p, f, 0).total}</span></button>{/each}
+        </div>
+      {/if}
       <div class="vez">
         <button type="button" class="volta" aria-label="Ver a lista" onclick={() => { listaCelular = true; }}><Icone nome="voltar" tam={16} traco={2.2} /></button>
         <span class="tx">{#if posicao}<strong>{posicao} de {filaToda.length}</strong> esperando você{:else}<strong>{filaToda.length}</strong> esperando você{/if}</span>
         {@render etiqueta(et.texto, et.tom)}
       </div>
       {@render cartaoNota(aberta)}
+      {#if semNota}{@render ajuda(semNota.forte, semNota.resto)}{/if}
       {@render atalhos(p)}
     {/if}
   {:else}
@@ -432,7 +457,8 @@
     <div class="dois fila-c">
       <div class="pilha">
         {@render filaConselho(p)}
-        {@render ajuda("Cada nota trava quando 2 dos 3 conselheiros conferem.", "O mês continua recebendo lançamentos: a nota nova entra nesta fila.")}
+        {#if semNota}{@render ajuda(semNota.forte, semNota.resto)}
+        {:else}{@render ajuda("Cada nota trava quando 2 dos 3 conselheiros conferem.", "O mês continua recebendo lançamentos: a nota nova entra nesta fila.")}{/if}
         {@render atalhos(p)}
       </div>
       {#if aberta}{@render cartaoNota(aberta)}{:else}<section class="cartao conferir vazio-c"><p class="vazio">Nenhuma nota espera a sua conferência agora.</p></section>{/if}
@@ -642,7 +668,7 @@
         <div class="c-cab"><h2>{celular ? "Tudo conferido?" : `${NomeDoMes(p.mes)}, conferido nota por nota`}</h2>{@render etiqueta(f.lista.pronto ? "pronto para fechar" : "falta conferir", f.lista.pronto ? "verde" : "ouro")}</div>
         <ul class="checks">
           {#each f.lista.itens as x (x.titulo)}
-            <li>{#if x.ok}<span class="ok-ic"><Icone nome="check" tam={13} traco={3} /></span>{:else}<span class="al-ic"><Icone nome="alerta" tam={18} traco={2} /></span>{/if}
+            <li>{#if x.ok && !x.alerta}<span class="ok-ic"><Icone nome="check" tam={13} traco={3} /></span>{:else}<span class="al-ic"><Icone nome="alerta" tam={18} traco={2} /></span>{/if}
               <span class="oq"><span class="t">{x.titulo}</span><span class="s">{x.detalhe}</span></span></li>
           {/each}
         </ul>
@@ -864,6 +890,17 @@
   .lin-fila.sel { background: var(--sv-mod-fundo); box-shadow: inset 3px 0 0 var(--sv-mod); }
   .lin-fila:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: -2px; }
   .cel .lin-fila { min-height: 48px; padding: 0 12px; }
+  /* a despesa da congregação: o recibo no verde; sem a nota, a câmera no vermelho */
+  .quadro { width: 32px; height: 32px; border-radius: 8px; flex: none; display: flex; align-items: center; justify-content: center; background: #DCFCE7; color: #166534; }
+  .quadro.falta { background: #FEE2E2; color: #B91C1C; }
+  .quadro.azul { background: #E8EEFF; color: #1D4ED8; }
+  .pils { display: flex; gap: 6px; }
+  .pil { flex: 1; min-width: 0; height: 40px; border-radius: 20px; border: 1px solid var(--sv-borda); background: var(--sv-sup); color: var(--sv-texto); font-size: 12.5px;
+    font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .pil span { font-size: 11px; font-weight: 800; color: var(--sv-suave); }
+  .pil.marcado { background: #0A2342; border-color: #0A2342; color: #FFFFFF; }
+  .pil.marcado span { color: #FFB800; }
+  .pil:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
   .lin-fila .dia { width: 40px; flex: none; font-size: 12px; color: var(--sv-suave); font-variant-numeric: tabular-nums; }
   .lin-fila .oq { flex: 1; }
   .lin-fila .val { font-size: 13px; }
@@ -894,6 +931,7 @@
   .fatos { margin: 0; display: flex; flex-direction: column; }
   .fatos div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 28px; border-top: 1px solid var(--sv-linha); font-size: 12.5px; }
   .fatos div:first-child { border-top: 0; }
+  .fatos dd span { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
   .fatos dt { color: var(--sv-suave); }
   .fatos dd { margin: 0; min-width: 0; color: var(--sv-titulo); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .anexo { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--sv-borda); background: var(--sv-campo); color: var(--sv-icone, var(--sv-suave)); }
@@ -916,6 +954,7 @@
   .botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .botoes.auto { grid-template-columns: auto auto; justify-content: start; }
   .cel .botoes { grid-template-columns: 1fr; }
+  .botoes.desp, .cel .botoes.desp { grid-template-columns: 1.4fr 1fr; }
   button.ouro { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex;
     align-items: center; justify-content: center; gap: 8px; }
   .cel button.ouro { height: 44px; }

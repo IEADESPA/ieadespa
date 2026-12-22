@@ -6,6 +6,8 @@
 // - "correcao" (o Conselho Fiscal, sexta 20/11, 19h00): o pedido da conta de luz, com a Ana já de acordo;
 // - "final" (o Conselho Fiscal, quinta 17/12, 19h30): novembro todo travado, a Ana votou pelo fechamento, a prestação de contas em 18/12;
 // - "reabrir" (o Conselho Fiscal, terça 15/12, 20h10): o pedido de reabertura de outubro (a Ana e o Sérgio votaram), falta o Ministério;
+// - "despesas" (#218, a r38 "depois"; o Conselho Fiscal ou a Geral, terça 16/02/2027): as 4 despesas de congregação na fila de fevereiro, uma
+//   sem a nota, entre as 23 que esperam o Paulo;
 // - "local" (Vila Nova, sexta 20/11) e "area" (a Área 2, sexta 20/11).
 // O formato das respostas é o de api/shared/finFechamentoMesDb.js; a lista do voto final sai da REGRA DE VERDADE (api/shared/finFechamentoMes.js).
 // Conferir, responder, pedir a correção e os votos mudam o estado da página (o que o servidor faria). opcoes.ataque: um título com HTML.
@@ -29,8 +31,8 @@ const CORRIGIDAS = [
 const NAO_VOTA = "Você corrigiu folha de novembro na reabertura: o novo fechamento é votado pelos outros conselheiros.";
 /** o relógio de cada cena, em UTC (Brasília é UTC−3) */
 const AGORA_FECHAMENTO = { auditoria: "2026-11-19T23:10:00Z", pedido: "2026-11-20T13:30:00Z", correcao: "2026-11-20T22:00:00Z", final: "2026-12-17T22:30:00Z",
-  reabrir: "2026-12-15T23:10:00Z", local: "2026-11-20T12:00:00Z", area: "2026-11-20T12:00:00Z" };
-const HOJE = { auditoria: "2026-11-19", pedido: "2026-11-20", correcao: "2026-11-20", final: "2026-12-17", reabrir: "2026-12-15", local: "2026-11-20", area: "2026-11-20" };
+  reabrir: "2026-12-15T23:10:00Z", despesas: "2027-02-16T14:00:00Z", local: "2026-11-20T12:00:00Z", area: "2026-11-20T12:00:00Z" };
+const HOJE = { auditoria: "2026-11-19", pedido: "2026-11-20", correcao: "2026-11-20", final: "2026-12-17", reabrir: "2026-12-15", despesas: "2027-02-16", local: "2026-11-20", area: "2026-11-20" };
 // a Área 2 do desenho: as 6 da tabela somam os números do alto (51, 41, 8, 2); as outras 6 ainda sem nota em novembro
 const AREA2 = [["Vila Nova", 14, 11, 2, 1, 0], ["Cidade Jardim", 9, 9, 0, 0, 0], ["Bela Vista", 11, 8, 3, 0, 1], ["Jardim das Oliveiras", 7, 7, 0, 0, 0], ["Monte Sião", 6, 4, 2, 0, 0],
   ["Boa Esperança", 4, 2, 1, 1, 0], ["Getsêmani", 0, 0, 0, 0, 0], ["Nova Canaã", 0, 0, 0, 0, 0], ["Monte Moriá", 0, 0, 0, 0, 0], ["Esmirna", 0, 0, 0, 0, 0],
@@ -55,7 +57,10 @@ function nota(o, { eu, nivel, fechado = false }) {
     congregacaoId: o.congregacaoId || null, comprovante: o.arquivo !== undefined, arquivo: o.arquivo || null, estornada: false, recibo: o.recibo || null, conta: o.conta !== false,
     estado, confere, travadaEm, problema: prob ? { membro: prob[0], nome: CONSELHEIROS.find((x) => x.id === prob[0]).nome, motivo: prob[3], em: prob[2] } : null,
     votos: votosDe(votos, eu), correcao, correcoes: correcao ? 1 : 0,
-    possoConferir: !fechado && souConselheiro && estado === "conferencia" && lancada.id !== eu && !votos.some((v) => v[0] === eu),
+    despesa: o.despesa || null, ...(() => {
+      const vez = !fechado && souConselheiro && estado === "conferencia" && lancada.id !== eu && !votos.some((v) => v[0] === eu), sem = !!o.despesa && !o.despesa.nota;
+      return { possoConferir: vez && !sem, esperaNota: vez && sem, semNota: sem };
+    })(),
     possoResponder: !fechado && estado === "problema" && (nivel === "geral" || (nivel === "local" && o.tipo === "REPASSE")),
     possoPedirCorrecao: !fechado && nivel === "geral" && estado === "travada" && (o.tipo || "MOVIMENTO") === "MOVIMENTO" && !correcao };
 }
@@ -88,6 +93,26 @@ function notasDaAuditoria(cena) {
     valor: 2000 + i * 13, recibo: String(500 + i).padStart(4, "0"), votos: [[701, "CONFERE", "2026-11-10T22:00:00.000Z"], [703, "CONFERE", "2026-11-11T22:00:00.000Z"]] });
   return L;
 }
+// #218 (r38, "depois"): as despesas de congregação que a Geral pagou ou repôs em fevereiro de 2027
+const JOAO_ACEITA = (em) => ({ em, por: "João da Silva" });
+const desp = (id, dia, cong, tipo, detalhe, valor, o) => ({ id, tipo: "DESPESA", dia, titulo: `${cong} · ${tipo}, ${detalhe}`, valor, arquivo: o.arquivo, votos: o.votos,
+  lancadaPor: { id: 601, nome: "Rute Santos", de: `tesouraria de ${cong}` },
+  despesa: { congregacao: cong, tipo, detalhe, jeito: o.jeito || "COMUM", quemPaga: o.quemPaga || "GERAL", de: o.de || "CONTA_GERAL", nota: o.nota || null, aceita: JOAO_ACEITA(o.aceita),
+    caixa: o.caixa ? { antes: c(o.caixa[0]), depois: c(o.caixa[1]) } : null } });
+const DESPESAS_FEV = [
+  desp("D5", "2027-02-12", "Vila Nova", "Luz", "conta de janeiro", 180, { nota: "boleto-luz-janeiro.jpg", arquivo: "comprovante-pagamento-luz.jpg", aceita: "2027-02-09T13:00:00.000Z", caixa: [150, -30],
+    votos: [[701, "CONFERE", "2027-02-13T22:00:00.000Z"]] }),
+  desp("D4", "2027-02-12", "Monte Sião", "Aluguel", "aluguel do salão", 900, { jeito: "FIXA", nota: "recibo-aluguel.pdf", arquivo: "comprovante-aluguel.pdf", aceita: "2027-02-08T13:00:00.000Z" }),
+  desp("D3", "2027-02-10", "Vila Nova", "Limpeza", "produtos de limpeza", 50, { quemPaga: "CONGREGACAO", arquivo: "comprovante-reposicao.jpg", aceita: "2027-02-09T14:00:00.000Z", caixa: [200, 150] }),
+  desp("D2", "2027-02-10", "Cidade Jardim", "Água", "conta de janeiro", 96.4, { quemPaga: "CONGREGACAO", de: "ESPECIE", nota: "conta-agua.jpg", aceita: "2027-02-09T15:00:00.000Z", caixa: [60, -36.4] })];
+function notasDeFevereiro(opcoes) {
+  const L = structuredClone(DESPESAS_FEV);
+  if (opcoes.ataque) { L[0].titulo += ` ${ATAQUE}`; L[0].despesa.detalhe += ` ${ATAQUE}`; L[0].despesa.nota = ATAQUE; }
+  if (opcoes.todasComNota) L[2].despesa.nota = "nota-limpeza.jpg";
+  for (let i = 0; i < 19; i++) L.push({ id: `R${700 + i}`, tipo: "REPASSE", natureza: "entrada", dia: `2027-02-${String(11 - Math.floor(i / 4)).padStart(2, "0")}`,
+    titulo: `${CONGS[i % CONGS.length]} · 1º repasse: dízimos e ofertas`, valor: 4310 + i * 20, recibo: String(700 + i).padStart(4, "0"), votos: i ? [] : [[703, "CONFERE", "2027-02-12T22:00:00.000Z"]] });
+  return L;
+}
 /** o pedido de correção da conta de luz (a Geral, 20/11 10h32), com os votos da cena */
 const pedidoLuz = (aceites) => ({ id: 51, antes: c(1248.6), depois: c(1284.6), justificativa: "Erro de digitação: trocamos o 4 e o 8. A conta de luz é de R$ 1.284,60, como mostra a conta anexada à nota.",
   pedidaPor: { id: GERAL.id, nome: GERAL.nome }, pedidaEm: "2026-11-20T13:32:00.000Z", situacao: "PEDIDA", decididaEm: null,
@@ -104,7 +129,7 @@ function apiFechamento(perfil, opcoes = {}) {
   const cena = opcoes.fechamento || (perfil === "geral" ? "pedido" : perfil === "area" ? "area" : perfil === "conselho" || perfil === "localConselho" ? "auditoria" : "local");
   const nivel = perfil === "conselho" || perfil === "localConselho" ? "conselho" : perfil;
   const eu = nivel === "conselho" ? 702 : nivel === "geral" ? GERAL.id : 601;
-  const hoje = HOJE[cena] || "2026-11-20";
+  const hoje = HOJE[cena] || "2026-11-20", mes = cena === "despesas" ? "2027-02" : "2026-11";
   const estado = { pedidos: [], cena,
     brutas: nivel === "local" ? [
       { id: "R601", tipo: "REPASSE", natureza: "entrada", dia: "2026-11-03", titulo: "Vila Nova · 1º repasse: dízimos e ofertas", valor: 5700, recibo: "0601", congregacaoId: 2,
@@ -113,7 +138,7 @@ function apiFechamento(perfil, opcoes = {}) {
         lancadaPor: { id: 601, nome: "Rute Santos", de: "tesouraria de Vila Nova" }, votos: [[703, "PROBLEMA", "2026-11-20T01:10:00.000Z", "Falta a foto do comprovante do Pix."]] },
       { id: "R603", tipo: "REPASSE", natureza: "entrada", dia: "2026-11-20", titulo: "Vila Nova · 3º repasse: dízimos e ofertas", valor: 5920, recibo: "0603", congregacaoId: 2,
         lancadaPor: { id: 601, nome: "Rute Santos", de: "tesouraria de Vila Nova" } }]
-      : nivel === "area" ? [] : notasDaAuditoria(cena),
+      : nivel === "area" ? [] : cena === "despesas" ? notasDeFevereiro(opcoes) : notasDaAuditoria(cena),
     correcao: cena === "correcao" ? pedidoLuz(true) : cena === "auditoria" ? pedidoLuz(false) : null,
     final: cena === "final" ? { votos: [[701, "FECHAR", null, "2026-12-17T21:40:00.000Z"]], prestacaoEm: opcoes.semPrestacao ? null : "2026-12-18" } : { votos: [], prestacaoEm: null },
     reabertura: cena === "reabrir" ? JSON.parse(JSON.stringify(REABERTURA)) : null,
@@ -127,7 +152,7 @@ function apiFechamento(perfil, opcoes = {}) {
     possoVotar: nivel === "conselho" && !estado.correcao.votos.some((v) => v.membro === eu) }] : []);
   function painel() {
     const notas = notasDaTela();
-    const base = { sucesso: true, nivel, hoje, mes: "2026-11", estado: estado.estado, fechadoEm: estado.estado === "fechado" ? hoje : null, rodada: 1, maioria: 2,
+    const base = { sucesso: true, nivel, hoje, mes, estado: estado.estado, fechadoEm: estado.estado === "fechado" ? hoje : null, rodada: 1, maioria: 2,
       conselheiros: CONSELHEIROS, souConselheiro: CONSELHEIROS.some((x) => x.id === eu), notas, correcoesPedidas: correcoesPedidas() };
     if (nivel === "local") { base.area = "Área 2"; base.congregacao = "Vila Nova"; }
     if (nivel === "area") {
@@ -135,9 +160,9 @@ function apiFechamento(perfil, opcoes = {}) {
       base.congregacoes = AREA2.map(([nome, n, t, conf, p, corr], i) => ({ id: i + 2, nome, area: "Área 2", notas: n, travadas: t, conferencia: conf, problema: p, correcoes: corr }));
     }
     if (nivel === "conselho" || nivel === "geral") {
-      const acabou = hoje >= "2026-12-01";
+      const acabou = hoje >= "2026-12-01" && cena !== "despesas";
       const correcoes = cena === "final" ? [{ situacao: "ACEITA" }, { situacao: "RECUSADA" }] : estado.correcao ? [estado.correcao] : [];
-      const lista = regra.listaDoFechamento({ mes: "2026-11", notas, correcoes, relatorios: { total: 45, fechados: 44, faltam: ["Boa Esperança"] } });
+      const lista = regra.listaDoFechamento({ mes, notas, correcoes, relatorios: { total: 45, fechados: 44, faltam: ["Boa Esperança"] } });
       base.final = { acabou, anteriorFechado: true, prestacaoEm: estado.final.prestacaoEm, lista,
         votos: CONSELHEIROS.map((x) => { const v = estado.final.votos.find((y) => y[0] === x.id); return { id: x.id, nome: x.nome, eu: x.id === eu, voto: v ? v[1] : null, motivo: v ? v[2] : null, em: v ? v[3] : null }; }),
         possoVotar: estado.estado !== "fechado" && base.souConselheiro && acabou && !opcoes.corrigi };
@@ -159,7 +184,7 @@ function apiFechamento(perfil, opcoes = {}) {
       if (x.situacao === "PEDIDA") corr = { ...x, possoVotar: nivel === "conselho" && !x.votos.some((v) => v.membro === eu),
         votos: CONSELHEIROS.map((cc) => { const v = x.votos.find((y) => y.membro === cc.id); return { id: cc.id, nome: cc.nome, eu: cc.id === eu, voto: v ? v.voto : null, motivo: v ? v.motivo : null, em: v ? v.em : null }; }) };
     }
-    return { sucesso: true, hoje, mes: "2026-11", mesFechado: false, conselheiros: CONSELHEIROS, nota: n, trilha, correcao: corr };
+    return { sucesso: true, hoje, mes, mesFechado: false, conselheiros: CONSELHEIROS, nota: n, trilha, correcao: corr };
   }
   const instante = () => new Date(Date.parse(AGORA_FECHAMENTO[cena] || "2026-11-20T12:00:00Z") + estado.pedidos.length * 60000).toISOString();
   const recusa = (status, mensagem) => ({ status, corpo: { sucesso: false, mensagem } });

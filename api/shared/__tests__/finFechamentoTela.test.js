@@ -16,7 +16,7 @@ const NOMES = ["diaHora", "diaMes", "tituloDaAuditoria", "subDaAuditoria", "etiq
   "tituloDaCorrecao", "subDaCorrecao", "votosDaCorrecao", "etiquetaDaCorrecao", "linhasDaTrilha", "PASSOS_FINAL", "estadoDoPassoFinal", "tituloDoFinal",
   "subDoFinal", "etiquetaDasTravadas", "votosDoFinal", "etiquetaDoVotoFinal", "prestacaoTexto", "avisoDoFinal", "notaSemVotoFinal", "tituloDaReabertura",
   "subDaReabertura", "passosDaReabertura", "votosDaReabertura", "etiquetaDaReabertura", "trilhaDaReabertura", "pedidoDaReabertura", "vistaInicial",
-  "notaSemConferir", "tresTexto", "dataBr", "notasDaTabela", "botoesDaReabertura", "linhasDasCorrigidas"];
+  "notaSemConferir", "tresTexto", "dataBr", "notasDaTabela", "botoesDaReabertura", "linhasDasCorrigidas", "fatosDaDespesa", "anexosDaDespesa", "avisoSemNota"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -37,6 +37,54 @@ const nota = (o) => ({ id: "M1", tipo: "MOVIMENTO", tipoMovimento: "SAIDA", natu
   lancadaPor: { id: 9, nome: "Márcia Lopes", de: "tesouraria de Bela Vista" }, centro: "Bela Vista", categoria: null, congregacaoId: null, comprovante: true,
   arquivo: "recibo-portao-233.pdf", estornada: false, recibo: null, conta: true, estado: "conferencia", confere: 1, travadaEm: null, problema: null,
   votos: votos([["CONFERE", "2026-11-19T00:40:00.000Z"]]), correcao: null, correcoes: 0, possoConferir: true, possoResponder: false, possoPedirCorrecao: false, ...o });
+
+// #218 (r38, "depois"): a despesa da congregação na fila do Conselho Fiscal
+describe("a despesa da congregação", () => {
+  const luz = { congregacao: "Vila Nova", tipo: "Luz", detalhe: "conta de janeiro", jeito: "COMUM", quemPaga: "GERAL", de: "CONTA_GERAL", nota: "boleto-luz-janeiro.jpg",
+    aceita: { em: "2027-02-09T13:00:00.000Z", por: "João da Silva" }, caixa: { antes: 15000, depois: -3000 } };
+  const d = (x = {}, o = {}) => nota({ id: "D5", tipo: "DESPESA", tipoMovimento: null, dia: "2027-02-12", titulo: "Vila Nova · Luz, conta de janeiro", valor: 18000, arquivo: "comprovante-pagamento-luz.jpg",
+    congregacaoId: 2, esperaNota: false, despesa: { ...luz, ...x }, ...o });
+  const semNota = d({ detalhe: "produtos de limpeza", nota: null }, { id: "D3", dia: "2027-02-10", possoConferir: false, esperaNota: true, confere: 0 });
+  const fatos = (x, cel) => json(T.fatosDaDespesa(d(x), d(x).despesa, cel));
+  test("o cartão, como o desenho escreve: a despesa, quem pagou, o dinheiro (com o caixa antes e depois) e quem aceitou", () => {
+    expect(fatos({}, false)).toEqual([["A despesa", "Luz · conta de janeiro · comum"], ["Quem pagou", "a Tesouraria Geral, em 12/02 (Conta geral, Cora)"],
+      ["O dinheiro", "R$ 180,00 do caixa de Vila Nova (tinha R$ 150,00)\no caixa ficou em −R$ 30,00, a recompor"], ["Aceita", "09/02, por João da Silva (Tesouraria Geral)"]]);
+    expect(fatos({}, true)).toEqual([["A despesa", "Luz · conta de janeiro · comum"], ["Quem pagou", "a Geral, 12/02"],
+      ["O dinheiro", "R$ 180,00 do caixa de Vila Nova\no caixa ficou em −R$ 30,00"], ["Aceita", "09/02, João da Silva"]]);
+  });
+  test("a reposta diz que a congregação pagou; a fixa sai antes de dividir, sem mexer no caixa", () => {
+    expect(fatos({ quemPaga: "CONGREGACAO", de: "ESPECIE" }, false)[1][1]).toBe("Vila Nova, reposta pela Tesouraria Geral em 12/02 (espécie)");
+    expect(fatos({ quemPaga: "CONGREGACAO" }, true)[1][1]).toBe("Vila Nova, reposta em 12/02");
+    expect(fatos({ caixa: { antes: 20000, depois: 2000 } }, false)[2][1]).toBe("R$ 180,00 do caixa de Vila Nova (tinha R$ 200,00)\no caixa ficou em R$ 20,00");
+    const fixa = fatos({ jeito: "FIXA", caixa: null }, false);
+    expect([fixa[0][1], fixa[2][1]]).toEqual(["Luz · conta de janeiro · fixa", "R$ 180,00 pela Tesouraria Geral\nsai antes de dividir os 60% e 40%"]);
+    expect(JSON.stringify(fixa)).not.toMatch(/descont/i);
+  });
+  test("os anexos: a nota e o comprovante; sem a nota, só o comprovante", () => {
+    expect(json(T.anexosDaDespesa(d(), d().despesa))).toEqual([{ qual: "nota", nome: "boleto-luz-janeiro.jpg", sub: "a nota, mandada por Vila Nova" },
+      { qual: "comprovante", nome: "comprovante-pagamento-luz.jpg", sub: "o comprovante, anexado pela Geral" }]);
+    expect(json(T.anexosDaDespesa(semNota, semNota.despesa)).map((x) => x.qual)).toEqual(["comprovante"]);
+  });
+  test("a fila: a sem a nota fica nela, com a câmera, conta no número e não pode ser conferida", () => {
+    const f = json(T.filaDoConselho({ notas: [d(), semNota, nota({ natureza: "entrada" })] }, "Despesas", 9));
+    expect(f.total).toBe(2);
+    expect(f.vistas.map((x) => [x.sub, x.icone, x.posso])).toEqual([["com a nota", "recibo", true], ["falta a nota: espera para conferir", "camera", false]]);
+    expect(T.numerosDoConselho({ mes: "2027-02", notas: [d(), semNota], correcoesPedidas: [] })[2].valor).toBe("2");
+    expect(T.notaSemConferir(semNota)).toBe("Falta a nota: a despesa só é conferida quando a nota chegar.");
+    expect(T.marcaDaNota(semNota).tipo).toBe("semNota");
+  });
+  test("o aviso da despesa sem a nota: uma, várias, no celular e nenhuma", () => {
+    expect(json(T.avisoSemNota({ notas: [d(), semNota] }, false))).toEqual({ forte: "A despesa sem a nota espera.",
+      resto: "A de produtos de limpeza de Vila Nova fica na fila com “falta a nota” e só é conferida quando a nota chegar. Se não chegar até o fechamento, o mês fecha assim mesmo, com advertência." });
+    expect(T.avisoSemNota({ notas: [semNota, semNota] }, false).resto).toMatch(/^As 2 sem a nota ficam na fila/);
+    expect(T.avisoSemNota({ notas: [semNota] }, true).resto).toBe("Sem a nota, espera. No fechamento, o mês fecha com advertência.");
+    expect(T.avisoSemNota({ notas: [d()] }, false)).toBeNull();
+  });
+  test("a sem a nota não segura o mês: fora da conta das travadas, e o conselheiro começa no fechamento final", () => {
+    expect(json(T.etiquetaDasTravadas([d({}, { estado: "travada" }), semNota]))).toEqual({ texto: "Notas travadas: 1 de 1", tom: "verde" });
+    expect(T.vistaInicial({ nivel: "conselho", notas: [semNota], estado: "aberto", correcoesPedidas: [], final: { acabou: true }, ultimoFechado: null })).toBe("final");
+  });
+});
 
 describe("as datas", () => {
   test("o dia e a hora de Brasília ('18/11 21h40'), o dia e o mês, o dia completo", () => {

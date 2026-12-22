@@ -258,10 +258,15 @@ async function ver(pool, usuario, id) {
 
 /** o endereço assinado e curto da nota ou do comprovante (para quem vê a despesa) */
 async function arquivo(pool, usuario, id, qual) {
+  return enderecoDoAnexo(pool, id, qual, (x) => auth.estaNoEscopo(usuario, x.Congregacao));
+}
+/** #218: o mesmo para o Conselho Fiscal e a Tesouraria Geral, na fila do fechamento do mês: de qualquer congregação, só da despesa paga */
+const arquivoDaPaga = (pool, id, qual) => enderecoDoAnexo(pool, id, qual, (x) => x.Situacao === "PAGA");
+async function enderecoDoAnexo(pool, id, qual, pode) {
   const x = (await pool.request().input("id", sql.Int, id).query(`
-    SELECT d.NotaNome, d.NotaTipo, d.ComprovanteNome, d.ComprovanteTipo, cg.Nome AS Congregacao
+    SELECT d.NotaNome, d.NotaTipo, d.ComprovanteNome, d.ComprovanteTipo, d.Situacao, cg.Nome AS Congregacao
     FROM FinDespesas d JOIN Congregacoes cg ON cg.CongregacaoId = d.CongregacaoId WHERE d.DespesaId = @id`)).recordset[0];
-  if (!x || !auth.estaNoEscopo(usuario, x.Congregacao)) return NAO_EXISTE;
+  if (!x || !pode(x)) return NAO_EXISTE;
   const [nome, tipo, rx] = qual === "nota" ? [x.NotaNome, x.NotaTipo, RX_NOTA] : [x.ComprovanteNome, x.ComprovanteTipo, RX_COMPROVANTE];
   if (!nome || !rx.test(nome)) return NAO_EXISTE;
   const url = storage.urlDocumentoComSas(nome);
@@ -589,5 +594,5 @@ async function mudarLimite(pool, { dados, por }) {
   });
 }
 
-module.exports = { TETO_LISTA, RX_NOTA, RX_COMPROVANTE, MSG, painel, area, fila, ver, arquivo, cadastrar, conferir, naoHouve, anexarNota, tirarRepeticao, aceitar,
+module.exports = { TETO_LISTA, RX_NOTA, RX_COMPROVANTE, MSG, painel, area, fila, ver, arquivo, arquivoDaPaga, cadastrar, conferir, naoHouve, anexarNota, tirarRepeticao, aceitar,
   naoAceitar, autorizar, naoAutorizar, pagar, tipos, tipoNovo, tipoDesligar, tipoLigar, limite, mudarLimite };

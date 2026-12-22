@@ -28,7 +28,7 @@ function r40ConsMudar(p, cel) {
   const faltas = r37Campo(p, 'Faltas que tiram a cadeira', '3', { dir: `<span style="color:${p.suave}">seguidas, sem justificativa</span>`, dica: 'Vazio: as faltas não contam neste conselho.' });
   const avisa = r20Nota(p, 'Na 3ª falta seguida, o sistema avisa a Secretaria Geral, e é ela quem tira a cadeira.');
   const form = r32Car(p, cel ? 'As regras' : 'O conselho e as regras', r18Etiq(p, 'mudando', 'ouro'), r40Form(nome, abrir, decidir, faltas, avisa, r21Ouro(p, 'Guardar', 'check', cel ? 44 : 42)), cel);
-  if (cel) return r40Cel(p, 'Obras e Templos', `${form}${r40Cadeiras(p, 1, 3)}${r20Nota(p, 'Este conselho não se exclui: já tem cadeiras e reuniões.')}`, 1);
+  if (cel) return r40Cel(p, 'Obras e Templos', `${form}${r40Cadeiras(p, 1, 2)}${r20Nota(p, 'Este conselho não se exclui: já tem cadeiras e reuniões.')}`, 1);
   const tit = r18Tit(p, 'Conselho de Obras e Templos', `5 cadeiras · 2 reuniões feitas · criado em 12/01/2027 pela Ester Moraes`, m8Linha(p, 'Voltar', 'voltar'));
   const excl = r32Car(p, 'Excluir este conselho', r40Uso(p, 'uso'), r40Texto(p, 'Não dá: ele já tem cadeiras e reuniões, e as atas precisam dele. Só se exclui o conselho que nunca teve cadeira nem reunião.'));
   return r40Tela(p, 'orgaos', 'Conselhos e regras', `${tit}${r17Dois(form, r18Col(r40Cadeiras(p), excl), '1.15fr 1fr')}`, ['Conselhos e regras', 'Obras e Templos']);

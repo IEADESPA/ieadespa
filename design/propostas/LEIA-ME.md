@@ -10,6 +10,9 @@ Tudo aqui é **público**: só nomes e números de mentira, nenhum dado de membr
 
 | Arquivo | O que é |
 | --- | --- |
+| `propostas-r40/index.html` | A página da **rodada 40** (22/12/2026: as telas novas da issue #196: o cadastro dos conselhos em Órgãos Centrais, as listas do sistema nas Configurações da Geral, o nome e o "Como chegar" da congregação e o nome da área), 149 KB, só com a 40. Gerada; não editar à mão. Página nova: <https://claude.ai/artifact/S5i39iWEhAUiZN43ihHrDj> |
+| `r40-base.js`, `r40-conselhos.js`, `r40-listas.js`, `r40-nomes.js`, `r40-lista.js` | As 4 telas da 40 (19 perfis, 38 desenhos), a casca dos dois módulos (o ouro escuro de `CORES_MOD.catalogo`), as etiquetas "do sistema", "em uso" e "ninguém usa", as 3 perguntas e as explicações |
+| `montar-r40.js`, `conferir-r40.js` | Montam a 40 a partir da página da 39 (as peças da Estrutura e do Membros vêm da página da 37, pelo importador) e conferem cada desenho (0 problema) |
 | `propostas-r39/index.html` | A página da **rodada 39** (18/12/2026: os relatórios dos departamentos e das secretarias, issue #194: o painel do mês, o formulário, as chancelas, os comprovantes na Tesouraria Geral, o consolidado e as regras), 178 KB, só com a 39. Gerada; não editar à mão |
 | `r39-base.js`, `r39-mes.js`, `r39-resto.js`, `r39-ajuste.js`, `r39-cons3.js`, `r39-lista.js` | (18/12, à noite: `r39-ajuste.js` traz a revisão com as observações dele; `r39-cons3.js`, o consolidado refeito de novo: o total de pessoas, em comunhão, congregados, cultos e ações em cada nível, com as comparações, e o dinheiro numa faixa pequena; 35 perfis, 70 desenhos.) As 6 telas da 39 (27 perfis, 54 desenhos), a casca do módulo Departamentos (na cor dele), as 4 perguntas (P1 a P4) e as explicações. Usam a lista de palavras do Módulo 3 (os cultos dos departamentos existem) |
 | `montar-r39.js`, `conferir-r39.js` | Montam a 39 a partir da página da 38 e conferem cada desenho (0 problema) |

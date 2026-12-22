@@ -154,7 +154,7 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 | Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 6 de 7 tarefas feitas |
 | Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 18 de 31 tarefas feitas |
 | Departamentos e EBD: estudo e desenho | Os relatórios dos departamentos e das secretarias e os pedidos de revistas da EBD: o estudo de viabilidade, as perguntas dele e o desenho das telas (ordem dele de 17/12/2026: começar em 18/12). A construção vem depois, em marco próprio. | 14/01/2027 | — | 0 de 3 tarefas feitas |
-| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 3 de 7 tarefas feitas |
+| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 3 de 9 tarefas feitas |
 | Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 9 de 12 tarefas feitas |
 | Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 7 de 22 tarefas feitas |
 <!-- marcos:fim -->

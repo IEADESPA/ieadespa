@@ -6,6 +6,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 22/12/2026
 
+- **A diretoria da Geral e o Conselho Fiscal na Estrutura (#242):** o Presidente, os vices, os secretários e os tesoureiros da Geral, e os
+  titulares e suplentes do Conselho Fiscal, são postos na mesma tela "Preencher o cargo". O cargo já leva a cadeira (quem vota, quem é o
+  Presidente) e o acesso, com a chave do aparelho. Só põe quem também dá os acessos da Geral. Quando o cargo acaba, os dois acabam junto.
+
 - **Lançamentos na virada do ano (#202, PR #209):** em janeiro, o mês que já não aceita lançamento abre só para consulta, em vez
   de recusar na hora de salvar; e o aviso "sem bloco de recibo" só aparece quando não há mesmo folha em branco para digitar.
 

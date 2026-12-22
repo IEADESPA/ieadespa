@@ -325,6 +325,75 @@ async function geralPoe(largura) {
   ok(t.includes("A diretoria da área, o pastor de área ou a Geral põe."), `${rot}: abre o "Preencher o cargo" da área`, t.slice(0, 500));
   await fecha(s, `${rot} (área)`);
 }
+// #242: a diretoria da Geral e o Conselho Fiscal, na mesma tela de pôr no cargo; o acesso deles, só para ler nos perfis
+async function cargosDaGeral(largura) {
+  const rot = `cargos da Geral ${largura}`;
+  const noNotebook = largura >= 1000;
+  const linha = noNotebook ? ".sv.estrutura .vagos .tab .resolve" : ".sv.estrutura .vagos .lista-cel button";
+  const preencher = async (extra) => {
+    const s = await abre("geral", largura, { daGeral: true, ...extra });
+    await clicar(s.page, ".sv.estrutura .painel button.abre", "");
+    await s.page.waitForSelector(".sv.estrutura .vagos", { timeout: 10000 }).catch(() => null);
+    await clicar(s.page, ".sv.estrutura .vagos button.mais", "Ver todos (16)");
+    return s;
+  };
+  const noTitular = async (s) => {
+    const abriu = await s.page.evaluate((nb) => {
+      const alvo = [...document.querySelectorAll(nb ? ".sv.estrutura .vagos .tab tr" : ".sv.estrutura .vagos .lista-cel button")]
+        .find((x) => x.offsetParent !== null && /1º titular do conselho fiscal/i.test(x.textContent));
+      const b = alvo && (nb ? alvo.querySelector(".resolve") : alvo);
+      if (b) b.click();
+      return !!b;
+    }, noNotebook);
+    await s.page.waitForSelector("#posse-quem", { timeout: 10000 }).catch(() => null);
+    await s.page.click("#posse-quem"); await s.page.keyboard.type("Ana");
+    await s.page.waitForFunction(() => /Ana Teste/.test(document.querySelector(".sv.estrutura .posse").textContent), { timeout: 10000 }).catch(() => null);
+    const escolheu = await clicar(s.page, ".sv.estrutura .posse li button", "~Ana Teste") || await clicar(s.page, ".sv.estrutura .posse .achados button", "~Ana Teste");
+    return abriu && escolheu;
+  };
+  let s = await preencher();
+  ok(await linhasVisiveis(s.page, linha) >= 16, `${rot}: os 16 cargos da Geral aparecem, cada um com o caminho para pôr`, await linhasVisiveis(s.page, linha));
+  await foto(s, "geral-242-vagos");
+  ok(await noTitular(s), `${rot}: abre "Preencher o cargo" do 1º titular e escolhe a pessoa`);
+  let t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("Os cargos da Geral dão o acesso da Geral: põe quem tem, na Geral, a Estrutura e as Permissões."), `${rot}: diz quem põe`, t.slice(0, 600));
+  ok(t.includes("O cargo leva a cadeira na Geral e o acesso dele") && t.includes("a chave do aparelho") && !t.includes("termo de posse"), `${rot}: diz o que o cargo leva (sem termo de posse)`, t.slice(-600));
+  await foto(s, "geral-242-preencher");
+  // "Começa em" 01/01 do ano que vem: a posse da virada
+  const jan = `${new Date().getFullYear() + 1}-01-01`;
+  await s.page.evaluate((d) => { const i = document.querySelector("#posse-inicio"); i.value = d; i.dispatchEvent(new Event("input", { bubbles: true })); }, jan);
+  await calmo(s.page);
+  t = limpo(await textoDaPosse(s.page));
+  ok(/vira 1º titular do conselho fiscal em 01\/01/i.test(t) && t.includes("a partir de 01/01"), `${rot}: com "Começa em 01/01", diz que vale a partir de 01/01`, t.slice(-600));
+  await rolarPara(s.page, ".sv.estrutura .posse button", "Dar a posse");
+  await foto(s, "geral-242-janeiro");
+  ok(await clicar(s.page, ".sv.estrutura .posse button", "Dar a posse"), `${rot}: "Dar a posse"`);
+  const pedido = s.estado.pedidos.find((x) => x.caminho === "/estrutura/mandatos" && x.metodo === "POST");
+  ok(!!pedido && pedido.corpo.cargoId === 70 && pedido.corpo.lugar.tipo === "GLOBAL" && pedido.corpo.membroId === 620 && pedido.corpo.inicio === jan, `${rot}: o pedido leva o cargo, a Geral, a pessoa e a data`, pedido && pedido.corpo);
+  await foto(s, "geral-242-pronto");
+  await fecha(s, `${rot} (pôr)`);
+  // quem não tem as Permissões da Geral: a recusa do servidor aparece na tela, e nada se perde
+  s = await preencher({ semPermissoes: true });
+  await noTitular(s);
+  await clicar(s.page, ".sv.estrutura .posse button", "Dar a posse");
+  ok(await visivel(s.page, ".sv.estrutura .posse [role=alert]", "Os cargos da Geral dão o acesso da Geral: só põe"), `${rot}: sem as Permissões da Geral, a recusa aparece na tela`);
+  await rolarPara(s.page, ".sv.estrutura .posse [role=alert]", "Os cargos");
+  await foto(s, "geral-242-recusa");
+  await fecha(s, `${rot} (recusa)`);
+  // os perfis: o cargo da Geral é só para ler, e diz onde se muda
+  s = await abre("geral", largura);
+  ok(await menu(s.page, "Perfis de acesso"), `${rot}: o menu abre os perfis`);
+  await s.page.waitForSelector(".sv.estrutura .perfis", { timeout: 10000 }).catch(() => null);
+  for (const [nome, papel, texto] of [["Presidente", "Presidente", "Permissões › Papéis"], ["1º Titular do Conselho Fiscal", "Conselho Fiscal", "não lança nem paga"], ["1º Vice-Presidente", "Vice-Presidente", "Permissões › Papéis"]]) {
+    ok(await clicar(s.page, ".sv.estrutura .perfis button", `~${nome}`), `${rot}: abre o perfil de ${nome}`);
+    t = limpo(await textoTela(s.page));
+    ok(t.includes(`O acesso deste cargo é o do papel “${papel}”, em Permissões › Papéis`) && t.includes(texto) && !(await visivel(s.page, ".sv.estrutura .perfis button", "Salvar o perfil")), `${rot}: ${nome}: diz o papel, sem o "Salvar"`, t.slice(-700));
+    ok(await s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .perfis [role=switch]")].filter((x) => x.offsetParent !== null).every((x) => x.disabled)), `${rot}: ${nome}: os módulos não se mexem`);
+    await foto(s, `geral-242-perfil-${papel.replace(/\W/g, "").toLowerCase()}`);
+    if (!noNotebook) await clicar(s.page, ".sv.estrutura .perfis button.link", "~Voltar aos perfis");
+  }
+  await fecha(s, `${rot} (perfis)`);
+}
 async function mapaLocal(largura) {
   const rot = `mapa ${largura} (congregação, com os membros)`;
   const s = await abre("local", largura, { mapaComMembros: true });
@@ -862,6 +931,7 @@ async function notebook() {
   ok(await s.page.evaluate(() => document.querySelectorAll(".sv.estrutura .vagos .tab tbody tr").length) === 1, "notebook (vagos): a pílula filtra a tabela");
   await fim(s, "notebook (vagos)");
   await geralPoe(L);
+  await cargosDaGeral(L);
   s = await abre("area", L);
   await clicar(s.page, ".sv.estrutura .painel button.abre", "");
   await s.page.waitForSelector(".sv.estrutura .vagos .tab", { timeout: 10000 }).catch(() => null);
@@ -881,6 +951,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   termos: [termosLocal, assinar, guardadosGeral, guardadosArea, modeloNovo],
   acessos: [acessosLocal, acessosArea, perfis, semCargo],
   geralPoe: [geralPoe],
+  cargosDaGeral: [cargosDaGeral],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],

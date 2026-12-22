@@ -40,6 +40,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   bairros do mapa; os cultos acrescentados nos pedidos da agenda.
 - `geralPoe` (#216, também a 1280 px): a Geral põe qualquer cargo: dos cargos vagos ao "Preencher o cargo" e ao "O 2º passa a 1º", e o
   "Preencher" da ficha da área; a área, no caso negativo, sem o "Pôr ›" do que não é dela.
+- `cargosDaGeral` (#242, também a 1280 px): os 16 cargos da Geral vagos, o "Preencher o cargo" com "Começa em 01/01", o pedido que sai, a recusa de quem não
+  tem as Permissões da Geral e os perfis só para ler, com o papel de onde vem o acesso.
 - `resto`: os meus termos de posse (a tela da Minha vida, montada pelo mesmo `montarMeuAcesso` da casca); "A área" da ficha da
   área; "O que vai acontecer" da área nova; o painel dos três níveis sem corte; a prévia dos próximos meses dos domingos.
 - `inventario` (o que o portão do PR #190 achou a mais): a virada do ano (o 4º número e "O que vai acontecer"); o painel de

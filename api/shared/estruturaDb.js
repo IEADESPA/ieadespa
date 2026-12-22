@@ -481,6 +481,7 @@ async function pessoaParaPosse(pool, visao, alvo, membroId) {
 // outros cargos (o acúmulo, o parente), e duas posses juntas em cargos diferentes passariam as duas sem se ver.
 const TRAVA_DA_GERAL = "estrutura-cargos-da-geral";
 async function recusaDoCargoDaGeral(t, cargo, pessoa, pedido) {
+  if (pessoa.Status !== "ATIVO") return "Só quem está ativo no rol pode tomar posse de um cargo da Geral.";   // o acesso só se lê de quem está ativo: não fica a cadeira sem ele
   const pedir = () => new sql.Request(t);
   if (!(await obterTrava(pedir, TRAVA_DA_GERAL))) return "Outra pessoa está pondo um cargo da Geral agora. Tente de novo em um instante.";
   return recusaDaCadeira(pedir, { cargo: cargo.nome, membroId: pessoa.MembroId, nome: regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial), de: pedido.inicio, ate: pedido.fim });

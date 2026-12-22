@@ -108,11 +108,13 @@ const acessosArea2 = (nivel) => Object.assign({ tipo: "area", hoje: HOJE, nivel,
   doisNiveis: [{ membroId: 402, nome: "Débora Teste", cargos: ["1ª secretária de Vila Nova", "tesoureira da Área 2"] }] },
   nivel === "geral" ? { areas: [{ id: 2, nome: "Área 2" }, { id: 3, nome: "Área 3" }] } : {});
 /** o GET estrutura/perfis (Perfis; só a Geral) e o "Quem tem este cargo" */
-const perfil = (cargoId, nome, nivel, posicoes, modulos, pessoas) => ({ cargoId, nome, nivel, posicoes, modulos, pessoas, soVe: [] });
+const perfil = (cargoId, nome, nivel, posicoes, modulos, pessoas, papel = null, soVe = []) => ({ cargoId, nome, nivel, posicoes, modulos, pessoas, soVe, papel });
 const PERFIS = { hoje: HOJE, grupos: [
   { nivel: "CONGREGACAO", cargos: [perfil(10, "Dirigente", "CONGREGACAO", 1, ["membros", "financeiro", "estrutura"], 44), perfil(11, "Secretário", "CONGREGACAO", 2, ["membros"], 81)] },
   { nivel: "AREA", cargos: [perfil(20, "Pastor da área", "AREA", 1, ["membros", "financeiro", "estrutura"], 9)] },
-  { nivel: "GERAL", cargos: [perfil(30, "Secretário Geral", "GERAL", 1, ["membros", "estrutura"], 1)] }] };
+  { nivel: "GERAL", cargos: [perfil(29, "Presidente", "GERAL", 1, ["membros", "financeiro", "estrutura"], 1, "Presidente"), perfil(28, "1º Vice-Presidente", "GERAL", 1, [], 0, "Vice-Presidente"),
+    perfil(30, "Secretário Geral", "GERAL", 1, ["membros", "estrutura"], 1, "Secretário Geral", ["financeiro"]),
+    perfil(33, "1º Titular do Conselho Fiscal", "GERAL", 1, [], 1, "Conselho Fiscal", ["financeiro"])] }] };
 const QUEM = { cargo: { cargoId: 11, nome: "Secretário" }, pessoas: [
   { mandatoId: 8803, nome: "Débora Teste", rotulo: "1ª secretária", lugar: "Vila Nova", numero: 7, valendo: true },
   { mandatoId: 8802, nome: "Paulo Teste", rotulo: "2º secretário", lugar: "Vila Nova", numero: 7, valendo: false }] };
@@ -146,6 +148,13 @@ const VAGOS_IMPORTADOS = { ...VAGOS_GERAL, numeros: { vagos: 3, semDirigente: 0,
   linhas: [vago("n1", "outro", "Vice-dirigente", "Vila Nova · Área 2", null, null, null, por(12, 1, "CONGREGACAO", 7, "Vice-dirigente", "Vila Nova")),
     vago("n2", "primeiro", "Tesoureiro da área", "Área 2", null, null, null, por(21, 1, "AREA", 2, "Tesoureiro da área", "Área 2")),
     vago("n3", "pastor", "Pastor de área", "Área 2", null, null, null, por(20, 1, "AREA", 2, "Pastor de área", "Área 2"))] };
+// a diretoria da Geral e o Conselho Fiscal (#242), antes da 1ª posse: os 16 cargos, todos vagos
+const CARGOS_DA_GERAL = ["Presidente", "1º Vice-Presidente", "2º Vice-Presidente", "3º Vice-Presidente", "4º Vice-Presidente", "Secretário Geral", "2º Secretário Geral", "3º Secretário Geral",
+  "Tesoureiro Geral", "2º Tesoureiro Geral", ...[1, 2, 3].map((n) => `${n}º Titular do Conselho Fiscal`), ...[1, 2, 3].map((n) => `${n}º Suplente do Conselho Fiscal`)];
+const minuscula = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+const VAGOS_DA_GERAL = { ...VAGOS_GERAL, numeros: { vagos: 16, semDirigente: 0, esperandoSubir: 0, seus: 16, daGeral: 16 },
+  linhas: CARGOS_DA_GERAL.map((c, i) => ({ ...vago(`g${i}`, "outro", minuscula(c), "a Geral", null, null, null, por(60 + i, 1, "GLOBAL", null, c, "a Geral")),
+    lugarTipo: "GLOBAL", lugarId: null, congregacao: "a Geral", daGeral: true })) };
 // a área vê os mesmos, sem poder pôr
 const semPoder = (l) => ({ ...l, voce: false, quemResolve: "o dirigente ou a Geral", acao: { tela: "ficha", congregacaoId: l.lugarId } });
 /** o GET estrutura-mapa/congregacao/{id} de quem vê o cadastro: os membros (um na casa, dois no meio do bairro, um sem bairro) */
@@ -268,6 +277,13 @@ function responder(estado, metodo, u, corpo) {
     registra(); return json({ lista: [], deFora: ["Lia Teste é membro de Monte Sião. Para este cargo, transfira primeiro para Vila Nova."] });
   }
   if (p === "/estrutura/candidatos") { registra(); return json({ lista: /an/i.test(u.searchParams.get("busca") || "") ? [CANDIDATA] : [] }); }
+  // a posse num cargo da Geral (#242): a resposta de verdade (sem termo), ou a recusa de quem não tem as Permissões da Geral
+  if (p === "/estrutura/mandatos" && metodo === "POST" && estado.daGeral) {
+    registra();
+    if (estado.semPermissoes) return json({ sucesso: false, mensagem: "Os cargos da Geral dão o acesso da Geral: só põe quem tem, na Geral, a Estrutura e as Permissões." }, 403);
+    return json({ sucesso: true, mandatoId: 9901, termoId: null, rotulo: "1º Titular do Conselho Fiscal", lugar: "a Geral", nome: "Ana Teste", inicio: corpo.inicio, fim: corpo.fim || `${corpo.inicio.slice(0, 4)}-12-31` }, 201);
+  }
+  if (p === "/estrutura/candidatos/620" && estado.daGeral) { registra(); return json({ jaTem: null }); }
   if (p === "/estrutura/candidatos/620") { registra(); return json({ jaTem: JA_TEM }); }
   if (p === "/estrutura-igrejas/ponto/7" && metodo === "GET") { registra(); return json(FORM_PONTO); }
   if (p === "/estrutura-igrejas/chegaram/7" && estado.chegaram) { registra(); return json(CHEGADA); }
@@ -288,7 +304,7 @@ function responder(estado, metodo, u, corpo) {
   m = /^\/estrutura\/sem-cargo\/(\d+)$/.exec(p);
   if (m && metodo === "POST") { registra(); return json({ nome: "Lia Teste", sessoesEncerradas: 0 }); }
   if (p === "/estrutura-igrejas/areas") { registra(); return json(AREAS); }
-  if (p === "/estrutura/vagos" && estado.nivel === "geral") { registra(); return json(estado.importado ? VAGOS_IMPORTADOS : VAGOS_GERAL); }
+  if (p === "/estrutura/vagos" && estado.nivel === "geral") { registra(); return json(estado.daGeral ? VAGOS_DA_GERAL : estado.importado ? VAGOS_IMPORTADOS : VAGOS_GERAL); }
   // a área vê os mesmos vagos, sem as pílulas da causa (só a Geral as tem): o caso negativo da prova
   if (p === "/estrutura/vagos" && estado.nivel === "area") { registra(); return json({ ...VAGOS_GERAL, nivel: "area", onde: "da Área 2", linhas: VAGOS_GERAL.linhas.map(semPoder) }); }
   m = /^\/estrutura-mapa\/congregacao\/(\d+)$/.exec(p);

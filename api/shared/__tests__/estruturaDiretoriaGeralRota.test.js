@@ -87,6 +87,15 @@ describe("pôr um cargo da Geral: a Estrutura sozinha não basta", () => {
     expect([ocupada.status, ocupada.body.mensagem]).toEqual([409, expect.stringMatching(/Tente de novo/)]);
     expect(gravou()).toHaveLength(0);
   });
+  test("só membro ativo no rol: o afastado e o inativo ficariam com a cadeira sem o acesso (409)", async () => {
+    for (const Status of ["AFASTADO", "INATIVO"]) {
+      mockRegras.unshift([/FROM MembroReferencia m JOIN Congregacoes c/, [{ MembroId: 31, Nome: "Pessoa Exemplo", CargoMinisterial: null, SituacaoMembro: "EM_COMUNHAO", Status, Sexo: "M",
+        DataAdmissao: "2020-01-10", CongregacaoId: 2, CongregacaoNome: "Monte Sião", NoAlcance: 1 }]]);
+      const r = await chamar({ metodo: "POST", acao: "mandatos", token: token(["estrutura", "permissoes"]), corpo: posse() });
+      expect([r.status, r.body.mensagem]).toEqual([409, "Só quem está ativo no rol pode tomar posse de um cargo da Geral."]);
+    }
+    expect(gravou()).toHaveLength(0);
+  });
   test("ninguém põe a si mesmo, nem com as duas", async () => {
     const r = await chamar({ metodo: "POST", acao: "mandatos", token: token(["estrutura", "permissoes"]), corpo: posse({ membroId: 5 }) });
     expect(r.status).toBe(403);

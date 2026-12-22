@@ -84,6 +84,8 @@ const mandar = async (cong, valor, ultimo) => {
   return r.body.id;
 };
 const painel = async (cong) => (await GET(HP, "", S.geral, { congregacaoId: String(cong) })).body;
+// a folha em espécie corrigida para menos já tinha ido à Geral: a congregação só leva o que passa disso
+const levar = async (cong) => Math.max((await painel(cong)).comEla, 0) / 100;
 const aceitar = (id, valor) => POST(HP, "aceitar", S.geral, { id, entregue: txt(valor) });
 async function fixaAceita(cong, tipo, detalhe, valor, dia) {
   let r = await POST(HD, "cadastrar", S.area, { congregacaoId: cong, tipoId: tipo, detalhe, valor: txt(valor), dia, quemPaga: "GERAL" });
@@ -99,7 +101,7 @@ const pagar = (id, dia) => POST(HD, "pagar", S.geral, { id, de: "CONTA_GERAL", d
 const numeros = async () => (await GET(HS, "", S.geral)).body.numeros.map((x) => x.valor);
 const caixa = async (cong) => (await GET(HS, "", S.geral, { congregacao: String(cong) })).body.congregacao;
 const linhas = (cx) => cx.linhas.map((l) => `${l.dia} ${l.tipo} ${l.valor / 100}`).join(" | ");
-const rateio = async () => (await GET(HRT, "", S.geral, { de: "2027-02-01", ate: "2027-03-31" })).body.repasses;
+const rateio = async () => (await GET(HRT, "", S.geral, { de: "2027-02-01", ate: L.hojeBr() })).body.repasses;
 const centros = async () => (await GET(HT, "", S.geral)).body.numeros[0].valor;
 const relatorio = async (cong, mes) => (await GET(HR, "", S.geral, { mes, congregacao: String(cong) })).body.dinheiro;
 const mural = async (cong, mes) => (await GET(HM, "", S.geral, { mes, congregacaoId: String(cong) })).body.mural;
@@ -277,7 +279,7 @@ const corrida = (chamadas) => { const t0 = Date.now() + 6000; return Promise.all
   d = await relatorio(CENTRAL, "2027-02");
   ok(d.arrecadado === c(1500) && d.despesas === c(1500) && d.liquido === 0 && d.parteGeral === 0, "Central: o mês ficou menor que as fixas (1.800,00): elas vão só até 1.500,00", d);
   ok((await falta(FEVEREIRO)) === c(300) && (await falta(JANEIRO)) === 0, "a sobra de 300,00 volta a esperar, na última coberta (o aluguel de fevereiro)");
-  ok(linhas(await caixa(CENTRAL)).endsWith("20/03 acerto 720 | 20/03 fixa 300") && (await caixa(CENTRAL)).naGeral === c(1900), "Central: a parte da Geral e a sobra da fixa voltam ao caixa", linhas(await caixa(CENTRAL)));
+  ok(linhas(await caixa(CENTRAL)).endsWith("20/03 fixa 300 | 20/03 acerto 720") && (await caixa(CENTRAL)).naGeral === c(1900), "Central: a parte da Geral e a sobra da fixa voltam ao caixa", linhas(await caixa(CENTRAL)));
   await confere("fevereiro refeito", { total: 5800, congregacoes: 3400, geral: 2400 });
   ok((await centros()) === c(2700), "os 3 centros: 3.480,00 menos os 780,00 do acerto", await centros());
   ok((await despesasNoContador()) === 5400, "o contador: as despesas de fevereiro caem 300,00", (await contador()).resultado);
@@ -287,9 +289,10 @@ const corrida = (chamadas) => { const t0 = Date.now() + 6000; return Promise.all
 
   console.log("== o próximo repasse de Central cobre a sobra ==");
   await lancar(CENTRAL, "2027-03-12", 1000);
-  r = await aceitar(await mandar(CENTRAL, 1000, false), 1000);
-  ok(r.status === 200 && (await falta(FEVEREIRO)) === 0 && linhas(await caixa(CENTRAL)).endsWith("20/03 fixa -300 | 20/03 parte -420"), "1.000,00 − 300,00 = 700,00: a Geral 420,00 e Central 280,00", linhas(await caixa(CENTRAL)));
-  await confere("a sobra coberta em março", { total: 6800, congregacoes: 3680, geral: 3120 });
+  ok((await levar(CENTRAL)) === 0, "Central não leva espécie: os 1.500,00 da folha corrigida já estão na Geral");
+  r = await aceitar(await mandar(CENTRAL, 0, false), 0);
+  ok(r.status === 200 && (await falta(FEVEREIRO)) === 0 && linhas(await caixa(CENTRAL)).endsWith("20/03 fixa -300 | 20/03 parte -420 | 20/03 acerto 720"), "1.000,00 − 300,00 = 700,00: a Geral 420,00 e Central 280,00", linhas(await caixa(CENTRAL)));
+  await confere("a sobra coberta em março", { total: 5800, congregacoes: 2680, geral: 3120 });
 
   console.log("== 25/03: a 2ª reabertura: a folha de Central cai mais 200,00 ==");
   irPara("2027-03-25T15:00:00Z");
@@ -299,7 +302,7 @@ const corrida = (chamadas) => { const t0 = Date.now() + 6000; return Promise.all
   ok(v.sucesso && v.fechou, "fevereiro fechado pela 3ª vez", v);
   d = await relatorio(CENTRAL, "2027-02");
   ok(d.arrecadado === c(1300) && d.despesas === c(1300) && d.parteGeral === 0 && (await falta(FEVEREIRO)) === c(200) && (await falta(JANEIRO)) === 0, "as fixas vão até 1.300,00 e mais 200,00 voltam a esperar", d);
-  await confere("a 2ª reabertura", { total: 6800, congregacoes: 3880, geral: 2920 });
+  await confere("a 2ª reabertura", { total: 5800, congregacoes: 2880, geral: 2920 });
   ok(await recusaNoBanco(`UPDATE FinRepasses SET Fixas = Dizimos + 1 WHERE RepasseId = ${v1}`), "o banco recusa a fixa maior que o repasse");
   ok(await recusaNoBanco(`INSERT INTO FinDespesasCobertas (DespesaId, RepasseId, Valor) VALUES (${ALUGUEL}, ${v1}, 1)`), "e a mesma fixa duas vezes no mesmo repasse");
   ok(await recusaNoBanco(`INSERT INTO FinDespesasCobertas (DespesaId, RepasseId, Valor) VALUES (${ALUGUEL}, ${v2}, -1)`), "e o valor negativo sem o acerto");
@@ -307,8 +310,8 @@ const corrida = (chamadas) => { const t0 = Date.now() + 6000; return Promise.all
   console.log("== as corridas: a fixa nunca sai duas vezes ==");
   for (let i = 0; i < 2; i++) {
     await lancar(VILA, `2027-03-0${i + 6}`, 500);
-    const id = await mandar(VILA, 500, false), fixa = await fixaAceita(VILA, tipos["Aluguel"], `sala ${i + 1}`, 200, "2027-03-25");
-    const [a, p] = await corrida([["finRepassesDb", "aceitar", [{ dados: { id, entregue: "500,00" }, por: TESOUREIRO_GERAL }]],
+    const leva = await levar(VILA), id = await mandar(VILA, leva, false), fixa = await fixaAceita(VILA, tipos["Aluguel"], `sala ${i + 1}`, 200, "2027-03-25");
+    const [a, p] = await corrida([["finRepassesDb", "aceitar", [{ dados: { id, entregue: txt(leva) }, por: TESOUREIRO_GERAL }]],
       ["finDespesasDb", "pagar", [{ id: fixa, dados: { de: "CONTA_GERAL", dia: "2027-03-25" }, por: TESOUREIRO_GERAL }]]]);
     const fixas = cent(await escalar(`SELECT Fixas FROM FinRepasses WHERE RepasseId = ${id}`)), resta = await falta(fixa);
     ok(a.sucesso === true && p.sucesso === true && fixas % c(200) === 0 && resta % c(200) === 0 && fixas <= c(400), "o aceite × o pagamento: a fixa inteira neste repasse ou inteira no próximo", { a, p, fixas, resta });
@@ -320,8 +323,8 @@ const corrida = (chamadas) => { const t0 = Date.now() + 6000; return Promise.all
   const duas = await corrida([0, 1].map(() => ["finRepassesDb", "aceitar", [{ dados: { id: dobrado, entregue: "500,00" }, por: TESOUREIRO_GERAL }]]));
   ok(duas.filter((x) => x.sucesso === true).length === 1, "o mesmo aceite duas vezes: um só vale", duas);
   ok((await falta(extra)) === 0 && Number(await escalar(`SELECT COUNT(*) FROM FinDespesasCobertas WHERE DespesaId = ${extra}`)) === 1, "a fixa saiu uma vez só");
-  // 1.500,00 a mais em Vila Nova, 500,00 de fixas, todas cobertas: 1.000,00 para dividir
-  await confere("depois das corridas", { total: 6800 + 1500 - 500, congregacoes: 3880 + 400, geral: 2920 + 600 });
+  // 1.500,00 lançados a mais em Vila Nova (1.400,00 entregues: 100,00 já estavam lá), 500,00 de fixas, todas cobertas: 1.000,00 para dividir
+  await confere("depois das corridas", { total: 5800 + 1400 - 500, congregacoes: 2880 + 300, geral: 2920 + 600 });
   void fv1;
 
   console.log("== a volta da 235 com fixa coberta: para sem mexer em nada ==");

@@ -158,7 +158,7 @@ describe("a parte da Geral sai a cada repasse conferido (a decisão de 11/12/202
       expect(tela(arq)).not.toMatch(/nada sai do saldo|Nada sai do saldo|sai só a parte da Geral \(\{emReais\(P\.seUltimo|Sai do saldo de \$\{d\.congregacao\}: só a parte da Geral/);
     }
     expect(tela("Mandar.svelte")).toContain("do saldo de {C} na Geral sai só a parte da Geral deste repasse (60% do que ele traz).");
-    expect(tela("Mandar.svelte")).toContain("a parte da Geral do mês é {emReais(P.seUltimo.parteGeral)}; {#if P.seUltimo.despesas}{emReais(P.seUltimo.despesas)} de despesas congregacionais saem antes de dividir; {/if}do saldo de {C} na Geral sai {P.seUltimo.despesas ? \"também\" : \"só\"} a parte da Geral deste repasse.");
+    expect(tela("Mandar.svelte")).toContain("a parte da Geral do mês é {emReais(P.seUltimo.parteGeral)}; {#if P.seUltimo.despesas}{emReais(P.seUltimo.despesas)} de despesas congregacionais saem antes de dividir;{\" \"}{/if}do saldo de {C} na Geral sai {P.seUltimo.despesas ? \"também\" : \"só\"} a parte da Geral deste repasse.");
     expect(tela("ReciboPapel.svelte")).toContain("{@render l(\"A parte da Geral do mês (60%)\", emReais(d.fechamento.parteGeral), true)}");
     expect(tela("ReciboPapel.svelte")).toContain("A parte da Geral deste repasse (60% do que {d.fixas ? \"sobrou\" : \"ele trouxe\"}) saiu do saldo de {d.congregacao} na conferência.");
   });

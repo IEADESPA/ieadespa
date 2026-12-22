@@ -250,7 +250,7 @@ module.exports = async function provarRepasses(f) {
     s = await abrir("local", aparelho, { repasse: "local", agora: AGORA.local, fixa: 1250 });
     await irMenu(s, "Repasses");
     t = await textoTela(s.page);
-    ok(/a parte da Geral do mês é R\$ 9\.162,00; R\$ 1\.250,00 de despesas congregacionais/.test(t) && /antes de dividir/.test(t), `fixa, local ${aparelho}: o que acontece quando a Geral aceitar`, t.slice(-700));
+    ok(/a parte da Geral do mês é R\$ 9\.162,00; R\$ 1\.250,00 de despesas congregacionais saem antes de dividir; do saldo de Vila Nova na Geral sai também a parte da Geral deste repasse\./.test(t), `fixa, local ${aparelho}: o que acontece quando a Geral aceitar`, t.slice(-700));
     await foto(s, `mandar-${aparelho}`);
     await fechar(s, `repasses com a fixa, local (${aparelho})`);
   }
@@ -259,7 +259,7 @@ module.exports = async function provarRepasses(f) {
   await irMenu(s, "Repasses");
   await escolherVilaNova(s);
   t = await textoTela(s.page);
-  ok(/Ainda não é o último de novembro\./.test(t) && /Antes de dividir, saem deste repasse R\$ 1\.250,00 de despesas congregacionais\./.test(t) && /R\$ 2\.802,00/.test(t),
+  ok(/Ainda não é o último de novembro\./.test(t) && /Antes de dividir, saem deste repasse R\$ 1\.250,00 de despesas congregacionais\. Do saldo/.test(t) && /R\$ 2\.802,00/.test(t),
     "fixa, geral no 2º repasse: 5.920,00 − 1.250,00 = 4.670,00; a parte da Geral é 2.802,00", t.slice(-700));
   await fechar(s, "repasses com a fixa, o 2º");
   await espera(10);

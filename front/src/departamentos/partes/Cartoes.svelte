@@ -23,7 +23,7 @@
   label:has(:focus-visible) { outline: 2px solid var(--sv-link); outline-offset: 2px; }
   input { appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border: 1px solid var(--sv-campo-borda); border-radius: 9px; background: var(--sv-sup); cursor: pointer; }
   input:checked { border: 5px solid var(--sv-escolha); }
-  input:focus { outline: none; box-shadow: none; }
+  input:focus { outline: none; box-shadow: none; border-radius: 9px; }
   .tx { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
   strong { font-size: 13.5px; font-weight: 700; color: var(--sv-titulo); }
   small { font-size: 12px; color: var(--sv-suave); }

@@ -134,7 +134,7 @@ describe("a fila do conselheiro", () => {
     expect(f.total).toBe(8);
     expect(f.vistas.length).toBe(6);
     expect(f.resto).toBe("+ 2 notas · as mais novas primeiro");
-    expect(json(f.vistas[0])).toEqual({ id: "M1", dia: "19/11", titulo: "Cidade Jardim · 2º repasse: dízimos e ofertas", sub: "entrada", valor: "R$ 4.310,00", confere: 1 });
+    expect(json(f.vistas[0])).toEqual({ id: "M1", dia: "19/11", titulo: "Cidade Jardim · 2º repasse: dízimos e ofertas", sub: "entrada", valor: "R$ 4.310,00", confere: 1, icone: null, posso: true });
   });
   test("os filtros: Entradas e Despesas", () => {
     expect(T.filaDoConselho({ notas }, "Entradas", 6).vistas.map((x) => x.id)).toEqual(["M1"]);

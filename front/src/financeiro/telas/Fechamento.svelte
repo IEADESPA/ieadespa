@@ -925,15 +925,17 @@
   /* o cartão da nota */
   .conferir { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
   .cel .conferir { padding: 10px 12px; gap: 7px; }
+  /* no celular, o texto comprido quebra em vez de sumir em reticências (a regra dele de 11/12) */
+  .cel .conferir h2, .cel .anexo .t, .cel .anexo .s { white-space: normal; overflow-wrap: anywhere; }
   .grande-l { display: flex; align-items: baseline; gap: 10px; }
   .grande { font-size: 24px; font-weight: 800; color: var(--sv-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .peq { font-size: 12px; color: var(--sv-suave); }
   .fatos { margin: 0; display: flex; flex-direction: column; }
   .fatos div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 28px; border-top: 1px solid var(--sv-linha); font-size: 12.5px; }
   .fatos div:first-child { border-top: 0; }
-  .fatos dd span { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+  .fatos dd span { display: block; line-height: 1.5; }
   .fatos dt { color: var(--sv-suave); }
-  .fatos dd { margin: 0; min-width: 0; color: var(--sv-titulo); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fatos dd { margin: 0; min-width: 0; color: var(--sv-titulo); font-weight: 600; overflow-wrap: anywhere; }
   .anexo { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--sv-borda); background: var(--sv-campo); color: var(--sv-icone, var(--sv-suave)); }
   .anexo .oq { flex: 1; }
   .link { border: 0; background: transparent; color: var(--sv-link); font-size: 12.5px; font-weight: 700; padding: 4px 2px; white-space: nowrap; text-decoration: none; }
@@ -954,7 +956,8 @@
   .botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .botoes.auto { grid-template-columns: auto auto; justify-content: start; }
   .cel .botoes { grid-template-columns: 1fr; }
-  .botoes.desp, .cel .botoes.desp { grid-template-columns: 1.4fr 1fr; }
+  .botoes.desp, .cel .botoes.desp { grid-template-columns: 1fr auto; }
+  .botoes.desp button { white-space: nowrap; }
   button.ouro { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex;
     align-items: center; justify-content: center; gap: 8px; }
   .cel button.ouro { height: 44px; }

@@ -69,7 +69,7 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
 (async () => {
   console.log("== as migrações 207 a 216 (a 216 duas vezes) ==");
   // e a 217 e a 218 (o I3 do portão da #159): o pacote de hoje lê os acertos da reabertura
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 216, 217, 218, 219, 235]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name IN ('FinContadorEscritorio', 'FinContadorEntregas')`)) === 2, "a 216: as 2 tabelas, e de novo sem erro");
 
   console.log("== o Conselho Fiscal (dados de mentira) ==");

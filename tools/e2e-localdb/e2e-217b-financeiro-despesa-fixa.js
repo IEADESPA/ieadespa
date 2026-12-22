@@ -137,6 +137,7 @@ const corrida = (chamadas) => { const t0 = Date.now() + 6000; return Promise.all
   await q(blocoDaVolta());
   ok(!(await existe235()).some(Boolean), "a volta, sem fixa coberta, desfaz as três", await existe235());
   await aplicarMigracao(235);
+  await aplicarMigracao(236);   // a despesa no Conselho Fiscal (#218): o fechamento de hoje lê a coluna dela
   ok((await existe235()).every(Boolean), "a 235 voltou");
 
   console.log("== as congregações, os blocos e o Conselho Fiscal (dados de mentira) ==");

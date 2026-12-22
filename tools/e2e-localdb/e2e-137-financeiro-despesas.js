@@ -130,7 +130,7 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name IN ('FinDespesas', 'FinDespesaTipos', 'FinDespesasLimites')`)) === 0, "a volta tirou as 3 tabelas");
   await aplicarMigracao(219);
   ok(Number(await escalar(`SELECT COUNT(*) FROM FinDespesaTipos`)) === 10, "a 219 voltou, com os 10 tipos");
-  await aplicarMigracao(235);   // a 235 (a fixa sai antes de dividir, #217)
+  for (const n of [235, 236]) await aplicarMigracao(n);   // a 235 (a fixa sai antes de dividir, #217) e a 236 (a despesa no Conselho Fiscal, #218)
 
   console.log("== a migração 507 (a permissão própria das despesas), três vezes ==");
   // o perfil do cargo (a 430, sobre a 400) entra se a base for de antes da Estrutura

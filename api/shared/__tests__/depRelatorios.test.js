@@ -234,3 +234,25 @@ describe("o que a Secretaria Geral olha antes de aceitar", () => {
     expect(ver({ valores: { casasVisitadas: 120 }, anteriores: {} })).toEqual([]);
   });
 });
+
+test("um campo novo de dinheiro em Ações é só informação: não entra no total do mês", () => {
+  const f = R.fecharMes({ campos: [...UMA, campo("c_doacoes", { tipo: "MOEDA" })], mes: FEV, valores: { ofertas: 1000, c_doacoes: 9900 }, regra: { mensalidade: 0, tipo: "TUDO_NO_LOCAL" } });
+  expect(f.valores.c_doacoes).toBe(9900);
+  expect(f.conta.total).toBe(1000);
+});
+
+describe("as regras que a Secretaria Geral muda pela tela", () => {
+  test("campo novo: nome, grupo, de onde vem e tipo", () => {
+    expect(R.lerCampoNovo({ rotulo: " Cultos de jovens ", grupo: "ACOES", vem: "MES_ANTERIOR", tipo: "NUMERO" }, []))
+      .toEqual({ ok: true, campo: { nome: "c_cultosDeJovens", rotulo: "Cultos de jovens", grupo: "ACOES", comportamento: "ESTADO", tipo: "INTEIRO" } });
+    expect(R.lerCampoNovo({ rotulo: "Doações", grupo: "CONTAGEM", vem: "ANOTA", tipo: "DINHEIRO" }, ["c_doacoes"]).campo).toMatchObject({ nome: "c_doacoes2", comportamento: "FLUXO", tipo: "MOEDA" });
+    for (const d of [{}, { rotulo: "x", grupo: "FINANCEIRO", vem: "ANOTA", tipo: "NUMERO" }, { rotulo: "x", grupo: "ACOES", vem: "toString", tipo: "NUMERO" }, { rotulo: "x", grupo: "ACOES", vem: "ANOTA", tipo: "constructor" },
+      { rotulo: "   ", grupo: "ACOES", vem: "ANOTA", tipo: "NUMERO" }, { rotulo: "x".repeat(81), grupo: "ACOES", vem: "ANOTA", tipo: "NUMERO" }, { rotulo: "!!!", grupo: "ACOES", vem: "ANOTA", tipo: "NUMERO" }])
+      expect(R.lerCampoNovo(d, []).ok).toBe(false);
+  });
+  test("o campo novo vale do relatório do mês de agora; se alguém já começou esse mês, do seguinte", () => {
+    expect(R.mesDaMudanca("2027-03-09", false)).toBe("2027-03-01");
+    expect(R.mesDaMudanca("2027-03-09", true)).toBe("2027-04-01");
+    expect(R.mesDaMudanca("2026-12-22", false)).toBe("2027-01-01");
+  });
+});

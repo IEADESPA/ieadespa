@@ -153,6 +153,12 @@ function conferir(f, papeis, acoes) {
     : "Este relatório não está com você agora: o limite passou ou outro já agiu. Abra de novo para ver.") };
 }
 
+/** quem pergunta vê este relatório? */
+async function alcanca(pool, papeis, chave) {
+  const f = await ler(() => pool.request(), chave);
+  return !!f && R.papeisNoRelatorio(papeis, f).length > 0;
+}
+
 /** uma ação: trava o relatório, confere o papel e o limite, e chama `fazer` dentro da transação */
 async function agir(pool, { papeis, chave, acoes }, fazer) {
   const t = await abrirTransacao(pool);
@@ -359,5 +365,5 @@ const aceitar = (pool, papeis, chave, { por }) => agir(pool, { papeis, chave, ac
   return { sucesso: true, mensagem: "Aceito: ninguém muda mais." };
 });
 
-module.exports = { DESTINOS, NOME_DO_DESTINO, PARTE_OK, mesDaChave, anoEMes, campoDoBanco, regraDoBanco, prazoDoBanco, valorDoBanco, ler, partesDe, registrarPasso, relatorio,
+module.exports = { DESTINOS, NOME_DO_DESTINO, PARTE_OK, mesDaChave, anoEMes, campoDoBanco, regraDoBanco, prazoDoBanco, valorDoBanco, ler, partesDe, registrarPasso, alcanca, relatorio,
   guardar, anexar, enviar, confirmar, corrigir, devolver, aceitar };

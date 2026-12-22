@@ -265,6 +265,15 @@ async function registrarAprovacao(pool, { relatorioDepartamentalId, nivelAprovad
             VALUES (@relId, @nivel, @acao, @comentario, @membroId)`);
 }
 
+// #194: de janeiro de 2027 em diante, quem grava é a rota DepRelatorios (departamentos/...), com as chancelas e a conta do dinheiro, nas mesmas tabelas.
+// Aqui, o de 2026 segue igual; o de 2027 só se lê.
+const NO_CAMINHO_NOVO = 2027;
+function ehDoCaminhoNovo(context, ano) {
+  if (Number(ano) < NO_CAMINHO_NOVO) return false;
+  context.res = { status: 409, body: { sucesso: false, mensagem: "Os relatórios de 2027 em diante são feitos em Relatórios dos departamentos." } };
+  return true;
+}
+
 module.exports = async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "relatorios_departamentais");
   if (!usuario) return;
@@ -343,6 +352,8 @@ module.exports = async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Campos obrigatórios: congregacaoId, departamentoId, mesReferencia (1-12), anoReferencia." } };
       return;
     }
+
+    if (ehDoCaminhoNovo(context, ano)) return;
 
     const cong = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id`);
     if (cong.recordset.length === 0) {
@@ -436,6 +447,7 @@ module.exports = async function (context, req) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
+    if (ehDoCaminhoNovo(context, linha.anoReferencia)) return;
     if (linha.status !== "RASCUNHO") {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Relatório já enviado — não pode mais ser editado aqui (fluxo de aprovação: v5.3)." } };
       return;
@@ -479,6 +491,7 @@ module.exports = async function (context, req) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
+    if (ehDoCaminhoNovo(context, linha.anoReferencia)) return;
     if (!rd.nivelAutorizadoParaAcao(acao, usuario.nivel)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: `Seu papel (${usuario.nivel}) não pode executar "${acao}" — fale com quem administra as Permissões.` } };
       return;

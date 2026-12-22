@@ -215,5 +215,37 @@ function pontosParaOlhar({ campos, partes, corrigidoPeloLocal, valores, anterior
   return pontos;
 }
 
+// ---- o que a Secretaria Geral muda pela tela ----
+
+const GRUPOS_NOVOS = Object.freeze({ __proto__: null, ACOES: 1, CONTAGEM: 1 });
+const ORIGENS = Object.freeze({ __proto__: null, MES_ANTERIOR: "ESTADO", ANOTA: "FLUXO" });
+const TIPOS_DE_CAMPO = Object.freeze({ __proto__: null, NUMERO: "INTEIRO", DINHEIRO: "MOEDA" });
+const MAX_ROTULO = 80;
+
+const lerRotulo = (v) => { const t = typeof v === "string" ? v.trim().replace(/\s+/g, " ") : ""; return t && t.length <= MAX_ROTULO && /[\p{L}\d]/u.test(t) ? t : null; };
+const lerOrigem = (v) => (typeof v === "string" && ORIGENS[v]) || null;
+/** o nome interno de um campo novo: começa por "c_", para nunca bater com os campos da casa; `usados`: os nomes que o formulário já teve */
+function nomeDoCampo(rotulo, usados) {
+  const palavras = rotulo.normalize("NFD").replace(/[^\w\s]|_/g, "").toLowerCase().split(/\s+/).filter(Boolean);
+  const base = `c_${palavras.map((x, i) => (i ? x[0].toUpperCase() + x.slice(1) : x)).join("")}`.slice(0, 50);
+  let nome = base;
+  for (let n = 2; usados.includes(nome); n++) nome = `${base}${n}`;
+  return nome;
+}
+function lerCampoNovo(d, usados) {
+  const nao = (mensagem) => ({ ok: false, mensagem });
+  const rotulo = lerRotulo(d.rotulo), comportamento = lerOrigem(d.vem), tipo = typeof d.tipo === "string" ? TIPOS_DE_CAMPO[d.tipo] : null;
+  if (!rotulo) return nao(`Escreva o nome do campo (até ${MAX_ROTULO} letras).`);
+  if (typeof d.grupo !== "string" || !GRUPOS_NOVOS[d.grupo]) return nao("Escolha o grupo: Ações ou Quantos são.");
+  if (!comportamento) return nao("Escolha de onde vem: do mês anterior ou anota todo mês.");
+  if (!tipo) return nao("Escolha o tipo: número ou dinheiro.");
+  return { ok: true, campo: { nome: nomeDoCampo(rotulo, usados), rotulo, grupo: d.grupo, comportamento, tipo } };
+}
+/** desde que mês vale a mudança: o de agora; se alguém já começou o relatório dele, o seguinte (o que começou fica como está) */
+function mesDaMudanca(hoje, jaComecou) {
+  const mes = L.mesDe(hoje) < COMECO ? COMECO : L.mesDe(hoje);
+  return jaComecou ? L.mesSeguinte(mes) : mes;
+}
+
 module.exports = { COMECO, SITUACOES, PAPEIS, EXTRAS, vigente, limites, lerPrazos, devolvidoAte, situacaoEfetiva, vezDePreencher, acoesDoPapel, lerMotivo, papeisDe, papeisNoRelatorio,
-  acoesDe, digitavel, lerValores, domingosDoMes, lerDomingos, fecharMes, pontosParaOlhar };
+  acoesDe, digitavel, lerValores, domingosDoMes, lerDomingos, fecharMes, pontosParaOlhar, lerRotulo, lerOrigem, lerCampoNovo, mesDaMudanca };

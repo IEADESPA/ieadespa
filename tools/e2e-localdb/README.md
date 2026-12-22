@@ -254,8 +254,10 @@ Cada versão parte da base da anterior (`BASE=...`):
   Minha carteirinha e a página pública do QR de quem está em arrolamento dizem "ficha em atualização", só com o nome, e o botão da ficha não imprime).
   `e2e-103` (volta 10, o portão v9; desde 09/12/2026 na base `cenario-500-190`): quem está em arrolamento entra pela porta única do login novo (o
   PIN antigo só abre "crie a sua senha", e a senha nova abre a sessão de membro), e tira a Carta de Recomendação na hora
-  (#241, 22/12/2026), com "cadastro em atualização" e sem a data, e tira outra com a primeira na validade; em comunhão, sem comunhão, congregado e não
-  batizado também; a disciplina em curso, lida do processo, sai como "Observação", sem o motivo; ninguém tira a carta de outra pessoa; a Mudança da
+  (#241, 22/12/2026), com "cadastro em atualização" e sem a data; de novo no mesmo dia, com a mesma situação, é a mesma carta e o mesmo
+  protocolo, e a situação que mudou tira outra; em comunhão, sem comunhão, congregado e não batizado também; a disciplina em curso, lida do processo,
+  sai como "Observação", sem o motivo; quem não é mais do rol recebe a frase neutra; o papel é da própria pessoa e de quem tem "disciplina" no escopo, e
+  a secretaria vê na lista só que a carta foi tirada e o dia (a lista tem limite); ninguém tira a carta de outra pessoa; o roteiro aplica a 229; a Mudança da
   ficha a completar continua 422, sem gastar protocolo; "Encerrar" a cadeira e a vaga de comissão sem motivo, com só espaços, nulo, número ou com mais de 200 letras é 400 e nada muda, nem a
   trilha; a local recebe 403; com o motivo, a Geral encerra e o motivo vai sem os espaços das pontas para a cadeira, a vaga e a trilha; a Minha vida de
   quem está em arrolamento não traz o "membro desde" nem a entrada no rol com a data do sistema pago).

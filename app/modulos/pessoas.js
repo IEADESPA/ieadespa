@@ -1116,11 +1116,12 @@ async function processarSaidasCartas() {
   carregarCartas();
 }
 
+// a mesma lista do PDF (api/shared/cartaSituacao.js)
 const LABEL_SITUACAO_CARTA = {
   EM_COMUNHAO: "Comunhão",
-  SEM_COMUNHAO: "Paz",
-  CONGREGADO: "Observação",
-  NOVO_CONVERTIDO: "Observação"
+  SEM_COMUNHAO: "Observação",
+  CONGREGADO: "Paz",
+  NOVO_CONVERTIDO: "Paz"
 };
 const LABEL_ESTADO_CIVIL = {
   SOLTEIRO: "Solteiro(a)", CASADO: "Casado(a)", VIUVO: "Viúvo(a)",

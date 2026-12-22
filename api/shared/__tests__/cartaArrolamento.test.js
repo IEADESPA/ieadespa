@@ -47,11 +47,32 @@ describe("a regra pura (cartaSituacao)", () => {
   });
   test("a situação na carta antiga: sem padrão 'Comunhão' para o que não está na lista", () => {
     expect(cartaSituacao.rotuloSituacaoCartaAntiga("EM_COMUNHAO")).toBe("Comunhão");
-    expect(cartaSituacao.rotuloSituacaoCartaAntiga("SEM_COMUNHAO")).toBe("Paz");
-    expect(cartaSituacao.rotuloSituacaoCartaAntiga("CONGREGADO")).toBe("Observação");
+    expect(cartaSituacao.rotuloSituacaoCartaAntiga("SEM_COMUNHAO")).toBe("Observação");
+    expect(cartaSituacao.rotuloSituacaoCartaAntiga("CONGREGADO")).toBe("Paz");
+    expect(cartaSituacao.rotuloSituacaoCartaAntiga("NOVO_CONVERTIDO")).toBe("Paz");
     expect(cartaSituacao.rotuloSituacaoCartaAntiga("ARROLAMENTO")).toBeNull();
     expect(cartaSituacao.rotuloSituacaoCartaAntiga("QUALQUER")).toBeNull();
     expect(cartaSituacao.rotuloSituacaoCartaAntiga(null)).toBeNull();
+  });
+});
+
+// #226: a situação saía trocada (Regimento, Art. 131, § 4º, I): sob disciplina é "Observação"; o congregado e quem ainda não é batizado, "Paz"
+describe("a situação no documento: o PDF e a impressão dizem a mesma coisa", () => {
+  const ESPERADO = { EM_COMUNHAO: "Comunhão", SEM_COMUNHAO: "Observação", CONGREGADO: "Paz", NOVO_CONVERTIDO: "Paz" };
+  test.each(Object.entries(ESPERADO))("o PDF de quem está %s: \"%s\"", async (situacao, rotulo) => {
+    const escrito = jest.spyOn(require("pdfkit").prototype, "text");
+    mockRespostas.push([{ cartaId: 5, membroId: 31, nome: "Ana de Mentira", tipo: "RECOMENDACAO", status: "EMITIDA", protocolo: "CARTA-2026-0001", dataEmissao: "2026-11-25",
+      dataAdmissao: "2012-05-05", situacaoMembro: situacao }]);
+    const r = await chamar(cartaPdf, { ligacao: { id: "5" }, query: { matricula: "31" }, token: tokenDe(31) });
+    const textos = escrito.mock.calls.map((c) => String(c[0]));
+    escrito.mockRestore();
+    expect(r.status).toBe(200);
+    expect(textos.filter((t) => t.includes("por se achar em:"))).toEqual([`Nesta Igreja desde 05/05/2012, por se achar em: ${rotulo}.`]);
+  });
+  test("a impressão (app/modulos/pessoas.js) usa a mesma lista", () => {
+    const fonte = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "app", "modulos", "pessoas.js"), "utf8");
+    const lista = /const LABEL_SITUACAO_CARTA = (\{[^}]*\});/.exec(fonte)[1];
+    expect(new Function(`return ${lista};`)()).toEqual(ESPERADO);
   });
 });
 

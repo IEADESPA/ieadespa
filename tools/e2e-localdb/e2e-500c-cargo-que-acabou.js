@@ -255,7 +255,7 @@ async function principal() {
 
   // a migração 230 sobre dados de ANTES dela: a coluna some e a migração roda de novo, duas vezes
   const antigos = {};
-  for (const [k, rotulo] of [["reposto", "Antigo reposto"], ["barrado", "Antigo barrado"], ["mesmoDia", "Antigo do mesmo dia"], ["estrutura", "Antigo reposto na Estrutura"]]) antigos[k] = await pessoa(rotulo);
+  for (const [k, rotulo] of [["reposto", "Antigo reposto"], ["barrado", "Antigo barrado"], ["mesmoDia", "Antigo do mesmo dia"], ["estrutura", "Antigo reposto na Estrutura"], ["virada", "Antigo renovado na virada"]]) antigos[k] = await pessoa(rotulo);
   const dia = (n) => escalar("SELECT CONVERT(char(10), DATEADD(day, @n, CAST(@h AS date)), 23)", { n, h: hoje });
   await q("ALTER TABLE MedidasCautelares DROP COLUMN RepostaEm");
   const medidaAntiga = (m, d) => q("INSERT INTO MedidasCautelares (MembroId, Motivo, SuspenderAcessoSistema, DataAplicacao) VALUES (@m, N'antiga (dado de mentira)', 1, @d)", { m, d });
@@ -266,7 +266,15 @@ async function principal() {
   await cargo(antigos.barrado, dirigente, "CONGREGACAO", vn, await dia(-31)); await medidaAntiga(antigos.barrado, d30);
   await cargo(antigos.mesmoDia, dirigente, "CONGREGACAO", vn, await dia(-31)); await medidaAntiga(antigos.mesmoDia, d30); await mandatoAntigo(antigos.mesmoDia, 1, d30);
   await cargo(antigos.estrutura, dirigente, "CONGREGACAO", vn, await dia(-31)); await medidaAntiga(antigos.estrutura, d30); await mandatoAntigo(antigos.estrutura, 2, d10);
+  // a virada do ano: o mandato do ano que vem num dia depois da medida, com o registro do lote na trilha, como estruturaViradaDb.mandar grava
+  await cargo(antigos.virada, dirigente, "CONGREGACAO", vn, await dia(-31)); await medidaAntiga(antigos.virada, d30);
+  const anoQueVem = Number(String(hoje).slice(0, 4)) + 1;
+  const daVirada = await escalar(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoEm) OUTPUT INSERTED.MandatoId
+    VALUES (@c, 1, N'CONGREGACAO', @l, @m, @i, @f, @pe)`, { c: dir, l: vn, m: antigos.virada, i: `${anoQueVem}-01-01`, f: `${anoQueVem}-12-31`, pe: `${d10}T15:00:00` });
+  await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, DadosDepois) VALUES (N'EstruturaMandatos', 0, N'INSERT', @d), (N'EstruturaMandatos', 0, N'INSERT', N'texto que não é JSON')",
+    { d: JSON.stringify({ virada: anoQueVem, inicio: `${anoQueVem}-01-01`, fim: `${anoQueVem}-12-31`, lote: [{ de: 1, mandatoId: daVirada, termoId: null }] }) });
   await L.aplicarMigracao(230); await L.aplicarMigracao(230);
+  ok(barrado(await entrar(antigos.virada, SENHA)) && (await marcadas(antigos.virada)) === 0, "a migração 230: a renovação em lote da virada não conta como reposição, segue barrado");
   ok(ehMembro(await entrar(antigos.reposto, SENHA)), "a migração 230: quem já tinha sido reposto antes dela entra (a regra do dia)");
   ok(ehMembro(await entrar(antigos.estrutura, SENHA)), "a migração 230: o reposto pela Estrutura num dia depois da medida também");
   ok(barrado(await entrar(antigos.barrado, SENHA)), "a migração 230: quem não foi reposto continua barrado");
@@ -309,7 +317,7 @@ async function principal() {
     if (r && r.body && r.body.token && String(matricula) !== String(joao)) abriu++;
   }
   ok(quebrou === 0 && abriu === 0, `lixo e injeção na matrícula e na senha (${lixos.length} pedidos): nunca 500, nunca sessão de outra pessoa`);
-  ok(Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId BETWEEN @a AND @b", { a: BASE_ID, b: BASE_ID + 999 })) === 16, "a tabela de cargos continua inteira");
+  ok(Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId BETWEEN @a AND @b", { a: BASE_ID, b: BASE_ID + 999 })) === 17, "a tabela de cargos continua inteira");
 }
 
 principal().then(() => fim("e2e-500c (#207: o cargo que acabou não derruba a entrada)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

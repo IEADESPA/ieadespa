@@ -33,7 +33,7 @@ const calmo = (page) => page.evaluate(() => window.__reg.esperarCalmo(6000, 80))
 
 const LARGURAS = [1280, 360, 390, 412];
 const NOME = "Rute Teste Membro";
-const FRASE = "A carta desta situação não sai pelo sistema. Procure a secretaria da sua congregação.";
+const FRASE = "A Carta de Recomendação não sai pelo sistema neste momento. Procure a secretaria da sua congregação.";
 // a carta como a API a devolve (com o destino e a observação de uma carta antiga: a regra os tira)
 const carta = (cartaId, situacaoMembro, marcas = {}) => comSituacaoDaCarta({
   cartaId, membroId: 4501, nome: NOME, congregacao: "Vila de Mentira", tipo: "RECOMENDACAO", status: "EMITIDA", destino: "Destino livre", motivoSaida: "Observação livre",

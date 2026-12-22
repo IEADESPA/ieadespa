@@ -20,14 +20,15 @@
 // sem comunhão, em disciplina, congregado, ficha a completar), sem ninguém liberar. A carta diz a situação de hoje (shared/cartaSituacao.js)
 // e fica registrada (EMITIDA, válida por 30 dias, com a trilha). Não ponha aqui conferência de situação nem "uma por vez". Depois do portão (22/12/2026):
 //  - só quem está no rol (a ficha ATIVA, sem a exclusão que já vale) tem a carta; aos outros, a frase neutra;
-//  - pedir de novo no mesmo dia, com a mesma situação, devolve a carta já tirada (o mesmo protocolo); mudou a situação, sai outra (SituacaoNaCarta);
+//  - uma por dia: pedir de novo no mesmo dia devolve a carta já tirada (o mesmo protocolo), mesmo que a situação tenha mudado. O papel é refeito a cada vez, com a
+//    situação do momento (CartaPdf), e a carta não guarda a situação;
 //  - a pessoa só diz que quer a carta: o destino e a observação que vierem no pedido são ignorados.
 const { getPool, sql } = require("../shared/db");
 const { registrarAuditoriaNaTransacao } = require("../shared/auditoria");
 const { emTransacao } = require("../shared/transacaoCurta");
 const { obterTrava } = require("../shared/financeiroSeguro");
 const auth = require("../shared/auth");
-const { comSituacaoDaCarta, codigoDaSituacao, recusaDaRecomendacao } = require("../shared/cartaSituacao");
+const { comSituacaoDaCarta, recusaDaRecomendacao } = require("../shared/cartaSituacao");
 const { COLUNAS_DA_CARTA } = require("../shared/disciplina");
 const { hojeBrasilia, diaBrasiliaSql } = require("../shared/dataBrasilia");
 const { somarDias } = require("../shared/calendario");
@@ -110,9 +111,8 @@ module.exports = async function (context, req) {
 
     // sai direto como EMITIDA, com validade de 30 dias
     const hoje = hojeBrasilia();   // o dia de Brasília: das 21h à meia-noite o servidor (UTC) já está no dia seguinte
-    const situacao = codigoDaSituacao(membro);
-    const jaTirada = (await rq().input("id", sql.Int, matricula).input("hoje", sql.Date, hoje).input("situacao", sql.NVarChar(20), situacao)
-      .query(`SELECT TOP 1 CartaId FROM CartasTransito WHERE MembroId = @id AND Tipo = 'RECOMENDACAO' AND Status = 'EMITIDA' AND DataEmissao = @hoje AND SituacaoNaCarta = @situacao
+    const jaTirada = (await rq().input("id", sql.Int, matricula).input("hoje", sql.Date, hoje)
+      .query(`SELECT TOP 1 CartaId FROM CartasTransito WHERE MembroId = @id AND Tipo = 'RECOMENDACAO' AND Status = 'EMITIDA' AND DataEmissao = @hoje
               ORDER BY CartaId DESC`)).recordset[0];
     if (jaTirada) {
       return { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ A sua carta de hoje já está na lista — pode imprimir.", cartaId: jaTirada.CartaId } };
@@ -122,12 +122,11 @@ module.exports = async function (context, req) {
       .input("membroId", sql.Int, matricula)
       .input("tipo", sql.NVarChar(30), tipo)
       .input("declaracao", sql.NVarChar(500), `Eu, ${membro.Nome}, solicito esta Carta de Recomendação diretamente pelo sistema (Reg. Art. 131 §1º).`)
-      .input("situacao", sql.NVarChar(20), situacao)
       .input("hoje", sql.Date, hoje)
       .input("validade", sql.Date, validade)
-      .query(`INSERT INTO CartasTransito (MembroId, Tipo, SolicitadoPor, EmitidoPor, DeclaracaoCiencia, SituacaoNaCarta, Status, DataConfirmacao, DataEmissao, DataValidade)
+      .query(`INSERT INTO CartasTransito (MembroId, Tipo, SolicitadoPor, EmitidoPor, DeclaracaoCiencia, Status, DataConfirmacao, DataEmissao, DataValidade)
               OUTPUT INSERTED.CartaId
-              VALUES (@membroId, @tipo, @membroId, @membroId, @declaracao, @situacao, 'EMITIDA', SYSUTCDATETIME(), @hoje, @validade)`);
+              VALUES (@membroId, @tipo, @membroId, @membroId, @declaracao, 'EMITIDA', SYSUTCDATETIME(), @hoje, @validade)`);
     const cartaId = result.recordset[0].CartaId;
     // a situação não vai para a trilha: quem lê a trilha nem sempre pode ver a disciplina
     await registrarAuditoriaNaTransacao(transacao, { tabela: "CartasTransito", registroId: Number(cartaId), acao: "Emitiu carta (autoatendimento)", usuarioId: matricula, dadosDepois: { tipo, validade } });

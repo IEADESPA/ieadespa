@@ -18,6 +18,7 @@ const regras = require("./estrutura");
 const { areaNoEscopo } = require("./estruturaDb");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { ehGeral } = require("./escopoRotas");
+const avisos = require("./estruturaPedidosAvisos");
 
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const quando = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
@@ -292,8 +293,9 @@ async function pedir(pool, visao, congregacaoId, corpo, hoje) {
     eraNome = culto.tipos[pedido.domingo] || (dom ? (sede ? dom.sede : dom.cong) : culto.nome);
     cultoTexto = `${A.rotuloQual(pedido.domingo)} domingo, ${A.horaBr(culto.hora)} · ${eraNome}`;
   }
+  let r = null;
   try {
-    return await naTransacao(pool, async (t) => {
+    r = await naTransacao(pool, async (t) => {
       const novo = (await new sql.Request(t).input("id", sql.Int, c.CongregacaoId).input("chave", sql.UniqueIdentifier, corpo.chave)
         .input("texto", sql.NVarChar(160), cultoTexto.slice(0, 160)).input("oque", sql.NVarChar(12), pedido.oQue)
         .input("hora", sql.VarChar(5), pedido.novaHora).input("dia", sql.TinyInt, pedido.novoDia).input("dom", sql.NVarChar(6), pedido.domingo)
@@ -309,6 +311,8 @@ async function pedir(pool, visao, congregacaoId, corpo, hoje) {
     if (e && (e.number === 2601 || e.number === 2627)) return recusa(409, "Já há um pedido deste culto esperando a Geral.");
     throw e;
   }
+  await avisos.pedidoNovo(pool, visao, { tabela: "EstruturaAgendaPedidos", pedidoId: r.body.pedidoId, congNome: c.Nome, oQue: `${cultoTexto}: ${r.body.resumo}` });
+  return r;
 }
 
 // ---------- os cultos acrescentados pela congregação (entram na hora; ela muda ou tira) ----------
@@ -628,7 +632,10 @@ async function responder(pool, visao, pedidoIdRota, corpo) {
   if (!id || !corpo || typeof corpo.aceitar !== "boolean") return recusa(400, "Pedido inválido.");
   const motivo = typeof corpo.motivo === "string" ? corpo.motivo.trim() : "";
   if (!corpo.aceitar && (!motivo || motivo.length > 500)) return recusa(400, "Escreva o motivo da recusa (até 500 letras): a secretaria da congregação vê.");
-  return naTransacao(pool, async (t) => {
+  // o que vai no aviso não muda depois do pedido; lido antes, fora da transação: nela, a trava do pedido vem sem a da congregação (o fechamento trava na ordem contrária)
+  const aviso = (await pool.request().input("id", sql.Int, id).query(`SELECT p.PedidoId, p.PedidoPor, p.CultoTexto, c.Nome AS CongNome
+    FROM EstruturaAgendaPedidos p JOIN Congregacoes c ON c.CongregacaoId = p.CongregacaoId WHERE p.PedidoId = @id`)).recordset[0];
+  const r = await naTransacao(pool, async (t) => {
     const p = (await new sql.Request(t).input("id", sql.Int, id).query(`SELECT PedidoId, Estado, CongregacaoId FROM EstruturaAgendaPedidos WITH (UPDLOCK, HOLDLOCK)
       WHERE PedidoId = @id`)).recordset[0];
     if (!p) return recusa(404, "Pedido não encontrado.");
@@ -641,6 +648,8 @@ async function responder(pool, visao, pedidoIdRota, corpo) {
       dadosAntes: { estado: "PENDENTE" }, dadosDepois: { estado, motivoRecusa: corpo.aceitar ? null : motivo } });
     return { status: 200, body: { sucesso: true, estado } };
   });
+  if (!r.erro) await avisos.pedidoRespondido(pool, { ...aviso, Tabela: "EstruturaAgendaPedidos" }, corpo.aceitar, motivo);
+  return r;
 }
 
 // ---------- a agenda de várias igrejas de uma vez (F2: o site, o hash da agenda pública e a ficha leem a MESMA fonte) ----------

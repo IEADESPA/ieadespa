@@ -403,7 +403,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   Desde a #212 (22/12/2026), também o cargo reposto pela Geral depois da medida e já vencido (entra como membro), a medida nova que volta a barrar e a
   medida que não suspende o acesso: **36/36**; sem a #212, 34/36. Desde a #224 (22/12/2026, migração 230, que o `rodar.sh` aplica sobre a base), também
   a reposição pela Estrutura (a posse e o acesso sem cargo), os três atos no mesmo dia, a gravação que cai no meio, o lote que deixa de fora quem tem a
-  medida e a migração sobre dados antigos, rodada duas vezes: **57/57**; no código de antes, 43/57.
+  medida e a migração sobre dados antigos, rodada duas vezes (a renovação em lote da virada não conta como reposição): **58/58**; no código de antes, 43/57.
 - **O tempo da recusa não conta quem existe** (issue #213, 22/12/2026; sem migração), na mesma base `cenario-500`: o `e2e-500d-tempo-da-entrada.js`
   mede 100 recusas de cada caso (a matrícula que não existe, a senha errada, a pessoa sem senha e a bloqueada), sem e com o tempo mínimo da resposta
   (cerca de 2,5 minutos). Resultado de referência: **5/5**; sem o mínimo, medianas de 63,2 ms (não existe) e 72,4 a 77,2 ms (existe); com o mínimo de

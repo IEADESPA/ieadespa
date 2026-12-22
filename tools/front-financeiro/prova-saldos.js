@@ -264,10 +264,25 @@ module.exports = async function provarSaldos(f) {
     && t.includes("O extrato de Vila Nova na Geral sem mês É nosso, na Geral R$ 7.228,00 a Geral não pode gastar Com a congregação R$ 410,00")
     && t.includes("10/11 Parte da Geral · repasse 01 a 09/11 recibo nº 2026-0412 − 3.420,00 R$ 2.280,00")
     && t.includes("30/11 Parte da Geral · repasse 20 a 30/11 recibo nº 2026-0461 − 2.190,00 R$ 6.228,00") && !t.includes("Relatório de novembro")
-    && t.includes("Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação.") && t.endsWith("Se faltar, a congregação cobre com a espécie. A despesa comum (paga pela Geral ou reposta) também sai daqui; a fixa, não: sai do relatório do mês, antes da parte da Geral.")
+    && t.includes("Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação.") && t.endsWith("Se faltar, a congregação cobre com a espécie. A despesa comum (paga pela Geral ou reposta) também sai daqui; a fixa sai do repasse, antes de dividir.")
     && !t.includes("O saldo de abertura de"), "local r26: o extrato sem mês e a ajuda ao lado (sem o cartão)", t.slice(0, 400));
   ok(!(await cortados(s.page)).length, "local r26: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
   await fechar(s, "saldo local r26 (notebook)");
+
+  // ================= #217: a despesa fixa que saiu do repasse antes de dividir (a linha própria, no dia do repasse) =================
+  for (const [nivel, aparelho] of [["local", "notebook"], ["local", "celular"], ["geral", "notebook"]]) {
+    s = await abrir(nivel, aparelho, { ...R26, fixa: true });
+    await irMenu(s, nivel === "local" ? "Caixa da congregação" : "Saldo das congregações");
+    if (nivel === "geral") await clicarLinha(s, "Vila Nova", ".lista .linha");
+    t = await textoTela(s.page);
+    ok(t.includes(aparelho === "celular" || nivel === "geral" ? "Despesas congregacionais · repasse 20 a 30/11 30/11 · saem antes de dividir − 900,00"
+      : "30/11 Despesas congregacionais · repasse 20 a 30/11 saem antes de dividir − 900,00") && t.includes("Parte da Geral · repasse 20 a 30/11") && t.includes("− 1.650,00") && t.includes("R$ 6.868,00"),
+      `${nivel} ${aparelho}: a fixa numa linha própria e a parte da Geral do que sobrou (o saldo 360,00 menor: os 40% do aluguel)`, t.slice(-1300));
+    ok(!(await cortados(s.page)).length, `${nivel} ${aparelho}: o título da fixa inteiro, sem reticências`, await cortados(s.page));
+    if (aparelho === "celular") for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `local celular ${w}: o extrato com a fixa`); }
+    if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, `construido-217-caixa-${nivel}-${aparelho}.png`), fullPage: aparelho === "celular" });
+    await fechar(s, `saldo com a fixa (${nivel}, ${aparelho})`);
+  }
 
   s = await abrir("local", "celular", R26);
   await irMenu(s, "Caixa da congregação");

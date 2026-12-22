@@ -15,7 +15,7 @@
     {@const sub = subRepete(r, nasceram.find((n) => n.serieId === r.serieId))}
     <div class="pes" style:min-height="44px">
       <span class="ic"><Icone nome={iconeDoTipo(r.tipo)} tam={17} traco={2} /></span>
-      <span class="t"><strong>{r.tipo}</strong><span title={sub}>{sub}</span></span>
+      <span class="t"><strong>{r.tipo}</strong><span class="inteiro">{sub}</span></span>
       <span class="dir"><Valor c={r.valor} />
         {#if podeTirar}<button type="button" class="link" disabled={tirando !== null} aria-label="Tirar a repetição de {r.tipo}" onclick={() => ontirar(r)}>{tirando === r.id ? "tirando…" : "Tirar"}</button>{/if}
       </span>

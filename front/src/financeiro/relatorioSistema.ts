@@ -62,7 +62,8 @@ export function etiquetaDoDinheiro(r: Pick<RelatorioDoSistema, "fechou" | "conse
   return r.fechou ? { texto: "o Conselho ainda não fechou", tom: "ouro", cadeado: false } : { texto: "em andamento", tom: "azul", cadeado: false };
 }
 export interface LinhaDoDinheiro { readonly rotulo: string; readonly sub: string; readonly valor: string; readonly tipo: "" | "soma" | "geral" | "resto" }
-/** as linhas do dinheiro do mês (o desenho); no celular, sem as linhas de baixo. O resto da congregação: 40% do líquido e as despesas congregacionais */
+/** as linhas do dinheiro do mês (o desenho); no celular, sem as linhas de baixo. O resto da congregação: 40% do líquido (as despesas congregacionais saíram
+ *  antes de dividir, #217) */
 export function linhasDoDinheiro(r: Pick<RelatorioDoSistema, "mes" | "congregacao" | "dinheiro" | "fechou">, celular: boolean): LinhaDoDinheiro[] {
   const d = r.dinheiro;
   if (!d) return [];
@@ -76,13 +77,13 @@ export function linhasDoDinheiro(r: Pick<RelatorioDoSistema, "mes" | "congregaca
     { rotulo: "Oferta voluntária", sub: sub(`junto do dízimo, ${plural(d.nVoluntaria, "folha", "folhas")}`), valor: emReais(d.ofertaVoluntaria), tipo: "" },
     { rotulo: `Arrecadado em ${nomeDoMes(r.mes)}`, sub: sub(refeito ? "refeito pelas folhas na reabertura" : d.nRepasses === 1 ? "no repasse" : `nos ${d.nRepasses} repasses`),
       valor: emReais(d.arrecadado), tipo: "soma" },
-    { rotulo: "Despesas congregacionais", sub: sub(d.provisorio ? "ainda fora do sistema: o fechamento é provisório" : "descontadas antes da parte da Geral"),
+    { rotulo: "Despesas congregacionais", sub: sub(d.provisorio ? "ainda fora do sistema: o fechamento é provisório" : "saem antes de dividir"),
       valor: d.despesas ? `– ${emReais(d.despesas)}` : emReais(0), tipo: "" },
     { rotulo: "Líquido", sub: "", valor: emReais(d.liquido), tipo: "soma" },
     { rotulo: "A parte da Geral (60% do líquido)",
       sub: sub(refeito ? `saiu do saldo de ${nome} na Geral nos repasses; a diferença, no acerto da reabertura` : `saiu do saldo de ${nome} na Geral a cada repasse conferido`),
       valor: emReais(d.parteGeral), tipo: "geral" },
-    { rotulo: `O resto, de ${nome}`, sub: sub("40% do líquido e o dinheiro das despesas congregacionais"), valor: emReais(d.liquido - d.parteGeral + d.despesas), tipo: "resto" }
+    { rotulo: `O resto, de ${nome}`, sub: sub("40% do líquido"), valor: emReais(d.liquido - d.parteGeral), tipo: "resto" }
   ];
 }
 /** #159: a marca do relatório refeito no novo fechamento de um mês reaberto ("Refeito em 12/03/2027, depois da reabertura"); sem ela, null */

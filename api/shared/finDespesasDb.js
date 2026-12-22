@@ -507,7 +507,7 @@ async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeAr
       { situacao: "PAGA", valor, dia: v.dia, de: v.de, jeito: x.Jeito, caixaDepois: conta ? conta.depois : null, comprovante: blob ? nomeArquivo : null });
     const especie = v.de === "ESPECIE" ? ", em espécie, do caixa da Geral" : "";
     const feito = repor ? `Reposição anotada: ${reais(valor)} a ${x.Congregacao}${especie}.` : `Pagamento anotado: ${reais(valor)}${especie}.`;
-    const caixaMsg = !conta ? " A fixa sai do relatório do mês, antes da parte da Geral."
+    const caixaMsg = !conta ? " A fixa sai do próximo repasse da congregação, antes de dividir."
       : ` O caixa de ${x.Congregacao} ficou em ${reais(conta.depois)}${conta.aRecompor ? ", a recompor com o que entrar" : ""}.`;
     return { sucesso: true, situacao: "PAGA", caixa: conta ? conta.depois : null, aRecompor: conta ? conta.aRecompor : 0, mensagem: `${feito}${caixaMsg}` };
   }));

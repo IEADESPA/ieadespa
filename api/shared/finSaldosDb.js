@@ -35,7 +35,7 @@ async function livros(pool, ids) {
     SELECT l.CongregacaoId, l.Dia, SUM(l.Valor + ISNULL(l.Voluntaria, 0)) AS Valor, COUNT(*) AS N FROM FinLancamentos l
       WHERE l.Forma = N'PIX' AND l.Valor IS NOT NULL AND l.CongregacaoId IN (SELECT Id FROM @c) GROUP BY l.CongregacaoId, l.Dia;
     SELECT r.RepasseId, r.CongregacaoId, ${DIA_BRASILIA("r.AceitoEm")} AS Dia, r.Entregue, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.Numero, r.De, r.Ate,
-           r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria AS Trouxe
+           r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria AS Trouxe, r.Fixas
       FROM FinRepasses r LEFT JOIN MembroReferencia m ON m.MembroId = r.MandadoPor
       WHERE r.Situacao = N'ACEITO' AND r.CongregacaoId IN (SELECT Id FROM @c);
     SELECT c.Id AS CongregacaoId,
@@ -45,9 +45,9 @@ async function livros(pool, ids) {
              AND NOT EXISTS (SELECT 1 FROM FinRepasses r WHERE r.CongregacaoId = c.Id AND r.Mes = l.MesSoma AND r.Ultimo = 1 AND r.Situacao = N'ACEITO'))
              THEN 1 ELSE 0 END AS Atrasado
     FROM @c c;
-    -- #159: o acerto da reabertura (a parte da Geral que mudou no novo fechamento: a diferença volta à congregação ou sai dela)
-    SELECT a.AcertoId, a.CongregacaoId, a.Dia, a.Mes, a.Diferenca FROM FinMesesAcertos a WHERE a.Diferenca <> 0 AND a.CongregacaoId IN (SELECT Id FROM @c);
-    -- #137: a despesa comum paga pela Geral (ou reposta à congregação que já tinha pagado) sai do caixa no dia do pagamento; a fixa, não
+    -- #159: o acerto da reabertura (a parte da Geral que mudou no novo fechamento: a diferença volta à congregação ou sai dela); a volta da fixa (#217)
+    SELECT a.AcertoId, a.CongregacaoId, a.Dia, a.Mes, a.Diferenca, a.DespesasVolta FROM FinMesesAcertos a WHERE (a.Diferenca <> 0 OR a.DespesasVolta > 0) AND a.CongregacaoId IN (SELECT Id FROM @c);
+    -- #137: a despesa comum paga pela Geral (ou reposta à congregação que já tinha pagado) sai do caixa no dia do pagamento; a fixa sai do repasse que a cobre (r.Fixas, #217)
     SELECT d.DespesaId, d.CongregacaoId, d.PagoDia, d.Valor, t.Nome AS Tipo, d.Detalhe, d.QuemPaga FROM FinDespesas d
       JOIN FinDespesaTipos t ON t.TipoId = d.TipoId
       WHERE d.Situacao = N'PAGA' AND d.Jeito = N'COMUM' AND d.CongregacaoId IN (SELECT Id FROM @c);`);
@@ -59,11 +59,11 @@ async function livros(pool, ids) {
   for (const x of repasses) porCongregacao.set(Number(x.CongregacaoId), [...(porCongregacao.get(Number(x.CongregacaoId)) || []), x]);
   for (const [id, deste] of porCongregacao) {
     const livro = mapa.get(id);
-    const partes = regra.partesDosRepasses(deste.map((x) => ({ id: Number(x.RepasseId), mes: iso(x.Mes), numero: Number(x.Numero), trouxe: c(x.Trouxe) })));
+    const partes = regra.partesDosRepasses(deste.map((x) => ({ id: Number(x.RepasseId), mes: iso(x.Mes), numero: Number(x.Numero), trouxe: c(x.Trouxe), fixas: c(x.Fixas) })));
     for (const x of deste) {
       const recibo = numeroDoRecibo(x.ReciboAno, x.ReciboNumero);
       if (c(x.Entregue) > 0) livro.entregas.push({ id: Number(x.RepasseId), dia: x.Dia, valor: c(x.Entregue), recibo, quem: x.Quem || "" });
-      livro.partes.push({ id: Number(x.RepasseId), dia: x.Dia, de: iso(x.De), ate: iso(x.Ate), recibo, parteGeral: partes.get(Number(x.RepasseId)) });
+      livro.partes.push({ id: Number(x.RepasseId), dia: x.Dia, de: iso(x.De), ate: iso(x.Ate), recibo, parteGeral: partes.get(Number(x.RepasseId)), fixas: c(x.Fixas) });
     }
   }
   for (const x of resumo) {
@@ -71,7 +71,7 @@ async function livros(pool, ids) {
     livro.comEla = c(x.Especie) - c(x.Entregue);
     livro.atrasado = Number(x.Atrasado) === 1;
   }
-  for (const x of acertos) de(x).acertos.push({ id: Number(x.AcertoId), dia: iso(x.Dia), mes: iso(x.Mes).slice(0, 7), valor: -c(x.Diferenca) });
+  for (const x of acertos) de(x).acertos.push({ id: Number(x.AcertoId), dia: iso(x.Dia), mes: iso(x.Mes).slice(0, 7), valor: -c(x.Diferenca) || 0, volta: c(x.DespesasVolta) });
   for (const x of despesas) de(x).despesas.push({ id: Number(x.DespesaId), dia: iso(x.PagoDia), valor: c(x.Valor), tipo: x.Tipo, detalhe: x.Detalhe, quemPaga: x.QuemPaga });
   return mapa;
 }
@@ -116,26 +116,30 @@ async function numerosDaGeral(pool) {
            (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.Forma = N'PIX') AS Pix,
            (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.Situacao = N'ACEITO') AS Entregue,
            -- a parte da Geral de cada repasse conferido (regra.partesDosRepasses), somada no banco: a de um mês é os 60% do que os aceitos dele
-           -- trouxeram (as partes vão do 1º ao último aceito e se somam; só o último repasse da congregação espera a Geral), ao centavo mais perto
-           (SELECT SUM((t.Centavos * ${PARTE_DA_GERAL} + 50) / 100) FROM (SELECT SUM(CAST((r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria) * 100 AS BIGINT)) AS Centavos
+           -- trouxeram, já sem a fixa que saiu antes de dividir, #217 (as partes vão do 1º ao último aceito e se somam; só o último repasse da congregação espera a Geral), ao centavo mais perto
+           (SELECT SUM((t.Centavos * ${PARTE_DA_GERAL} + 50) / 100) FROM (SELECT SUM(CAST((r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria - r.Fixas) * 100 AS BIGINT)) AS Centavos
               FROM FinRepasses r WHERE r.Situacao = N'ACEITO' GROUP BY r.CongregacaoId, r.Mes) t) AS PartesCentavos,
            -- #159: os acertos da reabertura (a parte da Geral refeita no novo fechamento: a diferença muda de lado)
            (SELECT SUM(a.Diferenca) FROM FinMesesAcertos a) AS Acertos,
            -- #137: a despesa comum paga (ou reposta) saiu da conta geral e do que é das congregações
            (SELECT SUM(d.Valor) FROM FinDespesas d WHERE d.Situacao = N'PAGA' AND d.Jeito = N'COMUM') AS DespesasComuns,
+           -- #217: a fixa paga saiu da conta geral; quanto dela os repasses já cobriram (menos a sobra que a reabertura devolveu)
+           (SELECT SUM(d.Valor) FROM FinDespesas d WHERE d.Situacao = N'PAGA' AND d.Jeito = N'FIXA') AS FixasPagas,
+           (SELECT SUM(k.Valor) FROM FinDespesasCobertas k) AS FixasCobertas,
            (SELECT COUNT(*) FROM Congregacoes WHERE Ativa = 1) AS Congregacoes,
            (SELECT SUM(m.Valor) FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
               WHERE ${centrosDb.DO_TESOURO} AND (m.Tipo = 'SAIDA' OR (m.Tipo = 'ESTORNO'
                 AND EXISTS (SELECT 1 FROM FinMovimentosCentro s WHERE s.MovimentoId = m.EstornoDeId AND s.Tipo = 'SAIDA')))) AS SaidasGerais`)).recordset[0];
   const partes = (Number(x.PartesCentavos) || 0) + c(x.Acertos);
+  const fixas = regra.fixasNaConta({ pagas: c(x.FixasPagas), cobertas: c(x.FixasCobertas) });
   return regra.numerosDaGeral({
-    dasCongregacoes: c(x.AberturasCongregacoes) + c(x.Pix) + c(x.Entregue) - partes - c(x.DespesasComuns),
+    dasCongregacoes: c(x.AberturasCongregacoes) + c(x.Pix) + c(x.Entregue) - partes - c(x.DespesasComuns) + fixas.dasCongregacoes,
     nCongregacoes: Number(x.Congregacoes) || 0,
     // os 60% de cada repasse são da Geral desde que ela o confere (a decisão de 11/12/2026, com o rateio por repasse): o r26 bate com os centros a
     // qualquer momento do mês. O rateio não entra: ele só divide o que já é da Geral entre o Presidente, o Tesouro Geral e a Convenção (e o estorno
     // dele só desfaz a divisão). A parte 9 (o tesouro): o que a Geral pagou dos 3 centros dela sai do que é da Geral (a saída é negativa; o estorno
-    // dela volta). Quando as despesas congregacionais entrarem no fechamento (a #137), a parte do repasse muda aqui, no extrato e no rateio juntos
-    daGeral: c(x.AberturasGerais) + partes + c(x.SaidasGerais),
+    // dela volta). A fixa que ela pagou e nenhum repasse cobriu ainda foi adiantada pela Geral: sai do que é dela até ser coberta (#217)
+    daGeral: c(x.AberturasGerais) + partes + c(x.SaidasGerais) + fixas.daGeral,
     // issue #86: o que está na conta geral e é dos departamentos e das secretarias (a soma dos livros deles)
     dosDepartamentos: await centrosDb.dosDepartamentos(pool)
   });

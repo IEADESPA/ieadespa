@@ -16,6 +16,7 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlo
 const L = require("./finLancamentos");
 const regra = require("./finFechamentoMes");
 const RT = require("./finRateio");
+const RP = require("./finRepasses");
 const { diaEHora } = require("./finAbertura");
 const { conselheiros } = require("./finAberturaDb");
 const saldos = require("./finSaldos");
@@ -585,7 +586,9 @@ async function votarFechamento(pool, { mes: mesPedido, dados, eu, hoje = hojeBra
 // #159 (16/12/2026): no fechamento que vem depois de uma reabertura, o relatório de cada congregação que estava no fechamento reaberto (`anterior`)
 // sai refeito pela soma das folhas (a Tesouraria Geral pode ter corrigido alguma), no retrato novo (`f`). O relatório que mudou a parte da Geral,
 // ou que teve folha corrigida na reabertura, ganha a linha do acerto (FinMesesAcertos, migração 218), e a diferença sai dos 3 centros da Geral (ou
-// entra neles) na proporção do rateio, no dia de hoje (movimentos ACERTO). Tudo na transação do voto que fecha. Devolve os acertos (a auditoria).
+// entra neles) na proporção do rateio, no dia de hoje (movimentos ACERTO). A despesa fixa que saiu do mês antes de dividir continua (#217); se o mês
+// refeito ficou menor que ela, a sobra deixa de estar coberta e espera o próximo repasse. Tudo na transação do voto que fecha. Devolve os acertos (a
+// auditoria).
 async function refazerDepoisDaReabertura(pedir, { f, anterior, hoje, eu }) {
   const [antigos, somas, corrigidos] = (await pedir().input("a", sql.Int, anterior).query(`
     SELECT mr.CongregacaoId, CONVERT(char(7), mr.Mes, 126) AS Mes, mr.Despesas, mr.ParteGeral, c.Nome
@@ -614,9 +617,9 @@ async function refazerDepoisDaReabertura(pedir, { f, anterior, hoje, eu }) {
   const dec = (v) => L.decimalDoBanco(v);
   // o retrato novo com os números refeitos (o INSERT do voto copiou os do repasse, que o recibo guarda)
   await pedir().input("f", sql.Int, f).input("j", sql.NVarChar(sql.MAX), JSON.stringify(novo.map((x) => ({ c: x.congregacaoId, m: `${x.mes}-01`,
-    a: dec(x.arrecadado), l: dec(x.liquido), p: dec(x.parteGeral) })))).query(`
-    UPDATE mr SET Arrecadado = j.a, Liquido = j.l, ParteGeral = j.p
-    FROM FinMesesRelatorios mr JOIN OPENJSON(@j) WITH (c INT '$.c', m DATE '$.m', a DECIMAL(14,2) '$.a', l DECIMAL(14,2) '$.l', p DECIMAL(14,2) '$.p') j
+    a: dec(x.arrecadado), d: dec(x.despesas), l: dec(x.liquido), p: dec(x.parteGeral) })))).query(`
+    UPDATE mr SET Arrecadado = j.a, Despesas = j.d, Liquido = j.l, ParteGeral = j.p
+    FROM FinMesesRelatorios mr JOIN OPENJSON(@j) WITH (c INT '$.c', m DATE '$.m', a DECIMAL(14,2) '$.a', d DECIMAL(14,2) '$.d', l DECIMAL(14,2) '$.l', p DECIMAL(14,2) '$.p') j
       ON mr.CongregacaoId = j.c AND mr.Mes = j.m
     WHERE mr.FechamentoId = @f`);
   const acertos = regra.acertosDaReabertura(antigo, novo, new Set(corrigidos.map(chave)));
@@ -624,13 +627,14 @@ async function refazerDepoisDaReabertura(pedir, { f, anterior, hoje, eu }) {
   const refeito = new Map(novo.map((x) => [`${x.congregacaoId}|${x.mes}`, x]));
   const linhas = acertos.map((a) => ({ ...a, ...refeito.get(`${a.congregacaoId}|${a.mes}`), nome: porChave.get(`${a.congregacaoId}|${a.mes}`).nome }));
   const ins = await pedir().input("f", sql.Int, f).input("dia", sql.Date, hoje).input("j", sql.NVarChar(sql.MAX), JSON.stringify(linhas.map((x) => ({
-    c: x.congregacaoId, m: `${x.mes}-01`, dz: dec(x.dizimos), oc: dec(x.ofertaCulto), ov: dec(x.ofertaVoluntaria), pa: dec(x.antes), pd: dec(x.depois), d: dec(x.diferenca) })))).query(`
-    INSERT INTO FinMesesAcertos (FechamentoId, CongregacaoId, Mes, Dizimos, OfertaCulto, OfertaVoluntaria, ParteAntes, ParteDepois, Diferenca, Dia)
+    c: x.congregacaoId, m: `${x.mes}-01`, dz: dec(x.dizimos), oc: dec(x.ofertaCulto), ov: dec(x.ofertaVoluntaria), pa: dec(x.antes), pd: dec(x.depois), d: dec(x.diferenca), dv: dec(x.volta) })))).query(`
+    INSERT INTO FinMesesAcertos (FechamentoId, CongregacaoId, Mes, Dizimos, OfertaCulto, OfertaVoluntaria, ParteAntes, ParteDepois, Diferenca, DespesasVolta, Dia)
     OUTPUT INSERTED.AcertoId, INSERTED.CongregacaoId, CONVERT(char(7), INSERTED.Mes, 126) AS Mes
-    SELECT @f, j.c, j.m, j.dz, j.oc, j.ov, j.pa, j.pd, j.d, @dia
+    SELECT @f, j.c, j.m, j.dz, j.oc, j.ov, j.pa, j.pd, j.d, j.dv, @dia
     FROM OPENJSON(@j) WITH (c INT '$.c', m DATE '$.m', dz DECIMAL(14,2) '$.dz', oc DECIMAL(14,2) '$.oc', ov DECIMAL(14,2) '$.ov',
-      pa DECIMAL(14,2) '$.pa', pd DECIMAL(14,2) '$.pd', d DECIMAL(14,2) '$.d') j`);
+      pa DECIMAL(14,2) '$.pa', pd DECIMAL(14,2) '$.pd', d DECIMAL(14,2) '$.d', dv DECIMAL(14,2) '$.dv') j`);
   const idDo = new Map(ins.recordset.map((x) => [chave(x), Number(x.AcertoId)]));
+  for (const x of linhas.filter((l) => l.volta > 0)) await devolverFixasDoMes(pedir, { ...x, acertoId: idDo.get(`${x.congregacaoId}|${x.mes}`) });
   // a diferença nos 3 centros da Geral (a parte zero não vira movimento: o livro não aceita valor zero)
   const movs = linhas.flatMap((x) => RT.movimentosDoAcerto(x.diferenca).map((m) => ({ cod: m.centro, v: dec(m.valor),
     a: idDo.get(`${x.congregacaoId}|${x.mes}`), d: `Acerto da reabertura de ${regra.nomeDoMes(x.mes)} · ${x.nome}`.slice(0, 300) })));
@@ -641,7 +645,22 @@ async function refazerDepoisDaReabertura(pedir, { f, anterior, hoje, eu }) {
       FROM OPENJSON(@j) WITH (cod NVARCHAR(40) '$.cod', v DECIMAL(14,2) '$.v', d NVARCHAR(300) '$.d', a INT '$.a') j
       JOIN FinCentrosCusto cc ON cc.Codigo = j.cod`);
   }
-  return linhas.map((x) => ({ congregacaoId: x.congregacaoId, mes: x.mes, antes: x.antes, depois: x.depois, diferenca: x.diferenca }));
+  return linhas.map((x) => ({ congregacaoId: x.congregacaoId, mes: x.mes, antes: x.antes, depois: x.depois, diferenca: x.diferenca, ...(x.volta ? { fixasQueVoltam: x.volta } : {}) }));
+}
+
+// #217: a sobra das fixas do mês refeito (`volta`) deixa de estar coberta, da última coberta para a primeira, na trava do caixa da congregação (a do
+// aceite do repasse e a do pagamento da despesa)
+async function devolverFixasDoMes(pedir, { congregacaoId, mes, volta, acertoId }) {
+  if (!(await obterTrava(pedir, `fin-despesa-caixa-${congregacaoId}`))) throw new Error("o caixa da congregação está ocupado: o voto se repete");
+  const cobertas = (await pedir().input("c", sql.Int, congregacaoId).input("ini", sql.Date, mesSql(mes)).query(`
+    SELECT k.DespesaId, SUM(k.Valor) AS Valor, MIN(k.CobertaId) AS Ordem FROM FinDespesasCobertas k
+      LEFT JOIN FinRepasses r ON r.RepasseId = k.RepasseId LEFT JOIN FinMesesAcertos a ON a.AcertoId = k.AcertoId
+    WHERE ISNULL(r.CongregacaoId, a.CongregacaoId) = @c AND ISNULL(r.Mes, a.Mes) = @ini
+    GROUP BY k.DespesaId HAVING SUM(k.Valor) > 0 ORDER BY MIN(k.CobertaId)`)).recordset.map((x) => ({ id: Number(x.DespesaId), valor: c(x.Valor) }));
+  const partes = RP.devolverFixas({ volta, cobertas });
+  await pedir().input("a", sql.Int, acertoId).input("j", sql.NVarChar(sql.MAX), JSON.stringify(partes.map((p) => ({ d: p.id, v: L.decimalDoBanco(-p.valor) })))).query(`
+    INSERT INTO FinDespesasCobertas (DespesaId, AcertoId, Valor)
+    SELECT j.d, @a, j.v FROM OPENJSON(@j) WITH (d INT '$.d', v DECIMAL(14,2) '$.v') j`);
 }
 
 /** o resto do I1 (a reconferência de 16/12/2026): a correção de uma folha no mês reaberto zera os votos já dados no novo fechamento dele (a rodada

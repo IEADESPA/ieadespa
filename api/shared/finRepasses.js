@@ -25,24 +25,50 @@ function fechamento({ arrecadado, despesas }) {
   return { arrecadado, despesas, liquido, parteGeral: Math.floor((liquido * PARTE_DA_GERAL + 50) / 100) };
 }
 
-/** as despesas congregacionais (o aluguel, o lote) entram no fechamento? Só com o cadastro delas, a parte 8, que liga isto. Até lá, todo fechamento
- * sai sobre o arrecadado inteiro e fica PROVISÓRIO (FinRepasses.FechamentoProvisorio, migração 210): a parte 8 refaz (o portão de 03/12, I5). */
-const DESPESAS_NO_FECHAMENTO = false;
-
-/** o fechamento do mês que o último repasse grava: enquanto as despesas congregacionais não entram no sistema, sem elas e provisório */
-function fechamentoDoMes(arrecadado) {
-  return { ...fechamento({ arrecadado, despesas: 0 }), provisorio: !DESPESAS_NO_FECHAMENTO };
+/** o fechamento do mês que o último repasse grava, com as despesas congregacionais (a fixa: o aluguel, o lote) que saíram dos repasses dele antes de
+ *  dividir (a #217, o sim dele em 22/12/2026). O provisório (FinRepasses.FechamentoProvisorio, migração 210) era o de antes de elas entrarem no
+ *  sistema: nenhum fechamento novo é provisório; os que já estão gravados assim seguem dizendo isso nas telas */
+function fechamentoDoMes(arrecadado, despesas = 0) {
+  return { ...fechamento({ arrecadado, despesas }), provisorio: false };
 }
 
-/** a mensagem de quem aceitou o repasse (o recibo; no último, o relatório que fechou, e se é provisório). parte: a parte da Geral DESTE repasse
- *  (centavos), que sai do saldo da congregação no aceite (a decisão de 11/12/2026, com o rateio por repasse: finSaldos.partesDosRepasses) */
-function mensagemDoAceite({ recibo, mes, congregacao, fechamento: f, parte = 0 }) {
+/** a despesa FIXA paga sai antes de dividir os 60% e 40% (#217): vai consumindo os repasses na ordem, até ser coberta (a regra de 19/11); o repasse
+ *  que ela consome inteiro não dá nada a ninguém. trouxe: o que o repasse trouxe; pendentes: [{ id, falta }] das fixas pagas e ainda não cobertas, na
+ *  ordem do pagamento. Devolve o total que sai deste repasse e quanto cobre de cada uma (centavos) */
+function cobrirFixas({ trouxe, pendentes }) {
+  const partes = [];
+  let resta = trouxe;
+  for (const p of pendentes) {
+    const valor = Math.min(resta, p.falta);
+    if (valor > 0) partes.push({ id: p.id, valor });
+    resta -= Math.max(valor, 0);
+  }
+  return { total: trouxe - resta, partes };
+}
+
+/** o mês reaberto que fica menor que as fixas dele: a sobra (volta) deixa de estar coberta e espera o próximo repasse, da última coberta para a
+ *  primeira. cobertas: [{ id, valor }] do mês, na ordem em que foram cobertas */
+function devolverFixas({ volta, cobertas }) {
+  const partes = [];
+  let resta = volta;
+  for (const x of [...cobertas].reverse()) {
+    const valor = Math.min(resta, x.valor);
+    if (valor > 0) partes.push({ id: x.id, valor });
+    resta -= valor;
+  }
+  if (resta > 0) throw new Error("a volta passa do que o mês tinha coberto");
+  return partes;
+}
+
+/** a mensagem de quem aceitou o repasse (o recibo; no último, o relatório que fechou). parte: a parte da Geral DESTE repasse (centavos), que sai do
+ *  saldo da congregação no aceite (a decisão de 11/12/2026, com o rateio por repasse: finSaldos.partesDosRepasses); fixas: o que saiu dele antes de
+ *  dividir (#217) */
+function mensagemDoAceite({ recibo, mes, congregacao, fechamento: f, parte = 0, fixas = 0 }) {
   const desta = parte > 0 ? `a parte da Geral deste repasse, R$ ${L.reais(parte)}.` : "";
-  if (!f) return `Recibo ${recibo}: a espécie entrou no saldo de ${congregacao} na Geral${desta ? `, e saiu dele ${desta}` : "."}`;
+  const antes = fixas > 0 ? ` Antes de dividir, saíram deste repasse R$ ${L.reais(fixas)} de despesas congregacionais.` : "";
+  if (!f) return `Recibo ${recibo}: a espécie entrou no saldo de ${congregacao} na Geral${desta ? `, e saiu dele ${desta}` : "."}${antes}`;
   const saiu = desta ? ` Do saldo de ${congregacao} saiu agora ${desta}` : "";
-  if (!f.provisorio) return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou: a parte da Geral do mês é R$ ${L.reais(f.parteGeral)}.${saiu}`;
-  return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou provisório: a parte da Geral do mês é R$ ${L.reais(f.parteGeral)}, sobre o arrecadado `
-    + `inteiro, porque as despesas congregacionais ainda não entram no sistema (quando entrarem, este fechamento é refeito).${saiu}`;
+  return `Recibo ${recibo}. O relatório de ${L.nomeDoMes(mes)} fechou: a parte da Geral do mês é R$ ${L.reais(f.parteGeral)}.${saiu}${antes}`;
 }
 
 /** o mês do repasse: o mais antigo ainda sem o relatório (L.primeiroMesAberto: todo mês tem de vir, do 1º movimento da congregação até o
@@ -138,6 +164,6 @@ function situacaoDoRelatorio({ mes, hoje, fechadoEm, esperando, aceitos }) {
 }
 
 module.exports = {
-  NO_SALDO_DE_ABERTURA, PARTE_DA_GERAL, ALFABETO, DESPESAS_NO_FECHAMENTO, fechamento, fechamentoDoMes, mensagemDoAceite, mesDoRepasse, periodo, periodoTexto, ordinal, lerEspecie, validarMandar, validarAceitar,
+  NO_SALDO_DE_ABERTURA, PARTE_DA_GERAL, ALFABETO, fechamento, fechamentoDoMes, cobrirFixas, devolverFixas, mensagemDoAceite, mesDoRepasse, periodo, periodoTexto, ordinal, lerEspecie, validarMandar, validarAceitar,
   numeroDoRecibo, codigoDoRecibo, comoRepassa, entregaTexto, contagemTexto, situacaoDoRelatorio, tem
 };

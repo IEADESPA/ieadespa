@@ -289,6 +289,12 @@
   .desp :global(.pes .t) { flex: 1; min-width: 0; line-height: 1.25; display: flex; flex-direction: column; }
   .desp :global(.pes .t strong) { font-size: 13.5px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .desp :global(.pes .t > span) { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .desp :global(.pes .t > span.inteiro) { white-space: normal; }
+  /* no celular, o texto comprido quebra em duas linhas em vez de sumir em reticências (a regra dele de 11/12: nada cortado na tela pequena) */
+  .desp.cel :global(.pes .t strong), .desp.cel :global(.pes .t > span), .desp.cel :global(.car-topo h2), .desp.cel :global(.arq .t strong), .desp.cel :global(.arq .t span) { white-space: normal;
+    overflow-wrap: anywhere; }
+  .desp.cel :global(.pes) { padding-block: 4px; }
+  .desp.cel :global(.car-topo) { align-items: flex-start; }
   .desp :global(.ic) { width: 32px; height: 32px; border-radius: 9px; flex: none; background: #DCFCE7; color: #15803D; display: flex; align-items: center; justify-content: center; }
   .desp :global(.ic.verm) { background: #FDE4E4; color: #B91C1C; }
   /* a linha de conta (r38Lin) */
@@ -373,7 +379,8 @@
     display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; position: relative; }
   .desp :global(.bt-foto > svg) { color: var(--sv-icone); }
   .desp :global(.bt-foto:focus-within) { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
-  .desp :global(.escondido) { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+  /* o input[type=file] vence a altura mínima do .campo input: o campo escondido fica com 1px de verdade */
+  .desp :global(.escondido), .desp :global(.campo input[type="file"].escondido) { position: absolute; width: 1px; min-width: 0; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; }
   .desp :global(.arq) { display: flex; align-items: center; gap: 10px; padding: 5px 10px 5px 5px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-campo); min-width: 0;
     width: 100%; text-align: left; }
   .desp :global(.arq .doc) { width: 38px; height: 38px; border-radius: 7px; flex: none; background: #E3ECFD; color: #1D4ED8; display: flex; align-items: center; justify-content: center; }

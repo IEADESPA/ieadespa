@@ -10,7 +10,8 @@ cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar
 - **O que sai:** quando a Geral confere um repasse, sai **só a parte da Geral dele** (60% do que ele trouxe); o resto já
   é da congregação. É uma linha por repasse, no dia da conferência: "Parte da Geral · repasse 11 a 20/11", com o número
   do recibo. Se faltar, a congregação cobre com a espécie.
-- **A despesa comum da congregação** também sai, no dia em que a Geral paga ou repõe.
+- **A despesa comum da congregação** também sai, no dia em que a Geral paga ou repõe. **A fixa** (o aluguel) sai no dia do
+  repasse, antes de dividir, numa linha própria: "Despesas congregacionais · repasse 01 a 10/02".
 - **O extrato começa no saldo de abertura** de 31/12/2026, depois que o Conselho Fiscal confirma
   ([saldos-de-abertura.md](saldos-de-abertura.md)).
 

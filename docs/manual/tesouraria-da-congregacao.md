@@ -79,6 +79,4 @@ Na congregação **Vila Exemplo**, a tesoureira **Ana Modelo**:
 
 ## 6. O que ainda não está no sistema
 
-- **A despesa fixa no fechamento do mês** (o aluguel sair antes da parte da Geral): por isso o fechamento do mês sai
-  **provisório** e é refeito quando ela entrar.
 - **O extrato da conta geral:** o Pix se confere no extrato do banco, fora do sistema.

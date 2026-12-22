@@ -158,18 +158,18 @@ describe("a parte da Geral sai a cada repasse conferido (a decisão de 11/12/202
       expect(tela(arq)).not.toMatch(/nada sai do saldo|Nada sai do saldo|sai só a parte da Geral \(\{emReais\(P\.seUltimo|Sai do saldo de \$\{d\.congregacao\}: só a parte da Geral/);
     }
     expect(tela("Mandar.svelte")).toContain("do saldo de {C} na Geral sai só a parte da Geral deste repasse (60% do que ele traz).");
-    expect(tela("Mandar.svelte")).toContain("a parte da Geral do mês é {emReais(P.seUltimo.parteGeral)}; do saldo de {C} na Geral sai só a parte da Geral deste repasse.");
+    expect(tela("Mandar.svelte")).toContain("a parte da Geral do mês é {emReais(P.seUltimo.parteGeral)}; {#if P.seUltimo.despesas}{emReais(P.seUltimo.despesas)} de despesas congregacionais saem antes de dividir; {/if}do saldo de {C} na Geral sai {P.seUltimo.despesas ? \"também\" : \"só\"} a parte da Geral deste repasse.");
     expect(tela("ReciboPapel.svelte")).toContain("{@render l(\"A parte da Geral do mês (60%)\", emReais(d.fechamento.parteGeral), true)}");
-    expect(tela("ReciboPapel.svelte")).toContain("A parte da Geral deste repasse (60% do que ele trouxe) saiu do saldo de {d.congregacao} na conferência.");
+    expect(tela("ReciboPapel.svelte")).toContain("A parte da Geral deste repasse (60% do que {d.fixas ? \"sobrou\" : \"ele trouxe\"}) saiu do saldo de {d.congregacao} na conferência.");
   });
-  test("o Receber: o saldo que fica tira só a parte da Geral DESTE repasse (a do servidor), e a do mês aparece como do mês", () => {
+  test("o Receber: o saldo que fica tira a fixa que saiu antes de dividir (#217) e a parte da Geral DESTE repasse (as do servidor), e a do mês aparece como do mês", () => {
     const t = tela("Receber.svelte");
-    expect(t).toContain("{ op: \"\", rotulo: `Fica de ${C} na Geral`, valor: antes - R.parteGeral }");
-    expect(t).toContain("{emReais(antes)} − {emReais(R.parteGeral)} = {emReais(antes - R.parteGeral)}");
+    expect(t).toContain("{ op: \"\", rotulo: `Fica de ${C} na Geral`, valor: antes - R.fixas - R.parteGeral }");
+    expect(t).toContain("{emReais(antes)}{R.fixas ? ` − ${emReais(R.fixas)}` : \"\"} − {emReais(R.parteGeral)} = {emReais(antes - R.fixas - R.parteGeral)}");
     expect(t).toContain("rotulo: \"A parte da Geral do mês (60%)\"");
     expect(t).toContain("rotulo: \"A parte da Geral do mês (60% do líquido)\"");
-    expect(t).toContain("sub=\"ao aceitar, sai do saldo de {C} só a parte da Geral deste repasse\"");
-    expect(t).toContain("Do saldo sai só a parte da Geral deste repasse ({emReais(R.parteGeral)}).");
-    expect(t).toContain("Do saldo de {C} na Geral sai só a parte da Geral deste repasse ({emReais(R.parteGeral)}); a espécie de hoje soma.");
+    expect(t).toContain("`ao aceitar, sai do saldo de ${C} só a parte da Geral deste repasse`");
+    expect(t).toContain("Do saldo sai {R.fixas ? \"também\" : \"só\"} a parte da Geral deste repasse ({emReais(R.parteGeral)}).");
+    expect(t).toContain("Do saldo de {C} na Geral sai {R.fixas ? \"também\" : \"só\"} a parte da Geral deste repasse ({emReais(R.parteGeral)}); a espécie de hoje soma.");
   });
 });

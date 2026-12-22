@@ -55,7 +55,7 @@
   <div class="lista-cel">
     {#each comAlgo as c (c.id)}
       <button type="button" class="lc" onclick={() => onver(c.id)}>
-        <span class="t"><strong>{c.nome}</strong><span>{plural(c.noMes, "despesa", "despesas")}{c.esperando ? ` · ${c.esperando} esperando` : ""}{c.aRecompor ? ` · caixa ${negTexto(c.caixa)}` : ""}</span></span>
+        <span class="t"><strong>{c.nome}</strong><span>{plural(c.noMes, "despesa", "despesas")}{c.esperando + c.noPresidente ? ` · ${c.esperando + c.noPresidente} esperando` : ""}{c.aRecompor ? ` · caixa ${negTexto(c.caixa)}` : ""}</span></span>
         {#if c.semNota}<span class="etq verm"><Icone nome="camera" tam={12} traco={2.4} />{c.semNota} sem nota</span>{:else}<span class="etq verde">em dia</span>{/if}
       </button>
     {:else}<p class="vazio">Nenhuma despesa em {nomeMes}.</p>{/each}
@@ -96,5 +96,5 @@
   .lc + .lc { border-top: 1px solid var(--sv-linha); }
   .lc .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .lc .t strong { font-size: 14px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lc .t span { font-size: 12px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lc .t span { font-size: 12px; color: var(--sv-suave); }
 </style>

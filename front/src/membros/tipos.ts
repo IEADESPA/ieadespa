@@ -314,6 +314,8 @@ export interface JuncaoFeita {
   readonly voltamParaASai: readonly string[];
   /** só para a Geral: o que, ao desfazer, a ficha que ficou perde de vez (o CPF de antes não fica guardado): ela fica sem, e a Geral cadastra de novo */
   readonly ficaSemAoDesfazer: readonly string[];
+  /** só para a Geral: o que volta para a que sai e a ficha que ficou não tinha antes da junção: ela fica sem, como era */
+  readonly semComoAntes: readonly string[];
   readonly podeDesfazer: boolean;
 }
 /** o que cada aba lê do servidor e mostra (os números das abas vêm do total) */

@@ -32,6 +32,16 @@ describe("o motivo da dupla (o texto da linha)", () => {
   });
 });
 
+describe("ao desfazer, como fica o CPF, o e-mail e o celular da ficha que ficou (#201)", () => {
+  test("o que tinha valor antes da junção volta a ele; o que estava vazio fica vazio, e não se diz que voltou", () => {
+    expect(R.comoFicaAoDesfazer(["Cpf", "Telefone", "Email"], { Telefone: "(91) 90000-0001", Email: "teste@exemplo.org" }, [])).toEqual({ aoDeAntes: ["Telefone", "Email"], semComoAntes: ["Cpf"] });
+    expect(R.comoFicaAoDesfazer(["Telefone", "Email"], { Telefone: null, Email: " " }, [])).toEqual({ aoDeAntes: [], semComoAntes: ["Telefone", "Email"] });
+  });
+  test("o que não ficou guardado (o CPF que a junção não trocou) não entra em nenhuma das duas listas", () => {
+    expect(R.comoFicaAoDesfazer(["Cpf", "Email"], { Email: "teste@exemplo.org" }, ["Cpf"])).toEqual({ aoDeAntes: ["Email"], semComoAntes: [] });
+  });
+});
+
 describe("a ordem da lista", () => {
   const d = (nome, onde, podeJuntar) => ({ onde, podeJuntar, pessoas: [{ nome }, { nome }] });
   test("a Geral vê primeiro as de áreas diferentes (que só ela junta); depois pelo nome", () => {

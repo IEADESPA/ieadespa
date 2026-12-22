@@ -7,5 +7,5 @@
 <span class="sigla" style:width="{tam}px" style:height="{tam}px" style:font-size="{tam > 30 ? 10.5 : 9.5}px" aria-hidden="true">{marca(sigla)}</span>
 
 <style>
-  .sigla { border-radius: 9px; flex: none; background: var(--sv-mod-fundo); color: var(--sv-mod); display: flex; align-items: center; justify-content: center; font-weight: 800; letter-spacing: -.02em; }
+  .sigla { border-radius: 9px; flex: none; background: var(--dep-marca-fundo, var(--sv-mod-fundo)); color: var(--dep-marca, var(--sv-mod)); display: flex; align-items: center; justify-content: center; font-weight: 800; letter-spacing: -.02em; }
 </style>

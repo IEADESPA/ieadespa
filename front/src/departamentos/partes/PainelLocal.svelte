@@ -122,6 +122,5 @@
   .antes { display: flex; align-items: center; gap: 10px; }
   .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .tx strong { font-size: 14px; font-weight: 600; color: var(--sv-titulo); } .tx small, .nota { font-size: 12.5px; color: var(--sv-suave); }
-  .antes button { border: 0; background: transparent; color: var(--sv-link); font-size: 13.5px; font-weight: 700; padding: 6px 0; cursor: pointer; position: relative; }
-  .antes button::after { content: ""; position: absolute; inset: -6px -10px; }
+  .antes button { border: 0; background: transparent; color: var(--sv-link); font-size: 13.5px; font-weight: 700; padding: 12px 10px; margin: -8px -10px; cursor: pointer; }
 </style>

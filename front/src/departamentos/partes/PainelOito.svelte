@@ -79,8 +79,7 @@
   strong { font-size: 14.5px; font-weight: 700; color: var(--sv-titulo); overflow-wrap: anywhere; }
   small, .nota { font-size: 12.5px; color: var(--sv-suave); overflow-wrap: anywhere; }
   .verm { color: var(--sv-atr); }
-  .acao { border: 0; background: transparent; color: var(--sv-link); font-size: 13.5px; font-weight: 700; padding: 4px 0; min-height: 28px; cursor: pointer; position: relative; }
-  .acao::after { content: ""; position: absolute; inset: -8px; }
+  .acao { border: 0; background: transparent; color: var(--sv-link); font-size: 13.5px; font-weight: 700; padding: 12px 8px; margin: -8px; cursor: pointer; }
   .acao:disabled { opacity: .5; }
   .lista { list-style: none; margin: 0; padding: 0 12px; background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); }
   .lista li { display: flex; align-items: center; gap: 8px; min-height: 52px; }

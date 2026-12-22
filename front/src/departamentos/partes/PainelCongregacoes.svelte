@@ -35,6 +35,7 @@
   <ul class="lista">
     {#each itens as i (i.congregacao)}<li><button type="button" onclick={() => abrir(i)}><span class="tx"><strong>{i.congregacaoNome}</strong><small>{i.lider ?? "sem líder local"}{data(i) ? ` · ${data(i)}` : ""}</small></span><Situacao {i} /></button></li>{/each}
   </ul>
+  {#if d.papel === "AREA" && (d.vezDe === "LOCAL" || d.vezDe === "AREA")}<p class="pe">{d.vezDe === "LOCAL" ? `Confira até ${dia(d.limites.area)}, sem esperar. Quem não mandar até ${dia(d.limites.local)}, a área preenche.` : `Quem não mandou, a área preenche até ${dia(d.limites.area)}.`}</p>{/if}
 {:else}
   <div class="quadro">
     <table>
@@ -65,4 +66,5 @@
   .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   strong { font-size: 14px; font-weight: 600; color: var(--sv-titulo); overflow-wrap: anywhere; }
   small { font-size: 12.5px; color: var(--sv-suave); overflow-wrap: anywhere; }
+  .pe { font-size: 12.5px; color: var(--sv-suave); }
 </style>

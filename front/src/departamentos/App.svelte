@@ -7,6 +7,8 @@
   import Estado from "../comum/Estado.svelte";
   import { nav, ir, voltar, base, lerBase, escopo, mes, hojeAqui, type ChaveMenu } from "./estado.svelte";
   import Painel from "./telas/Painel.svelte";
+  import Consolidado from "./telas/Consolidado.svelte";
+  import Meses from "./telas/Meses.svelte";
   import Conferir from "./telas/Conferir.svelte";
   import Relatorio from "./telas/Relatorio.svelte";
 
@@ -42,6 +44,8 @@
         {#if nav.rota.tela === "relatorio"}<Relatorio departamento={nav.rota.departamento} congregacao={nav.rota.congregacao} celular={tela.celular} {ontitulo} />
         {:else if nav.rota.tela === "painel"}<Painel departamento={nav.rota.departamento ?? null} area={nav.rota.area ?? null} celular={tela.celular} {ontitulo} />
         {:else if nav.rota.tela === "conferir"}<Conferir celular={tela.celular} {ontitulo} />
+        {:else if nav.rota.tela === "consolidado"}<Consolidado celular={tela.celular} {ontitulo} />
+        {:else if nav.rota.tela === "meses"}<Meses celular={tela.celular} {ontitulo} />
         {:else}<EmConstrucao titulo={ROTULOS[nav.rota.tela]} texto="Esta parte ainda vai ser construída, na ordem do desenho aprovado." />{/if}
       {/key}
     {/if}
@@ -50,8 +54,8 @@
 
 <style>
   /* a cor do módulo (r39): o rosa-escuro dos Departamentos; o azul, o verde e o roxo das etiquetas são os mesmos do sistema */
-  .departamentos { display: flex; flex-direction: column; min-height: 100%; --sv-mod: #BE185D; --sv-mod-fundo: #FCE7F3; --dep-azul: #1D4ED8; --dep-azul-fundo: #E3ECFD; --dep-verde: #0F766E; --dep-verde-fundo: #DDF3EF; }
-  :global(html[data-tema="escuro"]) .departamentos { --sv-mod: #F9A8D4; --sv-mod-fundo: #4A1530; --dep-azul: #93B4F8; --dep-azul-fundo: #1E3A6E; --dep-verde: #5EEAD4; --dep-verde-fundo: #0F3D3A; }
+  .departamentos { display: flex; flex-direction: column; min-height: 100%; --sv-mod: #BE185D; --sv-mod-fundo: #FCE7F3; --dep-azul: #1D4ED8; --dep-azul-fundo: #E3ECFD; --dep-verde: #0F766E; --dep-verde-fundo: #DDF3EF; --dep-g1: #2563EB; --dep-g2: #BE185D; --dep-g3: #64748B; }
+  :global(html[data-tema="escuro"]) .departamentos { --sv-mod: #F9A8D4; --sv-mod-fundo: #4A1530; --dep-azul: #93B4F8; --dep-azul-fundo: #1E3A6E; --dep-verde: #5EEAD4; --dep-verde-fundo: #0F3D3A; --dep-g1: #60A5FA; --dep-g2: #F472B6; --dep-g3: #94A3B8; }
   .tela { display: flex; flex-direction: column; gap: 14px; animation: aparece .18s ease-out; }
   .celular .tela { gap: 10px; padding: 12px 14px; }
   @keyframes aparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

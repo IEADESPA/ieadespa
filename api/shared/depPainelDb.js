@@ -88,10 +88,11 @@ async function rascunhos(pedir, a, mes) {
   const r = await pedir().input("pares", sql.NVarChar(sql.MAX), a.json).input("mes", sql.Date, mes).input("ano", sql.Int, ano).input("m", sql.Int, numero).query(`
     SELECT r.RelatorioDepartamentalId AS id, MAX(CAST(c.PermiteSemanal AS INT)) AS porDomingo, COUNT(DISTINCT v.NumeroDomingo) AS domingos, MAX(CASE WHEN c.Grupo = N'ACOES' THEN 1 ELSE 0 END) AS temAcoes,
            SUM(CASE WHEN c.Grupo = N'ACOES' THEN v.Valor ELSE 0 END) AS acoes, SUM(CASE WHEN c.Grupo = N'FINANCEIRO' THEN v.Valor ELSE 0 END) AS dinheiro, MAX(CAST(r.NaContaDaIgreja AS INT)) AS naConta,
-           (SELECT TOP 1 g.Tipo FROM DepRegrasRateio g WHERE g.DepartamentoId = r.DepartamentoId AND g.ValeDesde <= @mes ORDER BY g.ValeDesde DESC) AS rateio,
-           (SELECT COUNT(*) FROM DepComprovantes k WHERE k.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND k.Situacao <> 'SUBSTITUIDO') AS comprovantes
+           SUM(CASE WHEN c.NomeCampo = N'contribuintes' THEN v.Valor ELSE 0 END) AS contribuintes, MAX(g.Tipo) AS rateio, MAX(g.Percentual) AS percentual,
+           (SELECT COUNT(DISTINCT k.Destino) FROM DepComprovantes k WHERE k.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND k.Situacao <> 'SUBSTITUIDO') AS comprovantes
     FROM RelatoriosDepartamentais r ${PARES} JOIN CamposFormularioDepartamental c ON c.SchemaRelatorioId = r.SchemaRelatorioId
     LEFT JOIN ValoresCampoRelatorioDepartamental v ON v.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND v.CampoFormularioId = c.CampoFormularioId
+    OUTER APPLY (SELECT TOP 1 x.Tipo, x.Percentual FROM DepRegrasRateio x WHERE x.DepartamentoId = r.DepartamentoId AND x.ValeDesde <= @mes ORDER BY x.ValeDesde DESC) g
     WHERE r.AnoReferencia = @ano AND r.MesReferencia = @m AND r.Status = N'RASCUNHO' GROUP BY r.RelatorioDepartamentalId, r.DepartamentoId`);
   return new Map(r.recordset.map((x) => [Number(x.id), R.faltaNoRascunho(x, mes)]));
 }

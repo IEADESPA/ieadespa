@@ -81,7 +81,7 @@
   .item .ic { display: flex; color: var(--cor-menu-texto-suave, #C7D5F8); }
   .item.ativo { background: var(--cor-menu-ativo, #26449A); border-left-color: #FFB800; padding-left: 10px; color: #FFFFFF; font-weight: 600; }
   .item.ativo .ic { color: #FFB800; }
-  .rot { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rot { flex: 1; min-width: 0; line-height: 1.25; }
   .n { min-width: 20px; height: 20px; border-radius: 10px; padding: 0 6px; background: #FFB800; color: #0A2342; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
   .trilho { display: none; }
   .menu-mod :focus-visible { outline: 3px solid #FFB800; outline-offset: 1px; }

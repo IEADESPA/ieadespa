@@ -14,7 +14,9 @@ export const MEDIDAS: Readonly<Record<Medida, SobreAMedida>> = {
   integracao: { rotulo: "Integração", pela: "pela integração" }, total: { rotulo: "Entradas", dinheiro: true }, geral: { rotulo: "Para a Geral", dinheiro: true }, local: { rotulo: "No local", dinheiro: true }
 };
 export const escrever = (m: Medida, v: number): string => (MEDIDAS[m].dinheiro ? emReais(v) : v.toLocaleString("pt-BR"));
-const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** quanto mudou, na medida de cada número: "+2" ou "+R$ 20,00" */
+export const diferenca = (m: Medida, agora: number, antes: number): string => (!MEDIDAS[m].dinheiro || agora === antes ? mudou(agora, antes) : `${agora > antes ? "+" : "−"}${emReais(Math.abs(agora - antes))}`);
+export const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const n = (v: number) => v.toLocaleString("pt-BR");
 export const aceitos = (q: number): string => (q === 1 ? "1 relatório aceito" : `${n(q)} relatórios aceitos`);
 
@@ -64,8 +66,11 @@ const idas = (s: Soma): number => s.idasArea + s.idasGeral;
 const sobre = (agora: number, antes: number | null, passado: string) => (antes === null ? `sem ${passado} para comparar` : agora === antes ? `igual a ${passado}` : `${mudou(agora, antes)} sobre ${passado}`);
 export interface NumeroComparado { readonly rotulo: string; readonly valor: string; readonly nota: string }
 function numeros(d: Consolidado, quais: readonly Medida[], comIdas = false): NumeroComparado[] {
-  const passado = mesLongo(d.mesAnterior), lista = quais.map((m) => ({ rotulo: MEDIDAS[m].rotulo, valor: escrever(m, d.agora[m]), nota: sobre(d.agora[m], d.antes ? d.antes[m] : null, passado) }));
-  if (comIdas) lista.push({ rotulo: "Idas a eventos", valor: n(idas(d.agora)), nota: sobre(idas(d.agora), d.antes ? idas(d.antes) : null, passado) });
+  const passado = mesLongo(d.mesAnterior), antes = d.antes, faltam = !!antes && antes.relatorios > d.agora.relatorios;
+  // com relatórios por aceitar, a soma menor não quer dizer que caiu: mostra só o número do mês de antes
+  const nota = (agora: number, velho: number | null, texto: string) => (faltam ? `${passado}: ${texto}` : sobre(agora, velho, passado));
+  const lista = quais.map((m) => ({ rotulo: MEDIDAS[m].rotulo, valor: escrever(m, d.agora[m]), nota: nota(d.agora[m], antes ? antes[m] : null, antes ? escrever(m, antes[m]) : "") }));
+  if (comIdas) lista.push({ rotulo: "Idas a eventos", valor: n(idas(d.agora)), nota: nota(idas(d.agora), antes ? idas(antes) : null, antes ? n(idas(antes)) : "") });
   return lista;
 }
 export const temPessoas = (d: Consolidado): boolean => d.agora.pessoas > 0 || (d.antes?.pessoas ?? 0) > 0;
@@ -96,7 +101,7 @@ export function acoesUmaAUma(d: Consolidado): { rotulo: string; quem: string; ag
     x.siglas.push(dep.sigla); x.agora += c.agora; if (c.antes !== null) x.antes = (x.antes ?? 0) + c.antes;
     mapa.set(k, x);
   }
-  return [...mapa.values()].map(({ siglas, ...x }) => ({ rotulo: x.rotulo, quem: quais(siglas) || `${siglas.length} dos ${d.departamentos.length}`, agora: x.agora, antes: x.antes }))
+  return [...mapa.values()].filter((x) => x.agora || x.antes).map(({ siglas, ...x }) => ({ rotulo: x.rotulo, quem: quais(siglas) || `${siglas.length} dos ${d.departamentos.length}`, agora: x.agora, antes: x.antes }))
     .sort((a, b) => (a.agora - (a.antes ?? a.agora)) - (b.agora - (b.antes ?? b.agora)) || b.agora - a.agora);
 }
 

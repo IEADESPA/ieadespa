@@ -268,6 +268,10 @@ describe("o painel do mês", () => {
     expect(R.faltaNoRascunho({ ...x, porDomingo: 1, domingos: 3, temAcoes: 0 }, FEV)).toEqual({ domingos: [3, 4], semAcoes: false, semFoto: false });
     expect(R.faltaNoRascunho({ ...x, acoes: 5, dinheiro: 200 }, FEV)).toEqual({ domingos: null, semAcoes: false, semFoto: true });
     expect(R.faltaNoRascunho({ ...x, acoes: 5, dinheiro: 200, comprovantes: 1 }, FEV).semFoto).toBe(false);
+    // na conta da igreja são duas fotos: a da Geral e a do que ficou no local; por contribuinte, sem contribuinte não há parte da Geral
+    expect([1, 2].map((comprovantes) => R.faltaNoRascunho({ ...x, dinheiro: 200, naConta: 1, comprovantes }, FEV).semFoto)).toEqual([true, false]);
+    expect(R.faltaNoRascunho({ ...x, dinheiro: 200, naConta: 1, percentual: 100, comprovantes: 1 }, FEV).semFoto).toBe(false);
+    expect([0, 3].map((contribuintes) => R.faltaNoRascunho({ ...x, dinheiro: 200, rateio: "POR_CONTRIBUINTE", contribuintes }, FEV).semFoto)).toEqual([false, true]);
     // tudo fica no local e fora da conta da igreja: não há foto para pôr; sem o rateio cadastrado, ainda não se sabe
     expect(R.faltaNoRascunho({ ...x, dinheiro: 200, rateio: "TUDO_NO_LOCAL" }, FEV).semFoto).toBe(false);
     expect(R.faltaNoRascunho({ ...x, dinheiro: 200, rateio: "TUDO_NO_LOCAL", naConta: 1 }, FEV).semFoto).toBe(true);

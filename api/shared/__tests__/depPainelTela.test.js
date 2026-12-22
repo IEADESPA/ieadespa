@@ -92,6 +92,8 @@ describe("os números e as listas", () => {
     expect(n.map((x) => [x.rotulo, x.valor, x.nota])).toEqual([["Pessoas", "68", "+4 sobre janeiro"], ["Em comunhão", "33", "+2 sobre janeiro"], ["Congregados", "35", "+2 sobre janeiro"], ["Cultos realizados", "7", "+1 sobre janeiro"],
       ["Casas visitadas", "30", "−8 sobre janeiro"], ["Integração", "3", "igual a janeiro"]]);
     expect(json(T.numerosDoAlto(consolidado(FEV, []))).map((x) => x.nota)[0]).toBe("sem janeiro para comparar");
+    // com relatórios ainda por aceitar, "−30 sobre janeiro" enganaria: mostra só o de janeiro
+    expect(json(T.numerosDoAlto(consolidado(FEV.slice(0, 1), JAN))).map((x) => x.nota)[0]).toBe("janeiro: 64");
     const so = consolidado([FEV[2]], [JAN[2]], { departamentos: [DEPS[2]] });
     expect(json(T.numerosDoAlto(so)).map((x) => x.rotulo)).toEqual(["Cultos realizados", "Casas visitadas", "Evangelizados", "Integração", "Idas a eventos"]);
   });

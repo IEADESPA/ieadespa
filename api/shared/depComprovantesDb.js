@@ -15,7 +15,7 @@ const livros = require("./finCentrosDb");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { criarNotificacao } = require("./notificacoes");
-const { registrarPasso, NOME_DO_DESTINO, anoEMes } = require("./depFichaDb");
+const { registrarPasso, NOME_DO_DESTINO, anoEMes, regraDoBanco } = require("./depFichaDb");
 
 const nao = (mensagem, mais = {}) => ({ sucesso: false, mensagem, ...mais });
 const conflito = (mensagem) => nao(mensagem, { conflito: true });
@@ -28,8 +28,20 @@ const parteDe = (x) => L.centavosDoBanco(x.Destino === "GERAL" ? x.ValorParaGera
 
 const COLUNAS = `k.ComprovanteId, k.RelatorioDepartamentalId, k.Destino, k.Situacao, k.Valor, k.ValorVisto, k.Motivo, k.ArquivoNome, k.ArquivoTipo, k.Arquivo, k.MovimentoId, k.EnviadoEm, k.ConferidoEm,
   r.MesReferencia, r.AnoReferencia, r.Status, r.TotalDoMes, r.ValorParaGeral, r.ValorParaLocal, r.NaContaDaIgreja, r.DepartamentoId, r.CongregacaoId, d.Nome AS DepNome, d.Sigla, d.Tipo AS DepTipo, c.Nome AS CongNome`;
+/** a mais, só para mostrar: a regra da conta, os contribuintes, quem enviou o relatório, quem conferiu e até que dia o local mexe */
+const DETALHES = `g.RegraId, g.Mensalidade, g.Tipo, g.Percentual, g.ValorPorContribuinte, quem.Nome AS QuemConferiu, env.Nome AS EnviouNome, env.NivelAprovador AS EnviouNivel, env.CriadoEm AS EnviouEm, pz.DiaLocal,
+  (SELECT MAX(v.Valor) FROM ValoresCampoRelatorioDepartamental v JOIN CamposFormularioDepartamental f ON f.CampoFormularioId = v.CampoFormularioId
+    WHERE v.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND f.NomeCampo = N'contribuintes' AND v.NumeroDomingo IS NULL) AS Contribuintes`;
+const DE_DETALHES = `LEFT JOIN DepRegrasRateio g ON g.RegraId = r.RegraId LEFT JOIN MembroReferencia quem ON quem.MembroId = k.ConferidoPor
+  OUTER APPLY (SELECT TOP 1 m.Nome, p.NivelAprovador, p.CriadoEm FROM AprovacoesRelatorioDepartamental p JOIN MembroReferencia m ON m.MembroId = p.MembroId
+    WHERE p.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND p.Acao = 'ENVIOU' ORDER BY p.AprovacaoId DESC) env
+  OUTER APPLY (SELECT TOP 1 z.DiaLocal FROM DepPrazos z WHERE z.ValeDesde <= DATEFROMPARTS(r.AnoReferencia, r.MesReferencia, 1) ORDER BY z.ValeDesde DESC) pz`;
 const DE = `FROM DepComprovantes k JOIN RelatoriosDepartamentais r ON r.RelatorioDepartamentalId = k.RelatorioDepartamentalId
   JOIN Departamentos d ON d.DepartamentoId = r.DepartamentoId JOIN Congregacoes c ON c.CongregacaoId = r.CongregacaoId`;
+
+const detalhes = (x) => ({
+  conta: D.textoDaConta(x.Destino, { total: L.centavosDoBanco(x.TotalDoMes) || 0, geral: L.centavosDoBanco(x.ValorParaGeral) || 0, contribuintes: Number(x.Contribuintes) || 0, regra: regraDoBanco(x.RegraId ? x : null) }),
+  enviado: x.EnviouEm ? { em: x.EnviouEm, por: x.EnviouNome, nivel: x.EnviouNivel } : null, limiteDoLocal: R.limites(mesDoRelatorio(x), { local: x.DiaLocal }).local });
 
 /** as linhas do banco juntas por relatório e parte: a conta e os comprovantes dela */
 function porParte(linhas) {
@@ -38,10 +50,10 @@ function porParte(linhas) {
     const k = `${x.RelatorioDepartamentalId}/${x.Destino}`;
     if (!partes.has(k)) {
       partes.set(k, { mes: mesDoRelatorio(x).slice(0, 7), destino: x.Destino, departamento: { id: Number(x.DepartamentoId), nome: x.DepNome, sigla: doDep(x) },
-        congregacao: { id: Number(x.CongregacaoId), nome: x.CongNome }, total: L.centavosDoBanco(x.TotalDoMes) || 0, parte: parteDe(x), comprovantes: [] });
+        congregacao: { id: Number(x.CongregacaoId), nome: x.CongNome }, total: L.centavosDoBanco(x.TotalDoMes) || 0, parte: parteDe(x), comprovantes: [], ...(x.DiaLocal ? detalhes(x) : {}) });
     }
     partes.get(k).comprovantes.push({ id: Number(x.ComprovanteId), situacao: x.Situacao, valor: L.centavosDoBanco(x.Valor), valorVisto: L.centavosDoBanco(x.ValorVisto), motivo: x.Motivo,
-      arquivo: x.Arquivo, tipoDoArquivo: x.ArquivoTipo, enviadoEm: x.EnviadoEm, conferidoEm: x.ConferidoEm });
+      arquivo: x.Arquivo, tipoDoArquivo: x.ArquivoTipo, enviadoEm: x.EnviadoEm, conferidoEm: x.ConferidoEm, conferidoPor: x.QuemConferiu || null });
   }
   return [...partes.values()].map((p) => {
     const v = D.valoresParaLancar(p.parte, p.comprovantes);
@@ -54,12 +66,12 @@ function porParte(linhas) {
 async function painel(pool, mes) {
   const { ano, numero } = anoEMes(mes);
   const [fila, lancados] = (await pool.request().input("ano", sql.Int, ano).input("m", sql.Int, numero).query(`
-    SELECT ${COLUNAS} ${DE} WHERE r.Status <> N'RASCUNHO' AND k.Situacao IN ('PENDENTE', 'NAO_BATE', 'CONFERIDO')
+    SELECT ${COLUNAS}, ${DETALHES} ${DE} ${DE_DETALHES} WHERE r.Status <> N'RASCUNHO' AND k.Situacao IN ('PENDENTE', 'NAO_BATE', 'CONFERIDO')
       AND EXISTS (SELECT 1 FROM DepComprovantes e WHERE e.RelatorioDepartamentalId = k.RelatorioDepartamentalId AND e.Destino = k.Destino AND e.Situacao IN ('PENDENTE', 'NAO_BATE'))
       ORDER BY k.ComprovanteId;
-    SELECT ${COLUNAS} ${DE} WHERE r.AnoReferencia = @ano AND r.MesReferencia = @m AND k.Situacao = 'CONFERIDO' ORDER BY k.ConferidoEm DESC, k.ComprovanteId DESC;`)).recordsets;
+    SELECT ${COLUNAS}, ${DETALHES} ${DE} ${DE_DETALHES} WHERE r.AnoReferencia = @ano AND r.MesReferencia = @m AND k.Situacao = 'CONFERIDO' ORDER BY k.ConferidoEm DESC, k.ComprovanteId DESC;`)).recordsets;
   const soma = (destino) => lancados.filter((x) => x.Destino === destino).reduce((s, x) => s + L.centavosDoBanco(x.Valor), 0);
-  return { sucesso: true, mes: mes.slice(0, 7), fila: porParte(fila), lancados: porParte(lancados), numeros: { esperam: fila.filter((x) => x.Situacao === "PENDENTE").length,
+  return { sucesso: true, hoje: datas.hojeBrasilia(), mes: mes.slice(0, 7), fila: porParte(fila), lancados: porParte(lancados), numeros: { esperam: fila.filter((x) => x.Situacao === "PENDENTE").length,
     naoBatem: fila.filter((x) => x.Situacao === "NAO_BATE").length, lancados: lancados.length, nosGerais: soma("GERAL"), nosLocais: soma("LOCAL") } };
 }
 

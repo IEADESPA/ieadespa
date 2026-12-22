@@ -205,10 +205,11 @@ function fecharMes({ campos, valores = {}, domingos = {}, anteriores = null, con
 /** a sigla como a tela mostra: o código do catálogo ("ACAO_DA_FE") nunca aparece */
 const SIGLAS = new Map([["ACAO_DA_FE", "Ação da Fé"], ["FAMILIA", "Família"]]);
 const siglaNaTela = (sigla, nome) => SIGLAS.get(sigla) || (sigla && !sigla.includes("_") ? sigla : nome);
-/** o que ainda falta num rascunho (os totais que o banco soma): os domingos lançados, as ações e a foto do Pix (só quando há parte a comprovar) */
+/** o que ainda falta num rascunho (os totais que o banco soma): os domingos lançados, as ações e a foto de cada parte a comprovar (a da Geral; e a do local,
+ *  quando ele fica na conta da igreja). `comprovantes`: em quantas das duas partes já há foto */
 function faltaNoRascunho(x, mes) {
-  const aComprovar = x.naConta || (x.rateio && x.rateio !== "TUDO_NO_LOCAL");
-  return { domingos: x.porDomingo ? [x.domingos, domingosDoMes(mes).length] : null, semAcoes: !!x.temAcoes && !x.acoes, semFoto: x.dinheiro > 0 && !!aComprovar && !x.comprovantes };
+  const daGeral = x.rateio === "PERCENTUAL" || (x.rateio === "POR_CONTRIBUINTE" && x.contribuintes > 0), doLocal = x.naConta && !(x.rateio === "PERCENTUAL" && x.percentual === 100);
+  return { domingos: x.porDomingo ? [x.domingos, domingosDoMes(mes).length] : null, semAcoes: !!x.temAcoes && !x.acoes, semFoto: x.dinheiro > 0 && x.comprovantes < Number(daGeral) + Number(!!doLocal) };
 }
 /** lembrar o líder local: o mês já abriu, ninguém enviou e o prazo dele não passou */
 const podeLembrar = (r, lim, hoje) => r.status === "RASCUNHO" && hoje >= lim.abre && hoje <= lim.local;

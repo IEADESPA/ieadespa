@@ -54,6 +54,14 @@ describe("a regra que a Secretaria Geral cadastra", () => {
     expect(D.textoDaRegra({ tipo: "TUDO_NO_LOCAL" })).toBe("tudo fica no local");
     expect(D.textoDaRegra(null)).toBe(null);
   });
+  test("a conta de cada parte, por extenso (a Tesouraria Geral confere por ela)", () => {
+    const c = (destino, geral, regra, contribuintes = 0) => D.textoDaConta(destino, { total: 20000, geral, contribuintes, regra });
+    expect(c("GERAL", 5000, { tipo: "PERCENTUAL", percentual: 2500 })).toBe("25% de R$ 200,00");
+    expect(c("GERAL", 6000, { tipo: "POR_CONTRIBUINTE", valorPorContribuinte: 500 }, 12)).toBe("12 × R$ 5,00");
+    expect(c("LOCAL", 5000, { tipo: "PERCENTUAL", percentual: 2500 })).toBe("R$ 200,00 − R$ 50,00 da Geral");
+    expect(c("LOCAL", 0, { tipo: "TUDO_NO_LOCAL" })).toBe("R$ 200,00: tudo fica no local");
+    expect(c("GERAL", 5000, null)).toBe("");
+  });
 });
 
 describe("os comprovantes de uma parte", () => {

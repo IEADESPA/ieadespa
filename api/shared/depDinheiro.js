@@ -58,6 +58,14 @@ function textoDaRegra(r) {
   return r.tipo === "POR_CONTRIBUINTE" ? `R$ ${L.reais(r.valorPorContribuinte)} por contribuinte` : TIPOS.TUDO_NO_LOCAL;
 }
 
+/** a conta de uma parte, por extenso, como o relatório a fez: é por ela que a Tesouraria Geral confere a foto. Os valores em centavos */
+function textoDaConta(destino, { total, geral, contribuintes, regra }) {
+  if (!regra) return "";
+  if (destino === "LOCAL") return geral ? `R$ ${L.reais(total)} − R$ ${L.reais(geral)} da Geral` : `R$ ${L.reais(total)}: tudo fica no local`;
+  return regra.tipo === "PERCENTUAL" ? textoDaRegra(regra).replace("do total", `de R$ ${L.reais(total)}`)
+    : `${contribuintes} × R$ ${L.reais(regra.valorPorContribuinte)}`;
+}
+
 // ---- os comprovantes de uma parte (a Geral ou o que ficou no local, na conta da igreja) ----
 // Cada um: { id, valor (null = cobre o que falta da conta), situacao: PENDENTE | CONFERIDO | NAO_BATE, valorVisto (o que a Tesouraria viu na foto) }.
 
@@ -80,4 +88,4 @@ function valoresParaLancar(parte, comprovantes) {
   return bate ? { ok: true, itens: itens.map((x) => ({ id: x.id, valor: x.valor === null ? falta : x.valor })) } : { ok: false, itens: [] };
 }
 
-module.exports = { TIPOS, contaDoMes, lerDinheiro, lerRegra, textoDaRegra, situacaoDaParte, valoresParaLancar };
+module.exports = { TIPOS, contaDoMes, lerDinheiro, lerRegra, textoDaRegra, textoDaConta, situacaoDaParte, valoresParaLancar };

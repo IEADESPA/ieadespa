@@ -26,6 +26,13 @@ export function voltar(): void {
   nav.rota = anterior ?? { tela: "painel" };
 }
 
+/** o que se olha nos resultados: um dos departamentos (0: todos), o lugar ("", "area:2", "congregacao:12") e a aba; fica ao trocar de mês e de tela */
+export const vista = $state<{ departamento: number; lugar: string; aba: string }>({ departamento: 0, lugar: "", aba: "total" });
+export function filtrosDaVista(): { departamento: number | null; area: string | null; congregacao: string | null } {
+  const [tipo = "", id = ""] = vista.lugar.split(":");
+  return { departamento: vista.departamento || null, area: tipo === "area" ? id : null, congregacao: tipo === "congregacao" ? id : null };
+}
+
 /** o dia de hoje no relógio da igreja (Brasília), "2027-03-09" */
 export const hojeAqui = (): string => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 
@@ -57,6 +64,7 @@ export function zerarModulo(): void {
   nav.rota = { tela: "painel" };
   nav.pilha = [];
   mes.agora = mesInicial(hojeAqui());
+  Object.assign(vista, { departamento: 0, lugar: "", aba: "total" });
   base.dados = null;
   base.erro = "";
 }

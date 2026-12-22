@@ -260,6 +260,9 @@ const estado = (r) => ({ s: r.status, m: r.body && r.body.mensagem, sit: r.body 
   const daFila = async (mes = J) => (await GET(HC, "", TOK.tesoureira, { mes })).body;
   let f = await daFila();
   ok(f.fila.length === 2 && f.numeros.esperam === 2 && f.fila.find((p) => p.destino === "GERAL").comprovantes[0].esperado === 8750, "a fila: as duas partes e quanto se espera em cada foto", f);
+  const aGeral = f.fila.find((p) => p.destino === "GERAL"), oLocal = f.fila.find((p) => p.destino === "LOCAL");
+  ok(aGeral.conta === "25% de R$ 350,00" && oLocal.conta === "R$ 350,00 − R$ 87,50 da Geral" && aGeral.enviado.nivel === "LOCAL" && aGeral.enviado.por && aGeral.enviado.em && aGeral.limiteDoLocal === "2027-02-10",
+    "a fila diz a conta de cada parte, quem enviou e até quando o local mexe", [aGeral, oLocal]);
   const kLocal = f.fila.find((p) => p.destino === "LOCAL").comprovantes[0].id, kGeral = f.fila.find((p) => p.destino === "GERAL").comprovantes[0].id;
   ok((await GET(HC, "foto", TOK.tesoureira, { id: kLocal })).status === 200, "a foto abre");
   ok((await POST(HC, "nao-bate", TOK.tesoureira, { id: kLocal, valorVisto: "262,50", motivo: "x" })).status === 422, "o valor que bate não se marca como errado");
@@ -287,6 +290,7 @@ const estado = (r) => ({ s: r.status, m: r.body && r.body.mensagem, sit: r.body 
   ok((await POST(HC, "conferir", TOK.tesoureira, { id: kGeral })).status === 409, "o conferido não se confere de novo");
   f = await daFila();
   ok(!f.fila.length && f.numeros.lancados === 3 && f.numeros.nosGerais === 8750 && f.numeros.nosLocais === 26250, "a fila vazia e o mês somado", f.numeros);
+  ok(f.lancados.length === 2 && f.lancados.every((p) => p.conta && p.comprovantes.every((k) => k.conferidoPor && k.conferidoEm)), "o lançado diz a conta, quem conferiu e quando", f.lancados);
   const paineis = await GET(CENTROS, "departamentos", TOK.tesoureira, {});
   ok(paineis.status === 200, "o painel dos centros de custo continua abrindo", paineis.status);
   const semFator = sessao(M.tesoureira, { via: "SENHA", nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["financeiro"] });

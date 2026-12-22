@@ -142,7 +142,7 @@ const rascunhoDe = (e, d, r, mes) => {
   if (!r || r.status !== "RASCUNHO") return null;
   const soma = (grupo) => e.forms[d.id].filter((x) => x.grupo === grupo).reduce((s, x) => s + (r.valores[x.nome] || 0), 0), g = e.regras[d.id];
   return R.faltaNoRascunho({ porDomingo: e.forms[d.id].some((x) => x.semanal), domingos: Object.keys(r.domingos).length, temAcoes: e.forms[d.id].some((x) => x.grupo === "ACOES"), acoes: soma("ACOES"), dinheiro: soma("FINANCEIRO"), naConta: r.naConta, rateio: g && g.tipo,
-    comprovantes: r.comprovantes.length }, `${mes}-01`);
+    contribuintes: r.valores.contribuintes || 0, percentual: g && g.percentual / 100, comprovantes: new Set(r.comprovantes.map((x) => x.destino)).size }, `${mes}-01`);
 };
 const porGrupo = (itens, id, nome) => [...new Set(itens.map(id))].map((k) => ({ id: k, nome: nome(itens.find((x) => id(x) === k)), ...contar(itens.filter((x) => id(x) === k)) }));
 

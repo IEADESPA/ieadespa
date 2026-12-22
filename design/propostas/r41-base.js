@@ -51,3 +51,5 @@ const r41Botoes = (...b) => `<div style="display:grid;grid-template-columns:repe
 const r41Cinza = (p, t, ico, alt = 40) => m8Linha(p, t, ico).replace('flex:none', 'justify-content:center').replace('height:40px', `height:${alt}px`);
 const r41Sel = (p, rot, val, o = {}) => r37Campo(p, rot, val, Object.assign({ dir: ic('setaBaixo', p.suave, 14, 2) }, o));
 const r41Sug = p => r18Etiq(p, 'sugestão', 'ouro');
+// o assunto comprido quebra em duas linhas, em vez de cortar com reticências
+const r41Quebra = h => h.split('white-space:nowrap;overflow:hidden;text-overflow:ellipsis').join('line-height:1.25');

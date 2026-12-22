@@ -399,6 +399,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   com a resposta igual à de quem nunca teve cargo; que a Lideranca que acabou não derruba o cargo da Estrutura que vale; que a medida cautelar com o
   acesso suspenso (pela rota de verdade) continua barrando com "Acesso suspenso", até a Geral repor o cargo; a 2ª etapa da Geral com o cargo que acaba
   no meio; e a senha errada igual para todos, com lixo e injeção. Resultado de referência: **32/32**; no código de antes, 25/32 (as 7 do defeito).
+  Desde a #212 (22/12/2026), também o cargo reposto pela Geral depois da medida e já vencido (entra como membro), a medida nova que volta a barrar e a
+  medida que não suspende o acesso: **36/36**; sem a #212, 34/36.
 - **A trava que não vem é 409, nunca 500** (#153 e #154, 10/12/2026, ramo `travas-153-154`; sem migração), base `cenario-prod-membros`
   (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-153-154-trava-nao-vem.js`). Outro processo, com uma conexão própria, segura a trava e o roteiro
   chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na

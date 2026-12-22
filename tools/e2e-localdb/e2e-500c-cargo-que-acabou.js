@@ -8,7 +8,8 @@
 //      o dirigente com o cargo valendo entra como sempre (o controle);
 //   4. o aparelho lembrado: o cargo acabou depois que o aparelho foi lembrado — renova a MESMA sessão, agora de membro;
 //   5. a medida cautelar (pela rota de verdade, a Geral): a senha certa recebe "Acesso suspenso", sem sessão; o aparelho lembrado não abre; a senha errada
-//      recebe a resposta de sempre (não conta da medida); a Geral repõe o cargo e ele volta a entrar com o cargo;
+//      recebe a resposta de sempre (não conta da medida); a Geral repõe o cargo e ele volta a entrar com o cargo; o prazo do cargo reposto vence e ele entra como
+//      membro, com a mesma senha (#212); uma medida nova volta a barrar; a medida SEM a suspensão do acesso não barra o cargo que acabou;
 //   6. a 2ª etapa da Geral: o cargo acaba entre a senha e a chave — a etapa não abre sessão ("entre de novo"); a senha de novo entra como membro, sem a chave;
 //      a medida aplicada depois barra, com a mesma mensagem;
 //   7. a resposta errada é a MESMA para quem teve cargo, quem nunca teve, quem tem a medida e quem não existe; lixo e injeção: nunca 500, nunca sessão.
@@ -73,6 +74,8 @@ async function principal() {
   const davi = await pessoa("Davi pastor de área", { senha: null });
   const MEDIDA = (membroId) => chamarRota("GestaoMedidasCautelares/index.js", { metodo: "POST", token: L.GERAL(samuel, ["pessoas", "permissoes"]),
     corpo: { membroId, motivo: "Conferência do caixa (roteiro, dado de mentira)", suspenderAcessoSistema: true } });
+  const MEDIDA_SEM_SUSPENDER = (membroId) => chamarRota("GestaoMedidasCautelares/index.js", { metodo: "POST", token: L.GERAL(samuel, ["pessoas", "permissoes"]),
+    corpo: { membroId, motivo: "Conferência do caixa (roteiro, dado de mentira)", suspenderAcessoSistema: false, suspensaoChavesFisicas: true } });
 
   // ------------------------------------------------------------------------------------------------------------------
   console.log("== 1. o mandato acabou (o irmão João, dirigente até 30/06/2025): entra como membro ==");
@@ -156,6 +159,20 @@ async function principal() {
   const ePedro2 = await entrar(pedro, SENHA);
   ok(ePedro2.body.sucesso === true && ePedro2.body.tipo === "Dirigente E2E500C" && sessaoDe(ePedro2).via === "SENHA",
     "reposto, ele volta a entrar com o cargo", resumo(ePedro2));
+  // #212: a medida é de 100 dias atrás, a Geral repôs o cargo com prazo e o prazo venceu ontem (o relógio não anda no roteiro: as datas recuam no banco)
+  await q("UPDATE MedidasCautelares SET DataAplicacao = DATEADD(day, -100, CAST(@h AS date)) WHERE MembroId = @m", { h: hoje, m: pedro });
+  await q("UPDATE Lideranca SET AtivoAte = @o WHERE MembroId = @m", { o: ontem, m: pedro });
+  const ePedro3 = await entrar(pedro, SENHA, { lembrar: true });
+  ok(ehMembro(ePedro3), "#212: o prazo do cargo reposto venceu: entra como MEMBRO, com a mesma senha (antes: \"Acesso suspenso\")", resumo(ePedro3));
+  const rPedro3 = await renovar(cookieDe(ePedro3));
+  ok(ehMembro(rPedro3), "#212: e o aparelho lembrado renova a sessão de membro", resumo(rPedro3));
+  const medida2 = await MEDIDA(pedro);
+  ok(medida2.status === 201 && barrado(await entrar(pedro, SENHA)), "#212: uma medida NOVA, depois do cargo vencido, volta a barrar", resumo(medida2));
+  const tiago = await pessoa("Tiago com medida sem suspensão");
+  await cargo(tiago, dirigente, "CONGREGACAO", vn, "2025-06-30");
+  const leve = await MEDIDA_SEM_SUSPENDER(tiago);
+  const eTiago = await entrar(tiago, SENHA);
+  ok(leve.status === 201 && ehMembro(eTiago), "#212: a medida que não suspende o acesso (só as chaves do templo) não barra quem teve o cargo vencido", resumo(eTiago));
 
   // ------------------------------------------------------------------------------------------------------------------
   console.log("== 6. a 2ª etapa da Geral ==");
@@ -194,7 +211,7 @@ async function principal() {
     if (r && r.body && r.body.token && String(matricula) !== String(joao)) abriu++;
   }
   ok(quebrou === 0 && abriu === 0, `lixo e injeção na matrícula e na senha (${lixos.length} pedidos): nunca 500, nunca sessão de outra pessoa`);
-  ok(Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId BETWEEN @a AND @b", { a: BASE_ID, b: BASE_ID + 999 })) === 6, "a tabela de cargos continua inteira");
+  ok(Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId BETWEEN @a AND @b", { a: BASE_ID, b: BASE_ID + 999 })) === 7, "a tabela de cargos continua inteira");
 }
 
 principal().then(() => fim("e2e-500c (#207: o cargo que acabou não derruba a entrada)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

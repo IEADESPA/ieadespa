@@ -19,6 +19,9 @@ async function retrato() {
   for (const t of ["CuidadoItens", "CuidadoEventos", "NotasPastorais", "NotasPastoraisLeituras", "PedidosOracao", "Notificacoes"]) partes.push(JSON.stringify(await um(`SELECT COUNT(*) n, CHECKSUM_AGG(CHECKSUM(*)) c FROM ${t}`)));
   return partes.join("|");
 }
+// a #230: um prazo que o adiar aceita em qualquer dia (de hoje a 30 dias). Com "2026-12-01" fixo, desde 02/12/2026 a data vencida recusava tudo antes da
+// marcação e do lixo no motivo, e o adiar passava sem ser provado
+const PRAZO_BOM = new Date(Date.parse(`${L.hojeBr()}T12:00:00Z`) + 10 * 86400000).toISOString().slice(0, 10);
 const ACEITOS = [200, 201, 400, 403, 404, 409, 422, 428, 429];
 async function fuzz(rotulo, { acao, metodo = "POST", token, base, campos }) {
   let chamadas = 0; const quebras = [], mudancas = [];
@@ -102,7 +105,7 @@ async function fuzz(rotulo, { acao, metodo = "POST", token, base, campos }) {
     ["pedir-oracao", PIN(P.bento), { categoria: "SAUDE", texto: XSS, podeBoletim: true }],
     ["pedir-visita", PIN(P.bento), { motivo: XSS }],
     ["moderar", DIR_C, { pedidoId: ped, decisao: "APROVAR", textoBoletim: `Alguém ${XSS}` }],
-    ["adiar", DIR_C, { itemId: it, novoPrazo: "2026-12-01", motivo: XSS }],
+    ["adiar", DIR_C, { itemId: it, novoPrazo: PRAZO_BOM, motivo: XSS }],
     ["concluir", DIR_C, { itemId: vis, desfecho: "OUTRO", observacao: XSS }],
     ["risco", DIR_C, { pedidoId: ped, marcar: false, motivo: XSS }]
   ]) { const r = await POST(H, acao, tok, corpo); if (r.status < 400) recusas.push(`${acao} aceitou marcação (${r.status})`); }
@@ -124,7 +127,7 @@ async function fuzz(rotulo, { acao, metodo = "POST", token, base, campos }) {
   await fuzz("abrir", { acao: "abrir", token: DIR_C, base: { tipo: "VISITANTE", congregacaoId: c1, pessoaNome: "Fuzz E2E", pessoaContato: "91 9999", motivo: "m", urgente: false }, campos: ["tipo", "congregacaoId", "membroId", "pessoaNome", "pessoaContato", "motivo", "responsavelMembroId", "urgente"] });
   await fuzz("contato", { acao: "contato", token: PIN(P.gabi), base: { itemId: it, forma: "LIGACAO", conseguiu: true, observacao: "o" }, campos: ["itemId", "forma", "conseguiu", "acompanhante", "observacao", "data"] });
   await fuzz("atribuir", { acao: "atribuir", token: DIR_C, base: { itemId: it, responsavelMembroId: P.gabi }, campos: ["itemId", "responsavelMembroId"] });
-  await fuzz("adiar", { acao: "adiar", token: DIR_C, base: { itemId: it, novoPrazo: "2026-12-01", motivo: "motivo bom" }, campos: ["itemId", "novoPrazo", "motivo"] });
+  await fuzz("adiar", { acao: "adiar", token: DIR_C, base: { itemId: it, novoPrazo: PRAZO_BOM, motivo: "motivo bom" }, campos: ["itemId", "novoPrazo", "motivo"] });
   await fuzz("nota", { acao: "nota", token: DIR_C, base: { membroId: P.ana, nivel: "EQUIPE", texto: "nota fuzz" }, campos: ["membroId", "itemId", "nivel", "texto", "retificaNotaId"] });
   await fuzz("abrir-nota", { acao: "abrir-nota", token: DIR_C, base: { notaId: nota }, campos: ["notaId"] });
   await fuzz("pedir-oracao", { acao: "pedir-oracao", token: PIN(P.joao), base: { categoria: "SAUDE", texto: "pedido fuzz", podeBoletim: true, querContato: false, paraQuem: "PROPRIO" }, campos: ["categoria", "texto", "podeBoletim", "querContato", "paraQuem"] });

@@ -514,5 +514,5 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - Quem indicou ou aprovou a pessoa não registra a ficha dela em setor com poder: registre com outra pessoa da Diretoria (`GERAL(1002, TUDO)`).
 - **Os avisos dos pedidos de mudança (#235, migração 228)**, sobre a `cenario-225`: `e2e-228-avisos-dos-pedidos` (o pedido do culto e o do endereço no sino
   de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
-  sem desfazer nada): **22/22**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
+  sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
   aplicam a 228.

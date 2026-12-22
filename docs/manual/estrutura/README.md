@@ -65,6 +65,10 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 - **De 20 a 31 de dezembro,** o "Começa em" já vem com 01/01 do ano seguinte, em todo cargo (congregação, área e Geral). Dá para
   mudar; com uma data deste ano, um aviso diz "Este cargo acaba em 31/12". Enquanto o dia não chega, a pessoa entra com a senha
   dela, como membro, e já pode aceitar o termo de posse; o acesso começa em 01/01.
+- **Quem já foi posto para depois** aparece na linha do cargo: "Fulano começa em 01/01/2027". Até lá, o cargo continua vago, ou
+  com quem está hoje. Se precisar de alguém só até 31/12, toque em **Preencher**: o "Começa em" vem com a data de hoje.
+- **Os termos de quem começa em 01/01** já aparecem em dezembro nos Termos de posse, no Aceite no balcão e nos Termos para
+  assinar. Cada linha diz de que ano é o termo.
 - **Ninguém põe a si mesmo** num cargo, nem a Geral. Outra pessoa com o mesmo acesso faz isso.
 - O cargo só dá acesso ao sistema depois de **90 dias de membro**. Antes disso, ele aparece com o cadeado e a data em
   que passará a valer.

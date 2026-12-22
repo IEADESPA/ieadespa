@@ -26,7 +26,7 @@ const { CARGOS_DA_GERAL } = A("shared/cargosDaGeral.js");
 
 const SENHA = "Senha do roteiro duzentos e 26";
 const VN = "Vila Nova E2E226", AREA = "Área E2E226";
-const NOMES = ["adm", "pres", "vice", "sg", "tg", "cf1", "cf2", "cf3", "supl", "pastor", "dir", "tes", "sec", "fulano", "irmaoDoTg", "outroA", "outroB", "outroC", "outroD", "parente1", "parente2", "sofia", "cedo", "doisAnos"];
+const NOMES = ["adm", "pres", "vice", "sg", "tg", "cf1", "cf2", "cf3", "supl", "pastor", "dir", "tes", "sec", "fulano", "irmaoDoTg", "outroA", "outroB", "outroC", "outroD", "parente1", "parente2", "sofia", "cedo", "doisAnos", "sgAntes"];
 const M = Object.fromEntries(NOMES.map((k, i) => [k, 997500 + i]));
 const quem = (k) => `Pessoa ${k} E2E226`;
 let ip = 0;
@@ -191,7 +191,26 @@ async function principal() {
   ok(!quemEsta.includes("2º Secretário Geral") && !quemEsta.includes("3º Titular do Conselho Fiscal"), "quem ocupa o cargo até 31/12 continua no cargo", quemEsta);
   const deNovo = await porNaGeral("Presidente", "outroB", { inicio: "2027-01-01" });
   ok(deNovo.status === 409 && /já foi preenchido/.test(deNovo.body.mensagem), "pôr outro por cima: o cargo já foi preenchido", res(deNovo));
+  // #256: os termos de 2027 já criados aparecem em dezembro na lista (a mesma do "Aceite no balcão") e para quem assina, cada um só no seu alcance
+  const termoCedo = Number(cedo.body.termoId);
+  const listaDeTermos = async (token) => (await rota("EstruturaTermos", "lista", token)).body.lista || [];
+  const deOutra = L.LIDER(M.outroB, ["estrutura"], ["Outra E2E226"]);
+  const termosNaVespera = async (dia) => {
+    const l = await listaDeTermos(ADM());
+    ok(l.some((x) => x.termoId === termoCedo && x.ano === 2027), `em ${dia}, "Termos de posse" e "Aceite no balcão" trazem o termo de 2027, com o ano`, l.map((x) => [x.termoId, x.ano]).slice(0, 8));
+    ok(!(await listaDeTermos(deOutra)).some((x) => x.termoId === termoCedo), `em ${dia}, quem é de outra congregação não vê o termo`);
+  };
+  await termosNaVespera("30/12");
+  const sgAntes = await porNaGeral("Secretário Geral", "sgAntes");
+  const eSgAntes = await entrarEAssinar("sgAntes");
+  const lote = await rota("EstruturaTermos", "assinar", eSgAntes.token);
+  const noLote = ((lote.body || {}).lista || []).find((x) => x.termoId === termoCedo);
+  ok(sgAntes.status === 201 && sgAntes.body.fim === "2026-12-31" && lote.status === 200 && !!noLote && noLote.pronto === true,
+    "em 30/12, quem assina até 31/12 vê em \"Termos para assinar\" o termo de 2027 já aceito", `${res(sgAntes)} | ${lote.status} ${JSON.stringify((lote.body || {}).numeros)}`);
+  const painelSg = await rota("Estrutura", "painel", eSgAntes.token);
+  ok(((painelSg.body || {}).precisa || []).some((a) => a.chave === "assinar"), "e o painel dele avisa do termo para assinar", res(painelSg).slice(0, 300));
   DIA("2027-01-01T02:50:00Z");   // 31/12, 23h50 em Belém
+  await termosNaVespera("31/12");
   await naVespera("31/12");
   ok((await ehPresidente("pres")) === false && (await conselho()).join() === String(M.fulano), "às 23h50 de 31/12: o Presidente novo ainda não; o titular de dezembro ainda sim");
   DIA("2027-01-01T03:10:00Z");   // 01/01, 0h10
@@ -199,6 +218,8 @@ async function principal() {
   const virou = await telas();
   ok(!virou.ficha.vago && virou.ficha.membroId === M.cedo && virou.acessos.situacao === "ok" && virou.ano.estado === "VALENDO" && !virou.pres && !virou.painel
     && [virou.ficha, virou.acessos, virou.ano].every((l) => !l.proximo), "à 0h10 de 01/01, as telas mostram os dois no cargo, sem o aviso de quem começa", virou);
+  const emJaneiro = await listaDeTermos(ADM());
+  ok(emJaneiro.some((x) => x.termoId === termoCedo) && emJaneiro.every((x) => x.ano === 2027), "em 01/01, a lista é a de 2027, com o mesmo termo", emJaneiro.map((x) => x.ano).slice(0, 8));
   const cedoNoDia = await entrar("cedo");
   ok(!cedoNoDia.comChave && pelosCargos(cedoNoDia.token).some((c) => c.ate === "2027-12-31"), "à 0h10 de 01/01 o tesoureiro que já tinha aceitado entra com o acesso, sem mais nada para fazer", pelosCargos(cedoNoDia.token));
   const seguiu = await entrar("doisAnos");

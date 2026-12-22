@@ -22,7 +22,7 @@
   import CaixaFeito from "../partes/CaixaFeito.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import Assinaturas from "../partes/Assinaturas.svelte";
-  import { baixarPdf } from "../termos";
+  import { anoNaLinha, anosDaLista, baixarPdf } from "../termos";
   import type { GrupoTermo, LoteAssinado, LoteDoAssinante, TermoAberto, TermoDoLote } from "../tipos";
 
   interface Props { celular: boolean; onnome: (n: string) => void }
@@ -177,7 +177,7 @@
     <span class="sep" aria-hidden="true"></span>
     {#if areas.length > 1}<Escolha rotulo="Todas as áreas" opcoes={areas} valor={area} limpavel onescolher={(v) => filtrar(() => (area = v))} />{/if}
     {#if grupos.length > 1}<Escolha rotulo="Todos os cargos" opcoes={grupos} valor={grupo} limpavel onescolher={(v) => filtrar(() => (grupo = v))} />{/if}
-    <span class="ano">Ano {dados?.ano}</span>
+    <span class="ano">Ano {dados ? anosDaLista(dados) : ""}</span>
   </div>
 {/snippet}
 
@@ -235,7 +235,7 @@
             {#snippet direita()}<Chip tom="ok">prontos</Chip>{/snippet}
             <ul class="marc">
               {#each paraAssinar.slice(0, 6) as t (t.termoId)}
-                <li><span class="cx on mini" aria-hidden="true"><Icone nome="check" tam={12} traco={3} /></span><span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{t.onde} · aceitou em {t.aceitoEm}</small></span></li>
+                <li><span class="cx on mini" aria-hidden="true"><Icone nome="check" tam={12} traco={3} /></span><span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{anoNaLinha(d, t)}{t.onde} · aceitou em {t.aceitoEm}</small></span></li>
               {/each}
             </ul>
             {#if n > 6}<p class="nota">e mais {n - 6}.</p>{/if}
@@ -263,7 +263,7 @@
         {/if}
       </div>
       <div class="nums dois-n">
-        <div class="num"><strong class="sv-num">{numero(d.numeros.termos)}</strong><span>termos de {d.ano}</span></div>
+        <div class="num"><strong class="sv-num">{numero(d.numeros.termos)}</strong><span>termos de {anosDaLista(d)}</span></div>
         {#if pres}<div class="num"><strong class="sv-num">{numero(d.numeros.aceitos)}</strong><span>já aceitos pela pessoa</span></div>
         {:else}<div class="num"><strong class="sv-num">{numero(d.numeros.presidenteAssinou)}</strong><span>o Presidente já assinou</span></div>{/if}
       </div>
@@ -279,7 +279,7 @@
           <ul class="lista-cel">
             {#each visiveis as t (t.termoId)}
               <li>
-                <button type="button" class="abre" onclick={() => abrir(t)}><span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{t.onde} · deu a posse: {t.deuPosse.replace(/^(Pr|Ev|Pb)\. /, "") || "—"}</small></span></button>
+                <button type="button" class="abre" onclick={() => abrir(t)}><span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{anoNaLinha(d, t)}{t.onde} · deu a posse: {t.deuPosse.replace(/^(Pr|Ev|Pb)\. /, "") || "—"}</small></span></button>
                 {#if t.pronto}{@render caixa(marcados.has(t.termoId), `Marcar o termo de ${t.pessoa}`, () => alternar(t.termoId))}{/if}
               </li>
             {/each}
@@ -292,9 +292,9 @@
       {/if}
     {:else}
       <Cabecalho titulo="Termos para assinar: o {d.papelNome}"
-        sub={pres ? `os termos de ${d.ano} de todo mundo, com quem tomou posse e quem deu a posse · ${dataBr(d.hoje)}` : `a mesma lista do Presidente, com a assinatura dele ao lado · ${dataBr(d.hoje)}`} />
+        sub={pres ? `os termos de ${anosDaLista(d)} de todo mundo, com quem tomou posse e quem deu a posse · ${dataBr(d.hoje)}` : `a mesma lista do Presidente, com a assinatura dele ao lado · ${dataBr(d.hoje)}`} />
       <div class="nums">
-        <div class="num"><strong class="sv-num">{numero(d.numeros.termos)}</strong><span>termos de {d.ano}</span></div>
+        <div class="num"><strong class="sv-num">{numero(d.numeros.termos)}</strong><span>termos de {anosDaLista(d)}</span></div>
         {#if pres}
           <div class="num"><strong class="sv-num">{numero(d.numeros.aceitos)}</strong><span>já aceitos pela pessoa</span></div>
           <div class="num"><strong class="sv-num ouro">{numero(d.numeros.prontos)}</strong><span>prontos para eu assinar</span></div>
@@ -323,7 +323,7 @@
                   <tr class:aberta={aberto === t.termoId}>
                     <td class="c-cx">{#if t.pronto}{@render caixa(marcados.has(t.termoId), `Marcar o termo de ${t.pessoa}`, () => alternar(t.termoId))}{/if}</td>
                     <td><strong class="nome">{t.pessoa}</strong></td>
-                    <td><span class="dois-l">{t.rotulo}<small>{t.onde}</small></span></td>
+                    <td><span class="dois-l">{t.rotulo}<small>{anoNaLinha(d, t)}{t.onde}</small></span></td>
                     {#if pres}<td>{t.aceitoEm || "—"}</td><td>{t.deuPosse || "—"}</td>{:else}<td class="c-pres">{@render etiqueta(t.presidenteAssinou)}</td>{/if}
                     <td class="c-ab">{#if aberto === t.termoId}<Chip tom="info">aberto</Chip>{:else}<button type="button" class="link" onclick={() => abrir(t)}>Abrir</button>{/if}</td>
                   </tr>

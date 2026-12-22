@@ -281,18 +281,18 @@ async function papeisDaGeral(pool, membroId, hoje) {
   return [nomes.includes("Presidente") ? "PRESIDENTE" : null, nomes.includes("Secretário Geral") ? "SECRETARIO" : null].filter(Boolean);
 }
 
-// O Presidente e o Secretário Geral: quantos termos do ano, já aceitos pela pessoa, esperam a assinatura de quem vê, e de que áreas (a mesma conta do
+// O Presidente e o Secretário Geral: quantos termos do ano e do que vem, já aceitos pela pessoa, esperam a assinatura de quem vê, e de que áreas (a mesma conta do
 // "prontos para eu assinar" da página deles, shared/estruturaTermoDb.js loteDoAssinante). Quem não é um dos dois: null.
 const COLUNA_DO_PAPEL = { PRESIDENTE: "t.PresidenteEm", SECRETARIO: "t.SecretarioEm" };
 async function lerParaAssinar(pool, membroId, hoje) {
   const [papel] = await papeisDaGeral(pool, membroId, hoje);
   if (!papel) return null;
-  const r = await pool.request().input("ano", sql.SmallInt, anoDe(hoje)).input("hoje", sql.Date, hoje).query(`${COM_TERMOS}
+  const r = await pool.request().input("ano", sql.SmallInt, anoDe(hoje)).input("anoAte", sql.SmallInt, anoDe(hoje) + 1).input("hoje", sql.Date, hoje).query(`${COM_TERMOS}
     SELECT a.Nome AS AreaNome, COUNT(*) AS N
     FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId
     LEFT JOIN Congregacoes c ON em.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = em.EscopoId
     LEFT JOIN Areas a ON a.AreaId = CASE WHEN em.EscopoTipo = N'AREA' THEN em.EscopoId ELSE c.AreaId END
-    WHERE t.Ano = @ano AND em.EncerradoEm IS NULL AND em.Fim >= @hoje AND t.AceitoEm IS NOT NULL AND ${COLUNA_DO_PAPEL[papel]} IS NULL
+    WHERE t.Ano BETWEEN @ano AND @anoAte AND em.EncerradoEm IS NULL AND em.Fim >= @hoje AND t.AceitoEm IS NOT NULL AND ${COLUNA_DO_PAPEL[papel]} IS NULL
     GROUP BY a.Nome`);
   const linhas = (r.recordset || []).map((x) => ({ nome: x.AreaNome || "Sem área", n: Number(x.N) || 0 }))
     .sort((x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true }));

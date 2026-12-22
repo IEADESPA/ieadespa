@@ -232,6 +232,7 @@
   .geral .w-porque { width: 150px; }
   .corta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .corta.falta { display: block; }
+  .tab td:has(.depois) { padding-top: 6px; padding-bottom: 6px; }
   .txt small.depois, td .depois { display: block; font-size: 11.5px; line-height: 1.3; color: var(--sv-suave); white-space: normal; }
   .voce { color: #B91C1C; }
   .suave { color: var(--sv-suave); }

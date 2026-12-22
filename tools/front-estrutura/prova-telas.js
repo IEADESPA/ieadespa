@@ -882,6 +882,39 @@ async function anoSeguinte(largura) {
   await foto(s, "255-painel");
   await fim(s, rot, { medirCortes: true });
 }
+// #256: em dezembro, os termos do ano que vem já estão nas três listas, com o ano em cada linha; com um ano só, a tela é a de sempre.
+async function termosDosDoisAnos(largura) {
+  const HOJE = "2026-12-30";
+  const doisAnos = trocando(/^\/(estrutura\/inicio|termos-posse\/(lista|assinar))$/, (c) => ({ ...c, hoje: HOJE, ...(c.lista ? { lista: c.lista.map((t, i) => (i === 0 || t.pessoa === "Paulo Teste" ? { ...t, ano: 2027 } : t)) } : {}) }));
+  const anosNaTela = async (page, onde) => limpo(await page.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.offsetParent !== null).map((e) => e.textContent).join(" | "), onde));
+  for (const misto of [true, false]) {
+    const rot = `termos ${misto ? "dos dois anos" : "de um ano só"} ${largura}`;
+    const opcoes = { responder: misto ? doisAnos : responder };
+    let s = await abrir("local", largura, opcoes);
+    await menu(s.page, "Termos de posse");
+    await s.page.waitForSelector(".sv.estrutura .termos", { timeout: 10000 }).catch(() => null);
+    let t = await anosNaTela(s.page, largura >= 1000 ? ".sv.estrutura .termos .tab small" : ".sv.estrutura .termos .lista-cel small");
+    ok(misto ? t.includes("termo de 2027 · Vila Nova") && t.includes("termo de 2026 · Vila Nova") : !/termo de 20/.test(t) && t.includes("Vila Nova"), `${rot}: "Termos de posse" ${misto ? "diz o ano de cada um" : "sem o ano na linha"}`, t);
+    if (largura >= 1000) {
+      const tudo = limpo(await textoTela(s.page));
+      ok(tudo.includes(misto ? "Os termos de 2026 e 2027 de Vila Nova" : "Os termos de 2026 de Vila Nova"), `${rot}: o título diz ${misto ? "os dois anos" : "o ano"}`, tudo.slice(0, 300));
+    }
+    if (misto) await foto(s, "256-termos");
+    ok(await clicar(s.page, ".sv.estrutura .termos button", "Aceite no balcão"), `${rot}: abre o aceite no balcão`);
+    await s.page.waitForSelector(".sv.estrutura .achados", { timeout: 10000 }).catch(() => null);
+    t = await anosNaTela(s.page, ".sv.estrutura .achados small");
+    ok(misto ? t === "termo de 2027 · 2º secretário · Vila Nova" : t === "2º secretário · Vila Nova", `${rot}: o balcão mostra quem ainda não aceitou${misto ? ", com o ano" : ""}`, t);
+    if (misto) await foto(s, "256-balcao");
+    await fim(s, rot, { medirCortes: true });
+    s = await abrir("geral", largura, { ...opcoes, extra: { presidente: true } });
+    await menu(s.page, "Termos para assinar");
+    await s.page.waitForSelector(".sv.estrutura .lote", { timeout: 10000 }).catch(() => null);
+    t = await anosNaTela(s.page, ".sv.estrutura .lote small");
+    ok(misto ? t.includes("termo de 2027 · Congregação 901") && t.includes("termo de 2026 · Congregação 902") : !/termo de 20/.test(t) && t.includes("Congregação 901"), `${rot}: "Termos para assinar" ${misto ? "diz o ano de cada um" : "sem o ano na linha"}`, t);
+    if (misto) await foto(s, "256-assinar");
+    await fim(s, `${rot} (assinar)`, { medirCortes: true });
+  }
+}
 async function negAcessos(largura) {
   if (largura !== 360) return;
   const rot = "quem não põe o cargo (acessos, congregação)";
@@ -1063,6 +1096,7 @@ async function notebook() {
   await cargosDaGeral(L);
   await fimDoAno(L);
   await anoSeguinte(L);
+  await termosDosDoisAnos(L);
   s = await abre("area", L);
   await clicar(s.page, ".sv.estrutura .painel button.abre", "");
   await s.page.waitForSelector(".sv.estrutura .vagos .tab", { timeout: 10000 }).catch(() => null);
@@ -1084,7 +1118,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   geralPoe: [geralPoe],
   cargosDaGeral: [cargosDaGeral],
   fimDoAno: [fimDoAno],
-  anoSeguinte: [anoSeguinte],
+  anoSeguinte: [anoSeguinte, termosDosDoisAnos],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],

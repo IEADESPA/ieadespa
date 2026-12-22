@@ -13,6 +13,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Cargo posto no fim de dezembro (#251):** de 20 a 31 de dezembro, o "Começa em" já vem com 01/01 do ano seguinte, e dá para mudar. Se
   a data escolhida for deste ano, a tela avisa: "Este cargo acaba em 31/12/2026". Vale para a congregação, a área e a Geral.
 
+- **Quem já foi posto para o ano que vem aparece (#255):** o cargo posto em dezembro para 01/01 mostra quem começa e quando ("Fulano
+  começa em 01/01/2027"), nas telas da diretoria, dos acessos, dos cargos vagos e no painel. O cargo e o acesso só começam no dia.
+
+- **Os termos do ano que vem já em dezembro (#256):** "Termos de posse", "Aceite no balcão" e "Termos para assinar" mostram também os
+  termos de quem começa em 01/01, com o ano escrito em cada um. Aceitar ou assinar antes não adianta o começo do cargo.
+
 - **Lançamentos na virada do ano (#202, PR #209):** em janeiro, o mês que já não aceita lançamento abre só para consulta, em vez
   de recusar na hora de salvar; e o aviso "sem bloco de recibo" só aparece quando não há mesmo folha em branco para digitar.
 

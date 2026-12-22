@@ -55,7 +55,7 @@ const TERMOS_LOCAL = { hoje: HOJE, nivel: "local", ano: 2026, lugar: "Vila Nova"
   Object.assign(resumo(803, "Paulo Teste", "2º secretário", "Vila Nova", { aceito: false, aceitoEm: "", feitas: 1, falta: "falta a pessoa aceitar" }), { grupo: "LOCAL", pdf: false }),
   Object.assign(resumo(804, "Lia Teste", "Recepção do sistema", "Vila Nova"), { grupo: "OUTRAS", pdf: false })] };
 /** o GET termos-posse/assinar (LoteDoAssinante) do Presidente: 8 prontos, 2 esperando a pessoa, 1 já assinado */
-const doLote = (termoId, pessoa, extra = {}) => Object.assign({ termoId, pessoa, rotulo: "Dirigente", onde: `Congregação ${termoId}`, areaId: 2, area: "Área 2", grupo: "DIRIGENTE",
+const doLote = (termoId, pessoa, extra = {}) => Object.assign({ termoId, ano: 2026, pessoa, rotulo: "Dirigente", onde: `Congregação ${termoId}`, areaId: 2, area: "Área 2", grupo: "DIRIGENTE",
   aceito: true, aceitoEm: "02/10/2026", deuPosse: "Pr. Davi Teste", presidenteAssinou: false, secretarioAssinou: false, pronto: true, euAssinei: false }, extra);
 const LOTE = { hoje: HOJE, papel: "PRESIDENTE", papelNome: "Presidente", ano: 2026,
   numeros: { termos: 11, aceitos: 9, prontos: 8, esperandoPessoa: 2, euAssinei: 1, presidenteAssinou: 1 },

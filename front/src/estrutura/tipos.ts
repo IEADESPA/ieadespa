@@ -420,6 +420,7 @@ export interface TermosDoNivel {
 /** uma linha de "Termos para assinar" (r34-pres, r34-secg): o termo de todo mundo, com o que está pronto para eu assinar */
 export interface TermoDoLote {
   readonly termoId: number;
+  readonly ano: number;
   readonly pessoa: string;
   readonly rotulo: string;
   readonly onde: string;

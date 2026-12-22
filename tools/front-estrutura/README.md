@@ -42,6 +42,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   "Preencher" da ficha da área; a área, no caso negativo, sem o "Pôr ›" do que não é dela.
 - `fimDoAno` (#251, também a 1280 px): o "Começa em" e o aviso de quando o cargo acaba, com o "hoje" do servidor em 19/12, 20/12, 31/12 e 01/01, na
   congregação, na área e na Geral.
+- `anoSeguinte` (#255 e #256, também a 1280 px): o cargo posto para 01/01 com quem começa e quando, nas fichas, nos acessos, nos cargos vagos e no
+  painel, e o "Começa em" de hoje; e os termos dos dois anos nas três listas, com o ano em cada linha (com um ano só, a tela de sempre).
 - `cargosDaGeral` (#242, também a 1280 px): os 16 cargos da Geral vagos, o "Preencher o cargo" com "Começa em 01/01", o pedido que sai, a recusa de quem não
   tem as Permissões da Geral e os perfis só para ler, com o papel de onde vem o acesso.
 - `resto`: os meus termos de posse (a tela da Minha vida, montada pelo mesmo `montarMeuAcesso` da casca); "A área" da ficha da

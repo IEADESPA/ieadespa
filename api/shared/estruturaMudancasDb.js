@@ -109,7 +109,8 @@ async function aplicarFechamento(t, mu, { exceto, via }) {
   if (!y || !y.Ativa) return naoAplicada(t, mu, "A congregação que ia receber não está mais aberta.");
   const r = await rq().input("x", sql.Int, mu.congregacaoId).input("y", sql.Int, mu.recebeId).input("d", sql.Date, mu.em).input("por", sql.Int, mu.porMembroId)
     .input("mu", sql.Int, mu.mudancaId).input("motivo", sql.NVarChar(500), MOTIVO_DO_FECHAMENTO).query(`
-      DECLARE @movidos TABLE (MembroId INT PRIMARY KEY), @enderecos TABLE (PedidoId INT, PedidoPor INT);
+      DECLARE @movidos TABLE (MembroId INT PRIMARY KEY);
+      DECLARE @enderecos TABLE (PedidoId INT, PedidoPor INT);
       DECLARE @pontos INT, @cargos INT, @acessos INT, @transferencias INT, @pedidos INT, @cultos INT, @bairros INT;
       -- todos os do rol passam de uma vez, com a ficha inteira (o ponto de culto passa junto, então a ligação com ele fica); quem saiu do rol fica
       UPDATE m SET CongregacaoId = @y OUTPUT INSERTED.MembroId INTO @movidos FROM MembroReferencia m WHERE m.CongregacaoId = @x AND ${ROL};

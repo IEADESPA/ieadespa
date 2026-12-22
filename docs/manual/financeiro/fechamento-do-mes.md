@@ -29,10 +29,10 @@ que espera o seu voto (**Todas**, **Entradas**, **Despesas**); a nota aberta mos
 ### A despesa da congregação
 
 A despesa entra na fila no dia em que a Geral paga ou repõe, e conta no mês desse dia. Ao abrir, o conselheiro vê quem
-cadastrou, quem aceitou e quem pagou, a **nota** e o **comprovante** (toque para abrir), e o caixa da congregação antes e
-depois. As duas respostas são as mesmas: **Conferi: está certa** ou **Tem um problema**.
+pagou, quem aceitou, o caixa da congregação antes e depois, a **nota** e o **comprovante** (**Abrir**). As duas respostas:
+**Conferi: está certa** ou **Achei um problema** (no celular, **Problema**).
 
-- **Quem aceitou ou pagou a despesa** não a confere.
+- **Quem cadastrou, aceitou, autorizou ou pagou a despesa** não a confere.
 - **Sem a nota, ninguém confere:** a linha diz **"falta a nota: espera para conferir"**. Quando a nota chega
   ([despesas-da-congregacao.md](despesas-da-congregacao.md), "A nota que faltou"), a despesa entra na conferência.
 - **A despesa sem a nota não segura o mês:** o fechamento final avisa **"1 despesa sem a nota"**, e o mês fecha assim mesmo,

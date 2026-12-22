@@ -44,6 +44,7 @@ function montar({ permissoes = ["consagracoes", "afm"], gerais = ["consagracoes"
     "GET catalogos/tiposConsagracao": { corpo: TIPOS },
     "GET turmas-batismo": { corpo: [] },
     "GET candidatos-batismo": { corpo: [] },
+    "GET meses-batismo": { corpo: { sucesso: true, meses: [5, 10], texto: "maio e outubro", ...(gerais.includes("consagracoes") ? { foraDosMeses: [] } : {}) } },
     "GET esteira-consagracao/reunioes-cli": { corpo: R.reunioesCLI },
     "GET cerimonias-consagracao": { corpo: R.cerimonias },
     "GET afm/catalogos": { corpo: { sucesso: true, niveis: [], motivosAceitos: [], motivosVedados: [] } },
@@ -471,6 +472,39 @@ async function prova() {
     ok(/<option value="MAGNA_AFM">Sessão Magna da AFM \(trimestral — conta para a CLI e para a Academia\)<\/option>/.test(html), "o rótulo da Sessão Magna não fala mais do Seminário (Art. 70 §1º)");
   }
 
+  console.log("== os meses do batismo (#247) ==");
+  {
+    const marcados = (a) => todos(a, "batismoMesesOpcoes").filter((c) => c.localName === "input" && c.checked).map((c) => Number(c.value));
+    const loc = montar({ permissoes: ["consagracoes"], gerais: [] });
+    loc.g("consAbrirAba")();
+    await loc.ocioso();
+    ok(loc.e("batismoMesesForm").hidden && loc.e("batismoMesesTexto").textContent === "maio e outubro", "a congregação lê os meses e não tem o formulário", loc.e("batismoMesesTexto").textContent);
+    const g = montar();
+    g.g("consAbrirAba")();
+    await g.ocioso();
+    ok(!g.e("batismoMesesForm").hidden && todos(g, "batismoMesesOpcoes").filter((c) => c.localName === "input").length === 12 && marcados(g).join() === "5,10", "a Geral vê os 12 meses, com maio e outubro marcados", marcados(g));
+    const mes = (n) => g.e(`batismoMes_${n}`);
+    g.doc.marcar(mes(5), false); g.doc.marcar(mes(10), false);
+    g.limparRegistro();
+    await g.g("salvarMesesBatismoAcao")();
+    ok(g.api.chamadas.length === 0 && /pelo menos um mês/.test(g.e("resultadoMesesBatismo").textContent), "nenhum mês marcado: avisa e não envia");
+    for (const n of [3, 7, 11]) g.doc.marcar(mes(n), true);
+    g.api.rotas["PUT meses-batismo"] = { corpo: { sucesso: true, mensagem: "Meses do batismo gravados: março, julho e novembro.", meses: [3, 7, 11], texto: "março, julho e novembro",
+      foraDosMeses: [{ dataBatismo: "2027-05-09", local: `Templo Sede ${ATAQUE}` }] } };
+    await g.g("salvarMesesBatismoAcao")();
+    const put = g.api.chamadas.filter((c) => c.metodo === "PUT" && c.caminho === "meses-batismo");
+    ok(put.length === 1 && put[0].corpo.meses.join() === "3,7,11", "envia só os meses marcados", put[0] && put[0].corpo);
+    const aviso = g.e("resultadoMesesBatismo").textContent;
+    ok(g.e("batismoMesesTexto").textContent === "março, julho e novembro" && /09\/05\/2027 \(Templo Sede/.test(aviso) && /continua/.test(aviso), "a tela mostra os meses novos e avisa do batismo que já estava marcado em maio", aviso);
+    semAtaque(g, "meses do batismo");
+    g.api.rotas["PUT meses-batismo"] = { status: 403, corpo: { sucesso: false, mensagem: "Esta função é da administração geral da igreja." } };
+    await g.g("salvarMesesBatismoAcao")();
+    ok(/administração geral/.test(g.e("resultadoMesesBatismo").textContent) && marcados(g).join() === "3,7,11", "recusado: diz o porquê e não perde o que estava marcado");
+    g.api.rotas["GET turmas-batismo"] = { corpo: [{ turmaId: 1, dataBatismo: "2027-05-09", local: "Templo Sede", tipoLocal: "TEMPLO", autorizacaoMesa: false, totalCandidatos: 0, status: "ABERTA" }] };
+    await g.g("carregarTurmasBatismo")();
+    ok(/09\/05\/2027/.test(g.e("resultadoListaTurmasBatismo").textContent), "a lista mostra o mesmo dia do aviso (antes, no horário de Brasília, mostrava o dia anterior)", g.e("resultadoListaTurmasBatismo").textContent);
+  }
+
   console.log("== saída da sessão ==");
   amb.g("limparSessao")();
   ok(amb.e("consListaCEI").innerHTML === "" && amb.e("consCerimoniaDetalhe").hidden && amb.e("consCerimoniaDetalhe").innerHTML === "" && amb.e("consFormParecer").hidden && amb.e("consPainelTaxa").hidden, "saiu: a fila do CEI, o detalhe da cerimônia e os painéis somem");
@@ -483,6 +517,8 @@ const MUTACOES = [
   ["tirar o escape do destino do candidato na cerimônia", ['${escaparHtmlEbd(p.cargoAlvoRotulo || p.cargoAlvo)}${p.modalidade === "OUTRA_CONVENCAO"', '${p.cargoAlvoRotulo || p.cargoAlvo}${p.modalidade === "OUTRA_CONVENCAO"']],
   ["mandar só os presentes (sem a lista de ausentes)", ['{ presentes, ausentes: ausenteIds }', "{ presentes }"]],
   ["mostrar as cerimônias a quem não é do nível geral", ['consEl("consSecaoCerimonias").hidden = !geralPara("consagracoes");', 'consEl("consSecaoCerimonias").hidden = false;']],
+  ["mostrar os meses do batismo a quem não é da Geral", ['document.getElementById("batismoMesesForm").hidden = !geralPara("consagracoes");', 'document.getElementById("batismoMesesForm").hidden = false;']],
+  ["tirar o escape do local no aviso dos meses", ['(${escaparHtmlEbd(t.local)})', '(${t.local})']],
   // Trava 8-A
   ["mostrar a lista da tesouraria a quem não é do nível geral", ['const soTesouraria = !temConsagracoes && geralPara("financeiro");', 'const soTesouraria = !temConsagracoes;']],
   ["tirar o escape do nome na lista da tesouraria", ['<td>${escaparHtmlEbd(t.nome)}</td>', '<td>${t.nome}</td>']]

@@ -109,13 +109,13 @@
     if (!geral && !motivo.trim()) { falha = "Escreva o por quê: a Geral lê."; return; }
     falha = "";
     gravando = true;
-    // o link só vai quando a Geral o muda; fora da Geral, o que vai é o pedido, com o porquê
+    // o link só vai quando a Geral o muda; fora da Geral, o que vai é o pedido, com o porquê e a ficha que estava na tela (se ela mudou enquanto isso, 409)
     const foiGeral = geral;
     const corpo = { endereco: endereco.trim(), bairroId, cep: cep.trim(), telefone: telefone.trim(),
-      ...(!foiGeral ? { motivo: motivo.trim() } : mudandoLink ? { mapsUrl: link.trim() } : {}) };
+      ...(!foiGeral ? { motivo: motivo.trim(), visto: { endereco: form.endereco, bairroId: form.bairroId, bairro: form.bairro, cep: form.cep, telefone: form.telefone } } : mudandoLink ? { mapsUrl: link.trim() } : {}) };
     const r = await pedir(`/estrutura-agenda/${foiGeral ? "endereco" : "pedir-endereco"}/${c.id}`, { metodo: "POST", corpo });
     gravando = false;
-    // 409: outra pessoa da congregação já mandou; a tela abre de novo com o pedido que espera
+    // 409: outra pessoa da congregação já mandou, ou a Geral mudou a ficha; a tela abre de novo com o de agora
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); if (r.status === 409) tentativa += 1; return; }
     ponte().avisar(foiGeral ? `Guardado. O site de ${c.nome} muda sozinho.` : "Pedido mandado. A Secretaria Geral responde, e você vê aqui.", "sucesso");
     tentativa += 1;

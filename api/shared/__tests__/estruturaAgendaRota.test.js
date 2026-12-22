@@ -19,11 +19,11 @@ jest.mock("../estruturaAgendaDb", () => ({
   pedir: jest.fn(async () => ({ status: 201, body: { sucesso: true } })),
   acrescentar: jest.fn(async () => ({ status: 201, body: { sucesso: true } })),
   mudarAcrescentado: jest.fn(async () => ({ status: 200, body: { sucesso: true } })),
-  mudarEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { status: 200, body: { sucesso: true } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Congregação não encontrada." } } })),
   formEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { bairroId: 4, mapsUrl: null, podeMudarLink: false } : null))
 }));
 // o pedido de mudança do endereço (#222): fora da Geral, o endereço só se SUGERE
 jest.mock("../estruturaEnderecoPedidosDb", () => ({
+  mudarEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { status: 200, body: { sucesso: true } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Congregação não encontrada." } } })),
   pedir: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { status: 201, body: { sucesso: true, pedidoId: 9 } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Congregação não encontrada." } } })),
   responder: jest.fn(async () => ({ status: 200, body: { sucesso: true, estado: "ACEITO" } })),
   pendentes: jest.fn(async () => [{ id: 9 }]),
@@ -129,7 +129,7 @@ describe("o endereço e o contato (F2)", () => {
     expect(chamadas()).toBe(0);
     const g = await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.geral(), corpo });
     expect(g.res.status).toBe(200);
-    expect(db.mudarEndereco.mock.calls[0].slice(1, 4)).toEqual([expect.objectContaining({ permissoes: ["estrutura"] }), 2, corpo]);
+    expect(endDb.mudarEndereco.mock.calls[0].slice(1, 4)).toEqual([expect.objectContaining({ permissoes: ["estrutura"] }), 2, corpo]);
   });
   test("a congregação e a área MANDAM O PEDIDO (#222), com a VISÃO delas; a de fora: o mesmo 404", async () => {
     const corpo = { endereco: "Rua Oito, 12", bairroId: 4, motivo: "Mudamos de casa" };
@@ -138,7 +138,7 @@ describe("o endereço e o contato (F2)", () => {
     }
     expect(endDb.pedir.mock.calls[0].slice(1, 4)).toEqual([expect.objectContaining({ permissoes: ["estrutura"] }), 2, corpo]);
     expect((await chamar({ metodo: "POST", acao: "pedir-endereco", id: "3", token: tok.local(), corpo })).res.status).toBe(404);
-    expect(db.mudarEndereco).not.toHaveBeenCalled();
+    expect(endDb.mudarEndereco).not.toHaveBeenCalled();
   });
   test("o pedido: sem a permissão, o id malformado ou o corpo lixo, recusa sem ir ao banco; a Geral responde", async () => {
     expect((await chamar({ metodo: "POST", acao: "pedir-endereco", id: "2", token: tok.semEstrutura(), corpo: {} })).res.status).toBe(403);
@@ -181,7 +181,7 @@ describe("o link do Google Maps da igreja (r37-endereco: NÃO há alfinete; só 
     const corpo = { endereco: "Rua Sete, 410", bairroId: 4, mapsUrl: "https://www.google.com/maps/@-6.0675,-49.9034,17z" };
     const c = await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.geral(), corpo });
     expect(c.res.status).toBe(200);
-    expect(db.mudarEndereco.mock.calls[0][3]).toEqual(corpo);
+    expect(endDb.mudarEndereco.mock.calls[0][3]).toEqual(corpo);
   });
   test("o formulário do endereço (GET): a congregação no alcance, 200 sem cache; a de fora e a que não existe, o mesmo 404", async () => {
     const ok = await chamar({ acao: "endereco", id: "2", token: tok.local() });

@@ -446,6 +446,16 @@ async function buscarPorId(pool, config, id) {
   return result.recordset[0] ? paraJson(config, result.recordset[0]) : null;
 }
 
+// O endereço da congregação vai ao site e é da Estrutura (#222, 22/12/2026): aqui também, só a Geral com a permissão "estrutura". A tela manda todos os campos
+// da linha; só conta como mudança o que vem diferente do que está gravado.
+async function mudaOEndereco(pool, config, dados) {
+  const campos = ["endereco", "bairro", "cidade", "estado", "cep"].filter((k) => dados && dados[k] !== undefined);
+  if (!campos.length) return false;
+  const id = auth.idDeRota(dados.id);
+  const antes = (id && await buscarPorId(pool, config, id)) || {};
+  return campos.some((k) => (dados[k] === null ? "" : dados[k]) !== (antes[k] ?? ""));
+}
+
 async function listar(pool, config) {
   const result = await pool.request().query(`SELECT * FROM ${config.tabela}`);
   const itens = result.recordset.map(linha => paraJson(config, linha));
@@ -531,7 +541,7 @@ module.exports = comConflito(async function (context, req) {
   // ESCRITA: só o nível GERAL (papel Global com escopo de todas as congregações). Antes bastava a permissão "pessoas" — um Dirigente de Congregação renomeava ou
   // desativava congregações, áreas e departamentos de toda a igreja. A permissão de cada catálogo continua exigida (financeiro, disciplina, mediacao, permissoes).
   const usuario = exigirGeral(req, context, config.permissao || "pessoas");
-  if (!usuario) return;
+  if (!usuario || (catalogoNome === "congregacoes" && method === "POST" && await mudaOEndereco(pool, config, req.body) && !exigirGeral(req, context, "estrutura"))) return;
 
   if (method === "POST") {
     const dados = req.body || {};

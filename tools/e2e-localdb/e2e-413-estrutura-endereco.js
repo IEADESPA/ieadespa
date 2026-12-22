@@ -108,6 +108,9 @@ async function principal() {
   for (let i = 0; i < 2; i++) await L.aplicarMigracao(225);
   ok(await escalar("SELECT COUNT(*) FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.EstruturaEnderecoPedidos') AND name IN (N'UX_EstruturaEnderecoPedidos_Aberto', N'IX_EstruturaEnderecoPedidos_Congregacao')") === 2
     && await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'ENDERECO_PEDIDO_RESPONDIDO'") === 1, "a tabela, os dois índices e uma regra de aviso só");
+  ok(await escalar(`SELECT COUNT(*) FROM sys.foreign_keys fk JOIN sys.foreign_key_columns fc ON fc.constraint_object_id = fk.object_id
+    WHERE fk.parent_object_id = OBJECT_ID(N'dbo.EstruturaEnderecoPedidos') AND fk.referenced_object_id = OBJECT_ID(N'dbo.MembroReferencia')
+      AND COL_NAME(fc.parent_object_id, fc.parent_column_id) IN (N'PedidoPor', N'RespondidoPor')`) === 2, "quem pediu e quem respondeu têm a chave estrangeira por onde o juntar fichas os alcança");
   console.log("== a migração 413 ==");
   ok(await escalar(`SELECT COUNT(*) FROM sys.columns WHERE (object_id = OBJECT_ID(N'dbo.Congregacoes') AND name = N'BairroId')
     OR (object_id = OBJECT_ID(N'dbo.ExtensoesTenda') AND name IN (N'EnderecoAntes', N'EnderecoMudouEm', N'EncerraEm', N'EncerradoPor'))`) === 5, "as colunas novas");
@@ -236,6 +239,83 @@ async function principal() {
   ok(r.status === 409 && /bairro/.test(r.body.mensagem) && await escalar("SELECT Estado FROM EstruturaEnderecoPedidos WHERE PedidoId = @p", { p: pBairro }) === "PENDENTE", "o bairro do pedido saiu da lista: 409, e o pedido continua esperando", JSON.stringify(r.body));
   await q("UPDATE Bairros SET Ativo = 1 WHERE BairroId = @b", { b: BVN });
   await q("DELETE FROM EstruturaEnderecoPedidos WHERE PedidoId = @p", { p: pBairro });
+
+  // ---------- o pedido vale só para o que quem pediu mudou (o portão de 22/12) ----------
+  {
+    console.log("== a Geral muda a ficha com o pedido esperando ==");
+    const base = { endereco: "Rua do Monte, 2", bairroId: BVN, cep: "", telefone: "(94) 99100-0801" };
+    const fichaMs = () => um("SELECT Endereco, BairroId, Cep, Telefone FROM Congregacoes WHERE CongregacaoId = @id", { id: ms });
+    const estadoDe = (p) => um("SELECT Estado, RespondidoPor, CASE WHEN RespondidoEm IS NULL THEN 0 ELSE 1 END AS TemData FROM EstruturaEnderecoPedidos WHERE PedidoId = @p", { p });
+    const direto = (x) => G("geral", "POST", "endereco", ms, { ...base, ...x });
+    const pedeMs = async (x) => (await G("area", "POST", "pedir-endereco", ms, { ...base, ...x, motivo: PORQUE })).body.pedidoId;
+    const naLista = async (p) => ((await G("geral", "GET", "pedidos")).body.enderecos || []).find((x) => x.id === p);
+    ok((await direto({})).status === 200, "o ponto de partida de Monte Sião");
+    // só o telefone: o endereço e o CEP que a Geral corrigiu ficam
+    let p = await pedeMs({ telefone: "(94) 99100-0802" });
+    ok((await direto({ endereco: "Avenida Corrigida pela Geral, 500", cep: "68515-500" })).status === 200, "pedido só do telefone; a Geral corrige o endereço e o CEP direto");
+    let l = await naLista(p);
+    ok(l && l.sugerido.endereco === "Avenida Corrigida pela Geral, 500" && l.sugerido.cep === "68515-500" && l.sugerido.telefone === "(94) 99100-0802" && l.hoje.telefone === "(94) 99100-0801",
+      "na lista, o pedido só difere de hoje no telefone", JSON.stringify(l));
+    r = await G("area", "GET", "endereco", ms);
+    ok(r.body.pedido && r.body.pedido.endereco === "Avenida Corrigida pela Geral, 500" && r.body.pedido.telefone === "(94) 99100-0802", "e na ficha de quem pediu também", JSON.stringify(r.body.pedido));
+    r = await G("geral", "POST", "responder-endereco", p, { aceitar: true });
+    let f = await fichaMs();
+    ok(r.status === 200 && f.Endereco === "Avenida Corrigida pela Geral, 500" && f.Cep === "68515-500" && f.Telefone === "(94) 99100-0802", "aceito: só o telefone muda", JSON.stringify([r.body, f]));
+    // o campo pedido mudou depois: o aceite não grava calado
+    await direto({});
+    p = await pedeMs({ endereco: "Rua Pedida, 9" });
+    await direto({ endereco: "Rua Corrigida, 99" });
+    r = await G("geral", "POST", "responder-endereco", p, { aceitar: true });
+    ok(r.status === 409 && /a ficha mudou depois deste pedido: o endereço/i.test(r.body.mensagem) && (await fichaMs()).Endereco === "Rua Corrigida, 99" && (await estadoDe(p)).Estado === "PENDENTE",
+      "o endereço pedido mudou depois: 409, nada gravado, o pedido continua esperando", JSON.stringify(r.body));
+    ok((await escalar("SELECT COUNT(*) FROM Notificacoes WHERE ReferenciaTabela = N'EstruturaEnderecoPedidos' AND ReferenciaId = @p", { p })) === 0, "e ninguém é avisado de nada");
+    l = await naLista(p);
+    ok(l && l.hoje.endereco === "Rua Corrigida, 99" && l.sugerido.endereco === "Rua Pedida, 9", "a lista mostra o de hoje, já mudado, e o pedido", JSON.stringify(l));
+    const visto = l ? l.hoje : { ...base, bairro: null };
+    await direto({ endereco: "Rua Corrigida de Novo, 100" });
+    r = await G("geral", "POST", "responder-endereco", p, { aceitar: true, visto });
+    ok(r.status === 409 && (await fichaMs()).Endereco === "Rua Corrigida de Novo, 100", "conferiu, mas a ficha mudou outra vez: 409", JSON.stringify(r.body));
+    for (const lixo of L.LIXO) {
+      for (const v of [lixo, { ...visto, endereco: lixo }, { ...visto, bairroId: lixo }]) {
+        r = await G("geral", "POST", "responder-endereco", p, { aceitar: true, visto: v });
+        ok([400, 409].includes(r.status), `lixo no que a Geral viu: nunca 500 nem aceite (${JSON.stringify(lixo === undefined ? "undefined" : lixo).slice(0, 30)})`, r.status);
+      }
+    }
+    r = await G("geral", "POST", "responder-endereco", p, { aceitar: true, visto: ((await naLista(p)) || {}).hoje });
+    ok(r.status === 200 && (await fichaMs()).Endereco === "Rua Pedida, 9", "conferido o de hoje, a Geral decide de novo e o pedido vale", JSON.stringify(r.body));
+    // a mudança direta que já fez o que foi pedido
+    await direto({});
+    p = await pedeMs({ endereco: "Rua Atendida, 7", telefone: "(94) 99100-0803" });
+    await direto({ endereco: "Rua Atendida, 7" });
+    ok((await estadoDe(p)).Estado === "PENDENTE", "a Geral faz só uma parte do pedido: ele continua esperando");
+    await direto({ endereco: "Rua Atendida, 7", cep: "68515-700", telefone: "94991000803" });
+    let e = await estadoDe(p);
+    ok(e.Estado === "ACEITO" && e.RespondidoPor === M.joao && e.TemData === 1, "a ficha ficou igual ao pedido: ele se encerra como atendido", JSON.stringify(e));
+    avisos = await q(AVISOS, { m: M.davi, p });
+    ok(avisos.length === 1 && /mudou/.test(avisos[0].Titulo), "e quem pediu é avisado uma vez", JSON.stringify(avisos));
+    ok(!(await naLista(p)) && (await G("area", "GET", "endereco", ms)).body.pedido === null, "sai da lista da Geral e da ficha");
+    ok(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaEnderecoPedidos' AND RegistroId = @p AND JSON_VALUE(DadosDepois, '$.estado') = N'ACEITO'", { p }) === 1, "com a trilha");
+    // quem pede com a ficha antiga na tela
+    const deHoje = async () => { const x = (await G("area", "GET", "endereco", ms)).body; return { endereco: x.endereco, bairroId: x.bairroId, bairro: x.bairro, cep: x.cep, telefone: x.telefone }; };
+    const antiga = await deHoje();
+    await direto({ endereco: "Rua Nova da Geral, 1" });
+    r = await G("area", "POST", "pedir-endereco", ms, { ...base, endereco: antiga.endereco, telefone: "94991000809", motivo: PORQUE, visto: antiga });
+    ok(r.status === 409 && /mudou enquanto/.test(r.body.mensagem), "a ficha mudou enquanto a área escrevia: 409, para o endereço velho não virar pedido", JSON.stringify(r.body));
+    r = await G("area", "POST", "pedir-endereco", ms, { ...base, endereco: "Rua Nova da Geral, 1", telefone: "94991000809", motivo: PORQUE, visto: await deHoje() });
+    ok(r.status === 201, "com a ficha de agora na tela, o pedido vai", JSON.stringify(r.body));
+    // o fechamento trava a congregação e depois os pedidos; o aceite segue a mesma ordem (antes, o erro 1205)
+    console.log("== o aceite e o fechamento ao mesmo tempo ==");
+    await q("DELETE FROM EstruturaEnderecoPedidos WHERE CongregacaoId = @id AND Estado = N'PENDENTE'", { id: ms });
+    p = await pedeMs({ endereco: "Rua da Corrida, 5" });
+    const fechamento = q(`BEGIN TRAN;
+      DECLARE @n INT = (SELECT COUNT(*) FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId = @c);
+      WAITFOR DELAY '00:00:12';
+      UPDATE EstruturaEnderecoPedidos SET Estado = N'RECUSADO', MotivoRecusa = N'fechou E2E413', RespondidoEm = SYSUTCDATETIME() WHERE CongregacaoId = @c AND Estado = N'PENDENTE';
+      COMMIT;`, { c: ms }).then(() => "ok", (x) => String(x && x.message));
+    par = await disparar([{ rota: ROTA, quem: "geral", acao: "responder-endereco", id: String(p), corpo: { aceitar: true } }]);
+    const comoFoi = await fechamento;
+    ok(comoFoi === "ok" && par[0].status === 409, "o fechamento vale e o aceite recebe 409 (já respondido), sem impasse", JSON.stringify([comoFoi, par]));
+  }
 
   // ---------- o link do Google Maps: só a Geral ----------
   console.log("== o link do Google Maps (só a Geral; sem alfinete) ==");

@@ -35,7 +35,10 @@ endereço, o bairro (da lista da cidade), o CEP, o telefone e como o site mostra
   Nada muda na ficha nem no site até a resposta. Só um pedido por vez.
 - **A Geral responde** em Agenda padrão, "Pedidos de mudança", com o endereço de hoje e o sugerido lado a lado. A ficha
   também avisa ("Ver o pedido"). Aceito, a ficha e o site mudam. Para recusar, ela escreve o motivo.
-- **Quem pediu recebe um aviso** no sino, com a resposta.
+- **O pedido vale só para o que foi mudado.** Se pediram só o telefone, o endereço fica como estiver no dia da resposta. Se
+  a Geral mudou o mesmo campo depois do pedido, o sistema avisa e mostra o de hoje, e ela decide de novo.
+- **Se a Geral mudar direto na ficha** o que foi pedido, o pedido se encerra sozinho, como atendido.
+- **Quem pediu recebe um aviso** no sino, com a resposta. Se a congregação fechar antes, também.
 
 Exemplo: a Congregação Vila Exemplo mudou de casa. A secretária escreve a rua nova e o porquê e manda o pedido. A Geral
 confere, aceita e muda também o link do Google Maps, porque o lugar no mapa não muda junto.

@@ -139,7 +139,7 @@ export interface PedidoDaGeral {
   readonly pedidoEm: string | null;
 }
 /** o endereço da congregação num pedido de mudança (#222): o de hoje e o sugerido */
-export interface EnderecoNoPedido { readonly endereco: string | null; readonly bairro: string | null; readonly cep: string | null; readonly telefone: string | null }
+export interface EnderecoNoPedido { readonly endereco: string | null; readonly bairroId: number | null; readonly bairro: string | null; readonly cep: string | null; readonly telefone: string | null }
 export interface PedidoDeEndereco {
   readonly id: number;
   readonly congregacao: PedidoDaGeral["congregacao"];

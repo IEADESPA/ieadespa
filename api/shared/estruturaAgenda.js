@@ -282,10 +282,28 @@ function validarPedidoDeEndereco(b) {
   if (!motivo) return { erro: `Escreva o por quê (a Geral lê; até ${LIMITE_MOTIVO} letras).` };
   return { ...x, motivo };
 }
-// o endereço pedido é o que já está na ficha (a linha de Congregacoes)? O CEP e o telefone, pelos números
+// Os campos que diferem entre dois endereços { endereco, bairroId, bairro, cep, telefone }: o CEP e o telefone, pelos números; o bairro, pela lista (o
+// escrito à mão, de antes da lista, pelo nome)
 const soNumeros = (v) => String(v || "").replace(/\D/g, "");
-const mesmoEndereco = (hoje, x) => String(hoje.Endereco || "").trim() === x.endereco && Number(hoje.BairroId || 0) === x.bairroId
-  && soNumeros(hoje.Cep) === soNumeros(x.cep) && soNumeros(hoje.Telefone) === soNumeros(x.telefone);
+const NOME_DO_CAMPO = { endereco: "o endereço", bairro: "o bairro", cep: "o CEP", telefone: "o telefone" };
+const COMPARAVEL = { endereco: (x) => String(x.endereco || "").trim(), bairro: (x) => (x.bairroId ? `#${x.bairroId}` : String(x.bairro || "").trim().toLowerCase()),
+  cep: (x) => soNumeros(x.cep), telefone: (x) => soNumeros(x.telefone) };
+const camposDoEndereco = (de, para) => Object.keys(COMPARAVEL).filter((k) => COMPARAVEL[k](de) !== COMPARAVEL[k](para));
+// O pedido vale SÓ para os campos que quem pediu mudou (o portão de 22/12): `antes` é a ficha na hora do pedido, `hoje` a de agora. `vale` é a ficha com o
+// pedido aceito; `mudou`, os campos pedidos que a Geral alterou depois do pedido (ela confere antes de aceitar); `atendido`, a ficha já está como pediram.
+function lerPedidoDeEndereco({ antes, hoje, pedido }) {
+  const campos = camposDoEndereco(antes, pedido), faltam = camposDoEndereco(hoje, pedido), depois = camposDoEndereco(antes, hoje);
+  const vale = { endereco: hoje.endereco, bairroId: hoje.bairroId, bairro: hoje.bairro, cep: hoje.cep, telefone: hoje.telefone };
+  for (const k of campos) { vale[k] = pedido[k]; if (k === "bairro") vale.bairroId = pedido.bairroId; }
+  return { campos, mudou: campos.filter((k) => faltam.includes(k) && depois.includes(k)), atendido: !campos.some((k) => faltam.includes(k)), vale };
+}
+// a ficha que a pessoa via na tela quando mandou o pedido ou a resposta (opcional): a gravação confere se ela ainda é a de agora
+function validarVisto(v) {
+  if (v === undefined) return { visto: null };
+  const ok = objeto(v) && ["endereco", "bairro", "cep", "telefone"].every((k) => v[k] === null || typeof v[k] === "string") && (v.bairroId === null || Number.isInteger(v.bairroId));
+  return ok ? { visto: v } : { erro: "Pedido inválido." };
+}
+const fichaMudouDepois = (mudou) => `A ficha mudou depois deste pedido: ${mudou.map((k) => NOME_DO_CAMPO[k]).join(", ")}. Confira o de hoje e o pedido, e responda de novo.`;
 
 // O lugar da igreja (r37-endereco, a observação dele de 08/12): NÃO há alfinete; é o link do Google Maps, que só a Geral põe. O lugar (latitude e
 // longitude) sai do próprio link, pelo mesmo jeito do Território (shared/territorio.interpretarPonto: o pino exato "!3d…!4d…" vale mais que o centro
@@ -461,6 +479,6 @@ module.exports = {
   DIAS, DIAS_MIN, QUAIS, PARA_QUEM, OQUES, REPETES, NOME_ALTERNATIVO,
   dataValida, somaDias, diaDaSemana, domingosDoMes, qualDomingo, rotuloQual, proximoDomingo, horaValida, horaBr, hhmm, artigo,
   versaoNaData, cultosDaIgreja, aplicarMudancas, domingosDaIgreja, proximaCeiaAvulsa,
-  validarCulto, validarDomingos, validarCeia, validarPedido, validarAcrescentado, validarEndereco, validarPedidoDeEndereco, mesmoEndereco, SO_A_GERAL_MUDA_O_ENDERECO, validarLinkDoMapa, oQueMudouNoEndereco,
+  validarCulto, validarDomingos, validarCeia, validarPedido, validarAcrescentado, validarEndereco, validarPedidoDeEndereco, camposDoEndereco, lerPedidoDeEndereco, validarVisto, fichaMudouDepois, SO_A_GERAL_MUDA_O_ENDERECO, validarLinkDoMapa, oQueMudouNoEndereco,
   resumoDoPedido, etiquetaDoPedido, textoDoRepete, textoDoCulto, mudancasDoRascunho, textoDoSite, textosDasIgrejas, cultosDaFicha
 };

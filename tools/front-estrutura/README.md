@@ -39,7 +39,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
 - `outras`: o "Sem área"; o 4º número e a causa dos cargos vagos; a legenda, os atalhos, a camada "Pontos de culto" e os 5
   bairros do mapa; os cultos acrescentados nos pedidos da agenda.
 - `endereco` (#222): a congregação e a área pedem a mudança do endereço (o porquê, a prévia com o de hoje, a última recusa, nunca a gravação
-  direta); a Geral abre o pedido pela ficha, vê o de hoje e o sugerido, aceita ou recusa com o motivo.
+  direta); a Geral abre o pedido pela ficha, vê o de hoje e o sugerido, aceita ou recusa com o motivo; se a ficha
+  mudou depois do pedido, o primeiro "Aceitar" não vale. No notebook, também o atalho "Pedir mudança ›" do resumo da ficha.
 - `resto`: os meus termos de posse (a tela da Minha vida, montada pelo mesmo `montarMeuAcesso` da casca); "A área" da ficha da
   área; "O que vai acontecer" da área nova; o painel dos três níveis sem corte; a prévia dos próximos meses dos domingos.
 - `inventario` (o que o portão do PR #190 achou a mais): a virada do ano (o 4º número e "O que vai acontecer"); o painel de

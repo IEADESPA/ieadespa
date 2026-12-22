@@ -22,6 +22,7 @@ const { congregacaoNoAlcance } = require("./estruturaIgrejasDb");
 const { moverDeArea } = require("./estruturaAreasDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { avisarQuemPediu } = require("./estruturaEnderecoPedidosDb");
 
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
 const E_MEMBRO = "m.SituacaoMembro IN (N'EM_COMUNHAO', N'SEM_COMUNHAO', N'ARROLAMENTO')";
@@ -108,7 +109,7 @@ async function aplicarFechamento(t, mu, { exceto, via }) {
   if (!y || !y.Ativa) return naoAplicada(t, mu, "A congregação que ia receber não está mais aberta.");
   const r = await rq().input("x", sql.Int, mu.congregacaoId).input("y", sql.Int, mu.recebeId).input("d", sql.Date, mu.em).input("por", sql.Int, mu.porMembroId)
     .input("mu", sql.Int, mu.mudancaId).input("motivo", sql.NVarChar(500), MOTIVO_DO_FECHAMENTO).query(`
-      DECLARE @movidos TABLE (MembroId INT PRIMARY KEY);
+      DECLARE @movidos TABLE (MembroId INT PRIMARY KEY), @enderecos TABLE (PedidoId INT, PedidoPor INT);
       DECLARE @pontos INT, @cargos INT, @acessos INT, @transferencias INT, @pedidos INT, @cultos INT, @bairros INT;
       -- todos os do rol passam de uma vez, com a ficha inteira (o ponto de culto passa junto, então a ligação com ele fica); quem saiu do rol fica
       UPDATE m SET CongregacaoId = @y OUTPUT INSERTED.MembroId INTO @movidos FROM MembroReferencia m WHERE m.CongregacaoId = @x AND ${ROL};
@@ -130,6 +131,7 @@ async function aplicarFechamento(t, mu, { exceto, via }) {
       WHERE CongregacaoId = @x AND Estado = N'PENDENTE';
       SET @pedidos = @@ROWCOUNT;
       UPDATE EstruturaEnderecoPedidos SET Estado = N'RECUSADO', MotivoRecusa = @motivo, RespondidoPor = @por, RespondidoEm = SYSUTCDATETIME()
+      OUTPUT INSERTED.PedidoId, INSERTED.PedidoPor INTO @enderecos
       WHERE CongregacaoId = @x AND Estado = N'PENDENTE';
       SET @pedidos += @@ROWCOUNT;
       UPDATE EstruturaCultosAcrescentados SET Ativo = 0, TiradoEm = SYSUTCDATETIME(), TiradoPor = @por WHERE CongregacaoId = @x AND Ativo = 1;
@@ -144,7 +146,8 @@ async function aplicarFechamento(t, mu, { exceto, via }) {
       SELECT (SELECT COUNT(*) FROM @movidos) AS Pessoas,
              (SELECT COUNT(*) FROM @movidos mv JOIN MembroReferencia m ON m.MembroId = mv.MembroId WHERE ${E_MEMBRO}) AS Membros,
              @pontos AS Pontos, @cargos AS Cargos, @acessos AS Acessos, @transferencias AS Transferencias, @pedidos AS Pedidos, @cultos AS Cultos,
-             @bairros AS Bairros;`);
+             @bairros AS Bairros;
+      SELECT PedidoId, PedidoPor FROM @enderecos;`);
   const n = r.recordset[0];
   const resultado = { aplicada: true, pessoas: n.Pessoas, membros: n.Membros, pontos: n.Pontos, cargos: n.Cargos, acessos: n.Acessos,
     transferencias: n.Transferencias, pedidos: n.Pedidos, cultos: n.Cultos, bairros: n.Bairros };
@@ -155,7 +158,11 @@ async function aplicarFechamento(t, mu, { exceto, via }) {
       nomeDoPassado: R.nomeDoPassado({ nome: x.Nome, numero: num(x.Numero), fechadaEm: mu.em }), ...resultado } });
   // os cargos dela acabaram: quem os tinha perde o acesso NA HORA (o bilhete levava a concessão), e o escopo de todos muda de nome
   const sessoesEncerradas = await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto });
-  return { ...resultado, tipo: "FECHAR", sessoesEncerradas };
+  return { ...resultado, tipo: "FECHAR", sessoesEncerradas, enderecosRecusados: r.recordsets[1].map((p) => ({ ...p, CongNome: x.Nome })) };
+}
+// quem pediu a mudança do endereço da que fechou fica sabendo; depois de gravado, e só do que valeu
+async function avisarEnderecosRecusados(pool, feito) {
+  for (const p of (feito && feito.enderecosRecusados) || []) await avisarQuemPediu(pool, p, false, MOTIVO_DO_FECHAMENTO);   // no máximo um: é um pedido esperando por congregação
 }
 
 // ---------- a numeração que desce no dia seguinte ----------
@@ -214,6 +221,7 @@ async function aplicarMudancas(pool, hoje, { log } = {}) {
         return mu.tipo === "AREA" ? aplicarArea(t, mu, { via: "ROTINA" }) : aplicarFechamento(t, mu, { via: "ROTINA" });
       });
       if (feito.pulada) continue;
+      await avisarEnderecosRecusados(pool, feito);
       if (!feito.aplicada) resumo.naoAplicadas += 1;
       else if (feito.tipo === "AREA") resumo.areas += 1;
       else resumo.fechadas += 1;
@@ -338,8 +346,9 @@ async function marcarFechamento(pool, visao, idRota, corpo, hoje) {
   const d = v.dados;
   // fecha hoje: antes, a numeração dos fechamentos de antes desce (se a rotina ainda não passou), para o número de quem fecha ser o de hoje
   if (d.em === hoje) await renumerarAte(pool, hoje);
+  let feito = null;
   try {
-    return await naTransacao(pool, async (t) => {
+    const r = await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
       const lados = (await rq().input("x", sql.Int, id).input("y", sql.Int, d.recebeId).query(`
         SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId IN (@x, @y)`)).recordset;
@@ -358,7 +367,6 @@ async function marcarFechamento(pool, visao, idRota, corpo, hoje) {
       const mudancaId = await marcar(rq, { tipo: "FECHAR", congregacaoId: id, areaDeId: cong.AreaId, recebeId: y.CongregacaoId, em: d.em, por: visao.membroId });
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "FECHAMENTO_MARCADO", usuarioId: visao.membroId || null,
         dadosDepois: { mudancaId, recebeId: y.CongregacaoId, em: d.em, via: conferida.via, ...(antes ? { substituiu: antes } : {}) } });
-      let feito = null;
       if (d.em === hoje) {
         feito = await aplicarFechamento(t, { mudancaId, congregacaoId: id, recebeId: y.CongregacaoId, em: hoje, porMembroId: visao.membroId },
           { exceto: visao.sid, via: "NA_HORA" });
@@ -367,6 +375,8 @@ async function marcarFechamento(pool, visao, idRota, corpo, hoje) {
       if (feito && feito.aplicada) Object.assign(body, { pessoas: feito.pessoas, membros: feito.membros, pontos: feito.pontos, cargos: feito.cargos });
       return { status: 201, body };
     });
+    if (!r.erro) await avisarEnderecosRecusados(pool, feito);
+    return r;
   } catch (e) {
     if (violouUnicidade(e)) return recusa(409, MAIS_DE_UMA);
     throw e;

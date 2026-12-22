@@ -2,8 +2,9 @@
 // Agora: ler exige login (+ a permissão da área nos catálogos internos); escrever exige o nível GERAL.
 let mockConsultas = [];
 let mockErroNoDelete = null;
+let mockLinha = null;   // a linha que o SELECT pelo id acha
 jest.mock("../db", () => ({
-  getPool: async () => ({ request: () => { const r = { input: () => r, query: async (texto) => { mockConsultas.push(texto); if (mockErroNoDelete && /^s*DELETE/.test(texto)) throw mockErroNoDelete; return { recordset: /COUNT\(\*\) AS Total/.test(texto) ? [{ Total: 0 }] : [], rowsAffected: [1] }; } }; return r; } }),
+  getPool: async () => ({ request: () => { const r = { input: () => r, query: async (texto) => { mockConsultas.push(texto); if (mockErroNoDelete && /^s*DELETE/.test(texto)) throw mockErroNoDelete; return { recordset: /COUNT\(\*\) AS Total/.test(texto) ? [{ Total: 0 }] : mockLinha && /WHERE CongregacaoId = @id/.test(texto) ? [mockLinha] : [], rowsAffected: [1] }; } }; return r; } }),
   sql: new Proxy({}, { get: () => () => undefined })
 }));
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), sha256: () => "" }));
@@ -24,7 +25,7 @@ async function chamar(catalogo, { metodo = "GET", tk, corpo = {}, id } = {}) {
   await handler(context, { method: metodo, query: {}, body: corpo, headers: tk ? { "x-auth-token": tk } : {} });
   return context.res;
 }
-beforeEach(() => { mockConsultas = []; });
+beforeEach(() => { mockConsultas = []; mockLinha = null; });
 
 describe("LEITURA", () => {
   test.each(TODOS)("%s: sem sessão -> 401, sem consultar o banco", async (c) => {
@@ -77,6 +78,23 @@ describe("ESCRITA: só o nível GERAL", () => {
   });
   test("o geral sem a permissão do catálogo (ex.: 'financeiro' no plano de contas) também é recusado", async () => {
     expect((await chamar("planoContas", { metodo: "POST", tk: GERAL(["pessoas"]), corpo })).status).toBe(403);
+  });
+  // o portão da #222 (22/12/2026): o endereço vai ao site e é da Estrutura; a Geral só com "pessoas" não o muda pelo catálogo antigo. (Com a #196, o catálogo
+  // recusa o endereço de todos, com 409.)
+  test("o endereço da congregação pede a permissão 'estrutura' na Geral: sem ela, nada é gravado", async () => {
+    mockLinha = { CongregacaoId: 3, Nome: "Vila Nova", Endereco: "Rua Sete, 410", Bairro: "Centro", Cidade: "Parauapebas", Estado: "PA", Cep: null };
+    const gravou = () => mockConsultas.some((x) => /INSERT|UPDATE/.test(x));
+    for (const campo of [{ endereco: "Rua pelo Catálogo, 9" }, { cep: "68515-900" }, { bairro: "Outro" }, { cidade: "Marabá" }, { estado: "MA" }, { endereco: null }, { endereco: { toString: 1 } }]) {
+      const r = await chamar("congregacoes", { metodo: "POST", tk: GERAL(["pessoas"]), corpo: { id: 3, nome: "Vila Nova", ...campo } });
+      expect([campo, [403, 409].includes(r.status), gravou()]).toEqual([campo, true, false]);
+    }
+    const nova = await chamar("congregacoes", { metodo: "POST", tk: GERAL(["pessoas"]), corpo: { nome: "Nova", endereco: "Rua Um, 1" } });
+    expect([[403, 409].includes(nova.status), gravou()]).toEqual([true, false]);
+  });
+  test("quem só renomeia manda o endereço de hoje junto (a tela manda tudo): não é mudança de endereço", async () => {
+    mockLinha = { CongregacaoId: 3, Nome: "Vila Nova", Endereco: "Rua Sete, 410", Bairro: "Centro", Cidade: "Parauapebas", Estado: "PA", Cep: null };
+    const r = await chamar("congregacoes", { metodo: "POST", tk: GERAL(["pessoas"]), corpo: { id: 3, nome: "Vila Nova II", endereco: "Rua Sete, 410", bairro: "Centro", cidade: "Parauapebas", estado: "PA", cep: null } });
+    expect(r.status).not.toBe(403);
   });
   test("o geral COM a permissão chega à gravação (a porta abre)", async () => {
     const r = await chamar("congregacoes", { metodo: "DELETE", tk: GERAL(["pessoas"]), id: "3" });

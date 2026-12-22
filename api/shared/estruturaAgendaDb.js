@@ -246,25 +246,14 @@ async function formEndereco(pool, visao, congregacaoId) {
   };
 }
 
-// a Geral muda direto; a rota já recusa os outros antes do banco, e aqui de novo
-async function mudarEndereco(pool, visao, congregacaoId, corpo) {
-  if (!ehGeral(visao)) return recusa(403, A.SO_A_GERAL_MUDA_O_ENDERECO);
-  const c = await lerCongregacao(pool, visao, congregacaoId);
-  if (!c) return { erro: NAO_ACHOU };
-  const x = A.validarEndereco(corpo);
-  if (x.erro) return recusa(400, x.erro);
-  const link = Object.prototype.hasOwnProperty.call(corpo, "mapsUrl") ? A.validarLinkDoMapa(corpo.mapsUrl) : null;
-  if (link && link.erro) return recusa(400, link.erro);
-  return naTransacao(pool, (t) => gravarEndereco(t, visao, c.CongregacaoId, x, { link }));
-}
-
-// a gravação do endereço, na transação de quem chama: a mudança direta da Geral e o pedido que ela aceita (`pedidoId` vai na trilha)
-async function gravarEndereco(t, visao, congregacaoId, x, { link = null, pedidoId = null } = {}) {
-  const b = (await new sql.Request(t).input("b", sql.Int, x.bairroId)
-    .query(`SELECT BairroId, Nome, Cidade, UF FROM Bairros WHERE BairroId = @b AND Ativo = 1 AND Cidade = N'Parauapebas' AND UF = N'PA'`)).recordset[0];
-  if (!b) return recusa(400, BAIRRO_FORA_DA_LISTA);
+// a gravação do endereço, na transação de quem chama (shared/estruturaEnderecoPedidosDb.js): a mudança direta da Geral e o pedido que ela aceita (`pedidoId`
+// vai na trilha; o bairro que o pedido não muda fica como está, mesmo fora da lista: `mudaBairro` false)
+async function gravarEndereco(t, visao, congregacaoId, x, { link = null, pedidoId = null, mudaBairro = true } = {}) {
   const antes = (await new sql.Request(t).input("id", sql.Int, congregacaoId).query(`
     SELECT Endereco, Bairro, BairroId, Cidade, Estado, Cep, Telefone, MapsUrl FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId = @id`)).recordset[0];
+  const b = !mudaBairro ? { BairroId: antes.BairroId, Nome: antes.Bairro, Cidade: antes.Cidade, UF: antes.Estado } : (await new sql.Request(t).input("b", sql.Int, x.bairroId)
+    .query(`SELECT BairroId, Nome, Cidade, UF FROM Bairros WHERE BairroId = @b AND Ativo = 1 AND Cidade = N'Parauapebas' AND UF = N'PA'`)).recordset[0];
+  if (!b) return recusa(400, BAIRRO_FORA_DA_LISTA);
   const novo = { endereco: x.endereco, bairroId: b.BairroId, bairro: b.Nome, cidade: b.Cidade, estado: b.UF, cep: x.cep, telefone: x.telefone };
   const rq = new sql.Request(t).input("id", sql.Int, congregacaoId).input("end", sql.NVarChar(300), novo.endereco).input("bairro", sql.NVarChar(150), novo.bairro)
     .input("bairroId", sql.Int, novo.bairroId).input("cidade", sql.NVarChar(150), novo.cidade).input("uf", sql.NVarChar(2), novo.estado)
@@ -691,6 +680,6 @@ async function agendaDasIgrejas(pool, igrejas, hoje) {
 module.exports = {
   lerVersoes, lerCeias, cultosDaCongregacao, conferir, pedir, acrescentar, mudarAcrescentado, cultosDaArea,
   agendaPadrao, salvarCulto, tirarCulto, salvarDomingos, mandar, marcarCeia, desmarcarCeia, pedidosDaGeral, responder,
-  lerCongregacao, naTransacao, ehSede, proximosMeses, agendaDasIgrejas, formEndereco, mudarEndereco,
+  lerCongregacao, naTransacao, ehSede, proximosMeses, agendaDasIgrejas, formEndereco,
   gravarEndereco, CARGO_DE_QUEM_PEDIU
 };

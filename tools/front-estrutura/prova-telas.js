@@ -319,13 +319,15 @@ async function pedidosAgenda(largura) {
 
 // ---------------------------------------------------------------- o endereço: fora da Geral, só o pedido (#222)
 const END = ".sv.estrutura .end";
-async function abreEndereco(nivel, largura, extra) {
+async function abreEndereco(nivel, largura, extra, peloAtalho) {
   const s = await abre(nivel, largura, extra);
   await menu(s.page, nivel === "area" ? "Congregações" : "Ficha da congregação");
   if (nivel === "area") await clicar(s.page, ".sv.estrutura button", "~Vila Nova");
   if (nivel === "geral") await escolherVendo(s.page, ".sv.estrutura", "Vila Nova");
   await s.page.waitForSelector(".sv.estrutura .ficha", { timeout: 10000 }).catch(() => null);
-  await clicar(s.page, ".sv.estrutura .ficha button", largura >= 1000 ? "Endereço e site" : "Endereço");
+  if (peloAtalho) ok(await clicar(s.page, `.sv.estrutura .ficha button[aria-label*="endereço e do contato"], .sv.estrutura .ficha button[aria-label*="endereço e o contato"]`, peloAtalho),
+    `ficha ${largura} (${nivel}): o cartão do endereço tem o atalho "${peloAtalho}"`);
+  else await clicar(s.page, ".sv.estrutura .ficha button", largura >= 1000 ? "Endereço e site" : "Endereço");
   await s.page.waitForSelector(END, { timeout: 10000 }).catch(() => null);
   await calmo(s.page);
   return s;
@@ -348,8 +350,8 @@ async function enderecoPedido(largura) {
     ok(await clicar(s.page, `${END} button`, "~Mandar o pedido à Geral"), `${rot}: manda o pedido`);
     await s.page.waitForSelector(`${END} .hp`, { timeout: 10000 }).catch(() => null);
     const foi = mandou(s.estado, "/estrutura-agenda/pedir-endereco/7");
-    ok(foi.length === 1 && foi[0].corpo && foi[0].corpo.endereco === "Avenida das Mangueiras, 1.250" && foi[0].corpo.motivo === "A congregação mudou de casa no sábado" && !("mapsUrl" in foi[0].corpo),
-      `${rot}: vai o pedido, com o porquê e sem o link`, foi);
+    ok(foi.length === 1 && foi[0].corpo && foi[0].corpo.endereco === "Avenida das Mangueiras, 1.250" && foi[0].corpo.motivo === "A congregação mudou de casa no sábado" && !("mapsUrl" in foi[0].corpo)
+      && foi[0].corpo.visto?.endereco === "Rua Sete, 410", `${rot}: vai o pedido, com o porquê e a ficha que estava na tela, sem o link`, foi);
     ok(mandou(s.estado, "/estrutura-agenda/endereco/7").length === 0, `${rot}: nunca a gravação direta`);
     t = limpo(await textoTela(s.page));
     ok(t.includes("esperando a Geral") && t.includes("Avenida das Mangueiras, 1.250, ao lado") && t.includes("Rua Sete, 410") && t.includes("vale o de hoje"), `${rot}: o de hoje e o pedido, esperando a Geral`, t.slice(0, 700));
@@ -387,6 +389,28 @@ async function enderecoGeral(largura) {
   const nao = mandou(s.estado, "/estrutura-agenda/responder-endereco/71");
   ok(nao.length === 1 && nao[0].corpo.aceitar === false && nao[0].corpo.motivo === "Confira o número da casa", `${rot}: recusa com o motivo`, nao);
   await fecha(s, `${rot} (recusar)`);
+  // a ficha mudou depois do pedido: o primeiro "Aceitar" não vale; a tela traz o de hoje e a Geral decide de novo
+  s = await abreEndereco("geral", largura, { pedidoEndereco: true, fichaMudou: false });
+  await clicar(s.page, `${END} button`, "Ver o pedido ›");
+  await s.page.waitForSelector(".sv.estrutura .pedidos .hp", { timeout: 10000 }).catch(() => null);
+  await clicar(s.page, ".sv.estrutura .pedidos button", "Aceitar");
+  await s.page.waitForFunction(() => /Rua Corrigida pela Geral/.test(document.querySelector(".sv.estrutura .pedidos .hp")?.textContent ?? ""), { timeout: 10000 }).catch(() => null);
+  t = limpo(await s.page.evaluate(() => document.querySelector(".sv.estrutura .pedidos").textContent));
+  ok(t.includes("Rua Corrigida pela Geral, 99") && t.includes("Avenida das Mangueiras, 1.250") && t.includes("A ficha mudou depois deste pedido: o endereço"), `${rot}: a ficha mudou depois: mostra o de hoje, o pedido e o aviso`, t.slice(0, 700));
+  await foto(s, "pedidos-endereco-mudou");
+  await clicar(s.page, ".sv.estrutura .pedidos button", "Aceitar");
+  await calmo(s.page);
+  const duas = mandou(s.estado, "/estrutura-agenda/responder-endereco/71");
+  ok(duas.length === 2 && duas[0].corpo.visto === undefined && duas[1].corpo.visto?.endereco === "Rua Corrigida pela Geral, 99", `${rot}: conferido, o segundo "Aceitar" leva o de hoje que ela viu`, duas);
+  await fecha(s, `${rot} (a ficha mudou)`);
+}
+// o atalho do cartão do endereço, no resumo da ficha (o notebook; no celular a aba é o caminho): a Geral edita, os outros pedem
+async function enderecoAtalho(largura) {
+  for (const [nivel, atalho, botao] of [["local", "Pedir mudança ›", "Mandar o pedido à Geral"], ["area", "Pedir mudança ›", "Mandar o pedido à Geral"], ["geral", "Editar ›", "Guardar"]]) {
+    const s = await abreEndereco(nivel, largura, {}, atalho);
+    ok(await visivel(s.page, `${END} button`, botao), `ficha ${largura} (${nivel}): o atalho abre o endereço com "${botao}"`);
+    await fecha(s, `atalho do endereço ${largura} (${nivel})`);
+  }
 }
 
 // ---------------------------------------------------------------- o meu acesso (Minha vida), a ficha da área e a área nova
@@ -800,6 +824,7 @@ async function notebook() {
   await fim(s, "notebook (áreas)");
   await enderecoPedido(L);
   await enderecoGeral(L);
+  await enderecoAtalho(L);
 }
 
 rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {

@@ -8,7 +8,8 @@
 //                                                        pedido que espera a Geral e a última recusa (#222)
 // POST /api/estrutura-agenda/endereco/{id}            -> SÓ A GERAL (#222, 22/12/2026): o endereço e o contato { endereco, bairroId, cep, telefone } e o link do Google
 //                                                        Maps ({ mapsUrl }); o site acompanha. De outro nível, 403 antes do banco
-// POST /api/estrutura-agenda/pedir-endereco/{id}      -> a congregação e a área SUGEREM { endereco, bairroId, cep, telefone, motivo }; nada muda até a Geral aceitar
+// POST /api/estrutura-agenda/pedir-endereco/{id}      -> a congregação e a área SUGEREM { endereco, bairroId, cep, telefone, motivo, visto }; nada muda até a Geral
+//                                                        aceitar. "visto" é a ficha que a pessoa via: se ela já mudou, 409
 // POST /api/estrutura-agenda/pedir/{id}               -> o pedido de mudança de um culto do padrão { chave, oQue, novaHora|novoDia|domingo+novoNome, motivo }
 // POST /api/estrutura-agenda/acrescentar/{id}         -> o culto acrescentado { dia, hora, nome, repete } (entra na hora)
 // POST /api/estrutura-agenda/acrescentado/{id}        -> muda um acrescentado (o id é do acrescentado)
@@ -27,7 +28,8 @@
 // POST /api/estrutura-agenda/regra-ceias              -> a regra das ceias gerais { porAno, mesInicial, diaSemana, posicao, hora, onde }: recalcula as datas
 //                                                        futuras (shared/estruturaCeiaRegraDb.js; a regra que vale vem no GET padrao)
 // GET  /api/estrutura-agenda/pedidos                  -> os pedidos que esperam (os dos cultos e, em "enderecos", os de endereço) e os cultos acrescentados na semana
-// POST /api/estrutura-agenda/responder-endereco/{id}  -> aceita (o endereço muda na ficha e no site) ou recusa { aceitar, motivo }
+// POST /api/estrutura-agenda/responder-endereco/{id}  -> aceita (o que foi pedido muda na ficha e no site) ou recusa { aceitar, motivo, visto }. A ficha mudou
+//                                                        depois do pedido: 409, até a Geral mandar em "visto" o de hoje que ela conferiu
 // POST /api/estrutura-agenda/responder/{id}           -> aceita ou recusa { aceitar, motivo }
 // ESCOPO: a permissão "estrutura" (a VISÃO dela) e a congregação no alcance (shared/estruturaAgendaDb.js). A que não existe e a de fora recebem a MESMA
 // resposta (404). Id malformado ou corpo que não é objeto: 400, sem ir ao banco.
@@ -99,7 +101,7 @@ module.exports = async function (context, req) {
     }
     const ATOS = {
       conferir: () => db.conferir(pool, visao, id),
-      endereco: () => db.mudarEndereco(pool, visao, id, corpo),
+      endereco: () => enderecoDb.mudarEndereco(pool, visao, id, corpo),
       pedir: () => db.pedir(pool, visao, id, corpo, hoje),
       acrescentar: () => db.acrescentar(pool, visao, id, corpo),
       acrescentado: () => db.mudarAcrescentado(pool, visao, id, corpo, false),

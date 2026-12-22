@@ -59,16 +59,19 @@
   let motivo = $state("");
   let gravando = $state(false);
   let falha = $state("");
-  $effect(() => { void aberto?.chave; recusando = false; motivo = ""; falha = ""; });
+  // a ficha mudou depois do pedido de endereço (409): a lista abre de novo com o de hoje, e a próxima resposta leva o que a Geral conferiu
+  let conferindo = $state(false);
+  const chaveAberta = $derived(aberto?.chave);
+  $effect(() => { void chaveAberta; recusando = false; motivo = ""; falha = ""; conferindo = false; });
   async function responder(aceitar: boolean) {
     const p = aberto;
     if (!p || gravando) return;
     if (!aceitar && !motivo.trim()) { falha = "Escreva o motivo: a secretaria lê."; return; }
     falha = "";
     gravando = true;
-    const r = await pedir(`/estrutura-agenda/${p.end ? "responder-endereco" : "responder"}/${p.id}`, { metodo: "POST", corpo: aceitar ? { aceitar: true } : { aceitar: false, motivo } });
+    const r = await pedir(`/estrutura-agenda/${p.end ? "responder-endereco" : "responder"}/${p.id}`, { metodo: "POST", corpo: aceitar ? { aceitar: true, ...(p.end && conferindo ? { visto: p.end.hoje } : {}) } : { aceitar: false, motivo } });
     gravando = false;
-    if (!r.ok) { falha = r.mensagem; avisarFalha(r); if (r.status === 409) tentativa += 1; return; }
+    if (!r.ok) { falha = r.mensagem; avisarFalha(r); if (r.status === 409) { conferindo = true; tentativa += 1; } return; }
     ponte().avisar(aceitar && p.end ? `Aceito: o endereço de ${p.congregacao.nome} mudou na ficha e no site.` : aceitar ? `Aceito: só ${p.congregacao.nome} muda, e o site acompanha.` : `Recusado. A secretaria de ${p.congregacao.nome} vê o motivo.`, "sucesso");
     escolhido = null;
     tentativa += 1;

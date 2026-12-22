@@ -479,11 +479,13 @@ export type NivelDoCargo = "CONGREGACAO" | "AREA" | "GERAL";
 export interface PerfilDoCargo {
   readonly cargoId: number; readonly nome: string; readonly nivel: NivelDoCargo; readonly posicoes: number;
   readonly modulos: readonly ModuloDoPerfil[]; readonly pessoas: number;
+  /** o cargo da Geral (#242): o papel de onde vem o acesso (Permissões › Papéis); null nos outros. O perfil dele é só para ler nesta tela */
+  readonly papel: string | null;
   /** o módulo que o cargo só VÊ (o Secretário Geral: o Financeiro; decisão de 09/12/2026): não se liga, a tela diz "só vê" */
   readonly soVe: readonly ModuloDoPerfil[];
 }
 export interface PerfisDosCargos { readonly hoje: string; readonly grupos: readonly { readonly nivel: NivelDoCargo; readonly cargos: readonly PerfilDoCargo[] }[] }
-/** "Quem tem este cargo": GET /api/estrutura/perfis/{cargoId}. `valendo`: o termo aceito (null na Geral, que não passa pelo termo) */
+/** "Quem tem este cargo": GET /api/estrutura/perfis/{cargoId}. `valendo`: o termo aceito; na Geral, desde a posse (null: só a cadeira, o papel não dá acesso) */
 export interface QuemTemOCargo {
   readonly cargo: { readonly cargoId: number; readonly nome: string };
   readonly pessoas: readonly { readonly mandatoId: number; readonly nome: string; readonly rotulo: string; readonly lugar: string; readonly numero: number | null; readonly valendo: boolean | null }[];

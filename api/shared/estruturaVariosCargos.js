@@ -10,9 +10,11 @@
 // A FONTE de acesso é o mandato que vale hoje (o início chegou, o fim não passou, não foi encerrado), com os módulos do perfil do cargo (EstruturaPerfis,
 // migração 430; o acesso sem cargo da F6c, migração 432, com os do cargo escolhido pela Geral). O acesso de verdade é o de shared/acessoPeloCargo.js: o
 // termo aceito e os 90 dias; aqui, "Pôr no cargo" mostra o que cada cargo dá (o termo é o passo seguinte), e "O meu acesso" conta só o que já vale, com o
-// que falta em cada cargo. O cargo da Geral não tem termo e vale para a igreja toda (pela Lideranca, a tela de Permissões).
+// que falta em cada cargo. O cargo da Geral não tem termo e vale para a igreja toda, com os módulos do PAPEL dele (#242, shared/cargosDaGeral.js), o que age e o
+// que só vê.
 const { sql } = require("./db");
 const regras = require("./estrutura");
+const cargosDaGeral = require("./cargosDaGeral");
 const { cargoComLugar } = require("./estruturaAcessosDb");
 
 const MODULOS = ["membros", "financeiro", "estrutura"];
@@ -179,6 +181,12 @@ function fontesDasLinhas(linhas) {
   return porMembro;
 }
 
+// os módulos que os cargos da Geral dão, pelo papel de cada um
+async function modulosDosCargosDaGeral(pool, nomes) {
+  const papeis = nomes.length ? await cargosDaGeral.lerPapeis(pool) : new Map();
+  return (nome) => { const p = papeis.get((cargosDaGeral.doCargo(nome) || {}).papel); return p ? MODULOS.filter((m) => p.modulos.includes(m) || p.soVe.includes(m)) : []; };
+}
+
 // os mandatos que valem hoje das pessoas (os cargos da lista e o acesso sem cargo), com os módulos do perfil
 async function lerFontes(pool, membroIds, hoje) {
   const ids = [...new Set(membroIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
@@ -199,7 +207,11 @@ async function lerFontes(pool, membroIds, hoje) {
       WHERE em.MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje
         AND (ec.Ativo = 1 OR em.PerfilCargoId IS NOT NULL)
       ORDER BY em.MandatoId, p.Modulo`);
-  return fontesDasLinhas(r.recordset);
+  const porMembro = fontesDasLinhas(r.recordset);
+  const daGeral = [...porMembro.values()].flat().filter((f) => f.escopoTipo === "GLOBAL");
+  const modulosDe = await modulosDosCargosDaGeral(pool, daGeral.map((f) => f.cargo));
+  for (const f of daGeral) f.modulos = modulosDe(f.cargo);
+  return porMembro;
 }
 
 // quantas congregações ativas tem cada área
@@ -226,6 +238,8 @@ async function comoFicaDaPosse(pool, visao, alvo, membroId, hoje) {
       SELECT Numero, AreaId FROM Congregacoes WHERE CongregacaoId = @cong;
       SELECT COUNT(*) AS n FROM Congregacoes WHERE AreaId = @area AND Ativa = 1`)).recordsets;
   const cong = (extra[1] && extra[1][0]) || {};
+  const modulosDaNova = prep.lugar.tipo === "GLOBAL" ? (await modulosDosCargosDaGeral(pool, [prep.cargo.nome]))(prep.cargo.nome)
+    : MODULOS.filter((m) => (extra[0] || []).some((x) => x.Modulo === m));
   // o lugar do cargo novo (r36: "Onde: Área 4 · 7 congregações"; na congregação, "Liberdade (nº 31)"; na Geral, a igreja toda)
   const nCongs = Number((extra[2] && extra[2][0] && extra[2][0].n) || 0);
   const onde = prep.lugar.tipo === "GLOBAL" ? "a igreja toda"
@@ -233,7 +247,7 @@ async function comoFicaDaPosse(pool, visao, alvo, membroId, hoje) {
     : `${prep.lugar.nome}${cong.Numero == null ? "" : ` (nº ${cong.Numero})`}`;
   const nova = { mandatoId: 0, escopoTipo: prep.lugar.tipo, escopoId: prep.lugar.id, lugar: prep.lugar.tipo === "GLOBAL" ? "" : prep.lugar.nome,
     numero: cong.Numero == null ? null : Number(cong.Numero), areaId: cong.AreaId == null ? null : Number(cong.AreaId), cargo: prep.cargo.nome, posicoes: prep.cargo.posicoes,
-    posicao: alvo.posicao || 1, ordem: 0, perfil: null, semCargo: false, modulos: MODULOS.filter((m) => (extra[0] || []).some((x) => x.Modulo === m)) };
+    posicao: alvo.posicao || 1, ordem: 0, perfil: null, semCargo: false, modulos: modulosDaNova };
   return { jaTem: { cargos: emOrdem(atuais).map(descreverCargo), onde, ...comoFica(atuais, nova) } };
 }
 

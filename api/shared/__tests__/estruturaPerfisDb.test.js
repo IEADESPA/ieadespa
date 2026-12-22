@@ -25,7 +25,8 @@ jest.mock("../auth", () => ({ revogarSessoesDoMembro: jest.fn(async () => 1), re
 jest.mock("../auditoria", () => ({ registrarAuditoriaNaTransacao: jest.fn(async () => {}) }));
 
 const auth = require("../auth");
-const { salvarPerfil } = require("../estruturaPerfisDb");
+const { salvarPerfil, perfis, quemTem } = require("../estruturaPerfisDb");
+const { modulosDoPapel } = require("../cargosDaGeral");
 
 const pool = { request: () => ({ input() { return this; }, async query(texto) { return mockResponder(texto); } }) };
 const visao = { membroId: 997001 };
@@ -56,10 +57,13 @@ describe("salvarPerfil sem consulta em laço (M-1)", () => {
     expect(mockConsultas.filter((c) => /INSERT INTO EstruturaPerfis/.test(c))).toHaveLength(1);
   });
 
-  test("o cargo da Geral guarda o perfil, mas nenhuma sessão cai", async () => {
+  // #242: o acesso do cargo da Geral é o do papel (Permissões > Papéis, com "permissoes"); aqui basta "estrutura", então aqui ele não muda
+  test("o cargo da Geral não muda por aqui: 409, dizendo onde se muda, e nada se grava", async () => {
     mockRegras[0] = [/FROM EstruturaCargos WITH \(UPDLOCK, HOLDLOCK\)/, [{ CargoId: 9, Nome: "Tesoureiro Geral", Nivel: "GERAL", Posicoes: 1 }]];
     const r = await salvarPerfil(pool, visao, 9, ["membros", "financeiro"], "2026-12-16");
-    expect(r.body).toMatchObject({ sucesso: true, mudou: true, sessoesEncerradas: 0 });
+    expect(r.erro).toEqual({ status: 409, body: { sucesso: false,
+      mensagem: "O acesso de Tesoureiro Geral vem do papel “Tesoureiro”, em Permissões, Papéis: lá só muda quem dá os acessos." } });
+    expect(mockConsultas.some((c) => /(INSERT INTO|DELETE FROM) EstruturaPerfis/.test(c))).toBe(false);
     expect(auth.revogarSessoesDosMembros).not.toHaveBeenCalled();
   });
 
@@ -68,5 +72,38 @@ describe("salvarPerfil sem consulta em laço (M-1)", () => {
     expect(r.body).toMatchObject({ sucesso: true, mudou: false, sessoesEncerradas: 0 });
     expect(mockConsultas.some((c) => /INSERT INTO EstruturaPerfis/.test(c))).toBe(false);
     expect(auth.revogarSessoesDosMembros).not.toHaveBeenCalled();
+  });
+});
+
+describe("os cargos da Geral na tela dos perfis (#242): o que a tela mostra é o do papel, de verdade", () => {
+  const geral = (CargoId, Nome, Ordem) => ({ CargoId, Nome, Nivel: "GERAL", Posicoes: 1, Ordem });
+  beforeEach(() => {
+    mockRegras = [
+      [/FROM EstruturaCargos WHERE Ativo = 1/, [geral(9, "2º Tesoureiro Geral", 31), geral(8, "Secretário Geral", 20), geral(7, "1º Vice-Presidente", 11), geral(10, "1º Titular do Conselho Fiscal", 40),
+        { CargoId: 4, Nome: "Tesoureiro", Nivel: "CONGREGACAO", Posicoes: 2, Ordem: 40 }]],
+      [/SELECT CargoId, Modulo FROM EstruturaPerfis/, [{ CargoId: 9, Modulo: "membros" }, { CargoId: 4, Modulo: "financeiro" }]],
+      [/FROM Papeis/, [{ Nome: "Tesoureiro", Permissoes: "financeiro" }, { Nome: "Secretário Geral", Permissoes: "pessoas, permissoes,estrutura,financeiro_ver" },
+        { Nome: "Vice-Presidente", Permissoes: null }, { Nome: "Conselho Fiscal", Permissoes: "conselho_fiscal" }]],
+      [/COUNT\(DISTINCT m\.MembroId\) AS Pessoas/, []]
+    ];
+  });
+  test("os módulos vêm do papel de cada cargo, e não da tabela dos perfis; o da congregação continua o da tabela", async () => {
+    const { grupos } = await perfis(pool, "2027-01-04");
+    expect(grupos[2].cargos.map((c) => [c.nome, c.papel, c.modulos, c.soVe])).toEqual([
+      ["1º Vice-Presidente", "Vice-Presidente", [], []],
+      ["Secretário Geral", "Secretário Geral", ["membros", "estrutura"], ["financeiro"]],
+      ["2º Tesoureiro Geral", "Tesoureiro", ["financeiro"], []],
+      ["1º Titular do Conselho Fiscal", "Conselho Fiscal", [], ["financeiro"]]]);
+    expect(grupos[0].cargos.map((c) => [c.nome, c.papel, c.modulos, c.soVe])).toEqual([["Tesoureiro", null, ["financeiro"], []]]);
+  });
+  test("quem tem o cargo da Geral: o acesso vale; o do papel sem permissão tem só a cadeira (null)", async () => {
+    mockRegras.push([/FROM EstruturaMandatos m\s+JOIN MembroReferencia/, [{ MandatoId: 1, Posicao: 1, EscopoTipo: "GLOBAL", Nome: "Pessoa Exemplo", AceitoEm: null }]]);
+    const valendo = async (cargo) => { mockRegras[0][1] = [cargo]; return (await quemTem(pool, cargo.CargoId, "2027-01-04")).pessoas[0].valendo; };
+    expect(await valendo(geral(9, "2º Tesoureiro Geral", 31))).toBe(true);
+    expect(await valendo(geral(7, "1º Vice-Presidente", 11))).toBeNull();
+  });
+  test("modulosDoPapel: o de agir ganha do só ver", () => {
+    expect(modulosDoPapel(["financeiro", "financeiro_ver", "pessoas_ver", "relatorios"])).toEqual({ modulos: ["financeiro"], soVe: ["membros"] });
+    expect(modulosDoPapel([])).toEqual({ modulos: [], soVe: [] });
   });
 });

@@ -4,7 +4,7 @@
 // O MANDATO DA ESTRUTURA É A FONTE ÚNICA: nada é copiado para Permissões (Lideranca) nem para as cadeiras (Assentos). Quem precisa do acesso ou da cadeira lê o
 // mandato por aqui; quando ele vence ou é encerrado, os dois acabam junto. O que foi dado à parte em Permissões ou em Órgãos continua como está.
 //
-// Cada cargo tem UM papel (Catálogos > Papéis: o acesso, lido ao vivo, que só muda quem tem "permissoes") e UMA cadeira (os códigos de shared/diretoria.js).
+// Cada cargo tem UM papel (Permissões > Papéis: o acesso, lido ao vivo, que só muda quem tem "permissoes") e UMA cadeira (os códigos de shared/diretoria.js).
 // Quem faz o mesmo trabalho tem o mesmo papel (03/12/2026: o 1º e o 2º têm as mesmas prerrogativas). Os cargos e os papéis nascem nas migrações 002, 400 e
 // 226; o nome liga os três, por isso esses papéis não se renomeiam (api/GestaoCatalogos) e a lista fixa dos cargos não tem tela de renomear.
 const { sql } = require("./db");
@@ -49,13 +49,29 @@ const MANDATOS_COM_PAPEL = `FROM EstruturaMandatos em JOIN EstruturaCargos ec ON
 
 // O acesso que os cargos da Geral dão à pessoa hoje: [{ mandatoId, cargo, fim, admissao, permissoes }], na ordem da lista. O papel sem permissão fica de fora
 // (só a cadeira). Quem monta a concessão: shared/acessoPeloCargo.js.
+const listaDoTexto = (t) => String(t || "").split(",").map((p) => p.trim()).filter(Boolean);
 const diaIso = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 async function acessosDaPessoa(executor, membroId, hoje) {
   const r = await executor.request().input("m", sql.Int, membroId).input("hoje", sql.Date, hoje).query(`IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
     SELECT em.MandatoId, ec.Nome AS CargoDaGeral, em.Fim, m.DataAdmissao, p.Permissoes ${MANDATOS_COM_PAPEL} AND em.MembroId = @m
     ORDER BY ec.Ordem, em.MandatoId`);
   return ((r && r.recordset) || []).filter((x) => x.CargoDaGeral).map((x) => ({ mandatoId: Number(x.MandatoId), cargo: x.CargoDaGeral, fim: diaIso(x.Fim), admissao: diaIso(x.DataAdmissao),
-    permissoes: String(x.Permissoes || "").split(",").map((p) => p.trim()).filter(Boolean) })).filter((x) => x.permissoes.length > 0);
+    permissoes: listaDoTexto(x.Permissoes) })).filter((x) => x.permissoes.length > 0);
 }
 
-module.exports = { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS, DIRETORIA, CONSELHO, SEM_FIM, MANDATOS_COM_PAPEL, doCargo, ocupantes, acessosDaPessoa };
+// Os três módulos da tela (Perfis de acesso, O meu acesso) que o papel dá: o módulo em que se age e o que só se vê (o Financeiro do Secretário Geral e do
+// Conselho Fiscal, que confere e vota). As outras permissões do papel não são destes módulos.
+const MODULO_DA_PERMISSAO = { pessoas: "membros", financeiro: "financeiro", estrutura: "estrutura" };
+const SO_VE = { pessoas_ver: "membros", financeiro_ver: "financeiro", conselho_fiscal: "financeiro" };
+const ORDEM_DOS_MODULOS = ["membros", "financeiro", "estrutura"];
+function modulosDoPapel(permissoes) {
+  const age = ORDEM_DOS_MODULOS.filter((m) => permissoes.some((p) => MODULO_DA_PERMISSAO[p] === m));
+  return { modulos: age, soVe: ORDEM_DOS_MODULOS.filter((m) => !age.includes(m) && permissoes.some((p) => SO_VE[p] === m)) };
+}
+// o que cada papel dos cargos da Geral dá: Map nome do papel → { permissoes, modulos, soVe } (o primeiro da Geral com o nome, como no acesso)
+async function lerPapeis(executor) {
+  const r = await executor.request().query(`SELECT Nome, Permissoes FROM Papeis WHERE Nivel = N'GLOBAL' AND Nome IN (${PAPEIS_DOS_CARGOS.map((p) => `N'${p}'`).join(", ")}) ORDER BY PapelId DESC`);
+  return new Map(((r && r.recordset) || []).map((x) => { const permissoes = listaDoTexto(x.Permissoes); return [x.Nome, { permissoes, ...modulosDoPapel(permissoes) }]; }));
+}
+
+module.exports = { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS, DIRETORIA, CONSELHO, SEM_FIM, MANDATOS_COM_PAPEL, doCargo, ocupantes, acessosDaPessoa, modulosDoPapel, lerPapeis };

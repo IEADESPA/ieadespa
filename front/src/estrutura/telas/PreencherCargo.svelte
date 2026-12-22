@@ -48,7 +48,7 @@
   const nota = $derived(ehDirigente ? "O dirigente, o pastor de área ou a Geral põe, direto, sem esperar ninguém."
     : alvo.lugarTipo === "CONGREGACAO" ? "A diretoria da congregação, o dirigente ou a Geral põe; sem dirigente, também o pastor de área. Quem sair no meio do ano perde o cargo e o acesso na hora em que o novo é cadastrado."
     : alvo.lugarTipo === "AREA" ? (/^pastor de área$/i.test(alvo.rotulo) ? "O pastor de área, a Geral põe." : "A diretoria da área, o pastor de área ou a Geral põe.")
-    : "Os cargos da Geral, a Geral põe.");
+    : "Os cargos da Geral dão o acesso da Geral: põe quem tem, na Geral, a Estrutura e as Permissões.");
 
   // ---------- quem: a busca no cadastro (o servidor só devolve quem pode tomar posse deste cargo) ----------
   let pessoa = $state<Candidato | null>(null);
@@ -286,7 +286,7 @@
 
 {#snippet vai()}
   <ul class="vai">
-    <li><span class="ic"><Icone nome="check" tam={15} traco={2.2} /></span><span><strong>{quem} vira {cargoMinusculo} agora</strong>{comTermo ? `, com o acesso ${acessoDe}` : ""}.</span></li>
+    <li><span class="ic"><Icone nome="check" tam={15} traco={2.2} /></span><span><strong>{quem} vira {cargoMinusculo} {!comTermo && inicio > hoje ? `em ${dataBr(inicio).slice(0, 5)}` : "agora"}</strong>{comTermo ? `, com o acesso ${acessoDe}` : ""}.</span></li>
     {#if comTermo}
       <li><span class="ic"><Icone nome="celular" tam={15} traco={2.2} /></span><span>{ele} recebe o termo de posse no celular e aceita com a senha.</span></li>
       {#if ehDirigente}
@@ -295,6 +295,9 @@
       {:else}
         <li><span class="ic"><Icone nome="doc" tam={15} traco={2.2} /></span><span>Aceito, o termo sai em PDF com o QR; o Presidente e o Secretário Geral assinam na página deles.</span></li>
       {/if}
+    {:else}
+      <!-- #242: o cargo da Geral leva a cadeira e o acesso do papel, sem termo de posse -->
+      <li><span class="ic"><Icone nome="chave" tam={15} traco={2.2} /></span><span>O cargo leva a cadeira na Geral e o acesso dele, a partir de {dataBr(inicio).slice(0, 5)}. Quem tem acesso da Geral entra com a senha e a chave do aparelho.</span></li>
     {/if}
     {#if !ehDirigente}
       <li><span class="ic"><Icone nome="relogio" tam={15} traco={2.2} /></span><span>Em {dataBr(fim).slice(0, 5)} o cargo vence.{#if naVirada && alvo.lugarTipo === "CONGREGACAO"}{` Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${Number(fim.slice(0, 4)) + 1}.`}{/if}</span></li>

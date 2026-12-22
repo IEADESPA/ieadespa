@@ -1,5 +1,5 @@
 // #242 — os papéis dos cargos da Geral (Presidente, Vice-Presidente, Secretário Geral, Tesoureiro, Conselho Fiscal e o suplente) não se renomeiam, não mudam
-// de nível e não se excluem em Catálogos > Papéis: o acesso do cargo posto na Estrutura é achado pelo nome (shared/cargosDaGeral.js). As permissões mudam.
+// de nível e não se excluem em Permissões > Papéis: o acesso do cargo posto na Estrutura é achado pelo nome (shared/cargosDaGeral.js). As permissões mudam.
 let mockPapel = null;
 let mockConsultas = [];
 jest.mock("../db", () => ({

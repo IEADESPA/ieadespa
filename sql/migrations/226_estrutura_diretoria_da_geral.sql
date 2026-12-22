@@ -3,7 +3,7 @@
 --
 -- A 400 já criou o Presidente, o Secretário Geral e o Tesoureiro Geral. Aqui entram os que faltam, para serem postos na mesma tela "Preencher o cargo": os 4
 -- vice-presidentes, o 2º e o 3º secretário, o 2º tesoureiro, e os 3 titulares e os 3 suplentes do Conselho Fiscal. Um cargo por cadeira, com uma posição só.
--- O acesso e a cadeira de cada cargo: api/shared/cargosDaGeral.js. O acesso vem do papel (Catálogos > Papéis); aqui nascem os três papéis que faltam. O
+-- O acesso e a cadeira de cada cargo: api/shared/cargosDaGeral.js. O acesso vem do papel (Permissões > Papéis); aqui nascem os três papéis que faltam. O
 -- Vice-Presidente e o suplente nascem sem permissão nenhuma (só a cadeira): a Geral liga pela tela.
 -- O cargo e o papel que já existem ficam como estão (o papel, com as permissões que a Geral deu).
 --

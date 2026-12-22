@@ -1,5 +1,5 @@
 // #242 — O ACESSO do cargo da Geral posto na Estrutura, na entrada (auth/entrar, auth/segundo-fator, auth/renovar) e no que continua valendo para a Geral:
-//  - o acesso é o do PAPEL daquele cargo (Catálogos > Papéis), na igreja toda, e acaba com o mandato (`ate`);
+//  - o acesso é o do PAPEL daquele cargo (Permissões > Papéis), na igreja toda, e acaba com o mandato (`ate`);
 //  - a chave do aparelho depois da senha, com ou sem linha em Permissões, e o termo de confidencialidade antes de usar;
 //  - o que foi dado em Permissões fica como está, ao lado;
 //  - o papel sem permissão nenhuma (o vice, o suplente) não dá acesso: só a cadeira;

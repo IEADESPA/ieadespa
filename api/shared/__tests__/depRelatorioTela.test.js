@@ -7,7 +7,7 @@ const { stripTypeScriptTypes } = require("node:module");
 const D = require("../depDinheiro");
 
 const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "departamentos");
-const NOMES = ["contaDoMes", "centavos", "inteiro", "passosDaConta", "caminho", "faltaParaEnviar", "quando", "dia", "diaDaSemana", "mesInicial", "mesesParaEscolher", "passoTexto", "antigos", "semOGrupo", "foraDoComum", "numerosParaCorrigir", "digitadosDaCorrecao", "faltaNaCorrecao", "pontoTexto", "problemas", "problemaTexto"];
+const NOMES = ["contaDoMes", "centavos", "inteiro", "passosDaConta", "caminho", "faltaParaEnviar", "quando", "dia", "diaDaSemana", "mesInicial", "mesesParaEscolher", "passoTexto", "antigos", "semOGrupo", "foraDoComum", "numerosParaCorrigir", "digitadosDaCorrecao", "faltaNaCorrecao", "pontoTexto", "problemas", "problemaTexto", "passosDaTrilha"];
 const emReais = (c) => `R$ ${Math.trunc(c / 100).toLocaleString("pt-BR")},${String(c % 100).padStart(2, "0")}`;
 const mesLongo = (m) => ["janeiro", "fevereiro", "março"][Number(m.slice(5)) - 1];
 const T = vm.runInNewContext(`${stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, "relatorio.ts"), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
@@ -120,6 +120,17 @@ describe("quem confere", () => {
     expect(T.pontoTexto({ tipo: "CORRIGIDO" }, "2027-02")).toBe("corrigido pelo local");
     expect(T.pontoTexto({ tipo: "COMPROVANTE", destino: "GERAL", situacao: "PENDENTE" }, "2027-02")).toBe("o comprovante da Geral espera a Tesouraria");
     expect(T.pontoTexto({ tipo: "COMPROVANTE", destino: "LOCAL", situacao: "NAO_BATE" }, "2027-02")).toBe("o comprovante do local não bate");
+  });
+  test("os dois comprovantes conferidos em seguida são um passo só na trilha (r39Trilha)", () => {
+    const p = (acao, comentario, quando = "2027-03-11T13:00:00Z", nivel = "TESOURARIA") => ({ nivel, acao, comentario, quando, quem: "João", correcoes: [] });
+    const geral = p("CONFERIU", "Comprovante conferido e lançado: o que foi para a Geral, R$ 50,00"), local = p("CONFERIU", "Comprovante conferido e lançado: o que ficou no local, R$ 150,00", "2027-03-11T13:02:00Z");
+    const junto = json(T.passosDaTrilha([p("ENVIOU", null), geral, local, p("CONFIRMOU", null)]));
+    expect(junto).toHaveLength(3);
+    expect(junto[1]).toMatchObject({ comentario: "Conferiu 2 comprovantes e lançou: o que foi para a Geral, R$ 50,00; o que ficou no local, R$ 150,00", quando: "2027-03-11T13:02:00Z" });
+    // sozinho, com outro passo no meio ou em outro dia, cada um fica no seu lugar
+    expect(json(T.passosDaTrilha([geral, p("CONFIRMOU", null), local]))).toHaveLength(3);
+    expect(json(T.passosDaTrilha([geral, { ...local, quando: "2027-03-12T13:02:00Z" }]))).toHaveLength(2);
+    expect(json(T.passosDaTrilha([geral]))).toEqual([geral]);
   });
   test("o dinheiro que não fecha: completar só o que veio com menos", () => {
     const foto = (situacao, valorVisto, destino = "GERAL") => ({ destino, situacao, valorVisto, valor: null, motivo: "a foto não abre", enviadoEm: "2027-03-08T11:12:00Z" });

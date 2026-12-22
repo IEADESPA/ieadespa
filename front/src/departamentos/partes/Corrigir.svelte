@@ -69,6 +69,7 @@
   .um > :global(.n) { flex: 1; }
   .botoes { display: flex; gap: 10px; flex-wrap: wrap; }
   .botoes > :global(.largo) { flex: 1 1 170px; width: auto; }
+  .botoes > :global(.b) { padding: 0 12px; font-size: 14px; }
   .nota { font-size: 12.5px; color: var(--sv-suave); line-height: 1.45; }
   .nota strong { color: var(--sv-titulo); }
   .erro { font-size: 13px; font-weight: 600; color: var(--sv-atr); }

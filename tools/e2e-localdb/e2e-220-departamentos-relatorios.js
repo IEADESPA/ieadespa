@@ -383,8 +383,11 @@ const estado = (r) => ({ s: r.status, m: r.body && r.body.mensagem, sit: r.body 
   r = await daFila(F);
   ok((await POST(HC, "conferir", TOK.tesoureira, { id: r.fila[0].comprovantes.find((k) => k.situacao === "PENDENTE").id })).status === 200, "e agora bate");
   ok((await GET(HC, "foto", TOK.tesoureira, { id: kF })).status === 404, "a foto trocada não se abre mais");
-  await fazer(TOK.area, "confirmar", UMA, c1, F); await fazer(TOK.geral, "confirmar", UMA, c1, F);
+  r = await fazer(TOK.area, "corrigir", UMA, c1, F, { motivo: "Eram 7.", valores: { jovensEvangelizados: 7 } });
+  ok(r.status === 200 && r.body.relatorio.situacao === "NA_GERAL", "a área corrige, com o motivo, e segue", estado(r));
+  await fazer(TOK.geral, "confirmar", UMA, c1, F);
   r = await GET(H, "fila", TOK.secretaria, { mes: F, departamento: UMA });
+  ok(r.body.itens[0] && r.body.itens[0].mudancasDaArea === 1, "a fila diz quantos números a área mudou", r.body.itens[0]);
   const pontos = r.body.itens[0] ? r.body.itens[0].pontos.map((p) => `${p.tipo}:${p.campo || ""}`) : [];
   ok(pontos.includes("CORRIGIDO:") && pontos.includes("FORA_DO_COMUM:casasVisitadas") && !pontos.some((p) => /COMPROVANTE/.test(p)), "os pontos para olhar: o que o local corrigiu e as 90 casas (eram 10)", pontos);
   ok((await POST(H, "aceitar-lote", TOK.secretaria, { mes: F, departamento: UMA })).status === 409, "o que tem ponto para olhar não vai no lote");
@@ -396,13 +399,18 @@ const estado = (r) => ({ s: r.status, m: r.body && r.body.mensagem, sit: r.body 
   r = await GET(H, "painel", TOK.area, { mes: F, itens: 1 });
   ok(r.status === 200 && r.body.numeros.de === 2 && r.body.itens.every((i) => [c1, c2].includes(i.congregacao) && i.departamento === UMA) && r.body.itens.find((i) => i.congregacao === c1).lider === "Lia Local E2E194"
     && r.body.numeros.semLider === 1, "o painel da área: as 2 congregações dela, só o departamento dela, e o cargo vago", r.body.numeros);
+  ok(r.body.papel === "AREA", "o painel diz o papel de quem vê: a área", r.body.papel);
   r = await GET(H, "painel", TOK.dirigente, { mes: F, itens: 1 });
+  ok(r.body.papel === "LOCAL", "o dirigente é do local", r.body.papel);
   ok(r.body.numeros.de === oito && r.body.itens.every((i) => i.congregacao === c1), "o dirigente vê os 8 da congregação dele", r.body.numeros);
   r = await GET(H, "painel", TOK.secretaria, { mes: F });
   ok(r.status === 200 && r.body.numeros.de === r.body.departamentos.length * r.body.congregacoes.length && r.body.porDepartamento.length === oito && !r.body.itens, "o painel da Geral, com a soma por departamento e por área", r.body.numeros);
   const consolidado = await GET(H, "consolidado", TOK.secretaria, { mes: F });
   ok(consolidado.status === 200 && consolidado.body.mesAnterior === J, "o consolidado da Geral", consolidado.body.mensagem);
   const doIpe = (await GET(H, "consolidado", TOK.geral, { mes: J, congregacao: c1 })).body;
+  ok(doIpe.nivel === "congregacao" && doIpe.agora.cultos === 3 && doIpe.agora.idasArea === 1, "cultos são os eventos da congregação (3); o da área conta à parte (1)", doIpe.agora);
+  r = await ver(TOK.local, UMA, c1, J);
+  ok(r.body.dinheiro.mensalidade === 1000 && r.body.dinheiro.rateio.tipo === "PERCENTUAL" && r.body.dinheiro.rateio.percentual === 2500, "a regra do dinheiro vai com o relatório, para a tela fazer a conta", r.body.dinheiro);
   console.log("   consolidado (jovens, Ipê, janeiro):", JSON.stringify(doIpe).slice(0, 1500));
   const meses = (await GET(H, "meses", TOK.geral, { ate: F })).body;
   ok(meses.meses.length === 2 && meses.meses[0].mes === J && meses.meses[1].mes === F, "o mês a mês começa em janeiro de 2027", meses.meses.map((m) => m.mes));

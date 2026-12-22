@@ -1,6 +1,6 @@
 <!-- A trilha (r39Trilha): o que cada um fez, com o motivo das correções, na ordem. -->
 <script lang="ts">
-  import { NIVEL, passoTexto, quando } from "../relatorio";
+  import { NIVEL, passosDaTrilha, passoTexto, quando } from "../relatorio";
   import type { Passo, RelatorioDoMes } from "../tipos";
   let { r }: { r: RelatorioDoMes } = $props();
   // as fotos do envio: só se diz quantas foram quando nenhuma outra veio depois
@@ -10,7 +10,7 @@
 </script>
 
 <ol>
-  {#each r.trilha as p, i (i)}
+  {#each passosDaTrilha(r.trilha) as p, i (i)}
     <li class:ruim={p.acao === "NAO_BATE" || p.acao === "DEVOLVEU"}><span class="bola" aria-hidden="true">{i + 1}</span><span class="tx"><strong>{texto(p)}</strong><small>{quem(p)} · {quando(p.quando, ", ")}</small></span></li>
   {/each}
 </ol>

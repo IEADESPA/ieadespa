@@ -46,8 +46,9 @@
 {/snippet}
 
 <Cartao {titulo} {...(aoLado ? { direita: aoLado } : {})}>
+  <div class="corpo" class:estreita>
   {#if quantos.length || r.domingos}
-    <div class="rot"><h3>Quantos são</h3>{#if doCadastro.length}<Origem de="cad" curta={estreita} />{:else if r.domingos}<Origem de="dom" curta={estreita} />{/if}</div>
+    <div class="rot"><div class="tit" role="heading" aria-level="3">Quantos são</div>{#if doCadastro.length}<Origem de="cad" curta={estreita} />{:else if r.domingos}<Origem de="dom" curta={estreita} />{/if}</div>
     <div class="g g4">{#each quantos as c (c.nome)}{@render numero(c.rotulo, c.nome, c.tipo, c.valor)}{/each}
       {#if doCadastro.length > 1}{@render numero("Total do local", "", "INTEIRO", doCadastro.reduce((s, c) => s + c.valor, 0))}{/if}
       {#each semanais as c (c.nome)}{@render numero(c.rotulo, "", c.tipo, c.valor)}{/each}</div>
@@ -61,30 +62,33 @@
         {:else if d.naoTeve}—{:else}{@render valor(k, c.tipo, d.valores?.[c.nome] ?? 0)}{/if}</td>{/each}</tr>{/each}</tbody>
     </table></div>
   {/if}
-  {#if acoes.length}<div class="rot"><h3>Ações</h3></div><div class="g g4">{#each acoes as c (c.nome)}{@render numero(c.rotulo, c.nome, c.tipo, c.valor)}{/each}</div>{/if}
+  {#if acoes.length}<div class="rot"><div class="tit" role="heading" aria-level="3">Ações</div></div><div class="g g4">{#each acoes as c (c.nome)}{@render numero(c.rotulo, c.nome, c.tipo, c.valor)}{/each}</div>{/if}
   {#if inteiro}
-    <div class="rot"><h3>Eventos · Integração</h3></div>
+    <div class="rot"><div class="tit" role="heading" aria-level="3">Eventos · Integração</div></div>
     <div class="g g6">{#each r.eventosEIntegracao as e (e.nome)}{@render numero(e.nome.startsWith("eventos") ? `Eventos ${semOGrupo(e.rotulo).toLowerCase()}` : semOGrupo(e.rotulo), e.nome, "INTEIRO", e.valor)}{/each}</div>
   {/if}
   {#if dinheiro.length}
-    <div class="rot"><h3>Dinheiro do mês</h3><strong class="total">{emReais(r.dinheiro.total)}</strong></div>
+    <div class="rot"><div class="tit" role="heading" aria-level="3">Dinheiro do mês</div><strong class="total">{emReais(r.dinheiro.total)}</strong></div>
     {#if inteiro}<div class="g g5">{#each dinheiro as c (c.nome)}{@render numero(c.rotulo, c.nome, c.tipo, c.valor)}{/each}</div>{/if}
     {#if estreita || !r.dinheiro.comprovantes.length}<div class="g g4">{@render numero("Para a Geral", "", "MOEDA", r.dinheiro.geral ?? 0)}{@render numero(r.dinheiro.naContaDaIgreja ? "No local, na conta" : "No local, fora da conta", "", "MOEDA", r.dinheiro.local ?? 0)}</div>{/if}
     {#if inteiro && r.dinheiro.comprovantes.length}<div class="g g2">{#each r.dinheiro.comprovantes as c (c.id)}<Comprovante {c} parte={c.destino === "GERAL" ? r.dinheiro.geral : r.dinheiro.local} />{/each}</div>{/if}
   {/if}
   {#if !inteiro}<div><Botao tipo="texto" onclick={() => (abriu = true)}>Ver o relatório inteiro</Botao></div>{/if}
+  </div>
 </Cartao>
 
 <style>
+  .corpo { display: flex; flex-direction: column; gap: 10px; }
   .rot { display: flex; align-items: center; gap: 8px; min-height: 20px; margin-top: 2px; }
-  h3 { flex: 1; font-size: 12px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--sv-suave); }
+  .tit { flex: 1; font-size: 12px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--sv-suave); }
   .total { font-size: 13px; color: var(--sv-titulo); font-variant-numeric: tabular-nums; }
-  .g { display: grid; gap: 8px 10px; }
+  .g { display: grid; gap: 8px; }
   .g2 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   .g4 { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
   .g5 { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
-  .g6 { grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); }
-  .n { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; font-size: 12.5px; color: var(--sv-suave); line-height: 1.3; }
+  .g6 { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px 6px; }
+  .estreita .g:not(.g2) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .n { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-width: 0; text-align: left; font-size: 12px; color: var(--sv-suave); line-height: 1.3; }
   .v { font-size: 15px; color: var(--sv-titulo); font-variant-numeric: tabular-nums; }
   .v strong { font-weight: 700; color: var(--sv-titulo); white-space: nowrap; }
   .v .novo, td .novo { color: var(--sv-mod); }

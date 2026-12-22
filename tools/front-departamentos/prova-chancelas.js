@@ -61,8 +61,9 @@ async function geral(largura) {
   ok(await menu(s, "Para conferir"), `${rot}: abre`);
   if (s.celular) ok(await clicar(s, "Área 2", ".abas button"), `${rot}: escolhe a Área 2`);
   else { ok(await clicar(s, "Área 1 · ", `${RAIZ_TELA} button[aria-haspopup=listbox]`), `${rot}: abre a escolha da área`); ok(await clicar(s, "Área 2", "[role=option]"), `${rot}: escolhe a Área 2`); }
-  if (!(await clicar(s, "Vila Nova"))) ok(false, `${rot}: abre Vila Nova na lista`);
+  // no celular, a primeira da área já vem aberta, fora da lista dos outros
   let t = await texto(s);
+  if (!t.includes("Vila Nova · o que aconteceu")) { ok(await clicar(s, "Vila Nova"), `${rot}: abre Vila Nova na lista`); t = await texto(s); }
   ok(t.includes("Vila Nova · o que aconteceu") && t.includes("Corrigiu: Casas visitadas 12 → 10 (“2 eram da Cidade Jardim, contadas em dobro”)"), `${rot}: lê o que a área mudou, com o motivo`, t.slice(0, 900));
   ok(t.includes("corrigido pela área · 1 mudança") || s.celular, `${rot}: a lista mostra quem foi corrigido`);
   ok(t.includes("O que o senhor não confirmar segue assim mesmo à Secretaria Geral."), `${rot}: diz o que acontece sem a confirmação`);

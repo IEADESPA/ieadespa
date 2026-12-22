@@ -136,6 +136,16 @@ export function passoTexto(r: Pick<RelatorioDoMes, "campos" | "eventosEIntegraca
     case "NAO_BATE": return `O comprovante não bateu${motivo}`;
   }
 }
+/** a trilha como se lê: os comprovantes que a Tesouraria Geral conferiu em seguida, no mesmo dia, são um passo só */
+export function passosDaTrilha(trilha: readonly Passo[]): Passo[] {
+  const COMECO = "Comprovante conferido e lançado: ", lancou = (p: Passo) => p.acao === "CONFERIU" && !!p.comentario?.startsWith(COMECO);
+  const grupos: Passo[][] = [];
+  for (const p of trilha) {
+    const antes = grupos.at(-1), a = antes?.at(-1);
+    if (antes && a && lancou(p) && lancou(a) && a.quem === p.quem && quando(a.quando).slice(0, 5) === quando(p.quando).slice(0, 5)) antes.push(p); else grupos.push([p]);
+  }
+  return grupos.flatMap((g) => { const p = g.at(-1); return !p ? [] : g.length === 1 ? [p] : [{ ...p, comentario: `Conferiu ${g.length} comprovantes e lançou: ${g.map((x) => x.comentario?.slice(COMECO.length)).join("; ")}` }]; });
+}
 /** o primeiro valor de cada campo que alguém corrigiu (o antigo, riscado), na mesma unidade do campo */
 export function antigos(r: Pick<RelatorioDoMes, "campos" | "trilha">): Record<string, number> {
   const mapa: Record<string, number> = {};

@@ -64,7 +64,7 @@
   <Cartao titulo="A conferência simples · {r.congregacao.nome}">
     {#snippet direita()}<Etiqueta tom="roxo">na Secretaria Geral</Etiqueta>{/snippet}
     <ul class="pontos">
-      {@render ponto(true, "O dinheiro, pela regra:", r.dinheiro.total ? `${emReais(r.dinheiro.total)} no mês; ${r.dinheiro.regra ?? "sem regra"} (${emReais(r.dinheiro.geral)}) para a Geral` : "nada entrou no mês")}
+      {@render ponto(true, "O dinheiro, pela regra:", r.dinheiro.total ? `${emReais(r.dinheiro.total)} no mês; ${r.dinheiro.regra?.replace(" do total", "") ?? "sem regra"} (${emReais(r.dinheiro.geral)}) para a Geral` : "nada entrou no mês")}
       {#if partes.every((s) => s === "NAO_PRECISA")}{@render ponto(true, "Sem comprovante:", "não houve dinheiro para conferir")}
       {:else if pronto}{@render ponto(true, conferidos.length === 1 ? "O comprovante:" : `Os ${conferidos.length} comprovantes:`, `${conferidos.length === 1 ? "conferido" : "conferidos"} pela Tesouraria Geral em ${quando(conferidos.at(-1)?.conferidoEm ?? null).slice(0, 5)} e ${conferidos.length === 1 ? "lançado" : "lançados"}`)}
       {:else}{@render ponto(false, "O comprovante", preso.length ? "não bate com a conta: o aceite espera" : "ainda espera a Tesouraria Geral conferir")}{/if}
@@ -104,7 +104,7 @@
         <Botao icone="lapis" desligado={!!fazendo} onclick={() => (correcao.ligada = true)}>Corrigir</Botao>
       </div>
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
-      <p class="nota">Até {ate}.{#if pode.has("CONFIRMAR")} O que o senhor não confirmar segue assim mesmo à Secretaria Geral.{/if}</p>
+      <p class="nota">{`Até ${ate}.${pode.has("CONFIRMAR") ? " O que o senhor não confirmar segue assim mesmo à Secretaria Geral." : ""}`}</p>
     {/if}
   </Cartao>
 {/if}
@@ -127,6 +127,8 @@
   .botoes { display: flex; gap: 10px; flex-wrap: wrap; }
   .botoes > :global(.b) { flex: 1 1 auto; }
   .botoes > :global(.largo) { flex: 1.3 1 170px; width: auto; }
+  .tres { gap: 8px; }
+  .tres > :global(.b) { flex: 1 1 auto; padding: 0 10px; font-size: 14px; }
   .nota { font-size: 12.5px; color: var(--sv-suave); line-height: 1.45; }
   .erro { font-size: 13px; font-weight: 600; color: var(--sv-atr); }
   .acertar { margin-top: 8px; }

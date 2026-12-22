@@ -15,16 +15,17 @@
 
   const ROTULOS: Record<ChaveMenu, string> = { painel: "Painel do mês", relatorio: "Relatório do mês", conferir: "Para conferir", consolidado: "Consolidado", meses: "Mês a mês",
     campos: "Campos dos departamentos", prazos: "Prazos", passos: "Quem faz cada passo" };
-  let tituloCelular = $state("");
+  // o título que a tela pediu vale só para ela: a seguinte começa com o rótulo do menu
+  let pedido = $state.raw({ chave: "", titulo: "" });
   const chaveTela = $derived(JSON.stringify([nav.rota, mes.agora]));
-  $effect(() => { void chaveTela; tituloCelular = ""; });
+  const tituloCelular = $derived(pedido.chave === chaveTela ? pedido.titulo : "");
   $effect(() => {
     const p = ponte(), rotulo = ROTULOS[nav.rota.tela];
     p.trilha([{ rotulo: "Departamentos", ir: () => ir({ tela: "painel" }, true) }, { rotulo }], sobreposta.titulo ?? (tituloCelular || rotulo), sobreposta.fechar ?? (nav.pilha.length ? voltar : null));
     p.menuRecolhido(null);
   });
   $effect(() => { if (base.dados) ponte().escopoDoModulo(escopo(base.dados)); });
-  const ontitulo = (t: string) => (tituloCelular = t);
+  const ontitulo = (titulo: string) => (pedido = { chave: chaveTela, titulo });
 </script>
 
 <div class="sv departamentos" class:celular={tela.celular}>

@@ -92,7 +92,7 @@
 {/snippet}
 {#snippet lista(titulo: string, menos = "")}
   <Cartao {titulo}>
-    {#snippet direita()}<Etiqueta tom="azul">{itens.length}</Etiqueta>{/snippet}
+    {#snippet direita()}<Etiqueta tom="azul">{itens.length - (menos ? 1 : 0)}</Etiqueta>{/snippet}
     <ListaDaFila itens={itens.filter((i) => chaveDe(i) !== menos)} mes={mes.agora} {aberto} comSigla={deps.length > 1} onabrir={(i) => void abrir(i)} />
     {@render botaoDoLote()}
   </Cartao>

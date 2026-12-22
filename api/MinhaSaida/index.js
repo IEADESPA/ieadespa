@@ -12,10 +12,8 @@
 const { getPool, sql } = require("../shared/db");
 const auth = require("../shared/auth");
 const senhas = require("../shared/senhaPessoa");
-const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
 const saidaRol = require("../shared/saidaRol");
-const travaPermissoes = require("../shared/travaPermissoes");
-const { registrarAuditoria } = require("../shared/auditoria");
+const depois = require("../shared/saidaRolDepois");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
 const { dataBr, ultimoDiaDaCarta } = require("../shared/saidaMembro");
 
@@ -25,34 +23,17 @@ const MSG_CONFIRMAR = "Para confirmar, digite a sua senha.";
 const json = (context, status, body) => { context.res = { status, headers: { "Content-Type": "application/json" }, body }; };
 const corpoDe = (req) => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
 
-// o e-mail de quem saiu: os protocolos e os códigos de cada carta, e o prazo para baixar. Nunca derruba a resposta (a saída já valeu).
-async function mandarEmailDasCartas(titular, saidas, dia) {
-  if (!titular.email) return false;
+// o e-mail de quem saiu: os protocolos e os códigos de cada carta, e o prazo para baixar
+function emailDasCartas(titular, saidas, dia) {
   const linhas = saidas.map((s) => `- ${s.nome} (${s.papel}): ${s.protocolo}, código ${s.codigo}`).join("\n");
   const qtd = saidas.length === 1 ? "A carta" : `As ${saidas.length} cartas`;
-  try {
-    return !!(await enviarEmailNotificacao({
-      email: titular.email,
-      titulo: `A sua carta de mudança (${saidas[0].protocolo})`,
-      mensagem: `Olá, ${titular.nome}. Você saiu do rol de membros em ${dataBr(dia)}, com a carta de mudança.\n\n${qtd}:\n${linhas}\n\n`
-        + `Até ${dataBr(ultimoDiaDaCarta(dia))} você ainda entra no aplicativo, só para baixar as cartas em PDF, em “Minhas cartas”. Depois disso o acesso acaba.\n`
-        + "Na igreja nova, entregue a carta: lá eles conferem pelo QR ou pelo código.\nQue Deus abençoe a caminhada."
-    }));
-  } catch (e) {
-    console.error("[SAIDA] o e-mail das cartas não saiu:", e && e.message);
-    return false;
-  }
-}
-
-// se o e-mail saiu, nas saídas do pedido (a de quem pediu e as dos filhos que saíram junto): as "Minhas cartas" dizem "Mandamos as cartas também para ...".
-// Nunca derruba a resposta: a saída já valeu, e sem a marca a tela só não diz para onde o e-mail foi.
-async function marcarAvisoPorEmail(pool, saidaId, enviado) {
-  try {
-    await pool.request().input("saidaId", sql.Int, saidaId).input("enviado", sql.Bit, enviado)
-      .query("UPDATE SaidasDoRol SET AvisoPorEmail = @enviado WHERE SaidaId = @saidaId OR JuntoComSaidaId = @saidaId");
-  } catch (e) {
-    console.error("[SAIDA] a marca do e-mail não foi gravada:", e && e.message);
-  }
+  return {
+    email: titular.email,
+    titulo: `A sua carta de mudança (${saidas[0].protocolo})`,
+    mensagem: `Olá, ${titular.nome}. Você saiu do rol de membros em ${dataBr(dia)}, com a carta de mudança.\n\n${qtd}:\n${linhas}\n\n`
+      + `Até ${dataBr(ultimoDiaDaCarta(dia))} você ainda entra no aplicativo, só para baixar as cartas em PDF, em “Minhas cartas”. Depois disso o acesso acaba.\n`
+      + "Na igreja nova, entregue a carta: lá eles conferem pelo QR ou pelo código.\nQue Deus abençoe a caminhada."
+  };
 }
 
 module.exports = async function (context, req) {
@@ -95,15 +76,11 @@ module.exports = async function (context, req) {
     membroId, nome: feito.titular.nome, tipo: "Membro (cartas)", nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [],
     via: usuario.via || null, restrita: "CARTAS"
   }, dispositivoInfo);
-  const emailEnviado = await mandarEmailDasCartas(feito.titular, feito.saidas, dia);
-  await marcarAvisoPorEmail(pool, feito.saidas[0].saidaId, emailEnviado);
-  if (feito.ultimoAdministrador) {
-    const aviso = await travaPermissoes.avisarGeralSaidaDoUltimoPelaCarta(pool, { saidaId: feito.saidas[0].saidaId, protocolo: feito.saidas[0].protocolo, membroId });
-    await registrarAuditoria({ tabela: "SaidasDoRol", registroId: feito.saidas[0].saidaId, acao: "Avisou a Geral: saiu o último que administra os acessos",
-      usuarioId: membroId, dadosDepois: aviso });
-  }
+  const emailEnviado = await depois.mandarEmail(emailDasCartas(feito.titular, feito.saidas, dia));
+  await depois.marcarAvisoPorEmail(pool, feito.saidas[0].saidaId, emailEnviado);
+  await depois.avisarSeEraOUltimo(pool, feito, { membroId, por: membroId });
   return json(context, 200, {
-    sucesso: true, token, dia, ultimoDia: ultimoDiaDaCarta(dia), emailEnviado, emailMascarado: saidaRol.mascararEmail(feito.titular.email),
+    sucesso: true, token, dia, ultimoDia: ultimoDiaDaCarta(dia), emailEnviado: !!emailEnviado, emailMascarado: saidaRol.mascararEmail(feito.titular.email),
     saidas: feito.saidas.map((s) => ({ saidaId: s.saidaId, membroId: s.membroId, nome: s.nome, papel: s.papel, situacao: s.situacao, protocolo: s.protocolo }))
   });
 };

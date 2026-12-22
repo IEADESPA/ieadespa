@@ -70,7 +70,8 @@ function textosDaCarta(conteudo, { selo, endereco = enderecoPadrao() }) {
   } else if (com) {
     acompanham = `Acompanha ${oPaiOuAMae(com.sexo)}, ${com.nome} (nº ${matriculaPorExtenso(com.matricula)}), que pediu esta carta.`;
   }
-  const pedidoPor = c.pedido && c.pedido.como === "RESPONSAVEL" && com ? `a pedido ${doPaiOuDaMae(com.sexo)}, ${com.nome}` : "a pedido do próprio membro";
+  const pedidoPor = c.pedido && c.pedido.como === "SECRETARIA" ? `a pedido ${porSexo(p.sexo, "dele", "dela", "da própria pessoa")}, pela ${c.pedido.onde} (${c.pedido.por})`
+    : c.pedido && c.pedido.como === "RESPONSAVEL" && com ? `a pedido ${doPaiOuDaMae(com.sexo)}, ${com.nome}, ${c.pedido.onde ? `pela ${c.pedido.onde}` : "pelo aplicativo"}` : "a pedido do próprio membro, pelo aplicativo";
 
   return {
     cabecalho: { igreja: "IEADESPA · Secretaria", congregacao: c.congregacao ? `Congregação ${c.congregacao}${c.area ? ` · ${c.area}` : ""}` : "", protocolo: c.protocolo },
@@ -88,7 +89,7 @@ function textosDaCarta(conteudo, { selo, endereco = enderecoPadrao() }) {
       ["Estado civil", civil], ["Saída", `${dataBr(dia)}, com esta carta${com ? `, junto com ${oPaiOuAMae(com.sexo)}` : ""}`]
     ],
     acompanham,
-    emitida: `Emitida pelo sistema da IEADESPA em ${dataBr(c.emitidaEm)}, ${pedidoPor}, pelo aplicativo.`,
+    emitida: `Emitida pelo sistema da IEADESPA em ${dataBr(c.emitidaEm)}, ${pedidoPor}.`,
     valeSemAssinatura: "Vale sem assinatura: confira pelo QR.",
     assinaturas: [c.assinaturas.pastor, c.assinaturas.secretaria].map((a) => ({ nome: (a && a.nome) || null, rotulo: (a && a.rotulo) || "" })),
     qr: { url: endereco.url(c.protocolo, selo),

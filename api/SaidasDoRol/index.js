@@ -1,0 +1,93 @@
+// SaidasDoRol (FASE 10, Membros, missão B, fatia 3, 22/12/2026, #78) — as saídas do rol pela secretaria (r29-saida e r31-pedido): acompanhar, e pedir a carta por
+// quem não sabe usar o aplicativo. A saída é a mesma do aplicativo (shared/saidaRol.js); aqui fica registrado quem pediu, sem papel nem prova, e a pessoa recebe
+// o aviso no e-mail da ficha.
+//
+// GET  /api/saidas-do-rol?mes=2026-11                 -> as saídas do mês no escopo (a Geral recebe por área)
+// GET  /api/saidas-do-rol/pedidas?mes=2026-11         -> as cartas pedidas pela secretaria: quem pediu, quando e para onde foi o aviso
+// GET  /api/saidas-do-rol/previa/{matricula}          -> o que vai acontecer (shared/saidaRol.js::lerPrevia), para quem age
+// GET  /api/saidas-do-rol/carta/{saidaId}[?formato=pdf] -> a carta (os textos e o QR, ou o PDF), nos 30 dias
+// POST /api/saidas-do-rol/pedir { membroId, destino, filhos } -> a saída na hora, com a carta para imprimir
+// Permissão "pessoas" (ver, para as listas e a carta; agir, para a prévia e o pedido), no escopo de cada um: a congregação, a área ou a Geral. A pessoa de
+// fora do escopo e a que não existe dão a mesma resposta.
+const { getPool, sql } = require("../shared/db");
+const auth = require("../shared/auth");
+const saidaRol = require("../shared/saidaRol");
+const depois = require("../shared/saidaRolDepois");
+const secretaria = require("../shared/saidasSecretaria");
+const { cartaParaATela, pdfDaCarta } = require("../shared/cartaEntrega");
+const { pessoaAlcancavel } = require("../shared/escopoRotas");
+const { hojeBrasilia, minutoBrasilia } = require("../shared/dataBrasilia");
+const { dataBr } = require("../shared/saidaMembro");
+const { matriculaPorExtenso } = require("../shared/cartaMudanca");
+
+const NAO_ENCONTRADA = { sucesso: false, mensagem: "Matrícula não encontrada." };
+const CARTA_NAO_ENCONTRADA = { sucesso: false, mensagem: "Carta não encontrada." };
+const PROPRIA = { sucesso: false, mensagem: "A sua própria carta você pede em “Pedir a minha carta”, na Minha vida." };
+const json = (context, status, body) => { context.res = { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body }; };
+
+// o aviso a quem teve a carta pedida por outra pessoa (r31-pedido): procurar a Secretaria Geral, e não responder o e-mail
+function avisoDaPessoa({ titular, pessoa, onde, protocolo }) {
+  const [dia, hora] = minutoBrasilia(new Date()).split(/[T ]/);
+  return {
+    email: titular.email,
+    titulo: `A carta de mudança de ${titular.nome} foi pedida`,
+    mensagem: `A paz do Senhor.\n\nA ${onde} pediu hoje, ${dataBr(dia)}, às ${hora.slice(0, 5)}, a carta de mudança de ${titular.nome} (matrícula ${matriculaPorExtenso(pessoa.membroId)}), `
+      + `${pessoa.sexo === "M" ? "a pedido dele" : pessoa.sexo === "F" ? "a pedido dela" : "a pedido da própria pessoa"}. A carta tem o protocolo ${protocolo} e foi entregue impressa.\n\n`
+      + "Não foi a pessoa quem pediu, ou quer saber mais? Entre em contato com a Secretaria Geral da IEADESPA: lá se fica sabendo de tudo e, se for o caso, a pessoa é reintegrada. "
+      + "Fica registrado quem pediu e quando.\n\nIEADESPA · este aviso vai para o e-mail que está na ficha. Não precisa responder."
+  };
+}
+
+async function pedir(context, req, pool, visao) {
+  const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const alvo = await pessoaAlcancavel(pool, visao, corpo.membroId);
+  if (!alvo) return json(context, 200, NAO_ENCONTRADA);
+  if (alvo.membroId === Number(visao.membroId)) return json(context, 200, PROPRIA);
+  const dia = hojeBrasilia();
+  const previa = await saidaRol.lerPrevia(pool, alvo.membroId, dia, { pelaSecretaria: true });
+  if (!previa.ok) return json(context, 200, { sucesso: false, motivo: previa.motivo, mensagem: previa.mensagem });
+  const onde = secretaria.ondePede(visao, previa.pessoa);
+  const feito = await saidaRol.sairDoRol(pool, { membroId: alvo.membroId, filhos: corpo.filhos, destino: corpo.destino, dia, via: visao.via || null,
+    secretaria: { membroId: Number(visao.membroId), nome: visao.nome, onde, congregacaoId: previa.pessoa.congregacaoId } });
+  if (!feito.ok) return json(context, 200, { sucesso: false, motivo: feito.motivo, mensagem: feito.mensagem });
+  const avisou = await depois.mandarEmail(avisoDaPessoa({ titular: feito.titular, pessoa: previa.pessoa, onde, protocolo: feito.saidas[0].protocolo }));
+  await depois.marcarAvisoPorEmail(pool, feito.saidas[0].saidaId, avisou);
+  await depois.avisarSeEraOUltimo(pool, feito, { membroId: alvo.membroId, por: Number(visao.membroId) });
+  return json(context, 200, { sucesso: true, dia, aviso: avisou === null ? "SEM_EMAIL" : avisou ? "EMAIL" : "NAO_SAIU",
+    saidas: feito.saidas.map((s) => ({ saidaId: s.saidaId, membroId: s.membroId, nome: s.nome, papel: s.papel, situacao: s.situacao, protocolo: s.protocolo })) });
+}
+
+module.exports = async function (context, req) {
+  const { acao: acaoBruta, id: idBruto } = (context && context.bindingData) || {};
+  const acao = String(acaoBruta || "").toLowerCase();
+  const metodo = String(req.method || "").toUpperCase();
+  if (metodo !== "GET" && metodo !== "POST") return json(context, 405, { sucesso: false, mensagem: "Método não suportado." });
+  const agir = metodo === "POST" || acao === "previa";
+  const visao = agir ? auth.exigirPermissaoParaAgir(req, context, "pessoas") : auth.exigirPermissao(req, context, "pessoas");
+  if (!visao) return;
+  if (metodo === "POST" ? acao !== "pedir" : !["", "pedidas", "previa", "carta"].includes(acao)) return json(context, 404, { sucesso: false, mensagem: "Ação não reconhecida." });
+  const pool = await getPool();
+  if (metodo === "POST") return pedir(context, req, pool, visao);
+
+  const hoje = hojeBrasilia(), query = req.query || {};
+  const mes = secretaria.mesValido(query.mes, hoje);
+  if (acao === "") {
+    const visaoDisciplina = auth.visaoDaPermissao(auth.exigirLogin(req, context), "disciplina");
+    return json(context, 200, { sucesso: true, hoje, ...(await secretaria.lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina })) });
+  }
+  if (acao === "pedidas") return json(context, 200, { sucesso: true, hoje, mes, itens: await secretaria.lerPedidasNoMes(pool, sql, visao, { mes }) });
+  if (acao === "previa") {
+    const alvo = await pessoaAlcancavel(pool, visao, idBruto);
+    if (!alvo) return json(context, 200, NAO_ENCONTRADA);
+    if (alvo.membroId === Number(visao.membroId)) return json(context, 200, PROPRIA);
+    const previa = await saidaRol.lerPrevia(pool, alvo.membroId, hoje, { pelaSecretaria: true });
+    if (!previa.ok) return json(context, 200, { sucesso: false, motivo: previa.motivo, mensagem: previa.mensagem });
+    const { ok: _ok, ...dados } = previa;
+    return json(context, 200, { sucesso: true, ...dados, pedidoPor: { nome: visao.nome, onde: secretaria.ondePede(visao, previa.pessoa) } });
+  }
+  const saidaId = auth.idDeRota(idBruto);
+  const linha = saidaId ? await secretaria.lerCartaDaSecretaria(pool, sql, visao, { saidaId: Number(saidaId), hoje }) : null;
+  if (!linha) return json(context, 404, CARTA_NAO_ENCONTRADA);
+  if (String(query.formato || "").toLowerCase() === "pdf") { context.res = await pdfDaCarta(linha); return; }
+  return json(context, 200, { sucesso: true, ...cartaParaATela(linha) });
+};

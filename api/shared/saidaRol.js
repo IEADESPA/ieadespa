@@ -33,6 +33,8 @@ const TENTATIVAS_CODIGO = 5;
 const MENSAGENS = Object.freeze({
   OCUPADA: "Outra alteração desta pessoa está em andamento. Tente de novo em instantes.",
   JA_SAIU: "Você já saiu do rol de membros. As suas cartas estão em “Minhas cartas”.",
+  JA_SAIU_OUTRA: "Esta pessoa já saiu do rol de membros. A carta dela está na lista das saídas.",
+  MUDOU: "A ficha desta pessoa mudou de congregação enquanto você olhava. Abra de novo.",
   FILHO: "Escolha só os filhos da lista: os que têm menos de 18 anos e ainda estão no rol.",
   NAO_ENCONTRADA: "Não foi possível fazer a saída agora. Procure a secretaria da sua congregação."
 });
@@ -88,17 +90,17 @@ const rotuloDaFuncao = (cargo) => (cargo && cargo !== "MEMBRO" ? ROTULO_CARGO[ca
  * A prévia da saída (só leitura). Devolve { ok: true, pessoa, filhos, conjuge, situacao, historico, curto, vagos, funcao, credencial, emailMascarado, dia,
  * ultimoDia } ou { ok: false, motivo, mensagem } (JA_SAIU, NAO_ENCONTRADA ou a situação que a carta não conhece).
  */
-async function lerPrevia(pool, membroId, dia) {
+async function lerPrevia(pool, membroId, dia, { pelaSecretaria = false } = {}) {
   const ficha = await lerFicha(pool, membroId);
   if (!ficha) return { ok: false, motivo: "NAO_ENCONTRADA", mensagem: MENSAGENS.NAO_ENCONTRADA };
-  if (jaSaiu(ficha)) return { ok: false, motivo: "JA_SAIU", mensagem: MENSAGENS.JA_SAIU };
+  if (jaSaiu(ficha)) return { ok: false, motivo: "JA_SAIU", mensagem: pelaSecretaria ? MENSAGENS.JA_SAIU_OUTRA : MENSAGENS.JA_SAIU };
   const fontes = await saidaRolDb.lerFontesDaCarta(pool, sql, membroId, dia);
   const conteudo = saidaMembro.montarConteudoDaCarta(fontes, { dia, destino: saidaMembro.CIDADE_PADRAO, protocolo: null, codigo: "", pedido: null, junto: null });
   if (conteudo.pendente) return { ok: false, motivo: conteudo.pendente, mensagem: saidaMembro.MENSAGENS_PENDENTES[conteudo.pendente] };
   const familia = await saidaRolDb.lerFamiliaDaSaida(pool, sql, membroId, dia);
   return {
     ok: true,
-    pessoa: { membroId: ficha.membroId, nome: ficha.nome, sexo: ficha.sexo, congregacao: fontes.membro.congregacao, area: fontes.membro.area,
+    pessoa: { membroId: ficha.membroId, nome: ficha.nome, sexo: ficha.sexo, congregacaoId: ficha.congregacaoId, congregacao: fontes.membro.congregacao, area: fontes.membro.area,
       idade: saidaMembro.idadeNoDia(fontes.membro.nascimento, dia) },
     situacao: { ...conteudo.situacao, rotulo: rotuloDaSituacao(conteudo.situacao, ficha.sexo) },
     filhos: familia.filhos.map((f) => ({ membroId: f.membroId, nome: f.nome, sexo: f.sexo, idade: saidaMembro.idadeNoDia(f.nascimento, dia),
@@ -127,12 +129,15 @@ async function codigoLivre(rq) {
 /**
  * A saída do rol. `membroId`: quem pede por si (o titular da sessão). `filhos`: as matrículas dos filhos que saem junto (só os da lista da prévia, conferidos
  * aqui dentro). `destino`: o texto da cidade (em branco, Parauapebas - PA). `dia`: o dia de Brasília. `via`: a entrada da sessão (para a trilha).
+ * `secretaria` (fatia 3, r31-pedido): quando a secretaria pede por quem não usa o aplicativo, { membroId, nome, onde, congregacaoId }: quem pediu, de onde
+ * ("secretaria de Vila Nova") e a congregação da ficha que ela viu. A saída é a mesma; muda o registro de quem pediu, na linha, na carta e na trilha.
  * Devolve { ok: true, saidas: [{ saidaId, membroId, nome, papel, situacao, protocolo, codigo }], ultimoAdministrador, titular: { nome, email } } ou
  * { ok: false, motivo, mensagem } (DESTINO, FILHO, OCUPADA, JA_SAIU, NAO_ENCONTRADA, ou a situação que a carta não conhece). Na recusa, nada muda.
  */
-async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via = null }) {
+async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via = null, secretaria = null }) {
   const alvo = saidaMembro.destinoDaCarta(destino);
   if (!alvo.ok) return { ok: false, motivo: "DESTINO", mensagem: alvo.mensagem };
+  const quemPediu = Number(secretaria ? secretaria.membroId : membroId);
   const pedidos = filhosPedidos(filhos);
   if (!pedidos || pedidos.includes(Number(membroId))) return { ok: false, motivo: "FILHO", mensagem: MENSAGENS.FILHO };
 
@@ -144,7 +149,8 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
     }
     const titular = await lerFicha(executor, membroId, { travar: true });
     if (!titular) return recusar("NAO_ENCONTRADA");
-    if (jaSaiu(titular)) return recusar("JA_SAIU");
+    if (jaSaiu(titular)) return recusar("JA_SAIU", secretaria && MENSAGENS.JA_SAIU_OUTRA);
+    if (secretaria && titular.congregacaoId !== secretaria.congregacaoId) return recusar("MUDOU");
     // os filhos conferidos aqui, depois das travas: só os da lista (a mesma consulta da prévia)
     const familia = await saidaRolDb.lerFamiliaDaSaida(executor, sql, membroId, dia);
     const daLista = new Map(familia.filhos.map((f) => [f.membroId, f]));
@@ -161,7 +167,8 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
     const pessoas = [{ ficha: titular, titular: true }, ...fichasFilhos.map((ficha) => ({ ficha, titular: false }))];
     for (const p of pessoas) {
       p.fontes = await saidaRolDb.lerFontesDaCarta(executor, sql, p.ficha.membroId, dia);
-      p.assinaturas = await saidaRolDb.lerAssinaturasDaCarta(executor, sql, { congregacaoId: p.ficha.congregacaoId, membroId: p.ficha.membroId, dia });
+      p.assinaturas = await saidaRolDb.lerAssinaturasDaCarta(executor, sql, { congregacaoId: p.ficha.congregacaoId, membroId: p.ficha.membroId,
+        pedidoPorSecretariaId: secretaria ? secretaria.membroId : null, dia });
       const previo = saidaMembro.situacaoDaCarta({ situacaoMembro: p.fontes.membro.situacaoMembro, disciplina: p.fontes.disciplina,
         semComunhaoDesde: p.fontes.membro.semComunhaoDesde });
       if (previo.pendente) return recusar(previo.pendente, saidaMembro.MENSAGENS_PENDENTES[previo.pendente]);
@@ -177,13 +184,14 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
       const junto = p.titular
         ? (filhosQueSaem.length ? { filhos: filhosQueSaem.map((f) => ({ nome: f.nome, matricula: f.membroId, sexo: f.sexo })) } : null)
         : { com: { nome: titular.nome, matricula: titular.membroId, sexo: titular.sexo } };
-      const pedido = p.titular ? { como: "PROPRIO" } : { como: "RESPONSAVEL", por: titular.nome };
+      const pedido = !p.titular ? { como: "RESPONSAVEL", por: titular.nome, ...(secretaria ? { onde: secretaria.onde } : {}) }
+        : secretaria ? { como: "SECRETARIA", por: secretaria.nome, onde: secretaria.onde } : { como: "PROPRIO" };
       const conteudo = saidaMembro.montarConteudoDaCarta(p.fontes, { dia, destino: alvo.destino, protocolo, codigo, pedido, junto, assinaturas: p.assinaturas });
       if (conteudo.pendente) return recusar(conteudo.pendente, saidaMembro.MENSAGENS_PENDENTES[conteudo.pendente]);
       const sal = saidaMembro.gerarSal();
       const inserida = await rq()
         .input("m", sql.Int, id).input("c", sql.Int, p.ficha.congregacaoId == null ? null : Number(p.ficha.congregacaoId)).input("dia", sql.Date, dia)
-        .input("como", sql.NVarChar(12), pedido.como).input("por", sql.Int, Number(membroId))
+        .input("como", sql.NVarChar(12), pedido.como).input("por", sql.Int, p.titular ? quemPediu : Number(membroId))
         .input("junto", sql.Int, p.titular ? null : saidas[0].saidaId).input("destino", sql.NVarChar(80), alvo.destino)
         .input("prot", sql.NVarChar(30), protocolo).input("cod", sql.Char(6), codigo).input("sal", sql.Char(32), sal)
         .input("imp", sql.Char(64), saidaMembro.impressaoDigital(conteudo, sal)).input("cont", sql.NVarChar(sql.MAX), JSON.stringify(conteudo))
@@ -203,11 +211,12 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
                 OUTPUT DELETED.Status AS StatusAnterior
                 WHERE MembroId = @m AND Status NOT IN (N'DESLIGADO', N'FALECIDO')`);
       if (!(upd.recordset || []).length) return recusar(p.titular ? "JA_SAIU" : "FILHO");
-      await credencialDb.cancelarNoDesligamento(executor, id, "Carta de mudança", Number(membroId), transacao);
+      await credencialDb.cancelarNoDesligamento(executor, id, "Carta de mudança", quemPediu, transacao);
       const licenca = await licencaCandidatura.encerrarLicencaAberta(executor, sql, id, "Encerrada pela carta de mudança.", dia);
       await registrarAuditoriaNaTransacao(transacao, {
-        tabela: "SaidasDoRol", registroId: saidaId, acao: p.titular ? "Saiu do rol com a carta de mudança" : "Saiu do rol junto com o pai ou a mãe",
-        usuarioId: Number(membroId),
+        tabela: "SaidasDoRol", registroId: saidaId, acao: !p.titular ? "Saiu do rol junto com o pai ou a mãe"
+          : secretaria ? "Saiu do rol com a carta de mudança, pedida pela secretaria" : "Saiu do rol com a carta de mudança",
+        usuarioId: quemPediu,
         dadosDepois: { membroId: id, protocolo, pedidoComo: pedido.como, via, destino: alvo.destino, ...(p.titular ? {} : { juntoCom: saidas[0].saidaId }),
           ...(p.titular && filhosQueSaem.length ? { filhos: filhosQueSaem.map((f) => f.membroId) } : {}), ...(ultimo ? { ultimoAdministrador: true } : {}),
           ...(licenca ? { licencaEncerrada: true } : {}) }

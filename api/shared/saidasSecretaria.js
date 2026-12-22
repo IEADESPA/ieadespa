@@ -1,0 +1,135 @@
+// shared/saidasSecretaria.js (FASE 10, Membros, missão B, fatia 3, #78) — o que a secretaria vê das saídas do rol (r29-saida, local, área e Geral, e r31-pedido):
+// a lista do mês, o panorama por área da Geral e as cartas pedidas pela secretaria. Só leitura: ninguém confirma a saída de ninguém.
+//
+// De onde vem: a ficha DESLIGADA ou FALECIDA com a data da saída no mês (dbo.MembroReferencia) e, para quem saiu com a carta nova, a linha aberta da
+// SaidasDoRol. O escopo é filtrado no banco (escopoRotas.condicaoSqlEscopoPessoa). O abandono e a exclusão são disciplina: quem não tem essa permissão vê a
+// saída sem o motivo, como na linha do tempo (shared/linhaDoTempo.js, Reg. Art. 11), e sem o número deles.
+const auth = require("./auth");
+const { condicaoSqlEscopoPessoa, ehGeral } = require("./escopoRotas");
+const { secretariaLocalDe } = require("./transferencias");
+const { relogioBrasiliaSql } = require("./dataBrasilia");
+const { cartaVencida, idadeNoDia } = require("./saidaMembro");
+
+const MES = /^20\d{2}-(0[1-9]|1[0-2])$/;
+const mesValido = (texto, hoje) => (typeof texto === "string" && MES.test(texto) ? texto : hoje.slice(0, 7));
+const lerJson = (texto) => { try { return JSON.parse(texto); } catch (_) { return null; } };
+const ABANDONOS = ["ABANDONO_MATERIAL", "ABANDONO_DIGITAL"];
+
+/** de onde a secretaria pede: "Secretaria Geral", "secretaria de Vila Nova" ou "secretaria da Área 2" (a área faz quando a congregação não faz) */
+function ondePede(visao, { congregacao, area }) {
+  if (ehGeral(visao)) return "Secretaria Geral";
+  if (secretariaLocalDe(visao, congregacao)) return `secretaria de ${congregacao}`;
+  return area ? `secretaria da ${area}` : "secretaria da área";
+}
+/** "Débora Lima · Vila Nova"; sem o lugar depois do apagamento da carta */
+function quemPediu(nome, onde) {
+  const lugar = onde === "Secretaria Geral" ? "Geral" : String(onde || "").replace(/^secretaria d[ea] /, "");
+  return lugar ? `${nome} · ${lugar}` : nome;
+}
+
+/** como a pessoa saiu: { como, texto, sub } (como: APLICATIVO, JUNTO, SECRETARIA, ABANDONO, FALECIMENTO ou OUTRA) */
+function comoSaiu(l, { disciplina }) {
+  if (l.Status === "FALECIDO") return { como: "FALECIMENTO", texto: "faleceu", sub: "a ficha fica guardada" };
+  if (l.SaidaId) {
+    if (l.JuntoComSaidaId) {
+      const idade = idadeNoDia(l.Nascimento, l.Dia);
+      const com = l.SexoDoPai === "F" ? "junto com a mãe" : l.SexoDoPai === "M" ? "junto com o pai" : "junto com o responsável";
+      return { como: "JUNTO", texto: com, sub: idade === null ? "" : `${idade} ano${idade === 1 ? "" : "s"}` };
+    }
+    const filhos = Number(l.Filhos) || 0;
+    const com = filhos ? `com ${filhos === 1 ? "o filho menor" : `os ${filhos} filhos menores`}` : "";
+    return l.PedidoComo === "SECRETARIA" ? { como: "SECRETARIA", texto: "carta pedida pela secretaria", sub: com || "não usa o aplicativo" }
+      : { como: "APLICATIVO", texto: "carta pelo aplicativo", sub: com };
+  }
+  if (disciplina && ABANDONOS.includes(l.MotivoSaida)) return { como: "ABANDONO", texto: "abandono confirmado", sub: "sem carta" };
+  if (disciplina && l.MotivoSaida === "EXCLUSAO") return { como: "OUTRA", texto: "exclusão", sub: "sem carta" };
+  if (l.MotivoSaida === "CARTA_MUDANCA") return { como: "OUTRA", texto: "carta de mudança", sub: "" };
+  return { como: "OUTRA", texto: "saiu do rol", sub: "" };
+}
+
+const CONTAS = { APLICATIVO: "aplicativo", JUNTO: "aplicativo", SECRETARIA: "secretaria", ABANDONO: "abandono", FALECIMENTO: "falecimento" };
+/** os números do alto; o filho que sai junto conta no caminho de quem pediu; o abandono, só para quem tem a permissão da disciplina */
+function contar(itens, { disciplina }) {
+  const n = { total: itens.length, aplicativo: 0, secretaria: 0, abandono: disciplina ? 0 : null, falecimento: 0 };
+  for (const i of itens) {
+    const chave = i.como === "JUNTO" && i.pelaSecretaria ? "secretaria" : CONTAS[i.como];
+    if (chave) n[chave]++;
+  }
+  return n;
+}
+
+/** `visaoDisciplina`: a visão da permissão "disciplina" de quem olha, ou null (o motivo só aparece nas congregações dela).
+ * As saídas do mês no escopo: { mes, numeros, itens } e, para a Geral, { mes, numeros, areas } */
+async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = null }) {
+  const disciplina = !!visaoDisciplina;
+  const pedido = pool.request().input("ini", sql.Date, `${mes}-01`);
+  const escopo = await condicaoSqlEscopoPessoa(pool, visao, pedido, "m.CongregacaoId", "e.Nome");
+  const linhas = escopo === "" ? [] : (await pedido.query(`
+    SELECT m.MembroId, m.Nome, m.Status, m.MotivoSaida, CONVERT(char(10), m.DataSaida, 23) AS Dia, CONVERT(char(10), m.DataNascimento, 23) AS Nascimento,
+           c.Nome AS Congregacao, a.Nome AS Area, s.SaidaId, s.PedidoComo, s.JuntoComSaidaId, s.Conteudo, pai.PedidoComo AS PaiPedidoComo, mp.Sexo AS SexoDoPai,
+           (SELECT COUNT(*) FROM SaidasDoRol f WHERE f.JuntoComSaidaId = s.SaidaId) AS Filhos
+      FROM MembroReferencia m
+      LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
+      LEFT JOIN Areas a ON a.AreaId = c.AreaId
+      LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+      LEFT JOIN SaidasDoRol s ON s.MembroId = m.MembroId AND s.VoltouEm IS NULL
+      LEFT JOIN SaidasDoRol pai ON pai.SaidaId = s.JuntoComSaidaId
+      LEFT JOIN MembroReferencia mp ON mp.MembroId = pai.MembroId
+     WHERE m.Status IN (N'DESLIGADO', N'FALECIDO') AND m.DataSaida >= @ini AND m.DataSaida < DATEADD(MONTH, 1, @ini)${escopo ? ` AND ${escopo}` : ""}
+     ORDER BY m.DataSaida DESC, COALESCE(s.JuntoComSaidaId, s.SaidaId) DESC, s.SaidaId, m.Nome`)).recordset || [];
+  const vagos = [];
+  const itens = linhas.map((l) => {
+    const temCarta = !!l.Conteudo && !cartaVencida(l.Dia, hoje);
+    const conteudo = temCarta && l.PedidoComo !== "RESPONSAVEL" ? lerJson(l.Conteudo) : null;
+    for (const cargo of (conteudo && conteudo.historico && conteudo.historico.cargos) || []) if (cargo.ativo) vagos.push({ cargo: cargo.nome, de: l.Nome, congregacao: l.Congregacao });
+    return { membroId: l.MembroId, nome: l.Nome, congregacao: l.Congregacao || null, area: l.Area || null, dia: l.Dia,
+      ...comoSaiu(l, { disciplina: disciplina && auth.estaNoEscopo(visaoDisciplina, l.Congregacao) }),
+      pelaSecretaria: (l.PaiPedidoComo || l.PedidoComo) === "SECRETARIA", cartaId: temCarta ? l.SaidaId : null };
+  });
+  const numeros = contar(itens, { disciplina });
+  if (!ehGeral(visao)) return { mes, numeros, itens, vagos };
+  const porArea = new Map();
+  for (const i of itens) { const k = i.area || "Sem área"; porArea.set(k, [...(porArea.get(k) || []), i]); }
+  const areas = [...porArea].map(([nome, lista]) => ({ nome, ...contar(lista, { disciplina }) })).sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR", { numeric: true }));
+  return { mes, numeros, areas };
+}
+
+/** as cartas pedidas pela secretaria no mês ("Ver quem pediu"): quem saiu, para onde, quem pediu, quando e para onde foi o aviso */
+async function lerPedidasNoMes(pool, sql, visao, { mes }) {
+  const pedido = pool.request().input("ini", sql.Date, `${mes}-01`);
+  const escopo = await condicaoSqlEscopoPessoa(pool, visao, pedido, "m.CongregacaoId", "e.Nome");
+  if (escopo === "") return [];
+  const r = await pedido.query(`
+    SELECT s.SaidaId, m.Nome, c.Nome AS Congregacao, a.Nome AS Area, s.DestinoCidade, q.Nome AS PedidaPor, s.Conteudo, s.AvisoPorEmail,
+           CONVERT(varchar(16), ${relogioBrasiliaSql("s.SaiuEm")}, 120) AS Quando
+      FROM SaidasDoRol s
+      JOIN MembroReferencia m ON m.MembroId = s.MembroId
+      JOIN MembroReferencia q ON q.MembroId = s.PedidoPorMembroId
+      LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
+      LEFT JOIN Areas a ON a.AreaId = c.AreaId
+      LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+     WHERE s.PedidoComo = N'SECRETARIA' AND s.DiaSaida >= @ini AND s.DiaSaida < DATEADD(MONTH, 1, @ini)${escopo ? ` AND ${escopo}` : ""}
+     ORDER BY s.SaidaId DESC`);
+  return (r.recordset || []).map((l) => {
+    const c = l.Conteudo ? lerJson(l.Conteudo) : null;
+    return { saidaId: l.SaidaId, nome: l.Nome, congregacao: l.Congregacao || null, area: l.Area || null, cidade: l.DestinoCidade || null,
+      pedidaPor: quemPediu(l.PedidaPor, c && c.pedido && c.pedido.onde), quando: l.Quando, aviso: l.AvisoPorEmail === true ? "EMAIL" : l.AvisoPorEmail === false ? "NAO_SAIU" : "SEM_EMAIL" };
+  });
+}
+
+/** a linha da carta viva para a secretaria imprimir (a de quem está no escopo dela), ou null: vencida, apagada, de quem voltou, de fora ou que não existe */
+async function lerCartaDaSecretaria(pool, sql, visao, { saidaId, hoje }) {
+  const pedido = pool.request().input("id", sql.Int, saidaId);
+  const escopo = await condicaoSqlEscopoPessoa(pool, visao, pedido, "m.CongregacaoId", "e.Nome");
+  if (escopo === "") return null;
+  const r = await pedido.query(`
+    SELECT s.SaidaId, s.MembroId, s.Protocolo, s.ImpressaoDigital, s.Conteudo, CONVERT(char(10), s.DiaSaida, 23) AS DiaSaida
+      FROM SaidasDoRol s
+      JOIN MembroReferencia m ON m.MembroId = s.MembroId
+      LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
+     WHERE s.SaidaId = @id AND s.VoltouEm IS NULL AND s.Conteudo IS NOT NULL${escopo ? ` AND ${escopo}` : ""}`);
+  const l = (r.recordset || [])[0];
+  return l && !cartaVencida(l.DiaSaida, hoje) ? l : null;
+}
+
+module.exports = { mesValido, ondePede, quemPediu, comoSaiu, contar, lerSaidasDoMes, lerPedidasNoMes, lerCartaDaSecretaria };

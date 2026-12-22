@@ -1,0 +1,175 @@
+// As saídas do rol pela secretaria (SaidasDoRol, FASE 10, Membros, missão B, fatia 3, #78; r29-saida e r31-pedido): quem pode ver e quem pode pedir, o escopo, o
+// que cada nível recebe, o registro de quem pediu, o aviso à pessoa e a carta. A transação da saída é provada no e2e-106.
+let mockRegras = [], mockConsultas = [];
+jest.mock("../db", () => {
+  const novoRequest = () => {
+    const inputs = {};
+    const r = { input: (n, _t, v) => { inputs[n] = v; return r; },
+      query: async (texto) => {
+        mockConsultas.push({ texto, inputs: { ...inputs } });
+        for (const [padrao, valor] of mockRegras) if (padrao.test(texto)) return { recordset: typeof valor === "function" ? valor(inputs) : valor, rowsAffected: [1] };
+        return { recordset: [], rowsAffected: [0] };
+      } };
+    return r;
+  };
+  return { getPool: async () => ({ request: novoRequest }), sql: new Proxy({}, { get: () => () => undefined }) };
+});
+jest.mock("../dataBrasilia", () => ({ ...jest.requireActual("../dataBrasilia"), hojeBrasilia: () => "2026-11-25", minutoBrasilia: () => "2026-11-25T10:12" }));
+jest.mock("../saidaRol", () => ({ ...jest.requireActual("../saidaRol"), lerPrevia: jest.fn(), sairDoRol: jest.fn() }));
+jest.mock("../notificacaoEmail", () => ({ enviarEmailNotificacao: jest.fn(async () => true) }));
+jest.mock("../travaPermissoes", () => ({ ...jest.requireActual("../travaPermissoes"), avisarGeralSaidaDoUltimoPelaCarta: jest.fn(async () => ({ avisados: 1 })) }));
+jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), registrarAuditoriaNaTransacao: jest.fn(async () => true), sha256: () => "" }));
+
+const auth = require("../auth");
+const saidaRol = require("../saidaRol");
+const { enviarEmailNotificacao } = require("../notificacaoEmail");
+const h = require("../../SaidasDoRol/index.js");
+const regras = require("../saidasSecretaria");
+
+const DEBORA = 50, MARIA = 1208;
+const sessao = (extra) => auth.reassinarSessao({ membroId: DEBORA, nome: "Débora Lima", via: "SENHA", nivel: "CONGREGACAO", permissoes: ["pessoas"], escopoCongregacoes: ["Vila Nova"],
+  termosPendentes: [], ...extra });
+const GERAL = { nivel: "GLOBAL", escopoCongregacoes: "TODAS" };
+const AREA = { nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Monte Sião"] };
+async function chamar({ acao, id, metodo = "GET", query = {}, corpo, token = sessao() } = {}) {
+  const context = { bindingData: { acao, id }, log: { error() {}, info() {}, warn() {} } };
+  await h(context, { method: metodo, query, body: corpo, headers: token ? { "x-auth-token": token } : {} });
+  return context.res;
+}
+const pedir = (corpo = {}, token) => chamar({ acao: "pedir", metodo: "POST", corpo: { membroId: MARIA, destino: "Belém - PA", ...corpo }, token });
+const quando = (padrao, valor) => mockRegras.push([padrao, valor]);
+const linha = (extra) => ({ MembroId: 1, Nome: "Alguém", Status: "DESLIGADO", MotivoSaida: "CARTA_MUDANCA", Dia: "2026-11-25", Nascimento: "1980-01-01", Congregacao: "Vila Nova", Area: "Área 2",
+  SaidaId: null, PedidoComo: null, JuntoComSaidaId: null, Conteudo: null, PaiPedidoComo: null, SexoDoPai: null, Filhos: 0, ...extra });
+const CONTEUDO = JSON.stringify({ historico: { cargos: [{ nome: "Tesoureiro de Vila Nova", ativo: true }, { nome: "Porteiro", ativo: false }] } });
+const LINHAS = [
+  linha({ MembroId: 2317, Nome: "Carlos Moreira", SaidaId: 11, PedidoComo: "PROPRIO", Conteudo: CONTEUDO, Filhos: 2 }),
+  linha({ MembroId: 30641, Nome: "Beatriz Moreira", SaidaId: 12, PedidoComo: "RESPONSAVEL", JuntoComSaidaId: 11, PaiPedidoComo: "PROPRIO", SexoDoPai: "M", Nascimento: "2011-03-01", Conteudo: CONTEUDO }),
+  linha({ MembroId: 1208, Nome: "Maria José Cardoso", SaidaId: 9, PedidoComo: "SECRETARIA", Conteudo: CONTEUDO.replace("true", "false") }),
+  linha({ MembroId: 1044, Nome: "José Ribeiro", Status: "FALECIDO", MotivoSaida: null, Dia: "2026-11-18" }),
+  linha({ MembroId: 900, Nome: "Gérson Lima", MotivoSaida: "ABANDONO_MATERIAL", Dia: "2026-11-10", Congregacao: "Monte Sião" })
+];
+
+beforeEach(() => {
+  mockRegras = []; mockConsultas = [];
+  jest.clearAllMocks();
+  quando(/SELECT CongregacaoId, Nome FROM Congregacoes/, [{ CongregacaoId: 1, Nome: "Vila Nova" }, { CongregacaoId: 2, Nome: "Monte Sião" }]);
+  quando(/WHERE m\.MembroId = @id/, (i) => [{ MembroId: i.id, Nome: "Maria José Cardoso", Status: "ATIVO", CongregacaoNome: i.id === 77 ? "Outra" : "Vila Nova", ExtensaoNome: null }]
+    .filter(() => [MARIA, 77, DEBORA].includes(i.id)));
+  quando(/m\.Status IN \(N'DESLIGADO', N'FALECIDO'\)/, LINHAS);
+  saidaRol.lerPrevia.mockResolvedValue({ ok: true, pessoa: { membroId: MARIA, nome: "Maria José Cardoso", sexo: "F", congregacaoId: 1, congregacao: "Vila Nova", area: "Área 2" }, filhos: [], vagos: [] });
+  saidaRol.sairDoRol.mockResolvedValue({ ok: true, ultimoAdministrador: false, titular: { nome: "Maria José Cardoso", email: "clara@exemplo.org" },
+    saidas: [{ saidaId: 9, membroId: MARIA, nome: "Maria José Cardoso", papel: "a sua", situacao: "membro em comunhão", protocolo: "CARTA-2026-0287", codigo: "M3D-8R2" }] });
+});
+
+describe("quem pode", () => {
+  test("sem sessão 401; sem a permissão 403; quem só vê lista, mas não vê a prévia nem pede", async () => {
+    expect((await chamar({ token: null })).status).toBe(401);
+    expect((await chamar({ token: sessao({ permissoes: ["financeiro"] }) })).status).toBe(403);
+    const soVe = sessao({ permissoes: ["pessoas_ver"] });
+    expect((await chamar({ token: soVe })).status).toBe(200);
+    expect((await chamar({ acao: "previa", id: MARIA, token: soVe })).status).toBe(403);
+    expect((await pedir({}, soVe)).status).toBe(403);
+    expect(saidaRol.sairDoRol).not.toHaveBeenCalled();
+  });
+  test("a sessão só das cartas (quem já saiu) não entra aqui", () => {
+    const { rotaPermitida } = require("../sessaoRestrita");
+    if (rotaPermitida) expect(rotaPermitida("SaidasDoRol")).toBeFalsy();
+    expect(require("fs").readFileSync(require.resolve("../sessaoRestrita"), "utf8")).not.toMatch(/saidas-do-rol|SaidasDoRol/i);
+  });
+  test("a pessoa de outra congregação, a que não existe e o lixo: a mesma resposta, sem saída", async () => {
+    for (const membroId of [77, 999, "1 OR 1=1", null, { a: 1 }]) {
+      const r = await pedir({ membroId });
+      expect([r.status, r.body]).toEqual([200, { sucesso: false, mensagem: "Matrícula não encontrada." }]);
+      expect((await chamar({ acao: "previa", id: membroId })).body).toEqual(r.body);
+    }
+    expect(saidaRol.sairDoRol).not.toHaveBeenCalled();
+  });
+  test("a própria carta é na Minha vida; outro método e outra ação recusam", async () => {
+    expect((await pedir({ membroId: DEBORA })).body.mensagem).toMatch(/Pedir a minha carta/);
+    expect(saidaRol.sairDoRol).not.toHaveBeenCalled();
+    expect((await chamar({ metodo: "DELETE" })).status).toBe(405);
+    expect((await chamar({ acao: "apagar" })).status).toBe(404);
+    expect((await chamar({ acao: "carta", metodo: "POST" })).status).toBe(404);
+  });
+});
+
+describe("pedir por alguém", () => {
+  test("sai na hora, com quem pediu e de onde; a pessoa recebe o aviso que manda procurar a Secretaria Geral", async () => {
+    const r = await pedir({ filhos: [5] });
+    expect(r.body).toMatchObject({ sucesso: true, aviso: "EMAIL", saidas: [{ saidaId: 9, protocolo: "CARTA-2026-0287" }] });
+    expect(saidaRol.sairDoRol).toHaveBeenCalledWith(expect.anything(), { membroId: MARIA, filhos: [5], destino: "Belém - PA", dia: "2026-11-25", via: "SENHA",
+      secretaria: { membroId: DEBORA, nome: "Débora Lima", onde: "secretaria de Vila Nova", congregacaoId: 1 } });
+    const e = enviarEmailNotificacao.mock.calls[0][0];
+    expect(e.email).toBe("clara@exemplo.org");
+    expect(e.mensagem).toMatch(/A secretaria de Vila Nova pediu hoje, 25\/11\/2026, às 10:12, a carta de mudança de Maria José Cardoso \(matrícula 1\.208\), a pedido dela/);
+    expect(e.mensagem).toMatch(/Secretaria Geral da IEADESPA/);
+    expect(e.mensagem).toMatch(/Não precisa responder/);
+    expect(mockConsultas.find((c) => /SET AvisoPorEmail/.test(c.texto)).inputs).toEqual({ saidaId: 9, enviado: true });
+  });
+  test("a área e a Geral também pedem, cada uma com o seu nome", async () => {
+    await pedir({}, sessao(AREA));
+    await pedir({}, sessao(GERAL));
+    expect(saidaRol.sairDoRol.mock.calls.map((c) => c[1].secretaria.onde)).toEqual(["secretaria da Área 2", "Secretaria Geral"]);
+  });
+  test("a ficha sem e-mail: a saída vale, e a secretaria fica sabendo; a recusa da saída volta com a mensagem, sem aviso", async () => {
+    const feito = await saidaRol.sairDoRol();
+    saidaRol.sairDoRol.mockResolvedValueOnce({ ...feito, titular: { nome: "Maria", email: null } });
+    expect((await pedir()).body).toMatchObject({ sucesso: true, aviso: "SEM_EMAIL" });
+    expect(enviarEmailNotificacao).not.toHaveBeenCalled();
+    saidaRol.sairDoRol.mockResolvedValueOnce({ ok: false, motivo: "DESTINO", mensagem: "Escolha a cidade" });
+    expect((await pedir()).body).toEqual({ sucesso: false, motivo: "DESTINO", mensagem: "Escolha a cidade" });
+    expect(enviarEmailNotificacao).not.toHaveBeenCalled();
+  });
+});
+
+describe("a lista do mês", () => {
+  test("a local: como cada um saiu, a carta para reimprimir e os cargos que ficaram vagos", async () => {
+    const r = await chamar({ query: { mes: "2026-11" } });
+    expect(r.body.itens.map((i) => [i.nome, i.texto, i.sub, i.cartaId])).toEqual([["Carlos Moreira", "carta pelo aplicativo", "com os 2 filhos menores", 11],
+      ["Beatriz Moreira", "junto com o pai", "15 anos", 12], ["Maria José Cardoso", "carta pedida pela secretaria", "não usa o aplicativo", 9],
+      ["José Ribeiro", "faleceu", "a ficha fica guardada", null], ["Gérson Lima", "saiu do rol", "", null]]);
+    expect(r.body.numeros).toEqual({ total: 5, aplicativo: 2, secretaria: 1, abandono: null, falecimento: 1 });
+    expect(r.body.vagos).toEqual([{ cargo: "Tesoureiro de Vila Nova", de: "Carlos Moreira", congregacao: "Vila Nova" }]);
+    expect(mockConsultas.find((c) => /m\.DataSaida/.test(c.texto)).inputs).toMatchObject({ ini: "2026-11-01", escopoIds0: "[1]" });
+  });
+  test("o abandono só aparece com o nome para quem tem a disciplina naquela congregação", async () => {
+    const com = await chamar({ token: sessao({ ...AREA, permissoes: ["pessoas", "disciplina"] }) });
+    expect(com.body.itens[4]).toMatchObject({ como: "ABANDONO", texto: "abandono confirmado", sub: "sem carta" });
+    expect(com.body.numeros.abandono).toBe(1);
+  });
+  test("a Geral recebe por área, sem a lista de nomes", async () => {
+    const r = await chamar({ token: sessao({ ...GERAL, permissoes: ["pessoas", "disciplina"] }) });
+    expect(r.body.itens).toBeUndefined();
+    expect(r.body.areas).toEqual([{ nome: "Área 2", total: 5, aplicativo: 2, secretaria: 1, abandono: 1, falecimento: 1 }]);
+  });
+  test("a carta vencida não aparece para reimprimir; o mês em lixo vira o de hoje; quem não alcança ninguém recebe vazio", async () => {
+    mockRegras.unshift([/m\.Status IN/, [linha({ SaidaId: 3, PedidoComo: "PROPRIO", Conteudo: CONTEUDO, Dia: "2026-10-01" })]]);
+    const r = await chamar({ query: { mes: "2026-13" } });
+    expect(r.body.mes).toBe("2026-11");
+    expect(r.body.itens[0].cartaId).toBeNull();
+    expect(r.body.vagos).toEqual([]);
+    const nada = await chamar({ token: sessao({ escopoCongregacoes: ["Não existe"] }) });
+    expect(nada.body.itens).toEqual([]);
+  });
+});
+
+test("as pedidas pela secretaria: quem pediu, para onde, quando e o aviso", async () => {
+  quando(/s\.PedidoComo = N'SECRETARIA'/, [
+    { SaidaId: 9, Nome: "Maria José Cardoso", Congregacao: "Vila Nova", Area: "Área 2", DestinoCidade: "Belém - PA", PedidaPor: "Débora Lima", Quando: "2026-11-25 10:12", AvisoPorEmail: true,
+      Conteudo: JSON.stringify({ pedido: { onde: "secretaria de Vila Nova" } }) },
+    { SaidaId: 8, Nome: "Osvaldo Brito", Congregacao: "Boa Esperança", Area: "Área 8", DestinoCidade: null, PedidaPor: "Rosa Melo", Quando: "2026-11-14 16:20", AvisoPorEmail: null, Conteudo: null }]);
+  const r = await chamar({ acao: "pedidas", token: sessao(GERAL) });
+  expect(r.body.itens.map((i) => [i.nome, i.cidade, i.pedidaPor, i.quando, i.aviso])).toEqual([["Maria José Cardoso", "Belém - PA", "Débora Lima · Vila Nova", "2026-11-25 10:12", "EMAIL"],
+    ["Osvaldo Brito", null, "Rosa Melo", "2026-11-14 16:20", "SEM_EMAIL"]]);
+  expect(regras.quemPediu("João", "Secretaria Geral")).toBe("João · Geral");
+  expect(regras.quemPediu("Lívia", "secretaria da Área 6")).toBe("Lívia · Área 6");
+});
+
+test("a carta: a de fora, a vencida e o lixo dão o mesmo 404, e o escopo vai na consulta", async () => {
+  const nada = await chamar({ acao: "carta", id: "9" });
+  expect(nada.status).toBe(404);
+  expect(mockConsultas.find((c) => /WHERE s\.SaidaId = @id/.test(c.texto)).inputs).toMatchObject({ id: 9, escopoIds0: "[1]" });
+  expect((await chamar({ acao: "carta", id: "9;DROP" })).body).toEqual(nada.body);
+  quando(/WHERE s\.SaidaId = @id/, [{ SaidaId: 9, MembroId: MARIA, Protocolo: "CARTA-2026-0287", ImpressaoDigital: "a".repeat(64), Conteudo: "{}", DiaSaida: "2026-10-01" }]);
+  expect((await chamar({ acao: "carta", id: "9" })).body).toEqual(nada.body);
+});

@@ -140,3 +140,13 @@ describe("o nome do arquivo e a matrícula", () => {
     expect(matriculaPorExtenso(12)).toBe("12");
   });
 });
+test("quem pediu, no rodapé: a secretaria por quem não usa o aplicativo (r31, a carta da dona Maria José), e o filho que sai junto por lá", () => {
+  const base = { v: 1, protocolo: "CARTA-2026-0287", codigo: "M3D-8R2", emitidaEm: "2026-11-25", tratamento: "a irmã", destino: "Belém - PA", congregacao: "Vila Nova", area: "Área 2",
+    situacao: { membro: true, texto: "em Comunhão" }, historico: { saida: { dia: "2026-11-25" } }, curto: {}, assinaturas: {} };
+  const emitida = (extra) => textosDaCarta({ ...base, ...extra }, { selo: "a".repeat(32), endereco: ENDERECO }).emitida;
+  expect(emitida({ pessoa: { nome: "Maria José Cardoso", matricula: 1208, sexo: "F" }, pedido: { como: "SECRETARIA", por: "Débora Lima", onde: "secretaria de Vila Nova" } }))
+    .toBe("Emitida pelo sistema da IEADESPA em 25/11/2026, a pedido dela, pela secretaria de Vila Nova (Débora Lima).");
+  expect(emitida({ pessoa: { nome: "Lucas Moreira", matricula: 30640, sexo: "M" }, junto: { com: { nome: "Carlos Moreira", matricula: 2317, sexo: "M" } },
+    pedido: { como: "RESPONSAVEL", por: "Carlos Moreira", onde: "Secretaria Geral" } }))
+    .toBe("Emitida pelo sistema da IEADESPA em 25/11/2026, a pedido do pai, Carlos Moreira, pela Secretaria Geral.");
+});

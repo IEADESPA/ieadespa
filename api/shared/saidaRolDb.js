@@ -178,14 +178,15 @@ async function lerQuemSaiuComCartaViva(executor, sql, membroId, hoje) {
 
 /**
  * As cartas vivas de quem saiu ("Minhas cartas"): a própria saída e as dos filhos que saíram junto (JuntoComSaidaId), só sem volta, com o conteúdo e nos 30
- * dias. A própria primeiro; depois a ordem da saída. O e-mail é o de quem pediu (para onde o aviso foi; a tela mostra mascarado).
+ * dias. A própria primeiro; depois a ordem da saída. O e-mail é o de quem pediu, ou o da própria pessoa quando foi a secretaria que
+ * pediu por ela (para onde o aviso foi; a tela mostra mascarado).
  */
 async function lerCartasVivas(executor, sql, membroId, hoje) {
   const r = await executor.request().input("id", sql.Int, Number(membroId)).input("hoje", sql.Date, hoje)
     .query(`SELECT s.SaidaId, s.MembroId, CONVERT(char(10), s.DiaSaida, 23) AS DiaSaida, s.Protocolo, s.AvisoPorEmail, s.ImpressaoDigital, s.Conteudo,
                    m.Email
               FROM SaidasDoRol s
-              LEFT JOIN MembroReferencia m ON m.MembroId = s.PedidoPorMembroId
+              LEFT JOIN MembroReferencia m ON m.MembroId = CASE WHEN s.PedidoComo = N'SECRETARIA' THEN s.MembroId ELSE s.PedidoPorMembroId END
              WHERE s.VoltouEm IS NULL AND s.ConteudoApagadoEm IS NULL AND s.DiaSaida >= DATEADD(DAY, -30, @hoje)
                AND (s.MembroId = @id
                     OR s.JuntoComSaidaId IN (SELECT p.SaidaId FROM SaidasDoRol p WHERE p.MembroId = @id AND p.VoltouEm IS NULL))

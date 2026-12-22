@@ -27,13 +27,16 @@ function lerPedido(query) {
   return typeof p === "string" && typeof s === "string" && PROTOCOLO.test(p) && SELO.test(s) ? { protocolo: p, selo: s } : null;
 }
 
-const quemPediu = { PROPRIO: "do próprio membro", RESPONSAVEL: "do responsável", SECRETARIA: "da secretaria" };
+// quem pediu, sem o nome de quem trabalha na secretaria
+function quemPediu({ como, onde } = {}, sexo) {
+  if (como === "SECRETARIA") return `${sexo === "M" ? "dele" : sexo === "F" ? "dela" : "da própria pessoa"}, pela ${onde}`;
+  return como === "RESPONSAVEL" ? "do responsável" : "do próprio membro";
+}
 
 function dadosDaCarta(c) {
   const dia = saida.dataBr(c.emitidaEm);
-  const pedido = quemPediu[c.pedido && c.pedido.como];
   const s = c.situacao || {};
-  return [fato("Documento", DOCUMENTO), fato("Protocolo", c.protocolo), fato("Emitida em", pedido ? `${dia}, a pedido ${pedido}` : dia, dia), fato("Nome", c.pessoa.nome),
+  return [fato("Documento", DOCUMENTO), fato("Protocolo", c.protocolo), fato("Emitida em", `${dia}, a pedido ${quemPediu(c.pedido || undefined, c.pessoa.sexo)}`, dia), fato("Nome", c.pessoa.nome),
     fato("Matrícula", matriculaPorExtenso(c.pessoa.matricula), null), fato("Saiu de", c.congregacao ? `Congregação ${lugar(c.congregacao, c.area)}` : TRACO),
     fato("Vai para", c.destino), fato("Situação", s.texto ? s.texto.replace(/^em /, "") : s.frase || TRACO)];
 }

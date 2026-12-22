@@ -122,6 +122,15 @@ describe("a situação no documento: o PDF e a impressão dizem a mesma coisa", 
     expect(html).toContain(`Nesta Igreja desde 05/05/2012, por se achar em: <strong>${rotulo}</strong>.`);
     expect(html).toContain(membro ? "(X) Membro</span><span>(&nbsp;) Congregado" : "(&nbsp;) Membro</span><span>(X) Congregado");
   });
+  test("a mesma carta, com o mesmo protocolo, diz a situação do momento em que é baixada", async () => {
+    for (const [sobDisciplina, rotulo] of [[0, "Comunhão"], [1, "Observação"], [0, "Comunhão"]]) {
+      const { r, tudo } = await pdfDe(cartaNoBanco("EM_COMUNHAO", { sobDisciplina }));
+      expect(r.status).toBe(200);
+      expect(tudo).toContain(`por se achar em: ${rotulo}.`);
+      expect(tudo).toContain("Protocolo CARTA-2026-0001");
+      expect(mockConsultas[mockConsultas.length - 1].sql).toMatch(/AS sobDisciplina[\s\S]*WHERE c\.CartaId = @id/);   // lida do banco a cada vez
+    }
+  });
   test("a ficha a completar: a Recomendação sai, com \"cadastro em atualização\", sem \"Membro\", \"Comunhão\" nem a data não conferida", async () => {
     const { r, textos, tudo } = await pdfDe(cartaNoBanco("ARROLAMENTO", { protocolo: null }));
     expect(r.status).toBe(200);
@@ -166,32 +175,32 @@ describe("a situação no documento: o PDF e a impressão dizem a mesma coisa", 
   });
 });
 
-const FORA_DO_ROL = "A carta desta situação não sai pelo sistema. Procure a secretaria da sua congregação.";
+const FORA_DO_ROL = "A Carta de Recomendação não sai pelo sistema neste momento. Procure a secretaria da sua congregação.";   // a mesma para todos: não diz a situação, e serve a quem está de licença
 
 describe("SolicitarCarta: a Recomendação sai na hora, em qualquer situação", () => {
   const pedir = (corpo = {}) => chamar(solicitar, { metodo: "POST", corpo: { matricula: 31, tipo: "RECOMENDACAO", ...corpo }, token: tokenDe(31) });
   const gravadas = () => mockConsultas.filter((c) => /INSERT INTO CartasTransito/.test(c.sql));
   const trilha = () => require("../auditoria").registrarAuditoriaNaTransacao.mock.calls.map((c) => c[1]);
   const ana = (situacaoMembro, extra = {}) => [{ Nome: "Ana de Mentira", situacaoMembro, statusNoRol: "ATIVO", sobDisciplina: 0, excluido: 0, ...extra }];
-  test.each([["EM_COMUNHAO", "COMUNHAO"], ["SEM_COMUNHAO", "OBSERVACAO"], ["CONGREGADO", "PAZ"], ["NOVO_CONVERTIDO", "PAZ"], ["ARROLAMENTO", "EM_ATUALIZACAO"], ["QUALQUER", "EM_ATUALIZACAO"]])(
-    "%s: 201, emitida e registrada", async (situacao, codigo) => {
-      mockRespostas.push(ana(situacao), [], [{ CartaId: 7 }]);
+  test.each(["EM_COMUNHAO", "SEM_COMUNHAO", "CONGREGADO", "NOVO_CONVERTIDO", "ARROLAMENTO", "QUALQUER"])(
+    "%s: 201, emitida e registrada, sem guardar a situação", async (situacao) => {
+      mockRespostas.push(ana(situacao, { sobDisciplina: 1 }), [], [{ CartaId: 7 }]);
       const r = await pedir();
       expect(r.status).toBe(201);
       expect(r.body).toMatchObject({ sucesso: true, cartaId: 7 });
       expect(gravadas()).toHaveLength(1);
-      expect(gravadas()[0].inputs).toMatchObject({ membroId: 31, situacao: codigo });
+      expect(gravadas()[0].inputs.membroId).toBe(31);
+      expect(JSON.stringify([gravadas(), trilha()])).not.toMatch(/situacao|disciplina|COMUNHAO|OBSERVACAO|EM_ATUALIZACAO/i);   // nem na carta nem na trilha
       expect(trilha()).toEqual([expect.objectContaining({ tabela: "CartasTransito", registroId: 7, usuarioId: 31 })]);
-      expect(JSON.stringify(trilha())).not.toContain(codigo);   // a situação não vai para a trilha
       expect(mockTravas).toEqual(["carta_31"]);
     });
-  test("de novo no mesmo dia, com a mesma situação: a carta já tirada, sem gravar outra", async () => {
-    mockRespostas.push(ana("EM_COMUNHAO", { sobDisciplina: 1 }), [{ CartaId: 7 }]);
+  test.each([["com a mesma situação", {}], ["mesmo com a situação mudada", { sobDisciplina: 1 }]])("uma por dia: de novo no mesmo dia, %s, é a carta já tirada", async (_nome, extra) => {
+    mockRespostas.push(ana("EM_COMUNHAO", extra), [{ CartaId: 7 }]);
     const r = await pedir();
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ sucesso: true, cartaId: 7 });
-    expect(mockConsultas[1].inputs).toMatchObject({ id: 31, situacao: "OBSERVACAO", hoje: require("../dataBrasilia").hojeBrasilia() });
-    expect(mockConsultas[1].sql).toMatch(/Tipo = 'RECOMENDACAO' AND Status = 'EMITIDA' AND DataEmissao = @hoje AND SituacaoNaCarta = @situacao/);
+    expect(mockConsultas[1].inputs).toEqual({ id: 31, hoje: require("../dataBrasilia").hojeBrasilia() });   // a procura não olha a situação
+    expect(mockConsultas[1].sql).toMatch(/MembroId = @id AND Tipo = 'RECOMENDACAO' AND Status = 'EMITIDA' AND DataEmissao = @hoje\s+ORDER BY/);
     expect(gravadas()).toHaveLength(0);
     expect(trilha()).toHaveLength(0);
   });

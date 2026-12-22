@@ -2,8 +2,8 @@
 // de mentira.
 //  1. (#241, 22/12/2026) A Carta de Recomendação sem empecilho: quem está em ARROLAMENTO entra de verdade no aplicativo (o login novo, #120: a porta única
 //     AuthEntrar, onde o PIN antigo só abre "crie a sua senha", e o AuthCriarSenha, que abre a sessão de membro) e tira a carta na hora, com "cadastro em
-//     atualização", sem a data. De novo no mesmo dia, com a mesma situação, é a mesma carta, com o mesmo protocolo (dez pedidos juntos também); mudou a
-//     situação, sai outra. O destino e a observação do pedido são ignorados. Em comunhão, sem comunhão, congregado e não batizado também. A disciplina não muda
+//     atualização", sem a data. Uma por dia: de novo no mesmo dia é a mesma carta, com o mesmo protocolo (seis pedidos juntos também), mesmo que a
+//     situação mude: o papel diz a do momento em que é baixado, e a carta não a guarda. O destino e a observação do pedido são ignorados. Em comunhão, sem comunhão, congregado e não batizado também. A disciplina não muda
 //     a ficha: a em curso sai como "Observação" (o processo aberto, a suspensão, a Disciplina Rigorosa e o recurso); a advertência, a suspensão terminada, a
 //     decisão que o CEI recusou e a exclusão de antes da readmissão, não. Só a própria pessoa tira a sua. Quem não é mais do rol (a exclusão que já vale, a
 //     ficha fora de ATIVO) não a tem, com a frase neutra; a exclusão à espera do CEI e a com recurso ainda não valem. O papel é da própria pessoa e de quem tem a
@@ -13,6 +13,7 @@
 //  3. (menor 8) A Minha linha do tempo de quem está em arrolamento não traz o "membro desde" nem a entrada no rol com a data do sistema pago.
 // Roda sobre a base cenario-500-190 (o login novo e os dados que não repetem: `BASE=cenario-500-190 bash rodar.sh roteiro e2e-103-volta10-carta-e-encerrar.js`).
 process.env.AUTH_SECRET = "segredo-do-e2e-103-" + "x".repeat(24);
+const { spawn } = require("child_process");
 const L = require("./lib");
 const { ok, fim, q, um, escalar, obterPool } = L;
 const H = (nome) => require(L.path.join(L.API, `${nome}/index.js`));
@@ -23,6 +24,16 @@ async function rota(h, ligado, metodo, token, corpo, query = {}, headers = {}) {
   const qs = {}; for (const [k, v] of Object.entries(query)) qs[k] = v == null ? v : String(v);
   try { await h(ctx, { method: metodo, query: qs, body: corpo, headers: hs }); } catch (e) { return { status: 500, body: { estourou: String(e && e.message).slice(0, 200) } }; }
   return ctx.res || { status: 0, body: null };
+}
+
+// um processo por pedido, cada um com a sua conexão, todos no mesmo instante (worker.js)
+async function disparar(chamadas) {
+  const t0 = Date.now() + 6000 + chamadas.length * 600;      // folga para os processos subirem a ponte e conectarem
+  return Promise.all(chamadas.map((spec) => new Promise((resolve) => {
+    const p = spawn(process.execPath, ["-r", L.path.join(__dirname, "shim-mssql.js"), L.path.join(__dirname, "worker.js"), JSON.stringify({ ...spec, t0 })], { env: process.env });
+    let saida = ""; p.stdout.on("data", (d) => { saida += d; });
+    p.on("exit", () => { const m = saida.split("\n").find((l) => l.startsWith("@@RESULTADO@@")); resolve(m ? JSON.parse(m.slice(13)) : { status: -1, erro: "sem resultado" }); });
+  })));
 }
 
 async function principal() {
@@ -47,7 +58,7 @@ async function principal() {
     try { const r = await rota(hPdf, { id: String(cartaId) }, "GET", token, undefined, { matricula }); return { r, texto: textos.join("\n") }; } finally { PDFDocument.prototype.text = escrever; }
   }
   const pedir = (token, matricula) => rota(hCarta, {}, "POST", token, { matricula, tipo: "RECOMENDACAO", destino: "Destino livre E2E103", motivoSaida: "Observação livre E2E103" });
-  const FRASE = "A carta desta situação não sai pelo sistema. Procure a secretaria da sua congregação.";
+  const FRASE = "A Carta de Recomendação não sai pelo sistema neste momento. Procure a secretaria da sua congregação.";
   const situacaoNaLista = async (token, matricula) => { const r = await rota(hCarta, {}, "GET", token, undefined, { matricula }); return r.body && r.body[0]; };
 
   console.log("== 1. quem está em arrolamento entra e tira a carta na hora ==");
@@ -62,7 +73,7 @@ async function principal() {
   const tk = entrar.body && entrar.body.token;
   const r1 = await pedir(tk, 991031);
   ok(r1.status === 201 && r1.body.sucesso === true, "a ficha a completar: a Recomendação sai na hora (201)", r1.body);
-  const gravada = await um(`SELECT Tipo, Status, Destino, MotivoSaida, SituacaoNaCarta, SolicitadoPor, EmitidoPor, DATEDIFF(day, DataEmissao, DataValidade) AS dias, CONVERT(varchar(10), DataEmissao, 120) AS emissao,
+  const gravada = await um(`SELECT Tipo, Status, Destino, MotivoSaida, SolicitadoPor, EmitidoPor, DATEDIFF(day, DataEmissao, DataValidade) AS dias, CONVERT(varchar(10), DataEmissao, 120) AS emissao,
     CONVERT(varchar(10), DATEADD(HOUR, -3, SYSUTCDATETIME()), 120) AS hoje FROM CartasTransito WHERE CartaId = @id`, { id: r1.body && r1.body.cartaId });
   ok(gravada && gravada.Tipo === "RECOMENDACAO" && gravada.Status === "EMITIDA" && Number(gravada.SolicitadoPor) === 991031 && gravada.dias === 30 && gravada.emissao === gravada.hoje,
     "fica registrada: emitida, pela própria pessoa, no dia de Brasília, por 30 dias", gravada);
@@ -71,13 +82,13 @@ async function principal() {
   ok(p1.r.status === 200 && p1.texto.includes("Situação nesta Igreja: cadastro em atualização.") && p1.texto.includes("(matrícula nº 991031)"), "o PDF sai, com \"cadastro em atualização\"", [p1.r.status, p1.texto]);
   ok(!/Membro|Congregado|Comunhão|Nesta Igreja desde|2012|05\/05/.test(p1.texto), "sem \"Membro\", \"Comunhão\" nem a data do sistema pago", p1.texto);
   ok(p1.texto.includes("Vale sem assinatura") && !/Pastor Congregacional|Secretário Local/.test(p1.texto), "não espera a assinatura de ninguém", p1.texto);
-  ok(gravada && gravada.Destino === null && gravada.MotivoSaida === null && !/livre E2E103/.test(p1.texto) && gravada.SituacaoNaCarta === "EM_ATUALIZACAO",
+  ok(gravada && gravada.Destino === null && gravada.MotivoSaida === null && !/livre E2E103/.test(p1.texto),
     "o destino e a observação do pedido não ficam na carta nem no papel", gravada);
   const ultimoProtocolo = () => escalar("SELECT UltimoNumero FROM Protocolos WHERE Tipo = N'CARTA' AND Ano = YEAR(SYSDATETIME())");
   const [protocolo, contador] = [await escalar("SELECT Protocolo FROM CartasTransito WHERE CartaId = @id", { id: r1.body.cartaId }), await ultimoProtocolo()];
-  const deNovo = await Promise.all(Array.from({ length: 10 }, () => pedir(tk, 991031)));
+  const deNovo = [await pedir(tk, 991031), await pedir(tk, 991031)];
   ok(deNovo.every((r) => r.status === 200 && r.body.sucesso === true && r.body.cartaId === r1.body.cartaId)
-    && (await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = 991031")) === 1, "de novo no mesmo dia, com a mesma situação (dez pedidos juntos): a mesma carta", deNovo.map((r) => [r.status, r.body]));
+    && (await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = 991031")) === 1, "de novo no mesmo dia: a mesma carta", deNovo.map((r) => [r.status, r.body]));
   const p2 = await papel(r1.body.cartaId, 991031, tk);
   ok(protocolo && p2.texto.includes(protocolo) && (await ultimoProtocolo()) === contador, "baixar de novo: o mesmo protocolo, sem gastar outro", [protocolo, contador]);
   const naTela = await situacaoNaLista(tk, 991031);
@@ -112,9 +123,12 @@ async function principal() {
 
   console.log("== 1. as outras situações ==");
   const tkCarla = L.PIN(991032);
+  const juntos = await disparar(Array.from({ length: 6 }, () => ({ handler: "minhasCartas", token: { tipo: "PIN", membroId: 991032 }, corpo: { matricula: 991032, tipo: "RECOMENDACAO" } })));
+  ok(juntos.map((r) => r.status).sort().join() === "200,200,200,200,200,201" && (await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = 991032")) === 1
+    && (await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'CartasTransito' AND UsuarioId = 991032")) === 1, "seis pedidos juntos, cada um com a sua conexão: uma carta só, uma linha na trilha", juntos);
   for (const [id, caixa, rotulo] of [[991032, "(X) Membro", "Comunhão"], [991033, "(X) Congregado", "Paz"], [991034, "(X) Membro", "Observação"], [991035, "(X) Congregado", "Paz"]]) {
     const t = L.PIN(id), r = await pedir(t, id), p = await papel(r.body && r.body.cartaId, id, t);
-    ok(r.status === 201 && p.r.status === 200 && p.texto.includes(caixa) && p.texto.includes(`por se achar em: ${rotulo}.`), `${id}: sai na hora e diz ${caixa}, "${rotulo}"`, [r.status, p.texto]);
+    ok(r.status === (id === 991032 ? 200 : 201) && p.r.status === 200 && p.texto.includes(caixa) && p.texto.includes(`por se achar em: ${rotulo}.`), `${id}: sai na hora e diz ${caixa}, "${rotulo}"`, [r.status, p.texto]);
   }
 
   console.log("== 1. a disciplina não muda a ficha: a carta lê o processo ==");
@@ -135,21 +149,28 @@ async function principal() {
     ["a exclusão votada pelo TER, à espera do CEI", { Status: "'JULGADO'", Resultado: "'EXCLUSAO'", DataConclusao: HOJE, HomologadoPeloCEI: 0 }, "Observação"],
     ["a exclusão com recurso (o processo novo aberto)", { Status: "'EM_ANDAMENTO'" }, "Observação", { Status: "'EM_RECURSO'", Resultado: "'EXCLUSAO'", DataConclusao: HOJE }]
   ];
-  const cartaDaSituacao = {};   // a carta do dia de cada situação: a mesma situação devolve a mesma, a que mudou tira outra
+  let cartaDoDia = null;   // uma por dia, seja qual for a situação
   const gravarProcesso = (campos) => q(`INSERT INTO ProcessosDisciplinares (MembroId, OrgaoResponsavelId, Motivo, DataAbertura, Sigiloso, ${Object.keys(campos).join(", ")}) VALUES (991036, @o, N'Motivo sigiloso E2E103', ${HOJE}, 1, ${Object.values(campos).join(", ")})`, { o: cei.OrgaoId });
   for (const [nome, campos, rotulo, anterior] of PROCESSOS) {
     if (anterior) await gravarProcesso(anterior);
     await gravarProcesso(campos);
-    const nova = !cartaDaSituacao[rotulo];
+    const nova = !cartaDoDia;
     const r = await pedir(tkGilda, 991036), p = await papel(r.body && r.body.cartaId, 991036, tkGilda), l = await situacaoNaLista(tkGilda, 991036);
-    if (nova) cartaDaSituacao[rotulo] = r.body && r.body.cartaId;
-    ok(r.status === (nova ? 201 : 200) && r.body.cartaId === cartaDaSituacao[rotulo] && p.r.status === 200 && p.texto.includes(`por se achar em: ${rotulo}.`) && l.situacaoCarta?.rotulo === rotulo && l.situacaoMembro === "EM_COMUNHAO",
+    if (nova) cartaDoDia = r.body && r.body.cartaId;
+    ok(r.status === (nova ? 201 : 200) && r.body.cartaId === cartaDoDia && p.r.status === 200 && p.texto.includes(`por se achar em: ${rotulo}.`) && l.situacaoCarta?.rotulo === rotulo && l.situacaoMembro === "EM_COMUNHAO",
       `${nome}: a carta sai na hora e diz "${rotulo}" (no PDF e na tela)`, [r.body, p.r.status, l && l.situacaoCarta]);
     ok(!/Motivo sigiloso|disciplina|processo|sancao|suspens/i.test(p.texto) && !/Motivo sigiloso|sobDisciplina|processo/i.test(JSON.stringify(l)), `${nome}: nem o papel nem a tela dizem o motivo`, p.texto);
     await q("DELETE FROM ProcessosDisciplinares WHERE MembroId = 991036");
   }
 
-  ok(cartaDaSituacao["Observação"] !== cartaDaSituacao["Comunhão"], "mudou a situação no mesmo dia: outra carta", cartaDaSituacao);
+  const daGilda = (await naLista(secretaria)).filter((x) => x.membroId === 991036);
+  const historico = await rota(H("HistoricoMembro"), { membroId: "991036" }, "GET", secretaria);
+  const noHistorico = JSON.stringify(historico.body || "").match(/RECOMENDACAO|Recomendação/g) || [];
+  const naTrilha = await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'CartasTransito' AND UsuarioId = 991036");
+  ok(daGilda.length === 1 && daGilda[0].cartaId === cartaDoDia && historico.status === 200 && noHistorico.length === 1 && naTrilha === 1,
+    "a situação mudou várias vezes no dia: uma carta só na lista da secretaria, no histórico da ficha e na trilha", [daGilda, historico.status, noHistorico, naTrilha]);
+  ok((await escalar("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.CartasTransito') AND name LIKE N'%Situacao%'")) === 0
+    && (await escalar("SELECT COUNT(*) FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.CartasTransito') AND name = N'IX_CartasTransito_MembroId'")) === 1, "a 229, aplicada duas vezes: um índice, e a carta não guarda a situação");
   console.log("== 1. quem não é mais do rol ==");
   const cartas = () => escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = 991036");
   async function semCarta(nome) {
@@ -164,14 +185,14 @@ async function principal() {
     await semCarta(nome);
     await q("DELETE FROM ProcessosDisciplinares WHERE MembroId = 991036");
   }
-  for (const status of ["DESLIGADO", "FALECIDO"]) {
+  for (const status of ["DESLIGADO", "FALECIDO", "LICENCA_CANDIDATURA"]) {
     await q("UPDATE MembroReferencia SET Status = @s WHERE MembroId = 991036", { s: status });
     await semCarta(`a ficha ${status}`);
   }
   await q("UPDATE MembroReferencia SET Status = N'ATIVO' WHERE MembroId = 991036");
   // a Recomendação de antes desta versão, com o destino e a observação gravados: o papel não os traz
-  await q("UPDATE CartasTransito SET Destino = N'Destino livre E2E103', MotivoSaida = N'Observação livre E2E103' WHERE CartaId = @id", { id: cartaDaSituacao["Comunhão"] });
-  const antiga = await papel(cartaDaSituacao["Comunhão"], 991036, tkGilda);
+  await q("UPDATE CartasTransito SET Destino = N'Destino livre E2E103', MotivoSaida = N'Observação livre E2E103' WHERE CartaId = @id", { id: cartaDoDia });
+  const antiga = await papel(cartaDoDia, 991036, tkGilda);
   ok(antiga.r.status === 200 && !/livre E2E103|OBS:/.test(antiga.texto), "a carta já emitida sai sem o destino e sem a observação", antiga.texto);
 
   console.log("== 2. encerrar pede o motivo no servidor ==");

@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 22/12/2026 15:48 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 22/12/2026 16:41 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Membros na produção — 18/12/2026
@@ -97,8 +97,8 @@ Situação: 18 de 31 tarefas feitas. Estimado: 156,5 h; real: 19,4 h.
 | [#256](https://github.com/IEADESPA/ieadespa/issues/256) | Estrutura: os termos do ano seguinte aparecem em dezembro, nas listas e no balcão | Must | 2 h | — | aberta |
 | [#230](https://github.com/IEADESPA/ieadespa/issues/230) | Testes: os roteiros e2e-68 e e2e-400 falham na virada do ano | Should | 1,5 h | — | aberta |
 | [#238](https://github.com/IEADESPA/ieadespa/issues/238) | Cargos: o que é posto na Estrutura vale nas listas da congregação (bloco, pré-cadastro, transferência, mural, site) | Should | 4 h | — | aberta |
+| [#247](https://github.com/IEADESPA/ieadespa/issues/247) | Batismo: a Geral escolhe os meses na tela | Should | 3 h | — | aberta |
 | [#257](https://github.com/IEADESPA/ieadespa/issues/257) | Estrutura: congregação nova já nasce com o centro de custo | Should | 1,5 h | — | aberta |
-| [#247](https://github.com/IEADESPA/ieadespa/issues/247) | Batismo: a Geral escolhe os meses na tela | SEM PRIORIDADE | 3 h | — | aberta |
 | [#86](https://github.com/IEADESPA/ieadespa/issues/86) | Financeiro: os centros de custo dos departamentos e das secretarias | Must | 32 h | — | feita |
 | [#125](https://github.com/IEADESPA/ieadespa/issues/125) | Financeiro parte 8: o rateio em duas páginas, com estorno | Must | 8 h | 5,8 h | feita |
 | [#126](https://github.com/IEADESPA/ieadespa/issues/126) | Financeiro parte 9: o tesouro e as saídas de cada centro de custo da Geral | Must | 6 h | 2,3 h | feita |
@@ -130,14 +130,16 @@ Situação: 0 de 3 tarefas feitas. Estimado: 16 h; real: 0 h.
 
 ## Financeiro, 2ª leva — 30/01/2027
 
-Situação: 3 de 7 tarefas feitas. Estimado: 35 h; real: 0 h.
+Situação: 3 de 9 tarefas feitas. Estimado: 44 h; real: 0 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#137](https://github.com/IEADESPA/ieadespa/issues/137) | Financeiro: as despesas, a conta e os bens de cada congregação na tela do contador (r21) | Should | 24 h | — | aberta |
 | [#217](https://github.com/IEADESPA/ieadespa/issues/217) | Financeiro: a despesa fixa desconta no fechamento do mês | Should | 6 h | — | aberta |
 | [#218](https://github.com/IEADESPA/ieadespa/issues/218) | Financeiro: a despesa na fila do Conselho Fiscal | Should | 3 h | — | aberta |
+| [#259](https://github.com/IEADESPA/ieadespa/issues/259) | Conselho Fiscal: dois titulares envolvidos na mesma despesa travam o mês (pergunta ao responsável) | Should | 3 h | — | aberta |
 | [#211](https://github.com/IEADESPA/ieadespa/issues/211) | Lançamentos: o recado do bloco devolvido e uma prova de tela (menores do portão #209) | Could | — | — | aberta |
+| [#260](https://github.com/IEADESPA/ieadespa/issues/260) | Financeiro: estornar a despesa fixa paga por engano | Could | 6 h | — | aberta |
 | [#159](https://github.com/IEADESPA/ieadespa/issues/159) | Financeiro: reabrir um mês fechado refaz o relatório da congregação (antes do 1º fechamento) | Must | — | — | feita |
 | [#168](https://github.com/IEADESPA/ieadespa/issues/168) | Financeiro: a prova de quem só vê no celular do Contador e o relógio do mural (n3 e n4 da reconferência) | Should | 1 h | — | feita |
 | [#181](https://github.com/IEADESPA/ieadespa/issues/181) | Testes: o e2e-216 do Financeiro dá falso verde (para no erro SQL 208 e diz 6/6 ok) | Should | 1 h | — | feita |
@@ -192,7 +194,6 @@ Situação: 7 de 22 tarefas feitas. Estimado: 155,5 h; real: 0 h.
 
 ## Tarefas abertas sem estimativa ou sem prioridade (não entram na sprint, Seção 3.4)
 
-- [#247](https://github.com/IEADESPA/ieadespa/issues/247) Batismo: a Geral escolhe os meses na tela
 - [#246](https://github.com/IEADESPA/ieadespa/issues/246) Órgãos centrais em três módulos (deliberativo, judiciário e executivo), com a presença rápida da Assembleia: estudo e desenho
 - [#245](https://github.com/IEADESPA/ieadespa/issues/245) Configurações: os vínculos de família até o 2º grau
 - [#244](https://github.com/IEADESPA/ieadespa/issues/244) Departamentos e secretarias: as idades e quem lidera em cada nível, posto na Estrutura

@@ -304,10 +304,11 @@ async function lerParaAssinar(pool, membroId, hoje) {
 // igual ao que não existe (404).
 const NIVEL_DO_LUGAR = { CONGREGACAO: "CONGREGACAO", AREA: "AREA", GLOBAL: "GERAL" };
 function recusaPorCargo(cargo) {
-  // a regra da r36 (o portão da Estrutura, I-1, decisão dele de 15/12/2026): quem tem a Estrutura naquele nível
+  // a regra da r36 (o portão da Estrutura, I-1, decisão dele de 15/12/2026): quem tem a Estrutura naquele nível; e a Geral, em qualquer lugar (#216)
   if (cargo.Nivel === "CONGREGACAO") return cargo.Nome === regras.CARGO_DIRIGENTE ? "Quem põe o dirigente é quem tem a Estrutura na área da congregação ou na Geral."
-    : "A diretoria da congregação, quem põe é quem tem a Estrutura nela; sem dirigente, também quem a tem na área.";
-  if (cargo.Nivel === "AREA") return cargo.Nome === regras.CARGO_PASTOR_DE_AREA ? "Quem põe o pastor de área é quem tem a Estrutura na Geral." : "A diretoria da área, quem põe é quem tem a Estrutura na área inteira.";
+    : "A diretoria da congregação, quem põe é quem tem a Estrutura nela ou na Geral; sem dirigente, também quem a tem na área.";
+  if (cargo.Nivel === "AREA") return cargo.Nome === regras.CARGO_PASTOR_DE_AREA ? "Quem põe o pastor de área é quem tem a Estrutura na Geral."
+    : "A diretoria da área, quem põe é quem tem a Estrutura na área inteira ou na Geral.";
   return "Os cargos da Geral, quem põe é quem tem a Estrutura na Geral.";
 }
 const recusa = (status, mensagem) => ({ erro: { status, body: { sucesso: false, mensagem } } });

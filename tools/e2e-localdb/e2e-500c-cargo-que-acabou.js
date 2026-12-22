@@ -185,6 +185,7 @@ async function principal() {
   const POSSE = (token, membroId, posicao, extra = {}) => chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "mandatos" }, token,
     corpo: { cargoId: sec, posicao, lugar: { tipo: "CONGREGACAO", id: vn }, membroId, inicio: hoje, ...extra } });
   const sec = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Secretário'");
+  const dir = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Dirigente'");   // na congregação, a Geral só põe o dirigente (r36)
   const REPOR = (membroId, extra = {}) => chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: GERAL(),
     corpo: { membroId, papelId: dirigente, escopoTipo: "CONGREGACAO", escopoId: vn, duracaoMeses: 12, ...extra } });
   const marcadas = (m) => escalar("SELECT COUNT(*) FROM MedidasCautelares WHERE MembroId = @m AND RepostaEm IS NOT NULL", { m });
@@ -195,20 +196,20 @@ async function principal() {
   const pPastor = await POSSE(PASTOR(), caio, 1);
   ok(pPastor.status === 403 && pPastor.body.mensagem === "Só a Geral pode pôr esta pessoa em cargo." && (await marcadas(caio)) === 0 && barrado(await entrar(caio, SENHA)),
     "o pastor de área não repõe: 403, a medida segue sem a marca e a entrada continua barrada", resumo(pPastor));
-  const pFalha = await POSSE(GERAL(), caio, 9);
+  const pFalha = await POSSE(GERAL(), caio, 9, { cargoId: dir });
   ok(pFalha.status >= 400 && (await marcadas(caio)) === 0, "a posse da Geral que não grava (a posição que não existe) não deixa a marca", resumo(pFalha));
   // a gravação cai no meio (a trilha falha, por um gatilho do roteiro): nem o cargo nem a marca ficam, pela Estrutura e pela Liderança
   const caindo = async (fazer) => {
     await q(`CREATE TRIGGER TR_E2E500C_cai ON AuditLog AFTER INSERT AS IF EXISTS (SELECT 1 FROM inserted WHERE Tabela IN (N'EstruturaMandatos', N'MedidasCautelares')) THROW 51000, 'caiu no meio (roteiro)', 1`);
     try { return await fazer(); } catch (e) { return { status: 500, body: { sucesso: false, mensagem: String(e && e.message) } }; } finally { await q("DROP TRIGGER TR_E2E500C_cai"); }
   };
-  const cEstrutura = await caindo(() => POSSE(GERAL(), caio, 1));
+  const cEstrutura = await caindo(() => POSSE(GERAL(), caio, 1, { cargoId: dir }));
   const cLideranca = await caindo(() => REPOR(caio));
   ok(cEstrutura.status >= 500 && cLideranca.status >= 500 && (await marcadas(caio)) === 0 && Number(await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE MembroId = @m", { m: caio })) === 0
     && (await escalar("SELECT CONVERT(char(10), AtivoAte, 23) FROM Lideranca WHERE MembroId = @m", { m: caio })) === ontem && barrado(await entrar(caio, SENHA)),
   "a gravação que cai no meio desfaz o cargo E a marca: ele continua barrado", `${resumo(cEstrutura)} | ${resumo(cLideranca)}`);
-  const pGeral = await POSSE(GERAL(), caio, 1);
-  ok(pGeral.status === 201 && Number.isInteger(pGeral.body.termoId) && (await marcadas(caio)) === 1, "a Geral dá a posse de 1º secretário pela Estrutura, e a medida fica marcada como reposta", resumo(pGeral));
+  const pGeral = await POSSE(GERAL(), caio, 1, { cargoId: dir });
+  ok(pGeral.status === 201 && Number.isInteger(pGeral.body.termoId) && (await marcadas(caio)) === 1, "a Geral dá a posse de dirigente pela Estrutura, e a medida fica marcada como reposta", resumo(pGeral));
   const eCaio = await entrar(caio, SENHA);
   ok(ehMembro(eCaio), "#224: reposto pela Estrutura, ele entra com a mesma senha (antes: \"Acesso suspenso\")", resumo(eCaio));
   const aCaio = eCaio.body.token ? await chamarRota("EstruturaTermos/index.js", { metodo: "POST", binding: { acao: "meu", id: String(pGeral.body.termoId) }, token: eCaio.body.token,
@@ -308,7 +309,7 @@ async function principal() {
     if (r && r.body && r.body.token && String(matricula) !== String(joao)) abriu++;
   }
   ok(quebrou === 0 && abriu === 0, `lixo e injeção na matrícula e na senha (${lixos.length} pedidos): nunca 500, nunca sessão de outra pessoa`);
-  ok(Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId BETWEEN @a AND @b", { a: BASE_ID, b: BASE_ID + 999 })) === 15, "a tabela de cargos continua inteira");
+  ok(Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId BETWEEN @a AND @b", { a: BASE_ID, b: BASE_ID + 999 })) === 16, "a tabela de cargos continua inteira");
 }
 
 principal().then(() => fim("e2e-500c (#207: o cargo que acabou não derruba a entrada)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

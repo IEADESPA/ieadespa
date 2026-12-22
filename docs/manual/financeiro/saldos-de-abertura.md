@@ -53,7 +53,7 @@ lançou o saldo não confere o próprio lançamento, e cada conselheiro vota uma
 
 - **A área acompanha:** os números (quantas congregações começaram e quantas estão no Conselho Fiscal) e a tabela das
   congregações dela, com o dia em que cada uma começou no sistema e a situação do saldo.
-- **A congregação** vê o saldo de abertura dela como a 1ª linha do extrato, em **Saldo na Geral**, com o cartão: quanto
+- **A congregação** vê o saldo de abertura dela como a 1ª linha do extrato, em **Caixa da congregação**, com o cartão: quanto
   tinha em 31/12/2026, quando a Tesouraria Geral lançou, o comprovante e a conferência do Conselho Fiscal
   ([saldos-das-congregacoes.md](saldos-das-congregacoes.md)).
 

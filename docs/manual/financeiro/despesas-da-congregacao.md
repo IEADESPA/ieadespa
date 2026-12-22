@@ -1,0 +1,83 @@
+# As despesas da congregação
+
+Em **Finanças › Tesouraria do dia a dia › Saídas**. A congregação cadastra a despesa (a luz, a água, o aluguel, o
+produto de limpeza); a **Tesouraria Geral** aceita e paga, ou repõe o que a congregação já pagou; acima de um valor, o
+**Presidente** autoriza. [Voltar ao índice](README.md).
+
+## O que muda
+
+- **O dinheiro é da congregação.** A despesa **comum** sai do **caixa da congregação**: o que ela já tem guardado na
+  Geral ([saldos-das-congregacoes.md](saldos-das-congregacoes.md)).
+- **A Tesouraria Geral marca, ao aceitar, se é comum ou fixa.** A **fixa** (como o aluguel) não mexe no caixa: sai do
+  relatório do mês, antes da parte da Geral.
+- **Com saldo no caixa, a conta é paga inteira,** mesmo que o caixa não cubra tudo: ele fica negativo, **a recompor**, e
+  se recompõe sozinho com o que entrar. Com o caixa **zerado ou negativo**, a comum espera entrar dinheiro.
+- **A nota pode vir depois,** até o fechamento do mês. Sem ela, aparece **falta a nota**.
+
+## Quem cadastra
+
+Quem tem a permissão **Despesas** no cargo. A Geral liga em cada cargo, nos Perfis de acesso: "Cadastra e acompanha" ou
+"Só vê". A área cadastra em nome de uma congregação dela. Essa permissão não abre o lançar de dízimos.
+
+## A congregação cadastra
+
+1. Em **Saídas**, toque em **Despesa nova**.
+2. Escolha o **Tipo** na lista da Tesouraria Geral. Não achou? Use **Outras** e escreva o que foi no detalhe.
+3. Escreva o detalhe e o valor.
+4. Diga **quem paga**: a Geral paga, ou a congregação já pagou e a Geral repõe. O campo da data muda junto: **Vence em** ou
+   **Pago em**.
+5. Se for de todo mês (o aluguel, a luz, a internet), ligue **Repete todo mês**.
+6. Anexe a nota ou o boleto, se já tiver, e toque em **Mandar à Tesouraria Geral**.
+
+O quadro **Como fica** mostra, antes de mandar, quanto o caixa tem e em quanto ele fica.
+
+**O prazo é o dia 5 do mês seguinte.** A despesa de janeiro cadastrada depois de 05/02 entra em fevereiro, com
+advertência.
+
+### A despesa que repete
+
+No dia 1º, ela **nasce de novo com o último valor** e espera a congregação. Abra a despesa, confira o **Valor deste mês**
+(a luz e a internet mudam), anexe a nota e toque em **Mandar à Tesouraria Geral**. Se naquele mês não houve, toque em
+**Não houve este mês**. Para parar, use **Tirar** em "Repetem todo mês", ou desligue a marca ao conferir.
+
+### A nota que faltou
+
+Toque na despesa com **falta a nota**, escolha a foto ou o PDF e toque em **Guardar a nota**.
+
+## A Tesouraria Geral aceita e paga
+
+Em **Saídas**, a Geral vê a fila da Igreja toda, em quatro abas:
+
+- **Para aceitar:** escolha **Comum** ou **Fixa** e toque em **Aceitar**. O quadro mostra como fica o caixa da congregação.
+  **Não aceitar** pede o motivo, e a congregação vê.
+- **Para pagar ou repor:** o que já foi aceito. Diga o dia e de onde sai o dinheiro (a **Conta geral** ou **Em espécie**, do
+  caixa único), anexe o comprovante e toque em **Anotar o pagamento**; na que a congregação já pagou, em **Anotar a
+  reposição**. O sistema só anota: o Pix ou o boleto a Geral paga no banco.
+- **No Presidente:** as que esperam a autorização dele.
+- **Feitas:** as pagas e as repostas no ano.
+
+Em espécie, só com a espécie que está no caixa único naquela hora ([caixa-unico.md](caixa-unico.md)).
+
+## O Presidente
+
+A despesa acima do valor dele chega em **Saídas**, depois que a Geral aceita. Ele toca em **Autorizar com a minha senha** ou
+em **Não autorizar**, com o motivo. O valor começa em **R$ 5.000,00**, e **só o Presidente muda**, em **Regras e cadastros ›
+Parâmetros**; cada mudança fica guardada.
+
+## A área
+
+A área vê as congregações dela: quantas despesas no mês, quantas esperam a Geral, quantas estão sem a nota e o caixa a
+recompor. Tocar numa linha abre as despesas daquela congregação.
+
+## Os tipos de despesa
+
+Em **Regras e cadastros › Tipos de entrada e saída**, aba **Despesas**, só a Tesouraria Geral muda a lista: **Guardar o
+tipo** cria um, e a chave ao lado liga ou desliga. Desligar pede o motivo. Tipo já usado não se apaga: deixa de aparecer
+para escolher, e as despesas antigas ficam com ele.
+
+## Exemplo
+
+A congregação Vila Exemplo tem R$ 150,00 no caixa. Em 09/02/2027, a tesoureira Ana Modelo cadastra a conta de luz de
+R$ 180,00, "a Geral paga", com o boleto. A Tesouraria Geral aceita como **comum** e paga os R$ 180,00 em 12/02. O caixa de
+Vila Exemplo fica em −R$ 30,00, a recompor. No domingo entram R$ 200,00 em Pix: o caixa volta a R$ 170,00, sem ninguém
+precisar fazer nada.

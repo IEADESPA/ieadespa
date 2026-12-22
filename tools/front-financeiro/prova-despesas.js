@@ -441,12 +441,17 @@ module.exports = async function provarDespesas(f) {
   ok(/Despesas das congregações/.test(t) && !/As despesas de Vila Nova/.test(t), "só ver, sem as despesas: a fila, sem o botão da congregação", t.slice(0, 200));
   await fechar(s, "só ver, a fila");
   const botoes = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .desp button")].map((b) => b.textContent.replace(/\s+/g, " ").trim()));
+  // o alto da tela inteiro (o M-4 do portão): com os botões ao lado, a linha de baixo do título quebra em vez de sair com reticências
+  const altoCortado = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .desp .cab-pag h1, #financeiroRaiz .desp .cab-pag p")]
+    .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim()));
   for (const [disp, w] of [["notebook", 1280], ["celular", 390]]) {
     s = await abrir("soVerDesp", disp, { agora: DIA16, minhas: "local" });
     await irSaidas(s);
     t = await textoTela(s.page);
     let bs = await botoes(s.page);
     ok(bs.includes("As despesas de Vila Nova") && !bs.some((b) => /^(Aceitar|Não aceitar|Despesa nova)$|^Anotar/.test(b)), `só ver e dirigente ${w}: a fila só para ler e o caminho para Vila Nova`, bs.slice(0, 12));
+    let alto = await altoCortado(s.page);
+    ok(!alto.length, `só ver e dirigente ${w}: o alto da fila inteiro`, alto);
     await foto(s, `sover-fila-${w}`);
     if (w === 390) await semCorteNas3(s, "só ver e dirigente, celular: a fila");
     await clicar(s.page, "As despesas de Vila Nova");
@@ -454,6 +459,8 @@ module.exports = async function provarDespesas(f) {
     t = await textoTela(s.page);
     bs = await botoes(s.page);
     ok(/Caixa de Vila Nova −R\$ 30,00 a recompor/.test(t) && bs.includes("Despesa nova") && lida.busca.minhas === "1", `só ver e dirigente ${w}: as despesas de Vila Nova, com "Despesa nova"`, [lida, t.slice(0, 300)]);
+    alto = await altoCortado(s.page);
+    ok(!alto.length, `só ver e dirigente ${w}: o alto da congregação inteiro`, alto);
     await foto(s, `sover-congregacao-${w}`);
     if (w === 390) await semCorteNas3(s, "só ver e dirigente, celular: a congregação");
     await clicar(s.page, "Despesa nova");
@@ -473,6 +480,9 @@ module.exports = async function provarDespesas(f) {
   await clicar(s.page, "As despesas das suas congregações");
   t = await textoTela(s.page);
   ok(/As despesas da Área 2/.test(t) && /Despesa nova, por uma congregação/.test(t) && /A fila da Geral/.test(t), "só ver e tesouraria da área: a tabela da área dele, com o cadastrar e a volta", t.slice(0, 300));
+  const altoArea = await altoCortado(s.page);
+  ok(!altoArea.length, "só ver e tesouraria da área: o alto da tabela inteiro", altoArea);
+  await foto(s, "sover-area-1280");
   await fechar(s, "só ver e área");
 
   // ---- a tela 4 no celular (390 px) ----

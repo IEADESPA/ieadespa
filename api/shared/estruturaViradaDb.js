@@ -5,6 +5,7 @@
 // Nada de consulta dentro de laço (api/CLAUDE.md, regra 1): a tela lê os lugares e os mandatos de uma vez; o lote confere, grava os mandatos e os termos
 // em poucas consultas, numa transação só (regra 7), com a trava dos lugares do ano que vem (dois "Mandar" ao mesmo tempo: o segundo espera e vê o primeiro).
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const regrasDaVirada = require("./estruturaVirada");
 const db = require("./estruturaDb");
@@ -64,12 +65,12 @@ async function emTransacao(pool, fazer) {
   let fechou = false;
   try {
     const r = await fazer(t);
-    if (r && r.erro) { fechou = true; await t.rollback(); return r; }
+    if (r && r.erro) { fechou = true; await desfazerTransacao(t); return r; }
     await t.commit();
     fechou = true;
     return r;
   } catch (e) {
-    if (!fechou) { try { await t.rollback(); } catch (_) { /* a transação já pode ter sido encerrada pelo servidor */ } }
+    if (!fechou) { await desfazerTransacao(t); }
     throw e;
   }
 }

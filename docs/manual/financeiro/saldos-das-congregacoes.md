@@ -18,10 +18,16 @@ cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar
 Em **Saldo na Geral**, duas caixas:
 
 - **É nosso, na Geral:** o saldo da congregação guardado na Geral (o negativo aparece em vermelho);
-- **Com a congregação:** a espécie lançada e ainda não entregue à Geral.
+- **Com a congregação:** a espécie lançada e ainda não entregue à Geral. Se uma folha em espécie que já foi à Geral for
+  corrigida para menos na reabertura do mês, aparece **"falta acertar R$ …"**, em vermelho: a Geral recebeu mais espécie do
+  que as folhas dizem. O próximo repasse vai normalmente (sem espécie até a congregação ter espécie de novo).
 
 Embaixo, o extrato, linha a linha, com o saldo de abertura como a 1ª linha. No computador, ao lado, o cartão do saldo de
 abertura: quanto tinha em 31/12/2026, quando a Tesouraria Geral lançou, o comprovante e a conferência do Conselho Fiscal.
+
+**O acerto da reabertura:** quando um mês reaberto pelo Conselho Fiscal fecha de novo com a parte da Geral diferente, entra
+a linha **"Acerto da reabertura de (mês)"** ("o relatório refeito"), em destaque, no dia do voto: com **+** se a Geral tirou a
+mais (o dinheiro volta), com **−** se tirou a menos ([fechamento-do-mes.md](fechamento-do-mes.md)).
 
 ## A área e a Geral
 

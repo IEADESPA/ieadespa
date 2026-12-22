@@ -9,6 +9,7 @@
 //  - qualquer um com o QR: a página pública, sem CPF nem endereço.
 // O termo fora do alcance responde igual ao que não existe (404). Nada de consulta dentro de laço (api/CLAUDE.md, regra 1): cada lista é uma consulta.
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const { diaBrasiliaSql, relogioBrasiliaSql } = require("./dataBrasilia");
 const auth = require("./auth");
 const regras = require("./estruturaTermo");
@@ -186,7 +187,7 @@ async function aceitar(pool, { t, senha, aparelho, balcao, atendente, hoje }) {
                 Texto = @txt, Resumo = @res
               OUTPUT INSERTED.AceitoEm
               WHERE TermoId = @id AND AceitoEm IS NULL`);
-    if (!r.recordset[0]) { await tx.rollback(); return recusa(409, "Este termo já foi aceito."); }
+    if (!r.recordset[0]) { await desfazerTransacao(tx); return recusa(409, "Este termo já foi aceito."); }
     await registrarAuditoriaNaTransacao(tx, { tabela: "EstruturaTermos", registroId: t.termoId, acao: balcao ? "ACEITO_NO_BALCAO" : "ACEITO",
       usuarioId: balcao ? atendente : t.pessoaId, dadosDepois: { mandatoId: t.mandatoId, pessoaId: t.pessoaId, via: conferida.via, aparelho, resumo, onde: balcao ? balcao.onde : null } });
     await tx.commit();
@@ -194,7 +195,7 @@ async function aceitar(pool, { t, senha, aparelho, balcao, atendente, hoje }) {
     const acesso = await acessoPeloCargo.lerAcessoDoAceite(pool, t.mandatoId, hoje);
     return { aceitoEm: regras.quando(r.recordset[0].AceitoEm), codigo: t.codigo, aparelho, resumoCurto: regras.resumoCurto(resumo), acesso };
   } catch (e) {
-    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    await desfazerTransacao(tx);
     throw e;
   }
 }
@@ -329,7 +330,7 @@ async function assinarLote(pool, membroId, pedido, aparelho, hoje) {
     await tx.commit();
     return { assinados: assinados.length, deFora: pedido.termoIds.length - assinados.length };
   } catch (e) {
-    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    await desfazerTransacao(tx);
     throw e;
   }
 }
@@ -418,7 +419,7 @@ async function criarModelo(pool, visao, pedido, hoje) {
   const ano = anoDe(hoje);
   const tx = new sql.Transaction(pool);
   await tx.begin();
-  const nao = async (status, mensagem) => { await tx.rollback(); return recusa(status, mensagem); };
+  const nao = async (status, mensagem) => { await desfazerTransacao(tx); return recusa(status, mensagem); };
   try {
     const rq = () => new sql.Request(tx);
     const ids = JSON.stringify(pedido.cargoIds);
@@ -460,7 +461,7 @@ async function criarModelo(pool, visao, pedido, hoje) {
     await tx.commit();
     return { chave, nome: pedido.nome, quemUsa, cargos: nomes, aceitos: escolhidos.reduce((n, c) => n + (Number(c.Aceitos) || 0), 0), ano };
   } catch (e) {
-    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    await desfazerTransacao(tx);
     // o mesmo nome criado por outro no mesmo instante (o índice único da 434)
     if (e && (e.number === 2627 || e.number === 2601)) return recusa(409, "Já existe um modelo com esse nome.");
     throw e;
@@ -475,7 +476,7 @@ async function salvarModelo(pool, visao, chave, texto) {
               OUTPUT DELETED.Texto AS Antes, DELETED.Regimento
               WHERE Chave = @c AND Regimento = 0`);
     if (!r.recordset[0]) {
-      await tx.rollback();
+      await desfazerTransacao(tx);
       const existe = (await pool.request().input("c", sql.NVarChar(20), chave).query(`SELECT Regimento FROM EstruturaTermoModelos WHERE Chave = @c`)).recordset[0];
       return existe ? recusa(409, "O modelo do dirigente é o texto do Regimento (Art. 117) e não se muda aqui.") : recusa(404, "Modelo não encontrado.");
     }
@@ -484,7 +485,7 @@ async function salvarModelo(pool, visao, chave, texto) {
     await tx.commit();
     return { salvo: true };
   } catch (e) {
-    try { await tx.rollback(); } catch (_) { /* já encerrada */ }
+    await desfazerTransacao(tx);
     throw e;
   }
 }

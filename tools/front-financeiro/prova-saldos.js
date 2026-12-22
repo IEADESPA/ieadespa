@@ -287,6 +287,30 @@ module.exports = async function provarSaldos(f) {
   ok((await s.page.evaluate(() => document.body.innerText)).includes("Saldo na Geral"), "local celular: \"Saldo na Geral\" na barra do alto");
   await fechar(s, "saldo local (celular)");
 
+  // ================= #159: novembro reaberto e fechado de novo em 02/12 (a folha corrigida para menos): o acerto da reabertura no extrato =================
+  s = await abrir("geral", "notebook", { ...R26, acerto: true });
+  await irMenu(s, "Saldo das congregações");
+  await esperarBuscas(s, 2);
+  ex = await extratoDireita(s.page);
+  d = await destaques(s.page);
+  ok(ex.startsWith("Vila Nova o extrato, sem mês É dela, na Geral R$ 7.288,00") && d.length === 4 && d[3] === "rel: Acerto da reabertura de novembro 02/12 · o relatório refeito + 60,00 R$ 6.788,00",
+    "acerto geral: a linha do acerto em destaque, no dia do novo fechamento, e o saldo com ela", { ex: ex.slice(0, 120), d });
+  ok(!(await cortados(s.page)).length, "acerto geral: o título do acerto inteiro, sem reticências", await cortados(s.page));
+  await fechar(s, "saldo com o acerto da reabertura (a Geral)");
+  s = await abrir("local", "notebook", { ...R26, acerto: true });
+  await irMenu(s, "Saldo na Geral");
+  t = await textoTela(s.page);
+  ok(t.includes("É nosso, na Geral R$ 7.288,00") && t.includes("02/12 Acerto da reabertura de novembro o relatório refeito + 60,00 R$ 6.788,00"), "acerto local: a congregação vê o acerto no extrato dela", t.slice(0, 900));
+  ok(t.includes("Com a congregação falta acertar R$ 100,00") && !t.includes("R$ -100,00") && !t.includes("−R$ 100,00"),
+    "acerto local: a espécie negativa é o que falta acertar (o M1 do portão)", t.slice(0, 900));
+  await fechar(s, "saldo com o acerto da reabertura (a congregação)");
+  s = await abrir("local", "celular", { ...R26, acerto: true });
+  await irMenu(s, "Saldo na Geral");
+  t = await textoTela(s.page);
+  ok(t.includes("Acerto da reabertura de novembro 02/12 · o relatório refeito + 60,00") && !(await cortados(s.page)).length, "acerto local celular: a linha do acerto inteira", t.slice(0, 900));
+  for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `acerto local celular ${w}: o extrato`); }
+  await fechar(s, "saldo com o acerto da reabertura (celular)");
+
   // ---- o membro comum não vê o Financeiro ----
   s = await abrir("membro", "notebook");
   ok(!(await temItem(s.page, "Saldo das congregações")) && !(await temItem(s.page, "Saldo na Geral")) && !pedidos(s.api, P).length, "membro: nem o menu nem o pedido do saldo");

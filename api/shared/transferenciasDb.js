@@ -3,6 +3,7 @@
 // congregação de origem do pedido (senão "mudou enquanto você olhava"). O dízimo dela passa junto para a tesouraria do destino (Dizimistas), como na
 // emancipação de uma Extensão (shared/expansaoDb.js). Só um pedido PENDENTE por pessoa (índice único da migração 176).
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const regras = require("./transferencias");
 const { condicaoSqlEscopoCongregacao, ehGeral } = require("./escopoRotas");
@@ -16,11 +17,11 @@ async function emTransacao(pool, fazer) {
   await t.begin();
   try {
     const r = await fazer(t, () => new sql.Request(t));
-    if (r && r.sucesso === false) { await t.rollback(); return r; }
+    if (r && r.sucesso === false) { await desfazerTransacao(t); return r; }
     await t.commit();
     return r;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }

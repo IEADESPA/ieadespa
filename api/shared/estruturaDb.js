@@ -5,6 +5,7 @@
 // Nada de consulta dentro de laço: a lista da área lê as congregações, os mandatos e as contagens de uma vez cada (api/CLAUDE.md, regra 1).
 const auth = require("./auth");
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const { montarPainel } = require("./estruturaPainel");
 const { gerarCodigo } = require("./estruturaTermo");
@@ -478,7 +479,7 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   const t = new sql.Transaction(pool);
   await t.begin();
   let fechou = false;
-  const desfazer = async () => { fechou = true; try { await t.rollback(); } catch (_) { /* a transação já pode ter sido encerrada pelo servidor */ } };
+  const desfazer = async () => { fechou = true; await desfazerTransacao(t); };
   try {
     const rq = () => new sql.Request(t).input("cargo", sql.Int, prep.cargo.cargoId).input("pos", sql.TinyInt, pedido.posicao)
       .input("tipo", sql.NVarChar(12), escopoTipo).input("lugar", sql.Int, escopoId).input("ano", sql.SmallInt, ano)

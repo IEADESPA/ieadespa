@@ -44,6 +44,11 @@ module.exports = async function provarConferir(f) {
   ok(contas === "Total arrecadado (dízimos e ofertas) R$ 16.520,00 (−) Despesas congregacionais R$ 1.250,00 (=) Líquido, para dividir R$ 15.270,00 Geral (60%) R$ 9.162,00 Congregação (40%): vai para o centro de custo de Vila Nova R$ 6.108,00"
     && (await s.page.$eval("#contasTitulo", (e) => !e.hidden && e.textContent)) === "As contas de novembro", "folha 3: as contas do mês, como no papel", contas);
   await fechar(s, "conferir folha 3 notebook");
+  // o mês refeito na reabertura (o I2 do portão da #159): as contas refeitas, com a marca do relatório no título
+  s = await abrirPublica(`${P}?c=V3NB-H2NV-3`, "celular", apiConferencia({ refeito: true }));
+  ok((await s.page.$eval("#contasTitulo", (e) => !e.hidden && e.textContent)) === "As contas de novembro · Refeito em 12/12/2026, depois da reabertura"
+    && (await lista(s.page, "contas")).startsWith("Total arrecadado (dízimos e ofertas) R$ 16.420,00"), "folha 3 do mês refeito: a marca e as contas refeitas", await lista(s.page, "contas"));
+  await fechar(s, "conferir folha 3 refeita celular");
 
   // ================= o QR do recibo: o que fechou o mês e o do meio =================
   api = apiConferencia();

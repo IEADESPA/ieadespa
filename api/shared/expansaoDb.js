@@ -4,6 +4,7 @@
 // `alcance` (montado pela rota): { geral, cme, cobreMae(nomeDaCongregacao) } — o nível geral e a CME veem tudo; os demais só o que é da congregação que o escopo
 // deles cobre por inteiro (o escopo de uma Extensão não alcança a Mãe).
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const ex = require("./expansao");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
@@ -25,11 +26,11 @@ async function emTransacao(pool, fazer) {
   await t.begin();
   try {
     const r = await fazer(t, () => new sql.Request(t));
-    if (r && r.sucesso === false) { await t.rollback(); return r; }
+    if (r && r.sucesso === false) { await desfazerTransacao(t); return r; }
     await t.commit();
     return r;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }

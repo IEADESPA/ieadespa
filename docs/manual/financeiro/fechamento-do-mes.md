@@ -44,8 +44,33 @@ Um conselheiro pede, com o motivo (**O pedido de reabertura**); os 3 votam (**Vo
 Com a maioria, um conselheiro registra **A autorização do Ministério**: a **Data da reunião do Ministério** e **A ata**
 (foto ou PDF), e toca em **Registrar a autorização**. O mês reabre e fecha de novo depois, numa nova rodada.
 
+**Com o mês reaberto,** só a Tesouraria Geral corrige a folha errada de um repasse já aceito, com o motivo
+([lancar-dizimos-e-ofertas.md](lancar-dizimos-e-ofertas.md), "Corrigir uma folha já lançada"). O recibo do repasse não muda, e
+a nota não volta à conferência: basta o voto do Conselho no novo fechamento. Na tela do voto, o cartão **Corrigido na
+reabertura** mostra cada folha corrigida: a congregação, o que mudou (o valor, o tipo; de quem deu, só "o nome de quem deu",
+sem o nome), quem corrigiu, quando e o motivo. Quem corrigiu uma folha do mês não vota o novo fechamento: a tela mostra **"Você corrigiu folha de (mês) na
+reabertura: o novo fechamento é votado pelos outros conselheiros."** Se uma folha é corrigida depois de algum voto do novo
+fechamento, os votos já dados são **zerados**, e o Conselho vota de novo, vendo a correção (quem corrige vê o aviso: **"O voto já
+dado no novo fechamento de (mês) foi zerado: o Conselho Fiscal vota de novo, vendo a correção."**). Quando o mês fecha de novo,
+sozinho:
+
+- o **relatório da congregação** é refeito pelas folhas, com a marca **"Refeito em dd/mm/aaaa, depois da reabertura"**
+  ([relatorio-do-mes.md](relatorio-do-mes.md));
+- se a **parte da Geral** mudou, a diferença entra no saldo da congregação na Geral numa linha **"Acerto da reabertura de
+  (mês)"**, no dia do voto ([saldos-das-congregacoes.md](saldos-das-congregacoes.md)), e sai dos 3 centros da Geral (ou entra
+  neles) na proporção do rateio ([situacao-do-tesouro.md](situacao-do-tesouro.md));
+- o **pacote do contador** mostra o mês com a mesma marca ([para-o-contador.md](para-o-contador.md)).
+
+Depois do novo fechamento, a folha não se corrige mais (só com outra reabertura).
+
 ## Exemplo
 
 Em 16/01/2027, a Tesouraria Geral lançou a conta de luz de R$ 1.248,60. Duas conselheiras conferem: a nota trava. Depois a
 Geral vê que o certo era R$ 1.284,60, pede a correção com a justificativa "trocamos o 4 e o 8", e 2 conselheiros aceitam.
 Em 17/02/2027, com tudo travado, 2 conselheiros votam pelo fechamento: janeiro fecha.
+
+Em 12/03/2027, o Conselho vê que a folha 70.054 de Vila Nova (Fictícia) foi lançada com R$ 200,00, mas o dízimo era de
+R$ 100,00. Com a maioria e a autorização do Ministério, janeiro reabre; a Tesouraria Geral corrige a folha para R$ 100,00, com
+o motivo, e 2 conselheiros fecham janeiro de novo. O relatório de janeiro de Vila Nova passa de R$ 5.000,00 para R$ 4.900,00
+arrecadados, e a parte da Geral, de R$ 3.000,00 para R$ 2.940,00: os R$ 60,00 voltam ao saldo de Vila Nova na Geral, e os
+3 centros devolvem R$ 16,20 (Presidente), R$ 36,00 (Tesouro Geral) e R$ 7,80 (Convenção).

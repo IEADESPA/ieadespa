@@ -78,6 +78,9 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje}; o mês de agora: ${nomeAgora}; o anterior: ${nomeAnterior} ==`);
+  // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 218 (a planilha da Geral, o retrato do mês reaberto); o deploy roda todas
+  // as migrações antes do código, então o roteiro também
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218]) await aplicarMigracao(n);
 
   console.log("== a migração 204 ==");
   for (const t of ["FinLancamentos", "FinLancamentosCorrecoes", "FinRelatoriosMes"]) ok(!!(await escalar(`SELECT OBJECT_ID(N'dbo.${t}', N'U')`)), `a tabela ${t} existe`);
@@ -115,6 +118,12 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
     "sem nada lançado: começa na 70.051, a próxima, e o dia é hoje", { comeca: r.body.comeca, proxima: r.body.proxima, dia: r.body.diaPadrao });
   ok(r.body.tira && r.body.tira.numero === 1401 && r.body.tira.posicoes.length === 50 && r.body.tira.posicoes[0] === "proxima" && r.body.tira.legenda.length === 1,
     "a tira do 1.401: a 1ª é a próxima", r.body.tira && r.body.tira.legenda);
+  // #187 (17/12/2026): depois da virada, a planilha não manda dia de começo (já se lança); a congregação sem bloco entregue vem sem a próxima folha,
+  // sem linhas e sem a tira (a tela diz o porquê, com o caminho de cada nível)
+  ok(r.body.lancaAPartirDe === null, "#187: depois da virada, nenhum dia de começo (já se lança)", r.body.lancaAPartirDe);
+  r = await GET(H, "", geral, { congregacaoId: BETA });
+  ok(r.status === 200 && r.body.congregacao && r.body.proxima === null && r.body.linhas.length === 0 && r.body.tira === null && r.body.lancavel === true,
+    "#187: a congregação sem bloco entregue: sem a próxima folha, sem linhas e sem a tira", { proxima: r.body.proxima, linhas: r.body.linhas, tira: r.body.tira });
 
   // o F1 do portão de 10/12/2026: o LocalDB do roteiro é a PRODUÇÃO, onde nada de 2026 entra, nem em dezembro (o de 2026 está no saldo de abertura).
   // O relógio vai a dezembro de 2026 só para esta prova e volta a março de 2027, onde o roteiro segue na produção (a issue #152)
@@ -123,6 +132,12 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   ok((await AMB.ehHomologacao(await require(path.join(API, "shared/db.js")).getPool())) === false, "o LocalDB do roteiro é a produção (o nome do banco não tem \"homolog\")");
   await RELOGIO.em(RELOGIO.ANTES_DA_VIRADA, async () => {
     const antesVirada = await retratoFin(), hojeAntes = hojeBr();
+    // #187: a planilha avisa antes da digitação: o dia em que se começa, e nada lançável (para a congregação e para a Geral)
+    r = await GET(H, "", local, {});
+    ok(r.status === 200 && r.body.lancaAPartirDe === "2027-01-01" && r.body.lancavel === false && r.body.podeLancar === true,
+      "#187: na produção antes da virada, a planilha diz o dia em que se começa (01/01/2027) e não é lançável", { lancaAPartirDe: r.body.lancaAPartirDe, lancavel: r.body.lancavel });
+    r = await GET(H, "", geral, { congregacaoId: CENTRAL });
+    ok(r.status === 200 && r.body.lancaAPartirDe === "2027-01-01" && r.body.lancavel === false, "#187: também pela Geral", { lancaAPartirDe: r.body.lancaAPartirDe, lancavel: r.body.lancavel });
     for (const dia of [hojeAntes, R.ultimoDia(R.mesAnterior(R.mesDe(hojeAntes)))]) {
       r = await salvar(local, VILA_NOVA, dia, [dizimo(70051, BRUNO, "250,00")]);
       ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", `na produção, o lançamento de ${dia} não vale: 422`, r.body);

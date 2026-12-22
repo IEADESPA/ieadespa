@@ -12,6 +12,10 @@ repasse do mês (o fechamento). [Voltar ao índice](README.md).
   pelo número de abertura ou por área.
 - **O Conselho Fiscal:** o relatório de cada congregação (o seletor troca) e o cartão para pedir a reabertura do último mês
   fechado, que leva ao [fechamento-do-mes.md](fechamento-do-mes.md).
+- **O relatório refeito:** se o mês foi reaberto e uma folha corrigida, o novo fechamento refaz o relatório pelas folhas. O
+  dinheiro leva a marca **"Refeito em dd/mm/aaaa, depois da reabertura"** (também no papel baixado), o **Arrecadado** diz
+  "refeito pelas folhas na reabertura" e os repasses continuam com o valor do recibo. Na lista, a linha diz "fechou em dd/mm ·
+  refeito em dd/mm" (no celular, "dd/mm · refeito").
 
 ## A aba "Folha do mural"
 
@@ -23,6 +27,8 @@ A folha que vai para o mural da igreja, como sai da impressora (A4, em pé):
 - Com 3 folhas ou mais, elas aparecem lado a lado, com o quadro do que vai em cada uma; com 1 ou 2, o cartão **Antes de
   imprimir**. O botão dourado **Imprimir a folha** manda tudo para a impressora, uma folha por página.
 - No celular, uma folha de cada vez (**Folha 1**, **Folha 2**, **Folha 3 (contas)**).
+- **O mês refeito na reabertura:** as contas da última folha saem com os números refeitos e a marca **"Refeito em
+  dd/mm/aaaa, depois da reabertura"**, logo abaixo do título. Imprima de novo e troque a folha do mural.
 
 A aba "Parâmetros da congregação" ainda não foi construída.
 
@@ -30,7 +36,8 @@ A aba "Parâmetros da congregação" ainda não foi construída.
 
 Quem tem o papel na mão (a folha do mural ou o recibo do repasse) aponta a câmera do celular para o QR, ou abre a página
 **Conferir papel do Financeiro** e digita o **Código do papel**, e toca em **Conferir**. A página não pede para entrar no
-sistema e mostra se o papel é verdadeiro e o que ele diz.
+sistema e mostra se o papel é verdadeiro e o que ele diz. Se o mês foi refeito na reabertura, as contas mostram os números
+refeitos, com a marca **"Refeito em dd/mm/aaaa, depois da reabertura"** no título: o papel impresso antes não confere mais.
 
 ## Exemplo
 

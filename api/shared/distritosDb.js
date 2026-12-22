@@ -6,6 +6,7 @@
 // Distritos; quem tem acesso de escopo de Distrito (o Pastor Distrital, o Interventor, o Tesoureiro de Distrito), só o dele. O Distrito de cada pessoa vem do banco
 // (Liderança vigente), nunca do bilhete: o acesso que terminou deixa de valer na hora.
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const di = require("./distritos");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
@@ -30,11 +31,11 @@ async function emTransacao(pool, fazer) {
   await t.begin();
   try {
     const r = await fazer(t, () => new sql.Request(t));
-    if (r && r.sucesso === false) { await t.rollback(); return r; }
+    if (r && r.sucesso === false) { await desfazerTransacao(t); return r; }
     await t.commit();
     return r;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }
@@ -93,15 +94,14 @@ async function periodos(rq, distritoId, { travar = false } = {}) {
 const periodoAberto = (lista) => (lista || []).find((p) => !p.desativadoEm) || null;
 
 // O território: Quadrantes → Regiões → Áreas → Congregações (o que o cadastro liga ao Distrito).
+// Um pedido por vez: o rq pode ser o da transação (a ativação e a intervenção), e o mssql 12 recusa o 2º pedido em paralelo nela (a issue #197).
 async function territorio(rq, distritoId) {
-  const [qs, rs, cs] = await Promise.all([
-    rq().input("d", sql.Int, distritoId).query(`SELECT QuadranteId, Nome FROM Quadrantes WHERE DistritoId = @d ORDER BY Nome`),
-    rq().input("d", sql.Int, distritoId).query(`SELECT r.RegiaoId, r.Nome FROM Regioes r JOIN Quadrantes q ON q.QuadranteId = r.QuadranteId WHERE q.DistritoId = @d ORDER BY r.Nome`),
-    rq().input("d", sql.Int, distritoId).query(`
+  const qs = await rq().input("d", sql.Int, distritoId).query(`SELECT QuadranteId, Nome FROM Quadrantes WHERE DistritoId = @d ORDER BY Nome`);
+  const rs = await rq().input("d", sql.Int, distritoId).query(`SELECT r.RegiaoId, r.Nome FROM Regioes r JOIN Quadrantes q ON q.QuadranteId = r.QuadranteId WHERE q.DistritoId = @d ORDER BY r.Nome`);
+  const cs = await rq().input("d", sql.Int, distritoId).query(`
       SELECT c.CongregacaoId, c.Nome, c.Ativa, a.Nome AS Area, r.Nome AS Regiao, q.Nome AS Quadrante
       FROM Congregacoes c JOIN Areas a ON a.AreaId = c.AreaId JOIN Regioes r ON r.RegiaoId = a.RegiaoId JOIN Quadrantes q ON q.QuadranteId = r.QuadranteId
-      WHERE q.DistritoId = @d ORDER BY c.Nome`)
-  ]);
+      WHERE q.DistritoId = @d ORDER BY c.Nome`);
   return {
     quadrantes: qs.recordset.map((l) => ({ quadranteId: l.QuadranteId, nome: l.Nome })),
     regioes: rs.recordset.map((l) => ({ regiaoId: l.RegiaoId, nome: l.Nome })),
@@ -603,7 +603,8 @@ async function enviarBalanco(pool, { distritoId, dados, por, hoje = hojeBrasilia
       const d = await lerDistrito(rq, distritoId, { travar: true });
       if (!d) return NAO_EXISTE;
       if (!doDistrito && d.ativo) return PROIBIDO("O balanço do Distrito ativo é enviado por quem tem acesso de escopo dele; o nível geral só envia o de um Distrito já desativado.");
-      const [lista, bals] = await Promise.all([periodos(rq, distritoId), balancos(rq, distritoId)]);
+      const lista = await periodos(rq, distritoId);   // um pedido por vez na transação (a issue #197)
+      const bals = await balancos(rq, distritoId);
       const pode = di.podeEnviarBalanco({ ano: v.dados.ano, periodos: lista, balancos: bals, hoje });
       if (!pode.pode) return { sucesso: false, mensagem: pode.mensagem };
       const versao = bals.filter((b) => b.ano === v.dados.ano).reduce((mx, b) => Math.max(mx, b.versao), 0) + 1;

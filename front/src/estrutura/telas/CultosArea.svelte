@@ -1,6 +1,7 @@
 <!-- OS CULTOS E PONTOS DA ÁREA (rodada 33, r33CultosArea, aprovada): o pastor de área acompanha. O padrão vem da Geral; aqui, o que cada congregação
      acrescentou ou pediu, numa tabela (Nº, Congregação, Acrescentados, Mudança do padrão). Quem responde aos pedidos é a Secretaria Geral.
-     No celular, o aviso e só as congregações com alguma coisa. Tocar na congregação abre os cultos dela (PARA CONFERIR: o desenho não mostra o toque). -->
+     No celular, o aviso e só as congregações com alguma coisa; "Ver todas as N" mostra também as que seguem o padrão, como a tabela do notebook (#163).
+     Tocar na congregação abre os cultos dela (PARA CONFERIR: o desenho não mostra o toque). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Estado from "../../comum/Estado.svelte";
@@ -38,6 +39,8 @@
   const totalPedidos = $derived(comPedido.reduce((s, x) => s + x.pendentes, 0));
   const juntar = (l: string[]) => (l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l.at(-1)}`);
   const comAlgo = $derived(dados ? dados.congregacoes.filter((x) => x.acrescentados || x.pendentes || x.aceito) : []);
+  let todas = $state(false);
+  const vistas = $derived(todas ? (dados?.congregacoes ?? []) : comAlgo);
   const abrir = (id: number) => ir({ tela: "cultos", congregacaoId: id });
 </script>
 
@@ -60,16 +63,19 @@
       </div>
     {/if}
     {#if celular}
-      {#if !comAlgo.length}<p class="vazio">Todas as congregações da {a.nome} seguem o padrão da Geral, sem culto acrescentado.</p>
+      {#if !vistas.length}<p class="vazio">Todas as congregações da {a.nome} seguem o padrão da Geral, sem culto acrescentado.</p>
       {:else}
         <ul class="lista-cel">
-          {#each comAlgo as x (x.id)}
+          {#each vistas as x (x.id)}
             <li><button type="button" onclick={() => abrir(x.id)}>
-              <span class="t"><strong>{x.numero ? `${x.numero} · ` : ""}{x.nome}</strong><small>{acresc(x.acrescentados) || "nenhum acrescentado"}</small></span>
+              <span class="t"><strong>{x.numero ? `${x.numero} · ` : ""}{x.nome}</strong><small>{acresc(x.acrescentados) || (x.pendentes || x.aceito ? "nenhum acrescentado" : "segue o padrão")}</small></span>
               {#if x.pendentes}<Etiq tom="ouro">{esperando(x.pendentes)}</Etiq>{:else if x.aceito}<Etiq tom="verde">{x.aceito}</Etiq>{/if}
             </button></li>
           {/each}
         </ul>
+      {/if}
+      {#if !todas && comAlgo.length < dados.congregacoes.length}
+        <button type="button" class="ver-todas" onclick={() => (todas = true)}>{`Ver todas as ${dados.congregacoes.length} ›`}</button>
       {/if}
     {:else}
       <div class="tab" role="table" aria-label={`Cultos das congregações da ${a.nome}`}>
@@ -93,6 +99,8 @@
   .aviso { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--sv-info-fundo); border: 1px solid var(--sv-info-borda); font-size: 13px; line-height: 1.4; color: var(--sv-texto); }
   .aviso :global(svg) { flex: none; color: var(--sv-link); }
   .aviso strong { color: var(--sv-titulo); }
+  .ver-todas { font: inherit; align-self: flex-start; min-height: 44px; padding: 0 2px; background: transparent; border: 0; font-size: 13px; font-weight: 700; color: var(--sv-link); cursor: pointer; }
+  .ver-todas:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; border-radius: 6px; }
   .vazio { margin: 0; font-size: 13px; color: var(--sv-suave); }
   .tab { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 14px; overflow: hidden; }
   .cab, .linha { display: grid; grid-template-columns: 44px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; padding: 0 16px; align-items: center; }

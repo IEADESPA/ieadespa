@@ -5,6 +5,7 @@
 // do hash vai para a trilha de auditoria (que é imutável, replicaria o dado e é lida por quem tem "auditoria", que pode não ser da Diretoria): ali ficam só a
 // contagem de certidões e, no pedido, quem foi avisado — nunca o motivo, o resultado, o parecer nem o hash.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const va = require("./vistoriaAntecedentes");
@@ -12,9 +13,6 @@ const canaisDb = require("./canaisDb");
 
 const { isoInstante, notificarAgora } = canaisDb;
 const isoData = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch { /* já encerrada */ }
-}
 const chaveMensal = (hoje) => { const [a, m] = hoje.split("-").map(Number); return (a - 2000) * 12 + m; };
 
 async function lerMembro(pool, membroId) {

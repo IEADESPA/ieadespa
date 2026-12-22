@@ -110,6 +110,24 @@ describe("auth/entrar com o cargo da Estrutura", () => {
     expect(auth.nivelDoCargoProprio(s)).toBe("CONGREGACAO");
   });
 
+  // #207 (18/12/2026): o cargo que acabou na Lideranca fica de fora; não derruba a entrada pelo cargo da Estrutura que vale. Só a medida cautelar barra.
+  test("a Lideranca que acabou (sem medida) e o cargo da Estrutura que vale: entra pelo cargo da Estrutura, só com a concessão dele", async () => {
+    basico({ cargos: daLideranca({ ativoAte: "2026-12-31" }), mandatos: [mandato()] });
+    const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+    expect(r.body).toMatchObject({ sucesso: true, tipo: "2º tesoureiro · Vila Nova", nivel: "CONGREGACAO", permissoes: ["financeiro"] });
+    const s = auth.getSessao(r.body.token);
+    expect(s.concessoes.map((c) => c.origem)).toEqual(["CARGO"]);
+    expect(auth.visaoDaPermissao(s, "pessoas")).toBeNull();
+  });
+
+  test("a Lideranca encerrada pela medida cautelar (o acesso suspenso): não entra, nem pelo cargo da Estrutura, como hoje", async () => {
+    basico({ cargos: daLideranca({ ativoAte: "2026-12-31" }), mandatos: [mandato()] });
+    quando(/FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1/, [{ Tem: 1 }]);
+    const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+    expect(r.body).toEqual({ sucesso: false, mensagem: "Acesso suspenso — procure a Secretaria Geral." });
+    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
+  });
+
   test("o cargo que não vale (termo sem aceite): a sessão de membro, como sempre", async () => {
     basico({ mandatos: [mandato({ AceitoEm: null })] });
     const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });

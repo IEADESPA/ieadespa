@@ -41,6 +41,9 @@ const existe = async (id) => Number(await escalar(`SELECT COUNT(*) FROM MembroRe
   console.log(`== hoje (Belém): ${hoje} ==`);
   await obterPool();
   await L.importacaoConcluida();
+  // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 218 (a planilha da Geral olha o mês reaberto); o deploy roda todas as migrações
+  // antes do código, então o roteiro também
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218]) await L.aplicarMigracao(n);
 
   console.log("== as colunas do Financeiro que apontam para a pessoa (as chaves estrangeiras) ==");
   const colunas = await q(`SELECT OBJECT_NAME(fk.parent_object_id) AS t, c.name AS c FROM sys.foreign_keys fk

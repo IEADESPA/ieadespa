@@ -288,6 +288,8 @@ export interface LinhaPlanilha {
   readonly veioDoMesAnterior?: boolean;
   /** a lançada que veio de um dízimo por Pix ligado (o chip "Pix ligado", r23/r24) */
   readonly pixLigado?: boolean;
+  /** #159: a folha de um repasse aceito que a Tesouraria Geral corrige, com o mês do relatório dela reaberto pelo Conselho Fiscal */
+  readonly corrigivel?: boolean;
 }
 /** a folha reservada para um dízimo por Pix (incremento 4): ainda não lançada; ao lançar, vem preenchida com o membro e o valor (centavos) */
 export interface FolhaLigada { readonly folha: number; readonly membroId: number; readonly membro: string; readonly valor: number }
@@ -311,6 +313,8 @@ export interface PlanilhaMes {
   readonly mandouAnterior?: boolean;
   /** o 1º mês que ainda se lança ("2026-10-01"): o mais antigo sem o relatório (todo mês tem de vir), o anterior ou o de agora */
   readonly lancaDesde?: string;
+  /** #187: o dia em que se começa a lançar ("2027-01-01"), quando ainda não chegou (a produção antes da virada: a planilha não é lançável) */
+  readonly lancaAPartirDe?: string | null;
   readonly diaPadrao?: string;
   readonly comeca?: number | null;
   readonly proxima?: { readonly folha: number; readonly bloco: number } | null;
@@ -570,7 +574,8 @@ export interface PainelCaixa {
 
 // ---- o saldo de cada congregação na Geral (parte 7; r26-saldo-congregacoes e o saldo de abertura do r27) ----
 
-export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "parte";
+/** "acerto" (#159): a diferença da parte da Geral no novo fechamento de um mês reaberto, que volta à congregação (+) ou sai dela (−) */
+export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "parte" | "acerto";
 /** uma linha do extrato sem mês: o dia ("02 a 08/01"), o que aconteceu e o saldo depois dela (centavos) */
 export interface LinhaExtrato {
   readonly tipo: TipoLinhaExtrato;
@@ -784,7 +789,8 @@ export interface PainelDepartamentos {
   /** quantas entradas e saídas há no mês (o aviso "As 20 mais novas de 35.") */
   readonly totais: { readonly entradas: number; readonly saidas: number };
 }
-export type TipoMovimentoCentro = "ABERTURA" | "ENTRADA" | "SAIDA" | "ESTORNO" | "RATEIO" | "REPASSE";
+/** "ACERTO" (#159): a diferença da parte da Geral no novo fechamento de um mês reaberto, nos 3 centros da Geral */
+export type TipoMovimentoCentro = "ABERTURA" | "ENTRADA" | "SAIDA" | "ESTORNO" | "RATEIO" | "REPASSE" | "ACERTO";
 /** uma linha do livro de um centro: o saldo depois dela; o comprovante; se foi estornada e se ainda se estorna */
 export interface LinhaLivroCentro {
   readonly id: number;
@@ -892,7 +898,8 @@ export interface FolhaDoMural {
 export interface MuralDoMes {
   readonly congregacao: string; readonly mes: string; readonly mesNome: string; readonly cabecalho: { readonly titulo: string; readonly sub: string };
   readonly total: number; readonly folhas: readonly FolhaDoMural[];
-  readonly contas: { readonly titulo: string; readonly linhas: readonly { readonly rotulo: string; readonly valor: number; readonly forte: boolean }[] };
+  /** refeito (#159): "Refeito em 12/03/2027, depois da reabertura" no mês refeito no novo fechamento; sem ele, null */
+  readonly contas: { readonly titulo: string; readonly linhas: readonly { readonly rotulo: string; readonly valor: number; readonly forte: boolean }[]; readonly refeito?: string | null };
   readonly assinaturas: readonly { readonly nome: string; readonly papel: string }[];
   /** as folhas de outro mês: as que vieram marcadas "mês posterior" do anterior, as do mês seguinte e as que somaram no anterior */
   readonly marcas: { readonly veio: readonly string[]; readonly posterior: readonly string[]; readonly anterior: readonly string[] };
@@ -969,6 +976,14 @@ export interface CorrecaoPedida {
 }
 export interface ItemDaLista { readonly ok: boolean; readonly titulo: string; readonly detalhe: string }
 export interface VotoDoFinal { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "FECHAR" | "AINDA_NAO" | null; readonly motivo: string | null; readonly em: string | null }
+/** o dinheiro de um lado da correção, sem quem deu (o painel do voto: o N1 da reconferência da #159, LGPD) */
+export type DinheiroDaCorrecao = Pick<LadoCorrecao, "tipo" | "forma" | "valor" | "voluntaria">;
+/** #159: uma folha corrigida pela Geral no mês reaberto (o antes, o depois, o motivo, quem corrigiu e quando), para quem vota o novo fechamento;
+ *  de quem deu, só se o nome mudou (`mudouQuem`), sem a ficha nem o nome */
+export interface CorrigidaNaReabertura {
+  readonly folha: number; readonly congregacao: string; readonly antes: DinheiroDaCorrecao; readonly depois: DinheiroDaCorrecao; readonly mudouQuem: boolean;
+  readonly motivo: string; readonly por: string | null; readonly em: string;
+}
 export interface ReaberturaFech {
   readonly id: number; readonly motivo: string; readonly pedidaPor: { readonly id: number; readonly nome: string }; readonly pedidaEm: string;
   readonly situacao: "PEDIDA" | "REABERTA" | "NEGADA"; readonly decididaEm: string | null;
@@ -990,6 +1005,8 @@ export interface PainelFechamento {
     readonly acabou: boolean; readonly anteriorFechado: boolean; readonly prestacaoEm: string | null;
     readonly lista: { readonly itens: readonly ItemDaLista[]; readonly pronto: boolean };
     readonly votos: readonly VotoDoFinal[]; readonly possoVotar: boolean;
+    /** #159 (o I1 do portão): as folhas que a Geral corrigiu no mês reaberto, e se eu corrigi uma (aí não voto o novo fechamento) */
+    readonly corrigidas?: readonly CorrigidaNaReabertura[]; readonly corrigiNaReabertura?: boolean;
   };
   readonly ultimoFechado?: { readonly mes: string; readonly fechadoEm: string | null; readonly reabertura: ReaberturaFech | null } | null;
 }
@@ -1006,6 +1023,8 @@ export interface RepasseDoRelatorio { readonly numero: number; readonly de: stri
 export interface DinheiroDoRelatorio {
   readonly dizimos: number; readonly ofertaCulto: number; readonly ofertaVoluntaria: number; readonly nDizimos: number; readonly nCulto: number; readonly nVoluntaria: number;
   readonly nRepasses: number; readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number; readonly provisorio: boolean;
+  /** #159: o dia do novo fechamento que refez o relatório pelas folhas, depois de uma reabertura (null: o relatório é o do último repasse) */
+  readonly refeitoEm?: string | null;
 }
 export interface ConselhoDoRelatorio {
   readonly estado: string; readonly fechadoEm: string | null; readonly prestacaoEm: string | null; readonly votos?: readonly string[]; readonly notas?: number; readonly travadas?: number;
@@ -1025,6 +1044,8 @@ export interface RelatorioDoSistema {
 export interface ItemDoRelatorio {
   readonly id: number; readonly nome: string; readonly area: string | null; readonly arrecadado: number | null; readonly liquido: number | null; readonly parteGeral: number | null;
   readonly fechouEm: string | null; readonly vaiCom: string | null;
+  /** #159: o dia do novo fechamento que refez o relatório, depois de uma reabertura */
+  readonly refeitoEm?: string | null;
 }
 /** a lista das congregações num mês (a área, a Geral e o Conselho Fiscal) */
 export interface ListaDoRelatorio {
@@ -1055,6 +1076,8 @@ export interface AnoDoContador {
 export interface ContadorDaGeral extends AnoDoContador {
   readonly nivel: "geral"; readonly pacote: SituacaoDoPacote; readonly escritorio: EscritorioContabil | null; readonly entregas: EntregasDoAno;
   readonly anoPassado: { readonly ano: number; readonly entregas: EntregasDoAno };
+  /** #159 (o M4 do portão): os meses do pacote já mandado refeitos depois do envio ({ mes "AAAA-MM", dia do novo fechamento }) */
+  readonly mudouDepoisDoEnvio?: readonly { readonly mes: string; readonly dia: string }[];
 }
 /** o que falta de uma congregação: os meses que acabaram sem o relatório fechado (vaiCom: o Conselho já fechou o mês, ele vai com o seguinte) */
 export interface CongregacaoDoContador {
@@ -1075,6 +1098,8 @@ export interface ResultadoDoPeriodo {
 /** o resumo que abre ao mandar (a Geral) */
 export interface ResumoDoContador extends AnoDoContador {
   readonly mesesDoPacote: readonly string[]; readonly pacote: SituacaoDoPacote; readonly escritorio: EscritorioContabil | null; readonly resultado: ResultadoDoPeriodo;
+  /** #159: os meses refeitos no novo fechamento de um mês reaberto (o dia do último) */
+  readonly refeitos?: readonly { readonly mes: string; readonly dia: string }[];
 }
 export interface LinhaDoDiario {
   readonly dia: string; readonly tipo: string; readonly historico: string; readonly onde: string; readonly entrada: number; readonly saida: number; readonly entreCentros: number;

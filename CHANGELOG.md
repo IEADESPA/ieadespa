@@ -4,6 +4,41 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 18/12/2026
+
+Foram à produção o juntar fichas (PR #189), um conserto de testes (PR #191), a Estrutura no celular (PR #190), uma proteção
+da gravação (PR #203), o aviso de Lançamentos (PR #193) e a entrada
+de quem teve um cargo que acabou (PR #210).
+
+- **Entrada (#207):** quem teve um cargo que já acabou volta a entrar como membro, com a mesma senha de sempre; só a medida
+  cautelar com o acesso suspenso continua barrando.
+
+- **Lançamentos diz por que não se lança (#187):** a congregação sem bloco de recibo vê o recado com o caminho (pedir à Tesouraria
+  Geral; a Geral entrega pelo livro de entrada e saída ou, sem nenhum bloco no sistema, começa pelo lote da gráfica), e, até
+  01/01/2027, a tela avisa que os lançamentos começam na virada, antes de qualquer digitação.
+
+- **Gravação (#200):** quando o sistema não consegue gravar no fim de uma operação, a tela agora mostra o erro (antes, em 5 módulos
+  antigos, dizia "gravado" sem ter gravado); um erro no meio nunca mais deixa o sistema travado, e quem
+  teve o acesso derrubado por uma operação que não gravou continua entrando.
+
+- **Estrutura no celular (#163):** tudo o que se faz na Estrutura pelo computador agora também se faz pelo celular: escolher a
+  congregação nos cultos, ver todas as congregações da área, os filtros e todos os números dos termos de posse, assinar marcando ou
+  desmarcando todos, os termos guardados por situação, ver o modelo novo em PDF, quem tem cada cargo, tirar o acesso sem cargo,
+  lembrar quem não aceitou o termo e escolher quem vai para o cargo vago, como fica o acesso de quem já tem cargo, as congregações sem
+  área, os vagos por causa, a virada do ano com os dias que faltam, quem vence em 31/12, todas as áreas no painel da Geral, os atalhos
+  e a legenda do mapa, os pontos de culto da congregação, os cultos acrescentados na semana e os meus termos de posse.
+
+- **Juntar fichas (#141):** o histórico de cada ficha mostra quando ela foi marcada como possível repetida, quando alguém disse que
+  não é a mesma pessoa e quando uma junção foi desfeita, com quem fez.
+- A secretaria da congregação e a da área juntam qualquer dupla de fichas repetidas da lista; quando uma das fichas tem registro que
+  só a Secretaria Geral vê, a Geral recebe um aviso no sino para conferir a junção.
+- A Secretaria Geral desfaz uma junção de fichas mesmo quando a ficha que ficou foi alterada depois: o que mudou depois fica como
+  está, e a tela mostra o quê, para conferir. Se a ficha que ficou recebeu depois o CPF da que saiu, o CPF volta para a que saiu e a
+  que ficou fica sem CPF (a tela avisa antes; a Geral cadastra de novo).
+- Ao juntar fichas, a data de admissão que só uma das fichas tem vai sozinha para a que fica; com datas diferentes, quem junta é a
+  Secretaria Geral.
+- **Testes (#172):** o roteiro de teste das cartas de mudança voltou a rodar inteiro. Nada muda na tela.
+
 ## 17/12/2026
 
 Foram à produção a Estrutura (PR #177), as rotas da API (PR #179), o cabeçalho do site (PR #180) e um conserto de testes (PR #184).
@@ -25,6 +60,21 @@ Foram à produção a Estrutura (PR #177), as rotas da API (PR #179), o cabeçal
 - **Site, o cabeçalho (#101, #140):** o cabeçalho do site cabe na tela em toda largura, do celular ao computador: no notebook e
   no tablet o menu não passa mais da tela (fica no botão de menu), o logotipo não some e "Nossa História" não quebra com o
   "Quero me cadastrar" ligado, e com a leitura fácil ("A+") o próprio botão "A+" e a chave do tema ficam sempre à vista.
+
+### 17/12/2026 (à tarde)
+
+Foram à produção o reabrir do mês (PR #176) e dois consertos de testes (PRs #188 e #186). O deploy do #186 só passou na 4ª tentativa: uma mudança de área presa no banco travava a atualização; ela foi desfeita e o defeito está na #197.
+
+- **Depois da publicação, recarregue a tela** (F5; no aplicativo instalado, feche e abra de novo): o Financeiro mudou nas telas de
+  Lançamentos, Fechamento do mês, Relatório do mês, Mural, Saldo e Para o contador.
+- **Reabrir um mês fechado (#159):** com o mês reaberto pelo Conselho Fiscal, a Tesouraria Geral corrige a folha errada, com o
+  motivo, e o Conselho vê a correção no painel antes de votar (quem corrigiu não vota, e a correção zera os votos já dados). No
+  novo fechamento, o relatório da congregação, o mural, os gráficos e o pacote do contador saem refeitos, com a marca da
+  reabertura. A diferença da parte da Geral volta ao saldo da congregação numa linha de acerto e sai dos 3 centros, na proporção
+  do rateio. O recibo já dado não muda.
+- **Teste automático de telas (#183):** não acusa mais diferença falsa quando a tela de Finanças ou de Membros demora a abrir.
+- **Estrutura: mudar uma congregação de área ou fechá-la com a data de hoje (#197) volta a funcionar,** e um erro no meio
+  nunca mais deixa o sistema travado. Quem tentou mudar de área hoje à tarde deve refazer a mudança.
 
 ## 16/12/2026
 

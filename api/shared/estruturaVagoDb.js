@@ -6,6 +6,7 @@
 // naquele lugar); o lugar fora do alcance e o mandato que não existe recebem a MESMA resposta (404), e a rota não serve de sonda.
 const auth = require("./auth");
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const vago = require("./estruturaVago");
 const db = require("./estruturaDb");
@@ -107,7 +108,7 @@ async function subir(pool, visao, mandatoId, hoje) {
   const t = new sql.Transaction(pool);
   await t.begin();
   let fechou = false;
-  const desfazer = async () => { fechou = true; try { await t.rollback(); } catch (_) { /* a transação já pode ter sido encerrada pelo servidor */ } };
+  const desfazer = async () => { fechou = true; await desfazerTransacao(t); };
   try {
     const rq = () => new sql.Request(t).input("id", sql.Int, m.MandatoId).input("cargo", sql.Int, m.CargoId).input("tipo", sql.NVarChar(12), m.EscopoTipo)
       .input("lugar", sql.Int, m.EscopoId).input("ano", sql.SmallInt, Number(m.Ano)).input("hoje", sql.Date, hoje).input("por", sql.Int, visao.membroId || null);

@@ -25,6 +25,10 @@ nota ou do recibo** (obrigatória). Toque em **Lançar a saída**. O livro pode 
 **Estornar:** na linha errada, **estornar**, com **O motivo**. A linha fica riscada e o estorno entra hoje. A saída que o
 Conselho Fiscal já travou não se estorna: corrige-se pelo pedido de correção ([fechamento-do-mes.md](fechamento-do-mes.md)).
 
+**O acerto da reabertura:** quando um mês reaberto fecha de novo com a parte da Geral diferente, cada um dos 3 centros recebe
+uma linha **"Acerto da reabertura de (mês) · (congregação)"** ("o relatório refeito, na proporção do rateio"), no dia do voto.
+Ela vem do fechamento e não se estorna pelo livro.
+
 ## A congregação e a área
 
 Um aviso explica que o tesouro é da Tesouraria Geral e, embaixo, o que os 60% levaram a cada centro: a congregação vê o

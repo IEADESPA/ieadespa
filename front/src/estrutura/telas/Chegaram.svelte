@@ -79,6 +79,8 @@
         {#snippet direita()}{#if n > 5 && !todos}<Mais onclick={() => (todos = true)}>Ver todos</Mais>{/if}{/snippet}
         {@render lista()}
       </Cartao>
+      <!-- "O que muda" também no celular (#163, portão do PR #190): o que aconteceu com os pontos, os cargos e as carteirinhas -->
+      <Cartao titulo={`O que muda para ${ch.recebe}`}><Vai itens={vai} /></Cartao>
     {:else}
       <div class="dois">
         <Cartao titulo="Os que chegaram">

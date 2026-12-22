@@ -10,6 +10,7 @@
 // Quem chama (api/Estrutura) já conferiu que é a Geral, limpou o pedido (shared/estrutura.validarSemCargo) e, no dar, a confirmação reforçada (428).
 const auth = require("./auth");
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const estruturaDb = require("./estruturaDb");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
@@ -97,7 +98,7 @@ async function dar(pool, visao, pedido, hoje) {
   const t = new sql.Transaction(pool);
   await t.begin();
   let fechou = false;
-  const desfazer = async () => { fechou = true; try { await t.rollback(); } catch (_) { /* a transação já pode ter sido encerrada pelo servidor */ } };
+  const desfazer = async () => { fechou = true; await desfazerTransacao(t); };
   try {
     const rq = () => new sql.Request(t).input("m", sql.Int, membroId).input("tipo", sql.NVarChar(12), lugarTipo).input("lugar", sql.Int, lugarId)
       .input("hoje", sql.Date, hoje).input("fim", sql.Date, fim).input("ano", sql.SmallInt, Number(hoje.slice(0, 4))).input("por", sql.Int, visao.membroId || null);
@@ -142,8 +143,8 @@ async function tirar(pool, visao, mandatoId, hoje) {
     const m = (await rq().query(`SELECT em.MandatoId, em.MembroId, em.Inicio, em.Fim, em.EncerradoEm, em.EscopoTipo, em.EscopoId, em.PerfilCargoId, p.Nome, p.CargoMinisterial
       FROM EstruturaMandatos em WITH (UPDLOCK, HOLDLOCK) JOIN MembroReferencia p ON p.MembroId = em.MembroId
       WHERE em.MandatoId = @id AND em.PerfilCargoId IS NOT NULL`)).recordset[0];
-    if (!m) { fechou = true; await t.rollback(); return recusa(404, "Acesso não encontrado."); }
-    if (m.EncerradoEm || iso(m.Fim) < hoje) { fechou = true; await t.rollback(); return recusa(409, "Este acesso já acabou."); }
+    if (!m) { fechou = true; await desfazerTransacao(t); return recusa(404, "Acesso não encontrado."); }
+    if (m.EncerradoEm || iso(m.Fim) < hoje) { fechou = true; await desfazerTransacao(t); return recusa(409, "Este acesso já acabou."); }
     await rq().query(`UPDATE EstruturaMandatos SET EncerradoEm = CASE WHEN Inicio > @hoje THEN Inicio ELSE @hoje END, Motivo = N'TIRADO', EncerradoPor = @por
       WHERE MandatoId = @id AND EncerradoEm IS NULL`);
     await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: Number(m.MandatoId), acao: "UPDATE", usuarioId: visao.membroId || null,
@@ -153,7 +154,7 @@ async function tirar(pool, visao, mandatoId, hoje) {
     const sessoesEncerradas = await auth.revogarSessoesDoMembro(pool, sql, Number(m.MembroId));
     return { status: 200, body: { sucesso: true, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), sessoesEncerradas } };
   } catch (e) {
-    if (!fechou) { try { await t.rollback(); } catch (_) { /* a transação já pode ter sido encerrada pelo servidor */ } }
+    if (!fechou) { await desfazerTransacao(t); }
     throw e;
   }
 }

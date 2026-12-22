@@ -58,6 +58,14 @@ function movimentosDaDivisao(d) {
   return PARTES.map(([parte, centro]) => ({ parte, centro, valor: d[CAMPO_DA_PARTE[parte]] })).filter((m) => m.valor > 0);
 }
 
+/** o acerto da reabertura (#159): a diferença da parte da Geral (centavos, com o sinal: negativa, a Geral devolve à congregação) sai dos 3 centros
+ *  da Geral (ou entra neles) na proporção do rateio, um movimento por centro (a Convenção leva o fundo e o dízimo do pastor juntos; o zero, nada) */
+function movimentosDoAcerto(diferenca) {
+  const d = dividir(Math.abs(diferenca)), sinal = Math.sign(diferenca);
+  return [["GERAL_PRESIDENTE", d.presidente], ["GERAL_TESOURO", d.tesouro], ["GERAL_CONVENCAO", d.convencao]]
+    .filter(([, v]) => v > 0).map(([centro, v]) => ({ centro, valor: sinal * v }));
+}
+
 /** ratear: os repasses marcados (os conferidos e ainda não rateados; `candidatos`: Map id → linha, lidos com a trava) */
 function validarRatear(d, { candidatos }) {
   const ids = d && d.repasses;
@@ -134,5 +142,5 @@ const ultimoEstornoTexto = ({ dia, congregacao, motivo, quem }) => `${dmTexto(di
 /** o mês do "Não aparecem": o do fim do período (os repasses dele vão chegando) */
 const mesDoPeriodo = (ate) => L.mesDe(ate);
 
-module.exports = { PERCENTUAIS, PARTES, MAX_REPASSES, MAX_MOTIVO, parteDoRepasse, dividir, somar, movimentosDaDivisao, validarRatear, validarEstorno, lerPeriodo, numeroDoRateio,
+module.exports = { PERCENTUAIS, PARTES, MAX_REPASSES, MAX_MOTIVO, parteDoRepasse, dividir, somar, movimentosDaDivisao, movimentosDoAcerto, validarRatear, validarEstorno, lerPeriodo, numeroDoRateio,
   descricaoDoMovimento, naoAparecem, mensagemDoRateio, mensagemDoEstorno, ultimoEstornoTexto, mesDoPeriodo };

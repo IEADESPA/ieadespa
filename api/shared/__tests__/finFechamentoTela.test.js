@@ -9,14 +9,14 @@ const { stripTypeScriptTypes } = require("node:module");
 const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro");
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
   .replace(/^export (async function|function|const) /gm, "$1 ");
-const NOMES_LANC = ["reais", "emReais", "diaComSemana", "nomeDoMes", "NomeDoMes", "centavos", "soValor"];
+const NOMES_LANC = ["reais", "emReais", "diaComSemana", "nomeDoMes", "NomeDoMes", "centavos", "soValor", "folhaTxt", "mudouNaCorrecao", "NOME_TIPO", "NOME_FORMA"];
 const NOMES = ["diaHora", "diaMes", "tituloDaAuditoria", "subDaAuditoria", "etiquetaDoMes", "numerosDoConselho", "filaDoConselho", "atalhoDaCorrecao", "fatosDaNota",
   "votosDaConferencia", "notaDaConferencia", "marcaDaNota", "anexoDaNota", "tituloNaTabela", "acaoDaLinha", "avisoDoLocal", "numerosDoLocalCelular",
   "travadaTexto", "problemaTexto", "numerosDaArea", "numerosDaAreaCelular", "subDaLinhaArea", "diferencaTexto", "subDoPedido", "fatosDoPedido", "etiquetaTravada", "conferirPedido",
   "tituloDaCorrecao", "subDaCorrecao", "votosDaCorrecao", "etiquetaDaCorrecao", "linhasDaTrilha", "PASSOS_FINAL", "estadoDoPassoFinal", "tituloDoFinal",
   "subDoFinal", "etiquetaDasTravadas", "votosDoFinal", "etiquetaDoVotoFinal", "prestacaoTexto", "avisoDoFinal", "notaSemVotoFinal", "tituloDaReabertura",
   "subDaReabertura", "passosDaReabertura", "votosDaReabertura", "etiquetaDaReabertura", "trilhaDaReabertura", "pedidoDaReabertura", "vistaInicial",
-  "notaSemConferir", "tresTexto", "dataBr", "notasDaTabela", "botoesDaReabertura"];
+  "notaSemConferir", "tresTexto", "dataBr", "notasDaTabela", "botoesDaReabertura", "linhasDasCorrigidas"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -265,6 +265,25 @@ describe("o fechamento final", () => {
     expect(T.notaSemVotoFinal({ ...final, possoVotar: false }, { mes: "2026-11", estado: "fechado", souConselheiro: true })).toBe("Novembro está fechado: nada mais entra.");
     expect(T.notaSemVotoFinal({ ...final, possoVotar: false }, { mes: "2026-11", estado: "aberto", souConselheiro: false })).toBe("Quem vota são os 3 titulares do Conselho Fiscal.");
     expect(T.notaSemVotoFinal({ ...final, votos: [{ ...final.votos[1], voto: "FECHAR" }] }, { mes: "2026-11", estado: "aberto", souConselheiro: true })).toBe("Você votou pelo fechamento. Pode mudar o voto até o mês fechar.");
+  });
+  test("#159 (o I1 do portão): as folhas corrigidas no mês reaberto, e quem corrigiu não vota", () => {
+    expect(T.notaSemVotoFinal({ ...final, possoVotar: false, corrigiNaReabertura: true }, { mes: "2026-11", estado: "aberto", souConselheiro: true }))
+      .toBe("Você corrigiu folha de novembro na reabertura: o novo fechamento é votado pelos outros conselheiros.");
+    // o N1 da reconferência (LGPD): o painel não traz quem deu (nem a ficha nem o nome), só que o nome mudou
+    const lado = (valor, tipo = "DIZIMO") => ({ tipo, forma: "ESPECIE", valor, voluntaria: null });
+    expect(json(T.linhasDasCorrigidas([
+      { folha: 70054, congregacao: "Vila Nova", antes: lado(20000), depois: lado(10000), mudouQuem: false, motivo: "o valor não confere com a folha", por: "Rute Santos",
+        em: "2027-03-12T13:05:00.000Z" },
+      { folha: 70052, congregacao: "Vila Nova", antes: lado(100000, "OFERTA_CULTO"), depois: lado(100000), mudouQuem: false, motivo: "era dízimo", por: null,
+        em: "2027-03-12T13:20:00.000Z" },
+      { folha: 70053, congregacao: "Vila Nova", antes: lado(80000), depois: lado(70000), mudouQuem: true, motivo: "o nome e o valor", por: "Rute Santos",
+        em: "2027-03-12T13:30:00.000Z" }
+    ]))).toEqual([
+      { titulo: "Folha 70.054 · Vila Nova", muda: "valor 200,00 → 100,00", quem: "Rute Santos · 12/03 10h05: “o valor não confere com a folha”" },
+      { titulo: "Folha 70.052 · Vila Nova", muda: "tipo Oferta de culto → Dízimo", quem: "— · 12/03 10h20: “era dízimo”" },
+      { titulo: "Folha 70.053 · Vila Nova", muda: "valor 800,00 → 700,00; o nome de quem deu", quem: "Rute Santos · 12/03 10h30: “o nome e o valor”" }
+    ]);
+    expect(json(T.linhasDasCorrigidas([]))).toEqual([]);
   });
 });
 

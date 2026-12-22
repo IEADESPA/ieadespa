@@ -28,4 +28,6 @@ async function executar(query, inputs = []) {
   return request.query(query);
 }
 
+// O fim da transação (o commit e o desfazer, a regra 7 do api/CLAUDE.md) mora no shared/transacao.js.
+
 module.exports = { getPool, executar, sql };

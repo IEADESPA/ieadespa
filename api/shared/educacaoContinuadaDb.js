@@ -1,6 +1,7 @@
 // shared/educacaoContinuadaDb.js (v8.6 — Educação continuada) — o banco da reciclagem anual e do exame bienal da AFM. A regra pura está em shared/educacaoContinuada.js;
 // o desenho, em docs/plano/fase-8-ministerial-afm.md. Quem registra é a AFM do nível geral (o handler confere); ninguém registra o próprio resultado.
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regra = require("./educacaoContinuada");
 const { CARGOS_OFICIAIS } = require("./afm");
 const { hojeBrasilia } = require("./dataBrasilia");
@@ -194,17 +195,17 @@ async function salvarExame(pool, { exame, por }) {
   try {
     if (exame.tipo === "BIENAL") {
       const doAno = (await rqDe(t).input("a", sql.Int, Number(exame.data.slice(0, 4))).query(`SELECT TOP 1 ExameId FROM AFMExames WITH (UPDLOCK, HOLDLOCK) WHERE Tipo = N'BIENAL' AND YEAR(DataExame) = @a`)).recordset[0];
-      if (doAno) { await t.rollback(); return { sucesso: false, mudou: true, mensagem: "Já existe o exame bienal deste ano: registre uma repescagem dele." }; }
+      if (doAno) { await desfazerTransacao(t); return { sucesso: false, mudou: true, mensagem: "Já existe o exame bienal deste ano: registre uma repescagem dele." }; }
     } else {
       const origem = (await rqDe(t).input("o", sql.Int, exame.exameOrigemId).query(`SELECT Tipo, CONVERT(varchar(10), DataExame, 120) AS Data FROM AFMExames WHERE ExameId = @o`)).recordset[0];
-      if (!origem || origem.Tipo !== "BIENAL") { await t.rollback(); return { sucesso: false, mensagem: "A repescagem é de um exame bienal: escolha qual." }; }
-      if (exame.data <= origem.Data) { await t.rollback(); return { sucesso: false, mensagem: "A repescagem é depois do exame bienal." }; }
+      if (!origem || origem.Tipo !== "BIENAL") { await desfazerTransacao(t); return { sucesso: false, mensagem: "A repescagem é de um exame bienal: escolha qual." }; }
+      if (exame.data <= origem.Data) { await desfazerTransacao(t); return { sucesso: false, mensagem: "A repescagem é depois do exame bienal." }; }
     }
     exameId = (await rqDe(t).input("t", sql.NVarChar(12), exame.tipo).input("d", sql.Date, exame.data).input("o", sql.Int, exame.exameOrigemId).input("ob", sql.NVarChar(300), exame.observacao)
       .input("por", sql.Int, por).query(`INSERT INTO AFMExames (Tipo, DataExame, ExameOrigemId, Observacao, CriadoPor) OUTPUT INSERTED.ExameId VALUES (@t, @d, @o, @ob, @por)`)).recordset[0].ExameId;
     await t.commit();
   } catch (e) {
-    try { await t.rollback(); } catch (x) { /* já encerrada */ }
+    await desfazerTransacao(t);
     if (require("./violacaoUnica").violouUnicidade(e)) return { sucesso: false, mudou: true, mensagem: "Já existe um exame bienal nesta data." };
     throw e;
   }

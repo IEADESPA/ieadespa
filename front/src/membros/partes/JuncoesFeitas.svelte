@@ -1,6 +1,7 @@
 <!-- Aba 3 de Fichas repetidas (r37-repetidas): as JUNÇÕES FEITAS no escopo de quem vê, as mais novas primeiro — quem juntou, quantos registros passaram e se
-     ainda dá para desfazer. Desfazer é só da Secretaria Geral, em até 30 dias e se ninguém mexeu na ficha depois; pede o motivo e a confirmação de quem é (a
-     casca pede a senha: 428). A congregação e a área veem a regra ao lado. -->
+     ainda dá para desfazer. Desfazer é só da Secretaria Geral, em até 30 dias; pede o motivo e a confirmação de quem é (a casca pede a senha: 428). Se mexeram
+     na ficha que ficou depois da junção, a Geral desfaz assim mesmo e o que mudou depois fica como está: a tela diz o quê, para ela conferir (a decisão do
+     responsável de 17/12/2026; antes, não dava para desfazer). A congregação e a área veem a regra ao lado. -->
 <script lang="ts">
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
@@ -28,13 +29,15 @@
   const ddmm = (iso: string | null): string => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? ""); return m ? `${m[3]}/${m[2]}` : ""; };
   const registros = (n: number) => `${n} ${plural(n, "registro passou", "registros passaram")}`;
   const faltam = (n: number) => (n <= 0 ? "termina hoje" : n === 1 ? "falta 1 dia" : `faltam ${n} dias`);
+  const mexeram = (j: JuncaoFeita) => (j.mexeuEm ? `mexeram na ficha em ${ddmm(j.mexeuEm)}` : "mexeram na ficha depois");
+  const emLista = (itens: readonly string[]) => new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(itens);
   /** a terceira linha: quando e quem juntou, quantos registros passaram e (em vermelho, se não dá mais) até quando dá para desfazer */
   function nota(j: JuncaoFeita): { base: string; fim: string; verm: boolean } {
     const quando = `juntadas em ${ddmm(j.juntadaDia)}`;
     if (j.estado === "DESFEITA") return { base: `${quando} · desfeita em ${ddmm(j.desfeitaDia)} pela Secretaria Geral${j.motivoDesfazer ? ` · motivo: ${j.motivoDesfazer}` : ""}`, fim: "", verm: false };
     const base = `${quando}${j.juntadaPor ? ` por ${j.juntadaPor}` : ""} · ${registros(j.registrosMovidos)}`;
     if (j.estado === "PODE") return { base, fim: `até ${ddmm(j.prazoAte)} · ${faltam(j.faltamDias)}`, verm: false };
-    if (j.estado === "MEXEU") return { base, fim: j.mexeuEm ? `mexeram na ficha em ${ddmm(j.mexeuEm)}` : "mexeram na ficha depois", verm: true };
+    if (j.estado === "MEXEU") return { base, fim: `até ${ddmm(j.prazoAte)} · ${faltam(j.faltamDias)} · ${mexeram(j)}`, verm: false };
     if (j.estado === "OCUPADO") return { base, fim: `o número ${j.sai} já é de outra pessoa`, verm: true };
     return { base, fim: `passou dos ${dias} dias em ${ddmm(j.prazoAte)}`, verm: true };
   }
@@ -42,11 +45,10 @@
   function etiqueta(j: JuncaoFeita): { texto: string; tom: TomChip } | null {
     if (j.estado === "DESFEITA") return { texto: `desfeita em ${ddmm(j.desfeitaDia)}`, tom: "roxo" };
     if (!geral) {
-      if (j.estado === "PODE") return { texto: `até ${ddmm(j.prazoAte)}`, tom: "info" };
+      if (j.estado === "PODE" || j.estado === "MEXEU") return { texto: `até ${ddmm(j.prazoAte)}`, tom: "info" };
       return { texto: j.estado === "PRAZO" ? "passou do prazo" : "não dá mais", tom: "atrasado" };
     }
-    if (j.estado === "PODE") return desfazendo?.juncaoId === j.juncaoId ? { texto: "desfazendo", tom: "pendente" } : null;
-    if (j.estado === "MEXEU") return { texto: "não dá: mexeram depois", tom: "atrasado" };
+    if (j.estado === "PODE" || j.estado === "MEXEU") return desfazendo?.juncaoId === j.juncaoId ? { texto: "desfazendo", tom: "pendente" } : null;
     if (j.estado === "OCUPADO") return { texto: "não dá: número já usado", tom: "atrasado" };
     return { texto: `passou dos ${dias} dias`, tom: "atrasado" };
   }
@@ -65,9 +67,20 @@
     escolhida = null; motivo = ""; erroMotivo = "";
     ondesfeita();
   }
+  /** o que volta para a ficha que sai e, na que ficou, o de antes da junção — menos o que não fica guardado (o CPF): ela fica sem, e a Geral cadastra de novo */
+  function textoDaVolta(j: JuncaoFeita): string {
+    const aoDeAntes = j.voltamParaASai.filter((x) => !j.ficaSemAoDesfazer.includes(x));
+    return `O que a ${j.fica} recebeu depois da junção e era da ${j.sai} (${emLista(j.voltamParaASai)}) volta para a ${j.sai}.`
+      + (aoDeAntes.length ? ` Na ${j.fica}, ${emLista(aoDeAntes)} ${plural(aoDeAntes.length, "volta", "voltam")} ao de antes da junção.` : "")
+      + (j.ficaSemAoDesfazer.length ? ` A ${j.fica} fica sem ${emLista(j.ficaSemAoDesfazer)} (o de antes não fica guardado): cadastre de novo.` : "");
+  }
   const resto = $derived(Math.max(0, caixa.total - caixa.itens.length));
   const vai = (j: JuncaoFeita) => [
-    { icone: "pessoas", texto: `As duas fichas voltam como eram: a ${j.fica} e a ${j.sai}.` },
+    j.editadosDepois.length
+      ? { icone: "pessoas", texto: `As duas fichas voltam como eram (a ${j.fica} e a ${j.sai}), menos o que mudou depois na ${j.fica}: ${emLista(j.editadosDepois)} ${
+        plural(j.editadosDepois.length, "fica como está", "ficam como estão")}. Confira as duas fichas depois.` }
+      : { icone: "pessoas", texto: `As duas fichas voltam como eram: a ${j.fica} e a ${j.sai}.` },
+    ...(j.voltamParaASai.length ? [{ icone: "transferir", texto: textoDaVolta(j) }] : []),
     { icone: "transferir", texto: j.registrosMovidos === 0 ? `Nenhum registro passou para a ${j.fica}.`
       : j.registrosMovidos === 1 ? `O registro que passou volta para a ${j.sai}.` : `Os ${j.registrosMovidos} registros que passaram voltam para a ${j.sai}.` },
     { icone: "cartao", texto: "A credencial cancelada na junção continua cancelada." }
@@ -121,7 +134,7 @@
     {:else}
       <section class="r-cartao" aria-labelledby="tit-quem-desfaz">
         <div class="r-topo"><h2 id="tit-quem-desfaz">Quem desfaz uma junção</h2></div>
-        <p class="regra">Só a Secretaria Geral, em até {dias} dias, e só se ninguém mexeu nas fichas depois. O motivo fica registrado.</p>
+        <p class="regra">Só a Secretaria Geral, em até {dias} dias. Se mexeram na ficha depois, o que mudou fica como está, para conferir. O motivo fica registrado.</p>
         <p class="r-nota">{nivel === "LOCAL" ? `Juntou por engano? Peça à Secretaria Geral: ela desfaz em até ${dias} dias.` : "A área vê as junções das congregações dela; quem desfaz é a Geral."}</p>
       </section>
     {/if}

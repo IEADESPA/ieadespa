@@ -4,6 +4,7 @@
 // batismo nas águas (MembroReferencia.DataBatismo, que a esteira de batismo grava), a conclusão de uma trilha de formação (TrilhaMatriculas, v6.9) ou a primeira escala
 // aceita ou confirmada, já realizada (EscalasAlocacoes). Quem conta: membro ativo (inclusive o congregado e o de licença).
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regra = require("./discipulado");
 const { hojeBrasilia, diaBrasilia } = require("./dataBrasilia");
 const { registrarAuditoria } = require("./auditoria");
@@ -76,18 +77,18 @@ async function salvarEtapa(pool, { etapa, por }) {
     const rq = () => rqDe(t);
     if (etapa.tipoMarco) {
       const tm = await tipoMarco(t, etapa.tipoMarco);
-      if (!tm) { await t.rollback(); return { sucesso: false, mensagem: "Tipo de marco não encontrado." }; }
+      if (!tm) { await desfazerTransacao(t); return { sucesso: false, mensagem: "Tipo de marco não encontrado." }; }
     }
     if (etapa.fonte === "TRILHA" && !(await rq().input("t", sql.Int, etapa.trilhaId).query(`SELECT 1 AS x FROM Trilhas WHERE TrilhaId = @t`)).recordset.length) {
-      await t.rollback(); return { sucesso: false, mensagem: "Trilha de formação não encontrada." };
+      await desfazerTransacao(t); return { sucesso: false, mensagem: "Trilha de formação não encontrada." };
     }
     const outras = (await rq().query(`SELECT EtapaId FROM EtapasDiscipulado WITH (UPDLOCK, HOLDLOCK)`)).recordset.map((l) => l.EtapaId);
-    if (etapa.preRequisitos.some((p) => !outras.includes(p))) { await t.rollback(); return { sucesso: false, mensagem: "Pré-requisito: etapa não encontrada." }; }
+    if (etapa.preRequisitos.some((p) => !outras.includes(p))) { await desfazerTransacao(t); return { sucesso: false, mensagem: "Pré-requisito: etapa não encontrada." }; }
     const campos = (r) => r.input("ch", sql.NVarChar(30), etapa.chave).input("n", sql.NVarChar(80), etapa.nome).input("d", sql.NVarChar(300), etapa.descricao)
       .input("o", sql.Int, etapa.ordem).input("f", sql.NVarChar(20), etapa.fonte).input("tm", sql.NVarChar(30), etapa.tipoMarco).input("tr", sql.Int, etapa.trilhaId)
       .input("g", sql.Bit, etapa.geraAcompanhamento).input("a", sql.Bit, etapa.ativa).input("por", sql.Int, por);
     if (etapaId) {
-      if (!outras.includes(etapaId)) { await t.rollback(); return { sucesso: false, naoExiste: true }; }
+      if (!outras.includes(etapaId)) { await desfazerTransacao(t); return { sucesso: false, naoExiste: true }; }
       await campos(rq().input("id", sql.Int, etapaId)).query(`UPDATE EtapasDiscipulado SET Chave = @ch, Nome = @n, Descricao = @d, Ordem = @o, Fonte = @f, TipoMarco = @tm, TrilhaId = @tr,
         GeraAcompanhamento = @g, Ativa = @a, AtualizadoEm = SYSUTCDATETIME(), AtualizadoPor = @por WHERE EtapaId = @id`);
       await rq().input("id", sql.Int, etapaId).query(`DELETE FROM EtapasDiscipuladoPreRequisitos WHERE EtapaId = @id`);
@@ -98,10 +99,10 @@ async function salvarEtapa(pool, { etapa, por }) {
     for (const p of etapa.preRequisitos) await rq().input("e", sql.Int, etapaId).input("p", sql.Int, p).query(`INSERT INTO EtapasDiscipuladoPreRequisitos (EtapaId, PreRequisitoId) VALUES (@e, @p)`);
     // pré-requisito em círculo (A pede B e B pede A) deixaria a trilha sem começo: recusa
     const pares = (await rq().query(`SELECT EtapaId, PreRequisitoId FROM EtapasDiscipuladoPreRequisitos`)).recordset;
-    if (temCiclo(pares)) { await t.rollback(); return { sucesso: false, mensagem: "Esses pré-requisitos fazem um círculo (uma etapa acaba pedindo a si mesma)." }; }
+    if (temCiclo(pares)) { await desfazerTransacao(t); return { sucesso: false, mensagem: "Esses pré-requisitos fazem um círculo (uma etapa acaba pedindo a si mesma)." }; }
     await t.commit();
   } catch (e) {
-    try { await t.rollback(); } catch (x) { /* já encerrada */ }
+    await desfazerTransacao(t);
     if (require("./violacaoUnica").violouUnicidade(e)) return { sucesso: false, mudou: true, mensagem: "Já existe uma etapa com essa chave." };
     throw e;
   }
@@ -250,7 +251,7 @@ async function rotinaDiaria(pool, { agora = new Date() } = {}) {
           r.fechados++;
         }
         await t.commit();
-      } catch (e) { try { await t.rollback(); } catch (x) { /* já encerrada */ } throw e; }
+      } catch (e) { await desfazerTransacao(t); throw e; }
     }
   }
   // 2) abre o item do próximo passo de quem andou nos últimos 180 dias (no máximo 20 por congregação por dia; nunca de novo para a mesma pessoa e etapa)

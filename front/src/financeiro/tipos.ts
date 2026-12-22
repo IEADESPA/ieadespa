@@ -404,7 +404,7 @@ export interface FolhaParaLigar { readonly folha: number; readonly livre: boolea
 // ---- o repasse e o recibo do repasse (parte 5; rodada 27, "r27-repasse"; o servidor: api/shared/finRepassesDb.js) ----
 
 /** o relatório do mês que fecha no último repasse: o líquido e a parte da Geral (60%), em centavos */
-/** o fechamento do mês; `provisorio`: saiu sem as despesas congregacionais, que entram com a parte 8 (o portão de 03/12, I5) */
+/** o fechamento do mês; `provisorio`: só nos gravados antes da #217, que saíram sem as despesas congregacionais */
 export interface FechamentoDoMes { readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number; readonly provisorio?: boolean }
 /** um repasse do mês (os valores em centavos) */
 export interface Repasse {
@@ -438,6 +438,8 @@ export interface Repasse {
   readonly aceitoPor: string | null;
   readonly aceitoEm: string | null;
   readonly fechamento: FechamentoDoMes | null;
+  /** a despesa fixa que saiu deste repasse antes de dividir os 60% e 40% (#217); no que espera a Geral, a que vai sair no aceite */
+  readonly fixas: number;
 }
 /** um Pix do repasse que espera a Geral (os 4 primeiros) */
 export interface PixDoRepasse { readonly folha: number; readonly dia: string | null; readonly quem: string; readonly valor: number }
@@ -527,6 +529,7 @@ export interface DadosDoRecibo {
   readonly folhas: string;
   readonly ultimo: boolean;
   readonly fechamento: FechamentoDoMes | null;
+  readonly fixas: number;
   readonly nRepasses: number;
   readonly doMes: readonly { readonly periodo: string; readonly valor: number | null; readonly nota: string }[];
   readonly aceitoPor: string | null;
@@ -576,8 +579,9 @@ export interface PainelCaixa {
 // ---- o saldo de cada congregação na Geral (parte 7; r26-saldo-congregacoes e o saldo de abertura do r27) ----
 
 /** "acerto" (#159): a diferença da parte da Geral no novo fechamento de um mês reaberto, que volta à congregação (+) ou sai dela (−) */
+/** "fixa" (#217): a despesa fixa que saiu do repasse antes de dividir (−) ou a sobra que o mês refeito na reabertura devolveu (+) */
 /** "despesa" (#137): a despesa comum paga pela Geral ou reposta à congregação, no dia do pagamento, sai do caixa dela */
-export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "parte" | "acerto" | "despesa";
+export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "fixa" | "parte" | "acerto" | "despesa";
 /** uma linha do extrato sem mês: o dia ("02 a 08/01"), o que aconteceu e o saldo depois dela (centavos) */
 export interface LinhaExtrato {
   readonly tipo: TipoLinhaExtrato;

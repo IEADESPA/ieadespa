@@ -23,7 +23,7 @@
   let { celular }: Props = $props();
 
   const nivel = nivelDaTesouraria();
-  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação. Se faltar, a congregação cobre com a espécie. A despesa comum (paga pela Geral ou reposta) também sai daqui; a fixa, não: sai do relatório do mês, antes da parte da Geral.";
+  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação. Se faltar, a congregação cobre com a espécie. A despesa comum (paga pela Geral ou reposta) também sai daqui; a fixa sai do repasse, antes de dividir.";
   // a despesa comum paga pela Geral (ou reposta) sai daqui desde a #137 (a rodada 38: no menu, "Caixa da congregação"; a linha "despesa" do extrato)
   let painel = $state.raw<PainelSaldos | null>(null);
   let extrato = $state.raw<ExtratoCongregacao | null>(null);

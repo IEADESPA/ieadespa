@@ -103,13 +103,15 @@ async function dadosDoPacote(pedir, ano, fechados) {
   // #159: o relatório refeito no novo fechamento de um mês reaberto (cada linha do acerto, com os recibos do mês), dos fechamentos que valem
   const acs = (await pedir().input("m", sql.NVarChar(sql.MAX), listaMeses).input("f", sql.NVarChar(sql.MAX), JSON.stringify([...fechados])).query(`
     SELECT a.AcertoId, a.CongregacaoId, c.Nome, CONVERT(char(7), a.Mes, 126) AS Mes, CONVERT(char(10), a.Dia, 126) AS Dia, a.Dizimos,
-           a.OfertaCulto + a.OfertaVoluntaria AS Ofertas,
+           a.OfertaCulto + a.OfertaVoluntaria AS Ofertas, a.DespesasVolta,
            (SELECT SUM(r.Dizimos) FROM FinRepasses r WHERE r.CongregacaoId = a.CongregacaoId AND r.Mes = a.Mes AND r.Situacao = N'ACEITO') AS DizimosRecibo,
            (SELECT SUM(r.OfertaCulto + r.OfertaVoluntaria) FROM FinRepasses r WHERE r.CongregacaoId = a.CongregacaoId AND r.Mes = a.Mes AND r.Situacao = N'ACEITO') AS OfertasRecibo
     FROM FinMesesAcertos a JOIN Congregacoes c ON c.CongregacaoId = a.CongregacaoId JOIN FinMesesFechamento f ON f.FechamentoId = a.FechamentoId
     WHERE a.Mes IN (SELECT CAST(value AS DATE) FROM OPENJSON(@m)) AND CONVERT(char(7), f.Mes, 126) IN (SELECT value FROM OPENJSON(@f))`)).recordset;
   const doAcerto = regra.acertosDoPacote(acs.map((x) => ({ id: Number(x.AcertoId), congregacaoId: Number(x.CongregacaoId), congregacao: x.Nome, mes: x.Mes, dia: x.Dia,
     dizimos: c(x.Dizimos), ofertas: c(x.Ofertas), dizimosRecibo: c(x.DizimosRecibo), ofertasRecibo: c(x.OfertasRecibo) })));
+  // #217: a fixa que o mês refeito não cobre mais sai das despesas dele (e conta no mês do repasse que a cobrir)
+  for (const x of acs) if (c(x.DespesasVolta) > 0) despesas.push({ dia: x.Dia, congregacao: x.Nome, mes: x.Mes, valor: -c(x.DespesasVolta) });
   // os movimentos da Geral: os do ano nos meses fechados e o saldo de abertura do ano (sempre no razão)
   const movs = (await pedir().input("m", sql.NVarChar(sql.MAX), JSON.stringify(meses)).input("i", sql.Date, `${ano}-01-01`).input("f", sql.Date, `${ano}-12-31`).query(`
     SELECT m.MovimentoId, m.CentroCustoId, m.Tipo, m.Categoria, m.Valor, m.DataMovimento, m.Descricao, o.Tipo AS EstornoDe,

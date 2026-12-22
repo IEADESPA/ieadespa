@@ -514,4 +514,4 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - Quem indicou ou aprovou a pessoa não registra a ficha dela em setor com poder: registre com outra pessoa da Diretoria (`GERAL(1002, TUDO)`).
 - **Os meses do batismo (#247, migração 227)**, sobre a `cenario-prod`: `e2e-227-batismo-meses` (a 227 duas vezes, com a volta; maio e outubro até a Geral
   mudar; só a Geral grava, com a permissão das consagrações; o lixo recusado; a turma no mês novo e no mês que saiu; o batismo já marcado fica como está;
-  a Auditoria): **24/24**. O `e2e-47` e o `e2e-68` (base `cenario-escada`) criam turma e aplicam a 227 antes.
+  a Auditoria): **36/36**. O `e2e-47` e o `e2e-68` (base `cenario-escada`) criam turma e aplicam a 227 antes.

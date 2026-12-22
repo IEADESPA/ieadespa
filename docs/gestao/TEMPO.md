@@ -71,4 +71,4 @@
 | 22/12/2026 | #205 | Os 12 roteiros de teste (PR #208), na produção | 3,0 | ~1,2 | −1,8 |
 | 22/12/2026 | #182 | O logotipo do site com a leitura fácil (PR #236), na produção | 1,5 | ~1,0 | −0,5 |
 | 22/12/2026 | #196, #204 | Os restos do sistema antigo na Estrutura e os nomes no celular (PR #229), na produção | — | ~1,0 | — |
-| 22/12/2026 | #247 | A Geral escolhe os meses do batismo (migração 227), pronto para o portão | 3,0 | 0,6 | −2,4 |
+| 22/12/2026 | #247 | A Geral escolhe os meses do batismo (migração 227), com os menores do portão | 3,0 | ~0,8 | −2,2 |

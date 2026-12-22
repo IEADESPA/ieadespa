@@ -135,7 +135,8 @@ async function relatorio(pool, papeis, chave) {
     domingos: f.campos.some((c) => c.semanal) ? R.domingosDoMes(f.mes).map((dia, i) => ({ numero: i + 1, dia, valores: f.domingos[i + 1] || null,
       naoTeve: !!f.domingos[i + 1] && f.domingos[i + 1].ebdsRealizadas === 0 })) : null,
     emBranco: enviado(f) ? [] : m.emBranco, domingosQueFaltam: enviado(f) ? [] : m.domingosQueFaltam,
-    dinheiro: { ...conta, regra: D.textoDaRegra(f.regra), mensalidade: f.regra ? f.regra.mensalidade : null, naContaDaIgreja: f.naContaDaIgreja, partes: partesDe(f, conta), comprovantes: f.comprovantes },
+    dinheiro: { ...conta, regra: D.textoDaRegra(f.regra), mensalidade: f.regra ? f.regra.mensalidade : null,
+      rateio: f.regra ? { tipo: f.regra.tipo, percentual: f.regra.percentual, valorPorContribuinte: f.regra.valorPorContribuinte } : null, naContaDaIgreja: f.naContaDaIgreja, partes: partesDe(f, conta), comprovantes: f.comprovantes },
     trilha: f.trilha };
 }
 

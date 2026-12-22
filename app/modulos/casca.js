@@ -34,6 +34,7 @@ const ICONES_CASCA = {
   mais: "M12 5v14M5 12h14",
   grafico: "M4 20V11M10 20V5M16 20v-7M21 20H3",
   doc: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6",
+  clipe: "M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7",
   camera: "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   relogio: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   maleta: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
@@ -823,7 +824,7 @@ function trilhaExternaValendo() {
   if (trilhaExternaCasca && trilhaExternaCasca.contexto === "territorio") return typeof moduloAtual !== "undefined" && moduloAtual === "territorio" ? trilhaExternaCasca : null;   // a Estrutura nova (abrirEstruturaSvelte, abaixo)
   const t = trilhaExternaCasca;
   if (!t) return null;
-  if (t.contexto === "membresia" || t.contexto === "financeiro") return typeof moduloAtual !== "undefined" && moduloAtual === t.contexto ? t : null;
+  if (["membresia", "financeiro", "departamentos"].includes(t.contexto)) return typeof moduloAtual !== "undefined" && moduloAtual === t.contexto ? t : null;
   return (typeof moduloAtual === "undefined" || !moduloAtual) && typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === t.contexto ? t : null;
 }
 function desenharTrilhaExternaCasca(trilha, t) {
@@ -978,7 +979,8 @@ function fecharFinanceiroSvelte() {
 // do conteúdo, verde-água com o ✓ (o erro em vermelho, com o alerta). O resto do sistema continua com o aviso no alto, à direita. O mostrarToast
 // (script.js) pergunta aqui a cada aviso: vale também para o aviso que o fetchProtegido dá enquanto a tela nova está aberta.
 // 11/12/2026: a Estrutura nova também (a main com o Financeiro mesclada no ramo da Estrutura).
-function svAvisoEmbaixo() { return membrosSvelteMontado || financeiroSvelteMontado || estruturaSvelteMontado; }
+// 22/12/2026: os Departamentos novos também (#194).
+function svAvisoEmbaixo() { return membrosSvelteMontado || financeiroSvelteMontado || estruturaSvelteMontado || departamentosSvelteMontado; }
 function svIconeDoAviso(tipo) { return iconeSvg(tipo === "erro" ? "alerta" : "check", 17).replace('stroke-width="1.8"', 'stroke-width="2.4"'); }
 // chamada pela troca de aba (mostrarAbaSecretaria): entrar em "membros" ou "financas" abre as telas novas; sair desmonta
 function svAbaMudou(aba) {
@@ -986,6 +988,8 @@ function svAbaMudou(aba) {
   else fecharMembrosSvelte();
   if (aba === "financas") abrirFinanceiroSvelte(null);
   else fecharFinanceiroSvelte();
+  if (aba === "departamentos") abrirDepartamentosSvelte();
+  else fecharDepartamentosSvelte();
 }
 // abrir Membros já numa tela (a busca do alto acha uma pessoa; a Minha vida pede a ficha de alguém)
 function abrirMembrosCasca(rota) {
@@ -1080,9 +1084,13 @@ function svLimparTela() {
     financeiroSvelteMontado = false;
     carregarModuloSvelte("financeiro").then((m) => m.desmontar()).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
   }
+  if (departamentosSvelteMontado || svelteCarregados.departamentos) {
+    departamentosSvelteMontado = false;
+    carregarModuloSvelte("departamentos").then((m) => m.desmontar()).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
+  }
   const antigo = document.getElementById("financeiroMenuAntigo");
   if (antigo) antigo.hidden = false;
-  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo", "financeiroRaiz", "financeiroMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+  for (const id of ["departamentosRaiz", "departamentosMenuRaiz", "membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo", "financeiroRaiz", "financeiroMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
   atualizarVoltarCelularCasca();
 }
 // FASE 10, passo 8: "Minha carteirinha" (os atalhos do Início e de "O que é meu") abre a carteirinha DIGITAL nova, dentro da Minha vida (o mesmo QR fixo
@@ -1155,6 +1163,32 @@ function svEstruturaLimpar() {
   if (estava || svelteCarregados.estrutura) carregarModuloSvelte("estrutura").then((m) => m.desmontar()).catch(() => { /* nem chegou a baixar */ });
   for (const id of ["estruturaRaiz", "estruturaMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
   botaoAntigoEstrutura(true);
+}
+
+// ---- #194 (22/12/2026): os DEPARTAMENTOS E AS SECRETARIAS (r39, em Svelte: app/svelte/departamentos.js), de janeiro de 2027 em diante. O menu vai para
+// #departamentosMenuRaiz e as telas para #departamentosRaiz; a tela de 2026 continua embaixo, na aba "relatoriosdepto". Os ganchos: svAbaMudou e svLimparTela. ----
+let departamentosSvelteMontado = false;
+function abrirDepartamentosSvelte() {
+  const menu = document.getElementById("departamentosMenuRaiz");
+  const conteudo = document.getElementById("departamentosRaiz");
+  if (!menu || !conteudo || departamentosSvelteMontado) return;
+  conteudo.innerHTML = "<p class=\"subtitle\">Abrindo os Departamentos…</p>";
+  carregarModuloSvelte("departamentos").then((m) => {
+    if (typeof moduloAtual === "undefined" || moduloAtual !== "departamentos" || departamentosSvelteMontado) return;   // a pessoa saiu antes de baixar
+    conteudo.innerHTML = "";
+    m.montar({ menu, conteudo }, ponteSvelteCasca("departamentos"));
+    departamentosSvelteMontado = true;
+  }).catch((e) => {
+    console.error("Departamentos (Svelte) não abriu:", e);
+    conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir os Departamentos agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
+  });
+}
+function fecharDepartamentosSvelte() {
+  if (!departamentosSvelteMontado) return;
+  departamentosSvelteMontado = false;
+  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "departamentos") trilhaExternaCasca = null;
+  carregarModuloSvelte("departamentos").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
+  atualizarVoltarCelularCasca();
 }
 
 registrarAcoes({ abrirMinhaCarteirinhaCasca, abrirMinhasContribuicoesCasca, irTrilhaExternaCasca, voltarCelularCasca, abrirCartaoPerfilCasca, abrirItemHojeCasca, alternarMenuRecolhidoCasca, entrarModuloCasca, escolherFonteTesteAcao, irAbaAbertaCasca, alternarTemaAcao, escolherLetraAcao, escolherTemaAcao, irMenuPrincipalCasca, irPilulaCelular, irTrilhaCasca });

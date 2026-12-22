@@ -440,7 +440,8 @@ function limparSessao() {
   // v7.8: o relato e a fila de incidentes (dado de criança) saem da página junto com a sessão. O módulo é outro arquivo (modulos/protecao.js): se ele faltar ou estiver velho no cache do service worker,
   // a saída da sessão NÃO pode parar aqui (sem isto o authToken ficava preenchido).
   if (typeof prtLimparTela === "function") prtLimparTela();
-  // FASE 10 (19/11/2026): as telas Svelte de Membros (a ficha aberta, a lista, o rascunho do cadastro com CPF) saem da página junto com a sessão
+  // FASE 10 (19/11/2026): as telas Svelte de Membros (a ficha aberta, a lista, o rascunho do cadastro com CPF) saem da página junto com a sessão; as do
+  // Financeiro e as dos Departamentos também
   if (typeof svLimparTela === "function") svLimparTela();
   if (typeof svEstruturaLimpar === "function") svEstruturaLimpar();   // FASE 10 (02/12/2026): a Estrutura nova (casca.js)
   // v7.10: a sala do check-in infantil, a busca, os formulários e o CÓDIGO de retirada (que só existe em memória e no painel de impressão) saem da página junto com a sessão — mesma guarda (módulo ausente ou velho no cache)
@@ -1545,7 +1546,7 @@ function sairDoPainel() {
 
 // "meupainel" é sempre visível pra qualquer matrícula — as demais abas dependem
 // de authPermissoes (fica vazio pra quem entrou só com matrícula, sem senha).
-const NOMES_ABAS = ["meupainel", "financeiro", "reunioes", "pessoas", "cartas", "orgaos", "estrutura", "catalogos", "permissoes", "consagracoes", "enquetes", "arquivos", "disciplina", "abandono", "auditoria", "protecaodedados", "ouvidoria", "documentos", "mediacao", "relatoriosdepto", "escalas", "habilitacao", "menores", "protecao", "checkininfantil", "cuidadopastoral", "assistenciasocial", "ebd", "membros", "financas", "conquistas", "trilhas", "psc", "calendario", "canais", "comunicacao", "eventos", "setores", "vistoria", "identidade", "crise", "afm", "entidades", "expansao"];
+const NOMES_ABAS = ["meupainel", "financeiro", "reunioes", "pessoas", "cartas", "orgaos", "estrutura", "catalogos", "permissoes", "consagracoes", "enquetes", "arquivos", "disciplina", "abandono", "auditoria", "protecaodedados", "ouvidoria", "documentos", "mediacao", "departamentos", "relatoriosdepto", "escalas", "habilitacao", "menores", "protecao", "checkininfantil", "cuidadopastoral", "assistenciasocial", "ebd", "membros", "financas", "conquistas", "trilhas", "psc", "calendario", "canais", "comunicacao", "eventos", "setores", "vistoria", "identidade", "crise", "afm", "entidades", "expansao"];
 
 // Quais chaves de permissão liberam cada aba (qualquer uma delas basta). Abas fora
 // deste mapa usam a própria chave — ex: "disciplina" exige só "disciplina". Espelha
@@ -1560,7 +1561,7 @@ const ABA_PERMISSOES_ALT = {
   consagracoes: ["consagracoes", "cei", "financeiro"],   // v8.3: o CEI chega à aba para dar o parecer (Regimento Art. 74, III); Trava 8-A: a tesouraria, para a taxa
   enquetes: ["reunioes", "assembleia"],
   arquivos: ["reunioes", "assembleia", "cli"],
-  relatoriosdepto: ["relatorios_departamentais"],
+  departamentos: ["relatorios_departamentais"], relatoriosdepto: ["relatorios_departamentais"],   // #194 (22/12/2026): os de 2027 em diante (Svelte) e os de 2026
   // v5.6 — quem administra escalas (Presidente/Secretário Geral) OU um
   // líder de equipe (a permissão "escalas" larga cobre os dois; o backend
   // ainda restringe ação por ação a "líder daquela equipe específica" pra
@@ -1763,7 +1764,8 @@ const MODULOS = {
   orgaosRegionais: { titulo: "Órgãos Regionais", icone: "bussola", resumo: "Reuniões dos órgãos das áreas", abaEntrada: "reunioes", abas: ["reunioes"] },
   eclesiastica: { titulo: "Vida Eclesiástica", icone: "igreja", resumo: "Consagrações, AFM, votações e arquivos", abaEntrada: "consagracoes", abas: ["consagracoes", "afm", "enquetes", "arquivos", "identidade"] },
   disciplina: { titulo: "Disciplina & Ética", icone: "balanca", resumo: "Processos, ouvidoria e mediação", abaEntrada: "disciplina", abas: ["disciplina", "ouvidoria", "mediacao"] },
-  departamentos: { titulo: "Departamentos e Relatórios", icone: "pasta", resumo: "Relatórios dos departamentos", abaEntrada: "relatoriosdepto", abas: ["relatoriosdepto"] },
+  // #194 (22/12/2026): os relatórios de 2027 em diante (r39, em Svelte: app/svelte/departamentos.js); os de 2026 continuam na aba antiga
+  departamentos: { titulo: "Departamentos", icone: "pasta", resumo: "Relatórios do mês, departamentos e secretarias", abaEntrada: "departamentos", abas: ["departamentos", "relatoriosdepto"] },
   escalas: { titulo: "Escalas de Serviço", icone: "relogio", resumo: "Equipes e escalas de serviço", abaEntrada: "escalas", abas: ["escalas"] },
   habilitacao: { titulo: "Habilitação de Voluntários", icone: "escudo", resumo: "Voluntários, menores e proteção", abaEntrada: "habilitacao", abas: ["habilitacao", "menores", "protecao", "checkininfantil"] },
   assistenciasocial: { titulo: "Assistência Social", icone: "maos", resumo: "Atendimentos e profissionais", abaEntrada: "assistenciasocial", abas: ["assistenciasocial"] },

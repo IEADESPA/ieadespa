@@ -359,10 +359,12 @@
             <button class="btn-aba" id="btnAbaMediacao" data-on-click="mostrarAbaSecretaria" data-args-click='["mediacao"]'><span class="icone" data-icone="maos" aria-hidden="true"></span><span class="rotulo">Mediação e Arbitragem</span></button>
           </div>
 
-          <!-- MÓDULO: DEPARTAMENTOS E RELATÓRIOS (v5.2) -->
+          <!-- MÓDULO: DEPARTAMENTOS (#194, 22/12/2026): o menu novo (r39, em Svelte) em #departamentosMenuRaiz; a tela de 2026 (v5.2) no botão de baixo. -->
           <div class="grupo-modulo" id="grupoModuloDepartamentos" style="display:none;">
+            <div id="departamentosMenuRaiz" class="menu-svelte"></div>
             <hr class="divisor-sidebar" />
-            <button class="btn-aba" id="btnAbaRelatoriosdepto" data-on-click="mostrarAbaSecretaria" data-args-click='["relatoriosdepto"]'><span class="icone" data-icone="pasta" aria-hidden="true"></span><span class="rotulo">Relatórios de Departamentos</span></button>
+            <button class="btn-aba" id="btnAbaDepartamentos" data-on-click="mostrarAbaSecretaria" data-args-click='["departamentos"]'><span class="icone" data-icone="calendario" aria-hidden="true"></span><span class="rotulo">Relatórios de 2027</span></button>
+            <button class="btn-aba" id="btnAbaRelatoriosdepto" data-on-click="mostrarAbaSecretaria" data-args-click='["relatoriosdepto"]'><span class="icone" data-icone="pasta" aria-hidden="true"></span><span class="rotulo">Relatórios até 2026</span></button>
           </div>
 
           <!-- MÓDULO: ESCALAS DE SERVIÇO (v5.6) -->
@@ -3601,7 +3603,10 @@
         <div id="painelDetalheMediacao"></div>
       </div>
 
-      <!-- ABA: RELATÓRIOS DE DEPARTAMENTOS (v5.2 — formulário dinâmico) -->
+      <!-- ABA: DEPARTAMENTOS (#194: os relatórios de 2027 em diante; front/ -> app/svelte/departamentos.js) -->
+      <div id="abaDepartamentos" class="aba-secretaria aba-svelte" style="display:none;"><div id="departamentosRaiz"></div></div>
+
+      <!-- ABA: RELATÓRIOS DE DEPARTAMENTOS (v5.2 — formulário dinâmico; só os de 2026) -->
       <div id="abaRelatoriosdepto" class="aba-secretaria" style="display:none;">
         <h3>🗂️ Relatórios de Departamentos e Secretarias</h3>
         <p class="subtitle">Relatório mensal por congregação — Contagem, Ações, Eventos, Integração e

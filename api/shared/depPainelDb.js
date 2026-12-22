@@ -98,7 +98,8 @@ async function painel(pool, papeis, mes, { comItens = false, ...filtros } = {}) 
       situacao: R.situacaoEfetiva(r, lim, hoje), lider: lideres.get(k) || null, enviadoEm: r.enviadoEm || null, preenchidoPor: r.preenchidoNivel, total: r.conta ? r.conta.total : 0,
       paraGeral: r.conta ? r.conta.GERAL : 0, naoBate: r.naoBate, acoes: Object.keys(R.acoesDe(p.papeis, r, lim, hoje)) };
   });
-  return { sucesso: true, hoje, mes: mes.slice(0, 7), limites: lim, vezDe: R.vezDePreencher(lim, hoje), departamentos: a.departamentos, congregacoes: a.congregacoes, numeros: contar(itens),
+  const papel = [...R.PAPEIS, "VE"].find((x) => [...a.pares.values()].some((p) => p.papeis[0].papel === x)) || null;   // o mais alto de quem pergunta: a tela escolhe o painel
+  return { sucesso: true, hoje, mes: mes.slice(0, 7), papel, limites: lim, vezDe: R.vezDePreencher(lim, hoje), departamentos: a.departamentos, congregacoes: a.congregacoes, numeros: contar(itens),
     porDepartamento: porGrupo(itens, (x) => x.departamento, (x) => x.sigla), porArea: porGrupo(itens, (x) => x.areaId, (x) => x.area), ...(comItens ? { itens } : {}) };
 }
 
@@ -216,7 +217,7 @@ async function meses(pool, papeis, ate, filtros) {
   let de = ate;
   for (let i = 1; i < 12 && L.mesAnterior(de) >= R.COMECO; i++) de = L.mesAnterior(de);
   const { linhas } = await aceitos(pool, a, de, ate), nivel = C.nivelDaVista(a.congregacoes), lista = [];
-  for (let m = de; m <= ate; m = L.mesSeguinte(m)) lista.push({ mes: m.slice(0, 7), ...C.somar(linhas.filter((x) => x.mes === m.slice(0, 7)), nivel) });
+  for (let m = de; m <= ate; m = L.mesSeguinte(m)) lista.push({ mes: m.slice(0, 7), ...C.somar(linhas.filter((x) => x.mes === m.slice(0, 7))) });
   return { sucesso: true, nivel, departamentos: a.departamentos, congregacoes: a.congregacoes, de: a.pares.size, meses: lista };
 }
 

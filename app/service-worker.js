@@ -134,7 +134,9 @@
 // v122 (16/12/2026): o M-2 do portão da Estrutura: no index.html, Órgãos e Catálogos do menu do módulo só para a Geral (so-geral).
 // v123 (16/12/2026): a main de 16/12 (o Membros e o Financeiro no celular, a v119; a migração 191) mesclada no ramo da Estrutura (a v122): os dois
 // lados mudaram a casca (o style.css da main; o index.html do ramo). Acima da v122 do ramo, para não colidir.
-const CACHE_NOME = "ieadespa-app-shell-v123";
+// v130 (22/12/2026): os Departamentos novos (#194): o index.html, o script.js, o style.css, o casca.js e o meus-dados.js. Só no ramo
+// deptos-relatorios-194; bem acima da v123 da main e dos outros ramos em construção, para não colidir.
+const CACHE_NOME = "ieadespa-app-shell-v130";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

@@ -1,0 +1,53 @@
+<!-- O módulo Departamentos (#194, r39): a tela de agora, o caminho no topo ("Departamentos › Relatório do mês") e o cabeçalho do módulo. No celular, a barra
+     do alto mostra o título que a tela pedir ("UMADESPA · fevereiro"), com o ← das telas de dentro. -->
+<script lang="ts">
+  import { ponte } from "../comum/ponte";
+  import { tela } from "../comum/tela.svelte";
+  import EmConstrucao from "../comum/EmConstrucao.svelte";
+  import Estado from "../comum/Estado.svelte";
+  import { nav, ir, voltar, base, lerBase, escopo, mes, hojeAqui, type ChaveMenu } from "./estado.svelte";
+  import Relatorio from "./telas/Relatorio.svelte";
+
+  // os relatórios novos começam em janeiro de 2027 (os de 2026 ficam na tela antiga, no item de baixo do menu)
+  const comecou = hojeAqui() >= "2027-01-01";
+  if (comecou) void lerBase();
+
+  const ROTULOS: Record<ChaveMenu, string> = { painel: "Painel do mês", relatorio: "Relatório do mês", conferir: "Para conferir", consolidado: "Consolidado", meses: "Mês a mês",
+    campos: "Campos dos departamentos", prazos: "Prazos", passos: "Quem faz cada passo" };
+  let tituloCelular = $state("");
+  const chaveTela = $derived(JSON.stringify([nav.rota, mes.agora]));
+  $effect(() => { void chaveTela; tituloCelular = ""; });
+  $effect(() => {
+    const p = ponte(), rotulo = ROTULOS[nav.rota.tela];
+    p.trilha([{ rotulo: "Departamentos", ir: () => ir({ tela: "painel" }, true) }, { rotulo }], tituloCelular || rotulo, nav.pilha.length ? voltar : null);
+    p.menuRecolhido(null);
+  });
+  $effect(() => { if (base.dados) ponte().escopoDoModulo(escopo(base.dados)); });
+  const ontitulo = (t: string) => (tituloCelular = t);
+</script>
+
+<div class="sv departamentos" class:celular={tela.celular}>
+  <div class="tela">
+    {#if !comecou}
+      <Estado tipo="vazio" texto="Os relatórios novos dos departamentos começam em janeiro de 2027. Os de 2026 continuam em “Relatórios até 2026”, no menu." />
+    {:else if base.erro && !base.dados}
+      <Estado tipo="erro" texto={base.erro} ontentar={() => void lerBase()} />
+    {:else if !base.dados}
+      <Estado tipo="carregando" linhas={5} />
+    {:else}
+      {#key chaveTela}
+        {#if nav.rota.tela === "relatorio"}<Relatorio departamento={nav.rota.departamento} congregacao={nav.rota.congregacao} celular={tela.celular} {ontitulo} />
+        {:else}<EmConstrucao titulo={ROTULOS[nav.rota.tela]} texto="Esta parte ainda vai ser construída, na ordem do desenho aprovado." />{/if}
+      {/key}
+    {/if}
+  </div>
+</div>
+
+<style>
+  /* a cor do módulo (r39): o rosa-escuro dos Departamentos; o azul, o verde e o roxo das etiquetas são os mesmos do sistema */
+  .departamentos { display: flex; flex-direction: column; min-height: 100%; --sv-mod: #BE185D; --sv-mod-fundo: #FCE7F3; --dep-azul: #1D4ED8; --dep-azul-fundo: #E3ECFD; --dep-verde: #0F766E; --dep-verde-fundo: #DDF3EF; }
+  :global(html[data-tema="escuro"]) .departamentos { --sv-mod: #F9A8D4; --sv-mod-fundo: #4A1530; --dep-azul: #93B4F8; --dep-azul-fundo: #1E3A6E; --dep-verde: #5EEAD4; --dep-verde-fundo: #0F3D3A; }
+  .tela { display: flex; flex-direction: column; gap: 14px; animation: aparece .18s ease-out; }
+  .celular .tela { gap: 10px; padding: 12px 14px; }
+  @keyframes aparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+</style>

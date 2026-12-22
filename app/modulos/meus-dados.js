@@ -312,7 +312,7 @@ const TITULOS_MODULOS = {
   permissoes: "Permissões", consagracoes: "Consagrações", disciplina: "Processo Disciplinar",
   abandono: "Perda de Membresia",
   auditoria: "Auditoria", protecaodedados: "Proteção de Dados", ouvidoria: "Ouvidoria", documentos: "Documentos",
-  mediacao: "Mediação e Arbitragem", relatoriosdepto: "Relatórios de Departamentos",
+  mediacao: "Mediação e Arbitragem", departamentos: "Departamentos", relatoriosdepto: "Relatórios até 2026",
   escalas: "Escalas de Serviço", habilitacao: "Habilitação de Voluntários", menores: "Ministério com Menores", protecao: "Proteção de Crianças", checkininfantil: "Check-in Infantil", cuidadopastoral: "Cuidado Pastoral", comunicacao: "Comunicados", identidade: "Identidade Visual", crise: "Crise e Segurança",
   assistenciasocial: "Assistência Social", ebd: "EBD (Escola Bíblica Dominical)",
   conquistas: "Conquistas e Gamificação", trilhas: "Formação e Certificação",

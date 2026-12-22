@@ -2330,7 +2330,7 @@ body { font-family: var(--fonte-sistema); }
 /* FASE 10 (22/11/2026): as telas do Financeiro novo no notebook com o recuo do desenho aprovado (r16bAperta das rodadas 16 e 17: 18 px em cima e
    28 dos lados, no lugar de 24 e 32) */
 @media (min-width: 641px) {
-  .conteudo > #abaFinancas.aba-svelte { margin: 18px 28px 0; }
+  .conteudo > #abaFinancas.aba-svelte, .conteudo > #abaDepartamentos.aba-svelte { margin: 18px 28px 0; }
 }
 /* FASE 10 (22/11/2026): o Financeiro novo ("Finanças") no celular — a barra do alto na cor do módulo (rodadas 13 a 26); as pílulas da casca
    (Início, Trabalho, Minha vida, Avisos) ficam, como no desenho aprovado. */
@@ -2343,6 +2343,16 @@ body { font-family: var(--fonte-sistema); }
   .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .cabecalho-secretaria .btn-tema { color: #FFFFFF; background: transparent; border-color: transparent; }
   .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .faixa-modulo-casca { display: none; }
 }
+
+/* #194 (22/12/2026): os Departamentos novos no celular — a barra do alto na cor do módulo, como no desenho da r39 */
+@media (max-width: 640px) {
+  .painel-layout[data-modulo="departamentos"]:has(#abaDepartamentos[style*="block"]) .cabecalho-secretaria { background: #9D174D; border-bottom-color: #9D174D; }
+  html[data-tema="escuro"] .painel-layout[data-modulo="departamentos"]:has(#abaDepartamentos[style*="block"]) .cabecalho-secretaria { background: #4A1530; border-bottom-color: #4A1530; }
+  .painel-layout[data-modulo="departamentos"]:has(#abaDepartamentos[style*="block"]) .cabecalho-secretaria :is(#tituloModulo, .btn-icon, .btn-sino, .btn-tema) { color: #FFFFFF; background: transparent; border-color: transparent; }
+  .painel-layout[data-modulo="departamentos"]:has(#abaDepartamentos[style*="block"]) :is(.faixa-modulo-casca, #pilulasCelular) { display: none; }
+}
+/* o botão dos relatórios novos só aparece na tela antiga, para voltar (o menu novo já tem os itens dele) */
+.painel-layout:has(#abaDepartamentos[style*="block"]) #btnAbaDepartamentos { display: none; }
 
 /* ---- FASE 10, rodada 30 (o "r30Toast"; decisão de 26/11/2026): o AVISO das telas novas, Membros e Finanças, embaixo, no meio do conteúdo,
    verde-água com o ✓; o erro em vermelho, com o alerta. A classe vem do mostrarToast (script.js), que pergunta à casca (svAvisoEmbaixo) a cada

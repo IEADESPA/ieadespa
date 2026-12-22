@@ -15,7 +15,8 @@ const ficha = require("./fichaMembro");
 const matriculaNova = require("./matriculaNova");
 const { ehGeral, noEscopoDaPessoa, condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { secretariaLocalDe, cobreCongregacaoInteira } = require("./transferencias");
-const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
+const { hojeBrasilia } = require("./dataBrasilia");
+const { quemTemOCargo } = require("./quemTemOCargo");
 const { conferirDatasDaFicha } = require("./fichaEntrada");
 const dadosUnicos = require("./dadosUnicos");
 const dadosUnicosDb = require("./dadosUnicosDb");
@@ -98,15 +99,15 @@ async function lerCongregacao(rq, congregacaoId) {
 }
 
 // Quem lança o pré-cadastro na congregação: a secretaria (permissão "pessoas" cobrindo a congregação inteira, ou a Geral) → SECRETARIA; um professor ATIVO da EBD
-// numa turma ativa da congregação, ou alguém da LIDERANÇA da congregação (Lideranca com escopo nela, em vigor) → LIDER. Senão null.
+// numa turma ativa da congregação, ou alguém da LIDERANÇA da congregação (com cargo nela hoje: shared/quemTemOCargo.js) → LIDER. Senão null.
 async function origemDeQuemLanca(pool, usuario, congregacao) {
   const visao = auth.visaoDaPermissao(usuario, "pessoas");
   if (visao && (ehGeral(visao) || cobreCongregacaoInteira(visao, congregacao.nome))) return "SECRETARIA";
-  const r = await pool.request().input("m", sql.Int, Number(usuario.membroId)).input("c", sql.Int, congregacao.congregacaoId).query(`
+  const membroId = Number(usuario.membroId);
+  if ((await quemTemOCargo(pool.request(), { lugarId: congregacao.congregacaoId, membroId })).length) return "LIDER";
+  const r = await pool.request().input("m", sql.Int, membroId).input("c", sql.Int, congregacao.congregacaoId).query(`
     SELECT CASE WHEN EXISTS (SELECT 1 FROM EbdTurmaProfessores tp JOIN EbdTurmas t ON t.TurmaId = tp.TurmaId
                              WHERE tp.MembroId = @m AND tp.Ativo = 1 AND t.Ativa = 1 AND t.CongregacaoId = @c)
-                  OR EXISTS (SELECT 1 FROM Lideranca l WHERE l.MembroId = @m AND l.EscopoTipo = N'CONGREGACAO' AND l.EscopoId = @c
-                             AND ${acessoVigente("l")})
                 THEN 1 ELSE 0 END AS pode`);
   return Number(r.recordset[0].pode) === 1 ? "LIDER" : null;
 }

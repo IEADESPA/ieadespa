@@ -247,7 +247,25 @@ module.exports = async function provarDespesas(f) {
     && /Esperando você 1 Bela Vista · Manutenção troca do telhado do salão · Área 2 · 08\/02 R\$ 6\.400,00/.test(t),
     "Presidente: a tela dele, com o valor de R$ 5.000,00", t.slice(0, 700));
   await foto(s, "presidente-1280");
+  // acima do valor, ele autoriza e OUTRA pessoa paga (a regra dele de 22/12/2026): a tela dele não oferece o pagar, nem depois de autorizar
+  const semPagar = (x) => !/Anotar o pagamento|Anotar a reposição|Para pagar ou repor/.test(x);
+  ok(semPagar(t), "Presidente: a tela não oferece pagar nem repor");
+  await clicar(s.page, "Autorizar com a minha senha", "#financeiroRaiz button.bt-ouro");
+  t = await textoTela(s.page);
+  ok(s.api.estado.despesas.atos.some((x) => x.acao === "autorizar" && x.corpo.id === 401) && semPagar(t), "Presidente: depois de autorizar, também não oferece", t.slice(0, 500));
   await fechar(s, "Presidente notebook");
+  // quem autorizou e já não é o Presidente vê a fila da Geral: na que ele autorizou, o aviso no lugar do pagar; nas outras, o pagar
+  s = await abrir("geral", "notebook", { agora: DIA09, autorizei: true });
+  await irSaidas(s);
+  await clicar(s.page, "Para pagar ou repor", "#financeiroRaiz [role='tab']");
+  t = await textoTela(s.page);
+  ok(/Você autorizou esta despesa: outra pessoa da Tesouraria Geral anota o pagamento\./.test(t) && !/Anotar o pagamento|O comprovante do pagamento/.test(t),
+    "geral: a que a própria pessoa autorizou, sem o pagar e com o aviso", t.slice(0, 1200));
+  await foto(s, "autorizei-geral-1280");
+  await clicar(s.page, "Monte Sião · Aluguel", "#financeiroRaiz button.pes");
+  t = await textoTela(s.page);
+  ok(/Anotar o pagamento/.test(t) && !/Você autorizou/.test(t), "geral: nas outras, o pagar continua");
+  await fechar(s, "geral que autorizou");
 
   // ---- o celular (390 px) ----
   s = await abrir("localDesp", "celular", { agora: DIA16 });

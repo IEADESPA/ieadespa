@@ -65,8 +65,11 @@ Em espécie, só com a espécie que está no caixa único naquela hora ([caixa-u
 ## O Presidente
 
 A despesa acima do valor dele chega em **Saídas**, depois que a Geral aceita. Ele toca em **Autorizar com a minha senha** ou
-em **Não autorizar**, com o motivo. O valor começa em **R$ 5.000,00**, e **só o Presidente muda**, em **Regras e cadastros ›
-Parâmetros**; cada mudança fica guardada.
+em **Não autorizar**, com o motivo. **Quem autorizou não paga a mesma despesa:** outra pessoa da Tesouraria Geral anota o
+pagamento, e o sistema recusa se for a mesma.
+
+O valor começa em **R$ 5.000,00**, e **só o Presidente muda**, em **Regras e cadastros › Parâmetros**; cada mudança fica
+guardada.
 
 ## A área
 

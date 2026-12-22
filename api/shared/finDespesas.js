@@ -45,6 +45,7 @@ const MSG = Object.freeze({
   NAO_ESTA_NO_PRESIDENTE: "Esta despesa não está esperando o Presidente.",
   NAO_ACEITA_AINDA: "A despesa ainda não foi aceita (ou espera o Presidente): não se paga.",
   JA_PAGA: "Esta despesa já foi paga.",
+  QUEM_AUTORIZOU: "Quem autorizou esta despesa não anota o pagamento dela: outra pessoa da Tesouraria Geral anota.",
   ENCERRADA: "Esta despesa não foi aceita (ou não houve): não recebe mais nada.",
   ATO: "Este ato não existe.",
   TIPO_NOME: `Escreva o nome do tipo (até ${MAX_TIPO} letras).`,
@@ -195,6 +196,11 @@ function podeNaSituacao(ato, situacao) {
   if (!a) return { ok: false, mensagem: MSG.ATO };
   return a.vale.includes(situacao) ? { ok: true } : { ok: false, mensagem: a.recusa(situacao) };
 }
+/** pagar ou repor: a situação e, na que foi ao Presidente, outra pessoa que não a que autorizou (a regra dele de 22/12/2026) */
+function podePagar({ situacao, autorizadaPor, por }) {
+  const p = podeNaSituacao("pagar", situacao);
+  return p.ok && autorizadaPor && autorizadaPor === por ? { ok: false, mensagem: MSG.QUEM_AUTORIZOU } : p;
+}
 
 /** falta a nota: a despesa andando ou paga, sem a nota (a recusada e a que não houve não pedem nota) */
 const faltaNota = ({ situacao, temNota }) => !temNota && ATOS.anexarNota.vale.includes(situacao);
@@ -259,6 +265,6 @@ function validarLimite(dados) {
 
 module.exports = {
   SITUACOES, QUEM_PAGA, JEITOS, PAGO_DE, MAX_DETALHE, MAX_MOTIVO, MAX_TIPO, MAX_EXEMPLO, DIA_DO_PRAZO, MSG,
-  prazoDoMes, mesDaDespesa, validarCadastro, proximaDaSerie, validarConferir, validarAceite, vaiAoPresidente, situacaoDoAceite, lerMotivo,
+  prazoDoMes, mesDaDespesa, validarCadastro, proximaDaSerie, validarConferir, validarAceite, vaiAoPresidente, situacaoDoAceite, lerMotivo, podePagar,
   caixaPermite, especiePermite, contaDoCaixa, validarPagamento, podeNaSituacao, faltaNota, situacaoTexto, pagasInteiras, tituloNoCaixa, caixaDoExtrato, validarTipoNovo, validarLimite
 };

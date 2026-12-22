@@ -86,7 +86,8 @@ function inteira(d) {
 }
 
 /** perfil: "local" (a tesoureira ou o dirigente: Vila Nova), "area" (a Área 2) ou "geral" (a Tesouraria Geral; opcoes.presidente: o Presidente). opcoes.soVer: quem só vê;
- *  opcoes.minhas: "local" ou "area", onde cadastra quem só vê a Geral (o ?minhas=1 lê como a congregação ou a área); opcoes.caixa: outro caixa de Vila Nova, em reais */
+ *  opcoes.minhas: "local" ou "area", onde cadastra quem só vê a Geral (o ?minhas=1 lê como a congregação ou a área); opcoes.caixa: outro caixa de Vila Nova, em reais;
+ *  opcoes.autorizei: quem está vendo a fila da Geral autorizou a 1ª das "para pagar" (já não é o Presidente, e outra pessoa paga) */
 function apiDespesas(perfil, opcoes = {}) {
   const estado = { atos: [] };
   const tipos = tiposDaGeral();
@@ -113,7 +114,8 @@ function apiDespesas(perfil, opcoes = {}) {
         return ok(painel(id ? Number(id) : 11));
       }
       if (acao === "area") return ok({ mes: "2027-02-01", congregacoes: perfilDaLeitura === "local" ? AREA.slice(0, 1) : AREA, cadastraEm: opcoes.soVer ? [] : ondeCadastra() });
-      if (acao === "fila") return perfil === "geral" ? ok({ limite: LIMITE, aceitar: ACEITAR, presidente: PRESIDENTE, pagar: PAGAR, feitas: FEITAS, ehPresidente: !!opcoes.presidente,
+      if (acao === "fila") return perfil === "geral" ? ok({ limite: LIMITE, aceitar: ACEITAR, presidente: PRESIDENTE,
+        pagar: PAGAR.map((x, i) => (opcoes.autorizei && !i ? { ...x, peloPresidente: true, autorizeiEu: true } : x)), feitas: FEITAS, ehPresidente: !!opcoes.presidente,
         minhas: opcoes.minhas ? { pelaArea: opcoes.minhas === "area", congregacoes: AREA.filter((x) => ondeCadastra().includes(x.id)).map(({ id, nome }) => ({ id, nome })) } : null })
         : nao(403, "Este ato é da Tesouraria Geral.");
       if (acao === "ver") {

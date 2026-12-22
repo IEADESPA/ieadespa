@@ -18,6 +18,8 @@ jest.mock("../codigoAcesso", () => ({ ...jest.requireActual("../codigoAcesso"), 
 jest.mock("../senhaPessoa", () => ({ ...jest.requireActual("../senhaPessoa"), conferir: jest.fn(), lerSenha: jest.fn(async () => null),
   gravarSenha: jest.fn(async () => true), temCargo: jest.fn(async () => false) }));
 
+process.env.PEDIR_CODIGO_MS = "0";      // a espera uniforme do código e da recusa tem o teste dela (codigoPorEmail e entradaTempo)
+process.env.ENTRAR_FALHA_MIN_MS = "0";
 const auth = require("../auth");
 const senhas = require("../senhaPessoa");
 const entrada = require("../entradaPessoa");

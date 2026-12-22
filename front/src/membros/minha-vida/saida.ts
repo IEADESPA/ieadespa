@@ -1,5 +1,5 @@
 // A saída do rol com a carta de mudança, do lado da tela (FASE 10, Membros, missão B, fatia 1; r29 e r31): o membro pede a carta na Minha vida ("Pedir a minha
-// carta": a cidade e os filhos, depois conferir e confirmar com o PIN ou o código no e-mail) e baixa as cartas em "Minhas cartas" (a sessão que só abre
+// carta": a cidade e os filhos, depois conferir e confirmar com a senha) e baixa as cartas em "Minhas cartas" (a sessão que só abre
 // as cartas, por 30 dias). As rotas: api/MinhaSaida e api/MinhasCartas. A lista das cidades é a mesma do servidor (api/shared/recursos/cidades-br.json),
 // baixada só quando a pessoa escreve no campo.
 import { ponte } from "../../comum/ponte";
@@ -43,8 +43,6 @@ export interface Previa {
   readonly emailMascarado: string | null;
   readonly dia: string;
   readonly ultimoDia: string;
-  /** como confirmar: o PIN, ou o código no e-mail para quem não tem PIN */
-  readonly confirmarCom: "PIN" | "CODIGO";
 }
 
 export interface SaidaFeita {
@@ -117,12 +115,8 @@ const matricula = (): string => ponte().sessao().matricula;
 
 export const lerPrevia = (): Promise<Resultado<Previa>> => pedir<Previa>("/minha-saida" + qs({ matricula: matricula() }));
 
-/** manda ao e-mail da ficha o código que confirma a saída (quem não tem PIN) */
-export const pedirCodigo = (): Promise<Resultado<{ readonly mensagem: string }>> =>
-  pedir<{ mensagem: string }>("/minha-saida/codigo", { metodo: "POST", corpo: { matricula: matricula() } });
-
-/** sai do rol: a cidade (em branco, Parauapebas - PA), os filhos que vão junto e o PIN ou o código */
-export const sair = (pedido: { readonly destino: string; readonly filhos: readonly number[]; readonly pin?: string; readonly codigo?: string }): Promise<Resultado<RespostaSaida>> =>
+/** sai do rol: a cidade (em branco, Parauapebas - PA), os filhos que vão junto e a senha */
+export const sair = (pedido: { readonly destino: string; readonly filhos: readonly number[]; readonly senha: string }): Promise<Resultado<RespostaSaida>> =>
   pedir<RespostaSaida>("/minha-saida/sair", { metodo: "POST", corpo: { matricula: matricula(), ...pedido } });
 
 export const lerMinhasCartas = (): Promise<Resultado<MinhasCartas>> => pedir<MinhasCartas>("/minhas-cartas" + qs({ matricula: matricula() }));

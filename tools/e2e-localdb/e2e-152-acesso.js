@@ -634,7 +634,7 @@ async function principal() {
   const auditoriaAntesPorta = await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'CartasTransito'");
   const pedido = await tentar(() => minhas(ID.adminA, { tipo: "MUDANCA", destino: "Igreja de Teste", motivoSaida: "Mudança de cidade (roteiro)" }));
   const confirmouPorta = await tentar(() => minhas(ID.adminA, { tipo: "MUDANCA", confirmar: true }));
-  ok(pedido.body && pedido.body.sucesso === false && /ainda não sai pelo aplicativo/.test(pedido.body.mensagem) && confirmouPorta.body && confirmouPorta.body.sucesso === false
+  ok(pedido.body && pedido.body.sucesso === false && /Pedir a minha carta/.test(pedido.body.mensagem) && confirmouPorta.body && confirmouPorta.body.sucesso === false
     && (await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = @m", { m: ID.adminA })) === cartasAntesPorta
     && (await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'CartasTransito'")) === auditoriaAntesPorta,
   "a porta antiga recusa pedir e confirmar a Carta de Mudança, com a frase de hoje, e não grava nada", [resumo(pedido), resumo(confirmouPorta)]);

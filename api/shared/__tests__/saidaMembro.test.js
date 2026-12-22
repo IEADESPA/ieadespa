@@ -88,8 +88,8 @@ describe("a situação na carta (r31-carta: Comunhão, Paz, Observação com o t
     expect(s.MENSAGENS_PENDENTES.SITUACAO_DESCONHECIDA).toMatch(/secretaria/);
   });
   // as respostas dele de 26/11/2026 (memória do projeto, "Gestão de membros"): a Observação sem data de fim e o tratamento do adulto
-  test("processo ainda não julgado (em andamento ou no afastamento cautelar): em Observação (processo em andamento)", () => {
-    const obs = { codigo: "OBSERVACAO", membro: true, texto: "em Observação (processo em andamento)" };
+  test('processo ainda não julgado (em andamento ou no afastamento cautelar): só "em Observação", sem falar do processo (22/12)', () => {
+    const obs = { codigo: "OBSERVACAO", membro: true, texto: "em Observação" };
     expect(s.situacaoDaCarta({ situacaoMembro: "EM_COMUNHAO", disciplina: { julgado: false, inicio: null, ate: null } })).toEqual(obs);
     expect(s.situacaoDaCarta({ situacaoMembro: "SEM_COMUNHAO", semComunhaoDesde: "2026-04-02", disciplina: { julgado: false, inicio: null, ate: null } })).toEqual(obs);
   });
@@ -386,7 +386,7 @@ describe("a fotografia da carta (o conteúdo guardado: o histórico inteiro para
       .toEqual({ codigo: "OBSERVACAO", membro: true, texto: "em Observação (sem comunhão desde 17/08/2025)" });
     expect(s.montarConteudoDaCarta(fontes({ membro: { situacaoMembro: "SEM_COMUNHAO" } }), opcoes).situacao.texto).toBe("em Observação (sem comunhão)");
     const proc = s.montarConteudoDaCarta(fontes({ raiz: { disciplina: { julgado: false, inicio: null, ate: null } } }), opcoes);
-    expect(proc.situacao.texto).toBe("em Observação (processo em andamento)");
+    expect(proc.situacao.texto).toBe("em Observação");
     expect(proc.tratamento).toBe("o irmão");
     expect(s.montarConteudoDaCarta(fontes({ membro: { situacaoMembro: "INATIVO_QUALQUER" } }), opcoes)).toEqual({ pendente: "SITUACAO_DESCONHECIDA" });
     expect(s.montarConteudoDaCarta(fontes({ raiz: { disciplina: { julgado: true, exclusao: true, inicio: "2026-01-10", ate: null } } }), opcoes)).toEqual({ pendente: "EXCLUSAO" });

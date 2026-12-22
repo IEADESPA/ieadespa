@@ -5,7 +5,7 @@
 // As regras dele (docs/plano/fase-10-experiencia-design-performance.md, rodadas 29 e 31, e as decisões D1 a D9 do diário):
 //  - o destino é só a cidade e o estado, nunca o nome da igreja; em branco, fica Parauapebas - PA;
 //  - a situação: o congregado (e o novo convertido) sai "em Paz", nunca em Observação; "em Observação" é só para quem está sem comunhão ou em disciplina,
-//    com o tempo e sem o motivo (as respostas dele de 26/11: o processo em andamento, a disciplina sem data para terminar, "sem comunhão desde"); a ficha
+//    com o tempo e sem o motivo (as respostas dele de 26/11: a disciplina sem data para terminar, "sem comunhão desde"); o processo ainda não julgado sai só "em Observação" (22/12); a ficha
 //    em arrolamento (D1) não diz a situação: leva a frase de que o cadastro estava em atualização;
 //  - o tratamento: todo adulto é "o irmão" ou "a irmã" (membro, congregado ou em arrolamento); o menor de 18, "o menor" ou "a menor" (26/11);
 //  - a carta impressa é curta: a última função (com a data da consagração) e o último cargo; com mais de 2 cargos ativos, os ativos do maior grau (D9);
@@ -93,11 +93,12 @@ function situacaoDaCarta({ situacaoMembro, disciplina = null, semComunhaoDesde =
   if (situacaoMembro === "CONGREGADO" || situacaoMembro === "NOVO_CONVERTIDO") return { codigo: "PAZ", membro: false, texto: "em Paz" };
   if (situacaoMembro === "ARROLAMENTO") return { codigo: "ARROLAMENTO", membro: null, texto: null, frase: FRASE_ARROLAMENTO };
   if (situacaoMembro !== "EM_COMUNHAO" && situacaoMembro !== "SEM_COMUNHAO") return { pendente: "SITUACAO_DESCONHECIDA" };
-  const observacao = (texto) => ({ codigo: "OBSERVACAO", membro: true, texto: `em Observação (${texto})` });
+  const observacao = (texto) => ({ codigo: "OBSERVACAO", membro: true, texto: texto ? `em Observação (${texto})` : "em Observação" });
   if (disciplina) {
     if (disciplina.exclusao) return { pendente: "EXCLUSAO" };
-    // o processo ainda não julgado: em andamento ou no afastamento cautelar (Art. 100), resposta de 26/11
-    if (!disciplina.julgado) return observacao("processo em andamento");
+    // o processo ainda não julgado, ou no afastamento cautelar (Art. 100): só "em Observação", sem dizer que há processo (resposta de 22/12, como na Carta de
+    // Recomendação; a igreja que recebe a carta é que averigua)
+    if (!disciplina.julgado) return observacao(null);
     if (!disciplina.ate) return observacao("em disciplina, sem data para terminar");
     if (!disciplina.inicio) return { pendente: "DISCIPLINA_SEM_INICIO" };
     return observacao(`em disciplina por ${duracaoPorExtenso(disciplina.inicio, disciplina.ate)}, até ${dataBr(disciplina.ate)}`);

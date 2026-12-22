@@ -17,7 +17,7 @@ const { chamarRota } = require("./lib-afm");
 const GERAL = 991071, SEC_VILA = 991072, SEC_AREA = 991073, MEMBRO = 991074, TESOUREIRO = 991075;
 const IDS = [GERAL, SEC_VILA, SEC_AREA, MEMBRO, TESOUREIRO];
 const C = { VILA: "Vila Nova E2E107", CENTRO: "Centro E2E107", FECHADA: "Fechada E2E107", SUL: "Sul E2E107" };
-const FRASE_MUDANCA = "A carta de mudança ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.";
+const FRASE_MUDANCA = "A carta de mudança sai na hora, em “Pedir a minha carta”, na Minha vida.";
 
 const tok = {
   geral: () => L.GERAL(GERAL, ["pessoas"]),

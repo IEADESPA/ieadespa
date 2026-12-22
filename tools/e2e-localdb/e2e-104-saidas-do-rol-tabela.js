@@ -144,9 +144,9 @@ async function principal() {
   await q(`UPDATE MembroReferencia SET DataAfastamento = NULL, Sexo = N'F' WHERE MembroId = ${DEBORA}`);
   await caso("a irmã | em Observação (sem comunhão)", "sem a data do afastamento: só \"sem comunhão\", sem data inventada");
   const proc = await escalar(`INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status) OUTPUT INSERTED.ProcessoId VALUES (${DEBORA}, '2026-11-01', 'EM_ANDAMENTO')`);
-  await caso("a irmã | em Observação (processo em andamento)", "o processo em andamento: em Observação (processo em andamento), sem o motivo");
+  await caso("a irmã | em Observação", "o processo em andamento: só em Observação, sem falar do processo (22/12)");
   await q(`UPDATE ProcessosDisciplinares SET Status = 'AFASTAMENTO_CAUTELAR' WHERE ProcessoId = ${proc}`);
-  await caso("a irmã | em Observação (processo em andamento)", "o afastamento cautelar: também processo em andamento");
+  await caso("a irmã | em Observação", "o afastamento cautelar: também só em Observação");
   await q(`UPDATE ProcessosDisciplinares SET Status = 'JULGADO', Resultado = 'SANCAO', DataConclusao = '2026-11-10',
              PenalidadeId = (SELECT PenalidadeId FROM TiposPenalidade WHERE Codigo = 'DISCIPLINA_RIGOROSA') WHERE ProcessoId = ${proc}`);
   await caso("a irmã | em Observação (em disciplina, sem data para terminar)", "a Disciplina Rigorosa (vale até a prova, sem prazo): sem data para terminar");

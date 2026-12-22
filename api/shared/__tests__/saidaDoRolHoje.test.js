@@ -86,7 +86,7 @@ describe("a tela Desligamentos diz a verdade de hoje", () => {
 });
 
 // ---------------------------------------------------------------- a porta antiga das cartas (SolicitarCarta)
-const MSG_MUDANCA = "A carta de mudança ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.";
+const MSG_MUDANCA = "A carta de mudança sai na hora, em “Pedir a minha carta”, na Minha vida.";
 const MSG_ATESTADO = "O Atestado de Trânsito Supletivo não sai pelo aplicativo: quem emite é o Conselho de Ética e Integridade (CEI). Fale com a secretaria da sua congregação.";
 const sessaoDo = (membroId = 10) => auth.reassinarSessao({ membroId, via: "PIN", permissoes: [], escopoCongregacoes: [], termosPendentes: [] });
 async function pedirCarta(corpo, membroId = 10) {
@@ -160,9 +160,10 @@ describe("a tela antiga (Minha vida › Cartas de trânsito) não oferece mais a
   const html = ler("app/index.html");
   const bloco = html.slice(html.indexOf('<div id="subMeupainelCartas"'), html.indexOf('<div id="cxMinhasCartas"></div>'));
   const pessoas = ler("app/modulos/pessoas.js");
-  test("sem o botão da carta de mudança nem o do atestado (#226); a recomendação fica", () => {
+  test("o botão da carta de mudança abre o pedido novo (#78); sem o do atestado (#226); a recomendação fica", () => {
     expect(bloco.length).toBeGreaterThan(100);
-    expect(bloco).not.toMatch(/data-args-click='\["MUDANCA"\]'/);
+    expect(bloco).toMatch(/data-args-click='\["MUDANCA"\]'/);
+    expect(pessoas).toMatch(/if \(tipo === "MUDANCA"\) \{\s+if \(typeof abrirPedidoDaCartaCasca === "function"\) abrirPedidoDaCartaCasca\(\);/);
     expect(bloco).toMatch(/data-args-click='\["RECOMENDACAO"\]'/);
     expect(bloco).not.toMatch(/ATESTADO_SUPLETIVO/);
     expect(bloco).toContain(MSG_ATESTADO.replace("Atestado de Trânsito Supletivo", "<strong>Atestado de Trânsito Supletivo</strong>"));
@@ -170,7 +171,7 @@ describe("a tela antiga (Minha vida › Cartas de trânsito) não oferece mais a
   });
   test("o texto diz a verdade de hoje (e não promete o desligamento nem a limpeza dos dados)", () => {
     expect(bloco).not.toMatch(PROMESSA_FALSA);
-    expect(bloco).toMatch(/A <strong>carta de mudança<\/strong> ainda não sai pelo aplicativo\. Por enquanto, fale com a secretaria da sua congregação\./);
+    expect(bloco).toMatch(/A <strong>carta de mudança<\/strong> é a sua saída do rol/);
   });
   test("o pedido da tela não tem mais o caminho da carta de mudança (nem a confirmação dela)", () => {
     expect(pessoas).not.toMatch(/Confirmar desligamento/);

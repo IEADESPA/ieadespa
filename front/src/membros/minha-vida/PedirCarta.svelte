@@ -1,9 +1,9 @@
 <!-- "Pedir a minha carta" (r31-pedido, com a cidade, e r29-confirmar): o membro sai do rol na hora, com a carta de mudança, sem ninguém aprovar.
      Passo 1: para qual cidade (da lista das cidades do Brasil; em branco, Parauapebas - PA) e quais filhos menores vão junto, com o histórico que a carta
-     leva. Passo 2: o que acontece na hora e depois, e a confirmação com o PIN (ou com o código no e-mail, para quem não tem PIN). Passo 3 é a casca só das
+     leva. Passo 2: o que acontece na hora e depois, e a confirmação com a senha da pessoa (no desenho, o PIN, que o login novo trocou pela senha). Passo 3 é a casca só das
      cartas ("Minhas cartas", MinhasCartas.svelte), aberta pela ponte com a sessão nova. Tudo o que a tela diz vem da prévia (api/MinhaSaida). -->
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import { ponte } from "../../comum/ponte";
   import { tela } from "../../comum/tela.svelte";
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -18,7 +18,7 @@
   import type { TomChip } from "../../comum/tipos";
   import { corDoDepartamento } from "../arrolamento";
   import {
-    lerPrevia, pedirCodigo, sair, buscarCidades, cidadeEscolhida, fatosDaPrevia, subDaPessoa, subDoFilho, oQueAconteceNaHora, oQueVemDepois, quemSai, comArtigo,
+    lerPrevia, sair, buscarCidades, cidadeEscolhida, fatosDaPrevia, subDaPessoa, subDoFilho, oQueAconteceNaHora, oQueVemDepois, quemSai, comArtigo,
     type Previa, type Sexo, type Linha
   } from "./saida";
 
@@ -36,12 +36,7 @@
   let erroCidade = $state("");
   let pedidoBusca = 0;
   let marcados = $state<readonly number[]>([]);
-  // a confirmação: o PIN, ou o código no e-mail (quem não tem PIN, ou esqueceu)
-  let modo = $state<"PIN" | "CODIGO">("PIN");
-  let pin = $state("");
-  let codigo = $state("");
-  let avisoCodigo = $state("");
-  let mandando = $state(false);
+  let senha = $state("");
   let enviando = $state(false);
   let erroSair = $state("");
   const ID_LISTA = "lista-cidades-carta";
@@ -52,7 +47,6 @@
     if (!r.ok) { erro = r.mensagem; return; }
     previa = r.dados;
     marcados = r.dados.filhos.map((f) => f.membroId);
-    modo = r.dados.confirmarCom;
   }
   onMount(() => { void carregar(); });
 
@@ -113,28 +107,14 @@
     irPasso(2);
   }
 
-  async function mandarCodigo(): Promise<void> {
-    if (mandando) return;
-    mandando = true;
-    erroSair = "";
-    const r = await pedirCodigo();
-    mandando = false;
-    if (!r.ok) { erroSair = r.mensagem; return; }
-    modo = "CODIGO";
-    avisoCodigo = r.dados.mensagem;
-    await tick();
-    document.getElementById("codigo-da-saida")?.focus();
-  }
-
   async function confirmar(): Promise<void> {
     if (enviando || !previa) return;
     erroSair = "";
-    const valor = (modo === "PIN" ? pin : codigo).trim();
-    if (!valor) { erroSair = modo === "PIN" ? "Digite o seu PIN." : "Digite o código que chegou no seu e-mail."; return; }
+    if (!senha) { erroSair = "Digite a sua senha."; return; }
     enviando = true;
-    const r = await sair({ destino: cidade, filhos: filhosMarcados.map((f) => f.membroId), ...(modo === "PIN" ? { pin: valor } : { codigo: valor }) });
+    const r = await sair({ destino: cidade, filhos: filhosMarcados.map((f) => f.membroId), senha });
     enviando = false;
-    if (!r.ok) { erroSair = r.mensagem; pin = ""; return; }
+    if (!r.ok) { erroSair = r.mensagem; senha = ""; return; }
     const p = ponte();
     if (p.entrarSoNasCartas) p.entrarSoNasCartas(r.dados.token);
     else p.avisar("Pronto: você saiu. Entre de novo para baixar as cartas.", "sucesso");
@@ -224,28 +204,14 @@
   </Cartao>
 {/snippet}
 
-{#snippet confirmacao(pr: Previa)}
-  {#if modo === "PIN"}
-    <div class="campo-pin">
-      <label for="pin-da-saida">Para confirmar, digite o seu PIN</label>
-      <div class="caixa-pin"><Icone nome="cadeado" tam={16} traco={2} />
-        <input id="pin-da-saida" type="password" inputmode="numeric" autocomplete="off" maxlength={4} bind:value={pin}
-          onkeydown={(e) => { if (e.key === "Enter") void confirmar(); }} /></div>
-    </div>
-  {:else}
-    <div class="campo-pin">
-      <label for="codigo-da-saida">Para confirmar, digite o código que chegou no seu e-mail</label>
-      <div class="caixa-pin"><Icone nome="cadeado" tam={16} traco={2} />
-        <input id="codigo-da-saida" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength={6} bind:value={codigo}
-          onkeydown={(e) => { if (e.key === "Enter") void confirmar(); }} /></div>
-      <p class="nota">{avisoCodigo || (pr.emailMascarado ? `O código vai para ${pr.emailMascarado}.` : "")}
-        <button type="button" class="link" onclick={() => void mandarCodigo()} aria-busy={mandando}>{avisoCodigo ? "Mandar de novo" : "Mandar o código"}</button></p>
-    </div>
-  {/if}
-  {#if erroSair}
-    <p class="erro-texto" role="alert">{erroSair}
-      {#if modo === "PIN" && pr.emailMascarado}<button type="button" class="link" onclick={() => void mandarCodigo()} aria-busy={mandando}>Confirmar com o código no e-mail</button>{/if}</p>
-  {/if}
+{#snippet confirmacao()}
+  <div class="campo-pin">
+    <label for="senha-da-saida">Para confirmar, digite a sua senha</label>
+    <div class="caixa-pin"><Icone nome="cadeado" tam={16} traco={2} />
+      <input id="senha-da-saida" type="password" autocomplete="current-password" maxlength={200} bind:value={senha}
+        onkeydown={(e) => { if (e.key === "Enter") void confirmar(); }} /></div>
+  </div>
+  {#if erroSair}<p class="erro-texto" role="alert">{erroSair}</p>{/if}
   <Botao tipo="ouro" icone="check" largo ocupado={enviando} onclick={() => void confirmar()}>Confirmar a minha saída</Botao>
 {/snippet}
 
@@ -288,7 +254,7 @@
         <Cartao titulo="O que acontece na hora" pad="justo">{@render linhas(oQueAconteceNaHora(pr, filhosMarcados, true))}</Cartao>
         <p class="nota">{quantas > 1 ? "As cartas ficam" : "A carta fica"} aqui por 30 dias. Depois, os seus dados começam a ser apagados, aos poucos.</p>
         <Aviso tom="alerta"><strong>Não tem volta pelo aplicativo.</strong> Se mudar de ideia, volta como quem volta, sem os cargos.</Aviso>
-        {@render confirmacao(pr)}
+        {@render confirmacao()}
       {:else}
         <div class="duas">
           <Cartao titulo="O que acontece na hora">
@@ -298,7 +264,7 @@
           <div class="coluna">
             <Cartao titulo="E depois">{@render linhas(oQueVemDepois(pr, quantas))}</Cartao>
             <Aviso tom="alerta"><strong>Não tem volta pelo aplicativo.</strong> Se mudar de ideia, você volta como qualquer um que volta: a mesma matrícula, sem os cargos.</Aviso>
-            {@render confirmacao(pr)}
+            {@render confirmacao()}
           </div>
         </div>
       {/if}
@@ -322,7 +288,6 @@
   .caixa-cidade.erro { border-color: var(--sv-atr); }
   .caixa-cidade input, .caixa-pin input { flex: 1; min-width: 0; width: auto; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
     color: var(--sv-titulo); font: inherit; font-size: 14px; outline: none; }
-  .caixa-pin input { letter-spacing: .3em; }
   .celular .caixa-cidade input, .celular .caixa-pin input { font-size: 16px; }
   .caixa-cidade input::placeholder { color: var(--sv-suave); }
   .lista { position: absolute; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 6px; list-style: none; background: var(--sv-sup); border: 1px solid var(--sv-borda);
@@ -359,5 +324,4 @@
   .vai li:first-child { border-top: none; }
   .vai li > span:last-child { flex: 1; min-width: 0; padding-top: 3px; }
   .mini { width: 26px; height: 26px; border-radius: 8px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--sv-mod-fundo); color: var(--sv-mod); }
-  .link { background: none; border: 0; padding: 0 0 0 4px; font: inherit; font-size: inherit; font-weight: 700; color: var(--sv-link); cursor: pointer; }
 </style>

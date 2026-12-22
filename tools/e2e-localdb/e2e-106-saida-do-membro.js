@@ -7,8 +7,8 @@
 //  - a chegada do congregado é a apresentação (decisão de 02/12): a do pai ou da mãe, o mesmo nascimento e o mesmo nome sem acento;
 //  - a segunda saída da mesma pessoa: "já saiu", sem linha nova; quem está em arrolamento sai (D1).
 // Roda sobre a base cenario-500 (`BASE=cenario-500 bash rodar.sh roteiro e2e-106-saida-do-membro.js`): a 189 e, desde o login novo (#120, 03/12/2026),
-// a senha própria (500 a 503). Pela rota: a Maria entra com a senha (auth/entrar); o PIN se foi com o login novo, então a saída se confirma pelo código do
-// e-mail; quem saiu entra de novo com a senha, só para as cartas.
+// a senha própria (500 a 503). Pela rota: a Maria entra com a senha (auth/entrar) e confirma a saída com a mesma senha (#78);
+// quem saiu entra de novo com a senha, só para as cartas.
 const L = require("./lib");
 const { ok, fim, q, escalar, um, obterPool } = L;
 const saida = require(L.path.join(L.API, "shared/saidaMembro.js"));
@@ -195,17 +195,13 @@ async function pelaRota(c1, hoje) {
   ok(entrou.body && entrou.body.sucesso === true && !entrou.body.restrita, "a Maria entra com a senha (sessão comum)", entrou.body);
   const tk = entrou.body && entrou.body.token;
   const previa = await pelaEntrada("MinhaSaida", { token: tk, query: { matricula: MARIA } });
-  ok(previa.status === 200 && previa.body.sucesso === true && previa.body.confirmarCom === "CODIGO" && previa.body.emailMascarado === "m••••••@exemplo.org",
-    "a prévia pela rota: sem PIN (o login novo), confirma com o código do e-mail; o e-mail mascarado", previa.body);
-  const pedido = await pelaEntrada("MinhaSaida", { metodo: "POST", acao: "codigo", token: tk, corpo: { matricula: MARIA } });
-  const codigoAcesso = require(L.path.join(L.API, "shared/codigoAcesso.js"));
-  await q("UPDATE CodigosAcessoMembro SET CodigoHash = @h WHERE MembroId = @id", { h: codigoAcesso.hashCodigo("246810"), id: MARIA });   // o código "do e-mail", de mentira
-  const errado = await pelaEntrada("MinhaSaida", { metodo: "POST", acao: "sair", token: tk, corpo: { matricula: MARIA, destino: "Belém - PA", codigo: "135790" } });
-  ok(pedido.body && pedido.body.sucesso === true && errado.body && errado.body.sucesso === false
-    && (await escalar(`SELECT Status FROM MembroReferencia WHERE MembroId = ${MARIA}`)) === "ATIVO", "o código errado: não sai", errado.body);
-  const saiu = await pelaEntrada("MinhaSaida", { metodo: "POST", acao: "sair", token: tk, corpo: { matricula: MARIA, destino: "Belém - PA", codigo: "246810" } });
+  ok(previa.status === 200 && previa.body.sucesso === true && previa.body.emailMascarado === "m••••••@exemplo.org",
+    "a prévia pela rota, com o e-mail mascarado", previa.body);
+  const errado = await pelaEntrada("MinhaSaida", { metodo: "POST", acao: "sair", token: tk, corpo: { matricula: MARIA, destino: "Belém - PA", senha: "outra senha qualquer" } });
+  ok(errado.body && errado.body.sucesso === false && (await escalar(`SELECT Status FROM MembroReferencia WHERE MembroId = ${MARIA}`)) === "ATIVO", "a senha errada: não sai", errado.body);
+  const saiu = await pelaEntrada("MinhaSaida", { metodo: "POST", acao: "sair", token: tk, corpo: { matricula: MARIA, destino: "Belém - PA", senha: SENHA_MARIA } });
   ok(saiu.body && saiu.body.sucesso === true && saiu.body.saidas.length === 1 && saiu.body.saidas[0].papel === "a sua" && saiu.body.ultimoDia > hoje,
-    "o código certo: sai, com a carta dela", saiu.body);
+    "a senha certa: sai, com a carta dela", saiu.body);
   const tkCartas = saiu.body && saiu.body.token;
   ok((await escalar(`SELECT Status FROM MembroReferencia WHERE MembroId = ${MARIA}`)) === "DESLIGADO", "a ficha fora do rol");
   const velho = await pelaEntrada("MinhaSaida", { token: tk, query: { matricula: MARIA } });

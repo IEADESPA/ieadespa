@@ -149,13 +149,13 @@
               <button type="button" class="aviso" class:sel={marcado(a)} aria-current={marcado(a) ? "true" : undefined}
                 disabled={a.acao.tela === "lembrar" && lembrando === a.acao.mandatoId} onclick={() => fazer(a)}>
                 <span class="ic {a.tom}" aria-hidden="true"><Icone nome={a.icone} tam={17} traco={2} /></span>
-                <span class="txt"><strong>{a.titulo}</strong><small>{a.sub}</small></span>
+                <span class="txt"><strong>{a.titulo}</strong><small>{a.sub}</small>{#if a.depois}<small class="depois">{a.depois}</small>{/if}</span>
                 <span class="acao">{celular ? "›" : `${a.acao.rotulo} ›`}</span>
               </button>
             {:else}
               <div class="aviso">
                 <span class="ic {a.tom}" aria-hidden="true"><Icone nome={a.icone} tam={17} traco={2} /></span>
-                <span class="txt"><strong>{a.titulo}</strong><small>{a.sub}</small></span>
+                <span class="txt"><strong>{a.titulo}</strong><small>{a.sub}</small>{#if a.depois}<small class="depois">{a.depois}</small>{/if}</span>
                 {#if a.etiqueta}<Chip tom={TOM[a.etiqueta.tom]}>{diasCurto(a.etiqueta.texto)}</Chip>{/if}
               </div>
             {/if}
@@ -371,6 +371,7 @@
   .txt strong { font-size: 13.5px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* no celular, o título e a linha de baixo quebram em vez de cortar com "…" (#163: a 360 px, "o cargo do Marcos Teste ac…") */
+  .txt small.depois { white-space: normal; }
   .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .acao { font-size: 12.5px; font-weight: 700; color: var(--sv-link); white-space: nowrap; }
   .celular .acao { font-size: 16px; }

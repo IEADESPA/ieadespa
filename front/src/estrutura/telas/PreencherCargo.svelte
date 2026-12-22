@@ -101,7 +101,7 @@
 
   // ---------- as datas: hoje e a virada do ano ----------
   // a virada (r33-posse "virada"): o "Pôr o novo ›" já vem com o 01/01 do ano que vem (a tela é refeita a cada alvo: vale o primeiro)
-  const comeco = untrack(() => alvo.inicio) ?? comecoSugerido(hoje);
+  const comeco = untrack(() => alvo.inicio ?? (alvo.jaPosto ? hoje : null)) ?? comecoSugerido(hoje);
   let inicio = $state(comeco);
   let fim = $state(`${comeco.slice(0, 4)}-12-31`);
   function mudouInicio(v: string) {

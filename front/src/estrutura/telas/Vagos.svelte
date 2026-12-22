@@ -77,6 +77,8 @@
   const sub = $derived(!dados ? "" : geral ? `com a causa de cada um · só a Geral vê a causa · ${dataBr(dados.hoje)}` : `o 2º que sobe, o novo 2º e o cargo sem 2º · ${dataBr(dados.hoje)}`);
 </script>
 
+{#snippet depois(l: LinhaDoVago)}{#if l.depois}<small class="depois">{l.depois}</small>{/if}{/snippet}
+
 {#snippet pilulas()}
   <div class="filtro" role="group" aria-label="A causa">
     {#each PILULAS as p (p.chave)}
@@ -111,10 +113,10 @@
             <li>
               <button type="button" disabled={!l.acao} onclick={() => abrir(l)}>
                 {#if geral}
-                  <span class="txt"><strong>{l.cargoGeral} · {(l.onde ?? "").split(" · ")[0]}</strong><small>{l.quemSaiu ? `${l.quemSaiu} · ` : ""}{l.desdeGeral ? `desde ${curta(l.desdeGeral)}` : l.oQueFaltaGeral}</small></span>
+                  <span class="txt"><strong>{l.cargoGeral} · {(l.onde ?? "").split(" · ")[0]}</strong><small>{l.quemSaiu ? `${l.quemSaiu} · ` : ""}{l.desdeGeral ? `desde ${curta(l.desdeGeral)}` : l.oQueFaltaGeral}</small>{@render depois(l)}</span>
                   {#if l.causa}<Chip tom={TOM_DA_CAUSA[l.causa.tom]}>{l.causa.curto}</Chip>{/if}
                 {:else}
-                  <span class="txt"><strong>{l.congregacao} · {l.cargo}</strong><small>{l.oQueFalta}{l.desde ? ` · desde ${curta(l.desde)}` : ""}</small></span>
+                  <span class="txt"><strong>{l.congregacao} · {l.cargo}</strong><small>{l.oQueFalta}{l.desde ? ` · desde ${curta(l.desde)}` : ""}</small>{@render depois(l)}</span>
                 {/if}
                 {#if l.voce}<span class="acao">Pôr ›</span>{/if}
               </button>
@@ -137,7 +139,7 @@
                 <td class="corta">{l.onde}</td>
                 <td>{#if l.causa}<Chip tom={TOM_DA_CAUSA[l.causa.tom]}>{l.causa.texto}</Chip>{:else}<span class="suave">—</span>{/if}</td>
                 <td class="sv-num">{curta(l.desdeGeral)}</td>
-                <td>{#if l.voce}<button type="button" class="link resolve" onclick={() => abrir(l)}>{l.oQueFaltaGeral} ›</button>{:else}<span class="corta">{l.oQueFaltaGeral}</span>{/if}</td>
+                <td>{#if l.voce}<button type="button" class="link resolve" onclick={() => abrir(l)}>{l.oQueFaltaGeral} ›</button>{:else}<span class="corta">{l.oQueFaltaGeral}</span>{/if}{@render depois(l)}</td>
               </tr>
             {/each}
           </tbody>
@@ -167,7 +169,7 @@
                     <td><button type="button" class="link" disabled={!l.acao} onclick={() => abrir(l)}>{l.congregacao}</button></td>
                     <td class="corta">{l.cargo}</td>
                     <td class="sv-num">{curta(l.desde)}</td>
-                    <td class="corta">{l.oQueFalta}</td>
+                    <td><span class="corta falta">{l.oQueFalta}</span>{@render depois(l)}</td>
                     <td class="resolve-quem">{#if l.voce}<strong class="voce">você</strong>{:else}{l.quemResolve}{/if}</td>
                   </tr>
                 {/each}
@@ -229,6 +231,8 @@
   .geral .w-onde { width: 22%; }
   .geral .w-porque { width: 150px; }
   .corta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .corta.falta { display: block; }
+  .txt small.depois, td .depois { display: block; font-size: 11.5px; line-height: 1.3; color: var(--sv-suave); white-space: normal; }
   .voce { color: #B91C1C; }
   .suave { color: var(--sv-suave); }
   .link { font: inherit; font-weight: 700; color: var(--sv-titulo); background: transparent; border: 0; padding: 0; cursor: pointer; text-align: left; max-width: 100%;

@@ -796,6 +796,92 @@ async function fimDoAno(largura) {
     }
   }
 }
+// #255: o cargo posto em dezembro para 01/01 aparece com quem começa e quando, no cargo vago e no de quem está até 31/12, sem corte com nome comprido.
+async function anoSeguinte(largura) {
+  const HOJE = "2026-12-30", notebook = largura >= 1000;
+  const NOVO = "Pr. João Batista dos Santos Teste começa em 01/01/2027", DE_NOVO = "continua a partir de 01/01/2027";
+  const proximo = (texto) => ({ nome: "Pr. João Batista dos Santos Teste", inicio: "2027-01-01", texto });
+  const naLinha = (l, i) => (l.vago || l.situacao === "vago" || l.estado === "VAGO" ? { ...l, podePreencher: true, proximo: proximo(NOVO) } : i ? l : { ...l, proximo: proximo(DE_NOVO) });
+  const muda = (p, c) => {
+    if (p === "/estrutura/inicio") return { ...c, hoje: HOJE };
+    if (/^\/estrutura\/(congregacoes|areas)\/\d+$/.test(p)) return { ...c, diretoria: { ...c.diretoria, linhas: c.diretoria.linhas.map(naLinha) } };
+    if (p === "/estrutura/acessos") return c.tipo === "area" ? { ...c, hoje: HOJE, diretoria: c.diretoria.map(naLinha) } : { ...c, hoje: HOJE, linhas: c.linhas.map(naLinha) };
+    if (p === "/estrutura/vagos") return { ...c, hoje: HOJE, linhas: c.linhas.map((l) => ({ ...l, depois: NOVO, ...(l.acao && l.acao.alvo ? { acao: { ...l.acao, alvo: { ...l.acao.alvo, jaPosto: true } } } : {}) })) };
+    if (p === "/estrutura/painel") return { ...c, hoje: HOJE, precisa: c.precisa.map((a) => (/vag/i.test(a.titulo) ? { ...a, depois: NOVO } : a)) };
+    return c;
+  };
+  const responderAqui = (estado, metodo, u, corpo) => {
+    const r = responder(estado, metodo, u, corpo);
+    if (r && r.corpo && r.status === 200) r.corpo = muda(u.pathname.replace(/^\/api/, ""), r.corpo);
+    return r;
+  };
+  // o texto aparece inteiro (sem corte, em qualquer largura) tantas vezes
+  const inteiros = (page, texto) => page.evaluate((x) => [...document.querySelectorAll(".sv.estrutura small")].filter((e) => e.offsetParent !== null && e.textContent.trim() === x
+    && e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= document.documentElement.clientWidth + 1).length, texto);
+  const confere = async (s, rot, novos, deNovo) => {
+    ok((await inteiros(s.page, NOVO)) === novos, `${rot}: o cargo vago diz quem começa e quando, inteiro`, await inteiros(s.page, NOVO));
+    ok((await inteiros(s.page, DE_NOVO)) === deNovo, `${rot}: quem está e foi posto de novo: continua`, await inteiros(s.page, DE_NOVO));
+  };
+  const comecaHoje = async (s, rot) => {
+    await s.page.waitForSelector("#posse-inicio", { timeout: 10000 }).catch(() => null);
+    ok((await s.page.evaluate(() => (document.querySelector("#posse-inicio") || {}).value)) === HOJE, `${rot}: o "Começa em" vem com hoje, porque 01/01 já é de alguém`);
+  };
+  const abreAqui = (nivel, extra = {}) => abrir(nivel, largura, { extra, responder: responderAqui });
+
+  let rot = `ano seguinte ${largura} (ficha da congregação)`;
+  let s = await abreAqui("local");
+  await menu(s.page, "Ficha da congregação");
+  await s.page.waitForSelector(".sv.estrutura .ficha .linhas", { timeout: 10000 }).catch(() => null);
+  await confere(s, rot, 1, 1);
+  ok(limpo(await textoTela(s.page)).includes("até 31/12/2026"), `${rot}: quem ocupa até 31/12 continua aparecendo`);
+  await foto(s, "255-ficha");
+  await clicar(s.page, ".sv.estrutura .ficha button", "~Preencher");
+  await comecaHoje(s, rot);
+  await fim(s, rot, { medirCortes: true });
+
+  rot = `ano seguinte ${largura} (ficha da área)`;
+  s = await abreAqui("geral");
+  await clicar(s.page, ".sv.estrutura .painel button", "~Área 2");
+  await s.page.waitForSelector(".sv.estrutura .ficha", { timeout: 10000 }).catch(() => null);
+  await confere(s, rot, 1, 1);
+  await foto(s, "255-area");
+  await fim(s, rot, { medirCortes: true });
+
+  rot = `ano seguinte ${largura} (acessos da congregação)`;
+  s = await abreAqui("local");
+  await menu(s.page, "Acessos dos cargos");
+  await s.page.waitForSelector(".sv.estrutura .acessos", { timeout: 10000 }).catch(() => null);
+  await confere(s, rot, 1, 1);
+  await foto(s, "255-acessos");
+  await clicar(s.page, ".sv.estrutura .acessos button", "Escolher");
+  await comecaHoje(s, rot);
+  await fim(s, rot);
+
+  rot = `ano seguinte ${largura} (acessos da área)`;
+  s = await abreAqui("area");
+  await menu(s.page, "Acessos dos cargos");
+  await s.page.waitForSelector(".sv.estrutura .acessos", { timeout: 10000 }).catch(() => null);
+  await confere(s, rot, 0, 1);
+  await fim(s, rot);
+
+  for (const [nivel, extra, quantos] of [["geral", { daGeral: true }, 5], ["area", {}, 3]]) {
+    rot = `ano seguinte ${largura} (cargos vagos, ${nivel === "geral" ? "Geral" : "área"})`;
+    s = await abreAqui(nivel, extra);
+    await clicar(s.page, ".sv.estrutura .painel button.abre", "");
+    await s.page.waitForSelector(".sv.estrutura .vagos", { timeout: 10000 }).catch(() => null);
+    await confere(s, rot, quantos, 0);
+    await foto(s, `255-vagos-${nivel}`);
+    if (nivel === "geral") { await clicar(s.page, notebook ? ".sv.estrutura .vagos .tab .resolve" : ".sv.estrutura .vagos .lista-cel button", ""); await comecaHoje(s, rot); }
+    await fim(s, rot, { medirCortes: true });
+  }
+
+  rot = `ano seguinte ${largura} (painel)`;
+  s = await abreAqui("local");
+  await s.page.waitForSelector(".sv.estrutura .painel", { timeout: 10000 }).catch(() => null);
+  await confere(s, rot, 1, 0);
+  await foto(s, "255-painel");
+  await fim(s, rot, { medirCortes: true });
+}
 async function negAcessos(largura) {
   if (largura !== 360) return;
   const rot = "quem não põe o cargo (acessos, congregação)";
@@ -976,6 +1062,7 @@ async function notebook() {
   await geralPoe(L);
   await cargosDaGeral(L);
   await fimDoAno(L);
+  await anoSeguinte(L);
   s = await abre("area", L);
   await clicar(s.page, ".sv.estrutura .painel button.abre", "");
   await s.page.waitForSelector(".sv.estrutura .vagos .tab", { timeout: 10000 }).catch(() => null);
@@ -997,6 +1084,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   geralPoe: [geralPoe],
   cargosDaGeral: [cargosDaGeral],
   fimDoAno: [fimDoAno],
+  anoSeguinte: [anoSeguinte],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],

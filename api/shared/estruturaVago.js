@@ -191,7 +191,7 @@ function listaDeVagos({ lugares, comCausa, hoje, alvoDe }) {
         congregacao: lug.tipo === "CONGREGACAO" ? `${lug.numero ?? "—"} · ${lug.nome}` : lug.nome,
         cargo: l.rotulo, desde: desdeDoLugar, oQueFalta: AREA_FALTA[caso.tipo], quemResolve: l.podePreencher ? "você" : quemResolve(caso, lug.tipo, semDirigente), voce: !!l.podePreencher,
         daGeral: ehDaGeral(caso, lug.tipo, lug.temArea), ordem: [lug.numero ?? 99999, cargo.ordem ?? 0, l.posicao],
-        acao: acaoDaLinha(l, caso, lug, alvo)
+        acao: acaoDaLinha(l, caso, lug, alvo), ...(l.proximo ? { depois: l.proximo.texto } : {})
       };
       if (comCausa) {
         // a Geral vê a fila desde o começo: o 2º que subiu deixa o caso no 1º que saiu ("Marcos Vieira · 1º tesoureiro · Disciplina · falta o novo 2º")

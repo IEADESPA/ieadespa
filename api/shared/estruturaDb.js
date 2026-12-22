@@ -48,7 +48,7 @@ async function lerMandatos(pool, escopoTipo, ids, hoje) {
   const r = await pool.request()
     .input("tipo", sql.NVarChar(12), escopoTipo)
     .input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
-    .input("anoDe", sql.SmallInt, ano - 1).input("anoAte", sql.SmallInt, ano)
+    .input("anoDe", sql.SmallInt, ano - 1).input("anoAte", sql.SmallInt, ano + 1)   // o do ano que vem, já posto (#255)
     .query(`SELECT em.MandatoId, em.CargoId, em.Posicao, em.EscopoId, em.MembroId, m.Nome, m.CargoMinisterial, em.Inicio, em.Fim, em.EncerradoEm, em.Motivo
       FROM EstruturaMandatos em JOIN MembroReferencia m ON m.MembroId = em.MembroId JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Ativo = 1
       WHERE em.EscopoTipo = @tipo AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND em.Ano BETWEEN @anoDe AND @anoAte`);

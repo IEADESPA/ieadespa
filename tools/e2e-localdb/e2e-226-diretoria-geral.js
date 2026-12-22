@@ -170,10 +170,35 @@ async function principal() {
   ok(doAnoQueVem.status === 201 && deDezembro.status === 201 && deDezembro.body.fim === "2026-12-31", "o mesmo cargo da Geral, posto para 01/01 e também para hoje, na mesma pessoa", `${res(doAnoQueVem)} | ${res(deDezembro)}`);
   const emDezembro = await entrarEAssinar("doisAnos");
   ok(emDezembro.etapa === "cadastrar" && (await rota("Estrutura", "painel", emDezembro.token)).status === 200, "em 30/12 ele cadastra a chave, assina a confidencialidade e o painel abre", emDezembro.etapa);
+  // #255: em dezembro, as telas da diretoria já dizem quem começa em 01/01, sem dar o cargo antes da hora
+  const COMECA = /começa em 01\/01\/2027$/;
+  const telas = async () => {
+    const [ficha, acessos, ano, vagos, painel] = [await rota("Estrutura", "congregacoes", ADM(), "GET", undefined, {}, vn), await rota("Estrutura", "acessos", ADM(), "GET", undefined, { congregacao: vn }),
+      await rota("Estrutura", "diretoria-do-ano", ADM(), "GET", undefined, {}, vn), await rota("Estrutura", "vagos", ADM()), await rota("Estrutura", "painel", ADM())];
+    const doTes = (l) => l.cargoId === cedoCargo && l.posicao === 1;
+    return { ficha: ficha.body.diretoria.linhas.find(doTes), acessos: acessos.body.linhas.find(doTes), ano: ano.body.linhas.find(doTes),
+      pres: vagos.body.linhas.find((l) => l.lugarTipo === "GLOBAL" && l.cargo === "Presidente"), painel: painel.body.precisa.find((a) => a.titulo === "Presidente vago") };
+  };
+  const cedoCargo = await cargo("CONGREGACAO", "Tesoureiro");
+  const naVespera = async (dia) => {
+    const t = await telas();
+    ok(t.ficha.vago && t.acessos.situacao === "vago" && t.ano.estado === "VAGO" && [t.ficha, t.acessos, t.ano].every((l) => l.proximo && COMECA.test(l.proximo.texto) && l.proximo.inicio === "2027-01-01"),
+      `em ${dia}, a ficha, os acessos e a diretoria do ano da congregação dizem quem começa em 01/01, com o cargo ainda vago`, t);
+    ok(t.pres && COMECA.test(t.pres.depois) && t.pres.acao.alvo.jaPosto === true && t.painel && COMECA.test(t.painel.depois), `em ${dia}, os cargos vagos e o painel dizem quem começa como Presidente`, { pres: t.pres, painel: t.painel });
+  };
+  await naVespera("30/12");
+  const quemEsta = (await rota("Estrutura", "vagos", ADM())).body.linhas.filter((l) => l.lugarTipo === "GLOBAL").map((l) => l.cargo);
+  ok(!quemEsta.includes("2º Secretário Geral") && !quemEsta.includes("3º Titular do Conselho Fiscal"), "quem ocupa o cargo até 31/12 continua no cargo", quemEsta);
+  const deNovo = await porNaGeral("Presidente", "outroB", { inicio: "2027-01-01" });
+  ok(deNovo.status === 409 && /já foi preenchido/.test(deNovo.body.mensagem), "pôr outro por cima: o cargo já foi preenchido", res(deNovo));
   DIA("2027-01-01T02:50:00Z");   // 31/12, 23h50 em Belém
+  await naVespera("31/12");
   ok((await ehPresidente("pres")) === false && (await conselho()).join() === String(M.fulano), "às 23h50 de 31/12: o Presidente novo ainda não; o titular de dezembro ainda sim");
   DIA("2027-01-01T03:10:00Z");   // 01/01, 0h10
   ok((await ehPresidente("pres")) === true && (await conselho()).length === 0, "à 0h10 de 01/01: o Presidente já é; o titular de dezembro já não");
+  const virou = await telas();
+  ok(!virou.ficha.vago && virou.ficha.membroId === M.cedo && virou.acessos.situacao === "ok" && virou.ano.estado === "VALENDO" && !virou.pres && !virou.painel
+    && [virou.ficha, virou.acessos, virou.ano].every((l) => !l.proximo), "à 0h10 de 01/01, as telas mostram os dois no cargo, sem o aviso de quem começa", virou);
   const cedoNoDia = await entrar("cedo");
   ok(!cedoNoDia.comChave && pelosCargos(cedoNoDia.token).some((c) => c.ate === "2027-12-31"), "à 0h10 de 01/01 o tesoureiro que já tinha aceitado entra com o acesso, sem mais nada para fazer", pelosCargos(cedoNoDia.token));
   const seguiu = await entrar("doisAnos");

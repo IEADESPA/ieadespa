@@ -23,6 +23,8 @@ export interface Inicio {
   readonly assinante?: Assinante | null;
 }
 
+/** #255: quem já foi posto e ainda não começou ("Pr. Abel Nogueira começa em 01/01/2027"); só na linha que tem */
+export interface ProximoNoCargo { readonly nome: string; readonly inicio: string; readonly texto: string }
 export interface LinhaDiretoria {
   readonly cargoId: number;
   readonly posicao: number;
@@ -36,6 +38,7 @@ export interface LinhaDiretoria {
   readonly quemSaiu?: string | null;
   /** só nas linhas vagas: quem vê pode pôr alguém neste cargo (o "Preencher ›") */
   readonly podePreencher?: boolean;
+  readonly proximo?: ProximoNoCargo;
 }
 export interface Diretoria { readonly linhas: readonly LinhaDiretoria[]; readonly vagos: number }
 
@@ -94,6 +97,8 @@ export interface AlvoPosse {
   readonly subiu?: string;
   /** AAAA-MM-DD: o "Começa em" já escrito (a virada: o "Pôr o novo ›" põe o de AAAA a partir de 01/01) */
   readonly inicio?: string;
+  /** #255: o ano que vem já tem alguém: o "Começa em" vem com hoje */
+  readonly jaPosto?: boolean;
 }
 
 /** quem pode tomar posse (GET estrutura/candidatos) */
@@ -213,6 +218,8 @@ export interface AvisoDoPainel {
   readonly meu: boolean;
   readonly acao: AcaoDoAviso | null;
   readonly etiqueta: { readonly texto: string; readonly tom: Tom } | null;
+  /** #255: no cargo vago, quem já foi posto e quando começa */
+  readonly depois?: string;
 }
 export interface Feitos { readonly feitos: number; readonly total: number }
 export interface CongregacaoDoPainel {
@@ -298,6 +305,8 @@ export interface LinhaDoVago {
   readonly cargo: string; readonly desde: string | null;
   readonly oQueFalta: string; readonly quemResolve: string; readonly voce: boolean; readonly daGeral: boolean;
   readonly acao: AcaoDoVago | null;
+  /** #255: quem já foi posto e quando começa */
+  readonly depois?: string;
   /** só a Geral */
   readonly quemSaiu?: string | null; readonly causa?: CausaDoFim | null; readonly cargoGeral?: string; readonly onde?: string;
   readonly desdeGeral?: string | null; readonly oQueFaltaGeral?: string;
@@ -502,6 +511,7 @@ export interface LinhaDoAcesso {
   readonly situacao: SituacaoDoAcesso;
   /** o vago */
   readonly vagoDesde?: string | null; readonly podePreencher?: boolean;
+  readonly proximo?: ProximoNoCargo;
   /** quem está no cargo */
   readonly mandatoId?: number; readonly membroId?: number; readonly nome?: string; readonly aceitoEm?: string | null; readonly postoEm?: string | null;
   /** F6e: subiu de 2º a 1º e o acesso vale pelo termo de 2º já aceito ("subiu de 2ª em 01/02") */
@@ -614,6 +624,7 @@ export interface LinhaDoAno {
   readonly vagoDesde?: string | null;
   /** só no vago: quem vê pode pôr aquele cargo (o servidor marca, como na ficha) */
   readonly podePreencher: boolean;
+  readonly proximo?: ProximoNoCargo;
 }
 /** GET /estrutura/diretoria-do-ano/{id} (?tipo=area): a diretoria do ano novo de um lugar */
 export interface DiretoriaDoAno {

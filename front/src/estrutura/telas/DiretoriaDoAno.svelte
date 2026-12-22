@@ -51,7 +51,7 @@
   function preencher(l: LinhaDoAno) {
     if (!dados) return;
     ir({ tela: "preencher", alvo: { cargoId: l.cargoId, posicao: l.posicao, lugarTipo: dados.lugar.tipo, lugarId: dados.lugar.id, rotulo: l.rotulo,
-      lugarNome: dados.lugar.nome, vagoDesde: l.vagoDesde ?? null } });
+      lugarNome: dados.lugar.nome, vagoDesde: l.vagoDesde ?? null, jaPosto: !!l.proximo } });
   }
 </script>
 
@@ -89,7 +89,7 @@
               {:else}
                 <Avatar nome={semTitulo(l.nome ?? "")} tam={32} cor="#15803D" />
               {/if}
-              <span class="txt"><strong>{l.titulo}</strong>{#if l.sub}<small>{l.sub}</small>{/if}</span>
+              <span class="txt"><strong>{l.titulo}</strong>{#if l.sub}<small>{l.sub}</small>{/if}{#if l.proximo}<small class="depois">{l.proximo.texto}</small>{/if}</span>
               {#if l.estado === "VAGO"}
                 {#if l.podePreencher}<Mais onclick={() => preencher(l)} rotulo={`Preencher: ${l.rotulo}`}>Preencher ›</Mais>{/if}
               {:else if l.estado === "TERMO"}
@@ -126,6 +126,7 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .txt small.depois { white-space: normal; }
   .ic-vago { width: 32px; height: 32px; border-radius: 9px; flex: none; background: var(--sv-atr-fundo); color: #B91C1C; display: flex; align-items: center; justify-content: center; }
   .nota { font-size: 12px; color: var(--sv-suave); line-height: 1.4; margin: 0; }
   @media (max-width: 1100px) { .dois { grid-template-columns: minmax(0, 1fr); } }

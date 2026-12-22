@@ -60,6 +60,9 @@ Em **Saídas**, a Geral vê a fila da Igreja toda, em quatro abas:
 - **No Presidente:** as que esperam a autorização dele.
 - **Feitas:** as pagas e as repostas no ano.
 
+Paga ou reposta, a despesa vai para a conferência do Conselho Fiscal
+([fechamento-do-mes.md](fechamento-do-mes.md#a-despesa-da-congregação)).
+
 Em espécie, só com a espécie que está no caixa único naquela hora ([caixa-unico.md](caixa-unico.md)).
 
 ## A despesa fixa sai antes de dividir

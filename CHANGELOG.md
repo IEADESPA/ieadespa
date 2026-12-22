@@ -10,6 +10,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   titulares e suplentes do Conselho Fiscal, são postos na mesma tela "Preencher o cargo". O cargo já leva a cadeira (quem vota, quem é o
   Presidente) e o acesso, com a chave do aparelho. Só põe quem também dá os acessos da Geral. Quando o cargo acaba, os dois acabam junto.
 
+- **Cargo posto no fim de dezembro (#251):** de 20 a 31 de dezembro, o "Começa em" já vem com 01/01 do ano seguinte, e dá para mudar. Se
+  a data escolhida for deste ano, a tela avisa: "Este cargo acaba em 31/12/2026". Vale para a congregação, a área e a Geral.
+
 - **Lançamentos na virada do ano (#202, PR #209):** em janeiro, o mês que já não aceita lançamento abre só para consulta, em vez
   de recusar na hora de salvar; e o aviso "sem bloco de recibo" só aparece quando não há mesmo folha em branco para digitar.
 

@@ -753,6 +753,49 @@ const trocando = (caminho, muda) => (estado, metodo, u, corpo) => {
   if (r && r.corpo && caminho.test(u.pathname.replace(/^\/api/, ""))) r.corpo = muda(r.corpo);
   return r;
 };
+// #251: de 20 a 31/12 o "Começa em" já vem com 01/01 do ano que vem; com uma data deste ano, o aviso de quando o cargo acaba. O "hoje" é o do servidor.
+async function fimDoAno(largura) {
+  const LUGARES = {
+    "congregação": async () => ["local", async (s) => { await menu(s.page, "Acessos dos cargos"); await clicar(s.page, ".sv.estrutura .acessos button", "Escolher"); }],
+    "área": async () => ["geral", async (s) => {
+      await clicar(s.page, ".sv.estrutura .painel button", "~Área 2");
+      await s.page.waitForSelector(".sv.estrutura .ficha", { timeout: 10000 }).catch(() => null);
+      await clicar(s.page, ".sv.estrutura .ficha button", "~Preencher");
+    }],
+    "Geral": async () => ["geral", async (s) => {
+      await clicar(s.page, ".sv.estrutura .painel button.abre", "");
+      await s.page.waitForSelector(".sv.estrutura .vagos", { timeout: 10000 }).catch(() => null);
+      await clicar(s.page, largura >= 1000 ? ".sv.estrutura .vagos .tab .resolve" : ".sv.estrutura .vagos .lista-cel button", "");
+    }]
+  };
+  const DIAS = [["2026-12-19", "2026-12-19"], ["2026-12-20", "2027-01-01"], ["2026-12-31", "2027-01-01"], ["2027-01-01", "2027-01-01"]];
+  const datas = (page) => page.evaluate(() => ["#posse-inicio", "#posse-fim"].map((q) => (document.querySelector(q) || {}).value));
+  const aviso = (page) => page.evaluate(() => { const a = document.querySelector(".sv.estrutura .posse .aviso-fim"); return a && a.offsetParent !== null ? a.textContent.trim() : ""; });
+  const comeca = async (s, d) => {
+    await s.page.evaluate((v) => { const i = document.querySelector("#posse-inicio"); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }, d);
+    await calmo(s.page);
+  };
+  for (const [lugar, comoAbre] of Object.entries(LUGARES)) {
+    for (const [hoje, comeco] of DIAS) {
+      const rot = `fim do ano ${largura} (${lugar}, ${hoje.slice(8)}/${hoje.slice(5, 7)})`;
+      const [nivel, caminho] = await comoAbre();
+      const s = await abrir(nivel, largura, { extra: { daGeral: lugar === "Geral" }, responder: trocando(/^\/estrutura\/inicio$/, (c) => ({ ...c, hoje })) });
+      await caminho(s);
+      await s.page.waitForSelector("#posse-inicio", { timeout: 10000 }).catch(() => null);
+      ok((await datas(s.page)).join() === `${comeco},${comeco.slice(0, 4)}-12-31`, `${rot}: "Começa em" vem com ${comeco}`, await datas(s.page));
+      ok((await aviso(s.page)) === "", `${rot}: sem aviso na data que vem escrita`, await aviso(s.page));
+      const t = limpo(await textoDaPosse(s.page));
+      ok(comeco > hoje ? /em 01\/01/.test(t) && !/ agora/.test(t) : / agora/.test(t), `${rot}: "O que vai acontecer" diz quando começa`, t.slice(-600));
+      if (hoje === "2026-12-20") await foto(s, `251-${{ "congregação": "congregacao", "área": "area", "Geral": "geral" }[lugar]}-sugerido`);
+      await comeca(s, hoje);
+      const periodo = hoje === "2026-12-20" || hoje === "2026-12-31";
+      ok((await aviso(s.page)) === (periodo ? "Este cargo acaba em 31/12/2026." : ""), `${rot}: escolhendo o próprio dia, ${periodo ? "o aviso diz quando acaba" : "nada de aviso"}`, await aviso(s.page));
+      if (hoje === "2026-12-20") await foto(s, `251-${{ "congregação": "congregacao", "área": "area", "Geral": "geral" }[lugar]}-aviso`);
+      if (periodo) { await comeca(s, "2027-01-01"); ok((await aviso(s.page)) === "" && (await datas(s.page))[1] === "2027-12-31", `${rot}: de volta a 01/01, o aviso sai`, await datas(s.page)); }
+      await fecha(s, rot);
+    }
+  }
+}
 async function negAcessos(largura) {
   if (largura !== 360) return;
   const rot = "quem não põe o cargo (acessos, congregação)";
@@ -932,6 +975,7 @@ async function notebook() {
   await fim(s, "notebook (vagos)");
   await geralPoe(L);
   await cargosDaGeral(L);
+  await fimDoAno(L);
   s = await abre("area", L);
   await clicar(s.page, ".sv.estrutura .painel button.abre", "");
   await s.page.waitForSelector(".sv.estrutura .vagos .tab", { timeout: 10000 }).catch(() => null);
@@ -952,6 +996,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   acessos: [acessosLocal, acessosArea, perfis, semCargo],
   geralPoe: [geralPoe],
   cargosDaGeral: [cargosDaGeral],
+  fimDoAno: [fimDoAno],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],

@@ -3,7 +3,8 @@
 // O relógio anda como o lançamento: 30/12/2026, a virada, 01/01/2027 e 03/02/2027 (relogio.js). Prova:
 //   1. a migração 226 de novo não muda nada; os 16 cargos, um lugar em cada; os papéis de partida;
 //   2. só quem tem "permissoes" na Geral põe: quem só tem a Estrutura recebe 403 pela rota, em cada um dos 16 cargos, e nada nasce; ninguém se põe; só membro;
-//   3. 30 e 31/12: o cargo que começa em 01/01 ainda não dá acesso nem cadeira; o que começa em 30/12 acaba em 31/12;
+//   3. 30 e 31/12: o cargo que começa em 01/01 ainda não dá acesso nem cadeira; o que começa em 30/12 acaba em 31/12; o que a pessoa já consegue fazer antes
+//      (#251: aceitar o termo de posse, sim; cadastrar a chave do aparelho, só com um cargo da Geral valendo) e o cargo da Geral posto nos dois anos;
 //   4. 01/01: a entrada pede a chave do aparelho e o termo de confidencialidade; o aparelho lembrado de antes não passa;
 //   5. o quadro do dia 1º do estudo da #227, com todos os cargos postos só pela Estrutura: o Financeiro, Membros e a Estrutura;
 //   6. ninguém acumula a Diretoria e o Conselho Fiscal, nem parente até o 2º grau, na Estrutura e em Órgãos;
@@ -24,7 +25,7 @@ const { CARGOS_DA_GERAL } = A("shared/cargosDaGeral.js");
 
 const SENHA = "Senha do roteiro duzentos e 26";
 const VN = "Vila Nova E2E226", AREA = "Área E2E226";
-const NOMES = ["adm", "pres", "vice", "sg", "tg", "cf1", "cf2", "cf3", "supl", "pastor", "dir", "tes", "sec", "fulano", "irmaoDoTg", "outroA", "outroB", "outroC", "outroD", "parente1", "parente2", "sofia"];
+const NOMES = ["adm", "pres", "vice", "sg", "tg", "cf1", "cf2", "cf3", "supl", "pastor", "dir", "tes", "sec", "fulano", "irmaoDoTg", "outroA", "outroB", "outroC", "outroD", "parente1", "parente2", "sofia", "cedo", "doisAnos"];
 const M = Object.fromEntries(NOMES.map((k, i) => [k, 997500 + i]));
 const quem = (k) => `Pessoa ${k} E2E226`;
 let ip = 0;
@@ -150,10 +151,30 @@ async function principal() {
   ok(curto.status === 201 && curto.body.fim === "2026-12-31", "o que começa em 30/12 acaba em 31/12/2026", res(curto));
   const curto2 = await porNaGeral("3º Titular do Conselho Fiscal", "fulano");
   ok(curto2.status === 201 && (await conselho()).join() === String(M.fulano), "o titular posto em 30/12 vota até 31/12", await conselho());
+  // #251: posto em 30/12 com 01/01, no cargo da congregação: o termo já se aceita, com a senha; o acesso só no dia
+  const cedo = await por(ADM(), "CONGREGACAO", "Tesoureiro", "cedo", { tipo: "CONGREGACAO", id: vn, inicio: "2027-01-01" });
+  const eCedo = await entrar("cedo");
+  const aceite = await chamarRota("EstruturaTermos/index.js", { metodo: "POST", binding: { acao: "meu", id: String(cedo.body.termoId) }, token: eCedo.token, corpo: { frase: true, senha: SENHA }, headers: H() });
+  ok(cedo.status === 201 && cedo.body.fim === "2027-12-31" && !!eCedo.token && aceite.status === 200, "o tesoureiro posto em 30/12 para 01/01 entra com a senha dele e já aceita o termo de posse", `${res(cedo)} | ${res(aceite)}`);
+  ok(!pelosCargos((await entrar("cedo")).token).length, "aceito o termo, o acesso ainda espera o dia 1º");
+  const chaveAntes = await rota("ChavesAcesso", "registrar/opcoes", (await entrar("pres")).token, "POST", {});
+  ok(chaveAntes.status === 403, "o Presidente que começa em 01/01 ainda não cadastra a chave: até lá ele entra como membro", res(chaveAntes));
+  // quem precisa agir já em dezembro: o mesmo cargo nos dois anos, um pedido para cada
+  const doAnoQueVem = await porNaGeral("2º Secretário Geral", "doisAnos", { inicio: "2027-01-01" });
+  const deDezembro = await porNaGeral("2º Secretário Geral", "doisAnos");
+  ok(doAnoQueVem.status === 201 && deDezembro.status === 201 && deDezembro.body.fim === "2026-12-31", "o mesmo cargo da Geral, posto para 01/01 e também para hoje, na mesma pessoa", `${res(doAnoQueVem)} | ${res(deDezembro)}`);
+  const emDezembro = await entrarEAssinar("doisAnos");
+  ok(emDezembro.etapa === "cadastrar" && (await rota("Estrutura", "painel", emDezembro.token)).status === 200, "em 30/12 ele cadastra a chave, assina a confidencialidade e o painel abre", emDezembro.etapa);
   DIA("2027-01-01T02:50:00Z");   // 31/12, 23h50 em Belém
   ok((await ehPresidente("pres")) === false && (await conselho()).join() === String(M.fulano), "às 23h50 de 31/12: o Presidente novo ainda não; o titular de dezembro ainda sim");
   DIA("2027-01-01T03:10:00Z");   // 01/01, 0h10
   ok((await ehPresidente("pres")) === true && (await conselho()).length === 0, "à 0h10 de 01/01: o Presidente já é; o titular de dezembro já não");
+  const cedoNoDia = await entrar("cedo");
+  ok(!cedoNoDia.comChave && pelosCargos(cedoNoDia.token).some((c) => c.ate === "2027-12-31"), "à 0h10 de 01/01 o tesoureiro que já tinha aceitado entra com o acesso, sem mais nada para fazer", pelosCargos(cedoNoDia.token));
+  const seguiu = await entrar("doisAnos");
+  ok(seguiu.etapa === "chave" && !((L.auth.getSessao(seguiu.token) || {}).termosPendentes || []).length && (await rota("Estrutura", "painel", seguiu.token)).status === 200,
+    "e quem foi posto nos dois anos segue com a mesma chave, sem parar", seguiu.etapa);
+  await q("UPDATE EstruturaMandatos SET EncerradoEm = Inicio, Motivo = N'SAIDA_DO_ROL' WHERE MembroId IN (@a, @b) AND EncerradoEm IS NULL", { a: M.cedo, b: M.doisAnos });
 
   console.log("== 4. a entrada em 01/01/2027 ==");
   const renovado = await chamarRota("AuthRenovar/index.js", { metodo: "POST", corpo: {}, headers: H({ cookie }) });
@@ -220,7 +241,7 @@ async function principal() {
   await linha("o vice, sem o papel ligado, não abre a lista de pessoas", 403, rota("GestaoPessoas", undefined, tok.vice));
   await linha("o Presidente abre o painel da Estrutura", 200, rota("Estrutura", "painel", tok.pres));
   await linha("o dirigente abre o painel da Estrutura", 200, rota("Estrutura", "painel", tok.dir));
-  const termos = (await q("SELECT t.TermoId FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId WHERE t.AceitoEm IS NOT NULL AND em.MembroId BETWEEN 997500 AND 997599")).map((x) => x.TermoId);
+  const termos = (await q("SELECT t.TermoId FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId WHERE t.AceitoEm IS NOT NULL AND em.EncerradoEm IS NULL AND em.MembroId BETWEEN 997500 AND 997599")).map((x) => x.TermoId);
   const a1 = await rota("EstruturaTermos", "assinar", tok.pres, "POST", { termoIds: termos, frase: true, senha: SENHA });
   const a2 = await rota("EstruturaTermos", "assinar", tok.sg, "POST", { termoIds: termos, frase: true, senha: SENHA });
   ok(termos.length === 4 && a1.body.assinados === 4 && a2.body.assinados === 4, "o Presidente e o Secretário Geral assinam os 4 termos de posse", `${res(a1)} | ${res(a2)}`);

@@ -1,5 +1,5 @@
 <!-- 4. PREENCHER O CARGO / PÔR O DIRIGENTE (r32-posse, r32PorForm; a regra de 24/11: vale no cadastro, e o termo corre depois). O cargo vago já vem
-     escrito (o "Preencher ›" da diretoria); "Quem" é procurado no cadastro de membros; "Começa em" hoje e "Termina em" 31/12 (a virada do ano).
+     escrito (o "Preencher ›" da diretoria); "Quem" é procurado no cadastro de membros; "Começa em" hoje e "Termina em" 31/12 (a virada do ano; de 20 a 31/12 vem 01/01, comeco.ts).
      Quem põe cada cargo, o servidor confere de novo (shared/estrutura.js). As linhas do termo de posse (F4; r32, com a r34 e a r35: a senha, e o
      Presidente e o Secretário Geral assinam na página deles) valem para os cargos da congregação e da área (os da Geral não têm termo). O "com o
      acesso de..." (r32) desde a F5, o acesso pelo cargo, que vale quando a pessoa aceita o termo. A posse não mexe na senha dela (a senha nunca cai por
@@ -24,6 +24,7 @@
   import { ponte } from "../../comum/ponte";
   import { dataBr, numero, primeiroNome } from "../../comum/formato";
   import { voltar, inicio as inicioDoModulo } from "../estado.svelte";
+  import { comecoSugerido, avisoDoFim } from "../comeco";
   import type { AlvoPosse, Candidato, JaTem, PosseFeita } from "../tipos";
 
   interface Props { alvo: AlvoPosse; celular: boolean; onnome?: (nome: string) => void }
@@ -100,7 +101,7 @@
 
   // ---------- as datas: hoje e a virada do ano ----------
   // a virada (r33-posse "virada"): o "Pôr o novo ›" já vem com o 01/01 do ano que vem (a tela é refeita a cada alvo: vale o primeiro)
-  const comeco = untrack(() => alvo.inicio) ?? hoje;
+  const comeco = untrack(() => alvo.inicio) ?? comecoSugerido(hoje);
   let inicio = $state(comeco);
   let fim = $state(`${comeco.slice(0, 4)}-12-31`);
   function mudouInicio(v: string) {
@@ -109,6 +110,10 @@
     if (/^\d{4}-/.test(v) && fim.slice(0, 4) !== v.slice(0, 4)) fim = `${v.slice(0, 4)}-12-31`;
   }
   const naVirada = $derived(fim.slice(5) === "12-31");
+  const acabaEm = $derived(avisoDoFim(hoje, inicio, fim));
+  const depois = $derived(inicio > hoje);
+  const quando = $derived(depois ? `em ${dataBr(inicio).slice(0, 5)}` : "agora");
+  const desdeQuando = $derived(depois ? `a partir de ${dataBr(inicio).slice(0, 5)}, com o termo aceito` : "desde o aceite");
 
   // ---------- o que vai acontecer ----------
   const artigo = (nome: string) => (/a$/i.test(primeiroNome(semTitulo(nome))) ? "a" : "o");
@@ -173,7 +178,7 @@
       cargoId: alvo.cargoId, posicao: alvo.posicao, lugar: { tipo: alvo.lugarTipo, id: alvo.lugarId }, membroId: pessoa.membroId, inicio, fim } });
     enviando = false;
     if (!r.ok) { erro = r.mensagem; return; }
-    ponte().avisar(`Pronto: ${artigo(r.dados.nome)} ${primeiroNome(semTitulo(r.dados.nome))} é o ${cargoDoLugarMinusculo}.`, "sucesso");
+    ponte().avisar(`Pronto: ${artigo(r.dados.nome)} ${primeiroNome(semTitulo(r.dados.nome))} ${depois ? "será" : "é"} o ${cargoDoLugarMinusculo}${depois ? ` a partir de ${dataBr(inicio).slice(0, 5)}` : ""}.`, "sucesso");
     voltar();
   }
 </script>
@@ -243,6 +248,7 @@
       <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-fim" type="date" min={inicio} max={`${inicio.slice(0, 4)}-12-31`} value={fim} oninput={(e) => (fim = e.currentTarget.value)} /></div>
     </div>
   </div>
+  {#if acabaEm}<div class="aviso-fim"><Aviso tom="alerta">{acabaEm}</Aviso></div>{/if}
 {/snippet}
 
 <!-- r36-novo2: a busca, a lista que fica (o escolhido marcado) e o que vai acontecer -->
@@ -279,14 +285,14 @@
 {#snippet vaiNovo2()}
   <ul class="vai">
     <li><span class="ic"><Icone nome="doc" tam={15} traco={2.2} /></span><span>{pessoa ? quem : "Quem você escolher"} recebe o termo de posse de {cargoMinusculo}.</span></li>
-    <li><span class="ic"><Icone nome="chave" tam={15} traco={2.2} /></span><span>O acesso vale desde o aceite: o mesmo perfil {daQuemSubiu}, só {alvo.lugarNome}.</span></li>
-    <li><span class="ic"><Icone nome="grafico" tam={15} traco={2.2} /></span><span>O aviso do cargo vago sai do painel.</span></li>
+    <li><span class="ic"><Icone nome="chave" tam={15} traco={2.2} /></span><span>O acesso vale {desdeQuando}: o mesmo perfil {daQuemSubiu}, só {alvo.lugarNome}.</span></li>
+    <li><span class="ic"><Icone nome="grafico" tam={15} traco={2.2} /></span><span>O aviso do cargo vago sai do painel{depois ? ` ${quando}` : ""}.</span></li>
   </ul>
 {/snippet}
 
 {#snippet vai()}
   <ul class="vai">
-    <li><span class="ic"><Icone nome="check" tam={15} traco={2.2} /></span><span><strong>{quem} vira {cargoMinusculo} {!comTermo && inicio > hoje ? `em ${dataBr(inicio).slice(0, 5)}` : "agora"}</strong>{comTermo ? `, com o acesso ${acessoDe}` : ""}.</span></li>
+    <li><span class="ic"><Icone nome="check" tam={15} traco={2.2} /></span><span><strong>{quem} vira {cargoMinusculo} {quando}</strong>{comTermo ? `, com o acesso ${acessoDe}` : ""}.</span></li>
     {#if comTermo}
       <li><span class="ic"><Icone nome="celular" tam={15} traco={2.2} /></span><span>{ele} recebe o termo de posse no celular e aceita com a senha.</span></li>
       {#if ehDirigente}
@@ -337,7 +343,7 @@
 {/snippet}
 {#snippet vaiJa()}
   <ul class="vai">
-    <li><span class="ic"><Icone nome="doc" tam={15} traco={2.2} /></span><span>{comTermo ? `${ele} recebe o termo de posse de ${cargoMinusculo}. O acesso de ${cargoSemNivel} vale desde o aceite.` : `${ele} vira ${cargoMinusculo} agora.`}</span></li>
+    <li><span class="ic"><Icone nome="doc" tam={15} traco={2.2} /></span><span>{comTermo ? `${ele} recebe o termo de posse de ${cargoMinusculo}. O acesso de ${cargoSemNivel} vale ${desdeQuando}.` : `${ele} vira ${cargoMinusculo} ${quando}.`}</span></li>
     <li><span class="ic"><Icone nome="chave" tam={15} traco={2.2} /></span><span>{acessosQueFicam}</span></li>
   </ul>
 {/snippet}

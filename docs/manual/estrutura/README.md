@@ -61,6 +61,10 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
   - Ninguém fica na Diretoria e no Conselho Fiscal ao mesmo tempo, e parente até o 2º grau de quem está numa não entra
     no outro. Só membro ativo no rol.
   - O cargo posto em dezembro com "Começa em 01/01" só vale a partir desse dia. O que começa em dezembro acaba em 31/12.
+  - Quem precisa agir já em dezembro é posto duas vezes no mesmo cargo: primeiro com 01/01, depois com a data de hoje.
+- **De 20 a 31 de dezembro,** o "Começa em" já vem com 01/01 do ano seguinte, em todo cargo (congregação, área e Geral). Dá para
+  mudar; com uma data deste ano, um aviso diz "Este cargo acaba em 31/12". Enquanto o dia não chega, a pessoa entra com a senha
+  dela, como membro, e já pode aceitar o termo de posse; o acesso começa em 01/01.
 - **Ninguém põe a si mesmo** num cargo, nem a Geral. Outra pessoa com o mesmo acesso faz isso.
 - O cargo só dá acesso ao sistema depois de **90 dias de membro**. Antes disso, ele aparece com o cadeado e a data em
   que passará a valer.

@@ -171,7 +171,7 @@
 {/snippet}
 {#snippet cartaoDinheiro(estreita: boolean)}
   {#if dinheiro.length}<Cartao titulo="Dinheiro do mês">
-    {#snippet direita()}<span class="total"><span class="so-largo">Total do mês </span><strong>{emReais(conta.total)}</strong></span>{/snippet}
+    {#snippet direita()}<span class="total"><span class="so-largo">Total do mês&nbsp;</span><strong>{emReais(conta.total)}</strong></span>{/snippet}
     <div class="g {estreita ? 'g2' : 'g5'}">{#each dinheiro as c (c.nome)}{@render campo(c)}{/each}</div>
     <Divisao {d} {conta} {estreita} edita ocupado={anexando} onfoto={(k, f) => void foto(k, f)} onconta={(v) => { naConta = v; void guardarAgora(); }} />
   </Cartao>{/if}
@@ -196,7 +196,7 @@
 {/snippet}
 
 {#if celular}
-  <Abas itens={abas} ativa={aba} onescolher={trocarAba} rotulo="As partes do relatório" />
+  <Abas itens={abas} ativa={aba} onescolher={trocarAba} rotulo="As partes do relatório" principal />
   {@render avisoNoLugar()}
   {#if aba === "domingos"}{@render cartaoDomingos()}
   {:else if aba === "pessoas"}{@render cartaoQuantos()}{@render cartaoAcoes()}
@@ -219,7 +219,7 @@
   <Cabecalho titulo="Relatório de {nomeMes} · {r.departamento.sigla}{noLugar ? ` · ${r.congregacao.nome}` : ''}"
     sub={noLugar ? `o local não mandou até ${dia(r.limites.local)} · o prazo: ${diaDaSemana(prazo)} · ${guardado}` : `Congregação ${r.congregacao.nome} · o prazo: ${diaDaSemana(prazo)} · ${guardado}`}>
     {#snippet acoes()}
-      <Etiqueta tom="ouro">rascunho{#if r.domingos} · {r.domingos.length - r.domingosQueFaltam.length} de {r.domingos.length} domingos{/if}</Etiqueta>
+      <Etiqueta tom="ouro">{r.domingos ? `rascunho · ${r.domingos.length - r.domingosQueFaltam.length} de ${r.domingos.length} domingos` : "rascunho"}</Etiqueta>
       <Botao icone="voltar" onclick={() => (nav.pilha.length ? voltar() : ir({ tela: "painel" }, true))}>{nav.pilha.at(-1)?.tela === "conferir" ? "Para conferir" : "Painel"}</Botao>
     {/snippet}
   </Cabecalho>

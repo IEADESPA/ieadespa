@@ -2,10 +2,11 @@
      do alto mostra o título que a tela pedir ("UMADESPA · fevereiro"), com o ← das telas de dentro. -->
 <script lang="ts">
   import { ponte } from "../comum/ponte";
-  import { tela } from "../comum/tela.svelte";
+  import { tela, sobreposta } from "../comum/tela.svelte";
   import EmConstrucao from "../comum/EmConstrucao.svelte";
   import Estado from "../comum/Estado.svelte";
   import { nav, ir, voltar, base, lerBase, escopo, mes, hojeAqui, type ChaveMenu } from "./estado.svelte";
+  import Conferir from "./telas/Conferir.svelte";
   import Relatorio from "./telas/Relatorio.svelte";
 
   // os relatórios novos começam em janeiro de 2027 (os de 2026 ficam na tela antiga, no item de baixo do menu)
@@ -19,7 +20,7 @@
   $effect(() => { void chaveTela; tituloCelular = ""; });
   $effect(() => {
     const p = ponte(), rotulo = ROTULOS[nav.rota.tela];
-    p.trilha([{ rotulo: "Departamentos", ir: () => ir({ tela: "painel" }, true) }, { rotulo }], tituloCelular || rotulo, nav.pilha.length ? voltar : null);
+    p.trilha([{ rotulo: "Departamentos", ir: () => ir({ tela: "painel" }, true) }, { rotulo }], sobreposta.titulo ?? (tituloCelular || rotulo), sobreposta.fechar ?? (nav.pilha.length ? voltar : null));
     p.menuRecolhido(null);
   });
   $effect(() => { if (base.dados) ponte().escopoDoModulo(escopo(base.dados)); });
@@ -37,6 +38,7 @@
     {:else}
       {#key chaveTela}
         {#if nav.rota.tela === "relatorio"}<Relatorio departamento={nav.rota.departamento} congregacao={nav.rota.congregacao} celular={tela.celular} {ontitulo} />
+        {:else if nav.rota.tela === "conferir"}<Conferir celular={tela.celular} {ontitulo} />
         {:else}<EmConstrucao titulo={ROTULOS[nav.rota.tela]} texto="Esta parte ainda vai ser construída, na ordem do desenho aprovado." />{/if}
       {/key}
     {/if}

@@ -54,3 +54,18 @@ export interface PainelDoMes {
   readonly congregacoes: readonly Congregacao[]; readonly numeros: Numeros; readonly porDepartamento: readonly GrupoDoPainel[]; readonly porArea: readonly GrupoDoPainel[];
   readonly itens?: readonly ItemDoPainel[];
 }
+
+export interface Ponto {
+  readonly tipo: "COMPROVANTE" | "CORRIGIDO" | "FORA_DO_COMUM"; readonly destino?: Destino; readonly situacao?: string; readonly campo?: string; readonly rotulo?: string;
+  readonly antes?: number; readonly agora?: number;
+}
+/** um relatório que espera quem confere, com os pontos para olhar (GET departamentos/fila) */
+export interface ItemDaFila {
+  readonly departamento: number; readonly sigla: string; readonly congregacao: number; readonly congregacaoNome: string; readonly area: string; readonly situacao: Situacao;
+  readonly acao: "CONFIRMAR" | "ACEITAR"; readonly preenchidoPor: Papel | null; readonly enviadoEm: string | null; readonly total: number; readonly paraGeral: number;
+  readonly mudancasDaArea: number; readonly pontos: readonly Ponto[];
+}
+export interface Fila {
+  readonly hoje: string; readonly mes: string; readonly limites: Limites; readonly departamentos: readonly Departamento[]; readonly de: number; readonly aceitos: number;
+  readonly semNadaParaOlhar: number; readonly itens: readonly ItemDaFila[];
+}

@@ -44,7 +44,8 @@ async function doMes(pedir, a, mes, { travar = false } = {}) {
   const [prazo, rel, comps] = (await pedir().input("ano", sql.Int, ano).input("m", sql.Int, numero).input("mes", sql.Date, mes).input("pares", sql.NVarChar(sql.MAX), a.json).query(`
     SELECT TOP 1 ValeDesde, DiaLocal, DiaArea, DiaGeral, DiaSecretaria FROM DepPrazos WHERE ValeDesde <= @mes ORDER BY ValeDesde DESC;
     SELECT r.RelatorioDepartamentalId, r.DepartamentoId, r.CongregacaoId, r.Status, r.PreenchidoNivel, r.DevolvidoAte, r.DataEnvio, r.NaContaDaIgreja, r.TotalDoMes, r.ValorParaGeral, r.ValorParaLocal,
-           CASE WHEN EXISTS (SELECT 1 FROM AprovacoesRelatorioDepartamental p WHERE p.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND p.NivelAprovador = N'LOCAL' AND p.Acao = N'CORRIGIU') THEN 1 ELSE 0 END AS LocalCorrigiu
+           CASE WHEN EXISTS (SELECT 1 FROM AprovacoesRelatorioDepartamental p WHERE p.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND p.NivelAprovador = N'LOCAL' AND p.Acao = N'CORRIGIU') THEN 1 ELSE 0 END AS LocalCorrigiu,
+           (SELECT COUNT(*) FROM DepCorrecoes k JOIN AprovacoesRelatorioDepartamental p ON p.AprovacaoId = k.AprovacaoId WHERE p.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND p.NivelAprovador = N'AREA') AS MudancasDaArea
     FROM RelatoriosDepartamentais r ${travar ? "WITH (UPDLOCK, HOLDLOCK)" : ""} ${PARES} WHERE r.AnoReferencia = @ano AND r.MesReferencia = @m;
     SELECT k.RelatorioDepartamentalId, k.Destino, k.Situacao, k.Valor FROM DepComprovantes k JOIN RelatoriosDepartamentais r ON r.RelatorioDepartamentalId = k.RelatorioDepartamentalId ${PARES}
     WHERE r.AnoReferencia = @ano AND r.MesReferencia = @m AND k.Situacao <> 'SUBSTITUIDO'`)).recordsets;
@@ -61,7 +62,7 @@ async function doMes(pedir, a, mes, { travar = false } = {}) {
     const conta = { total: centavos(x.TotalDoMes), GERAL: centavos(x.ValorParaGeral), LOCAL: x.NaContaDaIgreja ? centavos(x.ValorParaLocal) : 0 };
     const partes = Object.fromEntries(["GERAL", "LOCAL"].map((d) => [d, enviado ? D.situacaoDaParte(conta[d], meus.filter((k) => k.destino === d)) : "NAO_PRECISA"]));
     mapa.set(chaveDe(x.DepartamentoId, x.CongregacaoId), { id, status: x.Status, preenchidoNivel: x.PreenchidoNivel, devolvidoAte: iso(x.DevolvidoAte), enviadoEm: x.DataEnvio, conta, partes,
-      localCorrigiu: Number(x.LocalCorrigiu) === 1, naoBate: Object.values(partes).some((s) => s === "NAO_BATE" || s === "FALTA") });
+      localCorrigiu: Number(x.LocalCorrigiu) === 1, mudancasDaArea: Number(x.MudancasDaArea), naoBate: Object.values(partes).some((s) => s === "NAO_BATE" || s === "FALTA") });
   }
   return { mapa, lim, hoje };
 }
@@ -141,7 +142,7 @@ async function fila(pool, papeis, mes, filtros) {
   const { a, mapa, lim, hoje, lista } = await esperando(() => pool.request(), papeis, mes, filtros);
   return { sucesso: true, hoje, mes: mes.slice(0, 7), limites: lim, departamentos: a.departamentos, de: a.pares.size, aceitos: [...mapa.values()].filter((r) => r.status === "ACEITO").length,
     semNadaParaOlhar: lista.filter(semNada).length, itens: lista.map((x) => ({ departamento: x.p.dep.id, sigla: x.p.dep.sigla, congregacao: x.p.cong.id, congregacaoNome: x.p.cong.nome, area: x.p.cong.area,
-      situacao: R.situacaoEfetiva(x.r, lim, hoje), acao: x.acao, preenchidoPor: x.r.preenchidoNivel, enviadoEm: x.r.enviadoEm, total: x.r.conta.total, paraGeral: x.r.conta.GERAL, pontos: x.pontos })) };
+      situacao: R.situacaoEfetiva(x.r, lim, hoje), acao: x.acao, preenchidoPor: x.r.preenchidoNivel, enviadoEm: x.r.enviadoEm, total: x.r.conta.total, paraGeral: x.r.conta.GERAL, mudancasDaArea: x.r.mudancasDaArea, pontos: x.pontos })) };
 }
 
 /** a Secretaria Geral aceita de uma vez os que não têm nada para olhar: a conta é refeita com as linhas travadas, e a gravação é uma só */

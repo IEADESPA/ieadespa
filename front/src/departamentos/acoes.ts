@@ -19,6 +19,8 @@ export const enviar = (k: ChaveDoRelatorio) => mandar<Gravou>("enviar", k);
 export const confirmar = (k: ChaveDoRelatorio) => mandar<Gravou>("confirmar", k);
 export const aceitar = (k: ChaveDoRelatorio) => mandar<Gravou>("aceitar", k);
 export const corrigir = (k: ChaveDoRelatorio, motivo: string, d: Digitados) => mandar<Gravou>("corrigir", { ...k, motivo, ...d });
+/** a Secretaria Geral aceita de uma vez os que não têm nada para olhar */
+export const aceitarLote = (mes: string, departamento: number | null) => mandar<{ mensagem: string; aceitos: number }>("aceitar-lote", { mes, ...(departamento ? { departamento } : {}) });
 export const devolver = (k: ChaveDoRelatorio, motivo: string) => mandar<Gravou>("devolver", { ...k, motivo });
 
 /** abre a foto (o endereço é assinado e curto: pede-se na hora) */

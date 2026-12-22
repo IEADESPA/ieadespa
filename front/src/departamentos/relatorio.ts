@@ -2,7 +2,7 @@
 // depDinheiro.js); aqui a conta do dinheiro só se repete para a pessoa ver o total mudar enquanto digita (depRelatorioTela.test.js prova que é a mesma).
 import { mesLongo } from "../comum/formato";
 import { emReais } from "../financeiro/lancamentos";
-import type { CampoDoMes, Correcao, DinheiroDoMes, Limites, Papel, Passo, RelatorioDoMes, Situacao } from "./tipos";
+import type { CampoDoMes, Correcao, Destino, DinheiroDoMes, Limites, Papel, Passo, Ponto, RelatorioDoMes, Situacao } from "./tipos";
 
 export type Tom = "azul" | "verde" | "ouro" | "verm" | "roxo" | "neutro";
 
@@ -186,10 +186,32 @@ export function faltaNaCorrecao(r: Pick<RelatorioDoMes, "campos" | "eventosEInte
   return motivo.trim() ? "" : "Escreva o motivo.";
 }
 
-export interface Ponto { readonly tipo: "COMPROVANTE" | "CORRIGIDO" | "FORA_DO_COMUM"; readonly destino?: "GERAL" | "LOCAL"; readonly situacao?: string; readonly campo?: string; readonly rotulo?: string; readonly antes?: number; readonly agora?: number }
 /** o ponto que a Secretaria Geral olha antes de aceitar, como a fila escreve */
 export function pontoTexto(p: Ponto, mes: string): string {
   if (p.tipo === "FORA_DO_COMUM") return `${p.rotulo} ${p.agora}: em ${mesLongo(mesDeAntes(mes))} ${p.antes === 1 ? "foi" : "foram"} ${p.antes}`;
   if (p.tipo === "CORRIGIDO") return "corrigido pelo local";
   return `o comprovante ${p.destino === "LOCAL" ? "do local" : "da Geral"} ${p.situacao === "NAO_BATE" ? "não bate" : p.situacao === "FALTA" ? "falta" : "espera a Tesouraria"}`;
+}
+/** o valor como entra na caixa de digitar: "60,00" ou "12" */
+export const naCaixa = (tipo: CampoDoMes["tipo"], v: number): string => (tipo === "MOEDA" ? (v / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, useGrouping: false }) : String(v));
+/** o último dia de quem confere agora */
+export const ateQuando = (r: Pick<RelatorioDoMes, "limites" | "papel" | "situacao" | "devolvidoAte">): string =>
+  (r.papel === "SECRETARIA" ? r.limites.secretaria : r.papel === "AREA" ? r.limites.area : r.papel === "LOCAL" ? r.limites.local : r.situacao === "DEVOLVIDO" && r.devolvidoAte ? r.devolvidoAte : r.limites.geral);
+
+/** o dinheiro que ainda não fecha depois de enviado: o comprovante que não bateu (com o que a Tesouraria Geral viu) ou que falta. `completa`: a foto que veio
+ *  com menos se completa com outra, do que falta (a mesma regra de api/shared/depFichaDb.js, anexar) */
+export interface Problema { readonly destino: Destino; readonly parte: number; readonly visto: number | null; readonly falta: number; readonly completa: boolean; readonly motivo: string; readonly quando: string | null }
+export function problemas(r: Pick<RelatorioDoMes, "dinheiro" | "situacao">): Problema[] {
+  if (r.situacao === "RASCUNHO" || r.situacao === "ACEITO") return [];
+  return (["GERAL", "LOCAL"] as const).flatMap((destino) => {
+    const s = r.dinheiro.partes[destino], parte = (destino === "GERAL" ? r.dinheiro.geral : r.dinheiro.local) ?? 0;
+    if (s !== "NAO_BATE" && s !== "FALTA") return [];
+    const ruins = r.dinheiro.comprovantes.filter((c) => c.destino === destino && c.situacao === "NAO_BATE"), visto = ruins.reduce((t, c) => t + (c.valorVisto ?? 0), 0);
+    return [{ destino, parte, visto: ruins.length ? visto : null, falta: Math.max(0, parte - visto), completa: ruins.length > 0 && ruins.every((c) => !!c.valorVisto) && visto < parte, motivo: ruins.at(-1)?.motivo ?? "", quando: ruins.at(-1)?.enviadoEm ?? null }];
+  });
+}
+/** o que não fecha, como o aviso diz: a parte forte e o resto */
+export function problemaTexto(p: Problema): [string, string] {
+  if (p.visto === null) return [`Falta o comprovante ${p.destino === "GERAL" ? "da Geral" : "do local"}, de ${emReais(p.parte)}.`, ""];
+  return [`A Tesouraria Geral não achou ${emReais(p.parte)}:`, p.visto > 0 ? `o Pix de ${quando(p.quando).slice(0, 5)} é de ${emReais(p.visto)}.` : `${p.motivo}.`];
 }

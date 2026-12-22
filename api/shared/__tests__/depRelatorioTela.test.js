@@ -7,7 +7,7 @@ const { stripTypeScriptTypes } = require("node:module");
 const D = require("../depDinheiro");
 
 const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "departamentos");
-const NOMES = ["contaDoMes", "centavos", "inteiro", "passosDaConta", "caminho", "faltaParaEnviar", "quando", "dia", "diaDaSemana", "mesInicial", "mesesParaEscolher", "passoTexto", "antigos", "semOGrupo", "foraDoComum", "numerosParaCorrigir", "digitadosDaCorrecao", "faltaNaCorrecao", "pontoTexto"];
+const NOMES = ["contaDoMes", "centavos", "inteiro", "passosDaConta", "caminho", "faltaParaEnviar", "quando", "dia", "diaDaSemana", "mesInicial", "mesesParaEscolher", "passoTexto", "antigos", "semOGrupo", "foraDoComum", "numerosParaCorrigir", "digitadosDaCorrecao", "faltaNaCorrecao", "pontoTexto", "problemas", "problemaTexto"];
 const emReais = (c) => `R$ ${Math.trunc(c / 100).toLocaleString("pt-BR")},${String(c % 100).padStart(2, "0")}`;
 const mesLongo = (m) => ["janeiro", "fevereiro", "março"][Number(m.slice(5)) - 1];
 const T = vm.runInNewContext(`${stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, "relatorio.ts"), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
@@ -120,5 +120,19 @@ describe("quem confere", () => {
     expect(T.pontoTexto({ tipo: "CORRIGIDO" }, "2027-02")).toBe("corrigido pelo local");
     expect(T.pontoTexto({ tipo: "COMPROVANTE", destino: "GERAL", situacao: "PENDENTE" }, "2027-02")).toBe("o comprovante da Geral espera a Tesouraria");
     expect(T.pontoTexto({ tipo: "COMPROVANTE", destino: "LOCAL", situacao: "NAO_BATE" }, "2027-02")).toBe("o comprovante do local não bate");
+  });
+  test("o dinheiro que não fecha: completar só o que veio com menos", () => {
+    const foto = (situacao, valorVisto, destino = "GERAL") => ({ destino, situacao, valorVisto, valor: null, motivo: "a foto não abre", enviadoEm: "2027-03-08T11:12:00Z" });
+    const ver = (comprovantes, partes = { GERAL: "NAO_BATE", LOCAL: "PENDENTE" }) => json(T.problemas({ situacao: "NA_AREA", dinheiro: { geral: 8000, local: 24000, partes, comprovantes } }));
+    const um = ver([foto("NAO_BATE", 7000), foto("PENDENTE", null, "LOCAL")]);
+    expect(um).toMatchObject([{ destino: "GERAL", parte: 8000, visto: 7000, falta: 1000, completa: true }]);
+    expect(T.problemaTexto(um[0]).join(" ")).toBe("A Tesouraria Geral não achou R$ 80,00: o Pix de 08/03 é de R$ 70,00.");
+    const semValor = ver([foto("NAO_BATE", 0)]);
+    expect(semValor).toMatchObject([{ visto: 0, completa: false }]);
+    expect(T.problemaTexto(semValor[0]).join(" ")).toBe("A Tesouraria Geral não achou R$ 80,00: a foto não abre.");
+    expect(ver([foto("NAO_BATE", 9000)])).toMatchObject([{ completa: false, falta: 0 }]);
+    const sem = ver([], { GERAL: "NAO_PRECISA", LOCAL: "FALTA" });
+    expect(sem).toMatchObject([{ destino: "LOCAL", visto: null, completa: false }]);
+    expect(T.problemaTexto(sem[0])[0]).toBe("Falta o comprovante do local, de R$ 240,00.");
   });
 });

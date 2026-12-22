@@ -2349,10 +2349,11 @@ body { font-family: var(--fonte-sistema); }
   .painel-layout[data-modulo="departamentos"]:has(#abaDepartamentos[style*="block"]) .cabecalho-secretaria { background: #9D174D; border-bottom-color: #9D174D; }
   html[data-tema="escuro"] .painel-layout[data-modulo="departamentos"]:has(#abaDepartamentos[style*="block"]) .cabecalho-secretaria { background: #4A1530; border-bottom-color: #4A1530; }
   .painel-layout[data-modulo="departamentos"]:has(#abaDepartamentos[style*="block"]) .cabecalho-secretaria :is(#tituloModulo, .btn-icon, .btn-sino, .btn-tema) { color: #FFFFFF; background: transparent; border-color: transparent; }
-  .painel-layout[data-modulo="departamentos"]:has(#abaDepartamentos[style*="block"]) :is(.faixa-modulo-casca, #pilulasCelular) { display: none; }
+  .painel-layout[data-modulo="departamentos"]:has(#abaDepartamentos[style*="block"]) .faixa-modulo-casca { display: none; }
+  .painel-layout[data-modulo="departamentos"]:has(#abaDepartamentos[style*="block"] .abas.principal) #pilulasCelular { display: none; }
 }
 /* o botão dos relatórios novos só aparece na tela antiga, para voltar (o menu novo já tem os itens dele) */
-.painel-layout:has(#abaDepartamentos[style*="block"]) #btnAbaDepartamentos { display: none; }
+.painel-layout:has(#abaDepartamentos[style*="block"]) #btnAbaDepartamentos { display: none !important; }
 
 /* ---- FASE 10, rodada 30 (o "r30Toast"; decisão de 26/11/2026): o AVISO das telas novas, Membros e Finanças, embaixo, no meio do conteúdo,
    verde-água com o ✓; o erro em vermelho, com o alerta. A classe vem do mostrarToast (script.js), que pergunta à casca (svAvisoEmbaixo) a cada

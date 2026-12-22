@@ -55,9 +55,9 @@
 {#snippet resumo()}
   <Cartao titulo="O mês" {...(celular ? {} : { nota: "fecha com os matriculados do último domingo" })}>
     <div class="tres">
-      <Numero rotulo="Matriculados no mês" valor={noMes(MAT)} de="dom" travado cadeado={false} />
-      <Numero rotulo="EBDs realizadas" valor={comAula.length} de="dom" travado cadeado={false} />
-      <Numero rotulo="Ausentes no mês" valor={faltaram} de="dom" travado cadeado={false} />
+      <Numero rotulo="Matriculados no mês" valor={noMes(MAT)} de={celular ? undefined : "dom"} travado cadeado={false} />
+      <Numero rotulo="EBDs realizadas" valor={comAula.length} de={celular ? undefined : "dom"} travado cadeado={false} />
+      <Numero rotulo="Ausentes no mês" valor={faltaram} de={celular ? undefined : "dom"} travado cadeado={false} />
     </div>
   </Cartao>
 {/snippet}

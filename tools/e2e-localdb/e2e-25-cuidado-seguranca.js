@@ -1,8 +1,7 @@
 // e2e-25-cuidado-seguranca.js — v7.11 (Cuidado pastoral), a bateria de segurança sobre a base "cenario-pastoral": a matriz ator × ação, o "404 igual" para o que não existe e
 // para o que a pessoa não pode ver, lixo de toda espécie em cada campo de cada ação (nunca 500, nunca vaza texto interno, recusa nunca mexe no banco), marcação e SQL nos textos,
 // método trocado, sessão de PIN com permissão "enxertada" e o cabeçalho no-store.
-// FALHA CONHECIDA (18/12/2026, a #205): 66/70. As 4 ✗ do lixo ("constructor" e "__proto__" em contato.forma, nota.nivel, pedir-oracao.categoria e
-// concluir.desfecho dão 500) são um DEFEITO DO SISTEMA, não do roteiro: a issue #206. O roteiro fica como está; com a #206 corrigida, volta a 70/70.
+// Resultado de referência: 70/70 (22/12/2026, também com o relógio em 01/01 e 15/01/2027). Antes da #206, "constructor" e "__proto__" davam erro 500 em 4 campos: 66/70.
 const L = require("./lib");
 const { ok, fim, q, um, escalar, obterPool, API, path, chamar, GET, POST, LIDER, GERAL, PIN, sessao, LIXO } = L;
 const H = require(path.join(API, "GestaoCuidadoPastoral/index.js"));

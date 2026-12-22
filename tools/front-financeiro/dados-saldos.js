@@ -61,7 +61,7 @@ const VILA_R27 = { id: 12, nome: "Vila Nova", comEla: c(260), atrasado: false, l
   entregas: [esp(21, "2027-01-10", 2980, 7, "Rute Santos", 2027)], partes: [] } };
 
 // "r38" (terça, 16/02/2027, r38-depois, a tesoureira de Vila Nova): o caixa tinha R$ 7.140,00 em 01/02; a reforma, os produtos e a luz saem dele e o
-// aluguel, fixo, não mexe; a água espera a Geral
+// aluguel, fixo, sai do repasse; a água espera a Geral
 const VILA_R38 = { id: 12, nome: "Vila Nova", comEla: 0, atrasado: false, livro: {
   abertura: { valor: c(2450), dia: abertura.DIA_DA_ABERTURA }, pix: [pix("2027-01-10", 4690, 12)], entregas: [], partes: [],
   despesas: [{ id: 101, dia: "2027-02-03", valor: c(6940), tipo: "Manutenção", detalhe: "reforma do banheiro", quemPaga: "GERAL" },

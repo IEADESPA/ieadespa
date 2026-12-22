@@ -25,6 +25,6 @@
     <span class="nota">{celular ? `Recompõe com o que entrar: uma contribuição extra ou as entradas de ${proximo}.`
       : `Recompõe sozinho com o que entrar no caixa: uma contribuição extra ou as entradas de ${proximo}. Enquanto estiver negativo, a Geral não paga outra despesa comum de ${congregacao}.`}</span>
   {:else}
-    <span class="nota">{celular ? "A despesa comum sai deste caixa." : "A despesa comum sai deste caixa, o saldo dos comprovantes na Geral, antes do repasse. A fixa, não: sai do relatório do mês."}</span>
+    <span class="nota">{celular ? "A despesa comum sai deste caixa." : "A despesa comum sai deste caixa, o saldo dos comprovantes na Geral, antes do repasse. A fixa sai do repasse, antes de dividir os 60% da Geral e os 40% da congregação."}</span>
   {/if}
 </section>

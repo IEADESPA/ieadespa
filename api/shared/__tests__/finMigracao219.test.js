@@ -70,6 +70,10 @@ describe("migração 219: as despesas da congregação (#137)", () => {
     expect(CODIGO).toContain("ComprovanteNome LIKE N'dsc-%'");
   });
 
+  test("quem autorizou não paga a mesma despesa (a regra dele de 22/12/2026): o banco também segura", () => {
+    expect(CODIGO).toContain("CONSTRAINT CK_FinDespesas_QuemAutorizouNaoPaga CHECK (PagoPor <> PresidentePor)");
+  });
+
   test("a nota: todo ou nada, foto ou PDF, com o nome \"dsn-\", quem e quando", () => {
     expect(CODIGO).toContain("NotaNome LIKE N'dsn-%'");
     expect(CODIGO).toContain("NotaTipo IN (N'image/jpeg', N'image/png', N'image/webp', N'application/pdf')");

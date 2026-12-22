@@ -1,5 +1,5 @@
 <!-- A tela "Caixa da congregação" com as despesas (rodada 38, "r38-depois", a tesoureira de Vila Nova): o que saiu do caixa no mês, com o caixa depois
-     de cada despesa; a fixa aparece sem mexer nele; ao lado, o aviso e o cartão do caixa. No celular: os dois números, a lista curta e o aviso. O
+     de cada despesa; a fixa diz que sai do repasse, antes de dividir (#217); ao lado, o aviso e o cartão do caixa. No celular: os dois números, a lista curta e o aviso. O
      extrato inteiro e o saldo de abertura (r26 e r27) continuam embaixo: `esquerda` e `direita`, da tela Saldos.svelte. A conta é do servidor. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -24,9 +24,9 @@
       <div class="mov">
         <span class="dia">{dm(l.dia)}</span>
         <span class="oq"><span class="t">{tituloNoMes(l, congregacao, celular)}</span>
-          {#if l.jeito === "FIXA"}<span class="s">sai do relatório de {nomeDoMes(l.mes ?? despesas.mes)}, antes da parte da Geral</span>
+          {#if l.jeito === "FIXA"}<span class="s">sai do repasse, antes de dividir os 60% e os 40%</span>
           {:else if l.fica < 0}<span class="s verm">o caixa ficou negativo: recompõe com o que entrar</span>{/if}</span>
-        {#if l.jeito === "FIXA"}<span class="sai parado">não mexe</span>{:else}<span class="sai">− {emReais(l.valor)}</span>{/if}
+        {#if l.jeito === "FIXA"}<span class="sai parado">no repasse</span>{:else}<span class="sai">− {emReais(l.valor)}</span>{/if}
         {#if !celular}<span class="fica" class:verm={l.fica < 0}>{negTexto(l.fica)}</span>{/if}
       </div>
     {:else}<p class="nota">Nenhuma despesa paga em {mes}.</p>{/each}
@@ -42,13 +42,13 @@
         <em>{espera.n ? `${espera.tipo ?? "somam"}${espera.tipo ? "," : ""} ${emReais(espera.valor)}` : "nenhuma despesa"}</em></section>
     </div>
     {@render lista()}
-    <div class="aviso"><Icone nome="ajudaQ" tam={17} traco={2} /><p>Fixa não mexe no caixa: sai do relatório do mês.</p></div>
+    <div class="aviso"><Icone nome="ajudaQ" tam={17} traco={2} /><p>A fixa sai do repasse, antes de dividir os 60% e os 40%.</p></div>
     {@render esquerda?.()}{@render direita?.()}
   {:else}
     <div class="dois">
       <div class="col">{@render lista()}{@render esquerda?.()}</div>
       <div class="col">
-        <div class="aviso"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>A comum sai deste caixa; a fixa não.</strong> A fixa (o aluguel) sai do relatório do mês, como despesa congregacional, antes da parte da Geral, como no relatório do mês fechado.</p></div>
+        <div class="aviso"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>A comum sai deste caixa no dia em que é paga; a fixa sai do repasse, antes de dividir.</strong> A fixa (o aluguel) é tirada do que a congregação arrecadou, e só o resto se divide: 60% da Geral e 40% da congregação.</p></div>
         <CaixaCartao {celular} {congregacao} caixa={despesas.caixa} mes={despesas.mes} />
         {@render direita?.()}
       </div>

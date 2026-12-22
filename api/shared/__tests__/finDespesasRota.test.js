@@ -274,6 +274,8 @@ describe("as leituras: a congregação vê o que é dela; a fila é da Geral", (
     expect((await chamar("GET", "fila", AREA())).status).toBe(403);
     expect(db.fila).not.toHaveBeenCalled();
     expect((await chamar("GET", "fila", GERAL())).status).toBe(200);
+    // a fila sabe quem está vendo: a que a própria pessoa autorizou não oferece o pagar
+    expect(db.fila.mock.calls[0][1]).toEqual({ por: 60001 });
   });
   test("a fila diz se quem vê é o Presidente (a tela dele: as despesas para autorizar); a Tesouraria Geral, não", async () => {
     expect((await chamar("GET", "fila", GERAL())).body.ehPresidente).toBe(false);

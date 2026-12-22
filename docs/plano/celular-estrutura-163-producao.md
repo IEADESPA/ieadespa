@@ -90,7 +90,11 @@ celular já tirava para enxugar a tela pequena:
   "Baixar", que o celular já tem, e quem imprime é o leitor de PDF do telefone;
 - **as colunas da tabela que se abrem ao tocar:** o número de acessos, espera e vagos de cada congregação nos acessos da área (tocar
   abre os acessos dela, com os números) e o "Aceitou em" e a coluna do Presidente nos termos para assinar (tocar abre o termo, com as
-  4 assinaturas).
+  4 assinaturas);
+- **as dicas ao lado do campo** (#204, 22/12/2026): a do CEP e a da secretaria no telefone, no endereço, e "Mudam o endereço: ...", quem
+  pode mudar, que é a regra geral, igual para toda congregação;
+- **"só das congregações" e "só da Sede" nos cultos** (#204): no celular, a etiqueta "Congreg." ou "Sede" da linha já diz; quando o culto
+  tem um pedido esperando, a etiqueta é a do pedido e o texto aparece.
 
 ## As provas
 

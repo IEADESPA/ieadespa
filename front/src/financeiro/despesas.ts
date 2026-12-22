@@ -27,6 +27,8 @@ export interface Despesa {
   readonly presidenteEm?: string | null; readonly inteira?: boolean;
   /** só na fila da Geral: o caixa da congregação, se vai ao Presidente e se o caixa deixa pagar */
   readonly caixa?: number; readonly vaiAoPresidente?: boolean; readonly podePagar?: boolean;
+  /** só na fila da Geral: a que quem está vendo autorizou (outra pessoa anota o pagamento, a regra dele de 22/12/2026) */
+  readonly autorizeiEu?: boolean;
 }
 /** a próxima de uma série que repete: nasce no dia 1º com o último valor, para conferir e mandar */
 export interface Nasceu { readonly serieId: number; readonly serieMes: string; readonly valor: number; readonly dia: string; readonly tipoId: number; readonly tipo: string;

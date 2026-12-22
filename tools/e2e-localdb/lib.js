@@ -5,6 +5,8 @@ process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-so-do-teste-e2e-" 
 // v8.3 — a foto da indicação (Art. 74, II) faz o cadastro assinar o link do armazenamento: o emulador de desenvolvimento assina sem rede (não é segredo — é o atalho público
 // do Azurite) e nunca é usado fora do banco local.
 process.env.AZURE_STORAGE_CONNECTION_STRING = process.env.AZURE_STORAGE_CONNECTION_STRING || "UseDevelopmentStorage=true";
+// #213 — a recusa da entrada espera 1 s; nos roteiros, não (o e2e-500d, que mede esse tempo, liga a espera).
+process.env.ENTRAR_FALHA_MIN_MS = process.env.ENTRAR_FALHA_MIN_MS || "0";
 const sql = require("mssql");
 const auth = require(path.join(API, "shared/auth.js"));
 

@@ -9,35 +9,52 @@ import App from "./estrutura/App.svelte";
 import Menu from "./estrutura/Menu.svelte";
 import MeuTermo from "./estrutura/telas/MeuTermo.svelte";
 import MeuAcesso from "./estrutura/telas/MeuAcesso.svelte";
-import { ir, zerarModulo, lerRota } from "./estrutura/estado.svelte";
+import { nav, inicio, ir, lerInicio, zerarModulo, lerRota } from "./estrutura/estado.svelte";
 
 type Montado = ReturnType<typeof mount>;
-let montados: Montado[] = [];
+let menuMontado: Montado | null = null;
+let telasMontadas: Montado | null = null;
 
 export interface Alvos { readonly menu: HTMLElement; readonly conteudo: HTMLElement }
+
+function porMenu(alvo: HTMLElement): void {
+  if (menuMontado) return;
+  zerarModulo();
+  menuMontado = mount(Menu, { target: alvo });
+}
 
 /** monta o módulo (ou só leva a outra tela, se já estiver montado) */
 export function montar(alvos: Alvos, p: Ponte, rota?: unknown): void {
   guardarPonte(p);
   vigiarTela();
-  if (!montados.length) {
-    zerarModulo();
-    const menu = mount(Menu, { target: alvos.menu });
-    try {
-      montados = [menu, mount(App, { target: alvos.conteudo })];
-    } catch (e) {
-      void unmount(menu);   // nada pela metade: na próxima entrada o menu não aparece em dobro
-      throw e;
-    }
+  porMenu(alvos.menu);
+  try {
+    telasMontadas ??= mount(App, { target: alvos.conteudo });
+  } catch (e) {
+    desmontar();   // nada pela metade: na próxima entrada o menu não aparece em dobro
+    throw e;
   }
+  nav.fora = false;
   const r = lerRota(rota);
   if (r) ir(r, true);
 }
 
+/** só o menu, sem as telas: a Geral está nas abas antigas (Órgãos, Catálogos), e o menu a leva de volta (#196) */
+export function montarSoMenu(alvo: HTMLElement, p: Ponte): void {
+  guardarPonte(p);
+  vigiarTela();
+  porMenu(alvo);
+  if (telasMontadas) void unmount(telasMontadas);
+  telasMontadas = null;
+  ir({ tela: "painel" }, true);
+  nav.fora = true;
+  if (!inicio.dados && !inicio.carregando) void lerInicio();   // o menu do Presidente e do Secretário Geral tem um item a mais
+}
+
 /** desmonta ao sair do módulo (nada fica ouvindo) */
 export function desmontar(): void {
-  for (const m of montados) void unmount(m);
-  montados = [];
+  for (const m of [menuMontado, telasMontadas]) if (m) void unmount(m);
+  menuMontado = telasMontadas = null;
   zerarModulo();
 }
 

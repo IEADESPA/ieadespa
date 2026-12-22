@@ -212,6 +212,12 @@ describe("o painel da Geral", () => {
     expect(p.precisa.every((x) => x.meu)).toBe(true);
   });
 
+  test("a Geral põe qualquer cargo (#216), mas a lista dela continua curta: nenhuma diretoria vaga de congregação nem de área entra em Precisa de você", () => {
+    expect(p.numeros.vagos).toBeGreaterThan(p.numeros.semDirigente + 2);       // há diretorias vagas na conta
+    expect(p.precisa.map((x) => x.titulo).join(" | ")).not.toMatch(/Vice|1º|2º|da área vago/);
+    expect(p.precisa).toHaveLength(5);
+  });
+
   test("as áreas: vagos, sem dirigente, termos, para conferir e a de 2027 (os dirigentes e o pastor renovados)", () => {
     expect(p.areas).toEqual([
       { id: 5, nome: "Área 2", vagos: 6, semDirigente: 1, termos: 0, paraConferir: 2, renovados: { feitos: 0, total: 6 } },

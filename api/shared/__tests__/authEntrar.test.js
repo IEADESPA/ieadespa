@@ -6,6 +6,7 @@
 //  - o PIN antigo, a provisória e a senha velha fraca só abrem "crie a sua senha" (um bilhete de 5 minutos, que morre quando a senha é criada);
 //  - "Lembrar este aparelho" põe o cookie; renovar devolve a MESMA sessão (o mesmo sid) relendo a pessoa; o sair esquece o aparelho.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-para-a-entrada-nova-0123456789";
+process.env.ENTRAR_FALHA_MIN_MS = "0";   // a espera da recusa (#213) tem o teste dela: entradaTempo.test.js
 
 let mockRegras = [];
 let mockConsultas = [];
@@ -137,7 +138,7 @@ describe("auth/entrar", () => {
     const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
     expect(r.body).toEqual({ sucesso: false, mensagem: "Acesso suspenso — procure a Secretaria Geral." });
     expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-    expect(rodou(/FROM MedidasCautelares/)[0].inputs).toEqual({ m: 20 });
+    expect(rodou(/FROM MedidasCautelares/)[0].inputs).toEqual({ m: 20, fim: "2020-01-01" });
   });
 
   // #207 (18/12/2026): a senha é uma, para sempre; ganhar, perder ou trocar de cargo nunca derruba a entrada (a regra dele de 08/12). Só a medida cautelar
@@ -184,6 +185,26 @@ describe("auth/entrar", () => {
       quando(/FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1/, [{ Tem: 1 }]);
       const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
       expect(r.body).toMatchObject({ sucesso: true, tipo: "Dirigente" });
+    });
+
+    // #212: a medida de 10/03/2026 encerrou os cargos na véspera (AtivoAte = 09/03). O cargo que alcançou o dia da medida foi reposto depois dela.
+    const medidaDe1003 = (i) => (i.fim >= "2026-03-10" ? [] : [{ Tem: 1 }]);
+    test("a Geral repôs o cargo depois da medida e o prazo dele venceu: entra como membro (a medida acabou na reposição)", async () => {
+      basicoDaEntrada({ cargos: cargo({ ativoAte: "2026-09-30" }) });
+      quando(/FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1 AND DataAplicacao > @fim/, medidaDe1003);
+      quando(/FROM MedidasCautelares/, [{ Tem: 1 }]);
+      const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+      expect(r.body).toMatchObject({ sucesso: true, nivel: null, permissoes: [] });
+      expect(auth.getSessao(r.body.token)).toMatchObject({ via: "MEMBRO", permissoes: [] });
+    });
+
+    test("com mais de um cargo, vale o fim mais tarde; ninguém repôs (todos acabaram até a véspera da medida): barrado", async () => {
+      quando(/FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1/, medidaDe1003);
+      basicoDaEntrada({ cargos: [...cargo({ ativoAte: "2026-03-09" }), ...cargo({ papelId: 4, ativoAte: "2025-06-30" })] });
+      const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+      expect(r.body).toEqual({ sucesso: false, mensagem: "Acesso suspenso — procure a Secretaria Geral." });
+      expect(rodou(/FROM MedidasCautelares/)[0].inputs).toEqual({ m: 20, fim: "2026-03-09" });
+      expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
     });
 
     test("a medida só barra depois da senha certa: a senha errada recebe a resposta de sempre, sem contar da medida", async () => {

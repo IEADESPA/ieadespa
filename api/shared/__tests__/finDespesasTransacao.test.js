@@ -15,14 +15,18 @@ jest.mock("../db", () => {
   const tipo = () => "tipo";
   return { sql: { Transaction, Int: "Int", Bit: "Bit", NVarChar: tipo, Date: "Date", Decimal: tipo }, getPool: jest.fn() };
 });
+const mockPedidos = [];
+let mockUltimos = [];
 jest.mock("../finBlocosDb", () => ({
-  pedidoNaTransacao: () => ({ input() { return this; }, async query() { return { recordset: mockLinhas }; } })
+  pedidoNaTransacao: () => ({ input() { return this; }, async query(texto) { mockPedidos.push(texto); return { recordset: /FROM FinRepasses/.test(texto) ? mockUltimos : mockLinhas }; } })
 }));
+jest.mock("../finTravaMes", () => ({ pegarTravaDoFechamento: async () => true, mesFechadoNoDia: async () => false, OCUPADO: "ocupado" }));
+jest.mock("../financeiroSeguro", () => ({ ...jest.requireActual("../financeiroSeguro"), obterTrava: async () => true }));
 jest.mock("../auditoria", () => ({ registrarAuditoriaNaTransacao: jest.fn(async () => {}) }));
 
 const db = require("../finDespesasDb");
 
-beforeEach(() => { mockTransacoes.length = 0; mockLinhas = []; mockCommitFalha = false; });
+beforeEach(() => { mockTransacoes.length = 0; mockPedidos.length = 0; mockLinhas = []; mockUltimos = []; mockCommitFalha = false; });
 
 describe("a transação dos atos das despesas termina sempre (regra 7)", () => {
   test("o tipo que não existe: a recusa desfaz a transação (rollback), sem commit", async () => {
@@ -47,5 +51,51 @@ describe("a transação dos atos das despesas termina sempre (regra 7)", () => {
     mockCommitFalha = true;
     await expect(db.tipoLigar({}, { id: 5, por: 60001 })).rejects.toThrow("recusado");
     expect(mockTransacoes[0].feito).toEqual(["begin", "commit", "rollback"]);
+  });
+});
+
+describe("quem autorizou não anota o pagamento da mesma despesa (a regra dele de 22/12/2026)", () => {
+  const PRESIDENTE = 70001, TESOUREIRA = 60001;
+  const aceita = (autorizou) => ({ DespesaId: 7, CongregacaoId: 2, Congregacao: "Vila Nova", Situacao: "ACEITA", Jeito: "FIXA", Valor: 6000, QuemPaga: "GERAL",
+    Tipo: "Aluguel", PresidentePor: autorizou, Mes: new Date("2027-01-01") });
+  /** o pool: a leitura de antes da transação (e o nome do banco) */
+  const pool = (linha) => ({ request: () => ({ input() { return this; }, async query(texto) { return { recordset: /DB_NAME/.test(texto) ? [{ Banco: "x" }] : [linha] }; } }) });
+  const pagar = (p, por) => db.pagar(p, { id: 7, dados: { dia: "2027-02-10", de: "CONTA_GERAL" }, por });
+  const gravou = () => mockPedidos.some((t) => /UPDATE FinDespesas SET Situacao = N'PAGA'/.test(t));
+  beforeAll(() => jest.useFakeTimers({ now: new Date("2027-02-16T15:00:00Z") }));
+  afterAll(() => jest.useRealTimers());
+
+  test("quem autorizou: recusado antes de subir o comprovante e de abrir a transação", async () => {
+    const r = await pagar(pool(aceita(PRESIDENTE)), PRESIDENTE);
+    expect(r).toEqual({ sucesso: false, conflito: true, mensagem: "Quem autorizou esta despesa não anota o pagamento dela: outra pessoa da Tesouraria Geral anota." });
+    expect(mockTransacoes).toHaveLength(0);
+  });
+  test("a conferência se repete DENTRO da transação, com a despesa travada: nada gravado e a transação desfeita", async () => {
+    mockLinhas = [aceita(PRESIDENTE)];
+    const r = await pagar(pool(aceita(null)), PRESIDENTE);
+    expect(r).toMatchObject({ sucesso: false, conflito: true });
+    expect(gravou()).toBe(false);
+    expect(mockTransacoes[0].feito).toEqual(["begin", "rollback"]);
+  });
+  test("outra pessoa paga a que o Presidente autorizou", async () => {
+    mockLinhas = [aceita(PRESIDENTE)];
+    const r = await pagar(pool(aceita(PRESIDENTE)), TESOUREIRA);
+    expect(r).toMatchObject({ sucesso: true, situacao: "PAGA" });
+    expect(gravou()).toBe(true);
+    expect(mockTransacoes[0].feito).toEqual(["begin", "commit"]);
+  });
+  test("a fixa paga com o mês dela já fechado pela congregação passa para o primeiro mês aberto, e a mensagem diz (#217, o menor 5 do portão)", async () => {
+    mockLinhas = [aceita(null)];
+    mockUltimos = [{ Mes: new Date("2027-01-01") }, { Mes: new Date("2027-02-01") }];
+    const r = await pagar(pool(aceita(null)), TESOUREIRA);
+    expect(r.mensagem).toContain(" O relatório de janeiro já fechou: ela entra no de março. A fixa sai do próximo repasse");
+    expect(mockPedidos.find((t) => /FROM FinRepasses/.test(t))).toMatch(/Ultimo = 1 AND Situacao = N'ACEITO'/);
+    mockUltimos = [];
+    expect((await pagar(pool(aceita(null)), TESOUREIRA)).mensagem).not.toContain("já fechou");
+  });
+  test("a despesa é lida com quem autorizou (sem a coluna, a regra não valeria no banco de verdade)", async () => {
+    mockLinhas = [aceita(PRESIDENTE)];
+    await pagar(pool(aceita(PRESIDENTE)), TESOUREIRA);
+    expect(mockPedidos[0]).toMatch(/SELECT[^;]*d\.PresidentePor[^;]*FROM FinDespesas d WITH \(UPDLOCK, HOLDLOCK\)/);
   });
 });

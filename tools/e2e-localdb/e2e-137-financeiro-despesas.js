@@ -295,6 +295,19 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   d = await despesa(REFORMA);
   ok(r.status === 200 && d.Situacao === "ACEITA" && d.PeloPresidente && d.PresidentePor === PRESIDENTE, "o Presidente autorizou: aceita, com quem", d);
   ok((await POST(H, "autorizar", s.pres, { id: REFORMA })).status === 409, "autorizar de novo: 409");
+  // acima do valor, ele autoriza e OUTRA pessoa paga (a regra dele de 22/12/2026)
+  let antesDoPagar = await retrato();
+  const arquivosAntes = guardadas.length;
+  for (const de of ["CONTA_GERAL", "ESPECIE"]) {
+    r = await POST(H, "pagar", s.pres, { id: REFORMA, de, dia: "2027-02-16", comprovante: PNG });
+    ok(r.status === 409 && r.body.mensagem === "Quem autorizou esta despesa não anota o pagamento dela: outra pessoa da Tesouraria Geral anota."
+      && await retrato() === antesDoPagar && guardadas.length === arquivosAntes, `o Presidente não paga a que ele autorizou (${de}): 409, nada gravado e nenhum arquivo`, r.body);
+  }
+  const pagarNoBanco = (quem) => `UPDATE FinDespesas SET Situacao = N'PAGA', PagoPor = ${quem}, PagoEm = SYSUTCDATETIME(), PagoDia = '2027-02-16', PagoDe = N'CONTA_GERAL' WHERE DespesaId = ${REFORMA}`;
+  ok(await recusaNoBanco(pagarNoBanco(PRESIDENTE)) && (await despesa(REFORMA)).Situacao === "ACEITA", "o banco também recusa: quem autorizou não paga");
+  ok(!(await recusaNoBanco(`BEGIN TRAN; ${pagarNoBanco(TESOUREIRO_GERAL)}; ROLLBACK;`)) && await retrato() === antesDoPagar, "e aceita outra pessoa (desfeito: a reforma se paga adiante, pela rota)");
+  const naFilaDe = async (quem) => (await GET(H, "fila", quem)).body.pagar.find((x) => x.id === REFORMA).autorizeiEu;
+  ok(await naFilaDe(s.pres) === true && await naFilaDe(s.geral) === false, "a fila diz a quem autorizou que a despesa não é dele para pagar; à Tesouraria Geral, não");
   r = await GET(H, "", s.local);
   const reformaNaLista = r.body.despesas.find((x) => x.id === REFORMA);
   ok(reformaNaLista && reformaNaLista.peloPresidente && typeof reformaNaLista.presidenteEm === "string" && !Number.isNaN(Date.parse(reformaNaLista.presidenteEm)),

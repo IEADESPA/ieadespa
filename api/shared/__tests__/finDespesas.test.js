@@ -161,7 +161,7 @@ describe("o caixa da congregação: com saldo, paga a conta inteira; zerado ou n
     expect(d.caixaPermite({ jeito: "COMUM", caixa: 0 })).toEqual({ ok: false, mensagem: d.MSG.CAIXA_ZERADO });
     expect(d.caixaPermite({ jeito: "COMUM", caixa: -3000 })).toEqual({ ok: false, mensagem: d.MSG.CAIXA_NEGATIVO });
   });
-  test("a fixa não sai do caixa (sai do relatório do mês, antes do 60/40): o caixa não a segura", () => {
+  test("a fixa sai do repasse, antes de dividir: o caixa não a segura", () => {
     expect(d.caixaPermite({ jeito: "FIXA", caixa: 0 })).toEqual({ ok: true });
     expect(d.caixaPermite({ jeito: "FIXA", caixa: -3000 })).toEqual({ ok: true });
   });
@@ -198,6 +198,15 @@ describe("cada ato na situação certa", () => {
     expect(d.podeNaSituacao("pagar", "PRESIDENTE")).toEqual({ ok: false, mensagem: d.MSG.NAO_ACEITA_AINDA });
     expect(d.podeNaSituacao("pagar", "ESPERA")).toEqual({ ok: false, mensagem: d.MSG.NAO_ACEITA_AINDA });
     expect(d.podeNaSituacao("pagar", "PAGA")).toEqual({ ok: false, mensagem: d.MSG.JA_PAGA });
+  });
+  test("quem autorizou não anota o pagamento da mesma despesa; outra pessoa, sim (a regra dele de 22/12/2026)", () => {
+    expect(d.podePagar({ situacao: "ACEITA", autorizadaPor: 70001, por: 70001 })).toEqual({ ok: false,
+      mensagem: "Quem autorizou esta despesa não anota o pagamento dela: outra pessoa da Tesouraria Geral anota." });
+    expect(d.podePagar({ situacao: "ACEITA", autorizadaPor: 70001, por: 60001 })).toEqual({ ok: true });
+    // a que não foi ao Presidente não tem quem autorizou: qualquer um da Tesouraria Geral paga
+    expect(d.podePagar({ situacao: "ACEITA", autorizadaPor: null, por: 70001 })).toEqual({ ok: true });
+    // a situação vem antes: a já paga diz que já foi paga
+    expect(d.podePagar({ situacao: "PAGA", autorizadaPor: 70001, por: 70001 })).toEqual({ ok: false, mensagem: d.MSG.JA_PAGA });
   });
   test("anexar a nota: a que está andando ou já paga; nunca a recusada nem a que não houve", () => {
     for (const s of ["ESPERA", "PRESIDENTE", "ACEITA", "PAGA"]) expect(d.podeNaSituacao("anexarNota", s)).toEqual({ ok: true });

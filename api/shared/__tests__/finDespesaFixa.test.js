@@ -145,3 +145,20 @@ describe("os 3 números da Geral: a fixa que ela pagou e ainda não foi coberta 
     expect(S.fixasNaConta({ pagas: c(4000), cobertas: c(3000) })).toEqual({ daGeral: -c(1000), dasCongregacoes: -c(3000) });
   });
 });
+
+// O portão de 22/12/2026: desfeita cada uma destas condições, nada acusava. O valor certo se prova no SQL Server (e2e-217b, "29/03" e "o centavo"); aqui, o
+// texto da consulta, para o teste de todo dia também parar.
+describe("as condições do dinheiro nas consultas: cada uma desfeita tem de ser acusada", () => {
+  const fonte = (nome) => require("fs").readFileSync(require("path").join(__dirname, "..", nome), "utf8").replace(/\s+/g, " ");
+  test("só a fixa, só a paga e só até o mês do repasse saem antes de dividir", () => {
+    const f = fonte("finRepassesDb.js");
+    const pendentes = f.slice(f.indexOf("async function fixasPendentes"), f.indexOf("async function paraLigar"));
+    for (const condicao of ["d.CongregacaoId = @c", "d.Situacao = N'PAGA'", "d.Jeito = N'FIXA'", "d.Mes <= @m", "x.Falta > 0"]) expect(pendentes).toContain(condicao);
+    expect(pendentes).not.toMatch(/ OR /);
+  });
+  test("o rateio conta o repasse e os de antes já sem a fixa", () => {
+    const f = fonte("finRateioDb.js");
+    expect(f).toContain("(r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria - r.Fixas)");
+    expect(f).toContain("SUM(a.Dizimos + a.OfertaCulto + a.OfertaVoluntaria - a.Fixas)");
+  });
+});

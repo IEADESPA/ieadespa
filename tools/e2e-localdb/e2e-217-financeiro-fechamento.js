@@ -50,9 +50,11 @@ async function aplicarMigracao(numero) {
   const nome = fs.readdirSync(pasta).find((n) => n.startsWith(`${numero}_`) && n.endsWith(".sql"));
   for (const lote of fs.readFileSync(path.join(pasta, nome), "utf8").split(/^\s*GO\s*$/gim).map((t) => t.trim()).filter(Boolean)) await q(lote);
 }
-function blocoDaVolta() {
-  const texto = fs.readFileSync(path.join(API, "..", "sql", "migrations", "215_financeiro_fechamento_mes.sql"), "utf8");
-  return texto.slice(texto.indexOf("/* VOLTA-215") + "/* VOLTA-215".length, texto.indexOf("VOLTA-215 */")).trim();
+// o bloco de volta escrito na migração (/* VOLTA-215 ... VOLTA-215 */ na 215; /* VOLTA-218 ... VOLTA-218 */ na 218)
+function blocoDaVolta(numero = 215) {
+  const pasta = path.join(API, "..", "sql", "migrations");
+  const texto = fs.readFileSync(path.join(pasta, fs.readdirSync(pasta).find((n) => n.startsWith(`${numero}_`) && n.endsWith(".sql"))), "utf8");
+  return texto.slice(texto.indexOf(`/* VOLTA-${numero}`) + `/* VOLTA-${numero}`.length, texto.indexOf(`VOLTA-${numero} */`)).trim();
 }
 async function recusaNoBanco(texto) {
   try { await q(texto); return false; } catch (e) { return /CHECK|FOREIGN KEY|conflicted|duplicate key/i.test(String(e.message)); }
@@ -115,12 +117,18 @@ async function movimento(tipo, dia, reais, descricao, por = TESOUREIRO_GERAL) {
     'UX_FinMesesReaberturas_Pedida', 'IX_FinMesesRelatorios_CongregacaoMes', 'IX_FinNotasVotos_Membro', 'IX_FinMesesFechamentoVotos_Membro')`);
   ok(indices.length === 8, "os índices da 215 existem (um pedido esperando por nota, uma rodada que vale por mês)", indices.map((x) => x.name));
 
-  console.log("== a volta da 215 sem votos: desfaz, e a 215 volta ==");
-  await q(blocoDaVolta());
-  ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinNotas'`)) === 0, "a volta tirou as tabelas da 215");
+  // A base da main tem a 218 (o acerto da reabertura, #159), que aponta para a FinMesesFechamento: com ela, a VOLTA-215 para no erro 3726. A ordem que a
+  // 218 escreve no plano de volta: a VOLTA-218 ANTES da VOLTA-215; depois, as duas voltam (a #205: o roteiro é de antes da 218)
+  console.log("== a volta da 215 sem votos: a VOLTA-218 e a VOLTA-215 desfazem, e a 215 e a 218 voltam ==");
+  ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinMesesAcertos'`)) === 1, "a base tem a 218, como a main");
+  await q(blocoDaVolta(218));
+  await q(blocoDaVolta(215));
+  ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name IN ('FinNotas', 'FinMesesAcertos')`)) === 0, "a volta tirou as tabelas da 215 (e a da 218)");
   await aplicarMigracao(215);
+  await aplicarMigracao(218);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinNotas'`)) === 1, "a 215 voltou");
-  for (const n of [216, 217, 218, 235, 236]) await aplicarMigracao(n);   // o deploy roda todas antes do código: a 235 (a fixa sai antes de dividir, #217)
+  ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinMesesAcertos'`)) === 1, "e a 218 também");
+  for (const n of [216, 217, 235, 236]) await aplicarMigracao(n);   // o deploy roda todas antes do código: a 235 (a fixa sai antes de dividir, #217)
 
   console.log("== o Conselho Fiscal: 3 titulares (dados de mentira) ==");
   const orgao = Number(await escalar(`SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'CONSELHO_FISCAL'`));

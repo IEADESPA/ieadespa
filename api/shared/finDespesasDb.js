@@ -125,7 +125,7 @@ function daLinha(x, caixa) {
 /** a despesa lida (na transação, com UPDLOCK), ou null; fora do escopo de quem pede também null (a mesma resposta). usuario null: a Geral */
 async function despesaTravada(pedir, usuario, id) {
   const x = (await pedir().input("id", sql.Int, id).query(`
-    SELECT d.DespesaId, d.CongregacaoId, cg.Nome AS Congregacao, d.Situacao, d.Jeito, d.Valor, d.QuemPaga, d.SerieId, d.NotaNome, t.Nome AS Tipo
+    SELECT d.DespesaId, d.CongregacaoId, cg.Nome AS Congregacao, d.Situacao, d.Jeito, d.Valor, d.Mes, d.QuemPaga, d.SerieId, d.NotaNome, d.PresidentePor, t.Nome AS Tipo
     FROM FinDespesas d WITH (UPDLOCK, HOLDLOCK) JOIN Congregacoes cg ON cg.CongregacaoId = d.CongregacaoId JOIN FinDespesaTipos t ON t.TipoId = d.TipoId
     WHERE d.DespesaId = @id`)).recordset[0];
   if (!x || (usuario && !auth.estaNoEscopo(usuario, x.Congregacao))) return null;
@@ -208,11 +208,11 @@ async function area(pool, congregacoes, mes) {
 }
 
 /** a fila da Tesouraria Geral (e do Presidente): para aceitar, no Presidente, para pagar ou repor (com o caixa de cada congregação e se ele deixa
- *  pagar) e as feitas no ano */
-async function fila(pool) {
+ *  pagar) e as feitas no ano. por: quem está vendo (a que ele mesmo autorizou, outra pessoa paga: a tela não oferece o botão) */
+async function fila(pool, { por }) {
   const ano = `${hojeBrasilia().slice(0, 4)}-01-01`;
   const r = await pool.request().input("teto", sql.Int, TETO_LISTA).input("ano", sql.Date, ano).query(`
-    SELECT TOP (@teto) ${COLUNAS} ${DE} WHERE d.Situacao IN (N'ESPERA', N'PRESIDENTE', N'ACEITA') ORDER BY d.CriadoEm, d.DespesaId;
+    SELECT TOP (@teto) ${COLUNAS}, d.PresidentePor ${DE} WHERE d.Situacao IN (N'ESPERA', N'PRESIDENTE', N'ACEITA') ORDER BY d.CriadoEm, d.DespesaId;
     SELECT TOP (@teto) ${COLUNAS} ${DE} WHERE d.Situacao IN (N'PAGA', N'NAO_ACEITA', N'NAO_AUTORIZADA') AND d.Mes >= @ano
     ORDER BY COALESCE(d.PagoEm, d.PresidenteEm, d.DecididoEm) DESC, d.DespesaId DESC;`);
   const [abertas, feitas] = r.recordsets;
@@ -224,7 +224,10 @@ async function fila(pool) {
     const d = daLinha(x, caixa);
     d.caixa = caixa;
     d.vaiAoPresidente = d.situacao === "ESPERA" && regra.vaiAoPresidente(d.valor, limite);
-    if (d.situacao === "ACEITA") d.podePagar = regra.caixaPermite({ jeito: d.jeito, caixa }).ok;
+    if (d.situacao === "ACEITA") {
+      d.podePagar = regra.caixaPermite({ jeito: d.jeito, caixa }).ok;
+      d.autorizeiEu = d.peloPresidente && Number(x.PresidentePor) === por;
+    }
     return d;
   });
   return { sucesso: true, limite, aceitar: todas.filter((d) => d.situacao === "ESPERA"), presidente: todas.filter((d) => d.situacao === "PRESIDENTE"),
@@ -431,7 +434,7 @@ async function aceitar(pool, { id, dados, por }) {
         UPDATE FinDespesas SET Situacao = @s, Jeito = @j, DecididoPor = @por, DecididoEm = SYSUTCDATETIME(), PeloPresidente = @pp
         WHERE DespesaId = @id AND Situacao = N'ESPERA'`);
     await auditar(t, por, id, "FIN_DESPESA_ACEITAR", { situacao: "ESPERA" }, { situacao, jeito: v.jeito, limite });
-    const jeito = v.jeito === "COMUM" ? "comum (sai do caixa da congregação)" : "fixa (sai do relatório do mês, antes do 60/40)";
+    const jeito = v.jeito === "COMUM" ? "comum (sai do caixa da congregação)" : "fixa (sai antes de dividir os 60% e os 40%)";
     const pres = situacao !== "PRESIDENTE" ? "" : limite === null ? " O valor do Presidente ainda não foi definido: vai a ele." : ` Acima de ${reais(limite)}: vai ao Presidente.`;
     return { sucesso: true, situacao, mensagem: `Aceita como ${jeito}.${pres}` };
   } });
@@ -473,14 +476,15 @@ async function naoAutorizar(pool, { id, dados, por }) {
 }
 
 /** pagar (o boleto) ou repor (a congregação já pagou): a comum só com o caixa com saldo, e paga a conta inteira (o caixa pode ficar negativo, a
- *  recompor); a fixa não passa pelo caixa. O dia não cai num mês fechado pelo Conselho Fiscal. comprovante: opcional, já conferido pela rota */
+ *  recompor); a fixa não passa por ele: sai do repasse, antes de dividir (#217). Quem autorizou a despesa não anota o pagamento dela (22/12/2026):
+ *  conferido antes e na transação. O dia não cai num mês fechado pelo Conselho Fiscal. comprovante: opcional, já conferido pela rota */
 async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeArquivo = null, guardar, apagar }) {
   const hoje = hojeBrasilia();
   const v = regra.validarPagamento(dados, { hoje, homologacao: await ambiente.ehHomologacao(pool) });
   if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
   const recusa = (x) => {
     if (!x) return NAO_EXISTE;
-    const p = regra.podeNaSituacao("pagar", x.Situacao);
+    const p = regra.podePagar({ situacao: x.Situacao, autorizadaPor: x.PresidentePor == null ? null : Number(x.PresidentePor), por });
     return p.ok ? null : { sucesso: false, conflito: true, mensagem: p.mensagem };
   };
   const antes = recusa(await despesaTravada(() => pool.request(), null, id));
@@ -494,7 +498,14 @@ async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeAr
     const cong = Number(x.CongregacaoId), valor = c(x.Valor);
     // um pagamento por vez em cada congregação: o caixa lido aqui é o que este pagamento muda
     if (!(await obterTrava(pedir, `fin-despesa-caixa-${cong}`))) return { sucesso: false, conflito: true, mensagem: MSG.CAIXA_OCUPADO };
-    let conta = null;
+    let conta = null, mes = iso(x.Mes);
+    // a fixa não sai mais do repasse de um mês que a congregação já fechou (o último repasse aceito, com a trava do caixa: o aceite pega a mesma): ela
+    // passa para o mês seguinte, de onde vai sair. Só o mês em que ela aparece muda: o repasse que a cobre é o mesmo (finRepassesDb.fixasPendentes)
+    if (x.Jeito === "FIXA") {
+      const fechados = new Set((await pedir().input("c", sql.Int, cong).input("m", sql.Date, mes)
+        .query(`SELECT Mes FROM FinRepasses WHERE CongregacaoId = @c AND Mes >= @m AND Ultimo = 1 AND Situacao = N'ACEITO'`)).recordset.map((l) => iso(l.Mes)));
+      while (fechados.has(mes)) mes = L.mesSeguinte(mes);
+    }
     if (x.Jeito === "COMUM") {
       const caixa = (await extratos({ request: pedir }, [cong])).get(cong).saldo;
       const pode = regra.caixaPermite({ jeito: "COMUM", caixa });
@@ -507,18 +518,19 @@ async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeAr
       const pode = regra.especiePermite({ especie: await caixaDb.especieNoCaixa(pedir), valor });
       if (!pode.ok) return { sucesso: false, mensagem: pode.mensagem };
     }
-    await pedir().input("id", sql.Int, id).input("por", sql.Int, por).input("dia", sql.Date, v.dia).input("de", sql.NVarChar(12), v.de)
+    await pedir().input("id", sql.Int, id).input("por", sql.Int, por).input("dia", sql.Date, v.dia).input("de", sql.NVarChar(12), v.de).input("mes", sql.Date, mes)
       .input("cn", sql.NVarChar(60), blob).input("ct", sql.NVarChar(40), blob ? comprovante.tipo : null).input("ca", sql.NVarChar(120), blob ? nomeArquivo : null)
       .query(`
-        UPDATE FinDespesas SET Situacao = N'PAGA', PagoPor = @por, PagoEm = SYSUTCDATETIME(), PagoDia = @dia, PagoDe = @de,
+        UPDATE FinDespesas SET Situacao = N'PAGA', PagoPor = @por, PagoEm = SYSUTCDATETIME(), PagoDia = @dia, PagoDe = @de, Mes = @mes,
                ComprovanteNome = @cn, ComprovanteTipo = @ct, ComprovanteArquivo = @ca
         WHERE DespesaId = @id AND Situacao = N'ACEITA'`);
     const repor = x.QuemPaga === "CONGREGACAO";
     await auditar(t, por, id, repor ? "FIN_DESPESA_REPOR" : "FIN_DESPESA_PAGAR", { situacao: "ACEITA", caixa: conta ? conta.caixa : null },
-      { situacao: "PAGA", valor, dia: v.dia, de: v.de, jeito: x.Jeito, caixaDepois: conta ? conta.depois : null, comprovante: blob ? nomeArquivo : null });
+      { situacao: "PAGA", valor, dia: v.dia, de: v.de, jeito: x.Jeito, ...(mes !== iso(x.Mes) ? { mesAntes: iso(x.Mes), mes } : {}), caixaDepois: conta ? conta.depois : null, comprovante: blob ? nomeArquivo : null });
     const especie = v.de === "ESPECIE" ? ", em espécie, do caixa da Geral" : "";
     const feito = repor ? `Reposição anotada: ${reais(valor)} a ${x.Congregacao}${especie}.` : `Pagamento anotado: ${reais(valor)}${especie}.`;
-    const caixaMsg = !conta ? " A fixa sai do próximo repasse da congregação, antes de dividir."
+    const passou = mes !== iso(x.Mes) ? ` O relatório de ${L.nomeDoMes(iso(x.Mes))} já fechou: ela entra no de ${L.nomeDoMes(mes)}.` : "";
+    const caixaMsg = !conta ? `${passou} A fixa sai do próximo repasse da congregação, antes de dividir.`
       : ` O caixa de ${x.Congregacao} ficou em ${reais(conta.depois)}${conta.aRecompor ? ", a recompor com o que entrar" : ""}.`;
     return { sucesso: true, situacao: "PAGA", caixa: conta ? conta.depois : null, aRecompor: conta ? conta.aRecompor : 0, mensagem: `${feito}${caixaMsg}` };
   }));

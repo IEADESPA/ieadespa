@@ -93,7 +93,8 @@ async function fechamento(congregacaoId, mes, arrecadadoReais) {
   console.log(`== hoje (Belém): ${hoje} ==`);
   // até a 215 (T1 do portão de 09/12): desde a 2ª leva o lançar consulta a trava do mês fechado (finTravaMes, a FinMesesFechamento da 215)
   // e até a 218 (o I3 do portão da #159): o saldo e a planilha de hoje leem os acertos da reabertura
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218]) await aplicarMigracao(n);
+  // a 220 a 222 (#194): o estorno do centro devolve o comprovante do relatório do departamento à fila
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 220, 221, 222]) await aplicarMigracao(n);
 
   const CENTRAL = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Central E2E'`));
   const VILA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`));

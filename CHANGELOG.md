@@ -13,6 +13,26 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Lançamentos na virada do ano (#202, PR #209):** em janeiro, o mês que já não aceita lançamento abre só para consulta, em vez
   de recusar na hora de salvar; e o aviso "sem bloco de recibo" só aparece quando não há mesmo folha em branco para digitar.
 
+- **A Geral põe qualquer cargo (#216, PR #219):** a Geral agora põe os cargos da diretoria em qualquer congregação e área, sem
+  esperar o dirigente nem o pastor de área; eles continuam podendo pôr os deles.
+
+- **Entrada (#212, #213, PR #220):** quem teve uma medida antiga, recebeu o cargo de volta e depois viu o prazo dele acabar entra como
+  membro, com a mesma senha; e a recusa da senha não mostra mais, pelo tempo, se a matrícula existe.
+
+- **Carteirinhas (#119, #117, PRs #220 e #192):** antes de imprimir, o sistema avisa quem está sem foto, e dá para imprimir do mesmo
+  jeito; na página do QR de quem saiu do rol, o aviso "Não é mais membro desta Igreja" voltou a ser legível.
+
+- **Cuidado pastoral (#206, PR #220):** um texto estranho nos campos de escolha é recusado com aviso, sem erro do sistema.
+
+- **Juntar fichas (#201, PR #220):** ao desfazer, a tela diz o que de fato acontece com o CPF.
+
+- **Site (#182, PR #236):** no celular, com a leitura fácil (A+), o logotipo da igreja aparece inteiro no alto do site.
+
+- **Estrutura (#196, #204, PR #229):** saíram da tela os restos do sistema antigo que a Estrutura nova já cobre, e os nomes compridos
+  aparecem inteiros no celular.
+
+- **Por dentro (#205, PR #208):** 12 roteiros de teste que tinham ficado velhos voltaram a valer.
+
 ## 18/12/2026
 
 Foram à produção o juntar fichas (PR #189), um conserto de testes (PR #191), a Estrutura no celular (PR #190), uma proteção

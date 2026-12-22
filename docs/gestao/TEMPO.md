@@ -65,3 +65,9 @@
 | 18/12/2026 | #207 | A entrada de quem teve um cargo que acabou; o portão; o PR #210 na produção | 2,0 | 0,4 | −1,6 |
 | 18/12/2026 | #202 | Lançamentos: janeiro depois da virada e a folha fora de ordem (M4/M5); o portão aprovado (falta o teste de telas) | — | ~0,9 | — |
 | 18/12/2026 | — | A coordenação: 6 PRs à produção (#191, #189, #190, #203, #193, #210), a cópia do banco antes do #189, o estudo dos departamentos e da EBD com as respostas dele, as respostas da r38 e da r39, os portões, as issues #201 a #213 e a troca para 2 agentes | — | ~2,5 | — |
+| 22/12/2026 | #216 | A Geral põe qualquer cargo (PR #219), na produção | 2,0 | ~0,7 | −1,3 |
+| 22/12/2026 | #117 | A faixa do QR de quem saiu do rol (PR #192), na produção | 0,5 | ~0,3 | −0,2 |
+| 22/12/2026 | #212, #213, #119, #206, #201 | O lote da entrada e de Membros (PR #220), na produção | 5,0 | 0,9 | −4,1 |
+| 22/12/2026 | #205 | Os 12 roteiros de teste (PR #208), na produção | 3,0 | ~1,2 | −1,8 |
+| 22/12/2026 | #182 | O logotipo do site com a leitura fácil (PR #236), na produção | 1,5 | ~1,0 | −0,5 |
+| 22/12/2026 | #196, #204 | Os restos do sistema antigo na Estrutura e os nomes no celular (PR #229), na produção | — | ~1,0 | — |

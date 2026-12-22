@@ -283,6 +283,61 @@ async function principal() {
   ok((await chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "candidatos" }, token: TOKENS.local(), corpo: {} })).status === 405, "POST em candidatos: 405");
   ok((await chamarRota("Estrutura/index.js", { metodo: "DELETE", binding: { acao: "mandatos" }, token: TOKENS.local(), corpo: {} })).status === 405, "DELETE: 405");
 
+  console.log("== quem é de outra congregação: a recusa diz o que fazer, só a quem já vê a pessoa (22/12/2026) ==");
+  const transfira = "Lia Moura E2E401 é membro de Monte Sião E2E401. Para este cargo, transfira primeiro para Vila Nova E2E401.";
+  const buscaLia = (quem, cargoId = K.vice, lugarId = vn) => GET(quem, "candidatos", { cargoId, lugarTipo: "CONGREGACAO", lugarId, busca: "Lia Moura" });
+  r = await buscaLia("geral");
+  ok(r.status === 200 && r.body.lista.length === 0 && r.body.deFora.length === 1 && r.body.deFora[0] === transfira, "a busca da Geral: ninguém da congregação, e onde ela é membro", r.body);
+  r = await buscaLia("local");
+  ok(r.status === 200 && r.body.lista.length === 0 && !("deFora" in r.body), "a do local (não vê Monte Sião): a mensagem de sempre, sem dizer onde", r.body);
+  r = await GET("geral", "candidatos", { cargoId: K.vice, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "Zé Congregado" });
+  ok(r.body.lista.length === 0 && !("deFora" in r.body), "o congregado da própria congregação não vira \"transfira\"", r.body);
+  r = await GET("geral", "candidatos", { cargoId: K.vice, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "Rui" });
+  ok(r.body.lista.length === 1 && !("deFora" in r.body), "com gente da congregação na lista, nada de fora", r.body);
+  r = await POR("geral", pedido(K.vice, 1, "CONGREGACAO", vn, M.lia));
+  ok(r.status === 409 && r.body.mensagem === transfira, "o \"Dar a posse\" da Geral: 409 com a mesma frase", r.body);
+  await q("UPDATE MembroReferencia SET SituacaoMembro = N'CONGREGADO' WHERE MembroId = @m", { m: M.lia });
+  r = await POR("geral", pedido(K.vice, 1, "CONGREGACAO", vn, M.lia));
+  ok(r.status === 404, "congregado de outra congregação: 404, como antes (transferir não bastaria)", r.body);
+  await q("UPDATE MembroReferencia SET SituacaoMembro = N'EM_COMUNHAO' WHERE MembroId = @m", { m: M.lia });
+
+  // o que o portão do PR #219 provou por fora (o M-3): o papel global de UMA congregação e a área sem congregação, pelas rotas de verdade
+  console.log("== o papel global de uma congregação só não é a Geral ==");
+  const mandatos = () => escalar("SELECT COUNT(*) FROM EstruturaMandatos");
+  const nAntes = await mandatos();
+  const concede = (nivel, escopo, permissoes = ["estrutura"]) => ({ origem: "PROPRIA", nivel, escopoCongregacoes: escopo, permissoes });
+  const com = (id, extra) => L.sessao(id, { via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, ...extra });
+  const DE_UMA = {
+    "o global de Vila Nova": com(995080, { nivel: "GLOBAL", escopoCongregacoes: [VN], permissoes: ["estrutura"] }),
+    "o global de Vila Nova, também líder geral de departamento": com(995081, { concessoes: [concede("GLOBAL", [VN]), concede("DEPARTAMENTO", "TODAS")] }),
+    "a Geral sem a Estrutura, que a tem só em Monte Sião": com(995082, { concessoes: [concede("GLOBAL", "TODAS", ["pessoas"]), concede("CONGREGACAO", [MS])] })
+  };
+  const porCom = (token, corpo) => chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "mandatos" }, token, corpo });
+  await q("INSERT INTO Areas (Nome, Ativa) VALUES (N'Área Vazia E2E401', 1)");
+  const areaVazia = await escalar("SELECT AreaId FROM Areas WHERE Nome = N'Área Vazia E2E401'");
+  for (const [nome, token] of Object.entries(DE_UMA)) {
+    const casos = [["a diretoria de Vila Nova", pedido(K.vice, 1, "CONGREGACAO", vn, M.rui)], ["a diretoria de Betel", pedido(K.vice, 1, "CONGREGACAO", be, M.beto)],
+      ["o dirigente de Betel", pedido(K.dir, 1, "CONGREGACAO", be, M.beto)], ["a diretoria da Área B", pedido(K.secArea, 1, "AREA", areaB, M.rui)],
+      ["a diretoria da área vazia", pedido(K.secArea, 1, "AREA", areaVazia, M.rui)], ["um cargo da Geral", pedido(K.pres, 1, "GLOBAL", null, M.rui)]];
+    const deram = [];
+    for (const [o, corpo] of casos) deram.push([o, (await porCom(token, corpo)).status]);
+    ok(deram.every((x) => [403, 404].includes(x[1])), `${nome}: recusado em tudo (a congregação, o dirigente, a área, a área vazia e a Geral)`, deram);
+  }
+  r = await chamarRota("Estrutura/index.js", { binding: { acao: "candidatos" }, token: DE_UMA["o global de Vila Nova"], query: { cargoId: K.vice, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "E2E401" } });
+  ok(r.status === 403 && !r.body.lista && !r.body.deFora, "a busca de \"Quem\" também recusa, sem nomes", r.body);
+  ok((await mandatos()) === nAntes, "nenhuma dessas tentativas gravou");
+
+  console.log("== a área sem congregação ==");
+  f = await ficha("geral", "areas", areaVazia);
+  ok(f.status === 200 && linha(f, "Secretário da área").podePreencher === true && linha(f, "Pastor de área").podePreencher === true, "a Geral vê a área vazia, com o Preencher");
+  ok((await ficha("pastor", "areas", areaVazia)).status === 404 && (await POR("pastor", pedido(K.secArea, 1, "AREA", areaVazia, M.rui))).status === 404,
+    "o pastor de outra área não a vê nem põe nela: 404");
+  r = await GET("geral", "candidatos", { cargoId: K.secArea, lugarTipo: "AREA", lugarId: areaVazia, busca: "Rui Sales" });
+  ok(r.status === 200 && nomes(r).includes("Rui Sales E2E401"), "a busca da Geral acha entre os membros da igreja", nomes(r));
+  r = await POR("geral", pedido(K.secArea, 1, "AREA", areaVazia, M.rui));
+  ok(r.status === 201 && r.body.lugar === "Área Vazia E2E401" && (await mandatos()) === nAntes + 1, "e põe o secretário da área: 201", r.body);
+  await devolver(r.body.mandatoId);
+
   console.log("== as corridas ==");
   let rs = await disparar([M.rui, M.lucas, M.sara, M.nair].map((m) => ({ quem: "local", corpo: pedido(K.tes, 2, "CONGREGACAO", vn, m) })));
   ok(semErro(rs) && ganhos(rs) === 1 && rs.filter((x) => x.status === 409).length === 3, "quatro posses no mesmo cargo vago: uma fica, três recebem 409 (nenhum 500)", rs);

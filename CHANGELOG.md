@@ -24,6 +24,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 - **Site (#182, PR #236):** no celular, com a leitura fácil (A+), o logotipo da igreja aparece inteiro no alto do site.
 
+- **Pedidos de mudança (#235):** a Secretaria Geral recebe um aviso no sino quando uma congregação pede para mudar o endereço ou um
+  culto, e o aviso some quando alguém responde; quem pediu a mudança do culto agora também recebe a resposta.
+
 - **Por dentro (#205, PR #208):** 12 roteiros de teste que tinham ficado velhos voltaram a valer.
 
 ## 18/12/2026

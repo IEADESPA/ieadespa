@@ -38,13 +38,16 @@ endereço, o bairro (da lista da cidade), o CEP, o telefone e como o site mostra
 - **O pedido vale só para o que foi mudado.** Se pediram só o telefone, o endereço fica como estiver no dia da resposta. Se
   a Geral mudou o mesmo campo depois do pedido, o sistema avisa e mostra o de hoje, e ela decide de novo.
 - **Se a Geral mudar direto na ficha** o que foi pedido, o pedido se encerra sozinho, como atendido.
+- **A Geral recebe um aviso no sino** a cada pedido novo. O aviso some sozinho, para todos da Geral, quando um deles
+  responde.
 - **Quem pediu recebe um aviso** no sino, com a resposta. Se a congregação fechar antes, também.
 
 Exemplo: a Congregação Vila Exemplo mudou de casa. A secretária escreve a rua nova e o porquê e manda o pedido. A Geral
 confere, aceita e muda também o link do Google Maps, porque o lugar no mapa não muda junto.
 
 Em **Cultos e pontos** ficam os cultos e os pontos de culto. A congregação segue a agenda padrão da Geral; para mudar
-um culto do padrão, ela **pede** a mudança com o porquê, e a Secretaria Geral decide. Um ponto que parou de acontecer
+um culto do padrão, ela **pede** a mudança com o porquê, e a Secretaria Geral decide. Os avisos no sino são os mesmos do endereço: a Geral
+é avisada do pedido, e quem pediu recebe a resposta, aceita ou recusada com o motivo. Um ponto que parou de acontecer
 sai pelo botão **Encerrar este ponto**: ele sai do site e da agenda, e os membros continuam na congregação.
 
 ## 3. O mapa

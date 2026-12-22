@@ -322,6 +322,14 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   ok(r.status === 200 && linhaLuz && linhaLuz.valor === -18000 && linhaLuz.saldo === -3000 && /Luz · conta de janeiro/.test(linhaLuz.titulo)
     && linhaLuz.despesa && linhaLuz.despesa.id === LUZ && linhaLuz.despesa.quemPaga === "GERAL",
     "o extrato do Caixa da congregação tem a linha da luz (−R$ 180,00, o saldo −R$ 30,00)", r.body && r.body.congregacao);
+  // a tela da própria congregação (a r38): as despesas do mês no caixa, as que esperam e o cartão do caixa; quem abre pelo número não as recebe
+  ok(r.body.congregacao.despesas === undefined, "o extrato aberto pelo número da congregação (a Geral e a área) segue sem as despesas do mês");
+  r = await GET(HS, "", s.local);
+  let noMes = r.body && r.body.congregacao && r.body.congregacao.despesas;
+  const esperam = await um(`SELECT COUNT(*) n, SUM(Valor) v FROM FinDespesas WHERE CongregacaoId = ${VILA_NOVA} AND Situacao IN (N'ESPERA', N'PRESIDENTE')`);
+  ok(r.status === 200 && r.body.nivel === "local" && noMes && noMes.mes === "2027-02-01" && noMes.linhas.length === 1 && noMes.linhas[0].id === LUZ
+    && noMes.linhas[0].jeito === "COMUM" && noMes.linhas[0].fica === -3000 && noMes.caixa.aRecompor === 3000, "o Caixa da congregação: a luz no mês, com o caixa depois dela", noMes);
+  ok(noMes.esperando.n === Number(esperam.n) && noMes.esperando.valor === Math.round(Number(esperam.v || 0) * 100), "e quantas esperam a Geral ou o Presidente, com a soma", { noMes: noMes.esperando, esperam });
   ok((await POST(H, "pagar", s.geral, { id: LUZ, de: "CONTA_GERAL" })).status === 409, "pagar de novo: 409");
   r = await POST(H, "pagar", s.geral, { id: LIMPEZA, de: "CONTA_GERAL" });
   ok(r.status === 409 && r.body.mensagem === "O caixa da congregação está negativo, a recompor: a despesa comum espera entrar dinheiro.",
@@ -332,6 +340,9 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   r = await POST(H, "pagar", s.geral, { id: ALUGUEL, de: "CONTA_GERAL", dia: "2027-02-10" });
   ok(r.status === 200 && r.body.caixa === null && /A fixa sai do relatório do mês/.test(r.body.mensagem), "o aluguel (fixa) de Central pago: não passa pelo caixa", r.body);
   ok(await caixaDe(CENTRAL) === 100000, "o caixa de Central continua em R$ 1.000,00");
+  noMes = (await GET(HS, "", s.central)).body.congregacao.despesas;
+  ok(noMes.linhas.length === 1 && noMes.linhas[0].id === ALUGUEL && noMes.linhas[0].jeito === "FIXA" && noMes.linhas[0].dia === "2027-02-10" && noMes.linhas[0].fica === 100000
+    && noMes.linhas[0].mes === "2027-02-01" && noMes.caixa.ultimaDespesa === null, "o Caixa de Central: o aluguel aparece e não mexe no caixa", noMes);
   // o mês fechado pelo Conselho Fiscal: o pagamento não cai nele
   await q(`INSERT INTO FinMesesFechamento (Mes, Rodada, FechadoEm) VALUES ('2027-01-01', 1, '2027-02-15T12:00:00')`);
   await repasse(VILA_NOVA, "2027-02-01", 1, 20000, "2027-02-16T13:00:00");

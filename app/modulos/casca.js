@@ -891,8 +891,12 @@ function ponteSvelteCasca(contexto) {
     sairDoModulo: () => { if (typeof moduloAtual !== "undefined" && moduloAtual) sairDoModulo(); },
     irMeuPainel: (sub) => irMinhaParteCasca(String(sub || "minhavida")),
     abrirMembros: (rota) => abrirMembrosCasca(rota),
-    // volta 9: o aviso da Geral (as cadeiras antigas de quem não é membro) abre Estrutura -> Órgãos, onde ela encerra com o motivo; só essa aba
-    abrirAba: (aba) => { if (aba === "orgaos" && typeof irParaBlocoPainel === "function") comTransicaoCasca(() => irParaBlocoPainel("orgaos")); },
+    // volta 9: o aviso da Geral (as cadeiras antigas de quem não é membro) abre Estrutura -> Órgãos, onde ela encerra com o motivo; #196: o menu novo, nas
+    // abas antigas Órgãos e Catálogos, volta às telas novas; só essas duas
+    abrirAba: (aba) => {
+      if (aba === "orgaos" && typeof irParaBlocoPainel === "function") comTransicaoCasca(() => irParaBlocoPainel("orgaos"));
+      if (aba === "estrutura") comTransicaoCasca(() => mostrarAbaSecretaria("estrutura"));
+    },
     fecharGavetaCelular: () => { if (window.innerWidth <= 640 && typeof alternarMenuCelular === "function") alternarMenuCelular(false); },
     escopoDoModulo: (texto) => { const el = document.getElementById("menuModuloEscopo"); if (el) el.textContent = String(texto || ""); },
     abrirMeuTermo: (termoId) => abrirMeuTermoCasca(termoId),
@@ -1108,19 +1112,18 @@ function svSubMudou(sub) {
 }
 
 // ---- FASE 10 (02/12/2026): a ESTRUTURA nova (módulo 3, as rodadas 32 a 35, em Svelte: app/svelte/estrutura.js). O menu aprovado vai para a barra da
-// esquerda (#estruturaMenuRaiz, no lugar do botão antigo "Estrutura", que só volta a aparecer nas abas antigas Órgãos e Catálogos, para a pessoa voltar)
-// e as telas para #estruturaRaiz. Os ganchos: mostrarAbaSecretaria (meus-dados.js) chama svEstruturaAbaMudou; limparSessao (script.js), svEstruturaLimpar.
+// esquerda (#estruturaMenuRaiz) e as telas para #estruturaRaiz. Nas abas antigas Órgãos e Catálogos (só a Geral) fica só o menu: escolher nele volta (#196). Os ganchos: mostrarAbaSecretaria (meus-dados.js) chama svEstruturaAbaMudou; limparSessao (script.js), svEstruturaLimpar.
 // O aviso embaixo das telas novas (svAvisoEmbaixo) vale também aqui. ----
-let estruturaSvelteMontado = false;
-function botaoAntigoEstrutura(mostrar) { const b = document.getElementById("btnAbaEstrutura"); if (b) b.style.display = mostrar ? "" : "none"; }   // (o .btn-aba tem display próprio: o hidden não basta)
+let estruturaSvelteMontado = false;   // as telas (com o menu) estão na página
+let estruturaPedida = null;           // o que a pessoa pediu por último: "telas", "menu" ou null; o arquivo demora a baixar e ela pode mudar de aba antes
 function abrirEstruturaSvelte(rota) {
   const menu = document.getElementById("estruturaMenuRaiz");
   const conteudo = document.getElementById("estruturaRaiz");
   if (!menu || !conteudo) return;
-  botaoAntigoEstrutura(false);
+  estruturaPedida = "telas";
   if (!estruturaSvelteMontado) conteudo.innerHTML = "<p class=\"subtitle\" style=\"padding:8px 0\">Abrindo a Estrutura…</p>";
   carregarModuloSvelte("estrutura").then((m) => {
-    if (typeof moduloAtual === "undefined" || moduloAtual !== "territorio") return;   // a pessoa saiu antes de baixar
+    if (estruturaPedida !== "telas") return;   // a pessoa saiu antes de baixar
     if (!estruturaSvelteMontado) conteudo.innerHTML = "";
     try {
       m.montar({ menu, conteudo }, ponteSvelteCasca("territorio"), rota || undefined);
@@ -1134,27 +1137,40 @@ function abrirEstruturaSvelte(rota) {
     conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir a Estrutura agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
   });
 }
-function fecharEstruturaSvelte() {
-  botaoAntigoEstrutura(true);
+// o caminho do topo, o ← e o menu recolhido que as telas novas deixaram
+function soltarCascaDaEstrutura() {
   if (!estruturaSvelteMontado) return;
   estruturaSvelteMontado = false;
   if (trilhaExternaCasca && trilhaExternaCasca.contexto === "territorio") trilhaExternaCasca = null;
-  carregarModuloSvelte("estrutura").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
   ponteSvelteCasca("territorio").menuRecolhido(null);
   atualizarVoltarCelularCasca();
 }
-// a troca de aba: entrar na aba "estrutura" abre as telas novas; qualquer outra (Órgãos, Catálogos, outro módulo) desmonta
+function abrirSoMenuEstrutura() {
+  estruturaPedida = "menu";
+  soltarCascaDaEstrutura();
+  carregarModuloSvelte("estrutura").then((m) => {
+    if (estruturaPedida === "menu") m.montarSoMenu(document.getElementById("estruturaMenuRaiz"), ponteSvelteCasca("territorio"));
+  }).catch((e) => console.error("O menu da Estrutura não abriu:", e));
+}
+function fecharEstruturaSvelte() {
+  if (!estruturaPedida) return;
+  estruturaPedida = null;
+  soltarCascaDaEstrutura();
+  carregarModuloSvelte("estrutura").then((m) => { if (!estruturaPedida) m.desmontar(); }).catch(() => { /* nada montado */ });
+}
+// a troca de aba: "estrutura" abre as telas novas; as abas antigas do módulo ficam com o menu; qualquer outra desmonta tudo
 function svEstruturaAbaMudou(aba) {
   if (aba === "estrutura") abrirEstruturaSvelte(null);
+  else if (aba === "orgaos" || aba === "catalogos") abrirSoMenuEstrutura();
   else fecharEstruturaSvelte();
 }
 // a saída da sessão: nada da Estrutura fica na página
 function svEstruturaLimpar() {
   const estava = estruturaSvelteMontado;
   estruturaSvelteMontado = false;
+  estruturaPedida = null;
   if (estava || svelteCarregados.estrutura) carregarModuloSvelte("estrutura").then((m) => m.desmontar()).catch(() => { /* nem chegou a baixar */ });
   for (const id of ["estruturaRaiz", "estruturaMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
-  botaoAntigoEstrutura(true);
 }
 
 registrarAcoes({ abrirMinhaCarteirinhaCasca, abrirMinhasContribuicoesCasca, irTrilhaExternaCasca, voltarCelularCasca, abrirCartaoPerfilCasca, abrirItemHojeCasca, alternarMenuRecolhidoCasca, entrarModuloCasca, escolherFonteTesteAcao, irAbaAbertaCasca, alternarTemaAcao, escolherLetraAcao, escolherTemaAcao, irMenuPrincipalCasca, irPilulaCelular, irTrilhaCasca });

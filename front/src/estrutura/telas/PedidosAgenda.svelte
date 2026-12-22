@@ -23,6 +23,8 @@
   let dados = $state<PedidosDaGeral | null>(null);
   let erro = $state("");
   let tentativa = $state(0);
+  // a recusa (409) de um pedido: aparece junto dos botões; se ele saiu da lista (outra pessoa já respondeu), quem diz é a faixa da casca
+  let recusado: { readonly chave: string; readonly r: Parameters<typeof avisarFalha>[0] } | null = null;
   // os dois tipos numa lista só, pela ordem de chegada; a chave separa os números de cada tabela
   type Item = (PedidoDaGeral & { readonly chave: string; readonly end: null }) | (PedidoDeEndereco & { readonly chave: string; readonly end: PedidoDeEndereco });
   let escolhido = $state<string | null>(null);
@@ -36,6 +38,8 @@
       if (ctl.signal.aborted) return;
       if (r.ok) dados = r.dados;
       else { erro = r.mensagem; avisarFalha(r); }
+      if (recusado && !itens.some((p) => p.chave === recusado?.chave)) avisarFalha(recusado.r);
+      recusado = null;
     })();
     return () => ctl.abort();
   });
@@ -71,7 +75,11 @@
     gravando = true;
     const r = await pedir(`/estrutura-agenda/${p.end ? "responder-endereco" : "responder"}/${p.id}`, { metodo: "POST", corpo: aceitar ? { aceitar: true, ...(p.end && conferindo ? { visto: p.end.hoje } : {}) } : { aceitar: false, motivo } });
     gravando = false;
-    if (!r.ok) { falha = r.mensagem; avisarFalha(r); if (r.status === 409) { conferindo = true; tentativa += 1; } return; }
+    if (!r.ok) {
+      falha = r.mensagem;
+      if (r.status === 409) { recusado = { chave: p.chave, r }; conferindo = true; tentativa += 1; } else avisarFalha(r);
+      return;
+    }
     ponte().avisar(aceitar && p.end ? `Aceito: o endereço de ${p.congregacao.nome} mudou na ficha e no site.` : aceitar ? `Aceito: só ${p.congregacao.nome} muda, e o site acompanha.` : `Recusado. A secretaria de ${p.congregacao.nome} vê o motivo.`, "sucesso");
     escolhido = null;
     tentativa += 1;

@@ -18,8 +18,6 @@ const LEITURA_SO_COM_LOGIN = new Set(["categoriasEntrada"]);
 
 // Trava 9-A — o Distrito a que uma unidade do território pertence hoje (pela cadeia Congregação → Área → Região → Quadrante → Distrito), ou null.
 const SUBIR = {
-  CONGREGACAO: `SELECT q.DistritoId FROM Congregacoes c JOIN Areas a ON a.AreaId = c.AreaId JOIN Regioes r ON r.RegiaoId = a.RegiaoId JOIN Quadrantes q ON q.QuadranteId = r.QuadranteId WHERE c.CongregacaoId = @id`,
-  AREA: `SELECT q.DistritoId FROM Areas a JOIN Regioes r ON r.RegiaoId = a.RegiaoId JOIN Quadrantes q ON q.QuadranteId = r.QuadranteId WHERE a.AreaId = @id`,
   REGIAO: `SELECT q.DistritoId FROM Regioes r JOIN Quadrantes q ON q.QuadranteId = r.QuadranteId WHERE r.RegiaoId = @id`,
   QUADRANTE: `SELECT DistritoId FROM Quadrantes WHERE QuadranteId = @id`,
   DISTRITO: `SELECT DistritoId FROM Distritos WHERE DistritoId = @id`
@@ -61,14 +59,13 @@ const CATALOGOS = {
     tabela: "Departamentos", chave: "DepartamentoId", idField: "departamentoId",
     campos: { sigla: sql.NVarChar(30), nome: sql.NVarChar(150), numero: sql.Int, tipo: sql.NVarChar(30), ativo: sql.Bit }
   },
-  // Trava 9-A — a Área, a Região e o Quadrante: o território de um Distrito sob intervenção não muda (senão a Secretaria tiraria do Distrito interditado a unidade de
-  // um Vice ou Superintendente destituído e o recolocaria sem o Presidente); e a unidade com liderança, pedido de expansão ou território embaixo não se exclui
-  // (antes o Pastor de Área de uma Área apagada continuava na CME, e a Área citada num pedido dava erro 500).
+  // Trava 9-A — a Região e o Quadrante: o território de um Distrito sob intervenção não muda (senão a Secretaria tiraria do Distrito interditado a unidade de
+  // um Vice ou Superintendente destituído e o recolocaria sem o Presidente); e a unidade com liderança ou território embaixo não se exclui.
+  // A Área nasce e recebe congregação pela Estrutura nova (shared/estruturaAreasDb.js, #196): aqui, só o nome.
   areas: {
     tabela: "Areas", chave: "AreaId", idField: "areaId",
     campos: { nome: sql.NVarChar(150), ativa: sql.Bit, ativadaEm: sql.Date, regiaoId: sql.Int },
-    conferirEscrita: (pool, dados, id) => territorioSobIntervencao(pool, "AREA", id, dados.regiaoId === undefined ? undefined : { tipo: "REGIAO", id: dados.regiaoId }),
-    emUso: (pool, id) => unidadeEmUso(pool, "AREA", id, `SELECT 1 AS x FROM Congregacoes WHERE AreaId = @id UNION ALL SELECT 1 FROM PedidosExpansao WHERE AreaId = @id`)
+    soEdita: ["nome"], caminho: "A área nova se cria em Estrutura › Áreas e números. Aqui só se muda o nome."
   },
   regioes: {
     tabela: "Regioes", chave: "RegiaoId", idField: "regiaoId",
@@ -160,17 +157,10 @@ const CATALOGOS = {
       cep: sql.NVarChar(10), notaEndereco: sql.NVarChar(300), googleMapsPlaceQuery: sql.NVarChar(300),
       fundacaoAno: sql.SmallInt
     },
-    // Trava 9-A — a congregação não troca de Área para dentro ou para fora de um Distrito sob intervenção
-    conferirEscrita: (pool, dados, id) => territorioSobIntervencao(pool, "CONGREGACAO", id, dados.areaId === undefined ? undefined : { tipo: "AREA", id: dados.areaId }),
-    emUso: async (pool, id) => {
-      // v9.2 — também a Congregação-Mãe de alguma Extensão e a congregação de um pedido de expansão (a certidão de nascimento dela)
-      const r = await pool.request().input("id", sql.Int, id).query(`SELECT COUNT(*) AS Total FROM MembroReferencia WHERE CongregacaoId = @id`);
-      if (Number((r.recordset[0] || {}).Total) > 0) return true;
-      const x = await pool.request().input("id", sql.Int, id).query(`SELECT COUNT(*) AS Total FROM (
-        SELECT 1 AS x FROM ExtensoesTenda WHERE CongregacaoMaeId = @id OR CongregacaoEmancipadaId = @id
-        UNION ALL SELECT 1 FROM PedidosExpansao WHERE CongregacaoMaeId = @id OR CongregacaoCriadaId = @id) u`);
-      return Number((x.recordset[0] || {}).Total) > 0;
-    },
+    // #196 (22/12/2026): a congregação nasce, muda de área, fecha e tem o endereço pela Estrutura nova. Aqui, só o que ela ainda não tem (a r40 desenha).
+    soEdita: ["nome", "notaEndereco", "googleMapsPlaceQuery", "fundacaoAno"],
+    caminho: "A congregação nova, a mudança de área e o fechamento ficam em Estrutura › Áreas e números; o endereço, na ficha da congregação. Aqui só se muda o nome, "
+      + "como chegar, o perfil do Google e o ano de fundação.",
     // Só pra este catálogo: acrescenta o dirigente atual calculado (nunca
     // marcação manual) em cada item já devolvido por listar().
     enriquecer: async (pool, itens) => {
@@ -299,19 +289,9 @@ const CATALOGOS = {
   }
 };
 
-// v3.6.1 — criar uma unidade territorial já cria os órgãos daquele nível,
-// vinculados por Nivel+ReferenciaId (nunca cadastro manual separado; manual
-// só serve depois pra ajustar Nome/Ativo do órgão já criado). Congregação
-// já tinha isso via migração 007 (só JAI) — aqui generaliza pros demais 4
-// níveis e pros órgãos que faltavam em Área/Região/Quadrante.
+// v3.6.1 — criar uma unidade territorial já cria os órgãos daquele nível, vinculados por Nivel+ReferenciaId (nunca cadastro manual separado). Os da
+// congregação (JAI) e os da área (JEA e JUC) nascem com elas na Estrutura nova (shared/estruturaIgrejasDb.js e shared/estruturaAreasDb.js).
 const ORGAOS_AUTOMATICOS_POR_CATALOGO = {
-  congregacoes: { nivel: 1, idField: "congregacaoId", orgaos: [
-    { sigla: "JAI", nome: "Junta de Articulação Institucional" }
-  ] },
-  areas: { nivel: 2, idField: "areaId", orgaos: [
-    { sigla: "JEA", nome: "Junta Executiva de Área" },
-    { sigla: "JUC", nome: "Junta de Contas de Área" }
-  ] },
   regioes: { nivel: 3, idField: "regiaoId", orgaos: [
     { sigla: "CRA", nome: "Conselho Regional de Administração" },
     { sigla: "TER", nome: "Tribunal Eclesiástico Regional" },
@@ -351,7 +331,6 @@ async function criarOrgaosAutomaticos(pool, catalogoNome, registro) {
 // Frase do 409 quando o banco recusa uma repetição (índices únicos das migrações 127 e 130), escolhida pelo nome do índice que vem no erro. O resto cai na frase genérica.
 const FRASES_DE_REPETICAO = [
   [/UX_Congregacoes_Nome/, "Já existe uma congregação com esse nome (maiúscula e minúscula contam como a mesma). Escolha outro nome ou ajuste a que já existe."],
-  [/UX_Congregacoes_Slug/, "Já existe uma congregação com esse endereço no site (slug). Escolha outro."],
   [/UX_OrgaosLocais_Unidade_Sigla/, "Essa unidade já tem um órgão com essa sigla."],
   [/UX_CargosMinisteriais_Sigla/, "Já existe um cargo ministerial com essa sigla."],
   [/UX_Departamentos_Sigla/, "Já existe um departamento com essa sigla."],
@@ -396,7 +375,7 @@ async function nomeHomonimo(pool, catalogoNome, dados, idCorpo) {
 // alcançando o que não devem (ou deixando de alcançar) até expirar: todas as sessões abertas caem (menos a de quem fez a mudança, que é do nível geral) e o
 // login seguinte já monta o escopo novo. Os campos de endereço, horário, mapa etc. não estão no token e não derrubam ninguém.
 const CAMPOS_NO_TOKEN = {
-  congregacoes: ["nome", "areaId"], extensoes: ["nome", "congregacaoMaeId", "ativa"], areas: ["regiaoId"], regioes: ["quadranteId"], quadrantes: ["distritoId"],
+  congregacoes: ["nome"], extensoes: ["nome", "congregacaoMaeId", "ativa"], regioes: ["quadranteId"], quadrantes: ["distritoId"],
   distritos: [], papeis: ["nivel", "permissoes"]
 };
 async function derrubarSessoesSeMudouOToken(pool, catalogoNome, antes, depois, usuario) {
@@ -444,16 +423,6 @@ function paraJson(config, linha) {
 async function buscarPorId(pool, config, id) {
   const result = await pool.request().input("id", sql.Int, id).query(`SELECT * FROM ${config.tabela} WHERE ${config.chave} = @id`);
   return result.recordset[0] ? paraJson(config, result.recordset[0]) : null;
-}
-
-// O endereço da congregação vai ao site e é da Estrutura (#222, 22/12/2026): aqui também, só a Geral com a permissão "estrutura". A tela manda todos os campos
-// da linha; só conta como mudança o que vem diferente do que está gravado.
-async function mudaOEndereco(pool, config, dados) {
-  const campos = ["endereco", "bairro", "cidade", "estado", "cep"].filter((k) => dados && dados[k] !== undefined);
-  if (!campos.length) return false;
-  const id = auth.idDeRota(dados.id);
-  const antes = (id && await buscarPorId(pool, config, id)) || {};
-  return campos.some((k) => (dados[k] === null ? "" : dados[k]) !== (antes[k] ?? ""));
 }
 
 async function listar(pool, config) {
@@ -541,7 +510,14 @@ module.exports = comConflito(async function (context, req) {
   // ESCRITA: só o nível GERAL (papel Global com escopo de todas as congregações). Antes bastava a permissão "pessoas" — um Dirigente de Congregação renomeava ou
   // desativava congregações, áreas e departamentos de toda a igreja. A permissão de cada catálogo continua exigida (financeiro, disciplina, mediacao, permissoes).
   const usuario = exigirGeral(req, context, config.permissao || "pessoas");
-  if (!usuario || (catalogoNome === "congregacoes" && method === "POST" && await mudaOEndereco(pool, config, req.body) && !exigirGeral(req, context, "estrutura"))) return;
+  if (!usuario) return;
+
+  // o que se cria, exclui ou muda só pela Estrutura nova (#196): a recusa diz o caminho e nada é gravado, nem o resto do pedido
+  if (config.soEdita && (method === "DELETE" || (method === "POST" && (!(req.body || {}).id
+    || Object.keys(config.campos).some((c) => req.body[c] !== undefined && !config.soEdita.includes(c)))))) {
+    context.res = { status: 409, body: { sucesso: false, mensagem: config.caminho } };
+    return;
+  }
 
   if (method === "POST") {
     const dados = req.body || {};

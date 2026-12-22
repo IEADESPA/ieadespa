@@ -23,7 +23,7 @@ const comCadastro = siteConfig.cadastroPeloSite;
 ---
 
 <header class="site-header outer">
-  <div class:list={["inner flex items-center justify-between gap-6 py-2.5", { "topo:gap-4": comCadastro }]}>
+  <div class:list={["inner flex items-center justify-between gap-6 py-2.5 leitura-celular:gap-0", { "topo:gap-4": comCadastro }]}>
     <a href="/" class="wordmark topo:shrink-0"><img src="/logo-icon.png" alt={siteConfig.name} width="40" height="40" /></a>
 
     <div class:list={["flex items-center gap-5", { "topo:gap-4": comCadastro }]}>
@@ -53,10 +53,10 @@ const comCadastro = siteConfig.cadastroPeloSite;
         )
       }
 
-      <div class="flex items-center gap-1">
+      <div class="flex items-center gap-1 leitura-celular:gap-0">
         <a
           href="/busca/"
-          class="icon-btn"
+          class="icon-btn leitura-celular:w-8"
           aria-label="Buscar no site"
           aria-haspopup="dialog"
           aria-controls="site-search-dialog"

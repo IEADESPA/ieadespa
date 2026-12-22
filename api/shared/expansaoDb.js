@@ -346,7 +346,7 @@ async function executar(t, rq, pool, p, { reuniao, por, hoje, sid = null }) {
     // Trava 9-A — quando ninguém escolheu a Área (ela vem da Mãe), a mensagem diz isso: a saída é reativar a Área em Catálogos, não desistir do pedido
     if (!area || !area.ativa) {
       return { sucesso: false, mensagem: p.areaId ? "A Área escolhida não está mais ativa. Peça a desistência e faça um novo pedido."
-        : "A Área da Congregação-Mãe (que a congregação nova herdaria) está inativa: reative a Área em Catálogos antes de registrar a decisão." };
+        : "A Área da Congregação-Mãe (que a congregação nova herdaria) está inativa: é preciso reativar a Área antes de registrar a decisão." };
     }
   }
   if (await haHomonimaCongregacao(rq, p.nome)) return { sucesso: false, mensagem: HOMONIMA_CONGREGACAO };

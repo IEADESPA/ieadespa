@@ -50,7 +50,7 @@
     {#snippet direita()}<Etiq tom="roxo">{desligados ? "desligados" : "ligados"}</Etiq>{/snippet}
     <p class="texto" class:cel>
       {#if desligados}O Regimento prevê região, quadrante e distrito. Estão desligados: ninguém vê, só a Secretaria Geral, que pode ligar um dia.
-      {:else}O Regimento prevê região, quadrante e distrito. {dados?.niveisAcima.ligados === 1 ? "Um está ligado" : `${dados?.niveisAcima.ligados} estão ligados`}: veja em Catálogos.{/if}
+      {:else}O Regimento prevê região, quadrante e distrito. {dados?.niveisAcima.ligados === 1 ? "Um está ligado" : `${dados?.niveisAcima.ligados} estão ligados`}.{/if}
     </p>
   </Cartao>
 {/snippet}

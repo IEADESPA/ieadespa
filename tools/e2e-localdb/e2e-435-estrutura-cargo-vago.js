@@ -126,12 +126,14 @@ async function principal() {
   const va = await R("area", "GET", "vagos");
   const la = minhas(va.body.linhas);
   ok(va.status === 200 && va.body.nivel === "area" && la.length === 1 && la[0].congregacao === `7 · ${VN}` && la[0].cargo === "1º tesoureiro"
-    && la[0].oQueFalta === "o 2º subir a 1º" && la[0].quemResolve === "o dirigente", "a área: Vila Nova, o 2º subir a 1º, quem resolve é o dirigente", resumo(va));
+    && la[0].oQueFalta === "o 2º subir a 1º" && la[0].quemResolve === "o dirigente ou a Geral", "a área: Vila Nova, o 2º subir a 1º, quem resolve é o dirigente ou a Geral", resumo(va));
   ok(la[0].causa === undefined && la[0].quemSaiu === undefined && !/disciplin/i.test(JSON.stringify(va.body)), "a área não vê a causa nem quem saiu");
   const vg = await R("geral", "GET", "vagos");
   const lg = minhas(vg.body.linhas);
   ok(vg.status === 200 && lg.length === 1 && lg[0].quemSaiu === "Marcos Vieira E2E435" && lg[0].causa && lg[0].causa.texto === "Disciplina"
     && lg[0].onde === `${VN} · ${AREA}`, "a Geral: quem saiu e a causa", resumo({ status: vg.status, body: lg }));
+  ok(lg[0].voce === true && lg[0].quemResolve === "você" && lg[0].acao.tela === "subir" && lg[0].acao.mandatoId === sueli2.mandatoId,
+    "a Geral também resolve (#216): tocar abre o \"O 2º passa a 1º\"", JSON.stringify(lg[0]));
   const vl = await R("abel", "GET", "vagos");
   ok(vl.status === 200 && vl.body.nivel === "local" && minhas(vl.body.linhas).length === 1 && !/disciplin/i.test(JSON.stringify(vl.body)), "o local: só os dele, sem a causa", resumo(vl));
 
@@ -145,7 +147,10 @@ async function principal() {
   ok(naoExiste.status === 404 && fora.status === 404 && JSON.stringify(naoExiste.body) === JSON.stringify(fora.body),
     "fora do alcance (a dirigente de outra congregação) e o que não existe: a MESMA resposta (404)", `${resumo(naoExiste)} | ${resumo(fora)}`);
   const daArea = await R("area", "GET", "subir", sueli2.mandatoId);
-  ok(daArea.status === 403 && daArea.body.mensagem === "A diretoria da congregação, quem põe é quem tem a Estrutura nela; sem dirigente, também quem a tem na área.", "a área vê, mas não confirma (403: Vila Nova tem dirigente)", resumo(daArea));
+  ok(daArea.status === 403 && daArea.body.mensagem === "A diretoria da congregação, quem põe é quem tem a Estrutura nela ou na Geral; sem dirigente, também quem a tem na área.", "a área vê, mas não confirma (403: Vila Nova tem dirigente)", resumo(daArea));
+  const daGeralSubir = await R("geral", "GET", "subir", sueli2.mandatoId);
+  ok(daGeralSubir.status === 200 && daGeralSubir.body.sub.endsWith("quem confirma é o dirigente ou a Geral") && daGeralSubir.body.termo.assinaturas[1].quem === "Pr. Samuel Araújo E2E435, quem deu a posse",
+    "a tela da Geral, que também confirma (#216)", resumo(daGeralSubir));
   const tes = await R("tesoureiro", "GET", "subir", sueli2.mandatoId);
   ok(tes.status === 403, "o tesoureiro (sem a Estrutura): 403", resumo(tes));
   const doPrimeiro = await R("abel", "GET", "subir", marcos.mandatoId);
@@ -228,6 +233,16 @@ async function principal() {
   const abertos = await escalar(`SELECT COUNT(*) FROM EstruturaMandatos WHERE EscopoTipo = N'CONGREGACAO' AND EscopoId = @bt AND CargoId = @tes AND Posicao = 1 AND EncerradoEm IS NULL`,
     { bt, tes: K.tes });
   ok(st[0] === 201 && st[1] === 409 && abertos === 1, "dois Confirmar ao mesmo tempo (dois processos, duas conexões): um vale (201), o outro 409; um 1º só", `${JSON.stringify(x1)} | ${JSON.stringify(x2)} | ${abertos}`);
+
+  console.log("== a Geral confirma a subida e põe o novo 2º, com o dirigente no cargo (#216) ==");
+  await vacancia.encerrarVinculos(pool, sql, M.debora, "CARTA_MUDANCA");
+  const daG = await R("geral", "POST", "subir", paulo.mandatoId, { confirmo: true });
+  ok(daG.status === 201 && daG.body.rotulo === "1º secretário" && (await escalar("SELECT PostoPor FROM EstruturaMandatos WHERE MandatoId = @id", { id: daG.body.mandatoId })) === M.samuel,
+    "o Paulo passa a 1º secretário pela Geral: 201", resumo(daG));
+  const siMesma = await POR("geral", { cargoId: K.sec, posicao: 2, lugar: { tipo: "CONGREGACAO", id: vn }, membroId: M.samuel, inicio: hoje });
+  ok(siMesma.status === 403 && /Ninguém põe a si mesmo/.test(siMesma.body.mensagem), "a Geral não põe a si mesma (403)", resumo(siMesma));
+  const novo2 = await POR("geral", { cargoId: K.sec, posicao: 2, lugar: { tipo: "CONGREGACAO", id: vn }, membroId: M.davi, inicio: hoje });
+  ok(novo2.status === 201 && novo2.body.rotulo === "2º secretário", "e põe o novo 2º secretário: 201", resumo(novo2));
 }
 
 principal().then(() => L.fim("e2e-435 (a Estrutura: o cargo vago)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

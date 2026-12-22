@@ -106,6 +106,10 @@ async function endereco(largura) {
       ok(!!c && !!c.valor && c.cabe, `${rot}: ${nome} aparece inteiro no campo`, c);
     }
     if (FOTOS && nivel === "local") await s.page.screenshot({ path: path.join(FOTOS, `endereco-local-form-${largura}.png`) });   // nas 3 larguras
+    // o lugar no mapa: se tem o link e quem pôs, como no notebook (#204)
+    const lugar = limpo(await s.page.evaluate(() => document.querySelector(".sv.estrutura .end .mapa-txt")?.innerText || ""));
+    ok(lugar.startsWith("O lugar no mapa · "), `${rot}: "O lugar no mapa" diz a situação do link do Google Maps`, lugar);
+    ok(!(await textoTela(s.page)).includes("está sem dirigente:"), `${rot}: sem o aviso da área`);
     const quem = await visivel(s.page, ".sv.estrutura .end h2", "Quem mudou o endereço");
     if (nivel === "geral") {
       ok(quem, `${rot}: o cartão "Quem mudou o endereço" aparece`);
@@ -116,6 +120,20 @@ async function endereco(largura) {
     } else ok(!quem, `${rot}: sem "Quem mudou o endereço" (é só da Geral, como no notebook)`);
     await fim(s, rot);
   }
+}
+
+// a congregação sem dirigente: a área vê que cuida da ficha enquanto isso (#204; o notebook já dizia)
+async function enderecoSemDirigente(largura) {
+  const rot = `endereço ${largura} (área, sem dirigente)`;
+  const s = await abrir("area", largura, { extra: { semDirigente: true } });
+  ok(await clicar(s.page, ".sv.estrutura .painel .lista-cel button", "~Monte Sião"), `${rot}: abre Monte Sião pela lista do painel`);
+  ok(await clicar(s.page, PILULA, "Endereço"), `${rot}: toca em "Endereço"`);
+  await s.page.waitForSelector(".sv.estrutura .end form", { timeout: 10000 }).catch(() => null);
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("Monte Sião está sem dirigente: enquanto isso, a área cuida da ficha e pede a mudança do endereço."), `${rot}: o aviso aparece`, t.slice(-500));
+  await rolarPara(s.page, ".sv.estrutura .end .aviso, .sv.estrutura .end strong", "Monte Sião está sem dirigente");
+  await foto(s, "endereco-sem-dirigente");
+  await fim(s, rot);
 }
 
 // ---------------------------------------------------------------- o painel: todos os números; o "o que fazer"
@@ -213,4 +231,4 @@ async function notebook() {
   await fim(s, "notebook (Geral, agenda)");
   await mapa(L);
 }
-rodar("prova-celular (os caminhos novos da Estrutura no celular, #163)", { ficha: [fichaLocal, fichaArea, fichaGeral], endereco: [endereco], painel: [painel], agenda: [agenda], mapa: [mapa] }, notebook);
+rodar("prova-celular (os caminhos novos da Estrutura no celular, #163)", { ficha: [fichaLocal, fichaArea, fichaGeral], endereco: [endereco, enderecoSemDirigente], painel: [painel], agenda: [agenda], mapa: [mapa] }, notebook);

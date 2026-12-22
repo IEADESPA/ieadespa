@@ -144,9 +144,9 @@ const cortes = (page) => page.evaluate(() => {
   }
   return [...new Set(out)];
 });
-async function semCortes(s, rotulo) { const c = await cortes(s.page); ok(!c.length, `${rotulo}: nada cortado dentro da tela`, c); }
-async function fim(s, rotulo) {
-  await semCortes(s, rotulo);
+async function semCortes(s, rotulo, jaEra = null) { const c = (await cortes(s.page)).filter((x) => !jaEra || !jaEra.test(x)); ok(!c.length, `${rotulo}: nada cortado dentro da tela`, c); }
+async function fim(s, rotulo, jaEra) {
+  await semCortes(s, rotulo, jaEra);
   ok(await semRolagemLado(s.page), `${rotulo}: nenhuma rolagem para o lado`);
   ok(!s.erros.length, `${rotulo}: nenhum erro de script`, s.erros);
   await s.ctx.close();
@@ -280,6 +280,37 @@ async function repetidas(largura) {
   ok(t.includes("Helena Teste") && !t.includes("Gabriel Teste"), `${rot}: só a dupla marcada fica na lista`);
   await fim(s, rot);
 }
+// #201: o cartão "Desfazer a junção" diz o que acontece em cada caso (o CPF que não fica guardado, o que mudou depois e o que já estava vazio)
+async function desfazerJuncao(largura) {
+  const rot = `desfazer a junção ${largura} (Geral)`;
+  const juncao = (n, nome, extra) => ({ juncaoId: n, fica: 4100 + n, sai: 4200 + n, nome, congregacao: "Vila Nova", juntadaDia: "2026-12-10", juntadaPor: "Secretaria Teste", situacao: "FEITA", desfeitaDia: null,
+    registrosMovidos: 2, motivoDesfazer: null, estado: "MEXEU", prazoAte: "2027-01-09", faltamDias: 18, mexeuEm: "2026-12-12", editadosDepois: [], voltamParaASai: [], ficaSemAoDesfazer: [], semComoAntes: [],
+    podeDesfazer: true, ...extra });
+  const juncoes = [
+    juncao(1, "Caso Um Teste", { voltamParaASai: ["CPF"], ficaSemAoDesfazer: ["CPF"] }),
+    juncao(2, "Caso Dois Teste", { editadosDepois: ["Igreja anterior"], voltamParaASai: ["CPF"], ficaSemAoDesfazer: ["CPF"] }),
+    juncao(3, "Caso Três Teste", { voltamParaASai: ["CPF", "E-mail"], semComoAntes: ["CPF"] }),
+    juncao(4, "Caso Quatro Teste", { editadosDepois: ["Igreja anterior", "Profissão"] }),
+    juncao(5, "Caso Cinco Teste", { estado: "PODE", mexeuEm: null })
+  ];
+  const espera = {
+    1: ["As duas fichas voltam como eram (a 4101 e a 4201), menos o CPF da 4101.", "A 4101 fica sem CPF (o de antes não fica guardado): cadastre de novo."],
+    2: ["As duas fichas voltam como eram (a 4102 e a 4202), menos o CPF da 4102 e o que mudou depois nela: Igreja anterior fica como está. Confira as duas fichas depois."],
+    3: ["As duas fichas voltam como eram: a 4103 e a 4203.", "Na 4103, E-mail volta ao de antes da junção.", "A 4103 fica sem CPF, como era antes da junção."],
+    4: ["As duas fichas voltam como eram (a 4104 e a 4204), menos o que mudou depois na 4104: Igreja anterior e Profissão ficam como estão. Confira as duas fichas depois."],
+    5: ["As duas fichas voltam como eram: a 4105 e a 4205."]
+  };
+  const s = await abrir("geral", largura, { tela: "repetidas", aba: "juncoes" }, (e) => { e.juncoes = juncoes; e.escopoRep = { nivel: "GERAL", area: null, congregacao: null, congregacoes: 0 }; });
+  for (const j of juncoes) {
+    const tocou = await s.page.evaluate((nome) => { const li = [...document.querySelectorAll(".r-lista li")].find((l) => l.textContent.includes(nome)); const b = li && li.querySelector(".acao button"); if (b) b.click(); return !!b; }, j.nome);
+    await pausa(200);
+    const t = await s.page.evaluate(() => (document.querySelector("section[aria-labelledby='tit-desfazer']")?.textContent ?? "").replace(/\s+/g, " "));
+    for (const frase of espera[j.juncaoId]) ok(tocou && t.includes(frase), `${rot}: caso ${j.juncaoId}: "${frase}"`, t);
+    if (j.juncaoId === 3) ok(!/CPF e E-mail voltam ao de antes/.test(t), `${rot}: caso 3: não diz que o CPF volta ao de antes`, t);
+    if (j.juncaoId <= 3) { await rolarPara(s.page, "Desfazer"); await foto(s, `desfazer-caso-${j.juncaoId}`, largura); }
+  }
+  await fim(s, rot);
+}
 
 // ---------------------------------------------------------------- as carteirinhas e a minha vida
 async function carteirinhas(largura) {
@@ -292,6 +323,48 @@ async function carteirinhas(largura) {
   ok(await clicar(s.page, ".pilha button", "Usar este modelo"), `${rot}: toca em "Usar este modelo"`);
   ok(s.estado.pedidos.some((p) => p.metodo === "POST" && p.caminho === "/carteirinhas/ativar/54"), `${rot}: o pedido de usar o modelo guardado vai ao servidor`);
   await fim(s, rot);
+}
+// #119: a conferência antes de imprimir avisa quem está sem foto (cada carteirinha e a contagem das marcadas), e imprimir continua possível
+async function semFoto(largura) {
+  const rot = `carteirinhas sem foto ${largura}`;
+  const naLinha = (page) => page.evaluate(() => [...document.querySelectorAll(".fila li")].filter((l) => /sem foto/.test(l.textContent)).map((l) => l.querySelector(".nome").textContent.trim()));
+  const aviso = (page) => page.evaluate(() => { const a = document.querySelector(".painel-imp .aviso.alerta"); return a ? a.textContent.replace(/\s+/g, " ").trim() : null; });
+  const s = await abrir(largura < 700 ? "geral" : "local", largura, { tela: "carteirinhas", congregacaoId: 7 });
+  await s.page.evaluate(() => { window.print = () => { window.__imprimiu = document.querySelectorAll(".sv-impressao .semfoto").length; window.dispatchEvent(new Event("afterprint")); }; });
+  if (largura < 700) ok(await clicar(s.page, ".pilha button", "Imprimir"), `${rot}: a pílula Imprimir`);
+  const linhas = await naLinha(s.page);
+  ok(linhas.join() === "Bruno Teste Lima,Davi Teste Conceição dos Santos", `${rot}: "sem foto" só em quem está sem foto (a bloqueada não sai, não avisa)`, linhas);
+  const antes = await aviso(s.page);
+  ok(/^2 das 4 marcadas estão sem foto\./.test(antes || "") && /iniciais/.test(antes || ""), `${rot}: a contagem do lote`, antes);
+  await rolarPara(s.page, "Material");
+  await foto(s, "sem-foto-painel", largura);
+  await rolarPara(s.page, "Bruno Teste Lima");
+  await foto(s, "sem-foto-lista", largura);
+  const alternar = (nome) => s.page.evaluate((n) => { [...document.querySelectorAll(".fila li")].find((l) => l.textContent.includes(n)).querySelector("input").click(); }, nome);
+  await alternar("Bruno Teste Lima");
+  ok(/^1 das 3 marcadas está sem foto\./.test((await aviso(s.page)) || ""), `${rot}: desmarcou uma: a contagem acompanha`, await aviso(s.page));
+  await alternar("Davi Teste");
+  ok((await aviso(s.page)) === null, `${rot}: todas as marcadas com foto: sem aviso`, await aviso(s.page));
+  await alternar("Ana Paula Teste"); await alternar("Carla Teste Souza"); await alternar("Bruno Teste Lima");
+  ok(/^A carteirinha marcada está sem foto\./.test((await aviso(s.page)) || ""), `${rot}: uma só marcada`, await aviso(s.page));
+  await alternar("Ana Paula Teste");
+  ok(await clicar(s.page, ".painel-imp button", "Imprimir 2"), `${rot}: imprimir continua possível com gente sem foto`);
+  await s.page.waitForSelector(".painel-imp .conf", { timeout: 20000 }).catch(() => null);
+  ok((await s.page.evaluate(() => window.__imprimiu)) === 1, `${rot}: a folha foi para a impressora, com a pessoa sem foto`, await s.page.evaluate(() => window.__imprimiu));
+  const conf = await s.page.evaluate(() => [...document.querySelectorAll(".painel-imp .conf li")].map((l) => l.textContent.replace(/\s+/g, " ").trim()));
+  ok(conf.length === 2 && conf.some((t) => /^Bruno Teste Lima ?sem foto$/.test(t)) && conf.some((t) => t === "Ana Paula Teste"), `${rot}: no "Saíram todas certas?", quem está sem foto`, conf);
+  await rolarPara(s.page, "Saíram todas certas?");
+  await foto(s, "sem-foto-conferir", largura);
+  // o nome comprido com reticências ao lado do chip do modelo já era assim nesta lista antes da #119 (apontado no relatório): não conta aqui
+  await fim(s, rot, /button\.nome /);
+  for (const [id, sem] of [[4102, true], [4101, false]]) {
+    const f = await abrir("geral", largura, { tela: "ficha", id, secao: "documentos" });
+    ok(await clicar(f.page, ".naficha button", "Imprimir agora"), `${rot}: a ficha ${id}, "Imprimir agora"`);
+    const t = await f.page.evaluate(() => document.querySelector(".naficha .form")?.textContent.replace(/\s+/g, " ") || "");
+    ok(/Esta pessoa está sem foto\./.test(t) === sem && await visivel(f.page, ".naficha button", "Imprimir a desta pessoa"), `${rot}: na ficha ${id}, ${sem ? "o aviso" : "sem aviso"}, e dá para imprimir`, t);
+    if (sem) { await rolarPara(f.page, "Esta pessoa está sem foto"); await foto(f, "sem-foto-ficha", largura); }
+    await fim(f, `${rot}, ficha ${id}`);
+  }
 }
 // a importação do sistema pago (só a Geral): no passo 2, as listas e o "Baixar"; no resultado, a trilha e o "Baixar"
 async function importarPrevia(largura) {
@@ -433,6 +506,8 @@ async function notebook() {
   ok(await visivel(s.page, ".imp .cab span", "Pessoa"), `${rot}: a tabela da matrícula a acertar com o cabeçalho`);
   await fim(s, `${rot}, importar`);
   await importarMapa(1280);
+  await semFoto(1280);
+  await desfazerJuncao(1280);
 }
 
 const PARTES_VIDA = ["Família", "Vida espiritual", "Na igreja", "Contato", "Transferências", "Escola Bíblica"];
@@ -479,8 +554,9 @@ async function minhaVida(largura) {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, carteirinhas, importarPrevia, importarMapa, importarFeita, minhaVida, acesso };
+  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarMapa, importarFeita, minhaVida, acesso };
   try {
+    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     for (const largura of [360, 390, 412]) {
       for (const [nome, f] of Object.entries(provas)) {

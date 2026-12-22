@@ -168,7 +168,7 @@
         <div class="grade">
           <div class="col">
             <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher}
-              nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente cadastra a diretoria de ${ficha.ano + 1}.`} />
+              nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${ficha.ano + 1}.`} />
           </div>
           <div class="col">
             <!-- F2: as linhas dos cultos vêm da agenda (a mesma fonte do site); sem agenda mandada, o texto antigo da congregação -->
@@ -226,7 +226,7 @@
     {:else if aba === "endereco"}
       <EnderecoESite {ficha} {celular} onguardado={() => (tentativa += 1)} />
     {:else if aba === "diretoria"}
-      <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente cadastra a diretoria de ${ficha.ano + 1}.`} />
+      <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${ficha.ano + 1}.`} />
     {:else}
       <EmConstrucao titulo={abas.find((a) => a.chave === aba)?.rotulo ?? "Esta parte"} texto="Esta parte da ficha já foi aprovada e está sendo construída. Até lá, o que estava nas telas de hoje continua valendo." />
     {/if}

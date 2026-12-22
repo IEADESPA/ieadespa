@@ -246,7 +246,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   encerra com o motivo (na cadeira e na trilha) e ela sai do aviso; a conversão lançada e corrigida à mão vem antes do batismo e nunca no futuro; a
   Minha carteirinha e a página pública do QR de quem está em arrolamento dizem "ficha em atualização", só com o nome, e o botão da ficha não imprime).
   `e2e-103` (volta 10, o portão v9; desde 09/12/2026 na base `cenario-500-190`): quem está em arrolamento entra pela porta única do login novo (o
-  PIN antigo só abre "crie a sua senha", e a senha nova abre a sessão de membro), pede a Carta de Recomendação e o Atestado Supletivo e recebe a recusa
+  PIN antigo só abre "crie a sua senha", e a senha nova abre a sessão de membro), pede a Carta de Recomendação e recebe a recusa
   neutra, sem carta gravada; o PDF de uma carta antiga dele é 422 para ele e para a secretaria, sem gastar protocolo (em comunhão e congregado
   continuam); "Encerrar" a cadeira e a vaga de comissão sem motivo, com só espaços, nulo, número ou com mais de 200 letras é 400 e nada muda, nem a
   trilha; a local recebe 403; com o motivo, a Geral encerra e o motivo vai sem os espaços das pontas para a cadeira, a vaga e a trilha; a Minha vida de
@@ -349,7 +349,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam
   fora; 401, 403 e lixo no parâmetro), o aviso das matrículas ao abrir o cadastro (`matriculasLiberadas` false antes da importação concluída e true
   depois; quem não vê a lista também não vê a situação) e a carta de mudança antiga fechada (pedir e confirmar recusados com a frase de hoje, sem carta, trilha nem
-  aviso; a Recomendação e o Atestado continuam saindo na hora). O `e2e-152` (seção 8) prova o mesmo fechamento; desde 09/12/2026 roda na
+  aviso; a Recomendação continua saindo na hora; desde a #226, 22/12/2026, o Atestado Supletivo é recusado, e o já emitido segue na lista e em PDF). O `e2e-152` (seção 8) prova o mesmo fechamento; desde 09/12/2026 roda na
   `cenario-500-190`, com o login novo: a entrada pela porta única (`AuthEntrar`), o e-mail e o celular de quem tem cargo e a senha provisória dele
   só pela secretaria do nível de cima (na Geral, outra pessoa da Geral), com a confirmação recente (428), e nunca a de si mesmo;
   o mesmo celular escrito com o +55 ou o 0 não conta como troca.
@@ -401,7 +401,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   acesso suspenso (pela rota de verdade) continua barrando com "Acesso suspenso", até a Geral repor o cargo; a 2ª etapa da Geral com o cargo que acaba
   no meio; e a senha errada igual para todos, com lixo e injeção. Resultado de referência: **32/32**; no código de antes, 25/32 (as 7 do defeito).
   Desde a #212 (22/12/2026), também o cargo reposto pela Geral depois da medida e já vencido (entra como membro), a medida nova que volta a barrar e a
-  medida que não suspende o acesso: **36/36**; sem a #212, 34/36.
+  medida que não suspende o acesso: **36/36**; sem a #212, 34/36. Desde a #224 (22/12/2026, migração 230, que o `rodar.sh` aplica sobre a base), também
+  a reposição pela Estrutura (a posse e o acesso sem cargo), os três atos no mesmo dia, a gravação que cai no meio, o lote que deixa de fora quem tem a
+  medida e a migração sobre dados antigos, rodada duas vezes: **57/57**; no código de antes, 43/57.
 - **O tempo da recusa não conta quem existe** (issue #213, 22/12/2026; sem migração), na mesma base `cenario-500`: o `e2e-500d-tempo-da-entrada.js`
   mede 100 recusas de cada caso (a matrícula que não existe, a senha errada, a pessoa sem senha e a bloqueada), sem e com o tempo mínimo da resposta
   (cerca de 2,5 minutos). Resultado de referência: **5/5**; sem o mínimo, medianas de 63,2 ms (não existe) e 72,4 a 77,2 ms (existe); com o mínimo de

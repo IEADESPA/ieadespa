@@ -6,7 +6,7 @@
 //     - a Geral recebe todas as ativas (a vazia também), nenhuma inativa; a resposta não leva pessoa nenhuma e não fica em cache;
 //     - sem sessão 401; membro comum (PIN) e liderança sem "pessoas" 403; outro valor de "lista" não abre o catálogo.
 //  2. (#118) SolicitarCarta: pedir e confirmar a carta de MUDANCA é recusado com a frase de hoje, sem gravar nada (carta, trilha, aviso); a Carta de
-//     Recomendação e o Atestado de Trânsito Supletivo continuam saindo na hora; a matrícula de outra pessoa continua 403.
+//     Recomendação continua saindo na hora; o Atestado de Trânsito Supletivo é do CEI (#226): o pedido é recusado, e o já emitido continua na lista e em PDF; a matrícula de outra pessoa continua 403.
 //  0. (#114) a mesma lista diz se as matrículas novas já começaram (matriculasLiberadas): false antes da importação do sistema pago concluída (a base não tem
 //     nenhuma), para a local e para a Geral, com a lista do mesmo jeito; true depois; quem não pode ver a lista também não vê a situação.
 // Roda sobre a base cenario-189 (`BASE=cenario-189 bash rodar.sh roteiro e2e-107-pendencias-membros.js`); monta o próprio cenário.
@@ -138,9 +138,20 @@ async function principal() {
     : null;
   ok(recomendacao.status === 201 && carta && carta.Tipo === "RECOMENDACAO" && carta.Status === "EMITIDA" && carta.dias === 30,
     "a Carta de Recomendação continua saindo na hora, válida por 30 dias", { r: recomendacao.body, carta });
-  const atestado = await minhas({ tipo: "ATESTADO_SUPLETIVO" });
-  ok(atestado.status === 201 && (await escalar("SELECT Status FROM CartasTransito WHERE CartaId = @c", { c: atestado.body && atestado.body.cartaId })) === "EMITIDA",
-    "o Atestado de Trânsito Supletivo também", atestado.body);
+  const antesAtestado = await retrato();
+  for (const extra of [{}, { confirmar: true }]) {
+    const atestado = await minhas({ tipo: "ATESTADO_SUPLETIVO", ...extra });
+    ok(atestado.status === 200 && atestado.body.sucesso === false && /quem emite é o Conselho de Ética e Integridade/.test(atestado.body.mensagem),
+      `o Atestado de Trânsito Supletivo (${extra.confirmar ? "confirmar" : "pedir"}): recusado, quem emite é o CEI`, atestado.body);
+  }
+  ok((await retrato()) === antesAtestado, "o atestado recusado não grava nada: nem carta, nem trilha, nem aviso");
+  // o que já foi emitido antes da #226 continua na lista da pessoa e em PDF
+  const antigo = await escalar(`INSERT INTO CartasTransito (MembroId, Tipo, SolicitadoPor, EmitidoPor, Status, DataConfirmacao, DataEmissao, DataValidade)
+    OUTPUT INSERTED.CartaId VALUES (@m, N'ATESTADO_SUPLETIVO', @m, @m, N'EMITIDA', SYSUTCDATETIME(), CAST(SYSUTCDATETIME() AS DATE), DATEADD(day, 30, CAST(SYSUTCDATETIME() AS DATE)))`, { m: MEMBRO });
+  const lista = await chamarRota("SolicitarCarta/index.js", { metodo: "GET", query: { matricula: String(MEMBRO) }, token: tok.membro() });
+  ok(lista.status === 200 && lista.body.some((c) => c.cartaId === antigo && c.tipo === "ATESTADO_SUPLETIVO"), "o atestado já emitido continua na lista da pessoa", lista.status);
+  const pdf = await chamarRota("CartaPdf/index.js", { metodo: "GET", binding: { id: String(antigo) }, query: { matricula: String(MEMBRO) }, token: tok.membro() });
+  ok(pdf.status === 200 && pdf.headers && pdf.headers["Content-Type"] === "application/pdf", "e o PDF dele ainda sai", pdf.status);
   ok((await escalar(`SELECT COUNT(*) FROM CartasTransito WHERE MembroId = ${MEMBRO} AND Tipo = N'MUDANCA'`)) === 0, "e nenhuma carta de mudança da irmã no banco");
 }
 

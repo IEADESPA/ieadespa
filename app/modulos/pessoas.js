@@ -1073,6 +1073,7 @@ async function carregarCartas() {
 
 function renderizarCartas() {
   const container = document.getElementById("resultadoListaCartas");
+  const temPapel = (c) => c.tipo !== "RECOMENDACAO" || c.papel;   // #241: o papel da Recomendação é da própria pessoa e de quem tem a permissão "disciplina"
   const cores = { SOLICITADA: "badge-licenca", CONFIRMADA: "badge-licenca", EMITIDA: "badge-ativo", CANCELADA: "badge-desligado", CONCLUIDA: "badge-inativo" };
   let html = `<table class="tabela-frequencia tabela-cartas"><thead><tr>
     <th>ID</th><th>Membro</th><th>Tipo</th><th>Status</th><th>Destino</th><th>Pedido</th><th>Validade</th><th class="acoes-inline"></th>
@@ -1089,8 +1090,8 @@ function renderizarCartas() {
       <td class="acoes-inline">
         ${c.status === "CONFIRMADA" || (c.status === "SOLICITADA" && c.tipo !== "MUDANCA") ? `<button class="btn-link" data-on-click="emitirCarta" data-args-click="${argsAttr(c.cartaId)}">Emitir</button>` : ""}
         ${["SOLICITADA", "CONFIRMADA", "EMITIDA"].includes(c.status) ? `<button class="btn-link btn-link-perigo" data-on-click="cancelarCarta" data-args-click="${argsAttr(c.cartaId)}">Cancelar</button>` : ""}
-        <button class="btn-link" data-on-click="imprimirCarta" data-args-click="${argsAttr(c.cartaId)}">🖨️ Imprimir</button>
-        ${["EMITIDA", "CONFIRMADA"].includes(c.status) ? `<button class="btn-link" data-on-click="baixarPdfCarta" data-args-click="${argsAttr(c.cartaId, c.membroId)}">📄 Baixar PDF</button>` : ""}
+        ${temPapel(c) ? `<button class="btn-link" data-on-click="imprimirCarta" data-args-click="${argsAttr(c.cartaId)}">🖨️ Imprimir</button>` : ""}
+        ${temPapel(c) && ["EMITIDA", "CONFIRMADA"].includes(c.status) ? `<button class="btn-link" data-on-click="baixarPdfCarta" data-args-click="${argsAttr(c.cartaId, c.membroId)}">📄 Baixar PDF</button>` : ""}
       </td>
     </tr>`;
   });
@@ -1180,6 +1181,7 @@ function renderizarImpressaoCarta(c) {
   // a Mudança e o Atestado de quem está em arrolamento (a ficha a completar) não têm documento, como no PDF (api/shared/cartaSituacao.js). A Recomendação sai
   // sempre (#241): a dessa pessoa diz "cadastro em atualização"
   const recomendacao = c.tipo === "RECOMENDACAO";
+  if (c.recusa) { mostrarToast(c.recusa, "erro"); return; }   // quem não é mais do rol: a frase vem da API
   if (c.situacaoMembro === "ARROLAMENTO" && !recomendacao) { mostrarToast("A ficha ainda está para completar: a carta sai depois que a secretaria completar a ficha.", "erro"); return; }
   const rotulo = ROTULO_CARTA[c.tipo] || c.tipo;
   const ehCongregado = c.situacaoMembro === "CONGREGADO";

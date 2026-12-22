@@ -6,13 +6,16 @@
 // está solicitando).
 // GET /api/cartas/{id}/pdf?matricula=123 — mesmo modelo de autoatendimento
 // de SolicitarCarta: só quem informa a PRÓPRIA matrícula baixa a própria carta.
+// #241: a Recomendação diz a situação de hoje, então o papel é só da própria pessoa e de quem tem a permissão "disciplina" no escopo dela; a secretaria
+// ("pessoas") vê na lista (GestaoCartas) que ela foi tirada e o dia. A Mudança e o Atestado continuam com a secretaria.
 const { getPool, sql } = require("../shared/db");
 const auth = require("../shared/auth");
 const { exigirTitularOuPermissao } = require("../shared/titular");
 const { gerarProtocolo } = require("../shared/protocolo");
 const { novoDocumento, cabecalhoInstitucional, rodapeInstitucional, gerarBuffer } = require("../shared/pdfInstitucional");
 const { comSituacaoDaCarta, recusaDoDocumento, rotuloSituacaoCartaAntiga } = require("../shared/cartaSituacao");
-const { SOB_DISCIPLINA_SQL } = require("../shared/disciplina");
+const { COLUNAS_DA_CARTA } = require("../shared/disciplina");
+const { emTransacao } = require("../shared/transacaoCurta");
 
 const ROTULO_CARTA = { RECOMENDACAO: "CARTA DE RECOMENDAÇÃO", MUDANCA: "CARTA DE MUDANÇA", ATESTADO_SUPLETIVO: "ATESTADO SUPLETIVO" };
 const LABEL_ESTADO_CIVIL = { SOLTEIRO: "Solteiro(a)", CASADO: "Casado(a)", VIUVO: "Viúvo(a)", DIVORCIADO: "Divorciado(a)", UNIAO_ESTAVEL: "União Estável" };
@@ -24,9 +27,9 @@ function fmtData(iso) {
 }
 
 module.exports = async function (context, req) {
-  // fecho da v7.5 — exige sessão: o titular baixa a própria carta; a Secretaria (permissão "pessoas", congregação no escopo) baixa a de quem emitiu.
+  // fecho da v7.5 — exige sessão: o titular baixa a própria carta; outra pessoa, só com a permissão do tipo da carta, no escopo.
   const pool = await getPool();
-  const acesso = await exigirTitularOuPermissao(req, context, pool, (req.query || {}).matricula, "pessoas");
+  const acesso = await exigirTitularOuPermissao(req, context, pool, (req.query || {}).matricula, ["pessoas", "disciplina"]);
   if (!acesso) return;
   const matricula = acesso.alvo;
   const cartaId = auth.idDeRota(context.bindingData.id);
@@ -43,7 +46,7 @@ module.exports = async function (context, req) {
            CONVERT(varchar(10), m.DataAdmissao, 120) AS dataAdmissao,
            COALESCE(cm.Nome, m.Funcao) AS funcao, m.CargoMinisterial AS cargoMinisterial,
            m.SituacaoMembro AS situacaoMembro, m.EstadoCivil AS estadoCivil,
-           ${SOB_DISCIPLINA_SQL("m")} AS sobDisciplina
+           ${COLUNAS_DA_CARTA("m")}
     FROM CartasTransito c
     JOIN MembroReferencia m ON m.MembroId = c.MembroId
     LEFT JOIN Congregacoes cg ON cg.CongregacaoId = m.CongregacaoId
@@ -51,7 +54,9 @@ module.exports = async function (context, req) {
     WHERE c.CartaId = @id
   `)).recordset[0];
 
-  if (!linha || linha.membroId !== matricula) {
+  // o papel que a permissão não alcança tem a mesma resposta da carta que não existe
+  const podeVer = linha && (acesso.proprio || acesso.permissoes.includes(linha.tipo === "RECOMENDACAO" ? "disciplina" : "pessoas"));
+  if (!podeVer || linha.membroId !== matricula) {
     context.res = { status: 404, body: { sucesso: false, mensagem: "Carta não encontrada." } };
     return;
   }
@@ -61,8 +66,8 @@ module.exports = async function (context, req) {
     return;
   }
   // volta 10 do Membros (25/11/2026): a Mudança e o Atestado de quem está em arrolamento (a ficha a completar) não têm documento. Vale para o titular e para a
-  // secretaria; não gasta protocolo. A Recomendação nunca é recusada (#241): a dessa pessoa diz "cadastro em atualização" (shared/cartaSituacao.js).
-  const recusaSituacao = recusaDoDocumento(carta.tipo, carta.situacaoMembro);
+  // secretaria; não gasta protocolo. A Recomendação dessa pessoa sai (#241) e diz "cadastro em atualização"; só quem não é mais do rol não a tem (`recusa`).
+  const recusaSituacao = carta.recusa || recusaDoDocumento(carta.tipo, carta.situacaoMembro);
   if (recusaSituacao) {
     context.res = { status: 422, body: { sucesso: false, mensagem: recusaSituacao } };
     return;
@@ -70,12 +75,14 @@ module.exports = async function (context, req) {
 
   // Protocolo único (vB.4) gerado sob demanda, na 1ª vez que a carta sai em
   // PDF — nunca antes (rascunho nunca "gasta" número da sequência).
-  let protocolo = carta.protocolo;
-  if (!protocolo) {
-    protocolo = await gerarProtocolo(pool, "CARTA");
-    await pool.request().input("id", sql.Int, cartaId).input("protocolo", sql.NVarChar(30), protocolo)
-      .query(`UPDATE CartasTransito SET Protocolo = @protocolo WHERE CartaId = @id`);
-  }
+  // Baixar de novo usa o mesmo; dois cliques juntos também (a linha da carta fica travada até o commit).
+  const protocolo = carta.protocolo || await emTransacao(pool, async ({ rq, executor }) => {
+    const atual = (await rq().input("id", sql.Int, cartaId).query(`SELECT Protocolo FROM CartasTransito WITH (UPDLOCK, HOLDLOCK) WHERE CartaId = @id`)).recordset[0];
+    if (atual && atual.Protocolo) return atual.Protocolo;
+    const novo = await gerarProtocolo(executor, "CARTA");
+    await rq().input("id", sql.Int, cartaId).input("protocolo", sql.NVarChar(30), novo).query(`UPDATE CartasTransito SET Protocolo = @protocolo WHERE CartaId = @id`);
+    return novo;
+  });
 
   const doc = novoDocumento({ titulo: ROTULO_CARTA[carta.tipo] || carta.tipo });
   cabecalhoInstitucional(doc);

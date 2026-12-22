@@ -4,7 +4,7 @@
 // autoatendimento do MeusDadosLGPD).
 //
 // GET  /api/cartas/minhas?matricula=123        -> lista as cartas do próprio membro
-// POST /api/cartas/minhas                      -> body: { matricula, tipo, destino?, motivoSaida?, confirmar?, manterAcessoSite? }
+// POST /api/cartas/minhas                      -> body: { matricula, tipo }
 //
 // #118 (04/12/2026): a Carta de Mudança NÃO sai mais por aqui. Os dois passos (SOLICITADA e a confirmação com a declaração de ciência) ficavam esperando o
 // "processar" de 30 dias da GestaoCartas, que só a tela antiga "Cartas" da secretaria acionava — e ela saiu do menu: o pedido ficava "confirmado" sem chegar a
@@ -17,13 +17,18 @@
 // na lista do GET, no histórico e no PDF (CartaPdf).
 //
 // #241 (22/12/2026, decisão do responsável): a Carta de Recomendação não tem empecilho. A própria pessoa tira a sua na hora, em qualquer situação (em comunhão,
-// sem comunhão, em disciplina, congregado, ficha a completar), quantas vezes precisar, sem ninguém liberar. A carta diz a situação de hoje
-// (shared/cartaSituacao.js) e fica registrada (EMITIDA, válida por 30 dias, com a trilha). Não ponha aqui conferência de situação nem "uma por vez".
+// sem comunhão, em disciplina, congregado, ficha a completar), sem ninguém liberar. A carta diz a situação de hoje (shared/cartaSituacao.js)
+// e fica registrada (EMITIDA, válida por 30 dias, com a trilha). Não ponha aqui conferência de situação nem "uma por vez". Depois do portão (22/12/2026):
+//  - só quem está no rol (a ficha ATIVA, sem a exclusão que já vale) tem a carta; aos outros, a frase neutra;
+//  - pedir de novo no mesmo dia, com a mesma situação, devolve a carta já tirada (o mesmo protocolo); mudou a situação, sai outra (SituacaoNaCarta);
+//  - a pessoa só diz que quer a carta: o destino e a observação que vierem no pedido são ignorados.
 const { getPool, sql } = require("../shared/db");
-const { registrarAuditoria } = require("../shared/auditoria");
+const { registrarAuditoriaNaTransacao } = require("../shared/auditoria");
+const { emTransacao } = require("../shared/transacaoCurta");
+const { obterTrava } = require("../shared/financeiroSeguro");
 const auth = require("../shared/auth");
-const { comSituacaoDaCarta } = require("../shared/cartaSituacao");
-const { SOB_DISCIPLINA_SQL } = require("../shared/disciplina");
+const { comSituacaoDaCarta, codigoDaSituacao, recusaDaRecomendacao } = require("../shared/cartaSituacao");
+const { COLUNAS_DA_CARTA } = require("../shared/disciplina");
 const { hojeBrasilia, diaBrasiliaSql } = require("../shared/dataBrasilia");
 const { somarDias } = require("../shared/calendario");
 
@@ -44,7 +49,7 @@ const SELECT_CARTA = `
          CONVERT(varchar(10), m.DataAdmissao, 120) AS dataAdmissao,
          COALESCE(cm.Nome, m.Funcao) AS funcao, m.CargoMinisterial AS cargoMinisterial,
          m.SituacaoMembro AS situacaoMembro, m.EstadoCivil AS estadoCivil,
-         ${SOB_DISCIPLINA_SQL("m")} AS sobDisciplina,
+         ${COLUNAS_DA_CARTA("m")},
          c.ManterAcessoSite AS manterAcessoSite
   FROM CartasTransito c
   JOIN MembroReferencia m ON m.MembroId = c.MembroId
@@ -76,7 +81,7 @@ module.exports = async function (context, req) {
   const usuarioCarta = auth.exigirTitular(req, context, corpoCarta.matricula);
   if (!usuarioCarta) return;
   const matricula = Number(usuarioCarta.membroId);
-  const { tipo, destino, motivoSaida, confirmar } = corpoCarta;
+  const { tipo, confirmar } = corpoCarta;
   if (!tipo || !TIPOS.includes(tipo)) {
     context.res = { status: 400, body: { sucesso: false, mensagem: "Informe o tipo válido (RECOMENDACAO)." } };
     return;
@@ -91,38 +96,41 @@ module.exports = async function (context, req) {
     context.res = { status: 200, body: { sucesso: false, mensagem: "Nenhuma solicitação pendente para confirmar." } };
     return;
   }
-  const textoOk = (v, max) => v == null || v === "" || (typeof v === "string" && v.length <= max);
-  if (!textoOk(destino, 150) || !textoOk(motivoSaida, 200)) {
-    context.res = { status: 400, body: { sucesso: false, mensagem: "Destino (até 150 caracteres) e motivo (até 200) precisam ser texto." } };
-    return;
-  }
 
   const pool = await getPool();
-  const membro = await pool.request().input("id", sql.Int, matricula)
-    .query(`SELECT Nome FROM MembroReferencia WHERE MembroId = @id`);
-  if (membro.recordset.length === 0) {
-    context.res = { status: 200, body: { sucesso: false, mensagem: "Matrícula não encontrada." } };
-    return;
-  }
-  const nome = membro.recordset[0].Nome;
+  context.res = await emTransacao(pool, async ({ rq, transacao, desistir }) => {
+    const responder = async (status, sucesso, mensagem) => { await desistir(); return { status, body: { sucesso, mensagem } }; };
+    // um pedido por vez de cada pessoa: dois toques juntos não tiram duas cartas do mesmo dia
+    if (!(await obterTrava(rq, `carta_${matricula}`))) return responder(409, false, "O seu pedido de agora há pouco ainda está em andamento. Tente de novo.");
+    const membro = (await rq().input("id", sql.Int, matricula)
+      .query(`SELECT m.Nome, m.SituacaoMembro AS situacaoMembro, ${COLUNAS_DA_CARTA("m")} FROM MembroReferencia m WHERE m.MembroId = @id`)).recordset[0];
+    if (!membro) return responder(200, false, "Matrícula não encontrada.");
+    const recusa = recusaDaRecomendacao(membro);
+    if (recusa) return responder(422, false, recusa);
 
-  // sai direto como EMITIDA, com validade de 30 dias
-  const hoje = hojeBrasilia();   // o dia de Brasília: das 21h à meia-noite o servidor (UTC) já está no dia seguinte
-  const validade = somarDias(hoje, 30);
-  const declaracao = `Eu, ${nome}, solicito esta Carta de Recomendação diretamente pelo sistema (Reg. Art. 131 §1º).`;
-  const result = await pool.request()
-    .input("membroId", sql.Int, matricula)
-    .input("tipo", sql.NVarChar(30), tipo)
-    .input("destino", sql.NVarChar(150), destino || null)
-    .input("motivoSaida", sql.NVarChar(200), motivoSaida || null)
-    .input("solicitadoPor", sql.Int, matricula)
-    .input("declaracao", sql.NVarChar(500), declaracao)
-    .input("hoje", sql.Date, hoje)
-    .input("validade", sql.Date, validade)
-    .query(`INSERT INTO CartasTransito (MembroId, Tipo, Destino, MotivoSaida, SolicitadoPor, EmitidoPor, DeclaracaoCiencia, Status, DataConfirmacao, DataEmissao, DataValidade)
-            OUTPUT INSERTED.CartaId
-            VALUES (@membroId, @tipo, @destino, @motivoSaida, @solicitadoPor, @solicitadoPor, @declaracao, 'EMITIDA', SYSUTCDATETIME(), @hoje, @validade)`);
-  const cartaId = result.recordset[0].CartaId;
-  await registrarAuditoria({ tabela: "CartasTransito", registroId: Number(cartaId), acao: "Emitiu carta (autoatendimento)", usuarioId: Number(matricula), dadosDepois: { tipo, destino, validade } });
-  context.res = { status: 201, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ Carta emitida — já pode imprimir.", cartaId } };
+    // sai direto como EMITIDA, com validade de 30 dias
+    const hoje = hojeBrasilia();   // o dia de Brasília: das 21h à meia-noite o servidor (UTC) já está no dia seguinte
+    const situacao = codigoDaSituacao(membro);
+    const jaTirada = (await rq().input("id", sql.Int, matricula).input("hoje", sql.Date, hoje).input("situacao", sql.NVarChar(20), situacao)
+      .query(`SELECT TOP 1 CartaId FROM CartasTransito WHERE MembroId = @id AND Tipo = 'RECOMENDACAO' AND Status = 'EMITIDA' AND DataEmissao = @hoje AND SituacaoNaCarta = @situacao
+              ORDER BY CartaId DESC`)).recordset[0];
+    if (jaTirada) {
+      return { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ A sua carta de hoje já está na lista — pode imprimir.", cartaId: jaTirada.CartaId } };
+    }
+    const validade = somarDias(hoje, 30);
+    const result = await rq()
+      .input("membroId", sql.Int, matricula)
+      .input("tipo", sql.NVarChar(30), tipo)
+      .input("declaracao", sql.NVarChar(500), `Eu, ${membro.Nome}, solicito esta Carta de Recomendação diretamente pelo sistema (Reg. Art. 131 §1º).`)
+      .input("situacao", sql.NVarChar(20), situacao)
+      .input("hoje", sql.Date, hoje)
+      .input("validade", sql.Date, validade)
+      .query(`INSERT INTO CartasTransito (MembroId, Tipo, SolicitadoPor, EmitidoPor, DeclaracaoCiencia, SituacaoNaCarta, Status, DataConfirmacao, DataEmissao, DataValidade)
+              OUTPUT INSERTED.CartaId
+              VALUES (@membroId, @tipo, @membroId, @membroId, @declaracao, @situacao, 'EMITIDA', SYSUTCDATETIME(), @hoje, @validade)`);
+    const cartaId = result.recordset[0].CartaId;
+    // a situação não vai para a trilha: quem lê a trilha nem sempre pode ver a disciplina
+    await registrarAuditoriaNaTransacao(transacao, { tabela: "CartasTransito", registroId: Number(cartaId), acao: "Emitiu carta (autoatendimento)", usuarioId: matricula, dadosDepois: { tipo, validade } });
+    return { status: 201, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ Carta emitida — já pode imprimir.", cartaId } };
+  });
 };

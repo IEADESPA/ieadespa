@@ -4,10 +4,7 @@
   import { ponte, type ParteTrilha } from "../comum/ponte";
   import { tela } from "../comum/tela.svelte";
   import Pilulas from "../comum/Pilulas.svelte";
-  import EmConstrucao from "../comum/EmConstrucao.svelte";
-  import Cabecalho from "../comum/Cabecalho.svelte";
   import Estado from "../comum/Estado.svelte";
-  import Aviso from "../comum/Aviso.svelte";
   import { nav, ir, voltar, contadores, escopo, textoEscopo, lerContadores, cuidaDoCadastro, type Rota } from "./estado.svelte";
   import Painel from "./telas/Painel.svelte";
   // as outras telas vêm em pedaços próprios, baixados na primeira vez que a pessoa abre cada uma (a lista e a ficha já vêm logo depois do painel, com o
@@ -19,7 +16,9 @@
     repetidas: () => import("./telas/Repetidas.svelte"), juntar: () => import("./telas/Juntar.svelte"), senha: () => import("./telas/Senha.svelte"),
     carteirinhas: () => import("./carteirinhas/Carteirinhas.svelte"), editor: () => import("./carteirinhas/Editor.svelte"),
     importar: () => import("./telas/Importar.svelte"), completar: () => import("./telas/Completar.svelte"),
-    endereco: () => import("./telas/EnderecoMembro.svelte")
+    endereco: () => import("./telas/EnderecoMembro.svelte"),
+    saidas: () => import("./telas/Saidas.svelte"), pedirPorAlguem: () => import("./telas/PedirPorAlguem.svelte"),
+    pedidas: () => import("./telas/PedidasPelaSecretaria.svelte"), cartaDaSaida: () => import("./telas/CartaDaSaida.svelte")
   };
   onMount(() => {
     // logo depois do painel: a lista e a ficha (as próximas telas de quase todo mundo) já ficam no aparelho
@@ -59,7 +58,10 @@
       case "transferencias": partes.push({ rotulo: "Transferências" }); titulo = "Transferências"; break;
       case "transferir": partes.push(m("Transferências", { tela: "transferencias", aba: "chegando" }), { rotulo: "Novo pedido" }); titulo = "Transferência"; break;
       case "transferencia": partes.push(m("Transferências", { tela: "transferencias", aba: "chegando" }), { rotulo: nomeDaTela || "Pedido" }); titulo = "Pedido de transferência"; break;
-      case "desligamentos": partes.push({ rotulo: "Desligamentos" }); titulo = "Desligamentos"; break;
+      case "saidas": partes.push({ rotulo: "Saídas" }); titulo = ponte().sessao().nivel === "AREA" ? "Saídas da área" : "Saídas"; break;
+      case "pedirPorAlguem": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: "Pedir a carta por alguém" }); titulo = "Pedir a carta por alguém"; break;
+      case "pedidas": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: "Pedidas pela secretaria" }); titulo = "Pedidas pela secretaria"; break;
+      case "cartaDaSaida": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: nomeDaTela || "A carta" }); titulo = nomeDaTela ? `A carta de ${nomeDaTela.split(" ")[0]}` : "A carta"; break;
       case "repetidas": partes.push({ rotulo: "Fichas repetidas" }); titulo = "Fichas repetidas"; break;
       case "juntar": partes.push(m("Fichas repetidas", { tela: "repetidas", aba: "parecidas" }), { rotulo: nomeDaTela || "Juntar" }); titulo = "Juntar fichas"; break;
       case "sugestoes": partes.push({ rotulo: "Sugestões de alteração" }); titulo = "Sugestões"; break;
@@ -112,14 +114,10 @@
       {:else if nav.rota.tela === "completar"}{@const r = nav.rota}{#await telas.completar()}{@render esperando()}{:then m}<m.default matricula={r.matricula} congregacaoId={r.congregacaoId} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "repetidas"}{@const r = nav.rota}{#await telas.repetidas()}{@render esperando()}{:then m}<m.default aba={r.aba} celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "juntar"}{@const r = nav.rota}{#await telas.juntar()}{@render esperando()}{:then m}<m.default a={r.a} b={r.b} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
-      {:else if nav.rota.tela === "desligamentos"}
-        <div class="pilha">
-          {#if !tela.celular}<Cabecalho titulo="Desligamentos" sub="Quem sai do rol: a pedido, por falecimento ou pelo processo da Igreja" />{/if}
-          <!-- #118: a frase de hoje, até a saída do rol nova (#78) entrar; o caminho antigo saiu do menu. No topo, o que fazer até lá (decisões
-               dele de 04/12/2026): anotar e guardar só na secretaria da congregação; a baixa vem com a saída nova; a carta de mudança sai no papel -->
-          <Aviso tom="info"><strong>Até a saída nova:</strong> quando alguém sair do rol, anote a matrícula, o nome, a data e o motivo (sem CPF nem endereço) e guarde na secretaria da congregação; a baixa no sistema vem com a saída nova. A carta de mudança sai no papel, pela secretaria.</Aviso>
-          <EmConstrucao titulo="Desligamentos" texto="Ainda não dá para dar baixa pelo sistema de quem saiu do rol (a pedido, por falecimento ou pelo processo da Igreja). Esta tela já foi desenhada e aprovada e entra com a saída nova; até lá, a ficha continua no rol." />
-        </div>
+      {:else if nav.rota.tela === "saidas"}{#await telas.saidas()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "pedidas"}{#await telas.pedidas()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "pedirPorAlguem"}{@const r = nav.rota}{#await telas.pedirPorAlguem()}{@render esperando()}{:then m}<m.default membroId={r.membroId} celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "cartaDaSaida"}{@const r = nav.rota}{#await telas.cartaDaSaida()}{@render esperando()}{:then m}<m.default id={r.id} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "carteirinhas"}{@const r = nav.rota}{#await telas.carteirinhas()}{@render esperando()}{:then m}<m.default congregacaoId={r.congregacaoId} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "editor"}{@const r = nav.rota}{#await telas.editor()}{@render esperando()}{:then m}<m.default modeloId={r.modeloId} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {/if}
@@ -130,7 +128,6 @@
 <style>
   .membros { display: flex; flex-direction: column; min-height: 100%; }
   .tela { display: flex; flex-direction: column; gap: 14px; animation: aparece .18s ease-out; }
-  .pilha { display: flex; flex-direction: column; gap: 14px; }
   .celular .tela { padding: 16px; }
   .pilulas-topo { position: sticky; top: 0; z-index: 5; }
   @keyframes aparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

@@ -15,8 +15,9 @@
   import Icone from "../../comum/Icone.svelte";
   import Estado from "../../comum/Estado.svelte";
   import PapelDaCarta from "./PapelDaCarta.svelte";
+  import CartaNoCelular from "./CartaNoCelular.svelte";
   import { hojeIso } from "../arrolamento";
-  import { lerMinhasCartas, lerCarta, baixarCarta, type MinhasCartas, type Carta } from "./saida";
+  import { lerMinhasCartas, lerCarta, baixarCarta, imprimirCarta, type MinhasCartas, type Carta } from "./saida";
 
   let dados = $state<MinhasCartas | null>(null);
   let erro = $state("");
@@ -24,8 +25,6 @@
   let abrindo = $state(0);
   let baixando = $state(0);
   const hoje = dataBr(hojeIso());
-  const LARGURA_PAPEL = 420;
-  let larguraCel = $state(0);
 
   async function carregar(): Promise<void> {
     erro = "";
@@ -50,31 +49,9 @@
     baixando = 0;
     if (falha) ponte().avisar(falha, "erro");
   }
-  // imprimir: o PDF num quadro escondido, e a impressão do navegador
   async function imprimir(c: Carta): Promise<void> {
-    const p = ponte();
-    let res: Response;
-    try { res = await p.pedir(`${p.apiBase}/minhas-cartas/${c.saidaId}?matricula=${encodeURIComponent(p.sessao().matricula)}&formato=pdf`); } catch { p.avisar("Não deu para imprimir agora. Confira a internet e tente de novo.", "erro"); return; }
-    if (!res.ok) { p.avisar("Não deu para imprimir agora. Tente de novo.", "erro"); return; }
-    const url = URL.createObjectURL(await res.blob());
-    const quadro = document.createElement("iframe");
-    quadro.style.position = "fixed"; quadro.style.width = "0"; quadro.style.height = "0"; quadro.style.border = "0";
-    quadro.src = url;
-    quadro.onload = () => { try { quadro.contentWindow?.print(); } catch { window.open(url, "_blank", "noopener"); } setTimeout(() => { quadro.remove(); URL.revokeObjectURL(url); }, 60000); };
-    document.body.appendChild(quadro);
-  }
-  // compartilhar (celular): o arquivo pelo compartilhar do aparelho; sem ele, baixa
-  async function compartilhar(c: Carta): Promise<void> {
-    const p = ponte();
-    let res: Response;
-    try { res = await p.pedir(`${p.apiBase}/minhas-cartas/${c.saidaId}?matricula=${encodeURIComponent(p.sessao().matricula)}&formato=pdf`); } catch { p.avisar("Não deu para compartilhar agora. Confira a internet e tente de novo.", "erro"); return; }
-    if (!res.ok) { p.avisar("Não deu para compartilhar agora. Tente de novo.", "erro"); return; }
-    const arquivo = new File([await res.blob()], c.arquivo, { type: "application/pdf" });
-    if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-      try { await navigator.share({ files: [arquivo], title: `Carta de mudança · ${c.nome}` }); } catch { /* a pessoa desistiu */ }
-    } else {
-      await baixar(c.saidaId, c.arquivo);
-    }
+    const falha = await imprimirCarta(c.saidaId, c.arquivo);
+    if (falha) ponte().avisar(falha, "erro");
   }
 
   // o caminho do topo: "Minhas cartas" e, com uma carta aberta, o ← de volta para a lista
@@ -101,14 +78,7 @@
   {#if aberta}
     {@const c = aberta}
     {#if tela.celular}
-      <div class="arquivo-cel">
-        <strong>{c.arquivo}</strong>
-        <button type="button" class="link" onclick={() => baixar(c.saidaId, c.arquivo)}>Baixar</button>
-        <span aria-hidden="true">·</span>
-        <button type="button" class="link" onclick={() => compartilhar(c)}>Compartilhar</button>
-      </div>
-      <!-- o papel do celular é o mesmo do notebook, encolhido para caber na largura (como no desenho: a carta inteira à vista) -->
-      <div class="papel-cel" bind:clientWidth={larguraCel}><div class="papel-encolhido" style:zoom={larguraCel ? larguraCel / LARGURA_PAPEL : 1}><PapelDaCarta carta={c} /></div></div>
+      <CartaNoCelular carta={c} />
     {:else}
       <div class="carta-aberta">
         <PapelDaCarta carta={c} />
@@ -200,7 +170,7 @@
   .nome strong { font-size: 13.5px; font-weight: 700; color: var(--sv-titulo); }
   .nome span { font-size: 11.5px; color: var(--sv-suave); }
   .nome:hover strong { text-decoration: underline; }
-  .baixar, .link { flex: none; background: none; border: 0; padding: 8px 0; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); cursor: pointer; white-space: nowrap; }
+  .baixar { flex: none; background: none; border: 0; padding: 8px 0; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); cursor: pointer; white-space: nowrap; }
   .baixar { min-height: 44px; }
   .nota { margin: 0; font-size: 12px; color: var(--sv-suave); line-height: 1.4; }
   .passos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -213,9 +183,4 @@
   .fatos dt { color: var(--sv-suave); }
   .fatos dd { margin: 0; font-weight: 700; color: var(--sv-titulo); }
   .botoes { display: flex; gap: 10px; margin-top: 8px; }
-  .arquivo-cel { display: flex; align-items: center; gap: 8px; }
-  .arquivo-cel strong { flex: 1; min-width: 0; font-size: 13px; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .arquivo-cel span { color: var(--sv-suave); }
-  .papel-cel { box-shadow: 0 2px 10px rgba(0, 0, 0, .18); border-radius: 6px; overflow: hidden; }
-  .papel-encolhido { width: 420px; }
 </style>

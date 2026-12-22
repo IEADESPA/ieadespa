@@ -21,7 +21,11 @@ export type Rota =
   | { readonly tela: "transferencias"; readonly aba: AbaTransferencias }
   | { readonly tela: "transferir"; readonly membroId: number | null }
   | { readonly tela: "transferencia"; readonly id: number }
-  | { readonly tela: "desligamentos" }
+  // as saídas do rol (#78, r29-saida e r31): a lista do mês, o pedido da secretaria por alguém, quem pediu (a Geral) e a carta de uma saída
+  | { readonly tela: "saidas" }
+  | { readonly tela: "pedirPorAlguem"; readonly membroId: number | null }
+  | { readonly tela: "pedidas" }
+  | { readonly tela: "cartaDaSaida"; readonly id: number }
   | { readonly tela: "repetidas"; readonly aba: AbaRepetidas }
   | { readonly tela: "juntar"; readonly a: number; readonly b: number }
   | { readonly tela: "sugestoes" }
@@ -38,7 +42,7 @@ export type Rota =
   | { readonly tela: "senha"; readonly id: number };
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
-const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "sugestoes", "importar"] as const;
+const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "saidas", "pedidas", "sugestoes", "importar"] as const;
 const SECOES: readonly SecaoFicha[] = ["resumo", "dados", "familia", "vida", "cargos", "ministerios", "assembleia", "documentos", "alteracoes"];
 /** a rota que chega de FORA (a casca, a busca do alto): só telas conhecidas, com ids inteiros; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -46,12 +50,14 @@ export function lerRota(x: unknown): Rota | null {
   const o = x as Record<string, unknown>;
   const tela = o.tela;
   if ((TELAS_SIMPLES as readonly unknown[]).includes(tela)) return { tela: tela as (typeof TELAS_SIMPLES)[number] };
+  if (tela === "desligamentos") return { tela: "saidas" };   // o nome antigo da tela
+  if (tela === "pedirPorAlguem") return { tela, membroId: inteiro(o.membroId) };
   if (tela === "ficha") { const id = inteiro(o.id); return id ? { tela, id, secao: SECOES.includes(o.secao as SecaoFicha) ? (o.secao as SecaoFicha) : "resumo" } : null; }
   if (tela === "endereco") { const id = inteiro(o.id); return id ? { tela, id } : null; }
   if (tela === "transferencias") return { tela, aba: o.aba === "saindo" || o.aba === "concluidos" || o.aba === "paradas" || o.aba === "andamento" ? o.aba : "chegando" };
   if (tela === "repetidas") return { tela, aba: ABAS_REPETIDAS.includes(o.aba as AbaRepetidas) ? (o.aba as AbaRepetidas) : "parecidas" };
   if (tela === "transferir") return { tela, membroId: inteiro(o.membroId) };
-  if (tela === "transferencia" || tela === "senha") { const id = inteiro(o.id); return id ? { tela, id } : null; }
+  if (tela === "transferencia" || tela === "senha" || tela === "cartaDaSaida") { const id = inteiro(o.id); return id ? { tela, id } : null; }
   if (tela === "carteirinhas") return { tela, congregacaoId: inteiro(o.congregacaoId) };
   if (tela === "editor") { const id = inteiro(o.modeloId); return id ? { tela, modeloId: id } : null; }
   if (tela === "completar") {
@@ -62,7 +68,7 @@ export function lerRota(x: unknown): Rota | null {
   return null;
 }
 
-export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transferencias" | "desligamentos" | "repetidas" | "sugestoes" | "carteirinhas" | "importar";
+export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transferencias" | "saidas" | "repetidas" | "sugestoes" | "carteirinhas" | "importar";
 
 /** a qual item do menu cada tela pertence (o item marcado e o caminho do topo) */
 export function itemDoMenu(r: Rota): ChaveMenu {
@@ -70,6 +76,7 @@ export function itemDoMenu(r: Rota): ChaveMenu {
     case "ficha": case "completar": case "endereco": case "senha": return "pessoas";
     case "rapido": return "fila";
     case "transferir": case "transferencia": return "transferencias";
+    case "pedirPorAlguem": case "pedidas": case "cartaDaSaida": return "saidas";
     case "juntar": return "repetidas";
     case "editor": return "carteirinhas";
     default: return r.tela;

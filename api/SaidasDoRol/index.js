@@ -14,7 +14,7 @@ const auth = require("../shared/auth");
 const saidaRol = require("../shared/saidaRol");
 const depois = require("../shared/saidaRolDepois");
 const secretaria = require("../shared/saidasSecretaria");
-const { cartaParaATela, pdfDaCarta } = require("../shared/cartaEntrega");
+const { cartaParaATela, pdfDaCarta, lerConteudo } = require("../shared/cartaEntrega");
 const { pessoaAlcancavel } = require("../shared/escopoRotas");
 const { hojeBrasilia, minutoBrasilia } = require("../shared/dataBrasilia");
 const { dataBr } = require("../shared/saidaMembro");
@@ -75,7 +75,7 @@ module.exports = async function (context, req) {
     const visaoDisciplina = auth.visaoDaPermissao(auth.exigirLogin(req, context), "disciplina");
     return json(context, 200, { sucesso: true, hoje, ...(await secretaria.lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina })) });
   }
-  if (acao === "pedidas") return json(context, 200, { sucesso: true, hoje, mes, itens: await secretaria.lerPedidasNoMes(pool, sql, visao, { mes }) });
+  if (acao === "pedidas") return json(context, 200, { sucesso: true, hoje, mes, itens: await secretaria.lerPedidasNoMes(pool, sql, visao, { mes, hoje }) });
   if (acao === "previa") {
     const alvo = await pessoaAlcancavel(pool, visao, idBruto);
     if (!alvo) return json(context, 200, NAO_ENCONTRADA);
@@ -89,5 +89,7 @@ module.exports = async function (context, req) {
   const linha = saidaId ? await secretaria.lerCartaDaSecretaria(pool, sql, visao, { saidaId: Number(saidaId), hoje }) : null;
   if (!linha) return json(context, 404, CARTA_NAO_ENCONTRADA);
   if (String(query.formato || "").toLowerCase() === "pdf") { context.res = await pdfDaCarta(linha); return; }
-  return json(context, 200, { sucesso: true, ...cartaParaATela(linha) });
+  const { pedido } = lerConteudo(linha);
+  return json(context, 200, { sucesso: true, ...cartaParaATela(linha),
+    pedida: { por: secretaria.pedidaPor(pedido), quando: linha.Quando, pelaSecretaria: !!pedido && pedido.como === "SECRETARIA" } });
 };

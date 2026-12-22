@@ -27,6 +27,12 @@ function quemPediu(nome, onde) {
   return lugar ? `${nome} · ${lugar}` : nome;
 }
 
+/** quem pediu esta carta, para quem imprime (r31-carta, "Pedida por"): "Débora Lima, secretaria de Vila Nova" */
+function pedidaPor(pedido) {
+  if (!pedido || pedido.como === "PROPRIO") return "a própria pessoa, pelo aplicativo";
+  return [pedido.por, pedido.onde || "pelo aplicativo"].filter(Boolean).join(", ");
+}
+
 /** como a pessoa saiu: { como, texto, sub } (como: APLICATIVO, JUNTO, SECRETARIA, ABANDONO, FALECIMENTO ou OUTRA) */
 function comoSaiu(l, { disciplina }) {
   if (l.Status === "FALECIDO") return { como: "FALECIMENTO", texto: "faleceu", sub: "a ficha fica guardada" };
@@ -65,7 +71,7 @@ async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = n
   const pedido = pool.request().input("ini", sql.Date, `${mes}-01`);
   const escopo = await condicaoSqlEscopoPessoa(pool, visao, pedido, "m.CongregacaoId", "e.Nome");
   const linhas = escopo === "" ? [] : (await pedido.query(`
-    SELECT m.MembroId, m.Nome, m.Status, m.MotivoSaida, CONVERT(char(10), m.DataSaida, 23) AS Dia, CONVERT(char(10), m.DataNascimento, 23) AS Nascimento,
+    SELECT m.MembroId, m.Nome, m.Sexo, m.Status, m.MotivoSaida, CONVERT(char(10), m.DataSaida, 23) AS Dia, CONVERT(char(10), m.DataNascimento, 23) AS Nascimento,
            c.Nome AS Congregacao, a.Nome AS Area, s.SaidaId, s.PedidoComo, s.JuntoComSaidaId, s.Conteudo, pai.PedidoComo AS PaiPedidoComo, mp.Sexo AS SexoDoPai,
            (SELECT COUNT(*) FROM SaidasDoRol f WHERE f.JuntoComSaidaId = s.SaidaId) AS Filhos
       FROM MembroReferencia m
@@ -81,26 +87,31 @@ async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = n
   const itens = linhas.map((l) => {
     const temCarta = !!l.Conteudo && !cartaVencida(l.Dia, hoje);
     const conteudo = temCarta && l.PedidoComo !== "RESPONSAVEL" ? lerJson(l.Conteudo) : null;
-    for (const cargo of (conteudo && conteudo.historico && conteudo.historico.cargos) || []) if (cargo.ativo) vagos.push({ cargo: cargo.nome, de: l.Nome, congregacao: l.Congregacao });
-    return { membroId: l.MembroId, nome: l.Nome, congregacao: l.Congregacao || null, area: l.Area || null, dia: l.Dia,
+    for (const cargo of (conteudo && conteudo.historico && conteudo.historico.cargos) || []) if (cargo.ativo) vagos.push({ cargo: cargo.nome, de: l.Nome, congregacao: l.Congregacao, dia: l.Dia });
+    return { membroId: l.MembroId, nome: l.Nome, sexo: l.Sexo || null, congregacao: l.Congregacao || null, area: l.Area || null, dia: l.Dia,
       ...comoSaiu(l, { disciplina: disciplina && auth.estaNoEscopo(visaoDisciplina, l.Congregacao) }),
       pelaSecretaria: (l.PaiPedidoComo || l.PedidoComo) === "SECRETARIA", cartaId: temCarta ? l.SaidaId : null };
   });
   const numeros = contar(itens, { disciplina });
-  if (!ehGeral(visao)) return { mes, numeros, itens, vagos };
+  if (!ehGeral(visao)) {
+    // as congregações de quem olha, para o título ("Saídas da Área 2") e o filtro da área
+    const congregacoes = ((await pool.request().query("SELECT c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY c.Nome")).recordset || [])
+      .filter((c) => auth.estaNoEscopo(visao, c.Nome)).map((c) => ({ nome: c.Nome, area: c.Area || null }));
+    return { mes, numeros, itens, vagos, congregacoes };
+  }
   const porArea = new Map();
   for (const i of itens) { const k = i.area || "Sem área"; porArea.set(k, [...(porArea.get(k) || []), i]); }
   const areas = [...porArea].map(([nome, lista]) => ({ nome, ...contar(lista, { disciplina }) })).sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR", { numeric: true }));
   return { mes, numeros, areas };
 }
 
-/** as cartas pedidas pela secretaria no mês ("Ver quem pediu"): quem saiu, para onde, quem pediu, quando e para onde foi o aviso */
-async function lerPedidasNoMes(pool, sql, visao, { mes }) {
+/** as cartas pedidas pela secretaria no mês ("Ver quem pediu"): quem saiu, para onde, quem pediu, quando, para onde foi o aviso e a carta, se ainda abre */
+async function lerPedidasNoMes(pool, sql, visao, { mes, hoje }) {
   const pedido = pool.request().input("ini", sql.Date, `${mes}-01`);
   const escopo = await condicaoSqlEscopoPessoa(pool, visao, pedido, "m.CongregacaoId", "e.Nome");
   if (escopo === "") return [];
   const r = await pedido.query(`
-    SELECT s.SaidaId, m.Nome, c.Nome AS Congregacao, a.Nome AS Area, s.DestinoCidade, q.Nome AS PedidaPor, s.Conteudo, s.AvisoPorEmail,
+    SELECT s.SaidaId, m.Nome, c.Nome AS Congregacao, a.Nome AS Area, s.DestinoCidade, q.Nome AS PedidaPor, s.Conteudo, s.AvisoPorEmail, s.VoltouEm, CONVERT(char(10), s.DiaSaida, 23) AS Dia,
            CONVERT(varchar(16), ${relogioBrasiliaSql("s.SaiuEm")}, 120) AS Quando
       FROM SaidasDoRol s
       JOIN MembroReferencia m ON m.MembroId = s.MembroId
@@ -113,7 +124,8 @@ async function lerPedidasNoMes(pool, sql, visao, { mes }) {
   return (r.recordset || []).map((l) => {
     const c = l.Conteudo ? lerJson(l.Conteudo) : null;
     return { saidaId: l.SaidaId, nome: l.Nome, congregacao: l.Congregacao || null, area: l.Area || null, cidade: l.DestinoCidade || null,
-      pedidaPor: quemPediu(l.PedidaPor, c && c.pedido && c.pedido.onde), quando: l.Quando, aviso: l.AvisoPorEmail === true ? "EMAIL" : l.AvisoPorEmail === false ? "NAO_SAIU" : "SEM_EMAIL" };
+      pedidaPor: quemPediu(l.PedidaPor, c && c.pedido && c.pedido.onde), quando: l.Quando, aviso: l.AvisoPorEmail === true ? "EMAIL" : l.AvisoPorEmail === false ? "NAO_SAIU" : "SEM_EMAIL",
+      cartaId: l.Conteudo && !l.VoltouEm && !cartaVencida(l.Dia, hoje) ? l.SaidaId : null };
   });
 }
 
@@ -123,7 +135,8 @@ async function lerCartaDaSecretaria(pool, sql, visao, { saidaId, hoje }) {
   const escopo = await condicaoSqlEscopoPessoa(pool, visao, pedido, "m.CongregacaoId", "e.Nome");
   if (escopo === "") return null;
   const r = await pedido.query(`
-    SELECT s.SaidaId, s.MembroId, s.Protocolo, s.ImpressaoDigital, s.Conteudo, CONVERT(char(10), s.DiaSaida, 23) AS DiaSaida
+    SELECT s.SaidaId, s.MembroId, s.Protocolo, s.ImpressaoDigital, s.Conteudo, CONVERT(char(10), s.DiaSaida, 23) AS DiaSaida,
+           CONVERT(varchar(16), ${relogioBrasiliaSql("s.SaiuEm")}, 120) AS Quando
       FROM SaidasDoRol s
       JOIN MembroReferencia m ON m.MembroId = s.MembroId
       LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
@@ -132,4 +145,4 @@ async function lerCartaDaSecretaria(pool, sql, visao, { saidaId, hoje }) {
   return l && !cartaVencida(l.DiaSaida, hoje) ? l : null;
 }
 
-module.exports = { mesValido, ondePede, quemPediu, comoSaiu, contar, lerSaidasDoMes, lerPedidasNoMes, lerCartaDaSecretaria };
+module.exports = { mesValido, ondePede, quemPediu, pedidaPor, comoSaiu, contar, lerSaidasDoMes, lerPedidasNoMes, lerCartaDaSecretaria };

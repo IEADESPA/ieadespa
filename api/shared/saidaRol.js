@@ -73,7 +73,8 @@ function filhosPedidos(lista) {
 async function lerFicha(executor, membroId, { travar = false } = {}) {
   const dica = travar ? "WITH (UPDLOCK, HOLDLOCK)" : "";
   const r = await executor.request().input("id", sql.Int, membroId)
-    .query(`SELECT m.MembroId, m.Nome, m.Sexo, m.Status, m.CongregacaoId, m.CargoMinisterial, m.Email
+    .query(`SELECT m.MembroId, m.Nome, m.Sexo, m.Status, m.CongregacaoId, m.CargoMinisterial, m.Email,
+                   (SELECT d.Nome FROM Departamentos d WHERE d.DepartamentoId = m.DepartamentoId) AS Departamento
             FROM MembroReferencia m ${dica} WHERE m.MembroId = @id;
             SELECT COUNT(*) AS N FROM CredenciaisEclesiasticas WHERE MembroId = @id AND Situacao = N'VALIDA';
             SELECT COUNT(*) AS N FROM SaidasDoRol WHERE MembroId = @id AND VoltouEm IS NULL`);
@@ -81,7 +82,7 @@ async function lerFicha(executor, membroId, { travar = false } = {}) {
   const f = (rs[0] || [])[0];
   if (!f) return null;
   return { membroId: f.MembroId, nome: f.Nome, sexo: f.Sexo || null, status: f.Status, congregacaoId: f.CongregacaoId, cargoMinisterial: f.CargoMinisterial || null,
-    email: f.Email || null, credencial: Number(((rs[1] || [])[0] || {}).N) > 0, saidaAberta: Number(((rs[2] || [])[0] || {}).N) > 0 };
+    email: f.Email || null, departamento: f.Departamento || null, credencial: Number(((rs[1] || [])[0] || {}).N) > 0, saidaAberta: Number(((rs[2] || [])[0] || {}).N) > 0 };
 }
 const jaSaiu = (ficha) => SAIU_DO_ROL.includes(ficha.status) || ficha.saidaAberta;
 const rotuloDaFuncao = (cargo) => (cargo && cargo !== "MEMBRO" ? ROTULO_CARGO[cargo] || cargo : null);
@@ -101,6 +102,7 @@ async function lerPrevia(pool, membroId, dia, { pelaSecretaria = false } = {}) {
   return {
     ok: true,
     pessoa: { membroId: ficha.membroId, nome: ficha.nome, sexo: ficha.sexo, congregacaoId: ficha.congregacaoId, congregacao: fontes.membro.congregacao, area: fontes.membro.area,
+      departamento: ficha.departamento,
       idade: saidaMembro.idadeNoDia(fontes.membro.nascimento, dia) },
     situacao: { ...conteudo.situacao, rotulo: rotuloDaSituacao(conteudo.situacao, ficha.sexo) },
     filhos: familia.filhos.map((f) => ({ membroId: f.membroId, nome: f.nome, sexo: f.sexo, idade: saidaMembro.idadeNoDia(f.nascimento, dia),

@@ -4,6 +4,8 @@
 // baixada só quando a pessoa escreve no campo.
 import { ponte } from "../../comum/ponte";
 import { pedir, qs, type Resultado } from "../../comum/api";
+import type { TomChip } from "../../comum/tipos";
+import { corDoDepartamento } from "../arrolamento";
 
 export type Sexo = "M" | "F" | null;
 
@@ -29,7 +31,7 @@ export interface HistoricoDaCarta {
 
 export interface Previa {
   readonly pessoa: { readonly membroId: number; readonly nome: string; readonly sexo: Sexo; readonly congregacao: string | null; readonly area: string | null;
-    readonly idade: number | null };
+    readonly idade: number | null; readonly departamento?: string | null };
   readonly situacao: { readonly codigo: string; readonly rotulo: string };
   readonly filhos: readonly FilhoDaSaida[];
   readonly conjuge: { readonly nome: string; readonly sexo: Sexo } | null;
@@ -123,15 +125,24 @@ export const lerMinhasCartas = (): Promise<Resultado<MinhasCartas>> => pedir<Min
 
 export const lerCarta = (saidaId: number): Promise<Resultado<Carta>> => pedir<Carta>(`/minhas-cartas/${saidaId}` + qs({ matricula: matricula() }));
 
-/** baixa o PDF da carta pelo fetch autenticado da casca (um link solto iria sem a sessão); devolve "" ou a mensagem da falha */
-export async function baixarCarta(saidaId: number, arquivo: string): Promise<string> {
+/** a porta da carta: a de quem saiu ("Minhas cartas") ou a da secretaria (a lista das saídas) */
+export type Porta = "membro" | "secretaria";
+const SEM_CARTA = "Não deu para abrir a carta agora. Confira a internet e tente de novo.";
+/** o PDF da carta pelo fetch autenticado da casca (um link solto iria sem a sessão); null se não veio */
+async function pdfDaCarta(saidaId: number, porta: Porta): Promise<Blob | null> {
   const p = ponte();
-  let res: Response;
-  try { res = await p.pedir(p.apiBase + `/minhas-cartas/${saidaId}` + qs({ matricula: matricula(), formato: "pdf" })); } catch {
-    return "Não deu para baixar a carta agora. Confira a internet e tente de novo.";
-  }
-  if (!res.ok) return "Não deu para baixar a carta agora. Tente de novo.";
-  const url = URL.createObjectURL(await res.blob());
+  const caminho = porta === "secretaria" ? `/saidas-do-rol/carta/${saidaId}` + qs({ formato: "pdf" })
+    : `/minhas-cartas/${saidaId}` + qs({ matricula: matricula(), formato: "pdf" });
+  try {
+    const res = await p.pedir(p.apiBase + caminho);
+    return res.ok ? await res.blob() : null;
+  } catch { return null; }
+}
+/** baixa o PDF; devolve "" ou a mensagem da falha */
+export async function baixarCarta(saidaId: number, arquivo: string, porta: Porta = "membro"): Promise<string> {
+  const pdf = await pdfDaCarta(saidaId, porta);
+  if (!pdf) return SEM_CARTA;
+  const url = URL.createObjectURL(pdf);
   const a = document.createElement("a");
   a.href = url;
   a.download = arquivo;
@@ -139,6 +150,23 @@ export async function baixarCarta(saidaId: number, arquivo: string): Promise<str
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return "";
+}
+/** abre o PDF numa aba nova, com o imprimir do navegador (a CSP não deixa o PDF num quadro da página); se o navegador não abrir a aba, baixa */
+export async function imprimirCarta(saidaId: number, arquivo: string, porta: Porta = "membro"): Promise<string> {
+  const pdf = await pdfDaCarta(saidaId, porta);
+  if (!pdf) return SEM_CARTA;
+  const url = URL.createObjectURL(pdf);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return window.open(url, "_blank") ? "" : baixarCarta(saidaId, arquivo, porta);
+}
+/** compartilha o arquivo pelo celular; sem o compartilhar do aparelho, baixa */
+export async function compartilharCarta(saidaId: number, arquivo: string, nome: string, porta: Porta = "membro"): Promise<string> {
+  const pdf = await pdfDaCarta(saidaId, porta);
+  if (!pdf) return SEM_CARTA;
+  const f = new File([pdf], arquivo, { type: "application/pdf" });
+  if (!navigator.canShare?.({ files: [f] })) return baixarCarta(saidaId, arquivo, porta);
+  try { await navigator.share({ files: [f], title: `Carta de mudança · ${nome}` }); } catch { /* a pessoa desistiu */ }
   return "";
 }
 
@@ -211,6 +239,12 @@ export function subDaPessoa(pr: Previa): string {
 /** a linha de baixo do filho (r29: "filha · 15 anos · congregada") */
 export const subDoFilho = (f: FilhoDaSaida): string =>
   [f.sexo === "F" ? "filha" : "filho", f.idade !== null ? `${f.idade} anos` : "", f.situacao ?? ""].filter(Boolean).join(" · ");
+
+/** a cor do círculo de iniciais pelo departamento da idade (r28: Crianças, Adolescentes, Varões ou Senhoras) */
+export const corDaIdade = (idade: number | null, sexo: Sexo): string =>
+  corDoDepartamento(idade !== null && idade < 12 ? "Crianças" : idade !== null && idade < 18 ? "Adolescentes" : sexo === "F" ? "Senhoras" : "Varões");
+
+export const tomDaSituacao = (codigo: string): TomChip => (codigo === "COMUNHAO" ? "verde" : codigo === "PAZ" ? "info" : "atrasado");
 
 export type Linha = readonly [icone: string, texto: string];
 

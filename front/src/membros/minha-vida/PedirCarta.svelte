@@ -15,31 +15,24 @@
   import Icone from "../../comum/Icone.svelte";
   import Avatar from "../../comum/Avatar.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import type { TomChip } from "../../comum/tipos";
-  import { corDoDepartamento } from "../arrolamento";
+  import CampoCidade from "./CampoCidade.svelte";
+  import FilhosDaSaida from "./FilhosDaSaida.svelte";
   import {
-    lerPrevia, sair, buscarCidades, cidadeEscolhida, fatosDaPrevia, subDaPessoa, subDoFilho, oQueAconteceNaHora, oQueVemDepois, quemSai, comArtigo,
+    lerPrevia, sair, fatosDaPrevia, subDaPessoa, corDaIdade, tomDaSituacao, oQueAconteceNaHora, oQueVemDepois, quemSai, comArtigo,
     type Previa, type Sexo, type Linha
   } from "./saida";
 
   const PASSOS = [["Para onde e quem vai", "a cidade e os filhos"], ["Conferir e confirmar", "vale na hora"], ["As cartas prontas", "em PDF"]] as const;
-  const MENSAGEM_DESTINO = "Escolha a cidade e o estado da lista (por exemplo, Marabá - PA), sem o nome da igreja. Em branco, fica Parauapebas - PA.";
 
   let previa = $state<Previa | null>(null);
   let erro = $state("");
   let passo = $state<1 | 2>(1);
-  // a cidade: escreve, a lista mostra as 4 primeiras que começam assim, e escolhe
   let cidade = $state("");
-  let sugestoes = $state<readonly string[]>([]);
-  let ativa = $state(-1);
-  let listaAberta = $state(false);
-  let erroCidade = $state("");
-  let pedidoBusca = 0;
+  let campoCidade = $state<CampoCidade | null>(null);
   let marcados = $state<readonly number[]>([]);
   let senha = $state("");
   let enviando = $state(false);
   let erroSair = $state("");
-  const ID_LISTA = "lista-cidades-carta";
 
   async function carregar(): Promise<void> {
     erro = "";
@@ -66,44 +59,8 @@
     document.querySelector(".conteudo")?.scrollTo?.({ top: 0 });
   }
 
-  async function escrever(v: string): Promise<void> {
-    cidade = v;
-    erroCidade = "";
-    const meu = ++pedidoBusca;
-    let achadas: readonly string[] = [];
-    try { achadas = await buscarCidades(v, 4); } catch { achadas = []; }
-    if (meu !== pedidoBusca) return;
-    sugestoes = achadas;
-    ativa = achadas.length ? 0 : -1;
-    listaAberta = achadas.length > 0;
-  }
-  function escolher(c: string): void {
-    cidade = c;
-    pedidoBusca++;
-    sugestoes = [];
-    listaAberta = false;
-    erroCidade = "";
-  }
-  function teclar(e: KeyboardEvent): void {
-    if (!listaAberta || !sugestoes.length) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); ativa = (ativa + 1) % sugestoes.length; }
-    else if (e.key === "ArrowUp") { e.preventDefault(); ativa = (ativa - 1 + sugestoes.length) % sugestoes.length; }
-    else if (e.key === "Enter" && ativa >= 0) { e.preventDefault(); escolher(sugestoes[ativa] ?? cidade); }
-    else if (e.key === "Escape") listaAberta = false;
-  }
-  // o pedaço que a pessoa escreveu, em negrito (r31: "<strong>Mara</strong>bá - PA")
-  const escrito = $derived(cidade.trim().length);
-
-  function marcar(id: number): void {
-    marcados = marcados.includes(id) ? marcados.filter((x) => x !== id) : [...marcados, id];
-  }
-
   async function continuar(): Promise<void> {
-    let c: string | null;
-    try { c = await cidadeEscolhida(cidade); } catch { erroCidade = "Não deu para conferir a cidade agora. Confira a internet e tente de novo."; return; }
-    if (c === null) { erroCidade = MENSAGEM_DESTINO; return; }
-    cidade = c;
-    listaAberta = false;
+    if ((await campoCidade?.conferir()) == null) return;
     irPasso(2);
   }
 
@@ -120,10 +77,6 @@
     else p.avisar("Pronto: você saiu. Entre de novo para baixar as cartas.", "sucesso");
   }
 
-  // a cor do círculo de iniciais pelo departamento da idade (r28: Crianças, Adolescentes, Varões ou Senhoras)
-  const corDaIdade = (idade: number | null, sexo: Sexo): string =>
-    corDoDepartamento(idade !== null && idade < 12 ? "Crianças" : idade !== null && idade < 18 ? "Adolescentes" : sexo === "F" ? "Senhoras" : "Varões");
-  const tomDaSituacao = (codigo: string): TomChip => (codigo === "COMUNHAO" ? "verde" : codigo === "PAZ" ? "info" : "atrasado");
   const conjugeArtigo = (s: Sexo): { art: string; ela: string; dela: string; quem: string } =>
     s === "M" ? { art: "O", ela: "ele", dela: "dele", quem: "seu marido" } : { art: "A", ela: "ela", dela: "dela", quem: "sua esposa" };
 </script>
@@ -136,46 +89,16 @@
   </ul>
 {/snippet}
 
-{#snippet campoCidade()}
-  <div class="campo-cidade">
-    <label for="cidade-da-carta">Para qual cidade você vai?{#if !celular}<span class="nota-rot">{" · cidade e estado"}</span>{/if}</label>
-    <div class="caixa-cidade" class:erro={!!erroCidade}>
-      <Icone nome="mapa" tam={16} traco={2} />
-      <input id="cidade-da-carta" type="text" role="combobox" autocomplete="off" spellcheck="false" placeholder="Parauapebas - PA" value={cidade}
-        aria-autocomplete="list" aria-expanded={listaAberta} aria-controls={ID_LISTA} aria-activedescendant={listaAberta && ativa >= 0 ? `${ID_LISTA}-${ativa}` : undefined}
-        aria-invalid={erroCidade ? true : undefined} aria-describedby="cidade-da-carta-nota"
-        oninput={(e) => void escrever((e.currentTarget as HTMLInputElement).value)} onkeydown={teclar} onblur={() => (listaAberta = false)} />
-    </div>
-    {#if listaAberta}
-      <ul class="lista" id={ID_LISTA} role="listbox" aria-label="Cidades">
-        {#each sugestoes as c, i (c)}
-          <li id="{ID_LISTA}-{i}" role="option" aria-selected={i === ativa} class:ativa={i === ativa}
-            onmousedown={(e) => { e.preventDefault(); escolher(c); }} onmouseenter={() => (ativa = i)}>
-            <Icone nome="mapa" tam={15} traco={2} /><span><strong>{c.slice(0, escrito)}</strong>{c.slice(escrito)}</span>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </div>
-  <p class="nota" id="cidade-da-carta-nota" class:erro-texto={!!erroCidade} role={erroCidade ? "alert" : undefined}>
-    {erroCidade || (celular ? "Só a cidade, sem o nome da igreja. Em branco, fica Parauapebas - PA." : "Só a cidade e o estado, sem o nome da igreja. Se deixar em branco, fica Parauapebas - PA.")}
-  </p>
+{#snippet onde()}
+  <CampoCidade bind:this={campoCidade} bind:cidade rotulo="Para qual cidade você vai?" {celular}
+    nota={celular ? "Só a cidade, sem o nome da igreja. Em branco, fica Parauapebas - PA." : "Só a cidade e o estado, sem o nome da igreja. Se deixar em branco, fica Parauapebas - PA."} />
 {/snippet}
 
 {#snippet quemVai(pr: Previa)}
   {#if pr.filhos.length || pr.conjuge}
     <Cartao titulo="Quem sai com você" pad={celular ? "justo" : "normal"}>
       {#if pr.filhos.length}
-        <div class="pessoas">
-          {#each pr.filhos as f, i (f.membroId)}
-            <label class="pessoa" class:primeira={i === 0}>
-              <Avatar nome={f.nome} tam={celular ? 30 : 32} cor={corDaIdade(f.idade, f.sexo)} />
-              <span class="quem"><strong>{f.nome}</strong><small>{subDoFilho(f)}</small></span>
-              <input type="checkbox" class="escondido" checked={marcados.includes(f.membroId)} onchange={() => marcar(f.membroId)} />
-              <span class="caixa" class:marcada={marcados.includes(f.membroId)} aria-hidden="true">{#if marcados.includes(f.membroId)}<Icone nome="check" tam={13} traco={3} />{/if}</span>
-            </label>
-          {/each}
-        </div>
+        <FilhosDaSaida filhos={pr.filhos} bind:marcados {celular} />
         <p class="nota">{celular ? "Só os filhos com menos de 18 anos. Cada um ganha a carta dele." : "Só os filhos com menos de 18 anos. Cada um ganha a carta dele, com o histórico dele."}</p>
       {/if}
       {#if pr.conjuge}
@@ -227,13 +150,13 @@
       {#if !celular}<Cabecalho titulo="Pedir a minha carta de mudança" sub={`Minha vida · você sai na hora, com a carta em PDF · ninguém precisa aprovar · ${dia}`} />{/if}
       <Caminho passos={PASSOS} agora={1} {celular} rotulo="Os passos do pedido da carta" />
       {#if celular}
-        <Cartao titulo="Para onde você vai?" pad="justo"><div class="onde">{@render campoCidade()}</div></Cartao>
+        <Cartao titulo="Para onde você vai?" pad="justo"><div class="onde">{@render onde()}</div></Cartao>
         {@render quemVai(pr)}
         <Botao tipo="ouro" icone="seta" largo onclick={() => void continuar()}>Continuar</Botao>
       {:else}
         <div class="duas">
           <div class="coluna">
-            <Cartao titulo="Para onde você vai?"><div class="onde">{@render campoCidade()}</div></Cartao>
+            <Cartao titulo="Para onde você vai?"><div class="onde">{@render onde()}</div></Cartao>
             {@render quemVai(pr)}
           </div>
           <div class="coluna">
@@ -277,40 +200,20 @@
   .celular.pedir-carta { padding: 16px; gap: 10px; }
   .duas { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; align-items: start; }
   .coluna { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .onde { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 3; }
-  .celular .onde { padding-bottom: 10px; gap: 7px; }
-  .campo-cidade, .campo-pin { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .celular .onde { padding-bottom: 10px; }
+  .campo-pin { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   label { font-size: 12.5px; font-weight: 600; color: var(--sv-titulo); }
-  .nota-rot { font-weight: 400; color: var(--sv-suave); }
-  .caixa-cidade, .caixa-pin { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 11px; border: 1px solid var(--sv-campo-borda); border-radius: 9px;
+  .caixa-pin { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 11px; border: 1px solid var(--sv-campo-borda); border-radius: 9px;
     background: var(--sv-campo); color: var(--sv-suave); }
-  .caixa-cidade:focus-within, .caixa-pin:focus-within { border-color: var(--sv-ouro); box-shadow: 0 0 0 3px rgba(255, 184, 0, .35); }
-  .caixa-cidade.erro { border-color: var(--sv-atr); }
-  .caixa-cidade input, .caixa-pin input { flex: 1; min-width: 0; width: auto; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
+  .caixa-pin:focus-within { border-color: var(--sv-ouro); box-shadow: 0 0 0 3px rgba(255, 184, 0, .35); }
+  .caixa-pin input { flex: 1; min-width: 0; width: auto; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
     color: var(--sv-titulo); font: inherit; font-size: 14px; outline: none; }
-  .celular .caixa-cidade input, .celular .caixa-pin input { font-size: 16px; }
-  .caixa-cidade input::placeholder { color: var(--sv-suave); }
-  .lista { position: absolute; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 6px; list-style: none; background: var(--sv-sup); border: 1px solid var(--sv-borda);
-    border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); display: flex; flex-direction: column; gap: 2px; z-index: 5; }
-  .lista li { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 10px; border-radius: 9px; font-size: 14px; color: var(--sv-titulo); cursor: pointer; }
-  .celular .lista li { min-height: 44px; }
-  .lista li :global(svg) { color: var(--sv-suave); flex: none; }
-  .lista li strong { font-weight: 700; }
-  .lista li.ativa { background: var(--sv-info-fundo); }
+  .celular .caixa-pin input { font-size: 16px; }
   .nota { margin: 0; font-size: 12px; color: var(--sv-suave); line-height: 1.45; }
   .erro-texto { margin: 0; font-size: 13px; font-weight: 600; color: var(--sv-atr); line-height: 1.4; }
-  .pessoas { display: flex; flex-direction: column; }
-  .pessoa { display: flex; align-items: center; gap: 10px; min-height: 46px; border-top: 1px solid var(--sv-linha); cursor: pointer; font-weight: 400; }
-  .celular .pessoa { min-height: 44px; }
-  .pessoa.primeira { border-top: none; }
   .quem { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .quem strong { font-size: 13.5px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .quem small { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .escondido { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-  .caixa { width: 20px; height: 20px; border-radius: 6px; flex: none; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--sv-campo-borda);
-    color: #FFFFFF; }
-  .caixa.marcada { background: #0A2342; border-color: #0A2342; }
-  .pessoa:has(.escondido:focus-visible) .caixa { outline: 3px solid var(--sv-ouro); outline-offset: 2px; }
   .eu { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 4px 14px; border: 1px solid var(--sv-borda); border-radius: 14px; background: var(--sv-sup); }
   .fatos { margin: 0; display: flex; flex-direction: column; }
   .fatos div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--sv-linha); }

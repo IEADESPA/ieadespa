@@ -330,7 +330,7 @@ async function abreEndereco(nivel, largura, extra) {
   await calmo(s.page);
   return s;
 }
-const trocar = async (page, id, texto) => { await page.click(`#${id}`, { clickCount: 3 }); await page.keyboard.type(texto); };
+const trocar = async (page, id, texto) => { await page.focus(`#${id}`); await page.keyboard.down("Control"); await page.keyboard.press("KeyA"); await page.keyboard.up("Control"); await page.keyboard.type(texto); };
 const mandou = (estado, rota) => estado.pedidos.filter((p) => p.metodo === "POST" && p.caminho === rota);
 async function enderecoPedido(largura) {
   for (const nivel of ["local", "area"]) {

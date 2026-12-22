@@ -141,6 +141,7 @@ async function principal() {
   const COLUNAS = "SELECT Endereco, Bairro, BairroId, Cidade, Estado, Cep, Telefone, MapsUrl, Lat, Lng FROM Congregacoes WHERE CongregacaoId = @id";
   const comoEsta = async (id) => JSON.stringify(await um(COLUNAS, { id }));
   const eraAssim = await comoEsta(vn);
+  const siteAntes = JSON.stringify(await SITE("vila-nova-e2e413"));
   for (const quem of ["local", "area"]) {
     r = await G(quem, "POST", "endereco", vn, corpo);
     ok(r.status === 403 && /Só a Secretaria Geral muda/.test(r.body.mensagem) && await comoEsta(vn) === eraAssim, `${quem} gravando direto: 403, e nada muda`, JSON.stringify(r.body));
@@ -151,7 +152,7 @@ async function principal() {
   r = await G("local", "POST", "pedir-endereco", vn, { ...corpo, motivo: PORQUE, mapsUrl: "https://www.google.com/maps/@-6.1,-49.1,17z" });
   const pedido1 = r.body.pedidoId;
   ok(r.status === 201 && pedido1 > 0, "a secretaria manda o pedido", JSON.stringify(r.body));
-  ok(await comoEsta(vn) === eraAssim && (await SITE("vila-nova-e2e413")).bairro === "  vila nova e2e413 ".trim(), "nada muda na ficha nem no site enquanto a Geral não responde (nem o link que veio junto)", await comoEsta(vn));
+  ok(await comoEsta(vn) === eraAssim && siteAntes.includes("vila-nova-e2e413") && JSON.stringify(await SITE("vila-nova-e2e413")) === siteAntes, "nada muda na ficha nem no site enquanto a Geral não responde (nem o link que veio junto)", await comoEsta(vn));
   for (const quem of ["local", "area"]) ok((await G(quem, "POST", "pedir-endereco", vn, { ...corpo, endereco: "Rua Dez, 1", motivo: PORQUE })).status === 409, `${quem} pedindo de novo: 409 (um por vez)`);
   r = await G("area", "GET", "endereco", vn);
   ok(r.body.pedido && r.body.pedido.endereco === "Rua Sete, 410" && r.body.pedido.motivo === PORQUE && r.body.pedido.pedidoPor === "Débora Lima E2E413" && r.body.recusa === null,

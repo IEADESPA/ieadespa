@@ -313,6 +313,8 @@ export interface PlanilhaMes {
   readonly mandouAnterior?: boolean;
   /** o 1º mês que ainda se lança ("2026-10-01"): o mais antigo sem o relatório (todo mês tem de vir), o anterior ou o de agora */
   readonly lancaDesde?: string;
+  /** #187: o dia em que se começa a lançar ("2027-01-01"), quando ainda não chegou (a produção antes da virada: a planilha não é lançável) */
+  readonly lancaAPartirDe?: string | null;
   readonly diaPadrao?: string;
   readonly comeca?: number | null;
   readonly proxima?: { readonly folha: number; readonly bloco: number } | null;

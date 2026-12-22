@@ -96,6 +96,16 @@ describe("a virada: o que é de 2026 já está no saldo de abertura", () => {
     expect(r.diaDoLancamento("2026-12-20", "2027-02-03", false, "2026-12-01", H)).toEqual(NAO_2026);
     expect(r.diaDoLancamento("2027-01-20", "2027-02-03", false, "2026-12-01", H)).toEqual({ ok: true, dia: "2027-01-20", mes: "2027-01-01" });
   });
+  // #187 (17/12/2026): a planilha diz à tela, antes da digitação, o dia em que se começa a lançar (a tela não adivinha o ambiente)
+  test("o dia em que se começa a lançar: na produção, antes da virada, 01/01/2027; na homologação e depois da virada, nenhum (já se lança)", () => {
+    expect(r.lancaAPartirDe("2026-12-17")).toBe("2027-01-01");
+    expect(r.lancaAPartirDe("2026-12-31", { homologacao: false })).toBe("2027-01-01");
+    expect(r.lancaAPartirDe("2026-12-17", H)).toBeNull();
+    expect(r.lancaAPartirDe("2027-01-01")).toBeNull();
+    expect(r.lancaAPartirDe("2027-03-15", H)).toBeNull();
+    // o mesmo que o salvar recusa: o dia de hoje antes da virada, na produção
+    expect(r.diaDoLancamento(undefined, "2026-12-17", false)).toEqual(NAO_2026);
+  });
 });
 
 describe("o mês mais antigo ainda sem o relatório (\"todo mês tem de vir\", desde o 1º movimento da congregação)", () => {

@@ -61,21 +61,27 @@ const FAIXA = { saidaId: 31, blocoId: 1403, bloco: 1403, de: 70151, ate: 70200, 
 
 /** a planilha como o servidor responde (finLancamentosDb.planilha), com a regra de verdade; com `reaberto` (#159), dezembro já não se lança (o
  *  relatório foi mandado e o repasse aceito) e o Conselho Fiscal o reabriu: a Geral (só ela) corrige as folhas lançadas nele (`corrigivel`) */
-function planilha(estado, congregacao, podeLancar, reaberto = false, geral = false) {
-  const p = regra.montarPlanilha({ faixas: [FAIXA], lancamentos: estado.lancamentos, excecoes: estado.excecoes, lancadasSemDados: [], mes: MES });
-  const tira = regra.tiraDoBloco({
+//  #187 (17/12/2026): `semBloco`, a congregação sem bloco entregue (a planilha vem vazia, sem a próxima folha e sem a tira, como o servidor);
+//  `producao`, a produção antes da virada (o servidor manda o dia em que se começa, `lancaAPartirDe`, pela regra de verdade, e nada se lança);
+//  `acabaNa` (o portão do #193), a entrega que acaba nessa folha: lançada ela, o bloco acabou (sem a próxima folha), com as linhas do mês
+function planilha(estado, congregacao, podeLancar, reaberto = false, geral = false, { semBloco = false, producao = false, acabaNa = null } = {}) {
+  const lancamentos = semBloco ? [] : estado.lancamentos, excecoes = semBloco ? [] : estado.excecoes;
+  const faixa = acabaNa ? { ...FAIXA, ate: acabaNa } : FAIXA;
+  const p = regra.montarPlanilha({ faixas: semBloco ? [] : [faixa], lancamentos, excecoes, lancadasSemDados: [], mes: MES });
+  const tira = semBloco ? null : regra.tiraDoBloco({
     bloco: { blocoId: 1403, numero: 1403, primeiraFolha: 70151, ultimaFolha: 70200 },
-    lancamentos: estado.lancamentos, excecoes: estado.excecoes, lancadasSemDados: [], proxima: p.proxima, mes: MES
+    lancamentos, excecoes, lancadasSemDados: [], proxima: p.proxima, mes: MES
   });
-  delete tira.blocoId;
+  if (tira) delete tira.blocoId;
+  const aPartirDe = regra.lancaAPartirDe(HOJE, { homologacao: !producao });
   // o dízimo digital (incremento 4): a lançada que veio do Pix leva a marca; as reservadas ainda sem valor vão em `ligadas`
   const pix = digitaisDaPlanilha(estado, congregacao.id);
   const doReaberto = (l) => reaberto && geral && podeLancar && l.situacao === "lancada";
   const limpa = ({ blocoId, saidaId, ...l }) => ({ ...l, ...(pix.pixLigado.has(l.folha) ? { pixLigado: true } : {}), ...(doReaberto(l) ? { corrigivel: true } : {}) });
   return {
     sucesso: true, congregacao: { id: congregacao.id, nome: congregacao.nome, area: congregacao.area }, mes: MES, hoje: HOJE, podeLancar,
-    lancavel: podeLancar && !reaberto, mandouAnterior: false, diaPadrao: HOJE, comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
-    marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(estado.lancamentos, MES), tira,
+    lancavel: podeLancar && !reaberto && !aPartirDe, lancaAPartirDe: aPartirDe, mandouAnterior: false, diaPadrao: HOJE, comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
+    marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(lancamentos, MES), tira,
     paraLigar: pix.paraLigar, ligadas: pix.ligadas
   };
 }
@@ -257,7 +263,7 @@ function apiLancamentos(nivel, opcoes = {}) {
       if (id === null) return { corpo: { sucesso: true, congregacao: null, mes: MES, podeLancar: lanca } };
       const c = CONGREGACOES.find((x) => x.id === id);
       if (!c || (nivel === "local" && id !== 2) || (nivel === "area" && c.area !== "Área 2")) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
-      return { corpo: planilha(estado, c, lanca, !!opcoes.reaberto, nivel === "geral") };
+      return { corpo: planilha(estado, c, lanca, !!opcoes.reaberto, nivel === "geral", { semBloco: !!opcoes.semBloco, producao: !!opcoes.producao, acabaNa: opcoes.acabaNa || null }) };
     }
     if (p === "/api/financeiro/lancamentos/historico" && metodo === "GET") {
       const f = Number(q.get("folha"));

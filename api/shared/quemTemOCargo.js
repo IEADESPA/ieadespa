@@ -6,20 +6,24 @@
 // saída do rol, a medida cautelar), o termo de posse aceito (ou o do mandato de onde o 2º subiu a 1º) e 90 dias de membro. O perfil não conta aqui: sem
 // módulo marcado, o cargo continua sendo dela.
 // Pelo CADASTRO ANTIGO vale a linha em vigor (acessoVigente), menos a de quem já SAIU do mesmo cargo no mesmo lugar, porque a troca na Estrutura não mexe
-// na Lideranca: o mandato dela venceu ou foi trocado, ou a Estrutura já tem outras pessoas em todas as posições do cargo (o dirigente é um; o tesoureiro,
-// dois). O fim por outra causa (a disciplina, a medida) também fecha a linha antiga: se ela está aberta, alguém a deu de novo.
+// na Lideranca: o mandato dela venceu ou foi trocado (e a linha é de antes disso), ou a Estrutura já tem outras pessoas em todas as posições do cargo (o
+// dirigente é um; o tesoureiro, dois). O fim por outra causa (a disciplina, a medida) também fecha a linha antiga: se ela está aberta, alguém a deu de novo.
+// "Dada de novo" se lê em CriadoEm: em Permissões, tirar e dar outra vez faz uma linha nova; só alterar a que já existe não muda essa data.
 // Nos dois, só quem está ATIVO no rol. Quem está nos dois cadastros aparece uma vez, com o cargo da Estrutura.
 const { sql } = require("./db");
-const { HOJE_BRASILIA_SQL, acessoVigente } = require("./dataBrasilia");
+const { HOJE_BRASILIA_SQL, acessoVigente, diaBrasiliaSql } = require("./dataBrasilia");
 const regras = require("./estrutura");
 const { permissoesDosModulos } = require("./acessoPeloCargo");
 
-// o papel do cadastro antigo e o cargo da lista da Estrutura (migração 400) que é o mesmo; os outros papéis não têm par
+// O papel do cadastro antigo e o cargo da lista da Estrutura (migração 400) que é o mesmo; os outros papéis não têm par e nunca saem por causa de uma troca.
+// O nome é comparado inteiro: "Secretária de Jovens" e "Secretário de Reuniões" não são a secretaria da congregação. O papel da secretaria é criado pela
+// Geral na tela; com um nome fora desta lista, a pessoa continua aparecendo até ser tirada em Permissões.
+const PAPEIS_DA_SECRETARIA = ["Secretário", "Secretária", ...["Secretário", "Secretária", "Secretaria"].flatMap((s) => [`${s} Local`, `${s} da Congregação`, `${s} de Congregação`])];
 const CARGO_DO_PAPEL = `CASE WHEN p.Nome = N'Dirigente de Congregação' THEN N'${regras.CARGO_DIRIGENTE}' WHEN p.Nome IN (N'Tesoureiro Local', N'Tesoureiro') THEN N'Tesoureiro'
-      WHEN p.Nome LIKE N'Secretári%' THEN N'Secretário' END`;
+      WHEN p.Nome IN (${PAPEIS_DA_SECRETARIA.map((n) => `N'${n}'`).join(", ")}) THEN N'Secretário' END`;
 const LUGARES = "(N'CONGREGACAO', N'AREA')";
 
-const ANTIGOS = `SELECT l.LiderancaId, l.EscopoTipo, l.EscopoId, l.MembroId, p.Nome AS Papel, p.Permissoes, ${CARGO_DO_PAPEL} AS Cargo
+const ANTIGOS = `SELECT l.LiderancaId, l.EscopoTipo, l.EscopoId, l.MembroId, ISNULL(${diaBrasiliaSql("l.CriadoEm")}, '') AS DadaEm, p.Nome AS Papel, p.Permissoes, ${CARGO_DO_PAPEL} AS Cargo
     FROM Lideranca l LEFT JOIN Papeis p ON p.PapelId = l.PapelId WHERE l.EscopoTipo IN ${LUGARES} AND ${acessoVigente("l")}`;
 const LINHAS_ANTIGAS = `SELECT 0 AS DaEstrutura, a.EscopoTipo, a.EscopoId, a.MembroId, a.Cargo, NULL AS Posicao, NULL AS Posicoes, NULL AS Ordem, NULL AS Perfil, NULL AS Modulos,
       a.Papel, a.Permissoes, a.LiderancaId AS Id FROM antigos a`;
@@ -36,7 +40,10 @@ const LINHAS_DA_ESTRUTURA = `SELECT 1 AS DaEstrutura, d.EscopoTipo, d.EscopoId, 
 // os mandatos da pessoa da linha antiga, no mesmo cargo e no mesmo lugar
 const O_MESMO_CARGO = `FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
       WHERE em.MembroId = a.MembroId AND em.EscopoTipo = a.EscopoTipo AND em.EscopoId = a.EscopoId AND ec.Nome = a.Cargo`;
-const QUEM_NAO_SAIU = `NOT (EXISTS (SELECT 1 ${O_MESMO_CARGO} AND ((em.EncerradoEm IS NULL AND em.Fim < ${HOJE_BRASILIA_SQL}) OR em.Motivo IN (N'TROCA', N'VENCIDO')))
+// a saída só vale para a linha dada até ela: até o último dia do mandato que venceu, ou até o dia da troca
+const SAIU_DEPOIS_DE_RECEBER = `(((em.EncerradoEm IS NULL AND em.Fim < ${HOJE_BRASILIA_SQL}) OR em.Motivo = N'VENCIDO') AND a.DadaEm <= CONVERT(varchar(10), em.Fim, 120))
+        OR (em.Motivo = N'TROCA' AND a.DadaEm <= CONVERT(varchar(10), em.EncerradoEm, 120))`;
+const QUEM_NAO_SAIU = `NOT (EXISTS (SELECT 1 ${O_MESMO_CARGO} AND (${SAIU_DEPOIS_DE_RECEBER}))
         AND NOT EXISTS (SELECT 1 ${O_MESMO_CARGO} AND em.EncerradoEm IS NULL AND em.Fim >= ${HOJE_BRASILIA_SQL}))
       AND NOT EXISTS (SELECT 1 FROM donos d WHERE d.EscopoTipo = a.EscopoTipo AND d.EscopoId = a.EscopoId AND d.Cargo = a.Cargo AND d.MembroId <> a.MembroId
         GROUP BY d.Posicoes HAVING COUNT(DISTINCT d.MembroId) >= d.Posicoes)`;

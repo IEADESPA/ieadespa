@@ -18,7 +18,8 @@ const A = (f) => require(path.join(API, f));
 const VN = "Vila Nova E238", MS = "Monte Sião E238", LB = "Liberdade E238", SE = "Serrinha E238";
 const M = { adm: 998200, dir: 998201, tes1: 998202, sec: 998203, doisCadastros: 998204, naoAceitou: 998205, semCargo: 998206, lider: 998207, foraDoRol: 998208,
   futuro: 998211, vencido: 998212, trocado: 998213, suspenso: 998214, licenca: 998215, novato: 998216, erro: 998217,
-  dirMS: 998221, antigoMS: 998222, tesAntigoMS: 998223, dirLB: 998231, dirVencidoSE: 998241, pastorDaArea: 998251 };
+  dirMS: 998221, antigoMS: 998222, tesAntigoMS: 998223, sec1MS: 998224, sec2MS: 998225, secAntigoMS: 998226, secJovensMS: 998227, secReunioesMS: 998228,
+  dirLB: 998231, tesVelhoLB: 998232, tesDeNovoLB: 998233, secVelhoLB: 998234, secDeNovoLB: 998235, dirVencidoSE: 998241, pastorDaArea: 998251 };
 const nome = (k) => `Pessoa ${k} E238`;
 const SENHA = "Senha do roteiro 238";
 let ip = 0;
@@ -42,10 +43,10 @@ const mais = (dias) => new Date(Date.parse(`${L.hojeBr()}T12:00:00Z`) + dias * 8
     cong[n] = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = @n", { n });
   }
   const vn = cong[VN], ms = cong[MS], lb = cong[LB], se = cong[SE];
-  const LUGAR = { dirMS: ms, antigoMS: ms, tesAntigoMS: ms, dirLB: lb, dirVencidoSE: se };
+  const lugarDe = (k) => (k.endsWith("MS") ? ms : k.endsWith("LB") ? lb : k.endsWith("SE") ? se : vn);
   for (const [k, id] of Object.entries(M)) {
     await q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAdmissao)
-      VALUES (@id, @n, N'ATIVO', N'EM_COMUNHAO', @c, N'M', '1980-01-01', @adm)`, { id, n: nome(k), c: LUGAR[k] || vn, adm: k === "novato" ? mais(-30) : "2020-01-01" });
+      VALUES (@id, @n, N'ATIVO', N'EM_COMUNHAO', @c, N'M', '1980-01-01', @adm)`, { id, n: nome(k), c: lugarDe(k), adm: k === "novato" ? mais(-30) : "2020-01-01" });
   }
   for (const k of ["dir", "tes1", "sec", "doisCadastros"]) await A("shared/senhaPessoa").gravarSenha(pool, M[k], SENHA);
   const adm = L.GERAL(M.adm, ["estrutura", "permissoes", "pessoas", "catalogos"]), geralFin = L.GERAL(M.adm, ["financeiro"]);
@@ -81,22 +82,40 @@ const mais = (dias) => new Date(Date.parse(`${L.hojeBr()}T12:00:00Z`) + dias * 8
   await mandato("foraDoRol", "Vice-dirigente", { inicio: "2027-01-09" });
   await mandato("erro", "Vice-dirigente", { inicio: "2027-01-10", encerrado: "2027-01-11", motivo: "ERRO" });
   await mandato("dirMS", "Dirigente", { lugar: ms });
+  await mandato("sec1MS", "Secretário", { lugar: ms });
+  await mandato("sec2MS", "Secretário", { lugar: ms, posicao: 2 });
+  await mandato("tesVelhoLB", "Tesoureiro", { lugar: lb, inicio: "2026-02-01", fim: "2026-12-31" });
+  await mandato("tesDeNovoLB", "Tesoureiro", { lugar: lb, posicao: 2, inicio: "2026-02-01", fim: "2026-12-31" });
+  await mandato("secVelhoLB", "Secretário", { lugar: lb, encerrado: "2027-01-20", motivo: "TROCA" });
+  await mandato("secDeNovoLB", "Secretário", { lugar: lb, posicao: 2, encerrado: "2027-01-20", motivo: "TROCA" });
   await mandato("dirVencidoSE", "Dirigente", { lugar: se, inicio: "2026-02-01", fim: "2026-12-31" });
   await mandato("pastorDaArea", "Pastor de área", { lugar: area, tipo: "AREA" });
   // o cadastro antigo (Permissões)
   const papel = async (n) => escalar("SELECT PapelId FROM Papeis WHERE Nome = @n", { n });
-  await q("INSERT INTO Papeis (Nome, Nivel, Permissoes) VALUES (N'Líder de teste E238', N'CONGREGACAO', N'reunioes'), (N'Secretário Local E238', N'CONGREGACAO', N'pessoas')");
-  const antigo = async (k, p, lugar) => q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) VALUES (@m, @p, 'CONGREGACAO', @l)", { m: M[k], p: await papel(p), l: lugar });
+  await q("INSERT INTO Papeis (Nome, Nivel, Permissoes) VALUES (N'Líder de teste E238', N'CONGREGACAO', N'reunioes'), (N'Secretária de Jovens', N'CONGREGACAO', N'reunioes')");
+  await q("IF NOT EXISTS (SELECT 1 FROM Papeis WHERE Nome = N'Secretário Local') INSERT INTO Papeis (Nome, Nivel, Permissoes) VALUES (N'Secretário Local', N'CONGREGACAO', N'pessoas')");
+  const ANTES = "2026-05-10T15:00:00Z";   // dada antes de a pessoa sair do cargo; sem a data, dada hoje
+  const antigo = async (k, p, lugar, em = null) => q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, CriadoEm) VALUES (@m, @p, 'CONGREGACAO', @l, ISNULL(CAST(@em AS DATETIME2), SYSUTCDATETIME()))",
+    { m: M[k], p: await papel(p), l: lugar, em });
   await antigo("doisCadastros", "Tesoureiro Local", vn);
   await antigo("lider", "Líder de teste E238", vn);
-  await antigo("foraDoRol", "Secretário Local E238", vn);
-  await antigo("vencido", "Tesoureiro Local", vn);             // saiu pela Estrutura, e ninguém tirou de Permissões
-  await antigo("trocado", "Dirigente de Congregação", vn);     // idem, trocado
-  await antigo("erro", "Secretário Local E238", vn);           // posto por engano como vice: a secretaria dele, no antigo, continua
+  await antigo("foraDoRol", "Secretário Local", vn);
+  await antigo("vencido", "Tesoureiro Local", vn, ANTES);       // saiu pela Estrutura, e ninguém tirou de Permissões
+  await antigo("trocado", "Dirigente de Congregação", vn, ANTES);     // idem, trocado
+  await antigo("erro", "Secretário Local", vn);                // posto por engano como vice: a secretaria dele, no antigo, continua
   await antigo("antigoMS", "Dirigente de Congregação", ms);    // nunca esteve na Estrutura; o dirigente de Monte Sião agora é outro
   await antigo("tesAntigoMS", "Tesoureiro Local", ms);         // só no antigo: continua valendo
   await antigo("dirLB", "Dirigente de Congregação", lb);       // Liberdade só tem o cadastro antigo
-  await antigo("dirVencidoSE", "Dirigente de Congregação", se);// o cargo dele venceu em 31/12: Serrinha está sem dirigente
+  await antigo("dirVencidoSE", "Dirigente de Congregação", se, ANTES);// o cargo dele venceu em 31/12: Serrinha está sem dirigente
+  // o papel da secretaria trocada sai; o que só começa com "Secretári" (o dos jovens, o das reuniões) é outro cargo e fica
+  await antigo("secAntigoMS", "Secretário Local", ms);
+  await antigo("secJovensMS", "Secretária de Jovens", ms);
+  await antigo("secReunioesMS", "Secretário de Reuniões", ms);
+  // saíram do cargo (um venceu, o outro foi trocado): a linha de antes não conta; a dada DE NOVO depois da saída conta
+  await antigo("tesVelhoLB", "Tesoureiro Local", lb, ANTES);
+  await antigo("tesDeNovoLB", "Tesoureiro Local", lb);
+  await antigo("secVelhoLB", "Secretário Local", lb, ANTES);
+  await antigo("secDeNovoLB", "Secretário Local", lb);
   // a medida cautelar, a licença e a saída do rol ativo, pelo caminho de verdade
   const medida = await rota("GestaoMedidasCautelares", undefined, adm, "POST", { membroId: M.suspenso, motivo: "Conferência de mentira (roteiro)", suspenderAcessoSistema: true });
   ok(medida.status === 201, "a medida cautelar suspende o acesso de uma pessoa com cargo", res(medida));
@@ -117,7 +136,10 @@ const mais = (dias) => new Date(Date.parse(`${L.hojeBr()}T12:00:00Z`) + dias * 8
   ok(papeis.dir === "Dirigente" && papeis.tes1 === "1º tesoureiro" && papeis.sec === "1º secretário" && papeis.doisCadastros === "2º tesoureiro"
     && papeis.semCargo === "Sem cargo, perfil de tesoureiro" && papeis.lider === "Líder de teste E238", "com o cargo de cada um", papeis);
   gente = await lista(ms);
-  ok(igual(gente.map((x) => x[0]), ["dirMS", "tesAntigoMS"]), "em Monte Sião, o dirigente novo e o tesoureiro que só está no cadastro antigo; o dirigente de antes saiu", gente);
+  ok(igual(gente.map((x) => x[0]), ["dirMS", "tesAntigoMS", "sec1MS", "sec2MS", "secJovensMS", "secReunioesMS"]),
+    "em Monte Sião, quem tem o cargo novo, o tesoureiro que só está no antigo, a secretária de jovens e o das reuniões; o dirigente e o secretário de antes saíram", gente);
+  gente = await lista(lb);
+  ok(igual(gente.map((x) => x[0]), ["dirLB", "tesDeNovoLB", "secDeNovoLB"]), "em Liberdade, a linha antiga dada de novo depois da saída conta; a de antes, não", gente);
   let folha = 900001;
   const entregar = (m, c = vn) => { const f = folha; folha += 50; return rota("FinBlocos", "entregar", geralFin, "POST", { primeiraFolha: f, congregacaoId: c, pessoa: { membroId: m } }); };
   r = await entregar(M.tes1);
@@ -144,6 +166,9 @@ const mais = (dias) => new Date(Date.parse(`${L.hojeBr()}T12:00:00Z`) + dias * 8
   for (const k of VALEM_EM_VN) ok((await origem(k)) === "LIDER", `${k} lança em Vila Nova`);
   for (const k of NAO_VALEM) ok((await origem(k)) === null, `${k} não lança em Vila Nova`);
   ok((await origem("tes1", ms, MS)) === null, "o tesoureiro de Vila Nova não lança em Monte Sião");
+  ok((await origem("secJovensMS", ms, MS)) === "LIDER" && (await origem("secReunioesMS", ms, MS)) === "LIDER" && (await origem("secAntigoMS", ms, MS)) === null,
+    "em Monte Sião lançam a secretária de jovens e o das reuniões; o secretário de antes, não");
+  ok((await origem("tesDeNovoLB", lb, LB)) === "LIDER" && (await origem("tesVelhoLB", lb, LB)) === null, "em Liberdade lança quem recebeu a linha de novo; quem só tem a de antes, não");
   const pre = (token) => rota("PreCadastros", undefined, token, "POST", { nome: "Pessoa Nova Do Roteiro", congregacaoId: vn });
   const doNaoAceitou = await pre(L.sessao(M.naoAceitou)), doTes = await pre(L.sessao(M.tes1));
   ok(doNaoAceitou.status === 403 && doTes.status !== 403, "pela rota: quem não aceitou o termo, 403; o tesoureiro passa da porta", `${res(doNaoAceitou)} / ${res(doTes)}`);
@@ -157,7 +182,7 @@ const mais = (dias) => new Date(Date.parse(`${L.hojeBr()}T12:00:00Z`) + dias * 8
   let av = await avisados(vn, 9982381);
   ok(igual(av, ["dir", "sec", "erro"]), "chega a quem cuida do cadastro em Vila Nova (o dirigente, o 1º secretário, a secretaria do antigo), uma vez cada; nunca à tesouraria", av);
   av = await avisados(ms, 9982382);
-  ok(igual(av, ["dirMS"]), "em Monte Sião, só ao dirigente de agora", av);
+  ok(igual(av, ["dirMS", "sec1MS", "sec2MS"]), "em Monte Sião, ao dirigente e aos secretários de agora; nunca ao secretário de antes nem aos outros papéis", av);
 
   // ---- 4. o mural ----
   console.log("== 4. as assinaturas do mural ==");

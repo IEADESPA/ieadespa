@@ -486,7 +486,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   `shared/quemTemOCargo.js`: a lista, a entrega, a devolução e o papel na folha do bloco; o pré-cadastro lançado pela liderança; o aviso de
   transferência; as assinaturas do mural; o dirigente na lista, no catálogo e no site (os mesmos campos de antes, só o nome). Os negativos:
   quem está nos dois cadastros (uma vez), o termo por aceitar, o mandato que não começou, venceu ou foi trocado, a medida cautelar, a licença,
-  menos de 90 dias, fora do rol ativo e a outra congregação. Resultado de referência: **69/69**; na versão anterior, 25/69 (parte delas em cadeia: o bloco que não saiu).
+  menos de 90 dias, fora do rol ativo e a outra congregação. E o papel antigo que só começa com
+  "Secretári" (o dos jovens, o das reuniões), que não some, e a linha dada de novo depois da saída, que conta. Resultado de referência:
+  **72/72**; na versão anterior à função, 25 de 69 (parte delas em cadeia: o bloco que não saiu).
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

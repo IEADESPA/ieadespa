@@ -31,6 +31,18 @@ test("a agenda fora do ar (ou a migração ainda não rodou): o site continua co
   erro.mockRestore();
 });
 
+test("a consulta do dirigente falhou: o site continua, só sem o nome do dirigente (portão do PR #252)", async () => {
+  agendaDb.agendaDasIgrejas.mockResolvedValue(new Map());
+  require("../quemTemOCargo").dirigentesDeHoje.mockRejectedValueOnce(new Error("Timeout"));
+  const erro = jest.spyOn(console, "error").mockImplementation(() => {});
+  const { pool } = criarPoolFalso([[linha()]]);
+  const lista = await publicas.listar(pool, { hoje: "2026-12-02" });
+  expect(lista).toHaveLength(1);
+  expect(lista[0]).toMatchObject({ nome: "Sede", dirigenteAtual: null, horarios: "texto antigo da Sede" });
+  expect(erro).toHaveBeenCalled();
+  erro.mockRestore();
+});
+
 test("uma por slug: a mesma regra; o slug que não existe, null", async () => {
   agendaDb.agendaDasIgrejas.mockResolvedValue(new Map([[7, { texto: "Domingo, 06/12, às 18h: Culto da família", cultos: [] }]]));
   const um = criarPoolFalso([[linha({ congregacaoId: 7, nome: "7 - Vila Nova", slug: "vila-nova", numero: 7 })]]);

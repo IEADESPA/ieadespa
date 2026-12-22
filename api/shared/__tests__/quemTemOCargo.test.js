@@ -53,6 +53,14 @@ test("o acesso vale como nas outras telas: o AtivoAte até o dia, inclusive, no 
   expect(chamadas[0].sql).toContain(require("../dataBrasilia").acessoVigente("l"));
 });
 
+test("o papel antigo que só COMEÇA com \"Secretári\" não é a secretaria da congregação: o nome é comparado inteiro (portão do PR #252)", async () => {
+  const { chamadas } = await perguntar([]);
+  expect(chamadas[0].sql).not.toMatch(/p\.Nome LIKE/);
+  const daSecretaria = chamadas[0].sql.match(/p\.Nome IN \(([^)]*)\) THEN N''Secretário''/)[1].split(",").map((x) => x.replace(/N''|''/g, "").trim());
+  expect(daSecretaria).toEqual(expect.arrayContaining(["Secretário Local", "Secretária Local", "Secretaria Local", "Secretaria da Congregação"]));
+  for (const outro of ["Secretária de Jovens", "Secretário de Reuniões", "Secretário Geral"]) expect(daSecretaria).not.toContain(outro);
+});
+
 test("dirigentesDeHoje: um nome por congregação, o da Estrutura antes do antigo", async () => {
   const dirigente = { Cargo: "Dirigente", Posicoes: 1 };
   const { pool, chamadas } = criarPoolFalso([[daEstrutura({ ...dirigente, Nome: "Pr. Davi" }), doAntigo({ ...dirigente, Nome: "Pr. Abel" }), doAntigo({ ...dirigente, EscopoId: 8, Nome: "Pb. Ivo" })]]);

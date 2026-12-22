@@ -35,7 +35,12 @@ async function completar(pool, linhas, hoje) {
       console.error("[CongregacoesPublicas] a agenda não pôde ser lida; o site fica com o texto antigo:", e && e.message);
     }
   }
-  const dirigentes = await dirigentesDeHoje(pool);
+  let dirigentes = new Map();
+  try {
+    dirigentes = await dirigentesDeHoje(pool);
+  } catch (e) {
+    console.error("[CongregacoesPublicas] o dirigente não pôde ser lido; o site fica sem o nome dele:", e && e.message);
+  }
   return linhas.map(({ numero, ...c }) => {
     void numero;
     const daAgenda = agenda.get(Number(c.congregacaoId));

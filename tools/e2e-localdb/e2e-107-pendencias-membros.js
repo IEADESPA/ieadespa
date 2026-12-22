@@ -148,8 +148,8 @@ async function principal() {
   // o que já foi emitido antes da #226 continua na lista da pessoa e em PDF
   const antigo = await escalar(`INSERT INTO CartasTransito (MembroId, Tipo, SolicitadoPor, EmitidoPor, Status, DataConfirmacao, DataEmissao, DataValidade)
     OUTPUT INSERTED.CartaId VALUES (@m, N'ATESTADO_SUPLETIVO', @m, @m, N'EMITIDA', SYSUTCDATETIME(), CAST(SYSUTCDATETIME() AS DATE), DATEADD(day, 30, CAST(SYSUTCDATETIME() AS DATE)))`, { m: MEMBRO });
-  const lista = await chamarRota("SolicitarCarta/index.js", { metodo: "GET", query: { matricula: String(MEMBRO) }, token: tok.membro() });
-  ok(lista.status === 200 && lista.body.some((c) => c.cartaId === antigo && c.tipo === "ATESTADO_SUPLETIVO"), "o atestado já emitido continua na lista da pessoa", lista.status);
+  const minhasCartas = await chamarRota("SolicitarCarta/index.js", { metodo: "GET", query: { matricula: String(MEMBRO) }, token: tok.membro() });
+  ok(minhasCartas.status === 200 && minhasCartas.body.some((c) => c.cartaId === antigo && c.tipo === "ATESTADO_SUPLETIVO"), "o atestado já emitido continua na lista da pessoa", minhasCartas.status);
   const pdf = await chamarRota("CartaPdf/index.js", { metodo: "GET", binding: { id: String(antigo) }, query: { matricula: String(MEMBRO) }, token: tok.membro() });
   ok(pdf.status === 200 && pdf.headers && pdf.headers["Content-Type"] === "application/pdf", "e o PDF dele ainda sai", pdf.status);
   ok((await escalar(`SELECT COUNT(*) FROM CartasTransito WHERE MembroId = ${MEMBRO} AND Tipo = N'MUDANCA'`)) === 0, "e nenhuma carta de mudança da irmã no banco");

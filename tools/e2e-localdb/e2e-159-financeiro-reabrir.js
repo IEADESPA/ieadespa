@@ -139,7 +139,7 @@ const reais = (v) => Number(v).toFixed(2);
   console.log("== a migração 218 (sobre a 207 a 217), três vezes ==");
   for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217]) await aplicarMigracao(n);
   for (let i = 0; i < 3; i++) await aplicarMigracao(218);
-  await aplicarMigracao(219);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137)
+  for (const n of [219, 235]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinMesesAcertos'`)) === 1, "a tabela FinMesesAcertos existe");
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID('dbo.FinMovimentosCentro') AND name = 'AcertoId'`)) === 1,
     "o livro dos centros tem a coluna AcertoId");

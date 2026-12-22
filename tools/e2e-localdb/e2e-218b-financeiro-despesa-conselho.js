@@ -39,7 +39,9 @@ const irPara = (iso) => {
     vila: LIDER(TESOUREIRA_LOCAL, ["financeiro", "despesas"], ["Vila Nova E2E"]),
     area: LIDER(TESOUREIRA_LOCAL, ["financeiro", "despesas"], ["Central E2E", "Vila Nova E2E"], "AREA"),
     ana: LIDER(CF_ANA, ["conselho_fiscal"], ["Central E2E"]), paulo: LIDER(CF_PAULO, ["conselho_fiscal"], ["Central E2E"]),
-    sergio: LIDER(CF_SERGIO, ["conselho_fiscal"], ["Central E2E"])
+    sergio: LIDER(CF_SERGIO, ["conselho_fiscal"], ["Central E2E"]),
+    // a Ana também ajuda na tesouraria de Vila Nova: a nota que ela anexa, ela não confere (o portão do #239)
+    anaVila: LIDER(CF_ANA, ["financeiro", "despesas"], ["Vila Nova E2E"])
   };
 };
 const igual = (a, b) => a.status === b.status && JSON.stringify(a.body) === JSON.stringify(b.body);
@@ -178,6 +180,28 @@ const corrida = (args) => { const t0 = Date.now() + 6000; return Promise.all(arg
   console.log("== a nota que chega ==");
   ok((await POST(HD, "anexar-nota", S.vila, { id: LIMPEZA, nota: PDF })).status === 200, "Vila Nova manda a nota da limpeza");
   ok((await conferir(S.ana, LIMPEZA)).status === 201 && (await conferir(S.sergio, LIMPEZA)).body.estado === "travada", "com a nota, a Ana e o Sérgio conferem: travada");
+
+  console.log("== quem anexou a nota e quem autorizou também não conferem ==");
+  const VASSOURA = await paga({ tipo: T["Limpeza"], detalhe: "vassouras", valor: "8,00", quemPaga: "CONGREGACAO" });
+  ok((await POST(HD, "anexar-nota", S.anaVila, { id: VASSOURA, nota: PDF })).status === 200, "a Ana anexa a nota das vassouras, pela congregação");
+  const possoConferir = async (quem, id) => (await painel(S[quem], { nivel: "conselho" })).body.notas.find((n) => n.id === `D${id}`).possoConferir;
+  ok((await possoConferir("ana", VASSOURA)) === false && (await possoConferir("paulo", VASSOURA)) === true, "a tela não oferece à Ana conferir a nota que ela anexou; ao Paulo, sim");
+  r = await conferir(S.ana, VASSOURA);
+  ok(r.status === 422 && /Quem lançou a nota não confere/.test(r.body.mensagem), "a Ana não confere a nota que ela anexou: 422", r.body);
+  await conferir(S.paulo, VASSOURA);
+  ok((await conferir(S.sergio, VASSOURA)).body.estado === "travada", "o Paulo e o Sérgio conferem: travada");
+  // o Sérgio ocupa por um momento o assento de Presidente (dados de mentira), só para autorizar a que passa do valor
+  await q(`UPDATE Assentos SET DataFim = '2026-01-01' WHERE CargoOuFuncao = 'PRESIDENTE' AND DataFim IS NULL AND OrgaoId = (SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'DIRETORIA_EXECUTIVA');
+    INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio) SELECT TOP 1 OrgaoId, ${CF_SERGIO}, 'FUNCAO', 'PRESIDENTE', '2025-01-01' FROM Orgaos WHERE Sigla = 'DIRETORIA_EXECUTIVA'`);
+  r = await POST(HD, "cadastrar", S.vila, { tipoId: T["Aluguel"], detalhe: "salão", valor: "6.000,00", dia: "2027-02-08", quemPaga: "GERAL", nota: PDF });
+  const SALAO = r.body.id;
+  await POST(HD, "aceitar", S.geral, { id: SALAO, jeito: "FIXA" });
+  ok((await POST(HD, "autorizar", S.sergioGeral, { id: SALAO })).status === 200, "o Sérgio, Presidente, autoriza os R$ 6.000,00", r.body);
+  r = await POST(HD, "pagar", S.geral, { id: SALAO, de: "CONTA_GERAL", dia: "2027-02-12", comprovante: PDF });
+  ok(r.status === 200, "a Tesouraria Geral paga", r.body);
+  ok((await conferir(S.sergio, SALAO)).status === 422 && (await possoConferir("sergio", SALAO)) === false, "o Sérgio não confere a que ele autorizou: 422");
+  await conferir(S.ana, SALAO);
+  ok((await conferir(S.paulo, SALAO)).body.estado === "travada", "a Ana e o Paulo conferem: travada");
 
   console.log("== o fechamento de fevereiro com uma despesa sem a nota ==");
   const SABAO = await paga({ tipo: T["Limpeza"], detalhe: "sabão", valor: "12,00", quemPaga: "CONGREGACAO" });

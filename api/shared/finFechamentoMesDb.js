@@ -111,7 +111,7 @@ async function lerNotas(pedir, { mes, fechados, congregacoes = null, movimentos 
   const desp = despesas ? (await pedir().input("ini", sql.Date, ini).query(`
     SELECT d.DespesaId, d.CongregacaoId, cg.Nome AS Congregacao, cg.AreaId, ar.Nome AS Area, t.Nome AS Tipo, d.Detalhe, d.Valor, d.Jeito, d.QuemPaga, d.PelaArea,
            d.PagoDia, d.PagoDe, d.NotaArquivo, d.ComprovanteArquivo, d.CriadoPor, cp.Nome AS CriadoNome, d.DecididoPor, dp.Nome AS DecididoNome, d.DecididoEm,
-           d.PresidentePor, d.PagoPor
+           d.PresidentePor, d.PagoPor, d.NotaPor
     FROM FinDespesas d JOIN Congregacoes cg ON cg.CongregacaoId = d.CongregacaoId LEFT JOIN Areas ar ON ar.AreaId = cg.AreaId
     JOIN FinDespesaTipos t ON t.TipoId = d.TipoId JOIN MembroReferencia cp ON cp.MembroId = d.CriadoPor LEFT JOIN MembroReferencia dp ON dp.MembroId = d.DecididoPor
     WHERE d.Situacao = N'PAGA' AND d.PagoDia >= @ini AND d.PagoDia < DATEADD(MONTH, 1, @ini)`)).recordset : [];
@@ -140,8 +140,8 @@ async function lerNotas(pedir, { mes, fechados, congregacoes = null, movimentos 
     ...desp.map((x) => ({ id: `D${x.DespesaId}`, tipo: "DESPESA", tipoMovimento: null, natureza: "despesa", dia: diaDe(x.PagoDia), mes,
       titulo: regra.tituloDaDespesa({ congregacao: x.Congregacao, tipo: x.Tipo, detalhe: x.Detalhe }), valor: c(x.Valor),
       lancadaPor: { id: Number(x.CriadoPor), nome: x.CriadoNome, de: x.PelaArea && x.Area ? `tesouraria da ${x.Area}` : `tesouraria de ${x.Congregacao}` },
-      // quem pôs a mão na despesa (cadastrou, aceitou, autorizou ou pagou) não confere
-      lancadoPor: [x.CriadoPor, x.DecididoPor, x.PresidentePor, x.PagoPor].filter(Boolean).map(Number), centro: x.Congregacao, categoria: null,
+      // quem pôs a mão na despesa (cadastrou, anexou a nota, aceitou, autorizou ou pagou) não confere
+      lancadoPor: [x.CriadoPor, x.NotaPor, x.DecididoPor, x.PresidentePor, x.PagoPor].filter(Boolean).map(Number), centro: x.Congregacao, categoria: null,
       congregacaoId: Number(x.CongregacaoId), areaId: x.AreaId === null ? 0 : Number(x.AreaId), comprovante: !!x.ComprovanteArquivo, arquivo: x.ComprovanteArquivo || null,
       estornada: false, recibo: null, conta: true, semNota: !x.NotaArquivo,
       despesa: { congregacao: x.Congregacao, tipo: x.Tipo, detalhe: x.Detalhe, jeito: x.Jeito, quemPaga: x.QuemPaga, de: x.PagoDe, nota: x.NotaArquivo || null,

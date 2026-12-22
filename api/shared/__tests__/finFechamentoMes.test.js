@@ -242,8 +242,12 @@ describe("a despesa da congregação na auditoria (#218, r38: a nota chega, o Co
       expect(r.mensagem).toBe("Falta a nota desta despesa: ela só é conferida quando a nota chegar.");
     }
   });
-  test("quem cadastrou, aceitou ou pagou não confere", () => {
+  test("quem cadastrou, anexou a nota, aceitou, autorizou ou pagou não confere", () => {
     expect(F.validarConferencia({ voto: "CONFERE" }, ctx(desp({ lancadoPor: [JOAO, PAULO] }))).ok).toBe(false);
+    // a consulta que monta a lista: cada um dos cinco atos está nela (o portão do #239: faltava quem anexou a nota)
+    const fonte = require("fs").readFileSync(require("path").join(__dirname, "..", "finFechamentoMesDb.js"), "utf8");
+    const lista = /lancadoPor: \[(x\.CriadoPor, [^\]]*)\]\.filter/.exec(fonte)[1].split(", ");
+    expect(lista.sort()).toEqual(["x.CriadoPor", "x.DecididoPor", "x.NotaPor", "x.PagoPor", "x.PresidentePor"]);
   });
   test("a travada não se corrige por pedido (só o valor das notas da Tesouraria Geral)", () => {
     expect(F.validarPedidoCorrecao({ campo: "VALOR", valor: "10,00", justificativa: "x" }, { nota: desp({ estado: "travada" }), mesFechado: false, pendente: false }).ok).toBe(false);

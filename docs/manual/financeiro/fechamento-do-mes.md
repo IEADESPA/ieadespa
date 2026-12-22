@@ -10,7 +10,8 @@ a **Tesouraria Geral** e a **congregação** acompanham as notas delas; a **áre
   aceitos (as entradas de cada congregação), as entradas, as saídas e os estornos da Tesouraria Geral e as **despesas das
   congregações** que a Geral pagou ou repôs.
 - **A nota trava com 2 dos 3 conselheiros.** Travada, não muda mais: o erro do valor se corrige pelo pedido de correção.
-- **Quem lançou a nota não confere** a própria nota nem vota a correção dela.
+- **Quem lançou a nota não confere** a própria nota nem vota a correção dela. Na despesa da congregação, também não confere
+  quem anexou a nota, aceitou, autorizou ou pagou.
 - **O mês fecha pela maioria**, depois do fim do mês e com tudo travado. Fechado, nada mais entra nele.
 - **A congregação que não fechou o mês não segura o fechamento:** o repasse atrasado vai junto com o mês seguinte.
 - **Reabrir** só o último mês fechado, com a maioria do Conselho Fiscal e a **autorização do Ministério**, com a data da

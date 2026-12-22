@@ -72,13 +72,16 @@ async function foto(pool, id, papeis, { urlAssinada }) {
 
 /** os comprovantes da mesma parte do mesmo relatório, com a linha do relatório travada */
 async function parteTravada(pedir, id) {
+  // primeiro o relatório, só depois o comprovante, como em toda gravação: numa consulta só, o "não bate" junto com o "conferir" se travavam (e2e-220)
   const de = (await pedir().input("id", sql.Int, id).query(`
-    SELECT r.RelatorioDepartamentalId AS Id, k.Destino FROM DepComprovantes k JOIN RelatoriosDepartamentais r WITH (UPDLOCK, HOLDLOCK) ON r.RelatorioDepartamentalId = k.RelatorioDepartamentalId
-    WHERE k.ComprovanteId = @id AND k.Situacao <> 'SUBSTITUIDO' AND r.Status <> N'RASCUNHO'`)).recordset[0];
+    DECLARE @r INT, @d NVARCHAR(10);
+    SELECT @r = RelatorioDepartamentalId, @d = Destino FROM DepComprovantes WHERE ComprovanteId = @id;
+    SELECT RelatorioDepartamentalId AS Id, @d AS Destino FROM RelatoriosDepartamentais WITH (UPDLOCK, HOLDLOCK) WHERE RelatorioDepartamentalId = @r AND Status <> N'RASCUNHO'`)).recordset[0];
   if (!de) return null;
   const linhas = (await pedir().input("r", sql.Int, de.Id).input("d", sql.NVarChar(10), de.Destino).query(`
     SELECT ${COLUNAS} ${DE} WHERE k.RelatorioDepartamentalId = @r AND k.Destino = @d AND k.Situacao <> 'SUBSTITUIDO' ORDER BY k.ComprovanteId`)).recordset;
-  return { linhas, este: linhas.find((x) => Number(x.ComprovanteId) === id), parte: porParte(linhas)[0] };
+  const este = linhas.find((x) => Number(x.ComprovanteId) === id);   // sumiu daqui: trocado por outra foto
+  return este ? { linhas, este, parte: porParte(linhas)[0] } : null;
 }
 
 async function centroDaParte(pedir, x) {
@@ -132,14 +135,15 @@ async function conferir(pool, { id, por }) {
   }
 }
 
-/** quem recebe o aviso do que não bate (P7): o líder local, o dirigente, o líder geral do departamento e a Secretaria Geral; do cargo, nunca de lista de nomes */
+/** quem recebe o aviso do que não bate (P7): o líder local, o dirigente, o líder geral do departamento e a Secretaria Geral (o Presidente vê
+ *  tudo no painel, mas não recebe cada aviso); do cargo, nunca de lista de nomes */
 async function quemAvisar(pool, { departamentoId, congregacaoId }) {
   const r = await pool.request().input("dep", sql.Int, departamentoId).input("cong", sql.Int, congregacaoId).input("hoje", sql.Date, datas.hojeBrasilia()).query(`
     SELECT DISTINCT l.MembroId FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
     WHERE m.Status = 'ATIVO' AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje) AND (',' + p.Permissoes + ',') LIKE N'%,relatorios_departamentais,%'
       AND ((p.Nivel = N'CONGREGACAO' AND l.EscopoTipo = N'CONGREGACAO' AND l.EscopoId = @cong AND (l.DepartamentoId IS NULL OR l.DepartamentoId = @dep))
         OR (p.Nivel = N'DEPARTAMENTO' AND ((l.EscopoTipo = N'DEPARTAMENTO' AND l.EscopoId = @dep) OR ((l.EscopoTipo IS NULL OR l.EscopoTipo = N'GLOBAL') AND l.DepartamentoId = @dep)))
-        OR (p.Nivel = N'GLOBAL' AND (l.EscopoTipo IS NULL OR l.EscopoTipo = N'GLOBAL') AND l.DepartamentoId IS NULL))`);
+        OR (p.Nivel = N'GLOBAL' AND (l.EscopoTipo IS NULL OR l.EscopoTipo = N'GLOBAL') AND l.DepartamentoId IS NULL AND p.Nome <> N'Presidente'))`);
   return r.recordset.map((x) => Number(x.MembroId));
 }
 
@@ -150,7 +154,7 @@ async function naoBate(pool, { id, dados, por, avisar = criarNotificacao }) {
   const visto = dados.valorVisto === undefined || dados.valorVisto === null || dados.valorVisto === "" ? null : D.lerDinheiro(dados.valorVisto);
   if (visto === null) return nao("Diga o valor que está na foto (zero, se não é um comprovante).");
   const t = await abrirTransacao(pool);
-  let ok = false, p = null;
+  let ok = false, p = null, passo = null;
   try {
     const pedir = () => pedidoNaTransacao(t);
     p = await parteTravada(pedir, id);
@@ -160,18 +164,19 @@ async function naoBate(pool, { id, dados, por, avisar = criarNotificacao }) {
     if ((p.parte.comprovantes.find((c) => c.id === id) || {}).esperado === visto) return nao("Este valor bate com a conta: confira e lance.");
     await pedir().input("id", sql.Int, id).input("m", sql.NVarChar(300), motivo).input("v", sql.Decimal(14, 2), L.decimalDoBanco(visto)).input("por", sql.Int, por).query(`
       UPDATE DepComprovantes SET Situacao = 'NAO_BATE', Motivo = @m, ValorVisto = @v, ConferidoPor = @por, ConferidoEm = SYSUTCDATETIME() WHERE ComprovanteId = @id`);
-    await registrarPasso(pedir, p.este.RelatorioDepartamentalId, { nivel: "TESOURARIA", acao: "NAO_BATE", comentario: `${motivo} (na foto, R$ ${L.reais(visto)}; na conta, R$ ${L.reais(p.parte.parte)})`, por });
+    passo = await registrarPasso(pedir, p.este.RelatorioDepartamentalId, { nivel: "TESOURARIA", acao: "NAO_BATE", comentario: `${motivo} (na foto, R$ ${L.reais(visto)}; na conta, R$ ${L.reais(p.parte.parte)})`, por });
     ok = true;
   } finally {
     await fecharTransacao(t, ok);
   }
   const x = p.este;
   const texto = `O comprovante de ${L.nomeDoMes(mesDoRelatorio(x))} (${x.DepNome}, ${x.CongNome}) não bate: na foto, R$ ${L.reais(visto)}; na conta, R$ ${L.reais(p.parte.parte)}. ${motivo}`;
+  // o aviso é um por passo: a mesma foto que volta a não bater avisa de novo
   let avisados = 0;
   try {
     for (const membro of await quemAvisar(pool, { departamentoId: x.DepartamentoId, congregacaoId: x.CongregacaoId })) {
       const r = await avisar(pool, { regraChave: "DEP_COMPROVANTE_NAO_BATE", destinatarioMembroId: membro, titulo: "O comprovante não bate com a conta", mensagem: texto.slice(0, 1000), categoria: "FINANCEIRO",
-        referenciaTabela: "DepComprovantes", referenciaId: id });
+        referenciaTabela: "AprovacoesRelatorioDepartamental", referenciaId: passo });
       if (r && r.criada) avisados += 1;
     }
   } catch (e) {

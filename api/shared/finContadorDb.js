@@ -2,7 +2,7 @@
 // shared/finContador.js; a rota FinContador, financeiro/contador; a migração 216). Tela aprovada: rodada 21, "r21-contador", com as respostas
 // dele de 08/12/2026.
 // - O ano numa linha: os 12 meses pelo fechamento do Conselho Fiscal, os prazos, o pacote, o escritório e as entregas do ano e do ano passado
-//   (a Tesouraria Geral); o que falta de cada congregação (a área) ou da própria (a congregação): os meses que acabaram sem o relatório fechado.
+//   (só a Tesouraria Geral, desde a observação dele na r38, 18/12/2026, #137).
 // - O pacote do ano (a Geral): os repasses aceitos e as despesas congregacionais dos meses fechados pelo Conselho Fiscal, os movimentos da Geral
 //   nesses meses (as entradas, as saídas, o rateio e os estornos) e o saldo de cada centro antes do ano. Sem nome de membro.
 // - Cadastrar o escritório, mandar o pacote (anota "mandado em dd/mm por fulano"; sem e-mail) e anotar a ECD, a ECF e as demonstrações.
@@ -54,21 +54,6 @@ async function entregas(pedir, ano) {
   return o;
 }
 
-/** os relatórios fechados de cada congregação no ano: Map id → Set "AAAA-MM"; e os repasses aceitos no ano */
-async function relatoriosDoAno(pedir, ids, ano) {
-  const r = (await pedir().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).input("i", sql.Date, `${ano}-01-01`).input("f", sql.Date, `${ano}-12-01`).query(`
-    SELECT CongregacaoId, CONVERT(char(7), Mes, 126) AS Mes, Ultimo FROM FinRepasses
-    WHERE Situacao = N'ACEITO' AND Mes BETWEEN @i AND @f AND CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`)).recordset;
-  const rel = new Map(ids.map((id) => [id, new Set()]));
-  const reps = new Map(ids.map((id) => [id, 0]));
-  for (const x of r) {
-    const id = Number(x.CongregacaoId);
-    reps.set(id, (reps.get(id) || 0) + 1);
-    if (x.Ultimo === true || Number(x.Ultimo) === 1) rel.get(id).add(x.Mes);
-  }
-  return { rel, reps };
-}
-
 /** a tela da Tesouraria Geral: o ano numa linha, o pacote, o escritório e as entregas do ano e do ano passado */
 async function daGeral(pool, { ano: pedido, hoje = hojeBrasilia() }) {
   const pedir = () => pool.request();
@@ -94,18 +79,6 @@ async function mudouDepoisDoEnvio(pedir, ano, pacote) {
       AND f.FechadoEm > (SELECT TOP 1 e.RegistradoEm FROM FinContadorEntregas e WHERE e.Ano = @a AND e.Item = N'PACOTE' ORDER BY e.EntregaId DESC)
     GROUP BY a.Mes ORDER BY a.Mes`)).recordset;
   return r.map((x) => ({ mes: x.Mes, dia: x.Dia }));
-}
-
-/** a tela da área (a lista das congregações com o que falta de cada uma) e da congregação (o que falta dela) */
-async function dasCongregacoes(pool, { congregacoes, ano: pedido, hoje = hojeBrasilia() }) {
-  const pedir = () => pool.request();
-  const fechados = await mesesFechados(pedir);
-  const ano = pedido || regra.anoPadrao(fechados, hoje);
-  const a = oAno(ano, fechados, hoje);
-  const { rel, reps } = await relatoriosDoAno(pedir, congregacoes.map((x) => x.id), ano);
-  const itens = congregacoes.map((x) => ({ id: x.id, nome: x.nome, area: x.area || null, repasses: reps.get(x.id) || 0, relatorios: rel.get(x.id).size,
-    ...regra.faltasDaCongregacao({ ano, hoje, fechadosConselho: fechados, relatorios: rel.get(x.id) }) }));
-  return { sucesso: true, hoje, ...a, prazos: regra.prazos(ano), congregacoes: itens };
 }
 
 /** os dados do pacote do ano: só os meses fechados pelo Conselho Fiscal */
@@ -238,4 +211,4 @@ async function anotar(pool, { dados, por, hoje = hojeBrasilia() }) {
   return { sucesso: true, ano: v.ano, entregas: await entregas(() => pool.request(), v.ano) };
 }
 
-module.exports = { daGeral, dasCongregacoes, resumo, pacote, mandar, cadastrarEscritorio, anotar };
+module.exports = { daGeral, resumo, pacote, mandar, cadastrarEscritorio, anotar };

@@ -69,8 +69,8 @@ export const MENU: readonly GrupoMenu[] = [
     it("resumo-relatorios", "Resumo dos relatórios", "grafico", TC), it("visao-geral", "Visão geral", "grafico", TC), it("situacao-tesouro", "Situação do tesouro", "grafico", TC),
     it("demonstracoes", "Demonstrações", "doc", TC), it("relatorio-mes", "Relatório do mês", "doc", TC), it("consolidado", "Consolidado", "grafico", GA),
     it("consolidado-area", "Consolidado da área", "pasta", GA),
-    // a parte 13 (r21-contador, issue #129): a Geral manda o pacote; a área e a congregação veem o que falta delas no ano
-    it("contador", "Para o contador", "maleta")
+    // a parte 13 (r21-contador, issue #129): só a Tesouraria Geral (a observação dele na r38, 18/12/2026, #137)
+    it("contador", "Para o contador", "maleta", G)
   ] },
   { nome: "Regras e cadastros", icone: "engrenagem", itens: [
     it("resumo-regras", "Resumo das regras", "grafico"), it("plano-contas", "Plano de contas", "pasta"), it("tipos", "Tipos de entrada e saída", "planilha"),

@@ -133,7 +133,7 @@
       <div class="dois">
         <div class="col">
           <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} onpreencher={preencher}
-            nota="A diretoria da área, o pastor de área põe; o dirigente que falta, você ou a Geral." />
+            nota="A diretoria da área, o pastor de área ou a Geral põe; o dirigente que falta, também." />
           {@render aArea(f)}
         </div>
         <Cartao pad="nenhum">

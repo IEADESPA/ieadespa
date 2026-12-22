@@ -280,6 +280,37 @@ async function repetidas(largura) {
   ok(t.includes("Helena Teste") && !t.includes("Gabriel Teste"), `${rot}: só a dupla marcada fica na lista`);
   await fim(s, rot);
 }
+// #201: o cartão "Desfazer a junção" diz o que acontece em cada caso (o CPF que não fica guardado, o que mudou depois e o que já estava vazio)
+async function desfazerJuncao(largura) {
+  const rot = `desfazer a junção ${largura} (Geral)`;
+  const juncao = (n, nome, extra) => ({ juncaoId: n, fica: 4100 + n, sai: 4200 + n, nome, congregacao: "Vila Nova", juntadaDia: "2026-12-10", juntadaPor: "Secretaria Teste", situacao: "FEITA", desfeitaDia: null,
+    registrosMovidos: 2, motivoDesfazer: null, estado: "MEXEU", prazoAte: "2027-01-09", faltamDias: 18, mexeuEm: "2026-12-12", editadosDepois: [], voltamParaASai: [], ficaSemAoDesfazer: [], semComoAntes: [],
+    podeDesfazer: true, ...extra });
+  const juncoes = [
+    juncao(1, "Caso Um Teste", { voltamParaASai: ["CPF"], ficaSemAoDesfazer: ["CPF"] }),
+    juncao(2, "Caso Dois Teste", { editadosDepois: ["Igreja anterior"], voltamParaASai: ["CPF"], ficaSemAoDesfazer: ["CPF"] }),
+    juncao(3, "Caso Três Teste", { voltamParaASai: ["CPF", "E-mail"], semComoAntes: ["CPF"] }),
+    juncao(4, "Caso Quatro Teste", { editadosDepois: ["Igreja anterior", "Profissão"] }),
+    juncao(5, "Caso Cinco Teste", { estado: "PODE", mexeuEm: null })
+  ];
+  const espera = {
+    1: ["As duas fichas voltam como eram (a 4101 e a 4201), menos o CPF da 4101.", "A 4101 fica sem CPF (o de antes não fica guardado): cadastre de novo."],
+    2: ["As duas fichas voltam como eram (a 4102 e a 4202), menos o CPF da 4102 e o que mudou depois nela: Igreja anterior fica como está. Confira as duas fichas depois."],
+    3: ["As duas fichas voltam como eram: a 4103 e a 4203.", "Na 4103, E-mail volta ao de antes da junção.", "A 4103 fica sem CPF, como era antes da junção."],
+    4: ["As duas fichas voltam como eram (a 4104 e a 4204), menos o que mudou depois na 4104: Igreja anterior e Profissão ficam como estão. Confira as duas fichas depois."],
+    5: ["As duas fichas voltam como eram: a 4105 e a 4205."]
+  };
+  const s = await abrir("geral", largura, { tela: "repetidas", aba: "juncoes" }, (e) => { e.juncoes = juncoes; e.escopoRep = { nivel: "GERAL", area: null, congregacao: null, congregacoes: 0 }; });
+  for (const j of juncoes) {
+    const tocou = await s.page.evaluate((nome) => { const li = [...document.querySelectorAll(".r-lista li")].find((l) => l.textContent.includes(nome)); const b = li && li.querySelector(".acao button"); if (b) b.click(); return !!b; }, j.nome);
+    await pausa(200);
+    const t = await s.page.evaluate(() => (document.querySelector("section[aria-labelledby='tit-desfazer']")?.textContent ?? "").replace(/\s+/g, " "));
+    for (const frase of espera[j.juncaoId]) ok(tocou && t.includes(frase), `${rot}: caso ${j.juncaoId}: "${frase}"`, t);
+    if (j.juncaoId === 3) ok(!/CPF e E-mail voltam ao de antes/.test(t), `${rot}: caso 3: não diz que o CPF volta ao de antes`, t);
+    if (j.juncaoId <= 3) { await rolarPara(s.page, "Desfazer"); await foto(s, `desfazer-caso-${j.juncaoId}`, largura); }
+  }
+  await fim(s, rot);
+}
 
 // ---------------------------------------------------------------- as carteirinhas e a minha vida
 async function carteirinhas(largura) {
@@ -476,6 +507,7 @@ async function notebook() {
   await fim(s, `${rot}, importar`);
   await importarMapa(1280);
   await semFoto(1280);
+  await desfazerJuncao(1280);
 }
 
 const PARTES_VIDA = ["Família", "Vida espiritual", "Na igreja", "Contato", "Transferências", "Escola Bíblica"];
@@ -522,9 +554,9 @@ async function minhaVida(largura) {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, carteirinhas, semFoto, importarPrevia, importarMapa, importarFeita, minhaVida, acesso };
+  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarMapa, importarFeita, minhaVida, acesso };
   try {
-    if (so && so.includes("semFoto")) { console.log("semFoto (1280 px)"); await semFoto(1280); }
+    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     for (const largura of [360, 390, 412]) {
       for (const [nome, f] of Object.entries(provas)) {

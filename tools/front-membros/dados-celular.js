@@ -122,7 +122,7 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/transferencias" && metodo === "GET") { registra(); return json({ itens: [], total: 0, congregacoes: estado.congs }); }
   if (p === "/fichas-repetidas" && metodo === "GET") { registra(); return json({ itens: estado.duplas, total: estado.duplas.length, escopo: estado.escopoRep || { nivel: "AREA", area: "Área 3", congregacao: null, congregacoes: 2 } }); }
   if (p === "/fichas-repetidas/numeros") { registra(); return json({ itens: [], total: 0, ondeEstao: [] }); }
-  if (p === "/fichas-repetidas/juncoes") { registra(); return json({ itens: [], total: 0, diasParaDesfazer: 30 }); }
+  if (p === "/fichas-repetidas/juncoes") { registra(); return json({ itens: estado.juncoes || [], total: (estado.juncoes || []).length, diasParaDesfazer: 30 }); }
   if (p === "/fichas-repetidas/alerta") { registra(); return json({ precisaConfirmar: false }); }
   if (p === "/fichas-repetidas/pendencias") { registra(); return json({ pendencias: [], impressaoFisicaBloqueada: false }); }
   if (p === "/fila-aprovacoes") { registra(); return json([]); }

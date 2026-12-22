@@ -29,8 +29,8 @@
 .entrada svg { width: 15px; height: 15px; }
 .form input { padding-left: 34px; letter-spacing: 0; background: #fff; border: 1px solid #c9cfd8; }
 .form input[aria-invalid="true"] { border: 1.5px solid var(--erro); }
-.erro { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--erro); }
-.erro:empty { display: none; }
+.campo .erro { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--erro); }
+.campo .erro:empty, .nota:empty { display: none; }
 .form button { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .form button svg { width: 18px; height: 18px; }
 .form button:disabled { opacity: .6; cursor: default; }

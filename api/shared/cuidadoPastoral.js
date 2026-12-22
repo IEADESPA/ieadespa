@@ -36,8 +36,10 @@ const LIMITE_PEDIDOS_VISITA_DIA = 3;
 const LIMITE_NOTAS_DIA = 60;                // quem escreve notas o dia inteiro está colando texto: o teto evita encher a tabela que não se apaga
 const MAIORIDADE = vol.MAIORIDADE;
 
+// As listas em que se procura um texto que veio de fora: sem o protótipo do Object, "constructor" e "__proto__" não são achados nelas (#206: davam 500).
+const tabela = (itens) => Object.assign(Object.create(null), itens);
 // Os tipos e o prazo de cada um. A sigla é a de Catálogos → Prazos; `horas: true` quando o número guardado é de horas.
-const TIPOS = {
+const TIPOS = tabela({
   VISITANTE: { rotulo: "Visitante", sigla: "CUIDADO_PRAZO_VISITANTE_HORAS", horas: true, padrao: 48, descricao: "Quem visitou a igreja: a \"Busca Ativa\" do Regimento (Art. 128 §5º) manda procurar em até 48 horas." },
   NOVO_CONVERTIDO: { rotulo: "Novo convertido", sigla: "CUIDADO_PRAZO_NOVO_CONVERTIDO_DIAS", horas: false, padrao: 7, descricao: "Quem aceitou a Jesus: acompanhar até a classe de novos convertidos e o discipulado." },
   AFASTAMENTO: { rotulo: "Membro afastado", sigla: "CUIDADO_PRAZO_AFASTAMENTO_DIAS", horas: false, padrao: 14, descricao: "Membro que deixou de vir (pela detecção do sistema ou porque alguém percebeu). Procurar antes que vire abandono." },
@@ -46,7 +48,7 @@ const TIPOS = {
   POS_INTERNACAO: { rotulo: "Pós-internação", sigla: "CUIDADO_PRAZO_POS_INTERNACAO_DIAS", horas: false, padrao: 3, descricao: "Quem está ou esteve internado: visitar no hospital ou em casa." },
   // v8.5 — o sistema abre (nunca à mão): a pessoa deu um passo na trilha de discipulado e o seguinte está pendente; fecha sozinho quando ela dá o passo
   DISCIPULADO: { rotulo: "Próximo passo do discipulado", sigla: "CUIDADO_PRAZO_DISCIPULADO_DIAS", horas: false, padrao: 30, descricao: "Quem deu um passo na trilha de discipulado (conversão, curso, batismo...): acompanhar até o passo seguinte (Regimento Art. 70 §4º e Art. 128)." }
-};
+});
 const CODIGOS_TIPO = Object.keys(TIPOS);
 // tipos que a liderança abre à mão (pedido de oração nasce de um pedido; os outros também podem nascer à mão)
 const TIPOS_ABERTURA_MANUAL = ["VISITANTE", "NOVO_CONVERTIDO", "AFASTAMENTO", "PEDIDO_VISITA", "POS_INTERNACAO"];
@@ -63,25 +65,25 @@ const ORIGENS = {
   DISCIPULADO: "Próximo passo da trilha de discipulado (a etapa anterior foi concluída)"
 };
 
-const FORMAS_CONTATO = {
+const FORMAS_CONTATO = tabela({
   LIGACAO: "Ligação",
   MENSAGEM: "Mensagem (WhatsApp, SMS ou e-mail)",
   VISITA_LAR: "Visita no lar",
   VISITA_HOSPITAL: "Visita no hospital",
   NO_CULTO: "Conversa no culto",
   OUTRO: "Outro"
-};
+});
 const FORMAS_PRESENCIAIS = ["VISITA_LAR", "VISITA_HOSPITAL"];
 
-const DESFECHOS_CONCLUSAO = {
+const DESFECHOS_CONCLUSAO = tabela({
   INTEGRADO: "Integrado: está vindo e participando",
   ACOMPANHADO: "Segue acompanhado pela liderança (fora da fila)",
   NAO_LOCALIZADO: "Não foi localizado",
   RECUSOU_CONTATO: "Não quis contato",
   ENCAMINHADO: "Encaminhado (outra congregação, assistência social, profissional)",
   OUTRO: "Outro"
-};
-const DESFECHOS_CANCELAMENTO = { DUPLICADO: "Duplicado (já existe outro item igual)", ENGANO: "Aberto por engano" };
+});
+const DESFECHOS_CANCELAMENTO = tabela({ DUPLICADO: "Duplicado (já existe outro item igual)", ENGANO: "Aberto por engano" });
 // concluir um "membro afastado" assim mostra o caminho do abandono (v1.5), que segue manual
 const DESFECHOS_ABANDONO = ["NAO_LOCALIZADO", "RECUSOU_CONTATO"];
 // v8.5 — o desfecho que só o sistema grava: a pessoa deu o passo da trilha de discipulado (o item fecha sozinho)
@@ -90,14 +92,14 @@ const DESFECHO_PASSO_DADO = { PASSO_DADO: "Deu o passo: a etapa da trilha de dis
 const DEGRAUS = { CONGREGACAO: "Congregação (Dirigente)", AREA: "Área (Pastor de Área)", REGIAO: "Região (Superintendente Regional)", GERAL: "Nível geral (Diretoria)" };
 const ORDEM_DEGRAUS = ["CONGREGACAO", "AREA", "REGIAO", "GERAL"];
 
-const NIVEIS_NOTA = {
+const NIVEIS_NOTA = tabela({
   EQUIPE: { rotulo: "Equipe", descricao: "A liderança do território e quem é responsável por um acompanhamento aberto desta pessoa." },
   LIDERANCA: { rotulo: "Liderança local", descricao: "Só a liderança com a permissão de cuidado pastoral no território (nunca o voluntário responsável)." },
   PASTORAL: { rotulo: "Somente pastor", descricao: "Só quem escreveu e quem, na liderança do território, tem o cargo de Pastor no cadastro. Abrir pede a confirmação reforçada." }
-};
+});
 const CODIGOS_NIVEL_NOTA = Object.keys(NIVEIS_NOTA);
 
-const CATEGORIAS_ORACAO = {
+const CATEGORIAS_ORACAO = tabela({
   SAUDE: { rotulo: "Saúde", frase: "pela saúde" },
   FAMILIA: { rotulo: "Família", frase: "pela família" },
   TRABALHO: { rotulo: "Trabalho e sustento", frase: "pelo trabalho e pelo sustento" },
@@ -105,8 +107,8 @@ const CATEGORIAS_ORACAO = {
   ESPIRITUAL: { rotulo: "Vida espiritual", frase: "pela vida espiritual" },
   GRATIDAO: { rotulo: "Gratidão", frase: null },
   OUTRO: { rotulo: "Outro assunto", frase: "por uma necessidade" }
-};
-const PARA_QUEM = { PROPRIO: "Por mim", OUTRA_PESSOA: "Por outra pessoa" };
+});
+const PARA_QUEM = tabela({ PROPRIO: "Por mim", OUTRA_PESSOA: "Por outra pessoa" });
 
 // Quem pediu e se sentiu em perigo lê isto NA HORA (o 188 e o 190 aparecem sempre na tela do pedido).
 const CONTATOS_DE_AJUDA = [
@@ -538,7 +540,7 @@ function podeEscreverNota(nivel, ctx) {
 }
 const notaPedeFator = (nivel) => nivel === "PASTORAL";
 // A correção nunca rebaixa o sigilo: a nota que corrige é do mesmo nível ou de um mais restrito que a corrigida (revisão independente, 21/10/2026).
-const ORDEM_SIGILO = { EQUIPE: 1, LIDERANCA: 2, PASTORAL: 3 };
+const ORDEM_SIGILO = tabela({ EQUIPE: 1, LIDERANCA: 2, PASTORAL: 3 });
 const podeCorrigir = (nivelNovo, nivelCorrigida) => !!ORDEM_SIGILO[nivelNovo] && !!ORDEM_SIGILO[nivelCorrigida] && ORDEM_SIGILO[nivelNovo] >= ORDEM_SIGILO[nivelCorrigida];
 
 // Quem pode ser nomeado responsável. `p`: { membroId, status, nascimento, congregacaoId } da pessoa indicada; `item`: { congregacaoId, membroId (acompanhado),

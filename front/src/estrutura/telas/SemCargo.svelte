@@ -181,7 +181,7 @@
       </div>
     </div>
     <div class="campo">
-      <label class="rot" for="sc-ate">Até{#if !celular}<span class="sub">{` · no máximo ${curta(d.ateMaximo)}`}</span>{/if}</label>
+      <label class="rot" for="sc-ate">Até<span class="sub">{` · no máximo ${curta(d.ateMaximo)}`}</span></label>
       <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="sc-ate" type="date" min={d.hoje} max={d.ateMaximo} value={ate} oninput={(e) => (ate = e.currentTarget.value)} /></div>
     </div>
   </div>

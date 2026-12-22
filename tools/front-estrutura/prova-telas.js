@@ -38,6 +38,10 @@ async function cultosLocal(largura) {
   ok(t.includes("Vila Nova: domingo, 8h30"), `${rot}: o texto do site aparece`, t.slice(0, 300));
   // o pedido recusado e o motivo (o notebook mostra na linha do culto)
   ok(t.includes("pedido recusado: a hora vale para todas as congregações"), `${rot}: o pedido recusado mostra o motivo`, t.slice(0, 600));
+  // os textos que só o notebook tinha (#204): os cultos que não aparecem aqui, de onde vêm os domingos e de quem é o culto com pedido esperando
+  ok(t.includes("O culto de oração de quarta é só da Sede e não aparece aqui."), `${rot}: o culto que não aparece aqui, e por quê`, t.slice(0, 900));
+  ok(await visivel(s.page, `${CULTOS} .etiq, ${CULTOS} span`, "veio da Geral"), `${rot}: os domingos dizem "veio da Geral"`);
+  ok(t.includes("Culto de doutrina · só das congregações"), `${rot}: o culto com pedido esperando diz que é só das congregações`, t.slice(0, 900));
   ok(!(await visivel(s.page, `${CULTOS} .vendo`, "~Vendo")), `${rot}: sem o "Vendo:" (a congregação só tem a dela)`);
   await rolarPara(s.page, `${CULTOS} .site .faixa`, "ieadespa");
   await foto(s, "cultos-local-site");
@@ -53,6 +57,7 @@ async function cultosGeral(largura) {
   ok(await menu(s.page, "Cultos e pontos"), `${rot}: o menu abre os cultos`);
   await s.page.waitForSelector(CULTOS, { timeout: 10000 }).catch(() => null);
   ok(await visivel(s.page, `${CULTOS} .vendo strong`, "Sede"), `${rot}: o "Vendo:" aparece, com a Sede`);
+  ok(limpo(await textoTela(s.page)).includes("Culto de doutrina · só da Sede"), `${rot}: o culto com pedido esperando diz que é só da Sede`);
   await foto(s, "cultos-geral-vendo");
   ok(await escolherVendo(s.page, CULTOS, "Vila Nova"), `${rot}: escolhe Vila Nova no "Vendo:"`);
   ok(pediu(s.estado, "/estrutura-agenda/congregacao/7"), `${rot}: os cultos pedem Vila Nova ao servidor`);
@@ -231,6 +236,7 @@ async function semCargo(largura) {
   await s.page.waitForSelector(".sv.estrutura .sem-cargo", { timeout: 10000 }).catch(() => null);
   const t = limpo(await textoTela(s.page));
   ok(t.includes("Os acessos sem cargo hoje") && t.includes("Lia Teste") && t.includes("Vila Nova · até 31/12"), `${rot}: a lista dos acessos sem cargo de hoje`, t.slice(-500));
+  ok(/Até · no máximo \d{2}\/\d{2}/.test(t), `${rot}: o "Até" diz a data máxima, como no notebook (#204)`, t.match(/Até.{0,30}/)?.[0]);
   ok(await clicar(s.page, ".sv.estrutura .sem-cargo .hoje button", "Tirar"), `${rot}: "Tirar" aparece`);
   ok(await clicar(s.page, ".sv.estrutura .sem-cargo .hoje button", "Tirar agora"), `${rot}: pede a confirmação na linha ("Tirar agora")`);
   await calmo(s.page);
@@ -281,16 +287,31 @@ async function geralPoe(largura) {
     return s;
   };
   let s = await vagos(true);
-  ok(await linhasVisiveis(s.page, noNotebook ? linha : ".sv.estrutura .vagos .lista-cel .acao") === 2, `${rot}: cada cargo que nunca teve ninguém tem o caminho para pôr`);
+  ok(await linhasVisiveis(s.page, noNotebook ? linha : ".sv.estrutura .vagos .lista-cel .acao") === 3, `${rot}: cada cargo que nunca teve ninguém tem o caminho para pôr`);
+  if (noNotebook) {
+    const botoes = await s.page.evaluate((q) => [...document.querySelectorAll(q)].map((x) => ({ t: x.textContent.trim(), cabe: x.closest("td").scrollWidth <= x.closest("td").clientWidth })), linha);
+    ok(["pôr outro ›", "pôr o 1º ›", "a Geral põe outro ›"].every((t) => botoes.some((b) => b.t === t && b.cabe)), `${rot}: o botão diz o que falta, inteiro (os textos do servidor)`, botoes);
+  }
   await foto(s, "geral-poe-vagos");
   ok(await clicar(s.page, linha, noNotebook ? "" : "~Vice-dirigente"), `${rot}: toca no vice-dirigente de Vila Nova`);
   await s.page.waitForSelector("#posse-quem", { timeout: 10000 }).catch(() => null);
   let t = limpo(await textoDaPosse(s.page));
   ok(t.includes("o dirigente ou a Geral põe"), `${rot}: abre o "Preencher o cargo", com quem põe`, t.slice(0, 500));
   await foto(s, "geral-poe-preencher");
+  await s.page.click("#posse-quem");
+  await s.page.keyboard.type("Lia");
+  await s.page.waitForFunction(() => /transfira primeiro/.test(document.querySelector(".sv.estrutura .posse").textContent), { timeout: 10000 }).catch(() => null);
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("Lia Teste é membro de Monte Sião. Para este cargo, transfira primeiro para Vila Nova.") && !t.includes("Ninguém com esse nome"),
+    `${rot}: quem é de outra congregação: diz onde é membro e o que fazer`, t.slice(0, 700));
+  await foto(s, "geral-poe-de-outra");
   await fecha(s, `${rot} (vagos)`);
   s = await vagos(false);
   await foto(s, "geral-poe-causas");
+  if (noNotebook) {
+    const textos = await s.page.evaluate((q) => [...document.querySelectorAll(q)].map((x) => x.textContent.trim()), linha);
+    ok(["o 2º subir a 1º ›", "pôr o dirigente ›", "escolher o novo 2º ›"].every((x) => textos.includes(x)), `${rot}: e o de cada causa`, textos);
+  }
   ok(await clicar(s.page, linha, noNotebook ? "" : "~1º tesoureiro"), `${rot}: toca no 1º tesoureiro que saiu`);
   await calmo(s.page);
   ok(pediu(s.estado, "/estrutura/subir/8801"), `${rot}: abre o "O 2º passa a 1º"`);
@@ -615,6 +636,25 @@ async function longosAcessos(largura) {
 }
 async function longosOutras(largura) {
   if (largura !== 360) return;
+  // a virada do ano, com o "Pôr o novo ›" ao lado do nome, e quem chegou numa junção (#204, M-1 da reconferência do #190). Na virada, primeiro
+  // com os nomes comuns: o "Pb. Caio Pereira dos Santos não continua · sai em 31/12" já cortava
+  for (const [rot, abreVirada] of [["virada (nomes comuns)", () => abre("geral", 360, { dezembro: true })], ["virada", () => abreLongo("geral", { dezembro: true })]]) {
+    const s = await abreVirada();
+    await semCorte(s, rot, toca(s, ".painel button.aviso", "~A diretoria geral de 2027"));
+    ok(limpo(await textoTela(s.page)).includes("não continua · sai em 31/12"), `nomes compridos, ${rot}: o "sai em 31/12" de quem não continua`);
+    await rolarPara(s.page, ".sv.estrutura .virada h2", "Área 2");
+    await foto(s, rot === "virada" ? "longos-virada" : "virada-lista");
+    await semCorte(s, `${rot}, os pastores de área`, toca(s, ".virada .filtro button", "Pastores de área"));
+    await fim(s, `nomes compridos, ${rot}`);
+  }
+  {
+    const s = await abreLongo("local", { chegaram: true });
+    ok(await menu(s.page, "Ficha da congregação"), "nomes compridos, quem chegou: o menu abre a ficha");
+    await semCorte(s, "quem chegou", toca(s, "button", "Ver quem chegou"));
+    await rolarPara(s.page, ".sv.estrutura .chegaram h2", "Os 2");
+    await foto(s, "longos-chegaram");
+    await fim(s, "nomes compridos, quem chegou");
+  }
   const telas = [["geral", "cargos vagos (Geral)", (s) => toca(s, ".painel button.abre", "")()],
     ["geral", "áreas e números", (s) => menu(s.page, "Áreas e números")], ["area", "ficha da área", (s) => menu(s.page, "Ficha da área")],
     ["geral", "cultos (Geral)", (s) => menu(s.page, "Cultos e pontos")], ["area", "cultos (área)", (s) => menu(s.page, "Cultos e pontos")],
@@ -675,6 +715,68 @@ async function negMenu(largura) {
     await fim(s, `o menu do celular (${nivel})`);
   }
 }
+// #196: as abas antigas da Geral (Órgãos e Catálogos) só têm o que ainda não tem tela nova; o menu novo continua ali e é ele que leva de volta
+async function abasAntigas(largura) {
+  const rot = `abas antigas ${largura}`;
+  const s = await abre("geral", largura, { presidente: true });
+  // a tela antiga não é .sv.estrutura: o que passa da borda se mede aqui (as tabelas rolam por dentro)
+  const passa = (aba) => s.page.evaluate((a) => [...document.querySelectorAll(`#${a} form, #${a} input, #${a} select, #${a} button, #${a} p, #${a} label`)]
+    .filter((x) => x.offsetParent && !x.closest(".rolagem-tabela") && (x.getBoundingClientRect().right > document.documentElement.clientWidth + 1 || x.getBoundingClientRect().left < -1))
+    .map((x) => x.id || x.textContent.trim().slice(0, 30)), aba);
+  const aberta = (aba) => s.page.evaluate((a) => { const e = document.getElementById(a); return !!e && e.style.display !== "none"; }, aba);
+  const marcados = () => s.page.evaluate(() => document.querySelectorAll("#estruturaMenuRaiz button.item.ativo").length);
+  const antiga = (id) => s.page.evaluate((i) => document.getElementById(i).click(), id).then(async () => { await calmo(s.page); await pausa(200); await calmo(s.page); });
+
+  await antiga("btnAbaOrgaos");
+  ok(await aberta("abaOrgaos"), `${rot}: Órgãos abre`);
+  ok(!(await s.page.$("#btnAbaEstrutura")), `${rot}: sem o botão antigo "Estrutura"`);
+  ok(await s.page.evaluate(() => document.querySelectorAll("#estruturaMenuRaiz .menu-mod").length) === 1 && await marcados() === 0, `${rot}: o menu novo continua ali, uma vez só, sem item marcado`);
+  ok(!(await s.page.$("#orgaosLocaisConteudo")), `${rot}: sem o editor dos órgãos locais`);
+  ok(limpo(await s.page.evaluate(() => document.getElementById("resultadoListaAssentos").innerText)).includes("Conselho Técnico"), `${rot}: as cadeiras continuam`);
+  ok(await s.page.evaluate(() => [...document.getElementById("assentoOrgao").options].map((o) => o.textContent).join("|")) === "Câmara de Liderança Institucional|Conselho Técnico",
+    `${rot}: a cadeira em texto livre não oferece o Conselho Fiscal`);
+  ok(!(await passa("abaOrgaos")).length, `${rot}: Órgãos, nada passa da borda`, await passa("abaOrgaos"));
+  await foto(s, "antigas-orgaos");
+
+  await antiga("btnAbaCatalogos");
+  ok(await aberta("abaCatalogos") && await marcados() === 0, `${rot}: Catálogos abre, com o menu novo`);
+  ok(await s.page.evaluate(() => document.querySelectorAll("#catalogosConteudo .cartao-perfil").length) === 7, `${rot}: os 7 catálogos continuam`);
+  ok(!/Quadrante|Distrito|Região|Extens/.test(await s.page.evaluate(() => document.getElementById("abaCatalogos").innerText)), `${rot}: sem as regiões, os quadrantes, os distritos e as extensões`);
+  ok(!s.estado.pedidos.some((p) => /catalogos\/(regioes|quadrantes|distritos|extensoes|orgaosLocais)/.test(p.caminho)), `${rot}: nem pede essas listas`);
+  const passou = await passa("abaCatalogos");
+  ok(!passou.length, `${rot}: Catálogos, nada passa da borda`, passou);
+  const temForm = await s.page.$("#renCongregacao");
+  ok(!!temForm, `${rot}: o nome da congregação muda aqui`);
+  if (temForm) {
+    await s.page.select("#renCongregacao", "7");
+    ok(await s.page.evaluate(() => ["renCongNome", "renCongComoChegar", "renCongAno"].map((i) => document.getElementById(i).value).join("|")) === "Vila Nova|Entrada pela lateral|1998", `${rot}: escolher a congregação traz o que está gravado`);
+    await foto(s, "antigas-catalogos");
+    await s.page.evaluate(() => { document.getElementById("renCongNome").value = "Vila Nova do Rio"; });
+    await clicar(s.page, "#abaCatalogos button", "Salvar a congregação");
+    await s.page.select("#renArea", "2");
+    await s.page.evaluate(() => { document.getElementById("renAreaNome").value = "Área Dois"; });
+    await clicar(s.page, "#abaCatalogos button", "Salvar a área");
+    const gravou = (c) => JSON.stringify((s.estado.pedidos.find((p) => p.caminho === c && p.metodo === "POST") || {}).corpo);
+    ok(gravou("/catalogos/congregacoes") === JSON.stringify({ id: "7", nome: "Vila Nova do Rio", notaEndereco: "Entrada pela lateral", googleMapsPlaceQuery: null, fundacaoAno: "1998" }),
+      `${rot}: salvar a congregação manda só o nome e os três campos`, gravou("/catalogos/congregacoes"));
+    ok(gravou("/catalogos/areas") === JSON.stringify({ id: "2", nome: "Área Dois" }), `${rot}: salvar a área manda só o nome`, gravou("/catalogos/areas"));
+  }
+  // a volta: direto na tela escolhida, e o menu com o item do Presidente
+  ok(await menu(s.page, "Áreas e números"), `${rot}: o menu novo responde nas abas antigas`);
+  await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+  ok(await aberta("abaEstrutura") && !!(await s.page.$(".sv.estrutura .areas")), `${rot}: e abre a tela escolhida`);
+  ok(await marcados() === 1, `${rot}: com o item marcado`);
+  ok(await menu(s.page, "Termos para assinar"), `${rot}: o Presidente continua com "Termos para assinar"`);
+  // entrar direto numa aba antiga (o aviso das cadeiras, em Membros) e sair do módulo logo depois: nada sobra nem aparece em dobro
+  await s.page.evaluate(() => { sairDoModulo(); irParaBlocoPainel("orgaos"); });
+  await calmo(s.page); await pausa(300); await calmo(s.page);
+  ok(await aberta("abaOrgaos") && await s.page.evaluate(() => document.querySelectorAll("#estruturaMenuRaiz .menu-mod").length) === 1
+    && !(await s.page.$("#estruturaRaiz .sv")), `${rot}: quem entra direto em Órgãos tem o menu, sem a tela nova por trás`);
+  await s.page.evaluate(() => { mostrarAbaSecretaria("estrutura"); sairDoModulo(); });
+  await calmo(s.page); await pausa(300); await calmo(s.page);
+  ok(await s.page.evaluate(() => document.querySelectorAll("#estruturaMenuRaiz .menu-mod, #estruturaRaiz .sv").length) === 0, `${rot}: sair do módulo desmonta tudo`);
+  await fim(s, rot);
+}
 async function negAssinar(largura) {
   if (largura !== 360) return;
   const rot = "termo que ainda espera a pessoa (assinar)";
@@ -701,6 +803,7 @@ async function negVagos(largura) {
 
 // ---------------------------------------------------------------- o notebook: o que já existia continua
 async function notebook() {
+  await abasAntigas(1280);
   const L = 1280;
   let s = await abre("geral", L);
   ok(await menu(s.page, "Cultos e pontos"), "notebook (Geral): o menu abre os cultos");
@@ -782,5 +885,6 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],
   negativos: [negAcessos, negMapa, negMenu, negAssinar, negVagos],
+  antigas: [abasAntigas],
   inventario: [viradaCel, painelDezembro, telasDoNotebook, preencherJaTem, pontoNovo, chegaramCel, modeloSalvo]
 }, notebook);

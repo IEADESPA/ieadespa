@@ -49,8 +49,7 @@ const consulta = (partes, linhas) => `WITH ${partes}
   LEFT JOIN Congregacoes c ON x.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = x.EscopoId
   LEFT JOIN Areas ar ON x.EscopoTipo = N'AREA' AND ar.AreaId = x.EscopoId
   WHERE (@tipo IS NULL OR x.EscopoTipo = @tipo) AND (@lugar IS NULL OR x.EscopoId = @lugar) AND (@membro IS NULL OR x.MembroId = @membro) AND (@cargo IS NULL OR x.Cargo = @cargo)
-  ORDER BY x.DaEstrutura DESC, x.Ordem, x.Posicao, CASE WHEN x.DaEstrutura = 1 THEN x.Id ELSE -x.Id END
-  OPTION (RECOMPILE)`;
+  ORDER BY x.DaEstrutura DESC, x.Ordem, x.Posicao, CASE WHEN x.DaEstrutura = 1 THEN x.Id ELSE -x.Id END`;
 // Num banco sem as tabelas da Estrutura até a 433 (as bases antigas dos roteiros), só o cadastro antigo. Vai por sp_executesql, compilada só quando roda,
 // pelo mesmo motivo do acessoPeloCargo: a coluna que não existe recusaria o lote inteiro.
 const texto = (s) => `N'${s.replace(/'/g, "''")}'`;

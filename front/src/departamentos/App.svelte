@@ -3,7 +3,6 @@
 <script lang="ts">
   import { ponte } from "../comum/ponte";
   import { tela, sobreposta } from "../comum/tela.svelte";
-  import EmConstrucao from "../comum/EmConstrucao.svelte";
   import Estado from "../comum/Estado.svelte";
   import { nav, ir, voltar, base, lerBase, escopo, mes, hojeAqui, type ChaveMenu } from "./estado.svelte";
   import Painel from "./telas/Painel.svelte";
@@ -11,6 +10,9 @@
   import Meses from "./telas/Meses.svelte";
   import Conferir from "./telas/Conferir.svelte";
   import Relatorio from "./telas/Relatorio.svelte";
+  import Campos from "./telas/Campos.svelte";
+  import Prazos from "./telas/Prazos.svelte";
+  import Passos from "./telas/Passos.svelte";
 
   // os relatórios novos começam em janeiro de 2027 (os de 2026 ficam na tela antiga, no item de baixo do menu)
   const comecou = hojeAqui() >= "2027-01-01";
@@ -24,7 +26,7 @@
   const tituloCelular = $derived(pedido.chave === chaveTela ? pedido.titulo : "");
   $effect(() => {
     const p = ponte(), rotulo = ROTULOS[nav.rota.tela];
-    p.trilha([{ rotulo: "Departamentos", ir: () => ir({ tela: "painel" }, true) }, { rotulo }], sobreposta.titulo ?? (tituloCelular || rotulo), sobreposta.fechar ?? (nav.pilha.length ? voltar : null));
+    p.trilha([{ rotulo: "Departamentos", ir: () => ir({ tela: "painel" }, true) }, { rotulo }], sobreposta.titulo ?? (tituloCelular || rotulo), sobreposta.fechar ?? (nav.pilha.length || nav.rota.tela === "prazos" ? voltar : null));
     p.menuRecolhido(null);
   });
   $effect(() => { if (base.dados) ponte().escopoDoModulo(escopo(base.dados)); });
@@ -46,7 +48,9 @@
         {:else if nav.rota.tela === "conferir"}<Conferir celular={tela.celular} {ontitulo} />
         {:else if nav.rota.tela === "consolidado"}<Consolidado celular={tela.celular} {ontitulo} />
         {:else if nav.rota.tela === "meses"}<Meses celular={tela.celular} {ontitulo} />
-        {:else}<EmConstrucao titulo={ROTULOS[nav.rota.tela]} texto="Esta parte ainda vai ser construída, na ordem do desenho aprovado." />{/if}
+        {:else if nav.rota.tela === "campos"}<Campos rateio={nav.rota.rateio ?? false} celular={tela.celular} {ontitulo} />
+        {:else if nav.rota.tela === "prazos"}<Prazos celular={tela.celular} />
+        {:else}<Passos celular={tela.celular} />{/if}
       {/key}
     {/if}
   </div>

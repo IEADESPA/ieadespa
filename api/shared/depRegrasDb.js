@@ -21,22 +21,29 @@ const DEPARTAMENTOS = `SELECT d.DepartamentoId, d.Nome, d.Sigla, d.Tipo FROM Dep
 /** o que se muda num campo que já existe: nem o do cadastro, nem o que é conta, nem o de cada domingo, nem os contribuintes */
 const mudavel = (c) => R.digitavel(c) && !c.semanal && c.nome !== "contribuintes";
 
+/** de que mês vale o rateio que se cadastrar agora: o primeiro, desde janeiro de 2027; o que ninguém usou ainda se corrige no lugar; o usado fica, e o novo vale do mês de agora */
+const mesDoRateio = (ultima) => (!ultima ? R.COMECO : Number(ultima.Usada) === 0 ? iso(ultima.ValeDesde) : R.mesDaMudanca(datas.hojeBrasilia(), false));
+
 /** os campos, o rateio e os prazos: o que vale agora e o que já está marcado para depois */
 async function ler(pool, papeis) {
-  const [deps, versoes, campos, regras, prazos] = (await pool.request().query(`
+  const agora = R.mesDaMudanca(datas.hojeBrasilia(), false);
+  const [deps, versoes, campos, regras, prazos, comecaram] = (await pool.request().input("a", sql.Int, Number(agora.slice(0, 4))).input("m", sql.Int, Number(agora.slice(5, 7))).query(`
     ${DEPARTAMENTOS} ORDER BY d.Numero, d.DepartamentoId;
     SELECT SchemaRelatorioId, DepartamentoId, DataVigenciaInicio FROM SchemasRelatorioDepartamental WHERE DataVigenciaFim = '99991231';
     SELECT c.SchemaRelatorioId, c.CampoFormularioId, c.NomeCampo, c.Rotulo, c.Grupo, c.Comportamento, c.TipoDado, c.PermiteSemanal FROM CamposFormularioDepartamental c
       JOIN SchemasRelatorioDepartamental s ON s.SchemaRelatorioId = c.SchemaRelatorioId WHERE s.DataVigenciaFim = '99991231' ORDER BY c.Ordem, c.CampoFormularioId;
-    SELECT RegraId, DepartamentoId, ValeDesde, Mensalidade, Tipo, Percentual, ValorPorContribuinte FROM DepRegrasRateio ORDER BY ValeDesde DESC;
-    SELECT ValeDesde, DiaLocal, DiaArea, DiaGeral, DiaSecretaria FROM DepPrazos ORDER BY ValeDesde DESC`)).recordsets;
-  const agora = R.mesDaMudanca(datas.hojeBrasilia(), false), alcanca = (id) => papeis.some((p) => !p.departamentoId || p.departamentoId === id);
+    SELECT g.RegraId, g.DepartamentoId, g.ValeDesde, g.Mensalidade, g.Tipo, g.Percentual, g.ValorPorContribuinte, CASE WHEN EXISTS (SELECT 1 FROM RelatoriosDepartamentais r WHERE r.RegraId = g.RegraId) THEN 1 ELSE 0 END AS Usada
+      FROM DepRegrasRateio g ORDER BY g.ValeDesde DESC;
+    SELECT ValeDesde, DiaLocal, DiaArea, DiaGeral, DiaSecretaria FROM DepPrazos ORDER BY ValeDesde DESC;
+    SELECT DISTINCT DepartamentoId FROM RelatoriosDepartamentais WHERE AnoReferencia = @a AND MesReferencia = @m`)).recordsets;
+  const alcanca = (id) => papeis.some((p) => !p.departamentoId || p.departamentoId === id);
   const versao = (v, d) => v && { valeDesde: v.valeDesde.slice(0, 7), campos: campos.filter((c) => c.SchemaRelatorioId === v.id).map((c) => campoDoBanco(c, d.Tipo))
     .map((c) => ({ nome: c.nome, rotulo: c.rotulo, grupo: c.grupo, tipo: c.tipo, porDomingo: c.semanal, vem: c.automatico ? "CADASTRO" : !R.digitavel(c) ? "CONTA" : c.comportamento === "ESTADO" ? "MES_ANTERIOR" : "ANOTA", mudavel: mudavel(c) })) };
-  return { sucesso: true, editar: papeis.some((p) => p.papel === "SECRETARIA"), prazos: prazos.map(prazoDoBanco).map((p) => ({ ...p, valeDesde: p.valeDesde.slice(0, 7) })),
+  return { sucesso: true, editar: papeis.some((p) => p.papel === "SECRETARIA"), /** de que mês vale o que se mudar agora: os prazos aqui; os campos e o rateio, em cada um */ prazosDe: agora.slice(0, 7), prazos: prazos.map(prazoDoBanco).map((p) => ({ ...p, valeDesde: p.valeDesde.slice(0, 7) })),
     departamentos: deps.filter((d) => alcanca(Number(d.DepartamentoId))).map((d) => {
       const lista = versoes.filter((v) => v.DepartamentoId === d.DepartamentoId).map((v) => ({ id: v.SchemaRelatorioId, valeDesde: iso(v.DataVigenciaInicio) }));
-      return { id: Number(d.DepartamentoId), nome: d.Nome, sigla: R.siglaNaTela(d.Sigla, d.Nome), tipo: d.Tipo, formulario: versao(R.vigente(lista, agora), d), depois: versao(lista.find((v) => v.valeDesde > agora), d) || null,
+      return { id: Number(d.DepartamentoId), nome: d.Nome, sigla: R.siglaNaTela(d.Sigla, d.Nome), tipo: d.Tipo, formulario: versao(R.vigente(lista, agora), d), camposDe: R.mesDaMudanca(datas.hojeBrasilia(), comecaram.some((x) => x.DepartamentoId === d.DepartamentoId)).slice(0, 7),
+        rateioDe: mesDoRateio(regras.find((r) => r.DepartamentoId === d.DepartamentoId)).slice(0, 7), depois: versao(lista.find((v) => v.valeDesde > agora), d) || null,
         rateios: regras.filter((r) => r.DepartamentoId === d.DepartamentoId).map(regraDoBanco).map((r) => ({ ...r, valeDesde: r.valeDesde.slice(0, 7), texto: D.textoDaRegra(r) })) };
     }) };
 }
@@ -113,7 +120,7 @@ const campo = (pool, departamentoId, { dados, por }) => mudar(pool, por, async (
   return { sucesso: true, registro: schema, acao: novo ? "DEP_CAMPO_NOVO" : muda ? "DEP_CAMPO_MUDADO" : "DEP_CAMPO_RETIRADO", antes: alvo, depois: novo || muda, valeDesde: mes, mensagem: desde(mes) };
 });
 
-/** a mensalidade e o rateio. O primeiro vale desde janeiro de 2027; o que ninguém usou ainda se corrige no lugar; o usado fica, e o novo vale do mês de agora */
+/** a mensalidade e o rateio, a partir do mês certo (mesDoRateio) */
 const rateio = (pool, departamentoId, { dados, por }) => mudar(pool, por, async (pedir) => {
   if (!(await acharDepartamento(pedir, departamentoId))) return NAO_EXISTE;
   const l = D.lerRegra(dados);
@@ -123,7 +130,7 @@ const rateio = (pool, departamentoId, { dados, por }) => mudar(pool, por, async 
            CASE WHEN EXISTS (SELECT 1 FROM RelatoriosDepartamentais r WITH (UPDLOCK, HOLDLOCK) WHERE r.RegraId = g.RegraId) THEN 1 ELSE 0 END AS Usada
     FROM DepRegrasRateio g WHERE g.DepartamentoId = @d ORDER BY g.ValeDesde DESC`)).recordset[0];
   const noLugar = ultima && Number(ultima.Usada) === 0;
-  const mes = !ultima ? R.COMECO : noLugar ? iso(ultima.ValeDesde) : R.mesDaMudanca(datas.hojeBrasilia(), false);
+  const mes = mesDoRateio(ultima);
   const g = l.regra, dec = (v) => (v === null ? null : L.decimalDoBanco(v));
   const p = pedir().input("mens", sql.Decimal(14, 2), dec(g.mensalidade)).input("tipo", sql.NVarChar(20), g.tipo).input("pct", sql.Decimal(5, 2), dec(g.percentual)).input("cada", sql.Decimal(14, 2), dec(g.valorPorContribuinte))
     .input("por", sql.Int, por);

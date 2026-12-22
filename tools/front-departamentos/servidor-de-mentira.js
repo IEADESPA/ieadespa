@@ -266,8 +266,97 @@ function meses(e, q, ate) {
   return { sucesso: true, nivel: C.nivelDaVista(a.congregacoes), departamentos: a.departamentos, congregacoes: a.congregacoes, de: a.lista.length, meses: lista.slice(-12) };
 }
 
+// ---- as regras da Secretaria Geral, como depRegrasDb ----
+const mudavel = (x) => R.digitavel(x) && !x.semanal && x.nome !== "contribuintes";
+const versaoDe = (valeDesde, campos) => ({ valeDesde, campos: campos.map((x) => ({ nome: x.nome, rotulo: x.rotulo, grupo: x.grupo, tipo: x.tipo, porDomingo: x.semanal, vem: x.automatico ? "CADASTRO" : !R.digitavel(x) ? "CONTA" : x.comportamento === "ESTADO" ? "MES_ANTERIOR" : "ANOTA", mudavel: mudavel(x) })) });
+const camposDe = (e, dep) => R.mesDaMudanca(e.hoje, [...e.relatorios.keys()].some((k) => k.startsWith(`${dep}/`) && k.endsWith(e.hoje.slice(0, 7)))).slice(0, 7);
+const rateioDe = (e, dep) => (!e.rateios[dep].length ? "2027-01" : [...e.relatorios].some(([k, r]) => k.startsWith(`${dep}/`) && r.status !== "RASCUNHO") ? e.hoje.slice(0, 7) : e.rateios[dep][0].valeDesde);
+function regras(e) {
+  const a = alcance(e, {}, "2027-01");
+  return { sucesso: true, editar: e.papeis.some((p) => p.papel === "SECRETARIA"), prazosDe: R.mesDaMudanca(e.hoje, false).slice(0, 7), prazos: e.prazos, departamentos: a.departamentos.map((d) => ({ ...d, formulario: versaoDe("2027-01", e.forms[d.id]),
+    depois: e.depois && e.depois[d.id] ? versaoDe(e.depois[d.id].valeDesde, e.depois[d.id].campos) : null, camposDe: camposDe(e, d.id), rateioDe: rateioDe(e, d.id), rateios: e.rateios[d.id].map((r) => ({ ...r, texto: D.textoDaRegra(r) })) })) };
+}
+function mudarRegra(e, acao, b) {
+  if (!e.papeis.some((p) => p.papel === "SECRETARIA")) return nao("Só a Secretaria Geral muda as regras.", 403);
+  const feito = (mes) => ({ corpo: { sucesso: true, valeDesde: mes, mensagem: `Vale a partir do relatório de ${L.nomeDoMes(`${mes}-01`)} de ${mes.slice(0, 4)}.` } });
+  if (acao === "prazos") {
+    const l = R.lerPrazos(b), mes = R.mesDaMudanca(e.hoje, false).slice(0, 7);
+    if (!l.ok) return nao(l.mensagem);
+    e.prazos = [{ valeDesde: mes, ...l.prazos }, ...e.prazos.filter((p) => p.valeDesde !== mes)];
+    return feito(mes);
+  }
+  if (acao === "rateio") {
+    const l = D.lerRegra(b), mes = rateioDe(e, b.departamento);
+    if (!l.ok) return nao(l.mensagem);
+    e.rateios[b.departamento] = [{ id: ++e.proximo, valeDesde: mes, ...l.regra }, ...e.rateios[b.departamento].filter((r) => r.valeDesde !== mes)];
+    return feito(mes);
+  }
+  const mes = camposDe(e, b.departamento), campos = ((e.depois = e.depois || {})[b.departamento] || { campos: e.forms[b.departamento] }).campos.map((x) => ({ ...x }));
+  if (!b.campo) { const l = R.lerCampoNovo(b, campos.map((x) => x.nome)); if (!l.ok) return nao(l.mensagem); const i = campos.map((x) => x.grupo).lastIndexOf(l.campo.grupo); campos.splice(i < 0 ? campos.length : i + 1, 0, { ...l.campo, automatico: false, semanal: false }); }
+  else {
+    const i = campos.findIndex((x) => x.nome === b.campo);
+    if (i < 0 || !mudavel(campos[i])) return nao("Este campo vem do cadastro ou da conta: não se muda aqui.");
+    if (b.retirar) campos.splice(i, 1); else Object.assign(campos[i], { rotulo: R.lerRotulo(b.rotulo), comportamento: R.lerOrigem(b.vem) });
+  }
+  e.depois[b.departamento] = { valeDesde: mes, campos };
+  return feito(mes);
+}
+
+// ---- a Tesouraria Geral: os comprovantes, como depComprovantesDb.painel ----
+const fotoFalsa = (valor, dia) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190" font-family="sans-serif"><rect width="300" height="190" fill="#fff"/><text x="18" y="34" font-size="14" font-weight="bold" fill="#0F766E">Banco · Pix enviado</text><text x="18" y="74" font-size="26" font-weight="bold" fill="#0A2342">${valor}</text><text x="18" y="102" font-size="13" fill="#555">${dia}/2027, 19h40</text><text x="18" y="160" font-size="13" fill="#555">para IEADESPA (conta geral)</text></svg>`)}`;
+function comprovantes(e, mes) {
+  const fila = [], lancados = [];
+  for (const [k, r] of [...e.relatorios].sort((a, b) => a[0].slice(-7).localeCompare(b[0].slice(-7)))) {
+    if (r.status === "RASCUNHO") continue;
+    const [dep, cong, doMes] = k.split("/"), d = DEPS[dep - 1], g = CONGS[cong - 1], regra = e.regras[dep], envio = r.trilha.find((p) => p.acao === "ENVIOU");
+    for (const destino of ["GERAL", "LOCAL"]) {
+      const fotos = r.comprovantes.filter((x) => x.destino === destino), parte = destino === "GERAL" ? r.conta.geral || 0 : r.naConta ? r.conta.local || 0 : 0;
+      if (!fotos.length) continue;
+      const v = D.valoresParaLancar(parte, fotos), pronta = { mes: doMes, destino, departamento: { id: d.id, nome: d.nome, sigla: d.sigla }, congregacao: { id: g.id, nome: g.nome }, total: r.conta.total, parte,
+        conta: D.textoDaConta(destino, { total: r.conta.total, geral: r.conta.geral || 0, contribuintes: r.valores.contribuintes || 0, regra }), enviado: { em: envio.quando, por: envio.quem, nivel: envio.nivel }, limiteDoLocal: limitesDe(e, doMes).local,
+        situacao: D.situacaoDaParte(parte, fotos), comprovantes: fotos.map((x) => ({ ...x, tipoDoArquivo: "image/jpeg", conferidoPor: x.conferidoEm ? "João da Silva" : null, esperado: (v.itens.find((i) => i.id === x.id) || {}).valor || x.valor })) };
+      if (fotos.some((x) => x.situacao !== "CONFERIDO")) fila.push(pronta);
+      if (doMes === mes && fotos.some((x) => x.situacao === "CONFERIDO")) lancados.push({ ...pronta, comprovantes: pronta.comprovantes.filter((x) => x.situacao === "CONFERIDO") });
+    }
+  }
+  const conta = (l, s) => l.flatMap((p) => p.comprovantes).filter((x) => x.situacao === s).length, soma = (q) => lancados.filter((p) => p.destino === q).reduce((t, p) => t + p.comprovantes.reduce((u, x) => u + x.valor, 0), 0);
+  return { sucesso: true, hoje: e.hoje, mes, fila, lancados, numeros: { esperam: conta(fila, "PENDENTE"), naoBatem: conta(fila, "NAO_BATE"), lancados: conta(lancados, "CONFERIDO"), nosGerais: soma("GERAL"), nosLocais: soma("LOCAL") } };
+}
+function tesouraria(e, metodo, acao, q, b, mes) {
+  if (metodo === "GET" && !acao) return { corpo: comprovantes(e, mes) };
+  const id = Number(metodo === "GET" ? q.id : b.id), r = [...e.relatorios.values()].find((x) => x.comprovantes.some((k) => k.id === id)), k = r && r.comprovantes.find((x) => x.id === id);
+  if (!k) return nao("Registro não encontrado.", 404);
+  const parte = k.destino === "GERAL" ? r.conta.geral : r.conta.local, irmaos = r.comprovantes.filter((x) => x.destino === k.destino), v = D.valoresParaLancar(parte, irmaos), agora = utc(e.hoje, "15:00");
+  if (acao === "foto") return { corpo: { sucesso: true, url: fotoFalsa(reais(k.naFoto ?? k.valorVisto ?? k.valor ?? parte), "05/03"), tipo: "image/jpeg", arquivo: k.arquivo } };
+  if (acao === "conferir") {
+    if (k.situacao !== "PENDENTE") return nao("Este comprovante já foi conferido.", 409);
+    if (!v.ok) return nao("Os comprovantes desta parte não somam a conta do relatório. Marque o que não bate.", 409);
+    for (const i of v.itens) Object.assign(irmaos.find((x) => x.id === i.id), { situacao: "CONFERIDO", valor: i.valor, conferidoEm: agora });
+    return { corpo: { sucesso: true, mensagem: `Conferido: ${reais(parte)} no centro de custo.` } };
+  }
+  if (acao === "nao-bate") {
+    if (!R.lerMotivo(b.motivo)) return nao("Escreva o que não bateu (até 300 letras).");
+    Object.assign(k, { situacao: "NAO_BATE", motivo: b.motivo, valorVisto: D.lerDinheiro(b.valorVisto), conferidoEm: agora });
+    return { corpo: { sucesso: true, avisados: 4, mensagem: "Marcado: nada foi lançado, e a congregação foi avisada." } };
+  }
+  if (acao === "estornar") {
+    if (!R.lerMotivo(b.motivo)) return nao("Escreva o motivo do estorno.");
+    Object.assign(k, { situacao: "PENDENTE", valor: null, conferidoEm: null });
+    return { corpo: { sucesso: true, mensagem: "Estornado." } };
+  }
+  return null;
+}
+
 /** a resposta de um pedido; null = não é daqui */
 function responder(e, metodo, url, corpo) {
+  const t = /^\/api\/financeiro\/comprovantes-departamentos(?:\/([a-z-]+))?$/.exec(url.pathname);
+  if (t) {
+    const q = Object.fromEntries(url.searchParams);
+    e.pedidos.push({ metodo, caminho: `comprovantes/${t[1] || ""}`, q, corpo });
+    return e.falhar === "comprovantes" ? nao("Não deu para ler agora.", 500) : tesouraria(e, metodo, t[1] || "", q, corpo || {}, q.mes || "2027-02");
+  }
+  // o módulo Financeiro abre nos blocos de recibo: nenhum
+  if (url.pathname === "/api/financeiro/blocos") return { corpo: { sucesso: true, blocos: [], total: 0, pagina: 1, porPagina: 50, resumo: { tipo: "lote", lote: null }, escopo: { geral: true, congregacoes: CONGS.length, area: null, congregacao: null } } };
   const m = /^\/api\/departamentos\/([a-z-]+)$/.exec(url.pathname);
   if (!m) return null;
   const q = Object.fromEntries(url.searchParams), acao = m[1], hojeMes = e.hoje.slice(0, 7), mes = q.mes || (Number(e.hoje.slice(8)) <= 25 && hojeMes > "2027-01" ? L.mesAnterior(`${hojeMes}-01`).slice(0, 7) : hojeMes);
@@ -282,11 +371,13 @@ function responder(e, metodo, url, corpo) {
     }
     if (acao === "relatorio") { const r = relatorio(e, Number(q.departamento), Number(q.congregacao), q.mes); return r ? { corpo: r } : nao("Registro não encontrado.", 404); }
     if (acao === "foto") return { corpo: { sucesso: true, url: "/icons/icon-192.png" } };
+    if (acao === "regras") return { corpo: regras(e) };
     if (acao === "fila") return { corpo: fila(e, q, mes) };
     if (acao === "consolidado") return { corpo: consolidado(e, q, mes) };
     if (acao === "meses") return { corpo: meses(e, q, q.ate || mes) };
     return null;
   }
+  if (["campo", "rateio", "prazos"].includes(acao)) return mudarRegra(e, acao, corpo || {});
   if (acao === "aceitar-lote") {
     const itens = fila(e, corpo, corpo.mes).itens.filter((x) => x.acao === "ACEITAR" && !x.pontos.length);
     for (const i of itens) { const r = e.relatorios.get(chaveDe(i.departamento, i.congregacao, corpo.mes)); r.status = "ACEITO"; r.trilha.push({ nivel: "SECRETARIA", acao: "ACEITOU", comentario: null, quando: utc(e.hoje, "15:48"), quem: PERFIS[e.perfil].nome, correcoes: [] }); }

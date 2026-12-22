@@ -892,6 +892,8 @@ function ponteSvelteCasca(contexto) {
     sairDoModulo: () => { if (typeof moduloAtual !== "undefined" && moduloAtual) sairDoModulo(); },
     irMeuPainel: (sub) => irMinhaParteCasca(String(sub || "minhavida")),
     abrirMembros: (rota) => abrirMembrosCasca(rota),
+    // #194: "Quem faz cada passo" leva aos perfis de acesso (a rota é conferida na chegada: estrutura/estado.svelte.ts, lerRota)
+    abrirEstrutura: (rota) => comTransicaoCasca(() => { entrarModulo("territorio"); abrirEstruturaSvelte(rota || null); }),
     // volta 9: o aviso da Geral (as cadeiras antigas de quem não é membro) abre Estrutura -> Órgãos, onde ela encerra com o motivo; só essa aba
     abrirAba: (aba) => { if (aba === "orgaos" && typeof irParaBlocoPainel === "function") comTransicaoCasca(() => irParaBlocoPainel("orgaos")); },
     fecharGavetaCelular: () => { if (window.innerWidth <= 640 && typeof alternarMenuCelular === "function") alternarMenuCelular(false); },

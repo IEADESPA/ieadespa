@@ -62,24 +62,24 @@ async function abrir(e, largura, { responder = mentira.responder, modulo = "depa
   await page.goto(srv.url + "/index.html", { waitUntil: "load" });
   await calmo(page);
   await page.evaluate((m) => entrarModulo(m), modulo);
-  await page.waitForSelector(modulo === "departamentos" ? ".sv.departamentos .tela" : ".sv", { timeout: 15000 }).catch(() => null);
+  await page.waitForSelector(`.sv.${modulo} .tela`, { timeout: 15000 }).catch(() => null);
   await calmo(page);
-  return { page, ctx, erros, e, largura, celular: largura < 700 };
+  return { page, ctx, erros, e, modulo, raiz: `.sv.${modulo}`, largura, celular: largura < 700 };
 }
 const limpo = (t) => (t || "").replace(/\s+/g, " ").trim();
 const RAIZ_TELA = ".sv.departamentos";
-const texto = (s, seletor = RAIZ_TELA) => s.page.evaluate((q) => [...document.querySelectorAll(q)].filter((x) => x.offsetParent !== null || x.tagName === "DIALOG").map((x) => x.innerText).join("\n").replace(/ /g, " ").replace(/\s+/g, " "), seletor);
+const texto = (s, seletor = s.raiz) => s.page.evaluate((q) => [...document.querySelectorAll(q)].filter((x) => x.offsetParent !== null || x.tagName === "DIALOG").map((x) => x.innerText).join("\n").replace(/ /g, " ").replace(/\s+/g, " "), seletor);
 /** o elemento visível cujo texto (ou nome falado) começa com `comeco` ("~": contém) */
 const ACHAR = `(sel, c) => { const t = (x) => ((x.getAttribute("aria-label") || "") + "\\n" + (x.textContent || "")).replace(/[ \\t]+/g, " "); const bate = (x) => t(x).split("\\n").some((y) => (c.startsWith("~") ? y.includes(c.slice(1)) : y.trim().startsWith(c))) || (x.textContent || "").replace(/\\s+/g, " ").trim().startsWith(c);
   return [...document.querySelectorAll(sel)].find((x) => x.offsetParent !== null && bate(x)) || null; }`;
 const achar = (s, seletor, comeco) => s.page.evaluate(`(() => { const el = (${ACHAR})(${JSON.stringify(seletor)}, ${JSON.stringify(comeco)}); return el ? { texto: (el.textContent || "").replace(/\\s+/g, " ").trim(), desligado: !!el.disabled, marcado: el.getAttribute("aria-checked"), valor: el.value } : null; })()`);
-async function clicar(s, comeco, seletor = `${RAIZ_TELA} button`) {
+async function clicar(s, comeco, seletor = `${s.raiz} button`) {
   const achou = await s.page.evaluate(`(() => { const b = (${ACHAR})(${JSON.stringify(seletor)}, ${JSON.stringify(comeco)}); if (b && !b.disabled) b.click(); return !!b && !b.disabled; })()`);
   await calmo(s.page); await pausa(120); await calmo(s.page);
   return achou;
 }
 /** escreve num campo pelo rótulo, como quem digita */
-async function escrever(s, rotulo, valor, raiz = RAIZ_TELA) {
+async function escrever(s, rotulo, valor, raiz = s.raiz) {
   const h = await s.page.evaluateHandle((r, c) => {
     const dentro = [...document.querySelectorAll(r)];
     for (const d of dentro) for (const l of d.querySelectorAll("label")) if (l.offsetParent !== null && l.textContent.trim().startsWith(c)) return document.getElementById(l.getAttribute("for"));
@@ -95,11 +95,11 @@ async function escrever(s, rotulo, valor, raiz = RAIZ_TELA) {
   return true;
 }
 async function menu(s, item) {
-  const r = await s.page.evaluate((i) => {
-    const t = (x) => (x.textContent || "").replace(/\s+/g, " ").trim(), itens = () => [...document.querySelectorAll("#departamentosMenuRaiz button.item")];
-    if (!itens().some((x) => t(x).startsWith(i))) for (const c of document.querySelectorAll("#departamentosMenuRaiz button.cab")) { c.click(); if (itens().some((x) => t(x).startsWith(i))) break; }
+  const r = await s.page.evaluate((i, raiz) => {
+    const t = (x) => (x.textContent || "").replace(/\s+/g, " ").trim(), itens = () => [...document.querySelectorAll(`${raiz} button.item`)];
+    if (!itens().some((x) => t(x).startsWith(i))) for (const c of document.querySelectorAll(`${raiz} button.cab`)) { c.click(); if (itens().some((x) => t(x).startsWith(i))) break; }
     return new Promise((ok) => setTimeout(() => { const b = itens().find((x) => t(x).startsWith(i)); if (b) b.click(); ok(!!b); }, 60));
-  }, item);
+  }, item, `#${s.modulo}MenuRaiz`);
   await calmo(s.page); await pausa(120); await calmo(s.page);
   return r;
 }
@@ -121,11 +121,14 @@ const cortes = (s) => s.page.evaluate((raiz) => {
     if (!el.children.length && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow === "visible" && getComputedStyle(el).display !== "inline" && !(el instanceof SVGElement)) achados.push(`passa da caixa: ${el.textContent.trim().slice(0, 40)}`);
   }
   return achados.slice(0, 6);
-}, RAIZ_TELA);
+}, s.raiz);
 /** em cada passo: nada cortado nem para fora, e nenhum código interno à vista */
 async function limpa(s, rotulo) {
   ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${rotulo}: nenhuma rolagem para o lado`);
   const c = await cortes(s); ok(!c.length, `${rotulo}: nada cortado`, c);
+  // o número que não cabe na caixa some pela metade ("10" vira "1C"), sem a página transbordar
+  const caixas = await s.page.evaluate((r) => [...document.querySelectorAll(`${r} input:not([type=radio],[type=checkbox],[type=file])`)].filter((i) => i.offsetParent && i.value && i.scrollWidth > i.clientWidth + 1).map((i) => `${i.value} (${i.scrollWidth} em ${i.clientWidth})`), s.raiz);
+  ok(!caixas.length, `${rotulo}: o que se digita cabe na caixa`, caixas);
   const t = await texto(s);
   ok(!/\b(undefined|null|NaN|NA_AREA|NA_GERAL|NAO_BATE|EM_PARECER|RASCUNHO)\b|Minist[ée]rio/.test(t), `${rotulo}: nenhum código interno na tela`, t.match(/.{20}\b(undefined|null|NaN|NA_\w+|NAO_BATE|RASCUNHO)\b.{10}|.{20}Minist[ée]rio/));
 }

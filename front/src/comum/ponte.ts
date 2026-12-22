@@ -40,6 +40,8 @@ export interface Ponte {
   irMeuPainel(sub: ParteMeuPainel): void;
   /** abre o módulo Membros já numa tela (a rota é conferida na chegada: membros.ts, lerRota) */
   abrirMembros(rota: unknown): void;
+  /** abre o módulo Estrutura já numa tela. Opcional: a casca antiga não tem, e o botão não aparece */
+  abrirEstrutura?(rota: unknown): void;
   /** no celular, fecha a gaveta do menu (☰) depois de escolher uma função */
   fecharGavetaCelular(): void;
   /** abre uma aba da casca fora do módulo (só "orgaos": o aviso das cadeiras antigas da Geral). Opcional: a casca antiga não tem, e a tela avisa o caminho */

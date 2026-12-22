@@ -7,7 +7,9 @@ import { mesInicial } from "./relatorio";
 export type Rota =
   /** o painel; a Geral escolhe um dos 8 e depois uma área */
   | { readonly tela: "painel"; readonly departamento?: number; readonly area?: number }
-  | { readonly tela: "conferir" | "consolidado" | "meses" | "campos" | "prazos" | "passos" }
+  | { readonly tela: "conferir" | "consolidado" | "meses" | "prazos" | "passos" }
+  /** as regras da Secretaria Geral: os campos de cada um e, noutra vista, o rateio */
+  | { readonly tela: "campos"; readonly rateio?: true }
   /** um relatório; sem o departamento ou a congregação, a tela escolhe (quem só tem um abre direto) */
   | { readonly tela: "relatorio"; readonly departamento: number | null; readonly congregacao: number | null };
 export type ChaveMenu = Rota["tela"];

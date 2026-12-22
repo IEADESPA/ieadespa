@@ -8,6 +8,7 @@
   import Cartao from "../../comum/Cartao.svelte";
   import Escolha from "../../comum/Escolha.svelte";
   import Estado from "../../comum/Estado.svelte";
+  import Icone from "../../comum/Icone.svelte";
   import { avisarFalha } from "../../comum/api";
   import { mesLongo } from "../../comum/formato";
   import { ponte } from "../../comum/ponte";
@@ -73,8 +74,11 @@
   function fecharLancado() { lancado = null; estornando = false; limpar(); }
 </script>
 
-{#snippet escolhas()}
+{#snippet escolhas()}{@render oMes()}{@render osOito()}{/snippet}
+{#snippet oMes()}
   <Escolha rotulo="O mês" icone="calendario" valor={mes} opcoes={mesesParaEscolher(d?.hoje ?? "").map((m) => ({ valor: m, rotulo: `${mesLongo(m).charAt(0).toUpperCase()}${mesLongo(m).slice(1)} de ${m.slice(0, 4)}` }))} onescolher={(m) => { if (m) { mes = m; aberta = ""; void ler(); } }} />
+{/snippet}
+{#snippet osOito()}
   <Escolha rotulo="Os 8 · a Igreja toda" icone="mapa" limpavel valor={departamento} opcoes={oitos.map((x) => ({ valor: x.id, rotulo: x.sigla }))} onescolher={(v) => { departamento = v; aberta = ""; limpar(); }} />
 {/snippet}
 
@@ -117,12 +121,12 @@
         <Motivo rotulo="O que não bateu" valor={motivo} oninput={(v) => (motivo = v)} />
         {#if tentou && (!vistoCerto || !motivo.trim())}<p class="falta" role="alert">{!vistoCerto ? "Diga o valor que está na foto (0,00, se não é um comprovante)." : "Escreva o que não bateu."}</p>{/if}
         <Aviso tom="alerta"><strong>Nada é lançado até bater.</strong> {avisoDoNaoBate(x, d?.hoje ?? "")}</Aviso>
-        <div class="botoes"><Botao desligado={gravando} onclick={limpar}>Voltar</Botao><button type="button" class="ruim" disabled={gravando} aria-busy={gravando} onclick={devolver}>Não bate: avisar e devolver</button></div>
+        <div class="botoes"><Botao desligado={gravando} onclick={limpar}>Voltar</Botao><button type="button" class="ruim" disabled={gravando} aria-busy={gravando} onclick={devolver}><Icone nome="alerta" tam={18} traco={2} />Não bate: avisar e devolver</button></div>
       {:else}
         <Fatos linhas={[["A conta do relatório", contaTexto(x)], ["Enviado", enviadoTexto(x)]]} />
         <div class="lanca"><span class="rot">Conferido, lança sozinho</span><span class="oq">Entrada no centro de custo <strong>{vai.centro}</strong> · {vai.resto}</span><strong class="mais">+ {emReais(vai.valor)}</strong></div>
         {#if !soVe}<div class="botoes"><span class="largo"><Botao tipo="ouro" icone="check" largo ocupado={gravando} onclick={() => { const k = esperam(x)[0]; if (k) void mandar(() => conferir(k.id)); }}>{celular ? "Conferido: lançar" : "Conferido no extrato: lançar"}</Botao></span>
-          <button type="button" class="ruim" disabled={gravando} onclick={() => marcar(x)}>Não bate</button></div>{/if}
+          <button type="button" class="ruim" disabled={gravando} onclick={() => marcar(x)}><Icone nome="alerta" tam={18} traco={2} />Não bate</button></div>{/if}
       {/if}
     </div>
   </Cartao>
@@ -150,8 +154,8 @@
   {:else if !d}<Estado tipo="carregando" linhas={5} />
   {:else}
     {#if !celular}
-      <Cabecalho titulo="Comprovantes dos departamentos · {mesLongo(mes)}" sub="a da Geral e a do local, na conta da igreja: confira assim que chega · hoje, {diaDaSemana(d.hoje)}/{d.hoje.slice(0, 4)}">{#snippet acoes()}{@render escolhas()}{/snippet}</Cabecalho>
-      <nav class="abas" aria-label="As partes dos comprovantes">{#each abas as a (a.chave)}<button type="button" aria-current={a.chave === aba ? "page" : undefined} onclick={() => trocarAba(a.chave)}>{a.rotulo}<span class="n">{a.n}</span></button>{/each}</nav>
+      <Cabecalho titulo="Comprovantes dos departamentos · {mesLongo(mes)}" sub="a da Geral e a do local, na conta da igreja: confira assim que chega · hoje, {diaDaSemana(d.hoje)}/{d.hoje.slice(0, 4)}">{#snippet acoes()}{@render osOito()}{/snippet}</Cabecalho>
+      <div class="barra"><nav class="abas" aria-label="As partes dos comprovantes">{#each abas as a (a.chave)}<button type="button" aria-current={a.chave === aba ? "page" : undefined} onclick={() => trocarAba(a.chave)}>{a.rotulo}<span class="n">{a.n}</span></button>{/each}</nav>{@render oMes()}</div>
     {:else}<Abas itens={abas.map((a) => ({ chave: a.chave, rotulo: `${a.rotulo} ${a.n}` }))} ativa={aba} onescolher={trocarAba} rotulo="As partes dos comprovantes" />{/if}
     {#if aba === "lancados"}{@render osLancados()}
     {:else if !p}<Aviso tom="ok"><strong>{aba === "conferir" ? "Nenhum comprovante espera a conferência." : "Tudo bateu."}</strong> {aba === "conferir" ? "O comprovante chega aqui assim que a congregação envia o relatório." : "O que não bate com a conta do relatório fica aqui até a congregação acertar."}</Aviso>{#if celular}<div class="escolhas">{@render escolhas()}</div>{/if}
@@ -180,7 +184,8 @@
   .cd { display: flex; flex-direction: column; gap: 14px; --dep-azul: #1D4ED8; --dep-azul-fundo: #E3ECFD; --dep-verde: #0F766E; --dep-verde-fundo: #DDF3EF; --dep-marca: #BE185D; --dep-marca-fundo: #FCE7F3; }
   :global(html[data-tema="escuro"]) .cd { --dep-azul: #93B4F8; --dep-azul-fundo: #1E3A6E; --dep-verde: #5EEAD4; --dep-verde-fundo: #0F3D3A; --dep-marca: #F9A8D4; --dep-marca-fundo: #4A1530; }
   .celular { gap: 10px; }
-  .abas { display: flex; border-bottom: 1px solid var(--sv-borda); }
+  .barra { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--sv-borda); }
+  .abas { display: flex; align-self: flex-end; }
   .abas button { border: 0; background: transparent; min-height: 40px; padding: 0 14px 6px; font-size: 14.5px; font-weight: 600; color: var(--sv-suave); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
   .abas .n { min-width: 20px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--sv-borda); font-size: 12px; font-weight: 700; color: var(--sv-titulo); }
   .abas [aria-current] { font-weight: 700; color: var(--sv-titulo); box-shadow: inset 0 -3px 0 var(--sv-mod); }
@@ -202,9 +207,9 @@
   .lanca strong { color: var(--sv-titulo); }
   .mais, .lanca .mais, .fila .mais { color: var(--sv-ok); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .botoes { display: flex; gap: 10px; }
-  .largo { flex: 1.5; min-width: 0; display: flex; }
+  .largo { flex: 1.8; min-width: 0; display: flex; }
   .largo > :global(.b) { flex: 1; }
-  .ruim { flex: 1; min-height: 44px; padding: 0 16px; border: 1px solid var(--sv-atr); border-radius: 12px; background: transparent; color: var(--sv-atr); font-size: 14.5px; font-weight: 700; line-height: 1.2; cursor: pointer; }
+  .ruim { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 1; min-height: 44px; padding: 0 16px; border: 1px solid var(--sv-atr); border-radius: 12px; background: transparent; color: var(--sv-atr); font-size: 14.5px; font-weight: 700; line-height: 1.2; cursor: pointer; }
   .ruim:hover:not(:disabled) { background: var(--sv-atr-fundo); }
   .ruim:disabled { opacity: .55; cursor: default; }
   .campo { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }

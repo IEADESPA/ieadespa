@@ -446,6 +446,8 @@ const estado = (r) => ({ s: r.status, m: r.body && r.body.mensagem, sit: r.body 
   // ---- as regras ----
   console.log("== as regras pela tela da Secretaria Geral ==");
   const campo = (corpo) => POST(H, "campo", TOK.secretaria, { departamento: UMA, ...corpo });
+  const deQueMes = async () => { const x = (await GET(H, "regras", TOK.secretaria, {})).body, d = x.departamentos.find((y) => y.id === UMA); return [d.camposDe, d.rateioDe, x.prazosDe]; };
+  ok((await deQueMes()).join() === "2027-03,2027-03,2027-03", "a tela diz antes de que mês vale o que se mudar", await deQueMes());
   r = await campo({ rotulo: "Vigílias", grupo: "ACOES", vem: "ANOTA", tipo: "NUMERO" });
   ok(r.status === 200 && r.body.valeDesde === "2027-03", "o campo novo vale do mês de agora", r.body);
   ok((await campo({ rotulo: "vigílias", grupo: "ACOES", vem: "ANOTA", tipo: "NUMERO" })).status === 409, "o mesmo nome, não");
@@ -453,6 +455,7 @@ const estado = (r) => ({ s: r.status, m: r.body && r.body.mensagem, sit: r.body 
   ok(r.body.campos.some((c) => c.rotulo === "Vigílias") && !(await ver(TOK.local, UMA, c1, F)).body.campos.some((c) => c.rotulo === "Vigílias"), "março tem o campo; fevereiro não muda");
   const vig = r.body.campos.find((c) => c.rotulo === "Vigílias").nome;
   await fazer(TOK.local, "guardar", UMA, c1, "2027-03", { valores: { [vig]: 2 } });
+  ok((await deQueMes())[0] === "2027-04", "com março começado, o campo vale de abril", await deQueMes());
   r = await campo({ campo: vig, rotulo: "Vigílias e jejuns", vem: "MES_ANTERIOR" });
   ok(r.status === 200 && r.body.valeDesde === "2027-04", "março já começou: a mudança vale de abril", r.body);
   ok((await ver(TOK.local, UMA, c1, "2027-03")).body.campos.some((c) => c.rotulo === "Vigílias"), "o que começou fica como está");

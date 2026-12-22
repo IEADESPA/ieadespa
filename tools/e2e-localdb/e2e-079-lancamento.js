@@ -270,11 +270,8 @@ async function principal() {
 
   // os blocos: a Geral entrega a quem vai lançar (o bloco 1 de cada congregação)
   let folha = 870001;
-  r = await rota("FinBlocos", "entregar", exp.token, "POST", { primeiraFolha: folha, congregacaoId: quatro[0].id, pessoa: { membroId: quatro[0].tes.id } });
-  if (!trava("#238", r.status === 200, "o bloco se entrega ao tesoureiro escolhido na lista, antes de 01/01", res(r))) {
-    r = await rota("FinBlocos", "entregar", exp.token, "POST", { primeiraFolha: folha, congregacaoId: quatro[0].id, pessoa: { nome: quatro[0].tes.nome } });
-    ok(r.status === 200, "o caminho de hoje: escrever o nome de quem recebeu o bloco", res(r));
-  }
+  r = await rota("FinBlocos", "entregar", exp.token, "POST", { primeiraFolha: folha, congregacaoId: quatro[0].id, pessoa: { nome: quatro[0].tes.nome } });
+  ok(r.status === 200, "em dezembro, o bloco se entrega com o nome escrito (a lista só traz quem já está no cargo)", res(r));
   quatro[0].folha = folha;
   for (const c of quatro.slice(1)) { folha += 50; c.folha = folha; r = await rota("FinBlocos", "entregar", exp.token, "POST", { primeiraFolha: folha, congregacaoId: c.id, pessoa: { nome: c.tes.nome } }); if (r.status !== 200) naoFoi.push(res(r)); }
   ok(naoFoi.length === 0, "os blocos das outras 3 congregações entregues", naoFoi);
@@ -340,6 +337,9 @@ async function principal() {
   ok(ecf.every((e) => e.pediuChave && permissoes(e.token).includes("conselho_fiscal")), "os 3 do Conselho Fiscal entram com a chave", ecf.map((e) => res(e.r)));
   const epa = await entrar(pastor.id);
   ok(epa.token && permissoes(epa.token).includes("pessoas_ver") && !permissoes(epa.token).includes("pessoas"), "o pastor de área entra e só vê o cadastro", permissoes(epa.token));
+
+  r = await rota("FinBlocos", "entregar", exp.token, "POST", { primeiraFolha: 870201, congregacaoId: t0.id, pessoa: { membroId: t0.tes.id } });
+  trava("#238", r.status === 200, "com o cargo valendo, o bloco se entrega ao tesoureiro escolhido na lista", res(r));
 
   console.log("== a secretaria da congregação ==");
   for (const k of ["dir", "sec"]) t0[k].token = (await entrar(t0[k].id)).token;

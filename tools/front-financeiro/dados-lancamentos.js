@@ -232,9 +232,12 @@ function responderDigital(estado, nivel, metodo, u, corpo) {
 /**
  * A API de financeiro/lancamentos e de financeiro/dizimo-digital para uma página: `nivel` (geral, area, local), `opcoes` ({ pix: "trava" | "ligada" |
  * "r22" }). Devolve { estado, responder }: responder(metodo, URL, corpo) → { status?, corpo } ou null (não é destas rotas).
+ * #202 (o M4 do portão do #193): `excecoesExtra`, folhas marcadas a mais (a aba Folhas marca qualquer folha livre da entrega, sem ordem); `tirar`,
+ * folhas que voltam a ficar em branco (a exceção desfeita pela Geral no bloco cheio).
  */
 function apiLancamentos(nivel, opcoes = {}) {
-  const estado = { lancamentos: lancamentosIniciais(), excecoes: EXCECOES.map((x) => ({ ...x })), correcoes: {}, salvos: [], pedidosPix: [],
+  const estado = { lancamentos: lancamentosIniciais().filter((l) => !(opcoes.tirar || []).includes(l.folha)),
+    excecoes: [...EXCECOES.map((x) => ({ ...x })), ...(opcoes.excecoesExtra || [])], correcoes: {}, salvos: [], pedidosPix: [],
     casoPix: opcoes.pix || null, digitais: (PIX[opcoes.pix] || []).map((x) => ({ ...x })) };
   const lanca = nivel !== "area";
   const responder = (metodo, u, corpo) => {

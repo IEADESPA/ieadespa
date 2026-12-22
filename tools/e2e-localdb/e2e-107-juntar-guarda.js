@@ -589,19 +589,22 @@ async function principal() {
   await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DataHora) VALUES (N'MembroReferencia', 971270, N'UPDATE', 971006, DATEADD(minute, 10, SYSUTCDATETIME()))");
   const gR = await itemDe("geral3", idR);
   ok(jR.status === 200 && gR && gR.podeDesfazer === true && JSON.stringify(gR.editadosDepois) === JSON.stringify(["Igreja anterior"])
-    && JSON.stringify(gR.voltamParaASai) === JSON.stringify(["CPF", "Celular", "E-mail"]) && JSON.stringify(gR.ficaSemAoDesfazer) === "[]",
+    && JSON.stringify(gR.voltamParaASai) === JSON.stringify(["CPF", "Celular", "E-mail"]) && JSON.stringify(gR.ficaSemAoDesfazer) === "[]"
+    && JSON.stringify(gR.semComoAntes) === JSON.stringify(["CPF"]),
   "a lista da Geral oferece o desfazer e diz a verdade: o que fica e o que volta para a outra (a que ficou não tinha CPF: não perde nada)",
   `${resumo(jR)} ${JSON.stringify(gR)}`);
   const lR = await itemDe("local4", idR);
-  ok(lR && lR.podeDesfazer === false && JSON.stringify(lR.voltamParaASai) === "[]" && JSON.stringify(lR.editadosDepois) === "[]", "a secretaria não recebe as listas", JSON.stringify(lR));
+  ok(lR && lR.podeDesfazer === false && JSON.stringify(lR.voltamParaASai) === "[]" && JSON.stringify(lR.editadosDepois) === "[]" && JSON.stringify(lR.semComoAntes) === "[]", "a secretaria não recebe as listas", JSON.stringify(lR));
   const dR = await F("geral3", "desfazer", { metodo: "POST", corpo: { juncaoId: idR, motivo: "conferido no teste" } });
   const vR = await q("SELECT MembroId, Email, Telefone, Cpf, IgrejaAnterior FROM MembroReferencia WHERE MembroId IN (971270, 971271) ORDER BY MembroId");
   ok(dR.status === 200 && vR.length === 2 && vR[1].Email === "contato.novo.e2e107@exemplo.org" && vR[1].Telefone === "(91) 91072-1271" && vR[1].Cpf === CPF_R2S
     && vR[0].Email === "contato.antigo.e2e107@exemplo.org" && vR[0].Telefone === "(91) 91072-1270" && vR[0].Cpf === null && vR[0].IgrejaAnterior === "Mudou também",
   "desfaz: o que era da outra volta para ela, a que ficou volta ao de antes da junção, e o resto que mudou depois fica", `${resumo(dR)} ${JSON.stringify(vR)}`);
   ok(tem(dR.body && dR.body.mensagem, "tinha recebido depois da junção e era da 971271 (CPF, Celular e E-mail) voltou para a 971271") && tem(dR.body.mensagem, "(Igreja anterior)")
-    && !tem(dR.body.mensagem, "ficou sem"),
+    && !tem(dR.body.mensagem, "cadastre de novo"),
     "a resposta diz o que voltou para a outra ficha e o que ficou como está", resumo(dR));
+  ok(tem(dR.body && dR.body.mensagem, "Na 971270, Celular e E-mail voltaram ao de antes da junção.") && tem(dR.body.mensagem, "A ficha 971270 ficou sem CPF, como era antes da junção."),
+    "e o CPF, que a ficha que ficou não tinha antes, não \"voltou ao de antes\": ela ficou sem, como era (#201)", resumo(dR));
 
   // ------------------------------------------------------------------------------------------------------------------
   console.log("== R2-1: as duas com CPF; a que ficou recebe depois o da outra; ao desfazer, ela fica SEM CPF (o de antes não se guarda) e o sistema diz ==");

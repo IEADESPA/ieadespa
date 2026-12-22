@@ -72,7 +72,8 @@ async function carregarOrgaos() {
   container.innerHTML = html;
 
   const selectAssento = document.getElementById("assentoOrgao");
-  if (selectAssento) selectAssento.innerHTML = orgaos.map(o => `<option value="${o.orgaoId}">${escaparHtmlEbd(o.nome)}</option>`).join("");
+  // o Conselho Fiscal tem o bloco próprio (Órgãos Centrais), com os cargos certos: aqui, em texto livre, não (#196)
+  if (selectAssento) selectAssento.innerHTML = orgaos.filter(o => o.sigla !== "CONSELHO_FISCAL").map(o => `<option value="${o.orgaoId}">${escaparHtmlEbd(o.nome)}</option>`).join("");
 }
 
 function badgeSituacaoAssento(situacao) {

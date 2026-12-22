@@ -5,29 +5,27 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (18/12/2026)
+## Status atual (22/12/2026)
 
 - Fase: Execução
 - % concluído: cerca de 80% (estimativa)
-- Próximo marco: Congelamento — 20/12/2026 (o marco Membros na produção, de 18/12, foi cumprido: os 3 módulos do lançamento estão na produção)
-- Atrasos / alertas: em 18/12 foram à produção o juntar fichas (#141, PR #189), um conserto de testes (#172, PR #191), a Estrutura no celular (#163, PR #190), a proteção da gravação (#200, PR #203), o aviso de Lançamentos (#187, PR #193) e a entrada de quem teve um cargo que acabou (#207, PR #210; sem ela, a liderança inteira ficaria sem entrar na virada). Aprovado no portão e esperando só o teste de telas: o lançar de janeiro depois da virada (#202, PR #209, must). Esperando o portão: os roteiros e2e (#205, PR #208). Em construção: as despesas da congregação (#137, 2ª leva do Financeiro, agora em dezembro). Em desenho: os relatórios dos departamentos (r39, falta refazer o consolidado), que vêm antes das revistas da EBD e vão para janeiro. O ensaio da importação (#79) é a última tarefa do mês (28/12); a importação real é em 30/12. Desde a tarde de 18/12, só 2 agentes ao mesmo tempo (ordem dele).
+- Próximo marco: Ensaio da importação — 28/12/2026 (o Congelamento, de 20/12, passou: desde então, só correção e o que o responsável pediu)
+- Atrasos / alertas: seis pull requests aprovados no portão esperam o OK do responsável para ir à produção: #209 (o lançar de janeiro, must, antes de 01/01), #219 (a Geral põe qualquer cargo), #192 (a faixa do QR), #220 (a entrada e Membros), #229 (a limpeza da Estrutura) e #208 (os roteiros de teste). Em correção ou no portão: o endereço aprovado pela Geral (#231), quem a Geral repõe num cargo (#224) e a situação na carta (#226). As despesas da congregação (#223, aprovado) só vão junto com a despesa fixa antes da divisão (#237, no portão). Em estudo: se quem recebe cargo só pela Estrutura nova consegue agir no dia 1º (#227). A importação real é em 30/12. Desde 22/12, até 6 agentes ao mesmo tempo (ordem dele).
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
-O desenho das telas terminou: a rodada 36, de 27/11, foi a última de telas novas. Nada do escopo do lançamento está
-ainda na produção: Membros, o Financeiro novo e a Estrutura estão na homologação ou em construção. Os indicadores de
-prazo e de custo começam a ser medidos com o registro de tempo de [`gestao/TEMPO.md`](gestao/TEMPO.md).
+O desenho das telas do lançamento terminou na rodada 36, de 27/11. Desde 18/12, os 3 módulos do lançamento (Membros, Financeiro e
+Estrutura) estão na produção; o que falta deles entra por correções. Os indicadores de prazo e de custo começam a ser medidos com o
+registro de tempo de [`gestao/TEMPO.md`](gestao/TEMPO.md).
 
 **Os atrasos e os alertas, um por um:**
 
-1. **O login com senha própria (#120) entrou no caminho crítico.** A parte 3 está na produção desde 01/12; o login
-   novo, decidido por ele em 03/12, tem de estar na produção antes de os membros entrarem (16 a 18/12). Em 03/12 passou
-   na reconferência do portão; faltam 3 correções, a homologação, o teste dele no celular e o pull request.
-2. **Menos agentes que a conta do plano.** O plano supõe 3 construtores todos os dias (seção 2). Desde 26/11 são 2
-   agentes ao mesmo tempo (decisão dele, por causa da cota); desde 02/12, os dois são construtores, e o revisor entra no portão. O próprio plano diz quem
-   atrasa primeiro: a **Estrutura**, que pode passar para fevereiro. O dia 1º não muda.
-3. **Depende do responsável:** a resposta da rodada 36 (a F6 da Estrutura), a conferência do Financeiro na homologação e o OK para o ensaio de 05/12 (veja a dúvida
-   sobre dado real no teste, no diagnóstico).
-4. **O revisor de fora está desligado até janeiro.** Em dezembro, a qualidade fica só com o revisor do portão.
+1. **A fila da produção.** Cada pull request que muda tela repete o teste de telas depois do anterior, cerca de uma hora e meia cada um.
+   Seis esperando são mais de um dia de trabalho; por isso o OK do responsável é o caminho crítico da semana.
+2. **Os cargos do dia 1º.** Depois da importação, os cargos são postos direto na Estrutura, sem lista. O estudo da #227 confere se cada
+   ato do lançamento lê o cadastro certo; o conserto do que quebrar entra antes de 01/01.
+3. **Depende do responsável:** o OK dos seis pull requests, as respostas da rodada 41 (os órgãos), as do Estatuto novo (#221) e a
+   conferência da linguagem do manual (#94).
+4. **O revisor de fora está desligado até janeiro.** Em dezembro, a qualidade fica com os revisores do portão.
 5. **O teste de restauração do banco foi feito em 09/12/2026** (#89), antes da importação grande: a cópia ficou no ar
    em cerca de 49 minutos e todas as tabelas bateram com a produção. O próximo vence em **09/03/2027**.
 
@@ -137,7 +135,7 @@ Pedido novo fora daqui vira item no backlog e, se mudar o escopo, uma linha em [
    - 7.1 Construção (de meados de dezembro a janeiro)
    - 7.2 Homologação (perto de 20/01) e produção (perto de 31/01)
 8. Implantação
-   - 8.1 A lista de quem recebe acesso no dia 1º (até 20/12)
+   - 8.1 O acesso pelo cargo, direto no sistema depois da importação: a diretoria, os dirigentes, e cada dirigente põe os seus (não há lista; decisão de 22/12)
    - 8.2 O treinamento das secretarias e das tesourarias
    - 8.3 O fim do contrato do sistema pago (até 28/12)
    - 8.4 Os saldos de 31/12, lançados pela Tesouraria e confirmados pelo Conselho Fiscal
@@ -151,14 +149,14 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 | Marco | Entregas | Data prevista | Data real | Status |
 | --- | --- | --- | --- | --- |
 | Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | ATRASADO, 27 de 32 tarefas feitas |
-| Congelamento | Desde 20/12, só correção | 20/12/2026 | — | 7 de 8 tarefas feitas |
+| Congelamento | Desde 20/12, só correção | 20/12/2026 | — | ATRASADO, 7 de 8 tarefas feitas |
 | Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 28/12/2026 | — | 1 de 2 tarefas feitas |
 | Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 6 de 7 tarefas feitas |
-| Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 15 de 18 tarefas feitas |
+| Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 16 de 23 tarefas feitas |
 | Departamentos e EBD: estudo e desenho | Os relatórios dos departamentos e das secretarias e os pedidos de revistas da EBD: o estudo de viabilidade, as perguntas dele e o desenho das telas (ordem dele de 17/12/2026: começar em 18/12). A construção vem depois, em marco próprio. | 14/01/2027 | — | 0 de 2 tarefas feitas |
-| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 3 de 5 tarefas feitas |
+| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 3 de 7 tarefas feitas |
 | Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 3 de 12 tarefas feitas |
-| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 4 de 10 tarefas feitas |
+| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 4 de 17 tarefas feitas |
 <!-- marcos:fim -->
 
 As datas de "vai ou não vai" e o plano B de cada uma estão no plano, seção 4: se o ensaio de 05/12 falhar, há 10 dias
@@ -174,7 +172,7 @@ os centros de custo (#86), pelo plano B: o lançar de janeiro até 10/01.
 | --- | --- |
 | 1 (01 a 06/12) | O login: a conferência final e a ida à produção (#76, #77); o ensaio da importação em 05/12, com massa de mentira do mesmo tamanho (#79); o teste de restauração do banco (#89); começa a saída do rol com a carta (#78) |
 | 2 (07 a 13/12) | Termina a saída do rol (#78); a revisão do Membros inteiro (#80); a conferência de acesso tabela por tabela (#90); o alerta do Azure (#95) |
-| 3 (14 a 20/12) | O Membros na produção (15 a 18/12) e a importação real; o treinamento a partir de 15/12, com o manual curto (#94); a lista de quem recebe acesso até 20/12 (#93); o congelamento em 20/12; o Financeiro: a tela de lançar e o dízimo digital (#81, #82) |
+| 3 (14 a 20/12) | O Membros na produção (15 a 18/12) e a importação real; o treinamento a partir de 15/12, com o manual curto (#94); o congelamento em 20/12; o Financeiro: a tela de lançar e o dízimo digital (#81, #82) |
 | 4 (21 a 27/12) | O Financeiro: o repasse, o caixa único e os saldos (#83 a #85); a correção do Financeiro e os dois fatores (#91, #92) |
 | 5 (28/12 a 01/01) | O Financeiro na produção em 28/12; os saldos de abertura em 31/12; os centros de custo (#86, plano B até 10/01); o lançamento em 01/01/2027 |
 

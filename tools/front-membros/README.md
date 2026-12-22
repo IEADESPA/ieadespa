@@ -25,6 +25,19 @@ e o cadeado da local de uma congregação só.
 
 Resultado de referência (15/12/2026): **528/528**. No build de antes das correções do portão, 481/528: as 47 falhas são os achados.
 
+## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
+
+Abre `app/conferir.html` (não precisa do build do front) com a CSP final, a 1280 e a 390 px, no claro e no escuro, em cada situação
+que a conferência devolve (respostas inventadas no formato de `situacaoConferencia`). Prova a faixa do alto legível em todas (o título,
+a frase e o ícone com contraste de 4,5:1 ou mais contra o fundo) e a de quem saiu do rol como no desenho aprovado (rodada 11, opção 2:
+o vermelho `#B91C1C` com o texto e o ✕ brancos), igual à das outras situações menos a cor. Com `ESTILOS=<arquivo>` grava o estilo
+calculado; com `COMPARAR=<arquivo>` confere que as outras situações e o aviso de erro de `completar-cadastro.html` (a mesma folha de
+estilo) ficaram iguais, propriedade por propriedade.
+
+Resultado de referência (17/12/2026): **144/144** (120 casos e 24 comparações com o estilo de antes). Na `main` de antes da correção,
+92/120: as 28 falhas são a faixa de quem saiu (o texto e o ✕ no mesmo vermelho do fundo, contraste 1:1). Uma mudança de propósito
+em outra situação (a margem do título) é acusada em 24 comparações.
+
 ## Como rodar
 
 Pelo PowerShell (pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
@@ -33,6 +46,7 @@ Pelo PowerShell (pelo Bash o Edge sem tela não abre neste notebook), depois do 
 $env:PUPPETEER_CORE = "<a pasta do puppeteer-core>"   # sem ela, tools/csp-e2e/node_modules
 node tools/front-membros/prova-fila.js                 # LISTA=1 mostra cada caso; FOTOS=<pasta> guarda a foto do recado
 node tools/front-membros/prova-celular.js              # SO=pessoas,ficha roda só essas; FOTOS=<pasta> guarda as fotos
+node tools/front-membros/prova-conferir.js             # ESTILOS=<arquivo> grava; COMPARAR=<arquivo> compara; FOTOS=<pasta>
 ```
 
 Resultado de referência (11/12/2026): **32/32**. No build de antes da correção do M-4, 28/32: caem os 4 casos do recado

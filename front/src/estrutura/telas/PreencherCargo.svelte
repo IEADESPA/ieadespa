@@ -46,14 +46,15 @@
   });
   const titulo = $derived(ehDirigente ? `Pôr o dirigente de ${alvo.lugarNome}` : alvo.lugarTipo === "GLOBAL" ? `Preencher o cargo de ${alvo.rotulo}` : `Preencher o ${cargoDoLugarMinusculo}`);
   const nota = $derived(ehDirigente ? "O dirigente, o pastor de área ou a Geral põe, direto, sem esperar ninguém."
-    : alvo.lugarTipo === "CONGREGACAO" ? "A diretoria da congregação, o dirigente põe; sem dirigente, o pastor de área. Quem sair no meio do ano perde o cargo e o acesso na hora em que o novo é cadastrado."
-    : alvo.lugarTipo === "AREA" ? (/^pastor de área$/i.test(alvo.rotulo) ? "O pastor de área, a Geral põe." : "A diretoria da área, o pastor de área põe.")
+    : alvo.lugarTipo === "CONGREGACAO" ? "A diretoria da congregação, o dirigente ou a Geral põe; sem dirigente, também o pastor de área. Quem sair no meio do ano perde o cargo e o acesso na hora em que o novo é cadastrado."
+    : alvo.lugarTipo === "AREA" ? (/^pastor de área$/i.test(alvo.rotulo) ? "O pastor de área, a Geral põe." : "A diretoria da área, o pastor de área ou a Geral põe.")
     : "Os cargos da Geral, a Geral põe.");
 
   // ---------- quem: a busca no cadastro (o servidor só devolve quem pode tomar posse deste cargo) ----------
   let pessoa = $state<Candidato | null>(null);
   let busca = $state("");
   let achados = $state<Candidato[]>([]);
+  let deFora = $state<readonly string[]>([]);   // ninguém daqui com esse nome: onde é membro quem tem (só de quem já se vê; o servidor decide)
   let buscando = $state(false);
   let erroBusca = $state("");
   let espera: ReturnType<typeof setTimeout> | undefined;
@@ -63,18 +64,19 @@
     recusa = "";
     clearTimeout(espera);
     controle?.abort();
-    if (v.trim().length < 2) { achados = []; buscando = false; erroBusca = ""; return; }
+    if (v.trim().length < 2) { achados = []; deFora = []; buscando = false; erroBusca = ""; return; }
     espera = setTimeout(() => void buscar(v.trim()), 250);
   }
   async function buscar(termo: string) {
     const c = new AbortController();
     controle = c;
     buscando = true; erroBusca = "";
-    const r = await pedir<{ lista: Candidato[] }>("/estrutura/candidatos" + qs({ cargoId: alvo.cargoId, lugarTipo: alvo.lugarTipo, lugarId: alvo.lugarId ?? "", busca: termo }), { sinal: c.signal });
+    const r = await pedir<{ lista: Candidato[]; deFora?: readonly string[] }>("/estrutura/candidatos" + qs({ cargoId: alvo.cargoId, lugarTipo: alvo.lugarTipo, lugarId: alvo.lugarId ?? "", busca: termo }), { sinal: c.signal });
     if (c !== controle) return;
     buscando = false;
     if (!r.ok) { if (!r.cancelado) erroBusca = r.mensagem; return; }
     achados = [...r.dados.lista];
+    deFora = r.dados.deFora ?? [];
   }
   // quem ainda não tem os 90 dias não é escolhido: a recusa aparece (r35-perfis) e a lista fica
   let recusa = $state("");
@@ -212,7 +214,7 @@
       {/if}
       {#if erroBusca}<p class="msg erro" role="alert">{erroBusca}</p>
       {:else if buscando}<p class="msg">Procurando…</p>
-      {:else if busca.trim().length >= 2 && !achados.length}<p class="msg">Ninguém com esse nome ou matrícula pode tomar posse deste cargo.</p>{/if}
+      {:else if busca.trim().length >= 2 && !achados.length}{@render ninguem()}{/if}
       {#if achados.length}
         <ul class="achados">
           {#each achados as p (p.membroId)}
@@ -224,6 +226,10 @@
     {/if}
   </div>
   {@render datas()}
+{/snippet}
+
+{#snippet ninguem()}
+  {#each deFora as texto (texto)}<p class="msg">{texto}</p>{:else}<p class="msg">Ninguém com esse nome ou matrícula pode tomar posse deste cargo.</p>{/each}
 {/snippet}
 
 {#snippet datas()}
@@ -256,7 +262,7 @@
     {#snippet direita()}<Chip tom="info">só membros</Chip>{/snippet}
     {#if erroBusca}<p class="msg erro" role="alert">{erroBusca}</p>
     {:else if buscando}<p class="msg">Procurando…</p>
-    {:else if !achados.length}<p class="msg">{busca.trim().length >= 2 ? "Ninguém com esse nome ou matrícula pode tomar posse deste cargo." : "Procure pelo nome ou pela matrícula."}</p>{/if}
+    {:else if !achados.length}{#if busca.trim().length >= 2}{@render ninguem()}{:else}<p class="msg">Procure pelo nome ou pela matrícula.</p>{/if}{/if}
     {#if achados.length}
       <ul class="lista-n2">
         {#each achados as p (p.membroId)}
@@ -291,7 +297,7 @@
       {/if}
     {/if}
     {#if !ehDirigente}
-      <li><span class="ic"><Icone nome="relogio" tam={15} traco={2.2} /></span><span>Em {dataBr(fim).slice(0, 5)} o cargo vence.{#if naVirada && alvo.lugarTipo === "CONGREGACAO"}{` Em janeiro, o dirigente cadastra a diretoria de ${Number(fim.slice(0, 4)) + 1}.`}{/if}</span></li>
+      <li><span class="ic"><Icone nome="relogio" tam={15} traco={2.2} /></span><span>Em {dataBr(fim).slice(0, 5)} o cargo vence.{#if naVirada && alvo.lugarTipo === "CONGREGACAO"}{` Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${Number(fim.slice(0, 4)) + 1}.`}{/if}</span></li>
     {/if}
   </ul>
 {/snippet}
@@ -356,6 +362,7 @@
         {#if jaTem.regra}<p class="nota fora">{`${maiuscula(jaTem.regra.fica)}: ${jaTem.regra.naoTraz}.`}</p>{/if}
         <Cartao titulo="O que vai acontecer">{@render vaiJa()}</Cartao>
       {:else}
+        <p class="nota fora">{nota}</p>
         <Cartao titulo="O que vai acontecer">{@render vai()}</Cartao>
       {/if}
       {@render botao()}

@@ -180,11 +180,11 @@ describe("os cargos vagos da Área 2 (r36-area): o pastor de área", () => {
   test("as linhas: a diretoria da área primeiro, depois pelo número da congregação e a ordem do cargo; o que falta e quem resolve", () => {
     expect(r.linhas.map((x) => [x.congregacao, x.cargo, x.desde, x.oQueFalta, x.quemResolve])).toEqual([
       ["Área 2", "Tesoureiro da área", "2027-01-12", "pôr outro (não tem 2º)", "você"],
-      ["7 · Vila Nova", "2º tesoureiro", "2027-02-01", "escolher o novo 2º", "o dirigente"],
+      ["7 · Vila Nova", "2º tesoureiro", "2027-02-01", "escolher o novo 2º", "o dirigente ou a Geral"],
       ["12 · Monte Sião", "Dirigente", "2026-11-02", "pôr o dirigente", "você"],
       ["12 · Monte Sião", "2º secretário", "2027-01-15", "escolher o novo 2º", "você"],
-      ["15 · Bela Vista", "Vice-dirigente", "2027-01-20", "pôr outro (não tem 2º)", "o dirigente"],
-      ["27 · Betel", "1º tesoureiro", "2027-01-28", "o 2º subir a 1º", "o dirigente"]
+      ["15 · Bela Vista", "Vice-dirigente", "2027-01-20", "pôr outro (não tem 2º)", "o dirigente ou a Geral"],
+      ["27 · Betel", "1º tesoureiro", "2027-01-28", "o 2º subir a 1º", "o dirigente ou a Geral"]
     ]);
   });
 
@@ -229,15 +229,22 @@ describe("os cargos vagos da igreja toda (r36-geral): a Geral vê a causa", () =
     expect(r.numeros).toMatchObject({ vagos: 7, semDirigente: 1, esperandoSubir: 1, daGeral: 1 });
   });
 
-  test("quem resolve: a diretoria da congregação sem dirigente é do pastor de área (Monte Sião); com dirigente, do dirigente", () => {
-    expect(r.linhas.find((x) => x.cargo === "2º secretário" && x.lugarId === 3).quemResolve).toBe("o pastor de área");
-    expect(r.linhas.find((x) => x.cargo === "1º tesoureiro" && x.lugarId === 7).quemResolve).toBe("o dirigente");
+  test("quem resolve: a Geral resolve todos (#216)", () => {
+    expect(r.linhas.map((x) => [x.quemResolve, x.voce])).toEqual(r.linhas.map(() => ["você", true]));
   });
-  test("tocar: a Geral põe o dirigente e o pastor; a diretoria das congregações abre a ficha", () => {
+  test("quem resolve, para quem só vê: a diretoria da congregação sem dirigente é do pastor de área (Monte Sião); com dirigente, do dirigente; ou a Geral", () => {
+    const so = vago.listaDeVagos({ lugares: lugares([], AREAS, true), comCausa: false, hoje: HOJE, alvoDe }).linhas;
+    expect(so.find((x) => x.cargo === "2º secretário" && x.lugarId === 3).quemResolve).toBe("o pastor de área ou a Geral");
+    expect(so.find((x) => x.cargo === "1º tesoureiro" && x.lugarId === 7).quemResolve).toBe("o dirigente ou a Geral");
+    expect(so.find((x) => x.cargo === "Tesoureiro da área").quemResolve).toBe("o pastor de área ou a Geral");
+    expect(so.find((x) => x.cargo === "Pastor de área").quemResolve).toBe("a Geral");
+  });
+  test("tocar: a Geral põe qualquer cargo; o 1º vago com o 2º no cargo abre o \"O 2º passa a 1º\" (#216)", () => {
     expect(r.linhas.find((x) => x.cargo === "Pastor de área").acao).toMatchObject({ tela: "preencher" });
     expect(r.linhas.find((x) => x.cargo === "Dirigente").acao).toMatchObject({ tela: "preencher" });
-    expect(r.linhas.find((x) => x.cargo === "1º tesoureiro" && x.lugarId === 7).acao).toEqual({ tela: "ficha", congregacaoId: 7 });
-    expect(r.linhas.find((x) => x.cargo === "Tesoureiro da área").acao).toEqual({ tela: "area", areaId: 5 });
+    expect(r.linhas.find((x) => x.cargo === "1º tesoureiro" && x.lugarId === 7).acao).toMatchObject({ tela: "subir" });
+    expect(r.linhas.find((x) => x.cargo === "Vice-dirigente").acao).toMatchObject({ tela: "preencher", alvo: { lugarTipo: "CONGREGACAO", lugarId: 4 } });
+    expect(r.linhas.find((x) => x.cargo === "Tesoureiro da área").acao).toMatchObject({ tela: "preencher", alvo: { lugarTipo: "AREA", lugarId: 5 } });
   });
 });
 
@@ -247,7 +254,7 @@ describe("O 2º passa a 1º (r36-subir): a tela", () => {
 
   test("o título, a sub, quem sobe e a confirmação", () => {
     expect(t.titulo).toBe("O 2º passa a 1º: tesoureiro de Vila Nova");
-    expect(t.sub).toBe("o cargo do 1º acabou em 30/01 · quem confirma é o dirigente");
+    expect(t.sub).toBe("o cargo do 1º acabou em 30/01 · quem confirma é o dirigente ou a Geral");
     expect(t.sobe).toEqual({ mandatoId: 9, nome: "Sueli Rocha", sub: "membro desde 2011 · 2ª tesoureira desde 05/01" });
     expect([t.de, t.para, t.ate]).toEqual(["2º tesoureiro", "1º tesoureiro", "2027-12-31"]);
     expect(t.confirmo).toBe("Confirmo que a Sueli Rocha passa a 1ª tesoureira de Vila Nova a partir de hoje, 01/02/2027.");

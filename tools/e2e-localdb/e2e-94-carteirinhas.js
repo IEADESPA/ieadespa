@@ -164,6 +164,15 @@ async function principal() {
   const ordem = itens.map((x) => x.bloqueada);
   ok(ordem.every((b, i) => i === 0 || !b || ordem[i - 1] || b), "as bloqueadas vêm no fim (como no desenho)", JSON.stringify(ordem));
   ok(!JSON.stringify(filaVn.body).includes(CPF1) && !JSON.stringify(filaVn.body).includes("98888"), "a lista não traz CPF nem contato");
+  // #119: a tela avisa quem está sem foto antes de imprimir; o endereço da foto não vai na lista
+  await q("UPDATE MembroReferencia SET FotoUrl = N'membros/foto-do-roteiro.jpg' WHERE MembroId = 940001");
+  const comFoto = await K(tok.vn(), "fila", { query: { congregacaoId: cong.VN } });
+  const de = (id) => comFoto.body.itens.find((x) => x.membroId === id);
+  ok(de(940001).semFoto === false && de(940002).semFoto === true && de(940002).bloqueada === false && !JSON.stringify(comFoto.body).includes("foto-do-roteiro"),
+    "#119: a lista diz quem está sem foto (sem impedir), sem o endereço da foto", JSON.stringify([de(940001), de(940002)]));
+  ok((await K(tok.vn(), "ficha", { id: 940002 })).body.carteirinha.semFoto === true && (await K(tok.vn(), "ficha", { id: 940001 })).body.carteirinha.semFoto === false,
+    "#119: a ficha também diz");
+  await q("UPDATE MembroReferencia SET FotoUrl = NULL WHERE MembroId = 940001");
   const filaGeral = await K(tok.geral(), "fila", { query: { congregacaoId: cong.VN } });
   ok(filaGeral.status === 200 && filaGeral.body.itens.find((x) => x.membroId === 940003).soGeral === false, "para a Geral o obreiro não vem marcado");
   const filaFora = await K(tok.vn(), "fila", { query: { congregacaoId: cong.CJ } });

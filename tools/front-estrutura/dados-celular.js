@@ -23,14 +23,14 @@ const INICIO = {
 
 const linha = (cargoId, posicao, rotulo, nome, extra = {}) => Object.assign({ cargoId, posicao, rotulo, cobrado: true, vago: !nome, ...(nome ? { membroId: 9000 + cargoId * 10 + posicao, nome, ate: "2026-12-31" } : { vagoDesde: "2026-09-30", quemSaiu: "Marcos Teste", podePreencher: true }) }, extra);
 /** o GET estrutura/congregacoes/{id} (FichaCongregacao) */
-function ficha(id) {
+function ficha(id, semDirigente = false) {
   const c = CONGS[id];
   if (!c) return null;
   return {
     congregacao: { id: c.id, nome: c.nome, ativa: true, numero: c.numero, area: c.area, abertaEm: "1998-03-14", fundacaoAno: null, conferidoEm: "2026-05-14",
       endereco: "Rua Sete, 410", bairro: c.bairro, cidade: "Parauapebas", estado: "PA", cep: "68515-000", telefone: "(94) 90000-0007", site: c.site, horariosTexto: null },
     ano: 2026,
-    diretoria: { linhas: [linha(1, 1, "Dirigente", "Pr. Abel Teste"), linha(2, 1, "1º secretário", "Débora Teste"), linha(3, 1, "1º tesoureiro", null), linha(3, 2, "2º tesoureiro", "Sueli Teste")], vagos: 1 },
+    diretoria: { linhas: [linha(1, 1, "Dirigente", semDirigente ? null : "Pr. Abel Teste"), linha(2, 1, "1º secretário", "Débora Teste"), linha(3, 1, "1º tesoureiro", null), linha(3, 2, "2º tesoureiro", "Sueli Teste")], vagos: 1 },
     pontos: [{ id: 51, nome: "Ponto Altamira", bairro: "Altamira", diaSemana: 4, hora: "19:30", endereco: "na casa da irmã Lúcia Teste", responsavel: "Dc. Otávio Teste" }],
     pessoas: { membros: 312, emComunhao: 296, congregados: 41, criancas: 58 },
     cultos: [{ dia: 0, hora: "08:30", nome: "Escola Bíblica Dominical" }, { dia: 0, hora: "18:00", nome: "Culto da família" }, { dia: 2, hora: "19:30", nome: "Culto de oração" }]
@@ -136,7 +136,7 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/estrutura/inicio") { registra(); return json({ sucesso: true, ...INICIO[n] }); }
   if (p === "/estrutura/painel") { registra(); return json(PAINEL[n]); }
   let m = /^\/estrutura\/congregacoes\/(\d+)$/.exec(p);
-  if (m) { registra(); const f = ficha(Number(m[1])); return f ? json(f) : json({ sucesso: false, mensagem: "Não encontrada." }, 404); }
+  if (m) { registra(); const f = ficha(Number(m[1]), !!estado.semDirigente); return f ? json(f) : json({ sucesso: false, mensagem: "Não encontrada." }, 404); }
   m = /^\/estrutura-igrejas\/troca\/(\d+)$/.exec(p);
   if (m) { registra(); return json({ hoje: HOJE, troca: null }); }
   m = /^\/estrutura-igrejas\/chegaram\/(\d+)$/.exec(p);

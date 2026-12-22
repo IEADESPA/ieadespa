@@ -40,7 +40,7 @@
     const itens: { icone: string; texto: string }[] = [];
     if (ch.pontos === 1) itens.push({ icone: "casa", texto: `O ponto de culto de ${ch.de.nome} agora é de ${ch.recebe}.` });
     else if (ch.pontos > 1) itens.push({ icone: "casa", texto: `Os ${ch.pontos} pontos de culto de ${ch.de.nome} agora são de ${ch.recebe}.` });
-    itens.push({ icone: "maleta", texto: `Os cargos de lá acabaram. Quem vai servir em ${ch.recebe}, o dirigente põe no cargo.` });
+    itens.push({ icone: "maleta", texto: `Os cargos de lá acabaram. Quem vai servir em ${ch.recebe}, o dirigente ou a Geral põe no cargo.` });
     itens.push({ icone: "cartao", texto: `A carteirinha de cada um muda sozinha para ${ch.recebe}.` });
     return itens;
   });
@@ -99,10 +99,12 @@
   .dois { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .pessoas { list-style: none; margin: 0; padding: 0; }
   .pessoas li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-  .celular .pessoas li { min-height: 42px; }
+  .celular .pessoas li { min-height: 42px; padding: 5px 0; }
   .pessoas li + li { border-top: 1px solid var(--sv-linha); }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .txt small { font-size: 12px; color: var(--sv-suave); }
+  /* no celular, o nome comprido quebra em vez de cortar com "…" (#204) */
+  .celular .txt strong { white-space: normal; overflow-wrap: anywhere; }
   @media (max-width: 1000px) { .dois { grid-template-columns: minmax(0, 1fr); } }
 </style>

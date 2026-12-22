@@ -187,6 +187,16 @@ function concessoesQuePoem(concessoes, alvo) {
   if (alvo.nivelDoCargo === "GERAL") return daGeral;
   return [];
 }
+// A pessoa de OUTRA congregação (22/12/2026): a diretoria da congregação é só de membro dela, também quando é a Geral que põe. A recusa diz onde a pessoa é
+// membro, mas só a quem já a vê na busca de "Quem" dos outros cargos: a Geral, a igreja toda; a área e o local, as congregações deles. Para os outros, a
+// resposta continua igual à de quem não existe.
+function congregacoesQueVe(concessoes) {
+  const lista = (Array.isArray(concessoes) ? concessoes : []).filter((c) => c && typeof c === "object");
+  if (lista.some(concessaoGeral)) return { todas: true };
+  const locais = lista.filter((c) => (c.nivel === "CONGREGACAO" || NIVEIS_DE_AREA.has(c.nivel)) && Array.isArray(c.escopoCongregacoes));
+  return { nomes: [...new Set(locais.flatMap((c) => c.escopoCongregacoes))] };
+}
+const recusaDeOutraCongregacao = (nome, de, para) => `${nome} é membro de ${de}. Para este cargo, transfira primeiro para ${para}.`;
 const podePor = (concessoes, alvo) => concessoesQuePoem(concessoes, alvo).length > 0;
 // NINGUÉM SE PÕE NUM CARGO (o portão da Estrutura de 15/12/2026, B-3 e I-1; decisão dele): fica a regra da r36 (quem tem a Estrutura naquele nível põe a
 // diretoria e os cargos), mas ninguém põe a SI MESMO em cargo nenhum: no "Dar a posse", no "O 2º passa a 1º", no acesso sem cargo e na virada. Sem isso,
@@ -271,4 +281,4 @@ function marcarQuemPreenche(diretoria, cargos, concessoes, nivelDoCargo, congreg
 }
 
 module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
-  podePor, concessoesQuePoem, NINGUEM_SE_POE, poeASiMesmo, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };
+  podePor, concessoesQuePoem, congregacoesQueVe, recusaDeOutraCongregacao, NINGUEM_SE_POE, poeASiMesmo, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };

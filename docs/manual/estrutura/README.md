@@ -48,6 +48,8 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 - **Quem põe:** o dirigente põe a diretoria da congregação dele; o pastor de área, a diretoria da área e os dirigentes
   (e, na congregação sem dirigente, também a diretoria dela). A **Secretaria Geral põe qualquer cargo**, em qualquer
   congregação e área, sem precisar esperar o dirigente nem o pastor de área.
+- **A diretoria da congregação é só de membro dela**, também quando é a Geral que põe. Quem é de outra congregação passa
+  primeiro pela transferência (Membros › Transferência); a tela avisa: "é membro de Monte Exemplo; transfira primeiro".
 - **Onde a Geral põe:** na ficha da congregação ou da área, no "Preencher" do cargo vago; ou no Painel, tocando no
   número de cargos vagos (no computador, o que falta é o botão da linha; no celular, "Pôr").
 - **Ninguém põe a si mesmo** num cargo, nem a Geral. Outra pessoa com o mesmo acesso faz isso.

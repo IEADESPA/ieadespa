@@ -287,16 +287,31 @@ async function geralPoe(largura) {
     return s;
   };
   let s = await vagos(true);
-  ok(await linhasVisiveis(s.page, noNotebook ? linha : ".sv.estrutura .vagos .lista-cel .acao") === 2, `${rot}: cada cargo que nunca teve ninguém tem o caminho para pôr`);
+  ok(await linhasVisiveis(s.page, noNotebook ? linha : ".sv.estrutura .vagos .lista-cel .acao") === 3, `${rot}: cada cargo que nunca teve ninguém tem o caminho para pôr`);
+  if (noNotebook) {
+    const botoes = await s.page.evaluate((q) => [...document.querySelectorAll(q)].map((x) => ({ t: x.textContent.trim(), cabe: x.closest("td").scrollWidth <= x.closest("td").clientWidth })), linha);
+    ok(["pôr outro ›", "pôr o 1º ›", "a Geral põe outro ›"].every((t) => botoes.some((b) => b.t === t && b.cabe)), `${rot}: o botão diz o que falta, inteiro (os textos do servidor)`, botoes);
+  }
   await foto(s, "geral-poe-vagos");
   ok(await clicar(s.page, linha, noNotebook ? "" : "~Vice-dirigente"), `${rot}: toca no vice-dirigente de Vila Nova`);
   await s.page.waitForSelector("#posse-quem", { timeout: 10000 }).catch(() => null);
   let t = limpo(await textoDaPosse(s.page));
   ok(t.includes("o dirigente ou a Geral põe"), `${rot}: abre o "Preencher o cargo", com quem põe`, t.slice(0, 500));
   await foto(s, "geral-poe-preencher");
+  await s.page.click("#posse-quem");
+  await s.page.keyboard.type("Lia");
+  await s.page.waitForFunction(() => /transfira primeiro/.test(document.querySelector(".sv.estrutura .posse").textContent), { timeout: 10000 }).catch(() => null);
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("Lia Teste é membro de Monte Sião. Para este cargo, transfira primeiro para Vila Nova.") && !t.includes("Ninguém com esse nome"),
+    `${rot}: quem é de outra congregação: diz onde é membro e o que fazer`, t.slice(0, 700));
+  await foto(s, "geral-poe-de-outra");
   await fecha(s, `${rot} (vagos)`);
   s = await vagos(false);
   await foto(s, "geral-poe-causas");
+  if (noNotebook) {
+    const textos = await s.page.evaluate((q) => [...document.querySelectorAll(q)].map((x) => x.textContent.trim()), linha);
+    ok(["o 2º subir a 1º ›", "pôr o dirigente ›", "escolher o novo 2º ›"].every((x) => textos.includes(x)), `${rot}: e o de cada causa`, textos);
+  }
   ok(await clicar(s.page, linha, noNotebook ? "" : "~1º tesoureiro"), `${rot}: toca no 1º tesoureiro que saiu`);
   await calmo(s.page);
   ok(pediu(s.estado, "/estrutura/subir/8801"), `${rot}: abre o "O 2º passa a 1º"`);

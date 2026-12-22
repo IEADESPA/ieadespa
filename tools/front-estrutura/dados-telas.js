@@ -3,6 +3,7 @@
 // Cada pedido fica gravado em `estado.pedidos`.
 "use strict";
 const base = require("./dados-celular.js");
+const { GERAL_FALTA, AREA_FALTA } = require("../../api/shared/estruturaVago.js");   // os textos de "O que falta" são os do servidor, não uma cópia
 const { HOJE, CONGS } = base;
 const json = (corpo, status = 200) => ({ status, corpo });
 
@@ -132,18 +133,19 @@ const AREAS = { hoje: HOJE, numeros: { areas: 2, congregacoes: 4, proximo: 46, p
 /** o GET estrutura/vagos da Geral: três vagos, cada um com a sua causa; a Geral põe qualquer cargo (#216) */
 const causa = (chave, texto, curto, tom) => ({ chave, texto, curto, tom });
 const por = (cargoId, posicao, lugarTipo, lugarId, rotulo, lugarNome) => ({ tela: "preencher", alvo: { cargoId, posicao, lugarTipo, lugarId, rotulo, lugarNome, vagoDesde: null } });
-const vago = (chave, cargoGeral, onde, quemSaiu, c, desdeGeral, acao) => ({ chave, tipo: "primeiro", lugarTipo: "CONGREGACAO", lugarId: 7, congregacao: "7 · Vila Nova",
-  cargo: cargoGeral, desde: desdeGeral, oQueFalta: "pôr alguém", quemResolve: "você", voce: true, daGeral: false, acao, quemSaiu, causa: c, cargoGeral, onde,
-  desdeGeral, oQueFaltaGeral: "pôr alguém" });
+const vago = (chave, tipo, cargoGeral, onde, quemSaiu, c, desdeGeral, acao) => ({ chave, tipo, lugarTipo: "CONGREGACAO", lugarId: 7, congregacao: "7 · Vila Nova",
+  cargo: cargoGeral, desde: desdeGeral, oQueFalta: AREA_FALTA[tipo], quemResolve: "você", voce: true, daGeral: false, acao, quemSaiu, causa: c, cargoGeral, onde,
+  desdeGeral, oQueFaltaGeral: GERAL_FALTA[tipo] });
 const VAGOS_GERAL = { hoje: HOJE, nivel: "geral", onde: "a igreja toda", areaCompleta: null,
   numeros: { vagos: 3, semDirigente: 1, esperandoSubir: 2, seus: 0, daGeral: 1 },
-  linhas: [vago("v1", "1º tesoureiro", "Vila Nova · Área 2", "Rui Teste", causa("disciplina", "Disciplina", "Disciplina", "verm"), "2026-08-01", { tela: "subir", mandatoId: 8801 }),
-    vago("v2", "Dirigente", "Monte Sião · Área 2", "Ivo Teste", causa("candidatura", "Candidatura", "Candidatura", "roxo"), "2026-07-15", por(10, 1, "CONGREGACAO", 9, "Dirigente", "Monte Sião")),
-    vago("v3", "2º secretário", "Cidade Jardim", "Ana Teste", causa("carta", "Carta de mudança", "Carta", "azul"), "2026-09-10", por(11, 2, "CONGREGACAO", 12, "2º secretário", "Cidade Jardim"))] };
+  linhas: [vago("v1", "subir", "1º tesoureiro", "Vila Nova · Área 2", "Rui Teste", causa("disciplina", "Disciplina", "Disciplina", "verm"), "2026-08-01", { tela: "subir", mandatoId: 8801 }),
+    vago("v2", "dirigente", "Dirigente", "Monte Sião · Área 2", "Ivo Teste", causa("candidatura", "Candidatura", "Candidatura", "roxo"), "2026-07-15", por(10, 1, "CONGREGACAO", 9, "Dirigente", "Monte Sião")),
+    vago("v3", "novo2", "2º secretário", "Cidade Jardim", "Ana Teste", causa("carta", "Carta de mudança", "Carta", "azul"), "2026-09-10", por(11, 2, "CONGREGACAO", 12, "2º secretário", "Cidade Jardim"))] };
 // depois da importação (ninguém saiu ainda): os cargos que nunca tiveram ninguém, da congregação e da área
-const VAGOS_IMPORTADOS = { ...VAGOS_GERAL, numeros: { vagos: 2, semDirigente: 0, esperandoSubir: 0, seus: 2, daGeral: 0 },
-  linhas: [vago("n1", "Vice-dirigente", "Vila Nova · Área 2", null, null, null, por(12, 1, "CONGREGACAO", 7, "Vice-dirigente", "Vila Nova")),
-    vago("n2", "Tesoureiro da área", "Área 2", null, null, null, por(21, 1, "AREA", 2, "Tesoureiro da área", "Área 2"))] };
+const VAGOS_IMPORTADOS = { ...VAGOS_GERAL, numeros: { vagos: 3, semDirigente: 0, esperandoSubir: 0, seus: 3, daGeral: 1 },
+  linhas: [vago("n1", "outro", "Vice-dirigente", "Vila Nova · Área 2", null, null, null, por(12, 1, "CONGREGACAO", 7, "Vice-dirigente", "Vila Nova")),
+    vago("n2", "primeiro", "Tesoureiro da área", "Área 2", null, null, null, por(21, 1, "AREA", 2, "Tesoureiro da área", "Área 2")),
+    vago("n3", "pastor", "Pastor de área", "Área 2", null, null, null, por(20, 1, "AREA", 2, "Pastor de área", "Área 2"))] };
 // a área vê os mesmos, sem poder pôr
 const semPoder = (l) => ({ ...l, voce: false, quemResolve: "o dirigente ou a Geral", acao: { tela: "ficha", congregacaoId: l.lugarId } });
 /** o GET estrutura-mapa/congregacao/{id} de quem vê o cadastro: os membros (um na casa, dois no meio do bairro, um sem bairro) */
@@ -262,6 +264,9 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/termos-posse/guardados") { registra(); return json(guardados(estado.nivel)); }
   if (p === "/termos-posse/modelos" && metodo === "GET") { registra(); return json(MODELOS); }
   if (p === "/termos-posse/modelos" && metodo === "POST") { registra(); return json(MODELO_SALVO); }
+  if (p === "/estrutura/candidatos" && /lia/i.test(u.searchParams.get("busca") || "")) {
+    registra(); return json({ lista: [], deFora: ["Lia Teste é membro de Monte Sião. Para este cargo, transfira primeiro para Vila Nova."] });
+  }
   if (p === "/estrutura/candidatos") { registra(); return json({ lista: /an/i.test(u.searchParams.get("busca") || "") ? [CANDIDATA] : [] }); }
   if (p === "/estrutura/candidatos/620") { registra(); return json({ jaTem: JA_TEM }); }
   if (p === "/estrutura-igrejas/ponto/7" && metodo === "GET") { registra(); return json(FORM_PONTO); }

@@ -40,7 +40,7 @@
     const itens: { icone: string; texto: string }[] = [];
     if (ch.pontos === 1) itens.push({ icone: "casa", texto: `O ponto de culto de ${ch.de.nome} agora é de ${ch.recebe}.` });
     else if (ch.pontos > 1) itens.push({ icone: "casa", texto: `Os ${ch.pontos} pontos de culto de ${ch.de.nome} agora são de ${ch.recebe}.` });
-    itens.push({ icone: "maleta", texto: `Os cargos de lá acabaram. Quem vai servir em ${ch.recebe}, o dirigente põe no cargo.` });
+    itens.push({ icone: "maleta", texto: `Os cargos de lá acabaram. Quem vai servir em ${ch.recebe}, o dirigente ou a Geral põe no cargo.` });
     itens.push({ icone: "cartao", texto: `A carteirinha de cada um muda sozinha para ${ch.recebe}.` });
     return itens;
   });

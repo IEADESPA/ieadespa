@@ -224,7 +224,7 @@ module.exports = async function provarRepasses(f) {
   await fechar(s, "repasses área (celular)");
 
   // ---- #217: a despesa fixa paga sai do repasse antes de dividir (R$ 1.250,00, a do desenho r27): 16.520,00 − 1.250,00 = 15.270,00; a Geral 9.162,00 ----
-  const foto = async (x, nome) => { if (process.env.FOTOS) await x.page.screenshot({ path: require("path").join(process.env.FOTOS, `construido-217-${nome}.png`), fullPage: true }); };
+  const foto = async (x, nome) => { if (process.env.FOTOS) await x.page.screenshot({ path: require("path").join(process.env.FOTOS, `construido-217-${nome}.png`) }); };
   for (const aparelho of ["notebook", "celular"]) {
     s = await abrir("geral", aparelho, { repasse: "fim", agora: AGORA.fim, fixa: 1250 });
     await irMenu(s, "Repasses");
@@ -233,7 +233,7 @@ module.exports = async function provarRepasses(f) {
     t = await textoTela(s.page);
     ok(/R\$ 16\.520,00/.test(t) && /1\.250,00/.test(t) && /R\$ 15\.270,00/.test(t) && /R\$ 9\.162,00/.test(t) && /R\$ 7\.768,00/.test(t),
       `fixa, geral ${aparelho}: o relatório que fecha tira as despesas antes de dividir; o saldo fica 11.208,00 − 1.250,00 − 2.190,00 = 7.768,00`, t.slice(-1300));
-    if (aparelho === "notebook") ok(/ao aceitar, saem do saldo de Vila Nova as despesas congregacionais e a parte da Geral deste repasse/.test(t)
+    if (aparelho === "notebook") ok(/ao aceitar, saem do saldo as despesas e a parte da Geral/.test(t)
       && /Saldo de Vila Nova na Geral: R\$ 11\.208,00 − R\$ 1\.250,00 − R\$ 2\.190,00 = R\$ 7\.768,00, que já são dela\./.test(t), "fixa, geral notebook: a conta do saldo por extenso", t.slice(-900));
     else for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `fixa, geral celular ${w}: o receber`); }
     await foto(s, `receber-${aparelho}`);

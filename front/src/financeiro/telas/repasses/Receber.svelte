@@ -145,7 +145,7 @@
           </div>
         </Passo>
         {#if f}
-          <Passo n={5} estado="depois" titulo="O último de {mes}: o relatório fecha" sub={R.fixas ? `ao aceitar, saem do saldo de ${C} as despesas congregacionais e a parte da Geral deste repasse` : `ao aceitar, sai do saldo de ${C} só a parte da Geral deste repasse`}>
+          <Passo n={5} estado="depois" titulo="O último de {mes}: o relatório fecha" sub={R.fixas ? "ao aceitar, saem do saldo as despesas e a parte da Geral" : `ao aceitar, sai do saldo de ${C} só a parte da Geral deste repasse`}>
             <Conta linhas={[{ op: "", rotulo: `Arrecadado em ${mes} (${nRepasses} ${nRepasses === 1 ? "repasse" : "repasses"})`, valor: f.arrecadado },
               { op: "−", rotulo: "Despesas congregacionais", valor: f.despesas }, { op: "=", rotulo: "Líquido", valor: f.liquido },
               { op: "", rotulo: "A parte da Geral do mês (60% do líquido)", valor: f.parteGeral, forte: true }]} />

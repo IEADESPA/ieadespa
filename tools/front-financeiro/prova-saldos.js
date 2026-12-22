@@ -280,7 +280,7 @@ module.exports = async function provarSaldos(f) {
       `${nivel} ${aparelho}: a fixa numa linha própria e a parte da Geral do que sobrou (o saldo 360,00 menor: os 40% do aluguel)`, t.slice(-1300));
     ok(!(await cortados(s.page)).length, `${nivel} ${aparelho}: o título da fixa inteiro, sem reticências`, await cortados(s.page));
     if (aparelho === "celular") for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `local celular ${w}: o extrato com a fixa`); }
-    if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, `construido-217-caixa-${nivel}-${aparelho}.png`), fullPage: true });
+    if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, `construido-217-caixa-${nivel}-${aparelho}.png`), fullPage: aparelho === "celular" });
     await fechar(s, `saldo com a fixa (${nivel}, ${aparelho})`);
   }
 

@@ -1032,12 +1032,12 @@ async function carregarMinhasCartas() {
     caixa.innerHTML = `<p class="subtitle">Nenhuma carta solicitada ainda.</p>`;
     return;
   }
-  caixa.innerHTML = `<table class="tabela-frequencia"><thead><tr><th>Tipo</th><th>Status</th><th>Pedido</th><th>Validade</th><th></th></tr></thead><tbody>` +
+  caixa.innerHTML = `<table class="tabela-frequencia tabela-cartas"><thead><tr><th>Tipo</th><th>Status</th><th>Pedido</th><th>Validade</th><th></th></tr></thead><tbody>` +
     minhasCartasCache.map(c => `<tr>
       <td>${ROTULO_CARTA[c.tipo] || escaparHtmlEbd(c.tipo)}</td>
       <td>${escaparHtmlEbd(c.status)}</td>
-      <td>${escaparHtmlEbd(c.dataPedido) || "-"}</td>
-      <td>${escaparHtmlEbd(c.dataValidade) || "-"}</td>
+      <td data-rotulo="Pedido">${formatarDataEbd(c.dataPedido)}</td>
+      <td data-rotulo="Validade">${formatarDataEbd(c.dataValidade)}</td>
       <td class="acoes-inline">
         ${c.status !== "SOLICITADA" ? `<button class="btn-link" data-on-click="imprimirMinhaCarta" data-args-click="${argsAttr(c.cartaId)}">🖨️ Imprimir</button>` : ""}
         ${["EMITIDA", "CONFIRMADA"].includes(c.status) ? `<button class="btn-link" data-on-click="baixarPdfCarta" data-args-click="${argsAttr(c.cartaId, c.membroId)}">📄 Baixar PDF</button>` : ""}
@@ -1074,18 +1074,18 @@ async function carregarCartas() {
 function renderizarCartas() {
   const container = document.getElementById("resultadoListaCartas");
   const cores = { SOLICITADA: "badge-licenca", CONFIRMADA: "badge-licenca", EMITIDA: "badge-ativo", CANCELADA: "badge-desligado", CONCLUIDA: "badge-inativo" };
-  let html = `<table class="tabela-frequencia"><thead><tr>
+  let html = `<table class="tabela-frequencia tabela-cartas"><thead><tr>
     <th>ID</th><th>Membro</th><th>Tipo</th><th>Status</th><th>Destino</th><th>Pedido</th><th>Validade</th><th class="acoes-inline"></th>
   </tr></thead><tbody>`;
   cartasCache.forEach(c => {
     html += `<tr>
-      <td>${c.cartaId}</td>
+      <td data-rotulo="ID">${c.cartaId}</td>
       <td>${escaparHtmlEbd(c.nome)} (${c.membroId})</td>
       <td>${ROTULO_CARTA[c.tipo] || escaparHtmlEbd(c.tipo)}</td>
       <td><span class="badge-status ${cores[c.status] || ""}">${escaparHtmlEbd(c.status)}</span></td>
-      <td>${escaparHtmlEbd(c.destino) || "-"}</td>
-      <td>${escaparHtmlEbd(c.dataPedido) || "-"}</td>
-      <td>${escaparHtmlEbd(c.dataValidade) || "-"}</td>
+      <td data-rotulo="Destino">${escaparHtmlEbd(c.destino) || "-"}</td>
+      <td data-rotulo="Pedido">${formatarDataEbd(c.dataPedido)}</td>
+      <td data-rotulo="Validade">${formatarDataEbd(c.dataValidade)}</td>
       <td class="acoes-inline">
         ${c.status === "CONFIRMADA" || (c.status === "SOLICITADA" && c.tipo !== "MUDANCA") ? `<button class="btn-link" data-on-click="emitirCarta" data-args-click="${argsAttr(c.cartaId)}">Emitir</button>` : ""}
         ${["SOLICITADA", "CONFIRMADA", "EMITIDA"].includes(c.status) ? `<button class="btn-link btn-link-perigo" data-on-click="cancelarCarta" data-args-click="${argsAttr(c.cartaId)}">Cancelar</button>` : ""}

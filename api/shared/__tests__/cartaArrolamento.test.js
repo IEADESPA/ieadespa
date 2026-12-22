@@ -202,3 +202,45 @@ describe("CartaPdf: a ficha a completar", () => {
     expect(r.status).toBe(403);
   });
 });
+
+test("o rodapé do PDF sai no horário de Brasília, mesmo com o servidor em UTC", async () => {
+  jest.useFakeTimers({ now: new Date("2026-12-27T01:30:00Z"), doNotFake: ["nextTick", "setImmediate"] });
+  try {
+    const { tudo } = await pdfDe(cartaNoBanco("EM_COMUNHAO"), tokenDe(31));
+    expect(tudo).toContain("emitido em 26/12/2026, 22:30 — documento gerado");
+  } finally { jest.useRealTimers(); }
+});
+
+test("o que conta como disciplina na carta está num ponto só (disciplina.js), hoje com o processo ainda não julgado", () => {
+  const { SOB_DISCIPLINA_SQL, STATUS_DO_PROCESSO_NA_CARTA } = require("../disciplina");
+  expect(STATUS_DO_PROCESSO_NA_CARTA).toEqual(["EM_ANDAMENTO", "AFASTAMENTO_CAUTELAR", "JULGADO"]);
+  expect(SOB_DISCIPLINA_SQL("m")).toContain("ProcessosDisciplinares.Status IN ('EM_ANDAMENTO', 'AFASTAMENTO_CAUTELAR', 'JULGADO')");
+});
+
+// a lista da pessoa e a da secretaria, montadas de verdade: no telefone cada carta vira uma linha da lista, com o rótulo que o cabeçalho da tabela daria
+describe("a lista das cartas na tela", () => {
+  const fonte = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "app", "modulos", "pessoas.js"), "utf8").replace(/\r\n/g, "\n");
+  const script = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "app", "script.js"), "utf8").replace(/\r\n/g, "\n");
+  const trecho = (texto, de, ate) => texto.slice(texto.indexOf(de), texto.indexOf(ate));
+  const formatar = trecho(script, "function formatarDataEbd", "function formatarMoedaEbd");
+  async function listaDe(funcao, carta) {
+    const caixa = { innerHTML: "" };
+    const codigo = formatar + trecho(fonte, "const ROTULO_CARTA = ", "async function emitirCarta");
+    await new Function("document", "authMatricula", "API_BASE", "fetchProtegido", "jsonDaTela", "escaparHtmlEbd", "argsAttr", `${codigo}; return ${funcao}();`)(
+      { getElementById: () => caixa }, "31", "/api", async () => ({}), async () => [carta], (v) => (v == null ? "" : String(v)), (...a) => JSON.stringify(a));
+    return caixa.innerHTML;
+  }
+  const carta = { cartaId: 5, membroId: 31, nome: "Ana de Mentira", tipo: "RECOMENDACAO", status: "EMITIDA", destino: null, dataPedido: "2026-12-22", dataValidade: "2027-01-21" };
+  test.each(["carregarMinhasCartas", "carregarCartas"])("%s: as datas no padrão brasileiro e os dois botões", async (funcao) => {
+    const html = await listaDe(funcao, carta);
+    expect(html).toContain('class="tabela-frequencia tabela-cartas"');
+    expect(html).toContain('<td data-rotulo="Pedido">22/12/2026</td>');
+    expect(html).toContain('<td data-rotulo="Validade">21/01/2027</td>');
+    expect(html).not.toContain("2026-12-22");
+    expect(html).toContain("Imprimir");
+    expect(html).toContain("Baixar PDF");
+  });
+  test.each(["carregarMinhasCartas", "carregarCartas"])("%s: a carta ainda sem validade fica com o traço", async (funcao) => {
+    expect(await listaDe(funcao, { ...carta, status: "SOLICITADA", dataValidade: null })).toContain('<td data-rotulo="Validade">-</td>');
+  });
+});

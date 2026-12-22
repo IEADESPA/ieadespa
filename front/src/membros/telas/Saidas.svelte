@@ -20,8 +20,8 @@
   const local = presoNaCongregacao();
   let dados = $state<SaidasDoMes | null>(null);
   let erro = $state("");
-  let como = $state<string | null>(null);
-  let congregacao = $state<string | null>(null);
+  let como = $state("");           // "" = todas
+  let congregacao = $state("");
 
   let seq = 0;
   async function ler(mes: string | null = null): Promise<void> {
@@ -46,12 +46,14 @@
   const COMO: readonly { valor: string; rotulo: string; inclui: readonly ComoSaiu[] }[] = [
     { valor: "app", rotulo: "Pelo aplicativo", inclui: ["APLICATIVO"] }, { valor: "sec", rotulo: "Pela secretaria", inclui: ["SECRETARIA"] },
     { valor: "ab", rotulo: "Abandono", inclui: ["ABANDONO"] }, { valor: "fal", rotulo: "Falecimento", inclui: ["FALECIMENTO"] }, { valor: "out", rotulo: "De outro jeito", inclui: ["OUTRA"] }];
-  const opcoesComo = $derived(COMO.filter((c) => c.valor !== "ab" || dados?.numeros.abandono !== null));
+  const opcoesComo = $derived([{ valor: "", rotulo: "Como saiu: todas" }, ...COMO.filter((c) => c.valor !== "ab" || dados?.numeros.abandono !== null)]);
   // na área, os filhos que saem junto aparecem na linha de quem os levou ("+ 2 filhos menores")
   const daArea = $derived((dados?.itens ?? []).filter((i) => i.como !== "JUNTO" && (!congregacao || i.congregacao === congregacao)
     && (!como || COMO.find((c) => c.valor === como)?.inclui.includes(i.como))));
   const congregacoes = $derived(dados?.congregacoes ?? []);
   const nomeArea = $derived(congregacoes.length && congregacoes.every((c) => c.area && c.area === congregacoes[0]?.area) ? congregacoes[0]?.area ?? "" : "");
+  const opcoesCongregacao = $derived([{ valor: "", rotulo: `As ${congregacoes.length}${nomeArea ? ` da ${nomeArea}` : " congregações"}` },
+    ...congregacoes.map((c) => ({ valor: c.nome, rotulo: nomeDaCongregacao(c.nome) }))]);
   const textoArea = (i: SaidaNaLista): string => i.texto.replace("carta pedida pela secretaria", "pela secretaria");
   const subArea = (i: SaidaNaLista): string => i.sub.replace(/^com (?:os? )/, "+ ").replace("+ filho menor", "+ 1 filho menor");
   const recado = $derived(dados && local ? recadoDeHoje(dados, celular) : "");
@@ -89,7 +91,7 @@
           <ul class="lista">{#each d.areas as a (a.nome)}<li><span class="quem"><strong>{a.nome}</strong><small>{a.aplicativo} pelo aplicativo · {a.secretaria} pela secretaria{a.abandono === null ? "" : ` · ${a.abandono} abandono${a.abandono > 1 ? "s" : ""}`}</small></span><strong class="total sv-num">{a.total}</strong></li>{/each}</ul>
         {:else}
           {@const comAbandono = d.numeros.abandono !== null}
-          <table class="tab"><thead><tr><th>Área</th><th>Pelo aplicativo</th><th>Pela secretaria</th>{#if comAbandono}<th>Abandono</th>{/if}<th>Falecimento</th><th>Total</th></tr></thead>
+          <table class="tab geral"><thead><tr><th>Área</th><th>Pelo aplicativo</th><th>Pela secretaria</th>{#if comAbandono}<th>Abandono</th>{/if}<th>Falecimento</th><th>Total</th></tr></thead>
             <tbody>{#each d.areas as a (a.nome)}<tr><td class="nome">{a.nome}</td><td>{a.aplicativo}</td><td>{a.secretaria}</td>{#if comAbandono}<td>{a.abandono}</td>{/if}<td>{a.falecimento}</td><td><strong>{a.total}</strong></td></tr>{/each}</tbody></table>
         {/if}
         <div class="coluna">
@@ -130,9 +132,8 @@
       {#if !celular}<Cabecalho titulo={nomeArea ? `Saídas da ${nomeArea}` : "Saídas"} sub={`a área acompanha as ${congregacoes.length} congregações; ninguém confirma · ${dataBr(d.hoje)}`} />{/if}
       {@render nums()}
       <div class="filtros">
-        <Escolha rotulo="Como saiu: todas" valor={como} opcoes={opcoesComo} onescolher={(v) => (como = v)} limpavel />
-        <Escolha rotulo={`As ${congregacoes.length}${nomeArea ? ` da ${nomeArea}` : " congregações"}`} valor={congregacao} opcoes={congregacoes.map((c) => ({ valor: c.nome, rotulo: nomeDaCongregacao(c.nome) }))}
-          onescolher={(v) => (congregacao = v)} limpavel />
+        <Escolha rotulo="Como saiu: todas" estilo="campo" valor={como} opcoes={opcoesComo} onescolher={(v) => (como = v ?? "")} />
+        <Escolha rotulo="Congregação" estilo="campo" valor={congregacao} opcoes={opcoesCongregacao} onescolher={(v) => (congregacao = v ?? "")} />
         {@render mes(d)}
         {#if !celular}<span class="vao"></span>{@render pedirCarta()}{/if}
       </div>
@@ -179,6 +180,7 @@
   .tab .nome { font-weight: 600; color: var(--sv-titulo); }
   .local th:nth-child(1) { width: 32%; } .local th:nth-child(3) { width: 66px; } .local th:nth-child(4) { width: 84px; }
   .area th:nth-child(2) { width: 22%; } .area th:nth-child(3) { width: 38%; } .area th:nth-child(4) { width: 70px; }
+  .geral th { padding-left: 14px; white-space: nowrap; } .geral td { padding-left: 14px; } .geral th:first-child { width: 90px; } .geral th:last-child { width: 66px; }
   .dupla { display: flex; flex-direction: column; line-height: 1.25; }
   .dupla small { font-size: 11.5px; color: var(--sv-suave); }
   .link { align-self: flex-start; min-height: 36px; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); cursor: pointer; white-space: nowrap; }

@@ -27,9 +27,17 @@ base() {
   echo "$saida" | tail -1
   if ! echo "$saida" | grep -qE "^(restaurado|salvo): "; then echo "A BASE NÃO FICOU PRONTA ($1 $2) — o roteiro parou aqui."; exit 1; fi
 }
+# O banco precisa ter sido recriado DE VERDADE (a #205, o M5 do portão do #203): sem a linha "banco recriado:", o preparo para aqui. Antes, o
+# "FALHOU" do recriar-banco.ps1 passava e o executor e o setup rodavam sobre o banco que não foi recriado.
+recriar() {
+  local saida
+  saida="$($PS "$AQUI/recriar-banco.ps1" 2>&1)"
+  if ! echo "$saida" | grep -qE "^banco recriado: "; then echo "$saida"; echo "O BANCO NÃO FOI RECRIADO — o preparo parou aqui."; exit 1; fi
+  echo "$saida" | tail -1
+}
 case "$1" in
   preparar)
-    $PS "$AQUI/recriar-banco.ps1" | tail -1
+    recriar
     (cd "$API" && SQL_CONNECTION_STRING=x node -r "$AQUI/shim-mssql.js" scripts/executar-migracoes.js 2>&1 | grep -E "^✅|^❌|AVISO" | tail -5)
     (cd "$AQUI" && node -r ./shim-mssql.js e2e-1-setup.js 2>&1 | tail -8)
     base salvar cenario

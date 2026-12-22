@@ -17,12 +17,18 @@ viam (na v7.6: o nome de uma permissão acima do limite da coluna, que derrubari
   A transação do shim segue a do driver (desde a #197, 17/12/2026): um pedido por vez; o 2º em paralelo e o rollback com um pedido em curso
   são recusados (EREQINPROG), e o rollback recusado deixa a transação aberta, como na produção. Desde a #200 (18/12/2026), como no driver,
   o pedido guarda em `parent` a transação (ou o pool) e a transação avisa "commit" só no commit que gravou (o `auth.js` marca aí a sessão derrubada).
+  Desde a #205 (18/12/2026), a transação que não começou ou já fechou recusa o commit e o rollback com ENOTBEGUN, sem aviso, como o driver
+  (`e2e-205-simulador-transacao.js`, em qualquer base: antes, o fecho dobrado passava calado e o commit de uma transação velha gravava a nova).
+  O que a ponte ainda não imita: depois de um erro de SQL ela reabre a conexão e esquece a transação, e o commit seguinte passa sem aviso; no driver,
+  a transação abortada recusa o commit (EABORT). E o PEDIDO numa transação que não começou ou já fechou roda calado, fora dela; no driver,
+  ele é recusado (ENOTBEGUN).
 - `lib.js` tem os ajudantes dos roteiros (sessões assinadas, `chamar`, o fuzz com lixo em todo campo, o "retrato" do banco).
 - `worker.js` + `e2e-6-corridas.js` fazem **corridas de verdade**: cada processo tem a sua conexão.
 - `bases.ps1` salva e restaura cópias do banco (LocalDB Express não aceita `COMPRESSION`).
 - Instância padrão: `(localdb)\psc7`, banco `ieadespa_local` (mude com a variável `E2E_CS`). Banco próprio (dois trabalhos ao mesmo
   tempo): `E2E_CS` com o banco, e `E2E_INSTANCIA` e `E2E_BANCO` para o `bases.ps1` e o `recriar-banco.ps1` (o `preparar`; antes da #200 ele
-  apagava o `ieadespa_local` de quem estivesse nele).
+  apagava o `ieadespa_local` de quem estivesse nele). Desde a #205, o `preparar` para na hora quando o `recriar-banco.ps1` não recria o banco (antes
+  seguia e só caía no `base salvar`).
 
 ## Uso
 
@@ -209,7 +215,8 @@ Cada versão parte da base da anterior (`BASE=...`):
 - **FASE 10, a importação dos membros do sistema pago** (migração 185), base `cenario-185` (`bash rodar.sh preparar-185`: a `cenario-184` com a 185 aplicada
   duas vezes): `e2e-96` (só a Secretaria Geral; a prévia e a que substitui a anterior; a lista e o CSV sem dado pessoal; a confirmação com o 428; a
   matrícula e o CPF usados depois da prévia; um lote de 4 e o resto disputado por dois processos; as pendências ARROLAMENTO, NUMERO e REPETIDA; os dados
-  pessoais das linhas apagados no fim; a cadeia da trilha; "uma vez só").
+  pessoais das linhas apagados no fim; a cadeia da trilha; "uma vez só"). Desde a #205 (18/12/2026), o `e2e-96` e o `e2e-102` seguem a regra da #124: o
+  nome completo repetido (de outra linha ou de uma ficha) fica de fora, em vez de entrar como possível repetida.
 - **FASE 10, a trava das matrículas** (23/11/2026, sem migração), base `cenario-185`: sem uma importação do sistema pago CONCLUÍDA, nenhum caminho cria ficha
   nova. `e2e-97` (travada: o "Cadastrar" com a matrícula gerada e a digitada, o importador antigo, o lançar e o aceite da fila e o site recusados com a
   mesma mensagem, nada gravado, editar continua livre, o 401/403 de sempre antes da trava; a importação de zero pessoas não se confirma; a parada no meio
@@ -371,6 +378,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   tirado e a junção que traz o cargo deixam a MESMA senha (as sessões caem quando o cargo muda, para o crachá novo).
   Resultado de referência (08/12/2026): **116/116**; cada correção da seção 13 desligada derruba a verificação dela.
   A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
+- **As regras de acesso de 24/11 no login novo** (#205, 18/12/2026), mesma base `cenario-500`: o `e2e-150-acesso.js` e o `e2e-151-acesso.js` entram
+  pela porta única (`AuthEntrar`) com a senha própria de cada pessoa. O `e2e-150` prova a entrada só de quem está ATIVO, a etapa da chave da Geral, a
+  senha provisória pela regra de PESSOA, o fim do acesso pelo dia de Brasília, o freio por conexão e o lixo nos campos. Resultado de referência: **58/58**.
+  O `e2e-151` prova as delegações que caem com o cargo e a gestão do PSC só no escopo dela. A homologação recebida vem de um cargo de área, porque a Geral
+  não se delega. Resultado de referência: **68/68**. Quem perdeu o cargo e continua ATIVO entra só como membro (a #207).
 - **Juntar fichas antes da importação** (issues #107 e #108, 04/12/2026), mesma base `cenario-500`. O `e2e-107-juntar-guarda.js` monta o próprio
   cenário e prova: o e-mail e o celular que passam da ficha que sai para a que fica (e voltam ao desfazer) com o índice único deles (o equivalente ao da
   migração 190, criado pelo roteiro se a base ainda não o tiver); o CPF fora dos retratos da ficha que fica (só o de antes, quando a junção o troca, para

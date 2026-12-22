@@ -137,7 +137,7 @@ Pedido novo fora daqui vira item no backlog e, se mudar o escopo, uma linha em [
    - 7.1 Construção (de meados de dezembro a janeiro)
    - 7.2 Homologação (perto de 20/01) e produção (perto de 31/01)
 8. Implantação
-   - 8.1 A lista de quem recebe acesso no dia 1º (até 20/12)
+   - 8.1 O acesso pelo cargo, direto no sistema depois da importação: a diretoria, os dirigentes, e cada dirigente põe os seus (não há lista; decisão de 22/12)
    - 8.2 O treinamento das secretarias e das tesourarias
    - 8.3 O fim do contrato do sistema pago (até 28/12)
    - 8.4 Os saldos de 31/12, lançados pela Tesouraria e confirmados pelo Conselho Fiscal
@@ -174,7 +174,7 @@ os centros de custo (#86), pelo plano B: o lançar de janeiro até 10/01.
 | --- | --- |
 | 1 (01 a 06/12) | O login: a conferência final e a ida à produção (#76, #77); o ensaio da importação em 05/12, com massa de mentira do mesmo tamanho (#79); o teste de restauração do banco (#89); começa a saída do rol com a carta (#78) |
 | 2 (07 a 13/12) | Termina a saída do rol (#78); a revisão do Membros inteiro (#80); a conferência de acesso tabela por tabela (#90); o alerta do Azure (#95) |
-| 3 (14 a 20/12) | O Membros na produção (15 a 18/12) e a importação real; o treinamento a partir de 15/12, com o manual curto (#94); a lista de quem recebe acesso até 20/12 (#93); o congelamento em 20/12; o Financeiro: a tela de lançar e o dízimo digital (#81, #82) |
+| 3 (14 a 20/12) | O Membros na produção (15 a 18/12) e a importação real; o treinamento a partir de 15/12, com o manual curto (#94); o congelamento em 20/12; o Financeiro: a tela de lançar e o dízimo digital (#81, #82) |
 | 4 (21 a 27/12) | O Financeiro: o repasse, o caixa único e os saldos (#83 a #85); a correção do Financeiro e os dois fatores (#91, #92) |
 | 5 (28/12 a 01/01) | O Financeiro na produção em 28/12; os saldos de abertura em 31/12; os centros de custo (#86, plano B até 10/01); o lançamento em 01/01/2027 |
 

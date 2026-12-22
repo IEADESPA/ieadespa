@@ -146,6 +146,18 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
     ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "nem pela Geral: 422", r.body);
     ok((await retratoFin()) === antesVirada, "na produção, nada gravado");
   });
+  // #202 (o M5 do portão do #193): em 10/01/2027 o mês anterior é dezembro de 2026, que o salvar recusa (acima). A planilha não volta a 2026: o 1º dia
+  // que a tela deixa escolher é 01/01/2027, e a planilha de dezembro abre só para consulta (a congregação e a Geral)
+  await RELOGIO.em("2027-01-10T15:00:00Z", async () => {
+    r = await GET(H, "", local, {});
+    ok(r.status === 200 && r.body.mes === "2027-01-01" && r.body.lancavel === true && r.body.lancaDesde === "2027-01-01",
+      "#202: em 10/01/2027, janeiro se lança e o 1º dia que se escolhe é 01/01/2027", { mes: r.body.mes, lancavel: r.body.lancavel, lancaDesde: r.body.lancaDesde });
+    r = await GET(H, "", local, { mes: "2026-12" });
+    ok(r.status === 200 && r.body.mes === "2026-12-01" && r.body.lancavel === false && r.body.podeLancar === true && r.body.lancaAPartirDe === null,
+      "#202: em 10/01/2027, a planilha de dezembro de 2026 só se consulta (a congregação)", { mes: r.body.mes, lancavel: r.body.lancavel, lancaAPartirDe: r.body.lancaAPartirDe });
+    r = await GET(H, "", geral, { congregacaoId: CENTRAL, mes: "2026-12" });
+    ok(r.status === 200 && r.body.lancavel === false && r.body.lancaDesde === "2027-01-01", "#202: também pela Geral", { lancavel: r.body.lancavel, lancaDesde: r.body.lancaDesde });
+  });
 
   console.log(`== ${nomeAnterior}: lançado no último dia, com uma folha marcada "mês posterior" ==`);
   r = await salvar(local, VILA_NOVA, penultimoAnterior, [dizimo(70051, BRUNO, "250,00"), { folha: 70052, referente: "ESTE_MES", tipo: "OFERTA_CULTO", forma: "ESPECIE", valor: "486,50" }]);

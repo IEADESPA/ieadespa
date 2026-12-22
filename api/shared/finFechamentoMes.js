@@ -4,6 +4,8 @@
 //
 // - A auditoria ao vivo: o Conselho Fiscal confere cada nota logo que ela entra; a nota conferida por 2 dos 3 conselheiros TRAVA. As notas: os
 //   repasses aceitos (as entradas de cada congregação) e as entradas, as saídas e os estornos da Geral. Quem lançou não confere a própria nota.
+// - A despesa da congregação (#218, a r38 "depois"): entra na fila quando é paga (ou reposta), no mês em que foi paga. Sem a nota, espera: só é
+//   conferida quando a nota chegar; se não chegar, não segura o mês, que fecha com advertência. Quem cadastrou, aceitou ou pagou não confere.
 // - "Tem um problema", com o motivo: a nota fica com problema e a tesouraria corrige direto (antes de travar); a resposta dela abre uma rodada nova
 //   da conferência, com os votos zerados (a trilha guarda os de antes).
 // - A nota travada só muda pelo pedido de correção (o valor de uma entrada ou de uma saída da Geral), com a justificativa; o Conselho confere de
@@ -88,6 +90,7 @@ function validarConferencia(d, { nota, eu, conselheiros, mesFechado }) {
   if (nota.estado === "problema") return { ok: false, conflito: true, mensagem: "Esta nota está com problema: espera a tesouraria corrigir." };
   if ([].concat(nota.lancadoPor).includes(eu)) return { ok: false, mensagem: "Quem lançou a nota não confere o próprio lançamento." };
   if (nota.votos.some((v) => v.membro === eu)) return { ok: false, conflito: true, mensagem: "Você já conferiu esta nota." };
+  if (nota.semNota) return { ok: false, conflito: true, mensagem: "Falta a nota desta despesa: ela só é conferida quando a nota chegar." };
   if (d.voto === "CONFERE") return { ok: true, voto: "CONFERE", motivo: null };
   if (d.voto !== "PROBLEMA") return { ok: false, mensagem: "Diga se a nota está certa ou se tem um problema." };
   const t = lerTexto(d.motivo, "Escreva qual é o problema: a tesouraria corrige antes de travar.", "O problema passa de 300 letras.");
@@ -156,13 +159,16 @@ function estadoDoMes(rodadas) {
 }
 
 const lista = (nomes) => (nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`);
-/** a lista do voto final (r28): as notas (só as que contam: a da congregação que não fechou vai com o mês seguinte), os relatórios e os pedidos */
+/** a lista do voto final (r28): as notas (só as que contam: a da congregação que não fechou vai com o mês seguinte), os relatórios e os pedidos; a
+ *  despesa sem a nota não segura, e vai na linha da advertência (r38) */
 function listaDoFechamento({ mes, notas, correcoes, relatorios }) {
-  const contam = notas.filter((n) => n.conta !== false);
+  const semNota = notas.filter((n) => n.semNota).length;
+  const contam = notas.filter((n) => n.conta !== false && !n.semNota);
   const travadas = contam.filter((n) => n.estado === "travada").length;
   const nome = nomeDoMes(mes);
   const notasOk = travadas === contam.length;
   const itemNotas = !contam.length ? { ok: true, titulo: `As notas de ${nome}`, detalhe: "nenhuma nota no mês" }
+    : contam.length === 1 ? { ok: notasOk, titulo: `A nota de ${nome}`, detalhe: notasOk ? "conferida e travada" : "falta conferir" }
     : { ok: notasOk, titulo: `As ${contam.length} notas de ${nome}`, detalhe: notasOk ? "todas conferidas e travadas" : `${travadas} travadas · faltam ${contam.length - travadas}` };
   const faltam = relatorios.faltam || [];
   const atrasados = faltam.length ? ` · ${lista(faltam)} ${faltam.length === 1 ? "atrasado: vai" : "atrasados: vão"} com ${nomeDoMes(proximoMes(mes))}` : "";
@@ -174,7 +180,8 @@ function listaDoFechamento({ mes, notas, correcoes, relatorios }) {
     : esperando ? { ok: false, titulo: correcoes.length === 1 ? "O pedido de correção" : `Os ${correcoes.length} pedidos de correção`, detalhe: `${esperando} esperando o Conselho Fiscal` }
       : { ok: true, titulo: correcoes.length === 1 ? "O pedido de correção" : `Os ${correcoes.length} pedidos de correção`,
         detalhe: `decididos: ${[aceitos ? `${aceitos} aceito${aceitos > 1 ? "s" : ""}` : "", recusados ? `${recusados} não aceito${recusados > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ")}` };
-  return { itens: [itemNotas, itemRel, itemCorr], pronto: itemNotas.ok && itemCorr.ok };
+  const itemSemNota = semNota ? [{ ok: true, alerta: true, titulo: semNota === 1 ? "1 despesa sem a nota" : `${semNota} despesas sem a nota`, detalhe: "o mês fecha assim mesmo, com advertência" }] : [];
+  return { itens: [itemNotas, itemRel, itemCorr, ...itemSemNota], pronto: itemNotas.ok && itemCorr.ok };
 }
 
 /** o voto final do conselheiro: pelo fechamento (com tudo pronto), ou ainda não (com o motivo) */

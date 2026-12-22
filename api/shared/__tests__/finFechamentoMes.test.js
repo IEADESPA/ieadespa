@@ -224,6 +224,46 @@ describe("a lista do voto final (r28: tudo conferido?)", () => {
   });
 });
 
+describe("a despesa da congregação na auditoria (#218, r38: a nota chega, o Conselho Fiscal confere)", () => {
+  const desp = (extra = {}) => ({ tipo: "DESPESA", dia: "2027-02-12", estado: "conferencia", conta: true, semNota: false, lancadoPor: [JOAO], votos: [], valor: 18000, ...extra });
+  const ctx = (nota) => ({ nota, eu: PAULO, conselheiros: CONS, mesFechado: false });
+  const rel = { fechados: 45, total: 45, faltam: [] };
+  test("é do mês em que foi paga", () => {
+    expect(F.mesDaAuditoria(desp(), new Set())).toBe("2027-02");
+  });
+  test("com a nota, confere como as outras (certa, ou com um problema)", () => {
+    expect(F.validarConferencia({ voto: "CONFERE" }, ctx(desp()))).toEqual({ ok: true, voto: "CONFERE", motivo: null });
+    expect(F.validarConferencia({ voto: "PROBLEMA", motivo: "O valor do boleto é outro." }, ctx(desp()))).toMatchObject({ ok: true, voto: "PROBLEMA" });
+  });
+  test("sem a nota, espera: ninguém confere nem aponta problema", () => {
+    for (const d of [{ voto: "CONFERE" }, { voto: "PROBLEMA", motivo: "x" }]) {
+      const r = F.validarConferencia(d, ctx(desp({ semNota: true })));
+      expect(r).toMatchObject({ ok: false, conflito: true });
+      expect(r.mensagem).toBe("Falta a nota desta despesa: ela só é conferida quando a nota chegar.");
+    }
+  });
+  test("quem cadastrou, aceitou ou pagou não confere", () => {
+    expect(F.validarConferencia({ voto: "CONFERE" }, ctx(desp({ lancadoPor: [JOAO, PAULO] }))).ok).toBe(false);
+  });
+  test("a travada não se corrige por pedido (só o valor das notas da Tesouraria Geral)", () => {
+    expect(F.validarPedidoCorrecao({ campo: "VALOR", valor: "10,00", justificativa: "x" }, { nota: desp({ estado: "travada" }), mesFechado: false, pendente: false }).ok).toBe(false);
+  });
+  test("a sem a nota não segura o fechamento: o mês fecha, com advertência", () => {
+    const r = F.listaDoFechamento({ mes: "2027-02", notas: [desp({ estado: "travada" }), desp({ semNota: true })], correcoes: [], relatorios: rel });
+    expect(r.pronto).toBe(true);
+    expect(r.itens[0]).toEqual({ ok: true, titulo: "A nota de fevereiro", detalhe: "conferida e travada" });
+    expect(r.itens[3]).toEqual({ ok: true, alerta: true, titulo: "1 despesa sem a nota", detalhe: "o mês fecha assim mesmo, com advertência" });
+    const duas = F.listaDoFechamento({ mes: "2027-02", notas: [desp({ semNota: true }), desp({ semNota: true })], correcoes: [], relatorios: rel });
+    expect(duas.itens[3].titulo).toBe("2 despesas sem a nota");
+  });
+  test("com a nota e sem as 2 conferências, segura", () => {
+    expect(F.listaDoFechamento({ mes: "2027-02", notas: [desp()], correcoes: [], relatorios: rel }).pronto).toBe(false);
+  });
+  test("sem despesa faltando a nota, a lista tem as 3 linhas de sempre", () => {
+    expect(F.listaDoFechamento({ mes: "2027-02", notas: [desp({ estado: "travada" })], correcoes: [], relatorios: rel }).itens).toHaveLength(3);
+  });
+});
+
 describe("o voto final: fechar o mês de vez", () => {
   const ctx = (extra = {}) => ({ eu: PAULO, conselheiros: CONS, mes: "2027-01", hoje: "2027-02-17", estado: "aberto", anteriorFechado: true, pronto: true, ...extra });
   test("voto pelo fechamento, ou ainda não com o motivo", () => {

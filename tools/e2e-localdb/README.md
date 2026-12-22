@@ -20,7 +20,8 @@ viam (na v7.6: o nome de uma permissão acima do limite da coluna, que derrubari
   Desde a #205 (18/12/2026), a transação que não começou ou já fechou recusa o commit e o rollback com ENOTBEGUN, sem aviso, como o driver
   (`e2e-205-simulador-transacao.js`, em qualquer base: antes, o fecho dobrado passava calado e o commit de uma transação velha gravava a nova).
   O que a ponte ainda não imita: depois de um erro de SQL ela reabre a conexão e esquece a transação, e o commit seguinte passa sem aviso; no driver,
-  a transação abortada recusa o commit (EABORT).
+  a transação abortada recusa o commit (EABORT). E o PEDIDO numa transação que não começou ou já fechou roda calado, fora dela; no driver,
+  ele é recusado (ENOTBEGUN).
 - `lib.js` tem os ajudantes dos roteiros (sessões assinadas, `chamar`, o fuzz com lixo em todo campo, o "retrato" do banco).
 - `worker.js` + `e2e-6-corridas.js` fazem **corridas de verdade**: cada processo tem a sua conexão.
 - `bases.ps1` salva e restaura cópias do banco (LocalDB Express não aceita `COMPRESSION`).
@@ -381,7 +382,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   pela porta única (`AuthEntrar`) com a senha própria de cada pessoa. O `e2e-150` prova a entrada só de quem está ATIVO, a etapa da chave da Geral, a
   senha provisória pela regra de PESSOA, o fim do acesso pelo dia de Brasília, o freio por conexão e o lixo nos campos. Resultado de referência: **58/58**.
   O `e2e-151` prova as delegações que caem com o cargo e a gestão do PSC só no escopo dela. A homologação recebida vem de um cargo de área, porque a Geral
-  não se delega. Resultado de referência: **68/68**. Quem perdeu o cargo e continua ATIVO hoje não entra nem como membro: é a #207.
+  não se delega. Resultado de referência: **68/68**. Quem perdeu o cargo e continua ATIVO entra só como membro (a #207).
 - **Juntar fichas antes da importação** (issues #107 e #108, 04/12/2026), mesma base `cenario-500`. O `e2e-107-juntar-guarda.js` monta o próprio
   cenário e prova: o e-mail e o celular que passam da ficha que sai para a que fica (e voltam ao desfazer) com o índice único deles (o equivalente ao da
   migração 190, criado pelo roteiro se a base ainda não o tiver); o CPF fora dos retratos da ficha que fica (só o de antes, quando a junção o troca, para

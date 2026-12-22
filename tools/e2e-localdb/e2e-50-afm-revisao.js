@@ -129,9 +129,11 @@ const afmPost = (acao, corpo, token = SEC) => chamarRota("GestaoAFM/index.js", {
 
   console.log("== o Seminário de novembro conta só para a Academia ==");
   const exAntes = await escalar("SELECT COUNT(*) FROM CLIExclusoesFaltas WHERE MembroId = @m", { m: P.presente });
-  // Desde a Trava 8-B (02/11/2026) o Seminário só se abre em novembro (AbrirReuniao; Regimento Art. 70 §1º): os três abrem num dia de novembro do ano de
-  // hoje, pelo relógio dos roteiros; o resto segue no dia de hoje (a #205: fora de novembro os três eram recusados, e a prova não acontecia)
-  const NOVEMBRO = `${L.hojeBr().slice(0, 4)}-11-28T15:00:00Z`;
+  // Desde a Trava 8-B (02/11/2026) o Seminário só se abre em novembro (AbrirReuniao; Regimento Art. 70 §1º): os três abrem no último
+  // 28 de novembro que já passou, pelo relógio dos roteiros; o resto segue no dia de hoje (a #205: fora de novembro os três eram recusados, e a prova não
+  // acontecia). Nunca um novembro que ainda vem: a sessão do roteiro já teria vencido lá, e o AbrirReuniao responderia 401
+  const [anoHoje, diaHoje] = [Number(L.hojeBr().slice(0, 4)), L.hojeBr().slice(5)];
+  const NOVEMBRO = `${diaHoje > "11-28" ? anoHoje : anoHoje - 1}-11-28T15:00:00Z`;
   const seminarios = [];
   for (let i = 0; i < 3; i++) seminarios.push(await reuniao("SEMINARIO_AFM", [P.tesoureiro, P.auxiliar, P.foraCLI, P.reprovado, P.dupla, P.reitor, P.mestre], NOVEMBRO));   // o Pastor e o Diácono faltam aos três
   ok(seminarios.every(Boolean), "os três Seminários de novembro abertos", seminarios);

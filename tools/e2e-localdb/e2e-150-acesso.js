@@ -184,12 +184,11 @@ async function principal() {
     const fimDesligado = await escalar("SELECT CONVERT(varchar(10), AtivoAte, 120) FROM Lideranca WHERE MembroId = @m", { m: ID.desligado });
     ok(fimDesligado === diaAntes(hoje), `a vacância grava a véspera de Brasília (${diaAntes(hoje)})`, fimDesligado);
     const tentaDesligado = await login(ID.desligado, SENHA);
-    // o cargo acabou ontem (Brasília): nenhuma sessão da liderança. A porta única hoje recusa a entrada inteira ("Acesso suspenso"), como se fosse a medida
-    // cautelar: é o defeito da #207 (quem continua ATIVO no rol devia entrar como membro, sem permissão). Esta verificação vale antes e depois dela.
+    // o cargo acabou ontem (Brasília) e a pessoa continua ATIVA no rol: entra como membro, sem nenhuma permissão da liderança (a #207)
     const sessaoDesligado = tentaDesligado.body && tentaDesligado.body.token ? L.auth.getSessao(tentaDesligado.body.token) : null;
-    ok(tentaDesligado.body && (tentaDesligado.body.sucesso === false ? !tentaDesligado.body.token
-      : !!sessaoDesligado && sessaoDesligado.via === "MEMBRO" && sessaoDesligado.nivel === null && sessaoDesligado.permissoes.length === 0),
-    "e quem saiu NÃO entra com o cargo (nenhuma sessão da liderança)", JSON.stringify(tentaDesligado.body).slice(0, 160));
+    ok(tentaDesligado.body && tentaDesligado.body.sucesso === true && !!sessaoDesligado && sessaoDesligado.via === "MEMBRO"
+      && sessaoDesligado.nivel === null && sessaoDesligado.permissoes.length === 0,
+    "e quem saiu entra só como membro (nenhuma sessão da liderança)", JSON.stringify(tentaDesligado.body).slice(0, 160));
     const outro = await login(ID.dirigente, SENHA);
     ok(outro.body && outro.body.sucesso === true, "quem não foi suspenso continua entrando");
   } finally {

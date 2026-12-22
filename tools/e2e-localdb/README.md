@@ -180,6 +180,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   parecer da CME e a decisão da CLI movendo os membros, encerrando o acesso e derrubando as sessões; a nova congregação com a urgência e o parecer vencido;
   desistência e recusa; o que muda entre o pedido e a decisão; os CHECK e os índices; Meus Dados, Comissões e Projetos; lixo em cada campo; `E2E_CONTRATO=1` grava
   `tools/front-expansao/contrato-real.json`) e `e2e-72` (corridas; `E2E_RCSI=1` liga o READ_COMMITTED_SNAPSHOT do Azure SQL).
+  Desde a #257 os roteiros que abrem congregação (71, 72, 75 e 78; e os 412) rodam com `BASE=cenario-prod`: ela nasce com o centro de custo, e as
+  bases antigas não têm o Financeiro (a migração 200).
 - **v9.3** (Distrito, migração 167), base `cenario-distritos` (`bash rodar.sh preparar-distritos`: a `cenario-expansao` com a 167 aplicada duas vezes).
   `e2e-73` (o período legado da migração; o cadastro que não liga nem desliga; o decreto da CLI com o gatilho; o Pastor Distrital só pelo Presidente em Liderança;
   as cadeiras da CLI; o repasse do território fora do Rateio Geral e da situação do Tesouro; o Dízimo Institucional calculado e creditado no Tesouro Geral; o

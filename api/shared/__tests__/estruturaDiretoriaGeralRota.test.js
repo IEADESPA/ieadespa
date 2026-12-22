@@ -67,6 +67,17 @@ describe("pôr um cargo da Geral: a Estrutura sozinha não basta", () => {
     expect((await chamar({ metodo: "POST", acao: "mandatos", token: separadas, corpo: posse() })).status).toBe(403);
     expect(gravou()).toHaveLength(0);
   });
+  test("a cadeira: quem está no Conselho Fiscal em Órgãos não vira Presidente (409), e com a trava ocupada pede para tentar de novo; nada é gravado", async () => {
+    quando(/FROM Assentos a JOIN Orgaos/, [{ membroId: 31, nome: "Pessoa Exemplo", sigla: "CONSELHO_FISCAL", cargo: "TITULAR_1" }]);
+    const t = token(["estrutura", "permissoes"]);
+    const r = await chamar({ metodo: "POST", acao: "mandatos", token: t, corpo: posse() });
+    expect([r.status, r.body.mensagem]).toEqual([409, "Pessoa Exemplo já está no Conselho Fiscal: ninguém acumula a Diretoria, o Conselho Fiscal e o Conselho de Ética e Integridade."]);
+    mockRegras = mockRegras.filter(([re]) => !/getapplock/.test(re.source));
+    quando(/sp_getapplock/, [{ resultado: -1 }]);
+    const ocupada = await chamar({ metodo: "POST", acao: "mandatos", token: t, corpo: posse() });
+    expect([ocupada.status, ocupada.body.mensagem]).toEqual([409, expect.stringMatching(/Tente de novo/)]);
+    expect(gravou()).toHaveLength(0);
+  });
   test("ninguém põe a si mesmo, nem com as duas", async () => {
     const r = await chamar({ metodo: "POST", acao: "mandatos", token: token(["estrutura", "permissoes"]), corpo: posse({ membroId: 5 }) });
     expect(r.status).toBe(403);

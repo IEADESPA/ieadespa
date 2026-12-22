@@ -7,6 +7,9 @@
 // Cada cargo tem UM papel (Catálogos > Papéis: o acesso, lido ao vivo, que só muda quem tem "permissoes") e UMA cadeira (os códigos de shared/diretoria.js).
 // Quem faz o mesmo trabalho tem o mesmo papel (03/12/2026: o 1º e o 2º têm as mesmas prerrogativas). Os cargos e os papéis nascem nas migrações 002, 400 e
 // 226; o nome liga os três, por isso esses papéis não se renomeiam (api/GestaoCatalogos) e a lista fixa dos cargos não tem tela de renomear.
+const { sql } = require("./db");
+const { hojeBrasilia } = require("./dataBrasilia");
+
 const DIRETORIA = "DIRETORIA_EXECUTIVA";
 const CONSELHO = "CONSELHO_FISCAL";
 const cargo = (nome, papel, orgao, cadeira) => Object.freeze({ cargo: nome, papel, orgao, cadeira });
@@ -24,4 +27,17 @@ const CARGOS_DA_GERAL = Object.freeze([
 const doCargo = (nome) => CARGOS_DA_GERAL.find((c) => c.cargo === nome) || null;
 const PAPEIS_DOS_CARGOS = Object.freeze([...new Set(CARGOS_DA_GERAL.map((c) => c.papel))]);
 
-module.exports = { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS, doCargo };
+// Quem está nos cargos da Geral em algum dia de `de` a `ate` (o mandato aberto; sem datas, hoje): [{ membroId, nome, ativo, orgao, cadeira }], na ordem da
+// lista. `pedirSql` dá um pedido novo (do pool ou da transação de quem chama). `orgao` estreita a um dos dois. Num banco sem a Estrutura, ninguém.
+const SEM_FIM = "9999-12-31";
+async function ocupantes(pedirSql, { orgao, de = hojeBrasilia(), ate = de } = {}) {
+  const r = await pedirSql().input("de", sql.Date, de).input("ate", sql.Date, ate).query(`IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
+    SELECT em.MembroId, m.Nome, m.Status AS Situacao, ec.Nome AS Cargo
+    FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Nivel = N'GERAL' JOIN MembroReferencia m ON m.MembroId = em.MembroId
+    WHERE em.EscopoTipo = N'GLOBAL' AND em.EncerradoEm IS NULL AND em.Inicio <= @ate AND em.Fim >= @de`);
+  const linhas = (r && r.recordset) || [];
+  return CARGOS_DA_GERAL.filter((c) => !orgao || c.orgao === orgao).flatMap((c) => linhas.filter((x) => x.Cargo === c.cargo)
+    .map((x) => ({ membroId: Number(x.MembroId), nome: x.Nome, ativo: x.Situacao === "ATIVO", orgao: c.orgao, cadeira: c.cadeira })));
+}
+
+module.exports = { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS, DIRETORIA, CONSELHO, SEM_FIM, doCargo, ocupantes };

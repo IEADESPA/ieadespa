@@ -11,6 +11,8 @@ const { montarPainel } = require("./estruturaPainel");
 const { gerarCodigo } = require("./estruturaTermo");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { hojeBrasilia } = require("./dataBrasilia");
+const { recusaDaCadeira } = require("./diretoria");
+const { obterTrava } = require("./financeiroSeguro");
 
 const ESCOPO_AREA = "AREA";
 const ESCOPO_CONGREGACAO = "CONGREGACAO";
@@ -475,6 +477,15 @@ async function pessoaParaPosse(pool, visao, alvo, membroId) {
   return { prep, pessoa };
 }
 
+// OS CARGOS DA GERAL (#242): cada um é também uma cadeira da Diretoria ou do Conselho Fiscal. A trava faz uma posse da Geral por vez: a conferência olha os
+// outros cargos (o acúmulo, o parente), e duas posses juntas em cargos diferentes passariam as duas sem se ver.
+const TRAVA_DA_GERAL = "estrutura-cargos-da-geral";
+async function recusaDoCargoDaGeral(t, cargo, pessoa, pedido) {
+  const pedir = () => new sql.Request(t);
+  if (!(await obterTrava(pedir, TRAVA_DA_GERAL))) return "Outra pessoa está pondo um cargo da Geral agora. Tente de novo em um instante.";
+  return recusaDaCadeira(pedir, { cargo: cargo.nome, membroId: pessoa.MembroId, nome: regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial), de: pedido.inicio, ate: pedido.fim });
+}
+
 async function porNoCargo(pool, visao, pedido, hoje) {
   const achou = await pessoaParaPosse(pool, visao, pedido, pedido.membroId);
   if (achou.erro) return achou;
@@ -498,6 +509,8 @@ async function porNoCargo(pool, visao, pedido, hoje) {
     const rq = () => new sql.Request(t).input("cargo", sql.Int, prep.cargo.cargoId).input("pos", sql.TinyInt, pedido.posicao)
       .input("tipo", sql.NVarChar(12), escopoTipo).input("lugar", sql.Int, escopoId).input("ano", sql.SmallInt, ano)
       .input("ini", sql.Date, pedido.inicio).input("fim", sql.Date, pedido.fim).input("m", sql.Int, pessoa.MembroId);
+    const naoPode = prep.cargo.nivel === "GERAL" ? await recusaDoCargoDaGeral(t, prep.cargo, pessoa, pedido) : null;
+    if (naoPode) { await desfazer(); return recusa(409, naoPode); }
     // a trava do cargo naquele lugar e ano (dois "Dar a posse" ao mesmo tempo: o segundo espera e vê o primeiro)
     const abertos = (await rq().query(`SELECT MandatoId, Fim FROM EstruturaMandatos WITH (UPDLOCK, HOLDLOCK)
       WHERE CargoId = @cargo AND Posicao = @pos AND EscopoTipo = @tipo AND (EscopoId = @lugar OR (EscopoId IS NULL AND @lugar IS NULL))

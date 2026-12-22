@@ -21,7 +21,7 @@ const auth = require("../shared/auth");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
-const { CATALOGOS_CARGOS_POR_ORGAO, ORGAOS_INCOMPATIVEIS, ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA, validarIncompatibilidadeExecutiva, cargoJaOcupado } = require("../shared/diretoria");
+const { CATALOGOS_CARGOS_POR_ORGAO, ORGAOS_INCOMPATIVEIS, ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA, validarIncompatibilidadeExecutiva, cargoJaOcupado, idsDaDiretoria } = require("../shared/diretoria");
 const { existeParentescoAte2Grau } = require("../shared/parentesco");
 const { comConflito } = require("../shared/violacaoUnica");
 const { recusaDeCadeira } = require("../shared/estatuto");
@@ -172,7 +172,7 @@ module.exports = comConflito(async function (context, req) {
         context.res = { status: 200, body: { sucesso: false, mensagem: `Cargo inválido. Use um de: ${Object.keys(catalogoCargos).join(", ")}.` } };
         return;
       }
-      if (await cargoJaOcupado(pool, sql, orgaoId, cargoOuFuncao)) {
+      if (await cargoJaOcupado(pool, sql, orgaoId, cargoOuFuncao, orgaoSigla)) {
         context.res = { status: 200, body: { sucesso: false, mensagem: `Já existe alguém ocupando ${catalogoCargos[cargoOuFuncao].rotulo} (1 titular por cargo).` } };
         return;
       }
@@ -185,12 +185,7 @@ module.exports = comConflito(async function (context, req) {
     // "Tesoureiros de Departamentos" não é um cargo rastreado em lugar
     // nenhum do sistema hoje.)
     if (orgaoSigla in ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA) {
-      const diretoriaAtual = await pool.request().query(`
-        SELECT a.MembroId AS membroId FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
-        WHERE o.Sigla = 'DIRETORIA_EXECUTIVA' AND a.DataFim IS NULL
-      `);
-      const idsDiretoria = new Set(diretoriaAtual.recordset.map(r => r.membroId));
-      const parentesco = await existeParentescoAte2Grau(pool, sql, membroId, idsDiretoria);
+      const parentesco = await existeParentescoAte2Grau(pool, sql, membroId, await idsDaDiretoria(pool));
       if (parentesco.encontrado) {
         const artigo = ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA[orgaoSigla];
         context.res = {

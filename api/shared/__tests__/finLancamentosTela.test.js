@@ -14,7 +14,7 @@ function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
   const pedir = () => { throw new Error("sem servidor no teste"); };
   const qs = () => "";
-  return vm.runInNewContext(`${semTipos("lancamentos.ts")}\n;({ podeCorrigirFolha })`, { pedir, qs });
+  return vm.runInNewContext(`${semTipos("lancamentos.ts")}\n;({ podeCorrigirFolha, semFolhaEmBranco })`, { pedir, qs });
 }
 const T = carregar();
 const linha = (o = {}) => ({ folha: 70054, bloco: 1401, situacao: "lancada", tipo: "DIZIMO", forma: "ESPECIE", valor: 20000, ...o });
@@ -67,5 +67,26 @@ describe("#187: por que não se lança", () => {
   });
   test("na produção antes da virada: o dia em que se começa, na data brasileira", () => {
     expect(V.comecoDosLancamentos("2027-01-01")).toEqual({ titulo: "Os lançamentos começam em 01/01/2027.", texto: "O que é de 2026 já está no saldo de abertura." });
+  });
+});
+
+// #202 (o M4 do portão do #193): a aba Folhas marca qualquer folha livre da entrega, sem ordem. Com a última folha do bloco marcada (o bloco veio
+// sem ela), a planilha vem sem a próxima folha, mas as de antes continuam em branco para digitar: a congregação tem bloco, e a tela não pode dizer
+// "sem bloco de recibo agora". O mesmo com a exceção desfeita pela Geral no bloco cheio (uma folha para trás). Dados de mentira.
+describe("#202: o recado \"sem bloco\" só quando não há folha em branco a digitar", () => {
+  const lin = (folha, situacao) => ({ folha, bloco: 1403, situacao });
+  test("sem a próxima folha e sem nenhuma em branco: sem bloco (nenhum entregue, ou o que tinha acabou)", () => {
+    expect(T.semFolhaEmBranco({ proxima: null, linhas: [] })).toBe(true);
+    expect(T.semFolhaEmBranco({ proxima: null })).toBe(true);
+    // a marcada "mês posterior" que espera o nome e o valor e a folha marcada não são folhas em branco
+    expect(T.semFolhaEmBranco({ proxima: null, linhas: [lin(70161, "preencher"), lin(70168, "excecao"), lin(70170, "lancada")] })).toBe(true);
+  });
+  test("com a próxima folha, ou com a folha sem destino que ficou para trás, tem bloco", () => {
+    expect(T.semFolhaEmBranco({ proxima: { folha: 70171, bloco: 1403 }, linhas: [] })).toBe(false);
+    expect(T.semFolhaEmBranco({ proxima: null, linhas: [lin(70170, "lancada"), lin(70171, "pendente"), lin(70200, "excecao")] })).toBe(false);
+  });
+  test("a tela passa pela regra (a congregação, a Geral, a área e quem só vê)", () => {
+    const tela = fs.readFileSync(path.join(PASTA, "telas", "Lancamentos.svelte"), "utf8");
+    expect(tela).toContain("planilha?.congregacao && semFolhaEmBranco(planilha)");
   });
 });

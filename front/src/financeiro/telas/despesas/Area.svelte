@@ -96,5 +96,5 @@
   .lc + .lc { border-top: 1px solid var(--sv-linha); }
   .lc .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .lc .t strong { font-size: 14px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lc .t span { font-size: 12px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lc .t span { font-size: 12px; color: var(--sv-suave); }
 </style>

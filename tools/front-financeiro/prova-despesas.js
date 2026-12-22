@@ -7,6 +7,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finDespesas.js"));
+const { semCortes } = require("./cortes.js");
 // uma imagem de 1 pixel (a foto da nota, de mentira)
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
@@ -256,6 +257,44 @@ module.exports = async function provarDespesas(f) {
     t.slice(t.indexOf("Como fica"), t.indexOf("Como fica") + 200));
   await foto(s, "cadastro-local-390");
   await fechar(s, "tesoureira celular");
+  // as outras telas da r38 no celular: a nota que faltava, a que nasceu, a área, pagar, repor e o Presidente, sem nada cortado a 360, 390 e 412 px
+  async function semCorteNas3(s, rotulo) {
+    for (const w of [360, 412, 390]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `${rotulo} ${w}`); }
+  }
+  s = await abrir("localDesp", "celular", { agora: DIA16 });
+  await irSaidas(s);
+  await semCorteNas3(s, "celular: as despesas da congregação");
+  await clicar(s.page, "Limpeza");
+  await (await s.page.$('#financeiroRaiz input[type="file"]:not([capture])')).uploadFile(NOTA);
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(/A nota\s*· chegou hoje nota-mercado-0802\.png/.test(t) && /Guardar a nota/.test(t), "celular: a nota que faltava, escolhida", t.slice(0, 600));
+  await foto(s, "nota-local-390");
+  await semCorteNas3(s, "celular: anexar a nota");
+  await fechar(s, "nota celular");
+  s = await abrir("localDesp", "celular", { agora: DIA16 });
+  await irSaidas(s);
+  await clicar(s.page, "Internet");
+  await digitar(s.page, "Valor deste mês", "104,90");
+  await (await s.page.$('#financeiroRaiz input[type="file"]:not([capture])')).uploadFile(BOLETO);
+  await calmo(s.page);
+  t = await textoTela(s.page);
+  ok(/Mandar à Tesouraria Geral/.test(t) && /Não houve este mês/.test(t), "celular: conferir e mandar a que nasceu", t.slice(0, 600));
+  await foto(s, "nasceu-local-390");
+  await semCorteNas3(s, "celular: conferir a que nasceu");
+  await fechar(s, "nasceu celular");
+  s = await abrir("areaDesp", "celular", { agora: DIA16 });
+  await irSaidas(s);
+  t = await textoTela(s.page);
+  ok(/Despesas em fevereiro 18 nas 12 congregações Esperando a Geral 3 1 delas no Presidente/.test(t) && /Vila Nova 6 despesas · 1 esperando · caixa −R\$ 30,00/.test(t), "área celular: os 2 números e a lista", t.slice(0, 600));
+  await foto(s, "acompanhar-area-390");
+  await semCorteNas3(s, "área celular");
+  await clicar(s.page, "Despesa nova, por uma congregação");
+  t = await textoTela(s.page);
+  ok(/Congregação/.test(t) && /Mandar à Tesouraria Geral/.test(t), "área celular: cadastra em nome de uma congregação", t.slice(0, 500));
+  await foto(s, "cadastro-area-390");
+  await semCorteNas3(s, "área celular: a despesa nova");
+  await fechar(s, "área celular");
   s = await abrir("geral", "celular", { agora: DIA09 });
   await irSaidas(s);
   t = await textoTela(s.page);
@@ -267,7 +306,28 @@ module.exports = async function provarDespesas(f) {
   await clicar(s.page, "‹ 7 para aceitar");
   t = await textoTela(s.page);
   ok(/7 para aceitar/.test(t) && /Cidade Jardim · Água/.test(t) && !/Como entra/.test(t), "geral celular: \"‹ 7 para aceitar\" volta à lista", t.slice(0, 300));
+  await semCorteNas3(s, "geral celular: a fila");
+  await clicar(s.page, "Pagar");
+  await clicar(s.page, "Vila Nova · Luz", "#financeiroRaiz button.pes");
+  t = await textoTela(s.page);
+  ok(/‹ 5 para pagar ou repor Pagar · Vila Nova · Luz comum vence 15\/02 A conta de luz R\$ 180,00 Sai do caixa \(tinha R\$ 150,00\) − R\$ 180,00/.test(t) && /Anotar o pagamento/.test(t), "geral celular: pagar", t.slice(0, 600));
+  await foto(s, "pagar-geral-390");
+  await semCorteNas3(s, "geral celular: pagar");
+  await clicar(s.page, "‹ 5 para pagar");
+  await clicar(s.page, "Cidade Jardim · Água", "#financeiroRaiz button.pes");
+  t = await textoTela(s.page);
+  ok(/Repor · Cidade Jardim/.test(t) && /Anotar a reposição de R\$ 96,40/.test(t), "geral celular: repor", t.slice(0, 600));
+  await foto(s, "repor-geral-390");
+  await semCorteNas3(s, "geral celular: repor");
   await fechar(s, "geral celular");
+  s = await abrir("pres", "celular", { agora: DIA09 });
+  await irSaidas(s);
+  await clicar(s.page, "Bela Vista · Manutenção", "#financeiroRaiz button.pes");
+  t = await textoTela(s.page);
+  ok(/Autorizar/.test(t) && /Não autorizar/.test(t) && /R\$ 6\.400,00/.test(t), "Presidente celular: autorizar ou não", t.slice(0, 600));
+  await foto(s, "presidente-390");
+  await semCorteNas3(s, "Presidente celular");
+  await fechar(s, "Presidente celular");
 
   // ---- a tela 4: os tipos de despesa (a Tesouraria Geral), em 09/02/2027 ----
   const chave = async (page, nome) => {

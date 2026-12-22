@@ -166,6 +166,9 @@ function recusaDoTempo(nome, sexo, dataAdmissao, tempo) {
 const CARGO_DIRIGENTE = "Dirigente";
 const CARGO_PASTOR_DE_AREA = "Pastor de área";
 const concessaoGeral = (c) => !!c && c.nivel === "GLOBAL" && c.escopoCongregacoes === "TODAS";
+// OS CARGOS DA GERAL DÃO O ACESSO DA GERAL (#242, 22/12/2026): só põe quem, na mesma concessão da Geral, também tem a permissão de dar acesso ("permissoes").
+// Só com a Estrutura, a pessoa daria a outra um acesso maior que o dela.
+const daAcessoDaGeral = (c) => concessaoGeral(c) && Array.isArray(c.permissoes) && c.permissoes.includes("permissoes");
 const alcanca = (c, nomes) => {
   if (!c || !Array.isArray(nomes) || !nomes.length) return false;
   if (c.escopoCongregacoes === "TODAS") return true;
@@ -184,7 +187,7 @@ function concessoesQuePoem(concessoes, alvo) {
     return alvo.semDirigente === true ? [...daGeral, ...doLocal, ...daArea] : [...daGeral, ...doLocal];
   }
   if (alvo.nivelDoCargo === "AREA") return alvo.cargo === CARGO_PASTOR_DE_AREA ? daGeral : [...daGeral, ...daArea];
-  if (alvo.nivelDoCargo === "GERAL") return daGeral;
+  if (alvo.nivelDoCargo === "GERAL") return daGeral.filter(daAcessoDaGeral);
   return [];
 }
 // A pessoa de OUTRA congregação (22/12/2026): a diretoria da congregação é só de membro dela, também quando é a Geral que põe. A recusa diz onde a pessoa é

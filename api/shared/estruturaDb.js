@@ -309,7 +309,7 @@ function recusaPorCargo(cargo) {
     : "A diretoria da congregação, quem põe é quem tem a Estrutura nela ou na Geral; sem dirigente, também quem a tem na área.";
   if (cargo.Nivel === "AREA") return cargo.Nome === regras.CARGO_PASTOR_DE_AREA ? "Quem põe o pastor de área é quem tem a Estrutura na Geral."
     : "A diretoria da área, quem põe é quem tem a Estrutura na área inteira ou na Geral.";
-  return "Os cargos da Geral, quem põe é quem tem a Estrutura na Geral.";
+  return "Os cargos da Geral dão o acesso da Geral: só põe quem tem, na Geral, a Estrutura e as Permissões.";
 }
 const recusa = (status, mensagem) => ({ erro: { status, body: { sucesso: false, mensagem } } });
 

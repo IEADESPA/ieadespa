@@ -99,7 +99,7 @@
   .dois { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .pessoas { list-style: none; margin: 0; padding: 0; }
   .pessoas li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-  .celular .pessoas li { min-height: 42px; }
+  .celular .pessoas li { min-height: 42px; padding: 5px 0; }
   .pessoas li + li { border-top: 1px solid var(--sv-linha); }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

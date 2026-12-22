@@ -92,7 +92,8 @@ export function itemDoMenu(r: Rota): ChaveMenu {
     : r.tela === "modeloNovo" ? "modelos" : r.tela;
 }
 
-export const nav = $state<{ rota: Rota; pilha: Rota[] }>({ rota: { tela: "painel" }, pilha: [] });
+/** `fora` = a Geral está numa aba antiga da casca (Órgãos, Catálogos): só o menu está montado, e nenhum item fica marcado (#196) */
+export const nav = $state<{ rota: Rota; pilha: Rota[]; fora: boolean }>({ rota: { tela: "painel" }, pilha: [], fora: false });
 
 /** abre uma tela; `nova` = começa o caminho de novo (item do menu), sem "voltar" */
 export function ir(r: Rota, nova = false): void {
@@ -126,6 +127,7 @@ export function zerarModulo(): void {
   pedido++;
   nav.rota = { tela: "painel" };
   nav.pilha = [];
+  nav.fora = false;
   inicio.dados = null;
   inicio.erro = "";
   inicio.carregando = false;

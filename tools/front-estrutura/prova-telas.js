@@ -664,6 +664,68 @@ async function negMenu(largura) {
     await fim(s, `o menu do celular (${nivel})`);
   }
 }
+// #196: as abas antigas da Geral (Órgãos e Catálogos) só têm o que ainda não tem tela nova; o menu novo continua ali e é ele que leva de volta
+async function abasAntigas(largura) {
+  const rot = `abas antigas ${largura}`;
+  const s = await abre("geral", largura, { presidente: true });
+  // a tela antiga não é .sv.estrutura: o que passa da borda se mede aqui (as tabelas rolam por dentro)
+  const passa = (aba) => s.page.evaluate((a) => [...document.querySelectorAll(`#${a} form, #${a} input, #${a} select, #${a} button, #${a} p, #${a} label`)]
+    .filter((x) => x.offsetParent && !x.closest(".rolagem-tabela") && (x.getBoundingClientRect().right > document.documentElement.clientWidth + 1 || x.getBoundingClientRect().left < -1))
+    .map((x) => x.id || x.textContent.trim().slice(0, 30)), aba);
+  const aberta = (aba) => s.page.evaluate((a) => { const e = document.getElementById(a); return !!e && e.style.display !== "none"; }, aba);
+  const marcados = () => s.page.evaluate(() => document.querySelectorAll("#estruturaMenuRaiz button.item.ativo").length);
+  const antiga = (id) => s.page.evaluate((i) => document.getElementById(i).click(), id).then(async () => { await calmo(s.page); await pausa(200); await calmo(s.page); });
+
+  await antiga("btnAbaOrgaos");
+  ok(await aberta("abaOrgaos"), `${rot}: Órgãos abre`);
+  ok(!(await s.page.$("#btnAbaEstrutura")), `${rot}: sem o botão antigo "Estrutura"`);
+  ok(await s.page.evaluate(() => document.querySelectorAll("#estruturaMenuRaiz .menu-mod").length) === 1 && await marcados() === 0, `${rot}: o menu novo continua ali, uma vez só, sem item marcado`);
+  ok(!(await s.page.$("#orgaosLocaisConteudo")), `${rot}: sem o editor dos órgãos locais`);
+  ok(limpo(await s.page.evaluate(() => document.getElementById("resultadoListaAssentos").innerText)).includes("Conselho Técnico"), `${rot}: as cadeiras continuam`);
+  ok(await s.page.evaluate(() => [...document.getElementById("assentoOrgao").options].map((o) => o.textContent).join("|")) === "Câmara de Liderança Institucional|Conselho Técnico",
+    `${rot}: a cadeira em texto livre não oferece o Conselho Fiscal`);
+  ok(!(await passa("abaOrgaos")).length, `${rot}: Órgãos, nada passa da borda`, await passa("abaOrgaos"));
+  await foto(s, "antigas-orgaos");
+
+  await antiga("btnAbaCatalogos");
+  ok(await aberta("abaCatalogos") && await marcados() === 0, `${rot}: Catálogos abre, com o menu novo`);
+  ok(await s.page.evaluate(() => document.querySelectorAll("#catalogosConteudo .cartao-perfil").length) === 7, `${rot}: os 7 catálogos continuam`);
+  ok(!/Quadrante|Distrito|Região|Extens/.test(await s.page.evaluate(() => document.getElementById("abaCatalogos").innerText)), `${rot}: sem as regiões, os quadrantes, os distritos e as extensões`);
+  ok(!s.estado.pedidos.some((p) => /catalogos\/(regioes|quadrantes|distritos|extensoes|orgaosLocais)/.test(p.caminho)), `${rot}: nem pede essas listas`);
+  const passou = await passa("abaCatalogos");
+  ok(!passou.length, `${rot}: Catálogos, nada passa da borda`, passou);
+  const temForm = await s.page.$("#renCongregacao");
+  ok(!!temForm, `${rot}: o nome da congregação muda aqui`);
+  if (temForm) {
+    await s.page.select("#renCongregacao", "7");
+    ok(await s.page.evaluate(() => ["renCongNome", "renCongComoChegar", "renCongAno"].map((i) => document.getElementById(i).value).join("|")) === "Vila Nova|Entrada pela lateral|1998", `${rot}: escolher a congregação traz o que está gravado`);
+    await foto(s, "antigas-catalogos");
+    await s.page.evaluate(() => { document.getElementById("renCongNome").value = "Vila Nova do Rio"; });
+    await clicar(s.page, "#abaCatalogos button", "Salvar a congregação");
+    await s.page.select("#renArea", "2");
+    await s.page.evaluate(() => { document.getElementById("renAreaNome").value = "Área Dois"; });
+    await clicar(s.page, "#abaCatalogos button", "Salvar a área");
+    const gravou = (c) => JSON.stringify((s.estado.pedidos.find((p) => p.caminho === c && p.metodo === "POST") || {}).corpo);
+    ok(gravou("/catalogos/congregacoes") === JSON.stringify({ id: "7", nome: "Vila Nova do Rio", notaEndereco: "Entrada pela lateral", googleMapsPlaceQuery: null, fundacaoAno: "1998" }),
+      `${rot}: salvar a congregação manda só o nome e os três campos`, gravou("/catalogos/congregacoes"));
+    ok(gravou("/catalogos/areas") === JSON.stringify({ id: "2", nome: "Área Dois" }), `${rot}: salvar a área manda só o nome`, gravou("/catalogos/areas"));
+  }
+  // a volta: direto na tela escolhida, e o menu com o item do Presidente
+  ok(await menu(s.page, "Áreas e números"), `${rot}: o menu novo responde nas abas antigas`);
+  await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+  ok(await aberta("abaEstrutura") && !!(await s.page.$(".sv.estrutura .areas")), `${rot}: e abre a tela escolhida`);
+  ok(await marcados() === 1, `${rot}: com o item marcado`);
+  ok(await menu(s.page, "Termos para assinar"), `${rot}: o Presidente continua com "Termos para assinar"`);
+  // entrar direto numa aba antiga (o aviso das cadeiras, em Membros) e sair do módulo logo depois: nada sobra nem aparece em dobro
+  await s.page.evaluate(() => { sairDoModulo(); irParaBlocoPainel("orgaos"); });
+  await calmo(s.page); await pausa(300); await calmo(s.page);
+  ok(await aberta("abaOrgaos") && await s.page.evaluate(() => document.querySelectorAll("#estruturaMenuRaiz .menu-mod").length) === 1
+    && !(await s.page.$("#estruturaRaiz .sv")), `${rot}: quem entra direto em Órgãos tem o menu, sem a tela nova por trás`);
+  await s.page.evaluate(() => { mostrarAbaSecretaria("estrutura"); sairDoModulo(); });
+  await calmo(s.page); await pausa(300); await calmo(s.page);
+  ok(await s.page.evaluate(() => document.querySelectorAll("#estruturaMenuRaiz .menu-mod, #estruturaRaiz .sv").length) === 0, `${rot}: sair do módulo desmonta tudo`);
+  await fim(s, rot);
+}
 async function negAssinar(largura) {
   if (largura !== 360) return;
   const rot = "termo que ainda espera a pessoa (assinar)";
@@ -689,6 +751,7 @@ async function negVagos(largura) {
 
 // ---------------------------------------------------------------- o notebook: o que já existia continua
 async function notebook() {
+  await abasAntigas(1280);
   const L = 1280;
   let s = await abre("geral", L);
   ok(await menu(s.page, "Cultos e pontos"), "notebook (Geral): o menu abre os cultos");
@@ -761,5 +824,6 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],
   negativos: [negAcessos, negMapa, negMenu, negAssinar, negVagos],
+  antigas: [abasAntigas],
   inventario: [viradaCel, painelDezembro, telasDoNotebook, preencherJaTem, pontoNovo, chegaramCel, modeloSalvo]
 }, notebook);

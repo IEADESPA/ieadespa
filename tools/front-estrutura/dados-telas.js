@@ -164,6 +164,17 @@ const PEDIDOS_AGENDA = { hoje: HOJE,
     { id: 82, congregacao: "Cidade Jardim", area: null, dia: 2, hora: "20:00", nome: "Oração", criadoEm: "2026-10-03" }] };
 
 // ---------------------------------------------------------------- o meu acesso, a ficha da área e a área nova (#163, missão 5)
+/** as abas antigas da Geral, Órgãos e Catálogos (#196): os órgãos, uma cadeira, e as congregações e as áreas para mudar o nome */
+const ORGAOS_ANTIGOS = [{ orgaoId: 1, sigla: "CLI", nome: "Câmara de Liderança Institucional", quorumMinimoPct: 10, quorumDeliberativoPct: 20, faltasParaPerdaAssento: 3 },
+  { orgaoId: 2, sigla: "CONSELHO_FISCAL", nome: "Conselho Fiscal" }, { orgaoId: 3, sigla: "CONSELHO_TECNICO", nome: "Conselho Técnico" }];
+const CADEIRAS = [{ assentoId: 51, membroId: 410, nome: "Pr. Elias Teste", orgaoNome: "Conselho Técnico", tipoAssento: "FUNCAO", cargoOuFuncao: "Relator", dataInicio: "2026-02-01",
+  dataTerminoPrevisao: null, situacaoEfetiva: "ATIVA" }];
+const CATALOGOS = {
+  congregacoes: [{ congregacaoId: 7, nome: "Vila Nova", ativa: true, areaId: 2, endereco: "Rua 1, 10", notaEndereco: "Entrada pela lateral", googleMapsPlaceQuery: null, fundacaoAno: 1998 },
+    { congregacaoId: 13, nome: "Rio Antigo", ativa: false, areaId: null, notaEndereco: null, googleMapsPlaceQuery: null, fundacaoAno: null }],
+  areas: [{ areaId: 1, nome: "Área 1" }, { areaId: 2, nome: "Área 2" }],
+  statuses: [{ statusId: 1, sigla: "ATIVO", nome: "Ativo" }] };
+
 /** o GET termos-posse/meu-acesso e o GET termos-posse/meus (MeuAcesso, na Minha vida): um cargo e dois termos (um aceito, um para aceitar) */
 const MEU_ACESSO = { hoje: HOJE, acabou: null, naoVe: [], abre: ["A Estrutura abre direto em Vila Nova."],
   cargos: [{ mandatoId: 8801, titulo: "Dirigente de Vila Nova", onde: "só Vila Nova (nº 7)", modulos: "Membros e Estrutura", nivel: "CONGREGACAO", vale: true,
@@ -227,6 +238,12 @@ function responder(estado, metodo, u, corpo) {
   if (m) { registra(); const c = cultos(Number(m[1])); return c ? json(c) : json({ sucesso: false, mensagem: "Não encontrada." }, 404); }
   m = /^\/estrutura-agenda\/area\/(\d+)$/.exec(p);
   if (m) { registra(); return json(CULTOS_AREA); }
+  // as abas antigas da Geral (#196)
+  if (p === "/orgaos" && metodo === "GET") { registra(); return json(ORGAOS_ANTIGOS); }
+  if (p === "/assentos" && metodo === "GET") { registra(); return json(CADEIRAS); }
+  m = /^\/catalogos\/(\w+)$/.exec(p);
+  if (m && metodo === "GET") { registra(); return json(CATALOGOS[m[1]] || []); }
+  if (m) { registra(); return json({ sucesso: true, mensagem: "Salvo." }); }
   // o Presidente (o "Termos para assinar" do menu aparece para quem assina)
   if (p === "/estrutura/painel" && estado.dezembro) { const r = base.responder(estado, metodo, u, corpo); r.corpo = dezembro(estado.nivel, r.corpo); return r; }
   if (p === "/estrutura/virada" && metodo === "GET") { registra(); return json(VIRADA); }

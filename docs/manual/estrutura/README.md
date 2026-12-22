@@ -96,6 +96,17 @@ acesso ao sistema. Um aceite só vale para as três.
 Só a Geral cuida da Agenda padrão (os cultos de toda a igreja), dos Modelos do termo, dos Perfis de acesso, dos
 Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar ou juntar).
 
+Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o que não tem tela nova:
+
+- **Órgãos:** o cadastro dos órgãos gerais (o quórum e as faltas) e as cadeiras de quem participa deles. O Conselho
+  Fiscal se cadastra no módulo Órgãos Centrais, na página dele.
+- **Catálogos:** mudar o **nome** de uma congregação (com o como chegar, o perfil do Google e o ano de fundação) ou de
+  uma área, e as listas do sistema (o status, a situação, os departamentos, os cargos ministeriais e as outras).
+
+Para trocar o nome, por exemplo, de Vila Nova: em Catálogos, escolha a congregação, escreva o nome novo e toque em
+"Salvar a congregação". Quem estiver com o sistema aberto entra de novo, para o nome novo valer. Para abrir uma
+congregação, mudá-la de área ou fechá-la, use **Áreas e números** e a ficha dela.
+
 ## 8. A LGPD
 
 - Em **Meus dados**, a pessoa vê os cargos que teve e os termos que aceitou, com o texto de cada um.

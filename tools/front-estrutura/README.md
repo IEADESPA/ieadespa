@@ -45,6 +45,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   escritas à mão do mapa; "O que vai acontecer" e a data da agenda mandada; "Ver no mapa" da ficha da área; o "Hoje" e o "Pelo cargo
   de" de quem já tem cargo; os pontos da congregação no ponto novo; "O que muda para" de quem chegou; "O que acontece agora" do
   modelo salvo.
+- `antigas` (#196, também a 1280 px): Órgãos e Catálogos da Geral, só com o que não tem tela nova (os órgãos, as cadeiras, os 7 catálogos e o nome da
+  congregação e da área, com o que o pedido leva); o menu novo continua montado, sem item marcado, e leva de volta; sair do módulo desmonta tudo.
 - `longos`: as mesmas telas com nomes do tamanho real (`responderLongos` em `dados-telas.js`), só a 360 px: nada cortado.
 - `negativos`: quem não pode não vê (sem `podePreencher`, sem "Escolher"; sem ver o cadastro, sem os atalhos e a legenda do
   membro; o menu de cada nível; o termo que espera a pessoa; a área sem as pílulas da causa), só a 360 px. Cada caso tem o positivo

@@ -70,3 +70,5 @@ node tools/front-estrutura/prova-telas.js              # SO=termos,notebook roda
 
 Resultado de referência (17/12/2026, ramo `celular-estrutura-163`): `prova-celular` **293/293**; `prova-telas` **1004/1004** (com os grupos `inventario`, `longos` e `negativos`).
 No build da `main` de antes (pelo `APP=`), `prova-telas` **650/986** (336 falhas); a `prova-celular` passa igual (a 1ª passada já estava lá).
+
+Em 22/12/2026 (#204 e #196, ramo `estrutura-restos-196`): `prova-celular` **320/320** e `prova-telas` **1134/1134**; o grupo `antigas` no build da `main` de antes, 26/63.

@@ -73,7 +73,7 @@
     || telefone.trim() !== (form.telefone ?? "") || (mudandoLink && link.trim() !== (form.mapsUrl ?? ""))));
   const editando = $derived(mudou || lista);
   // a área e a Geral cuidam da ficha da congregação sem dirigente (r37: o aviso da área)
-  const semDirigente = $derived(ficha.diretoria.linhas.some((l) => l.rotulo === "Dirigente" && l.vago));
+  const areaCuida = $derived(nivel === "area" && ficha.diretoria.linhas.some((l) => l.rotulo === "Dirigente" && l.vago));
 
   function escolher(b: { readonly bairroId: number }) { bairroId = b.bairroId; busca = ""; lista = false; }
   // o bairro que não está na lista: o pedido vai à Geral agora (o bairro é obrigatório; quando ela puser na lista, escolhe-se aqui)
@@ -153,7 +153,7 @@
 {#snippet lugarNoMapa(f: FormEndereco)}
   <div class="mapa">
     <span class="ic-mapa"><Icone nome="mapa" tam={17} traco={2} /></span>
-    <span class="mapa-txt"><strong>O lugar no mapa</strong>{#if !celular}{f.mapsUrl ? (f.podeMudarLink ? " · o link do Google Maps" : " · o link do Google Maps, posto pela Secretaria Geral") : f.podeMudarLink ? " · ainda sem o link do Google Maps" : " · a Secretaria Geral ainda não pôs o link"}{/if}</span>
+    <span class="mapa-txt"><strong>O lugar no mapa</strong>{f.mapsUrl ? (f.podeMudarLink ? " · o link do Google Maps" : " · o link do Google Maps, posto pela Secretaria Geral") : f.podeMudarLink ? " · ainda sem o link do Google Maps" : " · a Secretaria Geral ainda não pôs o link"}</span>
     {#if f.podeMudarLink}
       {#if !mudandoLink}<Mais onclick={() => (mudandoLink = true)} rotulo="Mudar o link do Google Maps da igreja">{f.mapsUrl ? "Mudar o link ›" : "Pôr o link ›"}</Mais>{/if}
     {:else if f.mapsUrl}
@@ -201,12 +201,10 @@
         <SiteVista endereco={c.site ?? ""} texto={textoDoSite} />
         {#if !celular}
           <p class="nota">O site mostra o endereço, o telefone e os cultos daqui, e muda sozinho quando você guarda. Os cultos se mudam em “Cultos e pontos de culto”.</p>
-          {#if nivel === "area" && semDirigente}
-            <Aviso tom="alerta"><strong>{c.nome} está sem dirigente:</strong> enquanto isso, a área cuida da ficha, com o endereço.</Aviso>
-          {:else if nivel !== "geral"}
-            <p class="nota">{quemMuda}</p>
-          {/if}
+          {#if nivel !== "geral" && !areaCuida}<p class="nota">{quemMuda}</p>{/if}
         {/if}
+        <!-- também no celular (#204): o caso desta congregação, não a regra geral -->
+        {#if areaCuida}<Aviso tom="alerta"><strong>{c.nome} está sem dirigente:</strong> enquanto isso, a área cuida da ficha, com o endereço.</Aviso>{/if}
         <!-- a Geral: "Quem mudou o endereço", também no celular (#163, o notebook é o padrão) -->
         {#if f.quemMudou}
           <Cartao titulo="Quem mudou o endereço">

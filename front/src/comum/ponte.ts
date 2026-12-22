@@ -44,8 +44,9 @@ export interface Ponte {
   abrirEstrutura?(rota: unknown): void;
   /** no celular, fecha a gaveta do menu (☰) depois de escolher uma função */
   fecharGavetaCelular(): void;
-  /** abre uma aba da casca fora do módulo (só "orgaos": o aviso das cadeiras antigas da Geral). Opcional: a casca antiga não tem, e a tela avisa o caminho */
-  abrirAba?(aba: "orgaos"): void;
+  /** abre uma aba da casca fora do módulo: "orgaos" (o aviso das cadeiras antigas da Geral) ou "estrutura" (das abas antigas de volta às telas novas).
+   * Opcional: a casca antiga não tem, e a tela avisa o caminho */
+  abrirAba?(aba: "orgaos" | "estrutura"): void;
   /** o texto de "quem está vendo" no cabeçalho do módulo, no menu da esquerda */
   escopoDoModulo(texto: string): void;
   /** F4: abre "o meu termo de posse" (a tela do módulo Estrutura) dentro da Minha vida. Opcional: a casca antiga não tem, e o cartão não aparece */

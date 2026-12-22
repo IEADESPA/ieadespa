@@ -48,8 +48,9 @@
     else if (k === "cultos") r = { tela: "cultos", congregacaoId: null };
     else r = { tela: k };
     ir(r, true);
+    if (nav.fora) ponte().abrirAba?.("estrutura");   // das abas antigas (Órgãos, Catálogos), a casca volta às telas novas, já na escolhida
     ponte().fecharGavetaCelular();
   }
 </script>
 
-<MenuModulo rotulo="Menu da Estrutura" chaveGuardada={GUARDADO} {grupos} ativo={itemDoMenu(nav.rota)} onescolher={escolher} />
+<MenuModulo rotulo="Menu da Estrutura" chaveGuardada={GUARDADO} {grupos} ativo={nav.fora ? null : itemDoMenu(nav.rota)} onescolher={escolher} />

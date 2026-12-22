@@ -229,10 +229,9 @@ function mostrarAbaSecretaria(aba) {
   // "Importar e exportar" pede a lista inteira quando abre (mostrarSubAbaPessoas)
   if (aba === "pessoas") { carregarOpcoesFormPessoa(); mostrarSubAbaPessoas(subAbaPessoasAtual); }
   if (aba === "cartas") { carregarCartas(); processarSaidasCartas(); }
-  if (aba === "orgaos") { carregarOrgaos(); carregarAssentos(); montarOrgaosLocais(); }
-  // FASE 10 (02/12/2026): a aba "estrutura" é a Estrutura nova (Svelte, acima). O formulário antigo das congregações e os catálogos dos níveis foram para
-  // a aba Catálogos (só a Geral) até as telas novas do endereço (F2) e das áreas e números (F10)
-  if (aba === "catalogos") { montarEstrutura(); montarCatalogos(); }
+  if (aba === "orgaos") { carregarOrgaos(); carregarAssentos(); }
+  // a aba "estrutura" é a Estrutura nova (Svelte, acima); em Catálogos fica só o que ela ainda não tem (#196)
+  if (aba === "catalogos") { carregarNomesDaEstrutura(); montarCatalogos(); }
   if (aba === "permissoes") { carregarOpcoesEscopoPermissao(); carregarPermissoes(); carregarNotificacaoRegras(); }
   if (aba === "consagracoes") consAbrirAba();   // v8.3: o CEI vê só os pareceres; as cerimônias são do nível geral
   if (aba === "enquetes") { ajustarFormEnquetePorNivel(); carregarEnquetes(); }

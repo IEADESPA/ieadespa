@@ -272,6 +272,21 @@ function validarEndereco(b) {
     cep: digitosCep ? `${digitosCep.slice(0, 5)}-${digitosCep.slice(5)}` : null, telefone };
 }
 
+// O pedido de mudança do endereço (#222, decisão dele de 22/12/2026: o endereço vai ao site, então só a Geral muda; a congregação e a área sugerem, com o
+// porquê): a mesma conferência do endereço da Geral, mais o motivo.
+const SO_A_GERAL_MUDA_O_ENDERECO = "Só a Secretaria Geral muda o endereço, o bairro, o CEP e o telefone. Mande o pedido de mudança, com o porquê.";
+function validarPedidoDeEndereco(b) {
+  const x = validarEndereco(b);
+  if (x.erro) return x;
+  const motivo = texto(b.motivo, LIMITE_MOTIVO);
+  if (!motivo) return { erro: `Escreva o por quê (a Geral lê; até ${LIMITE_MOTIVO} letras).` };
+  return { ...x, motivo };
+}
+// o endereço pedido é o que já está na ficha (a linha de Congregacoes)? O CEP e o telefone, pelos números
+const soNumeros = (v) => String(v || "").replace(/\D/g, "");
+const mesmoEndereco = (hoje, x) => String(hoje.Endereco || "").trim() === x.endereco && Number(hoje.BairroId || 0) === x.bairroId
+  && soNumeros(hoje.Cep) === soNumeros(x.cep) && soNumeros(hoje.Telefone) === soNumeros(x.telefone);
+
 // O lugar da igreja (r37-endereco, a observação dele de 08/12): NÃO há alfinete; é o link do Google Maps, que só a Geral põe. O lugar (latitude e
 // longitude) sai do próprio link, pelo mesmo jeito do Território (shared/territorio.interpretarPonto: o pino exato "!3d…!4d…" vale mais que o centro
 // da tela "@lat,lng", que vale mais que "q=lat,lng"); o link curto não traz o lugar. Só https e só o Google Maps: o site mostra esse link para todos.
@@ -446,6 +461,6 @@ module.exports = {
   DIAS, DIAS_MIN, QUAIS, PARA_QUEM, OQUES, REPETES, NOME_ALTERNATIVO,
   dataValida, somaDias, diaDaSemana, domingosDoMes, qualDomingo, rotuloQual, proximoDomingo, horaValida, horaBr, hhmm, artigo,
   versaoNaData, cultosDaIgreja, aplicarMudancas, domingosDaIgreja, proximaCeiaAvulsa,
-  validarCulto, validarDomingos, validarCeia, validarPedido, validarAcrescentado, validarEndereco, validarLinkDoMapa, oQueMudouNoEndereco,
+  validarCulto, validarDomingos, validarCeia, validarPedido, validarAcrescentado, validarEndereco, validarPedidoDeEndereco, mesmoEndereco, SO_A_GERAL_MUDA_O_ENDERECO, validarLinkDoMapa, oQueMudouNoEndereco,
   resumoDoPedido, etiquetaDoPedido, textoDoRepete, textoDoCulto, mudancasDoRascunho, textoDoSite, textosDasIgrejas, cultosDaFicha
 };

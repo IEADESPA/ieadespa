@@ -22,6 +22,14 @@ jest.mock("../estruturaAgendaDb", () => ({
   mudarEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { status: 200, body: { sucesso: true } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Congregação não encontrada." } } })),
   formEndereco: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { bairroId: 4, mapsUrl: null, podeMudarLink: false } : null))
 }));
+// o pedido de mudança do endereço (#222): fora da Geral, o endereço só se SUGERE
+jest.mock("../estruturaEnderecoPedidosDb", () => ({
+  pedir: jest.fn(async (pool, visao, id) => (String(id) === "2" ? { status: 201, body: { sucesso: true, pedidoId: 9 } } : { erro: { status: 404, body: { sucesso: false, mensagem: "Congregação não encontrada." } } })),
+  responder: jest.fn(async () => ({ status: 200, body: { sucesso: true, estado: "ACEITO" } })),
+  pendentes: jest.fn(async () => [{ id: 9 }]),
+  daCongregacao: jest.fn(async () => ({ pedido: null, recusa: null }))
+}));
+const endDb = require("../estruturaEnderecoPedidosDb");
 // a regra das ceias gerais (r36-agenda, 08/12)
 jest.mock("../estruturaCeiaRegraDb", () => ({ salvarRegra: jest.fn(async () => ({ status: 201, body: { sucesso: true, entraram: 4, sairam: 0 } })) }));
 const regraDb = require("../estruturaCeiaRegraDb");
@@ -42,7 +50,7 @@ async function chamar({ metodo = "GET", acao = "", id, token, query = {}, corpo 
   await handler(context, { method: metodo, query, body: corpo, headers: token ? { "x-auth-token": token } : {} });
   return context;
 }
-const chamadas = () => Object.values(db).reduce((n, f) => n + f.mock.calls.length, 0);
+const chamadas = () => [...Object.values(db), ...Object.values(endDb)].reduce((n, f) => n + f.mock.calls.length, 0);
 beforeEach(() => jest.clearAllMocks());
 
 describe("quem pode", () => {
@@ -54,7 +62,7 @@ describe("quem pode", () => {
   });
   test("a agenda padrão, as ceias gerais, os pedidos e a resposta: só a Geral (o local recebe 403 sem ir ao banco)", async () => {
     const soGeral = [["GET", "padrao"], ["GET", "ceias"], ["GET", "pedidos"], ["POST", "cultos"], ["POST", "tirar-culto"], ["POST", "domingos"], ["POST", "mandar"],
-      ["POST", "ceias"], ["POST", "desmarcar-ceia"], ["POST", "regra-ceias"], ["POST", "responder", "5"]];
+      ["POST", "ceias"], ["POST", "desmarcar-ceia"], ["POST", "regra-ceias"], ["POST", "responder", "5"], ["POST", "responder-endereco", "5"]];
     for (const [metodo, acao, id] of soGeral) {
       const c = await chamar({ metodo, acao, id, token: tok.local(), corpo: {} });
       expect([acao, c.res.status]).toEqual([acao, 403]);
@@ -107,19 +115,53 @@ describe("a congregação e a área", () => {
 });
 
 describe("o endereço e o contato (F2)", () => {
-  test("a congregação no escopo grava pela camada do banco, com a VISÃO de quem pede; a de fora: o mesmo 404", async () => {
+  test("a gravação direta é só da Geral (#222): a congregação e a área recebem 403, igual para toda congregação, sem ir ao banco", async () => {
     const corpo = { endereco: "Rua Sete, 410", bairroId: 4 };
-    const ok = await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.local(), corpo });
-    expect(ok.res.status).toBe(200);
-    expect(db.mudarEndereco).toHaveBeenCalledTimes(1);
+    for (const token of [tok.local(), tok.area()]) {
+      const textos = new Set();
+      for (const id of ["2", "3", "999"]) {
+        const c = await chamar({ metodo: "POST", acao: "endereco", id, token, corpo });
+        expect(c.res.status).toBe(403);
+        textos.add(c.res.body.mensagem);
+      }
+      expect([...textos]).toEqual([expect.stringMatching(/Só a Secretaria Geral muda.*pedido/)]);
+    }
+    expect(chamadas()).toBe(0);
+    const g = await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.geral(), corpo });
+    expect(g.res.status).toBe(200);
     expect(db.mudarEndereco.mock.calls[0].slice(1, 4)).toEqual([expect.objectContaining({ permissoes: ["estrutura"] }), 2, corpo]);
-    const fora = await chamar({ metodo: "POST", acao: "endereco", id: "3", token: tok.local(), corpo });
-    expect(fora.res.status).toBe(404);
+  });
+  test("a congregação e a área MANDAM O PEDIDO (#222), com a VISÃO delas; a de fora: o mesmo 404", async () => {
+    const corpo = { endereco: "Rua Oito, 12", bairroId: 4, motivo: "Mudamos de casa" };
+    for (const token of [tok.local(), tok.area()]) {
+      expect((await chamar({ metodo: "POST", acao: "pedir-endereco", id: "2", token, corpo })).res.status).toBe(201);
+    }
+    expect(endDb.pedir.mock.calls[0].slice(1, 4)).toEqual([expect.objectContaining({ permissoes: ["estrutura"] }), 2, corpo]);
+    expect((await chamar({ metodo: "POST", acao: "pedir-endereco", id: "3", token: tok.local(), corpo })).res.status).toBe(404);
+    expect(db.mudarEndereco).not.toHaveBeenCalled();
+  });
+  test("o pedido: sem a permissão, o id malformado ou o corpo lixo, recusa sem ir ao banco; a Geral responde", async () => {
+    expect((await chamar({ metodo: "POST", acao: "pedir-endereco", id: "2", token: tok.semEstrutura(), corpo: {} })).res.status).toBe(403);
+    for (const acao of ["pedir-endereco", "responder-endereco"]) {
+      for (const id of ["abc", "0", "1;DROP", undefined]) expect((await chamar({ metodo: "POST", acao, id, token: tok.geral(), corpo: {} })).res.status).toBe(400);
+      for (const corpo of [null, "x", 5, [1]]) expect((await chamar({ metodo: "POST", acao, id: "2", token: tok.geral(), corpo })).res.status).toBe(400);
+    }
+    expect(chamadas()).toBe(0);
+    const r = await chamar({ metodo: "POST", acao: "responder-endereco", id: "9", token: tok.geral(), corpo: { aceitar: true } });
+    expect([r.res.status, endDb.responder.mock.calls[0].slice(2, 4)]).toEqual([200, [9, { aceitar: true }]]);
+    expect((await chamar({ acao: "responder-endereco", id: "9", token: tok.geral() })).res.status).toBe(405);
+  });
+  test("os pedidos da Geral trazem também os de endereço; o formulário, o pedido que espera e a última recusa", async () => {
+    expect((await chamar({ acao: "pedidos", token: tok.geral() })).res.body).toMatchObject({ pedidos: [], enderecos: [{ id: 9 }] });
+    expect((await chamar({ acao: "endereco", id: "2", token: tok.local() })).res.body).toMatchObject({ bairroId: 4, pedido: null, recusa: null });
+    endDb.daCongregacao.mockClear();
+    expect((await chamar({ acao: "endereco", id: "3", token: tok.local() })).res.status).toBe(404);
+    expect(endDb.daCongregacao).not.toHaveBeenCalled();
   });
   test("sem a permissão, o id malformado ou o corpo lixo: recusa sem ir ao banco", async () => {
     expect((await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.semEstrutura(), corpo: {} })).res.status).toBe(403);
-    for (const id of ["abc", "0", "1;DROP", undefined]) expect((await chamar({ metodo: "POST", acao: "endereco", id, token: tok.local(), corpo: {} })).res.status).toBe(400);
-    for (const corpo of [null, "Rua Sete", 5, [1]]) expect((await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.local(), corpo })).res.status).toBe(400);
+    for (const id of ["abc", "0", "1;DROP", undefined]) expect((await chamar({ metodo: "POST", acao: "endereco", id, token: tok.geral(), corpo: {} })).res.status).toBe(400);
+    for (const corpo of [null, "Rua Sete", 5, [1]]) expect((await chamar({ metodo: "POST", acao: "endereco", id: "2", token: tok.geral(), corpo })).res.status).toBe(400);
     expect(chamadas()).toBe(0);
   });
 });

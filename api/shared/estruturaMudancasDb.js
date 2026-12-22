@@ -129,6 +129,9 @@ async function aplicarFechamento(t, mu, { exceto, via }) {
       UPDATE EstruturaAgendaPedidos SET Estado = N'RECUSADO', MotivoRecusa = @motivo, RespondidoPor = @por, RespondidoEm = SYSUTCDATETIME()
       WHERE CongregacaoId = @x AND Estado = N'PENDENTE';
       SET @pedidos = @@ROWCOUNT;
+      UPDATE EstruturaEnderecoPedidos SET Estado = N'RECUSADO', MotivoRecusa = @motivo, RespondidoPor = @por, RespondidoEm = SYSUTCDATETIME()
+      WHERE CongregacaoId = @x AND Estado = N'PENDENTE';
+      SET @pedidos += @@ROWCOUNT;
       UPDATE EstruturaCultosAcrescentados SET Ativo = 0, TiradoEm = SYSUTCDATETIME(), TiradoPor = @por WHERE CongregacaoId = @x AND Ativo = 1;
       SET @cultos = @@ROWCOUNT;
       -- o bairro que ela pediu continua faltando na lista: o pedido passa para a que recebe

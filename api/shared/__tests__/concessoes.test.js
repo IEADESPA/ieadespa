@@ -258,20 +258,20 @@ describe("GestaoCatalogos — congregação sem homônima e derrubada geral das 
   const HOMONIMA = /SELECT TOP 1 CongregacaoId FROM Congregacoes WHERE LTRIM\(RTRIM\(Nome\)\) COLLATE Latin1_General_CI_AI = LTRIM\(RTRIM\(@nome\)\) COLLATE Latin1_General_CI_AI/;
   const REVOGA_TODAS = /UPDATE SessoesAtivas SET Encerrada = 1[\s\S]*WHERE Encerrada = 0/;
 
-  test("criar congregação com nome que já existe (comparado pelo SQL, sem maiúscula/acento/espaço): 409, nada gravado", async () => {
+  test("renomear congregação para um nome que já existe (comparado pelo SQL, sem maiúscula/acento/espaço): 409, nada gravado", async () => {
     quando(HOMONIMA, [{ CongregacaoId: 1 }]);
-    const r = await chamar(hCatalogos, { token: geral(), corpo: { nome: "  sao pedro " }, ligado: { catalogo: "congregacoes" } });
+    const r = await chamar(hCatalogos, { token: geral(), corpo: { id: 50, nome: "  sao pedro " }, ligado: { catalogo: "congregacoes" } });
     expect(r.status).toBe(409);
     expect(r.body.mensagem).toMatch(/Já existe uma congregação com esse nome/);
-    expect(rodou(HOMONIMA)[0].inputs).toMatchObject({ nome: "sao pedro", id: null });
-    expect(rodou(/INSERT INTO Congregacoes/)).toHaveLength(0);
+    expect(rodou(HOMONIMA)[0].inputs).toMatchObject({ nome: "sao pedro", id: 50 });
+    expect(rodou(/UPDATE Congregacoes SET/)).toHaveLength(0);
   });
-  test("nome livre: grava sem os espaços das pontas e não derruba ninguém", async () => {
-    quando(/INSERT INTO Congregacoes/, [{ CongregacaoId: 50 }]);
+  test("o mesmo nome, com espaços nas pontas: grava sem eles e não derruba ninguém", async () => {
+    quando(/UPDATE Congregacoes SET/, []);
     quando(/SELECT \* FROM Congregacoes WHERE CongregacaoId = @id/, [{ CongregacaoId: 50, Nome: "Nova" }]);
-    const r = await chamar(hCatalogos, { token: geral(), corpo: { nome: "  Nova  " }, ligado: { catalogo: "congregacoes" } });
+    const r = await chamar(hCatalogos, { token: geral(), corpo: { id: 50, nome: "  Nova  " }, ligado: { catalogo: "congregacoes" } });
     expect(r.body.sucesso).toBe(true);
-    expect(rodou(/INSERT INTO Congregacoes/)[0].inputs.nome).toBe("Nova");
+    expect(rodou(/UPDATE Congregacoes SET/)[0].inputs.nome).toBe("Nova");
     expect(rodou(REVOGA_TODAS)).toHaveLength(0);
   });
   test("renomear: confere homônima excluindo a própria e DERRUBA as sessões de todos (menos a de quem renomeou)", async () => {
@@ -291,21 +291,20 @@ describe("GestaoCatalogos — congregação sem homônima e derrubada geral das 
     expect(rodou(/UPDATE Congregacoes SET/)).toHaveLength(0);
     expect(rodou(REVOGA_TODAS)).toHaveLength(0);
   });
-  test("mudar só o endereço não derruba; mudar de área derruba; excluir derruba", async () => {
+  test("mudar só o como chegar não derruba; a região mudar de quadrante derruba; excluir derruba", async () => {
     let lido = 0;
-    quando(/SELECT \* FROM Congregacoes WHERE CongregacaoId = @id/, () => (lido++ % 2 === 0 ? [{ CongregacaoId: 1, Nome: "Central", AreaId: 3, Cep: "1" }] : [{ CongregacaoId: 1, Nome: "Central", AreaId: 3, Cep: "2" }]));
+    quando(/SELECT \* FROM Congregacoes WHERE CongregacaoId = @id/, () => (lido++ % 2 === 0 ? [{ CongregacaoId: 1, Nome: "Central", AreaId: 3, NotaEndereco: "1" }] : [{ CongregacaoId: 1, Nome: "Central", AreaId: 3, NotaEndereco: "2" }]));
     quando(/UPDATE Congregacoes SET/, []);
-    await chamar(hCatalogos, { token: geral(), corpo: { id: 1, cep: "2" }, ligado: { catalogo: "congregacoes" } });
+    await chamar(hCatalogos, { token: geral(), corpo: { id: 1, notaEndereco: "2" }, ligado: { catalogo: "congregacoes" } });
     expect(rodou(REVOGA_TODAS)).toHaveLength(0);
     mockRegras = []; lido = 0;
-    quando(/SELECT \* FROM Congregacoes WHERE CongregacaoId = @id/, () => (lido++ % 2 === 0 ? [{ CongregacaoId: 1, Nome: "Central", AreaId: 3 }] : [{ CongregacaoId: 1, Nome: "Central", AreaId: 4 }]));
-    quando(/UPDATE Congregacoes SET/, []);
-    await chamar(hCatalogos, { token: geral(), corpo: { id: 1, areaId: 4 }, ligado: { catalogo: "congregacoes" } });
+    quando(/SELECT \* FROM Regioes WHERE RegiaoId = @id/, () => (lido++ % 2 === 0 ? [{ RegiaoId: 1, Nome: "Norte", QuadranteId: 3 }] : [{ RegiaoId: 1, Nome: "Norte", QuadranteId: 4 }]));
+    quando(/UPDATE Regioes SET/, []);
+    await chamar(hCatalogos, { token: geral(), corpo: { id: 1, quadranteId: 4 }, ligado: { catalogo: "regioes" } });
     expect(rodou(REVOGA_TODAS)).toHaveLength(1);
     mockConsultas = [];
-    quando(/SELECT COUNT\(\*\) AS Total FROM MembroReferencia/, [{ Total: 0 }]);
-    quando(/DELETE FROM Congregacoes/, []);
-    await chamar(hCatalogos, { metodo: "DELETE", token: geral(), ligado: { catalogo: "congregacoes", id: "1" } });
+    quando(/DELETE FROM Regioes/, []);
+    await chamar(hCatalogos, { metodo: "DELETE", token: geral(), ligado: { catalogo: "regioes", id: "1" } });
     expect(rodou(REVOGA_TODAS)).toHaveLength(1);
   });
   test("papel: mudar as permissões derruba as sessões de todos (o token carrega as permissões do papel)", async () => {

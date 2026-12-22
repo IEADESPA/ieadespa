@@ -63,8 +63,9 @@
     if (c.mudou) return `mudança aceita pela Geral · era ${c.eraDia !== c.dia ? `${DIAS_MIN[c.eraDia]}, ` : ""}${horaBr(c.eraHora)}`;
     if (c.recusa) return `pedido recusado: ${c.recusa.motivo}`;
     if (c.porDomingo) return celular ? "o tipo, abaixo" : "o tipo de cada domingo está abaixo";
-    if (!celular && c.paraQuem === "CONG") return "só das congregações";
-    if (!celular && c.paraQuem === "SEDE") return "só da Sede";
+    // no celular, a etiqueta "Congreg." ou "Sede" já diz; com o pedido esperando, a etiqueta é a do pedido, e quem diz é esta linha (#204)
+    if ((!celular || c.pedido) && c.paraQuem === "CONG") return "só das congregações";
+    if ((!celular || c.pedido) && c.paraQuem === "SEDE") return "só da Sede";
     return "";
   };
   const horaDoDomingo = $derived(dados?.mes.domingos[0] ? horaBr(dados.mes.domingos[0].hora) : "");
@@ -117,14 +118,14 @@
             </Linha>
           {/each}
         </ul>
-        {#if !celular && notaFora}<p class="nota">{notaFora}</p>{/if}
+        {#if notaFora}<p class="nota">{notaFora}</p>{/if}
       {/if}
     </Cartao>
   {/snippet}
   {#snippet domingos()}
     {#if d.temAgenda && d.mes.domingos.length}
       <Cartao titulo={celular ? `Os domingos de ${d.mes.curto} · ${horaDoDomingo}` : `Os domingos de ${d.mes.curto} · culto das ${horaDoDomingo}`}>
-        {#snippet direita()}{#if !celular}<Etiq tom="azul">veio da Geral</Etiq>{/if}{/snippet}
+        {#snippet direita()}<Etiq tom="azul">veio da Geral</Etiq>{/snippet}
         <ul class="doms">
           {#each d.mes.domingos as x (x.data)}
             <li class:alt={x.alternativo}><strong>{celular ? x.data.slice(8, 10) : dataBr(x.data, true)}</strong><span>{x.nome}</span></li>

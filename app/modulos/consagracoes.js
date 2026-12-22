@@ -303,7 +303,7 @@ function consAbrirAba() {
   const soTesouraria = !temConsagracoes && geralPara("financeiro");
   consEl("consSecaoTaxas").hidden = !soTesouraria;
   if (soTesouraria) consCarregarTaxas();
-  if (temConsagracoes) { carregarTiposConsagracao(); carregarConsagracoes(); carregarTurmasBatismo(); carregarCandidatosBatismo(); }
+  if (temConsagracoes) { carregarTiposConsagracao(); carregarConsagracoes(); carregarMesesBatismo(); carregarTurmasBatismo(); carregarCandidatosBatismo(); }
   if (geralPara("cei")) consCarregarFilaCEI();
   if (geralPara("consagracoes")) { consCarregarCerimonias(); consCarregarReunioesCLI(); }
   const aviso = consEl("consAvisoSemSecao");
@@ -915,6 +915,32 @@ async function consBaixarDiplomasAcao() {
 const ROTULO_STATUS_TURMA_BATISMO = { ABERTA: "Aberta", REALIZADA: "Realizada", CANCELADA: "Cancelada" };
 const ROTULO_TIPO_LOCAL_BATISMO = { TEMPLO: "Templo", OUTRO_APROVADO: "Outro local aprovado" };
 
+// #247 — os meses do batismo: todos leem; a Geral escolhe. Mudar não mexe em batismo marcado; a tela avisa dos que ficaram em outro mês.
+const MESES_DO_ANO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+function mostrarMesesBatismo({ meses, texto, foraDosMeses, mensagem }) {
+  document.getElementById("batismoMesesTexto").textContent = texto;
+  document.getElementById("batismoMesesForm").hidden = !geralPara("consagracoes");
+  document.getElementById("batismoMesesOpcoes").innerHTML = MESES_DO_ANO.map((nome, i) =>
+    `<label class="com-canal"><input type="checkbox" id="batismoMes_${i + 1}" value="${i + 1}" ${meses.includes(i + 1) ? "checked" : ""}> ${nome}</label>`).join("");
+  const fora = foraDosMeses || [];
+  const aviso = fora.length ? `<p>⚠️ Já marcado em outro mês, e continua valendo: ${fora.map((t) => `${formatarDataEbd(t.dataBatismo)} (${escaparHtmlEbd(t.local)})`).join("; ")}.</p>` : "";
+  document.getElementById("resultadoMesesBatismo").innerHTML = (mensagem ? `<p>${escaparHtmlEbd(mensagem)}</p>` : "") + aviso;
+}
+
+async function carregarMesesBatismo() {
+  const data = await jsonDaTela(await fetchProtegido(`${API_BASE}/meses-batismo`), document.getElementById("resultadoMesesBatismo"));
+  if (data) mostrarMesesBatismo(data);
+}
+
+async function salvarMesesBatismoAcao() {
+  const resultado = document.getElementById("resultadoMesesBatismo");
+  const meses = MESES_DO_ANO.map((_, i) => i + 1).filter((n) => document.getElementById(`batismoMes_${n}`).checked);
+  if (!meses.length) { resultado.textContent = "Marque pelo menos um mês."; return; }
+  const res = await fetchProtegido(`${API_BASE}/meses-batismo`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ meses }) });
+  const data = await jsonDaTela(res, resultado);
+  if (data) mostrarMesesBatismo(data);
+}
+
 async function salvarTurmaBatismoAcao() {
   const dataBatismo = document.getElementById("turmaBatismoData").value;
   const local = document.getElementById("turmaBatismoLocal").value.trim();
@@ -950,7 +976,7 @@ async function carregarTurmasBatismo() {
     <th>Data</th><th>Local</th><th>Mesa</th><th>Candidatos</th><th>Status</th><th></th>
   </tr></thead><tbody>` + turmas.map(t => `
     <tr>
-      <td>${new Date(t.dataBatismo).toLocaleDateString("pt-BR")}</td>
+      <td>${formatarDataEbd(t.dataBatismo)}</td>
       <td>${escaparHtmlEbd(t.local)} <small>(${ROTULO_TIPO_LOCAL_BATISMO[t.tipoLocal] || escaparHtmlEbd(t.tipoLocal)})</small></td>
       <td>${t.autorizacaoMesa ? "✅" : "⏳"}</td>
       <td>${escaparHtmlEbd(t.totalCandidatos)}</td>
@@ -1109,7 +1135,7 @@ async function reprovarConsagracaoAcao(id) {
 registrarAcoes({ urgenciaBatismoAcao,
   acaoCandidatoBatismo, acaoTurmaBatismo, alternarDiscipuladoBatismoAcao, atribuirTurmaBatismoAcao, avancarConsagracaoAcao, conferirRequisitosConsagracaoAcao, limparRequisitosEscada, mudouModalidadeConsagracaoAcao,
   inscreverCandidatoBatismoAcao, parecerCandidatoBatismoAcao, reprovarCandidatoBatismoAcao, reprovarConsagracaoAcao, salvarConsagracao,
-  salvarTurmaBatismoAcao,
+  salvarTurmaBatismoAcao, salvarMesesBatismoAcao,
   // v8.3
   consDocumentosAcao, consFecharPaineisAcao, consAbrirHomologarAcao, consHomologarAcao, consTaxaAcao, consRegistrarTaxaAcao, consRemoverTaxaAcao,
   consDarParecerAcao, consMostrarEscrutinioAcao, consFecharParecerAcao, consEnviarParecerAcao, consCriarCerimoniaAcao, consAbrirCerimoniaAcao,

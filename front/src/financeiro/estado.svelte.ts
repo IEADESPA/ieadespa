@@ -74,7 +74,7 @@ export const MENU: readonly GrupoMenu[] = [
   ] },
   { nome: "Regras e cadastros", icone: "engrenagem", itens: [
     it("resumo-regras", "Resumo das regras", "grafico"), it("plano-contas", "Plano de contas", "pasta"), it("tipos", "Tipos de entrada e saída", "planilha"),
-    it("parametros", "Parâmetros", "pasta"), it("parametros-monetarios", "Parâmetros monetários", "pasta", G), it("imunidade", "Imunidade", "pasta")
+    it("parametros", "Parâmetros", "engrenagem"), it("parametros-monetarios", "Parâmetros monetários", "pasta", G), it("imunidade", "Imunidade", "pasta")
   ] }
 ];
 

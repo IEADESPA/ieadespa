@@ -164,7 +164,11 @@ async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false, c
   // agora, depois de mandado o relatório do anterior)
   const abertoDesde = await primeiroMesAberto(() => pool.request(), congregacaoId, hoje);
   const lancaDesde = abertoDesde && abertoDesde < anterior ? abertoDesde : mandouAnterior ? agora : anterior;
-  const lancavel = podeLancar && (mes === agora || (mes >= lancaDesde && mes < agora && !(await relatorioMandado(pool.request(), congregacaoId, mes))));
+  // #187: na produção antes da virada nada se lança (o salvar recusa todo dia de 2026): a planilha diz o dia em que se começa, e a tela avisa antes
+  // da digitação
+  const aPartirDe = regra.lancaAPartirDe(hoje, { homologacao: await ambiente.ehHomologacao(pool) });
+  const lancavel = podeLancar && !aPartirDe
+    && (mes === agora || (mes >= lancaDesde && mes < agora && !(await relatorioMandado(pool.request(), congregacaoId, mes))));
   // o dízimo digital (incremento 4): os Pix esperando a tesouraria (sem ligar, não se salva) e as folhas ligadas a um Pix nas entregas da planilha:
   // a reservada vem preenchida com o Pix (`ligadas`); a já lançada leva a marca "Pix ligado"
   const pix = await pool.request().input("c", sql.Int, congregacaoId).input("fx", sql.NVarChar(sql.MAX), JSON.stringify(faixas.map((f) => ({ de: f.de, ate: f.ate })))).query(`
@@ -191,7 +195,7 @@ async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false, c
   return {
     sucesso: true,
     congregacao: { id: Number(c.CongregacaoId), nome: c.Nome, area: c.Area || null },
-    mes, hoje, podeLancar, lancavel, mandouAnterior, lancaDesde,
+    mes, hoje, podeLancar, lancavel, mandouAnterior, lancaDesde, lancaAPartirDe: aPartirDe,
     // o "Dia do lançamento": hoje no mês de agora; no anterior, o último dia dele (pode ser outro, dentro do mês)
     diaPadrao: mes === agora ? hoje : regra.ultimoDia(mes),
     comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,

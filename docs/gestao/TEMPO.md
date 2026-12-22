@@ -62,3 +62,6 @@
 | 17/12/2026 | — | A coordenação: 4 PRs à produção (#177, #179, #180, #184), a cópia do banco antes da Estrutura, o diagnóstico do dízimo que não lançava (#187) e os 3 agentes | — | ~1,0 | — |
 | 17/12/2026 | — | A coordenação da tarde: #176 (a cópia do banco) e #188 e #186 à produção; a transação presa da Estrutura achada e destravada (#197); 3 portões; as decisões dele (#141 A, o desfazer, os módulos novos) | — | ~1,5 | — |
 | 17/12/2026 | — | A coordenação do fim da tarde: o #199 (#197) à produção, a issue #200, os portões do #193 e do #189 (2ª reconferência) e as correções mandadas; o fim do dia (firewall temporário apagado, passagem de bastão) | — | ~1,0 | — |
+| 18/12/2026 | #207 | A entrada de quem teve um cargo que acabou; o portão; o PR #210 na produção | 2,0 | 0,4 | −1,6 |
+| 18/12/2026 | #202 | Lançamentos: janeiro depois da virada e a folha fora de ordem (M4/M5); o portão aprovado (falta o teste de telas) | — | ~0,9 | — |
+| 18/12/2026 | — | A coordenação: 6 PRs à produção (#191, #189, #190, #203, #193, #210), a cópia do banco antes do #189, o estudo dos departamentos e da EBD com as respostas dele, as respostas da r38 e da r39, os portões, as issues #201 a #213 e a troca para 2 agentes | — | ~2,5 | — |

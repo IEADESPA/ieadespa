@@ -33,3 +33,39 @@ describe("#159: o Corrigir da folha lançada", () => {
     expect(tela).toContain("pode={!soVe && podeCorrigirFolha(clicada, lancavel)}");
   });
 });
+
+// #187 (17/12/2026): a tela diz, antes da digitação, por que não se lança: a congregação sem bloco de recibo entregue (o recado de cada nível,
+// com o caminho, nos mesmos textos dos blocos vazios, front/src/financeiro/vazios.ts) e, na produção antes da virada, o dia em que se começa
+// (o servidor manda `lancaAPartirDe`). Dados de mentira.
+describe("#187: por que não se lança", () => {
+  const F = vm.runInNewContext(`${semTipos(path.join("..", "comum", "formato.ts"))}\n;({ numero, dataBr })`);
+  const V = vm.runInNewContext(`${semTipos("vazios.ts")}\n;({ vazioDasFolhas, vazioDoLancar, comecoDosLancamentos })`, F);
+  test("a congregação sem bloco: cada nível com o seu caminho", () => {
+    expect(V.vazioDoLancar("local", "Vila Nova")).toEqual({
+      titulo: "Vila Nova está sem bloco de recibo agora.",
+      texto: "Para receber um bloco, fale com a Tesouraria Geral. Quando ele chegar, as folhas aparecem aqui."
+    });
+    // o portão do #193 (M3): sem nenhum bloco no sistema, o primeiro passo da Geral é o lote da gráfica (o do livro vazio e o do manual)
+    expect(V.vazioDoLancar("geral", "Vila Nova")).toEqual({
+      titulo: "Vila Nova está sem bloco de recibo agora.",
+      texto: "Para entregar um bloco, use “Registrar saída”, no livro de entrada e saída (Blocos de recibo). Se ainda não há bloco no sistema, comece em “Cadastrar lote da gráfica”, na aba Blocos, e marque a chegada. Depois da entrega, as folhas aparecem aqui."
+    });
+    expect(V.vazioDoLancar("area", "Vila Nova")).toEqual({
+      titulo: "Vila Nova está sem bloco de recibo agora.",
+      texto: "Os blocos saem da Tesouraria Geral. Quando um chegar a esta congregação, as folhas dele aparecem aqui."
+    });
+  });
+  test("quem só vê o Financeiro (#142) recebe o recado de quem acompanha, sem o caminho de quem entrega (o portão do #193, M1)", () => {
+    const acompanha = V.vazioDoLancar("area", "Vila Nova");
+    expect(V.vazioDoLancar("geral", "Vila Nova", true)).toEqual(acompanha);
+    expect(V.vazioDoLancar("geral", "Vila Nova", true).texto).not.toMatch(/Registrar saída|lote da gráfica/);
+  });
+  test("o texto da congregação é o mesmo da aba Folhas do bloco, e a congregação Sede não se confunde com a Sede administrativa", () => {
+    const folhas = V.vazioDasFolhas("local", { geral: false, congregacoes: 1, area: "Área 2", congregacao: "Vila Nova" });
+    expect(V.vazioDoLancar("local", "Vila Nova")).toEqual(folhas);
+    expect(V.vazioDoLancar("geral", "Sede").titulo).toBe("A congregação Sede está sem bloco de recibo agora.");
+  });
+  test("na produção antes da virada: o dia em que se começa, na data brasileira", () => {
+    expect(V.comecoDosLancamentos("2027-01-01")).toEqual({ titulo: "Os lançamentos começam em 01/01/2027.", texto: "O que é de 2026 já está no saldo de abertura." });
+  });
+});

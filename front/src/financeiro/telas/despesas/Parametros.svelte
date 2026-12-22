@@ -72,7 +72,7 @@
     <div class="corpo">
       {#if muda}
         <label class="campo"><span class="rot">Toda despesa acima de<span class="obrig">*</span></span>
-          <span class="dinheiro"><span aria-hidden="true">R$</span><input type="text" inputmode="decimal" bind:value={valor} autocomplete="off" class:erro={!!erro} /></span>
+          <span class="dinheiro"><span aria-hidden="true">R$</span><input type="text" inputmode="decimal" bind:value={valor} oninput={() => (erro = "")} autocomplete="off" class:erro={!!erro} /></span>
           <span class="dica">vai ao Presidente depois que a Tesouraria Geral aceita</span></label>
         {#if erro}<span class="erro-campo" role="alert">{erro}</span>{/if}
         <button type="button" class="bt-ouro" disabled={gravando} onclick={() => void guardar()}><Icone nome="chave" tam={18} traco={2.2} />Guardar com a minha senha</button>

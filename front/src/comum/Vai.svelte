@@ -18,7 +18,8 @@
   .vai li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; }
   .vai li + li { border-top: 1px solid var(--sv-linha); }
   .celular li { padding: 6px 0; }
-  .ic { width: 26px; height: 26px; border-radius: 8px; flex: none; background: #E3ECFD; color: #1D4ED8; display: flex; align-items: center; justify-content: center; }
+  /* ".vai li .ic": o módulo que tem a sua ".ic" (as despesas, verde) não passa por cima do azul do desenho */
+  .vai li .ic { width: 26px; height: 26px; border-radius: 8px; flex: none; background: #E3ECFD; color: #1D4ED8; display: flex; align-items: center; justify-content: center; }
   .t { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--sv-texto); padding-top: 3px; }
   .celular .t { font-size: 12.5px; }
   .t strong { color: var(--sv-titulo); }

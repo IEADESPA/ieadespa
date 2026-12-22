@@ -33,7 +33,7 @@ async function buscarLiderancas(pool, matricula) {
 }
 
 // (Login novo, #120: a escolha do cargo pela senha saiu — a senha é uma por pessoa; com mais de um cargo, shared/entradaPessoa.escolherCargo fica com o de
-// maior alcance, fora os suspensos.)
+// maior alcance, fora os que acabaram.)
 
 // A segunda etapa recebe só a matrícula e o cargo pelo bilhete; a linha é relida do banco (nada de permissão vem do bilhete).
 async function reler(pool, { membroId, papelId, escopoTipo, escopoId }) {
@@ -41,7 +41,8 @@ async function reler(pool, { membroId, papelId, escopoTipo, escopoId }) {
   return linhas.find((l) => l.papelId === papelId && l.escopoTipo === escopoTipo && String(l.escopoId) === String(escopoId)) || null;
 }
 
-// Art. 45 §1º, I — Medida Cautelar de suspensão de acesso ao sistema (o fim do acesso segue o dia de Brasília, como o login).
+// O cargo que acabou (AtivoAte no passado; o dia de Brasília, como o login): o fim do mandato, a Extensão fechada, a congregação juntada ou a Medida Cautelar
+// de suspensão do acesso (Art. 45 §1º, I, que grava ontem). Fica fora da sessão; só a medida barra a entrada (shared/entradaPessoa.cargoDaPessoa, #207).
 const suspensa = (lideranca, hoje) => !!(lideranca.ativoAte && lideranca.ativoAte < hoje);
 
 // Monta a sessão e a resposta do login. `fator` = { via: "CHAVE" | "CODIGO" | "NENHUM", em: Date.now() } (vD.4): fica na sessão para a

@@ -11,6 +11,11 @@ const quando = (dia, hora = "12:00") => new Date(`${dia}T${hora}:00-03:00`).toIS
 const TIPOS = [["Luz", "conta de janeiro"], ["Água", "conta de janeiro"], ["Aluguel", "salão de fevereiro"], ["Internet e telefone", "plano de fevereiro"], ["Gás", "botijão da cozinha"],
   ["Limpeza", "produtos de limpeza"], ["Manutenção", "conserto, pintura, reforma"], ["Material de escritório", "papel, tinta da impressora"], ["Som e instrumentos", "conserto da caixa de som"],
   ["Outras", "escreva o que foi"]].map(([nome, exemplo], i) => ({ id: i + 1, nome, exemplo }));
+// a lista da Tesouraria Geral (o R38_TIPOS do desenho): todos, com quantas despesas no ano; o Combustível, desligado em 20/01, antes de "Outras"
+const NO_ANO = [41, 33, 11, 12, 8, 27, 15, 9, 3, 6];
+const COMBUSTIVEL = { id: 11, nome: "Combustível", exemplo: "a gasolina da van", ativo: false, noAno: 2, desligado: { em: quando("2027-01-20"), motivo: "a van foi vendida" } };
+const tiposDaGeral = () => [...TIPOS.slice(0, -1).map((t, i) => ({ ...t, ativo: true, noAno: NO_ANO[i], desligado: null })), { ...COMBUSTIVEL },
+  { ...TIPOS[TIPOS.length - 1], ativo: true, noAno: NO_ANO[NO_ANO.length - 1], desligado: null }];
 const tipoId = (nome) => TIPOS.find((t) => t.nome === nome).id;
 
 /** uma despesa no formato da lista (o daLinha do servidor) */
@@ -83,6 +88,9 @@ function inteira(d) {
 /** perfil: "local" (a tesoureira ou o dirigente: Vila Nova), "area" (a Área 2) ou "geral" (a Tesouraria Geral; opcoes.presidente: o Presidente). opcoes.soVer: quem só vê */
 function apiDespesas(perfil, opcoes = {}) {
   const estado = { atos: [] };
+  const tipos = tiposDaGeral();
+  // o valor do Presidente e as mudanças, da mais nova à primeira (a de partida, sem quem)
+  const mudancas = [{ valor: LIMITE, em: quando("2027-01-05"), por: "Pr. Samuel Araújo", inicial: false }, { valor: c(1500), em: quando("2027-01-02"), por: null, inicial: true }];
   const todas = [...VILA_NOVA, ...ACEITAR, ...PAGAR, ...PRESIDENTE, ...FEITAS];
   const ok = (corpo, status = 200) => ({ status, corpo: { sucesso: true, ...corpo } });
   const nao = (status, mensagem) => ({ status, corpo: { sucesso: false, mensagem } });
@@ -110,10 +118,35 @@ function apiDespesas(perfil, opcoes = {}) {
         return d ? ok({ despesa: inteira(d) }) : nao(404, "Registro não encontrado.");
       }
       if (acao === "nota" || acao === "comprovante") return ok({ url: "about:blank", tipo: "image/png" });
-      if (acao === "tipos") return ok({ tipos: TIPOS });
+      if (acao === "tipos") return ok({ tipos: perfil === "geral" ? tipos : TIPOS });
+      if (acao === "limite") return perfil === "geral" ? ok({ valor: mudancas[0].valor, mudancas, ehPresidente: !!opcoes.presidente }) : nao(403, "Este ato é da Tesouraria Geral.");
       return nao(404, "Ação não encontrada.");
     }
     estado.atos.push({ acao, corpo });
+    // os tipos e o valor do Presidente: gravam aqui, para a tela ler de novo (as recusas são as da regra; os textos, os do finDespesasDb)
+    if (acao === "tipo-novo") {
+      const v = regra.validarTipoNovo(corpo, { nomes: tipos.map((t) => t.nome) });
+      if (!v.ok) return nao(422, v.mensagem);
+      const id = 50 + tipos.length;
+      tipos.splice(-1, 0, { id, nome: v.nome, exemplo: v.exemplo, ativo: true, noAno: 0, desligado: null });
+      return ok({ mensagem: `“${v.nome}” entrou na lista das congregações.`, id }, 201);
+    }
+    if (acao === "tipo-desligar" || acao === "tipo-ligar") {
+      const ligar = acao === "tipo-ligar";
+      const t = tipos.find((x) => x.id === corpo.id);
+      const motivo = ligar ? null : regra.lerMotivo(corpo.motivo);
+      if (!t) return nao(404, "Registro não encontrado.");
+      if (!ligar && !motivo) return nao(422, regra.MSG.MOTIVO);
+      tipos[tipos.indexOf(t)] = { ...t, ativo: ligar, desligado: ligar ? null : { em: quando("2027-02-09"), motivo } };
+      return ok({ mensagem: ligar ? `“${t.nome}” voltou à lista das congregações.` : `“${t.nome}” saiu da lista das congregações. As despesas que já o usaram ficam com ele.` });
+    }
+    if (acao === "limite") {
+      const v = regra.validarLimite(corpo);
+      if (!opcoes.presidente) return nao(403, "Só o Presidente decide isto.");
+      if (!v.ok) return nao(422, v.mensagem);
+      mudancas.unshift({ valor: v.valor, em: quando("2027-02-09"), por: "Pr. Samuel Araújo", inicial: false });
+      return ok({ valor: v.valor, mensagem: "Guardado: o valor que vai ao Presidente mudou." });
+    }
     const msg = { cadastrar: "Despesa cadastrada: está esperando a Tesouraria Geral.", conferir: "Mandada à Tesouraria Geral.", "nao-houve": "Anotado: não houve este mês.",
       "anexar-nota": "Nota guardada.", "tirar-repeticao": "A repetição foi tirada: o mês que vem não nasce mais.", aceitar: "Aceita.", "nao-aceitar": "Não aceita: a congregação vê o motivo.",
       pagar: "Pagamento anotado.", autorizar: "Autorizada: a Geral paga.", "nao-autorizar": "Não autorizada." }[acao];

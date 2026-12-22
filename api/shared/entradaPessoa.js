@@ -4,7 +4,8 @@
 // Uma porta só para o membro e a liderança (decisão de 03/12/2026):
 //  - quem não tem cargo recebe a sessão de MEMBRO: sem permissão nenhuma (via "MEMBRO", que nunca vale como liderança: auth.ehSessaoDeLideranca);
 //  - quem tem cargo recebe a sessão da liderança, montada como sempre (shared/sessaoLideranca.js, via "SENHA"); com mais de um cargo, vale o de maior
-//    alcance (auth.RANKING_NIVEL), entre os que não estão suspensos; todos suspensos (medida cautelar), não entra;
+//    alcance (auth.RANKING_NIVEL), entre os que valem hoje. O cargo que acabou fica de fora e nunca derruba a entrada (#207; a regra dele de 08/12/2026):
+//    só a medida cautelar com o acesso suspenso (Art. 45 §1º, I) barra — `cargoDaPessoa`;
 //  - o cargo da GERAL (papel de nível GLOBAL: Tesouraria Geral, Secretaria Geral, Conselho Fiscal...) pede, depois da senha, a chave do próprio aparelho
 //    (a digital ou o rosto, a vD.4). Sem chave ainda, a 1ª se cadastra ali mesmo (com a senha, na auditoria). NUNCA código por e-mail.
 //  - (decisão do Presidente de 04/12/2026) quem tem a permissão do Conselho Fiscal (auth.PERMISSOES_COM_CHAVE), no cargo próprio ou recebida por delegação,
@@ -31,11 +32,12 @@ async function lerMembroAtivo(pool, membroId) {
     .query(`SELECT MembroId, Nome, DataNascimento FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`)).recordset[0] || null;
 }
 
-// O cargo da sessão: o de maior alcance entre os que valem hoje. { cargo: null } = sem cargo (membro); { suspenso: true } = tem cargo, mas todos suspensos.
-function escolherCargo(linhas, hoje) {
+// O cargo da sessão: o de maior alcance entre os que valem hoje. { cargo: null } = nenhum vale (o membro, ou o cargo da Estrutura: `concluir`);
+// { suspenso: true } = nenhum vale e a medida cautelar suspendeu o acesso (`medida`, lida por `cargoDaPessoa`).
+function escolherCargo(linhas, hoje, { medida = false } = {}) {
   if (!linhas || !linhas.length) return { cargo: null };
   const validas = linhas.filter((l) => !sessaoLideranca.suspensa(l, hoje));
-  if (!validas.length) return { suspenso: true };
+  if (!validas.length) return medida ? { suspenso: true } : { cargo: null };
   validas.sort((a, b) => (auth.RANKING_NIVEL[b.papelNivel] || 0) - (auth.RANKING_NIVEL[a.papelNivel] || 0) || (a.papelId || 0) - (b.papelId || 0));
   return { cargo: validas[0] };
 }
@@ -52,8 +54,17 @@ async function pedeChave(pool, membroId, cargo) {
   return recebidas.some((d) => temPermissaoComChave(delegacoes.permissoesDaDelegacao(d)));
 }
 
+// A medida cautelar com o acesso suspenso (GestaoMedidasCautelares) encerra todo cargo da pessoa (AtivoAte = ontem) e não tem "levantar": a Geral repõe
+// dando um cargo de novo. Por isso barra quem tem cargo, nenhum vale E tem a medida; sem ela, o cargo acabou (o mandato, a Extensão fechada, a congregação
+// juntada...) e a pessoa entra sem ele. A medida só se lê nesse caso (quem nunca teve cargo não paga a consulta). O mesmo em auth/entrar, auth/criar-senha,
+// auth/renovar e no aceite do termo (EstruturaTermos).
 async function cargoDaPessoa(pool, membroId) {
-  return escolherCargo(await sessaoLideranca.buscarLiderancas(pool, membroId), hojeBrasilia());
+  const hoje = hojeBrasilia();
+  const linhas = await sessaoLideranca.buscarLiderancas(pool, membroId);
+  const nenhumVale = linhas.length > 0 && linhas.every((l) => sessaoLideranca.suspensa(l, hoje));
+  const medida = nenhumVale && (await pool.request().input("m", sql.Int, membroId)
+    .query(`SELECT TOP 1 1 AS Tem FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1`)).recordset.length > 0;
+  return escolherCargo(linhas, hoje, { medida });
 }
 
 const dispositivo = (req) => (req && req.headers && (req.headers["user-agent"] || req.headers["User-Agent"])) || null;

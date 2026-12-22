@@ -6,6 +6,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finDespesas.js"));
 // uma imagem de 1 pixel (a foto da nota, de mentira)
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
@@ -50,6 +51,18 @@ module.exports = async function provarDespesas(f) {
     await calmo(s.page);
     const depois = () => pedidos(s.api, P).length + pedidos(s.api, `${P}/fila`).length + pedidos(s.api, `${P}/area`).length;
     for (let i = 0; i < 30 && depois() === antes; i++) await new Promise((r) => setTimeout(r, 100));
+    await calmo(s.page);
+  }
+  /** abre um item do grupo "Regras e cadastros" (os tipos e o valor do Presidente) e espera a leitura dele */
+  async function irRegras(s, item, rota) {
+    await s.page.evaluate(() => {
+      const g = [...document.querySelectorAll("button.cab[aria-expanded]")].find((x) => x.textContent.includes("Regras e cadastros"));
+      if (g && g.getAttribute("aria-expanded") === "false") g.click();
+    });
+    await calmo(s.page);
+    const antes = pedidos(s.api, rota).length;
+    await s.page.evaluate((x) => { const b = [...document.querySelectorAll("button, a")].find((e) => e.textContent.replace(/\s+/g, " ").trim() === x); if (b) b.click(); }, item);
+    for (let i = 0; i < 30 && pedidos(s.api, rota).length === antes; i++) await new Promise((q) => setTimeout(q, 100));
     await calmo(s.page);
   }
   async function clicar(page, texto, seletor = "#financeiroRaiz button") {
@@ -255,4 +268,120 @@ module.exports = async function provarDespesas(f) {
   t = await textoTela(s.page);
   ok(/7 para aceitar/.test(t) && /Cidade Jardim · Água/.test(t) && !/Como entra/.test(t), "geral celular: \"‹ 7 para aceitar\" volta à lista", t.slice(0, 300));
   await fechar(s, "geral celular");
+
+  // ---- a tela 4: os tipos de despesa (a Tesouraria Geral), em 09/02/2027 ----
+  const chave = async (page, nome) => {
+    await page.evaluate((n) => { const b = document.querySelector(`#financeiroRaiz button.chave[aria-label="${n}: para escolher"]`); if (b) b.click(); }, nome);
+    await calmo(page);
+  };
+  const ligada = (page, nome) => page.evaluate((n) => document.querySelector(`#financeiroRaiz button.chave[aria-label="${n}: para escolher"]`)?.getAttribute("aria-checked"), nome);
+  s = await abrir("geral", "notebook", { agora: DIA09 });
+  await irRegras(s, "Tipos de entrada e saída", `${P}/tipos`);
+  t = await textoTela(s.page);
+  ok(/Tipos de entrada e saída a lista que as congregações usam · só a Tesouraria Geral muda · terça, 09\/02\/2027 Sede administrativa Entradas Despesas 11/.test(t), "tipos: o título, a Sede administrativa e as abas", t.slice(0, 300));
+  ok(/Tipo Exemplo do detalhe Em 2027 Para escolher Luz conta de janeiro 41 Água conta de janeiro 33 Aluguel salão de fevereiro 11 Internet e telefone plano de fevereiro 12 Gás botijão da cozinha 8/.test(t)
+    && /Combustível desativado em 20\/01 2 Outras escreva o que foi 6/.test(t), "tipos: a tabela na ordem do desenho, o desligado com o dia e \"Outras\" por último", t.slice(200, 900));
+  ok(await ligada(s.page, "Gás") === "true" && await ligada(s.page, "Combustível") === "false", "tipos: a chave ligada e a desligada (role switch)");
+  ok(/Tipo novo Nome do tipo\* Exemplo do detalhe aparece apagado no campo “O detalhe”, para ajudar quem cadastra Guardar o tipo A congregação escolhe um destes e escreve o detalhe\. Tipo já usado não se apaga: desliga, e deixa de aparecer para escolher; as despesas antigas ficam com ele\. Faltou um tipo\? A congregação usa “Outras”\./.test(t),
+    "tipos: o cartão \"Tipo novo\" e o aviso", t.slice(t.indexOf("Tipo novo")));
+  await clicar(s.page, "Guardar o tipo");
+  ok(/Escreva o nome do tipo/.test(await textoTela(s.page)) && !s.api.estado.despesas.atos.length, "tipos: sem o nome, nada é mandado");
+  await digitar(s.page, "Nome do tipo", "luz");
+  await clicar(s.page, "Guardar o tipo");
+  ok(new RegExp(regra.MSG.TIPO_REPETIDO.slice(0, 20)).test(await textoTela(s.page)), "tipos: o nome que já existe é recusado e o motivo aparece no cartão");
+  await digitar(s.page, "Nome do tipo", "Dedetização");
+  await digitar(s.page, "Exemplo do detalhe", "a visita do mês");
+  await foto(s, "tipos-geral-1280");
+  await clicar(s.page, "Guardar o tipo");
+  t = await textoTela(s.page);
+  let at = s.api.estado.despesas.atos.filter((x) => x.acao === "tipo-novo").pop();
+  ok(at && at.corpo.nome === "Dedetização" && at.corpo.exemplo === "a visita do mês" && /Despesas 12/.test(t) && /Dedetização a visita do mês 0 Outras/.test(t), "tipos: o novo vai com o exemplo e entra na lista, antes de \"Outras\"", at && at.corpo);
+  // desligar pede o motivo; a linha diz "desligando"; o Voltar não muda nada
+  await chave(s.page, "Gás");
+  t = await textoTela(s.page);
+  ok(/Gás botijão da cozinha 8 desligando/.test(t) && /Desligar “Gás”\? 8 despesas em 2027 “Gás” deixa de aparecer na lista para as congregações\. As 8 despesas de 2027 continuam com ele, no relatório e no contador\. Dá para ligar de novo quando quiser\. Por quê\* Desligar Voltar/.test(t),
+    "tipos: desligar abre \"Desligar “Gás”?\" com as despesas do ano e o motivo", t.slice(t.indexOf("Desligar “")));
+  const nAtos = s.api.estado.despesas.atos.length;
+  await clicar(s.page, "Desligar", "#financeiroRaiz button.bt-ouro");
+  ok(/Escreva o motivo/.test(await textoTela(s.page)) && s.api.estado.despesas.atos.length === nAtos, "tipos: sem o motivo, não desliga");
+  await clicar(s.page, "Voltar", "#financeiroRaiz .bts button");
+  ok(/Tipo novo/.test(await textoTela(s.page)) && await ligada(s.page, "Gás") === "true", "tipos: o Voltar deixa como estava");
+  await chave(s.page, "Gás");
+  await digitar(s.page, "Por quê", "agora entra em “Manutenção da cozinha”");
+  await foto(s, "tipos-desligar-1280");
+  await clicar(s.page, "Desligar", "#financeiroRaiz button.bt-ouro");
+  t = await textoTela(s.page);
+  at = s.api.estado.despesas.atos[s.api.estado.despesas.atos.length - 1];
+  ok(at.acao === "tipo-desligar" && at.corpo.id === 5 && at.corpo.motivo === "agora entra em “Manutenção da cozinha”" && await ligada(s.page, "Gás") === "false" && /Gás desativado em 09\/02 8/.test(t),
+    "tipos: desliga com o motivo e a linha fica \"desativado em 09/02\"", at);
+  await chave(s.page, "Combustível");
+  at = s.api.estado.despesas.atos[s.api.estado.despesas.atos.length - 1];
+  ok(at.acao === "tipo-ligar" && at.corpo.id === 11 && await ligada(s.page, "Combustível") === "true", "tipos: ligar de novo é direto", at);
+  await clicar(s.page, "Entradas", "#financeiroRaiz [role='tab']");
+  ok(/A lista dos tipos de entrada ainda vai ser construída/.test(await textoTela(s.page)), "tipos: a aba Entradas diz que ainda vai ser construída");
+  // os Parâmetros para a Geral: só ver
+  await irRegras(s, "Parâmetros", `${P}/limite`);
+  t = await textoTela(s.page);
+  ok(/Parâmetros · as despesas o valor que leva a despesa ao Presidente · terça, 09\/02\/2027 Sede administrativa/.test(t) && /A despesa que vai ao Presidente só ver Vai ao Presidente toda despesa acima de R\$ 5\.000,00 Só o Presidente muda este valor\. As mudanças 05\/01\/2027 de R\$ 1\.500,00 para R\$ 5\.000,00, por Pr\. Samuel Araújo 02\/01\/2027 R\$ 1\.500,00, o primeiro valor/.test(t)
+    && !/Guardar com a minha senha/.test(t) && !(await s.page.$("#financeiroRaiz .corpo input")), "Parâmetros, a Geral: só vê o valor e as mudanças, sem campo nem botão", t.slice(0, 700));
+  await foto(s, "parametros-geral-1280");
+  await fechar(s, "tipos geral notebook");
+
+  // ---- os Parâmetros do Presidente ----
+  s = await abrir("pres", "notebook", { agora: DIA09 });
+  await irRegras(s, "Parâmetros", `${P}/limite`);
+  t = await textoTela(s.page);
+  ok(/Parâmetros · as despesas o valor que leva a despesa ao Presidente · terça, 09\/02\/2027 Igreja toda/.test(t) && /A despesa que vai ao Presidente só o Presidente muda Toda despesa acima de\* R\$ vai ao Presidente depois que a Tesouraria Geral aceita Guardar com a minha senha As mudanças/.test(t)
+    && /Como funciona A congregação cadastra a despesa\. A Tesouraria Geral aceita e marca fixa ou comum\. Acima de R\$ 5\.000,00, vai a você: autorizar ou não, com o motivo\. Autorizada, a Tesouraria Geral paga ou repõe\. A Tesouraria Geral vê este valor, mas não muda\./.test(t),
+    "Parâmetros, o Presidente: o campo, o botão com a senha, as mudanças e \"Como funciona\"", t.slice(0, 900));
+  await foto(s, "tipos-pres-1280");
+  await digitar(s.page, "Toda despesa acima de", "");
+  await clicar(s.page, "Guardar com a minha senha");
+  ok(/Confira o valor/.test(await textoTela(s.page)) && !s.api.estado.despesas.atos.length, "Parâmetros: sem valor, nada é mandado");
+  await digitar(s.page, "Toda despesa acima de", "3.000,00");
+  await clicar(s.page, "Guardar com a minha senha");
+  t = await textoTela(s.page);
+  at = s.api.estado.despesas.atos.pop();
+  ok(at && at.acao === "limite" && at.corpo.valor === "3.000,00" && /09\/02\/2027 de R\$ 5\.000,00 para R\$ 3\.000,00, por Pr\. Samuel Araújo/.test(t) && /Acima de R\$ 3\.000,00, vai a você/.test(t),
+    "Parâmetros: o Presidente muda, e a mudança entra no alto da lista", at && at.corpo);
+  await fechar(s, "Presidente parâmetros");
+
+  // ---- quem só vê o Financeiro da Geral (o Secretário Geral): a lista, sem a chave e sem o cartão ----
+  s = await abrir("soVer", "notebook", { agora: DIA09 });
+  await irRegras(s, "Tipos de entrada e saída", `${P}/tipos`);
+  t = await textoTela(s.page);
+  ok(/Luz conta de janeiro 41/.test(t) && !/Tipo novo/.test(t) && !(await s.page.$("#financeiroRaiz button.chave")), "tipos, quem só vê: a lista, sem chave nem cartão", t.slice(0, 300));
+  await fechar(s, "tipos só ver");
+
+  // ---- a tela 4 no celular (390 px) ----
+  s = await abrir("geral", "celular", { agora: DIA09 });
+  await irRegras(s, "Tipos de entrada e saída", `${P}/tipos`);
+  t = await textoTela(s.page);
+  ok(/Entradas Despesas 11 Tipo novo/.test(t) && /Luz conta de janeiro · 41 em 2027 Água conta de janeiro · 33 em 2027/.test(t) && /Tipo já usado não se apaga: desliga, e as despesas antigas ficam com ele\./.test(t),
+    "tipos celular: as pílulas, o cartão, a lista e o aviso curto", t.slice(0, 500));
+  await digitar(s.page, "Nome do tipo", "Dedetização");
+  await digitar(s.page, "Exemplo do detalhe", "a visita do mês");
+  await foto(s, "tipos-geral-390");
+  await chave(s.page, "Gás");
+  await digitar(s.page, "Por quê", "agora entra em “Manutenção da cozinha”");
+  t = await textoTela(s.page);
+  ok(/Desligar “Gás”\? 8 despesas em 2027/.test(t), "tipos celular: desligar abre o cartão com o motivo", t.slice(0, 300));
+  await foto(s, "tipos-desligar-390");
+  await irRegras(s, "Parâmetros", `${P}/limite`);
+  t = await textoTela(s.page);
+  ok(/Vai ao Presidente só ver/.test(t) && !/Como funciona/.test(t), "Parâmetros celular, a Geral: só o cartão, só ver", t.slice(0, 300));
+  await foto(s, "parametros-geral-390");
+  await fechar(s, "tipos geral celular");
+  s = await abrir("pres", "celular", { agora: DIA09 });
+  await irRegras(s, "Parâmetros", `${P}/limite`);
+  t = await textoTela(s.page);
+  ok(/Vai ao Presidente só o Presidente muda Toda despesa acima de/.test(t) && /Guardar com a minha senha/.test(t), "Parâmetros celular, o Presidente: o campo e o botão", t.slice(0, 300));
+  await foto(s, "tipos-pres-390");
+  await fechar(s, "Presidente parâmetros celular");
+
+  // ---- a área e a congregação: os tipos e os Parâmetros seguem "em construção" (o desenho só tem a Geral e o Presidente) ----
+  s = await abrir("areaDesp", "notebook", { agora: DIA16 });
+  await irRegras(s, "Parâmetros", `${P}/limite`);
+  ok(!pedidos(s.api, `${P}/limite`).length && !pedidos(s.api, `${P}/tipos`).length && !/Toda despesa acima de/.test(await textoTela(s.page)), "área: os Parâmetros das despesas não abrem");
+  await fechar(s, "área parâmetros");
 };

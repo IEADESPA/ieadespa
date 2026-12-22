@@ -344,7 +344,7 @@
   .desp :global(.campo .dinheiro > input) { padding-left: 33px; }
   .desp :global(.campo .dinheiro > input:focus) { padding-left: 32px; }
   .desp :global(.campo .dica) { font-size: 11.5px; color: var(--sv-suave); line-height: 1.35; }
-  .desp :global(.campo .erro-campo) { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #B91C1C; }
+  .desp :global(.erro-campo) { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #B91C1C; }
   /* a escolha entre cartões (r38Escolha) */
   .desp :global(.escolha) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .desp :global(.escolha button) { display: flex; align-items: flex-start; gap: 9px; padding: 8px 11px; border-radius: 10px; box-sizing: border-box; border: 1px solid var(--sv-campo-borda);

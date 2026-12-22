@@ -101,9 +101,9 @@
     <section class="car" aria-label="Desligar {t.nome}">
       <div class="car-topo"><h2>Desligar “{t.nome}”?</h2><span class="etq ouro">{quantas(n)}</span></div>
       <div class="corpo">
-        <p class="texto">“{t.nome}” deixa de aparecer na lista para as congregações.{#if n === 1} A despesa de {ano} continua com ele, no relatório e no contador.{:else if n > 1} As {n} despesas de {ano} continuam com ele, no relatório e no contador.{/if} Dá para ligar de novo quando quiser.</p>
+        <p class="texto">“{t.nome}” deixa de aparecer na lista para as congregações.{#if n === 1}{" "}A despesa de {ano} continua com ele, no relatório e no contador.{:else if n > 1}{" "}As {n} despesas de {ano} continuam com ele, no relatório e no contador.{/if} Dá para ligar de novo quando quiser.</p>
         <label class="campo"><span class="rot">Por quê<span class="obrig">*</span></span>
-          <input type="text" bind:value={motivo} maxlength={MAX_MOTIVO} autocomplete="off" class:erro={!!erro} /></label>
+          <input type="text" bind:value={motivo} oninput={() => (erro = "")} maxlength={MAX_MOTIVO} autocomplete="off" class:erro={!!erro} /></label>
         {#if erro}<span class="erro-campo" role="alert">{erro}</span>{/if}
         <div class="bts">
           <button type="button" class="bt-ouro" style:flex="1.4" style:height={celular ? undefined : "40px"} disabled={gravando} onclick={desligar}><Icone nome="check" tam={18} traco={2.2} />Desligar</button>
@@ -116,7 +116,7 @@
       <div class="car-topo"><h2>Tipo novo</h2></div>
       <div class="corpo">
         <label class="campo"><span class="rot">Nome do tipo<span class="obrig">*</span></span>
-          <input type="text" bind:value={nome} maxlength={MAX_NOME} autocomplete="off" class:erro={!!erro && !nome.trim()} /></label>
+          <input type="text" bind:value={nome} oninput={() => (erro = "")} maxlength={MAX_NOME} autocomplete="off" class:erro={!!erro && !nome.trim()} /></label>
         <label class="campo"><span class="rot">Exemplo do detalhe</span>
           <input type="text" bind:value={exemplo} maxlength={MAX_EXEMPLO} autocomplete="off" />
           {#if !celular}<span class="dica">aparece apagado no campo “O detalhe”, para ajudar quem cadastra</span>{/if}</label>
@@ -185,9 +185,10 @@
   .bts { display: flex; gap: 10px; }
   button.chave { border: 0; }
   button.chave:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
-  /* a tabela (.tab, .fila: os estilos comuns em Despesas.svelte): as colunas e a altura do desenho */
-  .tipos .fila { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.3fr) 66px 136px; min-height: 39px; }
-  .tipos .fila.cab { min-height: 38px; }
+  /* a tabela (.tab, .fila: os estilos comuns em Despesas.svelte): a altura do desenho e as colunas dele, ajustadas para "Material de escritório"
+     caber inteiro com o menu do sistema (mais largo que o do desenho) */
+  .tab.tipos .fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr) 60px 126px; min-height: 39px; }
+  .tab.tipos .fila.cab { min-height: 38px; }
   .tipo { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--sv-titulo); }
   .tipo :global(svg) { color: #0F766E; }
   .tipo > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

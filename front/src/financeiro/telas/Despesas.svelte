@@ -244,8 +244,9 @@
   /* o título da página (r18Tit) */
   .desp :global(.cab-pag) { display: flex; align-items: center; gap: 14px; }
   .desp :global(.cab-pag .textos) { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-  .desp :global(.cab-pag h1) { font-size: 22px; font-weight: 700; color: var(--sv-titulo); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .desp :global(.cab-pag p) { font-size: 13.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* com os botões ao lado, o título e a linha de baixo quebram, em vez de sair cortados */
+  .desp :global(.cab-pag h1) { font-size: 22px; font-weight: 700; color: var(--sv-titulo); line-height: 1.25; text-wrap: pretty; }
+  .desp :global(.cab-pag p) { font-size: 13.5px; line-height: 1.4; color: var(--sv-suave); text-wrap: pretty; }
   .desp :global(.cab-pag .acoes) { display: flex; gap: 10px; align-items: center; flex: none; }
   /* os números do alto (r16aNum) */
   .desp :global(.numeros) { display: grid; gap: 10px; }

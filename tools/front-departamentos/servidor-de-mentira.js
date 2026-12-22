@@ -28,12 +28,13 @@ const FORM = {
   2: [...CADASTRO, ...acoes(["jovensEvangelizados", "Jovens evangelizados"]), ...DINHEIRO],
   3: [...CADASTRO, ...acoes(["pessoasEvangelizadas", "Pessoas evangelizadas"]), ...DINHEIRO],
   4: [...CADASTRO, ...acoes(["pessoasEvangelizadas", "Pessoas evangelizadas"]), ...DINHEIRO],
-  5: [c("missionarios", "Missionários sustentados", "CONTAGEM", "ESTADO"), ...acoes(["pessoasEvangelizadas", "Pessoas evangelizadas"]), ...DINHEIRO],
-  6: [c("cestas", "Cestas entregues", "ACOES"), c("casasVisitadas", "Casas visitadas", "ACOES"), ...DINHEIRO.slice(2)],
+  5: [c("pessoasDiscipuladoI", "Pessoas no Discipulado I", "CONTAGEM", "ESTADO"), c("pessoasDiscipuladoII", "Pessoas no Discipulado II", "CONTAGEM", "ESTADO"), c("casasVisitadas", "Casas visitadas", "ACOES"), c("pessoasEvangelizadas", "Pessoas evangelizadas", "ACOES"),
+    c("cultosEvangelisticos", "Cultos evangelísticos", "ACOES"), ...DINHEIRO],
+  6: [c("cestas", "Cestas", "CONTAGEM"), c("saidaDeAlimentos", "Saída de Alimentos (KG)", "CONTAGEM"), ...DINHEIRO.slice(2)],
   7: [["alunosMatriculados", "Alunos matriculados", "ESTADO"], ["alunosPresentes", "Alunos presentes"], ["alunosAusentes", "Alunos ausentes"], ["visitantes", "Visitantes"], ["ebdsRealizadas", "EBDs realizadas"], ["alunosVisitados", "Alunos visitados"],
     ["biblias", "Bíblias"], ["revistas", "Revistas"]].map(([n, r, v]) => c(n, r, "CONTAGEM", v, "INTEIRO", { semanal: true })).concat([["acaoSocial", "Social"], ["acaoProEbd", "Ação Pró EBD"], ["acaoProIgreja", "Ação Pró Igreja"]]
     .map(([n, r]) => c(n, r, "ACOES", "FLUXO", "INTEIRO", { semanal: true })), [c("ofertas", "Ofertas", "FINANCEIRO", "FLUXO", "MOEDA")]),
-  8: [c("familias", "Famílias acompanhadas", "CONTAGEM", "ESTADO"), c("casasVisitadas", "Casas visitadas", "ACOES"), ...DINHEIRO]
+  8: [c("familiasCrentes", "Famílias Crentes", "CONTAGEM", "ESTADO"), c("familiasComMembrosNaoCrentes", "Famílias com Membros Não Crentes", "CONTAGEM", "ESTADO"), c("casasVisitadas", "Casas visitadas", "ACOES"), ...DINHEIRO]
 };
 const PCT = (percentual) => ({ mensalidade: 1000, tipo: "PERCENTUAL", percentual, valorPorContribuinte: null });
 const REGRAS = { 1: PCT(5000), 2: PCT(2500), 3: { mensalidade: 1000, tipo: "POR_CONTRIBUINTE", percentual: null, valorPorContribuinte: 500 }, 4: PCT(5000), 5: PCT(3000), 6: { mensalidade: 0, tipo: "TUDO_NO_LOCAL", percentual: null, valorPorContribuinte: null },
@@ -50,6 +51,7 @@ const PERFIS = {
   sara: { nome: "Sara Lima", cargo: "LOCAL", concessoes: [concessao("CONGREGACAO", 7, ["Vila Nova"])] },
   abel: { nome: "Pr. Abel Nunes", cargo: "LOCAL", concessoes: [concessao("CONGREGACAO", null, ["Vila Nova"])] },
   tiago: { nome: "Ev. Tiago Barros", cargo: "AREA", concessoes: [concessao("AREA", 2, naArea(2))] },
+  jonas: { nome: "Pr. Jonas Ribeiro", cargo: "AREA", concessoes: [concessao("AREA", null, naArea(2))] },
   daniel: { nome: "Pr. Daniel Rocha", cargo: "GERAL", concessoes: [concessao("DEPARTAMENTO", 2, "TODAS")] },
   miriam: { nome: "Miriam Costa", cargo: "SECRETARIA", concessoes: [concessao("GLOBAL", null, "TODAS")] },
   joao: { nome: "João da Silva", cargo: "SECRETARIA", concessoes: [concessao("GLOBAL", null, "TODAS")] }
@@ -122,6 +124,7 @@ const itemDe = (e, d, g, mes) => {
     lider: (d.id === 2 && g.id === 14) || (d.id * 7 + g.id) % 11 === 0 ? null : d.id === 2 && g.id === 12 ? "Lucas Moreira" : LIDERES[(d.id + g.id) % LIDERES.length], enviadoEm: v.enviadoEm, preenchidoPor: v.preenchidoNivel,
     total: v.conta ? v.conta.total : 0, paraGeral: v.conta ? v.conta.geral || 0 : 0, naoBate: Object.values(partes).some((s) => s === "NAO_BATE" || s === "FALTA"), acoes: Object.keys(R.acoesDe(meus, paraAsAcoes(v), lim, e.hoje)) } };
 };
+const comLembrete = (e, x, mes) => ({ ...x.item, rascunho: rascunhoDe(e, x.d, x.r, mes), podeLembrar: !!x.item.lider && x.item.lider !== PERFIS[e.perfil].nome && x.meus[0].papel !== "VE" && R.podeLembrar(x.r || vazio(), x.lim, e.hoje) });
 function alcance(e, q, mes) {
   const lista = [];
   for (const d of DEPS) for (const g of CONGS) {
@@ -134,6 +137,13 @@ function alcance(e, q, mes) {
 }
 const contar = (itens) => ({ de: itens.length, enviados: itens.filter((x) => x.situacao !== "RASCUNHO").length, rascunhos: itens.filter((x) => x.comecou && x.situacao === "RASCUNHO").length, naoComecaram: itens.filter((x) => !x.comecou).length,
   semLider: itens.filter((x) => !x.lider).length, aceitos: itens.filter((x) => x.situacao === "ACEITO").length, naoBatem: itens.filter((x) => x.naoBate).length, paraGeral: itens.reduce((s, x) => s + x.paraGeral, 0) });
+/** o que falta num rascunho, pela regra de verdade (depPainelDb.rascunhos soma o mesmo no banco) */
+const rascunhoDe = (e, d, r, mes) => {
+  if (!r || r.status !== "RASCUNHO") return null;
+  const soma = (grupo) => e.forms[d.id].filter((x) => x.grupo === grupo).reduce((s, x) => s + (r.valores[x.nome] || 0), 0), g = e.regras[d.id];
+  return R.faltaNoRascunho({ porDomingo: e.forms[d.id].some((x) => x.semanal), domingos: Object.keys(r.domingos).length, temAcoes: e.forms[d.id].some((x) => x.grupo === "ACOES"), acoes: soma("ACOES"), dinheiro: soma("FINANCEIRO"), naConta: r.naConta, rateio: g && g.tipo,
+    comprovantes: r.comprovantes.length }, `${mes}-01`);
+};
 const porGrupo = (itens, id, nome) => [...new Set(itens.map(id))].map((k) => ({ id: k, nome: nome(itens.find((x) => id(x) === k)), ...contar(itens.filter((x) => id(x) === k)) }));
 
 function relatorio(e, dep, cong, mes) {
@@ -267,7 +277,8 @@ function responder(e, metodo, url, corpo) {
     if (acao === "painel") {
       const a = alcance(e, q, mes), itens = a.lista.map((x) => x.item), lim = limitesDe(e, mes);
       return { corpo: { sucesso: true, hoje: e.hoje, mes, papel: [...R.PAPEIS, "VE"].find((p) => a.lista.some((x) => x.meus[0].papel === p)) || null, limites: lim, vezDe: R.vezDePreencher(lim, e.hoje), departamentos: a.departamentos, congregacoes: a.congregacoes,
-        numeros: contar(itens), porDepartamento: porGrupo(itens, (x) => x.departamento, (x) => x.sigla), porArea: porGrupo(itens, (x) => x.areaId, (x) => x.area), ...(q.itens ? { itens } : {}) } };
+        numeros: contar(itens), porDepartamento: porGrupo(itens, (x) => x.departamento, (x) => x.sigla), porArea: porGrupo(itens, (x) => x.areaId, (x) => x.area), pessoas: a.departamentos.length === 1 && a.departamentos[0].tipo === "DEPARTAMENTO" ? a.lista.reduce((s, x) => s + Object.values(contagens(x.d.id, x.g.id)).reduce((t, v) => t + v, 0), 0) : null,
+        ...(q.itens ? { itens: a.lista.map((x) => comLembrete(e, x, mes)) } : {}) } };
     }
     if (acao === "relatorio") { const r = relatorio(e, Number(q.departamento), Number(q.congregacao), q.mes); return r ? { corpo: r } : nao("Registro não encontrado.", 404); }
     if (acao === "foto") return { corpo: { sucesso: true, url: "/icons/icon-192.png" } };
@@ -280,6 +291,12 @@ function responder(e, metodo, url, corpo) {
     const itens = fila(e, corpo, corpo.mes).itens.filter((x) => x.acao === "ACEITAR" && !x.pontos.length);
     for (const i of itens) { const r = e.relatorios.get(chaveDe(i.departamento, i.congregacao, corpo.mes)); r.status = "ACEITO"; r.trilha.push({ nivel: "SECRETARIA", acao: "ACEITOU", comentario: null, quando: utc(e.hoje, "15:48"), quem: PERFIS[e.perfil].nome, correcoes: [] }); }
     return { corpo: { sucesso: true, aceitos: itens.length, mensagem: itens.length === 1 ? "1 relatório aceito." : `${itens.length} relatórios aceitos.` } };
+  }
+  if (acao === "lembrar") {
+    const x = itemDe(e, DEPS[corpo.departamento - 1], CONGS[corpo.congregacao - 1], corpo.mes), k = JSON.stringify(corpo), antes = (e.lembrados = e.lembrados || new Set()).has(k);
+    if (!comLembrete(e, x, corpo.mes).podeLembrar) return nao("Este relatório não espera mais o líder local.", 409);
+    e.lembrados.add(k);
+    return { corpo: { sucesso: true, mensagem: antes ? `${x.item.lider} já recebeu o lembrete hoje.` : `Lembrete enviado: ${x.item.lider}.` } };
   }
   return gravar(e, acao, corpo || {});
 }

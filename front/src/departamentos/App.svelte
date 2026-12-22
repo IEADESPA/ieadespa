@@ -6,6 +6,7 @@
   import EmConstrucao from "../comum/EmConstrucao.svelte";
   import Estado from "../comum/Estado.svelte";
   import { nav, ir, voltar, base, lerBase, escopo, mes, hojeAqui, type ChaveMenu } from "./estado.svelte";
+  import Painel from "./telas/Painel.svelte";
   import Conferir from "./telas/Conferir.svelte";
   import Relatorio from "./telas/Relatorio.svelte";
 
@@ -39,6 +40,7 @@
     {:else}
       {#key chaveTela}
         {#if nav.rota.tela === "relatorio"}<Relatorio departamento={nav.rota.departamento} congregacao={nav.rota.congregacao} celular={tela.celular} {ontitulo} />
+        {:else if nav.rota.tela === "painel"}<Painel departamento={nav.rota.departamento ?? null} area={nav.rota.area ?? null} celular={tela.celular} {ontitulo} />
         {:else if nav.rota.tela === "conferir"}<Conferir celular={tela.celular} {ontitulo} />
         {:else}<EmConstrucao titulo={ROTULOS[nav.rota.tela]} texto="Esta parte ainda vai ser construída, na ordem do desenho aprovado." />{/if}
       {/key}

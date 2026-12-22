@@ -1,4 +1,4 @@
-// shared/depPainelDb.js (#194, 22/12/2026) — os relatórios dos departamentos EM CONJUNTO: o painel do mês, a fila de quem confere, o aceite em lote, o
+// shared/depPainelDb.js (#194, 22/12/2026) — os relatórios dos departamentos EM CONJUNTO: o painel do mês e o lembrete, a fila de quem confere, o aceite em lote, o
 // consolidado e o mês a mês. Quem vê o quê sai dos papéis (depRelatorios.papeisDe): cada par departamento × congregação é conferido aqui, um por um, e o
 // banco só lê esses pares.
 const { sql } = require("./db");
@@ -8,6 +8,8 @@ const D = require("./depDinheiro");
 const R = require("./depRelatorios");
 const C = require("./depConsolidado");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
+const { CAMPOS_AUTOMATICOS_AFILIACAO } = require("./relatoriosDepartamentais");
+const { criarNotificacao } = require("./notificacoes");
 const { anoEMes, prazoDoBanco, valorDoBanco } = require("./depFichaDb");
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
@@ -29,7 +31,7 @@ async function alcance(pedir, papeis, { departamento = null, area = null, congre
       if ((congregacao && cong.id !== congregacao) || (area && cong.areaId !== area)) continue;
       const meus = R.papeisNoRelatorio(papeis, { departamentoId: x.DepartamentoId, congregacaoNome: y.Nome });
       if (!meus.length) continue;
-      const dep = { id: Number(x.DepartamentoId), nome: x.Nome, sigla: x.Sigla, tipo: x.Tipo };
+      const dep = { id: Number(x.DepartamentoId), nome: x.Nome, sigla: R.siglaNaTela(x.Sigla, x.Nome), tipo: x.Tipo };
       departamentos.set(dep.id, dep);
       congregacoes.set(cong.id, cong);
       pares.set(chaveDe(dep.id, cong.id), { dep, cong, papeis: meus });
@@ -68,14 +70,36 @@ async function doMes(pedir, a, mes, { travar = false } = {}) {
 }
 const VAZIO = { status: "RASCUNHO", preenchidoNivel: null, devolvidoAte: null, naoBate: false };
 
-/** quem é o líder local de cada par (o cargo vago aparece na tela); só o nome */
+/** quem são os líderes locais de cada par (o cargo vago aparece na tela): Map "dep/cong" → [{ id, nome }] */
 async function lideresLocais(pedir, a, hoje) {
   const r = await pedir().input("pares", sql.NVarChar(sql.MAX), a.json).input("hoje", sql.Date, hoje).query(`
-    SELECT l.DepartamentoId, l.EscopoId, MIN(m.Nome) AS Nome FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
+    SELECT DISTINCT l.DepartamentoId, l.EscopoId, m.MembroId, m.Nome FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
     JOIN OPENJSON(@pares) WITH (d INT, c INT) e ON e.d = l.DepartamentoId AND e.c = l.EscopoId
     WHERE l.EscopoTipo = N'CONGREGACAO' AND p.Nivel = N'CONGREGACAO' AND m.Status = 'ATIVO' AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje)
-      AND (',' + p.Permissoes + ',') LIKE N'%,relatorios_departamentais,%' GROUP BY l.DepartamentoId, l.EscopoId`);
-  return new Map(r.recordset.map((x) => [chaveDe(x.DepartamentoId, x.EscopoId), x.Nome]));
+      AND (',' + p.Permissoes + ',') LIKE N'%,relatorios_departamentais,%' ORDER BY m.Nome`);
+  const mapa = new Map();
+  for (const x of r.recordset) { const k = chaveDe(x.DepartamentoId, x.EscopoId); mapa.set(k, [...(mapa.get(k) || []), { id: Number(x.MembroId), nome: x.Nome }]); }
+  return mapa;
+}
+
+/** o que ainda falta em cada rascunho do mês: Map id do relatório → { domingos, semAcoes, semFoto } */
+async function rascunhos(pedir, a, mes) {
+  const { ano, numero } = anoEMes(mes);
+  const r = await pedir().input("pares", sql.NVarChar(sql.MAX), a.json).input("mes", sql.Date, mes).input("ano", sql.Int, ano).input("m", sql.Int, numero).query(`
+    SELECT r.RelatorioDepartamentalId AS id, MAX(CAST(c.PermiteSemanal AS INT)) AS porDomingo, COUNT(DISTINCT v.NumeroDomingo) AS domingos, MAX(CASE WHEN c.Grupo = N'ACOES' THEN 1 ELSE 0 END) AS temAcoes,
+           SUM(CASE WHEN c.Grupo = N'ACOES' THEN v.Valor ELSE 0 END) AS acoes, SUM(CASE WHEN c.Grupo = N'FINANCEIRO' THEN v.Valor ELSE 0 END) AS dinheiro, MAX(CAST(r.NaContaDaIgreja AS INT)) AS naConta,
+           (SELECT TOP 1 g.Tipo FROM DepRegrasRateio g WHERE g.DepartamentoId = r.DepartamentoId AND g.ValeDesde <= @mes ORDER BY g.ValeDesde DESC) AS rateio,
+           (SELECT COUNT(*) FROM DepComprovantes k WHERE k.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND k.Situacao <> 'SUBSTITUIDO') AS comprovantes
+    FROM RelatoriosDepartamentais r ${PARES} JOIN CamposFormularioDepartamental c ON c.SchemaRelatorioId = r.SchemaRelatorioId
+    LEFT JOIN ValoresCampoRelatorioDepartamental v ON v.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND v.CampoFormularioId = c.CampoFormularioId
+    WHERE r.AnoReferencia = @ano AND r.MesReferencia = @m AND r.Status = N'RASCUNHO' GROUP BY r.RelatorioDepartamentalId, r.DepartamentoId`);
+  return new Map(r.recordset.map((x) => [Number(x.id), R.faltaNoRascunho(x, mes)]));
+}
+/** quantas pessoas o departamento reúne, hoje, nas congregações do alcance (só com um departamento à vista; secretaria não reúne pessoas) */
+async function pessoasDoCadastro(pedir, a) {
+  if (a.departamentos.length !== 1 || a.departamentos[0].tipo !== "DEPARTAMENTO") return null;
+  return Number((await pedir().input("pares", sql.NVarChar(sql.MAX), a.json).query(`SELECT COUNT(*) AS n FROM MembroReferencia m JOIN OPENJSON(@pares) WITH (d INT, c INT) e ON e.d = m.DepartamentoId AND e.c = m.CongregacaoId
+    WHERE m.Status = 'ATIVO' AND m.SituacaoMembro IN (${Object.values(CAMPOS_AUTOMATICOS_AFILIACAO).map((s) => `N'${s}'`).join(", ")})`)).recordset[0].n);
 }
 
 const contar = (itens) => ({ de: itens.length, enviados: itens.filter((x) => x.situacao !== "RASCUNHO").length, rascunhos: itens.filter((x) => x.comecou && x.situacao === "RASCUNHO").length,
@@ -87,21 +111,43 @@ function porGrupo(itens, id, nome) {
   return [...g.values()].map(({ lista, ...x }) => ({ ...x, ...contar(lista) }));
 }
 
+const podeLembrarPor = (papeis, r, lim, hoje) => papeis.some((p) => p.papel !== "VE") && R.podeLembrar(r, lim, hoje);
 /** o painel do mês: quem mandou, quem falta e o prazo. `itens`: um por relatório (a tela pede quando vai mostrar a lista) */
-async function painel(pool, papeis, mes, { comItens = false, ...filtros } = {}) {
+async function painel(pool, papeis, mes, { comItens = false, por = null, ...filtros } = {}) {
   const pedir = () => pool.request();
   const a = await alcance(pedir, papeis, filtros);
   const { mapa, lim, hoje } = await doMes(pedir, a, mes);
-  const lideres = await lideresLocais(pedir, a, hoje);
+  const lideres = await lideresLocais(pedir, a, hoje), falta = comItens ? await rascunhos(pedir, a, mes) : new Map();
   const itens = [...a.pares].map(([k, p]) => {
-    const r = mapa.get(k) || VAZIO;
+    const r = mapa.get(k) || VAZIO, lider = lideres.get(k) || [];
     return { departamento: p.dep.id, sigla: p.dep.sigla, congregacao: p.cong.id, congregacaoNome: p.cong.nome, areaId: p.cong.areaId, area: p.cong.area, comecou: mapa.has(k),
-      situacao: R.situacaoEfetiva(r, lim, hoje), lider: lideres.get(k) || null, enviadoEm: r.enviadoEm || null, preenchidoPor: r.preenchidoNivel, total: r.conta ? r.conta.total : 0,
-      paraGeral: r.conta ? r.conta.GERAL : 0, naoBate: r.naoBate, acoes: Object.keys(R.acoesDe(p.papeis, r, lim, hoje)) };
+      situacao: R.situacaoEfetiva(r, lim, hoje), lider: lider.length ? lider[0].nome : null, enviadoEm: r.enviadoEm || null, preenchidoPor: r.preenchidoNivel, total: r.conta ? r.conta.total : 0,
+      paraGeral: r.conta ? r.conta.GERAL : 0, naoBate: r.naoBate, acoes: Object.keys(R.acoesDe(p.papeis, r, lim, hoje)),
+      rascunho: falta.get(r.id) || null, podeLembrar: podeLembrarPor(p.papeis, r, lim, hoje) && lider.some((x) => x.id !== por) };
   });
   const papel = [...R.PAPEIS, "VE"].find((x) => [...a.pares.values()].some((p) => p.papeis[0].papel === x)) || null;   // o mais alto de quem pergunta: a tela escolhe o painel
-  return { sucesso: true, hoje, mes: mes.slice(0, 7), papel, limites: lim, vezDe: R.vezDePreencher(lim, hoje), departamentos: a.departamentos, congregacoes: a.congregacoes, numeros: contar(itens),
+  return { sucesso: true, hoje, mes: mes.slice(0, 7), papel, limites: lim, vezDe: R.vezDePreencher(lim, hoje), departamentos: a.departamentos, congregacoes: a.congregacoes, numeros: contar(itens), pessoas: await pessoasDoCadastro(pedir, a),
     porDepartamento: porGrupo(itens, (x) => x.departamento, (x) => x.sigla), porArea: porGrupo(itens, (x) => x.areaId, (x) => x.area), ...(comItens ? { itens } : {}) };
+}
+
+/** lembrar o líder local de que o relatório do mês falta: o aviso vai ao sino dele, um por dia */
+async function lembrar(pool, papeis, { departamentoId, congregacaoId, mes }, { por, avisar = criarNotificacao }) {
+  const pedir = () => pool.request(), a = await alcance(pedir, papeis, { departamento: departamentoId, congregacao: congregacaoId });
+  const k = chaveDe(departamentoId, congregacaoId), p = a.pares.get(k);
+  if (!p) return { sucesso: false, naoExiste: true };
+  const { mapa, lim, hoje } = await doMes(pedir, a, mes);
+  if (!podeLembrarPor(p.papeis, mapa.get(k) || VAZIO, lim, hoje)) return { sucesso: false, conflito: true, mensagem: "Este relatório não espera mais o líder local." };
+  const lideres = ((await lideresLocais(pedir, a, hoje)).get(k) || []).filter((x) => x.id !== por);
+  if (!lideres.length) return { sucesso: false, conflito: true, mensagem: "Este departamento está sem líder local." };
+  let novos = 0;
+  for (const x of lideres) {
+    const r = await avisar(pool, { regraChave: "DEP_LEMBRAR_RELATORIO", destinatarioMembroId: x.id, titulo: `O relatório de ${L.nomeDoMes(mes)} ainda não foi enviado`,
+      mensagem: `${p.dep.sigla} · ${p.cong.nome}: o prazo do local vai até ${lim.local.slice(8)}/${lim.local.slice(5, 7)}. Abra Departamentos, no menu, complete e envie.`,
+      categoria: "SECRETARIA", referenciaTabela: `DepLembrete:${k}/${mes.slice(0, 7)}`, referenciaId: Number(hoje.replaceAll("-", "")) });
+    if (r && r.criada) novos += 1;
+  }
+  const nomes = lideres.map((x) => x.nome).join(" e ");
+  return { sucesso: true, mensagem: novos ? `Lembrete enviado: ${nomes}.` : `${nomes} já recebeu o lembrete hoje.` };
 }
 
 // ---- a fila de quem confere ----
@@ -222,4 +268,4 @@ async function meses(pool, papeis, ate, filtros) {
   return { sucesso: true, nivel, departamentos: a.departamentos, congregacoes: a.congregacoes, de: a.pares.size, meses: lista };
 }
 
-module.exports = { alcance, painel, fila, aceitarEmLote, consolidado, meses };
+module.exports = { alcance, painel, lembrar, fila, aceitarEmLote, consolidado, meses };

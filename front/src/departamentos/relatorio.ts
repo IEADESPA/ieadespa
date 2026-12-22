@@ -83,14 +83,14 @@ export function passosDaConta(campos: readonly CampoDoMes[], valores: Readonly<R
 export type EstadoDoPasso = "feito" | "agora" | "depois";
 export interface PassoDoCaminho { readonly rotulo: string; readonly nota: string; readonly estado: EstadoDoPasso }
 const ORDEM: readonly Papel[] = ["LOCAL", "AREA", "GERAL", "SECRETARIA"];
+export const PASSOS: readonly string[] = ["O local preenche e envia", "A área confere e pode corrigir", "A Geral do departamento confirma ou corrige", "A Secretaria Geral confere", "Aceito: ninguém muda mais"];
 /** os 5 passos do relatório, com o dia de cada um e onde ele está agora */
 export function caminho(r: Pick<RelatorioDoMes, "limites" | "situacao" | "vezDe" | "preenchidoPor" | "enviadoEm" | "devolvidoAte">): PassoDoCaminho[] {
   const L: Limites = r.limites, dias: Record<Papel, string> = { LOCAL: L.local, AREA: L.area, GERAL: L.geral, SECRETARIA: L.secretaria };
   const quem = r.situacao === "RASCUNHO" ? r.vezDe ?? "LOCAL" : r.situacao === "NA_AREA" ? "AREA" : r.situacao === "NA_GERAL" || r.situacao === "DEVOLVIDO" ? "GERAL" : "SECRETARIA";
   const agora = r.situacao === "ACEITO" ? 4 : ORDEM.indexOf(quem), preencheu = ORDEM.indexOf(r.situacao === "RASCUNHO" ? quem : r.preenchidoPor ?? "LOCAL");
-  const rotulos = ["O local preenche e envia", "A área confere e pode corrigir", "A Geral do departamento confirma ou corrige", "A Secretaria Geral confere", "Aceito: ninguém muda mais"];
   const preenche: Record<Papel, string> = { LOCAL: "O local preenche e envia", AREA: "A área preenche", GERAL: "A Geral do departamento preenche", SECRETARIA: "A Secretaria Geral preenche" };
-  return rotulos.map((rotulo, i) => {
+  return PASSOS.map((rotulo, i) => {
     const papel = ORDEM[i], estado: EstadoDoPasso = i < agora || (i === 4 && agora === 4) ? "feito" : i === agora ? "agora" : "depois";
     if (!papel) return { rotulo, nota: "", estado };
     if (i < preencheu) return { rotulo: i === 0 ? "O local" : rotulo, nota: i === 0 ? "não mandou" : "", estado: "depois" };

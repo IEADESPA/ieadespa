@@ -8,6 +8,7 @@
 --
 -- 1. DepComprovantes. Valor vazio = cobre o que falta da conta (só um assim por parte, esperando).
 -- 2. FinCentrosCusto: um centro por departamento e congregação.
+-- 3. NotificacaoRegras: os dois avisos dos relatórios (o comprovante que não bate e o "Lembrar" do painel).
 --
 -- Idempotente. PLANO DE VOLTA: reverter o código por pull request; a 222 FICA (só acrescenta). O dinheiro já conferido continua no livro do centro; o dos
 -- centros locais só não aparece no "quanto é dos departamentos" do código de antes (finCentrosDb.dosDepartamentos somava só os gerais): antes de voltar,
@@ -20,7 +21,7 @@ IF EXISTS (SELECT 1 FROM dbo.DepComprovantes)
     THROW 50222, N'A volta da 222 parou sem mexer em nada: já há comprovante dos departamentos.', 1;
 DROP TABLE dbo.DepComprovantes;
 DROP INDEX UX_FinCentrosCusto_DepartamentoLocal ON dbo.FinCentrosCusto;
-DELETE FROM dbo.NotificacaoRegras WHERE Chave = N'DEP_COMPROVANTE_NAO_BATE' AND NOT EXISTS (SELECT 1 FROM dbo.Notificacoes WHERE RegraChave = N'DEP_COMPROVANTE_NAO_BATE');
+DELETE g FROM dbo.NotificacaoRegras g WHERE g.Chave IN (N'DEP_COMPROVANTE_NAO_BATE', N'DEP_LEMBRAR_RELATORIO') AND NOT EXISTS (SELECT 1 FROM dbo.Notificacoes n WHERE n.RegraChave = g.Chave);
 COMMIT TRANSACTION;
 VOLTA-222 */
 -- ============================================================
@@ -76,4 +77,9 @@ GO
 IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'DEP_COMPROVANTE_NAO_BATE')
     INSERT INTO dbo.NotificacaoRegras (Chave, Titulo, Categoria, PermissaoAlvo, NivelAlvo, CanalEmail, Obrigatoria)
     VALUES (N'DEP_COMPROVANTE_NAO_BATE', N'O comprovante do departamento não bate com a conta', N'FINANCEIRO', N'relatorios_departamentais', NULL, 0, 1);
+GO
+-- o "Lembrar" do painel do mês (r39-painel): vai ao líder local que ainda não enviou
+IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'DEP_LEMBRAR_RELATORIO')
+    INSERT INTO dbo.NotificacaoRegras (Chave, Titulo, Categoria, PermissaoAlvo, NivelAlvo, CanalEmail, Obrigatoria)
+    VALUES (N'DEP_LEMBRAR_RELATORIO', N'O relatório do departamento ainda não foi enviado', N'SECRETARIA', N'relatorios_departamentais', NULL, 0, 1);
 GO

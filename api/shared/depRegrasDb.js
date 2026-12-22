@@ -36,7 +36,7 @@ async function ler(pool, papeis) {
   return { sucesso: true, editar: papeis.some((p) => p.papel === "SECRETARIA"), prazos: prazos.map(prazoDoBanco).map((p) => ({ ...p, valeDesde: p.valeDesde.slice(0, 7) })),
     departamentos: deps.filter((d) => alcanca(Number(d.DepartamentoId))).map((d) => {
       const lista = versoes.filter((v) => v.DepartamentoId === d.DepartamentoId).map((v) => ({ id: v.SchemaRelatorioId, valeDesde: iso(v.DataVigenciaInicio) }));
-      return { id: Number(d.DepartamentoId), nome: d.Nome, sigla: d.Sigla, tipo: d.Tipo, formulario: versao(R.vigente(lista, agora), d), depois: versao(lista.find((v) => v.valeDesde > agora), d) || null,
+      return { id: Number(d.DepartamentoId), nome: d.Nome, sigla: R.siglaNaTela(d.Sigla, d.Nome), tipo: d.Tipo, formulario: versao(R.vigente(lista, agora), d), depois: versao(lista.find((v) => v.valeDesde > agora), d) || null,
         rateios: regras.filter((r) => r.DepartamentoId === d.DepartamentoId).map(regraDoBanco).map((r) => ({ ...r, valeDesde: r.valeDesde.slice(0, 7), texto: D.textoDaRegra(r) })) };
     }) };
 }

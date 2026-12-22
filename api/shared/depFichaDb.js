@@ -74,7 +74,7 @@ async function ler(pedir, { departamentoId, congregacaoId, mes }, { travar = fal
       WHERE p.RelatorioDepartamentalId = @rel ORDER BY x.CorrecaoId;` : ""}`)).recordsets;
   if (!lugar.length || !prazos.length) return null;
   const x = lugar[0], r = rel[0];
-  const f = { departamentoId, congregacaoId, mes, departamento: { id: departamentoId, nome: x.DepNome, sigla: x.Sigla, tipo: x.Tipo }, congregacaoNome: x.CongNome,
+  const f = { departamentoId, congregacaoId, mes, departamento: { id: departamentoId, nome: x.DepNome, sigla: R.siglaNaTela(x.Sigla, x.DepNome), tipo: x.Tipo }, congregacaoNome: x.CongNome,
     area: x.AreaId === null ? null : { id: Number(x.AreaId), nome: x.Area }, schemaId: Number(x.SchemaId), prazo: prazoDoBanco(prazos[0]), regra: regraDoBanco(regras[0]),
     campos: campos.map((c) => campoDoBanco(c, x.Tipo)), relatorioId: r ? Number(r.RelatorioDepartamentalId) : null, status: r ? r.Status : "RASCUNHO",
     preenchidoNivel: r ? r.PreenchidoNivel : null, naContaDaIgreja: !!(r && r.NaContaDaIgreja), devolvidoAte: r ? iso(r.DevolvidoAte) : null, enviadoEm: r ? r.DataEnvio : null,

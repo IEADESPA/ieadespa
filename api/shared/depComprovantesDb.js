@@ -22,6 +22,8 @@ const conflito = (mensagem) => nao(mensagem, { conflito: true });
 const NAO_EXISTE = nao("", { naoExiste: true });
 const RX_ARQUIVO = /^ccm-\d{10,16}-[a-z0-9]{1,16}$/;
 const mesDoRelatorio = (x) => `${x.AnoReferencia}-${String(x.MesReferencia).padStart(2, "0")}-01`;
+/** o departamento nos textos: a sigla que as telas mostram */
+const doDep = (x) => R.siglaNaTela(x.Sigla, x.DepNome);
 const parteDe = (x) => L.centavosDoBanco(x.Destino === "GERAL" ? x.ValorParaGeral : x.NaContaDaIgreja ? x.ValorParaLocal : 0) || 0;
 
 const COLUNAS = `k.ComprovanteId, k.RelatorioDepartamentalId, k.Destino, k.Situacao, k.Valor, k.ValorVisto, k.Motivo, k.ArquivoNome, k.ArquivoTipo, k.Arquivo, k.MovimentoId, k.EnviadoEm, k.ConferidoEm,
@@ -35,7 +37,7 @@ function porParte(linhas) {
   for (const x of linhas) {
     const k = `${x.RelatorioDepartamentalId}/${x.Destino}`;
     if (!partes.has(k)) {
-      partes.set(k, { mes: mesDoRelatorio(x).slice(0, 7), destino: x.Destino, departamento: { id: Number(x.DepartamentoId), nome: x.DepNome, sigla: x.Sigla },
+      partes.set(k, { mes: mesDoRelatorio(x).slice(0, 7), destino: x.Destino, departamento: { id: Number(x.DepartamentoId), nome: x.DepNome, sigla: doDep(x) },
         congregacao: { id: Number(x.CongregacaoId), nome: x.CongNome }, total: L.centavosDoBanco(x.TotalDoMes) || 0, parte: parteDe(x), comprovantes: [] });
     }
     partes.get(k).comprovantes.push({ id: Number(x.ComprovanteId), situacao: x.Situacao, valor: L.centavosDoBanco(x.Valor), valorVisto: L.centavosDoBanco(x.ValorVisto), motivo: x.Motivo,
@@ -92,7 +94,7 @@ async function centroDaParte(pedir, x) {
   if (achado || !local) return achado ? Number(achado.CentroCustoId) : null;
   // o centro do departamento nesta congregação nasce agora (a trava do fechamento, já pega, põe em fila as duas Tesourarias que chegarem juntas)
   const r = await pedir().input("d", sql.Int, x.DepartamentoId).input("c", sql.Int, x.CongregacaoId).input("cod", sql.NVarChar(30), `DEP_${x.DepartamentoId}_C_${x.CongregacaoId}`)
-    .input("nome", sql.NVarChar(150), `${x.DepNome} · ${x.CongNome}`.slice(0, 150)).input("tipo", sql.NVarChar(20), x.DepTipo === "DEPARTAMENTO" ? "DEPARTAMENTO" : "SECRETARIA").query(`
+    .input("nome", sql.NVarChar(150), `${doDep(x)} · ${x.CongNome}`.slice(0, 150)).input("tipo", sql.NVarChar(20), x.DepTipo === "DEPARTAMENTO" ? "DEPARTAMENTO" : "SECRETARIA").query(`
       INSERT INTO FinCentrosCusto (Codigo, Nome, Tipo, CongregacaoId, DepartamentoId) OUTPUT INSERTED.CentroCustoId VALUES (@cod, @nome, @tipo, @c, @d)`);
   return Number(r.recordset[0].CentroCustoId);
 }
@@ -129,7 +131,7 @@ async function conferir(pool, { id, por }) {
     await registrarAuditoriaNaTransacao(t, { tabela: "FinMovimentosCentro", registroId: Number(r.recordset[0].MovimentoId), acao: "FIN_CENTRO_COMPROVANTE_DEPARTAMENTO", usuarioId: por,
       dadosDepois: { centro, dia: hoje, relatorio: Number(p.este.RelatorioDepartamentalId), comprovantes: v.itens } });
     ok = true;
-    return { sucesso: true, mensagem: `Conferido: R$ ${L.reais(p.parte.parte)} no centro de custo ${p.este.Destino === "GERAL" ? `de ${p.este.DepNome}` : `de ${p.este.DepNome} em ${p.este.CongNome}`}.` };
+    return { sucesso: true, mensagem: `Conferido: R$ ${L.reais(p.parte.parte)} no centro de custo ${p.este.Destino === "GERAL" ? `de ${doDep(p.este)}` : `de ${doDep(p.este)} em ${p.este.CongNome}`}.` };
   } finally {
     await fecharTransacao(t, ok);
   }
@@ -170,7 +172,7 @@ async function naoBate(pool, { id, dados, por, avisar = criarNotificacao }) {
     await fecharTransacao(t, ok);
   }
   const x = p.este;
-  const texto = `O comprovante de ${L.nomeDoMes(mesDoRelatorio(x))} (${x.DepNome}, ${x.CongNome}) não bate: na foto, R$ ${L.reais(visto)}; na conta, R$ ${L.reais(p.parte.parte)}. ${motivo}`;
+  const texto = `O comprovante de ${L.nomeDoMes(mesDoRelatorio(x))} (${doDep(x)}, ${x.CongNome}) não bate: na foto, R$ ${L.reais(visto)}; na conta, R$ ${L.reais(p.parte.parte)}. ${motivo}`;
   // o aviso é um por passo: a mesma foto que volta a não bater avisa de novo
   let avisados = 0;
   try {

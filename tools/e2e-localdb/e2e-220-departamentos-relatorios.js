@@ -212,6 +212,10 @@ const estado = (r) => ({ s: r.status, m: r.body && r.body.mensagem, sit: r.body 
   for (const t of ["local", "area", "geral", "pastor"]) ok((await rateio(TOK[t], { departamento: UMA, tipo: "TUDO_NO_LOCAL" })).status === 403, `${t} não cadastra o rateio`);
   r = await rateio(TOK.secretaria, { departamento: UMA, mensalidade: "10,00", tipo: "PERCENTUAL", percentual: "25" });
   ok(r.status === 200 && r.body.valeDesde === J, "a Secretaria Geral cadastra a mensalidade e o rateio", r.body);
+  const itemDo = async (t, d, c, mes) => (await GET(H, "painel", t, { mes, itens: 1 })).body.itens.find((i) => i.departamento === d && i.congregacao === c);
+  r = await itemDo(TOK.dirigente, UMA, c1, J);
+  ok(r.comecou && JSON.stringify(r.rascunho) === JSON.stringify({ domingos: null, semAcoes: false, semFoto: true }) && r.podeLembrar === false, "o painel diz o que falta no rascunho: a foto; e em janeiro ainda não se lembra ninguém", r);
+  ok((await itemDo(TOK.dirigente, UCA, c1, J)).rascunho === null, "o que ninguém começou não tem rascunho");
   r = await rateio(TOK.secretaria, { departamento: UCA, mensalidade: "5,00", tipo: "POR_CONTRIBUINTE", valorPorContribuinte: "2,00" });
   ok(r.status === 200, "o rateio por contribuinte", r.body);
   r = await rateio(TOK.secretaria, { departamento: EBD, tipo: "TUDO_NO_LOCAL" });
@@ -400,11 +404,30 @@ const estado = (r) => ({ s: r.status, m: r.body && r.body.mensagem, sit: r.body 
   ok(r.status === 200 && r.body.numeros.de === 2 && r.body.itens.every((i) => [c1, c2].includes(i.congregacao) && i.departamento === UMA) && r.body.itens.find((i) => i.congregacao === c1).lider === "Lia Local E2E194"
     && r.body.numeros.semLider === 1, "o painel da área: as 2 congregações dela, só o departamento dela, e o cargo vago", r.body.numeros);
   ok(r.body.papel === "AREA", "o painel diz o papel de quem vê: a área", r.body.papel);
+  ok(r.body.pessoas === 4, "o painel de um departamento conta as pessoas do cadastro", r.body.pessoas);
   r = await GET(H, "painel", TOK.dirigente, { mes: F, itens: 1 });
   ok(r.body.papel === "LOCAL", "o dirigente é do local", r.body.papel);
   ok(r.body.numeros.de === oito && r.body.itens.every((i) => i.congregacao === c1), "o dirigente vê os 8 da congregação dele", r.body.numeros);
   r = await GET(H, "painel", TOK.secretaria, { mes: F });
   ok(r.status === 200 && r.body.numeros.de === r.body.departamentos.length * r.body.congregacoes.length && r.body.porDepartamento.length === oito && !r.body.itens, "o painel da Geral, com a soma por departamento e por área", r.body.numeros);
+  ok(r.body.pessoas === null && r.body.departamentos.every((d) => !/_|Minist/.test(d.sigla)) && ["Ação da Fé", "Família"].every((s) => r.body.porDepartamento.some((d) => d.nome === s)), "nenhum código do catálogo vai à tela", r.body.departamentos.map((d) => d.sigla));
+  // ---- o "Lembrar" ----
+  const diaDeAntes = new Date().toISOString().slice(0, 10);
+  dia("2027-04-02"); CARREGAR();
+  const Mar = "2027-03", avisosDe = async () => Number(await escalar("SELECT COUNT(*) FROM Notificacoes WHERE RegraChave = N'DEP_LEMBRAR_RELATORIO'"));
+  ok((await itemDo(TOK.dirigente, UMA, c1, Mar)).podeLembrar === true && (await itemDo(TOK.local, UMA, c1, Mar)).podeLembrar === false && (await itemDo(TOK.area, UMA, c2, Mar)).podeLembrar === false && (await itemDo(TOK.pastor, UMA, c1, Mar)).podeLembrar === false,
+    "lembra quem não é o próprio líder, quando há líder; o pastor da área só vê");
+  r = await fazer(TOK.dirigente, "lembrar", UMA, c1, Mar);
+  ok(r.status === 200 && /Lia Local/.test(r.body.mensagem) && await avisosDe() === 1, "o lembrete vai ao líder local", r.body);
+  r = await fazer(TOK.geral, "lembrar", UMA, c1, Mar);
+  ok(r.status === 200 && /já recebeu/.test(r.body.mensagem) && await avisosDe() === 1, "um por dia, de quem quer que seja", r.body);
+  ok((await fazer(TOK.local, "lembrar", UMA, c1, Mar)).status === 409 && (await fazer(TOK.pastor, "lembrar", UMA, c1, Mar)).status === 409 && (await fazer(TOK.area, "lembrar", UMA, c2, Mar)).status === 409 && (await fazer(TOK.secretaria, "lembrar", UMA, c1, F)).status === 409,
+    "não se lembra a si mesmo, nem o pastor lembra, nem sem líder, nem depois de enviado");
+  const fora = [await fazer(TOK.geralUca, "lembrar", UMA, c1, Mar), await fazer(TOK.areaB, "lembrar", UMA, c1, Mar), await fazer(TOK.secretaria, "lembrar", 999999, c1, Mar)];
+  ok(fora.every((x) => x.status === 404 && igual(x, fora[2])) && (await fazer(TOK.semPermissao, "lembrar", UMA, c1, Mar)).status === 403, "de fora, o mesmo 404 do que não existe", fora.map((x) => x.status));
+  dia("2027-04-11"); CARREGAR();
+  ok((await fazer(TOK.dirigente, "lembrar", UMA, c1, Mar)).status === 409, "passou o prazo do local: não se lembra mais");
+  dia(diaDeAntes); CARREGAR();
   const consolidado = await GET(H, "consolidado", TOK.secretaria, { mes: F });
   ok(consolidado.status === 200 && consolidado.body.mesAnterior === J, "o consolidado da Geral", consolidado.body.mensagem);
   const doIpe = (await GET(H, "consolidado", TOK.geral, { mes: J, congregacao: c1 })).body;

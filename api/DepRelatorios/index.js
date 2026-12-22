@@ -14,6 +14,7 @@
 //  POST departamentos/enviar | confirmar | aceitar   {departamento, congregacao, mes}
 //  POST departamentos/corrigir    {departamento, congregacao, mes, motivo, valores, domingos, naContaDaIgreja}
 //  POST departamentos/devolver    {departamento, congregacao, mes, motivo}
+//  POST departamentos/lembrar     {departamento, congregacao, mes}                   o aviso ao líder local, um por dia
 //  POST departamentos/aceitar-lote {mes, departamento, area}
 //  POST departamentos/campo | rateio {departamento, ...} e departamentos/prazos {local, area, geral, secretaria}   só a Secretaria Geral
 // Quem não alcança o relatório recebe o mesmo 404 de um que não existe.
@@ -82,7 +83,7 @@ module.exports = comConflito(async function (context, req) {
     const filtros = filtrosDe(q), mes = ficha.mesDaChave(acao === "meses" ? q.ate : q.mes);
     if (!filtros || !mes) return naoExiste(context);
     const pool = await getPool();
-    if (acao === "painel") return responder(context, await conjunto.painel(pool, papeis, mes, { ...filtros, comItens: q.itens === "1" }));
+    if (acao === "painel") return responder(context, await conjunto.painel(pool, papeis, mes, { ...filtros, por, comItens: q.itens === "1" }));
     return responder(context, await conjunto[acao](pool, papeis, mes, filtros));
   }
 
@@ -98,10 +99,11 @@ module.exports = comConflito(async function (context, req) {
     const id = auth.idDeRota(corpo.departamento);
     return id ? responder(context, await regras[acao](await getPool(), id, { dados: corpo, por })) : naoExiste(context);
   }
-  if (acao !== "comprovante" && !tem(DE_UM, acao)) return naoExiste(context);
+  if (!["comprovante", "lembrar"].includes(acao) && !tem(DE_UM, acao)) return naoExiste(context);
   const chave = chaveDe(corpo);
   if (!chave) return naoExiste(context);
   const pool = await getPool();
+  if (acao === "lembrar") return responder(context, await conjunto.lembrar(pool, papeis, chave, { por }));
   let r;
   if (acao === "comprovante") {
     // quem não alcança o relatório recebe o 404 antes de qualquer mensagem sobre a foto

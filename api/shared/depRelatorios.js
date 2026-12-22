@@ -200,6 +200,19 @@ function fecharMes({ campos, valores = {}, domingos = {}, anteriores = null, con
   return { valores: fim, conta, emBranco, domingosQueFaltam: semanal ? domingosDoMes(mes).map((_, i) => i + 1).filter((n) => !domingos[n]) : [] };
 }
 
+// ---- o painel do mês ----
+
+/** a sigla como a tela mostra: o código do catálogo ("ACAO_DA_FE") nunca aparece */
+const SIGLAS = new Map([["ACAO_DA_FE", "Ação da Fé"], ["FAMILIA", "Família"]]);
+const siglaNaTela = (sigla, nome) => SIGLAS.get(sigla) || (sigla && !sigla.includes("_") ? sigla : nome);
+/** o que ainda falta num rascunho (os totais que o banco soma): os domingos lançados, as ações e a foto do Pix (só quando há parte a comprovar) */
+function faltaNoRascunho(x, mes) {
+  const aComprovar = x.naConta || (x.rateio && x.rateio !== "TUDO_NO_LOCAL");
+  return { domingos: x.porDomingo ? [x.domingos, domingosDoMes(mes).length] : null, semAcoes: !!x.temAcoes && !x.acoes, semFoto: x.dinheiro > 0 && !!aComprovar && !x.comprovantes };
+}
+/** lembrar o líder local: o mês já abriu, ninguém enviou e o prazo dele não passou */
+const podeLembrar = (r, lim, hoje) => r.status === "RASCUNHO" && hoje >= lim.abre && hoje <= lim.local;
+
 // ---- o que a Secretaria Geral olha antes de aceitar ----
 
 function pontosParaOlhar({ campos, partes, corrigidoPeloLocal, valores, anteriores }) {
@@ -248,4 +261,4 @@ function mesDaMudanca(hoje, jaComecou) {
 }
 
 module.exports = { COMECO, SITUACOES, PAPEIS, EXTRAS, vigente, limites, lerPrazos, devolvidoAte, situacaoEfetiva, vezDePreencher, acoesDoPapel, lerMotivo, papeisDe, papeisNoRelatorio,
-  acoesDe, digitavel, lerValores, domingosDoMes, lerDomingos, fecharMes, pontosParaOlhar, lerRotulo, lerOrigem, lerCampoNovo, mesDaMudanca };
+  acoesDe, digitavel, lerValores, domingosDoMes, lerDomingos, fecharMes, siglaNaTela, faltaNoRascunho, podeLembrar, pontosParaOlhar, lerRotulo, lerOrigem, lerCampoNovo, mesDaMudanca };

@@ -256,3 +256,25 @@ describe("as regras que a Secretaria Geral muda pela tela", () => {
     expect(R.mesDaMudanca("2026-12-22", false)).toBe("2027-01-01");
   });
 });
+
+describe("o painel do mês", () => {
+  test("a sigla como a tela mostra: o código do catálogo nunca aparece", () => {
+    expect(["UMADESPA", "EBD", "ACAO_DA_FE", "FAMILIA"].map(R.siglaNaTela)).toEqual(["UMADESPA", "EBD", "Ação da Fé", "Família"]);
+    expect(R.siglaNaTela("OUTRO_CODIGO", "Outro nome")).toBe("Outro nome");
+  });
+  test("o que falta num rascunho: os domingos, as ações e a foto", () => {
+    const x = { porDomingo: 0, domingos: 0, temAcoes: 1, acoes: 0, dinheiro: 0, naConta: 0, rateio: "PERCENTUAL", comprovantes: 0 };
+    expect(R.faltaNoRascunho(x, FEV)).toEqual({ domingos: null, semAcoes: true, semFoto: false });
+    expect(R.faltaNoRascunho({ ...x, porDomingo: 1, domingos: 3, temAcoes: 0 }, FEV)).toEqual({ domingos: [3, 4], semAcoes: false, semFoto: false });
+    expect(R.faltaNoRascunho({ ...x, acoes: 5, dinheiro: 200 }, FEV)).toEqual({ domingos: null, semAcoes: false, semFoto: true });
+    expect(R.faltaNoRascunho({ ...x, acoes: 5, dinheiro: 200, comprovantes: 1 }, FEV).semFoto).toBe(false);
+    // tudo fica no local e fora da conta da igreja: não há foto para pôr; sem o rateio cadastrado, ainda não se sabe
+    expect(R.faltaNoRascunho({ ...x, dinheiro: 200, rateio: "TUDO_NO_LOCAL" }, FEV).semFoto).toBe(false);
+    expect(R.faltaNoRascunho({ ...x, dinheiro: 200, rateio: "TUDO_NO_LOCAL", naConta: 1 }, FEV).semFoto).toBe(true);
+    expect(R.faltaNoRascunho({ ...x, dinheiro: 200, rateio: null }, FEV).semFoto).toBe(false);
+  });
+  test("lembrar: só o que ninguém enviou, com o mês já aberto e no prazo do local", () => {
+    const pode = (r, hoje) => R.podeLembrar(rel(r), lim, hoje);
+    expect([pode({}, "2027-02-20"), pode({}, "2027-03-01"), pode({}, "2027-03-10"), pode({}, "2027-03-11"), pode({ status: "NA_AREA" }, "2027-03-05")]).toEqual([false, true, true, false, false]);
+  });
+});

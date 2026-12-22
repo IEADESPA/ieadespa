@@ -513,12 +513,14 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   `E2E_RELOGIO=2027-01-15T15:00:00Z NODE_OPTIONS="--require <caminho>/relogio.js" bash rodar.sh roteiro ...`.
   O DEFAULT de uma tabela criada depois do `RELOGIO.fixar` (a migração que o roteiro aplica) também vai à `dbo.E2E_Agora()`: com o desvio
   escrito nele, a mudança seguinte do relógio o somava de novo (issue #181: +63 dias; a prova é o `e2e-181-relogio-no-banco.js`).
-- Data "deste ano" escrita no roteiro quebra em janeiro (issue #230): no `e2e-68` e no `e2e-400`, 10/01, 15/01, 20/01 e 01/02 ficavam no futuro, e o
-  servidor recusa posse, turma e matrícula futuras. Conte a partir de hoje (`E.diasAtras`) ou use 01/01. E o prazo escrito vence: no `e2e-25`,
-  "2026-12-01" passou a ser recusado pela data, e a prova da marcação e do lixo passava sem provar. Ainda têm posse fixa em 02/01 ou 05/01, e só
-  falham com o relógio nos primeiros dias de janeiro: `e2e-401-estrutura-painel`, `e2e-401-estrutura-posse`, `e2e-402-estrutura-termo` e
-  `e2e-412-estrutura-igrejas`. O `e2e-410-estrutura-agenda` põe a agenda valendo desde 14 dias atrás: depois do dia 20 de um mês de 4
-  domingos, conta só 3 e dá 101/102.
+- Data "deste ano" escrita no roteiro quebra em janeiro (issue #230): no `e2e-68` e no `e2e-400`, 10/01, 15/01, 20/01 e 01/02 ficavam no futuro: o
+  servidor recusa turma e matrícula futuras, e o mandato gravado direto no banco ainda não tinha começado. (Na posse pela tela é o contrário:
+  `validarPosse` recusa a data antes de hoje e aceita até o ano que vem.) Conte a partir de hoje (`E.diasAtras`) ou use 01/01. E o prazo escrito
+  vence: no `e2e-25`, "2026-12-01" passou a ser recusado pela data, e a prova da marcação e do lixo passava sem provar. Ainda têm posse fixa em
+  02/01 ou 05/01, e só falham com o relógio nos primeiros dias de janeiro: `e2e-401-estrutura-painel`, `e2e-401-estrutura-posse`,
+  `e2e-402-estrutura-termo` e `e2e-412-estrutura-igrejas`. No Seminário, o `e2e-66` para no meio e o `e2e-67` dá 11/12 em 15/01, pelas mesmas
+  10/01, 15/01 e 01/02 (o `e2e-64` também tem datas "deste ano" e não foi rodado). O `e2e-410-estrutura-agenda` dava 101/102 no fim do mês, de 4
+  ou de 5 domingos: a agenda valia desde 14 dias atrás e faltavam domingos no mês. Agora vale desde 35 dias atrás.
 - Base velha dá falha que parece defeito: o código de hoje lê a 414 e a 433, então o `e2e-402`, os `e2e-410`, os `e2e-412`, o `e2e-413`, o
   `e2e-432` e o `e2e-434` rodam na `cenario-prod`, e não nas `cenario-402` a `cenario-433` (issue #230).
 - Roteiro que para no meio tem de sair com erro: o `fim()` dá o código pela contagem das falhas, então o `catch` conta a parada

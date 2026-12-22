@@ -206,9 +206,11 @@ async function principal() {
   r = await por(exp.token, cargos.dir, "CONGREGACAO", congs[5].id, reserva.id, "2026-12-30");
   ok(r.status === 201 && r.body.fim === "2026-12-31", "o cargo posto \"a partir de hoje\" em 30/12 acaba em 31/12/2026", res(r));
   reserva.termo = r.body.termoId;
-  const telaDoCargo = fs.readFileSync(path.join(API, "../front/src/estrutura/telas/PreencherCargo.svelte"), "utf8");
-  trava("#251", fs.existsSync(path.join(API, "../front/src/estrutura/comeco.ts")) && /comeco/.test(telaDoCargo), "a tela \"Preencher o cargo\" já vem com 01/01 de 20 a 31/12",
-    "hoje vem com a data do dia: o cargo posto assim some à meia-noite de 31/12");
+  // a cópia só com api, sql e tools não tem a tela: o roteiro segue e avisa (na prova final, a falta conta como falha)
+  const TELA = path.join(API, "../front/src/estrutura/telas/PreencherCargo.svelte"), temTela = fs.existsSync(TELA);
+  if (!temTela && !FINAL) console.log("  (a #251 não foi conferida: esta cópia não tem a pasta front/src)");
+  else trava("#251", temTela && fs.existsSync(path.join(API, "../front/src/estrutura/comeco.ts")) && /comeco/.test(fs.readFileSync(TELA, "utf8")), "a tela \"Preencher o cargo\" já vem com 01/01 de 20 a 31/12",
+    temTela ? "hoje vem com a data do dia: o cargo posto assim some à meia-noite de 31/12" : "esta cópia não tem a pasta front/src: a tela não foi conferida");
 
   // ---------- a Tesouraria Geral e o Conselho Fiscal: pela Estrutura (#242); sem ela, por Permissões e Órgãos Centrais ----------
   const cargoTitular = await escalar("SELECT TOP 1 CargoId FROM EstruturaCargos WHERE Nivel = N'GERAL' AND Ativo = 1 AND Nome LIKE N'%Conselho Fiscal%' AND Nome LIKE N'%itular%' ORDER BY Ordem");

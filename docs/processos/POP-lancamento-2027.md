@@ -18,6 +18,9 @@
 Os nomes dos exemplos são inventados. "A Geral" é quem tem o acesso da Secretaria Geral. "O suporte" é quem cuida do
 sistema (a conversa principal, com o responsável).
 
+**Em dezembro, quem faz o Financeiro é o Secretário Geral**, com o acesso de Finanças que se confere em 28/12. O Tesoureiro Geral de 2027
+ainda não entra: em 28/12 ele nem está no sistema, e o cargo dele só começa em 01/01.
+
 ## As regras que valem todos os dias
 
 1. **Não existe lista de quem vai entrar.** Quem tem cargo entra pelo cargo, e o cargo se põe na tela.
@@ -40,7 +43,7 @@ sistema (a conversa principal, com o responsável).
 | O Presidente | Em **Permissões**, olha até quando vale o acesso dos dois | Nenhum dos dois acaba em 31/12/2026 | Um acerta o acesso do outro, hoje |
 | A Geral | Em **Estrutura › Áreas e números**, confere as congregações, e abre a que faltar | A lista está completa, com os nomes certos | Abrir uma congregação faz todos os outros entrarem de novo: é normal. Avise o suporte: ela só recebe saldo depois da próxima atualização do sistema (#257) |
 | Quem tem a planilha | Confere a planilha no próprio computador, com o suporte | Todos os nomes de congregação são reconhecidos | Corrija a planilha antes do dia 30 |
-| A Tesouraria Geral | Em **Finanças › Blocos de recibo**, cadastra o lote da gráfica e marca a chegada | Os blocos aparecem em **Os lotes** | Faixa errada: **Desfazer a chegada** e marcar de novo |
+| O Secretário Geral | Em **Finanças › Blocos de recibo**, cadastra o lote da gráfica e marca a chegada | Os blocos aparecem em **Os lotes** | Faixa errada: **Desfazer a chegada** e marcar de novo |
 
 ## 29/12, terça-feira: folga para acertar
 
@@ -62,7 +65,7 @@ sistema (a conversa principal, com o responsável).
 
 **Pare, sem confirmar, se:**
 
-- a prévia avisar sobre a "maior matrícula do sistema" (na produção só existem as matrículas 1 e 2);
+- a prévia avisar sobre a "maior matrícula do sistema";
 - o total for diferente do da planilha, ou muita gente ficar de fora pelo mesmo motivo.
 
 **Pare e chame o suporte se, depois de confirmar:**
@@ -111,19 +114,21 @@ salvo. Se você tentar de novo e aparecer "Este cargo já foi preenchido", está
 
 ### Os blocos
 
-A Tesouraria Geral entrega um bloco a cada congregação que começa: **Finanças › Blocos de recibo › Livro de entrada e saída ›
+O Secretário Geral entrega um bloco a cada congregação que começa: **Finanças › Blocos de recibo › Livro de entrada e saída ›
 Registrar saída**. **Confira:** o bloco aparece com a congregação e com o nome de quem recebeu. Em
 dezembro, o tesoureiro novo ainda não está na lista de quem recebe: escolha outra pessoa e escreva o nome dele.
 
 ## 31/12, quinta-feira: os saldos e a virada
 
-1. A Tesouraria Geral abre **Finanças › Saldos de abertura** e lança o que cada conta tinha no fim do dia 31/12, com o
+1. O Secretário Geral abre **Finanças › Saldos de abertura** e lança o que cada conta tinha no fim do dia 31/12, com o
    comprovante: os gerais, os departamentos e secretarias, e as congregações que começam em janeiro. Quem devia vai como
    **Negativo (devia)**.
 2. **Confira:** cada um aparece com "Conselho Fiscal: 0 de 3". O saldo ainda não vale: vale depois da conferência, em 02/01.
-   Lançou errado? O Conselho devolve e a Tesouraria lança de novo.
+   Lançou errado? O Conselho devolve em 02/01, e a Tesouraria Geral lança de novo.
 3. O culto de 31/12 **não** entra como lançamento: já está no saldo de abertura.
-4. **Até a meia-noite** ninguém tem o acesso do cargo novo. Não é defeito.
+4. **O Presidente dá o acesso** do Tesoureiro Geral e do Conselho Fiscal: são os quatro passos no fim deste roteiro, enquanto a
+   #242 não estiver na produção.
+5. **Até a meia-noite** ninguém tem o acesso do cargo posto na Estrutura. Não é defeito.
 
 **Se o fechamento de uma congregação não estiver pronto,** deixe-a para depois. Não invente valor: cada uma pode começar em
 um dia.
@@ -131,7 +136,13 @@ um dia.
 ## 01/01, sexta-feira: o primeiro dia
 
 **Primeiro, os da Geral.** O Presidente, o Secretário Geral, o Tesoureiro Geral e o Conselho Fiscal **saem e entram de novo**.
-O sistema pede a chave do aparelho. **Se nem o Presidente nem o Secretário Geral conseguirem entrar, pare e chame o suporte.**
+O sistema pede a chave do aparelho.
+
+**Na primeira entrada com um papel da Geral** (o Tesoureiro Geral e os três do Conselho, se ainda não entraram em 31/12), a pessoa
+não tem a chave: o sistema pede para criá-la logo depois da senha. A chave fica naquele celular ou notebook. Por isso, faça essa
+entrada no aparelho que a pessoa vai usar.
+
+**Se nem o Presidente nem o Secretário Geral conseguirem entrar, pare e chame o suporte.**
 
 **Depois, cada um faz a sua primeira tarefa.** Quem já estava com o sistema aberto no dia 31 também sai e entra de novo.
 
@@ -151,8 +162,8 @@ O suporte liga o "Quero me cadastrar" do site, se a importação terminou sem pe
 | Apareceu | O que fazer |
 | --- | --- |
 | A pessoa entra, mas só vê "Minha vida" | Ela aceitou o termo? O cargo começou em 01/01? Então saia e entre de novo |
-| "Matrícula ou senha incorreta, ou acesso bloqueado..." | Espere 15 minutos ou peça outra senha provisória. Não fique tentando |
-| Ninguém entra no Wi-Fi da igreja, mas entra pelo 4G | Muita gente errou a senha na mesma internet, e o sistema a segurou. Espere 15 minutos e use a internet do celular enquanto isso. **Para evitar: não ponha todo mundo para entrar ao mesmo tempo no mesmo Wi-Fi** |
+| "Matrícula ou senha incorreta, ou acesso bloqueado..." | Pare de tentar e peça outra senha provisória: ela destrava a pessoa na hora. Sem ela, a espera é de 15 minutos na primeira vez e cresce a cada novo bloqueio: 1 hora, 4 horas, 24 horas |
+| Ninguém entra no Wi-Fi da igreja, mas entra pelo 4G | Muita gente errou a senha na mesma internet, e o sistema a segurou. Passem todos para a internet do celular, que funciona na hora. O Wi-Fi volta em 15 minutos na primeira vez; se travar de novo, em 1 hora, depois 4 e 24 horas. A senha provisória não destrava o Wi-Fi. **Para evitar: não ponha todo mundo para entrar ao mesmo tempo no mesmo Wi-Fi** |
 | Alguém vê o que não devia | **Pare** o uso dessa conta e chame o suporte na hora |
 
 ## 02/01, sábado: o Conselho Fiscal
@@ -173,7 +184,7 @@ O suporte liga o "Quero me cadastrar" do site, se a importação terminou sem pe
 ## 04/01, segunda-feira: o primeiro repasse
 
 1. O tesoureiro abre **Finanças › Repasses**, confere a conta, diz quanto leva em dinheiro, responde **Não** em "É o último
-   repasse do mês?" e toca em **Mandar para a Geral conferir**.
+   repasse de janeiro?" e toca em **Mandar para a Geral conferir**.
 2. O Tesoureiro Geral conta o dinheiro na frente da pessoa, confere cada Pix no extrato e toca em **Aceitar e dar o recibo**.
 3. **Confira:** a congregação abre o recibo no próprio sistema.
 4. O valor não bate? **Não aceite.** Contem de novo os dois.
@@ -181,7 +192,8 @@ O suporte liga o "Quero me cadastrar" do site, se a importação terminou sem pe
 ## 05/01, terça-feira: a conferência da semana
 
 - **O saldo:** a congregação confere **Finanças › Saldo na Geral**. Exemplo: tinha 2.450,00; mandou 435,50; a parte da Geral é
-  261,30 (60%). O saldo fica em **2.624,20**.
+  261,30 (60%). O saldo fica em **2.624,20**. O exemplo é de congregação sem despesa fixa. **Se a #217 já estiver na produção**
+  e a Tesouraria Geral tiver pago o aluguel dela, o aluguel sai do repasse antes de dividir, e os 60% são só do que sobra.
 - **Quem não entrou:** a Geral vê os termos ainda não aceitos em **Estrutura › Termos de posse** e procura cada pessoa. A senha
   provisória gerada em 30/12 vence em 06/01.
 - **O Presidente decide** quais congregações começam na semana seguinte.
@@ -222,7 +234,7 @@ Situação medida em 22/12/2026. O suporte atualiza esta tabela em 28/12: o que 
 2. Em **Permissões**, dê o papel de Tesoureiro ao Tesoureiro Geral e o de Conselho Fiscal a cada um dos três titulares.
 3. Em **Órgãos Centrais**, na página do Conselho Fiscal, ponha os três nas cadeiras de 1º, 2º e 3º titular. Sem a cadeira, o voto
    deles nos saldos não vale.
-4. **Confira:** cada um entra com a chave do aparelho e abre **Finanças › Saldos de abertura**.
+4. **Confira:** cada um entra no próprio aparelho, cria a chave (é a primeira vez dele na Geral) e abre **Finanças › Saldos de abertura**.
 
 ## A prova deste roteiro
 

@@ -41,11 +41,16 @@ export interface PainelDespesas {
 export interface CongregacaoDaArea { readonly id: number; readonly nome: string; readonly area: string | null; readonly noMes: number; readonly esperando: number;
   readonly noPresidente: number; readonly semNota: number; readonly caixa: number; readonly aRecompor: number }
 export interface Fila { readonly limite: number | null; readonly aceitar: readonly Despesa[]; readonly presidente: readonly Despesa[]; readonly pagar: readonly Despesa[];
-  readonly feitas: readonly Despesa[]; readonly ehPresidente?: boolean }
+  readonly feitas: readonly Despesa[]; readonly ehPresidente?: boolean;
+  /** quem só vê a Geral e cadastra as despesas de uma congregação (ou de uma área): onde; null, não cadastra em nenhuma */
+  readonly minhas?: Minhas | null }
+export interface Minhas { readonly pelaArea: boolean; readonly congregacoes: readonly { readonly id: number; readonly nome: string }[] }
+/** a área (ou quem tem mais de uma): as congregações e em quais delas a pessoa cadastra */
+export interface AreaDespesas { readonly mes: string; readonly congregacoes: readonly CongregacaoDaArea[]; readonly cadastraEm: readonly number[] }
 export interface Quem { readonly em: string | null; readonly por: string | null }
 export interface DespesaInteira extends Despesa {
   readonly caixa: number; readonly comoFica: { readonly depois: number; readonly aRecompor: number }; readonly serieMes: string | null;
-  readonly cadastrada: Quem; readonly decidida: Quem | null; readonly presidente: Quem | null;
+  readonly cadastrada: Quem & { /** o cargo na congregação, no dia ("dirigente") */ readonly cargo?: string | null }; readonly decidida: Quem | null; readonly presidente: Quem | null;
   readonly paga: (Quem & { readonly dia: string | null; readonly de: PagoDe | null }) | null;
   readonly nota: { readonly arquivo: string; readonly em: string | null } | null; readonly comprovante: { readonly arquivo: string } | null;
   /** a que repete: desde quando (a primeira da série) e quem marcou */
@@ -60,12 +65,15 @@ type Ok<T> = T & { sucesso: true };
 type Feito = { sucesso: true; mensagem: string; id?: number };
 const anexo = (a: Comprovante | null) => (a ? { nome: a.nome, tipo: a.tipo, base64: a.base64 } : undefined);
 
-export const lerPainel = (congregacaoId: number | null) => pedir<Ok<PainelDespesas>>(`${BASE}${qs({ congregacaoId: congregacaoId ?? undefined })}`);
-export const lerArea = () => pedir<Ok<{ mes: string; congregacoes: readonly CongregacaoDaArea[] }>>(`${BASE}/area`);
+/** minhas: quem só vê a Geral lê a congregação (ou a área) em que cadastra, e não a visão da Geral */
+const soMinhas = (minhas: boolean) => (minhas ? "1" : undefined);
+export const lerPainel = (congregacaoId: number | null, minhas = false) => pedir<Ok<PainelDespesas>>(`${BASE}${qs({ congregacaoId: congregacaoId ?? undefined, minhas: soMinhas(minhas) })}`);
+export const lerArea = (minhas = false) => pedir<Ok<AreaDespesas>>(`${BASE}/area${qs({ minhas: soMinhas(minhas) })}`);
 export const lerFila = () => pedir<Ok<Fila>>(`${BASE}/fila`);
 export const verDespesa = (id: number) => pedir<Ok<{ despesa: DespesaInteira }>>(`${BASE}/ver${qs({ id })}`);
 export const lerArquivoDaDespesa = (id: number, qual: "nota" | "comprovante") => pedir<Ok<{ url: string; tipo: string }>>(`${BASE}/${qual}${qs({ id })}`);
-export const lerTipos = () => pedir<Ok<{ tipos: readonly TipoDespesa[] }>>(`${BASE}/tipos`);
+/** paraEscolher: a lista do cadastro (só os ligados); sem isso, a Geral recebe todos, com o uso no ano */
+export const lerTipos = (paraEscolher = false) => pedir<Ok<{ tipos: readonly TipoDespesa[] }>>(`${BASE}/tipos${qs({ minhas: soMinhas(paraEscolher) })}`);
 export const lerLimite = () => pedir<Ok<Limite>>(`${BASE}/limite`);
 
 export interface Cadastro { readonly congregacaoId?: number; readonly tipoId: number; readonly detalhe: string; readonly valor: string; readonly dia: string;

@@ -40,7 +40,7 @@
   <span class="rot">{rotulo}{#if nota}<span class="nt">&nbsp;· {nota}</span>{/if}</span>
   {#if arquivo}
     <div class="arq">
-      <span class="doc"><Icone nome={arquivo.tipo === "application/pdf" ? "doc" : "camera"} tam={18} traco={2} /></span>
+      <span class="doc"><Icone nome="doc" tam={18} traco={2} /></span>
       <span class="t"><strong>{arquivo.nome}</strong><span>{arquivo.tipo === "application/pdf" ? "o PDF" : "a foto"} · {tamanhoTexto(tamanho)}</span></span>
       <button type="button" class="link" onclick={() => onarquivo(null)}>Trocar</button>
     </div>
@@ -48,7 +48,7 @@
     <div class="bts-foto">
       <label class="bt-foto"><Icone nome="camera" tam={16} traco={2} />{lendo ? "lendo…" : "Tirar a foto"}
         <input type="file" accept="image/*" capture="environment" class="escondido" aria-label="{rotulo}: tirar a foto" onchange={(e) => void escolher(e)} /></label>
-      <label class="bt-foto"><Icone nome="doc" tam={16} traco={2} />Escolher o arquivo
+      <label class="bt-foto"><Icone nome="clipe" tam={16} traco={2} />Escolher o arquivo
         <input type="file" accept={ACEITA} class="escondido" aria-label="{rotulo}: escolher o arquivo" onchange={(e) => void escolher(e)} /></label>
     </div>
     {#if aviso}{@render aviso()}{/if}

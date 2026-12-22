@@ -46,7 +46,7 @@ const NASCERAM = [{ serieId: 7, serieMes: "2027-02-01", valor: c(99.9), dia: "20
 const REPETEM = [{ id: 103, serieId: 3, tipo: "Aluguel", detalhe: "salão de fevereiro", valor: c(900), jeito: "FIXA" },
   { id: 105, serieId: 5, tipo: "Luz", detalhe: "conta de janeiro", valor: c(180), jeito: "COMUM" },
   { id: 98, serieId: 7, tipo: "Internet e telefone", detalhe: "plano de janeiro", valor: c(99.9), jeito: "COMUM" }];
-const CAIXA_VN = { saldo: c(-30), aRecompor: c(30), ultimaDespesa: { dia: "2027-02-12", titulo: "Luz, paga inteira pela Geral", valor: c(180), antes: c(150), depois: c(-30) } };
+const CAIXA_VN = { saldo: c(-30), aRecompor: c(30), ultimaDespesa: { dia: "2027-02-12", titulo: "A luz, paga inteira pela Geral", valor: c(180), antes: c(150), depois: c(-30) } };
 
 // a Área 2 (o R38_AREA do desenho, com as 6 sem despesa)
 const AREA = [["Vila Nova", 6, 1, 0, 1, -30], ["Cidade Jardim", 3, 0, 0, 0, 0], ["Bela Vista", 2, 0, 1, 0, 0], ["Jardim Ipê", 4, 0, 0, 2, 0], ["Monte Sião", 2, 1, 0, 0, 0],
@@ -78,14 +78,15 @@ const FEITAS = [despesa({ id: 102, tipo: "Manutenção", detalhe: "reforma do ba
 function inteira(d) {
   const pago = d.pagoDia ? { em: quando(d.pagoDia, "10:00"), por: "João da Silva", dia: d.pagoDia, de: "CONTA_GERAL" } : null;
   return { ...d, caixa: d.caixa ?? CAIXA_VN.saldo, comoFica: regra.contaDoCaixa({ caixa: d.caixa ?? CAIXA_VN.saldo, valor: d.valor }), serieMes: null,
-    cadastrada: { em: d.criadoEm, por: d.id === 104 ? "Pr. Abel Nogueira" : "Rute Santos" }, decidida: d.jeito ? { em: quando("2027-02-09", "09:30"), por: "João da Silva" } : null,
+    cadastrada: { em: d.criadoEm, ...(d.id === 104 ? { por: "Pr. Abel Nogueira", cargo: "dirigente" } : { por: "Rute Santos", cargo: "tesoureira" }) }, decidida: d.jeito ? { em: quando("2027-02-09", "09:30"), por: "João da Silva" } : null,
     presidente: d.peloPresidente ? { em: quando("2027-02-02", "11:00"), por: "Pr. Samuel Araújo" } : null, paga: pago,
     nota: d.temNota ? { arquivo: d.tipo === "Luz" ? "boleto-luz-janeiro.jpg" : d.tipo === "Manutenção" ? "orcamento-telhado.pdf" : "nota.jpg", em: d.criadoEm } : null,
     comprovante: d.temComprovante ? { arquivo: "comprovante-pagamento.jpg" } : null,
     serie: d.serieId ? { desde: d.serieId === 7 ? quando("2026-11-03", "10:15") : d.criadoEm, por: "Rute Santos" } : null };
 }
 
-/** perfil: "local" (a tesoureira ou o dirigente: Vila Nova), "area" (a Área 2) ou "geral" (a Tesouraria Geral; opcoes.presidente: o Presidente). opcoes.soVer: quem só vê */
+/** perfil: "local" (a tesoureira ou o dirigente: Vila Nova), "area" (a Área 2) ou "geral" (a Tesouraria Geral; opcoes.presidente: o Presidente). opcoes.soVer: quem só vê;
+ *  opcoes.minhas: "local" ou "area", onde cadastra quem só vê a Geral (o ?minhas=1 lê como a congregação ou a área); opcoes.caixa: outro caixa de Vila Nova, em reais */
 function apiDespesas(perfil, opcoes = {}) {
   const estado = { atos: [] };
   const tipos = tiposDaGeral();
@@ -94,22 +95,26 @@ function apiDespesas(perfil, opcoes = {}) {
   const todas = [...VILA_NOVA, ...ACEITAR, ...PAGAR, ...PRESIDENTE, ...FEITAS];
   const ok = (corpo, status = 200) => ({ status, corpo: { sucesso: true, ...corpo } });
   const nao = (status, mensagem) => ({ status, corpo: { sucesso: false, mensagem } });
-  const painel = (id) => ({ congregacao: { id, nome: id === 11 ? "Vila Nova" : (AREA.find((x) => x.id === id) || {}).nome || "Vila Nova" }, cadastra: !opcoes.soVer, mes: "2027-02-01",
-    limite: LIMITE, caixa: CAIXA_VN, numeros: { faltaNota: 1, conferir: 1, esperando: 1 }, despesas: VILA_NOVA, repetem: REPETEM, nasceram: NASCERAM });
+  /** onde a pessoa cadastra: a congregação dela, as da área, ou nenhuma (a Geral, que aceita e paga) */
+  const ondeCadastra = () => { const p = opcoes.minhas || perfil; return p === "local" ? [11] : p === "area" ? AREA.map((x) => x.id) : []; };
+  const painel = (id) => ({ congregacao: { id, nome: id === 11 ? "Vila Nova" : (AREA.find((x) => x.id === id) || {}).nome || "Vila Nova" }, cadastra: !opcoes.soVer && ondeCadastra().includes(id), mes: "2027-02-01",
+    limite: LIMITE, caixa: opcoes.caixa === undefined ? CAIXA_VN : { saldo: c(opcoes.caixa), aRecompor: 0, ultimaDespesa: null }, numeros: { faltaNota: 1, conferir: 1, esperando: 1 }, despesas: VILA_NOVA, repetem: REPETEM, nasceram: NASCERAM });
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     if (!p.startsWith("/api/financeiro/despesas")) return null;
     const acao = p.slice("/api/financeiro/despesas".length).replace(/^\//, "");
     if (metodo === "GET") {
+      const perfilDaLeitura = q.get("minhas") === "1" && opcoes.minhas ? opcoes.minhas : perfil;
       if (acao === "") {
         const id = q.get("congregacaoId");
-        if (perfil === "geral") return id ? ok(painel(Number(id))) : ok({ congregacao: null, cadastra: false });
-        if (perfil === "area" && !id) return ok({ congregacao: null, cadastra: !opcoes.soVer });
+        if (perfilDaLeitura === "geral") return id ? ok(painel(Number(id))) : ok({ congregacao: null, cadastra: false });
+        if (perfilDaLeitura === "area" && !id) return ok({ congregacao: null, cadastra: false });
         if (id && !AREA.some((x) => String(x.id) === id)) return nao(404, "Congregação não encontrada.");
         return ok(painel(id ? Number(id) : 11));
       }
-      if (acao === "area") return ok({ mes: "2027-02-01", congregacoes: perfil === "local" ? AREA.slice(0, 1) : AREA });
-      if (acao === "fila") return perfil === "geral" ? ok({ limite: LIMITE, aceitar: ACEITAR, presidente: PRESIDENTE, pagar: PAGAR, feitas: FEITAS, ehPresidente: !!opcoes.presidente })
+      if (acao === "area") return ok({ mes: "2027-02-01", congregacoes: perfilDaLeitura === "local" ? AREA.slice(0, 1) : AREA, cadastraEm: opcoes.soVer ? [] : ondeCadastra() });
+      if (acao === "fila") return perfil === "geral" ? ok({ limite: LIMITE, aceitar: ACEITAR, presidente: PRESIDENTE, pagar: PAGAR, feitas: FEITAS, ehPresidente: !!opcoes.presidente,
+        minhas: opcoes.minhas ? { pelaArea: opcoes.minhas === "area", congregacoes: AREA.filter((x) => ondeCadastra().includes(x.id)).map(({ id, nome }) => ({ id, nome })) } : null })
         : nao(403, "Este ato é da Tesouraria Geral.");
       if (acao === "ver") {
         // a 98: a internet de janeiro (a última da série 7, a que nasceu em fevereiro)
@@ -118,7 +123,7 @@ function apiDespesas(perfil, opcoes = {}) {
         return d ? ok({ despesa: inteira(d) }) : nao(404, "Registro não encontrado.");
       }
       if (acao === "nota" || acao === "comprovante") return ok({ url: "about:blank", tipo: "image/png" });
-      if (acao === "tipos") return ok({ tipos: perfil === "geral" ? tipos : TIPOS });
+      if (acao === "tipos") return ok({ tipos: perfilDaLeitura === "geral" && q.get("minhas") !== "1" ? tipos : TIPOS });
       if (acao === "limite") return perfil === "geral" ? ok({ valor: mudancas[0].valor, mudancas, ehPresidente: !!opcoes.presidente }) : nao(403, "Este ato é da Tesouraria Geral.");
       return nao(404, "Ação não encontrada.");
     }

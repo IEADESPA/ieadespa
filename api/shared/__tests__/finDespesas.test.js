@@ -248,9 +248,11 @@ describe("o caixa na tela das despesas (o desenho r38): a paga inteira e a linha
     expect([...d.pagasInteiras([])]).toEqual([]);
   });
   test("a linha do cartão do caixa: o tipo, quem pagou e se foi inteira", () => {
-    expect(d.tituloNoCaixa(LINHAS[2])).toBe("Luz, paga inteira pela Geral");
-    expect(d.tituloNoCaixa(LINHAS[1])).toBe("Limpeza, reposta pela Geral");
-    expect(d.tituloNoCaixa({ tipo: "despesa", valor: -9000, saldo: -1000, despesa: { id: 9, tipo: "Gás", quemPaga: "CONGREGACAO" } })).toBe("Gás, reposta inteira pela Geral");
+    expect(d.tituloNoCaixa(LINHAS[2])).toBe("A luz, paga inteira pela Geral");
+    expect(d.tituloNoCaixa(LINHAS[1])).toBe("A limpeza, reposta pela Geral");
+    expect(d.tituloNoCaixa({ tipo: "despesa", valor: -9000, saldo: -1000, despesa: { id: 9, tipo: "Gás", quemPaga: "CONGREGACAO" } })).toBe("O gás, reposto inteiro pela Geral");
+    // o tipo novo da Tesouraria Geral e "Outras": sem o artigo (o sistema não adivinha o gênero)
+    for (const tipo of ["Combustível", "Outras", "constructor"]) expect(d.tituloNoCaixa({ tipo: "despesa", valor: -9000, saldo: 0, despesa: { id: 9, tipo, quemPaga: "GERAL" } })).toBe(`${tipo}, paga pela Geral`);
   });
 });
 
@@ -282,7 +284,7 @@ describe("o caixa da congregação com as despesas do mês (o desenho r38, \"O c
   });
   test("o cartão do caixa: o saldo, quanto recompor e a última despesa que saiu dele", () => {
     expect(d.caixaDoExtrato(saldos.extrato(LIVRO))).toEqual({ saldo: -2000, aRecompor: 2000,
-      ultimaDespesa: { dia: "2027-02-12", titulo: "Luz, paga inteira pela Geral", valor: 18000, antes: 16000, depois: -2000 } });
+      ultimaDespesa: { dia: "2027-02-12", titulo: "A luz, paga inteira pela Geral", valor: 18000, antes: 16000, depois: -2000 } });
     expect(d.caixaDoExtrato(saldos.extrato({ ...LIVRO, despesas: [] }))).toEqual({ saldo: 715000, aRecompor: 0, ultimaDespesa: null });
   });
 });

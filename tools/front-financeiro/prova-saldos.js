@@ -304,7 +304,7 @@ module.exports = async function provarSaldos(f) {
   ok(t.includes("05/02 Aluguel · salão de fevereiro · fixa · a Geral pagou sai do relatório de fevereiro, antes da parte da Geral não mexe R$ 200,00"), "r38 local: a fixa não mexe no caixa", t.slice(200, 900));
   ok(t.includes("10/02 Limpeza · produtos · comum · reposta a Vila Nova − R$ 50,00 R$ 150,00")
     && t.includes("12/02 Luz · conta de janeiro · comum · a Geral pagou inteira o caixa ficou negativo: recompõe com o que entrar − R$ 180,00 −R$ 30,00"), "r38 local: a reposta e a paga inteira, com o caixa negativo", t.slice(300, 1100));
-  ok(t.includes("A comum sai deste caixa; a fixa não. A fixa (o aluguel) sai do relatório do mês") && t.includes("O caixa de Vila Nova a recompor Tinha em 12/02 R$ 150,00 Luz, paga inteira pela Geral − R$ 180,00 O caixa hoje −R$ 30,00 Recompõe sozinho"),
+  ok(t.includes("A comum sai deste caixa; a fixa não. A fixa (o aluguel) sai do relatório do mês") && t.includes("O caixa de Vila Nova a recompor Tinha em 12/02 R$ 150,00 A luz, paga inteira pela Geral − R$ 180,00 O caixa hoje −R$ 30,00 Recompõe sozinho"),
     "r38 local: o aviso e o cartão do caixa ao lado", t.slice(-1500));
   ok(t.includes("O extrato de Vila Nova na Geral") && t.includes("O saldo de abertura de Vila Nova"), "r38 local: o extrato inteiro e o saldo de abertura continuam embaixo");
   await foto(s, "saldo-local-1280");

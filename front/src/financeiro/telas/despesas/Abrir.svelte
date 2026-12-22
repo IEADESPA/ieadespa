@@ -141,7 +141,7 @@
         {@const cad = inteira.cadastrada}
         <Fatos {celular} linhas={[["O detalhe", inteira.detalhe], [pagou ? "Pago em" : "Vence em", pagou ? `${dm(inteira.dia)}, por ${congregacao}` : dm(inteira.dia)],
           ["A Geral", oQueAGeralFez(inteira, celular)],
-          ["Cadastrada", celular ? `${quandoTexto(cad.em)}${cad.por ? `, ${cad.por}` : ""}` : `${quandoTexto(cad.em, true)}${cad.por ? `, por ${cad.por}` : ""}${inteira.pelaArea ? " (pela área)" : ""}`]]} />
+          ["Cadastrada", celular ? `${quandoTexto(cad.em)}${cad.por ? `, ${cad.por}` : ""}` : `${quandoTexto(cad.em, true)}${cad.por ? `, por ${cad.por}${cad.cargo ? ` (${cad.cargo})` : ""}` : ""}${inteira.pelaArea ? " (pela área)" : ""}`]]} />
         {#if inteira.foraDoPrazo}<div class="aviso-alerta"><Icone nome="alerta" tam={17} traco={2} /><div>Cadastrada depois do dia 5: entrou no mês seguinte, com advertência.</div></div>{/if}
         {#if (inteira.nota || inteira.comprovante) && !(d.faltaNota && cadastra)}
           <div class="anexos">

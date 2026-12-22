@@ -113,6 +113,64 @@ describe("a porta da rota das despesas (#137)", () => {
   });
 });
 
+// O I-1 do portão (22/12/2026): o Secretário Geral, que só VÊ o Financeiro na Geral (a 303), e que também tem as despesas de uma congregação (o dirigente,
+// a secretaria local). A leitura e o ato saem da mesma regra: ele lê a Geral sem poder nenhum a mais nela, e cadastra na congregação dele.
+describe("quem só vê o Financeiro na Geral e tem as despesas de uma congregação (o I-1 do portão)", () => {
+  const PROPRIA = { origem: "PROPRIA", permissoes: ["financeiro_ver", "pessoas"], nivel: "GLOBAL", escopoCongregacoes: "TODAS" };
+  const duplo = (chave = "despesas", nivel = "CONGREGACAO", escopo = ["Vila Nova"], propria = PROPRIA) => sessao([...propria.permissoes, chave], { membroId: 60005, nivel: "GLOBAL", escopoCongregacoes: "TODAS",
+    concessoes: [propria, { origem: "CARGO", permissoes: [chave], nivel, escopoCongregacoes: escopo }] });
+  test("a leitura diz que ele cadastra na congregação dele, e só nela", async () => {
+    const f = await chamar("GET", "fila", duplo());
+    expect([f.status, f.body.minhas]).toEqual([200, { pelaArea: false, congregacoes: [{ id: 11, nome: "Vila Nova" }] }]);
+    const minha = await chamar("GET", "", duplo(), { query: { minhas: "1" } });
+    expect([minha.status, minha.body.cadastra, db.painel.mock.calls[0][1].congregacaoId]).toEqual([200, true, 11]);
+    expect((await chamar("GET", "", duplo(), { query: { congregacaoId: "11" } })).body.cadastra).toBe(true);
+    // a visão da Geral continua: a outra congregação ele lê, sem o cadastrar
+    const outra = await chamar("GET", "", duplo(), { query: { congregacaoId: "31" } });
+    expect([outra.status, outra.body.cadastra]).toEqual([200, false]);
+    // na visão da congregação, a de fora é o mesmo 404
+    expect((await chamar("GET", "", duplo(), { query: { minhas: "1", congregacaoId: "31" } })).status).toBe(404);
+  });
+  test("o ato é o que a leitura disse: cadastra em Vila Nova (201), e na outra é o 404", async () => {
+    expect((await chamar("POST", "cadastrar", duplo(), { body: LUZ })).status).toBe(201);
+    expect(db.cadastrar.mock.calls[0][1]).toMatchObject({ congregacaoId: 11, por: 60005, pelaArea: false });
+    expect((await chamar("POST", "cadastrar", duplo(), { body: { ...LUZ, congregacaoId: 31 } })).status).toBe(404);
+    expect(db.cadastrar).toHaveBeenCalledTimes(1);
+  });
+  test("na Geral ele não ganha poder nenhum: aceitar, pagar, autorizar, os tipos e o valor são 403", async () => {
+    for (const a of ["aceitar", "nao-aceitar", "pagar", "autorizar", "nao-autorizar", "tipo-novo", "tipo-desligar", "tipo-ligar", "limite"]) {
+      expect([a, (await chamar("POST", a, duplo(), { body: { id: 7, jeito: "COMUM", motivo: "x", nome: "x", valor: "1,00", minhas: "1" }, query: { minhas: "1" } })).status]).toEqual([a, 403]);
+    }
+    nenhumAtoNoBanco();
+  });
+  test("pela área: a leitura traz só a área dele, com quem ele pode cadastrar", async () => {
+    const t = duplo("despesas", "AREA", ["Vila Nova", "Monte Sião"]);
+    expect((await chamar("GET", "fila", t)).body.minhas).toEqual({ pelaArea: true, congregacoes: [{ id: 11, nome: "Vila Nova" }, { id: 12, nome: "Monte Sião" }] });
+    const a = await chamar("GET", "area", t, { query: { minhas: "1" } });
+    expect([a.status, a.body.cadastraEm, db.area.mock.calls[0][1].map((c) => c.id)]).toEqual([200, [11, 12], [11, 12]]);
+    expect((await chamar("GET", "area", t)).body.cadastraEm).toEqual([11, 12]);
+    expect(db.area.mock.calls[1][1]).toHaveLength(3);
+  });
+  test("com as despesas só para ver, ou com o Financeiro de verdade na Geral: não cadastra, nem na leitura nem no ato", async () => {
+    const soVe = duplo("despesas_ver"), geral = duplo("despesas", "CONGREGACAO", ["Vila Nova"], { ...PROPRIA, permissoes: ["financeiro"] });
+    for (const t of [soVe, geral]) {
+      expect((await chamar("GET", "fila", t)).body.minhas).toBeNull();
+      expect((await chamar("GET", "", t, { query: { congregacaoId: "11" } })).body.cadastra).toBe(false);
+      expect((await chamar("GET", "area", t)).body.cadastraEm).toEqual([]);
+      expect((await chamar("POST", "cadastrar", t, { body: LUZ })).status).toBe(403);
+    }
+    nenhumAtoNoBanco();
+  });
+  test("quem vê a área e cadastra só na congregação dele: o cadastrar aparece só na dele", async () => {
+    const t = sessao(["despesas_ver", "despesas"], { membroId: 60006, nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Monte Sião"], concessoes: [
+      { origem: "PROPRIA", permissoes: ["despesas_ver"], nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Monte Sião"] },
+      { origem: "CARGO", permissoes: ["despesas"], nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"] }] });
+    expect((await chamar("GET", "area", t)).body.cadastraEm).toEqual([11]);
+    expect((await chamar("GET", "", t, { query: { congregacaoId: "12" } })).body.cadastra).toBe(false);
+    expect((await chamar("POST", "cadastrar", t, { body: { ...LUZ, congregacaoId: 12 } })).status).toBe(404);
+  });
+});
+
 describe("a congregação e a área cadastram; a Geral não", () => {
   test("a tesoureira de Vila Nova cadastra a luz (201): a congregação dela vem sozinha, com quem fez", async () => {
     const r = await chamar("POST", "cadastrar", LOCAL(), { body: LUZ });

@@ -2,7 +2,7 @@
 // de mentira.
 //  1. (#241, 22/12/2026) A Carta de Recomendação sem empecilho: quem está em ARROLAMENTO entra de verdade no aplicativo (o login novo, #120: a porta única
 //     AuthEntrar, onde o PIN antigo só abre "crie a sua senha", e o AuthCriarSenha, que abre a sessão de membro) e tira a carta na hora, com "cadastro em
-//     atualização", sem a data. De novo no mesmo dia, com a mesma situação, é a mesma carta, com o mesmo protocolo (dez pedidos juntos também); mudou a
+//     atualização", sem a data. De novo no mesmo dia, com a mesma situação, é a mesma carta, com o mesmo protocolo (seis pedidos juntos também); mudou a
 //     situação, sai outra. O destino e a observação do pedido são ignorados. Em comunhão, sem comunhão, congregado e não batizado também. A disciplina não muda
 //     a ficha: a em curso sai como "Observação" (o processo aberto, a suspensão, a Disciplina Rigorosa e o recurso); a advertência, a suspensão terminada, a
 //     decisão que o CEI recusou e a exclusão de antes da readmissão, não. Só a própria pessoa tira a sua. Quem não é mais do rol (a exclusão que já vale, a
@@ -13,6 +13,7 @@
 //  3. (menor 8) A Minha linha do tempo de quem está em arrolamento não traz o "membro desde" nem a entrada no rol com a data do sistema pago.
 // Roda sobre a base cenario-500-190 (o login novo e os dados que não repetem: `BASE=cenario-500-190 bash rodar.sh roteiro e2e-103-volta10-carta-e-encerrar.js`).
 process.env.AUTH_SECRET = "segredo-do-e2e-103-" + "x".repeat(24);
+const { spawn } = require("child_process");
 const L = require("./lib");
 const { ok, fim, q, um, escalar, obterPool } = L;
 const H = (nome) => require(L.path.join(L.API, `${nome}/index.js`));
@@ -23,6 +24,16 @@ async function rota(h, ligado, metodo, token, corpo, query = {}, headers = {}) {
   const qs = {}; for (const [k, v] of Object.entries(query)) qs[k] = v == null ? v : String(v);
   try { await h(ctx, { method: metodo, query: qs, body: corpo, headers: hs }); } catch (e) { return { status: 500, body: { estourou: String(e && e.message).slice(0, 200) } }; }
   return ctx.res || { status: 0, body: null };
+}
+
+// um processo por pedido, cada um com a sua conexão, todos no mesmo instante (worker.js)
+async function disparar(chamadas) {
+  const t0 = Date.now() + 6000 + chamadas.length * 600;      // folga para os processos subirem a ponte e conectarem
+  return Promise.all(chamadas.map((spec) => new Promise((resolve) => {
+    const p = spawn(process.execPath, ["-r", L.path.join(__dirname, "shim-mssql.js"), L.path.join(__dirname, "worker.js"), JSON.stringify({ ...spec, t0 })], { env: process.env });
+    let saida = ""; p.stdout.on("data", (d) => { saida += d; });
+    p.on("exit", () => { const m = saida.split("\n").find((l) => l.startsWith("@@RESULTADO@@")); resolve(m ? JSON.parse(m.slice(13)) : { status: -1, erro: "sem resultado" }); });
+  })));
 }
 
 async function principal() {
@@ -75,9 +86,9 @@ async function principal() {
     "o destino e a observação do pedido não ficam na carta nem no papel", gravada);
   const ultimoProtocolo = () => escalar("SELECT UltimoNumero FROM Protocolos WHERE Tipo = N'CARTA' AND Ano = YEAR(SYSDATETIME())");
   const [protocolo, contador] = [await escalar("SELECT Protocolo FROM CartasTransito WHERE CartaId = @id", { id: r1.body.cartaId }), await ultimoProtocolo()];
-  const deNovo = await Promise.all(Array.from({ length: 10 }, () => pedir(tk, 991031)));
+  const deNovo = [await pedir(tk, 991031), await pedir(tk, 991031)];
   ok(deNovo.every((r) => r.status === 200 && r.body.sucesso === true && r.body.cartaId === r1.body.cartaId)
-    && (await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = 991031")) === 1, "de novo no mesmo dia, com a mesma situação (dez pedidos juntos): a mesma carta", deNovo.map((r) => [r.status, r.body]));
+    && (await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = 991031")) === 1, "de novo no mesmo dia, com a mesma situação: a mesma carta", deNovo.map((r) => [r.status, r.body]));
   const p2 = await papel(r1.body.cartaId, 991031, tk);
   ok(protocolo && p2.texto.includes(protocolo) && (await ultimoProtocolo()) === contador, "baixar de novo: o mesmo protocolo, sem gastar outro", [protocolo, contador]);
   const naTela = await situacaoNaLista(tk, 991031);
@@ -112,9 +123,12 @@ async function principal() {
 
   console.log("== 1. as outras situações ==");
   const tkCarla = L.PIN(991032);
+  const juntos = await disparar(Array.from({ length: 6 }, () => ({ handler: "minhasCartas", token: { tipo: "PIN", membroId: 991032 }, corpo: { matricula: 991032, tipo: "RECOMENDACAO" } })));
+  ok(juntos.map((r) => r.status).sort().join() === "200,200,200,200,200,201" && (await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = 991032")) === 1
+    && (await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'CartasTransito' AND UsuarioId = 991032")) === 1, "seis pedidos juntos, cada um com a sua conexão: uma carta só, uma linha na trilha", juntos);
   for (const [id, caixa, rotulo] of [[991032, "(X) Membro", "Comunhão"], [991033, "(X) Congregado", "Paz"], [991034, "(X) Membro", "Observação"], [991035, "(X) Congregado", "Paz"]]) {
     const t = L.PIN(id), r = await pedir(t, id), p = await papel(r.body && r.body.cartaId, id, t);
-    ok(r.status === 201 && p.r.status === 200 && p.texto.includes(caixa) && p.texto.includes(`por se achar em: ${rotulo}.`), `${id}: sai na hora e diz ${caixa}, "${rotulo}"`, [r.status, p.texto]);
+    ok(r.status === (id === 991032 ? 200 : 201) && p.r.status === 200 && p.texto.includes(caixa) && p.texto.includes(`por se achar em: ${rotulo}.`), `${id}: sai na hora e diz ${caixa}, "${rotulo}"`, [r.status, p.texto]);
   }
 
   console.log("== 1. a disciplina não muda a ficha: a carta lê o processo ==");

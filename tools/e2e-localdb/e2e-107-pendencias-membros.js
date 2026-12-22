@@ -29,6 +29,7 @@ const tok = {
 
 async function principal() {
   await L.obterPool();
+  await L.aplicarMigracao(229);   // a Carta de Recomendação (#241) grava a situação com que foi tirada; a base é de antes
 
   console.log("== o cenário: duas áreas, uma congregação vazia, uma com gente, uma inativa e uma de outra área ==");
   await q(`DELETE FROM CartasTransito WHERE MembroId IN (${IDS.join(",")}); DELETE FROM MembroReferencia WHERE MembroId IN (${IDS.join(",")})`);

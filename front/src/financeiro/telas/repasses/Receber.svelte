@@ -99,7 +99,7 @@
           { op: "", rotulo: `Fica de ${C} na Geral`, valor: antes - R.fixas - R.parteGeral }]} />
       </section>
     {:else}
-      <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Não é o último do mês:</strong> o relatório só fecha no {proximo ? `repasse de ${proximo.curto}` : `último repasse de ${mes}`}. {#if R.fixas}Antes de dividir, saem {emReais(R.fixas)} de despesas congregacionais. {/if}Do saldo sai {R.fixas ? "também" : "só"} a parte da Geral deste repasse ({emReais(R.parteGeral)}).</p></div>
+      <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Não é o último do mês:</strong> o relatório só fecha no {proximo ? `repasse de ${proximo.curto}` : `último repasse de ${mes}`}. {#if R.fixas}Antes de dividir, saem {emReais(R.fixas)} de despesas congregacionais.{" "}{/if}Do saldo sai {R.fixas ? "também" : "só"} a parte da Geral deste repasse ({emReais(R.parteGeral)}).</p></div>
     {/if}
     {@render botao()}
   </div>
@@ -152,7 +152,7 @@
             <div class="saldo"><Icone nome="banco" tam={16} traco={2.2} /><span>Saldo de {C} na Geral: <strong>{emReais(antes)}{R.fixas ? ` − ${emReais(R.fixas)}` : ""} − {emReais(R.parteGeral)} = {emReais(antes - R.fixas - R.parteGeral)}</strong>, que já são dela.</span></div>
           </Passo>
         {:else}
-          <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Ainda não é o último de {mes}.</strong> O relatório só fecha {proximo ? `no ${proximo.numero}º repasse (${proximo.curto})` : "no último repasse do mês"}. {#if R.fixas}Antes de dividir, saem deste repasse {emReais(R.fixas)} de despesas congregacionais. {/if}Do saldo de {C} na Geral sai {R.fixas ? "também" : "só"} a parte da Geral deste repasse ({emReais(R.parteGeral)}); a espécie de hoje soma.</p></div>
+          <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Ainda não é o último de {mes}.</strong> O relatório só fecha {proximo ? `no ${proximo.numero}º repasse (${proximo.curto})` : "no último repasse do mês"}. {#if R.fixas}Antes de dividir, saem deste repasse {emReais(R.fixas)} de despesas congregacionais.{" "}{/if}Do saldo de {C} na Geral sai {R.fixas ? "também" : "só"} a parte da Geral deste repasse ({emReais(R.parteGeral)}); a espécie de hoje soma.</p></div>
         {/if}
         {@render botao()}
       </div>

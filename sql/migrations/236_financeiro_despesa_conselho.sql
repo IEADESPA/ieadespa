@@ -13,6 +13,7 @@
 --     repasse e de movimento continuam entrando).
 --  B. O banco (só se a própria 236 der defeito): primeiro a volta A; depois o bloco abaixo, uma vez, num lote só. Ele para sem mexer em nada se o
 --     Conselho Fiscal já conferiu alguma despesa (aí a escolha é ficar com a 236 ou restaurar a cópia do banco).
+--     Para voltar também a 219, esta VOLTA-236 vem ANTES da VOLTA-219 (a FinNotas aponta para a FinDespesas).
 /* VOLTA-236
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;

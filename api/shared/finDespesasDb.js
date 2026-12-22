@@ -27,6 +27,7 @@ const saldos = require("./finSaldos");
 const saldosDb = require("./finSaldosDb");
 const caixaDb = require("./finCaixaDb");
 const storage = require("./storage");
+const { noGenero, ehEla } = require("./estruturaVago");
 
 const RX_NOTA = /^dsn-\d{10,16}-[a-z0-9]{1,16}$/;
 const RX_COMPROVANTE = /^dsc-\d{10,16}-[a-z0-9]{1,16}$/;
@@ -234,10 +235,13 @@ async function fila(pool) {
  *  desde quando e por quem (a primeira da série: "Repete: desde 03/11/2026, marcado por Rute Santos", o "Conferir e mandar" do desenho) */
 async function ver(pool, usuario, id) {
   const r = await pool.request().input("id", sql.Int, id).query(`
-    SELECT ${COLUNAS}, mc.Nome AS CriadoPorNome, d.DecididoEm, md.Nome AS DecididoPorNome, d.PresidenteEm, mp.Nome AS PresidentePorNome, d.PagoEm,
+    SELECT ${COLUNAS}, mc.Nome AS CriadoPorNome, mc.Sexo AS CriadoPorSexo, cc.Cargo AS CriadoPorCargo, d.DecididoEm, md.Nome AS DecididoPorNome, d.PresidenteEm, mp.Nome AS PresidentePorNome, d.PagoEm,
            mg.Nome AS PagoPorNome, d.NotaEm, d.NotaArquivo, d.ComprovanteArquivo, d.SerieMes
     ${DE} LEFT JOIN MembroReferencia mc ON mc.MembroId = d.CriadoPor LEFT JOIN MembroReferencia md ON md.MembroId = d.DecididoPor
     LEFT JOIN MembroReferencia mp ON mp.MembroId = d.PresidentePor LEFT JOIN MembroReferencia mg ON mg.MembroId = d.PagoPor
+    OUTER APPLY (SELECT TOP 1 ec.Nome AS Cargo FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
+      WHERE d.PelaArea = 0 AND em.MembroId = d.CriadoPor AND em.EscopoTipo = N'CONGREGACAO' AND em.EscopoId = d.CongregacaoId
+        AND CAST(DATEADD(HOUR, -3, d.CriadoEm) AS DATE) BETWEEN em.Inicio AND ISNULL(em.EncerradoEm, em.Fim) ORDER BY ec.Ordem) cc
     WHERE d.DespesaId = @id;
     SELECT TOP 1 f.CriadoEm, m.Nome AS CriadoPorNome FROM FinDespesas f LEFT JOIN MembroReferencia m ON m.MembroId = f.CriadoPor
     WHERE f.SerieId = (SELECT SerieId FROM FinDespesas WHERE DespesaId = @id) ORDER BY f.SerieMes, f.DespesaId;`);
@@ -247,7 +251,9 @@ async function ver(pool, usuario, id) {
   const caixa = (await extratos(pool, [Number(x.CongregacaoId)])).get(Number(x.CongregacaoId)).saldo;
   const d = daLinha(x, caixa);
   return { sucesso: true, despesa: { ...d, caixa, comoFica: regra.contaDoCaixa({ caixa, valor: d.valor }), serieMes: iso(x.SerieMes),
-    cadastrada: { em: quando(x.CriadoEm), por: x.CriadoPorNome || null },
+    cadastrada: { em: quando(x.CriadoEm), por: x.CriadoPorNome || null,
+      // o cargo dela na congregação no dia em que cadastrou ("dirigente", "tesoureira"); sem cargo lá, ou pela área, null
+      cargo: x.CriadoPorCargo ? noGenero(x.CriadoPorCargo.toLowerCase(), ehEla(x.CriadoPorSexo, x.CriadoPorNome)) : null },
     decidida: x.DecididoEm ? { em: quando(x.DecididoEm), por: x.DecididoPorNome || null } : null,
     presidente: x.PresidenteEm ? { em: quando(x.PresidenteEm), por: x.PresidentePorNome || null } : null,
     paga: x.PagoEm ? { em: quando(x.PagoEm), por: x.PagoPorNome || null, dia: iso(x.PagoDia), de: x.PagoDe } : null,

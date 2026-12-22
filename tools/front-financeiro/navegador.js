@@ -209,6 +209,8 @@ const PERFIS = {
   membro: { authToken: "tok-membro-simulado", authNome: "Márcia Alves", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // quem só VÊ o Financeiro (#142: o Secretário Geral, o Davi Moreira de mentira): a Geral com "financeiro_ver", sem "financeiro"; a API simulada é a da Geral
   soVer: { authToken: "tok-geral-simulado", authNome: "Davi Moreira", authPermissoes: JSON.stringify(["financeiro_ver", "pessoas"]), authMatricula: "700003", authNivel: "GLOBAL", authGeral: "1" },
+  // quem só vê a Geral e cadastra as despesas de uma congregação (#137, o I-1 do portão: o Davi é também o dirigente de Vila Nova); opcoes.minhas
+  soVerDesp: { authToken: "tok-geral-simulado", authNome: "Davi Moreira", authPermissoes: JSON.stringify(["financeiro_ver", "pessoas", "despesas"]), authMatricula: "700003", authNivel: "GLOBAL", authGeral: "1" },
   // as despesas da congregação (#137, a permissão própria "despesas", migração 507): a tesoureira com o Financeiro e as despesas; o dirigente (o
   // Pr. Abel Nogueira do desenho r38, de mentira) só com as despesas, sem o Financeiro; a área com as duas; o Presidente (o Pr. Samuel Araújo), a Geral
   localDesp: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "despesas"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
@@ -220,7 +222,7 @@ const PERFIS = {
 // a API simulada do Financeiro: cada página tem o seu estado (as folhas registradas) e a lista dos pedidos
 function apiFinanceiro(perfilDaSessao, opcoes) {
   // quem só vê (#142) pede o mesmo que a Geral: o servidor de verdade responde a leitura a ele como à Geral (as telas é que escondem o gravar)
-  const perfil = perfilDaSessao === "soVer" || perfilDaSessao === "pres" ? "geral" : perfilDaSessao === "localDesp" || perfilDaSessao === "dirigente" ? "local"
+  const perfil = ["soVer", "soVerDesp", "pres"].includes(perfilDaSessao) ? "geral" : perfilDaSessao === "localDesp" || perfilDaSessao === "dirigente" ? "local"
     : perfilDaSessao === "areaDesp" ? "area" : perfilDaSessao;
   const despesas = apiDespesas(perfil === "conselho" || perfil === "localConselho" ? "local" : perfil, { ...opcoes, presidente: perfilDaSessao === "pres" });
   // as telas da tesouraria conhecem a Geral, a área e a congregação: o Conselho Fiscal entra nelas como a congregação

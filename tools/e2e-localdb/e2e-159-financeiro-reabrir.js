@@ -139,7 +139,7 @@ const reais = (v) => Number(v).toFixed(2);
   console.log("== a migração 218 (sobre a 207 a 217), três vezes ==");
   for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217]) await aplicarMigracao(n);
   for (let i = 0; i < 3; i++) await aplicarMigracao(218);
-  for (const n of [219, 235]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
+  await aplicarMigracao(219);   // o caixa (único e das congregações) lê as despesas pagas (#137)
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinMesesAcertos'`)) === 1, "a tabela FinMesesAcertos existe");
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID('dbo.FinMovimentosCentro') AND name = 'AcertoId'`)) === 1,
     "o livro dos centros tem a coluna AcertoId");
@@ -155,6 +155,8 @@ const reais = (v) => Number(v).toFixed(2);
     "a volta tirou o tipo ACERTO do CHECK");
   await aplicarMigracao(218);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinMesesAcertos'`)) === 1, "a 218 voltou");
+  await aplicarMigracao(235);   // a fixa sai antes de dividir (#217): depois da volta da 218, que ela usa (o desfazer é na ordem inversa)
+  await aplicarMigracao(236);   // a despesa no Conselho Fiscal (#218)
 
   console.log("== o Conselho Fiscal e os blocos (dados de mentira) ==");
   const orgao = Number(await escalar(`SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'CONSELHO_FISCAL'`));

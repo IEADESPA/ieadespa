@@ -2,7 +2,8 @@
      números, a lista à esquerda e, à direita, a despesa aberta: aceitar marcando comum ou fixa (ou não aceitar, com o motivo), pagar (a Geral paga:
      a data, de onde e o comprovante) ou repor (a congregação já pagou: Pix ou em espécie), sempre a conta inteira, do caixa da congregação. Acima do
      valor do Presidente, a despesa aceita vai a ele: na tela dele, "Despesas para você autorizar" (autorizar com a confirmação de quem é, ou não
-     autorizar, com o motivo). No celular, as pílulas, a lista e a despesa aberta sozinha. Quem só vê o Financeiro lê, sem os botões. -->
+     autorizar, com o motivo). No celular, as pílulas, a lista e a despesa aberta sozinha. Quem só vê o Financeiro lê, sem os botões; se cadastra as despesas de
+     uma congregação, o botão "As despesas de Vila Nova" abre a tela dela (telas/Despesas.svelte). -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { avisarFalha } from "../../../comum/api";
@@ -15,13 +16,13 @@
   import { diaComSemana, emReais } from "../../lancamentos";
   import { dm } from "../../saldos";
   import { aceitar, autorizar, diaBrasilia, iconeDoTipo, lerArquivoDaDespesa, lerFila, naoAceitar, naoAutorizar, negTexto, pagar, quandoTexto, verDespesa,
-    type Despesa, type DespesaInteira, type Fila, type Jeito, type PagoDe } from "../../despesas";
+    type Despesa, type DespesaInteira, type Fila, type Jeito, type Minhas, type PagoDe } from "../../despesas";
   import Fatos from "./Fatos.svelte";
   import Foto from "./Foto.svelte";
   import Valor from "./Valor.svelte";
 
-  interface Props { celular: boolean }
-  let { celular }: Props = $props();
+  interface Props { celular: boolean; onminhas: (m: Minhas) => void }
+  let { celular, onminhas }: Props = $props();
 
   type Aba = "aceitar" | "pagar" | "presidente" | "feitas";
   const soVe = soVeOFinanceiro();
@@ -132,6 +133,11 @@
     return celular ? `${d.detalhe} · ${quemPagaTexto(d)}` : `${d.detalhe} · ${d.area ?? "sem área"} · ${quemPagaTexto(d)} · ${quandoTexto(d.criadoEm)}`;
   }
 </script>
+
+{#snippet asMinhas()}
+  {@const m = fila?.minhas}
+  {#if m?.congregacoes.length}<button type="button" class="linha-bt" onclick={() => onminhas(m)}><Icone nome="casa" tam={17} traco={2} />{m.pelaArea || m.congregacoes.length > 1 ? "As despesas das suas congregações" : `As despesas de ${m.congregacoes[0]?.nome}`}</button>{/if}
+{/snippet}
 
 {#snippet arquivo(qual: "nota" | "comprovante", nome: string)}
   <button type="button" class="link arquivo-link" onclick={() => void verArquivo(qual)}>{nome}</button>
@@ -314,7 +320,7 @@
 {:else if !fila}<Estado tipo="carregando" linhas={5} />
 {:else if ehPresidente && !celular}
   <header class="cab-pag"><div class="textos"><h1>Despesas para você autorizar</h1><p>acima de {limite !== null ? emReais(limite) : "o valor"} · a Tesouraria Geral já aceitou · {diaComSemana(hoje)}</p></div>
-    <div class="acoes"><span class="nivel"><Icone nome="mapa" tam={17} traco={2} />Igreja toda</span></div></header>
+    <div class="acoes">{@render asMinhas()}<span class="nivel"><Icone nome="mapa" tam={17} traco={2} />Igreja toda</span></div></header>
   <div class="dois" style:grid-template-columns="minmax(0, 1fr) minmax(0, 1.1fr)">
     <div class="col">
       <section class="car" aria-label="Esperando você"><div class="car-topo"><h2>Esperando você</h2><span class="etq roxo">{fila.presidente.length}</span></div>
@@ -333,13 +339,14 @@
     <button type="button" class="volta" onclick={fechar}>‹ {aba === "aceitar" ? `${fila.aceitar.length} para aceitar` : aba === "pagar" ? `${fila.pagar.length} para pagar ou repor` : aba === "presidente" ? "No Presidente" : "Feitas"}</button>
     {#key aberta.id}{@render cartao(aberta)}{/key}
   {:else}
+    {@render asMinhas()}
     {#if !ehPresidente}{@render abas()}{/if}
     {@render listaCartao(aba === "aceitar" ? `${fila.aceitar.length} para aceitar` : aba === "pagar" ? `${fila.pagar.length} para pagar ou repor` : aba === "presidente" ? (ehPresidente ? "Esperando você" : "No Presidente") : "Feitas", "")}
     {#if ehPresidente}{@render jaAutorizadas()}<div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>O valor de {limite !== null ? emReais(limite) : "o valor"} é seu: muda em Parâmetros.</p></div>{/if}
   {/if}
 {:else}
   <header class="cab-pag"><div class="textos"><h1>Despesas das congregações</h1><p>a Tesouraria Geral aceita, marca fixa ou comum e paga ou repõe · {diaComSemana(hoje)}</p></div>
-    <div class="acoes"><span class="nivel"><Icone nome="mapa" tam={17} traco={2} />Sede administrativa</span></div></header>
+    <div class="acoes">{@render asMinhas()}<span class="nivel"><Icone nome="mapa" tam={17} traco={2} />Sede administrativa</span></div></header>
   {@render abas()}
   {#if aba === "aceitar"}
     <div class="numeros" style:grid-template-columns="repeat(4, minmax(0, 1fr))">

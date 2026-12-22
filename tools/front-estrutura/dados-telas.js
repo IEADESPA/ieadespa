@@ -127,16 +127,23 @@ const AREAS = { hoje: HOJE, numeros: { areas: 2, congregacoes: 4, proximo: 46, p
   areas: [{ id: 1, nome: "Área 1", numero: 1, pastor: "Pr. Abel Teste", congregacoes: [cg(1, "Sede", 1, "Pr. Abel Teste")] },
     { id: 2, nome: "Área 2", numero: 2, pastor: "Pr. Elias Teste", congregacoes: [cg(7, "Vila Nova", 7, "Ev. Jonas Teste"), cg(9, "Monte Sião", 9, null)] }],
   semArea: [cg(12, "Cidade Jardim", 12, "Pb. Caio Teste")] };
-/** o GET estrutura/vagos da Geral: três vagos, cada um com a sua causa */
+/** o GET estrutura/vagos da Geral: três vagos, cada um com a sua causa; a Geral põe qualquer cargo (#216) */
 const causa = (chave, texto, curto, tom) => ({ chave, texto, curto, tom });
-const vago = (chave, cargoGeral, onde, quemSaiu, c, desdeGeral) => ({ chave, tipo: "primeiro", lugarTipo: "CONGREGACAO", lugarId: 7, congregacao: "7 · Vila Nova",
-  cargo: cargoGeral, desde: desdeGeral, oQueFalta: "pôr alguém", quemResolve: "o dirigente", voce: false, daGeral: false, acao: null, quemSaiu, causa: c, cargoGeral, onde,
+const por = (cargoId, posicao, lugarTipo, lugarId, rotulo, lugarNome) => ({ tela: "preencher", alvo: { cargoId, posicao, lugarTipo, lugarId, rotulo, lugarNome, vagoDesde: null } });
+const vago = (chave, cargoGeral, onde, quemSaiu, c, desdeGeral, acao) => ({ chave, tipo: "primeiro", lugarTipo: "CONGREGACAO", lugarId: 7, congregacao: "7 · Vila Nova",
+  cargo: cargoGeral, desde: desdeGeral, oQueFalta: "pôr alguém", quemResolve: "você", voce: true, daGeral: false, acao, quemSaiu, causa: c, cargoGeral, onde,
   desdeGeral, oQueFaltaGeral: "pôr alguém" });
 const VAGOS_GERAL = { hoje: HOJE, nivel: "geral", onde: "a igreja toda", areaCompleta: null,
   numeros: { vagos: 3, semDirigente: 1, esperandoSubir: 2, seus: 0, daGeral: 1 },
-  linhas: [vago("v1", "1º tesoureiro", "Vila Nova · Área 2", "Rui Teste", causa("disciplina", "disciplina", "disciplina", "verm"), "2026-08-01"),
-    vago("v2", "Dirigente", "Monte Sião · Área 2", "Ivo Teste", causa("candidatura", "licença por candidatura", "candidatura", "roxo"), "2026-07-15"),
-    vago("v3", "2º secretário", "Cidade Jardim", "Ana Teste", causa("carta", "carta de mudança", "carta", "azul"), "2026-09-10")] };
+  linhas: [vago("v1", "1º tesoureiro", "Vila Nova · Área 2", "Rui Teste", causa("disciplina", "Disciplina", "Disciplina", "verm"), "2026-08-01", { tela: "subir", mandatoId: 8801 }),
+    vago("v2", "Dirigente", "Monte Sião · Área 2", "Ivo Teste", causa("candidatura", "Candidatura", "Candidatura", "roxo"), "2026-07-15", por(10, 1, "CONGREGACAO", 9, "Dirigente", "Monte Sião")),
+    vago("v3", "2º secretário", "Cidade Jardim", "Ana Teste", causa("carta", "Carta de mudança", "Carta", "azul"), "2026-09-10", por(11, 2, "CONGREGACAO", 12, "2º secretário", "Cidade Jardim"))] };
+// depois da importação (ninguém saiu ainda): os cargos que nunca tiveram ninguém, da congregação e da área
+const VAGOS_IMPORTADOS = { ...VAGOS_GERAL, numeros: { vagos: 2, semDirigente: 0, esperandoSubir: 0, seus: 2, daGeral: 0 },
+  linhas: [vago("n1", "Vice-dirigente", "Vila Nova · Área 2", null, null, null, por(12, 1, "CONGREGACAO", 7, "Vice-dirigente", "Vila Nova")),
+    vago("n2", "Tesoureiro da área", "Área 2", null, null, null, por(21, 1, "AREA", 2, "Tesoureiro da área", "Área 2"))] };
+// a área vê os mesmos, sem poder pôr
+const semPoder = (l) => ({ ...l, voce: false, quemResolve: "o dirigente ou a Geral", acao: { tela: "ficha", congregacaoId: l.lugarId } });
 /** o GET estrutura-mapa/congregacao/{id} de quem vê o cadastro: os membros (um na casa, dois no meio do bairro, um sem bairro) */
 const mem = (membroId, nome, origem, lat, lng, bairro) => ({ membroId, nome, casa: origem === "CASA" ? "Rua 1, casa 10" : null, bairro, lat, lng, origem });
 const mapaComMembros = (id) => ({ congregacao: { id, nome: (CONGS[id] || CONGS[7]).nome, lat: -6.07, lng: -49.9 }, membrosOcultos: false,
@@ -172,8 +179,8 @@ const MEUS_TERMOS = { lista: [{ termoId: 931, ano: 2026, cargo: "Dirigente de Vi
 /** o GET estrutura/areas/{id} (FichaArea) */
 const dir = (cargoId, posicao, rotulo, nome) => Object.assign({ cargoId, posicao, rotulo, cobrado: true, vago: !nome },
   nome ? { membroId: 9500 + cargoId, nome, ate: "2026-12-31" } : { vagoDesde: "2026-09-30" });
-const fichaArea = (id) => ({ area: { id, nome: "Área 2", ativa: true }, ano: 2026,
-  diretoria: { linhas: [dir(20, 1, "Pastor da área", "Pr. Elias Teste"), dir(21, 1, "Tesoureiro da área", null)], vagos: 1 },
+const fichaArea = (id, nivel) => ({ area: { id, nome: "Área 2", ativa: true }, ano: 2026,
+  diretoria: { linhas: [dir(20, 1, "Pastor da área", "Pr. Elias Teste"), Object.assign(dir(21, 1, "Tesoureiro da área", null), { podePreencher: nivel === "geral" })], vagos: 1 },
   congregacoes: [cg(7, "Vila Nova", 7, "Ev. Jonas Teste"), cg(9, "Monte Sião", 9, null)].map((c) => Object.assign(c, { vagos: 0, situacao: { texto: "em dia", tom: "verde" } })),
   pontos: { total: 3, congregacoes: 2 }, pessoas: { membros: 540, congregados: 61 } });
 /** o GET estrutura-igrejas/area-nova (AreaNova) */
@@ -255,9 +262,9 @@ function responder(estado, metodo, u, corpo) {
   m = /^\/estrutura\/sem-cargo\/(\d+)$/.exec(p);
   if (m && metodo === "POST") { registra(); return json({ nome: "Lia Teste", sessoesEncerradas: 0 }); }
   if (p === "/estrutura-igrejas/areas") { registra(); return json(AREAS); }
-  if (p === "/estrutura/vagos" && estado.nivel === "geral") { registra(); return json(VAGOS_GERAL); }
+  if (p === "/estrutura/vagos" && estado.nivel === "geral") { registra(); return json(estado.importado ? VAGOS_IMPORTADOS : VAGOS_GERAL); }
   // a área vê os mesmos vagos, sem as pílulas da causa (só a Geral as tem): o caso negativo da prova
-  if (p === "/estrutura/vagos" && estado.nivel === "area") { registra(); return json({ ...VAGOS_GERAL, nivel: "area", onde: "a Área 2" }); }
+  if (p === "/estrutura/vagos" && estado.nivel === "area") { registra(); return json({ ...VAGOS_GERAL, nivel: "area", onde: "da Área 2", linhas: VAGOS_GERAL.linhas.map(semPoder) }); }
   m = /^\/estrutura-mapa\/congregacao\/(\d+)$/.exec(p);
   if (m && estado.mapaComMembros) { registra(); return json(mapaComMembros(Number(m[1]))); }
   if (p === "/estrutura-mapa/contagem") { registra(); return json(contagem(estado.nivel)); }
@@ -265,7 +272,7 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/termos-posse/meu-acesso") { registra(); return json(MEU_ACESSO); }
   if (p === "/termos-posse/meus") { registra(); return json(MEUS_TERMOS); }
   m = /^\/estrutura\/areas\/(\d+)$/.exec(p);
-  if (m) { registra(); return json(fichaArea(Number(m[1]))); }
+  if (m) { registra(); return json(fichaArea(Number(m[1]), estado.nivel)); }
   if (p === "/estrutura-igrejas/area-nova" && metodo === "GET") { registra(); return json(AREA_NOVA); }
   // a agenda padrão com a prévia dos próximos meses (os domingos do mês, "Como fica nos próximos meses")
   // a agenda já mandada e sem mudança no rascunho: nada a mandar (a nota "A agenda que vale foi mandada em")

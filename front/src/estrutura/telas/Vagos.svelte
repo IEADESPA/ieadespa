@@ -115,15 +115,15 @@
                   {#if l.causa}<Chip tom={TOM_DA_CAUSA[l.causa.tom]}>{l.causa.curto}</Chip>{/if}
                 {:else}
                   <span class="txt"><strong>{l.congregacao} · {l.cargo}</strong><small>{l.oQueFalta}{l.desde ? ` · desde ${curta(l.desde)}` : ""}</small></span>
-                  {#if l.voce}<span class="acao">Pôr ›</span>{/if}
                 {/if}
+                {#if l.voce}<span class="acao">Pôr ›</span>{/if}
               </button>
             </li>
           {/each}
         </ul>
         {@render mais()}
       {:else}<p class="vazio">{filtro === "todos" ? "Nenhum cargo vago agora." : "Nenhum cargo vago por essa causa."}</p>{/if}
-      <p class="nota">{geral ? "O cargo só acaba por causa: a disciplina, a candidatura ou a carta de mudança." : "O cargo da congregação, quem resolve é o dirigente dela. A área acompanha."}</p>
+      <p class="nota">{geral ? "O cargo só acaba por causa: a disciplina, a candidatura ou a carta de mudança." : "O cargo da congregação, quem resolve é o dirigente dela ou a Geral. A área acompanha."}</p>
     {:else if geral}
       {@render pilulas()}
       <Cartao pad="nenhum">
@@ -137,7 +137,7 @@
                 <td class="corta">{l.onde}</td>
                 <td>{#if l.causa}<Chip tom={TOM_DA_CAUSA[l.causa.tom]}>{l.causa.texto}</Chip>{:else}<span class="suave">—</span>{/if}</td>
                 <td class="sv-num">{curta(l.desdeGeral)}</td>
-                <td class="corta">{l.oQueFaltaGeral}</td>
+                <td>{#if l.voce}<button type="button" class="link resolve" onclick={() => abrir(l)}>{l.oQueFaltaGeral} ›</button>{:else}<span class="corta">{l.oQueFaltaGeral}</span>{/if}</td>
               </tr>
             {/each}
           </tbody>
@@ -168,7 +168,7 @@
                     <td class="corta">{l.cargo}</td>
                     <td class="sv-num">{curta(l.desde)}</td>
                     <td class="corta">{l.oQueFalta}</td>
-                    <td class="corta">{#if l.voce}<strong class="voce">você</strong>{:else}{l.quemResolve}{/if}</td>
+                    <td class="resolve-quem">{#if l.voce}<strong class="voce">você</strong>{:else}{l.quemResolve}{/if}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -180,8 +180,8 @@
         <div class="col">
           <Cartao titulo="Como o cargo vago se resolve">
             <ul class="vai">
-              <li><span class="ic"><Icone nome="maleta" tam={15} traco={2.2} /></span><span>Quando o 1º sai, o 2º sobe a 1º, com a confirmação do dirigente. Depois se escolhe o novo 2º.</span></li>
-              <li><span class="ic"><Icone nome="igreja" tam={15} traco={2.2} /></span><span>O cargo sem 2º (o dirigente, o vice) fica vago até quem põe escolher outro.{d.nivel === "area" ? " O dirigente, quem põe é você." : ""}</span></li>
+              <li><span class="ic"><Icone nome="maleta" tam={15} traco={2.2} /></span><span>Quando o 1º sai, o 2º sobe a 1º, com a confirmação do dirigente ou da Geral. Depois se escolhe o novo 2º.</span></li>
+              <li><span class="ic"><Icone nome="igreja" tam={15} traco={2.2} /></span><span>O cargo sem 2º (o dirigente, o vice) fica vago até quem põe escolher outro.{d.nivel === "area" ? " O dirigente, quem põe é você ou a Geral." : ""}</span></li>
               <li><span class="ic"><Icone nome="fechar" tam={15} traco={2.2} /></span><span>Quem saiu não recebe o cargo de volta.</span></li>
             </ul>
           </Cartao>
@@ -222,7 +222,8 @@
   .w-cong { width: 21%; }
   .w-cargo { width: 23%; }
   .w-desde { width: 60px; }
-  .w-falta { width: 27%; }
+  .w-falta { width: 25%; }
+  .tab td.resolve-quem { font-size: 12.5px; line-height: 1.3; padding-right: 6px; }
   .geral .w-quem { width: 19%; }
   .geral .w-cargo { width: 17%; }
   .geral .w-onde { width: 22%; }
@@ -232,6 +233,7 @@
   .suave { color: var(--sv-suave); }
   .link { font: inherit; font-weight: 700; color: var(--sv-titulo); background: transparent; border: 0; padding: 0; cursor: pointer; text-align: left; max-width: 100%;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .link.resolve { display: block; color: var(--sv-link); }
   .link:hover:not(:disabled) { color: var(--sv-link); text-decoration: underline; }
   .link:disabled { cursor: default; }
   .vai { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

@@ -46,8 +46,8 @@
   });
   const titulo = $derived(ehDirigente ? `Pôr o dirigente de ${alvo.lugarNome}` : alvo.lugarTipo === "GLOBAL" ? `Preencher o cargo de ${alvo.rotulo}` : `Preencher o ${cargoDoLugarMinusculo}`);
   const nota = $derived(ehDirigente ? "O dirigente, o pastor de área ou a Geral põe, direto, sem esperar ninguém."
-    : alvo.lugarTipo === "CONGREGACAO" ? "A diretoria da congregação, o dirigente põe; sem dirigente, o pastor de área. Quem sair no meio do ano perde o cargo e o acesso na hora em que o novo é cadastrado."
-    : alvo.lugarTipo === "AREA" ? (/^pastor de área$/i.test(alvo.rotulo) ? "O pastor de área, a Geral põe." : "A diretoria da área, o pastor de área põe.")
+    : alvo.lugarTipo === "CONGREGACAO" ? "A diretoria da congregação, o dirigente ou a Geral põe; sem dirigente, também o pastor de área. Quem sair no meio do ano perde o cargo e o acesso na hora em que o novo é cadastrado."
+    : alvo.lugarTipo === "AREA" ? (/^pastor de área$/i.test(alvo.rotulo) ? "O pastor de área, a Geral põe." : "A diretoria da área, o pastor de área ou a Geral põe.")
     : "Os cargos da Geral, a Geral põe.");
 
   // ---------- quem: a busca no cadastro (o servidor só devolve quem pode tomar posse deste cargo) ----------
@@ -356,6 +356,7 @@
         {#if jaTem.regra}<p class="nota fora">{`${maiuscula(jaTem.regra.fica)}: ${jaTem.regra.naoTraz}.`}</p>{/if}
         <Cartao titulo="O que vai acontecer">{@render vaiJa()}</Cartao>
       {:else}
+        <p class="nota fora">{nota}</p>
         <Cartao titulo="O que vai acontecer">{@render vai()}</Cartao>
       {/if}
       {@render botao()}

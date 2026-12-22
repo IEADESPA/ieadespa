@@ -87,9 +87,9 @@ describe("a frase de quem põe diz a regra da r36 (quem tem a Estrutura naquele 
   const SEM = { membroId: 40, nivel: "GLOBAL", escopoCongregacoes: "TODAS", _daVisao: [{ nivel: "CONGREGACAO", escopoCongregacoes: ["Outra"] }] };
   test.each([
     [posse({ cargoId: 4 }), "Quem põe o dirigente é quem tem a Estrutura na área da congregação ou na Geral."],
-    [posse(), "A diretoria da congregação, quem põe é quem tem a Estrutura nela; sem dirigente, também quem a tem na área."],
+    [posse(), "A diretoria da congregação, quem põe é quem tem a Estrutura nela ou na Geral; sem dirigente, também quem a tem na área."],
     [posse({ cargoId: 6, lugarTipo: "AREA", lugarId: 3 }), "Quem põe o pastor de área é quem tem a Estrutura na Geral."],
-    [posse({ cargoId: 8, lugarTipo: "AREA", lugarId: 3 }), "A diretoria da área, quem põe é quem tem a Estrutura na área inteira."],
+    [posse({ cargoId: 8, lugarTipo: "AREA", lugarId: 3 }), "A diretoria da área, quem põe é quem tem a Estrutura na área inteira ou na Geral."],
     [posse({ cargoId: 9, lugarTipo: "GLOBAL", lugarId: null }), "Os cargos da Geral, quem põe é quem tem a Estrutura na Geral."]
   ])("%#", async (p, frase) => {
     bancoDaPosse();

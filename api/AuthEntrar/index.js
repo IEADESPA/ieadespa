@@ -9,7 +9,7 @@
 //   { sucesso: false, mensagem }                     UMA resposta só para matrícula inexistente, fora do rol, sem senha, senha errada e pessoa bloqueada
 //
 // As travas: o limitador por origem e o freio de falhas da conexão (os de antes do PIN), o bloqueio por pessoa (5 erros, canal SENHA: shared/senhaPessoa.js),
-// a resposta e o tempo iguais para quem existe e quem não existe. A recusa nunca sai antes de FALHA_MIN_MS contados da chegada (#213): a matrícula que existe
+// a resposta e o tempo iguais para quem existe e quem não existe. A recusa nunca sai antes do mínimo (shared/respostaUniforme.js), contado da chegada (#213): a matrícula que existe
 // lê a senha e reserva a tentativa no banco, e a que não existe não tem o que gravar (a tentativa é presa à ficha), por isso respondia uns 8 ms mais rápido.
 const { getPool } = require("../shared/db");
 const auth = require("../shared/auth");

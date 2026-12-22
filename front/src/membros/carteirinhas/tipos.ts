@@ -76,6 +76,8 @@ export interface ItemFila {
   readonly detalhe: string;
   readonly bloqueada: boolean;
   readonly soGeral: boolean;
+  /** sem foto no cadastro: sai com as iniciais no lugar (a tela avisa, sem impedir: #119) */
+  readonly semFoto: boolean;
 }
 export interface LinhaResumo {
   readonly congregacaoId: number;
@@ -124,6 +126,7 @@ export interface CarteirinhaDaFicha {
   readonly precisaDeNova: boolean;
   readonly congregacaoId: number | null;
   readonly podePedirSegundaVia: boolean;
+  readonly semFoto: boolean;
 }
 
 export const ROTULO_PUBLICO: Readonly<Record<Publico, string>> = { MEMBRO: "Membro", CONGREGADO: "Congregado", OBREIRO: "Obreiro", OUTRO: "Outro" };

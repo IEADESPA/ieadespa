@@ -1,13 +1,13 @@
 {
-  "fonte": "919582951adc8647fabd91b579777f4c62a20599468f91523a98145229b0c686",
+  "fonte": "c1f0b7440121e00382c52e5c64cade98a7bb0aa92259367603f4746c4583b5b3",
   "arquivos": {
     "Cadastrar-DwBVn0PZ.js": "e5663d7ecb7b4e3b3bf44932a46f035e8e08a6c36d9bae22b50083e9af7562a9",
     "CadastroRapido-viNsgBC7.js": "906c0e9a7ac3b7ea0c34c4f2b85436850ae852ba0e629d2dfe70adb7c48237db",
-    "Carteirinhas-VUdVNm9z.js": "498d5a365c5812e95b5808c2f84b18e8a92e5d1d8c203c872ec2389b222350b8",
+    "Carteirinhas-jDJBsjfL.js": "a9a49b5913f28f02600321cbd1511190cf39d3cff2e0783b4166eb866766fee9",
     "Completar-tJwJVksu.js": "9af8db8d43661729aef11a8de603738acce06a8534439aae72391e1ae234b77e",
     "Editor-CZmFc_BT.js": "ce36f344c60ae0a977f45b8162c4bbc60689ea61cb058e2d5762782a24d9135a",
     "EnderecoMembro-BkjvD8Gy.js": "43c38c208a242f25c0ff879290f02e88d9640b08a4bd6f7683b36fe53af18753",
-    "Ficha-BhCx1jp1.js": "9a85ad34f643b4aa7e6a24363255b2d929cb5201e6b152bf1c93890bd346844f",
+    "Ficha-Dd27GdtM.js": "0ae8b15a45091275e52e12981a1a1148c6f38ae6d181b93da15b3626a89a036a",
     "Fila-CBuO0scV.js": "81313cc5f356329a6e38a732f1fcc976a67bb72909a1d73ca769aa4c6c518653",
     "Importar-Dm0HTojL.js": "23355e056076a7b9ad4075a4e657d5b5b6a4d3343a63b567aff8f28e740adc31",
     "Juntar-CP48XZNU.js": "9dda0d6c8195362f9b5902a981dba152124f822fdb72a0bebb94193ff30ced65",
@@ -25,7 +25,7 @@
     "estrutura.js": "226f01235768de94346d2ecdbe1fc8f8b8ec9d3f9ec438f17af33004a814377a",
     "financeiro.js": "6668a72fe0cc8935feb599d0f71a2578a3fe1006dc7f4b342302bfeec3b43095",
     "imprimir-wU8pztf9.js": "b89ae2b7c6001709600624e9b57a8167b3e742c5333882c3a0bb5ee414595a5a",
-    "membros.js": "ee3539c4af76216615614241412a6dafd37478088faf6647df5ffa1df9c749f6",
+    "membros.js": "783f80fb3bfc25f3665adbffd60776f6d0b7b9f7764c31e634fcea24004b22c2",
     "preload-helper-ARvDcSUK.js": "e0ef356954b6894e9b3940a8e868e0ca0fa2a8540243bcee48a3b05ae3c61ea1",
     "telas.css": "deebea9f54312a1b8adae5ab4e5ccaa4c0cde628651ef54ae559d0ea56853ee9",
     "tipos-Bzmr7GoI.js": "8df21ecd75a6cebd243a18eda7b35cebec34e9e686fee0fddd260798a8b6e47a"

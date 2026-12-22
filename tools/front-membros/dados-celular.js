@@ -1,6 +1,7 @@
 // dados-celular.js — as respostas de mentira (nomes e números inventados) das rotas que as telas do Membros leem, nos formatos reais
 // (front/src/membros/tipos.ts, arrolamento.ts e carteirinhas/tipos.ts), para a prova-celular.js. Cada pedido fica gravado em `estado.pedidos`.
 "use strict";
+const { desenhoPadrao } = require("../../api/shared/carteirinha.js");   // o desenho de fábrica do cartão (a impressão precisa de um)
 
 // "hoje" na página: o relógio do equipamento da CSP é fixo em 04/10/2026 15h UTC (tools/csp-e2e/instrumento.js); a fila conta "entraram sozinhos
 // hoje" pelo dia de decididoEm
@@ -42,6 +43,10 @@ const dupla = (a, b, onde, marcada, nomeA, nomeB) => ({
   motivo: marcada ? "marcada pela secretaria" : "o mesmo nome e o mesmo nascimento",
   pessoas: [{ matricula: a, nome: nomeA, congregacao: "Vila Nova", nascimento: "1970-05-05" }, { matricula: b, nome: nomeB, congregacao: onde === "MESMA" ? "Vila Nova" : "Jardim das Flores", nascimento: "1970-05-05" }]
 });
+// a "foto" de quem tem: um retângulo azul desenhado aqui mesmo (nenhuma imagem de gente)
+const FOTO = "/api/foto-de-teste.svg";
+const FOTO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="76" height="96"><rect width="76" height="96" fill="#93b4f5"/></svg>';
+const naFila = (membroId, nome, extra = {}) => Object.assign({ membroId, nome, tipo: "MEMBRO", motivo: "NOVA", detalhe: "nova · entrou em 07/03/2010", bloqueada: false, soGeral: false, semFoto: false }, extra);
 const modelo = (modeloId, nome, publico, ativo, usadoPor) => ({ modeloId, nome, publico, ativo, desenho: null, arteFrente: null, arteVerso: null, versao: "1", usadoPor });
 
 // a importação do sistema pago (só a Geral): a prévia (o passo 2) ou a feita (o resultado); as listas sem CPF nem contato
@@ -76,6 +81,9 @@ function novoEstado() {
     fila: [preCad(301, "Débora Teste Fila", "PENDENTE", { pendencias: [{ codigo: "FALTA_NASCIMENTO", rotulo: "Falta a data de nascimento", quem: "a secretaria" }] })],
     aceitos: [preCad(311, "Elias Teste Sozinho", "ACEITO", { matricula: 4201, decididoEm: HOJE + "T15:00:00" }), preCad(312, "Fabiana Teste Sozinha", "ACEITO", { matricula: 4202, decididoEm: HOJE + "T15:00:00" })],
     duplas: [dupla(4301, 4302, "MESMA", false, "Gabriel Teste", "Gabriel Teste"), dupla(4303, 4304, "CONGREGACOES", true, "Helena Teste", "Helena Teste R."), dupla(4305, 4306, "CONGREGACOES", false, "Igor Teste", "Igor Teste")],
+    filaCarteirinhas: [naFila(4101, "Ana Paula Teste"), naFila(4102, "Bruno Teste Lima", { semFoto: true }), naFila(4103, "Carla Teste Souza", { tipo: "CONGREGADO", detalhe: "nova" }),
+      naFila(4104, "Davi Teste Conceição dos Santos", { semFoto: true, motivo: "SEGUNDA_VIA", detalhe: "segunda via (perdeu na mudança)" }),
+      naFila(4105, "Ester Teste Repetida", { semFoto: true, bloqueada: true, detalhe: "duas fichas a juntar (4105 e 4106)" })],
     modelos: [modelo(51, "Credencial de Membro", "MEMBRO", true, 180), modelo(52, "Credencial de Congregado", "CONGREGADO", true, 40), modelo(53, "Credencial de Obreiro", "OBREIRO", true, 20),
       modelo(54, "Membro 2025", "MEMBRO", false, 0)]
   };
@@ -131,6 +139,23 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/carteirinhas/resumo") {
     registra();
     return json({ congregacoes: estado.congs.map((c) => ({ congregacaoId: c.congregacaoId, congregacao: c.nome, area: c.areaNome, prontas: 5, bloqueadas: 0 })), prontas: 15, bloqueadas: 0, repetidas: 0, numeros: 0, geral: estado.carteirinhasGeral !== false });
+  }
+  // #119: a lista para imprimir de Vila Nova (duas pessoas sem foto, uma bloqueada), o preparar, o confirmar e a carteirinha da ficha
+  if (p === "/foto-de-teste.svg") return { status: 200, texto: FOTO_SVG, tipo: "image/svg+xml" };
+  if (p === "/carteirinhas/fila") { registra(); return json({ itens: estado.filaCarteirinhas }); }
+  if (p === "/carteirinhas/preparar" && metodo === "POST") {
+    registra();
+    const dono = (id) => estado.filaCarteirinhas.find((x) => x.membroId === id) || { nome: "Bruno Teste Lima", tipo: "MEMBRO", semFoto: true };
+    return json({ cartoes: corpo.membroIds.map((id) => ({ membroId: id, nome: dono(id).nome, nascimento: "1988-04-12", matricula: id, mae: "Maria Teste", pai: "José Teste", tipo: dono(id).tipo,
+      tipoRotulo: "Membro", modeloId: 51, foto: dono(id).semFoto ? null : FOTO, qrSvg: null })), recusadas: [], material: corpo.material, mensagem: "",
+    modelos: [Object.assign({}, estado.modelos[0], { desenho: desenhoPadrao("MEMBRO") })] });
+  }
+  if (p === "/carteirinhas/confirmar" && metodo === "POST") { registra(); return json({ registradas: corpo.membroIds, recusadas: [], mensagem: "Registradas." }); }
+  m = /^\/carteirinhas\/ficha\/(\d+)$/.exec(p);
+  if (m) {
+    registra();
+    return json({ carteirinha: { membroId: Number(m[1]), nome: "Bruno Teste Lima", tipo: "MEMBRO", tipoRotulo: "Membro", impressoes: [], pedido: null, podeImprimir: true, porQueNao: null,
+      precisaDeNova: true, congregacaoId: 7, podePedirSegundaVia: true, semFoto: m[1] === "4102" } });
   }
   m = /^\/carteirinhas\/ativar\/(\d+)$/.exec(p);
   if (m && metodo === "POST") {

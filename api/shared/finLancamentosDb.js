@@ -161,12 +161,14 @@ async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false, c
   }
   const mandouAnterior = await relatorioMandado(pool.request(), congregacaoId, anterior);
   // o 1º mês que ainda se lança: o mais antigo sem o relatório, quando é antes do anterior (todo mês tem de vir); senão o anterior (ou o de
-  // agora, depois de mandado o relatório do anterior)
+  // agora, depois de mandado o relatório do anterior); #202: nunca o que já está no saldo de abertura (em janeiro de 2027, dezembro de 2026 só se
+  // consulta: o mês antes de lancaDesde não é lançável)
+  const homologacao = await ambiente.ehHomologacao(pool);
   const abertoDesde = await primeiroMesAberto(() => pool.request(), congregacaoId, hoje);
-  const lancaDesde = abertoDesde && abertoDesde < anterior ? abertoDesde : mandouAnterior ? agora : anterior;
+  const lancaDesde = regra.lancaDesdeNaVirada(abertoDesde && abertoDesde < anterior ? abertoDesde : mandouAnterior ? agora : anterior, hoje, { homologacao });
   // #187: na produção antes da virada nada se lança (o salvar recusa todo dia de 2026): a planilha diz o dia em que se começa, e a tela avisa antes
   // da digitação
-  const aPartirDe = regra.lancaAPartirDe(hoje, { homologacao: await ambiente.ehHomologacao(pool) });
+  const aPartirDe = regra.lancaAPartirDe(hoje, { homologacao });
   const lancavel = podeLancar && !aPartirDe
     && (mes === agora || (mes >= lancaDesde && mes < agora && !(await relatorioMandado(pool.request(), congregacaoId, mes))));
   // o dízimo digital (incremento 4): os Pix esperando a tesouraria (sem ligar, não se salva) e as folhas ligadas a um Pix nas entregas da planilha:

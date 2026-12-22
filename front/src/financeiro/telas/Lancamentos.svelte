@@ -27,7 +27,7 @@
   import type { AreaLancamentos, DestinoFolha, HistoricoFolha, HistoricoLancamento, LinhaPlanilha, PlanilhaMes } from "../tipos";
   import {
     diaComSemana, folhaDaRecusa, lerArea, mesVizinho, lerCongregacoes, lerHistoricoLancamento, lerPlanilha, nomeDoMes, paraGravar, paraSalvar, podeCorrigirFolha,
-    rascunhoNovo, rascunhoVazio, salvarLinhas, totaisComRascunhos, type Rascunho
+    rascunhoNovo, rascunhoVazio, salvarLinhas, semFolhaEmBranco, totaisComRascunhos, type Rascunho
   } from "../lancamentos";
   import Tira from "./lancamentos/Tira.svelte";
   import Planilha from "./lancamentos/Planilha.svelte";
@@ -121,11 +121,11 @@
   const aGravar = $derived(paraGravar(rascunhos, ordem, ligadas));
   const digitadas = $derived(Object.values(rascunhos).filter((r) => !rascunhoVazio(r)).length);
   /** #187: por que não se lança, antes da digitação. Na produção antes da virada, o servidor manda o dia em que se começa (a planilha não é
-   *  lançável); sem a próxima folha, a congregação está sem bloco (nenhum entregue, ou o que tinha acabou): o recado de cada nível, com o caminho
-   *  (quem só vê o Financeiro, #142, recebe o de quem acompanha) */
+   *  lançável); sem folha em branco a digitar (#202: nem a próxima, nem a que ficou para trás), a congregação está sem bloco (nenhum entregue, ou o
+   *  que tinha acabou): o recado de cada nível, com o caminho (quem só vê o Financeiro, #142, recebe o de quem acompanha) */
   const comecaEm = $derived(planilha?.lancaAPartirDe ?? null);
   const virada = $derived(comecaEm ? comecoDosLancamentos(comecaEm) : null);
-  const semBloco = $derived(planilha?.congregacao && !planilha.proxima ? vazioDoLancar(nivel, planilha.congregacao.nome, soVe) : null);
+  const semBloco = $derived(planilha?.congregacao && semFolhaEmBranco(planilha) ? vazioDoLancar(nivel, planilha.congregacao.nome, soVe) : null);
   /** sem bloco e sem nenhuma linha no mês: o recado fica no lugar da planilha */
   const soORecado = $derived(!!semBloco && !planilha?.linhas?.length);
 

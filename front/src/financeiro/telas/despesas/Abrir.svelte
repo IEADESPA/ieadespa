@@ -34,6 +34,8 @@
   let valor = $state(n0 ? (n0.valor / 100).toFixed(2).replace(".", ",") : "");
   let dia = $state(n0?.dia ?? "");
   let repete = $state(true);
+  // o dia 1º do mês depois do desta: é quando a próxima da série nasce
+  const nasceDeNovo = n0 ? `01/${String((Number(n0.serieMes.slice(5, 7)) % 12) + 1).padStart(2, "0")}` : "";
 
   // a que nasceu: o "ver" da última da série diz desde quando repete e quem marcou (a linha "Repete" do desenho)
   let serie = $state.raw<DespesaInteira["serie"]>(null);
@@ -114,7 +116,7 @@
         <Foto rotulo={pagou ? "A nota ou o recibo" : "O boleto"} {arquivo} onarquivo={(a) => (arquivo = a)} onerro={(m) => (erro = m)} />
         <button type="button" class="repete" class:on={repete} role="switch" aria-checked={repete} onclick={() => (repete = !repete)}>
           <span class="chave" class:on={repete}><span></span></span>
-          <span class="t"><strong>Repete todo mês</strong>{#if !celular}<span>{repete ? "o mês que vem nasce de novo com este valor, para você conferir e mandar a nota" : "desligada: o mês que vem não nasce mais"}</span>{/if}</span>
+          <span class="t"><strong>Repete todo mês{#if celular && repete}<span class="sub-cel">&nbsp;· nasce em {nasceDeNovo}</span>{/if}</strong>{#if !celular}<span>{repete ? `em ${nasceDeNovo} nasce de novo com este valor, para você conferir o valor e mandar a nota` : "desligada: o mês que vem não nasce mais"}</span>{/if}</span>
         </button>
         {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
         <div class="bts">
@@ -165,5 +167,6 @@
   .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .bts { display: flex; gap: 10px; }
   .erro { font-size: 13px; color: #B91C1C; }
+  .sub-cel { font-weight: 400; font-size: 12px; color: var(--sv-suave); }
   .anexos { display: flex; flex-direction: column; gap: 6px; }
 </style>

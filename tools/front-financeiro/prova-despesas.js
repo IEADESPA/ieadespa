@@ -279,14 +279,14 @@ module.exports = async function provarDespesas(f) {
   await (await s.page.$('#financeiroRaiz input[type="file"]:not([capture])')).uploadFile(BOLETO);
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(/Mandar à Tesouraria Geral/.test(t) && /Não houve este mês/.test(t), "celular: conferir e mandar a que nasceu", t.slice(0, 600));
+  ok(/Mandar à Tesouraria Geral/.test(t) && /Não houve este mês/.test(t) && /Repete todo mês\s*· nasce em 01\/03/.test(t), "celular: conferir e mandar a que nasceu", t.slice(0, 600));
   await foto(s, "nasceu-local-390");
   await semCorteNas3(s, "celular: conferir a que nasceu");
   await fechar(s, "nasceu celular");
   s = await abrir("areaDesp", "celular", { agora: DIA16 });
   await irSaidas(s);
   t = await textoTela(s.page);
-  ok(/Despesas em fevereiro 18 nas 12 congregações Esperando a Geral 3 1 delas no Presidente/.test(t) && /Vila Nova 6 despesas · 1 esperando · caixa −R\$ 30,00/.test(t), "área celular: os 2 números e a lista", t.slice(0, 600));
+  ok(/Despesas em fevereiro 18 nas 12 congregações Esperando a Geral 3 1 delas no Presidente/.test(t) && /Vila Nova 6 despesas · 1 esperando · caixa −R\$ 30,00/.test(t) && /Bela Vista 2 despesas · 1 esperando/.test(t), "área celular: os 2 números e a lista", t.slice(0, 600));
   await foto(s, "acompanhar-area-390");
   await semCorteNas3(s, "área celular");
   await clicar(s.page, "Despesa nova, por uma congregação");
@@ -324,7 +324,7 @@ module.exports = async function provarDespesas(f) {
   await irSaidas(s);
   await clicar(s.page, "Bela Vista · Manutenção", "#financeiroRaiz button.pes");
   t = await textoTela(s.page);
-  ok(/Autorizar/.test(t) && /Não autorizar/.test(t) && /R\$ 6\.400,00/.test(t), "Presidente celular: autorizar ou não", t.slice(0, 600));
+  ok(/Autorizar/.test(t) && /Não autorizar/.test(t) && /R\$ 6\.400,00/.test(t) && /Autorizadas em 2027 2 Vila Nova · Manutenção/.test(t), "Presidente celular: autorizar ou não, e as autorizadas do ano embaixo", t.slice(0, 600));
   await foto(s, "presidente-390");
   await semCorteNas3(s, "Presidente celular");
   await fechar(s, "Presidente celular");

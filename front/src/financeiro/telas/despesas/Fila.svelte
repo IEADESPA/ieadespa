@@ -182,7 +182,7 @@
       <Valor c={d.valor} tam={celular ? 22 : 24} />
       <Fatos {celular} linhas={[["O detalhe", d.detalhe], [d.quemPaga === "GERAL" ? "Vence em" : "Pago em", d.dia.split("-").reverse().join("/")],
         ["Cadastrada", inteira ? `${quandoTexto(inteira.cadastrada.em, !celular)}${inteira.cadastrada.por ? `, ${inteira.cadastrada.por}` : ""}${d.pelaArea ? " (pela área)" : ""}` : quandoTexto(d.criadoEm)]]} />
-      {#if inteira?.nota}<div class="fato-arq"><span>{d.quemPaga === "GERAL" ? "O boleto" : "A nota"}</span>{@render arquivo("nota", inteira.nota.arquivo)}</div>
+      {#if inteira?.nota}<div class="fato-arq" class:cel={celular}><span>{d.quemPaga === "GERAL" ? "O boleto" : "A nota"}</span>{@render arquivo("nota", inteira.nota.arquivo)}</div>
       {:else if d.faltaNota}<span class="nota">Sem a nota ainda: pode seguir; a nota vem até o fechamento.</span>{/if}
       {#if !soVe}
         {#if recusando}
@@ -259,7 +259,7 @@
       <Fatos {celular} linhas={[["O detalhe", d.detalhe],
         ["A Geral", inteira?.decidida ? (celular ? `aceitou como ${d.jeito === "FIXA" ? "fixa" : "comum"}, ${quandoTexto(inteira.decidida.em)}` : `aceitou como ${d.jeito === "FIXA" ? "fixa" : "comum"} em ${quandoTexto(inteira.decidida.em)}${inteira.decidida.por ? ` (${inteira.decidida.por})` : ""}`) : `aceitou como ${d.jeito === "FIXA" ? "fixa" : "comum"}`],
         ["O caixa", d.caixa === undefined ? "—" : celular ? `${negTexto(d.caixa)}${d.caixa >= d.valor ? ": cobre" : ""}` : `${d.congregacao} tem ${negTexto(d.caixa)}${d.caixa >= d.valor ? ": cobre a despesa" : ": não cobre tudo"}`]]} />
-      {#if inteira?.nota}<div class="fato-arq"><span>O orçamento</span>{@render arquivo("nota", inteira.nota.arquivo)}</div>{/if}
+      {#if inteira?.nota}<div class="fato-arq" class:cel={celular}><span>O orçamento</span>{@render arquivo("nota", inteira.nota.arquivo)}</div>{/if}
       {#if ehPresidente}
         {#if recusando}
           <label class="campo"><span class="rot">Por que não autoriza<span class="obrig">*</span></span>
@@ -280,14 +280,19 @@
   </section>
 {/snippet}
 
+{#snippet jaAutorizadas()}
+  <section class="car" aria-label="Você autorizou"><div class="car-topo"><h2>{celular ? "Autorizadas" : "Você autorizou"} em {hoje.slice(0, 4)}</h2><span class="etq verde">{autorizadas.length}</span></div>
+    {#each autorizadas as d (d.id)}<div class="pes" style:min-height="48px"><span class="ic"><Icone nome={iconeDoTipo(d.tipo)} tam={17} traco={2} /></span><span class="t"><strong>{d.congregacao} · {d.tipo}</strong><span>{d.detalhe}{d.pagoDia ? ` · ${dm(d.pagoDia)}` : ""}</span></span><Valor c={d.valor} /></div>{:else}<p class="vazio">Nenhuma ainda.</p>{/each}</section>
+{/snippet}
+
 {#snippet cartaoFeita(d: Despesa)}
   <section class="car" aria-label="{d.congregacao} · {d.tipo}">
     <div class="car-topo"><h2>{d.congregacao} · {d.tipo}</h2><span class="etq {d.situacao === 'PAGA' ? 'verde' : 'verm'}">{d.situacaoTexto}</span></div>
     <div class="corpo">
       <Valor c={d.valor} tam={celular ? 22 : 24} />
       <Fatos {celular} linhas={[["O detalhe", d.detalhe], ...(d.motivo ? [["O motivo", d.motivo] as const] : []), ...(d.pagoDia ? [[d.quemPaga === "GERAL" ? "Paga em" : "Reposta em", dm(d.pagoDia)] as const] : [])]} />
-      {#if inteira?.nota}<div class="fato-arq"><span>A nota</span>{@render arquivo("nota", inteira.nota.arquivo)}</div>{/if}
-      {#if inteira?.comprovante}<div class="fato-arq"><span>O comprovante</span>{@render arquivo("comprovante", inteira.comprovante.arquivo)}</div>{/if}
+      {#if inteira?.nota}<div class="fato-arq" class:cel={celular}><span>A nota</span>{@render arquivo("nota", inteira.nota.arquivo)}</div>{/if}
+      {#if inteira?.comprovante}<div class="fato-arq" class:cel={celular}><span>O comprovante</span>{@render arquivo("comprovante", inteira.comprovante.arquivo)}</div>{/if}
     </div>
   </section>
 {/snippet}
@@ -314,8 +319,7 @@
     <div class="col">
       <section class="car" aria-label="Esperando você"><div class="car-topo"><h2>Esperando você</h2><span class="etq roxo">{fila.presidente.length}</span></div>
         {#each fila.presidente as d (d.id)}{@render linha(d)}{:else}<p class="vazio">Nenhuma despesa esperando você.</p>{/each}</section>
-      <section class="car" aria-label="Você autorizou"><div class="car-topo"><h2>Você autorizou em {hoje.slice(0, 4)}</h2><span class="etq verde">{autorizadas.length}</span></div>
-        {#each autorizadas as d (d.id)}<div class="pes" style:min-height="48px"><span class="ic"><Icone nome={iconeDoTipo(d.tipo)} tam={17} traco={2} /></span><span class="t"><strong>{d.congregacao} · {d.tipo}</strong><span>{d.detalhe}{d.pagoDia ? ` · ${dm(d.pagoDia)}` : ""}</span></span><Valor c={d.valor} /></div>{:else}<p class="vazio">Nenhuma ainda.</p>{/each}</section>
+      {@render jaAutorizadas()}
       <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>Vem para você toda despesa acima de {limite !== null ? emReais(limite) : "o valor"}.</strong> O valor é seu: muda em Regras e cadastros, Parâmetros.</p></div>
     </div>
     {#if aberta}{#key aberta.id}{@render cartaoPresidente(aberta)}{/key}{:else}<div></div>{/if}
@@ -323,6 +327,7 @@
 {:else if celular}
   {#if aberta && ehPresidente}
     {#key aberta.id}{@render cartao(aberta)}{/key}
+    {@render jaAutorizadas()}
   {:else if aberta}
     {@render abas()}
     <button type="button" class="volta" onclick={fechar}>‹ {aba === "aceitar" ? `${fila.aceitar.length} para aceitar` : aba === "pagar" ? `${fila.pagar.length} para pagar ou repor` : aba === "presidente" ? "No Presidente" : "Feitas"}</button>
@@ -330,7 +335,7 @@
   {:else}
     {#if !ehPresidente}{@render abas()}{/if}
     {@render listaCartao(aba === "aceitar" ? `${fila.aceitar.length} para aceitar` : aba === "pagar" ? `${fila.pagar.length} para pagar ou repor` : aba === "presidente" ? (ehPresidente ? "Esperando você" : "No Presidente") : "Feitas", "")}
-    {#if ehPresidente}<div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>O valor de {limite !== null ? emReais(limite) : "o valor"} é seu: muda em Parâmetros.</p></div>{/if}
+    {#if ehPresidente}{@render jaAutorizadas()}<div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>O valor de {limite !== null ? emReais(limite) : "o valor"} é seu: muda em Parâmetros.</p></div>{/if}
   {/if}
 {:else}
   <header class="cab-pag"><div class="textos"><h1>Despesas das congregações</h1><p>a Tesouraria Geral aceita, marca fixa ou comum e paga ou repõe · {diaComSemana(hoje)}</p></div>
@@ -366,5 +371,6 @@
   .volta { align-self: flex-start; border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 700; color: var(--sv-link); }
   .pilulas button:last-child { flex: 1.3; }
   .fato-arq { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 10px; font-size: 12.5px; color: var(--sv-suave); align-items: center; }
+  .fato-arq.cel { grid-template-columns: 96px minmax(0, 1fr); }
   .arquivo-link { text-align: left; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

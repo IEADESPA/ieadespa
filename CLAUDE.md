@@ -64,11 +64,11 @@ estado, memória nem relatório neste repositório público.
 O modelo fica no melhor, e o esforço vai por agente, por decisão do responsável (24/11/2026). **Desde 01/12/2026,
 2 agentes ao mesmo tempo** (a cota da semana acabou em pouco mais de um dia com 4): um construtor e um revisor.
 
-- construtor no "x alto": constrói o aprovado e, como corretor, corrige o que os revisores acham;
+- construtor no "alto" (desde 22/12/2026, em teste com o Opus 5.6; era "x alto"): constrói o aprovado e, como corretor, corrige o que os revisores acham;
 - revisor (Fable) no portão: uma passada por ramo antes da homologação e outra antes da produção. O revisor
   permanente e o revisor de fora entram no lugar dele quando o responsável mandar, um de cada vez;
 - o desenhista parou: a r36 foi a última rodada de telas novas (uma r37 só para revisar tela reprovada);
-- a conversa principal no "alto".
+- a conversa principal no "médio" (desde 22/12/2026, com o Opus 5.6; era "alto").
 
 Não se baixa a qualidade de quem constrói, revisa ou caça defeitos. Economiza-se no jeito de trabalhar (medido com
 `tools/medir-creditos/`, 20/11/2026):

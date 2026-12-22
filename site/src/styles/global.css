@@ -21,6 +21,19 @@
   }
 }
 
+/*
+ * `leitura-celular:` = o celular estreito (até 415 px) com a leitura fácil (#182). Lá o cabeçalho pedia 400 px com o
+ * botão de instalar o site (que o iPhone e o Android mostram), e quem encolhia era o logotipo. Saem os vãos entre os
+ * ícones, que já têm folga por dentro, e 5 px da largura da busca; o logotipo fica inteiro e nada muda de lugar.
+ */
+@custom-variant leitura-celular {
+  @media (width < 26rem) {
+    :root[data-readable="true"] & {
+      @slot;
+    }
+  }
+}
+
 @font-face {
   font-family: "Geist";
   src:

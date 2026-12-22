@@ -47,6 +47,27 @@ async function principal() {
   for (const n of [300, 301, 302]) for (let vez = 0; vez < 2; vez++) await aplicar(n);
   ok((await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'ACESSO_ULTIMO_ADMIN_SAINDO'")) === 1, "a base fica igual à da main (a 302 aplicada)");
 
+  // A #205 (18/12/2026): as bases de hoje já nascem com a 303 (o "preparar" roda o executor do deploy com todas as migrações), e ela só age uma vez (quando a
+  // funcionalidade "financeiro_ver" não existe). Para o roteiro provar a mudança, a base volta a antes dela pelo plano de volta que a própria 303 escreve: cada
+  // papel volta às permissões de antes (dbo.PapeisPermissoesRetiradas; a 1ª linha guardada de cada papel), as guardadas e a "financeiro_ver" saem. Nenhuma
+  // migração depois da 303 mexe nas permissões dos papéis. Numa base de antes da 303 (sem a tabela), não há o que desfazer.
+  console.log("== a base volta a antes da 303 (o plano de volta dela) ==");
+  await q(`IF OBJECT_ID(N'dbo.PapeisPermissoesRetiradas', N'U') IS NOT NULL
+    BEGIN
+      SET XACT_ABORT ON;
+      BEGIN TRAN;
+      UPDATE p SET Permissoes = r.PermissoesAntes
+      FROM dbo.Papeis p
+      JOIN (SELECT PapelId, MIN(RetiradaId) AS Primeira FROM dbo.PapeisPermissoesRetiradas GROUP BY PapelId) x ON x.PapelId = p.PapelId
+      JOIN dbo.PapeisPermissoesRetiradas r ON r.RetiradaId = x.Primeira;
+      DELETE FROM dbo.PapeisPermissoesRetiradas;
+      DELETE FROM dbo.Funcionalidades WHERE Chave = N'financeiro_ver';
+      COMMIT;
+    END`);
+  ok((await escalar("SELECT COUNT(*) FROM Funcionalidades WHERE Chave = N'financeiro_ver'")) === 0
+    && (await escalar("SELECT COUNT(*) FROM Papeis WHERE (',' + REPLACE(ISNULL(Permissoes, ''), ' ', '') + ',') LIKE '%,financeiro[_]ver,%'")) === 0,
+  "a base sem a 303: nenhuma \"financeiro_ver\", nem na funcionalidade nem num papel");
+
   console.log("== o cenário: uma congregação, outra ao lado e os papéis criados à mão ==");
   const area = (await q("INSERT INTO Areas (Nome) VALUES (N'Área Papéis E2E303'); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id"))[0].id;
   const cong = (await q("INSERT INTO Congregacoes (Nome, AreaId) VALUES (N'Congregação Papéis E2E303', @a); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { a: area }))[0].id;

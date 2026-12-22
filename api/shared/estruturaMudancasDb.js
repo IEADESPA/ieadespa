@@ -160,7 +160,7 @@ async function aplicarFechamento(t, mu, { exceto, via }) {
       nomeDoPassado: R.nomeDoPassado({ nome: x.Nome, numero: num(x.Numero), fechadaEm: mu.em }), ...resultado } });
   // os cargos dela acabaram: quem os tinha perde o acesso NA HORA (o bilhete levava a concessão), e o escopo de todos muda de nome
   const sessoesEncerradas = await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto });
-  return { ...resultado, tipo: "FECHAR", sessoesEncerradas, pedidosRecusados: r.recordsets[1].map((p) => ({ ...p, CongNome: x.Nome })) };
+  return { ...resultado, tipo: "FECHAR", sessoesEncerradas, pedidosRecusados: r.recordsets[1].map((p) => ({ ...p, CongNome: x.Nome, RespondidoPor: mu.porMembroId })) };
 }
 // quem pediu uma mudança (o endereço ou o culto) à que fechou fica sabendo, e o aviso sai do sino da Geral; depois de gravado, e só do que valeu
 async function avisarPedidosRecusados(pool, feito) {

@@ -118,7 +118,7 @@ async function mudarEndereco(pool, visao, congregacaoId, corpo) {
       .query(`SELECT p.PedidoId, p.PedidoPor, ${DO_PEDIDO} FROM EstruturaEnderecoPedidos p WITH (UPDLOCK, ROWLOCK) WHERE p.CongregacaoId = @id AND p.Estado = N'PENDENTE'`)).recordset[0];
     if (p && ler(p, g.body).atendido) {
       await gravarResposta(t, visao, p.PedidoId, "ACEITO", null, { pelaMudancaDireta: true });
-      atendido = { ...p, Tabela: TABELA, CongNome: c.Nome };
+      atendido = { ...p, Tabela: TABELA, CongNome: c.Nome, RespondidoPor: visao.membroId };
     }
     return g;
   });
@@ -156,7 +156,7 @@ async function responder(pool, visao, pedidoIdRota, corpo) {
     await gravarResposta(t, visao, id, estado, corpo.aceitar ? null : motivo);
     return { status: 200, body: { sucesso: true, estado } };
   });
-  if (!r.erro) await avisos.pedidoRespondido(pool, { ...p, Tabela: TABELA }, corpo.aceitar, motivo);
+  if (!r.erro) await avisos.pedidoRespondido(pool, { ...p, Tabela: TABELA, RespondidoPor: visao.membroId }, corpo.aceitar, motivo);
   return r;
 }
 

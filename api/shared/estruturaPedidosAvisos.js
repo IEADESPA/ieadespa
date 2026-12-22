@@ -10,12 +10,12 @@ const { enviarCanaisNotificacao } = require("./notificacaoMotor");
 
 const CATEGORIA = "ESTRUTURA";
 const REGRA_NOVO = "ESTRUTURA_PEDIDO_NOVO"; // migração 228
-// a regra e o texto da resposta de cada pedido: p = { CongNome, CultoTexto }
+// o que se pede e, da resposta, a regra e o texto de cada pedido: p = { CongNome, CultoTexto }
 const RESPOSTAS = {
-  EstruturaEnderecoPedidos: { regra: "ENDERECO_PEDIDO_RESPONDIDO", // migração 225
+  EstruturaEnderecoPedidos: { pedido: "endereço", regra: "ENDERECO_PEDIDO_RESPONDIDO", // migração 225
     aceito: (p) => ({ titulo: `O endereço de ${p.CongNome} mudou`, mensagem: `A Secretaria Geral atendeu o pedido: o endereço de ${p.CongNome} já mudou na ficha e no site.` }),
     recusado: (p, motivo) => ({ titulo: `O pedido do endereço de ${p.CongNome} foi recusado`, mensagem: `A Secretaria Geral recusou a mudança do endereço de ${p.CongNome}: ${motivo}` }) },
-  EstruturaAgendaPedidos: { regra: "CULTO_PEDIDO_RESPONDIDO", // migração 228
+  EstruturaAgendaPedidos: { pedido: "culto", regra: "CULTO_PEDIDO_RESPONDIDO", // migração 228
     aceito: (p) => ({ titulo: `O pedido do culto de ${p.CongNome} foi aceito`, mensagem: `A Secretaria Geral aceitou a mudança que ${p.CongNome} pediu: ${p.CultoTexto}. O site acompanha.` }),
     recusado: (p, motivo) => ({ titulo: `O pedido do culto de ${p.CongNome} foi recusado`, mensagem: `A Secretaria Geral recusou a mudança que ${p.CongNome} pediu (${p.CultoTexto}): ${motivo}` }) }
 };
@@ -37,23 +37,23 @@ const tirarDoSino = (pool, tabela, pedidoId) => melhorEsforco("o aviso do pedido
 // chegou um pedido: um aviso para cada um que responde (a mesma régua do exigirGeral da rota: "estrutura" no nível geral, com escopo de todas), fora quem
 // pediu. `oQue`: o que se pede, em uma frase sem ponto final.
 async function pedidoNovo(pool, visao, { tabela, pedidoId, congNome, oQue }) {
-  conhecida(tabela);
+  const { pedido } = conhecida(tabela);
   await melhorEsforco("o aviso do pedido novo à Geral não saiu", async () => {
     const quem = (await resolverDestinatariosPorPermissao(pool, { permissao: "estrutura", nivel: "GLOBAL", soEscopoGeral: true }))
       .filter((d) => Number(d.membroId) !== Number(visao.membroId));
     await Promise.all(quem.map((d) => melhorEsforco("o aviso do pedido novo a uma pessoa da Geral não saiu", () => avisar(pool, { regraChave: REGRA_NOVO,
-      destinatarioMembroId: d.membroId, categoria: CATEGORIA, titulo: `Pedido de mudança de ${congNome}`,
+      destinatarioMembroId: d.membroId, categoria: CATEGORIA, titulo: `Pedido de mudança de ${pedido} de ${congNome}`,
       mensagem: `${congNome} pediu uma mudança. ${oQue}. Responda em Estrutura › Agenda padrão › Pedidos de mudança.`, referenciaTabela: tabela, referenciaId: pedidoId }))));
   });
   // a Geral pode ter respondido enquanto os avisos saíam: o de pedido que já não espera não fica esquecido no sino
   await tirarDoSino(pool, tabela, pedidoId);
 }
 
-// o pedido deixou de esperar: p = { Tabela, PedidoId, PedidoPor, CongNome, CultoTexto (nos cultos) }
+// o pedido deixou de esperar: p = { Tabela, PedidoId, PedidoPor, RespondidoPor, CongNome, CultoTexto (nos cultos) }. Quem respondeu o próprio pedido já sabe
 async function pedidoRespondido(pool, p, aceitou, motivo) {
   const resposta = conhecida(p.Tabela);
   await tirarDoSino(pool, p.Tabela, p.PedidoId);
-  if (!p.PedidoPor) return;
+  if (!p.PedidoPor || Number(p.PedidoPor) === Number(p.RespondidoPor)) return;
   await melhorEsforco("o aviso da resposta a quem pediu não saiu", () => avisar(pool, { regraChave: resposta.regra, destinatarioMembroId: Number(p.PedidoPor), categoria: CATEGORIA,
     ...(aceitou ? resposta.aceito(p) : resposta.recusado(p, motivo)), referenciaTabela: p.Tabela, referenciaId: p.PedidoId }));
 }

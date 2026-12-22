@@ -71,7 +71,7 @@ async function principal() {
   ok(r.status === 201 && c1 > 0, "a congregação pede", JSON.stringify(r.body));
   ok(await quemVe(CULTO, c1) === AS_DUAS, "o aviso vai às duas da Geral que respondem; não ao escopo de uma congregação, ao cargo vencido, a quem não tem a permissão nem a quem pediu", await quemVe(CULTO, c1));
   const a1 = (await doPedido(CULTO, c1))[0] || {};
-  ok(a1.Titulo === `Pedido de mudança de ${VN}` && /Quinta, 19h30 · Culto de ensino: passar para as 20h\. Responda em Estrutura › Agenda padrão › Pedidos de mudança\./.test(a1.Mensagem), "diz de quem, o quê e onde responder", JSON.stringify(a1));
+  ok(a1.Titulo === `Pedido de mudança de culto de ${VN}` && /Quinta, 19h30 · Culto de ensino: passar para as 20h\. Responda em Estrutura › Agenda padrão › Pedidos de mudança\./.test(a1.Mensagem), "diz de quem, o quê e onde responder", JSON.stringify(a1));
   ok((await pedeCulto(chaves[0])).status === 409 && (await doPedido(CULTO, c1)).length === 2, "o mesmo pedido de novo: 409, sem outro aviso");
   const c2 = (await pedeCulto(chaves[1])).body.pedidoId;
   const antes = (await N(TOKENS.geral(), "GET", "contagem")).body.naoLidas;
@@ -105,6 +105,13 @@ async function principal() {
   ok(r.status === 200 && await quemVe(END, e2) === "" && (await resposta("ENDERECO_PEDIDO_RESPONDIDO", e2)).length === 1, "a Geral muda direto o que foi pedido: o aviso some, e quem pediu é avisado", JSON.stringify(r.body));
   const e3 = await pedeEnd("local", vn, { endereco: "Rua Aceita, 3" });
   ok((await G("geral", "POST", "responder-endereco", e3, { aceitar: true })).status === 200 && await quemVe(END, e3) === "", "aceito: some");
+
+  console.log("== quem é da Geral e responde o próprio pedido ==");
+  r = await G("geral", "POST", "pedir", vn, { chave: chaves[1], oQue: "HORA", novaHora: "20:00", motivo: "A Geral pede E2E228" });
+  const c4 = r.body.pedidoId;
+  ok(r.status === 201 && await quemVe(CULTO, c4) === String(M.bia), "ela pede: só a outra da Geral é avisada", await quemVe(CULTO, c4));
+  ok((await G("geral", "POST", "responder", c4, { aceitar: true })).status === 200 && await quemVe(CULTO, c4) === "" && (await resposta("CULTO_PEDIDO_RESPONDIDO", c4)).length === 0,
+    "ela mesma aceita: o aviso some da outra, e ela não recebe a resposta de si mesma");
 
   console.log("== a resposta no meio do aviso e a falha do aviso ==");
   const avisos = require(L.path.join(L.API, "shared/estruturaPedidosAvisos"));

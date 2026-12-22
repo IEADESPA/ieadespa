@@ -421,7 +421,7 @@ async function principal() {
   ok(st.join(",") === "201,409", "um marca; o outro recebe 409 (a que recebe também vai fechar)", JSON.stringify(res));
   ok(await escalar("SELECT COUNT(*) FROM EstruturaMudancas WHERE CongregacaoId IN (@a, @b) AND AplicadaEm IS NULL", { a: c[C1], b: c[C2] }) === 1, "uma só marcada");
 
-  L.fim();
+  L.fim("e2e-412-estrutura-mudancas (mudar de área, fechar e juntar)");
 }
 
 if (process.argv[2] === "filho") filho(); else principal().catch((e) => { console.error(e); process.exit(1); });

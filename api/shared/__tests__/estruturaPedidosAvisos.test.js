@@ -32,9 +32,13 @@ describe("o pedido novo avisa a Geral", () => {
     await avisos.pedidoNovo(pool, visao, novo);
     expect(resolverDestinatariosPorPermissao).toHaveBeenCalledWith(pool, { permissao: "estrutura", nivel: "GLOBAL", soEscopoGeral: true });
     expect(criarNotificacao.mock.calls.map((c) => c[1])).toEqual([1, 2].map((destinatarioMembroId) => ({ regraChave: "ESTRUTURA_PEDIDO_NOVO", destinatarioMembroId, categoria: "ESTRUTURA",
-      titulo: "Pedido de mudança de Vila Nova", mensagem: "Vila Nova pediu uma mudança. Quinta, 19h30 · Culto de ensino: passar para as 20h. Responda em Estrutura › Agenda padrão › Pedidos de mudança.",
+      titulo: "Pedido de mudança de culto de Vila Nova", mensagem: "Vila Nova pediu uma mudança. Quinta, 19h30 · Culto de ensino: passar para as 20h. Responda em Estrutura › Agenda padrão › Pedidos de mudança.",
       referenciaTabela: "EstruturaAgendaPedidos", referenciaId: 5 })));
     expect(enviarCanaisNotificacao).toHaveBeenCalledTimes(2);
+  });
+  test("o culto e o endereço da mesma congregação têm títulos diferentes (o Para você hoje junta os de título igual)", async () => {
+    await avisos.pedidoNovo(pool, visao, { ...novo, tabela: "EstruturaEnderecoPedidos" });
+    expect(criarNotificacao.mock.calls[0][1].titulo).toBe("Pedido de mudança de endereço de Vila Nova");
   });
   test("quem pediu não recebe o aviso do próprio pedido", async () => {
     await avisos.pedidoNovo(pool, { membroId: 2 }, novo);
@@ -72,6 +76,13 @@ describe("o pedido respondido", () => {
   test("o do endereço continua com o texto e a regra dele", async () => {
     await avisos.pedidoRespondido(pool, endereco, true);
     expect(criarNotificacao.mock.calls[0][1]).toMatchObject({ regraChave: "ENDERECO_PEDIDO_RESPONDIDO", titulo: "O endereço de Vila Nova mudou", referenciaTabela: "EstruturaEnderecoPedidos", referenciaId: 6 });
+  });
+  test("quem é da Geral e responde o próprio pedido não recebe a resposta de si mesma; o aviso some do sino dos outros", async () => {
+    await avisos.pedidoRespondido(pool, { ...culto, RespondidoPor: 9 }, true);
+    expect(criarNotificacao).not.toHaveBeenCalled();
+    expect(fecharam()).toHaveLength(1);
+    await avisos.pedidoRespondido(pool, { ...culto, RespondidoPor: 1 }, true);
+    expect(criarNotificacao).toHaveBeenCalledTimes(1);
   });
   test("o pedido sem autor (a ficha saiu) só some do sino da Geral", async () => {
     await avisos.pedidoRespondido(pool, { ...culto, PedidoPor: null }, true);

@@ -461,7 +461,7 @@ async function principal() {
   ok(st.join(",") === "200,404", "um encerra; o outro recebe 404 (já não está na lista)", JSON.stringify(res));
   ok(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'ExtensoesTenda' AND RegistroId = @id AND Acao = N'PONTO_ENCERRADO'", { id: pt.Corrida }) === 1, "uma trilha só");
 
-  L.fim();
+  L.fim("e2e-413 (o endereço, o site e o ponto de culto)");
 }
 
 if (process.argv[2] === "filho") filho(); else principal().catch((e) => { console.error(e); process.exit(1); });

@@ -648,7 +648,7 @@ async function responder(pool, visao, pedidoIdRota, corpo) {
       dadosAntes: { estado: "PENDENTE" }, dadosDepois: { estado, motivoRecusa: corpo.aceitar ? null : motivo } });
     return { status: 200, body: { sucesso: true, estado } };
   });
-  if (!r.erro) await avisos.pedidoRespondido(pool, { ...aviso, Tabela: "EstruturaAgendaPedidos" }, corpo.aceitar, motivo);
+  if (!r.erro) await avisos.pedidoRespondido(pool, { ...aviso, Tabela: "EstruturaAgendaPedidos", RespondidoPor: visao.membroId }, corpo.aceitar, motivo);
   return r;
 }
 

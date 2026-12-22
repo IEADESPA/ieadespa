@@ -486,7 +486,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   passada pelo executor deste ramo (`cenario-242`): anda com o relógio de 30/12/2026 a 01/01/2028 e entra pela porta de verdade, com a senha e a chave do
   aparelho (a `lib-chave.js` assina o desafio como um aparelho). Prova o 403 pela rota nos 16 cargos, os dias 30 e 31/12 (o termo aceito antes, a chave e o cargo nos dois anos), o quadro do dia 1º com todos os
   cargos postos só pela Estrutura (os 2 votos do saldo de abertura, o voto do fechamento, os repasses, os termos de posse assinados), o acúmulo e o
-  parente, três corridas de duas posses, o fim do cargo e a trava do último administrador. Resultado de referência (22/12/2026, com a #251): **84/84**.
+  parente, três corridas de duas posses, o fim do cargo, os avisos do sino e a trava do último administrador. Resultado de referência (22/12/2026, com a #251 e os avisos): **90/90**.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

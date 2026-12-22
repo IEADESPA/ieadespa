@@ -192,7 +192,9 @@ describe("fatos para o motor de notificações", () => {
         { ConvidadoId: 5, Nome: "Pr. C", ExigeEtica: 1, EticaParecer: null, ExigeNadaConsta: 0, NadaConsta: null, Titulo: "Cruzada", DataInicio: "2026-12-30" }
       ],
       [{ membroId: 21, nome: "Conselheiro", email: "c@x.org" }],   // quem tem eventos_etica
-      [{ membroId: 22, nome: "Presidente", email: "p@x.org" }]     // quem tem eventos_presidencia
+      [],                                                          // e pelo cargo da Geral posto na Estrutura
+      [{ membroId: 22, nome: "Presidente", email: "p@x.org" }],    // quem tem eventos_presidencia
+      []
     ]);
     const f = await db.detectarConvidadosAtrasados(pool, { hoje: "2026-10-10" });
     expect(f.map(x => x.referenciaId)).toEqual([6, 7, 9]);   // 3*2 (Ética), 3*2+1 (Presidência), 4*2+1 (só a Presidência)
@@ -205,6 +207,7 @@ describe("fatos para o motor de notificações", () => {
     const { pool } = criarPoolFalso([
       [{ EventoId: 7, Titulo: "Cruzada de Área", Prazo: "2026-10-01" }],
       [{ membroId: 31, nome: "Tesoureiro Geral", email: "t@x.org" }],   // financeiro
+      [],                                                                // e pelo cargo da Geral posto na Estrutura
       [{ PropostoPorMembroId: 50 }],                                     // proponente do evento
       [],                                                                // organizadores ativos
       [{ MembroId: 50, Nome: "Proponente", Email: "p@x.org" }]           // dados do proponente

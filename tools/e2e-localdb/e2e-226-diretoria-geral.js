@@ -10,6 +10,7 @@
 //   6. ninguém acumula a Diretoria e o Conselho Fiscal, nem parente até o 2º grau, na Estrutura e em Órgãos;
 //   7. duas posses no mesmo instante (processos separados): o mesmo cargo, a mesma pessoa em dois cargos e dois parentes;
 //   8. o fim: a saída acaba com o acesso e a cadeira; o que foi dado à parte em Permissões e em Órgãos fica; o mandato que vence em 31/12;
+//      e, do começo ao fim, o sino: o aviso da Geral chega a quem tem a permissão pelo cargo, uma vez só, e para quando o cargo acaba;
 //   9. a trava do último administrador conta quem administra pelo cargo; nenhuma outra rota da Estrutura mexe num mandato da Geral.
 // Base cenario-prod passada pelo executor deste ramo: `BASE=cenario-242 bash rodar.sh roteiro e2e-226-diretoria-geral.js`.
 process.env.AUTH_SECRET = "segredo-do-roteiro-da-diretoria-226-" + "x".repeat(30);
@@ -64,6 +65,9 @@ const por = async (token, nivel, nome, k, { tipo = "GLOBAL", id = null, inicio =
   { cargoId: await cargo(nivel, nome), posicao: 1, lugar: { tipo, id }, membroId: M[k], inicio });
 const porNaGeral = (nome, k, extra) => por(ADM(), "GERAL", nome, k, extra);
 const conselho = async () => { const pool = await L.obterPool(); return (await A("shared/finAberturaDb.js").conselheiros(() => pool.request())).map((x) => Number(x.id)); };
+// quem recebe no sino o aviso da Geral de cada permissão (shared/notificacoes.js), só as pessoas do roteiro, com as repetidas
+const avisados = async (permissao) => (await A("shared/notificacoes.js").resolverDestinatariosPorPermissao(await L.obterPool(), { permissao, nivel: "GLOBAL", soEscopoGeral: true }))
+  .map((d) => NOMES.find((k) => M[k] === Number(d.membroId))).filter(Boolean).sort().join();
 const ehPresidente = async (k) => A("shared/diretoria.js").ehPresidenteAtual(await L.obterPool(), L.sql, M[k]);
 
 function processo(spec) {
@@ -147,6 +151,7 @@ async function principal() {
   const postoAntes = await porNaGeral("Presidente", "pres", { inicio: "2027-01-01" });
   ok(postoAntes.status === 201 && postoAntes.body.fim === "2027-12-31" && !postoAntes.body.termoId, "em 30/12, o Presidente com \"Começa em 01/01/2027\": posto, até 31/12/2027", res(postoAntes));
   ok((await ehPresidente("pres")) === false && !(await entrar("pres")).comChave, "até lá, nem a cadeira nem o acesso: ele entra como membro");
+  ok((await avisados("estrutura")) === "", "e os avisos da Geral ainda não vão para ele", await avisados("estrutura"));
   const curto = await porNaGeral("3º Suplente do Conselho Fiscal", "outroD");
   ok(curto.status === 201 && curto.body.fim === "2026-12-31", "o que começa em 30/12 acaba em 31/12/2026", res(curto));
   const curto2 = await porNaGeral("3º Titular do Conselho Fiscal", "fulano");
@@ -213,6 +218,10 @@ async function principal() {
   ok(["pres", "sg", "tg", "cf1", "cf2", "cf3"].every((k) => entradas[k].comChave && tok[k]) && ["vice", "supl", "pastor", "dir", "tes", "sec"].every((k) => !entradas[k].comChave && tok[k]),
     "a Geral e o Conselho entram com a chave; o vice e o suplente (só a cadeira) e os locais, só com a senha", Object.entries(entradas).map(([k, e]) => `${k}:${e.comChave}:${!!e.token}`));
 
+  ok((await avisados("estrutura")) === "pres,sg", "o aviso da Geral que pede a Estrutura chega ao Presidente e ao Secretário Geral, só pelo cargo; ao vice e aos locais, não", await avisados("estrutura"));
+  const doFinanceiro = await avisados("financeiro");
+  ok(doFinanceiro.split(",").includes("tg") && !/cf|supl|vice|tes/.test(doFinanceiro), "o do Financeiro chega ao Tesoureiro Geral, e não ao Conselho nem ao tesoureiro da congregação", doFinanceiro);
+
   const centro = await escalar("SELECT CentroCustoId FROM FinCentrosCusto WHERE Codigo = N'GERAL_TESOURO'");
   await q(`DELETE FROM FinSaldosAberturaVotos; DELETE FROM FinSaldosAbertura WHERE CentroCustoId = ${centro};
     INSERT INTO FinSaldosAbertura (CentroCustoId, Valor, Situacao, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo, LancadoPor) VALUES (${centro}, 100, N'CONSELHO', N'abr-1-x', N'application/pdf', N'x.pdf', ${M.adm})`);
@@ -278,6 +287,8 @@ async function principal() {
   const doPermissoes = () => q("SELECT PapelId, AtivoAte FROM Lideranca WHERE MembroId = @m", { m: M.sofia }).then(JSON.stringify);
   const lidAntes = await doPermissoes();
   ok(daParte.status < 300 && posseSofia.status === 201 && origens(eSofia) === "PROPRIA,CARGO", "o cargo da Estrutura soma ao que foi dado em Permissões, cada um no seu", `${res(daParte)} | ${res(posseSofia)} | ${origens(eSofia)}`);
+  const comSofia = (await avisados("financeiro_ver")) + "|" + (await avisados("financeiro"));
+  ok(comSofia.split(/[,|]/).filter((k) => k === "sofia").length >= 1 && comSofia.split("|").every((l) => l.split(",").filter((k) => k === "sofia").length <= 1), "a sofia, com Permissões e cargo, recebe cada aviso uma vez só", comSofia);
   const dada = await cadeira("outroD", "CONSELHO_FISCAL", "SUPLENTE_3");
   ok(dada.status < 300 && dada.body.sucesso !== false, "a cadeira dada à parte em Órgãos (o mandato de dezembro dele já venceu)", res(dada));
   // as causas que acabam com o cargo são as de sempre: a medida cautelar com o acesso suspenso (pela rota) e a saída do cargo (shared/vacancia.js)
@@ -289,6 +300,7 @@ async function principal() {
   await A("shared/vacancia.js").encerrarVinculos(pool, L.sql, M.pres, "DISCIPLINA");
   await encerrar(M.sofia);
   ok((await ehPresidente("pres")) === false && !(await conselho()).includes(M.cf1), "quem saiu do cargo perde a cadeira na hora", await conselho());
+  ok((await avisados("estrutura")) === "sg", "e deixa de receber os avisos da Geral", await avisados("estrutura"));
   const depois = await pelaSenha("pres");
   ok(!depois.body.segundoFator && !!depois.body.token && !pelosCargos(depois.body.token).length, "e entra sem o acesso da Geral", res({ status: depois.status, body: { ...depois.body, token: !!depois.body.token } }));
   const vSofia = await entrarEAssinar("sofia");
@@ -299,6 +311,7 @@ async function principal() {
   DIA("2028-01-01T15:00:00Z");
   const jaSem = await pelaSenha("tg");
   ok((await conselho()).length === 0 && !jaSem.body.segundoFator && !pelosCargos(jaSem.body.token).length, "em 01/01/2028 o mandato venceu: a cadeira e o acesso acabam sozinhos", res(jaSem));
+  ok((await avisados("estrutura")) === "" && (await avisados("financeiro")) === "sofia", "e os avisos também: só fica a sofia, pelo que tem em Permissões", `${await avisados("estrutura")} | ${await avisados("financeiro")}`);
   DIA("2027-02-04T15:00:00Z");
 
   console.log("== 9. a trava do último administrador e as outras rotas ==");

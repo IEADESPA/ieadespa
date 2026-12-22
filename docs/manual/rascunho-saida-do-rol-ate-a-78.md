@@ -17,7 +17,9 @@ o texto abaixo já segue as decisões. Os nomes dos exemplos são de mentira.
 - **O membro não pede mais a carta de mudança pelo aplicativo.** Em **Minha vida na igreja › Cartas de trânsito**, a tela diz:
   "A carta de mudança ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação." Antes, o pedido
   ficava "confirmado" e não chegava a ninguém.
-- **A carta de recomendação e o atestado de trânsito supletivo continuam** saindo na hora, pelo próprio membro, na mesma tela.
+- **A carta de recomendação sai na hora, pelo próprio membro, em qualquer situação**, na mesma tela, sem ninguém liberar nem
+  assinar. Ela diz a situação de hoje; quem tem a ficha a completar sai com "cadastro em atualização". O atestado de trânsito
+  supletivo não sai pelo aplicativo: quem emite é o Conselho de Ética e Integridade.
 - **Cadastrar a primeira pessoa de uma congregação nova (ou vazia) já funciona:** no "Cadastrar pessoa" e no "Cadastro rápido",
   a lista de congregações traz todas as do seu alcance, com ou sem gente no rol (#113).
 

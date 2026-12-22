@@ -31,7 +31,7 @@ async function principal() {
     (991033, N'Davi Congregado E2E103', N'ATIVO', N'CONGREGADO', NULL, NULL, @c, NULL),
     (991034, N'Elias Sem Comunhão E2E103', N'ATIVO', N'SEM_COMUNHAO', '2018-01-07', '2018-01-07', @c, NULL),
     (991035, N'Fabio Novo Convertido E2E103', N'ATIVO', N'NOVO_CONVERTIDO', NULL, NULL, @c, NULL),
-    (991036, N'Gilda Da Disciplina E2E103', N'ATIVO', N'EM_COMUNHAO', '2015-03-01', '2015-03-01', @c, NULL)`, { c: c1.CongregacaoId });
+    (991036, N'Gilda Moura E2E103', N'ATIVO', N'EM_COMUNHAO', '2015-03-01', '2015-03-01', @c, NULL)`, { c: c1.CongregacaoId });
   const pinMembro = require(L.path.join(L.API, "shared/pinMembro"));
   const hEntrar = H("AuthEntrar"), hCriarSenha = H("AuthCriarSenha"), hCarta = H("SolicitarCarta"), hPdf = H("CartaPdf");
 
@@ -61,7 +61,7 @@ async function principal() {
     CONVERT(varchar(10), DATEADD(HOUR, -3, SYSUTCDATETIME()), 120) AS hoje FROM CartasTransito WHERE CartaId = @id`, { id: r1.body && r1.body.cartaId });
   ok(gravada && gravada.Tipo === "RECOMENDACAO" && gravada.Status === "EMITIDA" && Number(gravada.SolicitadoPor) === 991031 && gravada.dias === 30 && gravada.emissao === gravada.hoje,
     "fica registrada: emitida, pela própria pessoa, no dia de Brasília, por 30 dias", gravada);
-  ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'CartasTransito' AND RegistroId = @r AND UsuarioId = 991031", { r: String(r1.body && r1.body.cartaId) })) === 1, "e fica na trilha");
+  ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'CartasTransito' AND RegistroId = @r AND UsuarioId = 991031", { r: String((r1.body && r1.body.cartaId) || 0) })) === 1, "e fica na trilha");
   const p1 = await papel(r1.body && r1.body.cartaId, 991031, tk);
   ok(p1.r.status === 200 && p1.texto.includes("Situação nesta Igreja: cadastro em atualização.") && p1.texto.includes("(matrícula nº 991031)"), "o PDF sai, com \"cadastro em atualização\"", [p1.r.status, p1.texto]);
   ok(!/Membro|Congregado|Comunhão|Nesta Igreja desde|2012|05\/05/.test(p1.texto), "sem \"Membro\", \"Comunhão\" nem a data do sistema pago", p1.texto);
@@ -107,9 +107,9 @@ async function principal() {
     ["a exclusão de antes da readmissão", { Status: "'JULGADO'", Resultado: "'EXCLUSAO'", DataConclusao: "'2010-01-01'" }, "Comunhão"]
   ];
   for (const [nome, campos, rotulo] of PROCESSOS) {
-    await q(`INSERT INTO ProcessosDisciplinares (MembroId, OrgaoResponsavelId, Motivo, Sigiloso, ${Object.keys(campos).join(", ")}) VALUES (991036, @o, N'Motivo sigiloso E2E103', 1, ${Object.values(campos).join(", ")})`, { o: cei.OrgaoId });
+    await q(`INSERT INTO ProcessosDisciplinares (MembroId, OrgaoResponsavelId, Motivo, DataAbertura, Sigiloso, ${Object.keys(campos).join(", ")}) VALUES (991036, @o, N'Motivo sigiloso E2E103', ${HOJE}, 1, ${Object.values(campos).join(", ")})`, { o: cei.OrgaoId });
     const r = await pedir(tkGilda, 991036), p = await papel(r.body && r.body.cartaId, 991036, tkGilda), l = await situacaoNaLista(tkGilda, 991036);
-    ok(r.status === 201 && p.r.status === 200 && p.texto.includes(`por se achar em: ${rotulo}.`) && l.situacaoCarta.rotulo === rotulo && l.situacaoMembro === "EM_COMUNHAO",
+    ok(r.status === 201 && p.r.status === 200 && p.texto.includes(`por se achar em: ${rotulo}.`) && l.situacaoCarta?.rotulo === rotulo && l.situacaoMembro === "EM_COMUNHAO",
       `${nome}: a carta sai na hora e diz "${rotulo}" (no PDF e na tela)`, [r.body, p.r.status, l && l.situacaoCarta]);
     ok(!/Motivo sigiloso|disciplina|processo|sancao|suspens/i.test(p.texto) && !/Motivo sigiloso|sobDisciplina|processo/i.test(JSON.stringify(l)), `${nome}: nem o papel nem a tela dizem o motivo`, p.texto);
     await q("DELETE FROM ProcessosDisciplinares WHERE MembroId = 991036");

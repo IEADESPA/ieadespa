@@ -193,7 +193,7 @@ function fecharMes({ campos, valores = {}, domingos = {}, anteriores = null, con
     else if (c.comportamento === "ESTADO" && anteriores && anteriores[c.nome] !== undefined) fim[c.nome] = anteriores[c.nome];
     else { fim[c.nome] = 0; if (digitavel(c)) emBranco.push(c.nome); }
   }
-  const entradas = campos.filter((c) => c.tipo === "MOEDA" && c.nome !== "mensalidades").reduce((s, c) => s + fim[c.nome], 0);
+  const entradas = campos.filter((c) => c.grupo === "FINANCEIRO" && c.tipo === "MOEDA" && c.nome !== "mensalidades").reduce((s, c) => s + fim[c.nome], 0);
   const conta = dinheiro.contaDoMes({ entradas, contribuintes: fim.contribuintes || 0, regra });
   if (tem(fim, "mensalidades")) fim.mensalidades = conta.mensalidades;
   const semanal = campos.some((c) => c.semanal);

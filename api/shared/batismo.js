@@ -24,7 +24,6 @@ function turmaNoEscopo(usuario, turma) {
   if (!turma || !turma.congregacaoId) return ehGeral(usuario);
   return auth.estaNoEscopo(usuario, turma.congregacaoNome);
 }
-const MESES_VALIDOS_TURMA = [5, 10]; // maio e outubro, Art. 80 §3º, I
 const TIPOS_LOCAL_VEDADOS = ["RIO", "REPRESA"]; // Art. 80 §3º, II-III
 
 // Texto fixo do aceite (Art. 80 §2º, V) — reaproveita a MESMA mecânica de
@@ -38,9 +37,46 @@ const TEXTO_ACEITE_ESTATUTO =
   "Declaro ter lido e aceito integralmente o Estatuto e o Regimento Interno da IEADESPA, " +
   "comprometendo-me a observá-los como condição do meu vínculo associativo (Regimento, Art. 80 §2º, V).";
 
-function mesValidoParaTurma(dataBatismo) {
-  const mes = new Date(dataBatismo).getMonth() + 1;
-  return MESES_VALIDOS_TURMA.includes(mes);
+// OS MESES DO BATISMO (#247, decisão do responsável de 22/12/2026): a Secretaria Geral escolhe na tela, e valem para todo ano até ela mudar
+// (BatismoParametros, migração 227; começa em maio e outubro, os do Art. 80 §3º, I). `pedido`: o request do pool ou da transação.
+const NOMES_DOS_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+function textoDosMeses(meses) {
+  const nomes = meses.map((m) => NOMES_DOS_MESES[m - 1]);
+  return nomes.length > 1 ? `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}` : nomes[0];
+}
+async function lerMeses(pedido, trava = "") {
+  const r = await pedido.query(`SELECT Meses FROM BatismoParametros ${trava} WHERE ParametroId = 1`);
+  return r.recordset[0].Meses.split(",").map(Number);
+}
+// A lista que a tela manda: de 1 a 12 meses (números inteiros), em ordem e sem repetir. Lixo: null.
+function mesesPedidos(valor) {
+  if (!Array.isArray(valor) || !valor.length || valor.length > 12 || !valor.every((m) => Number.isInteger(m) && m >= 1 && m <= 12)) return null;
+  return [...new Set(valor)].sort((a, b) => a - b);
+}
+function mesValidoParaTurma(dataBatismo, meses) {
+  return meses.includes(new Date(dataBatismo).getUTCMonth() + 1);   // "AAAA-MM-DD" é lida em UTC: o dia 1º não vira o mês anterior
+}
+// As turmas abertas em mês que a Geral não escolheu: mudar os meses não as move nem apaga; a tela só avisa.
+async function turmasForaDosMeses(pool, meses) {
+  const r = await pool.request().query(`SELECT CONVERT(varchar(10), DataBatismo, 120) AS dataBatismo, Local AS local FROM TurmasBatismo
+    WHERE Status = 'ABERTA' ORDER BY DataBatismo, TurmaId`);
+  return r.recordset.filter((t) => !mesValidoParaTurma(t.dataBatismo, meses));
+}
+async function mudarMeses(pool, meses, por) {
+  const t = new sql.Transaction(pool);
+  await t.begin();
+  try {
+    const antes = await lerMeses(new sql.Request(t), "WITH (UPDLOCK, ROWLOCK)");
+    if (antes.join() !== meses.join()) {
+      await new sql.Request(t).input("meses", sql.VarChar(30), meses.join()).query(`SET XACT_ABORT ON; UPDATE BatismoParametros SET Meses = @meses WHERE ParametroId = 1`);
+      await auditoria.registrarAuditoriaNaTransacao(t, { tabela: "BatismoParametros", registroId: 1, acao: "Mudou os meses do batismo", usuarioId: por,
+        dadosAntes: { meses: antes }, dadosDepois: { meses } });
+    }
+    await t.commit();
+  } catch (erro) {
+    await desfazerTransacao(t);
+    throw erro;
+  }
 }
 
 function localPermitido(tipoLocal) {
@@ -238,8 +274,8 @@ async function efetivarTurma(pool, turmaId, por = null) {
 
 module.exports = {
   efetivarTurma, entradaPeloBatismo, conversaoPeloBatismo, recusaDaConversao, notaDoBatismo, FORMAS_DE_OUTRO_CAMINHO, turmaNoEscopo,
-  IDADE_MINIMA_BATISMO, MESES_VALIDOS_TURMA, TIPOS_LOCAL_VEDADOS,
-  mesValidoParaTurma, localPermitido, possuiCasamentoCivilRegistrado,
+  IDADE_MINIMA_BATISMO, TIPOS_LOCAL_VEDADOS,
+  textoDosMeses, lerMeses, mesesPedidos, turmasForaDosMeses, mudarMeses, mesValidoParaTurma, localPermitido, possuiCasamentoCivilRegistrado,
   calcularAptidaoBatismo, registrarAceiteEstatuto,
   TEXTO_ACEITE_ESTATUTO, VERSAO_ACEITE_ESTATUTO
 };

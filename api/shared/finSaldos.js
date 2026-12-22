@@ -65,7 +65,7 @@ function extrato({ abertura, pix, entregas, partes, acertos = [], despesas = [] 
     ...(abertura ? [{ tipo: "abertura", dia: abertura.dia, id: 0, x: abertura }] : []),
     ...pix.map((p, i) => ({ tipo: "pix", dia: p.dia, id: i, x: p })),
     ...entregas.map((e) => ({ tipo: "especie", dia: e.dia, id: e.id, x: e })),
-    ...partes.filter((p) => p.fixas > 0).map((p) => ({ tipo: "fixa", dia: p.dia, id: p.id, x: { valor: -p.fixas, detalhe: `saem antes de dividir · recibo nº ${p.recibo}`,
+    ...partes.filter((p) => p.fixas > 0).map((p) => ({ tipo: "fixa", dia: p.dia, id: p.id, x: { valor: -p.fixas, detalhe: "saem antes de dividir",
       titulo: `Despesas congregacionais · repasse ${diaTexto(p.de, p.ate)}` } })),
     ...acertos.filter((a) => a.volta > 0).map((a) => ({ tipo: "fixa", dia: a.dia, id: a.id, x: { valor: a.volta, detalhe: "passam para o próximo repasse",
       titulo: `Despesas congregacionais · acerto de ${L.nomeDoMes(a.mes)}` } })),

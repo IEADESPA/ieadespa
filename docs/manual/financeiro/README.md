@@ -78,7 +78,5 @@ confirmação é com a chave do aparelho; nos outros cargos, com a senha de novo
 
 ## O que ainda não está no sistema
 
-- **A despesa fixa no fechamento do mês** (o aluguel sair antes da parte da Geral): por isso, o fechamento do mês no
-  repasse sai **provisório** e é refeito quando ela entrar.
 - **O extrato da conta geral:** o Pix se confere no extrato do banco, fora do sistema; o 3º passo do Pix do membro,
   "Conferido no extrato", espera essa parte.

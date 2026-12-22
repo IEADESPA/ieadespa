@@ -9,7 +9,7 @@ produto de limpeza); a **Tesouraria Geral** aceita e paga, ou repõe o que a con
 - **O dinheiro é da congregação.** A despesa **comum** sai do **caixa da congregação**: o que ela já tem guardado na
   Geral ([saldos-das-congregacoes.md](saldos-das-congregacoes.md)).
 - **A Tesouraria Geral marca, ao aceitar, se é comum ou fixa.** A **fixa** (como o aluguel) não mexe no caixa: sai do
-  relatório do mês, antes da parte da Geral.
+  relatório do mês, antes da parte da Geral ([a conta](#a-despesa-fixa-sai-antes-de-dividir)).
 - **Com saldo no caixa, a conta é paga inteira,** mesmo que o caixa não cubra tudo: ele fica negativo, **a recompor**, e
   se recompõe sozinho com o que entrar. Com o caixa **zerado ou negativo**, a comum espera entrar dinheiro.
 - **A nota pode vir depois,** até o fechamento do mês. Sem ela, aparece **falta a nota**.
@@ -57,6 +57,27 @@ Em **Saídas**, a Geral vê a fila da Igreja toda, em quatro abas:
 - **Feitas:** as pagas e as repostas no ano.
 
 Em espécie, só com a espécie que está no caixa único naquela hora ([caixa-unico.md](caixa-unico.md)).
+
+## A despesa fixa sai antes de dividir
+
+A fixa que a Geral **já pagou** é tirada do que a congregação arrecadou **antes** dos 60% e 40%. A conta se faz sozinha
+quando a Geral aceita o repasse:
+
+| Vila Exemplo, fevereiro de 2027 | Valor |
+| --- | --- |
+| Arrecadado no mês | R$ 3.000,00 |
+| O aluguel, pago pela Geral em 05/02 | − R$ 900,00 |
+| Para dividir | R$ 2.100,00 |
+| A parte da Geral (60%) | R$ 1.260,00 |
+| O que fica com a congregação (40%) | R$ 840,00 |
+
+- **Sai do primeiro repasse depois do pagamento.** Se um repasse não cobre a despesa inteira, o resto sai do próximo, até
+  acabar. O repasse que ela consome inteiro não dá parte a ninguém, e a conta nunca fica negativa.
+- **O repasse já aceito não se refaz.** A fixa que chega depois do mês fechado entra no mês seguinte.
+- **No extrato do caixa**, ela aparece numa linha própria, no dia do repasse: "Despesas congregacionais · repasse 01 a
+  10/02".
+- **Se o mês for reaberto,** o que já saiu continua. Se o mês ficar menor que as fixas dele, a sobra passa para o próximo
+  repasse.
 
 ## O Presidente
 

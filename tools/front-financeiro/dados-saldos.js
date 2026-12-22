@@ -19,7 +19,7 @@ const ATAQUE = '<img src=x onerror="__xss(1)">';
 const c = (reais) => Math.round(reais * 100);
 const pix = (dia, valor, n) => ({ dia, valor: c(valor), n });
 const esp = (id, dia, valor, n, quem = "Rute Santos", ano = 2026) => ({ id, dia, valor: c(valor), recibo: `${ano}-${String(n).padStart(4, "0")}`, quem });
-const parte = (id, dia, de, ate, n, valor) => ({ id, dia, de, ate, recibo: `2026-${String(n).padStart(4, "0")}`, parteGeral: c(valor) });
+const parte = (id, dia, de, ate, n, valor) => ({ id, dia, de, ate, recibo: `2026-${String(n).padStart(4, "0")}`, parteGeral: c(valor), fixas: 0 });
 
 // a Área 2 do desenho (r26): o livro de cada uma, a espécie com ela e o relatório atrasado
 const AREA2 = [
@@ -83,7 +83,9 @@ function apiSaldos(nivel, opcoes = {}) {
   // R$ 60,00, que voltam ao saldo dela no acerto da reabertura. A folha era em espécie e já tinha ido à Geral: a espécie com ela fica em
   // − R$ 100,00, o que falta acertar (o M1 do portão)
   const ACERTO_VILA = { ...AREA2[0], comEla: -c(100), livro: { ...AREA2[0].livro, acertos: [{ id: 1, dia: "2026-12-02", mes: "2026-11", valor: c(60) }] } };
-  const daCongregacao = (x) => (caso === "r27" && x.id === 12 ? VILA_R27 : caso === "r38" && x.id === 12 ? VILA_R38 : opcoes.acerto && x.id === 12 ? ACERTO_VILA : x);
+  // opcoes.fixa (#217): a Geral pagou o aluguel de Vila Nova (R$ 900,00) e ele saiu do 3º repasse, antes de dividir
+  const FIXA_VILA = { ...AREA2[0], livro: { ...AREA2[0].livro, partes: AREA2[0].livro.partes.map((p, i) => (i === 2 ? { ...p, fixas: c(900), parteGeral: p.parteGeral - c(540) } : p)) } };
+  const daCongregacao = (x) => (caso === "r27" && x.id === 12 ? VILA_R27 : caso === "r38" && x.id === 12 ? VILA_R38 : opcoes.acerto && x.id === 12 ? ACERTO_VILA : opcoes.fixa && x.id === 12 ? FIXA_VILA : x);
   const item = (x) => regra.itemDaLista({ id: x.id, nome: nomeDe(x), extrato: regra.extrato(daCongregacao(x).livro), comEla: daCongregacao(x).comEla, atrasado: x.atrasado });
   const seletor = (lista) => lista.map((x) => ({ id: x.id, nome: nomeDe(x), area: x.area }));
   function extrato(x) {

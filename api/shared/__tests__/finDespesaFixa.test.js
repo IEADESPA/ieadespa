@@ -100,7 +100,7 @@ describe("o caixa da congregação: a linha própria da fixa, no dia do repasse"
       ["10/02", "parte", "Parte da Geral · repasse 01 a 10/02", -660, 1440],
       ["28/02", "parte", "Parte da Geral · repasse 11 a 28/02", -600, 840]]);
     expect(e.saldo).toBe(c(840));
-    expect(e.linhas[1]).toMatchObject({ detalhe: "saem antes de dividir · recibo nº 2027-0001", detalheLocal: "saem antes de dividir · recibo nº 2027-0001" });
+    expect(e.linhas[1]).toMatchObject({ detalhe: "saem antes de dividir", detalheLocal: "saem antes de dividir" });
   });
   test("o repasse consumido inteiro só tem a linha da fixa, e o último movimento é ela", () => {
     const e = S.extrato({ ...livro, partes: [{ ...livro.partes[0], parteGeral: 0, fixas: c(2000) }] });

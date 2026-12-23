@@ -1,13 +1,20 @@
-// shared/apagamentoSaida.js (FASE 10, Membros, missão B, r29-guardado, 23/12/2026) — o APAGAMENTO de quem saiu do rol, sozinho, na rotina diária. Os prazos são da
-// decisão do responsável (docs/plano/fase-10-registro-ate-02-12-2026.md, "O que fica guardado para sempre"):
-//   30 dias depois da saída: a carta, os cargos e funções, as escalas, os contatos e a família;
-//   1 ano depois: a linha do tempo, a EBD e os cursos, o batismo e o casamento, o resto da ficha;
-//   ficam para sempre: o nome, a matrícula, o nascimento, a data e a causa da saída, a congregação de onde saiu e o que a contabilidade e a lei mandam guardar.
-// A conta começa no dia da saída com carta (SaidasDoRol.DiaSaida) ou no dia da reunião que aprovou o abandono (ProcedimentosAbandono.DataHomologacao; com
-// recurso sem resposta, espera). Quem voltou (VoltouEm) ou já não está DESLIGADO não tem mais nada apagado; só a carta, que vence para todos.
+// shared/apagamentoSaida.js (FASE 10, Membros, missão B, r29-guardado, 23/12/2026) — o APAGAMENTO de quem saiu do rol, na rotina diária. Os prazos são da decisão do
+// responsável (docs/plano/fase-10-registro-ate-02-12-2026.md, "O que fica guardado para sempre"); o que fica é o do Regimento, art. 132, § 2º, II, e § 3º:
+//   30 dias depois da saída: a carta, a função e a consagração, os ministérios, as escalas, os contatos e a família;
+//   1 ano depois: a linha do tempo, a EBD e os cursos, o resto da ficha;
+//   ficam para sempre: o nome, a matrícula, o nascimento, a admissão, o batismo e o casamento (os livros, de onde sai a certidão), os cargos que ocupou (os mandatos, história da
+//   igreja), a data e a causa da saída, a congregação de onde saiu e o que a contabilidade e a lei mandam guardar.
+//
+// Só roda LIGADO: a linha LIGADO de PoliticasRetencao, que nasce desligada (migração 231) e se liga em Proteção de Dados › Políticas de retenção, por decisão do responsável.
+// Desligado, a rotina só conta quem entraria.
+//
+// A conta começa no dia da saída com carta (SaidasDoRol.DiaSaida) ou no dia em que a pessoa foi avisada da aprovação do abandono (ProcedimentosAbandono.CienciaEm; Estatuto,
+// art. 11, § 3º, IV); com recurso sem resposta, espera. O abandono sem a ciência (homologado antes desta regra) nunca entra. Vale só a saída aberta mais nova. Quem voltou
+// (VoltouEm) ou já não está DESLIGADO não tem mais nada apagado; só a carta, que vence para todos.
 //
 // Cada pessoa é uma transação curta com a trava da escada, e tudo se confere de novo lá dentro: a volta no mesmo instante espera, ou é ela que para o apagamento.
-// Os arquivos (a foto, os documentos da indicação) saem depois do commit. O passo é idempotente: o que falhou fica para a próxima rodada, e a rotina diz que falhou.
+// Os arquivos (a foto, os documentos da indicação) saem depois do commit. O passo é idempotente. A pessoa que falhou não para as outras nem derruba a rotina: a Geral recebe o
+// aviso no sino (uma vez por pessoa), a trilha guarda, e a próxima rodada tenta de novo.
 //
 // TABELAS diz o destino de cada tabela com a pessoa. O roteiro e2e-113 confere esta lista com o catálogo do banco: tabela nova sem decisão aqui o derruba.
 const { sql } = require("./db");
@@ -19,6 +26,7 @@ const { etapaDevida } = require("./saidaMembro");
 const minimizacao = require("./minimizacaoLgpd");
 const { nomeAnonimizadoAluno } = require("./ebdLgpd");
 
+const LIGADO = "Ficha de quem saiu do rol (apagamento automático)";   // PoliticasRetencao.Categoria
 const LOTE = 200;            // pessoas por rodada (o resto fica para o dia seguinte)
 const ORCAMENTO_MS = 20000;  // o tempo que a rotina diária dá a este passo
 
@@ -28,9 +36,11 @@ const TABELAS = Object.freeze({
     "EscalasIndisponibilidades", "VinculosFamiliares", "ComunicacaoConsentimentos", "ComunicacaoEntregas", "NotificacaoPreferencias", "PushInscricoesMembro", "CodigosAcessoMembro", "MembroPins",
     "SenhasPessoa", "SolicitacoesEdicaoPessoa", "PreCadastros"],
   // o resto, com 1 ano
-  ETAPA_2: ["MarcosMembro", "CandidatosBatismo", "Casamentos", "ApresentacoesCrianca", "EbdAlunos", "TrilhaMatriculas", "CertificadosEmitidos", "AFMReciclagemResultados", "AFMExameResultados",
+  ETAPA_2: ["MarcosMembro", "ApresentacoesCrianca", "EbdAlunos", "TrilhaMatriculas", "CertificadosEmitidos", "AFMReciclagemResultados", "AFMExameResultados",
     "AFMTurmaAlunos", "AFMAproveitamentos", "AFMCursoMatriculas", "TransferenciasCongregacao", "CartasTransito", "LicencasCandidatura", "CredenciaisEclesiasticas", "CarteirinhasQr",
     "CarteirinhasPedidos", "CarteirinhasImpressas", "ConquistasDesbloqueadas", "ConquistasEventos", "FichasPendencias", "CasosCadastroGeral", "TentativasContatoAbandono", "Notificacoes"],
+  // os livros da igreja (Regimento, art. 132, § 2º, II): o casamento fica como está; do candidato ao batismo fica quem foi batizado, sem os pareceres
+  LIVROS: ["CandidatosBatismo", "Casamentos"],
   // o próprio registro da saída (a data, o protocolo, a ata): fica
   A_SAIDA: ["SaidasDoRol", "ProcedimentosAbandono", "Falecimentos"],
   // a contabilidade e o dinheiro
@@ -54,9 +64,10 @@ const TABELAS = Object.freeze({
 // ---------- a primeira leva: 30 dias ----------
 async function etapa1(t, membroId) {
   const id = () => t.executor.request().input("m", sql.Int, membroId);
+  // o histórico antes: ele aponta para a consagração
+  await id().query("DELETE FROM CargosMinisteriaisHistorico WHERE MembroId = @m");
   const documentos = await minimizacao.apagarConsagracoes(t.executor, membroId);
   await id().query(`
-    DELETE FROM CargosMinisteriaisHistorico WHERE MembroId = @m;
     DELETE FROM MembrosMinisterios WHERE MembroId = @m;
     DELETE FROM EbdTurmaProfessores WHERE MembroId = @m;
     UPDATE ProcedimentosAbandono SET CargosNaSaida = NULL WHERE MembroId = @m;
@@ -90,15 +101,12 @@ async function etapa2(t, membroId) {
   const id = () => t.executor.request().input("m", sql.Int, membroId);
   await id().query(`
     DELETE FROM MarcosMembro WHERE MembroId = @m;
-    DELETE FROM CandidatosBatismo WHERE MembroId = @m;
+    DELETE FROM CandidatosBatismo WHERE MembroId = @m AND Status <> N'BATIZADO';
+    UPDATE CandidatosBatismo SET ParecerVidaPregressa = NULL, ParecerObservacao = NULL, ParecerPor = NULL, MotivoReprovacao = NULL, UrgenciaMotivo = NULL, UrgenciaDetalhe = NULL,
+      UrgenciaTermoEm = NULL WHERE MembroId = @m;
     DELETE FROM LicencasCandidatura WHERE MembroId = @m;
     DELETE FROM TransferenciasCongregacao WHERE MembroId = @m;
     DELETE FROM CartasTransito WHERE MembroId = @m;
-    -- o casamento é também do cônjuge que ficou: a linha passa para ele, com o nome de quem saiu; sem ninguém do outro lado, sai
-    UPDATE k SET NomeConjuge = m.Nome, MembroConjugeId = NULL FROM Casamentos k JOIN MembroReferencia m ON m.MembroId = @m WHERE k.MembroConjugeId = @m AND k.MembroId <> @m;
-    UPDATE k SET MembroId = k.MembroConjugeId, NomeConjuge = m.Nome, MembroConjugeId = NULL FROM Casamentos k JOIN MembroReferencia m ON m.MembroId = @m
-     WHERE k.MembroId = @m AND k.MembroConjugeId IS NOT NULL AND k.MembroConjugeId <> @m;
-    DELETE FROM Casamentos WHERE MembroId = @m;
     -- a apresentação é da criança: com o outro responsável na linha, sai só a ligação com quem saiu
     UPDATE ApresentacoesCrianca SET MembroIdPai = NULL WHERE MembroIdPai = @m AND MembroIdMae <> @m;
     UPDATE ApresentacoesCrianca SET MembroIdMae = NULL WHERE MembroIdMae = @m AND MembroIdPai <> @m;
@@ -123,16 +131,22 @@ async function etapa2(t, membroId) {
     DELETE FROM Notificacoes WHERE DestinatarioMembroId = @m;
     UPDATE ProcedimentosAbandono SET TentativaNotificacaoFinalId = NULL WHERE MembroId = @m;
     DELETE FROM TentativasContatoAbandono WHERE MembroId = @m`);
-  await id().query(`UPDATE MembroReferencia SET DataAdmissao = NULL, FormaAdmissao = NULL, DataBatismo = NULL, DizimistaFiel = NULL, Origem = NULL, IgrejaAnterior = NULL,
+  await id().query(`UPDATE MembroReferencia SET FormaAdmissao = NULL, DizimistaFiel = NULL, Origem = NULL, IgrejaAnterior = NULL,
       DataRitoRecebimento = NULL, NomeLidoRito = NULL, MinistranteRito = NULL, EstadoCivil = NULL, DataAfastamento = NULL, FotoUrl = NULL, Sexo = NULL, Cpf = NULL, Escolaridade = NULL,
       ExtensaoId = NULL WHERE MembroId = @m`);
 }
 
 // ---------- uma pessoa ----------
+// x: a linha da saída. `dia`: de quando se conta
 const ORIGENS = {
-  CARTA: { tabela: "SaidasDoRol", chave: "SaidaId", dia: "DiaSaida", aberta: "VoltouEm IS NULL" },
-  ABANDONO: { tabela: "ProcedimentosAbandono", chave: "ProcedimentoId", dia: "DataHomologacao", aberta: "VoltouEm IS NULL AND Status = N'HOMOLOGADO' AND (RecursoInterposto = 0 OR ResultadoRecurso = N'MANTIDO')" }
+  CARTA: { tabela: "SaidasDoRol", chave: "SaidaId", dia: "DiaSaida", aberta: "x.VoltouEm IS NULL" },
+  ABANDONO: { tabela: "ProcedimentosAbandono", chave: "ProcedimentoId", dia: "CienciaEm",
+    aberta: "x.VoltouEm IS NULL AND x.CienciaEm IS NOT NULL AND x.Status = N'HOMOLOGADO' AND (x.RecursoInterposto = 0 OR x.ResultadoRecurso = N'MANTIDO')" }
 };
+// a saída que vale: aberta e sem outra mais nova da mesma pessoa
+const VALE = (o) => `${o.aberta}
+        AND NOT EXISTS (SELECT 1 FROM SaidasDoRol n WHERE n.MembroId = x.MembroId AND n.VoltouEm IS NULL AND n.DiaSaida > x.${o.dia})
+        AND NOT EXISTS (SELECT 1 FROM ProcedimentosAbandono n WHERE n.MembroId = x.MembroId AND n.VoltouEm IS NULL AND n.Status = N'HOMOLOGADO' AND n.CienciaEm > x.${o.dia})`;
 /** as etapas que faltam de uma saída, numa transação. Devolve { etapa (a que ficou), arquivos, comFoto } ou null: voltou, mudou ou a trava não veio (fica para amanhã) */
 async function apagarPessoa(pool, { origem, id, membroId, hoje }) {
   const o = ORIGENS[origem];
@@ -141,7 +155,8 @@ async function apagarPessoa(pool, { origem, id, membroId, hoje }) {
     if (!(await obterTrava(rq, `escada_${membroId}`))) return nada();
     const ficha = (await rq().input("m", sql.Int, membroId).query("SELECT Status FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @m")).recordset[0];
     const s = (await rq().input("id", sql.Int, id).input("m", sql.Int, membroId)
-      .query(`SELECT EtapaApagamento AS Etapa, CONVERT(char(10), ${o.dia}, 23) AS Dia FROM ${o.tabela} WITH (UPDLOCK, HOLDLOCK) WHERE ${o.chave} = @id AND MembroId = @m AND ${o.aberta}`)).recordset[0];
+      .query(`SELECT x.EtapaApagamento AS Etapa, CONVERT(char(10), x.${o.dia}, 23) AS Dia FROM ${o.tabela} x WITH (UPDLOCK, HOLDLOCK)
+        WHERE x.${o.chave} = @id AND x.MembroId = @m AND ${VALE(o)}`)).recordset[0];
     if (!ficha || ficha.Status !== "DESLIGADO" || !s) return nada();
     const devida = etapaDevida(s.Dia, hoje);
     if (devida <= Number(s.Etapa)) return nada();
@@ -152,36 +167,76 @@ async function apagarPessoa(pool, { origem, id, membroId, hoje }) {
     await rq().input("id", sql.Int, id).input("e", sql.TinyInt, devida)
       .query(`UPDATE ${o.tabela} SET EtapaApagamento = @e, Etapa1Em = COALESCE(Etapa1Em, SYSUTCDATETIME()), Etapa2Em = CASE WHEN @e = 2 THEN SYSUTCDATETIME() END WHERE ${o.chave} = @id`);
     await registrarAuditoriaNaTransacao(transacao, { tabela: o.tabela, registroId: id, usuarioId: null,
-      acao: devida === 2 ? "Apagou o resto da ficha de quem saiu (1 ano)" : "Apagou a primeira parte da ficha de quem saiu (30 dias)", dadosDepois: { membroId, saiuEm: s.Dia, etapa: devida } });
+      acao: devida === 2 ? "Apagou o resto da ficha de quem saiu (1 ano)" : "Apagou a primeira parte da ficha de quem saiu (30 dias)", dadosDepois: { membroId, contaDe: s.Dia, etapa: devida } });
     return { etapa: devida, arquivos, comFoto: devida === 2 };
   });
 }
 
 // ---------- a rotina diária ----------
+const CARTA_VENCIDA = "ConteudoApagadoEm IS NULL AND DiaSaida < DATEADD(DAY, -30, @hoje)";
+// quem tem uma etapa por fazer hoje
+const FILA = Object.entries(ORIGENS).map(([origem, o]) => `SELECT N'${origem}' AS Origem, x.${o.chave} AS Id, x.MembroId, x.${o.dia} AS Dia, x.EtapaApagamento AS Etapa
+      FROM ${o.tabela} x JOIN MembroReferencia m ON m.MembroId = x.MembroId AND m.Status = N'DESLIGADO'
+      WHERE ${VALE(o)}
+        AND ((x.EtapaApagamento = 0 AND x.${o.dia} < DATEADD(DAY, -30, @hoje)) OR (x.EtapaApagamento = 1 AND x.${o.dia} < DATEADD(YEAR, -1, @hoje)))`).join("\n UNION ALL ");
+
+async function estaLigado(pool) {
+  const r = await pool.request().input("categoria", sql.NVarChar(60), LIGADO).query("SELECT Ativo FROM PoliticasRetencao WHERE Categoria = @categoria AND Ativo = 1");
+  return (r.recordset || []).length > 0;
+}
+/** desligado: quantas cartas e fichas entrariam hoje */
+async function contarQuemEntraria(pool, hoje) {
+  const r = await pool.request().input("hoje", sql.Date, hoje).query(`SELECT (SELECT COUNT(*) FROM SaidasDoRol WHERE ${CARTA_VENCIDA}) AS Cartas,
+      ISNULL(SUM(CASE WHEN f.Dia < DATEADD(YEAR, -1, @hoje) THEN 0 ELSE 1 END), 0) AS Etapa1, ISNULL(SUM(CASE WHEN f.Dia < DATEADD(YEAR, -1, @hoje) THEN 1 ELSE 0 END), 0) AS Etapa2 FROM (${FILA}) f`);
+  const l = (r.recordset || [])[0] || {};
+  return { cartas: Number(l.Cartas) || 0, etapa1: Number(l.Etapa1) || 0, etapa2: Number(l.Etapa2) || 0 };
+}
 /** a carta vence com 30 dias para todos, também para quem já voltou: o conteúdo e o destino saem; ficam o protocolo e a impressão digital, para a conferência */
 async function apagarCartasVencidas(pool, hoje) {
   const r = await pool.request().input("hoje", sql.Date, hoje)
-    .query(`UPDATE SaidasDoRol SET Conteudo = NULL, DestinoCidade = NULL, ConteudoApagadoEm = SYSUTCDATETIME()
-             WHERE ConteudoApagadoEm IS NULL AND DiaSaida < DATEADD(DAY, -30, @hoje); SELECT @@ROWCOUNT AS n`);
+    .query(`UPDATE SaidasDoRol SET Conteudo = NULL, DestinoCidade = NULL, ConteudoApagadoEm = SYSUTCDATETIME() WHERE ${CARTA_VENCIDA}; SELECT @@ROWCOUNT AS n`);
   return Number(((r.recordset || [])[0] || {}).n) || 0;
 }
 async function lerFila(pool, hoje) {
-  const parte = (origem, o) => `SELECT N'${origem}' AS Origem, x.${o.chave} AS Id, x.MembroId, x.${o.dia} AS Dia FROM ${o.tabela} x JOIN MembroReferencia m ON m.MembroId = x.MembroId AND m.Status = N'DESLIGADO'
-      WHERE ${o.aberta.replace(/\b(VoltouEm|Status|RecursoInterposto|ResultadoRecurso)\b/g, "x.$1")}
-        AND ((x.EtapaApagamento = 0 AND x.${o.dia} < DATEADD(DAY, -30, @hoje)) OR (x.EtapaApagamento = 1 AND x.${o.dia} < DATEADD(YEAR, -1, @hoje)))`;
-  const r = await pool.request().input("hoje", sql.Date, hoje)
-    .query(`SELECT TOP (${LOTE}) f.Origem, f.Id, f.MembroId FROM (${Object.entries(ORIGENS).map(([k, o]) => parte(k, o)).join("\n UNION ALL ")}) f ORDER BY f.Dia, f.MembroId`);
+  const r = await pool.request().input("hoje", sql.Date, hoje).query(`SELECT TOP (${LOTE}) f.Origem, f.Id, f.MembroId FROM (${FILA}) f ORDER BY f.Dia, f.MembroId`);
   return (r.recordset || []).map((l) => ({ origem: l.Origem, id: l.Id, membroId: l.MembroId }));
 }
-/** { cartas, etapa1, etapa2, adiadas, falhas: [o passo que falhou, sem dado de pessoa: vai para o registro público da rotina; o erro do banco fica no registro do servidor] } */
+
+/** a ficha que não foi apagada (ou um arquivo dela): a Geral recebe o aviso no sino, uma vez por pessoa, e a trilha guarda. Devolve false se ninguém foi avisado */
+async function avisarQueNaoApagou(pool, membroId, dadosDepois) {
+  try {
+    const { resolverDestinatariosPorPermissao, criarNotificacao } = require("./notificacoes");
+    const daGeral = await resolverDestinatariosPorPermissao(pool, { permissao: "pessoas", nivel: "GLOBAL", soEscopoGeral: true });
+    let nova = !!dadosDepois.arquivos;   // o arquivo a apagar à mão vai sempre à trilha: é o único lugar em que ficou o nome dele
+    for (const d of daGeral) {
+      const { criada } = await criarNotificacao(pool, { regraChave: "SAIDA_NAO_APAGADA", destinatarioMembroId: d.membroId, categoria: "MEMBROS", referenciaTabela: "MembroReferencia",
+        referenciaId: membroId, titulo: "A ficha de quem saiu não foi apagada por inteiro",
+        mensagem: `O apagamento da ficha da matrícula ${membroId}, que saiu do rol, não terminou. O sistema tenta de novo todo dia; avise o suporte do sistema.` });
+      nova = nova || criada;
+    }
+    if (nova) await registrarAuditoria({ tabela: "MembroReferencia", registroId: membroId, acao: "O apagamento de quem saiu não terminou", usuarioId: null, dadosDepois });
+    return daGeral.length > 0;
+  } catch (e) {
+    console.error("[SAIDA] apagamento, o aviso à Geral:", e.message);
+    return false;
+  }
+}
+
+/**
+ * Ligada: { ligado, cartas, etapa1, etapa2, adiadas, naoApagadas, falhas }. Desligada: { ligado: false, entrariam: { cartas, etapa1, etapa2 }, falhas }.
+ * `falhas`: o que parou a rotina (a leitura, a fila, ou ninguém para avisar), sem dado de pessoa: vai para o registro público dela; o erro do banco fica no servidor.
+ */
 async function rotinaDiaria(pool, { hoje, orcamentoMs = ORCAMENTO_MS } = {}) {
   const fim = Date.now() + orcamentoMs;
-  const saldo = { cartas: 0, etapa1: 0, etapa2: 0, adiadas: 0, falhas: [] };
-  const falhou = (passo, e) => { saldo.falhas.push(passo); console.error(`[SAIDA] apagamento, ${passo}:`, e.message); };
-  try { saldo.cartas = await apagarCartasVencidas(pool, hoje); } catch (e) { falhou("cartas", e); }
-  let fila = [];
-  try { fila = await lerFila(pool, hoje); } catch (e) { falhou("fila", e); }
-  for (const p of fila) {
+  const falhas = [];
+  const tentar = async (passo, senao, fazer) => { try { return await fazer(); } catch (e) { falhas.push(passo); console.error(`[SAIDA] apagamento, ${passo}:`, e.message); return senao; } };
+  const ligado = await tentar("ligado", null, () => estaLigado(pool));
+  if (ligado === null) return { ligado: false, falhas };
+  if (!ligado) return { ligado, entrariam: await tentar("contagem", null, () => contarQuemEntraria(pool, hoje)), falhas };
+
+  const saldo = { ligado, cartas: await tentar("cartas", 0, () => apagarCartasVencidas(pool, hoje)), etapa1: 0, etapa2: 0, adiadas: 0, naoApagadas: 0, falhas };
+  const naoApagou = async (membroId, dados) => { saldo.naoApagadas++; if (!(await avisarQueNaoApagou(pool, membroId, dados)) && !falhas.includes("aviso")) falhas.push("aviso"); };
+  for (const p of await tentar("fila", [], () => lerFila(pool, hoje))) {
     if (Date.now() > fim) { saldo.adiadas++; continue; }
     try {
       const r = await apagarPessoa(pool, { ...p, hoje });
@@ -189,15 +244,14 @@ async function rotinaDiaria(pool, { hoje, orcamentoMs = ORCAMENTO_MS } = {}) {
       saldo[r.etapa === 2 ? "etapa2" : "etapa1"]++;
       const sobraram = await minimizacao.excluirDocumentos(r.arquivos);
       if (r.comFoto && (await require("./storage").excluirFoto(p.membroId)) === false) sobraram.push(`membro-${p.membroId}`);
-      if (sobraram.length) {
-        // o banco já não tem o endereço: a trilha guarda quais arquivos apagar à mão (o nome do arquivo é aleatório, sem dado de pessoa)
-        saldo.falhas.push(`arquivos: ${sobraram.length}`);
-        await registrarAuditoria({ tabela: "MembroReferencia", registroId: p.membroId, acao: "Arquivos da minimização não apagados do armazenamento", usuarioId: null,
-          dadosDepois: { arquivos: sobraram.map((u) => String(u).split("/").pop()) } });
-      }
-    } catch (e) { falhou(`${p.origem} ${p.id}`, e); }
+      // o banco já não tem o endereço: a trilha guarda quais arquivos apagar à mão (o nome do arquivo é aleatório, sem dado de pessoa)
+      if (sobraram.length) await naoApagou(p.membroId, { arquivos: sobraram.map((u) => String(u).split("/").pop()) });
+    } catch (e) {
+      console.error(`[SAIDA] apagamento, ${p.origem} ${p.id}:`, e.message);
+      await naoApagou(p.membroId, { origem: p.origem, id: p.id });
+    }
   }
   return saldo;
 }
 
-module.exports = { TABELAS, apagarPessoa, apagarCartasVencidas, rotinaDiaria };
+module.exports = { TABELAS, LIGADO, apagarPessoa, apagarCartasVencidas, rotinaDiaria };

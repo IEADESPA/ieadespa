@@ -31,9 +31,16 @@
 --
 -- ---- A volta e o apagamento ----
 -- O apagamento de quem saiu (30 dias e 1 ano, decidido em 02/12/2026) já tem as colunas em SaidasDoRol (189). A saída por abandono não tem carta nem linha lá:
--- as mesmas quatro colunas entram em ProcedimentosAbandono. A conta começa no dia da reunião da Câmara (DataHomologacao); com recurso à espera, não começa.
+-- as mesmas quatro colunas entram em ProcedimentosAbandono, e mais uma, de onde a conta começa:
+--   CienciaEm                             o dia em que a aprovação foi registrada no sistema e a pessoa, avisada (Estatuto, art. 11, § 3º, IV: o recurso conta da
+--                                         ciência da decisão). Vazia nos homologados de antes: esses nunca entram no apagamento. Com recurso à espera, não começa.
 --   EtapaApagamento, Etapa1Em, Etapa2Em   0 = nada apagado; 1 = a primeira leva (30 dias); 2 = o resto (1 ano)
 --   VoltouEm                              o dia em que a pessoa voltou ao rol (nada mais se apaga)
+--
+-- O apagamento nasce DESLIGADO: a linha de dbo.PoliticasRetencao "Ficha de quem saiu do rol (apagamento automático)" entra com Ativo = 0, e a rotina diária só conta
+-- quem entraria (shared/apagamentoSaida.js). Liga-se em Proteção de Dados > Políticas de retenção, por decisão do responsável. As outras três linhas são o registro
+-- do que fica guardado e por quê.
+-- E mais duas regras de aviso: a aprovação à pessoa, com o prazo do recurso, e à Geral, a ficha que o apagamento não conseguiu apagar.
 --
 -- O código de antes funciona com as colunas e a tabela criadas: não as lê, e grava os estados que já gravava.
 -- VOLTA-231 (rodar uma vez, DEPOIS da volta do código; as colunas podem também simplesmente ficar): UPDATE dbo.ProcedimentosAbandono SET Status =
@@ -65,6 +72,10 @@ IF COL_LENGTH(N'dbo.ProcedimentosAbandono', N'EtapaApagamento') IS NULL
                                                     AND (EtapaApagamento < 2 OR Etapa2Em IS NOT NULL));
 GO
 
+IF COL_LENGTH(N'dbo.ProcedimentosAbandono', N'CienciaEm') IS NULL
+    ALTER TABLE dbo.ProcedimentosAbandono ADD CienciaEm DATE NULL;
+GO
+
 IF OBJECT_ID(N'dbo.Falecimentos', N'U') IS NULL
     CREATE TABLE dbo.Falecimentos (
         FalecimentoId    INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Falecimentos PRIMARY KEY,
@@ -91,4 +102,24 @@ IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ABANDONO_VOLT
 IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ABANDONO_PASTOR')
     INSERT INTO dbo.NotificacaoRegras (Chave, Titulo, Categoria, PermissaoAlvo, NivelAlvo, CanalEmail, CanalPush, Obrigatoria)
     VALUES (N'ABANDONO_PASTOR', N'Quem recebeu o aviso quer conversar com o pastor', N'MEMBROS', NULL, NULL, 0, 0, 1);
+IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ABANDONO_APROVADO')
+    INSERT INTO dbo.NotificacaoRegras (Chave, Titulo, Categoria, PermissaoAlvo, NivelAlvo, CanalEmail, CanalPush, Obrigatoria)
+    VALUES (N'ABANDONO_APROVADO', N'A aprovação à pessoa: 30 dias para recorrer à Assembleia', N'MEMBROS', NULL, NULL, 1, 0, 1);
+IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'SAIDA_NAO_APAGADA')
+    INSERT INTO dbo.NotificacaoRegras (Chave, Titulo, Categoria, PermissaoAlvo, NivelAlvo, CanalEmail, CanalPush, Obrigatoria)
+    VALUES (N'SAIDA_NAO_APAGADA', N'A ficha de quem saiu do rol não foi apagada por inteiro', N'MEMBROS', NULL, NULL, 0, 0, 1);
+GO
+
+INSERT INTO dbo.PoliticasRetencao (Categoria, BaseLegal, DiasRetencao, Ativo)
+SELECT v.Categoria, v.BaseLegal, v.DiasRetencao, v.Ativo FROM (VALUES
+    (N'Ficha de quem saiu do rol (apagamento automático)',
+     N'Regimento, art. 132, §§ 2º e 3º; LGPD, arts. 15 e 16. Carta e abandono: contatos, escalas, consagração e família em 30 dias; o resto em 1 ano. Os prazos são fixos no sistema: esta linha só liga ou desliga o apagamento.', 30, 0),
+    (N'Quem saiu do rol: o registro que fica',
+     N'Regimento, art. 132, § 2º, II; LGPD, art. 16, I. Matrícula, nome, nascimento, admissão, data e motivo da saída, os livros de batismo e casamento (a certidão é do próprio titular) e os cargos que ocupou. Sem prazo.', NULL, 1),
+    (N'Abandono: o procedimento e a ata',
+     N'Estatuto, art. 11; Regimento, art. 132, § 3º; LGPD, art. 16, I. O pedido, o aviso, a conferência, a reunião, a ata e o recurso. As tentativas de contato saem com o resto da ficha, em 1 ano.', NULL, 1),
+    (N'Falecimento: o registro e a certidão',
+     N'LGPD, art. 16, I (o registro da saída do rol). A data, quem informou e a certidão de óbito, quando a família entrega. A ficha de quem faleceu fica guardada inteira.', NULL, 1)
+) AS v(Categoria, BaseLegal, DiasRetencao, Ativo)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.PoliticasRetencao p WHERE p.Categoria = v.Categoria);
 GO

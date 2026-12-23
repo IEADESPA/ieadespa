@@ -1261,6 +1261,7 @@ describe("GestaoTurmasBatismo", () => {
     quando(/SELECT COUNT\(\*\) AS total FROM CandidatosBatismo/, [{ total: 0 }]);
     quando(/WHERE t.TurmaId = @id/, (i) => (TURMAS[i.id] ? [{ ...TURMAS[i.id] }] : []));
     quando(/SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id/, (i) => (CONGREGACOES[i.id] ? [{ Nome: CONGREGACOES[i.id] }] : []));
+    quando(/FROM BatismoParametros/, [{ Meses: "5,10" }]);
     quando(/INSERT INTO TurmasBatismo/, [{ TurmaId: 50 }]);
     quando(/UPDATE TurmasBatismo SET Status = /, [], afetadasMudancaTurma);
     quando(/AS DataBatismo FROM TurmasBatismo/, [{ DataBatismo: "2026-05-10" }]);

@@ -73,3 +73,4 @@
 | 22/12/2026 | #196, #204 | Os restos do sistema antigo na Estrutura e os nomes no celular (PR #229), na produção | — | ~1,0 | — |
 | 22/12/2026 | #230 | Os roteiros de janeiro (PR #250), pronto; espera o OK | 1,5 | ~2,7 | +1,2 |
 | 22/12/2026 | — | A coordenação: 7 PRs à produção (#209, #219, #192, #220, #208, #236, #229), as respostas da r40 e da r41, até 10 agentes (6 é o teto do computador), os portões, o ensaio do lançamento e as issues #235 a #260 | — | ~8,0 | — |
+| 22/12/2026 | #247 | A Geral escolhe os meses do batismo (migração 227), com os menores do portão | 3,0 | ~0,8 | −2,2 |

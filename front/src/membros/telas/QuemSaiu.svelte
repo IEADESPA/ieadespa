@@ -28,8 +28,7 @@
 
   const sessao = ponte().sessao();
   const local = presoNaCongregacao();
-  const areas = $derived([...new Set((escopo.resumo?.congregacoes ?? []).map((c) => c.area))]);
-  const lugar = $derived(sessao.geral ? "da Igreja toda" : local ? `de ${nomeDaCongregacao(escopo.resumo?.congregacoes[0]?.nome ?? "")}` : areas.length === 1 && areas[0] ? `da ${areas[0]}` : "das suas congregações");
+  const lugar = $derived(sessao.geral ? "da Igreja toda" : local ? `de ${nomeDaCongregacao(escopo.resumo?.congregacoes[0]?.nome ?? "")}` : dados?.area ? `da ${dados.area}` : "das suas congregações");
   const acompanha = $derived(sessao.geral ? "A Geral só acompanha." : local ? "A secretaria só acompanha." : "A área só acompanha.");
   const paginas = $derived(dados ? Math.max(1, Math.ceil(dados.total / dados.porPagina)) : 1);
 </script>

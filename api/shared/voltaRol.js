@@ -114,12 +114,15 @@ async function voltar(pool, visao, { id, versao, filhos = [], papel, por, hoje, 
   try {
     return await emTransacao(pool, async ({ rq, executor, transacao, desistir }) => {
       const nao = async (mensagem, conflito = false) => { await desistir(); return { ok: false, mensagem, conflito }; };
+      // a trava da pessoa antes da linha do pré-cadastro, a mesma ordem do apagamento (shared/apagamentoSaida.js), que também grava em PreCadastros
+      const antes = await lerPreCadastro(rq, id);
+      if (!antes || !antes.MembroIdRepetido) return nao(MSG.MUDOU, true);
+      const matricula = Number(antes.MembroIdRepetido);
+      for (const m of [matricula, ...filhos].sort((a, b) => a - b)) if (!(await obterTrava(rq, `escada_${m}`))) return nao(MSG.OCUPADA, true);
       await rq().input("id", sql.Int, id).query("SELECT PreCadastroId FROM PreCadastros WITH (UPDLOCK, HOLDLOCK) WHERE PreCadastroId = @id");
       const l = await lerPreCadastro(rq, id);
-      if (!l || (versao && String(l.Versao) !== String(versao))) return nao(MSG.MUDOU, true);
+      if (!l || Number(l.MembroIdRepetido) !== matricula || (versao && String(l.Versao) !== String(versao))) return nao(MSG.MUDOU, true);
       if (!reconhece(l)) return nao(MSG.NAO_E_VOLTA, true);
-      const matricula = Number(l.MembroIdRepetido);
-      for (const m of [matricula, ...filhos].sort((a, b) => a - b)) if (!(await obterTrava(rq, `escada_${m}`))) return nao(MSG.OCUPADA, true);
       const f = await lerFontes(executor, matricula, { travar: true });
       if (!f || f.ficha.status !== "DESLIGADO") return nao(MSG.MUDOU, true);
       if (f.soGeral) return nao(MSG.SO_GERAL);

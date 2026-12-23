@@ -23,7 +23,7 @@ export interface Guardado {
   readonly dizimos: { readonly de: number; readonly ate: number } | null;
 }
 export interface QuemSaiuNaLista { readonly membroId: number; readonly nome: string; readonly congregacao: string | null; readonly saiuEm: string; readonly esperaRecurso: boolean; readonly leva1: Leva; readonly leva2: Leva }
-export interface PaginaDeQuemSaiu { readonly hoje: string; readonly itens: readonly QuemSaiuNaLista[]; readonly total: number; readonly pagina: number; readonly porPagina: number }
+export interface PaginaDeQuemSaiu { readonly hoje: string; /** a área de quem olha, quando é uma só */ readonly area: string | null; readonly itens: readonly QuemSaiuNaLista[]; readonly total: number; readonly pagina: number; readonly porPagina: number }
 export interface Volta {
   readonly preCadastroId: number;
   readonly versao: string;

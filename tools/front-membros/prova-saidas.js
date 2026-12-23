@@ -1,7 +1,7 @@
 // prova-saidas.js — issue #78, fatias 3 e 5 (22 e 23/12/2026): as saídas do rol na secretaria (r29-saida, r31-pedido e r31-carta). Abre a casca de app/ e o build de
 // app/svelte no Edge sem tela (sempre com --disable-gpu), com a CSP final, no notebook (1280 px) e no celular (360, 390 e 412 px), e prova cada nível: a
 // congregação, a área, a Geral e quem só vê; o pedido da carta por alguém, da busca à impressão; quem pediu; a carta de uma saída; o falecimento, a ficha
-// guardada de quem faleceu e os cargos vagos (r29-falecimento e r29-vagos). Os dados são os do desenho
+// guardada de quem faleceu e os cargos vagos (r29-falecimento e r29-vagos); o que fica guardado de quem saiu e a volta (r29-guardado e r31-volta). Os dados são os do desenho
 // (nomes inventados), nos formatos da api/SaidasDoRol; a carta sai da regra de verdade (shared/cartaEntrega.js). Em cada tela: os textos, nenhum erro de script
 // e nada rolando para o lado.
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
@@ -35,7 +35,7 @@ const HOJE = "2026-11-25";
 const COMO = { APLICATIVO: "carta pelo aplicativo", SECRETARIA: "carta pedida pela secretaria", JUNTO: "junto com o pai", FALECIMENTO: "faleceu", ABANDONO: "abandono confirmado" };
 let n = 0;
 const s = (nome, sexo, congregacao, dia, como, sub, carta = true) => ({ membroId: 2000 + ++n, nome, sexo, congregacao, area: "Área 2", dia: `2026-11-${dia}`, como, texto: COMO[como], sub,
-  pelaSecretaria: como === "SECRETARIA", cartaId: carta ? 100 + n : null });
+  pelaSecretaria: como === "SECRETARIA", cartaId: carta ? 100 + n : null, guardado: como !== "FALECIMENTO" });
 const DE_VILA_NOVA = [s("Carlos Moreira", "M", "Vila Nova", "25", "APLICATIVO", "com os 2 filhos menores"), s("Beatriz Moreira", "F", "Vila Nova", "25", "JUNTO", "15 anos"),
   s("Lucas Moreira", "M", "Vila Nova", "25", "JUNTO", "8 anos"), s("Ana Paula Moreira", "F", "Vila Nova", "25", "APLICATIVO", ""), s("Rute Almeida", "F", "Vila Nova", "18", "APLICATIVO", ""),
   s("José Ribeiro", "M", "Vila Nova", "18", "FALECIMENTO", "a ficha fica guardada", false), s("Maria José Cardoso", "F", "Vila Nova", "12", "SECRETARIA", "não usa o aplicativo")];
@@ -49,7 +49,8 @@ const LISTAS = {
     areas: [["Área 1", 9, 1, 0, 1], ["Área 2", 11, 2, 1, 2]].map(([nome, aplicativo, secretaria, abandono, falecimento]) => ({ nome, aplicativo, secretaria, abandono, falecimento,
       total: aplicativo + secretaria + abandono + falecimento })) }
 };
-LISTAS.sover = LISTAS.local;
+// quem só vê o cadastro não recebe a carta nem o que fica guardado
+LISTAS.sover = { ...LISTAS.local, itens: DE_VILA_NOVA.map((i) => ({ ...i, cartaId: null, guardado: false })) };
 const PEDIDAS = [["Sebastião Freitas", "Monte Sião", "Canaã dos Carajás - PA", "Elias Prado · Área 2", "2026-11-25 15:40", "EMAIL"], ["Osvaldo Brito", "Boa Esperança", "Marabá - PA", "Rosa Melo · Boa Esperança",
   "2026-11-14 16:20", "SEM_EMAIL"]].map(([nome, congregacao, cidade, pedidaPor, quando, aviso], i) => ({ saidaId: 50 + i, nome, congregacao, area: "Área 2", cidade, pedidaPor, quando, aviso, cartaId: i ? null : 50 }));
 const PREVIA = { pessoa: { membroId: 1208, nome: "Maria José Cardoso", sexo: "F", congregacaoId: 7, congregacao: "Vila Nova", area: "Área 2", departamento: "Senhoras", idade: 79 },
@@ -83,6 +84,24 @@ const vagosDe = (perfil) => {
   return { hoje: HOJE, nivel: local ? "local" : perfil, onde: local ? "de Vila Nova" : perfil === "area" ? "da Área 2" : "a igreja toda", numeros: { vagos: linhas.length }, linhas, areaCompleta: null, lugares };
 };
 
+// o que fica guardado (api/shared/saidaGuardada.js): o Carlos dentro dos 30 dias, a Sílvia depois da 1ª leva, o Gérson com o recurso, o Paulo depois de 1 ano
+const leva = (feita, dia) => ({ feita, dia });
+const g = (membroId, nome, sexo, congregacao, saiuEm, etapa, leva1, leva2, extra = {}) => ({ hoje: HOJE, pessoa: { membroId, nome, sexo, nascimento: "1980-06-14" }, congregacao, area: "Área 2", saiuEm, como: "CARTA", filhos: 0, etapa,
+  esperaRecurso: false, leva1, leva2, cartaId: null, dizimos: null, ...extra });
+const GUARDADOS = [g(2001, "Carlos Moreira", "M", "Vila Nova", "2026-11-25", 0, leva(false, "2026-12-25"), leva(false, "2027-11-25"), { filhos: 2, cartaId: 101 }),
+  g(900, "Gérson Lima", "M", "Monte Sião", "2026-11-10", 0, leva(false, "2026-12-10"), leva(false, "2027-11-10"), { como: "ABANDONO", esperaRecurso: true }),
+  g(901, "Valter Nunes", "M", "Bela Vista", "2026-09-03", 1, leva(true, "2026-10-03"), leva(false, "2027-09-03")),
+  g(902, "Ana Clara Souza", null, "Bela Vista", "2025-11-12", 2, leva(true, "2025-12-13"), leva(true, "2026-11-12")),
+  g(3977, "Paulo Henrique Rocha", null, "Bela Vista", "2024-10-03", 2, leva(true, "2024-11-03"), leva(true, "2025-10-04"), { dizimos: { de: 2015, ate: 2024 } })];
+// a volta (api/shared/voltaRol.js), a partir do pré-cadastro da fila: dentro dos 30 dias e depois de anos
+const VOLTA = { preCadastroId: 71, versao: "9001", congregacao: "Vila Nova", origem: "SITE", criadoEm: "2026-12-05T12:00:00Z", pessoa: { membroId: 2317, nome: "Carlos Moreira", sexo: "M", idade: 48, saiuEm: "2026-11-25" },
+  dias: 10, como: "com carta", etapa: 0, inteira: true, situacao: "EM_COMUNHAO", entrada: "2026-12-05", cargos: ["Tesoureiro", "Professor dos Jovens", "Diácono"], vieram: ["Telefone"],
+  filhos: [{ membroId: 30641, nome: "Beatriz Moreira", sexo: "F", idade: 15, situacao: "congregada" }, { membroId: 30642, nome: "Lucas Moreira", sexo: "M", idade: 8, situacao: "congregado" }] };
+const VOLTAS = { 71: VOLTA, 72: { ...VOLTA, preCadastroId: 72, pessoa: { membroId: 3402, nome: "Marcos Antunes", sexo: "M", idade: 52, saiuEm: "2019-03-10" }, dias: 2827, etapa: 2, inteira: false, cargos: [], filhos: [], vieram: ["Telefone", "E-mail"] },
+  73: { ...VOLTA, preCadastroId: 73, dias: 70, etapa: 1, inteira: false, filhos: [], cargos: [], pessoa: { ...VOLTA.pessoa, saiuEm: "2026-09-26" } } };
+const NA_FILA = { preCadastroId: 71, origem: "SITE", congregacaoId: 7, congregacao: "Vila Nova", nome: "Carlos Moreira", dataNascimento: "1978-04-02", situacao: "CORRECAO", criadoEm: "2026-12-05T12:00:00Z", versao: "9001", podeResolver: true,
+  pendencias: [{ codigo: "NOME_REPETIDO", rotulo: "Já existe uma ficha com este nome", quem: "secretaria" }], repetido: { matricula: 2317, nome: "Carlos Moreira", congregacao: "Vila Nova", volta: true } };
+
 const PERMISSOES = modelo.permissoes, SO_VE = [...PERMISSOES.filter((p) => p !== "pessoas"), "pessoas_ver"];
 const PERFIS = {
   geral: ["João da Silva", PERMISSOES, "GLOBAL", "1"], area: ["Elias Prado", PERMISSOES, "AREA", "0"], local: ["Débora Lima", PERMISSOES, "CONGREGACAO", "0"], sover: ["Silas Teste", SO_VE, "CONGREGACAO", "0"]
@@ -109,9 +128,20 @@ async function abrir(perfil, largura, rota) {
       else if (p.endsWith("/falecimento")) r = { corpo: { sucesso: true, falecimentoId: 31, viuvez: null } };
       else if (p.includes("/previa-falecimento/")) r = { corpo: { sucesso: true, ...PREVIA_FALECIMENTO } };
       else if (p.includes("/falecido/")) r = { corpo: { sucesso: true, ...FALECIDO } };
+      else if (p.includes("/guardado/")) { const f = GUARDADOS.find((x) => p.endsWith(`/${x.pessoa.membroId}`)); r = { corpo: f ? { sucesso: true, ...f } : { sucesso: false, mensagem: "Matrícula não encontrada." } }; }
+      else if (p.endsWith("/guardados")) r = { corpo: { sucesso: true, hoje: HOJE, area: perfil === "area" ? "Área 2" : null, total: 61, pagina: Number(u.searchParams.get("pagina")), porPagina: 50,
+        itens: GUARDADOS.filter((x) => perfil !== "local" || x.congregacao === "Vila Nova").map(({ pessoa, ...x }) => ({ ...x, membroId: pessoa.membroId, nome: pessoa.nome })) } };
       else if (p.includes("/previa/")) r = { corpo: { sucesso: true, ...PREVIA } };
       else if (p.includes("/carta/")) r = u.searchParams.get("formato") === "pdf" ? { texto: "%PDF-1.4", tipo: "application/pdf" } : { corpo: { sucesso: true, ...CARTA } };
       else r = { corpo: { sucesso: true, hoje: HOJE, mes: u.searchParams.get("mes") || "2026-11", ...LISTAS[perfil] } };
+    } else if (p === "/api/pre-cadastros") r = { corpo: { sucesso: true, total: u.searchParams.get("caixa") === "fila" ? 1 : 0, itens: u.searchParams.get("caixa") === "fila" ? [NA_FILA] : [] } };
+    else if (/^\/api\/pre-cadastros\/\d+\/volta$/.test(p)) {
+      const x = VOLTAS[p.split("/")[3]], corpo = req.postData() ? JSON.parse(req.postData()) : null;
+      v.pedidos.push({ metodo: req.method(), p: p.replace("/api", ""), q: u.search, corpo });
+      // o primeiro "Confirmar" da volta 73 encontra o cadastro mudado
+      if (req.method() !== "POST") r = { corpo: { sucesso: true, volta: x } };
+      else if (x.preCadastroId === 73) r = { status: 409, corpo: { sucesso: false, mensagem: "Este cadastro mudou. Confira de novo." } };
+      else r = { corpo: { sucesso: true, matricula: x.pessoa.membroId, mensagem: "Carlos Moreira voltou ao rol com a mesma matrícula: 2317.", filhos: [] } };
     } else if (p === "/api/estrutura/vagos") r = { corpo: { sucesso: true, ...vagosDe(perfil) } };
     // a Estrutura tem a prova dela: aqui basta saber que o "Preencher ›" chega à ficha da congregação certa
     else if (p.startsWith("/api/estrutura/")) { v.pedidos.push({ metodo: req.method(), p: p.replace("/api", ""), q: u.search });
@@ -219,6 +249,7 @@ async function prova(largura) {
   await com("sover", largura, { tela: "saidas" }, `${L} só vê`, async (v) => {
     const t = await texto(v.page);
     ok(t.includes("Carlos Moreira") && !t.includes("Pedir a carta por alguém") && !t.includes("Registrar um falecimento"), `${L} só vê: a lista, sem os botões de agir`, t);
+    ok(!t.includes("Carta ›") && !t.includes("o que fica guardado") && !(await clicar(v.page, "Carlos Moreira")), `${L} só vê: nem a carta nem o que fica guardado`, t);
   });
   await com("local", largura, { tela: "saidas" }, `${L} falecimento`, async (v) => {
     const { page } = v;
@@ -257,6 +288,54 @@ async function prova(largura) {
   await com("sover", largura, { tela: "falecido", id: 1044 }, `${L} só vê a ficha guardada`, async (v) => {
     const t = await texto(v.page);
     ok(t.includes("José Ribeiro") && !t.includes("Anexar, só se a família entregar"), `${L} só vê a ficha guardada, sem anexar`, t);
+  });
+  // ---------- o que fica guardado (r29-guardado) ----------
+  await com("local", largura, { tela: "saidas" }, `${L} guardado`, async (v) => {
+    ok(await clicar(v.page, "Carlos Moreira"), `${L} guardado: o nome abre`);
+    await conferir(v, `${L} guardado`, "guardado", largura, ["Carlos Moreira", "A saída", "30 dias", "1 ano", "Fica guardado", "25/12/2026", "25/11/2027", "A ficha inteira, só para consulta", "Cargos e funções", "Escalas", "Telefone, e-mail e endereço",
+      "A família", "A linha do tempo", "A EBD e os cursos", "O batismo e o casamento", "O resto da ficha", "Nome", "Matrícula", "Nascimento", "Data da saída", "Dízimos e ofertas", "Abrir a carta ›"].concat(cel
+      ? ["Até 25/12/2026 a ficha está inteira: se ele voltar, encontra tudo, menos os cargos."] : ["O que fica guardado de quem saiu", "a ficha do Carlos Moreira · Vila Nova · 25/11/2026", "matrícula 2.001 · saiu em 25/11/2026 com carta, com os 2 filhos",
+        "fora do rol desde 25/11/2026", "a 1ª leva do apagamento", "o resto do histórico", "para reconhecer quem volta, e o que a lei manda", "Hoje, a ficha está inteira, só para consulta. Até 25/12/2026, se ele voltar, encontra tudo, menos os cargos (que ficaram vagos).",
+        "O apagamento é sozinho, sem ninguém precisar mandar.", "só a tesouraria vê os valores."]));
+    ok(await clicar(v.page, "Abrir a carta") && (await texto(v.page)).includes("CARTA DE MUDANÇA"), `${L} guardado: a carta abre daqui`);
+  });
+  await com("area", largura, { tela: "saidas" }, `${L} quem saiu`, async (v) => {
+    ok(await clicar(v.page, "Quem saiu e o que fica guardado"), `${L} quem saiu: abre das Saídas`);
+    await conferir(v, `${L} quem saiu`, "quem-saiu", largura, ["Carlos Moreira", "em 25/12", "espera o recurso", "1 de 2 · 61 pessoas"].concat(cel ? ["O apagamento é sozinho: em 30 dias e em 1 ano. A área só acompanha.", "Vila Nova · saiu em 25/11/2026", "feito em 03/10"]
+      : ["Quem saiu da Área 2", "o apagamento é sozinho: em 30 dias e em 1 ano; ficam para sempre o nome, a matrícula, o nascimento e a data da saída · 25/11/2026", "Saiu em", "em 25/11/2027", "feito em 03/10", "em 03/09/2027", "feito em 12/11"]));
+    await clicar(v.page, "Mais antigas");
+    ok(v.pedidos.some((p) => p.p === "/guardados" && p.q === "?pagina=2"), `${L} quem saiu: a página vai ao servidor`, v.pedidos);
+    await clicar(v.page, "Valter Nunes");
+    const t = await texto(v.page);
+    ok(t.includes("A 1ª leva já foi apagada. Até 03/09/2027, se ele voltar, ainda encontra o resto do histórico.") && t.includes("feito em 03/10/2026") && !t.includes("Abrir a carta"), `${L} quem saiu: depois da 1ª leva`, t);
+  });
+  await com("geral", largura, { tela: "guardado", id: 3977 }, `${L} depois de 1 ano`, async (v) => conferir(v, `${L} depois de 1 ano`, "guardado-depois", largura, ["O que ficou", "para sempre", "Paulo Henrique Rocha", "3.977", "14/06/1980", "03/10/2024 · com carta",
+    "a lei manda guardar", "de 2015 a 2024", "só a tesouraria vê", "O que já foi apagado", "Endereço", "O casamento"].concat(cel ? [] : ["A ficha de quem saiu há mais de 1 ano", "Paulo Henrique Rocha · saiu de Bela Vista em 03/10/2024 · 25/11/2026"])));
+  await com("area", largura, { tela: "guardado", id: 900 }, `${L} recurso`, async (v) => ok((await texto(v.page)).includes("O recurso ainda espera resposta: até lá, nada é apagado."), `${L} o recurso sem resposta: nada se apaga`));
+  await com("local", largura, { tela: "guardado", id: 1 }, `${L} fora`, async (v) => ok((await texto(v.page)).includes("Matrícula não encontrada."), `${L} guardado de quem não alcança`));
+  // ---------- a volta (r31-volta e r29-volta) ----------
+  await com("local", largura, { tela: "fila" }, `${L} volta`, async (v) => {
+    await clicar(v.page, "Carlos Moreira");
+    ok((await texto(v.page)).includes("É uma volta: Carlos Moreira (matrícula 2317, Vila Nova) saiu do rol."), `${L} volta: a fila diz`, await texto(v.page));
+    ok(await clicar(v.page, "Ver a volta"), `${L} volta: abre da fila`);
+    await conferir(v, `${L} volta`, "volta30", largura, ["Como ele volta", "2.317, a mesma (é para sempre)", "membro em comunhão", "05/12/2026, a data nova", "Reconciliação", "nenhum: não voltam", "passa de novo", "Os filhos que saíram com ele", "Beatriz Moreira",
+      "filha · 15 anos · congregada", "Lucas Moreira", "filho · 8 anos · congregado", "Voltam junto, se ele marcar.", "Confirmar a volta"].concat(cel ? ["O sistema reconheceu: é o Carlos Moreira, que saiu há 10 dias. A ficha ainda está inteira."]
+      : ["Uma volta dentro dos 30 dias", "Congregação Vila Nova · chegou pelo “Quero me cadastrar” · 05/12/2026", "Não é ele", "fora do rol há 10 dias", "matrícula 2.317 · 48 anos · saiu em 25/11/2026 com carta", "A ficha dele",
+        "O sistema reconheceu: este cadastro do site é do Carlos Moreira, matrícula 2.317, que saiu em 25/11/2026 com carta. Faz 10 dias: a ficha ainda está inteira.", "Estava guardado: volta tudo, como era", "Não voltam: ele perdeu na saída", "Tesoureiro",
+        "Quem sai perde os cargos. Para ter um cargo de novo, ele faz o caminho inteiro, como qualquer membro (o protocolo da função)."]));
+    await v.page.evaluate(() => [...document.querySelectorAll("#membrosRaiz label.pessoa")].find((x) => x.textContent.includes("Lucas")).click());
+    await clicar(v.page, "Confirmar a volta");
+    const post = v.pedidos.filter((p) => p.metodo === "POST");
+    ok(post.length === 1 && JSON.stringify(post[0].corpo) === JSON.stringify({ versao: "9001", filhos: [30641] }), `${L} volta: um pedido só, com a filha marcada e a versão lida`, post);
+    ok(!(await texto(v.page)).includes("Confirmar a volta") && !v.erros.length, `${L} volta: abre a ficha, sem erro`, v.erros);
+  });
+  await com("local", largura, { tela: "volta", id: 72 }, `${L} volta depois de anos`, async (v) => conferir(v, `${L} volta depois de anos`, "volta-anos", largura, ["3.402, a mesma (é para sempre)", "Confirmar a volta"].concat(cel ? ["é o Marcos Antunes, que saiu em 2019."]
+    : ["Uma volta depois de muitos anos", "O sistema reconheceu pelo nome e pelo nascimento: este cadastro do site é do Marcos Antunes, matrícula 3.402, que saiu em 2019 com carta. Faz muitos anos: sobrou só o que fica para sempre.", "fora do rol desde 2019",
+      "Estava guardado: para sempre", "Veio agora, do cadastro do site", "Preencher de novo: foi apagado com o tempo", "Batismo", "CPF", "O resto da ficha"]), ["Os filhos que", "não voltam"]));
+  await com("local", largura, { tela: "volta", id: 73 }, `${L} volta que mudou`, async (v) => {
+    await clicar(v.page, "Confirmar a volta");
+    const t = await texto(v.page);
+    ok(t.includes("Este cadastro mudou. Confira de novo.") && t.includes("Confirmar a volta") && v.pedidos.filter((p) => p.metodo === "GET" && p.p.endsWith("/volta")).length === 2, `${L} volta: o cadastro mudou, a tela lê de novo e diz`, t);
   });
   const nota = cel ? "Preencher abre o cargo na Estrutura" : "Preencher abre o cargo na Estrutura, onde ficam cadastrados a diretoria e os cargos.";
   await com("local", largura, { tela: "cargosVagos" }, `${L} vagos local`, async (v) => {

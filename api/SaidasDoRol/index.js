@@ -25,7 +25,7 @@ const guardada = require("../shared/saidaGuardada");
 const { cartaParaATela, pdfDaCarta, lerConteudo } = require("../shared/cartaEntrega");
 const { conferirSaidaDeLideranca } = require("../shared/nivelDoCargo");
 const { veDisciplinaDe } = require("../shared/escadaDb");
-const { pessoaAlcancavel } = require("../shared/escopoRotas");
+const { pessoaAlcancavel, ehGeral } = require("../shared/escopoRotas");
 const { hojeBrasilia, minutoBrasilia } = require("../shared/dataBrasilia");
 const { dataBr } = require("../shared/saidaMembro");
 const { matriculaPorExtenso } = require("../shared/cartaMudanca");
@@ -109,7 +109,11 @@ module.exports = async function (context, req) {
     return json(context, 200, { sucesso: true, hoje, ...(await secretaria.lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina, visaoAgir })) });
   }
   if (acao === "pedidas") return json(context, 200, { sucesso: true, hoje, mes, itens: await secretaria.lerPedidasNoMes(pool, sql, visao, { mes, hoje, visaoAgir }) });
-  if (acao === "guardados") return json(context, 200, { sucesso: true, hoje, ...(await guardada.lerGuardados(pool, visao, { pagina: query.pagina })) });
+  if (acao === "guardados") {
+    // a área pelo nome, quando todas as congregações de quem olha são dela ("Quem saiu da Área 2")
+    const areas = ehGeral(visao) ? [] : [...new Set((await secretaria.congregacoesDe(pool, visao)).map((c) => c.area))];
+    return json(context, 200, { sucesso: true, hoje, area: areas.length === 1 ? areas[0] : null, ...(await guardada.lerGuardados(pool, visao, { pagina: query.pagina })) });
+  }
   if (acao === "guardado") {
     const alvo = await pessoaAlcancavel(pool, visao, idBruto);
     const ficha = alvo ? await guardada.lerGuardado(pool, { membroId: alvo.membroId, hoje }) : null;

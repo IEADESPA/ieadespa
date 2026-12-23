@@ -313,7 +313,7 @@ describe("o que fica guardado", () => {
   test("a lista: só o escopo, em páginas, com as datas e o que já foi feito", async () => {
     quando(/AS EsperaRecurso[\s\S]*OFFSET/, [{ ...CARLOS, Total: 61 }, { ...CARLOS, MembroId: 900, Nome: "Gérson Lima", Congregacao: "Monte Sião", Como: "ABANDONO", Dia: "2026-10-10", Etapa: 1, Etapa1Em: "2026-11-10", EsperaRecurso: 1, Total: 61 }]);
     const r = await chamar({ acao: "guardados", token: sessao(AREA), query: { pagina: "2" } });
-    expect(r.body).toMatchObject({ sucesso: true, total: 61, pagina: 2, porPagina: 50, hoje: "2026-11-25" });
+    expect(r.body).toMatchObject({ sucesso: true, total: 61, pagina: 2, porPagina: 50, hoje: "2026-11-25", area: "Área 2" });
     expect(r.body.itens).toEqual([
       { membroId: 2317, nome: "Carlos Moreira", congregacao: "Vila Nova", area: "Área 2", saiuEm: "2026-11-25", esperaRecurso: false, leva1: { feita: false, dia: "2026-12-25" }, leva2: { feita: false, dia: "2027-11-25" } },
       { membroId: 900, nome: "Gérson Lima", congregacao: "Monte Sião", area: "Área 2", saiuEm: "2026-10-10", esperaRecurso: true, leva1: { feita: true, dia: "2026-11-10" }, leva2: { feita: false, dia: "2027-10-10" } }]);

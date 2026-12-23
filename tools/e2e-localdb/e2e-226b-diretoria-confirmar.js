@@ -12,6 +12,7 @@ const { execFile } = require("child_process");
 const L = require("./lib");
 const { ok, q, escalar, path, API } = L;
 const { chamarRota } = require("./lib-afm");
+const { ORIGEM } = require("./lib-chave");
 const A = (f) => require(path.join(API, f));
 require.cache[require.resolve(path.join(API, "shared/notificacaoEmail.js"))] = { id: "x", loaded: true, exports: { enviarEmailNotificacao: async () => true, enviarEmailComunicado: async () => ({ ok: false }) } };
 const { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS } = A("shared/cargosDaGeral.js");
@@ -20,7 +21,7 @@ const NOMES = ["adm", "adm2", "pres", "tes", "cons", "vice", "novato", "inativo"
 const M = Object.fromEntries(NOMES.map((k, i) => [k, 997600 + i]));
 const SENHA = "Senha do roteiro duzentos e 26 b";
 let ip = 0;
-const H = () => ({ "x-forwarded-for": `177.53.0.${ip++ & 255}`, "user-agent": "Roteiro E2E226B" });
+const H = () => ({ "x-forwarded-for": `177.53.0.${ip++ & 255}`, "user-agent": "Roteiro E2E226B", origin: ORIGEM });
 const rota = (f, acao, token, metodo = "GET", corpo, query = {}, id) => chamarRota(`${f}/index.js`, { metodo, token, corpo, query, headers: H(), binding: { acao, ...(id !== undefined ? { id: String(id) } : {}) } });
 const res = (r) => `${r && r.status} ${JSON.stringify((r && r.body && (r.body.mensagem || r.body)) || null).slice(0, 260)}`;
 const ADM = () => L.GERAL(M.adm, ["estrutura", "permissoes", "pessoas", "catalogos"]);
@@ -36,7 +37,8 @@ const permissoesDe = async (k) => (await A("shared/acessoPeloCargo.js").lerAcess
 const ehPresidente = async (k) => A("shared/diretoria.js").ehPresidenteAtual(await pool(), L.sql, M[k]);
 const conselho = async () => { const p = await pool(); return (await A("shared/finAberturaDb.js").conselheiros(() => p.request())).map((x) => Number(x.id)); };
 const avisados = async (permissao) => (await A("shared/notificacoes.js").resolverDestinatariosPorPermissao(await pool(), { permissao, nivel: "GLOBAL", soEscopoGeral: true })).map((d) => NOMES.find((k) => M[k] === Number(d.membroId))).filter(Boolean);
-const entrada = async (k) => (await chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: M[k], senha: SENHA }, headers: H() })).body;
+// o que a entrada responde à senha certa: "membro" (a sessão) ou o que pede ("cadastrar", "chave")
+const entrada = async (k) => { const b = (await chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: M[k], senha: SENHA }, headers: H() })).body; return b.segundoFator || (b.token ? "membro" : b.mensagem || "nada"); };
 const encerrarTudo = () => q("UPDATE EstruturaMandatos SET EncerradoEm = CASE WHEN Inicio > '2027-02-03' THEN Inicio ELSE '2027-02-03' END, Motivo = N'SAIDA_DO_ROL' WHERE EscopoTipo = N'GLOBAL' AND EncerradoEm IS NULL; UPDATE Assentos SET DataFim = '2027-02-02' WHERE DataFim IS NULL");
 const org = (s) => escalar("SELECT OrgaoId FROM Orgaos WHERE Sigla = @s", { s });
 const avisosDoPainel = async (token) => ((await rota("Estrutura", "painel", token)).body.precisa || []).filter((a) => /^confirmar:/.test(a.chave || ""));
@@ -84,9 +86,9 @@ async function confirmacao() {
   const idP = await antigo("Presidente", "pres"), idT = await antigo("Tesoureiro Geral", "tes"), idC = await antigo("1º Titular do Conselho Fiscal", "cons");
   const idV = await antigo("1º Vice-Presidente", "vice"), idD = await antigo("Secretário Geral", "depois", "2027-06-01");
   const estado = async () => ({ pres: (await permissoesDe("pres")).length, tes: (await permissoesDe("tes")).length, cons: (await permissoesDe("cons")).length, presidente: await ehPresidente("pres"), conselho: (await conselho()).includes(M.cons),
-    sino: (await avisados("conselho_fiscal")).includes("cons"), chave: !!(await entrada("pres")).segundoFator });
+    sino: (await avisados("conselho_fiscal")).includes("cons"), entrada: await entrada("pres") });
   const antes = await estado();
-  ok(JSON.stringify(antes) === JSON.stringify({ pres: 0, tes: 0, cons: 0, presidente: false, conselho: false, sino: false, chave: false }), "sem a confirmação: nenhum acesso, nenhuma cadeira, nenhum aviso no sino, e a entrada é a de membro", antes);
+  ok(JSON.stringify(antes) === JSON.stringify({ pres: 0, tes: 0, cons: 0, presidente: false, conselho: false, sino: false, entrada: "membro" }), "sem a confirmação: nenhum acesso, nenhuma cadeira, nenhum aviso no sino, e a entrada é a de membro", antes);
   const sucessao = await A("shared/diretoria.js").calcularSucessaoPresidencial(await pool(), L.sql, await org("DIRETORIA_EXECUTIVA"), await org("CONSELHO_CONSULTIVO_TECNICO"));
   ok(!sucessao.interino || Number(sucessao.interino.membroId) !== M.vice, "o vice sem a confirmação não assume no lugar do Presidente", sucessao.interino);
   await L.aplicarMigracao(226).catch(() => null);
@@ -110,7 +112,7 @@ async function confirmacao() {
 
   const rP = await confirmar(idP), rT = await confirmar(idT), rC = await confirmar(idC), rD = await confirmar(idD);
   const depois = await estado();
-  ok([rP, rT, rC, rD].every((r) => r.status === 200) && depois.pres > 0 && depois.tes > 0 && depois.cons > 0 && depois.presidente && depois.conselho && depois.sino && depois.chave, "confirmados: o acesso, a cadeira, o sino e a chave do aparelho na entrada", [[rP, rT, rC, rD].map(res), depois]);
+  ok([rP, rT, rC, rD].every((r) => r.status === 200) && depois.pres > 0 && depois.tes > 0 && depois.cons > 0 && depois.presidente && depois.conselho && depois.sino && depois.entrada === "cadastrar", "confirmados: o acesso, a cadeira, o sino e a chave do aparelho na entrada", [[rP, rT, rC, rD].map(res), depois]);
   ok((await permissoesDe("depois")).length === 0, "o que começa em junho, confirmado, ainda não dá acesso");
   const deNovo = await confirmar(idP);
   ok(deNovo.status === 409, "confirmar de novo: 409", res(deNovo));

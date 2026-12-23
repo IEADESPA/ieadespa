@@ -17,6 +17,7 @@ jest.mock("../menoresConsentimentoDb", () => ({
 jest.mock("../cuidadoPastoralDb", () => ({ rotinaDiaria: jest.fn(async () => ({ falhas: [] })) }));
 jest.mock("../identidadeVisualDb", () => ({ rotinaAntesDosAvisos: jest.fn(async () => ({ falhas: [] })), rotinaDepoisDosAvisos: jest.fn(async () => ({ falhas: [] })) }));
 jest.mock("../enquetes", () => ({ encerrarVencidas: jest.fn(async () => ({ encerradas: 0 })) }));
+jest.mock("../apagamentoSaida", () => ({ rotinaDiaria: jest.fn(async () => ({ falhas: [] })) }));
 jest.mock("../afmDb", () => ({ rotinaDiaria: jest.fn(async () => ({ falhas: [] })) }));
 jest.mock("../importacaoMembrosDb", () => ({ aplicarRetencao: jest.fn(async () => ({ previasDescartadas: 1, linhasForaApagadas: 4, diasPrevia: 7, diasFora: 90 })) }));
 jest.mock("../juntarFichasDb", () => ({ aplicarRetencao: jest.fn(async () => ({ juncoesLimpas: 2, linhasArquivadasApagadas: 3, dias: 30 })) }));
@@ -44,6 +45,24 @@ beforeEach(() => {
   identidadeDb.rotinaDepoisDosAvisos.mockReset(); identidadeDb.rotinaDepoisDosAvisos.mockResolvedValue({ falhas: [] });
   enquetesMod.encerrarVencidas.mockReset(); enquetesMod.encerrarVencidas.mockResolvedValue({ encerradas: 0 });
   afmDb.rotinaDiaria.mockReset(); afmDb.rotinaDiaria.mockResolvedValue({ falhas: [] });
+});
+
+// r29-guardado — o apagamento de quem saiu do rol é prazo de lei: roda antes dos avisos e não falha em silêncio.
+test("quem saiu do rol: o apagamento roda antes dos avisos; uma falha dá 500 e os avisos do dia rodam", async () => {
+  const apagamento = require("../apagamentoSaida");
+  const ordem = [];
+  apagamento.rotinaDiaria.mockImplementationOnce(async (_p, o) => { ordem.push(o.hoje); return { cartas: 0, etapa1: 1, etapa2: 0, adiadas: 0, falhas: [] }; });
+  avaliarRegras.mockImplementation(async () => { ordem.push("avisos"); return { criadas: 0, emailsEnviados: 0, falhas: [] }; });
+  const ok = await rodar();
+  expect(ok.status).toBe(200);
+  expect(ok.body.apagamentoSaida).toMatchObject({ etapa1: 1 });
+  expect(ordem).toEqual([expect.stringMatching(/^\d{4}-\d\d-\d\d$/), "avisos"]);
+  apagamento.rotinaDiaria.mockResolvedValueOnce({ falhas: ["CARTA 5: banco fora"] });
+  expect(await rodar()).toMatchObject({ status: 500, body: { sucesso: false } });
+  apagamento.rotinaDiaria.mockRejectedValueOnce(new Error("banco fora"));
+  const tudo = await rodar();
+  expect(tudo).toMatchObject({ status: 500, body: { apagamentoSaida: { falhas: ["rotina"] } } });
+  expect(avaliarRegras).toHaveBeenCalledTimes(3);
 });
 
 // v7.11 — a rotina do cuidado pastoral (escada do prazo vencido, regra dos 30 dias das notas) roda ANTES dos avisos e não falha em silêncio.

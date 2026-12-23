@@ -27,6 +27,47 @@ async function diasMinimizacaoExMembro(pool) {
   return (await prazoMinimizacaoExMembro(pool)).dias;
 }
 
+// Os processos de consagração, o CHM e o diploma. Também usado pelo apagamento de quem saiu (shared/apagamentoSaida.js). Devolve os endereços dos documentos.
+async function apagarConsagracoes(pool, membroId) {
+  // A cópia dos documentos pessoais da indicação (Art. 74, II) não é registro que o Regimento mande guardar: sai do banco aqui e do armazenamento depois do commit.
+  const docs = await pool.request().input("id", sql.Int, membroId).query(`
+    DELETE a OUTPUT DELETED.Url FROM AnexosGenericos a JOIN Consagracoes c ON c.Numero = a.RegistroId WHERE a.Tabela = N'Consagracoes' AND c.MembroId = @id`);
+  const documentos = ((docs && docs.recordset) || []).map((d) => d.Url).filter(Boolean);
+  // Trava 8-A — Regimento Art. 132 §2º, II: "serão eliminados ... registros eclesiásticos de conversão e consagração". O diploma e o CHM deixam de existir (a
+  // verificação pública passa a dizer "não encontrado" — antes ela seguia mostrando o nome), e os processos de consagração saem com o parecer do CEI. Os livros de
+  // batismo e casamento ficam (o próprio parágrafo os preserva); a auditoria guarda que a minimização aconteceu.
+  await pool.request().input("id", sql.Int, membroId).query(`
+    DELETE FROM CertificadosEmitidos WHERE MembroId = @id AND Natureza IN (N'CHM', N'DIPLOMA');
+    UPDATE Matriculas_AFM SET CertificadoHabilitacao = 0, CHMEm = NULL, CHMPor = NULL, CHMCertificadoId = NULL WHERE MembroId = @id;
+    DELETE p FROM PareceresCEIConsagracao p JOIN Consagracoes c ON c.ConsagracaoId = p.ConsagracaoId WHERE c.MembroId = @id;
+    DELETE FROM Consagracoes WHERE MembroId = @id;`);
+  return documentos;
+}
+
+// A reciclagem, o exame e o histórico escolar da AFM, com os documentos verificáveis. Também usado pelo apagamento de quem saiu.
+async function apagarEstudos(pool, membroId) {
+  // Trava 8-B — Art. 132 §2º, II: fica só o "Registro Histórico Mínimo"; "serão eliminados todos os demais dados". Os resultados da reciclagem e do exame (v8.6) e o
+  // histórico escolar (v8.7: a matrícula nos cursos, as notas, os aproveitamentos) saem, com os documentos verificáveis (o diploma, o histórico e a declaração: a
+  // verificação pública passa a dizer "não encontrado", como o CHM e o diploma de consagração na Trava 8-A). Fica o que é de outras pessoas: a turma que a pessoa
+  // lecionou (as notas dos alunos dependem dela) e o parecer que ela deu no aproveitamento de outro aluno.
+  await pool.request().input("id", sql.Int, membroId).query(`
+    IF OBJECT_ID(N'dbo.AFMReciclagemResultados', N'U') IS NOT NULL
+    BEGIN
+      DELETE FROM AFMReciclagemResultados WHERE MembroId = @id;
+      DELETE FROM AFMExameResultados WHERE MembroId = @id;
+    END
+    IF OBJECT_ID(N'dbo.AFMCursoMatriculas', N'U') IS NOT NULL
+    BEGIN
+      DELETE da FROM AFMDocumentosAcademicos da JOIN CertificadosEmitidos ce ON ce.CertificadoId = da.CertificadoId WHERE ce.MembroId = @id;
+      DELETE FROM AFMDocumentosAcademicos WHERE CursoMatriculaId IN (SELECT CursoMatriculaId FROM AFMCursoMatriculas WHERE MembroId = @id);
+      UPDATE AFMCursoMatriculas SET DiplomaCertificadoId = NULL WHERE MembroId = @id;
+      DELETE FROM CertificadosEmitidos WHERE MembroId = @id AND Natureza IN (N'DIPLOMA_AFM', N'HISTORICO', N'DECLARACAO');
+      DELETE FROM AFMTurmaAlunos WHERE MembroId = @id;
+      DELETE FROM AFMAproveitamentos WHERE MembroId = @id;
+      DELETE FROM AFMCursoMatriculas WHERE MembroId = @id;
+    END`);
+}
+
 // A minimização DENTRO da transação de quem chama (shared/transacaoCurta.js): `t` = { executor, transacao }. Ou tudo vale (a vacância, os campos zerados, os
 // registros eliminados, a credencial), ou nada muda e o processamento pode ser repetido. Devolve os endereços dos documentos a apagar do armazenamento, o que
 // só se faz DEPOIS do commit (excluirDocumentos): um arquivo apagado não volta se a transação for desfeita.
@@ -54,41 +95,11 @@ async function minimizarNaTransacao(t, membroId, { dataSaida, motivo }) {
   await pool.request().input("id", sql.Int, membroId).query(`DELETE FROM CargosMinisteriaisHistorico WHERE MembroId = @id`);
   // v8.4 — o recolhimento da credencial (Regimento Art. 131 §3º, III; Art. 132 §2º, II): a via válida é cancelada (o QR passa a dizer "cancelada").
   await require("./credencialDb").cancelarNoDesligamento(pool, membroId, motivo || "Desligamento", null, t.transacao);
-  // A cópia dos documentos pessoais da indicação (Art. 74, II) não é registro que o Regimento mande guardar: sai do banco aqui e do armazenamento depois do commit.
-  const docs = await pool.request().input("id", sql.Int, membroId).query(`
-    DELETE a OUTPUT DELETED.Url FROM AnexosGenericos a JOIN Consagracoes c ON c.Numero = a.RegistroId WHERE a.Tabela = N'Consagracoes' AND c.MembroId = @id`);
-  const documentos = ((docs && docs.recordset) || []).map((d) => d.Url).filter(Boolean);
-  // Trava 8-A — Regimento Art. 132 §2º, II: "serão eliminados ... registros eclesiásticos de conversão e consagração". O diploma e o CHM deixam de existir (a
-  // verificação pública passa a dizer "não encontrado" — antes ela seguia mostrando o nome), e os processos de consagração saem com o parecer do CEI. Os livros de
-  // batismo e casamento ficam (o próprio parágrafo os preserva); a auditoria guarda que a minimização aconteceu.
-  await pool.request().input("id", sql.Int, membroId).query(`
-    DELETE FROM CertificadosEmitidos WHERE MembroId = @id AND Natureza IN (N'CHM', N'DIPLOMA');
-    UPDATE Matriculas_AFM SET CertificadoHabilitacao = 0, CHMEm = NULL, CHMPor = NULL, CHMCertificadoId = NULL WHERE MembroId = @id;
-    DELETE p FROM PareceresCEIConsagracao p JOIN Consagracoes c ON c.ConsagracaoId = p.ConsagracaoId WHERE c.MembroId = @id;
-    DELETE FROM Consagracoes WHERE MembroId = @id;`);
+  const documentos = await apagarConsagracoes(pool, membroId);
   // v8.5 — os marcos do perfil (conversão, curso de discipulado, ministério anterior...) são "registros eclesiásticos de conversão" (Art. 132 §2º, II): saem. A trilha
   // de discipulado não guarda nada próprio (lê os marcos, o batismo, as trilhas e as escalas); o batismo nas águas fica, como assentamento do sacramento.
   await pool.request().input("id", sql.Int, membroId).query(`DELETE FROM MarcosMembro WHERE MembroId = @id`);
-  // Trava 8-B — Art. 132 §2º, II: fica só o "Registro Histórico Mínimo"; "serão eliminados todos os demais dados". Os resultados da reciclagem e do exame (v8.6) e o
-  // histórico escolar (v8.7: a matrícula nos cursos, as notas, os aproveitamentos) saem, com os documentos verificáveis (o diploma, o histórico e a declaração: a
-  // verificação pública passa a dizer "não encontrado", como o CHM e o diploma de consagração na Trava 8-A). Fica o que é de outras pessoas: a turma que a pessoa
-  // lecionou (as notas dos alunos dependem dela) e o parecer que ela deu no aproveitamento de outro aluno.
-  await pool.request().input("id", sql.Int, membroId).query(`
-    IF OBJECT_ID(N'dbo.AFMReciclagemResultados', N'U') IS NOT NULL
-    BEGIN
-      DELETE FROM AFMReciclagemResultados WHERE MembroId = @id;
-      DELETE FROM AFMExameResultados WHERE MembroId = @id;
-    END
-    IF OBJECT_ID(N'dbo.AFMCursoMatriculas', N'U') IS NOT NULL
-    BEGIN
-      DELETE da FROM AFMDocumentosAcademicos da JOIN CertificadosEmitidos ce ON ce.CertificadoId = da.CertificadoId WHERE ce.MembroId = @id;
-      DELETE FROM AFMDocumentosAcademicos WHERE CursoMatriculaId IN (SELECT CursoMatriculaId FROM AFMCursoMatriculas WHERE MembroId = @id);
-      UPDATE AFMCursoMatriculas SET DiplomaCertificadoId = NULL WHERE MembroId = @id;
-      DELETE FROM CertificadosEmitidos WHERE MembroId = @id AND Natureza IN (N'DIPLOMA_AFM', N'HISTORICO', N'DECLARACAO');
-      DELETE FROM AFMTurmaAlunos WHERE MembroId = @id;
-      DELETE FROM AFMAproveitamentos WHERE MembroId = @id;
-      DELETE FROM AFMCursoMatriculas WHERE MembroId = @id;
-    END`);
+  await apagarEstudos(pool, membroId);
   return documentos;
 }
 
@@ -110,4 +121,4 @@ async function minimizarCamposExMembro(pool, membroId, opcoes) {
   await excluirDocumentos(documentos);
 }
 
-module.exports = { diasMinimizacaoExMembro, prazoMinimizacaoExMembro, minimizarNaTransacao, excluirDocumentos, minimizarCamposExMembro, DIAS_MINIMIZACAO_PADRAO };
+module.exports = { diasMinimizacaoExMembro, prazoMinimizacaoExMembro, apagarConsagracoes, apagarEstudos, minimizarNaTransacao, excluirDocumentos, minimizarCamposExMembro, DIAS_MINIMIZACAO_PADRAO };

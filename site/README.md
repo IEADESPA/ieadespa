@@ -29,7 +29,7 @@ algo.
 
 ## Requisitos e como rodar
 
-- Node.js `22.12.0` ou mais recente, npm
+- Node.js `22.23.4` ou mais recente (o mínimo do Astro 7.5), npm
 
 ```bash
 npm install

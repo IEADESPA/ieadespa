@@ -66,7 +66,7 @@ Ela roda no computador de quem tem a planilha. Não usa internet nem o banco, e 
      tela da importação não diz quantos são. Exemplos: "05/03/80" (o ano com dois números), "98888-7777" (sem o DDD) e
      "9,19889E+10" (o Excel estragou o número).
 4. Muita gente no mesmo motivo quer dizer coluna errada ou planilha estragada pelo Excel: exporte de novo e confira outra vez. O limite
-   proposto é de 2 em cada 100 pessoas por motivo **(a confirmar)**.
+   é de 2 em cada 100 pessoas por motivo.
 5. A prévia e a importação se fazem nesse mesmo computador, com esse mesmo arquivo.
 
 A conferência não vê o que já está no sistema. Por isso a prévia pode deixar algumas pessoas a mais de fora: as que já têm ficha.
@@ -124,8 +124,8 @@ As duas têm dado pessoal e não vão por e-mail nem por conversa. A lista é a 
    congregação e o nascimento.
 6. Toque em **Baixar a lista do que aconteceu (sem CPF)** e guarde só no computador do responsável **(a confirmar)**. Ela traz quem
    ficou de fora **e também quem entrou com algum aviso**.
-7. O suporte faz uma **segunda cópia do banco**, antes do primeiro cargo **(a confirmar)**. Se o erro for só nos cargos, volta-se a
-   ela, sem importar de novo. Depois, põe o banco de volta no tamanho de antes.
+7. O suporte faz uma **segunda cópia do banco**, antes do primeiro cargo. Se o erro for só nos cargos, volta-se a
+   ela, sem importar de novo. No fim do dia, põe o banco de volta no tamanho de antes.
 
 **Pare, sem confirmar, se:**
 
@@ -164,8 +164,8 @@ No sistema, a parte de quem ficou de fora se apaga sozinha em 90 dias.
 
 | Quem | Quem cadastra, e quando |
 | --- | --- |
-| Quem vai ter cargo em 01/01 | A Geral, hoje à tarde, **antes** de pôr no cargo **(a confirmar)** |
-| Os outros | A secretaria da congregação, a partir de 01/01, quando ela tem o acesso. A Geral passa a ela, em mãos ou por telefone, só os nomes da congregação dela **(a confirmar)** |
+| Quem vai ter cargo em 01/01 | A Geral, hoje à tarde, **antes** de pôr no cargo |
+| Os outros | A secretaria da congregação, a partir de 01/01, quando ela tem o acesso. A Geral passa a ela, em mãos ou por telefone, só os nomes da congregação dela |
 | "A matrícula já é de uma ficha do sistema" | Ninguém cadastra de novo antes de abrir essa ficha. Se for a mesma pessoa, complete a ficha. Se for outra, cadastre: a pessoa recebe um número novo |
 | O mesmo nome de outra pessoa | Confira se é a mesma. Se não for, corrija o nome (o nome completo não repete) e cadastre |
 

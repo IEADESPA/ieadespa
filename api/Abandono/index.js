@@ -8,7 +8,8 @@
 // POST /api/abandono/conferir  { id }                       -> a Geral, depois do prazo; quem pediu não confere
 // POST /api/abandono/devolver  { id, motivo }               -> a Geral devolve, e a congregação vê o motivo
 // POST /api/abandono/arquivar  { id }                       -> a Geral arquiva: a pessoa voltou a frequentar
-// POST /api/abandono/reuniao   { data, ata, casos: [{ id, resultado }] } -> o registro da reunião (APROVADO, NAO_APROVADO ou OUTRA), tudo ou nada
+// POST /api/abandono/reuniao   { data, ata, casos: [{ id, resultado }] } -> o registro da reunião (APROVADO, NAO_APROVADO ou OUTRA), tudo ou nada;
+//                                                                           quem saiu é avisado (o sino e o e-mail); `semAviso`: quem o e-mail não alcançou
 // Permissão: "pessoas" (quem só vê o cadastro não abre o abandono), no escopo de cada um; os atos da Geral, "disciplina" no nível geral. O caso e a pessoa de fora do escopo
 // recebem a mesma resposta dos que não existem.
 const { getPool } = require("../shared/db");
@@ -16,6 +17,8 @@ const auth = require("../shared/auth");
 const banco = require("../shared/abandonoDb");
 const regras = require("../shared/abandono");
 const avisos = require("../shared/abandonoAvisos");
+const estatuto = require("../shared/estatuto");
+const { somarDias } = require("../shared/abandonoDigital");
 const { ondePede } = require("../shared/saidasSecretaria");
 const { secretariaLocalDe } = require("../shared/transferencias");
 const { pessoaAlcancavel, exigirGeral, ehGeral } = require("../shared/escopoRotas");
@@ -54,8 +57,11 @@ async function atoDaGeral(context, req, acao, corpo, hoje) {
   if (acao === "reuniao") {
     const reuniao = regras.validarReuniao(corpo, hoje);
     if (!reuniao.ok) return json(context, 200, nao(reuniao.mensagem));
-    const { ok, mensagem, ...resumo } = await banco.registrarReuniao(await getPool(), { reuniao, quem, hoje });
-    return json(context, 200, ok ? { sucesso: true, ...resumo } : nao(mensagem));
+    const pool = await getPool();
+    const { ok, mensagem, aprovados, naoAprovados, sairam } = await banco.registrarReuniao(pool, { reuniao, quem, hoje });
+    if (!ok) return json(context, 200, nao(mensagem));
+    const semAviso = await avisos.avisarAprovacao(pool, { sairam, reuniao: reuniao.data, recursoAte: somarDias(hoje, estatuto.DIAS_RECURSO_ASSEMBLEIA) });
+    return json(context, 200, { sucesso: true, aprovados, naoAprovados, semAviso });
   }
   const id = Number(auth.idDeRota(corpo.id));
   if (!id) return json(context, 200, CASO_NAO_ENCONTRADO);

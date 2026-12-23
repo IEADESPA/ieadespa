@@ -37,7 +37,7 @@ beforeEach(() => {
   banco.lerPrevia.mockResolvedValue({ ok: true, dias: 265 });
   banco.pedir.mockResolvedValue({ ok: true, id: 5, prazoAte: "2027-01-07", pessoa: { membroId: JONAS, nome: "Jonas Ferreira", email: "jonas@exemplo.org", congregacao: "Vila Nova" } });
   for (const ato of ["conferir", "devolver", "arquivar"]) banco[ato].mockResolvedValue({ ok: true });
-  banco.registrarReuniao.mockResolvedValue({ ok: true, aprovados: 1, naoAprovados: 0 });
+  banco.registrarReuniao.mockResolvedValue({ ok: true, aprovados: 1, naoAprovados: 0, sairam: [{ id: 1, membroId: JONAS, nome: "Jonas Ferreira", email: "jonas@exemplo.org" }] });
 });
 
 describe("quem pode", () => {
@@ -128,6 +128,26 @@ describe("o aviso à pessoa, depois do pedido", () => {
     expect((await postar("pedir", { membroId: JONAS })).body).toEqual({ sucesso: false, mensagem: "Já existe um pedido." });
     expect(criarNotificacao).not.toHaveBeenCalled();
     expect(enviarEmailNotificacao).not.toHaveBeenCalled();
+  });
+});
+
+describe("a aprovação avisa a pessoa, com o prazo do recurso", () => {
+  test("vai ao sino e ao e-mail; o recurso conta de hoje, não da reunião; a resposta não leva a lista das pessoas", async () => {
+    const r = await postar("reuniao", reuniao, GERAL());
+    expect(r.body).toEqual({ sucesso: true, aprovados: 1, naoAprovados: 0, semAviso: [] });
+    expect(criarNotificacao.mock.calls[0][1]).toMatchObject({ regraChave: "ABANDONO_APROVADO", destinatarioMembroId: JONAS, referenciaId: 1, mensagem: expect.stringMatching(/recorrer à Assembleia.*até 22\/01\/2027/) });
+    expect(enviarEmailNotificacao.mock.calls[0][0]).toMatchObject({ email: "jonas@exemplo.org", mensagem: expect.stringMatching(/22\/12\/2026[\s\S]*22\/01\/2027/) });
+    expect(marcarEmailEnviado).toHaveBeenCalledTimes(1);
+  });
+  test("sem e-mail na ficha, ou com o e-mail fora do ar: a Geral fica sabendo quem avisar", async () => {
+    banco.registrarReuniao.mockResolvedValue({ ok: true, aprovados: 2, naoAprovados: 0, sairam: [{ id: 1, membroId: JONAS, nome: "Jonas Ferreira", email: null }, { id: 2, membroId: 41, nome: "Neide Costa", email: "n@exemplo.org" }] });
+    enviarEmailNotificacao.mockRejectedValueOnce(new Error("fora do ar"));
+    expect((await postar("reuniao", reuniao, GERAL())).body.semAviso).toEqual(["Jonas Ferreira", "Neide Costa"]);
+  });
+  test("a reunião recusada não avisa ninguém", async () => {
+    banco.registrarReuniao.mockResolvedValue({ ok: false, mensagem: "mudou" });
+    await postar("reuniao", reuniao, GERAL());
+    expect(criarNotificacao).not.toHaveBeenCalled();
   });
 });
 

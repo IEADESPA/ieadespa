@@ -34,7 +34,8 @@ function montarCaso(l, hoje) {
     conferidoPor: l.ConferidoPor || null, conferidoEm: l.ConferidoEm || null,
     reuniao: aprovado ? l.DataHomologacao || null : onde === "NAO_APROVADO" ? l.EncerradoEm || null : null, ata: l.AtaNumero || null,
     registradoPor: aprovado ? l.HomologadoPor || null : onde === "NAO_APROVADO" ? l.EncerradoPor || null : null,
-    recursoAte: aprovado && l.DataHomologacao ? somarDias(l.DataHomologacao, estatuto.DIAS_RECURSO_ASSEMBLEIA) : null,
+    // o recurso conta da ciência da pessoa (Estatuto, art. 11, § 3º, IV); nos homologados de antes, sem ela, da reunião
+    cienciaEm: l.CienciaEm || null, recursoAte: aprovado && (l.CienciaEm || l.DataHomologacao) ? somarDias(l.CienciaEm || l.DataHomologacao, estatuto.DIAS_RECURSO_ASSEMBLEIA) : null,
     motivoDevolucao: l.MotivoDevolucao || null, encerradoEm: l.EncerradoEm || null, motivoEncerramento: l.MotivoEncerramento || null,
     cargos: listaDoJson(l.CargosNaSaida),
     noRol: l.StatusMembro === "ATIVO", 

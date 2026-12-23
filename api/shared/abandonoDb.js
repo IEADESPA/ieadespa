@@ -29,7 +29,7 @@ const MOTIVO_SAIDA = { MATERIAL: "ABANDONO_MATERIAL", DIGITAL: "ABANDONO_DIGITAL
 const SELECT_CASO = `
   SELECT pa.ProcedimentoId, pa.MembroId, pa.Tipo, pa.Status, ${DIA("pa.DataNotificacao")} AS DataNotificacao, ${diaBrasiliaSql("pa.CriadoEm")} AS AbertoEm,
          ${DIA("pa.DataEdital")} AS DataEdital, pa.PrazoDias, pa.AbertoPor, ab.Nome AS PedidoPor, pa.PedidoOnde, cf.Nome AS ConferidoPor, ${DIA("pa.ConferidoEm")} AS ConferidoEm,
-         ${DIA("pa.DataHomologacao")} AS DataHomologacao, hm.Nome AS HomologadoPor, pa.AtaNumero, pa.MotivoDevolucao, ${DIA("pa.EncerradoEm")} AS EncerradoEm,
+         ${DIA("pa.DataHomologacao")} AS DataHomologacao, ${DIA("pa.CienciaEm")} AS CienciaEm, hm.Nome AS HomologadoPor, pa.AtaNumero, pa.MotivoDevolucao, ${DIA("pa.EncerradoEm")} AS EncerradoEm,
          en.Nome AS EncerradoPor, pa.MotivoEncerramento, pa.RespostaMembro, ${DIA("pa.RespondidoEm")} AS RespondidoEm, pa.CargosNaSaida,
          m.Nome, m.Sexo, m.Status AS StatusMembro, m.SituacaoMembro, ${DIA("m.DataAfastamento")} AS DataAfastamento, m.CongregacaoId, c.Nome AS Congregacao, a.Nome AS Area,
          d.Nome AS Departamento
@@ -189,21 +189,22 @@ const arquivar = (pool, { id, quem, hoje }) => atoDaGeral(pool, { id, quem, hoje
   conferir: (c) => (["PRAZO", "GERAL", "CAMARA"].includes(c.onde) ? null : regras.MUDOU),
   gravar: (p) => p.query(`UPDATE ProcedimentosAbandono SET Status = N'ARQUIVADO', MotivoEncerramento = N'VOLTOU', EncerradoEm = @hoje, EncerradoPor = @por WHERE ProcedimentoId = @id`) });
 
-// a aprovação de um caso, dentro da transação da reunião: a pessoa sai do rol no dia da reunião e os cargos ficam vagos na hora
+// a aprovação de um caso, dentro da transação da reunião: a pessoa sai do rol no dia da reunião e os cargos ficam vagos na hora. A ciência é hoje, quando o aviso sai: dela
+// contam o recurso e o apagamento
 async function aprovar({ rq, executor, transacao }, caso, { data, ata, quem, hoje }) {
   const motivo = MOTIVO_SAIDA[caso.tipo] || MOTIVO_SAIDA.MATERIAL;
   const cargos = await lerCargos(executor, caso.membroId, hoje);
-  await rq().input("id", sql.Int, caso.id).input("data", sql.Date, data).input("ata", sql.NVarChar(20), ata).input("por", sql.Int, quem).input("cargos", sql.NVarChar(sql.MAX), JSON.stringify(cargos))
-    .query(`UPDATE ProcedimentosAbandono SET Status = N'HOMOLOGADO', DataHomologacao = @data, HomologadoPor = @por, AtaNumero = @ata, CargosNaSaida = @cargos WHERE ProcedimentoId = @id`);
+  await rq().input("id", sql.Int, caso.id).input("data", sql.Date, data).input("ata", sql.NVarChar(20), ata).input("por", sql.Int, quem).input("cargos", sql.NVarChar(sql.MAX), JSON.stringify(cargos)).input("hoje", sql.Date, hoje)
+    .query(`UPDATE ProcedimentosAbandono SET Status = N'HOMOLOGADO', DataHomologacao = @data, CienciaEm = @hoje, HomologadoPor = @por, AtaNumero = @ata, CargosNaSaida = @cargos WHERE ProcedimentoId = @id`);
   await vacancia.encerrarVinculos(executor, sql, caso.membroId, motivo, quem);
-  await rq().input("m", sql.Int, caso.membroId).input("data", sql.Date, data).input("motivo", sql.NVarChar(200), motivo)
-    .query(`UPDATE MembroReferencia SET Status = N'DESLIGADO', SituacaoMembro = N'SEM_COMUNHAO', DataSaida = @data, MotivoSaida = @motivo WHERE MembroId = @m`);
+  const saiu = await rq().input("m", sql.Int, caso.membroId).input("data", sql.Date, data).input("motivo", sql.NVarChar(200), motivo)
+    .query(`UPDATE MembroReferencia SET Status = N'DESLIGADO', SituacaoMembro = N'SEM_COMUNHAO', DataSaida = @data, MotivoSaida = @motivo OUTPUT INSERTED.Email WHERE MembroId = @m`);
   await credencialDb.cancelarNoDesligamento(executor, caso.membroId, motivo, quem, transacao);
   await licencaCandidatura.encerrarLicencaAberta(executor, sql, caso.membroId, licencaCandidatura.MOTIVO_SAIDA_DO_ROL, hoje);
-  return { motivoSaida: motivo };
+  return { motivoSaida: motivo, email: ((saiu.recordset || [])[0] || {}).Email || null };
 }
 
-/** o registro da reunião da Câmara: todos os casos decididos numa transação só, ou nenhum. `reuniao`: o que regras.validarReuniao devolveu */
+/** o registro da reunião da Câmara: todos os casos decididos numa transação só, ou nenhum. `reuniao`: o que regras.validarReuniao devolveu. `sairam`: quem avisar depois do commit */
 async function registrarReuniao(pool, { reuniao, quem, hoje }) {
   const pedidos = new Map(reuniao.casos.map((c) => [c.id, c]));
   const alvos = await pessoasDosCasos(pool, [...pedidos.keys()]);
@@ -219,24 +220,25 @@ async function registrarReuniao(pool, { reuniao, quem, hoje }) {
       if (recusa) return nao(recusa);
       casos.push(caso);
     }
-    let aprovados = 0;
+    const sairam = [];
     for (const caso of casos) {
       const aprovado = pedidos.get(caso.id).resultado === "APROVADO";
-      let extra = {};
+      let motivoSaida;
       if (aprovado) {
         // a última pessoa que administra os acessos não sai (a mesma trava do falecimento); conferida caso a caso, depois das saídas de antes na mesma reunião
         const barra = await travaPermissoes.conferirUltimoNaTransacao(t.rq, sql, caso.membroId, hoje);
         if (barra) return nao(barra === "ULTIMO" ? `${caso.nome}: ${travaPermissoes.MENSAGEM_ULTIMO}` : OCUPADA);
-        aprovados++;
-        extra = await aprovar(t, caso, { ...reuniao, quem, hoje });
+        const saida = await aprovar(t, caso, { ...reuniao, quem, hoje });
+        motivoSaida = saida.motivoSaida;
+        sairam.push({ id: caso.id, membroId: caso.membroId, nome: caso.nome, email: saida.email });
       }
       else await t.rq().input("id", sql.Int, caso.id).input("data", sql.Date, reuniao.data).input("ata", sql.NVarChar(20), reuniao.ata).input("por", sql.Int, quem)
         .query(`UPDATE ProcedimentosAbandono SET Status = N'NAO_APROVADO', AtaNumero = @ata, EncerradoEm = @data, EncerradoPor = @por WHERE ProcedimentoId = @id`);
       await registrarAuditoriaNaTransacao(t.transacao, { tabela: "ProcedimentosAbandono", registroId: caso.id, usuarioId: quem,
         acao: aprovado ? "Registrou o abandono aprovado na reunião da Câmara de liderança" : "Registrou o abandono não aprovado na reunião da Câmara de liderança",
-        dadosDepois: { membroId: caso.membroId, reuniao: reuniao.data, ata: reuniao.ata, ...extra } });
+        dadosDepois: { membroId: caso.membroId, reuniao: reuniao.data, ata: reuniao.ata, ...(aprovado ? { motivoSaida, cienciaEm: hoje } : {}) } });
     }
-    return { ok: true, aprovados, naoAprovados: casos.length - aprovados };
+    return { ok: true, aprovados: sairam.length, naoAprovados: casos.length - sairam.length, sairam };
   });
 }
 

@@ -17,6 +17,8 @@ describe("onde está o caso", () => {
     expect(caso({ Status: "CONFERIDO" }).onde).toBe("CAMARA");
     expect(caso({ Status: "HOMOLOGADO", DataHomologacao: "2026-12-02", AtaNumero: "47" })).toMatchObject({ onde: "APROVADO", reuniao: "2026-12-02", ata: "47", recursoAte: "2027-01-01" });
     for (const s of ["DEVOLVIDO", "NAO_APROVADO", "ARQUIVADO"]) expect(caso({ Status: s }).onde).toBe(s);
+    // o recurso conta da ciência da pessoa (Estatuto, art. 11, § 3º, IV), não do dia da reunião
+    expect(caso({ Status: "HOMOLOGADO", DataHomologacao: "2026-11-18", CienciaEm: "2026-12-23", AtaNumero: "47" })).toMatchObject({ reuniao: "2026-11-18", cienciaEm: "2026-12-23", recursoAte: "2027-01-22" });
     expect(caso({ Status: "NAO_APROVADO", EncerradoEm: "2026-12-02", AtaNumero: "47" })).toMatchObject({ reuniao: "2026-12-02", recursoAte: null });
   });
   test("os dias sem comunhão contam até hoje, ou até o fim do caso", () => {

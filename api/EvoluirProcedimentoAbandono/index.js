@@ -2,7 +2,7 @@
 // O que ficou na tela antiga (Perda de membresia) para um procedimento de Abandono já aberto (Reg. Art. 11). Desde 23/12/2026 (#78) a perda da membresia só
 // acontece em Membros › Abandono (api/Abandono): a Geral confere e a Câmara de liderança aprova na reunião. HOMOLOGAR aqui só aponta para lá.
 //   ARQUIVAR  -> o membro voltou a comparecer antes da aprovação; encerra sem perda.
-//   RECURSO   -> registra o Recurso à Assembleia (30 dias da reunião, sem efeito suspensivo — a perda já vale). O resultado da Assembleia é lançado
+//   RECURSO   -> registra o Recurso à Assembleia (30 dias da ciência da decisão, sem efeito suspensivo — a perda já vale). O resultado da Assembleia é lançado
 //                manualmente aqui depois (não integra com o módulo de votação ainda).
 // Exige a permissão "disciplina". POST /api/procedimentos-abandono/{procedimentoId}/evoluir
 //
@@ -40,7 +40,7 @@ module.exports = async function (context, req) {
 
   const pool = await getPool();
   const atualResult = await pool.request().input("id", sql.Int, procedimentoId)
-    .query(`SELECT MembroId, Tipo, Status, DataHomologacao FROM ProcedimentosAbandono WHERE ProcedimentoId = @id`);
+    .query(`SELECT MembroId, Tipo, Status, DataHomologacao, CienciaEm FROM ProcedimentosAbandono WHERE ProcedimentoId = @id`);
   const atual = atualResult.recordset[0];
   // Procedimento de membro fora do escopo = "não existe".
   const pessoa = atual ? await pessoaAlcancavel(pool, usuario, atual.MembroId) : null;
@@ -80,10 +80,11 @@ module.exports = async function (context, req) {
       return;
     }
     // DATE chega do driver como objeto Date; estatuto.diasDesde só entende "AAAA-MM-DD" (com o Date dava null e o prazo de recurso nunca vencia).
-    const dataHomologacao = atual.DataHomologacao instanceof Date ? atual.DataHomologacao.toISOString().slice(0, 10) : atual.DataHomologacao;
-    const diasDesdeHomologacao = estatuto.diasDesde(dataHomologacao);
-    if (diasDesdeHomologacao !== null && diasDesdeHomologacao > estatuto.DIAS_RECURSO_ASSEMBLEIA) {
-      context.res = { status: 200, body: { sucesso: false, mensagem: `Prazo de recurso (${estatuto.DIAS_RECURSO_ASSEMBLEIA} dias da homologação) já venceu.` } };
+    // conta da ciência da pessoa (Estatuto, art. 11, § 3º, IV); nos homologados de antes, sem ela, da homologação.
+    const conta = atual.CienciaEm || atual.DataHomologacao;
+    const dias = estatuto.diasDesde(conta instanceof Date ? conta.toISOString().slice(0, 10) : conta);
+    if (dias !== null && dias > estatuto.DIAS_RECURSO_ASSEMBLEIA) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: `Prazo de recurso (${estatuto.DIAS_RECURSO_ASSEMBLEIA} dias da ${atual.CienciaEm ? "ciência da decisão" : "homologação"}) já venceu.` } };
       return;
     }
     const { resultadoRecurso } = req.body || {};

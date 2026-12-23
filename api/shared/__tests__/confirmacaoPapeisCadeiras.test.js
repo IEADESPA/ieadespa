@@ -70,6 +70,11 @@ describe.each(ATOS)("%s pede a confirmação recente", (_nome, handler, pedido) 
 });
 
 describe("o que não muda", () => {
+  test("um método que a rota não tem: 405, sem pedir a confirmação e sem gravar", async () => {
+    const r = await chamar(hCatalogos, { metodo: "PUT", token: geral(), ligado: { catalogo: "papeis" }, corpo: { id: 9 } });
+    expect([r.status, r.body.precisaFator]).toEqual([405, undefined]);
+    expect(gravou()).toHaveLength(0);
+  });
   test("ler os papéis e as cadeiras não pede a confirmação", async () => {
     expect((await chamar(hCatalogos, { metodo: "GET", token: geral(), ligado: { catalogo: "papeis" } })).status).toBe(200);
     expect((await chamar(hAssentos, { metodo: "GET", token: geral() })).status).toBe(200);

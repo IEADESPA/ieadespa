@@ -90,6 +90,34 @@ describe.each(TELAS)("%s: quem age e quem acompanha", (_nome, handler, le, marca
   });
 });
 
+// quem é da área e recebe por delegação a tesouraria de uma congregação ("Longe", de outra área) age por ela, e só por ela, até o dia em que a delegação acaba
+describe("a tesouraria recebida por delegação, com o cargo da área", () => {
+  const { hojeBrasilia } = require("../dataBrasilia");
+  const dia = (n) => new Date(Date.parse(`${hojeBrasilia()}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const delegado = (ate) => sessao(DA_AREA, { origem: "DELEGACAO", delegacaoId: 5, ate, permissoes: ["financeiro"], nivel: "CONGREGACAO", escopoCongregacoes: ["Longe"] });
+  test.each([["salvar os lançamentos", hLancamentos, "salvar", lancamentos.salvar], ["mandar o repasse", hRepasses, "mandar", repasses.mandar]])("%s: só pela congregação delegada, até o último dia", async (_n, handler, acao, grava) => {
+    expect((await chamar(handler, delegado(dia(0)), "POST", acao, { congregacaoId: 9 })).status).toBe(200);
+    expect(escopoDado(grava)).toEqual(["Longe"]);
+    grava.mockClear();
+    for (const daArea of [2, 3]) expect((await chamar(handler, delegado(dia(0)), "POST", acao, { congregacaoId: daArea })).status).toBe(404);
+    expect(grava).not.toHaveBeenCalled();
+  });
+  test("ligar o Pix: grava com o alcance só da congregação delegada", async () => {
+    expect((await chamar(hDigital, delegado(dia(5)), "POST", "ligar", { id: 5 })).status).toBe(200);
+    expect(escopoDado(digital.ligar)).toEqual(["Longe"]);
+  });
+  test("acabada a delegação: 403 em toda gravação, a congregação delegada some, e a área continua a acompanhar as dela", async () => {
+    const acabou = delegado(dia(-1));
+    for (const [, handler, acao, grava] of GRAVACOES) {
+      expect((await chamar(handler, acabou, "POST", acao, { congregacaoId: 9, id: 5 })).status).toBe(403);
+      expect(grava).not.toHaveBeenCalled();
+    }
+    expect((await chamar(hLancamentos, acabou, "GET", "", { congregacaoId: "9" })).status).toBe(404);
+    expect((await chamar(hLancamentos, acabou, "GET", "", { congregacaoId: "2" })).status).toBe(200);
+    expect(lancamentos.planilha.mock.calls[0][1].podeLancar).toBe(false);
+  });
+});
+
 describe("as leituras de quem lança", () => {
   test("a procura do dizimista, com os dois cargos: só na congregação em que lança; só com a área, 403", async () => {
     expect((await chamar(hLancamentos, DOIS(), "GET", "membros", { procura: "Teste" })).status).toBe(200);

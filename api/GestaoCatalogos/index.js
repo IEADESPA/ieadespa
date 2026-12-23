@@ -512,7 +512,7 @@ module.exports = comConflito(async function (context, req) {
     return;
   }
 
-  if (config.confirmacaoRecente && !auth.exigirFatorRecente(req, context)) return;
+  if (config.confirmacaoRecente && (method === "POST" || method === "DELETE") && !auth.exigirFatorRecente(req, context)) return;
 
   if (method === "POST") {
     const dados = req.body || {};

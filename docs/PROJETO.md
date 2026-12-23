@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (22/12/2026)
+## Status atual (23/12/2026)
 
 - Fase: Execução
 - % concluído: cerca de 80% (estimativa)
 - Próximo marco: Ensaio da importação — 28/12/2026 (o Congelamento, de 20/12, passou: desde então, só correção e o que o responsável pediu)
-- Atrasos / alertas: em 22/12 foram à produção #209, #219, #192, #220, #208, #236 e #229. Prontos, à espera do OK do responsável: a volta ao cargo e a situação na carta (#248), os roteiros de janeiro (#250) e o endereço aprovado pela Geral (#231). Falta a conferência final ou o teste de telas: a carta de Recomendação (#241), os meses do batismo (#253), o aviso no sino (#261), os cargos nas listas (#252) e o roteiro do lançamento (#258). Em correção, antes de 30/12: a Diretoria e o Conselho Fiscal na Estrutura, com os acertos da virada do ano (#254). No portão: as despesas da congregação com a despesa fixa antes da divisão (#223, #237) e a fila do Conselho Fiscal (#239). A importação real é em 30/12. Desde 22/12, até 6 agentes ao mesmo tempo (ordem dele).
+- Atrasos / alertas: em 23/12 foram à produção #248, #250, #231, #263, #252, #262, #258, #253, #261, #266, #267, #268 e #269. O trabalho está em pausa por alguns dias, por decisão do responsável (23/12). À espera do OK dele, nesta ordem: a Diretoria e o Conselho Fiscal na Estrutura (#254), os acertos do acesso (#270) e o "Tirar do cargo" (#273, ainda na revisão). As despesas da congregação (#223, #237, #239) estão aprovadas na revisão e entram depois. A saída do rol (#78, PR #272) está em correção e entra por último. O ensaio da importação é em 28/12, e a importação real, em 30/12: se a pausa passar de 28/12, as datas precisam ser remarcadas.
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas do lançamento terminou na rodada 36, de 27/11. Desde 18/12, os 3 módulos do lançamento (Membros, Financeiro e
@@ -152,11 +152,11 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 | Congelamento | Desde 20/12, só correção | 20/12/2026 | — | ATRASADO, 7 de 8 tarefas feitas |
 | Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 28/12/2026 | — | 1 de 2 tarefas feitas |
 | Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 6 de 7 tarefas feitas |
-| Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 18 de 31 tarefas feitas |
+| Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 26 de 34 tarefas feitas |
 | Departamentos e EBD: estudo e desenho | Os relatórios dos departamentos e das secretarias e os pedidos de revistas da EBD: o estudo de viabilidade, as perguntas dele e o desenho das telas (ordem dele de 17/12/2026: começar em 18/12). A construção vem depois, em marco próprio. | 14/01/2027 | — | 0 de 3 tarefas feitas |
 | Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 3 de 9 tarefas feitas |
 | Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 9 de 12 tarefas feitas |
-| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 7 de 22 tarefas feitas |
+| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 8 de 22 tarefas feitas |
 <!-- marcos:fim -->
 
 As datas de "vai ou não vai" e o plano B de cada uma estão no plano, seção 4: se o ensaio de 05/12 falhar, há 10 dias
@@ -192,7 +192,7 @@ escrito fica "a levantar"; nenhum valor foi calculado ou suposto aqui.
 | Static Web Apps Standard (2) | R$ 14 cada (de 16/09 a 16/10/2026) | a projetar | medição antiga |
 | Picos (assembleia, EBD de domingo) | por hora, só no dia | — | subir o banco só por hora: cerca de R$ 1,30 por hora no S3 (estimativa anotada) |
 | Assinatura do Claude (plano de organização sem fins lucrativos) | a levantar | a levantar | o revisor de fora usa os créditos mensais de API do plano, que vencem todo mês |
-| Sistema pago de membros (sai) | a levantar | a levantar | fim do contrato até 28/12, para não pagar os dois |
+| Sistema pago de membros (sai) | a levantar | a levantar | fim do contrato depois da primeira semana de janeiro, com a importação conferida (decisão de 23/12) |
 | Domínio | a levantar | a levantar | — |
 | Horas de trabalho | a medir | a medir | registro estimado × real em `gestao/TEMPO.md` |
 

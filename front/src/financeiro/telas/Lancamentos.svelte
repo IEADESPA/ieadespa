@@ -81,7 +81,8 @@
   const soVe = soVeOFinanceiro();
   const lancavel = $derived(planilha?.lancavel === true && !soVe);
   /** a Geral que só vê acompanha, como a área: "Vendo" no seletor e o título de quem consulta */
-  const soAcompanha = nivel === "area" || soVe;
+  /** #265: quem é da área e também é o tesoureiro da congregação aberta lança por ela (o servidor diz, em podeLancar); as outras, acompanha */
+  const soAcompanha = $derived((nivel === "area" && planilha?.podeLancar !== true) || soVe);
   /** as folhas reservadas para um Pix (vêm preenchidas) e os Pix esperando a tesouraria (a trava do salvar) */
   const ligadas = $derived(new Map((planilha?.ligadas ?? []).map((x) => [x.folha, x] as const)));
   const paraLigar = $derived(planilha?.paraLigar ?? 0);
@@ -125,7 +126,7 @@
    *  que tinha acabou): o recado de cada nível, com o caminho (quem só vê o Financeiro, #142, recebe o de quem acompanha) */
   const comecaEm = $derived(planilha?.lancaAPartirDe ?? null);
   const virada = $derived(comecaEm ? comecoDosLancamentos(comecaEm) : null);
-  const semBloco = $derived(planilha?.congregacao && semFolhaEmBranco(planilha) ? vazioDoLancar(nivel, planilha.congregacao.nome, soVe) : null);
+  const semBloco = $derived(planilha?.congregacao && semFolhaEmBranco(planilha) ? vazioDoLancar(nivel === "area" && !soAcompanha ? "local" : nivel, planilha.congregacao.nome, soVe) : null);
   /** sem bloco e sem nenhuma linha no mês: o recado fica no lugar da planilha */
   const soORecado = $derived(!!semBloco && !planilha?.linhas?.length);
 
@@ -137,7 +138,7 @@
     }
     if (!congregacao) return `${diaComSemana(hoje)} · escolha a congregação`;
     if (!lancavel) {
-      const quem = nivel === "area" ? "a área acompanha" : comecaEm && !soVe ? `lança a partir de ${dataBr(comecaEm)}` : "só consulta";
+      const quem = nivel === "area" && soAcompanha ? "a área acompanha" : comecaEm && !soVe ? `lança a partir de ${dataBr(comecaEm)}` : "só consulta";
       return `${nomeDoMes(planilha?.mes ?? mesAgora)} de ${(planilha?.mes ?? mesAgora).slice(0, 4)} · ${congregacao.nome} · ${quem}`;
     }
     return `${diaComSemana(dia || hoje)} · ${congregacao.nome} · ${nivel === "geral" ? "fica registrado que a Geral lançou" : "a hora entra sozinha ao salvar"}`;
@@ -146,7 +147,7 @@
   // a barra do alto: "Lançar" no celular (a área: "Lançamentos"; os Dízimos por Pix com o menu, como no r22: a volta à planilha é o "Ver a
   // planilha" embaixo); a área dentro de uma congregação volta para a lista
   $effect(() => {
-    barra.tituloCelular = vista === "pix" ? "Dízimos por Pix" : nivel === "area" ? "Lançamentos" : "Lançar";
+    barra.tituloCelular = vista === "pix" ? "Dízimos por Pix" : nivel === "area" && soAcompanha ? "Lançamentos" : "Lançar";
     barra.passo = !(vista === "pix" && celular) && nivel === "area" && congregacao ? { rotulo: congregacao.nome, voltar: () => pedirTroca(() => { atual = null; mesPedido = null; void carregar(); }) } : null;
   });
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });

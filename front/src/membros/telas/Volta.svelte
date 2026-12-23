@@ -96,7 +96,7 @@
         <div class="coluna">
           <Cartao titulo={`A ficha ${v.pessoa.sexo === "M" ? "dele" : v.pessoa.sexo === "F" ? "dela" : "da pessoa"}`}>
             {#each fichaDaVolta(v) as g (g.titulo)}
-              <div class="grupo"><h3><i class={g.tom}></i>{g.titulo}</h3><ul>{#each g.itens as t (t)}<li>{t}</li>{/each}</ul></div>
+              <div class="grupo"><h4><i class={g.tom}></i>{g.titulo}</h4><ul>{#each g.itens as t (t)}<li>{t}</li>{/each}</ul></div>
             {/each}
             {#if v.inteira && v.cargos.length}<p class="nota">Quem sai perde os cargos. Para ter um cargo de novo, {ele(v.pessoa.sexo)} faz o caminho inteiro, como qualquer membro (o protocolo da função).</p>{/if}
           </Cartao>
@@ -113,9 +113,9 @@
   .duas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
   .coluna { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .grupo { display: flex; flex-direction: column; gap: 5px; }
-  h3 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12.5px; font-weight: 700; color: var(--sv-titulo); }
-  h3 i { flex: none; width: 8px; height: 8px; border-radius: 4px; }
-  h3 i.azul { background: var(--sv-mod); } h3 i.ouro { background: var(--sv-ouro); } h3 i.verde { background: #166534; }
+  h4 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12.5px; font-weight: 700; color: var(--sv-titulo); }
+  h4 i { flex: none; width: 8px; height: 8px; border-radius: 4px; }
+  h4 i.azul { background: var(--sv-mod); } h4 i.ouro { background: var(--sv-ouro); } h4 i.verde { background: #166534; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   li { min-height: 24px; padding: 3px 10px; border: 1px solid var(--sv-borda); border-radius: 12px; background: var(--sv-sup); font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--sv-texto); }
   .nota { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--sv-suave); }

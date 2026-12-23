@@ -302,7 +302,7 @@ async function prova(largura) {
   await com("area", largura, { tela: "saidas" }, `${L} quem saiu`, async (v) => {
     ok(await clicar(v.page, "Quem saiu e o que fica guardado"), `${L} quem saiu: abre das Saídas`);
     await conferir(v, `${L} quem saiu`, "quem-saiu", largura, ["Carlos Moreira", "em 25/12", "espera o recurso", "1 de 2 · 61 pessoas"].concat(cel ? ["O apagamento é sozinho: em 30 dias e em 1 ano. A área só acompanha.", "Vila Nova · saiu em 25/11/2026", "feito em 03/10"]
-      : ["Quem saiu da Área 2", "o apagamento é sozinho: em 30 dias e em 1 ano; ficam para sempre o nome, a matrícula, o nascimento e a data da saída · 25/11/2026", "Saiu em", "em 25/11/2027", "feito em 03/10", "em 03/09/2027", "feito em 12/11"]));
+      : ["Quem saiu da Área 2", "o apagamento é sozinho: em 30 dias e em 1 ano; ficam para sempre o nome, a matrícula, o nascimento e a data da saída · 25/11/2026", "Saiu em", "em 25/11/2027", "feito em 03/10", "em 03/09/2027", "feito em 12/11"]), cel ? ["feito em 12/11"] : []);
     await clicar(v.page, "Mais antigas");
     ok(v.pedidos.some((p) => p.p === "/guardados" && p.q === "?pagina=2"), `${L} quem saiu: a página vai ao servidor`, v.pedidos);
     await clicar(v.page, "Valter Nunes");

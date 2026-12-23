@@ -55,15 +55,14 @@ const DE_VILA_NOVA = [C.edson, C.luis, C.rita, C.otavio];
 const PAINEIS = {
   geral: { decide: true, casos: [C.tiago, C.arlindo, C.neide, C.edson, C.luis], congregacoes: [], radar: [] },
   area: { decide: false, casos: [C.jonas, { ...C.neide }, C.edson, C.gerson, C.luis, C.kleber, C.rita], congregacoes: congs("Bela Vista", "Cidade Jardim", "Monte Sião", "Vila Nova"), radar: [] },
-  local: { decide: false, casos: DE_VILA_NOVA, congregacoes: congs("Vila Nova"), radar: RADAR },
-  sover: { decide: false, casos: DE_VILA_NOVA, congregacoes: congs("Vila Nova"), radar: RADAR }
+  local: { decide: false, casos: DE_VILA_NOVA, congregacoes: congs("Vila Nova"), radar: RADAR }
 };
 const TENTATIVAS = [{ canal: "Telefone institucional", dia: "2026-09-15" }, { canal: "WhatsApp institucional", dia: "2026-10-02" }];
 const previa = (id) => { const r = RADAR.find((x) => x.membroId === id); return { sucesso: true, pessoa: { membroId: id, nome: r.nome, sexo: id === 3002 ? "F" : "M", departamento: r.departamento, congregacao: "Vila Nova" },
   semComunhaoDesde: r.desde, dias: r.dias, tentativas: id === 3001 ? TENTATIVAS : [], cargos: [], prazoAte: "2026-12-10", pedidoPor: { nome: "Débora Lima", onde: "secretaria de Vila Nova" } }; };
 
 const PERMISSOES = modelo.permissoes, SO_VE = [...PERMISSOES.filter((p) => p !== "pessoas" && p !== "disciplina"), "pessoas_ver"];
-const PERFIS = { geral: ["João da Silva", PERMISSOES, "GLOBAL", "1"], area: ["Elias Prado", SO_VE, "AREA", "0"], local: ["Débora Lima", PERMISSOES.filter((p) => p !== "disciplina"), "CONGREGACAO", "0"],
+const PERFIS = { geral: ["João da Silva", PERMISSOES, "GLOBAL", "1"], area: ["Elias Prado", PERMISSOES.filter((p) => p !== "disciplina"), "AREA", "0"], local: ["Débora Lima", PERMISSOES.filter((p) => p !== "disciplina"), "CONGREGACAO", "0"],
   sover: ["Silas Teste", SO_VE, "CONGREGACAO", "0"], membro: ["Jonas Ferreira", [], "", "0"] };
 let nav, srv;
 const calmo = (page) => page.evaluate(() => window.__reg.esperarCalmo(6000, 80)).catch(() => null);
@@ -82,6 +81,8 @@ async function abrir(perfil, largura, rota) {
     if (p.startsWith("/api/abandono")) {
       const acao = p.replace("/api/abandono", "");
       v.pedidos.push({ metodo: req.method(), p: acao, corpo });
+      // quem só vê pessoas não vê o abandono: o servidor recusa
+      if (perfil === "sover") return req.respond({ status: 403, contentType: "application/json; charset=utf-8", body: JSON.stringify({ erro: "Sem permissão." }) });
       const todos = [...Object.values(C)];
       if (acao === "") r = { sucesso: true, hoje: HOJE, euId: 700004, ...PAINEIS[perfil] };
       else if (acao.startsWith("/previa/")) r = previa(Number(acao.slice(8)));
@@ -225,8 +226,9 @@ async function prova(largura) {
         "Cabe recurso à Assembleia até 25/12/2026", "A partir de 25/12/2026, os dados começam a ser apagados, aos poucos"]));
   });
   await com("sover", largura, A, `${L} só vê`, async (v) => {
-    const t = await texto(v);
-    ok(t.includes("Jonas Ferreira") && !t.includes("Pedir ›") && !t.includes("Pedir o abandono"), `${L} só vê: a lista, sem pedir`, t);
+    const t = await texto(v), menu = await v.page.evaluate(() => [...document.querySelectorAll(".modmenu button, aside button, nav button")].map((b) => b.textContent.replace(/\s+/g, " ").trim()));
+    ok(!t.includes("Jonas Ferreira") && !t.includes("Edson Paiva") && !t.includes("Pedir ›"), `${L} só vê: nenhum caso aparece`, t);
+    ok(menu.some((x) => x.startsWith("Saídas")) && !menu.some((x) => x.startsWith("Abandono")), `${L} só vê: o menu não tem o Abandono`, menu);
   });
   await com("membro", largura, null, `${L} membro`, async (v) => {
     await v.page.evaluate(async () => { await carregarPainelNotificacoes(); await abrirNotificacao(77); });

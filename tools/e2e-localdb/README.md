@@ -288,6 +288,13 @@ Cada versão parte da base da anterior (`BASE=...`):
   situação e o tratamento da carta tirados da ficha e dos processos de verdade (as respostas dele de 26/11) e o rodapé (o Dirigente vigente e a
   secretaria, nunca quem sai). O `e2e-105-volta-sem-cargo.js` (mesma base) prova a regra da rodada 36: a saída do rol encerra o cargo, o assento,
   a função e o histórico, e quem volta não recebe nada disso de volta.
+- **FASE 10, a saída do rol inteira** (issue #78, 23/12/2026; migração 231), base `cenario-prod` com a 231 (o `bash rodar.sh preparar-prod` já a
+  traz; quem tem a base de antes aplica `node aplicar-migracao.js 231 2` e salva `cenario-prod-231`). O `e2e-106-saida-do-membro.js` prova a carta
+  pelo próprio membro e pela secretaria; o `e2e-111-abandono-e-falecimento.js`, o abandono (o pedido, os 15 dias, a Geral, a Câmara) e o falecimento, com
+  os pedidos ao mesmo tempo; o `e2e-112-saida-e-o-resto.js`, a saída com o que está em volta (a transferência que esperava, juntar fichas e desfazer, quem
+  pode tirar quem); o `e2e-113-volta-e-apagamento.js`, a volta com a mesma matrícula, o apagamento em 30 dias e em 1 ano, o que fica guardado e o
+  **catálogo**: toda tabela nova ligada à pessoa precisa de uma linha em `api/shared/apagamentoSaida.js` (`TABELAS`), senão o roteiro falha.
+  O 111, o 112 e o 113 rodam sozinhos na base. Resultado de referência (23/12/2026): **91/91**, **57/57**, **17/17** e **42/42**.
 - **FASE 10, Financeiro** (migrações a partir da 200; roteiros `e2e-200` em diante). Roda numa **instância própria** do LocalDB, para não atropelar
   quem trabalha no `psc7` ao mesmo tempo: `sqllocaldb create fin` + `start fin`, copie para `bak/` a última base de Membros e use
   `E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS='Server=(localdb)\fin;Database=ieadespa_fin;Integrated Security=true'` em todos os comandos

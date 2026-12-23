@@ -54,7 +54,7 @@
     {#if !d.itens.length}<Estado tipo="vazio" texto="Ninguém saiu do rol com carta ou por abandono." />
     {:else if celular}
       <ul class="lista">{#each d.itens as i (i.membroId)}<li><button type="button" class="abre" onclick={() => ir({ tela: "guardado", id: i.membroId })}>
-        <span class="quem"><strong>{i.nome}</strong><small>{local ? "" : `${i.congregacao ?? ""} · `}saiu em {dataBr(i.saiuEm)}</small></span>{@render leva(i, i.leva1.feita && i.leva2.feita ? i.leva2 : i.leva1, d.hoje, false)}</button></li>{/each}</ul>
+        <span class="quem"><strong>{i.nome}</strong><small>{local ? "" : `${i.congregacao ?? ""} · `}saiu em {dataBr(i.saiuEm)}</small></span>{@render leva(i, i.leva1, d.hoje, false)}</button></li>{/each}</ul>
     {:else}
       <table class="tab"><thead><tr><th>Nome</th><th>Congregação</th><th>Saiu em</th><th>30 dias</th><th>1 ano</th></tr></thead>
         <tbody>{#each d.itens as i (i.membroId)}<tr><td><button type="button" class="nome" onclick={() => ir({ tela: "guardado", id: i.membroId })}>{i.nome}</button></td><td>{i.congregacao ?? "—"}</td>

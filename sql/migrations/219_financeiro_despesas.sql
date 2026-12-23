@@ -18,7 +18,7 @@
 --    - NAO_HOUVE: a da série que repete e não houve naquele mês (a série anda; nada a pagar).
 --    - Nada se apaga. O dinheiro em DECIMAL(14,2), como o resto do Financeiro (o código trabalha em centavos).
 --
--- Idempotente: cada tabela e cada índice só nascem se ainda não existirem.
+-- Idempotente: cada tabela, cada índice e a trava "quem autorizou não paga" só nascem se ainda não existirem.
 --
 -- O PLANO DE VOLTA (vai no pull request da produção, com a cópia do banco tirada antes do deploy):
 --  A. Só o código (o normal): reverter a mescla na main por pull request. A 219 fica no banco (ela só acrescenta; o código de antes não a vê).
@@ -153,8 +153,6 @@ BEGIN
         CONSTRAINT CK_FinDespesas_Pago CHECK (
             (Situacao = N'PAGA' AND PagoPor IS NOT NULL AND PagoEm IS NOT NULL AND PagoDia IS NOT NULL AND PagoDe IS NOT NULL AND PagoDe IN (N'CONTA_GERAL', N'ESPECIE'))
             OR (Situacao <> N'PAGA' AND PagoPor IS NULL AND PagoEm IS NULL AND PagoDia IS NULL AND PagoDe IS NULL AND ComprovanteNome IS NULL)),
-        -- acima do valor do Presidente, ele autoriza e OUTRA pessoa paga (a regra dele de 22/12/2026). Sem um dos dois (nulo), passa
-        CONSTRAINT CK_FinDespesas_QuemAutorizouNaoPaga CHECK (PagoPor <> PresidentePor),
         -- o comprovante: todo ou nada, foto ou PDF, com o nome "dsc-" no container privado e o nome do arquivo de quem mandou
         CONSTRAINT CK_FinDespesas_Comprovante CHECK ((ComprovanteNome IS NULL AND ComprovanteTipo IS NULL AND ComprovanteArquivo IS NULL)
             OR (ComprovanteNome IS NOT NULL AND ComprovanteNome LIKE N'dsc-%' AND ComprovanteTipo IS NOT NULL
@@ -171,6 +169,11 @@ BEGIN
         CONSTRAINT CK_FinDespesas_NaoHouveSemNota CHECK (Situacao <> N'NAO_HOUVE' OR NotaNome IS NULL)
     );
 END
+GO
+-- acima do valor do Presidente, ele autoriza e OUTRA pessoa paga (a regra dele de 22/12/2026). Sem um dos dois (nulo), passa. Fora do CREATE TABLE para
+-- nascer também no banco que já tem a tabela
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_FinDespesas_QuemAutorizouNaoPaga' AND parent_object_id = OBJECT_ID(N'dbo.FinDespesas'))
+    ALTER TABLE dbo.FinDespesas WITH CHECK ADD CONSTRAINT CK_FinDespesas_QuemAutorizouNaoPaga CHECK (PagoPor <> PresidentePor);
 GO
 -- um mês só por série (a próxima nasce uma vez: a corrida de dois "mandar" da mesma é recusada pelo banco)
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_FinDespesas_Serie' AND object_id = OBJECT_ID(N'dbo.FinDespesas'))

@@ -71,7 +71,9 @@ describe("migração 219: as despesas da congregação (#137)", () => {
   });
 
   test("quem autorizou não paga a mesma despesa (a regra dele de 22/12/2026): o banco também segura", () => {
-    expect(CODIGO).toContain("CONSTRAINT CK_FinDespesas_QuemAutorizouNaoPaga CHECK (PagoPor <> PresidentePor)");
+    // fora do CREATE TABLE (o M-1 do portão de 23/12): nasce também no banco que já tem a tabela, e só se ainda não existe
+    expect(CODIGO).toContain("GO IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_FinDespesas_QuemAutorizouNaoPaga' AND parent_object_id = OBJECT_ID(N'dbo.FinDespesas')) ALTER TABLE dbo.FinDespesas WITH CHECK ADD CONSTRAINT CK_FinDespesas_QuemAutorizouNaoPaga CHECK (PagoPor <> PresidentePor); GO");
+    expect(CODIGO.match(/ADD CONSTRAINT CK_FinDespesas_QuemAutorizouNaoPaga|CONSTRAINT CK_FinDespesas_QuemAutorizouNaoPaga CHECK/g)).toHaveLength(1);
   });
 
   test("a nota: todo ou nada, foto ou PDF, com o nome \"dsn-\", quem e quando", () => {

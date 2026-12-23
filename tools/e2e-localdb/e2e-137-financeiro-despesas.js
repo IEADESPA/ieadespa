@@ -130,6 +130,17 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   const partida = await q(`SELECT Valor, MudadoPor FROM FinDespesasLimites`);
   ok(partida.length === 1 && Number(partida[0].Valor) === 5000 && partida[0].MudadoPor === null, "o valor do Presidente começa em R$ 5.000,00 (a decisão dele de 18/12), uma linha só", partida);
 
+  // o M-1 do portão (23/12): num banco que já tem a tabela sem a trava "quem autorizou não paga", a 219 de novo a põe (ligada e conferida), uma vez só
+  const trava = async () => JSON.stringify(await q(`SELECT is_disabled AS d, is_not_trusted AS n FROM sys.check_constraints WHERE name = 'CK_FinDespesas_QuemAutorizouNaoPaga'`));
+  const NASCEU = JSON.stringify([{ d: false, n: false }]);
+  ok(await trava() === NASCEU, "a trava \"quem autorizou não paga\" nasce com a 219 (que rodou 3 vezes)", await trava());
+  await q(`ALTER TABLE FinDespesas DROP CONSTRAINT CK_FinDespesas_QuemAutorizouNaoPaga`);
+  ok(await trava() === "[]", "tirada a trava, a tabela fica sem ela");
+  await aplicarMigracao(219);
+  ok(await trava() === NASCEU, "a 219 de novo, com a tabela já criada: a trava volta", await trava());
+  await aplicarMigracao(219);
+  ok(await trava() === NASCEU, "e mais uma vez: a mesma trava, sem erro", await trava());
+
   console.log("== a volta da 219 sem despesa: desfaz, e a 219 volta ==");
   await q(blocoDaVolta());
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name IN ('FinDespesas', 'FinDespesaTipos', 'FinDespesasLimites')`)) === 0, "a volta tirou as 3 tabelas");

@@ -22,7 +22,9 @@ jest.mock("../db", () => {
     };
     return r;
   };
-  return { getPool: async () => ({ request: novoRequest }), sql: new Proxy({}, { get: () => () => undefined }) };
+  class Transaction { async begin() {} async commit() {} async rollback() {} }
+  class Request { constructor() { return novoRequest(); } }
+  return { getPool: async () => ({ request: novoRequest }), sql: new Proxy({ Transaction, Request }, { get: (alvo, prop) => (prop in alvo ? alvo[prop] : () => undefined) }) };
 });
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), registrarAuditoriaNaTransacao: jest.fn(async () => true), sha256: () => "" }));
 jest.mock("../directusContas", () => ({ garantirContaSite: jest.fn(async () => true) }));
@@ -99,7 +101,8 @@ describe("a porta antiga das cartas: a carta de mudança e o atestado fechados, 
   beforeEach(() => {
     mockRegras = []; mockConsultas = [];
     registrarAuditoria.mockClear(); garantirContaSite.mockClear(); notificacoes.criarNotificacao.mockClear();
-    quando(/SELECT MembroId, Nome, Email, SituacaoMembro FROM MembroReferencia/, [{ MembroId: 10, Nome: "Pessoa de Teste", Email: "pessoa@exemplo.org", SituacaoMembro: "EM_COMUNHAO" }]);
+    quando(/sp_getapplock/, [{ resultado: 0 }]);
+    quando(/SELECT m\.Nome, [\s\S]*FROM MembroReferencia m/, [{ Nome: "Pessoa de Teste", situacaoMembro: "EM_COMUNHAO", statusNoRol: "ATIVO", sobDisciplina: 0, excluido: 0 }]);
     quando(/INSERT INTO CartasTransito/, [{ CartaId: 77 }]);
   });
   test("pedir a carta de mudança: recusado com a frase de hoje, sem gravar nada nem avisar ninguém", async () => {

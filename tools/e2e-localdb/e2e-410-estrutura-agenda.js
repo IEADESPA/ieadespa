@@ -153,8 +153,8 @@ async function principal() {
   console.log("== cada igreja recebe só os cultos dela ==");
   r = await G("local", "GET", "congregacao", vn);
   ok(r.status === 200 && r.body.temAgenda === true && r.body.valeDesde === A.proximoDomingo(hoje), "a congregação vê a agenda que vem (vale a partir de domingo)", r.body.valeDesde);
-  // a agenda passa a valer desde já (como se o domingo tivesse chegado)
-  await q(`UPDATE EstruturaAgendaVersoes SET ValeDesde = DATEADD(DAY, -14, CAST(@h AS DATE)) WHERE Estado = N'MANDADA'`, { h: hoje });
+  // a agenda passa a valer desde já, e o mês inteiro (com 14 dias, do dia 22 em diante faltavam domingos no mês)
+  await q(`UPDATE EstruturaAgendaVersoes SET ValeDesde = DATEADD(DAY, -35, CAST(@h AS DATE)) WHERE Estado = N'MANDADA'`, { h: hoje });
   r = await G("local", "GET", "congregacao", vn);
   ok(r.body.padrao.map((x) => x.chave).join() === [K.ebd, K.dom, K.oracaoCong, K.ensino].join(), "Vila Nova: os 4 de todas e das congregações", r.body.padrao.map((x) => x.nome).join(" | "));
   ok(r.body.fora.length === 2 && r.body.fora.map((x) => x.dia).join() === "3,6", "os 2 só da Sede (quarta e sábado) contados para a nota");

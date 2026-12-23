@@ -34,7 +34,7 @@ export type Rota =
   /** só por dentro (a Geral): os domingos do mês (r35AgGeral), as ceias gerais no sábado (r36AgGeral) e os pedidos de mudança (r34Pedidos) */
   | { readonly tela: "agendaDomingos" }
   | { readonly tela: "ceias" }
-  | { readonly tela: "pedidosAgenda"; readonly pedidoId: number | null }
+  | { readonly tela: "pedidosAgenda"; readonly pedidoId: number | null; readonly enderecoId?: number }   // enderecoId: o pedido de endereço (#222)
   /** os modelos do termo (r34-modelos); depois de salvar um modelo novo, `salvo` (r37-modelo: o aviso e "O que acontece agora") */
   | { readonly tela: "modelos"; readonly salvo?: ModeloSalvo }
   /** "+ Modelo novo" do termo (r37-modelo): só por dentro (a lista dos modelos), só a Geral */

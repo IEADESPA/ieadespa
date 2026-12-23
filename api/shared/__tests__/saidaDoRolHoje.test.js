@@ -22,7 +22,9 @@ jest.mock("../db", () => {
     };
     return r;
   };
-  return { getPool: async () => ({ request: novoRequest }), sql: new Proxy({}, { get: () => () => undefined }) };
+  class Transaction { async begin() {} async commit() {} async rollback() {} }
+  class Request { constructor() { return novoRequest(); } }
+  return { getPool: async () => ({ request: novoRequest }), sql: new Proxy({ Transaction, Request }, { get: (alvo, prop) => (prop in alvo ? alvo[prop] : () => undefined) }) };
 });
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), registrarAuditoriaNaTransacao: jest.fn(async () => true), sha256: () => "" }));
 jest.mock("../directusContas", () => ({ garantirContaSite: jest.fn(async () => true) }));
@@ -85,6 +87,7 @@ describe("a tela Desligamentos diz a verdade de hoje", () => {
 
 // ---------------------------------------------------------------- a porta antiga das cartas (SolicitarCarta)
 const MSG_MUDANCA = "A carta de mudança ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.";
+const MSG_ATESTADO = "O Atestado de Trânsito Supletivo não sai pelo aplicativo: quem emite é o Conselho de Ética e Integridade (CEI). Fale com a secretaria da sua congregação.";
 const sessaoDo = (membroId = 10) => auth.reassinarSessao({ membroId, via: "PIN", permissoes: [], escopoCongregacoes: [], termosPendentes: [] });
 async function pedirCarta(corpo, membroId = 10) {
   const context = { bindingData: {}, log: { error() {}, info() {}, warn() {}, verbose() {} } };
@@ -94,11 +97,12 @@ async function pedirCarta(corpo, membroId = 10) {
 const quando = (padrao, valor) => mockRegras.push([padrao, valor]);
 const gravou = () => mockConsultas.filter((c) => /\b(INSERT|UPDATE|DELETE|MERGE)\b/i.test(c.sql));
 
-describe("a porta antiga das cartas: a carta de mudança fechada, a recomendação e o atestado como sempre", () => {
+describe("a porta antiga das cartas: a carta de mudança e o atestado fechados, a recomendação como sempre", () => {
   beforeEach(() => {
     mockRegras = []; mockConsultas = [];
     registrarAuditoria.mockClear(); garantirContaSite.mockClear(); notificacoes.criarNotificacao.mockClear();
-    quando(/SELECT MembroId, Nome, Email, SituacaoMembro FROM MembroReferencia/, [{ MembroId: 10, Nome: "Pessoa de Teste", Email: "pessoa@exemplo.org", SituacaoMembro: "EM_COMUNHAO" }]);
+    quando(/sp_getapplock/, [{ resultado: 0 }]);
+    quando(/SELECT m\.Nome, [\s\S]*FROM MembroReferencia m/, [{ Nome: "Pessoa de Teste", situacaoMembro: "EM_COMUNHAO", statusNoRol: "ATIVO", sobDisciplina: 0, excluido: 0 }]);
     quando(/INSERT INTO CartasTransito/, [{ CartaId: 77 }]);
   });
   test("pedir a carta de mudança: recusado com a frase de hoje, sem gravar nada nem avisar ninguém", async () => {
@@ -116,12 +120,10 @@ describe("a porta antiga das cartas: a carta de mudança fechada, a recomendaç�
     expect(gravou()).toHaveLength(0);
     expect(garantirContaSite).not.toHaveBeenCalled();
   });
-  test("a recomendação e o atestado não têm o que confirmar (saem na hora): confirmar não muda a carta", async () => {
+  test("a recomendação não tem o que confirmar (sai na hora): confirmar não muda a carta", async () => {
     quando(/SELECT TOP 1 CartaId, Status FROM CartasTransito/, [{ CartaId: 56, Status: "EMITIDA" }]);
-    for (const tipo of ["RECOMENDACAO", "ATESTADO_SUPLETIVO"]) {
-      const r = await pedirCarta({ tipo, confirmar: true });
-      expect(r.body).toEqual({ sucesso: false, mensagem: "Nenhuma solicitação pendente para confirmar." });
-    }
+    const r = await pedirCarta({ tipo: "RECOMENDACAO", confirmar: true });
+    expect(r.body).toEqual({ sucesso: false, mensagem: "Nenhuma solicitação pendente para confirmar." });
     expect(gravou()).toHaveLength(0);
   });
   test("a carta de recomendação continua saindo na hora (EMITIDA, 30 dias)", async () => {
@@ -133,10 +135,14 @@ describe("a porta antiga das cartas: a carta de mudança fechada, a recomendaç�
     expect(ins[0].sql).toMatch(/'EMITIDA'/);
     expect(ins[0].inputs.tipo).toBe("RECOMENDACAO");
   });
-  test("o atestado de trânsito supletivo também", async () => {
-    const r = await pedirCarta({ tipo: "ATESTADO_SUPLETIVO" });
-    expect(r.status).toBe(201);
-    expect(gravou()[0].inputs.tipo).toBe("ATESTADO_SUPLETIVO");
+  test("o Atestado de Trânsito Supletivo (#226): só o Conselho emite; o pedido e a confirmação são recusados, sem gravar nada", async () => {
+    for (const extra of [{}, { confirmar: true }, { destino: "Igreja de Teste" }]) {
+      const r = await pedirCarta({ tipo: "ATESTADO_SUPLETIVO", ...extra });
+      expect(r.status).toBe(200);
+      expect(r.body).toEqual({ sucesso: false, mensagem: MSG_ATESTADO });
+    }
+    expect(gravou()).toHaveLength(0);
+    expect(registrarAuditoria).not.toHaveBeenCalled();
   });
   test("lixo no tipo continua 400, e a matrícula de outra pessoa continua barrada", async () => {
     for (const tipo of [undefined, "", "mudanca", "MUDANCA ", ["MUDANCA"], { t: 1 }, "MUDANCA' OR 1=1--"]) {
@@ -154,11 +160,13 @@ describe("a tela antiga (Minha vida › Cartas de trânsito) não oferece mais a
   const html = ler("app/index.html");
   const bloco = html.slice(html.indexOf('<div id="subMeupainelCartas"'), html.indexOf('<div id="cxMinhasCartas"></div>'));
   const pessoas = ler("app/modulos/pessoas.js");
-  test("sem o botão da carta de mudança; a recomendação e o atestado ficam", () => {
+  test("sem o botão da carta de mudança nem o do atestado (#226); a recomendação fica", () => {
     expect(bloco.length).toBeGreaterThan(100);
     expect(bloco).not.toMatch(/data-args-click='\["MUDANCA"\]'/);
     expect(bloco).toMatch(/data-args-click='\["RECOMENDACAO"\]'/);
-    expect(bloco).toMatch(/data-args-click='\["ATESTADO_SUPLETIVO"\]'/);
+    expect(bloco).not.toMatch(/ATESTADO_SUPLETIVO/);
+    expect(bloco).toContain(MSG_ATESTADO.replace("Atestado de Trânsito Supletivo", "<strong>Atestado de Trânsito Supletivo</strong>"));
+    expect(/"meupainel:cartas": "([^"]*)"/.exec(ler("app/script.js"))[1]).not.toMatch(/ou Atestado|segundo passo/);
   });
   test("o texto diz a verdade de hoje (e não promete o desligamento nem a limpeza dos dados)", () => {
     expect(bloco).not.toMatch(PROMESSA_FALSA);

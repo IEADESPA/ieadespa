@@ -27,7 +27,7 @@ o texto abaixo já segue as decisões. Os nomes dos exemplos são de mentira.
    motivo (falecimento, a pedido, carta de mudança ou processo). Não anote CPF nem endereço. **Guarde a anotação na
    secretaria da congregação**: ela não vai para a Secretaria Geral. Quando a tela de Desligamentos chegar, dê a baixa de cada
    um com a data anotada.
-2. **No "Completar o arrolamento"** (as fichas que vieram do sistema pago, na importação de 16 a 18/12): se aparecer alguém
+2. **No "Completar o arrolamento"** (as fichas que vieram do sistema pago, na importação de 30/12/2026): se aparecer alguém
    que já faleceu ou já saiu do rol, **não complete a ficha**. Use "Pular esta" (no notebook) e anote a pessoa como no item 1.
    Não marque "Sem comunhão": não é verdade e deixa a pessoa no rol do mesmo jeito.
 3. **Quando um membro pedir a carta de mudança:** a secretaria faz a carta como fazia antes do sistema (no papel, assinada

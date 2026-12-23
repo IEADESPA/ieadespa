@@ -92,9 +92,15 @@ acesso ao sistema. Um aceite só vale para as três.
   cargo: quem cadastra e corrige é a secretaria.
 - O **acesso sem cargo** (uma ajuda temporária, por exemplo) só a Geral dá.
 - A **medida cautelar** que suspende o acesso fecha também o acesso pelo cargo: o mandato acaba como "tirado" e a
-  pessoa não entra mais pelo cargo. Ela continua a entrar como membro, para ver os próprios dados. Enquanto a medida
-  existir, **só a Geral** pode pôr essa pessoa num cargo de novo; o dirigente e a área veem "Só a Geral pode pôr esta
-  pessoa em cargo.".
+  pessoa não entra mais pelo cargo. Quem só tinha cargo da Estrutura continua a entrar como membro, para ver os próprios
+  dados. Quem tinha acesso dado em **Permissões** não entra até a Geral pôr a pessoa num cargo de novo.
+  - Enquanto a medida valer, **só a Geral** pode pôr essa pessoa num cargo; o dirigente e a área veem "Só a Geral pode pôr
+    esta pessoa em cargo.".
+  - **Quando a Geral põe de volta num cargo**, a medida deixa de valer e a pessoa volta a entrar na hora, com a mesma
+    senha. O acesso do cargo segue a regra de sempre: vale depois do termo aceito, na data em que o cargo começa. Se vier
+    uma medida nova, ela fecha de novo.
+  - **Em Permissões › Conceder em lote** (o mesmo acesso a várias pessoas de uma vez), quem tem a medida fica
+    de fora, e a lista diz o motivo. Para repor, a Geral dá o cargo só a essa pessoa.
 - Cada pessoa vê os próprios cargos em **Minha vida › O meu acesso no sistema**: onde vê cada módulo e por qual cargo,
   e o que ainda falta para um cargo valer.
 

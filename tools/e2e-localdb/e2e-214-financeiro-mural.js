@@ -64,7 +64,7 @@ async function retrato() {
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje}; o mês do mural: ${R.nomeDoMes(anterior)} de ${ano} ==`);
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 217]) await aplicarMigracao(n);   // até a 218 (a #159 lê o mês refeito)
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 217, 219]) await aplicarMigracao(n);   // até a 218 (a #159 lê o mês refeito); a 219 (#137)
   const CENTRAL = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Central E2E'`));
   const VILA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`));
   ok(CENTRAL > 0 && VILA > 0, "as congregações do cenário");

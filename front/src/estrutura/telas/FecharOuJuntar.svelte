@@ -12,7 +12,7 @@
   import Icone from "../../comum/Icone.svelte";
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import CampoSenha from "../partes/CampoSenha.svelte";
-  import Vai from "../partes/Vai.svelte";
+  import Vai from "../../comum/Vai.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import Mais from "../partes/Mais.svelte";
   import Etiq from "../partes/Etiq.svelte";

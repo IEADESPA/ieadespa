@@ -6,9 +6,9 @@
 // - o pacote é uma planilha no REGIME DE CAIXA, sem nome de membro: o livro diário (os repasses, as despesas congregacionais, as entradas e as
 //   saídas da Geral e o rateio), o razão por centro de custo, um balancete por mês fechado e o resultado do período. Os extratos, os comprovantes
 //   e o patrimônio "ainda não estão no sistema";
-// - a congregação e a área veem só o que o sistema guarda: os meses que acabaram sem o relatório fechado.
+// - só a Tesouraria Geral vê (a observação dele na r38, 18/12/2026, #137): a área e a congregação não têm mais "o que falta".
 // Valores em centavos (inteiros). Os dias são "AAAA-MM-DD" (o de Brasília).
-const { PRIMEIRO_MES, nomeDoMes, mesDe, proximoMes, mesAnterior, mesDaAuditoria } = require("./finFechamentoMes");
+const { PRIMEIRO_MES, nomeDoMes, mesDe, mesDaAuditoria } = require("./finFechamentoMes");
 const { dataValida } = require("./finLancamentos");
 
 const PRIMEIRO_ANO = Number(PRIMEIRO_MES.slice(0, 4));
@@ -189,20 +189,6 @@ function balancetes({ meses, repasses, despesas, movimentos, centros, saldosAnte
   });
 }
 
-/** o que falta de uma congregação no ano: os meses que já acabaram sem o relatório fechado (o que o Conselho Fiscal já fechou vai junto com o mês
- *  seguinte). ate: o último mês que já acabou (null: nenhum ainda) */
-function faltasDaCongregacao({ ano, hoje, fechadosConselho, relatorios }) {
-  const ultimo = mesAnterior(mesDe(hoje));
-  const ate = ultimo > mesDoAno(ano, 12) ? mesDoAno(ano, 12) : ultimo;
-  const inicio = mesDoAno(ano, 1) < PRIMEIRO_MES ? PRIMEIRO_MES : mesDoAno(ano, 1);
-  if (ate < inicio) return { ate: null, pendentes: [] };
-  const pendentes = [];
-  for (let m = inicio; m <= ate; m = proximoMes(m)) {
-    if (!relatorios.has(m)) pendentes.push({ mes: m, vaiCom: fechadosConselho.has(m) ? proximoMes(m) : null });
-  }
-  return { ate, pendentes };
-}
-
 // ---- o que a Geral cadastra e anota ----
 function textoLimpo(v, max) {
   if (v === undefined || v === null || v === "") return { ok: true, valor: null };
@@ -241,5 +227,5 @@ const repasseNoPacote = (rep, fechados) => fechados.has(mesDaAuditoria({ tipo: "
 
 module.exports = {
   PRIMEIRO_ANO, ITENS_ANOTADOS, ultimoDiaUtil, prazos, anoPedido, anoPadrao, mesesDoAno, ateMes, situacaoDoPacote,
-  diario, resultado, razao, balancetes, faltasDaCongregacao, validarEscritorio, validarAnotacao, validarMandar, repasseNoPacote, acertosDoPacote
+  diario, resultado, razao, balancetes, validarEscritorio, validarAnotacao, validarMandar, repasseNoPacote, acertosDoPacote
 };

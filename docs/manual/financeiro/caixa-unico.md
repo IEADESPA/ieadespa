@@ -21,6 +21,9 @@ em colunas separadas; a linha que acabou de acontecer fica destacada. No celular
 2. Em **Foto do comprovante**, tire ou escolha a foto (ou o PDF), até 5 MB. É obrigatória.
 3. Confira a linha "Espécie − … → Pix + …" e toque em **Anotar: virou Pix**.
 
+**A despesa paga em espécie:** quando a Geral paga ou repõe em espécie uma despesa de congregação
+([despesas-da-congregacao.md](despesas-da-congregacao.md)), o dinheiro sai daqui, com a linha no livro do dia.
+
 **O fim do dia** (sem espécie no caixa): a espécie no caixa (o ideal é zero), o Pix na conta geral, o Pix direto das
 congregações e os recibos dados hoje.
 

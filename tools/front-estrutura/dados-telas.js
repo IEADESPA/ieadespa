@@ -284,6 +284,12 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/estrutura/perfis" && metodo === "GET") { registra(); return json(PERFIS); }
   m = /^\/estrutura\/perfis\/(\d+)$/.exec(p);
   if (m && metodo === "GET") { registra(); return json(QUEM); }
+  // salvar o perfil (as despesas, #137): devolve o cargo com os módulos que vieram
+  if (m && metodo === "POST") {
+    registra();
+    const c = PERFIS.grupos.flatMap((g) => g.cargos).find((x) => x.cargoId === Number(m[1]));
+    return json({ mudou: true, sessoesEncerradas: 2, cargo: { ...c, modulos: (corpo && corpo.modulos) || [] } });
+  }
   if (p === "/estrutura/sem-cargo" && metodo === "GET") { registra(); return json(SEM_CARGO); }
   m = /^\/estrutura\/sem-cargo\/(\d+)$/.exec(p);
   if (m && metodo === "POST") { registra(); return json({ nome: "Lia Teste", sessoesEncerradas: 0 }); }

@@ -107,7 +107,7 @@ async function movimento(tipo, dia, reais, descricao, por = TESOUREIRO_GERAL) {
 (async () => {
   console.log(`== hoje (Belém): ${hojeBr()} ==`);
   console.log("== a migração 215 (sobre a 207 a 214), três vezes ==");
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 219]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137)
   for (let i = 0; i < 3; i++) await aplicarMigracao(215);
   const tabelas = ["FinNotas", "FinNotasVotos", "FinNotasRespostas", "FinNotasCorrecoes", "FinNotasCorrecoesVotos", "FinMesesFechamento", "FinMesesFechamentoVotos",
     "FinMesesRelatorios", "FinMesesReaberturas", "FinMesesReaberturaVotos"];

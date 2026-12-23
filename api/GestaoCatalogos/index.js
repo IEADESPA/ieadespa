@@ -183,6 +183,7 @@ const CATALOGOS = {
     campos: { nome: sql.NVarChar(100), nivel: sql.NVarChar(30), permissoes: sql.NVarChar(1000) },
     arrayFields: ["permissoes"],
     permissao: "permissoes",
+    confirmacaoRecente: true,   // vD.4 — como dar o cargo em Permissões (GestaoLideranca)
     // v9.3 — "Pastor Distrital" e "Interventor Distrital" só o Pastor Presidente dá (a tela de Liderança reconhece os dois pelo nome): eles não se renomeiam, não
     // mudam de nível, e nenhum outro papel ganha esses nomes (senão bastaria renomear, dar e renomear de volta).
     // Trava 9-A — o mesmo vale para os papéis cujo NOME o sistema usa nas contas: a CLI (Art. 6-A), a CME (Art. 23), o CDE, a destituição da intervenção, o
@@ -509,6 +510,8 @@ module.exports = comConflito(async function (context, req) {
     context.res = { status: 409, body: { sucesso: false, mensagem: config.caminho } };
     return;
   }
+
+  if (config.confirmacaoRecente && !auth.exigirFatorRecente(req, context)) return;
 
   if (method === "POST") {
     const dados = req.body || {};

@@ -84,6 +84,7 @@ module.exports = comConflito(async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Informe o motivo do encerramento (até 200 caracteres)." } };
       return;
     }
+    if (!auth.exigirFatorRecente(req, context)) return;   // vD.4 — a cadeira pede a confirmação recente, como o cargo
     const assentoId = auth.idDeRota(id);
     const antes = assentoId
       ? await pool.request().input("id", sql.Int, assentoId).query(`SELECT * FROM Assentos WHERE AssentoId = @id`)
@@ -137,6 +138,7 @@ module.exports = comConflito(async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Cargo ou função inválido (texto de até 100 caracteres)." } };
       return;
     }
+    if (!auth.exigirFatorRecente(req, context)) return;   // vD.4 — idem
     const membro = await pool.request().input("id", sql.Int, membroId).query(`SELECT MembroId, SituacaoMembro FROM MembroReferencia WHERE MembroId = @id`);
     if (membro.recordset.length === 0) {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Matrícula não encontrada." } };

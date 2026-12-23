@@ -17,6 +17,9 @@ const sem = (acao, corpo, token) => chamarRota("GestaoSeminario/index.js", { met
   const pool = await obterPool();
   const hoje = hojeBr();
   const ano = Number(hoje.slice(0, 4));
+  // a #230: as datas do Seminário contam para trás de hoje. No "1º de fevereiro deste ano", em janeiro a matrícula e a turma ficavam no futuro (o servidor
+  // recusa, e está certo). O mandato do Reitor acaba em 31/12 do ano da nomeação: ele começa em 1º de janeiro, que vale em qualquer dia do ano.
+  const inicioDoCurso = E.diasAtras(320), fimDaTurma = E.diasAtras(170), fimDaTurmaAberta = E.diasAtras(-8);
   const { central } = await E.montarCenario();
   const afmDb = req("shared/afmDb.js");
   const semDb = req("shared/seminarioDb.js");
@@ -61,11 +64,11 @@ const sem = (acao, corpo, token) => chamarRota("GestaoSeminario/index.js", { met
   ok(noQuadro && noQuadro.motivo === "CREDENCIAL" && /Art\. 68 §3º/.test(noQuadro.detalhe), "e o quadro da CLI mostra quem está fora e por quê", noQuadro);
 
   console.log("== o Seminário: o Corpo Docente em exercício e as marcas da disciplina ==");
-  await afmDb.nomearReitor(pool, { membroId: P.pastor3, dataInicio: `${ano}-01-10`, titulacao: "Mestre em Teologia", por: 1002 });
+  await afmDb.nomearReitor(pool, { membroId: P.pastor3, dataInicio: `${ano}-01-01`, titulacao: "Mestre em Teologia", por: 1002 });
   for (const m of [P.pastor4, P.presbitero]) await afmDb.cadastrarDocente(pool, { membroId: m, titulacao: "Bacharel em Teologia", dataInicio: "2025-01-01", por: 1002 });
   let docentes = (await semDb.docentesEmExercicio(pool)).map((d) => d.membroId);
   ok(!docentes.includes(P.pastor3) && (await semDb.reitorEm(pool, hoje)) === null, "o Reitor ainda não homologado pela CLI não está em exercício (nem assina)");
-  await q("UPDATE AFMCorpoDocente SET HomologadoCLIEm = @h, HomologacaoAto = N'Ata da CLI (e2e)' WHERE MembroId = @m AND Papel = 'REITOR'", { h: `${ano}-01-15`, m: P.pastor3 });
+  await q("UPDATE AFMCorpoDocente SET HomologadoCLIEm = @h, HomologacaoAto = N'Ata da CLI (e2e)' WHERE MembroId = @m AND Papel = 'REITOR'", { h: `${ano}-01-01`, m: P.pastor3 });
   ok((await semDb.docentesEmExercicio(pool)).some((d) => d.membroId === P.pastor3 && d.reitor) && /Tres/.test(await semDb.reitorEm(pool, hoje)), "homologado: em exercício e assina");
   ok(docentes.includes(P.pastor4), "o docente em dia está em exercício");
   const susp4 = await sancao(P.pastor4, E.diasAtras(-30));
@@ -75,7 +78,7 @@ const sem = (acao, corpo, token) => chamarRota("GestaoSeminario/index.js", { met
   console.log("== o curso cancelado tira o 'cursando' registrado à mão ==");
   const basico = await escalar("SELECT CursoId FROM AFMCursos WHERE Nivel = 'BASICO'");
   const medio = await escalar("SELECT CursoId FROM AFMCursos WHERE Nivel = 'MEDIO'");
-  ok((await sem("matricular-curso", { membroId: P.vetado, cursoId: medio, data: `${ano}-02-01` })).status === 201, "o Auxiliar (Médio cursando à mão) no curso Médio");
+  ok((await sem("matricular-curso", { membroId: P.vetado, cursoId: medio, data: inicioDoCurso })).status === 201, "o Auxiliar (Médio cursando à mão) no curso Médio");
   const cmVet = await escalar("SELECT CursoMatriculaId FROM AFMCursoMatriculas WHERE MembroId = @m AND CursoId = @c", { m: P.vetado, c: medio });
   ok((await sem("cancelar-curso", { cursoMatriculaId: cmVet, motivo: "Largou o curso no meio (e2e)" })).status === 200, "cancelado");
   ok((await escalar("SELECT TOP 1 ISNULL(NivelEscolaridade, 'NULO') FROM Matriculas_AFM WHERE MembroId = @m ORDER BY MatriculaId DESC", { m: P.vetado })) === "NULO",
@@ -87,8 +90,8 @@ const sem = (acao, corpo, token) => chamarRota("GestaoSeminario/index.js", { met
 
   console.log("== a turma reaberta não tira a disciplina de quem não teve a nota mexida ==");
   const disc = (await sem("disciplina", { cursoId: basico, nome: "Costura E2E", area: "TEOLOGIA", cargaHoraria: "10", obrigatoria: true })).body.disciplinaId;
-  for (const m of [P.auxiliar, P.nomeado]) await sem("matricular-curso", { membroId: m, cursoId: basico, data: `${ano}-02-01` });
-  const tId = (await sem("turma", { disciplinaId: disc, docenteMembroId: P.presbitero, dataInicio: `${ano}-02-01`, dataFim: `${ano}-06-30` })).body.turmaId;
+  for (const m of [P.auxiliar, P.nomeado]) await sem("matricular-curso", { membroId: m, cursoId: basico, data: inicioDoCurso });
+  const tId = (await sem("turma", { disciplinaId: disc, docenteMembroId: P.presbitero, dataInicio: inicioDoCurso, dataFim: fimDaTurma })).body.turmaId;
   await sem("inscrever", { turmaId: tId, membroIds: [P.auxiliar, P.nomeado] });
   await sem("notas", { turmaId: tId, itens: [{ membroId: P.auxiliar, nota: 9, horasPresentes: 10 }, { membroId: P.nomeado, nota: 8, horasPresentes: 10 }] });
   await sem("encerrar", { turmaId: tId });
@@ -109,8 +112,8 @@ const sem = (acao, corpo, token) => chamarRota("GestaoSeminario/index.js", { met
   console.log("== a saída da igreja (vacância) e a minimização (Art. 132 §2º, II) ==");
   const sai = P.foraEscopo;
   await afmDb.cadastrarDocente(pool, { membroId: sai, titulacao: "Bacharel", dataInicio: "2025-01-01", por: 1002 });
-  await sem("matricular-curso", { membroId: sai, cursoId: basico, data: `${ano}-02-01` });
-  const tAberta = (await sem("turma", { disciplinaId: disc, docenteMembroId: P.presbitero, dataInicio: `${ano}-02-01`, dataFim: `${ano}-12-30` })).body.turmaId;
+  await sem("matricular-curso", { membroId: sai, cursoId: basico, data: inicioDoCurso });
+  const tAberta = (await sem("turma", { disciplinaId: disc, docenteMembroId: P.presbitero, dataInicio: inicioDoCurso, dataFim: fimDaTurmaAberta })).body.turmaId;
   ok((await sem("inscrever", { turmaId: tAberta, membroIds: [sai] })).body.resultados[0].sucesso, "a pessoa que vai sair está num curso e numa turma aberta");
   const hist = (await chamarRota("GestaoSeminario/index.js", { metodo: "POST", binding: { acao: "documento" }, token: AFM(), corpo: { tipo: "HISTORICO", membroId: sai } })).body.certificadoId;
   const codHist = await escalar("SELECT CodigoVerificacao FROM CertificadosEmitidos WHERE CertificadoId = @c", { c: hist });

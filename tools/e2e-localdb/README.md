@@ -253,7 +253,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   encerra com o motivo (na cadeira e na trilha) e ela sai do aviso; a conversão lançada e corrigida à mão vem antes do batismo e nunca no futuro; a
   Minha carteirinha e a página pública do QR de quem está em arrolamento dizem "ficha em atualização", só com o nome, e o botão da ficha não imprime).
   `e2e-103` (volta 10, o portão v9; desde 09/12/2026 na base `cenario-500-190`): quem está em arrolamento entra pela porta única do login novo (o
-  PIN antigo só abre "crie a sua senha", e a senha nova abre a sessão de membro), pede a Carta de Recomendação e o Atestado Supletivo e recebe a recusa
+  PIN antigo só abre "crie a sua senha", e a senha nova abre a sessão de membro), pede a Carta de Recomendação e recebe a recusa
   neutra, sem carta gravada; o PDF de uma carta antiga dele é 422 para ele e para a secretaria, sem gastar protocolo (em comunhão e congregado
   continuam); "Encerrar" a cadeira e a vaga de comissão sem motivo, com só espaços, nulo, número ou com mais de 200 letras é 400 e nada muda, nem a
   trilha; a local recebe 403; com o motivo, a Geral encerra e o motivo vai sem os espaços das pontas para a cadeira, a vaga e a trilha; a Minha vida de
@@ -309,6 +309,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
+  O `e2e-230-financeiro-janeiro.js` (issue #230, 22/12/2026; base `cenario-200`, com a 207 a 218 aplicadas pelo roteiro) prova o que os de cima
+  não provam: o PRIMEIRO mês do sistema, quando o anterior é dezembro de 2026 e já está no saldo de abertura. Anda pelo relógio, na produção: 30/12
+  (os blocos entregues), 31/12 às 22h30, 01/01/2027 às 00h10 e às 9h, 15/01, 31/01 às 22h30 e 03/02 (a planilha, o Pix do membro, o repasse, o
+  recibo 2027-0001, o caixa, o saldo de abertura com os votos, o extrato, a área, "mês posterior", janeiro fechando e "Minhas contribuições").
+  Resultado de referência: **42/42**; sem a #202, 40/42.
 - **Os papéis de acesso de 09/12/2026** (issue #142, ramo `acesso-papeis-0912`; migração 303), base `cenario-189`
   (`BASE=cenario-189 bash rodar.sh roteiro e2e-303-papeis-0912.js`: o roteiro aplica a 300, a 301 e a 302 duas vezes, como a main, e depois a 303).
   O `e2e-303-papeis-0912.js` entra pelo login de verdade (`buscarLiderancas` e `concluirLogin`, a permissão vem do papel no banco) e prova: a 303
@@ -356,7 +361,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam
   fora; 401, 403 e lixo no parâmetro), o aviso das matrículas ao abrir o cadastro (`matriculasLiberadas` false antes da importação concluída e true
   depois; quem não vê a lista também não vê a situação) e a carta de mudança antiga fechada (pedir e confirmar recusados com a frase de hoje, sem carta, trilha nem
-  aviso; a Recomendação e o Atestado continuam saindo na hora). O `e2e-152` (seção 8) prova o mesmo fechamento; desde 09/12/2026 roda na
+  aviso; a Recomendação continua saindo na hora; desde a #226, 22/12/2026, o Atestado Supletivo é recusado, e o já emitido segue na lista e em PDF). O `e2e-152` (seção 8) prova o mesmo fechamento; desde 09/12/2026 roda na
   `cenario-500-190`, com o login novo: a entrada pela porta única (`AuthEntrar`), o e-mail e o celular de quem tem cargo e a senha provisória dele
   só pela secretaria do nível de cima (na Geral, outra pessoa da Geral), com a confirmação recente (428), e nunca a de si mesmo;
   o mesmo celular escrito com o +55 ou o 0 não conta como troca.
@@ -413,7 +418,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   acesso suspenso (pela rota de verdade) continua barrando com "Acesso suspenso", até a Geral repor o cargo; a 2ª etapa da Geral com o cargo que acaba
   no meio; e a senha errada igual para todos, com lixo e injeção. Resultado de referência: **32/32**; no código de antes, 25/32 (as 7 do defeito).
   Desde a #212 (22/12/2026), também o cargo reposto pela Geral depois da medida e já vencido (entra como membro), a medida nova que volta a barrar e a
-  medida que não suspende o acesso: **36/36**; sem a #212, 34/36.
+  medida que não suspende o acesso: **36/36**; sem a #212, 34/36. Desde a #224 (22/12/2026, migração 230, que o `rodar.sh` aplica sobre a base), também
+  a reposição pela Estrutura (a posse e o acesso sem cargo), os três atos no mesmo dia, a gravação que cai no meio, o lote que deixa de fora quem tem a
+  medida e a migração sobre dados antigos, rodada duas vezes (a renovação em lote da virada não conta como reposição): **58/58**; no código de antes, 43/57.
 - **O tempo da recusa não conta quem existe** (issue #213, 22/12/2026; sem migração), na mesma base `cenario-500`: o `e2e-500d-tempo-da-entrada.js`
   mede 100 recusas de cada caso (a matrícula que não existe, a senha errada, a pessoa sem senha e a bloqueada), sem e com o tempo mínimo da resposta
   (cerca de 2,5 minutos). Resultado de referência: **5/5**; sem o mínimo, medianas de 63,2 ms (não existe) e 72,4 a 77,2 ms (existe); com o mínimo de
@@ -508,6 +515,16 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   `E2E_RELOGIO=2027-01-15T15:00:00Z NODE_OPTIONS="--require <caminho>/relogio.js" bash rodar.sh roteiro ...`.
   O DEFAULT de uma tabela criada depois do `RELOGIO.fixar` (a migração que o roteiro aplica) também vai à `dbo.E2E_Agora()`: com o desvio
   escrito nele, a mudança seguinte do relógio o somava de novo (issue #181: +63 dias; a prova é o `e2e-181-relogio-no-banco.js`).
+- Data "deste ano" escrita no roteiro quebra em janeiro (issue #230): no `e2e-68` e no `e2e-400`, 10/01, 15/01, 20/01 e 01/02 ficavam no futuro: o
+  servidor recusa turma e matrícula futuras, e o mandato gravado direto no banco ainda não tinha começado. (Na posse pela tela é o contrário:
+  `validarPosse` recusa a data antes de hoje e aceita até o ano que vem.) Conte a partir de hoje (`E.diasAtras`) ou use 01/01. E o prazo escrito
+  vence: no `e2e-25`, "2026-12-01" passou a ser recusado pela data, e a prova da marcação e do lixo passava sem provar. Ainda têm posse fixa em
+  02/01 ou 05/01, e só falham com o relógio nos primeiros dias de janeiro: `e2e-401-estrutura-painel`, `e2e-401-estrutura-posse`,
+  `e2e-402-estrutura-termo` e `e2e-412-estrutura-igrejas`. No Seminário, o `e2e-66` para no meio e o `e2e-67` dá 11/12 em 15/01, pelas mesmas
+  10/01, 15/01 e 01/02 (o `e2e-64` também tem datas "deste ano" e não foi rodado). O `e2e-410-estrutura-agenda` dava 101/102 no fim do mês, de 4
+  ou de 5 domingos: a agenda valia desde 14 dias atrás e faltavam domingos no mês. Agora vale desde 35 dias atrás.
+- Base velha dá falha que parece defeito: o código de hoje lê a 414 e a 433, então o `e2e-402`, os `e2e-410`, os `e2e-412`, o `e2e-413`, o
+  `e2e-432` e o `e2e-434` rodam na `cenario-prod`, e não nas `cenario-402` a `cenario-433` (issue #230).
 - Roteiro que para no meio tem de sair com erro: o `fim()` dá o código pela contagem das falhas, então o `catch` conta a parada
   (`ok(false, "o roteiro parou no meio", e.message)`) antes do `fim()`. Sem isso o `e2e-216` parava na 7ª verificação e dizia "6/6 ok" com o
   código 0 (issue #181). E o roteiro aplica as migrações que o código de hoje lê e a base não tem, como o deploy (o `e2e-216` aplica a 213 a 215).

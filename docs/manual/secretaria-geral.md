@@ -1,6 +1,6 @@
 # Manual curto da Secretaria Geral
 
-Para a Secretaria Geral, no módulo **Membros**. Ele fala só do que é próprio da Geral; o resto da rotina está no
+Para a Secretaria Geral, no módulo **Membros** (os meses do batismo ficam em **Vida Eclesiástica**). Ele fala só do que é próprio da Geral; o resto da rotina está no
 [manual da secretaria da congregação](secretaria-da-congregacao.md). Os nomes e números dos exemplos são de mentira.
 
 ## Fichas repetidas: o aviso no sino e o desfazer
@@ -15,3 +15,17 @@ Para a Secretaria Geral, no módulo **Membros**. Ele fala só do que é próprio
   tela avisa antes do clique; cadastre de novo. Depois de desfazer, confira as duas fichas e ajuste à mão, se precisar.
 - **A data de admissão ao juntar:** se só uma das fichas tem a data, ela vai sozinha para a ficha que fica, e a
   secretaria junta normalmente. Se as duas têm datas diferentes, só a Geral junta e escolhe a data.
+
+## Os meses do batismo
+
+- **Onde:** em **Vida Eclesiástica › Consagrações**, no bloco **Turmas de Batismo**. Enquanto a Geral não mudar, valem
+  **maio e outubro**.
+- **Escolher os meses:** marque os meses e toque em **Gravar os meses**. Pode ser um ou vários; ao menos um. Valem para
+  todas as congregações, na hora, e para todos os anos, até a Geral mudar de novo.
+- **Quem muda:** só quem é da Geral e tem a permissão das consagrações. A congregação vê os meses e não muda.
+- **Ao marcar uma turma:** os meses que valem aparecem logo acima da data. Em outro mês, o sistema recusa e diz
+  quais são.
+- **Batismo já marcado continua valendo.** Mudar os meses não muda nem apaga nenhuma turma. Se houver uma turma aberta,
+  de hoje em diante, em outro mês, a tela da Geral avisa, com a data e o local. Exemplo: há um batismo marcado para 09/05/2027 e a Geral
+  escolhe março e novembro; o de maio continua marcado, e o aviso lembra dele.
+- **Fica registrado** na Auditoria quem mudou, quando, e os meses de antes e de depois.

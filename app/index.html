@@ -3012,8 +3012,18 @@
              em aba própria) porque usa a mesma permissão e é o mesmo tipo
              de processo ministerial das Consagrações. -->
         <h3>🕊️ Turmas de Batismo</h3>
-        <p class="subtitle">Ato centralizado no Campo — só maio e outubro, nunca em rio/represa (Art. 80 §1º e §3º).</p>
+        <p class="subtitle">Ato centralizado no Campo, nunca em rio/represa (Art. 80 §1º e §3º). Os meses, escolhidos pela Secretaria Geral: <span id="batismoMesesTexto">carregando</span>.</p>
+        <!-- #247 — a Geral escolhe os meses (consagracoes.js, mostrarMesesBatismo) -->
+        <form id="batismoMesesForm" data-on-submit="salvarMesesBatismoAcao" data-prevent="submit" hidden>
+          <fieldset class="com-cat">
+            <legend>Meses do batismo</legend>
+            <div id="batismoMesesOpcoes" class="com-canais"></div>
+            <div class="psc-acoes"><button class="btn-confirmar btn-secundario" type="submit">Gravar os meses</button></div>
+          </fieldset>
+        </form>
+        <div id="resultadoMesesBatismo" class="subtitle" role="status" aria-live="polite"></div>
         <form data-on-submit="salvarTurmaBatismoAcao" data-prevent="submit">
+          <label class="subtitle" for="turmaBatismoData">Data do batismo: só em <span id="turmaBatismoMeses">meses que a Secretaria Geral escolhe</span>.</label>
           <div class="barra-lista">
             <input type="date" id="turmaBatismoData" />
             <input type="text" id="turmaBatismoLocal" placeholder="Local (ex: Templo Sede)" style="min-width:220px;" />

@@ -165,14 +165,14 @@
               <button type="button" class="aviso" class:sel={marcado(a)} aria-current={marcado(a) ? "true" : undefined}
                 disabled={(a.acao.tela === "lembrar" && lembrando === a.acao.mandatoId) || (confirmando && pergunta(a))} onclick={() => fazer(a)}>
                 <span class="ic {a.tom}" aria-hidden="true"><Icone nome={a.icone} tam={17} traco={2} /></span>
-                <span class="txt"><strong>{a.titulo}</strong><small>{a.sub}</small>{#if pergunta(a)}<small class="depois" role="status">Toque de novo para confirmar. Confira antes se é mesmo a pessoa.</small>
+                <span class="txt" class:inteiro={a.chave.startsWith("confirmar:")}><strong>{a.titulo}</strong><small>{a.sub}</small>{#if pergunta(a)}<small class="depois" role="status">Toque de novo para confirmar. Confira antes se é mesmo a pessoa.</small>
                   {:else if a.depois}<small class="depois">{a.depois}</small>{/if}</span>
                 <span class="acao">{pergunta(a) ? (celular ? "Sim ›" : "Sim, confirmar ›") : celular ? "›" : `${a.acao.rotulo} ›`}</span>
               </button>
             {:else}
               <div class="aviso">
                 <span class="ic {a.tom}" aria-hidden="true"><Icone nome={a.icone} tam={17} traco={2} /></span>
-                <span class="txt"><strong>{a.titulo}</strong><small>{a.sub}</small>{#if a.depois}<small class="depois">{a.depois}</small>{/if}</span>
+                <span class="txt" class:inteiro={a.chave.startsWith("confirmar:")}><strong>{a.titulo}</strong><small>{a.sub}</small>{#if a.depois}<small class="depois">{a.depois}</small>{/if}</span>
                 {#if a.etiqueta}<Chip tom={TOM[a.etiqueta.tom]}>{diasCurto(a.etiqueta.texto)}</Chip>{/if}
               </div>
             {/if}
@@ -389,6 +389,8 @@
   .txt small { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* no celular, o título e a linha de baixo quebram em vez de cortar com "…" (#163: a 360 px, "o cargo do Marcos Teste ac…") */
   .txt small.depois { white-space: normal; }
+  /* o nome inteiro de quem se confirma */
+  .txt.inteiro strong, .txt.inteiro small { white-space: normal; overflow-wrap: anywhere; }
   .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .acao { font-size: 12.5px; font-weight: 700; color: var(--sv-link); white-space: nowrap; }
   .celular .acao { font-size: 16px; }

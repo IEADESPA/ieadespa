@@ -491,6 +491,14 @@ Cada versão parte da base da anterior (`BASE=...`):
   antigo) e uma à outra, juntadas antes da 191; a 191 duas vezes; o desfazer funciona, os vínculos voltam como eram, a linha que a própria pessoa
   ligou volta escondida e a da secretaria à vista, e o "Meus vínculos" da ficha que voltou mostra só a da secretaria; o controle: a junção feita e
   desfeita depois da 191 devolve a marca que tinha. Resultado de referência (15/12/2026): **18/18**; sem a correção, 12/18 (o erro do NULL).
+- **O cargo posto na Estrutura vale nas listas da congregação** (issue #238, 22/12/2026; sem migração), base `cenario-prod` (com a 218, que o
+  roteiro aplica): o `e2e-238-cargos-nas-listas.js` põe os cargos **só pela Estrutura**, pelas rotas, e confere cada leitor de
+  `shared/quemTemOCargo.js`: a lista, a entrega, a devolução e o papel na folha do bloco; o pré-cadastro lançado pela liderança; o aviso de
+  transferência; as assinaturas do mural; o dirigente na lista, no catálogo e no site (os mesmos campos de antes, só o nome). Os negativos:
+  quem está nos dois cadastros (uma vez), o termo por aceitar, o mandato que não começou, venceu ou foi trocado, a medida cautelar, a licença,
+  menos de 90 dias, fora do rol ativo e a outra congregação. E o papel antigo que só começa com
+  "Secretári" (o dos jovens, o das reuniões), que não some, e a linha dada de novo depois da saída, que conta. Resultado de referência:
+  **72/72**; na versão anterior à função, 25 de 69 (parte delas em cadeia: o bloco que não saiu).
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

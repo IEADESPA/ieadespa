@@ -71,4 +71,7 @@
 | 22/12/2026 | #205 | Os 12 roteiros de teste (PR #208), na produção | 3,0 | ~1,2 | −1,8 |
 | 22/12/2026 | #182 | O logotipo do site com a leitura fácil (PR #236), na produção | 1,5 | ~1,0 | −0,5 |
 | 22/12/2026 | #196, #204 | Os restos do sistema antigo na Estrutura e os nomes no celular (PR #229), na produção | — | ~1,0 | — |
+| 22/12/2026 | #230 | Os roteiros de janeiro (PR #250), pronto; espera o OK | 1,5 | ~2,7 | +1,2 |
+| 22/12/2026 | — | A coordenação: 7 PRs à produção (#209, #219, #192, #220, #208, #236, #229), as respostas da r40 e da r41, até 10 agentes (6 é o teto do computador), os portões, o ensaio do lançamento e as issues #235 a #260 | — | ~8,0 | — |
+| 22/12/2026 | #247 | A Geral escolhe os meses do batismo (migração 227), com os menores do portão | 3,0 | ~0,8 | −2,2 |
 | 22/12/2026 | #235 | O aviso no sino dos pedidos de mudança e a resposta a quem pediu (migração 228), pronto para o portão; depende do PR #231 | 1,0 | ~0,5 | −0,5 |

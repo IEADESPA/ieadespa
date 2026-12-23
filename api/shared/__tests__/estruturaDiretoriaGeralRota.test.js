@@ -148,6 +148,16 @@ describe("confirmar o cargo da Geral que já existia (POST estrutura/confirmar/{
     expect(mockConsultas.some((c) => RX.test(c.sql))).toBe(false);
     expect(confirmacoes()).toEqual([]);
   });
+  test("as duas permissões em concessões separadas não bastam: 403 sem ler o mandato", async () => {
+    quando(RX, [antigo()]);
+    const uma = (permissoes, nivel) => ({ permissoes, nivel, escopoCongregacoes: nivel === "GLOBAL" ? "TODAS" : ["Monte Sião"], escopoExtensaoNome: null, departamentoId: null });
+    for (const [doEstrutura, dasPermissoes] of [["GLOBAL", "AREA"], ["AREA", "GLOBAL"]]) {
+      const r = await confirmar(token([], { concessoes: [uma(["estrutura"], doEstrutura), uma(["permissoes"], dasPermissoes)] }));
+      expect([r.status, r.body.mensagem]).toEqual([403, SO_COM_PERMISSOES]);
+    }
+    expect(mockConsultas.some((c) => RX.test(c.sql))).toBe(false);
+    expect(confirmacoes()).toEqual([]);
+  });
   test("o id malformado é 400 sem ir ao banco; o que não existe, 404", async () => {
     for (const id of ["abc", "0", "-1", "1;DROP", "99999999999"]) expect((await confirmar(AS_DUAS(), id)).status).toBe(400);
     expect(mockConsultas).toHaveLength(0);

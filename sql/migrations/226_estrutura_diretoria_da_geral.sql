@@ -9,7 +9,8 @@
 --
 -- O NOME DO PAPEL É ÚNICO, seja qual for o nível (UX_Papeis_Nome, migração 130). Se o nome de um papel destes cargos já for de um papel de outro nível, ele fica
 -- como está e o da Geral nasce com o nome seguido de " (Geral)": o Presidente, o Secretário Geral e o Tesoureiro, com as permissões do papel de mesmo nome; os
--- três novos, com as de partida. O código procura o nome exato e, na falta dele, o "(Geral)".
+-- três novos, com as de partida. O código procura o nome exato e, na falta dele, o "(Geral)". Se um dos três primeiros não existir em nível nenhum, não há de
+-- onde copiar: ele não nasce vazio aqui, e a posse do cargo é recusada, com o motivo, até o papel voltar.
 --
 -- A CONFIRMAÇÃO: o cargo da Geral dá o acesso da Geral, então cada mandato guarda quem o confirmou (EstruturaAcessosConfirmados). O posto pela tela já nasce
 -- confirmado por quem o pôs; o que já existia antes espera a confirmação de quem dá os acessos, no painel da Estrutura. Sem ela, nem o acesso nem a cadeira. A
@@ -60,7 +61,8 @@ FROM (VALUES
     (N'Conselho Fiscal', 0, N'conselho_fiscal'),
     (N'Suplente do Conselho Fiscal', 0, NULL)
 ) AS v(Nome, CopiaDoMesmoNome, Permissoes)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.Papeis p WHERE (p.Nome = v.Nome AND p.Nivel = N'GLOBAL') OR p.Nome = v.Nome + N' (Geral)');
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Papeis p WHERE (p.Nome = v.Nome AND p.Nivel = N'GLOBAL') OR p.Nome = v.Nome + N' (Geral)')
+  AND (v.CopiaDoMesmoNome = 0 OR EXISTS (SELECT 1 FROM dbo.Papeis x WHERE x.Nome = v.Nome));
 GO
 
 IF OBJECT_ID(N'dbo.EstruturaAcessosConfirmados', N'U') IS NULL

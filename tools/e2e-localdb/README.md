@@ -496,7 +496,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   parente, três corridas de duas posses, o fim do cargo, os avisos do sino e a trava do último administrador; e, em 30 e 31/12, quem começa em 01/01 nas telas (#255) e os termos do ano que vem nas listas (#256).
   Resultado de referência (22/12/2026): **104/104**. O `e2e-226b-diretoria-confirmar.js` (23/12/2026, mesma base) prova o papel de cada cargo da Geral quando o nome
   já é de um papel de outro nível, a confirmação do cargo que já estava no banco (quem confirma, quem não, e o que muda), a cadeira só de quem está ativo e tem 90
-  dias de membro, a posse e a cadeira em Órgãos no mesmo instante e os cargos vagos com o próximo escolhido. E quem assina os termos de posse e abre os de todos (o Presidente e o Secretário Geral confirmados), nas quatro rotas. Referência: **41/41**.
+  dias de membro, a posse e a cadeira em Órgãos no mesmo instante e os cargos vagos com o próximo escolhido. E quem assina os termos de posse e abre os de todos (o Presidente e o Secretário Geral confirmados), nas quatro rotas. E o que não se
+  confirma (as permissões em concessões separadas, o cargo vencido, o encerrado e o de congregação), três corridas de duas confirmações, e o papel antigo que falta: a 226 não o
+  cria vazio. Referência: **47/47**. Desde então, os roteiros 402 e 412-guardados confirmam os cargos da Geral que gravam direto no banco.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

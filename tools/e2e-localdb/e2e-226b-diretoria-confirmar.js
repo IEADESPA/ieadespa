@@ -2,6 +2,7 @@
 // ocupante da cadeira, contra o SQL Server de verdade e pelas rotas de verdade. Dados de mentira ("... E2E226B", matrículas 997600 a 997699). Prova:
 //   1. a migração 226 com cada um dos 6 papéis já existindo noutro nível, ou renomeado: roda duas vezes, não mexe no papel que existe, e o cargo tem o seu;
 //   2. o mandato que já estava no banco: sem acesso, sem cadeira, sem chave na entrada e sem sino até a confirmação; quem confirma, quem não confirma, e o depois;
+//      e o que não se confirma: as permissões em concessões separadas, o vencido, o encerrado, o de congregação, e duas confirmações no mesmo instante;
 //   3. a cadeira só conta quem teria o acesso: ativo no rol e com 90 dias de membro;
 //   4. a posse na Estrutura e a cadeira em Órgãos no mesmo instante (processos separados): a mesma pessoa nunca fica nas duas;
 //   5. os termos de posse: o Presidente e o Secretário Geral assinam e abrem os de todos só com o cargo confirmado, nas quatro rotas;
@@ -18,7 +19,7 @@ const A = (f) => require(path.join(API, f));
 require.cache[require.resolve(path.join(API, "shared/notificacaoEmail.js"))] = { id: "x", loaded: true, exports: { enviarEmailNotificacao: async () => true, enviarEmailComunicado: async () => ({ ok: false }) } };
 const { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS } = A("shared/cargosDaGeral.js");
 
-const NOMES = ["adm", "adm2", "pres", "tes", "cons", "vice", "novato", "inativo", "outro", "depois", "c1", "c2", "c3", "c4", "irmaoDoTes", "sec", "titular"];
+const NOMES = ["adm", "adm2", "pres", "tes", "cons", "vice", "novato", "inativo", "outro", "depois", "c1", "c2", "c3", "c4", "irmaoDoTes", "sec", "titular", "adm3", "vencido", "encerrado"];
 const M = Object.fromEntries(NOMES.map((k, i) => [k, 997600 + i]));
 const SENHA = "Senha do roteiro duzentos e 26 b";
 let ip = 0;
@@ -80,6 +81,15 @@ async function papeis() {
   const comPapel = await por("1º Titular do Conselho Fiscal", "cons");
   ok(comPapel.status === 201 && (await permissoesDe("cons")).includes("conselho_fiscal"), "depois da migração seguinte o papel volta a existir, e a posse passa", res(comPapel));
   await encerrarTudo();
+  // os três que já existiam (as permissões são as que a Geral deu) a 226 não inventa: sem o de mesmo nome para copiar, o papel não nasce vazio e a posse segue recusada
+  for (const [papel, doCargo, k] of [["Presidente", "Presidente", "pres"], ["Secretário Geral", "Secretário Geral", "sec"], ["Tesoureiro", "Tesoureiro Geral", "tes"]]) {
+    await q("UPDATE Papeis SET Nome = N'Com outro nome E2E226B' WHERE Nome = @p", { p: papel });
+    await L.aplicarMigracao(226); await L.aplicarMigracao(226);
+    const nasceu = await daGeral(papel), r = await por(doCargo, k);
+    ok(!nasceu.length && r.status === 409 && /não está em Permissões/.test((r.body || {}).mensagem || ""), `"${papel}" com outro nome: a 226 não cria o papel sem permissões, e a posse é recusada`, [nasceu, res(r)]);
+    await encerrarTudo();
+    await q("DELETE FROM Papeis WHERE Nome = @g; UPDATE Papeis SET Nome = @p WHERE Nome = N'Com outro nome E2E226B'", { p: papel, g: `${papel} (Geral)` });
+  }
 }
 
 async function confirmacao() {
@@ -126,6 +136,34 @@ async function confirmacao() {
   await q("INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio) VALUES (@o, @m, N'FUNCAO', N'TITULAR_2', '2027-01-01')", { o: await org("CONSELHO_FISCAL"), m: M.vice });
   const acumula = await confirmar(idV);
   ok(acumula.status === 409 && /acumula/.test(acumula.body.mensagem), "quem está no Conselho Fiscal em Órgãos não é confirmado na Diretoria", res(acumula));
+  await encerrarTudo();
+}
+
+async function naoSeConfirma() {
+  console.log("== 2b. o que não se confirma, e duas confirmações no mesmo instante ==");
+  const idP = await antigo("Presidente", "pres"), idT = await antigo("Tesoureiro Geral", "tes"), idC = await antigo("1º Titular do Conselho Fiscal", "cons");
+  // "estrutura" e "permissoes" têm de vir na MESMA concessão da Geral
+  const concessao = (permissoes, nivel) => ({ permissoes, nivel, escopoCongregacoes: nivel === "GLOBAL" ? "TODAS" : ["Vila Nova E2E226B"], escopoExtensaoNome: null, departamentoId: null });
+  const com = (...concessoes) => L.sessao(M.adm3, { via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, concessoes });
+  const separadas = [await confirmar(idP, com(concessao(["estrutura"], "GLOBAL"), concessao(["permissoes"], "AREA"))), await confirmar(idP, com(concessao(["estrutura"], "AREA"), concessao(["permissoes"], "GLOBAL"))),
+    await confirmar(idP, com(concessao(["estrutura", "permissoes"], "AREA")))];
+  ok(separadas.every((r) => r.status === 403), "a Estrutura e as Permissões em concessões separadas, ou as duas só na área: 403", separadas.map(res));
+  const idV = await antigo("2º Tesoureiro Geral", "vencido", "2026-01-01", "2026-12-31"), idE = await antigo("3º Secretário Geral", "encerrado");
+  await q("UPDATE EstruturaMandatos SET EncerradoEm = '2027-02-01', Motivo = N'SAIDA_DO_ROL' WHERE MandatoId = @id", { id: idE });
+  const idL = await escalar(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim) OUTPUT INSERTED.MandatoId
+    SELECT c.CargoId, 1, N'CONGREGACAO', g.CongregacaoId, @m, '2027-01-01', '2027-12-31' FROM EstruturaCargos c CROSS JOIN Congregacoes g WHERE c.Nivel = N'CONGREGACAO' AND c.Nome = N'Tesoureiro' AND g.Nome = N'Vila Nova E2E226B'`, { m: M.outro });
+  const rs = [await confirmar(idV), await confirmar(idE), await confirmar(idL)];
+  const linhas = await escalar("SELECT COUNT(*) FROM EstruturaAcessosConfirmados WHERE MandatoId IN (@p, @v, @e, @l)", { p: idP, v: idV, e: idE, l: idL });
+  ok(rs.every((r) => r.status === 404) && linhas === 0, "o mandato vencido, o encerrado e o de congregação: 404, e nenhum fica confirmado", [rs.map(res), linhas]);
+  await q("UPDATE EstruturaMandatos SET EncerradoEm = '2027-02-03', Motivo = N'SAIDA_DO_ROL' WHERE MandatoId = @id", { id: idL });
+  // duas pessoas da Geral confirmam o MESMO cargo, em processos separados
+  const placar = [];
+  for (const id of [idP, idT, idC]) {
+    const t0 = Date.now() + 9000, uma = (quem) => processo({ handler: "estrutura", acao: "confirmar", id: String(id), metodo: "POST", t0, corpo: {}, token: { tipo: "GERAL", membroId: M[quem], permissoes: ["estrutura", "permissoes", "pessoas"] } });
+    const status = (await Promise.all([uma("adm"), uma("adm3")])).map((r) => r.status).sort().join();
+    placar.push([status, await escalar("SELECT COUNT(*) FROM EstruturaAcessosConfirmados WHERE MandatoId = @id", { id }), await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaAcessosConfirmados' AND RegistroId = @id", { id })].join(" "));
+  }
+  ok(placar.every((x) => x === "200,409 1 1"), "em 3 corridas de duas confirmações: uma passa, a outra recebe 409, uma linha e um registro na trilha", placar);
   await encerrarTudo();
 }
 
@@ -224,7 +262,7 @@ async function principal() {
   await q("UPDATE Lideranca SET AtivoAte = '2020-01-01'");
   await encerrarTudo();
   ok(CARGOS_DA_GERAL.length === 16 && PAPEIS_DOS_CARGOS.length === 6, "16 cargos, 6 papéis");
-  for (const parte of [papeis, confirmacao, cadeira, juntas, termos, vagos]) {
+  for (const parte of [papeis, confirmacao, naoSeConfirma, cadeira, juntas, termos, vagos]) {
     // uma parte que quebra não esconde as outras: conta como falha e segue
     try { await parte(); } catch (e) { ok(false, `a parte "${parte.name}" quebrou`, String(e && e.stack).slice(0, 500)); await encerrarTudo(); }
   }

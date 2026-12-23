@@ -68,7 +68,7 @@ function proximoNoCargo(doLugar, atual, hoje) {
   if (!m) return null;
   const nome = nomeComTitulo(m.nome, m.cargoMinisterial);
   const dia = `${dataCurta(m.inicio)}/${m.inicio.slice(0, 4)}`;
-  return { nome, inicio: m.inicio, texto: atual && atual.membroId === m.membroId ? `continua a partir de ${dia}` : `${nome} começa em ${dia}` };
+  return { mandatoId: m.mandatoId ?? null, membroId: m.membroId, nome, inicio: m.inicio, texto: atual && atual.membroId === m.membroId ? `continua a partir de ${dia}` : `${nome} começa em ${dia}` };
 }
 
 // A diretoria: uma linha por cargo e posição (na ordem da lista), com quem está hoje ou o vago (desde quando e quem saiu) e, se já houver, quem começa depois.
@@ -266,6 +266,13 @@ function validarPosse(corpo, hoje) {
 // acesso pelo cargo não existe na Geral); vale de hoje até a data marcada, no máximo 31/12 do ano de hoje; o motivo fica guardado (de 10 a 500 letras, com
 // os espaços juntados). O perfil (um cargo da lista, do nível do lugar), o lugar e a pessoa de verdade são conferidos no banco (shared/estruturaSemCargoDb.js).
 const MOTIVO_MINIMO = 10, MOTIVO_MAXIMO = 500;
+// o motivo escrito (aqui e no "Tirar do cargo", #271): { motivo } ou { erro }
+function lerMotivo(texto) {
+  const motivo = typeof texto === "string" ? texto.trim().split(/\s+/).join(" ") : "";
+  if (motivo.length < MOTIVO_MINIMO) return { erro: "Escreva o motivo (fica guardado)." };
+  if (motivo.length > MOTIVO_MAXIMO) return { erro: `O motivo passa de ${MOTIVO_MAXIMO} letras.` };
+  return { motivo };
+}
 function validarSemCargo(corpo, hoje) {
   if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return { erro: "Pedido inválido." };
   const membroId = idPositivo(corpo.membroId);
@@ -278,9 +285,8 @@ function validarSemCargo(corpo, hoje) {
   const fim = typeof corpo.fim === "string" ? corpo.fim : "";
   const ano = String(hoje).slice(0, 4);
   if (!dataValida(fim) || fim < hoje || fim > `${ano}-12-31`) return { erro: `"Até" precisa ser de hoje a 31/12/${ano}.` };
-  const motivo = typeof corpo.motivo === "string" ? corpo.motivo.trim().split(/\s+/).join(" ") : "";
-  if (motivo.length < MOTIVO_MINIMO) return { erro: "Escreva o motivo (fica guardado)." };
-  if (motivo.length > MOTIVO_MAXIMO) return { erro: `O motivo passa de ${MOTIVO_MAXIMO} letras.` };
+  const { motivo, erro } = lerMotivo(corpo.motivo);
+  if (erro) return { erro };
   return { membroId, perfilCargoId, lugarTipo: l.lugarTipo, lugarId: l.lugarId, fim, motivo };
 }
 
@@ -294,5 +300,18 @@ function marcarQuemPreenche(diretoria, cargos, concessoes, nivelDoCargo, congreg
     : l)) };
 }
 
-module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
+// O "Tirar ›" da ficha (#271): em cada linha com alguém, e no próximo já posto, `podeTirar` quando quem vê põe aquele cargo e não é ele mesmo quem está nele
+// (`quemVe`: a matrícula). O servidor confere de novo ao tirar (shared/estruturaTirarDb.js).
+function marcarQuemTira(diretoria, cargos, concessoes, nivelDoCargo, congregacoesDoLugar, quemVe) {
+  const nomes = new Map((cargos || []).map((c) => [c.cargoId, c.nome]));
+  const semDirigente = nivelDoCargo === "CONGREGACAO" && diretoria.linhas.some((l) => l.vago && nomes.get(l.cargoId) === CARGO_DIRIGENTE);
+  const marcar = (x, cargo) => (x.membroId != null && !poeASiMesmo({ membroId: quemVe }, x.membroId)
+    && podePor(concessoes, { nivelDoCargo, cargo, congregacoesDoLugar, semDirigente }) ? { ...x, podeTirar: true } : x);
+  return { ...diretoria, linhas: diretoria.linhas.map((l) => {
+    const linha = marcar(l, nomes.get(l.cargoId));
+    return linha.proximo ? { ...linha, proximo: marcar(linha.proximo, nomes.get(l.cargoId)) } : linha;
+  }) };
+}
+
+module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, marcarQuemTira, lerMotivo, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
   podePor, concessoesQuePoem, congregacoesQueVe, recusaDeOutraCongregacao, NINGUEM_SE_POE, poeASiMesmo, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };

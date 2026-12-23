@@ -51,6 +51,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   tem as Permissões da Geral e os perfis só para ler, com o papel de onde vem o acesso.
 - `confirmar` (#242, também a 1280 px): o cargo da Geral que já existia, no painel: o "Confirmar" em dois toques (o 1º só pergunta), o pedido que sai uma vez
   só, quem não dá os acessos (só o aviso, sem o botão) e o "espera a confirmação" em Perfis de acesso.
+- `tirar` (#271, também a 1280 px): o "Tirar ›" da diretoria (quem está e quem vai começar), de "Quem tem este cargo" e do aviso do painel; o motivo, a
+  pergunta, o pedido que sai uma vez só, a recusa do servidor com o motivo guardado na tela, e quem não pode não vê o botão.
 - `resto`: os meus termos de posse (a tela da Minha vida, montada pelo mesmo `montarMeuAcesso` da casca); "A área" da ficha da
   área; "O que vai acontecer" da área nova; o painel dos três níveis sem corte; a prévia dos próximos meses dos domingos.
 - `inventario` (o que o portão do PR #190 achou a mais): a virada do ano (o 4º número e "O que vai acontecer"); o painel de

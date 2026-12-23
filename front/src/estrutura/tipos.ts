@@ -24,7 +24,9 @@ export interface Inicio {
 }
 
 /** #255: quem já foi posto e ainda não começou ("Pr. Abel Nogueira começa em 01/01/2027"); só na linha que tem */
-export interface ProximoNoCargo { readonly nome: string; readonly inicio: string; readonly texto: string }
+export interface ProximoNoCargo { readonly nome: string; readonly inicio: string; readonly texto: string;
+  /** #271: o mandato que ainda vai começar e se quem vê pode tirá-lo (só na ficha da congregação e da área) */
+  readonly mandatoId?: number | null; readonly podeTirar?: boolean }
 export interface LinhaDiretoria {
   readonly cargoId: number;
   readonly posicao: number;
@@ -38,6 +40,9 @@ export interface LinhaDiretoria {
   readonly quemSaiu?: string | null;
   /** só nas linhas vagas: quem vê pode pôr alguém neste cargo (o "Preencher ›") */
   readonly podePreencher?: boolean;
+  /** #271, nas ocupadas: o mandato de quem está e se quem vê pode tirá-lo (o "Tirar ›") */
+  readonly mandatoId?: number | null;
+  readonly podeTirar?: boolean;
   readonly proximo?: ProximoNoCargo;
 }
 export interface Diretoria { readonly linhas: readonly LinhaDiretoria[]; readonly vagos: number }
@@ -212,6 +217,8 @@ export type AcaoDoAviso =
   /** a Geral, em dezembro: "A diretoria geral de AAAA · Montar ›" abre a virada do executivo (r33-posse "virada") */
   | { readonly rotulo: string; readonly tela: "virada" };
 export interface AvisoDoPainel {
+  /** #271: o cargo que espera a confirmação também se tira daqui (o mandato), quando quem vê pode */
+  readonly tirar?: number;
   readonly chave: string;
   readonly icone: string;
   readonly tom: Tom;
@@ -502,7 +509,9 @@ export interface PerfisDosCargos { readonly hoje: string; readonly grupos: reado
     `espera`: o cargo da Geral que ainda espera a confirmação de quem dá os acessos */
 export interface QuemTemOCargo {
   readonly cargo: { readonly cargoId: number; readonly nome: string };
-  readonly pessoas: readonly { readonly mandatoId: number; readonly nome: string; readonly rotulo: string; readonly lugar: string; readonly numero: number | null; readonly valendo: boolean | null; readonly espera?: true }[];
+  readonly pessoas: readonly { readonly mandatoId: number; readonly nome: string; readonly rotulo: string; readonly lugar: string; readonly numero: number | null; readonly valendo: boolean | null; readonly espera?: true;
+    /** #271: quem foi posto e ainda não começou (o dia), e se quem vê pode tirar */
+    readonly comeca?: string; readonly podeTirar?: true }[];
 }
 /** POST /api/estrutura/perfis/{cargoId} */
 export interface PerfilSalvo { readonly mudou: boolean; readonly sessoesEncerradas: number; readonly cargo: PerfilDoCargo }
@@ -547,6 +556,11 @@ export interface AcessosDaArea {
 export type AcessosDosCargos = AcessosDaCongregacao | AcessosDaArea;
 export interface Lembrado { readonly criada: boolean; readonly nome: string }
 /** POST /api/estrutura/confirmar/{mandatoId} (#242) */
+/** #271, "Tirar do cargo": GET e POST /api/estrutura/tirar/{mandatoId} */
+export interface TelaDoTirar { readonly hoje: string; readonly mandatoId: number; readonly pessoa: string; readonly rotulo: string; readonly situacao: string;
+  readonly lugar: { readonly tipo: "CONGREGACAO" | "AREA" | "GLOBAL"; readonly id: number | null; readonly nome: string };
+  readonly vai: readonly { readonly icone: string; readonly forte: string; readonly texto: string }[] }
+export interface TiradoDoCargo { readonly mandatoId: number; readonly rotulo: string; readonly lugar: string; readonly nome: string }
 export interface CargoConfirmado { readonly mandatoId: number; readonly rotulo: string; readonly nome: string; readonly inicio: string; readonly fim: string }
 
 /** o acesso sem cargo, a exceção (r36-varios "dar"; só a Geral): GET /api/estrutura/sem-cargo */

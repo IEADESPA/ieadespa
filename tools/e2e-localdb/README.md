@@ -514,6 +514,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   confirma (as permissões em concessões separadas, o cargo vencido, o encerrado e o de congregação), três corridas de duas confirmações, e o papel antigo que falta: a 226 não o
   cria vazio. Referência: **47/47**. Desde então, os roteiros 402 e 412-guardados confirmam os cargos da Geral que gravam direto no banco.
 
+- **Tirar do cargo** (#271, 23/12/2026; sem migração). O `e2e-271-tirar-do-cargo.js` (base `cenario-242`, com o relógio em 30/12/2026) prova: quem foi posto por engano na Geral
+  sai, com o acesso, a cadeira e a sessão, e o certo entra no mesmo dia; o cargo de 01/01; o que espera a confirmação de quem não pode ser confirmado; a congregação e a área (quem
+  põe, tira; o termo aceito fica); quem não tira, o lixo e o mesmo 404 para o que existe e o que não existe; e, em processos separados, dois tirando a mesma pessoa e os dois
+  últimos que administram os acessos tirando um ao outro. Referência: **34/34**.
+
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 
 **Banco compartilhado:** quando dois trabalhos rodam ao mesmo tempo na mesma máquina, o LocalDB (e o banco `ieadespa_local`) é UM só. Pegue a trava antes de restaurar, migrar ou

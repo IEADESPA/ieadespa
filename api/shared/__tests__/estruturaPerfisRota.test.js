@@ -9,7 +9,7 @@ jest.mock("../estruturaPerfisDb", () => ({
   perfis: jest.fn(async () => ({ grupos: [{ nivel: "CONGREGACAO", cargos: [{ cargoId: 4, nome: "Tesoureiro", modulos: ["financeiro"], pessoas: 82 }] }] })),
   salvarPerfil: jest.fn(async (pool, visao, cargoId) => (cargoId === 404 ? { erro: { status: 404, body: { sucesso: false, mensagem: "Cargo não encontrado." } } }
     : { status: 200, body: { sucesso: true, cargo: { cargoId, modulos: ["financeiro"] }, sessoesEncerradas: 3 } })),
-  quemTem: jest.fn(async (pool, cargoId) => (cargoId === 404 ? null : { cargo: { cargoId, nome: "Tesoureiro" }, pessoas: [{ nome: "Sueli Rocha" }] }))
+  quemTem: jest.fn(async (pool, visao, cargoId) => (cargoId === 404 ? null : { cargo: { cargoId, nome: "Tesoureiro" }, pessoas: [{ nome: "Sueli Rocha" }] }))
 }));
 
 const auth = require("../auth");

@@ -1,10 +1,10 @@
 # Manual do Financeiro (1ª e 2ª levas)
 
 Para quem cuida do dinheiro da igreja no sistema novo: a tesouraria da congregação, a área, a Tesouraria Geral, o
-Conselho Fiscal, a Secretaria Geral e o membro que dá o dízimo por Pix. O Financeiro novo vai ao ar em dezembro de 2026
-e começa a valer no lançamento de **01/01/2027**; a 2ª leva (o rateio, o tesouro, o fechamento pelo Conselho Fiscal, os
-relatórios, o contador e Minhas contribuições) vai ao ar antes de 01/01. O manual fala só do que já está construído; o que ainda não está no
-sistema aparece como "ainda não". Os nomes, os números e os valores dos exemplos são de mentira.
+Conselho Fiscal, a Secretaria Geral e o membro que dá o dízimo por Pix. O Financeiro novo já está no ar
+e começa a valer no lançamento de **01/01/2027**. A 2ª leva (o rateio, o tesouro, o fechamento pelo Conselho Fiscal, os
+relatórios, o contador e Minhas contribuições) também já está no ar. O manual fala só do que já está
+construído; o que ainda não está no sistema aparece como "ainda não". Os nomes, os números e os valores dos exemplos são de mentira.
 
 **A tesouraria da congregação** tem o caminho do mês, do culto ao recibo, no [manual curto da tesouraria da
 congregação](../tesouraria-da-congregacao.md), e o passo a passo com os controles no POP de

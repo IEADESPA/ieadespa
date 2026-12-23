@@ -4,7 +4,7 @@
 // novo de 03/12/2026, ou a do cargo de antes, que a passagem aceita), papel do nível geral
 // (GestaoLideranca só aceita o geral) e sem a recertificação da permissão vencida (o login a tira da sessão). Usado pela medida cautelar e pelo cadastro.
 // Conta também quem administra só pelo cargo da Geral posto na Estrutura (#242), enquanto o mandato vale.
-const { MANDATOS_COM_PAPEL } = require("./cargosDaGeral");
+const { COM_OS_CARGOS, MANDATOS_COM_PAPEL } = require("./cargosDaGeral");
 
 const SEM_RECERTIFICACAO_VENCIDA = (membro) => `NOT EXISTS (SELECT 1 FROM RecertificacoesAcesso r
                     WHERE r.MembroId = ${membro} AND r.Permissao = N'permissoes' AND r.Status = 'EXPIRADA'
@@ -21,7 +21,7 @@ const PODE_ADMINISTRAR = `
     AND (',' + REPLACE(p.Permissoes, ' ', '') + ',') LIKE '%,permissoes,%'
     AND ${SEM_RECERTIFICACAO_VENCIDA("l.MembroId")}`;
 // quem administra só pelo mandato (quem já administra por Permissões está na conta de cima)
-const ADMINISTRAM_PELO_MANDATO = `IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
+const ADMINISTRAM_PELO_MANDATO = `${COM_OS_CARGOS}
   SELECT DISTINCT em.MembroId ${MANDATOS_COM_PAPEL}
     AND (',' + REPLACE(p.Permissoes, ' ', '') + ',') LIKE '%,permissoes,%'
     AND EXISTS (SELECT 1 FROM SenhasPessoa s WHERE s.MembroId = em.MembroId AND s.Provisoria = 0)

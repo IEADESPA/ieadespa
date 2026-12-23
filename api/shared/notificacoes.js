@@ -4,7 +4,7 @@
 // e pela Function que o usuário lê (Notificacoes) e configura (GestaoNotificacaoRegras).
 const { sql } = require("./db");
 const { hojeBrasilia } = require("./dataBrasilia");
-const { MANDATOS_COM_PAPEL } = require("./cargosDaGeral");
+const { COM_OS_CARGOS, MANDATOS_COM_PAPEL } = require("./cargosDaGeral");
 const { tempoDeMembro } = require("./estrutura");
 
 const RECERTIFICACAO_EM_DIA = (membro) => `NOT EXISTS (SELECT 1 FROM RecertificacoesAcesso r
@@ -15,7 +15,7 @@ const RECERTIFICACAO_EM_DIA = (membro) => `NOT EXISTS (SELECT 1 FROM Recertifica
 // 90 dias de membro e a recertificação em dia.
 async function pelosCargosDaGeral(pool, permissao, hoje) {
   const r = await pool.request().input("permissao", sql.NVarChar(60), `%,${permissao},%`).input("permissaoNome", sql.NVarChar(60), permissao).input("hoje", sql.Date, hoje)
-    .query(`IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
+    .query(`${COM_OS_CARGOS}
     SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome, m.Email AS email, m.DataAdmissao AS admissao ${MANDATOS_COM_PAPEL}
       AND (',' + REPLACE(p.Permissoes, ' ', '') + ',') LIKE @permissao
       AND ${RECERTIFICACAO_EM_DIA("em.MembroId")}`);

@@ -14,7 +14,7 @@ async function destinatarios(pool, alvoMembroId) {
   const presidente = await require("./criseSegurancaDb").presidenteAtual(pool);
   if (presidente && Number(presidente.membroId) !== Number(alvoMembroId)) return [presidente.membroId];
   const daEstrutura = (await cargosDaGeral.ocupantes(() => pool.request(), { orgao: cargosDaGeral.DIRETORIA }))
-    .filter((x) => x.ativo && /^VICE_/.test(x.cadeira) && x.membroId !== Number(alvoMembroId));
+    .filter((x) => /^VICE_/.test(x.cadeira) && x.membroId !== Number(alvoMembroId));
   const emOrgaos = (await pool.request().input("alvo", sql.Int, alvoMembroId).query(`SELECT TOP 1 a.MembroId, a.CargoOuFuncao FROM Assentos a
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
     WHERE a.DataFim IS NULL AND a.CargoOuFuncao IN (${VICES}) AND m.Status = 'ATIVO' AND a.MembroId <> @alvo

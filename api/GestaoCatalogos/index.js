@@ -12,7 +12,7 @@ const { getPool, sql } = require("../shared/db");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { violouUnicidade, comConflito } = require("../shared/violacaoUnica");
 const { acessoVigente } = require("../shared/dataBrasilia");
-const { PAPEIS_DOS_CARGOS } = require("../shared/cargosDaGeral");
+const { PAPEIS_RESERVADOS } = require("../shared/cargosDaGeral");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
 const LEITURA_SO_COM_LOGIN = new Set(["categoriasEntrada"]);
@@ -199,7 +199,7 @@ const CATALOGOS = {
     // Presidente de hoje, o Reitor, a sucessão dos canais e os cargos da Geral (#242, shared/cargosDaGeral.js). Renomear um deles tiraria as pessoas dessas contas sem aviso; as permissões continuam editáveis.
     conferirEscrita: async (pool, dados, id) => {
       const RESERVADOS = ["Pastor Distrital", "Interventor Distrital", "Presidente", "Secretário Geral", "Dirigente de Congregação", "Pastor de Área", "Superintendente Regional",
-        "Vice-Presidente de Quadrante", "Secretário de Missões", "Líder Geral de Departamento/Secretaria", "Reitor da AFM", "Tesoureiro de Distrito", ...PAPEIS_DOS_CARGOS];
+        "Vice-Presidente de Quadrante", "Secretário de Missões", "Líder Geral de Departamento/Secretaria", "Reitor da AFM", "Tesoureiro de Distrito", ...PAPEIS_RESERVADOS];
       const chave = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
       const reservado = (t) => RESERVADOS.some((r) => chave(r) === chave(t));
       const atual = id ? (await pool.request().input("id", sql.Int, id).query(`SELECT Nome, Nivel FROM Papeis WHERE PapelId = @id`)).recordset[0] : null;
@@ -217,7 +217,7 @@ const CATALOGOS = {
       const r = await pool.request().input("id", sql.Int, id).query(`SELECT Nome, (SELECT COUNT(*) FROM Lideranca WHERE PapelId = @id) AS Usos FROM Papeis WHERE PapelId = @id`);
       const l = r.recordset[0];
       return !!(l && (Number(l.Usos) > 0 || ["Pastor Distrital", "Interventor Distrital", "Presidente", "Secretário Geral", "Dirigente de Congregação", "Pastor de Área",
-        "Superintendente Regional", "Vice-Presidente de Quadrante", "Secretário de Missões", "Líder Geral de Departamento/Secretaria", "Reitor da AFM", "Tesoureiro de Distrito", ...PAPEIS_DOS_CARGOS].includes(l.Nome)));
+        "Superintendente Regional", "Vice-Presidente de Quadrante", "Secretário de Missões", "Líder Geral de Departamento/Secretaria", "Reitor da AFM", "Tesoureiro de Distrito", ...PAPEIS_RESERVADOS].includes(l.Nome)));
     }
   },
   tiposConsagracao: {

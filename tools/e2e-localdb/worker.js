@@ -29,6 +29,8 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   entrar: "AuthEntrar/index.js", criarSenha: "AuthCriarSenha/index.js",
   // a Estrutura (e2e-435): os dois "Confirmar" do 2º que passa a 1º ao mesmo tempo (spec.id é o mandato)
   estrutura: "Estrutura/index.js",
+  // a posse na Estrutura e a cadeira em Órgãos no mesmo instante (e2e-226b)
+  assentos: "GestaoAssentos/index.js",
   // o termo de posse (e2e-436): dois "Salvar o modelo" ao mesmo tempo com o mesmo cargo
   termos: "EstruturaTermos/index.js" };
 (async () => {

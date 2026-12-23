@@ -155,6 +155,8 @@ const AREA_FALTA = { subir: "o 2º subir a 1º", novo2: "escolher o novo 2º", p
   geral: "a Geral põe outro", outro: "pôr outro (não tem 2º)" };
 const GERAL_FALTA = { subir: "o 2º subir a 1º", novo2: "escolher o novo 2º", primeiro: "pôr o 1º", dirigente: "pôr o dirigente", pastor: "a Geral põe outro",
   geral: "a Geral põe outro", outro: "pôr outro" };
+// #255: já há quem comece depois; o que falta é só até lá, se for preciso
+const ATE_LA = "pôr alguém até lá";
 // quem resolve, pela regra (shared/estrutura.concessoesQuePoem): a diretoria da congregação, o dirigente; o dirigente, o pastor de área; a
 // diretoria da área, o pastor de área; e a Geral, todos (#216; o pastor de área e os cargos da Geral, só ela). A congregação sem dirigente: a diretoria, o pastor de área (a pergunta
 // 14, decisão dele de 09/12/2026)
@@ -191,7 +193,7 @@ function listaDeVagos({ lugares, comCausa, hoje, alvoDe }) {
         congregacao: lug.tipo === "CONGREGACAO" ? `${lug.numero ?? "—"} · ${lug.nome}` : lug.nome,
         cargo: l.rotulo, desde: desdeDoLugar, oQueFalta: AREA_FALTA[caso.tipo], quemResolve: l.podePreencher ? "você" : quemResolve(caso, lug.tipo, semDirigente), voce: !!l.podePreencher,
         daGeral: ehDaGeral(caso, lug.tipo, lug.temArea), ordem: [lug.numero ?? 99999, cargo.ordem ?? 0, l.posicao],
-        acao: acaoDaLinha(l, caso, lug, alvo), ...(l.proximo ? { depois: l.proximo.texto } : {})
+        acao: acaoDaLinha(l, caso, lug, alvo), ...(l.proximo ? { depois: l.proximo.texto, oQueFalta: ATE_LA } : {})
       };
       if (comCausa) {
         // a Geral vê a fila desde o começo: o 2º que subiu deixa o caso no 1º que saiu ("Marcos Vieira · 1º tesoureiro · Disciplina · falta o novo 2º")
@@ -202,7 +204,7 @@ function listaDeVagos({ lugares, comCausa, hoje, alvoDe }) {
         linha.cargoGeral = caso.tipo === "novo2" && caso.subiu && caso.origem ? minuscula(regras.rotuloDoCargo(cargo, 1)) : minuscula(l.rotulo);
         linha.onde = lug.tipo === "CONGREGACAO" ? `${lug.nome}${lug.areaNome ? ` · ${lug.areaNome}` : ""}` : lug.tipo === "AREA" ? lug.nome : "a Geral";
         linha.desdeGeral = origem ? origem.saiu : desdeDoLugar;
-        linha.oQueFaltaGeral = caso.tipo === "novo2" && caso.subiu ? "falta o novo 2º" : GERAL_FALTA[caso.tipo];
+        linha.oQueFaltaGeral = caso.tipo === "novo2" && caso.subiu ? "falta o novo 2º" : l.proximo ? ATE_LA : GERAL_FALTA[caso.tipo];
       }
       linhas.push(linha);
     }
@@ -214,8 +216,9 @@ function listaDeVagos({ lugares, comCausa, hoje, alvoDe }) {
     vagos: linhas.length,
     semDirigente: linhas.filter((x) => x.tipo === "dirigente").length,
     esperandoSubir: linhas.filter((x) => x.tipo === "subir").length,
-    seus: linhas.filter((x) => x.voce).length,
-    daGeral: linhas.filter((x) => x.daGeral).length
+    // o que já tem quem começa depois não está mais para resolver (o número de vagos continua contando: hoje o cargo está vago)
+    seus: linhas.filter((x) => x.voce && !x.depois).length,
+    daGeral: linhas.filter((x) => x.daGeral && !x.depois).length
   };
   return { numeros, linhas: linhas.map(({ ordem, ...x }) => x) };
 }

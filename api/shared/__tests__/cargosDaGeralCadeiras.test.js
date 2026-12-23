@@ -38,8 +38,9 @@ const { hojeBrasilia } = require("../dataBrasilia");
 
 const HOJE = hojeBrasilia();
 const FIM = `${HOJE.slice(0, 4)}-12-31`;
+const diasAtras = (n) => new Date(Date.parse(`${HOJE}T12:00:00Z`) - n * 86400000).toISOString().slice(0, 10);
 const DEPOIS = `${Number(HOJE.slice(0, 4)) + 1}-01-01`;
-const mandato = (Cargo, MembroId, Nome, extra) => ({ MandatoId: MembroId, MembroId, Nome, Situacao: "ATIVO", Cargo, Inicio: "2026-01-01", Fim: FIM, ...extra });
+const mandato = (Cargo, MembroId, Nome, extra) => ({ MandatoId: MembroId, MembroId, Nome, Situacao: "ATIVO", DataAdmissao: "2020-01-10", Confirmado: 1, Cargo, Inicio: "2026-01-01", Fim: FIM, ...extra });
 const assento = (sigla, cargo, membroId, nome) => ({ sigla, cargo, membroId, nome });
 let pool;
 const pedir = () => pool.request();
@@ -84,6 +85,25 @@ describe("o Presidente pelo mandato", () => {
   test("sem mandato, o Presidente continua sendo o de Permissões", async () => {
     mockLideranca = [{ MembroId: 20, Nome: "Pelo Papel" }];
     expect(await presidenteAtual(pool)).toEqual({ membroId: 20, nome: "Pelo Papel" });
+  });
+});
+
+// a cadeira olha o mesmo que o acesso: a confirmação de quem dá os acessos, o rol ATIVO e os 90 dias de membro
+describe("quem não teria o acesso também não exerce a cadeira", () => {
+  test.each([["o mandato sem a confirmação", { Confirmado: 0 }], ["o inativo", { Situacao: "INATIVO" }], ["o afastado", { Situacao: "AFASTADO" }], ["10 dias de membro", { DataAdmissao: diasAtras(10) }]])(
+    "%s: não é o Presidente, não vota, não assume e não recebe o aviso", async (_n, x) => {
+      mockMandatos = [mandato("Presidente", 10, "Presidente Exemplo", x), mandato("1º Vice-Presidente", 11, "Vice Um", x), mandato("1º Titular do Conselho Fiscal", 31, "Conselheiro Um", x)];
+      expect(await diretoria.ehPresidenteAtual(pool, sql, 10)).toBe(false);
+      expect(await presidenteAtual(pool)).toBeNull();
+      const s = await diretoria.calcularSucessaoPresidencial(pool, sql, 1, 2);
+      expect([s.vago, s.interino]).toEqual([true, null]);
+      expect(await conselheiros(pedir)).toEqual([]);
+    });
+  test("mas a cadeira continua ocupada para quem entra: o acúmulo e a cadeira de Órgãos contam o que espera a confirmação", async () => {
+    mockMandatos = [mandato("1º Titular do Conselho Fiscal", 31, "Conselheiro Um", { Confirmado: 0 })];
+    expect(await diretoria.recusaDaCadeira(pedir, { cargo: "Presidente", membroId: 31, nome: "Conselheiro Um", de: HOJE, ate: FIM })).toMatch(/já está no Conselho Fiscal/);
+    expect((await diretoria.validarIncompatibilidadeExecutiva(pool, sql, 31, "DIRETORIA_EXECUTIVA")).bloqueado).toBe(true);
+    expect(await diretoria.cargoJaOcupado(pool, sql, 1, "TITULAR_1", "CONSELHO_FISCAL")).toBe(true);
   });
 });
 

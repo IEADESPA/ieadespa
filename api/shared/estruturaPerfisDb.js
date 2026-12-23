@@ -48,8 +48,8 @@ async function perfis(pool, hoje) {
   return { grupos };
 }
 
-// GET estrutura/perfis/{cargoId}: "Quem tem este cargo" — quem está no cargo hoje, o lugar e se o acesso já vale (o termo aceito; na Geral, sem termo, vale desde a posse,
-// e `null` é quem tem só a cadeira, porque o papel do cargo não dá acesso). null no lugar da resposta: o cargo não existe.
+// GET estrutura/perfis/{cargoId}: "Quem tem este cargo" — quem está no cargo hoje, o lugar e se o acesso já vale (o termo aceito; na Geral, sem termo, vale desde a posse
+// confirmada — `espera`: falta a confirmação de quem dá os acessos —, e `null` é quem tem só a cadeira, porque o papel do cargo não dá acesso). null no lugar da resposta: o cargo não existe.
 async function quemTem(pool, cargoId, hoje) {
   const cargo = (await lerCargos(pool, cargoId))[0];
   if (!cargo) return null;
@@ -65,12 +65,13 @@ async function quemTem(pool, cargoId, hoje) {
     ORDER BY ISNULL(c.Numero, 99999), ISNULL(c.Nome, a.Nome), m.Posicao, p.Nome`)).recordset;
   const c = { nome: cargo.Nome, posicoes: Number(cargo.Posicoes) };
   const daGeral = cargo.Nivel === "GERAL" ? ((await cargosDaGeral.lerPapeis(pool)).get(papelDoCargo(cargo)) || SEM_ACESSO).permissoes.length > 0 || null : null;
+  const esperam = cargo.Nivel === "GERAL" ? await cargosDaGeral.idsQueEsperam(pool, hoje) : new Set();
   return {
     cargo: { cargoId: Number(cargo.CargoId), nome: cargo.Nome, nivel: cargo.Nivel, posicoes: Number(cargo.Posicoes) },
     pessoas: linhas.map((l) => ({
       mandatoId: Number(l.MandatoId), nome: regras.nomeComTitulo(l.Nome, l.CargoMinisterial), rotulo: regras.rotuloDoCargo(c, Number(l.Posicao)),
       lugar: l.EscopoTipo === "GLOBAL" ? "a Geral" : l.EscopoTipo === "AREA" ? l.Area || "" : l.Congregacao || "", numero: l.Numero == null ? null : Number(l.Numero),
-      valendo: l.EscopoTipo === "GLOBAL" ? daGeral : !!l.AceitoEm
+      ...(esperam.has(Number(l.MandatoId)) ? { valendo: false, espera: true } : { valendo: l.EscopoTipo === "GLOBAL" ? daGeral : !!l.AceitoEm })
     }))
   };
 }

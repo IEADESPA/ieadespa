@@ -42,10 +42,22 @@ describe("a migração 226: só acrescenta os cargos e os papéis que faltam", (
     expect(CODIGO).toMatch(/\(N'Conselho Fiscal', N'conselho_fiscal'\)/);
     expect(CODIGO).toMatch(/\(N'Suplente do Conselho Fiscal', NULL\)/);
   });
+  test("o nome do papel tomado noutro nível: o da Geral nasce com \"(Geral)\", um para cada papel dos cargos, e os dois nomes são reservados", () => {
+    const segundo = CODIGO.slice(CODIGO.indexOf("CopiaDoMesmoNome"));
+    for (const papel of G.PAPEIS_DOS_CARGOS) expect([papel, new RegExp(`\\(N'${papel}', [01], `).test(segundo)]).toEqual([papel, true]);
+    // o nome é único seja qual for o nível: nenhum INSERT olha só o nível da Geral
+    expect(CODIGO).not.toMatch(/WHERE NOT EXISTS \(SELECT 1 FROM dbo\.Papeis p WHERE p\.Nome = v\.Nome AND p\.Nivel = N'GLOBAL'\)/);
+    expect([...G.PAPEIS_RESERVADOS].sort()).toEqual(G.PAPEIS_DOS_CARGOS.flatMap((p) => [p, `${p} (Geral)`]).sort());
+  });
+  test("a confirmação: a tabela nasce vazia, e o aviso do deploy diz só quantos esperam", () => {
+    expect(CODIGO).toMatch(/CREATE TABLE dbo\.EstruturaAcessosConfirmados/);
+    expect(CODIGO).not.toMatch(/INSERT INTO dbo\.EstruturaAcessosConfirmados/);
+    expect(CODIGO).toMatch(/PRINT N'AVISO migração 226: ' \+ CAST\(@esperam/);
+  });
   test("não muda nem apaga nada, e só insere o que não existe", () => {
     expect(CODIGO).not.toMatch(/\b(UPDATE|DELETE|DROP|ALTER|TRUNCATE|MERGE)\b/i);
-    expect((CODIGO.match(/INSERT INTO/g) || []).length).toBe(2);
-    expect((CODIGO.match(/WHERE NOT EXISTS/g) || []).length).toBe(2);
+    expect((CODIGO.match(/INSERT INTO/g) || []).length).toBe(3);
+    expect((CODIGO.match(/WHERE NOT EXISTS/g) || []).length).toBe(3);
     expect(TEXTO).toMatch(/Volta/);
   });
 });

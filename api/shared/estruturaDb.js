@@ -12,6 +12,7 @@ const { gerarCodigo } = require("./estruturaTermo");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { recusaDaCadeira } = require("./diretoria");
+const cargosDaGeral = require("./cargosDaGeral");
 const { obterTrava } = require("./financeiroSeguro");
 
 const ESCOPO_AREA = "AREA";
@@ -249,12 +250,14 @@ async function lugaresDoNivel(pool, visao) {
 }
 async function painel(pool, visao, hoje) {
   const { nivel, congs, areas } = await lugaresDoNivel(pool, visao);
-  const [cargos, mandatos, paraAssinar] = await Promise.all([
+  const [cargos, mandatos, paraAssinar, esperam] = await Promise.all([
     lerTodosCargos(pool),
     lerMandatosDoPainel(pool, nivel, congs.map((c) => c.id), areas.map((a) => a.id), anoDe(hoje)).then((ms) => marcarTermosPendentes(pool, ms)),
-    nivel === "geral" ? lerParaAssinar(pool, visao.membroId, hoje) : null
+    nivel === "geral" ? lerParaAssinar(pool, visao.membroId, hoje) : null,
+    nivel === "geral" ? cargosDaGeral.idsQueEsperam(pool, hoje) : null
   ]);
-  return montarPainel({ nivel, hoje, concessoes: auth.concessoesDaVisao(visao), cargos, mandatos, congregacoes: congs, areas, paraAssinar });
+  const paraConfirmar = esperam ? mandatos.filter((m) => esperam.has(m.mandatoId)) : [];
+  return montarPainel({ nivel, hoje, concessoes: auth.concessoesDaVisao(visao), cargos, mandatos, congregacoes: congs, areas, paraAssinar, paraConfirmar, quemVe: visao.membroId });
 }
 
 // ---------- o termo de posse no painel (F4) ----------
@@ -304,6 +307,7 @@ async function lerParaAssinar(pool, membroId, hoje) {
 // afastamento, e o cargo só acaba por causa (a disciplina, a candidatura, a saída do rol). Vale no cadastro (resposta 1 de 24/11); o termo de posse vem
 // junto (F4: o termo do mandato nasce pendente, com quem deu a posse já assinado). Quem pode: regras.concessoesQuePoem. O lugar fora do alcance responde
 // igual ao que não existe (404).
+const SO_COM_AS_PERMISSOES = "Os cargos da Geral dão o acesso da Geral: só põe quem tem, na Geral, a Estrutura e as Permissões.";
 const NIVEL_DO_LUGAR = { CONGREGACAO: "CONGREGACAO", AREA: "AREA", GLOBAL: "GERAL" };
 function recusaPorCargo(cargo) {
   // a regra da r36 (o portão da Estrutura, I-1, decisão dele de 15/12/2026): quem tem a Estrutura naquele nível; e a Geral, em qualquer lugar (#216)
@@ -311,7 +315,7 @@ function recusaPorCargo(cargo) {
     : "A diretoria da congregação, quem põe é quem tem a Estrutura nela ou na Geral; sem dirigente, também quem a tem na área.";
   if (cargo.Nivel === "AREA") return cargo.Nome === regras.CARGO_PASTOR_DE_AREA ? "Quem põe o pastor de área é quem tem a Estrutura na Geral."
     : "A diretoria da área, quem põe é quem tem a Estrutura na área inteira ou na Geral.";
-  return "Os cargos da Geral dão o acesso da Geral: só põe quem tem, na Geral, a Estrutura e as Permissões.";
+  return SO_COM_AS_PERMISSOES;
 }
 const recusa = (status, mensagem) => ({ erro: { status, body: { sucesso: false, mensagem } } });
 
@@ -479,12 +483,21 @@ async function pessoaParaPosse(pool, visao, alvo, membroId) {
 
 // OS CARGOS DA GERAL (#242): cada um é também uma cadeira da Diretoria ou do Conselho Fiscal. A trava faz uma posse da Geral por vez: a conferência olha os
 // outros cargos (o acúmulo, o parente), e duas posses juntas em cargos diferentes passariam as duas sem se ver.
-const TRAVA_DA_GERAL = "estrutura-cargos-da-geral";
 async function recusaDoCargoDaGeral(t, cargo, pessoa, pedido) {
   if (pessoa.Status !== "ATIVO") return "Só quem está ativo no rol pode tomar posse de um cargo da Geral.";   // o acesso só se lê de quem está ativo: não fica a cadeira sem ele
   const pedir = () => new sql.Request(t);
-  if (!(await obterTrava(pedir, TRAVA_DA_GERAL))) return "Outra pessoa está pondo um cargo da Geral agora. Tente de novo em um instante.";
+  if (!(await obterTrava(pedir, cargosDaGeral.TRAVA))) return "Outra pessoa está pondo um cargo da Geral agora. Tente de novo em um instante.";
+  // sem o papel do cargo, a pessoa ficaria com a cadeira e sem o acesso, calado
+  const { papel } = cargosDaGeral.doCargo(cargo.nome) || {};
+  if (papel && !(await cargosDaGeral.lerPapeis({ request: pedir })).has(papel)) return `O papel "${papel}" não está em Permissões › Papéis, e sem ele o cargo ficaria sem o acesso. Avise quem cuida do sistema.`;
   return recusaDaCadeira(pedir, { cargo: cargo.nome, membroId: pessoa.MembroId, nome: regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial), de: pedido.inicio, ate: pedido.fim });
+}
+
+// o cargo leva o acesso: só quem está em comunhão e é membro há 90 dias ou mais (r35-perfis, a recusa)
+function recusaDaPessoa(pessoa, hoje) {
+  if (pessoa.SituacaoMembro !== "EM_COMUNHAO") return "Só quem está em comunhão pode tomar posse de um cargo.";
+  const admissao = iso(pessoa.DataAdmissao);
+  return regras.recusaDoTempo(pessoa.Nome, pessoa.Sexo, admissao, regras.tempoDeMembro(admissao, hoje));
 }
 
 async function porNoCargo(pool, visao, pedido, hoje) {
@@ -494,10 +507,8 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   if (regras.poeASiMesmo(visao, pessoa.MembroId)) return recusa(403, regras.NINGUEM_SE_POE);
   const daMedida = await recusaDaMedida(pool, visao, pessoa.MembroId);
   if (daMedida) return daMedida;
-  if (pessoa.SituacaoMembro !== "EM_COMUNHAO") return recusa(409, "Só quem está em comunhão pode tomar posse de um cargo.");
-  // o cargo leva o acesso: só membro com 90 dias ou mais (r35-perfis, a recusa)
-  const tempo = regras.tempoDeMembro(iso(pessoa.DataAdmissao), hoje);
-  if (!tempo.pode) return recusa(409, regras.recusaDoTempo(pessoa.Nome, pessoa.Sexo, iso(pessoa.DataAdmissao), tempo));
+  const daPessoa = recusaDaPessoa(pessoa, hoje);
+  if (daPessoa) return recusa(409, daPessoa);
 
   const escopoTipo = prep.lugar.tipo;
   const escopoId = prep.lugar.id;
@@ -538,6 +549,7 @@ async function porNoCargo(pool, visao, pedido, hoje) {
     const novo = (await rq().input("por", sql.Int, visao.membroId || null).query(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoPor)
       OUTPUT INSERTED.MandatoId VALUES (@cargo, @pos, @tipo, @lugar, @m, @ini, @fim, @por)`)).recordset[0];
     const termoId = await criarTermoNaTransacao(t, novo.MandatoId);
+    if (prep.cargo.nivel === "GERAL") await cargosDaGeral.gravarConfirmacao(() => new sql.Request(t), novo.MandatoId, visao.membroId);   // quem põe já confirma
     // o cargo da Geral dá o acesso na hora (sem termo de posse para aceitar): as sessões abertas caem, e a pessoa entra de novo com a chave do aparelho. O que
     // começa depois não derruba ninguém: no dia, a entrada já pede a chave (shared/entradaPessoa.js pedeChave)
     if (prep.cargo.nivel === "GERAL" && pedido.inicio <= hoje) await auth.revogarSessoesDoMembro({ request: () => new sql.Request(t) }, sql, pessoa.MembroId);
@@ -556,5 +568,5 @@ async function porNoCargo(pool, visao, pedido, hoje) {
 }
 
 module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, pessoaParaPosse, porNoCargo, recusaDaMedida,
-  criarTermoNaTransacao, criarTermosNaTransacao, prepararPosse, lerTodosCargos, lerMandatosDoPainel, marcarTermosPendentes, recusa,
+  criarTermoNaTransacao, criarTermosNaTransacao, prepararPosse, lerTodosCargos, lerMandatosDoPainel, marcarTermosPendentes, recusa, recusaDaPessoa, recusaDoCargoDaGeral, SO_COM_AS_PERMISSOES,
   lerCargos, lerMandatos, lerCongregacoesDaArea };

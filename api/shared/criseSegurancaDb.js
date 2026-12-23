@@ -121,7 +121,7 @@ async function faixa(pool, { ver }) {
 // O Presidente de hoje (o que ordena o regime e pode ser o porta-voz): Liderança com o papel "Presidente", vigente, membro ativo; o cadastro mais recente.
 // O posto no cargo pela Estrutura (#242) vem primeiro: é o registro de quem exerce hoje.
 async function presidenteAtual(pool) {
-  const posto = (await cargosDaGeral.ocupantes(() => pool.request(), { orgao: cargosDaGeral.DIRETORIA })).find((x) => x.cadeira === "PRESIDENTE" && x.ativo);
+  const posto = (await cargosDaGeral.ocupantes(() => pool.request(), { orgao: cargosDaGeral.DIRETORIA })).find((x) => x.cadeira === "PRESIDENTE");
   if (posto) return { membroId: posto.membroId, nome: posto.nome };
   const r = await pool.request().query(`
     SELECT TOP 1 m.MembroId, m.Nome FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome = N'Presidente' JOIN MembroReferencia m ON m.MembroId = l.MembroId

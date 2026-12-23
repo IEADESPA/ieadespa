@@ -83,8 +83,9 @@ const ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA = {
 // esses 3 — nenhum outro órgão é afetado.
 const ORGAOS_INCOMPATIVEIS = ["DIRETORIA_EXECUTIVA", "CONSELHO_FISCAL", "CEI"];
 
-// #242: a cadeira também vem do MANDATO da Estrutura (shared/cargosDaGeral.js). As conferências das duas telas enxergam os dois cadastros.
-const mandatosAbertos = (pool, orgao) => cargosDaGeral.ocupantes(() => pool.request(), { orgao, ate: cargosDaGeral.SEM_FIM });
+// #242: a cadeira também vem do MANDATO da Estrutura (shared/cargosDaGeral.js). As conferências das duas telas enxergam os dois cadastros, e contam também o
+// mandato que ainda espera a confirmação; quem exerce a cadeira (o Presidente, a sucessão) é só o confirmado, com a pessoa ativa.
+const mandatosAbertos = (pool, orgao) => cargosDaGeral.ocupantes(() => pool.request(), { orgao, ate: cargosDaGeral.SEM_FIM, todos: true });
 const recusaDoAcumulo = (sigla) => ({
   bloqueado: true,
   mensagem: `Não é possível: essa pessoa já tem assento ativo em ${sigla} — é vedado o acúmulo de cargos entre CEI, Diretoria Executiva e Conselho Fiscal (Art. 38 §3º, II).`
@@ -135,7 +136,7 @@ async function recusaDaCadeira(pedirSql, { cargo, membroId, nome, de, ate }) {
   const naCadeira = abertas.find((x) => x.sigla === alvo.orgao && x.cargo === alvo.cadeira && x.membroId !== membroId);
   if (naCadeira) return `Em Órgãos, a cadeira de ${CATALOGOS_CARGOS_POR_ORGAO[alvo.orgao][alvo.cadeira].rotulo} ainda está com ${naCadeira.nome}. Encerre a cadeira lá antes de pôr outra pessoa.`;
 
-  const todos = [...abertas, ...(await cargosDaGeral.ocupantes(pedirSql, { de, ate })).map((x) => ({ membroId: x.membroId, nome: x.nome, sigla: x.orgao }))];
+  const todos = [...abertas, ...(await cargosDaGeral.ocupantes(pedirSql, { de, ate, todos: true })).map((x) => ({ membroId: x.membroId, nome: x.nome, sigla: x.orgao }))];
   const outroOrgao = todos.find((x) => x.membroId === membroId && x.sigla !== alvo.orgao && ORGAOS_INCOMPATIVEIS.includes(x.sigla));
   if (outroOrgao) return `${nome} já está ${ROTULO_DO_ORGAO[outroOrgao.sigla]}: ninguém acumula a Diretoria, o Conselho Fiscal e o Conselho de Ética e Integridade.`;
 

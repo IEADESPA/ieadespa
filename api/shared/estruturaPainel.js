@@ -88,7 +88,7 @@ function lerLugares({ hoje, concessoes, cargos, mandatos, congregacoes, areas, c
     const diretoria = montar(cargosG, doLugar("GLOBAL", null), "GERAL", []);
     return { diretoria, vagos: diretoria.linhas.filter((l) => l.vago && l.cobrado) };
   })() : null;
-  return { congs, areas: lugaresArea, geral, nomeDoCargo, cargosC };
+  return { congs, areas: lugaresArea, geral, nomeDoCargo, cargosC, cargosG };
 }
 
 const venceNaVirada = (diretoria, ano) => diretoria.linhas.filter((l) => !l.vago && l.ate === `${ano}-12-31`);
@@ -180,9 +180,17 @@ function avisosDaArea(L, hoje) {
 
 // A Geral põe qualquer cargo (#216), mas a lista dela segue só com o que é dela: o dirigente e o pastor de área que faltam, os cargos da Geral e a virada.
 // As diretorias vagas da igreja toda (centenas, na importação) ficam no número de vagos, que abre os cargos vagos, e não em "Precisa de você".
-function avisosDaGeral(L, hoje) {
+function avisosDaGeral(L, hoje, { paraConfirmar, concessoes, quemVe }) {
   const ano = anoDe(hoje);
   const avisos = [];
+  // #242: o cargo da Geral que já existia e espera a confirmação; ninguém confirma o próprio (shared/estruturaConfirmarDb.js)
+  const daAcesso = regras.podePor(concessoes, { nivelDoCargo: "GERAL" });
+  for (const m of paraConfirmar) {
+    const pode = daAcesso && !regras.poeASiMesmo({ membroId: quemVe }, m.membroId);
+    avisos.push({ ...aviso(`confirmar:${m.mandatoId}`, "chave", "verm", `${L.nomeDoCargo(L.cargosG, m.cargoId)}: ${regras.nomeComTitulo(m.nome, m.cargoMinisterial)}`,
+      "espera a confirmação de quem dá os acessos", pode, pode ? { rotulo: "Confirmar", tela: "confirmar", mandatoId: m.mandatoId } : null),
+      depois: "até confirmar, o cargo não dá o acesso nem a cadeira" });
+  }
   for (const c of [...L.congs].sort(porNumero)) {
     const l = c.dirigenteVago;
     if (!l) continue;
@@ -280,7 +288,8 @@ function listaDasAreas(L, mostrarRenovados) {
 // `mandatos`: os dos lugares do painel, deste ano, do anterior e do que vem ({ escopoTipo, escopoId, cargoId, posicao, membroId, nome, cargoMinisterial,
 // inicio, fim, encerradoEm, motivo }); `congregacoes`: as do painel ({ id, nome, numero, areaId, areaNome, conferidoEm }); `areas`: as da área e da Geral.
 // `paraAssinar` (só o Presidente e o Secretário Geral): { total, areas } — os termos já aceitos pela pessoa que esperam a assinatura de quem vê.
-function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes, areas, paraAssinar = null }) {
+// `paraConfirmar` (só a Geral): os mandatos da Geral que esperam a confirmação; `quemVe`: a matrícula de quem abre o painel.
+function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes, areas, paraAssinar = null, paraConfirmar = [], quemVe = null }) {
   const ano = anoDe(hoje);
   const L = lerLugares({ hoje, concessoes, cargos: cargos || {}, mandatos, congregacoes, areas: nivel === "local" ? [] : areas, comGeral: nivel === "geral" });
   const vencem = [...L.congs.map((c) => c.diretoria), ...L.areas.map((a) => a.diretoria), ...(L.geral ? [L.geral.diretoria] : [])]
@@ -320,7 +329,7 @@ function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes,
       nota: `O dirigente, a Geral renova em dezembro. A diretoria de ${ano + 1}, você cadastra em janeiro, um cargo por vez.` };
   }
   const resolver = [];
-  const precisa = nivel === "geral" ? [...avisoParaAssinar(paraAssinar), ...avisosDaGeral(L, hoje)] : nivel === "area" ? avisosDaArea(L, hoje) : avisosDoLocal(L, hoje, resolver);
+  const precisa = nivel === "geral" ? [...avisoParaAssinar(paraAssinar), ...avisosDaGeral(L, hoje, { paraConfirmar, concessoes, quemVe })] : nivel === "area" ? avisosDaArea(L, hoje) : avisosDoLocal(L, hoje, resolver);
   return { nivel, onde, numeros, precisa, resolver, virada, congregacoes: nivel === "area" ? listaDaArea(L, hoje) : null,
     areas: nivel === "geral" ? listaDasAreas(L, mostrarRenovados) : null };
 }

@@ -14,7 +14,7 @@ jest.mock("../db", () => ({
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), sha256: () => "" }));
 
 const auth = require("../auth");
-const { PAPEIS_DOS_CARGOS } = require("../cargosDaGeral");
+const { PAPEIS_RESERVADOS } = require("../cargosDaGeral");
 const handler = require("../../GestaoCatalogos/index.js");
 
 async function chamar(metodo, body) {
@@ -26,7 +26,7 @@ async function chamar(metodo, body) {
 const gravou = () => mockConsultas.some((q) => /(UPDATE|INSERT INTO|DELETE FROM) Papeis/.test(q));
 beforeEach(() => { mockConsultas = []; });
 
-test.each(PAPEIS_DOS_CARGOS)("o papel \"%s\": renomear, mudar o nível e excluir são recusados; mudar as permissões grava", async (nome) => {
+test.each(PAPEIS_RESERVADOS)("o papel \"%s\": renomear, mudar o nível e excluir são recusados; mudar as permissões grava", async (nome) => {
   mockPapel = { Nome: nome, Nivel: "GLOBAL" };
   for (const corpo of [{ id: 1, nome: "Outro nome" }, { id: 1, nivel: "CONGREGACAO" }]) {
     const r = await chamar("POST", corpo);

@@ -102,6 +102,12 @@ describe("os cargos da Geral na tela dos perfis (#242): o que a tela mostra é o
     expect(await valendo(geral(9, "2º Tesoureiro Geral", 31))).toBe(true);
     expect(await valendo(geral(7, "1º Vice-Presidente", 11))).toBeNull();
   });
+  test("o cargo da Geral que espera a confirmação aparece esperando, e não valendo", async () => {
+    mockRegras[0][1] = [geral(9, "2º Tesoureiro Geral", 31)];
+    mockRegras.push([/FROM EstruturaMandatos m\s+JOIN MembroReferencia/, [1, 2].map((MandatoId) => ({ MandatoId, Posicao: 1, EscopoTipo: "GLOBAL", Nome: "Pessoa Exemplo", AceitoEm: null }))], [/AS EsperaConfirmacao/, [{ EsperaConfirmacao: 2 }]]);
+    const { pessoas } = await quemTem(pool, 9, "2027-01-04");
+    expect(pessoas.map((x) => [x.valendo, x.espera])).toEqual([[true, undefined], [false, true]]);
+  });
   test("modulosDoPapel: o de agir ganha do só ver", () => {
     expect(modulosDoPapel(["financeiro", "financeiro_ver", "pessoas_ver", "relatorios"])).toEqual({ modulos: ["financeiro"], soVe: ["membros"] });
     expect(modulosDoPapel([])).toEqual({ modulos: [], soVe: [] });

@@ -109,9 +109,9 @@ function descreverCargo(f) {
     nivel: f.escopoTipo, semCargo: false };
 }
 
-// o cargo vale hoje? O da Geral (sem termo), sim; os outros, com o termo aceito e os 90 dias de membro (shared/acessoPeloCargo.js)
+// o cargo vale hoje? O da Geral (sem termo), confirmado por quem dá os acessos; os outros, com o termo aceito e os 90 dias de membro (shared/acessoPeloCargo.js)
 function situacao(f, hoje) {
-  if (f.escopoTipo === "GLOBAL") return { vale: true, falta: null, aPartirDe: null };
+  if (f.escopoTipo === "GLOBAL") return f.espera ? { vale: false, falta: "confirmacao", aPartirDe: null } : { vale: true, falta: null, aPartirDe: null };
   if (!f.aceito) return { vale: false, falta: "termo", aPartirDe: null };
   const tempo = regras.tempoDeMembro(f.admissao, hoje);
   return tempo.pode ? { vale: true, falta: null, aPartirDe: null } : { vale: false, falta: "tempo", aPartirDe: tempo.podeAPartirDe };
@@ -210,7 +210,8 @@ async function lerFontes(pool, membroIds, hoje) {
   const porMembro = fontesDasLinhas(r.recordset);
   const daGeral = [...porMembro.values()].flat().filter((f) => f.escopoTipo === "GLOBAL");
   const modulosDe = await modulosDosCargosDaGeral(pool, daGeral.map((f) => f.cargo));
-  for (const f of daGeral) f.modulos = modulosDe(f.cargo);
+  const esperam = daGeral.length ? await cargosDaGeral.idsQueEsperam(pool, hoje) : new Set();
+  for (const f of daGeral) { f.espera = esperam.has(f.mandatoId); f.modulos = f.espera ? [] : modulosDe(f.cargo); }
   return porMembro;
 }
 

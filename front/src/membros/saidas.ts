@@ -18,6 +18,8 @@ export interface SaidaNaLista {
   readonly pelaSecretaria: boolean;
   /** a carta para abrir de novo, nos 30 dias; null sem carta */
   readonly cartaId: number | null;
+  /** o nome abre "o que fica guardado" (r29-guardado); só para quem age, no escopo dela */
+  readonly guardado?: boolean;
 }
 export interface CargoVago { readonly cargo: string; readonly de: string; readonly congregacao: string | null; readonly dia: string }
 /** abandono: null para quem só vê o cadastro */

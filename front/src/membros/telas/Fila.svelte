@@ -85,6 +85,7 @@
   const oQueFalta = (p: PreCadastro) => {
     const r = (p.pendencias ?? []).map((x) => x.rotulo.split(":")[0]!.replace(/^Falta /, "falta ").replace(/ \(.*\)$/, ""));
     const rep = p.repetido;
+    if (rep && "matricula" in rep && rep.volta) return `é uma volta: ${rep.nome} (${rep.matricula}) saiu do rol`;
     if (rep && "matricula" in rep) return `parecida com ${rep.nome} (${rep.matricula})`;
     if (rep && "foraDoEscopo" in rep) return "o CPF já está numa ficha de fora do seu escopo: a Secretaria Geral confere";
     if (rep && "preCadastroId" in rep) return "repete outro pré-cadastro aberto";
@@ -137,9 +138,14 @@
       <ul class="pend">{#each aberto.pendencias ?? [] as x (x.codigo)}<li>{x.rotulo} <small>· {x.quem}</small></li>{/each}</ul>
       {#if aberto.repetido && "matricula" in aberto.repetido}
         {@const rep = aberto.repetido}
-        <Aviso tom="alerta">Parece com <strong>{rep.nome}</strong> (matrícula {rep.matricula}{rep.congregacao ? `, ${rep.congregacao}` : ""}).
+        {#if rep.volta}
+          {@const id = aberto.preCadastroId}
+          <Aviso tom="info"><strong>É uma volta:</strong> {rep.nome} (matrícula {rep.matricula}{rep.congregacao ? `, ${rep.congregacao}` : ""}) saiu do rol.
+            {#snippet acao()}<Botao tipo="ouro" tam="pequeno" onclick={() => ir({ tela: "volta", id })}>Ver a volta</Botao>{/snippet}
+          </Aviso>
+        {:else}<Aviso tom="alerta">Parece com <strong>{rep.nome}</strong> (matrícula {rep.matricula}{rep.congregacao ? `, ${rep.congregacao}` : ""}).
           {#snippet acao()}<Botao tipo="linha" tam="pequeno" onclick={() => ir({ tela: "ficha", id: rep.matricula, secao: "resumo" })}>Ver a ficha</Botao>{/snippet}
-        </Aviso>
+        </Aviso>{/if}
       {:else if aberto.repetido && "foraDoEscopo" in aberto.repetido}
         <Aviso tom="alerta">{aberto.repetido.mensagem}</Aviso>
       {:else if aberto.repetido}

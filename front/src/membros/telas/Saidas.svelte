@@ -148,13 +148,13 @@
       {/if}
       {#if celular}{@render pedirCarta()}{/if}
     {/if}
+    {#if agir}<button type="button" class="link todos" onclick={() => ir({ tela: "quemSaiu" })}>Quem saiu e o que fica guardado ›</button>{/if}
   {/if}
 </div>
 
-<!-- o nome de quem faleceu abre a ficha guardada; na área, o dos outros abre a carta, para imprimir de novo a que a área pediu (o desenho não tem a coluna
-     "Carta ›" lá) -->
+<!-- o nome de quem faleceu abre a ficha guardada; o de quem saiu, o que fica guardado (de lá se abre a carta, que na área não tem coluna) -->
 {#snippet nome(i: SaidaNaLista, embaixo = "")}
-  {@const rota = i.como === "FALECIMENTO" ? { tela: "falecido" as const, id: i.membroId } : i.cartaId && !local ? { tela: "cartaDaSaida" as const, id: i.cartaId } : null}
+  {@const rota = i.como === "FALECIMENTO" ? { tela: "falecido" as const, id: i.membroId } : i.guardado ? { tela: "guardado" as const, id: i.membroId } : null}
   {#if rota}<button type="button" class="quem abre" onclick={() => ir(rota)}><strong>{i.nome}</strong>{#if embaixo}<small>{embaixo}</small>{/if}</button>
   {:else}<span class="quem"><strong>{i.nome}</strong>{#if embaixo}<small>{embaixo}</small>{/if}</span>{/if}
 {/snippet}
@@ -189,6 +189,7 @@
   .dupla small { font-size: 11.5px; color: var(--sv-suave); }
   .link { align-self: flex-start; min-height: 36px; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); cursor: pointer; white-space: nowrap; }
   .celular .link { min-height: 44px; padding: 0 4px; align-self: center; }
+  .celular .todos { align-self: flex-start; }
   .sem { color: var(--sv-suave); }
   .lista { list-style: none; margin: 0; padding: 2px 12px; background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); }
   .lista li { display: flex; align-items: center; gap: 10px; min-height: 46px; border-top: 1px solid var(--sv-linha); }

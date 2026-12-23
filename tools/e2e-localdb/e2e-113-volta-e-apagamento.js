@@ -58,7 +58,7 @@ async function principal() {
   const rodada = () => apagamento.rotinaDiaria(pool, { hoje });
 
   console.log("== a volta pela fila ==");
-  await q(`INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId, ResponsavelLegal) SELECT ${CARLOS}, x.id, (SELECT TOP 1 TipoVinculoId FROM TiposVinculoFamiliar WHERE Nome LIKE N'%ilh%' OR Nome LIKE N'%ai%' ORDER BY TipoVinculoId), 1
+  await q(`INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId, ResponsavelLegal) SELECT ${CARLOS}, x.id, (SELECT TOP 1 TipoVinculoId FROM TiposVinculoFamiliar WHERE Codigo = N'PAI_FILHO'), 1
     FROM (VALUES (${BIA}), (${CAIO})) x(id)`);
   await sair(CARLOS, hoje);
   await sair(BIA, hoje); await sair(CAIO, hoje);
@@ -136,14 +136,14 @@ async function principal() {
     INSERT INTO CarteirinhasQr (Codigo, MembroId) VALUES (N'QR113-' + CAST(@m AS NVARCHAR(12)) + N'-abc', @m);
     INSERT INTO CarteirinhasPedidos (MembroId, Motivo, PedidoPor) VALUES (@m, N'NOVA', ${OUTRO});
     INSERT INTO ConquistasDesbloqueadas (ConquistaId, MembroId) SELECT TOP 1 ConquistaId, @m FROM CatalogoConquistas;
-    INSERT INTO ConquistasEventos (MembroId, TipoEvento, OcorridoEm) VALUES (@m, N'PRESENCA', '2024-01-01');
+    INSERT INTO ConquistasEventos (MembroId, TipoEvento, OcorridoEm) SELECT TOP 1 @m, TipoEvento, '2024-01-01' FROM ConquistaTiposEvento;
     INSERT INTO TransferenciasCongregacao (MembroId, CongregacaoOrigemId, CongregacaoDestinoId, Regra, PedidoComo, PedidoPor, Situacao, CanceladoEm, CanceladoPor) VALUES (@m, ${c.id}, ${outra.id}, N'GERAL', N'GERAL', ${OUTRO}, N'CANCELADA', SYSUTCDATETIME(), ${OUTRO});
     INSERT INTO FichasPendencias (MembroId, Tipo, OutroMembroId) VALUES (${OUTRO}, N'REPETIDA', @m);
     INSERT INTO CasosCadastroGeral (Tipo, MembroIdExistente) VALUES (N'NOME_FORA_DO_ESCOPO', @m);
     INSERT INTO CartasTransito (MembroId, Tipo) VALUES (@m, N'RECOMENDACAO');
     INSERT INTO LicencasCandidatura (MembroId, DataPleito, DataInicioLicenca, Status) VALUES (@m, '2024-10-06', '2024-04-06', N'RETORNADO');
     INSERT INTO TentativasContatoAbandono (MembroId, CanalId, DataTentativa) SELECT TOP 1 @m, CanalId, '2024-01-01' FROM CanaisOficiaisComunicacao;
-    INSERT INTO Notificacoes (RegraChave, DestinatarioMembroId, Titulo, Mensagem, Categoria) VALUES (N'E2E', @m, N't', N'm', N'GERAL');
+    INSERT INTO Notificacoes (RegraChave, DestinatarioMembroId, Titulo, Mensagem, Categoria) SELECT TOP 1 Chave, @m, N't', N'm', N'GERAL' FROM NotificacaoRegras;
     INSERT INTO Dizimistas (CongregacaoId, Nome, MembroId) VALUES (${c.id}, N'Dizimista', @m);`, { m: id });
   const naTabela = async (tabela, id) => {
     const col = { EscalasTrocas: "SolicitadaPorMembroId", Notificacoes: "DestinatarioMembroId", CasosCadastroGeral: "MembroIdExistente", FichasPendencias: "OutroMembroId" }[tabela] || (tabela === "ApresentacoesCrianca" ? "MembroIdPai" : "MembroId");

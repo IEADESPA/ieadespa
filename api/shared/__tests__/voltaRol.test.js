@@ -36,7 +36,7 @@ describe("o que a tela mostra", () => {
     const v = volta.montarVolta({ pre, ficha, saida: { saidaId: 1, dia: "2026-11-25", etapa: 0 }, cargos: ["Tesoureiro (Vila Nova)"], filhos: [{ membroId: 30641, nome: "Beatriz Moreira", sexo: "F", nascimento: "2014-02-01" }], hoje: "2026-12-05" });
     expect(v).toMatchObject({ dias: 10, etapa: 0, inteira: true, como: "com carta", entrada: "2026-12-05", situacao: "EM_COMUNHAO", cargos: ["Tesoureiro (Vila Nova)"], vieram: ["Telefone"] });
     expect(v.pessoa).toEqual({ membroId: 2317, nome: "Carlos Moreira", sexo: "M", idade: 48, saiuEm: "2026-11-25" });
-    expect(v.filhos).toEqual([{ membroId: 30641, nome: "Beatriz Moreira", sexo: "F", idade: 12 }]);
+    expect(v.filhos).toEqual([{ membroId: 30641, nome: "Beatriz Moreira", sexo: "F", idade: 12, situacao: "congregada" }]);
   });
   test("depois do apagamento: sem cargos, sem filhos, só o que fica para sempre", () => {
     const v = volta.montarVolta({ pre, ficha: { ...ficha, dataSaida: "2019-05-01", dataBatismo: null }, saida: { saidaId: 1, dia: "2019-05-01", etapa: 2 }, cargos: [], filhos: [], hoje: "2026-12-05" });

@@ -43,7 +43,8 @@ function montarVolta({ pre, ficha, saida, cargos, filhos, hoje }) {
     pessoa: { membroId: ficha.membroId, nome: ficha.nome, sexo: ficha.sexo, idade: idadeNoDia(ficha.nascimento, hoje), saiuEm: ficha.dataSaida },
     dias: ficha.dataSaida ? diasDesde(ficha.dataSaida, hoje) : null, como: comoSaiu(ficha.motivoSaida), etapa, inteira: etapa === 0,
     situacao: situacaoDaVolta({ dataBatismo: ficha.dataBatismo, etapa }), entrada: hoje, cargos, vieram: veio.filter(([, v]) => v).map(([nome]) => nome),
-    filhos: filhos.map((f) => ({ membroId: f.membroId, nome: f.nome, sexo: f.sexo, idade: idadeNoDia(f.nascimento, hoje) }))
+    filhos: filhos.map((f) => ({ membroId: f.membroId, nome: f.nome, sexo: f.sexo, idade: idadeNoDia(f.nascimento, hoje),
+      situacao: situacaoDaVolta({ dataBatismo: f.dataBatismo, etapa: 0 }) === "CONGREGADO" ? (f.sexo === "F" ? "congregada" : "congregado") : null }))
   };
 }
 const listaDeNomes = (json) => { try { const v = JSON.parse(json); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; } };

@@ -30,6 +30,10 @@ export type Rota =
   | { readonly tela: "falecimento"; readonly membroId: number | null }
   | { readonly tela: "falecido"; readonly id: number }
   | { readonly tela: "cargosVagos" }
+  // o que fica guardado de quem saiu (r29-guardado): uma pessoa e a lista; e a volta de quem saiu, a partir da fila (r31-volta; o id é o do pré-cadastro)
+  | { readonly tela: "guardado"; readonly id: number }
+  | { readonly tela: "quemSaiu" }
+  | { readonly tela: "volta"; readonly id: number }
   // o abandono (#78, r29-abandono e r31-abandono): os casos de cada nível, um caso e o registro da reunião da Câmara de liderança (a Geral)
   | { readonly tela: "abandono" }
   | { readonly tela: "casoAbandono"; readonly id: number }
@@ -50,7 +54,7 @@ export type Rota =
   | { readonly tela: "senha"; readonly id: number };
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
-const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "saidas", "pedidas", "abandono", "reuniaoCamara", "cargosVagos", "sugestoes", "importar"] as const;
+const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "saidas", "pedidas", "abandono", "reuniaoCamara", "cargosVagos", "quemSaiu", "sugestoes", "importar"] as const;
 const SECOES: readonly SecaoFicha[] = ["resumo", "dados", "familia", "vida", "cargos", "ministerios", "assembleia", "documentos", "alteracoes"];
 /** a rota que chega de FORA (a casca, a busca do alto): só telas conhecidas, com ids inteiros; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -65,7 +69,7 @@ export function lerRota(x: unknown): Rota | null {
   if (tela === "transferencias") return { tela, aba: o.aba === "saindo" || o.aba === "concluidos" || o.aba === "paradas" || o.aba === "andamento" ? o.aba : "chegando" };
   if (tela === "repetidas") return { tela, aba: ABAS_REPETIDAS.includes(o.aba as AbaRepetidas) ? (o.aba as AbaRepetidas) : "parecidas" };
   if (tela === "transferir") return { tela, membroId: inteiro(o.membroId) };
-  if (tela === "transferencia" || tela === "senha" || tela === "cartaDaSaida" || tela === "casoAbandono" || tela === "falecido") { const id = inteiro(o.id); return id ? { tela, id } : null; }
+  if (tela === "transferencia" || tela === "senha" || tela === "cartaDaSaida" || tela === "casoAbandono" || tela === "falecido" || tela === "guardado" || tela === "volta") { const id = inteiro(o.id); return id ? { tela, id } : null; }
   if (tela === "carteirinhas") return { tela, congregacaoId: inteiro(o.congregacaoId) };
   if (tela === "editor") { const id = inteiro(o.modeloId); return id ? { tela, modeloId: id } : null; }
   if (tela === "completar") {
@@ -82,9 +86,9 @@ export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transfere
 export function itemDoMenu(r: Rota): ChaveMenu {
   switch (r.tela) {
     case "ficha": case "completar": case "endereco": case "senha": return "pessoas";
-    case "rapido": return "fila";
+    case "rapido": case "volta": return "fila";
     case "transferir": case "transferencia": return "transferencias";
-    case "pedirPorAlguem": case "pedidas": case "cartaDaSaida": case "falecimento": case "falecido": return "saidas";
+    case "pedirPorAlguem": case "pedidas": case "cartaDaSaida": case "falecimento": case "falecido": case "guardado": case "quemSaiu": return "saidas";
     case "casoAbandono": case "reuniaoCamara": return "abandono";
     case "juntar": return "repetidas";
     case "editor": return "carteirinhas";

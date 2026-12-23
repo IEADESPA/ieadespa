@@ -234,7 +234,7 @@ export interface Sugestao {
 }
 
 export type Repetido =
-  | { readonly matricula: number; readonly nome: string; readonly congregacao: string | null }
+  | { readonly matricula: number; readonly nome: string; readonly congregacao: string | null; /** a ficha é de quem saiu do rol: é uma volta */ readonly volta?: boolean }
   | { readonly foraDoEscopo: true; readonly mensagem: string }
   | { readonly preCadastroId: number };
 

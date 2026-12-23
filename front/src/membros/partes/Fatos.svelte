@@ -1,11 +1,13 @@
-<!-- O quadro de fatos dos cartões (r31Fatos do desenho): o rótulo à esquerda e o valor em negrito, uma linha embaixo da outra. -->
+<!-- O quadro de fatos dos cartões (r31Fatos do desenho): o rótulo à esquerda e o valor em negrito (ou numa etiqueta, com o tom), uma linha embaixo da outra. -->
 <script lang="ts">
-  interface Props { fatos: readonly (readonly [string, string])[]; celular?: boolean; estreito?: boolean }
+  import Chip from "../../comum/Chip.svelte";
+  import type { TomChip } from "../../comum/tipos";
+  interface Props { fatos: readonly (readonly [string, string, TomChip?])[]; celular?: boolean; estreito?: boolean }
   let { fatos, celular = false, estreito = false }: Props = $props();
 </script>
 
 <dl class="fatos" class:celular class:estreito>
-  {#each fatos as f, i (i)}<div><dt>{f[0]}</dt><dd>{f[1]}</dd></div>{/each}
+  {#each fatos as f, i (i)}<div><dt>{f[0]}</dt><dd>{#if f[2]}<Chip tom={f[2]}>{f[1]}</Chip>{:else}{f[1]}{/if}</dd></div>{/each}
 </dl>
 
 <style>

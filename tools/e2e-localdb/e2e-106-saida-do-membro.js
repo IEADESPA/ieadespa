@@ -28,6 +28,7 @@ async function limpar() {
            DELETE FROM VinculosFamiliares WHERE MembroId IN (${lista}) OR MembroParenteId IN (${lista});
            DELETE FROM Lideranca WHERE MembroId IN (${lista});
            DELETE FROM CargosMinisteriaisHistorico WHERE MembroId IN (${lista});
+           DELETE FROM ProcessosDisciplinares WHERE MembroId IN (${lista});
            DELETE FROM SessoesAtivas WHERE MembroId IN (${lista});
            DELETE FROM MembroPins WHERE MembroId IN (${lista});
            DELETE FROM AcessoTentativas WHERE MembroId IN (${lista});
@@ -88,8 +89,6 @@ async function principal() {
   ok(r1.ok === false && r1.motivo === "FILHO", "o filho que não é da lista: recusa", r1);
   const r2 = await saidaRol.sairDoRol(pool, { membroId: CARLOS, filhos: [], destino: "Igreja do Bairro Novo", dia: hoje });
   ok(r2.ok === false && r2.motivo === "DESTINO", "o destino que não é cidade e estado: recusa", r2);
-  const r3 = await saidaRol.sairDoRol(pool, { membroId: VAGO, filhos: [], destino: "", dia: hoje });
-  ok(r3.ok === false && r3.motivo === "SITUACAO_DESCONHECIDA" && r3.mensagem === saida.MENSAGENS_PENDENTES.SITUACAO_DESCONHECIDA, "a situação que a carta não conhece: recusa", r3);
   const r4 = await saidaRol.sairDoRol(pool, { membroId: CARLOS, filhos: [BEATRIZ, BEATRIZ], destino: "Marabá - PA", dia: hoje });
   ok(r4.ok === false && r4.motivo === "FILHO", "o mesmo filho duas vezes: recusa", r4);
   ok((await linhas()) === antes && (await status(CARLOS)) === "ATIVO" && (await status(VAGO)) === "ATIVO", "nada gravou nas recusas");
@@ -169,6 +168,19 @@ async function principal() {
   ok(rj.ok === true && rj.saidas.length === 1, "a Joana sai", rj);
   const cj = JSON.parse(await escalar(`SELECT Conteudo FROM SaidasDoRol WHERE MembroId = ${JOANA}`));
   ok(cj.situacao.codigo === "ARROLAMENTO" && cj.destino === saida.CIDADE_PADRAO && cj.historico.chegada === null, "em branco fica Parauapebas; a carta diz que o cadastro estava em atualização", cj);
+
+  console.log("== a carta sai em qualquer situação ==");
+  const situacaoDaPrevia = async () => { const p = await saidaRol.lerPrevia(pool, VAGO, hoje); return p.ok ? saidaRol.rotuloDaSituacao(p.situacao) : p; };
+  const estranha = await situacaoDaPrevia();
+  const proc = await escalar(`INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status, Resultado, DataConclusao, HomologadoPeloCEI) OUTPUT INSERTED.ProcessoId VALUES (${VAGO}, '2026-01-10', 'JULGADO', 'EXCLUSAO', '2026-02-10', 0)`);
+  await q(`UPDATE MembroReferencia SET SituacaoMembro = N'EM_COMUNHAO' WHERE MembroId = ${VAGO}`);
+  const semCei = await situacaoDaPrevia();
+  await q(`UPDATE ProcessosDisciplinares SET HomologadoPeloCEI = 1 WHERE ProcessoId = ${proc}`);
+  const comCei = await situacaoDaPrevia();
+  ok(typeof estranha === "string" && /observação/i.test(String(semCei)) && semCei === comCei, "a situação que não se conhece e a exclusão, com e sem a homologação: a prévia sai", [estranha, semCei, comCei]);
+  const rv = await saidaRol.sairDoRol(pool, { membroId: VAGO, filhos: [], destino: null, dia: hoje });
+  const cv = rv.ok ? JSON.parse(await escalar(`SELECT Conteudo FROM SaidasDoRol WHERE MembroId = ${VAGO}`)) : null;
+  ok(rv.ok && (await status(VAGO)) === "DESLIGADO" && cv.situacao.texto === "em Observação" && !/exclu/i.test(JSON.stringify(cv)), "quem foi excluído e ainda está no rol tira a carta, em Observação, sem o motivo", [rv, cv && cv.situacao]);
 
   await pelaSecretaria(c1, hoje);
   await pelaRota(c1, hoje);

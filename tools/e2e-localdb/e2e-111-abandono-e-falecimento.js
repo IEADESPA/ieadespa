@@ -7,8 +7,8 @@ const L = require("./lib");
 const { ok, fim, q, escalar, um, pelaEntrada } = L;
 
 const DEBORA = 991111, PEDRO = 991112, RITA = 991113, LINO = 991114, IVO = 991115, JOSE = 991116, ZELIA = 991117, FILHO = 991118, NETO = 991119, DE_FORA = 991120, GERAL1 = 991121, GERAL2 = 991122, SARA = 991123, CIDA = 991124,
-  TOMAS = 991125, VERA = 991126, PAI = 991127, MAE = 991128, BIA = 991129;
-const TODOS = [DEBORA, PEDRO, RITA, LINO, IVO, JOSE, ZELIA, FILHO, NETO, DE_FORA, GERAL1, GERAL2, SARA, CIDA, TOMAS, VERA, PAI, MAE, BIA], lista = TODOS.join(", ");
+  TOMAS = 991125, VERA = 991126, PAI = 991127, MAE = 991128, BIA = 991129, ATRASO = 991130;
+const TODOS = [DEBORA, PEDRO, RITA, LINO, IVO, JOSE, ZELIA, FILHO, NETO, DE_FORA, GERAL1, GERAL2, SARA, CIDA, TOMAS, VERA, PAI, MAE, BIA, ATRASO], lista = TODOS.join(", ");
 const NOME = (n) => `${n} E2E111`;
 
 async function limpar() {
@@ -66,7 +66,7 @@ async function principal() {
   const abertos = (id) => escalar(`SELECT COUNT(*) FROM ProcedimentosAbandono WHERE MembroId = ${id}`);
 
   console.log("== a migração 231 ==");
-  ok(!!(await escalar("SELECT OBJECT_ID(N'dbo.Falecimentos', N'U')")) && (await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave LIKE N'ABANDONO[_]%'")) === 3, "a tabela do falecimento e as três regras de aviso, uma vez cada");
+  ok(!!(await escalar("SELECT OBJECT_ID(N'dbo.Falecimentos', N'U')")) && (await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave LIKE N'ABANDONO[_]%' OR Chave = N'SAIDA_NAO_APAGADA'")) === 5, "a tabela do falecimento e as cinco regras de aviso, uma vez cada");
   const barrou = await q(`INSERT INTO ProcedimentosAbandono (MembroId, Tipo, Status, DataNotificacao, AbertoPor, MotivoEncerramento)
     VALUES (${PEDRO}, N'MATERIAL', N'ARQUIVADO', @h, ${DEBORA}, N'XPTO')`, { h: hoje }).then(() => false, () => true);
   ok(barrou && (await abertos(PEDRO)) === 0, "o banco não aceita um motivo que não existe");
@@ -134,6 +134,25 @@ async function principal() {
   ok(p.Status === "HOMOLOGADO" && p.Reuniao === hoje && p.Ata === "47/2026" && /Tesoureiro/.test(p.Cargos) && l.Status === "NAO_APROVADO" && (await ficha(LINO)).Status === "ATIVO", "o aprovado e o não aprovado", [p, l]);
   ok(fp.Status === "DESLIGADO" && fp.DataSaida === hoje && fp.MotivoSaida === "ABANDONO_MATERIAL" && (await escalar(`SELECT COUNT(*) FROM Lideranca WHERE MembroId = ${PEDRO} AND (AtivoAte IS NULL OR AtivoAte > @h)`, { h: hoje })) === 0, "fora do rol, e o cargo vago na hora", fp);
   ok((await escalar(`SELECT COUNT(*) FROM SaidasDoRol WHERE MembroId = ${PEDRO}`)) === 0, "sem carta");
+  // a pessoa é avisada da aprovação, e o prazo dela conta desse dia
+  ok((await escalar(`SELECT CONVERT(char(10), CienciaEm, 23) FROM ProcedimentosAbandono WHERE ProcedimentoId = ${cPedro}`)) === hoje && (await escalar(`SELECT CienciaEm FROM ProcedimentosAbandono WHERE ProcedimentoId = ${cLino}`)) === null, "a ciência é de hoje, só do aprovado");
+  ok((await escalar(`SELECT COUNT(*) FROM Notificacoes WHERE DestinatarioMembroId = ${PEDRO} AND RegraChave = N'ABANDONO_APROVADO'`)) === 1 && (await escalar(`SELECT COUNT(*) FROM Notificacoes WHERE DestinatarioMembroId = ${LINO} AND RegraChave = N'ABANDONO_APROVADO'`)) === 0, "o aviso da aprovação no sino, uma vez, só do aprovado");
+  const venceu = duas.find(sim), visto = await ab(geral1, "caso", cPedro);
+  ok(venceu && Array.isArray(venceu.body.semAviso) && visto.body.caso.recursoAte === dias(hoje, 30) && visto.body.caso.cienciaEm === hoje, "o recurso: 30 dias depois da ciência", [venceu && venceu.body, visto.body.caso]);
+  // a reunião registrada com meses de atraso: nada é apagado no mesmo dia
+  await q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAfastamento, Telefone) VALUES (${ATRASO}, @n, N'ATIVO', N'SEM_COMUNHAO', @c, N'M', '1970-01-01', @af, N'(91) 98000-1112');
+           INSERT INTO ProcedimentosAbandono (MembroId, Tipo, Status, DataNotificacao, PrazoDias, AbertoPor, ConferidoPor, ConferidoEm) VALUES (${ATRASO}, N'MATERIAL', N'CONFERIDO', @d, 15, ${DEBORA}, ${GERAL2}, @cf)`,
+  { n: NOME("Aldo Atraso"), c: c.id, af: dias(hoje, -400), d: dias(hoje, -120), cf: dias(hoje, -100) });
+  const cAtraso = (await caso(ATRASO)).id;
+  const tarde = await abPost(geral1, "reuniao", { data: dias(hoje, -90), ata: "12/2026", casos: [{ id: cAtraso, resultado: "APROVADO" }] });
+  const { rotinaDiaria, LIGADO } = require(L.path.join(L.API, "shared/apagamentoSaida.js"));
+  await q("UPDATE PoliticasRetencao SET Ativo = 1 WHERE Categoria = @l", { l: LIGADO });
+  const noDia = await rotinaDiaria(pool, { hoje });
+  const telefoneDoAtraso = () => escalar(`SELECT Telefone FROM MembroReferencia WHERE MembroId = ${ATRASO}`);
+  ok(sim(tarde) && (await ficha(ATRASO)).Status === "DESLIGADO" && noDia.ligado && (await telefoneDoAtraso()) !== null, "a reunião de 90 dias atrás, registrada hoje: o prazo começa hoje", [tarde.body, noDia]);
+  const em30 = await rotinaDiaria(pool, { hoje: dias(hoje, 30) }), aindaTem = await telefoneDoAtraso(), em31 = await rotinaDiaria(pool, { hoje: dias(hoje, 31) });
+  ok(aindaTem !== null && (await telefoneDoAtraso()) === null, "e a 1ª leva só vem depois dos 30 dias da ciência", [em30, em31]);
+  await q("UPDATE PoliticasRetencao SET Ativo = 0 WHERE Categoria = @l", { l: LIGADO });
 
   console.log("== o falecimento ==");
   const rol = (token, acao, id, resto = {}) => pelaEntrada("SaidasDoRol", { token, acao, id, ...resto });

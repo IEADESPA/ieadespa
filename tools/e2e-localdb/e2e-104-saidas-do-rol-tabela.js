@@ -154,7 +154,7 @@ async function principal() {
              PenalidadeId = (SELECT PenalidadeId FROM TiposPenalidade WHERE Codigo = 'SUSPENSAO_TEMPORARIA') WHERE ProcessoId = ${proc}`);
   await caso("a irmã | em Observação (em disciplina por 6 meses, até 10/05/2027)", "a suspensão com prazo: por quanto tempo e até quando");
   await q(`UPDATE ProcessosDisciplinares SET Resultado = 'EXCLUSAO', PenalidadeId = NULL, DataTerminoPrevisao = NULL WHERE ProcessoId = ${proc}`);
-  await caso("pendente:EXCLUSAO", "a exclusão que ainda vale: a carta não a escreve (recusa)");
+  await caso("a irmã | em Observação", "a exclusão julgada, com a pessoa ainda no rol: a carta sai, em Observação");
   await q(`UPDATE MembroReferencia SET DataAdmissao = '2026-11-20' WHERE MembroId = ${DEBORA}`);
   await caso("a irmã | em Observação (sem comunhão)", "readmitida depois da exclusão (Trava 8-A): a exclusão antiga não conta");
   await q(`UPDATE MembroReferencia SET SituacaoMembro = N'CONGREGADO' WHERE MembroId = ${DEBORA}`);
@@ -164,7 +164,8 @@ async function principal() {
   ok(!arrol.pendente && arrol.tratamento === "a irmã" && arrol.situacao.codigo === "ARROLAMENTO" && arrol.situacao.frase === saida.FRASE_ARROLAMENTO,
     "a adulta em arrolamento: a irmã, com a frase do cadastro em atualização", arrol.situacao);
   await q(`UPDATE MembroReferencia SET SituacaoMembro = N'SITUACAO_INVENTADA_E2E' WHERE MembroId = ${DEBORA}`);
-  await caso("pendente:SITUACAO_DESCONHECIDA", "a situação que a carta não conhece: recusa");
+  const outraSituacao = await carta();
+  ok(outraSituacao.situacao.codigo === "ARROLAMENTO" && outraSituacao.situacao.frase === saida.FRASE_ARROLAMENTO, "a situação que a carta não conhece: sai, com a frase do cadastro em atualização", outraSituacao.situacao);
 
   // 10d. o rodapé (resposta de 26/11), num lugar só: o Dirigente de Congregação vigente (a Maria, desde o 10b) e a secretaria local vigente mais antiga
   // (o cargo da congregação com "pessoas", que não é o Dirigente); quem pediu no balcão; nunca quem está saindo; sem ninguém, só o cargo

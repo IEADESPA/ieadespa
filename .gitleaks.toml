@@ -31,8 +31,11 @@ stopwords = [
 
 # 3. O carimbo das telas (app/svelte/carimbo.json, gerado por front/scripts/carimbo.mjs): o SHA-256 público de cada arquivo da tela. Um nome de tela com
 #    "Secretaria" lembra "secret" e a regra genérica acusa o hash. Só a linha inteira "<tela>.js": "<64 hex>" e só NESSE arquivo (as duas condições juntas):
-#    qualquer outra coisa no carimbo, e a mesma linha em outro arquivo, continuam sendo pegas.
-[[allowlists]]
+#    qualquer outra coisa no carimbo, e a mesma linha em outro arquivo, continuam sendo pegas. A exceção é só da regra genérica, e não geral: numa exceção
+#    geral com `paths`, o `gitleaks dir` (a varredura de uma pasta) pularia o arquivo inteiro.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
 description = "IEADESPA: os hashes do carimbo das telas"
 condition = "AND"
 paths = ['''^app/svelte/carimbo\.json$''']

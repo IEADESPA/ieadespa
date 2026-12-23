@@ -378,7 +378,7 @@ describe("a fila (PreCadastros)", () => {
     const paraLocal = pdb.mapear(linha(), vLocal);
     expect(paraLocal.repetido).toEqual({ foraDoEscopo: true, mensagem: regras.MSG.CPF_FORA_DO_ESCOPO });
     expect(JSON.stringify(paraLocal)).not.toMatch(/700100|Maria Antiga|Bairro da Paz/);
-    expect(pdb.mapear(linha(), vGeral).repetido).toEqual({ matricula: 700100, nome: "Maria Antiga", congregacao: "Bairro da Paz" });
+    expect(pdb.mapear(linha(), vGeral).repetido).toEqual({ matricula: 700100, nome: "Maria Antiga", congregacao: "Bairro da Paz", volta: false });
     expect(pdb.mapear(linha({ RepetidoCongregacao: "Vila Nova" }), vLocal).repetido).toMatchObject({ matricula: 700100 });
   });
   test("a área acompanha (vê) mas não completa, aceita nem descarta (403); a local e a Geral resolvem", async () => {

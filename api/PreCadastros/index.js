@@ -9,14 +9,19 @@
 //   POST /api/pre-cadastros/{id}/completar  { campos:{…}, versao, naoERepeticao?, responsavelConfirmado? }  — a secretaria local (ou a Geral) completa; sem pendência, entra
 //   POST /api/pre-cadastros/{id}/aceitar    { versao, naoERepeticao?, responsavelConfirmado? }                — idem, sem mudar campo (só as confirmações)
 //   POST /api/pre-cadastros/{id}/descartar  { motivo, versao }
+//   GET  /api/pre-cadastros/{id}/volta                               — a ficha repetida é de quem saiu do rol: como a pessoa volta (shared/voltaRol.js)
+//   POST /api/pre-cadastros/{id}/volta      { versao, filhos?: [matrícula] }  — confirma a volta, com a mesma matrícula; a ficha tem de estar ao alcance
 // Fora do escopo = a mesma resposta de "não existe". O professor/líder que lançou NÃO fica sabendo por que um pré-cadastro parou (um CPF repetido revelaria que a
 // pessoa já é da Igreja): ele vê só "na fila da secretaria" e os campos que faltam.
 const auth = require("../shared/auth");
-const { getPool } = require("../shared/db");
+const { getPool, sql } = require("../shared/db");
 const regras = require("../shared/preCadastro");
 const pdb = require("../shared/preCadastroDb");
 const matriculaNova = require("../shared/matriculaNova");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
+const voltaRol = require("../shared/voltaRol");
+const nivelDoCargo = require("../shared/nivelDoCargo");
+const { filhosPedidos } = require("../shared/saidaRol");
 const pessoaCompleta = require("../shared/preCadastroPessoa");
 const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
 const { urlPublicaBase } = require("../shared/certificados");
@@ -24,6 +29,8 @@ const { urlPublicaBase } = require("../shared/certificados");
 const NAO_EXISTE = { sucesso: false, mensagem: regras.MSG.NAO_EXISTE };
 const CAMPOS = ["nome", "cpf", "email", "telefone", "dataNascimento", "sexo", "estadoCivil", "congregacaoId"];
 const responder = (context, status, body) => { context.res = { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body }; };
+// a ficha da volta, só quando quem olha a alcança (preCadastroDb.mapear)
+const fichaDaVolta = (l, visao) => ((r) => !!(r && r.volta))(pdb.mapear(l, visao).repetido);
 // O que quem LANÇOU (sem a permissão de secretaria) pode saber do resultado: aceito (com a matrícula) ou "na fila", e só os campos que faltam.
 function resultadoParaQuemLancou(r) {
   if (r.situacao === "ACEITO") return { sucesso: true, situacao: "ACEITO", matricula: r.matricula, mensagem: `Cadastro feito: matrícula ${r.matricula}.` };
@@ -52,6 +59,11 @@ module.exports = async function (context, req) {
     const id = auth.idDeRota(idBruto);
     const l = id ? await pdb.lerPreCadastro(() => pool.request(), id) : null;
     if (!l || !pdb.visivelPara(visao, l)) return responder(context, 200, NAO_EXISTE);
+    if (acao === "volta") {
+      if (!pdb.papelParaResolver(visao, l)) return responder(context, 403, { sucesso: false, mensagem: regras.MSG.QUEM_RESOLVE });
+      const v = fichaDaVolta(l, visao) ? await voltaRol.lerVolta(pool, visao, l, hojeBrasilia()) : { ok: false, mensagem: voltaRol.MSG.NAO_E_VOLTA };
+      return responder(context, 200, v.ok ? { sucesso: true, volta: v.volta } : { sucesso: false, mensagem: v.mensagem });
+    }
     return responder(context, 200, { sucesso: true, preCadastro: pdb.mapear(l, visao) });
   }
   if (req.method !== "POST") return responder(context, 405, { sucesso: false, mensagem: "Método não permitido." });
@@ -78,7 +90,7 @@ module.exports = async function (context, req) {
 
   // ---- completar, aceitar, descartar (a secretaria local da congregação do pré-cadastro, ou a Geral) ----
   const id = auth.idDeRota(idBruto);
-  if (!id || !["completar", "aceitar", "descartar", "pedir-pessoa"].includes(acao) || !visao) return responder(context, 200, NAO_EXISTE);
+  if (!id || !["completar", "aceitar", "descartar", "pedir-pessoa", "volta"].includes(acao) || !visao) return responder(context, 200, NAO_EXISTE);
   const l = await pdb.lerPreCadastro(() => pool.request(), id);
   if (!l || !pdb.visivelPara(visao, l)) return responder(context, 200, NAO_EXISTE);
   const papel = pdb.papelParaResolver(visao, l);
@@ -98,6 +110,16 @@ module.exports = async function (context, req) {
     }
     const atual = await pdb.lerPreCadastro(() => pool.request(), id);
     return responder(context, 200, { sucesso: true, mensagem: `E-mail enviado: a pessoa tem ${pessoaCompleta.DIAS} dias para completar.`, preCadastro: pdb.mapear(atual, visao) });
+  }
+  // a volta de quem saiu: só com a ficha ao alcance de quem resolve (fora dele, o caso já foi à Secretaria Geral)
+  if (acao === "volta") {
+    const filhos = filhosPedidos(corpo.filhos);
+    if (!fichaDaVolta(l, visao)) return responder(context, 200, { sucesso: false, mensagem: voltaRol.MSG.NAO_E_VOLTA });
+    if (!filhos || filhos.includes(Number(l.MembroIdRepetido))) return responder(context, 200, { sucesso: false, mensagem: voltaRol.MSG.FILHO });
+    if (!(await nivelDoCargo.conferirVoltaDeLideranca(pool, sql, req, context, usuario, Number(l.MembroIdRepetido)))) return;
+    const v = await voltaRol.voltar(pool, visao, { id, versao: versaoLida, filhos, papel, por: eu, hoje: hojeBrasilia(), lerPreCadastro: pdb.lerPreCadastro });
+    if (!v.ok) return responder(context, v.conflito ? 409 : 200, { sucesso: false, mensagem: v.mensagem });
+    return responder(context, 200, { sucesso: true, matricula: v.matricula, mensagem: `${v.nome} voltou ao rol com a mesma matrícula: ${v.matricula}.`, filhos: v.filhos });
   }
   let r;
   if (acao === "descartar") r = await pdb.descartar(pool, { id, papel, por: eu, motivo: corpo.motivo, versaoLida });

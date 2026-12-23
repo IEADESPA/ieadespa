@@ -29,6 +29,12 @@
 -- data continua na ficha (DataSaida, com Status FALECIDO), onde sempre esteve; os falecidos de antes não têm linha aqui. A certidão, quando a família entrega,
 -- é um anexo (AnexosGenericos, Tabela = N'Falecimentos'). Sem unicidade por pessoa: o registro desfeito e refeito deixa as duas linhas, e vale a última.
 --
+-- ---- A volta e o apagamento ----
+-- O apagamento de quem saiu (30 dias e 1 ano, decidido em 02/12/2026) já tem as colunas em SaidasDoRol (189). A saída por abandono não tem carta nem linha lá:
+-- as mesmas quatro colunas entram em ProcedimentosAbandono. A conta começa no dia da reunião da Câmara (DataHomologacao); com recurso à espera, não começa.
+--   EtapaApagamento, Etapa1Em, Etapa2Em   0 = nada apagado; 1 = a primeira leva (30 dias); 2 = o resto (1 ano)
+--   VoltouEm                              o dia em que a pessoa voltou ao rol (nada mais se apaga)
+--
 -- O código de antes funciona com as colunas e a tabela criadas: não as lê, e grava os estados que já gravava.
 -- VOLTA-231 (rodar uma vez, DEPOIS da volta do código; as colunas podem também simplesmente ficar): UPDATE dbo.ProcedimentosAbandono SET Status =
 --   N'NOTIFICADO' WHERE Status = N'CONFERIDO'; e SET Status = N'ARQUIVADO' WHERE Status IN (N'DEVOLVIDO', N'NAO_APROVADO').
@@ -48,6 +54,15 @@ IF COL_LENGTH(N'dbo.ProcedimentosAbandono', N'ConferidoPor') IS NULL
         RespostaMembro     NVARCHAR(10) NULL CONSTRAINT CK_ProcedimentosAbandono_RespostaMembro CHECK (RespostaMembro IN (N'VOLTAR', N'PASTOR')),
         RespondidoEm       DATE NULL,
         CargosNaSaida      NVARCHAR(MAX) NULL;
+GO
+IF COL_LENGTH(N'dbo.ProcedimentosAbandono', N'EtapaApagamento') IS NULL
+    ALTER TABLE dbo.ProcedimentosAbandono ADD
+        EtapaApagamento    TINYINT NOT NULL CONSTRAINT DF_ProcedimentosAbandono_Etapa DEFAULT 0,
+        Etapa1Em           DATETIME2(0) NULL,
+        Etapa2Em           DATETIME2(0) NULL,
+        VoltouEm           DATE NULL,
+        CONSTRAINT CK_ProcedimentosAbandono_Etapa CHECK (EtapaApagamento IN (0, 1, 2) AND (EtapaApagamento = 0 OR Etapa1Em IS NOT NULL)
+                                                    AND (EtapaApagamento < 2 OR Etapa2Em IS NOT NULL));
 GO
 
 IF OBJECT_ID(N'dbo.Falecimentos', N'U') IS NULL

@@ -50,9 +50,10 @@ async function principal() {
   const continua = async (id) => (await ficha(id)).Status === "ATIVO" && (await saidas(id)).length === 0;
   ok((await pedir(local, DA_AREA)).status === 403 && (await falecer(local, DA_AREA)).status === 403 && (await continua(DA_AREA)), "o cargo da área: a secretaria da congregação não tira pela carta nem pelo falecimento");
   ok((await pedir(semFator, DA_AREA)).status === 428 || (await pedir(semFator, DA_AREA)).status === 403, "sem a confirmação recente, quem tem cargo não sai pelo balcão");
-  ok((await pedir(geral, DA_AREA)).status === 201 && (await ficha(DA_AREA)).Status === "DESLIGADO", "a Geral tira");
+  ok(sim(await pedir(geral, DA_AREA)) && (await ficha(DA_AREA)).Status === "DESLIGADO", "a Geral tira");
   // a última pessoa que administra os acessos
-  await q(`UPDATE Lideranca SET AtivoAte = '2000-01-01' WHERE MembroId <> ${ADMIN}`);
+  await q(`UPDATE Lideranca SET AtivoAte = '2000-01-01' WHERE MembroId <> ${ADMIN};
+           INSERT INTO SenhasPessoa (MembroId, SenhaHash) VALUES (${ADMIN}, N'hash de mentira')`);
   for (const [nome, fazer] of [["a carta pedida pela secretaria", pedir], ["o falecimento", falecer]]) {
     const r = await fazer(geral, ADMIN);
     ok(!sim(r) && (await continua(ADMIN)), `${nome} não tira a última pessoa que administra os acessos`, r.body);
@@ -69,7 +70,7 @@ async function principal() {
   ok(propria.ok && propria.ultimoAdministrador === true && (await ficha(ADMIN)).Status === "DESLIGADO", "ela mesma sai, em qualquer situação", propria);
 
   console.log("== o que a secretaria sem a disciplina vê antes de pedir ==");
-  await q(`INSERT INTO ProcessosDisciplinares (MembroId, Status, DataAbertura) VALUES (${PROCESSO}, N'EM_APURACAO', @h)`, { h: hoje }).catch((e) => ok(false, "o processo do teste", e.message));
+  await q(`INSERT INTO ProcessosDisciplinares (MembroId, Status, DataAbertura) VALUES (${PROCESSO}, N'EM_ANDAMENTO', @h)`, { h: hoje }).catch((e) => ok(false, "o processo do teste", e.message));
   const [comProcesso, semProcesso] = [await rol(local, "previa", PROCESSO), await rol(local, "previa", LIMPO)];
   ok(sim(comProcesso) && JSON.stringify(comProcesso.body.situacao) === JSON.stringify(semProcesso.body.situacao), "a mesma situação, com e sem processo", [comProcesso.body, semProcesso.body.situacao]);
 
@@ -99,10 +100,11 @@ async function principal() {
   const j = await juntar(JUNTA_A, JUNTA_B);
   const daFica = await saidas(JUNTA_A);
   ok(sim(j) && daFica.length === 1 && daFica[0].PedidoPorMembroId === JUNTA_A, "a Geral junta: a saída passa inteira para a ficha que fica", [j.status, j.body, daFica]);
+  ok(daFica.length === 1 && daFica[0].VoltouEm !== null && (await ficha(JUNTA_A)).Status === "ATIVO", "a ficha que fica está no rol: a saída que veio se fecha", daFica);
   if (sim(j)) {
     const d = await F("desfazer", { metodo: "POST", corpo: { juncaoId: j.body.juncaoId, motivo: "juntadas por engano no teste" } });
     const voltou = await saidas(JUNTA_B);
-    ok(sim(d) && voltou.length === 1 && voltou[0].PedidoPorMembroId === JUNTA_B && (await saidas(JUNTA_A)).length === 0, "desfazer devolve a saída à ficha que saiu", [d.body, voltou]);
+    ok(sim(d) && voltou.length === 1 && voltou[0].PedidoPorMembroId === JUNTA_B && voltou[0].VoltouEm === null && (await saidas(JUNTA_A)).length === 0, "desfazer devolve a saída à ficha que saiu", [d.body, voltou]);
   }
   for (const id of [DUAS_A, DUAS_B]) await sairDoRol(pool, { membroId: id, dia: hoje });
   const jd = await juntar(DUAS_A, DUAS_B);

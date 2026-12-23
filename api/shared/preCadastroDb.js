@@ -19,6 +19,7 @@ const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const { conferirDatasDaFicha } = require("./fichaEntrada");
 const dadosUnicos = require("./dadosUnicos");
 const dadosUnicosDb = require("./dadosUnicosDb");
+const { reconhece } = require("./voltaRol");   // a ficha repetida é de quem saiu e está voltando (r31-volta)
 // #124: a pendência de cada campo que não repete
 const PEND_REPETIDO = { nome: "NOME_REPETIDO", email: "EMAIL_REPETIDO", telefone: "TELEFONE_REPETIDO" };
 
@@ -113,7 +114,7 @@ async function origemDeQuemLanca(pool, usuario, congregacao) {
 
 const COLUNAS = `p.PreCadastroId, p.Origem, p.CriadoPor, p.CongregacaoId, c.Nome AS CongregacaoNome, p.Nome, ${ficha.sqlCpfMascarado("p.Cpf")} AS CpfMascarado,
   p.Email, p.Telefone, CONVERT(varchar(10), p.DataNascimento, 120) AS DataNascimento, p.Sexo, p.EstadoCivil, p.Situacao, p.Pendencias, p.MembroIdResultado,
-  p.MembroIdRepetido, mr.Nome AS RepetidoNome, cr.Nome AS RepetidoCongregacao, er.Nome AS RepetidoExtensao, p.PreCadastroRepetidoId, p.ResponsavelConfirmado,
+  p.MembroIdRepetido, mr.Nome AS RepetidoNome, mr.Status AS RepetidoStatus, CONVERT(varchar(10), mr.DataNascimento, 120) AS RepetidoNascimento, cr.Nome AS RepetidoCongregacao, er.Nome AS RepetidoExtensao, p.PreCadastroRepetidoId, p.ResponsavelConfirmado,
   p.RepeticaoConferida, p.CriadoEm, p.AtualizadoEm, p.DecididoEm, p.DecididoComo, p.MotivoDescarte, CONVERT(varchar(20), CONVERT(bigint, p.Versao)) AS Versao,
   p.PedidoPessoaEm, p.PedidoPessoaExpiraEm, p.PedidoPessoaRespondidoEm, CASE WHEN p.PedidoPessoaExpiraEm < SYSUTCDATETIME() THEN 1 ELSE 0 END AS PedidoPessoaVencido`;
 const DE = `FROM PreCadastros p LEFT JOIN Congregacoes c ON c.CongregacaoId = p.CongregacaoId
@@ -126,7 +127,7 @@ function mapear(l, visao) {
   let repetido = null;
   if (l.MembroIdRepetido) {
     repetido = visao && (ehGeral(visao) || noEscopoDaPessoa(visao, l.RepetidoCongregacao, l.RepetidoExtensao))
-      ? { matricula: Number(l.MembroIdRepetido), nome: l.RepetidoNome, congregacao: l.RepetidoCongregacao }
+      ? { matricula: Number(l.MembroIdRepetido), nome: l.RepetidoNome, congregacao: l.RepetidoCongregacao, volta: reconhece(l) }
       : { foraDoEscopo: true, mensagem: regras.MSG.CPF_FORA_DO_ESCOPO };
   } else if (l.PreCadastroRepetidoId) {
     repetido = { preCadastroId: Number(l.PreCadastroRepetidoId) };

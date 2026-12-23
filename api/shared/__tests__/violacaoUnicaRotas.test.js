@@ -144,7 +144,27 @@ describe("GestaoAssentos — o cargo fixo ocupado na corrida (UX_Assentos_CargoA
     quando(/SELECT MembroId, SituacaoMembro FROM MembroReferencia WHERE MembroId = @id/, [{ MembroId: 40 }]);
     quando(/SELECT OrgaoId, Sigla FROM Orgaos WHERE OrgaoId = @id/, [{ OrgaoId: 3, Sigla: "DIRETORIA_EXECUTIVA" }]);
     quando(/SELECT TOP 1 AssentoId FROM Assentos WHERE OrgaoId/, []);                                        // a conferência de cargoJaOcupado ainda vê o cargo livre
+    quando(/sp_getapplock/, [{ resultado: 0 }]);                                                            // (#242) a mesma trava da posse na Estrutura
   };
+  const pedir = () => chamar(hAssentos, { metodo: "POST", token: GERAL(["pessoas"]), corpo: { membroId: 40, orgaoId: 3, tipoAssento: "FUNCAO", cargoOuFuncao: "PRESIDENTE" } });
+  test("as conferências e a gravação correm na transação da trava dos cargos da Geral, pega antes de conferir (#242)", async () => {
+    regras();
+    quando(/INSERT INTO Assentos/, [{ AssentoId: 77 }]);
+    await pedir();
+    const i = (re) => mockConsultas.findIndex((c) => re.test(c.sql));
+    expect(mockConsultas[i(/sp_getapplock/)].inputs.recurso).toBe("estrutura-cargos-da-geral");
+    const ordem = [/<<BEGIN>>/, /sp_getapplock/, /SELECT TOP 1 AssentoId FROM Assentos WHERE OrgaoId/, /INSERT INTO Assentos/, /<<COMMIT>>/].map(i);
+    expect(ordem.every((x) => x >= 0) && ordem.every((x, k) => !k || x > ordem[k - 1])).toBe(true);
+    expect(mockConsultas.slice(ordem[0] + 1, ordem[4]).every((c) => c.emTransacao)).toBe(true);
+  });
+  test("com uma posse em curso na Estrutura (a trava ocupada), pede para tentar de novo e nada é gravado", async () => {
+    quando(/sp_getapplock/, [{ resultado: -1 }]);
+    regras();
+    const r = await pedir();
+    expect([r.body.sucesso, r.body.mensagem]).toEqual([false, expect.stringMatching(/Tente de novo/)]);
+    expect(mockConsultas.some((c) => /INSERT INTO Assentos/.test(c.sql))).toBe(false);
+    expect(mockConsultas.some((c) => /<<ROLLBACK>>/.test(c.sql))).toBe(true);
+  });
   test("dois pedidos para o mesmo cargo: o segundo INSERT é recusado pelo banco → 409 amigável, sem auditoria", async () => {
     regras();
     quando(/INSERT INTO Assentos/, lancar(erroUnico("UX_Assentos_CargoAtivo")));

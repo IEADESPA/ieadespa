@@ -16,6 +16,12 @@ export function tituloDaParte(t: Pick<ResumoTermo, "dirigente" | "funcao">, i: n
   return i === 1 ? "Termo de proteção de dados pessoais" : "Termo de acesso ao sistema da IEADESPA";
 }
 
+// #256: em dezembro a lista já traz os termos do ano que vem (o cargo posto para 01/01). Com os dois anos, o título diz os dois e cada linha diz o seu.
+type Lista = { readonly ano: number; readonly lista: readonly { readonly ano: number }[] };
+export const temOutroAno = (d: Lista): boolean => d.lista.some((t) => t.ano !== d.ano);
+export const anosDaLista = (d: Lista): string => [...new Set([d.ano, ...d.lista.map((t) => t.ano)])].sort((a, b) => a - b).join(" e ");
+export const anoNaLinha = (d: Lista, t: { readonly ano: number }): string => (temOutroAno(d) ? `termo de ${t.ano} · ` : "");
+
 /** o "Depois" do termo aceito: quem ainda assina */
 export function depoisDoAceite(falta: string): string {
   if (falta === "completo") return "as quatro assinaturas estão feitas";

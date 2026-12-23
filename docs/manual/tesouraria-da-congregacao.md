@@ -13,6 +13,8 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
   no [manual da secretaria](secretaria-da-congregacao.md), seção 1. A senha é uma só, para sempre.
 - No menu, **Finanças** abre o módulo. No celular, o menu abre pelo botão do alto. Tudo o que o computador faz, o
   celular também faz.
+- **Tem também um cargo na área?** Escolha a sua congregação na lista da área: só nela você lança, liga o Pix e manda o
+  repasse; as outras, você acompanha.
 - A tesouraria da congregação vê só a congregação dela. As telas do dia a dia são **Lançamentos**, **Blocos de recibo**
   e **Fechamento do mês** (em Tesouraria do dia a dia), **Saldo na Geral** (em Contas e bancos), **Repasses** (em Pessoas
   e repasses) e **Relatório do mês** (em Relatórios). Os itens que ainda não foram construídos dizem "Esta parte do

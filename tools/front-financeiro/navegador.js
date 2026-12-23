@@ -57,6 +57,7 @@ const { semCortes } = require("./cortes.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const provarRepasses = require("./prova-repasses.js");
+const provarDoisCargos = require("./prova-dois-cargos.js");
 const provarCaixa = require("./prova-caixa.js");
 const provarSaldos = require("./prova-saldos.js");
 const provarAberturas = require("./prova-aberturas.js");
@@ -74,7 +75,7 @@ const provarContador = require("./prova-contador.js");
 const provarSoVer = require("./prova-so-ver.js");
 const { apiContador } = require("./dados-contador.js");
 const provarLotes = require("./prova-lotes.js");
-const RAIZ = path.join(__dirname, "..", "..", "app");
+const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
 
@@ -1561,6 +1562,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "repasses") {
       console.log("O repasse e o recibo do repasse");
       await provarRepasses({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "doiscargos") {
+      console.log("Quem é da área e da congregação (#265: lança e manda só pela dele)");
+      await provarDoisCargos({ abrir, fechar, ok, calmo, pedidos, esperarPedido, textoTela, clicar });
     }
     if (!SO || SO === "caixa") {
       console.log("O caixa único");

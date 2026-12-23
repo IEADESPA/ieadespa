@@ -146,7 +146,7 @@ function digitaisDaPlanilha(estado, congregacaoId) {
 function responderDigital(estado, nivel, metodo, u, corpo) {
   const p = u.pathname, q = u.searchParams;
   const r22 = estado.casoPix === "r22";
-  const geral = nivel === "geral", podeLigar = nivel !== "area";
+  const geral = nivel === "geral", podeLigar = nivel !== "area" || (estado.tesoureiroDe !== null && [u.searchParams.get("congregacaoId"), corpo && corpo.congregacaoId].some((x) => Number(x) === estado.tesoureiroDe));
   const lancadas = new Set(estado.lancamentos.filter((x) => x.valor !== null).map((x) => x.folha));
   const ehLancada = (folha) => (r22 ? folha <= R22.ultimo.folha || folha === 70044 : lancadas.has(folha));
   const faixa = r22 ? { de: R22.de, ate: R22.ate, bloco: R22.bloco } : { de: FAIXA.de, ate: FAIXA.ate, bloco: 1403 };
@@ -239,7 +239,9 @@ function apiLancamentos(nivel, opcoes = {}) {
   const estado = { lancamentos: lancamentosIniciais().filter((l) => !(opcoes.tirar || []).includes(l.folha)),
     excecoes: [...EXCECOES.map((x) => ({ ...x })), ...(opcoes.excecoesExtra || [])], correcoes: {}, salvos: [], pedidosPix: [],
     casoPix: opcoes.pix || null, digitais: (PIX[opcoes.pix] || []).map((x) => ({ ...x })) };
-  const lanca = nivel !== "area";
+  estado.tesoureiroDe = opcoes.tesoureiroDe || null;
+  /** #265: a área acompanha; quem também é o tesoureiro de uma congregação dela lança por essa, e só por essa (a regra é a do servidor, provada no jest) */
+  const lancaPor = (id) => nivel !== "area" || (estado.tesoureiroDe !== null && Number(id) === estado.tesoureiroDe);
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     if (p.startsWith("/api/financeiro/dizimo-digital")) return responderDigital(estado, nivel, metodo, u, corpo);
@@ -263,10 +265,10 @@ function apiLancamentos(nivel, opcoes = {}) {
     if (p === "/api/financeiro/lancamentos/area" && metodo === "GET") return { corpo: area() };
     if (p === "/api/financeiro/lancamentos" && metodo === "GET") {
       const id = q.get("congregacaoId") ? Number(q.get("congregacaoId")) : nivel === "local" ? 2 : null;
-      if (id === null) return { corpo: { sucesso: true, congregacao: null, mes: MES, podeLancar: lanca } };
+      if (id === null) return { corpo: { sucesso: true, congregacao: null, mes: MES, podeLancar: lancaPor(null) } };
       const c = CONGREGACOES.find((x) => x.id === id);
       if (!c || (nivel === "local" && id !== 2) || (nivel === "area" && c.area !== "Área 2")) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
-      return { corpo: planilha(estado, c, lanca, !!opcoes.reaberto, nivel === "geral", { semBloco: !!opcoes.semBloco, producao: !!opcoes.producao, acabaNa: opcoes.acabaNa || null }) };
+      return { corpo: planilha(estado, c, lancaPor(c.id), !!opcoes.reaberto, nivel === "geral", { semBloco: !!opcoes.semBloco, producao: !!opcoes.producao, acabaNa: opcoes.acabaNa || null }) };
     }
     if (p === "/api/financeiro/lancamentos/historico" && metodo === "GET") {
       const f = Number(q.get("folha"));
@@ -276,7 +278,7 @@ function apiLancamentos(nivel, opcoes = {}) {
         registradoPor: "Rute Santos", registradoEm: `${l.dia}T12:40:00.000Z`, preenchidoPor: null, preenchidoEm: null }, correcoes: estado.correcoes[f] || [] } };
     }
     if (p === "/api/financeiro/lancamentos/salvar" && metodo === "POST") {
-      if (!lanca) return { status: 403, corpo: { sucesso: false, mensagem: "Quem lança é a congregação ou a Tesouraria Geral por ela; a área acompanha." } };
+      if (!lancaPor(corpo.congregacaoId)) return { status: 403, corpo: { sucesso: false, mensagem: "Quem lança é a congregação ou a Tesouraria Geral por ela; a área acompanha." } };
       estado.salvos.push(corpo);
       // a API de mentira roda como a homologação: antes da virada, o dia de 2026 vale (os dados são de 02/12/2026; na produção, o servidor recusa
       // 2026 desde o F1 de 10/12/2026, provado no jest de finLancamentos), como em dados-tesouro.js
@@ -318,7 +320,7 @@ function apiLancamentos(nivel, opcoes = {}) {
       return { corpo: { sucesso: true, mensagem, folhas: todas } };
     }
     if (p === "/api/financeiro/lancamentos/corrigir" && metodo === "POST") {
-      if (!lanca) return { status: 403, corpo: { sucesso: false, mensagem: "Quem lança é a congregação ou a Tesouraria Geral por ela; a área acompanha." } };
+      if (!lancaPor(corpo.congregacaoId)) return { status: 403, corpo: { sucesso: false, mensagem: "Quem lança é a congregação ou a Tesouraria Geral por ela; a área acompanha." } };
       const l = estado.lancamentos.find((x) => x.folha === corpo.folha);
       if (!l) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
       const v = regra.validarCorrecao(corpo);

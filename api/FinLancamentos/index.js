@@ -14,10 +14,11 @@
 //                                                           inexistente se marcam aqui, com o motivo (a decisão 4 corrigida de 26/11/2026)
 //  POST financeiro/lancamentos/corrigir {folha, motivo, tipo, forma, valor, voluntaria, pessoa}  (quem lança) a correção com o motivo (a r27)
 // Quem lança: a congregação (o nível dela) ou a Tesouraria Geral por ela; a área acompanha (as respostas de 22/11 e 26/11). Fora do escopo e o
-// que não existe têm a mesma resposta; a área que tenta gravar recebe o mesmo 403 para qualquer congregação.
+// que não existe têm a mesma resposta; a área que tenta gravar recebe o mesmo 403 para qualquer congregação. Quem tem os dois cargos (#265) lança pela
+// congregação dele, e só por ela: as outras da área, ele acompanha.
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
-const { ehGeral, congregacaoNoEscopo } = require("../shared/escopoRotas");
+const { ehGeral, congregacaoNoEscopo, visaoPelaCongregacao, ageNaCongregacao } = require("../shared/escopoRotas");
 const { comConflito } = require("../shared/violacaoUnica");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
 const regra = require("../shared/finLancamentos");
@@ -31,8 +32,6 @@ const responder = (context, r, statusOk = 200) => {
   const { naoExiste, conflito, ...corpo } = r;
   context.res = { status: r.sucesso ? statusOk : conflito ? 409 : 422, headers: SEM_CACHE, body: corpo };
 };
-// a congregação lança (o nível dela); a Geral lança por qualquer uma; a área (e os níveis acima dela, fora da Geral) só acompanha
-const lanca = (usuario, geral) => geral || usuario.nivel === "CONGREGACAO";
 
 module.exports = comConflito(async function (context, req) {
   const acao = String((context.bindingData && context.bindingData.acao) || "");
@@ -41,7 +40,8 @@ module.exports = comConflito(async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "financeiro");
   if (!usuario) return;
   const geral = ehGeral(usuario);
-  const podeLancar = lanca(usuario, geral);
+  // a congregação lança (o cargo dela); a Geral lança por qualquer uma; a área (e os níveis acima dela, fora da Geral) só acompanha: null
+  const quemLanca = visaoPelaCongregacao(usuario, "financeiro");
   const q = req.query || {};
 
   if (metodo === "GET" && (!acao || acao === "area")) {
@@ -58,9 +58,10 @@ module.exports = comConflito(async function (context, req) {
       if (minhas.length === 1) congregacaoId = minhas[0].id;
     }
     // a Geral (e quem alcança mais de uma) escolhe a congregação no seletor "Lançando por"
-    if (!congregacaoId) { context.res = { status: 200, headers: SEM_CACHE, body: { sucesso: true, congregacao: null, mes, podeLancar } }; return; }
+    if (!congregacaoId) { context.res = { status: 200, headers: SEM_CACHE, body: { sucesso: true, congregacao: null, mes, podeLancar: quemLanca === usuario } }; return; }
     // #159 (o M8 do portão): só a Geral com o financeiro de verdade corrige a folha do mês reaberto; o "financeiro_ver" não conta
     const agir = auth.visaoParaAgir(usuario, "financeiro");
+    const podeLancar = await ageNaCongregacao(pool, usuario, quemLanca, congregacaoId);
     return responder(context, await db.planilha(pool, { congregacaoId, mes, podeLancar, geral, corrige: !!agir && ehGeral(agir) }));
   }
   if (metodo === "GET" && acao === "congregacoes") {
@@ -74,19 +75,19 @@ module.exports = comConflito(async function (context, req) {
     return responder(context, await db.historico(await getPool(), usuario, { geral, folha }));
   }
   if (metodo === "GET" && acao === "membros") {
-    if (!podeLancar) return erro(context, 403, MSG_SO_ACOMPANHA);
-    context.res = { status: 200, headers: SEM_CACHE, body: await db.procurarMembros(await getPool(), usuario, { procura: q.procura }) };
+    if (!quemLanca) return erro(context, 403, MSG_SO_ACOMPANHA);
+    context.res = { status: 200, headers: SEM_CACHE, body: await db.procurarMembros(await getPool(), quemLanca, { procura: q.procura }) };
     return;
   }
   if (metodo === "POST" && (acao === "salvar" || acao === "corrigir")) {
-    if (!podeLancar) return erro(context, 403, MSG_SO_ACOMPANHA);
+    if (!quemLanca) return erro(context, 403, MSG_SO_ACOMPANHA);
     const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     const pool = await getPool();
     const por = Number(usuario.membroId);
-    if (acao === "corrigir") return responder(context, await db.corrigir(pool, usuario, { geral, dados: corpo, por }));
+    if (acao === "corrigir") return responder(context, await db.corrigir(pool, quemLanca, { geral, dados: corpo, por }));
     const congregacaoId = auth.idDeRota(corpo.congregacaoId);
-    if (!congregacaoId || !(await congregacaoNoEscopo(pool, usuario, congregacaoId))) return erro(context, 404, "Congregação não encontrada.");
-    return responder(context, await db.salvar(pool, usuario, { congregacaoId, dados: corpo, por, pelaGeral: geral }));
+    if (!congregacaoId || !(await congregacaoNoEscopo(pool, quemLanca, congregacaoId))) return erro(context, 404, "Congregação não encontrada.");
+    return responder(context, await db.salvar(pool, quemLanca, { congregacaoId, dados: corpo, por, pelaGeral: geral }));
   }
   return erro(context, 404, "Ação inválida.");
 }, "Outra gravação da mesma folha chegou ao mesmo tempo. Confira a planilha e tente de novo.");

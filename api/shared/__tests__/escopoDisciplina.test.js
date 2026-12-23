@@ -407,6 +407,9 @@ describe("EvoluirProcedimentoAbandono", () => {
       expect(r.body.mensagem).toMatch(/Prazo de recurso/);
       PROCEDIMENTOS[14].DataHomologacao = new Date(`${diasAtras(10)}T00:00:00Z`);
       expect((await evoluir(geral(["disciplina"]), 14, { acao: "RECURSO" })).body.sucesso).toBe(true);
+      // a reunião registrada com atraso: o prazo conta da ciência da pessoa (Estatuto, art. 11, § 3º, IV)
+      Object.assign(PROCEDIMENTOS[14], { DataHomologacao: new Date(`${diasAtras(40)}T00:00:00Z`), CienciaEm: new Date(`${diasAtras(5)}T00:00:00Z`) });
+      expect((await evoluir(geral(["disciplina"]), 14, { acao: "RECURSO" })).body.sucesso).toBe(true);
       delete PROCEDIMENTOS[14];
     });
     test("o geral registra o recurso de um procedimento homologado", async () => {

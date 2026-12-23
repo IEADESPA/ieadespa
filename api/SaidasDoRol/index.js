@@ -34,9 +34,6 @@ const NAO_ENCONTRADA = { sucesso: false, mensagem: "Matrícula não encontrada."
 const CARTA_NAO_ENCONTRADA = { sucesso: false, mensagem: "Carta não encontrada." };
 const PROPRIA = { sucesso: false, mensagem: "A sua própria carta você pede em “Pedir a minha carta”, na Minha vida." };
 const A_PROPRIA = { sucesso: false, mensagem: "Esta é a sua matrícula. Confira a pessoa." };
-// a recusa pela disciplina, para quem não a vê: sem dizer a causa
-const NAO_SAI = { sucesso: false, motivo: "NAO_SAI", mensagem: "Esta carta não saiu por aqui. Procure a Secretaria Geral." };
-const PELA_DISCIPLINA = ["EXCLUSAO", "DISCIPLINA_SEM_INICIO"];
 const json = (context, status, body) => { context.res = { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body }; };
 
 // o aviso a quem teve a carta pedida por outra pessoa (r31-pedido): procurar a Secretaria Geral, e não responder o e-mail
@@ -81,7 +78,6 @@ async function pedir(context, req, pool, visao) {
   const onde = secretaria.ondePede(visao, previa.pessoa);
   const feito = await saidaRol.sairDoRol(pool, { membroId: alvo.membroId, filhos: corpo.filhos, destino: corpo.destino, dia, via: visao.via || null,
     secretaria: { membroId: Number(visao.membroId), nome: visao.nome, onde, congregacaoId: previa.pessoa.congregacaoId } });
-  if (!feito.ok && !veDisciplina && PELA_DISCIPLINA.includes(feito.motivo)) return json(context, 200, NAO_SAI);
   if (!feito.ok) return json(context, 200, { sucesso: false, motivo: feito.motivo, mensagem: feito.mensagem });
   const avisou = await depois.mandarEmail(avisoDaPessoa({ titular: feito.titular, pessoa: previa.pessoa, onde, protocolo: feito.saidas[0].protocolo }));
   await depois.marcarAvisoPorEmail(pool, feito.saidas[0].saidaId, avisou);

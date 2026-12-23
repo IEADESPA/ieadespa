@@ -187,21 +187,10 @@ describe("a disciplina na prévia: só para quem tem essa permissão sobre a pes
     expect(await previaDe(JULGADA, sessao({ concessoes: [{ nivel: "CONGREGACAO", permissoes: ["pessoas"], escopoCongregacoes: ["Vila Nova"] },
       { nivel: "CONGREGACAO", permissoes: ["disciplina"], escopoCongregacoes: ["Monte Sião"] }] }))).toEqual(sem);
   });
-  test("quem tem: a situação como sai na carta, e o porquê da recusa", async () => {
+  test("quem tem: a situação como sai na carta; a exclusão não impede a carta", async () => {
     const ve = sessao({ permissoes: ["pessoas", "disciplina"] });
     expect((await previaDe(CASOS.andamento, ve)).situacao).toMatchObject({ codigo: "OBSERVACAO", rotulo: "em observação" });
-    expect(await previaDe(CASOS.exclusao, ve)).toMatchObject({ sucesso: false, motivo: "EXCLUSAO" });
-  });
-  test("no pedido: a recusa pela disciplina não diz que é ela a quem não tem a permissão", async () => {
-    const recusas = [];
-    for (const [caso, motivo] of [["exclusao", "EXCLUSAO"], ["semInicio", "DISCIPLINA_SEM_INICIO"]]) {
-      comDisciplina(CASOS[caso]);
-      saidaRol.sairDoRol.mockResolvedValue({ ok: false, motivo, mensagem: "A carta desta situação não sai pelo sistema." });
-      recusas.push((await pedir()).body);
-      expect((await pedir({}, sessao({ permissoes: ["pessoas", "disciplina"] }))).body.motivo).toBe(motivo);
-    }
-    expect(recusas[0]).toEqual(recusas[1]);
-    expect(JSON.stringify(recusas)).not.toMatch(/EXCLUSAO|DISCIPLINA|situação|disciplina/);
+    for (const caso of ["exclusao", "semInicio"]) expect(await previaDe(CASOS[caso], ve)).toMatchObject({ sucesso: true, situacao: { codigo: "OBSERVACAO", rotulo: "em observação" } });
   });
 });
 

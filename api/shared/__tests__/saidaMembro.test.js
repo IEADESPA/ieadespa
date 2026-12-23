@@ -82,10 +82,9 @@ describe("a situação na carta (r31-carta: Comunhão, Paz, Observação com o t
   test("o novo convertido (não batizado) sai como congregado: (X) Congregado, em Paz (resposta de 26/11)", () => {
     expect(s.situacaoDaCarta({ situacaoMembro: "NOVO_CONVERTIDO" })).toEqual({ codigo: "PAZ", membro: false, texto: "em Paz" });
   });
-  test("a situação que a carta não conhece: recusa com a mensagem clara, até a secretaria pôr uma das conhecidas (resposta de 26/11)", () => {
-    expect(s.situacaoDaCarta({ situacaoMembro: "SITUACAO_CRIADA_PELA_SECRETARIA" })).toEqual({ pendente: "SITUACAO_DESCONHECIDA" });
-    expect(s.situacaoDaCarta({ situacaoMembro: null })).toEqual({ pendente: "SITUACAO_DESCONHECIDA" });
-    expect(s.MENSAGENS_PENDENTES.SITUACAO_DESCONHECIDA).toMatch(/secretaria/);
+  test("a situação que a carta não conhece não impede a carta (22/12): sai como a ficha a completar, sem afirmar o que não se sabe", () => {
+    expect(s.situacaoDaCarta({ situacaoMembro: "SITUACAO_CRIADA_PELA_SECRETARIA" })).toMatchObject({ codigo: "ARROLAMENTO", texto: null, frase: s.FRASE_ARROLAMENTO });
+    expect(s.situacaoDaCarta({ situacaoMembro: null })).toMatchObject({ codigo: "ARROLAMENTO", texto: null, frase: s.FRASE_ARROLAMENTO });
   });
   // as respostas dele de 26/11/2026 (memória do projeto, "Gestão de membros"): a Observação sem data de fim e o tratamento do adulto
   test('processo ainda não julgado (em andamento ou no afastamento cautelar): só "em Observação", sem falar do processo (22/12)', () => {
@@ -109,12 +108,11 @@ describe("a situação na carta (r31-carta: Comunhão, Paz, Observação com o t
     expect(s.situacaoDaCarta({ situacaoMembro: "NOVO_CONVERTIDO", disciplina: { julgado: false, inicio: null, ate: null } }).codigo).toBe("PAZ");
     expect(s.situacaoDaCarta({ situacaoMembro: "CONGREGADO", disciplina: { julgado: true, inicio: "2026-01-10", ate: null } }).codigo).toBe("PAZ");
   });
-  test("o que não é um dos casos dele não vira texto: a exclusão ainda valendo e a disciplina julgada sem a data do julgamento", () => {
-    expect(s.situacaoDaCarta({ situacaoMembro: "EM_COMUNHAO", disciplina: { julgado: true, exclusao: true, inicio: "2026-01-10", ate: null } })).toEqual({ pendente: "EXCLUSAO" });
-    expect(s.situacaoDaCarta({ situacaoMembro: "EM_COMUNHAO", disciplina: { julgado: true, inicio: null, ate: "2027-01-10" } })).toEqual({ pendente: "DISCIPLINA_SEM_INICIO" });
-    // as recusas que sobraram, cada uma com a mensagem num lugar só (as que esperavam a resposta dele saíram da lista)
-    expect(Object.keys(s.MENSAGENS_PENDENTES).sort()).toEqual(["DISCIPLINA_SEM_INICIO", "EXCLUSAO", "SITUACAO_DESCONHECIDA"]);
-    for (const k of Object.keys(s.MENSAGENS_PENDENTES)) expect(s.MENSAGENS_PENDENTES[k]).toMatch(/secretaria/);
+  test("a exclusão, votada ou à espera do CEI, e a disciplina sem a data do julgamento também saem em Observação (22/12: a carta sai em qualquer situação)", () => {
+    expect(s.situacaoDaCarta({ situacaoMembro: "EM_COMUNHAO", disciplina: { julgado: true, exclusao: true, inicio: "2026-01-10", ate: null } })).toEqual({ codigo: "OBSERVACAO", membro: true, texto: "em Observação" });
+    expect(s.situacaoDaCarta({ situacaoMembro: "EM_COMUNHAO", disciplina: { julgado: true, inicio: null, ate: "2027-01-10" } })).toMatchObject({ codigo: "OBSERVACAO", texto: "em Observação (em disciplina, até 10/01/2027)" });
+    for (const situacaoMembro of ["EM_COMUNHAO", "SEM_COMUNHAO", "CONGREGADO", "ARROLAMENTO", null]) for (const exclusao of [true, false]) for (const inicio of [null, "2026-01-10"])
+      expect(s.situacaoDaCarta({ situacaoMembro, disciplina: { julgado: true, exclusao, inicio, ate: "2027-01-10" } }).codigo).toBeTruthy();
   });
 });
 
@@ -394,8 +392,8 @@ describe("a fotografia da carta (o conteúdo guardado: o histórico inteiro para
     const proc = s.montarConteudoDaCarta(fontes({ raiz: { disciplina: { julgado: false, inicio: null, ate: null } } }), opcoes);
     expect(proc.situacao.texto).toBe("em Observação");
     expect(proc.tratamento).toBe("o irmão");
-    expect(s.montarConteudoDaCarta(fontes({ membro: { situacaoMembro: "INATIVO_QUALQUER" } }), opcoes)).toEqual({ pendente: "SITUACAO_DESCONHECIDA" });
-    expect(s.montarConteudoDaCarta(fontes({ raiz: { disciplina: { julgado: true, exclusao: true, inicio: "2026-01-10", ate: null } } }), opcoes)).toEqual({ pendente: "EXCLUSAO" });
+    expect(s.montarConteudoDaCarta(fontes({ membro: { situacaoMembro: "INATIVO_QUALQUER" } }), opcoes)).toMatchObject({ situacao: { codigo: "ARROLAMENTO" } });
+    expect(s.montarConteudoDaCarta(fontes({ raiz: { disciplina: { julgado: true, exclusao: true, inicio: "2026-01-10", ate: null } } }), opcoes)).toMatchObject({ situacao: { texto: "em Observação" } });
     // a data do afastamento não vai para a fotografia como campo próprio (só no texto da situação)
     expect(JSON.stringify(s.montarConteudoDaCarta(fontes({ membro: { situacaoMembro: "SEM_COMUNHAO", semComunhaoDesde: "2025-08-17" } }), opcoes))).not.toMatch(/semComunhaoDesde/);
   });

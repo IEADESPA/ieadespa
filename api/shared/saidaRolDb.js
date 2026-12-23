@@ -125,7 +125,7 @@ async function lerFontesDaCarta(executor, sql, membroId, dia) {
   const d = lido(8)[0];
   const julgado = !!d && d.Status === "JULGADO";
   // ate nulo: sem data para terminar (a Disciplina Rigorosa vale até a Prova de Reintegração, sem prazo; o prazo indeterminado). exclusao: a exclusão julgada
-  // que ainda vale — a carta não a escreve (shared/saidaMembro.js, MENSAGENS_PENDENTES.EXCLUSAO)
+  // de quem ainda está no rol — a carta só diz "em Observação" (shared/saidaMembro.js)
   const disciplina = d ? { julgado, exclusao: julgado && d.Resultado === "EXCLUSAO", inicio: julgado ? d.DataConclusao : null,
     ate: julgado && d.Penalidade !== "DISCIPLINA_RIGOROSA" ? d.DataTerminoPrevisao : null } : null;
   const espirito = lido(2)[0];

@@ -91,7 +91,7 @@ const rotuloDaFuncao = (cargo) => (cargo && cargo !== "MEMBRO" ? ROTULO_CARGO[ca
 /**
  * A prévia da saída (só leitura). Devolve { ok: true, pessoa, filhos, conjuge, situacao, historico, curto, vagos, funcao, credencial, emailMascarado, dia,
  * ultimoDia } ou { ok: false, motivo, mensagem }. `veDisciplina: false` (a secretaria sem essa permissão sobre a pessoa): a situação da ficha, igual com e sem
- * processo; a da carta sai na carta. As recusas: (JA_SAIU, NAO_ENCONTRADA ou a situação que a carta não conhece).
+ * processo; a da carta sai na carta. As recusas: JA_SAIU e NAO_ENCONTRADA.
  */
 async function lerPrevia(pool, membroId, dia, { pelaSecretaria = false, veDisciplina = true } = {}) {
   const ficha = await lerFicha(pool, membroId);
@@ -100,7 +100,6 @@ async function lerPrevia(pool, membroId, dia, { pelaSecretaria = false, veDiscip
   const fontes = await saidaRolDb.lerFontesDaCarta(pool, sql, membroId, dia);
   if (!veDisciplina) fontes.disciplina = null;
   const conteudo = saidaMembro.montarConteudoDaCarta(fontes, { dia, destino: saidaMembro.CIDADE_PADRAO, protocolo: null, codigo: "", pedido: null, junto: null });
-  if (conteudo.pendente) return { ok: false, motivo: conteudo.pendente, mensagem: saidaMembro.MENSAGENS_PENDENTES[conteudo.pendente] };
   const familia = await saidaRolDb.lerFamiliaDaSaida(pool, sql, membroId, dia);
   return {
     ok: true,
@@ -168,15 +167,12 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
       fichasFilhos.push(ficha);
     }
 
-    // as fotografias, todas ANTES de qualquer gravação (a recusa de uma desfaz sem nada escrito)
+    // as fotografias, todas ANTES de qualquer gravação
     const pessoas = [{ ficha: titular, titular: true }, ...fichasFilhos.map((ficha) => ({ ficha, titular: false }))];
     for (const p of pessoas) {
       p.fontes = await saidaRolDb.lerFontesDaCarta(executor, sql, p.ficha.membroId, dia);
       p.assinaturas = await saidaRolDb.lerAssinaturasDaCarta(executor, sql, { congregacaoId: p.ficha.congregacaoId, membroId: p.ficha.membroId,
         pedidoPorSecretariaId: secretaria ? secretaria.membroId : null, dia });
-      const previo = saidaMembro.situacaoDaCarta({ situacaoMembro: p.fontes.membro.situacaoMembro, disciplina: p.fontes.disciplina,
-        semComunhaoDesde: p.fontes.membro.semComunhaoDesde });
-      if (previo.pendente) return recusar(previo.pendente, saidaMembro.MENSAGENS_PENDENTES[previo.pendente]);
     }
 
     const saidas = [];
@@ -192,7 +188,6 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
       const pedido = !p.titular ? { como: "RESPONSAVEL", por: titular.nome, ...(secretaria ? { onde: secretaria.onde } : {}) }
         : secretaria ? { como: "SECRETARIA", por: secretaria.nome, onde: secretaria.onde } : { como: "PROPRIO" };
       const conteudo = saidaMembro.montarConteudoDaCarta(p.fontes, { dia, destino: alvo.destino, protocolo, codigo, pedido, junto, assinaturas: p.assinaturas });
-      if (conteudo.pendente) return recusar(conteudo.pendente, saidaMembro.MENSAGENS_PENDENTES[conteudo.pendente]);
       const sal = saidaMembro.gerarSal();
       const inserida = await rq()
         .input("m", sql.Int, id).input("c", sql.Int, p.ficha.congregacaoId == null ? null : Number(p.ficha.congregacaoId)).input("dia", sql.Date, dia)
@@ -228,7 +223,7 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
         tabela: "SaidasDoRol", registroId: saidaId, acao: !p.titular ? "Saiu do rol junto com o pai ou a mãe"
           : secretaria ? "Saiu do rol com a carta de mudança, pedida pela secretaria" : "Saiu do rol com a carta de mudança",
         usuarioId: quemPediu,
-        dadosDepois: { membroId: id, protocolo, pedidoComo: pedido.como, via, destino: alvo.destino, ...(p.titular ? {} : { juntoCom: saidas[0].saidaId }),
+        dadosDepois: { membroId: id, protocolo, pedidoComo: pedido.como, via, ...(p.titular ? {} : { juntoCom: saidas[0].saidaId }),
           ...(p.titular && filhosQueSaem.length ? { filhos: filhosQueSaem.map((f) => f.membroId) } : {}), ...(ultimo ? { ultimoAdministrador: true } : {}),
           ...(licenca ? { licencaEncerrada: true } : {}) }
       });

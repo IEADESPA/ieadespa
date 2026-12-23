@@ -12,7 +12,7 @@
 //  - sem assinatura: o QR, o protocolo e os nomes impressos. O QR confere a carta pela impressão digital guardada no dia (com sal: ela não é o hash dos
 //    dados, que se apagam) e, sem câmera, pelo código curto do rodapé;
 //  - a carta vale 30 dias (a página do QR mostra os dados até o 30º dia, inclusive); depois, vence e os dados se apagam; com 1 ano, o resto da ficha.
-// O que a carta não sabe dizer volta como `pendente` (sem texto inventado): a rota recusa, com a mensagem de MENSAGENS_PENDENTES.
+// A carta sai em QUALQUER situação (decisão dele de 22/12/2026: "não se prende membro"): nenhuma recusa vem da situação nem da disciplina.
 const crypto = require("crypto");
 const { cidadeDaLista } = require("./cidadesBr");
 
@@ -59,18 +59,6 @@ function destinoDaCarta(texto) {
   return daLista ? { ok: true, destino: daLista } : { ok: false, mensagem: MENSAGEM_DESTINO };
 }
 
-// ---------- as recusas da carta (UM lugar só) ----------
-// SITUACAO_DESCONHECIDA é regra dele (26/11): a carta recusa até a secretaria pôr uma das situações conhecidas. As outras duas não são casos dele e ficam
-// recusadas, sem texto inventado (decisão da construção, 27/11, "para conferir"): a exclusão julgada que ainda vale (a pessoa já está fora do rol) e a
-// disciplina julgada sem a data do julgamento (o "por quanto tempo" não sai sem o começo, e "sem data para terminar" seria falso com o fim gravado).
-const SO_A_SECRETARIA = "A carta desta situação não sai pelo sistema. Procure a secretaria da sua congregação.";
-const MENSAGENS_PENDENTES = Object.freeze({
-  SITUACAO_DESCONHECIDA: "A situação desta pessoa na ficha não é uma das que a carta conhece. A secretaria precisa pôr Membro em comunhão, Congregado ou " +
-    "Membro sem comunhão antes de a carta sair.",
-  EXCLUSAO: SO_A_SECRETARIA,
-  DISCIPLINA_SEM_INICIO: SO_A_SECRETARIA
-});
-
 // ---------- a situação ----------
 // O prazo da disciplina por extenso: meses inteiros quando o dia bate (o fim do mês conta como mês inteiro), senão em dias.
 function duracaoPorExtenso(inicio, ate) {
@@ -86,21 +74,21 @@ function duracaoPorExtenso(inicio, ate) {
  * A situação na carta. `disciplina`: o processo disciplinar ativo (shared/disciplina.js, sem a exclusão de antes da readmissão), { julgado, exclusao, inicio,
  * ate } ou null — `ate` nulo é a disciplina sem data para terminar (a Disciplina Rigorosa, o prazo indeterminado). `semComunhaoDesde`: a data do afastamento
  * da ficha (MembroReferencia.DataAfastamento), ou null.
- * Devolve { codigo, membro, texto } (membro: a caixa marcada, true = Membro, false = Congregado, null = nenhuma) ou { pendente } (MENSAGENS_PENDENTES).
+ * Devolve { codigo, membro, texto } (membro: a caixa marcada, true = Membro, false = Congregado, null = nenhuma).
  */
 function situacaoDaCarta({ situacaoMembro, disciplina = null, semComunhaoDesde = null } = {}) {
   // o novo convertido (não batizado) sai como congregado (resposta de 26/11)
   if (situacaoMembro === "CONGREGADO" || situacaoMembro === "NOVO_CONVERTIDO") return { codigo: "PAZ", membro: false, texto: "em Paz" };
-  if (situacaoMembro === "ARROLAMENTO") return { codigo: "ARROLAMENTO", membro: null, texto: null, frase: FRASE_ARROLAMENTO };
-  if (situacaoMembro !== "EM_COMUNHAO" && situacaoMembro !== "SEM_COMUNHAO") return { pendente: "SITUACAO_DESCONHECIDA" };
+  // a ficha a completar; também a que está com uma situação que a carta não conhece (não afirma o que não se sabe)
+  if (situacaoMembro !== "EM_COMUNHAO" && situacaoMembro !== "SEM_COMUNHAO") return { codigo: "ARROLAMENTO", membro: null, texto: null, frase: FRASE_ARROLAMENTO };
   const observacao = (texto) => ({ codigo: "OBSERVACAO", membro: true, texto: texto ? `em Observação (${texto})` : "em Observação" });
   if (disciplina) {
-    if (disciplina.exclusao) return { pendente: "EXCLUSAO" };
     // o processo ainda não julgado, ou no afastamento cautelar (Art. 100): só "em Observação", sem dizer que há processo (resposta de 22/12, como na Carta de
     // Recomendação; a igreja que recebe a carta é que averigua)
-    if (!disciplina.julgado) return observacao(null);
+    // A exclusão votada de quem ainda está no rol sai igual (à espera do CEI, ela não vale: A CONFIRMAR PELO RESPONSÁVEL a forma deste caso).
+    if (!disciplina.julgado || disciplina.exclusao) return observacao(null);
     if (!disciplina.ate) return observacao("em disciplina, sem data para terminar");
-    if (!disciplina.inicio) return { pendente: "DISCIPLINA_SEM_INICIO" };
+    if (!disciplina.inicio) return observacao(`em disciplina, até ${dataBr(disciplina.ate)}`);
     return observacao(`em disciplina por ${duracaoPorExtenso(disciplina.inicio, disciplina.ate)}, até ${dataBr(disciplina.ate)}`);
   }
   // sem comunhão sem processo (26/11): desde a data do afastamento da ficha. Sem ela, não se inventa uma (nem hoje, nem a saída, nem o dia em que a
@@ -221,7 +209,7 @@ const porData = (campo) => (x, y) => (x[campo] ? (y[campo] ? x[campo].localeComp
 
 /**
  * O conteúdo guardado da carta (SaidasDoRol.Conteudo): os dados de hoje, o histórico inteiro (a página do QR) e a seleção curta (o papel), tirado ANTES da
- * vacância. `fontes`: shared/saidaRolDb.js::lerFontesDaCarta. Devolve { pendente } quando a carta não sabe dizer a situação (MENSAGENS_PENDENTES).
+ * vacância. `fontes`: shared/saidaRolDb.js::lerFontesDaCarta.
  * Só o que a carta mostra: nada de nascimento, contato ou número interno (o conteúdo se apaga aos 30 dias, mas até lá vai à página pública).
  */
 function montarConteudoDaCarta(fontes, { dia, destino, protocolo, codigo, pedido, junto, assinaturas }) {
@@ -229,7 +217,6 @@ function montarConteudoDaCarta(fontes, { dia, destino, protocolo, codigo, pedido
   const idade = idadeNoDia(m.nascimento, dia);
   const menor = idade !== null && idade < 18;
   const situacao = situacaoDaCarta({ situacaoMembro: m.situacaoMembro, disciplina: fontes.disciplina, semComunhaoDesde: m.semComunhaoDesde || null });
-  if (situacao.pendente) return { pendente: situacao.pendente };
   const tratamento = tratamentoDaCarta({ sexo: m.sexo, menor });
   const arrolamento = situacao.codigo === "ARROLAMENTO";
   const cargos = (fontes.cargos || []).map((c) => ({ nome: c.nome, grau: Number(c.grau) || 0, inicio: c.inicio || null, fim: c.ativo ? dia : c.fim || null, ativo: !!c.ativo }));
@@ -276,7 +263,7 @@ function etapaDevida(diaSaida, hoje) {
 const prazosDoApagamento = (diaSaida) => ({ trintaDias: ultimoDiaDaCarta(diaSaida), umAno: somarAnos(diaSaida, 1) });
 
 module.exports = {
-  CIDADE_PADRAO, FRASE_ARROLAMENTO, DIAS_DA_CARTA, ALFABETO_CODIGO, TAMANHO_CODIGO, MENSAGENS_PENDENTES,
+  CIDADE_PADRAO, FRASE_ARROLAMENTO, DIAS_DA_CARTA, ALFABETO_CODIGO, TAMANHO_CODIGO,
   destinoDaCarta, situacaoDaCarta, tratamentoDaCarta, assinaturasDaCarta, cargosDaCartaCurta, funcaoDaCartaCurta, montarConteudoDaCarta, idadeNoDia, apresentacaoDaPessoa,
   gerarCodigoCurto, normalizarCodigoCurto, codigoCurtoValido, formatarCodigoCurto,
   gerarSal, impressaoDigital, seloDoQr, conferirSelo, canonico,

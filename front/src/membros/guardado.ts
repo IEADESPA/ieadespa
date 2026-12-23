@@ -1,5 +1,6 @@
 // O que fica guardado de quem saiu do rol e a volta dele, do lado da tela (FASE 10, Membros, missão B, #78; r29-guardado, r29-volta e r31-volta). As rotas:
-// api/SaidasDoRol (guardado e guardados) e api/PreCadastros ({id}/volta). O apagamento é sozinho (api/shared/apagamentoSaida.js): aqui só se acompanha.
+// api/SaidasDoRol (guardado e guardados) e api/PreCadastros ({id}/volta). O apagamento é sozinho, quando está ligado (api/shared/apagamentoSaida.js): aqui só se
+// acompanha. Desligado, a data passa e nada sai: a tela diz isso.
 import { pedir, qs, type Resultado } from "../comum/api";
 import { dataBr } from "../comum/formato";
 import type { TomChip } from "../comum/tipos";
@@ -56,41 +57,48 @@ const comArtigoInteiro = (p: { readonly nome: string; readonly sexo: Sexo }): st
 const maisDias = (iso: string, dias: number): string => new Date(Date.parse(`${iso}T00:00:00Z`) + dias * 86400000).toISOString().slice(0, 10);
 export const comoTexto = (como: Guardado["como"]): string => (como === "CARTA" ? "com carta" : "por abandono");
 
+/** o dia passou e ainda não foi feito (o apagamento está desligado, ou não terminou) */
+const venceu = (l: Leva, hoje: string): boolean => !l.feita && l.dia < hoje;
+
 // ---------- a régua ----------
 export interface ParteDaRegua { readonly titulo: string; readonly quando: string; readonly texto: string; readonly tom: "azul" | "ouro" | "verde"; readonly sai: boolean; readonly itens: readonly string[] }
 /** a régua de uma pessoa ou, na lista, a de quem sai hoje */
-export function reguaDe(saiuEm: string, leva1: Leva, leva2: Leva): readonly ParteDaRegua[] {
-  const quando = (l: Leva): string => `${l.feita ? "feito em " : ""}${dataBr(l.dia)}`;
+export function reguaDe(saiuEm: string, leva1: Leva, leva2: Leva, hoje: string): readonly ParteDaRegua[] {
+  const quando = (l: Leva): string => `${l.feita ? "feito em " : venceu(l, hoje) ? "venceu em " : ""}${dataBr(l.dia)}`;
   return [
     { titulo: "A saída", quando: dataBr(saiuEm), texto: "sai do rol; os cargos ficam vagos; o acesso fica só para as cartas", tom: "azul", sai: false, itens: ["A ficha inteira, só para consulta"] },
-    { titulo: "30 dias", quando: quando(leva1), texto: "a 1ª leva do apagamento", tom: "ouro", sai: true, itens: ["Cargos e funções", "Escalas", "Telefone, e-mail e endereço", "A família"] },
-    { titulo: "1 ano", quando: quando(leva2), texto: "o resto do histórico", tom: "ouro", sai: true, itens: ["A linha do tempo", "A EBD e os cursos", "O batismo e o casamento", "O resto da ficha"] },
-    { titulo: "Fica guardado", quando: "para sempre", texto: "para reconhecer quem volta, e o que a lei manda", tom: "verde", sai: false, itens: ["Nome", "Matrícula", "Nascimento", "Data da saída", "Dízimos e ofertas"] }
+    { titulo: "30 dias", quando: quando(leva1), texto: "a 1ª leva do apagamento", tom: "ouro", sai: true, itens: ["Função e consagração", "Escalas", "Telefone, e-mail e endereço", "A família"] },
+    { titulo: "1 ano", quando: quando(leva2), texto: "o resto do histórico", tom: "ouro", sai: true, itens: ["A linha do tempo", "A EBD e os cursos", "O resto da ficha"] },
+    { titulo: "Fica guardado", quando: "para sempre", texto: "para reconhecer quem volta, e o que a lei e o Regimento mandam", tom: "verde", sai: false,
+      itens: ["Nome", "Matrícula", "Nascimento", "Admissão", "Batismo e casamento", "Cargos que ocupou", "Data da saída", "Dízimos e ofertas"] }
   ];
 }
 export function reguaDeHoje(hoje: string): readonly ParteDaRegua[] {
   const ano = Number(hoje.slice(0, 4)) + 1;
   const umAno = `${ano}${hoje.slice(4)}`;
   // 29/02: no ano seguinte, 28/02, como na conta do servidor
-  return reguaDe(hoje, { feita: false, dia: maisDias(hoje, 30) }, { feita: false, dia: hoje.endsWith("-02-29") ? `${ano}-02-28` : umAno });
+  return reguaDe(hoje, { feita: false, dia: maisDias(hoje, 30) }, { feita: false, dia: hoje.endsWith("-02-29") ? `${ano}-02-28` : umAno }, hoje);
 }
-export const JA_APAGADO: readonly string[] = ["Telefone", "E-mail", "Endereço", "A família", "Os cargos", "As escalas", "A linha do tempo", "A EBD e os cursos", "O batismo", "O casamento"];
+export const JA_APAGADO: readonly string[] = ["Telefone", "E-mail", "Endereço", "A família", "A função e a consagração", "As escalas", "A linha do tempo", "A EBD e os cursos", "O resto da ficha"];
 
 /** o recado do que ainda dá para encontrar se a pessoa voltar: [em negrito, o resto] */
 export function recadoDoGuardado(g: Guardado, celular: boolean): readonly [string, string] {
   const p = ele(g.pessoa.sexo);
   if (g.esperaRecurso) return ["O recurso ainda espera resposta:", " até lá, nada é apagado."];
+  if (g.etapa === 0 && venceu(g.leva1, g.hoje)) return ["O prazo de 30 dias já passou, mas a ficha ainda está inteira:", ` nada foi apagado. Se ${p} voltar, encontra tudo, menos os cargos.`];
   if (g.etapa === 0) {
     const ate = dataBr(g.leva1.dia);
     return celular ? [`Até ${ate}`, ` a ficha está inteira: se ${p} voltar, encontra tudo, menos os cargos.`]
       : ["Hoje, a ficha está inteira, só para consulta.", ` Até ${ate}, se ${p} voltar, encontra tudo, menos os cargos (que ficaram vagos). O apagamento é sozinho, sem ninguém precisar mandar.`];
   }
+  if (venceu(g.leva2, g.hoje)) return ["A 1ª leva já foi apagada.", ` O prazo de 1 ano já passou, mas o resto do histórico ainda está guardado: se ${p} voltar, ainda o encontra.`];
   return ["A 1ª leva já foi apagada.", ` Até ${dataBr(g.leva2.dia)}, se ${p} voltar, ainda encontra o resto do histórico.${celular ? "" : " O apagamento é sozinho, sem ninguém precisar mandar."}`];
 }
 
-/** a etiqueta de cada leva na lista: "em 25/12", "feito em 03/10" (os últimos 90 dias) ou "feito" */
+/** a etiqueta de cada leva na lista: "em 25/12", "venceu em 25/12" (o dia passou e nada foi apagado), "feito em 03/10" (os últimos 90 dias) ou "feito" */
 export function etiquetaDaLeva(l: Leva, hoje: string, comAno: boolean): { readonly texto: string; readonly tom: TomChip } {
   const curto = l.dia.slice(5).split("-").reverse().join("/");
+  if (venceu(l, hoje)) return { texto: `venceu em ${comAno ? dataBr(l.dia) : curto}`, tom: "pendente" };
   if (!l.feita) return { texto: `em ${comAno ? dataBr(l.dia) : curto}`, tom: "neutro" };
   return { texto: l.dia >= maisDias(hoje, -90) ? `feito em ${curto}` : "feito", tom: "verde" };
 }
@@ -136,6 +144,6 @@ export function fichaDaVolta(v: Volta): readonly GrupoDaFicha[] {
     return semVazio([{ titulo: "Estava guardado: volta como era", tom: "verde", itens: ["Nome", "Matrícula", "Nascimento", "CPF", "Batismo", "Casamento", "A linha do tempo"] }, veio,
       deNovo(["Telefone", "E-mail", "Endereço", "A família"])]);
   }
-  return semVazio([{ titulo: "Estava guardado: para sempre", tom: "verde", itens: ["Nome", "Matrícula", "Nascimento", "Data da saída"] }, veio,
-    deNovo(["Batismo", "Estado civil", "A família", "Endereço", "CPF", "O resto da ficha"])]);
+  return semVazio([{ titulo: "Estava guardado: para sempre", tom: "verde", itens: ["Nome", "Matrícula", "Nascimento", "Batismo", "Casamento", "Data da saída"] }, veio,
+    deNovo(["Estado civil", "A família", "Endereço", "CPF", "O resto da ficha"])]);
 }

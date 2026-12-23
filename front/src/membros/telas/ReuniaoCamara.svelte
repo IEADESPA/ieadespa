@@ -15,6 +15,7 @@
   import { corDoDepartamento } from "../arrolamento";
   import { ir, voltar } from "../estado.svelte";
   import { diaCurto } from "../saidas";
+  import { listaComE } from "../minha-vida/saida";
   import { lerPainel, registrarReuniao, somaDaReuniao, PASSOS, type CasoNaLista, type ResultadoDaReuniao } from "../abandono";
 
   interface Props { celular: boolean }
@@ -55,10 +56,10 @@
     const r = await registrarReuniao({ data, ata: ata.trim(), casos: lista });
     enviando = false;
     if (!r.ok) { erro = r.mensagem; return; }
-    const { aprovados, naoAprovados } = r.dados, espera = lista.length - aprovados - naoAprovados;
+    const { aprovados, naoAprovados, semAviso } = r.dados, espera = lista.length - aprovados - naoAprovados;
     const partes = [aprovados ? `${aprovados} ${aprovados === 1 ? "abandono aprovado" : "abandonos aprovados"}` : "", naoAprovados ? `${naoAprovados} não ${naoAprovados === 1 ? "aprovado" : "aprovados"}` : "",
       espera ? `${espera} ${espera === 1 ? "fica" : "ficam"} para outra reunião` : ""].filter(Boolean);
-    ponte().avisar(`Reunião de ${dataBr(data)} registrada: ${partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}` : partes[0] ?? ""}.`, "sucesso");
+    ponte().avisar(`Reunião de ${dataBr(data)} registrada: ${partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}` : partes[0] ?? ""}.${semAviso.length ? ` O e-mail não chegou a ${listaComE(semAviso)}: avise por outro meio.` : ""}`, "sucesso");
     ir({ tela: "abandono" }, true);
     const primeiro = lista.find((c) => c.resultado === "APROVADO");
     if (primeiro) ir({ tela: "casoAbandono", id: primeiro.id });

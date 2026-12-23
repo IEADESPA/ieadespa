@@ -48,7 +48,7 @@ const LINHA = { Protocolo: CONTEUDO.protocolo, CodigoCurto: "K7P4M2", Sal: SAL, 
 async function responder(query, hoje) {
   const pedido = lerPedido(query);
   const achou = pedido && (pedido.codigo ? pedido.codigo === LINHA.CodigoCurto : pedido.protocolo === LINHA.Protocolo);
-  const req = { input: () => req, query: async () => ({ recordset: achou ? [LINHA] : [] }) };
+  const req = { input: () => req, query: async () => ({ recordset: achou ? [hoje >= "2027-02-01" ? { ...LINHA, Conteudo: null } : LINHA] : [] }) };
   const r = pedido && await conferirCarta({ request: () => req }, new Proxy({}, { get: () => () => undefined }), pedido, hoje);
   return r ? { status: 200, corpo: { sucesso: true, ...r } } : { status: 404, corpo: { sucesso: false, situacao: "NAO_ENCONTRADA" } };
 }
@@ -73,6 +73,9 @@ const CASOS = [
       "Os dados da pessoa não aparecem mais: saíram com o apagamento, 30 dias depois da saída", "Precisa confirmar com a igreja? Fale com a Secretaria Geral da IEADESPA, com o protocolo da carta."],
     ["Esta carta é verdadeira", "O protocolo e a impressão digital conferem.", "O que ainda dá para conferir", "secretaria de Vila Nova · Área 2",
       "Os dados da pessoa já foram apagados, como manda a lei. Confira o nome e o histórico no papel.", "Precisa confirmar com a igreja? Fale com a Secretaria Geral da IEADESPA, com o protocolo da carta."], NOMES],
+  ["vencida", doQr(), "2027-01-10", null,
+    ["Esta carta é verdadeira", "Os dados da pessoa já não aparecem aqui, como manda a lei de proteção de dados.", "Os dados da pessoa não aparecem mais: a página só os mostra enquanto a carta vale"],
+    ["Esta carta é verdadeira", "Os dados da pessoa já não aparecem aqui, como manda a lei. Confira o nome e o histórico no papel."], NOMES],
   ["codigo", "/carta", "2026-12-02", "K7P4M9",
     ["Conferir sem a câmera", "Digite o código que está no rodapé do documento, ao lado do QR.", "Código do documento",
       "Nenhum documento tem o código K7P-4M9. Confira as letras e os números no rodapé do papel.", "O código tem 3 letras ou números, um traço e mais 3, como K7P-4M2."],

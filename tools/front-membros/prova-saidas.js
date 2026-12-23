@@ -92,7 +92,10 @@ const GUARDADOS = [g(2001, "Carlos Moreira", "M", "Vila Nova", "2026-11-25", 0, 
   g(900, "Gérson Lima", "M", "Monte Sião", "2026-11-10", 0, leva(false, "2026-12-10"), leva(false, "2027-11-10"), { como: "ABANDONO", esperaRecurso: true }),
   g(901, "Valter Nunes", "M", "Bela Vista", "2026-09-03", 1, leva(true, "2026-10-03"), leva(false, "2027-09-03")),
   g(902, "Ana Clara Souza", null, "Bela Vista", "2025-11-12", 2, leva(true, "2025-12-13"), leva(true, "2026-11-12")),
-  g(3977, "Paulo Henrique Rocha", null, "Bela Vista", "2024-10-03", 2, leva(true, "2024-11-03"), leva(true, "2025-10-04"), { dizimos: { de: 2015, ate: 2024 } })];
+  g(3977, "Paulo Henrique Rocha", null, "Bela Vista", "2024-10-03", 2, leva(true, "2024-11-03"), leva(true, "2025-10-04"), { dizimos: { de: 2015, ate: 2024 } }),
+  // o prazo passou e nada foi apagado (o apagamento desligado, ou que não terminou)
+  g(903, "Nilson Prado", "M", "Bela Vista", "2026-10-15", 0, leva(false, "2026-11-14"), leva(false, "2027-10-15")),
+  g(904, "Célia Prado", "F", "Bela Vista", "2025-11-01", 1, leva(true, "2025-12-02"), leva(false, "2026-11-01"))];
 // a volta (api/shared/voltaRol.js), a partir do pré-cadastro da fila: dentro dos 30 dias e depois de anos
 const VOLTA = { preCadastroId: 71, versao: "9001", congregacao: "Vila Nova", origem: "SITE", criadoEm: "2026-12-05T12:00:00Z", pessoa: { membroId: 2317, nome: "Carlos Moreira", sexo: "M", idade: 48, saiuEm: "2026-11-25" },
   dias: 10, como: "com carta", etapa: 0, inteira: true, situacao: "EM_COMUNHAO", entrada: "2026-12-05", cargos: ["Tesoureiro", "Professor dos Jovens", "Diácono"], vieram: ["Telefone"],
@@ -292,17 +295,17 @@ async function prova(largura) {
   // ---------- o que fica guardado (r29-guardado) ----------
   await com("local", largura, { tela: "saidas" }, `${L} guardado`, async (v) => {
     ok(await clicar(v.page, "Carlos Moreira"), `${L} guardado: o nome abre`);
-    await conferir(v, `${L} guardado`, "guardado", largura, ["Carlos Moreira", "A saída", "30 dias", "1 ano", "Fica guardado", "25/12/2026", "25/11/2027", "A ficha inteira, só para consulta", "Cargos e funções", "Escalas", "Telefone, e-mail e endereço",
-      "A família", "A linha do tempo", "A EBD e os cursos", "O batismo e o casamento", "O resto da ficha", "Nome", "Matrícula", "Nascimento", "Data da saída", "Dízimos e ofertas", "Abrir a carta ›"].concat(cel
+    await conferir(v, `${L} guardado`, "guardado", largura, ["Carlos Moreira", "A saída", "30 dias", "1 ano", "Fica guardado", "25/12/2026", "25/11/2027", "A ficha inteira, só para consulta", "Função e consagração", "Escalas", "Telefone, e-mail e endereço",
+      "A família", "A linha do tempo", "A EBD e os cursos", "O resto da ficha", "Nome", "Matrícula", "Nascimento", "Admissão", "Batismo e casamento", "Cargos que ocupou", "Data da saída", "Dízimos e ofertas", "Abrir a carta ›"].concat(cel
       ? ["Até 25/12/2026 a ficha está inteira: se ele voltar, encontra tudo, menos os cargos."] : ["O que fica guardado de quem saiu", "a ficha do Carlos Moreira · Vila Nova · 25/11/2026", "matrícula 2.001 · saiu em 25/11/2026 com carta, com os 2 filhos",
-        "fora do rol desde 25/11/2026", "a 1ª leva do apagamento", "o resto do histórico", "para reconhecer quem volta, e o que a lei manda", "Hoje, a ficha está inteira, só para consulta. Até 25/12/2026, se ele voltar, encontra tudo, menos os cargos (que ficaram vagos).",
+        "fora do rol desde 25/11/2026", "a 1ª leva do apagamento", "o resto do histórico", "para reconhecer quem volta, e o que a lei e o Regimento mandam", "Hoje, a ficha está inteira, só para consulta. Até 25/12/2026, se ele voltar, encontra tudo, menos os cargos (que ficaram vagos).",
         "O apagamento é sozinho, sem ninguém precisar mandar.", "só a tesouraria vê os valores."]));
     ok(await clicar(v.page, "Abrir a carta") && (await texto(v.page)).includes("CARTA DE MUDANÇA"), `${L} guardado: a carta abre daqui`);
   });
   await com("area", largura, { tela: "saidas" }, `${L} quem saiu`, async (v) => {
     ok(await clicar(v.page, "Quem saiu e o que fica guardado"), `${L} quem saiu: abre das Saídas`);
-    await conferir(v, `${L} quem saiu`, "quem-saiu", largura, ["Carlos Moreira", "em 25/12", "espera o recurso", "1 de 2 · 61 pessoas"].concat(cel ? ["O apagamento é sozinho: em 30 dias e em 1 ano. A área só acompanha.", "Vila Nova · saiu em 25/11/2026", "feito em 03/10"]
-      : ["Quem saiu da Área 2", "o apagamento é sozinho: em 30 dias e em 1 ano; ficam para sempre o nome, a matrícula, o nascimento e a data da saída · 25/11/2026", "Saiu em", "em 25/11/2027", "feito em 03/10", "em 03/09/2027", "feito em 12/11"]), cel ? ["feito em 12/11"] : []);
+    await conferir(v, `${L} quem saiu`, "quem-saiu", largura, ["Carlos Moreira", "em 25/12", "espera o recurso", "venceu em 14/11", "1 de 2 · 61 pessoas"].concat(cel ? ["O apagamento é sozinho: em 30 dias e em 1 ano. A área só acompanha.", "Vila Nova · saiu em 25/11/2026", "feito em 03/10"]
+      : ["Quem saiu da Área 2", "o apagamento é sozinho: em 30 dias e em 1 ano; ficam para sempre o nome, a matrícula, o nascimento, a admissão, o batismo, o casamento, os cargos que ocupou e a data da saída · 25/11/2026", "Saiu em", "em 25/11/2027", "feito em 03/10", "em 03/09/2027", "feito em 12/11"]), cel ? ["feito em 12/11"] : []);
     await clicar(v.page, "Mais antigas");
     ok(v.pedidos.some((p) => p.p === "/guardados" && p.q === "?pagina=2"), `${L} quem saiu: a página vai ao servidor`, v.pedidos);
     await clicar(v.page, "Valter Nunes");
@@ -310,7 +313,10 @@ async function prova(largura) {
     ok(t.includes("A 1ª leva já foi apagada. Até 03/09/2027, se ele voltar, ainda encontra o resto do histórico.") && t.includes("feito em 03/10/2026") && !t.includes("Abrir a carta"), `${L} quem saiu: depois da 1ª leva`, t);
   });
   await com("geral", largura, { tela: "guardado", id: 3977 }, `${L} depois de 1 ano`, async (v) => conferir(v, `${L} depois de 1 ano`, "guardado-depois", largura, ["O que ficou", "para sempre", "Paulo Henrique Rocha", "3.977", "14/06/1980", "03/10/2024 · com carta",
-    "a lei manda guardar", "de 2015 a 2024", "só a tesouraria vê", "O que já foi apagado", "Endereço", "O casamento"].concat(cel ? [] : ["A ficha de quem saiu há mais de 1 ano", "Paulo Henrique Rocha · saiu de Bela Vista em 03/10/2024 · 25/11/2026"])));
+    "a lei manda guardar", "de 2015 a 2024", "só a tesouraria vê", "O que já foi apagado", "Endereço", "A função e a consagração", "Ficam também a admissão, o batismo, o casamento e os cargos que ocupou, nos registros da igreja. A certidão é só da própria pessoa, quando ela pedir."].concat(cel ? [] : ["A ficha de quem saiu há mais de 1 ano", "Paulo Henrique Rocha · saiu de Bela Vista em 03/10/2024 · 25/11/2026"])));
+  await com("area", largura, { tela: "guardado", id: 903 }, `${L} venceu`, async (v) => ok((await texto(v.page)).includes("O prazo de 30 dias já passou, mas a ficha ainda está inteira: nada foi apagado. Se ele voltar, encontra tudo, menos os cargos.")
+    && (await texto(v.page)).includes("venceu em 14/11/2026"), `${L} o prazo passou e nada foi apagado: a tela diz`, await texto(v.page)));
+  await com("area", largura, { tela: "guardado", id: 904 }, `${L} venceu 1 ano`, async (v) => ok((await texto(v.page)).includes("O prazo de 1 ano já passou, mas o resto do histórico ainda está guardado: se ela voltar, ainda o encontra."), `${L} o prazo de 1 ano passou: a tela diz`, await texto(v.page)));
   await com("area", largura, { tela: "guardado", id: 900 }, `${L} recurso`, async (v) => ok((await texto(v.page)).includes("O recurso ainda espera resposta: até lá, nada é apagado."), `${L} o recurso sem resposta: nada se apaga`));
   await com("local", largura, { tela: "guardado", id: 1 }, `${L} fora`, async (v) => ok((await texto(v.page)).includes("Matrícula não encontrada."), `${L} guardado de quem não alcança`));
   // ---------- a volta (r31-volta e r29-volta) ----------
@@ -331,7 +337,7 @@ async function prova(largura) {
   });
   await com("local", largura, { tela: "volta", id: 72 }, `${L} volta depois de anos`, async (v) => conferir(v, `${L} volta depois de anos`, "volta-anos", largura, ["3.402, a mesma (é para sempre)", "Confirmar a volta"].concat(cel ? ["é o Marcos Antunes, que saiu em 2019."]
     : ["Uma volta depois de muitos anos", "O sistema reconheceu pelo nome e pelo nascimento: este cadastro do site é do Marcos Antunes, matrícula 3.402, que saiu em 2019 com carta. Faz muitos anos: sobrou só o que fica para sempre.", "fora do rol desde 2019",
-      "Estava guardado: para sempre", "Veio agora, do cadastro do site", "Preencher de novo: foi apagado com o tempo", "Batismo", "CPF", "O resto da ficha"]), ["Os filhos que", "não voltam"]));
+      "Estava guardado: para sempre", "Veio agora, do cadastro do site", "Preencher de novo: foi apagado com o tempo", "Batismo", "Casamento", "CPF", "O resto da ficha"]), ["Os filhos que", "não voltam"]));
   await com("local", largura, { tela: "volta", id: 73 }, `${L} volta que mudou`, async (v) => {
     await clicar(v.page, "Confirmar a volta");
     const t = await texto(v.page);

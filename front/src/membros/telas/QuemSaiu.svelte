@@ -48,7 +48,7 @@
     {#if erro}<Aviso tom="erro">{erro}</Aviso>{/if}
     {#if celular}<Aviso tom="info">O apagamento é sozinho: em 30 dias e em 1 ano. {acompanha}</Aviso>
     {:else}
-      <Cabecalho titulo={`Quem saiu ${lugar}`} sub={`o apagamento é sozinho: em 30 dias e em 1 ano; ficam para sempre o nome, a matrícula, o nascimento e a data da saída · ${dataBr(d.hoje)}`} />
+      <Cabecalho titulo={`Quem saiu ${lugar}`} sub={`o apagamento é sozinho: em 30 dias e em 1 ano; ficam para sempre o nome, a matrícula, o nascimento, a admissão, o batismo, o casamento, os cargos que ocupou e a data da saída · ${dataBr(d.hoje)}`} />
       <Regua partes={reguaDeHoje(d.hoje)} {celular} />
     {/if}
     {#if !d.itens.length}<Estado tipo="vazio" texto="Ninguém saiu do rol com carta ou por abandono." />

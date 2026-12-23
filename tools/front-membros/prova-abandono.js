@@ -88,10 +88,10 @@ async function abrir(perfil, largura, rota) {
       else if (acao.startsWith("/previa/")) r = previa(Number(acao.slice(8)));
       else if (acao.startsWith("/caso/")) {
         let c = todos.find((x) => x.id === Number(acao.slice(6)));
-        if (v.reuniao && c.id === C.edson.id) c = { ...c, onde: "APROVADO", reuniao: v.reuniao.data, ata: v.reuniao.ata, registradoPor: "João da Silva", recursoAte: "2026-12-25", cargos: ["Porteiro de Vila Nova"] };
+        if (v.reuniao && c.id === C.edson.id) c = { ...c, onde: "APROVADO", reuniao: v.reuniao.data, ata: v.reuniao.ata, registradoPor: "João da Silva", cienciaEm: "2026-11-25", recursoAte: "2026-12-25", cargos: ["Porteiro de Vila Nova"] };
         r = { sucesso: true, hoje: HOJE, caso: { ...c, tentativas: TENTATIVAS, cargosDeHoje: [] } };
       } else if (acao === "/pedir") r = { sucesso: true, id: C.jonas.id, prazoAte: "2026-12-10", aviso: "EMAIL" };
-      else if (acao === "/reuniao") { v.reuniao = corpo; r = { sucesso: true, aprovados: corpo.casos.filter((c) => c.resultado === "APROVADO").length, naoAprovados: 0 }; }
+      else if (acao === "/reuniao") { v.reuniao = corpo; r = { sucesso: true, aprovados: corpo.casos.filter((c) => c.resultado === "APROVADO").length, naoAprovados: 0, semAviso: ["Edson Paiva"] }; }
       else r = { sucesso: true };
     } else if (p.startsWith("/api/meu-aviso-abandono")) {
       v.pedidos.push({ metodo: req.method(), p: p.replace("/api/", ""), corpo });
@@ -219,7 +219,7 @@ async function prova(largura) {
     await clicar(v, "Registrar a reunião");
     ok(posts(v).length === 1 && JSON.stringify(posts(v)[0].corpo) === JSON.stringify({ data: "2026-11-25", ata: "47", casos: [{ id: C.edson.id, resultado: "APROVADO" }] }), `${L} reunião: o registro certo, uma vez só`, posts(v));
     const aviso = await page.evaluate(() => document.body.innerText.replace(/\s+/g, " "));
-    ok(aviso.includes("Reunião de 25/11/2026 registrada: 1 abandono aprovado."), `${L} reunião: o recado`, aviso.slice(-300));
+    ok(aviso.includes("Reunião de 25/11/2026 registrada: 1 abandono aprovado. O e-mail não chegou a Edson Paiva: avise por outro meio."), `${L} reunião: o recado`, aviso.slice(-300));
     await conferir(v, `${L} aprovado`, "aprovado", largura, ["Abandono aprovado na reunião da Câmara de liderança de 25/11/2026, ata nº 47.", "O caminho do caso", "pedido por Débora Lima, secretaria de Vila Nova", "o prazo do aviso venceu, sem resposta",
       "conferido por João da Silva, Secretaria Geral", "aprovado na Câmara (ata nº 47); registrou João da Silva", "O que aconteceu"].concat(cel ? ["Saiu do rol de Vila Nova em 25/11", "Recurso à Assembleia até 25/12/2026"]
       : ["Secretaria Geral · o caso depois da reunião da Câmara · 25/11/2026", "aprovado na Câmara", "Ele saiu do rol de membros de Vila Nova em 25/11/2026", "O cargo que tinha ficou vago: porteiro de Vila Nova", "Não há carta: a volta é pela secretaria",

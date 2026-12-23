@@ -33,6 +33,7 @@
   <Cartao titulo="O que ficou" {pad}>
     {#snippet direita()}<Chip tom="verde">para sempre</Chip>{/snippet}
     <Fatos {celular} fatos={[["Nome", g.pessoa.nome], ["Matrícula", matricula(g.pessoa.membroId)], ["Nascimento", g.pessoa.nascimento ? dataBr(g.pessoa.nascimento) : "—"], ["Data da saída", `${dataBr(g.saiuEm)} · ${comoTexto(g.como)}`]]} />
+    <p class="nota">Ficam também a admissão, o batismo, o casamento e os cargos que ocupou, nos registros da igreja. A certidão é só da própria pessoa, quando ela pedir.</p>
     <p class="nota">A busca ainda acha a pessoa pelo nome e pela matrícula, para reconhecer se ela voltar.</p>
   </Cartao>
 {/snippet}
@@ -70,7 +71,7 @@
         sub={`matrícula ${matricula(g.pessoa.membroId)} · saiu em ${dataBr(g.saiuEm)} ${comoTexto(g.como)}${g.filhos ? `, com ${g.filhos === 1 ? "o filho" : `os ${g.filhos} filhos`}` : ""}`}>
         <Chip tom="neutro">fora do rol desde {dataBr(g.saiuEm)}</Chip>
       </PessoaNoAlto>
-      <Regua partes={reguaDe(g.saiuEm, g.leva1, g.leva2)} {celular} />
+      <Regua partes={reguaDe(g.saiuEm, g.leva1, g.leva2, g.hoje)} {celular} />
       <Aviso tom="info"><strong>{recado[0]}</strong>{recado[1]}</Aviso>
       {#if !celular}<p class="nota">Os dízimos e ofertas em nome da pessoa ficam para a contabilidade e a lei: só a tesouraria vê os valores.</p>{/if}
     {/if}

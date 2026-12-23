@@ -32,6 +32,8 @@ export interface CasoNaLista {
   readonly reuniao: string | null;
   readonly ata: string | null;
   readonly registradoPor: string | null;
+  /** o dia em que a pessoa foi avisada da aprovação: dele contam o recurso e o apagamento; null nos casos de antes desta regra */
+  readonly cienciaEm: string | null;
   readonly recursoAte: string | null;
   readonly motivoDevolucao: string | null;
   readonly encerradoEm: string | null;
@@ -81,7 +83,7 @@ export const pedirAbandono = (membroId: number): Promise<Resultado<{ id: number;
 export const decidir = (acao: "conferir" | "devolver" | "arquivar", id: number, motivo = ""): Promise<Resultado<unknown>> =>
   pedir(`/abandono/${acao}`, { metodo: "POST", corpo: acao === "devolver" ? { id, motivo } : { id } });
 export const registrarReuniao = (reuniao: { readonly data: string; readonly ata: string; readonly casos: readonly { readonly id: number; readonly resultado: ResultadoDaReuniao }[] }):
-  Promise<Resultado<{ aprovados: number; naoAprovados: number }>> => pedir("/abandono/reuniao", { metodo: "POST", corpo: reuniao });
+  Promise<Resultado<{ aprovados: number; naoAprovados: number; /** os aprovados a quem o e-mail não chegou */ semAviso: readonly string[] }>> => pedir("/abandono/reuniao", { metodo: "POST", corpo: reuniao });
 export const lerMeuAviso = (): Promise<Resultado<{ hoje: string; aviso: MeuAviso | null }>> => pedir("/meu-aviso-abandono" + qs({ matricula: ponte().sessao().matricula }));
 export const responderAviso = (resposta: "VOLTAR" | "PASTOR"): Promise<Resultado<unknown>> =>
   pedir("/meu-aviso-abandono/responder", { metodo: "POST", corpo: { matricula: ponte().sessao().matricula, resposta } });
@@ -182,7 +184,7 @@ export function oQueAconteceu(c: Caso, celular: boolean): readonly LinhaVai[] {
     { icone: "maleta", texto: !c.cargos.length ? "Não tinha cargo: nada ficou vago" : c.cargos.length === 1 ? `O cargo que tinha ficou vago: ${cargos}` : `Os cargos que tinha ficaram vagos: ${cargos}` },
     { icone: "doc", texto: "Não há carta: a volta é pela secretaria, como qualquer um que volta" },
     { icone: "balanca", texto: `Cabe recurso à Assembleia até ${dataBr(c.recursoAte)}` },
-    { icone: "relogio", texto: `A partir de ${dataBr(c.recursoAte)}, os dados começam a ser apagados, aos poucos` }];
+    ...(c.cienciaEm ? [{ icone: "relogio", texto: `A partir de ${dataBr(c.recursoAte)}, os dados começam a ser apagados, aos poucos` }] : [])];
 }
 /** "3 aprovados · 1 fica para outra reunião", aos pedaços: o que se decide (em negrito) e o que espera */
 export function somaDaReuniao(r: readonly ResultadoDaReuniao[]): { readonly decididos: string; readonly espera: string } {

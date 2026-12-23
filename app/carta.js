@@ -83,6 +83,7 @@
       : "O protocolo existe, e a impressão digital deste QR é a da carta guardada no dia da emissão.",
     peloCodigo ? "O protocolo e o código conferem." : "O protocolo e a impressão digital conferem.");
     $("apagouTit").textContent = r.apagados ? "Os dados da pessoa já foram apagados," : "Os dados da pessoa já não aparecem aqui,";
+    $("confereDados").textContent = "Os dados da pessoa não aparecem mais: " + (r.apagados ? "saíram com o apagamento, 30 dias depois da saída" : "a página só os mostra enquanto a carta vale");
     $("titDados").textContent = "O que ainda dá para conferir";
     fatos($("dados"), r.dados);
     $("confereComo").textContent = peloCodigo ? "O código do rodapé é o da carta guardada no dia: confira se o protocolo é o do papel"

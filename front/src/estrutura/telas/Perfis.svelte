@@ -137,17 +137,20 @@
     <div class="quem" aria-live="polite">
       {#if abrindoQuem}<Estado tipo="carregando" linhas={2} />
       {:else if erroQuem}<p class="erro" role="alert">{erroQuem}</p>
-      {:else if quem && !quem.pessoas.length}<p class="nota">Ninguém está neste cargo hoje.</p>
       {:else if quem}
-        <div class="subtit">Quem está no cargo hoje ({quem.pessoas.length})</div>
+        <!-- #271: quem ainda vai começar vem na mesma lista, com o dia; o "Tirar ›" é de quem pode pôr o cargo -->
+        {@const hoje = quem.pessoas.filter((p) => !p.comeca).length}
+        {#if hoje}<div class="subtit">Quem está no cargo hoje ({hoje})</div>{:else}<p class="nota">Ninguém está neste cargo hoje.</p>{/if}
         <ul class="lista">
           {#each quem.pessoas as p (p.mandatoId)}
             <li class="pessoa">
               <span class="txt"><strong>{p.nome}</strong><small>{p.rotulo}{p.lugar ? ` · ${p.lugar}` : ""}{p.numero != null ? ` (nº ${p.numero})` : ""}</small></span>
               {#if p.espera}<Chip tom="pendente">espera a confirmação</Chip>
+              {:else if p.comeca}<Chip tom="info">começa em {dataBr(p.comeca)}</Chip>
               {:else if p.valendo === null}<Chip tom="neutro">só a cadeira</Chip>
               {:else if p.valendo}<Chip tom="ok">valendo</Chip>
               {:else}<Chip tom="pendente">falta aceitar o termo</Chip>{/if}
+              {#if p.podeTirar}<button type="button" class="tirar" aria-label="Tirar {p.nome} do cargo ({p.rotulo})" onclick={() => ir({ tela: "tirar", mandatoId: p.mandatoId, de: "perfis" })}>Tirar ›</button>{/if}
             </li>
           {/each}
         </ul>
@@ -319,6 +322,10 @@
   .botoes > .principal { flex: 1.3; display: flex; }
   .quem { border-top: 1px solid var(--sv-linha); padding-top: 6px; }
   .pessoa { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 3px 0; }
+  .tirar { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--sv-suave); background: transparent; border: 0; cursor: pointer; white-space: nowrap; padding: 4px 0; flex: none; }
+  .tirar:hover { color: #B91C1C; text-decoration: underline; }
+  .tirar:focus-visible { outline: 2px solid var(--sv-ouro); outline-offset: 2px; }
+  .celular .tirar { min-height: 44px; min-width: 44px; text-align: right; }
   .nota { margin: 0; font-size: 12px; line-height: 1.55; color: var(--sv-suave); }
   .erro { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--sv-atr); }
   .link { font: inherit; font-size: 13px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; padding: 4px 0; text-align: left; align-self: flex-start; }

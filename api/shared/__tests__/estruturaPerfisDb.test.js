@@ -21,7 +21,7 @@ jest.mock("../db", () => {
   const tipo = () => "tipo";
   return { sql: { Request, Transaction, Int: "Int", Date: "Date", NVarChar: tipo, MAX: "MAX" }, getPool: jest.fn() };
 });
-jest.mock("../auth", () => ({ revogarSessoesDoMembro: jest.fn(async () => 1), revogarSessoesDosMembros: jest.fn(async () => 3) }));
+jest.mock("../auth", () => ({ concessoesDaVisao: (v) => [v], revogarSessoesDoMembro: jest.fn(async () => 1), revogarSessoesDosMembros: jest.fn(async () => 3) }));
 jest.mock("../auditoria", () => ({ registrarAuditoriaNaTransacao: jest.fn(async () => {}) }));
 
 const auth = require("../auth");

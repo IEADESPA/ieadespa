@@ -100,7 +100,7 @@
     { icone: "maleta", forte: "O acesso vem com o cargo.", texto: "Para dar acesso a alguém, ponha no cargo, na Diretoria." },
     { icone: "doc", texto: "Vale desde o aceite do termo de posse." },
     { icone: "pessoas", texto: "O 1º e o 2º têm o mesmo perfil e fazem as mesmas coisas." },
-    { icone: "fechar", texto: "O cargo só acaba por causa: a disciplina, a licença por candidatura ou a carta de mudança. Aí o 2º sobe a 1º." }
+    { icone: "fechar", texto: "O cargo acaba com a disciplina, a licença por candidatura ou a carta de mudança, e aí o 2º sobe a 1º. Quem pode pôr também pode tirar." }
   ];
 </script>
 

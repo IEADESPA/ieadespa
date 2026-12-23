@@ -555,3 +555,7 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - **Os meses do batismo (#247, migração 227)**, sobre a `cenario-prod`: `e2e-227-batismo-meses` (a 227 duas vezes, com a volta; maio e outubro até a Geral
   mudar; só a Geral grava, com a permissão das consagrações; o lixo recusado; a turma no mês novo e no mês que saiu; o batismo já marcado fica como está;
   a Auditoria): **36/36**. O `e2e-47` e o `e2e-68` (base `cenario-escada`) criam turma e aplicam a 227 antes.
+- **Os avisos dos pedidos de mudança (#235, migração 228)**, sobre a `cenario-225`: `e2e-228-avisos-dos-pedidos` (o pedido do culto e o do endereço no sino
+  de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
+  sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
+  aplicam a 228.

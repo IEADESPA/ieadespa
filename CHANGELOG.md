@@ -31,6 +31,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Estrutura (#196, #204, PR #229):** saíram da tela os restos do sistema antigo que a Estrutura nova já cobre, e os nomes compridos
   aparecem inteiros no celular.
 
+- **Pedidos de mudança (#235):** a Secretaria Geral recebe um aviso no sino quando uma congregação pede para mudar o endereço ou um
+  culto, e o aviso some quando alguém responde; quem pediu a mudança do culto agora também recebe a resposta.
+
 - **Batismo (#247):** a Secretaria Geral escolhe na tela os meses em que pode haver batismo (antes, só maio e outubro); o batismo que já
   estava marcado continua valendo. E a lista das turmas mostra o dia certo (aparecia o dia anterior).
 

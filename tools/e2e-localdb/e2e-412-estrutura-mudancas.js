@@ -141,11 +141,16 @@ async function principal() {
   await q("INSERT INTO Dizimistas (CongregacaoId, Nome, MembroId, Ativo) VALUES (@c, N'Fábio do Ponto E2E412M', @m, 1)", { c: c[FH], m: M.fabio });
   await q(`INSERT INTO TransferenciasCongregacao (MembroId, CongregacaoOrigemId, CongregacaoDestinoId, Regra, PedidoComo, PedidoPor)
     VALUES (@m, @fh, @fo, N'ENTRE_AREAS', N'GERAL', @por)`, { m: M.sueli, fh: c[FH], fo: c[FO], por: M.joao });
+  await L.aplicarMigracao(228);   // os avisos dos pedidos (#235)
   await q(`INSERT INTO EstruturaAgendaPedidos (CongregacaoId, CultoChave, CultoTexto, OQue, Motivo, PedidoPor)
     VALUES (@fh, NEWID(), N'Culto de quinta E2E412M', N'NAO_FAZER', N'Reforma do templo E2E412M', @m)`, { fh: c[FH], m: M.dario });
   await q(`INSERT INTO Bairros (Nome, Cidade, UF) VALUES (N'Bairro do Pedido E2E412M', N'Parauapebas', N'PA');
     INSERT INTO EstruturaEnderecoPedidos (CongregacaoId, Endereco, BairroId, Bairro, Motivo, PedidoPor)
     SELECT @fh, N'Rua Nova, 1 E2E412M', BairroId, Nome, N'Mudamos E2E412M', @m FROM Bairros WHERE Nome = N'Bairro do Pedido E2E412M'`, { fh: c[FH], m: M.dario });
+  // o aviso dos dois pedidos no sino de alguém da Geral (#235): some quando a congregação fecha
+  await q(`INSERT INTO Notificacoes (RegraChave, DestinatarioMembroId, Titulo, Mensagem, Categoria, ReferenciaTabela, ReferenciaId)
+    SELECT N'ESTRUTURA_PEDIDO_NOVO', @m, N'Pedido E2E412M', N'x', N'ESTRUTURA', t.Tabela, t.PedidoId FROM (SELECT N'EstruturaAgendaPedidos' AS Tabela, PedidoId, CongregacaoId FROM EstruturaAgendaPedidos
+      UNION ALL SELECT N'EstruturaEnderecoPedidos', PedidoId, CongregacaoId FROM EstruturaEnderecoPedidos) t WHERE t.CongregacaoId = @fh`, { fh: c[FH], m: M.joao });
   await q(`INSERT INTO EstruturaCultosAcrescentados (CongregacaoId, DiaSemana, Hora, Nome, Repete, CriadoPor) VALUES (@fh, 3, '19:30', N'Oração E2E412M', N'SEMANA', @m)`,
     { fh: c[FH], m: M.dario });
   await q("INSERT INTO EstruturaBairroPedidos (Nome, CongregacaoId, PedidoPor) VALUES (N'Bairro Novo E2E412M', @fh, @m)", { fh: c[FH], m: M.dario });
@@ -335,6 +340,10 @@ async function principal() {
   const avisoDoFim = (m) => q("SELECT Titulo, Mensagem FROM Notificacoes WHERE RegraChave = N'ENDERECO_PEDIDO_RESPONDIDO' AND DestinatarioMembroId = @m", { m });
   let av = await avisoDoFim(M.dario);
   ok(av.length === 1 && /recusado/.test(av[0].Titulo) && /fechou/.test(av[0].Mensagem), "e quem pediu é avisado, com o porquê", JSON.stringify(av));
+  av = await q("SELECT Titulo, Mensagem FROM Notificacoes WHERE RegraChave = N'CULTO_PEDIDO_RESPONDIDO' AND DestinatarioMembroId = @m", { m: M.dario });
+  ok(av.length === 1 && /recusado/.test(av[0].Titulo) && /Culto de quinta E2E412M/.test(av[0].Mensagem) && /fechou/.test(av[0].Mensagem), "quem pediu a mudança do culto também (#235)", JSON.stringify(av));
+  ok(await escalar("SELECT COUNT(*) FROM Notificacoes WHERE RegraChave = N'ESTRUTURA_PEDIDO_NOVO' AND DestinatarioMembroId = @m", { m: M.joao }) === 2
+    && await escalar("SELECT COUNT(*) FROM Notificacoes WHERE RegraChave = N'ESTRUTURA_PEDIDO_NOVO' AND DestinatarioMembroId = @m AND Arquivada = 0", { m: M.joao }) === 0, "e os avisos dos dois pedidos saem do sino da Geral (#235)");
   ok(await escalar("SELECT CAST(Ativo AS INT) FROM EstruturaCultosAcrescentados WHERE CongregacaoId = @c", { c: c[FH] }) === 0, "o culto acrescentado saiu");
   ok(await escalar("SELECT CongregacaoId FROM EstruturaBairroPedidos WHERE Nome = N'Bairro Novo E2E412M'") === c[RC], "o pedido de bairro passou para a que recebe");
   ok(await escalar("SELECT CONVERT(char(10), DataFim, 23) FROM VinculoCongregacaoArea WHERE CongregacaoId = @c", { c: c[FH] }) === hoje, "a área dela acaba no dia");
@@ -412,7 +421,7 @@ async function principal() {
   ok(st.join(",") === "201,409", "um marca; o outro recebe 409 (a que recebe também vai fechar)", JSON.stringify(res));
   ok(await escalar("SELECT COUNT(*) FROM EstruturaMudancas WHERE CongregacaoId IN (@a, @b) AND AplicadaEm IS NULL", { a: c[C1], b: c[C2] }) === 1, "uma só marcada");
 
-  L.fim();
+  L.fim("e2e-412-estrutura-mudancas (mudar de área, fechar e juntar)");
 }
 
 if (process.argv[2] === "filho") filho(); else principal().catch((e) => { console.error(e); process.exit(1); });

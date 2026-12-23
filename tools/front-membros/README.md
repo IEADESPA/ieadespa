@@ -38,6 +38,15 @@ Resultado de referência (17/12/2026): **144/144** (120 casos e 24 comparações
 92/120: as 28 falhas são a faixa de quem saiu (o texto e o ✕ no mesmo vermelho do fundo, contraste 1:1). Uma mudança de propósito
 em outra situação (a margem do título) é acusada em 24 comparações.
 
+## O `prova-cartas.js` (as Cartas de Trânsito, issue #241)
+
+Abre a Minha vida na igreja › Cartas de trânsito como o membro de mentira, a 1280, 360, 390 e 412 px (não precisa do build do
+front). Prova o caminho, o toque duplo (um pedido só), a lista (tabela no notebook; no celular uma linha por carta, com os botões à
+vista e as datas em dd/mm/aaaa), o Baixar PDF, a impressão em cada situação pela regra de verdade (`api/shared/cartaSituacao.js`),
+a frase de quem não é mais do rol e a lista da secretaria. Com `EDGE=<caminho>` roda em outro Chromium.
+
+Resultado de referência (22/12/2026): **72/72**.
+
 ## Como rodar
 
 Pelo PowerShell (pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
@@ -46,6 +55,7 @@ Pelo PowerShell (pelo Bash o Edge sem tela não abre neste notebook), depois do 
 $env:PUPPETEER_CORE = "<a pasta do puppeteer-core>"   # sem ela, tools/csp-e2e/node_modules
 node tools/front-membros/prova-fila.js                 # LISTA=1 mostra cada caso; FOTOS=<pasta> guarda a foto do recado
 node tools/front-membros/prova-celular.js              # SO=pessoas,ficha roda só essas; FOTOS=<pasta> guarda as fotos
+node tools/front-membros/prova-cartas.js               # FOTOS=<pasta> guarda as fotos
 node tools/front-membros/prova-conferir.js             # ESTILOS=<arquivo> grava; COMPARAR=<arquivo> compara; FOTOS=<pasta>
 ```
 

@@ -38,6 +38,9 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   tem este cargo" e as funções inteiras dos perfis; a lista de hoje e o "Tirar" do acesso sem cargo.
 - `outras`: o "Sem área"; o 4º número e a causa dos cargos vagos; a legenda, os atalhos, a camada "Pontos de culto" e os 5
   bairros do mapa; os cultos acrescentados nos pedidos da agenda.
+- `endereco` (#222): a congregação e a área pedem a mudança do endereço (o porquê, a prévia com o de hoje, a última recusa, nunca a gravação
+  direta); a Geral abre o pedido pela ficha, vê o de hoje e o sugerido, aceita ou recusa com o motivo; se a ficha
+  mudou depois do pedido, o primeiro "Aceitar" não vale. No notebook, também o atalho "Pedir mudança ›" do resumo da ficha.
 - `geralPoe` (#216, também a 1280 px): a Geral põe qualquer cargo: dos cargos vagos ao "Preencher o cargo" e ao "O 2º passa a 1º", e o
   "Preencher" da ficha da área; a área, no caso negativo, sem o "Pôr ›" do que não é dela.
 - `fimDoAno` (#251, também a 1280 px): o "Começa em" e o aviso de quando o cargo acaba, com o "hoje" do servidor em 19/12, 20/12, 31/12 e 01/01, na

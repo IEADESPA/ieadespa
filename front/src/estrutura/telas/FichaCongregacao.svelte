@@ -197,7 +197,7 @@
           </div>
           <div class="col">
             <Cartao titulo="Endereço e contato">
-              {#snippet direita()}<Mais onclick={() => irAba("endereco")} rotulo="Editar o endereço e o contato">Editar ›</Mais>{/snippet}
+              {#snippet direita()}<Mais onclick={() => irAba("endereco")} rotulo={geral ? "Editar o endereço e o contato" : "Pedir a mudança do endereço e do contato"}>{geral ? "Editar ›" : "Pedir mudança ›"}</Mais>{/snippet}
               <dl class="dados">
                 <dt>Endereço</dt><dd>{[c.endereco, c.bairro ? `bairro ${c.bairro}` : null].filter(Boolean).join(" · ") || "—"}</dd>
                 <dt>Cidade</dt><dd>{[[c.cidade, c.estado].filter(Boolean).join(" - "), c.cep].filter(Boolean).join(" · ") || "—"}</dd>

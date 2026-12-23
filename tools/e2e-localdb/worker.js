@@ -32,7 +32,9 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   // a posse na Estrutura e a cadeira em Órgãos no mesmo instante (e2e-226b)
   assentos: "GestaoAssentos/index.js",
   // o termo de posse (e2e-436): dois "Salvar o modelo" ao mesmo tempo com o mesmo cargo
-  termos: "EstruturaTermos/index.js" };
+  termos: "EstruturaTermos/index.js",
+  // a Carta de Recomendação (e2e-103, #241): os pedidos juntos da mesma pessoa
+  minhasCartas: "SolicitarCarta/index.js" };
 (async () => {
   const pool = await obterPool();                      // a ponte já está de pé e conectada
   const espera = () => spec.t0 - Date.now();

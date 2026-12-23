@@ -21,6 +21,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Os termos do ano que vem já em dezembro (#256):** "Termos de posse", "Aceite no balcão" e "Termos para assinar" mostram também os
   termos de quem começa em 01/01, com o ano escrito em cada um. Aceitar ou assinar antes não adianta o começo do cargo.
 
+- **O cargo posto na Estrutura vale nas listas da congregação (#238):** o tesoureiro, o secretário e o dirigente postos na
+  Estrutura aparecem para receber o bloco, lançam pré-cadastro, recebem o aviso de transferência, assinam o mural, e o nome do
+  dirigente sai na lista de congregações e no site. Quem saiu do cargo não aparece mais.
+
 - **Lançamentos na virada do ano (#202, PR #209):** em janeiro, o mês que já não aceita lançamento abre só para consulta, em vez
   de recusar na hora de salvar; e o aviso "sem bloco de recibo" só aparece quando não há mesmo folha em branco para digitar.
 
@@ -41,6 +45,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 - **Estrutura (#196, #204, PR #229):** saíram da tela os restos do sistema antigo que a Estrutura nova já cobre, e os nomes compridos
   aparecem inteiros no celular.
+
+- **Pedidos de mudança (#235):** a Secretaria Geral recebe um aviso no sino quando uma congregação pede para mudar o endereço ou um
+  culto, e o aviso some quando alguém responde; quem pediu a mudança do culto agora também recebe a resposta.
+
+- **Batismo (#247):** a Secretaria Geral escolhe na tela os meses em que pode haver batismo (antes, só maio e outubro); o batismo que já
+  estava marcado continua valendo. E a lista das turmas mostra o dia certo (aparecia o dia anterior).
 
 - **Por dentro (#205, PR #208):** 12 roteiros de teste que tinham ficado velhos voltaram a valer.
 

@@ -20,6 +20,7 @@ const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { membroEmComunhao } = require("./estatuto");
 const { membrosSobDisciplina } = require("./disciplina");
+const { criarDaCongregacao } = require("./finCentrosDb");
 
 const CIDADE = "Parauapebas", UF = "PA";
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
@@ -133,6 +134,7 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
         .query(`INSERT INTO Congregacoes (Nome, Ativa, AreaId, Numero, AbertaEm, FundacaoAno, Cep, Endereco, Bairro, Cidade, Estado, Lat, Lng, Slug)
                 OUTPUT INSERTED.CongregacaoId VALUES (@nome, 1, @area, @num, @aberta, @ano, @cep, @end, @bai, @cid, @uf, @lat, @lng, @slug)`);
       const id = ins.recordset[0].CongregacaoId;
+      await criarDaCongregacao(rq, id);
       // a JAI (Regimento Art. 105), a área e o número desde a abertura
       await rq().input("ref", sql.Int, id).input("jai", sql.NVarChar(200), `Junta de Articulação Institucional — ${d.nome}`)
         .input("area", sql.Int, area.AreaId).input("num", sql.Int, numero).input("desde", sql.Date, d.abertaEm)

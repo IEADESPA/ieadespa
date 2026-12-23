@@ -11,8 +11,8 @@ const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { violouUnicidade, comConflito } = require("../shared/violacaoUnica");
-const { acessoVigente } = require("../shared/dataBrasilia");
 const { PAPEIS_RESERVADOS } = require("../shared/cargosDaGeral");
+const { dirigentesDeHoje } = require("../shared/quemTemOCargo");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
 const LEITURA_SO_COM_LOGIN = new Set(["categoriasEntrada"]);
@@ -165,17 +165,8 @@ const CATALOGOS = {
     // Só pra este catálogo: acrescenta o dirigente atual calculado (nunca
     // marcação manual) em cada item já devolvido por listar().
     enriquecer: async (pool, itens) => {
-      const result = await pool.request().query(`
-        SELECT l.EscopoId AS congregacaoId, m.Nome AS dirigenteAtual
-        FROM Lideranca l
-        JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome = 'Dirigente de Congregação'
-        JOIN MembroReferencia m ON m.MembroId = l.MembroId
-        WHERE l.EscopoTipo = 'CONGREGACAO'
-          AND ${acessoVigente("l")}
-      `);
-      const porCongregacao = {};
-      result.recordset.forEach(r => { porCongregacao[r.congregacaoId] = r.dirigenteAtual; });
-      itens.forEach(item => { item.dirigenteAtual = porCongregacao[item.congregacaoId] || null; });
+      const dirigentes = await dirigentesDeHoje(pool);
+      itens.forEach(item => { item.dirigenteAtual = dirigentes.get(Number(item.congregacaoId)) || null; });
       return itens;
     }
   },

@@ -180,6 +180,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   parecer da CME e a decisão da CLI movendo os membros, encerrando o acesso e derrubando as sessões; a nova congregação com a urgência e o parecer vencido;
   desistência e recusa; o que muda entre o pedido e a decisão; os CHECK e os índices; Meus Dados, Comissões e Projetos; lixo em cada campo; `E2E_CONTRATO=1` grava
   `tools/front-expansao/contrato-real.json`) e `e2e-72` (corridas; `E2E_RCSI=1` liga o READ_COMMITTED_SNAPSHOT do Azure SQL).
+  Desde a #257 a congregação nova nasce com o centro de custo, e os roteiros que abrem congregação pedem uma base com a migração 200. As bases que o
+  `rodar.sh preparar` refaz a têm (ele roda o executor inteiro). Uma `.bak` guardada de antes dela para em "Invalid object name 'FinCentrosCusto'":
+  refaça as bases, ou rode o roteiro sozinho com `BASE=cenario-prod`. Na `tudo.sh` nada muda, porque ela refaz todas antes de começar.
 - **v9.3** (Distrito, migração 167), base `cenario-distritos` (`bash rodar.sh preparar-distritos`: a `cenario-expansao` com a 167 aplicada duas vezes).
   `e2e-73` (o período legado da migração; o cadastro que não liga nem desliga; o decreto da CLI com o gatilho; o Pastor Distrital só pelo Presidente em Liderança;
   as cadeiras da CLI; o repasse do território fora do Rateio Geral e da situação do Tesouro; o Dízimo Institucional calculado e creditado no Tesouro Geral; o
@@ -491,12 +494,29 @@ Cada versão parte da base da anterior (`BASE=...`):
   antigo) e uma à outra, juntadas antes da 191; a 191 duas vezes; o desfazer funciona, os vínculos voltam como eram, a linha que a própria pessoa
   ligou volta escondida e a da secretaria à vista, e o "Meus vínculos" da ficha que voltou mostra só a da secretaria; o controle: a junção feita e
   desfeita depois da 191 devolve a marca que tinha. Resultado de referência (15/12/2026): **18/18**; sem a correção, 12/18 (o erro do NULL).
+- **O cargo posto na Estrutura vale nas listas da congregação** (issue #238, 22/12/2026; sem migração), base `cenario-prod` (com a 218, que o
+  roteiro aplica): o `e2e-238-cargos-nas-listas.js` põe os cargos **só pela Estrutura**, pelas rotas, e confere cada leitor de
+  `shared/quemTemOCargo.js`: a lista, a entrega, a devolução e o papel na folha do bloco; o pré-cadastro lançado pela liderança; o aviso de
+  transferência; as assinaturas do mural; o dirigente na lista, no catálogo e no site (os mesmos campos de antes, só o nome). Os negativos:
+  quem está nos dois cadastros (uma vez), o termo por aceitar, o mandato que não começou, venceu ou foi trocado, a medida cautelar, a licença,
+  menos de 90 dias, fora do rol ativo e a outra congregação. E o papel antigo que só começa com
+  "Secretári" (o dos jovens, o das reuniões), que não some, e a linha dada de novo depois da saída, que conta. Resultado de referência:
+  **72/72**; na versão anterior à função, 25 de 69 (parte delas em cadeia: o bloco que não saiu).
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 
 **Banco compartilhado:** quando dois trabalhos rodam ao mesmo tempo na mesma máquina, o LocalDB (e o banco `ieadespa_local`) é UM só. Pegue a trava antes de restaurar, migrar ou
 rodar roteiro (`until mkdir C:/tmp/localdb-trava 2>/dev/null; do sleep 20; done && ...`) e solte no fim (`rmdir C:/tmp/localdb-trava`). Encadeie com `&&`, nunca com `;`: se a
 trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração passar por cima do banco de outro trabalho).
+
+- **O ensaio do lançamento** (issue #79, 22/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-079-lancamento.js`, cerca de 2 minutos). A sequência inteira do [POP do lançamento](../../docs/processos/POP-lancamento-2027.md), num banco só e com o
+  relógio de cada dia, de 28/12/2026 a 05/01/2027: a importação da massa realista de 300 pessoas, as fichas, os cargos, a primeira senha, o termo, os
+  saldos de abertura, a meia-noite, a primeira tarefa de cada perfil e o primeiro repasse. O passo que não dá certo e já tem issue sai na lista "AS
+  TRAVAS CONHECIDAS" do fim, sem derrubar o roteiro, que segue pelo contorno; consertado, vira "resolvida". Na prova final, `E2E79_FINAL=1` faz de cada
+  trava uma falha. O `lib-chave.js` é a chave do aparelho de mentira. Resultado de referência, na main de 22/12/2026: **81/81**, com 7 linhas de
+  trava (#238, #242, #251, #255, #256 e #257). A #251 se confere no código da tela: numa cópia sem a pasta `front/src`, o roteiro segue e avisa que
+  ela não foi conferida; com `E2E79_FINAL=1`, a falta da pasta é falha.
 
 ## Armadilhas já pagas
 

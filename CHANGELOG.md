@@ -6,6 +6,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 22/12/2026
 
+- **O cargo posto na Estrutura vale nas listas da congregação (#238):** o tesoureiro, o secretário e o dirigente postos na
+  Estrutura aparecem para receber o bloco, lançam pré-cadastro, recebem o aviso de transferência, assinam o mural, e o nome do
+  dirigente sai na lista de congregações e no site. Quem saiu do cargo não aparece mais.
+
 - **Lançamentos na virada do ano (#202, PR #209):** em janeiro, o mês que já não aceita lançamento abre só para consulta, em vez
   de recusar na hora de salvar; e o aviso "sem bloco de recibo" só aparece quando não há mesmo folha em branco para digitar.
 

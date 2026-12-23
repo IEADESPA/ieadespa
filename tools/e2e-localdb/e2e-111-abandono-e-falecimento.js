@@ -6,8 +6,9 @@
 const L = require("./lib");
 const { ok, fim, q, escalar, um, pelaEntrada } = L;
 
-const DEBORA = 991111, PEDRO = 991112, RITA = 991113, LINO = 991114, IVO = 991115, JOSE = 991116, ZELIA = 991117, FILHO = 991118, NETO = 991119, DE_FORA = 991120, GERAL1 = 991121, GERAL2 = 991122, SARA = 991123, CIDA = 991124;
-const TODOS = [DEBORA, PEDRO, RITA, LINO, IVO, JOSE, ZELIA, FILHO, NETO, DE_FORA, GERAL1, GERAL2, SARA, CIDA], lista = TODOS.join(", ");
+const DEBORA = 991111, PEDRO = 991112, RITA = 991113, LINO = 991114, IVO = 991115, JOSE = 991116, ZELIA = 991117, FILHO = 991118, NETO = 991119, DE_FORA = 991120, GERAL1 = 991121, GERAL2 = 991122, SARA = 991123, CIDA = 991124,
+  TOMAS = 991125, VERA = 991126, PAI = 991127, MAE = 991128, BIA = 991129;
+const TODOS = [DEBORA, PEDRO, RITA, LINO, IVO, JOSE, ZELIA, FILHO, NETO, DE_FORA, GERAL1, GERAL2, SARA, CIDA, TOMAS, VERA, PAI, MAE, BIA], lista = TODOS.join(", ");
 const NOME = (n) => `${n} E2E111`;
 
 async function limpar() {
@@ -166,6 +167,32 @@ async function principal() {
   const dois = await juntos([spec("falecimento", tDebora, { ...dados, membroId: SARA, viuvez: false }, "saidasDoRol"), spec("pedir", tDebora, { membroId: SARA, destino: "Belém - PA", filhos: [] }, "saidasDoRol")]);
   const daSara = await ficha(SARA), cartas = await escalar(`SELECT COUNT(*) FROM SaidasDoRol WHERE MembroId = ${SARA}`), obitos = await escalar(`SELECT COUNT(*) FROM Falecimentos WHERE MembroId = ${SARA}`);
   ok(dois.filter(sim).length === 1 && cartas + obitos === 1 && daSara.Status === (obitos ? "FALECIDO" : "DESLIGADO"), "a carta e o falecimento ao mesmo tempo: vale um só", [dois, daSara, cartas, obitos]);
+
+  console.log("== as corridas da saída ==");
+  for (const [id, nome, sexo, nasc] of [[TOMAS, "Tomás Corrida", "M", "1980-01-01"], [VERA, "Vera Corrida", "F", "1980-01-01"], [PAI, "Paulo Pai", "M", "1980-01-01"], [MAE, "Marta Mãe", "F", "1982-01-01"],
+    [BIA, "Bia Filha", "F", dias(hoje, -3000)]]) {
+    await q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAdmissao, DataBatismo) VALUES (@id, @nome, N'ATIVO', @s, @c, @sexo, @nasc, '2015-01-04', @b)`,
+      { id, nome: NOME(nome), s: id === BIA ? "CONGREGADO" : "EM_COMUNHAO", c: c.id, sexo, nasc, b: id === BIA ? null : "2015-01-04" });
+  }
+  await q(`INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId) VALUES (${PAI}, ${BIA}, @pf), (${MAE}, ${BIA}, @pf)`, { pf: await tipo("PAI_FILHO") });
+  const sozinho = (membroId, filhos = []) => ({ funcao: { modulo: "saidaRol", nome: "sairDoRol", args: [{ membroId, filhos, destino: null, dia: hoje }] } });
+  const saiuSozinho = (r) => !!(r.resultado && r.resultado.ok), cartasDe = (id) => escalar(`SELECT COUNT(*) FROM SaidasDoRol WHERE MembroId = ${id}`);
+  const balcao = await juntos([sozinho(TOMAS), spec("pedir", tDebora, { membroId: TOMAS, destino: "Belém - PA", filhos: [] }, "saidasDoRol")]);
+  ok(Number(saiuSozinho(balcao[0])) + Number(sim(balcao[1])) === 1 && (await cartasDe(TOMAS)) === 1 && (await ficha(TOMAS)).Status === "DESLIGADO", "a própria pessoa e a secretaria ao mesmo tempo: uma saída só", balcao);
+
+  await q(`UPDATE MembroReferencia SET SituacaoMembro = N'SEM_COMUNHAO', DataAfastamento = @d WHERE MembroId = ${VERA};
+           INSERT INTO ProcedimentosAbandono (MembroId, Tipo, Status, DataNotificacao, PrazoDias, AbertoPor, ConferidoPor, ConferidoEm) VALUES (${VERA}, N'MATERIAL', N'CONFERIDO', @n, 15, ${DEBORA}, ${GERAL2}, @h)`,
+  { d: dias(hoje, -200), n: dias(hoje, -20), h: hoje });
+  const cVera = (await caso(VERA)).id;
+  const comCamara = await juntos([sozinho(VERA), spec("reuniao", tGeral(GERAL1, "Gilda"), reuniao([{ id: cVera, resultado: "APROVADO" }]))]);
+  const v = await caso(VERA), fv = await ficha(VERA), pelaCarta = saiuSozinho(comCamara[0]);
+  ok(Number(pelaCarta) + Number(sim(comCamara[1])) === 1 && fv.Status === "DESLIGADO" && (await cartasDe(VERA)) === (pelaCarta ? 1 : 0) && v.Status === (pelaCarta ? "ARQUIVADO" : "HOMOLOGADO")
+    && fv.MotivoSaida === (pelaCarta ? "CARTA_MUDANCA" : "ABANDONO_MATERIAL"), "a carta e a reunião da Câmara ao mesmo tempo: vale uma, e o caso conta a mesma história da ficha", [comCamara, v, fv]);
+
+  const casal = await juntos([sozinho(PAI, [BIA]), sozinho(MAE, [BIA])]);
+  const [foi, ficou] = saiuSozinho(casal[0]) ? [PAI, MAE] : [MAE, PAI], recusado = casal.find((r) => !saiuSozinho(r));
+  ok(casal.filter(saiuSozinho).length === 1 && recusado.resultado && recusado.resultado.motivo === "FILHO" && (await cartasDe(BIA)) === 1 && (await cartasDe(foi)) === 1 && (await cartasDe(ficou)) === 0
+    && (await ficha(ficou)).Status === "ATIVO", "o pai e a mãe com a mesma filha: um sai com ela, e o pedido do outro não grava nada", casal);
 
   console.log("== as Saídas e os cargos vagos ==");
   const naLista = (r, id) => (r.body.itens || []).find((i) => i.membroId === id);

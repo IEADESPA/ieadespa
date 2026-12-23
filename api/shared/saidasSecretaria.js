@@ -83,7 +83,7 @@ async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = n
            CASE m.Status WHEN N'FALECIDO' THEN (SELECT TOP 1 f.CargosNaSaida FROM Falecimentos f WHERE f.MembroId = m.MembroId ORDER BY f.FalecimentoId DESC)
              ELSE (SELECT TOP 1 pa.CargosNaSaida FROM ProcedimentosAbandono pa WHERE pa.MembroId = m.MembroId AND pa.Status = N'HOMOLOGADO' AND pa.DataHomologacao = m.DataSaida
                    ORDER BY pa.ProcedimentoId DESC) END AS CargosSemCarta,
-           CASE WHEN EXISTS (SELECT 1 FROM ProcedimentosAbandono pa WHERE pa.MembroId = m.MembroId AND pa.Status = N'HOMOLOGADO' AND pa.VoltouEm IS NULL AND pa.DataHomologacao IS NOT NULL)
+           CASE WHEN EXISTS (SELECT 1 FROM ProcedimentosAbandono pa WHERE pa.MembroId = m.MembroId AND pa.Status = N'HOMOLOGADO' AND pa.VoltouEm IS NULL AND pa.CienciaEm IS NOT NULL)
              THEN 1 ELSE 0 END AS AbandonoAberto
       FROM MembroReferencia m
       LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId

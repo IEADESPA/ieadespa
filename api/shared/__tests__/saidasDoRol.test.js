@@ -273,7 +273,7 @@ test("a carta diz quem pediu e quando; a de quem pediu pelo aplicativo e a do fi
 
 // ---------- o que fica guardado de quem saiu (r29-guardado) ----------
 describe("o que fica guardado", () => {
-  const CARLOS = { MembroId: 2317, Nome: "Carlos Moreira", Sexo: "M", Nascimento: "1978-04-02", Congregacao: "Vila Nova", Area: "Área 2", SaidaId: 11, Dia: "2026-11-25", Etapa: 0, Etapa1Em: null, Etapa2Em: null,
+  const CARLOS = { MembroId: 2317, Nome: "Carlos Moreira", Sexo: "M", Nascimento: "1978-04-02", Congregacao: "Vila Nova", Area: "Área 2", SaidaId: 11, Dia: "2026-11-25", SaiuEm: "2026-11-25", Etapa: 0, Etapa1Em: null, Etapa2Em: null,
     Como: "CARTA", Filhos: 2, EsperaRecurso: 0, TemCarta: 1, AnoDe: 2015, AnoAte: 2026 };
   const guardado = (linhaDele, opcoes = {}) => {
     mockRegras.unshift([/WHERE m\.MembroId = @id/, (i) => (i.id === 2317 ? [{ MembroId: 2317, Nome: "Carlos Moreira", Status: "DESLIGADO", CongregacaoNome: "Vila Nova", ExtensaoNome: null }] : [])],
@@ -291,6 +291,11 @@ describe("o que fica guardado", () => {
     const r = await guardado({ ...CARLOS, Dia: "2025-10-03", Etapa: 2, Etapa1Em: "2025-11-03", Etapa2Em: "2026-10-04", TemCarta: 0, AnoDe: null, AnoAte: null });
     expect(r.body).toMatchObject({ etapa: 2, cartaId: null, dizimos: null, leva1: { feita: true, dia: "2025-11-03" }, leva2: { feita: true, dia: "2026-10-04" } });
   });
+  test("no abandono, a conta é do dia em que a pessoa foi avisada, e a saída continua sendo a da reunião", async () => {
+    const r = await guardado({ ...CARLOS, Como: "ABANDONO", SaidaId: null, TemCarta: 0, Dia: "2026-11-20", SaiuEm: "2026-10-01" });
+    expect(r.body).toMatchObject({ saiuEm: "2026-10-01", leva1: { feita: false, dia: "2026-12-20" }, leva2: { feita: false, dia: "2027-11-20" } });
+    expect(mockConsultas.find((x) => /AS EsperaRecurso/.test(x.texto)).texto).toMatch(/a\.CienciaEm IS NOT NULL/);
+  });
   test("quem só vê o cadastro não abre; de fora do escopo e quem não tem a saída aberta: a mesma resposta", async () => {
     expect((await guardado(CARLOS, { token: sessao({ permissoes: ["pessoas_ver"] }) })).status).toBe(403);
     expect((await chamar({ acao: "guardados", token: sessao({ permissoes: ["pessoas_ver"] }) })).status).toBe(403);
@@ -300,12 +305,12 @@ describe("o que fica guardado", () => {
     expect(lixo.body).toEqual(semSaida.body);
   });
   test("a lista: só o escopo, em páginas, com as datas e o que já foi feito", async () => {
-    quando(/AS EsperaRecurso[\s\S]*OFFSET/, [{ ...CARLOS, Total: 61 }, { ...CARLOS, MembroId: 900, Nome: "Gérson Lima", Congregacao: "Monte Sião", Como: "ABANDONO", Dia: "2026-10-10", Etapa: 1, Etapa1Em: "2026-11-10", EsperaRecurso: 1, Total: 61 }]);
+    quando(/AS EsperaRecurso[\s\S]*OFFSET/, [{ ...CARLOS, Total: 61 }, { ...CARLOS, MembroId: 900, Nome: "Gérson Lima", Congregacao: "Monte Sião", Como: "ABANDONO", Dia: "2026-10-10", SaiuEm: "2026-10-01", Etapa: 1, Etapa1Em: "2026-11-10", EsperaRecurso: 1, Total: 61 }]);
     const r = await chamar({ acao: "guardados", token: sessao(AREA), query: { pagina: "2" } });
     expect(r.body).toMatchObject({ sucesso: true, total: 61, pagina: 2, porPagina: 50, hoje: "2026-11-25", area: "Área 2" });
     expect(r.body.itens).toEqual([
       { membroId: 2317, nome: "Carlos Moreira", congregacao: "Vila Nova", area: "Área 2", saiuEm: "2026-11-25", esperaRecurso: false, leva1: { feita: false, dia: "2026-12-25" }, leva2: { feita: false, dia: "2027-11-25" } },
-      { membroId: 900, nome: "Gérson Lima", congregacao: "Monte Sião", area: "Área 2", saiuEm: "2026-10-10", esperaRecurso: true, leva1: { feita: true, dia: "2026-11-10" }, leva2: { feita: false, dia: "2027-10-10" } }]);
+      { membroId: 900, nome: "Gérson Lima", congregacao: "Monte Sião", area: "Área 2", saiuEm: "2026-10-01", esperaRecurso: true, leva1: { feita: true, dia: "2026-11-10" }, leva2: { feita: false, dia: "2027-10-10" } }]);
     const c = mockConsultas.find((x) => /OFFSET/.test(x.texto));
     expect(c.inputs).toMatchObject({ pula: 50 });
     expect(c.texto).toMatch(/m\.CongregacaoId IN/);

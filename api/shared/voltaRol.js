@@ -32,8 +32,8 @@ function reconhece(l) {
   const pendencias = String(l.Pendencias || "").split(",");
   return pendencias.includes("CPF_REPETIDO") || (pendencias.includes("NOME_REPETIDO") && !!l.DataNascimento && l.DataNascimento === l.RepetidoNascimento);
 }
-/** depois de 1 ano o batismo já foi apagado: vale o desenho (membro em comunhão), e a ficha se completa de novo */
-const situacaoDaVolta = ({ dataBatismo, etapa }) => (dataBatismo || etapa >= 2 ? "EM_COMUNHAO" : "CONGREGADO");
+/** o batismo fica guardado para sempre (shared/apagamentoSaida.js): quem é batizado volta em comunhão, em qualquer tempo */
+const situacaoDaVolta = ({ dataBatismo }) => (dataBatismo ? "EM_COMUNHAO" : "CONGREGADO");
 const comoSaiu = (motivo) => (/^CARTA_MUDANCA$/.test(motivo || "") ? "com carta" : /^ABANDONO/.test(motivo || "") ? "por abandono" : null);
 function montarVolta({ pre, ficha, saida, cargos, filhos, hoje }) {
   const etapa = saida ? saida.etapa : 0;
@@ -42,9 +42,9 @@ function montarVolta({ pre, ficha, saida, cargos, filhos, hoje }) {
     preCadastroId: pre.preCadastroId, versao: pre.versao, congregacao: pre.congregacao, origem: pre.origem, criadoEm: pre.criadoEm,
     pessoa: { membroId: ficha.membroId, nome: ficha.nome, sexo: ficha.sexo, idade: idadeNoDia(ficha.nascimento, hoje), saiuEm: ficha.dataSaida },
     dias: ficha.dataSaida ? diasDesde(ficha.dataSaida, hoje) : null, como: comoSaiu(ficha.motivoSaida), etapa, inteira: etapa === 0,
-    situacao: situacaoDaVolta({ dataBatismo: ficha.dataBatismo, etapa }), entrada: hoje, cargos, vieram: veio.filter(([, v]) => v).map(([nome]) => nome),
+    situacao: situacaoDaVolta(ficha), entrada: hoje, cargos, vieram: veio.filter(([, v]) => v).map(([nome]) => nome),
     filhos: filhos.map((f) => ({ membroId: f.membroId, nome: f.nome, sexo: f.sexo, idade: idadeNoDia(f.nascimento, hoje),
-      situacao: situacaoDaVolta({ dataBatismo: f.dataBatismo, etapa: 0 }) === "CONGREGADO" ? (f.sexo === "F" ? "congregada" : "congregado") : null }))
+      situacao: situacaoDaVolta(f) === "CONGREGADO" ? (f.sexo === "F" ? "congregada" : "congregado") : null }))
   };
 }
 const listaDeNomes = (json) => { try { const v = JSON.parse(json); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; } };

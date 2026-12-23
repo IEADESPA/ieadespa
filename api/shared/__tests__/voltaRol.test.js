@@ -22,10 +22,12 @@ describe("quem o sistema reconhece na fila", () => {
 });
 
 describe("a situação de quem volta", () => {
-  test("com o batismo na ficha, em comunhão; sem ele, congregado; com a ficha já apagada, em comunhão (o desenho da volta depois de anos)", () => {
+  test("com o batismo na ficha, em comunhão; sem ele, congregado; o mesmo depois de anos", () => {
     expect(volta.situacaoDaVolta({ dataBatismo: "1994-08-10", etapa: 0 })).toBe("EM_COMUNHAO");
     expect(volta.situacaoDaVolta({ dataBatismo: null, etapa: 1 })).toBe("CONGREGADO");
-    expect(volta.situacaoDaVolta({ dataBatismo: null, etapa: 2 })).toBe("EM_COMUNHAO");
+    // o batismo não se apaga: depois de anos, a regra é a mesma
+    expect(volta.situacaoDaVolta({ dataBatismo: null, etapa: 2 })).toBe("CONGREGADO");
+    expect(volta.situacaoDaVolta({ dataBatismo: "1994-08-10", etapa: 2 })).toBe("EM_COMUNHAO");
   });
 });
 
@@ -39,7 +41,7 @@ describe("o que a tela mostra", () => {
     expect(v.filhos).toEqual([{ membroId: 30641, nome: "Beatriz Moreira", sexo: "F", idade: 12, situacao: "congregada" }]);
   });
   test("depois do apagamento: sem cargos, sem filhos, só o que fica para sempre", () => {
-    const v = volta.montarVolta({ pre, ficha: { ...ficha, dataSaida: "2019-05-01", dataBatismo: null }, saida: { saidaId: 1, dia: "2019-05-01", etapa: 2 }, cargos: [], filhos: [], hoje: "2026-12-05" });
+    const v = volta.montarVolta({ pre, ficha: { ...ficha, dataSaida: "2019-05-01" }, saida: { saidaId: 1, dia: "2019-05-01", etapa: 2 }, cargos: [], filhos: [], hoje: "2026-12-05" });
     expect(v).toMatchObject({ etapa: 2, inteira: false, cargos: [], filhos: [], situacao: "EM_COMUNHAO" });
   });
   test("a saída antiga, sem a carta nova: diz só que saiu; o abandono diz por abandono", () => {

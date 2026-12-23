@@ -21,6 +21,7 @@ const com = require("./comunicacaoDb");
 const { hojeBrasilia, minutoBrasilia, acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 const { lerPrazoDias, notificarAgora } = require("./canaisDb");
 const { obterTrava } = require("./financeiroSeguro");
+const { temMedidaSql } = require("./medidaCautelar");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
 
 const RETENCAO = {
@@ -66,7 +67,7 @@ const EXCLUIDO_SQL = "EXISTS (SELECT 1 FROM SolicitacoesTitularLGPD s WHERE s.Me
 const LIDERANCA_ATIVA_SQL = acessoVigente("l");
 // Trava 7-C: quem está SUSPENSO por medida cautelar (Art. 45 §1º, I: o acesso ao sistema suspenso grava AtivoAte no passado em toda a Liderança da pessoa) e ainda não voltou
 // à liderança; e o menor conhecido (data de nascimento no cadastro, menos de 18 anos), que não recebe o aviso da crise (o comunicado ao menor ficou fora desta versão).
-const SUSPENSO_SQL = (a) => `(EXISTS (SELECT 1 FROM MedidasCautelares mc WHERE mc.MembroId = ${a}.MembroId AND mc.SuspenderAcessoSistema = 1)
+const SUSPENSO_SQL = (a) => `(${temMedidaSql(a)}
   AND NOT EXISTS (SELECT 1 FROM Lideranca lv WHERE lv.MembroId = ${a}.MembroId AND ${acessoVigente("lv")}))`;
 const MENOR_SQL = (a) => `(${a}.DataNascimento IS NOT NULL AND ${a}.DataNascimento > DATEADD(YEAR, -18, ${HOJE_BRASILIA_SQL}))`;
 // A delegação vale para aviso só enquanto o cargo de quem delegou está vigente (l = a Liderança delegada, como a sessão faz em shared/delegacoes.js) e quem a recebeu não

@@ -23,6 +23,7 @@ const segundoFator = require("./segundoFator");
 const aparelho = require("./aparelhoLembrado");
 const delegacoes = require("./delegacoes");
 const acessoPeloCargo = require("./acessoPeloCargo");
+const { temMedidaQueVale } = require("./medidaCautelar");
 
 const TIPO_MEMBRO = "Membro (autoatendimento)";
 const MENSAGEM_SUSPENSO = "Acesso suspenso — procure a Secretaria Geral.";
@@ -55,18 +56,15 @@ async function pedeChave(pool, membroId, cargo) {
   return recebidas.some((d) => temPermissaoComChave(delegacoes.permissoesDaDelegacao(d)));
 }
 
-// A medida cautelar com o acesso suspenso (GestaoMedidasCautelares) encerra todo cargo da pessoa (AtivoAte = ontem) e não tem "levantar": a Geral repõe
-// dando um cargo de novo. Por isso barra quem tem cargo, nenhum vale E tem a medida; sem ela, o cargo acabou (o mandato, a Extensão fechada, a congregação
-// juntada...) e a pessoa entra sem ele. Reposto o cargo, a medida deixou de valer, e o prazo dele que vence depois não a traz de volta (#212): a medida põe o fim
-// na véspera do dia dela, então o cargo que chegou a esse dia (DataAplicacao <= o fim mais tarde) foi reposto depois. A medida só se lê quando nenhum cargo vale
-// (quem nunca teve cargo não paga a consulta). O mesmo em auth/entrar, auth/criar-senha, auth/renovar e no aceite do termo (EstruturaTermos).
+// A medida cautelar com o acesso suspenso (GestaoMedidasCautelares) encerra todo cargo da pessoa (AtivoAte = ontem). Barra quem tem cargo, nenhum vale E tem a
+// medida que ainda vale (shared/medidaCautelar.js: até a Geral repor a pessoa num cargo, na Liderança ou na Estrutura; #212 e #224); sem ela, o cargo acabou
+// (o mandato, a Extensão fechada, a congregação juntada...) e a pessoa entra sem ele. A medida só se lê quando nenhum cargo vale (quem nunca teve cargo não paga
+// a consulta). O mesmo em auth/entrar, auth/criar-senha, auth/renovar e no aceite do termo (EstruturaTermos).
 async function cargoDaPessoa(pool, membroId) {
   const hoje = hojeBrasilia();
   const linhas = await sessaoLideranca.buscarLiderancas(pool, membroId);
   const nenhumVale = linhas.length > 0 && linhas.every((l) => sessaoLideranca.suspensa(l, hoje));
-  const medida = nenhumVale && (await pool.request().input("m", sql.Int, membroId).input("fim", sql.Date, linhas.map((l) => l.ativoAte).sort().pop())
-    .query(`SELECT TOP 1 1 AS Tem FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1 AND DataAplicacao > @fim`)).recordset.length > 0;
-  return escolherCargo(linhas, hoje, { medida });
+  return escolherCargo(linhas, hoje, { medida: nenhumVale && await temMedidaQueVale(pool, membroId) });
 }
 
 // A segunda etapa recebe só a matrícula e o cargo pelo bilhete, e relê tudo do banco: { pessoa, cargo }, ou null (o cargo acabou depois da senha). Sem o cargo

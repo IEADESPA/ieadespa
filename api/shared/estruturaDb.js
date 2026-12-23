@@ -14,6 +14,7 @@ const { hojeBrasilia } = require("./dataBrasilia");
 const { recusaDaCadeira } = require("./diretoria");
 const cargosDaGeral = require("./cargosDaGeral");
 const { obterTrava } = require("./financeiroSeguro");
+const medidaCautelar = require("./medidaCautelar");
 
 const ESCOPO_AREA = "AREA";
 const ESCOPO_CONGREGACAO = "CONGREGACAO";
@@ -322,12 +323,14 @@ const recusa = (status, mensagem) => ({ erro: { status, body: { sucesso: false, 
 // A MEDIDA CAUTELAR (o R-1 da reconferência de 16/12/2026; a regra em docs/gestao/MUDANCAS.md): quem tem medida cautelar com o acesso ao sistema
 // suspenso só volta a um cargo pela Geral (a medida não tem "levantar": a Geral decide quando repor). Os outros recebem a recusa sem o motivo (a medida
 // é só da Geral). O acesso sem cargo e a virada já são só da Geral (api/Estrutura/index.js); aqui ficam o "Dar a posse" e o "O 2º passa a 1º".
+// Quando é a Geral que põe, a medida deixa de valer na mesma transação do cargo (`reporSeForDaGeral`, #224): a regra mora em shared/medidaCautelar.js.
 const SO_A_GERAL_POE = "Só a Geral pode pôr esta pessoa em cargo.";
 async function recusaDaMedida(pool, visao, membroId) {
   if (regras.nivelDaVisao(visao) === "geral") return null;
-  const r = await pool.request().input("m", sql.Int, membroId)
-    .query(`SELECT TOP 1 1 AS Tem FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1`);
-  return r.recordset.length ? recusa(403, SO_A_GERAL_POE) : null;
+  return await medidaCautelar.temMedidaQueVale(pool, membroId) ? recusa(403, SO_A_GERAL_POE) : null;
+}
+async function reporSeForDaGeral(transacao, visao, membroId) {
+  if (regras.nivelDaVisao(visao) === "geral") await medidaCautelar.marcarReposicao(transacao, membroId, visao.membroId);
 }
 
 // a congregação tem dirigente hoje? (o mandato de dirigente aberto, que já começou e ainda não venceu; o acesso sem cargo não conta)
@@ -548,6 +551,7 @@ async function porNoCargo(pool, visao, pedido, hoje) {
     }
     const novo = (await rq().input("por", sql.Int, visao.membroId || null).query(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoPor)
       OUTPUT INSERTED.MandatoId VALUES (@cargo, @pos, @tipo, @lugar, @m, @ini, @fim, @por)`)).recordset[0];
+    await reporSeForDaGeral(t, visao, pessoa.MembroId);
     const termoId = await criarTermoNaTransacao(t, novo.MandatoId);
     if (prep.cargo.nivel === "GERAL") await cargosDaGeral.gravarConfirmacao(() => new sql.Request(t), novo.MandatoId, visao.membroId);   // quem põe já confirma
     // o cargo da Geral dá o acesso na hora (sem termo de posse para aceitar): as sessões abertas caem, e a pessoa entra de novo com a chave do aparelho. O que
@@ -567,6 +571,6 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   }
 }
 
-module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, pessoaParaPosse, porNoCargo, recusaDaMedida,
+module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, pessoaParaPosse, porNoCargo, recusaDaMedida, reporSeForDaGeral,
   criarTermoNaTransacao, criarTermosNaTransacao, prepararPosse, lerTodosCargos, lerMandatosDoPainel, marcarTermosPendentes, recusa, recusaDaPessoa, recusaDoCargoDaGeral, SO_COM_AS_PERMISSOES,
   lerCargos, lerMandatos, lerCongregacoesDaArea };

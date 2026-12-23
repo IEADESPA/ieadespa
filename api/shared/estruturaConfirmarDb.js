@@ -34,6 +34,7 @@ async function confirmar(pool, visao, mandatoId, hoje) {
   try {
     const daCadeira = await estruturaDb.recusaDoCargoDaGeral(t, { nome: m.CargoAConfirmar }, m, { inicio, fim });
     if (daCadeira) { await desfazerTransacao(t); return recusa(409, daCadeira); }
+    await estruturaDb.reporSeForDaGeral(t, visao, m.MembroId);   // como na posse: quem dá os acessos na Geral repõe a pessoa
     await cargosDaGeral.gravarConfirmacao(() => new sql.Request(t), m.MandatoId, visao.membroId);
     // o acesso muda na hora: a pessoa entra de novo, com a chave do aparelho (como na posse)
     if (inicio <= hoje) await auth.revogarSessoesDoMembro({ request: () => new sql.Request(t) }, sql, m.MembroId);

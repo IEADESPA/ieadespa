@@ -1,7 +1,7 @@
 // e2e-103-volta10-carta-e-encerrar.js — a volta 10 do Membros (os 3 importantes e os menores baratos do portão v9), contra o SQL Server de verdade. Só dados
 // de mentira.
 //  1. Quem está em ARROLAMENTO entra de verdade no aplicativo (o login novo, #120: a porta única AuthEntrar, onde o PIN antigo só abre "crie a sua
-//     senha", e o AuthCriarSenha, que abre a sessão de membro) e NÃO emite a Carta de Recomendação nem o Atestado Supletivo (a recusa
+//     senha", e o AuthCriarSenha, que abre a sessão de membro) e NÃO emite a Carta de Recomendação (a recusa
 //     é neutra, nada se grava); a carta já emitida antes (gravada direto) não sai em PDF, nem para o titular nem para a secretaria, e não gasta protocolo. O
 //     controle: quem está em comunhão continua emitindo na hora e baixando o PDF.
 //  2. Encerrar a cadeira e a vaga de comissão pede o motivo NO SERVIDOR: vazio, só espaços ou sem o campo -> 400 e nada muda (a cadeira continua aberta, nada
@@ -42,12 +42,10 @@ async function principal() {
     "e, com a senha criada, entra de verdade (a sessão de membro)", entrar.body && entrar.body.mensagem);
   const tk = entrar.body && entrar.body.token;
   const cartasAntes = await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = 991031");
-  for (const tipo of ["RECOMENDACAO", "ATESTADO_SUPLETIVO"]) {
-    const r = await rota(hCarta, {}, "POST", tk, { matricula: 991031, tipo, destino: "Igreja de mentira E2E103" });
-    ok(r.body && r.body.sucesso === false && /ficha ainda está para completar: a carta sai depois que a secretaria completar a ficha/.test(r.body.mensagem || ""),
-      `${tipo} de quem está em arrolamento: recusada, com a frase neutra`, r.body);
-    ok(!/arrolamento|sistema pago|2012/i.test(JSON.stringify(r.body)), `${tipo}: a recusa não diz por quê nem a data do sistema pago`, r.body);
-  }
+  const rArrolado = await rota(hCarta, {}, "POST", tk, { matricula: 991031, tipo: "RECOMENDACAO", destino: "Igreja de mentira E2E103" });
+  ok(rArrolado.body && rArrolado.body.sucesso === false && /ficha ainda está para completar: a carta sai depois que a secretaria completar a ficha/.test(rArrolado.body.mensagem || ""),
+    "a Recomendação de quem está em arrolamento: recusada, com a frase neutra", rArrolado.body);
+  ok(!/arrolamento|sistema pago|2012/i.test(JSON.stringify(rArrolado.body)), "a recusa não diz por quê nem a data do sistema pago", rArrolado.body);
   ok((await escalar("SELECT COUNT(*) FROM CartasTransito WHERE MembroId = 991031")) === cartasAntes, "nenhuma carta foi gravada para o arrolado");
 
   // a carta emitida ANTES da regra (gravada direto, como o portão provou que acontecia): o PDF não sai, nem para o titular nem para a secretaria

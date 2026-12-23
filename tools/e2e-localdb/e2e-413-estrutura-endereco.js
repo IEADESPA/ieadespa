@@ -3,7 +3,10 @@
 // Prova:
 //  - a 413: as colunas, os índices e o bairro escrito que já bate com um da lista (sem maiúscula e sem acento) nascendo escolhido;
 //  - o endereço: o bairro da lista de Parauapebas (a cidade e o estado vêm dele; o de outra cidade, o desativado e o que não existe não passam); a
-//    secretaria e a área no alcance, e a Geral; a de fora recebe o MESMO 404 da que não existe; lixo, 400 sem gravar; o site e a ficha mostram o novo;
+//    de fora recebe o MESMO 404 da que não existe; lixo, 400 sem gravar; o site e a ficha mostram o novo;
+//  - #222 (22/12/2026): SÓ A GERAL grava. A secretaria e a área gravando direto: 403 e nada muda; elas mandam o PEDIDO (a 225), com o porquê; nada muda na
+//    ficha nem no site até a Geral aceitar; ela vê o de hoje e o sugerido; aceitar grava com a trilha, recusar pede o motivo, e quem pediu é avisado; um
+//    pedido por vez; dois pedidos e duas respostas ao mesmo tempo: um só vale;
 //  - NÃO há alfinete da igreja: o link do Google Maps só pela Geral. A congregação e a área mandando o link: 403 e NADA gravado (nem o endereço que veio
 //    junto). A Geral: o lugar (latitude e longitude) sai do link, no servidor ("!3d…!4d…" vale mais que "@…"); o link curto, o de outro site e o vazio
 //    não passam; o site mostra o link e o lugar;
@@ -40,7 +43,7 @@ async function filho() {
   const espera = spec.t0 - Date.now();
   if (espera > 0) await new Promise((r) => setTimeout(r, espera));
   try {
-    const res = await chamarRota("EstruturaIgrejas/index.js", { metodo: "POST", binding: { acao: spec.acao, id: spec.id }, token: TOKENS[spec.quem](), corpo: spec.corpo });
+    const res = await chamarRota(spec.rota || "EstruturaIgrejas/index.js", { metodo: "POST", binding: { acao: spec.acao, id: spec.id }, token: TOKENS[spec.quem](), corpo: spec.corpo });
     process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: true, status: res.status, body: res.body }) + "\n");
   } catch (e) {
     process.stdout.write("@@RESULTADO@@" + JSON.stringify({ ok: false, erro: e && e.message }) + "\n");
@@ -101,6 +104,13 @@ async function principal() {
   await pessoa(M.jair, "Jair do Ponto E2E413", vn);
 
   // ---------- a migração ----------
+  console.log("== a migração 225 (duas vezes) ==");
+  for (let i = 0; i < 2; i++) await L.aplicarMigracao(225);
+  ok(await escalar("SELECT COUNT(*) FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.EstruturaEnderecoPedidos') AND name IN (N'UX_EstruturaEnderecoPedidos_Aberto', N'IX_EstruturaEnderecoPedidos_Congregacao')") === 2
+    && await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'ENDERECO_PEDIDO_RESPONDIDO'") === 1, "a tabela, os dois índices e uma regra de aviso só");
+  ok(await escalar(`SELECT COUNT(*) FROM sys.foreign_keys fk JOIN sys.foreign_key_columns fc ON fc.constraint_object_id = fk.object_id
+    WHERE fk.parent_object_id = OBJECT_ID(N'dbo.EstruturaEnderecoPedidos') AND fk.referenced_object_id = OBJECT_ID(N'dbo.MembroReferencia')
+      AND COL_NAME(fc.parent_object_id, fc.parent_column_id) IN (N'PedidoPor', N'RespondidoPor')`) === 2, "quem pediu e quem respondeu têm a chave estrangeira por onde o juntar fichas os alcança");
   console.log("== a migração 413 ==");
   ok(await escalar(`SELECT COUNT(*) FROM sys.columns WHERE (object_id = OBJECT_ID(N'dbo.Congregacoes') AND name = N'BairroId')
     OR (object_id = OBJECT_ID(N'dbo.ExtensoesTenda') AND name IN (N'EnderecoAntes', N'EnderecoMudouEm', N'EncerraEm', N'EncerradoPor'))`) === 5, "as colunas novas");
@@ -131,9 +141,54 @@ async function principal() {
   // ---------- o endereço ----------
   console.log("== o endereço (o bairro da lista) ==");
   const corpo = { endereco: "Rua Sete, 410", bairroId: BAL, cidade: "Marabá", estado: "pa", cep: "68515000", telefone: "94991000707" };
-  r = await G("local", "POST", "endereco", vn, corpo);
-  ok(r.status === 200 && r.body.bairro === "Altamira E2E413" && r.body.cidade === "Parauapebas" && r.body.estado === "PA" && r.body.cep === "68515-000",
-    "a secretaria muda: o nome do bairro vem da lista; a cidade e o estado, do bairro (não do que veio escrito)", JSON.stringify(r.body));
+  const COLUNAS = "SELECT Endereco, Bairro, BairroId, Cidade, Estado, Cep, Telefone, MapsUrl, Lat, Lng FROM Congregacoes WHERE CongregacaoId = @id";
+  const comoEsta = async (id) => JSON.stringify(await um(COLUNAS, { id }));
+  const eraAssim = await comoEsta(vn);
+  const siteAntes = JSON.stringify(await SITE("vila-nova-e2e413"));
+  for (const quem of ["local", "area"]) {
+    r = await G(quem, "POST", "endereco", vn, corpo);
+    ok(r.status === 403 && /Só a Secretaria Geral muda/.test(r.body.mensagem) && await comoEsta(vn) === eraAssim, `${quem} gravando direto: 403, e nada muda`, JSON.stringify(r.body));
+  }
+  const PORQUE = "Mudamos de casa E2E413";
+  const padraoAntes = (await G("geral", "GET", "padrao")).body.pedidos;
+  ok((await G("local", "POST", "pedir-endereco", vn, corpo)).status === 400, "o pedido sem o porquê: 400");
+  r = await G("local", "POST", "pedir-endereco", vn, { ...corpo, motivo: PORQUE, mapsUrl: "https://www.google.com/maps/@-6.1,-49.1,17z" });
+  const pedido1 = r.body.pedidoId;
+  ok(r.status === 201 && pedido1 > 0, "a secretaria manda o pedido", JSON.stringify(r.body));
+  ok(await comoEsta(vn) === eraAssim && siteAntes.includes("vila-nova-e2e413") && JSON.stringify(await SITE("vila-nova-e2e413")) === siteAntes, "nada muda na ficha nem no site enquanto a Geral não responde (nem o link que veio junto)", await comoEsta(vn));
+  for (const quem of ["local", "area"]) ok((await G(quem, "POST", "pedir-endereco", vn, { ...corpo, endereco: "Rua Dez, 1", motivo: PORQUE })).status === 409, `${quem} pedindo de novo: 409 (um por vez)`);
+  r = await G("area", "GET", "endereco", vn);
+  ok(r.body.pedido && r.body.pedido.endereco === "Rua Sete, 410" && r.body.pedido.motivo === PORQUE && r.body.pedido.pedidoPor === "Débora Lima E2E413" && r.body.recusa === null,
+    "a congregação e a área veem o pedido que espera", JSON.stringify(r.body.pedido));
+  r = await G("geral", "GET", "pedidos");
+  let pe = (r.body.enderecos || []).find((x) => x.id === pedido1);
+  ok(pe && pe.congregacao.id === vn && pe.area === "Área A E2E413" && pe.sugerido.endereco === "Rua Sete, 410" && pe.sugerido.bairro === "Altamira E2E413" && pe.sugerido.telefone === "(94) 99100-0707"
+    && pe.hoje.endereco === null && pe.motivo === PORQUE, "a Geral vê o de hoje e o sugerido, com o porquê", JSON.stringify(pe));
+  ok((await G("geral", "GET", "padrao")).body.pedidos === padraoAntes + 1, "e o número de pedidos da agenda padrão conta este");
+  for (const quem of ["local", "area"]) {
+    ok((await G(quem, "POST", "responder-endereco", pedido1, { aceitar: true })).status === 403 && (await G(quem, "GET", "pedidos")).status === 403, `${quem} não responde nem vê a lista da Geral: 403`);
+  }
+  ok(await comoEsta(vn) === eraAssim, "e nada mudou");
+  const AVISOS = "SELECT Titulo, Mensagem FROM Notificacoes WHERE RegraChave = N'ENDERECO_PEDIDO_RESPONDIDO' AND DestinatarioMembroId = @m AND ReferenciaId = @p";
+  ok((await G("geral", "POST", "responder-endereco", pedido1, { aceitar: false })).status === 400, "recusar sem o motivo: 400");
+  r = await G("geral", "POST", "responder-endereco", pedido1, { aceitar: false, motivo: "Confira o número E2E413" });
+  ok(r.status === 200 && r.body.estado === "RECUSADO" && await comoEsta(vn) === eraAssim, "a Geral recusa com o motivo: nada muda", JSON.stringify(r.body));
+  let avisos = await q(AVISOS, { m: M.debora, p: pedido1 });
+  ok(avisos.length === 1 && /recusado/.test(avisos[0].Titulo) && /Confira o número E2E413/.test(avisos[0].Mensagem), "quem pediu é avisado, com o motivo", JSON.stringify(avisos));
+  r = await G("local", "GET", "endereco", vn);
+  ok(r.body.pedido === null && r.body.recusa && r.body.recusa.motivo === "Confira o número E2E413", "e vê o motivo na ficha", JSON.stringify(r.body.recusa));
+  ok((await G("geral", "POST", "responder-endereco", pedido1, { aceitar: true })).status === 409 && (await G("geral", "POST", "responder-endereco", 99999999, { aceitar: true })).status === 404,
+    "o já respondido: 409; o que não existe: 404");
+  const pedido2 = (await G("local", "POST", "pedir-endereco", vn, { ...corpo, motivo: PORQUE })).body.pedidoId;
+  r = await G("geral", "POST", "responder-endereco", pedido2, { aceitar: true });
+  ok(r.status === 200 && r.body.estado === "ACEITO", "pede de novo, e a Geral aceita", JSON.stringify(r.body));
+  avisos = await q(AVISOS, { m: M.debora, p: pedido2 });
+  ok(avisos.length === 1 && /mudou/.test(avisos[0].Titulo), "quem pediu é avisado", JSON.stringify(avisos));
+  r = await G("local", "GET", "endereco", vn);
+  ok(r.body.pedido === null && r.body.recusa === null && r.body.endereco === "Rua Sete, 410", "a ficha abre com o novo, sem pedido nem recusa", JSON.stringify(r.body));
+  ok((await G("local", "POST", "pedir-endereco", vn, { ...corpo, motivo: PORQUE })).status === 400, "pedir o que já está na ficha: 400 (nada mudou)");
+  ok(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaEnderecoPedidos' AND RegistroId IN (@a, @b)", { a: pedido1, b: pedido2 }) === 4
+    && await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'Congregacoes' AND RegistroId = @id AND JSON_VALUE(DadosDepois, '$.pedidoId') = @p", { id: vn, p: String(pedido2) }) === 1, "com a trilha dos dois pedidos e da mudança");
   let linha = await um("SELECT Endereco, Bairro, BairroId, Cidade, Estado, Cep, Telefone, MapsUrl, Lat, Lng FROM Congregacoes WHERE CongregacaoId = @id", { id: vn });
   ok(linha.Endereco === "Rua Sete, 410" && linha.BairroId === BAL && linha.Bairro === "Altamira E2E413" && linha.Cidade === "Parauapebas" && linha.Telefone === "(94) 99100-0707",
     "gravado", JSON.stringify(linha));
@@ -144,22 +199,123 @@ async function principal() {
     await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'Congregacoes'")]);
   let antes = await retrato();
   for (const [nome, bairroId] of [["de outra cidade", BMA], ["desativado", BFE], ["que não existe", 99999999]]) {
-    r = await G("local", "POST", "endereco", vn, { ...corpo, bairroId });
+    r = await G("geral", "POST", "endereco", vn, { ...corpo, bairroId });
     ok(r.status === 400 && /bairro da lista/.test(r.body.mensagem), `o bairro ${nome}: 400`, JSON.stringify(r.body));
+    r = await G("local", "POST", "pedir-endereco", vn, { ...corpo, bairroId, motivo: PORQUE });
+    ok(r.status === 400 && /bairro da lista/.test(r.body.mensagem), `e no pedido: 400`, JSON.stringify(r.body));
   }
   for (const lixo of L.LIXO) {
-    r = await G("local", "POST", "endereco", vn, { ...corpo, bairroId: lixo });
+    for (const campo of ["endereco", "bairroId", "cep", "telefone", "motivo"]) {
+      r = await G("local", "POST", "pedir-endereco", vn, { ...corpo, motivo: PORQUE, [campo]: lixo });
+      ok(r.status === 400 || r.status === 201, `lixo no pedido (${campo}): nunca 500 (${JSON.stringify(lixo === undefined ? "undefined" : lixo).slice(0, 30)})`, r.status);
+      if (r.status === 201) await q("DELETE FROM EstruturaEnderecoPedidos WHERE PedidoId = @p", { p: r.body.pedidoId });
+    }
+    r = await G("geral", "POST", "endereco", vn, { ...corpo, bairroId: lixo });
     ok(r.status === 400, `lixo no bairro: 400 (${JSON.stringify(lixo === undefined ? "undefined" : lixo).slice(0, 30)})`, r.status);
-    r = await G("local", "POST", "endereco", vn, { ...corpo, endereco: lixo });
+    r = await G("geral", "POST", "endereco", vn, { ...corpo, endereco: lixo });
     ok(r.status === 400 || (r.status === 200 && typeof lixo === "string"), `lixo no endereço: nunca 500 (${JSON.stringify(lixo === undefined ? "undefined" : lixo).slice(0, 30)})`, r.status);
-    if (r.status === 200) await G("local", "POST", "endereco", vn, corpo);
+    if (r.status === 200) await G("geral", "POST", "endereco", vn, corpo);
   }
-  const foraP = await G("local", "POST", "endereco", ms, corpo), naoP = await G("local", "POST", "endereco", 99999999, corpo);
-  ok(foraP.status === 404 && JSON.stringify(foraP.body) === JSON.stringify(naoP.body), "mudar a de fora: o MESMO 404 da que não existe");
+  const comPorque = { ...corpo, motivo: PORQUE };
+  const foraP = await G("local", "POST", "pedir-endereco", ms, comPorque), naoP = await G("local", "POST", "pedir-endereco", 99999999, comPorque);
+  ok(foraP.status === 404 && JSON.stringify(foraP.body) === JSON.stringify(naoP.body), "pedir pela de fora: o MESMO 404 da que não existe");
   ok((await escalar("SELECT COUNT(*) FROM Congregacoes WHERE CongregacaoId = @id AND Endereco IS NULL", { id: ms })) === 1, "e nada em Monte Sião");
-  r = await G("area", "POST", "endereco", ms, { endereco: "Rua das Palmeiras, 88", bairroId: BVN });
-  ok(r.status === 200, "o pastor da área muda o de Monte Sião");
-  ok((await G("semEstrutura", "POST", "endereco", vn, corpo)).status === 403, "sem a permissão: 403");
+  ok((await G("semEstrutura", "POST", "endereco", vn, corpo)).status === 403 && (await G("semEstrutura", "POST", "pedir-endereco", vn, comPorque)).status === 403, "sem a permissão: 403");
+
+  console.log("== ao mesmo tempo: dois pedidos; o aceitar e o recusar ==");
+  const ROTA = "EstruturaAgenda/index.js", palmeiras = { endereco: "Rua das Palmeiras, 88", bairroId: BVN, motivo: PORQUE };
+  let par = await disparar([0, 1].map((i) => ({ rota: ROTA, quem: "area", acao: "pedir-endereco", id: String(ms), corpo: { ...palmeiras, telefone: `9499100070${i}` } })));
+  ok(par.map((x) => x.status).sort().join(",") === "201,409", "o pastor da área pede por Monte Sião duas vezes: um pedido só", JSON.stringify(par));
+  const pedidoMs = par.find((x) => x.status === 201).body.pedidoId;
+  par = await disparar([{ rota: ROTA, quem: "geral", acao: "responder-endereco", id: String(pedidoMs), corpo: { aceitar: true } },
+    { rota: ROTA, quem: "geral", acao: "responder-endereco", id: String(pedidoMs), corpo: { aceitar: false, motivo: "Não E2E413" } }]);
+  ok(par.map((x) => x.status).sort().join(",") === "200,409", "aceitar e recusar juntos: uma resposta só", JSON.stringify(par));
+  const ganhou = par.find((x) => x.status === 200).body.estado;
+  ok((await escalar("SELECT COUNT(*) FROM Congregacoes WHERE CongregacaoId = @id AND Endereco = N'Rua das Palmeiras, 88'", { id: ms })) === (ganhou === "ACEITO" ? 1 : 0), `e a ficha segue a que valeu (${ganhou})`);
+  // o bairro que saiu da lista entre o pedido e a resposta: não grava pela metade
+  const pBairro = (await G("local", "POST", "pedir-endereco", vn, { ...comPorque, endereco: "Rua Nove, 9", bairroId: BVN })).body.pedidoId;
+  await q("UPDATE Bairros SET Ativo = 0 WHERE BairroId = @b", { b: BVN });
+  r = await G("geral", "POST", "responder-endereco", pBairro, { aceitar: true });
+  ok(r.status === 409 && /bairro/.test(r.body.mensagem) && await escalar("SELECT Estado FROM EstruturaEnderecoPedidos WHERE PedidoId = @p", { p: pBairro }) === "PENDENTE", "o bairro do pedido saiu da lista: 409, e o pedido continua esperando", JSON.stringify(r.body));
+  await q("UPDATE Bairros SET Ativo = 1 WHERE BairroId = @b", { b: BVN });
+  await q("DELETE FROM EstruturaEnderecoPedidos WHERE PedidoId = @p", { p: pBairro });
+
+  // ---------- o pedido vale só para o que quem pediu mudou (o portão de 22/12) ----------
+  {
+    console.log("== a Geral muda a ficha com o pedido esperando ==");
+    const base = { endereco: "Rua do Monte, 2", bairroId: BVN, cep: "", telefone: "(94) 99100-0801" };
+    const fichaMs = () => um("SELECT Endereco, BairroId, Cep, Telefone FROM Congregacoes WHERE CongregacaoId = @id", { id: ms });
+    const estadoDe = (p) => um("SELECT Estado, RespondidoPor, CASE WHEN RespondidoEm IS NULL THEN 0 ELSE 1 END AS TemData FROM EstruturaEnderecoPedidos WHERE PedidoId = @p", { p });
+    const direto = (x) => G("geral", "POST", "endereco", ms, { ...base, ...x });
+    const pedeMs = async (x) => (await G("area", "POST", "pedir-endereco", ms, { ...base, ...x, motivo: PORQUE })).body.pedidoId;
+    const naLista = async (p) => ((await G("geral", "GET", "pedidos")).body.enderecos || []).find((x) => x.id === p);
+    ok((await direto({})).status === 200, "o ponto de partida de Monte Sião");
+    // só o telefone: o endereço e o CEP que a Geral corrigiu ficam
+    let p = await pedeMs({ telefone: "(94) 99100-0802" });
+    ok((await direto({ endereco: "Avenida Corrigida pela Geral, 500", cep: "68515-500" })).status === 200, "pedido só do telefone; a Geral corrige o endereço e o CEP direto");
+    let l = await naLista(p);
+    ok(l && l.sugerido.endereco === "Avenida Corrigida pela Geral, 500" && l.sugerido.cep === "68515-500" && l.sugerido.telefone === "(94) 99100-0802" && l.hoje.telefone === "(94) 99100-0801",
+      "na lista, o pedido só difere de hoje no telefone", JSON.stringify(l));
+    r = await G("area", "GET", "endereco", ms);
+    ok(r.body.pedido && r.body.pedido.endereco === "Avenida Corrigida pela Geral, 500" && r.body.pedido.telefone === "(94) 99100-0802", "e na ficha de quem pediu também", JSON.stringify(r.body.pedido));
+    r = await G("geral", "POST", "responder-endereco", p, { aceitar: true });
+    let f = await fichaMs();
+    ok(r.status === 200 && f.Endereco === "Avenida Corrigida pela Geral, 500" && f.Cep === "68515-500" && f.Telefone === "(94) 99100-0802", "aceito: só o telefone muda", JSON.stringify([r.body, f]));
+    // o campo pedido mudou depois: o aceite não grava calado
+    await direto({});
+    p = await pedeMs({ endereco: "Rua Pedida, 9" });
+    await direto({ endereco: "Rua Corrigida, 99" });
+    r = await G("geral", "POST", "responder-endereco", p, { aceitar: true });
+    ok(r.status === 409 && /a ficha mudou depois deste pedido: o endereço/i.test(r.body.mensagem) && (await fichaMs()).Endereco === "Rua Corrigida, 99" && (await estadoDe(p)).Estado === "PENDENTE",
+      "o endereço pedido mudou depois: 409, nada gravado, o pedido continua esperando", JSON.stringify(r.body));
+    ok((await escalar("SELECT COUNT(*) FROM Notificacoes WHERE ReferenciaTabela = N'EstruturaEnderecoPedidos' AND ReferenciaId = @p", { p })) === 0, "e ninguém é avisado de nada");
+    l = await naLista(p);
+    ok(l && l.hoje.endereco === "Rua Corrigida, 99" && l.sugerido.endereco === "Rua Pedida, 9", "a lista mostra o de hoje, já mudado, e o pedido", JSON.stringify(l));
+    const visto = l ? l.hoje : { ...base, bairro: null };
+    await direto({ endereco: "Rua Corrigida de Novo, 100" });
+    r = await G("geral", "POST", "responder-endereco", p, { aceitar: true, visto });
+    ok(r.status === 409 && (await fichaMs()).Endereco === "Rua Corrigida de Novo, 100", "conferiu, mas a ficha mudou outra vez: 409", JSON.stringify(r.body));
+    for (const lixo of L.LIXO) {
+      for (const v of [lixo, { ...visto, endereco: lixo }, { ...visto, bairroId: lixo }]) {
+        r = await G("geral", "POST", "responder-endereco", p, { aceitar: true, visto: v });
+        ok([400, 409].includes(r.status), `lixo no que a Geral viu: nunca 500 nem aceite (${JSON.stringify(lixo === undefined ? "undefined" : lixo).slice(0, 30)})`, r.status);
+      }
+    }
+    r = await G("geral", "POST", "responder-endereco", p, { aceitar: true, visto: ((await naLista(p)) || {}).hoje });
+    ok(r.status === 200 && (await fichaMs()).Endereco === "Rua Pedida, 9", "conferido o de hoje, a Geral decide de novo e o pedido vale", JSON.stringify(r.body));
+    // a mudança direta que já fez o que foi pedido
+    await direto({});
+    p = await pedeMs({ endereco: "Rua Atendida, 7", telefone: "(94) 99100-0803" });
+    await direto({ endereco: "Rua Atendida, 7" });
+    ok((await estadoDe(p)).Estado === "PENDENTE", "a Geral faz só uma parte do pedido: ele continua esperando");
+    await direto({ endereco: "Rua Atendida, 7", cep: "68515-700", telefone: "94991000803" });
+    let e = await estadoDe(p);
+    ok(e.Estado === "ACEITO" && e.RespondidoPor === M.joao && e.TemData === 1, "a ficha ficou igual ao pedido: ele se encerra como atendido", JSON.stringify(e));
+    avisos = await q(AVISOS, { m: M.davi, p });
+    ok(avisos.length === 1 && /mudou/.test(avisos[0].Titulo), "e quem pediu é avisado uma vez", JSON.stringify(avisos));
+    ok(!(await naLista(p)) && (await G("area", "GET", "endereco", ms)).body.pedido === null, "sai da lista da Geral e da ficha");
+    ok(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaEnderecoPedidos' AND RegistroId = @p AND JSON_VALUE(DadosDepois, '$.estado') = N'ACEITO'", { p }) === 1, "com a trilha");
+    // quem pede com a ficha antiga na tela
+    const deHoje = async () => { const x = (await G("area", "GET", "endereco", ms)).body; return { endereco: x.endereco, bairroId: x.bairroId, bairro: x.bairro, cep: x.cep, telefone: x.telefone }; };
+    const antiga = await deHoje();
+    await direto({ endereco: "Rua Nova da Geral, 1" });
+    r = await G("area", "POST", "pedir-endereco", ms, { ...base, endereco: antiga.endereco, telefone: "94991000809", motivo: PORQUE, visto: antiga });
+    ok(r.status === 409 && /mudou enquanto/.test(r.body.mensagem), "a ficha mudou enquanto a área escrevia: 409, para o endereço velho não virar pedido", JSON.stringify(r.body));
+    r = await G("area", "POST", "pedir-endereco", ms, { ...base, endereco: "Rua Nova da Geral, 1", telefone: "94991000809", motivo: PORQUE, visto: await deHoje() });
+    ok(r.status === 201, "com a ficha de agora na tela, o pedido vai", JSON.stringify(r.body));
+    // o fechamento trava a congregação e depois os pedidos; o aceite segue a mesma ordem (antes, o erro 1205)
+    console.log("== o aceite e o fechamento ao mesmo tempo ==");
+    await q("DELETE FROM EstruturaEnderecoPedidos WHERE CongregacaoId = @id AND Estado = N'PENDENTE'", { id: ms });
+    p = await pedeMs({ endereco: "Rua da Corrida, 5" });
+    const fechamento = q(`BEGIN TRAN;
+      DECLARE @n INT = (SELECT COUNT(*) FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId = @c);
+      WAITFOR DELAY '00:00:12';
+      UPDATE EstruturaEnderecoPedidos SET Estado = N'RECUSADO', MotivoRecusa = N'fechou E2E413', RespondidoEm = SYSUTCDATETIME() WHERE CongregacaoId = @c AND Estado = N'PENDENTE';
+      COMMIT;`, { c: ms }).then(() => "ok", (x) => String(x && x.message));
+    par = await disparar([{ rota: ROTA, quem: "geral", acao: "responder-endereco", id: String(p), corpo: { aceitar: true } }]);
+    const comoFoi = await fechamento;
+    ok(comoFoi === "ok" && par[0].status === 409, "o fechamento vale e o aceite recebe 409 (já respondido), sem impasse", JSON.stringify([comoFoi, par]));
+  }
 
   // ---------- o link do Google Maps: só a Geral ----------
   console.log("== o link do Google Maps (só a Geral; sem alfinete) ==");
@@ -186,15 +342,16 @@ async function principal() {
   ok(site.mapsUrl === LINK && Number(site.lat) === -6.067812 && Number(site.lng) === -49.903456, "o site mostra o link e o lugar (a congregação mais perto)", JSON.stringify(site).slice(0, 200));
   r = await G("local", "GET", "endereco", vn);
   ok(r.body.mapsUrl === LINK && r.body.temLugar === true && r.body.podeMudarLink === false, "a secretaria vê o link (e só vê)");
-  r = await G("local", "POST", "endereco", vn, { ...corpo, telefone: "(94) 3346-1020" });
-  ok(r.status === 200 && (await escalar("SELECT MapsUrl FROM Congregacoes WHERE CongregacaoId = @id", { id: vn })) === LINK, "a secretaria muda o telefone sem o link: o link da Geral fica");
+  r = await G("local", "POST", "pedir-endereco", vn, { ...comPorque, telefone: "(94) 3346-1020" });
+  r = await G("geral", "POST", "responder-endereco", r.body.pedidoId, { aceitar: true });
+  ok(r.status === 200 && (await escalar("SELECT MapsUrl FROM Congregacoes WHERE CongregacaoId = @id", { id: vn })) === LINK, "a secretaria pede outro telefone e a Geral aceita: o link da Geral fica");
 
   // ---------- quem mudou ----------
   console.log("== quem mudou o endereço (só a Geral) ==");
   r = await G("geral", "GET", "endereco", vn);
   const qm = r.body.quemMudou || [];
-  ok(qm.length >= 3 && qm[0].quem === "Débora Lima E2E413" && qm[0].oQue === "o telefone, de (94) 99100-0707 para (94) 3346-1020" && qm[0].quando === hoje,
-    "a última: a secretaria, o telefone de quê para quê, hoje", JSON.stringify(qm[0]));
+  ok(qm.length >= 3 && qm[0].quem === "Secretaria Geral" && qm[0].oQue === "o telefone, de (94) 99100-0707 para (94) 3346-1020" && qm[0].quando === hoje,
+    "a última: a Secretaria Geral (quem aceitou), o telefone de quê para quê, hoje", JSON.stringify(qm[0]));
   ok(qm[1].quem === "Secretaria Geral" && qm[1].oQue === "o link do mapa", "antes: a Secretaria Geral, o link do mapa", JSON.stringify(qm[1]));
   ok(qm.length === 6, "as 6 últimas (o lixo que era texto válido gravou várias)", qm.length);
   const primeira = await um(`SELECT TOP 1 DadosAntes, DadosDepois FROM AuditLog WHERE Tabela = N'Congregacoes' AND RegistroId = @id

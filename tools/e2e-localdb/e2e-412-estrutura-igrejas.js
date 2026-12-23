@@ -169,7 +169,7 @@ async function principal() {
     if (x.status === 500 || ![201, 400, 409, 422, 429].includes(x.status)) quebras.push(`${rot} -> ${x.status}`);
     else if (!valido && (await retrato()) !== ant) quebras.push(`${rot} mexeu no banco`);
     if (valido) await q(`DECLARE @id INT = @c; DELETE FROM OrgaosLocais WHERE Nivel = 1 AND ReferenciaId = @id; DELETE FROM VinculoCongregacaoArea WHERE CongregacaoId = @id;
-      DELETE FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @id; DELETE FROM Congregacoes WHERE CongregacaoId = @id`, { c: x.body.congregacaoId });
+      DELETE FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @id; DELETE FROM FinCentrosCusto WHERE CongregacaoId = @id; DELETE FROM Congregacoes WHERE CongregacaoId = @id`, { c: x.body.congregacaoId });
   }
   ok(quebras.length === 0, "o lixo em cada campo: nenhuma 500 e a recusa nunca mexe no banco", quebras.slice(0, 5));
   // a senha errada conta para o bloqueio da entrada: o lixo deixou tentativas — limpas aqui para o cadastro de verdade; e a sessão do pastor volta a

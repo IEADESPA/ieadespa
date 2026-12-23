@@ -1032,12 +1032,12 @@ async function carregarMinhasCartas() {
     caixa.innerHTML = `<p class="subtitle">Nenhuma carta solicitada ainda.</p>`;
     return;
   }
-  caixa.innerHTML = `<table class="tabela-frequencia"><thead><tr><th>Tipo</th><th>Status</th><th>Pedido</th><th>Validade</th><th></th></tr></thead><tbody>` +
+  caixa.innerHTML = `<table class="tabela-frequencia tabela-cartas"><thead><tr><th>Tipo</th><th>Status</th><th>Pedido</th><th>Validade</th><th></th></tr></thead><tbody>` +
     minhasCartasCache.map(c => `<tr>
       <td>${ROTULO_CARTA[c.tipo] || escaparHtmlEbd(c.tipo)}</td>
       <td>${escaparHtmlEbd(c.status)}</td>
-      <td>${escaparHtmlEbd(c.dataPedido) || "-"}</td>
-      <td>${escaparHtmlEbd(c.dataValidade) || "-"}</td>
+      <td data-rotulo="Pedido">${formatarDataEbd(c.dataPedido)}</td>
+      <td data-rotulo="Validade">${formatarDataEbd(c.dataValidade)}</td>
       <td class="acoes-inline">
         ${c.status !== "SOLICITADA" ? `<button class="btn-link" data-on-click="imprimirMinhaCarta" data-args-click="${argsAttr(c.cartaId)}">🖨️ Imprimir</button>` : ""}
         ${["EMITIDA", "CONFIRMADA"].includes(c.status) ? `<button class="btn-link" data-on-click="baixarPdfCarta" data-args-click="${argsAttr(c.cartaId, c.membroId)}">📄 Baixar PDF</button>` : ""}
@@ -1045,15 +1045,20 @@ async function carregarMinhasCartas() {
     </tr>`).join("") + "</tbody></table>";
 }
 
+let pedindoCarta = false;
 async function solicitarCarta(tipo) {
+  if (pedindoCarta) return;   // o toque duplo não tira duas cartas
   if (!authMatricula) { avisarResultado({ mensagem: "Faça login com sua matrícula." }); return; }
   const msg = document.getElementById("resultadoSolicitacaoCarta");
   const matricula = Number(authMatricula);
   const headers = { "Content-Type": "application/json" };
   // #118 (04/12/2026): a carta de mudança saiu desta tela (o servidor a recusa com a frase de hoje; a nova é a saída do rol da #78)
-  const res = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });
-  const data = await res.json();
-  msg.textContent = data.mensagem;
+  pedindoCarta = true;
+  try {
+    const res = await fetchProtegido(`${API_BASE}/cartas/minhas`, { method: "POST", headers, body: JSON.stringify({ matricula, tipo }) });
+    const data = await res.json();
+    msg.textContent = data.mensagem;
+  } finally { pedindoCarta = false; }
   carregarMinhasCartas();
 }
 
@@ -1068,24 +1073,25 @@ async function carregarCartas() {
 
 function renderizarCartas() {
   const container = document.getElementById("resultadoListaCartas");
+  const temPapel = (c) => c.tipo !== "RECOMENDACAO" || c.papel;   // #241: o papel da Recomendação é da própria pessoa e de quem tem a permissão "disciplina"
   const cores = { SOLICITADA: "badge-licenca", CONFIRMADA: "badge-licenca", EMITIDA: "badge-ativo", CANCELADA: "badge-desligado", CONCLUIDA: "badge-inativo" };
-  let html = `<table class="tabela-frequencia"><thead><tr>
+  let html = `<table class="tabela-frequencia tabela-cartas"><thead><tr>
     <th>ID</th><th>Membro</th><th>Tipo</th><th>Status</th><th>Destino</th><th>Pedido</th><th>Validade</th><th class="acoes-inline"></th>
   </tr></thead><tbody>`;
   cartasCache.forEach(c => {
     html += `<tr>
-      <td>${c.cartaId}</td>
+      <td data-rotulo="ID">${c.cartaId}</td>
       <td>${escaparHtmlEbd(c.nome)} (${c.membroId})</td>
       <td>${ROTULO_CARTA[c.tipo] || escaparHtmlEbd(c.tipo)}</td>
       <td><span class="badge-status ${cores[c.status] || ""}">${escaparHtmlEbd(c.status)}</span></td>
-      <td>${escaparHtmlEbd(c.destino) || "-"}</td>
-      <td>${escaparHtmlEbd(c.dataPedido) || "-"}</td>
-      <td>${escaparHtmlEbd(c.dataValidade) || "-"}</td>
+      <td data-rotulo="Destino">${escaparHtmlEbd(c.destino) || "-"}</td>
+      <td data-rotulo="Pedido">${formatarDataEbd(c.dataPedido)}</td>
+      <td data-rotulo="Validade">${formatarDataEbd(c.dataValidade)}</td>
       <td class="acoes-inline">
         ${c.status === "CONFIRMADA" || (c.status === "SOLICITADA" && c.tipo !== "MUDANCA") ? `<button class="btn-link" data-on-click="emitirCarta" data-args-click="${argsAttr(c.cartaId)}">Emitir</button>` : ""}
         ${["SOLICITADA", "CONFIRMADA", "EMITIDA"].includes(c.status) ? `<button class="btn-link btn-link-perigo" data-on-click="cancelarCarta" data-args-click="${argsAttr(c.cartaId)}">Cancelar</button>` : ""}
-        <button class="btn-link" data-on-click="imprimirCarta" data-args-click="${argsAttr(c.cartaId)}">🖨️ Imprimir</button>
-        ${["EMITIDA", "CONFIRMADA"].includes(c.status) ? `<button class="btn-link" data-on-click="baixarPdfCarta" data-args-click="${argsAttr(c.cartaId, c.membroId)}">📄 Baixar PDF</button>` : ""}
+        ${temPapel(c) ? `<button class="btn-link" data-on-click="imprimirCarta" data-args-click="${argsAttr(c.cartaId)}">🖨️ Imprimir</button>` : ""}
+        ${temPapel(c) && ["EMITIDA", "CONFIRMADA"].includes(c.status) ? `<button class="btn-link" data-on-click="baixarPdfCarta" data-args-click="${argsAttr(c.cartaId, c.membroId)}">📄 Baixar PDF</button>` : ""}
       </td>
     </tr>`;
   });
@@ -1116,11 +1122,12 @@ async function processarSaidasCartas() {
   carregarCartas();
 }
 
+// a mesma lista do PDF (api/shared/cartaSituacao.js), para a Mudança e o Atestado; a situação da Recomendação já vem pronta da API (situacaoCarta)
 const LABEL_SITUACAO_CARTA = {
   EM_COMUNHAO: "Comunhão",
-  SEM_COMUNHAO: "Paz",
-  CONGREGADO: "Observação",
-  NOVO_CONVERTIDO: "Observação"
+  SEM_COMUNHAO: "Observação",
+  CONGREGADO: "Paz",
+  NOVO_CONVERTIDO: "Paz"
 };
 const LABEL_ESTADO_CIVIL = {
   SOLTEIRO: "Solteiro(a)", CASADO: "Casado(a)", VIUVO: "Viúvo(a)",
@@ -1160,7 +1167,9 @@ async function baixarPdfCarta(cartaId, membroId) {
 
 function imprimirCarta(cartaId) {
   const c = (cartasCache || []).find(x => x.cartaId === cartaId);
-  if (c) renderizarImpressaoCarta(c);
+  if (!c) return;
+  if (c.tipo === "RECOMENDACAO") baixarPdfCarta(c.cartaId, c.membroId);   // #241: a lista da secretaria não traz a situação da carta; o PDF traz
+  else renderizarImpressaoCarta(c);
 }
 
 function imprimirMinhaCarta(cartaId) {
@@ -1169,12 +1178,15 @@ function imprimirMinhaCarta(cartaId) {
 }
 
 function renderizarImpressaoCarta(c) {
-  // volta 10 do Membros: a ficha em arrolamento (a completar) não tem documento de carta, como no PDF (api/shared/cartaSituacao.js): o modelo diria
-  // "Membro" e "Comunhão" de quem a secretaria ainda não conferiu
-  if (c.situacaoMembro === "ARROLAMENTO") { mostrarToast("A ficha ainda está para completar: a carta sai depois que a secretaria completar a ficha.", "erro"); return; }
+  // a Mudança e o Atestado de quem está em arrolamento (a ficha a completar) não têm documento, como no PDF (api/shared/cartaSituacao.js). A Recomendação sai
+  // sempre (#241): a dessa pessoa diz "cadastro em atualização"
+  const recomendacao = c.tipo === "RECOMENDACAO";
+  if (c.recusa) { mostrarToast(c.recusa, "erro"); return; }   // quem não é mais do rol: a frase vem da API
+  if (c.situacaoMembro === "ARROLAMENTO" && !recomendacao) { mostrarToast("A ficha ainda está para completar: a carta sai depois que a secretaria completar a ficha.", "erro"); return; }
   const rotulo = ROTULO_CARTA[c.tipo] || c.tipo;
   const ehCongregado = c.situacaoMembro === "CONGREGADO";
-  const situacaoRotulo = LABEL_SITUACAO_CARTA[c.situacaoMembro] || "______________";   // fora da lista do modelo, a linha em branco (antes: "Comunhão")
+  // fora da lista do modelo antigo, a linha em branco; na Recomendação, sem situação é a ficha a completar
+  const situacao = recomendacao ? c.situacaoCarta : { membro: !ehCongregado, rotulo: LABEL_SITUACAO_CARTA[c.situacaoMembro] || "______________" };
   const hoje = new Date();
   const dataEmissaoFmt = c.dataEmissao ? c.dataEmissao.split("-").reverse().join("/") : `____ / ____ / ${hoje.getFullYear()}`;
   const w = window.open("", "_blank", "width=760,height=900");
@@ -1197,9 +1209,10 @@ function renderizarImpressaoCarta(c) {
     <h2>${marcarOpcao("CARTA DE RECOMENDAÇÃO", c.tipo === "RECOMENDACAO")}${"&nbsp;&nbsp;"}${marcarOpcao("CARTA DE MUDANÇA", c.tipo === "MUDANCA")}${"&nbsp;&nbsp;"}${marcarOpcao("ATESTADO SUPLETIVO", c.tipo === "ATESTADO_SUPLETIVO")}</h2>
     <p>Parauapebas, PA, ${escaparHtmlEbd(dataEmissaoFmt)}.</p>
     <p>Saudações no SENHOR JESUS.</p>
-    <p>Apresentamos à Igreja em <strong>${escaparHtmlEbd(c.destino) || "______________________"}</strong> o(a) portador(a) desta carta o(a) Sr(a). <strong>${escaparHtmlEbd(c.nome)}</strong> (Cartão de Membro nº ${c.membroId}).</p>
-    <div class="linha"><span>${marcarOpcao("Membro", !ehCongregado)}</span><span>${marcarOpcao("Congregado", ehCongregado)}</span></div>
-    <p>Nesta Igreja desde ${c.dataAdmissao ? escaparHtmlEbd(c.dataAdmissao.split("-").reverse().join("/")) : "____/____/______"}, por se achar em: <strong>${situacaoRotulo}</strong>.</p>
+    <p>Apresentamos à Igreja em <strong>${escaparHtmlEbd(c.destino) || "______________________"}</strong> o(a) portador(a) desta carta o(a) Sr(a). <strong>${escaparHtmlEbd(c.nome)}</strong> (${situacao ? "Cartão de Membro" : "matrícula"} nº ${c.membroId}).</p>
+    ${situacao ? `<div class="linha"><span>${marcarOpcao("Membro", situacao.membro)}</span><span>${marcarOpcao("Congregado", !situacao.membro)}</span></div>
+    <p>Nesta Igreja desde ${c.dataAdmissao ? escaparHtmlEbd(c.dataAdmissao.split("-").reverse().join("/")) : "____/____/______"}, por se achar em: <strong>${escaparHtmlEbd(situacao.rotulo)}</strong>.</p>`
+    : `<p>Situação nesta Igreja: <strong>cadastro em atualização</strong>.</p>`}
     <p>Nós o(a) recomendamos que recebais no Senhor, como usam os Santos.</p>
     <div class="linha">
       <span><strong>Função:</strong> ${escaparHtmlEbd(c.funcao) || "—"}</span>
@@ -1208,7 +1221,7 @@ function renderizarImpressaoCarta(c) {
     </div>
     ${c.declaracaoCiencia ? `<p class="decl">${escaparHtmlEbd(c.declaracaoCiencia)}</p>` : ""}
     ${(c.motivoSaida || c.destino) ? `<p class="obs"><strong>OBS:</strong> ${escaparHtmlEbd(c.motivoSaida) || ""}</p>` : ""}
-    <div class="rodape"><div>Pastor Congregacional</div><div>Secretário Local(a)</div></div>
+    ${recomendacao ? `<p class="validade">Emitida pelo sistema da IEADESPA. Vale sem assinatura.</p>` : `<div class="rodape"><div>Pastor Congregacional</div><div>Secretário Local(a)</div></div>`}
     <p class="validade">${c.dataValidade ? `VALIDADE: até ${escaparHtmlEbd(c.dataValidade.split("-").reverse().join("/"))}` : (c.tipo === "MUDANCA" ? "" : "VALIDADE: 30 dias a partir da data de emissão")}</p>
   </div></body></html>`);
   w.document.close();

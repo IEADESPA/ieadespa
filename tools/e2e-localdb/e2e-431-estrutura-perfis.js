@@ -41,12 +41,12 @@ async function principal() {
   const cargo = (nivel, nome) => escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = @n AND Nome = @c", { n: nivel, c: nome });
   const K = { tes: await cargo("CONGREGACAO", "Tesoureiro"), tesGeral: await cargo("GERAL", "Tesoureiro Geral"), secg: await cargo("GERAL", "Secretário Geral") };
 
-  console.log("== a leitura: os 10 cargos, com as marcas da r36 ==");
+  console.log("== a leitura: os 23 cargos; os da congregação e da área com as marcas da r36, os da Geral com o papel de cada um (#242) ==");
   const ler = await PERFIS(geral());
   const grupos = (ler.body && ler.body.grupos) || [];
   const achar = (nome) => grupos.flatMap((g) => g.cargos).find((c) => c.nome === nome);
-  ok(ler.status === 200 && grupos.map((g) => g.nivel).join(",") === "CONGREGACAO,AREA,GERAL" && grupos.map((g) => g.cargos.length).join(",") === "4,3,3",
-    "os 10 cargos da lista fixa em 3 níveis (4, 3 e 3), na ordem da tela", resumo(ler));
+  ok(ler.status === 200 && grupos.map((g) => g.nivel).join(",") === "CONGREGACAO,AREA,GERAL" && grupos.map((g) => g.cargos.length).join(",") === "4,3,16",
+    "os 23 cargos da lista fixa em 3 níveis (4, 3 e 16), na ordem da tela", resumo(ler));
   ok(achar("Tesoureiro").modulos.join(",") === "financeiro" && achar("Dirigente").modulos.join(",") === "membros,estrutura"
     && achar("Presidente").modulos.join(",") === "membros,financeiro,estrutura" && achar("Secretário Geral").modulos.join(",") === "membros,estrutura"
     && achar("Tesoureiro Geral").modulos.join(",") === "financeiro",
@@ -57,7 +57,7 @@ async function principal() {
   const secgFin = await PERFIS(geral(), "POST", K.secg, { modulos: ["membros", "financeiro", "estrutura"] });
   const secgDepois = await PERFIS(geral());
   const secgAinda = ((secgDepois.body && secgDepois.body.grupos) || []).flatMap((g) => g.cargos).find((c) => c.nome === "Secretário Geral");
-  ok(secgFin.status === 409 && /só vê o Financeiro/.test(secgFin.body.mensagem) && secgAinda && secgAinda.modulos.join(",") === "membros,estrutura",
+  ok(secgFin.status === 409 && /papel “Secretário Geral”/.test(secgFin.body.mensagem) && secgAinda && secgAinda.modulos.join(",") === "membros,estrutura",
     "pôr o Financeiro inteiro no Secretário Geral: 409, nada muda", resumo(secgFin));
 
   console.log("== só a Secretaria Geral ==");
@@ -114,10 +114,10 @@ async function principal() {
     && doCargo(sessao(e3.body.token)).length === 0, "sem módulo nenhum, o cargo não dá acesso pelo sistema: ela entra como membro", resumo(e3));
 
   console.log("== o cargo da Geral ==");
+  const marcasDoTesGeral = await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE CargoId = @c", { c: K.tesGeral });
   const g = await PERFIS(geral(), "POST", K.tesGeral, { modulos: ["financeiro", "estrutura"] });
-  ok(g.status === 200 && g.body.mudou === true && g.body.sessoesEncerradas === 0
-    && (await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE CargoId = @c", { c: K.tesGeral })) === 2,
-  "o Tesoureiro Geral: o perfil é guardado e nenhuma sessão cai (o acesso da Geral segue pela tela de Permissões)", resumo(g));
+  ok(g.status === 409 && /papel “Tesoureiro”, em Permissões/.test(g.body.mensagem) && (await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE CargoId = @c", { c: K.tesGeral })) === marcasDoTesGeral,
+    "o Tesoureiro Geral: o acesso vem do papel, a Estrutura recusa e nada muda (#242)", resumo(g));
 }
 
 principal().then(() => L.fim("e2e-431 (a Estrutura: os perfis de acesso)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

@@ -17,6 +17,7 @@ const L = require("./finLancamentos");
 const regra = require("./finAbertura");
 const centrosRegra = require("./finCentros");
 const centrosDb = require("./finCentrosDb");
+const cargosDaGeral = require("./cargosDaGeral");
 
 const TRAVA = "fin-abertura";
 const RX_COMPROVANTE = /^abr-\d{10,16}-[a-z0-9]{1,16}$/;
@@ -30,14 +31,17 @@ const SALDO_DO_CENTRO = `OUTER APPLY (SELECT TOP 1 x.* FROM FinSaldosAbertura x 
 const COLUNAS_DO_SALDO = `s.SaldoAberturaId, s.Valor, s.Situacao, s.ComprovanteArquivo, s.LancadoPor, s.LancadoEm, s.ValeEm, s.DevolvidoEm, s.Motivo,
            (SELECT COUNT(*) FROM FinSaldosAberturaVotos v WHERE v.SaldoAberturaId = s.SaldoAberturaId AND v.Voto = N'CONFIRMA') AS Confirmacoes`;
 
-/** os titulares do Conselho Fiscal com assento ativo (os que votam), na ordem dos cargos */
+/** os titulares do Conselho Fiscal (os que votam), na ordem dos cargos: quem tem a cadeira aberta em Órgãos e quem foi posto pela Estrutura (#242) */
 async function conselheiros(pedirSql, hoje = hojeBrasilia()) {
   const r = await pedirSql().input("h", sql.Date, hoje).query(`
     SELECT a.MembroId, m.Nome, MIN(a.CargoOuFuncao) AS Cargo FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId JOIN MembroReferencia m ON m.MembroId = a.MembroId
     WHERE o.Sigla = N'CONSELHO_FISCAL' AND a.CargoOuFuncao IN (N'TITULAR_1', N'TITULAR_2', N'TITULAR_3') AND a.DataFim IS NULL
       AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= @h)
     GROUP BY a.MembroId, m.Nome ORDER BY MIN(a.CargoOuFuncao)`);
-  return r.recordset.map((x) => ({ id: Number(x.MembroId), nome: x.Nome }));
+  const daEstrutura = (await cargosDaGeral.ocupantes(pedirSql, { orgao: cargosDaGeral.CONSELHO, de: hoje })).filter((x) => x.cadeira.startsWith("TITULAR_"));
+  const todos = [...r.recordset.map((x) => ({ id: Number(x.MembroId), nome: x.Nome, cadeira: x.Cargo })), ...daEstrutura.map((x) => ({ id: x.membroId, nome: x.nome, cadeira: x.cadeira }))]
+    .sort((a, b) => a.cadeira.localeCompare(b.cadeira));
+  return todos.filter((x, i) => todos.findIndex((y) => y.id === x.id) === i).map(({ id, nome }) => ({ id, nome }));
 }
 
 /** o saldo como a tela o mostra (null: o centro nunca recebeu saldo) */

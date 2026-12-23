@@ -503,6 +503,17 @@ Cada versão parte da base da anterior (`BASE=...`):
   "Secretári" (o dos jovens, o das reuniões), que não some, e a linha dada de novo depois da saída, que conta. Resultado de referência:
   **72/72**; na versão anterior à função, 25 de 69 (parte delas em cadeia: o bloco que não saiu).
 
+- **A diretoria da Geral e o Conselho Fiscal pela Estrutura** (#242, 22/12/2026; migração 226). O `e2e-226-diretoria-geral.js` roda na `cenario-prod`
+  passada pelo executor deste ramo (`cenario-242`): anda com o relógio de 30/12/2026 a 01/01/2028 e entra pela porta de verdade, com a senha e a chave do
+  aparelho (a `lib-chave.js` assina o desafio como um aparelho). Prova o 403 pela rota nos 16 cargos, os dias 30 e 31/12 (o termo aceito antes, a chave e o cargo nos dois anos), o quadro do dia 1º com todos os
+  cargos postos só pela Estrutura (os 2 votos do saldo de abertura, o voto do fechamento, os repasses, os termos de posse assinados), o acúmulo e o
+  parente, três corridas de duas posses, o fim do cargo, os avisos do sino e a trava do último administrador; e, em 30 e 31/12, quem começa em 01/01 nas telas (#255) e os termos do ano que vem nas listas (#256).
+  Resultado de referência (22/12/2026): **104/104**. O `e2e-226b-diretoria-confirmar.js` (23/12/2026, mesma base) prova o papel de cada cargo da Geral quando o nome
+  já é de um papel de outro nível, a confirmação do cargo que já estava no banco (quem confirma, quem não, e o que muda), a cadeira só de quem está ativo e tem 90
+  dias de membro, a posse e a cadeira em Órgãos no mesmo instante e os cargos vagos com o próximo escolhido. E quem assina os termos de posse e abre os de todos (o Presidente e o Secretário Geral confirmados), nas quatro rotas. E o que não se
+  confirma (as permissões em concessões separadas, o cargo vencido, o encerrado e o de congregação), três corridas de duas confirmações, e o papel antigo que falta: a 226 não o
+  cria vazio. Referência: **47/47**. Desde então, os roteiros 402 e 412-guardados confirmam os cargos da Geral que gravam direto no banco.
+
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 
 **Banco compartilhado:** quando dois trabalhos rodam ao mesmo tempo na mesma máquina, o LocalDB (e o banco `ieadespa_local`) é UM só. Pegue a trava antes de restaurar, migrar ou

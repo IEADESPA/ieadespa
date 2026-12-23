@@ -628,7 +628,9 @@ function exigirNivelGlobal(req, context) {
 // As permissões que pedem a chave do aparelho como a Geral, seja qual for o nível do cargo (decisão do Presidente de 04/12/2026: o Conselho Fiscal vê os
 // livros e as fotos das notas). Valem para a entrada (shared/entradaPessoa.pedeChave) e para a confirmação reforçada.
 const PERMISSOES_COM_CHAVE = Object.freeze(["conselho_fiscal"]);
-const confirmarCom = (sessao) => (nivelDoCargoProprio(sessao) === "GLOBAL" || PERMISSOES_COM_CHAVE.some((p) => temPermissao(sessao, p)) ? "CHAVE" : "SENHA");
+// O cargo da Geral posto na Estrutura (#242) é um cargo da Geral como o de Permissões.
+const temCargoDaGeral = (sessao) => nivelDoCargoProprio(sessao) === "GLOBAL" || concessoesVigentes(sessao).some((c) => c.origem === "CARGO" && c.nivel === "GLOBAL");
+const confirmarCom = (sessao) => (temCargoDaGeral(sessao) || PERMISSOES_COM_CHAVE.some((p) => temPermissao(sessao, p)) ? "CHAVE" : "SENHA");
 
 function exigirFatorRecente(req, context) {
   const sessao = getSessao(extrairToken(req));

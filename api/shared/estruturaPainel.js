@@ -47,9 +47,11 @@ const desdeOuNinguem = (l, hoje, comVago) => (l.vagoDesde ? `${comVago ? "vago "
 const quemSaiu = (l) => (l.quemSaiu && l.vagoDesde ? ` · ${artigo(l.quemSaiu)} ${l.quemSaiu} saiu` : "");
 // `subiu` (F6e): o 2º vago porque quem era o 2º subiu a 1º ("vago desde 01/02, quando a Sueli subiu")
 const alvoDe = (l, lugarTipo, lugarId, lugarNome, subiu = null) => ({ cargoId: l.cargoId, posicao: l.posicao, lugarTipo, lugarId, rotulo: l.rotulo, lugarNome,
-  vagoDesde: l.vagoDesde ?? null, ...(subiu ? { subiu } : {}) });
+  vagoDesde: l.vagoDesde ?? null, ...(subiu ? { subiu } : {}), ...(l.proximo ? { jaPosto: true } : {}) });
 const acao = (l, rotulo, lugarTipo, lugarId, lugarNome, subiu = null) => (l.podePreencher ? { rotulo, tela: "preencher", alvo: alvoDe(l, lugarTipo, lugarId, lugarNome, subiu) } : null);
 const aviso = (chave, icone, tom, titulo, sub, meu, acaoDoAviso, etiqueta = null) => ({ chave, icone, tom, titulo, sub, meu: !!meu, acao: acaoDoAviso, etiqueta });
+// o aviso do cargo vago; com alguém já posto para depois (#255), a linha de baixo diz quem começa e quando
+const avisoDoVago = (l, ...partes) => ({ ...aviso(...partes), ...(l.proximo ? { depois: l.proximo.texto } : {}) });
 
 // A situação de cada lugar: a diretoria montada (com o "Preencher" de quem vê), os vagos cobrados, o dirigente que falta e o executivo renovado.
 function lerLugares({ hoje, concessoes, cargos, mandatos, congregacoes, areas, comGeral }) {
@@ -58,7 +60,7 @@ function lerLugares({ hoje, concessoes, cargos, mandatos, congregacoes, areas, c
   const desteAno = (lista) => lista.filter((x) => Number(String(x.inicio).slice(0, 4)) <= ano);
   const doAnoQueVem = (lista) => lista.filter((x) => Number(String(x.inicio).slice(0, 4)) === ano + 1 && !x.encerradoEm);
   const nomeDoCargo = (lista, id) => (lista.find((c) => c.cargoId === id) || {}).nome;
-  const montar = (lista, ms, nivel, nomes) => regras.marcarQuemPreenche(regras.montarDiretoria(lista, desteAno(ms), hoje), lista, concessoes, nivel, nomes);
+  const montar = (lista, ms, nivel, nomes) => regras.marcarQuemPreenche(regras.montarDiretoria(lista, ms, hoje), lista, concessoes, nivel, nomes);
   const cargosC = cargos.CONGREGACAO || [], cargosA = cargos.AREA || [], cargosG = cargos.GERAL || [];
 
   // os termos ainda sem o aceite da pessoa, dos mandatos que valem (deste ano e o do ano que vem, já posto)
@@ -86,7 +88,7 @@ function lerLugares({ hoje, concessoes, cargos, mandatos, congregacoes, areas, c
     const diretoria = montar(cargosG, doLugar("GLOBAL", null), "GERAL", []);
     return { diretoria, vagos: diretoria.linhas.filter((l) => l.vago && l.cobrado) };
   })() : null;
-  return { congs, areas: lugaresArea, geral, nomeDoCargo, cargosC };
+  return { congs, areas: lugaresArea, geral, nomeDoCargo, cargosC, cargosG };
 }
 
 const venceNaVirada = (diretoria, ano) => diretoria.linhas.filter((l) => !l.vago && l.ate === `${ano}-12-31`);
@@ -104,7 +106,7 @@ function avisosDoLocal(L, hoje, resolver) {
     for (const l of c.vagos) {
       const chave = `vago:C:${c.id}:${l.cargoId}:${l.posicao}`;
       if (l === c.dirigenteVago) {
-        avisos.push(aviso(chave, "igreja", "verm", "Dirigente vago",
+        avisos.push(avisoDoVago(l, chave, "igreja", "verm", "Dirigente vago",
           `${pre}${l.vagoDesde ? `desde ${dataDoAviso(l.vagoDesde, hoje)} · ` : ""}o pastor de área ou a Geral põe`, l.podePreencher, acao(l, "Pôr", "CONGREGACAO", c.id, c.nome)));
         continue;
       }
@@ -113,16 +115,16 @@ function avisosDoLocal(L, hoje, resolver) {
       const saida = vago.textoDaSaida(caso.saida);
       const desde = `${pre}${desdeOuNinguem(l, hoje)}`;
       if (caso.tipo === "subir") {
-        avisos.push(aviso(chave, "maleta", "verm", `${l.rotulo} vago`, `${desde}${saida ? ` · ${saida}` : ""}`, l.podePreencher,
+        avisos.push(avisoDoVago(l, chave, "maleta", "verm", `${l.rotulo} vago`, `${desde}${saida ? ` · ${saida}` : ""}`, l.podePreencher,
           l.podePreencher ? { rotulo: "Resolver", tela: "resolver", chave } : null));
         if (l.podePreencher) resolver.push(vago.oQueFazer(chave, l, caso, cargo, c.nome, true, hoje));
       } else if (caso.tipo === "novo2" && caso.subiu) {
         const ela = vago.ehEla(caso.subiu.sexo, caso.subiu.nome);
         const quem = `${ela ? "a" : "o"} ${String(caso.subiu.nome || "").trim().split(/\s+/)[0]}`;
-        avisos.push(aviso(chave, "maleta", "verm", `${l.rotulo} vago: escolher quem`, `${desde} · ${quem} subiu a ${ela ? "1ª" : "1º"}`, l.podePreencher,
+        avisos.push(avisoDoVago(l, chave, "maleta", "verm", `${l.rotulo} vago: escolher quem`, `${desde} · ${quem} subiu a ${ela ? "1ª" : "1º"}`, l.podePreencher,
           acao(l, "Escolher", "CONGREGACAO", c.id, c.nome, quem)));
       } else {
-        avisos.push(aviso(chave, "maleta", "verm", `${l.rotulo} vago`, `${desde}${saida ? ` · ${saida}` : ""}`, l.podePreencher,
+        avisos.push(avisoDoVago(l, chave, "maleta", "verm", `${l.rotulo} vago`, `${desde}${saida ? ` · ${saida}` : ""}`, l.podePreencher,
           acao(l, caso.tipo === "novo2" ? "Escolher" : "Preencher", "CONGREGACAO", c.id, c.nome)));
       }
     }
@@ -159,13 +161,13 @@ function avisosDaArea(L, hoje) {
   for (const c of [...L.congs].sort(porNumero)) {
     const l = c.dirigenteVago;
     if (!l) continue;
-    avisos.push(aviso(`vago:C:${c.id}:${l.cargoId}:${l.posicao}`, "igreja", "verm", `Dirigente de ${c.nome}`,
+    avisos.push(avisoDoVago(l, `vago:C:${c.id}:${l.cargoId}:${l.posicao}`, "igreja", "verm", `Dirigente de ${c.nome}`,
       `${l.vagoDesde ? `desde ${dataDoAviso(l.vagoDesde, hoje)} · ` : ""}você ou a Geral`, l.podePreencher, acao(l, "Pôr", "CONGREGACAO", c.id, c.nome)));
   }
   for (const a of L.areas) {
     for (const l of a.vagos) {
       const pastor = l === a.pastorVago;
-      avisos.push(aviso(`vago:A:${a.id}:${l.cargoId}:${l.posicao}`, "maleta", "verm", pastor ? `Pastor da ${a.nome}` : nomeNaArea(l.rotulo, a.nome),
+      avisos.push(avisoDoVago(l, `vago:A:${a.id}:${l.cargoId}:${l.posicao}`, "maleta", "verm", pastor ? `Pastor da ${a.nome}` : nomeNaArea(l.rotulo, a.nome),
         `${desdeOuNinguem(l, hoje, true)}${pastor ? " · a Geral põe" : ""}`, l.podePreencher, acao(l, pastor ? "Pôr" : "Preencher", "AREA", a.id, a.nome)));
     }
   }
@@ -178,23 +180,31 @@ function avisosDaArea(L, hoje) {
 
 // A Geral põe qualquer cargo (#216), mas a lista dela segue só com o que é dela: o dirigente e o pastor de área que faltam, os cargos da Geral e a virada.
 // As diretorias vagas da igreja toda (centenas, na importação) ficam no número de vagos, que abre os cargos vagos, e não em "Precisa de você".
-function avisosDaGeral(L, hoje) {
+function avisosDaGeral(L, hoje, { paraConfirmar, concessoes, quemVe }) {
   const ano = anoDe(hoje);
   const avisos = [];
+  // #242: o cargo da Geral que já existia e espera a confirmação; ninguém confirma o próprio (shared/estruturaConfirmarDb.js)
+  const daAcesso = regras.podePor(concessoes, { nivelDoCargo: "GERAL" });
+  for (const m of paraConfirmar) {
+    const pode = daAcesso && !regras.poeASiMesmo({ membroId: quemVe }, m.membroId);
+    avisos.push({ ...aviso(`confirmar:${m.mandatoId}`, "chave", "verm", `${L.nomeDoCargo(L.cargosG, m.cargoId)}: ${regras.nomeComTitulo(m.nome, m.cargoMinisterial)}`,
+      "espera a confirmação de quem dá os acessos", pode, pode ? { rotulo: "Confirmar", tela: "confirmar", mandatoId: m.mandatoId } : null),
+      depois: "até confirmar, o cargo não dá o acesso nem a cadeira" });
+  }
   for (const c of [...L.congs].sort(porNumero)) {
     const l = c.dirigenteVago;
     if (!l) continue;
-    avisos.push(aviso(`vago:C:${c.id}:${l.cargoId}:${l.posicao}`, "igreja", "verm", `${c.nome} sem dirigente`,
+    avisos.push(avisoDoVago(l, `vago:C:${c.id}:${l.cargoId}:${l.posicao}`, "igreja", "verm", `${c.nome} sem dirigente`,
       `${c.areaNome || "Sem área"}${l.vagoDesde ? ` · desde ${dataDoAviso(l.vagoDesde, hoje)}` : ""}`, l.podePreencher, acao(l, "Pôr", "CONGREGACAO", c.id, c.nome)));
   }
   for (const a of L.areas) {
     const l = a.pastorVago;
     if (!l) continue;
-    avisos.push(aviso(`vago:A:${a.id}:${l.cargoId}:${l.posicao}`, "igreja", "verm", `${a.nome} sem pastor de área`, desdeOuNinguem(l, hoje),
+    avisos.push(avisoDoVago(l, `vago:A:${a.id}:${l.cargoId}:${l.posicao}`, "igreja", "verm", `${a.nome} sem pastor de área`, desdeOuNinguem(l, hoje),
       l.podePreencher, acao(l, "Pôr", "AREA", a.id, a.nome)));
   }
   for (const l of L.geral ? L.geral.vagos : []) {
-    avisos.push(aviso(`vago:G:${l.cargoId}:${l.posicao}`, "maleta", "verm", `${l.rotulo} vago`, `${desdeOuNinguem(l, hoje)}${quemSaiu(l)}`,
+    avisos.push(avisoDoVago(l, `vago:G:${l.cargoId}:${l.posicao}`, "maleta", "verm", `${l.rotulo} vago`, `${desdeOuNinguem(l, hoje)}${quemSaiu(l)}`,
       l.podePreencher, acao(l, "Preencher", "GLOBAL", null, "a Geral")));
   }
   if (mesDe(hoje) === 12 && L.geral && venceNaVirada(L.geral.diretoria, ano).length) {
@@ -278,7 +288,8 @@ function listaDasAreas(L, mostrarRenovados) {
 // `mandatos`: os dos lugares do painel, deste ano, do anterior e do que vem ({ escopoTipo, escopoId, cargoId, posicao, membroId, nome, cargoMinisterial,
 // inicio, fim, encerradoEm, motivo }); `congregacoes`: as do painel ({ id, nome, numero, areaId, areaNome, conferidoEm }); `areas`: as da área e da Geral.
 // `paraAssinar` (só o Presidente e o Secretário Geral): { total, areas } — os termos já aceitos pela pessoa que esperam a assinatura de quem vê.
-function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes, areas, paraAssinar = null }) {
+// `paraConfirmar` (só a Geral): os mandatos da Geral que esperam a confirmação; `quemVe`: a matrícula de quem abre o painel.
+function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes, areas, paraAssinar = null, paraConfirmar = [], quemVe = null }) {
   const ano = anoDe(hoje);
   const L = lerLugares({ hoje, concessoes, cargos: cargos || {}, mandatos, congregacoes, areas: nivel === "local" ? [] : areas, comGeral: nivel === "geral" });
   const vencem = [...L.congs.map((c) => c.diretoria), ...L.areas.map((a) => a.diretoria), ...(L.geral ? [L.geral.diretoria] : [])]
@@ -318,7 +329,7 @@ function montarPainel({ nivel, hoje, concessoes, cargos, mandatos, congregacoes,
       nota: `O dirigente, a Geral renova em dezembro. A diretoria de ${ano + 1}, você cadastra em janeiro, um cargo por vez.` };
   }
   const resolver = [];
-  const precisa = nivel === "geral" ? [...avisoParaAssinar(paraAssinar), ...avisosDaGeral(L, hoje)] : nivel === "area" ? avisosDaArea(L, hoje) : avisosDoLocal(L, hoje, resolver);
+  const precisa = nivel === "geral" ? [...avisoParaAssinar(paraAssinar), ...avisosDaGeral(L, hoje, { paraConfirmar, concessoes, quemVe })] : nivel === "area" ? avisosDaArea(L, hoje) : avisosDoLocal(L, hoje, resolver);
   return { nivel, onde, numeros, precisa, resolver, virada, congregacoes: nivel === "area" ? listaDaArea(L, hoje) : null,
     areas: nivel === "geral" ? listaDasAreas(L, mostrarRenovados) : null };
 }

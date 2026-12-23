@@ -19,7 +19,7 @@ const ESTR = (token, binding) => chamarRota("Estrutura/index.js", { token, bindi
 async function principal() {
   console.log("== o esquema da 400 ==");
   // a #205: desde a 432 há também os dois "Outras funções com acesso" (o acesso sem cargo), fora da lista (Ativo = 0); a lista da 400 são os outros
-  ok(await escalar("SELECT COUNT(*) FROM EstruturaCargos WHERE Nome <> N'Outras funções com acesso'") === 10, "a lista fixa: 10 cargos (4 da congregação, 3 da área, 3 da Geral), semeada uma vez só (a 400 rodou duas vezes)");
+  ok(await escalar("SELECT COUNT(*) FROM EstruturaCargos WHERE Nome <> N'Outras funções com acesso'") === 23, "a lista fixa: 23 cargos (4 da congregação, 3 da área, 16 da Geral, com os da migração 226), semeada uma vez só (a 400 rodou duas vezes)");
   ok(await escalar("SELECT Posicoes FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Tesoureiro'") === 2, "o tesoureiro tem o 1º e o 2º");
   for (const col of ["Numero", "AbertaEm", "Telefone", "DadosConferidosEm", "DadosConferidosPor"]) {
     ok(await escalar(`SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.Congregacoes') AND name = N'${col}'`) === 1, `Congregacoes.${col} existe`);

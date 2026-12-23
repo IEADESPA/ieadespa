@@ -100,17 +100,13 @@ async function encerrarVinculos(pool, sql, membroId, motivo, por = membroId) {
   await pool.request()
     .input("id", sql.Int, membroId)
     .query(`UPDATE EbdTurmaProfessores SET Ativo = 0, EncerradoEm = SYSUTCDATETIME() WHERE MembroId = @id AND Ativo = 1`);
+  // Quem deixa a igreja também não muda mais de congregação: o pedido de transferência que esperava o destino se cancela junto.
   if (!MOTIVOS_QUE_MANTEM_ALUNO_EBD.has(motivo)) {
     await pool.request()
       .input("id", sql.Int, membroId)
-      .query(`UPDATE EbdAlunos SET Ativo = 0, EncerradoEm = SYSUTCDATETIME(), AtualizadoEm = SYSUTCDATETIME() WHERE MembroId = @id AND Ativo = 1`);
-  }
-
-  // Quem sai do rol não muda mais de congregação: o pedido de transferência que esperava o destino se cancela junto. Quem fica no rol (a disciplina e a licença
-  // de candidatura) continua com o pedido.
-  if (!MOTIVOS_QUE_MANTEM_ALUNO_EBD.has(motivo)) {
-    await pool.request().input("id", sql.Int, membroId).input("por", sql.Int, por)
-      .query(`IF OBJECT_ID(N'dbo.TransferenciasCongregacao', N'U') IS NOT NULL
+      .input("por", sql.Int, por)
+      .query(`UPDATE EbdAlunos SET Ativo = 0, EncerradoEm = SYSUTCDATETIME(), AtualizadoEm = SYSUTCDATETIME() WHERE MembroId = @id AND Ativo = 1;
+              IF OBJECT_ID(N'dbo.TransferenciasCongregacao', N'U') IS NOT NULL
                 UPDATE TransferenciasCongregacao SET Situacao = N'CANCELADA', CanceladoPor = @por, CanceladoEm = SYSUTCDATETIME()
                 WHERE MembroId = @id AND Situacao = N'PENDENTE'`);
   }

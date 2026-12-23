@@ -114,6 +114,15 @@ describe("o aviso à pessoa, depois do pedido", () => {
     banco.pedir.mockResolvedValue({ ok: true, id: 6, prazoAte: "2027-01-07", pessoa: { membroId: JONAS, nome: "Jonas Ferreira", email: null, congregacao: "Vila Nova" } });
     expect((await postar("pedir", { membroId: JONAS })).body.aviso).toBe("SEM_EMAIL");
   });
+  test("quem pediu: a congregação ou, pela tela antiga, a Secretaria Geral", async () => {
+    const { avisarPessoa } = require("../abandonoAvisos");
+    const pessoa = { membroId: JONAS, nome: "Jonas Ferreira", email: null, congregacao: "Vila Nova" };
+    for (const [onde, titulo, comeco] of [["secretaria de Vila Nova", "Um aviso da sua congregação", "A congregação Vila Nova pediu"], [undefined, "Um aviso da sua congregação", "A congregação Vila Nova pediu"],
+      ["Secretaria Geral", "Um aviso da Secretaria Geral", "A Secretaria Geral pediu"]]) {
+      await avisarPessoa({}, { id: 5, prazoAte: "2027-01-07", onde, pessoa });
+      expect(criarNotificacao.mock.calls.at(-1)[1]).toMatchObject({ titulo, mensagem: expect.stringContaining(`${comeco} o registro de abandono`) });
+    }
+  });
   test("a recusa do banco chega à tela, sem aviso nenhum", async () => {
     banco.pedir.mockResolvedValue({ ok: false, mensagem: "Já existe um pedido." });
     expect((await postar("pedir", { membroId: JONAS })).body).toEqual({ sucesso: false, mensagem: "Já existe um pedido." });
@@ -134,7 +143,9 @@ describe("a resposta da própria pessoa", () => {
   });
   test("lê o aviso com o prazo e o pastor; sem aviso, null", async () => {
     banco.lerAvisoDaPessoa.mockResolvedValue({ caso, congregacaoId: 1 });
-    expect((await chamar(meu, { query: { matricula: JONAS }, token: jonas() })).body.aviso).toEqual({ congregacao: "Vila Nova", prazoAte: "2027-01-07", resposta: null, respondidoEm: null, pastor: "Pr. Abel Nogueira" });
+    expect((await chamar(meu, { query: { matricula: JONAS }, token: jonas() })).body.aviso).toEqual({ congregacao: "Vila Nova", pedidoOnde: null, prazoAte: "2027-01-07", resposta: null, respondidoEm: null, pastor: "Pr. Abel Nogueira" });
+    banco.lerAvisoDaPessoa.mockResolvedValue({ caso: { ...caso, pedidoOnde: "Secretaria Geral" }, congregacaoId: 1 });
+    expect((await chamar(meu, { query: { matricula: JONAS }, token: jonas() })).body.aviso.pedidoOnde).toBe("Secretaria Geral");
     banco.lerAvisoDaPessoa.mockResolvedValue(null);
     expect((await chamar(meu, { query: { matricula: JONAS }, token: jonas() })).body.aviso).toBeNull();
   });

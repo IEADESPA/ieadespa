@@ -69,9 +69,9 @@
       {@const a = aviso}
       <div class="duas">
         <div class="coluna">
-          <Cartao titulo="Um aviso da sua congregação">
+          <Cartao titulo="Um aviso da {a.pedidoOnde ?? 'sua congregação'}">
             {#snippet direita()}<Chip tom="pendente">até {dataBr(a.prazoAte)}</Chip>{/snippet}
-            <p class="texto">A congregação <strong>{a.congregacao}</strong> pediu o registro de abandono, porque você está há mais de 90 dias sem comunhão. <strong>Você tem 15 dias, até {dataBr(a.prazoAte)}, para se manifestar.</strong> Sentimos a sua falta.</p>
+            <p class="texto">A {#if a.pedidoOnde}<strong>{a.pedidoOnde}</strong>{:else}congregação <strong>{a.congregacao}</strong>{/if} pediu o registro de abandono, porque você está há mais de 90 dias sem comunhão. <strong>Você tem 15 dias, até {dataBr(a.prazoAte)}, para se manifestar.</strong> Sentimos a sua falta.</p>
           </Cartao>
           {#if a.resposta === "PASTOR"}<Aviso tom="ok">Em {diaCurto(a.respondidoEm ?? "")}, você pediu para conversar com o pastor. O recado foi enviado.</Aviso>{/if}
           {#if !celular}{@render depois(a)}{/if}

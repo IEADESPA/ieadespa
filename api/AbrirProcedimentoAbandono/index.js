@@ -25,6 +25,7 @@ const estatuto = require("../shared/estatuto");
 const abandonoDigital = require("../shared/abandonoDigital");
 const avisos = require("../shared/abandonoAvisos");
 const canais = require("../shared/canais");
+const { ondePede } = require("../shared/saidasSecretaria");
 const { pessoaAlcancavel } = require("../shared/escopoRotas");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
 
@@ -127,6 +128,7 @@ module.exports = async function (context, req) {
     }
   }
 
+  const onde = ondePede(usuario, { congregacao: pessoa.congregacaoNome });
   const transacao = new sql.Transaction(pool);
   await transacao.begin();
   let procedimentoId, tentativaId = null;
@@ -155,10 +157,11 @@ module.exports = async function (context, req) {
       .input("dataEdital", sql.Date, dataEdital || null)
       .input("abertoPor", sql.Int, usuario.membroId)
       .input("tentativaId", sql.Int, tentativaId)
+      .input("onde", sql.NVarChar(200), onde)
       .query(`
-        INSERT INTO ProcedimentosAbandono (MembroId, Tipo, Status, DataNotificacao, DataEdital, AbertoPor, TentativaNotificacaoFinalId)
+        INSERT INTO ProcedimentosAbandono (MembroId, Tipo, Status, DataNotificacao, DataEdital, AbertoPor, TentativaNotificacaoFinalId, PedidoOnde)
         OUTPUT INSERTED.ProcedimentoId
-        VALUES (@membroId, @tipo, 'NOTIFICADO', @dataNotificacao, @dataEdital, @abertoPor, @tentativaId)
+        VALUES (@membroId, @tipo, 'NOTIFICADO', @dataNotificacao, @dataEdital, @abertoPor, @tentativaId, @onde)
       `);
     procedimentoId = result.recordset[0].ProcedimentoId;
     await registrarAuditoriaNaTransacao(transacao, {
@@ -176,7 +179,7 @@ module.exports = async function (context, req) {
 
   // #78: a pessoa recebe o aviso dos 15 dias, como no pedido da congregação (api/Abandono). No Digital, o aviso é a notificação final pelo canal escolhido
   if (tipo === "MATERIAL") {
-    await avisos.avisarPessoa(pool, { id: procedimentoId, prazoAte: abandonoDigital.somarDias(hoje, estatuto.DIAS_PRAZO_DEFESA_ABANDONO),
+    await avisos.avisarPessoa(pool, { id: procedimentoId, onde, prazoAte: abandonoDigital.somarDias(hoje, estatuto.DIAS_PRAZO_DEFESA_ABANDONO),
       pessoa: { membroId, nome: membro.Nome, email: membro.Email || null, congregacao: pessoa.congregacaoNome } });
   }
 

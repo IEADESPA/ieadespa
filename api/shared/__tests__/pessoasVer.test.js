@@ -265,10 +265,10 @@ describe("as telas: quem só vê abre o Membros, sem os botões de mudar (#147)"
     expect(corpo).toMatch(/const cuida = authPermissoes\.includes\("pessoas"\);/);
     expect(corpo).toMatch(/const acoes = valida && cuida \? \[\s*`<button class="btn-link" data-on-click="credPdfDeAcao"/);
   });
-  test("o menu de quem só vê: o painel, as pessoas e as transferências (a fila, cadastrar, desligar e os cuidados só para quem cuida)", () => {
+  test("o menu de quem só vê: o painel, as pessoas e as transferências (a fila, cadastrar, o abandono e os cuidados só para quem cuida)", () => {
     const menu = ler("front", "src", "membros", "Menu.svelte");
     expect(menu).toMatch(/\.\.\.\(cadastro \? \[\{ chave: "fila"[^\]]*chave: "cadastrar"/);
-    expect(menu).toMatch(/\.\.\.\(cadastro \? \[\{ chave: "desligamentos"/);
+    expect(menu).toMatch(/\.\.\.\(cadastro \? \[\{ chave: "abandono"/);
     expect(menu).toMatch(/\.\.\.\(!cadastro \? \[\] : \[\{ nome: "Cuidados com o cadastro"/);
   });
 });

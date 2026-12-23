@@ -43,6 +43,9 @@ function montarCaso(l, hoje) {
   };
 }
 
+/** de onde veio o pedido, quando não foi da congregação da pessoa ("Secretaria Geral": o procedimento aberto pela tela antiga); senão null */
+const pedidoDeFora = (onde, congregacao) => (onde && onde !== `secretaria de ${congregacao}` ? onde : null);
+
 const MUDOU = "Este caso já mudou enquanto você olhava. Abra de novo.";
 const voltou = (c) => `${c.nome} voltou à comunhão: arquive o pedido.`;
 
@@ -82,4 +85,4 @@ function recusaDoResultado(c, { resultado }, data, quem) {
   return resultado === "APROVADO" && !c.semComunhao ? voltou(c) : null;
 }
 
-module.exports = { ABERTOS, MOTIVO_MAX, MUDOU, PROPRIO, ehDoProprio, montarCaso, recusaDaConferencia, validarReuniao, recusaDoResultado };
+module.exports = { pedidoDeFora, ABERTOS, MOTIVO_MAX, MUDOU, PROPRIO, ehDoProprio, montarCaso, recusaDaConferencia, validarReuniao, recusaDoResultado };

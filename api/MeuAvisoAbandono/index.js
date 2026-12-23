@@ -9,6 +9,7 @@ const { getPool, sql } = require("../shared/db");
 const auth = require("../shared/auth");
 const banco = require("../shared/abandonoDb");
 const avisos = require("../shared/abandonoAvisos");
+const { pedidoDeFora } = require("../shared/abandono");
 const { lerDirigente } = require("../shared/saidaRolDb");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
 
@@ -28,8 +29,8 @@ module.exports = async function (context, req) {
     const aberto = await banco.lerAvisoDaPessoa(pool, membroId, hoje);
     if (!aberto) return json(context, 200, { sucesso: true, hoje, aviso: null });
     const dirigente = await lerDirigente(pool, sql, { congregacaoId: aberto.congregacaoId, membroId, dia: hoje });
-    const { congregacao, prazoAte, resposta, respondidoEm } = aberto.caso;
-    return json(context, 200, { sucesso: true, hoje, aviso: { congregacao, prazoAte, resposta, respondidoEm, pastor: dirigente && dirigente.nome } });
+    const { congregacao, prazoAte, resposta, respondidoEm } = aberto.caso, pedidoOnde = pedidoDeFora(aberto.caso.pedidoOnde, congregacao);
+    return json(context, 200, { sucesso: true, hoje, aviso: { congregacao, pedidoOnde, prazoAte, resposta, respondidoEm, pastor: dirigente && dirigente.nome } });
   }
   if (corpo.resposta !== "VOLTAR" && corpo.resposta !== "PASTOR") return json(context, 400, { sucesso: false, mensagem: "Escolha uma das respostas." });
   const feito = await banco.responder(pool, { membroId, resposta: corpo.resposta, hoje });

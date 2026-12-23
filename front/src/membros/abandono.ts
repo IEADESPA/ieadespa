@@ -70,7 +70,8 @@ export interface PreviaDoPedido {
   readonly pedidoPor: { readonly nome: string; readonly onde: string };
 }
 export type ResultadoDaReuniao = "APROVADO" | "NAO_APROVADO" | "OUTRA";
-export interface MeuAviso { readonly congregacao: string | null; readonly prazoAte: string | null; readonly resposta: "PASTOR" | null; readonly respondidoEm: string | null; readonly pastor: string | null }
+/** pedidoOnde: de onde se pediu, quando não foi a congregação da pessoa ("Secretaria Geral") */
+export interface MeuAviso { readonly congregacao: string | null; readonly pedidoOnde: string | null; readonly prazoAte: string | null; readonly resposta: "PASTOR" | null; readonly respondidoEm: string | null; readonly pastor: string | null }
 
 export const lerPainel = (): Promise<Resultado<PainelDoAbandono>> => pedir<PainelDoAbandono>("/abandono");
 export const lerCaso = (id: number): Promise<Resultado<{ hoje: string; caso: Caso }>> => pedir(`/abandono/caso/${id}`);

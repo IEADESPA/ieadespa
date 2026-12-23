@@ -3,16 +3,18 @@
 const notificacoes = require("./notificacoes");
 const { mandarEmail } = require("./saidaRolDepois");
 const { dataBr } = require("./saidaMembro");
+const { pedidoDeFora } = require("./abandono");
 
 const REFERENCIA = { categoria: "MEMBROS", referenciaTabela: "ProcedimentosAbandono" };
 async function noSino(pool, aviso) {
   try { return await notificacoes.criarNotificacao(pool, { ...REFERENCIA, ...aviso }); } catch (e) { console.error("[ABANDONO] o aviso não entrou no sino:", e && e.message); return null; }
 }
 
-/** o aviso à pessoa. Devolve para onde foi: "EMAIL", "NAO_SAIU" (o e-mail falhou) ou "SEM_EMAIL" (a ficha não tem) */
-async function avisarPessoa(pool, { id, prazoAte, pessoa }) {
-  const titulo = "Um aviso da sua congregação";
-  const mensagem = `A congregação ${pessoa.congregacao} pediu o registro de abandono, porque você está há mais de 90 dias sem comunhão. Você tem 15 dias, até ${dataBr(prazoAte)}, para se manifestar. Sentimos a sua falta.`;
+/** o aviso à pessoa. `onde`: de onde se pediu (ProcedimentosAbandono.PedidoOnde); sem ele, a congregação. Devolve para onde foi: "EMAIL", "NAO_SAIU" (o e-mail falhou) ou "SEM_EMAIL" (a ficha não tem) */
+async function avisarPessoa(pool, { id, prazoAte, onde, pessoa }) {
+  const deFora = pedidoDeFora(onde, pessoa.congregacao);
+  const titulo = `Um aviso da ${deFora || "sua congregação"}`;
+  const mensagem = `A ${deFora || `congregação ${pessoa.congregacao}`} pediu o registro de abandono, porque você está há mais de 90 dias sem comunhão. Você tem 15 dias, até ${dataBr(prazoAte)}, para se manifestar. Sentimos a sua falta.`;
   const criada = await noSino(pool, { regraChave: "ABANDONO_AVISO", destinatarioMembroId: pessoa.membroId, referenciaId: id, titulo, mensagem });
   const saiu = await mandarEmail({ email: pessoa.email, titulo,
     mensagem: `A paz do Senhor, ${pessoa.nome}.\n\n${mensagem}\n\nPara responder, entre no aplicativo e abra os avisos (o sino): você pode dizer que quer voltar a frequentar, pedir para conversar com o pastor ou pedir a sua carta de mudança. Se você não usa o aplicativo, procure a secretaria da sua congregação.\n\nIEADESPA` });

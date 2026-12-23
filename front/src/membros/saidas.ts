@@ -20,7 +20,7 @@ export interface SaidaNaLista {
   readonly cartaId: number | null;
 }
 export interface CargoVago { readonly cargo: string; readonly de: string; readonly congregacao: string | null; readonly dia: string }
-/** o abandono é disciplina: null para quem não tem essa permissão */
+/** abandono: null para quem só vê o cadastro */
 export interface NumerosDasSaidas { readonly total: number; readonly aplicativo: number; readonly secretaria: number; readonly abandono: number | null; readonly falecimento: number }
 export interface SaidasDoMes {
   readonly hoje: string;

@@ -211,17 +211,23 @@ describe("a lista do mês", () => {
     expect(r.body.itens.map((i) => [i.nome, i.texto, i.sub, i.cartaId])).toEqual([["Carlos Moreira", "carta pelo aplicativo", "com os 2 filhos menores", 11],
       ["Beatriz Moreira", "junto com o pai", "15 anos", 12], ["Maria José Cardoso", "carta pedida pela secretaria", "não usa o aplicativo", 9],
       ["José Ribeiro", "faleceu", "a ficha fica guardada", null], ["Gérson Lima", "saiu do rol", "", null]]);
-    expect(r.body.numeros).toEqual({ total: 5, aplicativo: 2, secretaria: 1, abandono: null, falecimento: 1 });
+    expect(r.body.numeros).toEqual({ total: 5, aplicativo: 2, secretaria: 1, abandono: 0, falecimento: 1 });   // o do Gérson é de outra congregação
     expect(r.body.vagos).toEqual([{ cargo: "Tesoureiro de Vila Nova", de: "Carlos Moreira", congregacao: "Vila Nova", dia: "2026-11-25" },
       { cargo: "Porteiro (Vila Nova)", de: "José Ribeiro", congregacao: "Vila Nova", dia: "2026-11-18" }]);
     // as congregações de quem olha (o título da área e o filtro), só as do escopo
     expect(r.body.congregacoes).toEqual([{ nome: "Vila Nova", area: "Área 2" }]);
     expect(mockConsultas.find((c) => /m\.DataSaida/.test(c.texto)).inputs).toMatchObject({ ini: "2026-11-01", escopoIds0: "[1]" });
   });
-  test("o abandono só aparece com o nome para quem tem a disciplina naquela congregação", async () => {
-    const com = await chamar({ token: sessao({ ...AREA, permissoes: ["pessoas", "disciplina"] }) });
+  test("o abandono: a mesma régua da lista do Abandono (a secretaria no escopo dela; quem só vê, não); a exclusão, só para quem tem a disciplina", async () => {
+    const com = await chamar({ token: sessao(AREA) });
     expect(com.body.itens[4]).toMatchObject({ como: "ABANDONO", texto: "abandono confirmado", sub: "sem carta" });
     expect(com.body.numeros.abandono).toBe(1);
+    const soVe = await chamar({ token: sessao({ ...AREA, permissoes: ["pessoas_ver"] }) });
+    expect(soVe.body.itens[4]).toMatchObject({ como: "OUTRA", texto: "saiu do rol", sub: "" });
+    expect(soVe.body.numeros.abandono).toBeNull();
+    mockRegras.unshift([/m\.Status IN/, [linha({ MotivoSaida: "EXCLUSAO" })]]);
+    expect((await chamar({ token: sessao(AREA) })).body.itens[0]).toMatchObject({ como: "OUTRA", texto: "saiu do rol", sub: "" });
+    expect((await chamar({ token: sessao({ ...AREA, permissoes: ["pessoas", "disciplina"] }) })).body.itens[0]).toMatchObject({ texto: "exclusão" });
   });
   test("a Geral recebe por área, sem a lista de nomes", async () => {
     const r = await chamar({ token: sessao({ ...GERAL, permissoes: ["pessoas", "disciplina"] }) });

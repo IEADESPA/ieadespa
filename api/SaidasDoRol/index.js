@@ -100,12 +100,12 @@ module.exports = async function (context, req) {
 
   const hoje = hojeBrasilia(), query = req.query || {};
   const mes = secretaria.mesValido(query.mes, hoje), sessao = auth.exigirLogin(req, context);
-  const visaoCarta = auth.visaoParaAgir(sessao, "pessoas");
+  const visaoAgir = auth.visaoParaAgir(sessao, "pessoas");
   if (acao === "") {
     const visaoDisciplina = auth.visaoDaPermissao(sessao, "disciplina");
-    return json(context, 200, { sucesso: true, hoje, ...(await secretaria.lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina, visaoCarta })) });
+    return json(context, 200, { sucesso: true, hoje, ...(await secretaria.lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina, visaoAgir })) });
   }
-  if (acao === "pedidas") return json(context, 200, { sucesso: true, hoje, mes, itens: await secretaria.lerPedidasNoMes(pool, sql, visao, { mes, hoje, visaoCarta }) });
+  if (acao === "pedidas") return json(context, 200, { sucesso: true, hoje, mes, itens: await secretaria.lerPedidasNoMes(pool, sql, visao, { mes, hoje, visaoAgir }) });
   if (acao === "previa") {
     const alvo = await pessoaAlcancavel(pool, visao, idBruto);
     if (!alvo) return json(context, 200, NAO_ENCONTRADA);

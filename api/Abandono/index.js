@@ -41,9 +41,10 @@ async function pedir(context, req, corpo, hoje) {
   const pool = await getPool();
   const { alvo, recusa } = await alvoDoPedido(pool, visao, corpo.membroId);
   if (recusa) return json(context, 200, recusa);
-  const feito = await banco.pedir(pool, { alvo, quem: Number(visao.membroId), onde: ondePede(visao, { congregacao: alvo.congregacaoNome }), hoje });
+  const onde = ondePede(visao, { congregacao: alvo.congregacaoNome });
+  const feito = await banco.pedir(pool, { alvo, quem: Number(visao.membroId), onde, hoje });
   if (!feito.ok) return json(context, 200, nao(feito.mensagem));
-  return json(context, 201, { sucesso: true, id: feito.id, prazoAte: feito.prazoAte, aviso: await avisos.avisarPessoa(pool, feito) });
+  return json(context, 201, { sucesso: true, id: feito.id, prazoAte: feito.prazoAte, aviso: await avisos.avisarPessoa(pool, { ...feito, onde }) });
 }
 
 async function atoDaGeral(context, req, acao, corpo, hoje) {

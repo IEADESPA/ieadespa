@@ -27,7 +27,7 @@ module.exports = async function (context, req) {
     if (status === "todas") filtro = "";
     const result = await pool.request().input("membroId", sql.Int, usuario.membroId).query(`
       SELECT NotificacaoId AS notificacaoId, Titulo AS titulo, Mensagem AS mensagem, Categoria AS categoria,
-             Lida AS lida, Arquivada AS arquivada, CriadaEm AS criadaEm
+             Lida AS lida, Arquivada AS arquivada, CriadaEm AS criadaEm, RegraChave AS regraChave
       FROM Notificacoes
       WHERE DestinatarioMembroId = @membroId ${filtro}
       ORDER BY Lida ASC, CriadaEm DESC

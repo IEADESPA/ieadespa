@@ -1011,7 +1011,8 @@ function abrirMinhaVidaSvelte(parte) {
   if (!alvo || !authMatricula) return;
   // "Pedir a minha carta" (saída do rol, r31/r29): a tela inteira, sem os compromissos e os atalhos embaixo, e com o topo e as pílulas da casca (r31),
   // por isso com o contexto próprio "pedircarta" (o "minhavida" pinta o topo de azul no celular)
-  const pedido = parte === "carta";
+  // o aviso dos 15 dias do abandono (r29-abandono) é igual: a tela inteira, que também abre o pedido da carta
+  const pedido = parte === "carta" || parte === "aviso";
   const pagina = document.getElementById("subMeupainelMinhavida");
   if (pagina) pagina.classList.toggle("so-pedido-carta", pedido);
   carregarModuloSvelte("membros").then((m) => {
@@ -1146,6 +1147,11 @@ function abrirMinhaCarteirinhaCasca() { abrirParteMinhaVidaCasca("carteirinha");
 function abrirMinhasContribuicoesCasca() { abrirParteMinhaVidaCasca("dizimos"); }
 // FASE 10, saída do rol (r31/r29): "Pedir a minha carta" abre na Minha vida; a porta é o "Carta de Mudança" das Cartas de trânsito (modulos/pessoas.js)
 function abrirPedidoDaCartaCasca() { abrirParteMinhaVidaCasca("carta"); }
+// FASE 10, #78 (r29-abandono): o aviso "Um aviso da sua congregação", no sino, abre a tela da resposta na Minha vida
+function abrirAvisoDoAbandonoCasca() {
+  if (typeof moduloAtual !== "undefined" && moduloAtual) sairDoModulo();
+  abrirParteMinhaVidaCasca("aviso");
+}
 // depois da saída do rol: a sessão de antes caiu no servidor; a nova só abre as cartas (D3). Guarda a nova, tira a Minha vida e abre a casca das cartas
 function entrarSoNasCartasCasca(token) {
   if (!token) return;

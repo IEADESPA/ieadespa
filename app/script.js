@@ -1476,9 +1476,12 @@ async function acaoMinhaTarefa(instanciaId, acao) {
 }
 
 async function abrirNotificacao(id) {
+  const aviso = avisosDados.lista.find((n) => Number(n.notificacaoId) === Number(id));
   await fetchProtegido(`${API_BASE}/notificacoes/${id}`, {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "LER" })
   });
+  // o aviso do abandono pede resposta (#78): o painel fecha e abre a tela dele, na Minha vida
+  if (aviso && aviso.regraChave === "ABANDONO_AVISO") { fecharPaineisLado(); abrirAvisoDoAbandonoCasca(); }
   await carregarPainelNotificacoes();
   await atualizarBadgeNotificacoes();
 }

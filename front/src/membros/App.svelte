@@ -18,7 +18,8 @@
     importar: () => import("./telas/Importar.svelte"), completar: () => import("./telas/Completar.svelte"),
     endereco: () => import("./telas/EnderecoMembro.svelte"),
     saidas: () => import("./telas/Saidas.svelte"), pedirPorAlguem: () => import("./telas/PedirPorAlguem.svelte"),
-    pedidas: () => import("./telas/PedidasPelaSecretaria.svelte"), cartaDaSaida: () => import("./telas/CartaDaSaida.svelte")
+    pedidas: () => import("./telas/PedidasPelaSecretaria.svelte"), cartaDaSaida: () => import("./telas/CartaDaSaida.svelte"),
+    abandono: () => import("./telas/Abandono.svelte"), casoAbandono: () => import("./telas/CasoAbandono.svelte"), reuniaoCamara: () => import("./telas/ReuniaoCamara.svelte")
   };
   onMount(() => {
     // logo depois do painel: a lista e a ficha (as próximas telas de quase todo mundo) já ficam no aparelho
@@ -62,6 +63,9 @@
       case "pedirPorAlguem": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: "Pedir a carta por alguém" }); titulo = "Pedir a carta por alguém"; break;
       case "pedidas": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: "Pedidas pela secretaria" }); titulo = "Pedidas pela secretaria"; break;
       case "cartaDaSaida": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: nomeDaTela || "A carta" }); titulo = nomeDaTela ? `A carta de ${nomeDaTela.split(" ")[0]}` : "A carta"; break;
+      case "abandono": partes.push({ rotulo: "Abandono" }); titulo = "Abandono"; break;
+      case "casoAbandono": partes.push(m("Abandono", { tela: "abandono" }), { rotulo: nomeDaTela || "O caso" }); titulo = nomeDaTela || "Abandono"; break;
+      case "reuniaoCamara": partes.push(m("Abandono", { tela: "abandono" }), { rotulo: "A reunião da Câmara" }); titulo = "A reunião da Câmara"; break;
       case "repetidas": partes.push({ rotulo: "Fichas repetidas" }); titulo = "Fichas repetidas"; break;
       case "juntar": partes.push(m("Fichas repetidas", { tela: "repetidas", aba: "parecidas" }), { rotulo: nomeDaTela || "Juntar" }); titulo = "Juntar fichas"; break;
       case "sugestoes": partes.push({ rotulo: "Sugestões de alteração" }); titulo = "Sugestões"; break;
@@ -118,6 +122,9 @@
       {:else if nav.rota.tela === "pedidas"}{#await telas.pedidas()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "pedirPorAlguem"}{@const r = nav.rota}{#await telas.pedirPorAlguem()}{@render esperando()}{:then m}<m.default membroId={r.membroId} celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "cartaDaSaida"}{@const r = nav.rota}{#await telas.cartaDaSaida()}{@render esperando()}{:then m}<m.default id={r.id} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "abandono"}{#await telas.abandono()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "reuniaoCamara"}{#await telas.reuniaoCamara()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "casoAbandono"}{@const r = nav.rota}{#await telas.casoAbandono()}{@render esperando()}{:then m}<m.default id={r.id} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "carteirinhas"}{@const r = nav.rota}{#await telas.carteirinhas()}{@render esperando()}{:then m}<m.default congregacaoId={r.congregacaoId} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "editor"}{@const r = nav.rota}{#await telas.editor()}{@render esperando()}{:then m}<m.default modeloId={r.modeloId} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {/if}

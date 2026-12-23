@@ -55,6 +55,14 @@ export async function montarMinhaVida(alvo: HTMLElement, p: Ponte, parte?: strin
     minhaVida = mount(PedirCarta, { target: alvo });
     return;
   }
+  // o aviso dos 15 dias do abandono (r29-abandono), aberto pelo sino: a tela inteira, como o pedido da carta, que ele também abre
+  if (parte === "aviso") {
+    const { default: AvisoAbandono } = await import("./membros/minha-vida/AvisoAbandono.svelte");
+    if (meu !== pedidoMinhaVida) return;
+    if (minhaVida) void unmount(minhaVida);
+    minhaVida = mount(AvisoAbandono, { target: alvo, props: { abrirCarta: () => { void montarMinhaVida(alvo, p, "carta"); } } });
+    return;
+  }
   const { default: MinhaVida } = await import("./membros/minha-vida/MinhaVida.svelte");
   if (meu !== pedidoMinhaVida) return;   // outro pedido (ou a saída da página) chegou antes
   if (minhaVida) void unmount(minhaVida);

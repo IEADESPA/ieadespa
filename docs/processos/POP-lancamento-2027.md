@@ -13,10 +13,10 @@
 - **Controles (quem confere/aprova):** cada passo tem o seu "Confira"; os saldos passam pelo Conselho Fiscal; tudo o que se
   faz fica registrado, com quem fez e quando.
 - **Indicador:** quantas pessoas com cargo entraram até 05/01 e quantos repasses de janeiro têm recibo.
-- **Última revisão:** 22/12/2026.
+- **Última revisão:** 23/12/2026.
 
 Os nomes dos exemplos são inventados. "A Geral" é quem tem o acesso da Secretaria Geral. "O suporte" é quem cuida do
-sistema (a conversa principal, com o responsável).
+sistema (a conversa principal, com o responsável). **"(a confirmar)"** marca o que o responsável ainda não respondeu.
 
 **Em dezembro, quem faz o Financeiro é o Secretário Geral**, com o acesso de Finanças que se confere em 28/12. O Tesoureiro Geral de 2027
 ainda não entra: em 28/12 ele nem está no sistema, e o cargo dele só começa em 01/01.
@@ -42,30 +42,71 @@ ainda não entra: em 28/12 ele nem está no sistema, e o cargo dele só começa 
 | O Presidente e o Secretário Geral | Saem e entram de novo, com a senha e a chave do aparelho | Os dois veem Membros, Finanças e Estrutura | **Pare** e chame o suporte: sem os dois, não há importação |
 | O Presidente | Em **Permissões**, olha até quando vale o acesso dos dois | Nenhum dos dois acaba em 31/12/2026 | Um acerta o acesso do outro, hoje |
 | A Geral | Em **Estrutura › Áreas e números**, confere as congregações, e abre a que faltar | A lista está completa, com os nomes certos | Abrir uma congregação faz todos os outros entrarem de novo: é normal. Avise o suporte: ela só recebe saldo depois da próxima atualização do sistema (#257) |
-| Quem tem a planilha | Confere a planilha no próprio computador, com o suporte | Todos os nomes de congregação são reconhecidos | Corrija a planilha antes do dia 30 |
+| Quem tem a planilha | Exporta a planilha do sistema pago, **depois** de conferidas as congregações. Daí em diante, ninguém muda mais nada no sistema pago | A data do arquivo é a de hoje | Alguém mudou algo depois: exporte de novo e refaça as duas linhas de baixo |
+| Quem tem a planilha | Confere a planilha no próprio computador, com o suporte (veja "A conferência da planilha") | Todos os nomes de congregação são reconhecidos, e poucas pessoas perdem algum dado | Corrija a planilha antes do dia 30 |
+| A Geral | Faz a **prévia de verdade** em **Membros › Importar do sistema pago**, **sem confirmar**, anota os números e toca em **Descartar a prévia** | Os números batem com os da conferência. A prévia não cria ficha | **Pare** se o total for outro ou se aparecer um dos avisos de "Pare, sem confirmar" (30/12) |
+| O suporte | Olha, na produção, as telas Importar, Completar o arrolamento e a ficha | As três abrem e mostram o esperado | Conserta antes do dia 30, ou escreve o contorno aqui |
 | O Secretário Geral | Em **Finanças › Blocos de recibo**, cadastra o lote da gráfica e marca a chegada | Os blocos aparecem em **Os lotes** | Faixa errada: **Desfazer a chegada** e marcar de novo |
+
+**O sistema pago continua contratado** até a importação dar certo e a primeira semana passar. Fica só para consulta: é o único lugar
+para conferir uma ficha. Quem chegar à igreja depois da exportação se cadastra no sistema novo, depois da importação.
+
+### A conferência da planilha
+
+Ela roda no computador de quem tem a planilha. Não usa internet nem o banco, e não mostra nome, CPF, celular nem e-mail de ninguém.
+
+1. A Geral copia, de **Estrutura › Áreas e números**, só as congregações **ativas**. O suporte põe num arquivo de texto, um nome por
+   linha, sem o "IEADESPA - ".
+2. O suporte roda, na pasta do sistema: `node tools/ensaio-importacao/conferir-planilha.js planilha.csv congregacoes.txt`.
+3. **Leiam juntos o resultado:**
+   - **o total** de pessoas, quantas entram e quantas ficam de fora, com o motivo;
+   - **as congregações que não estão na lista.** A tela da importação só diz quantas são; é aqui que aparece **qual** é;
+   - **o dado que se perde.** Quem tem a data, o celular ou o CPF escrito de um jeito que o sistema não lê entra **sem esse dado**, e a
+     tela da importação não diz quantos são. Exemplos: "05/03/80" (o ano com dois números), "98888-7777" (sem o DDD) e
+     "9,19889E+10" (o Excel estragou o número).
+4. Muita gente no mesmo motivo quer dizer coluna errada ou planilha estragada pelo Excel: exporte de novo e confira outra vez. Quantas
+   pessoas por motivo ainda se aceitam: **(a confirmar)**, com o resultado na mão.
+5. A planilha tem dado pessoal: não vai por e-mail nem por conversa. Os dois arquivos ficam só nesse computador.
+
+A conferência não vê o que já está no sistema. Por isso a prévia pode deixar algumas pessoas a mais de fora: as que já têm ficha.
 
 ## 29/12, terça-feira: folga para acertar
 
 - Resolva o que ficou de ontem. Não deixe congregação nova, nome de congregação nem planilha para o dia 30.
 - Combine com o Conselho Fiscal a conferência dos saldos em 02/01, com o aparelho de cada um na mão.
-- **Vai ou não vai:** à noite, o Presidente decide. **Só vai** se os dois da Geral entram, a planilha está conferida e a lista
-  de congregações está completa. Se faltar um desses, a importação passa para o dia 31.
+- **Vai ou não vai:** à noite, o Presidente decide. **Só vai** se os dois da Geral entram, a planilha está conferida, a prévia
+  de 28/12 bateu e a lista de congregações está completa. Se faltar um desses, a importação passa para o dia 31.
 
 ## 30/12, quarta-feira: a importação e os cargos
 
+**Antes de começar, três combinados para o dia:**
+
+- **Não se abre nem se muda congregação hoje.** Isso faz todos os outros saírem do sistema, até quem está importando. Faltou uma?
+  Quem é dela fica de fora e se cadastra depois.
+- **O suporte não publica nada durante a importação:** nenhum push na `main`, nem de documento. Publicar pode interromper a
+  importação no meio.
+- **Enquanto a importação roda, ninguém mais usa o sistema.** O que for gravado nessa hora espera ou falha.
+
 ### De manhã: a importação
 
-1. **O suporte anota a hora** (é o ponto de volta) e confirma que a cópia do banco está feita. Não comece sem isso.
-2. A Geral abre **Membros › Importar do sistema pago** e escolhe a planilha. Aparece a prévia; nada foi gravado ainda.
-3. **Confira a prévia:** o total é o da planilha? As linhas que ficam de fora têm motivo que faz sentido?
-4. Confirme. O sistema pede a chave do aparelho. **Não feche a tela** até terminar.
+1. **O suporte anota a hora** (é o ponto de volta) e confirma que a cópia do banco está feita. Não comece sem isso. Depois da cópia,
+   aumenta o banco, **só hoje**; o preço ele diz ao responsável antes. O sistema falha por instantes na troca: espere o suporte avisar.
+2. A Geral abre **Membros › Importar do sistema pago**, escolhe a mesma planilha de 28/12 e toca em **Conferir os números**. Aparece a
+   prévia; nenhuma ficha foi criada ainda.
+3. **Confira a prévia:** os números são os de 28/12? As linhas que ficam de fora têm motivo que faz sentido?
+4. Marque **Conferi os números** e toque em **Confirmar e trazer as fichas** (o botão diz quantas). O sistema pede a chave do aparelho. **Não feche a tela** até terminar.
 5. **Confira:** o número de importados; depois, abra três pessoas conhecidas em **Membros › Pessoas** e veja o nome, a
    congregação e o nascimento.
+6. Toque em **Baixar a lista do que aconteceu (sem CPF)** e guarde: é a lista de quem ficou de fora.
+7. O suporte faz uma **segunda cópia do banco**, antes do primeiro cargo **(a confirmar)**. Se o erro for só nos cargos, volta-se a
+   ela, sem importar de novo. Depois, põe o banco de volta no tamanho de antes.
 
 **Pare, sem confirmar, se:**
 
 - a prévia avisar sobre a "maior matrícula do sistema";
+- a prévia avisar que uma matrícula está **"muito acima das outras"**. Quase sempre é um número digitado errado no sistema pago. Se
+  entrar assim, **todo cadastro novo continua a partir dela, para sempre**. Exemplo: a última é a 6.120 e uma pessoa está com a 61.200;
+  o próximo membro receberia a 61.201. Confira a linha que o aviso mostra, corrija na planilha e faça a prévia de novo;
 - o total for diferente do da planilha, ou muita gente ficar de fora pelo mesmo motivo.
 
 **Pare e chame o suporte se, depois de confirmar:**
@@ -74,7 +115,28 @@ ainda não entra: em 28/12 ele nem está no sistema, e o cargo dele só começa 
   **Continuar a importação**: ela segue de onde parou;
 - as três pessoas estiverem com dados trocados. **Não ponha nenhum cargo:** é o caso de voltar (veja "Quando voltar atrás").
 
+**Os botões da tela, e quem decide:**
+
+| O botão | O que ele faz | Pode tocar? |
+| --- | --- | --- |
+| **Descartar a prévia** | Tira a planilha do sistema. Nenhuma ficha foi criada | Sim. Depois, escolha o arquivo de novo |
+| **Continuar a importação** | Segue de onde parou. Ninguém entra duas vezes | Sim, até três vezes |
+| **Deixar essas linhas de fora e continuar** | Aparece quando o sistema recusa 5 linhas seguidas. As pessoas da lista na tela ficam de fora, e o resto segue | **Só com o suporte.** Anote as linhas antes. Se as seguintes também não entrarem, pare |
+| **Descartar a importação** | Aparece só quando ninguém entrou ainda. Tira a planilha e volta ao começo | **Só com o suporte** |
+
 A importação é **uma vez só**. Depois dela, gente nova se cadastra em **Membros › Cadastrar**.
+
+**Quem ficou de fora** está na lista que você baixou, com a linha, o nome e o motivo. A congregação se vê na planilha. A lista no sistema
+se apaga sozinha em 90 dias.
+
+| Quem | Quem cadastra, e quando |
+| --- | --- |
+| Quem vai ter cargo em 01/01 | A Geral, hoje à tarde, **antes** de pôr no cargo **(a confirmar)** |
+| Os outros | A secretaria da congregação, a partir de 01/01, quando ela tem o acesso **(a confirmar)** |
+| "A matrícula já é de uma ficha do sistema" | Ninguém cadastra de novo antes de abrir essa ficha. Se for a mesma pessoa, complete a ficha. Se for outra, cadastre: a pessoa recebe um número novo |
+| O mesmo nome de outra pessoa | Confira se é a mesma. Se não for, corrija o nome (o nome completo não repete) e cadastre |
+
+No cadastro, escreva a **data de entrada verdadeira**, a do sistema pago: é dela que se contam os 90 dias para ter cargo.
 
 ### À tarde: os cargos, nesta ordem para cada pessoa
 
@@ -157,7 +219,8 @@ entrada no aparelho que a pessoa vai usar.
 
 Quem não tem celular aceita o termo na secretaria, em **Estrutura › Termos de posse › Aceite no balcão**.
 
-O suporte liga o "Quero me cadastrar" do site, se a importação terminou sem pendência (#100).
+O suporte liga **hoje** o "Quero me cadastrar" do site, se a importação terminou sem pendência (#100). Não se liga antes: quem cuida da
+fila de cadastros só tem o acesso a partir de hoje. Até lá, a página do site diz que o cadastro abre em breve.
 
 | Apareceu | O que fazer |
 | --- | --- |
@@ -197,6 +260,7 @@ O suporte liga o "Quero me cadastrar" do site, se a importação terminou sem pe
 - **Quem não entrou:** a Geral vê os termos ainda não aceitos em **Estrutura › Termos de posse** e procura cada pessoa. A senha
   provisória gerada em 30/12 vence em 06/01.
 - **O Presidente decide** quais congregações começam na semana seguinte.
+- **O sistema pago:** só se encerra o contrato depois desta conferência, com a importação certa e a primeira semana passada.
 
 ## Quando voltar atrás
 

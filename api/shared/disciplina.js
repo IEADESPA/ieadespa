@@ -41,6 +41,23 @@ const CARENCIA_SQL = `(CEIRecusouEm IS NULL AND Status = 'JULGADO' AND Resultado
 // MembroReferencia na consulta de quem chama; as colunas do processo ficam sem alias, como no CONDICAO_SQL_ATIVO.
 const foraDaReadmissao = (m) => `NOT (ISNULL(Resultado, '') = 'EXCLUSAO' AND ISNULL(DataConclusao, '99991231') < ISNULL(${m}.DataAdmissao, '19000101'))`;
 
+// O que conta como disciplina na CARTA DE RECOMENDAÇÃO (#241), o único ponto desta escolha: o processo ainda não julgado também conta (resposta do responsável de
+// 26/11/2026, confirmada em 22/12/2026), e a carta diz "Observação". Só a carta usa esta lista.
+const STATUS_DO_PROCESSO_NA_CARTA = ["EM_ANDAMENTO", "AFASTAMENTO_CAUTELAR", "JULGADO"];
+
+// A pessoa de alias `m` (MembroReferencia) está sob disciplina agora, para a carta? A mesma pergunta do membrosSobDisciplina, para uma pessoa só, dentro da consulta
+// de quem chama.
+const SOB_DISCIPLINA_SQL = (m) => `CASE WHEN EXISTS (SELECT 1 FROM ProcessosDisciplinares LEFT JOIN TiposPenalidade tp ON tp.PenalidadeId = ProcessosDisciplinares.PenalidadeId
+  WHERE ProcessosDisciplinares.MembroId = ${m}.MembroId AND ProcessosDisciplinares.Status IN ('${STATUS_DO_PROCESSO_NA_CARTA.join("', '")}') AND ${CONDICAO_SQL_ATIVO} AND ${foraDaReadmissao(m)}) THEN 1 ELSE 0 END`;
+
+// A pessoa de alias `m` foi excluída (a exclusão julgada que já produz efeito)? A votada pelo TER só vale depois da homologação do CEI (HomologadoPeloCEI = 0 é a
+// pendente; NULL, a que não passa por ele), e a de antes da readmissão já não conta. Com recurso, o processo está EM_RECURSO e a exclusão não vale.
+const EXCLUIDO_SQL = (m) => `CASE WHEN EXISTS (SELECT 1 FROM ProcessosDisciplinares WHERE ProcessosDisciplinares.MembroId = ${m}.MembroId
+  AND ProcessosDisciplinares.Status = 'JULGADO' AND Resultado = 'EXCLUSAO' AND CEIRecusouEm IS NULL AND ISNULL(HomologadoPeloCEI, 1) = 1 AND ${foraDaReadmissao(m)}) THEN 1 ELSE 0 END`;
+
+// As colunas que a regra da carta lê (shared/cartaSituacao.js), para a consulta de quem chama; nenhuma sai na resposta (comSituacaoDaCarta)
+const COLUNAS_DA_CARTA = (m) => `${m}.Status AS statusNoRol, ${SOB_DISCIPLINA_SQL(m)} AS sobDisciplina, ${EXCLUIDO_SQL(m)} AS excluido`;
+
 async function membrosSobDisciplina(pool) {
   const result = await pool.request().query(
     `SELECT DISTINCT ProcessosDisciplinares.MembroId AS MembroId
@@ -69,4 +86,4 @@ async function membrosSobDisciplinaDesde(pool) {
   return new Map(result.recordset.map(r => [r.MembroId, r.Desde]));
 }
 
-module.exports = { CONDICAO_SQL_ATIVO, CARENCIA_SQL, foraDaReadmissao, membrosSobDisciplina, membrosSobDisciplinaDesde };
+module.exports = { CONDICAO_SQL_ATIVO, CARENCIA_SQL, SOB_DISCIPLINA_SQL, COLUNAS_DA_CARTA, STATUS_DO_PROCESSO_NA_CARTA, foraDaReadmissao, membrosSobDisciplina, membrosSobDisciplinaDesde };

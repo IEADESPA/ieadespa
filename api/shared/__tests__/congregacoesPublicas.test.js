@@ -1,12 +1,13 @@
 // F2 (FASE 10, Estrutura) — a lista de congregações do site (api/CongregacoesPublico e o hash da agenda pública) lê os horários da AGENDA (a mesma fonte
 // da tela dos cultos e da ficha); sem agenda mandada para a igreja, o texto antigo dela continua; se a agenda falhar, o site não cai (o texto antigo).
 jest.mock("../estruturaAgendaDb", () => ({ agendaDasIgrejas: jest.fn() }));
+jest.mock("../quemTemOCargo", () => ({ dirigentesDeHoje: jest.fn(async () => new Map()) }));   // o dirigente (#238): cargosNasListas.test.js
 const { criarPoolFalso } = require("./testUtils");
 const agendaDb = require("../estruturaAgendaDb");
 const publicas = require("../congregacoesPublicas");
 
 const linha = (extra) => ({ congregacaoId: 1, nome: "Sede", slug: "sede", numero: 1, endereco: "Rua Um, 1", bairro: "Centro", cidade: "Parauapebas", estado: "PA", cep: null,
-  notaEndereco: null, horarios: "texto antigo da Sede", mapsUrl: null, lat: null, lng: null, googleMapsPlaceQuery: null, fundacaoAno: null, dirigenteAtual: "Pr. Abel", ...extra });
+  notaEndereco: null, horarios: "texto antigo da Sede", mapsUrl: null, lat: null, lng: null, googleMapsPlaceQuery: null, fundacaoAno: null, ...extra });
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -26,6 +27,18 @@ test("a agenda fora do ar (ou a migração ainda não rodou): o site continua co
   const { pool } = criarPoolFalso([[linha()]]);
   const lista = await publicas.listar(pool, { hoje: "2026-12-02" });
   expect(lista[0].horarios).toBe("texto antigo da Sede");
+  expect(erro).toHaveBeenCalled();
+  erro.mockRestore();
+});
+
+test("a consulta do dirigente falhou: o site continua, só sem o nome do dirigente (portão do PR #252)", async () => {
+  agendaDb.agendaDasIgrejas.mockResolvedValue(new Map());
+  require("../quemTemOCargo").dirigentesDeHoje.mockRejectedValueOnce(new Error("Timeout"));
+  const erro = jest.spyOn(console, "error").mockImplementation(() => {});
+  const { pool } = criarPoolFalso([[linha()]]);
+  const lista = await publicas.listar(pool, { hoje: "2026-12-02" });
+  expect(lista).toHaveLength(1);
+  expect(lista[0]).toMatchObject({ nome: "Sede", dirigenteAtual: null, horarios: "texto antigo da Sede" });
   expect(erro).toHaveBeenCalled();
   erro.mockRestore();
 });

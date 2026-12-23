@@ -751,11 +751,30 @@ describe("GestaoCartas", () => {
   ];
   const cartaDe = { 1: { Tipo: "RECOMENDACAO", Status: "SOLICITADA", MembroId: 10 }, 2: { Tipo: "RECOMENDACAO", Status: "SOLICITADA", MembroId: 20 } };
   test("lista: o dirigente vê só as cartas da sua congregação; o geral vê todas", async () => {
+    quando(/SELECT CongregacaoId, Nome FROM Congregacoes/, [{ CongregacaoId: 1, Nome: "Central" }]);
     quando(/FROM CartasTransito c\s+JOIN MembroReferencia m ON m\.MembroId = c\.MembroId\s+LEFT JOIN Congregacoes cg/, cartasNoBanco);
     const local = await chamar(hCartas, { token: LOCAL() });
     expect(local.body.map((c) => c.cartaId)).toEqual([1]);
     expect(local.body[0]).not.toHaveProperty("extensaoNome");
     expect((await chamar(hCartas, { token: GERAL() })).body.map((c) => c.cartaId)).toEqual([1, 2, 3]);
+  });
+  test("lista: da Recomendação vai só que foi tirada e o dia; o papel, para quem tem \"disciplina\" no escopo da pessoa", async () => {
+    quando(/SELECT CongregacaoId, Nome FROM Congregacoes/, [{ CongregacaoId: 1, Nome: "Central" }]);
+    quando(/FROM CartasTransito c\s+JOIN MembroReferencia m/, [
+      { cartaId: 5, membroId: 10, nome: "Ana", congregacao: "Central", tipo: "RECOMENDACAO", status: "EMITIDA", dataPedido: "2026-12-22", dataEmissao: "2026-12-22", dataValidade: "2027-01-21", extensaoNome: null,
+        situacaoMembro: "SEM_COMUNHAO", destino: "Texto livre", motivoSaida: "Texto livre", declaracaoCiencia: "Eu, Ana", statusMembro: "ATIVO" }]);
+    const so = (await chamar(hCartas, { token: LOCAL() })).body[0];
+    expect(so).toEqual({ cartaId: 5, membroId: 10, nome: "Ana", congregacao: "Central", tipo: "RECOMENDACAO", status: "EMITIDA", dataPedido: "2026-12-22", dataEmissao: "2026-12-22", dataValidade: "2027-01-21", papel: false });
+    expect((await chamar(hCartas, { token: LOCAL(["pessoas", "disciplina"]) })).body[0]).toEqual({ ...so, papel: true });
+  });
+  test("lista: com limite, e o escopo filtra no banco antes dele", async () => {
+    quando(/SELECT CongregacaoId, Nome FROM Congregacoes/, [{ CongregacaoId: 1, Nome: "Central" }]);
+    await chamar(hCartas, { token: LOCAL() });
+    const consulta = rodou(/FROM CartasTransito c/)[0];
+    expect(consulta.sql).toMatch(/SELECT TOP \(200\) c\.CartaId[\s\S]*WHERE \(\(m\.CongregacaoId IN[\s\S]*ORDER BY c\.CartaId DESC/);
+    expect(consulta.inputs.escopoIds0).toBe("[1]");
+    await chamar(hCartas, { token: GERAL() });
+    expect(rodou(/FROM CartasTransito c/)[1].sql).not.toMatch(/WHERE/);
   });
   describe.each([["emitir", /UPDATE CartasTransito SET Status = 'EMITIDA'/], ["cancelar", /UPDATE CartasTransito SET Status = 'CANCELADA'/]])("%s", (acao, padraoUpdate) => {
     const agir = (cartaId, token = LOCAL()) => chamar(hCartas, { metodo: "POST", token, ligado: { acao }, corpo: { cartaId } });

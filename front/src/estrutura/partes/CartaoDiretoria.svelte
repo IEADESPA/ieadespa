@@ -33,7 +33,7 @@
   {/snippet}
   <ul class="linhas" class:cel={celular}>
     {#each diretoria.linhas as l (l.cargoId + "-" + l.posicao)}
-      <li class:vago={l.vago}>
+      <li class:vago={l.vago} class:tira={!!ontirar && l.podeTirar}>
         {#if l.vago}
           <span class="ic-vago" aria-hidden="true"><Icone nome="maleta" tam={17} traco={2} /></span>
           <span class="txt"><strong>{l.rotulo}</strong><small>{l.vagoDesde ? `vago desde ${dataCurta(l.vagoDesde)}` : "vago"}{l.quemSaiu && !semQuem ? ` · ${artigo(l.quemSaiu)} ${l.quemSaiu} saiu` : ""}</small>{@render proximo(l)}</span>
@@ -67,7 +67,9 @@
   .tirar:hover { color: #B91C1C; text-decoration: underline; }
   .tirar:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; border-radius: 4px; }
   .cel .tirar { min-height: 44px; min-width: 44px; text-align: right; }
-  .prox { display: flex; align-items: center; gap: 10px; }
-  .prox small { min-width: 0; overflow-wrap: anywhere; }
+  .cel .prox .tirar { text-align: left; }
+  .prox { display: flex; flex-direction: column; align-items: flex-start; }
+  /* quem pode tirar confere o nome: ele quebra em vez de cortar */
+  .tira .txt strong { white-space: normal; overflow-wrap: anywhere; }
   .nota { font-size: 12.5px; color: var(--sv-suave); line-height: 1.4; margin: 0; }
 </style>

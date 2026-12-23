@@ -139,8 +139,8 @@
   .pergunta { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; border: 1.5px solid #FFB800; background: #FFF8E1; }
   .pergunta p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--sv-texto); overflow-wrap: anywhere; }
   .pergunta strong { color: var(--sv-titulo); }
-  .botoes { display: flex; gap: 10px; }
-  .celular .botoes { flex-direction: column; }
+  .botoes { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+  .celular .botoes { grid-template-columns: minmax(0, 1fr); }
   .erro { margin: 0; font-size: 13px; font-weight: 600; color: #B91C1C; }
   @media (max-width: 1100px) { .dois { grid-template-columns: minmax(0, 1fr); } }
 </style>

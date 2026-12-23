@@ -18,7 +18,7 @@
     importar: () => import("./telas/Importar.svelte"), completar: () => import("./telas/Completar.svelte"),
     endereco: () => import("./telas/EnderecoMembro.svelte"),
     saidas: () => import("./telas/Saidas.svelte"), pedirPorAlguem: () => import("./telas/PedirPorAlguem.svelte"),
-    pedidas: () => import("./telas/PedidasPelaSecretaria.svelte"), cartaDaSaida: () => import("./telas/CartaDaSaida.svelte"),
+    pedidas: () => import("./telas/CartasPedidas.svelte"), cartaDaSaida: () => import("./telas/CartaDaSaida.svelte"),
     abandono: () => import("./telas/Abandono.svelte"), casoAbandono: () => import("./telas/CasoAbandono.svelte"), reuniaoCamara: () => import("./telas/ReuniaoCamara.svelte"),
     falecimento: () => import("./telas/Falecimento.svelte"), falecido: () => import("./telas/Falecido.svelte"), cargosVagos: () => import("./telas/CargosVagos.svelte"),
     guardado: () => import("./telas/Guardado.svelte"), quemSaiu: () => import("./telas/QuemSaiu.svelte"), volta: () => import("./telas/Volta.svelte")

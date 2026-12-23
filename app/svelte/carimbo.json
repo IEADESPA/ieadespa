@@ -1,5 +1,5 @@
 {
-  "fonte": "d0149251259dc1abacbca85b82e569db4a3267cb996737c9e6e14f2f8682f3fb",
+  "fonte": "4ffc2b3aca7ecbfb36e83ba0b24e0065694ed7ba7a658ce4dff155362bb26e69",
   "arquivos": {
     "Abandono-CvOsoNIA.js": "33079ebbf1216ed8810cad67c896ca523d14767ac5de05718efb81f65dedbab9",
     "AvisoAbandono-C29hv_rB.js": "d4e30e77e2fe1aabf4be5b1feabd8eaf85fcc05e087c5fff9798a06bbbf3ad4f",
@@ -12,6 +12,7 @@
     "CartaDaSaida-lw8x_90w.js": "7f9deed6334310122b5b79af29ab1e073ef8bf510b08c0c46b3e121348f91c79",
     "CartaNoCelular-D-g6849d.js": "5747000e5872bb4016dd97d955ec772229a2a82ca14c4af0e15211927ffe5984",
     "CartaoDoCaso-CaGIV0V2.js": "7a8a676542c7c35222766f95c0f9979a48e1b42b61bb79b9b178ea0b23cc641b",
+    "CartasPedidas-B1HH9KP1.js": "782c8fe5ae3dfeffb3237efe6587b8566d2907cb781f3447cb27d5c74e019ea2",
     "Carteirinhas-CQJ9AMJf.js": "b72f45b1974f2d557128442683a8da83f93f636b3f7de2dbe409bf5e6d6a0a9e",
     "CasoAbandono-Dp_JR6E5.js": "8a271174053bbce9f0ce428316ee879ec3ec93f12300fdb6455bbaa9f10e650f",
     "Completar-B1CTOl3O.js": "2971e497d85b8810664e70a600c24ddab931c4277daccf44e384cc3860fc770c",
@@ -32,7 +33,6 @@
     "MinhasContribuicoes-BLbbfbRk.js": "8e31623592bc0f2d63ec51272b51477d4c8f59f12912a064a7871e38362ab00e",
     "OQueAcontece-Bi4C62Dy.js": "ce5aaa0e6021e817ce07a572a72bf2f84a844b0b2e5f39830257a7ddd61057a6",
     "Passo-DZBCgMdh.js": "9a389c428996223e98c7aa2ebbce0e4a47d2a4dc67e59b3f719346351d0ab3eb",
-    "PedidasPelaSecretaria-Bys6r-Ff.js": "31ea7b0607ee77293545a611fe20e0b96210146819c9a61d37ebd30e5e60c58c",
     "PedirCarta-DATa6zRV.js": "3d03205309af3f8dcb54eec67ac676e235333a7bf1963dfe20d8133cf2f05824",
     "PedirPorAlguem-Kz2V-fMv.js": "1cc723fd52fcdee932e4a85e270058cdac39b358ae4fa8b3d7da585dfd3b1936",
     "PessoaNoAlto-CLVjeOyx.js": "e80b956ce5a477db6726b0ada202261c8a38e94630e0a9b5493780b73d4456ce",
@@ -53,8 +53,8 @@
     "estrutura.js": "1c4ee0bac1a806b3e16e10c630bba30cace45f52afbbbc7e4d03a0f25b999eed",
     "financeiro.js": "02cf7f585e2758e416f3523cc3ca0bf653b66877252618d43249d2f67f2ec895",
     "imprimir-g6CYQys_.js": "9ad598d9bf13b60b7eaa1cdd87d62e53bfeacbc9bca4b3ab801f78af18a92739",
-    "membros.js": "0ff0eea777453771d2a57c7254f98a0bd2f2c2cccd22e490f87401f66b83acff",
-    "telas.css": "dd5067048b348a900bbe9dd693ed8ed78cd042a634a8657fdf5c15b9940b2378",
+    "membros.js": "4583bedc3cbfee422449fdcac72e13713c6dc84e478bc73083a149d2f503defb",
+    "telas.css": "370eb63ba9ca29eb33491591dbfa979ab9ad7348878e14dfaf99749e5cbe3c18",
     "tipos-Bzmr7GoI.js": "8df21ecd75a6cebd243a18eda7b35cebec34e9e686fee0fddd260798a8b6e47a"
   }
 }

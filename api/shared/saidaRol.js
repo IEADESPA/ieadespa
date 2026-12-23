@@ -23,7 +23,7 @@ const credencialDb = require("./credencialDb");
 const saidaMembro = require("./saidaMembro");
 const saidaRolDb = require("./saidaRolDb");
 const { ROTULO_CARGO } = require("./escada");
-const { arquivarPelaCarta } = require("./abandonoDb");
+const { arquivarPelaSaida } = require("./abandonoDb");
 
 const MOTIVO = "CARTA_MUDANCA";
 const SAIU_DO_ROL = ["DESLIGADO", "FALECIDO"];
@@ -208,7 +208,7 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
       if (ultimo) ultimoAdministrador = true;
       await rq().input("m", sql.Int, id)
         .query(`UPDATE CartasTransito SET Status = N'CANCELADA' WHERE MembroId = @m AND Tipo = N'MUDANCA' AND Status IN (N'SOLICITADA', N'CONFIRMADA', N'EMITIDA')`);
-      await arquivarPelaCarta(rq, { membroId: id, dia, por: p.titular && !secretaria ? null : quemPediu });
+      await arquivarPelaSaida(rq, { membroId: id, dia, por: p.titular && !secretaria ? null : quemPediu, motivo: "CARTA" });
       await vacancia.encerrarVinculos(executor, sql, id, MOTIVO);
       const upd = await rq().input("m", sql.Int, id).input("dia", sql.Date, dia).input("motivo", sql.NVarChar(200), MOTIVO)
         .query(`UPDATE MembroReferencia SET Status = N'DESLIGADO', SituacaoMembro = N'SEM_COMUNHAO', DataSaida = @dia, MotivoSaida = @motivo

@@ -4,7 +4,7 @@ jest.mock("../db", () => ({ getPool: async () => ({}), sql: new Proxy({}, { get:
 jest.mock("../dataBrasilia", () => ({ ...jest.requireActual("../dataBrasilia"), hojeBrasilia: () => "2026-12-23" }));
 jest.mock("../escopoRotas", () => ({ ...jest.requireActual("../escopoRotas"), pessoaAlcancavel: jest.fn() }));
 jest.mock("../abandonoDb", () => ({ lerPainel: jest.fn(), lerCaso: jest.fn(), lerPrevia: jest.fn(), pedir: jest.fn(), conferir: jest.fn(), devolver: jest.fn(), arquivar: jest.fn(),
-  registrarReuniao: jest.fn(), lerAvisoDaPessoa: jest.fn(), responder: jest.fn(), arquivarPelaCarta: jest.fn() }));
+  registrarReuniao: jest.fn(), lerAvisoDaPessoa: jest.fn(), responder: jest.fn(), lerCargos: jest.fn(), arquivarPelaSaida: jest.fn() }));
 jest.mock("../saidaRolDb", () => ({ ...jest.requireActual("../saidaRolDb"), lerDirigente: jest.fn(async () => ({ membroId: 9, nome: "Pr. Abel Nogueira" })) }));
 jest.mock("../notificacoes", () => ({ criarNotificacao: jest.fn(async () => ({ criada: true, notificacaoId: 3 })), marcarEmailEnviado: jest.fn(async () => undefined) }));
 jest.mock("../notificacaoEmail", () => ({ enviarEmailNotificacao: jest.fn(async () => true) }));

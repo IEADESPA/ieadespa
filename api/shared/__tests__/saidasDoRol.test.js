@@ -45,7 +45,7 @@ const LINHAS = [
   linha({ MembroId: 2317, Nome: "Carlos Moreira", SaidaId: 11, PedidoComo: "PROPRIO", Conteudo: CONTEUDO, Filhos: 2 }),
   linha({ MembroId: 30641, Nome: "Beatriz Moreira", SaidaId: 12, PedidoComo: "RESPONSAVEL", JuntoComSaidaId: 11, PaiPedidoComo: "PROPRIO", SexoDoPai: "M", Nascimento: "2011-03-01", Conteudo: CONTEUDO }),
   linha({ MembroId: 1208, Nome: "Maria José Cardoso", SaidaId: 9, PedidoComo: "SECRETARIA", Conteudo: CONTEUDO.replace("true", "false") }),
-  linha({ MembroId: 1044, Nome: "José Ribeiro", Status: "FALECIDO", MotivoSaida: null, Dia: "2026-11-18" }),
+  linha({ MembroId: 1044, Nome: "José Ribeiro", Status: "FALECIDO", MotivoSaida: null, Dia: "2026-11-18", CargosSemCarta: '["Porteiro (Vila Nova)"]' }),
   linha({ MembroId: 900, Nome: "Gérson Lima", MotivoSaida: "ABANDONO_MATERIAL", Dia: "2026-11-10", Congregacao: "Monte Sião" })
 ];
 
@@ -130,7 +130,8 @@ describe("a lista do mês", () => {
       ["Beatriz Moreira", "junto com o pai", "15 anos", 12], ["Maria José Cardoso", "carta pedida pela secretaria", "não usa o aplicativo", 9],
       ["José Ribeiro", "faleceu", "a ficha fica guardada", null], ["Gérson Lima", "saiu do rol", "", null]]);
     expect(r.body.numeros).toEqual({ total: 5, aplicativo: 2, secretaria: 1, abandono: null, falecimento: 1 });
-    expect(r.body.vagos).toEqual([{ cargo: "Tesoureiro de Vila Nova", de: "Carlos Moreira", congregacao: "Vila Nova", dia: "2026-11-25" }]);
+    expect(r.body.vagos).toEqual([{ cargo: "Tesoureiro de Vila Nova", de: "Carlos Moreira", congregacao: "Vila Nova", dia: "2026-11-25" },
+      { cargo: "Porteiro (Vila Nova)", de: "José Ribeiro", congregacao: "Vila Nova", dia: "2026-11-18" }]);
     // as congregações de quem olha (o título da área e o filtro), só as do escopo
     expect(r.body.congregacoes).toEqual([{ nome: "Vila Nova", area: "Área 2" }]);
     expect(mockConsultas.find((c) => /m\.DataSaida/.test(c.texto)).inputs).toMatchObject({ ini: "2026-11-01", escopoIds0: "[1]" });

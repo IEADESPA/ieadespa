@@ -79,7 +79,10 @@ async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = n
   const linhas = escopo === "" ? [] : (await pedido.query(`
     SELECT m.MembroId, m.Nome, m.Sexo, m.Status, m.MotivoSaida, CONVERT(char(10), m.DataSaida, 23) AS Dia, CONVERT(char(10), m.DataNascimento, 23) AS Nascimento,
            c.Nome AS Congregacao, a.Nome AS Area, s.SaidaId, s.PedidoComo, s.JuntoComSaidaId, s.Conteudo, pai.PedidoComo AS PaiPedidoComo, mp.Sexo AS SexoDoPai,
-           (SELECT COUNT(*) FROM SaidasDoRol f WHERE f.JuntoComSaidaId = s.SaidaId) AS Filhos
+           (SELECT COUNT(*) FROM SaidasDoRol f WHERE f.JuntoComSaidaId = s.SaidaId) AS Filhos,
+           CASE m.Status WHEN N'FALECIDO' THEN (SELECT TOP 1 f.CargosNaSaida FROM Falecimentos f WHERE f.MembroId = m.MembroId ORDER BY f.FalecimentoId DESC)
+             ELSE (SELECT TOP 1 pa.CargosNaSaida FROM ProcedimentosAbandono pa WHERE pa.MembroId = m.MembroId AND pa.Status = N'HOMOLOGADO' AND pa.DataHomologacao = m.DataSaida
+                   ORDER BY pa.ProcedimentoId DESC) END AS CargosSemCarta
       FROM MembroReferencia m
       LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
       LEFT JOIN Areas a ON a.AreaId = c.AreaId
@@ -93,7 +96,9 @@ async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = n
   const itens = linhas.map((l) => {
     const temCarta = !!l.Conteudo && !cartaVencida(l.Dia, hoje);
     const conteudo = temCarta && l.PedidoComo !== "RESPONSAVEL" ? lerJson(l.Conteudo) : null;
-    for (const cargo of (conteudo && conteudo.historico && conteudo.historico.cargos) || []) if (cargo.ativo) vagos.push({ cargo: cargo.nome, de: l.Nome, congregacao: l.Congregacao, dia: l.Dia });
+    // quem saiu com a carta: os cargos da fotografia dela; sem carta (o falecimento e o abandono), os que o registro guardou
+    const cargos = conteudo ? ((conteudo.historico && conteudo.historico.cargos) || []).filter((c) => c.ativo).map((c) => c.nome) : lerJson(l.CargosSemCarta || "[]") || [];
+    for (const cargo of cargos) vagos.push({ cargo, de: l.Nome, congregacao: l.Congregacao, dia: l.Dia });
     return { membroId: l.MembroId, nome: l.Nome, sexo: l.Sexo || null, congregacao: l.Congregacao || null, area: l.Area || null, dia: l.Dia,
       ...comoSaiu(l, { disciplina: disciplina && auth.estaNoEscopo(visaoDisciplina, l.Congregacao) }),
       pelaSecretaria: (l.PaiPedidoComo || l.PedidoComo) === "SECRETARIA", cartaId: temCarta ? l.SaidaId : null };

@@ -7,12 +7,16 @@
 // GET  /api/saidas-do-rol/previa/{matricula}          -> o que vai acontecer (shared/saidaRol.js::lerPrevia), para quem age
 // GET  /api/saidas-do-rol/carta/{saidaId}[?formato=pdf] -> a carta (os textos e o QR, ou o PDF), nos 30 dias
 // POST /api/saidas-do-rol/pedir { membroId, destino, filhos } -> a saída na hora, com a carta para imprimir
+// GET  /api/saidas-do-rol/previa-falecimento/{matricula} -> o que vai acontecer ao registrar o falecimento, para quem age (r29-falecimento)
+// GET  /api/saidas-do-rol/falecido/{matricula}        -> a ficha guardada de quem faleceu
+// POST /api/saidas-do-rol/falecimento { membroId, data, informadoPor, viuvez } -> o registro; a certidão vai depois, por /api/anexos (tabela Falecimentos)
 // Permissão "pessoas" (ver, para as listas e a carta; agir, para a prévia e o pedido), no escopo de cada um: a congregação, a área ou a Geral. A pessoa de
 // fora do escopo e a que não existe dão a mesma resposta.
 const { getPool, sql } = require("../shared/db");
 const auth = require("../shared/auth");
 const saidaRol = require("../shared/saidaRol");
 const depois = require("../shared/saidaRolDepois");
+const falecimento = require("../shared/falecimentoDb");
 const secretaria = require("../shared/saidasSecretaria");
 const { cartaParaATela, pdfDaCarta, lerConteudo } = require("../shared/cartaEntrega");
 const { pessoaAlcancavel } = require("../shared/escopoRotas");
@@ -23,6 +27,7 @@ const { matriculaPorExtenso } = require("../shared/cartaMudanca");
 const NAO_ENCONTRADA = { sucesso: false, mensagem: "Matrícula não encontrada." };
 const CARTA_NAO_ENCONTRADA = { sucesso: false, mensagem: "Carta não encontrada." };
 const PROPRIA = { sucesso: false, mensagem: "A sua própria carta você pede em “Pedir a minha carta”, na Minha vida." };
+const A_PROPRIA = { sucesso: false, mensagem: "Esta é a sua matrícula. Confira a pessoa." };
 const json = (context, status, body) => { context.res = { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body }; };
 
 // o aviso a quem teve a carta pedida por outra pessoa (r31-pedido): procurar a Secretaria Geral, e não responder o e-mail
@@ -38,8 +43,19 @@ function avisoDaPessoa({ titular, pessoa, onde, protocolo }) {
   };
 }
 
+const corpoDe = (req) => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
+
+async function registrarFalecimento(context, req, pool, visao) {
+  const corpo = corpoDe(req);
+  const alvo = await pessoaAlcancavel(pool, visao, corpo.membroId);
+  if (!alvo) return json(context, 200, NAO_ENCONTRADA);
+  if (alvo.membroId === Number(visao.membroId)) return json(context, 200, A_PROPRIA);
+  const r = await falecimento.registrar(pool, visao, { membroId: alvo.membroId, data: corpo.data, informadoPor: corpo.informadoPor, viuvez: corpo.viuvez === true, hoje: hojeBrasilia() });
+  return json(context, 200, r.ok ? { sucesso: true, falecimentoId: r.falecimentoId, viuvez: r.viuvez } : { sucesso: false, mensagem: r.mensagem });
+}
+
 async function pedir(context, req, pool, visao) {
-  const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const corpo = corpoDe(req);
   const alvo = await pessoaAlcancavel(pool, visao, corpo.membroId);
   if (!alvo) return json(context, 200, NAO_ENCONTRADA);
   if (alvo.membroId === Number(visao.membroId)) return json(context, 200, PROPRIA);
@@ -62,12 +78,12 @@ module.exports = async function (context, req) {
   const acao = String(acaoBruta || "").toLowerCase();
   const metodo = String(req.method || "").toUpperCase();
   if (metodo !== "GET" && metodo !== "POST") return json(context, 405, { sucesso: false, mensagem: "Método não suportado." });
-  const agir = metodo === "POST" || acao === "previa";
+  const agir = metodo === "POST" || acao === "previa" || acao === "previa-falecimento";
   const visao = agir ? auth.exigirPermissaoParaAgir(req, context, "pessoas") : auth.exigirPermissao(req, context, "pessoas");
   if (!visao) return;
-  if (metodo === "POST" ? acao !== "pedir" : !["", "pedidas", "previa", "carta"].includes(acao)) return json(context, 404, { sucesso: false, mensagem: "Ação não reconhecida." });
+  if (!(metodo === "POST" ? ["pedir", "falecimento"] : ["", "pedidas", "previa", "carta", "previa-falecimento", "falecido"]).includes(acao)) return json(context, 404, { sucesso: false, mensagem: "Ação não reconhecida." });
   const pool = await getPool();
-  if (metodo === "POST") return pedir(context, req, pool, visao);
+  if (metodo === "POST") return (acao === "pedir" ? pedir : registrarFalecimento)(context, req, pool, visao);
 
   const hoje = hojeBrasilia(), query = req.query || {};
   const mes = secretaria.mesValido(query.mes, hoje);
@@ -84,6 +100,17 @@ module.exports = async function (context, req) {
     if (!previa.ok) return json(context, 200, { sucesso: false, motivo: previa.motivo, mensagem: previa.mensagem });
     const { ok: _ok, ...dados } = previa;
     return json(context, 200, { sucesso: true, ...dados, pedidoPor: { nome: visao.nome, onde: secretaria.ondePede(visao, previa.pessoa) } });
+  }
+  if (acao === "previa-falecimento" || acao === "falecido") {
+    const alvo = await pessoaAlcancavel(pool, visao, idBruto);
+    if (!alvo) return json(context, 200, NAO_ENCONTRADA);
+    if (acao === "falecido") {
+      const ficha = await falecimento.lerFichaGuardada(pool, visao, { membroId: alvo.membroId, hoje });
+      return json(context, 200, ficha ? { sucesso: true, ...ficha } : NAO_ENCONTRADA);
+    }
+    if (alvo.membroId === Number(visao.membroId)) return json(context, 200, A_PROPRIA);
+    const { ok, ...dados } = await falecimento.lerPrevia(pool, visao, { membroId: alvo.membroId, hoje });
+    return json(context, 200, { sucesso: ok, ...dados });
   }
   const saidaId = auth.idDeRota(idBruto);
   const linha = saidaId ? await secretaria.lerCartaDaSecretaria(pool, sql, visao, { saidaId: Number(saidaId), hoje }) : null;

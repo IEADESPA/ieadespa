@@ -1,6 +1,8 @@
 -- ============================================================
--- Migração 231 — o abandono com a conferência da Geral e a aprovação da Câmara de liderança (#78, fatia 4, 23/12/2026; telas r29-abandono e r31-abandono).
+-- Migração 231 — a saída do rol sem carta (#78, 23/12/2026): o abandono com a conferência da Geral e a aprovação da Câmara de liderança (telas r29-abandono e
+-- r31-abandono) e o falecimento com quem informou (tela r29-falecimento).
 --
+-- ---- O abandono ----
 -- A regra do responsável (24/11/2026): a congregação pede, a pessoa tem 15 dias para se manifestar, a Geral confere e o caso só vale depois de aprovado na
 -- reunião da Câmara de liderança. No sistema entra só o registro: a data da reunião e o número da ata. Até lá a pessoa continua no rol.
 --
@@ -12,7 +14,7 @@
 --   AtaNumero                      o número da ata da reunião que aprovou ou não aprovou
 --   MotivoDevolucao                o que a Geral escreveu ao devolver (a congregação vê)
 --   EncerradoEm, EncerradoPor      o dia e quem encerrou sem perda (vazio em EncerradoPor: a própria pessoa, ao responder ou ao pedir a carta)
---   MotivoEncerramento             VOLTOU, CARTA ou vazio (arquivado à mão)
+--   MotivoEncerramento             VOLTOU, CARTA, FALECEU ou vazio (arquivado à mão)
 --   PedidoOnde                     de onde se pediu ("secretaria de Vila Nova"); vazio nos abertos pela tela antiga
 --   RespostaMembro, RespondidoEm   o que a pessoa respondeu ao aviso: VOLTAR ou PASTOR
 --   CargosNaSaida                  os cargos que ficaram vagos na aprovação (lista de nomes em JSON), lidos antes da vacância
@@ -22,7 +24,12 @@
 -- E as três regras de aviso: o aviso à pessoa (obrigatório: abre o prazo dela), "quero voltar" (a quem pediu) e o recado ao pastor. Nascem na hora do ato, sem
 -- detector na rodada horária (shared/notificacaoMotor.js deixa a regra inerte, como na 503).
 --
--- O código de antes funciona com as colunas criadas: não as lê, e grava os estados que já gravava.
+-- ---- O falecimento ----
+-- dbo.Falecimentos: o que a ficha não guarda — quem informou, quem registrou e os cargos que ficaram vagos (lista de nomes em JSON, lida antes da vacância). A
+-- data continua na ficha (DataSaida, com Status FALECIDO), onde sempre esteve; os falecidos de antes não têm linha aqui. A certidão, quando a família entrega,
+-- é um anexo (AnexosGenericos, Tabela = N'Falecimentos'). Sem unicidade por pessoa: o registro desfeito e refeito deixa as duas linhas, e vale a última.
+--
+-- O código de antes funciona com as colunas e a tabela criadas: não as lê, e grava os estados que já gravava.
 -- VOLTA-231 (rodar uma vez, DEPOIS da volta do código; as colunas podem também simplesmente ficar): UPDATE dbo.ProcedimentosAbandono SET Status =
 --   N'NOTIFICADO' WHERE Status = N'CONFERIDO'; e SET Status = N'ARQUIVADO' WHERE Status IN (N'DEVOLVIDO', N'NAO_APROVADO').
 -- Número 231: a faixa reservada ao Membros para este lote (230 a 234). Idempotente: seguro para reexecutar sem apagar dados.
@@ -37,10 +44,27 @@ IF COL_LENGTH(N'dbo.ProcedimentosAbandono', N'ConferidoPor') IS NULL
         EncerradoEm        DATE NULL,
         EncerradoPor       INT NULL CONSTRAINT FK_ProcedimentosAbandono_EncerradoPor REFERENCES dbo.MembroReferencia(MembroId),
         PedidoOnde         NVARCHAR(200) NULL,
-        MotivoEncerramento NVARCHAR(10) NULL CONSTRAINT CK_ProcedimentosAbandono_MotivoEncerramento CHECK (MotivoEncerramento IN (N'VOLTOU', N'CARTA')),
+        MotivoEncerramento NVARCHAR(10) NULL CONSTRAINT CK_ProcedimentosAbandono_MotivoEncerramento CHECK (MotivoEncerramento IN (N'VOLTOU', N'CARTA', N'FALECEU')),
         RespostaMembro     NVARCHAR(10) NULL CONSTRAINT CK_ProcedimentosAbandono_RespostaMembro CHECK (RespostaMembro IN (N'VOLTAR', N'PASTOR')),
         RespondidoEm       DATE NULL,
         CargosNaSaida      NVARCHAR(MAX) NULL;
+GO
+
+IF OBJECT_ID(N'dbo.Falecimentos', N'U') IS NULL
+    CREATE TABLE dbo.Falecimentos (
+        FalecimentoId    INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Falecimentos PRIMARY KEY,
+        MembroId         INT NOT NULL CONSTRAINT FK_Falecimentos_Membro REFERENCES dbo.MembroReferencia(MembroId),
+        DataFalecimento  DATE NOT NULL,
+        InformadoPor     NVARCHAR(120) NOT NULL,
+        RegistradoPor    INT NOT NULL CONSTRAINT FK_Falecimentos_RegistradoPor REFERENCES dbo.MembroReferencia(MembroId),
+        RegistradoEm     DATETIME2 NOT NULL CONSTRAINT DF_Falecimentos_RegistradoEm DEFAULT SYSUTCDATETIME(),
+        CargosNaSaida    NVARCHAR(MAX) NULL
+    );
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Falecimentos_Membro' AND object_id = OBJECT_ID(N'dbo.Falecimentos'))
+    CREATE INDEX IX_Falecimentos_Membro ON dbo.Falecimentos (MembroId);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Falecimentos_RegistradoPor' AND object_id = OBJECT_ID(N'dbo.Falecimentos'))
+    CREATE INDEX IX_Falecimentos_RegistradoPor ON dbo.Falecimentos (RegistradoPor);
 GO
 
 IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ABANDONO_AVISO')

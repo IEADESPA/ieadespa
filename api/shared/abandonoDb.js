@@ -234,9 +234,9 @@ async function registrarReuniao(pool, { reuniao, quem, hoje }) {
 }
 
 /** a carta de mudança arquiva o pedido que estiver aberto (chamada dentro da transação da saída, com a trava da pessoa). `por`: quem pediu a carta, se não foi a própria pessoa */
-async function arquivarPelaCarta(rq, { membroId, dia, por = null }) {
-  await rq().input("m", sql.Int, membroId).input("dia", sql.Date, dia).input("por", sql.Int, por)
-    .query(`UPDATE ProcedimentosAbandono SET Status = N'ARQUIVADO', MotivoEncerramento = N'CARTA', EncerradoEm = @dia, EncerradoPor = @por
+async function arquivarPelaSaida(rq, { membroId, dia, por = null, motivo }) {
+  await rq().input("m", sql.Int, membroId).input("dia", sql.Date, dia).input("por", sql.Int, por).input("motivo", sql.NVarChar(10), motivo)
+    .query(`UPDATE ProcedimentosAbandono SET Status = N'ARQUIVADO', MotivoEncerramento = @motivo, EncerradoEm = @dia, EncerradoPor = @por
              WHERE MembroId = @m AND Status IN (N'NOTIFICADO', N'CONFERIDO')`);
 }
 
@@ -266,4 +266,4 @@ async function responder(pool, { membroId, resposta, hoje }) {
   });
 }
 
-module.exports = { lerPainel, lerCaso, lerPrevia, pedir, conferir, devolver, arquivar, registrarReuniao, arquivarPelaCarta, lerAvisoDaPessoa, responder };
+module.exports = { lerPainel, lerCaso, lerPrevia, pedir, conferir, devolver, arquivar, registrarReuniao, lerCargos, arquivarPelaSaida, lerAvisoDaPessoa, responder };

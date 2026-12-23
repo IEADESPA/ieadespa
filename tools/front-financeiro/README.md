@@ -42,6 +42,11 @@ virando código (há texto de ataque nos nomes e nas observações).
   de lançar, fechar ou pagar, nenhum pedido que grava, nenhum erro de script). A API simulada é a da Geral, como no
   servidor de verdade, que só recusa a gravação.
 
+## Quem é da área e também é o tesoureiro da congregação (issue #265, 23/12/2026)
+
+- **`SO=doiscargos`** (`prova-dois-cargos.js`, o perfil `area` com `tesoureiroDe: 2`, Vila Nova): lança, liga o Pix e manda o
+  repasse por Vila Nova; em Cidade Jardim, da mesma área, só acompanha. No notebook e no celular.
+
 ## Rodar
 
 Pelo PowerShell (pelo Bash o Edge sem tela não abre no notebook do responsável). O `puppeteer-core` vem de

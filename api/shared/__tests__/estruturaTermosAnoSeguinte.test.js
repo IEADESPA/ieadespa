@@ -12,7 +12,7 @@ function banco() {
     const p = {};
     const rq = { input: (n, _t, v) => { p[n] = v; return rq; }, query: async (q) => {
       pedidos.push({ q, p });
-      if (/SELECT ec\.Nome FROM EstruturaMandatos/.test(q)) return { recordset: [{ Nome: "Presidente" }] };
+      if (/AS Confirmado\s+FROM EstruturaMandatos/.test(q)) return { recordset: [{ MembroId: 9, Cargo: "Presidente", Situacao: "ATIVO", DataAdmissao: "2020-01-10", Confirmado: 1 }] };
       if (/FROM Congregacoes c LEFT JOIN Areas/.test(q) && !/EstruturaTermos/.test(q)) return { recordset: [] };
       return { recordset: TERMOS.filter((t) => t.Ano >= p.ano && t.Ano <= (p.anoAte ?? p.ano)) };
     } };

@@ -5,7 +5,7 @@
 //  - a pessoa: os termos dela (o texto inteiro, com o CPF dela) e o aceite com a senha;
 //  - a secretaria (local, área ou Geral, pela permissão "estrutura"): a lista dos termos do alcance dela, a situação e o QR de cada um, e o aceite no
 //    balcão (a pessoa digita a senha dela); o PDF, só de quem ela mesma pôs no cargo;
-//  - o Presidente e o Secretário Geral (pelo mandato vigente do cargo da Geral): todos os termos, para assinar em lote, e o PDF de todos;
+//  - o Presidente e o Secretário Geral (pelo cargo da Geral, confirmado e valendo): todos os termos, para assinar em lote, e o PDF de todos;
 //  - qualquer um com o QR: a página pública, sem CPF nem endereço.
 // O termo fora do alcance responde igual ao que não existe (404). Nada de consulta dentro de laço (api/CLAUDE.md, regra 1): cada lista é uma consulta.
 const { sql } = require("./db");

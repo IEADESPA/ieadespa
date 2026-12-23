@@ -4,7 +4,8 @@
 //   2. o mandato que já estava no banco: sem acesso, sem cadeira, sem chave na entrada e sem sino até a confirmação; quem confirma, quem não confirma, e o depois;
 //   3. a cadeira só conta quem teria o acesso: ativo no rol e com 90 dias de membro;
 //   4. a posse na Estrutura e a cadeira em Órgãos no mesmo instante (processos separados): a mesma pessoa nunca fica nas duas;
-//   5. os cargos vagos: quem já tem o próximo escolhido não conta em "para resolver".
+//   5. os termos de posse: o Presidente e o Secretário Geral assinam e abrem os de todos só com o cargo confirmado, nas quatro rotas;
+//   6. os cargos vagos: quem já tem o próximo escolhido não conta em "para resolver".
 // Base cenario-prod passada pelo executor deste ramo: `BASE=cenario-242 bash rodar.sh roteiro e2e-226b-diretoria-confirmar.js`.
 process.env.AUTH_SECRET = "segredo-do-roteiro-da-diretoria-226b-" + "x".repeat(30);
 const RELOGIO = require("./relogio"); RELOGIO.fixar("2027-02-03T15:00:00Z");
@@ -17,7 +18,7 @@ const A = (f) => require(path.join(API, f));
 require.cache[require.resolve(path.join(API, "shared/notificacaoEmail.js"))] = { id: "x", loaded: true, exports: { enviarEmailNotificacao: async () => true, enviarEmailComunicado: async () => ({ ok: false }) } };
 const { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS } = A("shared/cargosDaGeral.js");
 
-const NOMES = ["adm", "adm2", "pres", "tes", "cons", "vice", "novato", "inativo", "outro", "depois", "c1", "c2", "c3", "c4", "irmaoDoTes"];
+const NOMES = ["adm", "adm2", "pres", "tes", "cons", "vice", "novato", "inativo", "outro", "depois", "c1", "c2", "c3", "c4", "irmaoDoTes", "sec", "titular"];
 const M = Object.fromEntries(NOMES.map((k, i) => [k, 997600 + i]));
 const SENHA = "Senha do roteiro duzentos e 26 b";
 let ip = 0;
@@ -158,8 +159,50 @@ async function juntas() {
   ok(placar.every((x) => x.nas[0] + x.nas[1] === 1), "em 4 corridas, a pessoa fica em uma só das duas", placar);
 }
 
+async function termos() {
+  console.log("== 5. quem assina os termos de posse ==");
+  const CPF = "52998224725", CPF_NA_TELA = /529\.982\.247-25/;
+  await q("UPDATE MembroReferencia SET Cpf = @c, Endereco = N'Rua de Mentira E2E226B, 10' WHERE MembroId = @m", { c: CPF, m: M.titular });
+  const vn = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E226B'");
+  const secretario = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Secretário' AND Ativo = 1");
+  const membro = (k) => L.sessao(M[k], { via: "SENHA", fator: { via: "SENHA", em: Date.now() } });
+  const posse = await rota("Estrutura", "mandatos", ADM(), "POST", { cargoId: secretario, posicao: 1, lugar: { tipo: "CONGREGACAO", id: vn }, membroId: M.titular, inicio: L.hojeBr() });
+  const termo = posse.body.termoId;
+  const aceite = await rota("EstruturaTermos", "meu", membro("titular"), "POST", { frase: true, senha: SENHA }, {}, termo);
+  ok(posse.status === 201 && aceite.status === 200, "de partida: um secretário de congregação com o termo aceito", [res(posse), res(aceite)]);
+  // as quatro rotas, com a sessão de membro (nenhuma delas pede permissão: vale quem a pessoa é)
+  const quatro = async (k) => {
+    const lista = await rota("EstruturaTermos", "assinar", membro(k)), aberto = await rota("EstruturaTermos", "termo", membro(k), "GET", undefined, {}, termo), pdf = await rota("EstruturaTermos", "pdf", membro(k), "GET", undefined, {}, termo);
+    const assinar = await rota("EstruturaTermos", "assinar", membro(k), "POST", { termoIds: [termo], frase: true, senha: SENHA });
+    const inicio = await rota("Estrutura", "inicio", L.GERAL(M[k], ["estrutura"]));
+    return { status: [lista.status, aberto.status, pdf.status, assinar.status].join(), cpf: CPF_NA_TELA.test(JSON.stringify(aberto.body || null)), menu: inicio.body.assinante || null };
+  };
+  const assinado = async () => { const [x] = await q("SELECT PresidenteId, SecretarioId FROM EstruturaTermos WHERE TermoId = @t", { t: termo }); return [Number(x.PresidenteId) || 0, Number(x.SecretarioId) || 0].join(); };
+  const NADA = JSON.stringify({ status: "404,404,404,404", cpf: false, menu: null });
+  ok(JSON.stringify(await quatro("outro")) === NADA, "o membro sem cargo: 404 nas quatro", await quatro("outro"));
+  const idP = await antigo("Presidente", "pres"), idS = await antigo("Secretário Geral", "sec");
+  for (const [nome, k] of [["o Presidente", "pres"], ["o Secretário Geral", "sec"]]) {
+    const r = await quatro(k);
+    ok(JSON.stringify(r) === NADA, `${nome} que já estava no banco, sem a confirmação: 404 na lista, no termo, no PDF e na assinatura, e sem o item no menu`, r);
+  }
+  ok((await assinado()) === "0,0", "e nenhum termo ficou assinado", await assinado());
+  const conf = [await confirmar(idP), await confirmar(idS)];
+  for (const [nome, k, papel] of [["o Presidente", "pres", "PRESIDENTE"], ["o Secretário Geral", "sec", "SECRETARIO"]]) {
+    const r = await quatro(k);
+    ok(conf.every((x) => x.status === 200) && r.status === "200,200,200,200" && r.cpf && r.menu === papel, `${nome} confirmado: lista, abre, baixa o PDF e assina`, [conf.map(res), r]);
+  }
+  ok((await assinado()) === `${M.pres},${M.sec}`, "as duas assinaturas ficaram no termo", await assinado());
+  // o que mudou no rol vale na hora, como no acesso e na cadeira
+  await q("UPDATE MembroReferencia SET Status = N'INATIVO' WHERE MembroId = @m", { m: M.pres });
+  const inativo = await quatro("pres");
+  await q("UPDATE MembroReferencia SET Status = N'ATIVO' WHERE MembroId = @m", { m: M.pres });
+  ok(JSON.stringify(inativo) === NADA, "o Presidente inativo no rol também não abre os termos", inativo);
+  await encerrarTudo();
+  await q("UPDATE EstruturaMandatos SET EncerradoEm = '2027-02-03', Motivo = N'SAIDA_DO_ROL' WHERE MembroId = @m AND EncerradoEm IS NULL", { m: M.titular });
+}
+
 async function vagos() {
-  console.log("== 5. os cargos vagos com o próximo já escolhido ==");
+  console.log("== 6. os cargos vagos com o próximo já escolhido ==");
   RELOGIO.fixar("2026-12-30T15:00:00Z");
   const antes = (await rota("Estrutura", "vagos", ADM())).body;
   const r = await por("Presidente", "pres", "2027-01-01");
@@ -177,11 +220,11 @@ async function principal() {
     await q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAdmissao)
       VALUES (@id, @n, N'ATIVO', N'EM_COMUNHAO', @c, N'M', '1980-01-01', '2020-01-01')`, { id: M[k], n: `Pessoa ${k} E2E226B`, c: vn });
   }
-  await senhas.gravarSenha(await pool(), M.pres, SENHA);
+  for (const k of ["pres", "sec", "titular", "outro"]) await senhas.gravarSenha(await pool(), M[k], SENHA);
   await q("UPDATE Lideranca SET AtivoAte = '2020-01-01'");
   await encerrarTudo();
   ok(CARGOS_DA_GERAL.length === 16 && PAPEIS_DOS_CARGOS.length === 6, "16 cargos, 6 papéis");
-  for (const parte of [papeis, confirmacao, cadeira, juntas, vagos]) {
+  for (const parte of [papeis, confirmacao, cadeira, juntas, termos, vagos]) {
     // uma parte que quebra não esconde as outras: conta como falha e segue
     try { await parte(); } catch (e) { ok(false, `a parte "${parte.name}" quebrou`, String(e && e.stack).slice(0, 500)); await encerrarTudo(); }
   }

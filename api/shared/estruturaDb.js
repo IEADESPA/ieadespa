@@ -273,16 +273,12 @@ async function marcarTermosPendentes(pool, mandatos) {
   return mandatos.map((x) => (pendentes.has(x.mandatoId) ? { ...x, termoPendente: true } : x));
 }
 
-// Os cargos da Geral que assinam o termo (o mandato vigente de Presidente e de Secretário Geral). Mora aqui (e não no estruturaTermoDb, que o reexporta)
+// Os cargos da Geral que assinam o termo (o Presidente e o Secretário Geral que exercem hoje: a mesma régua da cadeira, shared/cargosDaGeral.js). Mora aqui (e não no estruturaTermoDb, que o reexporta)
 // porque o painel também usa, e o estruturaTermoDb já depende deste arquivo.
 async function papeisDaGeral(pool, membroId, hoje) {
   if (!membroId) return [];
-  const r = await pool.request().input("m", sql.Int, membroId).input("hoje", sql.Date, hoje).query(`
-    SELECT ec.Nome FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
-    WHERE em.MembroId = @m AND ec.Nivel = N'GERAL' AND ec.Nome IN (N'Presidente', N'Secretário Geral')
-      AND em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje`);
-  const nomes = r.recordset.map((x) => x.Nome);
-  return [nomes.includes("Presidente") ? "PRESIDENTE" : null, nomes.includes("Secretário Geral") ? "SECRETARIO" : null].filter(Boolean);
+  const minhas = (await cargosDaGeral.ocupantes(() => pool.request(), { orgao: cargosDaGeral.DIRETORIA, de: hoje })).filter((x) => x.membroId === Number(membroId)).map((x) => x.cadeira);
+  return [minhas.includes("PRESIDENTE") ? "PRESIDENTE" : null, minhas.includes("SECRETARIO_1") ? "SECRETARIO" : null].filter(Boolean);
 }
 
 // O Presidente e o Secretário Geral: quantos termos do ano e do que vem, já aceitos pela pessoa, esperam a assinatura de quem vê, e de que áreas (a mesma conta do

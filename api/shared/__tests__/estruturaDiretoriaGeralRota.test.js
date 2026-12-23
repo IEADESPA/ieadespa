@@ -4,13 +4,13 @@
 let mockRegras = [];
 let mockConsultas = [];
 jest.mock("../db", () => {
-  const novaRequisicao = () => { const inputs = {}; const r = { input: (n, _t, v) => { inputs[n] = v; return r; }, query: async (texto) => {
-    mockConsultas.push({ sql: texto, inputs: { ...inputs } });
+  const novaRequisicao = (emTransacao = false) => { const inputs = {}; const r = { input: (n, _t, v) => { inputs[n] = v; return r; }, query: async (texto) => {
+    mockConsultas.push({ sql: texto, inputs: { ...inputs }, emTransacao });
     for (const [padrao, valor] of mockRegras) if (padrao.test(texto)) { const v = typeof valor === "function" ? valor(inputs) : valor; return { recordset: v, recordsets: [v, v], rowsAffected: [0] }; }
     return { recordset: [], recordsets: [[], []], rowsAffected: [0] };
   } }; return r; };
   class Transaction { async begin() {} async commit() {} async rollback() {} }
-  class Request { constructor() { return novaRequisicao(); } }
+  class Request { constructor(t) { return novaRequisicao(t instanceof Transaction); } }
   return { getPool: async () => ({ request: () => novaRequisicao() }),
     sql: new Proxy({ Transaction, Request }, { get: (alvo, prop) => (prop in alvo ? alvo[prop] : () => undefined) }) };
 });
@@ -127,6 +127,9 @@ describe("confirmar o cargo da Geral que já existia (POST estrutura/confirmar/{
     const r = await confirmar();
     expect([r.status, r.body]).toEqual([200, { sucesso: true, mandatoId: 60, rotulo: "Presidente", nome: "Pessoa Exemplo", inicio: "2026-01-01", fim: FIM }]);
     expect([confirmacoes(), derrubadas()]).toEqual([[[60, 5]], [31]]);
+    // como na posse pela Geral (#224): a medida cautelar antiga deixa de valer, na mesma transação
+    const reposta = mockConsultas.filter((c) => /UPDATE MedidasCautelares SET RepostaEm/.test(c.sql));
+    expect(reposta.map((c) => [c.inputs.m, c.emTransacao])).toEqual([[31, true]]);
   });
   test("o que começa depois é confirmado sem derrubar ninguém agora", async () => {
     const ano = Number(HOJE.slice(0, 4)) + 1;

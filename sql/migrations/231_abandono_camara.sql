@@ -1,0 +1,55 @@
+-- ============================================================
+-- Migração 231 — o abandono com a conferência da Geral e a aprovação da Câmara de liderança (#78, fatia 4, 23/12/2026; telas r29-abandono e r31-abandono).
+--
+-- A regra do responsável (24/11/2026): a congregação pede, a pessoa tem 15 dias para se manifestar, a Geral confere e o caso só vale depois de aprovado na
+-- reunião da Câmara de liderança. No sistema entra só o registro: a data da reunião e o número da ata. Até lá a pessoa continua no rol.
+--
+-- dbo.ProcedimentosAbandono já existe (019, 020 e 134). Os estados (Status), com os dois do meio e os dois fins novos:
+--   NOTIFICADO (os 15 dias) -> CONFERIDO (aguardando a Câmara) -> HOMOLOGADO (aprovado; DataHomologacao = o dia da reunião)
+--   e, sem perda: DEVOLVIDO (a Geral devolveu, com o motivo) · NAO_APROVADO (a Câmara não aprovou) · ARQUIVADO (voltou, pediu a carta ou outro motivo).
+-- Colunas novas, todas anuláveis: os procedimentos de antes ficam como estão.
+--   ConferidoPor, ConferidoEm      quem conferiu na Geral e o dia
+--   AtaNumero                      o número da ata da reunião que aprovou ou não aprovou
+--   MotivoDevolucao                o que a Geral escreveu ao devolver (a congregação vê)
+--   EncerradoEm, EncerradoPor      o dia e quem encerrou sem perda (vazio em EncerradoPor: a própria pessoa, ao responder ou ao pedir a carta)
+--   MotivoEncerramento             VOLTOU, CARTA ou vazio (arquivado à mão)
+--   PedidoOnde                     de onde se pediu ("secretaria de Vila Nova"); vazio nos abertos pela tela antiga
+--   RespostaMembro, RespondidoEm   o que a pessoa respondeu ao aviso: VOLTAR ou PASTOR
+--   CargosNaSaida                  os cargos que ficaram vagos na aprovação (lista de nomes em JSON), lidos antes da vacância
+--
+-- EncerradoEm no NAO_APROVADO é o dia da reunião, e EncerradoPor, quem a registrou.
+--
+-- E as três regras de aviso: o aviso à pessoa (obrigatório: abre o prazo dela), "quero voltar" (a quem pediu) e o recado ao pastor. Nascem na hora do ato, sem
+-- detector na rodada horária (shared/notificacaoMotor.js deixa a regra inerte, como na 503).
+--
+-- O código de antes funciona com as colunas criadas: não as lê, e grava os estados que já gravava.
+-- VOLTA-231 (rodar uma vez, DEPOIS da volta do código; as colunas podem também simplesmente ficar): UPDATE dbo.ProcedimentosAbandono SET Status =
+--   N'NOTIFICADO' WHERE Status = N'CONFERIDO'; e SET Status = N'ARQUIVADO' WHERE Status IN (N'DEVOLVIDO', N'NAO_APROVADO').
+-- Número 231: a faixa reservada ao Membros para este lote (230 a 234). Idempotente: seguro para reexecutar sem apagar dados.
+-- ============================================================
+
+IF COL_LENGTH(N'dbo.ProcedimentosAbandono', N'ConferidoPor') IS NULL
+    ALTER TABLE dbo.ProcedimentosAbandono ADD
+        ConferidoPor       INT NULL CONSTRAINT FK_ProcedimentosAbandono_ConferidoPor REFERENCES dbo.MembroReferencia(MembroId),
+        ConferidoEm        DATE NULL,
+        AtaNumero          NVARCHAR(20) NULL,
+        MotivoDevolucao    NVARCHAR(500) NULL,
+        EncerradoEm        DATE NULL,
+        EncerradoPor       INT NULL CONSTRAINT FK_ProcedimentosAbandono_EncerradoPor REFERENCES dbo.MembroReferencia(MembroId),
+        PedidoOnde         NVARCHAR(200) NULL,
+        MotivoEncerramento NVARCHAR(10) NULL CONSTRAINT CK_ProcedimentosAbandono_MotivoEncerramento CHECK (MotivoEncerramento IN (N'VOLTOU', N'CARTA')),
+        RespostaMembro     NVARCHAR(10) NULL CONSTRAINT CK_ProcedimentosAbandono_RespostaMembro CHECK (RespostaMembro IN (N'VOLTAR', N'PASTOR')),
+        RespondidoEm       DATE NULL,
+        CargosNaSaida      NVARCHAR(MAX) NULL;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ABANDONO_AVISO')
+    INSERT INTO dbo.NotificacaoRegras (Chave, Titulo, Categoria, PermissaoAlvo, NivelAlvo, CanalEmail, CanalPush, Obrigatoria)
+    VALUES (N'ABANDONO_AVISO', N'O aviso à pessoa: 15 dias para se manifestar', N'MEMBROS', NULL, NULL, 1, 0, 1);
+IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ABANDONO_VOLTAR')
+    INSERT INTO dbo.NotificacaoRegras (Chave, Titulo, Categoria, PermissaoAlvo, NivelAlvo, CanalEmail, CanalPush, Obrigatoria)
+    VALUES (N'ABANDONO_VOLTAR', N'Quem recebeu o aviso quer voltar a frequentar', N'MEMBROS', NULL, NULL, 0, 0, 1);
+IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ABANDONO_PASTOR')
+    INSERT INTO dbo.NotificacaoRegras (Chave, Titulo, Categoria, PermissaoAlvo, NivelAlvo, CanalEmail, CanalPush, Obrigatoria)
+    VALUES (N'ABANDONO_PASTOR', N'Quem recebeu o aviso quer conversar com o pastor', N'MEMBROS', NULL, NULL, 0, 0, 1);
+GO

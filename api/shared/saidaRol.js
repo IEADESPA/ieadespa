@@ -90,13 +90,15 @@ const rotuloDaFuncao = (cargo) => (cargo && cargo !== "MEMBRO" ? ROTULO_CARGO[ca
 
 /**
  * A prévia da saída (só leitura). Devolve { ok: true, pessoa, filhos, conjuge, situacao, historico, curto, vagos, funcao, credencial, emailMascarado, dia,
- * ultimoDia } ou { ok: false, motivo, mensagem } (JA_SAIU, NAO_ENCONTRADA ou a situação que a carta não conhece).
+ * ultimoDia } ou { ok: false, motivo, mensagem }. `veDisciplina: false` (a secretaria sem essa permissão sobre a pessoa): a situação da ficha, igual com e sem
+ * processo; a da carta sai na carta. As recusas: (JA_SAIU, NAO_ENCONTRADA ou a situação que a carta não conhece).
  */
-async function lerPrevia(pool, membroId, dia, { pelaSecretaria = false } = {}) {
+async function lerPrevia(pool, membroId, dia, { pelaSecretaria = false, veDisciplina = true } = {}) {
   const ficha = await lerFicha(pool, membroId);
   if (!ficha) return { ok: false, motivo: "NAO_ENCONTRADA", mensagem: MENSAGENS.NAO_ENCONTRADA };
   if (jaSaiu(ficha)) return { ok: false, motivo: "JA_SAIU", mensagem: pelaSecretaria ? MENSAGENS.JA_SAIU_OUTRA : MENSAGENS.JA_SAIU };
   const fontes = await saidaRolDb.lerFontesDaCarta(pool, sql, membroId, dia);
+  if (!veDisciplina) fontes.disciplina = null;
   const conteudo = saidaMembro.montarConteudoDaCarta(fontes, { dia, destino: saidaMembro.CIDADE_PADRAO, protocolo: null, codigo: "", pedido: null, junto: null });
   if (conteudo.pendente) return { ok: false, motivo: conteudo.pendente, mensagem: saidaMembro.MENSAGENS_PENDENTES[conteudo.pendente] };
   const familia = await saidaRolDb.lerFamiliaDaSaida(pool, sql, membroId, dia);
@@ -203,13 +205,18 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
                 OUTPUT INSERTED.SaidaId VALUES (@m, @c, @dia, @como, @por, @junto, @destino, @prot, @cod, @sal, @imp, @cont)`);
       const saidaId = inserida.recordset[0].SaidaId;
 
-      // o último que administra os acessos sai do mesmo jeito (a saída é dele); lido antes da vacância, com o cargo ainda vigente
-      const ultimo = travaPermissoes.ficariaSemAdministrador(await travaPermissoes.situacaoDoCargo(executor, sql, id, dia));
+      // o último que administra os acessos sai do mesmo jeito quando é ele quem pede (a saída é dele); a secretaria não o tira. Lido antes da vacância, com o
+      // cargo ainda vigente
+      if (secretaria) {
+        const barra = await travaPermissoes.conferirUltimoNaTransacao(rq, sql, id, dia);
+        if (barra) return recusar(barra, barra === "ULTIMO" ? travaPermissoes.MENSAGEM_ULTIMO : MENSAGENS.OCUPADA);
+      }
+      const ultimo = !secretaria && travaPermissoes.ficariaSemAdministrador(await travaPermissoes.situacaoDoCargo(executor, sql, id, dia));
       if (ultimo) ultimoAdministrador = true;
       await rq().input("m", sql.Int, id)
         .query(`UPDATE CartasTransito SET Status = N'CANCELADA' WHERE MembroId = @m AND Tipo = N'MUDANCA' AND Status IN (N'SOLICITADA', N'CONFIRMADA', N'EMITIDA')`);
       await arquivarPelaSaida(rq, { membroId: id, dia, por: p.titular && !secretaria ? null : quemPediu, motivo: "CARTA" });
-      await vacancia.encerrarVinculos(executor, sql, id, MOTIVO);
+      await vacancia.encerrarVinculos(executor, sql, id, MOTIVO, quemPediu);
       const upd = await rq().input("m", sql.Int, id).input("dia", sql.Date, dia).input("motivo", sql.NVarChar(200), MOTIVO)
         .query(`UPDATE MembroReferencia SET Status = N'DESLIGADO', SituacaoMembro = N'SEM_COMUNHAO', DataSaida = @dia, MotivoSaida = @motivo
                 OUTPUT DELETED.Status AS StatusAnterior

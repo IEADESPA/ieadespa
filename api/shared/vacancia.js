@@ -13,7 +13,8 @@ const motivoDoProcesso = (motivo) => (motivo === "DISCIPLINA" ? "DISCIPLINA" : m
 // Art. 157 §2º; a saída do rol, o Estatuto, Art. 11 §7º.
 const fundamentoDaVacancia = (motivo) => (motivo === "DISCIPLINA" ? "Regimento, Art. 95 §2º, III e IV" : motivo === "LICENCA_CANDIDATURA" ? "Regimento, Art. 157 §2º" : "Estatuto, Art. 11 §7º");
 
-async function encerrarVinculos(pool, sql, membroId, motivo) {
+// `por`: quem registrou a saída (sem ele, a própria pessoa)
+async function encerrarVinculos(pool, sql, membroId, motivo, por = membroId) {
   // Decisão do responsável (29/10/2026) — Regimento Art. 157 §2º: a licença de candidatura afasta das FUNÇÕES (púlpito, Ceia, dirigir culto — a licença para
   // oficiar já cai com o status) e dos cargos que poderiam servir à campanha (dirigente, tesouraria, diretoria, conselho: Assentos e Liderança), mas não tira o
   // título (o Presbítero continua Presbítero e volta a exercer depois do pleito, "a critério da Diretoria") nem trava os processos de consagração.
@@ -103,6 +104,15 @@ async function encerrarVinculos(pool, sql, membroId, motivo) {
     await pool.request()
       .input("id", sql.Int, membroId)
       .query(`UPDATE EbdAlunos SET Ativo = 0, EncerradoEm = SYSUTCDATETIME(), AtualizadoEm = SYSUTCDATETIME() WHERE MembroId = @id AND Ativo = 1`);
+  }
+
+  // Quem sai do rol não muda mais de congregação: o pedido de transferência que esperava o destino se cancela junto. Quem fica no rol (a disciplina e a licença
+  // de candidatura) continua com o pedido.
+  if (!MOTIVOS_QUE_MANTEM_ALUNO_EBD.has(motivo)) {
+    await pool.request().input("id", sql.Int, membroId).input("por", sql.Int, por)
+      .query(`IF OBJECT_ID(N'dbo.TransferenciasCongregacao', N'U') IS NOT NULL
+                UPDATE TransferenciasCongregacao SET Situacao = N'CANCELADA', CanceladoPor = @por, CanceladoEm = SYSUTCDATETIME()
+                WHERE MembroId = @id AND Situacao = N'PENDENTE'`);
   }
 
   // Trava 8-B — AFM e Seminário (v8.1, v8.7). O Corpo Docente é função (como lecionar na EBD): sai em toda vacância — a Reitoria fica vaga. Quem deixa a igreja

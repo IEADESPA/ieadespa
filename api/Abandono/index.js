@@ -9,7 +9,7 @@
 // POST /api/abandono/devolver  { id, motivo }               -> a Geral devolve, e a congregação vê o motivo
 // POST /api/abandono/arquivar  { id }                       -> a Geral arquiva: a pessoa voltou a frequentar
 // POST /api/abandono/reuniao   { data, ata, casos: [{ id, resultado }] } -> o registro da reunião (APROVADO, NAO_APROVADO ou OUTRA), tudo ou nada
-// Permissão: "pessoas" para ver (e agir, para pedir), no escopo de cada um; os atos da Geral, "disciplina" no nível geral. O caso e a pessoa de fora do escopo
+// Permissão: "pessoas" (quem só vê o cadastro não abre o abandono), no escopo de cada um; os atos da Geral, "disciplina" no nível geral. O caso e a pessoa de fora do escopo
 // recebem a mesma resposta dos que não existem.
 const { getPool } = require("../shared/db");
 const auth = require("../shared/auth");
@@ -79,7 +79,7 @@ module.exports = async function (context, req) {
   }
   if (metodo !== "GET") return json(context, 405, nao("Método não suportado."));
 
-  const visao = acao === "previa" ? auth.exigirPermissaoParaAgir(req, context, "pessoas") : auth.exigirPermissao(req, context, "pessoas");
+  const visao = auth.exigirPermissaoParaAgir(req, context, "pessoas");
   if (!visao) return;
   const pool = await getPool();
   if (acao === "") {

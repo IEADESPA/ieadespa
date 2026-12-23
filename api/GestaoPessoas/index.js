@@ -882,7 +882,7 @@ module.exports = async function (context, req) {
       if (!gravacao.gravou) { await desistir(); return "FICHA_MUDOU"; }
       if (mexeNoHistorico) await escadaDb.sincronizarCadastroNaTransacao(transacao, { membroId, cargoAnterior, cargoNovo, desde: cargoDesdeFinal, por: usuario.membroId });
       if (entrandoEmStatusTerminal) {
-        await vacancia.encerrarVinculos(executor, sql, membroId, motivoDaVacancia);   // também derruba as sessões abertas da pessoa
+        await vacancia.encerrarVinculos(executor, sql, membroId, motivoDaVacancia, usuario.membroId);   // também derruba as sessões abertas da pessoa
         if (saindoDaLicenca && statusFinal === "FALECIDO") licencaEncerrada = await licencaCandidatura.encerrarLicencaAberta(executor, sql, membroId, "Encerrada pelo falecimento.", hojeISO);
       } else if (saindoDoRolAtivo) {
         // v7.6 — saiu do rol ativo (inativo, transferido, afastado...): as sessões abertas dela caem na hora (a entrada por PIN já exige status ATIVO).
@@ -1030,7 +1030,7 @@ module.exports = async function (context, req) {
                 OUTPUT INSERTED.MembroId, DELETED.Status AS StatusAnterior
                 WHERE MembroId = @id AND Status NOT IN ('DESLIGADO', 'FALECIDO')`);
       if (!(upd.recordset || []).length) { await desistir(); return "JA_SAIU"; }
-      await vacancia.encerrarVinculos(executor, sql, membroDesligar, "DESLIGAMENTO");
+      await vacancia.encerrarVinculos(executor, sql, membroDesligar, "DESLIGAMENTO", usuario.membroId);
       // desligar quem estava em licença por candidatura fecha a licença aberta (resposta do responsável, 25/11/2026)
       const licencaEncerrada = upd.recordset[0].StatusAnterior === LICENCA_CANDIDATURA
         ? await licencaCandidatura.encerrarLicencaAberta(executor, sql, membroDesligar, "Encerrada pelo desligamento.", hojeDeslig) : 0;

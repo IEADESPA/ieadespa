@@ -65,6 +65,12 @@ describe("quem pode", () => {
     expect((await postar("pedir", { membroId: DEBORA })).body.mensagem).toMatch(/próprio abandono/);
     expect(banco.pedir).toHaveBeenCalledTimes(1);
   });
+  test("quem só vê o cadastro não abre a lista do abandono, nem um caso", async () => {
+    const soVe = sessao({ permissoes: ["pessoas_ver"] });
+    for (const acao of ["", "caso", "previa"]) expect((await chamar(h, { acao, id: 1, token: soVe })).status).toBe(403);
+    expect(banco.lerPainel).not.toHaveBeenCalled();
+    expect(banco.lerCaso).not.toHaveBeenCalled();
+  });
   test("a lista diz se quem olha decide", async () => {
     expect((await chamar(h, {})).body).toMatchObject({ sucesso: true, decide: false, hoje: "2026-12-23" });
     expect((await chamar(h, { token: GERAL() })).body.decide).toBe(true);

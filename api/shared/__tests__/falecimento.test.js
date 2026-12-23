@@ -1,9 +1,11 @@
 // O falecimento (FASE 10, Membros, missão B, fatia 5, #78; r29-falecimento): as regras puras e a rota. A transação é provada no
 // tools/e2e-localdb/e2e-111-abandono-e-falecimento.js.
-let mockPessoas = {};
+let mockPessoas = {}, mockCargo = null;
 jest.mock("../db", () => {
   const novo = () => { const i = {}; const r = { input: (n, _t, v) => { i[n] = v; return r; },
-    query: async (t) => ({ recordset: /WHERE m\.MembroId = @id/.test(t) && mockPessoas[i.id] ? [mockPessoas[i.id]] : [] }) }; return r; };
+    query: async (t) => ({ recordset: /WHERE m\.MembroId = @id/.test(t) && mockPessoas[i.id] ? [mockPessoas[i.id]]
+      : mockCargo && /WITH Administram/.test(t) ? [{ TemCargoVigente: 1, AlvoAdministra: 0, Outros: 3 }] : mockCargo && /FROM @cargos/.test(t) ? [{ EscopoTipo: mockCargo, EscopoId: 1 }]
+      : /WHERE AreaId = @id/.test(t) ? [{ Nome: "Vila Nova" }, { Nome: "Monte Sião" }] : /FROM Congregacoes WHERE CongregacaoId/.test(t) ? [{ Nome: "Vila Nova" }] : [] }) }; return r; };
   return { getPool: async () => ({ request: novo }), sql: new Proxy({}, { get: () => () => undefined }) };
 });
 jest.mock("../dataBrasilia", () => ({ ...jest.requireActual("../dataBrasilia"), hojeBrasilia: () => "2026-11-25" }));
@@ -29,6 +31,7 @@ const pessoa = (id, nome, congregacao = "Vila Nova", status = "ATIVO") => ({ Mem
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockCargo = null;
   mockPessoas = { [JOSE]: pessoa(JOSE, "José Ribeiro"), [ZELIA]: pessoa(ZELIA, "Zélia Ribeiro"), [DEBORA]: pessoa(DEBORA, "Débora Lima"), [DE_FORA]: pessoa(DE_FORA, "De Fora", "Outra") };
   banco.lerPrevia.mockResolvedValue({ ok: true, pessoa: { membroId: JOSE, nome: "José Ribeiro" }, conjuge: null });
   banco.registrar.mockResolvedValue({ ok: true, falecimentoId: 3, viuvez: null, cargos: [] });
@@ -104,10 +107,38 @@ describe("quem pode registrar", () => {
     expect(banco.lerPrevia).not.toHaveBeenCalled();
     expect(banco.lerFichaGuardada).not.toHaveBeenCalled();
   });
+  test("a situação na prévia: a disciplina só para quem tem essa permissão sobre a pessoa", async () => {
+    for (const [permissoes, ve] of [[["pessoas"], false], [["pessoas", "disciplina"], true]]) {
+      await chamar({ acao: "previa-falecimento", id: JOSE, token: sessao({ permissoes }) });
+      expect(banco.lerPrevia.mock.calls.at(-1)[2]).toEqual({ membroId: JOSE, hoje: "2026-11-25", veDisciplina: ve });
+    }
+    const { lerPrevia } = jest.requireActual("../falecimentoDb");
+    const saidaRolDb = require("../saidaRolDb"), pool = await require("../db").getPool();
+    const ler = async (disciplina, veDisciplina) => {
+      jest.spyOn(saidaRolDb, "lerFontesDaCarta").mockResolvedValue({ membro: { membroId: JOSE, nome: "José Ribeiro", sexo: "M", status: "ATIVO", situacaoMembro: "EM_COMUNHAO", nascimento: "1945-03-10" }, cargos: [], disciplina });
+      return lerPrevia(pool, { membroId: DEBORA, nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"] }, { membroId: JOSE, hoje: "2026-11-25", veDisciplina });
+    };
+    const casos = [{ julgado: false }, { julgado: true, exclusao: true }, { julgado: true, inicio: "2026-09-01", ate: "2027-03-01" }];
+    const sem = await ler(null, false);
+    expect(sem.situacao).toEqual({ codigo: "COMUNHAO", rotulo: "membro em comunhão" });
+    for (const d of casos) expect(await ler(d, false)).toEqual(sem);
+    expect((await ler(casos[0], true)).situacao.codigo).toBe("OBSERVACAO");
+    jest.restoreAllMocks();
+  });
   test("ninguém registra o próprio falecimento", async () => {
     expect((await registrar({ membroId: DEBORA })).body).toMatchObject({ sucesso: false, mensagem: "Esta é a sua matrícula. Confira a pessoa." });
     expect((await chamar({ acao: "previa-falecimento", id: DEBORA })).body.sucesso).toBe(false);
     expect(banco.registrar).not.toHaveBeenCalled();
+  });
+  test("quem tem cargo: só a secretaria do nível do cargo ou de cima, com a confirmação recente", async () => {
+    const fator = { via: "CHAVE", em: Date.now() };
+    mockCargo = "AREA";
+    expect((await registrar({}, sessao({ fator }))).status).toBe(403);
+    expect((await registrar({}, sessao({ nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Monte Sião"] }))).status).toBe(428);
+    expect(banco.registrar).not.toHaveBeenCalled();
+    expect((await registrar({}, sessao({ nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Monte Sião"], fator }))).body.sucesso).toBe(true);
+    mockCargo = "CONGREGACAO";
+    expect((await registrar({}, sessao({ fator }))).body.sucesso).toBe(true);
   });
   test("a ficha de quem está no rol não abre como a de quem faleceu", async () => {
     banco.lerFichaGuardada.mockResolvedValue(null);

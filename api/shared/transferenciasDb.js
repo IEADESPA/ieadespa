@@ -138,11 +138,15 @@ async function decidir(pool, { transferenciaId, aceitar, motivoRecusa, decididoC
   const motivo = regras.textoLimpo(motivoRecusa);
   if (!aceitar && (!motivo || motivo.length < 3)) return { sucesso: false, mensagem: regras.MSG.MOTIVO_RECUSA };
   return emTransacao(pool, async (t, rq) => {
-    const tr = await lerTransferencia(rq, transferenciaId, { travar: true });
+    // a ficha se trava antes do pedido, na mesma ordem da saída do rol (que cancela o pedido): uma espera a outra, sem impasse
+    const pedido = await lerTransferencia(rq, transferenciaId);
+    const pessoa = pedido && (await lerPessoa(rq, pedido.membroId, { travar: true }));
+    const tr = pessoa && (await lerTransferencia(rq, transferenciaId, { travar: true }));
     if (!tr) return { sucesso: false, naoExiste: true, mensagem: regras.MSG.NAO_EXISTE };
     if (tr.situacao !== "PENDENTE") return { sucesso: false, conflito: true, mensagem: regras.MSG.NAO_PENDENTE };
     if (destinoEsperadoId != null && Number(tr.destinoId) !== Number(destinoEsperadoId)) return { sucesso: false, mensagem: regras.MSG.MUDOU };
     if (aceitar) {
+      if (regras.STATUS_SEM_TRANSFERENCIA.has(pessoa.status)) return { sucesso: false, mensagem: regras.MSG.SAIU_DO_ROL };
       const destino = await lerCongregacao(rq, tr.destinoId);
       if (!destino || !destino.ativa) return { sucesso: false, mensagem: regras.MSG.DESTINO_INVALIDO };
       if (!(await moverFicha(rq, tr.membroId, tr.origemId, tr.destinoId))) return { sucesso: false, mensagem: "A pessoa já não está na congregação de origem deste pedido. Cancele-o e peça de novo." };

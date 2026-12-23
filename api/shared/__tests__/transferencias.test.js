@@ -165,3 +165,34 @@ describe("o cadastro não troca a congregação (só a transferência)", () => {
     expect(gravou).toBe(true);
   });
 });
+
+// ---- o destino decide: quem já saiu do rol não muda mais de congregação ----
+describe("decidir: a situação da pessoa se lê dentro da transação", () => {
+  const { decidir } = require("../transferenciasDb");
+  const { getPool } = require("../db");
+  let moveu = false, situacao = null;
+  const armar = (Status) => {
+    moveu = false; situacao = null;
+    mockRegras = [
+      [/UPDATE TransferenciasCongregacao SET Situacao/, (i) => { situacao = i.sit; return { recordset: [], rowsAffected: [1] }; }],
+      [/UPDATE MembroReferencia SET CongregacaoId/, () => { moveu = true; return { recordset: [], rowsAffected: [1] }; }],
+      [/FROM TransferenciasCongregacao t/, { recordset: [{ TransferenciaId: 5, MembroId: 700412, PessoaNome: "Ana Teste", CongregacaoOrigemId: 1, OrigemNome: "Vila Nova", CongregacaoDestinoId: 2, DestinoNome: "Bairro da Paz", Situacao: "PENDENTE" }] }],
+      [/FROM MembroReferencia m/, { recordset: [{ MembroId: 700412, Nome: "Ana Teste", Status, CongregacaoId: 1, CongregacaoNome: "Vila Nova", AreaId: 1 }] }],
+      [/FROM Congregacoes WHERE CongregacaoId/, { recordset: [{ CongregacaoId: 2, Nome: "Bairro da Paz", Ativa: true, AreaId: 2 }] }]
+    ];
+  };
+  const decide = async (extra) => decidir(await getPool(), { transferenciaId: 5, decididoComo: "DESTINO", por: 77, destinoEsperadoId: 2, ...extra });
+  test.each(["DESLIGADO", "FALECIDO"])("%s: o destino não aceita, e a ficha não se move", async (status) => {
+    armar(status);
+    expect(await decide({ aceitar: true })).toEqual({ sucesso: false, mensagem: regras.MSG.SAIU_DO_ROL });
+    expect([moveu, situacao]).toEqual([false, null]);
+  });
+  test("quem está no rol: o destino aceita e a ficha passa; quem saiu ainda pode ter o pedido recusado", async () => {
+    armar("ATIVO");
+    expect((await decide({ aceitar: true })).sucesso).toBe(true);
+    expect([moveu, situacao]).toEqual([true, "CONCLUIDA"]);
+    armar("DESLIGADO");
+    expect((await decide({ aceitar: false, motivoRecusa: "Já saiu do rol" })).sucesso).toBe(true);
+    expect([moveu, situacao]).toEqual([false, "RECUSADA"]);
+  });
+});

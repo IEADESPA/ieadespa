@@ -41,14 +41,14 @@ async function lerConjugeCasado(executor, visao, membroId) {
   return c && noEscopoDaPessoa(visao, c.Congregacao, c.Extensao) ? { membroId: c.MembroId, nome: c.Nome, sexo: c.Sexo || null } : null;
 }
 
-/** o que a tela de registrar mostra: { ok: true, pessoa, situacao, cargos, conjuge, hoje } ou { ok: false, mensagem } */
-async function lerPrevia(pool, visao, { membroId, hoje }) {
+/** o que a tela de registrar mostra (`veDisciplina`: como em saidaRol.lerPrevia): { ok: true, pessoa, situacao, cargos, conjuge, hoje } ou { ok: false, mensagem } */
+async function lerPrevia(pool, visao, { membroId, hoje, veDisciplina = false }) {
   const fontes = await saidaRolDb.lerFontesDaCarta(pool, sql, membroId, hoje);
   if (!fontes || SAIU.includes(fontes.membro.status)) return { ok: false, mensagem: JA_SAIU };
   const m = fontes.membro;
   const dep = ((await pool.request().input("id", sql.Int, membroId)
     .query("SELECT d.Nome FROM MembroReferencia m JOIN Departamentos d ON d.DepartamentoId = m.DepartamentoId WHERE m.MembroId = @id")).recordset || [])[0];
-  const situacao = situacaoDaCarta({ situacaoMembro: m.situacaoMembro, disciplina: fontes.disciplina, semComunhaoDesde: m.semComunhaoDesde });
+  const situacao = situacaoDaCarta({ situacaoMembro: m.situacaoMembro, disciplina: veDisciplina ? fontes.disciplina : null, semComunhaoDesde: m.semComunhaoDesde });
   return { ok: true, hoje,
     pessoa: { membroId: m.membroId, nome: m.nome, sexo: m.sexo, congregacao: m.congregacao, area: m.area, departamento: dep ? dep.Nome : null, idade: idadeNoDia(m.nascimento, hoje) },
     situacao: situacao.pendente ? null : { codigo: situacao.codigo, rotulo: rotuloDaSituacao(situacao, m.sexo) },
@@ -78,7 +78,7 @@ async function registrar(pool, visao, { membroId, data, informadoPor, viuvez, ho
     await rq().input("m", sql.Int, membroId)
       .query(`UPDATE CartasTransito SET Status = N'CANCELADA' WHERE MembroId = @m AND Tipo = N'MUDANCA' AND Status IN (N'SOLICITADA', N'CONFIRMADA', N'EMITIDA')`);
     await arquivarPelaSaida(rq, { membroId, dia: hoje, por: quem, motivo: "FALECEU" });
-    await vacancia.encerrarVinculos(executor, sql, membroId, MOTIVO);
+    await vacancia.encerrarVinculos(executor, sql, membroId, MOTIVO, quem);
     await rq().input("m", sql.Int, membroId).input("data", sql.Date, valido.data).input("motivo", sql.NVarChar(200), MOTIVO)
       .query("UPDATE MembroReferencia SET Status = N'FALECIDO', DataSaida = @data, MotivoSaida = @motivo WHERE MembroId = @m");
     await credencialDb.cancelarNoDesligamento(executor, membroId, "Falecimento", quem, transacao);

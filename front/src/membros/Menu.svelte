@@ -5,7 +5,7 @@
   import { ponte } from "../comum/ponte";
 
   const cadastro = cuidaDoCadastro();
-  // quem só vê ("pessoas_ver", #147): o painel, as pessoas, as transferências, as saídas e o abandono; o que é trabalho da secretaria (a fila, cadastrar, os cuidados
+  // quem só vê ("pessoas_ver", #147): o painel, as pessoas, as transferências, e as saídas; o que é trabalho da secretaria (a fila, cadastrar, o abandono, os cuidados
   // com o cadastro) não aparece
   const grupos = $derived([
     { nome: "Painéis", icone: "grafico", itens: [{ chave: "painel" as ChaveMenu, rotulo: "Painel executivo", icone: "grafico" }] },
@@ -17,7 +17,7 @@
     { nome: "Movimentações", icone: "seta", itens: [
       { chave: "transferencias" as ChaveMenu, rotulo: "Transferências", icone: "seta", n: contadores.transferencias },
       { chave: "saidas" as ChaveMenu, rotulo: "Saídas", icone: "saida" },
-      { chave: "abandono" as ChaveMenu, rotulo: "Abandono", icone: "relogio" },
+      ...(cadastro ? [{ chave: "abandono" as ChaveMenu, rotulo: "Abandono", icone: "relogio" }] : []),
       ...(veCargosVagos() ? [{ chave: "cargosVagos" as ChaveMenu, rotulo: "Cargos vagos", icone: "maleta" }] : [])
     ] },
     ...(!cadastro ? [] : [{ nome: "Cuidados com o cadastro", icone: "cartao", itens: [

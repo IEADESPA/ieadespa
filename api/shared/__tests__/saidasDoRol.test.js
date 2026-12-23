@@ -7,7 +7,7 @@ jest.mock("../db", () => {
     const r = { input: (n, _t, v) => { inputs[n] = v; return r; },
       query: async (texto) => {
         mockConsultas.push({ texto, inputs: { ...inputs } });
-        for (const [padrao, valor] of mockRegras) if (padrao.test(texto)) return { recordset: typeof valor === "function" ? valor(inputs) : valor, rowsAffected: [1] };
+        for (const [padrao, valor] of mockRegras) if (padrao.test(texto)) { const v = typeof valor === "function" ? valor(inputs) : valor; return { recordset: v, recordsets: [v], rowsAffected: [1] }; }
         return { recordset: [], rowsAffected: [0] };
       } };
     return r;
@@ -70,6 +70,9 @@ describe("quem pode", () => {
     expect((await chamar({ token: soVe })).status).toBe(200);
     expect((await chamar({ acao: "previa", id: MARIA, token: soVe })).status).toBe(403);
     expect((await pedir({}, soVe)).status).toBe(403);
+    // nem abre a carta de quem saiu: a lista vem sem o caminho dela
+    expect((await chamar({ query: { mes: "2026-11" }, token: soVe })).body.itens.map((i) => i.cartaId)).toEqual([null, null, null, null, null]);
+    for (const formato of [undefined, "pdf"]) expect((await chamar({ acao: "carta", id: "9", query: { formato }, token: soVe })).status).toBe(403);
     expect(saidaRol.sairDoRol).not.toHaveBeenCalled();
   });
   test("a sessão só das cartas (quem já saiu) não entra aqui", () => {
@@ -123,6 +126,85 @@ describe("pedir por alguém", () => {
   });
 });
 
+describe("quem tem cargo: a secretaria do nível do cargo ou de cima, com a confirmação recente", () => {
+  const COM_FATOR = { fator: { via: "CHAVE", em: Date.now() } };
+  // o cargo de liderança vigente de quem sai, e quantos outros administram os acessos
+  const comCargo = (tipo, { de = MARIA, administra = 0, outros = 3 } = {}) => {
+    mockRegras.unshift([/WITH Administram/, (i) => [{ TemCargoVigente: i.id === de ? 1 : 0, AlvoAdministra: i.id === de ? administra : 0, Outros: outros }]],
+      [/FROM @cargos/, (i) => (i.id === de ? [{ EscopoTipo: tipo, EscopoId: 1 }] : [])], [/WHERE AreaId = @id/, [{ Nome: "Vila Nova" }, { Nome: "Monte Sião" }]],
+      [/SELECT Nome FROM Congregacoes WHERE CongregacaoId/, [{ Nome: "Vila Nova" }]]);
+  };
+  test("o cargo da área: a secretaria local não tira; a da área e a Geral, sim", async () => {
+    comCargo("AREA");
+    const r = await pedir({}, sessao(COM_FATOR));
+    expect([r.status, r.body.sucesso]).toEqual([403, false]);
+    expect(r.body.mensagem).toMatch(/nível acima do seu/);
+    expect(saidaRol.sairDoRol).not.toHaveBeenCalled();
+    for (const nivel of [AREA, GERAL]) expect((await pedir({}, sessao({ ...nivel, ...COM_FATOR }))).body.sucesso).toBe(true);
+  });
+  test("o cargo da congregação: a local tira, com a confirmação de há pouco (428 sem ela)", async () => {
+    comCargo("CONGREGACAO");
+    const sem = await pedir();
+    expect([sem.status, sem.body.precisaFator]).toEqual([428, true]);
+    expect(saidaRol.sairDoRol).not.toHaveBeenCalled();
+    expect((await pedir({}, sessao(COM_FATOR))).body.sucesso).toBe(true);
+  });
+  test("a última pessoa que administra os acessos não sai pela secretaria", async () => {
+    comCargo("CONGREGACAO", { administra: 1, outros: 0 });
+    expect((await pedir({}, sessao(COM_FATOR))).body.mensagem).toMatch(/única que administra os acessos/);
+    expect(saidaRol.sairDoRol).not.toHaveBeenCalled();
+  });
+  test("o filho que sai junto segue a mesma regra", async () => {
+    comCargo("AREA", { de: 5 });
+    saidaRol.lerPrevia.mockResolvedValue({ ok: true, pessoa: { membroId: MARIA, sexo: "F", congregacaoId: 1, congregacao: "Vila Nova" }, filhos: [{ membroId: 5 }], vagos: [] });
+    expect((await pedir({ filhos: [5] }, sessao(COM_FATOR))).status).toBe(403);
+    expect(saidaRol.sairDoRol).not.toHaveBeenCalled();
+    expect((await pedir({ filhos: [] }, sessao(COM_FATOR))).body.sucesso).toBe(true);
+  });
+});
+
+describe("a disciplina na prévia: só para quem tem essa permissão sobre a pessoa", () => {
+  const { lerPrevia } = jest.requireActual("../saidaRol");
+  const saidaRolDb = require("../saidaRolDb");
+  const JULGADA = { julgado: true, exclusao: false, inicio: "2026-09-01", ate: "2027-03-01" };
+  const CASOS = { nenhum: null, andamento: { julgado: false, exclusao: false, inicio: null, ate: null }, julgada: JULGADA, semInicio: { ...JULGADA, inicio: null }, exclusao: { ...JULGADA, exclusao: true } };
+  const comDisciplina = (disciplina) => {
+    jest.spyOn(saidaRolDb, "lerFontesDaCarta").mockResolvedValue({ membro: { membroId: MARIA, nome: "Maria José Cardoso", sexo: "F", nascimento: "1948-02-01", status: "ATIVO", situacaoMembro: "EM_COMUNHAO",
+      congregacaoId: 1, congregacao: "Vila Nova", area: "Área 2" }, consagracoes: [], cargos: [], apresentacao: null, espiritoSanto: null, disciplina });
+    jest.spyOn(saidaRolDb, "lerFamiliaDaSaida").mockResolvedValue({ filhos: [], conjuge: null });
+  };
+  beforeEach(() => {
+    saidaRol.lerPrevia.mockImplementation(lerPrevia);
+    mockRegras.unshift([/m\.CargoMinisterial, m\.Email/, [{ MembroId: MARIA, Nome: "Maria José Cardoso", Sexo: "F", Status: "ATIVO", CongregacaoId: 1 }]]);
+  });
+  afterEach(() => jest.restoreAllMocks());
+  const previaDe = async (disciplina, token) => { comDisciplina(disciplina); return (await chamar({ acao: "previa", id: MARIA, token })).body; };
+  test("quem não tem: a mesma resposta com e sem processo, a exclusão inclusive", async () => {
+    const sem = await previaDe(null);
+    expect(sem).toMatchObject({ sucesso: true, situacao: { codigo: "COMUNHAO", rotulo: "membro em comunhão" } });
+    for (const caso of Object.values(CASOS)) expect(await previaDe(caso)).toEqual(sem);
+    // a disciplina de outra congregação não vale aqui
+    expect(await previaDe(JULGADA, sessao({ concessoes: [{ nivel: "CONGREGACAO", permissoes: ["pessoas"], escopoCongregacoes: ["Vila Nova"] },
+      { nivel: "CONGREGACAO", permissoes: ["disciplina"], escopoCongregacoes: ["Monte Sião"] }] }))).toEqual(sem);
+  });
+  test("quem tem: a situação como sai na carta, e o porquê da recusa", async () => {
+    const ve = sessao({ permissoes: ["pessoas", "disciplina"] });
+    expect((await previaDe(CASOS.andamento, ve)).situacao).toMatchObject({ codigo: "OBSERVACAO", rotulo: "em observação" });
+    expect(await previaDe(CASOS.exclusao, ve)).toMatchObject({ sucesso: false, motivo: "EXCLUSAO" });
+  });
+  test("no pedido: a recusa pela disciplina não diz que é ela a quem não tem a permissão", async () => {
+    const recusas = [];
+    for (const [caso, motivo] of [["exclusao", "EXCLUSAO"], ["semInicio", "DISCIPLINA_SEM_INICIO"]]) {
+      comDisciplina(CASOS[caso]);
+      saidaRol.sairDoRol.mockResolvedValue({ ok: false, motivo, mensagem: "A carta desta situação não sai pelo sistema." });
+      recusas.push((await pedir()).body);
+      expect((await pedir({}, sessao({ permissoes: ["pessoas", "disciplina"] }))).body.motivo).toBe(motivo);
+    }
+    expect(recusas[0]).toEqual(recusas[1]);
+    expect(JSON.stringify(recusas)).not.toMatch(/EXCLUSAO|DISCIPLINA|situação|disciplina/);
+  });
+});
+
 describe("a lista do mês", () => {
   test("a local: como cada um saiu, a carta para reimprimir e os cargos que ficaram vagos", async () => {
     const r = await chamar({ query: { mes: "2026-11" } });
@@ -166,6 +248,8 @@ test("as pedidas pela secretaria: quem pediu, para onde, quando e o aviso", asyn
   expect(r.body.itens.map((i) => [i.nome, i.cidade, i.pedidaPor, i.quando, i.aviso])).toEqual([["Maria José Cardoso", "Belém - PA", "Débora Lima · Vila Nova", "2026-11-25 10:12", "EMAIL"],
     ["Osvaldo Brito", null, "Rosa Melo", "2026-11-14 16:20", "SEM_EMAIL"]]);
   expect(r.body.itens.map((i) => i.cartaId)).toEqual([9, null]);   // a carta apagada, vencida ou de quem voltou não abre
+  const soVe = await chamar({ acao: "pedidas", token: sessao({ ...GERAL, permissoes: ["pessoas_ver"] }) });
+  expect(soVe.body.itens.map((i) => i.cartaId)).toEqual([null, null]);
   expect(regras.quemPediu("João", "Secretaria Geral")).toBe("João · Geral");
   expect(regras.quemPediu("Lívia", "secretaria da Área 6")).toBe("Lívia · Área 6");
 });

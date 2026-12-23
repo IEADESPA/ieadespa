@@ -15,6 +15,7 @@ const estatuto = require("./estatuto");
 const vacancia = require("./vacancia");
 const licencaCandidatura = require("./licencaCandidatura");
 const credencialDb = require("./credencialDb");
+const travaPermissoes = require("./travaPermissoes");
 const saidaRolDb = require("./saidaRolDb");
 const { ROTULO_CARGO } = require("./escada");
 const { congregacoesDe } = require("./saidasSecretaria");
@@ -194,7 +195,7 @@ async function aprovar({ rq, executor, transacao }, caso, { data, ata, quem, hoj
   const cargos = await lerCargos(executor, caso.membroId, hoje);
   await rq().input("id", sql.Int, caso.id).input("data", sql.Date, data).input("ata", sql.NVarChar(20), ata).input("por", sql.Int, quem).input("cargos", sql.NVarChar(sql.MAX), JSON.stringify(cargos))
     .query(`UPDATE ProcedimentosAbandono SET Status = N'HOMOLOGADO', DataHomologacao = @data, HomologadoPor = @por, AtaNumero = @ata, CargosNaSaida = @cargos WHERE ProcedimentoId = @id`);
-  await vacancia.encerrarVinculos(executor, sql, caso.membroId, motivo);
+  await vacancia.encerrarVinculos(executor, sql, caso.membroId, motivo, quem);
   await rq().input("m", sql.Int, caso.membroId).input("data", sql.Date, data).input("motivo", sql.NVarChar(200), motivo)
     .query(`UPDATE MembroReferencia SET Status = N'DESLIGADO', SituacaoMembro = N'SEM_COMUNHAO', DataSaida = @data, MotivoSaida = @motivo WHERE MembroId = @m`);
   await credencialDb.cancelarNoDesligamento(executor, caso.membroId, motivo, quem, transacao);
@@ -222,7 +223,13 @@ async function registrarReuniao(pool, { reuniao, quem, hoje }) {
     for (const caso of casos) {
       const aprovado = pedidos.get(caso.id).resultado === "APROVADO";
       let extra = {};
-      if (aprovado) { aprovados++; extra = await aprovar(t, caso, { ...reuniao, quem, hoje }); }
+      if (aprovado) {
+        // a última pessoa que administra os acessos não sai (a mesma trava do falecimento); conferida caso a caso, depois das saídas de antes na mesma reunião
+        const barra = await travaPermissoes.conferirUltimoNaTransacao(t.rq, sql, caso.membroId, hoje);
+        if (barra) return nao(barra === "ULTIMO" ? `${caso.nome}: ${travaPermissoes.MENSAGEM_ULTIMO}` : OCUPADA);
+        aprovados++;
+        extra = await aprovar(t, caso, { ...reuniao, quem, hoje });
+      }
       else await t.rq().input("id", sql.Int, caso.id).input("data", sql.Date, reuniao.data).input("ata", sql.NVarChar(20), reuniao.ata).input("por", sql.Int, quem)
         .query(`UPDATE ProcedimentosAbandono SET Status = N'NAO_APROVADO', AtaNumero = @ata, EncerradoEm = @data, EncerradoPor = @por WHERE ProcedimentoId = @id`);
       await registrarAuditoriaNaTransacao(t.transacao, { tabela: "ProcedimentosAbandono", registroId: caso.id, usuarioId: quem,

@@ -70,9 +70,9 @@ async function congregacoesDe(pool, visao) {
   return (r.recordset || []).filter((c) => auth.estaNoEscopo(visao, c.Nome)).map((c) => ({ id: c.CongregacaoId, nome: c.Nome, area: c.Area || null }));
 }
 
-/** `visaoDisciplina`: a visão da permissão "disciplina" de quem olha, ou null (o motivo só aparece nas congregações dela).
+/** `visaoDisciplina`: a visão da permissão "disciplina" de quem olha, ou null (o motivo só aparece nas congregações dela). `visaoCarta`: a de quem abre a carta (quem só vê o cadastro não abre).
  * As saídas do mês no escopo: { mes, numeros, itens } e, para a Geral, { mes, numeros, areas } */
-async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = null }) {
+async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = null, visaoCarta = null }) {
   const disciplina = !!visaoDisciplina;
   const pedido = pool.request().input("ini", sql.Date, `${mes}-01`);
   const escopo = await condicaoSqlEscopoPessoa(pool, visao, pedido, "m.CongregacaoId", "e.Nome");
@@ -101,7 +101,7 @@ async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = n
     for (const cargo of cargos) vagos.push({ cargo, de: l.Nome, congregacao: l.Congregacao, dia: l.Dia });
     return { membroId: l.MembroId, nome: l.Nome, sexo: l.Sexo || null, congregacao: l.Congregacao || null, area: l.Area || null, dia: l.Dia,
       ...comoSaiu(l, { disciplina: disciplina && auth.estaNoEscopo(visaoDisciplina, l.Congregacao) }),
-      pelaSecretaria: (l.PaiPedidoComo || l.PedidoComo) === "SECRETARIA", cartaId: temCarta ? l.SaidaId : null };
+      pelaSecretaria: (l.PaiPedidoComo || l.PedidoComo) === "SECRETARIA", cartaId: temCarta && visaoCarta && auth.estaNoEscopo(visaoCarta, l.Congregacao) ? l.SaidaId : null };
   });
   const numeros = contar(itens, { disciplina });
   if (!ehGeral(visao)) {
@@ -115,7 +115,7 @@ async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = n
 }
 
 /** as cartas pedidas pela secretaria no mês ("Ver quem pediu"): quem saiu, para onde, quem pediu, quando, para onde foi o aviso e a carta, se ainda abre */
-async function lerPedidasNoMes(pool, sql, visao, { mes, hoje }) {
+async function lerPedidasNoMes(pool, sql, visao, { mes, hoje, visaoCarta = null }) {
   const pedido = pool.request().input("ini", sql.Date, `${mes}-01`);
   const escopo = await condicaoSqlEscopoPessoa(pool, visao, pedido, "m.CongregacaoId", "e.Nome");
   if (escopo === "") return [];
@@ -134,7 +134,7 @@ async function lerPedidasNoMes(pool, sql, visao, { mes, hoje }) {
     const c = l.Conteudo ? lerJson(l.Conteudo) : null;
     return { saidaId: l.SaidaId, nome: l.Nome, congregacao: l.Congregacao || null, area: l.Area || null, cidade: l.DestinoCidade || null,
       pedidaPor: quemPediu(l.PedidaPor, c && c.pedido && c.pedido.onde), quando: l.Quando, aviso: l.AvisoPorEmail === true ? "EMAIL" : l.AvisoPorEmail === false ? "NAO_SAIU" : "SEM_EMAIL",
-      cartaId: l.Conteudo && !l.VoltouEm && !cartaVencida(l.Dia, hoje) ? l.SaidaId : null };
+      cartaId: visaoCarta && auth.estaNoEscopo(visaoCarta, l.Congregacao) && l.Conteudo && !l.VoltouEm && !cartaVencida(l.Dia, hoje) ? l.SaidaId : null };
   });
 }
 

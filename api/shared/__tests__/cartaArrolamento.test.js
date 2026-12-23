@@ -1,5 +1,5 @@
 // Volta 10 do Membros (importante 1 do portão v9): quem está em ARROLAMENTO (a ficha a completar, vinda do sistema pago) não emite pelo aplicativo a Carta de
-// Recomendação nem o Atestado Supletivo, e nenhum documento de carta diz "Membro" ou "Comunhão" dessa pessoa. A recusa é clara e neutra, a mesma família de
+// Recomendação, e nenhum documento de carta diz "Membro" ou "Comunhão" dessa pessoa. A recusa é clara e neutra, a mesma família de
 // frase da carteirinha ("a carteirinha sai depois que a secretaria completar a ficha").
 // A regra pura (shared/cartaSituacao.js) e a guarda nas duas rotas, com o banco simulado (o banco de verdade fica no e2e-103).
 jest.mock("../db", () => ({
@@ -28,17 +28,13 @@ beforeEach(() => { mockConsultas.length = 0; mockRespostas.length = 0; });
 const RECUSA = /ficha ainda está para completar: a carta sai depois que a secretaria completar a ficha/;
 
 describe("a regra pura (cartaSituacao)", () => {
-  test("arrolamento: a Recomendação e o Atestado Supletivo não saem na hora; a frase é neutra", () => {
+  test("arrolamento: a Recomendação não sai na hora; a frase é neutra", () => {
     expect(cartaSituacao.recusaDaEmissaoNaHora("RECOMENDACAO", "ARROLAMENTO")).toMatch(RECUSA);
-    expect(cartaSituacao.recusaDaEmissaoNaHora("ATESTADO_SUPLETIVO", "ARROLAMENTO")).toMatch(RECUSA);
     // a frase não diz por quê (nada de "sistema pago", "data", "arrolamento")
     expect(cartaSituacao.recusaDaEmissaoNaHora("RECOMENDACAO", "ARROLAMENTO")).not.toMatch(/arrolamento|sistema pago|data/i);
   });
   test("as outras situações seguem como antes; a Mudança não muda aqui (a saída é a missão B)", () => {
-    for (const s of ["EM_COMUNHAO", "SEM_COMUNHAO", "CONGREGADO", "NOVO_CONVERTIDO"]) {
-      expect(cartaSituacao.recusaDaEmissaoNaHora("RECOMENDACAO", s)).toBeNull();
-      expect(cartaSituacao.recusaDaEmissaoNaHora("ATESTADO_SUPLETIVO", s)).toBeNull();
-    }
+    for (const s of ["EM_COMUNHAO", "SEM_COMUNHAO", "CONGREGADO", "NOVO_CONVERTIDO"]) expect(cartaSituacao.recusaDaEmissaoNaHora("RECOMENDACAO", s)).toBeNull();
     expect(cartaSituacao.recusaDaEmissaoNaHora("MUDANCA", "ARROLAMENTO")).toBeNull();
   });
   test("o documento (PDF e impressão) de quem está em arrolamento não sai, seja qual for o tipo", () => {
@@ -47,19 +43,52 @@ describe("a regra pura (cartaSituacao)", () => {
   });
   test("a situação na carta antiga: sem padrão 'Comunhão' para o que não está na lista", () => {
     expect(cartaSituacao.rotuloSituacaoCartaAntiga("EM_COMUNHAO")).toBe("Comunhão");
-    expect(cartaSituacao.rotuloSituacaoCartaAntiga("SEM_COMUNHAO")).toBe("Paz");
-    expect(cartaSituacao.rotuloSituacaoCartaAntiga("CONGREGADO")).toBe("Observação");
+    expect(cartaSituacao.rotuloSituacaoCartaAntiga("SEM_COMUNHAO")).toBe("Observação");
+    expect(cartaSituacao.rotuloSituacaoCartaAntiga("CONGREGADO")).toBe("Paz");
+    expect(cartaSituacao.rotuloSituacaoCartaAntiga("NOVO_CONVERTIDO")).toBe("Paz");
     expect(cartaSituacao.rotuloSituacaoCartaAntiga("ARROLAMENTO")).toBeNull();
     expect(cartaSituacao.rotuloSituacaoCartaAntiga("QUALQUER")).toBeNull();
     expect(cartaSituacao.rotuloSituacaoCartaAntiga(null)).toBeNull();
   });
 });
 
+// #226: a situação saía trocada (Regimento, Art. 131, § 4º, I): sob disciplina é "Observação"; o congregado e quem ainda não é batizado, "Paz"
+// #226: o próprio membro não tira mais o Atestado Supletivo, mas o já emitido continua a sair em PDF, com o nome dele
+test("o Atestado Supletivo já emitido: o titular ainda baixa o PDF", async () => {
+  const escrito = jest.spyOn(require("pdfkit").prototype, "text");
+  mockRespostas.push([{ cartaId: 6, membroId: 31, nome: "Ana de Mentira", tipo: "ATESTADO_SUPLETIVO", status: "EMITIDA", protocolo: "CARTA-2026-0002", dataEmissao: "2026-11-25",
+    dataAdmissao: "2012-05-05", situacaoMembro: "EM_COMUNHAO" }]);
+  const r = await chamar(cartaPdf, { ligacao: { id: "6" }, query: { matricula: "31" }, token: tokenDe(31) });
+  const textos = escrito.mock.calls.map((c) => String(c[0]));
+  escrito.mockRestore();
+  expect(r.status).toBe(200);
+  expect(textos.some((t) => t.includes("(X) ATESTADO SUPLETIVO"))).toBe(true);
+});
+
+describe("a situação no documento: o PDF e a impressão dizem a mesma coisa", () => {
+  const ESPERADO = { EM_COMUNHAO: "Comunhão", SEM_COMUNHAO: "Observação", CONGREGADO: "Paz", NOVO_CONVERTIDO: "Paz" };
+  test.each(Object.entries(ESPERADO))("o PDF de quem está %s: \"%s\"", async (situacao, rotulo) => {
+    const escrito = jest.spyOn(require("pdfkit").prototype, "text");
+    mockRespostas.push([{ cartaId: 5, membroId: 31, nome: "Ana de Mentira", tipo: "RECOMENDACAO", status: "EMITIDA", protocolo: "CARTA-2026-0001", dataEmissao: "2026-11-25",
+      dataAdmissao: "2012-05-05", situacaoMembro: situacao }]);
+    const r = await chamar(cartaPdf, { ligacao: { id: "5" }, query: { matricula: "31" }, token: tokenDe(31) });
+    const textos = escrito.mock.calls.map((c) => String(c[0]));
+    escrito.mockRestore();
+    expect(r.status).toBe(200);
+    expect(textos.filter((t) => t.includes("por se achar em:"))).toEqual([`Nesta Igreja desde 05/05/2012, por se achar em: ${rotulo}.`]);
+  });
+  test("a impressão (app/modulos/pessoas.js) usa a mesma lista", () => {
+    const fonte = require("fs").readFileSync(require("path").join(__dirname, "..", "..", "..", "app", "modulos", "pessoas.js"), "utf8");
+    const lista = /const LABEL_SITUACAO_CARTA = (\{[^}]*\});/.exec(fonte)[1];
+    expect(new Function(`return ${lista};`)()).toEqual(ESPERADO);
+  });
+});
+
 describe("SolicitarCarta: quem está em arrolamento não emite sozinho", () => {
   const membro = (situacao) => [{ MembroId: 31, Nome: "Ana de Mentira", Email: null, SituacaoMembro: situacao }];
-  test.each(["RECOMENDACAO", "ATESTADO_SUPLETIVO"])("%s de quem está em arrolamento: recusada, sem gravar carta", async (tipo) => {
+  test("a Recomendação de quem está em arrolamento: recusada, sem gravar carta", async () => {
     mockRespostas.push(membro("ARROLAMENTO"), []);
-    const r = await chamar(solicitar, { metodo: "POST", corpo: { matricula: 31, tipo, destino: "Igreja de mentira" }, token: tokenDe(31) });
+    const r = await chamar(solicitar, { metodo: "POST", corpo: { matricula: 31, tipo: "RECOMENDACAO", destino: "Igreja de mentira" }, token: tokenDe(31) });
     expect(r.body.sucesso).toBe(false);
     expect(r.body.mensagem).toMatch(RECUSA);
     expect(mockConsultas.some((c) => /INSERT INTO CartasTransito/.test(c.sql))).toBe(false);

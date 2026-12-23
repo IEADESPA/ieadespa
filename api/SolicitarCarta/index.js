@@ -1,7 +1,6 @@
 // SolicitarCarta — auto-atendimento (Meu Painel): o PRÓPRIO membro solicita a
-// Carta de Recomendação, de Mudança ou o Atestado de Trânsito Supletivo pela
-// própria matrícula (Reg. Art. 131). Ninguém pode solicitar no lugar de outra
-// pessoa — a matrícula é a identidade do solicitante (mesmo modelo de
+// Carta de Recomendação pela própria matrícula (Reg. Art. 131, § 1º). Ninguém
+// pode solicitar no lugar de outra pessoa — a matrícula é a identidade do solicitante (mesmo modelo de
 // autoatendimento do MeusDadosLGPD).
 //
 // GET  /api/cartas/minhas?matricula=123        -> lista as cartas do próprio membro
@@ -12,19 +11,23 @@
 // ninguém (achado T41 da conferência #106). Pedir ou confirmar a MUDANCA aqui é recusado, sem gravar nada, com a frase de hoje: a carta de mudança nova é a
 // saída do rol da #78 (rodadas 29 e 31), que ainda não está no ar. É o pedaço da fatia 1 da #78 (ramo v10-membros-svelte, c2f60fa8) que serve sem ela; lá a
 // frase aponta a porta nova. As cartas antigas já confirmadas seguem para o "processar" como antes. Com a MUDANCA fora, a confirmação (confirmar=true) não
-// tem mais o que confirmar: as outras duas saem na hora.
+// tem mais o que confirmar: a Recomendação sai na hora.
 //
-// Carta de Recomendação e Atestado de Trânsito Supletivo (Reg. Art. 131 §2º,
-// III) saem direto como EMITIDA, com validade de 30 dias: como é o próprio
-// membro que pede, direto no sistema, não existe "competência de emissão"
-// (Dirigente/Secretário/CEI) a intermediar.
+// #226 (22/12/2026): o Atestado de Trânsito Supletivo também não é pedido por aqui: quem emite é o CEI (Reg. Art. 131, § 2º, III). Os já emitidos continuam
+// na lista do GET, no histórico e no PDF (CartaPdf).
+//
+// A Carta de Recomendação sai direto como EMITIDA, com validade de 30 dias.
 const { getPool, sql } = require("../shared/db");
 const { registrarAuditoria } = require("../shared/auditoria");
 const auth = require("../shared/auth");
 const { recusaDaEmissaoNaHora } = require("../shared/cartaSituacao");   // volta 10 do Membros: quem está em arrolamento não emite na hora
 
-const TIPOS = ["RECOMENDACAO", "MUDANCA", "ATESTADO_SUPLETIVO"];
-const MSG_MUDANCA_FORA_DO_APLICATIVO = "A carta de mudança ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.";
+// os tipos que não saem pelo aplicativo: a frase da recusa
+const FORA_DO_APLICATIVO = {
+  MUDANCA: "A carta de mudança ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.",
+  ATESTADO_SUPLETIVO: "O Atestado de Trânsito Supletivo não sai pelo aplicativo: quem emite é o Conselho de Ética e Integridade (CEI). Fale com a secretaria da sua congregação."
+};
+const TIPOS = ["RECOMENDACAO", ...Object.keys(FORA_DO_APLICATIVO)];
 
 function dataISO(data) {
   const d = new Date(data);
@@ -76,15 +79,15 @@ module.exports = async function (context, req) {
   const matricula = Number(usuarioCarta.membroId);
   const { tipo, destino, motivoSaida, confirmar } = corpoCarta;
   if (!tipo || !TIPOS.includes(tipo)) {
-    context.res = { status: 400, body: { sucesso: false, mensagem: `Informe o tipo válido (${TIPOS.join(", ")}).` } };
+    context.res = { status: 400, body: { sucesso: false, mensagem: "Informe o tipo válido (RECOMENDACAO)." } };
     return;
   }
-  // a carta de mudança não é pedida nem confirmada aqui (a nova vem com a #78)
-  if (tipo === "MUDANCA") {
-    context.res = { status: 200, body: { sucesso: false, mensagem: MSG_MUDANCA_FORA_DO_APLICATIVO } };
+  // a carta de mudança (a nova vem com a #78) e o atestado (é do CEI) não são pedidos nem confirmados aqui
+  if (tipo !== "RECOMENDACAO") {
+    context.res = { status: 200, body: { sucesso: false, mensagem: FORA_DO_APLICATIVO[tipo] } };
     return;
   }
-  // a Recomendação e o Atestado saem na hora: não há o que confirmar
+  // a Recomendação sai na hora: não há o que confirmar
   if (confirmar) {
     context.res = { status: 200, body: { sucesso: false, mensagem: "Nenhuma solicitação pendente para confirmar." } };
     return;
@@ -104,10 +107,8 @@ module.exports = async function (context, req) {
   }
   const nome = membro.recordset[0].Nome;
 
-  // Para Recomendação/Atestado Supletivo (emissão imediata, validade de 30 dias),
   // uma carta EMITIDA só bloqueia pedido novo enquanto ainda estiver dentro da
-  // validade — vencida, não conta como "em aberto". A Carta de Mudança não tem
-  // esse recorte: enquanto não cancelada, é sempre a mesma solicitação de saída.
+  // validade (30 dias) — vencida, não conta como "em aberto"
   const ativa = await pool.request().input("id", sql.Int, matricula).input("tipo", sql.NVarChar(30), tipo)
     .query(`SELECT TOP 1 CartaId, Status FROM CartasTransito
             WHERE MembroId = @id AND Tipo = @tipo
@@ -130,12 +131,10 @@ module.exports = async function (context, req) {
     return;
   }
 
-  // a Recomendação e o Atestado saem direto como EMITIDA, com validade de 30 dias
+  // sai direto como EMITIDA, com validade de 30 dias
   const hoje = new Date();
   const validade = dataISO(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 30));
-  const declaracao = tipo === "ATESTADO_SUPLETIVO"
-    ? `Eu, ${nome}, solicito o Atestado de Trânsito Supletivo diretamente pelo sistema (Reg. Art. 131 §2º, III), por não dispor da carta da igreja de origem.`
-    : `Eu, ${nome}, solicito esta Carta de Recomendação diretamente pelo sistema (Reg. Art. 131 §1º).`;
+  const declaracao = `Eu, ${nome}, solicito esta Carta de Recomendação diretamente pelo sistema (Reg. Art. 131 §1º).`;
   const result = await pool.request()
     .input("membroId", sql.Int, matricula)
     .input("tipo", sql.NVarChar(30), tipo)

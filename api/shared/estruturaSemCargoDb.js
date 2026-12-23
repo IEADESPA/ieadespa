@@ -119,6 +119,7 @@ async function dar(pool, visao, pedido, hoje) {
     const novo = (await rq().input("cargo", sql.Int, cargo.CargoId).input("perfil", sql.Int, perfilCargoId).input("motivo", sql.NVarChar(500), motivo).query(`
       INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoPor, PerfilCargoId, MotivoDoAcesso)
       OUTPUT INSERTED.MandatoId VALUES (@cargo, 1, @tipo, @lugar, @m, @hoje, @fim, @por, @perfil, @motivo)`)).recordset[0];
+    await estruturaDb.reporSeForDaGeral(t, visao, membroId);
     const termoId = await estruturaDb.criarTermoNaTransacao(t, novo.MandatoId);
     await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: novo.MandatoId, acao: "INSERT", usuarioId: visao.membroId || null,
       dadosDepois: { acessoSemCargo: true, perfilCargoId, perfil: perfil.Nome, escopoTipo: lugarTipo, escopoId: lugarId, membroId, inicio: hoje, fim, motivo, termoId } });

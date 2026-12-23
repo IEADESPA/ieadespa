@@ -10,7 +10,7 @@
   import Escolha from "../../comum/Escolha.svelte";
   import Estado from "../../comum/Estado.svelte";
   import OQueAcontece from "../partes/OQueAcontece.svelte";
-  import { ir, cuidaDoCadastro, presoNaCongregacao, nomeDaCongregacao } from "../estado.svelte";
+  import { ir, cuidaDoCadastro, veCargosVagos, presoNaCongregacao, nomeDaCongregacao } from "../estado.svelte";
   import { lerSaidas, recadoDeHoje, diaCurto, nomeDoMes, ultimosMeses, type ComoSaiu, type SaidaNaLista, type SaidasDoMes } from "../saidas";
 
   interface Props { celular: boolean }
@@ -64,10 +64,15 @@
   <div class="nums">{#each numeros as [v, rotulo, azul] (rotulo)}<div class="num"><strong class:azul class="sv-num">{v}</strong><span>{rotulo}</span></div>{/each}</div>
 {/snippet}
 {#snippet pedirCarta()}
-  {#if agir}<Botao tipo="ouro" icone="mais" largo={celular} onclick={() => ir({ tela: "pedirPorAlguem", membroId: null })}>Pedir a carta por alguém</Botao>{/if}
+  {#if agir}<Botao tipo="linha" icone="livro" largo={celular} onclick={() => ir({ tela: "falecimento", membroId: null })}>Registrar um falecimento</Botao>
+    <Botao tipo="ouro" icone="mais" largo={celular} onclick={() => ir({ tela: "pedirPorAlguem", membroId: null })}>Pedir a carta por alguém</Botao>{/if}
 {/snippet}
 {#snippet mes(d: SaidasDoMes)}
   <Escolha rotulo="Mês" estilo="campo" valor={d.mes} opcoes={ultimosMeses(d.hoje).map((m) => ({ valor: m, rotulo: nomeDoMes(m) }))} onescolher={(m) => void ler(m)} />
+{/snippet}
+<!-- o nome de quem faleceu abre a ficha guardada -->
+{#snippet nomeLocal(i: SaidaNaLista)}
+  {#if i.como === "FALECIMENTO"}<button type="button" class="abre" onclick={() => ir({ tela: "falecido", id: i.membroId })}><strong>{i.nome}</strong></button>{:else}<strong>{i.nome}</strong>{/if}
 {/snippet}
 {#snippet carta(i: SaidaNaLista)}
   {#if i.cartaId}{@const id = i.cartaId}<button type="button" class="link" aria-label="Abrir a carta de {i.nome}" onclick={() => ir({ tela: "cartaDaSaida", id })}>Carta ›</button>{:else}<span class="sem">—</span>{/if}
@@ -100,7 +105,7 @@
             <p class="nota">Quem não sabe usar o aplicativo pede na secretaria. Aqui fica quem pediu e quando: se alguém disser que não pediu, a trilha mostra.</p>
             <button type="button" class="link" onclick={() => ir({ tela: "pedidas" })}>Ver quem pediu ›</button>
           </Cartao>
-          <p class="nota">O abandono continua com a Geral: é o único caso em que alguém confirma.</p>
+          <p class="nota">O abandono é o único caso em que alguém confirma: a Geral confere, e a Câmara de liderança decide.</p>
         </div>
       </div>
     {:else if local}
@@ -112,16 +117,17 @@
       <div class="duas">
         {#if !d.itens?.length}<Estado tipo="vazio" texto={vazio} />
         {:else if celular}
-          <ul class="lista">{#each d.itens as i (i.membroId)}<li><span class="quem"><strong>{i.nome}</strong><small>{i.texto} · {diaCurto(i.dia)}</small></span>{#if i.cartaId}{@render carta(i)}{/if}</li>{/each}</ul>
+          <ul class="lista">{#each d.itens as i (i.membroId)}<li><span class="quem">{@render nomeLocal(i)}<small>{i.texto} · {diaCurto(i.dia)}</small></span>{#if i.cartaId}{@render carta(i)}{/if}</li>{/each}</ul>
         {:else}
           <table class="tab local"><thead><tr><th>Nome</th><th>Como saiu</th><th>Data</th><th><span class="oculto">Carta</span></th></tr></thead>
-            <tbody>{#each d.itens as i (i.membroId)}<tr><td class="nome">{i.nome}</td><td><span class="dupla">{i.texto}{#if i.sub}<small>{i.sub}</small>{/if}</span></td><td class="sv-num">{diaCurto(i.dia)}</td><td>{@render carta(i)}</td></tr>{/each}</tbody></table>
+            <tbody>{#each d.itens as i (i.membroId)}<tr><td class="nome">{@render nomeLocal(i)}</td><td><span class="dupla">{i.texto}{#if i.sub}<small>{i.sub}</small>{/if}</span></td><td class="sv-num">{diaCurto(i.dia)}</td><td>{@render carta(i)}</td></tr>{/each}</tbody></table>
         {/if}
         <div class="coluna">
           {#if d.vagos?.length}
             <Cartao titulo="Ficaram vagos">
               {#snippet direita()}<Chip tom="info">{d.vagos?.length}</Chip>{/snippet}
               <OQueAcontece itens={d.vagos.map((v) => ({ icone: "maleta", texto: v.cargo }))} {celular} />
+              {#if veCargosVagos()}<button type="button" class="link" onclick={() => ir({ tela: "cargosVagos" })}>Ver os cargos vagos ›</button>{/if}
             </Cartao>
           {/if}
           {#if agir}<p class="nota">A secretaria só faz alguma coisa em dois casos: quando a pessoa não sabe usar o aplicativo (você pede a carta por ela) e no abandono.</p>{/if}
@@ -149,9 +155,10 @@
   {/if}
 </div>
 
-<!-- na área o nome abre a carta, para imprimir de novo a que a área pediu (o desenho não tem a coluna "Carta ›") -->
+<!-- na área o nome abre a carta, para imprimir de novo a que a área pediu (o desenho não tem a coluna "Carta ›"); o de quem faleceu, a ficha guardada -->
 {#snippet nomeDaArea(i: SaidaNaLista, embaixo: string)}
-  {#if i.cartaId}{@const id = i.cartaId}<button type="button" class="quem abre" onclick={() => ir({ tela: "cartaDaSaida", id })}><strong>{i.nome}</strong>{#if embaixo}<small>{embaixo}</small>{/if}</button>
+  {@const rota = i.como === "FALECIMENTO" ? { tela: "falecido" as const, id: i.membroId } : i.cartaId ? { tela: "cartaDaSaida" as const, id: i.cartaId } : null}
+  {#if rota}<button type="button" class="quem abre" onclick={() => ir(rota)}><strong>{i.nome}</strong>{#if embaixo}<small>{embaixo}</small>{/if}</button>
   {:else}<span class="quem"><strong>{i.nome}</strong>{#if embaixo}<small>{embaixo}</small>{/if}</span>{/if}
 {/snippet}
 
@@ -177,7 +184,7 @@
   .tab { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); overflow: hidden; }
   .tab th { height: 38px; padding: 0 0 0 16px; text-align: left; font-size: 12.5px; font-weight: 700; color: var(--sv-suave); background: var(--sv-fundo); }
   .tab td { height: 44px; padding: 4px 0 4px 16px; border-top: 1px solid var(--sv-linha); font-size: 13.5px; color: var(--sv-texto); overflow-wrap: anywhere; }
-  .tab .nome { font-weight: 600; color: var(--sv-titulo); }
+  .tab .nome, .tab .nome strong { font-weight: 600; color: var(--sv-titulo); }
   .local th:nth-child(1) { width: 32%; } .local th:nth-child(3) { width: 66px; } .local th:nth-child(4) { width: 84px; }
   .area th:nth-child(2) { width: 22%; } .area th:nth-child(3) { width: 38%; } .area th:nth-child(4) { width: 70px; }
   .geral th { padding-left: 14px; white-space: nowrap; } .geral td { padding-left: 14px; } .geral th:first-child { width: 90px; } .geral th:last-child { width: 66px; }

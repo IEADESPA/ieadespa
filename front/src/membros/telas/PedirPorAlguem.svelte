@@ -4,12 +4,12 @@
   import { ponte } from "../../comum/ponte";
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
-  import Avatar from "../../comum/Avatar.svelte";
   import Chip from "../../comum/Chip.svelte";
   import Botao from "../../comum/Botao.svelte";
-  import Icone from "../../comum/Icone.svelte";
   import Estado from "../../comum/Estado.svelte";
   import BuscaPessoa from "../partes/BuscaPessoa.svelte";
+  import PessoaNoAlto from "../partes/PessoaNoAlto.svelte";
+  import Passo from "../partes/Passo.svelte";
   import OQueAcontece from "../partes/OQueAcontece.svelte";
   import CampoCidade from "../minha-vida/CampoCidade.svelte";
   import FilhosDaSaida from "../minha-vida/FilhosDaSaida.svelte";
@@ -66,9 +66,6 @@
   }
 </script>
 
-{#snippet passo(n: number, titulo: string, sub: string, agora: boolean)}
-  <div class="topo"><span class="bola" class:agora>{n}</span><span class="tit"><strong>{titulo}</strong><small>{sub}</small></span></div>
-{/snippet}
 {#snippet pessoalmente(pr: PreviaDaSecretaria)}
   <div class="opcao"><span class="ponto" aria-hidden="true"></span>
     <span><strong>{pr.pessoa.sexo === "M" ? "Ele" : pr.pessoa.sexo === "F" ? "Ela" : "A pessoa"} pediu pessoalmente, aqui na secretaria{pr.pedidoPor.onde.startsWith("secretaria da Área") ? " da área" : ""}</strong><small>não precisa de papel nem de prova</small></span></div>
@@ -97,12 +94,11 @@
   {:else}
     {@const pr = previa}
     {@const p = pr.pessoa}
-    <div class="pessoa">
-      <Avatar nome={p.nome} tam={celular ? 32 : 36} cor={p.departamento ? corDoDepartamento(p.departamento) : corDaIdade(p.idade, p.sexo)} />
-      <span class="tit"><strong>{p.nome}</strong><small>{[`matrícula ${p.membroId.toLocaleString("pt-BR")}`, p.idade !== null ? `${p.idade} anos` : "", p.departamento ?? "",
-        presoNaCongregacao() || !p.congregacao ? "" : nomeDaCongregacao(p.congregacao), "não usa o aplicativo"].filter(Boolean).join(" · ")}</small></span>
-      {#if !celular && pr.situacao.rotulo}<Chip tom={tomDaSituacao(pr.situacao.codigo)}>{pr.situacao.rotulo}</Chip>{/if}
-    </div>
+    <PessoaNoAlto nome={p.nome} cor={p.departamento ? corDoDepartamento(p.departamento) : corDaIdade(p.idade, p.sexo)} {celular}
+      sub={[`matrícula ${p.membroId.toLocaleString("pt-BR")}`, p.idade !== null ? `${p.idade} anos` : "", p.departamento ?? "",
+        presoNaCongregacao() || !p.congregacao ? "" : nomeDaCongregacao(p.congregacao), "não usa o aplicativo"].filter(Boolean).join(" · ")}>
+      {#if pr.situacao.rotulo}<Chip tom={tomDaSituacao(pr.situacao.codigo)}>{pr.situacao.rotulo}</Chip>{/if}
+    </PessoaNoAlto>
     {#if celular}
       {@render pessoalmente(pr)}
       {@render onde(pr)}
@@ -113,23 +109,20 @@
     {:else}
       <div class="duas">
         <div class="coluna">
-          <section class="passo">
-            {@render passo(1, "Quem pediu", "fica registrado sozinho", false)}
+          <Passo n={1} titulo="Quem pediu" sub="fica registrado sozinho">
             {@render pessoalmente(pr)}
             <dl class="fatos"><div><dt>Pedido por</dt><dd>{pr.pedidoPor.nome}, {pr.pedidoPor.onde}</dd></div><div><dt>Quando</dt><dd>{br(pr.dia)}, às {hora}</dd></div></dl>
-          </section>
-          <section class="passo acima">
-            {@render passo(2, "Para onde vai", "e quem sai junto", false)}
+          </Passo>
+          <Passo n={2} titulo="Para onde vai" sub="e quem sai junto" acima>
             {@render onde(pr)}
             {#if pr.filhos.length}<FilhosDaSaida filhos={pr.filhos} bind:marcados {celular} />{/if}
-          </section>
+          </Passo>
         </div>
-        <section class="passo marcado">
-          {@render passo(3, "O que vai acontecer", "na hora, como pelo aplicativo", true)}
+        <Passo n={3} titulo="O que vai acontecer" sub="na hora, como pelo aplicativo" agora>
           <OQueAcontece itens={oQueVaiAcontecer(pr, filhos, false)} />
           {@render botao()}
           <p class="nota">{p.sexo === "M" ? "Ele" : p.sexo === "F" ? "Ela" : "A pessoa"} leva a carta impressa, com o histórico; o QR vale do mesmo jeito.</p>
-        </section>
+        </Passo>
       </div>
     {/if}
   {/if}
@@ -138,20 +131,8 @@
 <style>
   .por { display: flex; flex-direction: column; gap: 12px; }
   .celular.por { gap: 10px; }
-  .pessoa { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 4px 14px; border: 1px solid var(--sv-borda); border-radius: 14px; background: var(--sv-sup); }
-  .celular .pessoa { min-height: 50px; padding: 4px 12px; }
-  .tit { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-  .tit strong { font-size: 14px; font-weight: 700; color: var(--sv-titulo); }
-  .tit small { font-size: 12px; color: var(--sv-suave); }
-  .celular .tit small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .duas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
   .coluna { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .passo { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 14px 12px; border: 1px solid var(--sv-borda); border-radius: 14px; background: var(--sv-sup); }
-  .acima { position: relative; z-index: 3; }
-  .marcado { border-color: var(--sv-ouro); box-shadow: 0 0 0 1px var(--sv-ouro); }
-  .topo { display: flex; align-items: center; gap: 10px; }
-  .bola { width: 26px; height: 26px; border-radius: 13px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: #166534; color: #FFFFFF; }
-  .bola.agora { background: var(--sv-ouro); color: #0A2342; }
   .opcao { display: flex; align-items: flex-start; gap: 9px; padding: 8px 11px; border: 2px solid var(--sv-ouro); border-radius: 11px; background: var(--sv-alerta-fundo); line-height: 1.3; }
   .opcao > span:last-child { display: flex; flex-direction: column; min-width: 0; }
   .opcao strong { font-size: 13px; color: var(--sv-titulo); }

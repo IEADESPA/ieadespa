@@ -25,7 +25,7 @@ const alvoDe = (l, lug, caso) => {
     ...(quem ? { subiu: quem } : {}) };
 };
 
-// GET estrutura/vagos: { nivel, onde, numeros, linhas } — o local (as congregações dele), a área (as áreas que alcança inteiras, a diretoria delas e as
+// GET estrutura/vagos: { nivel, onde, numeros, linhas, lugares } — o local (as congregações dele), a área (as áreas que alcança inteiras, a diretoria delas e as
 // congregações) e a Geral (tudo, com a causa e quem saiu).
 async function vagos(pool, visao, hoje) {
   const { nivel, congs, areas } = await db.lugaresDoNivel(pool, visao);
@@ -48,7 +48,9 @@ async function vagos(pool, visao, hoje) {
     : congs.length === 1 ? `de ${congs[0].nome}` : "das suas congregações";
   // "Os cargos da diretoria da área estão todos com gente." (a nota da área)
   const areaCompleta = nivel === "area" ? !r.linhas.some((x) => x.lugarTipo === "AREA") : null;
-  return { nivel, onde, numeros: r.numeros, linhas: r.linhas, areaCompleta };
+  // as congregações do nível, para os cargos vagos em Membros mostrarem também as que não têm nenhum (#78)
+  return { nivel, onde, numeros: r.numeros, linhas: r.linhas, areaCompleta,
+    lugares: congs.map((c) => ({ id: c.id, nome: c.nome, area: c.areaNome })) };
 }
 
 // ---------- "O 2º passa a 1º" (r36-subir) ----------

@@ -1,7 +1,7 @@
 <!-- O menu do módulo Membros na barra da esquerda (rodada 9): 4 grupos — Painéis, Membros, Movimentações e Cuidados com o cadastro. -->
 <script lang="ts">
   import MenuModulo from "../comum/MenuModulo.svelte";
-  import { nav, ir, itemDoMenu, contadores, cuidaDoCadastro, type ChaveMenu } from "./estado.svelte";
+  import { nav, ir, itemDoMenu, contadores, cuidaDoCadastro, veCargosVagos, type ChaveMenu } from "./estado.svelte";
   import { ponte } from "../comum/ponte";
 
   const cadastro = cuidaDoCadastro();
@@ -17,7 +17,8 @@
     { nome: "Movimentações", icone: "seta", itens: [
       { chave: "transferencias" as ChaveMenu, rotulo: "Transferências", icone: "seta", n: contadores.transferencias },
       { chave: "saidas" as ChaveMenu, rotulo: "Saídas", icone: "saida" },
-      { chave: "abandono" as ChaveMenu, rotulo: "Abandono", icone: "relogio" }
+      { chave: "abandono" as ChaveMenu, rotulo: "Abandono", icone: "relogio" },
+      ...(veCargosVagos() ? [{ chave: "cargosVagos" as ChaveMenu, rotulo: "Cargos vagos", icone: "maleta" }] : [])
     ] },
     ...(!cadastro ? [] : [{ nome: "Cuidados com o cadastro", icone: "cartao", itens: [
       { chave: "repetidas" as ChaveMenu, rotulo: "Fichas repetidas", icone: "pessoas", n: contadores.repetidas },

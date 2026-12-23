@@ -35,7 +35,7 @@ export interface CasoNaLista {
   readonly recursoAte: string | null;
   readonly motivoDevolucao: string | null;
   readonly encerradoEm: string | null;
-  readonly motivoEncerramento: "VOLTOU" | "CARTA" | null;
+  readonly motivoEncerramento: "VOLTOU" | "CARTA" | "FALECEU" | null;
   readonly cargos: readonly string[];
   readonly semComunhao: boolean;
 }
@@ -107,7 +107,7 @@ export function etiqueta(c: CasoNaLista): { readonly texto: string; readonly cur
     case "APROVADO": return { texto: c.ata ? `aprovado ${reuniao}` : `aprovado em ${dataBr(c.reuniao)}`, curto: "aprovado", tom: "atrasado" };
     case "NAO_APROVADO": return { texto: `não aprovado ${reuniao}`, curto: "não aprovado", tom: "verde" };
     case "DEVOLVIDO": return { texto: `devolvido pela Geral em ${diaCurto(c.encerradoEm ?? "")}`, curto: "devolvido", tom: "neutro" };
-    case "ARQUIVADO": return { texto: c.motivoEncerramento === "CARTA" ? `arquivado: pediu a carta em ${diaCurto(c.encerradoEm ?? "")}` : "arquivado: voltou a frequentar", curto: "arquivado", tom: "verde" };
+    case "ARQUIVADO": return { texto: c.motivoEncerramento === "CARTA" ? `arquivado: pediu a carta em ${diaCurto(c.encerradoEm ?? "")}` : c.motivoEncerramento === "FALECEU" ? "arquivado: a pessoa faleceu" : "arquivado: voltou a frequentar", curto: "arquivado", tom: "verde" };
   }
 }
 /** a linha de cada pedido na lista da congregação (r31AbLocal): o que aconteceu por último e a etiqueta */
@@ -119,7 +119,7 @@ export function naCongregacao(c: CasoNaLista, hoje: string): { readonly sub: str
     case "CAMARA": return { sub: `conferido pela Geral em ${diaCurto(c.conferidoEm ?? "")}`, texto: e.texto, tom: e.tom };
     case "APROVADO": return { sub: e.texto, texto: c.recursoAte && c.recursoAte >= hoje ? `recurso até ${diaCurto(c.recursoAte)}` : "aprovado", tom: e.tom };
     case "NAO_APROVADO": case "DEVOLVIDO": return { sub: e.texto, texto: e.curto, tom: e.tom };
-    case "ARQUIVADO": return { sub: c.motivoEncerramento === "CARTA" ? `pediu a carta em ${diaCurto(c.encerradoEm ?? "")}` : `voltou a frequentar em ${diaCurto(c.encerradoEm ?? "")}`, texto: e.curto, tom: e.tom };
+    case "ARQUIVADO": return { sub: c.motivoEncerramento === "CARTA" ? `pediu a carta em ${diaCurto(c.encerradoEm ?? "")}` : `${c.motivoEncerramento === "FALECEU" ? "faleceu" : "voltou a frequentar"} em ${diaCurto(c.encerradoEm ?? "")}`, texto: e.curto, tom: e.tom };
   }
 }
 

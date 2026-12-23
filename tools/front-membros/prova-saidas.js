@@ -1,6 +1,7 @@
-// prova-saidas.js — issue #78, fatia 3 (22/12/2026): as saídas do rol na secretaria (r29-saida, r31-pedido e r31-carta). Abre a casca de app/ e o build de
+// prova-saidas.js — issue #78, fatias 3 e 5 (22 e 23/12/2026): as saídas do rol na secretaria (r29-saida, r31-pedido e r31-carta). Abre a casca de app/ e o build de
 // app/svelte no Edge sem tela (sempre com --disable-gpu), com a CSP final, no notebook (1280 px) e no celular (360, 390 e 412 px), e prova cada nível: a
-// congregação, a área, a Geral e quem só vê; o pedido da carta por alguém, da busca à impressão; quem pediu; e a carta de uma saída. Os dados são os do desenho
+// congregação, a área, a Geral e quem só vê; o pedido da carta por alguém, da busca à impressão; quem pediu; a carta de uma saída; o falecimento, a ficha
+// guardada de quem faleceu e os cargos vagos (r29-falecimento e r29-vagos). Os dados são os do desenho
 // (nomes inventados), nos formatos da api/SaidasDoRol; a carta sai da regra de verdade (shared/cartaEntrega.js). Em cada tela: os textos, nenhum erro de script
 // e nada rolando para o lado.
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
@@ -63,6 +64,25 @@ const CONTEUDO = { v: 1, documento: "CARTA_MUDANCA", protocolo: "CARTA-2026-0287
 const CARTA = { ...cartaParaATela({ SaidaId: 9, MembroId: 1208, Protocolo: CONTEUDO.protocolo, ImpressaoDigital: "a".repeat(64), Conteudo: JSON.stringify(CONTEUDO) }),
   pedida: { por: "Débora Lima, secretaria de Vila Nova", quando: "2026-11-25 10:12", pelaSecretaria: true } };
 
+// o falecimento e a ficha guardada (api/shared/falecimento.js)
+const JOSE = { membroId: 1044, nome: "José Ribeiro", sexo: "M", congregacao: "Vila Nova", area: "Área 2", departamento: "Varões", idade: 81 };
+const PREVIA_FALECIMENTO = { hoje: HOJE, pessoa: JOSE, situacao: { codigo: "COMUNHAO", rotulo: "membro em comunhão" }, cargos: ["Vice-dirigente de Vila Nova"], conjuge: { membroId: 1045, nome: "Zélia Ribeiro", sexo: "F" } };
+const FALECIDO = { hoje: HOJE, pessoa: { ...JOSE, faleceuEm: "2026-11-18" }, falecimentoId: 31, temCertidao: false,
+  fatos: [["Família", "a Zélia (viúva), 4 filhos, 9 netos"], ["Batismo", "1979, em Marabá - PA"], ["Cargo", "presbítero, desde 1998"], ["Informou", "Zélia Ribeiro (esposa), em 19/11/2026"]],
+  linha: [["1979", "Batismo nas águas, em Marabá - PA"], ["1985", "Admitido por transferência"], ["1991", "Consagrado a diácono"], ["1998", "Consagrado a presbítero"], ["18/11/2026", "Falecimento"]].map(([quando, texto]) => ({ quando, texto })) };
+// os cargos vagos (api/shared/estruturaVago.js): [lugarTipo, lugarId, "número · nome", cargo, tipo, desde, você preenche, quem saiu (só a Geral)]
+const LUGARES = [[7, "Vila Nova", 2], [8, "Monte Sião", 2], [9, "Cidade Jardim", 2], [10, "Boa Esperança", 1], [11, "Canaã", 1]].map(([id, nome, a]) => ({ id, nome, area: `Área ${a}` }));
+const VAGOS = [["GLOBAL", null, "a Geral", "2º tesoureiro geral", "geral", "2026-11-10", "geral", "Hélio Prado"], ["CONGREGACAO", 8, "8 · Monte Sião", "Dirigente", "dirigente", "2026-11-02", "area geral", "Gérson Lima"],
+  ["AREA", 2, "Área 2", "Secretário da área", "outro", "2026-11-20", "area", "Nilza Costa"], ["CONGREGACAO", 7, "7 · Vila Nova", "1º tesoureiro", "subir", HOJE, "local", "Carlos Moreira"],
+  ["CONGREGACAO", 7, "7 · Vila Nova", "2º secretário", "novo2", null, "local", null], ["CONGREGACAO", 10, "10 · Boa Esperança", "Vice-dirigente", "outro", "2026-10-01", "", "Rui Teles"]];
+const vagosDe = (perfil) => {
+  const local = perfil === "local" || perfil === "sover", lugares = LUGARES.filter((l) => perfil === "geral" || (local ? l.id === 7 : l.area === "Área 2"));
+  const linhas = VAGOS.filter(([tipo, id]) => perfil === "geral" || (tipo === "AREA" ? perfil === "area" && id === 2 : tipo === "CONGREGACAO" && lugares.some((l) => l.id === id)))
+    .map(([lugarTipo, lugarId, congregacao, cargo, tipo, desde, quem, saiu], i) => ({ chave: `${i}`, tipo, lugarTipo, lugarId, congregacao, cargo, desde, oQueFalta: "pôr outro", quemResolve: "o dirigente ou a Geral",
+      voce: quem.split(" ").includes(perfil), daGeral: false, acao: null, ...(perfil === "geral" ? { quemSaiu: saiu, causa: null } : {}) }));
+  return { hoje: HOJE, nivel: local ? "local" : perfil, onde: local ? "de Vila Nova" : perfil === "area" ? "da Área 2" : "a igreja toda", numeros: { vagos: linhas.length }, linhas, areaCompleta: null, lugares };
+};
+
 const PERMISSOES = modelo.permissoes, SO_VE = [...PERMISSOES.filter((p) => p !== "pessoas"), "pessoas_ver"];
 const PERFIS = {
   geral: ["João da Silva", PERMISSOES, "GLOBAL", "1"], area: ["Elias Prado", PERMISSOES, "AREA", "0"], local: ["Débora Lima", PERMISSOES, "CONGREGACAO", "0"], sover: ["Silas Teste", SO_VE, "CONGREGACAO", "0"]
@@ -86,10 +106,15 @@ async function abrir(perfil, largura, rota) {
       v.pedidos.push({ metodo: req.method(), p: p.replace("/api/saidas-do-rol", ""), q: u.search, corpo });
       if (p.endsWith("/pedir")) r = { corpo: { sucesso: true, dia: HOJE, aviso: "EMAIL", saidas: [{ saidaId: 9, membroId: 1208, nome: "Maria José Cardoso", papel: "a sua", situacao: "membro em comunhão", protocolo: "CARTA-2026-0287" }] } };
       else if (p.endsWith("/pedidas")) r = { corpo: { sucesso: true, hoje: HOJE, mes: "2026-11", itens: PEDIDAS } };
+      else if (p.endsWith("/falecimento")) r = { corpo: { sucesso: true, falecimentoId: 31, viuvez: null } };
+      else if (p.includes("/previa-falecimento/")) r = { corpo: { sucesso: true, ...PREVIA_FALECIMENTO } };
+      else if (p.includes("/falecido/")) r = { corpo: { sucesso: true, ...FALECIDO } };
       else if (p.includes("/previa/")) r = { corpo: { sucesso: true, ...PREVIA } };
       else if (p.includes("/carta/")) r = u.searchParams.get("formato") === "pdf" ? { texto: "%PDF-1.4", tipo: "application/pdf" } : { corpo: { sucesso: true, ...CARTA } };
       else r = { corpo: { sucesso: true, hoje: HOJE, mes: u.searchParams.get("mes") || "2026-11", ...LISTAS[perfil] } };
-    } else if (p.startsWith("/api/")) r = responder(estado, req.method(), u, null);
+    } else if (p === "/api/estrutura/vagos") r = { corpo: { sucesso: true, ...vagosDe(perfil) } };
+    else if (p === "/api/anexos") { v.pedidos.push({ metodo: req.method(), p: "/anexos", q: u.search, corpo: req.postData() ? JSON.parse(req.postData()) : null }); r = { corpo: { sucesso: true } }; }
+    else if (p.startsWith("/api/")) r = responder(estado, req.method(), u, null);
     if (!r) return req.continue();
     return req.respond({ status: 200, contentType: r.tipo || "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: r.texto !== undefined ? r.texto : JSON.stringify(r.corpo) });
   });
@@ -141,7 +166,7 @@ async function prova(largura) {
       ? ["Hoje: o Carlos Moreira saiu com carta, com os 2 filhos; a Ana Paula Moreira saiu com carta. 2 cargos ficaram vagos.", "saídas · nov", "cargos vagos", "carta pelo aplicativo · 25/11", "Carta ›", "Pedir a carta por alguém"]
       : ["Saídas de Vila Nova", "pelo aplicativo, na hora; aqui você acompanha · 25/11/2026", "Hoje, 25/11: o Carlos Moreira saiu com carta, levando os filhos Beatriz e Lucas; a Ana Paula Moreira saiu com carta.",
         "Os cargos de tesoureiro de Vila Nova e professor dos Jovens (EBD) ficaram vagos.", "7 saídas em novembro", "2 cargos vagos", "com os 2 filhos menores", "junto com o pai", "15 anos", "a ficha fica guardada",
-        "Ficaram vagos", "Pedir a carta por alguém"], ["Desligamentos"]);
+        "Ficaram vagos", "Ver os cargos vagos ›", "Registrar um falecimento", "Pedir a carta por alguém"], ["Desligamentos"]);
     ok(await clicar(v.page, "Carta ›"), `${L} local: a carta abre`);
     await conferir(v, `${L} carta`, "carta", largura, cel ? ["Baixar", "Compartilhar", "CARTA DE MUDANÇA", "Belém - PA"]
       : ["CARTA DE MUDANÇA", "Pedida por", "Débora Lima, secretaria de Vila Nova", "25/11/2026, às 10:12", "CARTA-2026-0287 · código M3D-8R2", "Imprimir de novo", "Baixar o PDF", "O que a carta leva", "diz no rodapé quem pediu"]);
@@ -156,7 +181,7 @@ async function prova(largura) {
     ok(v.pedidos.some((p) => p.q === "?mes=2026-10"), `${L} área: o mês vai ao servidor`, v.pedidos);
   });
   await com("geral", largura, { tela: "saidas" }, `${L} Geral`, async (v) => {
-    await conferir(v, `${L} Geral`, "geral", largura, ["27", "Área 1", "Área 2", "Cartas pedidas pela secretaria", "Ver quem pediu ›", "O abandono continua com a Geral"]
+    await conferir(v, `${L} Geral`, "geral", largura, ["27", "Área 1", "Área 2", "Cartas pedidas pela secretaria", "Ver quem pediu ›", "O abandono é o único caso em que alguém confirma"]
       .concat(cel ? ["11 pelo aplicativo · 2 pela secretaria · 1 abandono"] : ["Saídas da Igreja toda", "ninguém confirma: a Geral acompanha por área · 25/11/2026", "Falecimento"]));
     ok(await clicar(v.page, "Ver quem pediu"), `${L} Geral: abre quem pediu`);
     await conferir(v, `${L} quem pediu`, "pedidas", largura, ["Sebastião Freitas", "Osvaldo Brito", "Pedir a carta por alguém"].concat(cel
@@ -188,8 +213,60 @@ async function prova(largura) {
   });
   await com("sover", largura, { tela: "saidas" }, `${L} só vê`, async (v) => {
     const t = await texto(v.page);
-    ok(t.includes("Carlos Moreira") && !t.includes("Pedir a carta por alguém"), `${L} só vê: a lista, sem o botão de pedir`, t);
+    ok(t.includes("Carlos Moreira") && !t.includes("Pedir a carta por alguém") && !t.includes("Registrar um falecimento"), `${L} só vê: a lista, sem os botões de agir`, t);
   });
+  await com("local", largura, { tela: "saidas" }, `${L} falecimento`, async (v) => {
+    const { page } = v;
+    ok(await clicar(page, "Registrar um falecimento"), `${L} falecimento: abre das Saídas`);
+    await page.type('#membrosRaiz input[type="search"]', "Maria");
+    await pausa(400); await calmo(page); await pausa(200);
+    await page.evaluate(() => document.querySelector("#membrosRaiz .busca li button").click());
+    await calmo(page); await pausa(300);
+    await conferir(v, `${L} falecimento`, "falecimento", largura, ["José Ribeiro", "matrícula 1.044 · 81 anos · Varões", "Data do falecimento", "Quem informou", "Certidão de óbito · não é obrigatória", "Anexar, só se a família entregar",
+      "A ficha fica guardada inteira e não se apaga com o tempo: é a memória da igreja", "Sai das contagens de membros e do grupo dos Varões", "A carteirinha deixa de valer", "Fica vago na hora: vice-dirigente de Vila Nova",
+      "A Zélia Ribeiro (nº 1.045) era casada com o José. Passar o estado civil dela para viúva?", "Sim, passar", "Agora não", "Confirmar o falecimento"].concat(cel ? [] : ["Registrar um falecimento", "Congregação Vila Nova · 25/11/2026",
+      "A data e quem informou bastam; a certidão é opcional, porque a família nem sempre entrega.", "o sistema faz sozinho, ao confirmar", "a família não recebe mensagem automática", "Entra na linha do tempo da ficha: “Falecimento”"]));
+    await clicar(page, "Confirmar o falecimento");
+    ok(!v.pedidos.some((p) => p.metodo === "POST") && (await texto(page)).includes("Informe a data do falecimento."), `${L} falecimento: sem a data não registra`);
+    await page.evaluate(() => { const c = document.querySelector('#membrosRaiz input[type="date"]'); c.value = "2026-11-18"; c.dispatchEvent(new Event("input", { bubbles: true })); });
+    await clicar(page, "Confirmar o falecimento");
+    ok(!v.pedidos.some((p) => p.metodo === "POST") && (await texto(page)).includes("Informe quem avisou do falecimento."), `${L} falecimento: sem quem informou não registra`);
+    await page.type('#membrosRaiz input[placeholder="O nome e o parentesco"]', "Zélia Ribeiro (esposa)");
+    await page.evaluate(() => { const d = new DataTransfer(); d.items.add(new File(["%PDF-1.4"], "certidao.pdf", { type: "application/pdf" }));
+      const c = document.querySelector('#membrosRaiz input[type="file"]'); c.files = d.files; c.dispatchEvent(new Event("change", { bubbles: true })); });
+    await pausa(200);
+    await clicar(page, "Sim, passar");
+    if (FOTOS) await page.screenshot({ path: path.join(FOTOS, `saidas-falecimento-cheio-${largura}.png`), fullPage: false });
+    await clicar(page, "Confirmar o falecimento");
+    await pausa(300); await calmo(page);
+    const post = v.pedidos.filter((p) => p.metodo === "POST");
+    ok(post.length === 2 && JSON.stringify(post[0].corpo) === JSON.stringify({ membroId: 1044, data: "2026-11-18", informadoPor: "Zélia Ribeiro (esposa)", viuvez: true }), `${L} falecimento: um registro só, com a viuvez`, post);
+    ok(post[1] && post[1].corpo.tabela === "Falecimentos" && post[1].corpo.registroId === 31 && post[1].corpo.nomeArquivo === "certidao.pdf", `${L} falecimento: a certidão vai ao registro`, post);
+    await conferir(v, `${L} a ficha guardada`, "falecido", largura, ["José Ribeiro", "matrícula 1.044 · Vila Nova · faleceu em 18/11/2026, aos 81 anos", "A linha do tempo", "guardada", "Consagrado a presbítero", "a Zélia (viúva), 4 filhos, 9 netos",
+      "Zélia Ribeiro (esposa), em 19/11/2026"].concat(cel ? ["Não se apaga aos poucos: é a memória da igreja."] : ["A ficha de quem faleceu", "fica guardada inteira · Congregação Vila Nova · 25/11/2026", "a memória da igreja. Só quem tem acesso àquela congregação a vê."]));
+  });
+  await com("local", largura, { tela: "saidas" }, `${L} o nome de quem faleceu`, async (v) => {
+    ok(await clicar(v.page, "José Ribeiro"), `${L} o nome de quem faleceu é um botão`);
+    ok((await texto(v.page)).includes("A linha do tempo"), `${L} o nome de quem faleceu abre a ficha guardada`);
+  });
+  await com("sover", largura, { tela: "falecido", id: 1044 }, `${L} só vê a ficha guardada`, async (v) => {
+    const t = await texto(v.page);
+    ok(t.includes("José Ribeiro") && !t.includes("Anexar, só se a família entregar"), `${L} só vê a ficha guardada, sem anexar`, t);
+  });
+  const nota = cel ? "Preencher abre o cargo na Estrutura" : "Preencher abre o cargo na Estrutura, onde ficam cadastrados a diretoria e os cargos.";
+  await com("local", largura, { tela: "cargosVagos" }, `${L} vagos local`, async (v) => {
+    await conferir(v, `${L} vagos local`, "vagos-local", largura, ["Cargos vagos", "1º tesoureiro de Vila Nova", "desde 25/11", "2º secretário de Vila Nova", "ainda sem ninguém", "Preencher ›", nota, "Quem saiu e voltar não recebe o cargo de volta"]
+      .concat(cel ? [] : ["Cargos vagos de Vila Nova", "quem sai deixa o cargo vago na hora; a diretoria da congregação, o dirigente preenche · 25/11/2026"]), ["Carlos Moreira", "Monte Sião"]);
+    ok(await clicar(v.page, "Preencher ›"), `${L} vagos local: preencher`);
+    await pausa(300);
+    ok(await v.page.evaluate(() => moduloAtual === "territorio"), `${L} vagos local: preencher abre a Estrutura`);
+    ok(!v.erros.length, `${L} vagos local: nenhum erro ao abrir a Estrutura`, v.erros);
+  });
+  await com("area", largura, { tela: "cargosVagos" }, `${L} vagos área`, async (v) => conferir(v, `${L} vagos área`, "vagos-area", largura, ["Os que você preenche", "Secretário da Área 2", "Dirigente de Monte Sião", "desde 02/11",
+    "dirigente, desde 02/11 (você ou a Geral põe)", "1º tesoureiro, desde 25/11", "Cidade Jardim", nota].concat(cel ? [] : ["Cargos vagos da Área 2", "As congregações da área", "O mais antigo", "a área acompanha."]), ["Gérson Lima", "Nilza Costa", "Boa Esperança"]));
+  await com("geral", largura, { tela: "cargosVagos" }, `${L} vagos Geral`, async (v) => conferir(v, `${L} vagos Geral`, "vagos-geral", largura, ["Os que a Geral pode preencher", "2º tesoureiro geral", "Dirigente de Monte Sião (Área 2)",
+    "desde 02/11 · Gérson Lima deixou o cargo", "O dirigente que falta, a Geral ou o pastor da área põe, direto.", nota].concat(cel ? ["4 vagos · 0 há mais de 30 dias", "1 vago · 1 há mais de 30 dias"]
+    : ["Cargos vagos da Igreja toda", "Por área (os das congregações e das áreas)", "Há mais de 30 dias"])));
 }
 
 (async () => {

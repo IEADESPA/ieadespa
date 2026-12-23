@@ -19,7 +19,8 @@
     endereco: () => import("./telas/EnderecoMembro.svelte"),
     saidas: () => import("./telas/Saidas.svelte"), pedirPorAlguem: () => import("./telas/PedirPorAlguem.svelte"),
     pedidas: () => import("./telas/PedidasPelaSecretaria.svelte"), cartaDaSaida: () => import("./telas/CartaDaSaida.svelte"),
-    abandono: () => import("./telas/Abandono.svelte"), casoAbandono: () => import("./telas/CasoAbandono.svelte"), reuniaoCamara: () => import("./telas/ReuniaoCamara.svelte")
+    abandono: () => import("./telas/Abandono.svelte"), casoAbandono: () => import("./telas/CasoAbandono.svelte"), reuniaoCamara: () => import("./telas/ReuniaoCamara.svelte"),
+    falecimento: () => import("./telas/Falecimento.svelte"), falecido: () => import("./telas/Falecido.svelte"), cargosVagos: () => import("./telas/CargosVagos.svelte")
   };
   onMount(() => {
     // logo depois do painel: a lista e a ficha (as próximas telas de quase todo mundo) já ficam no aparelho
@@ -63,6 +64,9 @@
       case "pedirPorAlguem": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: "Pedir a carta por alguém" }); titulo = "Pedir a carta por alguém"; break;
       case "pedidas": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: "Pedidas pela secretaria" }); titulo = "Pedidas pela secretaria"; break;
       case "cartaDaSaida": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: nomeDaTela || "A carta" }); titulo = nomeDaTela ? `A carta de ${nomeDaTela.split(" ")[0]}` : "A carta"; break;
+      case "falecimento": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: nomeDaTela || "Registrar um falecimento" }); titulo = "Registrar um falecimento"; break;
+      case "falecido": partes.push(m("Saídas", { tela: "saidas" }), { rotulo: nomeDaTela || "A ficha de quem faleceu" }); titulo = nomeDaTela || "A ficha"; break;
+      case "cargosVagos": partes.push({ rotulo: "Cargos vagos" }); titulo = "Cargos vagos"; break;
       case "abandono": partes.push({ rotulo: "Abandono" }); titulo = "Abandono"; break;
       case "casoAbandono": partes.push(m("Abandono", { tela: "abandono" }), { rotulo: nomeDaTela || "O caso" }); titulo = nomeDaTela || "Abandono"; break;
       case "reuniaoCamara": partes.push(m("Abandono", { tela: "abandono" }), { rotulo: "A reunião da Câmara" }); titulo = "A reunião da Câmara"; break;
@@ -122,6 +126,9 @@
       {:else if nav.rota.tela === "pedidas"}{#await telas.pedidas()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "pedirPorAlguem"}{@const r = nav.rota}{#await telas.pedirPorAlguem()}{@render esperando()}{:then m}<m.default membroId={r.membroId} celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "cartaDaSaida"}{@const r = nav.rota}{#await telas.cartaDaSaida()}{@render esperando()}{:then m}<m.default id={r.id} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "falecimento"}{@const r = nav.rota}{#await telas.falecimento()}{@render esperando()}{:then m}<m.default membroId={r.membroId} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "falecido"}{@const r = nav.rota}{#await telas.falecido()}{@render esperando()}{:then m}<m.default id={r.id} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "cargosVagos"}{#await telas.cargosVagos()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "abandono"}{#await telas.abandono()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "reuniaoCamara"}{#await telas.reuniaoCamara()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "casoAbandono"}{@const r = nav.rota}{#await telas.casoAbandono()}{@render esperando()}{:then m}<m.default id={r.id} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}

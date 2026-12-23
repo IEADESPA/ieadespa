@@ -37,6 +37,7 @@ const ICONES_CASCA = {
   camera: "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   relogio: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   maleta: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
+  clipe: "M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6",
   igreja: "M12 2v4M10 4h4M12 6l6 5v10H6V11zM10 21v-5h4v5",
   filtro: "M3 5h18l-7 8v6l-4-2v-4z",
   menu: "M4 6h16M4 12h16M4 18h16",
@@ -895,6 +896,7 @@ function ponteSvelteCasca(contexto) {
     sairDoModulo: () => { if (typeof moduloAtual !== "undefined" && moduloAtual) sairDoModulo(); },
     irMeuPainel: (sub) => irMinhaParteCasca(String(sub || "minhavida")),
     abrirMembros: (rota) => abrirMembrosCasca(rota),
+    abrirEstrutura: (rota) => abrirEstruturaCasca(rota),
     // volta 9: o aviso da Geral (as cadeiras antigas de quem não é membro) abre Estrutura -> Órgãos, onde ela encerra com o motivo; #196: o menu novo, nas
     // abas antigas Órgãos e Catálogos, volta às telas novas; só essas duas
     abrirAba: (aba) => {
@@ -1003,6 +1005,14 @@ function abrirMembrosCasca(rota) {
     return;
   }
   abrirMembrosSvelte(rota || null);
+}
+// abrir a Estrutura já num lugar (Membros, os cargos vagos: "Preencher ›"); quem não tem a Estrutura no menu não chega aqui
+function abrirEstruturaCasca(rota) {
+  if (typeof moduloAtual === "undefined" || moduloAtual !== "territorio") {
+    comTransicaoCasca(() => { entrarModulo("territorio"); abrirEstruturaSvelte(rota || null); });
+    return;
+  }
+  abrirEstruturaSvelte(rota || null);
 }
 // a MINHA VIDA (rodada 10, versão final): a minha ficha no alto da página da casca; o resto da página (compromissos, o que é meu) continua embaixo
 let minhaVidaSvelteMontada = false;

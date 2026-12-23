@@ -89,15 +89,15 @@ describe("o QR verdadeiro, nos 30 dias", () => {
 });
 
 describe("depois do prazo ou do apagamento", () => {
-  const semDados = (r) => {
+  const semDados = (r, apagados) => {
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ sucesso: true, situacao: "APAGADA", dados: [
+    expect(r.body).toEqual({ sucesso: true, situacao: "APAGADA", apagados, dados: [
       { rotulo: "Documento", valor: "Carta de mudança", celular: "Carta de mudança" }, { rotulo: "Protocolo", valor: "CARTA-2026-0318", celular: "CARTA-2026-0318" },
       { rotulo: "Emitida em", valor: "25/11/2026", celular: "25/11/2026" }, { rotulo: "Por", valor: "secretaria de Vila Nova · Área 2", celular: "secretaria de Vila Nova · Área 2" }] });
   };
-  test("vencida e ainda não apagada: nada da pessoa, mesmo com o conteúdo no banco", async () => { mockHoje = "2027-03-01"; semDados(await doQr()); });
-  test("apagada: a impressão guardada ainda confere", async () => { mockLinhas = [linha({ Conteudo: null })]; mockHoje = "2027-03-01"; semDados(await doQr()); });
-  test("quem voltou para a igreja: a carta não mostra mais os dados", async () => { mockLinhas = [linha({ VoltouEm: "2026-12-01" })]; semDados(await doQr()); });
+  test("vencida e ainda não apagada: nada da pessoa, mesmo com o conteúdo no banco", async () => { mockHoje = "2027-03-01"; semDados(await doQr(), false); });
+  test("apagada: a impressão guardada ainda confere", async () => { mockLinhas = [linha({ Conteudo: null })]; mockHoje = "2027-03-01"; semDados(await doQr(), true); });
+  test("quem voltou para a igreja: a carta não mostra mais os dados", async () => { mockLinhas = [linha({ VoltouEm: "2026-12-01" })]; semDados(await doQr(), false); });
 });
 
 describe("a carta que não confere", () => {

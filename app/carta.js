@@ -82,6 +82,7 @@
     selo("ok", "Esta carta é verdadeira", peloCodigo ? "O protocolo existe, e o código digitado é o da carta guardada no dia da emissão."
       : "O protocolo existe, e a impressão digital deste QR é a da carta guardada no dia da emissão.",
     peloCodigo ? "O protocolo e o código conferem." : "O protocolo e a impressão digital conferem.");
+    $("apagouTit").textContent = r.apagados ? "Os dados da pessoa já foram apagados," : "Os dados da pessoa já não aparecem aqui,";
     $("titDados").textContent = "O que ainda dá para conferir";
     fatos($("dados"), r.dados);
     $("confereComo").textContent = peloCodigo ? "O código do rodapé é o da carta guardada no dia: confira se o protocolo é o do papel"

@@ -3,7 +3,8 @@
 // Dois caminhos: o QR leva o protocolo e o selo longo (128 bits da impressão digital); sem a câmera, o código curto do rodapé. Regras:
 //  - até o 30º dia, os dados da carta, tirados SÓ do conteúdo guardado, para comparar com o papel. O QR mostra o histórico inteiro (o ajuste dele à r31: "a carta
 //    impressa curta, o histórico inteiro na página do QR"); o código curto, que é mais fraco, só a seleção que está no papel;
-//  - vencida, apagada ou de quem voltou: só que a carta é verdadeira (o protocolo, o dia e a congregação que emitiu), sem nada da pessoa;
+//  - vencida, apagada ou de quem voltou: só que a carta é verdadeira (o protocolo, o dia e a congregação que emitiu), sem nada da pessoa. `apagados` diz se os dados já
+//    saíram do sistema (shared/apagamentoSaida.js) ou se só não aparecem mais aqui;
 //  - o selo que não é o da carta, ou o conteúdo que não bate com a impressão: não confere, e não se diz mais nada;
 //  - o que não existe e o lixo: null, sem diferença entre um e outro.
 const saida = require("./saidaMembro");
@@ -82,7 +83,7 @@ function montarResposta(l, pedido, hoje) {
   if (l.Conteudo && (!conteudo || saida.impressaoDigital(conteudo, l.Sal) !== l.ImpressaoDigital)) return naoConfere;
   if (!conteudo || l.VoltouEm || saida.cartaVencida(l.DiaSaida, hoje)) {
     const onde = lugar(l.Congregacao, l.Area);
-    return { situacao: "APAGADA", dados: [fato("Documento", DOCUMENTO), fato("Protocolo", l.Protocolo), fato("Emitida em", saida.dataBr(l.DiaSaida)),
+    return { situacao: "APAGADA", apagados: !conteudo, dados: [fato("Documento", DOCUMENTO), fato("Protocolo", l.Protocolo), fato("Emitida em", saida.dataBr(l.DiaSaida)),
       fato("Por", onde ? `secretaria de ${onde}` : "Secretaria Geral")] };
   }
   return { situacao: "VERDADEIRA", protocolo: l.Protocolo, emitidaEm: saida.dataBr(l.DiaSaida), ate: saida.dataBr(saida.ultimoDiaDaCarta(l.DiaSaida)),

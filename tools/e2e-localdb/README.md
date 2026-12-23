@@ -180,6 +180,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   parecer da CME e a decisão da CLI movendo os membros, encerrando o acesso e derrubando as sessões; a nova congregação com a urgência e o parecer vencido;
   desistência e recusa; o que muda entre o pedido e a decisão; os CHECK e os índices; Meus Dados, Comissões e Projetos; lixo em cada campo; `E2E_CONTRATO=1` grava
   `tools/front-expansao/contrato-real.json`) e `e2e-72` (corridas; `E2E_RCSI=1` liga o READ_COMMITTED_SNAPSHOT do Azure SQL).
+  Desde a #257 a congregação nova nasce com o centro de custo, e os roteiros que abrem congregação pedem uma base com a migração 200. As bases que o
+  `rodar.sh preparar` refaz a têm (ele roda o executor inteiro). Uma `.bak` guardada de antes dela para em "Invalid object name 'FinCentrosCusto'":
+  refaça as bases, ou rode o roteiro sozinho com `BASE=cenario-prod`. Na `tudo.sh` nada muda, porque ela refaz todas antes de começar.
 - **v9.3** (Distrito, migração 167), base `cenario-distritos` (`bash rodar.sh preparar-distritos`: a `cenario-expansao` com a 167 aplicada duas vezes).
   `e2e-73` (o período legado da migração; o cadastro que não liga nem desliga; o decreto da CLI com o gatilho; o Pastor Distrital só pelo Presidente em Liderança;
   as cadeiras da CLI; o repasse do território fora do Rateio Geral e da situação do Tesouro; o Dízimo Institucional calculado e creditado no Tesouro Geral; o
@@ -319,6 +322,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
+  O `e2e-230-financeiro-janeiro.js` (issue #230, 22/12/2026; base `cenario-200`, com a 207 a 218 aplicadas pelo roteiro) prova o que os de cima
+  não provam: o PRIMEIRO mês do sistema, quando o anterior é dezembro de 2026 e já está no saldo de abertura. Anda pelo relógio, na produção: 30/12
+  (os blocos entregues), 31/12 às 22h30, 01/01/2027 às 00h10 e às 9h, 15/01, 31/01 às 22h30 e 03/02 (a planilha, o Pix do membro, o repasse, o
+  recibo 2027-0001, o caixa, o saldo de abertura com os votos, o extrato, a área, "mês posterior", janeiro fechando e "Minhas contribuições").
+  Resultado de referência: **42/42**; sem a #202, 40/42.
 - **Os papéis de acesso de 09/12/2026** (issue #142, ramo `acesso-papeis-0912`; migração 303), base `cenario-189`
   (`BASE=cenario-189 bash rodar.sh roteiro e2e-303-papeis-0912.js`: o roteiro aplica a 300, a 301 e a 302 duas vezes, como a main, e depois a 303).
   O `e2e-303-papeis-0912.js` entra pelo login de verdade (`buscarLiderancas` e `concluirLogin`, a permissão vem do papel no banco) e prova: a 303
@@ -493,6 +501,14 @@ Cada versão parte da base da anterior (`BASE=...`):
   antigo) e uma à outra, juntadas antes da 191; a 191 duas vezes; o desfazer funciona, os vínculos voltam como eram, a linha que a própria pessoa
   ligou volta escondida e a da secretaria à vista, e o "Meus vínculos" da ficha que voltou mostra só a da secretaria; o controle: a junção feita e
   desfeita depois da 191 devolve a marca que tinha. Resultado de referência (15/12/2026): **18/18**; sem a correção, 12/18 (o erro do NULL).
+- **O cargo posto na Estrutura vale nas listas da congregação** (issue #238, 22/12/2026; sem migração), base `cenario-prod` (com a 218, que o
+  roteiro aplica): o `e2e-238-cargos-nas-listas.js` põe os cargos **só pela Estrutura**, pelas rotas, e confere cada leitor de
+  `shared/quemTemOCargo.js`: a lista, a entrega, a devolução e o papel na folha do bloco; o pré-cadastro lançado pela liderança; o aviso de
+  transferência; as assinaturas do mural; o dirigente na lista, no catálogo e no site (os mesmos campos de antes, só o nome). Os negativos:
+  quem está nos dois cadastros (uma vez), o termo por aceitar, o mandato que não começou, venceu ou foi trocado, a medida cautelar, a licença,
+  menos de 90 dias, fora do rol ativo e a outra congregação. E o papel antigo que só começa com
+  "Secretári" (o dos jovens, o das reuniões), que não some, e a linha dada de novo depois da saída, que conta. Resultado de referência:
+  **72/72**; na versão anterior à função, 25 de 69 (parte delas em cadeia: o bloco que não saiu).
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 
@@ -520,6 +536,16 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   `E2E_RELOGIO=2027-01-15T15:00:00Z NODE_OPTIONS="--require <caminho>/relogio.js" bash rodar.sh roteiro ...`.
   O DEFAULT de uma tabela criada depois do `RELOGIO.fixar` (a migração que o roteiro aplica) também vai à `dbo.E2E_Agora()`: com o desvio
   escrito nele, a mudança seguinte do relógio o somava de novo (issue #181: +63 dias; a prova é o `e2e-181-relogio-no-banco.js`).
+- Data "deste ano" escrita no roteiro quebra em janeiro (issue #230): no `e2e-68` e no `e2e-400`, 10/01, 15/01, 20/01 e 01/02 ficavam no futuro: o
+  servidor recusa turma e matrícula futuras, e o mandato gravado direto no banco ainda não tinha começado. (Na posse pela tela é o contrário:
+  `validarPosse` recusa a data antes de hoje e aceita até o ano que vem.) Conte a partir de hoje (`E.diasAtras`) ou use 01/01. E o prazo escrito
+  vence: no `e2e-25`, "2026-12-01" passou a ser recusado pela data, e a prova da marcação e do lixo passava sem provar. Ainda têm posse fixa em
+  02/01 ou 05/01, e só falham com o relógio nos primeiros dias de janeiro: `e2e-401-estrutura-painel`, `e2e-401-estrutura-posse`,
+  `e2e-402-estrutura-termo` e `e2e-412-estrutura-igrejas`. No Seminário, o `e2e-66` para no meio e o `e2e-67` dá 11/12 em 15/01, pelas mesmas
+  10/01, 15/01 e 01/02 (o `e2e-64` também tem datas "deste ano" e não foi rodado). O `e2e-410-estrutura-agenda` dava 101/102 no fim do mês, de 4
+  ou de 5 domingos: a agenda valia desde 14 dias atrás e faltavam domingos no mês. Agora vale desde 35 dias atrás.
+- Base velha dá falha que parece defeito: o código de hoje lê a 414 e a 433, então o `e2e-402`, os `e2e-410`, os `e2e-412`, o `e2e-413`, o
+  `e2e-432` e o `e2e-434` rodam na `cenario-prod`, e não nas `cenario-402` a `cenario-433` (issue #230).
 - Roteiro que para no meio tem de sair com erro: o `fim()` dá o código pela contagem das falhas, então o `catch` conta a parada
   (`ok(false, "o roteiro parou no meio", e.message)`) antes do `fim()`. Sem isso o `e2e-216` parava na 7ª verificação e dizia "6/6 ok" com o
   código 0 (issue #181). E o roteiro aplica as migrações que o código de hoje lê e a base não tem, como o deploy (o `e2e-216` aplica a 213 a 215).

@@ -13,6 +13,7 @@ confere. [Voltar ao índice](README.md).
 - **Um saldo por centro de custo.** Os centros são os gerais (o Presidente, o Tesouro Geral e a Convenção), os 8
   departamentos e secretarias gerais e uma conta por congregação.
 - **As congregações começam no sistema aos poucos:** cada uma recebe o saldo de abertura quando começar.
+  A congregação nova, aberta pela Estrutura, já aparece aqui na mesma hora.
 
 ## 1. A Tesouraria Geral: lançar
 

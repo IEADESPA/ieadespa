@@ -392,4 +392,5 @@ async function area(pool, usuario) {
   return { sucesso: true, mes, hoje, congregacoes };
 }
 
-module.exports = { painel, mandar, aceitar, recibo, area, somar };
+// fixasPendentes sai só para o teste
+module.exports = { painel, mandar, aceitar, recibo, area, somar, fixasPendentes };

@@ -146,19 +146,56 @@ describe("os 3 números da Geral: a fixa que ela pagou e ainda não foi coberta 
   });
 });
 
-// O portão de 22/12/2026: desfeita cada uma destas condições, nada acusava. O valor certo se prova no SQL Server (e2e-217b, "29/03" e "o centavo"); aqui, o
-// texto da consulta, para o teste de todo dia também parar.
+// O portão de 22/12/2026: desfeita cada uma destas condições, nada acusava. Aqui as consultas de verdade (finRepassesDb e finRateioDb) rodam num banco na
+// memória (o SQLite do próprio Node, com o que é só do SQL Server traduzido), para o teste de todo dia acusar pelo resultado, e não pelo texto. No SQL
+// Server de verdade: o e2e-217b, "29/03" e "o centavo".
 describe("as condições do dinheiro nas consultas: cada uma desfeita tem de ser acusada", () => {
-  const fonte = (nome) => require("fs").readFileSync(require("path").join(__dirname, "..", nome), "utf8").replace(/\s+/g, " ");
-  test("só a fixa, só a paga e só até o mês do repasse saem antes de dividir", () => {
-    const f = fonte("finRepassesDb.js");
-    const pendentes = f.slice(f.indexOf("async function fixasPendentes"), f.indexOf("async function paraLigar"));
-    for (const condicao of ["d.CongregacaoId = @c", "d.Situacao = N'PAGA'", "d.Jeito = N'FIXA'", "d.Mes <= @m", "x.Falta > 0"]) expect(pendentes).toContain(condicao);
-    expect(pendentes).not.toMatch(/ OR /);
+  const { DatabaseSync } = require("node:sqlite");
+  const RDB = require("../finRepassesDb");
+  const RTDB = require("../finRateioDb");
+  let banco;
+  const pedido = () => {
+    const valores = {};
+    const p = {
+      input: (nome, tipo, valor) => { valores[nome] = valor instanceof Date ? valor.toISOString() : valor; return p; },
+      query: async (texto) => {
+        const recordsets = texto.replace(/\bN'/g, "'").replace(/\bISNULL\(/g, "IFNULL(").replace(/\bTOP (\(@n\)|1)/g, "").split(";").filter((x) => x.trim())
+          .map((x) => banco.prepare(x).all(Object.fromEntries(Object.entries(valores).filter(([nome]) => new RegExp(`@${nome}\\b`).test(x)))));
+        return { recordsets, recordset: recordsets[0] };
+      }
+    };
+    return p;
+  };
+  beforeEach(() => {
+    banco = new DatabaseSync(":memory:");
+    banco.exec(`
+      CREATE TABLE FinDespesas (DespesaId, CongregacaoId, Situacao, Jeito, Mes, PagoDia, Valor);
+      CREATE TABLE FinDespesasCobertas (DespesaId, Valor);
+      CREATE TABLE Congregacoes (CongregacaoId, Nome, Ativa);
+      CREATE TABLE FinRepasses (RepasseId, CongregacaoId, Mes, Numero, De, Ate, Dizimos, OfertaCulto, OfertaVoluntaria, Fixas, Situacao, AceitoEm, ReciboAno, ReciboNumero);
+      CREATE TABLE FinRateioRepasses (RepasseId, EstornadoEm);
+      CREATE TABLE FinRateios (RateioId);
+      CREATE TABLE FinLancamentos (CongregacaoId, MesSoma, Valor);`);
   });
-  test("o rateio conta o repasse e os de antes já sem a fixa", () => {
-    const f = fonte("finRateioDb.js");
-    expect(f).toContain("(r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria - r.Fixas)");
-    expect(f).toContain("SUM(a.Dizimos + a.OfertaCulto + a.OfertaVoluntaria - a.Fixas)");
+  afterEach(() => banco.close());
+
+  test("só a fixa, só a paga, só da congregação, só até o mês do repasse e só o que falta saem antes de dividir, na ordem do pagamento", async () => {
+    banco.exec(`INSERT INTO FinDespesas VALUES
+      (1, 2, 'PAGA', 'FIXA', '2027-02-01', '2027-02-20', 900), (2, 2, 'PAGA', 'FIXA', '2027-01-01', '2027-01-10', 300), (3, 2, 'PAGA', 'COMUM', '2027-02-01', '2027-02-05', 180),
+      (4, 2, 'ACEITA', 'FIXA', '2027-02-01', NULL, 700), (5, 2, 'PAGA', 'FIXA', '2027-03-01', '2027-02-25', 500), (6, 1, 'PAGA', 'FIXA', '2027-02-01', '2027-02-05', 400),
+      (7, 2, 'PAGA', 'FIXA', '2027-01-01', '2027-01-05', 250);
+      INSERT INTO FinDespesasCobertas VALUES (2, 200), (2, -50), (7, 250);`);
+    expect(await RDB.fixasPendentes(pedido, 2, "2027-02-01")).toEqual([{ id: 2, falta: c(150) }, { id: 1, falta: c(900) }]);
+  });
+  test("o rateio conta o repasse e os de antes já sem a fixa: o centavo certo, e o repasse que a fixa consumiu inteiro não aparece", async () => {
+    // 2.000,00 − 900,01 = 1.099,99 (a Geral 659,99); com 1.000,02, o mês soma 2.100,01 (a Geral 1.260,01): o 2º leva 600,02. Sem tirar a fixa dos de antes, 600,01
+    banco.exec(`INSERT INTO Congregacoes VALUES (2, 'Vila Nova', 1);
+      INSERT INTO FinRepasses VALUES
+        (1, 2, '2027-02-01', 1, '2027-02-01', '2027-02-10', 1500, 300, 200, 900.01, 'ACEITO', '2027-02-11T13:00:00.000Z', 2027, 1),
+        (2, 2, '2027-02-01', 2, '2027-02-11', '2027-02-20', 1000.02, 0, 0, 0, 'ACEITO', '2027-02-21T13:00:00.000Z', 2027, 2),
+        (3, 2, '2027-01-01', 1, '2027-01-01', '2027-01-31', 400, 0, 0, 400, 'ACEITO', '2027-02-02T13:00:00.000Z', 2027, 3);`);
+    const p = await RTDB.paginaUm({ request: pedido }, { de: "2027-02-01", ate: "2027-02-28" });
+    expect(p.repasses.map((r) => [r.id, r.parteGeral])).toEqual([[1, 65999], [2, 60002]]);
+    expect(p.quantos).toBe(2);
   });
 });

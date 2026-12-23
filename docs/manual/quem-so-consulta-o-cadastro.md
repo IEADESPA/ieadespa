@@ -10,6 +10,10 @@ as fichas das congregações da área dele, mas quem cadastra e corrige é a sec
    mudar nem excluir)"**. Não marque "Pessoas" no mesmo papel: "Pessoas" já inclui o ver e também deixa mudar.
 2. Em **Permissões › Atribuir acesso a uma pessoa**, escolha a pessoa, o papel e o lugar (a área, por exemplo).
 
+Ao salvar, o sistema pode pedir a **chave do aparelho** (a digital ou o rosto) de novo: ele pede quando a última
+confirmação já tem mais de 10 minutos. Confirme, e ele salva sozinho. É assim ao mudar um papel, dar um acesso e criar
+ou encerrar uma cadeira de órgão.
+
 Para deixar a pessoa mudar o cadastro depois, basta marcar "Pessoas" no papel e desmarcar o "só ver". Quem já tem o
 papel passa a mudar na próxima entrada.
 

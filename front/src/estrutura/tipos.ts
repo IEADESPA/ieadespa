@@ -23,6 +23,8 @@ export interface Inicio {
   readonly assinante?: Assinante | null;
 }
 
+/** #255: quem já foi posto e ainda não começou ("Pr. Abel Nogueira começa em 01/01/2027"); só na linha que tem */
+export interface ProximoNoCargo { readonly nome: string; readonly inicio: string; readonly texto: string }
 export interface LinhaDiretoria {
   readonly cargoId: number;
   readonly posicao: number;
@@ -36,6 +38,7 @@ export interface LinhaDiretoria {
   readonly quemSaiu?: string | null;
   /** só nas linhas vagas: quem vê pode pôr alguém neste cargo (o "Preencher ›") */
   readonly podePreencher?: boolean;
+  readonly proximo?: ProximoNoCargo;
 }
 export interface Diretoria { readonly linhas: readonly LinhaDiretoria[]; readonly vagos: number }
 
@@ -94,6 +97,8 @@ export interface AlvoPosse {
   readonly subiu?: string;
   /** AAAA-MM-DD: o "Começa em" já escrito (a virada: o "Pôr o novo ›" põe o de AAAA a partir de 01/01) */
   readonly inicio?: string;
+  /** #255: o ano que vem já tem alguém: o "Começa em" vem com hoje */
+  readonly jaPosto?: boolean;
 }
 
 /** quem pode tomar posse (GET estrutura/candidatos) */
@@ -163,9 +168,10 @@ export interface CargoDoMeuAcesso {
   /** "Membros e Estrutura" ou "nenhum módulo ainda" */
   readonly modulos: string;
   readonly nivel: "GLOBAL" | "AREA" | "CONGREGACAO" | "SEM_CARGO";
-  /** já vale (o termo aceito e os 90 dias de membro; o da Geral, sempre) */
+  /** já vale (o termo aceito e os 90 dias de membro; o da Geral, confirmado por quem dá os acessos) */
   readonly vale: boolean;
-  readonly falta: "termo" | "tempo" | null;
+  /** "confirmacao": o cargo da Geral que espera a confirmação de quem dá os acessos (#242) */
+  readonly falta: "termo" | "tempo" | "confirmacao" | null;
   readonly aPartirDe: string | null;
   /** o acesso sem cargo: até quando */
   readonly ate: string | null;
@@ -201,6 +207,8 @@ export type AcaoDoAviso =
   | { readonly rotulo: string; readonly tela: "resolver"; readonly chave: string }
   /** F6e: o termo pendente: "Lembrar" põe o aviso no sino de quem ainda não aceitou */
   | { readonly rotulo: string; readonly tela: "lembrar"; readonly mandatoId: number }
+  /** #242: o cargo da Geral que já existia: "Confirmar" (em dois toques) dá o acesso e a cadeira */
+  | { readonly rotulo: string; readonly tela: "confirmar"; readonly mandatoId: number }
   /** a Geral, em dezembro: "A diretoria geral de AAAA · Montar ›" abre a virada do executivo (r33-posse "virada") */
   | { readonly rotulo: string; readonly tela: "virada" };
 export interface AvisoDoPainel {
@@ -213,6 +221,8 @@ export interface AvisoDoPainel {
   readonly meu: boolean;
   readonly acao: AcaoDoAviso | null;
   readonly etiqueta: { readonly texto: string; readonly tom: Tom } | null;
+  /** #255: no cargo vago, quem já foi posto e quando começa */
+  readonly depois?: string;
 }
 export interface Feitos { readonly feitos: number; readonly total: number }
 export interface CongregacaoDoPainel {
@@ -298,6 +308,8 @@ export interface LinhaDoVago {
   readonly cargo: string; readonly desde: string | null;
   readonly oQueFalta: string; readonly quemResolve: string; readonly voce: boolean; readonly daGeral: boolean;
   readonly acao: AcaoDoVago | null;
+  /** #255: quem já foi posto e quando começa */
+  readonly depois?: string;
   /** só a Geral */
   readonly quemSaiu?: string | null; readonly causa?: CausaDoFim | null; readonly cargoGeral?: string; readonly onde?: string;
   readonly desdeGeral?: string | null; readonly oQueFaltaGeral?: string;
@@ -411,6 +423,7 @@ export interface TermosDoNivel {
 /** uma linha de "Termos para assinar" (r34-pres, r34-secg): o termo de todo mundo, com o que está pronto para eu assinar */
 export interface TermoDoLote {
   readonly termoId: number;
+  readonly ano: number;
   readonly pessoa: string;
   readonly rotulo: string;
   readonly onde: string;
@@ -479,14 +492,17 @@ export type NivelDoCargo = "CONGREGACAO" | "AREA" | "GERAL";
 export interface PerfilDoCargo {
   readonly cargoId: number; readonly nome: string; readonly nivel: NivelDoCargo; readonly posicoes: number;
   readonly modulos: readonly ModuloDoPerfil[]; readonly pessoas: number;
+  /** o cargo da Geral (#242): o papel de onde vem o acesso (Permissões › Papéis); null nos outros. O perfil dele é só para ler nesta tela */
+  readonly papel: string | null;
   /** o módulo que o cargo só VÊ (o Secretário Geral: o Financeiro; decisão de 09/12/2026): não se liga, a tela diz "só vê" */
   readonly soVe: readonly ModuloDoPerfil[];
 }
 export interface PerfisDosCargos { readonly hoje: string; readonly grupos: readonly { readonly nivel: NivelDoCargo; readonly cargos: readonly PerfilDoCargo[] }[] }
-/** "Quem tem este cargo": GET /api/estrutura/perfis/{cargoId}. `valendo`: o termo aceito (null na Geral, que não passa pelo termo) */
+/** "Quem tem este cargo": GET /api/estrutura/perfis/{cargoId}. `valendo`: o termo aceito; na Geral, desde a posse (null: só a cadeira, o papel não dá acesso).
+    `espera`: o cargo da Geral que ainda espera a confirmação de quem dá os acessos */
 export interface QuemTemOCargo {
   readonly cargo: { readonly cargoId: number; readonly nome: string };
-  readonly pessoas: readonly { readonly mandatoId: number; readonly nome: string; readonly rotulo: string; readonly lugar: string; readonly numero: number | null; readonly valendo: boolean | null }[];
+  readonly pessoas: readonly { readonly mandatoId: number; readonly nome: string; readonly rotulo: string; readonly lugar: string; readonly numero: number | null; readonly valendo: boolean | null; readonly espera?: true }[];
 }
 /** POST /api/estrutura/perfis/{cargoId} */
 export interface PerfilSalvo { readonly mudou: boolean; readonly sessoesEncerradas: number; readonly cargo: PerfilDoCargo }
@@ -500,6 +516,7 @@ export interface LinhaDoAcesso {
   readonly situacao: SituacaoDoAcesso;
   /** o vago */
   readonly vagoDesde?: string | null; readonly podePreencher?: boolean;
+  readonly proximo?: ProximoNoCargo;
   /** quem está no cargo */
   readonly mandatoId?: number; readonly membroId?: number; readonly nome?: string; readonly aceitoEm?: string | null; readonly postoEm?: string | null;
   /** F6e: subiu de 2º a 1º e o acesso vale pelo termo de 2º já aceito ("subiu de 2ª em 01/02") */
@@ -529,6 +546,8 @@ export interface AcessosDaArea {
 }
 export type AcessosDosCargos = AcessosDaCongregacao | AcessosDaArea;
 export interface Lembrado { readonly criada: boolean; readonly nome: string }
+/** POST /api/estrutura/confirmar/{mandatoId} (#242) */
+export interface CargoConfirmado { readonly mandatoId: number; readonly rotulo: string; readonly nome: string; readonly inicio: string; readonly fim: string }
 
 /** o acesso sem cargo, a exceção (r36-varios "dar"; só a Geral): GET /api/estrutura/sem-cargo */
 export interface AcessoSemCargo {
@@ -612,6 +631,7 @@ export interface LinhaDoAno {
   readonly vagoDesde?: string | null;
   /** só no vago: quem vê pode pôr aquele cargo (o servidor marca, como na ficha) */
   readonly podePreencher: boolean;
+  readonly proximo?: ProximoNoCargo;
 }
 /** GET /estrutura/diretoria-do-ano/{id} (?tipo=area): a diretoria do ano novo de um lugar */
 export interface DiretoriaDoAno {

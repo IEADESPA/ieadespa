@@ -21,8 +21,11 @@ const auth = require("../shared/auth");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
-const { CATALOGOS_CARGOS_POR_ORGAO, ORGAOS_INCOMPATIVEIS, ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA, validarIncompatibilidadeExecutiva, cargoJaOcupado } = require("../shared/diretoria");
+const { CATALOGOS_CARGOS_POR_ORGAO, ORGAOS_INCOMPATIVEIS, ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA, validarIncompatibilidadeExecutiva, cargoJaOcupado, idsDaDiretoria } = require("../shared/diretoria");
 const { existeParentescoAte2Grau } = require("../shared/parentesco");
+const { TRAVA } = require("../shared/cargosDaGeral");
+const { obterTrava } = require("../shared/financeiroSeguro");
+const { fecharTransacao } = require("../shared/transacao");
 const { comConflito } = require("../shared/violacaoUnica");
 const { recusaDeCadeira } = require("../shared/estatuto");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
@@ -44,6 +47,75 @@ function comSituacaoEfetiva(assento, hoje) {
   if (assento.dataFim) situacaoEfetiva = "ENCERRADA";
   else if (assento.dataTerminoPrevisao && assento.dataTerminoPrevisao < hoje) situacaoEfetiva = "MANDATO_VENCIDO";
   return Object.assign({}, assento, { situacaoEfetiva });
+}
+
+// As regras da cadeira e a gravação. `executor`: o pool ou, nos órgãos de cargo fixo, a transação com a trava. { assentoId } ou { recusa: a mensagem }.
+async function conferirECriar(executor, { membroId, orgaoId, orgaoSigla, tipoAssento, cargoOuFuncao, dataInicio, duracaoMeses }) {
+  // Art. 38 §3º, II — incompatibilidade Diretoria/Conselho Fiscal/CEI.
+  if (ORGAOS_INCOMPATIVEIS.includes(orgaoSigla)) {
+    const incompat = await validarIncompatibilidadeExecutiva(executor, sql, membroId, orgaoSigla);
+    if (incompat.bloqueado) {
+      return { recusa: incompat.mensagem };
+    }
+  }
+
+  // Art. 29 (Diretoria) / Art. 43 §1º (Conselho Fiscal) — cargos fixos,
+  // 1 ocupante ativo por vez cada.
+  const catalogoCargos = CATALOGOS_CARGOS_POR_ORGAO[orgaoSigla];
+  if (catalogoCargos) {
+    if (!cargoOuFuncao || !catalogoCargos[cargoOuFuncao]) {
+      return { recusa: `Cargo inválido. Use um de: ${Object.keys(catalogoCargos).join(", ")}.` };
+    }
+    if (await cargoJaOcupado(executor, sql, orgaoId, cargoOuFuncao, orgaoSigla)) {
+      return { recusa: `Já existe alguém ocupando ${catalogoCargos[cargoOuFuncao].rotulo} (1 titular por cargo).` };
+    }
+  }
+
+  // Art. 43 §3º, I (Conselho Fiscal) / Estatuto Art. 38 §2º (CEI) / Art. 31
+  // (Conselho Consultivo Técnico, vB.14) — vedação de nepotismo: parentesco
+  // até 2º grau com membros ativos da Diretoria Executiva não pode ocupar
+  // nenhum desses três órgãos. (Só a metade "Diretoria" é verificável —
+  // "Tesoureiros de Departamentos" não é um cargo rastreado em lugar
+  // nenhum do sistema hoje.)
+  if (orgaoSigla in ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA) {
+    const parentesco = await existeParentescoAte2Grau(executor, sql, membroId, await idsDaDiretoria(executor));
+    if (parentesco.encontrado) {
+      const artigo = ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA[orgaoSigla];
+      return { recusa: `Não é possível: essa pessoa tem parentesco até 2º grau com um membro ativo da Diretoria Executiva (matrícula ${parentesco.comMembroId}) — vedado pelo ${artigo}.` };
+    }
+  }
+
+  const result = await executor.request()
+    .input("membroId", sql.Int, membroId)
+    .input("orgaoId", sql.Int, orgaoId)
+    .input("tipoAssento", sql.NVarChar(30), tipoAssento)
+    .input("cargoOuFuncao", sql.NVarChar(100), cargoOuFuncao || null)
+    .input("dataInicio", sql.Date, dataInicio || hojeBrasilia())
+    .input("duracaoMeses", sql.Int, duracaoMeses != null && duracaoMeses !== "" ? Number(duracaoMeses) : null)
+    .query(`INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio, DataTerminoPrevisao)
+            OUTPUT INSERTED.AssentoId
+            VALUES (@orgaoId, @membroId, @tipoAssento, @cargoOuFuncao,
+                    @dataInicio,
+                    CASE WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, @dataInicio) END)`);
+  return { assentoId: result.recordset[0].AssentoId };
+}
+
+// Os órgãos de cargo fixo (a Diretoria, o Conselho Fiscal, o CEI e o Consultivo) se conferem uns contra os outros e contra os cargos postos na Estrutura: uma
+// cadeira por vez, com a MESMA trava da posse (shared/estruturaDb.js, #242). Sem ela, uma cadeira daqui e uma posse de lá, no mesmo instante, passavam as duas.
+async function criarComTrava(pool, dados) {
+  const transacao = new sql.Transaction(pool);
+  await transacao.begin();
+  let feito = {};
+  try {
+    const executor = { request: () => new sql.Request(transacao) };
+    feito = (await obterTrava(executor.request, TRAVA)) ? await conferirECriar(executor, dados)
+      : { recusa: "Outra pessoa está pondo um cargo da Geral agora. Tente de novo em um instante." };
+  } catch (e) {
+    await fecharTransacao(transacao, false);
+    throw e;
+  }
+  await fecharTransacao(transacao, !!feito.assentoId);
+  return feito;
 }
 
 // O cargo fixo tem UM ocupante ativo também no banco (índice UX_Assentos_CargoAtivo, migração 127): dois pedidos ao mesmo tempo furam a conferência de cargoJaOcupado, e o
@@ -84,6 +156,7 @@ module.exports = comConflito(async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Informe o motivo do encerramento (até 200 caracteres)." } };
       return;
     }
+    if (!auth.exigirFatorRecente(req, context)) return;   // vD.4 — a cadeira pede a confirmação recente, como o cargo
     const assentoId = auth.idDeRota(id);
     const antes = assentoId
       ? await pool.request().input("id", sql.Int, assentoId).query(`SELECT * FROM Assentos WHERE AssentoId = @id`)
@@ -137,6 +210,7 @@ module.exports = comConflito(async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Cargo ou função inválido (texto de até 100 caracteres)." } };
       return;
     }
+    if (!auth.exigirFatorRecente(req, context)) return;   // vD.4 — idem
     const membro = await pool.request().input("id", sql.Int, membroId).query(`SELECT MembroId, SituacaoMembro FROM MembroReferencia WHERE MembroId = @id`);
     if (membro.recordset.length === 0) {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Matrícula não encontrada." } };
@@ -155,65 +229,12 @@ module.exports = comConflito(async function (context, req) {
     }
     const orgaoSigla = orgao.recordset[0].Sigla;
 
-    // Art. 38 §3º, II — incompatibilidade Diretoria/Conselho Fiscal/CEI.
-    if (ORGAOS_INCOMPATIVEIS.includes(orgaoSigla)) {
-      const incompat = await validarIncompatibilidadeExecutiva(pool, sql, membroId, orgaoSigla);
-      if (incompat.bloqueado) {
-        context.res = { status: 200, body: { sucesso: false, mensagem: incompat.mensagem } };
-        return;
-      }
+    const dados = { membroId, orgaoId, orgaoSigla, tipoAssento, cargoOuFuncao, dataInicio, duracaoMeses };
+    const { assentoId, recusa } = CATALOGOS_CARGOS_POR_ORGAO[orgaoSigla] ? await criarComTrava(pool, dados) : await conferirECriar(pool, dados);
+    if (recusa) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: recusa } };
+      return;
     }
-
-    // Art. 29 (Diretoria) / Art. 43 §1º (Conselho Fiscal) — cargos fixos,
-    // 1 ocupante ativo por vez cada.
-    const catalogoCargos = CATALOGOS_CARGOS_POR_ORGAO[orgaoSigla];
-    if (catalogoCargos) {
-      if (!cargoOuFuncao || !catalogoCargos[cargoOuFuncao]) {
-        context.res = { status: 200, body: { sucesso: false, mensagem: `Cargo inválido. Use um de: ${Object.keys(catalogoCargos).join(", ")}.` } };
-        return;
-      }
-      if (await cargoJaOcupado(pool, sql, orgaoId, cargoOuFuncao)) {
-        context.res = { status: 200, body: { sucesso: false, mensagem: `Já existe alguém ocupando ${catalogoCargos[cargoOuFuncao].rotulo} (1 titular por cargo).` } };
-        return;
-      }
-    }
-
-    // Art. 43 §3º, I (Conselho Fiscal) / Estatuto Art. 38 §2º (CEI) / Art. 31
-    // (Conselho Consultivo Técnico, vB.14) — vedação de nepotismo: parentesco
-    // até 2º grau com membros ativos da Diretoria Executiva não pode ocupar
-    // nenhum desses três órgãos. (Só a metade "Diretoria" é verificável —
-    // "Tesoureiros de Departamentos" não é um cargo rastreado em lugar
-    // nenhum do sistema hoje.)
-    if (orgaoSigla in ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA) {
-      const diretoriaAtual = await pool.request().query(`
-        SELECT a.MembroId AS membroId FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
-        WHERE o.Sigla = 'DIRETORIA_EXECUTIVA' AND a.DataFim IS NULL
-      `);
-      const idsDiretoria = new Set(diretoriaAtual.recordset.map(r => r.membroId));
-      const parentesco = await existeParentescoAte2Grau(pool, sql, membroId, idsDiretoria);
-      if (parentesco.encontrado) {
-        const artigo = ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA[orgaoSigla];
-        context.res = {
-          status: 200,
-          body: { sucesso: false, mensagem: `Não é possível: essa pessoa tem parentesco até 2º grau com um membro ativo da Diretoria Executiva (matrícula ${parentesco.comMembroId}) — vedado pelo ${artigo}.` }
-        };
-        return;
-      }
-    }
-
-    const result = await pool.request()
-      .input("membroId", sql.Int, membroId)
-      .input("orgaoId", sql.Int, orgaoId)
-      .input("tipoAssento", sql.NVarChar(30), tipoAssento)
-      .input("cargoOuFuncao", sql.NVarChar(100), cargoOuFuncao || null)
-      .input("dataInicio", sql.Date, dataInicio || hojeBrasilia())
-      .input("duracaoMeses", sql.Int, duracaoMeses != null && duracaoMeses !== "" ? Number(duracaoMeses) : null)
-      .query(`INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio, DataTerminoPrevisao)
-              OUTPUT INSERTED.AssentoId
-              VALUES (@orgaoId, @membroId, @tipoAssento, @cargoOuFuncao,
-                      @dataInicio,
-                      CASE WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, @dataInicio) END)`);
-    const assentoId = result.recordset[0].AssentoId;
 
     await registrarAuditoria({
       tabela: "Assentos", registroId: assentoId, acao: "Criou cadeira", usuarioId: usuario.membroId,

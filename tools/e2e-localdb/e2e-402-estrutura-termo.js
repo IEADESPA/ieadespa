@@ -85,6 +85,7 @@ async function principal() {
 
   // o cenário: a Área E2E402 com Vila Nova (7) e Monte Sião (12); a Área B E2E402 com Betel (3)
   await q(`DELETE FROM EstruturaTermos WHERE MandatoId IN (SELECT MandatoId FROM EstruturaMandatos WHERE MembroId BETWEEN 996001 AND 996099 OR EscopoTipo = N'GLOBAL');
+           DELETE FROM EstruturaAcessosConfirmados WHERE MandatoId IN (SELECT MandatoId FROM EstruturaMandatos WHERE MembroId BETWEEN 996001 AND 996099 OR EscopoTipo = N'GLOBAL');
            DELETE FROM EstruturaMandatos WHERE MembroId BETWEEN 996001 AND 996099 OR EscopoTipo = N'GLOBAL';
            DELETE FROM AcessoTentativas WHERE MembroId BETWEEN 996001 AND 996099; DELETE FROM MembroPins WHERE MembroId BETWEEN 996001 AND 996099;
            DELETE FROM Lideranca WHERE MembroId BETWEEN 996001 AND 996099; DELETE FROM MembroReferencia WHERE MembroId BETWEEN 996001 AND 996099;
@@ -114,9 +115,10 @@ async function principal() {
   const K = { dir: await cargo("CONGREGACAO", "Dirigente"), vice: await cargo("CONGREGACAO", "Vice-dirigente"), sec: await cargo("CONGREGACAO", "Secretário"),
     tes: await cargo("CONGREGACAO", "Tesoureiro"), pastor: await cargo("AREA", "Pastor de área"), pres: await cargo("GERAL", "Presidente"), secg: await cargo("GERAL", "Secretário Geral") };
   const hoje = L.hojeBr(), ano = Number(hoje.slice(0, 4));
-  // o Presidente e o Secretário Geral: o mandato do ano (a Geral), sem termo
+  // o Presidente e o Secretário Geral: o mandato do ano (a Geral), confirmado, sem termo
   await q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim) VALUES (@p, 1, N'GLOBAL', NULL, @s, @ini, @fim), (@g, 1, N'GLOBAL', NULL, @j, @ini, @fim)`,
     { p: K.pres, g: K.secg, s: M.samuel, j: M.jonas, ini: `${ano}-01-01`, fim: `${ano}-12-31` });
+  await q("INSERT INTO EstruturaAcessosConfirmados (MandatoId, ConfirmadoPor) SELECT MandatoId, @s FROM EstruturaMandatos WHERE EscopoTipo = N'GLOBAL' AND MembroId IN (@s, @j)", { s: M.samuel, j: M.jonas });
   ok((await escalar("SELECT COUNT(*) FROM EstruturaTermos t JOIN EstruturaMandatos em ON em.MandatoId = t.MandatoId WHERE em.EscopoTipo = N'GLOBAL'")) === 0, "o Presidente e o Secretário Geral não ganham termo");
 
   console.log("== pôr no cargo cria o termo ==");

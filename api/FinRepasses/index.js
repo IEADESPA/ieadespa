@@ -8,10 +8,10 @@
 //  POST financeiro/repasses/mandar  {congregacaoId, vaiLevar, ultimo}   (a congregação, ou a Geral por ela) manda o repasse para a Geral conferir
 //  POST financeiro/repasses/aceitar {id, entregue}    (só a Tesouraria Geral) aceita, com a espécie contada na hora, e dá o recibo; o último do mês
 //                                                     fecha o relatório
-// A área acompanha (o mesmo 403 para qualquer congregação ao gravar). Fora do escopo e o que não existe têm a mesma resposta (404).
+// A área acompanha (o mesmo 403 para qualquer congregação ao gravar); quem tem os dois cargos (#265) manda pela congregação dele, e só por ela. Fora do escopo e o que não existe têm a mesma resposta (404).
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
-const { ehGeral, congregacaoNoEscopo } = require("../shared/escopoRotas");
+const { ehGeral, congregacaoNoEscopo, visaoPelaCongregacao, ageNaCongregacao } = require("../shared/escopoRotas");
 const { comConflito } = require("../shared/violacaoUnica");
 const { gerarMatriz, caminhoDoQr } = require("../shared/certificadoQr");
 const { urlPublicaBase } = require("../shared/certificados");
@@ -39,17 +39,17 @@ module.exports = comConflito(async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "financeiro");
   if (!usuario) return;
   const geral = ehGeral(usuario);
-  const podeMandar = geral || usuario.nivel === "CONGREGACAO";
+  const quemManda = visaoPelaCongregacao(usuario, "financeiro");   // null: só acompanha
   const q = req.query || {};
 
   // a congregação pedida, no escopo (a de quem tem uma só vem sozinha); null quando a Geral ainda não escolheu; false fora do escopo
-  async function congregacaoPedida(pool, valor) {
+  async function congregacaoPedida(pool, valor, visao = usuario) {
     if (valor !== undefined && valor !== "") {
       const id = auth.idDeRota(valor);
-      return id && (await congregacaoNoEscopo(pool, usuario, id)) ? id : false;
+      return id && (await congregacaoNoEscopo(pool, visao, id)) ? id : false;
     }
     if (geral) return null;
-    const minhas = await lancamentos.congregacoesDoEscopo(pool, usuario);
+    const minhas = await lancamentos.congregacoesDoEscopo(pool, visao);
     return minhas.length === 1 ? minhas[0].id : null;
   }
 
@@ -57,7 +57,8 @@ module.exports = comConflito(async function (context, req) {
     const pool = await getPool();
     const congregacaoId = await congregacaoPedida(pool, q.congregacaoId);
     if (congregacaoId === false) return erro(context, 404, "Congregação não encontrada.");
-    if (!congregacaoId) { context.res = { status: 200, headers: SEM_CACHE, body: { sucesso: true, congregacao: null, podeMandar, podeReceber: geral } }; return; }
+    if (!congregacaoId) { context.res = { status: 200, headers: SEM_CACHE, body: { sucesso: true, congregacao: null, podeMandar: quemManda === usuario, podeReceber: geral } }; return; }
+    const podeMandar = await ageNaCongregacao(pool, usuario, quemManda, congregacaoId);
     return responder(context, await db.painel(pool, { congregacaoId, podeMandar, podeReceber: geral }));
   }
   if (metodo === "GET" && acao === "area") {
@@ -76,11 +77,11 @@ module.exports = comConflito(async function (context, req) {
       if (!geral) return erro(context, 403, MSG_SO_GERAL);
       return responder(context, await db.aceitar(await getPool(), { dados: corpo, por }));
     }
-    if (!podeMandar) return erro(context, 403, MSG_SO_ACOMPANHA);
+    if (!quemManda) return erro(context, 403, MSG_SO_ACOMPANHA);
     const pool = await getPool();
-    const congregacaoId = await congregacaoPedida(pool, corpo.congregacaoId);
+    const congregacaoId = await congregacaoPedida(pool, corpo.congregacaoId, quemManda);
     if (!congregacaoId) return erro(context, 404, "Congregação não encontrada.");
-    return responder(context, await db.mandar(pool, usuario, { congregacaoId, dados: corpo, por, pelaGeral: geral }));
+    return responder(context, await db.mandar(pool, quemManda, { congregacaoId, dados: corpo, por, pelaGeral: geral }));
   }
   return erro(context, 404, "Ação inválida.");
 }, "Outra gravação do mesmo repasse chegou ao mesmo tempo. Confira a lista e tente de novo.");

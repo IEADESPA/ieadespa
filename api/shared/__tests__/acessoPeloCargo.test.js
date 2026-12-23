@@ -137,7 +137,8 @@ describe("a leitura no banco", () => {
   test("sem cargo que vale: nada (e sem consultar escopo)", async () => {
     const pool = poolCom([linha({ AceitoEm: null })]);
     expect(await a.lerAcessoDoCargo(pool, 50, HOJE)).toEqual({ concessoes: [], tipo: null, nivel: null });
-    expect(pool.consultas).toHaveLength(1);
+    expect(pool.consultas).toHaveLength(2);   // a da congregação e da área, e a da Geral (#242); nenhuma de escopo
+    expect(pool.consultas.some((c) => /FROM (Congregacoes|Areas) WHERE/.test(c.q))).toBe(false);
   });
   test("o banco sem a 430 (a consulta não devolve recordset): nada", async () => {
     const pool = { request() { return { input() { return this; }, async query() { return {}; } }; } };

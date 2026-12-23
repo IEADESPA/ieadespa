@@ -5,6 +5,7 @@
 // valor novo (a senha, o e-mail, o número). A referência é a linha da trilha do ato (cada ato é um aviso). Nunca derruba o ato: a falha fica no log (a
 // trilha registra o ato de qualquer jeito).
 const { sql } = require("./db");
+const cargosDaGeral = require("./cargosDaGeral");
 
 const CATEGORIA = "ADMINISTRACAO";
 const VICES = "'VICE_PRESIDENTE_1','VICE_PRESIDENTE_2','VICE_PRESIDENTE_3','VICE_PRESIDENTE_4'";
@@ -12,11 +13,14 @@ const VICES = "'VICE_PRESIDENTE_1','VICE_PRESIDENTE_2','VICE_PRESIDENTE_3','VICE
 async function destinatarios(pool, alvoMembroId) {
   const presidente = await require("./criseSegurancaDb").presidenteAtual(pool);
   if (presidente && Number(presidente.membroId) !== Number(alvoMembroId)) return [presidente.membroId];
-  const vice = (await pool.request().input("alvo", sql.Int, alvoMembroId).query(`SELECT TOP 1 a.MembroId FROM Assentos a
+  const daEstrutura = (await cargosDaGeral.ocupantes(() => pool.request(), { orgao: cargosDaGeral.DIRETORIA }))
+    .filter((x) => /^VICE_/.test(x.cadeira) && x.membroId !== Number(alvoMembroId));
+  const emOrgaos = (await pool.request().input("alvo", sql.Int, alvoMembroId).query(`SELECT TOP 1 a.MembroId, a.CargoOuFuncao FROM Assentos a
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
     WHERE a.DataFim IS NULL AND a.CargoOuFuncao IN (${VICES}) AND m.Status = 'ATIVO' AND a.MembroId <> @alvo
     ORDER BY a.CargoOuFuncao`)).recordset[0];
-  return vice ? [vice.MembroId] : [];
+  const vices = [...daEstrutura, ...(emOrgaos ? [{ membroId: emOrgaos.MembroId, cadeira: emOrgaos.CargoOuFuncao }] : [])].sort((a, b) => String(a.cadeira).localeCompare(String(b.cadeira)));
+  return vices.length ? [vices[0].membroId] : [];
 }
 
 const agora = () => new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
